@@ -2,7 +2,7 @@
 
 Windows 파일 drop은 내부 drag와 같은 `drag_payload`와 element `drop_target` 모델로 들어온다. platform 계층은 OLE 협상과 좌표를 맡고, UI 모델은 payload를 받을 element와 drop이 만들 액션을 정한다.
 
-element API는 [`include/luil/ui/ui_element.h`](../include/luil/ui/ui_element.h), Windows 연결은 [`src/win32/win32_drop.h`](../src/win32/win32_drop.h)와 `src/win32/window_surface.cpp`에 있다.
+element API는 [`include/luil/ui/ui_element.h`](../include/luil/ui/ui_element.h), Windows 연결은 [`src/win32/win32_drop.h`](../src/win32/win32_drop.h)와 [`src/win32/window_surface.cpp`](../src/win32/window_surface.cpp)에 있다.
 
 ## 앱 설정
 
