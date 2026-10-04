@@ -68,7 +68,7 @@ Android의 문서 선택기(SAF)는 결과를 받으려면 Java가 있어야 해
 | `shares` | 서버의 공유 목록 (srvsvc `NetShareEnumAll`, 수준 1) | `shares`: 이름, 종류, 관리용·임시 여부, 설명, 종류 값 그대로 |
 
 - **서버.** IP 주소나 DNS 이름에 포트를 붙일 수 있다 (`192.168.0.10`, `nas.example:4445`, `[fe80::1]:445`). 기본 포트는
-  445다. Android의 이름 풀기는 `.local`(mDNS) 이름을 풀지 않으므로 집 안 NAS는 IP 주소로 적는다.
+  445다. `.local` 이름은 client가 먼저 같은 네트워크에 물어 푼다 ([아래](#local-이름)).
 - **계정.** 사용자 이름이 비면 `guest`로 붙는다. NTLM만 쓴다 (Kerberos는 넣지 않았다). 서명은 서버가 요구할 때 따르고,
   `encrypt`를 켜면 SMB3 암호화를 요구한다 — 서버가 못 하면 연결이 실패한다. SMB2.02부터 3.1.1까지 협상한다 (SMB1은
   없다).
@@ -91,6 +91,38 @@ Android의 문서 선택기(SAF)는 결과를 받으려면 Java가 있어야 해
 - **오류.** 연결·로그온 단계는 다른 요청과 같다 (`logon_failure` 등). srvsvc가 목록을 거절하면 libsmb2가 Win32 오류 번호를
   양수로 알리는데, 접근 거부(5)는 `access_denied`이고 그 밖은 `failed`다 (`native_error`에 그 번호, `smb_error_kind_for_win32`).
   파이프를 열거나 묶다가 NT 상태로 실패하면 그 상태로 갈래를 본다.
+
+## 같은 네트워크의 서버 찾기
+
+사용자가 NAS의 IP 주소를 몰라도 고를 수 있게, `smb_client::discover(window)`가 같은 네트워크의 SMB 서버를 DNS-SD
+(`_smb._tcp.local`)로 찾는다. 표·답·배달·취소·정지의 계약은 다른 요청과 같고 `max_in_flight`에도 든다. 답의 갈래는
+`smb_operation::discover`이고 서버는 `servers`에 이름 차례로 온다. `send`로 `discover` 갈래를 보내면 거절한다.
+
+- **창.** `window`(기본 3초, 100 ms 이상 60초 이하) 동안 답을 모아 그 끝에 한 번 답한다. 아무도 답하지 않은 것은 오류가
+  아니다 — 빈 `servers`다. 첫 걸음(창의 2/3)은 서비스의 인스턴스(PTR)를 묻는다. 응답자는 SRV·TXT·주소를 추가 칸에 함께
+  싣는 것이 보통이다. 둘째 걸음(창의 끝까지)은 빠진 SRV와 주소(A·AAAA)를 묻고, 빠진 것이 없으면 첫 질의를 되풀이한다.
+- **결과.** `smb_server_found`는 표시 이름(인스턴스), 호스트 이름(SRV의 대상), 주소, 포트다. 주소는 IPv4가 먼저이고, 링크
+  로컬 IPv6는 IPv6로 받은 답이면 받은 인터페이스를 붙인다 (`fe80::1%wlan0`) — IPv4로 받은 답의 링크 로컬 주소는 쓸 길이
+  없어 뺀다. `server()`가 `smb_location::server`에 바로 넣을 꼴(IPv6는 괄호, 445가 아닌 포트는 붙임)을 짓는다.
+- **보내는 길.** 켜진 멀티캐스트 인터페이스(루프백 밖)마다 `224.0.0.251:5353`과 `ff02::fb:5353`으로 보낸다 (`IP_MULTICAST_IF`·
+  `IPV6_MULTICAST_IF`로 인터페이스를 정한다 — 기본 경로가 모바일 데이터여도 와이파이로 나간다).
+- **받는 길 — MulticastLock이 필요 없다.** 질의를 임시 포트에서 보낸다. 그러면 응답자는 질의를 보낸 주소와 포트로
+  유니캐스트로 답한다 (RFC 6762의 한 번 질의와 legacy unicast). 멀티캐스트를 받지 않으므로 5353 포트를 묶지 않고, Android의
+  `WifiManager.MulticastLock`과 `CHANGE_WIFI_MULTICAST_STATE` 권한이 필요 없다. 그래서 JNI도 쓰지 않는다.
+- **권한.** 매니페스트에 `INTERNET`이 있어야 한다. Android 17부터는 같은 네트워크로 가는 연결에 로컬 네트워크 권한이 있어야
+  하므로, 찾기 전에도 `app_host::request_permission(app_permission::local_network)`로 받는다. mDNS 멀티캐스트가 그 권한으로
+  풀리는지는 확인되지 않았다.
+- **Windows.** client가 없으므로 "지원 안 함"이다.
+- **안 되는 서버.** DNS-SD로 SMB를 알리지 않는 서버(오래된 NAS, NetBIOS만 하는 서버)와 legacy unicast에 답하지 않는 응답자는
+  찾지 못한다. NetBIOS 이름 질의는 넣지 않았다.
+
+### `.local` 이름
+
+Android의 이름 풀기는 `.local` 이름을 풀지 않고, libsmb2는 이름을 `getaddrinfo`로 푸는데 그것은 끊을 수 없게 막힌다. 그래서
+서버가 `.local`로 끝나면 연결하기 전에 client가 A·AAAA를 같은 길(한 번 질의)로 묻는다. IPv4 주소가 오면 바로, 아니면 1.5초
+(요청의 시간 상한이 더 짧으면 그것)까지 기다려 받은 주소로 붙는다. 풀지 못하면 이름 그대로 libsmb2에 맡긴다 (운영체제가 풀
+수도 있다). 주소는 새로 열 때만 푼다 — 쉬던 연결이 있으면 풀지 않고 다시 쓴다. 연결의 열쇠는 적은 이름이라, 주소가 바뀌어도
+쉬던 연결의 다시 쓰기는 이름으로 잇는다.
 
 ## 오류
 
