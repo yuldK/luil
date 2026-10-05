@@ -41,6 +41,10 @@ Application-window 구현이 process 또는 window-set concern을 소유하므�
 
 반환값은 optional `LRESULT`다. 값이 있으면 공통 계층이 처리했으며 `nullopt`이면 concrete surface가 main-window, caption, popup, sizing 또는 lifecycle 동작을 계속 처리한다.
 
+Custom caption을 가진 main·secondary surface는 `caption_surface::handle_caption_message`에서 `WM_NCACTIVATE`를 함께 처리한다. 최소화되지 않은 창은 `DefWindowProcW(hwnd, WM_NCACTIVATE, wParam, -1)`에 맡겨 활성 상태 전환을 유지하면서 기본 비클라이언트 재그리기만 억제한다. 반환값도 그대로 전달한다. 비활성 요청에 무조건 0을 반환하면 전환을 거부하므로 사용하지 않는다. 최소화된 창은 원래 `lParam`으로 기본 처리한다 ([Microsoft 문서](https://learn.microsoft.com/en-us/windows/win32/winmsg/wm-ncactivate)).
+
+`WM_NCPAINT`, `WM_NCMOUSELEAVE`, `WM_SETTEXT`, `WM_SETICON`은 이 억제 대상에 넣지 않는다. DWM 프레임과 제목·아이콘 갱신, hover 정리와 시스템 메뉴의 기존 경로를 유지한다.
+
 Pointer coordinate는 physical client pixel이다. Wheel의 screen coordinate는 수신 surface의 client coordinate로 바꾼다. Double-click message는 일반 두 번째 press가 되며 click count 해석은 interaction controller가 맡는다. Modifier 없는 printable character는 `WM_CHAR`로, named key와 modifier가 있는 character key는 공통 key vocabulary로 전달한다.
 
 Pointer capture는 `surface_context`가 관리하는 process-global state다. `SetCapture`가 실제로 성공했을 때만 cancellation을 준비한다. 자체 `ReleaseCapture` 전에 해제 상태로 바꾸는데, Win32가 `WM_CAPTURECHANGED`를 동기적으로 보내기 때문이다. 다른 window가 capture를 가져가면 tree 밖 release를 합성해 click 없이 press와 drag state를 정리한다.
