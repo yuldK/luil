@@ -58,3 +58,12 @@ UIA Text pattern의 줄 단위(`TextUnit_Line`)는 같은 접은 줄이다. 칸�
 ## 확인
 
 [text_area_element_tests.cpp](../tests/text_area_element_tests.cpp)(core)가 접는 규칙과 화면 줄 기준의 점 판정·키 이동, affinity를 `place_caret`만 세우고 다른 명령이 지우는 것, 캐시가 있든 없든 같은 줄이고 바뀐 문단만 재는 것, 잰 양이 문단 길이에 비례하는 것을 잠근다. [text_document_tests.cpp](../tests/text_document_tests.cpp)는 20MB 문서와 50만 구간에서 보이는 구간만 참조하는지 본다.
+
+## 문서 보기
+
+`read_only`는 선택·복사·이동을 남기고 편집 요청과 IME 쓰기를 막는다. TSF는 읽기 전용 상태와
+조합 거절을 내며, Android는 소프트 키보드를 열지 않는다. UIA는 Text를 계속 내고 읽기 전용을 알린다.
+
+`wrap=false`는 문단을 접지 않는다. `scroll_x`와 가로 스크롤 factory를 주면 수평 막대가 서고
+caret이 이동한 frame에서 가로 위치도 되살린다. `face=code`는 측정과 그리기에 같은 코드 글꼴을 사용한다.
+`font_size=0`은 기존 크기다. 양수 크기는 줄 높이도 같은 비율로 바꾼다.
