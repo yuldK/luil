@@ -67,3 +67,18 @@ UIA Text pattern의 줄 단위(`TextUnit_Line`)는 같은 접은 줄이다. 칸�
 `wrap=false`는 문단을 접지 않는다. `scroll_x`와 가로 스크롤 factory를 주면 수평 막대가 서고
 caret이 이동한 frame에서 가로 위치도 되살린다. `face=code`는 측정과 그리기에 같은 코드 글꼴을 사용한다.
 `font_size=0`은 기존 크기다. 양수 크기는 줄 높이도 같은 비율로 바꾼다.
+
+## 스타일과 여백
+
+`text_document.h`의 스타일 구간은 UTF-8 byte offset이고 begin 순서이며 서로 겹치지 않는다.
+`spans`와 `lines`는 공유 불변 vector다. `highlights`도 begin 순서이고 서로 겹치지 않는다.
+본문을 접는 캐시와 별개이므로 색만 바뀐 frame에서 문단을 다시 재지 않는다.
+보이는 화면 줄의 바이트 범위로 구간을 이진 탐색하고 관련 구간만 참조한다.
+
+줄 장식과 gutter callback의 줄 번호는 0부터 세는 논리 줄이다. 기본 줄 번호 표시는 1부터다.
+여백은 고정되고 가로로 흐르지 않으며, 선택·복사·문서의 offset에 들어가지 않는다.
+`line_rect`는 논리 줄의 화면 범위, `offset_at(zoom_point)`는 배치 때와 같은 측정기로 답한다.
+`scroll_to_offset`은 그 위치를 들이는 세로·가로 스크롤 메시지를 돌려준다.
+
+문서의 색은 팔레트 역할만 사용한다. 고대비의 변경 배경은 시스템 창 배경으로 접고,
+검색 강조는 시스템 highlight의 배경·전경 쌍으로 그린다. 선택은 구간 배경 위에 그린다.
