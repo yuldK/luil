@@ -272,6 +272,12 @@ auto list { std::make_unique<luil::virtual_list_element>(std::move(config)) };
 - 행의 자리표·선택 표시·누름·글자 탐색 이름은 `build_row`가 무엇을 돌려주든 목록의 것이다.
 - 항목 key는 같은 표면의 목록 전체에서 유일하고 frame 간 안정적이다.
 
+## 모델 크기와 비용
+
+걸치는 구간(`virtual_list_visible_range`)·행 자리(`virtual_list_row_span`)·내용 높이(`virtual_list_content_height`)는 앞에서부터 높이를 더해 답하므로 frame마다 **모델 크기에 비례**한다. 더하기뿐이라 행을 짓는 것보다 훨씬 싸서 누적 높이 캐시를 두지 않았다. 캐시를 둔다면 `shared_items`의 동일성(같은 `shared_ptr`)에 묶고, frame 사이에 살 자리는 `text_area_wrap_cache`처럼 앱이 넘긴다.
+
+[virtual_list_benchmark_tests.cpp](../tests/virtual_list_benchmark_tests.cpp)가 세 함수와 "끝자락에서 frame 하나 짓고 배치하기"의 시간을 잰다. 기본 실행에서는 숨는 태그(`[.]`)다.
+
 ## 검증 지침
 
 [virtual_list_element_tests.cpp](../tests/virtual_list_element_tests.cpp)는 다섯 순수 함수(내용 높이·행 자리·걸치는 구간·걸음·글자 탐색)를 창도 tree도 없이 검증하고, 그 위에서 만 줄 모델의 실현 범위, 창 밖 커서 행, 막대까지 뺀 단일 Tab 자리(`activate`만 든 목록이 자리인 것과 둘 다 없으면 자리가 아닌 것을 함께), 커스텀 행의 소유 경계, 방향키·Page·Home/End의 메시지 짝, Space·Enter가 내는 커서 행의 실행과 행 아래 빈 자리를 누른 것이 아무것도 내지 않는 것, 행 누름이 내는 `select`+`move` 짝, 모델 전체를 도는 글자 탐색과 한글 이름에서 같은 글자가 후보를 도는 것, 범위 밖 스크롤의 다듬기를 확인한다.
