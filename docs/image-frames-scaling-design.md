@@ -7,7 +7,7 @@
 | 움직이는 그림의 장 수·길이를 알려고 전부 디코드하거나, Skia 코덱을 직접 부른다 | `read_image_frames_bytes`·`read_image_frames_file`이 픽셀 없이 목록만 읽는다 |
 | 특정 장(미리 보기·탐색)을 보려고 전부 디코드한다 | `decode_image_frame_bytes`·`load_image_frame_file`이 그 장 하나를 합성까지 마쳐 준다 |
 | 섬네일을 선형+mipmap보다 곱게 줄이려고 자기 리샘플러를 든다 | `image_decode_options::downscale = high_quality`, 또는 `downscale_image` |
-| GPU 최대 텍스처보다 큰 그림(긴 세로 그림)이 GPU 렌더러에서 비어 보여 CPU로 쪼개 그린다 | `image_element`가 그 그림을 타일로 나눠 그린다 |
+| GPU 최대 텍스처보다 큰 그림(긴 세로 그림)을 그릴 수 있는지 몰라 미리 쪼개 둔다 | `image_element`가 그 그림을 타일로 나눠 그리고, GPU 픽셀 test가 그것을 지킨다 |
 | 폭 맞춤·높이 맞춤을 `zoom_by`·`pan_by` 짝으로 직접 계산한다 | `zoom_to_fit`·`zoom_fit_actions`의 `zoom_fit` 축 |
 
 공개 형식은 [image_decode.h](../include/luil/ui/image_decode.h)와 [zoom_view_element.h](../include/luil/ui/zoom_view_element.h)다.
@@ -51,9 +51,10 @@ const luil::ui_image smaller { luil::downscale_image(picture, options, error) };
 
 ## 큰 그림 그리기
 
-GPU 렌더러(Windows Direct3D 12, Android Vulkan)는 최대 텍스처(흔히 16384)보다 큰 그림을 한 장으로 올리지 못한다. 그 그림은 지금까지 GPU에서만 비어 보였다.
+GPU 렌더러(Windows Direct3D 12, Android Vulkan)는 최대 텍스처(흔히 16384)보다 큰 그림을 한 장으로 올리지 못한다.
 
-- `image_element`의 래스터 그리기를 `SkTiledImageUtils::DrawImageRect`로 바꿨다. 텍스처에 들지 않는 비트맵 그림만 타일로 나눠 그리고, 나머지는 지금까지의 `drawImageRect` 그대로다. CPU 렌더러에서는 아무것도 바뀌지 않는다.
+- **지금의 Ganesh(Skia m157)는 그런 비트맵을 스스로 나눠 그린다.** 바꾸기 전에 test로 쟀다. 한도보다 한 픽셀 넓은 한 픽셀 줄무늬 띠의 오른쪽 끝(한도 밖 열)을 1:1로 그려도, `drawImageRect` 그대로 무늬가 픽셀 단위로 맞았다. 그래서 이 바꿈으로 지금 화면이 달라지는 자리는 없다.
+- 그래도 `image_element`는 래스터를 `SkTiledImageUtils::DrawImageRect`로 그린다. Skia가 이 함수를 따로 둔 것은 스스로 나누지 않는 뒷단(Graphite)이 있기 때문이다. 암묵 분할에 기대지 않고 명시 API로 부르면 뒷단을 바꾸거나 Skia가 그 동작을 걷어 내도 그림이 비지 않는다. 텍스처에 드는 그림과 CPU 렌더러에서는 `drawImageRect`로 그대로 넘어간다.
 - 표본과 조각 제약(`kFast`·`kStrict`)도 그대로 넘긴다. 타일 경계에서 옆 타일을 읽는 일은 Skia가 맡는다.
 - 앱은 아무것도 고르지 않는다. 확대 보기 안의 그림도 같은 element라 같은 길을 탄다.
 
