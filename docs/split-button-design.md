@@ -35,9 +35,11 @@ struct split_button_config
     bool enabled { true };
     // 거짓이면 본체만 막는다. 메뉴는 그대로 열린다.
     bool invoke_enabled { true };
+    // 본체의 툴팁이다. 본체 글이 없으면 접근 이름의 대신도 된다. 본체가 없으면 버튼 전체의 툴팁이다.
     std::u8string tooltip {};
-    // 화살표의 접근 이름과 툴팁이다. 이름이 비면 본체 글 뒤에 기본 문구(" 옵션")를 붙인다.
+    // 화살표의 접근 이름이다. 이름이 비면 본체 글 뒤에 기본 문구(" 옵션")를 붙인다.
     std::u8string arrow_name {};
+    // 화살표의 툴팁이다. 본체가 없을 때는 비어 있으면 `tooltip`을 쓴다.
     std::u8string arrow_tooltip {};
     float arrow_width { split_button_arrow_width };
 };
@@ -95,7 +97,9 @@ popups.push_back(luil::make_menu_popup(std::move(menu), std::move(popup)));
 
 - 폭과 높이는 슬롯이다. `preferred_size`는 본체 내용(`text_button`과 같은 식)에 `arrow_width`를 더하고 높이는 `text_button_height`다. 치수는 논리 픽셀이고 그릴 때 배율을 곱한다. 좁으면 본체 글을 말줄임하고 화살표 폭은 줄이지 않는다.
 - 상자는 `control_corner_radius`의 둥근 사각형 하나다. 두 절반은 그 모양으로 자른 사각형이라 바깥 모서리만 둥글고 안쪽 가장자리는 곧다. 구분선은 화살표 왼쪽 가장자리의 1 논리 픽셀 세로선이다. 화살표 자리 안에 있어 눌리지 않는 틈이 없다.
-- 채움 종류는 `text_button_fill_for(look, enabled)`가 정한다. 그 종류를 색으로 옮기는 판정은 `dialog_elements`의 draw에서 `text_button_background(fill, state, palette)`로 꺼내 두 곳이 쓴다. 두 절반이 hover·눌림을 따로 가지고, `look.fill`·`label_color`는 둘에 같이 걸린다.
+- 채움 종류는 `text_button_fill_for(look, enabled)`가 정한다. 그 종류를 색으로 옮기는 판정은 `dialog_elements.cpp`의 draw에서 `text_button_background(fill, state, palette)`로 꺼내 두 곳이 쓴다. 글 색(`text_button_label_color`)과 아이콘·글을 한 덩어리로 놓는 그림(`draw_text_button_label`)도 같은 이유로 함께 꺼냈다. 셋은 비공개 헤더 `src/ui/text_button_paint.h`에 선언하고 동작은 그대로다(기존 raster test가 지킨다). 두 절반이 hover·눌림을 따로 가지고, `look.fill`·`label_color`는 둘에 같이 걸린다.
+- 채움 종류는 상자 하나에 하나다. Enter의 대상인 본체가 꺼졌으면(`invoke_enabled`가 거짓) `default_button`이어도 어느 절반도 강조색으로 채우지 않는다. 본체가 없으면 `default_button`은 읽지 않는다.
+- 상자는 둥근 사각형 하나를 각 절반의 사각형으로 잘라 칠한다. 안티에일리어싱 없는 사각형 자르기라 이웃한 절반 사이에 틈도 겹침도 없다. 바탕과 구분선은 root가, 글과 chevron은 각 절반이 그린다.
 - 열린 동안 화살표는 눌림 바탕이고 chevron이 위를 가리킨다(`dropdown_element`와 같다). 포인터가 본체 위여도 둘은 따로 선다.
 - 구분선과 chevron은 팔레트 역할색만 쓴다. 고대비가 따라온다. 움직임이 없어 움직임 줄이기와 무관하다.
 - 초점 테는 초점이 선 절반을 두른다(`ui_tree::draw_focus_ring`). 안쪽 가장자리에도 둥근 테가 선다.
@@ -116,6 +120,7 @@ popups.push_back(luil::make_menu_popup(std::move(menu), std::move(popup)));
 - 본체의 ↓는 앱으로 흐른다. 목록 안 버튼의 ↓까지 가로채지 않는다.
 - Alt 조합은 값 단계·묶음 단계가 앱 단축키로 흘려보내므로 처리기 단계에서 받는다. Ctrl·Shift·Meta가 함께면 받지 않는다. Alt+F4는 시스템 몫이라 오지 않는다.
 - 드롭다운 단추(본체 없음)는 한 절반이 Enter·Space·↓·Alt+↓·F4를 모두 받는다.
+- 화살표에 초점이 있을 때의 Tab은 다음 자리가 아니라 Tab 순서의 처음으로 간다. `move_focus`(`ui_interaction.cpp`)가 묶음의 대표가 아닌 구성원을 순서에서 찾지 못해 처음에서 시작하기 때문이다. `choice_group_element`의 선택하지 않은 칸에서도 같다. controller의 몫이라 이 기능에서 고치지 않는다. 본체에서의 Tab은 다음 자리로 간다.
 
 **접근성.** root는 `none`이라 접근 tree에서 접히고(`collect_access_children`) 두 절반이 형제로 선다.
 
@@ -158,7 +163,7 @@ popups.push_back(luil::make_menu_popup(std::move(menu), std::move(popup)));
 - `start`는 popup 왼쪽을 필드 왼쪽에, `end`는 popup 오른쪽을 필드 오른쪽에 맞춘다. 가로는 `limit` 안으로 민다.
 - `limit`은 앱이 준다. Android는 내용 영역이고 Win32는 창 client다. 작업 영역은 host만 알기 때문에, Win32에서 창 밖으로 걸칠 수 있던 popup도 이 helper는 창 안에 둔다.
 
-**열린 동안 필드를 누를 때.** 바깥 누름이 먼저 `set_open(false)`를 내고(`window_surface.cpp`) 클릭이 이어진다. 클릭은 뗄 때의 tree에서 액션을 꺼낸다(`ui_interaction.cpp`의 뗌 처리). 그 사이 `open == false` frame이 게시되면 클릭이 `set_open(true)`를 내 되열릴 수 있다. `dropdown_element`도 같은 모양이다. 고칠 자리는 controller라 이 기능에서 하지 않는다. 확인 test가 현재 동작을 재현해 잠그고 결과를 이 문서에 적는다.
+**열린 동안 필드를 누를 때.** 바깥 누름이 먼저 `set_open(false)`를 내고(`window_surface.cpp`) 클릭이 이어진다. 클릭은 뗄 때의 tree에서 액션을 꺼낸다(`ui_interaction.cpp`의 뗌 처리). 그 사이 `open == false` frame이 게시되면 클릭이 `set_open(true)`를 내 되열릴 수 있다. `dropdown_element`도 같은 모양이다. 고칠 자리는 controller라 이 기능에서 하지 않는다. 확인 test가 현재 동작을 재현해 잠갔고 결과는 다음과 같다. `open == true` tree에서 화살표를 눌러 두고 `open == false` tree를 게시한 뒤 떼면 `set_open(true)`가 나간다. 게시가 없으면 같은 누름은 `set_open(false)`다. 닫으려던 누름이 도로 여는 쪽은 앞의 경우뿐이다.
 
 ## 결정
 
