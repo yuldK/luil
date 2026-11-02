@@ -12,7 +12,7 @@
 
 ## 공개 형식
 
-헤더 하나(header-only)이고 함수는 그 안의 `inline`이다. `transition.h`는 건드리지 않는다. 계산은 `exp`·`cos`·`sin`을 쓰므로 `constexpr`이 아니다. 값은 `float`이고 안쪽 계산은 `double`이다.
+헤더 하나(header-only)이고 함수는 그 안의 `inline`이다. `transition.h`는 건드리지 않는다. 계산은 `exp`·`cos`·`sin`을 쓰므로 `constexpr`이 아니다. 값은 `float`이고 안쪽 계산은 `double`이다. 안쪽 구현은 `luil::spring_detail`에 있고 약속이 아니다.
 
 ```cpp
 // include/luil/ui/spring.h
@@ -33,7 +33,7 @@ namespace luil {
     inline constexpr spring_config spring_bouncy { std::chrono::milliseconds { 500 }, 0.5f };
 
     // (질량, 강성, 감쇠)와 같은 운동의 config다. 하나라도 0 이하이거나 유한하지 않으면 전환 없는 config다.
-    [[nodiscard]] spring_config spring_from_physics(float mass, float stiffness, float damping, float rest_threshold = 0.01f) noexcept;
+    [[nodiscard]] inline spring_config spring_from_physics(float mass, float stiffness, float damping, float rest_threshold = 0.01f) noexcept;
 
     // 값 하나가 목표로 가는 중이다. 앱이 들고, 지금 값을 물어 element에 넘긴다 (`transition`과 같다).
     struct spring
@@ -52,17 +52,17 @@ namespace luil {
         return spring { value, value, {}, {}, 0.0f };
     }
 
-    [[nodiscard]] float spring_value(const spring& value, std::chrono::steady_clock::time_point now) noexcept;
+    [[nodiscard]] inline float spring_value(const spring& value, std::chrono::steady_clock::time_point now) noexcept;
     // 값의 시간 미분이다 (값의 단위 / 초). 끝났으면 0이다.
-    [[nodiscard]] float spring_velocity(const spring& value, std::chrono::steady_clock::time_point now) noexcept;
-    [[nodiscard]] bool spring_finished(const spring& value, std::chrono::steady_clock::time_point now) noexcept;
+    [[nodiscard]] inline float spring_velocity(const spring& value, std::chrono::steady_clock::time_point now) noexcept;
+    [[nodiscard]] inline bool spring_finished(const spring& value, std::chrono::steady_clock::time_point now) noexcept;
     // `transition_next_update`와 같은 계약이다. 시작 전이면 시작 시각, 도는 중이면 `transition_frame` 뒤, 끝났으면 nullopt.
-    [[nodiscard]] std::optional<std::chrono::steady_clock::time_point> spring_next_update(const spring& value, std::chrono::steady_clock::time_point now) noexcept;
+    [[nodiscard]] inline std::optional<std::chrono::steady_clock::time_point> spring_next_update(const spring& value, std::chrono::steady_clock::time_point now) noexcept;
 
     // 도는 중이면 지금 값과 속도에서 `target`으로 이어 출발한다. `reduce_motion`이 참이면 목표에 정지한 스프링이다.
-    [[nodiscard]] spring spring_to(const spring& value, float target, std::chrono::steady_clock::time_point now, const spring_config& config, bool reduce_motion) noexcept;
+    [[nodiscard]] inline spring spring_to(const spring& value, float target, std::chrono::steady_clock::time_point now, const spring_config& config, bool reduce_motion) noexcept;
     // 손을 뗀 값과 속도에서 출발한다 (`velocity`는 값의 단위 / 초). `reduce_motion`이 참이면 속도도 쓰지 않는다.
-    [[nodiscard]] spring spring_release(float value, float velocity, float target, std::chrono::steady_clock::time_point now, const spring_config& config, bool reduce_motion) noexcept;
+    [[nodiscard]] inline spring spring_release(float value, float velocity, float target, std::chrono::steady_clock::time_point now, const spring_config& config, bool reduce_motion) noexcept;
 }
 ```
 
@@ -75,7 +75,7 @@ sidebar_motion_ = luil::spring_at_rest(sidebar_width_);                       //
 config.width = luil::spring_value(sidebar_motion_, now);
 ```
 
-시트는 결정 7이 b일 때 놓은 속도를 받는 칸을 하나 더한다.
+시트는 놓은 속도를 받는 칸(`release`)을 하나 둔다(결정 7).
 
 ```cpp
 // include/luil/ui/sheet_host_element.h
@@ -102,12 +102,13 @@ std::function<input_action(const sheet_release&)> release {};
    | 1 초과 | `c1·e^(r1·t) + c2·e^(r2·t)`, `r = -ω(ζ ∓ √(ζ²-1))`, `c2 = (v0 - r1·y0) / (r2 - r1)`, `c1 = y0 - c2` |
 
    - `|ζ - 1| < 1e-6`이면 임계해를 쓴다. 두 쪽 식이 나눗셈에서 불안정해지는 띠이고, 띠 안의 오차는 띠의 폭과 같은 비율(1e-6)이다.
+   - 느린 뿌리 `r1`은 `-ω / (ζ + √(ζ²-1))`로 구한다. `ζ - √(ζ²-1)`을 그대로 빼면 큰 ζ에서 두 수가 같아져 0으로 뭉개진다.
    - 시간은 `started`부터 초 단위 `double`이다. 밀리초로 자르지 않는다. `now`가 `started`보다 이르면 `from`과 `velocity`다.
    - 속도는 같은 해의 미분이라 값과 어긋나지 않는다.
 3. **끝 판정.** `s = √(y² + (y' / ω)²)`가 `rest_threshold` 이하면 끝이다. `E = ½(y'² + ω²·y²)`는 `dE/dt = -2ζω·y'² ≤ 0`이라 `s`는 줄기만 한다. 한 번 끝난 스프링은 다시 움직이지 않으므로 `spring_next_update`가 잠든 뒤 되살아날 일이 없다. 끝나면 값은 정확히 `to`이고 속도는 0이다(`transition`과 같다).
    - 값과 속도에 허용치를 따로 두면 상자 모서리에서 끝났다가 다시 나갈 수 있다. 속도의 허용치는 `ω·rest_threshold`로 따라온다.
    - 기본 0.01은 논리 픽셀 값에 맞췄다. 불투명도나 배율처럼 0~1 쪽 값은 앱이 0.001쯤으로 낮춘다. 안 낮추면 마지막 1%가 한 번에 붙는다.
-   - 허용치가 작을수록 꼬리가 길다. 이동 100, 허용치 0.01에서 끝나기까지 `spring_smooth`는 약 0.67초, `spring_snappy`는 약 0.61초, `spring_bouncy`는 약 1.5초다. 그동안 앱은 `transition_frame`(16ms)마다 tree를 다시 짓는다. 사이드바 선례와 비용은 같고 길이만 길다.
+   - 허용치가 작을수록 꼬리가 길다. 이동 100, 허용치 0.01에서 끝나기까지 `spring_smooth`는 약 0.67초, `spring_snappy`는 약 0.61초, `spring_bouncy`는 약 1.5초다. 허용치 0.1이면 각각 약 0.53초, 0.42초, 1.1초다. 그동안 앱은 `transition_frame`(16ms)마다 tree를 다시 짓는다. 사이드바 선례와 비용은 같고 길이만 길다.
 4. **넘침.** ζ가 1보다 작으면 목표를 넘었다 돌아온다. `spring_smooth`는 넘지 않는다. 폭처럼 배치에 닿는 값은 ζ가 1 이상이어야 이웃이 따라 흔들리지 않는다. 값을 범위로 자르는 쪽은 넘침이 잘려 보인다(시트 높이는 `sheet_visible_height`가 0과 전체 높이 사이로 자른다).
 5. **속도의 단위는 값의 단위 / 초이고 값이 커지는 쪽이 양수다.** 값이 논리 픽셀이면 논리 픽셀 / 초다. 라이브러리가 주는 속도는 다음처럼 바꾼다.
 
@@ -121,7 +122,7 @@ std::function<input_action(const sheet_release&)> release {};
 
 6. **재목표와 놓기를 나눈다.** `spring_to`는 이어받는 값과 속도를 쓰고 속도 인자가 없다. 같은 목표로 매 frame 불러도 궤적이 같다(같은 값과 속도에서 다시 출발하면 같은 미래다. 부동소수 오차 안에서다). 손을 뗀 속도는 `spring_release`로만 준다. 이어받는 속도를 실수로 덮지 않으려는 것이다.
 7. **움직임 줄이기.** `reduce_motion`은 필수 인자다. 참이면 `spring_to`·`spring_release` 모두 목표에 정지한 스프링을 돌려주고 놓은 속도도 쓰지 않는다. 값은 앱의 `window_metrics::reduce_motion`([움직임 줄이기 연결](reduce-motion-design.md))이다. 도는 중에 참으로 바뀌면 앱이 `spring_at_rest(target)`으로 붙인다.
-8. **잘못된 값.** `response`가 0 이하, `damping_fraction`이 0 이하(끝나지 않는 스프링), 값이 유한하지 않으면 전환이 없다. 언제 물어도 `to`이고 NaN을 내지 않는다.
+8. **잘못된 값.** `response`가 0 이하, `damping_fraction`이 0 이하(끝나지 않는 스프링)이거나 유한하지 않음, `from`·`to`·`velocity`가 유한하지 않으면 전환이 없다. 언제 물어도 `to`이고 NaN을 내지 않는다. `to`가 유한하지 않으면 `from`, 그것도 아니면 0이다. `rest_threshold`가 유한하지 않은 것은 0 이하와 같이 기본값으로 본다.
 9. 입력·초점·접근성·테마·고대비와 닿는 곳이 없다. 값만 계산한다. 배율은 값의 단위가 정한다.
 
 ## 결정
@@ -150,7 +151,7 @@ std::function<input_action(const sheet_release&)> release {};
 
 ### Android
 
-같은 코드다. Java 소스와 닿는 곳이 없고 unsupported로 둘 것도 없다. 터치 접촉의 속도는 controller 공용 경로(`motion_track::velocity_at`)가 `drag_velocity`로 만든다. `luil_core_tests`는 플랫폼을 모르는 층의 test라 Android에서도 그대로 돌린다. 움직임 줄이기는 Android가 `window_metrics::reduce_motion`을 채우기 전까지 거짓이다. 모바일 데모는 `make_metrics_message`를 이미 넓혔으므로 값이 서면 `app.cpp`가 `sheets_page::set_reduce_motion`으로 넘긴다(`sheets_page::handle`은 metrics 메시지를 보지 못한다).
+같은 코드다. Java 소스와 닿는 곳이 없고 unsupported로 둘 것도 없다. 터치 접촉의 속도는 controller 공용 경로(`motion_track::velocity_at`)가 `drag_velocity`로 만든다. `luil_core_tests`는 플랫폼을 모르는 층의 test라 Android에서도 그대로 돌린다. 움직임 줄이기는 Android에서도 `window_metrics::reduce_motion`으로 온다. 모바일 데모는 `app.cpp`가 `sheets_page::set_reduce_motion`으로 넘긴다(`sheets_page::handle`은 metrics 메시지를 보지 못한다).
 
 ## 다른 기능과의 관계
 
