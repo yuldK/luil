@@ -37,6 +37,7 @@ namespace luil {
     {
         file_change_kind kind { file_change_kind::modified };
         // 감시 경로 기준 상대 경로다. 구분자는 두 플랫폼 모두 '/'다.
+        // file 감시는 부모 폴더 기준이라 그 파일의 이름이다.
         std::u8string path {};
         // renamed의 옛 이름이다. 나머지는 비었다.
         std::u8string old_path {};
@@ -53,6 +54,7 @@ namespace luil {
     {
         file_watch_ticket ticket {};
         std::vector<file_change> changes {};
+        // 한 경로는 묶음 안에서 한 번만 나온다 (path로든 old_path로든).
         // 넘쳤다. changes는 일부이거나 비었고, 앱은 그 범위를 다시 훑어야 한다.
         bool rescan { false };
         file_watch_end end { file_watch_end::none };
@@ -61,7 +63,7 @@ namespace luil {
 
     struct file_watcher_config
     {
-        // 감시 thread에서 불린다. 받았으면 참이다 (결정 1).
+        // 감시 thread에서 불린다. 받았으면 참이다 (결정 1). 비어 있으면 받은 것으로 본다.
         std::function<bool(file_change_batch)> deliver {};
         // 마지막 변경 뒤 이만큼 조용하면 묶음을 낸다.
         std::chrono::milliseconds settle { 100 };
@@ -89,7 +91,9 @@ namespace luil {
 }
 ```
 
-비공개 파일은 셋이다. 합치기·짝짓기·디바운스·넘침은 OS를 모르는 순수 로직이라 core의 `src/host/file_watch_batch.h`·`.cpp`에 둔다. OS 호출은 `src/win32/file_watcher_win32.cpp`와 `src/android/file_watcher_android.cpp`에 둔다.
+헤더는 이 위에 복사·이동 금지와 비공개 생성자(`http_client`와 같다), test가 쓰는 `file_change::operator==`를 더한다.
+
+비공개 파일은 셋에 test 손잡이 header 하나다. 합치기·짝짓기·디바운스·넘침·거절된 묶음의 재전달은 OS를 모르는 순수 로직이라 core의 `src/host/file_watch_batch.h`·`.cpp`에 둔다(`file_watch_batch`와 `offer_file_change_batch`). OS 호출은 `src/win32/file_watcher_win32.cpp`와 `src/android/file_watcher_android.cpp`에 둔다. Windows의 작은 버퍼 test 손잡이 `win32::set_file_watch_buffer_bytes_for_tests`만 `src/win32/file_watcher_win32.h`에 따로 둔다.
 
 ## 규칙
 
@@ -98,6 +102,7 @@ namespace luil {
 - 그 thread가 OS를 기다리고, 묶음을 짓고, `deliver`를 차례로 부른다. 앱은 `deliver`에서 `post_app_message_ticketed`로 넘기고 그 표가 0이 아닌지를 답한다.
 - `deliver` 안에서 `add`·`remove`는 되고 `stop`은 안 된다. 자기 자신을 join한다. debug 빌드가 assert로 잡는다. 던지면 삼키고 거절로 본다.
 - 묶음은 감시 표 하나에 하나다. 한 번에 여러 감시의 묶음이 나가면 표마다 따로 부른다.
+- `add`를 다른 thread에서 부르면 감시 thread가 OS 감시를 걸 때까지 기다린다. 돌아온 뒤의 변경은 놓치지 않는다. `remove`는 기다리지 않고 감시 thread에 넘긴다.
 
 **끝맺음.** 받은 표마다 `end != none`인 묶음이 정확히 하나 온다. `stop`이 먼저 오면 오지 않는다.
 
@@ -115,14 +120,18 @@ namespace luil {
 | removed | created | modified |
 | created | created | created |
 | created(A) | renamed A→B | created(B) |
+| modified(A) | renamed A→B | renamed A→B |
 | removed(B) | renamed A→B | renamed A→B |
 | renamed A→B | modified(B) | renamed A→B |
 | renamed A→B | renamed B→C | renamed A→C |
 | renamed A→B | removed(B) | removed(A) |
+| renamed A→B | created(A) | created(B), modified(A) |
 
-- 이름 바꿈의 짝은 Windows가 이어 오는 `FILE_ACTION_RENAMED_OLD_NAME`·`NEW_NAME`, inotify가 같은 cookie의 `IN_MOVED_FROM`·`IN_MOVED_TO`다. 묶음을 낼 때까지 짝이 없으면 옛 이름만은 removed, 새 이름만은 created다. 감시 밖으로 나가고 들어온 것이 이 길이다.
+- 묶음은 묶기 시작한 때와 지금 사이의 순 변화다. 한 경로는 묶음 안에서 한 번만 나온다(`path`로든 `old_path`로든). 그래서 마지막 줄(편집기가 원본을 백업 이름으로 옮기고 새 원본을 쓰는 저장)은 이름 바꿈이 아니라 두 항목으로 풀린다. 원본은 내용이 바뀌었고 백업 이름은 새로 생겼다. 제자리로 돌아온 이름 바꿈(A→B 뒤 B→A)은 modified(A)다.
+- 이름 바꿈의 짝은 Windows가 이어 오는 `FILE_ACTION_RENAMED_OLD_NAME`·`NEW_NAME`, inotify가 같은 cookie의 `IN_MOVED_FROM`·`IN_MOVED_TO`다. 묶음을 낼 때까지 짝이 없으면 옛 이름만은 removed, 새 이름만은 created다. 감시 밖으로 나가고 들어온 것이 이 길이다. 반쪽 사이에 다른 이벤트가 끼어도 짝이 아니다. 반쪽이 두 번의 읽기에 걸쳐 와도 된다.
+- `file` 감시는 부모 폴더의 변경을 다 합친 **뒤에** 이름으로 거른다. 임시 이름의 created가 있어야 이름 바꾼 저장이 그 파일의 항목 하나가 된다. 그래서 `max_changes`는 부모 폴더 전체의 항목 수로 센다. 거른 뒤 남는 것이 없으면 묶음을 내지 않는다.
 - `deliver`가 거짓이면 그 묶음을 버리지 않는다. 다음 묶음에 합쳐 `settle` 뒤에 다시 낸다. 합친 것이 `max_changes`를 넘으면 비우고 rescan이다. 끝 묶음도 같은 길로 다시 낸다.
-- OS 넘침(Windows의 빈 결과나 `ERROR_NOTIFY_ENUM_DIR`, inotify의 `IN_Q_OVERFLOW`)은 그 감시의 rescan이다. 감시는 다시 걸린다.
+- OS 넘침(Windows의 빈 결과나 `ERROR_NOTIFY_ENUM_DIR`, inotify의 `IN_Q_OVERFLOW`)은 그 감시의 rescan이다. 감시는 다시 걸린다. inotify의 큐는 감시자 하나에 하나라 어느 감시의 것이 빠졌는지 모른다. 그 감시자의 모든 감시에 rescan을 단다.
 
 **종류의 뜻.** 두 플랫폼이 같은 뜻이 되게 맞춘다.
 
@@ -168,7 +177,7 @@ namespace luil {
 - 겹친 I/O의 `ReadDirectoryChangesW`를 I/O 완료 포트 하나에 묶는다. thread는 `GetQueuedCompletionStatusEx`로 기다리고, 기다림의 시한은 가장 가까운 묶음 시각이다. 핸들 수에 64개 상한이 없다.
 - `stop`과 `add`·`remove`는 `PostQueuedCompletionStatus`로 thread를 깨운다. 감시를 풀 때는 `CancelIoEx` 뒤 그 완료를 받고 나서 버퍼를 놓는다. `blocking_io_canceller`는 쓰지 않는다. 동기 I/O가 아니라서다.
 - 버퍼는 감시마다 64 KB다. 네트워크 경로는 64 KB를 넘는 버퍼를 거절한다. 모든 경로를 같은 크기로 두어 갈래를 만들지 않는다.
-- 감시 폴더가 지워지면 읽기가 오류로 끝난다. 그 오류를 `lost`로 바꾼다(오류 값은 구현 때 실측한다). 핸들은 옮겨 간 폴더를 따라가므로, 묶음을 낼 때 `GetFinalPathNameByHandleW`를 처음 경로와 견주어 달라졌으면 `lost`다. 안의 변경이 없으면 늦게 안다.
+- 감시 폴더가 지워지면 읽기가 오류로 끝난다. 그 오류를 `lost`로 바꾼다(`ERROR_ACCESS_DENIED`다. 지움이 대기 중인 폴더라 다시 걸기도 같은 오류로 실패한다). 핸들은 옮겨 간 폴더를 따라가므로, 묶음을 낼 때 `GetFinalPathNameByHandleW`를 처음 경로와 견주어 달라졌으면 `lost`다. 안의 변경이 없으면 늦게 안다.
 - 핸들 소유는 `src/win32/owned_handle.h`, OS 오류 글은 `win32::make_last_error`를 쓴다(아래 비공개 helper). 경로 변환은 `src/win32/utf8.h`의 `utf8_to_utf16`·`utf16_to_utf8`이 맡는다.
 - 한계: SMB 공유는 서버가 변경 알림을 주지 않으면 `add`가 실패하거나 알림이 오지 않는다. 다른 기계가 바꾼 것은 늦거나 빠질 수 있다. 이동식 드라이브는 열린 핸들 때문에 "안전하게 제거"가 막힐 수 있다. 앱이 감시를 내려야 한다.
 
@@ -176,7 +185,8 @@ namespace luil {
 
 - `inotify_init1(IN_NONBLOCK | IN_CLOEXEC)`과 정지용 `eventfd`를 `poll` 하나로 기다린다. 시한은 가장 가까운 묶음 시각이다. JNI도 Java도 쓰지 않는다. 감시 thread는 JVM에 붙지 않는다. Java 0줄 방침([android-design.md](android-design.md))과 부딪칠 것이 없다.
 - 거는 표시는 `IN_CREATE | IN_DELETE | IN_MODIFY | IN_CLOSE_WRITE | IN_MOVED_FROM | IN_MOVED_TO | IN_DELETE_SELF | IN_MOVE_SELF | IN_ONLYDIR`이다. 뿌리의 `IN_DELETE_SELF`·`IN_MOVE_SELF`·`IN_IGNORED`·`IN_UNMOUNT`는 `lost`다.
-- `subtree`는 폴더마다 watch를 건다. 새 폴더(`IN_CREATE | IN_ISDIR`, 들어온 `IN_MOVED_TO | IN_ISDIR`)는 watch를 먼저 걸고 그 안을 훑어 이미 있는 항목을 created로 낸다. watch를 걸기 전에 생긴 파일이 이렇게 잡히고, 겹친 것은 created+created로 합쳐진다. 안에서 옮긴 폴더는 watch 표의 경로를 고친다. 밖으로 나간 폴더는 그 아래 watch를 푼다.
+- `subtree`는 폴더마다 watch를 건다. 새 폴더(`IN_CREATE | IN_ISDIR`, 들어온 `IN_MOVED_TO | IN_ISDIR`)는 watch를 먼저 걸고 그 안을 훑어 이미 있는 항목을 created로 낸다. watch를 걸기 전에 생긴 파일이 이렇게 잡히고, 겹친 것은 created+created로 합쳐진다. 안에서 옮긴 폴더는 watch 표의 경로를 고친다. 밖으로 나간 폴더는 그 아래 watch를 푼다. 같은 읽기 안에 `IN_MOVED_TO` 짝이 오지 않은 폴더가 밖으로 나간 것이다.
+- 한 감시자 안에서 두 감시가 같은 폴더를 걸면 inotify는 같은 wd를 준다. wd마다 그것을 쓰는 감시를 세고 마지막 감시가 놓을 때만 푼다. 같은 폴더의 파일 둘을 `file`로 따로 거는 것이 흔한 모양이다.
 - watch 수가 `max_user_watches`를 넘으면(`ENOSPC`) `add`는 빈 표와 오류다. 이미 선 `subtree`가 새 폴더에서 넘으면 그 감시는 `lost`다. 일부만 보는 감시를 조용히 두지 않는다.
 - 앱 전용 저장소는 보장한다. 경로는 `android_app::activity->internalDataPath`(`GameActivity`)이고 `run_application`이 `set_files_directory`에 주는 값과 같다. 비공개 `android::files_directory()`는 앱이 부를 수 없고, 공개 접근자는 범위 밖이다. 앱은 자기 `android_main`이 받은 `android_app`에서 읽는다.
 - 공유 저장소는 FUSE를 거쳐 다른 앱이 만든 변경이 오지 않을 수 있어 보장하지 않는다.
@@ -184,7 +194,8 @@ namespace luil {
 
 ### 비공개 helper
 
-이 기능가 두 번째 사용자가 되는 helper 둘을 먼저 `refactor:` 커밋으로 꺼낸다. 오류 글의 `win32::make_last_error`([win32_error.h](../src/win32/win32_error.h))와 JNI의 `jni_local_frame`·`jni_failed`([java_vm.h](../src/android/java_vm.h))는 이미 한 곳에 있다. 감시자는 JNI를 쓰지 않아 앞의 것만 쓴다.
+- `src/win32/owned_handle.h`의 `owned_handle`은 `CloseHandle`로 닫는 핸들을 쥔다. 감시자는 폴더 핸들과 완료 포트에, `platform_services_win32.cpp`는 파일·잠금·프로세스에 쓴다.
+- `src/android/errno_text.h`의 `android::make_errno_error(message)`는 `make_last_error`처럼 글만 만든다(`errno`는 부른 바로 뒤에 읽는다). 감시자는 이 글을 `std::u8string& error`에 쓰고, `platform_result` 래퍼(`errno_failure`)는 `platform_services_android.cpp`에 있다.
 
 | 옮길 것 | 지금 자리 | 새 자리 |
 | --- | --- | --- |
