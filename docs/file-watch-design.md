@@ -1,0 +1,211 @@
+# 파일 변경 감시
+
+폴더 하나, 그 아래 전부, 또는 파일 하나의 변경을 OS 알림으로 받아 앱에 묶음으로 건넨다. Windows는 `ReadDirectoryChangesW`, Android는 NDK의 inotify다. 공개 형식은 새 헤더 `include/luil/app/file_watcher.h`의 `file_watcher`·`file_watcher_config`·`file_change_batch`다. thread 수명과 전달은 [`http_client`](http-client-design.md)와 같은 계약이다.
+
+## 문제
+
+- 저장소 어디에도 감시 원시가 없다. `src/`에 `ReadDirectoryChangesW`도 inotify도 없다. 앱이 직접 thread를 세우고, OS 호출을 걸고, 막힌 기다림을 풀 정지 길을 따로 짓는다.
+- 결과를 나르는 길은 `app_host::post_app_message`다. app inbox는 `reject_newest`라 포화하면 조용히 버린다([app_host.h](../include/luil/app/app_host.h), [messaging.md](concepts/messaging.md)). 원 이벤트를 하나씩 메시지로 만들면 폭주 한 번에 알림이 사라지고, 앱은 사라진 것도 모른다.
+- 같은 파일의 저장 한 번이 이벤트 여럿이다. luil의 `replace_file_atomically`부터 `<이름>.<pid>.tmp`에 쓰고 이름을 바꾼다([platform-services-design.md](platform-services-design.md)). 합치는 규칙이 없으면 앱은 임시 파일을 읽으려 하거나 같은 파일을 여러 번 다시 읽는다.
+- 두 OS의 뜻이 다르다. Windows는 이름 바꿈을 옛 이름·새 이름 두 항목으로, inotify는 cookie로 짝지은 두 이벤트로 준다. inotify는 하위 폴더를 따라가지 않는다. 넘침은 Windows가 빈 결과로, inotify가 `IN_Q_OVERFLOW`로 알린다. 앱마다 이 차이를 다시 맞춘다.
+- 정지가 종료 순서에 끼지 않는다. 감시 thread가 `deliver` 도중에 앱 자원이 부서지면 그 자리가 곧 use-after-free다.
+
+## 공개 형식
+
+`include/luil/app/file_watcher.h`, namespace `luil`. [platform_services.h](../include/luil/app/platform_services.h) 옆이다. `include/luil/app`은 core 검사 범위라([verify_core_portability.cmake](../cmake/verify_core_portability.cmake)) OS 헤더를 들이지 않는다.
+
+```cpp
+namespace luil {
+    // 0은 "받아들이지 않았다"이다 (http_ticket과 같다).
+    struct file_watch_ticket
+    {
+        std::uint64_t value { 0 };
+        [[nodiscard]] explicit operator bool() const noexcept { return value != 0; }
+        [[nodiscard]] bool operator==(const file_watch_ticket&) const noexcept = default;
+    };
+
+    enum class file_watch_scope
+    {
+        folder,  // 그 폴더의 바로 아래 항목
+        subtree, // 그 아래 전부
+        file,    // 파일 하나 (부모 폴더를 보고 이름으로 거른다)
+    };
+
+    enum class file_change_kind { created, removed, modified, renamed };
+
+    struct file_change
+    {
+        file_change_kind kind { file_change_kind::modified };
+        // 감시 경로 기준 상대 경로다. 구분자는 두 플랫폼 모두 '/'다.
+        std::u8string path {};
+        // renamed의 옛 이름이다. 나머지는 비었다.
+        std::u8string old_path {};
+    };
+
+    enum class file_watch_end
+    {
+        none,    // 감시가 이어진다
+        removed, // 앱이 remove했다
+        lost,    // 대상이 사라졌거나 OS가 감시를 끊었다. error가 이유다
+    };
+
+    struct file_change_batch
+    {
+        file_watch_ticket ticket {};
+        std::vector<file_change> changes {};
+        // 넘쳤다. changes는 일부이거나 비었고, 앱은 그 범위를 다시 훑어야 한다.
+        bool rescan { false };
+        file_watch_end end { file_watch_end::none };
+        std::u8string error {};
+    };
+
+    struct file_watcher_config
+    {
+        // 감시 thread에서 불린다. 받았으면 참이다 (결정 1).
+        std::function<bool(file_change_batch)> deliver {};
+        // 마지막 변경 뒤 이만큼 조용하면 묶음을 낸다.
+        std::chrono::milliseconds settle { 100 };
+        // 변경이 그치지 않아도 첫 변경 뒤 이만큼이면 낸다.
+        std::chrono::milliseconds max_delay { 1000 };
+        // 감시 하나의 묶음에 담을 상한이다. 넘으면 비우고 rescan이다.
+        std::size_t max_changes { 4096 };
+        std::chrono::milliseconds stop_budget { 1000 };
+    };
+
+    class file_watcher
+    {
+    public:
+        ~file_watcher(); // stop()을 부른다
+        [[nodiscard]] static std::unique_ptr<file_watcher> create(file_watcher_config configuration, std::u8string& error);
+        // 경로가 없거나(file이면 부모 폴더가 없거나) OS가 거절하면 빈 표이고 error에 적는다.
+        [[nodiscard]] file_watch_ticket add(std::u8string_view path, file_watch_scope scope, std::u8string& error);
+        // 모르는 표·끝난 표는 아무 일도 하지 않는다.
+        void remove(file_watch_ticket ticket) noexcept;
+        void stop() noexcept;
+    private:
+        struct engine;
+        std::unique_ptr<engine> engine_ {};
+    };
+}
+```
+
+비공개 파일은 셋이다. 합치기·짝짓기·디바운스·넘침은 OS를 모르는 순수 로직이라 core의 `src/host/file_watch_batch.h`·`.cpp`에 둔다. OS 호출은 `src/win32/file_watcher_win32.cpp`와 `src/android/file_watcher_android.cpp`에 둔다.
+
+## 규칙
+
+**thread와 전달.** 감시자는 thread 하나를 소유한다. [threading-model.md](concepts/threading-model.md)는 일반 worker를 앱 정책이라 했고 그 판단은 그대로다. 이것은 `http_client`처럼 OS API를 옳게 쓰는 데 필요한 부품이다. OS 알림은 막히는 기다림으로 오고, logic thread는 막힐 수 없다.
+
+- 그 thread가 OS를 기다리고, 묶음을 짓고, `deliver`를 차례로 부른다. 앱은 `deliver`에서 `post_app_message_ticketed`로 넘기고 그 표가 0이 아닌지를 답한다.
+- `deliver` 안에서 `add`·`remove`는 되고 `stop`은 안 된다. 자기 자신을 join한다. debug 빌드가 assert로 잡는다. 던지면 삼키고 거절로 본다.
+- 묶음은 감시 표 하나에 하나다. 한 번에 여러 감시의 묶음이 나가면 표마다 따로 부른다.
+
+**끝맺음.** 받은 표마다 `end != none`인 묶음이 정확히 하나 온다. `stop`이 먼저 오면 오지 않는다.
+
+- `remove`는 그 표의 남은 변경을 담은 마지막 묶음(`removed`)을 낸다. 앱 상태 기계는 "표를 받았으면 끝 묶음을 기다린다" 한 줄이다. `http_client`의 `cancel`이 답을 지우지 않는 것과 같은 이유다.
+- 감시 폴더(file이면 부모 폴더)가 지워지거나 옮겨지거나 OS가 감시를 끊으면 `lost`다. 그 뒤 그 표에는 묶음이 없다.
+
+**묶음 짓기.** 원 이벤트는 감시마다 모은다. 마지막 변경 뒤 `settle`이 지나거나 첫 변경 뒤 `max_delay`가 지나면 낸다. 같은 경로는 한 항목으로 합친다.
+
+| 앞 | 뒤 | 결과 |
+| --- | --- | --- |
+| created | modified | created |
+| created | removed | 없음 |
+| modified | modified | modified |
+| modified | removed | removed |
+| removed | created | modified |
+| created | created | created |
+| created(A) | renamed A→B | created(B) |
+| removed(B) | renamed A→B | renamed A→B |
+| renamed A→B | modified(B) | renamed A→B |
+| renamed A→B | renamed B→C | renamed A→C |
+| renamed A→B | removed(B) | removed(A) |
+
+- 이름 바꿈의 짝은 Windows가 이어 오는 `FILE_ACTION_RENAMED_OLD_NAME`·`NEW_NAME`, inotify가 같은 cookie의 `IN_MOVED_FROM`·`IN_MOVED_TO`다. 묶음을 낼 때까지 짝이 없으면 옛 이름만은 removed, 새 이름만은 created다. 감시 밖으로 나가고 들어온 것이 이 길이다.
+- `deliver`가 거짓이면 그 묶음을 버리지 않는다. 다음 묶음에 합쳐 `settle` 뒤에 다시 낸다. 합친 것이 `max_changes`를 넘으면 비우고 rescan이다. 끝 묶음도 같은 길로 다시 낸다.
+- OS 넘침(Windows의 빈 결과나 `ERROR_NOTIFY_ENUM_DIR`, inotify의 `IN_Q_OVERFLOW`)은 그 감시의 rescan이다. 감시는 다시 걸린다.
+
+**종류의 뜻.** 두 플랫폼이 같은 뜻이 되게 맞춘다.
+
+- `modified`는 "내용이 바뀌었을 수 있다"이다. 쓰기가 끝났다는 뜻이 아니다. Windows에는 닫힘 알림이 없다. Android는 `IN_MODIFY`와 `IN_CLOSE_WRITE`를 모두 받아 `modified` 하나로 합친다. `settle`이 유일한 완료 짐작이다.
+- Windows 거름은 이름(파일·폴더)과 `LAST_WRITE`·`SIZE`다. 속성만 바뀐 것은 받지 않는다. inotify의 `IN_ATTRIB`도 받지 않는다. 시각만 바꾼 것(`touch`)은 Windows에서 `modified`로 올 수 있다.
+- 폴더인지 파일인지는 싣지 않는다. Windows의 `FILE_NOTIFY_INFORMATION`에 그 값이 없다. 필요하면 앱이 본다.
+- 폴더 하나를 옮기거나 지우면 그 아래 항목마다 알리지 않을 수 있다. 앱은 그 경로 아래 전부의 변경으로 본다.
+- 처음 훑기는 하지 않는다. 앱은 `add`를 먼저 하고 그다음 읽는다. 거꾸로 하면 그 사이의 변경을 놓친다.
+
+**경로.** 경로는 UTF-8이고 감시 경로 기준 상대 경로다. Windows의 `\`는 `/`로 바꾼다. UTF-8·UTF-16으로 옮길 수 없는 이름(Android의 바이트열, Windows의 짝 없는 surrogate)은 항목으로 내지 않고 그 감시에 rescan을 단다. Windows가 짧은 이름(8.3)으로 준 이름은 `GetLongPathNameW`로 늘린다. 지워진 파일은 늘릴 수 없어 그대로 둔다.
+
+**정지.** `stop()`은 멱등이고 어느 thread에서든 부른다. 차례가 계약이다.
+
+1. 새 `add`를 거절한다.
+2. thread를 깨워 멈추고 join한다. 이 뒤로 `deliver`는 없다. 아직 내지 않은 변경은 버린다.
+3. 걸어 둔 OS 감시를 모두 풀고 `stop_budget` 안에서 OS가 버퍼를 놓기를 기다린다. 넘기면 버퍼를 일부러 남긴다(`http_client`와 같다).
+
+표준 host 순서에서는 `logic_driver::stop_workers()`에서 `stop()`을 부른다. `deliver`가 쥔 자원보다 먼저다. `logic_driver::cancel()`에서 할 일은 없다. 감시자는 오래 끌 일감을 들지 않는다.
+
+## 결정
+
+**1. API 모양.** `create(config, error)`와 `bool deliver`다. `deliver`가 거짓이면 감시자가 그 묶음을 다음 묶음에 합쳐 다시 낸다. `http_client`처럼 `void`로 두면 inbox가 거절해도 감시자가 몰라 앱마다 다시 훑는 코드를 써야 하고, `app_host&`를 받으면 host 없는 test와 도구에서 못 쓴다. 대신 감시자가 거절된 묶음을 상한까지 쥔다.
+
+**2. 전달 단위.** 원 이벤트를 하나씩 내지 않고 위 표대로 합친 묶음과 rescan 표식을 낸다. 변경을 보는 앱이 원하는 것은 "무엇을 다시 읽을까"이고, 원 이벤트는 폭주 때 inbox를 채운다. 그래서 최소 `settle`만큼 늦고 같은 경로의 중간 상태(created 뒤 removed)는 보이지 않는다.
+
+**3. 범위와 기본값.** `add`가 `folder`·`subtree`·`file` 가운데 하나를 받고 기본값은 없다. 앱이 고르는 비용을 의식하게 하기 위해서다. Android의 `subtree`는 폴더마다 watch를 걸어 `max_user_watches`에 묶인다.
+
+**4. 디바운스 값.** `settle` 100 ms, `max_delay` 1000 ms, `max_changes` 4096이 기본이다. 편집기 저장은 수 ms 안에 끝나고, 쉬지 않고 쓰는 로그도 1초마다 보인다. 백신·색인기가 그 뒤에 건드리면 묶음이 하나 더 온다.
+
+**5. Android 범위.** 앱 전용 저장소만 보장한다. 앱이 쓰는 설정과 자원이 거기에 있다. 공유 저장소는 받되 보장하지 않으므로 다른 앱의 변경을 놓칠 수 있다.
+
+**6. 네트워크 공유·이동식 드라이브.** 변경 알림이 약한 경로는 보장하지 않고 폴링 대체를 두지 않는다. 폴링은 주기 정책이 따로 필요하다. 그 경로를 보는 앱은 스스로 폴링한다.
+
+**7. 정지 예산.** `stop()`은 OS가 버퍼를 놓기를 `stop_budget`(기본 1초)까지만 기다린다. 다 놓을 때까지 기다리면 OS가 놓지 않을 때 종료가 멈춘다. 예산을 넘기면 버퍼를 일부러 남긴다.
+
+오류 글은 `platform_result`처럼 개발자용 영문 진단이고 화면 글이 없다.
+
+## 플랫폼
+
+### Win32
+
+- 감시마다 폴더 핸들 하나다. `CreateFileW(FILE_LIST_DIRECTORY, FILE_SHARE_READ | WRITE | DELETE, FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OVERLAPPED)`. `FILE_SHARE_DELETE`가 없으면 감시가 그 폴더의 삭제·이름 바꿈을 막는다.
+- 겹친 I/O의 `ReadDirectoryChangesW`를 I/O 완료 포트 하나에 묶는다. thread는 `GetQueuedCompletionStatusEx`로 기다리고, 기다림의 시한은 가장 가까운 묶음 시각이다. 핸들 수에 64개 상한이 없다.
+- `stop`과 `add`·`remove`는 `PostQueuedCompletionStatus`로 thread를 깨운다. 감시를 풀 때는 `CancelIoEx` 뒤 그 완료를 받고 나서 버퍼를 놓는다. `blocking_io_canceller`는 쓰지 않는다. 동기 I/O가 아니라서다.
+- 버퍼는 감시마다 64 KB다. 네트워크 경로는 64 KB를 넘는 버퍼를 거절한다. 모든 경로를 같은 크기로 두어 갈래를 만들지 않는다.
+- 감시 폴더가 지워지면 읽기가 오류로 끝난다. 그 오류를 `lost`로 바꾼다(오류 값은 구현 때 실측한다). 핸들은 옮겨 간 폴더를 따라가므로, 묶음을 낼 때 `GetFinalPathNameByHandleW`를 처음 경로와 견주어 달라졌으면 `lost`다. 안의 변경이 없으면 늦게 안다.
+- 같은 줄에서 뽑는 Win32 비공개 helper(핸들 소유와 OS 오류 글)를 쓴다. 경로는 `src/win32/utf8.h`로 옮긴다.
+- 한계: SMB 공유는 서버가 변경 알림을 주지 않으면 `add`가 실패하거나 알림이 오지 않는다. 다른 기계가 바꾼 것은 늦거나 빠질 수 있다. 이동식 드라이브는 열린 핸들 때문에 "안전하게 제거"가 막힐 수 있다. 앱이 감시를 내려야 한다.
+
+### Android
+
+- `inotify_init1(IN_NONBLOCK | IN_CLOEXEC)`과 정지용 `eventfd`를 `poll` 하나로 기다린다. 시한은 가장 가까운 묶음 시각이다. JNI도 Java도 쓰지 않는다. 감시 thread는 JVM에 붙지 않는다. Java 0줄 방침([android-design.md](android-design.md))과 부딪칠 것이 없다.
+- 거는 표시는 `IN_CREATE | IN_DELETE | IN_MODIFY | IN_CLOSE_WRITE | IN_MOVED_FROM | IN_MOVED_TO | IN_DELETE_SELF | IN_MOVE_SELF | IN_ONLYDIR`이다. 뿌리의 `IN_DELETE_SELF`·`IN_MOVE_SELF`·`IN_IGNORED`·`IN_UNMOUNT`는 `lost`다.
+- `subtree`는 폴더마다 watch를 건다. 새 폴더(`IN_CREATE | IN_ISDIR`, 들어온 `IN_MOVED_TO | IN_ISDIR`)는 watch를 먼저 걸고 그 안을 훑어 이미 있는 항목을 created로 낸다. watch를 걸기 전에 생긴 파일이 이렇게 잡히고, 겹친 것은 created+created로 합쳐진다. 안에서 옮긴 폴더는 watch 표의 경로를 고친다. 밖으로 나간 폴더는 그 아래 watch를 푼다.
+- watch 수가 `max_user_watches`를 넘으면(`ENOSPC`) `add`는 빈 표와 오류다. 이미 선 `subtree`가 새 폴더에서 넘으면 그 감시는 `lost`다. 일부만 보는 감시를 조용히 두지 않는다.
+- 앱 전용 저장소는 보장한다. 공유 저장소는 FUSE를 거쳐 다른 앱이 만든 변경이 오지 않을 수 있다고 알려져 있다. 실기기 확인 전 가정이라 보장하지 않는다.
+- JNI helper는 필요 없다. errno 글은 같은 줄의 비공개 helper 헤더에 맞춘다.
+
+## 다른 기능과의 관계
+
+파일을 다시 읽는 기능은 이 API만 쓰고 감시를 따로 짓지 않는다.
+
+- **파일 하나.** `file_watch_scope::file`로 건다. 부모 폴더를 보므로 파일이 지워졌다 다시 생겨도 감시가 이어진다. 파일이 아직 없어도 걸린다.
+- **다시 읽을 신호.** 그 파일 이름의 created·modified와, 새 이름이 그 파일인 renamed는 모두 "다시 읽어라"다. 옛 이름이 그 파일인 renamed와 removed는 "지금은 없다"다. rescan도 "다시 읽어라"다.
+- **임시 파일 뒤 이름 바꾸기 저장.** `a.json.tmp`에 쓰고 `a.json`으로 바꾸는 저장은 합치기 표대로 `a.json`의 created·modified·renamed 가운데 하나로 온다(덮인 `a.json`의 지움 알림이 먼저 오면 removed+created라 modified다). `file` 감시는 임시 이름을 거르므로 앱은 임시 파일을 보지 않는다. `a.json`의 removed와 created가 따로 오지 않는다.
+- **반쯤 쓴 파일.** `modified`는 쓰기 완료가 아니다. 읽다 해석에 실패하면 이전 값을 지키고 다음 묶음을 기다린다. 쓰는 쪽이 luil이면 `replace_file_atomically`를 쓴다.
+- **순서.** `add`를 먼저 하고 처음 읽기를 한다.
+
+## 확인
+
+- [file_watch_batch_tests.cpp](../tests/file_watch_batch_tests.cpp)(core): OS를 모르는 몫을 시계 없이 잠근다. 시각은 test가 준다. 합치기 표, 이름 바꿈 짝짓기, `settle`·`max_delay`, `max_changes`를 넘은 rescan, 거절된 묶음의 재전달과 `retried`, 끝 묶음이 하나뿐인 것이다.
+- [file_watcher_tests.cpp](../tests/file_watcher_tests.cpp): 실제 폴더와 OS 알림으로 세 범위의 변경, 임시 파일 저장이 한 항목인 것, `lost`, `remove`의 끝 묶음, `stop`이 예산 안에 끝나고 그 뒤 `deliver`가 없는 것을 잠근다.
+  - Windows(`luil_tests`)는 버퍼를 줄이는 test 손잡이로 넘침을 일으킨다.
+  - macOS(`luil_macos_platform_tests`)는 넘침 손잡이가 없어 그 test가 빠지고, 쌓인 표지 아래에서도 고침이 modified로 오는지 본다.
+  - Android는 `file_watcher_android.cpp`가 JVM이 필요 없어 `luil_core_tests`에 묶여 기기 셸에서 돈다. 감시 thread를 `deliver`에 묶어 둔 채 `max_queued_events`보다 많은 이벤트를 쌓아 넘침을 일으킨다. `replace_file_atomically`는 `luil` 쪽이라 여기서는 보지 않는다.
+- 데모의 files 페이지([데스크톱](../examples/demo/files_page.cpp), [모바일](../examples/mobile_demo/files_page.cpp))는 `files-watch-state`와 `files-watch-batch` label로 감시 상태와 마지막 묶음을 그린다. [mobile_demo_page_tests.cpp](../tests/mobile_demo_page_tests.cpp)가 묶음 글을 읽는다.
+  - 모바일 페이지가 쥔 것은 감시자가 아니라 감시자를 멈추는 함수 하나다. 페이지 소스는 감시자 구현 없이 `luil_core_tests`에 묶이므로, 페이지가 `file_watcher`의 멤버를 직접 부르면 Windows의 core test가 링크되지 않는다. `start_files_watch`가 `files_page.h`의 inline인 것도 같은 이유다.
+
+## 범위 밖
+
+- 폴링 감시(네트워크 공유·공유 저장소 대체).
+- 폴더인지 파일인지, 크기, 시각을 싣는 것. 앱이 필요하면 본다.
+- 처음 훑기와 폴더 내용 비교(스냅숏 diff).
+- 쓰기 완료를 알리는 종류. 두 플랫폼에서 같은 뜻으로 낼 길이 없다.
+- 감시 경로 기준 패턴 거르기(glob). 앱이 묶음을 거른다.
+- 다른 프로세스·다른 사용자의 감시 공유, 권한 상승이 필요한 폴더.
