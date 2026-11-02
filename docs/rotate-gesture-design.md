@@ -37,7 +37,7 @@ float rotation_step { 15.0f }; // 키 한 번의 각도 (도). 유한한 양수�
 
 // 기준점 아래의 내용을 두고 `degrees`만큼 돌린 상태다. 원점은 규칙의 식대로 움직이고 `rotation`은 접은 합이다.
 [[nodiscard]] zoom_view_state rotate_about(const zoom_view_config& config, zoom_point viewport, float degrees, zoom_point anchor) noexcept;
-// 원점 둘레로 `degrees`만큼 돌린 점이다. 누른 점을 내용 쪽으로 되돌릴 때는 `-degrees`를 준다.
+// 원점 둘레로 `degrees`만큼 돌린 점이다. 누른 점을 내용 쪽으로 되돌릴 때는 `-degrees`를 준다. 유한하지 않은 각도는 점 그대로다.
 [[nodiscard]] zoom_point rotate_point(zoom_point point, float degrees) noexcept;
 // 네 꼭짓점을 원점 둘레로 돌린 경계 상자다. 0도면 그대로다.
 [[nodiscard]] rect_f rotated_bounds(const rect_f& bounds, float degrees) noexcept;
@@ -83,7 +83,7 @@ else if (const auto* const rotate { message.get<rotate_intent>() }; rotate != nu
 - 쌓는 값과 서 있는지는 접촉 쌍의 것이다. 하나를 떼면 지워지고, 남은 접촉에 새 둘째가 합류하면 0에서 다시 쌓는다.
 - 발행 순서는 `pan_by`, `zoom_by`, `rotate_by`다. 기준점은 `zoom_by`와 같은 현재 가운데다. 앱은 셋을 지금 상태에 차례로 적용한다.
 - 보기에 `rotate_by`가 있어야 잰다. 접촉 쌍은 지금처럼 `zoom_by`·`pan_by`가 있어야 선다. `rotate_by`가 없는 보기는 핀치만 한다. 접촉 중에 최신 tree의 보기가 `rotate_by`를 잃으면 회전만 멈추고 접촉은 취소하지 않는다.
-- 진행 중에 `rotate_enabled`를 끄면 그 쌍의 회전만 멈추고 핀치와 이동은 이어진다. 다시 켜도 그 쌍은 되살아나지 않는다. `pinch_enabled`를 끄면 지금처럼 두 접촉을 함께 취소한다.
+- 진행 중에 `rotate_enabled`를 끄면 그 접촉의 회전만 멈추고 핀치와 이동은 이어진다. 다시 켜도 되살아나지 않는다. 설정은 `pinch_enabled`처럼 누른 접촉이 든 것이라, 첫 손가락을 떼고 새 손가락이 합류한 쌍도 그 접촉이 끝날 때까지 돌리지 않는다. `pinch_enabled`를 끄면 지금처럼 두 접촉을 함께 취소한다.
 - `minimum_rotation_angle`은 유한한 양수여야 한다(`valid_touch_gesture_config`). 잘못된 설정은 거절되고 기존 설정이 남는다.
 - 취소, 입력 큐 유실, 표면 소멸, 마우스·펜의 새 누름은 핀치와 같이 두 접촉을 함께 거둔다. 마우스·펜에는 회전이 없다. 핀치가 섞인 접촉이 경계 쓸기를 알리지 않는 규칙도 그대로다.
 
