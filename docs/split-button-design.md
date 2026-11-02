@@ -2,7 +2,7 @@
 
 기본 동작 단추와 펼침 메뉴를 한 버튼에 담는다. 본체를 누르면 그 동작이 나가고, 오른쪽 화살표를 누르면 메뉴가 열린다. 본체 동작이 없으면 버튼 전체가 메뉴를 여는 드롭다운 단추가 된다. 공개 형식은 [split_button_element.h](../include/luil/ui/split_button_element.h)의 `split_button_config`·`split_button_element`다.
 
-이 기능는 닫힌 필드 하나가 앵커 popup 하나를 여닫는 규약도 처음 세운다. 공통 부분은 [field_popup.h](../include/luil/ui/field_popup.h)의 `place_field_popup`·`field_popup_key_handler`로 올리고, 규약은 "필드 popup 열림 규약" 절에 모았다. 날짜 칸, 색 고르개, 메뉴 막대가 이것을 따른다.
+이 문서는 닫힌 필드 하나가 앵커 popup 하나를 여닫는 규약도 세운다. 공통 부분은 [field_popup.h](../include/luil/ui/field_popup.h)의 `place_field_popup`·`field_popup_key_handler`로 올리고, 규약은 "필드 popup 열림 규약" 절에 모았다. 날짜 칸, 색 고르개가 이것을 따르고 메뉴 막대는 여는 키와 항목 사이 이동만 달리 정한다.
 
 ## 문제
 
@@ -142,7 +142,7 @@ popups.push_back(luil::make_menu_popup(std::move(menu), std::move(popup)));
 | 키보드 초점이 필드를 떠남 | 열린 동안에만 root에 `set_focus_leave_action`을 단다(콤보와 같다) |
 
 - Esc는 필드가 처리하지 않는다. 열린 popup이 Esc를 먼저 가져간다(`window_surface.cpp`의 `escape_key` dismiss).
-- 앱 정책이 `menu()`를 돌려주면 메뉴가 열린 동안 Tab을 포함한 모든 키를 메뉴가 가져간다(`process_key`). 돌려주지 않는 앱에서는 Tab이 popup을 둔 채 초점을 옮기므로 초점 떠남 훅이 닫는다.
+- 앱 정책이 `menu()`를 돌려주면 메뉴가 열린 동안 Tab을 포함한 모든 키를 메뉴가 가져간다(`process_key`). 메뉴 키 경로(`process_menu_key`)가 먼저 받고 갖지 않은 키는 삼킨다. 최상위 메뉴의 ←/→는 하위 메뉴를 여닫을 때만 거기서 쓰이므로, 메뉴 막대의 이웃 메뉴 이동은 항목의 키 처리기가 아니라 이 경로에 넣어야 닿는다. 돌려주지 않는 앱에서는 Tab이 popup을 둔 채 초점을 옮기므로 초점 떠남 훅이 닫는다.
 
 **열기 키.** `field_popup_key_handler(open, set_open, down_opens)`가 만든다. 필드의 키 처리기는 닫혀 있을 때만 일한다.
 
@@ -178,7 +178,7 @@ popups.push_back(luil::make_menu_popup(std::move(menu), std::move(popup)));
 
 **Win32.**
 
-- 메뉴는 별도 popup 창이다. 앵커 창 client 기준으로 놓이고 host가 작업 영역으로 민다(`popup_screen_position`, `clamp_popup_position`). 위로 뒤집지 않으므로 뒤집기는 helper가 한다.
+- 메뉴는 별도 popup 창이다. 앵커 창 client 기준으로 놓이고 host가 작업 영역으로 민다(`popup_screen_position`, `clamp_popup_position`). 위로 뒤집지 않으므로 뒤집기는 helper가 하고, 그 범위는 앱이 주는 `limit`(창 client)이다. 창 client 밖으로 걸치던 메뉴는 창 안에 머문다(결정 2).
 - Alt+↓는 `WM_SYSKEYDOWN`이 키 이벤트로 나르고 Alt+F4만 시스템에 남는다. F4는 `WM_KEYDOWN`이다.
 - UIA는 본체에 Invoke, 화살표에 ExpandCollapse를 낸다. `uia_provider.cpp`와 `win32_window.cpp`는 건드리지 않는다.
 
