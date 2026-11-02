@@ -169,7 +169,7 @@ namespace luil {
 - `stop`과 `add`·`remove`는 `PostQueuedCompletionStatus`로 thread를 깨운다. 감시를 풀 때는 `CancelIoEx` 뒤 그 완료를 받고 나서 버퍼를 놓는다. `blocking_io_canceller`는 쓰지 않는다. 동기 I/O가 아니라서다.
 - 버퍼는 감시마다 64 KB다. 네트워크 경로는 64 KB를 넘는 버퍼를 거절한다. 모든 경로를 같은 크기로 두어 갈래를 만들지 않는다.
 - 감시 폴더가 지워지면 읽기가 오류로 끝난다. 그 오류를 `lost`로 바꾼다(오류 값은 구현 때 실측한다). 핸들은 옮겨 간 폴더를 따라가므로, 묶음을 낼 때 `GetFinalPathNameByHandleW`를 처음 경로와 견주어 달라졌으면 `lost`다. 안의 변경이 없으면 늦게 안다.
-- 같은 줄에서 뽑는 Win32 비공개 helper(핸들 소유와 OS 오류 글)를 쓴다. 경로는 `src/win32/utf8.h`로 옮긴다.
+- 핸들 소유는 `src/win32/owned_handle.h`, OS 오류 글은 `win32::make_last_error`를 쓴다(아래 비공개 helper). 경로 변환은 `src/win32/utf8.h`의 `utf8_to_utf16`·`utf16_to_utf8`이 맡는다.
 - 한계: SMB 공유는 서버가 변경 알림을 주지 않으면 `add`가 실패하거나 알림이 오지 않는다. 다른 기계가 바꾼 것은 늦거나 빠질 수 있다. 이동식 드라이브는 열린 핸들 때문에 "안전하게 제거"가 막힐 수 있다. 앱이 감시를 내려야 한다.
 
 ### Android
@@ -178,8 +178,23 @@ namespace luil {
 - 거는 표시는 `IN_CREATE | IN_DELETE | IN_MODIFY | IN_CLOSE_WRITE | IN_MOVED_FROM | IN_MOVED_TO | IN_DELETE_SELF | IN_MOVE_SELF | IN_ONLYDIR`이다. 뿌리의 `IN_DELETE_SELF`·`IN_MOVE_SELF`·`IN_IGNORED`·`IN_UNMOUNT`는 `lost`다.
 - `subtree`는 폴더마다 watch를 건다. 새 폴더(`IN_CREATE | IN_ISDIR`, 들어온 `IN_MOVED_TO | IN_ISDIR`)는 watch를 먼저 걸고 그 안을 훑어 이미 있는 항목을 created로 낸다. watch를 걸기 전에 생긴 파일이 이렇게 잡히고, 겹친 것은 created+created로 합쳐진다. 안에서 옮긴 폴더는 watch 표의 경로를 고친다. 밖으로 나간 폴더는 그 아래 watch를 푼다.
 - watch 수가 `max_user_watches`를 넘으면(`ENOSPC`) `add`는 빈 표와 오류다. 이미 선 `subtree`가 새 폴더에서 넘으면 그 감시는 `lost`다. 일부만 보는 감시를 조용히 두지 않는다.
-- 앱 전용 저장소는 보장한다. 공유 저장소는 FUSE를 거쳐 다른 앱이 만든 변경이 오지 않을 수 있다고 알려져 있다. 실기기 확인 전 가정이라 보장하지 않는다.
-- JNI helper는 필요 없다. errno 글은 같은 줄의 비공개 helper 헤더에 맞춘다.
+- 앱 전용 저장소는 보장한다. 경로는 `android_app::activity->internalDataPath`(`GameActivity`)이고 `run_application`이 `set_files_directory`에 주는 값과 같다. 비공개 `android::files_directory()`는 앱이 부를 수 없고, 공개 접근자는 범위 밖이다. 앱은 자기 `android_main`이 받은 `android_app`에서 읽는다.
+- 공유 저장소는 FUSE를 거쳐 다른 앱이 만든 변경이 오지 않을 수 있어 보장하지 않는다.
+- JNI helper는 필요 없다. errno 글은 아래 비공개 helper의 `android::make_errno_error`를 쓴다.
+
+### 비공개 helper
+
+이 기능가 두 번째 사용자가 되는 helper 둘을 먼저 `refactor:` 커밋으로 꺼낸다. 오류 글의 `win32::make_last_error`([win32_error.h](../src/win32/win32_error.h))와 JNI의 `jni_local_frame`·`jni_failed`([java_vm.h](../src/android/java_vm.h))는 이미 한 곳에 있다. 감시자는 JNI를 쓰지 않아 앞의 것만 쓴다.
+
+| 옮길 것 | 지금 자리 | 새 자리 |
+| --- | --- | --- |
+| `owned_handle` | `src/win32/platform_services_win32.cpp`의 익명 namespace | `src/win32/owned_handle.h` (header-only, 그대로 옮긴다) |
+| `errno_failure`의 글 | `src/android/platform_services_android.cpp`의 익명 namespace | `src/android/errno_text.h`의 `android::make_errno_error(message)` (`std::u8string`) |
+
+- `owned_handle`은 복제본이 없어 제자리에 두었던 것이다. 감시자가 폴더 핸들과 완료 포트에 쓰는 두 번째 사용자다. `platform_services_win32.cpp`는 자기 사본을 지우고 헤더를 쓴다.
+- `errno_failure`는 `platform_result`를 돌려줘 그대로는 옮길 수 없다. `make_last_error`처럼 글만 만들고(`errno`는 부른 바로 뒤에 읽는다), `platform_result` 래퍼는 `platform_services_android.cpp`에 남는다. 감시자는 이 글을 `std::u8string& error`에 쓴다.
+- 오류 문구와 호출 순서는 그대로다. 기존 `tests/platform_services_tests.cpp`가 무변경으로 통과해야 한다.
+- 범위 밖: `android_settings.cpp`의 `local_frame`. 소멸자에서 예외를 거두는 다른 뜻이다.
 
 ## 다른 기능과의 관계
 
@@ -209,3 +224,4 @@ namespace luil {
 - 쓰기 완료를 알리는 종류. 두 플랫폼에서 같은 뜻으로 낼 길이 없다.
 - 감시 경로 기준 패턴 거르기(glob). 앱이 묶음을 거른다.
 - 다른 프로세스·다른 사용자의 감시 공유, 권한 상승이 필요한 폴더.
+- 앱 전용 폴더의 경로를 주는 공개 접근자. 앱이 `android_app`에서 읽는다.
