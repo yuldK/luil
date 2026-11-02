@@ -33,7 +33,7 @@ using toast_severity = ui_severity;  // 옛 이름이다. toast_severity::info �
 ```
 
 ```cpp
-// include/luil/ui/info_bar_element.h
+// include/luil/ui/info_bar_element.h (severity.h와 text_block.h를 include한다. 비공개 배치 결과가 줄 구간을 든다)
 inline constexpr float info_bar_minimum_height { 40.0f };  // 논리 픽셀
 inline constexpr float info_bar_close_size { 24.0f };
 // 동작 단추를 옆에 둘 때 글에 남아야 하는 폭이다. 모자라면 단추가 글 아래로 간다.
