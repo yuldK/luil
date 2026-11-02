@@ -98,7 +98,7 @@ column.add_fit(std::make_unique<luil::info_bar_element>(std::move(bar)));  // �
 **구성.** root(`info_bar`)는 `access_role::alert` 몸통이다. 바탕·테·글리프·제목·본문은 root가 `draw_text_block`으로 직접 그린다. 접근 tree에 글 노드가 따로 서지 않는다. hit를 흡수한다(`set_hit_opaque`, 토스트와 같다). 자식은 최대 둘이고 owner는 셋 다 `config.owner`다.
 
 - `info_bar_action`: `text_button_element`(normal). `action_label`과 `action`이 둘 다 있을 때만 만든다. 하나만 있으면 눌러도 아무 일 없는 단추라 만들지 않는다.
-- `info_bar_close`: `button_element`(`codicons::icon_close`, role `toolbar`). `close`가 있을 때만 만든다.
+- `info_bar_close`: `button_element(codicons::icon_close, button_visual_role::toolbar)`. `close`가 있을 때만 만든다.
 - 둘 다 손 모양 커서이고 **Tab 자리다.** 토스트가 비운 까닭(곧 사라지는 알림)이 상주 알림에는 없다.
 - kind 셋은 `ui_element_id.h`의 `end_of_library_kinds` 바로 위에 더한다.
 
@@ -125,6 +125,7 @@ column.add_fit(std::make_unique<luil::info_bar_element>(std::move(bar)));  // �
 - 위·아래 여백은 `max(8, (최소 높이 - 한 줄 높이) / 2)`이다. 최소 높이는 `max(40, control_size)`다. 그래서 한 줄 막대는 최소 높이이고(한 줄 높이가 24 이하일 때) 첫 줄이 가운데 선다.
 - 글리프와 닫기 단추, 옆에 선 동작 단추는 첫 줄의 가운데에 맞춘다. 여러 줄이면 막대 가운데가 아니라 첫 줄에 붙는다.
 - 높이는 담는 쪽 몫이다. 모자라게 담으면 아래가 넘쳐 그려지고 자르지 않는다. 맞춤 담기(`add_fit`)가 규칙이다.
+- 좁은 막대의 경계는 자른다. 글 폭이 0 이하이면 본문을 재지 않고(한 글자 폭으로 접어 막대가 끝없이 길어지지 않는다) 그리지 않는다. 글 아래로 간 동작 단추는 오른쪽 가장자리 안(8 안쪽)으로 줄인다. `control_size`가 0 이하이거나 유한하지 않으면 정하지 않은 것으로 읽는다.
 
 **접근성.**
 
