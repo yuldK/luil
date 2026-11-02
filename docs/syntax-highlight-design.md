@@ -14,10 +14,20 @@
 ### 구간과 색 ([text_document.h](../include/luil/ui/text_document.h))
 
 ```cpp
-enum class text_color_role {
-    primary, secondary, accent, warning, error,
+enum class text_color_role
+{
+    primary,
+    secondary,
+    accent,
+    warning,
+    error,
     // 구문 색이다. 팔레트의 `syntax_*` 역할로 칠한다.
-    keyword, string, comment, number, type, function
+    keyword,
+    string,
+    comment,
+    number,
+    type,
+    function,
 };
 
 struct text_span
@@ -33,7 +43,7 @@ struct text_span
 ```cpp
 // 줄 하나를 칠한다. 줄 바꿈은 `line`에 들지 않는다.
 //  - `state`는 윗줄이 끝난 뒤의 상태이고, 첫 줄은 `initial_state`다.
-//  - 구간은 줄 처음 기준 offset으로 `spans`에 더한다.
+//  - 구간은 줄 처음 기준 offset으로 `spans`에 더한다 (`spans`는 비워서 건넨다).
 //  - 돌려주는 값은 이 줄이 끝난 뒤의 상태다.
 // (줄 글, 입력 상태)의 순수 함수여야 한다. 줄 번호나 밖의 값을 읽지 않는다.
 using syntax_line_lexer = std::function<int(std::u8string_view line, int state, std::vector<text_span>& spans)>;
@@ -42,6 +52,7 @@ inline constexpr std::chrono::microseconds syntax_unlimited_budget { std::chrono
 
 struct syntax_highlighter_config
 {
+    // 비어 있으면 아무 구간도 칠하지 않는다.
     syntax_line_lexer lexer {};
     int initial_state { 0 };
     // 이보다 긴 줄은 렉서에 보내지 않고, 구간 없이 입력 상태를 그대로 다음 줄에 넘긴다.
@@ -52,7 +63,7 @@ struct syntax_highlight_stats
 {
     std::size_t lines { 0 };
     std::size_t spans { 0 };
-    // 마지막 `update`·`advance`가 렉서에 보낸 줄 수다 (test·진단용).
+    // 마지막 `update`·`advance`가 렉서에 보낸 줄 수다 (test·진단용). `max_line_size`를 넘어 건너뛴 줄은 세지 않는다.
     std::size_t relexed { 0 };
 };
 
@@ -63,6 +74,7 @@ public:
     // 글이 바뀐 뒤 부른다. 지난 호출의 글과 견주어 바뀐 줄부터 다시 칠한다.
     // 편집이 닿은 줄은 늘 칠한다. 그 뒤(꼬리)는 `budget` 안에서만 칠하고 남기면 `pending()`이 참이다.
     void update(std::u8string_view text, std::chrono::microseconds budget = syntax_unlimited_budget);
+    // 남은 일을 이어 받는다. 예산이 아무리 작아도 대기 중인 첫 줄은 칠한다.
     void advance(std::chrono::microseconds budget);
     [[nodiscard]] bool pending() const noexcept;
     // 다른 문서를 열 때 앞 문서의 줄 기록을 버린다.
@@ -83,7 +95,13 @@ namespace luil::text {
         std::size_t offset { 0 };
         std::size_t removed { 0 };
         std::size_t inserted { 0 };
-        [[nodiscard]] constexpr bool empty() const noexcept { return removed == 0 && inserted == 0; }
+
+        [[nodiscard]] constexpr bool empty() const noexcept
+        {
+            return removed == 0 && inserted == 0;
+        }
+
+        [[nodiscard]] constexpr bool operator==(const text_change&) const noexcept = default;
     };
 
     [[nodiscard]] text_change text_change_between(std::u8string_view before, std::u8string_view after) noexcept;
@@ -92,7 +110,7 @@ namespace luil::text {
 
 ### 팔레트
 
-여섯 역할은 `neutral_color_palette`의 중립 색이다. 키 컬러와 무관하고, `warning_accent`·`error_accent`처럼 `compose_palette`가 그대로 옮긴다. 값은 초안이다.
+여섯 역할은 `neutral_color_palette`의 중립 색이다. 키 컬러와 무관하고, `warning_accent`·`error_accent`처럼 `compose_palette`가 그대로 옮긴다. 값은 `assets/style.json`에 있다.
 
 | 역할 | JSON 키 | 팔레트 칸 | 다크 | 라이트 |
 | --- | --- | --- | --- | --- |
@@ -104,7 +122,7 @@ namespace luil::text {
 | `function` | `syntaxFunction` | `syntax_function` | `#dcdcaa` | `#6e5320` |
 
 - 여섯 키는 모두 `neutral_optional_fields`의 행이다(`key|field|fallback`). 빠진 키는 같은 테마의 `primaryForeground`로 채운다. 앱이 LUIL_STYLE로 준 옛 JSON은 구문 색 없이 본문색으로 그린다.
-- 초안 값을 창 바탕, 표면 바탕, 그 위에 `input_background`를 합성한 바탕에 대 보면 모두 약 4.8:1 이상이다. 마지막이 입력 칸이 실제로 칠하는 색이다. 최종 값은 구현에서 대비 test로 고정한다.
+- 값을 창 바탕, 표면 바탕, 그 위에 `input_background`를 합성한 바탕에 대 보면 모두 약 4.8:1 이상이다. 합성 바탕이 입력 칸이 실제로 칠하는 색이다. 창 바탕에 합성한 색까지 네 바탕에서 4.5:1 이상인 것을 `tests/ui_theme_tests.cpp`가 잠근다.
 
 구현은 [syntax_highlighter.cpp](../src/ui/syntax_highlighter.cpp)와 [text_change.cpp](../src/text/text_change.cpp)에 둔다. 둘 다 Skia와 플랫폼을 모르는 core다.
 
@@ -121,11 +139,11 @@ namespace luil::text {
 
 **증분**
 1. `text_change_between(지난 글, 새 글)`로 바뀐 구간을 얻는다. 비어 있으면 아무 일도 없다.
-2. 바뀐 구간이 시작하는 줄부터, 새 글에서 바뀐 구간의 끝이 든 줄까지 렉서에 보낸다.
-3. 그 뒤 줄은 앞 줄이 끝난 상태가 지난번 그 줄을 칠할 때와 같아지는 줄에서 멈춘다. 한 줄 안의 편집은 보통 그 줄 하나로 끝난다. 여러 줄 주석을 열고 닫는 편집은 상태가 되돌아오는 줄까지 간다.
+2. 바뀐 구간이 시작하는 줄부터, 새 글에서 바뀐 구간의 끝이 든 줄까지 렉서에 보낸다. 바뀐 구간이 줄 처음에서 시작하고 윗줄이 홀로 선 CR로 끝나면 윗줄도 보낸다. 편집이 그 CR을 CRLF로 잇거나 가르기 때문이다.
+3. 그 뒤 줄은 앞 줄이 끝난 상태가 지난번 그 줄을 칠할 때 받은 입력 상태와 같아지는 줄에서 멈춘다. 한 줄 안의 편집은 보통 그 줄 하나로 끝난다. 여러 줄 주석을 열고 닫는 편집은 상태가 되돌아오는 줄까지 간다.
 4. 멈춘 뒤의 구간은 다시 칠하지 않고 `inserted - removed`만큼 옮겨 쓴다.
 
-도우미는 지난 글을 한 벌 쥐고 편집마다 splice한다. 줄마다 길이·끝 상태·구간 수를 쥐고, 구간은 줄 순서의 평면 vector 하나에 문서 offset으로 쥔다. 메모리는 글 크기에 줄당 16바이트, 구간당 32바이트쯤이다.
+도우미는 지난 글을 한 벌 쥐고 편집마다 splice한다. 줄마다 길이·입력 상태·끝 상태·구간 수를 쥐고, 구간은 줄 순서의 평면 vector 하나에 문서 offset으로 쥔다. 입력 상태까지 쥐는 것은 멈출 줄을 찾으려면 줄이 칠할 때 받은 입력 상태를 알아야 해서다. 메모리는 글 크기에 줄당 24바이트, 구간당 32바이트쯤이다.
 
 **게시**
 - 새 vector는 `spans()`가 부를 때 짓는다. 한 turn에 `update`가 여러 번이어도 한 번만 쓴다.
@@ -136,6 +154,9 @@ namespace luil::text {
 - `update`의 `budget`을 주면 편집이 닿은 줄까지는 늘 칠하고, 꼬리와 첫 불러오기는 예산 안에서만 칠한다. 남은 일은 `pending()`이 알리고 `advance`가 이어 받는다.
 - 아직 칠하지 않은 줄의 구간은 지난 색이 남는다. offset은 늘 현재 글에 맞고 낡는 것은 색의 뜻뿐이다. 처음 열 때는 남은 색이 없어 맨 위부터 차례로 색이 든다.
 - 예산을 주지 않으면 늘 수렴까지 칠한다. 기본이 이것이다.
+- 칠하지 못한 자리는 줄 번호의 오름차순 목록으로 쥔다. 목록의 줄은 앞 줄과 이어지지 않을 수 있는 줄이다. 칠하다가 입력 상태가 지난번과 같은 줄을 만나면 그 줄을 지나 다음 목록 줄로 건너뛴다.
+- 대기 중에 편집이 오면 그 편집이 닿은 줄의 상태가 앞 줄들에 기대므로, 대기 중인 줄 가운데 편집보다 앞선 것도 함께 칠한다. 편집이 닿은 줄의 색이 틀리게 굳지 않기 위해서다. 그 앞 대기분이 길면 이 편집의 비용에 든다.
+- `advance`는 예산이 아무리 작아도 대기 중인 첫 줄은 칠한다. 앱이 틱마다 작은 예산으로 불러도 끝내 수렴한다.
 
 **편집과 칸의 순서**
 - 앱은 `apply_text_edit` 다음에 `update`를 같은 logic turn에서 부르고, 트리를 짓는 쪽이 `spans()`를 `text_area_config::spans`에 넘긴다. `update`가 늦으면 칸이 한 frame 낡은 offset으로 그린다. 칸은 구간을 글 끝으로 자르고 코드포인트 처음으로 당겨 깨지지는 않지만, 엉뚱한 글자에 색이 얹힌다.
