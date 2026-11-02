@@ -4,10 +4,10 @@
 
 ## 문제
 
-- 접기는 두 곳이고 둘 다 ASCII 공백만 본다. [text_layout.cpp](../src/ui/text_layout.cpp)의 `build_text_layout`은 `content[cut] == u8' '`와 `find_last_of(u8' ')`로 자리를 찾고, [text_area_element.cpp](../src/ui/text_area_element.cpp)의 `wrap_paragraph`도 같은 두 식이다. 공백이 없으면 글자소 경계(`text::grapheme_boundaries`)에서 자른다.
-- 그래서 `https://example.com/a/b`나 `ABC-123-456`은 슬래시·하이픈이 아니라 폭이 다한 글자에서 갈린다. 일본어·중국어 문단은 공백이 없어 늘 글자소 접기로만 바뀌고, `」`·`。`가 줄 머리에 오고 `「`가 줄 끝에 남는다. `100 km`처럼 NBSP로 붙인 글도 글자 사이에서 갈릴 수 있다. 앱이 이것을 고칠 길이 없다.
-- 줄 끝에 매달려 폭에서 빠지는 것도 `u8' '`뿐이다. 전각 공백(U+3000)은 줄 폭에 들어 오른쪽 정렬과 가운데 정렬이 밀린다.
-- 두 구현이 조금 다르다. `build_text_layout`은 공백을 글자소 단위로 건너고 자른 자리를 글자소 경계로 맞춘다. `wrap_paragraph`는 `++cut`과 `cut = start + space + 1`로 byte 단위로 건너 맞추지 않는다. 공백 뒤에 결합 부호가 오면 측정기 길의 여러 줄 칸만 글자소 한가운데서 자른다.
+- 접기는 두 곳이었고 둘 다 ASCII 공백만 보았다. [text_layout.cpp](../src/ui/text_layout.cpp)의 `build_text_layout`은 `content[cut] == u8' '`와 `find_last_of(u8' ')`로 자리를 찾고, [text_area_element.cpp](../src/ui/text_area_element.cpp)의 `wrap_paragraph`도 같은 두 식이었다. 공백이 없으면 글자소 경계(`text::grapheme_boundaries`)에서 잘랐다.
+- 그래서 `https://example.com/a/b`나 `alpha-beta-gamma`는 슬래시·하이픈이 아니라 폭이 다한 글자에서 갈렸다. 일본어·중국어 문단은 공백이 없어 늘 글자소 접기로만 바뀌고, `」`·`。`가 줄 머리에 오고 `「`가 줄 끝에 남았다. `100 km`처럼 NBSP로 붙인 글도 글자 사이에서 갈릴 수 있었다. 앱이 이것을 고칠 길이 없었다.
+- 줄 끝에 매달려 폭에서 빠지는 것도 `u8' '`뿐이었다. 전각 공백(U+3000)은 줄 폭에 들어 오른쪽 정렬과 가운데 정렬이 밀렸다.
+- 두 구현이 조금 달랐다. `build_text_layout`은 공백을 글자소 단위로 건너고 자른 자리를 글자소 경계로 맞췄다. `wrap_paragraph`는 `++cut`과 `cut = start + space + 1`로 byte 단위로 건너 맞추지 않았다. 공백 뒤에 결합 부호가 오면 측정기 길의 여러 줄 칸만 글자소 한가운데서 잘랐다.
 - 길은 넷이다. label은 `label_element.cpp`의 `block_style`을 지나 `text_block.cpp`의 `wrap_lines`에서, markdown은 `markdown_element.cpp`에서, 여러 줄 칸의 native 길은 `layout_request`에서 `text_layout_request`를 짓고 `build_text_layout`에 닿는다. 여러 줄 칸의 측정기 길(`native_layout_`이 거짓)만 `wrap_paragraph`다.
 - [텍스트 레이아웃 설계](text-layout-design.md)가 첫 단계에서 공백 우선 정책을 보존하고 UAX #14를 별도 단계로 미뤘다. 이 문서가 그 단계다.
 
@@ -29,11 +29,11 @@ namespace luil::text {
     struct line_break_opportunity
     {
         std::size_t offset { 0 };
-        // LB4·LB5의 반드시 바꾸는 자리다.
+        // LB3·LB4·LB5의 반드시 바꾸는 자리다. 글 끝은 늘 참이다.
         bool mandatory { false };
     };
 
-    // 0은 넣지 않고 글 끝은 늘 넣는다 (LB3). 글자소 경계와 맞추는 일은 부르는 쪽의 몫이다.
+    // 0은 넣지 않고 글 끝은 늘 넣는다 (LB3). 빈 글은 빈 목록이다. 글자소 경계와 맞추는 일은 부르는 쪽의 몫이다.
     [[nodiscard]] std::vector<line_break_opportunity> line_break_opportunities(
         std::u8string_view text, line_break_policy policy = line_break_policy::hangul_words);
     // 접은 줄 끝에 매달려 줄 폭에서 빠지는 공백인가. 일반 분류 Zs 중 줄 나눔 분류가 GL이 아닌 것이다.
@@ -57,45 +57,57 @@ struct text_area_config { /* ... */ text::line_break_policy line_break { text::l
 ```
 
 - `label_element`는 `block_style`에서 `text_block_style::line_break`로 넘긴다. 나머지는 자기 `text_layout_request`에 싣는다.
+- config의 새 필드는 `wrap` 뒤(markdown은 끝)에 둔다. 지정 초기화는 필드를 건너뛸 수 있어 `{ .wrap = true, .max_lines = 2 }` 같은 기존 초기화가 그대로다.
 - 공개 헤더는 [luil.h](../include/luil/luil.h)의 `luil/text/grapheme.h` 옆에 더한다. `verify_umbrella_header.cmake`가 본다.
 
 ### 비공개 구현
 
 | 파일 | 하는 일 |
 | --- | --- |
-| `src/text/line_break.cpp` | LB1~LB31 규칙기. Skia와 플랫폼을 모르는 core다 |
+| `src/text/line_break.cpp` | LB2~LB31 규칙기. Skia와 플랫폼을 모르는 core다 |
 | `src/text/line_break_data.h` | 생성한 분류 표. 머리말에 Unicode 판과 출처를 적는다 |
 | `scripts/generate_line_break_data.py` | `generate_grapheme_data.py`와 같은 형태. UCD 디렉터리를 받고 판을 확인하고 CRLF로 쓴다 |
-| `src/ui/line_fold.h`·`.cpp` | 두 접기가 함께 쓰는 자리 고르기 (아래 "두 접기") |
+| `src/ui/line_fold.h`·`.cpp` | 두 접기가 함께 쓰는 자리 고르기 `choose_line_fold`와 물러서기 `previous_line_fold` (아래 "두 접기") |
 
-생성기는 Unicode 16.0.0의 `LineBreak.txt`, `EastAsianWidth.txt`(LB30), `emoji/emoji-data.txt`(LB30b의 Extended_Pictographic), `UnicodeData.txt`(LB15a·b의 Pi·Pf, LB1의 Mn·Mc, Zs, LB30b의 Cn)를 읽는다. 글자소 표와 같은 판이다.
+생성기는 Unicode 16.0.0의 `LineBreak.txt`, `EastAsianWidth.txt`(LB19a·LB30), `emoji/emoji-data.txt`(LB30b의 Extended_Pictographic), `UnicodeData.txt`(LB15a·b의 Pi·Pf, LB1의 Mn·Mc, Zs, LB30b의 Cn)를 읽는다. 글자소 표와 같은 판이다.
+
+- LB1은 생성 때 푼다. AI·SG·XX는 AL, CJ는 NS, SA는 Mn·Mc면 CM 아니면 AL로 적어 규칙기의 분류가 43개다. 파일에 없는 자리는 머리말이 적은 기본값(CJK 블록·Plane 2·3·U+1F000~1FAFF·U+1FC00~1FFFD는 ID, U+20A0~20CF는 PR)을 먼저 쓰고 나머지는 XX다.
+- `UnicodeData.txt`가 `<..., First>`·`<..., Last>` 두 줄로 접은 범위를 펴서 Cn(미할당)을 정한다. 펴지 않으면 한자·한글 음절이 모두 미할당으로 보인다.
+- 표에 없는 자리는 AL이다. 한글 음절(U+AC00~D7A3)은 코드가 H2(LV)·H3(LVT)를 계산하고, 생성기는 표의 값과 계산이 같은지 확인한다. ASCII 128칸 표를 따로 낸다.
+- 보조 표는 다섯이다. East Asian(F·W·H), 미할당 Extended_Pictographic, QU 가운데 Pi, QU 가운데 Pf, 매달리는 공백(Zs이고 GL이 아닌 것).
 
 ## 규칙
 
 **후보**
-- 규칙기는 UAX #14의 기본 규칙과 LB1의 기본 해석(AI·SG·XX는 AL, SA는 Mn·Mc면 CM 아니면 AL, CJ는 NS)을 그대로 따른다. `unicode` 정책은 `LineBreakTest.txt`를 모두 통과한다.
+- 규칙기는 UAX #14의 기본 규칙과 LB1의 기본 해석(AI·SG·XX는 AL, SA는 Mn·Mc면 CM 아니면 AL, CJ는 NS)을 그대로 따른다. `unicode` 정책은 `LineBreakTest.txt`를 모두 통과한다(16.0.0의 16,672건).
+- 위치마다 LB9로 결합 부호를 붙인 글자 하나(분류, 앞 글자의 코드포인트, 마지막이 ZWJ인지)를 두고 평가한다. 앞쪽 문맥은 걸으며 쥔다. 공백을 거슬러 건넌 글자(LB8·LB14·LB15a·LB16·LB17), 숫자 행렬 안인지(LB25), 이어진 RI 수(LB30a)다. 그래서 공백이나 숫자가 길게 이어져도 문단 길이에 비례한다. 뒤쪽은 두 글자까지 본다(LB15b·LB15c·LB25·LB28a).
+- East Asian·Pi·Pf·미할당 Extended_Pictographic은 분류가 아니라 앞 글자의 코드포인트로 묻는다(LB15a·b, LB19a, LB21a, LB30, LB30b). LB28a는 분류가 AL인 점선 원(U+25CC)을 글자로 지목한다.
 - `hangul_words`는 분류를 매긴 뒤 H2·H3·JL·JV·JT를 AL로 바꾼다. UAX #14는 띄어 쓰는 한국어에 LB26의 분류와 ID를 함께 AL로 바꾸는 tailoring을 든다. 이 정책은 그 가운데 한글 몫이다(결정 2). 한글 음절 사이, 한글과 라틴·숫자 사이에 후보가 없어 그 자리는 지금 접기와 같다. `서울-부산`처럼 하이픈·슬래시 뒤는 새로 바꾼다. 한자·가나(ID)는 바꾸지 않아 글자 사이에서 바꾼다.
+- 숫자 앞의 하이픈은 LB25(`HY × NU`)가 붙인다. `-5`나 `ABC-123-456`은 하이픈 뒤에서 바뀌지 않고, 칸보다 길면 비상 분할로 접힌다.
 - 후보는 코드포인트 경계다. 접기는 글자소 경계에 없는 후보를 버린다. 켠 구성의 글자소 경계는 플랫폼 ICU에서 올 수 있어 표의 판이 달라도 자르는 자리는 늘 글자소 경계다.
 - ASCII뿐인 문단은 128칸 표로 분류해 UTF-8 해독과 표 탐색을 건너뛴다.
+- 깨진 UTF-8은 byte 하나를 U+FFFD(CB) 하나로 본다. 자리는 글의 범위를 벗어나지 않는다.
 
 **접기**
 1. 줄 처음에서 폭에 드는 가장 먼 글자소 경계(`fit`)를 찾는다. 찾는 방법은 두 접기가 지금 쓰는 그대로다.
-2. `fit`에서 매달리는 공백(`line_break_hangs`)을 글자소 단위로 건넌다. 건넌 자리가 후보이면 거기서 자른다. 지금 "넘치는 자리가 공백이면 이어진 공백을 윗줄에 매단다"와 같다.
+2. `fit`에서 매달리는 공백(`line_break_hangs`)을 글자소 단위로 건넌다. 건넌 자리가 후보이거나 문단 끝이면 거기서 자른다. 지금 "넘치는 자리가 공백이면 이어진 공백을 윗줄에 매단다"와 같다.
 3. 아니면 줄 처음 뒤, `fit` 이하의 마지막 후보에서 자른다.
 4. 그런 후보가 없으면 `fit`에서 자른다(비상 분할). URL·긴 숫자·칸보다 긴 한국어 어절이 이 길이다. 한 글자소도 들지 않으면 한 글자소는 둔다.
-5. 보이는 끝은 자른 자리에서 매달리는 공백을 걷어낸 자리다. 줄 폭과 `size()`에는 보이는 끝까지만 든다. 줄의 범위와 caret stop에는 매단 공백이 남는다.
-6. native 길에서 줄 경계 문맥으로 폭이 늘어 다시 줄일 때도 앞 후보로 물러선다. 후보가 없을 때만 글자소로 물러선다.
+5. 보이는 끝은 자른 자리에서 매달리는 공백을 걷어낸 자리다. 줄 폭과 `size()`에는 보이는 끝까지만 든다. 줄의 범위와 caret stop에는 매단 공백이 남는다. 접지 않은 마지막 줄의 공백은 지금처럼 입력 칸의 caret 자리라 폭에 남는다.
+6. native 길에서 줄 경계 문맥으로 폭이 늘어 다시 줄일 때도 앞 후보로 물러선다. 후보가 없을 때만 글자소로 물러선다. 자른 자리 앞이 매단 공백이면 넘친 폭이 그 공백 몫이라 줄이지 않는다.
 
-- 매다는 공백은 U+0020, U+3000, U+2000~U+200A 가운데 GL이 아닌 것 같은 너비 있는 Zs다. NBSP(U+00A0)·U+2007·U+202F는 GL이라 매달지 않는다. ZW(U+200B)는 폭이 없어 걷어내지 않아도 같다. 탭은 지금처럼 글자로 둔다.
+- 매다는 공백은 U+0020, U+3000, U+1680, U+205F, U+2000~U+200A 가운데 GL이 아닌 것 같은 너비 있는 Zs다. NBSP(U+00A0)·U+2007·U+202F는 GL이라 매달지 않는다. ZW(U+200B)는 Zs가 아니고 폭이 없어 걷어내지 않아도 같다. 탭은 지금처럼 글자로 둔다. U+3000의 줄 나눔 분류는 SP가 아니라 BA지만 Zs라 매단다.
+- 매다는 것은 그 공백 하나뿐인 글자소다. 공백 뒤 결합 부호는 공백과 한 글자소이고 보이는 글자라 매달지 않는다. 두 접기가 같은 규칙이다.
 - 문단은 지금처럼 CR·LF·CRLF로만 나눈다. 문단 안의 BK·NL(U+000B, U+000C, U+0085, U+2028, U+2029)은 `mandatory`로 보고하지만 접기는 바꿀 수 있는 후보로만 쓴다(결정 5).
-- 접기가 필요 없는 문단(폭에 다 들거나 `wrap`이 거짓)은 후보를 구하지 않는다. 지금처럼 `full.width <= request.width`에서 끝난다.
+- 접기가 필요 없는 문단(폭에 다 들거나 `wrap`이 거짓)은 후보를 구하지 않는다. 지금처럼 `full.width <= request.width`에서 끝난다. `wrap_paragraph`는 첫 자리를 자를 때 한 번 구한다.
 
 **두 접기**
-- `build_text_layout`과 `wrap_paragraph`는 `fit`을 찾는 방법이 다르고 그 뒤가 같다. 2~5단계를 `src/ui/line_fold.h`의 함수 하나로 모은다. 두 곳은 후보와 글자소 경계, 줄 처음, `fit`을 넘기고 자른 자리와 보이는 끝을 받는다.
+- `build_text_layout`과 `wrap_paragraph`는 `fit`을 찾는 방법이 다르고 그 뒤가 같다. 2~5단계를 `src/ui/line_fold.h`의 `choose_line_fold`로 모으고, 6단계의 물러서기는 `previous_line_fold`다. 두 곳은 후보와 글자소 경계, 줄 처음, `fit`을 넘기고 자른 자리·보이는 끝·끝이 매단 공백인지(`line_fold`)를 받는다.
 - `wrap_paragraph`의 byte 단위 건너기는 이 함수로 바뀌어 글자소 경계에 맞는다.
 
 **cache**
 - `text_layout_request`의 기본 `operator==`가 새 필드를 비교한다. `text_layout_skia.cpp`의 `layout_key_hash`에도 섞는다. 정책만 다른 두 배치는 다른 항목이다.
+- `normalize_text_layout_request`는 `wrap`이 거짓인 요청의 정책을 기본값으로 맞춘다. 폭처럼 접지 않으면 기하에 쓰이지 않아, 정책만 다른 한 줄 배치가 cache를 따로 채우지 않는다.
 - `text_area_wrap_cache`는 쥔 정책을 하나 더 기억한다. `wrap_displayed`의 무효화 조건(`width_`·`wrap_`·`face_`·`font_revision_` 등)에 정책을 더해 `entries_`·`rows_`를 함께 비운다.
 - 후보는 문단을 접을 때 한 번 구한다. 여러 줄 칸은 그 결과를 wrap cache의 접은 자리로 쥐므로 frame마다 다시 구하지 않는다.
 
