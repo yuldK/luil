@@ -85,8 +85,8 @@ namespace luil::win32 {
 | --- | --- |
 | `src/host/taskbar_sync.h`·`.cpp` (core) | 바라는 상태와 적용한 상태를 견줘 셸에 할 호출 목록을 낸다. OS 헤더가 없다 |
 | `src/win32/taskbar_button.h`·`.cpp` | `ITaskbarList3`를 부르고 창별 기록과 아이콘 핸들을 쥔다 |
-| `src/win32/window_messages.h`·`.cpp` | `WM_APP` 번호표, 등록 메시지, `shell_event_of`, UIPI 허용 |
-| `src/win32/icon_from_image.h`·`.cpp` | `ui_image`를 `HICON`으로 옮긴다. tray가 같이 쓴다 |
+| `src/win32/window_messages.h`·`.cpp` | `WM_APP` 번호표, 등록 메시지, `shell_event_of`·`shell_event_message`, UIPI 허용 |
+| `src/win32/icon_from_image.h`·`.cpp` | `ui_image`를 `HICON`으로 옮기고 `HICON` 소유자 `owned_icon`을 둔다. tray가 같이 쓴다 |
 
 ## 규칙
 
@@ -106,7 +106,8 @@ namespace luil::win32 {
 
 **오버레이.** `icon_from_image`가 `ui_image`를 `HICON`으로 옮긴다. `read_image_pixels`([image_pixels.h](../src/ui/image_pixels.h))가 낸 픽셀을 알파 32비트 DIB로 바꾸고 `CreateIconIndirect`를 부른다.
 
-- 크기는 `GetSystemMetricsForDpi(SM_CXSMICON, 창 배율)`의 정사각형이다. 원본이 다르면 이 크기로 맞춘다. 창 배율이 바뀌면 오버레이만 새 크기로 다시 낸다.
+- 크기는 `GetSystemMetricsForDpi(SM_CXSMICON, 창 배율)`의 정사각형이다. 원본이 다르면 이 크기로 맞추되 비율을 지켜 가운데에 두고 남는 곳은 투명하다. 창 배율이 바뀌면 오버레이만 새 크기로 다시 낸다.
+- 색 비트맵은 **알파를 곱하지 않은 색**이다. 아이콘은 ICO 파일과 같은 모양으로 알파를 읽어, 곱한 색을 주면 반투명 가장자리가 한 번 더 곱해져 어두워진다. 마스크는 알파가 0인 자리만 투명으로 둔다. 알파가 모두 0인 그림은 알파 없는 아이콘으로 읽혀 마스크가 모양을 정하기 때문이다(마스크가 0이면 검은 사각형이 된다).
 - 같은 그림의 판정은 `ui_image::backing()` 포인터 비교다. 앱은 같은 `ui_image` 복사본을 frame마다 싣는다. 새로 지으면 새 그림이다.
 - 핸들은 교체·해제·창 파괴까지 쥔다. 셸이 복사하는지 참조하는지에 기대지 않는다.
 - 빈 이미지는 `SetOverlayIcon(hwnd, nullptr, L"")`로 해제한다. 설명만 바뀌면 같은 핸들로 다시 부른다. 변환에 실패하면 이전 오버레이를 두고 `failed`로 알린다. 설명이 잘못된 UTF-8이면 빈 글로 보내고 `error`에 적는다.
@@ -118,9 +119,9 @@ namespace luil::win32 {
 - 호출이 실패해도 적용한 것으로 기록하고 재시도하지 않는다. 다음 변화나 단추 재생성에서 다시 한다. `failed`로 한 번 알린다.
 - 관리자 권한으로 도는 앱은 UIPI가 셸이 보내는 등록 메시지를 막을 수 있다. 창을 만든 직후 `allow_shell_events`가 `ChangeWindowMessageFilterEx(MSGFLT_ALLOW)`를 건다. 두 메시지 모두 값을 싣지 않는다.
 
-**주 창이 숨은 동안.** `main_hidden`이면 주 창의 단추가 없다. 이 동안 주 창 요청은 쥐기만 하고 호출하지 않는다 (`waiting`). 숨기는 순간 `ready`를 거두고 적용 기록을 지운다. 보이면 단추가 새로 서므로 메시지를 기다린다. 이 경우에 메시지가 다시 오지 않는 판이 실측되면 숨김을 푼 직후 한 번 더 적용하는 길을 더한다.
+**주 창이 숨은 동안.** `main_hidden`이면 주 창의 단추가 없다. 이 동안 주 창 요청은 쥐기만 하고 호출하지 않는다 (`waiting`). 숨기는 순간 `ready`를 거두고 적용 기록을 지운다(적용 자리가 게시 wake마다 `main_hidden_`을 보고 `button_lost`를 부른다). 보이면 단추가 새로 서므로 메시지를 기다린다.
 
-**창 단위.** 독립 창이 사라지면 그 창의 기록과 아이콘이 함께 사라진다. 같은 앱의 창이 한 단추로 묶일 때 진행률이 어떻게 합쳐지는지는 실측 전이다.
+**창 단위.** 독립 창이 사라지면 그 창의 기록과 아이콘이 함께 사라진다(`destroy_secondary`가 지우고, 적용 자리가 살아 있는 독립 창의 id만 남기는 `retain`으로 다시 거른다). 같은 앱의 창이 한 단추로 묶일 때 진행률이 어떻게 합쳐지는지는 셸이 정한다.
 
 **접근성·테마·움직임.** 막대의 색과 불확정의 움직임은 셸이 그린다. 테마·고대비·배율을 luil이 줄 수 없다. 움직임 줄이기를 지키려는 앱은 `indeterminate` 대신 `normal`과 값을 싣는다. 막대에는 읽는 글이 없다. 앱은 같은 정보를 창 안에 글로도 둔다. 오버레이만 `description`을 셸의 접근 글로 넘긴다.
 
@@ -144,7 +145,7 @@ namespace luil::win32 {
 
 - `application_window::create()`가 창을 만든 뒤 `taskbar_button`을 연다. `CoCreateInstance(CLSID_TaskbarList, ...)`와 `HrInit()`이다. COM 포인터는 `Microsoft::WRL::ComPtr`다([file_dialog.cpp](../src/win32/file_dialog.cpp)와 같다). 새로 링크할 라이브러리는 없다. 호출은 UI thread의 STA에서만 한다. 개체를 만들면 능력 플래그가 참이다. `com_sta_scope`가 없으면 만들지 못해 거짓이고 보고는 `unavailable`이다.
 - 개체 하나를 모든 창이 나눠 쓴다. `HWND`를 인자로 받는다. `WM_DESTROY`에서 아이콘 핸들을 풀고 개체를 놓는다. `com_sta_scope`는 `wWinMain`의 지역이라 더 늦게 끝난다.
-- 등록 메시지는 `window_surface::handle_surface_message` 머리에서 `shell_event_of(message)`로 걸러 `surface_context::shell_event(surface, event)`로 소유자에게 알린다. 주 창과 보조 창의 프로시저가 둘 다 마지막에 이 함수를 부르므로 사본이 하나다. 소유자는 `taskbar_button_created`를 그 표면의 `HWND`로 `taskbar_button`에 넘긴다.
+- 등록 메시지는 `window_surface::handle_surface_message` 머리에서 `shell_event_of(message)`로 걸러 `surface_context::handle_shell_event(surface, event)`로 소유자에게 알린다(`shell_event`는 사건 enum의 이름이라 가상 함수는 `handle_`을 붙였다). 주 창과 보조 창의 프로시저가 둘 다 마지막에 이 함수를 부르므로 사본이 하나다. 소유자는 `taskbar_button_created`를 그 표면의 `HWND`로 `taskbar_button`에 넘긴다.
 - 독립 창은 같은 적용 자리에서 `frame->windows`를 훑어 `independent`인 것의 `HWND`로 적용한다. 창을 만든 직후(`create_secondary`)와 주 창을 만든 직후에 `allow_shell_events`를 건다.
 - 레이어드 표시나 Direct3D 합성 창도 작업 표시줄 단추는 같다.
 
