@@ -102,7 +102,6 @@ if (was_reduced != reduce_motion_)
 - 레이어드 창이 크기 변경을 미룬 동안에도 `make_window_metrics_message`가 가장 새 미룬 배치의 크기를 싣는다. 크기가 어긋난 metrics는 나가지 않는다. 메시지의 표는 inbox 순서라, 뒤따라 보내는 이 메시지가 앞선 미룬 배치의 표 비교(`deferred_placements::take_ready`)를 흔들지 않는다.
 - host가 아직 없을 때(`host_ == nullptr`)의 변경은 `post_window_metrics`가 버린다. 첫 metrics가 그때의 값을 싣는다.
 - 보조 창·popup은 같은 `reduce_motion_`을 `apply_frame_appearance`로 받는다. 따로 할 일이 없다.
-- 이 두 곳은 taskbar가 낸다(결정 4).
 
 ### Android
 
