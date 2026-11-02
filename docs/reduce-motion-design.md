@@ -37,8 +37,10 @@ struct window_metrics
 앱은 metrics 메시지를 받으면 상태에 두고, 새 전환을 시작할 때 읽는다.
 
 ```cpp
-sidebar_motion_ = luil::transition_to(sidebar_motion_, target_sidebar_width(), now, luil::motion_duration(luil::transition_duration, metrics_.reduce_motion));
+fade_ = luil::transition_to(fade_, 1.0f, now, luil::motion_duration(luil::transition_duration, metrics_.reduce_motion));
 ```
+
+데모의 사이드바 접힘은 이 길이 아니라 스프링이 맡는다. `spring_to`가 같은 `reduce_motion` 인자를 받는다([spring-design.md](spring-design.md)).
 
 Android의 읽기는 비공개다 (`src/android/android_settings.h`).
 
@@ -119,7 +121,7 @@ Android API의 사실은 이렇다.
 - `start()`에서 `refresh_system_theme()` 곁에서 한 번, `APP_CMD_RESUME`(설정 앱에서 돌아올 때, 고대비와 같은 이유)과 `APP_CMD_GAINED_FOCUS`(분할 화면처럼 재개 상태인 채 초점만 오가는 경우)에서 부른다. 글자 크기 표처럼 큰 조회가 아니므로 `refresh_system_settings()`에 묶지 않는다.
 - `post_metrics()`가 `metrics.reduce_motion`을 채우고, 같은 값 걸러내기에 `reported_reduce_motion_`을 더한다.
 - `render()`가 `state.reduce_motion = reduce_motion_`을 채운다.
-- `render()` 끝의 `update_context { now }` 둘(주 tree와 overlay)이 `reduce_motion_`을 싣는다.
+- `render()` 끝에서 `reduce_motion_`을 실은 `update_context` 하나를 지어 주 tree와 overlay의 `next_update`가 함께 쓴다.
 
 ## 다른 기능과의 관계
 
