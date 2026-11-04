@@ -2,7 +2,7 @@
 
 작업 표시줄 단추에 진행률(없음·불확정·정상·오류·일시정지와 0..1 값)과 오버레이 아이콘을 앱이 선언하는 길이다. 앱은 `ui_frame::taskbar`에 지금 바라는 상태를 싣고, UI thread가 바뀐 것만 `ITaskbarList3`로 옮긴다. Win32 전용이고, Android는 능력 플래그가 거짓이며 필드를 받고 무시한다. 공개 형식은 새 헤더 `include/luil/app/taskbar.h`의 `taskbar_request`·`taskbar_progress`·`taskbar_overlay`, `ui_platform_capabilities::taskbar`, Win32의 `taskbar_report`다.
 
-이 기능는 Win32 창 계층의 공통 자리도 정리한다. `WM_APP` 번호표, `TaskbarButtonCreated` 같은 등록 메시지의 수신, 능력 플래그를 게시하는 자리다. 뒤에 오는 tray와 hotkey가 같은 자리를 쓴다. 점프 목록은 이번 범위가 아니다.
+Win32 창 계층의 공통 자리도 이 문서가 정한다. `WM_APP` 번호표, `TaskbarButtonCreated` 같은 등록 메시지의 수신, 능력 플래그를 게시하는 자리다. tray와 hotkey가 같은 자리를 쓴다. [점프 목록](jump-list-design.md)은 같은 `taskbar_request`의 `jump_list` 칸이다.
 
 ## 문제
 
@@ -201,8 +201,8 @@ tray·hotkey·OS 알림도 Win32 창 계층의 공통 자리를 아래 규칙으
 
 ## 범위 밖
 
-- 점프 목록과 최근·자주 목록(파일 형식 등록이 필요하다). 점프 목록은 G7과 앱 식별 뒤다.
+- 최근·자주 목록(파일 형식 등록이 필요하다). 점프 목록의 작업은 [점프 목록](jump-list-design.md)이 다룬다.
 - 썸네일 도구 막대 단추(결정 2), 썸네일 자르기·툴팁, 탭 썸네일.
 - `FlashWindowEx`로 주목을 끄는 것. 활성화 요청은 [나중에 서는 초점](deferred-focus-design.md)이 다룬다.
-- 숨은 주 창을 대신하는 표시(트레이 툴팁 등)와 알림 배지 숫자.
-- 앱 식별(AUMID) 설정, Android 런처 숏컷·배지.
+- 숨은 주 창을 대신하는 표시(트레이 툴팁 등)와 알림 배지 숫자. [알림 영역 아이콘](tray-icon-design.md)이 다룬다 (앱이 툴팁과 그림에 싣는다).
+- Android 런처 숏컷·배지. 앱 식별(AUMID)은 [OS 알림](os-notification-design.md)이 세운다.

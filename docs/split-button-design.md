@@ -120,7 +120,7 @@ popups.push_back(luil::make_menu_popup(std::move(menu), std::move(popup)));
 - 본체의 ↓는 앱으로 흐른다. 목록 안 버튼의 ↓까지 가로채지 않는다.
 - Alt 조합은 값 단계·묶음 단계가 앱 단축키로 흘려보내므로 처리기 단계에서 받는다. Ctrl·Shift·Meta가 함께면 받지 않는다. Alt+F4는 시스템 몫이라 오지 않는다.
 - 드롭다운 단추(본체 없음)는 한 절반이 Enter·Space·↓·Alt+↓·F4를 모두 받는다.
-- 화살표에 초점이 있을 때의 Tab은 다음 자리가 아니라 Tab 순서의 처음으로 간다. `move_focus`(`ui_interaction.cpp`)가 묶음의 대표가 아닌 구성원을 순서에서 찾지 못해 처음에서 시작하기 때문이다. `choice_group_element`의 선택하지 않은 칸에서도 같다. controller의 몫이라 이 기능에서 고치지 않는다. 본체에서의 Tab은 다음 자리로 간다.
+- 화살표에 초점이 있을 때의 Tab도 다음 자리로 간다. `move_focus`(`ui_interaction.cpp`)가 `ui_tree::focus_stop_of`로 그 자리를 접은 묶음의 대표에서 센다([menu-focus-fixes-design.md](menu-focus-fixes-design.md)의 X-3).
 
 **접근성.** root는 `none`이라 접근 tree에서 접히고(`collect_access_children`) 두 절반이 형제로 선다.
 
@@ -142,7 +142,7 @@ popups.push_back(luil::make_menu_popup(std::move(menu), std::move(popup)));
 | --- | --- |
 | 바깥 누름·휠·Esc·창 이동·크기 변경·활성 전환 | popup의 `dismiss` factory. 메뉴는 어느 계기에도 닫는다. 글을 치는 popup만 이동·활성 전환에 남긴다(데모 검색 드롭다운) |
 | 항목 선택 | `menu_config::after_select` |
-| 필드를 다시 누름 | 클릭이 `set_open(!open)`을 낸다 |
+| 필드를 다시 누름 | 클릭이 누를 때의 `set_open(!open)`을 낸다(열려 있었으면 닫는다) |
 | 보조 기술 | `collapse` |
 | 키보드 초점이 필드를 떠남 | 열린 동안에만 root에 `set_focus_leave_action`을 단다(콤보와 같다) |
 
@@ -153,7 +153,7 @@ popups.push_back(luil::make_menu_popup(std::move(menu), std::move(popup)));
 
 - Alt+↓는 Alt만 눌렸을 때, F4는 수식 키 없이 `set_open(true)`를 낸다. `down_opens`가 참이면 수식 키 없는 ↓도 연다. 화살표 단추처럼 ↓가 달리 쓰이지 않는 자리에 준다.
 - 이미 열려 있으면 그 키들을 빈 목록으로 삼켜 앱 단축키로 새지 않게 한다. 그 밖의 키는 `std::nullopt`다.
-- 메뉴가 열려도 키보드 초점은 필드에 남는다. 메뉴 항목은 초점을 받지 않고(`set_tab_stop(false)`) 강조는 따로 선다. 닫힌 뒤에도 초점은 그 자리다. 메뉴가 아닌 popup(달력·색 고르개)의 키 경로는 그 노드가 정한다.
+- 메뉴가 열려도 키보드 초점은 필드에 남는다. 메뉴 항목은 초점을 받지 않고(`set_tab_stop(false)`) 강조는 따로 선다. 닫힌 뒤에도 초점은 그 자리다. 메뉴가 아닌 popup(달력·색 고르개)의 키 경로는 그 요소가 정한다. 색 고르개는 열 때 초점을 popup 표면의 판으로 옮기고 Esc로 닫으면 칸으로 돌린다([색 고르기](color-picker-design.md) 결정 3). 날짜 칸은 열 때 초점을 popup의 커서 날로 옮기고 Esc·날 고르기로 닫으면 칸으로 돌린다([날짜 고르기](date-picker-design.md) 결정 2).
 
 **한 번에 하나만.** 라이브러리가 강제하지 못한다. popup 목록이 앱 상태이기 때문이다. 앱이 어느 필드의 `set_open(true)`를 처리할 때 다른 anchored popup의 열림을 모두 지운다. 데모는 열린 필드의 owner 하나(`open_popup_`)를 둔다. 값이 하나라 둘이 함께 열릴 수 없다.
 
@@ -163,7 +163,7 @@ popups.push_back(luil::make_menu_popup(std::move(menu), std::move(popup)));
 - `start`는 popup 왼쪽을 필드 왼쪽에, `end`는 popup 오른쪽을 필드 오른쪽에 맞춘다. 가로는 `limit` 안으로 민다.
 - `limit`은 앱이 준다. Android는 내용 영역이고 Win32는 창 client다. 작업 영역은 host만 알기 때문에, Win32에서 창 밖으로 걸칠 수 있던 popup도 이 helper는 창 안에 둔다.
 
-**열린 동안 필드를 누를 때.** 바깥 누름이 먼저 `set_open(false)`를 내고(`window_surface.cpp`) 클릭이 이어진다. 클릭은 뗄 때의 tree에서 액션을 꺼낸다(`ui_interaction.cpp`의 뗌 처리). 그 사이 `open == false` frame이 게시되면 클릭이 `set_open(true)`를 내 되열릴 수 있다. `dropdown_element`도 같은 모양이다. 고칠 자리는 controller라 이 기능에서 하지 않는다. 확인 test가 현재 동작을 재현해 잠갔고 결과는 다음과 같다. `open == true` tree에서 화살표를 눌러 두고 `open == false` tree를 게시한 뒤 떼면 `set_open(true)`가 나간다. 게시가 없으면 같은 누름은 `set_open(false)`다. 닫으려던 누름이 도로 여는 쪽은 앞의 경우뿐이다.
+**열린 동안 필드를 누를 때.** 바깥 누름이 먼저 `set_open(false)`를 내고(`window_surface.cpp`) 클릭이 이어진다. 누를 때 펼쳐 있던 요소의 클릭은 누를 때의 tree의 액션이라 `set_open(false)`다([menu-focus-fixes-design.md](menu-focus-fixes-design.md)의 X-4). 뗄 때의 tree에서 액션을 꺼내면 그 사이 게시된 `open == false` frame의 `set_open(true)`가 나가 되열린다. 게시가 있든 없든 같은 누름은 닫는다.
 
 ## 결정
 
@@ -216,4 +216,4 @@ popups.push_back(luil::make_menu_popup(std::move(menu), std::move(popup)));
 - 한 노드 SplitButton 역할(결정 1).
 - 마지막으로 쓴 동작이 본체가 되는 동작. 앱의 상태다.
 - `dropdown_element`·`combo_box_element`에 Alt+↓ 달기. 같은 처리기를 쓰는 한 줄이지만 기존 요소의 동작이 바뀐다.
-- 위·옆 방향 배치와 꼬리. teaching_tip의 몫이다. 터치 판정 영역을 넓히는 장치도 없다.
+- 위·옆 방향 배치와 꼬리. [안내 풍선](teaching-tip-design.md)이 네 방향 자리 함수와 꼬리를 둔다. 터치 판정 영역을 넓히는 장치도 없다.

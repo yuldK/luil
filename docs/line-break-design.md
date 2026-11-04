@@ -50,10 +50,11 @@ struct text_layout_request
     text::line_break_policy line_break { text::line_break_policy::hangul_words };
 };
 
-struct text_block_style { /* ... */ text::line_break_policy line_break { text::line_break_policy::hangul_words }; };
-struct label_config     { /* ... */ text::line_break_policy line_break { text::line_break_policy::hangul_words }; };
-struct markdown_config  { /* ... */ text::line_break_policy line_break { text::line_break_policy::hangul_words }; };
-struct text_area_config { /* ... */ text::line_break_policy line_break { text::line_break_policy::hangul_words }; };
+// 네 칸은 비면 앱 스타일의 `text.wrap_policy`다 ([줄 나눔 정책 스타일 키](wrap-policy-key-design.md)).
+struct text_block_style { /* ... */ std::optional<text::line_break_policy> line_break {}; };
+struct label_config     { /* ... */ std::optional<text::line_break_policy> line_break {}; };
+struct markdown_config  { /* ... */ std::optional<text::line_break_policy> line_break {}; };
+struct text_area_config { /* ... */ std::optional<text::line_break_policy> line_break {}; };
 ```
 
 - `label_element`는 `block_style`에서 `text_block_style::line_break`로 넘긴다. 나머지는 자기 `text_layout_request`에 싣는다.

@@ -17,8 +17,9 @@ Win32 입력의 장치 종류를 보존하고, 터치에만 끌어 스크롤하�
 | 펜 | 펜촉 접촉은 좌클릭, 연속 접촉은 더블 클릭 | 텍스트 선택·드래그·손잡이 조작 | 배럴 버튼을 누른 접촉은 우클릭 | 비접촉 이동으로 커서·툴팁 갱신 |
 
 펜을 오래 누르거나 쓸어도 터치 제스처는 실행하지 않는다. 일반 컨트롤에는 필압·기울기로
-별도 액션을 부여하지 않는다. 지우개 끝의 접촉은 삼킨다. 삭제나 우클릭으로 임의 변환하지
-않으며 일반 컨트롤을 실행하지 않는다. 잉크 편집은 후속 기능의 범위다. 웹뷰에는 펜
+별도 액션을 부여하지 않는다. 지우개 끝의 접촉은 [잉크 캔버스](ink-design.md)만 받고 일반
+컨트롤은 삼킨다. 삭제나 우클릭으로 임의 변환하지 않는다. 삼키는 자리는 tree를 아는 컨트롤러다
+([잉크 입력](ink-input-design.md)). 웹뷰에는 펜
 종류·버튼·지우개·필압 등 원래 정보를 그대로 전달해 웹 콘텐츠가 자체 동작을 결정한다.
 
 ## Win32 메시지 수신
@@ -33,6 +34,12 @@ UI 스레드는 메시지를 받는 즉시 `GetPointerType`과 `GetPointerTouchI
 `GetPointerPenInfo`를 조회하고 값을 복사한다. 이 값은 메시지를 받은 스레드와 현재
 메시지에 종속되므로 입력 스레드에 포인터 ID만 보내 나중에 조회하지 않는다.
 [GetPointerInfo 문서](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-getpointerinfo)
+
+펜의 압력·기울기는 `POINTER_PEN_INFO`의 마스크를 보고 옮긴다(`pen_values_of`). luil이 쥔 펜
+접촉의 `WM_POINTERUPDATE`에서 `historyCount`가 1보다 크면 `GetPointerPenInfoHistory`로 합쳐 온
+과거 표본을 읽어 현재 표본 앞에 오래된 것부터 추적기에 넣는다. 포인터마다 마지막으로 보낸
+`frameId`를 들고 그보다 이른 표본은 거른다(`pen_history_order`). 기록 조회가 실패하면 현재 표본만
+보낸다.
 
 복사한 값은 Win32 구조체를 담지 않는 `pointer_sample`로 옮기고,
 `pointer_sequence_tracker`가 접촉별 상태를 들고 입력 이벤트로 바꾼다
@@ -76,6 +83,7 @@ Android 앱 host는 GameActivity가 모아 준 움직임·키 이벤트를 [`inp
 
 - 손가락·펜은 Win32와 같은 `pointer_sequence_tracker`를 거친다. 도구 종류가 장치다 (`TOOL_TYPE_FINGER`·`STYLUS`·`ERASER`·`MOUSE`). 한 이벤트의 여러 포인터 중 번호가 가리키는 것만 누름·뗌이고 나머지는 이동이다. 묶여 온 과거 표본은 오래된 것부터 넣는다. `ACTION_CANCEL`(시스템 뒤로 가기 제스처 등)은 모든 접촉의 취소다.
 - 펜 배럴 버튼은 `BUTTON_STYLUS_PRIMARY`(일부 펜은 `SECONDARY`)다. 호버는 `ACTION_HOVER_*`다.
+- 펜의 압력·기울기는 `start`가 켠 `AXIS_PRESSURE`·`TILT`·`ORIENTATION` 축으로 읽는다. 극좌표 기울기는 W3C의 두 축으로 옮긴다(`pen_tilt_of`).
 - 마우스는 DOWN과 버튼 동작(`ACTION_BUTTON_PRESS`) 중 먼저 온 쪽이 누름이다. 실제 마우스는 둘 다 보내고 주입된 마우스는 DOWN만 보낸다. 휠은 `AXIS_VSCROLL`·`HSCROLL`의 한 눈금을 120으로 옮긴다.
 - 좌표는 안전 영역의 원점만큼 빼 tree 좌표로 옮기고, 배율은 `density / 160`이다.
 - **시각의 단위가 섞여 있다.** 움직임 이벤트의 현재 시각은 Java `MotionEvent`처럼 밀리초이고 과거 표본과 키 이벤트는 나노초다. 기기에서 `CLOCK_MONOTONIC`과 맞대 확인했다. libc++의 `steady_clock`은 `CLOCK_MONOTONIC`이라 값을 옮기기만 한다 (기기 test가 고정한다).
@@ -92,6 +100,8 @@ Android 앱 host는 GameActivity가 모아 준 움직임·키 이벤트를 [`inp
 | `pointer_id` | 이동·누름·뗌 | 접촉 하나의 수명 동안 안정적인 id, 마우스는 0 |
 | `in_contact` | 이동 | 펜촉·손가락이 닿아 있는가 (펜 hover와 접촉을 가른다) |
 | `scale` | 누름 | 누른 표면의 물리 / 논리 배율 |
+| `pen` | 이동·누름·뗌 | 펜의 압력(0~1, 모르면 비어 있다)·기울기·지우개 표식(`pen_sample`), 마우스·터치는 비어 있다 |
+| `button_switch` | 취소 | 접촉 중 배럴 버튼이 바뀌어 거둔 취소, 바로 뒤에 새 누름이 온다 |
 
 `pointer_cancelled_event`는 클릭·우클릭·drop을 실행하지 않는 상태 정리다. 마우스는
 화면 밖 합성 뗌으로 거둔다.

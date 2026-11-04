@@ -59,6 +59,8 @@ namespace luil {
         bool rescan { false };
         file_watch_end end { file_watch_end::none };
         std::u8string error {};
+        // 앞서 deliver가 거절한 묶음을 다시 낸 것이다. 그 사이의 변경이 합쳐졌을 수 있다.
+        bool retried { false };
     };
 
     struct file_watcher_config
@@ -127,10 +129,12 @@ namespace luil {
 | renamed A→B | removed(B) | removed(A) |
 | renamed A→B | created(A) | created(B), modified(A) |
 
-- 묶음은 묶기 시작한 때와 지금 사이의 순 변화다. 한 경로는 묶음 안에서 한 번만 나온다(`path`로든 `old_path`로든). 그래서 마지막 줄(편집기가 원본을 백업 이름으로 옮기고 새 원본을 쓰는 저장)은 이름 바꿈이 아니라 두 항목으로 풀린다. 원본은 내용이 바뀌었고 백업 이름은 새로 생겼다. 제자리로 돌아온 이름 바꿈(A→B 뒤 B→A)은 modified(A)다.
+- 묶음은 묶기 시작한 때와 지금 사이의 순 변화다. 한 경로는 묶음 안에서 한 번만 나온다(`path`로든 `old_path`로든). 그래서 마지막 줄(편집기가 원본을 백업 이름으로 옮기고 새 원본을 쓰는 저장)은 이름 바꿈이 아니라 두 항목으로 풀린다. 원본은 내용이 바뀌었고 백업 이름은 새로 생겼다. 제자리로 돌아온 이름 바꿈(A→B 뒤 B→A)은 modified(A)다. 생겼다 사라져 묶음이 비면 모은 자리와 묶기 시작한 때도 잊는다. 다음 변경은 `settle`과 `max_delay`를 처음부터 센다. 자리를 남기면 낼 것이 없어 묶음을 짓지 않으므로 순 변화 없는 변경만 이어지는 폴더에서 메모리가 끝없이 는다.
 - 이름 바꿈의 짝은 Windows가 이어 오는 `FILE_ACTION_RENAMED_OLD_NAME`·`NEW_NAME`, inotify가 같은 cookie의 `IN_MOVED_FROM`·`IN_MOVED_TO`다. 묶음을 낼 때까지 짝이 없으면 옛 이름만은 removed, 새 이름만은 created다. 감시 밖으로 나가고 들어온 것이 이 길이다. 반쪽 사이에 다른 이벤트가 끼어도 짝이 아니다. 반쪽이 두 번의 읽기에 걸쳐 와도 된다.
 - `file` 감시는 부모 폴더의 변경을 다 합친 **뒤에** 이름으로 거른다. 임시 이름의 created가 있어야 이름 바꾼 저장이 그 파일의 항목 하나가 된다. 그래서 `max_changes`는 부모 폴더 전체의 항목 수로 센다. 거른 뒤 남는 것이 없으면 묶음을 내지 않는다.
-- `deliver`가 거짓이면 그 묶음을 버리지 않는다. 다음 묶음에 합쳐 `settle` 뒤에 다시 낸다. 합친 것이 `max_changes`를 넘으면 비우고 rescan이다. 끝 묶음도 같은 길로 다시 낸다.
+- `deliver`가 거짓이면 그 묶음을 버리지 않는다. 다음 묶음에 합쳐 `settle` 뒤에 다시 낸다. 합친 것이 `max_changes`를 넘으면 비우고 rescan이다. 끝 묶음도 같은 길로 다시 낸다. 다시 낸 묶음은 `retried`가 참이다. 쥔 것이 순 변화 없이 사라지면 다음 묶음은 거짓이다. 받는 쪽이 앞서 거절한 일을 이어 세는지 시간으로 짐작하지 않게 하는 칸이다.
+- `retried`가 보는 범위는 감시마다 다르다. `file` 감시는 그 파일이다. 앱에 나가는 것은 이름이 맞는 항목뿐이라 거절한 것도 그것뿐이다. 그 항목이 사라지면 같은 폴더의 다른 이름이 묶음에 남아 있어도 다음 묶음은 거짓이다. 옛 이름으로 남은 이름 바꿈은 사라진 것이 아니다. `folder`·`subtree` 감시는 묶음 전체다. 항목마다 세지 않으므로 거절한 항목이 사라져도 그 사이에 모인 다른 항목이 남아 있으면 참이고, 모은 것이 모두 사라져야 거짓이다. rescan과 끝 묶음은 항목으로 가르지 않으므로 앞서 거절했으면 참이다.
+- 앱이 거절을 이어 가는 동안에는 생겼다 사라진 항목의 빈 칸이 묶음을 받을 때까지 남는다(거절이 풀리면 비워진다). `max_changes`는 살아 있는 항목만 세어 이 칸을 막지 않으므로 칸 수는 거절이 이어진 시간에 묶인다.
 - OS 넘침(Windows의 빈 결과나 `ERROR_NOTIFY_ENUM_DIR`, inotify의 `IN_Q_OVERFLOW`)은 그 감시의 rescan이다. 감시는 다시 걸린다. inotify의 큐는 감시자 하나에 하나라 어느 감시의 것이 빠졌는지 모른다. 그 감시자의 모든 감시에 rescan을 단다.
 
 **종류의 뜻.** 두 플랫폼이 같은 뜻이 되게 맞춘다.
@@ -196,16 +200,6 @@ namespace luil {
 
 - `src/win32/owned_handle.h`의 `owned_handle`은 `CloseHandle`로 닫는 핸들을 쥔다. 감시자는 폴더 핸들과 완료 포트에, `platform_services_win32.cpp`는 파일·잠금·프로세스에 쓴다.
 - `src/android/errno_text.h`의 `android::make_errno_error(message)`는 `make_last_error`처럼 글만 만든다(`errno`는 부른 바로 뒤에 읽는다). 감시자는 이 글을 `std::u8string& error`에 쓰고, `platform_result` 래퍼(`errno_failure`)는 `platform_services_android.cpp`에 있다.
-
-| 옮길 것 | 지금 자리 | 새 자리 |
-| --- | --- | --- |
-| `owned_handle` | `src/win32/platform_services_win32.cpp`의 익명 namespace | `src/win32/owned_handle.h` (header-only, 그대로 옮긴다) |
-| `errno_failure`의 글 | `src/android/platform_services_android.cpp`의 익명 namespace | `src/android/errno_text.h`의 `android::make_errno_error(message)` (`std::u8string`) |
-
-- `owned_handle`은 복제본이 없어 제자리에 두었던 것이다. 감시자가 폴더 핸들과 완료 포트에 쓰는 두 번째 사용자다. `platform_services_win32.cpp`는 자기 사본을 지우고 헤더를 쓴다.
-- `errno_failure`는 `platform_result`를 돌려줘 그대로는 옮길 수 없다. `make_last_error`처럼 글만 만들고(`errno`는 부른 바로 뒤에 읽는다), `platform_result` 래퍼는 `platform_services_android.cpp`에 남는다. 감시자는 이 글을 `std::u8string& error`에 쓴다.
-- 오류 문구와 호출 순서는 그대로다. 기존 `tests/platform_services_tests.cpp`가 무변경으로 통과해야 한다.
-- 범위 밖: `android_settings.cpp`의 `local_frame`. 소멸자에서 예외를 거두는 다른 뜻이다.
 
 ## 다른 기능과의 관계
 
