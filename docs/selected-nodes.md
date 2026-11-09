@@ -50,7 +50,8 @@ offset = luil::apply_pager_command(offset, page_count, command);
 
 ## 시·분과 합자
 
-시·분 칸은 `time_picker_hour`, `time_picker_minute` kind와 config의 owner를 쓴다.
+시·분 칸은 `time_picker_hour`, `time_picker_minute` kind와 config의 owner에 `/hour`·`/minute`을 붙인 owner를 쓴다.
+칸 안의 스핀 단추가 칸의 owner로 id를 지으므로, 두 칸이 같은 owner면 단추 id가 겹쳐 보조 기술 tree에서 분의 단추가 사라진다.
 `interaction_policy::text_target_of`에 두 kind를 등록하고 타자·붙여넣기·IME를 기존
 `apply_text_edit`와 `make_text_input_view`로 잇는다. 스핀 변경도 초안 전체를 바꾸는 메시지다.
 `read_time_picker`가 범위를 판정하며, 12 AM은 0시, 12 PM은 12시로 읽는다.
