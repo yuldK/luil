@@ -1,5 +1,9 @@
 # 테마와 글꼴
 
+`current_system_appearance()`는 어느 스레드에서나 host가 마지막으로 관찰한 표시 설정 전체를 돌려준다. `resolve_color_theme(preference, value.high_contrast, value.prefers_light)`로 표면과 같은 테마를 고른다. 고대비이면 `high_contrast_palette_for(value.contrast_colors)`를 쓴다.
+
+`app_delegate::make_system_appearance_message`는 UI 스레드에서 불린다. 첫 메시지는 첫 frame 전에 처리하며 이후에는 값이 달라질 때만 알린다. 기본 훅은 빈 메시지를 돌려준다. inbox가 찰 수 있으므로 메시지를 계기로 최신 값을 다시 읽을 수 있다. 고대비가 꺼지면 대비 색은 기본값이다. Windows는 시스템 색 변경도 관찰한다. Android는 시스템 대비에 맞춘 기본색을 쓰고 별도 투명 효과 설정이 없어 `transparency`가 참이다.
+
 앱은 [`appearance_settings`](../../include/luil/theme/appearance.h)로 테마 선호와 accent id를, `font_settings`로 UI·고정폭 글꼴 가족을 게시한다. 좁은 범위는 `appearance_overrides`와 `font_overrides`의 optional 값으로 덮어쓴다.
 
 `theme_preference`는 `system`, `light`, `dark`다. `apply_overrides()`는 지정된 항목만 대체한다. accent override의 빈 문자열은 미지정으로 취급하지만, font override의 빈 문자열은 내장 기본 글꼴을 명시적으로 선택한다. accent id를 모르는 경우에도 저장된 문자열은 보존하고 표시 계층은 기본 `mint`로 물러선다. font family가 비어 있거나 설치되지 않아도 설정 값은 보존하고 font resolver가 내장 글꼴을 선택한다.
