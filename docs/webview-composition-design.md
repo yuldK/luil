@@ -171,6 +171,8 @@ Luil은 slot 요소를 그 창의 **대리**로 세운다. WinUI의 WebView2가 
 - UIA2 관리 client: slot이 group으로 서고 멈추지 않는다. Page 내용은 이 client가 원래 그 창을 훑지 않아 보이지 않는다.
 - Chromium은 접근성을 늦게 켠다. 처음 묻는 순간에는 Document가 비어 있을 수 있고, 다음 질의부터 내용이 찬다.
 
+자리표가 계속 선 채 접근성 HWND가 붙거나 떨어지면 그 자리표에서 `ChildrenInvalidated`를 한 번 낸다. 같은 HWND를 가진 frame을 다시 그려도 알리지 않는다. `GetEmbeddedFragmentRoots`로는 page를 내주지 않는다. WebView2의 page provider는 `IRawElementProviderFragmentRoot`를 지원하지만, 이를 거기서 돌려주어도 관리 UIA2의 RawView·ControlView에는 첫 자식과 자손이 서지 않는다.
+
 ## 검증
 
 데모의 ‘웹뷰’ 페이지는 ‘페이지를 자리표 위에 얹는다 (위층)’ 확인란으로 같은 웹뷰의 층을 오간다. 기본은 위층이고, 끄면 앱의 기본값인 아래층(구멍 뚫기·가림 시 구멍 닫기)을 같은 화면에서 확인한다.
