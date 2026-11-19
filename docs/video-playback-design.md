@@ -1,0 +1,36 @@
+# 동영상 재생
+
+로컬 MP4·AVI·MPEG-TS를 열고, 디코딩한 영상을 luil 캔버스에 그린다. 영상, 자막, 재생 컨트롤이 같은 클립·배율·그리기 순서를 따른다. 디코딩, 음성 출력, 재생 시계는 운영체제가 맡으므로 미디어 라이브러리를 함께 배포하지 않는다.
+
+## 라이브러리 API와 동영상 전용 데모
+
+Windows 앱은 `luil::luil`을 링크하고 논리 스레드에 `luil::win32::video_frame_player` 하나를 둔다. 로컬 파일을 `open(path)`한 뒤 `needs_tick()`인 동안 `update()`를 호출한다. `state()`가 `ready`가 되면 `play()`할 수 있고, `stop()`은 처음으로 되감는다. `ended`에서 다시 재생하거나 같은 인스턴스에 다른 파일을 열 수 있다. 오류가 나면 `state()`는 `failed`, `error()`는 실패한 작업과 오류 코드를 준다. 객체를 연 MTA 스레드에서 조작과 소멸까지 수행한다. 현재 불변 프레임은 원본 종횡비를 유지하며 긴 변을 최대 1,920픽셀로 복사한다. [공개 헤더](../include/luil/win32/video_frame_player.h)
+
+트리를 구성할 때는 `video_config::frame`에 `player.image()`를 넣고, `video_element` 생성자의 세 번째 인자로 자막과 버튼을 담은 `layer_element`를 넘긴다. 창 크기와 DPI가 바뀌면 영상과 오버레이 모두 같은 비율로 맞춘 영상 영역에 배치된다. SRT는 파일을 열 때 `luil::read_srt(path)`로 한 번 읽고, `luil::subtitle_at(cues, player.position())`로 현재 한글 자막을 고른다. 종료 시각과 다음 자막의 시작 시각이 같으면 다음 자막만 표시된다. [영상 요소](../include/luil/ui/video_element.h) · [SRT API](../include/luil/text/srt.h)
+
+전용 데모 `luil_video.exe`는 8초 풍경 샘플 **능선의 새벽**으로 열린다. 생성한 풍경 이미지에 느린 카메라 이동, 짧은 연주음과 UTF-8 한글 SRT를 넣었다. 상단에서 **MP4 · AVI · TS**를 직접 고르고, 오른쪽 테마 버튼으로 시스템 → 어두움 → 밝음 순서로 바꾼다. 영상 왼쪽 아래의 **재생** 버튼은 재생 중 **중지**로 바뀐다. 옆 화살표로 다음 샘플을 열 수 있다. Windows의 투명 효과를 끄거나 고대비를 켜면 자막과 버튼 배경을 불투명하게 그린다. 아래 상태 줄에서 재생 상태와 자막 파일을 확인한다. MP4·TS는 H.264/AAC 960×540, AVI는 MJPEG/PCM 640×360이다. [화면 구성](../examples/video/scene.cpp) · [재생 상태와 입력 처리](../examples/video/main.cpp)
+
+데모는 시작할 때 Windows 표시 언어 목록에서 한국어 또는 영어를 골라 버튼, 접근성 이름, 재생 상태와 오류를 표시한다. 일치하는 언어가 없으면 한국어를 쓴다. SRT 자막은 파일에 담긴 원문으로 표시한다.
+
+### 실행 방법
+
+저장소의 Windows 예제 빌드 의존성이 준비된 상태에서 다음 명령으로 실행한다. 다른 파일은 `--video=`로 지정하고, SRT는 기본으로 영상과 같은 경로·이름에서 읽는다. 별도 자막은 `--srt=`로 지정한다. `--renderer=auto|direct3d|cpu`로 렌더러를 고른다.
+
+```powershell
+cmake --preset vs2026-examples-release
+cmake --build --preset vs2026-examples-release --target luil_video
+$player = '.\build\vs2026-examples-release\examples\Release\luil_video.exe'
+& $player
+& $player '--video=examples/video/assets/motion.avi'
+& $player '--video=examples/video/assets/motion.ts' '--srt=examples/video/assets/motion.srt'
+```
+
+`--frame-log=새파일.csv`는 이미지로 복사된 프레임마다 Media Engine의 PTS(100ns)와 복사 완료 시각(QPC)을 기록한다. 첫 줄에 QPC 주파수를 쓰고 정상 종료할 때 엔진의 누락·렌더링 카운터를 덧붙인다. 이미 있는 파일을 주면 생성 오류를 표시한다.
+
+## Windows의 프레임 경로
+
+- **프레임 전달.** Media Engine에 D3D11 장치 관리자를 연결한다. `OnVideoStreamTick`이 새 프레임을 알리면 `TransferVideoFrame`으로 BGRA 텍스처에 받고, CPU가 읽을 수 있는 표면을 거쳐 불변 luil 이미지로 옮긴다. WIC 비트맵 출력은 MJPEG AVI에서 `MF_E_TRANSFORM_TYPE_NOT_SET`으로 실패해 쓰지 않는다. CPU·Direct3D 렌더러가 같은 이미지를 그린다. [재생기 구현](../src/win32/video_frame_player.cpp)
+- **게시.** 데모는 영상·자막·상태가 모두 같으면 frame을 다시 게시하지 않는다. 같은 그림을 다시 제출하면 표시 대기열이 차서 영상이 소리보다 늦는다.
+- **새 프레임 우선 표시.** 재생 중인 주 창의 frame은 `prefer_latest_presentation`을 지정한다. Direct3D는 이 frame에 동기 간격 0과 `DXGI_PRESENT_DO_NOT_WAIT`를 써서 오래된 그림을 건너뛰고, GPU 백 버퍼가 사용 중이면 그리기를 건너뛴다. 대기열이 차도 이미 제출한 GPU 작업의 fence는 기록한다. 일반 UI의 동기 간격은 1이다.
+- **소리.** 파일을 열기 전에 Windows 내장 리샘플러를 필수 오디오 효과로 연결한다. 이것이 없으면 AC-3 5.1 음성이 재생 중에도 무음으로 나온다. 선택 효과로 연결해도 무음이다.
+- **지원 형식.** 열 수 있는 파일은 Windows에 설치된 디코더가 정한다. MPEG-2 영상 디코더는 선택 구성이고, Windows 11 24H2부터 AC-3는 기본 포함 대상이 아니다. [Windows 코덱·컨테이너 지원표](https://learn.microsoft.com/en-us/windows/apps/develop/media-authoring-processing/supported-codecs)
