@@ -72,6 +72,10 @@ adb shell setprop debug.vulkan.layers "''"                     # 끝나면 지�
 
 `ui_tree::next_update()`는 보이는 element와 tooltip의 가장 이른 갱신 시각을 반환한다. 플랫폼은 표면들의 예고를 모아 timer를 예약한다. 미래 시각은 그때 다시 그리라는 뜻이고, 현재 이하의 시각은 계속 갱신하라는 뜻이며, `nullopt`는 시간에 따른 그림 변경이 없다는 뜻이다. 앱 상태 자체의 시간 변경은 `logic_driver::next_tick()`과 `tick()`으로 처리한다.
 
+Win32 timer는 현재 이하의 예고에 33ms, 16ms 미래 예고에 31ms(16 + 여유 15)를 건다. 실제 간격에는 메시지 큐와 OS timer의 지연이 더해진다.
+
+현재는 해당 표면 전체를 다시 그려 제시한다. 부분 갱신을 도입한다면 요소가 예고 시각과 이전·다음 그림의 변경 영역을 함께 주고, 표면 좌표로 잘라 합친 뒤 그릴 수 있다. 오버레이 이동, 웹뷰 구멍, 배경 효과와 스왑체인별 이전 픽셀 보존을 함께 검증해야 한다.
+
 ## 웹뷰 합성
 
 `webview_element`는 tree 안에서 웹뷰의 자리와 잘림을 제공한다. 렌더 전에 `apply_webviews()`가 배치와 가림 상태를 계산하고 renderer 아래의 composition visual에 페이지를 배치한다. native tree를 모두 그린 뒤 해당 영역만 비우므로 페이지가 드러난다. native 콘텐츠가 웹뷰 위를 가려야 하는 frame은 배치 계획에서 그 영역을 구멍 목록에서 제외한다.
