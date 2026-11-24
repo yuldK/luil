@@ -145,3 +145,7 @@ frame.focus = luil::focus_request { .id = ++revision, .surface = u8"widget", .ta
 - [`tests/docked_surface_tests.cpp`](../tests/docked_surface_tests.cpp)는 실제 창 클래스로 다음을 확인한다. 스타일(캡션·작업 표시줄 단추 없음,
   맨 위·비활성, 소유자 없음), `MA_NOACTIVATE`, Alt+F4 무시, 3px 띠까지 앱이 준 자리, 숨김, 배율 변화에서 제안 사각형을 쓰지 않는 것,
   화면 변경 알림, 활성 전환의 닫힘 계기, 제목·tree 갱신, 연결된 모니터 목록이다.
+
+## macOS
+
+테두리 없고 활성화되지 않는 판(`NSPanel`, `NSWindowStyleMaskNonactivatingPanel`)이다. 상태 막대 높이(`NSStatusWindowLevel`)에 뜨고 모든 데스크톱 공간에 함께 서며, 활성화를 청하면(`focus_request::activate`) 키보드를 받는다. 자리는 [`resolve_docked_bounds`](../src/host/docked_placement.h)가 모니터 목록으로 푼 화면 사각형이고(화면 좌표는 주 화면 왼쪽 위 원점, 점 × 주 화면 배율), 화면 구성이 바뀌면 다시 푼다. 보조 창의 길(tree·metrics·popup 앵커·웹뷰·끌어 놓기)을 그대로 쓴다.
