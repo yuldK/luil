@@ -36,3 +36,28 @@ $player = '.\build\vs2026-examples-release\examples\Release\luil_video.exe'
 - **새 프레임 우선 표시.** 재생 중인 주 창의 frame은 `prefer_latest_presentation`을 지정한다. Direct3D는 이 frame에 동기 간격 0과 `DXGI_PRESENT_DO_NOT_WAIT`를 써서 오래된 그림을 건너뛰고, GPU 백 버퍼가 사용 중이면 그리기를 건너뛴다. 대기열이 차도 이미 제출한 GPU 작업의 fence는 기록한다. 일반 UI의 동기 간격은 1이다.
 - **소리.** 파일을 열기 전에 Windows 내장 리샘플러를 필수 오디오 효과로 연결한다. 이것이 없으면 AC-3 5.1 음성이 재생 중에도 무음으로 나온다. 선택 효과로 연결해도 무음이다.
 - **지원 형식.** 열 수 있는 파일은 Windows에 설치된 디코더가 정한다. MPEG-2 영상 디코더는 선택 구성이고, Windows 11 24H2부터 AC-3는 기본 포함 대상이 아니다. [Windows 코덱·컨테이너 지원표](https://learn.microsoft.com/en-us/windows/apps/develop/media-authoring-processing/supported-codecs)
+
+## macOS
+
+같은 공개 헤더(`luil::win32` 이름 공간의 `media_player`·`video_frame_player`)를 macOS에서 AVFoundation으로 세운다. 앱 코드와 예제의 화면·driver는 고치지 않는다. 몸은 [`media_player_macos.mm`](../src/macos/media_player_macos.mm)·[`video_frame_player_macos.mm`](../src/macos/video_frame_player_macos.mm)이고, 상태 짝·시각 변환·장 크기·URL 판별은 AppKit을 모르는 [`media_rules`](../src/macos/media_rules.h)다.
+
+| 경계 | Windows | macOS |
+| --- | --- | --- |
+| 장 재생기 | Media Engine + D3D11 readback | AVPlayer + AVPlayerItemVideoOutput(BGRA). 소리·시계는 AVPlayer가 낸다 |
+| 장 재생기의 thread | 만든 MTA 논리 thread | 만든 thread 하나(앱의 논리 thread). KVO를 쓰지 않고 `update`가 읽는다 |
+| `ready` | `HAVE_CURRENT_DATA` | `readyToPlay` 뒤 처음 장을 0으로 한 번 탐색해 받는다. 영상 track이 없거나 500 ms 안에 장이 없으면 장 없이 `ready`다 |
+| 장 시각 | `OnVideoStreamTick` | 출력이 답한 표시 시각(`CMTime`)을 100 ns로 옮긴다 |
+| `statistics` | 버린 장·그린 장 | 접근 기록의 버린 장(로컬 파일은 대개 빈 값). 그린 장은 늘 빈 값 |
+| `parent_window` | HWND | `NSWindow*` (`on_native_window_created`의 값) |
+| 네이티브 표면 | `WS_CHILD` 창, `HWND_TOP` | 내용 view 맨 위의 AVPlayerLayer view. 눌림을 받지 않아 아래 Skia view의 overlay가 받는다 |
+| `set_video_bounds` | 물리 픽셀 | 물리 픽셀 ÷ `backingScaleFactor`의 점, 왼쪽 위 원점. 뒤에 선 형제(웹뷰)보다 다시 위로 선다 |
+| `deliver` | MF worker | 재생기의 직렬 dispatch queue |
+| `repaint` | `UpdateVideo` | 할 일 없음 (layer가 스스로 그린다) |
+
+`media_player`의 사건은 MFPlay와 같은 차례다. 항목의 `status`가 readyToPlay → `ready`, `timeControlStatus`가 실제로 playing → `playing`, `pause` → `paused`, `rewind` → `stopped`, 끝 알림 → `ended`, 항목·재생 실패 → `failed`(`native_error`는 `NSError`의 code)다. 탐색·볼륨은 사건을 내지 않는다. 늦게 온 KVO는 지금 값으로 다시 보고, 이전 원본의 알림은 원본 번호로 버린다. `ended`에서 `play`하면 처음부터 다시 간다. `open`은 두 글자 이상의 scheme이 붙은 원본을 URL로, 나머지를 파일 경로로 연다.
+
+host는 Windows와 같은 세 훅을 메인 thread에서 부른다 (`on_native_window_created`·`on_native_frame`·`on_native_window_destroying`). 앱은 [선택 노드의 연결 예](selected-nodes.md#windows-미디어-연결)를 그대로 쓴다.
+
+전용 데모는 앱 번들 `luil_video.app`이다. 견본은 `Contents/Resources/video`에 있고, `--frame-log`(QPC 기록)는 받지 않는다. 견본의 MP4(H.264/AAC)·AVI(MJPEG/PCM)는 장과 소리를 낸다. MPEG-TS는 열리고 시계가 가지만 AVPlayerItemVideoOutput이 장을 주지 않아 데모가 포스터를 보인다.
+
+검증은 `luil_macos_platform_tests`의 [`macos_media_tests.mm`](../tests/macos_media_tests.mm)다. AVAssetWriter로 그 자리에서 만든 단색 H.264 영상(24 fps)으로 장 시각의 증가·정지 뒤 첫 장·1,920픽셀 상한, 사건 차례·두 번 열기·실패의 `native_error`, 표면의 자리·가림·제거를 본다. 예제 견본은 숨은 test `[.samples]`가 연다. 데모는 `luil_macos_video_smoke`가 첫 frame을 그린다.
