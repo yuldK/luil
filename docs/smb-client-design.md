@@ -179,7 +179,7 @@ iOS에는 이 권한을 미리 묻거나 상태를 읽는 API가 없다. 그래�
 
 - **libsmb2는 동적 프레임워크다.** `libsmb2.framework`를 앱 번들의 `Frameworks/`에 싣고 서명한다. 그 방법과 고지는
   [소비자 계약](concepts/consumer-contract.md#smb)에 있다.
-- **찾기와 `.local` 풀기는 시스템 DNS-SD다.** iOS는 앱이 멀티캐스트 패킷을 직접 보내는 것을 Apple이
+- **찾기와 `.local` 풀기는 시스템 DNS-SD다.** iOS는 앱이 멀티캐스트 패킷을 직접 보내는 것을 Apple이 승인하는 멀티캐스트
   권한(`com.apple.developer.networking.multicast`)이 있을 때만 허락한다. 일반 개발자 계정으로 서명한 앱도 쓸 수 있도록, 직접
   질의(`mdns_query.cpp`)를 짓지 않고 mDNSResponder에 묻는다 (`dns_sd.h`, [`net/ios/dns_sd_query.cpp`](../src/net/ios/dns_sd_query.cpp)).
   찾기는 `_smb._tcp`를 창 끝까지 훑고(`DNSServiceBrowse`), 인스턴스마다 호스트·포트(`DNSServiceResolve`)와 주소
@@ -190,9 +190,10 @@ iOS에는 이 권한을 미리 묻거나 상태를 읽는 API가 없다. 그래�
   서비스를 찾으면 시스템이 거절한다. 멀티캐스트 권한은 필요 없다.
 - **로컬 네트워크 권한을 거절했을 때.** 모두 `cannot_connect`다 (`native_error`는 `-EHOSTUNREACH`).
   - 찾기: mDNSResponder가 `kDNSServiceErr_PolicyDenied`로 답하면 창을 기다리지 않고 "Local network access was denied (DNS-SD
-    browse)."로 답한다. 사용자가 권한 창에 답하기 전에는 답이 오지 않아 창 끝에 빈 목록으로 끝날 수 있다.
+    browse)."로 답한다. 권한 창이 떠 있는 동안 시작한 찾기는 거절을 받지 못하고 창 끝에 빈 목록(성공)으로 끝난다 — 그다음
+    찾기부터 거절이 온다. 앱이 빈 목록을 "없음"으로만 보이면 사용자가 권한을 거절한 줄 모를 수 있다.
   - `.local` 이름: 같은 거절이면 연결하지 않고 "Local network access was denied (DNS-SD lookup)."로 답한다.
-  - IP 주소: 시스템이 TCP 연결을 막아 libsmb2가 연결 실패를 돌려준다.
+  - IP 주소: 시스템이 TCP 연결을 막아 libsmb2가 연결 실패("No route to host", `EHOSTUNREACH`)를 돌려준다.
 - **끊긴 연결에서 앱이 죽지 않는다.** Apple 플랫폼은 상대가 끊은 TCP 소켓에 쓰면 SIGPIPE를 보내고, 기본 처리가 프로세스를
   끝낸다 (Android는 런타임이 이미 무시한다). libsmb2는 소켓을 제 안에서 만들고 `writev`로 쓰며 `MSG_NOSIGNAL`을 줄 자리가 없다.
   그래서 client가 libsmb2에 소켓을 맡기기 전마다(`smb2_service_fd` 앞) 그 소켓에 `SO_NOSIGPIPE`를 건다
