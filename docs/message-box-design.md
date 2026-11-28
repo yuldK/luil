@@ -125,8 +125,8 @@ root.add(std::move(host));
 | --- | --- |
 | Enter | 초점이 선 element를 실행한다. 첫 초점이 Enter의 대상이라 뜨자마자 친 Enter는 그 대상이다 |
 | Enter의 대상 | 마지막 accept 단추(`default_button`, 강조 채움). destructive는 되지 않는다 |
-| 첫 초점(`focus_entry`) | 마지막 accept. 없으면 마지막 reject, 그것도 없으면 첫 단추(역할이 모두 normal이거나 destructive뿐일 때). 테는 첫 Tab에서 선다 |
-| Esc | reject 단추(여럿이면 마지막)의 key를 `result`에 넘긴다. reject가 없고 단추가 하나면 그 단추. 둘 다 없으면 Esc는 앱으로 흐른다 |
+| 첫 초점(`focus_entry`) | 마지막 accept. 없으면 마지막 reject, 그것도 없으면 destructive가 아닌 첫 단추. destructive뿐이면 첫 초점이 없다(결정 9). 테는 첫 Tab에서 선다 |
+| Esc | reject 단추(여럿이면 마지막)의 key를 `result`에 넘긴다. reject가 없고 단추가 하나면 그 단추(destructive면 아니다). 둘 다 없으면 Esc는 앱으로 흐른다 |
 | 바깥 누름 | `outside_dismisses`가 참이고 Esc의 결과가 있으면 같은 결과. 아니면 흡수만 한다 |
 | 단추 눌림 | `result(그 key)` 하나다 |
 
