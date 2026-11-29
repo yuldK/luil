@@ -40,7 +40,7 @@
   // toast_stack_element 생성자 — 목록의 앞에서부터 maximum_count장까지만 element가 된다
   const builtCount = (cfg, given) => (given < cfg.maximum_count ? given : cfg.maximum_count);
 
-  // toast_stack_element::arrange — 한 장마다 { x, y, width, height } (물리 픽셀). slot·scale은 배치 문맥
+  // toast_stack_element::arrange — 한 장마다 { x, y, width, height } (물리 픽셀). slot·scale은 레이아웃 문맥
   function stackRects(cfg, count, slot, scale) {
     const s = scale > 0 ? scale : 1;
     const width = f(cfg.width * s);
@@ -59,7 +59,7 @@
     return rects;
   }
 
-  // toast_element::arrange·draw의 안쪽 자리 (그림 재현용, 논리 픽셀): 동작 단추 64×24·오른쪽 안쪽 8, 글리프 칸 16·왼쪽 10, 글은 글리프 뒤 8
+  // toast_element::arrange·draw의 안쪽 자리 (그림 재현용, 논리 픽셀): 동작 버튼 64×24·오른쪽 안쪽 8, 글리프 칸 16·왼쪽 10, 텍스트는 글리프 뒤 8
   function innerLayout(rect, hasAction) {
     const button = hasAction ? { x: rect.x + rect.width - 8 - ACTION_WIDTH, y: rect.y + (rect.height - 24) / 2, width: ACTION_WIDTH, height: 24 } : null;
     const textLeft = rect.x + 10 + 16 + 8;

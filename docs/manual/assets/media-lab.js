@@ -1,9 +1,9 @@
-/* luil 설명서 — 이미지·영상·웹·잉크 실습
+/* luil 설명서 — 이미지·비디오·웹뷰·잉크 실습
  *
  * 1) 잉크 획: ink_canvas_element + 앱 상태(ink_layer·진행 중 점·도구)를 브라우저로 재현한다.
  *    판정은 전부 assets/mediamodel.js(원본 C++과 대조한 이식)를 부른다 — ink_width_at, make_ink_stroke(원·사다리꼴),
  *    simplify_ink_points, ink_strokes_hit. 앱의 몫은 examples/demo/ink_sketch.h를 옮겼다(점을 모으다 end에서 굳힌다).
- * 2) 자막: read_srt·subtitle_at을 글 상자와 시간 막대에 붙였다.
+ * 2) 자막: read_srt·subtitle_at을 텍스트 상자와 타임라인에 붙였다.
  * 그림은 luil의 실제 렌더링(Skia)이 아니라 같은 모양 목록을 브라우저 canvas의 nonzero 채우기로 그린 재현이다.
  */
 (function () {
@@ -287,7 +287,7 @@
       drawCurve();
     }
 
-    // 손잡이
+    // 슬라이더
     function bindRange(name, key, digits) {
       const input = q(name);
       const out = q(name + "-out");
@@ -451,14 +451,14 @@
       const at = Math.max(0, Math.min(span, Math.round(Number(slider.value) || 0)));
       number.value = String(at);
       const shown = M.srt.subtitleAt(parsed.cues, at);
-      now.textContent = shown || "(빈 글 — 이 시각에 선 cue가 없다)";
+      now.textContent = shown || "(빈 텍스트 — 이 시각에 선 cue가 없다)";
       now.classList.toggle("empty", !shown);
       drawBar(at);
     }
 
     function drawBar(at) {
       const svg = window.LU.svg;
-      // 막대는 상자의 실제 폭으로 그린다 — 좁은 화면에서 눈금 글이 줄어들지 않게 한다.
+      // 타임라인은 상자의 실제 폭으로 그린다 — 좁은 화면에서 눈금 텍스트가 줄어들지 않게 한다.
       const W = Math.max(240, Math.round(bar.getBoundingClientRect().width) || 600);
       // 겹치는 cue는 아래 줄에 놓는다 (여덟 줄까지, 넘치면 마지막 줄에 겹친다).
       const lanes = [];
@@ -473,7 +473,7 @@
       });
       const H = 20 + Math.max(1, lanes.length) * 16;
       const x = (ms) => 4 + (ms / span) * (W - 8);
-      const g = svg("svg", { viewBox: `0 0 ${W} ${H}`, width: "100%", height: H, role: "img", "aria-label": `cue ${parsed.cues.length}개의 시간 막대, 지금 ${at} ms` });
+      const g = svg("svg", { viewBox: `0 0 ${W} ${H}`, width: "100%", height: H, role: "img", "aria-label": `cue ${parsed.cues.length}개의 타임라인, 지금 ${at} ms` });
       // 눈금은 보기 좋은 간격으로 성기게 — 긴 자막 파일에서도 선이 수십 개를 넘지 않는다.
       const perSecond = (W - 8) / (span / 1000);
       const steps = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 18000, 36000, 86400, 172800, 360000];
@@ -485,7 +485,7 @@
         const ss = String(sec % 60).padStart(2, "0");
         return h ? `${h}:${String(m).padStart(2, "0")}:${ss}` : `${m}:${ss}`;
       };
-      // 글 사이가 가장 긴 눈금 글보다 넓게
+      // 텍스트 사이가 가장 긴 눈금 텍스트보다 넓게
       const room = label(Math.floor(span / 1000)).length * 6.2 + 10;
       const labelStep = steps.find((n) => n >= gridStep && n % gridStep === 0 && n * perSecond >= room) || steps[steps.length - 1];
       for (let sec = 0; sec * 1000 <= span; sec += gridStep) {

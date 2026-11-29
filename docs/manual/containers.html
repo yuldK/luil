@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="claude:viewport-fit-sides" content="cover">
-<title>배치 요소 · luil 설명서</title>
+<title>레이아웃 컨테이너 · luil 설명서</title>
 <meta name="description" content="luil 설명서 — stack·wrap·grid·layer·strip·panel·group·root·sidebar·split_handle·dock·pager로 화면을 짜는 법: 고르는 기준, 상태와 메시지, 조리법, 키보드, 함정.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -24,7 +24,7 @@
   .loop > div::before { counter-increment: loop; content: counter(loop, decimal-leading-zero); font-family: var(--font-code); font-size: var(--fs-xs); color: var(--accent-ink); }
   .loop .who { font-size: var(--fs-xs); color: var(--fg-3); }
   @media (max-width: 560px) { .loop > div { grid-template-columns: 2.2em minmax(0, 1fr); } .loop .who { grid-column: 2; } .loop > div > span:last-child { grid-column: 2; } }
-  /* 도킹 처음 배치 — dock_layout.cpp를 돌린 결과를 그대로 옮긴 나무 */
+  /* 도킹 처음 레이아웃 — dock_layout.cpp를 돌린 결과를 그대로 옮긴 나무 */
   .dock-tree { margin: 0; padding: 12px 14px; list-style: none; border: 1px solid var(--line); border-radius: var(--r-row); background: var(--panel); font-size: var(--fs-sm); display: grid; gap: 4px; }
   .dock-tree ul { list-style: none; margin: 4px 0 0; padding-left: 18px; border-left: 1px dashed var(--line-2); display: grid; gap: 4px; }
   .dock-tree .k { font-family: var(--font-code); font-size: var(--fs-xs); color: var(--accent-ink); }
@@ -74,20 +74,20 @@
   <main class="doc-main">
     <header class="doc-head">
       <div class="crumbs" data-auto></div>
-      <h1>배치 요소</h1>
-      <p class="summary">배치 요소는 자식에게 자리를 나눠 주는 그릇이다. 측정 단계가 없어 길이는 담는 쪽이 정하고, 접힘·폭·흘린 양·도킹 배치·페이지 위치는 모두 앱 상태다. 요소는 그 값을 받아 그리고, 바꾸자는 메시지만 낸다.</p>
+      <h1>레이아웃 컨테이너</h1>
+      <p class="summary">레이아웃 컨테이너는 자식에게 자리를 나눠 주는 그릇이다. 측정 단계가 없어 길이는 담는 쪽이 정하고, 접힘·폭·흘린 양·도킹 레이아웃·페이지 위치는 모두 앱 상태다. 요소는 그 값을 받아 그리고, 바꾸자는 메시지만 낸다.</p>
       <div class="head-cols">
         <dl class="meta">
           <div><dt>관련 소스</dt><dd><span class="hc"><code>stack_element.h</code>·</span><span class="hc"><code>wrap_element.h</code>·</span><span class="hc"><code>grid_element.h</code>·</span><span class="hc"><code>layer_element.h</code>·</span><span class="hc"><code>strip_element.h</code>·</span><span class="hc"><code>panel_element.h</code>·</span><span class="hc"><code>group_element.h</code>·</span><span class="hc"><code>root_element.h</code>·</span><span class="hc"><code>sidebar_element.h</code>·</span><span class="hc"><code>split_handle_element.h</code>·</span><span class="hc"><code>dock_element.h</code>·</span><span class="hc"><code>pager_element.h</code>·</span><code>layout_metrics.h</code></dd></div>
           <div><dt>실습</dt><dd>격자 열 계산기, 줄바꿈 칸 수, 창 폭 등급</dd></div>
-          <div><dt>먼저 읽기</dt><dd><a class="xref" href="layout.html">배치</a> · <a class="xref" href="ui-tree.html">불변 UI tree</a> · <a class="xref" href="threads.html">스레드 모델</a></dd></div>
+          <div><dt>먼저 읽기</dt><dd><a class="xref" href="layout.html">레이아웃</a> · <a class="xref" href="ui-tree.html">불변 UI tree</a> · <a class="xref" href="threads.html">스레드 모델</a></dd></div>
         </dl>
         <div class="goals">
           <h2><i class="ci" aria-hidden="true">&#xEB20;</i>이 문서를 읽으면</h2>
           <ol>
-            <li>할 일에 맞는 배치 요소를 고르고, 넘친 자식이 잘리는지 아닌지 안다.</li>
-            <li>도구 막대·폼·겹침·접이식 섹션·사이드바·나눈 판·도킹·넘기는 페이지를 짓는다.</li>
-            <li>접힘·폭·흘린 양·도킹 배치·페이지 위치를 앱 상태로 들고, 오는 메시지로 바꾼다.</li>
+            <li>할 일에 맞는 레이아웃 컨테이너를 고르고, 넘친 자식이 잘리는지 아닌지 안다.</li>
+            <li>툴바·폼·겹침·접이식 섹션·사이드바·나눈 판·도킹·넘기는 페이지를 짓는다.</li>
+            <li>접힘·폭·흘린 양·도킹 레이아웃·페이지 위치를 앱 상태로 들고, 오는 메시지로 바꾼다.</li>
             <li>창 폭 등급으로 한 판·두 판을 고른다.</li>
           </ol>
         </div>
@@ -98,8 +98,8 @@
 
       <section class="sec" id="overview">
         <header class="sec-head">
-          <h2>어느 배치 요소를 쓰나</h2>
-          <p class="lede">첫 질문은 "넘친 것을 잘라야 하는가", 둘째는 "사용자가 배치를 바꾸는가"다. 바꾼다면 그 값은 앱이 든다.</p>
+          <h2>어느 레이아웃 컨테이너를 쓰나</h2>
+          <p class="lede">첫 질문은 "넘친 것을 잘라야 하는가", 둘째는 "사용자가 레이아웃을 바꾸는가"다. 바꾼다면 그 값은 앱이 든다.</p>
         </header>
         <div class="table-wrap">
           <table class="t">
@@ -108,14 +108,14 @@
               <tr><td><code>stack_element</code></td><td>한 축으로 쌓는다 — 고정·유연·맞춤 길이, 하한·상한</td><td>넘친다</td><td>없음</td><td>없음 (길이는 담는 코드에 적는다)</td></tr>
               <tr><td><code>wrap_element</code></td><td>같은 크기 항목을 줄을 넘겨 놓는다</td><td>아래로 넘친다</td><td>없음</td><td>없음</td></tr>
               <tr><td><code>grid_element</code></td><td>행·열 칸에 놓는다 (폼의 라벨 열·입력 열)</td><td>칸 밖으로 넘친다</td><td>없음</td><td>없음</td></tr>
-              <tr><td><code>layer_element</code></td><td>같은 자리에 겹친다 (배지·안내 글·떠 있는 판)</td><td>넘친다</td><td>없음</td><td>없음</td></tr>
+              <tr><td><code>layer_element</code></td><td>같은 자리에 겹친다 (배지·안내 텍스트·떠 있는 판)</td><td>넘친다</td><td>없음</td><td>없음</td></tr>
               <tr><td><code>panel_element</code></td><td>바탕·테두리·그림자를 칠하고 내용 하나를 담는다</td><td>넘친다 (둥근 모서리도 자르지 않는다)</td><td>없음</td><td>없음</td></tr>
-              <tr><td><code>root_element</code></td><td>창 전체의 뿌리. 가지는 호출자가 각자 배치해 담는다</td><td>—</td><td>없음</td><td>없음</td></tr>
+              <tr><td><code>root_element</code></td><td>창 전체의 뿌리. 가지는 호출자가 각자 arrange해 담는다</td><td>—</td><td>없음</td><td>없음</td></tr>
               <tr><td><code>strip_element</code></td><td>가로로 긴 내용 하나를 흘려 보인다</td><td><strong>자른다</strong></td><td>가로</td><td>앱 — <code>scroll_offset</code></td></tr>
               <tr><td><code>group_element</code></td><td>제목 줄을 눌러 접는 섹션</td><td>넘친다</td><td>없음</td><td>앱 — <code>collapsed</code></td></tr>
-              <tr><td><code>sidebar_element</code></td><td>접었다 펴는 옆 판 (토글 단추·폭 손잡이)</td><td>넘친다</td><td>없음</td><td>앱 — <code>collapsed</code>·<code>width</code>·<code>expanded_width</code></td></tr>
-              <tr><td><code>split_handle_element</code></td><td>판 사이를 끌어 한쪽 길이를 바꾸는 손잡이</td><td>(자식 없음)</td><td>없음</td><td>앱 — 판의 길이</td></tr>
-              <tr><td><code>dock_element</code></td><td>분할·탭 묶음·가장자리 놓기·떠 있는 패널 (IDE식 도킹)</td><td><strong>자른다</strong></td><td>없음</td><td>앱 — <code>dock_layout</code> 전체</td></tr>
+              <tr><td><code>sidebar_element</code></td><td>접었다 펴는 옆 판 (토글 버튼·폭 핸들)</td><td>넘친다</td><td>없음</td><td>앱 — <code>collapsed</code>·<code>width</code>·<code>expanded_width</code></td></tr>
+              <tr><td><code>split_handle_element</code></td><td>판 사이를 드래그해 한쪽 길이를 바꾸는 핸들</td><td>(자식 없음)</td><td>없음</td><td>앱 — 판의 길이</td></tr>
+              <tr><td><code>dock_element</code></td><td>분할·탭 그룹·가장자리 드롭·떠 있는 패널 (IDE식 도킹)</td><td><strong>자른다</strong></td><td>없음</td><td>앱 — <code>dock_layout</code> 전체</td></tr>
               <tr><td><code>pager_element</code></td><td>한 장씩 가로로 넘기는 페이지</td><td><strong>자른다</strong></td><td>가로 (페이지 단위)</td><td>앱 — <code>offset</code></td></tr>
             </tbody>
           </table>
@@ -128,23 +128,23 @@
             <thead><tr><th>하고 싶은 것</th><th>쓰는 것</th><th>아래 조각</th></tr></thead>
             <tbody>
               <tr><td>머리 줄·몸통·양식으로 된 화면 뼈대</td><td>stack 안의 stack, 상한 있는 옆 판</td><td><a class="xref" href="#build-skeleton">화면 뼈대</a></td></tr>
-              <tr><td>제목은 왼쪽, 단추는 오른쪽인 도구 막대</td><td>가로 stack + <code>add_fit</code> + <code>add_flexible_gap</code></td><td><a class="xref" href="#build-toolbar">도구 막대</a></td></tr>
+              <tr><td>제목은 왼쪽, 버튼은 오른쪽인 툴바</td><td>가로 stack + <code>add_fit</code> + <code>add_flexible_gap</code></td><td><a class="xref" href="#build-toolbar">툴바</a></td></tr>
               <tr><td>크기가 같은 견본·칩이 폭에 따라 줄을 넘김</td><td><code>wrap_element</code> + <code>wrap_height_for</code></td><td><a class="xref" href="#build-wrap">줄바꿈</a></td></tr>
-              <tr><td>가로로 넘치는 단추 줄을 쓸어 흘림</td><td><code>strip_element</code></td><td><a class="xref" href="#build-strip">가로로 흐르는 띠</a></td></tr>
+              <tr><td>가로로 넘치는 버튼 줄을 쓸어 흘림</td><td><code>strip_element</code></td><td><a class="xref" href="#build-strip">가로로 흐르는 띠</a></td></tr>
               <tr><td>라벨 열이 가장 긴 라벨 폭인 폼</td><td><code>grid_element</code> — <code>fit</code> 열 + <code>flexible</code> 열</td><td><a class="xref" href="#build-form">폼</a></td></tr>
               <tr><td>폭에 따라 열 수가 바뀌는 카드 격자</td><td><code>grid_element</code> (열 수는 앱이 고른다)</td><td><a class="xref" href="#build-cards">카드 격자</a></td></tr>
-              <tr><td>그림 위 배지, 본문 위에 떠 있는 판</td><td><code>layer_element</code></td><td><a class="xref" href="#build-layer">겹치기</a></td></tr>
+              <tr><td>이미지 위 배지, 본문 위에 떠 있는 판</td><td><code>layer_element</code></td><td><a class="xref" href="#build-layer">겹치기</a></td></tr>
               <tr><td>제목 줄을 눌러 접는 섹션</td><td><code>group_element</code></td><td><a class="xref" href="#build-group">접이식 섹션</a></td></tr>
               <tr><td>caption·본문·오버레이를 한 창에</td><td><code>root_element</code></td><td><a class="xref" href="#build-root">최상위 조립</a></td></tr>
               <tr><td>접는 내비게이션 판</td><td><code>sidebar_element</code></td><td><a class="xref" href="#build-side-panel">사이드바</a></td></tr>
-              <tr><td>판 둘의 경계를 끌어 옮김</td><td>stack 두 칸 사이의 <code>split_handle_element</code></td><td><a class="xref" href="#build-split">나눈 두 판</a></td></tr>
+              <tr><td>판 둘의 경계를 드래그해 옮김</td><td>stack 두 칸 사이의 <code>split_handle_element</code></td><td><a class="xref" href="#build-split">나눈 두 판</a></td></tr>
               <tr><td>좁으면 한 판, 넓으면 두 판</td><td><code>window_metrics::width_class</code></td><td><a class="xref" href="#build-width">창 폭 등급</a></td></tr>
-              <tr><td>탭을 끌어 합치고 가장자리에 놓아 나누는 화면</td><td><code>dock_element</code> + <code>apply_dock_command</code></td><td><a class="xref" href="#build-dock-layout">도킹</a></td></tr>
+              <tr><td>탭을 드래그해 합치고 가장자리에 드롭해 나누는 화면</td><td><code>dock_element</code> + <code>apply_dock_command</code></td><td><a class="xref" href="#build-dock-layout">도킹</a></td></tr>
               <tr><td>손가락으로 넘기는 장들</td><td><code>pager_element</code> + <code>apply_pager_command</code></td><td><a class="xref" href="#build-pager">넘기는 페이지</a></td></tr>
             </tbody>
           </table>
         </div>
-        <div class="callout"><i class="ci" aria-hidden="true">&#xEA74;</i><div><span class="ttl">이름이 비슷한 다른 것</span>세로로 흘리는 창은 <code>scroll_view_element</code>·<code>scroll_area_element</code>다 (<a class="xref" href="scrolling.html">스크롤과 확대</a>). 화면을 바꿀 때 밀고 옅어지는 움직임은 <code>page_transition_element</code>의 일이다 (<a class="xref" href="motion.html">움직임</a>). 운영 체제 화면 가장자리에 붙는 별도 창은 <code>ui_docked_surface</code>이고 <code>dock_element</code>와 관계가 없다 (<a class="xref" href="window.html">창과 셸 통합</a>). dock의 탭 묶음은 <code>tab_bar_element</code>다 (<a class="xref" href="tabs.html">탭</a>).</div></div>
+        <div class="callout"><i class="ci" aria-hidden="true">&#xEA74;</i><div><span class="ttl">이름이 비슷한 다른 것</span>세로로 흘리는 창은 <code>scroll_view_element</code>·<code>scroll_area_element</code>다 (<a class="xref" href="scrolling.html">스크롤과 확대</a>). 화면을 바꿀 때 밀고 옅어지는 애니메이션은 <code>page_transition_element</code>의 일이다 (<a class="xref" href="motion.html">애니메이션</a>). 운영 체제 화면 가장자리에 붙는 별도 창은 <code>ui_docked_surface</code>이고 <code>dock_element</code>와 관계가 없다 (<a class="xref" href="window.html">창과 셸 통합</a>). dock의 탭 그룹은 <code>tab_bar_element</code>다 (<a class="xref" href="tabs.html">탭</a>).</div></div>
       </section>
 
       <section class="sec" id="concepts">
@@ -153,11 +153,11 @@
           <p class="lede">부모가 slot을 주고 자식이 bounds를 확정한다. 측정 단계는 없고, 맞춤 자리만 자식에게 원하는 크기를 묻는다.</p>
         </header>
         <div class="prose">
-          <p>배치 계약과 픽셀 단위는 <a class="xref" href="layout.html#s3">arrange 계약</a>과 <a class="xref" href="layout.html#s2">두 가지 픽셀</a>이 설명한다. config의 길이는 논리 픽셀이고 요소가 배율을 곱해 물리 bounds를 만든다. stack과 grid가 남은 자리를 비율로 나누는 걸음은 <a class="xref" href="layout.html#s6">비율 분배</a>에 있다. 여기서는 쓸 때 알아야 할 세 가지만 추린다.</p>
+          <p>레이아웃 계약과 픽셀 단위는 <a class="xref" href="layout.html#s3">arrange 계약</a>과 <a class="xref" href="layout.html#s2">두 가지 픽셀</a>이 설명한다. config의 길이는 논리 픽셀이고 요소가 배율을 곱해 물리 bounds를 만든다. stack과 grid가 남은 자리를 비율로 나누는 걸음은 <a class="xref" href="layout.html#s6">비율 분배</a>에 있다. 여기서는 쓸 때 알아야 할 세 가지만 추린다.</p>
           <ul>
-            <li><strong>맞춤 자리만 묻는다.</strong> <code>add_fit</code>, <code>grid_track::fit</code>, <code>stretch</code>가 아닌 grid 칸·layer 자식이 자식의 <code>preferred_size</code>를 묻는다. 배치 요소 가운데 이 질문에 답하는 것은 stack·grid·layer뿐이다. 나머지는 답하지 않아 맞춤 자리에서 0이 된다.</li>
+            <li><strong>맞춤 자리만 묻는다.</strong> <code>add_fit</code>, <code>grid_track::fit</code>, <code>stretch</code>가 아닌 grid 칸·layer 자식이 자식의 <code>preferred_size</code>를 묻는다. 레이아웃 컨테이너 가운데 이 질문에 답하는 것은 stack·grid·layer뿐이다. 나머지는 답하지 않아 맞춤 자리에서 0이 된다.</li>
             <li><strong>상태는 앱이 든다.</strong> tree는 frame마다 새로 서고 게시된 뒤에는 바뀌지 않는다. 그래서 접힘·폭·흘린 양은 요소가 기억할 수 없다.</li>
-            <li><strong>메시지는 대개 변화량이다.</strong> 손잡이는 "얼마나 끌었다", 띠는 "얼마나 흘리자", 페이지는 "몇 장 넘기자"를 낸다. tree가 다시 지어져도 끌기가 이어지고, 다음 frame 앞에 여럿이 와도 잃지 않는다.</li>
+            <li><strong>메시지는 대개 변화량이다.</strong> 핸들은 "얼마나 드래그했다", 띠는 "얼마나 흘리자", 페이지는 "몇 장 넘기자"를 낸다. tree가 다시 지어져도 드래그가 이어지고, 다음 frame 앞에 여럿이 와도 잃지 않는다.</li>
           </ul>
         </div>
         <h3>상태는 누가 들고 있나</h3>
@@ -168,21 +168,21 @@
               <tr><td>띠의 흘러간 양</td><td><code>strip_config::scroll_offset</code></td><td><code>scroll(delta)</code></td><td>arrange는 자기 사본만 다듬는다. 앱 상태는 앱이 <code>clamp_scroll</code>로 다듬는다</td></tr>
               <tr><td>그룹의 접힘</td><td><code>group_config::collapsed</code></td><td><code>toggle</code> 또는 <code>set_collapsed(bool)</code></td><td>—</td></tr>
               <tr><td>사이드바의 접힘·지금 폭·펼친 폭</td><td><code>sidebar_config::collapsed</code>·<code>width</code>·<code>expanded_width</code></td><td><code>toggle</code>, <code>resize(delta)</code>, <code>resize_finish()</code></td><td>폭 범위는 앱이 자른다</td></tr>
-              <tr><td>나눈 판의 길이</td><td>앱이 stack 칸 길이로 쓴다 (손잡이는 길이를 담지 않는다)</td><td><code>resize(delta)</code>, <code>finish()</code></td><td>길이를 가진 앱이 다듬는다</td></tr>
-              <tr><td>도킹 배치 전체</td><td><code>dock_config::layout</code></td><td><code>change(dock_command)</code></td><td><code>apply_dock_command</code>가 검증하고 정리한다</td></tr>
+              <tr><td>나눈 판의 길이</td><td>앱이 stack 칸 길이로 쓴다 (핸들은 길이를 담지 않는다)</td><td><code>resize(delta)</code>, <code>finish()</code></td><td>길이를 가진 앱이 다듬는다</td></tr>
+              <tr><td>도킹 레이아웃 전체</td><td><code>dock_config::layout</code></td><td><code>change(dock_command)</code></td><td><code>apply_dock_command</code>가 검증하고 정리한다</td></tr>
               <tr><td>페이지 위치 (장 단위)</td><td><code>pager_config::offset</code></td><td><code>change(pager_command)</code></td><td><code>apply_pager_command</code>가 <code>[0, 장 수 − 1]</code>로 다듬는다</td></tr>
               <tr><td>창 폭 등급</td><td><code>window_metrics::width_class</code> (host가 매겨 보낸다)</td><td>창 크기 메시지</td><td>기본 경계 600·840 논리 픽셀</td></tr>
             </tbody>
           </table>
         </div>
-        <h3>손잡이를 한 번 끌 때 지나가는 길</h3>
+        <h3>핸들을 한 번 드래그할 때 지나가는 길</h3>
         <div class="loop" role="list">
-          <div role="listitem"><span class="who">사용자</span><span>판 사이의 손잡이를 누른 채 오른쪽으로 10 물리 픽셀 끈다 (배율 2).</span></div>
-          <div role="listitem"><span class="who">input thread</span><span>controller가 게시된 tree의 손잡이에 <code>pointer_drag_target::on_move</code>를 부른다. 손잡이는 10 ÷ 2 = 5 논리 픽셀로 바꾸고 <code>grows</code>로 부호를 맞춘다.</span></div>
+          <div role="listitem"><span class="who">사용자</span><span>판 사이의 핸들을 누른 채 오른쪽으로 10 물리 픽셀 드래그한다 (배율 2).</span></div>
+          <div role="listitem"><span class="who">input thread</span><span>controller가 게시된 tree의 핸들에 <code>pointer_drag_target::on_move</code>를 부른다. 핸들은 10 ÷ 2 = 5 논리 픽셀로 바꾸고 <code>grows</code>로 부호를 맞춘다.</span></div>
           <div role="listitem"><span class="who">input thread</span><span>앱이 준 <code>resize(5)</code>가 <code>make_app_action(intent)</code>로 싼 앱 메시지를 만든다. 메시지는 app inbox로 간다.</span></div>
           <div role="listitem"><span class="who">logic thread</span><span>앱의 <code>handle</code>이 판 길이에 5를 더하고 범위로 다듬는다.</span></div>
-          <div role="listitem"><span class="who">logic thread</span><span>다음 <code>make_frame()</code>이 새 길이로 stack을 <strong>처음부터 다시 짓는다</strong>. 손잡이도 새 경계에 선다.</span></div>
-          <div role="listitem"><span class="who">input · UI</span><span>손잡이는 포인터를 따라 옮겨 가도 끌기가 이어진다(<code>follows_pointer</code>). 손을 떼면 <code>finish()</code>가 한 번 온다.</span></div>
+          <div role="listitem"><span class="who">logic thread</span><span>다음 <code>make_frame()</code>이 새 길이로 stack을 <strong>처음부터 다시 짓는다</strong>. 핸들도 새 경계에 선다.</span></div>
+          <div role="listitem"><span class="who">input · UI</span><span>핸들은 포인터를 따라 옮겨 가도 드래그가 이어진다(<code>follows_pointer</code>). 손을 떼면 <code>finish()</code>가 한 번 온다.</span></div>
         </div>
         <div class="prose">
           <p>factory는 어디서 불리느냐가 갈린다. 포인터·키·터치·휠이 부르는 factory는 <strong>input thread</strong>에서 돈다. 보조 기술의 실행(UIA의 Expand·Collapse·Invoke)은 <strong>UI thread</strong>에서 액션을 짓는다 — Windows는 UIA 호출을 창 thread로 모은다. 그래서 factory는 앱 상태를 참조로 잡지 말고 필요한 값을 복사해 잡는다. 예외가 하나 있다. <code>dock_config::content</code>는 <code>dock_element</code>의 생성자가 부르므로 tree를 짓는 <strong>logic thread</strong>에서 돈다. 스레드 사이의 다리는 <a class="xref" href="threads.html">스레드 모델</a>이 설명한다.</p>
@@ -198,21 +198,21 @@
               <tr><td>layer</td><td>받은 slot</td><td>자식마다 <code>layer_item</code>대로</td><td>답한다 — 자식들 중 가장 큰 폭·높이</td></tr>
               <tr><td>strip</td><td>받은 slot</td><td><code>{ x − offset × scale, y, max(content_width × scale, slot 폭), slot 높이 }</code></td><td>답하지 않는다</td></tr>
               <tr><td>panel</td><td>받은 slot</td><td>받은 문맥 그대로 (안쪽 여백은 내용 stack의 padding으로)</td><td>답하지 않는다</td></tr>
-              <tr><td>root</td><td>받은 slot</td><td><strong>배치하지 않는다</strong> — 가지마다 호출자가 arrange해 담는다</td><td>답하지 않는다</td></tr>
+              <tr><td>root</td><td>받은 slot</td><td><strong>arrange하지 않는다</strong> — 가지마다 호출자가 arrange해 담는다</td><td>답하지 않는다</td></tr>
               <tr><td>group</td><td>폭은 slot, 높이는 <code>height_for(config)</code> × 배율 (slot 높이를 무시)</td><td>제목 줄 28, 그 아래 <code>content_height</code></td><td>답하지 않는다 — <code>height_for</code></td></tr>
-              <tr><td>sidebar</td><td><code>width_for(config)</code> × 배율, slot의 왼쪽 또는 오른쪽 끝</td><td>내용은 토글이 있으면 40 아래부터, 손잡이는 안쪽 가장자리에 절반씩 걸침</td><td>답하지 않는다 — <code>width_for</code></td></tr>
+              <tr><td>sidebar</td><td><code>width_for(config)</code> × 배율, slot의 왼쪽 또는 오른쪽 끝</td><td>내용은 토글이 있으면 40 아래부터, 핸들은 안쪽 가장자리에 절반씩 걸침</td><td>답하지 않는다 — <code>width_for</code></td></tr>
               <tr><td>dock</td><td>받은 slot</td><td>분할은 비율과 최소 판, 떠 있는 그룹은 dock 자리 안으로 다듬은 자리</td><td>답하지 않는다</td></tr>
               <tr><td>pager</td><td>받은 slot</td><td>장마다 slot 크기, <code>x + (장 번호 − offset) × slot 폭</code></td><td>답하지 않는다</td></tr>
             </tbody>
           </table>
         </div>
-        <div class="callout key"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">넘친 자식은 그려지고 눌린다</span>자르지 않는 요소는 hit test에서도 자식 탐색을 자기 bounds로 막지 않는다. stack에서 넘친 단추는 옆 판 위에 그려지고 거기서 눌린다. 자르는 요소(strip·pager·dock)는 bounds 밖의 자식을 그리지도 누르지도 않고, 끌어 놓을 대상으로도 찾지 않는다. 요소마다의 지도는 <a class="xref" href="layout.html#s8">컨테이너 지도</a>에 있다.</div></div>
+        <div class="callout key"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">넘친 자식은 그려지고 눌린다</span>자르지 않는 요소는 hit test에서도 자식 탐색을 자기 bounds로 막지 않는다. stack에서 넘친 버튼은 옆 판 위에 그려지고 거기서 눌린다. 자르는 요소(strip·pager·dock)는 bounds 밖의 자식을 그리지도 누르지도 않고, 드롭할 대상으로도 찾지 않는다. 요소마다의 지도는 <a class="xref" href="layout.html#s8">컨테이너 지도</a>에 있다.</div></div>
         <h3>id</h3>
         <div class="prose">
           <ul>
             <li>stack·wrap·grid·layer·strip·panel·split_handle·pager는 생성자에서 id를 받는다.</li>
-            <li>group·sidebar·root·dock은 config의 <code>owner</code>로 kind와 짝을 지어 스스로 id를 짓는다. 그룹은 <code>{ group, owner }</code>와 제목 줄 <code>{ group_header, owner }</code>, 사이드바는 판·토글·손잡이 셋이다. 같은 owner를 둘에 주면 id가 겹친다.</li>
-            <li>dock 안의 탭 하나는 <code>{ tab, 패널 key }</code>다 — dock의 owner가 붙지 않는다. dock 둘, 또는 dock과 다른 탭 막대가 같은 패널 key를 쓰면 탭 id가 겹친다.</li>
+            <li>group·sidebar·root·dock은 config의 <code>owner</code>로 kind와 짝을 지어 스스로 id를 짓는다. 그룹은 <code>{ group, owner }</code>와 제목 줄 <code>{ group_header, owner }</code>, 사이드바는 판·토글·핸들 셋이다. 같은 owner를 둘에 주면 id가 겹친다.</li>
+            <li>dock 안의 탭 하나는 <code>{ tab, 패널 key }</code>다 — dock의 owner가 붙지 않는다. dock 둘, 또는 dock과 다른 탭 바가 같은 패널 key를 쓰면 탭 id가 겹친다.</li>
             <li>빈 id <code>ui_element_id {}</code>도 중복으로 센다. 겹친 id는 첫 것이 이기고 뒤의 것은 <code>ui_tree::duplicate_ids()</code>에 남는다. <code>duplicate_ids()</code>와 <code>unarranged()</code>가 빈 tree만 게시하는 것이 계약이다.</li>
           </ul>
         </div>
@@ -260,17 +260,17 @@
 </script></div>
           <ol class="walk-steps-src">
             <li data-lines="1015-1018" data-title="세로 뿌리">여백 16, 간격 12인 세로 stack이 화면 전체를 받는다.</li>
-            <li data-lines="1019-1021" data-title="맞춤 줄">머리 줄과 이력 줄은 <code>add_fit</code>으로 담는다. 버튼 글과 라벨 폭이 언어·글꼴에 따라 바뀌어도 손으로 고칠 길이가 없다.</li>
+            <li data-lines="1019-1021" data-title="맞춤 줄">머리 줄과 이력 줄은 <code>add_fit</code>으로 담는다. 버튼 텍스트와 라벨 폭이 언어·폰트에 따라 바뀌어도 손으로 고칠 길이가 없다.</li>
             <li data-lines="1023-1028" data-title="상한 있는 옆 판">가로 stack의 저장소 판은 <code>{ .weight = 1, .minimum = 200, .maximum = 300 }</code>이다. 창이 넓어지면 300에서 멈춘다.</li>
             <li data-lines="1029-1035" data-title="남는 폭">상한이 남긴 폭은 아직 걸리지 않은 유연 항목(<code>detail</code>, 비율 3)이 갖는다. <code>detail</code> 안의 두 판은 하한 120·160을 지킨다.</li>
             <li data-lines="1036-1037" data-title="맞춤 양식">양식은 <code>grid_element</code>라서 grid가 원하는 높이를 답한다.</li>
           </ol>
         </div>
         <div class="prose">
-          <p>결과는 test가 잠근다: 창 폭 1600에서 저장소 판이 300, 700에서 200이다. 같은 화면의 tree에는 중복 id도 미배치 element도 없다. 유연 항목이 하한·상한을 지키며 나누는 걸음은 <a class="xref" href="layout.html#s4">stack 실험장</a>에서 직접 돌려 볼 수 있다.</p>
+          <p>결과는 test가 잠근다: 창 폭 1600에서 저장소 판이 300, 700에서 200이다. 같은 화면의 tree에는 중복 id도 자리를 못 받은 element도 없다. 유연 항목이 하한·상한을 지키며 나누는 걸음은 <a class="xref" href="layout.html#s4">stack 실험장</a>에서 직접 돌려 볼 수 있다.</p>
         </div>
 
-        <h3 id="build-toolbar">도구 막대: 맞춤 항목·유연 간격·겹친 배지</h3>
+        <h3 id="build-toolbar">툴바: 맞춤 항목·유연 간격·겹친 배지</h3>
         <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1040-1058,1073-1089" data-path="examples/demo/workbench_page.cpp" data-start="1040"><script type="text/plain">
     std::unique_ptr<luil::ui_element> workbench_page::make_header(const float scale)
     {
@@ -313,8 +313,8 @@
         <div class="prose">
           <ul>
             <li>가로 stack에 <code>cross_alignment = center</code>를 주면 맞춤 항목이 원하는 높이로 줄 가운데에 선다.</li>
-            <li><code>add_flexible_gap()</code>이 제목과 단추 무리 사이를 벌린다. 바깥에 남는 자리를 두는 것은 <code>main_alignment</code>, 항목 사이를 벌리는 것은 gap이다. 그래서 <code>stack_main_alignment</code>에는 <code>space_between</code>이 없다.</li>
-            <li>배지는 <code>layer_element</code>에 단추 다음으로 담아 위에 그려지고 먼저 눌린다. <code>margin = { 0.0f, -8.0f, -8.0f, 0.0f }</code>는 <code>edge_insets</code>의 위치 순서 <strong>(left, top, right, bottom)</strong>로 읽혀 위로 8, 오른쪽으로 8 바깥이다. layer는 자르지 않으므로 바깥으로 나간 배지도 그려진다.</li>
+            <li><code>add_flexible_gap()</code>이 제목과 버튼 무리 사이를 벌린다. 바깥에 남는 자리를 두는 것은 <code>main_alignment</code>, 항목 사이를 벌리는 것은 gap이다. 그래서 <code>stack_main_alignment</code>에는 <code>space_between</code>이 없다.</li>
+            <li>배지는 <code>layer_element</code>에 버튼 다음으로 담아 위에 그려지고 먼저 눌린다. <code>margin = { 0.0f, -8.0f, -8.0f, 0.0f }</code>는 <code>edge_insets</code>의 위치 순서 <strong>(left, top, right, bottom)</strong>로 읽혀 위로 8, 오른쪽으로 8 바깥이다. layer는 자르지 않으므로 바깥으로 나간 배지도 그려진다.</li>
           </ul>
         </div>
 
@@ -348,7 +348,7 @@
               <span class="field">예시</span>
               <div class="seg" role="group" aria-label="예시" id="wl-preset">
                 <button type="button" data-v="swatch" aria-pressed="true">견본 40×40</button>
-                <button type="button" data-v="sheet">시트 단추 120×44</button>
+                <button type="button" data-v="sheet">시트 버튼 120×44</button>
                 <button type="button" data-v="test">test 20×10</button>
               </div>
             </div>
@@ -414,12 +414,12 @@
         <div class="prose">
           <ul>
             <li><code>content_width</code>는 담는 쪽이 알려 준다. 측정 단계가 없기 때문이다.</li>
-            <li><code>scroll</code>을 주면 넘칠 때 띠가 가로 흘림의 임자가 된다. 그러면 터치 끌기·휠·초점 되살리기가 이 메시지로 띠를 흘린다. 없으면 아무도 흘리지 않는다.</li>
+            <li><code>scroll</code>을 주면 넘칠 때 띠가 가로 흘림의 임자가 된다. 그러면 터치 드래그·휠·포커스 되살리기가 이 메시지로 띠를 흘린다. 없으면 아무도 흘리지 않는다.</li>
             <li>arrange는 화면에 쓸 값만 다듬는다. <strong>앱 상태는 앱이 다듬는다.</strong> 예제는 frame에서 한계(<code>content − viewport</code>)를 적고 handle에서 <code>std::clamp</code>한다. 같은 식이 <code>clamp_scroll</code>이다.</li>
           </ul>
         </div>
         <div class="prose">
-          <p>데스크톱 데모의 단추 띠는 내용이 가로 stack이다. 내용 폭을 단추 폭과 간격의 합으로 센다.</p>
+          <p>데스크톱 데모의 버튼 띠는 내용이 가로 stack이다. 내용 폭을 버튼 폭과 간격의 합으로 센다.</p>
         </div>
         <div class="code" data-lang="cpp" data-src="examples/demo/network_page.cpp:704-742" data-path="examples/demo/network_page.cpp" data-start="704"><script type="text/plain">
     std::unique_ptr<luil::ui_element> network_page::make_preset_strip() const
@@ -473,7 +473,7 @@
 </script></div>
         <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">아래 한계만 다듬으면</span>이 handle은 0 아래만 막는다. 끝을 넘은 값은 arrange가 화면에서만 잘라 보이고 앱 상태에는 쌓인다. 되돌려 흘릴 때 넘친 만큼이 먼저 소진되어 한동안 띠가 움직이지 않는다 (코드에서 확인한 동작). 휴대폰 데모처럼 양쪽을 다듬는다.</div></div>
         <div class="prose">
-          <p>앱이 <code>interaction_policy</code>를 주면 휠과 초점 되살리기가 정책의 훅을 거친다. 기본 몸통은 빈 목록이라 표 없는 짝으로 넘겨야 한다. 휴대폰 데모의 정책이 그 꼴이다 — 표를 든 페이지를 먼저 묻고, 마지막에 표 없는 짝을 부른다.</p>
+          <p>앱이 <code>interaction_policy</code>를 주면 휠과 포커스 되살리기가 정책의 훅을 거친다. 기본 몸통은 빈 목록이라 표 없는 짝으로 넘겨야 한다. 휴대폰 데모의 정책이 그 꼴이다 — 표를 든 페이지를 먼저 묻고, 마지막에 표 없는 짝을 부른다.</p>
         </div>
         <div class="code" data-lang="cpp" data-src="examples/mobile_demo/app.cpp:431-449" data-path="examples/mobile_demo/app.cpp" data-start="431"><script type="text/plain">
     std::vector<luil::input_action> mobile_policy::on_wheel(const luil::ui_tree& tree, const luil::mouse_wheel_event& event, const float scroll_delta)
@@ -497,11 +497,11 @@
     }
 </script></div>
 
-        <h3 id="build-strip-toolbar">넘침 단추가 붙은 도구 띠</h3>
+        <h3 id="build-strip-toolbar">넘침 버튼이 붙은 도구 띠</h3>
         <div class="prose">
-          <p>strip은 넘침 단추를 스스로 두지 않는다. "고정 폭 하나 + 나머지"는 가로 stack 두 칸이다. 저장소에는 이 조합의 예제가 없어 아래에 묶어 썼다. 앱 상태는 frame과 handle 양쪽에서 같은 <code>clamp_scroll</code>로 다듬는다.</p>
+          <p>strip은 넘침 버튼을 스스로 두지 않는다. "고정 폭 하나 + 나머지"는 가로 stack 두 칸이다. 저장소에는 이 조합의 예제가 없어 아래에 묶어 썼다. 앱 상태는 frame과 handle 양쪽에서 같은 <code>clamp_scroll</code>로 다듬는다.</p>
         </div>
-        <div class="code" data-lang="cpp" data-label="넘침 단추가 붙은 도구 띠 (직접 작성)" data-compile="pre-toolbar"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-label="넘침 버튼이 붙은 도구 띠 (직접 작성)" data-compile="pre-toolbar"><script type="text/plain">
 // ---- 앱 쪽 이름 ----
 constexpr luil::ui_element_kind kind_layout { luil::application_element_kind(0) };
 constexpr luil::ui_element_kind kind_tool { luil::application_element_kind(2) };
@@ -528,7 +528,7 @@ inline void apply(toolbar_state& state, const luil::app_message& message)
         state.scroll = luil::clamp_scroll(state.content_width, state.viewport_width, state.scroll + scroll->delta);
 }
 
-// logic thread — make_frame()에서. `width`는 이 막대에 줄 폭이다 (논리 픽셀).
+// logic thread — make_frame()에서. `width`는 이 strip에 줄 폭이다 (논리 픽셀).
 inline std::unique_ptr<luil::ui_element> make_toolbar(toolbar_state& state, const std::vector<std::u8string>& keys, const float width)
 {
     luil::stack_config lane_config {};
@@ -554,7 +554,7 @@ inline std::unique_ptr<luil::ui_element> make_toolbar(toolbar_state& state, cons
     luil::strip_config strip {};
     strip.content_width = content_width;
     strip.scroll_offset = state.scroll;
-    // 있으면 넘칠 때 띠가 가로 흘림의 임자가 된다 — 터치 끌기·표 없는 휠·초점 되살리기.
+    // 있으면 넘칠 때 띠가 가로 흘림의 임자가 된다 — 터치 드래그·표 없는 휠·포커스 되살리기.
     strip.scroll = [](const float delta) { return luil::make_app_action(tools_scroll_intent { delta }); };
     auto band { std::make_unique<luil::strip_element>(luil::ui_element_id { kind_layout, u8"tools-strip" }, std::move(strip)) };
     band->set_content(std::move(lane));
@@ -586,7 +586,7 @@ namespace sample {
 }
 </script>
         <div class="prose">
-          <p><code class="free">viewport_width</code>는 strip이 받을 논리 폭과 같아야 한다. 이 막대는 간격·여백이 없고 넘침 단추가 고정 폭이라 <code class="free">width - more_width</code>가 그 값이다. strip이 arrange 뒤에 돌려주는 <code>maximum_scroll()</code>도 같은 식이다.</p>
+          <p><code class="free">viewport_width</code>는 strip이 받을 논리 폭과 같아야 한다. 이 strip은 간격·여백이 없고 넘침 버튼이 고정 폭이라 <code class="free">width - more_width</code>가 그 값이다. strip이 arrange 뒤에 돌려주는 <code>maximum_scroll()</code>도 같은 식이다.</p>
         </div>
       </section>
 
@@ -652,14 +652,14 @@ namespace sample {
 </script></div>
           <ol class="walk-steps-src">
             <li data-lines="1361-1363" data-title="열 규칙">열은 <code>{ fit(), flexible() }</code>이다. 라벨 열이 가장 긴 라벨 폭이 되고, 입력 열이 나머지를 갖는다.</li>
-            <li data-lines="1364-1368" data-title="행 규칙">행은 <code>{ fit(28), fixed(author_height), fit(28) }</code>이다. 맞춤 행의 하한 28이 입력 칸이 서는 높이를 지킨다. 작성자 줄은 검증 글이 서면 48로 늘린다.</li>
+            <li data-lines="1364-1368" data-title="행 규칙">행은 <code>{ fit(28), fixed(author_height), fit(28) }</code>이다. 맞춤 행의 하한 28이 입력 칸이 서는 높이를 지킨다. 작성자 줄은 검증 텍스트가 서면 48로 늘린다.</li>
             <li data-lines="1375-1378" data-title="칸에 놓기">라벨은 <code>vertical = center</code>로 칸 가운데에 원하는 높이로 선다. 입력은 기본 <code>stretch</code>라 칸을 채운다.</li>
             <li data-lines="1383-1403" data-title="복잡한 칸">작성자 칸은 편집형 콤보다. grid는 칸이 무엇이든 같은 규칙으로 놓는다.</li>
             <li data-lines="1405-1408" data-title="마지막 줄">담는 순서가 곧 Tab 순서다. 행 순서대로 담는다.</li>
           </ol>
         </div>
         <div class="prose">
-          <p>grid는 <strong>열 폭을 먼저, 행 높이를 나중에</strong> 정한다. 맞춤 행의 높이는 자식이 자기 칸 폭에서 원하는 높이라, 여러 줄 글이 열 폭에서 접힌 높이가 된다. 맞춤 줄은 그 줄 <strong>하나에만</strong> 놓인 자식만 잰다 — 두 열에 걸친 자식은 맞춤 열을 넓히지 않고 줄들이 정한 자리를 받는다. 선언보다 뒤의 칸에 놓은 자식이 있으면 모자란 줄은 맞춤 줄이다. 결과는 test가 잠근다: 고정 폭 가짜 측정기(UTF-8 바이트 하나 = 글꼴 크기의 절반)로 가장 긴 라벨 "마지막 커밋"(16바이트)의 열이 96, 첫 행이 28이다.</p>
+          <p>grid는 <strong>열 폭을 먼저, 행 높이를 나중에</strong> 정한다. 맞춤 행의 높이는 자식이 자기 칸 폭에서 원하는 높이라, 여러 줄 텍스트가 열 폭에서 접힌 높이가 된다. 맞춤 줄은 그 줄 <strong>하나에만</strong> 놓인 자식만 잰다 — 두 열에 걸친 자식은 맞춤 열을 넓히지 않고 줄들이 정한 자리를 받는다. 선언보다 뒤의 칸에 놓은 자식이 있으면 모자란 줄은 맞춤 줄이다. 결과는 test가 잠근다: 고정 폭 가짜 측정기(UTF-8 바이트 하나 = 폰트 크기의 절반)로 가장 긴 라벨 "마지막 커밋"(16바이트)의 열이 96, 첫 행이 28이다.</p>
         </div>
         <div class="lw" data-title="격자 열 계산기" data-surface="grid_element · resolve_tracks · distribute_flexible 재현" data-reset id="gl-lab">
           <div class="lw-body">
@@ -721,7 +721,7 @@ namespace sample {
         page.add(std::move(grid), static_cast<float>(rows) * 106.0f - 12.0f);
 </script></div>
         <div class="prose">
-          <p>grid에는 "폭에 맞춰 열을 늘리는" 규칙이 없다. 열은 config의 <code>columns</code> 길이다. 갤러리는 폭이 720 이상이면 3열, 460 이상이면 2열을 앱이 고르고, 열은 모두 <code>flexible()</code>, 행은 모두 <code>fixed(94)</code>로 둔다. grid 전체 높이(<code>rows × 106 − 12</code>, 94 + 행 간격 12)도 앱이 센다. 카드는 <code>panel_element</code>에 <code>set_action</code>과 <code>set_access_name</code>을 주어 눌리는 단추로 읽힌다.</p>
+          <p>grid에는 "폭에 맞춰 열을 늘리는" 규칙이 없다. 열은 config의 <code>columns</code> 길이다. 갤러리는 폭이 720 이상이면 3열, 460 이상이면 2열을 앱이 고르고, 열은 모두 <code>flexible()</code>, 행은 모두 <code>fixed(94)</code>로 둔다. grid 전체 높이(<code>rows × 106 − 12</code>, 94 + 행 간격 12)도 앱이 센다. 카드는 <code>panel_element</code>에 <code>set_action</code>과 <code>set_access_name</code>을 주어 눌리는 버튼으로 읽힌다.</p>
         </div>
 
         <h3 id="build-layer">겹치기: 본문 위의 판, 화면 전체 오버레이</h3>
@@ -788,7 +788,7 @@ namespace sample {
     }
 </script></div>
         <div class="prose">
-          <p>토스트 더미와 안내 풍선은 둘 다 기본 <code>layer_item {}</code>(양 축 <code>stretch</code>)이라 layer 전체를 받는다. 뒤에 담은 풍선이 위에 그려지고 Tab 순서의 끝이다. 결과 test: 여백 10인 layer에서 끝·처음 정렬 16×16 배지가 <code>x = 200 − 10 − 2 − 16</code>에 서고, 가운데 정렬 label은 원하는 폭으로 가운데에 서며, 배지 자리는 배지가 먼저 hit된다.</p>
+          <p>토스트 더미와 티칭 팁은 둘 다 기본 <code>layer_item {}</code>(양 축 <code>stretch</code>)이라 layer 전체를 받는다. 뒤에 담은 팁이 위에 그려지고 Tab 순서의 끝이다. 결과 test: 여백 10인 layer에서 끝·처음 정렬 16×16 배지가 <code>x = 200 − 10 − 2 − 16</code>에 서고, 가운데 정렬 label은 원하는 폭으로 가운데에 서며, 배지 자리는 배지가 먼저 hit된다.</p>
         </div>
 
         <h3 id="build-panel">카드 바탕 (panel)</h3>
@@ -889,7 +889,7 @@ namespace sample {
 </script></div>
         <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">토글만 주면 보조 기술이 접지 못한다</span>위젯 예제처럼 <code>toggle</code>만 준 그룹은 클릭으로는 접히지만 보조 기술의 Expand·Collapse가 거절된다. 그 길은 절대 메시지 <code>set_collapsed</code>만 탄다.</div></div>
 
-        <h3 id="build-root">최상위 조립 (root): 가지마다 따로 배치해 담기</h3>
+        <h3 id="build-root">최상위 조립 (root): 가지마다 따로 arrange해 담기</h3>
         <div class="code" data-lang="cpp" data-src="examples/mobile_demo/app.cpp:180-195,245-268,286" data-path="examples/mobile_demo/app.cpp" data-start="180"><script type="text/plain">
     std::shared_ptr<const luil::ui_frame> mobile_driver::make_frame()
     {
@@ -938,9 +938,9 @@ namespace sample {
         <div class="prose">
           <ul>
             <li><code>root_element::arrange</code>는 자기 bounds만 정한다. 가지(앱 바, 본문, 오버레이)는 호출자가 <strong>각자 arrange한 채로</strong> 담는다.</li>
-            <li>그래서 tree는 <code>make_arranged_tree</code>가 아니라 <code>ui_tree</code> 생성자로 감싼다. 빠뜨린 배치는 <code>unarranged()</code>가 드러낸다.</li>
-            <li>그릇 하나가 전체를 배치하면(stack이 뿌리) <code>make_arranged_tree(std::move(root), slot, scale)</code> 한 줄이다 — 넘기는 페이지 예제의 셸이 그렇다.</li>
-            <li>스타일을 바꾸는 앱은 배치 문맥의 <code>style</code>에 frame과 같은 포인터를 싣는다.</li>
+            <li>그래서 tree는 <code>make_arranged_tree</code>가 아니라 <code>ui_tree</code> 생성자로 감싼다. arrange를 빠뜨린 자식은 <code>unarranged()</code>가 드러낸다.</li>
+            <li>그릇 하나가 전체를 arrange하면(stack이 뿌리) <code>make_arranged_tree(std::move(root), slot, scale)</code> 한 줄이다 — 넘기는 페이지 예제의 셸이 그렇다.</li>
+            <li>스타일을 바꾸는 앱은 레이아웃 문맥의 <code>style</code>에 frame과 같은 포인터를 싣는다.</li>
           </ul>
         </div>
       </section>
@@ -950,7 +950,7 @@ namespace sample {
           <h2>만들기: 화면 짜기</h2>
           <p class="lede">옆 판은 sidebar, 판 사이의 경계는 split_handle, 판의 수는 창 폭 등급이 정한다. 폭·길이·등급의 갈래는 모두 앱이 든다.</p>
         </header>
-        <h3 id="build-side-panel">사이드바: 토글·폭 손잡이·전환 중의 폭</h3>
+        <h3 id="build-side-panel">사이드바: 토글·폭 핸들·전환 중의 폭</h3>
         <div class="code" data-lang="cpp" data-src="examples/demo/common.h:203-216" data-path="examples/demo/common.h" data-start="203"><script type="text/plain">
     struct sidebar_toggle_intent
     {
@@ -1045,10 +1045,10 @@ namespace sample {
 </script></div>
           <ol class="walk-steps-src">
             <li data-lines="1151-1155" data-title="목표 폭">접힘이 끝났을 때의 폭이다. 접히면 44, 펴면 앱이 든 폭이다.</li>
-            <li data-lines="1157-1172" data-title="config">목표 <code>collapsed</code>와 지금 폭 <code>width</code>(스프링의 지금 값)를 따로 싣는다. 토글·폭 손잡이·끝 알림 세 메시지를 단다. 손잡이의 접근 이름은 config가 유일한 자리다.</li>
+            <li data-lines="1157-1172" data-title="config">목표 <code>collapsed</code>와 지금 폭 <code>width</code>(스프링의 지금 값)를 따로 싣는다. 토글·폭 핸들·끝 알림 세 메시지를 단다. 핸들의 접근 이름은 config가 유일한 자리다.</li>
             <li data-lines="599-607" data-title="토글">목표를 뒤집고 스프링을 지금 폭·속도에서 새 목표로 출발시킨다. 반쯤 접힌 채 다시 눌러도 튀지 않는다.</li>
-            <li data-lines="608-619" data-title="폭 끌기">변화량을 더하고 150–360으로 자른다. 손으로 끄는 동안은 전환하지 않는다.</li>
-            <li data-lines="620-626" data-title="끝 알림">끄는 동안이 아니라 끝났을 때 한 번 저장한다.</li>
+            <li data-lines="608-619" data-title="폭 드래그">변화량을 더하고 150–360으로 자른다. 손으로 드래그하는 동안은 전환하지 않는다.</li>
+            <li data-lines="620-626" data-title="끝 알림">드래그하는 동안이 아니라 끝났을 때 한 번 저장한다.</li>
             <li data-lines="847-867" data-title="frame">가로 stack의 첫 칸 길이에 <code>width_for(config)</code>를 쓰고, 접힌 동안은 내용 대신 <code>nullptr</code>를 넘긴다.</li>
           </ol>
         </div>
@@ -1056,7 +1056,7 @@ namespace sample {
           <ul>
             <li><code>collapsed</code>는 <strong>목표</strong>, <code>width</code>는 <strong>지금</strong>이다. 전환이 끝나면 둘이 같아진다. <code>width</code>가 비면 목표가 곧 지금이다.</li>
             <li>사이드바는 slot의 한쪽 끝에 붙어 <code>width_for</code>만큼만 차지한다. 담는 쪽이 같은 값을 stack 칸 길이로 쓴다.</li>
-            <li>손잡이는 펼쳐진 동안만 선다. 접힌 폭은 토글로만 오간다. 접힌 폭이 0이면 아무것도 짓지 않으므로 다시 펴는 수단은 앱이 밖에 둔다.</li>
+            <li>핸들은 펼쳐진 동안만 선다. 접힌 폭은 토글로만 오간다. 접힌 폭이 0이면 아무것도 짓지 않으므로 다시 펴는 수단은 앱이 밖에 둔다.</li>
           </ul>
         </div>
 
@@ -1144,15 +1144,15 @@ namespace sample {
     }
 </script></div>
           <ol class="walk-steps-src">
-            <li data-lines="27-33" data-title="한계">두 판이 반드시 받는 높이와 손잡이 두께다. 손잡이는 판 사이의 한 칸(16)을 차지한다.</li>
+            <li data-lines="27-33" data-title="한계">두 판이 반드시 받는 높이와 핸들 두께다. 핸들은 판 사이의 한 칸(16)을 차지한다.</li>
             <li data-lines="189-195" data-title="handle">다듬지 않고 더하기만 한다. 한계가 담긴 자리에 달려 있어 frame이 다듬는다.</li>
             <li data-lines="301-319" data-title="frame에서 다듬기">아래 판의 높이를 범위로 다듬고 상태에 되쓴다. 창이 너무 낮아 두 하한이 함께 설 수 없으면 되쓰지 않는다 — 창을 다시 키우면 사용자가 정한 자리가 돌아온다.</li>
-            <li data-lines="321-326" data-title="세 칸">위 판, 손잡이(16), 아래 판을 세로 stack에 차례로 담는다.</li>
-            <li data-lines="330-342" data-title="손잡이">세로로 나눈 자리라 <code>axis = vertical</code>, 길이의 임자가 아래 판이라 <code>grows = toward_start</code>(위로 끌면 아래 판이 넓어진다). 판을 가르는 다른 선이 없어 <code>resting_divider = true</code>다.</li>
+            <li data-lines="321-326" data-title="세 칸">위 판, 핸들(16), 아래 판을 세로 stack에 차례로 담는다.</li>
+            <li data-lines="330-342" data-title="핸들">세로로 나눈 자리라 <code>axis = vertical</code>, 길이의 임자가 아래 판이라 <code>grows = toward_start</code>(위로 드래그하면 아래 판이 넓어진다). 판을 가르는 다른 선이 없어 <code>resting_divider = true</code>다.</li>
           </ol>
         </div>
         <div class="prose">
-          <p>손잡이는 <strong>자기 자리를 정하지 않는다</strong>. 담는 쪽이 준 slot을 그대로 쓰므로 판 사이의 한 칸으로도, 가장자리에 절반씩 걸친 띠로도 선다. 길이를 담지 않고 변화량만 나르며, 하한·상한은 길이를 가진 앱에 있다.</p>
+          <p>핸들은 <strong>자기 자리를 정하지 않는다</strong>. 담는 쪽이 준 slot을 그대로 쓰므로 판 사이의 한 칸으로도, 가장자리에 절반씩 걸친 띠로도 선다. 길이를 담지 않고 변화량만 나르며, 하한·상한은 길이를 가진 앱에 있다.</p>
         </div>
 
         <h3 id="build-split-row">좌우로 나눈 두 판</h3>
@@ -1186,7 +1186,7 @@ inline void apply(split_state& state, const luil::app_message& message, const fl
         state.left_width = std::clamp(state.left_width + resize->delta, left_minimum, maximum);
     }
     if (message.get<pane_resize_done_intent>() != nullptr)
-        state.saved_width = state.left_width;   // 끄는 동안이 아니라 끝났을 때 한 번 저장한다
+        state.saved_width = state.left_width;   // 드래그하는 동안이 아니라 끝났을 때 한 번 저장한다
 }
 
 // logic thread — make_frame()에서 부른다.
@@ -1197,13 +1197,13 @@ inline std::unique_ptr<luil::ui_element> make_split(const split_state& state, st
     auto row { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"split-row" }, row_config) };
 
     luil::split_handle_config handle {};
-    handle.axis = luil::split_axis::horizontal;      // 세로로 선 손잡이를 좌우로 끈다
+    handle.axis = luil::split_axis::horizontal;      // 세로로 선 핸들을 좌우로 드래그한다
     handle.grows = luil::split_grows::toward_end;    // 앞(왼쪽) 판의 폭을 나른다
     handle.resize = [](const float delta) { return luil::make_app_action(pane_resize_intent { delta }); };
     handle.finish = [] { return luil::make_app_action(pane_resize_done_intent {}); };
     handle.resting_divider = true;                   // 두 판 사이를 가르는 다른 선이 없다
     auto divider { std::make_unique<luil::split_handle_element>(luil::ui_element_id { kind_split, u8"files" }, std::move(handle)) };
-    divider->set_access_name(u8"파일 목록 폭");      // 손잡이는 Tab의 자리라 이름을 준다
+    divider->set_access_name(u8"파일 목록 폭");      // 핸들은 Tab의 자리라 이름을 준다
 
     row->add(std::move(left), state.left_width);
     row->add(std::move(divider), handle_width);
@@ -1223,7 +1223,7 @@ namespace sample {
 }
 </script>
         <div class="prose">
-          <p>앞(왼쪽) 판의 폭을 나르므로 <code>grows = toward_end</code>다. 손잡이가 앞 판의 끝을 따라 옮겨 가도 끌기는 끊기지 않는다. <code>finish</code>는 뗄 때 한 번, 키는 걸음마다 한 번 온다. 범위를 frame에서 다듬고 되쓰는 꼴(위 조각)도 된다. 어느 쪽이든 손잡이는 길이를 모른다.</p>
+          <p>앞(왼쪽) 판의 폭을 나르므로 <code>grows = toward_end</code>다. 핸들이 앞 판의 끝을 따라 옮겨 가도 드래그는 끊기지 않는다. <code>finish</code>는 뗄 때 한 번, 키는 걸음마다 한 번 온다. 범위를 frame에서 다듬고 되쓰는 꼴(위 조각)도 된다. 어느 쪽이든 핸들은 길이를 모른다.</p>
         </div>
 
         <h3 id="build-width">창 폭 등급으로 한 판·두 판 고르기</h3>
@@ -1325,11 +1325,11 @@ namespace sample {
       <section class="sec" id="build-dock">
         <header class="sec-head">
           <h2>만들기: 도킹과 페이지</h2>
-          <p class="lede">dock은 배치 전체를, pager는 장 위치를 앱 상태로 받는다. 둘 다 명령을 앱이 순수 함수로 적용하는 꼴이다.</p>
+          <p class="lede">dock은 레이아웃 전체를, pager는 장 위치를 앱 상태로 받는다. 둘 다 명령을 앱이 순수 함수로 적용하는 꼴이다.</p>
         </header>
-        <h3 id="build-dock-layout">도킹: 분할 tree·탭 묶음·떠 있는 패널</h3>
+        <h3 id="build-dock-layout">도킹: 분할 tree·탭 그룹·떠 있는 패널</h3>
         <div class="prose">
-          <p>처음 배치와 앱 상태다. <code>apply_dock_command</code> 세 번으로 분할 둘과 떠 있는 패널 하나를 만든다.</p>
+          <p>처음 레이아웃과 앱 상태다. <code>apply_dock_command</code> 세 번으로 분할 둘과 떠 있는 패널 하나를 만든다.</p>
         </div>
         <div class="code" data-lang="cpp" data-src="examples/selected_nodes/scene.h:11-30" data-path="examples/selected_nodes/scene.h" data-start="11"><script type="text/plain">
     [[nodiscard]] inline luil::dock_layout initial_layout()
@@ -1396,7 +1396,7 @@ namespace sample {
         </ul>
         <div class="prose">
           <ul>
-            <li>가장자리 놓기는 대상 그룹의 자리를 새 분할로 바꾸고, 원래 그룹과 새 그룹을 자식으로 둔다. 그래서 <strong><code>layout.root.key</code>가 "root"로 남지 않는다.</strong> 앱은 <code>"root"</code>를 박아 두지 말고 그때의 <code>layout.root.key</code>나, 패널이 든 그룹의 key를 읽는다.</li>
+            <li>가장자리 드롭은 대상 그룹의 자리를 새 분할로 바꾸고, 원래 그룹과 새 그룹을 자식으로 둔다. 그래서 <strong><code>layout.root.key</code>가 "root"로 남지 않는다.</strong> 앱은 <code>"root"</code>를 박아 두지 말고 그때의 <code>layout.root.key</code>나, 패널이 든 그룹의 key를 읽는다.</li>
             <li><code>content</code>는 생성자에서 그룹마다 <strong>고른 패널 하나만</strong> 짓는다. 고르지 않은 탭의 내용은 tree에 없다. 편집 초안은 factory 밖 앱 상태로 보존한다.</li>
             <li>잘못된 명령은 <code>false</code>를 돌려주고 원본은 그대로다. 사본에서 바꾼 뒤 검증해 반영하므로 잘못된 목적지 때문에 패널이 사라지지 않는다.</li>
             <li>이 예제의 내용 label은 모두 빈 id <code>ui_element_id {}</code>를 쓴다. 빈 id도 중복으로 잡히므로 실제 앱은 test처럼 패널 key를 owner로 쓴다.</li>
@@ -1405,7 +1405,7 @@ namespace sample {
 
         <h3 id="build-dock-helpers">패널 닫기, 떠 있는 패널 앞으로·옮기기</h3>
         <div class="prose">
-          <p><code>dock_operation</code>에는 닫기가 없고, 빈 그룹·한쪽만 남은 분할을 치우는 정리 함수는 공개되지 않았다. 떼어 띄우기(<code>detach</code>)가 원래 자리를 치운 뒤 그 패널만 든 떠 있는 그룹을 맨 뒤에 붙이므로, 그 그룹을 지우면 닫기가 된다. <code>raise</code>·<code>reposition</code>은 <code>dock_element</code>가 내지 않는 명령이라 앱이 자기 단추나 제목 줄에 잇는다.</p>
+          <p><code>dock_operation</code>에는 닫기가 없고, 빈 그룹·한쪽만 남은 분할을 치우는 정리 함수는 공개되지 않았다. 떼어 띄우기(<code>detach</code>)가 원래 자리를 치운 뒤 그 패널만 든 떠 있는 그룹을 맨 뒤에 붙이므로, 그 그룹을 지우면 닫기가 된다. <code>raise</code>·<code>reposition</code>은 <code>dock_element</code>가 내지 않는 명령이라 앱이 자기 버튼이나 제목 줄에 잇는다.</p>
         </div>
         <div class="code" data-lang="cpp" data-label="패널 닫기와 떠 있는 패널 명령 (직접 작성)" data-compile="pre-dock"><script type="text/plain">
 // 패널 하나를 layout에서 뺀다 (앱 쪽 함수).
@@ -1422,7 +1422,7 @@ inline bool close_dock_panel(luil::dock_layout& layout, const std::u8string& pan
     return true;
 }
 
-// dock_element는 raise·reposition을 내지 않는다. 앱이 자기 단추·제목 줄에 잇는다.
+// dock_element는 raise·reposition을 내지 않는다. 앱이 자기 버튼·제목 줄에 잇는다.
 inline luil::dock_command raise_floating(const std::u8string& group_key)
 {
     return { .operation = luil::dock_operation::raise, .target = group_key };
@@ -1443,7 +1443,7 @@ namespace sample {
 }
 </script>
         <div class="prose">
-          <p>위 닫기 함수를 <code>src/ui/dock_layout.cpp</code>와 함께 짓고 처음 배치에 돌려 보았다. <code class="free">close_dock_panel(layout, u8"inspector")</code>는 참이고, 한쪽만 남은 분할 <code>dock-2</code>가 사라져 <code>dock-4</code>가 root가 되며, 결과는 <code>valid_dock_layout</code>을 통과한다. <code>raise</code>·<code>reposition</code>의 <code>target</code>은 떠 있는 그룹의 <strong>맨 위 node key</strong>다 — 떠 있는 자리에 분할이 생겼으면 그 분할의 key다.</p>
+          <p>위 닫기 함수를 <code>src/ui/dock_layout.cpp</code>와 함께 짓고 처음 레이아웃에 돌려 보았다. <code class="free">close_dock_panel(layout, u8"inspector")</code>는 참이고, 한쪽만 남은 분할 <code>dock-2</code>가 사라져 <code>dock-4</code>가 root가 되며, 결과는 <code>valid_dock_layout</code>을 통과한다. <code>raise</code>·<code>reposition</code>의 <code>target</code>은 떠 있는 그룹의 <strong>맨 위 node key</strong>다 — 떠 있는 자리에 분할이 생겼으면 그 분할의 key다.</p>
         </div>
 
         <h3 id="build-pager">넘기는 페이지 (pager)</h3>
@@ -1474,10 +1474,10 @@ namespace sample {
 </script></div>
         <div class="prose">
           <ul>
-            <li><code>offset</code>은 페이지 단위다. 1.25면 둘째 장에서 다음 장으로 1/4 넘긴 자리다. 끄는 동안은 offset이 움직이고, 손을 떼면 정착한 값이 온다. <code>apply_pager_command</code> 하나가 네 갈래(끌기·걸음·정착·고르기)를 모두 적용한다.</li>
+            <li><code>offset</code>은 페이지 단위다. 1.25면 둘째 장에서 다음 장으로 1/4 넘긴 자리다. 드래그하는 동안은 offset이 움직이고, 손을 떼면 정착한 값이 온다. <code>apply_pager_command</code> 하나가 네 갈래(드래그·걸음·정착·고르기)를 모두 적용한다.</li>
             <li>정착은 <code>round(지금 + clamp(속도 × 0.18초, −1, 1))</code>이다. 빠르게 튕기면 0.2만 넘겨도 다음 장이고, 아무리 빨라도 한 장까지다. 정착은 곧바로 서고, 부드러운 애니메이션은 앱이 붙인다.</li>
             <li><strong><code>count</code>는 앱이 지은 장 수와 같아야 한다.</strong> 예제는 3을 handle과 장을 짓는 곳에 따로 적는다. element는 자기 자식 수로 다듬지만 앱 상태는 <code>count</code>로 다듬어진다.</li>
-            <li>이전·다음 단추는 앱이 <code>pager_command { .operation = step, .delta = ±1 }</code>을 같은 메시지 길로 보낸다. 장 표시 점은 라이브러리에 없다 — 앱이 offset으로 그린다.</li>
+            <li>이전·다음 버튼은 앱이 <code>pager_command { .operation = step, .delta = ±1 }</code>을 같은 메시지 길로 보낸다. 장 표시 점은 라이브러리에 없다 — 앱이 offset으로 그린다.</li>
           </ul>
         </div>
       </section>
@@ -1803,7 +1803,7 @@ namespace sample {
                 <tbody>
                   <tr><td><code>content_width</code></td><td>0</td><td>담는 쪽이 알려 준다. 내용이 짧아도 내용은 slot 폭을 다 받는다</td></tr>
                   <tr><td><code>scroll_offset</code></td><td>0</td><td>arrange는 자기 사본만 다듬는다</td></tr>
-                  <tr><td><code>scroll</code></td><td>없음</td><td>없으면 띠를 흘리는 임자가 없다 (터치·휠·초점 되살리기 모두)</td></tr>
+                  <tr><td><code>scroll</code></td><td>없음</td><td>없으면 띠를 흘리는 임자가 없다 (터치·휠·포커스 되살리기 모두)</td></tr>
                   <tr><td><code>step</code></td><td>없음</td><td>휠 한 눈금(120)을 한 칸으로. 비면 휠은 양만큼 흘린다</td></tr>
                   <tr><td><code>maximum_scroll()</code> · <code>scroll_offset()</code></td><td>—</td><td>arrange 뒤의 논리 픽셀</td></tr>
                 </tbody>
@@ -1881,7 +1881,7 @@ namespace sample {
                   <tr><td><code>corner_radius</code></td><td>0</td><td>내용을 자르지 않는다</td></tr>
                   <tr><td><code>border</code> · <code>border_sides</code></td><td>없음 · 네 변</td><td>내용 뒤에 1px. 일부 변만이면 둥근 부분은 긋지 않는다</td></tr>
                   <tr><td><code>shadow</code></td><td>0</td><td>0~1. 바깥에 그릴 자리가 있을 때만 보인다</td></tr>
-                  <tr><td><code>root_element::add</code></td><td>—</td><td>배치된 채로 담는다. root는 자식을 배치하지 않는다</td></tr>
+                  <tr><td><code>root_element::add</code></td><td>—</td><td>arrange된 채로 담는다. root는 자식을 arrange하지 않는다</td></tr>
                 </tbody>
               </table>
             </div>
@@ -1919,7 +1919,7 @@ namespace sample {
               <table class="t">
                 <thead><tr><th>필드·함수</th><th>기본값</th><th>뜻과 주의</th></tr></thead>
                 <tbody>
-                  <tr><td><code>owner</code></td><td>빈 글</td><td>그룹 id와 제목 줄 id에 함께 쓰인다</td></tr>
+                  <tr><td><code>owner</code></td><td>빈 텍스트</td><td>그룹 id와 제목 줄 id에 함께 쓰인다</td></tr>
                   <tr><td><code>collapsed</code></td><td>거짓</td><td>참이면 내용을 tree에 넣지 않는다</td></tr>
                   <tr><td><code>toggle</code></td><td>없음</td><td>없으면 <code>set_collapsed</code>가 대신 눌리고, 둘 다 없으면 제목 줄이 눌리지 않는다</td></tr>
                   <tr><td><code>set_collapsed</code></td><td>없음</td><td>없으면 보조 기술의 Expand·Collapse가 거절된다</td></tr>
@@ -1981,12 +1981,12 @@ namespace sample {
                 <thead><tr><th>필드·함수</th><th>기본값</th><th>뜻과 주의</th></tr></thead>
                 <tbody>
                   <tr><td><code>expanded_width</code> · <code>collapsed_width</code></td><td>240 · 48</td><td>접힌 폭이 0이면 아무것도 짓지 않는다</td></tr>
-                  <tr><td><code>collapsed</code></td><td>거짓</td><td>전환 중에는 목표. 토글 화살표와 손잡이 유무도 이 값이 정한다</td></tr>
+                  <tr><td><code>collapsed</code></td><td>거짓</td><td>전환 중에는 목표. 토글 화살표와 핸들 유무도 이 값이 정한다</td></tr>
                   <tr><td><code>width</code></td><td>비어 있음</td><td>지금 폭. 비면 <code>collapsed</code>가 정한다. 음수는 0</td></tr>
-                  <tr><td><code>toggle</code> · <code>toggle_tooltip</code></td><td>없음 · 빈 글</td><td>토글이 없으면 단추를 만들지 않는다. tooltip이 단추의 접근 이름이다</td></tr>
-                  <tr><td><code>resize</code> · <code>resize_finish</code></td><td>없음</td><td>없으면 손잡이를 만들지 않는다. + = 넓어짐 (쪽과 무관)</td></tr>
-                  <tr><td><code>handle_access_name</code></td><td>빈 글</td><td>비면 빈 이름. 기본 문구를 넣지 않는다</td></tr>
-                  <tr><td><code>sidebar_header_height</code> · <code>sidebar_handle_width</code></td><td>40 · 8</td><td>토글이 있을 때 내용 위 머리 높이 / 손잡이의 hit 폭</td></tr>
+                  <tr><td><code>toggle</code> · <code>toggle_tooltip</code></td><td>없음 · 빈 텍스트</td><td>토글이 없으면 버튼을 만들지 않는다. tooltip이 버튼의 접근 이름이다</td></tr>
+                  <tr><td><code>resize</code> · <code>resize_finish</code></td><td>없음</td><td>없으면 핸들을 만들지 않는다. + = 넓어짐 (쪽과 무관)</td></tr>
+                  <tr><td><code>handle_access_name</code></td><td>빈 텍스트</td><td>비면 빈 이름. 기본 문구를 넣지 않는다</td></tr>
+                  <tr><td><code>sidebar_header_height</code> · <code>sidebar_handle_width</code></td><td>40 · 8</td><td>토글이 있을 때 내용 위 머리 높이 / 핸들의 hit 폭</td></tr>
                 </tbody>
               </table>
             </div>
@@ -2052,9 +2052,9 @@ namespace sample {
               <table class="t">
                 <thead><tr><th>필드·함수</th><th>기본값</th><th>뜻과 주의</th></tr></thead>
                 <tbody>
-                  <tr><td><code>axis</code></td><td><code>horizontal</code></td><td>세로로 선 손잡이를 좌우로 끈다. 커서·화살표의 축도 고른다</td></tr>
+                  <tr><td><code>axis</code></td><td><code>horizontal</code></td><td>세로로 선 핸들을 좌우로 드래그한다. 커서·화살표의 축도 고른다</td></tr>
                   <tr><td><code>grows</code></td><td><code>toward_end</code></td><td>길이를 가진 판. 앱은 언제나 "+ = 그 판이 넓어짐"만 안다</td></tr>
-                  <tr><td><code>resize</code></td><td>없음</td><td>없으면 끌기도 커서도 Tab 자리도 키도 없다</td></tr>
+                  <tr><td><code>resize</code></td><td>없음</td><td>없으면 드래그도 커서도 Tab 자리도 키도 없다</td></tr>
                   <tr><td><code>finish</code></td><td>없음</td><td>뗄 때·취소 때 한 번, 키는 걸음마다. 사라지거나 가려진 뒤의 뗌에는 오지 않는다</td></tr>
                   <tr><td><code>resting_divider</code></td><td>거짓</td><td>쉬는 동안 가운데 1px 선. 판 테두리가 이미 가르는 자리에서는 두 겹이 된다</td></tr>
                   <tr><td><code>split_handle_key_step</code> · <code>split_handle_key_page_step</code></td><td>8 · 64</td><td>화살표 / Page 한 번의 거리. Home/End는 답하지 않는다</td></tr>
@@ -2138,16 +2138,16 @@ namespace sample {
               <table class="t">
                 <thead><tr><th>필드·함수</th><th>기본값</th><th>뜻과 주의</th></tr></thead>
                 <tbody>
-                  <tr><td><code>dock_node::key</code> · <code>panels</code></td><td>빈 글 · 없음</td><td>node key와 패널 key는 layout 전체에서 유일. 분할 node에는 패널이 없다</td></tr>
-                  <tr><td><code>dock_node::selected</code></td><td>빈 글</td><td><code>panels</code> 안이어야 한다. 비면 첫 패널을 보인다</td></tr>
+                  <tr><td><code>dock_node::key</code> · <code>panels</code></td><td>빈 텍스트 · 없음</td><td>node key와 패널 key는 layout 전체에서 유일. 분할 node에는 패널이 없다</td></tr>
+                  <tr><td><code>dock_node::selected</code></td><td>빈 텍스트</td><td><code>panels</code> 안이어야 한다. 비면 첫 패널을 보인다</td></tr>
                   <tr><td><code>dock_node::ratio</code></td><td>0.5</td><td>유한해야 한다. 표시는 0.05~0.95로 묶고 최소 판으로 다시 다듬는다</td></tr>
                   <tr><td><code>floating_dock::bounds</code></td><td>24, 24, 360, 240</td><td>dock 자리 안의 논리 픽셀. 표시는 자리 안으로 다듬는다(상태는 그대로)</td></tr>
                   <tr><td><code>dock_layout::root</code></td><td><code>{ .key = u8"root" }</code></td><td>분할이 생기면 root의 key가 바뀐다</td></tr>
                   <tr><td><code>layout</code></td><td>—</td><td>잘못되면(<code>valid_dock_layout</code>이 거짓) <strong>아무것도 짓지 않는다</strong></td></tr>
                   <tr><td><code>content</code></td><td>없음</td><td>생성자에서 그룹마다 한 번 (logic thread). <code>nullptr</code>를 돌려도 된다</td></tr>
-                  <tr><td><code>change</code></td><td>없음</td><td>없으면 탭 고르기·끌기·놓기·분할 손잡이가 모두 서지 않는다</td></tr>
+                  <tr><td><code>change</code></td><td>없음</td><td>없으면 탭 고르기·드래그·드롭·분할 핸들이 모두 서지 않는다</td></tr>
                   <tr><td><code>tab_height</code> · <code>handle_width</code> · <code>minimum_pane</code></td><td>32 · 6 · 80</td><td>최소 판은 남은 길이의 절반을 넘지 않고, 상태의 <code>ratio</code>는 다듬지 않는다</td></tr>
-                  <tr><td><code>group_name</code> · <code>divider_name</code></td><td>빈 글</td><td>비면 기본 문구 "패널 묶음"·"패널 크기 조절"</td></tr>
+                  <tr><td><code>group_name</code> · <code>divider_name</code></td><td>빈 텍스트</td><td>비면 기본 문구 "패널 묶음"·"패널 크기 조절"</td></tr>
                 </tbody>
               </table>
             </div>
@@ -2183,8 +2183,8 @@ namespace sample {
                 <tbody>
                   <tr><td><code>offset</code></td><td>0</td><td>페이지 단위. arrange가 자기 사본을 <code>[0, 장 수 − 1]</code>로 다듬는다. 유한하지 않으면 0</td></tr>
                   <tr><td><code>change</code></td><td>없음</td><td>없으면 Tab 자리·터치·휠·키가 모두 없다. 터치·휠·키는 장이 둘 이상이고 폭이 있을 때만 선다</td></tr>
-                  <tr><td><code>name</code></td><td>빈 글</td><td>보조 기술이 읽는 이름</td></tr>
-                  <tr><td><code>apply_pager_command</code></td><td>—</td><td>끌기 <code>clamp(지금 + delta)</code>, 걸음 <code>clamp(round(지금) + delta)</code>, 정착, 고르기 <code>clamp(page)</code></td></tr>
+                  <tr><td><code>name</code></td><td>빈 텍스트</td><td>보조 기술이 읽는 이름</td></tr>
+                  <tr><td><code>apply_pager_command</code></td><td>—</td><td>드래그 <code>clamp(지금 + delta)</code>, 걸음 <code>clamp(round(지금) + delta)</code>, 정착, 고르기 <code>clamp(page)</code></td></tr>
                   <tr><td><code>settled_pager_offset</code></td><td>—</td><td><code>round(지금 + clamp(속도 × 0.18 ÷ 장 폭, −1, 1))</code>을 범위로</td></tr>
                 </tbody>
               </table>
@@ -2264,7 +2264,7 @@ namespace sample {
 
       <section class="sec" id="messages">
         <header class="sec-head">
-          <h2>사건과 메시지</h2>
+          <h2>이벤트와 메시지</h2>
           <p class="lede">요소는 콜백을 부르지 않는다. 앱이 준 factory가 메시지를 만들고, logic thread의 <code>handle</code>이 상태를 바꾸면 다음 frame이 새 값으로 다시 짓는다.</p>
         </header>
         <div class="code" data-lang="cpp" data-src="include/luil/ui/split_handle_element.h:29-33" data-path="include/luil/ui/split_handle_element.h" data-start="29"><script type="text/plain">
@@ -2278,21 +2278,21 @@ namespace sample {
           <table class="t">
             <thead><tr><th>사용자 동작</th><th>요소</th><th>나가는 메시지</th><th>thread</th></tr></thead>
             <tbody>
-              <tr><td>손잡이를 끈다</td><td><code>split_handle_element</code></td><td><code>resize(delta)</code> — 물리 이동 ÷ 배율, <code>grows</code>로 부호를 맞춘다. 0이면 아무것도 내지 않는다</td><td>input</td></tr>
-              <tr><td>손잡이를 뗀다 (취소·입력 유실 포함)</td><td><code>split_handle_element</code></td><td><code>finish()</code> 한 번. 손잡이가 사라졌거나 가려진 뒤의 뗌에는 없다</td><td>input</td></tr>
-              <tr><td>손잡이에서 화살표·Page</td><td><code>split_handle_element</code></td><td><code>resize(±8 / ±64)</code> 뒤 곧바로 <code>finish()</code></td><td>input</td></tr>
+              <tr><td>핸들을 드래그한다</td><td><code>split_handle_element</code></td><td><code>resize(delta)</code> — 물리 이동 ÷ 배율, <code>grows</code>로 부호를 맞춘다. 0이면 아무것도 내지 않는다</td><td>input</td></tr>
+              <tr><td>핸들을 뗀다 (취소·입력 유실 포함)</td><td><code>split_handle_element</code></td><td><code>finish()</code> 한 번. 핸들이 사라졌거나 가려진 뒤의 뗌에는 없다</td><td>input</td></tr>
+              <tr><td>핸들에서 화살표·Page</td><td><code>split_handle_element</code></td><td><code>resize(±8 / ±64)</code> 뒤 곧바로 <code>finish()</code></td><td>input</td></tr>
               <tr><td>제목 줄 클릭·Enter·Space</td><td><code>group_element</code></td><td><code>toggle</code>, 없으면 <code>set_collapsed(collapsed == false)</code></td><td>input</td></tr>
               <tr><td>보조 기술 Expand·Collapse</td><td><code>group_element</code></td><td><code>set_collapsed(command == collapse)</code>. 없으면 거절</td><td>UI</td></tr>
-              <tr><td>토글 단추 클릭·Enter·Space</td><td><code>sidebar_element</code></td><td><code>toggle</code></td><td>input</td></tr>
-              <tr><td>폭 손잡이 끌기·키 / 놓기</td><td><code>sidebar_element</code></td><td><code>resize(delta)</code> / <code>resize_finish()</code></td><td>input</td></tr>
-              <tr><td>터치 가로 끌기, 휠</td><td><code>strip_element</code></td><td><code>scroll(delta)</code>. <code>step</code>이 있으면 휠은 <code>step(칸 수)</code></td><td>input</td></tr>
-              <tr><td>키보드 초점이 띠 밖 자식으로</td><td><code>strip_element</code></td><td><code>scroll(되살릴 양)</code> — 앱 정책이 <code>route_reveal</code>을 부를 때만</td><td>input</td></tr>
+              <tr><td>토글 버튼 클릭·Enter·Space</td><td><code>sidebar_element</code></td><td><code>toggle</code></td><td>input</td></tr>
+              <tr><td>폭 핸들 드래그·키 / 놓기</td><td><code>sidebar_element</code></td><td><code>resize(delta)</code> / <code>resize_finish()</code></td><td>input</td></tr>
+              <tr><td>터치 가로 드래그, 휠</td><td><code>strip_element</code></td><td><code>scroll(delta)</code>. <code>step</code>이 있으면 휠은 <code>step(칸 수)</code></td><td>input</td></tr>
+              <tr><td>키보드 포커스가 띠 밖 자식으로</td><td><code>strip_element</code></td><td><code>scroll(되살릴 양)</code> — 앱 정책이 <code>route_reveal</code>을 부를 때만</td><td>input</td></tr>
               <tr><td>탭 누름</td><td><code>dock_element</code></td><td><code>{ select, .panel, .target = 그룹 key }</code></td><td>input</td></tr>
-              <tr><td>탭을 같은 막대·다른 그룹의 탭 막대에 놓기</td><td><code>dock_element</code></td><td><code>{ move, .panel, .target, .relative_to, .side }</code></td><td>input</td></tr>
-              <tr><td>탭을 그룹 본문에 놓기</td><td><code>dock_element</code></td><td><code>{ move, .panel, .target, .placement }</code> — 가장 가까운 변에서 25% 띠 안이면 그쪽, 아니면 <code>center</code></td><td>input</td></tr>
-              <tr><td>받는 곳 없이 놓기</td><td><code>dock_element</code></td><td><code>{ detach, .panel, .bounds = 놓은 자리 − 잡은 자리, 360×240, .release }</code></td><td>input</td></tr>
-              <tr><td>분할 손잡이 끌기·키</td><td><code>dock_element</code></td><td><code>{ resize, .target = 분할 key, .delta = 논리 이동 ÷ 판 길이 }</code>. 끝 알림은 없다</td><td>input</td></tr>
-              <tr><td>터치로 끌기</td><td><code>pager_element</code></td><td><code>{ drag, .delta = 이동 ÷ 장 폭 }</code></td><td>input</td></tr>
+              <tr><td>탭을 같은 탭 바·다른 그룹의 탭 바에 드롭</td><td><code>dock_element</code></td><td><code>{ move, .panel, .target, .relative_to, .side }</code></td><td>input</td></tr>
+              <tr><td>탭을 그룹 본문에 드롭</td><td><code>dock_element</code></td><td><code>{ move, .panel, .target, .placement }</code> — 가장 가까운 변에서 25% 띠 안이면 그쪽, 아니면 <code>center</code></td><td>input</td></tr>
+              <tr><td>받는 곳 없이 드롭</td><td><code>dock_element</code></td><td><code>{ detach, .panel, .bounds = 놓은 자리 − 잡은 자리, 360×240, .release }</code></td><td>input</td></tr>
+              <tr><td>분할 핸들 드래그·키</td><td><code>dock_element</code></td><td><code>{ resize, .target = 분할 key, .delta = 논리 이동 ÷ 판 길이 }</code>. 끝 알림은 없다</td><td>input</td></tr>
+              <tr><td>터치로 드래그</td><td><code>pager_element</code></td><td><code>{ drag, .delta = 이동 ÷ 장 폭 }</code></td><td>input</td></tr>
               <tr><td>손을 뗌 / 접촉 취소</td><td><code>pager_element</code></td><td><code>{ settle, .delta, .velocity }</code> 한 번 — 일반 관성 대신 / <code>settle(0, 0)</code></td><td>input</td></tr>
               <tr><td>휠 한 눈금</td><td><code>pager_element</code></td><td><code>{ step, ±1 }</code> — 세로는 아래로, 가로는 오른쪽이 +1</td><td>input</td></tr>
               <tr><td>←/→, PageUp/PageDown, Home/End</td><td><code>pager_element</code></td><td><code>{ step, ∓1 / ±1 }</code>, Home/End는 <code>{ select, 0 / 마지막 }</code></td><td>input</td></tr>
@@ -2303,7 +2303,7 @@ namespace sample {
           <table class="t">
             <thead><tr><th>받은 메시지</th><th>앱이 할 일</th></tr></thead>
             <tbody>
-              <tr><td>손잡이·사이드바의 <code>resize(delta)</code></td><td>길이에 더하고 범위로 다듬는다 (handle에서, 또는 frame에서 다듬고 되쓴다)</td></tr>
+              <tr><td>핸들·사이드바의 <code>resize(delta)</code></td><td>길이에 더하고 범위로 다듬는다 (handle에서, 또는 frame에서 다듬고 되쓴다)</td></tr>
               <tr><td><code>finish()</code> · <code>resize_finish()</code></td><td>끝난 길이를 저장한다</td></tr>
               <tr><td>그룹의 <code>set_collapsed(bool)</code> · <code>toggle</code></td><td><code>collapsed</code>를 그 값으로 / 반대로</td></tr>
               <tr><td>사이드바의 <code>toggle</code></td><td>목표 <code>collapsed</code>를 뒤집고, 전환을 쓰면 지금 폭을 <code>width</code>에 싣는다</td></tr>
@@ -2314,7 +2314,7 @@ namespace sample {
           </table>
         </div>
         <div class="prose">
-          <p>몰려온 메시지는 logic thread가 한 번에 처리하고 frame은 묶음당 한 번 게시한다. dock은 끄는 동안 대상 그룹이 놓일 반쪽을 3px 강조 테로 미리 보이고, 다른 dock의 탭은 받지 않는다. 기본 helper는 떼어 낸 패널을 같은 표면에 띄운다 — OS 창을 만들지 않는다.</p>
+          <p>몰려온 메시지는 logic thread가 한 번에 처리하고 frame은 묶음당 한 번 게시한다. dock은 드래그하는 동안 대상 그룹이 놓일 반쪽을 3px 강조 테로 미리 보이고, 다른 dock의 탭은 받지 않는다. 기본 helper는 떼어 낸 패널을 같은 표면에 띄운다 — OS 창을 만들지 않는다.</p>
         </div>
       </section>
 
@@ -2329,18 +2329,18 @@ namespace sample {
               <table class="t">
                 <thead><tr><th>요소</th><th>Tab 자리</th><th>키</th><th>동작</th></tr></thead>
                 <tbody>
-                  <tr><td rowspan="3"><code>split_handle_element</code></td><td rowspan="3"><code>resize</code>가 있을 때만</td><td>←/→ (<code>horizontal</code>) · ↑/↓ (<code>vertical</code>)</td><td>8 논리 픽셀. 화살표 방향으로 손잡이가 옮긴다 (부호는 <code>grows</code>가 맞춘다)</td></tr>
+                  <tr><td rowspan="3"><code>split_handle_element</code></td><td rowspan="3"><code>resize</code>가 있을 때만</td><td>←/→ (<code>horizontal</code>) · ↑/↓ (<code>vertical</code>)</td><td>8 논리 픽셀. 화살표 방향으로 핸들이 옮긴다 (부호는 <code>grows</code>가 맞춘다)</td></tr>
                   <tr><td>PageUp / PageDown</td><td>−64 / +64</td></tr>
-                  <tr><td>Home / End</td><td>답하지 않는다 → 키가 앱으로 흐른다 (손잡이는 범위를 모른다)</td></tr>
+                  <tr><td>Home / End</td><td>답하지 않는다 → 키가 앱으로 흐른다 (핸들은 범위를 모른다)</td></tr>
                   <tr><td>사이드바 토글</td><td>누를 수 있어 자리다</td><td>Enter / Space</td><td><code>toggle</code></td></tr>
-                  <tr><td>사이드바 손잡이</td><td>손잡이와 같다</td><td>←/→ · Page</td><td>폭 ±8 / ±64</td></tr>
+                  <tr><td>사이드바 핸들</td><td>핸들과 같다</td><td>←/→ · Page</td><td>폭 ±8 / ±64</td></tr>
                   <tr><td>그룹 제목 줄</td><td><code>toggle</code>·<code>set_collapsed</code> 중 하나가 있으면</td><td>Enter / Space</td><td>접기·펴기. ←/→로 접는 키는 없다</td></tr>
                   <tr><td rowspan="3"><code>pager_element</code></td><td rowspan="3"><code>change</code>가 있으면 (장이 하나여도)</td><td>← / → · PageUp / PageDown</td><td>앞 장 / 다음 장</td></tr>
                   <tr><td>Home / End</td><td>첫 장 / 마지막 장</td></tr>
                   <tr><td>↑ / ↓</td><td>받지 않는다 (가로 축)</td></tr>
-                  <tr><td>dock 분할 손잡이</td><td>손잡이와 같다</td><td>화살표 · Page</td><td>비율 변화 (±8·±64 ÷ 판 길이)</td></tr>
-                  <tr><td>dock 탭</td><td>탭 막대의 규칙</td><td>탭 막대의 키</td><td>고르면 <code>select</code> (<a class="xref" href="tabs.html">탭</a>). 패널을 키보드로 다른 그룹에 옮기는 길은 없다</td></tr>
-                  <tr><td><code>strip_element</code></td><td>자리 아님</td><td>—</td><td>자기 키는 없다. 초점이 띠 밖 자식으로 가면 앱 정책이 <code>route_reveal</code>로 흘린다</td></tr>
+                  <tr><td>dock 분할 핸들</td><td>핸들과 같다</td><td>화살표 · Page</td><td>비율 변화 (±8·±64 ÷ 판 길이)</td></tr>
+                  <tr><td>dock 탭</td><td>탭 바의 규칙</td><td>탭 바의 키</td><td>고르면 <code>select</code> (<a class="xref" href="tabs.html">탭</a>). 패널을 키보드로 다른 그룹에 옮기는 길은 없다</td></tr>
+                  <tr><td><code>strip_element</code></td><td>자리 아님</td><td>—</td><td>자기 키는 없다. 포커스가 띠 밖 자식으로 가면 앱 정책이 <code>route_reveal</code>로 흘린다</td></tr>
                 </tbody>
               </table>
             </div>
@@ -2358,8 +2358,8 @@ namespace sample {
                   <tr><td><code>group_element</code></td><td><code>group</code></td><td><code>title</code></td><td>펼침 상태. Expand·Collapse는 <code>set_collapsed</code>로. 이미 펼친 그룹의 Expand는 할 일이 없다</td></tr>
                   <tr><td>그룹 제목 줄</td><td>누를 수 있으면 <code>button</code>, 아니면 <code>static_text</code></td><td><code>title</code></td><td>—</td></tr>
                   <tr><td>사이드바 토글</td><td><code>button</code> — 이름이 없으면 역할도 없다</td><td><code>toggle_tooltip</code></td><td>Invoke</td></tr>
-                  <tr><td>split 손잡이 · 사이드바 손잡이 · dock 분할 손잡이</td><td><code>handle</code> (범위 없음)</td><td><code>set_access_name</code> · <code>handle_access_name</code> · <code>divider_name</code>(비면 "패널 크기 조절")</td><td>범위 값이 없다</td></tr>
-                  <tr><td>dock 탭 묶음</td><td>탭 막대의 역할</td><td><code>group_name</code>, 비면 "패널 묶음"</td><td>—</td></tr>
+                  <tr><td>split 핸들 · 사이드바 핸들 · dock 분할 핸들</td><td><code>handle</code> (범위 없음)</td><td><code>set_access_name</code> · <code>handle_access_name</code> · <code>divider_name</code>(비면 "패널 크기 조절")</td><td>범위 값이 없다</td></tr>
+                  <tr><td>dock 탭 그룹</td><td>탭 바의 역할</td><td><code>group_name</code>, 비면 "패널 묶음"</td><td>—</td></tr>
                   <tr><td><code>pager_element</code></td><td><code>pane</code></td><td><code>pager_config::name</code></td><td>지금 장을 알리지 않는다</td></tr>
                 </tbody>
               </table>
@@ -2374,29 +2374,29 @@ namespace sample {
       <section class="sec" id="platforms">
         <header class="sec-head">
           <h2>플랫폼 차이</h2>
-          <p class="lede">배치 요소의 코드에는 플랫폼 분기가 없다. 배치 결과는 어디서나 같고, 차이는 입력 장치와 검증 범위에서 난다.</p>
+          <p class="lede">레이아웃 컨테이너의 코드에는 플랫폼 분기가 없다. 레이아웃 결과는 어디서나 같고, 차이는 입력 장치와 검증 범위에서 난다.</p>
         </header>
         <div class="table-wrap">
           <table class="t">
-            <thead><tr><th>몸짓·장치</th><th>배치 요소에서</th></tr></thead>
+            <thead><tr><th>제스처·장치</th><th>레이아웃 컨테이너에서</th></tr></thead>
             <tbody>
               <tr><td>손가락으로 가로 쓸기</td><td>strip·pager가 흐른다(<code>scroll</code>·<code>change</code>가 있을 때). 손가락이 움직인 축의 창만 흐른다. 400ms 안에 축 방향으로 12 논리 픽셀을 넘겨야 흘리기가 된다</td></tr>
               <tr><td>손을 뗌</td><td>pager는 정착(<code>settle</code>) 한 번, strip은 관성으로 이어 흐르다 끝에서 멈춘다</td></tr>
-              <tr><td>나눔 손잡이를 누름 (터치)</td><td>누르는 즉시 끌기다. 감싼 창의 스크롤 후보가 아니다 — 사이드바·dock 손잡이도 같다</td></tr>
-              <tr><td>마우스로 끌기</td><td>pager·strip은 마우스 끌기로 흐르지 않는다. 흘리는 pan 판정은 터치에만 있다. 마우스는 휠·키보드·앱의 단추로 넘긴다</td></tr>
-              <tr><td>hover</td><td>손잡이는 hover·누름 동안만 강조 선을 긋는다. 터치 화면에서 쉬는 손잡이가 보이려면 <code>resting_divider</code>를 켠다</td></tr>
-              <tr><td>커서</td><td>손잡이는 좌우·위아래 크기 조절 커서를 단다. 포인터가 없는 터치 화면에서는 뜻이 없다</td></tr>
+              <tr><td>나눔 핸들을 누름 (터치)</td><td>누르는 즉시 드래그다. 감싼 창의 스크롤 후보가 아니다 — 사이드바·dock 핸들도 같다</td></tr>
+              <tr><td>마우스로 드래그</td><td>pager·strip은 마우스 드래그로 흐르지 않는다. 흘리는 pan 판정은 터치에만 있다. 마우스는 휠·키보드·앱의 버튼으로 넘긴다</td></tr>
+              <tr><td>hover</td><td>핸들은 hover·누름 동안만 강조 선을 긋는다. 터치 화면에서 쉬는 핸들이 보이려면 <code>resting_divider</code>를 켠다</td></tr>
+              <tr><td>커서</td><td>핸들은 좌우·위아래 크기 조절 커서를 단다. 포인터가 없는 터치 화면에서는 뜻이 없다</td></tr>
             </tbody>
           </table>
         </div>
         <div class="prose">
           <ul>
-            <li><strong>dock·pager는 Windows에서만 돌려 보았다.</strong> 두 요소의 소스는 모든 플랫폼의 공용 core에 들지만, 예제 <code>luil_selected_nodes</code>는 Windows 실행 파일이고 test도 Windows 전용 묶음에만 있다. Android·macOS·iOS에서 돌려 본 기록은 없다.</li>
-            <li>창 폭 등급은 host가 논리 폭으로 매긴다. Android의 창 크기는 시스템 막대·컷아웃을 뺀 안전 영역이다. 휴대폰 데모는 Windows에서도 세워 창 폭으로 두 꼴을 본다.</li>
+            <li><strong>dock·pager는 Windows에서만 돌려 보았다.</strong> 두 요소의 소스는 모든 플랫폼의 공용 core에 들지만, 예제 <code>luil_selected_nodes</code>는 Windows 실행 파일이고 test도 Windows 전용 그룹에만 있다. Android·macOS·iOS에서 돌려 본 기록은 없다.</li>
+            <li>창 폭 등급은 host가 논리 폭으로 매긴다. Android의 창 크기는 시스템 바·컷아웃을 뺀 안전 영역이다. 휴대폰 데모는 Windows에서도 세워 창 폭으로 두 꼴을 본다.</li>
             <li>시스템이 상태 표시줄을 그리는 플랫폼에서는 <code>caption_element</code>가 자리를 차지하지 않는다. 휴대폰 데모는 <code>current_ui_platform().window_caption</code>으로 caption을 넣을지 고른다.</li>
-            <li>dock에서 떼어 낸 패널은 같은 표면 안에 떠서 dock 자리로 잘린다. 놓은 자리의 화면 좌표(<code>drag_release::screen</code>)는 그것을 모르는 플랫폼에서 비어 있다.</li>
+            <li>dock에서 떼어 낸 패널은 같은 표면 안에 떠서 dock 자리로 잘린다. 드롭한 자리의 화면 좌표(<code>drag_release::screen</code>)는 그것을 모르는 플랫폼에서 비어 있다.</li>
             <li>접근성 다리: Windows(UIA)와 macOS(AX)는 역할을 플랫폼 이름으로 옮긴다. Android 쪽에는 <code>access_role</code>을 옮기는 코드가 이 저장소에 없어 보조 기술 동작을 코드에서 확인할 수 없다.</li>
-            <li>배율: 끌기 변화량은 물리 이동 ÷ 배율이라 배율 1·1.25·2에서 같은 논리 값이다. strip의 최대치도 논리 픽셀이라 배율과 무관하다.</li>
+            <li>배율: 드래그 변화량은 물리 이동 ÷ 배율이라 배율 1·1.25·2에서 같은 논리 값이다. strip의 최대치도 논리 픽셀이라 배율과 무관하다.</li>
           </ul>
         </div>
       </section>
@@ -2407,33 +2407,33 @@ namespace sample {
           <p class="lede">오류 없이 조용히 틀리는 자리들이다. "코드에서 확인한 동작"은 test가 잠그지 않은 것을 소스로 따라간 결론이다.</p>
         </header>
         <ol class="recap">
-          <li><strong>자르지 않는 그릇은 넘친 자식을 그리고 누른다.</strong> stack·wrap·grid·layer·panel·group·sidebar에서 넘친 단추는 옆 판 위에서 눌린다. 잘라야 하면 strip이나 세로 스크롤 창에 담는다.</li>
+          <li><strong>자르지 않는 그릇은 넘친 자식을 그리고 누른다.</strong> stack·wrap·grid·layer·panel·group·sidebar에서 넘친 버튼은 옆 판 위에서 눌린다. 잘라야 하면 strip이나 세로 스크롤 창에 담는다.</li>
           <li><strong>유연 하한의 부족분은 다른 유연 항목의 몫에서 나온다.</strong> 하한들의 합이 남은 자리를 넘을 때만 stack·grid가 넘친다. 고정 길이는 다시 흥정하지 않는다. (설계 문서의 불변식 한 줄은 아직 "재분배하지 않고 넘친다"는 옛 규칙을 적고 있다. 코드와 test가 정본이다.)</li>
           <li><strong>주축 정렬은 유연 항목이 모두 상한에 서도 뜻을 갖는다.</strong> 헤더 주석은 "유연 항목이 하나라도 있으면 정렬이 뜻이 없다"고 쓰지만, 코드는 모두 상한에 섰을 때 남는 자리를 <code>main_alignment</code>대로 둔다.</li>
           <li><strong><code>stack_item { .weight = 0 }</code>은 길이 0의 고정 항목이다.</strong> 구조체로 담으면 다듬지 않는다. 0 이하를 1로 고치는 것은 <code>add_flexible</code>뿐이다. 그리고 <code>fit</code>은 <code>weight</code>·<code>length</code>를 이긴다.</li>
-          <li><strong>맞춤 자리에 넣은 panel·wrap·strip·group·sidebar·pager·dock은 길이 0이다.</strong> 원하는 크기에 답하는 배치 요소는 stack·grid·layer뿐이다. 길이를 직접 주거나 <code>height_for</code>·<code>width_for</code>·<code>wrap_height_for</code>를 쓴다.</li>
+          <li><strong>맞춤 자리에 넣은 panel·wrap·strip·group·sidebar·pager·dock은 길이 0이다.</strong> 원하는 크기에 답하는 레이아웃 컨테이너는 stack·grid·layer뿐이다. 길이를 직접 주거나 <code>height_for</code>·<code>width_for</code>·<code>wrap_height_for</code>를 쓴다.</li>
           <li><strong>맞춤으로 담은 grid의 높이는 열을 "제한 없는 폭"으로 잰 값이다.</strong> grid의 원하는 크기는 받은 폭을 버리고 유연 열까지 맞춤처럼 잰다. 폭에 따라 줄이 접히는 내용을 유연 열에 두고 <code>add_fit</code>하면 잡힌 높이가 모자랄 수 있다 (코드에서 확인한 동작). 한 줄 입력만 든 폼은 영향이 없다.</li>
-          <li><strong>grid의 맞춤 열은 자식에게 무한대 폭을 묻는다.</strong> 여러 줄로 접히는 긴 글을 맞춤 열에 두면 그 열이 한 줄 폭만큼 넓어진다. <code>grid_track {}</code>는 맞춤 줄이고, grid에는 상한 필드가 없다.</li>
-          <li><strong><code>root_element</code>를 <code>make_arranged_tree</code>에 넣으면 자식이 배치되지 않는다.</strong> root는 자기 bounds만 정한다. 빠뜨린 배치는 <code>unarranged()</code>가 잡는다.</li>
+          <li><strong>grid의 맞춤 열은 자식에게 무한대 폭을 묻는다.</strong> 여러 줄로 접히는 긴 텍스트를 맞춤 열에 두면 그 열이 한 줄 폭만큼 넓어진다. <code>grid_track {}</code>는 맞춤 줄이고, grid에는 상한 필드가 없다.</li>
+          <li><strong><code>root_element</code>를 <code>make_arranged_tree</code>에 넣으면 자식이 arrange되지 않는다.</strong> root는 자기 bounds만 정한다. arrange를 빠뜨린 자식은 <code>unarranged()</code>가 잡는다.</li>
           <li><strong>stack·wrap·root·panel·strip에 <code>nullptr</code>를 넘기지 않는다.</strong> 이 다섯은 null을 거르지 않고, tree 색인과 그리기가 자식을 역참조한다. grid·layer·pager는 거른다. group·sidebar의 내용 인자와 dock의 <code>content</code>는 <code>nullptr</code>여도 된다.</li>
           <li><strong>panel의 둥근 모서리는 내용을 자르지 않는다.</strong> 가장자리까지 칠하는 내용은 모서리 밖을 덮는다. 테두리는 내용 뒤에 그어 남는다.</li>
           <li><strong>그룹은 slot 높이를 무시한다.</strong> bounds 높이가 <code>height_for(config)</code>라 stack 칸 길이를 다르게 주면 칸과 어긋난다. <code>content_height</code>를 빠뜨리면 내용 칸이 0이다. 그룹은 여백을 두지 않으므로 내용 stack의 padding으로 준다.</li>
           <li><strong>토글만 준 그룹은 보조 기술로 접고 펼 수 없다.</strong> Expand·Collapse는 <code>set_collapsed</code>만 탄다.</li>
-          <li><strong>같은 owner의 그룹·사이드바 둘, 빈 id <code>ui_element_id {}</code>의 반복은 id가 겹친다.</strong> 첫 것이 이겨 hover·초점·보조 기술이 엉뚱한 쪽에 간다. <code>duplicate_ids()</code>로 확인한다.</li>
-          <li><strong>dock 탭 id에는 owner가 없다.</strong> dock 둘이나 dock과 다른 탭 막대가 같은 패널 key를 쓰면 탭 id가 겹친다.</li>
+          <li><strong>같은 owner의 그룹·사이드바 둘, 빈 id <code>ui_element_id {}</code>의 반복은 id가 겹친다.</strong> 첫 것이 이겨 hover·포커스·보조 기술이 엉뚱한 쪽에 간다. <code>duplicate_ids()</code>로 확인한다.</li>
+          <li><strong>dock 탭 id에는 owner가 없다.</strong> dock 둘이나 dock과 다른 탭 바가 같은 패널 key를 쓰면 탭 id가 겹친다.</li>
           <li><strong>잘못된 <code>dock_layout</code>은 아무것도 그리지 않는다.</strong> 오류도 내지 않는다. 손으로 고친 layout은 <code>valid_dock_layout</code>으로 확인한다.</li>
-          <li><strong><code>layout.root.key</code>는 가장자리 놓기 뒤에 바뀐다.</strong> 처음 배치 뒤 root key는 <code>dock-2</code>다. <code>"root"</code>를 박아 두지 않는다.</li>
-          <li><strong>dock 분할은 최소 판을 표시에서만 지킨다.</strong> 상태의 <code>ratio</code>는 0.05~0.95로만 묶인다. 손잡이를 최소 판 너머로 끈 뒤 되돌리면 비율이 표시 범위로 돌아올 때까지 손잡이가 움직이지 않는다 (코드에서 확인한 동작).</li>
-          <li><strong>dock 분할 손잡이에는 끝 알림이 없다.</strong> <code>resize</code> 명령마다 <code>ratio</code>가 바뀐다. "놓을 때 한 번 저장"하는 길이 dock에는 없으니 저장 시점은 앱이 정한다.</li>
+          <li><strong><code>layout.root.key</code>는 가장자리 드롭 뒤에 바뀐다.</strong> 처음 레이아웃 뒤 root key는 <code>dock-2</code>다. <code>"root"</code>를 박아 두지 않는다.</li>
+          <li><strong>dock 분할은 최소 판을 표시에서만 지킨다.</strong> 상태의 <code>ratio</code>는 0.05~0.95로만 묶인다. 핸들을 최소 판 너머로 드래그한 뒤 되돌리면 비율이 표시 범위로 돌아올 때까지 핸들이 움직이지 않는다 (코드에서 확인한 동작).</li>
+          <li><strong>dock 분할 핸들에는 끝 알림이 없다.</strong> <code>resize</code> 명령마다 <code>ratio</code>가 바뀐다. "놓을 때 한 번 저장"하는 길이 dock에는 없으니 저장 시점은 앱이 정한다.</li>
           <li><strong>떠 있는 dock 패널은 자리 밖으로 나가지 않지만 상태는 나간 채 남는다.</strong> 표시만 dock 자리 안으로 다듬는다. 떼어 낸 자리는 언제나 360×240이다.</li>
           <li><strong>strip은 화면만 다듬는다.</strong> 앱이 다듬지 않으면 끝을 넘은 값이 상태에 쌓인다. frame과 handle에서 같은 <code>clamp_scroll</code>을 쓴다.</li>
-          <li><strong>앱 정책을 둔 앱은 strip의 휠과 초점 되살리기를 직접 잇는다.</strong> 기본 <code>on_wheel</code>·<code>on_focus_moved</code>는 빈 목록이다. 몸통에서 <code>route_wheel</code>·<code>route_reveal</code>을 부른다. pager처럼 <code>step</code>이 있는 창의 휠은 정책보다 먼저 받는다.</li>
-          <li><strong>strip 안에 걸쳐 둔 손잡이는 바깥 절반이 hit되지 않는다.</strong> 걸치기는 부모가 자르지 않을 때만 선다. 자르는 그릇 안에서는 판 사이의 한 칸으로 담는다.</li>
-          <li><strong>사이드바 손잡이의 바깥 절반은 뒤에 담은 형제가 가져갈 수 있다.</strong> hit test는 뒤의 형제부터 본다. 내용 판이 그 자리에서 누를 수 있는 것을 가지면 그것이 이긴다 (코드에서 확인한 동작).</li>
-          <li><strong>사이드바는 접혀도 받은 내용을 버리지 않는다.</strong> 접힌 폭이 0보다 크면 내용을 접힌 폭(기본 48)에 배치한다. 접힌 동안은 내용 대신 <code>nullptr</code>를 넘긴다. <code>toggle_tooltip</code>이 비면 토글은 접근 이름도 역할도 없다.</li>
-          <li><strong><code>split_handle_element</code>는 <code>resize</code> 없이는 아무것도 아니다.</strong> 끌기·커서·Tab 자리·키가 모두 없다. <code>finish</code>는 손잡이가 사라졌거나 가려진 뒤의 뗌에는 오지 않으니 저장을 그것에만 걸면 한 번을 놓칠 수 있다.</li>
-          <li><strong>pager의 장은 전부 tree에 있고 전부 Tab 순서에 든다.</strong> 초점이 옆 장으로 가도 넘어가지 않는다 — pager는 되살리기에 답하지 않는다 (코드에서 확인한 동작). 막으려면 지금 장이 아닌 장 안의 초점 받는 요소마다 <code>set_enabled(false)</code>를 준다. 자리 판정은 그 요소 자신의 상태만 보고 조상을 보지 않는다.</li>
-          <li><strong>pager의 <code>count</code>는 앱이 맞춘다.</strong> 지은 장 수와 다르면 상태와 화면이 어긋난다. pager의 키는 pager 자신에 초점이 있을 때만이다 — 장 안의 단추에 초점이 있으면 ←/→는 pager로 가지 않는다.</li>
+          <li><strong>앱 정책을 둔 앱은 strip의 휠과 포커스 되살리기를 직접 잇는다.</strong> 기본 <code>on_wheel</code>·<code>on_focus_moved</code>는 빈 목록이다. 몸통에서 <code>route_wheel</code>·<code>route_reveal</code>을 부른다. pager처럼 <code>step</code>이 있는 창의 휠은 정책보다 먼저 받는다.</li>
+          <li><strong>strip 안에 걸쳐 둔 핸들은 바깥 절반이 hit되지 않는다.</strong> 걸치기는 부모가 자르지 않을 때만 선다. 자르는 그릇 안에서는 판 사이의 한 칸으로 담는다.</li>
+          <li><strong>사이드바 핸들의 바깥 절반은 뒤에 담은 형제가 가져갈 수 있다.</strong> hit test는 뒤의 형제부터 본다. 내용 판이 그 자리에서 누를 수 있는 것을 가지면 그것이 이긴다 (코드에서 확인한 동작).</li>
+          <li><strong>사이드바는 접혀도 받은 내용을 버리지 않는다.</strong> 접힌 폭이 0보다 크면 내용을 접힌 폭(기본 48)으로 arrange한다. 접힌 동안은 내용 대신 <code>nullptr</code>를 넘긴다. <code>toggle_tooltip</code>이 비면 토글은 접근 이름도 역할도 없다.</li>
+          <li><strong><code>split_handle_element</code>는 <code>resize</code> 없이는 아무것도 아니다.</strong> 드래그·커서·Tab 자리·키가 모두 없다. <code>finish</code>는 핸들이 사라졌거나 가려진 뒤의 뗌에는 오지 않으니 저장을 그것에만 걸면 한 번을 놓칠 수 있다.</li>
+          <li><strong>pager의 장은 전부 tree에 있고 전부 Tab 순서에 든다.</strong> 포커스가 옆 장으로 가도 넘어가지 않는다 — pager는 되살리기에 답하지 않는다 (코드에서 확인한 동작). 막으려면 지금 장이 아닌 장 안의 포커스 받는 요소마다 <code>set_enabled(false)</code>를 준다. 자리 판정은 그 요소 자신의 상태만 보고 조상을 보지 않는다.</li>
+          <li><strong>pager의 <code>count</code>는 앱이 맞춘다.</strong> 지은 장 수와 다르면 상태와 화면이 어긋난다. pager의 키는 pager 자신에 포커스가 있을 때만이다 — 장 안의 버튼에 포커스가 있으면 ←/→는 pager로 가지 않는다.</li>
           <li><strong>wrap에 크기가 다른 자식을 넣어도 모두 같은 칸을 받는다.</strong> <code>wrap_height_for</code>에 준 폭이 실제 slot 폭과 다르면 마지막 줄이 넘친다.</li>
           <li><strong><code>visible(false)</code>는 자리를 비우지 않는다.</strong> 자리까지 빼려면 그 frame에서 담지 않는다.</li>
           <li><strong><code>edge_insets</code>의 위치 초기화는 (left, top, right, bottom)이다.</strong> CSS의 (top, right, bottom, left)와 다르다. 헷갈리면 <code>.left =</code> 지정 초기화나 <code>symmetric</code>을 쓴다.</li>
@@ -2448,24 +2448,24 @@ namespace sample {
         </header>
         <div class="faq-list">
           <details class="faq"><summary>사이드바가 접혔는지는 누가 들고 있나?</summary><div class="faq-a"><p class="faq-short">앱이다. <code>sidebar_config::collapsed</code>로 받아 그리고 <code>toggle</code>만 낸다.</p><p>전환 중의 지금 폭은 <code>width</code>에 따로 싣는다. <code>collapsed</code>는 목표, <code>width</code>는 지금이다 (<a class="xref" href="#build-side-panel">사이드바</a>).</p></div></details>
-          <details class="faq"><summary>나눔 손잡이로 바꾼 폭은 어디에 저장되나?</summary><div class="faq-a"><p class="faq-short">손잡이는 길이를 담지 않는다. 앱이 <code>resize(delta)</code>를 더하고 <code>finish()</code>가 올 때 저장한다.</p><p>뗄 때 한 번, 키는 걸음마다 한 번 온다. 손잡이가 사라졌거나 가려진 뒤의 뗌에는 오지 않는다 (<a class="xref" href="#build-split-row">좌우로 나눈 두 판</a>).</p></div></details>
-          <details class="faq"><summary>오른쪽 판의 폭을 손잡이로 바꾸는데 반대로 움직인다.</summary><div class="faq-a"><p class="faq-short"><code>grows = toward_start</code>로 둔다.</p><p>요소가 부호를 맞춰 "+ = 그 판이 넓어짐"이 된다. 사이드바는 <code>side</code>에 따라 스스로 고른다.</p></div></details>
-          <details class="faq"><summary>손잡이를 키보드로 옮기면 몇 픽셀인가? Home/End는?</summary><div class="faq-a"><p class="faq-short">화살표 8, Page 64 논리 픽셀이다. Home/End는 답하지 않고 앱으로 흐른다.</p><p>손잡이는 자기 범위를 몰라 "끝"에 답할 값이 없다. 키 한 번이 곧 한 번의 바꾸기라 <code>finish()</code>가 바로 뒤따른다.</p></div></details>
+          <details class="faq"><summary>나눔 핸들로 바꾼 폭은 어디에 저장되나?</summary><div class="faq-a"><p class="faq-short">핸들은 길이를 담지 않는다. 앱이 <code>resize(delta)</code>를 더하고 <code>finish()</code>가 올 때 저장한다.</p><p>뗄 때 한 번, 키는 걸음마다 한 번 온다. 핸들이 사라졌거나 가려진 뒤의 뗌에는 오지 않는다 (<a class="xref" href="#build-split-row">좌우로 나눈 두 판</a>).</p></div></details>
+          <details class="faq"><summary>오른쪽 판의 폭을 핸들로 바꾸는데 반대로 움직인다.</summary><div class="faq-a"><p class="faq-short"><code>grows = toward_start</code>로 둔다.</p><p>요소가 부호를 맞춰 "+ = 그 판이 넓어짐"이 된다. 사이드바는 <code>side</code>에 따라 스스로 고른다.</p></div></details>
+          <details class="faq"><summary>핸들을 키보드로 옮기면 몇 픽셀인가? Home/End는?</summary><div class="faq-a"><p class="faq-short">화살표 8, Page 64 논리 픽셀이다. Home/End는 답하지 않고 앱으로 흐른다.</p><p>핸들은 자기 범위를 몰라 "끝"에 답할 값이 없다. 키 한 번이 곧 한 번의 바꾸기라 <code>finish()</code>가 바로 뒤따른다.</p></div></details>
           <details class="faq"><summary>폼의 라벨 열을 가장 긴 라벨에 맞추려면?</summary><div class="faq-a"><p class="faq-short"><code>grid_config::columns = { grid_track::fit(), grid_track::flexible() }</code>.</p><p>라벨 열이 그 열 하나에만 놓인 라벨들의 원하는 폭 중 가장 큰 것이 된다. 언어가 바뀌어도 고칠 폭이 없다. arrange 뒤에는 <code>column_widths()</code>로 읽을 수 있다 (<a class="xref" href="#build-form">폼</a>).</p></div></details>
-          <details class="faq"><summary>그림 위 오른쪽 위 모서리에 배지를 띄우려면?</summary><div class="faq-a"><p class="faq-short"><code>layer_element</code>에 그림, 배지 순서로 담고 배지에 <code>{ .horizontal = end, .vertical = start }</code>를 준다.</p><p>바깥으로 빼려면 음수 <code>margin</code>을 준다 — <code>{ 0.0f, -8.0f, -8.0f, 0.0f }</code>는 (left, top, right, bottom) 순서라 위·오른쪽으로 8 나간다 (<a class="xref" href="#build-toolbar">도구 막대</a>).</p></div></details>
+          <details class="faq"><summary>이미지 위 오른쪽 위 모서리에 배지를 띄우려면?</summary><div class="faq-a"><p class="faq-short"><code>layer_element</code>에 이미지, 배지 순서로 담고 배지에 <code>{ .horizontal = end, .vertical = start }</code>를 준다.</p><p>바깥으로 빼려면 음수 <code>margin</code>을 준다 — <code>{ 0.0f, -8.0f, -8.0f, 0.0f }</code>는 (left, top, right, bottom) 순서라 위·오른쪽으로 8 나간다 (<a class="xref" href="#build-toolbar">툴바</a>).</p></div></details>
           <details class="faq"><summary>접힌 그룹의 내용은 눌리지 않나?</summary><div class="faq-a"><p class="faq-short">접히면 내용이 tree에 아예 없다.</p><p>그리지도, 누르지도, 보조 기술이 읽지도 않는다. 그룹 높이는 <code>height_for(config)</code>로 stack 칸에 쓴다 (<a class="xref" href="#build-group">접이식 섹션</a>).</p></div></details>
-          <details class="faq"><summary>가로로 넘치는 단추 줄을 손가락으로 쓸어 흘리려면?</summary><div class="faq-a"><p class="faq-short"><code>strip_element</code>에 <code>content_width</code>와 <code>scroll</code>을 준다.</p><p>넘칠 때만 가로 흘림의 임자가 된다. 흘린 양은 앱이 들고 <code>clamp_scroll</code>로 다듬는다 (<a class="xref" href="#build-strip">가로로 흐르는 띠</a>).</p></div></details>
+          <details class="faq"><summary>가로로 넘치는 버튼 줄을 손가락으로 쓸어 흘리려면?</summary><div class="faq-a"><p class="faq-short"><code>strip_element</code>에 <code>content_width</code>와 <code>scroll</code>을 준다.</p><p>넘칠 때만 가로 흘림의 임자가 된다. 흘린 양은 앱이 들고 <code>clamp_scroll</code>로 다듬는다 (<a class="xref" href="#build-strip">가로로 흐르는 띠</a>).</p></div></details>
           <details class="faq"><summary>strip 위에서 마우스 휠이 안 먹는다.</summary><div class="faq-a"><p class="faq-short">앱 정책이 있으면 <code>on_wheel</code>이 휠을 받는데 기본은 빈 목록이다.</p><p>몸통에서 <code>route_wheel(tree, event, scroll_delta)</code>를 부른다. 세로 휠은 축을 묻지 않아 가로 띠도 흘린다. 정책이 없으면 controller가 바로 표 없는 길을 탄다.</p></div></details>
-          <details class="faq"><summary>pager의 offset 단위는? 1.5는 무엇인가?</summary><div class="faq-a"><p class="faq-short">페이지다. 1.5는 둘째 장에서 셋째 장으로 반쯤 넘긴 자리다.</p><p>장 i의 자리는 <code>x + (i − offset) × 폭</code>이다. 모든 장이 배치되고 pager가 자른다.</p></div></details>
+          <details class="faq"><summary>pager의 offset 단위는? 1.5는 무엇인가?</summary><div class="faq-a"><p class="faq-short">페이지다. 1.5는 둘째 장에서 셋째 장으로 반쯤 넘긴 자리다.</p><p>장 i의 자리는 <code>x + (i − offset) × 폭</code>이다. 모든 장이 arrange되고 pager가 자른다.</p></div></details>
           <details class="faq"><summary>손을 떼면 어느 장에 서나?</summary><div class="faq-a"><p class="faq-short"><code>round(지금 + clamp(속도 × 0.18초, −1, 1))</code>이다.</p><p>빠르게 튕기면 0.2만 넘겨도 다음 장이고, 아무리 빨라도 한 장까지다. 정착은 곧바로 서고 애니메이션은 앱이 붙인다.</p></div></details>
-          <details class="faq"><summary>pager를 마우스로 끌어 넘길 수 있나?</summary><div class="faq-a"><p class="faq-short">없다. 터치 끌기·휠(한 눈금에 한 장)·키보드·앱의 단추로 넘긴다.</p><p>pager는 끌기 대상을 두지 않고, 흘리는 pan 판정은 터치에만 있다.</p></div></details>
-          <details class="faq"><summary>dock 배치를 저장했다가 되살리려면?</summary><div class="faq-a"><p class="faq-short"><code>dock_layout</code>은 값이라 앱이 그대로 직렬화한다. 직렬화 함수는 라이브러리에 없다.</p><p>되살린 값은 <code>valid_dock_layout</code>으로 확인한다. 잘못이면 dock이 아무것도 짓지 않는다.</p></div></details>
+          <details class="faq"><summary>pager를 마우스로 드래그해 넘길 수 있나?</summary><div class="faq-a"><p class="faq-short">없다. 터치 드래그·휠(한 눈금에 한 장)·키보드·앱의 버튼으로 넘긴다.</p><p>pager는 드래그 대상을 두지 않고, 흘리는 pan 판정은 터치에만 있다.</p></div></details>
+          <details class="faq"><summary>dock 레이아웃을 저장했다가 되살리려면?</summary><div class="faq-a"><p class="faq-short"><code>dock_layout</code>은 값이라 앱이 그대로 직렬화한다. 직렬화 함수는 라이브러리에 없다.</p><p>되살린 값은 <code>valid_dock_layout</code>으로 확인한다. 잘못이면 dock이 아무것도 짓지 않는다.</p></div></details>
           <details class="faq"><summary>dock 패널을 닫는 명령이 있나?</summary><div class="faq-a"><p class="faq-short">없다. <code>detach</code> 뒤 생긴 떠 있는 그룹을 지우면 정리까지 공개 API로 된다.</p><p><a class="xref" href="#build-dock-helpers">패널 닫기</a>의 <code class="free">close_dock_panel</code>이 그 꼴이다.</p></div></details>
-          <details class="faq"><summary>dock 탭을 창 밖으로 끌어 새 OS 창을 띄우려면?</summary><div class="faq-a"><p class="faq-short"><code>detach</code> 명령의 <code>release</code>(화면 좌표·<code>outside</code>)를 읽어 앱이 보조 창을 연다.</p><p>기본 helper는 같은 표면에 띄운다 — OS 창을 만들지 않는다. 다중 창 경로는 <a class="xref" href="window.html">창과 셸 통합</a>에 있다.</p></div></details>
+          <details class="faq"><summary>dock 탭을 창 밖으로 드래그해 새 OS 창을 띄우려면?</summary><div class="faq-a"><p class="faq-short"><code>detach</code> 명령의 <code>release</code>(화면 좌표·<code>outside</code>)를 읽어 앱이 보조 창을 연다.</p><p>기본 helper는 같은 표면에 띄운다 — OS 창을 만들지 않는다. 다중 창 경로는 <a class="xref" href="window.html">창과 셸 통합</a>에 있다.</p></div></details>
           <details class="faq"><summary>dock의 판 내용은 언제 지어지나?</summary><div class="faq-a"><p class="faq-short"><code>dock_element</code> 생성자에서, 그룹마다 고른 패널 하나만, logic thread에서다.</p><p>고르지 않은 탭의 내용은 tree에 없다. 편집 중인 초안은 factory 밖 앱 상태에 둔다.</p></div></details>
-          <details class="faq"><summary>dock 분할 비율을 끌기가 끝났을 때 저장하려면?</summary><div class="faq-a"><p class="faq-short">그런 메시지가 없다. 분할 손잡이에는 끝 알림이 달리지 않아 <code>resize</code> 명령만 온다.</p><p>저장 시점은 앱이 정한다 (예: 종료 처리).</p></div></details>
+          <details class="faq"><summary>dock 분할 비율을 드래그가 끝났을 때 저장하려면?</summary><div class="faq-a"><p class="faq-short">그런 메시지가 없다. 분할 핸들에는 끝 알림이 달리지 않아 <code>resize</code> 명령만 온다.</p><p>저장 시점은 앱이 정한다 (예: 종료 처리).</p></div></details>
           <details class="faq"><summary>좁은 창은 한 판, 넓은 창은 두 판으로 하려면?</summary><div class="faq-a"><p class="faq-short"><code>window_metrics::width_class != compact</code>로 가른다 (경계 600).</p><p>다른 경계는 <code>classify_window_width(폭 ÷ 배율, { .medium = …, .expanded = … })</code>로 다시 매긴다 (<a class="xref" href="#build-width-custom">등급 경계 바꾸기</a>).</p></div></details>
-          <details class="faq"><summary><code>root_element</code>와 stack 중 무엇을 뿌리로 쓰나?</summary><div class="faq-a"><p class="faq-short">가지를 따로 배치해 겹치지 않게 쌓는다면 root, 그릇 하나가 전부 배치하면 stack이다.</p><p>root는 가지마다 arrange해 담고 <code>ui_tree</code> 생성자로 감싼다. stack 뿌리는 <code>make_arranged_tree</code> 한 줄이다.</p></div></details>
+          <details class="faq"><summary><code>root_element</code>와 stack 중 무엇을 뿌리로 쓰나?</summary><div class="faq-a"><p class="faq-short">가지를 따로 arrange해 겹치지 않게 쌓는다면 root, 그릇 하나가 전부 arrange하면 stack이다.</p><p>root는 가지마다 arrange해 담고 <code>ui_tree</code> 생성자로 감싼다. stack 뿌리는 <code>make_arranged_tree</code> 한 줄이다.</p></div></details>
           <details class="faq"><summary>숨긴 자식이 자리를 차지한다. 빼려면?</summary><div class="faq-a"><p class="faq-short"><code>visible(false)</code>는 그리기와 hit만 끈다. 그 frame에서 담지 않는다.</p></div></details>
           <details class="faq"><summary>같은 크기 칩을 여러 줄로 놓고 높이를 미리 알려면?</summary><div class="faq-a"><p class="faq-short"><code>wrap_height_for(config, 폭, 개수)</code>다.</p><p>arrange와 같은 열 계산이라 담는 칸 길이에 그대로 쓴다 (<a class="xref" href="#build-wrap">줄바꿈</a>의 실습에서 돌려 볼 수 있다).</p></div></details>
           <details class="faq"><summary>stack 칸이 모자랄 때 하한을 준 항목은 넘치나?</summary><div class="faq-a"><p class="faq-short">다른 유연 항목의 몫을 먼저 줄인다. 하한들의 합이 자리를 넘을 때만 넘친다.</p><p>폭 300에 <code>{ weight 1, minimum 160 }</code>과 <code>{ weight 1 }</code>이면 160/140이다. 걸음은 <a class="xref" href="layout.html#s6">비율 분배</a>에 있다.</p></div></details>

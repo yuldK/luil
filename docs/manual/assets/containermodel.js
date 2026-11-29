@@ -1,4 +1,4 @@
-/* luil 설명서 — 배치 계산을 JS로 옮긴 것 (배치 요소 문서의 실습이 부른다)
+/* luil 설명서 — 레이아웃 계산을 JS로 옮긴 것 (레이아웃 컨테이너 문서의 실습이 부른다)
  *
  * 원본을 함수 단위로 옮겼다. 이름 옆 주석은 C++ 원본의 이름이다.
  *  - src/ui/flexible_lengths.h        distribute_flexible

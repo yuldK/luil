@@ -1,4 +1,4 @@
-/* luil 설명서 — 단추와 명령 실습
+/* luil 설명서 — 버튼과 명령 실습
  *
  * 둘이다. 판정은 전부 assets/commandmodel.js(commands.cpp·command_palette.cpp를 옮기고 원본과 대조한 것)를 부른다.
  *  1. 단축키 판정기 — 물리 키 → key_pressed_event → match_command·chord_of·shortcut_label·system_reserved_chord
@@ -129,7 +129,7 @@
     const keySel = el("select", { "aria-label": "키 (key_code)", onchange: () => { S.key = keySel.value; render(); } }, KEY_OPTIONS.map((k) => el("option", { value: k }, keyCaption(k) + "  ·  " + k)));
     const repeatBox = el("input", { type: "checkbox", onchange: () => { S.repeat = repeatBox.checked; render(); } });
     const overrideBox = el("input", { type: "checkbox", onchange: () => { S.override = overrideBox.checked; render(); } });
-    const capture = el("div", { class: "sc-capture", tabindex: "0", role: "button", "aria-label": "키보드로 누르기: 이 칸에 초점을 두고 조합을 누른다" }, icon("EAC4"), el("span", { text: "여기를 누르고 조합을 친다 (Tab·Shift+Tab은 빠져나간다)" }));
+    const capture = el("div", { class: "sc-capture", tabindex: "0", role: "button", "aria-label": "키보드로 누르기: 이 칸에 포커스를 두고 조합을 누른다" }, icon("EAC4"), el("span", { text: "여기를 누르고 조합을 친다 (Tab·Shift+Tab은 빠져나간다)" }));
     capture.addEventListener("keydown", (e) => {
       if (e.key === "Tab" && !e.ctrlKey && !e.altKey && !e.metaKey) return; // 문서의 Tab은 막지 않는다
       const key = keyOfCode(e.code);
@@ -138,7 +138,7 @@
       Object.assign(S, { key, ctrl: e.ctrlKey, shift: e.shiftKey, alt: e.altKey, meta: e.metaKey, repeat: e.repeat });
       render();
     });
-    const parseInput = el("input", { type: "text", value: S.parse, "aria-label": "글로 적은 단축키 (parse_shortcut)", spellcheck: "false", autocomplete: "off", oninput: () => { S.parse = parseInput.value; render(); } });
+    const parseInput = el("input", { type: "text", value: S.parse, "aria-label": "텍스트로 적은 단축키 (parse_shortcut)", spellcheck: "false", autocomplete: "off", oninput: () => { S.parse = parseInput.value; render(); } });
 
     const evOut = el("dl", { class: "sc-kv", "aria-label": "판정" });
     const tableBody = el("tbody");
@@ -156,7 +156,7 @@
           el("label", { class: "sc-check" }, overrideBox, " edit.find에 사용자 단축키 Ctrl+Shift+F (user_shortcuts)"),
         ),
       ),
-      el("div", { class: "sc-row sc-parse-row" }, el("span", { class: "sc-lab", text: "글로 적은 단축키" }), parseInput, parseOut),
+      el("div", { class: "sc-row sc-parse-row" }, el("span", { class: "sc-lab", text: "텍스트로 적은 단축키" }), parseInput, parseOut),
     );
 
     const kv = (k, v, cls) => [el("dt", { text: k }), el("dd", { class: cls || null }, v)];
@@ -193,7 +193,7 @@
         );
         const c = C.chordOf(e);
         const wl = C.shortcutLabel(c, false), ml = C.shortcutLabel(c, true);
-        evOut.append(...kv("chord_of", wl ? wl + "   (macOS 글 " + ml + ")" : "글이 없는 키"));
+        evOut.append(...kv("chord_of", wl ? wl + "   (macOS 텍스트 " + ml + ")" : "텍스트가 없는 키"));
         if (C.systemReservedChord(c)) evOut.append(...kv("system_reserved_chord", "참 — 단축키로 정하지 않는다", "warn"));
         if (made.remap) note.append(el("p", { text: made.remap + "." }));
         matchedId = C.matchCommand(table, e, S.scope);
@@ -224,8 +224,8 @@
 
       const parsed = C.parseShortcut(S.parse);
       parseOut.replaceChildren(parsed
-        ? el("span", {}, "→ ", el("code", { text: parsed.key }), " · Ctrl " + yesno(parsed.control) + " · Shift " + yesno(parsed.shift) + " · Alt " + yesno(parsed.alt) + " → 글 " + C.shortcutLabel(parsed, false) + " / " + C.shortcutLabel(parsed, true))
-        : el("span", { class: "warn", text: "→ 해석하지 못한다 (nullopt): 모르는 이름, 키가 없는 글, 같은 수정자를 두 번 쓴 글" }));
+        ? el("span", {}, "→ ", el("code", { text: parsed.key }), " · Ctrl " + yesno(parsed.control) + " · Shift " + yesno(parsed.shift) + " · Alt " + yesno(parsed.alt) + " → 텍스트 " + C.shortcutLabel(parsed, false) + " / " + C.shortcutLabel(parsed, true))
+        : el("span", { class: "warn", text: "→ 해석하지 못한다 (nullopt): 모르는 이름, 키가 없는 텍스트, 같은 수정자를 두 번 쓴 텍스트" }));
     }
 
     root.addEventListener("lw-reset", () => {
@@ -246,8 +246,8 @@
       { id: "view.zoom_in", label: "Zoom In" },
       { id: "view.toggle_sidebar", label: "Toggle Sidebar", enabled: false },
       { id: "edit.find", label: "Find in Files", shortcut: ch("key_f", true), user_shortcuts: [ch("key_f", true, true)] },
-      { id: "page:lists", label: "페이지 열기: 목록" },
-      { id: "page:table", label: "페이지 열기: 표" },
+      { id: "page:lists", label: "페이지 열기: 리스트" },
+      { id: "page:table", label: "페이지 열기: 테이블" },
       { id: "page:theme", label: "페이지 열기: 테마" },
       { id: "view.sidebar", label: "사이드바 접기·펴기", shortcut: ch("key_b", true) },
       { id: "edit.undo", label: "실행 취소", shortcut: ch("key_z", true) },
@@ -264,7 +264,7 @@
 
     const input = el("input", { type: "search", class: "pl-field", placeholder: "명령 찾기", "aria-label": "명령 찾기 (command_palette_search)", spellcheck: "false", autocomplete: "off" });
     const simBox = el("input", { type: "checkbox" });
-    const platSeg = el("div", { class: "seg", role: "group", "aria-label": "단축키 글" },
+    const platSeg = el("div", { class: "seg", role: "group", "aria-label": "단축키 텍스트" },
       el("button", { type: "button", "data-v": "win", "aria-pressed": "true" }, "Ctrl+S"),
       el("button", { type: "button", "data-v": "mac", "aria-pressed": "false" }, "⌘S"));
     const maxSel = el("select", { "aria-label": "maximum_rows" }, [12, 5, 3].map((n) => el("option", { value: String(n) }, "줄 상한 " + n + (n === 12 ? " (기본)" : ""))));
@@ -276,7 +276,7 @@
     const closed = el("div", { class: "pl-closed" }, el("span", { text: "팔레트가 닫혔다." }), reopen);
 
     body.append(
-      el("div", { class: "sc-row" }, el("label", { class: "sc-check", title: "마지막 글자를 IME 조합 중인 글로 본다 (text_input_view::composing)" }, simBox, " 마지막 글자는 조합 중"), platSeg, maxSel),
+      el("div", { class: "sc-row" }, el("label", { class: "sc-check", title: "마지막 글자를 IME 조합 중인 텍스트로 본다 (text_input_view::composing)" }, simBox, " 마지막 글자는 조합 중"), platSeg, maxSel),
       el("div", { class: "pl-grid" }, el("div", { class: "pl-main" }, shell, closed, status), log),
     );
 
@@ -318,8 +318,8 @@
         list.append(row);
       });
       const parts = [];
-      if (v.composing) parts.push(used === v.composition_text ? "조합 글 “" + v.composition_text + "”로 거른다" : "조합 글 “" + v.composition_text + "”이 맞는 것이 없어 확정 글 “" + used + "”로 물러섰다");
-      else parts.push(used.trim() ? "질의 “" + used + "”" : "빈 질의 — 전부를 명령표 차례로");
+      if (v.composing) parts.push(used === v.composition_text ? "조합 텍스트 “" + v.composition_text + "”로 거른다" : "조합 텍스트 “" + v.composition_text + "”이 맞는 것이 없어 확정 텍스트 “" + used + "”로 물러섰다");
+      else parts.push(used.trim() ? "질의 “" + used + "”" : "빈 질의 — 전부를 명령표 순서로");
       parts.push("결과 " + C.filterCommands(commands, used).length + "개, 보이는 줄 " + rows.filter((r) => r.key !== "" || r.enabled).length);
       const dk = C.defaultKey(rows);
       parts.push(P.highlight !== null && rows.some((r) => r.key === P.highlight) ? "Enter → 강조한 " + P.highlight : dk ? "Enter → 첫 결과 " + dk + " (default_key)" : "Enter → 아무 일 없음");
@@ -338,7 +338,7 @@
       P.highlight = null;
       P.realComposing = false;
       input.value = "";
-      addLog("팔레트를 연다", "palette_open_intent", "질의를 비우고 검색 칸으로 초점을 옮긴다 (focus_request)");
+      addLog("팔레트를 연다", "palette_open_intent", "질의를 비우고 검색 칸으로 포커스를 옮긴다 (focus_request)");
       render();
       input.focus();
     }

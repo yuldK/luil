@@ -1,19 +1,19 @@
-/* luil 설명서 — 체크·라디오·선택 묶음 실습
+/* luil 설명서 — 체크·라디오·선택 그룹 실습
  *
- * 둘이다. 판정은 전부 assets/choicemodel.js(원본을 옮기고 저장소 시험 장면으로 맞춘 것)를 부른다.
- *  1. 선택 묶음 — 앞 단추 · choice_group_element · 뒤 단추가 선 tree 하나. Tab·화살표·Home·End·Space·Enter·글자 찾기·누름.
+ * 둘이다. 판정은 전부 assets/choicemodel.js(원본을 옮기고 저장소 테스트 장면으로 맞춘 것)를 부른다.
+ *  1. 선택 그룹 — 앞 버튼 · choice_group_element · 뒤 버튼이 선 tree 하나. Tab·화살표·Home·End·Space·Enter·글자 찾기·누름.
  *     앱 상태는 selected 하나이고, select(value) 메시지를 받으면 바꾼다. 다음 "frame"이 진입 자리(focus_entry)를 새 값으로 짓는다.
  *  2. 삼상 체크 — 부모 체크 하나와 자식 넷. 부모 상태는 aggregate_check, 누름은 toggle 메시지 하나, 다음 상태는 앱 규칙.
- * 글 폭은 브라우저의 글꼴로 잰다 — luil의 글꼴 측정을 옮길 수 없어 segmented 칸 폭은 근사다.
+ * 텍스트 폭은 브라우저의 폰트로 잰다 — luil의 폰트 측정을 옮길 수 없어 segmented 칸 폭은 근사다.
  */
 (function () {
   "use strict";
   const M = window.LuilChoices;
   const { el } = window.LU;
 
-  /* ---------- 1. 선택 묶음 ---------- */
+  /* ---------- 1. 선택 그룹 ---------- */
 
-  // tests/ui_interaction_tests.cpp 3175-3225의 항목 이름이다 (글자 찾기 시험)
+  // tests/ui_interaction_tests.cpp 3175-3225의 항목 이름이다 (글자 찾기 테스트)
   const ITEMS = [
     { value: "apple", label: "apple" },
     { value: "apricot", label: "apricot" },
@@ -38,11 +38,11 @@
     let ctl = new M.Controller();
     let pointer = false;
 
-    // 앱이 짓는 tree — 앞 단추 · 묶음 · 뒤 단추 (choice_group_element.cpp 192-209의 축과 진입)
+    // 앱이 짓는 tree — 앞 버튼 · 그룹 · 뒤 버튼 (choice_group_element.cpp 192-209의 축과 진입)
     const tree = () => [
-      { id: "before", label: "앞 단추", action: true, enabled: true },
+      { id: "before", label: "앞 버튼", action: true, enabled: true },
       { group: { id: "fruit", axis: A.style === "radio" ? "vertical" : "horizontal", entry: A.selected, members: ITEMS.map((it) => ({ id: it.value, label: it.label, action: !A.inert, enabled: true })) } },
-      { id: "after", label: "뒤 단추", action: true, enabled: true },
+      { id: "after", label: "뒤 버튼", action: true, enabled: true },
     ];
 
     const seg = (name, options, get, set) => {
@@ -51,11 +51,11 @@
       box._sync = () => box.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === get())));
       return box;
     };
-    const styleSeg = seg("모양 (choice_style)", [["radio", "라디오 묶음"], ["toggle", "segmented"]], () => A.style, (v) => { A.style = v; log("모양을 바꿨다", null, v === "radio" ? "축 vertical — ↑/↓가 돈다" : "축 horizontal — ←/→가 돈다"); });
+    const styleSeg = seg("모양 (choice_style)", [["radio", "라디오 그룹"], ["toggle", "segmented"]], () => A.style, (v) => { A.style = v; log("모양을 바꿨다", null, v === "radio" ? "축 vertical — ↑/↓가 돈다" : "축 horizontal — ←/→가 돈다"); });
     const widthSeg = seg("폭 (choice_width)", [["fit", "fit"], ["fill", "fill"]], () => A.width, (v) => (A.width = v));
-    const inertBox = el("input", { type: "checkbox", onchange: () => { A.inert = inertBox.checked; if (A.inert && ctl.focused && ITEMS.some((i) => i.value === ctl.focused)) { ctl.focused = null; ctl.focusVisible = false; } log(A.inert ? "select를 비웠다" : "select를 다시 달았다", null, A.inert ? "항목이 눌리지 않고 Tab 자리도 없다 — 묶음이 순서에서 빠진다" : "묶음이 Tab 자리로 돌아온다"); render(); } });
+    const inertBox = el("input", { type: "checkbox", onchange: () => { A.inert = inertBox.checked; if (A.inert && ctl.focused && ITEMS.some((i) => i.value === ctl.focused)) { ctl.focused = null; ctl.focusVisible = false; } log(A.inert ? "select를 비웠다" : "select를 다시 달았다", null, A.inert ? "항목이 눌리지 않고 Tab 자리도 없다 — 그룹이 순서에서 빠진다" : "그룹이 Tab 자리로 돌아온다"); render(); } });
 
-    const stage = el("div", { class: "cg-stage", tabindex: "0", role: "group", "aria-label": "선택 묶음 재현 — 초점을 두고 Tab·화살표·Space·글자로 다룬다" });
+    const stage = el("div", { class: "cg-stage", tabindex: "0", role: "group", "aria-label": "선택 그룹 재현 — 포커스를 두고 Tab·화살표·Space·글자로 다룬다" });
     const stateOut = el("dl", { class: "cg-state", "aria-label": "상태" });
     const access = el("ul", { class: "cg-access", "aria-label": "보조 기술이 읽는 것" });
     const logBox = el("div", { class: "cg-log", "aria-label": "메시지 기록" });
@@ -63,7 +63,7 @@
     body.append(
       el("div", { class: "cg-tools" }, styleSeg, widthSeg, el("label", { class: "cg-check" }, inertBox, " select 비움 (표시 전용)")),
       el("div", { class: "cg-grid" },
-        el("div", { class: "cg-side" }, stage, el("div", { class: "cg-keys" }, el("span", {}, el("kbd", {}, "Tab"), " 자리"), el("span", {}, el("kbd", {}, "↑"), el("kbd", {}, "↓"), " / ", el("kbd", {}, "←"), el("kbd", {}, "→"), " 초점"), el("span", {}, el("kbd", {}, "Home"), el("kbd", {}, "End")), el("span", {}, el("kbd", {}, "Space"), el("kbd", {}, "Enter"), " 고르기"), el("span", {}, "글자 찾기 (a·b·c…)")), stateOut),
+        el("div", { class: "cg-side" }, stage, el("div", { class: "cg-keys" }, el("span", {}, el("kbd", {}, "Tab"), " 자리"), el("span", {}, el("kbd", {}, "↑"), el("kbd", {}, "↓"), " / ", el("kbd", {}, "←"), el("kbd", {}, "→"), " 포커스"), el("span", {}, el("kbd", {}, "Home"), el("kbd", {}, "End")), el("span", {}, el("kbd", {}, "Space"), el("kbd", {}, "Enter"), " 고르기"), el("span", {}, "글자 찾기 (a·b·c…)")), stateOut),
         el("div", { class: "cg-side" }, el("div", { class: "cg-sub", text: "보조 기술이 읽는 것" }), access, logBox),
       ),
     );
@@ -76,7 +76,7 @@
     // 앱의 handle: select(value) → selected를 바꾼다 (examples/widgets/app.cpp 67-71과 같다)
     function runAction(id, how) {
       if (id === "before" || id === "after") {
-        log(how, (id === "before" ? "앞" : "뒤") + " 단추의 left_click 액션", "이 실습에서는 아무 상태도 바꾸지 않는다");
+        log(how, (id === "before" ? "앞" : "뒤") + " 버튼의 left_click 액션", "이 실습에서는 아무 상태도 바꾸지 않는다");
         return;
       }
       const was = A.selected;
@@ -87,21 +87,21 @@
     const keyName = { ArrowUp: "arrow_up", ArrowDown: "arrow_down", ArrowLeft: "arrow_left", ArrowRight: "arrow_right", Home: "home", End: "end", Enter: "enter", " ": "space", Tab: "tab", Escape: "escape" };
     const arrowText = { arrow_up: "↑", arrow_down: "↓", arrow_left: "←", arrow_right: "→", home: "Home", end: "End", enter: "Enter", space: "Space", tab: "Tab", escape: "Esc" };
     const reasonText = {
-      axis: "축이 맞지 않는 화살표다 — 묶음이 받지 않고 key_handler·정책(on_key)으로 흐른다",
+      axis: "축이 맞지 않는 화살표다 — 그룹이 받지 않고 key_handler·정책(on_key)으로 흐른다",
       modifier: "수식 키(Ctrl·Alt·Meta)가 있다 — 앱 단축키로 흐른다",
-      outside: "초점이 묶음 밖이다 — 이 키는 앱으로 흐른다",
-      single: "구성원이 하나뿐이다 — 묶음이 받지 않는다",
-      "no-focus": "초점이 없다",
-      "no-action": "초점 자리에 액션이 없다",
-      "not-group-key": "묶음의 키가 아니다 — 앱으로 흐른다",
+      outside: "포커스가 그룹 밖이다 — 이 키는 앱으로 흐른다",
+      single: "구성원이 하나뿐이다 — 그룹이 받지 않는다",
+      "no-focus": "포커스가 없다",
+      "no-action": "포커스 자리에 액션이 없다",
+      "not-group-key": "그룹의 키가 아니다 — 앱으로 흐른다",
     };
 
     stage.addEventListener("mousedown", () => (pointer = true));
     stage.addEventListener("focus", () => {
-      // 문서의 Tab으로 들어왔으면 luil의 Tab 한 번으로 친다 (앞 단추부터)
+      // 문서의 Tab으로 들어왔으면 luil의 Tab 한 번으로 친다 (앞 버튼부터)
       if (!pointer && ctl.focused === null) {
         const r = ctl.key(tree(), { key: "tab", shift: false });
-        if (r.by === "tab") log("Tab (들어옴)", null, "초점 → " + ctl.focused);
+        if (r.by === "tab") log("Tab (들어옴)", null, "포커스 → " + ctl.focused);
         render();
       }
       pointer = false;
@@ -126,7 +126,7 @@
         e.preventDefault();
         const from = ctl.focused;
         ctl.key(tree(), ev);
-        log(e.shiftKey ? "Shift+Tab" : "Tab", null, "초점 " + (from || "없음") + " → " + ctl.focused + (ITEMS.some((i) => i.value === ctl.focused) && from && !ITEMS.some((i) => i.value === from) ? " (묶음의 진입 자리 = selected)" : ""));
+        log(e.shiftKey ? "Shift+Tab" : "Tab", null, "포커스 " + (from || "없음") + " → " + ctl.focused + (ITEMS.some((i) => i.value === ctl.focused) && from && !ITEMS.some((i) => i.value === from) ? " (그룹의 진입 자리 = selected)" : ""));
         render();
         return;
       }
@@ -136,9 +136,9 @@
         const r = ctl.key(tree(), ev);
         const name = (e.ctrlKey ? "Ctrl+" : "") + (e.altKey ? "Alt+" : "") + (e.metaKey ? "Meta+" : "") + (e.shiftKey && key !== "tab" ? "Shift+" : "") + arrowText[key];
         if (r.by === "activation") runAction(r.run, name);
-        else if (r.by === "group") log(name, null, r.why === "jump" ? (from === ctl.focused ? "이미 끝이다 — 돌지 않지만 키는 묶음이 가진다" : "초점 " + from + " → " + ctl.focused + " (돌지 않는다, 메시지 없음)") : "초점 " + from + " → " + ctl.focused + (r.why === "wrap" ? " (끝에서 돌았다)" : "") + " — 메시지 없음, 고르지 않는다");
+        else if (r.by === "group") log(name, null, r.why === "jump" ? (from === ctl.focused ? "이미 끝이다 — 돌지 않지만 키는 그룹이 가진다" : "포커스 " + from + " → " + ctl.focused + " (돌지 않는다, 메시지 없음)") : "포커스 " + from + " → " + ctl.focused + (r.why === "wrap" ? " (끝에서 돌았다)" : "") + " — 메시지 없음, 고르지 않는다");
         else log(name, null, reasonText[r.why] || "앱으로 흐른다");
-        // Windows(WM_CHAR ' ')와 Android는 Space를 키와 글자로 함께 보낸다. 글자는 묶음의 글자 찾기로 간다
+        // Windows(WM_CHAR ' ')와 Android는 Space를 키와 글자로 함께 보낸다. 글자는 그룹의 글자 찾기로 간다
         if (key === "space" && !e.ctrlKey && !e.altKey && !e.metaKey) {
           const t = ctl.type(tree(), " ", e.timeStamp);
           if (!t.ignored) log("글자 ' ' (Space가 함께 보낸 글자)", null, "질의 “" + t.query + "” — 맞는 항목이 없어 자리는 그대로다. 1초 안에 친 글자는 이 공백 뒤에 붙는다");
@@ -149,8 +149,8 @@
       if (e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey) {
         e.preventDefault();
         const t = ctl.type(tree(), e.key, e.timeStamp);
-        if (t.ignored) log("글자 '" + e.key + "'", null, "묶음 밖이다 — 글자는 그냥 사라진다");
-        else log("글자 '" + e.key + "'", null, "질의 “" + t.query + "”" + (t.reset ? " (새 질의)" : "") + (t.first ? " — 첫 글자: 다음 항목부터" : " — 이어 친 글자: 지금 항목부터") + " → " + (t.moved ? "초점 " + t.to : "자리 그대로") + ". 메시지 없음");
+        if (t.ignored) log("글자 '" + e.key + "'", null, "그룹 밖이다 — 글자는 그냥 사라진다");
+        else log("글자 '" + e.key + "'", null, "질의 “" + t.query + "”" + (t.reset ? " (새 질의)" : "") + (t.first ? " — 첫 글자: 다음 항목부터" : " — 이어 친 글자: 지금 항목부터") + " → " + (t.moved ? "포커스 " + t.to : "자리 그대로") + ". 메시지 없음");
         render();
       }
     });
@@ -164,7 +164,7 @@
         b.addEventListener("click", () => press(id));
         return b;
       };
-      stage.append(button("before", "앞 단추"));
+      stage.append(button("before", "앞 버튼"));
       const inner = el("div", { class: "cg-group " + A.style, "data-id": "fruit" });
       if (A.style === "radio") {
         ITEMS.forEach((it) => {
@@ -187,13 +187,13 @@
           inner.append(cell);
         });
       }
-      stage.append(inner, button("after", "뒤 단추"));
+      stage.append(inner, button("after", "뒤 버튼"));
     }
 
     function press(id) {
       const r = ctl.press(tree(), id);
       if (r.run) runAction(r.run, "누름 (" + id + ")");
-      else log("누름 (" + id + ")", null, "액션이 없다 — 초점을 거둔다");
+      else log("누름 (" + id + ")", null, "액션이 없다 — 포커스를 거둔다");
       stage.focus();
       render();
     }
@@ -217,9 +217,9 @@
       stateOut.replaceChildren(
         ...kv("selected (앱)", el("code", { text: A.selected })),
         ...kv("focused (controller)", ctl.focused === null ? "없음" : el("code", { text: ctl.focused })),
-        ...kv("focus_visible", ctl.focusVisible ? "참 — 키보드로 옮긴 초점, 테를 그린다" : "거짓 — 누름으로 잡았거나 없다"),
+        ...kv("focus_visible", ctl.focusVisible ? "참 — 키보드로 옮긴 포커스, 테를 그린다" : "거짓 — 누름으로 잡았거나 없다"),
         ...kv("Tab 순서", order.join(" → ") || "없음"),
-        ...kv("묶음 축", A.style === "radio" ? "vertical (↑/↓)" : "horizontal (←/→)"),
+        ...kv("그룹 축", A.style === "radio" ? "vertical (↑/↓)" : "horizontal (←/→)"),
         ...kv("글자 찾기 질의", q),
       );
       if (A.style === "toggle") {
@@ -236,11 +236,11 @@
       Object.assign(A, initial);
       ctl = new M.Controller();
       logBox.replaceChildren();
-      log("처음 상태", null, "앱의 selected는 banana다. 묶음에 들어오면 banana에 선다");
+      log("처음 상태", null, "앱의 selected는 banana다. 그룹에 들어오면 banana에 선다");
       render();
     });
     if (window.ResizeObserver) new ResizeObserver(() => render()).observe(stage);
-    log("처음 상태", null, "앱의 selected는 banana다. 묶음에 들어오면 banana에 선다");
+    log("처음 상태", null, "앱의 selected는 banana다. 그룹에 들어오면 banana에 선다");
     render();
   }
 

@@ -2,9 +2,9 @@
  *
  * slider_element 하나와 숫자 칸(text_input_number) 하나를 브라우저로 재현한다. 판정은 전부 assets/valuemodel.js
  * (원본 C++과 대조한 이식)를 부른다.
- *  - 앱 상태: 막대의 값(float), 숫자 칸의 초안 글. 요소는 값을 들지 않는다.
+ *  - 앱 상태: 슬라이더의 값(float), 숫자 칸의 초안 텍스트. 요소는 값을 들지 않는다.
  *  - 입력은 요소가 낼 메시지(change·change_to)로 바꿔 기록하고, 앱의 handle이 그 메시지로 상태를 바꾼다.
- * 그림은 luil의 실제 렌더링이 아니라 같은 치수(손잡이 12, 트랙 4, 지점 표식 2×10, 고리 22 논리 픽셀)를 배율 2로 그린 재현이다.
+ * 그림은 luil의 실제 렌더링이 아니라 같은 치수(핸들 12, 트랙 4, 지점 표식 2×10, 고리 22 논리 픽셀)를 배율 2로 그린 재현이다.
  */
 (function () {
   "use strict";
@@ -13,13 +13,13 @@
   const C = V.constants;
   const SCALE = 2; // 그리는 배율 (논리 픽셀 × 2)
 
-  // 데모의 자석 막대 셋 (examples/demo/gallery_page.cpp)
+  // 데모의 자석 슬라이더 셋 (examples/demo/gallery_page.cpp)
   const PRESETS = {
     volume: { name: "볼륨", minimum: 0, maximum: 150, value: 72, magnets: [100], text: (v) => `볼륨 ${roundAway(v)}%` },
     balance: { name: "좌우 균형", minimum: -100, maximum: 100, value: -30, magnets: [0], text: (v) => { const b = roundAway(v); return b === 0 ? "가운데" : b < 0 ? `왼쪽 ${-b}` : `오른쪽 ${b}`; } },
     position: { name: "재생 위치", minimum: 0, maximum: 1440, value: 500, magnets: [192, 580, 905, 1290], text: (v) => { const p = roundAway(v); return `${Math.trunc(p / 60)}:${String(p % 60).padStart(2, "0")} / 24:00`; } },
   };
-  // 숫자 칸의 범위와 앱의 오류 글 (basics_page.cpp의 0–3600, 직접 쓴 예의 온도 칸, test의 −1..1)
+  // 숫자 칸의 범위와 앱의 오류 텍스트 (basics_page.cpp의 0–3600, 직접 쓴 예의 온도 칸, test의 −1..1)
   const RANGES = {
     seconds: { range: { minimum: 0, maximum: 3600, step: 5 }, start: "10", error: (p) => ({ not_a_number: "숫자로 적어 주세요", too_precise: "소수 없이 적어 주세요", below_minimum: "0에서 3600 사이로 적어 주세요", above_maximum: "0에서 3600 사이로 적어 주세요" })[p] || "" },
     temp: { range: { minimum: -40, maximum: 60, step: 0.5, decimals: 1 }, start: "21.5", error: (p) => (p === "none" || p === "empty" ? "" : "-40.0에서 60.0 사이, 소수 한 자리로 적어 주세요") },
@@ -53,7 +53,7 @@
     const logBox = q("log");
 
     let S; // 앱 상태
-    let drag = null; // { x, control } — 앞 포인터 (input thread의 끌기 상태)
+    let drag = null; // { x, control } — 앞 포인터 (input thread의 드래그 상태)
     let snappedIndex = -1;
 
     function reset() {
@@ -141,7 +141,7 @@
       const row = (k2, v2) => stateBox.append(el("dt", { text: k2 }), el("dd", {}, v2));
       row("value", el("code", { text: fmt(S.value) }));
       row("그린 값", el("span", {}, el("code", { text: fmt(value) }), ` · ${p.text(value)}`));
-      row("손잡이", `중심 ${fmt(center)}px · 도는 거리 ${fmt(V.travel(s))}px`);
+      row("핸들", `중심 ${fmt(center)}px · 도는 거리 ${fmt(V.travel(s))}px`);
       row("초안", el("code", { text: quote(S.text) }));
       row("check", el("code", { text: `${check.problem}${check.value === null ? "" : " · " + fmt(check.value)}` }));
     }
@@ -176,7 +176,7 @@
       const from = drag.x;
       drag = { x, control };
       if (!msgs.length && t.magnet === snappedIndex) return; // 같은 자리: 메시지 없음
-      const what = `끌기 ${fmt(from)}→${fmt(x)}${control ? " (Ctrl: 자석 없이)" : ""}${t.magnet >= 0 && t.magnet !== snappedIndex ? ` · 지점 ${fmt(s.magnets[t.magnet])}에 붙음` : ""}`;
+      const what = `드래그 ${fmt(from)}→${fmt(x)}${control ? " (Ctrl: 자석 없이)" : ""}${t.magnet >= 0 && t.magnet !== snappedIndex ? ` · 지점 ${fmt(s.magnets[t.magnet])}에 붙음` : ""}`;
       snappedIndex = t.magnet;
       const effect = handle(msgs);
       if (msgs.length) log(what, "→ " + describe(msgs), effect);
@@ -199,7 +199,7 @@
       const name = (mods.ctrl ? "Ctrl+" : "") + (mods.alt ? "Alt+" : "") + (mods.meta ? "Meta+" : "") + KEY_NAME[e.key];
       const step = V.stepForKey(e.key, mods, { axis: "horizontal", upIncreases: false });
       if (step === null) {
-        log(name, "→ 흐른다", mods.ctrl || mods.alt || mods.meta ? "수식 키와 함께인 걸음 키는 앱 단축키다" : "가로 막대라 ↑↓는 값 걸음이 아니다");
+        log(name, "→ 흐른다", mods.ctrl || mods.alt || mods.meta ? "수식 키와 함께인 걸음 키는 앱 단축키다" : "가로 슬라이더라 ↑↓는 값 걸음이 아니다");
         return;
       }
       e.preventDefault();
@@ -217,7 +217,7 @@
       const spec = numberSpec();
       const next = V.steppedNumberInput(S.text, spec.range, step);
       if (next === null) {
-        log(`${label} → ${step}`, "→ 빈 목록 (삼킴)", "다음 글이 지금 글과 같다 (끝에 닿았다)");
+        log(`${label} → ${step}`, "→ 빈 목록 (삼킴)", "다음 텍스트가 지금 텍스트와 같다 (끝에 닿았다)");
         return;
       }
       const before = S.text;
@@ -265,7 +265,7 @@
 
     presetBox.addEventListener("change", () => {
       S.value = Math.fround(preset().value);
-      log(`막대: ${presetBox.options[presetBox.selectedIndex].text}`, "", `지점 ${preset().magnets.join(", ")} (값 단위)`);
+      log(`슬라이더: ${presetBox.options[presetBox.selectedIndex].text}`, "", `지점 ${preset().magnets.join(", ")} (값 단위)`);
       frame();
     });
     rangeBox.addEventListener("change", () => {

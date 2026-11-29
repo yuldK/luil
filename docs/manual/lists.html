@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="claude:viewport-fit-sides" content="cover">
-<title>목록과 트리 뷰 · luil 설명서</title>
-<meta name="description" content="luil 설명서 — list_element·virtual_list_element·grouped_list_element로 평평한 목록, 트리 뷰, 여러 항목 선택, 지연 로딩, 끌어 놓기, 아주 큰 목록을 만드는 법.">
+<title>리스트와 트리 뷰 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — list_element·virtual_list_element·grouped_list_element로 평평한 리스트, 트리 뷰, 여러 항목 선택, 지연 로딩, 드래그 앤 드롭, 아주 큰 리스트를 만드는 법.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
@@ -21,7 +21,7 @@
   .tv-tools label { display: inline-flex; gap: 5px; align-items: center; white-space: nowrap; cursor: pointer; }
   .tv-tools select { font-size: var(--fs-xs); min-height: 26px; }
   .tv { position: relative; height: 266px; overflow: hidden; border: 1px solid var(--line-2); border-radius: var(--r-row); background: var(--panel); outline: none; font-size: 13px; line-height: 24px; user-select: none; -webkit-user-select: none; touch-action: none; }
-  /* 테는 키보드로 잡은 초점에만 그린다 (luil의 focus_visible). .kbd는 lists-lab.js가 Tab으로 들어올 때 단다 */
+  /* 테는 키보드로 잡은 포커스에만 그린다 (luil의 focus_visible). .kbd는 lists-lab.js가 Tab으로 들어올 때 단다 */
   .tv.kbd:focus { box-shadow: 0 0 0 2px var(--accent); }
   .tv-canvas { position: absolute; left: 0; right: 0; top: 0; }
   .tv-row { position: absolute; left: 0; right: 0; height: 24px; display: flex; align-items: center; gap: 4px; padding-right: 8px; white-space: nowrap; color: var(--fg); cursor: default; }
@@ -35,7 +35,7 @@
   .tv-exp { flex: none; width: 16px; height: 24px; display: grid; place-items: center; color: var(--fg-3); }
   .tv-exp[data-exp] { cursor: pointer; }
   .tv-exp[data-exp]:hover { color: var(--fg); }
-  .tv-exp .ci { font-size: 14px; } /* luil은 삼각형 글리프를 바로 바꾼다 — 움직임이 없다 */
+  .tv-exp .ci { font-size: 14px; } /* luil은 삼각형 글리프를 바로 바꾼다 — 애니메이션이 없다 */
   .tv-exp.open .ci { transform: rotate(90deg); }
   .tv-ico { flex: none; font-size: 15px; color: var(--fg-2); }
   .tv-row.status.loading .tv-ico { animation: tv-spin 1s linear infinite; }
@@ -77,18 +77,18 @@
   <main class="doc-main">
     <header class="doc-head">
       <div class="crumbs" data-auto></div>
-      <h1>목록과 트리 뷰</h1>
-      <p class="summary">luil의 목록은 셋이고, 트리 뷰는 따로 있는 컴포넌트가 아니라 두 목록의 모드다. 앱이 지금 보이는 노드만 깊이와 함께 펴서 넘기면 목록이 들여쓰기·삼각형·키보드·보조 기술을 맡는다. 고른 것, 펼친 것, 커서, 스크롤 위치는 모두 앱 상태다.</p>
+      <h1>리스트와 트리 뷰</h1>
+      <p class="summary">luil의 리스트는 셋이고, 트리 뷰는 따로 있는 컴포넌트가 아니라 두 리스트의 모드다. 앱이 지금 보이는 노드만 깊이와 함께 펴서 넘기면 리스트가 들여쓰기·삼각형·키보드·보조 기술을 맡는다. 고른 것, 펼친 것, 커서, 스크롤 위치는 모두 앱 상태다.</p>
       <div class="head-cols">
         <dl class="meta">
           <div><dt>관련 소스</dt><dd><code>list_element.h</code>·<code>virtual_list_element.h</code>·<code>grouped_list_element.h</code>·<code>item_model.h</code>·<code>selection_model.h</code></dd></div>
           <div><dt>실습</dt><dd>파일 트리 — 지연 로딩, 거르기·정렬, 여러 항목 선택, 키보드, 가상화</dd></div>
-          <div><dt>먼저 읽기</dt><dd><a class="xref" href="ui-tree.html">불변 UI tree</a> · <a class="xref" href="messaging.html">스레드 경계 메시징</a> · <a class="xref" href="input.html">입력과 초점</a></dd></div>
+          <div><dt>먼저 읽기</dt><dd><a class="xref" href="ui-tree.html">불변 UI tree</a> · <a class="xref" href="messaging.html">스레드 경계 메시징</a> · <a class="xref" href="input.html">입력과 포커스</a></dd></div>
         </dl>
         <div class="goals">
           <h2><i class="ci" aria-hidden="true">&#xEB20;</i>이 문서를 읽으면</h2>
           <ol>
-            <li>평평한 목록·트리 뷰·아주 큰 목록 가운데 어느 컴포넌트를 쓸지 고른다.</li>
+            <li>평평한 리스트·트리 뷰·아주 큰 리스트 가운데 어느 컴포넌트를 쓸지 고른다.</li>
             <li>트리 뷰를 만들고, 펼침·지연 로딩·거르기·정렬을 앱 상태로 다룬다.</li>
             <li>여러 항목 선택을 <code>selection_model.h</code>의 규칙으로 처리한다.</li>
             <li>클릭·키·보조 기술이 각각 어떤 메시지를 내는지 알고 <code>handle</code>을 쓴다.</li>
@@ -101,7 +101,7 @@
 
       <section class="sec" id="overview">
         <header class="sec-head">
-          <h2>어느 목록을 쓰나</h2>
+          <h2>어느 리스트를 쓰나</h2>
           <p class="lede">고르는 기준은 행 수가 아니라 계약이다. 모든 행을 tree에 세우는가, 창에 걸치는 행만 세우는가.</p>
         </header>
         <div class="choose">
@@ -109,7 +109,7 @@
             <h4><i class="ci" aria-hidden="true">&#xEB84;</i><code>list_element</code></h4>
             <ul>
               <li>모든 행을 tree에 세운다. 행 하나하나가 Tab·화살표의 자리다.</li>
-              <li>단일 선택, 펼침 삼각형, 끌어서 순서 바꾸기, 우클릭 메뉴.</li>
+              <li>단일 선택, 펼침 삼각형, 드래그해서 순서 바꾸기, 우클릭 메뉴.</li>
               <li>몇백 줄까지. 보조 기술의 형제 순회가 온전하다.</li>
               <li>트리 모드에 ←/→·PageUp/Down이 없다.</li>
             </ul>
@@ -118,8 +118,8 @@
             <h4><i class="ci" aria-hidden="true">&#xEB86;</i><code>virtual_list_element</code></h4>
             <ul>
               <li>모델 전체를 값으로 받고, 창에 걸치는 행과 커서 행만 세운다.</li>
-              <li>자리는 목록 하나이고 키보드는 앱 상태인 <code>cursor</code>를 옮긴다.</li>
-              <li>←/→ 계층 키, Page, 여러 항목 선택, 두 번 누름, Enter 실행, 여러 항목 끌어 놓기, 격자 모드.</li>
+              <li>자리는 리스트 하나이고 키보드는 앱 상태인 <code>cursor</code>를 옮긴다.</li>
+              <li>←/→ 계층 키, Page, 여러 항목 선택, 두 번 누름, Enter 실행, 여러 항목 드래그 앤 드롭, 격자 모드.</li>
               <li>행이 많거나 위 기능이 필요하면 이것이다.</li>
             </ul>
           </div>
@@ -133,20 +133,20 @@
           </div>
         </div>
         <div class="prose">
-          <p><strong>트리 뷰는 두 목록의 모드다.</strong> 앱은 지금 보이는 노드만 깊이 우선으로 펴서 줄마다 <code>depth</code>와 <code>expansion</code>(<code>none</code>·<code>collapsed</code>·<code>expanded</code>)을 붙여 넘긴다. 접힌 가지의 자식은 담지 않는다. 그래서 라이브러리에는 트리 모델이 없고, 화살표는 화면 순서 그대로 움직인다 (<code>list_element</code>는 끝에서 돌고, 가상 목록은 끝에서 멈춘다). 계층 모델을 줄로 펴는 일은 순수 함수 <code>flatten_tree</code>가 돕는다. 표(<code>table_element</code>)의 트리 열도 같은 가상 목록 위에 선다.</p>
+          <p><strong>트리 뷰는 두 리스트의 모드다.</strong> 앱은 지금 보이는 노드만 깊이 우선으로 펴서 줄마다 <code>depth</code>와 <code>expansion</code>(<code>none</code>·<code>collapsed</code>·<code>expanded</code>)을 붙여 넘긴다. 접힌 가지의 자식은 담지 않는다. 그래서 라이브러리에는 트리 모델이 없고, 화살표는 화면 순서 그대로 움직인다 (<code>list_element</code>는 끝에서 돌고, 가상 리스트는 끝에서 멈춘다). 계층 모델을 줄로 펴는 일은 순수 함수 <code>flatten_tree</code>가 돕는다. 테이블(<code>table_element</code>)의 트리 열도 같은 가상 리스트 위에 선다.</p>
         </div>
         <div class="table-wrap">
           <table class="t">
             <thead><tr><th>하고 싶은 것</th><th>쓰는 것</th><th>아래 조각</th></tr></thead>
             <tbody>
-              <tr><td>페이지 목록, 설정 항목처럼 짧은 단일 선택</td><td><code>list_element</code></td><td><a class="xref" href="#build-flat">평평한 목록</a></td></tr>
+              <tr><td>페이지 리스트, 설정 항목처럼 짧은 단일 선택</td><td><code>list_element</code></td><td><a class="xref" href="#build-flat">평평한 리스트</a></td></tr>
               <tr><td>고정된 작은 트리 (폴더 몇 개)</td><td><code>list_element</code> + <code>set_expanded</code></td><td><a class="xref" href="#build-tree">트리 뷰 (작은 트리)</a></td></tr>
               <tr><td>펼칠 때 자식을 불러오는 트리, ←/→ 키</td><td><code>virtual_list_element</code> + <code>flatten_tree</code></td><td><a class="xref" href="#build-lazy">트리 뷰 (지연 로딩)</a></td></tr>
               <tr><td>Ctrl·Shift로 여러 개 고르기</td><td><code>virtual_list_element</code> + <code>selection_model.h</code></td><td><a class="xref" href="#build-select">선택</a></td></tr>
               <tr><td>행마다 체크 박스 (세 상태)</td><td><code>table_element</code>의 <code>check_column</code></td><td><a class="xref" href="#build-check">체크 박스</a></td></tr>
-              <tr><td>끌어서 순서 바꾸기 / 폴더에 놓기</td><td><code>list_config::reorder</code> / <code>virtual_list_config::drag</code>·<code>drop</code></td><td><a class="xref" href="#build-drag">끌어 놓기</a></td></tr>
-              <tr><td>십만 줄 로그, 큰 계층</td><td><code>virtual_list_element</code> + <code>shared_items</code></td><td><a class="xref" href="#build-large">아주 큰 목록</a></td></tr>
-              <tr><td>"오늘·이번 주·지난" 같은 묶음 머리행</td><td><code>grouped_list_element</code></td><td><a class="xref" href="#build-grouped">그룹 머리행</a></td></tr>
+              <tr><td>드래그해서 순서 바꾸기 / 폴더에 드롭</td><td><code>list_config::reorder</code> / <code>virtual_list_config::drag</code>·<code>drop</code></td><td><a class="xref" href="#build-drag">드래그 앤 드롭</a></td></tr>
+              <tr><td>십만 줄 로그, 큰 계층</td><td><code>virtual_list_element</code> + <code>shared_items</code></td><td><a class="xref" href="#build-large">아주 큰 리스트</a></td></tr>
+              <tr><td>"오늘·이번 주·지난" 같은 그룹 머리행</td><td><code>grouped_list_element</code></td><td><a class="xref" href="#build-grouped">그룹 머리행</a></td></tr>
             </tbody>
           </table>
         </div>
@@ -154,19 +154,19 @@
 
       <section class="sec" id="concepts">
         <header class="sec-head">
-          <h2>개념: 값은 앱이, 의도는 목록이</h2>
-          <p class="lede">목록은 아무것도 기억하지 않는다. 앱이 준 값으로 tree를 짓고, 사용자의 몸짓을 앱의 메시지로 바꿔 돌려줄 뿐이다.</p>
+          <h2>개념: 값은 앱이, 의도는 리스트가</h2>
+          <p class="lede">리스트는 아무것도 기억하지 않는다. 앱이 준 값으로 tree를 짓고, 사용자의 제스처를 앱의 메시지로 바꿔 돌려줄 뿐이다.</p>
         </header>
         <div class="table-wrap">
           <table class="t">
-            <thead><tr><th>값</th><th>임자</th><th>목록에 싣는 자리</th></tr></thead>
+            <thead><tr><th>값</th><th>임자</th><th>리스트에 싣는 자리</th></tr></thead>
             <tbody>
               <tr><td>항목 (키·이름·깊이·펼침·활성)</td><td>앱</td><td><code>items</code> · <code>shared_items</code></td></tr>
               <tr><td>고른 키 / 여러 선택</td><td>앱</td><td><code>selected</code> · <code>selection</code></td></tr>
-              <tr><td>키보드 커서 (가상 목록만)</td><td>앱</td><td><code>cursor</code></td></tr>
+              <tr><td>키보드 커서 (가상 리스트만)</td><td>앱</td><td><code>cursor</code></td></tr>
               <tr><td>펼친 가지의 집합</td><td>앱 (라이브러리는 줄마다의 <code>expansion</code>만 본다)</td><td><code>flatten_tree</code>의 <code>expanded</code></td></tr>
               <tr><td>스크롤 위치</td><td>앱 (element는 범위 안으로 다듬기만 한다)</td><td><code>scroll_offset</code></td></tr>
-              <tr><td>키보드 초점, hover, 눌림, 끌기</td><td>input thread의 <code>interaction_controller</code></td><td>— (<code>interaction_snapshot</code>)</td></tr>
+              <tr><td>키보드 포커스, hover, 눌림, 드래그</td><td>input thread의 <code>interaction_controller</code></td><td>— (<code>interaction_snapshot</code>)</td></tr>
               <tr><td>글자 탐색 질의</td><td>controller — 1초(<code>typeahead_reset_time</code>) 안에 친 글자를 잇는다</td><td>—</td></tr>
             </tbody>
           </table>
@@ -177,34 +177,34 @@
           <div role="listitem"><span class="who">input thread</span><span>controller가 게시된 tree로 hit test해 그 행의 <code>left_click</code> 액션을 실행한다.</span></div>
           <div role="listitem"><span class="who">input thread</span><span>액션이 앱이 준 factory(<code>select</code>·<code>pick</code>·<code>move</code>…)를 불러 <code>input_action</code>을 만든다. 보통 <code>make_app_action(intent)</code>로 싼 앱 메시지다.</span></div>
           <div role="listitem"><span class="who">logic thread</span><span>앱의 <code>handle</code>이 메시지를 받아 고른 키·커서·펼친 집합을 고친다.</span></div>
-          <div role="listitem"><span class="who">logic thread</span><span>다음 <code>make_frame()</code>이 새 값으로 목록을 <strong>처음부터 다시 짓는다</strong>. 무엇이 바뀌었는지는 항목 키가 말한다.</span></div>
+          <div role="listitem"><span class="who">logic thread</span><span>다음 <code>make_frame()</code>이 새 값으로 리스트를 <strong>처음부터 다시 짓는다</strong>. 무엇이 바뀌었는지는 항목 키가 말한다.</span></div>
           <div role="listitem"><span class="who">input · UI</span><span>controller가 새 tree를 받아 마지막 포인터 자리로 hover를 다시 찾고, UI thread가 그린다.</span></div>
         </div>
         <div class="prose">
-          <p>factory는 input thread(포인터·키)나 UI thread(보조 기술)에서 불린다. 그래서 앱 상태를 참조로 잡지 말고 <strong>값으로 캡처한 람다</strong>여야 한다. 가상 목록의 <code>build_row</code>는 tree를 짓는 동안 logic thread에서 불리고, 게시된 뒤에는 불리지 않는다. 앱 상태를 바꾸지 않는 순수 함수로 쓴다.</p>
+          <p>factory는 input thread(포인터·키)나 UI thread(보조 기술)에서 불린다. 그래서 앱 상태를 참조로 잡지 말고 <strong>값으로 캡처한 람다</strong>여야 한다. 가상 리스트의 <code>build_row</code>는 tree를 짓는 동안 logic thread에서 불리고, 게시된 뒤에는 불리지 않는다. 앱 상태를 바꾸지 않는 순수 함수로 쓴다.</p>
         </div>
         <h3>키와 자리표</h3>
         <div class="prose">
           <ul>
             <li>항목 키는 앱이 정하고 frame 사이에 안정해야 한다. 선택·커서·재정렬 메시지에 그대로 실린다.</li>
-            <li><code>list_element</code>의 행 id는 <code>{ list_row, key }</code>라 <strong>목록 owner가 들어가지 않는다</strong>. 같은 표면의 모든 <code>list_element</code> 사이에서 키가 유일해야 한다. 겹치면 <code>ui_tree::duplicate_ids()</code>에 나타난다.</li>
-            <li><code>virtual_list_element</code>의 행 id는 <code>virtual_list_row_id(owner, key)</code> — 목록 owner와 키 사이에 U+001F를 둔다. 키는 목록 <strong>안에서만</strong> 유일하면 된다.</li>
+            <li><code>list_element</code>의 행 id는 <code>{ list_row, key }</code>라 <strong>리스트 owner가 들어가지 않는다</strong>. 같은 표면의 모든 <code>list_element</code> 사이에서 키가 유일해야 한다. 겹치면 <code>ui_tree::duplicate_ids()</code>에 나타난다.</li>
+            <li><code>virtual_list_element</code>의 행 id는 <code>virtual_list_row_id(owner, key)</code> — 리스트 owner와 키 사이에 U+001F를 둔다. 키는 리스트 <strong>안에서만</strong> 유일하면 된다.</li>
           </ul>
         </div>
         <h3>계층: 깊이·부모·펼침</h3>
         <div class="prose">
           <ul>
             <li>줄마다 <code>depth</code>(0이 뿌리)와 <code>expansion</code>만 있다. <strong>부모는 저장하지 않는다.</strong> 평탄화한 순서에서 앞쪽으로 처음 만나는 더 얕은 줄이 부모다. ←가 부모로 갈 때도, 보조 기술이 "n개 중 m번째"를 셀 때도 이 규칙을 쓴다.</li>
-            <li>펼침을 바꾸는 메시지는 둘이다. 뒤집기 <code>toggle(key)</code>는 <code>list_element</code>에만 있고, 절대값 <code>set_expanded(key, expanded)</code>는 두 목록에 다 있다. 보조 기술의 Expand·Collapse는 절대값만 탄다 — 오래된 발행본을 본 토글 둘이 두 번 뒤집기 때문이다.</li>
+            <li>펼침을 바꾸는 메시지는 둘이다. 뒤집기 <code>toggle(key)</code>는 <code>list_element</code>에만 있고, 절대값 <code>set_expanded(key, expanded)</code>는 두 리스트에 다 있다. 보조 기술의 Expand·Collapse는 절대값만 탄다 — 오래된 발행본을 본 토글 둘이 두 번 뒤집기 때문이다.</li>
           </ul>
         </div>
-        <div class="callout key"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">선택과 커서는 다르다</span><code>list_element</code>는 키보드 초점이 행에 서고, 화살표는 초점만 옮긴다. 선택은 클릭·Space·Enter가 내는 <code>select</code>로만 바뀐다. <code>virtual_list_element</code>는 초점이 목록 자신에 서고, "지금 어디"는 앱의 <code>cursor</code>다. 화살표가 선택까지 옮길지는 <code>move</code>를 받은 앱이 정한다.</div></div>
+        <div class="callout key"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">선택과 커서는 다르다</span><code>list_element</code>는 키보드 포커스가 행에 서고, 화살표는 포커스만 옮긴다. 선택은 클릭·Space·Enter가 내는 <code>select</code>로만 바뀐다. <code>virtual_list_element</code>는 포커스가 리스트 자신에 서고, "지금 어디"는 앱의 <code>cursor</code>다. 화살표가 선택까지 옮길지는 <code>move</code>를 받은 앱이 정한다.</div></div>
       </section>
 
       <section class="sec" id="lab" data-toc="실습: 파일 트리">
         <header class="sec-head">
           <h2>실습: 파일 트리</h2>
-          <p class="lede"><code>virtual_list_element</code> + <code>flatten_tree</code> + <code>selection_model.h</code>로 만든 트리 뷰를 브라우저로 재현했다. 누를 때마다 목록이 낼 메시지와 앱이 바꾸는 상태가 오른쪽에 쌓인다.</p>
+          <p class="lede"><code>virtual_list_element</code> + <code>flatten_tree</code> + <code>selection_model.h</code>로 만든 트리 뷰를 브라우저로 재현했다. 누를 때마다 리스트가 낼 메시지와 앱이 바꾸는 상태가 오른쪽에 쌓인다.</p>
         </header>
         <div class="lw" data-title="파일 트리" data-surface="virtual_list_element · flatten_tree · item_selection" data-reset id="tv-lab">
           <div class="lw-body tv-grid">
@@ -233,7 +233,7 @@
 
       <section class="sec" id="build-flat">
         <header class="sec-head">
-          <h2>만들기: 평평한 목록</h2>
+          <h2>만들기: 평평한 리스트</h2>
           <p class="lede"><code>items</code>에 키·이름·아이콘을 넣고, 고른 키를 <code>selected</code>에 싣고, <code>select</code>를 단다.</p>
         </header>
         <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1174-1196" data-path="examples/demo_main.cpp" data-start="1174"><script type="text/plain">
@@ -262,9 +262,9 @@
                 column->add_flexible(std::move(pages));
 </script></div>
         <div class="prose">
-          <p>데모 셸의 페이지 목록이다. 앱은 <code>navigate_intent</code>를 받아 <code>page_</code>를 바꾸고, 다음 frame에 <code>navigation.selected = page_</code>로 다시 싣는다. 목록 자신은 무엇이 골라졌는지 기억하지 않는다.</p>
+          <p>데모 셸의 페이지 리스트다. 앱은 <code>navigate_intent</code>를 받아 <code>page_</code>를 바꾸고, 다음 frame에 <code>navigation.selected = page_</code>로 다시 싣는다. 리스트 자신은 무엇이 골라졌는지 기억하지 않는다.</p>
         </div>
-        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">빠뜨리면 조용히 사라지는 것</span><code>select</code>가 없으면 행이 눌리지 않을 뿐 아니라 <strong>Tab의 자리도 아니다</strong> — 키보드로 목록에 들어갈 수 없다. <code>scroll</code>이 없으면 스크롤 막대를 만들지 않는다. 둘 다 오류 없이 그렇게 된다.</div></div>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">빠뜨리면 조용히 사라지는 것</span><code>select</code>가 없으면 행이 눌리지 않을 뿐 아니라 <strong>Tab의 자리도 아니다</strong> — 키보드로 리스트에 들어갈 수 없다. <code>scroll</code>이 없으면 스크롤바를 만들지 않는다. 둘 다 오류 없이 그렇게 된다.</div></div>
       </section>
 
       <section class="sec" id="build-tree">
@@ -354,9 +354,9 @@
           <ol class="walk-steps-src">
             <li data-lines="366-373,384-385" data-title="숨긴 깊이">펼친 가지만 따라 내려간다. 접힌 가지를 만나면 그 깊이를 적어 두고, 더 깊은 줄은 건너뛴다. 이것이 평탄화의 전부다.</li>
             <li data-lines="374-383" data-title="줄 하나">키·이름·아이콘·깊이를 넣는다. 가지면 <code>expansion</code>에 펼침 상태를 넣는다. 펼친 폴더는 아이콘도 앱이 바꾼다.</li>
-            <li data-lines="388-391" data-title="스크롤 값 다듬기">tree를 짓기 <strong>전에</strong> <code>clamp_scroll</code>로 앱의 값을 다듬는다. 그래야 창·막대·행 자리가 한 값을 본다.</li>
+            <li data-lines="388-391" data-title="스크롤 값 다듬기">tree를 짓기 <strong>전에</strong> <code>clamp_scroll</code>로 앱의 값을 다듬는다. 그래야 창·스크롤바·행 자리가 한 값을 본다.</li>
             <li data-lines="392-397" data-title="고른 키와 메시지">고른 키를 싣고 메시지 넷을 단다: 고르기, 펼침(절대값), 스크롤 두 가지. <code>set_expanded</code> 하나로 삼각형 클릭과 보조 기술의 펼치기가 함께 선다.</li>
-            <li data-lines="399-411" data-title="조립">목록을 패널에 담는다. 이름(<code>set_access_name</code>)은 보조 기술이 읽는 목록의 이름이다.</li>
+            <li data-lines="399-411" data-title="조립">리스트를 패널에 담는다. 이름(<code>set_access_name</code>)은 보조 기술이 읽는 리스트의 이름이다.</li>
           </ol>
         </div>
         <div class="code" data-lang="cpp" data-src="examples/demo/lists_page.cpp:196-211" data-path="examples/demo/lists_page.cpp" data-start="196"><script type="text/plain">
@@ -381,7 +381,7 @@
           <p>펼침은 키의 집합이고, 목표 상태 그대로 넣고 뺀다. 같은 메시지가 겹쳐 와도 결과가 같다(멱등). <code>toggle</code>을 쓰면 오래된 frame을 보고 낸 두 번의 클릭이 두 번 뒤집는다.</p>
           <p>이 앱은 접을 때 고른 키(<code>tree_selected_</code>)를 고치지 않는다. 고른 자식이 든 가지를 접으면 그 행이 사라져 아무것도 고른 것으로 그려지지 않고, 다시 펴면 그 자식이 고른 행으로 다시 선다.</p>
         </div>
-        <div class="callout"><i class="ci" aria-hidden="true">&#xEA74;</i><div><span class="ttl">이 모드에는 ←/→가 없다</span><code>list_element</code>의 트리는 그리기와 삼각형만 트리다. 펼치고 접는 길은 삼각형 클릭과 보조 기술의 Expand·Collapse뿐이고, ←/→는 세로 묶음의 키가 아니라 앱 정책으로 흐른다. 키보드로 계층을 다루려면 다음 조각의 가상 목록을 쓴다.</div></div>
+        <div class="callout"><i class="ci" aria-hidden="true">&#xEA74;</i><div><span class="ttl">이 모드에는 ←/→가 없다</span><code>list_element</code>의 트리는 그리기와 삼각형만 트리다. 펼치고 접는 길은 삼각형 클릭과 보조 기술의 Expand·Collapse뿐이고, ←/→는 세로 그룹의 키가 아니라 앱 정책으로 흐른다. 키보드로 계층을 다루려면 다음 조각의 가상 리스트를 쓴다.</div></div>
       </section>
 
       <section class="sec" id="build-lazy">
@@ -448,7 +448,7 @@
         column->add_flexible(std::make_unique<luil::virtual_list_element>(std::move(list)));
 </script></div>
         <div class="prose">
-          <p>저장소 계층 패널이다. 노드 줄은 목록의 기본 행(이름 한 줄)이고, 상태 줄(불러오는 중·실패)만 앱이 <code>build_row</code>로 짓는다 — 상태 줄의 키는 <code>노드 키 + U+001F + loading/failed</code>라서 <code>tree_loading_suffix</code>·<code>tree_failed_suffix</code>로 가린다. <code>selected</code>와 <code>cursor</code>에 같은 키를 싣는다. 화살표가 곧 선택인 트리다.</p>
+          <p>저장소 계층 패널이다. 노드 줄은 리스트의 기본 행(이름 한 줄)이고, 상태 줄(불러오는 중·실패)만 앱이 <code>build_row</code>로 짓는다 — 상태 줄의 키는 <code>노드 키 + U+001F + loading/failed</code>라서 <code>tree_loading_suffix</code>·<code>tree_failed_suffix</code>로 가린다. <code>selected</code>와 <code>cursor</code>에 같은 키를 싣는다. 화살표가 곧 선택인 트리다.</p>
         </div>
         <h3>펼치면 불러오고, 늦은 결과는 버린다</h3>
         <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:594-637" data-path="examples/demo/workbench_page.cpp" data-start="594"><script type="text/plain">
@@ -601,12 +601,12 @@ TEST_CASE("Left and right walk the hierarchy", "[ui][list][tree][keys]")
             <tbody>
               <tr><td>펼친 가지</td><td><code>set_expanded(key, false)</code></td><td>첫 자식으로 커서 이동. 자식이 없으면(빈 폴더) 키만 삼킨다</td></tr>
               <tr><td>접힌 가지</td><td>부모로 이동. 깊이 0이면 소비하지 않는다</td><td><code>set_expanded(key, true)</code></td></tr>
-              <tr><td>잎</td><td>부모로 이동. 깊이 0이면 소비하지 않는다</td><td>소비하지 않는다 (위로 흐른다 — 표에서는 가로 스크롤)</td></tr>
+              <tr><td>잎</td><td>부모로 이동. 깊이 0이면 소비하지 않는다</td><td>소비하지 않는다 (위로 흐른다 — 테이블에서는 가로 스크롤)</td></tr>
               <tr><td>Ctrl·Shift와 함께</td><td colspan="2">계층 키가 아니다. 위로 흐른다</td></tr>
             </tbody>
           </table>
         </div>
-        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">커서가 든 가지를 접으면</span>라이브러리는 커서를 고치지 않는다. 커서 키가 모델에서 사라지면 목록은 첫 활성 항목을 커서로 보는데, 앱 상태는 사라진 키를 가리켜 둘이 어긋난다. 그대로 두고 다시 펴면 커서는 그 자식으로 돌아온다. 접는 메시지를 받은 앱이 커서를 그 가지로 올리는 것이 안전하다 — <a class="xref" href="#build-large">아주 큰 목록</a>의 예가 그렇게 한다.</div></div>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">커서가 든 가지를 접으면</span>라이브러리는 커서를 고치지 않는다. 커서 키가 모델에서 사라지면 리스트는 첫 활성 항목을 커서로 보는데, 앱 상태는 사라진 키를 가리켜 둘이 어긋난다. 그대로 두고 다시 펴면 커서는 그 자식으로 돌아온다. 접는 메시지를 받은 앱이 커서를 그 가지로 올리는 것이 안전하다 — <a class="xref" href="#build-large">아주 큰 리스트</a>의 예가 그렇게 한다.</div></div>
       </section>
 
       <section class="sec" id="build-select">
@@ -657,9 +657,9 @@ TEST_CASE("Left and right walk the hierarchy", "[ui][list][tree][keys]")
         }
 </script></div>
         <div class="prose">
-          <p>화살표·Page·Home/End·글자는 <code>move</code>를 내고, 이 앱은 커서만 옮긴다. 누르면 <code>select</code>와 (그 행이 커서가 아니면) <code>move</code>가 함께 온다 — 위 주석의 "누름에 <code>select</code>만 낸다"는 낡은 말이다. 이 앱이 <code>select</code>에서도 커서를 옮기는 것은 겹칠 뿐 해가 없다. 화살표가 곧 선택인 목록을 원하면 <code>move</code>를 받을 때 선택도 옮기면 된다 — 정하는 것은 앱이다.</p>
+          <p>화살표·Page·Home/End·글자는 <code>move</code>를 내고, 이 앱은 커서만 옮긴다. 누르면 <code>select</code>와 (그 행이 커서가 아니면) <code>move</code>가 함께 온다 — 위 주석의 "누름에 <code>select</code>만 낸다"는 낡은 말이다. 이 앱이 <code>select</code>에서도 커서를 옮기는 것은 겹칠 뿐 해가 없다. 화살표가 곧 선택인 리스트를 원하면 <code>move</code>를 받을 때 선택도 옮기면 된다 — 정하는 것은 앱이다.</p>
         </div>
-        <h3>여러 선택: 목록 설정과 handle</h3>
+        <h3>여러 선택: 리스트 설정과 handle</h3>
         <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1218-1231" data-path="examples/demo/workbench_page.cpp" data-start="1218"><script type="text/plain">
         luil::virtual_list_config& rows { table.rows };
         rows.items = change_items();
@@ -699,9 +699,9 @@ TEST_CASE("Left and right walk the hierarchy", "[ui][list][tree][keys]")
         }
 </script></div>
         <div class="prose">
-          <p>변경 표의 본문(<code>table_config::rows</code>)이 바로 <code>virtual_list_config</code>라서, 표의 행 설정이 그대로 목록의 여러 선택 설정이다. 표가 아닌 목록에 같은 규칙을 단 예는 저장소에 없어 아래에 묶어 썼다.</p>
+          <p>변경 테이블의 본문(<code>table_config::rows</code>)이 바로 <code>virtual_list_config</code>라서, 테이블의 행 설정이 그대로 리스트의 여러 선택 설정이다. 테이블이 아닌 리스트에 같은 규칙을 단 예는 저장소에 없어 아래에 묶어 썼다.</p>
         </div>
-        <div class="code" data-lang="cpp" data-label="여러 선택 목록 하나 (직접 작성)" data-compile="pre-select"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-label="여러 선택 리스트 하나 (직접 작성)" data-compile="pre-select"><script type="text/plain">
 struct photo_pick_intent
 {
     std::u8string key {};
@@ -793,7 +793,7 @@ namespace sample {
         <h3>규칙 한 벌: 기준점·범위·뒤집기</h3>
         <div class="table-wrap">
           <table class="t">
-            <thead><tr><th>몸짓</th><th>고른 것</th><th>기준점</th><th>커서</th></tr></thead>
+            <thead><tr><th>제스처</th><th>고른 것</th><th>기준점</th><th>커서</th></tr></thead>
             <tbody>
               <tr><td>누름 · 이동 (수식 키 없음)</td><td>그것 하나</td><td>그리로</td><td>그리로</td></tr>
               <tr><td>Ctrl+누름</td><td>그것을 뒤집는다</td><td>그리로</td><td>그리로</td></tr>
@@ -807,7 +807,7 @@ namespace sample {
         </div>
         <div class="prose">
           <ul>
-            <li>비활성 항목은 범위 안에 있어도 고르지 않는다. 고른 키는 언제나 <strong>모델 순서</strong>다 — 같은 선택이 언제나 같은 값이라 비교와 시험이 쉽다.</li>
+            <li>비활성 항목은 범위 안에 있어도 고르지 않는다. 고른 키는 언제나 <strong>모델 순서</strong>다 — 같은 선택이 언제나 같은 값이라 비교와 테스트가 쉽다.</li>
             <li>기준점이 모델에 없으면 커서를, 커서도 없으면 옮겨 간 자리를 기준점으로 쓰고 그 키를 <code>anchor</code>에 다시 적는다.</li>
             <li>모델이 바뀌면 <code>selection_reconcile(selection, previous, items)</code>: 없거나 비활성이 된 키는 빠지고, 사라진 커서는 옛 모델에서 <strong>뒤쪽</strong>으로 가장 가까운 남은 항목으로(뒤에 없으면 앞쪽으로) 간다.</li>
           </ul>
@@ -830,7 +830,7 @@ TEST_CASE("The selection helpers turn list messages into the next selection", "[
       <section class="sec" id="build-check">
         <header class="sec-head">
           <h2>만들기: 행의 체크 박스</h2>
-          <p class="lede">목록 설정에는 체크 칸이 없다. 행마다 체크 박스를 두는 라이브러리의 길은 표(<code>table_element</code>)의 체크 열이다.</p>
+          <p class="lede">리스트 설정에는 체크 칸이 없다. 행마다 체크 박스를 두는 라이브러리의 길은 테이블(<code>table_element</code>)의 체크 열이다.</p>
         </header>
         <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1247-1252" data-path="examples/demo/workbench_page.cpp" data-start="1247"><script type="text/plain">
         table.check_column = u8"path";
@@ -851,7 +851,7 @@ TEST_CASE("The selection helpers turn list messages into the next selection", "[
         <div class="prose">
           <ul>
             <li>상태는 켬·끔·일부(<code>check_state::mixed</code>) 셋이고, 다음 상태는 앱이 정한다. 일부를 누르면 보통 켬이다.</li>
-            <li>체크 박스는 Tab의 자리가 아니다. 눌러도 초점이 본문 목록에 남는다.</li>
+            <li>체크 박스는 Tab의 자리가 아니다. 눌러도 포커스가 본문 리스트에 남는다.</li>
             <li>Space는 커서 행의 <code>toggle_check</code>다. Shift·Ctrl·Alt·Meta와 함께면 체크가 아니다. 본문이 <code>rows.activate</code>를 쓰면 Space는 실행 키라서 체크까지 오지 않는다.</li>
             <li><strong>라이브러리는 체크를 위아래로 전파하지 않는다.</strong> 폴더의 일부 상태는 앱이 <code>aggregate_check</code>로 계산한다.</li>
           </ul>
@@ -876,7 +876,7 @@ TEST_CASE("A parent check aggregates its children", "[ui][check]")
 </script></div>
         <div class="code" data-lang="cpp" data-label="계층 위의 세 상태 집계 (직접 작성)" data-compile="pre-check"><script type="text/plain">
 // 잎은 켠 집합에 있으면 켜짐이고, 가지는 자식들의 상태를 모은다 (aggregate_check).
-// 결과를 키마다 적어 두면 표의 check_state_of가 행 키로 읽는다.
+// 결과를 키마다 적어 두면 테이블의 check_state_of가 행 키로 읽는다.
 luil::check_state collect_checks(const luil::tree_node& node, const std::unordered_set<std::u8string>& checked, std::unordered_map<std::u8string, luil::check_state>& states)
 {
     luil::check_state state { checked.contains(node.key) ? luil::check_state::checked : luil::check_state::unchecked };
@@ -922,10 +922,10 @@ namespace sample {
 
       <section class="sec" id="build-drag">
         <header class="sec-head">
-          <h2>만들기: 끌어서 순서 바꾸기와 폴더에 놓기</h2>
-          <p class="lede">평평한 목록은 <code>reorder</code> 하나로, 가상 목록은 <code>drag</code>·<code>accepts_drop</code>·<code>drop</code> 셋으로 선다.</p>
+          <h2>만들기: 드래그해서 순서 바꾸기와 폴더에 드롭</h2>
+          <p class="lede">평평한 리스트는 <code>reorder</code> 하나로, 가상 리스트는 <code>drag</code>·<code>accepts_drop</code>·<code>drop</code> 셋으로 선다.</p>
         </header>
-        <h3>평평한 목록의 순서 바꾸기</h3>
+        <h3>평평한 리스트의 순서 바꾸기</h3>
         <div class="code" data-lang="cpp" data-src="examples/demo/lists_page.cpp:421-438" data-path="examples/demo/lists_page.cpp" data-start="421"><script type="text/plain">
         // 앱이 대는 것은 항목·스크롤 값과 메시지 factory뿐이다.
         // 행 그리기·끌기·막대 조립·창 다듬기는 전부 목록의 몫이 되었다.
@@ -972,13 +972,13 @@ namespace sample {
 </script></div>
         <div class="prose">
           <ul>
-            <li><code>reorder(moved, target)</code>를 달면 모든 행이 끌 수 있고 받을 수 있는 자리가 되고, 왼쪽에 손잡이 그림이 선다. 손잡이는 그림일 뿐이고 끌기는 행 어디서나 시작한다. 따로 켜는 플래그가 없다 — "손잡이는 있는데 끌리지 않는" 조합이 생기지 않는다.</li>
-            <li>"target 자리로"의 뜻은 앱이 정한다. 이 데모는 대상 행의 index를 먼저 잡아 두고, 옮길 행을 지운 뒤 그 index에 끼운다. 그래서 아래로 끌면 대상의 뒤, 위로 끌면 대상의 앞에 서고 맨 끝 자리로도 옮길 수 있다. 2026-11-29 전의 판은 "지우고 대상 <strong>앞</strong>에 끼운다"여서 바로 아래 이웃에 놓으면 제자리였고 맨 끝으로는 옮길 수 없었다.</li>
-            <li>받는 쪽은 같은 목록의 행이고, 자기 자신 위와 밖에서 온 파일 끌기는 받지 않는다.</li>
-            <li>트리에서는 "저 자리로"가 앞·뒤·자식으로 갈리므로 <code>reorder</code>의 뜻이 하나가 아니다. 계층의 끌어 놓기는 가상 목록의 <code>drop</code>으로 앱이 정한다.</li>
+            <li><code>reorder(moved, target)</code>를 달면 모든 행이 드래그할 수 있고 받을 수 있는 자리가 되고, 왼쪽에 핸들 그림이 선다. 핸들은 그림일 뿐이고 드래그는 행 어디서나 시작한다. 따로 켜는 플래그가 없다 — "핸들은 있는데 드래그되지 않는" 조합이 생기지 않는다.</li>
+            <li>"target 자리로"의 뜻은 앱이 정한다. 이 데모는 대상 행의 index를 먼저 잡아 두고, 옮길 행을 지운 뒤 그 index에 끼운다. 그래서 아래로 드래그하면 대상의 뒤, 위로 드래그하면 대상의 앞에 서고 맨 끝 자리로도 옮길 수 있다. 2026-11-29 전의 판은 "지우고 대상 <strong>앞</strong>에 끼운다"여서 바로 아래 이웃에 드롭하면 제자리였고 맨 끝으로는 옮길 수 없었다.</li>
+            <li>받는 쪽은 같은 리스트의 행이고, 자기 자신 위와 밖에서 온 파일 드래그는 받지 않는다.</li>
+            <li>트리에서는 "저 자리로"가 앞·뒤·자식으로 갈리므로 <code>reorder</code>의 뜻이 하나가 아니다. 계층의 드래그 앤 드롭은 가상 리스트의 <code>drop</code>으로 앱이 정한다.</li>
           </ul>
         </div>
-        <h3>가상 목록: 고른 것 모두를 폴더에 놓기</h3>
+        <h3>가상 리스트: 고른 것 모두를 폴더에 드롭</h3>
         <div class="code" data-lang="cpp" data-src="examples/demo/files_page.cpp:560-578" data-path="examples/demo/files_page.cpp" data-start="560"><script type="text/plain">
         // 고른 행을 끌면 고른 것 모두가, 고르지 않은 행을 끌면 그것 하나가 간다.
         config.drag = [selection = selection_, labels = items_](const std::u8string& key, const luil::ui_action_context&) {
@@ -1002,11 +1002,11 @@ namespace sample {
 </script></div>
         <div class="prose">
           <ul>
-            <li><code>drag(key, context)</code>가 payload를 짓는다. 고른 행을 끌면 <code>dragged_owners</code>에 고른 키들을 담는다 — 기본 ghost가 <code>+N</code>을 보이고, 함께 끌리는 행은 제자리에 흐리게 남는다.</li>
-            <li><code>accepts_drop(key, payload)</code>가 받을 행(폴더)을 정한다. 끌리는 자신을 거절할 때는 키만 견주지 말고 <code>payload.carries(목록 id, 키)</code>로 묻는다 — 다른 목록의 같은 키를 거절하지 않도록.</li>
+            <li><code>drag(key, context)</code>가 payload를 짓는다. 고른 행을 드래그하면 <code>dragged_owners</code>에 고른 키들을 담는다 — 기본 ghost가 <code>+N</code>을 보이고, 함께 드래그되는 행은 제자리에 흐리게 남는다.</li>
+            <li><code>accepts_drop(key, payload)</code>가 받을 행(폴더)을 정한다. 드래그되는 자신을 거절할 때는 키만 견주지 말고 <code>payload.carries(목록 id, 키)</code>로 묻는다 — 다른 리스트의 같은 키를 거절하지 않도록.</li>
             <li><code>drop(key, payload, context)</code>의 <code>context.control</code>이 복사·옮기기를 가른다.</li>
-            <li>끌기는 누른 채 <code>drag_start_distance</code>(기본 6)를 넘겨야 서므로 클릭과 함께 산다. 끄는 동안 목록 가장자리 띠(32 논리 픽셀)에 대면 목록이 흐른다.</li>
-            <li>놓을 자리는 언제나 <strong>행 전체</strong>다. 행 사이 틈(앞·뒤) 표시는 탭 막대에만 있다.</li>
+            <li>드래그는 누른 채 <code>drag_start_distance</code>(기본 6)를 넘겨야 서므로 클릭과 함께 산다. 드래그하는 동안 리스트 가장자리 띠(32 논리 픽셀)에 대면 리스트가 흐른다.</li>
+            <li>드롭할 자리는 언제나 <strong>행 전체</strong>다. 행 사이 틈(앞·뒤) 표시는 탭 바에만 있다.</li>
           </ul>
         </div>
       </section>
@@ -1033,9 +1033,9 @@ namespace sample {
           <ul>
             <li><code>context.x</code>·<code>context.y</code>는 메뉴를 띄울 자리다 (물리 픽셀, 창 좌표). 수식 키는 그 순간의 것이다.</li>
             <li>터치의 길게 누르기와 펜의 배럴 버튼도 우클릭이라 이 하나로 함께 선다. 비활성 행에서는 나지 않는다.</li>
-            <li><code>list_element</code>에서는 삼각형 위의 우클릭도 그 행의 메뉴다. 가상 목록의 삼각형에는 우클릭 액션이 없어 아무 메시지도 나지 않는다 (코드에서 확인한 동작).</li>
-            <li>키보드의 Shift+F10은 초점 element에서 root 쪽으로 우클릭 액션을 찾는다. <code>list_element</code>는 초점이 행이라 그 행의 메뉴가 열리지만, <code>virtual_list_element</code>는 초점이 목록 자신이라 <strong>행의 메뉴에 닿지 않는다</strong>(코드에서 확인한 동작). 초점이 <code>build_row</code>로 지은 행 안의 컨트롤에 있을 때만 조상인 그 행의 메뉴가 열린다. 가상 목록에서 키보드로 메뉴를 열려면 앱이 단축키를 따로 둔다.</li>
-            <li><code>build_row</code>가 지은 단추 위의 우클릭은 그 단추의 몫이다. 우클릭은 부모로 올라가지 않는다.</li>
+            <li><code>list_element</code>에서는 삼각형 위의 우클릭도 그 행의 메뉴다. 가상 리스트의 삼각형에는 우클릭 액션이 없어 아무 메시지도 나지 않는다 (코드에서 확인한 동작).</li>
+            <li>키보드의 Shift+F10은 포커스 element에서 root 쪽으로 우클릭 액션을 찾는다. <code>list_element</code>는 포커스가 행이라 그 행의 메뉴가 열리지만, <code>virtual_list_element</code>는 포커스가 리스트 자신이라 <strong>행의 메뉴에 닿지 않는다</strong>(코드에서 확인한 동작). 포커스가 <code>build_row</code>로 지은 행 안의 컨트롤에 있을 때만 조상인 그 행의 메뉴가 열린다. 가상 리스트에서 키보드로 메뉴를 열려면 앱이 단축키를 따로 둔다.</li>
+            <li><code>build_row</code>가 지은 버튼 위의 우클릭은 그 버튼의 몫이다. 우클릭은 부모로 올라가지 않는다.</li>
           </ul>
         </div>
       </section>
@@ -1043,13 +1043,13 @@ namespace sample {
       <section class="sec" id="build-activate">
         <header class="sec-head">
           <h2>만들기: 두 번 누름과 Enter 실행</h2>
-          <p class="lede">"열기"는 가상 목록의 <code>double_click</code>(포인터)과 <code>activate</code>(키보드) 두 문으로 온다. 같은 메시지를 주면 된다.</p>
+          <p class="lede">"열기"는 가상 리스트의 <code>double_click</code>(포인터)과 <code>activate</code>(키보드) 두 문으로 온다. 같은 메시지를 주면 된다.</p>
         </header>
         <div class="table-wrap">
           <table class="t">
             <thead><tr><th></th><th>두 번 누름</th><th>Enter · Space</th></tr></thead>
             <tbody>
-              <tr><td><code>list_element</code></td><td>따로 없다. 두 번째 누름도 <code>select</code>다</td><td>초점 행의 클릭, 곧 <code>select(key)</code></td></tr>
+              <tr><td><code>list_element</code></td><td>따로 없다. 두 번째 누름도 <code>select</code>다</td><td>포커스 행의 클릭, 곧 <code>select(key)</code></td></tr>
               <tr><td><code>virtual_list_element</code></td><td><code>double_click(key)</code>. 첫 누름이 이미 골랐으므로 두 번째 누름은 다시 고르지 않는다</td><td><code>activate(커서 키)</code>. 커서 행이 비활성이면 아무것도 내지 않는다</td></tr>
             </tbody>
           </table>
@@ -1096,7 +1096,7 @@ TEST_CASE("A second press on the same row sends its key to the double click fact
         <div class="prose">
           <ul>
             <li>두 번 누름은 같은 행을 기본 500ms·4px(창 좌표) 안에 다시 누른 것이다 (<code>double_click_time</code>·<code>double_click_distance</code>). 터치는 12 논리 픽셀 허용치다.</li>
-            <li><code>activate</code>는 키보드만의 문이다. 목록의 빈 자리(마지막 행 아래)를 눌러도 커서 행이 실행되지 않는다.</li>
+            <li><code>activate</code>는 키보드만의 문이다. 리스트의 빈 자리(마지막 행 아래)를 눌러도 커서 행이 실행되지 않는다.</li>
             <li>저장소 계층은 <code>activate</code>로 실패 줄의 다시 시도를 실행한다 — 위 <a class="xref" href="#build-lazy">지연 로딩</a> 예의 <code>workbench_tree_activate_intent</code>다.</li>
           </ul>
         </div>
@@ -1104,7 +1104,7 @@ TEST_CASE("A second press on the same row sends its key to the double click fact
 
       <section class="sec" id="build-large">
         <header class="sec-head">
-          <h2>만들기: 아주 큰 목록과 트리</h2>
+          <h2>만들기: 아주 큰 리스트와 트리</h2>
           <p class="lede">모델은 <code>shared_items</code>로 공유해 넘긴다. 값(<code>items</code>)은 frame마다 깊은 복사다.</p>
         </header>
         <div class="code" data-lang="cpp" data-src="examples/demo/lists_page.cpp:150-164" data-path="examples/demo/lists_page.cpp" data-start="150"><script type="text/plain">
@@ -1129,7 +1129,7 @@ TEST_CASE("A second press on the same row sends its key to the double click fact
             <li><code>list_element</code>는 모든 행을 tree에 세우므로 십만 줄이 곧 십만 element다. <code>virtual_list_element</code>는 창에 걸치는 행(위아래 <code>overscan</code> 2줄 더)과 커서 행, 창 밖의 고른 행 64개까지만 짓는다.</li>
             <li>공유 모델은 <strong>넘긴 뒤에 고치지 않는다</strong>. 게시된 tree를 여러 thread가 읽으므로, 바꿀 때는 새 vector로 갈아 끼운다. 앞 frame의 tree는 옛 vector를 쥔 채 끝까지 산다.</li>
             <li>설계 문서는 10만 항목을 frame마다 넘기는 비용을 "값으로 약 2.1ms, 공유로 약 0.1ms"로 적는다. 창에 걸치는 구간 찾기는 앞에서부터 높이를 더하는 O(n)이고, 누적 높이 캐시는 아직 없다.</li>
-            <li>트리를 크게 쓸 때는 펼침이나 모델이 바뀔 때만 <code>flatten_tree</code>를 다시 부르고, 그 사이에는 같은 <code>shared_ptr</code>을 넘긴다. 아래 예가 그 모양이고, 보조 기술이 목록(List)이 아니라 계층(Tree)으로 읽게 역할도 바꾼다 — 기본값은 <code>list</code>·<code>list_item</code>이다.</li>
+            <li>트리를 크게 쓸 때는 펼침이나 모델이 바뀔 때만 <code>flatten_tree</code>를 다시 부르고, 그 사이에는 같은 <code>shared_ptr</code>을 넘긴다. 아래 예가 그 모양이고, 보조 기술이 리스트(List)가 아니라 계층(Tree)으로 읽게 역할도 바꾼다 — 기본값은 <code>list</code>·<code>list_item</code>이다.</li>
           </ul>
         </div>
         <div class="code tall" data-lang="cpp" data-label="큰 트리: 공유 모델 + 펼침 캐시 + Tree 역할 (직접 작성)" data-compile="pre-large"><script type="text/plain">
@@ -1200,7 +1200,7 @@ public:
         config.cursor = cursor_;
         config.row_height = row_height;
         config.scroll_offset = scroll_;
-        // 보조 기술이 목록(List)이 아니라 계층(Tree)으로 읽게 한다.
+        // 보조 기술이 리스트(List)가 아니라 계층(Tree)으로 읽게 한다.
         config.role = luil::access_role::tree;
         config.row_role = luil::access_role::tree_item;
         config.select = [](const std::u8string& key) { return luil::make_app_action(tree_cursor_intent { key }); };
@@ -1239,7 +1239,7 @@ namespace sample {
 
       <section class="sec" id="build-grouped">
         <header class="sec-head">
-          <h2>만들기: 그룹 머리행이 있는 목록</h2>
+          <h2>만들기: 그룹 머리행이 있는 리스트</h2>
           <p class="lede">그룹마다 <code>list_group { key, title, content_height, content }</code>를 만들어 <code>grouped_list_element</code>에 담고, 그것을 <code>scroll_view_element</code>의 내용으로 둔다.</p>
         </header>
         <div class="code tall" data-lang="cpp" data-src="examples/demo/lists_page.cpp:526-570" data-path="examples/demo/lists_page.cpp" data-start="526"><script type="text/plain">
@@ -1294,7 +1294,7 @@ namespace sample {
             <li>측정 단계가 없어서 그룹 내용의 높이(<code>content_height</code>)는 앱이 알린다.</li>
             <li>머리행은 지나가는 동안 창 위에 붙고, 다음 그룹의 머리행이 다가오면 밀려 올라간다. 겹치는 자리에서는 머리행이 hit를 이긴다.</li>
             <li><code>activate</code>가 있을 때만 머리행이 눌린다. 그룹 접기는 라이브러리 기능이 아니다 — 앱이 <code>activate</code>를 받아 그 그룹의 내용과 높이를 비워 다시 짓는다.</li>
-            <li>선택·커서·스크롤 factory가 없다. 목록은 세로 묶음이고, ↑/↓가 그 안의 Tab 자리(눌리는 머리행과 앱의 행)를 돈다. 휠과 되살리기는 앱이 <code>scroll_view_element</code>의 id로 경로 표에 적는다.</li>
+            <li>선택·커서·스크롤 factory가 없다. 리스트는 세로 그룹이고, ↑/↓가 그 안의 Tab 자리(눌리는 머리행과 앱의 행)를 돈다. 휠과 되살리기는 앱이 <code>scroll_view_element</code>의 id로 경로 표에 적는다.</li>
           </ul>
         </div>
       </section>
@@ -1302,7 +1302,7 @@ namespace sample {
       <section class="sec" id="build-empty">
         <header class="sec-head">
           <h2>만들기: 빈 상태</h2>
-          <p class="lede">목록 셋 모두 빈 상태(placeholder) 설정이 없다. 목록 대신 글을 짓거나, 고를 수 없는 안내 줄 하나를 싣는다.</p>
+          <p class="lede">리스트 셋 모두 빈 상태(placeholder) 설정이 없다. 리스트 대신 텍스트를 짓거나, 고를 수 없는 안내 줄 하나를 싣는다.</p>
         </header>
         <div class="code" data-lang="cpp" data-label="안내 줄 하나 (직접 작성)" data-compile="pre-empty"><script type="text/plain">
 // 항목이 없으면 고를 수 없는 안내 줄 하나를 싣는다.
@@ -1456,14 +1456,14 @@ struct pick_file_intent
               <table class="t">
                 <thead><tr><th>필드</th><th>기본값</th><th>없거나 비면</th></tr></thead>
                 <tbody>
-                  <tr><td><code>owner</code></td><td>빈 글</td><td>같은 화면의 목록을 구분하지 못한다 (행 id에는 들어가지 않는다)</td></tr>
-                  <tr><td><code>selected</code></td><td>빈 글</td><td>고른 행이 없다. Tab으로 들어오면 첫 구성원에 선다</td></tr>
+                  <tr><td><code>owner</code></td><td>빈 텍스트</td><td>같은 화면의 리스트를 구분하지 못한다 (행 id에는 들어가지 않는다)</td></tr>
+                  <tr><td><code>selected</code></td><td>빈 텍스트</td><td>고른 행이 없다. Tab으로 들어오면 첫 구성원에 선다</td></tr>
                   <tr><td><code>row_height</code></td><td>24 (논리 픽셀)</td><td>— 모든 행이 같은 높이다</td></tr>
                   <tr><td><code>select</code></td><td>없음</td><td>행이 눌리지 않고 <strong>Tab 자리도 아니다</strong></td></tr>
                   <tr><td><code>toggle</code> · <code>set_expanded</code></td><td>없음</td><td>삼각형을 만들지 않는다. 하나라도 있으면 모든 행이 삼각형 자리를 비운다. 보조 기술의 펼치기는 <code>set_expanded</code>만 탄다</td></tr>
-                  <tr><td><code>reorder</code></td><td>없음</td><td>손잡이도 끌기도 놓기도 만들지 않는다</td></tr>
+                  <tr><td><code>reorder</code></td><td>없음</td><td>핸들도 드래그도 드롭도 만들지 않는다</td></tr>
                   <tr><td><code>context_menu</code></td><td>없음</td><td>우클릭·길게 누르기가 아무 일도 하지 않는다</td></tr>
-                  <tr><td><code>scroll</code> · <code>scroll_to</code></td><td>없음</td><td>막대를 만들지 않는다 / 보조 기술이 막대 자리를 정할 수 없다</td></tr>
+                  <tr><td><code>scroll</code> · <code>scroll_to</code></td><td>없음</td><td>스크롤바를 만들지 않는다 / 보조 기술이 스크롤바 자리를 정할 수 없다</td></tr>
                   <tr><td><code>edges</code></td><td>전부 거짓</td><td>창의 위·아래 구분선과 그림자가 없다</td></tr>
                 </tbody>
               </table>
@@ -1670,9 +1670,9 @@ struct pick_file_intent
                 <li data-lines="132-142" data-title="치수와 행">기본 행 높이 24, 위아래로 더 짓는 <code>overscan</code> 2줄. <code>build_row</code>가 비면 이름 한 줄의 기본 행이다.</li>
                 <li data-lines="143-176" data-title="누름과 키">누름(<code>select</code>), 키보드 커서(<code>move</code> 또는 수식 키까지 받는 <code>move_with</code>), 실행(<code>activate</code>, Space·Enter). <code>move</code>·<code>move_with</code>가 없으면 키보드 탐색을 켜지 않는다.</li>
                 <li data-lines="177-207" data-title="두 번 누름·문맥·여러 선택">두 번 누름(<code>double_click</code>), 수식 키를 받는 누름(<code>pick</code>), 우클릭(<code>context_menu</code>), 보조 기술의 더하기·빼기, Ctrl+Space, Ctrl+A.</li>
-                <li data-lines="208-221" data-title="끌어 놓기">payload를 짓는 <code>drag</code>, 받을 행을 정하는 <code>accepts_drop</code>, 놓기의 <code>drop</code>. <code>drop</code> 없이 <code>accepts_drop</code>만 있으면 놓을 자리가 아니다.</li>
-                <li data-lines="222-236" data-title="스크롤과 역할">스크롤 두 메시지, 막대 보이기, 가장자리. 보조 기술의 역할(<code>role</code>·<code>row_role</code>) — 트리로 읽히게 하려면 <code>tree</code>·<code>tree_item</code>.</li>
-                <li data-lines="237-247" data-title="계층">절대값 <code>set_expanded</code>가 있으면 목록이 계층이 된다. ←는 접거나 부모로, →는 펴거나 첫 자식으로. 들여쓰기(<code>tree_gutter</code>)와 ←/→(<code>tree_keys</code>)를 따로 끌 수 있다.</li>
+                <li data-lines="208-221" data-title="드래그 앤 드롭">payload를 짓는 <code>drag</code>, 받을 행을 정하는 <code>accepts_drop</code>, 드롭을 맡는 <code>drop</code>. <code>drop</code> 없이 <code>accepts_drop</code>만 있으면 드롭할 자리가 아니다.</li>
+                <li data-lines="222-236" data-title="스크롤과 역할">스크롤 두 메시지, 스크롤바 보이기, 가장자리. 보조 기술의 역할(<code>role</code>·<code>row_role</code>) — 트리로 읽히게 하려면 <code>tree</code>·<code>tree_item</code>.</li>
+                <li data-lines="237-247" data-title="계층">절대값 <code>set_expanded</code>가 있으면 리스트가 계층이 된다. ←는 접거나 부모로, →는 펴거나 첫 자식으로. 들여쓰기(<code>tree_gutter</code>)와 ←/→(<code>tree_keys</code>)를 따로 끌 수 있다.</li>
                 <li data-lines="248-257" data-title="격자와 들이기">격자 모드의 열 수와 최소 칸 폭, 커서를 창 안으로 들이는 자리(<code>nearest</code>·<code>center</code>). 격자와 계층은 함께 쓰지 않는다.</li>
               </ol>
             </div>
@@ -1881,24 +1881,24 @@ struct pick_file_intent
 
       <section class="sec" id="messages">
         <header class="sec-head">
-          <h2>사건과 메시지</h2>
-          <p class="lede">목록은 콜백을 부르지 않는다. 앱이 준 factory가 메시지를 만들고, 목록은 그것을 돌려줄 뿐이다. 클릭·두 번 누름·우클릭은 <strong>뗀 순간</strong> 나간다.</p>
+          <h2>이벤트와 메시지</h2>
+          <p class="lede">리스트는 콜백을 부르지 않는다. 앱이 준 factory가 메시지를 만들고, 리스트는 그것을 돌려줄 뿐이다. 클릭·두 번 누름·우클릭은 <strong>뗀 순간</strong> 나간다.</p>
         </header>
         <div class="table-wrap">
           <table class="t">
-            <thead><tr><th>사건</th><th><code>list_element</code></th><th><code>virtual_list_element</code></th></tr></thead>
+            <thead><tr><th>이벤트</th><th><code>list_element</code></th><th><code>virtual_list_element</code></th></tr></thead>
             <tbody>
               <tr><td>행 클릭</td><td><code>select(key)</code></td><td><code>pick(key, context)</code>가 있으면 그것, 없으면 <code>select(key)</code>. 그 행이 커서가 아니면 이어서 <code>move(key)</code>나 <code>move_with(key, { .keep_selection = true })</code></td></tr>
               <tr><td>두 번 누름</td><td>없다. 두 번째 누름도 <code>select</code></td><td><code>double_click(key)</code> 하나. 다시 고르지 않는다</td></tr>
-              <tr><td>Enter · Space</td><td>초점 행의 클릭 = <code>select(key)</code></td><td><code>activate(커서 키)</code>. 커서가 없거나 비활성이면 삼키기만 한다</td></tr>
+              <tr><td>Enter · Space</td><td>포커스 행의 클릭 = <code>select(key)</code></td><td><code>activate(커서 키)</code>. 커서가 없거나 비활성이면 삼키기만 한다</td></tr>
               <tr><td>삼각형 클릭</td><td><code>toggle(key)</code>, 없으면 <code>set_expanded(key, !지금)</code></td><td><code>set_expanded(key, !지금)</code></td></tr>
-              <tr><td>← / →</td><td>목록의 키가 아니다 → 앱 정책</td><td>위 <a class="xref" href="#build-lazy">←/→ 표</a>의 <code>set_expanded</code> 또는 커서 이동</td></tr>
-              <tr><td>↑↓ · Page · Home · End</td><td>초점만 옮긴다. 메시지 없음</td><td><code>move(key)</code> 또는 <code>move_with(key, { step, extend, keep_selection })</code>. 창 밖이면 <code>scroll(delta)</code>를 함께 낸다</td></tr>
-              <tr><td>글자</td><td>초점만 옮긴다</td><td><code>move(key)</code> 또는 <code>move_with(key, {})</code></td></tr>
+              <tr><td>← / →</td><td>리스트의 키가 아니다 → 앱 정책</td><td>위 <a class="xref" href="#build-lazy">←/→ 표</a>의 <code>set_expanded</code> 또는 커서 이동</td></tr>
+              <tr><td>↑↓ · Page · Home · End</td><td>포커스만 옮긴다. 메시지 없음</td><td><code>move(key)</code> 또는 <code>move_with(key, { step, extend, keep_selection })</code>. 창 밖이면 <code>scroll(delta)</code>를 함께 낸다</td></tr>
+              <tr><td>글자</td><td>포커스만 옮긴다</td><td><code>move(key)</code> 또는 <code>move_with(key, {})</code></td></tr>
               <tr><td>Ctrl+Space · Ctrl+A</td><td>—</td><td><code>toggle_at_cursor(커서 키)</code> · <code>select_all()</code> (여러 선택일 때만)</td></tr>
               <tr><td>우클릭 · 길게 누르기 · 배럴 버튼</td><td><code>context_menu(key, context)</code>. 삼각형 위도 그 행</td><td><code>context_menu(key, context)</code></td></tr>
-              <tr><td>끌어 놓기</td><td>같은 목록의 다른 행에 놓으면 <code>reorder(moved, target)</code></td><td><code>drag</code> → payload. 받는 행에 놓으면 <code>drop(key, payload, context)</code></td></tr>
-              <tr><td>휠 · 막대</td><td><code>scroll(delta)</code> · <code>scroll_to(offset)</code></td><td><code>scroll(delta)</code> · <code>scroll_to(offset)</code></td></tr>
+              <tr><td>드래그 앤 드롭</td><td>같은 리스트의 다른 행에 드롭하면 <code>reorder(moved, target)</code></td><td><code>drag</code> → payload. 받는 행에 드롭하면 <code>drop(key, payload, context)</code></td></tr>
+              <tr><td>휠 · 스크롤바</td><td><code>scroll(delta)</code> · <code>scroll_to(offset)</code></td><td><code>scroll(delta)</code> · <code>scroll_to(offset)</code></td></tr>
               <tr><td>보조 기술 Expand · Collapse</td><td><code>set_expanded</code>. <code>toggle</code>만 있으면 거절된다</td><td><code>set_expanded</code></td></tr>
               <tr><td>보조 기술 Add · RemoveFromSelection</td><td>—</td><td><code>add_to_selection</code>·<code>remove_from_selection</code>, 없으면 <code>pick(key, { .control = true })</code></td></tr>
               <tr><td>그룹 머리행 클릭 · Space · Enter</td><td colspan="2"><code>grouped_list_element</code>의 일이다: <code>grouped_list_config::activate(그룹 키)</code></td></tr>
@@ -1909,7 +1909,7 @@ struct pick_file_intent
           <table class="t">
             <thead><tr><th>받은 메시지</th><th>앱이 할 일</th></tr></thead>
             <tbody>
-              <tr><td><code>select</code></td><td>고른 키(와 커서). 가상 목록의 누름은 <code>move</code>도 함께 오므로 커서를 따로 맞출 필요가 없다</td></tr>
+              <tr><td><code>select</code></td><td>고른 키(와 커서). 가상 리스트의 누름은 <code>move</code>도 함께 오므로 커서를 따로 맞출 필요가 없다</td></tr>
               <tr><td><code>move</code> · <code>move_with</code></td><td>커서 키. <code>move_with</code>면 <code>selection_move</code>로 선택까지</td></tr>
               <tr><td><code>pick</code></td><td><code>selection_pick</code></td></tr>
               <tr><td><code>set_expanded(key, bool)</code></td><td>펼친 키 집합에 넣고 뺀다 (목표 상태라 겹쳐 와도 같다). 지연 로딩이면 불러오기를 시작하거나 거둔다</td></tr>
@@ -1927,7 +1927,7 @@ struct pick_file_intent
       <section class="sec" id="keyboard">
         <header class="sec-head">
           <h2>키보드와 접근성</h2>
-          <p class="lede">두 목록의 키는 사는 곳이 다르다. <code>list_element</code>는 초점 묶음의 키를, <code>virtual_list_element</code>는 자기 모델 위의 키를 쓴다.</p>
+          <p class="lede">두 리스트의 키는 사는 곳이 다르다. <code>list_element</code>는 포커스 그룹의 키를, <code>virtual_list_element</code>는 자기 모델 위의 키를 쓴다.</p>
         </header>
         <div class="tabs">
           <section data-tab="list_element 키">
@@ -1935,61 +1935,61 @@ struct pick_file_intent
               <table class="t">
                 <thead><tr><th>키</th><th>동작</th></tr></thead>
                 <tbody>
-                  <tr><td>Tab · Shift+Tab</td><td>목록 전체가 한 자리다. 들어오면 <code>selected</code> 행에 선다. 그 행이 없거나 초점을 받을 수 없으면 첫 구성원이다</td></tr>
-                  <tr><td>↑ · ↓</td><td>이전·다음 구성원(활성 행)으로 초점을 옮긴다. <strong>끝에서 돈다.</strong> 메시지는 없다</td></tr>
+                  <tr><td>Tab · Shift+Tab</td><td>리스트 전체가 한 자리다. 들어오면 <code>selected</code> 행에 선다. 그 행이 없거나 포커스를 받을 수 없으면 첫 구성원이다</td></tr>
+                  <tr><td>↑ · ↓</td><td>이전·다음 구성원(활성 행)으로 포커스를 옮긴다. <strong>끝에서 돈다.</strong> 메시지는 없다</td></tr>
                   <tr><td>Home · End</td><td>처음·끝 구성원. 돌지 않는다. 이미 거기여도 삼킨다</td></tr>
-                  <tr><td>← · →</td><td>목록의 키가 아니다 (세로 묶음의 축과 맞지 않는다). 트리 모드여도 같다</td></tr>
-                  <tr><td>PageUp · PageDown</td><td>목록의 키가 아니다</td></tr>
-                  <tr><td>Space · Enter</td><td>초점 행의 클릭 = <code>select(key)</code></td></tr>
-                  <tr><td>Ctrl · Alt · Meta와 함께</td><td>목록의 키가 아니다. 앱 단축키다</td></tr>
-                  <tr><td>글자</td><td>묶음의 글자 탐색. 초점만 옮기고 선택은 그대로다</td></tr>
-                  <tr><td>Shift+F10</td><td>초점 행의 <code>context_menu</code> (행 가운데 좌표)</td></tr>
-                  <tr><td>F2 · Delete</td><td>목록이 다루지 않는다 → 앱 정책</td></tr>
+                  <tr><td>← · →</td><td>리스트의 키가 아니다 (세로 그룹의 축과 맞지 않는다). 트리 모드여도 같다</td></tr>
+                  <tr><td>PageUp · PageDown</td><td>리스트의 키가 아니다</td></tr>
+                  <tr><td>Space · Enter</td><td>포커스 행의 클릭 = <code>select(key)</code></td></tr>
+                  <tr><td>Ctrl · Alt · Meta와 함께</td><td>리스트의 키가 아니다. 앱 단축키다</td></tr>
+                  <tr><td>글자</td><td>그룹의 글자 탐색. 포커스만 옮기고 선택은 그대로다</td></tr>
+                  <tr><td>Shift+F10</td><td>포커스 행의 <code>context_menu</code> (행 가운데 좌표)</td></tr>
+                  <tr><td>F2 · Delete</td><td>리스트가 다루지 않는다 → 앱 정책</td></tr>
                 </tbody>
               </table>
             </div>
-            <div class="prose small"><p>비활성 행은 구성원이 아니다. 삼각형과 막대도 Tab 자리가 아니어서, ↑↓가 행과 삼각형을 번갈아 지나지 않는다. 초점 테는 키보드로 옮긴 초점에만 그린다 — 강조색 2px 선을 몸 밖 1px 띄워 모서리 5px로 두른다.</p></div>
+            <div class="prose small"><p>비활성 행은 구성원이 아니다. 삼각형과 스크롤바도 Tab 자리가 아니어서, ↑↓가 행과 삼각형을 번갈아 지나지 않는다. 포커스 테는 키보드로 옮긴 포커스에만 그린다 — 강조색 2px 선을 몸 밖 1px 띄워 모서리 5px로 두른다.</p></div>
           </section>
           <section data-tab="virtual_list_element 키">
             <div class="table-wrap">
               <table class="t">
                 <thead><tr><th>키</th><th>동작</th></tr></thead>
                 <tbody>
-                  <tr><td>Tab</td><td>목록 자신이 한 자리다 (행도 막대도 아니다). <code>move</code>·<code>move_with</code>·<code>activate</code> 중 하나라도 있어야 자리다</td></tr>
+                  <tr><td>Tab</td><td>리스트 자신이 한 자리다 (행도 스크롤바도 아니다). <code>move</code>·<code>move_with</code>·<code>activate</code> 중 하나라도 있어야 자리다</td></tr>
                   <tr><td>↑ · ↓</td><td>활성 항목 한 칸. 비활성은 건너뛰고 칸으로 세지 않는다. <strong>끝에서 멈춘다</strong> (삼키고 메시지 없음)</td></tr>
                   <tr><td>PageUp · PageDown</td><td>커서부터 <strong>실제 행 높이</strong>를 더해 창 높이를 넘기 전까지. 칸 수는 활성 행만 센다</td></tr>
                   <tr><td>Home · End</td><td>모델의 처음·끝 <strong>활성</strong> 항목</td></tr>
-                  <tr><td>커서가 빌 때</td><td><code>cursor</code>가 비면 <code>selected</code>가 커서다. 그 키도 비었거나 모델에 없으면 첫 활성 항목이 커서다. 그래서 <code>cursor</code>·<code>selected</code>를 둘 다 비운 목록의 첫 ↓는 둘째 활성 항목으로 간다</td></tr>
+                  <tr><td>커서가 빌 때</td><td><code>cursor</code>가 비면 <code>selected</code>가 커서다. 그 키도 비었거나 모델에 없으면 첫 활성 항목이 커서다. 그래서 <code>cursor</code>·<code>selected</code>를 둘 다 비운 리스트의 첫 ↓는 둘째 활성 항목으로 간다</td></tr>
                   <tr><td>← · → (계층)</td><td><a class="xref" href="#build-lazy">←/→ 표</a>대로. Ctrl·Shift와 함께면 계층 키가 아니다</td></tr>
-                  <tr><td>Shift + 단계 키</td><td><code>move_with</code>면 <code>extend</code>. <code>move</code>만 든 목록에서는 Shift가 보이지 않아 그냥 이동이다</td></tr>
+                  <tr><td>Shift + 단계 키</td><td><code>move_with</code>면 <code>extend</code>. <code>move</code>만 든 리스트에서는 Shift가 보이지 않아 그냥 이동이다</td></tr>
                   <tr><td>Ctrl + 단계 키</td><td><code>move_with</code>면 <code>keep_selection</code>(커서만). <code>move</code>만이면 앱 단축키다</td></tr>
                   <tr><td>Space · Enter</td><td><code>activate(커서 키)</code>. 비활성 커서면 아무것도 내지 않는다. <code>activate</code>가 없으면 키가 앱으로 흐른다</td></tr>
                   <tr><td>Ctrl+Space · Ctrl+A</td><td><code>toggle_at_cursor</code> · <code>select_all</code> (여러 선택만). 비활성 커서의 Ctrl+Space는 삼킨다</td></tr>
-                  <tr><td>글자</td><td>모델 <strong>전체</strong>에서 <code>label</code> 접두를 대소문자 없이 찾는다. 첫 글자는 커서 다음부터, 1초 안에 이어 친 글자는 커서부터. 끝에서 처음으로 돈다. 못 찾아도 글자는 목록이 삼킨다</td></tr>
-                  <tr><td>Shift+F10</td><td>행의 메뉴에 닿지 않는다 (초점이 목록 자신이라서 — 코드에서 확인한 동작). 초점이 행 안의 컨트롤에 있으면 그 행의 메뉴다</td></tr>
+                  <tr><td>글자</td><td>모델 <strong>전체</strong>에서 <code>label</code> 접두를 대소문자 없이 찾는다. 첫 글자는 커서 다음부터, 1초 안에 이어 친 글자는 커서부터. 끝에서 처음으로 돈다. 못 찾아도 글자는 리스트가 삼킨다</td></tr>
+                  <tr><td>Shift+F10</td><td>행의 메뉴에 닿지 않는다 (포커스가 리스트 자신이라서 — 코드에서 확인한 동작). 포커스가 행 안의 컨트롤에 있으면 그 행의 메뉴다</td></tr>
                 </tbody>
               </table>
             </div>
-            <div class="prose small"><p>커서를 옮긴 자리가 창 밖이면 <code>scroll(delta)</code>를 함께 내고, 이미 보이면 내지 않는다. 커서가 제자리면 <code>move</code>는 내지 않지만, <code>move_with</code>는 고른 것이 바뀌는 걸음(그냥·Shift)이면 제자리여도 낸다. 목록에 키보드 초점이 있을 때만 커서 행에 1px 강조 테를 그린다.</p></div>
+            <div class="prose small"><p>커서를 옮긴 자리가 창 밖이면 <code>scroll(delta)</code>를 함께 내고, 이미 보이면 내지 않는다. 커서가 제자리면 <code>move</code>는 내지 않지만, <code>move_with</code>는 고른 것이 바뀌는 걸음(그냥·Shift)이면 제자리여도 낸다. 리스트에 키보드 포커스가 있을 때만 커서 행에 1px 강조 테를 그린다.</p></div>
           </section>
           <section data-tab="보조 기술">
             <div class="table-wrap">
               <table class="t">
                 <thead><tr><th>대상</th><th>역할</th><th>상태</th></tr></thead>
                 <tbody>
-                  <tr><td><code>list_element</code> 목록</td><td><code>list</code> (고정)</td><td>이름 = <code>set_access_name</code></td></tr>
+                  <tr><td><code>list_element</code> 리스트</td><td><code>list</code> (고정)</td><td>이름 = <code>set_access_name</code></td></tr>
                   <tr><td><code>list_element</code> 행</td><td><code>list_item</code> (고정, <strong>tree_item이 아니다</strong>)</td><td>이름 = label, <code>selected</code>, 가지면 <code>expanded</code>, <code>enabled</code></td></tr>
-                  <tr><td><code>virtual_list_element</code> 목록</td><td><code>config.role</code> (기본 <code>list</code>)</td><td><code>multiple_selection</code>, 값 = 커서 항목의 label</td></tr>
+                  <tr><td><code>virtual_list_element</code> 리스트</td><td><code>config.role</code> (기본 <code>list</code>)</td><td><code>multiple_selection</code>, 값 = 커서 항목의 label</td></tr>
                   <tr><td><code>virtual_list_element</code> 행</td><td><code>config.row_role</code> (기본 <code>list_item</code>)</td><td>이름, <code>selected</code>, 가지면 <code>expanded</code></td></tr>
-                  <tr><td>표의 행</td><td>본문은 <code>table</code>, 행은 <code>data_item</code> (표가 덮어쓴다)</td><td>펼침은 행이 알린다</td></tr>
+                  <tr><td>테이블의 행</td><td>본문은 <code>table</code>, 행은 <code>data_item</code> (테이블이 덮어쓴다)</td><td>펼침은 행이 알린다</td></tr>
                   <tr><td>그룹 머리행</td><td><code>header</code></td><td>이름 = title</td></tr>
                 </tbody>
               </table>
             </div>
             <div class="prose small">
               <ul>
-                <li><strong>깊이와 "n개 중 m번째"는 가상 목록만 모델로 답한다.</strong> 같은 깊이의 형제를 세어 <code>PositionInSet</code>·<code>SizeOfSet</code>·<code>Level</code>을 낸다. <code>list_element</code>는 그 값을 내지 않는다.</li>
-                <li>가상 목록은 창 밖 항목도 모델로 답한다 (항목 찾기, 고른 항목 읽기, 이름, 들이기). 창 밖의 고른 행은 tree에도 64개까지 짓는다.</li>
+                <li><strong>깊이와 "n개 중 m번째"는 가상 리스트만 모델로 답한다.</strong> 같은 깊이의 형제를 세어 <code>PositionInSet</code>·<code>SizeOfSet</code>·<code>Level</code>을 낸다. <code>list_element</code>는 그 값을 내지 않는다.</li>
+                <li>가상 리스트는 창 밖 항목도 모델로 답한다 (항목 찾기, 고른 항목 읽기, 이름, 들이기). 창 밖의 고른 행은 tree에도 64개까지 짓는다.</li>
                 <li>펼침·고름 명령은 "이미 그 상태"면 빈 계획이라 메시지를 내지 않는다.</li>
               </ul>
             </div>
@@ -1998,9 +1998,9 @@ struct pick_file_intent
                 <thead><tr><th></th><th>Windows UIA</th><th>macOS</th><th>iOS</th></tr></thead>
                 <tbody>
                   <tr><td>트리 역할</td><td><code>tree</code>/<code>tree_item</code> → Tree / TreeItem</td><td>AXOutline / AXOutlineRow</td><td>행은 잎 요소</td></tr>
-                  <tr><td>목록 역할</td><td>List / ListItem</td><td>AXTable / AXRow</td><td>행은 잎 요소</td></tr>
+                  <tr><td>리스트 역할</td><td>List / ListItem</td><td>AXTable / AXRow</td><td>행은 잎 요소</td></tr>
                   <tr><td>펼침 상태</td><td>ExpandCollapse (<code>expanded</code>가 있으면 역할과 무관)</td><td><code>tree_item</code>의 AXDisclosing만. <code>list_item</code> 행의 펼침은 속성으로 서지 않는다</td><td>말하지 않는다</td></tr>
-                  <tr><td>깊이</td><td><code>Level</code> (가상 목록의 모델 깊이 + 1)</td><td>AXDisclosureLevel — 평탄화한 행은 조상이 없어 0</td><td>—</td></tr>
+                  <tr><td>깊이</td><td><code>Level</code> (가상 리스트의 모델 깊이 + 1)</td><td>AXDisclosureLevel — 평탄화한 행은 조상이 없어 0</td><td>—</td></tr>
                   <tr><td>창 밖 항목</td><td>ItemContainer · VirtualizedItem으로 모델이 답한다</td><td>지어진 행만 보인다</td><td>지어진 행만 보인다</td></tr>
                 </tbody>
               </table>
@@ -2013,28 +2013,28 @@ struct pick_file_intent
       <section class="sec" id="platforms">
         <header class="sec-head">
           <h2>플랫폼 차이</h2>
-          <p class="lede">목록 코드에는 플랫폼 분기가 없다. 차이는 공용 controller의 입력 장치 규칙과 각 플랫폼의 접근성 다리에서 난다.</p>
+          <p class="lede">리스트 코드에는 플랫폼 분기가 없다. 차이는 공용 controller의 입력 장치 규칙과 각 플랫폼의 접근성 다리에서 난다.</p>
         </header>
         <div class="table-wrap">
           <table class="t">
-            <thead><tr><th>터치 몸짓</th><th>목록에서</th></tr></thead>
+            <thead><tr><th>터치 제스처</th><th>리스트에서</th></tr></thead>
             <tbody>
               <tr><td>탭</td><td>클릭이다 (뗄 때). 허용치 12 논리 픽셀 안에서 떼야 한다</td></tr>
               <tr><td>두 번 탭</td><td>같은 대상에서 500ms·12 논리 픽셀 안이면 <code>double_click</code>. 마우스 클릭 뒤의 탭은 두 번 탭이 아니다</td></tr>
               <tr><td>길게 누르기</td><td>움직이지 않고 600ms면 손을 떼기 전에 <strong>우클릭</strong> → <code>context_menu</code>. 우클릭 액션이 없는 대상은 길게 눌러도 탭이다</td></tr>
               <tr><td>빠른 쓸기</td><td>400ms 안에 축 방향으로 12 논리 픽셀을 넘기면 스크롤. 놓으면 관성으로 잇는다</td></tr>
-              <tr><td>끌기 (순서 바꾸기)</td><td>스크롤이 될 수 없게 된 뒤에야 선다: 400ms의 스크롤 창이 닫힐 때까지 거의 움직이지 않다가 12 논리 픽셀 넘게 움직인다. 행에 메뉴(우클릭 액션)가 있으면 길게 누르기(600ms)가 차기 전이어야 한다. 흘릴 것이 없는 목록에서는 바로 끌기다</td></tr>
+              <tr><td>드래그 (순서 바꾸기)</td><td>스크롤이 될 수 없게 된 뒤에야 선다: 400ms의 스크롤 창이 닫힐 때까지 거의 움직이지 않다가 12 논리 픽셀 넘게 움직인다. 행에 메뉴(우클릭 액션)가 있으면 길게 누르기(600ms)가 차기 전이어야 한다. 흘릴 것이 없는 리스트에서는 바로 드래그다</td></tr>
               <tr><td>펜 배럴 버튼</td><td>우클릭이다</td></tr>
-              <tr><td>쓸어서 지우기</td><td>목록에 없다</td></tr>
+              <tr><td>쓸어서 지우기</td><td>리스트에 없다</td></tr>
             </tbody>
           </table>
         </div>
         <div class="prose">
           <ul>
-            <li>플랫폼별 기본 행 높이는 없다. 두 목록 모두 24 논리 픽셀이고, 휴대폰 데모도 데스크톱과 같은 높이를 쓴다. 터치에 더 큰 행이 필요하면 앱이 <code>row_height</code>(가상 목록은 항목별 <code>height</code>)를 정한다.</li>
+            <li>플랫폼별 기본 행 높이는 없다. 두 리스트 모두 24 논리 픽셀이고, 휴대폰 데모도 데스크톱과 같은 높이를 쓴다. 터치에 더 큰 행이 필요하면 앱이 <code>row_height</code>(가상 리스트는 항목별 <code>height</code>)를 정한다.</li>
             <li>Android host는 길게 누르기·이동 허용치를 시스템 설정으로 덮고, 길게 누르기 햅틱을 켜서 시작한다. iOS도 햅틱을 켜서 시작한다. Windows는 끈 채다.</li>
             <li>Windows는 두 번 누름 시간을 <code>GetDoubleClickTime()</code>으로 받는다.</li>
-            <li>macOS는 Command+←/→를 Home/End로 바꿔 보낸다. 그리고 Command를 주 단축키와 meta 둘 다로 싣는다. 가상 목록의 key handler는 Alt나 Meta가 함께면 키를 흘리되, <strong>주 단축키를 맡은 Meta(macOS의 Command)의 A만은 받아 <code>select_all</code>을 낸다</strong> — 그래서 Command+A가 Ctrl+A처럼 모두 고른다. Windows 키와 함께 누른 Ctrl+A, Command+화살표는 뜻을 정하지 않아 지금처럼 흘린다 (<code>virtual_list_element.cpp:541-545</code>, <code>key_pressed_event::non_primary_meta_down</code>, 시험 "Command+A on macOS selects all like Ctrl+A …"). 2026-11-28 전의 판은 Meta가 함께면 모든 키를 흘려 Command+A가 닿지 않았다.</li>
+            <li>macOS는 Command+←/→를 Home/End로 바꿔 보낸다. 그리고 Command를 주 단축키와 meta 둘 다로 싣는다. 가상 리스트의 key handler는 Alt나 Meta가 함께면 키를 흘리되, <strong>주 단축키를 맡은 Meta(macOS의 Command)의 A만은 받아 <code>select_all</code>을 낸다</strong> — 그래서 Command+A가 Ctrl+A처럼 모두 고른다. Windows 키와 함께 누른 Ctrl+A, Command+화살표는 뜻을 정하지 않아 지금처럼 흘린다 (<code>virtual_list_element.cpp:541-545</code>, <code>key_pressed_event::non_primary_meta_down</code>, 테스트 "Command+A on macOS selects all like Ctrl+A …"). 2026-11-28 전의 판은 Meta가 함께면 모든 키를 흘려 Command+A가 닿지 않았다.</li>
           </ul>
         </div>
       </section>
@@ -2045,27 +2045,27 @@ struct pick_file_intent
           <p class="lede">오류 없이 조용히 틀리는 자리들이다.</p>
         </header>
         <ol class="recap">
-          <li><strong><code>list_element</code>의 행 키는 화면 전체에서 유일해야 한다.</strong> 행 id에 목록 owner가 없다. 트리와 다른 목록이 같은 경로 키를 보이면 id가 겹치고, 초점·액션이 첫 행으로 간다. 가상 목록은 owner를 붙여 이 문제가 없다.</li>
+          <li><strong><code>list_element</code>의 행 키는 화면 전체에서 유일해야 한다.</strong> 행 id에 리스트 owner가 없다. 트리와 다른 리스트가 같은 경로 키를 보이면 id가 겹치고, 포커스·액션이 첫 행으로 간다. 가상 리스트는 owner를 붙여 이 문제가 없다.</li>
           <li><strong>키를 frame마다 새로 짓지 않는다 (색인·주소 금지).</strong> 선택·커서·펼침·재정렬이 키로 오가고, 두 번 누름도 같은 id의 두 번째 누름이어야 선다.</li>
           <li><strong>펼침은 앱의 것이다.</strong> 삼각형을 눌러도 앱이 펼친 집합을 고쳐 다시 평탄화하지 않으면 화면이 그대로다. 접힌 가지의 자식을 <code>items</code>에 넣으면 그대로 보인다 — 라이브러리는 거르지 않는다.</li>
           <li><strong><code>toggle</code>만 주면 보조 기술이 펼칠 수 없다.</strong> Expand·Collapse는 절대값 <code>set_expanded</code>로만 선다.</li>
           <li><strong>factory 없이 <code>expansion</code>만 주면 삼각형이 없다.</strong> 그런데 그 행은 보조 기술에 펼침 상태를 그대로 알린다.</li>
-          <li><strong>고른 자식·커서가 든 가지를 접어도 라이브러리는 아무것도 고치지 않는다.</strong> <code>list_element</code>는 그 행이 사라져 초점이 거둬지고 <code>selected</code>는 낡은 채 남는다. 가상 목록은 첫 활성 항목을 커서로 그리지만 앱의 <code>cursor</code>는 옛 키다. 그대로 두고 다시 펴면 낡은 자식이 고른 행(가상 목록은 커서도)으로 다시 나타난다. 앱이 커서를 부모로 올리거나 <code>selection_reconcile</code>을 부른다 — 이때 커서는 접힌 가지 <strong>다음</strong> 줄로 간다(다음이 없을 때만 앞쪽).</li>
+          <li><strong>고른 자식·커서가 든 가지를 접어도 라이브러리는 아무것도 고치지 않는다.</strong> <code>list_element</code>는 그 행이 사라져 포커스가 거둬지고 <code>selected</code>는 낡은 채 남는다. 가상 리스트는 첫 활성 항목을 커서로 그리지만 앱의 <code>cursor</code>는 옛 키다. 그대로 두고 다시 펴면 낡은 자식이 고른 행(가상 리스트는 커서도)으로 다시 나타난다. 앱이 커서를 부모로 올리거나 <code>selection_reconcile</code>을 부른다 — 이때 커서는 접힌 가지 <strong>다음</strong> 줄로 간다(다음이 없을 때만 앞쪽).</li>
           <li><strong>큰 모델을 <code>items</code>로 넘기면 frame마다 모델만큼 복사한다.</strong> <code>shared_items</code>로 넘기고, 넘긴 vector는 고치지 말고 갈아 끼운다.</li>
-          <li><strong><code>list_element</code>에 보이는 행만 잘라 넣지 않는다.</strong> End와 화살표가 데이터 전체가 아니라 잘라 넣은 부분으로 조용히 좁아진다. 많으면 가상 목록이다.</li>
-          <li><strong>tree를 짓기 전에 <code>clamp_scroll</code>로 스크롤 값을 다듬는다.</strong> 앱 값과 목록이 재는 값이 어긋나면 커서를 따라가는 스크롤이 한 번에 닿지 않는다.</li>
-          <li><strong>정책을 둔 앱은 휠과 되살리기를 직접 잇는다.</strong> 정책이 있으면 휠은 <code>on_wheel</code>로만 가므로 <code>route_wheel</code>을 불러야 한다. <code>list_element</code>에서 키보드로 옮긴 초점을 화면에 들이는 것도 <code>on_focus_moved</code>의 몫이다.</li>
+          <li><strong><code>list_element</code>에 보이는 행만 잘라 넣지 않는다.</strong> End와 화살표가 데이터 전체가 아니라 잘라 넣은 부분으로 조용히 좁아진다. 많으면 가상 리스트다.</li>
+          <li><strong>tree를 짓기 전에 <code>clamp_scroll</code>로 스크롤 값을 다듬는다.</strong> 앱 값과 리스트가 재는 값이 어긋나면 커서를 따라가는 스크롤이 한 번에 닿지 않는다.</li>
+          <li><strong>정책을 둔 앱은 휠과 되살리기를 직접 잇는다.</strong> 정책이 있으면 휠은 <code>on_wheel</code>로만 가므로 <code>route_wheel</code>을 불러야 한다. <code>list_element</code>에서 키보드로 옮긴 포커스를 화면에 들이는 것도 <code>on_focus_moved</code>의 몫이다.</li>
           <li><strong><code>build_row</code>는 순수 함수여야 한다.</strong> 페이지(<code>this</code>)나 앱 상태를 참조로 잡지 말고 값으로 담는다.</li>
-          <li><strong>행 안의 컨트롤은 제 초점을 받는다.</strong> 그 위의 우클릭은 행의 메뉴가 아니다. Ctrl+A·Ctrl+Space는 그 컨트롤이 쓰지 않으면 목록까지 올라온다.</li>
-          <li><strong>Tab 자리 조건.</strong> 가상 목록에 <code>move</code>·<code>move_with</code>·<code>activate</code>가 모두 없으면 Tab 자리조차 아니다. <code>list_element</code>는 <code>select</code>가 없으면 키보드가 서지 않는다.</li>
-          <li><strong>가상 목록을 한 tree에서 두 번 배치하는 컨테이너에 넣지 않는다.</strong> 행은 높이가 있는 첫 배치에서 한 번만 짓는다.</li>
+          <li><strong>행 안의 컨트롤은 제 포커스를 받는다.</strong> 그 위의 우클릭은 행의 메뉴가 아니다. Ctrl+A·Ctrl+Space는 그 컨트롤이 쓰지 않으면 리스트까지 올라온다.</li>
+          <li><strong>Tab 자리 조건.</strong> 가상 리스트에 <code>move</code>·<code>move_with</code>·<code>activate</code>가 모두 없으면 Tab 자리조차 아니다. <code>list_element</code>는 <code>select</code>가 없으면 키보드가 서지 않는다.</li>
+          <li><strong>가상 리스트를 한 tree에서 레이아웃 단계를 두 번 거치는 컨테이너에 넣지 않는다.</strong> 행은 높이가 있는 첫 레이아웃 단계에서 한 번만 짓는다.</li>
           <li><strong>비활성 항목은 <code>selected</code>·<code>selection</code>에 있어도 고른 것으로 그리지 않는다.</strong> 보조 기술의 선택 읽기에서도 빠진다.</li>
           <li><strong><code>activate</code>는 키보드만, <code>double_click</code>은 포인터만이다.</strong> <code>list_element</code>에서는 Enter가 곧 <code>select</code>라 "Enter=열기, 클릭=고르기"를 가를 수 없다.</li>
-          <li><strong>그냥 두면 트리로 읽히지 않는다.</strong> <code>list_element</code>는 <code>list</code>/<code>list_item</code> 고정이고, 가상 목록도 기본은 같다. 가상 목록에 <code>role = access_role::tree</code>, <code>row_role = access_role::tree_item</code>을 준다.</li>
+          <li><strong>그냥 두면 트리로 읽히지 않는다.</strong> <code>list_element</code>는 <code>list</code>/<code>list_item</code> 고정이고, 가상 리스트도 기본은 같다. 가상 리스트에 <code>role = access_role::tree</code>, <code>row_role = access_role::tree_item</code>을 준다.</li>
           <li><strong>격자 모드(<code>columns</code>)와 계층(<code>set_expanded</code>)을 함께 쓰지 않는다.</strong> ←/→가 칸 이동이 된다.</li>
           <li><strong>글자 탐색은 평탄화한 모델에서만 찾는다.</strong> 접힌 가지 아래의 노드나 <code>label</code>이 빈 항목은 찾지 못한다.</li>
           <li><strong>앱 키에 U+001F를 쓰지 않는다.</strong> 상태 줄 키와 행 자리표가 그 구분자를 쓴다.</li>
-          <li><strong>조용히 무시되는 설정.</strong> <code>items</code>와 <code>shared_items</code>를 둘 다 주면 <code>items</code>는 읽히지 않는다. <code>multiple_selection</code>이 거짓이면 <code>selection</code>·<code>toggle_at_cursor</code>·<code>select_all</code>은 쓰이지 않는다. <code>move</code>와 <code>move_with</code>를 둘 다 주면 키는 <code>move_with</code>로 가고 행 누름의 커서 이동은 <code>move</code>로 간다. <code>accepts_drop</code>만 있고 <code>drop</code>이 없으면 놓을 자리가 아니다. 격자 모드는 항목별 <code>height</code>를 보지 않는다.</li>
+          <li><strong>조용히 무시되는 설정.</strong> <code>items</code>와 <code>shared_items</code>를 둘 다 주면 <code>items</code>는 읽히지 않는다. <code>multiple_selection</code>이 거짓이면 <code>selection</code>·<code>toggle_at_cursor</code>·<code>select_all</code>은 쓰이지 않는다. <code>move</code>와 <code>move_with</code>를 둘 다 주면 키는 <code>move_with</code>로 가고 행 누름의 커서 이동은 <code>move</code>로 간다. <code>accepts_drop</code>만 있고 <code>drop</code>이 없으면 드롭할 자리가 아니다. 격자 모드는 항목별 <code>height</code>를 보지 않는다.</li>
           <li><strong>선형 비용.</strong> 창에 걸치는 구간·행 자리·내용 높이는 frame마다 O(n)이고, <code>selection_model.h</code> 함수와 보조 기술의 항목 찾기는 키를 선형으로 찾는다. 설계 문서의 100만 줄 계측은 아직 "측정 전"이다.</li>
         </ol>
       </section>
@@ -2076,24 +2076,24 @@ struct pick_file_intent
         </header>
         <div class="faq-list">
           <details class="faq"><summary>트리 뷰는 어떻게 만드나?</summary><div class="faq-a"><p class="faq-short">트리 전용 element는 없다. 지금 보이는 노드만 깊이 우선으로 펴서 <code>depth</code>·<code>expansion</code>과 함께 넘긴다.</p><p>작은 트리는 <code>list_element</code>에 <code>set_expanded</code>를 단다 (<a class="xref" href="#build-tree">작은 트리</a>). 크거나 ←/→가 필요하면 <code>virtual_list_element</code>에 <code>set_expanded</code>를 단다 (<a class="xref" href="#build-lazy">지연 로딩</a>). 계층 모델을 펴는 일은 <code>flatten_tree</code>가 한다.</p></div></details>
-          <details class="faq"><summary>펼침 상태는 누가 들고 있나?</summary><div class="faq-a"><p class="faq-short">앱이다. 목록은 <code>toggle(key)</code>나 <code>set_expanded(key, bool)</code> 메시지만 낸다.</p><p>데모는 <code>std::vector&lt;std::u8string&gt;</code>에, 작업대는 <code>std::unordered_set&lt;std::u8string&gt;</code>에 든다. 앱이 그 집합으로 다시 평탄화하지 않으면 삼각형을 눌러도 화면이 그대로다.</p></div></details>
+          <details class="faq"><summary>펼침 상태는 누가 들고 있나?</summary><div class="faq-a"><p class="faq-short">앱이다. 리스트는 <code>toggle(key)</code>나 <code>set_expanded(key, bool)</code> 메시지만 낸다.</p><p>데모는 <code>std::vector&lt;std::u8string&gt;</code>에, 작업대는 <code>std::unordered_set&lt;std::u8string&gt;</code>에 든다. 앱이 그 집합으로 다시 평탄화하지 않으면 삼각형을 눌러도 화면이 그대로다.</p></div></details>
           <details class="faq"><summary>여러 개를 고르려면?</summary><div class="faq-a"><p class="faq-short"><code>virtual_list_element</code>에서 <code>multiple_selection = true</code>를 켜고 <code>selection_model.h</code>로 계산한다. <code>list_element</code>는 단일 선택이다.</p><p><code>selection</code>·<code>cursor</code>를 싣고 <code>pick</code>·<code>move_with</code>·<code>toggle_at_cursor</code>·<code>select_all</code>을 단다. 받은 메시지는 <code>selection_pick</code>·<code>selection_move</code>·<code>selection_toggle</code>·<code>selection_select_all</code>로 다음 값을 계산한다 (<a class="xref" href="#build-select">선택</a>).</p></div></details>
-          <details class="faq"><summary>노드가 10만 개면?</summary><div class="faq-a"><p class="faq-short"><code>virtual_list_element</code>를 쓰고 모델은 <code>shared_items</code>로 공유해 넘긴다.</p><p>tree에 서는 것은 창에 걸치는 행과 커서 행, 창 밖의 고른 행(64개까지)뿐이다. 펼침이나 모델이 바뀔 때만 <code>flatten_tree</code>를 다시 부른다 (<a class="xref" href="#build-large">아주 큰 목록</a>). 걸치는 구간 계산은 여전히 frame마다 O(n) 더하기다.</p></div></details>
-          <details class="faq"><summary>화살표로 움직이면 선택도 따라오나?</summary><div class="faq-a"><p class="faq-short"><code>list_element</code>는 따라오지 않는다. 가상 목록은 <code>move</code>를 받은 앱이 정한다.</p><p><code>list_element</code>는 초점만 옮기고 Space·Enter·클릭이 <code>select</code>를 낸다. 작업대 트리는 <code>move</code>와 <code>select</code>에 같은 메시지를 줘서 "화살표 = 선택"으로 만들고, 로그 목록은 커서만 옮긴다.</p></div></details>
+          <details class="faq"><summary>노드가 10만 개면?</summary><div class="faq-a"><p class="faq-short"><code>virtual_list_element</code>를 쓰고 모델은 <code>shared_items</code>로 공유해 넘긴다.</p><p>tree에 서는 것은 창에 걸치는 행과 커서 행, 창 밖의 고른 행(64개까지)뿐이다. 펼침이나 모델이 바뀔 때만 <code>flatten_tree</code>를 다시 부른다 (<a class="xref" href="#build-large">아주 큰 리스트</a>). 걸치는 구간 계산은 여전히 frame마다 O(n) 더하기다.</p></div></details>
+          <details class="faq"><summary>화살표로 움직이면 선택도 따라오나?</summary><div class="faq-a"><p class="faq-short"><code>list_element</code>는 따라오지 않는다. 가상 리스트는 <code>move</code>를 받은 앱이 정한다.</p><p><code>list_element</code>는 포커스만 옮기고 Space·Enter·클릭이 <code>select</code>를 낸다. 작업대 트리는 <code>move</code>와 <code>select</code>에 같은 메시지를 줘서 "화살표 = 선택"으로 만들고, 로그 리스트는 커서만 옮긴다.</p></div></details>
           <details class="faq"><summary>←/→로 접고 펴거나 부모로 갈 수 있나?</summary><div class="faq-a"><p class="faq-short"><code>virtual_list_element</code>에 <code>set_expanded</code>가 있을 때만 된다.</p><p>←는 펼친 가지를 접고, 접혔거나 잎이면 부모로 간다. →는 접힌 가지를 펴고, 펼친 가지면 첫 자식으로 간다. <code>list_element</code>에서 ←/→는 앱 정책으로 흐른다.</p></div></details>
-          <details class="faq"><summary>클릭은 "고르기", Enter와 더블 클릭은 "열기"로 가르려면?</summary><div class="faq-a"><p class="faq-short">가상 목록에 <code>select</code>(클릭), <code>activate</code>(Enter·Space), <code>double_click</code>(두 번 누름)을 따로 준다.</p><p><code>list_element</code>에는 그 갈래가 없다 — Enter가 곧 <code>select</code>다.</p></div></details>
+          <details class="faq"><summary>클릭은 "고르기", Enter와 더블 클릭은 "열기"로 가르려면?</summary><div class="faq-a"><p class="faq-short">가상 리스트에 <code>select</code>(클릭), <code>activate</code>(Enter·Space), <code>double_click</code>(두 번 누름)을 따로 준다.</p><p><code>list_element</code>에는 그 갈래가 없다 — Enter가 곧 <code>select</code>다.</p></div></details>
           <details class="faq"><summary>행을 우클릭하면 그 행이 골라지나?</summary><div class="faq-a"><p class="faq-short">골라지지 않는다. <code>context_menu(key, context)</code>만 난다.</p><p>"고르지 않은 행을 우클릭하면 그 행만 고르고 연다"(탐색기 규칙)는 앱이 <code>selection_contains</code>로 보고 <code>selection_pick</code>을 불러 만든다 (<a class="xref" href="#build-menu">컨텍스트 메뉴</a>).</p></div></details>
-          <details class="faq"><summary>행에 체크 박스를 둘 수 있나? 폴더의 "일부"는?</summary><div class="faq-a"><p class="faq-short">목록 설정에는 없다. 표의 <code>check_column</code>·<code>check_state_of</code>·<code>toggle_check</code>를 쓴다.</p><p>폴더의 일부 상태는 앱이 <code>aggregate_check</code>로 계산해 <code>check_state::mixed</code>로 답한다. 가지를 누르면 자식 전부를 바꾸는 전파도 앱이 한다 (<a class="xref" href="#build-check">체크 박스</a>).</p></div></details>
-          <details class="faq"><summary>끌어서 순서를 바꿀 때 "앞에/뒤에/안에"는?</summary><div class="faq-a"><p class="faq-short">라이브러리는 구분하지 않는다. 놓을 자리는 언제나 행 전체다.</p><p><code>list_element</code>는 <code>reorder(moved, target)</code> 하나이고 데모는 대상 행이 있던 자리로 옮긴다(아래로 옮기면 대상의 뒤, 위로 옮기면 앞). 가상 목록은 받는 행에 <code>drop</code>이 오고 뜻은 앱이 정한다.</p></div></details>
-          <details class="faq"><summary>같은 키를 두 목록에 써도 되나?</summary><div class="faq-a"><p class="faq-short">가상 목록끼리는 된다. <code>list_element</code>끼리는 안 된다.</p><p>가상 목록의 자리표에는 목록 owner가 든다. <code>list_element</code>의 행 id는 <code>{ list_row, key }</code>라 같은 표면에서 겹치면 <code>duplicate_ids()</code>에 나타나고 초점·액션이 첫 행으로 간다.</p></div></details>
-          <details class="faq"><summary>고른 자식이 든 부모를 접으면 선택과 초점은?</summary><div class="faq-a"><p class="faq-short">라이브러리는 고치지 않는다. 앱이 고친다.</p><p><code>list_element</code>는 초점 행이 사라져 초점이 거둬지고, <code>selected</code>는 그대로지만 그 행이 없어 고른 것으로 그려지지 않는다. 가상 목록은 첫 활성 항목을 커서로 본다. 그대로 두고 다시 펴면 그 자식이 다시 고른 행(가상 목록은 커서도)이 된다. 앱이 커서를 부모로 올리거나, <code>selection_reconcile</code>을 부르면 커서가 접힌 가지 다음 줄로 간다.</p></div></details>
+          <details class="faq"><summary>행에 체크 박스를 둘 수 있나? 폴더의 "일부"는?</summary><div class="faq-a"><p class="faq-short">리스트 설정에는 없다. 테이블의 <code>check_column</code>·<code>check_state_of</code>·<code>toggle_check</code>를 쓴다.</p><p>폴더의 일부 상태는 앱이 <code>aggregate_check</code>로 계산해 <code>check_state::mixed</code>로 답한다. 가지를 누르면 자식 전부를 바꾸는 전파도 앱이 한다 (<a class="xref" href="#build-check">체크 박스</a>).</p></div></details>
+          <details class="faq"><summary>드래그해서 순서를 바꿀 때 "앞에/뒤에/안에"는?</summary><div class="faq-a"><p class="faq-short">라이브러리는 구분하지 않는다. 드롭할 자리는 언제나 행 전체다.</p><p><code>list_element</code>는 <code>reorder(moved, target)</code> 하나이고 데모는 대상 행이 있던 자리로 옮긴다(아래로 옮기면 대상의 뒤, 위로 옮기면 앞). 가상 리스트는 받는 행에 <code>drop</code>이 오고 뜻은 앱이 정한다.</p></div></details>
+          <details class="faq"><summary>같은 키를 두 리스트에 써도 되나?</summary><div class="faq-a"><p class="faq-short">가상 리스트끼리는 된다. <code>list_element</code>끼리는 안 된다.</p><p>가상 리스트의 자리표에는 리스트 owner가 든다. <code>list_element</code>의 행 id는 <code>{ list_row, key }</code>라 같은 표면에서 겹치면 <code>duplicate_ids()</code>에 나타나고 포커스·액션이 첫 행으로 간다.</p></div></details>
+          <details class="faq"><summary>고른 자식이 든 부모를 접으면 선택과 포커스는?</summary><div class="faq-a"><p class="faq-short">라이브러리는 고치지 않는다. 앱이 고친다.</p><p><code>list_element</code>는 포커스 행이 사라져 포커스가 거둬지고, <code>selected</code>는 그대로지만 그 행이 없어 고른 것으로 그려지지 않는다. 가상 리스트는 첫 활성 항목을 커서로 본다. 그대로 두고 다시 펴면 그 자식이 다시 고른 행(가상 리스트는 커서도)이 된다. 앱이 커서를 부모로 올리거나, <code>selection_reconcile</code>을 부르면 커서가 접힌 가지 다음 줄로 간다.</p></div></details>
           <details class="faq"><summary>펼칠 때 자식을 불러오려면 (지연 로딩)?</summary><div class="faq-a"><p class="faq-short">노드를 <code>node_load::unloaded</code>로 두고, 펼침 메시지에서 <code>tree_nodes_to_load</code>와 <code>request_ledger</code>로 요청한다.</p><p>자식이 없어도 <code>unloaded</code>면 가지로 보인다. 요청한 노드는 <code>loading</code>으로 바꾸고, 결과는 <code>settle</code>이 참일 때만 들인다. 실패 줄은 Enter로 다시 시도할 수 있게 활성이다 (<a class="xref" href="#lab">실습</a>에서 해 볼 수 있다).</p></div></details>
-          <details class="faq"><summary>스크린 리더가 Tree로 읽게 하려면?</summary><div class="faq-a"><p class="faq-short">가상 목록에서 <code>role = access_role::tree</code>, <code>row_role = access_role::tree_item</code>을 준다.</p><p>Windows는 Tree / TreeItem이 되고 <code>Level</code>은 모델의 깊이에서 난다. <code>list_element</code>로는 할 수 없다. macOS는 AXOutline이 되지만 평탄화한 행의 AXDisclosureLevel은 0이다.</p></div></details>
-          <details class="faq"><summary>휠을 굴려도 <code>list_element</code>가 흐르지 않는다.</summary><div class="faq-a"><p class="faq-short"><code>scroll</code> factory가 있는지, 앱 정책의 <code>on_wheel</code>이 <code>route_wheel</code>을 부르는지 본다.</p><p><code>scroll</code>이 있고 내용이 넘쳐야 목록이 흘리는 자리가 된다. 앱 정책이 있으면 휠은 <code>on_wheel</code>로만 가는데 기본 구현은 아무것도 하지 않는다.</p></div></details>
-          <details class="faq"><summary>글자를 치면 어디로 가나?</summary><div class="faq-a"><p class="faq-short">라벨 접두(대소문자 무시)로 찾는다. 1초가 지나면 질의를 잊는다.</p><p>첫 글자는 다음 항목부터, 이어 친 글자는 지금 항목부터 찾는다. <code>list_element</code>는 초점을 옮기고, 가상 목록은 <code>move</code>를 낸다. 맞는 것이 없어도 글자는 목록이 삼킨다.</p></div></details>
-          <details class="faq"><summary>목록이 비었을 때 안내 글은?</summary><div class="faq-a"><p class="faq-short">설정은 없다. 목록 대신 글을 짓거나 고를 수 없는 안내 줄을 싣는다 (<a class="xref" href="#build-empty">빈 상태</a>).</p></div></details>
+          <details class="faq"><summary>스크린 리더가 Tree로 읽게 하려면?</summary><div class="faq-a"><p class="faq-short">가상 리스트에서 <code>role = access_role::tree</code>, <code>row_role = access_role::tree_item</code>을 준다.</p><p>Windows는 Tree / TreeItem이 되고 <code>Level</code>은 모델의 깊이에서 난다. <code>list_element</code>로는 할 수 없다. macOS는 AXOutline이 되지만 평탄화한 행의 AXDisclosureLevel은 0이다.</p></div></details>
+          <details class="faq"><summary>휠을 굴려도 <code>list_element</code>가 흐르지 않는다.</summary><div class="faq-a"><p class="faq-short"><code>scroll</code> factory가 있는지, 앱 정책의 <code>on_wheel</code>이 <code>route_wheel</code>을 부르는지 본다.</p><p><code>scroll</code>이 있고 내용이 넘쳐야 리스트가 흘리는 자리가 된다. 앱 정책이 있으면 휠은 <code>on_wheel</code>로만 가는데 기본 구현은 아무것도 하지 않는다.</p></div></details>
+          <details class="faq"><summary>글자를 치면 어디로 가나?</summary><div class="faq-a"><p class="faq-short">라벨 접두(대소문자 무시)로 찾는다. 1초가 지나면 질의를 잊는다.</p><p>첫 글자는 다음 항목부터, 이어 친 글자는 지금 항목부터 찾는다. <code>list_element</code>는 포커스를 옮기고, 가상 리스트는 <code>move</code>를 낸다. 맞는 것이 없어도 글자는 리스트가 삼킨다.</p></div></details>
+          <details class="faq"><summary>리스트가 비었을 때 안내 텍스트는?</summary><div class="faq-a"><p class="faq-short">설정은 없다. 리스트 대신 텍스트를 짓거나 고를 수 없는 안내 줄을 싣는다 (<a class="xref" href="#build-empty">빈 상태</a>).</p></div></details>
           <details class="faq"><summary>행 높이를 행마다 다르게 할 수 있나?</summary><div class="faq-a"><p class="faq-short"><code>virtual_list_element</code>만 된다 — <code>virtual_list_item::height</code> (0이면 <code>row_height</code>).</p><p>Page 키도 실제 높이로 잰다. <code>list_element</code>는 모든 행이 <code>row_height</code>다. 격자 모드는 항목별 높이를 보지 않는다.</p></div></details>
-          <details class="faq"><summary>macOS에서 Command+A로 다 고를 수 있나?</summary><div class="faq-a"><p class="faq-short">된다. 가상 목록의 key handler가 주 단축키를 맡은 Meta(Command)의 A를 받아 <code>select_all</code>을 낸다.</p><p>macOS host는 Command를 주 단축키와 <code>meta</code> 둘 다로 싣는다. key handler는 <code>key_pressed_event::non_primary_meta_down()</code>으로 주 단축키가 아닌 Meta(Windows 키)만 가려 흘린다. Command+화살표는 아직 뜻을 정하지 않아 흘린다. 2026-11-28 전의 판은 <code>meta</code>만 보고 모든 키를 흘려 Command+A가 닿지 않았다 (시험 <code>keyboard_selection_tests.cpp</code>).</p></div></details>
+          <details class="faq"><summary>macOS에서 Command+A로 다 고를 수 있나?</summary><div class="faq-a"><p class="faq-short">된다. 가상 리스트의 key handler가 주 단축키를 맡은 Meta(Command)의 A를 받아 <code>select_all</code>을 낸다.</p><p>macOS host는 Command를 주 단축키와 <code>meta</code> 둘 다로 싣는다. key handler는 <code>key_pressed_event::non_primary_meta_down()</code>으로 주 단축키가 아닌 Meta(Windows 키)만 가려 흘린다. Command+화살표는 아직 뜻을 정하지 않아 흘린다. 2026-11-28 전의 판은 <code>meta</code>만 보고 모든 키를 흘려 Command+A가 닿지 않았다 (테스트 <code>keyboard_selection_tests.cpp</code>).</p></div></details>
         </div>
       </section>
 

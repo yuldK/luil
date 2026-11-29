@@ -6,8 +6,8 @@
  *  - 앱 쪽(logic thread): 위젯 예제처럼 목록을 들고 next_tick에 가장 이른 만료 시각을 답하고 tick에서 지운다.
  *    실행 취소의 두 메시지(toast_undo_intent, toast_request_intent)는 데스크톱 데모의 것이다.
  *  - 다 흐려진 토스트도 지우기 전까지 tree에 남아 몸이 누름을 흡수한다 (hit_opaque). 점선은 그 자리를 보이는 표시다.
- *  - duration이 있는 토스트의 동작 단추는 만료 시각이 지나면 눌러도 액션을 부르지 않는다 (toast_element.cpp:35-46).
- * 그림은 luil의 실제 렌더링이 아니라 같은 치수(높이 40, 폭 320, 단추 64×24, 논리 픽셀)로 그린 재현이다.
+ *  - duration이 있는 토스트의 동작 버튼은 만료 시각이 지나면 눌러도 액션을 부르지 않는다 (toast_element.cpp:35-46).
+ * 그림은 luil의 실제 렌더링이 아니라 같은 치수(높이 40, 폭 320, 버튼 64×24, 논리 픽셀)로 그린 재현이다.
  */
 (function () {
   "use strict";
@@ -43,12 +43,12 @@
     }
 
     // 창 재현: 뒤 화면, 그 위에 쌓음 층 (쌓음 자체는 누름을 흡수하지 않는다 — 토스트 한 장의 몸만 흡수한다)
-    const under = el("button", { type: "button", class: "dl-btn ts-under", tabindex: "-1", text: "뒤 화면 단추" });
+    const under = el("button", { type: "button", class: "dl-btn ts-under", tabindex: "-1", text: "뒤 화면 버튼" });
     const behind = el(
       "div",
       { class: "ts-behind" },
       el("div", { class: "bar", text: "편집기" }),
-      ["보고서 초안.md", "회의록 11월.md", "예산표.csv", "발표 자료.pptx", "그림 모음"].map((t) => el("div", { class: "row", text: t }))
+      ["보고서 초안.md", "회의록 11월.md", "예산표.csv", "발표 자료.pptx", "이미지 모음"].map((t) => el("div", { class: "row", text: t }))
     );
     const layer = el("div", { class: "ts-layer" });
     stage.append(behind, under, layer);
@@ -92,7 +92,7 @@
         el("span", { class: "t", style: { right: (toast.action ? T.ACTION_WIDTH + 16 : 10) + "px" } }, el("span", { text: toast.text }))
       );
       if (toast.action) {
-        // 동작 단추는 Tab 자리가 아니다 (set_tab_stop(false)) — 재현도 그렇다
+        // 동작 버튼은 Tab 자리가 아니다 (set_tab_stop(false)) — 재현도 그렇다
         const a = el("button", { type: "button", class: "a", tabindex: "-1", text: "실행 취소" });
         a.addEventListener("click", (e) => {
           e.stopPropagation();
@@ -132,7 +132,7 @@
         const r = rects[i];
         Object.assign(node.style, { left: r.x + "px", top: r.y + "px", width: r.width + "px", height: r.height + "px" });
         const opacity = T.opacityAt(toast, at, 1);
-        // 다 흐려지면 그리지 않는다(draw가 돌아간다). 그래도 몸과 단추는 tree에 남아 누름을 받는다 — 불투명도 0으로만 숨긴다
+        // 다 흐려지면 그리지 않는다(draw가 돌아간다). 그래도 몸과 버튼은 tree에 남아 누름을 받는다 — 불투명도 0으로만 숨긴다
         node.firstChild.style.opacity = String(opacity);
         node.classList.toggle("gone", opacity <= 0);
         node.classList.toggle("show-ghost", outlineCb.checked);
@@ -143,7 +143,7 @@
           nodes.delete(id);
         }
       }
-      // 뒤 화면 단추는 첫 장의 자리 밑에 둔다
+      // 뒤 화면 버튼은 첫 장의 자리 밑에 둔다
       const first = T.stackRects(cfg(), 1, { x: 0, y: 0, width: W, height: STAGE_H }, 1)[0];
       Object.assign(under.style, { left: Math.max(4, first.x + first.width - 150) + "px", top: first.y + 7 + "px" });
       schedule(at, list);
@@ -216,7 +216,7 @@
       frame();
       const ms = duration > 0 ? `${duration}ms` : "0ms";
       const extra = duration > 0 ? `흐려지기 시작 t = ${t(S.toasts[S.toasts.length - 1].shown_at + duration - T.FADE_MS)}` : "계속 남는다";
-      log(`${WORD[sev]} 토스트 올리기`, [`toast_request_intent { u8"${TEXT[sev]}", toast_severity::${sev}, ${ms} }`], `앱: 목록 끝에 ${id} (shown_at = t ${t(S.toasts[S.toasts.length - 1].shown_at)}). ${extra}${action && duration > 0 ? " · 동작 단추를 달았다 (데모가 피하는 조합)" : ""}${placeNote(id)}`);
+      log(`${WORD[sev]} 토스트 올리기`, [`toast_request_intent { u8"${TEXT[sev]}", toast_severity::${sev}, ${ms} }`], `앱: 목록 끝에 ${id} (shown_at = t ${t(S.toasts[S.toasts.length - 1].shown_at)}). ${extra}${action && duration > 0 ? " · 동작 버튼을 달았다 (데모가 피하는 조합)" : ""}${placeNote(id)}`);
     }
     function pushSticky() {
       const id = push("항목을 지웠습니다.", "info", 0, true);
@@ -228,14 +228,14 @@
       if (!toast) return;
       // 만료 시각(shown_at + duration)이 지난 누름은 액션을 부르지 않는다. 누름을 처리하는 순간의 시계로 견준다.
       if (toast.duration > 0 && now() >= toast.shown_at + toast.duration) {
-        log(input + " (보이지 않는 단추)", [], "만료 시각이 지난 누름이라 액션을 부르지 않는다 — 메시지가 없다. 몸은 지울 때까지 그 자리의 누름을 흡수한다");
+        log(input + " (보이지 않는 버튼)", [], "만료 시각이 지난 누름이라 액션을 부르지 않는다 — 메시지가 없다. 몸은 지울 때까지 그 자리의 누름을 흡수한다");
         return;
       }
       const fading = T.opacityAt(toast, now(), 1) < 1;
       S.toasts = S.toasts.filter((x) => x.id !== id);
       const added = push("되돌렸습니다.", "success", UNDO_DONE_MS, false);
       frame();
-      log(input, [`toast_undo_intent { u8"${id}" }`, 'toast_request_intent { u8"되돌렸습니다.", toast_severity::success }'], `한 누름이 메시지 둘을 낸다. 앱: ${id} 지움, ${added} 더함${fading ? ". 흐려지는 동안(만료 전)은 단추가 그대로 동작한다" : ""}`);
+      log(input, [`toast_undo_intent { u8"${id}" }`, 'toast_request_intent { u8"되돌렸습니다.", toast_severity::success }'], `한 누름이 메시지 둘을 낸다. 앱: ${id} 지움, ${added} 더함${fading ? ". 흐려지는 동안(만료 전)은 버튼이 그대로 동작한다" : ""}`);
     }
 
     function drawState(at, list) {
@@ -268,9 +268,9 @@
     q("press-action").addEventListener("click", () => {
       const target = built().find((x) => x.action);
       if (target) pressAction(target.id, "재현 도구로 맨 앞 동작을 눌렀다");
-      else log("맨 앞 동작 누르기", [], "동작 단추가 있는 토스트가 지어져 있지 않다");
+      else log("맨 앞 동작 누르기", [], "동작 버튼이 있는 토스트가 지어져 있지 않다");
     });
-    under.addEventListener("click", () => log("뒤 화면 단추", [], "토스트가 덮지 않은 자리라 뒤 화면이 받았다"));
+    under.addEventListener("click", () => log("뒤 화면 버튼", [], "토스트가 덮지 않은 자리라 뒤 화면이 받았다"));
     cornerSel.addEventListener("change", () => {
       draw();
       log(`corner = toast_corner::${cornerSel.value}`, [], cornerSel.value.startsWith("top") ? "위 모서리는 첫 장이 가장 위다" : "아래 모서리는 첫 장이 가장 아래(모서리 쪽)다");
@@ -316,7 +316,7 @@
       logBox.textContent = "";
       fit();
       frame();
-      log("처음 상태", [], "심각도 단추로 토스트를 올려 본다. 상태판의 '마지막으로 그린 때'가 흐려질 때만 움직이는 것을 본다. 앱의 지우기를 끄면 다 흐려진 토스트가 남아 뒤 화면 단추를 가린다.");
+      log("처음 상태", [], "심각도 버튼으로 토스트를 올려 본다. 상태판의 '마지막으로 그린 때'가 흐려질 때만 움직이는 것을 본다. 앱의 지우기를 끄면 다 흐려진 토스트가 남아 뒤 화면 버튼을 가린다.");
     }
 
     let seenWidth = -1;

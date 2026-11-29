@@ -2,7 +2,7 @@
  *
  * src/ui/ink.cpp: ink_width_at, fold_pressure, catmull_rom, ink_discs, add_bridge, ink_path(원·사다리꼴 목록),
  *   make_ink_stroke(점 거르기·압력 접기·경계), distance_to_segment, segment_distance, simplify_ink_points, ink_strokes_hit
- * src/text/srt.cpp: timestamp, trim_spacing, read_srt(파일 대신 글 하나), subtitle_at
+ * src/text/srt.cpp: timestamp, trim_spacing, read_srt(파일 대신 텍스트 하나), subtitle_at
  * 를 함수 단위로 옮겼다. 이름 옆 주석이 C++ 원본의 이름이다.
  *
  * float(32비트) 셈은 연산마다 Math.fround로 접는다. std::hypot(float, float)은 glibc처럼 double로 셈한 뒤 접는다.
@@ -259,7 +259,7 @@
     return value.slice(first, last + 1);
   }
 
-  // timestamp의 거절 까닭이다. 받으면 null이다 (실습이 보이는 글 — 판정은 timestamp와 같은 조건이다).
+  // timestamp의 거절 까닭이다. 받으면 null이다 (실습이 보이는 텍스트 — 판정은 timestamp와 같은 조건이다).
   function timestampProblem(value) {
     if (value.length !== 12) return "12글자가 아니다";
     if (value[2] !== ":" || value[5] !== ":" || value[8] !== ",") return "구분 문자가 HH:MM:SS,mmm 자리에 없다";
@@ -284,7 +284,7 @@
     return ((n(0, 2) * 60 + n(3, 2)) * 60 + n(6, 2)) * 1000 + n(9, 3);
   }
 
-  // read_srt — 파일 내용 대신 글 하나를 받는다 (줄은 \n으로 나누고, 첫 줄의 BOM과 줄 끝의 \r 하나를 지운다).
+  // read_srt — 파일 내용 대신 텍스트 하나를 받는다 (줄은 \n으로 나누고, 첫 줄의 BOM과 줄 끝의 \r 하나를 지운다).
   //   돌려주는 것: { cues: [subtitle_cue], blocks: [{ line, start, end, text, kept, problem }] }
   //   blocks는 실습이 까닭을 보이려고 모은 것이고 cues가 원본의 반환값이다.
   function readSrt(text) {
@@ -321,7 +321,7 @@
       if (start === null) problem = "시작 시각: " + timestampProblem(left);
       else if (end === null) problem = "끝 시각: " + timestampProblem(right);
       else if (!(end > start)) problem = "끝이 시작보다 늦지 않다";
-      else if (body === "") problem = "글이 없다";
+      else if (body === "") problem = "텍스트가 없다";
       blocks.push({ line: lineNumber, start, end, text: body, kept, problem });
       if (kept) cues.push({ start_ms: start, end_ms: end, text: body });
     }

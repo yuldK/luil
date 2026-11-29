@@ -2,7 +2,7 @@
  *
  * src/text/line_break.cpp(UAX #14 규칙기)와 src/ui/line_fold.cpp·text_layout.cpp의 접기 고리를
  * 그대로 옮겼다. 분류 표는 linebreak-data.js(원본 헤더에서 생성)다. 모든 자리는 luil처럼 UTF-8
- * byte offset이다. 원본 C++과 무작위 글로 대조한 Node 이식본을 다시 대조해 만들었다.
+ * byte offset이다. 원본 C++과 무작위 텍스트로 대조한 Node 이식본을 다시 대조해 만들었다.
  * 글자소 경계만 브라우저의 Intl.Segmenter를 쓴다 (luil 내장 표는 Unicode 16, 브라우저는 판이 다를 수 있다).
  */
 (function () {
@@ -118,7 +118,7 @@
     return ["yes", "LB31"];
   }
 
-  // 모든 코드포인트 경계의 판정 (offset, 결과, 규칙). 글 끝은 늘 반드시 바꾸는 자리다.
+  // 모든 코드포인트 경계의 판정 (offset, 결과, 규칙). 텍스트 끝은 늘 반드시 바꾸는 자리다.
   function decisions(text, policy) {
     const out = [];
     if (!text.length) return out;

@@ -13,7 +13,7 @@
   const M = window.LuilTheme;
   const { el } = window.LU;
 
-  // 역할 표의 묶음이다. 식은 compose_palette(ui_theme.cpp:170-229)와 high_contrast_palette_for(:231-309)의 그 칸이다.
+  // 역할 표의 그룹이다. 식은 compose_palette(ui_theme.cpp:170-229)와 high_contrast_palette_for(:231-309)의 그 칸이다.
   const GROUPS = [
     { name: "바탕", rows: [
       ["window_background", "neutral.window_background", "colors.window_background"],
@@ -64,7 +64,7 @@
       ["danger_button_hover_background", "with_alpha(neutral.error_accent, tones.danger_button_hover)", "colors.highlight_background"],
       ["danger_button_pressed_background", "with_alpha(neutral.error_accent, tones.danger_button_pressed)", "colors.highlight_background"],
     ] },
-    { name: "일반 단추·그림자", rows: [
+    { name: "일반 버튼·그림자", rows: [
       ["button_hover_background", "neutral.button_hover_background", "colors.highlight_background"],
       ["button_hover_foreground", "neutral.button_hover_foreground", "colors.highlight_foreground"],
       ["button_pressed_background", "neutral.button_pressed_background", "colors.highlight_background"],
@@ -197,7 +197,7 @@
         verdict.append(el("p", null, "error_accent ", el("code", { text: M.hex(p.error_accent) }), " 밝기 " + lum(le) + " → error_foreground ", el("b", { text: word(p.error_foreground) })));
       }
 
-      // 견본 (재현): 표면 위의 단추·고른 행·선택·링크
+      // 견본 (재현): 표면 위의 버튼·고른 행·선택·링크
       sample.textContent = "";
       sample.style.background = css(p.surface_background);
       sample.style.color = css(p.primary_foreground);
@@ -205,15 +205,15 @@
       const chip = (text, bg, color, extra) => el("span", { class: "tl-chip" + (extra ? " " + extra : ""), style: { background: css(bg), color: css(color) }, text });
       sample.append(
         el("div", { class: "row" },
-          chip("기본 단추", p.accent, p.accent_foreground),
+          chip("기본 버튼", p.accent, p.accent_foreground),
           chip("옅은 강조", M.compositeOver(p.soft_button_background, p.surface_background), p.accent_emphasis_foreground),
           chip("위험", M.compositeOver(p.danger_button_background, p.surface_background), p.error_accent),
           el("span", { class: "tl-link", style: { color: css(p.accent) }, text: "링크" })),
         el("div", { class: "tl-rowsel", style: { background: css(M.compositeOver(p.row_selection_background, p.surface_background)), borderLeftColor: css(p.accent) } }, "고른 행 (왼쪽 표식은 accent)"),
         el("div", { class: "row" },
-          el("span", null, "본문 ", el("span", { style: { background: css(M.compositeOver(p.selection_background, p.surface_background)), color: css(p.selection_foreground) }, text: "고른 글" }), " 이어지는 글"),
-          el("span", { style: { color: css(p.secondary_foreground) }, text: "보조 글" }),
-          el("span", { style: { color: css(p.disabled_foreground) }, text: "꺼진 글" })));
+          el("span", null, "본문 ", el("span", { style: { background: css(M.compositeOver(p.selection_background, p.surface_background)), color: css(p.selection_foreground) }, text: "고른 텍스트" }), " 이어지는 텍스트"),
+          el("span", { style: { color: css(p.secondary_foreground) }, text: "보조 텍스트" }),
+          el("span", { style: { color: css(p.disabled_foreground) }, text: "꺼진 텍스트" })));
 
       // 역할 표
       const count = GROUPS.reduce((n, g) => n + g.rows.length, 0);

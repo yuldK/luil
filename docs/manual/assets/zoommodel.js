@@ -4,7 +4,7 @@
  *   - src/ui/zoom_view_element.cpp 16-274: valid_config, clamp_state(overlap·contain), fit_actions, zoom_about,
  *     rotate_about, rotate_point, rotated_bounds, pan_by, pan_blocked, judge_edge_swipe, double_tap_zoom, zoom_to_fit
  *   - src/ui/zoom_view_element.cpp 374-418: 키 (회전·+/−·0·화살표·Page)
- *   - src/ui/ui_interaction.cpp 1039-1052: 휠 (확대·이동의 갈래와 기준점), 580: 끌기 이동량
+ *   - src/ui/ui_interaction.cpp 1039-1052: 휠 (확대·이동의 갈래와 기준점), 580: 드래그 이동량
  * C++의 float 연산은 연산마다 Math.fround로, double 연산은 그대로 옮겼다. 메시지는 { type, ... } 값으로 돌려준다.
  * 설정의 factory는 있으면 참인 표시(zoom_by·pan_by·zoom_to·rotate_by)로 받는다.
  */
@@ -206,7 +206,7 @@
     return [{ type: "zoom_by", factor: f(1 / current.zoom), anchor: { x: 0, y: 0 } }];
   }
 
-  /* 보기에 초점이 있을 때의 키다. key: "left" | "right" | "up" | "down" | "page_up" | "page_down" | "home" | "zoom_in" | "zoom_out" | "0" | 그 밖.
+  /* 보기에 포커스가 있을 때의 키다. key: "left" | "right" | "up" | "down" | "page_up" | "page_down" | "home" | "zoom_in" | "zoom_out" | "0" | 그 밖.
    * bounds = 보기의 물리 크기 { width, height }, scale = 배율. 보기의 것이 아니면 null, 삼키기만 하면 []. */
   function keys(c, bounds, scale, event) {
     if (event.control || event.alt || event.meta) return null;
@@ -249,7 +249,7 @@
     return [{ type: "pan_by", delta: ev.horizontal || ev.shift ? { x: d, y: 0 } : { x: 0, y: d } }];
   }
 
-  // 마우스·펜으로 빈 곳을 끈 이동량이다 (물리 → 논리).
+  // 마우스·펜으로 빈 곳을 드래그한 이동량이다 (물리 → 논리).
   function dragDelta(previous, current, scale) {
     const s = fin(scale) && scale > 0 ? f(scale) : 1;
     return { x: f(f(current.x - previous.x) / s), y: f(f(current.y - previous.y) / s) };

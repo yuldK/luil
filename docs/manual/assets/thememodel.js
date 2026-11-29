@@ -104,7 +104,7 @@
   // ui_style::neutral_for: light면 light, 그 밖이면 dark (ui_style.cpp:6-9)
   const neutralFor = (style, theme) => (theme === "light" ? style.light : style.dark);
 
-  // compose_palette (ui_theme.cpp:170-229) — 칸 차례도 원본 그대로다
+  // compose_palette (ui_theme.cpp:170-229) — 칸 순서도 원본 그대로다
   function composePalette(neutral, accent, tones) {
     return {
       window_background: neutral.window_background,

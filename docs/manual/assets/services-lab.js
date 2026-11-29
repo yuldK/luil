@@ -3,7 +3,7 @@
  * Content-Type 한 줄, 몸 바이트, 요청의 parse 설정(assume_kind·html_as_text)을 받아 decode_http_body가 고르는
  * 갈래와 그 출처, 그리고 슬롯을 채우는 길을 보인다.
  * 판정은 전부 assets/httpbodymodel.js(원본 C++을 컴파일한 대조기와 견준 이식)가 한다. 이 파일은 입력과 그림만 맡는다.
- * JSON 파싱·그림 디코딩·charset 갈고리의 결과는 옮기지 않았으므로 "무엇을 부르는가"까지만 적는다.
+ * JSON 파싱·이미지 디코딩·charset 갈고리의 결과는 옮기지 않았으므로 "무엇을 부르는가"까지만 적는다.
  */
 (function () {
   "use strict";
@@ -13,7 +13,7 @@
   const MIB = 1024 * 1024;
   const decoder = new TextDecoder("utf-8");
 
-  // Content-Type 보기. 빈 글은 "헤더 없음"이다 (find_header가 빈 값을 돌려준다).
+  // Content-Type 보기. 빈 문자열은 "헤더 없음"이다 (find_header가 빈 값을 돌려준다).
   const CT_PRESETS = [
     "application/json; charset=utf-8",
     "application/problem+json",
@@ -32,16 +32,16 @@
   const repeat = (byte, n) => new Array(n).fill(byte);
   const BODY_PRESETS = [
     { id: "empty", label: "빈 몸 (204·HEAD처럼 0 바이트)", bytes: [] },
-    { id: "json", label: 'JSON 글 {"a":1}', bytes: B.bytesOf('{"a":1}') },
-    { id: "korean", label: "UTF-8 글 \"안녕하세요\"", bytes: B.bytesOf("안녕하세요") },
+    { id: "json", label: 'JSON 텍스트 {"a":1}', bytes: B.bytesOf('{"a":1}') },
+    { id: "korean", label: "UTF-8 텍스트 \"안녕하세요\"", bytes: B.bytesOf("안녕하세요") },
     { id: "broken", label: "깨진 UTF-8 (ab FF cd C3 28)", bytes: hexBytes("61 62 FF 63 64 C3 28") },
-    { id: "bom", label: "BOM이 붙은 글 (EF BB BF + hi)", bytes: hexBytes("EF BB BF 68 69") },
+    { id: "bom", label: "BOM이 붙은 텍스트 (EF BB BF + hi)", bytes: hexBytes("EF BB BF 68 69") },
     { id: "euckr", label: "EUC-KR로 쓴 \"한글\" (C7 D1 B1 DB)", bytes: hexBytes("C7 D1 B1 DB") },
     { id: "png", label: "PNG 서명", bytes: hexBytes("89 50 4E 47 0D 0A 1A 0A 00 00 00 0D 49 48 44 52") },
     { id: "jpeg", label: "JPEG 서명", bytes: hexBytes("FF D8 FF E0 00 10 4A 46 49 46") },
     { id: "gif", label: "GIF89a 서명", bytes: B.bytesOf("GIF89a").concat([1, 0, 1, 0]) },
     { id: "webp", label: "WEBP (RIFF····WEBP)", bytes: B.bytesOf("RIFF").concat([0x24, 0, 0, 0]).concat(B.bytesOf("WEBPVP8 ")) },
-    { id: "wav", label: "WAV (RIFF····WAVE) — 그림이 아니다", bytes: B.bytesOf("RIFF").concat([0x24, 0, 0, 0]).concat(B.bytesOf("WAVEfmt ")) },
+    { id: "wav", label: "WAV (RIFF····WAVE) — 이미지가 아니다", bytes: B.bytesOf("RIFF").concat([0x24, 0, 0, 0]).concat(B.bytesOf("WAVEfmt ")) },
     { id: "ico", label: "ICO (00 00 01 00) — 맡지 않는다", bytes: hexBytes("00 00 01 00 01 00 10 10") },
     { id: "deep", label: "260겹 [[[…]]] JSON", bytes: repeat(0x5b, 260).concat(repeat(0x5d, 260)) },
   ];
@@ -175,7 +175,7 @@
         ...mtRow("charset", charset ? code(charset) : el("span", { text: "(빈 값)" }))
       );
 
-      // 갈래를 정하는 차례 (decode_http_body → decide_kind)
+      // 갈래를 정하는 순서 (decode_http_body → decide_kind)
       stepsBox.textContent = "";
       const empty = bytes.length === 0;
       stepsBox.append(stepRow(empty ? "hit" : "pass", "몸이 비었나", empty ? el("span", null, "비었다 → ", code("empty"), " · ", code("absent"), ". Content-Type은 보지 않는다.") : el("span", { text: sizeText(bytes.length) + "가 있다." })));
@@ -189,7 +189,7 @@
       if (!sniffReached) sniffBody = el("span", { text: "앞에서 정해졌다." });
       else if (reason) {
         const s = B.sniffBodyKindExplained(bytes);
-        sniffBody = el("span", null, reason + " — 앞 바이트를 본다. ", s.signature ? el("span", null, s.signature + " 서명 → ", code("image")) : el("span", null, "그림 서명(png·jpeg·gif·bmp·webp)이 없다 → ", code("bytes")), " · ", code("sniffed"), ".");
+        sniffBody = el("span", null, reason + " — 앞 바이트를 본다. ", s.signature ? el("span", null, s.signature + " 서명 → ", code("image")) : el("span", null, "이미지 서명(png·jpeg·gif·bmp·webp)이 없다 → ", code("bytes")), " · ", code("sniffed"), ".");
       } else sniffBody = el("span", { text: "Content-Type이 형식을 말했다. 바이트를 보지 않는다." });
       stepsBox.append(stepRow(!sniffReached ? "skip" : reason ? "hit" : "pass", "냄새 맡기", sniffBody));
       const declared = sniffReached && !reason;
@@ -234,12 +234,12 @@
           work = el("span", { text: "charset " + charsetName + " → UTF-8로 읽는다. BOM을 넘기고, 올바른 UTF-8이라 그대로 담는다." });
           break;
         case "utf8-replaced":
-          work = el("span", { text: "charset " + charsetName + " → UTF-8로 읽는다. 잘못된 바이트 " + d.replaced + "개를 U+FFFD로 바꿔 담는다. 글은 쓸 수 있고, 원문과 다르다는 사실이 parse_error에 남는다." });
+          work = el("span", { text: "charset " + charsetName + " → UTF-8로 읽는다. 잘못된 바이트 " + d.replaced + "개를 U+FFFD로 바꿔 담는다. 텍스트는 쓸 수 있고, 원문과 다르다는 사실이 parse_error에 남는다." });
           cls = "err";
           break;
         case "transcode": {
           const bare = B.decodeHttpBody(bytes, media, Object.assign({}, options, { transcoder: false }));
-          work = el("span", null, "charset이 UTF-8 갈래가 아니다 (" + charsetName + ") → ", code("transcode"), " 갈고리가 옮긴다 (기본 ", code("codepage_text_transcoder"), "). 결과는 플랫폼마다 다르다 — Windows는 옮기지 못한 바이트를 바꿔 넣고, Android·Apple은 실패면 빈 글과 이유를 준다. 변환은 이 재현에 없다. 갈고리가 비어 있으면: ", code(bare.parseError));
+          work = el("span", null, "charset이 UTF-8 갈래가 아니다 (" + charsetName + ") → ", code("transcode"), " 갈고리가 옮긴다 (기본 ", code("codepage_text_transcoder"), "). 결과는 플랫폼마다 다르다 — Windows는 옮기지 못한 바이트를 바꿔 넣고, Android·Apple은 실패면 빈 텍스트와 이유를 준다. 변환은 이 재현에 없다. 갈고리가 비어 있으면: ", code(bare.parseError));
           break;
         }
         case "html":
@@ -251,13 +251,13 @@
       slotsBox.append(slot("푸는 일", work, cls));
       if (d.text) {
         const shown = asText(d.text);
-        slotsBox.append(slot("text", el("pre", { text: shown.length > 240 ? shown.slice(0, 240) + "…" : shown || "(빈 글)" }), "on"));
+        slotsBox.append(slot("text", el("pre", { text: shown.length > 240 ? shown.slice(0, 240) + "…" : shown || "(빈 텍스트)" }), "on"));
       }
       if (d.parseError) slotsBox.append(slot("parse_error", code(d.parseError), "err"));
       let parsed;
       if (d.kind === "json") parsed = d.fill === "json-parse" ? "json 슬롯이 서면 참 (파싱 성패에 달렸다)" : "거짓 — json 슬롯이 비었다";
-      else if (d.kind === "image") parsed = "그림이 서면 참 (디코딩 성패에 달렸다)";
-      else if (d.kind === "text") parsed = d.text ? "참 — text 슬롯이 섰다" : "갈고리가 글을 돌려주면 참";
+      else if (d.kind === "image") parsed = "이미지가 서면 참 (디코딩 성패에 달렸다)";
+      else if (d.kind === "text") parsed = d.text ? "참 — text 슬롯이 섰다" : "갈고리가 텍스트를 돌려주면 참";
       else if (d.kind === "html") parsed = "거짓 — html은 html_as_text를 켜도 거짓이다";
       else parsed = "거짓";
       slotsBox.append(slot("parsed()", el("span", { text: parsed })));

@@ -1,4 +1,4 @@
-/* luil 설명서 — 배치 요소 실습
+/* luil 설명서 — 레이아웃 컨테이너 실습
  *
  * 세 실험판이다. 판정은 전부 assets/containermodel.js(원본 C++과 대조한 이식)를 부른다.
  *  - 격자 열 계산기: grid_element의 열 폭 (resolve_tracks + distribute_flexible), 맞춤 자리에서 답하는 원하는 폭

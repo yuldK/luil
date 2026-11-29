@@ -1,12 +1,12 @@
-/* luil 설명서 — 표(table_element)의 가로 판정을 브라우저로 옮긴 것이다.
+/* luil 설명서 — 테이블(table_element)의 가로 판정을 브라우저로 옮긴 것이다.
  *
  * 원본(커밋 563a855):
  *   - 순수 함수: src/ui/table_element.cpp 723-784 (table_column_spans … table_reveal_delta)
- *   - 배치 판정: src/ui/table_element.cpp 1014-1053, 1077 (두 막대·가로 창·scroll_x 다듬기·고정 열)
+ *   - 레이아웃 판정: src/ui/table_element.cpp 1014-1053, 1077 (두 스크롤바·가로 창·scroll_x 다듬기·고정 열)
  *   - 가로 휠 원천: src/ui/table_element.cpp 1068-1071 (범위 안으로 깎은 변화량)
  *   - ←·→ 한 걸음: src/ui/table_element.cpp 867-872
- *   - 경계 손잡이 끌기: src/ui/table_element.cpp 451-455
- *   - 막대 thumb·끌기·누름: src/ui/scrollbar_element.cpp 29-43, 95-112, 135-147
+ *   - 경계 핸들 드래그: src/ui/table_element.cpp 451-455
+ *   - 스크롤바 thumb·드래그·누름: src/ui/scrollbar_element.cpp 29-43, 95-112, 135-147
  * C++은 float로 셈하므로 연산마다 Math.fround로 float에 맞춘다. 원본을 컴파일한 대조기와 무작위 입력으로 견주었다.
  */
 (function () {
@@ -69,9 +69,9 @@
     return 0;
   }
 
-  /* table_element::arrange의 앞부분이다. 본문을 배치하기 전에 두 막대·가로 창·고정을 정한다.
+  /* table_element::arrange의 앞부분이다. 본문의 레이아웃 전에 두 스크롤바·가로 창·고정을 정한다.
    * t = { width, height, scale, columns, scrollX, frozen(설정 값), verticalBar('automatic'|'always'|'never'),
-   *       bodyContent(본문 내용 높이), hasHorizontalBar(가로 막대 객체가 있나), horizontalMode('automatic'|'always') } */
+   *       bodyContent(본문 내용 높이), hasHorizontalBar(가로 스크롤바 객체가 있나), horizontalMode('automatic'|'always') } */
   function arrange(t) {
     const width = f(t.width);
     const height = f(t.height);
@@ -112,7 +112,7 @@
     };
   }
 
-  // 가로 휠·터치 가로 쓸기·끌기 자동 스크롤이 부르는 원천: 범위 안으로 깎은 변화량. 끝이면 0을 그대로 낸다.
+  // 가로 휠·터치 가로 쓸기·드래그 자동 스크롤이 부르는 원천: 범위 안으로 깎은 변화량. 끝이면 0을 그대로 낸다.
   function wheelDelta(current, delta, content, viewport) {
     return f(clampScroll(f(f(current) + f(delta)), content, viewport) - f(current));
   }
@@ -124,7 +124,7 @@
     return delta === 0 ? null : delta;
   }
 
-  // 경계 손잡이 끌기. frozenTable은 고정 열의 손잡이에만 있다: { frozenColumns, viewportWidth, frozenWidth }. 0이면 메시지 없음(null).
+  // 경계 핸들 드래그. frozenTable은 고정 열의 핸들에만 있다: { frozenColumns, viewportWidth, frozenWidth }. 0이면 메시지 없음(null).
   function gripDelta(column, previousX, currentX, scale, frozenTable) {
     let delta = resizeDelta(column, f(f(f(currentX) - f(previousX)) / f(scale)));
     if (frozenTable && frozenTable.frozenColumns > 0)
@@ -132,7 +132,7 @@
     return delta === 0 ? null : delta;
   }
 
-  /* 막대 thumb (scrollbar_element::arrange). trackStart·trackLength는 물리 픽셀, 나머지는 논리 픽셀이다. */
+  /* 스크롤바 thumb (scrollbar_element::arrange). trackStart·trackLength는 물리 픽셀, 나머지는 논리 픽셀이다. */
   function thumb(trackStart, trackLength, scale, content, viewport, offset) {
     const s = scale > 0 ? f(scale) : 1;
     const top = f(trackStart);
@@ -151,7 +151,7 @@
     return f(bar.content - bar.viewport) > 0 && f(bar.track - bar.length) > 0;
   }
 
-  // 막대의 물리 픽셀 이동을 논리 변화량으로 바꾼다. **범위를 보지 않는다.**
+  // 스크롤바의 물리 픽셀 이동을 논리 변화량으로 바꾼다. **범위를 보지 않는다.**
   function barDeltaFor(bar, pixels) {
     if (draggable(bar) === false) return 0;
     const scrollable = f(f(bar.content - bar.viewport) * bar.scale);

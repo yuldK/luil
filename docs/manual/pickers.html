@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="claude:viewport-fit-sides" content="cover">
-<title>날짜·시간·색 고르기 · luil 설명서</title>
-<meta name="description" content="luil 설명서 — calendar_element·date_field_element·time_picker_element·color_picker_element·color_field_element로 날짜·시각·색 하나를 고르는 법: 값과 커서, popup 자리와 초점, 말일 접기, 시·분 칸, HSV와 16진 글.">
+<title>데이트·타임·컬러 피커 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — calendar_element·date_field_element·time_picker_element·color_picker_element·color_field_element로 날짜·시각·색 하나를 고르는 법: 값과 커서, popup 자리와 포커스, 말일 접기, 시·분 칸, HSV와 16진 텍스트.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
@@ -83,21 +83,21 @@
   <main class="doc-main">
     <header class="doc-head">
       <div class="crumbs" data-auto></div>
-      <h1>날짜·시간·색 고르기</h1>
-      <p class="summary">값 하나를 "고르는" 세 묶음이다. 날짜는 한 달을 6주×7일로 펴는 달력과 그것을 popup에 싣는 날짜 칸이다. 시각은 숫자 칸 둘과 오전·오후 단추, 색은 판·막대·견본·16진 칸을 한 본체에 담은 고르기다. 고른 값도, 달력의 커서도, popup이 떠 있는지도 모두 앱 상태다. 날짜와 색의 계산은 따로 순수 함수로 있다.</p>
+      <h1>데이트·타임·컬러 피커</h1>
+      <p class="summary">값 하나를 "고르는" 세 그룹이다. 날짜는 한 달을 6주×7일로 펴는 달력과 그것을 popup에 싣는 날짜 칸이다. 시각은 숫자 칸 둘과 오전·오후 버튼, 색은 판·슬라이더·견본·16진 칸을 한 본체에 담은 컬러 피커다. 고른 값도, 달력의 커서도, popup이 떠 있는지도 모두 앱 상태다. 날짜와 색의 계산은 따로 순수 함수로 있다.</p>
       <div class="head-cols">
         <dl class="meta">
           <div><dt>관련 소스</dt><dd><code>calendar_element.h</code>·<code>calendar_date.h</code>·<code>date_picker_popup.h</code>·<code>time_picker_element.h</code>·<code>color_picker_element.h</code>·<code>color_space.h</code>·<code>color_picker_popup.h</code>·<code>field_popup.h</code></dd></div>
           <div><dt>실습</dt><dd>42칸 달력과 HSV·16진 변환 — luil의 규칙 그대로</dd></div>
-          <div><dt>먼저 읽기</dt><dd><a class="xref" href="popups.html">드롭다운·콤보·팝업</a> · <a class="xref" href="values.html">슬라이더·숫자·별점·진행</a> · <a class="xref" href="input.html">입력과 초점</a></dd></div>
+          <div><dt>먼저 읽기</dt><dd><a class="xref" href="popups.html">드롭다운·콤보 박스·팝업</a> · <a class="xref" href="values.html">슬라이더·숫자·별점·진행</a> · <a class="xref" href="input.html">입력과 포커스</a></dd></div>
         </dl>
         <div class="goals">
           <h2><i class="ci" aria-hidden="true">&#xEB20;</i>이 문서를 읽으면</h2>
           <ol>
             <li>인라인 달력, 날짜 칸과 popup, 날짜 계산 함수 가운데 무엇을 쓸지 고른다.</li>
-            <li>고른 날·커서·초점 요청을 앱 상태로 다뤄 키와 단추가 맞게 움직이게 한다.</li>
-            <li>popup을 칸 아래에 붙이고, 열고 닫는 길과 초점 이동을 앱이 맡는다.</li>
-            <li>시·분 칸과 색 고르기의 메시지를 받아 저장할 값(24시간제 시각, <code>#RRGGBB</code>)으로 바꾼다.</li>
+            <li>고른 날·커서·포커스 요청을 앱 상태로 다뤄 키와 버튼이 맞게 움직이게 한다.</li>
+            <li>popup을 칸 아래에 붙이고, 열고 닫는 길과 포커스 이동을 앱이 맡는다.</li>
+            <li>시·분 칸과 컬러 피커의 메시지를 받아 저장할 값(24시간제 시각, <code>#RRGGBB</code>)으로 바꾼다.</li>
           </ol>
         </div>
       </div>
@@ -122,7 +122,7 @@
           <div class="panel">
             <h4><i class="ci" aria-hidden="true">&#xEAB0;</i><code>date_field_element</code></h4>
             <ul>
-              <li>고른 날을 보이는 닫힌 칸이다. 글을 받지 않는다.</li>
+              <li>고른 날을 보이는 닫힌 칸이다. 텍스트를 받지 않는다.</li>
               <li>누르면 <code>set_open</code>을 내고, 앱이 <code>make_date_picker_popup</code>으로 달력 popup을 싣는다.</li>
               <li>popup 안에 시각 칸은 없다.</li>
             </ul>
@@ -130,22 +130,22 @@
           <div class="panel">
             <h4><i class="ci" aria-hidden="true">&#xEA82;</i><code>time_picker_element</code></h4>
             <ul>
-              <li>시·분 숫자 칸 둘, 12시간제면 오전·오후 단추.</li>
-              <li>두 칸의 글은 앱의 편집 초안이다.</li>
+              <li>시·분 숫자 칸 둘, 12시간제면 오전·오후 버튼.</li>
+              <li>두 칸의 텍스트는 앱의 편집 초안이다.</li>
               <li>값은 앱이 <code>read_time_picker</code>로 읽는다.</li>
             </ul>
           </div>
           <div class="panel">
             <h4><i class="ci" aria-hidden="true">&#xEB5C;</i><code>color_picker_element</code></h4>
             <ul>
-              <li>채도·명도 판, 색상·알파 막대, 견본, 16진 칸을 한 본체에 담는다.</li>
+              <li>채도·명도 판, 색상·알파 슬라이더, 견본, 16진 칸을 한 본체에 담는다.</li>
               <li>값은 앱이 드는 HSV이고 모든 부분이 <code>change_to</code> 하나를 탄다.</li>
               <li>닫힌 칸은 <code>color_field_element</code>, popup은 <code>make_color_picker_popup</code>이다.</li>
             </ul>
           </div>
         </div>
         <div class="prose">
-          <p>날짜를 글로 쳐 넣는 칸은 없다. 날짜 칸은 읽기 전용이다. 시스템의 날짜 대화 상자나 색 대화 상자도 부르지 않는다. 테마의 강조색을 고르는 것은 따로 있는 <code>accent_picker_element</code>다 (<a class="xref" href="theming.html">테마와 스타일</a>).</p>
+          <p>날짜를 텍스트로 쳐 넣는 칸은 없다. 날짜 칸은 읽기 전용이다. 시스템의 날짜 다이얼로그나 색 다이얼로그도 부르지 않는다. 테마의 강조색을 고르는 것은 따로 있는 <code>accent_picker_element</code>다 (<a class="xref" href="theming.html">테마와 스타일</a>).</p>
         </div>
         <div class="table-wrap">
           <table class="t">
@@ -157,7 +157,7 @@
               <tr><td>날짜를 저장하고 읽기, 한 달 뒤 계산</td><td><code>format_iso_date</code> · <code>parse_iso_date</code> · <code>add_months_clamped</code></td><td><a class="xref" href="#build-date-store">날짜 저장</a></td></tr>
               <tr><td>시·분 (24시간제 / 12시간제)</td><td><code>time_picker_element</code></td><td><a class="xref" href="#build-time">시·분</a> · <a class="xref" href="#build-time-12h">12시간제</a></td></tr>
               <tr><td>날짜와 시각을 한 줄에</td><td>날짜 칸 곁에 <code>time_picker_element</code></td><td><a class="xref" href="#build-date-time">날짜와 시각</a></td></tr>
-              <tr><td>화면에 놓는 색 고르기 (알파, 견본, 16진 칸)</td><td><code>color_picker_element</code></td><td><a class="xref" href="#build-color">인라인 색 고르기</a></td></tr>
+              <tr><td>화면에 놓는 컬러 피커 (알파, 견본, 16진 칸)</td><td><code>color_picker_element</code></td><td><a class="xref" href="#build-color">인라인 컬러 피커</a></td></tr>
               <tr><td>칸을 눌러 색 popup</td><td><code>color_field_element</code> + <code>make_color_picker_popup</code></td><td><a class="xref" href="#build-color-field">색 칸과 popup</a></td></tr>
               <tr><td>색을 설정 파일에 저장하기</td><td><code>check_hex_color</code> · <code>format_hex_color</code></td><td><a class="xref" href="#build-color-store">색 저장</a></td></tr>
             </tbody>
@@ -168,7 +168,7 @@
       <section class="sec" id="concepts">
         <header class="sec-head">
           <h2>개념: 고른 값도, 보는 자리도 앱이 든다</h2>
-          <p class="lede">고르기 요소는 아무것도 기억하지 않는다. 고른 값, 달력이 보이는 달, popup이 떠 있는지까지 앱이 frame마다 싣고, 요소는 절대 메시지로 "이것으로 하라"를 돌려준다.</p>
+          <p class="lede">피커 요소는 아무것도 기억하지 않는다. 고른 값, 달력이 보이는 달, popup이 떠 있는지까지 앱이 frame마다 싣고, 요소는 절대 메시지로 "이것으로 하라"를 돌려준다.</p>
         </header>
         <div class="table-wrap">
           <table class="t">
@@ -178,13 +178,13 @@
               <tr><td>커서 = 보이는 달</td><td>앱. 틀린 날(<code>ok()</code>가 아님)이면 요소가 시작 커서로, 범위 밖이면 범위로 접어 그린다</td><td><code>calendar_config::cursor</code></td></tr>
               <tr><td>오늘</td><td>앱. 라이브러리는 시계를 읽지 않는다</td><td><code>calendar_config::today</code></td></tr>
               <tr><td>주 첫 요일</td><td>앱. 기본은 일요일이고 OS를 읽지 않는다</td><td><code>first_day</code> (OS 값은 <code>user_first_weekday()</code>)</td></tr>
-              <tr><td>키보드 초점의 날</td><td>앱. <code>move_to</code>를 받아 초점 요청으로 옮긴다</td><td><code>ui_frame::focus</code></td></tr>
+              <tr><td>키보드 포커스의 날</td><td>앱. <code>move_to</code>를 받아 포커스 요청으로 옮긴다</td><td><code>ui_frame::focus</code></td></tr>
               <tr><td>popup이 떠 있는가</td><td>앱. popup은 frame에 실린 동안만 있다</td><td><code>open</code> · <code>ui_frame::popups</code></td></tr>
-              <tr><td>시·분 칸의 글·caret·조합</td><td>앱의 편집 초안 둘</td><td><code>time_picker_config::hour</code> · <code>minute</code></td></tr>
+              <tr><td>시·분 칸의 텍스트·caret·조합</td><td>앱의 편집 초안 둘</td><td><code>time_picker_config::hour</code> · <code>minute</code></td></tr>
               <tr><td>오전·오후</td><td>앱</td><td><code>time_picker_config::pm</code></td></tr>
               <tr><td>색</td><td>앱. 고르는 동안은 HSV 실수 넷으로 든다. 그리기는 범위로 자른 값을 쓴다</td><td><code>color_picker_config::value</code></td></tr>
               <tr><td>16진 칸의 초안과 오류</td><td>앱 (<code>check_hex_color</code>로 판단)</td><td><code>color_picker_hex</code></td></tr>
-              <tr><td>끄는 동안의 상태</td><td>아무도 들지 않는다. 판·막대의 끌기는 지금 값을 읽지 않는다</td><td>—</td></tr>
+              <tr><td>드래그하는 동안의 상태</td><td>아무도 들지 않는다. 판·슬라이더의 드래그는 지금 값을 읽지 않는다</td><td>—</td></tr>
             </tbody>
           </table>
         </div>
@@ -192,31 +192,31 @@
         <h3>날짜: 고른 날과 커서는 따로다</h3>
         <div class="prose">
           <ul>
-            <li><strong>보이는 달은 커서의 달이다.</strong> 이전·다음 단추도 커서를 옮긴다.</li>
+            <li><strong>보이는 달은 커서의 달이다.</strong> 이전·다음 버튼도 커서를 옮긴다.</li>
             <li><code>move_to(날)</code>은 커서 키와 "커서가 아닌 날의 클릭"이 낸다. 목표는 build 때의 커서에서 센 절대 값이고, 커서와 같으면 아무것도 내지 않는다.</li>
-            <li><code>select(날)</code>은 날 칸의 클릭·탭, 고를 수 있는 초점 날의 Enter·Space, 보조 기술의 Select가 낸다. 커서가 아닌 날의 클릭은 <code>move_to(날)</code> 다음 <code>select(날)</code>이다.</li>
-            <li><code>turn_month(날)</code>은 이전·다음 단추만 낸다. 비면 <code>move_to</code>를 쓴다. 앱이 초점 요청을 싣지 않아야 초점이 단추에 남는다.</li>
+            <li><code>select(날)</code>은 날 칸의 클릭·탭, 고를 수 있는 포커스 날의 Enter·Space, 보조 기술의 Select가 낸다. 커서가 아닌 날의 클릭은 <code>move_to(날)</code> 다음 <code>select(날)</code>이다.</li>
+            <li><code>turn_month(날)</code>은 이전·다음 버튼만 낸다. 비면 <code>move_to</code>를 쓴다. 앱이 포커스 요청을 싣지 않아야 포커스가 버튼에 남는다.</li>
             <li><code>available</code>이 거짓인 날에도 커서는 선다. 고르지만 못한다. 그 날의 이름에 ", 고를 수 없음"이 붙는다.</li>
           </ul>
         </div>
 
-        <h3>popup: 여는 것도, 자리도, 초점도 앱이 싣는다</h3>
+        <h3>popup: 여는 것도, 자리도, 포커스도 앱이 싣는다</h3>
         <div class="loop" role="list">
           <div role="listitem"><span class="who">사용자</span><span>날짜 칸을 누르거나 Alt+↓·F4·↓를 누른다.</span></div>
           <div role="listitem"><span class="who">input thread</span><span>칸이 <code>set_open(true)</code>를 낸다. 클릭은 build 때 상태의 반대를 담는다.</span></div>
-          <div role="listitem"><span class="who">logic thread</span><span>앱이 <code>open</code>을 켜고, 커서를 <code>calendar_start_cursor</code>로 두고, popup 표면의 커서 날로 초점 요청을 싣는다.</span></div>
-          <div role="listitem"><span class="who">logic thread</span><span>frame을 지을 때 칸을 배치한 <strong>뒤에</strong> <code>make_date_picker_popup</code>을 popup 목록에 싣는다. 자리는 <code>place_field_popup</code>이 칸 아래로 정한다.</span></div>
-          <div role="listitem"><span class="who">UI thread</span><span>popup 표면을 띄우고, 초점 요청을 따라 날에 초점을 둔다. popup은 활성화를 받지 않는다.</span></div>
+          <div role="listitem"><span class="who">logic thread</span><span>앱이 <code>open</code>을 켜고, 커서를 <code>calendar_start_cursor</code>로 두고, popup 표면의 커서 날로 포커스 요청을 싣는다.</span></div>
+          <div role="listitem"><span class="who">logic thread</span><span>frame을 지을 때 칸의 레이아웃이 끝난 <strong>뒤에</strong> <code>make_date_picker_popup</code>을 popup 목록에 싣는다. 자리는 <code>place_field_popup</code>이 칸 아래로 정한다.</span></div>
+          <div role="listitem"><span class="who">UI thread</span><span>popup 표면을 띄우고, 포커스 요청을 따라 날에 포커스를 둔다. popup은 활성화를 받지 않는다.</span></div>
           <div role="listitem"><span class="who">UI thread</span><span>바깥 누름·휠·Esc·창 이동 같은 계기를 감지하면 <code>dismiss(계기)</code> 메시지만 낸다. popup을 빼는 것은 앱이다.</span></div>
         </div>
         <div class="prose">
           <ul>
             <li>popup의 크기는 본체의 <code>size_for</code>에 여백 8(논리 px)을 양쪽으로 더한 값이다. 바탕 판이 여백의 누름을 흡수한다.</li>
             <li><code>place_field_popup</code>은 가로를 <code>alignment</code>(기본은 칸 왼쪽)에 맞춘 뒤 <code>limit</code> 안으로 민다. 세로는 칸 아래 + 간격(기본 2 논리 px × 배율)이다. 아래가 넘치고 위가 들어가면 위로 뒤집고, 둘 다 안 되면 아래에 둔다. 결과는 popup의 <code>x</code>·<code>y</code>에 그대로 넣는 논리 px다.</li>
-            <li><code>field</code>는 칸의 <code>bounds()</code>(물리 px), <code>limit</code>은 앵커 표면의 client 사각형(물리 px)이다. 그래서 popup은 칸 element를 배치한 뒤 같은 frame에서 짓는다.</li>
-            <li>열 때 옮길 초점은 날짜면 <code>calendar_element::day_id(owner, 커서)</code>, 색이면 <code>color_picker_element::plane_id(owner)</code>다. 다른 표면으로 옮긴 초점은 칸의 "떠남"이 아니어서 칸이 스스로 닫히지 않는다.</li>
-            <li>Esc로 닫을 때만 칸으로 돌아오는 초점 요청을 한 번 더 싣는다. 날짜는 날을 골라 닫을 때도 그렇다. popup이 사라지면 그 안의 초점은 지워질 뿐이다.</li>
-            <li>날짜 popup은 글 칸이 없어 모든 계기에 닫는다. 16진 칸을 실은 색 popup은 글을 치는 popup이라 창 이동·활성 전환(<code>surface_moved</code>·<code>activation_changed</code>)에 빈 액션을 줘 남긴다. 빈 액션은 "이 계기에는 닫지 않는다"는 뜻이다.</li>
+            <li><code>field</code>는 칸의 <code>bounds()</code>(물리 px), <code>limit</code>은 앵커 표면의 client 사각형(물리 px)이다. 그래서 popup은 칸 element의 레이아웃이 끝난 뒤 같은 frame에서 짓는다.</li>
+            <li>열 때 옮길 포커스는 날짜면 <code>calendar_element::day_id(owner, 커서)</code>, 색이면 <code>color_picker_element::plane_id(owner)</code>다. 다른 표면으로 옮긴 포커스는 칸의 "떠남"이 아니어서 칸이 스스로 닫히지 않는다.</li>
+            <li>Esc로 닫을 때만 칸으로 돌아오는 포커스 요청을 한 번 더 싣는다. 날짜는 날을 골라 닫을 때도 그렇다. popup이 사라지면 그 안의 포커스는 지워질 뿐이다.</li>
+            <li>날짜 popup은 텍스트 칸이 없어 모든 계기에 닫는다. 16진 칸을 실은 색 popup은 텍스트를 치는 popup이라 창 이동·활성 전환(<code>surface_moved</code>·<code>activation_changed</code>)에 빈 액션을 줘 남긴다. 빈 액션은 "이 계기에는 닫지 않는다"는 뜻이다.</li>
           </ul>
         </div>
 
@@ -224,8 +224,8 @@
         <div class="prose">
           <ul>
             <li>두 칸은 <code>text_input_element</code>다. kind는 라이브러리의 것(<code>time_picker_hour</code>·<code>time_picker_minute</code>)이고 owner는 <code>owner/hour</code>·<code>owner/minute</code>다.</li>
-            <li>범위는 시 0..23(12시간제는 1..12), 분 0..59, 걸음 1이다. 스핀 단추는 늘 켜지지만 <code>hour_to</code>·<code>minute_to</code>가 있어야 선다.</li>
-            <li>스핀·↑↓가 지은 다음 글은 읽히면 두 자리로 고쳐 낸다. 타자는 여느 칸처럼 편집 메시지다 (<a class="xref" href="values.html#build-number">숫자 칸</a>).</li>
+            <li>범위는 시 0..23(12시간제는 1..12), 분 0..59, 걸음 1이다. 스핀 버튼은 늘 켜지지만 <code>hour_to</code>·<code>minute_to</code>가 있어야 선다.</li>
+            <li>스핀·↑↓가 지은 다음 텍스트는 읽히면 두 자리로 고쳐 낸다. 타자는 여느 칸처럼 편집 메시지다 (<a class="xref" href="values.html#build-number">숫자 칸</a>).</li>
             <li>값은 앱이 <code>read_time_picker(시, 분, twelve_hour, pm)</code>로 읽는다. 12 AM은 0시, 12 PM은 12시다.</li>
             <li>걸음은 범위로 접기만 한다. 23시 다음이 0시로 돌지 않고, 분이 시로 넘어가지 않는다.</li>
           </ul>
@@ -235,13 +235,13 @@
         <div class="prose">
           <ul>
             <li>고르는 동안의 색은 <code>hsv_color</code>(실수 넷)다. 8비트 색은 내보낼 때만 <code>color_from_hsv</code>로 짓는다. 왕복을 약속하는 것은 "8비트 → HSV → 8비트"뿐이다.</li>
-            <li>판·막대는 자기 채널만 바꾸고 나머지는 그 frame의 <code>value</code>에서 옮긴다. 모든 부분이 <code>change_to(hsv_color)</code> 하나를 탄다.</li>
+            <li>판·슬라이더는 자기 채널만 바꾸고 나머지는 그 frame의 <code>value</code>에서 옮긴다. 모든 부분이 <code>change_to(hsv_color)</code> 하나를 탄다.</li>
             <li>견본과 16진 확정은 <code>hsv_from_color(색, 지금 값)</code>이다. 회색이면 색상을, 검정이면 색상과 채도를 지금 값에서 지킨다.</li>
-            <li>16진 칸은 앱 kind의 <code>text_input_element</code>다. 정책의 <code>text_target_of</code>에 등록하고 <code>apply_text_edit</code>에 <code>hex_color_filter()</code>를 준다. 확정(<code>commit</code>)은 Enter, 같은 표면 안에서 칸을 떠날 때, 휴대폰 키보드의 확정 단추에 나간다.</li>
+            <li>16진 칸은 앱 kind의 <code>text_input_element</code>다. 정책의 <code>text_target_of</code>에 등록하고 <code>apply_text_edit</code>에 <code>hex_color_filter()</code>를 준다. 확정(<code>commit</code>)은 Enter, 같은 표면 안에서 칸을 떠날 때, 휴대폰 키보드의 확정 버튼에 나간다.</li>
             <li>앱은 <code>change_to</code>를 받으면 16진 초안을 <code>format_hex_color</code>로 다시 쓴다.</li>
           </ul>
         </div>
-        <div class="callout think"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">보조 기술의 명령도 같은 메시지를 탄다</span>Windows UIA의 Select·Invoke·Toggle은 마우스 클릭과 같은 차례를 지키려고 input thread로 보내 정책의 <code>on_click</code> 훅 뒤에 낸다. 날의 Select는 날 칸의 클릭과 같다 — 커서가 아닌 날이면 <code>move_to</code> 다음 <code>select</code>다. 값 정하기·펼치기·접기(SetValue·Expand·Collapse)는 창 메시지로 미뤄 낸다.</div></div>
+        <div class="callout think"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">보조 기술의 명령도 같은 메시지를 탄다</span>Windows UIA의 Select·Invoke·Toggle은 마우스 클릭과 같은 순서를 지키려고 input thread로 보내 정책의 <code>on_click</code> 훅 뒤에 낸다. 날의 Select는 날 칸의 클릭과 같다 — 커서가 아닌 날이면 <code>move_to</code> 다음 <code>select</code>다. 값 정하기·펼치기·접기(SetValue·Expand·Collapse)는 창 메시지로 미뤄 낸다.</div></div>
       </section>
 
       <section class="sec" id="lab" data-toc="실습: 42칸 달력과 색 변환">
@@ -289,7 +289,7 @@
               <div class="pk-log" data-pk="log" aria-live="polite" aria-label="메시지 기록"></div>
             </div>
           </div>
-          <div class="lw-foot">판정은 전부 원본을 옮긴 함수다 — 날짜는 <code>calendar_month_grid</code>·<code>add_months_clamped</code>·<code>clamp_date</code>·<code>calendar_contains</code>·<code>calendar_start_cursor</code>·<code>calendar_moved</code>·<code>format_iso_date</code>·<code>parse_iso_date</code>(<code>calendar_date.cpp</code>)와 이전·다음 단추의 목표와 비활성 조건, 격자의 키 처리기(<code>calendar_element.cpp</code>), 색은 <code>clamp_hsv</code>·<code>color_from_hsv</code>·<code>hsv_from_color</code>·<code>check_hex_color</code>·<code>format_hex_color</code>·<code>hex_color_filter</code>(<code>color_space.cpp</code>)다. 원본 소스를 그대로 링크한 대조기(단추 조건은 원본 줄을 잘라 넣었다)에 무작위 입력과 끝 값 4만 7천여 건 — 말일, 윤년, 1년·9999년, 뒤집힌 범위, 0.5 경계의 채널 — 을 넣어 결과가 같음을 확인했다. JS <code>Date</code>는 날짜 셈에 쓰지 않는다. 오늘만 앱이 브라우저 시계에서 읽는다. 키 처리기는 원본을 읽어 옮겼고 대조기에는 넣지 않았다. 그림은 luil의 실제 렌더링이 아니다.</div>
+          <div class="lw-foot">판정은 전부 원본을 옮긴 함수다 — 날짜는 <code>calendar_month_grid</code>·<code>add_months_clamped</code>·<code>clamp_date</code>·<code>calendar_contains</code>·<code>calendar_start_cursor</code>·<code>calendar_moved</code>·<code>format_iso_date</code>·<code>parse_iso_date</code>(<code>calendar_date.cpp</code>)와 이전·다음 버튼의 목표와 비활성 조건, 격자의 키 처리기(<code>calendar_element.cpp</code>), 색은 <code>clamp_hsv</code>·<code>color_from_hsv</code>·<code>hsv_from_color</code>·<code>check_hex_color</code>·<code>format_hex_color</code>·<code>hex_color_filter</code>(<code>color_space.cpp</code>)다. 원본 소스를 그대로 링크한 대조기(버튼 조건은 원본 줄을 잘라 넣었다)에 무작위 입력과 끝 값 4만 7천여 건 — 말일, 윤년, 1년·9999년, 뒤집힌 범위, 0.5 경계의 채널 — 을 넣어 결과가 같음을 확인했다. JS <code>Date</code>는 날짜 셈에 쓰지 않는다. 오늘만 앱이 브라우저 시계에서 읽는다. 키 처리기는 원본을 읽어 옮겼고 대조기에는 넣지 않았다. 그림은 luil의 실제 렌더링이 아니다.</div>
         </div>
       </section>
 
@@ -365,7 +365,7 @@
             <li data-lines="619" data-title="메시지 셋">앞 조각의 도우미가 owner와 메시지 셋을 채운다. owner가 어느 달력인지 가른다.</li>
             <li data-lines="620-625" data-title="앱 상태 싣기">고른 날, 커서, 오늘, 범위, 고를 수 있는 날, 주 첫 요일. 모두 앱의 값이다.</li>
             <li data-lines="626-627" data-title="크기">자리는 <code>size_for</code>로 잡는다. 기본 칸 32면 224 × 248(논리 px)이다.</li>
-            <li data-lines="629-631" data-title="상태 줄">고른 날과 커서를 ISO 글로 보인다. 화면 글로 쓴 것은 데모의 선택이다.</li>
+            <li data-lines="629-631" data-title="상태 줄">고른 날과 커서를 ISO 텍스트로 보인다. 화면 텍스트로 쓴 것은 데모의 선택이다.</li>
           </ol>
         </div>
         <div class="walk side">
@@ -417,9 +417,9 @@
         }
 </script></div>
           <ol class="walk-steps-src">
-            <li data-lines="359-375" data-title="커서">커서를 옮기고 그 날로 초점 요청을 싣는다. 인라인 달력은 주 창에 있어 표면 id가 빈 글이다.</li>
-            <li data-lines="376-384" data-title="단추">커서만 옮긴다. 초점 요청이 없어서 초점이 단추에 남고, 같은 단추를 거듭 누를 수 있다.</li>
-            <li data-lines="385-403" data-title="고르기">popup 안의 달력이면 값을 바꾸고 닫고 칸으로 초점을 돌린다. 인라인이면 값만 바꾼다. 커서는 클릭의 <code>move_to</code>가 이미 옮겼다.</li>
+            <li data-lines="359-375" data-title="커서">커서를 옮기고 그 날로 포커스 요청을 싣는다. 인라인 달력은 주 창에 있어 표면 id가 빈 텍스트다.</li>
+            <li data-lines="376-384" data-title="버튼">커서만 옮긴다. 포커스 요청이 없어서 포커스가 버튼에 남고, 같은 버튼을 거듭 누를 수 있다.</li>
+            <li data-lines="385-403" data-title="고르기">popup 안의 달력이면 값을 바꾸고 닫고 칸으로 포커스를 돌린다. 인라인이면 값만 바꾼다. 커서는 클릭의 <code>move_to</code>가 이미 옮겼다.</li>
           </ol>
         </div>
         <div class="prose">
@@ -430,7 +430,7 @@
       <section class="sec" id="build-date-field">
         <header class="sec-head">
           <h2>만들기: 날짜 칸과 달력 popup</h2>
-          <p class="lede">칸은 <code>set_open</code>만 낸다. 앱이 popup을 열고, 칸 아래 자리를 계산해 싣고, 초점을 옮기고, 닫는다.</p>
+          <p class="lede">칸은 <code>set_open</code>만 낸다. 앱이 popup을 열고, 칸 아래 자리를 계산해 싣고, 포커스를 옮기고, 닫는다.</p>
         </header>
         <div class="code" data-lang="cpp" data-src="examples/demo/popups_page.h:108-138" data-path="examples/demo/popups_page.h" data-start="108"><script type="text/plain">
     // 날짜 칸의 popup을 이 상태로 하라는 절대 메시지다 (`date_field_config::set_open`). 열면 커서를 시작 커서로 두고 초점을 옮긴다.
@@ -491,7 +491,7 @@
           <ol class="walk-steps-src">
             <li data-lines="586-591" data-title="칸 설정">고른 날, 열림 상태(앱의 값), <code>set_open</code>, 접근 이름을 싣는다.</li>
             <li data-lines="592-594" data-title="포인터를 남긴다">같은 frame의 popup 자리 계산에 쓰려고 칸의 포인터를 받아 둔다. 칸 높이는 <code>dropdown_height</code>(28)다.</li>
-            <li data-lines="596-602" data-title="앱의 것">상태 줄과 "날짜 비우기" 단추는 앱이 짓는다.</li>
+            <li data-lines="596-602" data-title="앱의 것">상태 줄과 "날짜 비우기" 버튼은 앱이 짓는다.</li>
           </ol>
         </div>
         <div class="walk side">
@@ -515,9 +515,9 @@
         }
 </script></div>
           <ol class="walk-steps-src">
-            <li data-lines="759-765" data-title="popup 안의 달력">열려 있고 칸을 배치했을 때만 짓는다. 같은 도우미로 메시지를 채우고 값·커서·오늘·주 첫 요일을 싣는다.</li>
+            <li data-lines="759-765" data-title="popup 안의 달력">열려 있고 칸의 레이아웃이 끝났을 때만 짓는다. 같은 도우미로 메시지를 채우고 값·커서·오늘·주 첫 요일을 싣는다.</li>
             <li data-lines="767-770" data-title="자리">popup id, 배율, 그리고 칸의 <code>bounds()</code>와 표면 사각형을 <code>below</code>에 준다.</li>
-            <li data-lines="771-772" data-title="닫힘 계기">글 칸이 없어 모든 계기에 닫는다.</li>
+            <li data-lines="771-772" data-title="닫힘 계기">텍스트 칸이 없어 모든 계기에 닫는다.</li>
             <li data-lines="773-774" data-title="싣기">모서리 스타일을 주고 frame의 popup 목록에 넣는다.</li>
           </ol>
         </div>
@@ -578,8 +578,8 @@
         <div class="prose">
           <ul>
             <li>열 때 커서를 <code>calendar_start_cursor(값, 오늘, 범위)</code>로 둔다. 값 → 오늘 → 범위의 최소 순으로 처음 맞는 것을 범위로 접는다.</li>
-            <li>날을 고르면 값을 바꾸고 닫고 칸으로 초점을 돌린다 (<a class="xref" href="#build-calendar">앞 조각</a>의 고르기 갈래).</li>
-            <li>초점 요청은 번호(<code>id</code>)가 바뀔 때만 새 요청이다. popup 표면의 id를 <code>surface</code>로 준다. popup이 서는 frame을 기다렸다가 초점이 옮겨진다.</li>
+            <li>날을 고르면 값을 바꾸고 닫고 칸으로 포커스를 돌린다 (<a class="xref" href="#build-calendar">앞 조각</a>의 고르기 갈래).</li>
+            <li>포커스 요청은 번호(<code>id</code>)가 바뀔 때만 새 요청이다. popup 표면의 id를 <code>surface</code>로 준다. popup이 서는 frame을 기다렸다가 포커스가 옮겨진다.</li>
             <li>한 번에 popup 하나는 앱이 <code class="free">open_popup_</code> 하나로 지킨다. 닫기 메시지는 자기 popup이 떠 있을 때만 듣는다.</li>
           </ul>
         </div>
@@ -645,7 +645,7 @@
           <ul>
             <li><code>user_first_weekday()</code>는 부를 때마다 OS에 묻는다. frame마다 부르지 말고, 시작할 때와 앱이 앞으로 올 때 읽는다.</li>
             <li>Windows는 <code>GetLocaleInfoEx</code>(<code>LOCALE_IFIRSTDAYOFWEEK</code>), Android는 <code>java.util.Calendar</code>의 <code>getFirstDayOfWeek()</code>, macOS·iOS는 <code>NSCalendar</code>의 <code>firstWeekday</code>를 읽는다.</li>
-            <li>페이지는 OS 함수를 직접 부르지 않는다. 셸이 읽어 넣은 값만 쓴다. 페이지가 플랫폼 없이 시험에 함께 컴파일되기 때문이다.</li>
+            <li>페이지는 OS 함수를 직접 부르지 않는다. 셸이 읽어 넣은 값만 쓴다. 페이지가 플랫폼 없이 테스트에 함께 컴파일되기 때문이다.</li>
           </ul>
         </div>
       </section>
@@ -653,7 +653,7 @@
       <section class="sec" id="build-date-store">
         <header class="sec-head">
           <h2>만들기: 날짜를 저장하고 다시 읽기</h2>
-          <p class="lede">저장용 글은 ISO(<code>YYYY-MM-DD</code>)다. 날짜 계산은 <code>calendar_date.h</code>의 순수 함수로 한다.</p>
+          <p class="lede">저장용 텍스트는 ISO(<code>YYYY-MM-DD</code>)다. 날짜 계산은 <code>calendar_date.h</code>의 순수 함수로 한다.</p>
         </header>
         <div class="code" data-lang="cpp" data-label="마감일 저장·읽기와 다음 청구일 (직접 작성)" data-compile="tu"><script type="text/plain">
 #include "luil/ui/calendar_date.h"
@@ -664,7 +664,7 @@
 #include <string_view>
 
 namespace sample {
-    // 고른 날을 "2026-11-03"으로 저장하고 다시 읽는다. 화면 글이 아니라 저장용 글이다.
+    // 고른 날을 "2026-11-03"으로 저장하고 다시 읽는다. 화면 텍스트가 아니라 저장용 텍스트다.
     [[nodiscard]] std::u8string save_due(const std::optional<std::chrono::year_month_day> due)
     {
         return due.has_value() && due->ok() ? luil::format_iso_date(*due) : std::u8string {};
@@ -686,7 +686,7 @@ namespace sample {
         <div class="prose">
           <ul>
             <li>저장소에 같은 예가 없어 직접 썼다. 공개 헤더에 대고 컴파일되는 것만 확인했다.</li>
-            <li><code>format_iso_date</code>는 날 칸의 owner, test, 저장에 쓰는 글이다. 화면에는 날짜 칸의 <code>format</code>이나 기본 문구를 쓴다.</li>
+            <li><code>format_iso_date</code>는 날 칸의 owner, test, 저장에 쓰는 텍스트다. 화면에는 날짜 칸의 <code>format</code>이나 기본 문구를 쓴다.</li>
             <li><code>parse_iso_date</code>는 정확히 <code>YYYY-MM-DD</code>만 읽는다. 공백, 한 자리 달, 2월 30일, 0년, 부호, <code>/</code>는 읽지 않는다.</li>
             <li><code>add_months_clamped</code>는 날을 그 달의 말일로 접는다. 1월 31일에 한 달을 더하면 2월 28일(윤년이면 29일)이다.</li>
           </ul>
@@ -696,7 +696,7 @@ namespace sample {
       <section class="sec" id="build-time">
         <header class="sec-head">
           <h2>만들기: 시·분 (24시간제)</h2>
-          <p class="lede">선택 노드 예제다. 정책이 라이브러리 kind 둘을 편집 대상으로 옮기고, <code>handle</code>이 글을 적용하고, 값의 오류는 앱이 <code>read_time_picker</code>로 정한다.</p>
+          <p class="lede">선택 노드 예제다. 정책이 라이브러리 kind 둘을 편집 대상으로 옮기고, <code>handle</code>이 텍스트를 적용하고, 값의 오류는 앱이 <code>read_time_picker</code>로 정한다.</p>
         </header>
         <div class="code" data-lang="cpp" data-src="examples/selected_nodes/scene.h:6-8" data-path="examples/selected_nodes/scene.h" data-start="6"><script type="text/plain">
     inline constexpr auto target_hour { static_cast<luil::text_input_target>(500) };
@@ -732,8 +732,8 @@ namespace sample {
           <ol class="walk-steps-src">
             <li data-lines="30-33" data-title="두 칸">owner와 두 칸의 view다. 칸마다 편집 대상이 다르다.</li>
             <li data-lines="34" data-title="오류">두 칸이 함께 붉어진다. 판정은 앱이 같은 함수로 한다.</li>
-            <li data-lines="35-40" data-title="다음 글">스핀·↑↓가 지은 글로 초안 전체를 바꾸는 편집 메시지를 짓는다.</li>
-            <li data-lines="41" data-title="자리">24시간제는 148 × 28이다. 12시간제는 단추가 붙어 216 × 28이다.</li>
+            <li data-lines="35-40" data-title="다음 텍스트">스핀·↑↓가 지은 텍스트로 초안 전체를 바꾸는 편집 메시지를 짓는다.</li>
+            <li data-lines="41" data-title="자리">24시간제는 148 × 28이다. 12시간제는 버튼이 붙어 216 × 28이다.</li>
           </ol>
         </div>
         <div class="code" data-lang="cpp" data-src="examples/selected_nodes/main.cpp:59-71" data-path="examples/selected_nodes/main.cpp" data-start="59"><script type="text/plain">
@@ -768,13 +768,13 @@ namespace sample {
         <div class="prose">
           <p>타자는 <code>number_input_filter</code>로 거른다. 칸의 범위(시 0..23, 분 0..59)와 같은 범위를 준다. 이 예제의 진입점은 Windows 전용이고, scene은 플랫폼을 모른다.</p>
         </div>
-        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">한 화면의 시·분 고르기 둘은 같은 편집 대상을 받는다</span>정책의 <code>text_target_of</code>는 kind만 받는다. 두 고르기의 시 칸은 kind가 같아(<code>time_picker_hour</code>) 같은 대상을 답하게 되고, 편집 요청에는 어느 칸에서 왔는지가 실리지 않는다. 그래서 둘째 고르기에 친 글을 앱이 가를 길이 없다 (코드에서 확인한 동작). 스핀·↑↓는 앱이 준 <code>hour_to</code>가 대상을 정해 갈린다. 16진 색 칸은 앱 kind를 받아 이 문제가 없다.</div></div>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">한 화면의 타임 피커 둘은 같은 편집 대상을 받는다</span>정책의 <code>text_target_of</code>는 kind만 받는다. 두 타임 피커의 시 칸은 kind가 같아(<code>time_picker_hour</code>) 같은 대상을 답하게 되고, 편집 요청에는 어느 칸에서 왔는지가 실리지 않는다. 그래서 둘째 타임 피커에 친 텍스트를 앱이 가를 길이 없다 (코드에서 확인한 동작). 스핀·↑↓는 앱이 준 <code>hour_to</code>가 대상을 정해 갈린다. 16진 색 칸은 앱 kind를 받아 이 문제가 없다.</div></div>
       </section>
 
       <section class="sec" id="build-time-12h">
         <header class="sec-head">
           <h2>만들기: 12시간제와 오전·오후</h2>
-          <p class="lede">시 칸이 1..12가 되고 오른쪽에 오전·오후 단추가 선다. 뒤집는 것은 앱이고, 저장은 <code>read_time_picker</code>가 돌려주는 24시간제 값이다.</p>
+          <p class="lede">시 칸이 1..12가 되고 오른쪽에 오전·오후 버튼이 선다. 뒤집는 것은 앱이고, 저장은 <code>read_time_picker</code>가 돌려주는 24시간제 값이다.</p>
         </header>
         <div class="code" data-lang="cpp" data-label="알람 시각: 12시간제, 오전·오후 (직접 작성)" data-compile="tu"><script type="text/plain">
 #include "luil/ui/app_message.h"
@@ -804,7 +804,7 @@ namespace sample {
         std::optional<luil::text_composition_event> composition {};
     };
 
-    // 칸이 지은 글(스핀·↑↓)로 초안 전체를 바꾸는 메시지다 (selected_nodes 예제와 같은 꼴).
+    // 칸이 지은 텍스트(스핀·↑↓)로 초안 전체를 바꾸는 메시지다 (selected_nodes 예제와 같은 꼴).
     [[nodiscard]] luil::input_action replace_with(const luil::text_input_target target, std::u8string text)
     {
         const std::size_t end { text.size() };
@@ -823,7 +823,7 @@ namespace sample {
         time.invalid = luil::read_time_picker(state.hour.text, state.minute.text, true, state.pm).has_value() == false;
         time.hour_to = [](std::u8string text) { return replace_with(target_alarm_hour, std::move(text)); };
         time.minute_to = [](std::u8string text) { return replace_with(target_alarm_minute, std::move(text)); };
-        // 비워 두면 오전·오후 단추가 눌리지 않는다.
+        // 비워 두면 오전·오후 버튼이 눌리지 않는다.
         time.toggle_period = luil::make_message_action(alarm_period_intent {});
         return std::make_unique<luil::time_picker_element>(std::move(time));
     }
@@ -859,9 +859,9 @@ namespace sample {
         <div class="prose">
           <ul>
             <li>저장소에 12시간제 예가 없어 직접 썼다. 공개 헤더에 대고 컴파일되는 것만 확인했다.</li>
-            <li>단추를 누르면 <code>toggle_period</code>가 나간다. 비워 두면 단추가 눌리지 않는다.</li>
+            <li>버튼을 누르면 <code>toggle_period</code>가 나간다. 비워 두면 버튼이 눌리지 않는다.</li>
             <li><code>read_time_picker("12", "00", true, false)</code>는 0시, <code>("12", "00", true, true)</code>는 12시, <code>("1", "30", true, true)</code>는 13시 30분이다. 12시간제의 "0"은 틀린 값이다.</li>
-            <li>친 글은 두 자리로 고쳐지지 않는다. "7"은 "7"로 남고, ↑↓·스핀의 결과만 "08"처럼 두 자리다.</li>
+            <li>친 텍스트는 두 자리로 고쳐지지 않는다. "7"은 "7"로 남고, ↑↓·스핀의 결과만 "08"처럼 두 자리다.</li>
           </ul>
         </div>
       </section>
@@ -935,14 +935,14 @@ namespace sample {
 }
 </script></div>
         <div class="prose">
-          <p>직접 쓴 예다. 공개 헤더에 대고 컴파일되는 것만 확인했다. 날짜 칸의 popup·초점·<code>handle</code>은 <a class="xref" href="#build-date-field">날짜 칸과 popup</a>과 같다. 줄 방향의 <code>stack_item</code>은 <code>length</code>가 폭, <code>cross_length</code>가 높이다.</p>
+          <p>직접 쓴 예다. 공개 헤더에 대고 컴파일되는 것만 확인했다. 날짜 칸의 popup·포커스·<code>handle</code>은 <a class="xref" href="#build-date-field">날짜 칸과 popup</a>과 같다. 줄 방향의 <code>stack_item</code>은 <code>length</code>가 폭, <code>cross_length</code>가 높이다.</p>
         </div>
       </section>
 
       <section class="sec" id="build-color">
         <header class="sec-head">
-          <h2>만들기: 인라인 색 고르기</h2>
-          <p class="lede">판·막대·견본·16진 칸을 한 본체에 담는다. 값은 HSV로 들고, 8비트 색과 16진 글은 내보낼 때만 짓는다.</p>
+          <h2>만들기: 인라인 컬러 피커</h2>
+          <p class="lede">판·슬라이더·견본·16진 칸을 한 본체에 담는다. 값은 HSV로 들고, 8비트 색과 16진 텍스트는 내보낼 때만 짓는다.</p>
         </header>
         <div class="code" data-lang="cpp" data-src="examples/demo/gallery_page.h:31-40" data-path="examples/demo/gallery_page.h" data-start="31"><script type="text/plain">
     // 색 고르기의 값이다 (`color_picker_config::change_to`). 절대 값이라 몇 번 겹쳐 와도 마지막 값 그대로다.
@@ -1039,10 +1039,10 @@ namespace sample {
         }
 </script></div>
           <ol class="walk-steps-src">
-            <li data-lines="161-164" data-title="처음 초안">처음 색의 16진 글로 초안을 채운다.</li>
-            <li data-lines="168-175" data-title="값">범위로 자르고(<code>clamp_hsv</code>), 16진 칸을 그 색의 글로 다시 쓴다.</li>
+            <li data-lines="161-164" data-title="처음 초안">처음 색의 16진 텍스트로 초안을 채운다.</li>
+            <li data-lines="168-175" data-title="값">범위로 자르고(<code>clamp_hsv</code>), 16진 칸을 그 색의 텍스트로 다시 쓴다.</li>
             <li data-lines="176-187" data-title="확정">읽히면 지금 값을 keep으로 넘긴다. 읽히지 않으면 칸을 붉게 둔다.</li>
-            <li data-lines="188-195" data-title="타자">넣는 글은 <code>hex_color_filter()</code>로 16진 글자만 남긴다.</li>
+            <li data-lines="188-195" data-title="타자">넣는 텍스트는 <code>hex_color_filter()</code>로 16진 글자만 남긴다.</li>
             <li data-lines="196-205" data-title="조합">IME 조합 상태를 view로 넘기려고 앱이 든다.</li>
           </ol>
         </div>
@@ -1075,9 +1075,9 @@ namespace sample {
           <ol class="walk-steps-src">
             <li data-lines="482-486" data-title="값과 메시지">알파를 켜고 <code>change_to</code> 하나를 단다.</li>
             <li data-lines="487-492" data-title="16진 칸">앱 kind의 칸 id, 초안의 view, 오류, 확정 액션이다.</li>
-            <li data-lines="493-497" data-title="견본">첫 견본을 처음 색으로 주면 "원래 색으로 되돌리기"가 된다. 따로 있는 단추는 없다.</li>
+            <li data-lines="493-497" data-title="견본">첫 견본을 처음 색으로 주면 "원래 색으로 되돌리기"가 된다. 따로 있는 버튼은 없다.</li>
             <li data-lines="498-499" data-title="크기">자리는 <code>size_for</code>로 잡는다.</li>
-            <li data-lines="501" data-title="값 글">같은 값을 화면에도 적는다.</li>
+            <li data-lines="501" data-title="값 텍스트">같은 값을 화면에도 적는다.</li>
           </ol>
         </div>
         <div class="prose">
@@ -1087,8 +1087,8 @@ namespace sample {
 
       <section class="sec" id="build-color-field">
         <header class="sec-head">
-          <h2>만들기: 색 칸과 색 고르기 popup</h2>
-          <p class="lede">날짜 칸과 같은 꼴이다. 다른 점은 popup에 글 칸(16진)이 있다는 것이다. 닫는 모든 길에서 앱이 초안을 먼저 확정해야 한다.</p>
+          <h2>만들기: 색 칸과 컬러 피커 popup</h2>
+          <p class="lede">날짜 칸과 같은 꼴이다. 다른 점은 popup에 텍스트 칸(16진)이 있다는 것이다. 닫는 모든 길에서 앱이 초안을 먼저 확정해야 한다.</p>
         </header>
         <div class="code" data-lang="cpp" data-src="examples/demo/popups_page.h:85-106" data-path="examples/demo/popups_page.h" data-start="85"><script type="text/plain">
     // 색 칸의 popup을 이 상태로 하라는 절대 메시지다 (`color_field_config::set_open`). 닫기는 16진 초안을 먼저 확정한다.
@@ -1212,9 +1212,9 @@ namespace sample {
         }
 </script></div>
           <ol class="walk-steps-src">
-            <li data-lines="277-295" data-title="열기와 닫기">열면 초안을 지금 색의 글로 다시 쓰고 판으로 초점을 옮긴다. 닫을 때는 초안을 먼저 확정한다.</li>
-            <li data-lines="296-306" data-title="닫힘 계기">확정하고 닫는다. Esc일 때만 칸으로 초점을 돌린다.</li>
-            <li data-lines="307-317" data-title="값과 확정">인라인 색 고르기와 같다.</li>
+            <li data-lines="277-295" data-title="열기와 닫기">열면 초안을 지금 색의 텍스트로 다시 쓰고 판으로 포커스를 옮긴다. 닫을 때는 초안을 먼저 확정한다.</li>
+            <li data-lines="296-306" data-title="닫힘 계기">확정하고 닫는다. Esc일 때만 칸으로 포커스를 돌린다.</li>
+            <li data-lines="307-317" data-title="값과 확정">인라인 컬러 피커와 같다.</li>
           </ol>
         </div>
         <div class="code" data-lang="cpp" data-src="examples/demo/popups_page.cpp:152-203" data-path="examples/demo/popups_page.cpp" data-start="152"><script type="text/plain">
@@ -1273,7 +1273,7 @@ namespace sample {
 </script></div>
         <div class="prose">
           <ul>
-            <li>닫는 모든 길이 16진 초안을 먼저 확정한다. popup이 사라지면 그 tree가 없어 초점 떠남 훅이 서지 않기 때문이다.</li>
+            <li>닫는 모든 길이 16진 초안을 먼저 확정한다. popup이 사라지면 그 tree가 없어 포커스 떠남 훅이 서지 않기 때문이다.</li>
             <li>다른 칸을 눌러 popup의 임자가 바뀌면, 열기 메시지가 바깥 누름 닫기보다 먼저 온다. 그래서 임자가 바뀌는 자리(<code class="free">show_popup</code>)에서도 확정한다.</li>
           </ul>
         </div>
@@ -1281,8 +1281,8 @@ namespace sample {
 
       <section class="sec" id="build-color-touch">
         <header class="sec-head">
-          <h2>만들기: 터치 앱의 색 고르기</h2>
-          <p class="lede">판을 페이지 폭에 맞추고(<code>plane_size</code>), 막대를 손가락에 맞게 높인다(<code>bar_height</code> 32).</p>
+          <h2>만들기: 터치 앱의 컬러 피커</h2>
+          <p class="lede">판을 페이지 폭에 맞추고(<code>plane_size</code>), 슬라이더를 손가락에 맞게 높인다(<code>bar_height</code> 32).</p>
         </header>
         <div class="code" data-lang="cpp" data-src="examples/mobile_demo/basics_page.cpp:287-307" data-path="examples/mobile_demo/basics_page.cpp" data-start="287"><script type="text/plain">
     luil::color_picker_config basics_page::make_color_config(const float width) const
@@ -1342,7 +1342,7 @@ namespace sample {
     }
 </script></div>
         <div class="prose">
-          <p>판이 화면을 덮어도 빠른 쓸기는 페이지를 흘린다. 잠깐 눌러 스크롤이 될 수 없게 된 뒤 옮기면 판을 끈다. 판의 크기는 자리 폭보다 크면 그 폭으로 줄어든다.</p>
+          <p>판이 화면을 덮어도 빠른 쓸기는 페이지를 흘린다. 잠깐 눌러 스크롤이 될 수 없게 된 뒤 옮기면 판을 드래그한다. 판의 크기는 자리 폭보다 크면 그 폭으로 줄어든다.</p>
         </div>
       </section>
 
@@ -1351,7 +1351,7 @@ namespace sample {
           <h2>만들기: 색을 설정 파일에 저장하기</h2>
           <p class="lede">고르는 동안의 HSV는 내보낼 때만 <code>#RRGGBBAA</code>로 쓴다. 읽을 때는 지금 값을 keep으로 넘긴다.</p>
         </header>
-        <div class="code" data-lang="cpp" data-label="색 설정 읽기·쓰기와 16진 오류 글 (직접 작성)" data-compile="tu"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-label="색 설정 읽기·쓰기와 16진 오류 텍스트 (직접 작성)" data-compile="tu"><script type="text/plain">
 #include "luil/ui/color_space.h"
 
 #include <string>
@@ -1368,13 +1368,13 @@ namespace sample {
         return luil::hsv_from_color(*check.color, current);
     }
 
-    // 고르는 동안의 값(HSV 실수 넷)을 내보낼 때만 8비트로 짓는다. 같은 색은 늘 같은 글이다.
+    // 고르는 동안의 값(HSV 실수 넷)을 내보낼 때만 8비트로 짓는다. 같은 색은 늘 같은 텍스트다.
     [[nodiscard]] std::u8string save_color(const luil::hsv_color value)
     {
         return luil::format_hex_color(luil::color_from_hsv(value), true);
     }
 
-    // 16진 칸의 오류 글이다. 문구는 앱의 말이다.
+    // 16진 칸의 오류 텍스트다. 문구는 앱의 말이다.
     [[nodiscard]] std::u8string hex_error(const luil::hex_color_problem problem)
     {
         switch (problem)
@@ -1395,7 +1395,7 @@ namespace sample {
           <ul>
             <li>저장소에 같은 예가 없어 직접 썼다. 공개 헤더에 대고 컴파일되는 것만 확인했다.</li>
             <li>지금 값을 keep으로 넘기면 회색이나 검정을 읽어도 색상(검정이면 채도도)이 0으로 튀지 않는다.</li>
-            <li>16진 글은 CSS 순서(<code>#RRGGBBAA</code>)다. <code>ui_color</code> 리터럴의 <code>0xAARRGGBB</code>와 순서가 다르다.</li>
+            <li>16진 텍스트는 CSS 순서(<code>#RRGGBBAA</code>)다. <code>ui_color</code> 리터럴의 <code>0xAARRGGBB</code>와 순서가 다르다.</li>
           </ul>
         </div>
       </section>
@@ -1470,7 +1470,7 @@ namespace sample {
               <table class="t">
                 <thead><tr><th>필드</th><th>기본값</th><th>없거나 비면, 주의</th></tr></thead>
                 <tbody>
-                  <tr><td><code>owner</code></td><td>빈 글</td><td>root·격자의 owner다. 단추는 owner + U+001F + <code>prev</code>·<code>next</code>, 날 칸은 owner + U+001F + ISO 날짜다</td></tr>
+                  <tr><td><code>owner</code></td><td>빈 텍스트</td><td>root·격자의 owner다. 버튼은 owner + U+001F + <code>prev</code>·<code>next</code>, 날 칸은 owner + U+001F + ISO 날짜다</td></tr>
                   <tr><td><code>value</code></td><td>없음</td><td>고른 날이 없다. 범위 밖 값도 고른 날로 그린다 (고를 수는 없다)</td></tr>
                   <tr><td><code>cursor</code></td><td><code>{}</code> (틀린 날)</td><td><code>calendar_start_cursor(value, today, bounds)</code>로 본다. 범위 밖이면 범위로 접는다</td></tr>
                   <tr><td><code>today</code></td><td>없음</td><td>오늘 테와 ", 오늘" 꼬리가 없다</td></tr>
@@ -1479,13 +1479,13 @@ namespace sample {
                   <tr><td><code>first_day</code></td><td>일요일</td><td>OS를 읽지 않는다. 틀린 요일이면 일요일로 본다</td></tr>
                   <tr><td><code>select</code></td><td>없음</td><td>날을 고를 수 없다</td></tr>
                   <tr><td><code>move_to</code></td><td>없음</td><td>커서 키가 흐른다. 같은 목표면 빈 목록이다</td></tr>
-                  <tr><td><code>turn_month</code></td><td>없음</td><td>이전·다음 단추가 <code>move_to</code>를 쓴다. 앱은 여기에 초점 요청을 싣지 않는다</td></tr>
-                  <tr><td><code>cell_size</code></td><td>0 (= 32)</td><td>날 칸과 머리 단추의 한 변(논리 px). 0 이하이거나 유한하지 않으면 32다. 터치 앱은 44 안팎</td></tr>
-                  <tr><td><code>text</code></td><td>모두 빈 글</td><td>칸마다 비면 기본 문구다. "달력", "이전 달"·"다음 달", "{year}년 {month}월", "{year}년 {month}월 {day}일 {weekday}", 요일 머리 "일"~"토"</td></tr>
+                  <tr><td><code>turn_month</code></td><td>없음</td><td>이전·다음 버튼이 <code>move_to</code>를 쓴다. 앱은 여기에 포커스 요청을 싣지 않는다</td></tr>
+                  <tr><td><code>cell_size</code></td><td>0 (= 32)</td><td>날 칸과 머리 버튼의 한 변(논리 px). 0 이하이거나 유한하지 않으면 32다. 터치 앱은 44 안팎</td></tr>
+                  <tr><td><code>text</code></td><td>모두 빈 텍스트</td><td>칸마다 비면 기본 문구다. "달력", "이전 달"·"다음 달", "{year}년 {month}월", "{year}년 {month}월 {day}일 {weekday}", 요일 머리 "일"~"토"</td></tr>
                 </tbody>
               </table>
             </div>
-            <div class="callout"><i class="ci" aria-hidden="true">&#xEA74;</i><div><span class="ttl">키 처리기와 단추가 서는 조건</span>헤더 주석은 "<code>move_to</code>와 <code>turn_month</code>가 모두 없으면 키 처리기와 이전·다음 단추가 없다"고 적는다. 코드는 단추를 <code>turn_month</code>나 <code>move_to</code>가 있을 때, 키 처리기를 <code>select</code>나 <code>move_to</code>가 있을 때 세운다. 그래서 <code>select</code>만 준 달력은 처리기가 서서 Enter·Space를 삼키고(커서 키는 흐른다), <code>turn_month</code>만 준 달력은 단추는 서지만 키 처리기가 없다 (코드에서 확인한 동작).</div></div>
+            <div class="callout"><i class="ci" aria-hidden="true">&#xEA74;</i><div><span class="ttl">키 처리기와 버튼이 서는 조건</span>헤더 주석은 "<code>move_to</code>와 <code>turn_month</code>가 모두 없으면 키 처리기와 이전·다음 버튼이 없다"고 적는다. 코드는 버튼을 <code>turn_month</code>나 <code>move_to</code>가 있을 때, 키 처리기를 <code>select</code>나 <code>move_to</code>가 있을 때 세운다. 그래서 <code>select</code>만 준 달력은 처리기가 서서 Enter·Space를 삼키고(커서 키는 흐른다), <code>turn_month</code>만 준 달력은 버튼은 서지만 키 처리기가 없다 (코드에서 확인한 동작).</div></div>
           </section>
           <section data-tab="날짜 칸·popup">
             <div class="code" data-lang="cpp" data-src="include/luil/ui/calendar_element.h:130-152" data-path="include/luil/ui/calendar_element.h" data-start="130"><script type="text/plain">
@@ -1592,11 +1592,11 @@ namespace sample {
                 <thead><tr><th>필드</th><th>기본값</th><th>없거나 비면, 주의</th></tr></thead>
                 <tbody>
                   <tr><td><code>date_field_config::value</code></td><td>없음</td><td>placeholder를 흐리게 그린다</td></tr>
-                  <tr><td><code>open</code></td><td>거짓</td><td>앱 상태다. 열린 동안 테두리가 <code>accent</code>이고, 같은 표면 안에서 초점이 칸을 떠나면 <code>set_open(false)</code>를 낸다</td></tr>
+                  <tr><td><code>open</code></td><td>거짓</td><td>앱 상태다. 열린 동안 테두리가 <code>accent</code>이고, 같은 표면 안에서 포커스가 칸을 떠나면 <code>set_open(false)</code>를 낸다</td></tr>
                   <tr><td><code>set_open</code></td><td>없음</td><td>칸이 눌리지 않고, 키 처리기가 없고, 보조 기술이 열지 못한다</td></tr>
-                  <tr><td><code>format</code></td><td>없음</td><td>표시 글이자 접근 값이다. 비면 "{year}년 {month}월 {day}일"</td></tr>
-                  <tr><td><code>placeholder</code> · <code>name</code></td><td>빈 글</td><td>비면 "날짜 선택" · "날짜". placeholder는 접근 값이 아니다</td></tr>
-                  <tr><td><code>date_picker_popup_config::id</code></td><td>빈 글</td><td>popup 표면의 id다. 초점 요청의 <code>surface</code>로 쓴다</td></tr>
+                  <tr><td><code>format</code></td><td>없음</td><td>표시 텍스트이자 접근 값이다. 비면 "{year}년 {month}월 {day}일"</td></tr>
+                  <tr><td><code>placeholder</code> · <code>name</code></td><td>빈 텍스트</td><td>비면 "날짜 선택" · "날짜". placeholder는 접근 값이 아니다</td></tr>
+                  <tr><td><code>date_picker_popup_config::id</code></td><td>빈 텍스트</td><td>popup 표면의 id다. 포커스 요청의 <code>surface</code>로 쓴다</td></tr>
                   <tr><td><code>anchor</code> · <code>scale</code></td><td>주 창 · 1</td><td>앵커 표면과 그 배율. 배율이 0 이하거나 유한하지 않으면 1이다</td></tr>
                   <tr><td><code>below</code></td><td><code>{}</code></td><td>칸의 <code>bounds()</code>·표면 사각형(<code>limit</code>)·간격 2·정렬 <code>start</code></td></tr>
                   <tr><td><code>dismiss</code></td><td>없음</td><td>닫힘 계기를 감지해도 아무 메시지가 없다. 빈 액션을 돌려주면 그 계기에는 닫지 않는다</td></tr>
@@ -1728,18 +1728,18 @@ namespace sample {
               <table class="t">
                 <thead><tr><th>필드</th><th>기본값</th><th>없거나 비면, 주의</th></tr></thead>
                 <tbody>
-                  <tr><td><code>owner</code></td><td>빈 글</td><td>root와 칸 owner(<code>/hour</code>·<code>/minute</code>)의 뿌리다</td></tr>
-                  <tr><td><code>hour</code> · <code>minute</code></td><td>빈 view</td><td>두 칸의 view(<code>make_text_input_view</code>). 글은 앱의 초안이다</td></tr>
-                  <tr><td><code>twelve_hour</code> · <code>pm</code></td><td>거짓 · 거짓</td><td>12시간제면 시 칸이 1..12이고 오전·오후 단추가 선다. <code>pm</code>은 단추 글을 고른다</td></tr>
+                  <tr><td><code>owner</code></td><td>빈 텍스트</td><td>root와 칸 owner(<code>/hour</code>·<code>/minute</code>)의 뿌리다</td></tr>
+                  <tr><td><code>hour</code> · <code>minute</code></td><td>빈 view</td><td>두 칸의 view(<code>make_text_input_view</code>). 텍스트는 앱의 초안이다</td></tr>
+                  <tr><td><code>twelve_hour</code> · <code>pm</code></td><td>거짓 · 거짓</td><td>12시간제면 시 칸이 1..12이고 오전·오후 버튼이 선다. <code>pm</code>은 버튼 텍스트를 고른다</td></tr>
                   <tr><td><code>invalid</code></td><td>거짓</td><td>두 칸을 함께 오류로 그린다. 판정은 앱이다</td></tr>
-                  <tr><td><code>hour_to</code> · <code>minute_to</code></td><td>없음</td><td>그 칸은 증감도 스핀 단추도 없다. 읽히는 글은 두 자리로 고쳐 넘긴다</td></tr>
-                  <tr><td><code>toggle_period</code></td><td>없음</td><td>오전·오후 단추가 눌리지 않는다</td></tr>
-                  <tr><td><code>hour_name</code> · <code>minute_name</code></td><td>빈 글</td><td>칸의 접근 이름. 비면 "시"·"분"</td></tr>
-                  <tr><td><code>am_label</code> · <code>pm_label</code></td><td>빈 글</td><td>단추 글. 비면 "오전"·"오후"</td></tr>
+                  <tr><td><code>hour_to</code> · <code>minute_to</code></td><td>없음</td><td>그 칸은 증감도 스핀 버튼도 없다. 읽히는 텍스트는 두 자리로 고쳐 넘긴다</td></tr>
+                  <tr><td><code>toggle_period</code></td><td>없음</td><td>오전·오후 버튼이 눌리지 않는다</td></tr>
+                  <tr><td><code>hour_name</code> · <code>minute_name</code></td><td>빈 텍스트</td><td>칸의 접근 이름. 비면 "시"·"분"</td></tr>
+                  <tr><td><code>am_label</code> · <code>pm_label</code></td><td>빈 텍스트</td><td>버튼 텍스트. 비면 "오전"·"오후"</td></tr>
                 </tbody>
               </table>
             </div>
-            <div class="prose small"><p>스핀 단추의 툴팁("시 늘리기"·"분 줄이기" 따위)은 바꾸는 설정이 없다. 크기는 24시간제 148 × 28, 12시간제 216 × 28이다.</p></div>
+            <div class="prose small"><p>스핀 버튼의 툴팁("시 늘리기"·"분 줄이기" 따위)은 바꾸는 설정이 없다. 크기는 24시간제 148 × 28, 12시간제 216 × 28이다.</p></div>
           </section>
           <section data-tab="color_picker_element">
             <div class="code tall" data-lang="cpp" data-src="include/luil/ui/color_picker_element.h:14-83" data-path="include/luil/ui/color_picker_element.h" data-start="14"><script type="text/plain">
@@ -1818,16 +1818,16 @@ namespace sample {
               <table class="t">
                 <thead><tr><th>필드</th><th>기본값</th><th>없거나 비면, 주의</th></tr></thead>
                 <tbody>
-                  <tr><td><code>owner</code></td><td>빈 글</td><td>root와 부분 owner의 뿌리다 (+ U+001F + <code>plane</code>·<code>hue</code>·<code>alpha</code>·견본 번호). popup의 초점 대상은 <code>plane_id(owner)</code></td></tr>
+                  <tr><td><code>owner</code></td><td>빈 텍스트</td><td>root와 부분 owner의 뿌리다 (+ U+001F + <code>plane</code>·<code>hue</code>·<code>alpha</code>·견본 번호). popup의 포커스 대상은 <code>plane_id(owner)</code></td></tr>
                   <tr><td><code>value</code></td><td><code>{0, 0, 0, 1}</code></td><td>앱 상태. 그리기·키·접근은 <code>clamp_hsv</code>한 값을 쓴다</td></tr>
-                  <tr><td><code>alpha</code></td><td>거짓</td><td>알파 막대, 8자리 16진, 체커가 없다. 견본 색도 불투명으로 읽는다</td></tr>
-                  <tr><td><code>change_to</code></td><td>없음</td><td>표시 전용이다. Tab 자리·끌기·커서 모양이 없고 보조 기술은 읽기만 한다</td></tr>
+                  <tr><td><code>alpha</code></td><td>거짓</td><td>알파 슬라이더, 8자리 16진, 체커가 없다. 견본 색도 불투명으로 읽는다</td></tr>
+                  <tr><td><code>change_to</code></td><td>없음</td><td>표시 전용이다. Tab 자리·드래그·커서 모양이 없고 보조 기술은 읽기만 한다</td></tr>
                   <tr><td><code>hex</code></td><td>없음</td><td>16진 칸이 없다. 견본 줄에는 견본만 선다</td></tr>
                   <tr><td><code>hex-&gt;commit</code></td><td>없음</td><td>초안을 확정할 길이 없다. popup이 닫힐 때는 서지 않으니 앱이 확정한다</td></tr>
-                  <tr><td><code>presets</code></td><td>비어 있음</td><td>견본이 없다. 이름이 빈 견본은 16진 글이 이름이자 툴팁이다</td></tr>
+                  <tr><td><code>presets</code></td><td>비어 있음</td><td>견본이 없다. 이름이 빈 견본은 16진 텍스트가 이름이자 툴팁이다</td></tr>
                   <tr><td><code>plane_size</code></td><td>0 (= 200)</td><td>판의 한 변(논리 px). 자리 폭보다 크면 그 폭으로 줄인다</td></tr>
-                  <tr><td><code>bar_height</code></td><td>0 (= 16)</td><td>막대 높이(논리 px). 터치 앱이 키운다</td></tr>
-                  <tr><td><code>name</code> · <code>plane_name</code> · <code>hue_name</code> · <code>alpha_name</code></td><td>빈 글</td><td>접근 이름. 비면 "색"·"채도와 명도"·"색상"·"불투명도"</td></tr>
+                  <tr><td><code>bar_height</code></td><td>0 (= 16)</td><td>슬라이더 높이(논리 px). 터치 앱이 키운다</td></tr>
+                  <tr><td><code>name</code> · <code>plane_name</code> · <code>hue_name</code> · <code>alpha_name</code></td><td>빈 텍스트</td><td>접근 이름. 비면 "색"·"채도와 명도"·"색상"·"불투명도"</td></tr>
                 </tbody>
               </table>
             </div>
@@ -1897,8 +1897,8 @@ namespace sample {
 </script></div>
             <div class="prose small">
               <ul>
-                <li>크기(<code>size_for</code>)는 폭이 판, 높이가 판 + 8 + 막대 (+ 8 + 알파 막대) + 8 + 견본 32 (+ 8 + 견본 줄들)이다. 견본 한 줄에는 (폭 + 8) / 32개가 선다.</li>
-                <li><code>color_field_config</code>는 <code>owner</code>, <code>value</code>, <code>alpha</code>, <code>open</code>, <code>set_open</code>, <code>name</code>(비면 "색")이다. 칸은 견본 18, 16진 글, 펼침 화살표를 그린다.</li>
+                <li>크기(<code>size_for</code>)는 폭이 판, 높이가 판 + 8 + 슬라이더 (+ 8 + 알파 슬라이더) + 8 + 견본 32 (+ 8 + 견본 줄들)이다. 견본 한 줄에는 (폭 + 8) / 32개가 선다.</li>
+                <li><code>color_field_config</code>는 <code>owner</code>, <code>value</code>, <code>alpha</code>, <code>open</code>, <code>set_open</code>, <code>name</code>(비면 "색")이다. 칸은 견본 18, 16진 텍스트, 펼침 화살표를 그린다.</li>
                 <li>색 popup의 칸은 날짜 popup과 같다. 크기는 본체의 <code>size_for</code> + 16이다.</li>
               </ul>
             </div>
@@ -1990,27 +1990,27 @@ namespace sample {
 
       <section class="sec" id="messages">
         <header class="sec-head">
-          <h2>사건과 메시지</h2>
+          <h2>이벤트와 메시지</h2>
           <p class="lede">모든 메시지는 앱이 준 factory가 짓는 절대 메시지다. 포인터·키의 메시지는 input thread에서, popup 닫힘 계기와 보조 기술의 값 정하기·펼치기는 UI thread에서 지어진다. 받는 쪽은 언제나 logic thread의 <code>handle</code>이다.</p>
         </header>
         <h3>달력과 날짜 칸</h3>
         <div class="table-wrap">
           <table class="t">
-            <thead><tr><th>사건</th><th>낸 메시지</th><th>짓는 thread</th><th>앱이 할 일</th></tr></thead>
+            <thead><tr><th>이벤트</th><th>낸 메시지</th><th>짓는 thread</th><th>앱이 할 일</th></tr></thead>
             <tbody>
-              <tr><td>커서 날 클릭·탭</td><td><code>select(날)</code></td><td>input</td><td>값을 바꾼다. popup이면 닫고 칸으로 초점을 돌린다</td></tr>
-              <tr><td>다른 날 클릭 (다른 달의 날 포함)</td><td><code>move_to(날)</code> 다음 <code>select(날)</code>. 누름의 초점은 커서 날에 선다</td><td>input</td><td>커서를 옮기고 그 날로 초점 요청, 값을 바꾼다</td></tr>
-              <tr><td>고를 수 없는 날·범위 밖 날 누름</td><td>없다. 누름은 받아서 초점이 커서 날에 남는다</td><td>input</td><td>—</td></tr>
-              <tr><td>이전·다음 단추</td><td><code>turn_month(커서 ± 한 달)</code> — 말일로 접고 범위로 접는다. 없으면 <code>move_to</code></td><td>input</td><td>커서만 옮긴다 (초점 요청 없음)</td></tr>
-              <tr><td>그 달 전체가 범위 밖인 쪽의 단추</td><td>비활성이다</td><td>—</td><td>—</td></tr>
-              <tr><td>커서 키</td><td><code>move_to(calendar_moved(커서, 걸음, 범위))</code>. 목표가 커서와 같으면 빈 목록</td><td>input</td><td>커서와 초점</td></tr>
+              <tr><td>커서 날 클릭·탭</td><td><code>select(날)</code></td><td>input</td><td>값을 바꾼다. popup이면 닫고 칸으로 포커스를 돌린다</td></tr>
+              <tr><td>다른 날 클릭 (다른 달의 날 포함)</td><td><code>move_to(날)</code> 다음 <code>select(날)</code>. 누름의 포커스는 커서 날에 선다</td><td>input</td><td>커서를 옮기고 그 날로 포커스 요청, 값을 바꾼다</td></tr>
+              <tr><td>고를 수 없는 날·범위 밖 날 누름</td><td>없다. 누름은 받아서 포커스가 커서 날에 남는다</td><td>input</td><td>—</td></tr>
+              <tr><td>이전·다음 버튼</td><td><code>turn_month(커서 ± 한 달)</code> — 말일로 접고 범위로 접는다. 없으면 <code>move_to</code></td><td>input</td><td>커서만 옮긴다 (포커스 요청 없음)</td></tr>
+              <tr><td>그 달 전체가 범위 밖인 쪽의 버튼</td><td>비활성이다</td><td>—</td><td>—</td></tr>
+              <tr><td>커서 키</td><td><code>move_to(calendar_moved(커서, 걸음, 범위))</code>. 목표가 커서와 같으면 빈 목록</td><td>input</td><td>커서와 포커스</td></tr>
               <tr><td>Enter·Space (고를 수 있는 날)</td><td>실행 키가 클릭으로 바꿔 <code>select</code></td><td>input</td><td>값</td></tr>
-              <tr><td>Enter·Space (고를 수 없는 날)</td><td>빈 목록. 기본 단추로 가지 않는다</td><td>input</td><td>—</td></tr>
-              <tr><td>휠 · 터치의 가로 쓸기</td><td>없다. 달을 넘기는 것은 단추와 키뿐이다</td><td>—</td><td>—</td></tr>
+              <tr><td>Enter·Space (고를 수 없는 날)</td><td>빈 목록. 기본 버튼으로 가지 않는다</td><td>input</td><td>—</td></tr>
+              <tr><td>휠 · 터치의 가로 쓸기</td><td>없다. 달을 넘기는 것은 버튼과 키뿐이다</td><td>—</td><td>—</td></tr>
               <tr><td>날짜 칸 클릭</td><td><code>set_open(!open)</code> (build 때 상태의 반대)</td><td>input</td><td>popup을 열거나 닫는다</td></tr>
               <tr><td>날짜 칸의 Alt+↓·F4·↓</td><td>닫혀 있으면 <code>set_open(true)</code>, 열려 있으면 빈 목록</td><td>input</td><td>연다</td></tr>
-              <tr><td>열린 칸에서 같은 표면 안의 다른 곳으로 초점</td><td><code>set_open(false)</code></td><td>input</td><td>닫는다</td></tr>
-              <tr><td>popup 닫힘 계기</td><td><code>dismiss(계기)</code></td><td>UI</td><td>닫는다. <code>escape_key</code>면 칸으로 초점을 돌린다</td></tr>
+              <tr><td>열린 칸에서 같은 표면 안의 다른 곳으로 포커스</td><td><code>set_open(false)</code></td><td>input</td><td>닫는다</td></tr>
+              <tr><td>popup 닫힘 계기</td><td><code>dismiss(계기)</code></td><td>UI</td><td>닫는다. <code>escape_key</code>면 칸으로 포커스를 돌린다</td></tr>
               <tr><td>보조 기술의 Select (날)</td><td>이미 고른 날이면 빈 목록. 아니면 날 칸의 클릭과 같다. 고를 수 없는 날은 거절된다(<code>UIA_E_INVALIDOPERATION</code>)</td><td>input (UIA가 넘긴다)</td><td>클릭과 같다</td></tr>
               <tr><td>보조 기술의 Expand·Collapse (칸)</td><td><code>set_open(true)</code> · <code>set_open(false)</code></td><td>UI</td><td>열거나 닫는다</td></tr>
             </tbody>
@@ -2019,23 +2019,23 @@ namespace sample {
         <h3>시·분</h3>
         <div class="table-wrap">
           <table class="t">
-            <thead><tr><th>사건</th><th>낸 메시지</th><th>짓는 thread</th><th>앱이 할 일</th></tr></thead>
+            <thead><tr><th>이벤트</th><th>낸 메시지</th><th>짓는 thread</th><th>앱이 할 일</th></tr></thead>
             <tbody>
               <tr><td>글자·붙여넣기·IME</td><td>정책의 편집 메시지. 대상은 <code>text_target_of</code>가 <code>time_picker_hour</code>·<code>time_picker_minute</code>에 답한 값</td><td>input</td><td><code>apply_text_edit(초안, 요청, number_input_filter(범위))</code></td></tr>
-              <tr><td>↑ ↓ PageUp PageDown, 스핀 단추</td><td><code>hour_to</code>·<code>minute_to(다음 글)</code> — 두 자리</td><td>input</td><td>초안 전체를 그 글로 바꾼다</td></tr>
+              <tr><td>↑ ↓ PageUp PageDown, 스핀 버튼</td><td><code>hour_to</code>·<code>minute_to(다음 글)</code> — 두 자리</td><td>input</td><td>초안 전체를 그 텍스트로 바꾼다</td></tr>
               <tr><td>끝(23·59, 12시간제는 1·12)에서 더 가기</td><td>빈 목록(삼킴). 돌지 않는다</td><td>input</td><td>—</td></tr>
-              <tr><td>오전·오후 단추</td><td><code>toggle_period</code></td><td>input</td><td><code>pm</code>을 뒤집는다</td></tr>
+              <tr><td>오전·오후 버튼</td><td><code>toggle_period</code></td><td>input</td><td><code>pm</code>을 뒤집는다</td></tr>
             </tbody>
           </table>
         </div>
-        <h3>색 고르기</h3>
+        <h3>컬러 피커</h3>
         <div class="table-wrap">
           <table class="t">
-            <thead><tr><th>사건</th><th>낸 메시지</th><th>짓는 thread</th><th>앱이 할 일</th></tr></thead>
+            <thead><tr><th>이벤트</th><th>낸 메시지</th><th>짓는 thread</th><th>앱이 할 일</th></tr></thead>
             <tbody>
               <tr><td>판 클릭·탭 (시작 거리 안에서 뗌)</td><td><code>change_to(그 자리의 채도·명도 + build 때의 색상·알파)</code></td><td>input</td><td><code>clamp_hsv</code>로 대입하고 16진 초안을 다시 쓴다</td></tr>
-              <tr><td>판 끌기 (6 물리 px를 넘김)</td><td>넘는 순간 누른 자리와 포인터 자리의 값, 이어서 값이 바뀔 때마다. 판 밖은 끝으로 자른다</td><td>input</td><td>같다</td></tr>
-              <tr><td>색상·알파 막대 클릭·끌기</td><td>그 채널만 바꾼 <code>change_to</code>. 끌기에서 세로로만 움직여 값이 같으면 없다</td><td>input</td><td>같다</td></tr>
+              <tr><td>판 드래그 (6 물리 px를 넘김)</td><td>넘는 순간 누른 자리와 포인터 자리의 값, 이어서 값이 바뀔 때마다. 판 밖은 끝으로 자른다</td><td>input</td><td>같다</td></tr>
+              <tr><td>색상·알파 슬라이더 클릭·드래그</td><td>그 채널만 바꾼 <code>change_to</code>. 드래그에서 세로로만 움직여 값이 같으면 없다</td><td>input</td><td>같다</td></tr>
               <tr><td>견본 클릭·Enter·Space</td><td><code>change_to(hsv_from_color(견본, 지금 값))</code></td><td>input</td><td>같다</td></tr>
               <tr><td>지금 값과 같은 자리의 클릭</td><td>그래도 <code>change_to</code>가 나간다 (코드에서 확인한 동작)</td><td>input</td><td>같은 값을 대입한다</td></tr>
               <tr><td>키 (<a class="xref" href="#keyboard">키 표</a>)</td><td>한 걸음 옮긴 <code>change_to</code>. 끝이면 빈 목록</td><td>input</td><td>같다</td></tr>
@@ -2043,18 +2043,18 @@ namespace sample {
               <tr><td>16진 칸 Enter · 같은 표면 안에서 떠남 · 휴대폰 키보드의 확정</td><td><code>hex-&gt;commit</code></td><td>input</td><td><code>check_hex_color</code>로 읽어 <code>hsv_from_color(색, 지금 값)</code>, 아니면 <code>invalid</code></td></tr>
               <tr><td>popup 닫힘 계기</td><td><code>dismiss(계기)</code></td><td>UI</td><td>초안을 확정하고 닫는다</td></tr>
               <tr><td>색 칸 클릭·키</td><td><code>set_open</code> (날짜 칸과 같다)</td><td>input</td><td>—</td></tr>
-              <tr><td>보조 기술의 값 정하기 (막대)</td><td>그 채널만 바꾼 <code>change_to</code> (알파는 % 값을 받는다). 같으면 빈 목록, 숫자가 아니면 빈 목록, 표시 전용은 읽기 전용</td><td>UI</td><td>같다</td></tr>
+              <tr><td>보조 기술의 값 정하기 (슬라이더)</td><td>그 채널만 바꾼 <code>change_to</code> (알파는 % 값을 받는다). 같으면 빈 목록, 숫자가 아니면 빈 목록, 표시 전용은 읽기 전용</td><td>UI</td><td>같다</td></tr>
               <tr><td>휠</td><td>없다</td><td>—</td><td>—</td></tr>
             </tbody>
           </table>
         </div>
-        <div class="prose small"><p>헤더 주석은 내보내는 함수(<code>emit</code>)가 "지금 값과 같으면 비어 있다"고 적는다. 코드는 같은 값을 거르지 않는다. 같은 값 거르기는 키, 막대의 값 정하기, 끌기 이동에만 있다. 같은 값의 메시지는 해가 없지만 앱이 "값이 바뀌었다"로 세면 틀린다.</p></div>
+        <div class="prose small"><p>헤더 주석은 내보내는 함수(<code>emit</code>)가 "지금 값과 같으면 비어 있다"고 적는다. 코드는 같은 값을 거르지 않는다. 같은 값 거르기는 키, 슬라이더의 값 정하기, 드래그 이동에만 있다. 같은 값의 메시지는 해가 없지만 앱이 "값이 바뀌었다"로 세면 틀린다.</p></div>
       </section>
 
       <section class="sec" id="keyboard">
         <header class="sec-head">
           <h2>키보드와 접근성</h2>
-          <p class="lede">달력은 격자의 키 처리기가, 색 고르기의 판과 막대는 값 걸음(<code>key_step_target</code>)이, 시·분은 숫자 칸의 키가 받는다. 닫힌 칸은 popup을 여는 키 셋을 공유한다.</p>
+          <p class="lede">달력은 격자의 키 처리기가, 컬러 피커의 판과 슬라이더는 값 걸음(<code>key_step_target</code>)이, 시·분은 숫자 칸의 키가 받는다. 닫힌 칸은 popup을 여는 키 셋을 공유한다.</p>
         </header>
         <div class="tabs">
           <section data-tab="달력">
@@ -2123,7 +2123,7 @@ namespace sample {
             </div>
             <div class="prose small">
               <ul>
-                <li>처리기는 격자(<code>calendar_grid</code>)의 키 처리기다. 날 칸은 처리기도 값 걸음도 묶음도 쓰지 않아, 조상으로 올라가는 첫 자리가 격자다.</li>
+                <li>처리기는 격자(<code>calendar_grid</code>)의 키 처리기다. 날 칸은 처리기도 값 걸음도 그룹도 쓰지 않아, 조상으로 올라가는 첫 자리가 격자다.</li>
                 <li>Tab 자리는 이전 달, 다음 달, 커서 날 순이다. 날 가운데는 커서 날만 자리다 (고를 수 없는 날이어도).</li>
                 <li>2026년 11월 10일에서 ←는 9일, →는 11일, ↑는 3일, ↓는 17일, PageUp은 10월 10일, Shift+PageDown은 2027년 11월 10일, End는 30일이다. 범위가 11월 5일~20일이고 커서가 20일이면 →·↓·PageDown·End는 삼키고, Home·PageUp은 5일로 간다.</li>
               </ul>
@@ -2143,7 +2143,7 @@ namespace sample {
                 </tbody>
               </table>
             </div>
-            <div class="prose small"><p>열 때 앱이 popup 표면으로 초점을 옮긴다. 그래야 다음 키가 달력이나 판에 닿는다.</p></div>
+            <div class="prose small"><p>열 때 앱이 popup 표면으로 포커스를 옮긴다. 그래야 다음 키가 달력이나 판에 닿는다.</p></div>
           </section>
           <section data-tab="시·분">
             <div class="prose small">
@@ -2152,11 +2152,11 @@ namespace sample {
                 <li>↑ · ↓ — 1 늘리고 줄인다. PageUp · PageDown — 10.</li>
                 <li>← · → · Home · End — caret.</li>
                 <li>끝에서 더 가지 않는다. 23시의 ↑, 59분의 ↑는 삼킨다.</li>
-                <li>Tab은 시 칸 → 분 칸 (→ 오전·오후 단추) 순이다. 스핀 단추는 자리가 아니다.</li>
+                <li>Tab은 시 칸 → 분 칸 (→ 오전·오후 버튼) 순이다. 스핀 버튼은 자리가 아니다.</li>
               </ul>
             </div>
           </section>
-          <section data-tab="색 고르기">
+          <section data-tab="컬러 피커">
             <div class="table-wrap">
               <table class="t">
                 <thead><tr><th>부분</th><th>키</th><th>결과</th></tr></thead>
@@ -2165,12 +2165,12 @@ namespace sample {
                   <tr><td>판</td><td>PageUp · PageDown</td><td>명도 +10% · −10%</td></tr>
                   <tr><td>판</td><td>Home · End</td><td>명도 0% · 100%</td></tr>
                   <tr><td>판</td><td>← · →</td><td>채도 −1% · +1% (판의 키 처리기다. Shift를 거르지 않는다)</td></tr>
-                  <tr><td>색상 막대</td><td>← · → / PageUp · PageDown / Home · End</td><td>−1° · +1° / −10° · +10° / 0° · 360°</td></tr>
-                  <tr><td>알파 막대</td><td>← · → / PageUp · PageDown / Home · End</td><td>−1% · +1% / −10% · +10% / 0% · 100%</td></tr>
-                  <tr><td>막대</td><td>↑ · ↓</td><td>흐른다 (가로 축)</td></tr>
-                  <tr><td>견본 줄</td><td>← · →</td><td>칸 사이 초점 이동 (가로 묶음)</td></tr>
+                  <tr><td>색상 슬라이더</td><td>← · → / PageUp · PageDown / Home · End</td><td>−1° · +1° / −10° · +10° / 0° · 360°</td></tr>
+                  <tr><td>알파 슬라이더</td><td>← · → / PageUp · PageDown / Home · End</td><td>−1% · +1% / −10% · +10% / 0% · 100%</td></tr>
+                  <tr><td>슬라이더</td><td>↑ · ↓</td><td>흐른다 (가로 축)</td></tr>
+                  <tr><td>견본 줄</td><td>← · →</td><td>칸 사이 포커스 이동 (가로 그룹)</td></tr>
                   <tr><td>견본 칸</td><td>Enter · Space</td><td>그 견본의 색</td></tr>
-                  <tr><td>16진 칸</td><td>Enter (수식 키 없이)</td><td><code>commit</code>. 기본 단추로 가지 않는다</td></tr>
+                  <tr><td>16진 칸</td><td>Enter (수식 키 없이)</td><td><code>commit</code>. 기본 버튼으로 가지 않는다</td></tr>
                   <tr><td>모든 부분</td><td>Ctrl·Alt·Meta와 함께</td><td>흐른다</td></tr>
                 </tbody>
               </table>
@@ -2178,8 +2178,8 @@ namespace sample {
             <div class="prose small">
               <ul>
                 <li>걸음은 채도·명도·알파 1%, 색상 1°, Page는 10걸음이다. 지금 값이 격자 사이면 이웃 격자점으로 간다 (오차 0.001). 끝이면 빈 목록이다. 판이 (채도 0.4, 명도 0.5)일 때 ↑는 명도 0.51, PageUp은 0.6, →는 채도 0.41이다. 색상 100.4°에서 →는 101°, ←는 100°다.</li>
-                <li>판의 PageUp은 명도를 <strong>늘린다</strong> (<code>up_increases</code>). 막대의 PageUp은 줄인다.</li>
-                <li>Tab 자리는 판, 색상 막대, 알파 막대, 16진 칸, 견본 줄(첫 칸으로 들어간다) 순이다.</li>
+                <li>판의 PageUp은 명도를 <strong>늘린다</strong> (<code>up_increases</code>). 슬라이더의 PageUp은 줄인다.</li>
+                <li>Tab 자리는 판, 색상 슬라이더, 알파 슬라이더, 16진 칸, 견본 줄(첫 칸으로 들어간다) 순이다.</li>
               </ul>
             </div>
           </section>
@@ -2189,26 +2189,26 @@ namespace sample {
                 <thead><tr><th>요소</th><th>역할</th><th>이름</th><th>값·상태</th></tr></thead>
                 <tbody>
                   <tr><td>달력 root</td><td><code>group</code></td><td><code>text.name</code>, 비면 "달력"</td><td>—</td></tr>
-                  <tr><td>이전·다음 단추</td><td><code>button</code></td><td>"이전 달"·"다음 달"</td><td>—</td></tr>
+                  <tr><td>이전·다음 버튼</td><td><code>button</code></td><td>"이전 달"·"다음 달"</td><td>—</td></tr>
                   <tr><td>격자</td><td><code>list</code> (선택 container)</td><td>달 제목</td><td>—</td></tr>
                   <tr><td>날 칸</td><td><code>list_item</code></td><td>날 이름 + ", 오늘" + ", 고를 수 없음"</td><td><code>selected</code> = 고른 날인가</td></tr>
-                  <tr><td>날짜 칸</td><td><code>combo_box</code></td><td><code>name</code>, 비면 "날짜"</td><td>값 = 표시 글(없으면 빈 글), <code>expanded</code> = <code>open</code></td></tr>
+                  <tr><td>날짜 칸</td><td><code>combo_box</code></td><td><code>name</code>, 비면 "날짜"</td><td>값 = 표시 텍스트(없으면 빈 텍스트), <code>expanded</code> = <code>open</code></td></tr>
                   <tr><td>시·분 root</td><td>구조로 접힌다</td><td>—</td><td>—</td></tr>
-                  <tr><td>시·분 칸</td><td><code>edit</code></td><td>"시"·"분"</td><td>확정된 글, <code>invalid</code></td></tr>
-                  <tr><td>스핀 단추 · 오전·오후 단추</td><td><code>button</code></td><td>"시 늘리기" 따위 · 단추 글</td><td>—</td></tr>
-                  <tr><td>색 고르기 root</td><td><code>group</code></td><td><code>name</code>, 비면 "색"</td><td>값 = 16진 글 (읽기 전용)</td></tr>
-                  <tr><td>판</td><td><code>slider</code>, 범위 없음</td><td>"채도와 명도"</td><td>값 글 "채도 40%, 명도 80%"</td></tr>
-                  <tr><td>색상 막대 · 알파 막대</td><td><code>slider</code></td><td>"색상" · "불투명도"</td><td><code>access_range</code> { 0, 360, 색상, 1, 10 } · { 0, 100, 알파 × 100, 1, 10 }</td></tr>
-                  <tr><td>견본 칸</td><td><code>button</code></td><td><code>name</code>, 비면 16진 글</td><td>—</td></tr>
-                  <tr><td>16진 칸</td><td><code>edit</code></td><td><code>hex-&gt;name</code>, 비면 "16진 색"</td><td>초안 글, <code>invalid</code></td></tr>
-                  <tr><td>색 칸</td><td><code>combo_box</code></td><td><code>name</code>, 비면 "색"</td><td>16진 글, <code>expanded</code></td></tr>
+                  <tr><td>시·분 칸</td><td><code>edit</code></td><td>"시"·"분"</td><td>확정된 텍스트, <code>invalid</code></td></tr>
+                  <tr><td>스핀 버튼 · 오전·오후 버튼</td><td><code>button</code></td><td>"시 늘리기" 따위 · 버튼 텍스트</td><td>—</td></tr>
+                  <tr><td>컬러 피커 root</td><td><code>group</code></td><td><code>name</code>, 비면 "색"</td><td>값 = 16진 텍스트 (읽기 전용)</td></tr>
+                  <tr><td>판</td><td><code>slider</code>, 범위 없음</td><td>"채도와 명도"</td><td>값 텍스트 "채도 40%, 명도 80%"</td></tr>
+                  <tr><td>색상 슬라이더 · 알파 슬라이더</td><td><code>slider</code></td><td>"색상" · "불투명도"</td><td><code>access_range</code> { 0, 360, 색상, 1, 10 } · { 0, 100, 알파 × 100, 1, 10 }</td></tr>
+                  <tr><td>견본 칸</td><td><code>button</code></td><td><code>name</code>, 비면 16진 텍스트</td><td>—</td></tr>
+                  <tr><td>16진 칸</td><td><code>edit</code></td><td><code>hex-&gt;name</code>, 비면 "16진 색"</td><td>초안 텍스트, <code>invalid</code></td></tr>
+                  <tr><td>색 칸</td><td><code>combo_box</code></td><td><code>name</code>, 비면 "색"</td><td>16진 텍스트, <code>expanded</code></td></tr>
                 </tbody>
               </table>
             </div>
             <div class="prose small">
               <ul>
-                <li><strong>Windows UIA</strong>: 날 칸은 SelectionItem, 격자는 Selection, 칸은 ExpandCollapse, 막대는 RangeValue(SmallChange 1, LargeChange 10)다. 판은 범위가 없어 RangeValue가 서지 않는다. 보조 기술이 숫자로 판의 값을 정할 수 없고, 막대와 16진 칸이 그 길이다.</li>
-                <li><strong>macOS·iOS</strong>: 목록은 <code>AXTable</code>, 행은 <code>AXRow</code>, 글을 받지 않는 콤보는 <code>AXPopUpButton</code>, 막대는 <code>AXSlider</code>다. 막대의 올리기·내리기는 <code>step</code>(1)만큼이다. 설계 문서는 "접근성 규칙은 Win32 UIA 기준"이라고 적지만, 지금 macOS·iOS 다리도 이 역할·이름·범위를 읽는다 (코드에서 확인한 동작).</li>
+                <li><strong>Windows UIA</strong>: 날 칸은 SelectionItem, 격자는 Selection, 칸은 ExpandCollapse, 슬라이더는 RangeValue(SmallChange 1, LargeChange 10)다. 판은 범위가 없어 RangeValue가 서지 않는다. 보조 기술이 숫자로 판의 값을 정할 수 없고, 슬라이더와 16진 칸이 그 길이다.</li>
+                <li><strong>macOS·iOS</strong>: 목록은 <code>AXTable</code>, 행은 <code>AXRow</code>, 텍스트를 받지 않는 콤보는 <code>AXPopUpButton</code>, 슬라이더는 <code>AXSlider</code>다. 슬라이더의 올리기·내리기는 <code>step</code>(1)만큼이다. 설계 문서는 "접근성 규칙은 Win32 UIA 기준"이라고 적지만, 지금 macOS·iOS 다리도 이 역할·이름·범위를 읽는다 (코드에서 확인한 동작).</li>
                 <li>Android에는 접근성 다리가 없다 (<a class="xref" href="accessibility.html">접근성</a>).</li>
               </ul>
             </div>
@@ -2225,23 +2225,23 @@ namespace sample {
           <table class="t">
             <thead><tr><th>주제</th><th>무엇이 다른가</th></tr></thead>
             <tbody>
-              <tr><td>popup 표면</td><td><strong>Windows</strong>는 활성화를 받지 않는 별도 창이다. 키는 앵커 창에서 오고 논리 초점이 popup tree로 보낸다. <strong>Android</strong>는 주 표면 위의 overlay다. 화면 크기로 자르고 넘치면 흘린다 (코드에서 확인한 동작). macOS·iOS의 popup 표면은 이 문서에서 따라가지 않았다</td></tr>
+              <tr><td>popup 표면</td><td><strong>Windows</strong>는 활성화를 받지 않는 별도 창이다. 키는 앵커 창에서 오고 논리 포커스가 popup tree로 보낸다. <strong>Android</strong>는 주 표면 위의 overlay다. 화면 크기로 자르고 넘치면 흘린다 (코드에서 확인한 동작). macOS·iOS의 popup 표면은 이 문서에서 따라가지 않았다</td></tr>
               <tr><td>Esc로 popup 닫기</td><td><strong>Windows</strong>는 <code>VK_ESCAPE</code>, <strong>macOS</strong>는 IME 조합 중이 아닐 때의 Esc, <strong>iOS</strong>는 하드웨어 키보드의 Esc다. <strong>Android</strong>는 뒤로 가기와 하드웨어 Esc가 모두 <code>escape_key</code>다</td></tr>
               <tr><td>주 첫 요일</td><td><strong>Windows</strong> <code>GetLocaleInfoEx</code>, <strong>macOS·iOS</strong> <code>NSCalendar</code>(같은 소스를 iOS 빌드도 짓는다), <strong>Android</strong> <code>java.util.Calendar</code>. 앱이 <code>user_first_weekday()</code>로 읽어 넣을 때만 쓰인다</td></tr>
               <tr><td>달력의 터치</td><td>공용 controller라 모두 같다. 탭은 클릭이고, 달을 넘기는 쓸기는 없다. 칸은 44 안팎을 권한다</td></tr>
-              <tr><td>판·막대의 터치</td><td>시작 거리 6 대신 터치 규칙을 따른다. 축에 맞는 빠른 쓸기는 감싼 창의 스크롤이고, 잠깐 눌러 옮기면 끌기다. <strong>Android</strong>는 허용치를 시스템 값으로 덮는다</td></tr>
-              <tr><td>16진 칸의 확정</td><td><strong>Windows·macOS</strong>는 Enter. <strong>iOS·Android</strong>는 키보드의 확정 단추도 확정이다</td></tr>
+              <tr><td>판·슬라이더의 터치</td><td>시작 거리 6 대신 터치 규칙을 따른다. 축에 맞는 빠른 쓸기는 감싼 창의 스크롤이고, 잠깐 눌러 옮기면 드래그다. <strong>Android</strong>는 허용치를 시스템 값으로 덮는다</td></tr>
+              <tr><td>16진 칸의 확정</td><td><strong>Windows·macOS</strong>는 Enter. <strong>iOS·Android</strong>는 키보드의 확정 버튼도 확정이다</td></tr>
               <tr><td>소프트 키보드</td><td>16진 칸은 <strong>iOS</strong> <code>UIKeyboardTypeDefault</code>, <strong>Android</strong> 일반 키보드다. 시·분 칸은 칸이 <code>number</code>로 올려 <strong>iOS</strong> <code>UIKeyboardTypeNumberPad</code>, <strong>Android</strong> <code>TYPE_CLASS_NUMBER</code>다. Windows·macOS host는 키보드 종류를 읽지 않는다</td></tr>
-              <tr><td>Command+←/→</td><td><strong>macOS</strong>(그리고 iOS의 하드웨어 키보드)는 Home/End로 바꾼다. 달력은 그 달의 1일·말일, 막대는 0·끝이 된다</td></tr>
-              <tr><td>Command+↑/↓</td><td>Home/End로 바뀌지만 주 단축키로 남는다. 달력의 처리기와 막대의 값 걸음이 받지 않고 흐른다 (코드에서 확인한 동작)</td></tr>
+              <tr><td>Command+←/→</td><td><strong>macOS</strong>(그리고 iOS의 하드웨어 키보드)는 Home/End로 바꾼다. 달력은 그 달의 1일·말일, 슬라이더는 0·끝이 된다</td></tr>
+              <tr><td>Command+↑/↓</td><td>Home/End로 바뀌지만 주 단축키로 남는다. 달력의 처리기와 슬라이더의 값 걸음이 받지 않고 흐른다 (코드에서 확인한 동작)</td></tr>
               <tr><td>보조 기술</td><td><strong>Windows</strong> UIA, <strong>macOS</strong> NSAccessibility, <strong>iOS</strong> UIAccessibility. <strong>Android</strong>는 없다</td></tr>
-              <tr><td>판·막대의 그라디언트</td><td>Skia 선형 그라디언트다. Vulkan·CPU 그리기에서 같은 색이 나는지는 설계 문서가 실기기 확인 대상으로 남겨 두었다</td></tr>
+              <tr><td>판·슬라이더의 그라디언트</td><td>Skia 선형 그라디언트다. Vulkan·CPU 그리기에서 같은 색이 나는지는 설계 문서가 실기기 확인 대상으로 남겨 두었다</td></tr>
             </tbody>
           </table>
         </div>
         <div class="prose">
           <ul>
-            <li>시·분 고르기를 쓰는 휴대폰 예제는 없다. <code>examples/selected_nodes</code>의 진입점은 Windows다.</li>
+            <li>타임 피커를 쓰는 휴대폰 예제는 없다. <code>examples/selected_nodes</code>의 진입점은 Windows다.</li>
             <li>위 표는 모두 코드를 읽어 정리한 것이다. 실기기에서 재어 본 결과가 아니다.</li>
           </ul>
         </div>
@@ -2254,30 +2254,30 @@ namespace sample {
         </header>
         <ol class="recap">
           <li><strong>라이브러리는 시계를 읽지 않는다.</strong> <code>today</code>를 주지 않으면 오늘 표시가 없다. 자정을 넘겨도 앱이 바꾸지 않으면 어제가 오늘이다.</li>
-          <li><strong>커서는 앱 상태다.</strong> <code>move_to</code>·<code>turn_month</code>를 받아 커서를 바꾸지 않으면 키와 단추가 먹지 않는 것처럼 보인다.</li>
-          <li><strong><code>move_to</code>에는 초점 요청을 싣고, <code>turn_month</code>에는 싣지 않는다.</strong> 반대로 하면 화살표 뒤에 초점이 날을 따르지 않거나, 단추를 누를 때마다 초점이 날로 가서 같은 단추를 거듭 누를 수 없다.</li>
+          <li><strong>커서는 앱 상태다.</strong> <code>move_to</code>·<code>turn_month</code>를 받아 커서를 바꾸지 않으면 키와 버튼이 먹지 않는 것처럼 보인다.</li>
+          <li><strong><code>move_to</code>에는 포커스 요청을 싣고, <code>turn_month</code>에는 싣지 않는다.</strong> 반대로 하면 화살표 뒤에 포커스가 날을 따르지 않거나, 버튼을 누를 때마다 포커스가 날로 가서 같은 버튼을 거듭 누를 수 없다.</li>
           <li><strong>말일 접기는 이어진다.</strong> 1월 31일의 PageDown은 2월 28일이고, 커서가 2월 28일이 된 뒤의 PageDown은 3월 28일이다. 처음의 31일을 기억하지 않는다 (코드에서 확인한 동작 — test는 한 걸음만 본다). 2월 29일의 Shift+PageDown도 이듬해 2월 28일이고, 돌아와도 28일이다.</li>
           <li><strong>한 frame 안의 키 둘은 한 걸음이다.</strong> 목표를 build 때의 커서에서 세므로 둘째 키가 같은 목표를 낸다.</li>
           <li><strong>범위 밖 값은 지워지지 않는다.</strong> <code>value</code>가 범위 밖이어도 고른 날로 그린다. 저장하기 전에 <code>calendar_contains</code>로 검사한다.</li>
           <li><strong>범위가 뒤집히면 하루다.</strong> 최소가 최대보다 늦으면 최대를 최소로 본다.</li>
           <li><strong>고를 수 없는 날에도 커서가 선다.</strong> Enter가 빈 목록이라 아무 일도 없는 것처럼 보인다. 날 이름의 ", 고를 수 없음"이 까닭을 알린다.</li>
-          <li><strong>달력의 메시지를 일부만 주면 키가 어긋난다.</strong> <code>select</code>만 준 달력은 키 처리기가 서서 Enter·Space를 삼키고 커서 키는 흐른다. <code>turn_month</code>만 준 달력은 단추만 서고 키 처리기가 없다 (코드에서 확인한 동작 — 헤더 주석과 다르다).</li>
-          <li><strong><code>format_iso_date</code>는 화면 글이 아니고, <code>parse_iso_date</code>는 엄격하다.</strong> 화면에는 날짜 칸의 <code>format</code>이나 기본 문구를 쓴다. 사용자가 친 글이나 다른 꼴로 저장한 값은 읽지 않는다.</li>
+          <li><strong>달력의 메시지를 일부만 주면 키가 어긋난다.</strong> <code>select</code>만 준 달력은 키 처리기가 서서 Enter·Space를 삼키고 커서 키는 흐른다. <code>turn_month</code>만 준 달력은 버튼만 서고 키 처리기가 없다 (코드에서 확인한 동작 — 헤더 주석과 다르다).</li>
+          <li><strong><code>format_iso_date</code>는 화면 텍스트가 아니고, <code>parse_iso_date</code>는 엄격하다.</strong> 화면에는 날짜 칸의 <code>format</code>이나 기본 문구를 쓴다. 사용자가 친 텍스트나 다른 꼴로 저장한 값은 읽지 않는다.</li>
           <li><strong>주 첫 요일의 기본은 일요일이다.</strong> OS를 따르려면 앱이 <code>user_first_weekday()</code>로 읽어 넣는다. 그 함수는 부를 때마다 OS에 묻는다.</li>
-          <li><strong>popup은 칸을 배치한 뒤에 짓는다.</strong> <code>below.field</code>는 그 frame에서 배치된 칸의 <code>bounds()</code>(물리 px)다. 이전 frame의 포인터를 쓰면 자리가 틀린다.</li>
+          <li><strong>popup은 칸의 레이아웃이 끝난 뒤에 짓는다.</strong> <code>below.field</code>는 그 frame에서 레이아웃이 끝난 칸의 <code>bounds()</code>(물리 px)다. 이전 frame의 포인터를 쓰면 자리가 틀린다.</li>
           <li><strong>popup을 여닫는 것은 앱이다.</strong> 칸은 메시지만 낸다. 닫힘 계기 메시지(<code>dismiss</code>)도 popup을 빼지 않는다.</li>
-          <li><strong>열 때 초점을 옮기지 않으면 키보드가 popup에 닿지 않는다.</strong> popup은 활성화를 받지 않는 표면이다.</li>
+          <li><strong>열 때 포커스를 옮기지 않으면 키보드가 popup에 닿지 않는다.</strong> popup은 활성화를 받지 않는 표면이다.</li>
           <li><strong>16진 초안은 popup이 닫혀도 저절로 확정되지 않는다.</strong> 떠남 훅은 같은 표면 안의 이동에만 선다. <code>dismiss</code>와 임자가 바뀌는 자리에서 앱이 확정한다.</li>
-          <li><strong>색을 <code>ui_color</code>로 들지 않는다.</strong> HSV → 8비트 → HSV 왕복은 양자화로 어긋나 끄는 동안 손잡이가 흔들린다.</li>
+          <li><strong>색을 <code>ui_color</code>로 들지 않는다.</strong> HSV → 8비트 → HSV 왕복은 양자화로 어긋나 드래그하는 동안 핸들이 흔들린다.</li>
           <li><strong>회색을 넣으면 색상이 0으로 튄다</strong> — <code>hsv_from_color</code>에 지금 값을 keep으로 넘기지 않으면 그렇다.</li>
-          <li><strong>16진 글의 꼴.</strong> 순서는 CSS의 <code>#RRGGBBAA</code>이고 <code>ui_color</code> 리터럴은 <code>0xAARRGGBB</code>다. 알파를 끈 칸에 친 8자리는 <code>wrong_length</code>다. "#" 하나만 친 글은 <code>empty</code>가 아니라 <code>wrong_length</code>다. 거르기는 넣는 조각만 보므로 "##12" 같은 글은 검사가 잡는다.</li>
+          <li><strong>16진 텍스트의 꼴.</strong> 순서는 CSS의 <code>#RRGGBBAA</code>이고 <code>ui_color</code> 리터럴은 <code>0xAARRGGBB</code>다. 알파를 끈 칸에 친 8자리는 <code>wrong_length</code>다. "#" 하나만 친 텍스트는 <code>empty</code>가 아니라 <code>wrong_length</code>다. 거르기는 넣는 조각만 보므로 "##12" 같은 텍스트는 검사가 잡는다.</li>
           <li><strong>판의 메시지는 build 때의 색상·알파를 싣는다.</strong> 같은 frame 안에 두 부분을 함께 조작하면 앞의 것이 덮인다.</li>
-          <li><strong>같은 자리를 눌러도 메시지가 나간다.</strong> 판·막대의 클릭과 견본은 지금 값과 같은지 보지 않는다 (코드에서 확인한 동작 — 헤더 주석은 거른다고 적는다).</li>
-          <li><strong>16진 칸에 초점이 있으면 Enter가 기본 단추로 가지 않는다.</strong> 칸의 처리기가 <code>commit</code>으로 삼킨다.</li>
+          <li><strong>같은 자리를 눌러도 메시지가 나간다.</strong> 판·슬라이더의 클릭과 견본은 지금 값과 같은지 보지 않는다 (코드에서 확인한 동작 — 헤더 주석은 거른다고 적는다).</li>
+          <li><strong>16진 칸에 포커스가 있으면 Enter가 기본 버튼으로 가지 않는다.</strong> 칸의 처리기가 <code>commit</code>으로 삼킨다.</li>
           <li><strong>시·분은 돌지 않는다.</strong> 23시의 ↑, 59분의 ↑는 아무 일도 없고 분이 시로 넘어가지 않는다.</li>
-          <li><strong>시·분 칸의 kind는 라이브러리 것이다.</strong> 정책의 <code>text_target_of</code>에 <code>time_picker_hour</code>·<code>time_picker_minute</code>를 등록해야 글이 들어간다. kind만으로 대상을 정하므로, 한 화면의 시·분 고르기 둘은 같은 편집 대상을 받는다 (코드에서 확인한 동작).</li>
-          <li><strong>친 시각 글은 그대로 남는다.</strong> "7"은 두 자리로 고쳐지지 않는다. <code>read_time_picker</code>는 숫자 칸 규칙으로 읽어 " 7 "·"+7"·전각 "７"도 7시로 읽는다 (코드에서 확인한 동작). 12시간제의 "0"은 틀린 값이다.</li>
-          <li><strong><code>toggle_period</code>를 비우면 오전·오후 단추가 눌리지 않는다.</strong></li>
+          <li><strong>시·분 칸의 kind는 라이브러리 것이다.</strong> 정책의 <code>text_target_of</code>에 <code>time_picker_hour</code>·<code>time_picker_minute</code>를 등록해야 텍스트가 들어간다. kind만으로 대상을 정하므로, 한 화면의 타임 피커 둘은 같은 편집 대상을 받는다 (코드에서 확인한 동작).</li>
+          <li><strong>친 시각 텍스트는 그대로 남는다.</strong> "7"은 두 자리로 고쳐지지 않는다. <code>read_time_picker</code>는 숫자 칸 규칙으로 읽어 " 7 "·"+7"·전각 "７"도 7시로 읽는다 (코드에서 확인한 동작). 12시간제의 "0"은 틀린 값이다.</li>
+          <li><strong><code>toggle_period</code>를 비우면 오전·오후 버튼이 눌리지 않는다.</strong></li>
         </ol>
       </section>
 
@@ -2287,23 +2287,23 @@ namespace sample {
         </header>
         <div class="faq-list">
           <details class="faq"><summary>고른 날짜는 누가 들고 있나?</summary><div class="faq-a"><p class="faq-short">앱이다. <code>calendar_config::value</code>·<code>date_field_config::value</code>로 싣고 <code>select</code>로 받는다.</p><p>요소는 날을 기억하지 않는다. 다음 frame에 앱이 새 값을 실어야 고른 날이 바뀌어 그려진다.</p></div></details>
-          <details class="faq"><summary>보이는 달은 어떻게 바꾸나?</summary><div class="faq-a"><p class="faq-short">커서(<code>cursor</code>)를 바꾼다. 보이는 달은 커서의 달이다.</p><p>이전·다음 단추도 <code>turn_month</code>(없으면 <code>move_to</code>)로 커서를 옮기라고 할 뿐이다. 받은 앱이 커서를 바꾼다.</p></div></details>
+          <details class="faq"><summary>보이는 달은 어떻게 바꾸나?</summary><div class="faq-a"><p class="faq-short">커서(<code>cursor</code>)를 바꾼다. 보이는 달은 커서의 달이다.</p><p>이전·다음 버튼도 <code>turn_month</code>(없으면 <code>move_to</code>)로 커서를 옮기라고 할 뿐이다. 받은 앱이 커서를 바꾼다.</p></div></details>
           <details class="faq"><summary>날짜 칸을 누르면 달력이 저절로 뜨나?</summary><div class="faq-a"><p class="faq-short">아니다. 칸은 <code>set_open(true)</code>를 내고, 앱이 <code>open</code>을 켜고 <code>make_date_picker_popup</code>을 frame에 싣는다.</p><p>닫는 것도 앱이다 (<a class="xref" href="#build-date-field">날짜 칸과 popup</a>).</p></div></details>
           <details class="faq"><summary>달력 popup을 칸 바로 아래에 붙이려면?</summary><div class="faq-a"><p class="faq-short"><code>below</code>에 칸의 <code>bounds()</code>와 표면 사각형을 준다.</p><p>아래 자리가 모자라고 위가 들어가면 위로 뒤집힌다. 가로는 칸 왼쪽에 맞춘 뒤 표면 안으로 민다.</p></div></details>
-          <details class="faq"><summary>popup을 열었는데 화살표가 먹지 않는다.</summary><div class="faq-a"><p class="faq-short">열 때 popup 표면의 커서 날로 초점 요청을 싣는다.</p><p><code>focus_request</code>의 <code>surface</code>에 popup id, 대상에 <code>calendar_element::day_id(owner, 커서)</code>를 준다. 번호(<code>id</code>)를 올려야 새 요청이다.</p></div></details>
+          <details class="faq"><summary>popup을 열었는데 화살표가 먹지 않는다.</summary><div class="faq-a"><p class="faq-short">열 때 popup 표면의 커서 날로 포커스 요청을 싣는다.</p><p><code>focus_request</code>의 <code>surface</code>에 popup id, 대상에 <code>calendar_element::day_id(owner, 커서)</code>를 준다. 번호(<code>id</code>)를 올려야 새 요청이다.</p></div></details>
           <details class="faq"><summary>월요일부터 시작하려면?</summary><div class="faq-a"><p class="faq-short"><code>first_day = std::chrono::Monday</code>를 준다.</p><p>OS 설정을 따르려면 <code>user_first_weekday()</code>로 읽어 넣는다. 시작할 때와 앞으로 올 때만 읽는다.</p></div></details>
-          <details class="faq"><summary>주말이나 휴일을 고르지 못하게 하려면?</summary><div class="faq-a"><p class="faq-short"><code>available</code>을 준다. 그 날에도 커서는 서지만 고르지 못한다.</p><p>고를 수 있는 기간은 <code>bounds</code>다. 그 달 전체가 범위 밖이면 그쪽 단추가 비활성이 된다.</p></div></details>
+          <details class="faq"><summary>주말이나 휴일을 고르지 못하게 하려면?</summary><div class="faq-a"><p class="faq-short"><code>available</code>을 준다. 그 날에도 커서는 서지만 고르지 못한다.</p><p>고를 수 있는 기간은 <code>bounds</code>다. 그 달 전체가 범위 밖이면 그쪽 버튼이 비활성이 된다.</p></div></details>
           <details class="faq"><summary>1월 31일에서 다음 달로 가면?</summary><div class="faq-a"><p class="faq-short">2월 28일(윤년이면 29일)이다. 거기서 다시 다음 달로 가면 3월 28일이다.</p><p>말일로 접은 날을 커서로 들기 때문에 처음의 31일을 기억하지 않는다 (코드에서 확인한 동작). 원래 날을 지켜야 하면 앱이 따로 들고 <code>add_months_clamped</code>를 처음 날에서 센다.</p></div></details>
           <details class="faq"><summary>Home·End는 주의 처음과 끝인가?</summary><div class="faq-a"><p class="faq-short">아니다. 그 달의 1일과 말일이다.</p><p>한 해를 넘기려면 Shift+PageUp·PageDown이다. 월이나 연을 고르는 보기는 없다.</p></div></details>
-          <details class="faq"><summary>날짜를 글로 쳐서 넣을 수 있나?</summary><div class="faq-a"><p class="faq-short">날짜 칸은 글을 받지 않는다.</p><p>필요하면 앱이 텍스트 칸을 따로 두고 <code>parse_iso_date</code> 같은 함수로 읽는다. <code>parse_iso_date</code>는 <code>YYYY-MM-DD</code>만 읽는다.</p></div></details>
+          <details class="faq"><summary>날짜를 텍스트로 쳐서 넣을 수 있나?</summary><div class="faq-a"><p class="faq-short">날짜 칸은 텍스트를 받지 않는다.</p><p>필요하면 앱이 텍스트 칸을 따로 두고 <code>parse_iso_date</code> 같은 함수로 읽는다. <code>parse_iso_date</code>는 <code>YYYY-MM-DD</code>만 읽는다.</p></div></details>
           <details class="faq"><summary>날짜와 시각을 함께 고르려면?</summary><div class="faq-a"><p class="faq-short">날짜 칸 곁에 <code>time_picker_element</code>를 둔다.</p><p>날짜 popup 안에는 시각 칸이 없다 (<a class="xref" href="#build-date-time">날짜와 시각</a>).</p></div></details>
-          <details class="faq"><summary>23시에서 ↑를 누르면 0시가 되나?</summary><div class="faq-a"><p class="faq-short">안 된다. 범위로 접기만 하고 키를 삼킨다.</p><p>59분의 ↑도 시를 올리지 않는다. 돌거나 넘기는 동작이 필요하면 앱이 단추를 따로 둔다.</p></div></details>
+          <details class="faq"><summary>23시에서 ↑를 누르면 0시가 되나?</summary><div class="faq-a"><p class="faq-short">안 된다. 범위로 접기만 하고 키를 삼킨다.</p><p>59분의 ↑도 시를 올리지 않는다. 돌거나 넘기는 동작이 필요하면 앱이 버튼을 따로 둔다.</p></div></details>
           <details class="faq"><summary>12시간제로 보이고 24시간제로 저장하려면?</summary><div class="faq-a"><p class="faq-short"><code>twelve_hour = true</code>, <code>pm</code>, <code>toggle_period</code>를 준다. 저장은 <code>read_time_picker(시, 분, true, pm)</code>의 값이다.</p><p>12 AM은 0시, 12 PM은 12시다 (<a class="xref" href="#build-time-12h">12시간제</a>).</p></div></details>
-          <details class="faq"><summary>색은 어떤 형으로 저장하나?</summary><div class="faq-a"><p class="faq-short">고르는 동안은 <code>hsv_color</code>, 저장은 <code>format_hex_color(color_from_hsv(값), alpha)</code>의 글이다.</p><p>읽을 때는 <code>check_hex_color</code>로 읽고 <code>hsv_from_color(색, 지금 값)</code>으로 바꾼다 (<a class="xref" href="#build-color-store">색 저장</a>).</p></div></details>
-          <details class="faq"><summary>16진 칸에 친 값은 언제 반영되나?</summary><div class="faq-a"><p class="faq-short">확정(<code>commit</code>) 때다. Enter, 같은 표면 안에서 칸을 떠날 때, 휴대폰 키보드의 확정 단추.</p><p>popup이 닫힐 때는 확정이 저절로 서지 않는다. 닫는 길마다 앱이 확정한다.</p></div></details>
-          <details class="faq"><summary>회색 견본을 눌렀더니 색상 막대가 그대로다. 정상인가?</summary><div class="faq-a"><p class="faq-short">정상이다. 회색에는 색상이 없어 지금 색상을 지킨다.</p><p>견본은 <code>hsv_from_color(견본, 지금 값)</code>으로 들어온다. 검정이면 채도도 지킨다.</p></div></details>
-          <details class="faq"><summary>스크린 리더로 판의 값을 정할 수 있나?</summary><div class="faq-a"><p class="faq-short">판에는 범위가 없어 정할 수 없다. 막대와 16진 칸으로 정한다.</p><p>판은 값 글("채도 40%, 명도 80%")을 읽힐 뿐이다. 키보드로는 ↑↓·←→로 움직일 수 있다.</p></div></details>
-          <details class="faq"><summary>색 고르기 popup은 창을 옮기면 닫히나?</summary><div class="faq-a"><p class="faq-short">앱이 정한다. 16진 칸이 있으면 창 이동·활성 전환에 빈 액션을 줘 남기는 것이 권고다.</p><p>빈 액션은 "이 계기에는 닫지 않는다"는 뜻이다. 날짜 popup은 글 칸이 없어 모든 계기에 닫는다.</p></div></details>
+          <details class="faq"><summary>색은 어떤 형으로 저장하나?</summary><div class="faq-a"><p class="faq-short">고르는 동안은 <code>hsv_color</code>, 저장은 <code>format_hex_color(color_from_hsv(값), alpha)</code>의 텍스트다.</p><p>읽을 때는 <code>check_hex_color</code>로 읽고 <code>hsv_from_color(색, 지금 값)</code>으로 바꾼다 (<a class="xref" href="#build-color-store">색 저장</a>).</p></div></details>
+          <details class="faq"><summary>16진 칸에 친 값은 언제 반영되나?</summary><div class="faq-a"><p class="faq-short">확정(<code>commit</code>) 때다. Enter, 같은 표면 안에서 칸을 떠날 때, 휴대폰 키보드의 확정 버튼.</p><p>popup이 닫힐 때는 확정이 저절로 서지 않는다. 닫는 길마다 앱이 확정한다.</p></div></details>
+          <details class="faq"><summary>회색 견본을 눌렀더니 색상 슬라이더가 그대로다. 정상인가?</summary><div class="faq-a"><p class="faq-short">정상이다. 회색에는 색상이 없어 지금 색상을 지킨다.</p><p>견본은 <code>hsv_from_color(견본, 지금 값)</code>으로 들어온다. 검정이면 채도도 지킨다.</p></div></details>
+          <details class="faq"><summary>스크린 리더로 판의 값을 정할 수 있나?</summary><div class="faq-a"><p class="faq-short">판에는 범위가 없어 정할 수 없다. 슬라이더와 16진 칸으로 정한다.</p><p>판은 값 텍스트("채도 40%, 명도 80%")을 읽힐 뿐이다. 키보드로는 ↑↓·←→로 움직일 수 있다.</p></div></details>
+          <details class="faq"><summary>컬러 피커 popup은 창을 옮기면 닫히나?</summary><div class="faq-a"><p class="faq-short">앱이 정한다. 16진 칸이 있으면 창 이동·활성 전환에 빈 액션을 줘 남기는 것이 권고다.</p><p>빈 액션은 "이 계기에는 닫지 않는다"는 뜻이다. 날짜 popup은 텍스트 칸이 없어 모든 계기에 닫는다.</p></div></details>
         </div>
       </section>
 

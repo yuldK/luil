@@ -126,7 +126,7 @@ set(LUIL_MINIMUM_IOS_VERSION "15.0")
             </tbody>
           </table>
         </div>
-        <p class="small muted">판번은 <code>third_party/*-prep*.json</code> 핀 파일과 <code>cmake/verify_codicons.cmake</code>에서 읽었다. submodule은 이 체크아웃에서 초기화되지 않아 판을 적지 않는다. 고정 방식 전체는 <a class="xref" href="testing.html#s5">시험과 빌드 — 고정된 의존성</a>에 있다.</p>
+        <p class="small muted">판번은 <code>third_party/*-prep*.json</code> 핀 파일과 <code>cmake/verify_codicons.cmake</code>에서 읽었다. submodule은 이 체크아웃에서 초기화되지 않아 판을 적지 않는다. 고정 방식 전체는 <a class="xref" href="testing.html#s5">테스트와 빌드 — 고정된 의존성</a>에 있다.</p>
       </section>
 
       <section class="sec" id="skia">
@@ -288,7 +288,7 @@ xcrun simctl launch --console booted io.github.yuldk.luil.mobile-demo
             <li data-lines="12-15" data-title="x64를 정한다">명령 줄의 <code>-A x64</code>와 같다. luil의 configure는 generator 플랫폼이 x64인지 본다. preset 없이 내 프로젝트를 configure할 때도 <code>-A x64</code>를 준다.</li>
             <li data-lines="16" data-title="빌드 디렉터리"><code>build/&lt;preset 이름&gt;</code>이다. 예제 실행 파일의 자리(<code>build\vs2026-examples\examples\Debug\luil_hello.exe</code>)가 여기서 나온다.</li>
             <li data-lines="17-21" data-title="호스트 조건">Windows preset은 Windows 호스트에서만 보인다. macOS·iOS preset은 macOS 호스트에서만 보인다.</li>
-            <li data-lines="22-26" data-title="SDK와 기본 꺼짐">Windows SDK 판을 10.0.22621.0으로 준다(<code>CMAKE_SYSTEM_VERSION</code>). luil은 고른 SDK가 그보다 낮으면 멈춘다. 시험과 분석은 끈 채로 시작하고, 이것을 이어받는 preset이 하나씩 켠다.</li>
+            <li data-lines="22-26" data-title="SDK와 기본 꺼짐">Windows SDK 판을 10.0.22621.0으로 준다(<code>CMAKE_SYSTEM_VERSION</code>). luil은 고른 SDK가 그보다 낮으면 멈춘다. 테스트와 분석은 끈 채로 시작하고, 이것을 이어받는 preset이 하나씩 켠다.</li>
           </ol>
         </div>
         <div class="table-wrap">
@@ -307,7 +307,7 @@ xcrun simctl launch --console booted io.github.yuldk.luil.mobile-demo
             </tbody>
           </table>
         </div>
-        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">기능 다섯은 예제·시험 preset만 켠다</span>SVG·텍스트 모양 잡기(+fallback)·AVIF·Lottie는 라이브러리 옵션의 기본이 끔이고, 라이브러리만 짓는 <code>vs2026</code> preset도 끈 채다. 그 구성을 설치해 쓰는 앱에서는 그 API가 남아 있되 <code>unsupported_format</code>으로 답한다. 설치본의 <code>luil-config.cmake</code>는 무엇을 켰는지 옵션과 같은 이름의 변수(<code>LUIL_ENABLE_SVG</code> 등)로 알린다.</div></div>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">기능 다섯은 예제·테스트 preset만 켠다</span>SVG·텍스트 모양 잡기(+fallback)·AVIF·Lottie는 라이브러리 옵션의 기본이 끔이고, 라이브러리만 짓는 <code>vs2026</code> preset도 끈 채다. 그 구성을 설치해 쓰는 앱에서는 그 API가 남아 있되 <code>unsupported_format</code>으로 답한다. 설치본의 <code>luil-config.cmake</code>는 무엇을 켰는지 옵션과 같은 이름의 변수(<code>LUIL_ENABLE_SVG</code> 등)로 알린다.</div></div>
       </section>
 
       <section class="sec" id="consume">
@@ -410,8 +410,8 @@ target_link_libraries(my_app PRIVATE luil::luil)
           <ol class="walk-steps-src">
             <li data-lines="24" data-title="luil을 들인다">이 줄이 luil의 configure를 돌린다. 플랫폼·generator·Skia 검사가 여기서 일어나고, 실패하면 앱의 configure도 멈춘다.</li>
             <li data-lines="25-27" data-title="부모 scope의 세 변수">고지·<code>.rc</code> 함수가 이 변수를 읽는데, luil 안에서 <code>set()</code>한 값은 부모 scope에 보이지 않는다(<a class="src" data-gh="cmake/generate_notices.cmake:262-273"><code>generate_notices.cmake:262</code></a>). 빠뜨리면 경로 앞부분이 비어 라이선스 파일을 찾지 못하고 멈춘다.</li>
-            <li data-lines="28-31" data-title="고지와 .rc 조각">제3자 고지 파일을 만들고, Codicons 글꼴·라이선스 둘·고지를 리소스 101~104로 싣는 <code>.rc</code> 조각을 짓는다. 앱의 아이콘·manifest·버전 리소스는 따로 더하고, ID 101~104는 비워 둔다.</li>
-            <li data-lines="32" data-title="실행 파일에 넣는다">조각을 실행 파일 소스에 넣는다. 빠뜨리면 빌드는 되고 실행할 때 시작 실패 상자가 뜬다(<a class="xref" href="#assets">자산과 글꼴</a>).</li>
+            <li data-lines="28-31" data-title="고지와 .rc 조각">제3자 고지 파일을 만들고, Codicons 폰트·라이선스 둘·고지를 리소스 101~104로 싣는 <code>.rc</code> 조각을 짓는다. 앱의 아이콘·manifest·버전 리소스는 따로 더하고, ID 101~104는 비워 둔다.</li>
+            <li data-lines="32" data-title="실행 파일에 넣는다">조각을 실행 파일 소스에 넣는다. 빠뜨리면 빌드는 되고 실행할 때 시작 실패 메시지 박스가 뜬다(<a class="xref" href="#assets">자산과 폰트</a>).</li>
             <li data-lines="33" data-title="링크는 하나">링크는 <code>luil::luil</code>이다. 플랫폼을 모르는 층 <code>luil_core</code>는 PUBLIC으로 따라오고, Skia·nlohmann·WebView2도 빌드 트리에서 함께 이어진다.</li>
           </ol>
         </div>
@@ -581,7 +581,7 @@ endif()
             </tbody>
           </table>
         </div>
-        <div class="callout think"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">우산 헤더는 네 플랫폼의 진입을 모두 든다</span>README와 <code>luil.h</code>의 주석대로 우산 헤더가 공개 API 전체다. <code>luil/macos/macos_app.h</code>·<code>luil/ios/ios_app.h</code>도 든다(<code>luil.h:166-172</code>). 둘 다 선언만 담은 헤더라 다른 플랫폼에서 include해도 컴파일되고, 부르면 그 플랫폼에서만 링크된다. 2026-11-29 전의 판에는 이 둘이 없어 <code>cmake/verify_umbrella_header.cmake</code>(Windows 시험 구성의 <code>luil_umbrella_header</code> test가 부르는 스크립트)가 두 헤더가 빠졌다고 멈췄다. hello의 macOS·iOS 진입 파일은 그 헤더를 직접 include한다 — 그래도 된다.</div></div>
+        <div class="callout think"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">우산 헤더는 네 플랫폼의 진입을 모두 든다</span>README와 <code>luil.h</code>의 주석대로 우산 헤더가 공개 API 전체다. <code>luil/macos/macos_app.h</code>·<code>luil/ios/ios_app.h</code>도 든다(<code>luil.h:166-172</code>). 둘 다 선언만 담은 헤더라 다른 플랫폼에서 include해도 컴파일되고, 부르면 그 플랫폼에서만 링크된다. 2026-11-29 전의 판에는 이 둘이 없어 <code>cmake/verify_umbrella_header.cmake</code>(Windows 테스트 구성의 <code>luil_umbrella_header</code> test가 부르는 스크립트)가 두 헤더가 빠졌다고 멈췄다. hello의 macOS·iOS 진입 파일은 그 헤더를 직접 include한다 — 그래도 된다.</div></div>
         <div class="prose">
           <p>공개 헤더는 <code>&lt;windows.h&gt;</code>를 품지 않는다. <code>wWinMain</code>을 쓰는 파일이 직접 들인다 — hello의 <code>main.cpp</code>가 그렇다.</p>
         </div>
@@ -867,7 +867,7 @@ namespace hello {
           <ol class="walk-steps-src">
             <li data-lines="29-49" data-title="handle">메시지 종류마다 한 갈래다. 상태를 바꾸는 곳은 여기뿐이고, 모르는 메시지는 그냥 지나간다. 기능을 더할 때는 intent 하나와 갈래 하나를 더한다.</li>
             <li data-lines="33-38" data-title="종료 메시지">저장할 것이 있으면 여기서 제출하고 <code>closed_</code>를 세운다.</li>
-            <li data-lines="51-57" data-title="첫 frame">크기 메시지가 오기 전에도 불린다. 크기 0을 그대로 쓰지 않고 기본값을 둔다. 길이는 논리 픽셀, 배치 좌표는 물리 픽셀이다(<a class="xref" href="layout.html#s2">두 가지 픽셀</a>).</li>
+            <li data-lines="51-57" data-title="첫 frame">크기 메시지가 오기 전에도 불린다. 크기 0을 그대로 쓰지 않고 기본값을 둔다. 길이는 논리 픽셀, 레이아웃 좌표는 물리 픽셀이다(<a class="xref" href="layout.html#s2">두 가지 픽셀</a>).</li>
             <li data-lines="109-114" data-title="게시">root를 <code>ui_tree</code>로 감싸 frame에 싣는다. 생략한 가운데(58–108행)의 tree 짓기는 <a class="xref" href="overview.html#s7">개요의 hello 읽기 ②</a>가 줄마다 읽는다.</li>
             <li data-lines="116-124" data-title="종료 신호와 완료">UI thread에서도 불리므로 <code>closed_</code>는 atomic이다. 참이 되지 않으면 창을 닫을 때마다 종료가 시간 예산(3초)을 다 쓰고 저장을 포기한다.</li>
             <li data-lines="126-130" data-title="delegate의 크기 메시지">UI thread에서 불린다. 받은 크기·배율을 메시지로 돌려줄 뿐 상태를 만지지 않는다. delegate를 꽂지 않으면 이 메시지가 아예 없다.</li>
@@ -885,9 +885,9 @@ namespace hello {
               <tr><td><code>make_window_metrics_message</code> · <code>make_metrics_message</code></td><td>창 크기·배율이 바뀔 때. host는 뒤의 것을 부르고, 그 기본이 앞의 것을 부른다 — 폭 등급이 필요한 앱만 뒤의 것을 넓힌다</td><td>앱 메시지</td></tr>
               <tr><td><code>make_lifecycle_message</code></td><td>앱이 보이거나 사라질 때 (모바일). Win32는 지금 부르지 않는다</td><td>앱 메시지</td></tr>
               <tr><td><code>make_system_appearance_message</code></td><td>시스템 외양(밝기·대비 등)이 바뀔 때</td><td>앱 메시지</td></tr>
-              <tr><td><code>make_file_dialog_message</code></td><td>파일 대화 상자의 결과 (취소·실패도)</td><td>앱 메시지</td></tr>
+              <tr><td><code>make_file_dialog_message</code></td><td>파일 다이얼로그의 결과 (취소·실패도)</td><td>앱 메시지</td></tr>
               <tr><td><code>win32::window_delegate::make_window_placement_message</code></td><td>주 창의 배치가 바뀔 때 (데스크톱)</td><td>앱 메시지</td></tr>
-              <tr><td><code>win32::window_delegate::on_file_dropped</code></td><td>받는 element가 없는 파일 끌어 놓기 (데스크톱)</td><td>소비했으면 참</td></tr>
+              <tr><td><code>win32::window_delegate::on_file_dropped</code></td><td>받는 element가 없는 파일 드래그 앤 드롭 (데스크톱)</td><td>소비했으면 참</td></tr>
             </tbody>
           </table>
         </div>
@@ -939,10 +939,10 @@ int WINAPI wWinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPWSTR, _In_ int)
 </script></div>
           <ol class="walk-steps-src">
             <li data-lines="19-24" data-title="include">앱 헤더(그 안의 <code>luil/luil.h</code>)와, <code>wWinMain</code>의 형식을 위한 <code>&lt;windows.h&gt;</code>다.</li>
-            <li data-lines="26-32" data-title="창보다 먼저">DPI 인지와 COM STA를 켠다. COM이 실패해도 앱은 뜨지만 파일 대화 상자·TSF·OS 끌어 놓기가 조용히 꺼지고, 접근성은 이 STA를 전제로 한다. 까닭은 <a class="xref" href="overview.html#s6">개요의 hello 읽기 ①</a>에 있다.</li>
+            <li data-lines="26-32" data-title="창보다 먼저">DPI 인지와 COM STA를 켠다. COM이 실패해도 앱은 뜨지만 파일 다이얼로그·TSF·OS 드래그 앤 드롭이 조용히 꺼지고, 접근성은 이 STA를 전제로 한다. 까닭은 <a class="xref" href="overview.html#s6">개요의 hello 읽기 ①</a>에 있다.</li>
             <li data-lines="34-42" data-title="창 설정">길이는 논리 픽셀이다. <code>caption</code>의 값은 tree에 그리는 <code>caption_element</code>의 설정과 같아야 한다 — 하나는 창의 비클라이언트 판정에, 하나는 그리기에 쓰여 버튼 자리가 맞물린다(<code>hello_app.cpp</code>의 <code>make_caption</code> 주석).</li>
             <li data-lines="51-57" data-title="세 조각">driver는 꼭 꽂는다 — 비면 host 없이 caption만 그린다. delegate가 비면 크기 메시지가 없다. 텍스트 입력이 없으니 정책은 비워 둔다. 셋 다 이 함수가 돌아올 때까지 살아 있어야 한다.</li>
-            <li data-lines="59-61" data-title="메시지 루프">창이 닫히고 종료 절차가 끝나면 돌아온다. 반환값이 프로세스 종료 코드이고, 시작에 실패하면 메시지 상자를 띄운 뒤 1이다.</li>
+            <li data-lines="59-61" data-title="메시지 루프">창이 닫히고 종료 절차가 끝나면 돌아온다. 반환값이 프로세스 종료 코드이고, 시작에 실패하면 메시지 박스를 띄운 뒤 1이다.</li>
           </ol>
         </div>
         <h3>텍스트 입력이 생기면: 정책</h3>
@@ -956,7 +956,7 @@ int WINAPI wWinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPWSTR, _In_ int)
     environment.delegate = &delegate;
 </script></div>
         <div class="prose">
-          <p>텍스트 칸·휠·단축키가 생기면 <a class="xref" href="api.html#interaction-policy"><code>interaction_policy</code></a>를 구현해 <code>environment.policy</code>에 꽂는다. 정책은 input thread에서 불리고, 어떤 element 종류가 텍스트 칸인지(<code>text_target_of</code>)와 편집 요청을 앱 메시지로 바꾸는 일(<code>make_text_edit_action</code>)을 맡는다. widgets 예제의 정책이 텍스트 대상·편집·휠·초점 이동을 모두 보인다(<a class="xref" href="input.html">입력과 초점</a>).</p>
+          <p>텍스트 칸·휠·단축키가 생기면 <a class="xref" href="api.html#interaction-policy"><code>interaction_policy</code></a>를 구현해 <code>environment.policy</code>에 꽂는다. 정책은 input thread에서 불리고, 어떤 element 종류가 텍스트 칸인지(<code>text_target_of</code>)와 편집 요청을 앱 메시지로 바꾸는 일(<code>make_text_edit_action</code>)을 맡는다. widgets 예제의 정책이 텍스트 대상·편집·휠·포커스 이동을 모두 보인다(<a class="xref" href="input.html">입력과 포커스</a>).</p>
         </div>
         <h3>옛 이름과 새 이름</h3>
         <div class="code" data-lang="cpp" data-src="include/luil/win32/app_host.h:3-11,15-23" data-path="include/luil/win32/app_host.h" data-start="3"><script type="text/plain">
@@ -1143,7 +1143,7 @@ luil_ios_sign_bundle(my_app
 </script></div>
             <div class="prose small">
               <ul>
-                <li>두 함수는 luil의 CMake가 iOS 구성에서 들이므로 하위로 들인 앱이 부를 수 있다. 예제도 같은 함수를 같은 차례로 부른다(<code>examples/ios.cmake</code>).</li>
+                <li>두 함수는 luil의 CMake가 iOS 구성에서 들이므로 하위로 들인 앱이 부를 수 있다. 예제도 같은 함수를 같은 순서로 부른다(<code>examples/ios.cmake</code>).</li>
                 <li>서명은 대상마다 한 번, 번들을 바꾸는 빌드 뒤 단계를 모두 건 다음 맨 마지막이다. 서명 뒤에 바뀐 파일이 있으면 기기가 설치를 거절한다.</li>
                 <li>Info.plist에는 장면 목록(<code>UIApplicationSceneManifest</code>)이 있어야 host가 장면을 세운다. 빈 <code>UILaunchScreen</code>이 없으면 iOS가 옛 화면 크기(호환 모드)로 띄운다(<code>examples/ios/Info.plist.in</code>의 주석).</li>
                 <li><code>run_application</code>은 돌아오지 않는다. driver·delegate는 <code>static</code>으로 둔다.</li>
@@ -1155,18 +1155,18 @@ luil_ios_sign_bundle(my_app
 
       <section class="sec" id="assets">
         <header class="sec-head">
-          <h2>자산과 글꼴</h2>
-          <p class="lede">Windows 실행 파일에는 luil이 찾는 리소스 넷이 들어 있어야 한다. 다른 플랫폼은 Codicons 글꼴이 라이브러리 안에 있다. 생성 헤더는 빌드가 만들고, 앱 글꼴·그림과 고지 화면은 앱의 몫이다.</p>
+          <h2>자산과 폰트</h2>
+          <p class="lede">Windows 실행 파일에는 luil이 찾는 리소스 넷이 들어 있어야 한다. 다른 플랫폼은 Codicons 폰트가 라이브러리 안에 있다. 생성 헤더는 빌드가 만들고, 앱 폰트·이미지와 고지 화면은 앱의 몫이다.</p>
         </header>
         <div class="table-wrap">
           <table class="t">
             <thead><tr><th>무엇</th><th>Windows</th><th>Android · macOS · iOS</th></tr></thead>
             <tbody>
-              <tr><td>Codicons 글꼴 (<code>codicon.ttf</code>)</td><td>실행 파일 리소스 101 — <code>.rc</code> 조각</td><td>라이브러리에 내장 — 빌드가 바이트 배열로 싣는다 (<code>luil_codicon_font</code>)</td></tr>
+              <tr><td>Codicons 폰트 (<code>codicon.ttf</code>)</td><td>실행 파일 리소스 101 — <code>.rc</code> 조각</td><td>라이브러리에 내장 — 빌드가 바이트 배열로 싣는다 (<code>luil_codicon_font</code>)</td></tr>
               <tr><td>Codicons 라이선스 둘</td><td>리소스 102·103</td><td>실행 파일에 싣는 단계가 없다 — 앱의 고지 화면에 싣는다</td></tr>
               <tr><td>제3자 고지</td><td>리소스 104 — <code>luil_generate_third_party_notices</code>가 짓는다</td><td>고지 생성기는 Windows 실행 파일 리소스용이다(문서). 앱이 직접 싣는다</td></tr>
               <tr><td>생성 헤더</td><td colspan="2">빌드 트리의 <code>generated/include</code>, 설치본의 <code>include/</code> — <a class="xref" href="#generated">아래 표</a></td></tr>
-              <tr><td>앱의 글꼴·그림</td><td>데모는 실행 파일 옆의 <code>assets</code>에 복사한다</td><td>macOS 번들은 <code>Contents/Resources</code>. 모바일 demo는 견본 그림을 바이트 배열로 싣는다</td></tr>
+              <tr><td>앱의 폰트·이미지</td><td>데모는 실행 파일 옆의 <code>assets</code>에 복사한다</td><td>macOS 번들은 <code>Contents/Resources</code>. 모바일 demo는 견본 이미지를 바이트 배열로 싣는다</td></tr>
             </tbody>
           </table>
         </div>
@@ -1208,7 +1208,7 @@ luil_ios_sign_bundle(my_app
 </script></div>
         </div>
         <div class="prose">
-          <p><code>run_application_window</code>는 창을 만들기 전에 이 넷을 찾는다(<a class="src" data-gh="src/win32/win32_window.cpp:4115-4122"><code>win32_window.cpp:4118</code></a>). 하나라도 없으면 "luil startup error" 메시지 상자에 진단 글을 띄우고 1을 돌려준다. <code>.rc</code> 조각을 실행 파일 소스에 넣지 않은 첫 앱이 가장 흔히 만나는 실패다 — 빌드는 아무 경고 없이 성공한다.</p>
+          <p><code>run_application_window</code>는 창을 만들기 전에 이 넷을 찾는다(<a class="src" data-gh="src/win32/win32_window.cpp:4115-4122"><code>win32_window.cpp:4118</code></a>). 하나라도 없으면 "luil startup error" 메시지 박스에 진단 텍스트를 띄우고 1을 돌려준다. <code>.rc</code> 조각을 실행 파일 소스에 넣지 않은 첫 앱이 가장 흔히 만나는 실패다 — 빌드는 아무 경고 없이 성공한다.</p>
         </div>
         <div class="code" data-lang="cmake" data-src="src/CMakeLists.txt:839-854" data-path="src/CMakeLists.txt" data-start="839"><script type="text/plain">
 if(LUIL_PLATFORM STREQUAL "android")
@@ -1229,7 +1229,7 @@ if(LUIL_PLATFORM STREQUAL "android")
         VERBATIM)
 </script></div>
         <div class="prose">
-          <p>Android·macOS·iOS는 같은 글꼴을 라이브러리 소스로 바꿔 싣는다. 앱이 APK assets나 번들 자원에 넣는 단계를 만들지 않으려는 것이다.</p>
+          <p>Android·macOS·iOS는 같은 폰트를 라이브러리 소스로 바꿔 싣는다. 앱이 APK assets나 번들 자원에 넣는 단계를 만들지 않으려는 것이다.</p>
         </div>
         <h3 id="generated">생성 헤더</h3>
         <div class="table-wrap">
@@ -1266,12 +1266,12 @@ if(LUIL_PLATFORM STREQUAL "android")
         <div class="prose">
           <p>설치본을 쓰는 test 소비자의 한 대목이다. 상수 헤더는 우산 헤더에 들지 않아 따로 들인다. <code>glyph_config::typeface</code>가 비어 있으면 내장 Codicons로 그리므로, 보통의 앱은 <code>load_codicon_typeface</code>를 부를 일이 없다.</p>
         </div>
-        <h3>앱 글꼴을 함께 배포할 때</h3>
+        <h3>앱 폰트를 함께 배포할 때</h3>
         <div class="prose">
-          <p>저장소의 예제에는 앱 글꼴을 등록하는 코드가 없어 아래에 썼다. 글꼴 이름과 파일 이름은 예시다. 기본 UI 글꼴은 앱이 시작하기 전에 정한다 — 이미 만든 화면과 글꼴 객체는 저절로 바뀌지 않는다(<code>luil/text/fonts.h</code>).</p>
+          <p>저장소의 예제에는 앱 폰트를 등록하는 코드가 없어 아래에 썼다. 폰트 이름과 파일 이름은 예시다. 기본 UI 폰트는 앱이 시작하기 전에 정한다 — 이미 만든 화면과 폰트 객체는 저절로 바뀌지 않는다(<code>luil/text/fonts.h</code>).</p>
         </div>
-        <div class="code" data-lang="cpp" data-label="앱 글꼴 등록 (직접 작성)" data-compile="pre-fonts"><script type="text/plain">
-// 실행 파일과 함께 배포한 글꼴 파일을 한 가족으로 묶어 기본 UI 글꼴로 앞세운다.
+        <div class="code" data-lang="cpp" data-label="앱 폰트 등록 (직접 작성)" data-compile="pre-fonts"><script type="text/plain">
+// 실행 파일과 함께 배포한 폰트 파일을 한 가족으로 묶어 기본 UI 폰트로 앞세운다.
 // 창을 띄우기 전에(run_application_window·run_application 앞에서) 한 번 부른다.
 bool register_app_fonts(const std::filesystem::path& font_directory)
 {
@@ -1284,7 +1284,7 @@ bool register_app_fonts(const std::filesystem::path& font_directory)
     }
     if (faces.empty())
         return false;
-    // OS에 설치하지 않고 한 가족 이름으로 등록한다. 같은 이름의 설치 글꼴보다 앞선다.
+    // OS에 설치하지 않고 한 가족 이름으로 등록한다. 같은 이름의 설치 폰트보다 앞선다.
     luil::register_font_family(u8"Pretendard", std::move(faces));
     // 앞에서부터 찾는다.
     luil::set_ui_typeface_families({ u8"Pretendard", u8"Segoe UI" });
@@ -1301,7 +1301,7 @@ namespace sample {
 }
 </script>
         <div class="prose">
-          <p>글꼴 디렉터리는 앱이 정한다. 데모는 실행 파일의 디렉터리를 쓰고, macOS 번들 안에서는 <code>Contents/Resources</code>를 답한다.</p>
+          <p>폰트 디렉터리는 앱이 정한다. 데모는 실행 파일의 디렉터리를 쓰고, macOS 번들 안에서는 <code>Contents/Resources</code>를 답한다.</p>
         </div>
         <div class="code" data-lang="cpp" data-src="examples/demo/common.cpp:54-68" data-path="examples/demo/common.cpp" data-start="54"><script type="text/plain">
     std::filesystem::path executable_directory()
@@ -1368,7 +1368,7 @@ namespace sample {
                   <tr><td><code>The nlohmann/json submodule is not initialized: …</code></td><td>submodule을 받지 않았다</td><td><code>git submodule update --init third_party/nlohmann_json</code></td><td><a class="src" data-gh="cmake/dependencies/nlohmann_json.cmake:14-18"><code>nlohmann_json.cmake:15</code></a></td></tr>
                   <tr><td><code>The WebView2 SDK package was not found: …</code></td><td>웹뷰를 켠 구성인데 SDK가 없다</td><td><code>scripts/fetch_webview2.ps1</code>, 또는 <code>LUIL_ENABLE_WEBVIEW=OFF</code></td><td><a class="src" data-gh="cmake/dependencies/webview2.cmake:15-25"><code>webview2.cmake:17</code></a></td></tr>
                   <tr><td><code>The GameActivity package was not found: …</code></td><td>Android 구성인데 GameActivity를 받지 않았다</td><td><code>scripts/fetch_game_activity.ps1</code></td><td><a class="src" data-gh="cmake/dependencies/game_activity.cmake:15-22"><code>game_activity.cmake:18</code></a></td></tr>
-                  <tr><td><code>The Catch2 submodule is not initialized: …</code></td><td>시험 구성인데 submodule이 없다</td><td><code>git submodule update --init third_party/catch2</code>, 또는 <code>LUIL_BUILD_TESTS=OFF</code></td><td><a class="src" data-gh="cmake/dependencies/catch2.cmake:7-12"><code>catch2.cmake:8</code></a></td></tr>
+                  <tr><td><code>The Catch2 submodule is not initialized: …</code></td><td>테스트 구성인데 submodule이 없다</td><td><code>git submodule update --init third_party/catch2</code>, 또는 <code>LUIL_BUILD_TESTS=OFF</code></td><td><a class="src" data-gh="cmake/dependencies/catch2.cmake:7-12"><code>catch2.cmake:8</code></a></td></tr>
                   <tr><td><code>Codicons checksum mismatch: …</code></td><td>Codicons 파일의 바이트가 바뀌었다(줄 끝 변환 등). 저장소는 <code>.gitattributes</code>로 이 폴더의 변환을 끈다</td><td>원본 파일을 되살린다</td><td><a class="src" data-gh="cmake/verify_codicons.cmake:21-27"><code>verify_codicons.cmake:23</code></a></td></tr>
                   <tr><td><code>MD4C checksum mismatch: …</code></td><td>같은 까닭으로 MD4C 원본이 바뀌었다</td><td>원본 파일을 되살린다</td><td><a class="src" data-gh="src/CMakeLists.txt:1221-1232"><code>src/CMakeLists.txt:1230</code></a></td></tr>
                 </tbody>
@@ -1399,7 +1399,7 @@ namespace sample {
                 <thead><tr><th>증상</th><th>원인</th><th>고치기</th><th>근거</th></tr></thead>
                 <tbody>
                   <tr><td>링크가 CRT 불일치로 멈춘다 (링커의 <code>/FAILIFMISMATCH</code>)</td><td>앱의 CRT가 Skia의 <code>/MT</code>·<code>/MTd</code>와 다르다. 소스 트리로 넣으면 luil은 앱의 설정을 따르고, 앱의 CRT는 configure가 검사하지 않는다</td><td><code>CMAKE_MSVC_RUNTIME_LIBRARY</code>를 <code>MultiThreaded$&lt;$&lt;CONFIG:Debug&gt;:Debug&gt;</code>로, luil보다 먼저 정한다</td><td><a class="src" data-gh="docs/skia-build.md:157-163"><code>skia-build.md:163</code></a> · <a class="src" data-gh="CMakeLists.txt:5-9"><code>CMakeLists.txt:5</code></a></td></tr>
-                  <tr><td>링커가 진입점(<code>main</code>이나 <code>wWinMain</code>)을 찾지 못한다</td><td><code>wWinMain</code>을 쓰는데 대상을 <code>WIN32</code> 없이 지었거나 그 반대다. 저장소에서 따로 시험한 동작이 아니라 MSVC의 서브시스템 규칙이다</td><td>창 앱은 <code>add_executable(… WIN32 …)</code></td><td><a class="src" data-gh="examples/CMakeLists.txt:23-25"><code>examples/CMakeLists.txt:23</code></a></td></tr>
+                  <tr><td>링커가 진입점(<code>main</code>이나 <code>wWinMain</code>)을 찾지 못한다</td><td><code>wWinMain</code>을 쓰는데 대상을 <code>WIN32</code> 없이 지었거나 그 반대다. 저장소에서 따로 테스트한 동작이 아니라 MSVC의 서브시스템 규칙이다</td><td>창 앱은 <code>add_executable(… WIN32 …)</code></td><td><a class="src" data-gh="examples/CMakeLists.txt:23-25"><code>examples/CMakeLists.txt:23</code></a></td></tr>
                   <tr><td>링커가 <code>building for 'iOS-simulator', but linking in object file ... built for 'iOS'</code>로 멈춘다</td><td>기기용 Skia를 시뮬레이터 구성에 넣었다 (반대도 같다)</td><td>SDK에 맞는 패키지를 받는다</td><td><a class="src" data-gh="docs/skia-build.md:206"><code>skia-build.md:206</code></a></td></tr>
                   <tr><td>Apple 헤더를 들인 앱의 <code>.mm</code>에서 luil 헤더의 <code>check</code>가 매크로로 펼쳐진다</td><td><code>AssertMacros.h</code>가 <code>check</code>·<code>verify</code>·<code>require</code>를 매크로로 정의한다. luil은 이를 막는 정의를 자기 대상(<code>luil_options</code>)에만 건다. 코드에서 읽은 것이고 소비자 test는 없다</td><td>앱 대상에도 <code>__ASSERT_MACROS_DEFINE_VERSIONS_WITHOUT_UNDERSCORES=0</code>을 정의한다</td><td><a class="src" data-gh="cmake/platform/macos.cmake:53-71"><code>macos.cmake:53</code></a></td></tr>
                   <tr><td>새 MSVC에서 luil 자신의 소스가 경고로 멈춘다</td><td>luil 소스에는 경고=오류(<code>/WX</code>)가 걸려 있다</td><td><code>LUIL_WARNINGS_AS_ERRORS=OFF</code></td><td><a class="src" data-gh="CMakeLists.txt:473-476"><code>CMakeLists.txt:476</code></a></td></tr>
@@ -1413,10 +1413,10 @@ namespace sample {
               <table class="t ts wide">
                 <thead><tr><th>증상 · 메시지</th><th>원인</th><th>고치기</th><th>근거</th></tr></thead>
                 <tbody>
-                  <tr><td>메시지 상자 "luil startup error" — <code>Required executable resource not found.</code></td><td>실행 파일에 <code>.rc</code> 조각(리소스 101~104)이 없다</td><td><code>luil_configure_resource_script</code>가 지은 <code>.rc</code>를 대상 소스에 넣는다</td><td><a class="src" data-gh="src/win32/embedded_assets.cpp:57-64"><code>embedded_assets.cpp:61</code></a></td></tr>
-                  <tr><td>메시지 상자 — <code>Failed to create a Skia typeface from the embedded Codicons font.</code></td><td>리소스 101의 바이트로 Skia 글꼴을 만들지 못했다</td><td>Codicons 원본을 되살리고 다시 짓는다</td><td><a class="src" data-gh="src/win32/embedded_assets.cpp:66-70"><code>embedded_assets.cpp:68</code></a></td></tr>
+                  <tr><td>메시지 박스 "luil startup error" — <code>Required executable resource not found.</code></td><td>실행 파일에 <code>.rc</code> 조각(리소스 101~104)이 없다</td><td><code>luil_configure_resource_script</code>가 지은 <code>.rc</code>를 대상 소스에 넣는다</td><td><a class="src" data-gh="src/win32/embedded_assets.cpp:57-64"><code>embedded_assets.cpp:61</code></a></td></tr>
+                  <tr><td>메시지 박스 — <code>Failed to create a Skia typeface from the embedded Codicons font.</code></td><td>리소스 101의 바이트로 Skia 폰트를 만들지 못했다</td><td>Codicons 원본을 되살리고 다시 짓는다</td><td><a class="src" data-gh="src/win32/embedded_assets.cpp:66-70"><code>embedded_assets.cpp:68</code></a></td></tr>
                   <tr><td>창에 caption만 있고 앱 화면이 없다</td><td><code>environment.driver</code>가 비었다 — host 없이 caption만 그린다</td><td>driver를 꽂는다</td><td><a class="src" data-gh="include/luil/win32/win32_window.h:509-513"><code>win32_window.h:510</code></a></td></tr>
-                  <tr><td>창 크기를 바꿔도 배치가 그대로다</td><td>delegate를 꽂지 않았거나 크기 메시지를 <code>handle</code>에서 처리하지 않는다. delegate가 없으면 크기 메시지가 없다</td><td><code>make_window_metrics_message</code>를 넓히고 <code>handle</code>에 갈래를 둔다</td><td><a class="src" data-gh="src/win32/win32_window.cpp:1835-1838"><code>win32_window.cpp:1837</code></a></td></tr>
+                  <tr><td>창 크기를 바꿔도 레이아웃이 그대로다</td><td>delegate를 꽂지 않았거나 크기 메시지를 <code>handle</code>에서 처리하지 않는다. delegate가 없으면 크기 메시지가 없다</td><td><code>make_window_metrics_message</code>를 넓히고 <code>handle</code>에 갈래를 둔다</td><td><a class="src" data-gh="src/win32/win32_window.cpp:1835-1838"><code>win32_window.cpp:1837</code></a></td></tr>
                   <tr><td>창을 닫으면 몇 초 멈췄다가 끝난다</td><td><code>shutdown_completed</code>가 참이 되지 않는다. 종료가 시간 예산(3초)을 다 쓴다</td><td>종료 메시지를 처리할 때 참으로 세운다</td><td><a class="src" data-gh="src/host/app_host.cpp:398-409"><code>app_host.cpp:403</code></a></td></tr>
                   <tr><td>앱 상태가 더 바뀌지 않는다 — 화면은 마지막 frame 그대로다</td><td>driver의 콜백이 예외를 던졌다. logic thread가 삼키고 멈춘다(<code>app_host::faulted()</code>)</td><td>오류를 예외가 아니라 값으로 나른다</td><td><a class="src" data-gh="include/luil/app/app_host.h:625-627"><code>app_host.h:625</code></a></td></tr>
                   <tr><td><code>run_application needs a logic driver.</code> (macOS·iOS·Android 로그)</td><td>driver가 비었다</td><td>driver를 꽂는다</td><td><a class="src" data-gh="src/macos/macos_app.mm:1393-1396"><code>macos_app.mm:1395</code></a></td></tr>
@@ -1441,7 +1441,7 @@ namespace sample {
         <ol class="recap">
           <li><span><strong>CRT는 앱이 정한다.</strong> 소스 트리로 넣으면 luil은 앱의 CRT 설정을 바꾸지 않는다. <code>add_subdirectory</code>보다 먼저 <code>/MT</code>·<code>/MTd</code>를 정하지 않으면 링크가 원인을 말하지 않는 <code>/FAILIFMISMATCH</code>로 멈춘다.</span></li>
           <li><span><strong>변수 셋은 부모 scope에 정한다.</strong> <code>LUIL_SOURCE_DIRECTORY</code>·<code>LUIL_ASSET_DIRECTORY</code>·<code>LUIL_NLOHMANN_JSON_ROOT</code>는 luil 안에서 정해져도 앱의 <code>CMakeLists.txt</code>에는 보이지 않는다. 고지·<code>.rc</code> 함수가 그 값을 읽는다.</span></li>
-          <li><span><strong><code>.rc</code> 조각을 빠뜨려도 빌드는 된다.</strong> 실행하는 순간 시작 실패 상자가 뜨고 1로 끝난다. 리소스 ID 101~104는 luil의 몫이라 앱이 쓰지 않는다.</span></li>
+          <li><span><strong><code>.rc</code> 조각을 빠뜨려도 빌드는 된다.</strong> 실행하는 순간 시작 실패 메시지 박스가 뜨고 1로 끝난다. 리소스 ID 101~104는 luil의 몫이라 앱이 쓰지 않는다.</span></li>
           <li><span><strong>Skia 스크립트의 기본은 Release 하나다.</strong> Visual Studio는 Debug도 검사하므로 <code>-Configuration Debug,Release</code>로 받는다.</span></li>
           <li><span><strong>소스 트리 길은 Visual Studio generator와 x64만 받는다.</strong> Ninja나 <code>-A</code> 없는 configure는 luil의 검사에서 멈춘다.</span></li>
           <li><span><strong><code>luil_options</code>를 따라 링크하지 않는다.</strong> 예제가 링크하는 것은 저장소의 경고 규율이다. 앱은 <code>luil::luil</code> 하나만 링크한다.</span></li>
@@ -1454,13 +1454,13 @@ namespace sample {
           <li><span><strong>세 조각은 진입 함수보다 오래 산다.</strong> 라이브러리는 주소만 빌린다. iOS의 <code>run_application</code>은 돌아오지 않으므로 <code>static</code>으로 둔다.</span></li>
           <li><span><strong>첫 frame은 크기를 모른 채 불린다.</strong> 크기 메시지는 delegate가 만들고, delegate가 없으면 영영 오지 않는다. hello처럼 기본 크기를 둔다.</span></li>
           <li><span><strong>창 설정의 caption과 tree의 <code>caption_element</code>는 같은 값이어야 한다.</strong> 하나는 비클라이언트 판정에, 하나는 그리기에 쓰여 어긋나면 버튼 자리가 맞물리지 않는다.</span></li>
-          <li><span><strong>Skia 기능 다섯은 예제·시험 preset만 켠다.</strong> 라이브러리 preset(<code>vs2026</code>)으로 지어 설치하면 SVG·Lottie·AVIF가 <code>unsupported_format</code>으로 답한다. 설치할 luil을 지을 때 기능을 고른다.</span></li>
+          <li><span><strong>Skia 기능 다섯은 예제·테스트 preset만 켠다.</strong> 라이브러리 preset(<code>vs2026</code>)으로 지어 설치하면 SVG·Lottie·AVIF가 <code>unsupported_format</code>으로 답한다. 설치할 luil을 지을 때 기능을 고른다.</span></li>
           <li><span><strong>소스 트리 소비자의 고지는 켠 기능만 고르지 않는다.</strong> 켠 기능 목록(<code>LUIL_SKIA_FEATURES</code>)이 부모 scope에 보이지 않아 Skia의 <code>NOTICE.md</code> 전체를 싣는다. 해가 되지는 않는다. 코드에서 읽은 것이고 test로 잠긴 동작은 아니다.</span></li>
           <li><span><strong>macOS 번들 함수는 예제에만 있다.</strong> iOS의 <code>luil_ios_sign_bundle</code>·<code>luil_ios_embed_smb</code>는 luil의 CMake가 들이지만, <code>luil_add_macos_bundle</code>·<code>luil_sign_macos_bundle</code>은 예제 파일 안의 함수다.</span></li>
           <li><span><strong>Apple 헤더의 매크로를 막는 정의는 앱에 전파되지 않는다.</strong> 앱의 <code>.mm</code>에서 <code>check</code>가 펼쳐지면 앱 대상에도 같은 정의를 건다.</span></li>
           <li><span><span class="tag">문서와 다르다</span><strong>차트 선택 라이브러리는 이 판에 없다.</strong> 빌드 체계·소비자 계약 문서가 말하는 <code class="free">LUIL_BUILD_CHART</code>·<code class="free">luil::luil_chart</code>·<code class="free">luil/chart.h</code>는 이 판의 CMake와 헤더에 없다. 문서 머리의 "선택 이식 범위" 안내가 그 까닭이다.</span></li>
           <li><span><span class="tag">문서가 모자란다</span><strong>Skia 빌드 준비 문서의 대상 표는 셋이다.</strong> 스크립트는 <code>ios-arm64</code>·<code>ios-arm64-simulator</code>까지 다섯을 받는다.</span></li>
-          <li><span><span class="tag">문서와 다르다</span><strong>"실행 파일에 내장된 Codicons"는 Windows 이야기다.</strong> <code>fonts.md</code>와 <code>fonts.h</code>의 주석이 그렇게 말하지만, Android·macOS·iOS에서는 글꼴이 라이브러리 소스로 들어간다.</span></li>
+          <li><span><span class="tag">문서와 다르다</span><strong>"실행 파일에 내장된 Codicons"는 Windows 이야기다.</strong> <code>fonts.md</code>와 <code>fonts.h</code>의 주석이 그렇게 말하지만, Android·macOS·iOS에서는 폰트가 라이브러리 소스로 들어간다.</span></li>
         </ol>
       </section>
 
@@ -1481,7 +1481,7 @@ namespace sample {
           <details class="faq"><summary>설치본을 다른 경로나 다른 기계로 옮겨도 되나?</summary><div class="faq-a"><p class="faq-short">경로는 된다 — test가 공백이 든 경로로 옮겨 확인한다. 다른 기계에서는 Skia 자리를 다시 준다.</p><p>설치본에 적힌 Skia·WebView2 경로는 설치한 기계의 절대 경로다. <code>LUIL_SKIA_ROOT</code>만 주면 구성별 자리는 그 아래 <code>out/skia-ui-debug</code>·<code>-release</code>로 따라온다.</p></div></details>
           <details class="faq"><summary>판번은 어떻게 확인하나?</summary><div class="faq-a"><p class="faq-short">컴파일 때는 <code>LUIL_VERSION_MAJOR</code> 같은 매크로, 실행 중에는 <code>library_version()</code>이다.</p><p>둘 다 <code>project(luil VERSION 0.1.0)</code> 하나에서 configure가 만든다. 설치본은 같은 주 판번을 호환으로 보므로 README처럼 <code>find_package(luil 0.1 REQUIRED)</code>로 찾는다.</p></div></details>
           <details class="faq"><summary>앱 아이콘이나 내 리소스는 어디에 넣나?</summary><div class="faq-a"><p class="faq-short">별도의 <code>.rc</code>로 더하고, ID 101~104는 피한다.</p><p>luil의 조각은 Codicons·라이선스·고지만 담는다. 창 아이콘은 실행 파일 리소스의 ID를 <code>window_config::icon_resource</code>에 준다(0이면 시스템 기본).</p></div></details>
-          <details class="faq"><summary>창 크기를 바꿔도 화면이 그대로다.</summary><div class="faq-a"><p class="faq-short">delegate가 크기 메시지를 만들고 <code>handle</code>이 그것을 상태에 넣는지 본다.</p><p>delegate를 꽂지 않으면 크기 메시지가 아예 없다. hello는 <code>make_window_metrics_message</code>가 <code>metrics_intent</code>를 돌려주고, <code>handle</code>이 <code>metrics_</code>를 바꾸고, <code>make_frame</code>이 그 크기로 배치한다.</p></div></details>
+          <details class="faq"><summary>창 크기를 바꿔도 화면이 그대로다.</summary><div class="faq-a"><p class="faq-short">delegate가 크기 메시지를 만들고 <code>handle</code>이 그것을 상태에 넣는지 본다.</p><p>delegate를 꽂지 않으면 크기 메시지가 아예 없다. hello는 <code>make_window_metrics_message</code>가 <code>metrics_intent</code>를 돌려주고, <code>handle</code>이 <code>metrics_</code>를 바꾸고, <code>make_frame</code>이 그 크기로 레이아웃을 잡는다.</p></div></details>
           <details class="faq"><summary>창을 닫으면 잠깐 멈췄다가 끝난다.</summary><div class="faq-a"><p class="faq-short"><code>shutdown_completed</code>가 참이 되는지 본다.</p><p>라이브러리는 종료 메시지를 넣은 뒤 그 값이 참이 되기를 시간 예산(3초) 안에서 기다린다. 종료 메시지를 처리할 때 저장을 제출하고 참으로 세운다(<a class="xref" href="threads.html#s8">종료 절차와 시간 예산</a>).</p></div></details>
           <details class="faq"><summary>hello와 달리 <code>luil::logic_driver</code>를 상속해도 되나?</summary><div class="faq-a"><p class="faq-short">된다. 같은 형식이고, 새 코드는 그쪽을 쓰라는 것이 소비자 계약이다.</p><p><code>luil::win32::logic_driver</code>는 <code>luil::logic_driver</code>를 가리키는 별칭이다. 새 이름으로 쓴 예제는 <code>examples/selected_nodes/main.cpp</code>와 <code>examples/tool_window/main.cpp</code>다.</p></div></details>
           <details class="faq"><summary>Linux에서 쓸 수 있나?</summary><div class="faq-a"><p class="faq-short">아니다. configure가 첫 갈래에서 멈춘다.</p><p>받는 플랫폼은 Windows 11 x64, Android arm64, macOS arm64, iOS arm64 넷이고, 나머지는 원인을 적은 오류로 끝난다. Skia 패키지도 그 대상들만 있다.</p></div></details>

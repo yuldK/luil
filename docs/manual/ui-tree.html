@@ -155,7 +155,7 @@
     };
 </script></div>
           <ol class="walk-steps-src">
-            <li data-lines="250-258" data-title="kind와 owner 한 쌍">kind는 "무슨 종류인가"(버튼, 목록 행…), owner는 "그 종류 중 어느 것인가"를 가르는 앱 정의 문자열(항목 키, 행 번호…)이다. hover·눌림·초점은 모두 이 값으로 비교된다.</li>
+            <li data-lines="250-258" data-title="kind와 owner 한 쌍">kind는 "무슨 종류인가"(버튼, 리스트 행…), owner는 "그 종류 중 어느 것인가"를 가르는 앱 정의 문자열(항목 키, 행 번호…)이다. hover·눌림·포커스는 모두 이 값으로 비교된다.</li>
             <li data-lines="228-233" data-title="두 대역: 라이브러리와 앱">0부터 <code>end_of_library_kinds</code> 앞까지는 라이브러리 kind, 1024부터는 앱 kind다. 라이브러리는 앱 kind의 뜻을 모른다.</li>
             <li data-lines="235-237" data-title="대역이 부딪히면 컴파일이 멈춘다">처음 예약 대역은 64였다. 라이브러리 kind가 그것을 넘어 앱의 첫 kind들과 같은 수가 되면서, kind로 찾는 코드가 서로를 집을 수 있었다. 대역을 1024로 넓히고 <code>static_assert</code>로 다시는 겹치지 못하게 했다.</li>
             <li data-lines="239-248" data-title="앱 kind를 만드는 법">앱은 <code>application_element_kind(index)</code> = 1024 + index로 상수를 만든다. <a class="xref" href="overview.html">luil 개요</a> 문서의 hello가 <code>kind_label</code>, <code>kind_button</code>을 이렇게 정했다.</li>
@@ -178,7 +178,7 @@
               <button class="btn" type="button" id="tl-frame"><i class="ci" aria-hidden="true">&#xEB37;</i>같은 상태로 다시 짓기</button>
               <span class="sep"></span>
               <label class="field"><input type="checkbox" id="tl-dup"> 버그: 두 행에 같은 id</label>
-              <label class="field"><input type="checkbox" id="tl-arr"> 버그: 버튼 배치 빠뜨림</label>
+              <label class="field"><input type="checkbox" id="tl-arr"> 버그: 버튼 레이아웃 빠뜨림</label>
             </div>
             <div class="tree-lab">
               <div style="display:grid;gap:10px;justify-items:start">
@@ -198,7 +198,7 @@
       <section class="sec" id="s4">
         <header class="sec-head">
           <h2>element가 하는 일</h2>
-          <p class="lede">배치하고, 그리고, 맞는지 답하고, 다음에 언제 달라지는지 예고한다. 모두 const이거나 게시 전에만 불린다.</p>
+          <p class="lede">자리를 정하고, 그리고, 맞는지 답하고, 다음에 언제 달라지는지 예고한다. 모두 const이거나 게시 전에만 불린다.</p>
         </header>
         <div class="walk side">
           <div class="code tall" data-lang="cpp" data-src="include/luil/ui/ui_element.h:1381-1413" data-path="include/luil/ui/ui_element.h" data-start="1381"><script type="text/plain">
@@ -237,8 +237,8 @@
         [[nodiscard]] virtual std::optional<std::chrono::steady_clock::time_point> next_update(const update_context& context, const interaction_snapshot& interaction) const;
 </script></div>
           <ol class="walk-steps-src">
-            <li data-lines="1381-1383" data-title="arrange — 부모가 자리를 준다">부모가 준 slot(물리 픽셀) 안에서 자기 bounds와 자식 배치를 확정한다. 게시 전, logic thread의 <code>make_frame</code> 안에서 불린다(<a class="xref" href="layout.html">배치</a>).</li>
-            <li data-lines="1384-1393" data-title="preferred_size — 묻는 컨테이너만">내용이 원하는 크기다. 배치는 여전히 부모가 정하고, 맞춤 열처럼 묻는 컨테이너만 부르는 선택적 질문이다. config만 보고 답한다.</li>
+            <li data-lines="1381-1383" data-title="arrange — 부모가 자리를 준다">부모가 준 slot(물리 픽셀) 안에서 자기 bounds와 자식의 레이아웃을 확정한다. 게시 전, logic thread의 <code>make_frame</code> 안에서 불린다(<a class="xref" href="layout.html">레이아웃</a>).</li>
+            <li data-lines="1384-1393" data-title="preferred_size — 묻는 컨테이너만">내용이 원하는 크기다. 레이아웃은 여전히 부모가 정하고, 맞춤 열처럼 묻는 컨테이너만 부르는 선택적 질문이다. config만 보고 답한다.</li>
             <li data-lines="1394-1396" data-title="draw — 상호작용은 인자로">자신과 자식을 그린다. hover·눌림은 element가 갖지 않고 <code>interaction_snapshot</code>으로 받아 자기 id와 비교한다. 그래서 같은 tree를 다른 상호작용으로 다시 그릴 수 있다.</li>
             <li data-lines="1397-1399" data-title="hit_test — 위에 그린 것부터">좌표를 포함하는 가장 안쪽의 상호작용 대상을 돌려준다. 기본 구현은 자식을 역순으로 찾는다(4.6).</li>
             <li data-lines="1407-1413" data-title="next_update — 시간 계약">시간이 흘러야 그림이 바뀌는 element(spinner, caret, 토스트의 흐려짐)만 재정의한다. 기본값 nullopt는 "시간이 흘러도 그대로"다. 플랫폼은 tree 전체의 가장 이른 시각에 timer 하나만 건다.</li>
@@ -315,10 +315,10 @@
     }
 </script></div>
           <ol class="walk-steps-src">
-            <li data-lines="100-113" data-title="생성자가 하는 일 전부">색인을 짓고, 초점을 가두는 element와 기본 버튼을 한 번 찾는다. 가둠 밖의 기본 버튼은 이 자리에서 걸러 둔다. 매 frame 묻는 질문을 매번 계산하지 않는다.</li>
+            <li data-lines="100-113" data-title="생성자가 하는 일 전부">색인을 짓고, 포커스를 가두는 element와 기본 버튼을 한 번 찾는다. 가둠 밖의 기본 버튼은 이 자리에서 걸러 둔다. 매 frame 묻는 질문을 매번 계산하지 않는다.</li>
             <li data-lines="538-539" data-title="그리기 순서 색인과 kind 색인">pre-order(부모 먼저, 자식은 담은 순서) 목록과 kind별 id 목록이다. 키보드 탐색이 <code>ids_of_kind</code>로 쓴다.</li>
             <li data-lines="540-546" data-title="id 색인 — 첫 등록이 이긴다">해시 맵에 넣으며, 같은 id가 이미 있으면 뒤의 것을 중복 목록에 남긴다. <code>find</code>는 포인터 이동·tooltip이 매 frame 부르는 길이라 문자열 선형 비교 대신 해시다.</li>
-            <li data-lines="547-548" data-title="배치되지 않은 보이는 element">보이는데 <code>arrange</code>가 한 번도 불리지 않았으면 진단 목록에 남긴다. 숨긴 element는 배치하지 않아도 된다.</li>
+            <li data-lines="547-548" data-title="arrange가 불리지 않은 보이는 element">보이는데 <code>arrange</code>가 한 번도 불리지 않았으면 진단 목록에 남긴다. 숨긴 element는 arrange를 부르지 않아도 된다.</li>
             <li data-lines="550-573" data-title="접근 tree 색인">보조 기술(스크린 리더)이 읽는 접근 tree의 부모·형제 자리를 적어 둔다. 형제마다 root에서 부모를 다시 찾으면 긴 목록의 순회가 형제 수의 제곱이 되므로 O(1) 색인으로 둔다(<a class="xref" href="platforms.html">플랫폼과 host</a>).</li>
             <li data-lines="574-579" data-title="흘리는 창과 보이는 경로">자식에게 내려갈 때 "가장 안쪽 스크롤 창"과 "여기까지 모두 보이는가"를 넘긴다. 숨긴 가지의 애니메이션은 창을 깨우지 않는다.</li>
           </ol>
@@ -368,16 +368,16 @@
             <div class="controls">
               <label class="field"><input type="checkbox" id="hl-popup" checked> popup 띄우기</label>
               <label class="field"><input type="checkbox" id="hl-opaque" checked> popup이 hit_opaque</label>
-              <label class="field"><input type="checkbox" id="hl-clip" checked> 목록이 자식을 자름</label>
+              <label class="field"><input type="checkbox" id="hl-clip" checked> 리스트가 자식을 자름</label>
               <label class="field"><input type="checkbox" id="hl-tab"> Tab 순서 보이기</label>
-              <label class="field"><input type="checkbox" id="hl-group"> 목록을 focus group으로</label>
+              <label class="field"><input type="checkbox" id="hl-group"> 리스트를 focus group으로</label>
             </div>
             <div class="hit-grid">
               <div class="hit-scene" id="hl-scene" aria-label="포인터를 움직이면 그 자리의 hit test 경로가 오른쪽에 나온다"></div>
               <div class="trace" id="hl-trace" aria-live="polite"></div>
             </div>
           </div>
-          <div class="lw-foot">해 볼 것: popup의 빈 아래쪽, 목록 아래로 잘려 나간 다섯째 행, popup과 겹친 행 위에 포인터를 대 보라. 체크를 하나씩 끄면 답이 어떻게 바뀌는지 오른쪽 경로가 보여 준다.</div>
+          <div class="lw-foot">해 볼 것: popup의 빈 아래쪽, 리스트 아래로 잘려 나간 다섯째 행, popup과 겹친 행 위에 포인터를 대 보라. 체크를 하나씩 끄면 답이 어떻게 바뀌는지 오른쪽 경로가 보여 준다.</div>
         </div>
       </section>
 
@@ -421,13 +421,13 @@
             collect_focus_stops(*child, order);
 </script></div>
           <ol class="walk-steps-src">
-            <li data-lines="240-251" data-title="가둠이 있으면 거기서 시작">modal dialog처럼 초점을 가두는 element가 있으면 그 안만 훑는다. 밖의 자리는 목록에 없다.</li>
+            <li data-lines="240-251" data-title="가둠이 있으면 거기서 시작">modal dialog처럼 포커스를 가두는 element가 있으면 그 안만 훑는다. 밖의 자리는 목록에 없다.</li>
             <li data-lines="405-408" data-title="보이지 않는 가지는 건너뛴다">색인은 보이지 않는 자식도 담으므로 여기서는 tree를 직접 걷는다.</li>
-            <li data-lines="409-416" data-title="묶음은 자리 하나로 접는다">탭 막대·라디오 묶음처럼 항목이 줄선 것(focus group)은 Tab에서 한 자리다. 그 안은 화살표가 돈다. 중첩된 묶음도 같은 규칙으로 접힌다.</li>
-            <li data-lines="417-420" data-title="부모 먼저, 자식은 담은 순서">초점을 받을 수 있으면 넣고 자식으로 내려간다. 화면에 보이는 순서가 곧 도는 순서다.</li>
+            <li data-lines="409-416" data-title="그룹은 자리 하나로 접는다">탭 바·라디오 그룹처럼 항목이 줄선 것(focus group)은 Tab에서 한 자리다. 그 안은 화살표가 돈다. 중첩된 그룹도 같은 규칙으로 접힌다.</li>
+            <li data-lines="417-420" data-title="부모 먼저, 자식은 담은 순서">포커스를 받을 수 있으면 넣고 자식으로 내려간다. 화면에 보이는 순서가 곧 도는 순서다.</li>
           </ol>
         </div>
-        <div class="callout"><i class="ci" aria-hidden="true">&#xEA74;</i><div><span class="ttl">왜 번호를 따로 두지 않나</span>배치와 순서가 두 곳에 살면 반드시 어긋난다. 순서를 바꾸고 싶으면 <code>order_focus()</code>로 조정하고, 순회에서 빼려면 <code>tab_stop</code>을 끈다. 4.6의 실험에서 <b>Tab 순서 보이기</b>와 <b>목록을 focus group으로</b>를 켜 보라. 키 라우팅과 초점 규칙 전체는 <a class="xref" href="input.html">입력과 초점</a> 문서에서 다룬다.</div></div>
+        <div class="callout"><i class="ci" aria-hidden="true">&#xEA74;</i><div><span class="ttl">왜 번호를 따로 두지 않나</span>레이아웃과 순서가 두 곳에 살면 반드시 어긋난다. 순서를 바꾸고 싶으면 <code>order_focus()</code>로 조정하고, 순회에서 빼려면 <code>tab_stop</code>을 끈다. 4.6의 실험에서 <b>Tab 순서 보이기</b>와 <b>리스트를 focus group으로</b>를 켜 보라. 키 라우팅과 포커스 규칙 전체는 <a class="xref" href="input.html">입력과 포커스</a> 문서에서 다룬다.</div></div>
       </section>
 
       <section class="sec" id="s8">
@@ -438,13 +438,13 @@
         <div class="cols two">
           <div class="panel">
             <h3><code>duplicate_ids()</code></h3>
-            <p>find·hover·초점이 전부 id로 상태를 잇는다. 같은 id가 둘이면 <code>find</code>는 늘 첫 것을 돌려주고, hover는 두 element에 함께 켜진다. 오류는 나지 않는다.</p>
+            <p>find·hover·포커스가 전부 id로 상태를 잇는다. 같은 id가 둘이면 <code>find</code>는 늘 첫 것을 돌려주고, hover는 두 element에 함께 켜진다. 오류는 나지 않는다.</p>
             <p>tree는 색인을 지으며 뒤쪽 중복을 모아 둔다. 비어 있어야 정상이고, 앱의 테스트가 이것을 확인한다.</p>
           </div>
           <div class="panel">
             <h3><code>unarranged()</code></h3>
-            <p>배치 사슬은 어디서든 끊길 수 있다. 끊긴 element는 bounds가 0이라 그려지지도 맞지도 않고 화면에서 조용히 사라진다.</p>
-            <p>보이는데 <code>arrange</code>가 불리지 않은 element를 모아 둔다. 넘치지 않는 탭 막대의 넘침 버튼처럼 일부러 숨긴 것은 세지 않는다.</p>
+            <p>레이아웃 사슬은 어디서든 끊길 수 있다. 끊긴 element는 bounds가 0이라 그려지지도 맞지도 않고 화면에서 조용히 사라진다.</p>
+            <p>보이는데 <code>arrange</code>가 불리지 않은 element를 모아 둔다. 넘치지 않는 탭 바의 넘침 버튼처럼 일부러 숨긴 것은 세지 않는다.</p>
           </div>
         </div>
         <div class="code" data-lang="cpp" data-label="앱 테스트에서" data-nolink><script type="text/plain">
@@ -459,7 +459,7 @@ REQUIRE(tree.unarranged().empty());
       <section class="sec" id="s9">
         <header class="sec-head">
           <h2>tree가 위에 얹는 것, tree 안의 tree</h2>
-          <p class="lede">초점 테와 끌기 표시, tooltip은 element가 아니라 tree가 맨 위에 그린다.</p>
+          <p class="lede">포커스 테와 드래그 표시, tooltip은 element가 아니라 tree가 맨 위에 그린다.</p>
         </header>
         <div class="walk side">
           <div class="code" data-lang="cpp" data-src="src/ui/ui_tree.cpp:525-534" data-path="src/ui/ui_tree.cpp" data-start="525"><script type="text/plain">
@@ -476,13 +476,13 @@ REQUIRE(tree.unarranged().empty());
 </script></div>
           <ol class="walk-steps-src">
             <li data-lines="529" data-title="element 전부">root부터 자식까지 그린다.</li>
-            <li data-lines="530" data-title="초점 테">키보드로 옮긴 초점에만 그린다. 한곳에서 얹으므로 모든 element의 초점 테가 같은 모양이다.</li>
-            <li data-lines="531-532" data-title="끌기 표시">끄는 중일 때만 ghost와 놓을 자리 강조를 얹는다. 조상의 잘림을 반영한 <code>visible_bounds()</code>라 강조가 잘린 영역을 넘지 않는다.</li>
+            <li data-lines="530" data-title="포커스 테">키보드로 옮긴 포커스에만 그린다. 한곳에서 얹으므로 모든 element의 포커스 테가 같은 모양이다.</li>
+            <li data-lines="531-532" data-title="드래그 표시">드래그하는 중일 때만 ghost와 놓을 자리 강조를 얹는다. 조상의 잘림을 반영한 <code>visible_bounds()</code>라 강조가 잘린 영역을 넘지 않는다.</li>
             <li data-lines="533" data-title="tooltip이 맨 위">tooltip은 무엇보다 위에 있어야 하므로 마지막이다.</li>
           </ol>
         </div>
         <div class="prose">
-          <p>독립 tree를 그리는 element가 둘 있다. 커스텀 <strong>tooltip 내용</strong>과 화면 전환의 <strong>떠나는 화면</strong>이다. 둘 다 앱이 따로 지은 <code>shared_ptr&lt;const ui_tree&gt;</code>이고 element가 빈 snapshot으로 그리기만 한다. 그 안의 id는 주 tree의 색인·hit test·초점·접근 tree에 들어가지 않으므로, 같은 id가 두 tree에 있어도 겹치지 않는다. 화면 전환은 <a class="xref" href="motion.html">애니메이션</a> 문서에서 다시 본다.</p>
+          <p>독립 tree를 그리는 element가 둘 있다. 커스텀 <strong>tooltip 내용</strong>과 화면 전환의 <strong>떠나는 화면</strong>이다. 둘 다 앱이 따로 지은 <code>shared_ptr&lt;const ui_tree&gt;</code>이고 element가 빈 snapshot으로 그리기만 한다. 그 안의 id는 주 tree의 색인·hit test·포커스·접근 tree에 들어가지 않으므로, 같은 id가 두 tree에 있어도 겹치지 않는다. 화면 전환은 <a class="xref" href="motion.html">애니메이션</a> 문서에서 다시 본다.</p>
         </div>
       </section>
 
@@ -492,7 +492,7 @@ REQUIRE(tree.unarranged().empty());
         </header>
         <ol class="recap">
           <li>tree는 frame마다 새로 짓고, 게시한 뒤에는 아무도 고치지 않는다. 그래서 UI·input·caption 판정이 잠금 없이 함께 읽는다.</li>
-          <li>element의 정체성은 주소가 아니라 <code>ui_element_id</code>(kind, owner)다. hover·눌림·초점은 이 값으로 frame을 건넌다.</li>
+          <li>element의 정체성은 주소가 아니라 <code>ui_element_id</code>(kind, owner)다. hover·눌림·포커스는 이 값으로 frame을 건넌다.</li>
           <li>kind는 라이브러리 대역(0~1023)과 앱 대역(1024~)으로 나뉘고, 둘이 겹치면 <code>static_assert</code>가 막는다.</li>
           <li>tree는 생성 때 pre-order로 한 번 훑으며 id·kind·접근 tree 색인과 진단을 짓는다. 같은 id는 첫 등록이 이긴다.</li>
           <li>hit test는 자식을 역순으로 묻고, 자르는 컨테이너 밖은 보지 않으며, hit_opaque는 빈자리 클릭을 흡수한다.</li>
@@ -505,18 +505,18 @@ REQUIRE(tree.unarranged().empty());
           <h2>자주 묻는 질문</h2>
         </header>
         <div class="faq-list">
-          <details class="faq"><summary>버튼 글자 하나만 바꾸려면?</summary><div class="faq-a"><p class="faq-short">고칠 길이 없다. 상태를 바꾸면 <code>make_frame</code>이 새 글을 가진 element로 tree 전체를 다시 짓는다.</p><p>게시된 element는 읽기 전용으로 공유되고 setter는 게시 전에만 쓴다. 그래서 화면은 언제나 <code>make_frame(상태)</code>의 결과다. hello의 라벨이 그렇게 바뀐다 (<a class="xref" href="#s1">게시하면 고치지 않는다</a>, <a class="xref" href="overview.html#s7">hello 읽기 ②</a>).</p></div></details>
-          <details class="faq"><summary>매 frame tree 전체를 다시 지으면 느리지 않나?</summary><div class="faq-a"><p class="faq-short">tree에 담는 element가 많을수록 짓는 값이 커진다. 그래서 긴 목록은 보이는 행만 tree에 넣는다.</p><p>생성자는 색인을 지으려고 element를 한 번씩 모두 훑는다. 10만 행 목록도 <code>virtual_list_element</code>는 창에 걸치는 행 위주로만 tree에 세운다. 바뀌지 않은 popup·보조 창의 tree는 다시 짓지 않고 그대로 실어도 된다 (<a class="xref" href="lists.html#build-large">아주 큰 목록</a>, <a class="xref" href="layout.html#s9">가상 목록</a>).</p></div></details>
-          <details class="faq"><summary>id의 kind와 owner에는 무엇을 넣나?</summary><div class="faq-a"><p class="faq-short">kind는 <code>application_element_kind(index)</code>로 만든 앱 상수(1024 + index)이고, owner는 같은 kind 여럿을 가르는 앱의 문자열이다.</p><p>목록 행이라면 행 번호보다 항목의 키가 낫다. 초점은 id로 다음 frame에 이어지므로, 번호를 쓰면 앞에 행이 끼어들 때 초점이 다른 항목으로 옮겨 간다 (코드에서 확인한 동작). hover는 새 tree를 받을 때 마지막 포인터 자리로 다시 판정한다 (<a class="xref" href="#s2">element의 정체성은 id다</a>).</p></div></details>
-          <details class="faq"><summary>같은 id를 popup이나 보조 창의 tree에서 다시 써도 되나?</summary><div class="faq-a"><p class="faq-short">된다. id의 유일성 범위는 tree 하나다.</p><p>상호작용 상태는 표면 id와 함께 게시되므로 표면끼리 섞이지 않는다. tooltip 내용과 화면 전환의 떠나는 화면처럼 element가 그리는 독립 tree의 id도 주 tree의 색인·hit test·초점에 들지 않는다. 같은 tree 안에서 겹치면 <code>duplicate_ids()</code>에 나타난다 (<a class="xref" href="#s2">element의 정체성은 id다</a>, <a class="xref" href="#s9">tree 안의 tree</a>).</p></div></details>
-          <details class="faq"><summary>element가 화면에서 사라졌다. 그려지지도 눌리지도 않는다.</summary><div class="faq-a"><p class="faq-short">먼저 <a class="xref" href="api.html#ui-tree--unarranged"><code>unarranged()</code></a>를 본다. 담기만 하고 <code>arrange</code>를 빠뜨린 element는 bounds가 0이라 조용히 사라진다.</p><p>그 밖에는 숨긴 조상(<code>set_visible(false)</code>)이 있는지, 자르는 조상의 영역 밖에 있는지 본다. 화면 시험에서 <code>duplicate_ids()</code>와 <code>unarranged()</code>가 비었는지 확인하면 두 조용한 오동작이 함께 잡힌다 (<a class="xref" href="#s8">조용한 오동작을 드러내는 진단</a>, <a class="xref" href="layout.html#s3">arrange 계약</a>).</p></div></details>
-          <details class="faq"><summary><code>set_visible(false)</code>와 <code>set_enabled(false)</code>는 무엇이 다른가?</summary><div class="faq-a"><p class="faq-short">숨긴 element는 색인(<code>find</code>)에는 남지만 그리기·hit test·Tab 순서·접근 tree·<code>next_update</code>에서 빠진다. 비활성 element는 그려지고 hit test에도 걸리지만 액션이 실행되지 않는다.</p><p>숨긴 조상 아래 가지도 통째로 같고, 숨긴 element는 배치하지 않아도 <code>unarranged()</code>에 세지 않는다. 비활성 element가 hit test에 걸리는 것은 tooltip을 보이기 위해서이고, 실행을 막는 것은 interaction controller다. 비활성 element는 초점을 받지 못해 Tab 순서에서도 빠진다 (<a class="xref" href="#s6">hit test</a>, <a class="xref" href="#s7">그리기 순서가 곧 Tab 순서</a>).</p></div></details>
-          <details class="faq"><summary>초점을 가진 element를 다음 frame에서 빼거나 숨기면?</summary><div class="faq-a"><p class="faq-short">새 tree를 받는 순간 초점이 거둬진다. 비활성이 되거나 modal 가둠 밖에 남아도 같다.</p><p>다시 보이거나 활성이 되어도 초점은 저절로 돌아오지 않는다 (test가 잠근다). 이렇게 거둬진 초점에는 <code>focus_leave_action</code>이 불리지 않는다. 그 element를 뺀 tree를 지은 것이 앱이라 이미 알기 때문이다 (<a class="xref" href="#s7">그리기 순서가 곧 Tab 순서</a>, <a class="xref" href="input.html#s7">초점의 규칙</a>).</p></div></details>
-          <details class="faq"><summary>Tab 순서를 바꾸거나 어떤 element를 빼려면?</summary><div class="faq-a"><p class="faq-short">빼려면 그 element에 <code>set_tab_stop(false)</code>를 준다. 순서를 바꾸려면 정책의 <a class="xref" href="api.html#interaction-policy--order-focus"><code>order_focus</code></a>를 재정의한다. element마다 번호를 매기는 자리는 없다.</p><p><code>ui_trigger::left_click</code> 액션이 있는 element는 기본으로 Tab 자리다. 액션 없이 초점만 받게 하려면 <code>set_tab_stop(true)</code>를 준다. 탭 막대·라디오처럼 한 자리로 묶고 그 안은 화살표로 돌게 하려면 <code>set_focus_group</code>이다. <code>order_focus</code>는 Tab을 누를 때만 불린다 (<a class="xref" href="#s7">그리기 순서가 곧 Tab 순서</a>, <a class="xref" href="input.html#s7">초점의 규칙</a>).</p></div></details>
+          <details class="faq"><summary>버튼 글자 하나만 바꾸려면?</summary><div class="faq-a"><p class="faq-short">고칠 길이 없다. 상태를 바꾸면 <code>make_frame</code>이 새 텍스트를 가진 element로 tree 전체를 다시 짓는다.</p><p>게시된 element는 읽기 전용으로 공유되고 setter는 게시 전에만 쓴다. 그래서 화면은 언제나 <code>make_frame(상태)</code>의 결과다. hello의 라벨이 그렇게 바뀐다 (<a class="xref" href="#s1">게시하면 고치지 않는다</a>, <a class="xref" href="overview.html#s7">hello 읽기 ②</a>).</p></div></details>
+          <details class="faq"><summary>매 frame tree 전체를 다시 지으면 느리지 않나?</summary><div class="faq-a"><p class="faq-short">tree에 담는 element가 많을수록 짓는 값이 커진다. 그래서 긴 리스트는 보이는 행만 tree에 넣는다.</p><p>생성자는 색인을 지으려고 element를 한 번씩 모두 훑는다. 10만 행 리스트도 <code>virtual_list_element</code>는 창에 걸치는 행 위주로만 tree에 세운다. 바뀌지 않은 popup·보조 창의 tree는 다시 짓지 않고 그대로 실어도 된다 (<a class="xref" href="lists.html#build-large">아주 큰 리스트</a>, <a class="xref" href="layout.html#s9">가상 리스트</a>).</p></div></details>
+          <details class="faq"><summary>id의 kind와 owner에는 무엇을 넣나?</summary><div class="faq-a"><p class="faq-short">kind는 <code>application_element_kind(index)</code>로 만든 앱 상수(1024 + index)이고, owner는 같은 kind 여럿을 가르는 앱의 문자열이다.</p><p>리스트 행이라면 행 번호보다 항목의 키가 낫다. 포커스는 id로 다음 frame에 이어지므로, 번호를 쓰면 앞에 행이 끼어들 때 포커스가 다른 항목으로 옮겨 간다 (코드에서 확인한 동작). hover는 새 tree를 받을 때 마지막 포인터 자리로 다시 판정한다 (<a class="xref" href="#s2">element의 정체성은 id다</a>).</p></div></details>
+          <details class="faq"><summary>같은 id를 popup이나 보조 창의 tree에서 다시 써도 되나?</summary><div class="faq-a"><p class="faq-short">된다. id의 유일성 범위는 tree 하나다.</p><p>상호작용 상태는 표면 id와 함께 게시되므로 표면끼리 섞이지 않는다. tooltip 내용과 화면 전환의 떠나는 화면처럼 element가 그리는 독립 tree의 id도 주 tree의 색인·hit test·포커스에 들지 않는다. 같은 tree 안에서 겹치면 <code>duplicate_ids()</code>에 나타난다 (<a class="xref" href="#s2">element의 정체성은 id다</a>, <a class="xref" href="#s9">tree 안의 tree</a>).</p></div></details>
+          <details class="faq"><summary>element가 화면에서 사라졌다. 그려지지도 눌리지도 않는다.</summary><div class="faq-a"><p class="faq-short">먼저 <a class="xref" href="api.html#ui-tree--unarranged"><code>unarranged()</code></a>를 본다. 담기만 하고 <code>arrange</code>를 빠뜨린 element는 bounds가 0이라 조용히 사라진다.</p><p>그 밖에는 숨긴 조상(<code>set_visible(false)</code>)이 있는지, 자르는 조상의 영역 밖에 있는지 본다. 화면 테스트에서 <code>duplicate_ids()</code>와 <code>unarranged()</code>가 비었는지 확인하면 두 조용한 오동작이 함께 잡힌다 (<a class="xref" href="#s8">조용한 오동작을 드러내는 진단</a>, <a class="xref" href="layout.html#s3">arrange 계약</a>).</p></div></details>
+          <details class="faq"><summary><code>set_visible(false)</code>와 <code>set_enabled(false)</code>는 무엇이 다른가?</summary><div class="faq-a"><p class="faq-short">숨긴 element는 색인(<code>find</code>)에는 남지만 그리기·hit test·Tab 순서·접근 tree·<code>next_update</code>에서 빠진다. 비활성 element는 그려지고 hit test에도 걸리지만 액션이 실행되지 않는다.</p><p>숨긴 조상 아래 가지도 통째로 같고, 숨긴 element는 arrange를 부르지 않아도 <code>unarranged()</code>에 세지 않는다. 비활성 element가 hit test에 걸리는 것은 tooltip을 보이기 위해서이고, 실행을 막는 것은 interaction controller다. 비활성 element는 포커스를 받지 못해 Tab 순서에서도 빠진다 (<a class="xref" href="#s6">hit test</a>, <a class="xref" href="#s7">그리기 순서가 곧 Tab 순서</a>).</p></div></details>
+          <details class="faq"><summary>포커스를 가진 element를 다음 frame에서 빼거나 숨기면?</summary><div class="faq-a"><p class="faq-short">새 tree를 받는 순간 포커스가 거둬진다. 비활성이 되거나 modal 가둠 밖에 남아도 같다.</p><p>다시 보이거나 활성이 되어도 포커스는 저절로 돌아오지 않는다 (test가 잠근다). 이렇게 거둬진 포커스에는 <code>focus_leave_action</code>이 불리지 않는다. 그 element를 뺀 tree를 지은 것이 앱이라 이미 알기 때문이다 (<a class="xref" href="#s7">그리기 순서가 곧 Tab 순서</a>, <a class="xref" href="input.html#s7">포커스의 규칙</a>).</p></div></details>
+          <details class="faq"><summary>Tab 순서를 바꾸거나 어떤 element를 빼려면?</summary><div class="faq-a"><p class="faq-short">빼려면 그 element에 <code>set_tab_stop(false)</code>를 준다. 순서를 바꾸려면 정책의 <a class="xref" href="api.html#interaction-policy--order-focus"><code>order_focus</code></a>를 재정의한다. element마다 번호를 매기는 자리는 없다.</p><p><code>ui_trigger::left_click</code> 액션이 있는 element는 기본으로 Tab 자리다. 액션 없이 포커스만 받게 하려면 <code>set_tab_stop(true)</code>를 준다. 탭 바·라디오처럼 한 자리로 묶고 그 안은 화살표로 돌게 하려면 <code>set_focus_group</code>이다. <code>order_focus</code>는 Tab을 누를 때만 불린다 (<a class="xref" href="#s7">그리기 순서가 곧 Tab 순서</a>, <a class="xref" href="input.html#s7">포커스의 규칙</a>).</p></div></details>
           <details class="faq"><summary>위에 띄운 판의 빈 곳을 누르면 아래 버튼이 눌린다.</summary><div class="faq-a"><p class="faq-short">판에 <code>set_hit_opaque(true)</code>를 준다. 상호작용이 없어도 자기 bounds 안의 hit를 흡수한다.</p><p>hit test는 상호작용 대상이 아닌 element를 지나쳐 그 아래를 본다. modal 배경·메뉴·토스트가 이 값을 쓴다. 키보드까지 가두려면 <code>set_focus_trap(true)</code>를 함께 쓴다. 포인터는 <code>hit_opaque</code>가, 키보드는 가둠이 각자 맡는다 (<a class="xref" href="#s6">hit test</a>, <a class="xref" href="dialogs.html#build-modal">직접 짓는 modal</a>).</p></div></details>
           <details class="faq"><summary>스크롤로 잘려 보이지 않는 행이 눌린다.</summary><div class="faq-a"><p class="faq-short">그 컨테이너가 자식을 자르는지(<code>set_clip_children(true)</code>) 본다. 자르는 컨테이너만 자기 영역 밖의 좌표에서 안을 보지 않는다.</p><p>자르지 않는 부모는 스크롤로 자식이 slot 밖에 걸칠 수 있어 자기 bounds로 탐색을 막지 않는다. 라이브러리의 <code>strip_element</code>와 <code>scroll_view_element</code>(<code>scroll_area_element</code>가 안에 쓴다)는 스스로 자른다 (코드에서 확인한 동작). 직접 만든 흘리는 컨테이너는 이 값을 켠다. 자르기는 그리기와 hit test에 함께 걸린다 (<a class="xref" href="#s6">hit test</a>).</p></div></details>
-          <details class="faq"><summary>화면 tree를 단위 시험하려면?</summary><div class="faq-a"><p class="faq-short">창 없이 <code>ui_tree</code>를 직접 지어 묻는다. <code>find</code>·<code>hit_test</code>·<code>focus_order</code>·<code>duplicate_ids</code>·<code>unarranged</code>가 모두 값으로 답한다.</p><p>배치는 element마다 <code>arrange</code>를 부르거나, root가 자식까지 배치하면 <a class="xref" href="api.html#make-arranged-tree"><code>make_arranged_tree</code></a>로 배치와 생성을 묶는다. 라이브러리의 시험(<code>tests/ui_element_tests.cpp</code>)이 같은 방식이다 (<a class="xref" href="#s8">조용한 오동작을 드러내는 진단</a>, <a class="xref" href="testing.html#s2">창 없이 도는 core</a>).</p></div></details>
-          <details class="faq"><summary>바뀌지 않은 popup이나 보조 창의 tree도 frame마다 새로 지어야 하나?</summary><div class="faq-a"><p class="faq-short">아니다. 지난 frame의 <code>shared_ptr&lt;const ui_tree&gt;</code>를 그대로 다시 실어도 된다.</p><p>Win32 host는 표면마다 지금 그리는 tree와 새로 실린 tree의 주소를 견주어, 같으면 그 표면을 다시 그리지 않는다. 게시된 tree는 불변이라 주소가 같으면 그림도 같다. 이 대조 규칙은 Win32 test가 잠근다. hover 같은 상호작용이나 테마·글꼴이 바뀌면 tree가 같아도 모든 표면을 다시 그린다 (코드에서 확인한 동작) (<a class="xref" href="rendering.html#s7">언제 다시 그리나</a>).</p></div></details>
+          <details class="faq"><summary>화면 tree를 단위 테스트하려면?</summary><div class="faq-a"><p class="faq-short">창 없이 <code>ui_tree</code>를 직접 지어 묻는다. <code>find</code>·<code>hit_test</code>·<code>focus_order</code>·<code>duplicate_ids</code>·<code>unarranged</code>가 모두 값으로 답한다.</p><p>레이아웃은 element마다 <code>arrange</code>를 부르거나, root가 자식의 자리까지 정하면 <a class="xref" href="api.html#make-arranged-tree"><code>make_arranged_tree</code></a>로 레이아웃과 생성을 묶는다. 라이브러리의 테스트(<code>tests/ui_element_tests.cpp</code>)이 같은 방식이다 (<a class="xref" href="#s8">조용한 오동작을 드러내는 진단</a>, <a class="xref" href="testing.html#s2">창 없이 도는 core</a>).</p></div></details>
+          <details class="faq"><summary>바뀌지 않은 popup이나 보조 창의 tree도 frame마다 새로 지어야 하나?</summary><div class="faq-a"><p class="faq-short">아니다. 지난 frame의 <code>shared_ptr&lt;const ui_tree&gt;</code>를 그대로 다시 실어도 된다.</p><p>Win32 host는 표면마다 지금 그리는 tree와 새로 실린 tree의 주소를 견주어, 같으면 그 표면을 다시 그리지 않는다. 게시된 tree는 불변이라 주소가 같으면 그림도 같다. 이 대조 규칙은 Win32 test가 잠근다. hover 같은 상호작용이나 테마·폰트가 바뀌면 tree가 같아도 모든 표면을 다시 그린다 (코드에서 확인한 동작) (<a class="xref" href="rendering.html#s7">언제 다시 그리나</a>).</p></div></details>
           <details class="faq"><summary>직접 그리는 element를 만들려면?</summary><div class="faq-a"><p class="faq-short"><a class="xref" href="api.html#ui-element"><code>ui_element</code></a>를 상속해 <code>arrange</code>와 <code>draw</code>를 구현한다. <code>arrange</code>에서는 받은 slot으로 <code>set_bounds</code>를 부른다.</p><p>생성자는 <code>ui_element_id</code>를 받고, 앱 상태는 생성할 때 값으로 받는다. 자식은 protected <code>add_child</code>로 담고 <code>draw_children</code>으로 그린다. hover는 받은 <code>interaction_snapshot</code>의 id를 자기 <code>id()</code>와 견주어 그린다. 색은 <code>context.palette</code>에서 고르고 (<a class="xref" href="theming.html#build-custom">커스텀 그리기에서 역할 쓰기</a>), 보조 기술에는 <code>accessibility()</code>를 재정의해 답한다 (<a class="xref" href="accessibility.html#build-custom">직접 그린 요소의 역할·값·범위</a>, <a class="xref" href="#s4">element가 하는 일</a>).</p></div></details>
         </div>
       </section>
@@ -531,11 +531,11 @@ REQUIRE(tree.unarranged().empty());
             <summary>창 크기가 바뀌어 새 frame이 게시되었다. 포인터 아래의 행이 hover 표시를 잃지 않는 이유는?</summary>
             <div class="faq-a">
               <p class="faq-short">hover가 <code>ui_element_id</code> 값으로 저장되어, 새 tree의 같은 id를 가진 행과 다시 맞춰지기 때문에</p>
-              <p>element는 매 frame 새 객체다(복사·이동도 막혀 있다). hover·초점은 input thread의 snapshot에 id 값으로 들어 있고, 새 tree를 받으면 마지막 포인터 좌표로 hover를 다시 판정한다.</p>
+              <p>element는 매 frame 새 객체다(복사·이동도 막혀 있다). hover·포커스는 input thread의 snapshot에 id 값으로 들어 있고, 새 tree를 받으면 마지막 포인터 좌표로 hover를 다시 판정한다.</p>
             </div>
           </details>
           <details class="faq">
-            <summary>root의 자식이 [목록 패널, 저장 버튼, popup] 순서로 담겼다. 세 곳이 모두 겹친 점을 누르면 무엇이 먼저 검사되는가?</summary>
+            <summary>root의 자식이 [리스트 패널, 저장 버튼, popup] 순서로 담겼다. 세 곳이 모두 겹친 점을 누르면 무엇이 먼저 검사되는가?</summary>
             <div class="faq-a">
               <p class="faq-short">popup — 마지막에 담겨 가장 위에 그려지므로</p>
               <p>뒤에 담은 자식이 위에 그려지므로 hit test는 자식을 역순으로 묻는다. 자식이 모두 놓쳤을 때만 부모 자신을 검사한다.</p>
@@ -552,7 +552,7 @@ REQUIRE(tree.unarranged().empty());
             <summary>Tab 순서는 어떻게 정해지나?</summary>
             <div class="faq-a">
               <p class="faq-short">보이는 tree의 pre-order이고, focus group은 한 자리로 접힌다</p>
-              <p><code>focus_order()</code>는 보이는 tree를 pre-order로 훑어 초점을 받을 수 있는 id를 모은다. 묶음은 대표 자리 하나로 접히고, 가둠이 있으면 그 안에서 시작한다.</p>
+              <p><code>focus_order()</code>는 보이는 tree를 pre-order로 훑어 포커스를 받을 수 있는 id를 모은다. 그룹은 대표 자리 하나로 접히고, 가둠이 있으면 그 안에서 시작한다.</p>
             </div>
           </details>
         </div>
@@ -696,7 +696,7 @@ REQUIRE(tree.unarranged().empty());
       const id = idOf(n);
       const isDup = tree.dups.includes(id) && tree.lookup.get(id) !== n;
       const line = el("div", { class: "ln" + (hoverId === id ? " hover" : "") },
-        el("span", null, "  ".repeat(depth), el("span", { class: "kind", text: n.kind }), ":" + (n.owner || "∅"), isDup ? el("span", { class: "warn", text: "  ← 중복" }) : null, !n.arranged ? el("span", { class: "warn", text: "  ← 배치 안 됨" }) : null),
+        el("span", null, "  ".repeat(depth), el("span", { class: "kind", text: n.kind }), ":" + (n.owner || "∅"), isDup ? el("span", { class: "warn", text: "  ← 중복" }) : null, !n.arranged ? el("span", { class: "warn", text: "  ← 레이아웃 안 됨" }) : null),
         el("span", { class: "obj" + (prev && !prev.has(n.obj) ? " new" : ""), text: "객체 " + n.obj }));
       view.append(line);
     }
@@ -733,8 +733,8 @@ REQUIRE(tree.unarranged().empty());
   const trace = document.getElementById("hl-trace");
   const opt = { popup: document.getElementById("hl-popup"), opaque: document.getElementById("hl-opaque"), clip: document.getElementById("hl-clip"), tab: document.getElementById("hl-tab"), group: document.getElementById("hl-group") };
   function S() {
-    const rows = [0, 1, 2, 3, 4].map((i) => ({ name: "목록 행 " + (i + 1), cls: "row", r: { x: 16, y: 36 + i * 40, w: 168, h: 34 }, interactive: true, focusable: true, children: [] }));
-    const list = { name: "목록(흘리는 창)", cls: "panel", r: { x: 10, y: 10, w: 180, h: 200 }, clip: opt.clip.checked, group: opt.group.checked, children: rows };
+    const rows = [0, 1, 2, 3, 4].map((i) => ({ name: "리스트 행 " + (i + 1), cls: "row", r: { x: 16, y: 36 + i * 40, w: 168, h: 34 }, interactive: true, focusable: true, children: [] }));
+    const list = { name: "리스트(흘리는 창)", cls: "panel", r: { x: 10, y: 10, w: 180, h: 200 }, clip: opt.clip.checked, group: opt.group.checked, children: rows };
     const save = { name: "저장 버튼", cls: "btn", r: { x: 214, y: 12, w: 130, h: 32 }, interactive: true, focusable: true, children: [] };
     const popup = { name: "popup 메뉴", cls: "popup", r: { x: 150, y: 70, w: 180, h: 132 }, opaque: opt.opaque.checked, visible: opt.popup.checked, children: [
       { name: "복사", cls: "item", r: { x: 156, y: 76, w: 168, h: 30 }, interactive: true, focusable: true, children: [] },

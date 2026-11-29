@@ -5,10 +5,10 @@
  * fill_json의 크기·깊이 검사, fill_text의 UTF-8 갈래), src/text/utf8_text.cpp (utf8_is_valid, utf8_replace_invalid)를
  * 함수 단위로 옮겼다. 이름 옆 주석은 C++ 원본의 이름이다.
  *
- * 글은 C++과 같이 **바이트 배열**로 다룬다 (Content-Type 줄도 UTF-8 바이트다). 소문자화는 ASCII에만, 다듬기는 공백·탭에만
+ * 텍스트는 C++과 같이 **바이트 배열**로 다룬다 (Content-Type 줄도 UTF-8 바이트다). 소문자화는 ASCII에만, 다듬기는 공백·탭에만
  * 건다 — JS의 toLowerCase()·trim()과 다르다.
  *
- * 옮기지 않은 것: nlohmann의 JSON 파싱, 그림 디코딩, charset 갈고리(transcode)의 변환 결과. 이 셋은 결과 대신
+ * 옮기지 않은 것: nlohmann의 JSON 파싱, 이미지 디코딩, charset 갈고리(transcode)의 변환 결과. 이 셋은 결과 대신
  * "무엇을 부르는가"만 답한다 (fill 값).
  */
 (function () {
@@ -108,7 +108,7 @@
     return parsed;
   }
 
-  // classify_media_type — 차례가 규칙이다. 걸린 줄(rule)도 함께 돌려준다.
+  // classify_media_type — 순서가 규칙이다. 걸린 줄(rule)도 함께 돌려준다.
   const T = (s) => ascii(s);
   const RULES = {
     appJson: T("application/json"),
@@ -152,7 +152,7 @@
   }
   const mediaTypeInvitesSniffing = (media) => invitesSniffingReason(media) !== null;
 
-  // sniff_body_kind — 그림 서명 다섯만 본다.
+  // sniff_body_kind — 이미지 서명 다섯만 본다.
   const SIGNATURES = [
     ["png", [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]],
     ["jpeg", [0xff, 0xd8, 0xff]],
@@ -267,7 +267,7 @@
     return deepest;
   }
 
-  // fill_text의 "No transcoder" 글: ASCII 밖의 바이트는 "?"로 눕힌다.
+  // fill_text의 "No transcoder" 텍스트: ASCII 밖의 바이트는 "?"로 눕힌다.
   const printable = (bytes) => bytes.map((b) => (b >= 0x20 && b < 0x7f ? String.fromCharCode(b) : "?")).join("");
 
   const DEFAULTS = { assumeKind: null, htmlAsText: false, maxJsonBytes: 16 * 1024 * 1024, maxJsonDepth: 256, transcoder: true };
@@ -319,7 +319,7 @@
   function decodeHttpBody(bytes, media, options) {
     const o = Object.assign({}, DEFAULTS, options || {});
     const out = { kind: "empty", source: "absent", fill: "none", text: null, parseError: "" };
-    if (bytes.length === 0) return out; // 비어 있음이 형식 글보다 먼저다
+    if (bytes.length === 0) return out; // 비어 있음이 형식 텍스트보다 먼저다
     // decide_kind
     if (o.assumeKind != null) {
       out.kind = o.assumeKind;

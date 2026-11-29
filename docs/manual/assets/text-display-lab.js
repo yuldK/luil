@@ -1,9 +1,9 @@
-/* luil 설명서 — 글 표시와 글꼴: 글 상자 실습
+/* luil 설명서 — 텍스트 표시와 폰트: 텍스트 상자 실습
  *
  * label_element 하나를 칸(slot)에 놓아 본다. 줄 바꿈·줄 수·말줄임·정렬의 판정은 전부 assets/textblockmodel.js
  * (원본 C++과 대조한 이식)가 한다. 이 파일은 조작과 그림뿐이다.
  *  - 글자 크기는 10 논리 픽셀로 고정이다 (단순 측정기의 폭이 정수 6·10이 되게).
- *  - 칸 = label의 bounds, 점선 = 좌우 padding을 뺀 글 상자, 줄 상자 = 그린 줄 하나.
+ *  - 칸 = label의 bounds, 점선 = 좌우 padding을 뺀 텍스트 상자, 줄 상자 = 그린 줄 하나.
  *  - 그림은 같은 치수로 그린 재현이지 luil의 실제 렌더링이 아니다. baseline은 그리지 않는다.
  */
 (function () {
@@ -19,7 +19,7 @@
   const MARGIN = 14; // 칸 둘레의 여백 (논리 픽셀)
 
   const PRESETS = [
-    { name: "어절", text: "설정을 저장했습니다. 다시 시도하려면 아래 단추를 누르세요.", width: 130, height: 60, wrap: true, max: 0, align: "start", elide: "end", policy: "" },
+    { name: "어절", text: "설정을 저장했습니다. 다시 시도하려면 아래 버튼을 누르세요.", width: 130, height: 60, wrap: true, max: 0, align: "start", elide: "end", policy: "" },
     { name: "경로", text: "C:/Users/yul/Documents/luil/src/ui/text_block.cpp", width: 150, height: 17, wrap: false, max: 0, align: "start", elide: "start", policy: "" },
     { name: "끝 정렬", text: "Save your changes before closing the window", width: 110, height: 60, wrap: true, max: 0, align: "end", elide: "end", policy: "" },
     { name: "두 줄까지", text: "긴 설명은 두 줄까지만 보이고 나머지는 마지막 줄 끝에서 줄인다.", width: 120, height: 34, wrap: true, max: 2, align: "start", elide: "end", policy: "" },
@@ -72,7 +72,7 @@
     const notes = el("ul", { class: "tb-notes" });
 
     body.append(
-      el("label", { class: "field wide" }, el("span", { text: "글" }), text),
+      el("label", { class: "field wide" }, el("span", { text: "텍스트" }), text),
       presets,
       el("div", { class: "controls" }, ranges.map((r) => r.node), fit),
       el("div", { class: "controls" },
@@ -152,7 +152,7 @@
         canvas.append(line);
       });
       stage.replaceChildren(canvas);
-      stage.setAttribute("aria-label", r.drawn.length ? "그린 줄: " + r.drawn.map((d) => d.text).join(" / ") : "그린 글이 없다");
+      stage.setAttribute("aria-label", r.drawn.length ? "그린 줄: " + r.drawn.map((d) => d.text).join(" / ") : "그린 텍스트가 없다");
 
       // ---- 읽기 ----
       const m = r.measured;
@@ -164,30 +164,30 @@
       const pref = TB.preferredSize(c, ctx, s.width);
       readout.replaceChildren(
         el("div", null, el("b", { text: "measure_wrap" }), `  줄 ${m.lines.length} · truncated ${m.truncated} · width ${fmt(m.width)} · height ${fmt(m.height)}`),
-        el("div", null, el("b", { text: "preferred_size" }), `  ${fmt(pref.width)} × ${fmt(pref.height)}   `, el("b", { text: "height_for" }), `  ${fmt(r.heightFor)}   `, el("b", { text: "글 상자" }), `  폭 ${fmt(r.textBox.width)}`),
+        el("div", null, el("b", { text: "preferred_size" }), `  ${fmt(pref.width)} × ${fmt(pref.height)}   `, el("b", { text: "height_for" }), `  ${fmt(r.heightFor)}   `, el("b", { text: "텍스트 상자" }), `  폭 ${fmt(r.textBox.width)}`),
         lines
       );
 
       // ---- 코드가 정한 사실 가운데 지금 보이는 것 ----
       const facts = [];
-      if (!state.text.length) facts.push("글이 비면 label은 아무것도 그리지 않는다 (바탕도).");
+      if (!state.text.length) facts.push("텍스트가 비면 label은 아무것도 그리지 않는다 (바탕도).");
       if (state.text.length && !r.drawn.length) {
         const elidedAway = (!state.wrap || m.truncated) && r.textBox.width < TB.measureText(TB.ELLIPSIS, FONT);
-        facts.push(elidedAway ? "글 상자가 \"…\"보다 좁다. 말줄임은 \"…\"조차 들어가지 않으면 빈 글이라 아무것도 그리지 않는다." : "줄바꿈뿐이라 그릴 글자가 없다.");
+        facts.push(elidedAway ? "텍스트 상자가 \"…\"보다 좁다. 말줄임은 \"…\"조차 들어가지 않으면 빈 텍스트라 아무것도 그리지 않는다." : "줄바꿈뿐이라 그릴 글자가 없다.");
       }
       if (state.wrap && m.height > s.height + 1e-6) facts.push(`줄 높이의 합(${fmt(m.height)})이 칸 높이(${s.height})보다 크다. label은 자르지 않으므로 아래 줄이 칸 밖에 그려진다 — 이웃을 덮는다.`);
       if (!state.wrap && /[\r\n]/.test(state.text)) facts.push("한 줄 label이라 줄바꿈을 공백 하나로 그리고 잰다 (single_line_break::space).");
       if (state.align !== "start") {
-        // 줄 끝에 공백이 있는 줄: 접은 줄은 그 공백을 빼고 맞추고(trim_hanging_end), 문단·글의 끝 줄은 공백까지 잰다
+        // 줄 끝에 공백이 있는 줄: 접은 줄은 그 공백을 빼고 맞추고(trim_hanging_end), 문단·텍스트의 끝 줄은 공백까지 잰다
         const trailing = (d) => visibleWidth(d) < TB.measureText(d.text, FONT) - eps;
         if (r.drawn.some((d) => trailing(d) && d.width <= visibleWidth(d) + eps))
           facts.push("공백에서 접은 줄은 끝에 매단 공백을 뺀 폭으로 맞춘다 — 줄 폭과 같은 기준이라 끝(가운데 정렬은 가운데)에 바로 선다.");
         if (r.drawn.some((d) => trailing(d) && d.width > visibleWidth(d) + eps))
-          facts.push("문단이나 글의 끝 줄은 끝 공백까지 잰 폭으로 맞춘다 — 접은 줄이 아니라 줄 폭도 그 공백을 넣는다. 그래서 그 줄의 글은 공백만큼(가운데 정렬은 절반) 안쪽에 선다.");
+          facts.push("문단이나 텍스트의 끝 줄은 끝 공백까지 잰 폭으로 맞춘다 — 접은 줄이 아니라 줄 폭도 그 공백을 넣는다. 그래서 그 줄의 텍스트는 공백만큼(가운데 정렬은 절반) 안쪽에 선다.");
       }
       if (r.drawn.some((d) => visibleWidth(d) > r.textBox.width + eps))
         facts.push("후보가 없는 줄은 글자소 경계에서 자르되, 글자소 하나는 상자보다 넓어도 남긴다. 상자를 자르지 않는다.");
-      if (state.wrap && m.truncated) facts.push("max_lines를 넘겨, 마지막 보이는 줄이 남은 글 전체를 한 줄로 펴서 끝을 줄였다 (elide 설정과 상관없이 끝이다).");
+      if (state.wrap && m.truncated) facts.push("max_lines를 넘겨, 마지막 보이는 줄이 남은 텍스트 전체를 한 줄로 펴서 끝을 줄였다 (elide 설정과 상관없이 끝이다).");
       notes.replaceChildren(...facts.map((f) => el("li", null, icon("EA74"), el("span", { text: f }))));
     }
 

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="claude:viewport-fit-sides" content="cover">
 <title>스레드 경계 메시징 · luil 설명서</title>
-<meta name="description" content="luil 설명서 — 사건을 나르는 channel과 최신 상태를 나르는 latest_slot, 넘침 정책과 신호 병합, 타입을 지운 운반체 app_message.">
+<meta name="description" content="luil 설명서 — 이벤트를 나르는 channel과 최신 상태를 나르는 latest_slot, 넘침 정책과 신호 병합, 타입을 지운 운반체 app_message.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
@@ -55,7 +55,7 @@
     <header class="doc-head">
       <div class="crumbs" data-auto></div>
       <h1>스레드 경계 메시징</h1>
-      <p class="summary">사건은 순서대로, 상태는 최신 것만. channel과 latest_slot 두 장치가 세 스레드 사이의 모든 이야기를 나른다.</p>
+      <p class="summary">이벤트는 순서대로, 상태는 최신 것만. channel과 latest_slot 두 장치가 세 스레드 사이의 모든 이야기를 나른다.</p>
       <div class="head-cols">
         <dl class="meta">
           <div><dt>관련 소스</dt><dd><code>include/luil/messaging/</code>, <code>app_message.h</code></dd></div>
@@ -65,7 +65,7 @@
         <div class="goals">
           <h2><i class="ci" aria-hidden="true">&#xEB20;</i>이 문서를 읽으면</h2>
           <ol>
-            <li>사건과 상태를 서로 다른 장치로 나르는 이유를 설명한다.</li>
+            <li>이벤트와 상태를 서로 다른 장치로 나르는 이유를 설명한다.</li>
             <li>channel의 post·receive·drain·close와 두 넘침 정책의 결과를 예측한다.</li>
             <li>latest_slot의 version, 신호 병합, 실패한 신호의 되돌림을 설명한다.</li>
             <li>app_message가 타입을 지운 채 메시지를 나르는 방법과 그 한계를 안다.</li>
@@ -78,13 +78,13 @@
 
       <section class="sec" id="s1">
         <header class="sec-head">
-          <h2>사건과 상태는 다르게 나른다</h2>
+          <h2>이벤트와 상태는 다르게 나른다</h2>
           <p class="lede">클릭은 하나도 잃으면 안 되고 순서가 중요하다. frame은 최신 것만 의미가 있다. 둘을 같은 장치로 나르면 어느 한쪽이 망가진다.</p>
         </header>
         <div class="cols two">
           <div class="panel">
             <h3><i class="ci" aria-hidden="true">&#xEB09;</i><code>channel</code> — 우편함</h3>
-            <p>편지가 온 순서대로 쌓이고, 받는 사람이 하나씩 꺼낸다. 클릭·키·앱 메시지 같은 <b>사건</b>을 나른다.</p>
+            <p>편지가 온 순서대로 쌓이고, 받는 사람이 하나씩 꺼낸다. 클릭·키·앱 메시지 같은 <b>이벤트</b>을 나른다.</p>
             <ul>
               <li>여러 생산자, 소비자 하나 (<span class="term" data-term="MPSC" data-tip="Multi-Producer Single-Consumer. 여러 스레드가 넣고, 정해진 한 스레드만 꺼내는 큐.">MPSC</span>)</li>
               <li>FIFO, 유한 용량</li>
@@ -108,7 +108,7 @@
           <table class="t">
             <thead><tr><th></th><th><code>channel</code></th><th><code>latest_slot</code></th></tr></thead>
             <tbody>
-              <tr><th>의미</th><td>클릭·키·앱 메시지 같은 사건</td><td>frame·tree·interaction 같은 상태</td></tr>
+              <tr><th>의미</th><td>클릭·키·앱 메시지 같은 이벤트</td><td>frame·tree·interaction 같은 상태</td></tr>
               <tr><th>생산자/소비자</th><td>MPSC / 단일 소비자</td><td>게시자·조회자 다수 가능</td></tr>
               <tr><th>보관</th><td>FIFO, 유한 용량</td><td>새 값이 이전 값을 대체</td></tr>
               <tr><th>포화</th><td><code>reject_newest</code> 또는 <code>drop_oldest</code></td><td>중간 version을 건너뜀</td></tr>
@@ -181,7 +181,7 @@
       <section class="sec" id="s3">
         <header class="sec-head">
           <h2>channel 실험</h2>
-          <p class="lede">입력 사건을 넣고 꺼내 본다. 용량을 넘기면 두 정책이 무엇을 잃는지 갈린다.</p>
+          <p class="lede">입력 이벤트를 넣고 꺼내 본다. 용량을 넘기면 두 정책이 무엇을 잃는지 갈린다.</p>
         </header>
         <div class="lw" data-title="channel&lt;raw_input_event&gt;" data-surface="channel.h 동작 그대로" data-reset id="ch-lab">
           <div class="lw-body sim">
@@ -222,7 +222,7 @@
             <div class="stat-row" id="ch-stats"></div>
             <div class="log" id="ch-log" aria-live="polite"></div>
           </div>
-          <div class="lw-foot">해 볼 것: <b>drop_oldest</b>로 바꾸고 press → move ×6을 넣은 뒤 꺼내 보라. press가 버려지고, 소비자는 번호가 건너뛴 것을 본다. luil의 input pump는 이때 진행 중인 누름·끌기를 취소한다. <b>reject_newest</b>에서는 같은 순서가 마지막 move들을 거절한다.</div>
+          <div class="lw-foot">해 볼 것: <b>drop_oldest</b>로 바꾸고 press → move ×6을 넣은 뒤 꺼내 보라. press가 버려지고, 소비자는 번호가 건너뛴 것을 본다. luil의 input pump는 이때 진행 중인 누름·드래그를 취소한다. <b>reject_newest</b>에서는 같은 순서가 마지막 move들을 거절한다.</div>
         </div>
       </section>
 
@@ -234,8 +234,8 @@
         <div class="cols two">
           <div class="panel">
             <h3><code>input_inbox</code> · drop_oldest · 4096</h3>
-            <p>포인터 이동의 중간 좌표는 버려도 된다. 최신 좌표가 중요하다. 하지만 버려진 것 중에 누름·뗌·초점 상실이 섞일 수 있다.</p>
-            <p>그래서 소비자는 <code>envelope.sequence</code>가 건너뛴 것을 보면 <code>cancel_dropped_gestures()</code>로 진행 중인 누름과 끌기를 취소한다. 초점은 유지하고 다음 초점 이벤트가 갱신한다.</p>
+            <p>포인터 이동의 중간 좌표는 버려도 된다. 최신 좌표가 중요하다. 하지만 버려진 것 중에 누름·뗌·포커스 상실이 섞일 수 있다.</p>
+            <p>그래서 소비자는 <code>envelope.sequence</code>가 건너뛴 것을 보면 <code>cancel_dropped_gestures()</code>로 진행 중인 누름과 드래그를 취소한다. 포커스는 유지하고 다음 포커스 이벤트가 갱신한다.</p>
           </div>
           <div class="panel">
             <h3><code>app_inbox</code> · reject_newest · 1024</h3>
@@ -637,7 +637,7 @@ struct derived_intent : base_intent {};
               <tr><td><code>std::monostate</code></td><td>없음</td><td>아무 일도 하지 않는 액션</td></tr>
               <tr class="hi"><td><code>app_message</code></td><td><span class="thread-chip lg">logic</span> app inbox → <code>handle</code></td><td><code>increment_intent</code> — 앱 상태를 바꾸는 모든 것</td></tr>
               <tr><td><code>ui_command</code></td><td><span class="thread-chip ui">UI</span> 프레임워크가 직접 실행</td><td>최소화, 최대화 전환, 전체 화면, 창 닫기, 앱 종료</td></tr>
-              <tr><td><code>app_ui_command</code></td><td><span class="thread-chip ui">UI</span> 앱의 UI handler</td><td>앱이 UI thread에서 직접 할 일 — 외부 프로그램 실행, 앱이 손수 여는 OS 창. 라이브러리의 파일 대화 상자는 이 갈래가 아니라 <code>ui_frame::file_dialog</code>에 싣는다 (<a class="xref" href="dialogs.html#build-file">파일 대화 상자</a>)</td></tr>
+              <tr><td><code>app_ui_command</code></td><td><span class="thread-chip ui">UI</span> 앱의 UI handler</td><td>앱이 UI thread에서 직접 할 일 — 외부 프로그램 실행, 앱이 손수 여는 OS 창. 라이브러리의 파일 다이얼로그는 이 갈래가 아니라 <code>ui_frame::file_dialog</code>에 싣는다 (<a class="xref" href="dialogs.html#build-file">파일 다이얼로그</a>)</td></tr>
               <tr><td><code>clipboard_copy_request</code> · <code>clipboard_paste_request</code></td><td><span class="thread-chip ui">UI</span></td><td>텍스트 컨트롤 공통의 복사·붙여넣기</td></tr>
               <tr><td><code>clipboard_files_copy_request</code> · <code>clipboard_files_paste_request</code></td><td><span class="thread-chip ui">UI</span></td><td>파일 목록 클립보드</td></tr>
               <tr><td><code>capture_request</code> · <code>record_request</code></td><td><span class="thread-chip ui">UI</span></td><td>화면 남기기와 녹화</td></tr>
@@ -684,7 +684,7 @@ struct derived_intent : base_intent {};
           <div class="panel">
             <h3>검증하는 법</h3>
             <ul>
-              <li>header-only라 별도 실행 파일에서 AddressSanitizer로 전체 구현을 검사한다(Release 테스트, <a class="xref" href="testing.html">시험과 빌드</a>).</li>
+              <li>header-only라 별도 실행 파일에서 AddressSanitizer로 전체 구현을 검사한다(Release 테스트, <a class="xref" href="testing.html">테스트와 빌드</a>).</li>
               <li>MSVC의 <code>/RTC1</code>과 ASan은 함께 쓰지 않는다.</li>
               <li>여러 생산자의 순서 보존, close와 경쟁하는 생산자, 스트레스 테스트가 있다.</li>
             </ul>
@@ -698,9 +698,9 @@ struct derived_intent : base_intent {};
           <h2>요약</h2>
         </header>
         <ol class="recap">
-          <li>사건은 channel(FIFO, 유한 용량, 소비자 하나)로, 상태는 latest_slot(최신 값 하나, version)으로 나른다.</li>
+          <li>이벤트는 channel(FIFO, 유한 용량, 소비자 하나)로, 상태는 latest_slot(최신 값 하나, version)으로 나른다.</li>
           <li>post는 블로킹하지 않는다. 넘치면 <code>reject_newest</code>는 새 것을 거절해 알리고, <code>drop_oldest</code>는 맨 앞을 버린다.</li>
-          <li>접수된 항목에만 번호가 붙으므로 소비자는 번호의 구멍으로 유실을 알아챈다. input은 그때 진행 중인 몸짓을 취소한다.</li>
+          <li>접수된 항목에만 번호가 붙으므로 소비자는 번호의 구멍으로 유실을 알아챈다. input은 그때 진행 중인 제스처를 취소한다.</li>
           <li>신호는 "비어 있다가 채워질 때"와 "새 값이 처음 생길 때"만 나간다. 연속 게시는 깨우기 하나로 병합되고, 실패한 신호는 되돌린다.</li>
           <li><code>app_message</code>는 <code>shared_ptr&lt;const void&gt;</code>와 type_info로 타입을 지운다. <code>get&lt;T&gt;</code>는 정확히 같은 타입만 꺼낸다.</li>
           <li><code>input_action</code>의 갈래가 실행할 스레드를 정한다. 앱 상태를 바꾸는 갈래는 <code>app_message</code> 하나다.</li>
@@ -716,10 +716,10 @@ struct derived_intent : base_intent {};
           <details class="faq"><summary><code>handle</code>에서 메시지 종류를 어떻게 가르나? 화면마다 나눠 받으려면?</summary><div class="faq-a"><p class="faq-short"><code>get&lt;T&gt;()</code>를 차례로 묻는다. 타입이 다르면 <code>nullptr</code>라 맞는 하나에서만 값이 나온다.</p><p>라이브러리에 분배기는 없다. 데모는 페이지마다 <code>handle(const app_message&amp;)</code>가 받았는지를 <code>bool</code>로 돌려주고, driver가 페이지들에 차례로 물어 처음 받은 곳에서 멈춘다. 앱 쪽 관례다 (<a class="xref" href="#s8">타입을 지운 운반체 app_message</a>).</p></div></details>
           <details class="faq"><summary>worker나 다른 스레드에서 메시지를 보내도 되나?</summary><div class="faq-a"><p class="faq-short">된다. <a class="xref" href="api.html#app-host--post-app-message"><code>post_app_message</code></a>는 어느 스레드에서 불러도 되고 막히지 않는다.</p><p>app inbox는 생산자 여럿·소비자 하나(logic thread)인 <code>channel</code>이다. 넣기는 잠금 안에서 큐 끝에 붙이는 것뿐이라 기다리지 않는다. 낯선 스레드의 게시가 driver에 닿는 것을 test가 잠근다 (<a class="xref" href="#s2">channel 읽기 ① post</a>).</p></div></details>
           <details class="faq"><summary>메시지가 버려질 수 있나? 받았는지 알려면?</summary><div class="faq-a"><p class="faq-short">버려질 수 있다. app inbox는 1024칸 <code>reject_newest</code>라 가득 차면 새 메시지를 거절하고, <code>post_app_message</code>는 그 사실을 알리지 않는다.</p><p>받았는지 알아야 하면 <a class="xref" href="api.html#app-host--post-app-message-ticketed"><code>post_app_message_ticketed</code></a>를 쓴다. 거절되면 0을 돌려준다. 지금까지 버려진 수는 <code>app_inbox_statistics().rejected</code>가 센다. element 액션이 낸 메시지는 input thread가 자리가 날 때까지 다시 넣고, 종료 메시지는 종료 예산 안에서 다시 넣는다 (<a class="xref" href="#s4">넘칠 때, 무엇을 잃을 것인가</a>).</p></div></details>
-          <details class="faq"><summary>메시지 순서는 지켜지나?</summary><div class="faq-a"><p class="faq-short">한 스레드가 넣은 메시지끼리는 넣은 순서대로 <code>handle</code>에 온다. 여러 스레드 사이의 순서는 정해져 있지 않다.</p><p>channel은 받아들인 순서대로 내주는 FIFO다. test도 생산자별 순서와 개수만 잠그고, 전역 순서는 계약이 아니라고 적는다. input thread의 액션, delegate의 메시지, worker의 게시가 모두 같은 app inbox에 줄을 선다. 액션 하나가 돌려준 여러 메시지는 목록 순서대로 들어간다. 예외가 하나 있다. inbox가 찼을 때 따로 보관했다가 logic이 다시 넣는 파일 대화 상자 결과는, 그 뒤에 UI thread가 넣은 메시지보다 늦게 올 수 있다 (코드에서 확인한 동작) (<a class="xref" href="#s5">channel 읽기 ② 소비자와 close</a>).</p></div></details>
-          <details class="faq"><summary>메시지에 큰 데이터(파일 내용·그림)를 실어도 되나?</summary><div class="faq-a"><p class="faq-short">된다. <code>app_message</code>는 값을 <code>shared_ptr&lt;const T&gt;</code>로 한 번 담으므로, 복사하거나 channel을 지나도 내용은 복사되지 않는다.</p><p>대신 <code>get&lt;T&gt;()</code>는 <code>const T*</code>를 돌려준다. <code>handle</code>에서 값을 옮겨 가질 수는 없고, 상태에 두려면 복사한다. 복사가 비싼 값은 <code>http_response</code>처럼 무거운 부분을 공유 포인터로 두면 복사가 싸다 (<a class="xref" href="#s8">타입을 지운 운반체 app_message</a>).</p></div></details>
+          <details class="faq"><summary>메시지 순서는 지켜지나?</summary><div class="faq-a"><p class="faq-short">한 스레드가 넣은 메시지끼리는 넣은 순서대로 <code>handle</code>에 온다. 여러 스레드 사이의 순서는 정해져 있지 않다.</p><p>channel은 받아들인 순서대로 내주는 FIFO다. test도 생산자별 순서와 개수만 잠그고, 전역 순서는 계약이 아니라고 적는다. input thread의 액션, delegate의 메시지, worker의 게시가 모두 같은 app inbox에 줄을 선다. 액션 하나가 돌려준 여러 메시지는 목록 순서대로 들어간다. 예외가 하나 있다. inbox가 찼을 때 따로 보관했다가 logic이 다시 넣는 파일 다이얼로그 결과는, 그 뒤에 UI thread가 넣은 메시지보다 늦게 올 수 있다 (코드에서 확인한 동작) (<a class="xref" href="#s5">channel 읽기 ② 소비자와 close</a>).</p></div></details>
+          <details class="faq"><summary>메시지에 큰 데이터(파일 내용·이미지)를 실어도 되나?</summary><div class="faq-a"><p class="faq-short">된다. <code>app_message</code>는 값을 <code>shared_ptr&lt;const T&gt;</code>로 한 번 담으므로, 복사하거나 channel을 지나도 내용은 복사되지 않는다.</p><p>대신 <code>get&lt;T&gt;()</code>는 <code>const T*</code>를 돌려준다. <code>handle</code>에서 값을 옮겨 가질 수는 없고, 상태에 두려면 복사한다. 복사가 비싼 값은 <code>http_response</code>처럼 무거운 부분을 공유 포인터로 두면 복사가 싸다 (<a class="xref" href="#s8">타입을 지운 운반체 app_message</a>).</p></div></details>
           <details class="faq"><summary>빈 메시지는 무엇이고, 어디서 걸러지나?</summary><div class="faq-a"><p class="faq-short">기본 생성한 <code>app_message {}</code>다. <code>empty()</code>가 참이고, "보낼 것이 없다"를 값으로 나타낸다.</p><p>element 액션과 delegate 훅이 돌려준 빈 메시지는 게시하지 않는다. 시작 메시지(<code>initial_messages</code>)의 빈 것도 건너뛴다. <code>post_app_message</code>는 거르지 않으므로, 직접 넣은 빈 메시지는 <code>handle</code>에 그대로 닿는다 (코드에서 확인한 동작) (<a class="xref" href="#s8">타입을 지운 운반체 app_message</a>).</p></div></details>
-          <details class="faq"><summary>창 최소화·클립보드 복사·파일 대화 상자도 <code>app_message</code>로 보내나?</summary><div class="faq-a"><p class="faq-short">아니다. 액션이 <code>input_action</code>의 다른 갈래(<code>ui_command</code>, <code>clipboard_copy_request</code> 등)를 돌려주면 프레임워크가 UI thread로 보낸다.</p><p>창의 모양·클립보드·화면 남기기는 앱 상태가 아니라서 logic을 거치지 않는다. 앱이 정한 UI thread 일은 <code>app_ui_command</code>로 돌려주면 delegate의 <code>execute_app_ui_command</code>가 받는다. 라이브러리가 여는 파일 대화 상자는 앱 상태라 요청을 frame의 <code>ui_frame::file_dialog</code>에 싣고, 결과는 메시지로 <code>handle</code>에 온다. 앱이 자기 UI handler에서 직접 여는 대화 상자라면 <code>app_ui_command</code> 길을 쓴다 (<a class="xref" href="#s9">input_action</a>, <a class="xref" href="dialogs.html#build-file">파일 열기·여러 파일·저장·폴더</a>).</p></div></details>
+          <details class="faq"><summary>창 최소화·클립보드 복사·파일 다이얼로그도 <code>app_message</code>로 보내나?</summary><div class="faq-a"><p class="faq-short">아니다. 액션이 <code>input_action</code>의 다른 갈래(<code>ui_command</code>, <code>clipboard_copy_request</code> 등)를 돌려주면 프레임워크가 UI thread로 보낸다.</p><p>창의 모양·클립보드·화면 남기기는 앱 상태가 아니라서 logic을 거치지 않는다. 앱이 정한 UI thread 일은 <code>app_ui_command</code>로 돌려주면 delegate의 <code>execute_app_ui_command</code>가 받는다. 라이브러리가 여는 파일 다이얼로그는 앱 상태라 요청을 frame의 <code>ui_frame::file_dialog</code>에 싣고, 결과는 메시지로 <code>handle</code>에 온다. 앱이 자기 UI handler에서 직접 여는 다이얼로그라면 <code>app_ui_command</code> 길을 쓴다 (<a class="xref" href="#s9">input_action</a>, <a class="xref" href="dialogs.html#build-file">파일 열기·여러 파일·저장·폴더</a>).</p></div></details>
           <details class="faq"><summary>logic thread나 worker에서 창을 닫거나 클립보드에 넣으려면?</summary><div class="faq-a"><p class="faq-short"><code>app_host</code>의 <a class="xref" href="api.html#app-host--post-ui-command"><code>post_ui_command</code></a>·<a class="xref" href="api.html#app-host--post-clipboard-request"><code>post_clipboard_request</code></a>를 부른다. 어느 스레드에서 불러도 된다.</p><p>기다리던 작업이 끝난 뒤 앱을 끝내려면 <code>ui_command::application_exit</code>(닫힘 훅을 거치지 않는다), 사용자가 닫기를 누른 것과 같게 하려면 <code>ui_command::window_close</code>다. 진동은 <code>perform_haptic</code>이다. 플랫폼이 그 길을 꽂지 않았으면 아무 일도 없다 (<a class="xref" href="window.html#build-lifecycle">닫힘과 수명 주기</a>).</p></div></details>
           <details class="faq"><summary>액션 람다에서 앱 상태를 캡처해도 되나?</summary><div class="faq-a"><p class="faq-short">안 된다. 액션은 input thread(일부 경로는 UI thread)에서 실행되고, 앱 상태는 logic thread의 것이다.</p><p>필요한 값은 frame을 지을 때 intent에 값으로 담는다. <code>make_message_action</code>이 그렇게 캡처한다. 누른 자리나 수식 키가 필요하면 <code>ui_action_context</code>를 받는 lambda를 직접 쓴다. payload가 <code>const</code>여도 그 안의 외부 포인터나 mutable 캡처까지 지켜 주지는 않는다 (<a class="xref" href="#s9">input_action</a>).</p></div></details>
           <details class="faq"><summary>버튼 하나로 메시지 둘을 보내려면?</summary><div class="faq-a"><p class="faq-short">액션은 <code>std::vector&lt;input_action&gt;</code>을 돌려주므로, lambda에서 여럿을 담아 돌려준다.</p><p><code>make_app_action</code>으로 싼 메시지 둘을 담아도 되고, 메시지와 <code>ui_command</code>를 섞어도 된다. input thread는 목록 순서대로 각 갈래를 제 목적지로 보낸다 (코드에서 확인한 동작) (<a class="xref" href="#s9">input_action</a>).</p></div></details>
@@ -872,13 +872,13 @@ struct derived_intent : base_intent {};
   function receive() {
     if (!C.q.length) { logTo(logC, "", "try_receive → " + (C.closed ? "closed" : "empty")); return false; }
     const e = C.q.shift();
-    // input pump와 같다: 기대 번호는 0에서 시작하고, 다르면 처리 전에 몸짓을 거둔다 (ui_interaction.cpp 4978-4980).
+    // input pump와 같다: 기대 번호는 0에서 시작하고, 다르면 처리 전에 제스처를 거둔다 (ui_interaction.cpp 4978-4980).
     const gap = e.seq !== C.last + 1;
     C.took.push({ e, gap, from: C.last + 1 });
     C.last = e.seq;
     tookEl.append(el("span", { class: gap ? "gap" : "", title: gap ? "번호 건너뜀" : "" , text: (gap ? "⋯ " : "") + e.kind + " #" + e.seq }));
     logTo(logC, "ui", "try_receive → received · " + e.kind + " #" + e.seq);
-    if (gap) logTo(logC, "bad", "기대한 번호는 #" + C.took[C.took.length - 1].from + "인데 #" + e.seq + "가 왔다 → 처리 전에 cancel_dropped_gestures(): 진행 중인 누름·끌기를 거둔다");
+    if (gap) logTo(logC, "bad", "기대한 번호는 #" + C.took[C.took.length - 1].from + "인데 #" + e.seq + "가 왔다 → 처리 전에 cancel_dropped_gestures(): 진행 중인 누름·드래그를 거둔다");
     drawC();
     return true;
   }
@@ -908,7 +908,7 @@ struct derived_intent : base_intent {};
     tookEl.textContent = "";
     logC.textContent = "";
     lampC.querySelector("span").textContent = "신호 0번";
-    logTo(logC, "", "빈 채널이다. 생산자 버튼으로 사건을 넣어 보라.");
+    logTo(logC, "", "빈 채널이다. 생산자 버튼으로 이벤트를 넣어 보라.");
     drawC();
   }
   document.getElementById("ch-lab").addEventListener("lw-reset", resetC);

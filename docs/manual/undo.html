@@ -110,15 +110,15 @@
       <section class="sec" id="s1">
         <header class="sec-head">
           <h2>두 개의 되돌리기</h2>
-          <p class="lede">luil에는 텍스트 칸 하나의 글을 시점마다 복사해 두는 기록이 이미 있었다. 하지만 항목 삭제, 체크, 순서 바꿈처럼 칸 밖에서 바뀌는 앱 상태는 되돌릴 길이 없었다.</p>
+          <p class="lede">luil에는 텍스트 칸 하나의 텍스트를 시점마다 복사해 두는 기록이 이미 있었다. 하지만 항목 삭제, 체크, 순서 바꿈처럼 칸 밖에서 바뀌는 앱 상태는 되돌릴 길이 없었다.</p>
         </header>
         <div class="cols two">
           <div class="prose">
             <p>설계 문서가 꼽은 문제는 넷이다.</p>
             <ol>
-              <li>되돌리기가 칸 하나의 글 스냅숏뿐이다. 데모 변경 작업대의 체크, 스테이지, 버리기는 되돌릴 수 없다.</li>
-              <li>앱마다 같은 규칙을 다시 짠다. 되돌릴 정보를 어떻게 들지, 끌기 같은 연속 동작을 한 걸음으로 합칠지, 용량을 어떻게 막을지, 저장 시점을 어떻게 기억할지, 메뉴 글과 켜짐을 어떻게 맞출지.</li>
-              <li>키가 어디로 가는지 앱이 알아야 한다. 초점이 텍스트 칸이면 칸이 Ctrl+Z를 먼저 먹는다.</li>
+              <li>되돌리기가 칸 하나의 텍스트 스냅숏뿐이다. 데모 변경 작업대의 체크, 스테이지, 버리기는 되돌릴 수 없다.</li>
+              <li>앱마다 같은 규칙을 다시 짠다. 되돌릴 정보를 어떻게 들지, 드래그 같은 연속 동작을 한 걸음으로 합칠지, 용량을 어떻게 막을지, 저장 시점을 어떻게 기억할지, 메뉴 텍스트와 켜짐을 어떻게 맞출지.</li>
+              <li>키가 어디로 가는지 앱이 알아야 한다. 포커스가 텍스트 칸이면 칸이 Ctrl+Z를 먼저 먹는다.</li>
               <li>명령표의 실행 취소·다시 실행 두 항목의 id와 단축키를 앱마다 다시 적는다.</li>
             </ol>
             <p>문서의 첫 문장이 방향을 정한다. "Qt의 <code>QUndoStack</code>이 하는 일 가운데 불변 상태와 메시지 구조에 맞는 것만 가져온다."</p>
@@ -127,12 +127,12 @@
             <table class="t">
               <thead><tr><th></th><th>칸 기록 <code>text_edit_state</code></th><th>앱 stack <code>undo_stack</code></th></tr></thead>
               <tbody>
-                <tr><td>대상</td><td>칸 하나의 글(과 서식)</td><td>칸 밖의 앱 상태</td></tr>
-                <tr><td>한 걸음</td><td>글 전체 스냅숏</td><td>앱 메시지 쌍</td></tr>
+                <tr><td>대상</td><td>칸 하나의 텍스트(와 서식)</td><td>칸 밖의 앱 상태</td></tr>
+                <tr><td>한 걸음</td><td>텍스트 전체 스냅숏</td><td>앱 메시지 쌍</td></tr>
                 <tr><td>합치기 기준</td><td>편집 종류와 caret 연속</td><td>앱이 준 병합 키 + 바로 앞 push</td></tr>
                 <tr><td>걸음 수 상한</td><td class="num">100</td><td class="num">1000</td></tr>
                 <tr><td>바이트 상한</td><td class="num">32MiB</td><td class="num">32MiB (같은 값)</td></tr>
-                <tr><td>키</td><td>칸에 초점이 있으면 칸이 먼저 받는다</td><td>초점이 칸 밖일 때만 앱 <code>on_key</code>에 닿는다</td></tr>
+                <tr><td>키</td><td>칸에 포커스가 있으면 칸이 먼저 받는다</td><td>포커스가 칸 밖일 때만 앱 <code>on_key</code>에 닿는다</td></tr>
                 <tr><td>서로의 관계</td><td colspan="2">따로 간다. 칸을 다 되돌린 뒤 한 번 더 눌러도 앱 stack으로 넘어가지 않는다</td></tr>
               </tbody>
             </table>
@@ -189,8 +189,8 @@
           <table class="t">
             <thead><tr><th>걸음의 표현</th><th>판정</th><th>까닭</th></tr></thead>
             <tbody>
-              <tr><td><b><code>app_message</code> 쌍</b></td><td>채택</td><td>stack이 값이라 복사와 시험이 싸고, 앱 상태를 가리키는 참조를 쥐지 않는다. 되돌림이 앱 <code>handle</code>의 길을 타므로 로직이 두 벌이 되지 않는다. 대가: 되돌림마다 메시지 타입을 앱이 정의하고, 역 메시지가 맞는지 라이브러리가 검증하지 못한다</td></tr>
-              <tr><td><code>std::function</code> do/undo 쌍 (<code>QUndoCommand</code>식)</td><td>거절</td><td>람다가 앱 상태의 참조를 쥔다. 문서를 닫거나 컨테이너가 다시 잡히면 허공을 가리킨다. 걸음을 시험이나 기록으로 들여다볼 수도 없다</td></tr>
+              <tr><td><b><code>app_message</code> 쌍</b></td><td>채택</td><td>stack이 값이라 복사와 테스트가 싸고, 앱 상태를 가리키는 참조를 쥐지 않는다. 되돌림이 앱 <code>handle</code>의 길을 타므로 로직이 두 벌이 되지 않는다. 대가: 되돌림마다 메시지 타입을 앱이 정의하고, 역 메시지가 맞는지 라이브러리가 검증하지 못한다</td></tr>
+              <tr><td><code>std::function</code> do/undo 쌍 (<code>QUndoCommand</code>식)</td><td>거절</td><td>람다가 앱 상태의 참조를 쥔다. 문서를 닫거나 컨테이너가 다시 잡히면 허공을 가리킨다. 걸음을 테스트나 기록으로 들여다볼 수도 없다</td></tr>
               <tr><td>상태 스냅숏 전용 stack</td><td>거절</td><td>걸음마다 상태 전체를 쥔다(칸 기록이 32MiB 상한을 둔 까닭). 일부만 바꾸는 걸음에 맞지 않는다. 메시지 쌍 위에서 앱이 <code>restore { before }</code>/<code>{ after }</code>로 쓸 수 있으므로 따로 만들지 않는다</td></tr>
             </tbody>
           </table>
@@ -259,7 +259,7 @@
               </div>
             </div>
           </div>
-          <div class="lw-foot">색 막대를 끌면 같은 키(<code>color:fill</code>)의 걸음이 하나로 합쳐진다. 손을 떼면 앱이 <code>break_merge()</code>를 부른다. 걸음의 무게는 색 40, 굵게 10이다. 이 실험 안에서 Ctrl+Z·Ctrl+Y·Ctrl+Shift+Z(macOS는 ⌘)를 쓸 수 있다. 단 메모 칸에 초점이 있으면 키는 칸의 것이고, 읽기 전용 경로 칸에서는 앱 stack에 넘어간다. 마지막 칸을 켜고 색을 끌다 되돌려 보라. 처음 색으로 돌아가지 못한다.</div>
+          <div class="lw-foot">색 슬라이더를 드래그하면 같은 키(<code>color:fill</code>)의 걸음이 하나로 합쳐진다. 손을 떼면 앱이 <code>break_merge()</code>를 부른다. 걸음의 무게는 색 40, 굵게 10이다. 이 실험 안에서 Ctrl+Z·Ctrl+Y·Ctrl+Shift+Z(macOS는 ⌘)를 쓸 수 있다. 단 메모 칸에 포커스가 있으면 키는 칸의 것이고, 읽기 전용 경로 칸에서는 앱 stack에 넘어간다. 마지막 칸을 켜고 색을 드래그하다 되돌려 보라. 처음 색으로 돌아가지 못한다.</div>
         </div>
       </section>
 
@@ -325,7 +325,7 @@
               <thead><tr><th></th><th>합친 걸음</th><th>묶음</th></tr></thead>
               <tbody>
                 <tr><td>만드는 법</td><td>같은 키의 push가 바로 이어짐</td><td><code>begin</code> … <code>end</code> (<code>undo_macro</code>)</td></tr>
-                <tr><td>남는 메시지</td><td>앞 걸음의 되돌림 하나, 뒤 걸음의 다시 실행 하나</td><td>모두. 되돌림은 거꾸로, 다시 실행은 쌓은 차례로</td></tr>
+                <tr><td>남는 메시지</td><td>앞 걸음의 되돌림 하나, 뒤 걸음의 다시 실행 하나</td><td>모두. 되돌림은 거꾸로, 다시 실행은 쌓은 순서로</td></tr>
                 <tr><td>무게</td><td>큰 쪽</td><td>합</td></tr>
                 <tr><td>이름</td><td>뒤 걸음의 것</td><td>가장 바깥 <code>begin</code>의 것</td></tr>
                 <tr><td>중첩</td><td>—</td><td>된다. 깊이 숫자 하나로 센다</td></tr>
@@ -334,7 +334,7 @@
           </div>
           <div class="prose">
             <p><b>무장을 켜는 것</b>은 묶음 밖에서 키 있는 걸음을 새 걸음으로 쌓은 push뿐이다. <b>끄는 것</b>은 <code>undo</code>, <code>redo</code>, <code>begin</code>, <code>set_clean</code>, <code>clear</code>, <code>break_merge</code>, 키 없는 push, 묶음 확정이다.</p>
-            <p><b>시간 창은 없다.</b> stack이 순수 값이라 test가 시각 없이 돌아야 하고, 사용자가 천천히 두 번 한 일과 빠르게 두 번 한 일을 시간이 가르면 체감이 우연에 달린다. 한 번의 끌기가 끝나면 앱이 <code>break_merge()</code>를 부른다. 데모는 표가 낸 <code>resize_column_end</code> 메시지에서 부른다.</p>
+            <p><b>시간 창은 없다.</b> stack이 순수 값이라 test가 시각 없이 돌아야 하고, 사용자가 천천히 두 번 한 일과 빠르게 두 번 한 일을 시간이 가르면 체감이 우연에 달린다. 한 번의 드래그가 끝나면 앱이 <code>break_merge()</code>를 부른다. 데모는 표가 낸 <code>resize_column_end</code> 메시지에서 부른다.</p>
           </div>
         </div>
       </section>
@@ -384,9 +384,9 @@
           <ol class="walk-steps-src">
             <li data-lines="104-105" data-title="막힘 넷">재생 중, 묶음 열림, <code>apply</code>가 빔, 걸음이 없음. 하나라도 걸리면 거짓이고 아무것도 바뀌지 않는다. 빈 stack에서 Ctrl+Z가 맞아도 여기서 조용히 끝난다.</li>
             <li data-lines="106-110" data-title="위치를 먼저">걸음을 redo 쪽으로 옮기고 무게를 빼고 합치기를 끊는다. <code>apply</code> 안에서 질의하면 이미 옮긴 자리가 보인다.</li>
-            <li data-lines="112-116" data-title="재생 표시 아래, 거꾸로">재생 표시를 세운 채 되돌림 메시지를 쌓은 반대 차례로 넘긴다. 그래서 <code>apply</code>가 기록하는 <code>handle</code>을 다시 타도 그 안의 <code>push</code>는 거짓이 된다. 메시지 목록을 돌려주는 길은 앱이 재생하는 동안 stack이 그 사실을 몰라 이 재진입을 막을 수 없어서 거절했다.</li>
+            <li data-lines="112-116" data-title="재생 표시 아래, 거꾸로">재생 표시를 세운 채 되돌림 메시지를 쌓은 반대 순서로 넘긴다. 그래서 <code>apply</code>가 기록하는 <code>handle</code>을 다시 타도 그 안의 <code>push</code>는 거짓이 된다. 메시지 목록을 돌려주는 길은 앱이 재생하는 동안 stack이 그 사실을 몰라 이 재진입을 막을 수 없어서 거절했다.</li>
             <li data-lines="123-128" data-title="redo만 trim">되돌릴 쪽으로 돌아온 걸음 때문에 상한을 넘을 수 있어서 <code>redo</code>만 <code>trim()</code>을 부른다. <code>undo</code>는 되돌릴 쪽을 줄이기만 한다.</li>
-            <li data-lines="130-134" data-title="쌓은 차례로">다시 실행 메시지는 쌓은 차례로 넘긴다. <code>apply</code>가 예외를 던져도 <code>replay_guard</code>가 재생 표시를 푼다. 위치는 옮긴 채로 남는다.</li>
+            <li data-lines="130-134" data-title="쌓은 순서로">다시 실행 메시지는 쌓은 순서로 넘긴다. <code>apply</code>가 예외를 던져도 <code>replay_guard</code>가 재생 표시를 푼다. 위치는 옮긴 채로 남는다.</li>
           </ol>
         </div>
       </section>
@@ -555,25 +555,25 @@ TEST_CASE("A growing merged step trims older records and keeps its original undo
           <table class="t">
             <thead><tr><th>자리</th><th>id</th><th>label</th><th>단축키</th><th>추가 단축키</th><th>켜짐</th></tr></thead>
             <tbody>
-              <tr><td class="num">0</td><td><code>edit.undo</code></td><td>앱이 준 글. 비면 "실행 취소"</td><td>Ctrl+Z</td><td>—</td><td><code>can_undo</code></td></tr>
-              <tr><td class="num">1</td><td><code>edit.redo</code></td><td>앱이 준 글. 비면 "다시 실행"</td><td>Ctrl+Y</td><td>Ctrl+Shift+Z</td><td><code>can_redo</code></td></tr>
+              <tr><td class="num">0</td><td><code>edit.undo</code></td><td>앱이 준 텍스트. 비면 "실행 취소"</td><td>Ctrl+Z</td><td>—</td><td><code>can_undo</code></td></tr>
+              <tr><td class="num">1</td><td><code>edit.redo</code></td><td>앱이 준 텍스트. 비면 "다시 실행"</td><td>Ctrl+Y</td><td>Ctrl+Shift+Z</td><td><code>can_redo</code></td></tr>
             </tbody>
           </table>
         </div>
         <div class="cols two">
           <div class="prose">
             <p><b>판정용 표는 정적이다.</b> 단축키 판정은 input thread의 정책이 하는데, stack은 logic thread의 것이라 정책이 stack 상태를 읽을 수 없다. 게다가 <code>match_command</code>는 꺼진 명령을 건너뛴다. 그래서 판정용 표는 두 명령을 늘 켠다. 빈 stack에서 Ctrl+Z가 맞으면 앱 handler가 부른 <code>undo</code>가 거짓을 받고 끝난다.</p>
-            <p><b>보이는 표</b>는 logic thread가 stack 상태로 짓는다. "실행 취소: 체크" 같은 문장은 앱이 잇는다. 할 일이 없으면 끄는 까닭도 데모 test에 있다. 켜 둔 채 빈 동작을 내면 보조 기술의 Invoke가 오류로 끝난다. macOS에서 주 수정자는 Command라 실행 취소의 단축키 글은 ⌘Z, 다시 실행은 ⌘Y다. 다시 실행의 ⇧⌘Z(<code>extra_shortcuts</code>)도 실행되지만, 메뉴 줄과 툴팁은 <code>effective_shortcuts</code>의 첫 조합만 보인다.</p>
+            <p><b>보이는 표</b>는 logic thread가 stack 상태로 짓는다. "실행 취소: 체크" 같은 문장은 앱이 잇는다. 할 일이 없으면 끄는 까닭도 데모 test에 있다. 켜 둔 채 빈 동작을 내면 보조 기술의 Invoke가 오류로 끝난다. macOS에서 주 수정자는 Command라 실행 취소의 단축키 텍스트는 ⌘Z, 다시 실행은 ⌘Y다. 다시 실행의 ⇧⌘Z(<code>extra_shortcuts</code>)도 실행되지만, 메뉴 줄과 툴팁은 <code>effective_shortcuts</code>의 첫 조합만 보인다.</p>
           </div>
           <div class="table-wrap">
             <table class="t">
-              <thead><tr><th>초점이 있는 곳</th><th>Ctrl+Z · Ctrl+Y · Ctrl+Shift+Z</th></tr></thead>
+              <thead><tr><th>포커스가 있는 곳</th><th>Ctrl+Z · Ctrl+Y · Ctrl+Shift+Z</th></tr></thead>
               <tbody>
                 <tr><td>편집할 수 있는 텍스트 칸</td><td>칸의 <code>undo</code>·<code>redo</code>. 앱 <code>on_key</code>에 닿지 않고, 칸 기록이 비어도 넘어가지 않는다</td></tr>
                 <tr><td>읽기 전용 칸</td><td>삼키지 않고 넘긴다 → 앱 <code>on_key</code>가 받는다 (설계 뒤의 수정)</td></tr>
-                <tr><td>단추처럼 칸이 아닌 곳</td><td>앱 <code>on_key</code>가 받는다</td></tr>
+                <tr><td>버튼처럼 칸이 아닌 곳</td><td>앱 <code>on_key</code>가 받는다</td></tr>
                 <tr><td>메뉴·팔레트가 열림</td><td>메뉴가 갖지 않은 키는 앱 <code>on_key</code>에 닿지 않는다. modal 범위에서는 window 명령으로 물러서지 않는다</td></tr>
-                <tr><td>메뉴·팔레트의 클릭</td><td>키 경로를 타지 않으므로 초점과 상관없이 앱 stack의 것</td></tr>
+                <tr><td>메뉴·팔레트의 클릭</td><td>키 경로를 타지 않으므로 포커스와 상관없이 앱 stack의 것</td></tr>
               </tbody>
             </table>
           </div>
@@ -620,16 +620,16 @@ TEST_CASE("A growing merged step trims older records and keeps its original undo
 </script></div>
           <ol class="walk-steps-src">
             <li data-lines="546-552" data-title="쌓고, 같은 메시지로 적용">앱 쪽의 모양이다. 걸음을 쌓은 뒤 다시 실행과 같은 메시지를 <code>handle</code>에 흘린다. "처음 실행과 다시 실행이 한 길"이라는 약속이다.</li>
-            <li data-lines="678-685" data-title="델타 입력">사용자 메시지 <code>workbench_resize_intent</code>는 델타를 싣는다. 끌기는 본래 "이만큼 더"다.</li>
+            <li data-lines="678-685" data-title="델타 입력">사용자 메시지 <code>workbench_resize_intent</code>는 델타를 싣는다. 드래그는 본래 "이만큼 더"다.</li>
             <li data-lines="686-697" data-title="절대 값 걸음">걸음은 절대 폭 둘(<code>width</code>, <code>next</code>)을 담는다. 같은 열의 조절은 키 <code>resize:열</code>로 합쳐져도 "처음 폭 / 마지막 폭"이 남아 맞다. 바뀌는 것이 없으면 걸음을 만들지 않는다.</li>
-            <li data-lines="702-706" data-title="끌기의 끝">열 경계를 놓으면 <code>break_merge()</code>를 부른다. 그래서 끌기 하나가 걸음 하나다.</li>
+            <li data-lines="702-706" data-title="드래그의 끝">열 경계를 놓으면 <code>break_merge()</code>를 부른다. 그래서 드래그 하나가 걸음 하나다.</li>
           </ol>
         </div>
         <div class="callout warn">
           <i class="ci" aria-hidden="true">&#xEA6C;</i>
           <div>
             <p class="ttl">데모에서 확인한 것 둘</p>
-            <p>데스크톱 데모의 메뉴 막대 "편집 &gt; 실행 취소"는 <code>make_undo_commands</code>를 쓰지 않고 직접 짓는다. 고르면 "마지막 메뉴 명령" 글만 바뀌고 작업대 stack에는 닿지 않는다. 작업대를 되돌리는 길은 키, 팔레트, 단추다. 또 작업대의 주석 두 곳(<code>workbench_page.h</code> 253행, <code>workbench_page.cpp</code> 1101행)은 읽기 전용 칸이 키를 삼키던 수정 전 상황을 아직 적고 있다.</p>
+            <p>데스크톱 데모의 메뉴 바 "편집 &gt; 실행 취소"는 <code>make_undo_commands</code>를 쓰지 않고 직접 짓는다. 고르면 "마지막 메뉴 명령" 텍스트만 바뀌고 작업대 stack에는 닿지 않는다. 작업대를 되돌리는 길은 키, 팔레트, 버튼이다. 또 작업대의 주석 두 곳(<code>workbench_page.h</code> 253행, <code>workbench_page.cpp</code> 1101행)은 읽기 전용 칸이 키를 삼키던 수정 전 상황을 아직 적고 있다.</p>
           </div>
         </div>
       </section>
@@ -639,9 +639,9 @@ TEST_CASE("A growing merged step trims older records and keeps its original undo
           <h2>요약</h2>
         </header>
         <ol class="recap">
-          <li>칸 기록(<code>text_edit_state</code>)은 칸 하나의 글을, 앱 stack(<code>undo_stack</code>)은 칸 밖의 앱 상태를 되돌린다. 둘은 따로 가고, 키는 칸이 먼저다.</li>
+          <li>칸 기록(<code>text_edit_state</code>)은 칸 하나의 텍스트를, 앱 stack(<code>undo_stack</code>)은 칸 밖의 앱 상태를 되돌린다. 둘은 따로 가고, 키는 칸이 먼저다.</li>
           <li>한 걸음은 앱 메시지 쌍이다. stack은 메시지를 열지 않고 <code>apply</code>에 넘길 뿐이라 되돌림도 앱의 <code>handle</code> 길을 탄다.</li>
-          <li>같은 키의 연속 push는 앞 걸음의 되돌림과 뒤 걸음의 다시 실행만 남기고 합친다. 그래서 메시지는 "이 값으로 정함"이어야 한다. 시계는 없고, 끌기의 끝은 앱이 <code>break_merge()</code>로 알린다.</li>
+          <li>같은 키의 연속 push는 앞 걸음의 되돌림과 뒤 걸음의 다시 실행만 남기고 합친다. 그래서 메시지는 "이 값으로 정함"이어야 한다. 시계는 없고, 드래그의 끝은 앱이 <code>break_merge()</code>로 알린다.</li>
           <li><code>undo</code>·<code>redo</code>는 위치를 먼저 옮기고 재생 표시 아래에서 메시지를 넘긴다. 재생 중의 <code>push</code>는 거짓이라 기록하는 <code>handle</code>을 그대로 넘겨도 안전하다.</li>
           <li>저장 지점은 "되돌릴 수 있는 걸음 수"다. 그 자리가 redo 쪽에 있다가 새 걸음이 쌓이면 사라진다. 맨 아래 걸음이 버려질 때는 한 칸 내려가고, 0이었으면 사라진다.</li>
           <li>상한은 걸음 수와 무게 합(기본 1000걸음·32MiB)이고 되돌릴 쪽만 센다. 합친 걸음이 무거워지면 그 자리에서 오래된 걸음을 버린다.</li>
@@ -656,11 +656,11 @@ TEST_CASE("A growing merged step trims older records and keeps its original undo
           <details class="faq"><summary>실행 취소를 앱에 붙이려면?</summary><div class="faq-a"><p class="faq-short">앱 상태에 <code>undo_stack</code>을 하나 두고, 사용자 동작마다 되돌림·다시 실행 메시지 쌍을 <code>undo_step</code>으로 <code>push</code>한 뒤 다시 실행 메시지를 <code>handle</code>에 흘린다.</p><p>되돌리기는 <code>undo(apply)</code>, 다시 실행은 <code>redo(apply)</code>이고 <code>apply</code>는 앱의 <code>handle</code>을 부르는 람다다. 데모 작업대의 <code>commit_step</code>이 "쌓고, 같은 메시지로 적용"하는 모양이다. stack은 logic thread 전용이고 스레드 안전하지 않다 (<a class="xref" href="#s2">한 걸음은 메시지 쌍이다</a>, <a class="xref" href="#s8">명령표와 키 경로</a>, <a class="xref" href="api.html#undo-stack">API: undo_stack</a>).</p></div></details>
           <details class="faq"><summary>되돌림 때문에 상태를 바꾸는 코드를 두 벌 짜야 하나?</summary><div class="faq-a"><p class="faq-short">아니다. 되돌림·다시 실행 메시지도 앱의 보통 메시지라 같은 <code>handle</code>이 처리한다.</p><p>재생하는 동안 stack은 <code>push</code>에 거짓을 돌려준다. 그래서 걸음을 쌓는 <code>handle</code>을 그대로 <code>apply</code>로 넘겨도 걸음이 두 번 쌓이거나 redo가 지워지지 않는다. 대가는 역 메시지가 맞는지 라이브러리가 검증하지 못한다는 것이다. "동작 → 되돌림 → 처음 상태"를 앱의 test로 잠근다 (<a class="xref" href="#s5">먼저 옮기고, 재생 표시 아래에서 넘긴다</a>).</p></div></details>
           <details class="faq"><summary>되돌림 메시지에 "토글"을 넣어도 되나?</summary><div class="faq-a"><p class="faq-short">넣지 않는다. 메시지는 "다음 값으로 토글"이 아니라 "이 값으로 정함"처럼 절대 값을 담는다.</p><p>같은 병합 키의 걸음이 합쳐지면 앞 걸음의 되돌림과 뒤 걸음의 다시 실행만 남는다. 토글·델타 메시지는 중간 걸음이 빠지면 틀린 값으로 돌아갈 수 있다. 데모의 열 폭 조절은 입력이 델타여도 걸음에는 처음 폭과 다음 폭을 담는다. <a class="xref" href="#s3">색 편집기</a>의 마지막 칸을 켜면 어긋나는 모습을 볼 수 있다.</p></div></details>
-          <details class="faq"><summary>텍스트 칸의 실행 취소와 앱의 실행 취소는 어떻게 나뉘나?</summary><div class="faq-a"><p class="faq-short">따로 간다. 편집할 수 있는 텍스트 칸에 초점이 있으면 Ctrl+Z·Ctrl+Y는 칸의 기록(<code>text_edit_state</code>)이 받고, 그 밖이면 앱 정책의 <code>on_key</code>가 받는다.</p><p>칸의 기록이 비어도 키는 앱으로 넘어가지 않는다. 읽기 전용 칸은 키를 삼키지 않고 넘긴다. 메뉴·팔레트의 클릭은 키 경로를 타지 않으므로 초점과 상관없이 앱 stack의 것이다 (<a class="xref" href="#s1">두 개의 되돌리기</a>, <a class="xref" href="#s8">명령표와 키 경로</a>, <a class="xref" href="text-input.html#concepts">텍스트 입력의 두 실행 취소</a>).</p></div></details>
+          <details class="faq"><summary>텍스트 칸의 실행 취소와 앱의 실행 취소는 어떻게 나뉘나?</summary><div class="faq-a"><p class="faq-short">따로 간다. 편집할 수 있는 텍스트 칸에 포커스가 있으면 Ctrl+Z·Ctrl+Y는 칸의 기록(<code>text_edit_state</code>)이 받고, 그 밖이면 앱 정책의 <code>on_key</code>가 받는다.</p><p>칸의 기록이 비어도 키는 앱으로 넘어가지 않는다. 읽기 전용 칸은 키를 삼키지 않고 넘긴다. 메뉴·팔레트의 클릭은 키 경로를 타지 않으므로 포커스와 상관없이 앱 stack의 것이다 (<a class="xref" href="#s1">두 개의 되돌리기</a>, <a class="xref" href="#s8">명령표와 키 경로</a>, <a class="xref" href="text-input.html#concepts">텍스트 입력의 두 실행 취소</a>).</p></div></details>
           <details class="faq"><summary>Ctrl+Z·Ctrl+Y를 앱의 stack에 연결하려면?</summary><div class="faq-a"><p class="faq-short">입력 정책의 <code>on_key</code>에서 <code>make_undo_commands({})</code>가 지은 표로 <code>match_command</code>를 부르고, 맞은 명령 id를 앱 메시지로 낸다. logic thread는 id가 <code>undo_command_id</code>·<code>redo_command_id</code>인지 보고 <code>undo</code>·<code>redo</code>를 부른다.</p><p>판정용 표는 정적이다. 정책은 input thread에서 돌아 logic thread의 stack을 읽을 수 없고, <code>match_command</code>는 꺼진 명령을 건너뛰기 때문이다. 그래서 빈 stack에서도 Ctrl+Z가 맞고, 앱의 <code>undo</code>가 거짓을 받고 끝난다. 다시 실행은 Ctrl+Y와 Ctrl+Shift+Z 둘이다. macOS(와 iOS의 하드웨어 키보드)에서는 <code>key_chord::control</code>이 Command로 읽힌다 (<a class="xref" href="#s8">명령표와 키 경로</a>, <a class="xref" href="menus.html#build-commands">명령표에서 항목 짓기</a>).</p></div></details>
-          <details class="faq"><summary>메뉴에 "실행 취소: 항목 삭제"처럼 보이고, 할 일이 없으면 끄려면?</summary><div class="faq-a"><p class="faq-short">logic thread가 frame을 지을 때 <code>make_undo_commands</code>에 stack 상태를 넣어 보이는 표를 짓는다. 켜짐은 <code>can_undo()</code>·<code>can_redo()</code>, 글은 앱이 <code>undo_label()</code>·<code>redo_label()</code>을 이어 짓는다.</p><p>글을 비우면 라이브러리 기본 문구("실행 취소"·"다시 실행")다. 걸음 이름을 잇는 문장은 앱 몫이다. 메뉴 항목은 <code>menu_item_from</code>, 단추 tooltip은 <code>command_tooltip</code>이 짓고 둘 다 첫 단축키만 보인다. 그래서 macOS의 다시 실행은 ⌘Y로 보이고 ⇧⌘Z는 판정에서만 맞는다 (코드에서 확인한 동작). 할 일이 없을 때 끄는 까닭은 데모 작업대의 주석이 적는다 — 켜 둔 채 빈 동작을 내면 보조 기술의 Invoke가 오류로 끝난다 (<a class="xref" href="#s8">명령표와 키 경로</a>).</p></div></details>
-          <details class="faq"><summary>끌기처럼 이어지는 동작을 한 걸음으로 합치려면?</summary><div class="faq-a"><p class="faq-short">같은 대상을 바꾸는 걸음에 같은 <code>merge_key</code>를 주고, 한 번의 끌기가 끝나면 <code>break_merge()</code>를 부른다.</p><p>키가 비어 있지 않고 바로 앞에 쌓은 걸음의 키와 같으면 합친다. 시간 창은 없다. 천천히 두 번 끌어도 그 사이에 <code>break_merge</code>나 다른 걸음이 없으면 한 걸음이다. 저장 지점에 서 있을 때는 합치지 않는다. 합친 걸음의 무게는 합이 아니라 큰 쪽이다 (<a class="xref" href="#s4">push의 네 갈래</a>).</p></div></details>
-          <details class="faq"><summary>여러 변경을 한 걸음으로 묶으려면?</summary><div class="faq-a"><p class="faq-short"><code>begin(이름)</code>과 <code>end()</code> 사이에서 <code>push</code>한다. 범위로 묶으려면 <code>undo_macro</code>를 쓴다 — 소멸할 때 <code>end()</code>를 부른다.</p><p>중첩해도 되고 가장 바깥 <code>end</code>에서 한 걸음으로 확정하며 이름도 바깥 <code>begin</code>의 것이다. 되돌림은 쌓은 반대 차례로, 다시 실행은 쌓은 차례로 넘긴다. 묶음이 열린 동안 <code>undo</code>·<code>redo</code>는 거짓이고, 빈 묶음은 걸음을 만들지 않는다 (<a class="xref" href="#s6">묶음과 저장 지점</a>).</p></div></details>
+          <details class="faq"><summary>메뉴에 "실행 취소: 항목 삭제"처럼 보이고, 할 일이 없으면 끄려면?</summary><div class="faq-a"><p class="faq-short">logic thread가 frame을 지을 때 <code>make_undo_commands</code>에 stack 상태를 넣어 보이는 표를 짓는다. 켜짐은 <code>can_undo()</code>·<code>can_redo()</code>, 텍스트는 앱이 <code>undo_label()</code>·<code>redo_label()</code>을 이어 짓는다.</p><p>텍스트를 비우면 라이브러리 기본 문구("실행 취소"·"다시 실행")다. 걸음 이름을 잇는 문장은 앱 몫이다. 메뉴 항목은 <code>menu_item_from</code>, 버튼 tooltip은 <code>command_tooltip</code>이 짓고 둘 다 첫 단축키만 보인다. 그래서 macOS의 다시 실행은 ⌘Y로 보이고 ⇧⌘Z는 판정에서만 맞는다 (코드에서 확인한 동작). 할 일이 없을 때 끄는 까닭은 데모 작업대의 주석이 적는다 — 켜 둔 채 빈 동작을 내면 보조 기술의 Invoke가 오류로 끝난다 (<a class="xref" href="#s8">명령표와 키 경로</a>).</p></div></details>
+          <details class="faq"><summary>드래그처럼 이어지는 동작을 한 걸음으로 합치려면?</summary><div class="faq-a"><p class="faq-short">같은 대상을 바꾸는 걸음에 같은 <code>merge_key</code>를 주고, 한 번의 드래그가 끝나면 <code>break_merge()</code>를 부른다.</p><p>키가 비어 있지 않고 바로 앞에 쌓은 걸음의 키와 같으면 합친다. 시간 창은 없다. 천천히 두 번 드래그해도 그 사이에 <code>break_merge</code>나 다른 걸음이 없으면 한 걸음이다. 저장 지점에 서 있을 때는 합치지 않는다. 합친 걸음의 무게는 합이 아니라 큰 쪽이다 (<a class="xref" href="#s4">push의 네 갈래</a>).</p></div></details>
+          <details class="faq"><summary>여러 변경을 한 걸음으로 묶으려면?</summary><div class="faq-a"><p class="faq-short"><code>begin(이름)</code>과 <code>end()</code> 사이에서 <code>push</code>한다. 범위로 묶으려면 <code>undo_macro</code>를 쓴다 — 소멸할 때 <code>end()</code>를 부른다.</p><p>중첩해도 되고 가장 바깥 <code>end</code>에서 한 걸음으로 확정하며 이름도 바깥 <code>begin</code>의 것이다. 되돌림은 쌓은 반대 순서로, 다시 실행은 쌓은 순서로 넘긴다. 묶음이 열린 동안 <code>undo</code>·<code>redo</code>는 거짓이고, 빈 묶음은 걸음을 만들지 않는다 (<a class="xref" href="#s6">묶음과 저장 지점</a>).</p></div></details>
           <details class="faq"><summary>문서의 "수정됨" 표시는?</summary><div class="faq-a"><p class="faq-short">저장할 때 <code>set_clean()</code>을 부르고, frame을 지을 때 <code>clean()</code>을 읽는다.</p><p>저장 지점은 "되돌릴 수 있는 걸음 수"라서 되돌리거나 다시 실행해 그 자리로 오면 다시 참이다. 그 자리가 redo 쪽에 있을 때 새 걸음이 쌓이거나, 상한으로 걸음이 버려지며 그 자리가 걸음 밖으로 나가면 <code>set_clean</code>이나 <code>clear</code>를 부를 때까지 거짓이다 (<a class="xref" href="#s6">묶음과 저장 지점</a>).</p></div></details>
           <details class="faq"><summary>기록이 메모리를 너무 쓰지 않게 하려면?</summary><div class="faq-a"><p class="faq-short">생성자나 <code>set_limits</code>에 <code>undo_stack_limits</code>의 <code>steps</code>·<code>bytes</code>를 주고, 걸음마다 <code>weight</code>에 쥔 바이트의 어림을 적는다.</p><p>기본은 1000걸음·32MiB이고 0은 제한 없음이다. <code>weight</code>가 0이면 걸음 수만 센다. stack은 메시지 안을 볼 수 없어 무게는 앱이 알린다. 넘치면 가장 오래된 걸음부터 버리되 가장 새 걸음 하나는 상한보다 무거워도 남긴다. redo 쪽은 세지 않는다 (<a class="xref" href="#s7">용량, 그리고 커지는 합친 걸음</a>).</p></div></details>
           <details class="faq"><summary>파일을 다시 열거나 밖에서 상태가 바뀌면 기록은?</summary><div class="faq-a"><p class="faq-short"><code>clear()</code>로 모두 버린다. 걸음의 메시지가 가리킬 대상이 사라졌기 때문이다.</p><p>열린 묶음도 버리고, 빈 자리가 저장 지점이 된다. 데모 작업대는 커밋한 행이 저장소로 넘어가면 기록을 비운다. 재생 중에 부른 <code>clear</code>는 아무 일도 하지 않는다.</p></div></details>
@@ -683,10 +683,10 @@ TEST_CASE("A growing merged step trims older records and keeps its original undo
             </div>
           </details>
           <details class="faq">
-            <summary><code>begin("바깥")</code> → push(1→2) → <code>begin("안쪽")</code> → push(3→4) → <code>end()</code> → push(5→6) → <code>end()</code>. 안쪽 <code>end()</code> 직후의 <code>undo_count()</code>, 확정된 걸음의 이름, 되돌림 차례, 다시 실행 차례는?</summary>
+            <summary><code>begin("바깥")</code> → push(1→2) → <code>begin("안쪽")</code> → push(3→4) → <code>end()</code> → push(5→6) → <code>end()</code>. 안쪽 <code>end()</code> 직후의 <code>undo_count()</code>, 확정된 걸음의 이름, 되돌림 순서, 다시 실행 순서는?</summary>
             <div class="faq-a">
               <p class="faq-short">0 / "바깥" / {5, 3, 1} / {2, 4, 6}</p>
-              <p>확정은 가장 바깥 <code>end</code>에서만 일어나고 이름도 바깥 <code>begin</code>의 것이다. 걸음 안에서 되돌림은 쌓은 반대 차례, 다시 실행은 쌓은 차례다.</p>
+              <p>확정은 가장 바깥 <code>end</code>에서만 일어나고 이름도 바깥 <code>begin</code>의 것이다. 걸음 안에서 되돌림은 쌓은 반대 순서, 다시 실행은 쌓은 순서다.</p>
             </div>
           </details>
           <details class="faq">
@@ -711,7 +711,7 @@ TEST_CASE("A growing merged step trims older records and keeps its original undo
             </div>
           </details>
           <details class="faq">
-            <summary>편집할 수 있는 텍스트 칸에 초점이 있고 칸의 기록은 비었다. Ctrl+Z를 누르면?</summary>
+            <summary>편집할 수 있는 텍스트 칸에 포커스가 있고 칸의 기록은 비었다. Ctrl+Z를 누르면?</summary>
             <div class="faq-a">
               <p class="faq-short">칸이 받고 끝난다. 앱 stack으로 넘어가지 않는다</p>
               <p>키는 칸이 먼저이고, 칸 기록이 비어도 넘어가지 않는다. 읽기 전용 칸만 이 키를 앱에 넘긴다. 판정용 표는 정적이라 꺼지지 않는다.</p>
@@ -761,7 +761,7 @@ TEST_CASE("A growing merged step trims older records and keeps its original undo
     while (box.childNodes.length > 80) box.firstChild.remove();
     box.scrollTop = box.scrollHeight;
   }
-  // 메시지를 글로 (앱이 정의한 메시지라 stack은 이 모양을 모른다)
+  // 메시지를 텍스트로 (앱이 정의한 메시지라 stack은 이 모양을 모른다)
   function fmt(m) {
     if (m == null) return "(빈 메시지)";
     if (typeof m === "number") return `set_value(${m})`;
@@ -827,7 +827,7 @@ TEST_CASE("A growing merged step trims older records and keeps its original undo
     handle(m);
     log(ueLog, "lg", "apply", "stack → " + fmt(m));
     if (m.k === "dhue" && m.before != null && ue.app.hue !== m.before)
-      $("ue-warn").textContent = `끌기 전 색 ${m.before}°로 돌아가야 하는데 ${ue.app.hue}°에 섰다. 합친 걸음에는 첫 델타 하나만 남았기 때문이다.`;
+      $("ue-warn").textContent = `드래그 전 색 ${m.before}°로 돌아가야 하는데 ${ue.app.hue}°에 섰다. 합친 걸음에는 첫 델타 하나만 남았기 때문이다.`;
   }
   // 사용자 동작: 쌓고, 같은 다시 실행 메시지를 앱이 적용한다 (처음 실행과 다시 실행이 한 길)
   function commit(step) {
@@ -926,7 +926,7 @@ TEST_CASE("A growing merged step trims older records and keeps its original undo
     const isRedo = (k === "y" && !e.shiftKey) || (k === "z" && e.shiftKey);
     if (!isUndo && !isRedo) return;
     const t = e.target;
-    if (t.matches && t.matches('input[type="text"]:not([readonly]), textarea')) { log(ueLog, "", "키", "편집 칸에 초점 → 키는 칸의 것이다. 앱 stack에 넘기지 않는다"); return; }
+    if (t.matches && t.matches('input[type="text"]:not([readonly]), textarea')) { log(ueLog, "", "키", "편집 칸에 포커스 → 키는 칸의 것이다. 앱 stack에 넘기지 않는다"); return; }
     e.preventDefault();
     if (t.matches && t.matches("input[readonly]")) log(ueLog, "", "키", "읽기 전용 칸 → 키를 앱에 넘긴다");
     if (isUndo) doUndo(); else doRedo();
@@ -1004,10 +1004,10 @@ TEST_CASE("A growing merged step trims older records and keeps its original undo
     build() {
       return { steps: [
         { act: "시작", note: "빈 stack은 저장된 상태다. 저장 지점은 0, 곧 '되돌릴 걸음이 하나도 없는 자리'다.", run() {} },
-        { act: "색 끌기 1: push(A) 뒤 앱이 다시 실행 메시지를 적용", note: "키 있는 새 걸음이라 합치기가 무장된다.", run: (c) => c.commit(hexStep("채우기 색", "#ff0000", "#ff8000", "color:fill")) },
-        { act: "색 끌기 2: 같은 키로 push", note: "무장된 같은 키라 A에 합쳐진다. 되돌림은 #ff0000 그대로, 다시 실행만 #ffff00이 된다.", run: (c) => c.commit(hexStep("채우기 색", "#ff8000", "#ffff00", "color:fill")) },
+        { act: "색 드래그 1: push(A) 뒤 앱이 다시 실행 메시지를 적용", note: "키 있는 새 걸음이라 합치기가 무장된다.", run: (c) => c.commit(hexStep("채우기 색", "#ff0000", "#ff8000", "color:fill")) },
+        { act: "색 드래그 2: 같은 키로 push", note: "무장된 같은 키라 A에 합쳐진다. 되돌림은 #ff0000 그대로, 다시 실행만 #ffff00이 된다.", run: (c) => c.commit(hexStep("채우기 색", "#ff8000", "#ffff00", "color:fill")) },
         { act: "손을 뗌: break_merge()", note: "무장이 꺼진다. 걸음은 그대로다.", run: (c) => c.stack.breakMerge() },
-        { act: "새 끌기: push(B, 같은 키)", note: "무장이 꺼져 있었으므로 같은 키라도 새 걸음이다.", run: (c) => c.commit(hexStep("채우기 색", "#ffff00", "#00ff00", "color:fill")) },
+        { act: "새 드래그: push(B, 같은 키)", note: "무장이 꺼져 있었으므로 같은 키라도 새 걸음이다.", run: (c) => c.commit(hexStep("채우기 색", "#ffff00", "#00ff00", "color:fill")) },
         { act: "저장: set_clean()", note: "저장 지점이 2(되돌릴 걸음 수)에 찍힌다. 무장도 꺼진다.", run: (c) => c.stack.setClean() },
         { act: "굵게 켬: push(C)", note: "키 없는 새 걸음.", run: (c) => c.commit(boldStep(false, true)) },
         { act: "undo", note: "커서가 저장 지점(2)에 오자 저장됨이 된다. undo는 저장 지점을 옮기지 않는다.", run: (c) => c.stack.undo(c.apply) },
@@ -1017,7 +1017,7 @@ TEST_CASE("A growing merged step trims older records and keeps its original undo
         { act: 'begin("모두 초기화") 뒤 push 둘', note: "묶음이 열린 동안 can_undo는 거짓이고 걸음 수는 3 그대로다. 앱은 메시지를 이미 적용했다.", run: (c) => { c.stack.begin("모두 초기화"); c.commit(hexStep("채우기 색", "#0000ff", "#000000", "color:fill")); c.commit(boldStep(true, false)); } },
         { act: "end()", note: "묶음이 걸음 F로 확정된다. 메시지 둘, 무게는 합(50)이다.", run: (c) => c.stack.end() },
         { act: "undo", note: "묶음은 거꾸로 되돌린다: set_bold(true) → set_fill(#0000ff).", run: (c) => c.stack.undo(c.apply) },
-        { act: "redo", note: "다시 실행은 쌓은 차례로: set_fill(#000000) → set_bold(false).", run: (c) => c.stack.redo(c.apply) },
+        { act: "redo", note: "다시 실행은 쌓은 순서로: set_fill(#000000) → set_bold(false).", run: (c) => c.stack.redo(c.apply) },
       ] };
     },
     state(ctx, host) {

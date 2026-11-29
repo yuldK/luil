@@ -122,7 +122,7 @@
       <section class="sec" id="s2">
         <header class="sec-head">
           <h2>층 순서와 웹뷰 구멍</h2>
-          <p class="lede">배경을 칠하고, tree를 그리고, tree가 초점 테·끌기 표시·tooltip을 얹고, 마지막에 웹뷰 자리를 알파 0으로 비운다. 비워야 그 아래 합성된 웹 페이지가 드러난다.</p>
+          <p class="lede">배경을 칠하고, tree를 그리고, tree가 포커스 테·드래그 표시·tooltip을 얹고, 마지막에 웹뷰 자리를 알파 0으로 비운다. 비워야 그 아래 합성된 웹 페이지가 드러난다.</p>
         </header>
         <div class="lw" data-title="draw_frame의 층" data-surface="frame_state.cpp · ui_tree::draw" data-reset id="ly-lab">
           <div class="lw-body">
@@ -187,7 +187,7 @@
 </script></div>
           <ol class="walk-steps-src">
             <li data-lines="106-109" data-title="배경은 표면 전체에">원점을 옮기기 전에 표면 전체를 칠한다. 배경 효과(mica·acrylic)가 선 표면은 <code>backdrop_background</code>, 투명 표면은 투명이다.</li>
-            <li data-lines="110-120" data-title="tree를 그린다">원점만큼 옮긴 뒤 tree를 그리고 검사기를 얹는다. tree 안에서는 root와 자식, 초점 테, 끌기 표시, tooltip 순서다(<a class="xref" href="ui-tree.html#s9">불변 UI tree</a>).</li>
+            <li data-lines="110-120" data-title="tree를 그린다">원점만큼 옮긴 뒤 tree를 그리고 검사기를 얹는다. tree 안에서는 root와 자식, 포커스 테, 드래그 표시, tooltip 순서다(<a class="xref" href="ui-tree.html#s9">불변 UI tree</a>).</li>
             <li data-lines="121-126" data-title="모바일 popup 층">Android처럼 표면이 하나인 플랫폼에서는 popup이 같은 캔버스 위의 층이다. 뒤의 것이 위다.</li>
             <li data-lines="148-165" data-title="마지막에 구멍">사각형마다 <code>kClear</code>로 칠해 알파 0으로 비운다. 알파 0이 합성에서 뜻을 가지려면 스왑체인이 premultiplied여야 하고, 아니면 비운 자리가 불투명한 검정이 된다.</li>
           </ol>
@@ -210,7 +210,7 @@
             </tbody>
           </table>
         </div>
-        <div class="lw" data-title="renderer_host 상태 기계" data-surface="skia_renderer.cpp 규칙 · test가 고정한 사건 순서" data-reset id="rh-lab">
+        <div class="lw" data-title="renderer_host 상태 기계" data-surface="skia_renderer.cpp 규칙 · test가 고정한 이벤트 순서" data-reset id="rh-lab">
           <div class="lw-body">
             <div class="controls">
               <span class="field">모드</span>
@@ -379,7 +379,7 @@
           <ol class="walk-steps-src">
             <li data-lines="239-256" data-title="구멍이 있으면 LCD 글자를 끈다">알파 0 배경에 채널별 커버리지가 섞이면 경계에 잘못된 색이 생긴다. 구멍 유무가 바뀔 때만 같은 back buffer를 다른 픽셀 배치로 다시 감싼다.</li>
             <li data-lines="258-266" data-title="이 버퍼가 비었나">버퍼 두 장(<code>DXGI_SWAP_EFFECT_FLIP_DISCARD</code>) 중 이번 것의 fence를 기다린다. 대기에는 상한(10초, 500ms 조각)이 있다. 무기한 대기는 CPU 물러섬을 포함한 모든 복구 코드보다 앞에 선 관문이 되기 때문이다.</li>
-            <li data-lines="268-274" data-title="같은 draw_frame">UI 글꼴을 묻고(cache됨) 다른 백엔드와 같은 <code>draw_frame</code>을 부른 뒤 Skia가 쌓은 명령을 GPU로 보낸다.</li>
+            <li data-lines="268-274" data-title="같은 draw_frame">UI 폰트를 묻고(cache됨) 다른 백엔드와 같은 <code>draw_frame</code>을 부른 뒤 Skia가 쌓은 명령을 GPU로 보낸다.</li>
             <li data-lines="276-284" data-title="Present">수직 동기 1로 제시한다. 동영상처럼 최신 장이 중요한 frame은 기다리지 않는 제시를 쓰고 "아직 그리는 중"은 건너뛴다.</li>
             <li data-lines="286-294" data-title="Signal로 다음 차례를 표시">이 버퍼를 쓴 GPU 작업의 끝을 fence 값으로 남긴다. 다음에 같은 버퍼를 쓸 frame이 이 값을 기다린다.</li>
           </ol>
@@ -406,14 +406,14 @@
 
       <section class="sec" id="s7">
         <header class="sec-head">
-          <h2>언제 다시 그리나: 사건과 예고</h2>
+          <h2>언제 다시 그리나: 이벤트와 예고</h2>
           <p class="lede">게시·크기·DPI·테마가 바뀌면 그린다. 시간이 흘러야 바뀌는 그림은 element가 예고한 시각을 모아 timer 하나로 깨운다. 예고가 없으면 timer도 없다.</p>
         </header>
         <div class="table-wrap">
           <table class="t">
             <thead><tr><th><code>next_update</code>의 답</th><th>뜻</th><th>예</th></tr></thead>
             <tbody>
-              <tr><td><code>nullopt</code></td><td>시간이 흘러도 그림이 그대로다</td><td>버튼, 라벨, 목록</td></tr>
+              <tr><td><code>nullopt</code></td><td>시간이 흘러도 그림이 그대로다</td><td>버튼, 라벨, 리스트</td></tr>
               <tr><td>미래 시각</td><td>그 시각에 한 번 다시 그린다</td><td>caret 깜빡임 530ms, tooltip 지연 500ms</td></tr>
               <tr><td>지금 이하</td><td>계속 움직이는 중 — 짧은 주기로 다시 그린다</td><td>(spinner는 16ms 미래를 예고한다)</td></tr>
             </tbody>
@@ -471,7 +471,7 @@
 </script></div>
           <ol class="walk-steps-src">
             <li data-lines="7-10" data-title="15ms의 여유">timer는 밀리초 단위로 잘려 온다. 여유 없이 깨우면 element가 "아직 아니다"라며 같은 시각을 다시 예고해 timer가 한 번 더 돈다.</li>
-            <li data-lines="25-33" data-title="가장 이른 예고">모든 표면의 예고 중 가장 이른 것을 찾는다. 아무도 예고하지 않았으면 걸 timer가 없다. 평소에는 사건이 있을 때만 그린다.</li>
+            <li data-lines="25-33" data-title="가장 이른 예고">모든 표면의 예고 중 가장 이른 것을 찾는다. 아무도 예고하지 않았으면 걸 timer가 없다. 평소에는 이벤트가 있을 때만 그린다.</li>
             <li data-lines="35-42" data-title="지연 계산">미래면 남은 시간 + 15ms, 지금 이하면 연속 주기(Win32 33ms)다. Win32 timer의 상한으로 자른다.</li>
             <li data-lines="44-51" data-title="함께 깨울 표면">그 tick까지 시각이 되는 표면을 모두 깨운다. 가장 이른 것 하나만 깨우면 같은 tick의 다른 표면이 빠지고, 전부 깨우면 보조 창 하나의 spinner가 모든 창을 같은 주기로 다시 그리게 한다.</li>
           </ol>
@@ -520,7 +520,7 @@
             <ul>
               <li>색 공간 없는 <code>SkBitmap</code>에 그린다 — 변환을 한 번 지나면 팔레트 값과 정확히 같지 않다.</li>
               <li><b>기본 배율 2</b> — 배율 1의 1px 선은 두 픽셀에 나뉘어 어떤 팔레트 색과도 같지 않다. 배율 2면 선 가운데에 완전히 덮인 픽셀이 생긴다.</li>
-              <li>글꼴을 싣지 않고 시각을 손으로 준다 — OS 글꼴과 시계에서 자유롭다.</li>
+              <li>폰트를 싣지 않고 시각을 손으로 준다 — OS 폰트와 시계에서 자유롭다.</li>
             </ul>
           </div>
           <div class="panel">
@@ -529,12 +529,12 @@
               <li>채움과 테두리는 가운데 픽셀로 가른다.</li>
               <li>같은 색끼리는 덮은 넓이를 센다(<code>count_color</code>).</li>
               <li>clipping은 안과 밖을 함께 본다.</li>
-              <li>전체 이미지 golden file은 쓰지 않는다 — 관련 없는 antialiasing·팔레트·글꼴 변경에도 깨진다.</li>
+              <li>전체 이미지 golden file은 쓰지 않는다 — 관련 없는 antialiasing·팔레트·폰트 변경에도 깨진다.</li>
             </ul>
           </div>
         </div>
         <div class="prose">
-          <p>예를 들어 기본 버튼 test는 가운데 픽셀이 <code>palette.accent</code>이고 accent 픽셀이 상자 넓이의 절반을 넘는지, 초점 테의 획 중심이 몸 밖 2×배율 자리에 있고 몸 안쪽에는 accent가 없는지, <code>focus_visible=false</code>면 테 영역의 accent가 0인지 본다. <code>[raster]</code> 태그 test만 50개다. 렌더러 정책과 timer 계획도 가짜 렌더러와 순수 함수로 창 없이 test한다(<a class="xref" href="testing.html">시험과 빌드</a>).</p>
+          <p>예를 들어 기본 버튼 test는 가운데 픽셀이 <code>palette.accent</code>이고 accent 픽셀이 상자 넓이의 절반을 넘는지, 포커스 테의 획 중심이 몸 밖 2×배율 자리에 있고 몸 안쪽에는 accent가 없는지, <code>focus_visible=false</code>면 테 영역의 accent가 0인지 본다. <code>[raster]</code> 태그 test만 50개다. 렌더러 정책과 timer 계획도 가짜 렌더러와 순수 함수로 창 없이 test한다(<a class="xref" href="testing.html">테스트와 빌드</a>).</p>
         </div>
       </section>
 
@@ -544,10 +544,10 @@
         </header>
         <ol class="recap">
           <li>UI thread는 frame·interaction·표면 상태를 <code>frame_state</code>로 모으고, 모든 백엔드가 같은 <code>draw_frame</code>을 부른다.</li>
-          <li>층 순서는 배경 → tree(→ 초점 테 → 끌기 → tooltip) → popup 층 → 테두리 → 웹뷰 구멍이다. 덮이는 frame은 구멍을 뺀다.</li>
+          <li>층 순서는 배경 → tree(→ 포커스 테 → 드래그 → tooltip) → popup 층 → 테두리 → 웹뷰 구멍이다. 덮이는 frame은 구멍을 뺀다.</li>
           <li><code>renderer_host</code>는 automatic에서 GPU 실패 시 CPU를 먼저 만들고, 옛 렌더러를 놓고, 같은 frame을 다시 그린다. 그 뒤로 그 표면은 GPU를 다시 시도하지 않는다.</li>
           <li>메모리는 렌더러 모드가(161MB 대 7MB), 실행 파일 크기와 DLL은 빌드 옵션이 정한다.</li>
-          <li>다시 그리기는 사건 때만, 시간 그림은 예고를 모은 timer 하나로 한다. 미래 + 15ms, 지금 이하 33ms(Apple 16ms).</li>
+          <li>다시 그리기는 이벤트 때만, 시간 그림은 예고를 모은 timer 하나로 한다. 미래 + 15ms, 지금 이하 33ms(Apple 16ms).</li>
           <li>색은 역할로만 말하고, 파생 역할은 tone 알파로 만든다. 그림은 배율 2의 raster test로 픽셀까지 확인한다.</li>
         </ol>
       </section>
@@ -560,14 +560,14 @@
           <details class="faq"><summary>GPU 대신 CPU로만 그리게 하려면?</summary><div class="faq-a"><p class="faq-short">렌더러를 <a class="xref" href="api.html#renderer-mode"><code>renderer_mode::cpu</code></a>로 준다. Windows는 <code>win32::window_config::renderer</code>, Android·iOS·macOS는 <code>application_config::renderer</code>다.</p><p>기본은 <code>automatic</code>이다. GPU를 먼저 세우고 실패하면 CPU로 물러선다. 데모는 <code>--renderer=cpu</code> 같은 인자를 <code>parse_renderer_mode</code>로 읽어 이 칸에 넣는다. Windows의 레이어드 표시(<code>window_presentation::layered</code>)는 CPU 렌더러만 쓴다 (<a class="xref" href="#s3">렌더러 물러섬</a>).</p></div></details>
           <details class="faq"><summary>GPU를 쓸 수 없는 PC나 기기에서는 어떻게 되나?</summary><div class="faq-a"><p class="faq-short">기본값 <code>automatic</code>이면 CPU로 물러선다. GPU를 만들거나, 크기를 바꾸거나, 그리다 실패하면 CPU 렌더러를 세우고 같은 frame을 CPU로 다시 그린다.</p><p>사용자는 frame을 잃지 않는다. 한 번 물러선 표면은 GPU를 다시 시도하지 않는다. Android는 그 단위가 Activity 전체라 창이 다시 생겨도 CPU다. <code>gpu</code>(Windows는 <code>direct3d</code>도 같다)는 물러서지 않고 실패를 돌려준다. Android는 Activity를 끝내고, iOS는 그리지 않는다. 물러섬 경로는 <code>simulate_direct3d_failure</code>·<code>simulate_direct3d_loss_after_frames</code>(Android·iOS는 <code>simulate_gpu_failure</code>·<code>simulate_gpu_loss_after_frames</code>)로 재현한다 (<a class="xref" href="#s3">렌더러 물러섬</a>, <a class="xref" href="#s4">물러섬 코드 읽기</a>).</p></div></details>
           <details class="faq"><summary>Direct3D를 빼고 빌드해 실행 파일을 줄일 수 있나?</summary><div class="faq-a"><p class="faq-short"><code>LUIL_ENABLE_DIRECT3D=OFF</code>로 구성한다. CPU 렌더러만 남고 공개 API는 그대로다.</p><p><code>automatic</code>은 CPU로 그리고, <code>direct3d</code>를 명시한 창은 만들기에 실패한다. luil이 Ganesh를 부르지 않으면 링커가 Skia의 GPU 코드를 걷어 내므로 Skia 패키지는 같은 것을 쓴다. 잰 실행 파일은 8.07MB에서 5.17MB가 되었고, D3D12·DXGI DLL도 올라오지 않는다. <code>LUIL_ENABLE_WEBVIEW</code>의 기본값도 따라 꺼진다. 웹 내용은 Direct3D 합성 아래에만 서기 때문이다 (<a class="xref" href="#s6">메모리와 크기</a>).</p></div></details>
-          <details class="faq"><summary>CPU 렌더러로 그리면 웹뷰 자리가 빈 판으로 보인다.</summary><div class="faq-a"><p class="faq-short">Windows에서는 그렇게 동작한다. WebView2의 페이지는 Direct3D 렌더러의 합성 아래에만 서고, CPU 렌더러에서는 자리표(<code>webview_element</code>)가 바탕색과 <code>placeholder</code> 글만 그린다.</p><p>레이어드 표시와 <code>LUIL_ENABLE_WEBVIEW=OFF</code> 빌드도 같은 모습이다. 웹뷰를 보여야 하는 창은 <code>automatic</code>이나 <code>gpu</code>로 둔다 (<a class="xref" href="#s2">층 순서와 웹뷰 구멍</a>, <a class="xref" href="media.html#build-webview">웹뷰</a>).</p></div></details>
-          <details class="faq"><summary>웹뷰 위에 토스트나 tooltip이 겹치면?</summary><div class="faq-a"><p class="faq-short">그 frame에는 웹뷰 자리에 구멍을 뚫지 않는다. 판정이 "전부 아니면 전무"라 모서리만 덮여도 그렇다.</p><p>기본 아래층(<code>webview_layer::underlay</code>)의 페이지는 luil 그림 밑에 합성되고, 그 자리를 알파 0으로 비워야 드러난다. 가림은 자리표 위의 표본 자리를 hit test로 판정한다. 덮이면 자리는 그대로 두고 구멍만 닫으므로 페이지가 다시 리플로하지 않는다. 그동안은 페이지 대신 자리표의 바탕과 <code>placeholder</code> 글이 보인다 (코드에서 확인한 동작). 위층(<code>webview_layer::overlay</code>)은 페이지를 luil 그림 위에 얹고, 덮이면 통째로 숨긴다 (<a class="xref" href="#s2">층 순서와 웹뷰 구멍</a>).</p></div></details>
+          <details class="faq"><summary>CPU 렌더러로 그리면 웹뷰 자리가 빈 판으로 보인다.</summary><div class="faq-a"><p class="faq-short">Windows에서는 그렇게 동작한다. WebView2의 페이지는 Direct3D 렌더러의 합성 아래에만 서고, CPU 렌더러에서는 자리표(<code>webview_element</code>)가 바탕색과 <code>placeholder</code> 텍스트만 그린다.</p><p>레이어드 표시와 <code>LUIL_ENABLE_WEBVIEW=OFF</code> 빌드도 같은 모습이다. 웹뷰를 보여야 하는 창은 <code>automatic</code>이나 <code>gpu</code>로 둔다 (<a class="xref" href="#s2">층 순서와 웹뷰 구멍</a>, <a class="xref" href="media.html#build-webview">웹뷰</a>).</p></div></details>
+          <details class="faq"><summary>웹뷰 위에 토스트나 tooltip이 겹치면?</summary><div class="faq-a"><p class="faq-short">그 frame에는 웹뷰 자리에 구멍을 뚫지 않는다. 판정이 "전부 아니면 전무"라 모서리만 덮여도 그렇다.</p><p>기본 아래층(<code>webview_layer::underlay</code>)의 페이지는 luil 그림 밑에 합성되고, 그 자리를 알파 0으로 비워야 드러난다. 가림은 자리표 위의 표본 자리를 hit test로 판정한다. 덮이면 자리는 그대로 두고 구멍만 닫으므로 페이지가 다시 리플로하지 않는다. 그동안은 페이지 대신 자리표의 바탕과 <code>placeholder</code> 텍스트가 보인다 (코드에서 확인한 동작). 위층(<code>webview_layer::overlay</code>)은 페이지를 luil 그림 위에 얹고, 덮이면 통째로 숨긴다 (<a class="xref" href="#s2">층 순서와 웹뷰 구멍</a>).</p></div></details>
           <details class="faq"><summary>시간에 따라 바뀌는 그림(애니메이션)을 직접 그리려면?</summary><div class="faq-a"><p class="faq-short">커스텀 element가 <code>next_update</code>로 다음에 그림이 바뀌는 시각을 알리고, <code>draw</code>에서 <code>context.now</code>로 그린다.</p><p><code>nullopt</code>(기본)는 시간이 흘러도 그대로라는 뜻이다. 미래 시각이면 그때 한 번, <code>context.now</code> 이하면 "계속 움직이는 중"이라 짧은 주기로 다시 그린다. 자식 몫은 tree가 모으므로 자기 것만 답하고, host는 가장 이른 예고에 timer 하나만 건다. 움직임 줄이기(<code>update_context::reduce_motion</code>)가 참이면 멈춘 그림으로 서고 예고하지 않는다. spinner가 그 꼴이다. 시간에 따라 앱 상태가 바뀌어야 하면(토스트 만료) 그림이 아니라 <code>logic_driver::next_tick</code>·<code>tick</code>의 일이다 (<a class="xref" href="#s7">언제 다시 그리나</a>, <a class="xref" href="threads.html#s7">시간이 흐르는 두 길</a>).</p></div></details>
-          <details class="faq"><summary>가만히 있는 화면도 계속 다시 그리나?</summary><div class="faq-a"><p class="faq-short">그리지 않는다. 새 frame 게시, 크기·DPI·테마 변화 같은 사건이 있을 때만 그린다. 아무 element도 시각을 예고하지 않으면 timer도 없다.</p><p>"지금 이하" 예고는 연속 주기로 잇는다. Windows 33ms, macOS·iOS 16ms이고 Android도 33ms다 (Android는 코드에서 확인한 동작). Windows는 미래 예고에 15ms를 더해 timer를 건다. timer가 밀리초 단위로 잘려 와 element가 "아직 아니다"라며 같은 시각을 다시 예고하지 않게 하려는 것이다. 그 tick까지 시각이 되는 표면만 함께 깨운다 (<a class="xref" href="#s7">언제 다시 그리나</a>).</p></div></details>
-          <details class="faq"><summary>화면을 그림 파일로 남기려면?</summary><div class="faq-a"><p class="faq-short">element의 액션에서 <a class="xref" href="api.html#capture-request"><code>capture_request</code></a>를 돌려준다. <code>path</code>에 무손실 WebP로 남는다.</p><p>화면을 긁지 않고 그리기와 같은 길을 raster 표면에서 한 번 더 태운다. 그래서 창이 가려지거나 최소화되어 있어도 같은 그림이다. 웹뷰는 합성이 그 아래에 얹는 층이라 담기지 않는다. <code>surface</code>가 비면 주 창이고, 움직이는 그림은 <code>record_request</code>(start·stop, 애니메이션 WebP)로 남긴다 (<a class="xref" href="#s1">그리는 함수는 하나</a>).</p></div></details>
-          <details class="faq"><summary>element에 색을 직접 줄 수 있나?</summary><div class="faq-a"><p class="faq-short">내장 element의 config는 구체 색 대신 역할을 받는다. 역할을 색으로 바꾸는 일은 그리는 순간 팔레트가 한다.</p><p>그래서 테마·키 컬러·고대비가 바뀌어도 tree를 고칠 일이 없다. 역할로 이름 붙일 수 없는 모양은 팔레트 선택자(<code>std::function&lt;ui_color(const ui_color_palette&amp;)&gt;</code>)를 받는 몇 자리에서 고른다. 예외는 내용의 색이다. 잉크 획과 색 고르기의 값은 테마를 따르지 않는다. 자세한 규칙은 <a class="xref" href="theming.html#faq">테마의 질문</a>에 있다 (<a class="xref" href="#s8">색은 역할로만 말한다</a>).</p></div></details>
-          <details class="faq"><summary>직접 그리는 element의 좌표와 색은?</summary><div class="faq-a"><p class="faq-short"><code>draw(draw_context&amp;, const interaction_snapshot&amp;)</code>에서 <code>context.canvas</code>(Skia 캔버스)에 그린다. 좌표는 <code>bounds()</code>와 같은 물리 픽셀이고, 색은 <code>context.palette</code>에서 고른다.</p><p>논리 길이에는 <code>context.scale</code>을 곱한다. 글자 크기는 <code>scaled_font_size</code>로 구하거나 <code>make_text_font</code>로 글꼴을 얻어야 시스템 글자 크기를 따른다. hover·눌림은 <code>interaction</code>으로 판정한다. 글은 <code>draw_text_block</code>을 부르면 label과 같은 규칙·같은 글꼴로 그린다. 초점 테는 element가 아니라 tree가 얹는다 (<a class="xref" href="text-display.html#build-draw">직접 그리는 글</a>, <a class="xref" href="ui-tree.html#s9">tree가 위에 얹는 것</a>).</p></div></details>
-          <details class="faq"><summary>그린 결과가 맞는지 test하려면?</summary><div class="faq-a"><p class="faq-short">창과 GPU 없이 tree를 <code>SkBitmap</code>에 그려 픽셀을 본다. 저장소의 test 도우미 <code>raster_frame</code>(<code>tests/raster_probe.h</code>)이 그 일을 한다. 공개 헤더가 아니라 test 소스다.</p><p>기본 배율은 2다. 배율 1의 1px 획은 두 픽셀에 나뉘어 어떤 팔레트 색과도 같지 않기 때문이다. 시각은 고정값이고 글꼴은 싣지 않는 것이 기본이라, 같은 tree가 언제나 같은 그림이다. <code>pixel_at</code>으로 가운데 픽셀을, <code>count_color</code>로 같은 색의 넓이를 본다. 전체 이미지 golden file은 쓰지 않는다 (<a class="xref" href="#s9">raster test</a>, <a class="xref" href="testing.html#s3">시험의 raster test</a>).</p></div></details>
+          <details class="faq"><summary>가만히 있는 화면도 계속 다시 그리나?</summary><div class="faq-a"><p class="faq-short">그리지 않는다. 새 frame 게시, 크기·DPI·테마 변화 같은 이벤트가 있을 때만 그린다. 아무 element도 시각을 예고하지 않으면 timer도 없다.</p><p>"지금 이하" 예고는 연속 주기로 잇는다. Windows 33ms, macOS·iOS 16ms이고 Android도 33ms다 (Android는 코드에서 확인한 동작). Windows는 미래 예고에 15ms를 더해 timer를 건다. timer가 밀리초 단위로 잘려 와 element가 "아직 아니다"라며 같은 시각을 다시 예고하지 않게 하려는 것이다. 그 tick까지 시각이 되는 표면만 함께 깨운다 (<a class="xref" href="#s7">언제 다시 그리나</a>).</p></div></details>
+          <details class="faq"><summary>화면을 이미지 파일로 남기려면?</summary><div class="faq-a"><p class="faq-short">element의 액션에서 <a class="xref" href="api.html#capture-request"><code>capture_request</code></a>를 돌려준다. <code>path</code>에 무손실 WebP로 남는다.</p><p>화면을 긁지 않고 그리기와 같은 길을 raster 표면에서 한 번 더 태운다. 그래서 창이 가려지거나 최소화되어 있어도 같은 그림이다. 웹뷰는 합성이 그 아래에 얹는 층이라 담기지 않는다. <code>surface</code>가 비면 주 창이고, 움직이는 그림은 <code>record_request</code>(start·stop, 애니메이션 WebP)로 남긴다 (<a class="xref" href="#s1">그리는 함수는 하나</a>).</p></div></details>
+          <details class="faq"><summary>element에 색을 직접 줄 수 있나?</summary><div class="faq-a"><p class="faq-short">내장 element의 config는 구체 색 대신 역할을 받는다. 역할을 색으로 바꾸는 일은 그리는 순간 팔레트가 한다.</p><p>그래서 테마·키 컬러·고대비가 바뀌어도 tree를 고칠 일이 없다. 역할로 이름 붙일 수 없는 모양은 팔레트 선택자(<code>std::function&lt;ui_color(const ui_color_palette&amp;)&gt;</code>)를 받는 몇 자리에서 고른다. 예외는 내용의 색이다. 잉크 획과 컬러 피커의 값은 테마를 따르지 않는다. 자세한 규칙은 <a class="xref" href="theming.html#faq">테마의 질문</a>에 있다 (<a class="xref" href="#s8">색은 역할로만 말한다</a>).</p></div></details>
+          <details class="faq"><summary>직접 그리는 element의 좌표와 색은?</summary><div class="faq-a"><p class="faq-short"><code>draw(draw_context&amp;, const interaction_snapshot&amp;)</code>에서 <code>context.canvas</code>(Skia 캔버스)에 그린다. 좌표는 <code>bounds()</code>와 같은 물리 픽셀이고, 색은 <code>context.palette</code>에서 고른다.</p><p>논리 길이에는 <code>context.scale</code>을 곱한다. 글자 크기는 <code>scaled_font_size</code>로 구하거나 <code>make_text_font</code>로 폰트를 얻어야 시스템 글자 크기를 따른다. hover·눌림은 <code>interaction</code>으로 판정한다. 텍스트는 <code>draw_text_block</code>을 부르면 label과 같은 규칙·같은 폰트로 그린다. 포커스 테는 element가 아니라 tree가 얹는다 (<a class="xref" href="text-display.html#build-draw">직접 그리는 텍스트</a>, <a class="xref" href="ui-tree.html#s9">tree가 위에 얹는 것</a>).</p></div></details>
+          <details class="faq"><summary>그린 결과가 맞는지 test하려면?</summary><div class="faq-a"><p class="faq-short">창과 GPU 없이 tree를 <code>SkBitmap</code>에 그려 픽셀을 본다. 저장소의 test 도우미 <code>raster_frame</code>(<code>tests/raster_probe.h</code>)이 그 일을 한다. 공개 헤더가 아니라 test 소스다.</p><p>기본 배율은 2다. 배율 1의 1px 획은 두 픽셀에 나뉘어 어떤 팔레트 색과도 같지 않기 때문이다. 시각은 고정값이고 폰트는 싣지 않는 것이 기본이라, 같은 tree가 언제나 같은 그림이다. <code>pixel_at</code>으로 가운데 픽셀을, <code>count_color</code>로 같은 색의 넓이를 본다. 전체 이미지 golden file은 쓰지 않는다 (<a class="xref" href="#s9">raster test</a>, <a class="xref" href="testing.html#s3">테스트의 raster test</a>).</p></div></details>
           <details class="faq"><summary>동영상처럼 매 frame 바뀌는 화면에서 새 그림이 늦게 나온다.</summary><div class="faq-a"><p class="faq-short">그동안 <code>ui_frame::prefer_latest_presentation</code>을 켠다. Windows Direct3D 주 창에서 대기 중인 옛 그림보다 새 그림을 먼저 낸다.</p><p>GPU나 표시 큐가 바쁘면 그 장을 건너뛸 수 있다. 그래서 뒤 장이 앞 장을 대신할 수 있는 연속 장에서만 켜고, 마지막 정지 장에서는 끈다. 평소 Direct3D는 수직 동기에 맞춰 제시한다 (<a class="xref" href="#s5">Direct3D의 한 frame</a>).</p></div></details>
         </div>
       </section>
@@ -662,9 +662,9 @@
   /* ---------- 7.2 층 ---------- */
   const LAYERS = [
     { id: "bg", name: "배경", d: "canvas.clear(window_background)", on: true },
-    { id: "tree", name: "element tree", d: "root와 자식 (caption·목록·버튼·웹뷰 자리)", on: true },
-    { id: "ring", name: "초점 테", d: "키보드로 옮긴 초점에만, 몸 밖 2×scale", on: true },
-    { id: "ghost", name: "끌기 표시", d: "끄는 중일 때만 (이때 tooltip은 서지 않는다)", on: false },
+    { id: "tree", name: "element tree", d: "root와 자식 (caption·리스트·버튼·웹뷰 자리)", on: true },
+    { id: "ring", name: "포커스 테", d: "키보드로 옮긴 포커스에만, 몸 밖 2×scale", on: true },
+    { id: "ghost", name: "드래그 표시", d: "드래그하는 중일 때만 (이때 tooltip은 서지 않는다)", on: false },
     { id: "tip", name: "tooltip", d: "맨 위", on: true },
     { id: "hole", name: "웹뷰 구멍", d: "kClear — 알파 0으로 비운다", on: true },
   ];
@@ -675,7 +675,7 @@
   const plan = document.getElementById("ly-plan");
   function drawLayers() {
     const on = Object.fromEntries(LAYERS.map((l) => [l.id, l.on]));
-    if (on.ghost && on.tip) on.tip = false; // 끄는 동안 tooltip 대상이 없다 (ui_tree.cpp 762)
+    if (on.ghost && on.tip) on.tip = false; // 드래그하는 동안 tooltip 대상이 없다 (ui_tree.cpp 762)
     const covered = on.tip && tipOver.checked;
     const holeActive = on.hole && !(covered && plan.checked);
     stage.textContent = "";
@@ -692,7 +692,7 @@
       stage.append(el("div", { class: "webslot", text: "webview_element 자리표" }));
     }
     if (on.ring) stage.append(el("div", { class: "ring" }));
-    if (on.ghost) stage.append(el("div", { class: "ghost", text: "행 1 끄는 중" }));
+    if (on.ghost) stage.append(el("div", { class: "ghost", text: "행 1 드래그하는 중" }));
     const tip = on.tip ? el("div", { class: "tip", text: "저장하고 목록으로 돌아갑니다" }) : null;
     if (tip) { if (!tipOver.checked) { tip.style.left = "3%"; tip.style.top = "64%"; tip.style.width = "36%"; } stage.append(tip); }
     // 구멍: 마지막에 그 사각형을 지운다 — 그 자리에 그린 것(tooltip 포함)도 지워진다
@@ -710,7 +710,7 @@
       cb.addEventListener("change", () => { l.on = cb.checked; drawLayers(); });
       list.append(el("li", null, el("span", { class: "n", text: String(i + 1) }), cb, el("span", null, el("b", { text: l.name }), el("div", { class: "d", text: l.d }))));
     });
-    if (on.ghost && LAYERS.find((l) => l.id === "tip").on) note.textContent = "끄는 동안에는 tooltip 대상이 없어 둘이 한 frame에 함께 서지 않는다.";
+    if (on.ghost && LAYERS.find((l) => l.id === "tip").on) note.textContent = "드래그하는 동안에는 tooltip 대상이 없어 둘이 한 frame에 함께 서지 않는다.";
     else if (covered && on.hole && !plan.checked) note.textContent = "구멍을 그대로 두면 웹뷰 위로 걸친 tooltip의 그 부분이 지워진다 — 버그다.";
     else if (covered && on.hole && plan.checked) note.textContent = "이번 frame은 tooltip이 웹뷰를 덮으므로 구멍을 빼고 그린다. 그동안 웹 페이지는 자리표에 가려진다 (전부 아니면 전무).";
     else if (on.hole) note.textContent = "구멍으로 합성 아래층의 웹 페이지가 드러난다.";
@@ -852,7 +852,7 @@
     stats.textContent = "";
     if (earliest == null) {
       stats.append(el("div", null, el("span", { class: "k", text: "timer" }), el("span", { class: "v", text: "끔 (KillTimer)" })));
-      noteEl.textContent = "아무도 예고하지 않았다 — 사건이 올 때까지 다시 그리지 않는다.";
+      noteEl.textContent = "아무도 예고하지 않았다 — 이벤트가 올 때까지 다시 그리지 않는다.";
       return;
     }
     const delay = earliest > now ? earliest - now + 15 : 33;
@@ -923,7 +923,7 @@
           el("div", { class: "row" }, "고른 ", el("span", { style: { background: css(c.selection_background), color: css(c.selection_foreground) } }, "글자"), " 영역")),
         el("div", { class: "inp", style: { background: css(c.input_background), border: "1px solid " + css(c.input_border), color: css(c.secondary_foreground) } }, "검색어를 입력"),
         el("div", { class: "btns" },
-          el("span", { class: "b", style: { background: css(c.accent), color: css(c.accent_foreground), outline: "2px solid " + css(c.accent), outlineOffset: "2px" } }, "저장 (기본·초점)"),
+          el("span", { class: "b", style: { background: css(c.accent), color: css(c.accent_foreground), outline: "2px solid " + css(c.accent), outlineOffset: "2px" } }, "저장 (기본·포커스)"),
           el("span", { class: "b", style: { background: css(c.soft_button_background), color: css(c.accent_emphasis_foreground || c.primary_foreground) } }, "옅은 강조"),
           el("span", { class: "b", style: { background: css(c.accent_pressed), color: css(c.accent_foreground) } }, "눌림"))));
     const roles = [

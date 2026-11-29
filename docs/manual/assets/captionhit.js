@@ -2,11 +2,11 @@
  *
  * 원본 (기준 커밋 563a855):
  *   src/host/caption_layout.cpp   scale_for_dpi · default_caption_band · caption_band_in · make_caption_layout · hit_test_caption
- *   src/win32/window_mode.cpp     hit_test_window (가장자리 → 시스템 메뉴 칸 → 버튼 → 끌기 → client)
+ *   src/win32/window_mode.cpp     hit_test_window (가장자리 → 시스템 메뉴 칸 → 버튼 → 드래그 → client)
  *   src/win32/caption_surface.cpp caption_hit_test의 전체 화면 갈래와 WM_NCHITTEST의 client 뒤집기
  *   src/ui/ui_tree.cpp            caption_client_under · intersect (ui_tree::caption_client_at)
  *   src/ui/ui_element.cpp         rect_f::contains
- *   src/ui/caption_element.cpp    caption_element::arrange (그린 단추의 자리)
+ *   src/ui/caption_element.cpp    caption_element::arrange (그린 버튼의 자리)
  *   src/win32/caption_surface.cpp caption_click_executes · is_caption_button (누름과 뗌의 짝)
  *
  * 대조: make_caption_layout · hit_test_caption · hit_test_window · default_caption_band는 원본 .cpp 두 개를
@@ -169,14 +169,14 @@
     return hit === "minimize_button" || hit === "maximize_button" || hit === "close_button";
   }
 
-  // caption_surface.cpp:560-565 — 누른 단추에서 뗀 것만 실행한다. 전체 화면에서는 실행하지 않는다.
-  // pressed는 누를 때 적어 둔 값이다: 단추면 그 판정, 아니면 "nowhere"(HTNOWHERE).
+  // caption_surface.cpp:560-565 — 누른 버튼에서 뗀 것만 실행한다. 전체 화면에서는 실행하지 않는다.
+  // pressed는 누를 때 적어 둔 값이다: 버튼이면 그 판정, 아니면 "nowhere"(HTNOWHERE).
   function captionClickExecutes(pressed, released, mode) {
     if (mode === "fullscreen") return false;
     return pressed === released && isCaptionButton(released);
   }
 
-  // caption_element.cpp:135-151 — 높이는 height_for × 배율, 단추는 오른쪽 끝에서 닫기 → 최대화 → 최소화 → 앱 단추(거꾸로) 순.
+  // caption_element.cpp:135-151 — 높이는 height_for × 배율, 버튼은 오른쪽 끝에서 닫기 → 최대화 → 최소화 → 앱 버튼(거꾸로) 순.
   // 판정과 달리 왼쪽 끝에서 멈추지 않고, 폭은 실수 (버튼 폭 × 배율)이다.
   function arrangeCaption(slot, scale, metrics, buttons, appButtons) {
     const s = scale > 0 ? f32(scale) : 1;

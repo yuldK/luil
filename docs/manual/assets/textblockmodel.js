@@ -1,4 +1,4 @@
-/* luil 설명서 — 글 상자(label·draw_text_block)의 줄 바꿈·줄 수·말줄임·정렬 규칙을 JS로 옮긴 것
+/* luil 설명서 — 텍스트 상자(label·draw_text_block)의 줄 바꿈·줄 수·말줄임·정렬 규칙을 JS로 옮긴 것
  *
  * 옮긴 원본 (이름 옆 주석이 C++ 이름이다):
  *   src/ui/text_layout.cpp      build_text_layout의 문단 고리와 make_text_layout(측정기) — 접기 자체는
@@ -7,15 +7,15 @@
  *   src/ui/text_block.cpp       wrap_lines, single_line, elided, draw_lines, measure_text_block, draw_text_block,
  *                               text_block_line_height
  *   src/ui/draw_primitives.cpp  character_boundaries, single_line_text(space), elide_text·_middle·_start
- *   src/ui/label_element.cpp    block_style, measure_wrap, arrange, draw(글 부분), height_for, preferred_size
+ *   src/ui/label_element.cpp    block_style, measure_wrap, arrange, draw(텍스트 부분), height_for, preferred_size
  *   src/ui/text_measurer.cpp    measure_context::text_width (보통 굵기)
  *   src/ui/font_scale.cpp       scaled_font_size·text_line_height (시스템 글자 표가 없을 때)
  *
- * 글꼴만은 옮길 수 없어 단순 측정기로 대신한다: 글자소마다 ASCII 한 byte면 0.6em, 그 밖은 1em
- * (text.html 실습과 같은 측정기). 글자소는 브라우저의 Intl.Segmenter다. baseline은 글꼴 metrics라 정하지
+ * 폰트만은 옮길 수 없어 단순 측정기로 대신한다: 글자소마다 ASCII 한 byte면 0.6em, 그 밖은 1em
+ * (text.html 실습과 같은 측정기). 글자소는 브라우저의 Intl.Segmenter다. baseline은 폰트 metrics라 정하지
  * 않는다 — 그린 줄은 줄 상자의 가운데(y)로 돌려준다.
  * 모든 구간은 luil처럼 UTF-8 byte offset이다. 원본 C++을 그대로 컴파일한 대조기와 무작위 입력으로 견주어 맞췄다.
- * 대조한 길은 label이다 (simulateLabel·preferredSize — 배율 1, 시스템 글자 표 없음, 보통 굵기). 배치한 줄 없이
+ * 대조한 길은 label이다 (simulateLabel·preferredSize — 배율 1, 시스템 글자 표 없음, 보통 굵기). 레이아웃을 마친 줄 없이
  * 그리기에서 접는 drawTextBlock, vertical "bottom", line_height > 0은 원본을 옮겼지만 대조기를 지나지 않았다.
  */
 (function () {
@@ -41,7 +41,7 @@
   // single_line_text(text, single_line_break::space): CR, LF, CRLF 짝 하나가 공백 하나다
   const singleLineText = (text) => text.replace(/\r\n|\r|\n/g, " ");
 
-  // 단순 측정기 (글꼴 대신): 한 byte 글자소 0.6em, 그 밖 1em. 크기 10이면 6과 10이다.
+  // 단순 측정기 (폰트 대신): 한 byte 글자소 0.6em, 그 밖 1em. 크기 10이면 6과 10이다.
   function modelWidth(text, size) {
     const G = LB.graphemes(text);
     let width = 0;
@@ -114,7 +114,7 @@
     return candidate(high);
   }
 
-  // ---- 배치 (text_layout.cpp: build_text_layout + make_text_layout(측정기)) ----
+  // ---- 레이아웃 (text_layout.cpp: build_text_layout + make_text_layout(측정기)) ----
   // 줄마다 { begin, end, width } — byte offset, 폭은 매단 공백을 뺀 것
   function textLayoutLines(text, size, width, wrap, policy) {
     if (!wrap || !Number.isFinite(width) || width < 0) width = 0; // normalize_text_layout_request
@@ -148,7 +148,7 @@
     return lines;
   }
 
-  // ---- 글 상자 (text_block.cpp) ----
+  // ---- 텍스트 상자 (text_block.cpp) ----
   const LINE_PADDING = 7; // line_padding
   // text_block_line_height: 0이면 label 한 줄 = text_line_height(size, 7) (시스템 글자 표 없음: size + 7)
   const textBlockLineHeight = (style) => (style.line_height > 0 ? style.line_height : style.font.size + LINE_PADDING);
@@ -163,7 +163,7 @@
       result.width = Math.max(result.width, lines[i].width);
     }
     if (shown < lines.length && shown > 0) {
-      // 마지막 보이는 줄이 남은 글 전체를 맡고 그리기가 끝을 줄인다
+      // 마지막 보이는 줄이 남은 텍스트 전체를 맡고 그리기가 끝을 줄인다
       result.lines[result.lines.length - 1].end = LB.byteLength(text);
       result.truncated = true;
       result.width = width;
@@ -196,7 +196,7 @@
     return result;
   }
 
-  // draw_lines: 줄마다 그린 글과 x, 줄 상자의 가운데 y. 빈 글은 그리지 않는다 (draw_text)
+  // draw_lines: 줄마다 그린 텍스트와 x, 줄 상자의 가운데 y. 빈 텍스트는 그리지 않는다 (draw_text)
   // trim_hanging_end (src/ui/line_fold.cpp:89-102) — 접은 줄의 끝에 매단 공백을 걷어낸 길이(JS 문자열 index).
   // 끝에서 글자소 하나씩 물러서며, 그 글자소가 코드포인트 하나이고 매다는 공백이면 걷어낸다.
   // 공백 뒤 결합 부호는 그 공백과 한 글자소라 보이는 글자로 보고 멈춘다.
@@ -231,17 +231,17 @@
       const begin = Math.min(line.begin, total);
       const end = Math.min(Math.max(line.end, begin), total);
       let piece = sliceBytes(text, map, begin, end);
-      // 정렬할 폭을 잴 글의 길이다. 접은 줄은 끝에 매단 공백을 뺀다 (text_block.cpp:161-187)
+      // 정렬할 폭을 잴 텍스트의 길이다. 접은 줄은 끝에 매단 공백을 뺀다 (text_block.cpp:161-187)
       let aligned = -1;
       if (style.wrap) {
-        // 말줄임한 마지막 줄은 남은 글을 한 줄로 펴서(LF는 공백) 끝을 줄인다
+        // 말줄임한 마지막 줄은 남은 텍스트를 한 줄로 펴서(LF는 공백) 끝을 줄인다
         const lastTruncated = layout.truncated && index + 1 === layout.lines.length;
         if (lastTruncated) piece = piece.replace(/\n/g, " ");
         const ranged = piece.length;
         while (piece.length && (piece.endsWith("\n") || piece.endsWith("\r"))) piece = piece.slice(0, -1);
         if (lastTruncated) piece = elideText(piece, box.width, size, shaping);
         // 공백에서 접은 줄은 그 공백이 줄 끝에 매달린다. 줄 폭이 그 공백을 빼므로 정렬도 같은 폭으로 한다.
-        // 문단·글의 끝 줄은 공백을 그대로 두고, 말줄임한 마지막 줄은 줄인 글을 다시 잰다.
+        // 문단·텍스트의 끝 줄은 공백을 그대로 두고, 말줄임한 마지막 줄은 줄인 텍스트를 다시 잰다.
         const nextIndex = end < total ? map.get(end) : -1;
         const paragraphEnd = end >= total || text[nextIndex] === "\n" || text[nextIndex] === "\r" || piece.length !== ranged;
         if (!lastTruncated && !paragraphEnd) aligned = trimHangingEnd(piece);
@@ -263,7 +263,7 @@
     return out;
   }
 
-  // draw_text_block (배치에서 잰 줄이 있으면 그것으로, 없으면 그리기에서 접는다)
+  // draw_text_block (레이아웃에서 잰 줄이 있으면 그것으로, 없으면 그리기에서 접는다)
   function drawTextBlock(text, box, style, layout, ctx) {
     if (!text.length) return { drawn: [], rect: { x: box.x, y: box.y, width: 0, height: 0 } };
     if (!layout) {
@@ -275,7 +275,7 @@
   }
 
   // ---- label_element (label_element.cpp) ----
-  // block_style: 바꾼 글은 위에서부터, 한 줄은 세로 가운데
+  // block_style: 바꾼 텍스트는 위에서부터, 한 줄은 세로 가운데
   const blockStyle = (config) => ({
     font: { size: config.font_size },
     align: config.align,
@@ -297,7 +297,7 @@
     return { wrapped, measured: measureWrap(config, ctx, slot.width), textBox, drawn: draw.drawn, rect: draw.rect, heightFor: heightFor(config), lineHeight: heightFor(config) };
   }
 
-  // label_element::preferred_size: wrap이면 받은 폭에서 바꾼 줄, 아니면 글 한 줄의 폭(올림) + 양옆 padding
+  // label_element::preferred_size: wrap이면 받은 폭에서 바꾼 줄, 아니면 텍스트 한 줄의 폭(올림) + 양옆 padding
   function preferredSize(config, ctx, availableWidth) {
     if (config.wrap) {
       const measured = measureWrap(config, ctx, availableWidth);

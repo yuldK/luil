@@ -4,7 +4,7 @@
  * src/ui/selection_model.cpp (selection_pick/move/toggle/select_all/reconcile),
  * src/ui/virtual_list_element.cpp의 키보드 판정(virtual_list_step_target, virtual_list_search_target, page_rows, step_tree)을
  * 함수 단위로 옮겼다.
- * 이름 옆 주석은 C++ 원본의 이름이다. 원본을 컴파일한 시험 대조기로 무작위 입력을 견주어 맞췄다.
+ * 이름 옆 주석은 C++ 원본의 이름이다. 원본을 컴파일한 테스트 대조기로 무작위 입력을 견주어 맞췄다.
  *
  *   tree_node      { key, label, children: [], load: "loaded"|"unloaded"|"loading"|"failed", enabled }
  *   virtual_list_item { key, label, height, enabled, depth, expansion: "none"|"collapsed"|"expanded" }
@@ -336,7 +336,7 @@
     return rows > 0 ? rows : 1;
   }
 
-  // 계층 목록의 ←(forward 거짓)·→ (virtual_list_element::step_tree)
+  // 계층 리스트의 ←(forward 거짓)·→ (virtual_list_element::step_tree)
   //   { kind: "expand"|"collapse", key } | { kind: "move", index } | { kind: "swallow" } | null(소비하지 않음)
   function stepTree(items, cursor, forward, movesCursor) {
     if (cursor < 0 || cursor >= items.length) return null;

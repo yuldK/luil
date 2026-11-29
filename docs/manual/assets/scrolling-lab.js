@@ -80,7 +80,7 @@
 
     function log(input, message, effect) {
       const last = logBox.firstElementChild;
-      if (last && last.dataset.input === input && input.startsWith("끌기") && message) {
+      if (last && last.dataset.input === input && input.startsWith("드래그") && message) {
         last.querySelector(".msg").textContent = message;
         last.querySelector(".eff").textContent = effect;
         return;
@@ -137,18 +137,18 @@
       stateBox.replaceChildren(...rows.flatMap(([k, v]) => [el("dt", { text: k }), el("dd", {}, el("code", { text: v }))]));
     }
 
-    // ---------- 조작판: 확대 단추(zoom_controls_element의 규칙)·축 맞춤·회전·방식 ----------
+    // ---------- 조작판: 확대 버튼(zoom_controls_element의 규칙)·축 맞춤·회전·방식 ----------
     const tools = q("tools");
     const btn = (label, title, fn) => el("button", { type: "button", class: "btn", title, onclick: fn }, label);
-    const dec = btn("축소", "zoom_by(1 / 1.2) — 최소 배율이면 비활성", () => send("축소 단추", [{ type: "zoom_by", factor: f(1 / Z.ZOOM_STEP), anchor: { x: 0, y: 0 } }]));
+    const dec = btn("축소", "zoom_by(1 / 1.2) — 최소 배율이면 비활성", () => send("축소 버튼", [{ type: "zoom_by", factor: f(1 / Z.ZOOM_STEP), anchor: { x: 0, y: 0 } }]));
     const label = el("span", { class: "zl-pct" });
-    const inc = btn("확대", "zoom_by(1.2) — 최대 배율이면 비활성", () => send("확대 단추", [{ type: "zoom_by", factor: Z.ZOOM_STEP, anchor: { x: 0, y: 0 } }]));
-    const fit = btn("맞춤", "fit_actions(여백 16, 상한 1)", () => send("맞춤 단추", Z.fitActions(config(), viewport(), 16, 1)));
+    const inc = btn("확대", "zoom_by(1.2) — 최대 배율이면 비활성", () => send("확대 버튼", [{ type: "zoom_by", factor: Z.ZOOM_STEP, anchor: { x: 0, y: 0 } }]));
+    const fit = btn("맞춤", "fit_actions(여백 16, 상한 1)", () => send("맞춤 버튼", Z.fitActions(config(), viewport(), 16, 1)));
     const fitW = btn("폭 맞춤", "zoom_fit_actions(…, 16, 5, zoom_fit::width)", () => send("폭 맞춤", Z.fitActions(config(), viewport(), 16, 5, "width")));
     const fitH = btn("높이 맞춤", "zoom_fit_actions(…, 16, 5, zoom_fit::height)", () => send("높이 맞춤", Z.fitActions(config(), viewport(), 16, 5, "height")));
-    const rl = btn("−15°", "rotate_by(−15)", () => send("−15° 단추", [{ type: "rotate_by", degrees: -15, anchor: { x: 0, y: 0 } }]));
-    const rr = btn("+15°", "rotate_by(+15)", () => send("+15° 단추", [{ type: "rotate_by", degrees: 15, anchor: { x: 0, y: 0 } }]));
-    const r0 = btn("0°", "rotate_by(−rotation) — 이미 0도면 비활성", () => send("0° 단추", [{ type: "rotate_by", degrees: -st.rotation, anchor: { x: 0, y: 0 } }]));
+    const rl = btn("−15°", "rotate_by(−15)", () => send("−15° 버튼", [{ type: "rotate_by", degrees: -15, anchor: { x: 0, y: 0 } }]));
+    const rr = btn("+15°", "rotate_by(+15)", () => send("+15° 버튼", [{ type: "rotate_by", degrees: 15, anchor: { x: 0, y: 0 } }]));
+    const r0 = btn("0°", "rotate_by(−rotation) — 이미 0도면 비활성", () => send("0° 버튼", [{ type: "rotate_by", degrees: -st.rotation, anchor: { x: 0, y: 0 } }]));
     const boundsSel = el("select", { "aria-label": "zoom_bounds" }, el("option", { value: "overlap", text: "bounds overlap" }), el("option", { value: "contain", text: "bounds contain" }));
     const wheelSel = el("select", { "aria-label": "zoom_wheel_mode" }, el("option", { value: "zoom", text: "wheel zoom" }), el("option", { value: "pan", text: "wheel pan" }));
     tools.append(el("span", { class: "zl-group" }, dec, label, inc, fit), el("span", { class: "zl-group" }, fitW, fitH), el("span", { class: "zl-group" }, rl, rr, r0), boundsSel, wheelSel);
@@ -202,7 +202,7 @@
       const p = local(event);
       const delta = Z.dragDelta(drag, p, 1);
       drag = p;
-      if (delta.x !== 0 || delta.y !== 0) send(`끌기 (${event.pointerType || "mouse"})`, [{ type: "pan_by", delta }]);
+      if (delta.x !== 0 || delta.y !== 0) send(`드래그 (${event.pointerType || "mouse"})`, [{ type: "pan_by", delta }]);
     });
     view.addEventListener("pointerup", () => (drag = null));
     view.addEventListener("pointercancel", () => (drag = null));

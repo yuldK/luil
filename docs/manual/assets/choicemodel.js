@@ -1,13 +1,13 @@
-/* luil 설명서 — 선택 묶음의 키보드 규칙과 칸 배치, 삼상 체크를 JS로 옮긴 것
+/* luil 설명서 — 선택 그룹의 키보드 규칙과 칸 레이아웃, 삼상 체크를 JS로 옮긴 것
  *
  * 옮긴 것 (이름 옆 주석이 C++ 원본이다):
- *   - src/ui/ui_tree.cpp          collect_focus_stops · group_entry · focus_stop_of (Tab 순서와 묶음 진입)
+ *   - src/ui/ui_tree.cpp          collect_focus_stops · group_entry · focus_stop_of (Tab 순서와 그룹 진입)
  *   - src/ui/ui_interaction.cpp   process_activation_key · move_focus · process_group_key · process_typeahead ·
- *                                 누름의 초점(process_press 중 초점 부분)과 그 순서(process(key_pressed_event))
+ *                                 누름의 포커스(process_press 중 포커스 부분)과 그 순서(process(key_pressed_event))
  *   - src/ui/choice_group_element.cpp  fitted_segment_width · track_width_for · arrange · preferred_size · 축과 진입
  *   - src/ui/check_element.cpp    aggregate_check · accessibility · height_for · indicator_width_for
  *   - src/text/case_fold.cpp      starts_with_folded (접기 표는 textlab.js의 foldCp가 옮겨 둔 것을 쓴다)
- * 글 폭(measure_context::text_width)은 옮길 수 없어 부르는 쪽이 재는 함수를 넘긴다.
+ * 텍스트 폭(measure_context::text_width)은 옮길 수 없어 부르는 쪽이 재는 함수를 넘긴다.
  * 맞춘 방법: tests/ui_interaction_tests.cpp(2136-2233 화살표·Home·End, 3175-3225 글자 찾기)와
  * tests/choice_group_element_tests.cpp(76-104 폭, 179-191 진입)의 장면을 node에서 같은 순서로 되풀이했다.
  */
@@ -52,7 +52,7 @@
   const checkHeight = (style) => (buttonLike(style) ? 28 : 24); // height_for (113-116): text_button_height 28, check_row_height 24
   const indicatorWidth = (style) => (buttonLike(style) ? 0 : style === "toggle_switch" ? 30 : 14); // indicator_width_for (118-123)
 
-  /* ---------- 선택 묶음의 배치 (choice_group_element.cpp) ---------- */
+  /* ---------- 선택 그룹의 레이아웃 (choice_group_element.cpp) ---------- */
 
   const RADIO_ROW = 24, TOGGLE_HEIGHT = 26, TRACK_PADDING = 2, SEGMENT_GAP = 2, SEGMENT_PADDING = 14; // choice_group_element.h 63-70
 
@@ -99,11 +99,11 @@
 
   const choiceHeight = (config) => ((config.style || "radio") === "toggle" ? TOGGLE_HEIGHT : config.items.length * RADIO_ROW); // height_for (211-216)
 
-  /* ---------- 초점 (ui_tree.cpp, ui_interaction.cpp) ----------
-   * tree: 차례대로 놓인 마디 목록이다.
-   *   { id, label, action: bool, enabled: bool }                       — 낱개 자리 (단추·체크)
-   *   { group: { id, axis: "vertical"|"horizontal", entry, members: [ {id, label, action, enabled} ] } } — 묶음
-   * 자리(focusable)는 액션이 있고 켜진 것이다 (ui_element.cpp 420-424의 요지 — 보임·배치는 실습에서 늘 참).
+  /* ---------- 포커스 (ui_tree.cpp, ui_interaction.cpp) ----------
+   * tree: 순서대로 놓인 마디 목록이다.
+   *   { id, label, action: bool, enabled: bool }                       — 낱개 자리 (버튼·체크)
+   *   { group: { id, axis: "vertical"|"horizontal", entry, members: [ {id, label, action, enabled} ] } } — 그룹
+   * 자리(focusable)는 액션이 있고 켜진 것이다 (ui_element.cpp 420-424의 요지 — 보임·레이아웃은 실습에서 늘 참).
    */
   const focusable = (n) => !!n && n.action && n.enabled !== false;
 
@@ -114,7 +114,7 @@
     return members.includes(group.entry) ? group.entry : members[0];
   }
 
-  // focus_order (collect_focus_stops 403-420): 묶음은 자리 하나로 접는다
+  // focus_order (collect_focus_stops 403-420): 그룹은 자리 하나로 접는다
   function focusOrder(tree) {
     const order = [];
     for (const node of tree) {
@@ -136,7 +136,7 @@
     return null;
   }
 
-  // focus_group_of (422-433): 그 id를 품은 묶음의 축과 구성원(자리인 것만)
+  // focus_group_of (422-433): 그 id를 품은 그룹의 축과 구성원(자리인 것만)
   function focusGroupOf(tree, id) {
     for (const node of tree)
       if (node.group && node.group.members.some((m) => m.id === id))
@@ -168,12 +168,12 @@
     }
 
     setKeyboardFocus(id) {
-      // set_keyboard_focus (4405-4414): 키보드로 옮긴 초점이라 테를 그린다
+      // set_keyboard_focus (4405-4414): 키보드로 옮긴 포커스라 테를 그린다
       this.focused = id;
       this.focusVisible = true;
     }
 
-    // process(key_pressed_event)의 차례 가운데 이 실습에 있는 것: 실행 키 → Tab → 묶음 → (앱으로 흐름)
+    // process(key_pressed_event)의 순서 가운데 이 실습에 있는 것: 실행 키 → Tab → 그룹 → (앱으로 흐름)
     //   돌려주는 값 { by: "activation"|"tab"|"group"|"flow", run: id|null, from, to, why }
     key(tree, event) {
       const from = this.focused;
@@ -229,7 +229,7 @@
       return (forward && next === 0) || (!forward && next === scope.members.length - 1) ? "wrap" : "step";
     }
 
-    // 묶음이 받지 않은 까닭 (설명용 — 판정은 groupKey와 같은 조건이다)
+    // 그룹이 받지 않은 까닭 (설명용 — 판정은 groupKey와 같은 조건이다)
     flowReason(tree, event) {
       const arrow = ["arrow_left", "arrow_right", "arrow_up", "arrow_down", "home", "end"].includes(event.key);
       if (!arrow) return event.key === "space" || event.key === "enter" ? (shortcutModifierDown(event) ? "modifier" : "no-action") : "not-group-key";
@@ -244,7 +244,7 @@
       return "single"; // 축은 맞지만 구성원이 하나뿐이다 (members < 2)
     }
 
-    // process_typeahead (4425-4498) — 묶음 안의 글자 찾기. time은 ms
+    // process_typeahead (4425-4498) — 그룹 안의 글자 찾기. time은 ms
     type(tree, character, time) {
       const cp = character.codePointAt(0);
       if (cp < 0x20 || cp === 0x7f || this.focused === null) return { moved: false, ignored: true };
@@ -272,7 +272,7 @@
       return { moved: false, ignored: false, query: this.query, first, reset, to: this.focused };
     }
 
-    // 누름 (process_press의 초점 1441-1471): 자리면 초점을 주되 테는 그리지 않는다, 아니면 거둔다
+    // 누름 (process_press의 포커스 1441-1471): 자리면 포커스를 주되 테는 그리지 않는다, 아니면 거둔다
     press(tree, id) {
       const node = id === null ? null : findNode(tree, id);
       if (!node || node.enabled === false) {

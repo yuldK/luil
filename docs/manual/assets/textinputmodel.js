@@ -2,7 +2,7 @@
  *
  * src/ui/number_input.cpp (check_number_input, format_number_input, stepped_number_input, number_input_filter)와
  * src/ui/text_document.cpp (detect_text_links)를 함수 단위로 옮겼다. 이름 옆 주석은 C++ 원본의 이름이다.
- * 글은 UTF-8 바이트(Uint8Array)로 다룬다. 원본이 바이트를 읽고, 링크 구간도 UTF-8 byte offset이기 때문이다.
+ * 텍스트는 UTF-8 바이트(Uint8Array)로 다룬다. 원본이 바이트를 읽고, 링크 구간도 UTF-8 byte offset이기 때문이다.
  * JS 문자열을 주면 UTF-8로 바꿔 읽는다.
  *
  * 정수 값(unit = 값 × 10^decimals)은 원본에서 long long이다. 모든 중간값이 2^53 안에 있어 Number로 정확하다:
@@ -205,7 +205,7 @@
   }
 
   function steppedNumberInput(text, range, step) {
-    // stepped_number_input — 다음 글, 이미 같은 글이면(끝에 닿았다) null (std::nullopt)
+    // stepped_number_input — 다음 텍스트, 이미 같은 텍스트면(끝에 닿았다) null (std::nullopt)
     const r = rangeOf(range);
     const b = bytesOf(text);
     const scale = scaleOf(r);

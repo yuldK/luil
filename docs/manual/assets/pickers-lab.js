@@ -1,10 +1,10 @@
-/* luil 설명서 — 날짜·색 고르기 실습
+/* luil 설명서 — 데이트·컬러 피커 실습
  *
  * calendar_element 하나(인라인 달력)와 색 공간 변환기를 브라우저로 재현한다. 판정은 전부 assets/pickermodel.js
  * (원본 C++과 대조한 이식)를 부른다.
  *  - 앱 상태: 고른 날, 커서(보이는 달), 오늘(앱이 브라우저 시계에서 읽는다), 범위, 주 첫 요일, 주말 막기 / HSV 값, 16진 초안.
  *  - 달력이 낼 메시지(select·move_to·turn_month)를 기록하고, 앱의 handle이 그 메시지로 상태를 바꾼다.
- *    move_to는 데모처럼 초점 요청을 싣고, turn_month는 싣지 않는다.
+ *    move_to는 데모처럼 포커스 요청을 싣고, turn_month는 싣지 않는다.
  * 그림은 luil의 실제 렌더링이 아니다. 칸은 32 논리 픽셀을 키운 재현이고 색은 설명서 테마의 색이다.
  */
 (function () {
@@ -51,7 +51,7 @@
     const hexError = q("hexerror");
 
     let S; // 앱 상태
-    let focusDay = false; // 다음 그리기 뒤 커서 날로 초점을 옮긴다 (초점 요청)
+    let focusDay = false; // 다음 그리기 뒤 커서 날로 포커스를 옮긴다 (포커스 요청)
     let keyboardFocus = false;
 
     function reset() {
@@ -92,11 +92,11 @@
       if (msg.kind === "move_to") {
         S.cursor = msg.day;
         focusDay = true; // request_focus(day_id(owner, day))
-        return `앱: 커서 ${iso(msg.day)}, 그 날로 초점 요청`;
+        return `앱: 커서 ${iso(msg.day)}, 그 날로 포커스 요청`;
       }
       if (msg.kind === "turn_month") {
         S.cursor = msg.day;
-        return `앱: 커서 ${iso(msg.day)} (초점 요청 없음 — 초점이 단추에 남는다)`;
+        return `앱: 커서 ${iso(msg.day)} (포커스 요청 없음 — 포커스가 버튼에 남는다)`;
       }
       S.value = msg.day;
       S.cursor = msg.day;
@@ -137,7 +137,7 @@
         const cell = el("button", { type: "button", class: classes.join(" "), role: "gridcell", tabindex: isCursor ? "0" : "-1", "aria-label": name, "aria-selected": sameDay(day, S.value) ? "true" : "false", text: String(day.d) });
         cell.addEventListener("pointerdown", (e) => {
           keyboardFocus = false;
-          e.preventDefault(); // 초점은 커서 날에 남는다 (set_pointer_focus_target)
+          e.preventDefault(); // 포커스는 커서 날에 남는다 (set_pointer_focus_target)
           (cursorCell || cell).focus({ preventScroll: true });
         });
         cell.addEventListener("click", (e) => {
@@ -173,14 +173,14 @@
       const c = P.colorFromHsv(S.color);
       row("hsv", el("code", { text: `${fmt(S.color.hue)}° · ${fmt(S.color.saturation)} · ${fmt(S.color.value)} · ${fmt(S.color.alpha)}` }));
       row("ui_color", el("code", { text: "0x" + c.toString(16).toUpperCase().padStart(8, "0") }));
-      row("16진 글", el("code", { text: P.formatHexColor(c, alphaBox.checked) }));
+      row("16진 텍스트", el("code", { text: P.formatHexColor(c, alphaBox.checked) }));
     }
 
     /* ---------- 달력 입력 (input thread의 controller와 요소가 하는 일) ---------- */
     function click(day, can) {
       const cursor = drawnCursor();
       if (!can) {
-        log(`${iso(day)} 누름`, "메시지 없음", "고를 수 없는 날 — 누름은 받아 초점이 커서 날에 남는다");
+        log(`${iso(day)} 누름`, "메시지 없음", "고를 수 없는 날 — 누름은 받아 포커스가 커서 날에 남는다");
         return;
       }
       const msgs = [];
@@ -188,7 +188,7 @@
       msgs.push({ kind: "select", day });
       const effects = msgs.map(handle);
       log(`${iso(day)} 클릭`, "→ " + describe(msgs), effects.join(" · "));
-      focusDay = true; // 누름의 초점은 커서 날에 선다
+      focusDay = true; // 누름의 포커스는 커서 날에 선다
       keyboardFocus = false;
       draw();
     }
@@ -229,7 +229,7 @@
           log(label, `→ select(${iso(cursor)})`, effect + " (실행 키가 커서 날의 클릭으로 바꿨다)");
           focusDay = true;
           draw();
-        } else log(label, "→ 빈 목록 (삼킴)", "고를 수 없는 날 — 기본 단추로 가지 않는다");
+        } else log(label, "→ 빈 목록 (삼킴)", "고를 수 없는 날 — 기본 버튼으로 가지 않는다");
         return;
       }
       let move = MOVE_OF[k];
@@ -251,7 +251,7 @@
     });
     boundsBox.addEventListener("change", () => {
       const b = bounds();
-      log(`bounds: ${boundsBox.options[boundsBox.selectedIndex].text}`, "", b.minimum && P.cmp(b.minimum, b.maximum) > 0 ? "최소가 최대보다 늦다 — 최대를 최소로 본다 (하루짜리 범위)" : "커서와 단추가 범위로 접힌다");
+      log(`bounds: ${boundsBox.options[boundsBox.selectedIndex].text}`, "", b.minimum && P.cmp(b.minimum, b.maximum) > 0 ? "최소가 최대보다 늦다 — 최대를 최소로 본다 (하루짜리 범위)" : "커서와 버튼이 범위로 접힌다");
       draw();
     });
     weekendBox.addEventListener("change", () => {

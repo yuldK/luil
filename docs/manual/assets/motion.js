@@ -1,4 +1,4 @@
-/* luil 움직임 식의 브라우저 이식 — 9강 실험용
+/* luil 애니메이션 식의 브라우저 이식 — 9강 실험용
  *
  * include/luil/ui/transition.h, include/luil/ui/spring.h(닫힌 해), src/ui/page_transition.cpp,
  * src/ui/page_transition_element.cpp(poses_at)를 그대로 옮겼다. 시각은 ms number다.

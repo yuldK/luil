@@ -1,4 +1,4 @@
-/* luil 설명서 — 목록과 트리 뷰 실습
+/* luil 설명서 — 리스트와 트리 뷰 실습
  *
  * virtual_list_element 하나를 브라우저로 재현한다. 판정은 전부 assets/treemodel.js(원본 C++과 대조한 이식)를 부른다.
  *  - 앱 상태: 모델(tree_node), 펼침 집합, 선택(item_selection 또는 단일 선택), 스크롤 값, 요청 장부(request_ledger)
@@ -125,7 +125,7 @@
       logBox.textContent = "";
       typeahead = { query: "", last: -1e9 };
       frame([]);
-      log("처음 상태", [], "모델 9개 뿌리, 펼침 4개. 목록을 누르거나 Tab으로 들어와 키보드로 다뤄 본다. 커서 테는 Tab으로 들어왔을 때만 보인다 — luil도 누름으로 잡은 초점에는 테를 그리지 않는다.");
+      log("처음 상태", [], "모델 9개 뿌리, 펼침 4개. 리스트를 누르거나 Tab으로 들어와 키보드로 다뤄 본다. 커서 테는 Tab으로 들어왔을 때만 보인다 — luil도 누름으로 잡은 포커스에는 테를 그리지 않는다.");
     }
 
     function options() {
@@ -159,7 +159,7 @@
     }
 
     const cursorKey = () => (multi.checked ? S.selection.cursor : S.cursor || S.selected);
-    // 목록이 보는 커서다: 앱이 이름 댄 항목, 그 키가 모델에 없으면 첫 활성 항목 (virtual_list_element 생성자)
+    // 리스트가 보는 커서다: 앱이 이름 댄 항목, 그 키가 모델에 없으면 첫 활성 항목 (virtual_list_element 생성자)
     function cursorIndex() {
       const k = cursorKey();
       const i = k ? items.findIndex((it) => it.key === k) : -1;
@@ -314,7 +314,7 @@
     // element의 move_cursor: 커서 메시지 + 창 밖이면 scroll 메시지
     function moveCursor(index, ctx, inputLabel) {
       if (index < 0 || index >= items.length) {
-        log(inputLabel, [], "옮길 자리가 없다 — 키는 목록이 삼키고 아무 메시지도 내지 않는다");
+        log(inputLabel, [], "옮길 자리가 없다 — 키는 리스트가 삼키고 아무 메시지도 내지 않는다");
         return;
       }
       const key = items[index].key;
@@ -359,7 +359,7 @@
 
     view.addEventListener("keydown", (e) => {
       if (e.altKey) return;
-      // 단계 키·←→·Ctrl+Space·Ctrl+A는 Ctrl만 본다. Alt·Meta와 함께면 목록이 쓰지 않고 앱으로 흐른다.
+      // 단계 키·←→·Ctrl+Space·Ctrl+A는 Ctrl만 본다. Alt·Meta와 함께면 리스트가 쓰지 않고 앱으로 흐른다.
       const ctrl = e.ctrlKey;
       const primary = e.ctrlKey || e.metaKey;
       const ci = cursorIndex();
@@ -367,7 +367,7 @@
       const NAME = { ArrowUp: "↑", ArrowDown: "↓", PageUp: "PageUp", PageDown: "PageDown", Home: "Home", End: "End", ArrowLeft: "←", ArrowRight: "→" };
       if (STEP[e.key]) {
         if (e.metaKey || (!multi.checked && ctrl)) {
-          log(stepLabel(e, NAME[e.key]), [], multi.checked ? "Meta와 함께면 목록의 키가 아니다 — 앱 정책(on_key)으로 흐른다" : "move만 든 목록에서 Ctrl+단계 키는 앱 단축키다 — 목록이 쓰지 않는다");
+          log(stepLabel(e, NAME[e.key]), [], multi.checked ? "Meta와 함께면 리스트의 키가 아니다 — 앱 정책(on_key)으로 흐른다" : "move만 든 리스트에서 Ctrl+단계 키는 앱 단축키다 — 리스트가 쓰지 않는다");
           return;
         }
         e.preventDefault();
@@ -381,7 +381,7 @@
       if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && !ctrl && !e.shiftKey && !e.metaKey) {
         e.preventDefault();
         const r = T.stepTree(items, ci, e.key === "ArrowRight", true);
-        if (!r) log(NAME[e.key], [], "갈 곳이 없다 — 키를 소비하지 않아 위로 흐른다 (표라면 가로 스크롤이 된다)");
+        if (!r) log(NAME[e.key], [], "갈 곳이 없다 — 키를 소비하지 않아 위로 흐른다 (테이블이라면 가로 스크롤이 된다)");
         else if (r.kind === "expand") setExpanded(r.key, true, NAME[e.key] + " (접힌 가지)");
         else if (r.kind === "collapse") setExpanded(r.key, false, NAME[e.key] + " (펼친 가지)");
         else if (r.kind === "move") moveCursor(r.index, {}, NAME[e.key] + (e.key === "ArrowRight" ? " (펼친 가지 → 첫 자식)" : " (부모로)"));
@@ -400,7 +400,7 @@
         return;
       }
       if ((e.key === "a" || e.key === "A") && e.metaKey && multi.checked) {
-        log("Cmd+A", [], "가상 목록의 key handler는 Alt·Meta가 함께면 키를 쓰지 않는다 — luil의 macOS host는 Command를 meta로도 실으므로 Command+A가 select_all에 닿지 않는다 (코드에서 확인한 동작)");
+        log("Cmd+A", [], "가상 리스트의 key handler는 Alt·Meta가 함께면 키를 쓰지 않는다 — luil의 macOS host는 Command를 meta로도 실으므로 Command+A가 select_all에 닿지 않는다 (코드에서 확인한 동작)");
         return;
       }
       if ((e.key === "a" || e.key === "A") && ctrl && !e.shiftKey && multi.checked) {
@@ -455,7 +455,7 @@
       } else log(inputLabel, msgs, `앱 정책: 파일을 연다 — "${it.label}"`);
     }
 
-    // 초점 테: luil은 키보드로 옮긴 초점(Tab)에만 테를 그린다. 누름으로 잡은 초점은 화살표를 눌러도 테가 없다 (focus_visible)
+    // 포커스 테: luil은 키보드로 옮긴 포커스(Tab)에만 테를 그린다. 누름으로 잡은 포커스는 화살표를 눌러도 테가 없다 (focus_visible)
     let pointerPress = false;
     view.addEventListener(
       "mousedown",
@@ -537,7 +537,7 @@
       if (!r) return;
       e.preventDefault();
       if (e.target.closest("[data-exp]")) {
-        log("삼각형 우클릭", [], "가상 목록의 삼각형에는 우클릭 액션이 없고, 우클릭은 행으로 올라가지 않는다 — 메시지가 없다");
+        log("삼각형 우클릭", [], "가상 리스트의 삼각형에는 우클릭 액션이 없고, 우클릭은 행으로 올라가지 않는다 — 메시지가 없다");
         return;
       }
       const it = items[Number(r.dataset.i)];

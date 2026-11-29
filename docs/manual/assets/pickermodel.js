@@ -4,7 +4,7 @@
  *  - src/ui/calendar_date.cpp: calendar_month_grid, add_months_clamped, clamp_date(span_of), calendar_contains,
  *    calendar_start_cursor, calendar_moved, format_iso_date(append_padded), parse_iso_date(read_digits)
  *    std::chrono의 year_month_day ↔ sys_days는 그레고리력 날 수 셈(days_from_civil·civil_from_days)으로 옮겼다.
- *  - src/ui/calendar_element.cpp: 이전·다음 단추의 목표와 비활성 조건 (build의 prev·next)
+ *  - src/ui/calendar_element.cpp: 이전·다음 버튼의 목표와 비활성 조건 (build의 prev·next)
  *  - src/ui/color_space.cpp: clamp_hsv, color_from_hsv, hsv_from_color, check_hex_color, format_hex_color, hex_color_filter
  * 이름 옆 주석이 C++ 원본의 이름이다. JS Date는 쓰지 않는다.
  *
@@ -172,7 +172,7 @@
     return ok(result) ? result : null;
   }
 
-  // calendar_element의 이전·다음 단추: 목표와 비활성 (build)
+  // calendar_element의 이전·다음 버튼: 목표와 비활성 (build)
   function monthButtons(cursor, bounds) {
     const s = spanOf(bounds);
     const prevLast = addMonthsClamped({ y: cursor.y, m: cursor.m, d: 1 }, -1);

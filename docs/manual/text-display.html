@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="claude:viewport-fit-sides" content="cover">
-<title>글 표시와 글꼴 · luil 설명서</title>
-<meta name="description" content="luil 설명서 — label·markdown·glyph·badge·breadcrumb element와 툴팁, 직접 그리는 글(text_block·text_layout), 글꼴 불러오기·굵기·시스템 글자 크기로 글을 보이는 법.">
+<title>텍스트 표시와 폰트 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — label·markdown·glyph·badge·breadcrumb element와 툴팁, 직접 그리는 텍스트(text_block·text_layout), 폰트 불러오기·굵기·시스템 글자 크기로 텍스트를 보이는 법.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
@@ -55,21 +55,21 @@
   <main class="doc-main">
     <header class="doc-head">
       <div class="crumbs" data-auto></div>
-      <h1>글 표시와 글꼴</h1>
-      <p class="summary">글을 보이는 element는 다섯이다. 글 한 덩어리는 label, 서식 있는 본문과 도움말은 markdown, 아이콘 하나는 glyph, 작은 상태 표시는 badge, 경로는 breadcrumb다. element를 직접 짓는다면 <code>draw_text_block</code>이 label과 같은 규칙으로 글을 놓는다. 글꼴은 앱이 frame마다 이름으로 고르고, 크기는 논리 픽셀로 적으면 그릴 때 시스템 글자 크기와 화면 배율이 곱해진다.</p>
+      <h1>텍스트 표시와 폰트</h1>
+      <p class="summary">텍스트를 보이는 element는 다섯이다. 텍스트 한 덩어리는 label, 서식 있는 본문과 도움말은 markdown, 아이콘 하나는 glyph, 작은 상태 표시는 badge, 경로는 breadcrumb다. element를 직접 짓는다면 <code>draw_text_block</code>이 label과 같은 규칙으로 텍스트를 놓는다. 폰트는 앱이 frame마다 이름으로 고르고, 크기는 논리 픽셀로 적으면 그릴 때 시스템 글자 크기와 화면 배율이 곱해진다.</p>
       <div class="head-cols">
         <dl class="meta">
           <div><dt>관련 소스</dt><dd><code>label_element.h</code> · <code>markdown_element.h</code> · <code>glyph_element.h</code> · <code>badge_element.h</code> · <code>breadcrumb_element.h</code> · <code>text_block.h</code> · <code>text_layout.h</code> · <code>font_scale.h</code> · <code>fonts.h</code> · <code>font_style.h</code></dd></div>
-          <div><dt>실습</dt><dd>글 상자 — 줄 바꿈·줄 수·말줄임·정렬</dd></div>
-          <div><dt>먼저 읽기</dt><dd><a class="xref" href="text.html">텍스트 처리</a> · <a class="xref" href="ui-tree.html">불변 UI tree</a> · <a class="xref" href="layout.html">배치</a></dd></div>
+          <div><dt>실습</dt><dd>텍스트 상자 — 줄 바꿈·줄 수·말줄임·정렬</dd></div>
+          <div><dt>먼저 읽기</dt><dd><a class="xref" href="text.html">텍스트 처리</a> · <a class="xref" href="ui-tree.html">불변 UI tree</a> · <a class="xref" href="layout.html">레이아웃</a></dd></div>
         </dl>
         <div class="goals">
           <h2><i class="ci" aria-hidden="true">&#xEB20;</i>이 문서를 읽으면</h2>
           <ol>
-            <li>label·markdown·glyph·badge·breadcrumb·툴팁·직접 그리는 글 가운데 무엇을 쓸지 고른다.</li>
+            <li>label·markdown·glyph·badge·breadcrumb·툴팁·직접 그리는 텍스트 가운데 무엇을 쓸지 고른다.</li>
             <li>줄 바꿈·줄 수 제한·말줄임·정렬이 어떻게 정해지고 칸 높이를 어떻게 재는지 안다.</li>
-            <li>마크다운 링크와 경로 막대가 내는 메시지를 받아 <code>handle</code>에서 처리한다.</li>
-            <li>앱 글꼴을 등록하고, 굵기와 시스템 글자 크기가 어디에 닿는지 안다.</li>
+            <li>마크다운 링크와 브레드크럼이 내는 메시지를 받아 <code>handle</code>에서 처리한다.</li>
+            <li>앱 폰트를 등록하고, 굵기와 시스템 글자 크기가 어디에 닿는지 안다.</li>
           </ol>
         </div>
       </div>
@@ -80,13 +80,13 @@
       <section class="sec" id="overview">
         <header class="sec-head">
           <h2>어느 것을 쓰나</h2>
-          <p class="lede">고르는 기준은 글의 모양보다 계약이다. 누를 수 있는가, 서식이 섞이는가, 앱이 그림을 직접 그리는가.</p>
+          <p class="lede">고르는 기준은 텍스트의 모양보다 계약이다. 누를 수 있는가, 서식이 섞이는가, 앱이 그림을 직접 그리는가.</p>
         </header>
         <div class="choose">
           <div class="panel">
             <h4><i class="ci" aria-hidden="true">&#xEA93;</i><code>label_element</code></h4>
             <ul>
-              <li>글 한 덩어리. 기본은 한 줄이고 <code>wrap</code>이면 폭에서 접는다.</li>
+              <li>텍스트 한 덩어리. 기본은 한 줄이고 <code>wrap</code>이면 폭에서 접는다.</li>
               <li>색 역할·바탕 역할·정렬·말줄임·굵기·줄 수 제한.</li>
               <li>누를 수 없다. 보조 기술에는 <code>static_text</code>다.</li>
             </ul>
@@ -96,13 +96,13 @@
             <ul>
               <li>제목·문단·굵게·기울임·코드·목록·인용·구분선·링크·취소선.</li>
               <li>링크마다 <code>link</code> 자식이 서고, 누르면 앱 메시지를 낸다.</li>
-              <li>선택·편집이 없다. 편집할 글은 <a class="xref" href="text-input.html">텍스트 입력</a>이다.</li>
+              <li>선택·편집이 없다. 편집할 텍스트는 <a class="xref" href="text-input.html">텍스트 입력</a>이다.</li>
             </ul>
           </div>
           <div class="panel">
             <h4><i class="ci" aria-hidden="true">&#xEA6B;</i>툴팁</h4>
             <ul>
-              <li><code>set_tooltip</code>은 한 줄 글, <code>set_tooltip_content</code>는 임의의 UI tree, <code>make_markdown_tooltip</code>은 마크다운이다.</li>
+              <li><code>set_tooltip</code>은 한 줄 텍스트, <code>set_tooltip_content</code>는 임의의 UI tree, <code>make_markdown_tooltip</code>은 마크다운이다.</li>
               <li>지연·자리·닫힘은 tree와 input thread가 맡는다. 앱이 열림 상태를 들지 않는다.</li>
               <li>마우스·펜 hover로만 뜬다.</li>
             </ul>
@@ -110,8 +110,8 @@
           <div class="panel">
             <h4><i class="ci" aria-hidden="true">&#xEB5C;</i><code>glyph_element</code></h4>
             <ul>
-              <li>글꼴의 코드포인트 하나를 칸 가운데에 그린다. 기본은 내장 Codicons다.</li>
-              <li>그 글꼴에 없는 글자는 그리지 않는다 — 대체 글꼴이 없다.</li>
+              <li>폰트의 코드포인트 하나를 칸 가운데에 그린다. 기본은 내장 Codicons다.</li>
+              <li>그 폰트에 없는 글자는 그리지 않는다 — 대체 폰트가 없다.</li>
               <li><code>description</code>이 있으면 <code>image</code>로 읽힌다.</li>
             </ul>
           </div>
@@ -125,23 +125,23 @@
           <div class="panel">
             <h4><i class="ci" aria-hidden="true">&#xEAB6;</i><code>breadcrumb_element</code></h4>
             <ul>
-              <li>경로 조각·꺾쇠 단추·"…" 접기 단추를 한 줄에 늘어놓는다.</li>
+              <li>경로 조각·꺾쇠 버튼·"…" 접기 버튼을 한 줄에 늘어놓는다.</li>
               <li>폭이 모자라면 앞쪽 조각부터 접는다. navigation 랜드마크로 읽힌다.</li>
             </ul>
           </div>
           <div class="panel">
             <h4><i class="ci" aria-hidden="true">&#xEA73;</i><code>draw_text_block</code></h4>
             <ul>
-              <li>직접 짓는 element 안의 글. label과 같은 규칙과 같은 글꼴이다.</li>
-              <li>그림 위 글에 두르는 테두리(halo)가 있다.</li>
+              <li>직접 짓는 element 안의 텍스트. label과 같은 규칙과 같은 폰트다.</li>
+              <li>이미지 위 텍스트에 두르는 테두리(halo)가 있다.</li>
               <li>칸 높이는 <code>measure_text_block</code>으로 잰다.</li>
             </ul>
           </div>
           <div class="panel">
             <h4><i class="ci" aria-hidden="true">&#xEB7E;</i><code>text_layout</code></h4>
             <ul>
-              <li>불변 배치 값. caret 자리·hit test·선택 사각형을 묻는다.</li>
-              <li>크기는 <strong>물리 픽셀</strong>이다. 글을 그리는 element의 아래층이다.</li>
+              <li>불변 레이아웃 값. caret 자리·hit test·선택 사각형을 묻는다.</li>
+              <li>크기는 <strong>물리 픽셀</strong>이다. 텍스트를 그리는 element의 아래층이다.</li>
             </ul>
           </div>
         </div>
@@ -149,17 +149,17 @@
           <table class="t">
             <thead><tr><th>하고 싶은 것</th><th>쓰는 것</th><th>아래 조각</th></tr></thead>
             <tbody>
-              <tr><td>제목·설명·상태 글 한 줄</td><td><code>label_element</code></td><td><a class="xref" href="#build-label">라벨</a></td></tr>
+              <tr><td>제목·설명·상태 텍스트 한 줄</td><td><code>label_element</code></td><td><a class="xref" href="#build-label">라벨</a></td></tr>
               <tr><td>칸 폭에서 접고 두 줄을 넘으면 "…"</td><td><code>label_config::wrap</code> + <code>max_lines</code></td><td><a class="xref" href="#build-label">라벨</a></td></tr>
               <tr><td>긴 경로에서 파일 이름을 남기기</td><td><code>text_elide::start</code>·<code>middle</code></td><td><a class="xref" href="#build-label">라벨</a></td></tr>
               <tr><td>굵게·코드·링크가 섞인 도움말 본문</td><td><code>markdown_element</code></td><td><a class="xref" href="#build-markdown">마크다운과 툴팁</a></td></tr>
               <tr><td>마우스를 올리면 뜨는 설명, 서식·링크가 있는 설명</td><td><code>set_tooltip</code> · <code>make_markdown_tooltip</code></td><td><a class="xref" href="#build-markdown">마크다운과 툴팁</a></td></tr>
-              <tr><td>아이콘 하나, 앱이 실어 온 아이콘 글꼴</td><td><code>glyph_element</code></td><td><a class="xref" href="#build-icons">글리프·배지·경로 막대</a></td></tr>
-              <tr><td>"12"·"새것"·"확인 필요" 같은 작은 표시</td><td><code>badge_element</code></td><td><a class="xref" href="#build-icons">글리프·배지·경로 막대</a></td></tr>
-              <tr><td>파일 관리자의 주소 막대</td><td><code>breadcrumb_element</code></td><td><a class="xref" href="#build-icons">글리프·배지·경로 막대</a></td></tr>
-              <tr><td>그림 위 글, 직접 짓는 element의 글</td><td><code>draw_text_block</code> · <code>measure_text_block</code></td><td><a class="xref" href="#build-draw">직접 그리는 글</a></td></tr>
-              <tr><td>caret·선택 사각형 계산</td><td><code>make_text_layout</code></td><td><a class="xref" href="#build-draw">직접 그리는 글</a></td></tr>
-              <tr><td>앱 글꼴, 고정폭 코드 글꼴, 큰 글자 설정</td><td><code>register_font_family</code> · <code>font_settings</code> · <code>text_line_height</code></td><td><a class="xref" href="#build-fonts">글꼴 불러오기와 크기</a></td></tr>
+              <tr><td>아이콘 하나, 앱이 실어 온 아이콘 폰트</td><td><code>glyph_element</code></td><td><a class="xref" href="#build-icons">글리프·배지·브레드크럼</a></td></tr>
+              <tr><td>"12"·"새것"·"확인 필요" 같은 작은 표시</td><td><code>badge_element</code></td><td><a class="xref" href="#build-icons">글리프·배지·브레드크럼</a></td></tr>
+              <tr><td>파일 관리자의 주소 바</td><td><code>breadcrumb_element</code></td><td><a class="xref" href="#build-icons">글리프·배지·브레드크럼</a></td></tr>
+              <tr><td>이미지 위 텍스트, 직접 짓는 element의 텍스트</td><td><code>draw_text_block</code> · <code>measure_text_block</code></td><td><a class="xref" href="#build-draw">직접 그리는 텍스트</a></td></tr>
+              <tr><td>caret·선택 사각형 계산</td><td><code>make_text_layout</code></td><td><a class="xref" href="#build-draw">직접 그리는 텍스트</a></td></tr>
+              <tr><td>앱 폰트, 고정폭 코드 폰트, 큰 글자 설정</td><td><code>register_font_family</code> · <code>font_settings</code> · <code>text_line_height</code></td><td><a class="xref" href="#build-fonts">폰트 불러오기와 크기</a></td></tr>
             </tbody>
           </table>
         </div>
@@ -167,27 +167,27 @@
 
       <section class="sec" id="concepts">
         <header class="sec-head">
-          <h2>개념: 역할·정책·글꼴 층·논리 크기</h2>
-          <p class="lede">element 설정에는 색도 글꼴 파일도 픽셀 크기도 없다. 역할과 논리 크기만 담고, 구체 값은 그리는 순간 팔레트·글꼴 등록부·배율이 정한다.</p>
+          <h2>개념: 역할·정책·폰트 층·논리 크기</h2>
+          <p class="lede">element 설정에는 색도 폰트 파일도 픽셀 크기도 없다. 역할과 논리 크기만 담고, 구체 값은 그리는 순간 팔레트·폰트 등록부·배율이 정한다.</p>
         </header>
 
         <h3>색은 역할로 고른다</h3>
         <div class="prose">
-          <p>label·badge의 설정은 "이 글이 무엇을 뜻하나"만 담는다. 색은 그리는 순간 팔레트가 고른다. 그래서 테마를 바꾸거나 고대비로 가도 element를 고칠 일이 없다 (<a class="xref" href="theming.html">테마와 스타일</a>).</p>
+          <p>label·badge의 설정은 "이 텍스트가 무엇을 뜻하나"만 담는다. 색은 그리는 순간 팔레트가 고른다. 그래서 테마를 바꾸거나 고대비로 가도 element를 고칠 일이 없다 (<a class="xref" href="theming.html">테마와 스타일</a>).</p>
         </div>
         <div class="table-wrap">
           <table class="t">
             <thead><tr><th>element</th><th>칸</th><th>값 → 팔레트 역할</th></tr></thead>
             <tbody>
-              <tr><td>label 글</td><td><code>color</code> (기본 <strong><code>dim</code></strong>)</td><td><code>primary</code> → <code>primary_foreground</code>, <code>dim</code> → <code>secondary_foreground</code>, <code>error</code> → <code>error_accent</code></td></tr>
+              <tr><td>label 텍스트</td><td><code>color</code> (기본 <strong><code>dim</code></strong>)</td><td><code>primary</code> → <code>primary_foreground</code>, <code>dim</code> → <code>secondary_foreground</code>, <code>error</code> → <code>error_accent</code></td></tr>
               <tr><td>label 바탕</td><td><code>background</code> (기본 <code>none</code>)</td><td><code>notice</code> → <code>notice_background</code>(직각), <code>raised</code> → <code>raised_background</code>(모서리 <code>control_corner_radius</code>)</td></tr>
               <tr><td>badge 테</td><td><code>tone</code></td><td><code>neutral</code> → <code>divider</code>, <code>accent</code> → <code>accent</code>, <code>warning</code> → <code>warning_accent</code>, <code>error</code> → <code>error_accent</code></td></tr>
-              <tr><td>badge 바탕·글</td><td><code>tone</code></td><td>바탕은 <code>accent</code>만 tone 색으로 채우고 나머지는 <code>raised_background</code>다. 글은 <code>accent_foreground</code>(accent), <code>secondary_foreground</code>(neutral), 테와 같은 색(심각도)</td></tr>
-              <tr><td>markdown</td><td>칸이 없다</td><td>본문 <code>primary_foreground</code>, 링크 글·밑줄 <code>accent</code>, 코드 바탕 <code>input_background</code>, 인용 막대·구분선 <code>tooltip_border</code></td></tr>
+              <tr><td>badge 바탕·텍스트</td><td><code>tone</code></td><td>바탕은 <code>accent</code>만 tone 색으로 채우고 나머지는 <code>raised_background</code>다. 텍스트는 <code>accent_foreground</code>(accent), <code>secondary_foreground</code>(neutral), 테와 같은 색(심각도)</td></tr>
+              <tr><td>markdown</td><td>칸이 없다</td><td>본문 <code>primary_foreground</code>, 링크 텍스트·밑줄 <code>accent</code>, 코드 바탕 <code>input_background</code>, 인용 바·구분선 <code>tooltip_border</code></td></tr>
               <tr><td>glyph</td><td><code>color</code> (optional)</td><td>비면 <code>primary_foreground</code></td></tr>
-              <tr><td>breadcrumb</td><td>칸이 없다</td><td>지금 자리 <code>primary_foreground</code>, 지나온 조각 <code>secondary_foreground</code>. 누를 수 있는 꺾쇠와 "…"는 단추의 기본 글리프 색(<code>primary_foreground</code>), 누를 수 없는 꺾쇠는 <code>secondary_foreground</code></td></tr>
-              <tr><td>문자열 툴팁</td><td>칸이 없다</td><td>바탕 <code>tooltip_background</code>, 테 <code>tooltip_border</code>, 글 <code>primary_foreground</code></td></tr>
-              <tr><td>직접 그리는 글</td><td><code>SkPaint</code> 인자</td><td>앱이 고른다. 보통 <code>solid_paint(context.palette.…)</code></td></tr>
+              <tr><td>breadcrumb</td><td>칸이 없다</td><td>지금 자리 <code>primary_foreground</code>, 지나온 조각 <code>secondary_foreground</code>. 누를 수 있는 꺾쇠와 "…"는 버튼의 기본 글리프 색(<code>primary_foreground</code>), 누를 수 없는 꺾쇠는 <code>secondary_foreground</code></td></tr>
+              <tr><td>문자열 툴팁</td><td>칸이 없다</td><td>바탕 <code>tooltip_background</code>, 테 <code>tooltip_border</code>, 텍스트 <code>primary_foreground</code></td></tr>
+              <tr><td>직접 그리는 텍스트</td><td><code>SkPaint</code> 인자</td><td>앱이 고른다. 보통 <code>solid_paint(context.palette.…)</code></td></tr>
             </tbody>
           </table>
         </div>
@@ -199,70 +199,70 @@
           <ul>
             <li><strong>접는 것</strong>: <code>wrap</code>을 켠 label, <code>wrap</code>을 켠 <code>text_block_style</code>, 그리고 markdown의 모든 블록. 문자열 툴팁·badge·breadcrumb는 접지 않고 한 줄로 그린다.</li>
             <li><strong>정책 칸</strong>: label·markdown·<code>text_block_style</code>의 <code>line_break</code>는 <code>std::optional</code>이다. 비어 있으면 앱 스타일의 <code>text.wrap_policy</code>(JSON <code>text.wrapPolicy</code>)를 따른다. <code>text_layout_request::line_break</code>만 구체 값(기본 <code>hangul_words</code>)이다.</li>
-            <li><strong>줄 수 제한</strong>: <code>max_lines</code>(0이면 무제한)를 넘으면 마지막 보이는 줄이 남은 글 전체를 맡는다. 그 줄 안의 줄바꿈을 공백으로 펴서 끝을 <code>…</code>로 줄인다. 이때 줄이는 자리는 늘 끝이다 — <code>elide</code>는 한 줄 글의 칸이다.</li>
-            <li><strong>접지 않는 글의 줄바꿈</strong>: 한 줄 도우미 규칙 <code>single_line_break</code>를 따른다. 기본 <code>space</code>는 줄바꿈 하나를 공백 하나로 그린다.</li>
+            <li><strong>줄 수 제한</strong>: <code>max_lines</code>(0이면 무제한)를 넘으면 마지막 보이는 줄이 남은 텍스트 전체를 맡는다. 그 줄 안의 줄바꿈을 공백으로 펴서 끝을 <code>…</code>로 줄인다. 이때 줄이는 자리는 늘 끝이다 — <code>elide</code>는 한 줄 텍스트의 칸이다.</li>
+            <li><strong>접지 않는 텍스트의 줄바꿈</strong>: 한 줄 도우미 규칙 <code>single_line_break</code>를 따른다. 기본 <code>space</code>는 줄바꿈 하나를 공백 하나로 그린다.</li>
           </ul>
         </div>
         <div class="loop" role="list">
           <div role="listitem"><span class="who">config</span><span>칸에 적은 정책이 있으면 그것이다. 한 칸만 어절로 두고 싶으면 그 칸에 적는다.</span></div>
           <div role="listitem"><span class="who">측정 문맥</span><span>칸이 비면 <code>measure_context::line_break_for</code>가 문맥이 든 앱 스타일(<code>arrange_context::style</code>에서 온다)의 정책을 고른다.</span></div>
           <div role="listitem"><span class="who">내장 스타일</span><span>측정 문맥의 <code>style</code>이 비면 내장 스타일(<code>default_ui_style</code>)이다. 손으로 지은 <code>measure_context { .scale, .measurer }</code>가 이 길이다.</span></div>
-          <div role="listitem"><span class="who">그리기 문맥</span><span>배치에서 잰 줄 없이 그리는 다섯 인자 <code>draw_text_block</code>만 그리기 문맥의 <code>draw_context::wrap_policy</code>로 접는다. label은 배치에서 잰 줄로 그려 이 값을 읽지 않는다.</span></div>
+          <div role="listitem"><span class="who">그리기 문맥</span><span>레이아웃에서 잰 줄 없이 그리는 다섯 인자 <code>draw_text_block</code>만 그리기 문맥의 <code>draw_context::wrap_policy</code>로 접는다. label은 레이아웃에서 잰 줄로 그려 이 값을 읽지 않는다.</span></div>
         </div>
 
         <h3>말줄임은 글자소 경계에서</h3>
         <div class="prose">
-          <p><code>text_elide</code>는 <code>end</code>(기본)·<code>middle</code>·<code>start</code> 셋이다. 셋 다 들어가는 가장 긴 글을 이분 탐색으로 찾고, 자르는 자리는 언제나 글자소 경계다 — 조합형 한글이나 가족 이모지가 반으로 갈리지 않는다 (<a class="xref" href="text.html#s1">"한 글자"는 몇 개인가</a>).</p>
+          <p><code>text_elide</code>는 <code>end</code>(기본)·<code>middle</code>·<code>start</code> 셋이다. 셋 다 들어가는 가장 긴 텍스트를 이분 탐색으로 찾고, 자르는 자리는 언제나 글자소 경계다 — 조합형 한글이나 가족 이모지가 반으로 갈리지 않는다 (<a class="xref" href="text.html#s1">"한 글자"는 몇 개인가</a>).</p>
           <ul>
             <li><code>end</code>: 앞부분 + <code>…</code>. <code>middle</code>: 남길 글자소 k개 가운데 앞이 ⌈k/2⌉, 뒤가 ⌊k/2⌋. <code>start</code>: <code>…</code> + 뒷부분.</li>
             <li><code>…</code>조차 들어가지 않으면 아무것도 그리지 않는다.</li>
-            <li>가운데·끝 정렬은 <strong>줄인 글의 폭</strong>으로 맞춘다.</li>
+            <li>가운데·끝 정렬은 <strong>줄인 텍스트의 폭</strong>으로 맞춘다.</li>
             <li>보조 기술이 읽는 이름은 줄이기와 상관없이 원문 전체다.</li>
           </ul>
           <p>아래 <a class="xref" href="#lab">실습</a>에서 폭을 줄여 가며 셋을 견줄 수 있다.</p>
         </div>
 
-        <h3>글꼴이 정해지는 세 층</h3>
+        <h3>폰트가 정해지는 세 층</h3>
         <div class="loop" role="list">
-          <div role="listitem"><span class="who">frame</span><span>앱이 <code>ui_frame::fonts</code>(<code>font_settings { ui_family, code_family }</code>)에 가족 이름을 싣는다. host가 frame마다 글꼴 등록부에 건다. 빈 이름은 내장 UI 글꼴이고, <strong>없는 이름도 오류 없이 내장 글꼴로 되돌아간다.</strong> <code>code_family</code>가 비면 코드 글꼴은 UI 글꼴과 같다.</span></div>
-          <div role="listitem"><span class="who">내장 UI 글꼴</span><span><code>set_ui_typeface_families</code> 목록을 앞에서부터 찾는다. 같은 이름이면 등록한 앱 가족(<code>register_font_family</code>)이 설치된 가족보다 앞선다. 모두 없으면 플랫폼의 기본 가족이다 — Windows <code>Segoe UI</code>, Android <code>sans-serif</code>, macOS·iOS <code>.AppleSystemUIFont</code>.</span></div>
-          <div role="listitem"><span class="who">글자별 대체</span><span>고른 글꼴에 없는 글자(Segoe UI 속 한글, 코드 글꼴 속 이모지)는 시스템이 고른 face로 그린다. (글자, 굵기, 기울임, 사용자 UI 언어)로 묻는다 — 한자는 언어마다 자형이 달라서다.</span></div>
+          <div role="listitem"><span class="who">frame</span><span>앱이 <code>ui_frame::fonts</code>(<code>font_settings { ui_family, code_family }</code>)에 가족 이름을 싣는다. host가 frame마다 폰트 등록부에 건다. 빈 이름은 내장 UI 폰트이고, <strong>없는 이름도 오류 없이 내장 폰트로 되돌아간다.</strong> <code>code_family</code>가 비면 코드 폰트는 UI 폰트와 같다.</span></div>
+          <div role="listitem"><span class="who">내장 UI 폰트</span><span><code>set_ui_typeface_families</code> 목록을 앞에서부터 찾는다. 같은 이름이면 등록한 앱 가족(<code>register_font_family</code>)이 설치된 가족보다 앞선다. 모두 없으면 플랫폼의 기본 가족이다 — Windows <code>Segoe UI</code>, Android <code>sans-serif</code>, macOS·iOS <code>.AppleSystemUIFont</code>.</span></div>
+          <div role="listitem"><span class="who">글자별 대체</span><span>고른 폰트에 없는 글자(Segoe UI 속 한글, 코드 폰트 속 이모지)는 시스템이 고른 face로 그린다. (글자, 굵기, 기울임, 사용자 UI 언어)로 묻는다 — 한자는 언어마다 자형이 달라서다.</span></div>
         </div>
         <div class="prose">
-          <p>element 하나만 다른 글꼴로 그리는 칸은 둘이다: 직접 그리는 글의 <code>text_font::typeface</code>와 <code>glyph_config::typeface</code>. label·markdown·badge·breadcrumb에는 글꼴 칸이 없다. <code>glyph_element</code>는 대체 글꼴도 쓰지 않는다 — 아이콘 글꼴에 없는 코드포인트는 빈칸이다. 아이콘의 뜻이 바뀌면 안 되기 때문이다.</p>
-          <p><strong>굵기와 기울임</strong>은 face를 고르는 값이다. <code>font_weight</code>는 1~1000의 수이고(이름 사이 값은 <code>static_cast&lt;font_weight&gt;(350)</code>), 그 굵기의 진짜 face를 찾는다. 시스템 가족은 관리자에 다시 묻고, 등록한 앱 가족은 가장 가까운 face를 고르고, 파일로 읽은 face는 그대로 쓴다. 가변 글꼴은 <code>wght</code> 축으로 clone한다. 그래도 모자라면 <code>semibold</code>(600) 이상만 획을 덧칠하고, 기울임은 눕힌다. 굵기 칸은 label과 직접 그리는 글에 있고, 컴포넌트 글은 스타일의 <code>ui_metrics::font_weights</code>다. <strong>badge와 breadcrumb 글에는 굵기 칸이 없다.</strong></p>
+          <p>element 하나만 다른 폰트로 그리는 칸은 둘이다: 직접 그리는 텍스트의 <code>text_font::typeface</code>와 <code>glyph_config::typeface</code>. label·markdown·badge·breadcrumb에는 폰트 칸이 없다. <code>glyph_element</code>는 대체 폰트도 쓰지 않는다 — 아이콘 폰트에 없는 코드포인트는 빈칸이다. 아이콘의 뜻이 바뀌면 안 되기 때문이다.</p>
+          <p><strong>굵기와 기울임</strong>은 face를 고르는 값이다. <code>font_weight</code>는 1~1000의 수이고(이름 사이 값은 <code>static_cast&lt;font_weight&gt;(350)</code>), 그 굵기의 진짜 face를 찾는다. 시스템 가족은 관리자에 다시 묻고, 등록한 앱 가족은 가장 가까운 face를 고르고, 파일로 읽은 face는 그대로 쓴다. 가변 폰트는 <code>wght</code> 축으로 clone한다. 그래도 모자라면 <code>semibold</code>(600) 이상만 획을 덧칠하고, 기울임은 눕힌다. 굵기 칸은 label과 직접 그리는 텍스트에 있고, 컴포넌트 텍스트는 스타일의 <code>ui_metrics::font_weights</code>다. <strong>badge와 breadcrumb 텍스트에는 굵기 칸이 없다.</strong></p>
         </div>
 
         <h3>논리 크기와 시스템 글자 크기</h3>
         <div class="prose">
-          <p>모든 <code>font_size</code>는 논리 픽셀이다. 그릴 때 <code>scaled_font_size(logical, display_scale)</code>가 플랫폼이 읽은 글자 크기 표(<code>set_system_font_sizes</code>)로 바꾸고 화면 배율을 곱한다. 표가 없으면 그냥 <code>logical × display_scale</code>이다. 표는 Windows의 텍스트 크기, Android의 글꼴 크기, iOS의 Dynamic Type에서 온다 (<a class="xref" href="#platforms">플랫폼 차이</a>). 그런데 모든 그림이 이 표를 지나지는 않는다.</p>
+          <p>모든 <code>font_size</code>는 논리 픽셀이다. 그릴 때 <code>scaled_font_size(logical, display_scale)</code>가 플랫폼이 읽은 글자 크기 표(<code>set_system_font_sizes</code>)로 바꾸고 화면 배율을 곱한다. 표가 없으면 그냥 <code>logical × display_scale</code>이다. 표는 Windows의 텍스트 크기, Android의 폰트 크기, iOS의 Dynamic Type에서 온다 (<a class="xref" href="#platforms">플랫폼 차이</a>). 그런데 모든 그림이 이 표를 지나지는 않는다.</p>
         </div>
         <div class="table-wrap">
           <table class="t">
             <thead><tr><th>무엇</th><th>글자</th><th>높이</th></tr></thead>
             <tbody>
               <tr><td>label</td><td class="yes">따른다</td><td class="yes">따른다 — <code>height_for</code> = <code>scaled_font_size(font_size) + 7</code></td></tr>
-              <tr><td>직접 그리는 글 (<code>make_text_font</code>)</td><td class="yes">따른다</td><td class="yes">기본 줄 높이는 따른다</td></tr>
-              <tr><td>badge</td><td class="yes">글은 따른다</td><td class="no">안 따른다 — <code>font_size + 7</code> 고정. 글리프도 <code>font_size × 배율</code>이다</td></tr>
+              <tr><td>직접 그리는 텍스트 (<code>make_text_font</code>)</td><td class="yes">따른다</td><td class="yes">기본 줄 높이는 따른다</td></tr>
+              <tr><td>badge</td><td class="yes">텍스트는 따른다</td><td class="no">안 따른다 — <code>font_size + 7</code> 고정. 글리프도 <code>font_size × 배율</code>이다</td></tr>
               <tr><td>breadcrumb</td><td class="yes">따른다</td><td class="no">안 따른다 — 늘 24</td></tr>
               <tr><td>문자열 툴팁</td><td class="yes">따른다</td><td class="no">안 따른다 — 상자 22 × 배율에서 잘린다</td></tr>
-              <tr><td>markdown</td><td class="no">안 따른다 — <code>font_size × 배율</code>로 배치한다</td><td class="no">안 따른다</td></tr>
+              <tr><td>markdown</td><td class="no">안 따른다 — <code>font_size × 배율</code>로 레이아웃을 계산한다</td><td class="no">안 따른다</td></tr>
               <tr><td>glyph</td><td>안 따른다 (설계대로 — 아이콘·여백은 키우지 않는다)</td><td>—</td></tr>
               <tr><td><code>measure_context::text_width</code></td><td class="yes">따른다</td><td>—</td></tr>
             </tbody>
           </table>
         </div>
-        <div class="callout key"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">크기는 논리 픽셀, <code>text_layout</code>만 물리 픽셀</span>label·badge·markdown·<code>text_font</code>의 크기는 논리 픽셀로 적는다. <code>text_layout_request</code>의 <code>font_size</code>·<code>width</code>·<code>line_height</code>만 물리 픽셀이다 — 배율과 시스템 글자 크기는 부르는 쪽이 곱해 넘긴다. 시스템 글자 크기가 바뀌면 플랫폼이 창 metrics를 다시 보내고(<code>window_metrics::text_scale</code>은 12 논리 픽셀 글자의 배율), 앱은 그 메시지에서 다시 배치한다.</div></div>
+        <div class="callout key"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">크기는 논리 픽셀, <code>text_layout</code>만 물리 픽셀</span>label·badge·markdown·<code>text_font</code>의 크기는 논리 픽셀로 적는다. <code>text_layout_request</code>의 <code>font_size</code>·<code>width</code>·<code>line_height</code>만 물리 픽셀이다 — 배율과 시스템 글자 크기는 부르는 쪽이 곱해 넘긴다. 시스템 글자 크기가 바뀌면 플랫폼이 창 metrics를 다시 보내고(<code>window_metrics::text_scale</code>은 12 논리 픽셀 글자의 배율), 앱은 그 메시지에서 레이아웃을 다시 계산한다.</div></div>
       </section>
 
-      <section class="sec" id="lab" data-toc="실습: 글 상자">
+      <section class="sec" id="lab" data-toc="실습: 텍스트 상자">
         <header class="sec-head">
-          <h2>실습: 글 상자</h2>
-          <p class="lede">label 하나를 칸에 놓고 폭·줄 수·말줄임·정렬을 바꿔 본다. 글꼴 폭만 단순 측정기로 대신했고, 줄을 바꾸고 줄이고 맞추는 판정은 luil 원본을 옮긴 것이다.</p>
+          <h2>실습: 텍스트 상자</h2>
+          <p class="lede">label 하나를 칸에 놓고 폭·줄 수·말줄임·정렬을 바꿔 본다. 폰트 폭만 단순 측정기로 대신했고, 줄을 바꾸고 줄이고 맞추는 판정은 luil 원본을 옮긴 것이다.</p>
         </header>
-        <div class="lw" data-title="글 상자" data-surface="label_element · measure_text_block · draw_text_block" data-reset id="tb-lab">
+        <div class="lw" data-title="텍스트 상자" data-surface="label_element · measure_text_block · draw_text_block" data-reset id="tb-lab">
           <div class="lw-body tb-grid"></div>
-          <div class="lw-foot">옮긴 것: <code>text_block.cpp</code>의 <code>wrap_lines</code>·<code>single_line</code>·<code>draw_lines</code>·<code>measure_text_block</code>, <code>draw_primitives.cpp</code>의 말줄임 셋과 <code>single_line_text</code>, <code>label_element.cpp</code>의 <code>block_style</code>·<code>measure_wrap</code>·<code>preferred_size</code>·그리기, <code>text_layout.cpp</code>의 문단 고리. 접기 자체는 <a class="xref" href="text.html#s6">텍스트 처리의 실험</a>과 같은 이식이다. 원본 C++을 그대로 컴파일한 대조기(Skia 경계만 대역)에 무작위 label 설정 4만 건을 넣어 줄 구간·truncated·폭·높이·<code>preferred_size</code>·그린 글·x·줄 자리가 모두 같음을 확인했다 — 기준 커밋 103a58d의 고친 정렬(<code>trim_hanging_end</code>)로 다시 지어 견줬다 (배율 1, 시스템 글자 표 없음, 보통 굵기). 원본과 다른 것은 셋이다. 글꼴 폭은 단순 측정기다 — 글자 크기 10에서 ASCII 글자소는 6, 그 밖은 10이다. 글자소는 브라우저의 <code>Intl.Segmenter</code>로 나눈다. baseline은 글꼴 metrics라 그리지 않고 줄 상자만 그린다.</div>
+          <div class="lw-foot">옮긴 것: <code>text_block.cpp</code>의 <code>wrap_lines</code>·<code>single_line</code>·<code>draw_lines</code>·<code>measure_text_block</code>, <code>draw_primitives.cpp</code>의 말줄임 셋과 <code>single_line_text</code>, <code>label_element.cpp</code>의 <code>block_style</code>·<code>measure_wrap</code>·<code>preferred_size</code>·그리기, <code>text_layout.cpp</code>의 문단 고리. 접기 자체는 <a class="xref" href="text.html#s6">텍스트 처리의 실험</a>과 같은 이식이다. 원본 C++을 그대로 컴파일한 대조기(Skia 경계만 대역)에 무작위 label 설정 4만 건을 넣어 줄 구간·truncated·폭·높이·<code>preferred_size</code>·그린 텍스트·x·줄 자리가 모두 같음을 확인했다 — 기준 커밋 103a58d의 고친 정렬(<code>trim_hanging_end</code>)로 다시 지어 견줬다 (배율 1, 시스템 글자 표 없음, 보통 굵기). 원본과 다른 것은 셋이다. 폰트 폭은 단순 측정기다 — 글자 크기 10에서 ASCII 글자소는 6, 그 밖은 10이다. 글자소는 브라우저의 <code>Intl.Segmenter</code>로 나눈다. baseline은 폰트 metrics라 그리지 않고 줄 상자만 그린다.</div>
         </div>
         <div class="callout think">
           <i class="ci" aria-hidden="true">&#xEA61;</i>
@@ -289,7 +289,7 @@
         column->add(std::move(label), luil::label_element::height_for(label_config));
 </script></div>
         <div class="prose">
-          <p>색을 적지 않으면 <code>dim</code>(흐린 보조 글자색)이다. 제목이나 값은 이 예처럼 <code>primary</code>를 적는다. stack의 고정 길이로는 <code>label_element::height_for(config)</code>를 쓴다. 글자 크기에 위아래 여백 7을 더한 논리 높이이고, 시스템 글자 크기를 따른다. 길이를 모르면 맞춤 칸(<code>stack_element::add_fit</code>)에 넣는다. 그러면 <code>preferred_size</code>가 올림한 글 폭 + 양옆 <code>padding</code>을 답한다 (<a class="xref" href="containers.html">배치 요소</a>).</p>
+          <p>색을 적지 않으면 <code>dim</code>(흐린 보조 글자색)이다. 제목이나 값은 이 예처럼 <code>primary</code>를 적는다. stack의 고정 길이로는 <code>label_element::height_for(config)</code>를 쓴다. 글자 크기에 위아래 여백 7을 더한 논리 높이이고, 시스템 글자 크기를 따른다. 길이를 모르면 맞춤 칸(<code>stack_element::add_fit</code>)에 넣는다. 그러면 <code>preferred_size</code>가 올림한 텍스트 폭 + 양옆 <code>padding</code>을 답한다 (<a class="xref" href="containers.html">레이아웃 컨테이너</a>).</p>
         </div>
 
         <h3>굵기와 기울임</h3>
@@ -330,7 +330,7 @@
         page.add(std::make_unique<luil::label_element>(luil::ui_element_id { kind_text, u8"gallery/wrapped-description" }, description), 2.0f * luil::label_element::height_for(description));
 </script></div>
         <div class="prose">
-          <p><code>wrap</code>이면 받은 폭에서 접고, <code>max_lines</code>를 넘으면 마지막 줄 끝을 <code>…</code>로 줄인다. 줄은 배치(<code>arrange</code>)에서 한 번 바꾸고, 그리기는 그 줄을 그대로 쓴다. 접은 줄도 줄마다 <code>align</code>을 따른다. 바꾼 줄 하나의 높이는 한 줄 label과 같아서, 고정 길이로 넣을 때는 이 예처럼 <code>max_lines × height_for</code>로 잡는다.</p>
+          <p><code>wrap</code>이면 받은 폭에서 접고, <code>max_lines</code>를 넘으면 마지막 줄 끝을 <code>…</code>로 줄인다. 줄은 레이아웃(<code>arrange</code>)에서 한 번 바꾸고, 그리기는 그 줄을 그대로 쓴다. 접은 줄도 줄마다 <code>align</code>을 따른다. 바꾼 줄 하나의 높이는 한 줄 label과 같아서, 고정 길이로 넣을 때는 이 예처럼 <code>max_lines × height_for</code>로 잡는다.</p>
         </div>
         <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">상자를 자르지 않는다</span>칸이 줄 수보다 낮으면 아래 줄이 칸 밖으로 그려져 이웃을 덮는다. 높이를 <code>preferred_size</code>·<code>measure_wrap</code>로 받거나 <code>max_lines</code>로 막는다. 그리고 접는 label은 한 줄로 끝나도 <strong>위에 붙는다</strong> — 한 줄 label은 세로 가운데인데 <code>wrap</code>이면 위에서부터 쌓는다.</div></div>
 
@@ -352,7 +352,7 @@
     }
 </script></div>
         <div class="prose">
-          <p><code>label_element::measure_wrap(config, context, width)</code>는 그리기·배치와 같은 규칙으로 바꾼 줄(원문 byte 구간), 말줄임 여부, 높이를 논리 픽셀로 준다. <code>width</code>는 여백을 포함한 칸 폭이다. 흘리는 창의 내용 높이를 더해 갈 때 쓰는 길이다.</p>
+          <p><code>label_element::measure_wrap(config, context, width)</code>는 그리기·레이아웃과 같은 규칙으로 바꾼 줄(원문 byte 구간), 말줄임 여부, 높이를 논리 픽셀로 준다. <code>width</code>는 여백을 포함한 칸 폭이다. 흘리는 창의 내용 높이를 더해 갈 때 쓰는 길이다.</p>
           <p>이 예는 정책을 config에 적었다. 측정 문맥에 <code>.style</code>을 싣지 않았기 때문이다 — 정책 칸을 비우면 여기서는 내장 스타일로 재고, 화면은 앱 스타일로 접어 줄 수가 갈릴 수 있다. 한 줄이면 접기를 끄고 한 줄 높이를 지키는 변형은 <code>examples/mobile_demo/page_list.cpp</code>의 <code class="free">make_summary</code>에 있다.</p>
         </div>
 
@@ -393,10 +393,10 @@
                         }));
 </script></div>
         <div class="prose">
-          <p><code>raised</code>는 번호·짧은 꼬리표처럼 옆 글과 한 덩어리로 읽히지 않아야 할 때의 중립 바탕이다(둥근 모서리). <code>notice</code>는 일반 표면과 구분되는 배너 바탕이다(직각). 바탕은 label의 칸 전체를 칠한다. <code>padding</code>은 글을 좌우로만 들인다. 글이 비면 바탕도 그리지 않는다.</p>
+          <p><code>raised</code>는 번호·짧은 꼬리표처럼 옆 텍스트와 한 덩어리로 읽히지 않아야 할 때의 중립 바탕이다(둥근 모서리). <code>notice</code>는 일반 표면과 구분되는 배너 바탕이다(직각). 바탕은 label의 칸 전체를 칠한다. <code>padding</code>은 텍스트를 좌우로만 들인다. 텍스트가 비면 바탕도 그리지 않는다.</p>
         </div>
 
-        <h3>글 폭에 맞춘 바탕 (여러 줄 자막)</h3>
+        <h3>텍스트 폭에 맞춘 바탕 (여러 줄 자막)</h3>
         <div class="walk side">
           <div class="code" data-lang="cpp" data-src="examples/video/scene.cpp:70-117" data-path="examples/video/scene.cpp" data-start="70"><script type="text/plain">
         // 여러 줄 SRT도 가장 긴 표시 줄에만 바탕을 깐다. 실제 배치와 같은 글꼴·줄바꿈 측정기를 쓴다.
@@ -450,13 +450,13 @@
 </script></div>
           <ol class="walk-steps-src">
             <li data-lines="76-79" data-title="label 설정">가운데 정렬·여러 줄·<code>raised</code> 바탕·좌우 여백 10이다.</li>
-            <li data-lines="81-91" data-title="영상 위의 색">자막은 영상 위에 뜨므로 <code>palette_scope_element</code>로 어두운 팔레트의 글자색과 바탕을 쓴다.</li>
-            <li data-lines="96-102" data-title="가장 넓은 줄의 폭">label의 바탕은 칸 전체다. 그래서 감싸는 element가 <code>measure_wrap</code>의 <code>width</code>(가장 넓은 줄, 여백 제외)로 자기 폭을 답한다. 그러면 바탕이 글에 맞는다.</li>
-            <li data-lines="104-113" data-title="배치와 그리기">받은 자리를 그대로 label에 넘기고, 그리기는 자식에게 맡긴다.</li>
+            <li data-lines="81-91" data-title="비디오 위의 색">자막은 비디오 위에 뜨므로 <code>palette_scope_element</code>로 다크 팔레트의 글자색과 바탕을 쓴다.</li>
+            <li data-lines="96-102" data-title="가장 넓은 줄의 폭">label의 바탕은 칸 전체다. 그래서 감싸는 element가 <code>measure_wrap</code>의 <code>width</code>(가장 넓은 줄, 여백 제외)로 자기 폭을 답한다. 그러면 바탕이 텍스트에 맞는다.</li>
+            <li data-lines="104-113" data-title="레이아웃과 그리기">받은 자리를 그대로 label에 넘기고, 그리기는 자식에게 맡긴다.</li>
           </ol>
         </div>
 
-        <h3>바뀌는 상태 글을 저절로 읽게 하기</h3>
+        <h3>바뀌는 상태 텍스트를 저절로 읽게 하기</h3>
         <div class="code" data-lang="cpp" data-src="tests/accessibility_tests.cpp:1874-1877" data-path="tests/accessibility_tests.cpp" data-start="1874"><script type="text/plain">
     // 상태 글을 바꾸는 요소는 live region으로 둔다. 경고 역할은 정하지 않아도 끊고 읽는다.
     auto status { make_note(u8"status", u8"준비") };
@@ -464,7 +464,7 @@
     REQUIRE(luil::access_info_of(*status).live == luil::access_live::polite);
 </script></div>
         <div class="prose">
-          <p>글이 바뀌면 보조 기술이 저절로 읽는 자리(live region)다. 상태 글은 <code>polite</code>, 입력 거절 사유는 <code>assertive</code>다. 감싸는 판에 걸면 안쪽 label의 글이 바뀌어도 판이 알린다 (<a class="xref" href="accessibility.html">접근성</a>).</p>
+          <p>텍스트가 바뀌면 보조 기술이 저절로 읽는 자리(live region)다. 상태 텍스트는 <code>polite</code>, 입력 거절 사유는 <code>assertive</code>다. 감싸는 판에 걸면 안쪽 label의 텍스트가 바뀌어도 판이 알린다 (<a class="xref" href="accessibility.html">접근성</a>).</p>
         </div>
 
         <h3>앱 전체의 줄 나눔 정책</h3>
@@ -493,7 +493,7 @@ TEST_CASE("The arrange context hands its style to measuring down the tree", "[ui
     REQUIRE(arranged_height(&words_style) == 4.0f * line);
 </script></div>
         <div class="prose">
-          <p>배치 문맥의 <code>style</code>은 <code>measure()</code>와 <code>for_child</code>를 지나 몇 단계 아래 label의 측정까지 닿는다. 앱은 <code>make_arranged_tree(…, style)</code>과 <code>ui_frame::style</code>에 같은 포인터를 준다. 정책 칸에 값을 적은 label은 스타일보다 앞선다. 두 정책이 어떻게 다르게 접는지는 <a class="xref" href="text.html#s6">텍스트 처리의 실험</a>에서 볼 수 있다.</p>
+          <p>레이아웃 문맥의 <code>style</code>은 <code>measure()</code>와 <code>for_child</code>를 지나 몇 단계 아래 label의 측정까지 닿는다. 앱은 <code>make_arranged_tree(…, style)</code>과 <code>ui_frame::style</code>에 같은 포인터를 준다. 정책 칸에 값을 적은 label은 스타일보다 앞선다. 두 정책이 어떻게 다르게 접는지는 <a class="xref" href="text.html#s6">텍스트 처리의 실험</a>에서 볼 수 있다.</p>
         </div>
       </section>
 
@@ -505,7 +505,7 @@ TEST_CASE("The arrange context hands its style to measuring down the tree", "[ui
 
         <h3>지원하는 문법과 luil이 짓는 것</h3>
         <div class="prose">
-          <p>파서는 MD4C 0.5.2(CommonMark)이고, 켠 확장은 HTML 끄기와 취소선 둘뿐이다. 결과는 <code>markdown_block</code>의 목록이다. 블록마다 글 한 덩어리와 서식 구간(<code>markdown_span</code>)이 든다.</p>
+          <p>파서는 MD4C 0.5.2(CommonMark)이고, 켠 확장은 HTML 끄기와 취소선 둘뿐이다. 결과는 <code>markdown_block</code>의 목록이다. 블록마다 텍스트 한 덩어리와 서식 구간(<code>markdown_span</code>)이 든다.</p>
         </div>
         <div class="table-wrap">
           <table class="t">
@@ -513,13 +513,13 @@ TEST_CASE("The arrange context hands its style to measuring down the tree", "[ui
             <tbody>
               <tr><td><code># 제목</code> … <code>###### 제목</code></td><td>블록 하나. <code>heading</code> = 수준. 글자 크기는 <code>font_size + 7 − 수준</code>(H1이 +6)이고 늘 굵게다</td></tr>
               <tr><td>빈 줄로 가른 문단</td><td>블록 하나. 강제 줄 바꿈(줄 끝 공백 둘이나 <code>\</code>)은 <code>\n</code>, 그냥 줄바꿈은 공백이다</td></tr>
-              <tr><td><code>- 항목</code> · <code>3. 항목</code></td><td>항목마다 블록 하나. 글 앞에 <code>"• "</code> 또는 <code>"N. "</code>가 붙는다 (시작 번호를 따른다). 들여쓰기는 (목록 깊이 − 1) × 14 논리 픽셀이다</td></tr>
-              <tr><td><code>&gt; 인용</code></td><td>블록에 <code>quote</code>. 깊이와 상관없이 막대 하나와 들여쓰기 10이다</td></tr>
-              <tr><td>울타리·들여쓴 코드 블록</td><td><code>code</code> 블록. 코드 글꼴, 사방 여백 8, <code>input_background</code> 바탕. 언어별 구문 강조는 없다. 끝의 줄바꿈 하나는 뗀다</td></tr>
+              <tr><td><code>- 항목</code> · <code>3. 항목</code></td><td>항목마다 블록 하나. 텍스트 앞에 <code>"• "</code> 또는 <code>"N. "</code>가 붙는다 (시작 번호를 따른다). 들여쓰기는 (목록 깊이 − 1) × 14 논리 픽셀이다</td></tr>
+              <tr><td><code>&gt; 인용</code></td><td>블록에 <code>quote</code>. 깊이와 상관없이 인용 바 하나와 들여쓰기 10이다</td></tr>
+              <tr><td>울타리·들여쓴 코드 블록</td><td><code>code</code> 블록. 코드 폰트, 사방 여백 8, <code>input_background</code> 바탕. 언어별 구문 강조는 없다. 끝의 줄바꿈 하나는 뗀다</td></tr>
               <tr><td><code>---</code></td><td><code>rule</code> 블록. 높이 4에 선 1 논리 픽셀</td></tr>
               <tr><td><code>**굵게**</code> · <code>*기울임*</code> · <code>`코드`</code> · <code>~~취소~~</code></td><td>서식 구간 (<code>bold</code>·<code>italic</code>·<code>code</code>·<code>strike</code>). 굵게는 바탕 굵기와 700 가운데 굵은 쪽이다</td></tr>
               <tr><td><code>[글](주소)</code> · 참조 링크 · <code>&lt;https://…&gt;</code></td><td>링크 구간. 주소의 엔티티를 푼다. 강조가 섞인 한 링크는 조각이 여럿이어도 <code>link</code> 자식 하나다</td></tr>
-              <tr><td><code>![대체 글](그림)</code></td><td>대체 글만 글로 남는다. 그림을 가져오지 않는다</td></tr>
+              <tr><td><code>![대체 글](그림)</code></td><td>대체 텍스트만 텍스트로 남는다. 이미지를 가져오지 않는다</td></tr>
               <tr><td>HTML</td><td>글자 그대로 보인다 (실행하지 않는다)</td></tr>
               <tr><td>표, <code>- [ ] 할 일</code>, 맨 URL·www 자동 링크</td><td>MD4C 확장을 켜지 않아 <strong>글자 그대로 문단이 된다</strong></td></tr>
             </tbody>
@@ -552,7 +552,7 @@ TEST_CASE("The arrange context hands its style to measuring down the tree", "[ui
     }
 </script></div>
         <div class="prose">
-          <p><code>activate_link</code>가 있으면 링크마다 Tab 자리·손 모양 커서·왼쪽 클릭 액션이 선다. 클릭 대상은 줄을 바꾼 뒤의 실제 글 조각뿐이다 — 링크가 두 줄에 걸치면 두 조각만 맞는다. 자식의 id는 <code>"&lt;owner&gt;/link/&lt;번호&gt;:&lt;목적지&gt;"</code>다. 목적지가 id에 들어 있어서, 누르는 사이 내용이 바뀌어 같은 자리의 링크 목적지가 달라지면 그 누름은 취소된다.</p>
+          <p><code>activate_link</code>가 있으면 링크마다 Tab 자리·손 모양 커서·왼쪽 클릭 액션이 선다. 클릭 대상은 줄을 바꾼 뒤의 실제 텍스트 조각뿐이다 — 링크가 두 줄에 걸치면 두 조각만 맞는다. 자식의 id는 <code>"&lt;owner&gt;/link/&lt;번호&gt;:&lt;목적지&gt;"</code>다. 목적지가 id에 들어 있어서, 누르는 사이 내용이 바뀌어 같은 자리의 링크 목적지가 달라지면 그 누름은 취소된다.</p>
         </div>
         <div class="code" data-lang="cpp" data-src="tests/markdown_element_tests.cpp:216-226" data-path="tests/markdown_element_tests.cpp" data-start="216"><script type="text/plain">
 TEST_CASE("Inline emphasis keeps one anchor across all of its styled fragments", "[ui][markdown]")
@@ -571,7 +571,7 @@ TEST_CASE("Inline emphasis keeps one anchor across all of its styled fragments",
 
         <h3>링크 메시지를 받아 처리한다 (앱의 몫)</h3>
         <div class="loop" role="list">
-          <div role="listitem"><span class="who">사용자</span><span>링크를 눌렀다 같은 자리에서 뗀다. 또는 초점 선 링크에서 Enter·Space.</span></div>
+          <div role="listitem"><span class="who">사용자</span><span>링크를 눌렀다 같은 자리에서 뗀다. 또는 포커스 선 링크에서 Enter·Space.</span></div>
           <div role="listitem"><span class="who">input thread</span><span>controller가 링크 자식의 <code>left_click</code> 액션을 실행한다. 액션이 <code>activate_link(destination)</code>을 부른다.</span></div>
           <div role="listitem"><span class="who">input thread</span><span>콜백이 <code>input_action</code> 하나를 돌려준다. 보통 <code>make_app_action(intent)</code>로 싼 앱 메시지다.</span></div>
           <div role="listitem"><span class="who">logic thread</span><span>앱의 <code>handle</code>이 그 메시지를 받아 앱 화면을 열거나, 바깥 주소를 <code>open_url</code>로 연다.</span></div>
@@ -628,7 +628,7 @@ TEST_CASE("CommonMark blocks preserve headings, lists, quotes, fences and nested
 }
 </script></div>
         <div class="prose">
-          <p><code>parse_markdown</code>은 element 없이 블록·글·서식·링크를 돌려준다. 목록 번호는 블록 글의 머리에 들어간다(<code>"3. third"</code>). 입력이 <code>MD_SIZE</code>보다 크면 <code>std::length_error</code>, 파서가 실패하면 <code>std::runtime_error</code>를 던진다. <code>markdown_element</code>의 생성자도 이 함수를 부르므로 같은 예외가 난다.</p>
+          <p><code>parse_markdown</code>은 element 없이 블록·텍스트·서식·링크를 돌려준다. 목록 번호는 블록 텍스트의 머리에 들어간다(<code>"3. third"</code>). 입력이 <code>MD_SIZE</code>보다 크면 <code>std::length_error</code>, 파서가 실패하면 <code>std::runtime_error</code>를 던진다. <code>markdown_element</code>의 생성자도 이 함수를 부르므로 같은 예외가 난다.</p>
         </div>
 
         <h3>마크다운 툴팁</h3>
@@ -654,14 +654,14 @@ TEST_CASE("CommonMark blocks preserve headings, lists, quotes, fences and nested
 </script></div>
         <div class="prose">
           <p>둘을 함께 단다. 화면에는 마크다운 내용이 서고, 문자열(<code>set_tooltip</code>)은 보조 기술이 읽는 이름과 도움말(UIA HelpText)로 남는다. 툴팁 상자는 대상·상자·둘 사이의 좁은 간격을 지나는 동안 열려 있어서, 포인터를 상자로 옮겨 링크를 누를 수 있다. 폭은 둘째 인자다(기본 320, 예: <code>make_markdown_tooltip(std::move(markdown), 340.0f)</code>). 셋째 인자 <code>tooltip_config</code>로 지연·여백·색을 바꾼다.</p>
-          <p><code>make_markdown_tooltip</code>은 부를 때마다 파싱하고 잰다. 배율 1, 빈 측정 문맥이라 줄 나눔 정책은 앱 스타일이 아니라 내장 스타일이다(칸에 적으면 그것이다). 결과 tree는 불변이고 여러 element·창·배율에서 함께 쓸 수 있으니, frame마다 짓지 말고 한 번 지어 들고 있는다. 글꼴을 바꾸면 다시 짓는다.</p>
+          <p><code>make_markdown_tooltip</code>은 부를 때마다 파싱하고 잰다. 배율 1, 빈 측정 문맥이라 줄 나눔 정책은 앱 스타일이 아니라 내장 스타일이다(칸에 적으면 그것이다). 결과 tree는 불변이고 여러 element·창·배율에서 함께 쓸 수 있으니, frame마다 짓지 말고 한 번 지어 들고 있는다. 폰트를 바꾸면 다시 짓는다.</p>
         </div>
 
         <h3>커스텀 툴팁 내용 (label 두 줄)</h3>
         <div class="code" data-lang="cpp" data-label="label 두 줄의 툴팁 내용 (직접 작성)" data-compile="pre-tooltip"><script type="text/plain">
 using namespace std::chrono_literals;
 
-// 툴팁 내용은 배율 1의 논리 좌표로 배치한 독립 tree다. root의 bounds가 상자 크기가 된다.
+// 툴팁 내용은 배율 1의 논리 좌표로 레이아웃을 마친 독립 tree다. root의 bounds가 상자 크기가 된다.
 // 한 번 지어 앱 상태에 두고, 여러 element가 같은 shared_ptr을 쓴다. 게시한 뒤에는 불변이다.
 [[nodiscard]] luil::tooltip_config make_save_tooltip()
 {
@@ -698,14 +698,14 @@ namespace sample {
 }
 </script>
         <div class="prose">
-          <p>내용 tree는 배율 1로 배치한다. 그릴 때 소유 표면의 배율로 키운다. 내용 안의 element는 <code>set_action</code>으로 클릭을 받는다. 툴팁은 클릭·커서·세로 휠만 처리하고 키보드 초점을 넘기지 않는다 — 편집이나 키보드 탐색이 필요한 판은 popup이다 (<a class="xref" href="popups.html">드롭다운·콤보·팝업</a>). <code>delay</code>·<code>padding</code>·<code>gap</code>·<code>corner_radius</code>·<code>shadow</code>의 음수·비정상 값은 0으로, <code>shadow</code>는 1 이하로 다듬는다. 빈 tree, 배치하지 않은 root, 숨은 root, 크기 0인 root는 없는 내용으로 보고 문자열 툴팁이 대신 선다.</p>
+          <p>내용 tree는 배율 1로 레이아웃을 계산한다. 그릴 때 소유 표면의 배율로 키운다. 내용 안의 element는 <code>set_action</code>으로 클릭을 받는다. 툴팁은 클릭·커서·세로 휠만 처리하고 키보드 포커스를 넘기지 않는다 — 편집이나 키보드 탐색이 필요한 판은 popup이다 (<a class="xref" href="popups.html">드롭다운·콤보 박스·팝업</a>). <code>delay</code>·<code>padding</code>·<code>gap</code>·<code>corner_radius</code>·<code>shadow</code>의 음수·비정상 값은 0으로, <code>shadow</code>는 1 이하로 다듬는다. 빈 tree, 레이아웃을 거치지 않은 root, 숨은 root, 크기 0인 root는 없는 내용으로 보고 문자열 툴팁이 대신 선다.</p>
         </div>
       </section>
 
       <section class="sec" id="build-icons">
         <header class="sec-head">
-          <h2>만들기: 글리프·배지·경로 막대</h2>
-          <p class="lede">작고 뜻이 분명한 표시들이다. 글리프는 코드포인트 하나, 배지는 tone 하나, 경로 막대는 조각 목록 하나를 받는다.</p>
+          <h2>만들기: 글리프·배지·브레드크럼</h2>
+          <p class="lede">작고 뜻이 분명한 표시들이다. 글리프는 코드포인트 하나, 배지는 tone 하나, 브레드크럼은 조각 목록 하나를 받는다.</p>
         </header>
 
         <h3>내장 Codicons 글리프</h3>
@@ -719,9 +719,9 @@ namespace sample {
           <p>코드포인트 이름표는 생성 헤더 <code>luil/generated/codicons.h</code>의 <code>luil::codicons::icon_*</code>다. <code>font_size</code>는 논리 픽셀이고 화면 배율만 곱한다 (시스템 글자 크기는 따르지 않는다). 글리프의 실제 윤곽을 칸 가운데에 놓고 칸 밖은 자른다. 맞춤 크기는 <code>font_size × font_size</code> 정사각형이다. 색을 적지 않으면 <code>primary_foreground</code>다. <code>description</code>이 비면 장식이라 접근 tree에 서지 않는다.</p>
         </div>
 
-        <h3>앱 아이콘 글꼴의 글리프</h3>
-        <div class="code" data-lang="cpp" data-label="아이콘 글꼴 한 번 읽어 나눠 쓰기 (직접 작성)" data-compile="pre-icons"><script type="text/plain">
-// 아이콘 글꼴은 한 번 읽어 앱 상태에 둔다. 돌려받은 값이 바이트를 소유하고, 복사는 같은 face를 공유한다.
+        <h3>앱 아이콘 폰트의 글리프</h3>
+        <div class="code" data-lang="cpp" data-label="아이콘 폰트 한 번 읽어 나눠 쓰기 (직접 작성)" data-compile="pre-icons"><script type="text/plain">
+// 아이콘 폰트는 한 번 읽어 앱 상태에 둔다. 돌려받은 값이 바이트를 소유하고, 복사는 같은 face를 공유한다.
 struct icon_fonts
 {
     sk_sp<SkTypeface> brand {};
@@ -733,13 +733,13 @@ struct icon_fonts
     return icon_fonts { .brand = luil::load_typeface_file(file) };
 }
 
-// 글리프는 글꼴 안의 색인이 아니라 Unicode 코드포인트다.
+// 글리프는 폰트 안의 색인이 아니라 Unicode 코드포인트다.
 [[nodiscard]] std::unique_ptr<luil::glyph_element> brand_icon(const icon_fonts& fonts, luil::ui_element_id id, std::u8string description)
 {
     return std::make_unique<luil::glyph_element>(std::move(id), luil::glyph_config {
         .glyph = U'',
         .font_size = 20.0f,
-        // 비어 있으면 내장 Codicons다. 이 글꼴에 없는 글자는 그리지 않는다 (대체 글꼴이 없다).
+        // 비어 있으면 내장 Codicons다. 이 폰트에 없는 글자는 그리지 않는다 (대체 폰트가 없다).
         .typeface = fonts.brand,
         // 비면 장식이고, 있으면 image 역할로 읽힌다.
         .description = std::move(description),
@@ -758,7 +758,7 @@ namespace sample {
 }
 </script>
         <div class="prose">
-          <p>바이트로도 읽는다(<code>load_typeface_bytes</code>). 읽은 뒤 원본 바이트를 지워도 face는 산다. 실패는 모두 <code>nullptr</code>이다 — 빈 경로, 일반 파일이 아님, 크기 0, 음수나 없는 face index. 시험이 그 성질을 잠근다 (<code>win32::find_embedded_resource</code>는 Windows host 안의 함수라 앱 API가 아니다):</p>
+          <p>바이트로도 읽는다(<code>load_typeface_bytes</code>). 읽은 뒤 원본 바이트를 지워도 face는 산다. 실패는 모두 <code>nullptr</code>이다 — 빈 경로, 일반 파일이 아님, 크기 0, 음수나 없는 face index. 테스트가 그 성질을 잠근다 (<code>win32::find_embedded_resource</code>는 Windows host 안의 함수라 앱 API가 아니다):</p>
         </div>
         <div class="code" data-lang="cpp" data-src="tests/glyph_element_tests.cpp:62-71,87-97" data-path="tests/glyph_element_tests.cpp" data-start="62"><script type="text/plain">
 TEST_CASE("Public font loaders own bytes and read Unicode file paths", "[fonts][glyph]")
@@ -814,10 +814,10 @@ TEST_CASE("Public font loaders own bytes and read Unicode file paths", "[fonts][
         }
 </script></div>
         <div class="prose">
-          <p>이 예는 칸마다 폭을 손으로 준다. 폭을 글에 맞추려면 맞춤 칸에 넣는다. <code>preferred_size</code>가 그리기와 같은 알약 식으로 폭을 답한다: 양옆 6, 심각도 글리프(<code>font_size</code>)와 간격 4, 원(<code>height_for</code>)보다 좁지 않음.</p>
+          <p>이 예는 칸마다 폭을 손으로 준다. 폭을 텍스트에 맞추려면 맞춤 칸에 넣는다. <code>preferred_size</code>가 그리기와 같은 알약 식으로 폭을 답한다: 양옆 6, 심각도 글리프(<code>font_size</code>)와 간격 4, 원(<code>height_for</code>)보다 좁지 않음.</p>
         </div>
-        <div class="code" data-lang="cpp" data-label="글 폭에 맞춘 배지 줄 (직접 작성)" data-compile="pre-badges"><script type="text/plain">
-// 배지를 글 폭에 맞춰 담는다. 맞춤 칸(add_fit)은 badge_element::preferred_size의 알약 폭을 받는다.
+        <div class="code" data-lang="cpp" data-label="텍스트 폭에 맞춘 배지 줄 (직접 작성)" data-compile="pre-badges"><script type="text/plain">
+// 배지를 텍스트 폭에 맞춰 담는다. 맞춤 칸(add_fit)은 badge_element::preferred_size의 알약 폭을 받는다.
 [[nodiscard]] std::unique_ptr<luil::stack_element> status_badges()
 {
     luil::stack_config row_config {};
@@ -842,7 +842,7 @@ namespace sample {
 /*SAMPLE*/
 }
 </script>
-        <div class="prose"><p>단추 모서리에 얹은 개수 배지다. layer는 배지가 원하는 크기로 담는다:</p></div>
+        <div class="prose"><p>버튼 모서리에 얹은 개수 배지다. layer는 배지가 원하는 크기로 담는다:</p></div>
         <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1083-1088" data-path="examples/demo/workbench_page.cpp" data-start="1083"><script type="text/plain">
         auto layer { std::make_unique<luil::layer_element>(workbench_id(u8"commit-layer")) };
         layer->add(std::move(commit));
@@ -852,10 +852,10 @@ namespace sample {
         row->add_fit(std::move(layer));
 </script></div>
         <div class="prose">
-          <p>좁게 주면 글 끝을 <code>…</code>로 줄여 옆 UI를 침범하지 않는다. 배지는 액션도 커서도 Tab 자리도 없다. 누를 수 있는 칩이 필요하면 다른 element(단추)를 쓴다.</p>
+          <p>좁게 주면 텍스트 끝을 <code>…</code>로 줄여 옆 UI를 침범하지 않는다. 배지는 액션도 커서도 Tab 자리도 없다. 누를 수 있는 칩이 필요하면 다른 element(버튼)를 쓴다.</p>
         </div>
 
-        <h3>경로 조각 막대</h3>
+        <h3>경로 조각 바</h3>
         <div class="walk side">
           <div class="code" data-lang="cpp" data-src="examples/demo/gallery_page.cpp:552-576" data-path="examples/demo/gallery_page.cpp" data-start="552"><script type="text/plain">
         // 경로 조각 막대: 폭이 모자라면 앞부터 "…"로 접는다. 꺾쇠는 아래 단계, "…"는 접힌 조각을 연다.
@@ -885,19 +885,19 @@ namespace sample {
         page.add(std::make_unique<luil::breadcrumb_element>(std::move(path)), luil::breadcrumb_element::height_for({}));
 </script></div>
           <ol class="walk-steps-src">
-            <li data-lines="553-562" data-title="조각 목록">맨 위에서 지금 자리까지다. 마지막이 지금 자리다. 조각마다 앱의 키, 보일 글, 아래 단계가 있는가.</li>
+            <li data-lines="553-562" data-title="조각 목록">맨 위에서 지금 자리까지다. 마지막이 지금 자리다. 조각마다 앱의 키, 보일 텍스트, 아래 단계가 있는가.</li>
             <li data-lines="563" data-title="이동">지나온 조각을 왼쪽 클릭·Enter·Space로 누르면 <code>navigate(key)</code>다. 지금 자리는 누를 것이 없다.</li>
-            <li data-lines="564" data-title="꺾쇠">아래 단계가 있는 조각 뒤의 꺾쇠 단추가 <code>open_children(key, context)</code>를 낸다. 앱이 아래 단계를 메뉴로 연다.</li>
-            <li data-lines="565-570" data-title="접힌 앞쪽">폭이 모자라 앞쪽을 "…" 단추 하나로 접었을 때, 그 단추가 접힌 조각의 키를 앞에서부터 <code>open_collapsed(keys, context)</code>로 낸다.</li>
-            <li data-lines="571-574" data-title="읽히는 이름">막대의 이름, 지금 자리 뒤에 붙는 상태, 꺾쇠와 "…"의 툴팁이자 이름이다. 앱의 언어로 준다. 비면 붙이지 않는다.</li>
+            <li data-lines="564" data-title="꺾쇠">아래 단계가 있는 조각 뒤의 꺾쇠 버튼이 <code>open_children(key, context)</code>를 낸다. 앱이 아래 단계를 메뉴로 연다.</li>
+            <li data-lines="565-570" data-title="접힌 앞쪽">폭이 모자라 앞쪽을 "…" 버튼 하나로 접었을 때, 그 버튼이 접힌 조각의 키를 앞에서부터 <code>open_collapsed(keys, context)</code>로 낸다.</li>
+            <li data-lines="571-574" data-title="읽히는 이름">브레드크럼의 이름, 지금 자리 뒤에 붙는 상태, 꺾쇠와 "…"의 툴팁이자 이름이다. 앱의 언어로 준다. 비면 붙이지 않는다.</li>
             <li data-lines="576" data-title="높이"><code>height_for</code>는 설정과 상관없이 24다.</li>
           </ol>
         </div>
         <div class="prose">
           <ul>
-            <li><strong>접기</strong>: 배치가 폭에서 정한다. 앞에서 c개를 접은 폭이 들어가는 가장 작은 c를 고른다. 조각 하나를 접어도 "…" 단추가 같은 폭을 차지해 줄지 않으면 다음 수로 간다. 지금 자리는 끝까지 남고, 그마저 들어가지 않으면 그 글의 끝을 줄인다. 같은 설정이라도 폭이 바뀌면 다시 접는다. 지난 배치가 접은 수는 <code>collapsed()</code>가 준다.</li>
-            <li><strong>꺾쇠 단추</strong>는 <code>has_children</code>와 <code>open_children</code>가 <strong>둘 다</strong> 있어야 선다. 하나라도 없으면 누를 수 없는 흐린 꺾쇠만 그린다. 다음 조각이 있는 자리에도 흐린 꺾쇠가 선다.</li>
-            <li><strong>메뉴 앵커</strong>: 꺾쇠는 <code>breadcrumb_chevron_id(owner, key)</code>, "…"는 <code>breadcrumb_collapsed_id(owner)</code>로 단추를 찾는다. <code>context</code>의 x·y는 누른 점이다 (<a class="xref" href="menus.html">메뉴와 메뉴 막대</a>).</li>
+            <li><strong>접기</strong>: 레이아웃이 폭에서 정한다. 앞에서 c개를 접은 폭이 들어가는 가장 작은 c를 고른다. 조각 하나를 접어도 "…" 버튼이 같은 폭을 차지해 줄지 않으면 다음 수로 간다. 지금 자리는 끝까지 남고, 그마저 들어가지 않으면 그 텍스트의 끝을 줄인다. 같은 설정이라도 폭이 바뀌면 다시 접는다. 지난 레이아웃이 접은 수는 <code>collapsed()</code>가 준다.</li>
+            <li><strong>꺾쇠 버튼</strong>는 <code>has_children</code>와 <code>open_children</code>가 <strong>둘 다</strong> 있어야 선다. 하나라도 없으면 누를 수 없는 흐린 꺾쇠만 그린다. 다음 조각이 있는 자리에도 흐린 꺾쇠가 선다.</li>
+            <li><strong>메뉴 앵커</strong>: 꺾쇠는 <code>breadcrumb_chevron_id(owner, key)</code>, "…"는 <code>breadcrumb_collapsed_id(owner)</code>로 버튼을 찾는다. <code>context</code>의 x·y는 누른 점이다 (<a class="xref" href="menus.html">메뉴와 메뉴 바</a>).</li>
             <li>가운데 버튼(<code>middle_click</code>)과 오른쪽 버튼(<code>context_menu</code>)은 지금 자리를 포함해 모든 조각에 걸린다.</li>
           </ul>
         </div>
@@ -905,8 +905,8 @@ namespace sample {
 
       <section class="sec" id="build-draw">
         <header class="sec-head">
-          <h2>만들기: 직접 그리는 글</h2>
-          <p class="lede">element를 직접 짓거나 그림 위에 글을 얹을 때는 <code>draw_text_block</code>을 부른다. label과 같은 규칙·같은 글꼴이라 손으로 baseline과 정렬을 잴 일이 없다.</p>
+          <h2>만들기: 직접 그리는 텍스트</h2>
+          <p class="lede">element를 직접 짓거나 이미지 위에 텍스트를 얹을 때는 <code>draw_text_block</code>을 부른다. label과 같은 규칙·같은 폰트라 손으로 baseline과 정렬을 잴 일이 없다.</p>
         </header>
 
         <h3>칸 가운데 한 줄</h3>
@@ -919,10 +919,10 @@ namespace sample {
         }
 </script></div>
         <div class="prose">
-          <p>상자(<code>box</code>)와 돌려받는 자리는 물리 픽셀이고, 글자 크기·줄 높이·테두리 두께는 논리 픽셀이다. 좁은 칸에서는 줄인 글의 폭으로 가운데에 둔다. 한 줄을 세로 가운데에 둘 때는 상자 높이로 baseline을 잡는다 — 한 줄 label이 그리는 자리 그대로다.</p>
+          <p>상자(<code>box</code>)와 돌려받는 자리는 물리 픽셀이고, 글자 크기·줄 높이·테두리 두께는 논리 픽셀이다. 좁은 칸에서는 줄인 텍스트의 폭으로 가운데에 둔다. 한 줄을 세로 가운데에 둘 때는 상자 높이로 baseline을 잡는다 — 한 줄 label이 그리는 자리 그대로다.</p>
         </div>
 
-        <h3>그림 위의 글 (테두리)</h3>
+        <h3>이미지 위의 텍스트 (테두리)</h3>
         <div class="walk side">
           <div class="code" data-lang="cpp" data-src="examples/demo/images_page.cpp:107-145" data-path="examples/demo/images_page.cpp" data-start="107"><script type="text/plain">
         // 그림 위에 얹는 이름이다. 그림이 밝든 어둡든 읽히도록 글자에 바탕색 테두리를 두른다.
@@ -966,19 +966,19 @@ namespace sample {
         };
 </script></div>
           <ol class="walk-steps-src">
-            <li data-lines="107-109" data-title="왜 label이 아닌가">label의 바탕은 칸 전체를 덮어 그림을 가린다. 직접 그리는 글은 글자 둘레만 덮는다.</li>
-            <li data-lines="119-122" data-title="배치">자리만 받는다. 줄은 그리기가 접는다 (다섯 인자 overload).</li>
-            <li data-lines="130-138" data-title="글을 놓는 규칙">굵게 13, 가운데, 아래에서부터 쌓기, 두 줄까지, 창 바탕색 테두리 2 논리 픽셀. 테두리는 모든 줄에 먼저 칠하고 글자를 얹는다. 획은 바깥 두께의 두 배, 둥근 이음이다.</li>
+            <li data-lines="107-109" data-title="왜 label이 아닌가">label의 바탕은 칸 전체를 덮어 이미지를 가린다. 직접 그리는 텍스트는 글자 둘레만 덮는다.</li>
+            <li data-lines="119-122" data-title="레이아웃">자리만 받는다. 줄은 그리기가 접는다 (다섯 인자 overload).</li>
+            <li data-lines="130-138" data-title="텍스트를 놓는 규칙">굵게 13, 가운데, 아래에서부터 쌓기, 두 줄까지, 창 바탕색 테두리 2 논리 픽셀. 테두리는 모든 줄에 먼저 칠하고 글자를 얹는다. 획은 바깥 두께의 두 배, 둥근 이음이다.</li>
             <li data-lines="139-140" data-title="그리기">여백을 뺀 상자에 그린다. 정책 칸이 비었으므로 그리기 문맥의 <code>draw_context::wrap_policy</code>로 접는다.</li>
           </ol>
         </div>
 
-        <h3>배치에서 잰 줄로 그리기</h3>
+        <h3>레이아웃에서 잰 줄로 그리기</h3>
         <div class="prose">
-          <p>칸 높이를 배치가 정해야 하면(맞춤 칸, 흘리는 창의 내용 높이) <code>preferred_size</code>와 <code>arrange</code>에서 <code>measure_text_block</code>으로 재고, 그리기는 잰 줄을 받는 여섯 인자 <code>draw_text_block</code>으로 한다. 그리기마다 줄을 다시 접지 않는다.</p>
+          <p>칸 높이를 레이아웃이 정해야 하면(맞춤 칸, 흘리는 창의 내용 높이) <code>preferred_size</code>와 <code>arrange</code>에서 <code>measure_text_block</code>으로 재고, 그리기는 잰 줄을 받는 여섯 인자 <code>draw_text_block</code>으로 한다. 그리기마다 줄을 다시 접지 않는다.</p>
         </div>
         <div class="code" data-lang="cpp" data-label="잰 줄을 쥐는 element (직접 작성)" data-compile="pre-measured"><script type="text/plain">
-// 그림 아래 두 줄 설명을 직접 그리는 element의 배치 쪽이다.
+// 이미지 아래 두 줄 설명을 직접 그리는 element의 레이아웃 쪽이다.
 class caption_element final : public luil::ui_element
 {
 public:
@@ -1029,8 +1029,8 @@ void caption_element::draw(luil::draw_context& context, const luil::interaction_
 }
 </script></div>
         <div class="prose">
-          <p>그리기 몸통은 <code>SkPaint</code> 값을 만들어서 Skia 헤더가 있는 빌드에서만 컴파일된다 — 이 설명서의 컴파일 검사 밖이다. label이 같은 꼴이다. 배치에서 <code>measure_wrap</code>으로 줄을 쥐고(<code>src/ui/label_element.cpp</code> 58–66행), 그 줄로 여섯 인자 <code>draw_text_block</code>을 부른다(93–94행).</p>
-          <p>측정 문맥에 측정기를 넣었으면(시험) 그것이 굵기·기울임·<code>face</code>보다 앞선다. 앱 글꼴(<code>typeface</code>)만은 그 글꼴로 잰다. 측정 결과의 성질은 시험이 잠근다:</p>
+          <p>그리기 몸통은 <code>SkPaint</code> 값을 만들어서 Skia 헤더가 있는 빌드에서만 컴파일된다 — 이 설명서의 컴파일 검사 밖이다. label이 같은 꼴이다. 레이아웃에서 <code>measure_wrap</code>으로 줄을 쥐고(<code>src/ui/label_element.cpp</code> 58–66행), 그 줄로 여섯 인자 <code>draw_text_block</code>을 부른다(93–94행).</p>
+          <p>측정 문맥에 측정기를 넣었으면(테스트) 그것이 굵기·기울임·<code>face</code>보다 앞선다. 앱 폰트(<code>typeface</code>)만은 그 폰트로 잰다. 측정 결과의 성질은 테스트가 잠근다:</p>
         </div>
         <div class="code" data-lang="cpp" data-src="tests/text_block_tests.cpp:55-81" data-path="tests/text_block_tests.cpp" data-start="55"><script type="text/plain">
 TEST_CASE("A text block wraps like a label and keeps its sizes in logical pixels", "[ui][text-block]")
@@ -1062,7 +1062,7 @@ TEST_CASE("A text block wraps like a label and keeps its sizes in logical pixels
 }
 </script></div>
         <div class="prose">
-          <p>줄 구간은 원문 byte다. 말줄임한 마지막 줄은 남은 글 전체의 구간이다. 높이는 줄 수 × 줄 높이다(기본 줄 높이는 label 한 줄). 빈 글은 줄도 높이도 없고, 그리면 상자 왼쪽 위의 빈 자리를 돌려준다. 앱이 건넨 줄 구간이 글과 어긋나도 글 밖을 읽지 않는다.</p>
+          <p>줄 구간은 원문 byte다. 말줄임한 마지막 줄은 남은 텍스트 전체의 구간이다. 높이는 줄 수 × 줄 높이다(기본 줄 높이는 label 한 줄). 빈 텍스트는 줄도 높이도 없고, 그리면 상자 왼쪽 위의 빈 자리를 돌려준다. 앱이 건넨 줄 구간이 텍스트와 어긋나도 텍스트 밖을 읽지 않는다.</p>
         </div>
 
         <h3>caret·선택 질의 (<code>text_layout</code>)</h3>
@@ -1090,10 +1090,10 @@ TEST_CASE("Soft wraps distinguish upstream carets and split selections across th
         <div class="prose">
           <ul>
             <li>요청의 크기·폭·줄 높이는 <strong>물리 픽셀</strong>이다. offset은 UTF-8 byte이고 caret은 글자소 경계에만 선다 (<a class="xref" href="text.html#s3">caret은 글자소로 움직인다</a>).</li>
-            <li>넘겨 접은 경계(이 시험의 offset 2)는 caret 자리가 둘이다. <code>upstream = true</code>면 윗줄 끝이고, <code>hit_test</code>도 윗줄 끝을 누르면 <code>upstream</code>을 돌려준다.</li>
+            <li>넘겨 접은 경계(이 테스트의 offset 2)는 caret 자리가 둘이다. <code>upstream = true</code>면 윗줄 끝이고, <code>hit_test</code>도 윗줄 끝을 누르면 <code>upstream</code>을 돌려준다.</li>
             <li><code>selection_rects</code>는 줄마다 사각형 하나다. 줄 바꿈을 넘는 선택은 그 줄에 글자 크기의 1/3을 더해 표시한다.</li>
-            <li>측정기를 받는 overload(<code>make_text_layout(request, measurer)</code>)는 기하만 짓는다 — backend는 <code>text_layout_backend::measured</code>이고 <strong>그릴 수 없다</strong>. 그리려면 측정기 없는 <code>make_text_layout(request)</code>로 짓고 <code>draw_text_layout</code>을 부른다. 그것은 설정된 UI·코드 글꼴로 짓고 프로세스 공용 cache(16 MiB·512항목)에 넣는다.</li>
-            <li>글꼴·언어·대체 설정이 바뀌면 <code>invalidate_text_layouts</code>가 revision을 올린다. 다음 배치부터 새 설정이고, 이미 지은 값은 그대로다.</li>
+            <li>측정기를 받는 overload(<code>make_text_layout(request, measurer)</code>)는 기하만 짓는다 — backend는 <code>text_layout_backend::measured</code>이고 <strong>그릴 수 없다</strong>. 그리려면 측정기 없는 <code>make_text_layout(request)</code>로 짓고 <code>draw_text_layout</code>을 부른다. 그것은 설정된 UI·코드 폰트로 짓고 프로세스 공용 cache(16 MiB·512항목)에 넣는다.</li>
+            <li>폰트·언어·대체 설정이 바뀌면 <code>invalidate_text_layouts</code>가 revision을 올린다. 다음 레이아웃부터 새 설정이고, 이미 지은 값은 그대로다.</li>
           </ul>
         </div>
 
@@ -1123,18 +1123,18 @@ TEST_CASE("Start elision keeps the end of a path on a grapheme boundary", "[ui][
 }
 </script></div>
         <div class="prose">
-          <p><code>elide_text</code>·<code>elide_text_middle</code>·<code>elide_text_start</code>는 공개 도우미다. 직접 그리는 element라면 <code>SkFont</code>를 <code>make_text_font(context, font)</code>로 얻는다 — <code>size * scale</code>로 손수 지은 글꼴은 시스템 글자 크기를 놓친다. 이 시험이 쓰는 <code>configured_ui_typeface</code>는 내부 헤더(<code>src/host/font_registry.h</code>)의 함수라 앱 API가 아니다.</p>
+          <p><code>elide_text</code>·<code>elide_text_middle</code>·<code>elide_text_start</code>는 공개 도우미다. 직접 그리는 element라면 <code>SkFont</code>를 <code>make_text_font(context, font)</code>로 얻는다 — <code>size * scale</code>로 손수 지은 폰트는 시스템 글자 크기를 놓친다. 이 테스트가 쓰는 <code>configured_ui_typeface</code>는 내부 헤더(<code>src/host/font_registry.h</code>)의 함수라 앱 API가 아니다.</p>
         </div>
       </section>
 
       <section class="sec" id="build-fonts">
         <header class="sec-head">
-          <h2>만들기: 글꼴 불러오기와 크기</h2>
-          <p class="lede">앱이 실어 온 글꼴은 가족 이름으로 등록해 기본 UI 글꼴로 쓴다. 창의 UI·코드 글꼴은 frame마다 이름으로 고른다. 사용자의 큰 글자 설정을 따르려면 고정 행 높이를 <code>text_line_height</code>로 짓는다.</p>
+          <h2>만들기: 폰트 불러오기와 크기</h2>
+          <p class="lede">앱이 실어 온 폰트는 가족 이름으로 등록해 기본 UI 폰트로 쓴다. 창의 UI·코드 폰트는 frame마다 이름으로 고른다. 사용자의 큰 글자 설정을 따르려면 고정 행 높이를 <code>text_line_height</code>로 짓는다.</p>
         </header>
 
-        <h3>앱 글꼴 가족을 등록해 기본 UI 글꼴로 쓰기</h3>
-        <div class="code" data-lang="cpp" data-label="앱 시작에서 글꼴 가족 등록 (직접 작성)" data-compile="pre-fonts"><script type="text/plain">
+        <h3>앱 폰트 가족을 등록해 기본 UI 폰트로 쓰기</h3>
+        <div class="code" data-lang="cpp" data-label="앱 시작에서 폰트 가족 등록 (직접 작성)" data-compile="pre-fonts"><script type="text/plain">
 // 앱 시작에서 한 번 부른다. 창을 세우기 전이다.
 //  - 읽지 못한 파일은 nullptr이고, register_font_family가 nullptr face를 버린다.
 //  - 같은 이름을 다시 부르면 face 목록을 바꾼다. 남은 face가 없으면 등록이 지워진다.
@@ -1161,13 +1161,13 @@ namespace sample {
 </script>
         <div class="prose">
           <ul>
-            <li>OS에 설치하지 않는다. 등록한 이름은 설치된 가족처럼 쓰인다 — 기본 UI 글꼴 목록, <code>font_settings</code>의 가족 이름, <code>installed_font_families()</code>에 나온다.</li>
-            <li>굵기를 요청하면 가족 안에서 기울임이 맞고 굵기가 가장 가까운 face를 고른다. 같은 거리면 regular 이상의 요청은 더 굵은 쪽이다. 가변 글꼴 face 하나만 넣어도 <code>wght</code> 축으로 모든 굵기를 낸다.</li>
+            <li>OS에 설치하지 않는다. 등록한 이름은 설치된 가족처럼 쓰인다 — 기본 UI 폰트 목록, <code>font_settings</code>의 가족 이름, <code>installed_font_families()</code>에 나온다.</li>
+            <li>굵기를 요청하면 가족 안에서 기울임이 맞고 굵기가 가장 가까운 face를 고른다. 같은 거리면 regular 이상의 요청은 더 굵은 쪽이다. 가변 폰트 face 하나만 넣어도 <code>wght</code> 축으로 모든 굵기를 낸다.</li>
             <li>빈 이름, NUL이 든 이름, 깨진 UTF-8 이름은 조용히 무시한다. <code>unregister_font_family</code>가 지운다.</li>
-            <li>등록·해제·목록 변경은 글꼴 cache를 비운다. 다음 배치부터 새 face로 재지만, 이미 배치한 tree의 폭은 옛 글꼴의 것이다. 실행 중에 바꿨다면 frame을 다시 짓는다.</li>
+            <li>등록·해제·목록 변경은 폰트 cache를 비운다. 다음 레이아웃부터 새 face로 재지만, 이미 레이아웃을 마친 tree의 폭은 옛 폰트의 것이다. 실행 중에 바꿨다면 frame을 다시 짓는다.</li>
           </ul>
         </div>
-        <div class="prose"><p>등록한 가족이 이름으로 찾히고, 굵게 요청하면 그 가족의 Bold face가 서는 것을 시험이 보인다 (Windows 실제 글꼴로 도는 시험):</p></div>
+        <div class="prose"><p>등록한 가족이 이름으로 찾히고, 굵게 요청하면 그 가족의 Bold face가 서는 것을 테스트가 보인다 (Windows 실제 폰트로 도는 테스트):</p></div>
         <div class="code" data-lang="cpp" data-src="tests/font_style_native_tests.cpp:182-216" data-path="tests/font_style_native_tests.cpp" data-start="182"><script type="text/plain">
 // 등록한 앱 가족은 설치된 가족처럼 이름으로 찾고, 굵기는 가족 안에서 고른다.
 TEST_CASE("A registered app family serves its weights by name", "[win32][fonts][font-style]")
@@ -1205,19 +1205,19 @@ TEST_CASE("A registered app family serves its weights by name", "[win32][fonts][
     REQUIRE(luil::family_typeface(family) == nullptr);
 }
 </script></div>
-        <div class="callout"><i class="ci" aria-hidden="true">&#xEA74;</i><div><span class="ttl">시험 속 내부 이름</span><code>family_typeface</code>·<code>style_typeface</code>·<code>load_ui_typeface</code>·<code>configured_ui_typeface</code>·<code>styled_typeface</code>는 내부 헤더 <code>src/host/font_registry.h</code>의 이름이다. 앱이 쓰는 공개 함수는 <code>fonts.h</code>의 <code>load_typeface_bytes</code>·<code>load_typeface_file</code>·<code>load_codicon_typeface</code>·<code>installed_font_families</code>·<code>set_ui_typeface_families</code>·<code>register_font_family</code>·<code>unregister_font_family</code>뿐이다.</div></div>
+        <div class="callout"><i class="ci" aria-hidden="true">&#xEA74;</i><div><span class="ttl">테스트 속 내부 이름</span><code>family_typeface</code>·<code>style_typeface</code>·<code>load_ui_typeface</code>·<code>configured_ui_typeface</code>·<code>styled_typeface</code>는 내부 헤더 <code>src/host/font_registry.h</code>의 이름이다. 앱이 쓰는 공개 함수는 <code>fonts.h</code>의 <code>load_typeface_bytes</code>·<code>load_typeface_file</code>·<code>load_codicon_typeface</code>·<code>installed_font_families</code>·<code>set_ui_typeface_families</code>·<code>register_font_family</code>·<code>unregister_font_family</code>뿐이다.</div></div>
 
-        <h3>창의 UI·코드 글꼴 고르기</h3>
+        <h3>창의 UI·코드 폰트 고르기</h3>
         <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:933-935" data-path="examples/demo_main.cpp" data-start="933"><script type="text/plain">
                 // 코드 글꼴은 이름을 줘야 고정폭이 된다. 비워 두면 내장 UI 글꼴이다 (appearance.h).
                 // 변경 작업대의 차이 보기가 이 글꼴로 열을 맞춘다. Windows에 늘 있는 Consolas다.
                 frame->fonts.code_family = u8"Consolas";
 </script></div>
         <div class="prose">
-          <p><code>ui_frame::fonts</code>는 <code>font_settings { ui_family, code_family }</code>다. host가 frame마다 글꼴 등록부에 걸고, 이름이 그대로면 아무 일도 하지 않는다. 사용자 설정에서 고른 이름을 그대로 실으면 된다.</p>
+          <p><code>ui_frame::fonts</code>는 <code>font_settings { ui_family, code_family }</code>다. host가 frame마다 폰트 등록부에 걸고, 이름이 그대로면 아무 일도 하지 않는다. 사용자 설정에서 고른 이름을 그대로 실으면 된다.</p>
           <ul>
-            <li>빈 이름은 내장 UI 글꼴이다. 설치되지 않은 이름도 화면만 내장 글꼴로 되돌아가고, 설정 값은 그대로다 — 다른 PC에 갔다 돌아와도 고른 이름이 남는다. 오류는 없다. 이름이 있는지 확인하려면 <code>installed_font_families()</code>에서 찾는다.</li>
-            <li><code>code_family</code>가 비면 코드 글꼴은 UI 글꼴이다. 그래서 markdown 코드 블록·인라인 코드가 고정폭이 되려면 이 예처럼 이름을 준다.</li>
+            <li>빈 이름은 내장 UI 폰트다. 설치되지 않은 이름도 화면만 내장 폰트로 되돌아가고, 설정 값은 그대로다 — 다른 PC에 갔다 돌아와도 고른 이름이 남는다. 오류는 없다. 이름이 있는지 확인하려면 <code>installed_font_families()</code>에서 찾는다.</li>
+            <li><code>code_family</code>가 비면 코드 폰트는 UI 폰트다. 그래서 markdown 코드 블록·인라인 코드가 고정폭이 되려면 이 예처럼 이름을 준다.</li>
           </ul>
         </div>
 
@@ -1247,7 +1247,7 @@ TEST_CASE("System font sizes preserve nonlinear scaling and reject corrupt setti
     }
 </script></div>
         <div class="prose">
-          <p>글자 크기 설정만 바뀌어도 플랫폼이 <code>app_delegate::make_metrics_message</code>를 다시 부른다. <code>window_metrics::text_scale</code>은 대표값(12 논리 픽셀 글자의 배율)이고 실제 크기는 <code>scaled_font_size</code>로 묻는다. 앱은 그 메시지에서 다시 배치한다. 고정 높이 화면을 아직 옮기지 못한 Windows 앱은 <code>window_config::follow_text_scale</code>을 꺼서 물러설 수 있다.</p>
+          <p>글자 크기 설정만 바뀌어도 플랫폼이 <code>app_delegate::make_metrics_message</code>를 다시 부른다. <code>window_metrics::text_scale</code>은 대표값(12 논리 픽셀 글자의 배율)이고 실제 크기는 <code>scaled_font_size</code>로 묻는다. 앱은 그 메시지에서 레이아웃을 다시 계산한다. 고정 높이 화면을 아직 옮기지 못한 Windows 앱은 <code>window_config::follow_text_scale</code>을 꺼서 물러설 수 있다.</p>
         </div>
       </section>
 
@@ -1339,13 +1339,13 @@ TEST_CASE("System font sizes preserve nonlinear scaling and reject corrupt setti
               <table class="t">
                 <thead><tr><th>필드</th><th>기본값</th><th>주의</th></tr></thead>
                 <tbody>
-                  <tr><td><code>text</code></td><td>빈 글</td><td>비면 바탕까지 아무것도 그리지 않는다</td></tr>
+                  <tr><td><code>text</code></td><td>빈 텍스트</td><td>비면 바탕까지 아무것도 그리지 않는다</td></tr>
                   <tr><td><code>font_size</code></td><td>12 (논리 픽셀)</td><td>시스템 글자 크기와 화면 배율은 그릴 때 곱한다</td></tr>
                   <tr><td><code>weight</code> · <code>slant</code></td><td><code>regular</code> · <code>upright</code></td><td>그 굵기의 face를 찾는다. 없으면 semibold 이상만 덧칠하고, 기울임은 눕힌다</td></tr>
                   <tr><td><code>color</code></td><td><strong><code>dim</code></strong></td><td>기본이 흐린 보조 글자색이다. 제목·값은 <code>primary</code>를 적는다</td></tr>
                   <tr><td><code>background</code></td><td><code>none</code></td><td>칸 전체를 칠한다. <code>notice</code>는 직각, <code>raised</code>는 둥근 모서리</td></tr>
                   <tr><td><code>padding</code></td><td>0</td><td>주석은 "바탕이 있을 때"지만 바탕이 없어도 좌우로 들인다. 위아래는 들이지 않는다</td></tr>
-                  <tr><td><code>align</code></td><td><code>start</code></td><td>줄마다 따로, 줄인 글의 폭으로 맞춘다</td></tr>
+                  <tr><td><code>align</code></td><td><code>start</code></td><td>줄마다 따로, 줄인 텍스트의 폭으로 맞춘다</td></tr>
                   <tr><td><code>elide</code></td><td><code>end</code></td><td>한 줄일 때만 쓴다. <code>wrap</code>이면 넘친 마지막 줄은 늘 끝을 줄인다</td></tr>
                   <tr><td><code>wrap</code></td><td>거짓</td><td>참이면 위에서부터 쌓는다 (한 줄로 끝나도)</td></tr>
                   <tr><td><code>line_break</code></td><td>빔</td><td>측정 문맥이 든 앱 스타일의 <code>text.wrap_policy</code>다. 비어 있을 때 <code>== hangul_words</code>는 거짓이니 <code>line_break_for</code>로 푼 값을 견준다</td></tr>
@@ -1404,7 +1404,7 @@ TEST_CASE("System font sizes preserve nonlinear scaling and reject corrupt setti
               <table class="t">
                 <thead><tr><th>필드</th><th>기본값</th><th>주의</th></tr></thead>
                 <tbody>
-                  <tr><td><code>text</code></td><td>빈 글</td><td>생성자가 곧바로 파싱한다. 실패하면 예외다</td></tr>
+                  <tr><td><code>text</code></td><td>빈 텍스트</td><td>생성자가 곧바로 파싱한다. 실패하면 예외다</td></tr>
                   <tr><td><code>font_size</code></td><td>12</td><td>0 이하·비정상이면 12. 제목은 <code>+ (7 − 수준)</code>. 시스템 글자 크기는 따르지 않는다</td></tr>
                   <tr><td><code>line_height</code></td><td>18</td><td>0 이하면 18. 실제 줄 높이는 <code>max(line_height, 글자 크기 × 1.5)</code>라 더 작게 줄 수 없다</td></tr>
                   <tr><td><code>block_spacing</code></td><td>8</td><td><strong>0 이하면 8로 되돌린다 — 0을 줄 수 없다.</strong> 마지막 블록 뒤는 높이에 넣지 않는다</td></tr>
@@ -1492,7 +1492,7 @@ TEST_CASE("System font sizes preserve nonlinear scaling and reject corrupt setti
                   <tr><td><code>glyph_config::typeface</code></td><td>빔</td><td>비면 <code>draw_context</code>의 Codicons. 그것도 없으면 그리지 않는다</td></tr>
                   <tr><td><code>glyph_config::color</code></td><td>빔</td><td><code>primary_foreground</code></td></tr>
                   <tr><td><code>glyph_config::description</code></td><td>빔</td><td>장식이라 접근 tree에 없다. 있으면 <code>image</code></td></tr>
-                  <tr><td><code>badge_config::text</code></td><td>빈 글</td><td>알약은 선다. 폭은 원(<code>height_for</code>)보다 좁지 않다</td></tr>
+                  <tr><td><code>badge_config::text</code></td><td>빈 텍스트</td><td>알약은 선다. 폭은 원(<code>height_for</code>)보다 좁지 않다</td></tr>
                   <tr><td><code>badge_config::tone</code></td><td><code>neutral</code></td><td><code>warning</code>·<code>error</code>는 글리프가 붙는다. 접근성 이름에는 tone이 없다</td></tr>
                   <tr><td><code>badge_config::font_size</code></td><td>11</td><td>높이는 <code>font_size + 7</code> 고정이다 — 시스템 글자 크기를 따르지 않는다</td></tr>
                 </tbody>
@@ -1565,14 +1565,14 @@ TEST_CASE("System font sizes preserve nonlinear scaling and reject corrupt setti
               <table class="t">
                 <thead><tr><th>필드</th><th>기본값</th><th>없거나 비면</th></tr></thead>
                 <tbody>
-                  <tr><td><code>owner</code></td><td>빈 글</td><td>막대의 id가 <code>{ breadcrumb, owner }</code>, 조각 id의 owner가 <code>"owner/key"</code>다. 막대가 둘이면 다르게 준다</td></tr>
-                  <tr><td><code>segment.key</code></td><td>빈 글</td><td>막대 안에서 겹치면 첫 조각만 찾힌다</td></tr>
+                  <tr><td><code>owner</code></td><td>빈 텍스트</td><td>브레드크럼의 id가 <code>{ breadcrumb, owner }</code>, 조각 id의 owner가 <code>"owner/key"</code>다. 브레드크럼이 둘이면 다르게 준다</td></tr>
+                  <tr><td><code>segment.key</code></td><td>빈 텍스트</td><td>브레드크럼 안에서 겹치면 첫 조각만 찾힌다</td></tr>
                   <tr><td><code>navigate</code></td><td>없음</td><td>조각이 눌리지 않는다. Tab 자리는 그대로다</td></tr>
-                  <tr><td><code>open_children</code></td><td>없음</td><td><code>has_children</code>여도 꺾쇠 단추가 없다. 흐린 꺾쇠만 그린다</td></tr>
-                  <tr><td><code>open_collapsed</code></td><td>없음</td><td>"…" 단추가 서지만 누를 것이 없다</td></tr>
+                  <tr><td><code>open_children</code></td><td>없음</td><td><code>has_children</code>여도 꺾쇠 버튼이 없다. 흐린 꺾쇠만 그린다</td></tr>
+                  <tr><td><code>open_collapsed</code></td><td>없음</td><td>"…" 버튼이 서지만 누를 것이 없다</td></tr>
                   <tr><td><code>middle_click</code> · <code>context_menu</code></td><td>없음</td><td>그 버튼을 받지 않는다</td></tr>
-                  <tr><td><code>font_size</code></td><td>12</td><td>막대 높이(24)는 바뀌지 않는다</td></tr>
-                  <tr><td><code>name</code> · <code>current_label</code> · <code>children_label</code> · <code>collapsed_label</code></td><td>빈 글</td><td>붙이지 않는다. <code>collapsed_label</code>이 비면 "…" 단추는 이름이 없어 접근 tree에서 빠진다</td></tr>
+                  <tr><td><code>font_size</code></td><td>12</td><td>브레드크럼 높이(24)는 바뀌지 않는다</td></tr>
+                  <tr><td><code>name</code> · <code>current_label</code> · <code>children_label</code> · <code>collapsed_label</code></td><td>빈 텍스트</td><td>붙이지 않는다. <code>collapsed_label</code>이 비면 "…" 버튼은 이름이 없어 접근 tree에서 빠진다</td></tr>
                 </tbody>
               </table>
             </div>
@@ -1689,8 +1689,8 @@ TEST_CASE("System font sizes preserve nonlinear scaling and reject corrupt setti
                 <thead><tr><th>필드</th><th>기본값</th><th>주의</th></tr></thead>
                 <tbody>
                   <tr><td><code>font.size</code></td><td>12</td><td><code>make_text_font</code>가 <code>scaled_font_size(size, scale)</code>로 바꾼다</td></tr>
-                  <tr><td><code>font.face</code></td><td><code>ui</code></td><td><code>code</code>인데 코드 글꼴이 없으면 UI 글꼴이다</td></tr>
-                  <tr><td><code>font.typeface</code></td><td>빔</td><td>있으면 <code>face</code>보다 앞선다 (앱 글꼴)</td></tr>
+                  <tr><td><code>font.face</code></td><td><code>ui</code></td><td><code>code</code>인데 코드 폰트가 없으면 UI 폰트다</td></tr>
+                  <tr><td><code>font.typeface</code></td><td>빔</td><td>있으면 <code>face</code>보다 앞선다 (앱 폰트)</td></tr>
                   <tr><td><code>vertical</code></td><td><code>center</code></td><td>한 줄이면 상자 높이로 baseline을 잡는다</td></tr>
                   <tr><td><code>elide</code></td><td><code>end</code></td><td>한 줄일 때만 쓴다</td></tr>
                   <tr><td><code>line_break</code></td><td>빔</td><td>측정은 측정 문맥의 스타일, 다섯 인자 그리기는 <code>draw_context::wrap_policy</code></td></tr>
@@ -1759,8 +1759,8 @@ TEST_CASE("System font sizes preserve nonlinear scaling and reject corrupt setti
                 <tbody>
                   <tr><td><code>font_size</code></td><td>12</td><td><strong>물리 픽셀</strong>이다. 비정상이면 12, 음수는 0</td></tr>
                   <tr><td><code>width</code></td><td>0</td><td>물리 픽셀. 접지 않으면 0으로 맞춘다</td></tr>
-                  <tr><td><code>line_height</code></td><td>0</td><td>0이면 글꼴 metrics의 줄 간격 (측정기 overload는 <code>max(1, 크기 × 1.5)</code>)</td></tr>
-                  <tr><td><code>styles</code></td><td>빔</td><td>begin 순서의 겹치지 않는 굵게·기울임·코드 구간. 색은 배치와 갈린다</td></tr>
+                  <tr><td><code>line_height</code></td><td>0</td><td>0이면 폰트 metrics의 줄 간격 (측정기 overload는 <code>max(1, 크기 × 1.5)</code>)</td></tr>
+                  <tr><td><code>styles</code></td><td>빔</td><td>begin 순서의 겹치지 않는 굵게·기울임·코드 구간. 색은 레이아웃과 갈린다</td></tr>
                   <tr><td><code>line_break</code></td><td><code>hangul_words</code></td><td><code>std::optional</code>이 아니다 — 앱 스타일을 읽지 않는다</td></tr>
                 </tbody>
               </table>
@@ -1805,9 +1805,9 @@ TEST_CASE("System font sizes preserve nonlinear scaling and reject corrupt setti
                 </tbody>
               </table>
             </div>
-            <div class="prose small"><p>문자열 툴팁에는 설정이 없다. 한 줄이고 여백 5, 높이 22, 대상과의 간격 3, 모서리 2(논리 픽셀), 글자는 <code>ui_metrics::small_font_size</code>(기본 11)와 굵기 <code>small_text</code>다. 긴 글은 창 폭에서 잘린다.</p></div>
+            <div class="prose small"><p>문자열 툴팁에는 설정이 없다. 한 줄이고 여백 5, 높이 22, 대상과의 간격 3, 모서리 2(논리 픽셀), 글자는 <code>ui_metrics::small_font_size</code>(기본 11)와 굵기 <code>small_text</code>다. 긴 텍스트는 창 폭에서 잘린다.</p></div>
           </section>
-          <section data-tab="글꼴">
+          <section data-tab="폰트">
             <div class="code tall" data-lang="cpp" data-src="include/luil/text/fonts.h:12-39" data-path="include/luil/text/fonts.h" data-start="12"><script type="text/plain">
 namespace luil {
     // OS에 설치하지 않고 글꼴을 읽는다. 실패하거나 face_index가 잘못되면 nullptr다.
@@ -1904,7 +1904,7 @@ namespace luil {
                   <tr><td><code>load_typeface_bytes</code> · <code>load_typeface_file</code></td><td>실패하면 <code>nullptr</code>. 돌려받은 값이 데이터를 소유한다. 한 번 읽어 나눠 쓴다</td></tr>
                   <tr><td><code>load_codicon_typeface</code></td><td>Windows는 실행 파일 resource에서 부를 때마다 새 typeface를 짓는다. Android·Apple은 프로세스에 하나다</td></tr>
                   <tr><td><code>set_ui_typeface_families</code></td><td>앱 시작 전에. 주석의 "Segoe UI"는 Windows의 기본이다 — 플랫폼마다 다르다</td></tr>
-                  <tr><td><code>register_font_family</code></td><td>nullptr face는 버린다. 깨진 UTF-8 이름도 무시한다. 글꼴 cache를 비운다</td></tr>
+                  <tr><td><code>register_font_family</code></td><td>nullptr face는 버린다. 깨진 UTF-8 이름도 무시한다. 폰트 cache를 비운다</td></tr>
                   <tr><td><code>font_weight</code></td><td>1~1000으로 자른다. 이름 사이 값은 <code>static_cast</code>로</td></tr>
                   <tr><td><code>synthetic_bold_threshold</code></td><td><code>semibold</code>. 그 아래(<code>medium</code> 등)는 덧칠하지 않는다</td></tr>
                   <tr><td><code>scaled_font_size</code></td><td>표가 없으면 <code>logical × display_scale</code>. 아이콘·여백에는 쓰지 않는다</td></tr>
@@ -1918,27 +1918,27 @@ namespace luil {
 
       <section class="sec" id="messages">
         <header class="sec-head">
-          <h2>사건과 메시지</h2>
-          <p class="lede">글을 보이는 element는 상태를 들지 않는다. 누를 수 있는 것은 markdown 링크와 경로 막대뿐이다. 둘 다 앱이 준 콜백이 지은 <code>input_action</code>을 돌려줄 뿐이다.</p>
+          <h2>이벤트와 메시지</h2>
+          <p class="lede">텍스트를 보이는 element는 상태를 들지 않는다. 누를 수 있는 것은 markdown 링크와 브레드크럼뿐이다. 둘 다 앱이 준 콜백이 지은 <code>input_action</code>을 돌려줄 뿐이다.</p>
         </header>
         <div class="table-wrap">
           <table class="t">
-            <thead><tr><th>사건</th><th>나오는 것</th><th>앱이 할 일</th></tr></thead>
+            <thead><tr><th>이벤트</th><th>나오는 것</th><th>앱이 할 일</th></tr></thead>
             <tbody>
               <tr><td>markdown 링크 왼쪽 클릭</td><td><code>activate_link(destination)</code>이 돌려준 액션 하나. <code>destination</code>은 엔티티를 푼 href다</td><td>앱 화면을 열거나 <code>open_url</code>로 연다</td></tr>
-              <tr><td>초점 선 링크에서 Enter · Space</td><td>같은 액션. 좌표는 링크 상자의 가운데다</td><td>〃</td></tr>
+              <tr><td>포커스 선 링크에서 Enter · Space</td><td>같은 액션. 좌표는 링크 상자의 가운데다</td><td>〃</td></tr>
               <tr><td>tooltip 안 링크 클릭</td><td>같은 액션. 같은 링크에서 눌렀다 떼야 한다. 좌표는 내용 tree 기준이다</td><td>〃</td></tr>
               <tr><td>tooltip 안 누름이 취소됨</td><td>없다. 누르는 사이 내용이 바뀌었거나, 다른 버튼이거나, 입력이 유실된 경우다</td><td>—</td></tr>
               <tr><td>경로 조각 왼쪽 클릭 · Enter · Space</td><td><code>navigate(key)</code>. 지금 자리는 내지 않는다</td><td>그 자리로 간다</td></tr>
               <tr><td>조각 가운데 버튼</td><td><code>middle_click(key)</code>. 지금 자리도 낸다</td><td>새 탭 따위</td></tr>
               <tr><td>조각 오른쪽 버튼</td><td><code>context_menu(key, context)</code>. 지금 자리도 낸다</td><td>문맥 메뉴를 연다</td></tr>
-              <tr><td>꺾쇠 단추</td><td><code>open_children(key, context)</code></td><td>아래 단계를 메뉴로 연다. 앵커는 <code>breadcrumb_chevron_id(owner, key)</code></td></tr>
-              <tr><td>"…" 단추</td><td><code>open_collapsed(keys, context)</code>. 접힌 조각의 키를 앞에서부터 담는다</td><td>접힌 경로를 메뉴로 연다. 앵커는 <code>breadcrumb_collapsed_id(owner)</code></td></tr>
-              <tr><td>막대 폭이 바뀜</td><td>없다. 배치가 다시 접는다</td><td>지난 배치가 접은 수는 <code>collapsed()</code>가 준다</td></tr>
+              <tr><td>꺾쇠 버튼</td><td><code>open_children(key, context)</code></td><td>아래 단계를 메뉴로 연다. 앵커는 <code>breadcrumb_chevron_id(owner, key)</code></td></tr>
+              <tr><td>"…" 버튼</td><td><code>open_collapsed(keys, context)</code>. 접힌 조각의 키를 앞에서부터 담는다</td><td>접힌 경로를 메뉴로 연다. 앵커는 <code>breadcrumb_collapsed_id(owner)</code></td></tr>
+              <tr><td>브레드크럼 폭이 바뀜</td><td>없다. 레이아웃이 다시 접는다</td><td>지난 레이아웃이 접은 수는 <code>collapsed()</code>가 준다</td></tr>
               <tr><td>tooltip이 뜨고 닫힘</td><td>없다. hover와 시계는 input thread가, 그림은 tree가 맡는다</td><td>열림 상태를 들지 않는다</td></tr>
               <tr><td>label · glyph · badge</td><td>없다. <code>set_tooltip</code>을 달면 hit 대상이 될 뿐이다</td><td>—</td></tr>
-              <tr><td>시스템 글자 크기가 바뀜</td><td><code>make_metrics_message</code>가 새 <code>window_metrics</code>로 다시 불린다 (<code>text_scale</code>)</td><td>다시 배치한다. 고정 행 높이를 다시 잰다</td></tr>
-              <tr><td>Windows에서 글꼴을 설치·삭제</td><td>없다. host가 글꼴 cache와 관리자를 놓고 창을 다시 그리게 한다</td><td>이미 배치한 줄은 그대로다. 새 글꼴로 다시 재려면 frame을 다시 짓는다</td></tr>
+              <tr><td>시스템 글자 크기가 바뀜</td><td><code>make_metrics_message</code>가 새 <code>window_metrics</code>로 다시 불린다 (<code>text_scale</code>)</td><td>레이아웃을 다시 계산한다. 고정 행 높이를 다시 잰다</td></tr>
+              <tr><td>Windows에서 폰트를 설치·삭제</td><td>없다. host가 폰트 cache와 관리자를 놓고 창을 다시 그리게 한다</td><td>이미 레이아웃을 마친 줄은 그대로다. 새 폰트로 다시 재려면 frame을 다시 짓는다</td></tr>
             </tbody>
           </table>
         </div>
@@ -1948,7 +1948,7 @@ namespace luil {
         <div class="loop" role="list">
           <div role="listitem"><span class="who">시계</span><span>포인터가 실제로 움직여 들어왔을 때만 선다. 포인터가 머문 채 tree가 바뀌어 밑의 element가 바뀌면 세우지 않는다.</span></div>
           <div role="listitem"><span class="who">지연</span><span>문자열은 500 ms(<code>tooltip_delay</code>), 커스텀은 <code>tooltip_config::delay</code>다. 지연이 끝나는 시각은 tree가 다음 frame으로 예약한다.</span></div>
-          <div role="listitem"><span class="who">자리</span><span>지연이 끝날 때까지는 같은 element 안의 마지막 포인터 자리를 따르고, 그 뒤로 멈춘다. 상자는 포인터 아래 커서 그림 높이(20 × 배율)만큼 내려 서고, 아래로 넘치면 포인터 위로 뒤집은 뒤 창 안으로 민다.</span></div>
+          <div role="listitem"><span class="who">자리</span><span>지연이 끝날 때까지는 같은 element 안의 마지막 포인터 자리를 따르고, 그 뒤로 멈춘다. 상자는 포인터 아래 커서 이미지 높이(20 × 배율)만큼 내려 서고, 아래로 넘치면 포인터 위로 뒤집은 뒤 창 안으로 민다.</span></div>
           <div role="listitem"><span class="who">수명</span><span>커스텀 상자는 대상·상자·둘 사이의 다리를 지나는 동안 열려 있다. 내용이 상자보다 길면 세로 휠로 흘린다.</span></div>
         </div>
         <div class="table-wrap">
@@ -1956,21 +1956,21 @@ namespace luil {
             <thead><tr><th>닫는 것</th><th>커스텀·markdown tooltip</th><th>문자열 tooltip</th></tr></thead>
             <tbody>
               <tr><td>hover가 다른 element로 옮김 · 포인터가 표면을 떠남</td><td class="yes">닫는다</td><td class="yes">닫는다</td></tr>
-              <tr><td>파일 끌기 진입 · 유실된 입력의 몸짓 취소 (<code>cancel_dropped_gestures</code>)</td><td class="yes">닫는다</td><td class="yes">닫는다</td></tr>
-              <tr><td>끌기 중</td><td class="yes">서지 않는다</td><td class="yes">서지 않는다</td></tr>
+              <tr><td>파일 드래그 진입 · 유실된 입력의 제스처 취소 (<code>cancel_dropped_gestures</code>)</td><td class="yes">닫는다</td><td class="yes">닫는다</td></tr>
+              <tr><td>드래그 중</td><td class="yes">서지 않는다</td><td class="yes">서지 않는다</td></tr>
               <tr><td>누름 · 휠 (커스텀은 상자 밖에서)</td><td class="yes">닫는다</td><td class="no">닫지 않는다</td></tr>
               <tr><td>아무 키 (Esc는 그것으로 쓰인다)</td><td class="yes">닫는다</td><td class="no">닫지 않는다</td></tr>
               <tr><td>창이 활성을 잃음</td><td class="yes">닫는다</td><td class="no">닫지 않는다</td></tr>
             </tbody>
           </table>
         </div>
-        <div class="prose small"><p>문자열 tooltip 열은 코드를 훑은 결과다. hover 시계를 거두는 자리는 셋뿐이다 — 포인터가 표면을 떠날 때, hover 판정이 다른 element로 바뀔 때, <code>dismiss_tooltip</code>. 이 마지막은 파일 끌기 진입과 몸짓 취소에서는 늘 불리지만, 누름·휠·키·활성 상실에서는 커스텀 내용이 있을 때만 불린다. 누름이나 휠 뒤 tree가 바뀌어 포인터 밑 element가 달라지면 그때는 hover 변화로 닫힌다. 실기에서 확인하지 않았다. 설계 문서의 "Esc·다른 키 입력이 오면 닫는다"는 커스텀 내용의 이야기로 읽는다.</p></div>
+        <div class="prose small"><p>문자열 tooltip 열은 코드를 훑은 결과다. hover 시계를 거두는 자리는 셋뿐이다 — 포인터가 표면을 떠날 때, hover 판정이 다른 element로 바뀔 때, <code>dismiss_tooltip</code>. 이 마지막은 파일 드래그 진입과 제스처 취소에서는 늘 불리지만, 누름·휠·키·활성 상실에서는 커스텀 내용이 있을 때만 불린다. 누름이나 휠 뒤 tree가 바뀌어 포인터 밑 element가 달라지면 그때는 hover 변화로 닫힌다. 실기에서 확인하지 않았다. 설계 문서의 "Esc·다른 키 입력이 오면 닫는다"는 커스텀 내용의 이야기로 읽는다.</p></div>
       </section>
 
       <section class="sec" id="keyboard">
         <header class="sec-head">
           <h2>키보드와 접근성</h2>
-          <p class="lede">글 element는 대부분 Tab 자리가 아니다. 키를 받는 것은 열 수 있는 markdown 링크와 경로 막대뿐이고, tooltip 안으로는 초점이 가지 않는다.</p>
+          <p class="lede">텍스트 element는 대부분 Tab 자리가 아니다. 키를 받는 것은 열 수 있는 markdown 링크와 브레드크럼뿐이고, tooltip 안으로는 포커스가 가지 않는다.</p>
         </header>
         <div class="tabs">
           <section data-tab="키">
@@ -1979,41 +1979,41 @@ namespace luil {
                 <thead><tr><th>키</th><th>어디서</th><th>하는 일</th></tr></thead>
                 <tbody>
                   <tr><td>Tab · Shift+Tab</td><td>markdown</td><td><code>activate_link</code>가 있는 링크마다 한 자리다. 없으면 자리도 없다</td></tr>
-                  <tr><td>Enter · Space</td><td>초점 선 링크 · 조각 · 꺾쇠 · "…"</td><td>왼쪽 클릭과 같은 길이다. 수정자와 함께면 앱 단축키로 흐른다</td></tr>
+                  <tr><td>Enter · Space</td><td>포커스 선 링크 · 조각 · 꺾쇠 · "…"</td><td>왼쪽 클릭과 같은 길이다. 수정자와 함께면 앱 단축키로 흐른다</td></tr>
                   <tr><td>Enter · Space</td><td>지금 자리 조각</td><td>할 일이 없다 (왼쪽 클릭 액션이 없다). 키가 앱으로 흐른다</td></tr>
-                  <tr><td>Tab</td><td>경로 막대</td><td>막대 전체가 한 자리다. 들어오면 첫 구성원 — 보이는 "…"가 있으면 그것, 없으면 보이는 첫 조각이다</td></tr>
-                  <tr><td>← · →</td><td>막대 안</td><td>조각·꺾쇠·"…" 사이를 돈다. <strong>끝에서 처음으로 돈다</strong></td></tr>
-                  <tr><td>Home · End</td><td>막대 안</td><td>첫·끝 구성원으로 간다. 돌지 않는다</td></tr>
-                  <tr><td>↑ · ↓</td><td>막대 안</td><td>가로 묶음이라 막대의 키가 아니다. 앱으로 흐른다</td></tr>
+                  <tr><td>Tab</td><td>브레드크럼</td><td>브레드크럼 전체가 한 자리다. 들어오면 첫 구성원 — 보이는 "…"가 있으면 그것, 없으면 보이는 첫 조각이다</td></tr>
+                  <tr><td>← · →</td><td>브레드크럼 안</td><td>조각·꺾쇠·"…" 사이를 돈다. <strong>끝에서 처음으로 돈다</strong></td></tr>
+                  <tr><td>Home · End</td><td>브레드크럼 안</td><td>첫·끝 구성원으로 간다. 돌지 않는다</td></tr>
+                  <tr><td>↑ · ↓</td><td>브레드크럼 안</td><td>가로 그룹이라 브레드크럼의 키가 아니다. 앱으로 흐른다</td></tr>
                   <tr><td>Esc</td><td>떠 있는 커스텀 tooltip</td><td>닫고 그 키를 쓴다</td></tr>
                   <tr><td>그 밖의 키</td><td>떠 있는 커스텀 tooltip</td><td>닫는다. 키는 그대로 흐른다</td></tr>
                 </tbody>
               </table>
             </div>
-            <div class="prose small"><p>편집이나 키보드 탐색이 필요한 판은 tooltip이 아니라 popup이다 (<a class="xref" href="popups.html">드롭다운·콤보·팝업</a>). 초점 테와 Tab 순서의 일반 규칙은 <a class="xref" href="accessibility.html">접근성</a>에 있다.</p></div>
+            <div class="prose small"><p>편집이나 키보드 탐색이 필요한 판은 tooltip이 아니라 popup이다 (<a class="xref" href="popups.html">드롭다운·콤보 박스·팝업</a>). 포커스 테와 Tab 순서의 일반 규칙은 <a class="xref" href="accessibility.html">접근성</a>에 있다.</p></div>
           </section>
           <section data-tab="보조 기술">
             <div class="table-wrap">
               <table class="t">
                 <thead><tr><th>대상</th><th>역할</th><th>이름</th><th>그 밖</th></tr></thead>
                 <tbody>
-                  <tr><td><code>label_element</code></td><td><code>static_text</code></td><td>글 전체 (줄여 그려도 원문)</td><td>Tab 자리가 아니다</td></tr>
-                  <tr><td><code>markdown_element</code></td><td><code>static_text</code></td><td>블록 글을 줄바꿈으로 이은 것. 목록 머리 "• "·"N. "가 들어간다</td><td>링크는 자식이다</td></tr>
-                  <tr><td>markdown 링크</td><td><code>link</code></td><td>그 링크에 든 조각 글을 이은 것</td><td><code>activate_link</code>가 있을 때만 Tab 자리와 실행이 있다</td></tr>
+                  <tr><td><code>label_element</code></td><td><code>static_text</code></td><td>텍스트 전체 (줄여 그려도 원문)</td><td>Tab 자리가 아니다</td></tr>
+                  <tr><td><code>markdown_element</code></td><td><code>static_text</code></td><td>블록 텍스트를 줄바꿈으로 이은 것. 목록 머리 "• "·"N. "가 들어간다</td><td>링크는 자식이다</td></tr>
+                  <tr><td>markdown 링크</td><td><code>link</code></td><td>그 링크에 든 조각 텍스트를 이은 것</td><td><code>activate_link</code>가 있을 때만 Tab 자리와 실행이 있다</td></tr>
                   <tr><td><code>glyph_element</code></td><td><code>description</code>이 있으면 <code>image</code></td><td><code>description</code></td><td>비면 장식이라 역할이 없다</td></tr>
                   <tr><td><code>badge_element</code></td><td><code>static_text</code></td><td><code>text</code>만</td><td><strong>tone(경고·오류)은 이름에 없다</strong></td></tr>
                   <tr><td><code>breadcrumb_element</code></td><td><code>navigation</code></td><td><code>name</code></td><td>navigation 랜드마크로 선다</td></tr>
                   <tr><td>경로 조각</td><td><code>link</code></td><td><code>label</code>. 지금 자리면 "label · <code>current_label</code>"</td><td>지금 자리도 Tab 자리다</td></tr>
-                  <tr><td>꺾쇠 단추</td><td><code>button</code></td><td>"label · <code>children_label</code>" (tooltip 글)</td><td><code>open_children</code>가 있을 때만 선다</td></tr>
-                  <tr><td>"…" 단추</td><td><code>button</code></td><td><code>collapsed_label</code></td><td><code>open_collapsed</code>와 <code>collapsed_label</code>이 둘 다 있을 때만 접근 tree에 선다</td></tr>
-                  <tr><td>tooltip 내용</td><td>접근 tree에 없다</td><td>—</td><td>요약은 대상의 <code>set_tooltip</code> 글이 도움말(UIA HelpText)로 나른다</td></tr>
+                  <tr><td>꺾쇠 버튼</td><td><code>button</code></td><td>"label · <code>children_label</code>" (tooltip 텍스트)</td><td><code>open_children</code>가 있을 때만 선다</td></tr>
+                  <tr><td>"…" 버튼</td><td><code>button</code></td><td><code>collapsed_label</code></td><td><code>open_collapsed</code>와 <code>collapsed_label</code>이 둘 다 있을 때만 접근 tree에 선다</td></tr>
+                  <tr><td>tooltip 내용</td><td>접근 tree에 없다</td><td>—</td><td>요약은 대상의 <code>set_tooltip</code> 텍스트가 도움말(UIA HelpText)로 나른다</td></tr>
                 </tbody>
               </table>
             </div>
             <div class="prose small">
               <ul>
-                <li>이름은 <code>set_access_name</code> → <code>search_label</code> → tooltip 글 순으로 찾는다. 툴팁 글은 눈으로 읽는 글이라 컨테이너에는 <code>set_access_name</code>을 쓴다.</li>
-                <li>바뀌는 상태 글은 <code>set_live_region(access_live::polite)</code>로 알린다. 그 요소나 안쪽 글이 바뀌면 platform이 읽게 한다. <code>alert</code> 역할은 정하지 않아도 assertive다.</li>
+                <li>이름은 <code>set_access_name</code> → <code>search_label</code> → tooltip 텍스트 순으로 찾는다. 툴팁 텍스트는 눈으로 읽는 텍스트라 컨테이너에는 <code>set_access_name</code>을 쓴다.</li>
+                <li>바뀌는 상태 텍스트는 <code>set_live_region(access_live::polite)</code>로 알린다. 그 요소나 안쪽 텍스트가 바뀌면 platform이 읽게 한다. <code>alert</code> 역할은 정하지 않아도 assertive다.</li>
               </ul>
             </div>
             <div class="table-wrap">
@@ -2035,20 +2035,20 @@ namespace luil {
       <section class="sec" id="platforms">
         <header class="sec-head">
           <h2>플랫폼 차이</h2>
-          <p class="lede">줄 바꿈·말줄임·정렬·markdown·tooltip 규칙은 core의 같은 C++다. 다른 것은 글꼴이 어디서 오는가와 시스템 글자 크기를 싣는가다.</p>
+          <p class="lede">줄 바꿈·말줄임·정렬·markdown·tooltip 규칙은 core의 같은 C++다. 다른 것은 폰트가 어디서 오는가와 시스템 글자 크기를 싣는가다.</p>
         </header>
         <div class="table-wrap">
           <table class="t">
             <thead><tr><th>항목</th><th>Windows</th><th>Android</th><th>macOS</th><th>iOS</th></tr></thead>
             <tbody>
-              <tr><td>기본 UI 글꼴</td><td>Segoe UI</td><td>sans-serif</td><td>.AppleSystemUIFont</td><td>.AppleSystemUIFont</td></tr>
-              <tr><td>글꼴 관리자</td><td>DirectWrite (목록 갱신을 검사하는 collection)</td><td>Skia의 Android 관리자 + FreeType, <code>/system/etc/fonts.xml</code></td><td>CoreText</td><td>macOS와 같은 코드</td></tr>
-              <tr><td>대체 글꼴의 언어</td><td>사용자 기본 locale</td><td>host가 넣은 값</td><td>선호 언어의 첫째</td><td>macOS와 같다</td></tr>
-              <tr><td>실행 중 글꼴 설치</td><td><code>WM_FONTCHANGE</code>에 cache와 관리자를 놓는다</td><td>길이 없다</td><td>CoreText가 스스로 반영한다</td><td>macOS와 같다</td></tr>
+              <tr><td>기본 UI 폰트</td><td>Segoe UI</td><td>sans-serif</td><td>.AppleSystemUIFont</td><td>.AppleSystemUIFont</td></tr>
+              <tr><td>폰트 관리자</td><td>DirectWrite (목록 갱신을 검사하는 collection)</td><td>Skia의 Android 관리자 + FreeType, <code>/system/etc/fonts.xml</code></td><td>CoreText</td><td>macOS와 같은 코드</td></tr>
+              <tr><td>대체 폰트의 언어</td><td>사용자 기본 locale</td><td>host가 넣은 값</td><td>선호 언어의 첫째</td><td>macOS와 같다</td></tr>
+              <tr><td>실행 중 폰트 설치</td><td><code>WM_FONTCHANGE</code>에 cache와 관리자를 놓는다</td><td>길이 없다</td><td>CoreText가 스스로 반영한다</td><td>macOS와 같다</td></tr>
               <tr><td>Codicons</td><td>실행 파일 resource. 앱마다 <code>.rc</code> 조각이 필요하고, 없으면 시작하지 못한다. <code>load_codicon_typeface</code>는 부를 때마다 새 typeface다</td><td>라이브러리에 박은 바이트. 프로세스에 하나다</td><td>〃</td><td>〃</td></tr>
-              <tr><td>시스템 글자 크기</td><td>설정의 텍스트 크기(<code>TextScaleFactor</code>, 1~2.25)를 선형 표로 싣는다. <code>window_config::follow_text_scale = false</code>면 끈다</td><td>글꼴 크기(SP)를 0~256의 비선형 표로 싣는다</td><td class="no">싣지 않는다</td><td>Dynamic Type — <code>UIFontMetrics</code>(Body)로 옮긴 표</td></tr>
-              <tr><td><code>window_metrics::text_scale</code></td><td>12px 글이 커진 비</td><td>〃</td><td>1 (설정하지 않는다)</td><td>〃</td></tr>
-              <tr><td>tooltip</td><td colspan="4">어디서나 마우스·펜 hover만 세운다. 터치는 hover를 남기지 않고, 키보드 초점도 tooltip을 세우지 않는다</td></tr>
+              <tr><td>시스템 글자 크기</td><td>설정의 텍스트 크기(<code>TextScaleFactor</code>, 1~2.25)를 선형 표로 싣는다. <code>window_config::follow_text_scale = false</code>면 끈다</td><td>폰트 크기(SP)를 0~256의 비선형 표로 싣는다</td><td class="no">싣지 않는다</td><td>Dynamic Type — <code>UIFontMetrics</code>(Body)로 옮긴 표</td></tr>
+              <tr><td><code>window_metrics::text_scale</code></td><td>12px 텍스트가 커진 비</td><td>〃</td><td>1 (설정하지 않는다)</td><td>〃</td></tr>
+              <tr><td>tooltip</td><td colspan="4">어디서나 마우스·펜 hover만 세운다. 터치는 hover를 남기지 않고, 키보드 포커스도 tooltip을 세우지 않는다</td></tr>
             </tbody>
           </table>
         </div>
@@ -2056,7 +2056,7 @@ namespace luil {
           <ul>
             <li>헤더 주석(<code>set_ui_typeface_families</code>)과 몇 설계 문서는 "빈 목록이면 Segoe UI"라고 하지만, 코드는 플랫폼의 기본 가족을 쓴다 — 위 표가 코드다.</li>
             <li>헤더 <code>font_scale.h</code>의 "Windows의 기본은 <code>logical_size * display_scale</code>"도 낡았다. <code>follow_text_scale</code>이 기본 참이라 Windows도 텍스트 크기를 싣는다. Android의 실제 표는 기기와 설정마다 달라 여기서 정할 수 없다.</li>
-            <li><strong>글자 모양 잡기(HarfBuzz)</strong>는 빌드 옵션 <code>LUIL_ENABLE_TEXT_SHAPING</code>(기본 꺼짐)이다. 켜면 label·markdown·여러 줄 칸도 HarfBuzz로 배치한다. 끄면 코드포인트마다 대체 글꼴을 고르는 단순 배치다. 시험·예제 preset은 켠다. 끝 말줄임의 후보도 켠 구성은 "앞부분 + …"를 함께 재고, 끈 구성은 따로 재서 더한다.</li>
+            <li><strong>글자 모양 잡기(HarfBuzz)</strong>는 빌드 옵션 <code>LUIL_ENABLE_TEXT_SHAPING</code>(기본 꺼짐)이다. 켜면 label·markdown·여러 줄 칸도 HarfBuzz로 텍스트 레이아웃을 한다. 끄면 코드포인트마다 대체 폰트를 고르는 단순 레이아웃이다. 테스트·예제 preset은 켠다. 끝 말줄임의 후보도 켠 구성은 "앞부분 + …"를 함께 재고, 끈 구성은 따로 재서 더한다.</li>
             <li>줄 나눔 규칙은 어느 플랫폼에서나 내장 UAX #14 표 하나다 (<a class="xref" href="text.html#s5">텍스트 처리 — 줄은 어디서 바꿀 수 있나</a>). OS의 줄 나눔 엔진을 쓰지 않는다.</li>
           </ul>
         </div>
@@ -2069,35 +2069,35 @@ namespace luil {
         </header>
         <ol class="recap">
           <li><strong>label의 기본 색은 흐린 보조 글자색이다.</strong> <code>color</code>의 기본이 <code>dim</code>이라 <code>secondary_foreground</code>로 그린다. 제목·값에는 <code>label_color_role::primary</code>를 적는다.</li>
-          <li><strong><code>padding</code>은 바탕이 없어도 글을 들인다.</strong> 주석은 "바탕이 있을 때"지만 코드는 늘 좌우를 줄인다. 위아래는 들이지 않는다.</li>
-          <li><strong>글이 빈 label은 바탕도 그리지 않는다.</strong> <code>notice</code>·<code>raised</code> 띠를 빈 글로 자리만 잡아 둘 수 없다.</li>
+          <li><strong><code>padding</code>은 바탕이 없어도 텍스트를 들인다.</strong> 주석은 "바탕이 있을 때"지만 코드는 늘 좌우를 줄인다. 위아래는 들이지 않는다.</li>
+          <li><strong>텍스트가 빈 label은 바탕도 그리지 않는다.</strong> <code>notice</code>·<code>raised</code> 띠를 빈 텍스트로 자리만 잡아 둘 수 없다.</li>
           <li><strong>접는 label은 상자를 자르지 않고, 한 줄이어도 위에 붙는다.</strong> 칸이 줄 수보다 낮으면 아래 줄이 이웃을 덮는다. 높이는 <code>measure_wrap</code>·<code>preferred_size</code>로 받거나 <code>max_lines</code>로 막는다. 한 줄 label은 세로 가운데인데 <code>wrap</code>이면 위에서부터 쌓는다.</li>
-          <li><strong>문단 끝 줄의 공백은 끝·가운데 정렬을 밀어낸다.</strong> 공백에서 접힌 줄은 그 공백이 줄 끝에 매달리고, 정렬은 줄 폭(<code>measure_wrap</code>의 <code>width</code>)과 같이 그 공백을 뺀 폭으로 한다 (<code>trim_hanging_end</code>, <code>text_block.cpp:161-187</code>). 그러나 문단이나 글의 끝 줄은 접은 줄이 아니라 끝 공백이 남고 줄 폭에도 든다 — 그 줄의 글은 공백만큼(가운데 정렬은 절반) 안쪽에 선다. 끝 공백은 앱이 글에서 걷어낸다. 2026-11-28 전의 판은 접은 줄도 공백까지 잰 폭으로 맞춰 공백만큼 안쪽에 섰고, 공백까지 칸보다 넓으면 상자 왼쪽으로 나갔다. 원본을 컴파일한 대조기로 확인했다 — 실기에서 보지는 않았다 (<a class="xref" href="#lab">실습</a>의 "끝 정렬").</li>
-          <li><strong>손으로 지은 측정 문맥은 앱 스타일을 모른다.</strong> <code>measure_context { .scale, .measurer }</code>만 적으면 정책 칸이 빈 글을 내장 스타일(<code>hangul_words</code>)로 잰다. 앱이 <code>unicode</code>를 골랐다면 화면과 줄 수가 갈린다. <code>.style</code>을 싣거나 칸에 정책을 적는다. 빈 칸을 <code>== hangul_words</code>로 견주면 거짓이니, 견줄 때는 <code>line_break_for</code>로 푼 값을 쓴다.</li>
-          <li><strong>접지 않는 글의 줄바꿈은 공백이다.</strong> 앱 스타일의 기본 <code>single_line_break::space</code> 때문에 한 줄 label·tooltip·배지의 <code>\n</code>이 사라진다. 여러 줄은 <code>wrap</code>을 켠다.</li>
+          <li><strong>문단 끝 줄의 공백은 끝·가운데 정렬을 밀어낸다.</strong> 공백에서 접힌 줄은 그 공백이 줄 끝에 매달리고, 정렬은 줄 폭(<code>measure_wrap</code>의 <code>width</code>)과 같이 그 공백을 뺀 폭으로 한다 (<code>trim_hanging_end</code>, <code>text_block.cpp:161-187</code>). 그러나 문단이나 텍스트의 끝 줄은 접은 줄이 아니라 끝 공백이 남고 줄 폭에도 든다 — 그 줄의 텍스트는 공백만큼(가운데 정렬은 절반) 안쪽에 선다. 끝 공백은 앱이 텍스트에서 걷어낸다. 2026-11-28 전의 판은 접은 줄도 공백까지 잰 폭으로 맞춰 공백만큼 안쪽에 섰고, 공백까지 칸보다 넓으면 상자 왼쪽으로 나갔다. 원본을 컴파일한 대조기로 확인했다 — 실기에서 보지는 않았다 (<a class="xref" href="#lab">실습</a>의 "끝 정렬").</li>
+          <li><strong>손으로 지은 측정 문맥은 앱 스타일을 모른다.</strong> <code>measure_context { .scale, .measurer }</code>만 적으면 정책 칸이 빈 텍스트를 내장 스타일(<code>hangul_words</code>)로 잰다. 앱이 <code>unicode</code>를 골랐다면 화면과 줄 수가 갈린다. <code>.style</code>을 싣거나 칸에 정책을 적는다. 빈 칸을 <code>== hangul_words</code>로 견주면 거짓이니, 견줄 때는 <code>line_break_for</code>로 푼 값을 쓴다.</li>
+          <li><strong>접지 않는 텍스트의 줄바꿈은 공백이다.</strong> 앱 스타일의 기본 <code>single_line_break::space</code> 때문에 한 줄 label·tooltip·배지의 <code>\n</code>이 사라진다. 여러 줄은 <code>wrap</code>을 켠다.</li>
           <li><strong>markdown은 시스템 글자 크기를 따르지 않는다.</strong> 블록 크기는 <code>font_size</code> × 화면 배율이다. label과 나란히 두면 사용자가 글자를 키울 때 markdown만 작다.</li>
           <li><strong>markdown의 <code>block_spacing = 0</code>은 8이 된다.</strong> 0 이하는 기본값으로 되돌린다. <code>line_height</code>도 글자 크기의 1.5배보다 작게 줄 수 없다. 넘치면 말줄임 없이 아래 블록이 잘린다.</li>
-          <li><strong>markdown 코드 블록이 고정폭이 아니다.</strong> <code>code_family</code>가 비면 코드 글꼴은 UI 글꼴이다. 설계 문서의 "코드 블록은 고정폭"은 이름을 줄 때의 이야기다.</li>
-          <li><strong>맨 URL은 링크가 아니다.</strong> 켠 확장은 취소선뿐이다. 표·체크박스·맨 URL·www·이메일 자동 링크가 없고, <code>&lt;https://…&gt;</code> 꼴의 CommonMark 자동 링크만 링크다. HTML은 글로 보인다.</li>
+          <li><strong>markdown 코드 블록이 고정폭이 아니다.</strong> <code>code_family</code>가 비면 코드 폰트는 UI 폰트다. 설계 문서의 "코드 블록은 고정폭"은 이름을 줄 때의 이야기다.</li>
+          <li><strong>맨 URL은 링크가 아니다.</strong> 켠 확장은 취소선뿐이다. 표·체크박스·맨 URL·www·이메일 자동 링크가 없고, <code>&lt;https://…&gt;</code> 꼴의 CommonMark 자동 링크만 링크다. HTML은 텍스트로 보인다.</li>
           <li><strong><code>activate_link</code>가 없는 링크는 누를 수 없다.</strong> 강조색·밑줄로 그리고 <code>link</code>로 읽히지만 hit도 Tab 자리도 실행도 없다.</li>
-          <li><strong>측정기를 실은 배치 문맥에서는 markdown이 그려지지 않는다.</strong> <code>measurer</code>가 있으면 측정기 overload로 배치하는데, 그 결과에는 그림 자료가 없다. test용 고정 폭 측정기를 실은 채 화면을 그리면 빈 판이다.</li>
+          <li><strong>측정기를 실은 레이아웃 문맥에서는 markdown이 그려지지 않는다.</strong> <code>measurer</code>가 있으면 측정기 overload로 레이아웃을 계산하는데, 그 결과에는 그림 자료가 없다. test용 고정 폭 측정기를 실은 채 화면을 그리면 빈 판이다.</li>
           <li><strong>markdown 생성자는 예외를 던질 수 있다.</strong> 파싱이 생성자 안이다. 너무 큰 입력은 <code>std::length_error</code>, 파서 실패는 <code>std::runtime_error</code>다.</li>
-          <li><strong><code>make_markdown_tooltip</code>은 부를 때마다 파싱하고 잰다.</strong> 결과는 불변이니 한 번 지어 들고 있는다. 그 순간의 글꼴과 내장 스타일로 재므로 글꼴을 바꾸면 다시 짓는다.</li>
-          <li><strong>tooltip은 마우스·펜 hover로만 뜬다.</strong> 터치와 키보드 초점으로는 뜨지 않는다. 헤더의 "포인터 자리가 없으면(키보드 초점·…·터치)"은 놓는 자리의 규칙일 뿐이다. 모바일에서 꼭 필요한 정보를 tooltip에만 두지 않는다.</li>
-          <li><strong>닫힘 규칙은 커스텀 내용에만 있다.</strong> 키·바깥 누름·활성 상실로 닫히는 것은 커스텀·markdown tooltip이다. 문자열 tooltip은 hover가 다른 element로 바뀌거나, 포인터가 표면을 떠나거나, 파일 끌기 진입·몸짓 취소가 와야 사라진다. 끌기 중에는 서지 않는다 (코드 기준, 실기 미확인).</li>
-          <li><strong>문자열 tooltip은 한 줄, 높이 22 고정이다.</strong> 글자는 시스템 글자 크기로 커지지만 상자는 그대로라, 큰 글자에서 위아래가 잘린다. 긴 글은 창 폭에서 잘린다. 여러 줄 도움말은 markdown tooltip을 쓴다.</li>
-          <li><strong>배지 높이는 label 한 줄과 같지 않다.</strong> 헤더 주석은 "같은 식"이라 하지만 배지는 <code>font_size + 7</code>, label은 <code>scaled_font_size(font_size) + 7</code>이다. 시스템 글자 표가 서면 갈린다 — 표가 <code>{0, 2}</code>면 같은 12px에서 label은 31, 배지는 19다. 경로 막대는 24로 고정이다. 글은 커지는데 알약·막대는 그대로라 큰 글자에서 글이 넘칠 수 있다 (실기 미확인).</li>
-          <li><strong>배지 폭은 잴 수 있다.</strong> 예제·test 주석의 "배치 시점에는 잴 수 없다"는 낡았다. <code>preferred_size</code>가 알약 폭을 답한다. 맞춤 칸(<code>add_fit</code>)에 담으면 글이 잘리지 않는다.</li>
-          <li><strong>배지의 심각도는 접근성 이름에 없다.</strong> 경고 배지 "3"은 그냥 "3"으로 읽힌다. 뜻을 귀로도 전하려면 글에 담거나 감싸는 요소의 이름에 적는다.</li>
-          <li><strong>"…" 단추는 <code>open_collapsed</code>가 없어도 선다.</strong> 누를 것이 없는 Tab 자리이고 접근 tree에도 없다. <code>collapsed_label</code>이 비어도 접근 tree에서 빠진다.</li>
-          <li><strong><code>has_children</code>만으로는 꺾쇠 단추가 서지 않는다.</strong> <code>open_children</code>도 있어야 한다. 없으면 흐린 꺾쇠 그림뿐이다. 지금 자리 조각은 링크로 읽히지만 실행이 없어 Enter·Space가 앱으로 흐른다.</li>
-          <li><strong>기본 UI 글꼴은 플랫폼마다 다르다.</strong> 주석의 "Segoe UI"는 Windows의 값이다. Android는 sans-serif, Apple은 .AppleSystemUIFont다.</li>
-          <li><strong>없는 글꼴 이름은 조용히 기본 글꼴이 된다.</strong> <code>font_settings</code>의 오타는 오류가 없다. 이름은 <code>installed_font_families()</code>에서 확인한다. 코드 글꼴도 못 찾으면 UI 글꼴이다.</li>
+          <li><strong><code>make_markdown_tooltip</code>은 부를 때마다 파싱하고 잰다.</strong> 결과는 불변이니 한 번 지어 들고 있는다. 그 순간의 폰트와 내장 스타일로 재므로 폰트를 바꾸면 다시 짓는다.</li>
+          <li><strong>tooltip은 마우스·펜 hover로만 뜬다.</strong> 터치와 키보드 포커스로는 뜨지 않는다. 헤더의 "포인터 자리가 없으면(키보드 포커스·…·터치)"은 놓는 자리의 규칙일 뿐이다. 모바일에서 꼭 필요한 정보를 tooltip에만 두지 않는다.</li>
+          <li><strong>닫힘 규칙은 커스텀 내용에만 있다.</strong> 키·바깥 누름·활성 상실로 닫히는 것은 커스텀·markdown tooltip이다. 문자열 tooltip은 hover가 다른 element로 바뀌거나, 포인터가 표면을 떠나거나, 파일 드래그 진입·제스처 취소가 와야 사라진다. 드래그 중에는 서지 않는다 (코드 기준, 실기 미확인).</li>
+          <li><strong>문자열 tooltip은 한 줄, 높이 22 고정이다.</strong> 글자는 시스템 글자 크기로 커지지만 상자는 그대로라, 큰 글자에서 위아래가 잘린다. 긴 텍스트는 창 폭에서 잘린다. 여러 줄 도움말은 markdown tooltip을 쓴다.</li>
+          <li><strong>배지 높이는 label 한 줄과 같지 않다.</strong> 헤더 주석은 "같은 식"이라 하지만 배지는 <code>font_size + 7</code>, label은 <code>scaled_font_size(font_size) + 7</code>이다. 시스템 글자 표가 서면 갈린다 — 표가 <code>{0, 2}</code>면 같은 12px에서 label은 31, 배지는 19다. 브레드크럼은 24로 고정이다. 텍스트는 커지는데 알약·브레드크럼은 그대로라 큰 글자에서 텍스트가 넘칠 수 있다 (실기 미확인).</li>
+          <li><strong>배지 폭은 잴 수 있다.</strong> 예제·test 주석의 "레이아웃 시점에는 잴 수 없다"는 낡았다. <code>preferred_size</code>가 알약 폭을 답한다. 맞춤 칸(<code>add_fit</code>)에 담으면 텍스트가 잘리지 않는다.</li>
+          <li><strong>배지의 심각도는 접근성 이름에 없다.</strong> 경고 배지 "3"은 그냥 "3"으로 읽힌다. 뜻을 귀로도 전하려면 텍스트에 담거나 감싸는 요소의 이름에 적는다.</li>
+          <li><strong>"…" 버튼은 <code>open_collapsed</code>가 없어도 선다.</strong> 누를 것이 없는 Tab 자리이고 접근 tree에도 없다. <code>collapsed_label</code>이 비어도 접근 tree에서 빠진다.</li>
+          <li><strong><code>has_children</code>만으로는 꺾쇠 버튼이 서지 않는다.</strong> <code>open_children</code>도 있어야 한다. 없으면 흐린 꺾쇠 그림뿐이다. 지금 자리 조각은 링크로 읽히지만 실행이 없어 Enter·Space가 앱으로 흐른다.</li>
+          <li><strong>기본 UI 폰트는 플랫폼마다 다르다.</strong> 주석의 "Segoe UI"는 Windows의 값이다. Android는 sans-serif, Apple은 .AppleSystemUIFont다.</li>
+          <li><strong>없는 폰트 이름은 조용히 기본 폰트가 된다.</strong> <code>font_settings</code>의 오타는 오류가 없다. 이름은 <code>installed_font_families()</code>에서 확인한다. 코드 폰트도 못 찾으면 UI 폰트다.</li>
           <li><strong>Windows도 텍스트 크기를 따른다.</strong> <code>font_scale.h</code>의 주석과 달리 <code>follow_text_scale</code>이 기본 참이다. iOS는 Dynamic Type을 따르고, macOS만 따르지 않는다. 고정 높이 행은 <code>text_line_height</code>로 짓는다.</li>
-          <li><strong><code>glyph_element</code>는 대체 글꼴을 쓰지 않는다.</strong> 아이콘 글꼴에 없는 코드포인트는 빈칸이다. Windows의 <code>load_codicon_typeface()</code>는 부를 때마다 새 typeface이니 직접 쓰면 한 번 받아 둔다.</li>
-          <li><strong>글꼴 등록과 기본 목록 변경은 이미 잰 폭을 고치지 않는다.</strong> cache를 비워 다음 배치부터 새 face다. 바꾼 뒤 frame을 다시 짓는다. <code>register_font_family</code>는 깨진 UTF-8 이름도 조용히 버린다.</li>
-          <li><strong><code>text_layout_request</code>의 크기는 물리 픽셀이다.</strong> 논리 크기를 넣으면 고배율 화면에서 글이 작다. <code>scaled_font_size(size, scale)</code>를 넣는다. 측정기 overload로 지은 배치는 그릴 수 없다 — 줄마다 그림 자료가 없다.</li>
-          <li><strong>문맥의 측정기는 굵기·기울임·<code>face</code>보다 앞선다.</strong> 굵은 글을 test 측정기로 재면 보통 굵기 폭이다. 앱 글꼴(<code>typeface</code>)만은 그 글꼴로 잰다. 그리는 쪽도 <code>size * scale</code>로 손수 지은 <code>SkFont</code>는 시스템 글자 크기를 놓친다 — <code>make_text_font</code>로 얻는다.</li>
+          <li><strong><code>glyph_element</code>는 대체 폰트를 쓰지 않는다.</strong> 아이콘 폰트에 없는 코드포인트는 빈칸이다. Windows의 <code>load_codicon_typeface()</code>는 부를 때마다 새 typeface이니 직접 쓰면 한 번 받아 둔다.</li>
+          <li><strong>폰트 등록과 기본 목록 변경은 이미 잰 폭을 고치지 않는다.</strong> cache를 비워 다음 레이아웃부터 새 face다. 바꾼 뒤 frame을 다시 짓는다. <code>register_font_family</code>는 깨진 UTF-8 이름도 조용히 버린다.</li>
+          <li><strong><code>text_layout_request</code>의 크기는 물리 픽셀이다.</strong> 논리 크기를 넣으면 고배율 화면에서 텍스트가 작다. <code>scaled_font_size(size, scale)</code>를 넣는다. 측정기 overload로 지은 레이아웃은 그릴 수 없다 — 줄마다 그림 자료가 없다.</li>
+          <li><strong>문맥의 측정기는 굵기·기울임·<code>face</code>보다 앞선다.</strong> 굵은 텍스트를 test 측정기로 재면 보통 굵기 폭이다. 앱 폰트(<code>typeface</code>)만은 그 폰트로 잰다. 그리는 쪽도 <code>size * scale</code>로 손수 지은 <code>SkFont</code>는 시스템 글자 크기를 놓친다 — <code>make_text_font</code>로 얻는다.</li>
         </ol>
       </section>
 
@@ -2107,29 +2107,29 @@ namespace luil {
         </header>
         <div class="faq-list">
           <details class="faq"><summary>label이 왜 회색인가?</summary><div class="faq-a"><p class="faq-short">기본 <code>color</code>가 <code>dim</code>이라서다. <code>.color = luil::label_color_role::primary</code>를 적는다.</p><p><code>dim</code>은 테마의 <code>secondary_foreground</code>, <code>primary</code>는 <code>primary_foreground</code>, <code>error</code>는 <code>error_accent</code>다. 색 값은 그리기 시점에 테마가 정한다 (<a class="xref" href="theming.html">테마</a>).</p></div></details>
-          <details class="faq"><summary>긴 설명을 두 줄까지만 보이고 나머지는 "…"로 하려면?</summary><div class="faq-a"><p class="faq-short"><code>wrap = true</code>, <code>max_lines = 2</code>다.</p><p>마지막 보이는 줄이 남은 글을 한 줄로 펴서 끝을 줄인다. 칸 높이는 <code>2 × height_for</code>나 <code>preferred_size</code>로 준다 — 상자를 자르지 않으니 칸이 낮으면 아래 줄이 이웃을 덮는다 (<a class="xref" href="#build-label">라벨</a>).</p></div></details>
-          <details class="faq"><summary>칸 높이를 배치 전에 알아야 한다 (스크롤 내용 높이 합산).</summary><div class="faq-a"><p class="faq-short"><code>label_element::measure_wrap(config, context, width).height</code>다. 그리기와 같은 규칙이다.</p><p>문맥에는 <code>.scale</code>·<code>.measurer</code>와 함께 <code>.style</code>을 싣는다. 스타일이 없으면 정책 칸이 빈 글을 내장 정책으로 재서 화면과 줄 수가 갈릴 수 있다. 직접 그리는 글은 <code>measure_text_block</code>이 같은 값을 준다.</p></div></details>
-          <details class="faq"><summary>파일 경로가 잘릴 때 파일 이름을 남기려면?</summary><div class="faq-a"><p class="faq-short"><code>.elide = luil::text_elide::start</code>(앞을 줄인다)나 <code>middle</code>(앞뒤를 남긴다)이다.</p><p>한 줄일 때만 듣는다. 여러 줄 글은 늘 마지막 줄의 끝을 줄인다. 자르는 자리는 글자소 경계라 결합 글자가 갈리지 않는다 (<a class="xref" href="text.html#s1">글자소</a>).</p></div></details>
+          <details class="faq"><summary>긴 설명을 두 줄까지만 보이고 나머지는 "…"로 하려면?</summary><div class="faq-a"><p class="faq-short"><code>wrap = true</code>, <code>max_lines = 2</code>다.</p><p>마지막 보이는 줄이 남은 텍스트를 한 줄로 펴서 끝을 줄인다. 칸 높이는 <code>2 × height_for</code>나 <code>preferred_size</code>로 준다 — 상자를 자르지 않으니 칸이 낮으면 아래 줄이 이웃을 덮는다 (<a class="xref" href="#build-label">라벨</a>).</p></div></details>
+          <details class="faq"><summary>칸 높이를 레이아웃 전에 알아야 한다 (스크롤 내용 높이 합산).</summary><div class="faq-a"><p class="faq-short"><code>label_element::measure_wrap(config, context, width).height</code>다. 그리기와 같은 규칙이다.</p><p>문맥에는 <code>.scale</code>·<code>.measurer</code>와 함께 <code>.style</code>을 싣는다. 스타일이 없으면 정책 칸이 빈 텍스트를 내장 정책으로 재서 화면과 줄 수가 갈릴 수 있다. 직접 그리는 텍스트는 <code>measure_text_block</code>이 같은 값을 준다.</p></div></details>
+          <details class="faq"><summary>파일 경로가 잘릴 때 파일 이름을 남기려면?</summary><div class="faq-a"><p class="faq-short"><code>.elide = luil::text_elide::start</code>(앞을 줄인다)나 <code>middle</code>(앞뒤를 남긴다)이다.</p><p>한 줄일 때만 듣는다. 여러 줄 텍스트는 늘 마지막 줄의 끝을 줄인다. 자르는 자리는 글자소 경계라 결합 글자가 갈리지 않는다 (<a class="xref" href="text.html#s1">글자소</a>).</p></div></details>
           <details class="faq"><summary>한국어가 음절 중간에서 갈린다 (또는 어절에서만 갈린다).</summary><div class="faq-a"><p class="faq-short">줄 나눔 정책이다. 칸의 <code>line_break</code>, 비면 앱 스타일의 <code>text.wrapPolicy</code>다.</p><p><code>hangul_words</code>는 어절에서, <code>unicode</code>는 음절 사이에서도 바꾼다. 칸에 적은 값이 스타일보다 앞선다. 규칙 자체는 <a class="xref" href="text.html#s5">텍스트 처리</a>에 있다.</p></div></details>
           <details class="faq"><summary>마크다운 링크를 누르면 무엇이 오나?</summary><div class="faq-a"><p class="faq-short"><code>activate_link(destination)</code>이 돌려준 <code>input_action</code> 하나다.</p><p>보통 <code>make_app_action</code>으로 싼 앱 메시지이고, 앱의 <code>handle</code>이 logic thread에서 받는다. 라이브러리는 주소를 열지 않는다. 콜백이 없으면 링크는 표시만 한다.</p></div></details>
           <details class="faq"><summary>http 링크를 브라우저로 열려면?</summary><div class="faq-a"><p class="faq-short"><code>handle</code>에서 <code>luil::open_url(destination)</code>을 부른다.</p><p>기본으로 http·https·mailto만 열고 <code>file:</code>이나 실행 파일 scheme은 막는다 (<a class="xref" href="services.html">플랫폼 서비스</a>). 앱 안 주소는 <code>app:</code> 같은 scheme으로 갈라 앱 메시지로 바꾼다.</p></div></details>
-          <details class="faq"><summary>마크다운에서 표·체크박스·맨 URL 자동 링크가 안 된다.</summary><div class="faq-a"><p class="faq-short">MD4C 확장 중 취소선만 켰다. <code>&lt;https://…&gt;</code> 꼴만 자동 링크다.</p><p>표·작업 목록·맨 URL·www·이메일 확장과 HTML은 켜지 않았다. HTML 태그는 글로 보이고, 이미지는 대체 글만 읽는다. 외부 자원을 가져오지 않는다.</p></div></details>
+          <details class="faq"><summary>마크다운에서 표·체크박스·맨 URL 자동 링크가 안 된다.</summary><div class="faq-a"><p class="faq-short">MD4C 확장 중 취소선만 켰다. <code>&lt;https://…&gt;</code> 꼴만 자동 링크다.</p><p>표·작업 목록·맨 URL·www·이메일 확장과 HTML은 켜지 않았다. HTML 태그는 텍스트로 보이고, 이미지는 대체 텍스트만 읽는다. 외부 자원을 가져오지 않는다.</p></div></details>
           <details class="faq"><summary><code>block_spacing</code>을 0으로 줬는데 블록 사이가 8만큼 벌어진다.</summary><div class="faq-a"><p class="faq-short">0 이하는 기본값 8로 되돌린다. 간격은 양수여야 한다.</p><p><code>font_size</code>(12)와 <code>line_height</code>(18)도 같다. 실제 줄 높이는 <code>line_height</code>와 글자 크기의 1.5배 중 큰 값이다. 마지막 블록 뒤 간격은 높이에 넣지 않는다.</p></div></details>
-          <details class="faq"><summary>마크다운 코드 블록이 고정폭이 아니다.</summary><div class="faq-a"><p class="faq-short"><code>ui_frame</code>의 <code>fonts</code>에 <code>code_family</code>를 준다.</p><p>비어 있으면 코드 글꼴은 UI 글꼴이다. 데모는 Windows에서 <code>Cascadia Mono</code>를 준다 (<a class="xref" href="#build-fonts">글꼴 불러오기와 크기</a>). 없는 이름이면 조용히 UI 글꼴이다.</p></div></details>
+          <details class="faq"><summary>마크다운 코드 블록이 고정폭이 아니다.</summary><div class="faq-a"><p class="faq-short"><code>ui_frame</code>의 <code>fonts</code>에 <code>code_family</code>를 준다.</p><p>비어 있으면 코드 폰트는 UI 폰트다. 데모는 Windows에서 <code>Cascadia Mono</code>를 준다 (<a class="xref" href="#build-fonts">폰트 불러오기와 크기</a>). 없는 이름이면 조용히 UI 폰트다.</p></div></details>
           <details class="faq"><summary>툴팁에 굵은 제목·코드·링크를 넣고 싶다.</summary><div class="faq-a"><p class="faq-short"><code>set_tooltip_content(luil::make_markdown_tooltip({ .text = … }, 폭))</code>이다.</p><p>요약 문자열은 <code>set_tooltip</code>에 따로 둔다. 화면에는 markdown이 서고, 문자열은 보조 기술의 이름·도움말로 남는다. 링크는 <code>activate_link</code>를 줄 때만 눌린다 (<a class="xref" href="#build-markdown">마크다운과 툴팁</a>).</p></div></details>
           <details class="faq"><summary>툴팁 지연을 바꾸려면?</summary><div class="faq-a"><p class="faq-short">커스텀·markdown tooltip은 <code>tooltip_config::delay</code>다. 문자열 tooltip은 500 ms 고정이다.</p><p><code>make_markdown_tooltip</code>에는 셋째 인자 <code>appearance</code>로 준다. 음수는 0이다.</p></div></details>
-          <details class="faq"><summary>툴팁이 휴대폰에서, 또는 Tab으로 초점을 옮겼을 때 안 뜬다.</summary><div class="faq-a"><p class="faq-short">tooltip은 마우스·펜 hover로만 뜬다.</p><p>터치는 hover를 남기지 않고, 키보드 초점은 tooltip 대상을 세우지 않는다. 꼭 필요한 정보는 화면의 글로 둔다. 보조 기술에는 <code>set_tooltip</code> 글이 도움말로 간다.</p></div></details>
+          <details class="faq"><summary>툴팁이 휴대폰에서, 또는 Tab으로 포커스를 옮겼을 때 안 뜬다.</summary><div class="faq-a"><p class="faq-short">tooltip은 마우스·펜 hover로만 뜬다.</p><p>터치는 hover를 남기지 않고, 키보드 포커스는 tooltip 대상을 세우지 않는다. 꼭 필요한 정보는 화면의 텍스트로 둔다. 보조 기술에는 <code>set_tooltip</code> 텍스트가 도움말로 간다.</p></div></details>
           <details class="faq"><summary>아이콘은 어떻게 그리나? 어떤 글리프가 있나?</summary><div class="faq-a"><p class="faq-short"><code>glyph_element</code>에 Codicons 코드포인트(예: <code>codicons::icon_chevron_right</code>)를 준다.</p><p>목록은 생성 헤더 <code>luil/generated/codicons.h</code>다. 색을 비우면 <code>primary_foreground</code>다. 뜻이 있는 아이콘은 <code>description</code>을 주어 <code>image</code>로 읽히게 한다.</p></div></details>
-          <details class="faq"><summary>내 아이콘 글꼴(TTF)을 쓰려면?</summary><div class="faq-a"><p class="faq-short"><code>load_typeface_file</code>로 한 번 읽어 <code>glyph_config::typeface</code>에 준다.</p><p>실패하면 <code>nullptr</code>이니 확인한다. 돌려받은 값이 데이터를 소유하므로 element마다 다시 읽지 않고 나눠 쓴다. 그 글꼴에 없는 코드포인트는 그리지 않는다 (<a class="xref" href="#build-icons">글리프·배지·경로 막대</a>).</p></div></details>
-          <details class="faq"><summary>앱에 포함한 글꼴을 UI 기본 글꼴로 하려면?</summary><div class="faq-a"><p class="faq-short">시작할 때 <code>register_font_family</code>로 가족을 등록하고 <code>set_ui_typeface_families</code>로 앞에 둔다.</p><p>OS에 설치하지 않는다. 굵기별 face 여럿이나 가변 글꼴 하나로 된다. 등록한 이름은 설치된 같은 이름보다 앞선다. 이미 잰 폭은 다음 배치부터 바뀐다.</p></div></details>
-          <details class="faq"><summary>사용자가 OS에서 글자를 키우면 따라가나?</summary><div class="faq-a"><p class="faq-short">Windows·Android·iOS는 따른다. macOS는 읽지 않는다.</p><p>바뀌면 metrics 메시지가 다시 오고 앱이 다시 배치한다. label·단추·직접 그린 글은 커지고, markdown·배지 높이·경로 막대 높이·문자열 tooltip 상자는 그대로다. 앱의 고정 높이 행은 <code>text_line_height</code>로 짓는다 (<a class="xref" href="#concepts">논리 크기와 시스템 글자 크기</a>).</p></div></details>
+          <details class="faq"><summary>내 아이콘 폰트(TTF)을 쓰려면?</summary><div class="faq-a"><p class="faq-short"><code>load_typeface_file</code>로 한 번 읽어 <code>glyph_config::typeface</code>에 준다.</p><p>실패하면 <code>nullptr</code>이니 확인한다. 돌려받은 값이 데이터를 소유하므로 element마다 다시 읽지 않고 나눠 쓴다. 그 폰트에 없는 코드포인트는 그리지 않는다 (<a class="xref" href="#build-icons">글리프·배지·브레드크럼</a>).</p></div></details>
+          <details class="faq"><summary>앱에 포함한 폰트를 UI 기본 폰트로 하려면?</summary><div class="faq-a"><p class="faq-short">시작할 때 <code>register_font_family</code>로 가족을 등록하고 <code>set_ui_typeface_families</code>로 앞에 둔다.</p><p>OS에 설치하지 않는다. 굵기별 face 여럿이나 가변 폰트 하나로 된다. 등록한 이름은 설치된 같은 이름보다 앞선다. 이미 잰 폭은 다음 레이아웃부터 바뀐다.</p></div></details>
+          <details class="faq"><summary>사용자가 OS에서 글자를 키우면 따라가나?</summary><div class="faq-a"><p class="faq-short">Windows·Android·iOS는 따른다. macOS는 읽지 않는다.</p><p>바뀌면 metrics 메시지가 다시 오고 앱이 레이아웃을 다시 계산한다. label·버튼·직접 그린 텍스트는 커지고, markdown·배지 높이·브레드크럼 높이·문자열 tooltip 상자는 그대로다. 앱의 고정 높이 행은 <code>text_line_height</code>로 짓는다 (<a class="xref" href="#concepts">논리 크기와 시스템 글자 크기</a>).</p></div></details>
           <details class="faq"><summary>Windows에서 텍스트 크기 설정을 무시하고 싶다 (옛 고정 화면).</summary><div class="faq-a"><p class="faq-short"><code>window_config::follow_text_scale = false</code>다.</p><p>그러면 글자는 화면 배율만 따른다. 고정 높이 화면을 <code>text_line_height</code>로 옮길 때까지의 물러섬이다.</p></div></details>
-          <details class="faq"><summary>배지 폭을 글에 맞추려면?</summary><div class="faq-a"><p class="faq-short">맞춤 칸(<code>add_fit</code>)이나 layer에 담는다. <code>preferred_size</code>가 알약 폭을 답한다.</p><p>폭은 담는 쪽이 준다. 준 폭이 좁으면 글이 잘린다 — 배지가 옆 UI를 침범하지 않는다. 높이는 <code>height_for</code>(<code>font_size + 7</code>)다.</p></div></details>
-          <details class="faq"><summary>경고 배지를 글리프 없이 만들 수 있나?</summary><div class="faq-a"><p class="faq-short">없다. <code>warning</code>·<code>error</code>는 늘 글리프를 붙인다.</p><p>고대비는 경고색과 오류색을 같은 전경색으로 접는다. 색만으로는 둘을 가를 수 없어 tone이 글리프까지 정한다. 다만 접근성 이름에는 tone이 없으니 글이나 감싸는 이름에 뜻을 담는다.</p></div></details>
-          <details class="faq"><summary>경로 막대의 "…"를 누르면 어떤 조각이 접혔는지 어떻게 아나? 메뉴는 어디에 띄우나?</summary><div class="faq-a"><p class="faq-short"><code>open_collapsed(keys, context)</code>의 <code>keys</code>가 접힌 조각의 키를 앞에서부터 담는다.</p><p>메뉴의 앵커는 <code>breadcrumb_collapsed_id(owner)</code>, 꺾쇠는 <code>breadcrumb_chevron_id(owner, key)</code>로 찾는다. 문맥의 x·y는 누른 점이다 (<a class="xref" href="menus.html">메뉴</a>).</p></div></details>
-          <details class="faq"><summary>사진 위에 글을 얹어 읽히게 하려면?</summary><div class="faq-a"><p class="faq-short">직접 그리는 element에서 <code>draw_text_block</code>에 <code>halo_color</code>·<code>halo_width</code>를 준다.</p><p>모든 줄의 테두리를 먼저 칠하고 글자를 얹는다. 돌려받은 사각형(물리 픽셀)으로 글 뒤 바탕을 깔 수도 있다 (<a class="xref" href="#build-draw">직접 그리는 글</a>).</p></div></details>
-          <details class="faq"><summary>caret·선택 사각형을 직접 계산하려면?</summary><div class="faq-a"><p class="faq-short"><code>make_text_layout</code>으로 짓고 <code>caret_rect</code>·<code>hit_test</code>·<code>selection_rects</code>를 쓴다.</p><p>offset은 UTF-8 byte다. 크기와 폭은 물리 픽셀이다. 편집 칸이 필요하면 직접 짓지 말고 <a class="xref" href="text-input.html">글 입력</a>의 칸을 쓴다.</p></div></details>
-          <details class="faq"><summary>바뀌는 상태 글을 스크린 리더가 저절로 읽게 하려면?</summary><div class="faq-a"><p class="faq-short"><code>label->set_live_region(luil::access_live::polite)</code>다.</p><p>급한 알림은 <code>assertive</code>다. 그 요소나 안쪽 글이 바뀌면 platform이 읽게 알린다 (<a class="xref" href="accessibility.html">접근성</a>).</p></div></details>
+          <details class="faq"><summary>배지 폭을 텍스트에 맞추려면?</summary><div class="faq-a"><p class="faq-short">맞춤 칸(<code>add_fit</code>)이나 layer에 담는다. <code>preferred_size</code>가 알약 폭을 답한다.</p><p>폭은 담는 쪽이 준다. 준 폭이 좁으면 텍스트가 잘린다 — 배지가 옆 UI를 침범하지 않는다. 높이는 <code>height_for</code>(<code>font_size + 7</code>)다.</p></div></details>
+          <details class="faq"><summary>경고 배지를 글리프 없이 만들 수 있나?</summary><div class="faq-a"><p class="faq-short">없다. <code>warning</code>·<code>error</code>는 늘 글리프를 붙인다.</p><p>고대비는 경고색과 오류색을 같은 전경색으로 접는다. 색만으로는 둘을 가를 수 없어 tone이 글리프까지 정한다. 다만 접근성 이름에는 tone이 없으니 텍스트나 감싸는 이름에 뜻을 담는다.</p></div></details>
+          <details class="faq"><summary>브레드크럼의 "…"를 누르면 어떤 조각이 접혔는지 어떻게 아나? 메뉴는 어디에 띄우나?</summary><div class="faq-a"><p class="faq-short"><code>open_collapsed(keys, context)</code>의 <code>keys</code>가 접힌 조각의 키를 앞에서부터 담는다.</p><p>메뉴의 앵커는 <code>breadcrumb_collapsed_id(owner)</code>, 꺾쇠는 <code>breadcrumb_chevron_id(owner, key)</code>로 찾는다. 문맥의 x·y는 누른 점이다 (<a class="xref" href="menus.html">메뉴</a>).</p></div></details>
+          <details class="faq"><summary>사진 위에 텍스트를 얹어 읽히게 하려면?</summary><div class="faq-a"><p class="faq-short">직접 그리는 element에서 <code>draw_text_block</code>에 <code>halo_color</code>·<code>halo_width</code>를 준다.</p><p>모든 줄의 테두리를 먼저 칠하고 글자를 얹는다. 돌려받은 사각형(물리 픽셀)으로 텍스트 뒤 바탕을 깔 수도 있다 (<a class="xref" href="#build-draw">직접 그리는 텍스트</a>).</p></div></details>
+          <details class="faq"><summary>caret·선택 사각형을 직접 계산하려면?</summary><div class="faq-a"><p class="faq-short"><code>make_text_layout</code>으로 짓고 <code>caret_rect</code>·<code>hit_test</code>·<code>selection_rects</code>를 쓴다.</p><p>offset은 UTF-8 byte다. 크기와 폭은 물리 픽셀이다. 편집 칸이 필요하면 직접 짓지 말고 <a class="xref" href="text-input.html">텍스트 입력</a>의 칸을 쓴다.</p></div></details>
+          <details class="faq"><summary>바뀌는 상태 텍스트를 스크린 리더가 저절로 읽게 하려면?</summary><div class="faq-a"><p class="faq-short"><code>label->set_live_region(luil::access_live::polite)</code>다.</p><p>급한 알림은 <code>assertive</code>다. 그 요소나 안쪽 텍스트가 바뀌면 platform이 읽게 알린다 (<a class="xref" href="accessibility.html">접근성</a>).</p></div></details>
         </div>
       </section>
 

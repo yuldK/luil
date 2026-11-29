@@ -69,7 +69,7 @@
         <div class="prose">
           <p>저장소의 README는 luil을 이렇게 소개한다.</p>
           <blockquote class="quote">luil은 Windows용 C++20 애플리케이션 프레임워크다. Skia로 UI를 그리고, 불변 element tree와 메시지 전달로 앱 상태·입력·렌더링을 연결한다. CPU·Direct3D 렌더링, 여러 창과 팝업, 텍스트 입력, 접근성, 이미지, 비동기 HTTP와 WebView2 웹 콘텐츠를 제공한다.<cite>README.md</cite></blockquote>
-          <p>처음에는 Windows용으로 시작했고, 지금은 같은 앱 코드가 <strong>Windows·Android·macOS·iOS</strong> 네 플랫폼에서 돈다. 버튼·목록·표·텍스트 칸 같은 컨트롤을 OS에서 빌려 쓰지 않고, 모두 <span class="term" data-term="Skia" data-tip="Google이 만든 2D 그래픽 라이브러리. Chrome·Android·Flutter가 화면을 그릴 때 쓴다. CPU(raster)와 GPU(Ganesh) 경로를 모두 가진다.">Skia</span>로 직접 그린다. 그래서 플랫폼마다 다른 것은 창을 여는 일, 입력을 받는 일, 그린 픽셀을 화면에 내는 일, 그리고 OS 기능(클립보드·알림·접근성)을 잇는 일로 좁혀진다.</p>
+          <p>처음에는 Windows용으로 시작했고, 지금은 같은 앱 코드가 <strong>Windows·Android·macOS·iOS</strong> 네 플랫폼에서 돈다. 버튼·리스트·테이블·텍스트 칸 같은 컨트롤을 OS에서 빌려 쓰지 않고, 모두 <span class="term" data-term="Skia" data-tip="Google이 만든 2D 그래픽 라이브러리. Chrome·Android·Flutter가 화면을 그릴 때 쓴다. CPU(raster)와 GPU(Ganesh) 경로를 모두 가진다.">Skia</span>로 직접 그린다. 그래서 플랫폼마다 다른 것은 창을 여는 일, 입력을 받는 일, 그린 픽셀을 화면에 내는 일, 그리고 OS 기능(클립보드·알림·접근성)을 잇는 일로 좁혀진다.</p>
         </div>
         <div class="figures" role="list" aria-label="저장소 규모">
           <div role="listitem"><span class="v">120,844</span><span class="k">구현 소스 줄 수 (src/)</span></div>
@@ -132,18 +132,18 @@
             <span class="tag accent"><i class="ci" aria-hidden="true">&#xEB2A;</i>결정 1</span>
             <h3>모든 것을 Skia로 직접 그린다</h3>
             <p><b>얻는 것</b> — 네 플랫폼에서 같은 모양, custom caption·배경 효과 같은 자유, OS 위젯 툴킷에 기대지 않는 코드.</p>
-            <p><b>치르는 것</b> — OS 컨트롤이 공짜로 주던 것을 직접 이어야 한다. 접근성(UIA·VoiceOver), 텍스트 입력과 IME, 클립보드가 그렇다. luil은 이것들을 플랫폼마다 다리로 잇는다(<a class="xref" href="input.html">입력과 초점</a> · <a class="xref" href="text.html">텍스트 처리</a> · <a class="xref" href="platforms.html">플랫폼과 host</a>).</p>
+            <p><b>치르는 것</b> — OS 컨트롤이 공짜로 주던 것을 직접 이어야 한다. 접근성(UIA·VoiceOver), 텍스트 입력과 IME, 클립보드가 그렇다. luil은 이것들을 플랫폼마다 다리로 잇는다(<a class="xref" href="input.html">입력과 포커스</a> · <a class="xref" href="text.html">텍스트 처리</a> · <a class="xref" href="platforms.html">플랫폼과 host</a>).</p>
           </div>
           <div class="panel">
             <span class="tag accent"><i class="ci" aria-hidden="true">&#xEB86;</i>결정 2</span>
             <h3>화면은 frame마다 새로 짓는 불변 tree다</h3>
             <p><b>얻는 것</b> — 게시한 tree를 아무도 고치지 않으므로 세 스레드가 잠금 없이 함께 읽는다. 부분 갱신 경로가 없어 화면 구조와 앱 상태가 섞이지 않는다.</p>
-            <p><b>치르는 것</b> — 매 frame 다시 짓는 비용. 그래서 긴 목록은 보이는 행만 tree에 넣고(가상화, <a class="xref" href="layout.html">배치</a>), element는 주소가 아닌 값인 id로 frame을 넘어 이어진다(<a class="xref" href="ui-tree.html">불변 UI tree</a>).</p>
+            <p><b>치르는 것</b> — 매 frame 다시 짓는 비용. 그래서 긴 리스트는 보이는 행만 tree에 넣고(가상화, <a class="xref" href="layout.html">레이아웃</a>), element는 주소가 아닌 값인 id로 frame을 넘어 이어진다(<a class="xref" href="ui-tree.html">불변 UI tree</a>).</p>
           </div>
           <div class="panel">
             <span class="tag accent"><i class="ci" aria-hidden="true">&#xEB09;</i>결정 3</span>
             <h3>앱 상태는 logic thread 하나가 쥔다</h3>
-            <p><b>얻는 것</b> — 앱 상태에 경쟁 조건이 없다. 앱 코드가 오래 걸려도 창과 입력은 멎지 않는다. 메시지만 넣으면 창 없이도 테스트할 수 있다(<a class="xref" href="testing.html">시험과 빌드</a>).</p>
+            <p><b>얻는 것</b> — 앱 상태에 경쟁 조건이 없다. 앱 코드가 오래 걸려도 창과 입력은 멎지 않는다. 메시지만 넣으면 창 없이도 테스트할 수 있다(<a class="xref" href="testing.html">테스트와 빌드</a>).</p>
             <p><b>치르는 것</b> — 모든 동작이 메시지를 거친다. 상태에서 나오는 화면 변화는 다음 frame에 보인다(<a class="xref" href="threads.html">스레드 모델</a> · <a class="xref" href="messaging.html">스레드 경계 메시징</a>).</p>
           </div>
         </div>
@@ -168,7 +168,7 @@
           </table>
         </div>
         <div class="prose">
-          <p>luil은 Elm·React 계열의 <strong>단방향 데이터 흐름</strong>을 따르지만 두 곳에서 갈린다. 첫째, 새 tree를 이전 tree와 비교(diff)하지 않는다. 게시본을 통째로 바꾸고, 표면 전체를 다시 그린다. 둘째, hover·눌림·초점 같은 <strong>상호작용 상태는 앱 상태가 아니다.</strong> input thread가 따로 쥐고 값(<code>interaction_snapshot</code>)으로 게시하며, element는 그 안의 id를 자기 id와 비교할 뿐이다. 그래서 <a class="xref" href="#s2">클릭 한 번이 지나가는 길</a> 실험에서 눌린 모양은 logic을 거치지 않고 먼저 보였다.</p>
+          <p>luil은 Elm·React 계열의 <strong>단방향 데이터 흐름</strong>을 따르지만 두 곳에서 갈린다. 첫째, 새 tree를 이전 tree와 비교(diff)하지 않는다. 게시본을 통째로 바꾸고, 표면 전체를 다시 그린다. 둘째, hover·눌림·포커스 같은 <strong>상호작용 상태는 앱 상태가 아니다.</strong> input thread가 따로 쥐고 값(<code>interaction_snapshot</code>)으로 게시하며, element는 그 안의 id를 자기 id와 비교할 뿐이다. 그래서 <a class="xref" href="#s2">클릭 한 번이 지나가는 길</a> 실험에서 눌린 모양은 logic을 거치지 않고 먼저 보였다.</p>
         </div>
       </section>
 
@@ -183,7 +183,7 @@
             <tbody>
               <tr><td><code>luil::logic_driver</code></td><td><span class="thread-chip lg">logic</span></td><td>앱 상태를 소유한다. 메시지를 처리하고(<code>handle</code>), 불변 tree를 담은 frame을 만든다(<code>make_frame</code>). 시간 갱신과 종료 처리도 여기다.</td></tr>
               <tr><td><code>luil::interaction_policy</code></td><td><span class="thread-chip in">input</span></td><td>앱 element 종류와 텍스트 대상을 잇고, 휠·키·편집 요청을 해석한다. 텍스트 입력이 없는 hello는 꽂지 않는다(<code>nullptr</code>).</td></tr>
-              <tr><td><code>luil::win32::window_delegate</code></td><td><span class="thread-chip ui">UI</span></td><td>창 크기·DPI 변화, 파일 드롭 같은 UI thread의 사건을 앱 메시지로 바꾼다.</td></tr>
+              <tr><td><code>luil::win32::window_delegate</code></td><td><span class="thread-chip ui">UI</span></td><td>창 크기·DPI 변화, 파일 드롭 같은 UI thread의 이벤트를 앱 메시지로 바꾼다.</td></tr>
             </tbody>
           </table>
         </div>
@@ -192,7 +192,7 @@
             <svg viewBox="0 0 860 210" role="img" aria-label="세 조각이 만든 메시지는 모두 logic thread의 app inbox로 모이고, logic이 게시한 frame을 UI와 input이 읽는다">
               <defs><marker id="a15" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="d-arrowhead"/></marker></defs>
               <rect x="10" y="20" width="230" height="56" rx="4" class="d-box"/>
-              <circle cx="30" cy="48" r="5" class="d-dot ui"/><text x="44" y="44" class="d-text b">window_delegate</text><text x="44" y="62" class="d-text sm dim">창 사건 → 메시지</text>
+              <circle cx="30" cy="48" r="5" class="d-dot ui"/><text x="44" y="44" class="d-text b">window_delegate</text><text x="44" y="62" class="d-text sm dim">창 이벤트 → 메시지</text>
               <rect x="10" y="134" width="230" height="56" rx="4" class="d-box"/>
               <circle cx="30" cy="162" r="5" class="d-dot in"/><text x="44" y="158" class="d-text b">interaction_policy · element 액션</text><text x="44" y="176" class="d-text sm dim">입력 → 메시지</text>
               <rect x="330" y="77" width="170" height="56" rx="4" class="d-box accent"/>
@@ -259,7 +259,7 @@ int WINAPI wWinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPWSTR, _In_ int)
 </script></div>
           <ol class="walk-steps-src">
             <li data-lines="28-29" data-title="DPI 인지를 먼저 켠다">모니터마다 배율이 다를 수 있다(100%·150%·200%). 창을 만들기 전에 <em>모니터별 DPI 인지</em>를 켜야 OS가 그림을 늘려 흐리게 만들지 않고, luil이 물리 픽셀로 또렷하게 그린다. 이 배율이 뒤에서 <code>scale</code>로 내려온다.</li>
-            <li data-lines="30-32" data-title="COM 단일 스레드 아파트">Windows의 텍스트 서비스(TSF, IME 조합 입력)와 파일 대화 상자는 COM STA를 요구한다. <code>com_sta_scope</code>는 RAII로 이 함수가 끝날 때 정리된다.</li>
+            <li data-lines="30-32" data-title="COM 단일 스레드 아파트">Windows의 텍스트 서비스(TSF, IME 조합 입력)와 파일 다이얼로그는 COM STA를 요구한다. <code>com_sta_scope</code>는 RAII로 이 함수가 끝날 때 정리된다.</li>
             <li data-lines="34-42" data-title="창의 겉모습 — 논리 픽셀">luil 창은 OS 제목 표시줄 대신 직접 그리는 custom caption을 쓴다. 여기 적는 길이(800×500)는 96 DPI 기준의 <em>논리 픽셀</em>이다. 150% 모니터라면 실제로는 1200×750 물리 픽셀이 된다.</li>
             <li data-lines="51-57" data-title="세 조각을 꽂는다">앱 쪽 절반인 <code>hello_driver</code>(logic)와 <code>hello_delegate</code>(UI)를 환경에 넣는다. 텍스트 입력·휠·단축키가 없으니 <code>interaction_policy</code>는 비워 둔다. 라이브러리는 이 객체들의 수명을 빌려 쓸 뿐 소유하지 않는다.</li>
             <li data-lines="59-60" data-title="이 스레드가 UI thread가 된다"><code>run_application_window</code>는 창을 만들고 logic·input 스레드를 세운 뒤, 호출한 이 스레드에서 메시지 루프를 돈다. 창이 닫히고 종료 절차가 끝나면 돌아오며, 반환값이 프로세스 종료 코드다.</li>
@@ -364,11 +364,11 @@ int WINAPI wWinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPWSTR, _In_ int)
           <ol class="walk-steps-src">
             <li data-lines="29-49" data-title="상태를 바꾸는 유일한 자리">메시지는 앱이 정의한 평범한 구조체(<code>close_intent</code>, <code>metrics_intent</code>, <code>increment_intent</code>)다. 라이브러리는 이 타입을 모른 채 불투명 상자 <code>app_message</code>에 담아 나르고, 앱은 <code>get&lt;T&gt;()</code>로 꺼낸다. 타입이 다르면 <code>nullptr</code>라 순서대로 물으면 된다(<a class="xref" href="messaging.html">스레드 경계 메시징</a>).</li>
             <li data-lines="33-38" data-title="종료 신호도 메시지다">창을 닫으면 라이브러리가 <code>make_close_message()</code>가 준 메시지를 inbox에 넣는다. 앱은 여기서 종료 저장을 제출하고, <code>closed_</code>를 세워 "처리했다"고 답한다. 이 값은 UI thread도 읽으므로 <code>std::atomic</code>이다(<a class="xref" href="threads.html">스레드 모델</a>).</li>
-            <li data-lines="53-57" data-title="논리 픽셀과 물리 픽셀">delegate가 보내 온 창 크기·배율을 쓴다. 설정 길이(24px 여백, 14px 글자)는 논리 픽셀이고, <code>arrange</code>에 넘기는 slot은 물리 픽셀이다. <code>scale</code>이 둘을 잇는다(<a class="xref" href="layout.html">배치</a>).</li>
-            <li data-lines="59-81" data-title="tree를 위에서부터 짓는다">root를 창 전체에 배치하고, 그 위에 caption(데스크톱) 또는 앱 바(모바일)를 얹는다. 어느 쪽인지는 <code>current_ui_platform()</code>이 알려 주므로 같은 코드가 네 플랫폼에서 돈다.</li>
-            <li data-lines="83-95" data-title="stack에 라벨을 쌓는다">세로 <code>stack_element</code>가 자식의 자리를 나눠 준다. 라벨의 글은 <code>clicks_</code>에서 나온다. 상태가 바뀌면 이 함수가 다시 불려 새 글을 가진 새 라벨이 생긴다.</li>
+            <li data-lines="53-57" data-title="논리 픽셀과 물리 픽셀">delegate가 보내 온 창 크기·배율을 쓴다. 설정 길이(24px 여백, 14px 글자)는 논리 픽셀이고, <code>arrange</code>에 넘기는 slot은 물리 픽셀이다. <code>scale</code>이 둘을 잇는다(<a class="xref" href="layout.html">레이아웃</a>).</li>
+            <li data-lines="59-81" data-title="tree를 위에서부터 짓는다">root가 창 전체를 차지하게 하고, 그 위에 caption(데스크톱) 또는 앱 바(모바일)를 얹는다. 어느 쪽인지는 <code>current_ui_platform()</code>이 알려 주므로 같은 코드가 네 플랫폼에서 돈다.</li>
+            <li data-lines="83-95" data-title="stack에 라벨을 쌓는다">세로 <code>stack_element</code>가 자식의 자리를 나눠 준다. 라벨의 텍스트는 <code>clicks_</code>에서 나온다. 상태가 바뀌면 이 함수가 다시 불려 새 텍스트를 가진 새 라벨이 생긴다.</li>
             <li data-lines="97-103" data-title="액션은 메시지를 돌려줄 뿐">버튼의 왼쪽 클릭에 <code>make_message_action(increment_intent {})</code>를 단다. 클릭되면 input thread에서 이 액션이 실행되어 메시지 하나를 돌려준다. 앱 상태를 건드리는 캡처가 없으니, 여러 스레드가 이 tree를 동시에 읽어도 안전하다.</li>
-            <li data-lines="105-113" data-title="frame으로 묶어 내보낸다">내용을 caption 아래 자리에 배치하고, root를 <code>ui_tree</code>로 감싸 <code>shared_ptr&lt;const …&gt;</code>로 게시한다. <code>const</code>가 곧 계약이다. 게시한 뒤에는 아무도 고치지 않는다.</li>
+            <li data-lines="105-113" data-title="frame으로 묶어 내보낸다">내용을 caption 아래 자리에 두고, root를 <code>ui_tree</code>로 감싸 <code>shared_ptr&lt;const …&gt;</code>로 게시한다. <code>const</code>가 곧 계약이다. 게시한 뒤에는 아무도 고치지 않는다.</li>
           </ol>
         </div>
       </section>
@@ -562,7 +562,7 @@ target_link_libraries(my_app PRIVATE luil::luil)
 find_package(luil 0.1 REQUIRED)
 target_link_libraries(my_app PRIVATE luil::luil)
 </script></div>
-        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">실행 파일에 필요한 것</span>앱과 Skia의 CRT 설정이 같아야 하고, 실행 파일에는 Codicons 글꼴과 제3자 고지를 담은 리소스 스크립트가 들어가야 한다. <code>luil_generate_third_party_notices</code>와 <code>luil_configure_resource_script</code>로 만든다(<a class="xref" href="testing.html">시험과 빌드</a>).</div></div>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">실행 파일에 필요한 것</span>앱과 Skia의 CRT 설정이 같아야 하고, 실행 파일에는 Codicons 폰트와 제3자 고지를 담은 리소스 스크립트가 들어가야 한다. <code>luil_generate_third_party_notices</code>와 <code>luil_configure_resource_script</code>로 만든다(<a class="xref" href="testing.html">테스트와 빌드</a>).</div></div>
       </section>
 
       <section class="sec" id="s11">
@@ -573,7 +573,7 @@ target_link_libraries(my_app PRIVATE luil::luil)
           <li>luil은 Skia로 모든 것을 직접 그리는 C++20 애플리케이션 프레임워크다. 같은 앱 코드가 Windows·Android·macOS·iOS에서 돈다.</li>
           <li>세 결정 — 직접 그리기, frame마다 새로 짓는 불변 tree, logic thread 하나가 쥐는 상태 — 이 구조를 정한다.</li>
           <li>데이터는 한 방향으로 흐른다. 입력은 메시지가 되어 logic에 닿고, logic은 불변 frame을 게시하며, UI가 그것을 그린다.</li>
-          <li>hover·눌림·초점은 앱 상태가 아니다. input thread가 snapshot으로 따로 게시하므로 logic을 기다리지 않고 보인다.</li>
+          <li>hover·눌림·포커스는 앱 상태가 아니다. input thread가 snapshot으로 따로 게시하므로 logic을 기다리지 않고 보인다.</li>
           <li>앱은 세 조각을 꽂는다. logic_driver(logic), interaction_policy(input), window_delegate(UI).</li>
           <li>구현의 절반은 플랫폼을 모르는 core, 나머지 절반은 OS를 잇는 네 host다.</li>
         </ol>
@@ -584,17 +584,17 @@ target_link_libraries(my_app PRIVATE luil::luil)
           <h2>자주 묻는 질문</h2>
         </header>
         <div class="faq-list">
-          <details class="faq"><summary>luil로 앱을 만들려면 무엇을 구현하나?</summary><div class="faq-a"><p class="faq-short"><a class="xref" href="api.html#logic-driver"><code>logic_driver</code></a> 하나는 꼭 구현한다. 순수 가상 함수는 <code>handle</code>·<code>make_frame</code>·<code>make_close_message</code>·<code>shutdown_completed</code> 넷이다.</p><p>입력 정책(<code>interaction_policy</code>)과 창 사건을 메시지로 바꾸는 delegate는 필요할 때 더한다. 다만 delegate가 없으면 창 크기 메시지도 오지 않는다. 진입점은 이것들을 환경(<code>window_environment</code> 등)에 꽂고 플랫폼의 실행 함수(Windows는 <code>run_application_window</code>)를 부르는 몇 줄이다 (<a class="xref" href="#s5">앱과 라이브러리의 경계</a>, <a class="xref" href="start.html#first-app">첫 앱 ① 파일과 꽂는 자리</a>).</p></div></details>
-          <details class="faq"><summary><code>interaction_policy</code>를 꼭 꽂아야 하나? 없으면 무엇이 빠지나?</summary><div class="faq-a"><p class="faq-short">꽂지 않아도 된다(<code>nullptr</code>). 빠지는 것은 정책의 훅이 하던 일이다. 텍스트 칸의 입력·편집, 컨텍스트 메뉴의 키보드 탐색, 앱이 받는 키(<code>on_key</code>), 키보드로 옮긴 초점을 흘리는 창 안으로 들이기(<code>on_focus_moved</code>)가 대표적이다.</p><p>Tab 이동, 초점 둔 컨트롤의 Space·Enter, 기본 버튼, modal의 Esc처럼 라이브러리가 직접 하는 키 처리는 정책 없이 돈다. 휠도 정책이 없으면 공통 라우팅(<code>route_wheel</code>)으로 포인터 아래의 흘리는 창에 간다. 거꾸로 정책을 두면 휠은 <code>on_wheel</code>로만 가고, 기본 구현은 아무것도 하지 않는다. <code>interaction_controller</code>의 헤더 주석은 정책이 없으면 휠 라우팅도 꺼진다고 적었지만 코드는 이와 같다 (코드에서 확인한 동작) (<a class="xref" href="input.html#s5">키 라우팅</a>, <a class="xref" href="scrolling.html#build-policy">정책에서 휠과 되살리기 잇기</a>).</p></div></details>
-          <details class="faq"><summary>luil의 버튼·목록은 OS 컨트롤인가?</summary><div class="faq-a"><p class="faq-short">아니다. 모든 컨트롤을 Skia로 직접 그린다. 그래서 네 플랫폼에서 모양이 같다.</p><p>OS 컨트롤이 공짜로 주던 것, 곧 보조 기술(UIA·VoiceOver), IME 조합 입력, 클립보드는 플랫폼마다 다리로 잇는다. 플랫폼마다 다른 일은 창을 열고, 입력을 받고, 그린 픽셀을 화면에 내고, OS 기능을 잇는 것으로 좁혀진다 (<a class="xref" href="#s1">luil은 무엇인가</a>, <a class="xref" href="#s3">세 가지 큰 결정</a>).</p></div></details>
+          <details class="faq"><summary>luil로 앱을 만들려면 무엇을 구현하나?</summary><div class="faq-a"><p class="faq-short"><a class="xref" href="api.html#logic-driver"><code>logic_driver</code></a> 하나는 꼭 구현한다. 순수 가상 함수는 <code>handle</code>·<code>make_frame</code>·<code>make_close_message</code>·<code>shutdown_completed</code> 넷이다.</p><p>입력 정책(<code>interaction_policy</code>)과 창 이벤트를 메시지로 바꾸는 delegate는 필요할 때 더한다. 다만 delegate가 없으면 창 크기 메시지도 오지 않는다. 진입점은 이것들을 환경(<code>window_environment</code> 등)에 꽂고 플랫폼의 실행 함수(Windows는 <code>run_application_window</code>)를 부르는 몇 줄이다 (<a class="xref" href="#s5">앱과 라이브러리의 경계</a>, <a class="xref" href="start.html#first-app">첫 앱 ① 파일과 꽂는 자리</a>).</p></div></details>
+          <details class="faq"><summary><code>interaction_policy</code>를 꼭 꽂아야 하나? 없으면 무엇이 빠지나?</summary><div class="faq-a"><p class="faq-short">꽂지 않아도 된다(<code>nullptr</code>). 빠지는 것은 정책의 훅이 하던 일이다. 텍스트 칸의 입력·편집, 컨텍스트 메뉴의 키보드 탐색, 앱이 받는 키(<code>on_key</code>), 키보드로 옮긴 포커스를 흘리는 창 안으로 들이기(<code>on_focus_moved</code>)가 대표적이다.</p><p>Tab 이동, 포커스 둔 컨트롤의 Space·Enter, 기본 버튼, modal의 Esc처럼 라이브러리가 직접 하는 키 처리는 정책 없이 돈다. 휠도 정책이 없으면 공통 라우팅(<code>route_wheel</code>)으로 포인터 아래의 흘리는 창에 간다. 거꾸로 정책을 두면 휠은 <code>on_wheel</code>로만 가고, 기본 구현은 아무것도 하지 않는다. <code>interaction_controller</code>의 헤더 주석은 정책이 없으면 휠 라우팅도 꺼진다고 적었지만 코드는 이와 같다 (코드에서 확인한 동작) (<a class="xref" href="input.html#s5">키 라우팅</a>, <a class="xref" href="scrolling.html#build-policy">정책에서 휠과 되살리기 잇기</a>).</p></div></details>
+          <details class="faq"><summary>luil의 버튼·리스트는 OS 컨트롤인가?</summary><div class="faq-a"><p class="faq-short">아니다. 모든 컨트롤을 Skia로 직접 그린다. 그래서 네 플랫폼에서 모양이 같다.</p><p>OS 컨트롤이 공짜로 주던 것, 곧 보조 기술(UIA·VoiceOver), IME 조합 입력, 클립보드는 플랫폼마다 다리로 잇는다. 플랫폼마다 다른 일은 창을 열고, 입력을 받고, 그린 픽셀을 화면에 내고, OS 기능을 잇는 것으로 좁혀진다 (<a class="xref" href="#s1">luil은 무엇인가</a>, <a class="xref" href="#s3">세 가지 큰 결정</a>).</p></div></details>
           <details class="faq"><summary>같은 코드로 네 플랫폼을 돌리려면 무엇을 갈라야 하나?</summary><div class="faq-a"><p class="faq-short">진입점 몇 줄뿐이다. hello의 앱 쪽 절반(<code>hello_app</code>)은 네 플랫폼이 같은 파일이다.</p><p>화면 모양이 갈리는 자리는 <a class="xref" href="api.html#current-ui-platform"><code>current_ui_platform()</code></a>으로 묻는다. hello는 <code>window_caption</code>이 참이면 caption을, 아니면 앱 바를 얹는다. frame에 실은 요청(화면 방향·트레이·전역 단축키 등)을 하지 못하는 플랫폼은 받고 무시하고, 무엇을 하는지는 <code>ui_platform::capabilities</code>가 말한다. 렌더러는 네 플랫폼 모두 GPU를 먼저 세우고 실패하면 CPU로 물러선다 (<a class="xref" href="#s8">같은 앱, 네 진입점</a>, <a class="xref" href="platforms.html#s5">플랫폼 매트릭스</a>).</p></div></details>
-          <details class="faq"><summary>앱 상태에는 무엇을 넣고 무엇을 넣지 않나?</summary><div class="faq-a"><p class="faq-short">hover·눌림·초점·tooltip·끌기 표시는 넣지 않는다. input thread가 <code>interaction_snapshot</code>으로 따로 쥐고 게시한다.</p><p>앱 상태에 두는 것은 앱이 정하는 값이다. 입력 중인 글, 고른 행과 펼침, 스크롤 위치, 열린 popup과 보조 창이 그렇다. 라이브러리의 컨트롤은 그런 값을 바꾸고 싶을 때 메시지를 낼 뿐이다 (<a class="xref" href="#s4">익숙한 프레임워크와 견주기</a>, <a class="xref" href="popups.html#concepts">열림은 앱이, 자리와 수명은 규약이</a>).</p></div></details>
+          <details class="faq"><summary>앱 상태에는 무엇을 넣고 무엇을 넣지 않나?</summary><div class="faq-a"><p class="faq-short">hover·눌림·포커스·tooltip·드래그 표시는 넣지 않는다. input thread가 <code>interaction_snapshot</code>으로 따로 쥐고 게시한다.</p><p>앱 상태에 두는 것은 앱이 정하는 값이다. 입력 중인 텍스트, 고른 행과 펼침, 스크롤 위치, 열린 popup과 보조 창이 그렇다. 라이브러리의 컨트롤은 그런 값을 바꾸고 싶을 때 메시지를 낼 뿐이다 (<a class="xref" href="#s4">익숙한 프레임워크와 견주기</a>, <a class="xref" href="popups.html#concepts">열림은 앱이, 자리와 수명은 규약이</a>).</p></div></details>
           <details class="faq"><summary>앱 상태는 어디에 두나?</summary><div class="faq-a"><p class="faq-short"><code>logic_driver</code>를 구현한 객체의 멤버로 둔다. logic thread만 만진다.</p><p>hello의 <code>clicks_</code>와 <code>metrics_</code>가 그것이다. 다른 스레드에서 바꾸고 싶은 것은 메시지로 보낸다. 종료 절차 중 UI thread에서도 불리는 <code>shutdown_completed</code>가 읽는 값만은 <code>std::atomic</code>으로 지킨다 (<a class="xref" href="#s7">hello 읽기 ② 상태와 화면</a>, <a class="xref" href="threads.html#s1">왜 스레드를 셋으로 나누나</a>).</p></div></details>
-          <details class="faq"><summary>메뉴·드롭다운·보조 창은 어떻게 띄우나?</summary><div class="faq-a"><p class="faq-short">앱 상태에 "열렸다"를 적고 <code>make_frame</code>이 frame에 싣는다. 실으면 서고 빼면 사라진다.</p><p>메뉴·드롭다운은 <code>ui_frame::popups</code>, 보조 창은 <code>ui_frame::windows</code>에 싣고, 각각 자기 tree를 갖는다. 닫으라는 계기(popup 밖 누름·Esc, 보조 창의 닫기 단추)는 메시지로 오고, 빼는 것은 앱이다. modal 대화(<code>modal_host_element</code>)는 frame이 아니라 tree 안에 담는 overlay다. tooltip만은 앱 상태 없이 element의 <code>set_tooltip</code>으로 끝난다 (<a class="xref" href="popups.html#concepts">열림은 앱이, 자리와 수명은 규약이</a>, <a class="xref" href="window.html#build-windows">창 하나와 여러 창</a>, <a class="xref" href="dialogs.html#build-modal">직접 짓는 modal</a>).</p></div></details>
+          <details class="faq"><summary>메뉴·드롭다운·보조 창은 어떻게 띄우나?</summary><div class="faq-a"><p class="faq-short">앱 상태에 "열렸다"를 적고 <code>make_frame</code>이 frame에 싣는다. 실으면 서고 빼면 사라진다.</p><p>메뉴·드롭다운은 <code>ui_frame::popups</code>, 보조 창은 <code>ui_frame::windows</code>에 싣고, 각각 자기 tree를 갖는다. 닫으라는 계기(popup 밖 누름·Esc, 보조 창의 닫기 버튼)는 메시지로 오고, 빼는 것은 앱이다. modal 대화(<code>modal_host_element</code>)는 frame이 아니라 tree 안에 담는 overlay다. tooltip만은 앱 상태 없이 element의 <code>set_tooltip</code>으로 끝난다 (<a class="xref" href="popups.html#concepts">열림은 앱이, 자리와 수명은 규약이</a>, <a class="xref" href="window.html#build-windows">창 하나와 여러 창</a>, <a class="xref" href="dialogs.html#build-modal">직접 짓는 modal</a>).</p></div></details>
           <details class="faq"><summary>가만히 있을 때도 계속 다시 그리나?</summary><div class="faq-a"><p class="faq-short">아니다. 새 frame이나 상호작용 상태가 게시될 때, 크기·DPI·테마가 바뀔 때, element가 예고한 시각에만 그린다.</p><p>예고(<code>next_update</code>)가 없으면 timer도 걸지 않는다. logic thread도 메시지와 예고한 tick이 없으면 잠들어, 250ms마다 종료 신호만 확인한다 (<a class="xref" href="rendering.html#s7">언제 다시 그리나</a>, <a class="xref" href="threads.html#s7">시간이 흐르는 두 길</a>).</p></div></details>
-          <details class="faq"><summary>길이는 어떤 단위로 적나? DPI가 바뀌면?</summary><div class="faq-a"><p class="faq-short">설정에 적는 길이는 논리 픽셀(96 DPI 기준)이고, <code>arrange</code>에 넘기는 slot은 물리 픽셀이다. 배율(<code>scale</code>)이 둘을 잇는다.</p><p>150% 모니터라면 800×500 논리 픽셀 창이 1200×750 물리 픽셀이 된다. 크기와 배율은 delegate가 메시지로 보내고, 모니터를 옮겨 배율이 바뀌면 다시 온다. <code>make_frame</code>이 그 값으로 다시 배치한다 (<a class="xref" href="#s6">hello 읽기 ① 조립하는 main</a>, <a class="xref" href="layout.html#s2">두 가지 픽셀</a>).</p></div></details>
+          <details class="faq"><summary>길이는 어떤 단위로 적나? DPI가 바뀌면?</summary><div class="faq-a"><p class="faq-short">설정에 적는 길이는 논리 픽셀(96 DPI 기준)이고, <code>arrange</code>에 넘기는 slot은 물리 픽셀이다. 배율(<code>scale</code>)이 둘을 잇는다.</p><p>150% 모니터라면 800×500 논리 픽셀 창이 1200×750 물리 픽셀이 된다. 크기와 배율은 delegate가 메시지로 보내고, 모니터를 옮겨 배율이 바뀌면 다시 온다. <code>make_frame</code>이 그 값으로 레이아웃을 다시 잡는다 (<a class="xref" href="#s6">hello 읽기 ① 조립하는 main</a>, <a class="xref" href="layout.html#s2">두 가지 픽셀</a>).</p></div></details>
           <details class="faq"><summary>내 CMake 프로젝트에는 무엇을 링크하고 무엇을 include하나?</summary><div class="faq-a"><p class="faq-short">링크하는 타깃은 <code>luil::luil</code> 하나다. <code>luil/luil.h</code> 하나를 include하면 공개 API 전체가 들어온다.</p><p>C++20과 UTF-8 컴파일 요건은 타깃이 전파한다. 빌드 시간을 아끼려면 필요한 헤더만 골라 include해도 되고, 경로는 늘 <code>luil/</code>로 시작한다. umbrella header가 공개 헤더를 빠뜨리지 않았는지는 test(<code>luil_umbrella_header</code>)가 본다 (<a class="xref" href="#s10">빌드하고 실행하기</a>, <a class="xref" href="start.html#consume">내 프로젝트에 붙이는 두 길</a>).</p></div></details>
-          <details class="faq"><summary>라이선스는? 실행 파일에 무엇을 넣어야 하나?</summary><div class="faq-a"><p class="faq-short">luil 자체는 MIT 라이선스다. Codicons와 의존성에는 각 원본의 라이선스가 적용된다.</p><p>Windows 실행 파일에는 Codicons 글꼴과 luil·제3자 고지를 담은 리소스가 들어가야 한다. <code>luil_generate_third_party_notices</code>와 <code>luil_configure_resource_script</code>로 만든다. 다른 플랫폼에서 무엇을 앱이 싣는지는 <a class="xref" href="start.html#assets">자산과 글꼴</a>에 있다 (<a class="xref" href="#s10">빌드하고 실행하기</a>).</p></div></details>
+          <details class="faq"><summary>라이선스는? 실행 파일에 무엇을 넣어야 하나?</summary><div class="faq-a"><p class="faq-short">luil 자체는 MIT 라이선스다. Codicons와 의존성에는 각 원본의 라이선스가 적용된다.</p><p>Windows 실행 파일에는 Codicons 폰트와 luil·제3자 고지를 담은 리소스가 들어가야 한다. <code>luil_generate_third_party_notices</code>와 <code>luil_configure_resource_script</code>로 만든다. 다른 플랫폼에서 무엇을 앱이 싣는지는 <a class="xref" href="start.html#assets">자산과 폰트</a>에 있다 (<a class="xref" href="#s10">빌드하고 실행하기</a>).</p></div></details>
         </div>
       </section>
 
@@ -807,17 +807,17 @@ target_link_libraries(my_app PRIVATE luil::luil)
 
   /* ---------- 1.9 저장소 지도 ---------- */
   const rows = [
-    { dir: "src/ui", lines: 37483, files: 142, kind: "core", role: "element·tree·상호작용·텍스트 배치 — 화면의 거의 전부" },
+    { dir: "src/ui", lines: 37483, files: 142, kind: "core", role: "element·tree·상호작용·텍스트 레이아웃 — 화면의 거의 전부" },
     { dir: "src/win32", lines: 26137, files: 90, kind: "host", role: "Windows host — HWND, Direct3D 12, UI Automation, TSF" },
     { dir: "src/macos", lines: 15326, files: 53, kind: "host", role: "macOS host — AppKit, Metal, VoiceOver" },
     { dir: "src/net", lines: 11082, files: 37, kind: "mixed", role: "HTTP·WebSocket·SMB·DNS — 공통 규칙과 플랫폼별 전송" },
     { dir: "src/android", lines: 8785, files: 43, kind: "host", role: "Android host — GameActivity, Vulkan, JNI" },
     { dir: "src/ios", lines: 7795, files: 13, kind: "host", role: "iOS host — UIKit, Metal" },
-    { dir: "src/host", lines: 7094, files: 57, kind: "core", role: "app_host·렌더러 물러섬·글꼴 — host들이 함께 쓰는 층" },
+    { dir: "src/host", lines: 7094, files: 57, kind: "core", role: "app_host·렌더러 물러섬·폰트 — host들이 함께 쓰는 층" },
     { dir: "src/text", lines: 5269, files: 15, kind: "core", role: "UTF-8·자소 묶음·줄 나눔·텍스트 편집" },
     { dir: "src/theme", lines: 573, files: 3, kind: "core", role: "테마·팔레트·앱 스타일" },
     { dir: "include/luil", lines: 21409, files: 149, kind: "other", role: "공개 헤더 — 주석이 곧 계약서다" },
-    { dir: "tests", lines: 104247, files: 264, kind: "other", role: "Catch2 TEST_CASE 2,863개 — 시험과 빌드" },
+    { dir: "tests", lines: 104247, files: 264, kind: "other", role: "Catch2 TEST_CASE 2,863개 — 테스트와 빌드" },
     { dir: "examples", lines: 28684, files: null, kind: "other", role: "hello·widgets·demo·mobile_demo 등 (C++ 소스만 셈)" },
   ];
   const max = Math.max(...rows.map((r) => r.lines));

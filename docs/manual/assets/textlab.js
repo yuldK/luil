@@ -175,7 +175,7 @@
     if (st.cho && st.jung) return String.fromCodePoint(0xac00 + (CHO.indexOf(st.cho) * 21 + JUNG.indexOf(st.jung)) * 28 + JONG.indexOf(st.jong || ""));
     return (st.cho || "") + (st.jung || "");
   }
-  // 조합 한 걸음: { commit: 확정 글, next: 새 조합 상태 } (상태는 { cho, jung, jong })
+  // 조합 한 걸음: { commit: 확정 텍스트, next: 새 조합 상태 } (상태는 { cho, jung, jong })
   function compose(st, jamo) {
     const s = st ? { ...st } : null;
     if (!isVowel(jamo)) {

@@ -1,13 +1,13 @@
-/* luil 설명서 — 대화 상자와 시트 실습
+/* luil 설명서 — 다이얼로그와 시트 실습
  *
  * 판정은 전부 assets/dialogmodel.js(원본 C++ 줄을 잘라 컴파일한 대조기와 견준 이식)를 부른다.
- *  아래 시트: 앱 상태(열림·detent·drag_offset)를 들고, 손잡이 끌기의 이동을 drag(Δ)로, 놓기를 release_action으로 바꾼다.
+ *  아래 시트: 앱 상태(열림·detent·drag_offset)를 들고, 핸들 드래그의 이동을 drag(Δ)로, 놓기를 release_action으로 바꾼다.
  *   - 이동마다 앱이 메시지를 곧바로 반영해 다시 짓는다고 둔다. 실제로는 놓는 순간 input thread가 가진 tree의
  *     drag_offset으로 정한다 (sheet_host_element::arrange가 설정을 붙잡는다).
  *   - 놓은 속도는 motion_track(놓기 전 100ms의 이동 표본)을 그대로 쓴다. 누른 자리와 뗀 자리는 표본이 아니다.
- *   - 시트 몸 끌기(터치의 넘겨받기)와 시트 안 목록은 옮기지 않았다.
- *  확인 대화 상자: 기본 버튼·첫 초점·Esc의 단추와 쌓기 판정은 옮긴 함수이고, 키 차례(초점 실행 → Tab → 가둠의 Esc →
- *   기본 버튼)는 ui_interaction.cpp를 읽어 옮겼다. 단추 글 폭은 브라우저가 잰 근사다 (luil은 플랫폼 글꼴로 잰다).
+ *   - 시트 몸 드래그(터치의 넘겨받기)와 시트 안 목록은 옮기지 않았다.
+ *  확인 다이얼로그: 기본 버튼·첫 포커스·Esc의 버튼과 쌓기 판정은 옮긴 함수이고, 키 순서(포커스 실행 → Tab → 가둠의 Esc →
+ *   기본 버튼)는 ui_interaction.cpp를 읽어 옮겼다. 버튼 텍스트 폭은 브라우저가 잰 근사다 (luil은 플랫폼 폰트로 잰다).
  * 그림은 luil의 실제 렌더링이 아니라 같은 치수(논리 픽셀)로 그린 재현이다.
  */
 (function () {
@@ -36,7 +36,7 @@
   // ---------------------------------------------------------------- 아래 시트
   const SHEET_H = 480; // 자리 높이 (논리 픽셀)
   const ADAPT_WIDTH = 600; // side_from_width 예 (창 폭 등급 medium의 시작)
-  const FLING_TEST = 1800; // 튕겨 놓기 단추가 주는 속도
+  const FLING_TEST = 1800; // 튕겨 놓기 버튼이 주는 속도
 
   function setupSheet(root) {
     const q = (k) => root.querySelector(`[data-sh="${k}"]`);
@@ -51,7 +51,7 @@
     const stateBox = q("state");
     const log = makeLog(q("log"));
 
-    // 화면 재현은 한 번 짓고 frame마다 자리만 고친다 — 끄는 동안 손잡이 element가 바뀌면 포인터 잡기를 잃는다.
+    // 화면 재현은 한 번 짓고 frame마다 자리만 고친다 — 드래그하는 동안 핸들 element가 바뀌면 포인터 잡기를 잃는다.
     const openBehind = el("button", { type: "button", class: "dl-btn", text: "거르개 열기" });
     const behind = el(
       "div",
@@ -61,7 +61,7 @@
       openBehind
     );
     const scrim = el("div", { class: "sh-scrim" });
-    const handle = el("div", { class: "sh-handle", title: "끌기 손잡이" }, el("i"));
+    const handle = el("div", { class: "sh-handle", title: "드래그 핸들" }, el("i"));
     const body = el(
       "div",
       { class: "sh-body" },
@@ -75,7 +75,7 @@
     let S; // 앱 상태
     let W = 390; // 자리 폭 (논리 픽셀)
     let vs = 1; // 그림을 줄인 비율 (논리 픽셀 → CSS 픽셀)
-    let drag = null; // 끄는 중인 손잡이
+    let drag = null; // 드래그하는 중인 핸들
     let lastRelease = null;
 
     function config() {
@@ -111,7 +111,7 @@
       sheet.hidden = !S.open;
       sheet.className = "sh-sheet " + kind;
       Object.assign(sheet.style, { left: b.x + "px", top: b.y + "px", width: b.width + "px", height: b.height + "px" });
-      handle.hidden = kind !== "bottom"; // 옆 시트·서랍에는 손잡이가 없다
+      handle.hidden = kind !== "bottom"; // 옆 시트·서랍에는 핸들이 없다
       handle.classList.toggle("inert", !c.drag);
       guides.textContent = "";
       if (S.open && kind === "bottom") {
@@ -175,7 +175,7 @@
       const why = fling ? "|속도| ≥ 300이라 그 방향의 다음 자리다" : "느린 놓기라 가장 가까운 자리다";
       if (!act) {
         draw();
-        log(input, [], `settle도 release도 비어 메시지가 없다. 앱의 drag_offset(${lit(S.drag_offset)})이 끈 자리에 남는다`);
+        log(input, [], `settle도 release도 비어 메시지가 없다. 앱의 drag_offset(${lit(S.drag_offset)})이 드래그한 자리에 남는다`);
         return;
       }
       if (act.kind === "dismiss") {
@@ -204,7 +204,7 @@
       }
     }
 
-    // 손잡이 끌기 — 누르는 즉시 끌기다 (start_distance 0). 마우스·펜·터치가 같다.
+    // 핸들 드래그 — 누르는 즉시 드래그다 (start_distance 0). 마우스·펜·터치가 같다.
     handle.addEventListener("pointerdown", (e) => {
       if (e.button !== 0 || drag) return;
       e.preventDefault();
@@ -212,7 +212,7 @@
       const c = config();
       if (D.resolveSheetKind(c, W) !== "bottom") return;
       if (!c.drag) {
-        log("손잡이를 눌렀다", [], "drag가 비어 끌기 대상이 서지 않는다. 손잡이는 그려지지만 누름은 시트 표면이 흡수한다");
+        log("핸들을 눌렀다", [], "drag가 비어 드래그 대상이 서지 않는다. 핸들은 그려지지만 누름은 시트 표면이 흡수한다");
         return;
       }
       try {
@@ -241,7 +241,7 @@
       if (!drag.moves) return;
       draw();
       const text = drag.moves === 1 ? `drag(${lit(drag.first)})` : `drag(${lit(drag.first)}) … drag(${lit(drag.last)})  — ${drag.moves}번, 합 ${n1(drag.sum)}`;
-      if (!drag.entry) drag.entry = log("손잡이를 끈다", [text], "");
+      if (!drag.entry) drag.entry = log("핸들을 드래그한다", [text], "");
       else drag.entry.querySelector(".msg").textContent = text;
       const eff = drag.entry.querySelector(".eff") || drag.entry.appendChild(el("div", { class: "eff" }));
       eff.textContent = `앱이 drag_offset에 더한다 → ${lit(S.drag_offset)} (아래가 양수)`;
@@ -251,7 +251,7 @@
       const track = drag.track;
       drag = null;
       handle.classList.remove("dragging");
-      // 취소로 끝난 끌기는 끝을 모르므로 속도 0이다. 뗀 자리는 표본이 아니다.
+      // 취소로 끝난 드래그는 끝을 모르므로 속도 0이다. 뗀 자리는 표본이 아니다.
       const v = cancelled ? 0 : track.velocityAt(e.timeStamp).y;
       const samples = cancelled ? null : track.samples.filter((s) => e.timeStamp - s.time <= D.MOTION_WINDOW_MS).length;
       release(v, cancelled ? "접촉이 취소됐다" : "놓았다", samples);
@@ -268,7 +268,7 @@
       } else log("scrim을 눌렀다", [], "dismiss가 비어 아무것도 내지 않는다. 누름은 scrim이 흡수한다 (뒤로 새지 않는다)");
     });
     openBehind.addEventListener("click", () => {
-      if (!openSheet("뒤 화면의 '거르개 열기'를 눌렀다")) log("뒤 화면의 '거르개 열기'를 눌렀다", [], "비modal 시트는 뒤를 막지 않는다 — 뒤 화면의 단추가 그대로 눌린다 (이미 열려 있다)");
+      if (!openSheet("뒤 화면의 '거르개 열기'를 눌렀다")) log("뒤 화면의 '거르개 열기'를 눌렀다", [], "비modal 시트는 뒤를 막지 않는다 — 뒤 화면의 버튼이 그대로 눌린다 (이미 열려 있다)");
     });
     screen.addEventListener("keydown", (e) => {
       if (e.key !== "Escape") return;
@@ -306,7 +306,7 @@
       const label = v < 0 ? "↑ 튕겨 놓기" : "↓ 튕겨 놓기";
       const c = config();
       if (!S.open) log(label, [], "시트가 닫혀 있다");
-      else if (D.resolveSheetKind(c, W) !== "bottom" || !c.drag) log(label, [], "끌기 대상이 없어 놓기도 없다 (아래 시트가 아니거나 drag가 비었다)");
+      else if (D.resolveSheetKind(c, W) !== "bottom" || !c.drag) log(label, [], "드래그 대상이 없어 놓기도 없다 (아래 시트가 아니거나 drag가 비었다)");
       else release(v, v < 0 ? "위로 튕겨 놓았다" : "아래로 튕겨 놓았다", null);
     }
     q("fling-up").addEventListener("click", () => flingButton(-FLING_TEST));
@@ -326,11 +326,11 @@
       let note = "";
       if (after !== "bottom" && S.drag_offset !== 0) {
         S.drag_offset = 0;
-        note = " 옆 시트에는 끌기 종료가 없어 앱이 끄던 양을 거둔다 (drag_offset = 0).";
+        note = " 옆 시트에는 드래그 종료가 없어 앱이 드래그하던 양을 거둔다 (drag_offset = 0).";
       }
       fit();
       draw();
-      if (before !== after) log(input, [], `실제로 선 종류가 ${before} → ${after}로 바뀐다. 메시지는 없다 — 같은 앱 상태로 다시 배치될 뿐이다.${note}`);
+      if (before !== after) log(input, [], `실제로 선 종류가 ${before} → ${after}로 바뀐다. 메시지는 없다 — 같은 앱 상태로 레이아웃을 다시 거칠 뿐이다.${note}`);
       return before !== after;
     }
     kindSel.addEventListener("change", () => kindChanged(`kind = sheet_kind::${kindSel.value}`) || log(`kind = sheet_kind::${kindSel.value}`, [], "같은 종류로 선다"));
@@ -342,12 +342,12 @@
     });
     modalCb.addEventListener("change", () => {
       draw();
-      log(`modal = ${modalCb.checked}`, [], modalCb.checked ? "scrim으로 뒤를 막고 초점을 가두고 Esc를 받는다 (역할 dialog)" : "scrim·가둠·Esc가 없다. 뒤 화면을 그대로 쓴다 (역할 pane)");
+      log(`modal = ${modalCb.checked}`, [], modalCb.checked ? "scrim으로 뒤를 막고 포커스를 가두고 Esc를 받는다 (역할 dialog)" : "scrim·가둠·Esc가 없다. 뒤 화면을 그대로 쓴다 (역할 pane)");
     });
     const notes = {
-      drag: ["손잡이를 끌 수 있다", "손잡이는 그려지지만 끌리지 않는다"],
+      drag: ["핸들을 드래그할 수 있다", "핸들은 그려지지만 드래그되지 않는다"],
       settle: ["놓으면 settle(detent)이 나간다", "release도 비면 놓아도 메시지가 없다"],
-      dismiss: ["scrim·Esc·끌어 닫기가 dismiss(이유)를 낸다", "scrim·Esc가 아무것도 내지 않고, 닫는 쪽 놓기는 settle(half)로 돌아온다"],
+      dismiss: ["scrim·Esc·드래그해 닫기가 dismiss(이유)를 낸다", "scrim·Esc가 아무것도 내지 않고, 닫는 쪽 놓기는 settle(half)로 돌아온다"],
       release: ["놓은 결과가 settle·dismiss(drag) 대신 release 하나로 나간다", "놓은 결과가 settle이나 dismiss(drag)로 나간다"],
     };
     for (const [name, box] of Object.entries(cb)) {
@@ -374,7 +374,7 @@
       q("log").textContent = "";
       fit();
       draw();
-      log("처음 상태", [], "손잡이를 끌어 놓아 본다. 천천히 놓으면 가장 가까운 자리, 빠르게 튕기면 그 방향의 다음 자리다. 화면을 누른 뒤 Esc, 어두운 바깥 누르기, 뒤로 가기도 된다.");
+      log("처음 상태", [], "핸들을 드래그해 본다. 천천히 놓으면 가장 가까운 자리, 빠르게 튕기면 그 방향의 다음 자리다. 화면을 누른 뒤 Esc, 어두운 바깥 누르기, 뒤로 가기도 된다.");
     }
 
     // 폭이 바뀔 때만 다시 맞춘다 (높이는 fit이 정한다 — 높이까지 보면 관찰이 제 결과를 다시 받는다)
@@ -390,7 +390,7 @@
     reset();
   }
 
-  // ---------------------------------------------------------------- 확인 대화 상자
+  // ---------------------------------------------------------------- 확인 다이얼로그
   const ROLES = [
     ["none", "— (없음)"],
     ["accept", "accept"],
@@ -411,7 +411,7 @@
       check: false,
     },
     {
-      name: "저장 — 단추 셋과 확인 칸",
+      name: "저장 — 버튼 셋과 확인 칸",
       severity: "info",
       title: "변경 내용을 저장할까요?",
       body: "이 문서에는 저장하지 않은 변경이 있다.",
@@ -423,7 +423,7 @@
       check: true,
     },
     {
-      name: "위험한 단추 하나",
+      name: "위험한 버튼 하나",
       severity: "warning",
       title: "카운터를 0으로 되돌릴까요?",
       body: "누른 횟수가 사라진다.",
@@ -445,7 +445,7 @@
       name: "보통 둘",
       severity: null,
       title: "어느 쪽에 둘까요?",
-      body: "두 단추의 역할이 모두 normal이다.",
+      body: "두 버튼의 역할이 모두 normal이다.",
       buttons: [
         { key: "left", text: "왼쪽", role: "normal" },
         { key: "right", text: "오른쪽", role: "normal" },
@@ -471,27 +471,27 @@
     PRESETS.forEach((p, i) => presetSel.append(el("option", { value: String(i), text: p.name })));
     const rows = [];
     for (let i = 0; i < SLOTS; i++) {
-      const text = el("input", { type: "text", "aria-label": `단추 ${i + 1}의 글`, maxlength: "24" });
-      const role = el("select", { "aria-label": `단추 ${i + 1}의 역할` }, ROLES.map(([v, t]) => el("option", { value: v, text: t })));
-      rowsBox.append(el("div", { class: "mb-row" }, el("span", { text: `단추 ${i + 1}` }), text, role));
+      const text = el("input", { type: "text", "aria-label": `버튼 ${i + 1}의 텍스트`, maxlength: "24" });
+      const role = el("select", { "aria-label": `버튼 ${i + 1}의 역할` }, ROLES.map(([v, t]) => el("option", { value: v, text: t })));
+      rowsBox.append(el("div", { class: "mb-row" }, el("span", { text: `버튼 ${i + 1}` }), text, role));
       rows.push({ key: `b${i + 1}`, text, role });
     }
 
-    // 무대: 뒤 화면, scrim, 상자, 여는 단추 (상자 element는 그대로 두고 안만 다시 짓는다 — 브라우저 초점을 지킨다)
+    // 무대: 뒤 화면, scrim, 상자, 여는 버튼 (상자 element는 그대로 두고 안만 다시 짓는다 — 브라우저 포커스를 지킨다)
     const behind = el("div", { class: "behind", text: "뒤 화면 — 누른 횟수 7" });
     const scrim = el("div", { class: "mb-scrim" });
-    const box = el("div", { class: "mb-box", tabindex: "0", role: "application", "aria-label": "확인 대화 상자 재현 — Tab, Enter, Space, Esc" });
+    const box = el("div", { class: "mb-box", tabindex: "0", role: "application", "aria-label": "확인 다이얼로그 재현 — Tab, Enter, Space, Esc" });
     const openBtn = el("button", { type: "button", class: "dl-btn mb-open", text: "대화 열기" });
     stage.append(behind, scrim, box, openBtn);
 
     let preset = PRESETS[0];
-    let M; // 앱 상태와 controller의 초점
+    let M; // 앱 상태와 controller의 포커스
 
     function boxConfig() {
       const buttons = rows.filter((r) => r.role.value !== "none").map((r) => ({ key: r.key, text: r.text.value, role: r.role.value }));
       return { buttons, roles: buttons.map((b) => b.role), check: checkCb.checked, outside: outsideCb.checked, result: resultCb.checked };
     }
-    const focusOrder = (cfg) => (cfg.check ? ["check"] : []).concat(cfg.buttons.map((b) => b.key)); // 칸, 그다음 준 순서의 단추
+    const focusOrder = (cfg) => (cfg.check ? ["check"] : []).concat(cfg.buttons.map((b) => b.key)); // 칸, 그다음 준 순서의 버튼
     function nameOf(cfg, key) {
       if (key === "check") return "확인 칸";
       const b = cfg.buttons.find((x) => x.key === key);
@@ -500,7 +500,7 @@
 
     const ctx = document.createElement("canvas").getContext("2d");
     function naturalWidth(text) {
-      // text_button_element::preferred_size: max(64, ceil(글 폭) + 2 × 12), 확인 대화 상자는 88보다 좁지 않다
+      // text_button_element::preferred_size: max(64, ceil(텍스트 폭) + 2 × 12), 확인 다이얼로그는 88보다 좁지 않다
       ctx.font = `400 12px ${getComputedStyle(document.body).fontFamily}`;
       const content = Math.ceil(ctx.measureText(text).width);
       return Math.max(88, Math.max(64, content + 24));
@@ -546,20 +546,20 @@
       const lastReject = cfg.roles.lastIndexOf("reject");
       kv("기본 버튼 (채움)", di >= 0 ? `${nameOf(cfg, cfg.buttons[di].key)} — 마지막 accept` : "없음 — accept가 없다");
       const onlyDestructive = cfg.roles.length > 0 && cfg.roles.every((r) => r === "destructive");
-      kv("첫 초점", ei >= 0 ? `${nameOf(cfg, cfg.buttons[ei].key)} — ${di >= 0 ? "마지막 accept" : lastReject >= 0 ? "accept가 없어 마지막 reject" : "역할로 못 갈라 destructive가 아닌 첫 단추"}` : onlyDestructive ? "없음 — destructive뿐이다. Tab을 쳐야 단추에 선다" : "없음 — 단추가 없다");
+      kv("첫 포커스", ei >= 0 ? `${nameOf(cfg, cfg.buttons[ei].key)} — ${di >= 0 ? "마지막 accept" : lastReject >= 0 ? "accept가 없어 마지막 reject" : "역할로 못 갈라 destructive가 아닌 첫 버튼"}` : onlyDestructive ? "없음 — destructive뿐이다. Tab을 쳐야 버튼에 선다" : "없음 — 버튼이 없다");
       let esc;
       if (!cfg.result) esc = "없음 — result가 비었다. Esc는 앱으로, 바깥 누름은 흡수";
-      else if (xi < 0) esc = `없음 — ${cfg.roles.length === 1 ? "하나뿐인 단추가 destructive다" : "reject가 없고 단추가 하나가 아니다"}. Esc는 앱으로, 바깥 누름은 흡수`;
-      else esc = `${nameOf(cfg, cfg.buttons[xi].key)} — ${xi === lastReject ? "마지막 reject" : "하나뿐인 단추"}${cfg.outside ? "" : " (바깥 누름은 끔)"}`;
+      else if (xi < 0) esc = `없음 — ${cfg.roles.length === 1 ? "하나뿐인 버튼이 destructive다" : "reject가 없고 버튼이 하나가 아니다"}. Esc는 앱으로, 바깥 누름은 흡수`;
+      else esc = `${nameOf(cfg, cfg.buttons[xi].key)} — ${xi === lastReject ? "마지막 reject" : "하나뿐인 버튼"}${cfg.outside ? "" : " (바깥 누름은 끔)"}`;
       kv("Esc · 바깥 누름", esc);
-      if (M.open) kv("초점 · 테", M.focus ? `${nameOf(cfg, M.focus)} · 테 ${M.ring ? "켬" : "끔"}` : "없음");
-      else kv("초점 · 테", M.returned ? "여는 단추 (focus_return) · 테 켬" : "—");
+      if (M.open) kv("포커스 · 테", M.focus ? `${nameOf(cfg, M.focus)} · 테 ${M.ring ? "켬" : "끔"}` : "없음");
+      else kv("포커스 · 테", M.returned ? "여는 버튼 (focus_return) · 테 켬" : "—");
       const sum = widths.reduce((a, w) => a + w, 0) + 8 * Math.max(0, widths.length - 1);
-      kv("단추 배치", widths.length ? `${stacked ? "쌓음" : "한 행"} — 폭 합 ${sum} ${stacked ? ">" : "≤"} 안쪽 ${inner} (글 폭은 근사)` : "단추 없음");
+      kv("버튼 레이아웃", widths.length ? `${stacked ? "쌓음" : "한 행"} — 폭 합 ${sum} ${stacked ? ">" : "≤"} 안쪽 ${inner} (텍스트 폭은 근사)` : "버튼 없음");
       kv("확인 칸", cfg.check ? `checked = ${M.checked} (앱 상태)` : "없음");
     }
 
-    // 앱이 대화를 연다 — 진입: 초점이 없고 가둠이 자리를 이름 지었으면 거기, 테는 끈다
+    // 앱이 대화를 연다 — 진입: 포커스가 없고 가둠이 자리를 이름 지었으면 거기, 테는 끈다
     function openBox(input, takeFocus) {
       const cfg = boxConfig();
       const ei = D.messageBoxEntryIndex(cfg.roles);
@@ -569,8 +569,8 @@
       M.ring = false;
       render();
       if (takeFocus) box.focus({ preventScroll: true });
-      const noFocusWhy = cfg.roles.length ? "destructive뿐이라 첫 초점이 없다 — 뜨자마자 친 Enter는 아무것도 누르지 않는다. Tab을 쳐야 단추에 선다" : "단추가 없어 첫 초점이 없다";
-      log(input, [], M.focus ? `첫 초점: ${nameOf(cfg, M.focus)} — 테 없이 선다. 첫 Tab이 테를 켠다` : noFocusWhy);
+      const noFocusWhy = cfg.roles.length ? "destructive뿐이라 첫 포커스가 없다 — 뜨자마자 친 Enter는 아무것도 누르지 않는다. Tab을 쳐야 버튼에 선다" : "버튼이 없어 첫 포커스가 없다";
+      log(input, [], M.focus ? `첫 포커스: ${nameOf(cfg, M.focus)} — 테 없이 선다. 첫 Tab이 테를 켠다` : noFocusWhy);
     }
     // 앱이 닫는다 — 가둠이 사라지면 focus_return 자리로, 테를 켠 채
     function closeBox() {
@@ -585,11 +585,11 @@
       const cfg = boxConfig();
       if (!cfg.result) {
         render();
-        log(input, [], "result가 비어 단추가 메시지를 내지 않는다 — 대화가 열린 채 남는다");
+        log(input, [], "result가 비어 버튼이 메시지를 내지 않는다 — 대화가 열린 채 남는다");
         return;
       }
       closeBox();
-      log(input, [`result(u8"${key}")`], "앱이 key로 가르고 닫는다 → 다음 frame에 짓지 않는다. 초점은 여는 단추로 돌아간다 (테 켬)");
+      log(input, [`result(u8"${key}")`], "앱이 key로 가르고 닫는다 → 다음 frame에 짓지 않는다. 포커스는 여는 버튼으로 돌아간다 (테 켬)");
     }
     function toggleCheck(input) {
       M.checked = !M.checked;
@@ -604,12 +604,12 @@
         return;
       }
       if (!cfg.result || xi < 0) {
-        const why = !cfg.result ? "result가 비어 닫는 액션이 없다" : cfg.roles.length === 1 ? "하나뿐인 단추가 destructive라 닫는 길이 아니다" : "reject가 없고 단추가 하나가 아니라 닫는 길이 없다";
+        const why = !cfg.result ? "result가 비어 닫는 액션이 없다" : cfg.roles.length === 1 ? "하나뿐인 버튼이 destructive라 닫는 길이 아니다" : "reject가 없고 버튼이 하나가 아니라 닫는 길이 없다";
         if (outside) log(input, [], `${why} — 바깥 누름은 흡수만 한다`);
         else {
-          // 앱의 키 정책이 받은 Esc다. 재현의 앱은 초점을 재현 밖(본보기 선택)으로 내보낸다 — 가둠에서 나갈 길이다
+          // 앱의 키 정책이 받은 Esc다. 재현의 앱은 포커스를 재현 밖(본보기 선택)으로 내보낸다 — 가둠에서 나갈 길이다
           presetSel.focus({ preventScroll: true });
-          log(input, [], `${why} — Esc가 앱의 키 정책으로 흐른다. 이 재현의 앱은 키보드 초점을 재현 밖으로 내보낸다`);
+          log(input, [], `${why} — Esc가 앱의 키 정책으로 흐른다. 이 재현의 앱은 키보드 포커스를 재현 밖으로 내보낸다`);
         }
         return;
       }
@@ -631,23 +631,23 @@
         M.focus = i < 0 ? order[e.shiftKey ? order.length - 1 : 0] : order[(i + step + order.length) % order.length];
         M.ring = true;
         render();
-        log(`${e.shiftKey ? "Shift+" : ""}Tab`, [], `초점 → ${nameOf(cfg, M.focus)} · 테 켬. 가둠 안만 돈다 (칸, 그다음 준 순서의 단추)`);
+        log(`${e.shiftKey ? "Shift+" : ""}Tab`, [], `포커스 → ${nameOf(cfg, M.focus)} · 테 켬. 가둠 안만 돈다 (칸, 그다음 준 순서의 버튼)`);
         return;
       }
       if (e.key === "Enter" || e.key === " ") {
         e.preventDefault();
         const name = e.key === "Enter" ? "Enter" : "Space";
         if (e.ctrlKey || e.altKey || e.metaKey) {
-          log(`${e.ctrlKey ? "Ctrl+" : ""}${e.altKey ? "Alt+" : ""}${e.metaKey ? "Meta+" : ""}${name}`, [], "Shift 말고 다른 수정자와 함께라 앱 단축키다 — 초점 실행도 기본 버튼도 건너뛴다");
+          log(`${e.ctrlKey ? "Ctrl+" : ""}${e.altKey ? "Alt+" : ""}${e.metaKey ? "Meta+" : ""}${name}`, [], "Shift 말고 다른 수정자와 함께라 앱 단축키다 — 포커스 실행도 기본 버튼도 건너뛴다");
           return;
         }
-        // 초점이 이긴다: 초점 element의 left_click이 먼저다
-        if (M.focus === "check") toggleCheck(`${name} — 초점: 확인 칸`);
-        else if (M.focus) press(M.focus, `${name} — 초점: ${nameOf(cfg, M.focus)}`);
+        // 포커스가 이긴다: 포커스 element의 left_click이 먼저다
+        if (M.focus === "check") toggleCheck(`${name} — 포커스: 확인 칸`);
+        else if (M.focus) press(M.focus, `${name} — 포커스: ${nameOf(cfg, M.focus)}`);
         else {
           const di = D.messageBoxDefaultIndex(cfg.roles);
-          if (name === "Enter" && di >= 0) press(cfg.buttons[di].key, "Enter — 초점이 없어 기본 버튼");
-          else log(name, [], "초점도 기본 버튼도 없다 — 키가 앱으로 흐른다");
+          if (name === "Enter" && di >= 0) press(cfg.buttons[di].key, "Enter — 포커스가 없어 기본 버튼");
+          else log(name, [], "포커스도 기본 버튼도 없다 — 키가 앱으로 흐른다");
         }
         return;
       }
@@ -660,7 +660,7 @@
       const cfg = boxConfig();
       const b = e.target.closest(".mb-b");
       if (b) {
-        M.focus = b.dataset.key; // 누름으로 잡은 초점에는 테를 그리지 않는다
+        M.focus = b.dataset.key; // 누름으로 잡은 포커스에는 테를 그리지 않는다
         M.ring = false;
         press(b.dataset.key, `“${(cfg.buttons.find((x) => x.key === b.dataset.key) || {}).text || ""}”를 눌렀다`);
         return;
@@ -675,7 +675,7 @@
     scrim.addEventListener("click", () => dismiss("바깥(scrim)을 눌렀다", true));
     openBtn.addEventListener("click", () => openBox("대화 열기", true));
 
-    // 설정이 바뀌면 앱이 다시 짓는다. 쥔 초점이 사라졌으면 controller가 거두고 진입이 다시 선다 (테 끔).
+    // 설정이 바뀌면 앱이 다시 짓는다. 쥔 포커스가 사라졌으면 controller가 거두고 진입이 다시 선다 (테 끔).
     function rebuilt(input, effect) {
       if (!M.open) {
         render();
@@ -689,7 +689,7 @@
         const ei = D.messageBoxEntryIndex(cfg.roles);
         M.focus = ei >= 0 ? cfg.buttons[ei].key : null;
         M.ring = false;
-        note = ` 쥔 초점이 사라져 거두고 진입이 다시 선다 → ${M.focus ? nameOf(cfg, M.focus) : "초점 없음"} (테 끔).`;
+        note = ` 쥔 포커스가 사라져 거두고 진입이 다시 선다 → ${M.focus ? nameOf(cfg, M.focus) : "포커스 없음"} (테 끔).`;
       }
       render();
       log(input, [], effect + note);
@@ -710,12 +710,12 @@
       openBox(`본보기: ${preset.name}`);
     });
     rows.forEach((r, i) => {
-      r.role.addEventListener("change", () => rebuilt(`단추 ${i + 1}의 역할 = ${r.role.value === "none" ? "없음" : r.role.value}`, "앱이 다른 단추 목록으로 다시 짓는다."));
+      r.role.addEventListener("change", () => rebuilt(`버튼 ${i + 1}의 역할 = ${r.role.value === "none" ? "없음" : r.role.value}`, "앱이 다른 버튼 목록으로 다시 짓는다."));
       r.text.addEventListener("input", () => render());
     });
     checkCb.addEventListener("change", () => rebuilt(`확인 칸 ${checkCb.checked ? "켬" : "끔"}`, checkCb.checked ? "Tab 순서의 맨 앞에 칸이 든다." : "칸이 빠진다."));
     outsideCb.addEventListener("change", () => rebuilt(`outside_dismisses = ${outsideCb.checked}`, outsideCb.checked ? "바깥 누름이 Esc와 같은 결과를 낸다." : "바깥 누름은 흡수만 한다. Esc는 그대로다."));
-    resultCb.addEventListener("change", () => rebuilt(`result ${resultCb.checked ? "달기" : "비우기"}`, resultCb.checked ? "단추·Esc·바깥 누름이 result(key)를 낸다." : "단추도 Esc도 바깥 누름도 메시지를 내지 않는다."));
+    resultCb.addEventListener("change", () => rebuilt(`result ${resultCb.checked ? "달기" : "비우기"}`, resultCb.checked ? "버튼·Esc·바깥 누름이 result(key)를 낸다." : "버튼도 Esc도 바깥 누름도 메시지를 내지 않는다."));
 
     function reset() {
       presetSel.value = "0";
@@ -729,7 +729,7 @@
       M.open = true;
       M.focus = ei >= 0 ? cfg.buttons[ei].key : null;
       render();
-      log("처음 상태", [], "상자를 누른 뒤 키를 쳐 본다. 본보기와 역할을 바꾸면 기본 버튼·첫 초점·Esc가 어디로 가는지 보인다. 첫 초점에는 테가 없다.");
+      log("처음 상태", [], "상자를 누른 뒤 키를 쳐 본다. 본보기와 역할을 바꾸면 기본 버튼·첫 포커스·Esc가 어디로 가는지 보인다. 첫 포커스에는 테가 없다.");
     }
     let seenWidth = -1;
     const rewidth = () => {

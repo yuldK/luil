@@ -1,10 +1,10 @@
 /* luil 설명서 — 텍스트 입력 실습 (숫자 칸, 주소 찾기)
  *
  * 판정은 전부 assets/textinputmodel.js(원본 C++과 대조한 이식)를 부른다.
- *  - 숫자 칸: 넣는 조각은 number_input_filter로 거르고(insert), 조합이 끝나면 글 전체를 거른다(replace_all).
- *    ↑↓·PageUp/PageDown·스핀 단추는 stepped_number_input의 답으로 글을 통째로 바꾼다 (change_to → replace_all).
+ *  - 숫자 칸: 넣는 조각은 number_input_filter로 거르고(insert), 조합이 끝나면 텍스트 전체를 거른다(replace_all).
+ *    ↑↓·PageUp/PageDown·스핀 버튼은 stepped_number_input의 답으로 텍스트를 통째로 바꾼다 (change_to → replace_all).
  *    끝에 닿았거나 조합 중이면 키를 삼키기만 한다 (text_input_element::step_number).
- *  - 주소 찾기: detect_text_links가 낸 구간(UTF-8 byte offset)을 글 위에 칠하고 표로 보인다.
+ *  - 주소 찾기: detect_text_links가 낸 구간(UTF-8 byte offset)을 텍스트 위에 칠하고 표로 보인다.
  * 칸 자체(caret·선택·IME·그리기)는 브라우저의 입력 칸이다. luil의 렌더링이 아니다.
  */
 (function () {
@@ -37,7 +37,7 @@
     let range = Object.assign({}, PRESETS[0].range);
     let log = [];
 
-    const preset = el("select", { "aria-label": "범위 고르기" }, PRESETS.map((p) => el("option", { value: p.id, text: p.label })));
+    const preset = el("select", { "aria-label": "범위 선택" }, PRESETS.map((p) => el("option", { value: p.id, text: p.label })));
     const fields = {};
     const rangeRow = el("div", { class: "ti-range" });
     for (const [key, label] of [["minimum", "minimum"], ["maximum", "maximum"], ["step", "step"], ["page_step", "page_step"], ["decimals", "decimals"]]) {
@@ -98,9 +98,9 @@
       const kept = filter(piece);
       const start = field.selectionStart === null ? field.value.length : field.selectionStart;
       const end = field.selectionEnd === null ? field.value.length : field.selectionEnd;
-      // text_edit_insert는 빈 조각이면 아무것도 하지 않는다 — 고른 글도 그대로 남는다
+      // text_edit_insert는 빈 조각이면 아무것도 하지 않는다 — 고른 텍스트도 그대로 남는다
       if (kept !== "") field.setRangeText(kept, start, end, "end");
-      const eff = kept === "" ? "거른 조각이 비었다. 글도 선택도 그대로다" : kept === piece ? "그대로 들어간다" : "거른 조각만 들어간다";
+      const eff = kept === "" ? "거른 조각이 비었다. 텍스트도 선택도 그대로다" : kept === piece ? "그대로 들어간다" : "거른 조각만 들어간다";
       push({ input: how + " " + quote(piece), msg: "insert " + quote(piece) + " → 거르기 → " + quote(kept), eff });
       update();
     }
@@ -127,13 +127,13 @@
       insertPiece(piece, e.inputType === "insertText" ? "타자" : e.inputType === "insertFromPaste" ? "붙여넣기" : "넣기");
     });
     field.addEventListener("compositionend", () => {
-      // Windows·Android·iOS의 IME 확정은 글 전체를 실은 replace_all이다 — 거르기가 글 전체를 본다
+      // Windows·Android·iOS의 IME 확정은 텍스트 전체를 실은 replace_all이다 — 거르기가 텍스트 전체를 본다
       const whole = field.value;
       const kept = M.numberInputFilter(range)(whole);
       const caret = Math.min(field.selectionStart === null ? kept.length : field.selectionStart, kept.length);
       field.value = kept;
       field.setSelectionRange(caret, caret);
-      push({ input: "IME 확정", msg: "replace_all " + quote(whole) + " → 거르기 → " + quote(kept), eff: "확정 글 전체를 거른다" });
+      push({ input: "IME 확정", msg: "replace_all " + quote(whole) + " → 거르기 → " + quote(kept), eff: "확정 텍스트 전체를 거른다" });
       update();
     });
     field.addEventListener("input", (e) => {
@@ -144,7 +144,7 @@
       if (!which || e.ctrlKey || e.altKey || e.metaKey) return;
       e.preventDefault();
       if (e.isComposing) {
-        push({ input: STEP_LABEL[which], msg: "조합 중의 걸음", eff: "삼킨다 (확정되지 않은 글을 바꾸지 않는다)" });
+        push({ input: STEP_LABEL[which], msg: "조합 중의 걸음", eff: "삼킨다 (확정되지 않은 텍스트를 바꾸지 않는다)" });
         update();
         return;
       }
@@ -152,8 +152,8 @@
     });
     up.addEventListener("mousedown", (e) => e.preventDefault());
     down.addEventListener("mousedown", (e) => e.preventDefault());
-    up.addEventListener("click", () => step("increase", "스핀 단추 늘리기"));
-    down.addEventListener("click", () => step("decrease", "스핀 단추 줄이기"));
+    up.addEventListener("click", () => step("increase", "스핀 버튼 늘리기"));
+    down.addEventListener("click", () => step("decrease", "스핀 버튼 줄이기"));
     preset.addEventListener("change", () => {
       const p = PRESETS.find((x) => x.id === preset.value);
       range = Object.assign({}, p.range);
@@ -221,16 +221,16 @@
 
   function setupLinks(root) {
     const body = root.querySelector(".lw-body");
-    const area = el("textarea", { class: "ti-text", rows: "4", spellcheck: "false", "aria-label": "주소를 찾을 글" });
-    const view = el("div", { class: "ti-view", "aria-label": "찾은 링크를 칠한 글" });
+    const area = el("textarea", { class: "ti-text", rows: "4", spellcheck: "false", "aria-label": "주소를 찾을 텍스트" });
+    const view = el("div", { class: "ti-view", "aria-label": "찾은 링크를 칠한 텍스트" });
     const count = el("div", { class: "ti-count" });
     const table = el("tbody");
     body.append(
-      el("div", { class: "ti-fieldwrap" }, el("span", { class: "ti-k", text: "글 — 고쳐 보면 바로 다시 찾는다" }), area),
+      el("div", { class: "ti-fieldwrap" }, el("span", { class: "ti-k", text: "텍스트 — 고쳐 보면 바로 다시 찾는다" }), area),
       el("div", { class: "ti-fieldwrap" }, el("span", { class: "ti-k", text: "detect_text_links가 낸 구간" }), view, count),
       el("div", { class: "table-wrap" },
         el("table", { class: "t ti-links" },
-          el("thead", {}, el("tr", {}, el("th", { text: "byte [begin, end)" }), el("th", { text: "보이는 글" }), el("th", { text: "destination" }))),
+          el("thead", {}, el("tr", {}, el("th", { text: "byte [begin, end)" }), el("th", { text: "보이는 텍스트" }), el("th", { text: "destination" }))),
           table
         )
       )
@@ -252,7 +252,7 @@
       }
       if (at < text.length) parts.push(document.createTextNode(text.slice(at)));
       view.replaceChildren(...parts);
-      count.textContent = "링크 " + links.length + "개 · 글 " + text.length + " UTF-16 단위 = " + bytes + " UTF-8 byte";
+      count.textContent = "링크 " + links.length + "개 · 텍스트 " + text.length + " UTF-16 단위 = " + bytes + " UTF-8 byte";
       table.replaceChildren(
         ...(links.length
           ? links.map((link) => el("tr", {},

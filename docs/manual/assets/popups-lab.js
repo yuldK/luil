@@ -185,7 +185,7 @@
     const fieldChevron = svg("path", { class: "fp-chev" });
     fieldGroup.append(fieldRect, fieldText, fieldChevron);
     view.append(limitRect, limitLabel, gapLine, popupGroup, fieldGroup);
-    const field = el("div", { class: "fp-field-hit", tabindex: "0", role: "combobox", "aria-haspopup": "menu", "aria-label": "필드 (끌어 옮기기 · 클릭 · Alt+↓ · F4)" });
+    const field = el("div", { class: "fp-field-hit", tabindex: "0", role: "combobox", "aria-haspopup": "menu", "aria-label": "필드 (드래그해 옮기기 · 클릭 · Alt+↓ · F4)" });
     stage.append(view, field);
 
     function params() {
@@ -328,7 +328,7 @@
       log(input, [message], open ? "→ 앱이 popup을 싣는다: " + describe(c) : "→ 앱이 popup을 뺀다");
     }
 
-    // 필드 자리: 슬라이더 둘 (키보드로도 옮긴다) + 끌기
+    // 필드 자리: 슬라이더 둘 (키보드로도 옮긴다) + 드래그
     const clampField = () => {
       S.fx = Math.min(Math.max(S.fx, -40), LIMIT_W - FIELD_W + 40);
       S.fy = Math.min(Math.max(S.fy, -10), LIMIT_H - FIELD_H + 10);
@@ -357,7 +357,7 @@
     }
     controls.down.addEventListener("change", () => log(`down_opens = ${controls.down.checked}`, [`field_popup_key_handler(open, set_open, ${controls.down.checked})`], controls.down.checked ? "수식 키 없는 ↓도 연다" : "Alt+↓·F4만 연다"));
 
-    // 끌기: 움직이지 않고 떼면 클릭(set_open(!open))이다.
+    // 드래그: 움직이지 않고 떼면 클릭(set_open(!open))이다.
     let drag = null;
     const toLogical = (e) => {
       const box = view.getBoundingClientRect();
@@ -388,7 +388,7 @@
       if (!drag || drag.id !== e.pointerId) return;
       const moved = drag.moved;
       drag = null;
-      if (moved) placed("필드를 끌어 옮겼다");
+      if (moved) placed("필드를 드래그해 옮겼다");
       else setOpen(!S.open, "필드를 눌렀다", `set_open(${!S.open})  // 클릭 = 지금 open의 반대`);
     };
     field.addEventListener("pointerup", endDrag);
@@ -414,7 +414,7 @@
       if (keyName === "enter" || keyName === "space") {
         if (e.ctrlKey || e.altKey || e.metaKey) return;
         e.preventDefault();
-        setOpen(!S.open, label, `set_open(${!S.open})  // 초점 필드의 Space·Enter = 클릭`);
+        setOpen(!S.open, label, `set_open(${!S.open})  // 포커스 필드의 Space·Enter = 클릭`);
         return;
       }
       const answer = fieldPopupKey(S.open, { key: keyName, control: e.ctrlKey, alt: e.altKey, shift: e.shiftKey, meta: e.metaKey }, controls.down.checked);

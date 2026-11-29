@@ -1,7 +1,7 @@
 /* 창과 셸 통합 — caption 판정 지도 실습.
  * 판정(어느 자리가 무엇인가, 누름과 뗌이 실행되는가)은 assets/captionhit.js(원본을 옮긴 함수)만 부른다.
  * 이 파일은 그 답을 칠하고, 누름과 뗌이 caption_surface.cpp:467-500의 어느 갈래로 가는지 적을 뿐이다.
- * 창 크기·caption의 자리·검색 칸의 배치는 앱 쪽 선택이다 (examples/demo_main.cpp:810-845의 배치를 본떴다).
+ * 창 크기·caption의 자리·검색 칸의 레이아웃은 앱 쪽 선택이다 (examples/demo_main.cpp:810-845의 레이아웃을 본떴다).
  */
 (function () {
   "use strict";
@@ -20,7 +20,7 @@
     resize_top_left: "HTTOPLEFT", resize_top_right: "HTTOPRIGHT", resize_bottom_left: "HTBOTTOMLEFT", resize_bottom_right: "HTBOTTOMRIGHT",
   };
   const KO = {
-    client: "client", caption_drag: "끌기 띠", system_menu: "시스템 메뉴 칸", minimize_button: "최소화", maximize_button: "최대화", close_button: "닫기",
+    client: "client", caption_drag: "드래그 띠", system_menu: "시스템 메뉴 칸", minimize_button: "최소화", maximize_button: "최대화", close_button: "닫기",
     resize_left: "왼쪽 가장자리", resize_right: "오른쪽 가장자리", resize_top: "위 가장자리", resize_bottom: "아래 가장자리",
     resize_top_left: "왼쪽 위 모서리", resize_top_right: "오른쪽 위 모서리", resize_bottom_left: "왼쪽 아래 모서리", resize_bottom_right: "오른쪽 아래 모서리",
   };
@@ -29,7 +29,7 @@
 
   const DEFAULTS = { w: 1000, h: 600, dpi: 96, mode: "normal", place: "top", min: true, max: true, close: true, apps: 1, search: true };
 
-  // 앱이 짓는 tree다: root 아래 caption(앱 단추 + 창 버튼)과, caption 다음에 담은 검색 칸.
+  // 앱이 짓는 tree다: root 아래 caption(앱 버튼 + 창 버튼)과, caption 다음에 담은 검색 칸.
   function build(s) {
     const scale = f32(s.dpi / 96);
     const buttons = { minimize: s.min, maximize: s.max, close: s.close };
@@ -109,7 +109,7 @@
     return "ch-h-edge";
   }
 
-  // 판정이 어느 갈래에서 났는가를 글로 적는다 (답은 바꾸지 않는다).
+  // 판정이 어느 갈래에서 났는가를 텍스트로 적는다 (답은 바꾸지 않는다).
   function reason(s, m, r, x, y) {
     const layout = H.makeCaptionLayout(r.band, s.dpi, m.frame.caption, m.frame.buttons);
     const slot = H.scaleForDpi(FRAME.caption.iconSlot, s.dpi);
@@ -122,8 +122,8 @@
     if (r.hit === "system_menu") return [`띠 안이고 x < 띠 왼쪽 + ${slot}px. 아이콘이 없어도, 창 버튼보다 먼저다.`, "window_mode.cpp:55-57"];
     if (H.isCaptionButton(r.hit)) return [`띠 안이고 x ≥ ${r.hit === "close_button" ? "close_left " + layout.closeLeft : r.hit === "maximize_button" ? "maximize_left " + layout.maximizeLeft : "minimize_left " + layout.minimizeLeft}.`, "caption_layout.cpp:86-97"];
     if (r.hit === "caption_drag") return ["띠 안의 버튼 왼쪽. 여기에 보이는 client 칸이 없다.", "caption_layout.cpp:96 · caption_surface.cpp:438-448"];
-    if (r.flipped) return ["판정은 끌기였지만 그 자리에 client 표시(set_caption_client)가 달린 element가 보여 client로 뒤집었다.", "caption_surface.cpp:440-446 · ui_tree.cpp:623-651"];
-    if (r.band.width === 0 || r.band.height === 0) return ["띠가 없다 — caption이 숨었다. 어느 자리도 끌기가 아니다.", "caption_layout.cpp:45-46"];
+    if (r.flipped) return ["판정은 드래그였지만 그 자리에 client 표시(set_caption_client)가 달린 element가 보여 client로 뒤집었다.", "caption_surface.cpp:440-446 · ui_tree.cpp:623-651"];
+    if (r.band.width === 0 || r.band.height === 0) return ["띠가 없다 — caption이 숨었다. 어느 자리도 드래그가 아니다.", "caption_layout.cpp:45-46"];
     return ["띠 밖이다.", "caption_layout.cpp:88-89"];
   }
 
@@ -235,7 +235,7 @@
       while (log.children.length > 40) log.lastElementChild.remove();
     }
 
-    // caption_surface.cpp:467-500 — 비클라이언트의 누름과 뗌. 단추 위의 누름이면 그 판정을 적어 두고(pressed_caption_hit_),
+    // caption_surface.cpp:467-500 — 비클라이언트의 누름과 뗌. 버튼 위의 누름이면 그 판정을 적어 두고(pressed_caption_hit_),
     // 뗌에서 caption_click_executes로 짝을 본다. client 자리의 누름·뗌은 이 처리에 오지 않는다 (client 영역의 메시지다).
     let pressedCaptionHit = "nowhere";
     let down = null;
@@ -245,10 +245,10 @@
       down = { button, at, r, note: "" };
       if (button !== "left" || r.hit === "client") return;
       // WM_NCLBUTTONDOWN (전체 화면은 어디나 client라 여기에 오지 않는다)
-      // 떠 있는 popup을 먼저 닫고, 단추면 그 판정을 적고 누름을 삼킨다. 아니면 기본 처리로 넘긴다 —
-      // 끌기 띠와 가장자리는 그 기본 처리가 OS의 끌기·크기 조절 루프다 (caption_surface.cpp:468-470의 주석).
+      // 떠 있는 popup을 먼저 닫고, 버튼이면 그 판정을 적고 누름을 삼킨다. 아니면 기본 처리로 넘긴다 —
+      // 드래그 띠와 가장자리는 그 기본 처리가 OS의 드래그·크기 조절 루프다 (caption_surface.cpp:468-470의 주석).
       pressedCaptionHit = H.isCaptionButton(r.hit) ? r.hit : "nowhere";
-      down.note = H.isCaptionButton(r.hit) ? "누름: 단추 위라 삼킨다." : r.hit === "caption_drag" ? "누름: 기본 처리로 넘긴다 — OS의 창 끌기 루프가 잡는다." : isEdge(r.hit) ? "누름: 기본 처리로 넘긴다 — OS의 크기 조절 루프가 잡는다." : "누름: 기본 처리로 넘긴다 (그 뒤는 OS의 동작이다).";
+      down.note = H.isCaptionButton(r.hit) ? "누름: 버튼 위라 삼킨다." : r.hit === "caption_drag" ? "누름: 기본 처리로 넘긴다 — OS의 창 드래그 루프가 잡는다." : isEdge(r.hit) ? "누름: 기본 처리로 넘긴다 — OS의 크기 조절 루프가 잡는다." : "누름: 기본 처리로 넘긴다 (그 뒤는 OS의 동작이다).";
       down.note += " 떠 있는 popup은 바깥 누름으로 닫힌다.";
     }
     function release(button, at) {
@@ -258,7 +258,7 @@
       const side = button === "right" ? "오른쪽" : "왼쪽";
       const same = d && d.at.x === at.x && d.at.y === at.y;
       const title = same ? `${side} 누르고 뗌 (${at.x}, ${at.y}) ${named(r)}` : `${side} 누름 ${d ? `(${d.at.x}, ${d.at.y}) ${named(d.r)}` : "?"} → 뗌 (${at.x}, ${at.y}) ${named(r)}`;
-      const inner = r.flipped ? (m.search && H.contains(m.search, at.x, at.y) ? "그 자리의 element는 검색 칸(명령 팔레트 입구)이다." : "그 자리의 element는 앱 단추다.") : "";
+      const inner = r.flipped ? (m.search && H.contains(m.search, at.x, at.y) ? "그 자리의 element는 검색 칸(명령 팔레트 입구)이다." : "그 자리의 element는 앱 버튼이다.") : "";
       if (r.hit === "client") {
         // WM_LBUTTONUP·WM_RBUTTONUP — 비클라이언트 처리는 받지 않는다. 적어 둔 누름도 그대로 남는다.
         const msg = s.mode === "fullscreen" ? "HTCLIENT — 전체 화면에는 비클라이언트가 없다" : "HTCLIENT — client 영역의 뗌";
@@ -276,11 +276,11 @@
       const before = d && d.note ? d.note + " " : "";
       if (H.captionClickExecutes(pressedHit, r.hit, s.mode)) {
         const close = r.hit === "close_button";
-        return entry(title, `${HT[r.hit]} → tree의 단추 액션 → ${COMMAND[r.hit]}`, before + (close ? "뗌에서 UI thread가 닫힘 요청을 낸다: ui_frame::close가 있으면 그 동작만, 없으면 앱을 끝낸다." : "뗌에서 UI thread가 창 명령을 실행한다 (WM_SYSCOMMAND)."));
+        return entry(title, `${HT[r.hit]} → tree의 버튼 액션 → ${COMMAND[r.hit]}`, before + (close ? "뗌에서 UI thread가 닫힘 요청을 낸다: ui_frame::close가 있으면 그 동작만, 없으면 앱을 끝낸다." : "뗌에서 UI thread가 창 명령을 실행한다 (WM_SYSCOMMAND)."));
       }
-      if (H.isCaptionButton(r.hit)) return entry(title, "짝이 맞지 않는 뗌 — 삼킨다", `${before}누를 때 적어 둔 값이 ${pressedHit === "nowhere" ? "HTNOWHERE" : HT[pressedHit]}이다. 누른 단추에서 뗀 것만 실행한다.`);
+      if (H.isCaptionButton(r.hit)) return entry(title, "짝이 맞지 않는 뗌 — 삼킨다", `${before}누를 때 적어 둔 값이 ${pressedHit === "nowhere" ? "HTNOWHERE" : HT[pressedHit]}이다. 누른 버튼에서 뗀 것만 실행한다.`);
       const moved = d && (d.r.hit === "caption_drag" || isEdge(d.r.hit));
-      return entry(title, `${HT[r.hit]} — 뗌은 기본 처리로 넘긴다`, before + (moved ? "끌기·크기 조절이 끝나면 배치 보고가 온다." : "luil은 이 뗌을 따로 다루지 않는다."));
+      return entry(title, `${HT[r.hit]} — 뗌은 기본 처리로 넘긴다`, before + (moved ? "드래그·크기 조절이 끝나면 배치 보고가 온다." : "luil은 이 뗌을 따로 다루지 않는다."));
     }
 
     function at(ev) {
@@ -362,7 +362,7 @@
     renderReference($("ref"));
   }
 
-  /* ---------- 시험 기준값: tests/caption_layout_tests.cpp가 못 박은 값을 옮긴 함수로 다시 잰다 ---------- */
+  /* ---------- 테스트 기준값: tests/caption_layout_tests.cpp가 못 박은 값을 옮긴 함수로 다시 잰다 ---------- */
   function referenceChecks() {
     const M = { height: 36, buttonWidth: 42, iconSlot: 40 };
     const ALL = { minimize: true, maximize: true, close: true };
@@ -380,30 +380,30 @@
     let l = L(1000, 96);
     const s144 = L(1500, 144);
     add("DPI에 따른 버튼 자리", "tests/caption_layout_tests.cpp:15-27", [[l.height, 36], [l.buttonWidth, 42], [l.closeLeft, 958], [l.maximizeLeft, 916], [l.minimizeLeft, 874], [s144.height, 54], [s144.buttonWidth, 63]]);
-    add("끌기와 창 버튼", "tests/caption_layout_tests.cpp:29-37", [[H.hitTestCaption(l, 100, 20), "drag"], [H.hitTestCaption(l, 880, 20), "minimize"], [H.hitTestCaption(l, 930, 20), "maximize"], [H.hitTestCaption(l, 980, 20), "close"], [H.hitTestCaption(l, 100, 60), "client"]]);
+    add("드래그와 창 버튼", "tests/caption_layout_tests.cpp:29-37", [[H.hitTestCaption(l, 100, 20), "drag"], [H.hitTestCaption(l, 880, 20), "minimize"], [H.hitTestCaption(l, 930, 20), "maximize"], [H.hitTestCaption(l, 980, 20), "close"], [H.hitTestCaption(l, 100, 60), "client"]]);
     l = L(1000, 96, { minimize: false, maximize: false, close: true });
     add("닫기만 둔 caption", "tests/caption_layout_tests.cpp:39-54", [[l.closeLeft, 958], [l.maximizeLeft, 958], [l.minimizeLeft, 958], [H.hitTestCaption(l, 980, 20), "close"], [H.hitTestCaption(l, 930, 20), "drag"], [H.hitTestCaption(l, 880, 20), "drag"]]);
     l = L(1000, 96, { minimize: true, maximize: false, close: true });
     const bare = L(1000, 96, { minimize: false, maximize: false, close: false });
     add("최대화를 뺀 caption · 버튼 없는 caption", "tests/caption_layout_tests.cpp:56-72", [[l.closeLeft, 958], [l.maximizeLeft, 958], [l.minimizeLeft, 916], [H.hitTestCaption(l, 980, 20), "close"], [H.hitTestCaption(l, 930, 20), "minimize"], [H.hitTestCaption(l, 880, 20), "drag"], [H.hitTestCaption(bare, 980, 20), "drag"]]);
 
-    // 앱 단추: make_caption_tree(1000, 1.0, config) — 단추는 그린 자리(실수)를 정수로 자른 값이 판정 자리와 맞물린다.
+    // 앱 버튼: make_caption_tree(1000, 1.0, config) — 버튼은 그린 자리(실수)를 정수로 자른 값이 판정 자리와 맞물린다.
     l = L(1000, 96);
     const apps = H.arrangeCaption({ x: 0, y: 0, width: 1000 }, 1, M, ALL, [{ key: "search" }, { key: "settings" }]);
-    add("앱 단추는 창 버튼 왼쪽에 목록 차례로", "tests/caption_layout_tests.cpp:138-166", [[Math.trunc(apps.apps[1].bounds.x), l.minimizeLeft - l.buttonWidth], [Math.trunc(apps.apps[0].bounds.x), l.minimizeLeft - 2 * l.buttonWidth], [Math.trunc(apps.buttons.minimize.x), l.minimizeLeft]]);
+    add("앱 버튼은 창 버튼 왼쪽에 목록 순서대로", "tests/caption_layout_tests.cpp:138-166", [[Math.trunc(apps.apps[1].bounds.x), l.minimizeLeft - l.buttonWidth], [Math.trunc(apps.apps[0].bounds.x), l.minimizeLeft - 2 * l.buttonWidth], [Math.trunc(apps.buttons.minimize.x), l.minimizeLeft]]);
     const two = H.arrangeCaption({ x: 0, y: 0, width: 1000 }, 1, M, ALL, [{ key: "settings" }, { key: "off", enabled: false }]);
     const tree2 = { children: [{ caption: true, bounds: two.bounds, children: two.apps.map((a) => ({ captionClient: true, bounds: a.bounds })) }] };
     const offX = l.minimizeLeft - Math.trunc(l.buttonWidth / 2);
     const setX = l.minimizeLeft - l.buttonWidth - Math.trunc(l.buttonWidth / 2);
     const plain = { children: [{ caption: true, bounds: two.bounds, children: [] }] };
-    add("앱 단추 위는 client", "tests/caption_layout_tests.cpp:168-189", [[H.hitTestCaption(l, setX, 18), "drag"], [H.captionClientAt(tree2, setX, 18), true], [H.captionClientAt(tree2, offX, 18), true], [H.captionClientAt(tree2, 100, 18), false], [H.captionClientAt(tree2, setX, 60), false], [H.captionClientAt(null, setX, 18), false], [H.captionClientAt(plain, setX, 18), false]]);
+    add("앱 버튼 위는 client", "tests/caption_layout_tests.cpp:168-189", [[H.hitTestCaption(l, setX, 18), "drag"], [H.captionClientAt(tree2, setX, 18), true], [H.captionClientAt(tree2, offX, 18), true], [H.captionClientAt(tree2, 100, 18), false], [H.captionClientAt(tree2, setX, 60), false], [H.captionClientAt(null, setX, 18), false], [H.captionClientAt(plain, setX, 18), false]]);
 
     const field = (x, y, w, h, extra) => ({ captionClient: true, bounds: { x, y, width: w, height: h }, ...extra });
     const tree3 = { children: [{ caption: true, bounds: { x: 0, y: 0, width: 1000, height: 36 }, children: [] }, field(400, 4, 200, 28), field(100, 4, 28, 28), field(200, 4, 28, 28, { visible: false }), { clipChildren: true, bounds: { x: 700, y: 4, width: 40, height: 28 }, children: [field(700, 4, 120, 28)] }] };
     add("겹쳐 세운 칸: 비활성·숨김·잘림", "tests/caption_layout_tests.cpp:227-266", [[H.hitTestCaption(l, 500, 18), "drag"], [H.captionClientAt(tree3, 500, 18), true], [H.captionClientAt(tree3, 380, 18), false], [H.captionClientAt(tree3, 110, 18), true], [H.captionClientAt(tree3, 210, 18), false], [H.captionClientAt(tree3, 720, 18), true], [H.captionClientAt(tree3, 780, 18), false]]);
     const fs = frame(ALL, 8, 16);
     const C = H.captionClickExecutes;
-    add("누른 단추에서 뗀 것만 실행", "tests/caption_layout_tests.cpp:276-288", [[C("close_button", "close_button", "normal"), true], [C("maximize_button", "maximize_button", "maximized"), true], [C("nowhere", "close_button", "normal"), false], [C("minimize_button", "close_button", "normal"), false], [C("caption_drag", "caption_drag", "normal"), false], [C("close_button", "close_button", "fullscreen"), false]]);
+    add("누른 버튼에서 뗀 것만 실행", "tests/caption_layout_tests.cpp:276-288", [[C("close_button", "close_button", "normal"), true], [C("maximize_button", "maximize_button", "maximized"), true], [C("nowhere", "close_button", "normal"), false], [C("minimize_button", "close_button", "normal"), false], [C("caption_drag", "caption_drag", "normal"), false], [C("close_button", "close_button", "fullscreen"), false]]);
     add("전체 화면은 어디나 client", "tests/caption_layout_tests.cpp:268-274", [[H.hitTestWindow(fs, "fullscreen", 1000, 800, 96, 500, 18, H.defaultCaptionBand(1000, 96, M)), "client"], [H.hitTestWindow(fs, "normal", 1000, 800, 96, 500, 18, H.defaultCaptionBand(1000, 96, M)), "caption_drag"]]);
 
     let p = placed({ x: 0, y: 764, width: 1000 });
@@ -434,7 +434,7 @@
       const [path, range] = c.src.split(":");
       return LU.el("tr", {}, LU.el("td", { text: c.label }), LU.el("td", {}, LU.el("a", { href: LU.sourceUrl(path, ...range.split("-").map(Number)), target: "_blank", rel: "noopener", title: c.src, text: range })), LU.el("td", { class: all ? "ok" : "bad", text: `${ok}/${c.checks.length} ${all ? "같음" : "다름"}` }));
     });
-    table.replaceChildren(LU.el("thead", {}, LU.el("tr", {}, LU.el("th", { text: "시험이 못 박은 것" }), LU.el("th", { text: "줄" }), LU.el("th", { text: "옮긴 함수" }))), LU.el("tbody", {}, rows));
+    table.replaceChildren(LU.el("thead", {}, LU.el("tr", {}, LU.el("th", { text: "테스트가 못 박은 것" }), LU.el("th", { text: "줄" }), LU.el("th", { text: "옮긴 함수" }))), LU.el("tbody", {}, rows));
   }
 
   // build·judge·cuts는 지도가 칸마다 한 점으로 칠해도 되는지 대조할 때 쓴다.

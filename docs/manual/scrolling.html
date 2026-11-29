@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="claude:viewport-fit-sides" content="cover">
 <title>스크롤과 확대 · luil 설명서</title>
-<meta name="description" content="luil 설명서 — scroll_area_element·scroll_view_element·scrollbar_element·zoom_view_element로 긴 내용을 흘리고, 휠·터치·초점 되살리기를 라우팅하고, 지도·도면을 확대·이동·회전하는 법.">
+<meta name="description" content="luil 설명서 — scroll_area_element·scroll_view_element·scrollbar_element·zoom_view_element로 긴 내용을 흘리고, 휠·터치·포커스 되살리기를 라우팅하고, 지도·도면을 확대·이동·회전하는 법.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
@@ -64,19 +64,19 @@
     <header class="doc-head">
       <div class="crumbs" data-auto></div>
       <h1>스크롤과 확대</h1>
-      <p class="summary">luil에서 스크롤 위치와 확대 배율은 앱 상태다. 요소는 받은 값을 범위 안으로 다듬어 그리고, 휠·끌기·키·보조 기술의 몸짓을 "이만큼 흘리자", "이 비율로 키우자"는 메시지로 바꿔 돌려준다. 흘리는 영역, 원시 창과 막대, 확대 보기를 다룬다.</p>
+      <p class="summary">luil에서 스크롤 위치와 확대 배율은 앱 상태다. 요소는 받은 값을 범위 안으로 다듬어 그리고, 휠·드래그·키·보조 기술의 제스처를 "이만큼 흘리자", "이 비율로 키우자"는 메시지로 바꿔 돌려준다. 흘리는 영역, 원시 창과 스크롤바, 확대 보기를 다룬다.</p>
       <div class="head-cols">
         <dl class="meta">
           <div><dt>관련 소스</dt><dd><code>scroll_area_element.h</code>·<code>scroll_view_element.h</code>·<code>scrollbar_element.h</code>·<code>zoom_view_element.h</code>·<code>layout_metrics.h</code></dd></div>
-          <div><dt>실습</dt><dd>도면 확대 보기 — 휠·끌기·키·맞춤·회전, <code>overlap</code>·<code>contain</code> 경계</dd></div>
-          <div><dt>먼저 읽기</dt><dd><a class="xref" href="layout.html">배치</a> · <a class="xref" href="input.html">입력과 초점</a> · <a class="xref" href="ui-tree.html">불변 UI tree</a></dd></div>
+          <div><dt>실습</dt><dd>도면 확대 보기 — 휠·드래그·키·맞춤·회전, <code>overlap</code>·<code>contain</code> 경계</dd></div>
+          <div><dt>먼저 읽기</dt><dd><a class="xref" href="layout.html">레이아웃</a> · <a class="xref" href="input.html">입력과 포커스</a> · <a class="xref" href="ui-tree.html">불변 UI tree</a></dd></div>
         </dl>
         <div class="goals">
           <h2><i class="ci" aria-hidden="true">&#xEB20;</i>이 문서를 읽으면</h2>
           <ol>
-            <li>흘리는 영역·원시 창·막대·확대 보기 가운데 무엇을 쓸지 고른다.</li>
+            <li>흘리는 영역·원시 창·스크롤바·확대 보기 가운데 무엇을 쓸지 고른다.</li>
             <li>스크롤 위치를 앱 상태로 들고 <code>scroll</code>·<code>scroll_to</code>·<code>scroll_to_percent</code>를 처리한다.</li>
-            <li>휠·터치·초점 되살리기가 어느 창으로 가는지 알고, 정책에서 잇는다.</li>
+            <li>휠·터치·포커스 되살리기가 어느 창으로 가는지 알고, 정책에서 잇는다.</li>
             <li>확대 보기의 배율·위치·회전을 도우미 함수로 다룬다.</li>
           </ol>
         </div>
@@ -88,36 +88,36 @@
       <section class="sec" id="overview">
         <header class="sec-head">
           <h2>어느 것을 쓰나</h2>
-          <p class="lede">긴 내용을 세로로 흘리면 흘리는 영역이 보통의 선택이다. 막대 자리나 임자를 손으로 정해야 할 때만 원시 창과 막대를 따로 쓴다. 확대·이동이 필요한 캔버스는 확대 보기다.</p>
+          <p class="lede">긴 내용을 세로로 흘리면 흘리는 영역이 보통의 선택이다. 스크롤바 자리나 임자를 손으로 정해야 할 때만 원시 창과 스크롤바를 따로 쓴다. 확대·이동이 필요한 캔버스는 확대 보기다.</p>
         </header>
         <div class="choose">
           <div class="panel">
             <h4><i class="ci" aria-hidden="true">&#xEB7F;</i><code>scroll_area_element</code></h4>
             <ul>
-              <li>세로 창, 오른쪽 막대, 치수 보고, 휠, 초점 되살리기를 한 자리에 묶는다.</li>
-              <li>설정 판, 글 미리보기, 그림 묶음처럼 목록이 아닌 긴 내용.</li>
-              <li>위치 메시지 하나(<code>scroll</code>)로 휠·막대·되살리기가 함께 선다.</li>
+              <li>세로 창, 오른쪽 스크롤바, 치수 보고, 휠, 포커스 되살리기를 한 자리에 묶는다.</li>
+              <li>설정 판, 텍스트 미리보기, 이미지 묶음처럼 리스트가 아닌 긴 내용.</li>
+              <li>위치 메시지 하나(<code>scroll</code>)로 휠·스크롤바·되살리기가 함께 선다.</li>
             </ul>
           </div>
           <div class="panel">
             <h4><i class="ci" aria-hidden="true">&#xEB4C;</i><code>scroll_view_element</code></h4>
             <ul>
-              <li>자르고 흘리기만 하는 원시 창. 막대(<code>scrollbar_element</code>)는 따로 둔다.</li>
-              <li>막대를 왼쪽에 두거나, 창 여럿이 막대 하나를 나눠 쓰거나, 휠의 임자를 표로 가를 때.</li>
+              <li>자르고 흘리기만 하는 원시 창. 스크롤바(<code>scrollbar_element</code>)는 따로 둔다.</li>
+              <li>스크롤바를 왼쪽에 두거나, 창 여럿이 스크롤바 하나를 나눠 쓰거나, 휠의 임자를 표로 가를 때.</li>
               <li>창 높이와 임자(<code>scroll_source</code>)를 앱이 맞춰야 한다.</li>
             </ul>
           </div>
           <div class="panel">
             <h4><i class="ci" aria-hidden="true">&#xEA6D;</i><code>zoom_view_element</code></h4>
             <ul>
-              <li>지도·도면·노드 그래프·큰 그림을 배율과 위치로 보인다. 회전은 알림만 한다.</li>
-              <li>휠·핀치·끌기·키·두 번 탭·경계 쓸기. 옆에 <code>zoom_controls_element</code> 단추.</li>
+              <li>지도·도면·노드 그래프·큰 이미지를 배율과 위치로 보인다. 회전은 알림만 한다.</li>
+              <li>휠·핀치·드래그·키·두 번 탭·경계 쓸기. 옆에 <code>zoom_controls_element</code> 버튼.</li>
               <li>배율·원점·각도가 앱 상태이고, 도우미 함수가 다음 값을 계산한다.</li>
             </ul>
           </div>
         </div>
         <div class="prose">
-          <p>목록과 표는 자기 막대와 흘리는 영역을 안에 품는다 (<a class="xref" href="lists.html">목록과 트리 뷰</a>, <a class="xref" href="table.html">표</a>). 가로로 흘리는 띠는 <code>strip_element</code>다 (<a class="xref" href="containers.html">배치 요소</a>). 어떤 컨테이너가 자르고 어떤 것이 흘리는지는 <a class="xref" href="layout.html#s8">배치: 컨테이너 지도</a>에 있다.</p>
+          <p>리스트와 테이블은 자기 스크롤바와 흘리는 영역을 안에 품는다 (<a class="xref" href="lists.html">리스트와 트리 뷰</a>, <a class="xref" href="table.html">테이블</a>). 가로로 흘리는 띠는 <code>strip_element</code>다 (<a class="xref" href="containers.html">레이아웃 컨테이너</a>). 어떤 컨테이너가 자르고 어떤 것이 흘리는지는 <a class="xref" href="layout.html#s8">레이아웃: 컨테이너 지도</a>에 있다.</p>
         </div>
         <div class="table-wrap">
           <table class="t">
@@ -127,11 +127,11 @@
               <tr><td>정책에서 휠과 Tab 되살리기를 잇기</td><td><code>route_wheel</code> · <code>route_reveal</code></td><td><a class="xref" href="#build-policy">정책</a></td></tr>
               <tr><td>위·아래 가장자리에 그림자나 구분선</td><td><code>scroll_edges</code></td><td><a class="xref" href="#build-edges">가장자리</a></td></tr>
               <tr><td>로그처럼 새 줄이 오면 끝을 따라가기</td><td><code>scroll_to_percent</code> + <code>metrics()</code></td><td><a class="xref" href="#build-follow">끝에 붙어 있기</a></td></tr>
-              <tr><td>막대 없이 창만, 또는 휠의 임자를 표로 가르기</td><td><code>scroll_view_element</code> + <code>scroll_source</code> · <code>scroll_route</code></td><td><a class="xref" href="#build-view">원시 창</a></td></tr>
-              <tr><td>막대를 왼쪽에 두기</td><td><code>scroll_view_element</code> + <code>scrollbar_element</code></td><td><a class="xref" href="#build-pair">창과 막대를 손으로</a></td></tr>
-              <tr><td>폭에 따라 높이가 정해지는 내용</td><td><code>set_content_height</code></td><td><a class="xref" href="#build-measured">배치에서 재는 높이</a></td></tr>
-              <tr><td>도면을 휠·핀치로 확대하고 끌어 옮기기</td><td><code>zoom_view_element</code> + <code>zoom_about</code> · <code>pan_by</code></td><td><a class="xref" href="#build-zoom">확대 보기</a></td></tr>
-              <tr><td>축소·확대·맞춤 단추, 폭 맞춤</td><td><code>zoom_controls_element</code> · <code>zoom_fit_actions</code></td><td><a class="xref" href="#build-zoom-buttons">확대 단추</a></td></tr>
+              <tr><td>스크롤바 없이 창만, 또는 휠의 임자를 표로 가르기</td><td><code>scroll_view_element</code> + <code>scroll_source</code> · <code>scroll_route</code></td><td><a class="xref" href="#build-view">원시 창</a></td></tr>
+              <tr><td>스크롤바를 왼쪽에 두기</td><td><code>scroll_view_element</code> + <code>scrollbar_element</code></td><td><a class="xref" href="#build-pair">창과 스크롤바를 손으로</a></td></tr>
+              <tr><td>폭에 따라 높이가 정해지는 내용</td><td><code>set_content_height</code></td><td><a class="xref" href="#build-measured">레이아웃에서 재는 높이</a></td></tr>
+              <tr><td>도면을 휠·핀치로 확대하고 드래그해 옮기기</td><td><code>zoom_view_element</code> + <code>zoom_about</code> · <code>pan_by</code></td><td><a class="xref" href="#build-zoom">확대 보기</a></td></tr>
+              <tr><td>축소·확대·맞춤 버튼, 폭 맞춤</td><td><code>zoom_controls_element</code> · <code>zoom_fit_actions</code></td><td><a class="xref" href="#build-zoom-buttons">확대 버튼</a></td></tr>
               <tr><td>두 손가락이나 키로 돌리기</td><td><code>rotate_by</code> · <code>rotated_bounds</code></td><td><a class="xref" href="#build-rotate">회전</a></td></tr>
               <tr><td>쪽 보기: 맞춤, 두 번 탭, 쓸어서 쪽 넘기기</td><td><code>zoom_bounds::contain</code> · <code>double_tap</code> · <code>edge_swipe</code></td><td><a class="xref" href="#build-pages">쪽 보기</a></td></tr>
               <tr><td>큰 그래프에서 보이는 것만 짓기</td><td>창의 내용 좌표 사각형</td><td><a class="xref" href="#build-visible">보이는 것만</a></td></tr>
@@ -142,8 +142,8 @@
 
       <section class="sec" id="concepts">
         <header class="sec-head">
-          <h2>개념: 위치는 앱이, 다듬기는 배치가</h2>
-          <p class="lede">요소는 흘러간 양을 기억하지 않는다. 앱이 준 값을 <code>arrange</code>에서 범위 안으로 다듬어 그리고, 사용자의 몸짓은 변화량 메시지로 돌려준다.</p>
+          <h2>개념: 위치는 앱이, 다듬기는 레이아웃이</h2>
+          <p class="lede">요소는 흘러간 양을 기억하지 않는다. 앱이 준 값을 <code>arrange</code>에서 범위 안으로 다듬어 그리고, 사용자의 제스처는 변화량 메시지로 돌려준다.</p>
         </header>
         <div class="table-wrap">
           <table class="t">
@@ -151,18 +151,18 @@
             <tbody>
               <tr><td>내용 전체 높이</td><td>앱 — 측정 단계가 없어서 담는 쪽이 알려 준다</td><td><code>content_height</code></td></tr>
               <tr><td>흘러간 양</td><td>앱 (범위 밖 값은 <code>arrange</code>가 다듬는다)</td><td><code>scroll_offset</code></td></tr>
-              <tr><td>창 높이·최대치·다듬은 위치</td><td>영역의 배치 결과</td><td>— (<code>arrange</code> 뒤의 <code>metrics()</code>)</td></tr>
-              <tr><td>확대 배율·원점·각도</td><td>앱 (보기는 다듬어 배치하고 <code>state()</code>로 알린다)</td><td><code>zoom</code> · <code>origin</code> · <code>rotation</code></td></tr>
-              <tr><td>휠·끌기·관성·두 번 탭의 진행</td><td>input thread의 <code>interaction_controller</code></td><td>—</td></tr>
+              <tr><td>창 높이·최대치·다듬은 위치</td><td>영역의 레이아웃 결과</td><td>— (<code>arrange</code> 뒤의 <code>metrics()</code>)</td></tr>
+              <tr><td>확대 배율·원점·각도</td><td>앱 (보기는 다듬어 arrange하고 <code>state()</code>로 알린다)</td><td><code>zoom</code> · <code>origin</code> · <code>rotation</code></td></tr>
+              <tr><td>휠·드래그·관성·두 번 탭의 진행</td><td>input thread의 <code>interaction_controller</code></td><td>—</td></tr>
             </tbody>
           </table>
         </div>
         <div class="prose">
           <ul>
-            <li><strong>한 식.</strong> 다듬기는 <code>clamp_scroll(content, viewport, offset)</code> — <code>[0, max(0, content − viewport)]</code>이고 영역·창·막대가 같은 식을 쓴다. 앱도 tree를 짓기 전에 이 함수로 상태를 다듬으면 모두가 같은 값을 본다.</li>
-            <li><strong>부호.</strong> 변화량이 양수면 offset이 늘고 내용이 위로(가로면 왼쪽으로) 간다. 휠·막대·되살리기·끌기 자동 스크롤이 모두 같다.</li>
-            <li><strong>걸음.</strong> 휠 한 눈금(120)은 48 논리 픽셀이다. 막대의 화살표 키 한 번도 48, Page는 창 길이 하나다.</li>
-            <li><strong>변화량과 절대 자리.</strong> 휠·끌기·키·되살리기는 변화량(<code>scroll</code>)만 낸다. 절대 자리(<code>scroll_to</code>)는 보조 기술의 값 정하기만 낸다. 앱은 받은 변화량을 <strong>지금 상태에 더한다</strong> — 절대 자리를 변화량으로 바꾸면 오래된 발행본 기준의 변화량이 겹쳐 쌓인다.</li>
+            <li><strong>한 식.</strong> 다듬기는 <code>clamp_scroll(content, viewport, offset)</code> — <code>[0, max(0, content − viewport)]</code>이고 영역·창·스크롤바가 같은 식을 쓴다. 앱도 tree를 짓기 전에 이 함수로 상태를 다듬으면 모두가 같은 값을 본다.</li>
+            <li><strong>부호.</strong> 변화량이 양수면 offset이 늘고 내용이 위로(가로면 왼쪽으로) 간다. 휠·스크롤바·되살리기·드래그 자동 스크롤이 모두 같다.</li>
+            <li><strong>걸음.</strong> 휠 한 눈금(120)은 48 논리 픽셀이다. 스크롤바의 화살표 키 한 번도 48, Page는 창 길이 하나다.</li>
+            <li><strong>변화량과 절대 자리.</strong> 휠·드래그·키·되살리기는 변화량(<code>scroll</code>)만 낸다. 절대 자리(<code>scroll_to</code>)는 보조 기술의 값 정하기만 낸다. 앱은 받은 변화량을 <strong>지금 상태에 더한다</strong> — 절대 자리를 변화량으로 바꾸면 오래된 발행본 기준의 변화량이 겹쳐 쌓인다.</li>
           </ul>
         </div>
         <h3>휠 한 눈금이 지나가는 길</h3>
@@ -181,14 +181,14 @@
             <tbody>
               <tr><td>세로 휠</td><td>좌표를 덮는 가장 안쪽·가장 위의 흘리는 컨테이너(<code>scroll_source</code>를 세운 것) 또는 확대 보기. <strong>축을 묻지 않는다</strong> — 가로 띠 위의 세로 휠은 그 띠를 흘린다. <code>hit_opaque</code> 방벽이 먼저 걸리면 아무 일도 없다</td></tr>
               <tr><td>가로 휠 (틸트·터치패드 가로)</td><td>가로 축의 창과 확대 보기만 받는다. 세로 창은 지나친다. 없으면 아무 일도 없다</td></tr>
-              <tr><td>터치 끌기</td><td>손가락이 움직인 축과 같은 축의 창만. 빠르게 쓸고 놓으면 관성으로 잇는다</td></tr>
-              <tr><td>초점 되살리기</td><td>키보드로 옮긴 초점을 <strong>품은</strong> 흘리는 조상 전부를 안쪽부터. 겹마다 메시지 하나, 이미 보이면 없다</td></tr>
+              <tr><td>터치 드래그</td><td>손가락이 움직인 축과 같은 축의 창만. 빠르게 쓸고 놓으면 관성으로 잇는다</td></tr>
+              <tr><td>포커스 되살리기</td><td>키보드로 옮긴 포커스를 <strong>품은</strong> 흘리는 조상 전부를 안쪽부터. 레이어마다 메시지 하나, 이미 보이면 없다</td></tr>
               <tr><td>표 있는 짝 (<code>scroll_route</code>)</td><td>앱이 id와 factory를 표로 준다. 처음 맞는 한 줄에서 끝난다</td></tr>
             </tbody>
           </table>
         </div>
         <div class="prose">
-          <p><code>scroll_area_element</code>는 <code>scroll_source</code>를 <strong><code>arrange</code>에서, 흘릴 것이 있을 때만</strong> 세운다. 흘릴 수 없는 창이 휠을 삼키면 그 위에서 바깥 판이 굴러가지 않기 때문이다. 설계 문서는 "생성 시점에 세운다"고 적었지만 코드는 배치 때다.</p>
+          <p><code>scroll_area_element</code>는 <code>scroll_source</code>를 <strong><code>arrange</code>에서, 흘릴 것이 있을 때만</strong> 세운다. 흘릴 수 없는 창이 휠을 삼키면 그 위에서 바깥 판이 굴러가지 않기 때문이다. 설계 문서는 "생성 시점에 세운다"고 적었지만 코드는 레이아웃 때다.</p>
         </div>
         <div class="code" data-lang="cpp" data-src="src/ui/ui_interaction.cpp:403-408,508-514" data-path="src/ui/ui_interaction.cpp" data-start="403"><script type="text/plain">
                     const ui_element* const owner { tree->root() != nullptr ? wheel_owner_at(*tree->root(), value.x, value.y) : nullptr };
@@ -206,12 +206,12 @@
                 for (input_action& action : policy_->on_focus_moved(*tree, snapshot_.focused))
                     actions.push_back(std::move(action));
 </script></div>
-        <div class="callout key"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">정책을 둔 앱은 휠과 되살리기를 직접 잇는다</span><code>interaction_policy</code>의 <code>on_wheel</code>·<code>on_focus_moved</code> 기본 구현은 빈 목록이다. 정책이 있으면 휠은 <code>on_wheel</code>로만 가므로 <code>return luil::route_wheel(tree, event, scroll_delta);</code>가 있어야 영역·목록·표가 휠에 움직인다 (확대 보기 <strong>안</strong>의 휠만 예외로 공통 길을 탄다). 정책이 없으면 controller가 휠을 직접 <code>route_wheel</code>로 보낸다 — 헤더 주석은 "휠 라우팅이 꺼진다"고 적었지만 코드는 그렇지 않다. 반면 초점 되살리기는 정책이 있어야만 일어난다. 정책이 없으면 Tab으로 창 밖의 컨트롤에 가도 화면이 따라오지 않는다.</div></div>
+        <div class="callout key"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">정책을 둔 앱은 휠과 되살리기를 직접 잇는다</span><code>interaction_policy</code>의 <code>on_wheel</code>·<code>on_focus_moved</code> 기본 구현은 빈 목록이다. 정책이 있으면 휠은 <code>on_wheel</code>로만 가므로 <code>return luil::route_wheel(tree, event, scroll_delta);</code>가 있어야 영역·리스트·테이블이 휠에 움직인다 (확대 보기 <strong>안</strong>의 휠만 예외로 공통 길을 탄다). 정책이 없으면 controller가 휠을 직접 <code>route_wheel</code>로 보낸다 — 헤더 주석은 "휠 라우팅이 꺼진다"고 적었지만 코드는 그렇지 않다. 반면 포커스 되살리기는 정책이 있어야만 일어난다. 정책이 없으면 Tab으로 창 밖의 컨트롤에 가도 화면이 따라오지 않는다.</div></div>
         <h3>확대 보기의 좌표</h3>
         <div class="prose">
           <ul>
             <li>원점(<code>origin</code>)·기준점(<code>anchor</code>)·이동량은 <strong>창 가운데 기준 논리 픽셀</strong>이다. 내용 경계(<code>content_bounds</code>)만 내용 좌표다.</li>
-            <li>내용 좌표 <code>p</code>는 창 가운데에서 <code>origin + zoom × R(rotation) p</code>에 선다. 배치는 내용 slot을 그 자리에 세우고 자식의 배율을 <code>배율 × zoom</code>으로 준다. 캔버스를 늘리지 않으므로 글자가 그 배율로 다시 그려지고 눌리는 자리가 그림과 같다.</li>
+            <li>내용 좌표 <code>p</code>는 창 가운데에서 <code>origin + zoom × R(rotation) p</code>에 선다. 레이아웃은 내용 slot을 그 자리에 세우고 자식의 배율을 <code>배율 × zoom</code>으로 준다. 캔버스를 늘리지 않으므로 글자가 그 배율로 다시 그려지고 눌리는 자리가 그림과 같다.</li>
             <li><strong>회전은 알림뿐이다.</strong> 보기는 내용을 돌리지 않는다. 돌려 그리기는 내용 요소가, 돌린 경계는 앱이 <code>rotated_bounds</code>로 준다.</li>
             <li>앱은 변화 메시지(<code>zoom_by</code>·<code>pan_by</code>·<code>rotate_by</code>)를 받으면 <strong>지금 상태</strong>에 같은 이름의 도우미(<code>zoom_about</code>·<code>pan_by</code>·<code>rotate_about</code>)를 적용한다. <code>zoom_to</code>만 절대 목표다.</li>
           </ul>
@@ -221,19 +221,19 @@
       <section class="sec" id="lab" data-toc="실습: 확대 보기">
         <header class="sec-head">
           <h2>실습: 확대 보기</h2>
-          <p class="lede">데모의 도면 페이지를 브라우저로 재현했다. 휠·끌기·키·단추가 낼 메시지와, 앱이 도우미 함수로 바꾼 상태가 쌓인다. 경계 방식을 바꿔 가며 가장자리까지 끌어 본다.</p>
+          <p class="lede">데모의 도면 페이지를 브라우저로 재현했다. 휠·드래그·키·버튼이 낼 메시지와, 앱이 도우미 함수로 바꾼 상태가 쌓인다. 경계 방식을 바꿔 가며 가장자리까지 드래그해 본다.</p>
         </header>
         <div class="lw" data-title="도면 확대 보기" data-surface="zoom_view_element · zoom_about · pan_by · zoom_to_fit" data-reset id="zl-lab">
           <div class="lw-body zl-grid">
             <div class="zl-tools" data-zl="tools"></div>
-            <div class="zl-view" data-zl="view" tabindex="0" aria-label="확대 보기 재현 — 휠로 확대, 끌어 이동, +·−·0·화살표·Page·Shift+←→/Home 키" data-keys></div>
-            <div class="zl-keys"><span><kbd>휠</kbd> 확대(포인터 기준)</span><span><kbd>Ctrl</kbd>+<kbd>휠</kbd></span><span><kbd>Shift</kbd>+<kbd>휠</kbd></span><span>가로 휠</span><span>끌기 이동</span><span><kbd>+</kbd><kbd>−</kbd><kbd>0</kbd></span><span><kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> 32</span><span><kbd>Page</kbd> 0.9배</span><span><kbd>Shift</kbd>+<kbd>←</kbd><kbd>→</kbd> 15° · <kbd>Shift</kbd>+<kbd>Home</kbd> 0°</span></div>
+            <div class="zl-view" data-zl="view" tabindex="0" aria-label="확대 보기 재현 — 휠로 확대, 드래그해 이동, +·−·0·화살표·Page·Shift+←→/Home 키" data-keys></div>
+            <div class="zl-keys"><span><kbd>휠</kbd> 확대(포인터 기준)</span><span><kbd>Ctrl</kbd>+<kbd>휠</kbd></span><span><kbd>Shift</kbd>+<kbd>휠</kbd></span><span>가로 휠</span><span>드래그 이동</span><span><kbd>+</kbd><kbd>−</kbd><kbd>0</kbd></span><span><kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> 32</span><span><kbd>Page</kbd> 0.9배</span><span><kbd>Shift</kbd>+<kbd>←</kbd><kbd>→</kbd> 15° · <kbd>Shift</kbd>+<kbd>Home</kbd> 0°</span></div>
             <div class="zl-panel">
               <dl class="zl-state" data-zl="state" aria-label="앱 상태"></dl>
               <div class="zl-log" data-zl="log" aria-live="polite" aria-label="메시지 기록"></div>
             </div>
           </div>
-          <div class="lw-foot">판정은 원본을 옮긴 함수다 — <code>zoom_about</code>·<code>pan_by</code>·<code>rotate_about</code>·<code>zoom_to_fit</code>·<code>zoom_fit_actions</code>·<code>pan_blocked</code>·<code>rotated_bounds</code>와 경계 다듬기(<code>overlap</code>·<code>contain</code>), 보기의 키, 휠의 확대·이동 갈래(<code>zoom_view_element.cpp</code>·<code>ui_interaction.cpp</code>). 원본 줄을 그대로 넣어 컴파일한 대조기의 무작위 입력 20,000건(배율 범위 끝, 창 = 여백 두 배, 내용 = 창 같은 경계 값을 섞었다, 비교 801,979개)에서 float 값까지 같았다. 다른 것은 세 건이다 — 휠의 배율 <code>std::pow(1.2f, 눈금)</code>가 절댓값 45를 넘는 분수 눈금(약 −45.7, 51.8, 63.5)에서 float 한 칸 달랐다. 이 실습은 휠 한 번을 한 눈금(±120)으로 보낸다. 앱 쪽은 데모처럼 메시지마다 지금 상태에 도우미를 적용하고, 짓기 전에 <code>zoom_about(…, 1, {})</code>로 다듬는다. 처음 상태만 모바일 데모처럼 맞춤이다. 옮기지 않은 것: 핀치·두 손가락 회전·두 번 탭·경계 쓸기(터치 몸짓의 시간 판정은 controller의 몫이다), 관성. 휠은 보기 위에서 늘 보기의 것이라 쪽이 흐르지 않는다 (luil의 확대 보기도 경계에서 휠을 넘기지 않는다). 그림은 재현이지 luil의 실제 렌더링이 아니다.</div>
+          <div class="lw-foot">판정은 원본을 옮긴 함수다 — <code>zoom_about</code>·<code>pan_by</code>·<code>rotate_about</code>·<code>zoom_to_fit</code>·<code>zoom_fit_actions</code>·<code>pan_blocked</code>·<code>rotated_bounds</code>와 경계 다듬기(<code>overlap</code>·<code>contain</code>), 보기의 키, 휠의 확대·이동 갈래(<code>zoom_view_element.cpp</code>·<code>ui_interaction.cpp</code>). 원본 줄을 그대로 넣어 컴파일한 대조기의 무작위 입력 20,000건(배율 범위 끝, 창 = 여백 두 배, 내용 = 창 같은 경계 값을 섞었다, 비교 801,979개)에서 float 값까지 같았다. 다른 것은 세 건이다 — 휠의 배율 <code>std::pow(1.2f, 눈금)</code>가 절댓값 45를 넘는 분수 눈금(약 −45.7, 51.8, 63.5)에서 float 한 칸 달랐다. 이 실습은 휠 한 번을 한 눈금(±120)으로 보낸다. 앱 쪽은 데모처럼 메시지마다 지금 상태에 도우미를 적용하고, 짓기 전에 <code>zoom_about(…, 1, {})</code>로 다듬는다. 처음 상태만 모바일 데모처럼 맞춤이다. 옮기지 않은 것: 핀치·두 손가락 회전·두 번 탭·경계 쓸기(터치 제스처의 시간 판정은 controller의 몫이다), 관성. 휠은 보기 위에서 늘 보기의 것이라 쪽이 흐르지 않는다 (luil의 확대 보기도 경계에서 휠을 넘기지 않는다). 그림은 재현이지 luil의 실제 렌더링이 아니다.</div>
         </div>
       </section>
 
@@ -282,11 +282,11 @@
         area->set_content(std::move(content));
 </script></div>
           <ol class="walk-steps-src">
-            <li data-lines="835-838" data-title="내용 높이">측정 단계가 없으므로 앱이 잰다. 고정 높이 줄로 쌓은 내용이라 <code>preferred_size</code>로 읽는다. 폭은 막대 칸(<code>scroll_area_bar_width</code>, 16 논리 픽셀)을 뺀 폭이다.</li>
+            <li data-lines="835-838" data-title="내용 높이">측정 단계가 없으므로 앱이 잰다. 고정 높이 줄로 쌓은 내용이라 <code>preferred_size</code>로 읽는다. 폭은 스크롤바 칸(<code>scroll_area_bar_width</code>, 16 논리 픽셀)을 뺀 폭이다.</li>
             <li data-lines="839-842" data-title="상태 다듬기">창이 커져 흘릴 것이 줄었으면 쌓인 위치를 <code>clamp_scroll</code>로 되돌린다. 그대로 두면 끝에서 굴린 휠이 보이지 않는 곳에 쌓여, 되돌릴 때 아무 일도 없는 것처럼 보인다.</li>
             <li data-lines="844-849" data-title="설정">owner, 내용 높이, 위치, 변화량 메시지, 보조 기술의 절대 자리 메시지.</li>
-            <li data-lines="850-851" data-title="막대 자리">막대 자리를 늘 지킨다(<code>always</code>). 내용이 늘고 줄어도 글 폭이 흔들리지 않는다.</li>
-            <li data-lines="852-855" data-title="이름과 내용">막대는 영역의 이름을 물려받는다. 내용은 하나다.</li>
+            <li data-lines="850-851" data-title="스크롤바 자리">스크롤바 자리를 늘 지킨다(<code>always</code>). 내용이 늘고 줄어도 텍스트 폭이 흔들리지 않는다.</li>
+            <li data-lines="852-855" data-title="이름과 내용">스크롤바는 영역의 이름을 물려받는다. 내용은 하나다.</li>
           </ol>
         </div>
         <div class="code" data-lang="cpp" data-src="examples/demo/windows_page.cpp:495-506" data-path="examples/demo/windows_page.cpp" data-start="495"><script type="text/plain">
@@ -304,7 +304,7 @@
         }
 </script></div>
         <div class="prose">
-          <p><code>handle</code>은 위쪽 끝(0)만 막는다. 아래쪽 끝(최대치)은 창 높이를 아는 짓기에서 다듬는다. 헤더 주석대로 <code>scroll</code> 하나가 넷을 함께 켠다 — 휠, 막대의 끌기와 키, 초점 되살리기. 끌기 중 가장자리 자동 스크롤도 같은 원천을 쓴다. <code>scroll</code>이 없으면 흘리지 않는 창이다 (막대도 휠도 되살리기도 없고 치수만 답한다).</p>
+          <p><code>handle</code>은 위쪽 끝(0)만 막는다. 아래쪽 끝(최대치)은 창 높이를 아는 짓기에서 다듬는다. 헤더 주석대로 <code>scroll</code> 하나가 넷을 함께 켠다 — 휠, 스크롤바의 드래그와 키, 포커스 되살리기. 드래그 중 가장자리 자동 스크롤도 같은 원천을 쓴다. <code>scroll</code>이 없으면 흘리지 않는 창이다 (스크롤바도 휠도 되살리기도 없고 치수만 답한다).</p>
         </div>
         <h3>여러 페이지가 쓰는 영역</h3>
         <div class="code" data-lang="cpp" data-src="examples/demo/common.cpp:194-215" data-path="examples/demo/common.cpp" data-start="194"><script type="text/plain">
@@ -332,7 +332,7 @@
     }
 </script></div>
         <div class="prose">
-          <p>데모 페이지 공용 틀이다. 첫 제목을 영역의 이름으로 준다. 막대는 영역이 세우는 부품이라 앱이 손댈 수 없고, 영역의 이름을 물려받는다 — 이름이 없으면 막대가 빈 이름으로 읽힌다. owner는 표면 안에서 유일해야 한다. 영역의 창(<code>scroll_area_view</code>)과 막대(<code>scroll_area_bar</code>)가 같은 owner를 쓰기 때문이다.</p>
+          <p>데모 페이지 공용 틀이다. 첫 제목을 영역의 이름으로 준다. 스크롤바는 영역이 세우는 부품이라 앱이 손댈 수 없고, 영역의 이름을 물려받는다 — 이름이 없으면 스크롤바가 빈 이름으로 읽힌다. owner는 표면 안에서 유일해야 한다. 영역의 창(<code>scroll_area_view</code>)과 스크롤바(<code>scroll_area_bar</code>)가 같은 owner를 쓰기 때문이다.</p>
         </div>
       </section>
 
@@ -354,7 +354,7 @@
     }
 </script></div>
         <div class="prose">
-          <p>표 없는 짝(<code>route_wheel(tree, event, delta)</code>·<code>route_reveal(tree, focused)</code>)은 자기 메시지를 든 컨테이너(<code>scroll_source</code>)를 찾는다. 영역·목록·표는 스스로 원천을 세우므로 이 두 줄이면 된다. 휠의 임자와 되살리기의 임자가 진짜로 갈리는 자리(탭 막대 따위)는 앱이 id와 factory를 표로 준다 — 표 있는 짝이다.</p>
+          <p>표 없는 짝(<code>route_wheel(tree, event, delta)</code>·<code>route_reveal(tree, focused)</code>)은 자기 메시지를 든 컨테이너(<code>scroll_source</code>)를 찾는다. 영역·리스트·테이블은 스스로 원천을 세우므로 이 두 줄이면 된다. 휠의 임자와 되살리기의 임자가 진짜로 갈리는 자리(탭 바 따위)는 앱이 id와 factory를 표로 준다 — 표 있는 짝이다.</p>
         </div>
         <div class="walk side">
           <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1414-1449" data-path="examples/demo_main.cpp" data-start="1414"><script type="text/plain">
@@ -401,7 +401,7 @@
             <li data-lines="1436-1449" data-title="되살리기도 같은 순서">이름 댄 표가 먼저, 표 없는 짝이 나중이다. 결과 칸을 <code>scroll_area_element</code>로 바꾼 것만으로 그 페이지의 되살리기가 선다.</li>
           </ol>
         </div>
-        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">한 컨테이너는 한 길에만 올린다</span>같은 창을 표와 <code>scroll_source</code> 둘 다에 올리면 같은 메시지가 두 번 나간다. 포인터로 잡은 초점과 가둠의 진입·복귀는 되살리지 않는다 — 누른 자리는 이미 보이고, 진입점과 복귀점은 앱이 보이는 곳에 둔다.</div></div>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">한 컨테이너는 한 길에만 올린다</span>같은 창을 표와 <code>scroll_source</code> 둘 다에 올리면 같은 메시지가 두 번 나간다. 포인터로 잡은 포커스와 가둠의 진입·복귀는 되살리지 않는다 — 누른 자리는 이미 보이고, 진입점과 복귀점은 앱이 보이는 곳에 둔다.</div></div>
       </section>
 
       <section class="sec" id="build-edges">
@@ -481,7 +481,7 @@ TEST_CASE("A scroll area with a percent factory exposes its scroll position", "[
 }
 </script></div>
         <div class="prose">
-          <p><code>scroll_to_percent</code>를 주면 영역이 보조 기술에 흘리는 창(UIA Pane + Scroll 패턴)으로 서고, 세로 백분율과 창 크기 백분율을 알린다. 늘어나는 목록에서 "끝"은 offset으로 정확히 말할 수 없어 백분율이 그대로 앱에 간다. 없으면 영역은 접근 tree에서 접히고 막대(RangeValue)만 선다.</p>
+          <p><code>scroll_to_percent</code>를 주면 영역이 보조 기술에 흘리는 창(UIA Pane + Scroll 패턴)으로 서고, 세로 백분율과 창 크기 백분율을 알린다. 늘어나는 리스트에서 "끝"은 offset으로 정확히 말할 수 없어 백분율이 그대로 앱에 간다. 없으면 영역은 접근 tree에서 접히고 스크롤바(RangeValue)만 선다.</p>
         </div>
 <div class="code tall" data-lang="cpp" data-label="로그 창: 끝 따라가기와 치수 되돌리기 (직접 작성)" data-compile="pre-follow"><script type="text/plain">
 constexpr luil::ui_element_kind kind_log { luil::application_element_kind(20) };
@@ -506,11 +506,11 @@ struct log_state
     float offset { 0.0f };
     // 보조 기술이 100%를 청했다 — "끝에 붙어 있으라"로 읽는다. 줄이 늘어도 끝을 따라간다.
     bool follow_end { false };
-    // 지난 배치에서 영역이 잰 치수다 (metrics()). 백분율을 offset으로 옮길 때 쓴다.
+    // 지난 레이아웃에서 영역이 잰 치수다 (metrics()). 백분율을 offset으로 옮길 때 쓴다.
     luil::scroll_metrics metrics {};
 };
 
-// make_frame 안에서 짓고 배치한다. 배치 뒤 영역이 다듬은 치수를 앱 상태에 되돌린다.
+// make_frame 안에서 짓고 arrange한다. 레이아웃 뒤 영역이 다듬은 치수를 앱 상태에 되돌린다.
 [[nodiscard]] luil::ui_tree arrange_log(log_state& state, const luil::rect_f& slot, const float scale)
 {
     const float content_height { static_cast<float>(state.lines.size()) * log_line_height };
@@ -532,7 +532,7 @@ struct log_state
     auto column { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_log, u8"lines" }, luil::stack_config {}) };
     for (std::size_t index = 0; index < state.lines.size(); ++index)
     {
-        // 줄마다 자리표가 유일해야 한다. 같은 글의 줄이 있어도 겹치지 않게 색인을 담는다.
+        // 줄마다 자리표가 유일해야 한다. 같은 텍스트의 줄이 있어도 겹치지 않게 색인을 담는다.
         const std::string number { std::to_string(index) };
         column->add(std::make_unique<luil::label_element>(luil::ui_element_id { kind_log, u8"line-" + std::u8string { number.begin(), number.end() } },
                         luil::label_config { .text = state.lines[index] }),
@@ -590,10 +590,10 @@ namespace sample {
 </script>
         <div class="prose">
           <ul>
-            <li><strong>치수 되돌리기.</strong> <code>make_frame</code> 안에서 배치한 뒤 <code>metrics()</code>를 상태에 쓴다. <code>arrange</code>가 다듬은 값이 정본이라 끝을 지나 쌓인 몫이 남지 않는다. 치수는 <code>arrange</code> 뒤에만 맞다.</li>
-            <li><strong>백분율에서 자리로.</strong> 지난 배치의 <code>maximum_scroll</code>로 옮긴다. 100이면 다음 짓기에서 새 끝으로 간다.</li>
-            <li><strong>휠이나 막대가 오면</strong> 따라가기를 끈다. 사용자가 위로 올라가 읽는 중에 끝으로 끌려가지 않는다.</li>
-            <li>줄마다 자리표가 유일해야 한다. 같은 글의 줄이 있어도 겹치지 않게 색인을 담는다.</li>
+            <li><strong>치수 되돌리기.</strong> <code>make_frame</code> 안에서 arrange한 뒤 <code>metrics()</code>를 상태에 쓴다. <code>arrange</code>가 다듬은 값이 정본이라 끝을 지나 쌓인 몫이 남지 않는다. 치수는 <code>arrange</code> 뒤에만 맞다.</li>
+            <li><strong>백분율에서 자리로.</strong> 지난 레이아웃의 <code>maximum_scroll</code>로 옮긴다. 100이면 다음 짓기에서 새 끝으로 간다.</li>
+            <li><strong>휠이나 스크롤바가 오면</strong> 따라가기를 끈다. 사용자가 위로 올라가 읽는 중에 끝으로 끌려가지 않는다.</li>
+            <li>줄마다 자리표가 유일해야 한다. 같은 텍스트의 줄이 있어도 겹치지 않게 색인을 담는다.</li>
           </ul>
         </div>
       </section>
@@ -601,7 +601,7 @@ namespace sample {
       <section class="sec" id="build-view">
         <header class="sec-head">
           <h2>만들기: 원시 창</h2>
-          <p class="lede"><code>scroll_view_element</code>는 자르고 흘리기만 한다. 막대도 메시지도 없다. 휠·터치·되살리기의 임자가 되려면 앱이 <code>scroll_source</code>를 달거나 표에 이름을 댄다.</p>
+          <p class="lede"><code>scroll_view_element</code>는 자르고 흘리기만 한다. 스크롤바도 메시지도 없다. 휠·터치·되살리기의 임자가 되려면 앱이 <code>scroll_source</code>를 달거나 표에 이름을 댄다.</p>
         </header>
         <div class="code" data-lang="cpp" data-src="examples/widgets/app.cpp:212-220" data-path="examples/widgets/app.cpp" data-start="212"><script type="text/plain">
         // 섹션이 창보다 길면(낮은 창, 가로로 돌린 휴대폰) 흘려 본다. 휠과 터치 쓸기가
@@ -626,7 +626,7 @@ namespace sample {
             <li><strong>id는 앱이 정한다.</strong> 라이브러리에 원시 창의 kind가 없다 — 앱 kind(<code>application_element_kind</code>)를 쓴다. 설계 문서의 예가 쓰는 <code class="free">ui_element_kind::scroll_view</code>는 없는 이름이다.</li>
             <li><strong>짓기 전에 다듬는다.</strong> widgets 셸은 <code>handle</code>에서 더하기만 하고, 짓기에서 <code>clamp_scroll</code>로 다듬는다.</li>
             <li><strong>원천을 단다.</strong> <code>set_scroll_source</code>에 변화량 factory와 배율을 준다. 배율은 겹친 창의 되살리기가 쓴다.</li>
-            <li>내용 slot의 높이는 <code>max(내용, 창)</code>이고, 다듬은 offset이 내용의 배치 문맥으로 전해진다 (붙는 머리행이 쓴다). 그리기와 hit test가 창 밖에서 함께 잘린다.</li>
+            <li>내용 slot의 높이는 <code>max(내용, 창)</code>이고, 다듬은 offset이 내용의 레이아웃 문맥으로 전해진다 (붙는 머리행이 쓴다). 그리기와 hit test가 창 밖에서 함께 잘린다.</li>
           </ul>
         </div>
         <h3>표로 임자를 가르기</h3>
@@ -671,16 +671,16 @@ namespace sample {
     }
 </script></div>
         <div class="prose">
-          <p>그룹 목록의 창은 원천을 달지 않고, 목록 페이지가 휠 표와 되살리기 표에 그 창의 id를 이름 댄다. 휠은 포인터가 덮는 것을 묻고 되살리기는 초점을 품는 것을 물으므로 두 표는 같은 표가 아니다. 영역 바깥(막대 칸까지 품은 판)을 이름 대면 마지막 행이 막대 밑에 남는다 — <strong>창의 id</strong>를 댄다.</p>
+          <p>그룹 목록의 창은 원천을 달지 않고, 목록 페이지가 휠 표와 되살리기 표에 그 창의 id를 이름 댄다. 휠은 포인터가 덮는 것을 묻고 되살리기는 포커스를 품는 것을 물으므로 두 표는 같은 표가 아니다. 영역 바깥(스크롤바 칸까지 품은 판)을 이름 대면 마지막 행이 스크롤바 밑에 남는다 — <strong>창의 id</strong>를 댄다.</p>
         </div>
       </section>
 
       <section class="sec" id="build-pair">
         <header class="sec-head">
-          <h2>만들기: 창과 막대를 손으로 나란히</h2>
-          <p class="lede">막대를 왼쪽에 두는 것처럼 영역의 조립(세로 창 + 오른쪽 막대)이 맞지 않을 때다. 창 높이를 앱이 알아 막대에 줘야 하고, 창과 막대에 같은 factory를 준다.</p>
+          <h2>만들기: 창과 스크롤바를 손으로 나란히</h2>
+          <p class="lede">스크롤바를 왼쪽에 두는 것처럼 영역의 조립(세로 창 + 오른쪽 스크롤바)이 맞지 않을 때다. 창 높이를 앱이 알아 스크롤바에 줘야 하고, 창과 스크롤바에 같은 factory를 준다.</p>
         </header>
-<div class="code" data-lang="cpp" data-label="막대를 왼쪽에 둔 미리보기 (직접 작성)" data-compile="pre-pair"><script type="text/plain">
+<div class="code" data-lang="cpp" data-label="스크롤바를 왼쪽에 둔 미리보기 (직접 작성)" data-compile="pre-pair"><script type="text/plain">
 constexpr luil::ui_element_kind kind_preview { luil::application_element_kind(30) };
 
 struct preview_scroll_intent
@@ -692,14 +692,14 @@ struct preview_scroll_to_intent
     float offset { 0.0f };
 };
 
-// 원시 도구 둘을 손으로 나란히 놓는다 (막대를 왼쪽에 두는 배치처럼 scroll_area_element의 조립이 맞지 않을 때).
-//  - 창 높이(viewport_height)는 앱이 배치 상수에서 구해 막대에 준다. 틀리면 thumb와 흘릴 양이 어긋난다 —
+// 원시 도구 둘을 손으로 나란히 놓는다 (스크롤바를 왼쪽에 두는 레이아웃처럼 scroll_area_element의 조립이 맞지 않을 때).
+//  - 창 높이(viewport_height)는 앱이 레이아웃 상수에서 구해 스크롤바에 준다. 틀리면 thumb와 흘릴 양이 어긋난다 —
 //    그래서 보통은 scroll_area_element를 쓴다.
-//  - 휠·초점 되살리기의 임자는 창(scroll_view)이고, 막대는 끌기·누름·키·보조 기술의 자리다. 두 곳에 같은 factory다.
+//  - 휠·포커스 되살리기의 임자는 창(scroll_view)이고, 스크롤바는 드래그·누름·키·보조 기술의 자리다. 두 곳에 같은 factory다.
 [[nodiscard]] std::unique_ptr<luil::ui_element> build_preview(std::unique_ptr<luil::ui_element> content, const float content_height, float& scroll_offset,
     const float viewport_height, const float scale)
 {
-    // tree를 짓기 전에 같은 식으로 다듬는다 — 창·막대·앱이 같은 값을 본다.
+    // tree를 짓기 전에 같은 식으로 다듬는다 — 창·스크롤바·앱이 같은 값을 본다.
     scroll_offset = luil::clamp_scroll(content_height, viewport_height, scroll_offset);
     const auto scroll = [](const float delta) { return luil::make_app_action(preview_scroll_intent { delta }); };
 
@@ -716,14 +716,14 @@ struct preview_scroll_to_intent
     bar_config.viewport_height = viewport_height;
     bar_config.scroll_offset = scroll_offset;
     auto bar { std::make_unique<luil::scrollbar_element>(luil::ui_element_id { kind_preview, u8"bar" }, std::move(bar_config)) };
-    // 막대는 factory가 있으면 스스로 Tab 자리가 된다. 흘릴 것이 없는 frame에서는 자리를 거둔다 — 끌 수도 누를 수도
-    // 없는 막대에 초점이 서면 키가 조용히 사라진다 (scroll_area_element가 하는 판정과 같다).
+    // 스크롤바는 factory가 있으면 스스로 Tab 자리가 된다. 흘릴 것이 없는 frame에서는 자리를 거둔다 — 드래그할 수도 누를 수도
+    // 없는 스크롤바에 포커스가 서면 키가 조용히 사라진다 (scroll_area_element가 하는 판정과 같다).
     bar->set_tab_stop(content_height > viewport_height);
 
     luil::stack_config row_config {};
     row_config.direction = luil::stack_direction::row;
     auto row { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_preview, u8"row" }, row_config) };
-    // 막대를 왼쪽에 둔다. 막대 칸 폭은 영역과 같은 값을 쓴다 (보이는 막대 8 + 여백 8).
+    // 스크롤바를 왼쪽에 둔다. 스크롤바 칸 폭은 영역과 같은 값을 쓴다 (보이는 스크롤바 8 + 여백 8).
     row->add(std::move(bar), luil::scroll_area_bar_width);
     row->add_flexible(std::move(view));
     return row;
@@ -744,18 +744,18 @@ namespace sample {
 </script>
         <div class="prose">
           <ul>
-            <li><strong>창 높이</strong>는 앱이 배치 상수에서 구해 막대에 준다. 틀리면 thumb 길이와 흘릴 양이 어긋난다 — 영역이 생긴 까닭이 이것이다. 막대를 <strong>안에 담는</strong> 컨테이너를 직접 짓는다면 자기 <code>arrange</code>에서 막대를 배치하기 전에 <code>set_metrics</code>를 부른다.</li>
-            <li><strong>임자.</strong> 휠·되살리기의 임자는 창이고, 막대는 끌기·누름·키·보조 기술의 자리다. 흘릴 것이 있을 때만 원천을 단다 (영역과 같은 판정).</li>
-            <li><strong>Tab 자리.</strong> factory가 있는 막대는 스스로 Tab 자리가 된다. 흘릴 것이 없는 frame에서는 앱이 <code>set_tab_stop(false)</code>로 거둔다 — 끌 수도 누를 수도 없는 막대에 초점이 서면 키가 조용히 삼켜진다. 영역은 이 판정을 스스로 한다.</li>
-            <li><strong>막대 칸 폭</strong>은 영역과 같은 <code>scroll_area_bar_width</code>(보이는 막대 8 + 여백 8)를 쓴다.</li>
+            <li><strong>창 높이</strong>는 앱이 레이아웃 상수에서 구해 스크롤바에 준다. 틀리면 thumb 길이와 흘릴 양이 어긋난다 — 영역이 생긴 까닭이 이것이다. 스크롤바를 <strong>안에 담는</strong> 컨테이너를 직접 짓는다면 자기 <code>arrange</code>에서 스크롤바를 arrange하기 전에 <code>set_metrics</code>를 부른다.</li>
+            <li><strong>임자.</strong> 휠·되살리기의 임자는 창이고, 스크롤바는 드래그·누름·키·보조 기술의 자리다. 흘릴 것이 있을 때만 원천을 단다 (영역과 같은 판정).</li>
+            <li><strong>Tab 자리.</strong> factory가 있는 스크롤바는 스스로 Tab 자리가 된다. 흘릴 것이 없는 frame에서는 앱이 <code>set_tab_stop(false)</code>로 거둔다 — 드래그할 수도 누를 수도 없는 스크롤바에 포커스가 서면 키가 조용히 삼켜진다. 영역은 이 판정을 스스로 한다.</li>
+            <li><strong>스크롤바 칸 폭</strong>은 영역과 같은 <code>scroll_area_bar_width</code>(보이는 스크롤바 8 + 여백 8)를 쓴다.</li>
           </ul>
         </div>
       </section>
 
       <section class="sec" id="build-measured">
         <header class="sec-head">
-          <h2>만들기: 배치에서 재는 높이</h2>
-          <p class="lede">폭으로 줄을 접는 글처럼 높이가 배치에서 정해지는 내용은, 담는 쪽이 자기 <code>arrange</code>에서 영역을 배치하기 <strong>전에</strong> <code>set_content_height</code>를 부른다.</p>
+          <h2>만들기: 레이아웃에서 재는 높이</h2>
+          <p class="lede">폭으로 줄을 접는 텍스트처럼 높이가 레이아웃에서 정해지는 내용은, 담는 쪽이 자기 <code>arrange</code>에서 영역을 arrange하기 <strong>전에</strong> <code>set_content_height</code>를 부른다.</p>
         </header>
         <div class="code" data-lang="cpp" data-src="src/ui/text_area_element.cpp:636-655" data-path="src/ui/text_area_element.cpp" data-start="636"><script type="text/plain">
         const float bar { config_.scroll != nullptr ? std::min(scroll_area_bar_width * scale_, context.slot.width) : 0.0f };
@@ -780,7 +780,7 @@ namespace sample {
         area_->arrange(context.for_child(area_slot));
 </script></div>
         <div class="prose">
-          <p>여러 줄 텍스트 칸이 안에 품은 영역을 이렇게 쓴다. 막대 폭을 뺀 폭으로 줄을 접고, 줄 수로 높이를 정한 뒤 영역을 배치한다. 같은 tree에서 영역을 두 번 배치하지 않는다 — 영역은 창을 한 번만 배치하고, 그 안의 가상 목록은 높이가 있는 첫 배치에서만 행을 짓는다.</p>
+          <p>여러 줄 텍스트 칸이 안에 품은 영역을 이렇게 쓴다. 스크롤바 폭을 뺀 폭으로 줄을 접고, 줄 수로 높이를 정한 뒤 영역을 arrange한다. 같은 tree에서 영역을 두 번 arrange하지 않는다 — 영역은 창을 한 번만 arrange하고, 그 안의 가상 리스트는 높이가 있는 첫 레이아웃에서만 행을 짓는다.</p>
         </div>
       </section>
 
@@ -890,16 +890,16 @@ namespace sample {
           <ul>
             <li><code>zoom_about</code>은 배율을 범위로 다듬고 <strong>실제 비율</strong>(다음 배율 ÷ 지금 배율)로 원점을 옮긴다: <code>origin' = anchor − (anchor − origin) × ratio</code>. 그래서 상한에서 더 키우려 해도 기준점 아래의 내용이 미끄러지지 않는다.</li>
             <li>두 메시지가 한 번에 오면(핀치의 이동과 확대, 맞춤의 확대와 이동) <strong>온 순서대로</strong> 지금 상태에 적용한다.</li>
-            <li>설정이 잘못되면 생성자가 <code>std::invalid_argument</code>를 던진다 (<a class="xref" href="#config">설정</a>). 범위 밖의 양수 배율·원점은 배치가 다듬는다.</li>
-            <li>내용은 하나다. 둘째 <code>set_content</code>는 <code>std::logic_error</code>를 던진다. 보기 자신이 Tab 자리이고, 키는 보기에 초점이 있을 때만 온다.</li>
+            <li>설정이 잘못되면 생성자가 <code>std::invalid_argument</code>를 던진다 (<a class="xref" href="#config">설정</a>). 범위 밖의 양수 배율·원점은 레이아웃이 다듬는다.</li>
+            <li>내용은 하나다. 둘째 <code>set_content</code>는 <code>std::logic_error</code>를 던진다. 보기 자신이 Tab 자리이고, 키는 보기에 포커스가 있을 때만 온다.</li>
           </ul>
         </div>
       </section>
 
       <section class="sec" id="build-zoom-buttons">
         <header class="sec-head">
-          <h2>만들기: 확대 단추와 축 맞춤</h2>
-          <p class="lede"><code>zoom_controls_element</code>는 축소·배율 글·확대·맞춤 단추를 짓는다. 폭 맞춤·높이 맞춤은 <code>zoom_fit_actions</code>로 앱이 단추를 단다.</p>
+          <h2>만들기: 확대 버튼과 축 맞춤</h2>
+          <p class="lede"><code>zoom_controls_element</code>는 축소·배율 텍스트·확대·맞춤 버튼을 짓는다. 폭 맞춤·높이 맞춤은 <code>zoom_fit_actions</code>로 앱이 버튼을 단다.</p>
         </header>
         <div class="code" data-lang="cpp" data-src="examples/demo/zoom_page.cpp:126-150" data-path="examples/demo/zoom_page.cpp" data-start="126"><script type="text/plain">
         // 축 맞춤 단추 둘이다 (image-frames-scaling-design.md). 계산은 라이브러리의 `zoom_fit_actions`이고 단추 글은 앱이 단다.
@@ -930,10 +930,10 @@ namespace sample {
 </script></div>
         <div class="prose">
           <ul>
-            <li><code>zoom_controls_config::viewport</code>는 <strong>보기의 논리 크기</strong>다. 단추 줄의 폭이 아니다. 맞춤 메시지가 이 창으로 계산된다.</li>
-            <li>축소·확대는 가운데 기준 <code>zoom_by(1 / 1.2)</code>·<code>zoom_by(1.2)</code>이고, 범위 끝이면 그 단추가 비활성이다. 배율 글은 반올림한 백분율이다.</li>
-            <li>맞춤 단추는 내용 경계가 있을 때만 서고, <code>zoom_by</code> 다음 <code>pan_by</code> 두 메시지를 낸다. 이미 맞춘 상태면 빈 목록이다.</li>
-            <li>단추의 글이 곧 접근 이름이다. 칸이 비면 기본 문구(축소·확대·맞춤)다. 자연 폭은 단추 56·글 64·간격 4 논리 픽셀이라 네 칸이면 244다 — 데모가 그 폭을 준다.</li>
+            <li><code>zoom_controls_config::viewport</code>는 <strong>보기의 논리 크기</strong>다. 버튼 줄의 폭이 아니다. 맞춤 메시지가 이 창으로 계산된다.</li>
+            <li>축소·확대는 가운데 기준 <code>zoom_by(1 / 1.2)</code>·<code>zoom_by(1.2)</code>이고, 범위 끝이면 그 버튼이 비활성이다. 배율 텍스트는 반올림한 백분율이다.</li>
+            <li>맞춤 버튼은 내용 경계가 있을 때만 서고, <code>zoom_by</code> 다음 <code>pan_by</code> 두 메시지를 낸다. 이미 맞춘 상태면 빈 목록이다.</li>
+            <li>버튼의 텍스트가 곧 접근 이름이다. 칸이 비면 기본 문구(축소·확대·맞춤)다. 자연 폭은 버튼 56·텍스트 64·간격 4 논리 픽셀이라 네 칸이면 244다 — 데모가 그 폭을 준다.</li>
             <li>축 맞춤(<code>zoom_fit::width</code>·<code>zoom_fit::height</code>)은 맞추지 않는 축에서 지금 창 가운데의 내용 자리를 지킨다. 데모는 상한 5배로 부른다.</li>
           </ul>
         </div>
@@ -966,7 +966,7 @@ namespace sample {
             }
 </script></div>
         <div class="prose">
-          <p>도면 요소의 배치다. slot은 돌린 경계(<code>rotated_bounds</code>)의 자리라, 내용 원점의 화면 자리는 거기서 돌린 경계의 왼쪽 위를 뺀 곳이다. 노드는 가운데만 <code>rotate_point</code>로 돌리고 글자는 세운 채 둔다 — 회전한 자리의 축 정렬 slot이라 hit test와 접근성 bounds가 그대로 맞는다. 격자는 그리기에서 캔버스를 돌려 긋는다.</p>
+          <p>도면 요소의 레이아웃이다. slot은 돌린 경계(<code>rotated_bounds</code>)의 자리라, 내용 원점의 화면 자리는 거기서 돌린 경계의 왼쪽 위를 뺀 곳이다. 노드는 가운데만 <code>rotate_point</code>로 돌리고 글자는 세운 채 둔다 — 회전한 자리의 축 정렬 slot이라 hit test와 접근성 bounds가 그대로 맞는다. 격자는 그리기에서 캔버스를 돌려 긋는다.</p>
         </div>
         <div class="code" data-lang="cpp" data-src="examples/demo/zoom_page.cpp:157-178" data-path="examples/demo/zoom_page.cpp" data-start="157"><script type="text/plain">
         // 회전 단추 셋과 지금 각도다. 단추는 키(Shift+←/→/Home)와 같은 `rotate_by` 메시지를 보내 UIA가 Invoke로 되풀이한다.
@@ -994,10 +994,10 @@ namespace sample {
 </script></div>
         <div class="prose">
           <ul>
-            <li>단추는 키(Shift+←/→/Home)와 같은 <code>rotate_by</code>를 보낸다. 0도 복귀는 지금 각도를 되돌리는 상대 각도라, 이미 0도면 단추를 끈다 — 켜 둔 채 빈 동작을 내면 보조 기술의 Invoke가 오류로 끝난다.</li>
+            <li>버튼은 키(Shift+←/→/Home)와 같은 <code>rotate_by</code>를 보낸다. 0도 복귀는 지금 각도를 되돌리는 상대 각도라, 이미 0도면 버튼을 끈다 — 켜 둔 채 빈 동작을 내면 보조 기술의 Invoke가 오류로 끝난다.</li>
             <li><code>rotate_about</code>은 기준점 아래의 내용을 두고 돌린다. <strong>경계를 다듬지 않는다</strong> — 각도가 바뀌면 돌린 경계도 바뀌므로, 새 각도의 설정으로 <code>zoom_about(config, viewport, 1.0f, {})</code>을 다시 불러 다듬는다 (데모는 짓기 전의 그 한 줄로 한다).</li>
             <li>두 손가락 회전은 핀치와 함께 온다. 문턱은 6°(<code>minimum_rotation_angle</code>)이고, <code>rotate_by</code>가 없으면 회전이 없다 (Shift+화살표는 이동으로 남는다).</li>
-            <li><code>rotation</code>은 (−180, 180]으로 접힌다. 보기는 이 값을 배치·그리기에 쓰지 않고 <code>state()</code>와 Shift+Home(0도 복귀)이 읽는다.</li>
+            <li><code>rotation</code>은 (−180, 180]으로 접힌다. 보기는 이 값을 레이아웃·그리기에 쓰지 않고 <code>state()</code>와 Shift+Home(0도 복귀)이 읽는다.</li>
           </ul>
         </div>
       </section>
@@ -1074,7 +1074,7 @@ namespace sample {
         <div class="prose">
           <ul>
             <li><strong><code>bounds = zoom_bounds::contain</code></strong>: 창보다 작은 축은 가운데에 고정하고, 큰 축은 빈 곳이 보이지 않게 한다. 기본 <code>overlap</code>은 축마다 겹침을 1 논리 픽셀만 남겨, 큰 도면의 가장자리를 창 가운데로 옮길 수 있다.</li>
-            <li><strong><code>edge_swipe</code></strong>: 터치·펜 접촉이 끝날 때, 경계에 막힌 쓸기를 한 번 알린다. 기준은 막힌 거리 32 이상·옮겨진 거리 32 미만·막힌 쪽 속도 초당 300 이상(<code>zoom_edge_swipe_config</code>)이다. 핀치가 섞인 접촉과 마우스 끌기는 알리지 않는다. 확대한 채 끝까지 끈 접촉도 쓸기가 아니다 — 끝에 닿은 뒤 한 번 더 쓸어야 한다.</li>
+            <li><strong><code>edge_swipe</code></strong>: 터치·펜 접촉이 끝날 때, 경계에 막힌 쓸기를 한 번 알린다. 기준은 막힌 거리 32 이상·옮겨진 거리 32 미만·막힌 쪽 속도 초당 300 이상(<code>zoom_edge_swipe_config</code>)이다. 핀치가 섞인 접촉과 마우스 드래그는 알리지 않는다. 확대한 채 끝까지 드래그한 접촉도 쓸기가 아니다 — 끝에 닿은 뒤 한 번 더 쓸어야 한다.</li>
             <li><strong><code>double_tap = { .enabled = true }</code></strong>: 기준 배율(경계가 있으면 맞춤, 없으면 100%)과 1% 안이면 탭한 점을 기준으로 <code>factor</code>(기본 2)배로 키우고, 아니면 기준으로 돌아간다. <code>zoom_by</code>와 <code>pan_by</code>가 <strong>둘 다 있어야</strong> 선다. 첫 탭을 늦추지 않으므로 내용에 탭 동작이 있으면 그것도 실행된다 — 탭 동작이 없는 보기에서만 켠다.</li>
             <li><strong>처음 맞춤</strong>: 창 크기를 처음 안 짓기에서 한 번 <code>zoom_to_fit</code>으로 맞춘다. 쪽을 넘기면 각도를 0으로 세우고 다시 맞춘다.</li>
           </ul>
@@ -1110,7 +1110,7 @@ namespace sample {
 }
 </script>
         <div class="prose">
-          <p>창의 논리 범위는 가운데 기준 <code>[−w/2, w/2] × [−h/2, h/2]</code>이고, 내용 좌표 <code>p</code>는 <code>origin + zoom × p</code>에 선다 (회전 0도). 그것을 되돌린 것이 위 식이다. 회전한 보기라면 창의 네 꼭짓점에서 원점을 빼고 배율로 나눈 뒤 <code>rotate_point(…, −rotation)</code>으로 되돌려 경계 상자를 잡는다 (헤더의 좌표 규칙 <code>origin + zoom × R(rotation) p</code>를 거꾸로 푼 것이다). 핀치 동안 낡은 그림만 늘리는 모드는 없다 — 큰 그래프는 이렇게 짓는 양을 줄인다.</p>
+          <p>창의 논리 범위는 가운데 기준 <code>[−w/2, w/2] × [−h/2, h/2]</code>이고, 내용 좌표 <code>p</code>는 <code>origin + zoom × p</code>에 선다 (회전 0도). 그것을 되돌린 것이 위 식이다. 회전한 보기라면 창의 네 꼭짓점에서 원점을 빼고 배율로 나눈 뒤 <code>rotate_point(…, −rotation)</code>으로 되돌려 경계 상자를 잡는다 (헤더의 좌표 규칙 <code>origin + zoom × R(rotation) p</code>를 거꾸로 푼 것이다). 핀치 동안 낡은 이미지만 늘리는 모드는 없다 — 큰 그래프는 이렇게 짓는 양을 줄인다.</p>
         </div>
       </section>
 
@@ -1211,23 +1211,23 @@ namespace sample {
     };
 </script></div>
               <ol class="walk-steps-src">
-                <li data-lines="13-27" data-title="막대를 세울 때"><code>automatic</code>은 흘릴 것이 있을 때만 세우고 없으면 칸을 내준다. <code>always</code>는 늘 자리를 지킨다. <code>never</code>는 짓지 않는다 — 휠과 되살리기는 흘릴 것이 있으면 산다.</li>
+                <li data-lines="13-27" data-title="스크롤바를 세울 때"><code>automatic</code>은 흘릴 것이 있을 때만 세우고 없으면 칸을 내준다. <code>always</code>는 늘 자리를 지킨다. <code>never</code>는 짓지 않는다 — 휠과 되살리기는 흘릴 것이 있으면 산다.</li>
                 <li data-lines="29-49" data-title="치수">앱이 채우지 않고 <code>metrics()</code>로 읽는다. 전부 논리 픽셀이고 <code>arrange</code> 뒤에 맞다. 창 높이는 창이 실제로 받은 높이다.</li>
                 <li data-lines="51-60" data-title="내용과 위치">owner(표면 안에서 유일), 내용 전체 높이(앱이 준다), 흘러간 양(앱 상태).</li>
-                <li data-lines="61-81" data-title="세 메시지">변화량 <code>scroll</code>이 휠·막대·되살리기를 함께 켠다. 절대 자리 <code>scroll_to</code>는 막대의 값 정하기, <code>scroll_to_percent</code>는 영역의 백분율 정하기다.</li>
-                <li data-lines="82-97" data-title="막대와 가장자리">막대 보이기, 막대가 Tab 자리인가(흘릴 것이 없으면 이 값과 무관하게 아니다), 가장자리 그림자·구분선.</li>
+                <li data-lines="61-81" data-title="세 메시지">변화량 <code>scroll</code>이 휠·스크롤바·되살리기를 함께 켠다. 절대 자리 <code>scroll_to</code>는 스크롤바의 값 정하기, <code>scroll_to_percent</code>는 영역의 백분율 정하기다.</li>
+                <li data-lines="82-97" data-title="스크롤바와 가장자리">스크롤바 보이기, 스크롤바가 Tab 자리인가(흘릴 것이 없으면 이 값과 무관하게 아니다), 가장자리 그림자·구분선.</li>
               </ol>
             </div>
             <div class="table-wrap">
               <table class="t">
                 <thead><tr><th>필드</th><th>기본값</th><th>없거나 비면</th></tr></thead>
                 <tbody>
-                  <tr><td><code>owner</code></td><td>빈 글</td><td>같은 표면의 영역끼리 창·막대 자리표가 겹친다</td></tr>
-                  <tr><td><code>content_height</code></td><td>0</td><td>흘릴 것이 없다. 측정 단계가 없으니 앱이 준다 (배치에서 정해지면 <code>set_content_height</code>)</td></tr>
-                  <tr><td><code>scroll</code></td><td>없음</td><td>흘리지 않는 창이다. 막대·휠·되살리기가 모두 없고 치수만 답한다</td></tr>
-                  <tr><td><code>scroll_to</code></td><td>없음</td><td>막대 값이 보조 기술에 읽기 전용이다</td></tr>
-                  <tr><td><code>scroll_to_percent</code></td><td>없음</td><td>영역이 접근 tree에서 접히고 막대(RangeValue)만 선다</td></tr>
-                  <tr><td><code>bar</code></td><td><code>scrollbar_visibility::automatic</code></td><td>— (<code>always</code>는 글 폭이 흔들리지 않는다)</td></tr>
+                  <tr><td><code>owner</code></td><td>빈 텍스트</td><td>같은 표면의 영역끼리 창·스크롤바 자리표가 겹친다</td></tr>
+                  <tr><td><code>content_height</code></td><td>0</td><td>흘릴 것이 없다. 측정 단계가 없으니 앱이 준다 (레이아웃에서 정해지면 <code>set_content_height</code>)</td></tr>
+                  <tr><td><code>scroll</code></td><td>없음</td><td>흘리지 않는 창이다. 스크롤바·휠·되살리기가 모두 없고 치수만 답한다</td></tr>
+                  <tr><td><code>scroll_to</code></td><td>없음</td><td>스크롤바 값이 보조 기술에 읽기 전용이다</td></tr>
+                  <tr><td><code>scroll_to_percent</code></td><td>없음</td><td>영역이 접근 tree에서 접히고 스크롤바(RangeValue)만 선다</td></tr>
+                  <tr><td><code>bar</code></td><td><code>scrollbar_visibility::automatic</code></td><td>— (<code>always</code>는 텍스트 폭이 흔들리지 않는다)</td></tr>
                   <tr><td><code>bar_tab_stop</code></td><td>참</td><td>— (담는 쪽이 이미 세로 키를 가지면 거짓)</td></tr>
                   <tr><td><code>edges</code></td><td>전부 거짓</td><td>가장자리 그림자·구분선이 없다</td></tr>
                 </tbody>
@@ -1238,14 +1238,14 @@ namespace sample {
                 <thead><tr><th>멤버</th><th>뜻</th></tr></thead>
                 <tbody>
                   <tr><td><code>set_content</code></td><td>내용 하나</td></tr>
-                  <tr><td><code>set_content_height</code></td><td>배치에서 높이가 정해지는 담는 쪽이 영역을 배치하기 전에 부른다</td></tr>
+                  <tr><td><code>set_content_height</code></td><td>레이아웃에서 높이가 정해지는 담는 쪽이 영역을 arrange하기 전에 부른다</td></tr>
                   <tr><td><code>metrics()</code></td><td>내용 높이·창 높이·다듬은 위치·최대치 (논리 픽셀, <code>arrange</code> 뒤)</td></tr>
                   <tr><td><code>viewport()</code></td><td>내용이 보이는 자리 (<strong>물리</strong> 픽셀, <code>arrange</code> 뒤)</td></tr>
-                  <tr><td><code>scroll_delta_to_reveal</code></td><td>안쪽 창이 답한다. 영역(막대 칸까지 품은 바깥)을 이름 대도 마지막 행이 막대 밑에 남지 않는다</td></tr>
+                  <tr><td><code>scroll_delta_to_reveal</code></td><td>안쪽 창이 답한다. 영역(스크롤바 칸까지 품은 바깥)을 이름 대도 마지막 행이 스크롤바 밑에 남지 않는다</td></tr>
                 </tbody>
               </table>
             </div>
-            <div class="prose small"><p><code>scroll_area_bar_width</code>는 보이는 막대 8 + 여백 8 = 16 논리 픽셀이다 (<code>list_scrollbar_width</code>와 같다). 칸이 그보다 좁으면 막대 폭을 칸 폭으로 깎는다.</p></div>
+            <div class="prose small"><p><code>scroll_area_bar_width</code>는 보이는 스크롤바 8 + 여백 8 = 16 논리 픽셀이다 (<code>list_scrollbar_width</code>와 같다). 칸이 그보다 좁으면 스크롤바 폭을 칸 폭으로 깎는다.</p></div>
           </section>
           <section data-tab="scroll_view_element">
             <div class="code" data-lang="cpp" data-src="include/luil/ui/scroll_view_element.h:9-64" data-path="include/luil/ui/scroll_view_element.h" data-start="9"><script type="text/plain">
@@ -1318,7 +1318,7 @@ namespace sample {
                 </tbody>
               </table>
             </div>
-            <div class="prose small"><p>키 처리도 메시지도 막대도 없다. 휠·터치·되살리기의 임자가 되려면 앱이 <code>set_scroll_source</code>를 달거나 <code>scroll_route</code> 표에 이름을 댄다.</p></div>
+            <div class="prose small"><p>키 처리도 메시지도 스크롤바도 없다. 휠·터치·되살리기의 임자가 되려면 앱이 <code>set_scroll_source</code>를 달거나 <code>scroll_route</code> 표에 이름을 댄다.</p></div>
           </section>
           <section data-tab="scrollbar_element">
             <div class="code tall" data-lang="cpp" data-src="include/luil/ui/scrollbar_element.h:10-90" data-path="include/luil/ui/scrollbar_element.h" data-start="10"><script type="text/plain">
@@ -1408,10 +1408,10 @@ namespace sample {
               <table class="t">
                 <thead><tr><th>필드 · 상수</th><th>기본값</th><th>뜻 · 주의</th></tr></thead>
                 <tbody>
-                  <tr><td><code>scroll</code></td><td>없음</td><td>없으면 끌기·키·Tab 자리가 없는 <strong>표시 전용</strong> 막대다</td></tr>
+                  <tr><td><code>scroll</code></td><td>없음</td><td>없으면 드래그·키·Tab 자리가 없는 <strong>표시 전용</strong> 스크롤바다</td></tr>
                   <tr><td><code>scroll_to</code></td><td>없음</td><td>보조 기술의 값 정하기. 없으면 읽기 전용</td></tr>
-                  <tr><td><code>content_height</code> · <code>viewport_height</code> · <code>scroll_offset</code></td><td>0</td><td>가로 막대(<code>scrollbar_axis::horizontal</code>)면 폭으로 읽는다</td></tr>
-                  <tr><td><code>scrollbar_visual_width</code></td><td>8</td><td>보이는 막대 폭. 칸 안에서 오른쪽(가로면 아래)에 붙여 그린다</td></tr>
+                  <tr><td><code>content_height</code> · <code>viewport_height</code> · <code>scroll_offset</code></td><td>0</td><td>가로 스크롤바(<code>scrollbar_axis::horizontal</code>)면 폭으로 읽는다</td></tr>
+                  <tr><td><code>scrollbar_visual_width</code></td><td>8</td><td>보이는 스크롤바 폭. 칸 안에서 오른쪽(가로면 아래)에 붙여 그린다</td></tr>
                   <tr><td><code>scrollbar_minimum_thumb</code></td><td>24</td><td>thumb 최소 길이 (논리 픽셀)</td></tr>
                   <tr><td><code>scrollbar_key_line_step</code></td><td>48</td><td>화살표 키 한 번 (휠 한 눈금과 같다)</td></tr>
                 </tbody>
@@ -1419,9 +1419,9 @@ namespace sample {
             </div>
             <div class="prose small">
               <ul>
-                <li>thumb 길이 = track × 창 ÷ 내용 (최소 24 × 배율, track보다 길지 않다). 위치 = track 시작 + (track − thumb) × (offset ÷ 흘릴 양). 흘릴 것이 없으면 thumb가 track 전체다 — <code>always</code> 막대가 짧은 내용에서 꽉 찬 thumb로 그려진다.</li>
-                <li><code>draggable()</code>은 내용이 창보다 길고 thumb가 track을 다 채우지 않을 때만 참이다. 거짓이면 누름·끌기·키·값 정하기가 아무 일도 하지 않는다.</li>
-                <li><code>set_metrics</code>는 막대를 <strong>안에 담는</strong> 컨테이너가 자기 <code>arrange</code>에서, 막대를 배치하기 전에 부른다. 게시 뒤에는 부르지 않는다.</li>
+                <li>thumb 길이 = track × 창 ÷ 내용 (최소 24 × 배율, track보다 길지 않다). 위치 = track 시작 + (track − thumb) × (offset ÷ 흘릴 양). 흘릴 것이 없으면 thumb가 track 전체다 — <code>always</code> 스크롤바가 짧은 내용에서 꽉 찬 thumb로 그려진다.</li>
+                <li><code>draggable()</code>은 내용이 창보다 길고 thumb가 track을 다 채우지 않을 때만 참이다. 거짓이면 누름·드래그·키·값 정하기가 아무 일도 하지 않는다.</li>
+                <li><code>set_metrics</code>는 스크롤바를 <strong>안에 담는</strong> 컨테이너가 자기 <code>arrange</code>에서, 스크롤바를 arrange하기 전에 부른다. 게시 뒤에는 부르지 않는다.</li>
               </ul>
             </div>
           </section>
@@ -1530,10 +1530,10 @@ namespace sample {
                 <tbody>
                   <tr><td><code>clamp_scroll</code></td><td><code>[0, max(0, 내용 − 창)]</code>로 다듬는다. 앱이 짓기 전에 같은 식을 쓴다</td></tr>
                   <tr><td><code>scroll_delta_to_reveal</code> (함수)</td><td>앞이 창 밖이거나 대상이 창보다 길면 앞 맞춤(<code>target_begin − viewport_begin</code>), 끝이 넘치면 넘친 만큼, 아니면 0</td></tr>
-                  <tr><td><code>scroll_source::scroll</code></td><td>휠·터치·되살리기·끌기 자동 스크롤의 변화량 메시지. 절대 자리 칸은 없다 — 그것은 막대의 것이다</td></tr>
+                  <tr><td><code>scroll_source::scroll</code></td><td>휠·터치·되살리기·드래그 자동 스크롤의 변화량 메시지. 절대 자리 칸은 없다 — 그것은 스크롤바의 것이다</td></tr>
                   <tr><td><code>scroll_source::axis</code></td><td>가로 휠과 터치는 축이 맞는 창만 받는다. 세로 휠은 축을 묻지 않는다</td></tr>
-                  <tr><td><code>scroll_source::at_start</code> · <code>at_end</code></td><td>앱이 싣는 끝 표시. 끌기 넘겨받기·관성 멈춤·끌기 자동 스크롤 멈춤이 읽는다</td></tr>
-                  <tr><td><code>leading_inset</code> · <code>trailing_inset</code></td><td>끌기 자동 스크롤의 띠를 안쪽으로 미는 몫 (표의 고정 열·세로 막대)</td></tr>
+                  <tr><td><code>scroll_source::at_start</code> · <code>at_end</code></td><td>앱이 싣는 끝 표시. 드래그 넘겨받기·관성 멈춤·드래그 자동 스크롤 멈춤이 읽는다</td></tr>
+                  <tr><td><code>leading_inset</code> · <code>trailing_inset</code></td><td>드래그 자동 스크롤의 띠를 안쪽으로 미는 몫 (테이블의 고정 열·세로 스크롤바)</td></tr>
                   <tr><td><code>scroll_route</code></td><td>표 있는 짝의 한 줄: id와 변화량 factory</td></tr>
                 </tbody>
               </table>
@@ -1676,7 +1676,7 @@ namespace sample {
                 <li data-lines="6-12" data-title="상태">앱이 드는 상태의 모양이자 도우미의 반환값. 각도는 시계 방향 +, (−180, 180]으로 접힌다.</li>
                 <li data-lines="14-22" data-title="경계 방식"><code>overlap</code>은 겹침을 1 논리 픽셀만 남긴다. <code>contain</code>은 작은 축을 가운데에 고정하고 큰 축의 빈 곳을 막는다.</li>
                 <li data-lines="24-33" data-title="맞춤의 축">전체, 폭, 높이. 축 맞춤은 맞추지 않는 축의 창 가운데 내용 자리를 지킨다.</li>
-                <li data-lines="35-47" data-title="두 번 탭">기본은 끈다. 기준 배율과 <code>factor</code>배를 오간다. 맞춤의 여백·상한은 단추와 같은 뜻이다.</li>
+                <li data-lines="35-47" data-title="두 번 탭">기본은 끈다. 기준 배율과 <code>factor</code>배를 오간다. 맞춤의 여백·상한은 버튼과 같은 뜻이다.</li>
                 <li data-lines="49-64" data-title="배율과 메시지">좌표 규칙, 배율 범위, 내용 경계, 세 메시지, 휠 방식, 경계 방식.</li>
                 <li data-lines="65-78" data-title="경계 쓸기와 회전">막힌 쓸기 알림과 판정 기준, 두 번 탭, 회전 메시지, 지금 각도, 키 한 번의 각도.</li>
               </ol>
@@ -1685,11 +1685,11 @@ namespace sample {
               <table class="t">
                 <thead><tr><th>필드</th><th>기본값</th><th>뜻 · 주의</th></tr></thead>
                 <tbody>
-                  <tr><td><code>owner</code></td><td>빈 글</td><td>보기 키. 단추(<code>zoom_controls_element</code>)도 같은 owner로 kind만 다르다</td></tr>
+                  <tr><td><code>owner</code></td><td>빈 텍스트</td><td>보기 키. 버튼(<code>zoom_controls_element</code>)도 같은 owner로 kind만 다르다</td></tr>
                   <tr><td><code>zoom</code> · <code>origin</code></td><td>1 · {0, 0}</td><td>앱 상태. 원점은 창 가운데 기준 논리 픽셀</td></tr>
                   <tr><td><code>minimum_zoom</code> · <code>maximum_zoom</code></td><td>0.1 · 10</td><td>유한한 양수, 최대 ≥ 최소</td></tr>
-                  <tr><td><code>content_bounds</code></td><td>없음</td><td>있으면 위치를 <code>bounds</code> 방식으로 다듬고 맞춤·맞춤 단추·두 번 탭의 기준이 선다. 폭·높이 &gt; 0</td></tr>
-                  <tr><td><code>zoom_by</code> · <code>pan_by</code></td><td>없음</td><td>없으면 그 몸짓이 메시지를 내지 않는다. 두 번 탭은 둘 다 있어야 선다</td></tr>
+                  <tr><td><code>content_bounds</code></td><td>없음</td><td>있으면 위치를 <code>bounds</code> 방식으로 다듬고 맞춤·맞춤 버튼·두 번 탭의 기준이 선다. 폭·높이 &gt; 0</td></tr>
+                  <tr><td><code>zoom_by</code> · <code>pan_by</code></td><td>없음</td><td>없으면 그 제스처가 메시지를 내지 않는다. 두 번 탭은 둘 다 있어야 선다</td></tr>
                   <tr><td><code>zoom_to</code></td><td>없음</td><td>보조 기술의 절대 배율. 없으면 값이 읽기 전용</td></tr>
                   <tr><td><code>wheel</code></td><td><code>zoom_wheel_mode::zoom</code></td><td><code>pan</code>이면 세로 휠이 이동이다. Ctrl+휠은 어느 쪽이든 확대다</td></tr>
                   <tr><td><code>bounds</code></td><td><code>zoom_bounds::overlap</code></td><td>쪽·사진 한 장 보기는 <code>contain</code></td></tr>
@@ -1701,7 +1701,7 @@ namespace sample {
             </div>
             <div class="prose small"><p>잘못된 설정이면 <strong>생성자가 <code>std::invalid_argument</code>를 던진다</strong>: 유한하지 않은 수, 0 이하의 <code>zoom</code>·<code>minimum_zoom</code>, 최소보다 작은 최대, 유한하지 않은 <code>rotation</code>, (0, 180] 밖의 <code>rotation_step</code>, 켠 두 번 탭의 잘못된 <code>factor</code>·<code>fit_margin</code>·<code>maximum_fit_zoom</code>, 비었거나 유한하지 않은 <code>content_bounds</code>. 설계 문서는 이 가운데 셋만 적었다.</p></div>
           </section>
-          <section data-tab="확대 도우미 · 단추">
+          <section data-tab="확대 도우미 · 버튼">
             <div class="code" data-lang="cpp" data-src="include/luil/ui/zoom_view_element.h:80-103,126-146" data-path="include/luil/ui/zoom_view_element.h" data-start="80"><script type="text/plain">
     [[nodiscard]] zoom_view_state zoom_about(const zoom_view_config& config, zoom_point viewport, float factor, zoom_point anchor) noexcept;
     [[nodiscard]] zoom_view_state pan_by(const zoom_view_config& config, zoom_point viewport, zoom_point delta) noexcept;
@@ -1765,30 +1765,30 @@ namespace sample {
                 </tbody>
               </table>
             </div>
-            <div class="prose small"><p>모든 도우미는 잘못된 설정이나 숫자가 아닌 값에서 지금 상태로 물러선다 — 숫자가 아닌 값을 만들지 않는다. <code>zoom_controls_config::viewport</code>는 보기의 논리 크기이고, <code>fit_margin</code>·<code>maximum_fit_zoom</code>(16·1)이 맞춤 단추에 쓰인다.</p></div>
+            <div class="prose small"><p>모든 도우미는 잘못된 설정이나 숫자가 아닌 값에서 지금 상태로 물러선다 — 숫자가 아닌 값을 만들지 않는다. <code>zoom_controls_config::viewport</code>는 보기의 논리 크기이고, <code>fit_margin</code>·<code>maximum_fit_zoom</code>(16·1)이 맞춤 버튼에 쓰인다.</p></div>
           </section>
         </div>
       </section>
 
       <section class="sec" id="messages">
         <header class="sec-head">
-          <h2>사건과 메시지</h2>
+          <h2>이벤트와 메시지</h2>
           <p class="lede">요소는 콜백을 부르지 않는다. 앱이 준 factory가 메시지를 만들고, 메시지는 logic thread의 <code>handle</code>로 간다.</p>
         </header>
         <div class="prose small"><p><span class="thread-chip in">input</span>은 controller가 포인터·키·휠·터치를 처리하며 factory를 부르는 자리, <span class="thread-chip ui">UI</span>는 보조 기술의 명령을 계획하는 자리(Win32에서는 창 thread의 UIA provider)다. factory는 어느 쪽에서 불려도 메시지만 지어야 한다.</p></div>
-        <h3>흘리는 영역 · 원시 창 · 막대</h3>
+        <h3>흘리는 영역 · 원시 창 · 스크롤바</h3>
         <div class="table-wrap">
           <table class="t">
-            <thead><tr><th>사건</th><th>메시지</th><th>조건 · 앱이 할 일</th></tr></thead>
+            <thead><tr><th>이벤트</th><th>메시지</th><th>조건 · 앱이 할 일</th></tr></thead>
             <tbody>
               <tr><td>세로 휠<br><span class="thread-chip in">input</span></td><td><code>scroll(±48 × 눈금)</code></td><td>영역이 넘칠 때(원천이 섰을 때). 정책이 있으면 <code>on_wheel</code>이 <code>route_wheel</code>을 돌려줄 때. <code>offset += Δ</code></td></tr>
               <tr><td>터치 세로 쓸기 · 관성<br><span class="thread-chip in">input</span></td><td><code>scroll(Δ)</code></td><td>축이 같은 창. 같다</td></tr>
-              <tr><td>막대 끌기<br><span class="thread-chip in">input</span></td><td><code>scroll(Δ)</code>가 이어서 (픽셀을 논리 비율로 바꾼 값)</td><td><code>draggable()</code>일 때. <strong>범위를 보지 않는다</strong> — 앱이 다듬는다</td></tr>
-              <tr><td>막대 트랙 누름 (thumb 밖)<br><span class="thread-chip in">input</span></td><td><code>scroll(Δ)</code> 한 번 — thumb 가운데를 누른 자리로. 이어서 끌기</td><td>같다. thumb 안을 누르면 잡기만 한다</td></tr>
-              <tr><td>막대 키<br><span class="thread-chip in">input</span></td><td><code>scroll(±48)</code> · <code>scroll(±창)</code> · <code>scroll(−offset)</code> · <code>scroll(최대 − offset)</code></td><td>막대에 초점이 있고 흘릴 것이 있을 때 (<a class="xref" href="#keyboard">키</a>)</td></tr>
-              <tr><td>키보드 초점 이동 (Tab·묶음 화살표·글자 탐색·보조 기술 초점)<br><span class="thread-chip in">input</span></td><td>초점을 품은 흘리는 조상마다 <code>scroll(Δ)</code> 하나씩</td><td>정책의 <code>on_focus_moved</code>가 <code>route_reveal</code>을 돌려줄 때만. 포인터로 잡은 초점은 되살리지 않는다</td></tr>
-              <tr><td>끌기 중 가장자리 띠 (손잡이 끌기·끌어 놓기)<br><span class="thread-chip in">input</span></td><td><code>scroll(Δ = 속도 × 경과)</code>가 시간마다</td><td>끝에 닿지 않았을 때 (<code>at_start</code>·<code>at_end</code>)</td></tr>
-              <tr><td>보조 기술: 막대 값 정하기 (UIA <code>SetValue</code>)<br><span class="thread-chip ui">UI</span></td><td><code>scroll_to(offset)</code> — 범위로 다듬고, 같은 값이면 내지 않는다</td><td><code>scroll_to</code>가 있고 흘릴 것이 있을 때. <code>offset = value</code></td></tr>
+              <tr><td>스크롤바 드래그<br><span class="thread-chip in">input</span></td><td><code>scroll(Δ)</code>가 이어서 (픽셀을 논리 비율로 바꾼 값)</td><td><code>draggable()</code>일 때. <strong>범위를 보지 않는다</strong> — 앱이 다듬는다</td></tr>
+              <tr><td>스크롤바 트랙 누름 (thumb 밖)<br><span class="thread-chip in">input</span></td><td><code>scroll(Δ)</code> 한 번 — thumb 가운데를 누른 자리로. 이어서 드래그</td><td>같다. thumb 안을 누르면 잡기만 한다</td></tr>
+              <tr><td>스크롤바 키<br><span class="thread-chip in">input</span></td><td><code>scroll(±48)</code> · <code>scroll(±창)</code> · <code>scroll(−offset)</code> · <code>scroll(최대 − offset)</code></td><td>스크롤바에 포커스가 있고 흘릴 것이 있을 때 (<a class="xref" href="#keyboard">키</a>)</td></tr>
+              <tr><td>키보드 포커스 이동 (Tab·그룹 화살표·글자 탐색·보조 기술 포커스)<br><span class="thread-chip in">input</span></td><td>포커스를 품은 흘리는 조상마다 <code>scroll(Δ)</code> 하나씩</td><td>정책의 <code>on_focus_moved</code>가 <code>route_reveal</code>을 돌려줄 때만. 포인터로 잡은 포커스는 되살리지 않는다</td></tr>
+              <tr><td>드래그 중 가장자리 띠 (핸들 드래그·드래그 앤 드롭)<br><span class="thread-chip in">input</span></td><td><code>scroll(Δ = 속도 × 경과)</code>가 시간마다</td><td>끝에 닿지 않았을 때 (<code>at_start</code>·<code>at_end</code>)</td></tr>
+              <tr><td>보조 기술: 스크롤바 값 정하기 (UIA <code>SetValue</code>)<br><span class="thread-chip ui">UI</span></td><td><code>scroll_to(offset)</code> — 범위로 다듬고, 같은 값이면 내지 않는다</td><td><code>scroll_to</code>가 있고 흘릴 것이 있을 때. <code>offset = value</code></td></tr>
               <tr><td>보조 기술: 백분율 정하기 (UIA <code>SetScrollPercent</code>, iOS VoiceOver 세 손가락 스크롤)<br><span class="thread-chip ui">UI</span></td><td><code>scroll_to_percent(0~100)</code></td><td><code>scroll_to_percent</code>가 있을 때. 100이면 끝에 붙는다</td></tr>
             </tbody>
           </table>
@@ -1797,7 +1797,7 @@ namespace sample {
         <h3>확대 보기</h3>
         <div class="table-wrap">
           <table class="t">
-            <thead><tr><th>사건</th><th>메시지</th><th>비고</th></tr></thead>
+            <thead><tr><th>이벤트</th><th>메시지</th><th>비고</th></tr></thead>
             <tbody>
               <tr><td>세로 휠 (<code>wheel = zoom</code>)<br><span class="thread-chip in">input</span></td><td><code>zoom_by(1.2^눈금, 포인터 기준점)</code></td><td>기준점 = (포인터 − 보기 가운데) ÷ 배율. 눈금은 ±64로 자른다</td></tr>
               <tr><td>Ctrl+휠 (어느 방식이든)<br><span class="thread-chip in">input</span></td><td>위와 같은 확대·축소</td><td>macOS는 Command나 Control을 <code>control</code>로 싣는다</td></tr>
@@ -1805,13 +1805,13 @@ namespace sample {
               <tr><td>세로 휠 (<code>wheel = pan</code>)<br><span class="thread-chip in">input</span></td><td><code>pan_by({ 0, −Δ })</code></td><td>위로 굴리면 내용이 아래로 간다</td></tr>
               <tr><td>가로 휠 (Ctrl 없이)<br><span class="thread-chip in">input</span></td><td><code>pan_by({ Δ, 0 })</code> — <strong>두 방식 모두</strong></td><td>오른쪽으로 기울이면 내용이 왼쪽으로 간다. <code>zoom</code> 방식에서도 가로 휠은 이동이다 (test는 <code>pan</code> 방식만 잠갔고, 코드의 조건에서 확인한 동작)</td></tr>
               <tr><td>보기 안 흘리는 창 위의 휠<br><span class="thread-chip in">input</span></td><td>안쪽 창의 <code>scroll(Δ)</code></td><td>가장 안쪽 하나가 받는다. 정책이 있어도 이 길은 공통이다</td></tr>
-              <tr><td>마우스·펜으로 빈 곳 끌기<br><span class="thread-chip in">input</span></td><td><code>pan_by(Δ)</code>가 곧바로</td><td>단추 위 끌기는 이동이 아니다</td></tr>
-              <tr><td>터치 이동<br><span class="thread-chip in">input</span></td><td><code>pan_by(Δ)</code> — 시간 창·거리 문턱 없이</td><td>클릭 대상 위면 허용치를 넘는 순간 클릭을 거둔다. 손잡이·끌기 원천은 그쪽이 먼저다</td></tr>
+              <tr><td>마우스·펜으로 빈 곳 드래그<br><span class="thread-chip in">input</span></td><td><code>pan_by(Δ)</code>가 곧바로</td><td>버튼 위 드래그는 이동이 아니다</td></tr>
+              <tr><td>터치 이동<br><span class="thread-chip in">input</span></td><td><code>pan_by(Δ)</code> — 시간 창·거리 문턱 없이</td><td>클릭 대상 위면 허용치를 넘는 순간 클릭을 거둔다. 핸들·드래그 원천은 그쪽이 먼저다</td></tr>
               <tr><td>같은 보기의 두 접촉 (핀치)<br><span class="thread-chip in">input</span></td><td>이동마다 <code>pan_by</code> → <code>zoom_by(거리 비, 가운데)</code> → (있으면) <code>rotate_by</code></td><td>간격이 24 논리 픽셀 미만이면 비율 없이 이동만. 회전 문턱 6°</td></tr>
               <tr><td>두 번 탭 (터치)<br><span class="thread-chip in">input</span></td><td>기준이면 <code>zoom_by</code>, 아니면 맞춤(<code>zoom_by</code> → <code>pan_by</code>) 또는 <code>zoom_by(1 / zoom)</code></td><td><code>double_tap.enabled</code>와 두 factory가 있을 때</td></tr>
               <tr><td>막힌 쓸기를 빠르게 떼기 (터치·펜)<br><span class="thread-chip in">input</span></td><td><code>edge_swipe(zoom_edge_swipe { blocked, velocity, horizontal, vertical })</code> 한 번</td><td>접촉이 끝날 때. 앱이 쪽을 넘긴다</td></tr>
               <tr><td>키<br><span class="thread-chip in">input</span></td><td><code>zoom_by</code> · <code>pan_by</code> · <code>rotate_by</code> · 맞춤</td><td>아래 <a class="xref" href="#keyboard">키</a></td></tr>
-              <tr><td>단추<br><span class="thread-chip in">input</span></td><td>축소·확대 <code>zoom_by(1 / 1.2 · 1.2, {})</code>, 맞춤 <code>zoom_by</code> → <code>pan_by</code></td><td>보조 기술의 Invoke로 누르면 계획은 UI thread에서 한다</td></tr>
+              <tr><td>버튼<br><span class="thread-chip in">input</span></td><td>축소·확대 <code>zoom_by(1 / 1.2 · 1.2, {})</code>, 맞춤 <code>zoom_by</code> → <code>pan_by</code></td><td>보조 기술의 Invoke로 누르면 계획은 UI thread에서 한다</td></tr>
               <tr><td>보조 기술: 값 정하기<br><span class="thread-chip ui">UI</span></td><td><code>zoom_to(범위로 다듬은 값)</code></td><td>절대 배율. 앱은 <code>zoom_about(…, value / zoom, {})</code></td></tr>
             </tbody>
           </table>
@@ -1822,26 +1822,26 @@ namespace sample {
       <section class="sec" id="keyboard">
         <header class="sec-head">
           <h2>키보드와 접근성</h2>
-          <p class="lede">흘리는 영역의 키는 막대의 것이고, 확대 보기의 키는 보기 자신의 것이다. 원시 창에는 키가 없다.</p>
+          <p class="lede">흘리는 영역의 키는 스크롤바의 것이고, 확대 보기의 키는 보기 자신의 것이다. 원시 창에는 키가 없다.</p>
         </header>
         <div class="tabs">
-          <section data-tab="막대 키">
+          <section data-tab="스크롤바 키">
             <div class="table-wrap">
               <table class="t">
-                <thead><tr><th>키 (막대에 초점)</th><th>세로 막대</th><th>가로 막대</th></tr></thead>
+                <thead><tr><th>키 (스크롤바에 포커스)</th><th>세로 스크롤바</th><th>가로 스크롤바</th></tr></thead>
                 <tbody>
                   <tr><td>↑ · ↓</td><td><code>scroll(−48)</code> · <code>scroll(+48)</code></td><td>받지 않는다</td></tr>
                   <tr><td>← · →</td><td>받지 않는다</td><td><code>scroll(−48)</code> · <code>scroll(+48)</code></td></tr>
                   <tr><td>PageUp · PageDown</td><td><code>scroll(∓창 높이)</code></td><td><code>scroll(∓창 폭)</code></td></tr>
                   <tr><td>Home · End</td><td colspan="2"><code>scroll(−offset)</code> · <code>scroll(최대 − offset)</code></td></tr>
-                  <tr><td>Ctrl · Alt · Meta와 함께</td><td colspan="2">막대가 받지 않는다 (앱 단축키)</td></tr>
+                  <tr><td>Ctrl · Alt · Meta와 함께</td><td colspan="2">스크롤바가 받지 않는다 (앱 단축키)</td></tr>
                   <tr><td>흘릴 것이 없을 때</td><td colspan="2">키를 삼키고 메시지를 내지 않는다</td></tr>
                 </tbody>
               </table>
             </div>
             <div class="prose small">
               <ul>
-                <li><strong>Tab 자리.</strong> 홀로 선 막대는 <code>scroll</code>이 있으면 스스로 자리다 (흘릴 것이 없어도). 영역 안 막대는 <code>bar_tab_stop</code>이 참이고 흘릴 것이 있을 때만 자리다. 영역·창 자신은 자리가 아니고, 내용 안의 컨트롤은 자기 자리를 그대로 가진다.</li>
+                <li><strong>Tab 자리.</strong> 홀로 선 스크롤바는 <code>scroll</code>이 있으면 스스로 자리다 (흘릴 것이 없어도). 영역 안 스크롤바는 <code>bar_tab_stop</code>이 참이고 흘릴 것이 있을 때만 자리다. 영역·창 자신은 자리가 아니고, 내용 안의 컨트롤은 자기 자리를 그대로 가진다.</li>
                 <li><strong>원시 창에는 키가 없다.</strong> 키 처리기도 단계 키도 세우지 않는다. 내용 안 컨트롤 사이를 Tab으로 옮길 때 화면이 따라오는 것은 되살리기의 몫이다.</li>
               </ul>
             </div>
@@ -1908,9 +1908,9 @@ namespace sample {
             </div>
             <div class="prose small">
               <ul>
-                <li>보기 자신이 Tab 자리다. 키는 <strong>보기에 초점이 있을 때만</strong> 온다 — 보기 안 단추에 초점이 있으면 <code>+</code>·<code>-</code>·<code>0</code>·화살표는 보기의 것이 아니다. 텍스트 칸에 초점이 있으면 글자는 칸이 먼저다.</li>
+                <li>보기 자신이 Tab 자리다. 키는 <strong>보기에 포커스가 있을 때만</strong> 온다 — 보기 안 버튼에 포커스가 있으면 <code>+</code>·<code>-</code>·<code>0</code>·화살표는 보기의 것이 아니다. 텍스트 칸에 포커스가 있으면 글자는 칸이 먼저다.</li>
                 <li><code>rotate_by</code>가 없으면 Shift+화살표는 Shift를 보지 않는 이동이다. Shift+↑↓도 이동이다.</li>
-                <li><code>0</code>의 맞춤은 기본 여백·상한(16·1)이다. 앱의 맞춤 단추가 다른 상한을 써도 키는 기본값이다.</li>
+                <li><code>0</code>의 맞춤은 기본 여백·상한(16·1)이다. 앱의 맞춤 버튼이 다른 상한을 써도 키는 기본값이다.</li>
               </ul>
             </div>
           </section>
@@ -1919,12 +1919,12 @@ namespace sample {
               <table class="t">
                 <thead><tr><th>요소</th><th>역할</th><th>이름 · 값 · 동작</th></tr></thead>
                 <tbody>
-                  <tr><td><code>scrollbar_element</code></td><td><code>scroll_bar</code> (가로·세로)</td><td>이름 = <code>set_access_name</code>. 영역·목록·표 안의 막대는 담는 쪽 이름을 물려받는다. 범위 <code>{ 0, max(0, 내용 − 창), 다듬은 offset }</code>. 값 정하기 → <code>scroll_to</code> (흘릴 것이 있고 factory가 있을 때만)</td></tr>
-                  <tr><td><code>scroll_area_element</code> (기본)</td><td>구조 (접힌다)</td><td>막대가 흘림을 맡는다</td></tr>
+                  <tr><td><code>scrollbar_element</code></td><td><code>scroll_bar</code> (가로·세로)</td><td>이름 = <code>set_access_name</code>. 영역·리스트·테이블 안의 스크롤바는 담는 쪽 이름을 물려받는다. 범위 <code>{ 0, max(0, 내용 − 창), 다듬은 offset }</code>. 값 정하기 → <code>scroll_to</code> (흘릴 것이 있고 factory가 있을 때만)</td></tr>
+                  <tr><td><code>scroll_area_element</code> (기본)</td><td>구조 (접힌다)</td><td>스크롤바가 흘림을 맡는다</td></tr>
                   <tr><td><code>scroll_area_element</code> + <code>scroll_to_percent</code></td><td><code>pane</code> + 흘림 정보</td><td>세로 %·창 크기 % (넘칠 때만, 아니면 −1). 백분율 정하기 → <code>scroll_to_percent</code></td></tr>
                   <tr><td><code>scroll_view_element</code></td><td>구조</td><td>—</td></tr>
                   <tr><td><code>zoom_view_element</code></td><td><code>pane</code></td><td>이름 = <code>set_access_name</code>. 범위 <code>{ minimum_zoom, maximum_zoom, zoom }</code>. 값 정하기 → <code>zoom_to</code> (없으면 읽기 전용). 이동·회전은 내걸지 않는다</td></tr>
-                  <tr><td><code>zoom_controls_element</code> 단추</td><td><code>button</code></td><td>이름 = 단추 글 (기본 축소·확대·맞춤). Invoke = 클릭</td></tr>
+                  <tr><td><code>zoom_controls_element</code> 버튼</td><td><code>button</code></td><td>이름 = 버튼 텍스트 (기본 축소·확대·맞춤). Invoke = 클릭</td></tr>
                 </tbody>
               </table>
             </div>
@@ -1933,8 +1933,8 @@ namespace sample {
                 <li><strong>Windows UIA</strong>: 범위가 있으면 RangeValue, 흘림 정보가 있으면 Scroll 패턴을 내건다. <code>scroll_bar</code> → ScrollBar, <code>pane</code> → Pane.</li>
                 <li><strong>macOS</strong>: <code>scroll_bar</code> → AXScrollBar, <code>pane</code>은 흘림 정보가 있으면 AXScrollArea, 아니면 AXGroup. 올리기·내리기는 범위의 1/20 걸음을 값 정하기로 보낸다. <strong>iOS</strong> VoiceOver도 조절(위·아래 쓸기)이 1/20 걸음이고, 세 손가락 스크롤이 백분율 정하기다.</li>
                 <li>보조 기술의 명령은 UI thread에서 계획된다. 그때 불리는 <code>scroll_to</code>·<code>scroll_to_percent</code>·<code>zoom_to</code>도 메시지만 지어야 한다.</li>
-                <li><strong>Android에는 접근성 다리가 없다.</strong> 막대·영역·보기가 보조 기술에 보이지 않는다 (<a class="xref" href="accessibility.html#platforms">접근성: 플랫폼</a>).</li>
-                <li>확대 보기 안의 초점은 자동으로 들여지지 않는다. 보기가 흘리는 원천도 들이기 답도 두지 않아 <code>route_reveal</code>의 대상이 아니다 (코드에서 확인한 동작).</li>
+                <li><strong>Android에는 접근성 다리가 없다.</strong> 스크롤바·영역·보기가 보조 기술에 보이지 않는다 (<a class="xref" href="accessibility.html#platforms">접근성: 플랫폼</a>).</li>
+                <li>확대 보기 안의 포커스는 자동으로 들여지지 않는다. 보기가 흘리는 원천도 들이기 답도 두지 않아 <code>route_reveal</code>의 대상이 아니다 (코드에서 확인한 동작).</li>
               </ul>
             </div>
           </section>
@@ -1944,26 +1944,26 @@ namespace sample {
       <section class="sec" id="platforms">
         <header class="sec-head">
           <h2>플랫폼 차이</h2>
-          <p class="lede">네 요소의 구현에는 플랫폼 분기가 없다. 차이는 각 플랫폼이 만드는 입력 사건과 보조 기술 번역에서 난다.</p>
+          <p class="lede">네 요소의 구현에는 플랫폼 분기가 없다. 차이는 각 플랫폼이 만드는 입력 이벤트와 보조 기술 번역에서 난다.</p>
         </header>
         <div class="table-wrap">
           <table class="t">
             <thead><tr><th>항목</th><th>Windows</th><th>Android</th><th>macOS</th><th>iOS</th></tr></thead>
             <tbody>
-              <tr><td>휠</td><td>세로·가로 휠 메시지. Ctrl·Shift를 싣는다</td><td>스크롤 사건 (한 눈금 = 1). Ctrl·Shift를 싣는다</td><td>정밀 스크롤(트랙패드)은 40점이 한 눈금, 휠은 줄 단위. <strong>Command나 Control이 <code>control</code></strong>. 시스템의 스크롤 방향 그대로</td><td>트랙패드 두 손가락 팬이 휠이 된다. <strong>수식 키를 싣지 않는다</strong></td></tr>
+              <tr><td>휠</td><td>세로·가로 휠 메시지. Ctrl·Shift를 싣는다</td><td>스크롤 이벤트 (한 눈금 = 1). Ctrl·Shift를 싣는다</td><td>정밀 스크롤(트랙패드)은 40점이 한 눈금, 휠은 줄 단위. <strong>Command나 Control이 <code>control</code></strong>. 시스템의 스크롤 방향 그대로</td><td>트랙패드 두 손가락 팬이 휠이 된다. <strong>수식 키를 싣지 않는다</strong></td></tr>
               <tr><td>확대 보기의 Ctrl+휠</td><td>Ctrl+휠</td><td>Ctrl+휠 (마우스)</td><td>Command+스크롤 또는 Control+스크롤</td><td>없다 (수식 키가 오지 않는다 — 코드에서 확인한 동작)</td></tr>
-              <tr><td>트랙패드 핀치</td><td>정밀 터치패드의 핀치는 Ctrl+휠로 와서 같은 길을 탄다 (설계 문서의 기록, 이 문서에서 돌려 보지 않았다)</td><td>—</td><td><strong>확대 보기에 오지 않는다.</strong> 플랫폼 계층에 트랙패드 확대 사건을 받는 코드가 없다 (웹뷰의 확대 설정뿐 — 코드에서 확인한 동작)</td><td>트랙패드 핀치를 받는 코드도 웹뷰의 것뿐이다 (코드에서 확인한 동작)</td></tr>
+              <tr><td>트랙패드 핀치</td><td>정밀 터치패드의 핀치는 Ctrl+휠로 와서 같은 길을 탄다 (설계 문서의 기록, 이 문서에서 돌려 보지 않았다)</td><td>—</td><td><strong>확대 보기에 오지 않는다.</strong> 플랫폼 계층에 트랙패드 확대 이벤트를 받는 코드가 없다 (웹뷰의 확대 설정뿐 — 코드에서 확인한 동작)</td><td>트랙패드 핀치를 받는 코드도 웹뷰의 것뿐이다 (코드에서 확인한 동작)</td></tr>
               <tr><td>터치 스크롤·핀치·두 번 탭</td><td>터치·펜 포인터</td><td>터치</td><td>터치가 없다</td><td>터치·Pencil</td></tr>
               <tr><td>터치 슬롭·길게 누르기 시간</td><td>기본값 (12 논리 픽셀, 600ms)</td><td><strong>시스템 값</strong>을 쓴다</td><td>—</td><td>기본값</td></tr>
               <tr><td>두 번 탭 시간</td><td><code>GetDoubleClickTime()</code></td><td>시스템 두 번 탭 시간</td><td>시스템 더블 클릭 간격</td><td>350ms</td></tr>
-              <tr><td>펜</td><td>빈 곳 끌기 = 이동, 경계 쓸기도 잰다. 두 번 접촉은 더블 클릭이다 (확대가 아니다)</td><td>—</td><td>—</td><td>같다 (Pencil)</td></tr>
+              <tr><td>펜</td><td>빈 곳 드래그 = 이동, 경계 쓸기도 잰다. 두 번 접촉은 더블 클릭이다 (확대가 아니다)</td><td>—</td><td>—</td><td>같다 (Pencil)</td></tr>
               <tr><td>보조 기술</td><td>UIA</td><td><strong>없다</strong></td><td>AX</td><td>VoiceOver</td></tr>
               <tr><td>데모</td><td>도면 확대 보기, 창·네트워크 페이지의 흘리는 영역</td><td>모바일 데모의 쪽 보기 (다섯 장, <code>contain</code>·경계 쓸기·두 번 탭)</td><td>—</td><td>모바일 데모와 같다</td></tr>
             </tbody>
           </table>
         </div>
         <div class="prose">
-          <p>두 번 탭의 첫 탭을 늦추지 않는 것은 의도다. 늦추면 모든 한 번 탭이 Android의 두 번 탭 시간이나 Windows의 더블 클릭 시간만큼 늦어진다. 터치 몸짓의 공통 규칙(쓸기 시작 400ms·12 논리 픽셀, 관성)은 <a class="xref" href="input.html#s8">입력과 초점: 터치</a>에 있다.</p>
+          <p>두 번 탭의 첫 탭을 늦추지 않는 것은 의도다. 늦추면 모든 한 번 탭이 Android의 두 번 탭 시간이나 Windows의 더블 클릭 시간만큼 늦어진다. 터치 제스처의 공통 규칙(쓸기 시작 400ms·12 논리 픽셀, 관성)은 <a class="xref" href="input.html#s8">입력과 포커스: 터치</a>에 있다.</p>
         </div>
       </section>
 
@@ -1973,31 +1973,31 @@ namespace sample {
           <p class="lede">오류 없이 조용히 틀리는 자리다. 설계 문서·주석과 코드가 다른 곳은 코드를 따랐다.</p>
         </header>
         <ol class="recap">
-          <li><strong>정책을 둔 앱은 휠과 초점 되살리기를 직접 잇는다.</strong> <code>on_wheel</code>·<code>on_focus_moved</code>의 기본 구현은 빈 목록이다. 재정의하지 않으면 영역·목록·표가 휠에도 Tab에도 꿈쩍하지 않는다 (확대 보기 <strong>안</strong>의 휠만 예외). 몸통은 <code>return luil::route_wheel(tree, event, scroll_delta);</code>와 <code>return luil::route_reveal(tree, focused);</code>다.</li>
-          <li><strong>정책이 없으면 휠은 되지만 초점 되살리기는 없다.</strong> controller가 휠은 직접 라우팅하지만 되살리기는 정책이 있어야만 부른다. 헤더 주석의 "정책이 없으면 휠 라우팅이 꺼진다"는 코드와 다르다.</li>
-          <li><strong><code>scroll</code>이 없으면 흘리지 않는 창이다.</strong> 막대·휠·되살리기가 모두 없고 치수만 답한다. 막대만 없애려면 <code>bar = never</code>다.</li>
+          <li><strong>정책을 둔 앱은 휠과 포커스 되살리기를 직접 잇는다.</strong> <code>on_wheel</code>·<code>on_focus_moved</code>의 기본 구현은 빈 목록이다. 재정의하지 않으면 영역·리스트·테이블이 휠에도 Tab에도 꿈쩍하지 않는다 (확대 보기 <strong>안</strong>의 휠만 예외). 몸통은 <code>return luil::route_wheel(tree, event, scroll_delta);</code>와 <code>return luil::route_reveal(tree, focused);</code>다.</li>
+          <li><strong>정책이 없으면 휠은 되지만 포커스 되살리기는 없다.</strong> controller가 휠은 직접 라우팅하지만 되살리기는 정책이 있어야만 부른다. 헤더 주석의 "정책이 없으면 휠 라우팅이 꺼진다"는 코드와 다르다.</li>
+          <li><strong><code>scroll</code>이 없으면 흘리지 않는 창이다.</strong> 스크롤바·휠·되살리기가 모두 없고 치수만 답한다. 스크롤바만 없애려면 <code>bar = never</code>다.</li>
           <li><strong>흘릴 것이 없는 영역은 휠의 임자가 아니다.</strong> 휠은 바깥 판으로 간다. 의도한 동작이지만 "내 영역이 휠을 안 받는다"로 보일 수 있다. <code>never</code>에서도 휠은 흘릴 것이 있을 때만 산다.</li>
-          <li><strong>막대 끌기와 트랙 누름은 범위를 보지 않는 변화량을 낸다.</strong> 영역의 휠 원천도 앱 factory를 그대로 쓴다. 앱이 0 아래만 다듬으면 끝을 지나 쌓인 값 때문에 되돌아오는 휠이 한동안 아무 일도 하지 않는다. 짓기 전에 <code>clamp_scroll</code>로 상태를 되돌리거나, 배치 뒤 <code>metrics().scroll_offset</code>을 되돌려 쓴다.</li>
-          <li><strong><code>content_height</code>는 앱이 맞게 줘야 한다.</strong> 측정 단계가 없다. 내용의 실제 높이와 다르면 thumb·최대치·마지막 줄이 어긋난다. 배치에서 높이가 정해지는 담는 쪽은 영역을 배치하기 <strong>전에</strong> <code>set_content_height</code>를 부른다.</li>
-          <li><strong>한 frame에 한 번만 배치한다.</strong> 영역을 두 번 배치하는 담는 쪽 안에 두면, 그 안의 가상 목록은 첫 배치의 높이로 행이 굳는다.</li>
-          <li><strong>owner는 표면 안에서 유일해야 한다.</strong> 영역의 창과 막대가 owner를 물려받는다. 겹치면 <code>duplicate_ids()</code>에 나타나고 hover·초점이 첫 id에 간다. 가상 목록·표의 본문 영역도 그 owner를 쓴다.</li>
-          <li><strong>치수는 <code>arrange</code> 뒤에만 맞다.</strong> <code>metrics()</code>·<code>viewport()</code>·<code>maximum_scroll()</code>·<code>thumb_top()</code> 따위는 배치 전에 0이다. <code>viewport()</code>는 물리 픽셀, <code>metrics()</code>는 논리 픽셀이다.</li>
-          <li><strong>손으로 놓은 막대는 창 높이를 앱이 알아야 하고, Tab 자리도 앱이 거둔다.</strong> factory가 있는 막대는 흘릴 것이 없어도 Tab 자리이고, 거기서 누른 키는 조용히 삼켜진다. 영역은 둘 다 스스로 한다.</li>
-          <li><strong>factory 없는 막대는 표시 전용이다.</strong> 끌기·키·Tab 자리·값 정하기가 없다.</li>
-          <li><strong>원시 창의 id는 앱이 정한다.</strong> 라이브러리에 그 kind가 없다 — 설계 문서의 예(<code class="free">ui_element_kind::scroll_view</code>)는 컴파일되지 않는다. 내용도 하나다. 둘째 <code>set_content</code>는 앞의 것을 배치하지 않은 채 남긴다 (코드에서 확인한 동작). 확대 보기는 둘째 내용에서 <code>std::logic_error</code>를 던진다.</li>
+          <li><strong>스크롤바 드래그와 트랙 누름은 범위를 보지 않는 변화량을 낸다.</strong> 영역의 휠 원천도 앱 factory를 그대로 쓴다. 앱이 0 아래만 다듬으면 끝을 지나 쌓인 값 때문에 되돌아오는 휠이 한동안 아무 일도 하지 않는다. 짓기 전에 <code>clamp_scroll</code>로 상태를 되돌리거나, 레이아웃 뒤 <code>metrics().scroll_offset</code>을 되돌려 쓴다.</li>
+          <li><strong><code>content_height</code>는 앱이 맞게 줘야 한다.</strong> 측정 단계가 없다. 내용의 실제 높이와 다르면 thumb·최대치·마지막 줄이 어긋난다. 레이아웃에서 높이가 정해지는 담는 쪽은 영역을 arrange하기 <strong>전에</strong> <code>set_content_height</code>를 부른다.</li>
+          <li><strong>한 frame에 한 번만 arrange한다.</strong> 영역을 두 번 arrange하는 담는 쪽 안에 두면, 그 안의 가상 리스트는 첫 레이아웃의 높이로 행이 굳는다.</li>
+          <li><strong>owner는 표면 안에서 유일해야 한다.</strong> 영역의 창과 스크롤바가 owner를 물려받는다. 겹치면 <code>duplicate_ids()</code>에 나타나고 hover·포커스가 첫 id에 간다. 가상 리스트·테이블의 본문 영역도 그 owner를 쓴다.</li>
+          <li><strong>치수는 <code>arrange</code> 뒤에만 맞다.</strong> <code>metrics()</code>·<code>viewport()</code>·<code>maximum_scroll()</code>·<code>thumb_top()</code> 따위는 레이아웃 전에 0이다. <code>viewport()</code>는 물리 픽셀, <code>metrics()</code>는 논리 픽셀이다.</li>
+          <li><strong>손으로 놓은 스크롤바는 창 높이를 앱이 알아야 하고, Tab 자리도 앱이 거둔다.</strong> factory가 있는 스크롤바는 흘릴 것이 없어도 Tab 자리이고, 거기서 누른 키는 조용히 삼켜진다. 영역은 둘 다 스스로 한다.</li>
+          <li><strong>factory 없는 스크롤바는 표시 전용이다.</strong> 드래그·키·Tab 자리·값 정하기가 없다.</li>
+          <li><strong>원시 창의 id는 앱이 정한다.</strong> 라이브러리에 그 kind가 없다 — 설계 문서의 예(<code class="free">ui_element_kind::scroll_view</code>)는 컴파일되지 않는다. 내용도 하나다. 둘째 <code>set_content</code>는 앞의 것을 arrange하지 않은 채 남긴다 (코드에서 확인한 동작). 확대 보기는 둘째 내용에서 <code>std::logic_error</code>를 던진다.</li>
           <li><strong>한 컨테이너는 표와 <code>scroll_source</code> 가운데 하나에만 올린다.</strong> 둘 다면 같은 메시지가 두 번 나간다. 표 있는 짝을 표 없는 짝보다 <strong>먼저</strong> 부른다.</li>
           <li><strong>세로 휠은 축을 묻지 않고, 가로 휠은 가로 창만 받는다.</strong> 가로 창뿐인 자리의 세로 휠은 그 가로 창을 흘린다. <code>hit_opaque</code> 방벽(scrim·메뉴)은 휠을 삼키지만, 방벽을 감싼 흘리는 창은 받는다.</li>
           <li><strong>보조 기술의 명령은 UI thread에서 계획된다.</strong> <code>scroll_to</code>·<code>scroll_to_percent</code>·<code>zoom_to</code> factory는 앱 상태를 고치지 말고 메시지만 짓는다.</li>
-          <li><strong>확대 보기 설정이 잘못되면 생성자가 던진다.</strong> 범위 밖의 양수 배율·원점은 배치가 다듬지만, 숫자가 아닌 값·0 이하 배율·뒤집힌 범위·빈 경계·(0, 180] 밖의 회전 걸음은 <code>std::invalid_argument</code>다. 앱 상태를 <code>zoom_about(config, viewport, 1, {})</code>로 다듬어 두어도 이것은 막지 못한다.</li>
+          <li><strong>확대 보기 설정이 잘못되면 생성자가 던진다.</strong> 범위 밖의 양수 배율·원점은 레이아웃이 다듬지만, 숫자가 아닌 값·0 이하 배율·뒤집힌 범위·빈 경계·(0, 180] 밖의 회전 걸음은 <code>std::invalid_argument</code>다. 앱 상태를 <code>zoom_about(config, viewport, 1, {})</code>로 다듬어 두어도 이것은 막지 못한다.</li>
           <li><strong>메시지는 지금 상태에 적용한다.</strong> factory에 발행본의 원점을 잡아 절대 메시지로 바꾸면 한 frame 전에 온 연속 이동이 서로 덮어쓴다.</li>
-          <li><strong>앱의 <code>viewport</code>가 보기의 실제 논리 크기와 같아야 한다.</strong> 다듬기·맞춤·<code>zoom_controls_config::viewport</code>가 그 값을 쓴다. 보기는 배치 때 자기 크기로 다시 다듬지만, 맞춤 메시지는 앱이 준 창으로 계산된다.</li>
+          <li><strong>앱의 <code>viewport</code>가 보기의 실제 논리 크기와 같아야 한다.</strong> 다듬기·맞춤·<code>zoom_controls_config::viewport</code>가 그 값을 쓴다. 보기는 레이아웃 때 자기 크기로 다시 다듬지만, 맞춤 메시지는 앱이 준 창으로 계산된다.</li>
           <li><strong><code>zoom</code> 방식에서 Shift+세로 휠은 확대다.</strong> Shift가 가로 이동인 것은 <code>pan</code> 방식뿐이다. 가로 휠은 두 방식 모두 가로 이동이다. 설계 문서의 휠 표는 이 둘을 다르게 읽히게 적었다.</li>
-          <li><strong>macOS·iOS의 트랙패드 핀치는 확대 보기에 오지 않는다.</strong> 플랫폼 계층에 그 사건을 받는 코드가 없다 (웹뷰의 확대뿐 — 코드에서 확인한 동작). iOS 트랙패드 휠에는 수식 키가 없어 Ctrl+휠 확대도 없다. 확대 단추나 키를 함께 둔다.</li>
+          <li><strong>macOS·iOS의 트랙패드 핀치는 확대 보기에 오지 않는다.</strong> 플랫폼 계층에 그 이벤트를 받는 코드가 없다 (웹뷰의 확대뿐 — 코드에서 확인한 동작). iOS 트랙패드 휠에는 수식 키가 없어 Ctrl+휠 확대도 없다. 확대 버튼이나 키를 함께 둔다.</li>
           <li><strong>두 번 탭은 두 factory가 다 있어야 서고, 첫 탭을 늦추지 않는다.</strong> 내용에 탭 동작이 있으면 그것도 실행된다. 탭 동작이 있는 내용에는 켜지 않는다.</li>
           <li><strong>회전은 보기가 하지 않는다.</strong> 앱이 <code>rotated_bounds</code>를 <code>content_bounds</code>에 주고 내용 요소가 돌려 그린다. <code>rotate_about</code>은 경계를 다듬지 않으므로 새 각도의 설정으로 <code>zoom_about(…, 1, {})</code>을 다시 부른다.</li>
-          <li><strong>확대 보기의 키는 보기 자신에 초점이 있을 때만 온다.</strong> <code>0</code> 키의 맞춤은 기본 여백·상한(16·1)이다. 마우스·펜은 빈 곳에서만 끌어 옮긴다.</li>
-          <li><strong>확대 보기는 경계에서도 휠을 넘기지 않는다.</strong> 보기는 방벽이라 그 위의 휠은 늘 보기(또는 그 안의 창)의 것이다. 보기 안의 초점은 자동으로 들여지지 않는다 (코드에서 확인한 동작).</li>
-          <li><strong>배율·위치가 바뀔 때마다 tree 전체를 다시 짓는다.</strong> 큰 그래프는 보이는 항목만 짓는다. 경계 쓸기는 마우스 끌기와 핀치가 섞인 접촉에서는 나지 않는다.</li>
+          <li><strong>확대 보기의 키는 보기 자신에 포커스가 있을 때만 온다.</strong> <code>0</code> 키의 맞춤은 기본 여백·상한(16·1)이다. 마우스·펜은 빈 곳에서만 드래그해 옮긴다.</li>
+          <li><strong>확대 보기는 경계에서도 휠을 넘기지 않는다.</strong> 보기는 방벽이라 그 위의 휠은 늘 보기(또는 그 안의 창)의 것이다. 보기 안의 포커스는 자동으로 들여지지 않는다 (코드에서 확인한 동작).</li>
+          <li><strong>배율·위치가 바뀔 때마다 tree 전체를 다시 짓는다.</strong> 큰 그래프는 보이는 항목만 짓는다. 경계 쓸기는 마우스 드래그와 핀치가 섞인 접촉에서는 나지 않는다.</li>
         </ol>
       </section>
 
@@ -2006,20 +2006,20 @@ namespace sample {
           <h2>자주 묻는 질문</h2>
         </header>
         <div class="faq-list">
-          <details class="faq"><summary>스크롤 위치는 누가 들고 있나?</summary><div class="faq-a"><p class="faq-short">앱이다. 영역은 받은 값을 다듬어 쓰고 <code>scroll(Δ)</code>만 낸다.</p><p>앱이 <code>offset += Δ</code>를 하고 다음 frame에 넘긴다. 범위 밖 값은 배치가 다듬는다. 다듬은 값은 <code>metrics()</code>로 읽는다 (<a class="xref" href="#build-area">흘리는 영역</a>).</p></div></details>
+          <details class="faq"><summary>스크롤 위치는 누가 들고 있나?</summary><div class="faq-a"><p class="faq-short">앱이다. 영역은 받은 값을 다듬어 쓰고 <code>scroll(Δ)</code>만 낸다.</p><p>앱이 <code>offset += Δ</code>를 하고 다음 frame에 넘긴다. 범위 밖 값은 레이아웃이 다듬는다. 다듬은 값은 <code>metrics()</code>로 읽는다 (<a class="xref" href="#build-area">흘리는 영역</a>).</p></div></details>
           <details class="faq"><summary>휠이 안 먹는다.</summary><div class="faq-a"><p class="faq-short">네 가지를 본다: 정책의 <code>on_wheel</code>, <code>scroll</code> factory, 흘릴 것이 있는지, 위를 덮은 방벽.</p><p>정책이 있으면 <code>on_wheel</code>이 <code>route_wheel(tree, event, delta)</code>를 돌려줘야 한다. <code>scroll</code>이 없거나 내용이 창보다 짧으면 영역이 휠의 임자가 아니다. scrim·메뉴 같은 <code>hit_opaque</code> 방벽이 덮으면 휠이 거기서 멈춘다.</p></div></details>
-          <details class="faq"><summary>Tab으로 옮겨도 화면이 따라오지 않는다.</summary><div class="faq-a"><p class="faq-short">정책의 <code>on_focus_moved</code>에서 <code>return luil::route_reveal(tree, focused);</code>를 한다.</p><p>정책이 없으면 되살리기가 아예 없다. 포인터로 잡은 초점은 원래 되살리지 않는다 (<a class="xref" href="#build-policy">정책</a>).</p></div></details>
-          <details class="faq"><summary>막대를 늘 보이게 하려면?</summary><div class="faq-a"><p class="faq-short"><code>bar = scrollbar_visibility::always</code>다.</p><p>글 폭이 흔들리지 않는다. 흘릴 것이 없으면 막대는 꽉 찬 thumb로 그려지고 Tab 자리가 아니다.</p></div></details>
-          <details class="faq"><summary>막대 없이 휠만 쓰려면?</summary><div class="faq-a"><p class="faq-short"><code>bar = scrollbar_visibility::never</code>다.</p><p><code>scroll</code>을 비우는 것과 다르다 — 그쪽은 흘리지 않는 창이다. <code>never</code>에서도 휠과 되살리기는 흘릴 것이 있을 때 산다.</p></div></details>
-          <details class="faq"><summary>내용 높이는 어떻게 아나?</summary><div class="faq-a"><p class="faq-short">측정 단계가 없어 앱이 준다.</p><p>줄 높이의 합, 고정 높이 줄이면 <code>preferred_size</code>, 폭에 따라 높이가 정해지면 배치에서 <code>set_content_height</code>다 (<a class="xref" href="#build-measured">배치에서 재는 높이</a>).</p></div></details>
-          <details class="faq"><summary>새 줄이 오면 맨 아래를 따라가게 하려면?</summary><div class="faq-a"><p class="faq-short">앱 상태에 "끝에 붙음"을 두고, 짓기 전에 offset을 최대로 둔다.</p><p>보조 기술의 100%(<code>scroll_to_percent</code>)도 같은 뜻으로 읽는다. 휠이나 막대가 오면 따라가기를 끈다 (<a class="xref" href="#build-follow">끝에 붙어 있기</a>).</p></div></details>
+          <details class="faq"><summary>Tab으로 옮겨도 화면이 따라오지 않는다.</summary><div class="faq-a"><p class="faq-short">정책의 <code>on_focus_moved</code>에서 <code>return luil::route_reveal(tree, focused);</code>를 한다.</p><p>정책이 없으면 되살리기가 아예 없다. 포인터로 잡은 포커스는 원래 되살리지 않는다 (<a class="xref" href="#build-policy">정책</a>).</p></div></details>
+          <details class="faq"><summary>스크롤바를 늘 보이게 하려면?</summary><div class="faq-a"><p class="faq-short"><code>bar = scrollbar_visibility::always</code>다.</p><p>텍스트 폭이 흔들리지 않는다. 흘릴 것이 없으면 스크롤바는 꽉 찬 thumb로 그려지고 Tab 자리가 아니다.</p></div></details>
+          <details class="faq"><summary>스크롤바 없이 휠만 쓰려면?</summary><div class="faq-a"><p class="faq-short"><code>bar = scrollbar_visibility::never</code>다.</p><p><code>scroll</code>을 비우는 것과 다르다 — 그쪽은 흘리지 않는 창이다. <code>never</code>에서도 휠과 되살리기는 흘릴 것이 있을 때 산다.</p></div></details>
+          <details class="faq"><summary>내용 높이는 어떻게 아나?</summary><div class="faq-a"><p class="faq-short">측정 단계가 없어 앱이 준다.</p><p>줄 높이의 합, 고정 높이 줄이면 <code>preferred_size</code>, 폭에 따라 높이가 정해지면 레이아웃에서 <code>set_content_height</code>다 (<a class="xref" href="#build-measured">레이아웃에서 재는 높이</a>).</p></div></details>
+          <details class="faq"><summary>새 줄이 오면 맨 아래를 따라가게 하려면?</summary><div class="faq-a"><p class="faq-short">앱 상태에 "끝에 붙음"을 두고, 짓기 전에 offset을 최대로 둔다.</p><p>보조 기술의 100%(<code>scroll_to_percent</code>)도 같은 뜻으로 읽는다. 휠이나 스크롤바가 오면 따라가기를 끈다 (<a class="xref" href="#build-follow">끝에 붙어 있기</a>).</p></div></details>
           <details class="faq"><summary>위·아래에 그림자를 넣으려면?</summary><div class="faq-a"><p class="faq-short"><code>edges = { .shadows = true }</code>다.</p><p>가린 내용이 있는 쪽에만 선다. 늘 서는 구분선은 <code>top_rule</code>·<code>bottom_rule</code>이다.</p></div></details>
-          <details class="faq"><summary><code>scroll</code>과 <code>scroll_to</code>는 어떻게 다른가?</summary><div class="faq-a"><p class="faq-short">앞은 변화량(휠·끌기·키·되살리기), 뒤는 보조 기술이 정하는 절대 자리다.</p><p>절대 자리를 변화량으로 바꾸면 오래된 발행본 기준의 변화량이 겹쳐 쌓인다. 그래서 둘이 따로다.</p></div></details>
-          <details class="faq"><summary>막대를 왼쪽에 두려면?</summary><div class="faq-a"><p class="faq-short">영역은 오른쪽 고정이다. <code>scroll_view_element</code>와 <code>scrollbar_element</code>를 손으로 나란히 둔다.</p><p>창 높이를 막대에 주고, 두 곳에 같은 factory를 주고, 흘릴 것이 없을 때 막대의 Tab 자리를 거둔다 (<a class="xref" href="#build-pair">창과 막대를 손으로</a>).</p></div></details>
-          <details class="faq"><summary>가로로 흘리려면?</summary><div class="faq-a"><p class="faq-short">띠는 <code>strip_element</code>, 표는 <code>table_config::scroll_horizontal</code>이다.</p><p>막대만 필요하면 <code>scrollbar_axis::horizontal</code>이다. 가로 휠은 가로 축의 원천을 세운 창만 받는다 (<a class="xref" href="table.html#build-hscroll">표: 가로 스크롤</a>).</p></div></details>
+          <details class="faq"><summary><code>scroll</code>과 <code>scroll_to</code>는 어떻게 다른가?</summary><div class="faq-a"><p class="faq-short">앞은 변화량(휠·드래그·키·되살리기), 뒤는 보조 기술이 정하는 절대 자리다.</p><p>절대 자리를 변화량으로 바꾸면 오래된 발행본 기준의 변화량이 겹쳐 쌓인다. 그래서 둘이 따로다.</p></div></details>
+          <details class="faq"><summary>스크롤바를 왼쪽에 두려면?</summary><div class="faq-a"><p class="faq-short">영역은 오른쪽 고정이다. <code>scroll_view_element</code>와 <code>scrollbar_element</code>를 손으로 나란히 둔다.</p><p>창 높이를 스크롤바에 주고, 두 곳에 같은 factory를 주고, 흘릴 것이 없을 때 스크롤바의 Tab 자리를 거둔다 (<a class="xref" href="#build-pair">창과 스크롤바를 손으로</a>).</p></div></details>
+          <details class="faq"><summary>가로로 흘리려면?</summary><div class="faq-a"><p class="faq-short">띠는 <code>strip_element</code>, 표는 <code>table_config::scroll_horizontal</code>이다.</p><p>스크롤바만 필요하면 <code>scrollbar_axis::horizontal</code>이다. 가로 휠은 가로 축의 원천을 세운 창만 받는다 (<a class="xref" href="table.html#build-hscroll">테이블: 가로 스크롤</a>).</p></div></details>
           <details class="faq"><summary>확대 배율과 위치는 누가 들고 있나?</summary><div class="faq-a"><p class="faq-short">앱이다.</p><p><code>zoom_by</code>·<code>pan_by</code>·<code>zoom_to</code>·<code>rotate_by</code>를 받아 <code>zoom_about</code>·<code>pan_by</code>·<code>rotate_about</code>을 지금 상태에 적용한다 (<a class="xref" href="#build-zoom">확대 보기</a>).</p></div></details>
           <details class="faq"><summary>휠로 확대하지 않고 옮기게 하려면?</summary><div class="faq-a"><p class="faq-short"><code>wheel = zoom_wheel_mode::pan</code>이다.</p><p>그래도 Ctrl+휠은 확대다. Shift+휠은 가로 이동이 된다. 가로 휠은 어느 방식이든 가로 이동이다.</p></div></details>
-          <details class="faq"><summary>"화면에 맞춤" 단추는?</summary><div class="faq-a"><p class="faq-short"><code>zoom_controls_element</code>가 맞춤 단추를 짓는다. 축 맞춤은 <code>zoom_fit_actions</code>다.</p><p>맞춤 단추는 내용 경계가 있을 때만 선다. 키 <code>0</code>도 맞춤이다 (<a class="xref" href="#build-zoom-buttons">확대 단추</a>).</p></div></details>
+          <details class="faq"><summary>"화면에 맞춤" 버튼은?</summary><div class="faq-a"><p class="faq-short"><code>zoom_controls_element</code>가 맞춤 버튼을 짓는다. 축 맞춤은 <code>zoom_fit_actions</code>다.</p><p>맞춤 버튼은 내용 경계가 있을 때만 선다. 키 <code>0</code>도 맞춤이다 (<a class="xref" href="#build-zoom-buttons">확대 버튼</a>).</p></div></details>
           <details class="faq"><summary>핀치가 안 된다.</summary><div class="faq-a"><p class="faq-short">두 접촉이 같은 보기에 있어야 하고, <code>zoom_by</code>·<code>pan_by</code>가 있어야 하고, <code>pinch_enabled</code>가 켜져 있어야 한다.</p><p>두 손가락 간격이 24 논리 픽셀보다 좁으면 이동만 한다. macOS·iOS의 트랙패드 핀치는 확대 보기에 오지 않는다 (코드에서 확인한 동작) — <a class="xref" href="#platforms">플랫폼 차이</a>.</p></div></details>
           <details class="faq"><summary>두 번 탭으로 확대하려면?</summary><div class="faq-a"><p class="faq-short"><code>double_tap = { .enabled = true }</code>와 <code>zoom_by</code>·<code>pan_by</code>다.</p><p>기준(맞춤 또는 100%)과 <code>factor</code>배를 오간다. 내용에 탭 동작이 없는 보기에서만 켠다 (<a class="xref" href="#build-pages">쪽 보기</a>).</p></div></details>
           <details class="faq"><summary>맞춘 쪽을 쓸어서 넘기려면?</summary><div class="faq-a"><p class="faq-short"><code>bounds = zoom_bounds::contain</code>과 <code>edge_swipe</code>다.</p><p>맞춘 상태에서는 쓸기가 전부 경계에 막혀 접촉이 끝날 때 한 번 알림이 온다. 앱이 <code>horizontal</code> 방향으로 쪽을 바꾸고 다시 맞춘다.</p></div></details>

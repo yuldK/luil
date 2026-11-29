@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="claude:viewport-fit-sides" content="cover">
-<title>표 · luil 설명서</title>
-<meta name="description" content="luil 설명서 — table_element로 열 머리글, 정렬, 열 폭 끌기, 가로 스크롤, 앞 열 고정, 체크 열, 트리 열, F2 셀 편집이 있는 표를 만드는 법.">
+<title>테이블 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — table_element로 열 머리글, 정렬, 열 폭 드래그, 가로 스크롤, 앞 열 고정, 체크 열, 트리 열, F2 셀 편집이 있는 테이블을 만드는 법.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
@@ -69,20 +69,20 @@
   <main class="doc-main">
     <header class="doc-head">
       <div class="crumbs" data-auto></div>
-      <h1>표</h1>
-      <p class="summary"><code>table_element</code>는 가상 목록 위에 열을 얹은 표다. 행 모델·선택·커서·세로 스크롤은 본문 가상 목록의 값 그대로이고, 표가 더하는 것은 열 머리글, 같은 열 경계를 쓰는 칸, 가로 스크롤 값 하나다. 정렬 순서·열 폭·열 순서·숨긴 열·편집 중인 칸은 모두 앱 상태다.</p>
+      <h1>테이블</h1>
+      <p class="summary"><code>table_element</code>는 가상 리스트 위에 열을 얹은 테이블이다. 행 모델·선택·커서·세로 스크롤은 본문 가상 리스트의 값 그대로이고, 테이블이 더하는 것은 열 머리글, 같은 열 경계를 쓰는 칸, 가로 스크롤 값 하나다. 정렬 순서·열 폭·열 순서·숨긴 열·편집 중인 칸은 모두 앱 상태다.</p>
       <div class="head-cols">
         <dl class="meta">
           <div><dt>관련 소스</dt><dd><code>table_element.h</code>·<code>virtual_list_element.h</code>·<code>check_element.h</code>·<code>item_model.h</code>·<code>selection_model.h</code></dd></div>
-          <div><dt>실습</dt><dd>열과 가로 창 — 두 막대, 고정 열, 폭 끌기, 끝 너머로 쌓이는 스크롤</dd></div>
-          <div><dt>먼저 읽기</dt><dd><a class="xref" href="lists.html">목록과 트리 뷰</a> · <a class="xref" href="ui-tree.html">불변 UI tree</a> · <a class="xref" href="input.html">입력과 초점</a></dd></div>
+          <div><dt>실습</dt><dd>열과 가로 창 — 두 스크롤바, 고정 열, 폭 드래그, 끝 너머로 쌓이는 스크롤</dd></div>
+          <div><dt>먼저 읽기</dt><dd><a class="xref" href="lists.html">리스트와 트리 뷰</a> · <a class="xref" href="ui-tree.html">불변 UI tree</a> · <a class="xref" href="input.html">입력과 포커스</a></dd></div>
         </dl>
         <div class="goals">
           <h2><i class="ci" aria-hidden="true">&#xEB20;</i>이 문서를 읽으면</h2>
           <ol>
-            <li>목록과 표 가운데 무엇을 쓸지 고르고, 표가 가상 목록에 무엇을 더하는지 안다.</li>
+            <li>리스트와 테이블 가운데 무엇을 쓸지 고르고, 테이블이 가상 리스트에 무엇을 더하는지 안다.</li>
             <li>정렬·열 폭·열 순서·숨김·고정을 앱 상태로 다루는 <code>handle</code>을 쓴다.</li>
-            <li>가로 스크롤, 두 막대, 고정 열이 배치마다 어떻게 정해지는지 안다.</li>
+            <li>가로 스크롤, 두 스크롤바, 고정 열이 레이아웃마다 어떻게 정해지는지 안다.</li>
             <li>체크 열·트리 열·앱이 짓는 칸·F2 셀 편집을 단다.</li>
           </ol>
         </div>
@@ -94,60 +94,60 @@
       <section class="sec" id="overview">
         <header class="sec-head">
           <h2>어느 것을 쓰나</h2>
-          <p class="lede">열이 둘 이상이고 머리글로 정렬·폭·순서를 다뤄야 하면 표다. 행이 몇 줄이든 본문은 가상 목록이다.</p>
+          <p class="lede">열이 둘 이상이고 머리글로 정렬·폭·순서를 다뤄야 하면 테이블이다. 행이 몇 줄이든 본문은 가상 리스트다.</p>
         </header>
         <div class="choose">
           <div class="panel">
             <h4><i class="ci" aria-hidden="true">&#xEB84;</i><code>list_element</code></h4>
             <ul>
-              <li>모든 행을 tree에 세운다. 행 하나하나가 초점 자리다.</li>
-              <li>열이 없다. 몇백 줄까지의 단일 선택 목록이다.</li>
+              <li>모든 행을 tree에 세운다. 행 하나하나가 포커스 자리다.</li>
+              <li>열이 없다. 몇백 줄까지의 단일 선택 리스트다.</li>
             </ul>
           </div>
           <div class="panel">
             <h4><i class="ci" aria-hidden="true">&#xEB86;</i><code>virtual_list_element</code></h4>
             <ul>
               <li>창에 걸치는 행과 커서 행만 세운다. 행 내용은 앱의 <code>build_row</code>가 짓는다.</li>
-              <li>열이 하나다. 여러 선택·계층 키·끌어 놓기가 여기 있다.</li>
+              <li>열이 하나다. 여러 선택·계층 키·드래그 앤 드롭이 여기 있다.</li>
             </ul>
           </div>
           <div class="panel">
             <h4><i class="ci" aria-hidden="true">&#xEB7F;</i><code>table_element</code></h4>
             <ul>
-              <li>본문이 가상 목록이다. 그 위에 열 머리글과 열 경계를 얹는다.</li>
-              <li>머리글 누름(정렬 요청), 경계 끌기(폭), 머리글 끌기(순서), 머리글 우클릭(메뉴).</li>
-              <li>가로 스크롤과 가로 막대, 앞 열 고정, 체크 열, 트리 열, F2 셀 편집.</li>
+              <li>본문이 가상 리스트다. 그 위에 열 머리글과 열 경계를 얹는다.</li>
+              <li>머리글 누름(정렬 요청), 경계 드래그(폭), 머리글 드래그(순서), 머리글 우클릭(메뉴).</li>
+              <li>가로 스크롤과 가로 스크롤바, 앞 열 고정, 체크 열, 트리 열, F2 셀 편집.</li>
             </ul>
           </div>
           <div class="panel">
             <h4><i class="ci" aria-hidden="true">&#xEB4C;</i><code>grid_element</code></h4>
             <ul>
-              <li>표 모양의 <strong>배치</strong>다 (폼의 라벨 열 따위). 데이터 표가 아니다.</li>
-              <li>행 모델·선택·머리글이 없다 (<a class="xref" href="containers.html">배치 요소</a>).</li>
+              <li>테이블 모양의 <strong>레이아웃</strong>이다 (폼의 라벨 열 따위). 데이터 테이블이 아니다.</li>
+              <li>행 모델·선택·머리글이 없다 (<a class="xref" href="containers.html">레이아웃 컨테이너</a>).</li>
             </ul>
           </div>
         </div>
         <div class="prose">
-          <p><strong>표의 본문은 <code>virtual_list_element</code> 그대로다.</strong> <code>table_config::rows</code>가 곧 <code>virtual_list_config</code>여서 행 모델, 고르기와 여러 행 선택, 커서, 세로 스크롤, 행 두 번 누름, 행 우클릭, 행 끌어 놓기, 큰 모델 공유가 <a class="xref" href="lists.html">목록과 트리 뷰</a>에서 설명한 규칙 그대로 돈다. 이 문서는 표가 더하는 것 — 열 — 을 다룬다.</p>
+          <p><strong>테이블의 본문은 <code>virtual_list_element</code> 그대로다.</strong> <code>table_config::rows</code>가 곧 <code>virtual_list_config</code>여서 행 모델, 단일 선택과 여러 행 선택, 커서, 세로 스크롤, 행 두 번 누름, 행 우클릭, 행 드래그 앤 드롭, 큰 모델 공유가 <a class="xref" href="lists.html">리스트와 트리 뷰</a>에서 설명한 규칙 그대로 돈다. 이 문서는 테이블이 더하는 것 — 열 — 을 다룬다.</p>
           <p>아직 없는 것도 있다. 열 가상화(행마다 모든 열의 칸을 짓는다), 칸 범위 선택, 보조 기술의 칸 단위 탐색(UIA Grid·Table 패턴), 오른쪽 고정은 헤더 주석이 "아직 없는 것"으로 적었다.</p>
         </div>
         <div class="table-wrap">
           <table class="t">
             <thead><tr><th>하고 싶은 것</th><th>쓰는 것</th><th>아래 조각</th></tr></thead>
             <tbody>
-              <tr><td>열 몇 개와 행 모델로 첫 표</td><td><code>columns</code> · <code>rows</code> · <code>cell_text</code></td><td><a class="xref" href="#build-minimal">가장 작은 표</a></td></tr>
+              <tr><td>열 몇 개와 행 모델로 첫 테이블</td><td><code>columns</code> · <code>rows</code> · <code>cell_text</code></td><td><a class="xref" href="#build-minimal">가장 작은 테이블</a></td></tr>
               <tr><td>머리글을 눌러 정렬</td><td><code>sort_request</code> + 앱의 <code>sort_filter</code></td><td><a class="xref" href="#build-sort">정렬</a></td></tr>
-              <tr><td>경계를 끌어 열 폭 바꾸기</td><td><code>resize_column</code> · <code>resize_column_end</code></td><td><a class="xref" href="#build-resize">열 폭</a></td></tr>
+              <tr><td>경계를 드래그해 열 폭 바꾸기</td><td><code>resize_column</code> · <code>resize_column_end</code></td><td><a class="xref" href="#build-resize">열 폭</a></td></tr>
               <tr><td>숫자 열 오른쪽 맞춤, 경로 가운데 줄이기</td><td><code>table_column::align</code> · <code>table_column::elide</code></td><td><a class="xref" href="#build-align">맞춤과 말줄임</a></td></tr>
               <tr><td>열이 창보다 넓을 때 가로로 흘리기</td><td><code>scroll_x</code> · <code>scroll_horizontal</code></td><td><a class="xref" href="#build-hscroll">가로 스크롤</a></td></tr>
-              <tr><td>머리글을 끌어 열 순서 바꾸기</td><td><code>reorder_column</code></td><td><a class="xref" href="#build-reorder">열 순서</a></td></tr>
+              <tr><td>머리글을 드래그해 열 순서 바꾸기</td><td><code>reorder_column</code></td><td><a class="xref" href="#build-reorder">열 순서</a></td></tr>
               <tr><td>첫 열을 가로 스크롤에서 고정</td><td><code>frozen_columns</code></td><td><a class="xref" href="#build-frozen">앞 열 고정</a></td></tr>
               <tr><td>행마다 체크 박스</td><td><code>check_column</code> · <code>check_state_of</code> · <code>toggle_check</code></td><td><a class="xref" href="#build-check">체크 열</a></td></tr>
-              <tr><td>칸에 배지·단추 같은 element</td><td><code>build_cell</code></td><td><a class="xref" href="#build-cell">앱이 짓는 칸</a></td></tr>
-              <tr><td>폴더 트리 같은 표</td><td><code>tree_column</code> + <code>rows.set_expanded</code></td><td><a class="xref" href="#build-tree">트리 열</a></td></tr>
+              <tr><td>칸에 배지·버튼 같은 element</td><td><code>build_cell</code></td><td><a class="xref" href="#build-cell">앱이 짓는 칸</a></td></tr>
+              <tr><td>폴더 트리 같은 테이블</td><td><code>tree_column</code> + <code>rows.set_expanded</code></td><td><a class="xref" href="#build-tree">트리 열</a></td></tr>
               <tr><td>머리글 우클릭으로 열 숨기기</td><td><code>column_menu</code></td><td><a class="xref" href="#build-menu">열 메뉴</a></td></tr>
               <tr><td>←→로 칸 사이를 옮기고 F2로 편집</td><td><code>move_column</code> · <code>begin_edit</code> · <code>build_editor</code></td><td><a class="xref" href="#build-edit">셀 편집</a></td></tr>
-              <tr><td>Ctrl·Shift로 여러 행 고르기, 십만 행</td><td><code>rows.multiple_selection</code> · <code>rows.shared_items</code></td><td><a class="xref" href="lists.html#build-select">목록: 선택</a> · <a class="xref" href="lists.html#build-large">목록: 아주 큰 목록</a></td></tr>
+              <tr><td>Ctrl·Shift로 여러 행 선택, 십만 행</td><td><code>rows.multiple_selection</code> · <code>rows.shared_items</code></td><td><a class="xref" href="lists.html#build-select">리스트: 선택</a> · <a class="xref" href="lists.html#build-large">리스트: 아주 큰 리스트</a></td></tr>
             </tbody>
           </table>
         </div>
@@ -155,38 +155,38 @@
 
       <section class="sec" id="concepts">
         <header class="sec-head">
-          <h2>개념: 열은 앱이, 칸은 표가</h2>
-          <p class="lede">표는 아무것도 기억하지 않는다. 앱이 frame마다 새 <code>table_config</code>로 표를 짓고, 표는 그 값을 그린 뒤 사용자의 몸짓을 앱 메시지로 바꿔 돌려준다.</p>
+          <h2>개념: 열은 앱이, 칸은 테이블이</h2>
+          <p class="lede">테이블은 아무것도 기억하지 않는다. 앱이 frame마다 새 <code>table_config</code>로 테이블을 짓고, 테이블은 그 값을 그린 뒤 사용자의 제스처를 앱 메시지로 바꿔 돌려준다.</p>
         </header>
         <div class="table-wrap">
           <table class="t">
-            <thead><tr><th>값</th><th>임자</th><th>표에 싣는 자리</th></tr></thead>
+            <thead><tr><th>값</th><th>임자</th><th>테이블에 싣는 자리</th></tr></thead>
             <tbody>
               <tr><td>열 목록·순서·폭·정렬 표시</td><td>앱</td><td><code>columns</code> (<code>table_column::width</code> · <code>table_column::sort</code>)</td></tr>
-              <tr><td>숨긴 열</td><td>앱 — 표에는 숨김 표시가 없다</td><td><code>columns</code>에서 뺀다</td></tr>
-              <tr><td>행 모델·선택·커서·세로 스크롤</td><td>앱</td><td><code>rows</code> (가상 목록 설정 그대로)</td></tr>
-              <tr><td>가로 스크롤</td><td>앱 (표는 그리기 위해 범위 안으로 다듬기만 한다)</td><td><code>scroll_x</code></td></tr>
-              <tr><td>고정할 앞 열의 수</td><td>앱 (창이 좁으면 그 배치에서만 풀린다)</td><td><code>frozen_columns</code></td></tr>
+              <tr><td>숨긴 열</td><td>앱 — 테이블에는 숨김 표시가 없다</td><td><code>columns</code>에서 뺀다</td></tr>
+              <tr><td>행 모델·선택·커서·세로 스크롤</td><td>앱</td><td><code>rows</code> (가상 리스트 설정 그대로)</td></tr>
+              <tr><td>가로 스크롤</td><td>앱 (테이블은 그리기 위해 범위 안으로 다듬기만 한다)</td><td><code>scroll_x</code></td></tr>
+              <tr><td>고정할 앞 열의 수</td><td>앱 (창이 좁으면 그 레이아웃에서만 풀린다)</td><td><code>frozen_columns</code></td></tr>
               <tr><td>셀 커서의 열 · 편집 중인 칸</td><td>앱</td><td><code>cell_column</code> · <code>editing</code></td></tr>
               <tr><td>체크 상태</td><td>앱</td><td><code>check_state_of</code>가 답한다</td></tr>
-              <tr><td>이번 배치의 고정 열 수·고정 폭·가로 창 폭</td><td>표 (배치 결과)</td><td>— (<code>arrange</code> 뒤의 <code>frozen_columns()</code> · <code>frozen_width()</code> · <code>viewport_width()</code>)</td></tr>
-              <tr><td>키보드 초점, hover, 끌기</td><td>input thread의 <code>interaction_controller</code></td><td>—</td></tr>
+              <tr><td>이번 레이아웃의 고정 열 수·고정 폭·가로 창 폭</td><td>테이블 (레이아웃 결과)</td><td>— (<code>arrange</code> 뒤의 <code>frozen_columns()</code> · <code>frozen_width()</code> · <code>viewport_width()</code>)</td></tr>
+              <tr><td>키보드 포커스, hover, 드래그</td><td>input thread의 <code>interaction_controller</code></td><td>—</td></tr>
             </tbody>
           </table>
         </div>
         <h3>머리글 한 번 누름이 지나가는 길</h3>
         <div class="loop" role="list">
           <div role="listitem"><span class="who">사용자</span><span>"크기" 머리글을 누르고 같은 자리에서 뗀다.</span></div>
-          <div role="listitem"><span class="who">input thread</span><span>controller가 게시된 tree로 hit test해 머리글 칸의 <code>left_click</code> 액션을 실행한다. 초점은 본문으로 간다.</span></div>
+          <div role="listitem"><span class="who">input thread</span><span>controller가 게시된 tree로 hit test해 머리글 칸의 <code>left_click</code> 액션을 실행한다. 포커스는 본문으로 간다.</span></div>
           <div role="listitem"><span class="who">input thread</span><span>액션이 앱이 준 <code>sort_request(u8"size")</code>를 불러 <code>input_action</code>을 만든다. 보통 <code>make_app_action(intent)</code>로 싼 앱 메시지다.</span></div>
           <div role="listitem"><span class="who">logic thread</span><span>앱의 <code>handle</code>이 정렬 열과 방향을 바꾼다. 행의 순서도 앱이 다시 정한다.</span></div>
-          <div role="listitem"><span class="who">logic thread</span><span>다음 <code>make_frame()</code>이 그 열에 <code>sort</code>를 칠하고 정렬한 행으로 표를 <strong>처음부터 다시 짓는다</strong>.</span></div>
+          <div role="listitem"><span class="who">logic thread</span><span>다음 <code>make_frame()</code>이 그 열에 <code>sort</code>를 칠하고 정렬한 행으로 테이블을 <strong>처음부터 다시 짓는다</strong>.</span></div>
           <div role="listitem"><span class="who">UI thread</span><span>새 tree를 그린다. 머리글에 화살표가 서고, 행은 새 순서다.</span></div>
         </div>
         <div class="prose">
-          <p>factory(<code>sort_request</code>·<code>resize_column</code>…)는 포인터·키면 input thread에서, 보조 기술의 명령이면 UI thread에서 불린다. 둘 다 메시지만 짓고 앱 상태를 고치지 않는다. 칸 콜백(<code>cell_text</code>·<code>build_cell</code>·<code>check_state_of</code>·<code>build_editor</code>)은 다르다. 표를 만들 때가 아니라 <strong>본문이 배치에서 행을 지을 때</strong> 불린다. 앱이 <code>make_frame</code> 안에서 tree를 배치하므로 보통 logic thread이고 게시 전이다. 그래도 배치는 표를 짓는 함수가 돌아간 뒤에 일어날 수 있으니 앱 데이터는 <strong>값으로</strong> 담는다 — 지역 변수를 참조로 잡으면 매달린다.</p>
+          <p>factory(<code>sort_request</code>·<code>resize_column</code>…)는 포인터·키면 input thread에서, 보조 기술의 명령이면 UI thread에서 불린다. 둘 다 메시지만 짓고 앱 상태를 고치지 않는다. 칸 콜백(<code>cell_text</code>·<code>build_cell</code>·<code>check_state_of</code>·<code>build_editor</code>)은 다르다. 테이블을 만들 때가 아니라 <strong>본문이 레이아웃에서 행을 지을 때</strong> 불린다. 앱이 <code>make_frame</code> 안에서 tree의 레이아웃을 돌리므로 보통 logic thread이고 게시 전이다. 그래도 레이아웃은 테이블을 짓는 함수가 돌아간 뒤에 일어날 수 있으니 앱 데이터는 <strong>값으로</strong> 담는다 — 지역 변수를 참조로 잡으면 매달린다.</p>
         </div>
-        <h3>표는 가상 목록 위에 선다</h3>
+        <h3>테이블은 가상 리스트 위에 선다</h3>
         <div class="code" data-lang="cpp" data-src="src/ui/table_element.cpp:798-815" data-path="src/ui/table_element.cpp" data-start="798"><script type="text/plain">
         // 본문은 가상 목록이다. 표가 정하는 것은 owner·행 내용·역할뿐이다.
         //  - 행 모델은 옮긴다. 표는 열만 읽고 행은 목록이 읽는다 — 두 벌로 두면 큰 모델이 frame마다 두 번 복사된다.
@@ -209,56 +209,56 @@
 </script></div>
         <div class="prose">
           <ul>
-            <li>표가 <code>rows</code>의 여섯 칸을 덮는다: <code>owner</code>(표 owner), <code>build_row</code>(표의 행), <code>role</code>(<code>access_role::table</code>), <code>row_role</code>(<code>access_role::data_item</code>), <code>tree_gutter</code>(거짓), <code>tree_keys</code>(<code>move_column</code>이 없을 때만 참). 헤더 주석은 앞의 넷만 적었다.</li>
+            <li>테이블이 <code>rows</code>의 여섯 칸을 덮는다: <code>owner</code>(테이블 owner), <code>build_row</code>(테이블의 행), <code>role</code>(<code>access_role::table</code>), <code>row_role</code>(<code>access_role::data_item</code>), <code>tree_gutter</code>(거짓), <code>tree_keys</code>(<code>move_column</code>이 없을 때만 참). 헤더 주석은 앞의 넷만 적었다.</li>
             <li>행 모델은 본문으로 <strong>옮긴다</strong>. 그래서 생성 뒤의 <code>config().rows</code>는 비어 있다. 행을 읽으려면 <code>body().model()</code>을 쓴다.</li>
-            <li>세로 막대는 <code>rows.scroll</code>이 있을 때만 선다 (규칙은 <code>rows.bar</code>). 가로 막대는 표의 것이다.</li>
+            <li>세로 스크롤바는 <code>rows.scroll</code>이 있을 때만 선다 (규칙은 <code>rows.bar</code>). 가로 스크롤바는 테이블의 것이다.</li>
           </ul>
         </div>
         <h3>부품과 자리표</h3>
-        <div class="tbl-tree" role="img" aria-label="표 부품의 tree 모양"><b>table</b>                          <i>접근 tree에서 접힌다</i>
-├─ <b>table_header</b>                <i>Header: 머리글 칸(HeaderItem)과 경계 손잡이(Handle)</i>
-│   └─ 고정 열이 있으면: 고정 칸 · <b>table_header_lane</b>(흐르는 칸·손잡이) · 고정 손잡이
-├─ <b>virtual_list</b>                <i>DataGrid: 표 전체의 Tab 자리 하나</i>
+        <div class="tbl-tree" role="img" aria-label="테이블 부품의 tree 모양"><b>table</b>                          <i>접근 tree에서 접힌다</i>
+├─ <b>table_header</b>                <i>Header: 머리글 칸(HeaderItem)과 경계 핸들(Handle)</i>
+│   └─ 고정 열이 있으면: 고정 칸 · <b>table_header_lane</b>(흐르는 칸·핸들) · 고정 핸들
+├─ <b>virtual_list</b>                <i>DataGrid: 테이블 전체의 Tab 자리 하나</i>
 │   └─ <b>scroll_area</b> ─ <b>scroll_area_view</b> ─ 행(DataItem) ─ <b>table_row</b> ─ 칸 부품 · <b>table_row_lane</b>
-│                  └─ <b>scroll_area_bar</b>   <i>세로 막대, Tab 자리 아님</i>
-└─ <b>scroll_area_bar</b> (owner␟scroll-x)   <i>가로 막대, 넘칠 때만 보인다</i></div>
+│                  └─ <b>scroll_area_bar</b>   <i>세로 스크롤바, Tab 자리 아님</i>
+└─ <b>scroll_area_bar</b> (owner␟scroll-x)   <i>가로 스크롤바, 넘칠 때만 보인다</i></div>
         <div class="prose">
           <ul>
-            <li>열 키(<code>table_column::key</code>)는 표 안에서 유일해야 한다. 메시지와 자리표가 전부 이 값이다.</li>
-            <li>부품 자리표의 owner는 <code>표 owner + U+001F + 부품 키</code>다. 머리글 칸과 손잡이는 열 키를, 행 안의 칸 묶음·체크·삼각형·편집기 자리는 행 키를 쓴다. 그래서 앱 키에 U+001F를 쓰지 않는다.</li>
-            <li>표 owner는 같은 화면의 표를 가르고, 본문 목록과 그 영역·세로 막대의 owner이기도 하다. 같은 표면의 다른 <code>scroll_area_element</code>가 같은 owner를 쓰면 세로 막대 자리표가 겹친다.</li>
-            <li>앱이 지은 칸(<code>build_cell</code>)과 편집기(<code>build_editor</code>)의 자리표는 앱이 정하고 표 안에서 유일해야 한다.</li>
+            <li>열 키(<code>table_column::key</code>)는 테이블 안에서 유일해야 한다. 메시지와 자리표가 전부 이 값이다.</li>
+            <li>부품 자리표의 owner는 <code>표 owner + U+001F + 부품 키</code>다. 머리글 칸과 핸들은 열 키를, 행 안의 칸 그룹·체크·삼각형·편집기 자리는 행 키를 쓴다. 그래서 앱 키에 U+001F를 쓰지 않는다.</li>
+            <li>테이블 owner는 같은 화면의 테이블을 가르고, 본문 리스트와 그 영역·세로 스크롤바의 owner이기도 하다. 같은 표면의 다른 <code>scroll_area_element</code>가 같은 owner를 쓰면 세로 스크롤바 자리표가 겹친다.</li>
+            <li>앱이 지은 칸(<code>build_cell</code>)과 편집기(<code>build_editor</code>)의 자리표는 앱이 정하고 테이블 안에서 유일해야 한다.</li>
           </ul>
         </div>
-        <div class="callout key"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">정렬과 폭은 앱의 몫이다</span>머리글을 누르면 <code>sort_request(열 키)</code>만 온다. 행을 다시 늘어놓고 그 열의 <code>sort</code>를 칠하는 것은 앱이다 — <code>table_column::sort</code>는 화살표를 그릴 뿐이다. 경계를 끌면 폭의 <strong>변화량</strong>이 오고, 폭을 바꿔 저장하는 것도 앱이다.</div></div>
+        <div class="callout key"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">정렬과 폭은 앱의 몫이다</span>머리글을 누르면 <code>sort_request(열 키)</code>만 온다. 행을 다시 늘어놓고 그 열의 <code>sort</code>를 칠하는 것은 앱이다 — <code>table_column::sort</code>는 화살표를 그릴 뿐이다. 경계를 드래그하면 폭의 <strong>변화량</strong>이 오고, 폭을 바꿔 저장하는 것도 앱이다.</div></div>
       </section>
 
       <section class="sec" id="lab" data-toc="실습: 열과 가로 창">
         <header class="sec-head">
           <h2>실습: 열과 가로 창</h2>
-          <p class="lede">작업대의 "변경 파일" 표를 브라우저로 재현했다. 표 폭·행 수·고정 열을 바꾸면 두 막대·가로 창·고정 판정이 배치마다 다시 정해진다. 경계를 끌거나 가로로 흘리면 표가 낼 메시지와 앱이 바꾼 상태가 쌓인다.</p>
+          <p class="lede">작업대의 "변경 파일" 테이블을 브라우저로 재현했다. 테이블 폭·행 수·고정 열을 바꾸면 두 스크롤바·가로 창·고정 판정이 레이아웃마다 다시 정해진다. 경계를 드래그하거나 가로로 흘리면 테이블이 낼 메시지와 앱이 바꾼 상태가 쌓인다.</p>
         </header>
         <div class="lw" data-title="열과 가로 창" data-surface="table_element · scroll_x · frozen_columns · horizontal_bar" data-reset id="tl-lab">
           <div class="lw-body tl-grid">
             <div class="tl-tools" data-tl="tools"></div>
-            <div class="tl-view" data-tl="view" tabindex="0" aria-label="표 재현 — ←·→로 가로 스크롤, 머리글 경계를 끌어 폭 조절" data-keys></div>
+            <div class="tl-view" data-tl="view" tabindex="0" aria-label="테이블 재현 — ←·→로 가로 스크롤, 머리글 경계를 드래그해 폭 조절" data-keys></div>
             <div class="tl-buttons" data-tl="buttons"></div>
             <div class="tl-panel">
-              <dl class="tl-state" data-tl="state" aria-label="앱 상태와 배치 결과"></dl>
+              <dl class="tl-state" data-tl="state" aria-label="앱 상태와 레이아웃 결과"></dl>
               <div class="tl-log" data-tl="log" aria-live="polite" aria-label="메시지 기록"></div>
             </div>
           </div>
-          <div class="lw-foot">판정은 원본을 옮긴 함수다 — <code>table_column_spans</code>·<code>table_clamp_scroll</code>·<code>table_frozen_fits</code>·<code>table_reveal_delta</code>·<code>table_resize_delta</code>, 배치의 두 막대·가로 창·고정 판정, ←→ 한 걸음, 가로 휠 원천, 경계 손잡이의 고정 한도(<code>table_element.cpp</code>), 막대 thumb·누름·끌기(<code>scrollbar_element.cpp</code>). 원본 줄을 그대로 넣어 컴파일한 대조기에서 손으로 고른 경계 사례 14건(열 없음, 창 − 고정 폭 = 48과 47.5, 끝에 닿는 한 걸음, 끝 너머의 앱 값, 최소 thumb, 24보다 짧은 track, 가로 막대가 부르는 세로 막대 따위)과 무작위 입력 20,000건, 비교 580,655개가 float 값까지 같았다. 앱 쪽은 작업대처럼 0 아래만 다듬는다 — 막대를 끝 너머로 끌면 앱 값이 쌓이는 것을 볼 수 있고, "배치 뒤 <code>scroll_x()</code> 되돌리기"를 켜면 그 몫이 사라진다. 옮기지 않은 것: 세로 스크롤(행은 늘 맨 위다), 말줄임(넘친 글은 자르기만 한다), 머리글 끌어 순서 바꾸기, 셀 탐색. 배율은 1이다. 그림은 같은 치수로 그린 재현이지 luil의 실제 렌더링이 아니다.</div>
+          <div class="lw-foot">판정은 원본을 옮긴 함수다 — <code>table_column_spans</code>·<code>table_clamp_scroll</code>·<code>table_frozen_fits</code>·<code>table_reveal_delta</code>·<code>table_resize_delta</code>, 레이아웃의 두 스크롤바·가로 창·고정 판정, ←→ 한 걸음, 가로 휠 원천, 경계 핸들의 고정 한도(<code>table_element.cpp</code>), 스크롤바 thumb·누름·드래그(<code>scrollbar_element.cpp</code>). 원본 줄을 그대로 넣어 컴파일한 대조기에서 손으로 고른 경계 사례 14건(열 없음, 창 − 고정 폭 = 48과 47.5, 끝에 닿는 한 걸음, 끝 너머의 앱 값, 최소 thumb, 24보다 짧은 track, 가로 스크롤바가 부르는 세로 스크롤바 따위)과 무작위 입력 20,000건, 비교 580,655개가 float 값까지 같았다. 앱 쪽은 작업대처럼 0 아래만 다듬는다 — 스크롤바를 끝 너머로 드래그하면 앱 값이 쌓이는 것을 볼 수 있고, "레이아웃 뒤 <code>scroll_x()</code> 되돌리기"를 켜면 그 몫이 사라진다. 옮기지 않은 것: 세로 스크롤(행은 늘 맨 위다), 말줄임(넘친 텍스트는 자르기만 한다), 머리글 드래그해 순서 바꾸기, 셀 탐색. 배율은 1이다. 그림은 같은 치수로 그린 재현이지 luil의 실제 렌더링이 아니다.</div>
         </div>
       </section>
 
       <section class="sec" id="build-minimal">
         <header class="sec-head">
-          <h2>만들기: 가장 작은 표</h2>
-          <p class="lede">열 둘, 행 모델, 칸 글, 커서 이동, 가로 스크롤만 단 표다. 앱 상태 구조체, 표를 짓는 함수, <code>handle</code>의 갈래를 함께 보인다.</p>
+          <h2>만들기: 가장 작은 테이블</h2>
+          <p class="lede">열 둘, 행 모델, 칸 텍스트, 커서 이동, 가로 스크롤만 단 테이블이다. 앱 상태 구조체, 테이블을 짓는 함수, <code>handle</code>의 갈래를 함께 보인다.</p>
         </header>
-<div class="code" data-lang="cpp" data-label="가장 작은 표: 열·행·칸 글·키 (직접 작성)" data-compile="pre-minimal"><script type="text/plain">
-// 앱이 정의한 메시지다. 표는 이것을 만들 factory만 받는다.
+<div class="code" data-lang="cpp" data-label="가장 작은 테이블: 열·행·칸 텍스트·키 (직접 작성)" data-compile="pre-minimal"><script type="text/plain">
+// 앱이 정의한 메시지다. 테이블은 이것을 만들 factory만 받는다.
 struct file_cursor_intent
 {
     std::u8string key {};
@@ -278,7 +278,7 @@ struct file_entry
     std::u8string size {};
 };
 
-// logic thread가 소유하는 앱 상태다. 표는 이 값을 frame마다 받아 그린다.
+// logic thread가 소유하는 앱 상태다. 테이블은 이 값을 frame마다 받아 그린다.
 struct files_state
 {
     std::vector<file_entry> files {};
@@ -303,7 +303,7 @@ struct files_state
     // move(또는 move_with·activate)가 있어야 본문이 Tab 자리가 되고 ↑↓·←→가 산다.
     table.rows.move = [](const std::u8string& key) { return luil::make_app_action(file_cursor_intent { key }); };
     table.rows.scroll = [](const float delta) { return luil::make_app_action(file_scroll_intent { delta }); };
-    // 칸 글은 tree를 짓는 동안 불린다. 앱 상태는 값으로 담는다 (게시된 tree는 여러 thread가 읽는다).
+    // 칸 텍스트는 tree를 짓는 동안 불린다. 앱 상태는 값으로 담는다 (게시된 tree는 여러 thread가 읽는다).
     table.cell_text = [files = state.files](const luil::virtual_list_item&, const std::size_t index, const luil::table_column& column) -> std::u8string {
         if (index >= files.size())
             return {};
@@ -312,7 +312,7 @@ struct files_state
     table.scroll_x = state.scroll_x;
     table.scroll_horizontal = [](const float delta) { return luil::make_app_action(file_scroll_x_intent { delta }); };
     auto element { std::make_unique<luil::table_element>(std::move(table)) };
-    // 머리글·본문·두 막대가 이 이름을 물려받는다.
+    // 머리글·본문·두 스크롤바가 이 이름을 물려받는다.
     element->set_access_name(u8"파일");
     return element;
 }
@@ -352,19 +352,19 @@ namespace sample {
         <div class="prose">
           <ul>
             <li><strong>Tab 자리.</strong> 본문은 <code>rows.move</code>·<code>rows.move_with</code>·<code>rows.activate</code> 중 하나가 있어야 Tab 자리다. 이 예는 <code>rows.move</code>를 준다. 그래서 ↑↓가 <code class="free">file_cursor_intent</code>를 낸다.</li>
-            <li><strong>칸 글.</strong> <code>cell_text</code>가 칸마다 글을 답한다. 둘째 인자는 모델 색인이다. <code>cell_text</code>가 없으면 첫 열에만 행의 <code>label</code>이 보이고 나머지 열은 빈다.</li>
-            <li><strong>가로.</strong> <code>scroll_horizontal</code>이 있으면 가로 휠·←→·가로 막대가 <code class="free">file_scroll_x_intent</code>를 낸다. 없으면 가로로 흐르지 않고 넘친 열은 잘린다.</li>
-            <li><strong>이름.</strong> 표에 단 <code>set_access_name</code>을 머리글·본문·두 막대가 물려받는다. 이름이 없으면 막대가 빈 이름으로 읽힌다.</li>
+            <li><strong>칸 텍스트.</strong> <code>cell_text</code>가 칸마다 텍스트를 답한다. 둘째 인자는 모델 색인이다. <code>cell_text</code>가 없으면 첫 열에만 행의 <code>label</code>이 보이고 나머지 열은 빈다.</li>
+            <li><strong>가로.</strong> <code>scroll_horizontal</code>이 있으면 가로 휠·←→·가로 스크롤바가 <code class="free">file_scroll_x_intent</code>를 낸다. 없으면 가로로 흐르지 않고 넘친 열은 잘린다.</li>
+            <li><strong>이름.</strong> 테이블에 단 <code>set_access_name</code>을 머리글·본문·두 스크롤바가 물려받는다. 이름이 없으면 스크롤바가 빈 이름으로 읽힌다.</li>
           </ul>
-          <p>결과는 머리글 28 논리 픽셀(<code>table_header_height</code>) 아래에 24 논리 픽셀 행이 선 표다. 열 폭 합 310이 창보다 넓으면 표 아래에 가로 막대가 선다.</p>
+          <p>결과는 머리글 28 논리 픽셀(<code>table_header_height</code>) 아래에 24 논리 픽셀 행이 선 테이블이다. 열 폭 합 310이 창보다 넓으면 테이블 아래에 가로 스크롤바가 선다.</p>
         </div>
-        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">빠뜨리면 키보드가 통째로 사라진다</span>본문에 <code>move</code>·<code>move_with</code>·<code>activate</code>가 모두 없으면 표는 Tab 자리가 아니다. 머리글을 눌러도 초점이 서지 않고, ←→ 가로 스크롤·F2·Space 체크·셀 탐색이 모두 닿지 않는다 — 표의 키 처리기는 초점의 조상에서만 불린다. 휠과 포인터는 된다. 오류는 나지 않는다.</div></div>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">빠뜨리면 키보드가 통째로 사라진다</span>본문에 <code>move</code>·<code>move_with</code>·<code>activate</code>가 모두 없으면 테이블은 Tab 자리가 아니다. 머리글을 눌러도 포커스가 서지 않고, ←→ 가로 스크롤·F2·Space 체크·셀 탐색이 모두 닿지 않는다 — 테이블의 키 처리기는 포커스의 조상에서만 불린다. 휠과 포인터는 된다. 오류는 나지 않는다.</div></div>
       </section>
 
       <section class="sec" id="build-workbench">
         <header class="sec-head">
-          <h2>만들기: 실제 앱의 표 한 벌</h2>
-          <p class="lede">데모 작업대의 "변경 파일" 표다. 정렬·폭·순서·고정·체크·여러 행 선택을 모두 단다. 앱 상태부터 본다.</p>
+          <h2>만들기: 실제 앱의 테이블 한 벌</h2>
+          <p class="lede">데모 작업대의 "변경 파일" 테이블이다. 정렬·폭·순서·고정·체크·여러 행 선택을 모두 단다. 앱 상태부터 본다.</p>
         </header>
         <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.h:391-402" data-path="examples/demo/workbench_page.h" data-start="391"><script type="text/plain">
         // 변경 표의 앱 상태다.
@@ -448,16 +448,16 @@ namespace sample {
 </script></div>
           <ol class="walk-steps-src">
             <li data-lines="1212-1216" data-title="열과 정렬 표시">열은 앱이 든 <code>columns_</code>의 사본이다. 정렬 화살표는 frame마다 앱이 칠한다 — 정렬 열이면 지금 방향, 아니면 <code>sort_direction::none</code>.</li>
-            <li data-lines="1218-1231" data-title="본문은 가상 목록">여러 선택·커서·세로 스크롤·수식 키 누름·키 걸음·Ctrl+Space·Ctrl+A·두 번 누름·행 우클릭이 모두 <code>virtual_list_config</code>의 칸이다. 계산은 <code>selection_model.h</code>가 한다 (<a class="xref" href="lists.html#build-select">목록: 선택</a>).</li>
-            <li data-lines="1233-1246" data-title="칸 글">변경 목록을 <strong>값으로</strong> 담아 행 키로 찾는다. 이 함수가 돌아간 뒤 셸이 배치할 때 불리므로 참조로 잡으면 안 된다.</li>
+            <li data-lines="1218-1231" data-title="본문은 가상 리스트">여러 선택·커서·세로 스크롤·수식 키 누름·키 걸음·Ctrl+Space·Ctrl+A·두 번 누름·행 우클릭이 모두 <code>virtual_list_config</code>의 칸이다. 계산은 <code>selection_model.h</code>가 한다 (<a class="xref" href="lists.html#build-select">리스트: 선택</a>).</li>
+            <li data-lines="1233-1246" data-title="칸 텍스트">변경 목록을 <strong>값으로</strong> 담아 행 키로 찾는다. 이 함수가 돌아간 뒤 셸이 레이아웃을 돌릴 때 불리므로 참조로 잡으면 안 된다.</li>
             <li data-lines="1247-1252" data-title="체크 열">경로 열 앞에 체크박스가 선다. 상태는 앱이 답하고, 누르면 <code>toggle_check(행 키)</code>가 온다. 다음 상태도 앱이 정한다.</li>
             <li data-lines="1253-1256" data-title="가로와 고정">가로 위치와 고정 열 수도 앱 상태다. 변화량(<code>scroll_horizontal</code>)과 보조 기술의 절대 자리(<code>scroll_horizontal_to</code>)를 따로 준다.</li>
-            <li data-lines="1257-1261" data-title="머리글 메시지">끌어 순서 바꾸기, 누름 정렬, 경계 끌기와 끝. 표는 이 넷을 메시지로만 알린다.</li>
-            <li data-lines="1263-1271" data-title="이름">표를 판에 담고 이름을 단다. 머리글과 두 막대가 표의 이름을 물려받는다.</li>
+            <li data-lines="1257-1261" data-title="머리글 메시지">드래그해 순서 바꾸기, 누름 정렬, 경계 드래그와 끝. 테이블은 이 넷을 메시지로만 알린다.</li>
+            <li data-lines="1263-1271" data-title="이름">테이블을 판에 담고 이름을 단다. 머리글과 두 스크롤바가 테이블의 이름을 물려받는다.</li>
           </ol>
         </div>
         <div class="prose">
-          <p>메시지 형식은 <code>examples/demo/workbench_page.h</code>의 79–145행에 있다. 아래 조각들이 이 표의 <code>handle</code> 갈래를 하나씩 본다.</p>
+          <p>메시지 형식은 <code>examples/demo/workbench_page.h</code>의 79–145행에 있다. 아래 조각들이 이 테이블의 <code>handle</code> 갈래를 하나씩 본다.</p>
         </div>
       </section>
 
@@ -521,14 +521,14 @@ namespace sample {
                     [key = column.key, sort_request = config.sort_request](const ui_action_context&) -> std::vector<input_action> { return { sort_request(key) }; });
 </script></div>
         <div class="prose">
-          <p>머리글 칸의 액션이다. 정렬 요청은 <code>sortable</code>이 참이고 <code>sort_request</code>가 있는 열에만 달린다. 정렬할 수 없는 열의 머리글은 누를 것이 없다 — 손 모양 커서도 hover 채움도 없다. 우클릭 메뉴와 끌어 순서 바꾸기는 <code>sortable</code>과 무관하게 산다.</p>
+          <p>머리글 칸의 액션이다. 정렬 요청은 <code>sortable</code>이 참이고 <code>sort_request</code>가 있는 열에만 달린다. 정렬할 수 없는 열의 머리글은 누를 것이 없다 — 손 모양 커서도 hover 채움도 없다. 우클릭 메뉴와 드래그해 순서 바꾸기는 <code>sortable</code>과 무관하게 산다.</p>
         </div>
       </section>
 
       <section class="sec" id="build-resize">
         <header class="sec-head">
-          <h2>만들기: 열 폭 끌기</h2>
-          <p class="lede">경계 손잡이를 끄는 동안 <code>resize_column(열 키, 변화량)</code>이 이어서 오고, 놓으면 <code>resize_column_end(열 키)</code>가 한 번 온다. 폭을 바꾸는 것은 앱이다.</p>
+          <h2>만들기: 열 폭 드래그</h2>
+          <p class="lede">경계 핸들을 드래그하는 동안 <code>resize_column(열 키, 변화량)</code>이 이어서 오고, 놓으면 <code>resize_column_end(열 키)</code>가 한 번 온다. 폭을 바꾸는 것은 앱이다.</p>
         </header>
         <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:678-706" data-path="examples/demo/workbench_page.cpp" data-start="678"><script type="text/plain">
         if (const auto* const resize { message.get<workbench_resize_intent>() }; resize != nullptr)
@@ -563,8 +563,8 @@ namespace sample {
 </script></div>
         <div class="prose">
           <ul>
-            <li>변화량은 논리 픽셀이고, 최소 폭 아래로 가는 몫은 이미 잘려 온다. 그런데 그 다듬기는 <strong>마지막으로 게시된 폭</strong>을 기준으로 한다 — 끄는 동안 tree는 옛 폭을 들고 있다. 그래서 앱이 자기 지금 폭으로 <code>table_resize_delta</code>를 한 번 더 부른다 (685행).</li>
-            <li>한 번의 끌기를 실행 취소 한 걸음으로 합친다. 걸음마다 같은 <code>merge_key</code>를 주고, <code>resize_column_end</code>에서 <code>break_merge()</code>로 끊는다 (<a class="xref" href="undo.html">실행 취소</a>).</li>
+            <li>변화량은 논리 픽셀이고, 최소 폭 아래로 가는 몫은 이미 잘려 온다. 그런데 그 다듬기는 <strong>마지막으로 게시된 폭</strong>을 기준으로 한다 — 드래그하는 동안 tree는 옛 폭을 들고 있다. 그래서 앱이 자기 지금 폭으로 <code>table_resize_delta</code>를 한 번 더 부른다 (685행).</li>
+            <li>한 번의 드래그를 실행 취소 한 걸음으로 합친다. 걸음마다 같은 <code>merge_key</code>를 주고, <code>resize_column_end</code>에서 <code>break_merge()</code>로 끊는다 (<a class="xref" href="undo.html">실행 취소</a>).</li>
             <li>걸음이 재생하는 메시지는 절대 폭이다. 몇 번을 받아도 결과가 같다.</li>
           </ul>
         </div>
@@ -590,8 +590,8 @@ namespace sample {
                     target.on_release = [key = column.key, finish](const ui_action_context&, drag_velocity) -> std::vector<input_action> { return { finish(key) }; };
 </script></div>
         <div class="prose">
-          <p>손잡이 쪽 계산이다. 포인터 이동을 배율로 나눠 논리 픽셀로 바꾸고 <code>table_resize_delta</code>로 줄이는 몫을 막는다. 고정 열이 서 있으면 넓히는 몫이 <code>가로 창 − 48 − 고정 폭</code>에서 멈춘다 — 흐르는 창이 한 걸음보다 좁아지지 않게 한다. 한도에서 멈춰도 놓으면 <code>resize_column_end</code>는 한 번 온다.</p>
-          <p><code>resizable = false</code>인 열이나 <code>resize_column</code>이 없는 표에는 손잡이가 없다. 손잡이는 경계에 걸친 8 논리 픽셀(<code>table_grip_width</code>)이고 Tab 자리가 아니다. 눌러도 초점은 본문으로 간다.</p>
+          <p>핸들 쪽 계산이다. 포인터 이동을 배율로 나눠 논리 픽셀로 바꾸고 <code>table_resize_delta</code>로 줄이는 몫을 막는다. 고정 열이 서 있으면 넓히는 몫이 <code>가로 창 − 48 − 고정 폭</code>에서 멈춘다 — 흐르는 창이 한 걸음보다 좁아지지 않게 한다. 한도에서 멈춰도 놓으면 <code>resize_column_end</code>는 한 번 온다.</p>
+          <p><code>resizable = false</code>인 열이나 <code>resize_column</code>이 없는 테이블에는 핸들이 없다. 핸들은 경계에 걸친 8 논리 픽셀(<code>table_grip_width</code>)이고 Tab 자리가 아니다. 눌러도 포커스는 본문으로 간다.</p>
         </div>
       </section>
 
@@ -645,16 +645,16 @@ namespace sample {
         }
 </script></div>
           <ol class="walk-steps-src">
-            <li data-lines="102-106" data-title="규칙">끝 맞춤은 글이 들어갈 때만 오른쪽에 붙는다. 넘치면 시작에서 잘라 그린다 — 넘친 숫자를 오른쪽에 붙이면 앞자리가 잘려 다른 숫자로 읽힌다.</li>
+            <li data-lines="102-106" data-title="규칙">끝 맞춤은 텍스트가 들어갈 때만 오른쪽에 붙는다. 넘치면 시작에서 잘라 그린다 — 넘친 숫자를 오른쪽에 붙이면 앞자리가 잘려 다른 숫자로 읽힌다.</li>
             <li data-lines="112-116" data-title="여백">칸 양쪽에 <code>table_cell_padding</code>(8 논리 픽셀)을 비운다. 남는 폭이 없으면 그리지 않는다.</li>
-            <li data-lines="117-126" data-title="가운데·앞 줄임">줄인 글은 언제나 들어가므로 끝 맞춤이면 오른쪽에 붙는다. <code>text_elide::start</code>도 이 길을 탄다 — 앞을 줄여 끝(파일 이름)을 남긴다.</li>
-            <li data-lines="127-131" data-title="뒤 줄임">기본값 <code>text_elide::end</code>는 뒤를 잘라 그린다. 끝 맞춤은 글 폭이 들어갈 때만 오른쪽에 붙는다.</li>
+            <li data-lines="117-126" data-title="가운데·앞 줄임">줄인 텍스트는 언제나 들어가므로 끝 맞춤이면 오른쪽에 붙는다. <code>text_elide::start</code>도 이 길을 탄다 — 앞을 줄여 끝(파일 이름)을 남긴다.</li>
+            <li data-lines="127-131" data-title="뒤 줄임">기본값 <code>text_elide::end</code>는 뒤를 잘라 그린다. 끝 맞춤은 텍스트 폭이 들어갈 때만 오른쪽에 붙는다.</li>
           </ol>
         </div>
         <div class="prose">
           <ul>
-            <li><code>elide</code>는 표가 그리는 글(<code>cell_text</code>)에만 쓰인다. 머리글은 이 값과 무관하게 뒤 줄임이고, 앱이 지은 칸(<code>build_cell</code>)은 그 칸이 정한다.</li>
-            <li><code>align</code>은 머리글 글에도 쓰인다. 숫자 열의 머리글도 오른쪽에 붙는다.</li>
+            <li><code>elide</code>는 테이블이 그리는 텍스트(<code>cell_text</code>)에만 쓰인다. 머리글은 이 값과 무관하게 뒤 줄임이고, 앱이 지은 칸(<code>build_cell</code>)은 그 칸이 정한다.</li>
+            <li><code>align</code>은 머리글 텍스트에도 쓰인다. 숫자 열의 머리글도 오른쪽에 붙는다.</li>
             <li>헤더 주석과 설계 문서는 <code>end</code>·<code>middle</code>만 말하지만, 그리기는 <code>text_elide::start</code>도 처리한다 (위 117–119행).</li>
           </ul>
         </div>
@@ -663,7 +663,7 @@ namespace sample {
       <section class="sec" id="build-hscroll">
         <header class="sec-head">
           <h2>만들기: 가로 스크롤</h2>
-          <p class="lede">가로 위치 <code>scroll_x</code>는 앱 상태다. 머리글과 본문이 이 값 하나로 함께 흐른다. 표는 배치마다 범위 안으로 다듬어 그린다.</p>
+          <p class="lede">가로 위치 <code>scroll_x</code>는 앱 상태다. 머리글과 본문이 이 값 하나로 함께 흐른다. 테이블은 레이아웃마다 범위 안으로 다듬어 그린다.</p>
         </header>
         <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:712-721" data-path="examples/demo/workbench_page.cpp" data-start="712"><script type="text/plain">
         if (const auto* const scroll { message.get<workbench_change_scroll_x_intent>() }; scroll != nullptr)
@@ -678,9 +678,9 @@ namespace sample {
         }
 </script></div>
         <div class="prose">
-          <p><code>scroll_horizontal(변화량)</code> 하나로 가로 휠, ←→, 가로 막대의 끌기·트랙 누름·키, 터치 가로 쓸기, 끌기 중 가장자리 자동 스크롤, 칸 안 컨트롤로 간 초점 들이기가 모두 온다. 양수면 오른쪽 내용이 보인다. 절대 자리 <code>scroll_horizontal_to(offset)</code>는 가로 막대에 보조 기술이 값을 정할 때(UIA <code>SetValue</code>)만 온다. 없으면 막대 값이 읽기 전용이다.</p>
+          <p><code>scroll_horizontal(변화량)</code> 하나로 가로 휠, ←→, 가로 스크롤바의 드래그·트랙 누름·키, 터치 가로 쓸기, 드래그 중 가장자리 자동 스크롤, 칸 안 컨트롤로 간 포커스 들이기가 모두 온다. 양수면 오른쪽 내용이 보인다. 절대 자리 <code>scroll_horizontal_to(offset)</code>는 가로 스크롤바에 보조 기술이 값을 정할 때(UIA <code>SetValue</code>)만 온다. 없으면 스크롤바 값이 읽기 전용이다.</p>
         </div>
-        <h3>배치 한 번에 정해지는 것</h3>
+        <h3>레이아웃 한 번에 정해지는 것</h3>
         <div class="walk side">
           <div class="code" data-lang="cpp" data-src="src/ui/table_element.cpp:1014-1073" data-path="src/ui/table_element.cpp" data-start="1014"><script type="text/plain">
         const float scale { context.scale > 0.0f ? context.scale : 1.0f };
@@ -745,30 +745,30 @@ namespace sample {
         }
 </script></div>
           <ol class="walk-steps-src">
-            <li data-lines="1014-1016" data-title="머리글 높이">머리글은 28 × 배율이고 slot보다 높지 않다. 나머지가 본문과 가로 막대의 높이다.</li>
-            <li data-lines="1018-1036" data-title="두 막대를 함께">세로 막대가 서면 가로 창이 좁아지고, 가로 막대가 서면 본문 창이 낮아진다. 본문은 높이가 있는 첫 배치에서 행을 지으므로 본문을 배치하기 <strong>전에</strong> 둘을 함께 정한다. 두 번이면 정해진다.</li>
-            <li data-lines="1037-1041" data-title="가로 창과 다듬기">가로 창 = 표 폭 − (세로 막대가 서면 16 논리 픽셀). <code>scroll_x</code>를 <code>[0, 열 폭 합 − 가로 창]</code>으로 다듬는다. 앱 값은 그대로다.</li>
-            <li data-lines="1043-1053" data-title="고정 열">고정 열은 흐르는 창이 48 논리 픽셀 이상 남을 때만 선다. 아니면 그 배치에서 모든 열이 흐른다.</li>
-            <li data-lines="1055-1073" data-title="가로 휠의 임자">가로 축의 <code>scroll_source</code>를 세운다. 변화량은 범위 안으로 깎아 낸다. 끌기 자동 스크롤의 왼쪽 띠는 고정 경계에, 오른쪽 띠는 세로 막대 앞에 선다.</li>
+            <li data-lines="1014-1016" data-title="머리글 높이">머리글은 28 × 배율이고 slot보다 높지 않다. 나머지가 본문과 가로 스크롤바의 높이다.</li>
+            <li data-lines="1018-1036" data-title="두 스크롤바를 함께">세로 스크롤바가 서면 가로 창이 좁아지고, 가로 스크롤바가 서면 본문 창이 낮아진다. 본문은 높이가 있는 첫 레이아웃에서 행을 지으므로 본문의 레이아웃 <strong>전에</strong> 둘을 함께 정한다. 두 번이면 정해진다.</li>
+            <li data-lines="1037-1041" data-title="가로 창과 다듬기">가로 창 = 테이블 폭 − (세로 스크롤바가 서면 16 논리 픽셀). <code>scroll_x</code>를 <code>[0, 열 폭 합 − 가로 창]</code>으로 다듬는다. 앱 값은 그대로다.</li>
+            <li data-lines="1043-1053" data-title="고정 열">고정 열은 흐르는 창이 48 논리 픽셀 이상 남을 때만 선다. 아니면 그 레이아웃에서 모든 열이 흐른다.</li>
+            <li data-lines="1055-1073" data-title="가로 휠의 임자">가로 축의 <code>scroll_source</code>를 세운다. 변화량은 범위 안으로 깎아 낸다. 드래그 자동 스크롤의 왼쪽 띠는 고정 경계에, 오른쪽 띠는 세로 스크롤바 앞에 선다.</li>
           </ol>
         </div>
         <div class="prose">
           <ul>
-            <li><strong>가로 막대</strong>는 <code>horizontal_bar</code>가 <code>automatic</code>(기본)이면 열 폭 합이 가로 창보다 넓을 때만 선다. <code>always</code>는 늘, <code>never</code>는 막대를 짓지 않는다 — 휠과 ←→는 그대로 흐른다. 막대가 서면 그 높이만큼 본문이 줄어 마지막 행이 막대 밑에 숨지 않는다. 세로 막대가 서 있으면 그 폭만큼 짧게 서서 구석을 비운다.</li>
+            <li><strong>가로 스크롤바</strong>는 <code>horizontal_bar</code>가 <code>automatic</code>(기본)이면 열 폭 합이 가로 창보다 넓을 때만 선다. <code>always</code>는 늘, <code>never</code>는 스크롤바를 짓지 않는다 — 휠과 ←→는 그대로 흐른다. 스크롤바가 서면 그 높이만큼 본문이 줄어 마지막 행이 스크롤바 밑에 숨지 않는다. 세로 스크롤바가 서 있으면 그 폭만큼 짧게 서서 구석을 비운다.</li>
             <li><strong>←→</strong>는 셀 탐색이 꺼져 있으면 ±48 논리 픽셀(<code>table_key_scroll_step</code>)을 <strong>범위 안으로 깎은</strong> 변화량을 낸다. 끝 근처에서는 48보다 작다. 이미 끝이면 메시지 없이 키만 삼킨다 — 끝에서 →를 누를 때마다 앱 단축키가 터지지 않게 한다.</li>
             <li><strong>가로 휠</strong>도 깎은 변화량을 낸다. 다만 끝에서는 0짜리 <code>scroll_horizontal(0)</code>이 간다.</li>
-            <li><strong>가로 막대의 끌기·트랙 누름은 깎지 않는다.</strong> 막대는 범위를 보지 않는 변화량을 낸다. 앱이 0 아래만 다듬으면 끝 너머로 값이 쌓여, 되돌아오는 휠이 한동안 아무 일도 하지 않는 것처럼 보인다.</li>
+            <li><strong>가로 스크롤바의 드래그·트랙 누름은 깎지 않는다.</strong> 스크롤바는 범위를 보지 않는 변화량을 낸다. 앱이 0 아래만 다듬으면 끝 너머로 값이 쌓여, 되돌아오는 휠이 한동안 아무 일도 하지 않는 것처럼 보인다.</li>
           </ul>
         </div>
         <h3>다듬은 값을 앱 상태로 되돌리기</h3>
-<div class="code" data-lang="cpp" data-label="배치 뒤 scroll_x() 되돌리기 (직접 작성)" data-compile="pre-clamp-back"><script type="text/plain">
+<div class="code" data-lang="cpp" data-label="레이아웃 뒤 scroll_x() 되돌리기 (직접 작성)" data-compile="pre-clamp-back"><script type="text/plain">
 struct grid_state
 {
     float scroll_x { 0.0f };
 };
 
-// make_frame 안에서 표를 배치한 뒤, 표가 다듬은 가로 스크롤을 앱 상태에 되돌린다.
-//  - 막대 끌기·누름은 범위를 보지 않는 변화량을 낸다. 끝을 지나 쌓인 값을 그대로 두면 되돌아오는 휠이
+// make_frame 안에서 테이블의 레이아웃이 끝난 뒤, 테이블이 다듬은 가로 스크롤을 앱 상태에 되돌린다.
+//  - 스크롤바 드래그·누름은 범위를 보지 않는 변화량을 낸다. 끝을 지나 쌓인 값을 그대로 두면 되돌아오는 휠이
 //    한동안 "아무 일 없음"으로 보인다. arrange가 다듬은 값(scroll_x())을 되돌리면 그 몫이 사라진다.
 [[nodiscard]] luil::ui_tree arrange_grid(grid_state& state, luil::table_config table, const luil::rect_f& slot, const float scale)
 {
@@ -790,14 +790,14 @@ namespace sample {
 }
 </script>
         <div class="prose">
-          <p><code>scroll_x()</code>는 <code>arrange</code>가 다듬은 값이다. 앱이 <code>make_frame</code> 안에서 표를 배치한 뒤 이 값을 상태에 쓰면 끝 너머로 쌓인 몫이 사라진다. 작업대는 이렇게 하지 않고 0 아래만 다듬는다. 같은 생각을 세로 영역에 쓴 데모는 짓기 전에 <code>clamp_scroll</code>로 상태를 되돌린다 (<a class="xref" href="scrolling.html">스크롤과 확대</a>).</p>
+          <p><code>scroll_x()</code>는 <code>arrange</code>가 다듬은 값이다. 앱이 <code>make_frame</code> 안에서 테이블의 레이아웃이 끝난 뒤 이 값을 상태에 쓰면 끝 너머로 쌓인 몫이 사라진다. 작업대는 이렇게 하지 않고 0 아래만 다듬는다. 같은 생각을 세로 영역에 쓴 데모는 짓기 전에 <code>clamp_scroll</code>로 상태를 되돌린다 (<a class="xref" href="scrolling.html">스크롤과 확대</a>).</p>
         </div>
       </section>
 
       <section class="sec" id="build-reorder">
         <header class="sec-head">
-          <h2>만들기: 머리글을 끌어 열 순서 바꾸기</h2>
-          <p class="lede">머리글 칸을 끌어 다른 머리글 칸에 놓으면 <code>reorder_column(옮긴 열, 대상 열)</code>이 온다. 열 목록을 바꾸는 것은 앱이다.</p>
+          <h2>만들기: 머리글을 드래그해 열 순서 바꾸기</h2>
+          <p class="lede">머리글 칸을 드래그해 다른 머리글 칸에 드롭하면 <code>reorder_column(옮긴 열, 대상 열)</code>이 온다. 열 목록을 바꾸는 것은 앱이다.</p>
         </header>
         <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:812-829" data-path="examples/demo/workbench_page.cpp" data-start="812"><script type="text/plain">
         // 고정 구역을 넘는 놓기는 표가 받지 않으므로 경로 열은 고정된 동안 맨 앞에 남는다.
@@ -821,10 +821,10 @@ namespace sample {
 </script></div>
         <div class="prose">
           <ul>
-            <li>작업대는 대상 열이 있던 자리로 옮긴다 — 대상의 index를 먼저 잡고 옮긴 열을 뺀 뒤 그 index에 끼운다. 오른쪽으로 옮기면 대상의 뒤, 왼쪽으로 옮기면 앞이다. 앞뒤 어디에 둘지는 앱의 규칙이다. 2026-11-29 전의 판은 대상 열 <strong>앞에</strong> 끼워 바로 오른쪽 이웃에 놓으면 제자리였고 맨 끝으로는 옮길 수 없었다.</li>
-            <li>같은 표의 머리글 칸만 받고, 자기 자리에는 놓을 수 없다. 끌기는 누른 채 시작 거리(<code>drag_start_distance</code>, 기본 6 논리 픽셀)를 넘겨야 서므로 정렬 누름과 함께 산다.</li>
-            <li>고정 열이 있으면 같은 구역(고정끼리, 흐르는 것끼리) 안의 놓기만 받는다. 그래서 고정된 경로 열은 맨 앞에 남는다.</li>
-            <li>머리글 칸을 끌어 창 가장자리에 대면 끌기 자동 스크롤이 <code>scroll_horizontal</code>을 낸다. 왼쪽 띠는 고정 경계에 선다.</li>
+            <li>작업대는 대상 열이 있던 자리로 옮긴다 — 대상의 index를 먼저 잡고 옮긴 열을 뺀 뒤 그 index에 끼운다. 오른쪽으로 옮기면 대상의 뒤, 왼쪽으로 옮기면 앞이다. 앞뒤 어디에 둘지는 앱의 규칙이다. 2026-11-29 전의 판은 대상 열 <strong>앞에</strong> 끼워 바로 오른쪽 이웃에 드롭하면 제자리였고 맨 끝으로는 옮길 수 없었다.</li>
+            <li>같은 테이블의 머리글 칸만 받고, 자기 자리에는 놓을 수 없다. 드래그는 누른 채 시작 거리(<code>drag_start_distance</code>, 기본 6 논리 픽셀)를 넘겨야 서므로 정렬 누름과 함께 산다.</li>
+            <li>고정 열이 있으면 같은 구역(고정끼리, 흐르는 것끼리) 안의 드롭만 받는다. 그래서 고정된 경로 열은 맨 앞에 남는다.</li>
+            <li>머리글 칸을 드래그해 창 가장자리에 대면 드래그 자동 스크롤이 <code>scroll_horizontal</code>을 낸다. 왼쪽 띠는 고정 경계에 선다.</li>
           </ul>
         </div>
       </section>
@@ -854,13 +854,13 @@ namespace sample {
         }
 </script></div>
         <div class="prose">
-          <p>작업대는 스위치 하나로 경로 열(첫 열)을 고정한다 — 표에는 <code>table.frozen_columns = freeze_path_ ? 1u : 0u;</code>로 싣는다 (1250행). 보기 상태라 실행 취소 걸음을 쌓지 않는다.</p>
+          <p>작업대는 스위치 하나로 경로 열(첫 열)을 고정한다 — 테이블에는 <code>table.frozen_columns = freeze_path_ ? 1u : 0u;</code>로 싣는다 (1250행). 보기 상태라 실행 취소 걸음을 쌓지 않는다.</p>
           <ul>
-            <li><strong>창이 좁으면 풀린다.</strong> 고정 폭을 뺀 흐르는 창이 48 논리 픽셀보다 좁아지는 배치에서는 모든 열이 흐른다. 앱의 <code>frozen_columns</code>와 <code>scroll_x</code>는 그대로이고, 창이 넓어지면 고정이 돌아온다. 이번 배치에서 섰는지는 <code>arrange</code> 뒤의 <code>frozen_columns()</code>가 말한다 — 앱 상태로는 알 수 없다.</li>
+            <li><strong>창이 좁으면 풀린다.</strong> 고정 폭을 뺀 흐르는 창이 48 논리 픽셀보다 좁아지는 레이아웃에서는 모든 열이 흐른다. 앱의 <code>frozen_columns</code>와 <code>scroll_x</code>는 그대로이고, 창이 넓어지면 고정이 돌아온다. 이번 레이아웃에서 섰는지는 <code>arrange</code> 뒤의 <code>frozen_columns()</code>가 말한다 — 앱 상태로는 알 수 없다.</li>
             <li><strong>열 수보다 크면</strong> 열 수로 본다.</li>
-            <li><strong>앞 열을 숨기거나 옮기면</strong> 앱이 <code>frozen_columns</code>를 함께 맞춘다. 안 맞추면 옆의 흐르던 열이 말없이 고정된다. 표는 끌어서 고정 집합을 바꾸지 않는다.</li>
+            <li><strong>앞 열을 숨기거나 옮기면</strong> 앱이 <code>frozen_columns</code>를 함께 맞춘다. 안 맞추면 옆의 흐르던 열이 말없이 고정된다. 테이블은 드래그해서 고정 집합을 바꾸지 않는다.</li>
             <li><strong>고정 열의 폭을 넓히기</strong>는 흐르는 창이 48을 남기는 데서 멈춘다 (<a class="xref" href="#build-resize">열 폭</a>).</li>
-            <li><strong>들이기.</strong> 셀 커서와 F2는 고정 경계 밑에 가린 칸을 흐르는 창으로 들인다. 칸 안 컨트롤에 Tab으로 간 초점도 앱 정책이 <code>route_reveal</code>을 부르면 들인다 — 그 대상의 왼쪽 끝이 고정 경계 이상일 때만이다.</li>
+            <li><strong>들이기.</strong> 셀 커서와 F2는 고정 경계 밑에 가린 칸을 흐르는 창으로 들인다. 칸 안 컨트롤에 Tab으로 간 포커스도 앱 정책이 <code>route_reveal</code>을 부르면 들인다 — 그 대상의 왼쪽 끝이 고정 경계 이상일 때만이다.</li>
             <li><strong>보조 기술</strong>은 고정이 없을 때와 같은 tree를 읽는다. 고정이라는 사실은 알리지 않는다. 고정 경계 밑에 가린 흐르는 칸은 화면 밖으로 읽힌다.</li>
           </ul>
         </div>
@@ -912,12 +912,12 @@ namespace sample {
     REQUIRE(message_at<resize_end_intent>(spaced, 0)->column == u8"row-c");
 </script></div>
         <div class="prose">
-          <p>세 상태(<code>check_state::mixed</code> 포함)를 계층 위에서 모으는 일, 가지를 누르면 자식 전부를 바꾸는 전파는 목록 문서의 <a class="xref" href="lists.html#build-check">체크 박스</a>에 있다. 여기서는 표만의 규칙을 적는다.</p>
+          <p>세 상태(<code>check_state::mixed</code> 포함)를 계층 위에서 모으는 일, 가지를 누르면 자식 전부를 바꾸는 전파는 리스트 문서의 <a class="xref" href="lists.html#build-check">체크 박스</a>에 있다. 여기서는 테이블만의 규칙을 적는다.</p>
           <ul>
-            <li><strong>Tab 자리가 아니다.</strong> 눌러도 초점은 본문에 남는다. 체크박스가 초점을 가져가면 그 뒤의 ↓가 표의 것이 아니게 되기 때문이다.</li>
-            <li><strong>Space는 <code>rows.activate</code>가 빌 때만 체크다.</strong> 본문이 Space를 실행 키로 쓰면(<code>activate</code>가 있으면) Space·Enter는 실행이고 표까지 오지 않는다.</li>
+            <li><strong>Tab 자리가 아니다.</strong> 눌러도 포커스는 본문에 남는다. 체크박스가 포커스를 가져가면 그 뒤의 ↓가 테이블의 것이 아니게 되기 때문이다.</li>
+            <li><strong>Space는 <code>rows.activate</code>가 빌 때만 체크다.</strong> 본문이 Space를 실행 키로 쓰면(<code>activate</code>가 있으면) Space·Enter는 실행이고 테이블까지 오지 않는다.</li>
             <li><strong>비활성 행</strong>은 체크박스가 흐리고 눌리지 않는다. 커서가 비활성 행이면 Space는 삼키기만 한다.</li>
-            <li><strong>자리.</strong> 트리 열과 같은 열이면 들여쓰기·삼각형 <strong>뒤에</strong> 선다. 체크박스 폭만큼 칸 글이 밀린다.</li>
+            <li><strong>자리.</strong> 트리 열과 같은 열이면 들여쓰기·삼각형 <strong>뒤에</strong> 선다. 체크박스 폭만큼 칸 텍스트가 밀린다.</li>
             <li><strong>이름.</strong> 라벨이 칸 밖에 있으므로 보조 기술의 이름은 행의 <code>label</code>이다 (tooltip으로 싣는다).</li>
             <li><code>check_state_of</code>가 없으면 체크박스가 서지 않는다. <code>toggle_check</code>만 없으면 서지만 눌리지 않는다.</li>
           </ul>
@@ -928,7 +928,7 @@ namespace sample {
       <section class="sec" id="build-cell">
         <header class="sec-head">
           <h2>만들기: 앱이 짓는 칸</h2>
-          <p class="lede"><code>build_cell</code>이 element를 돌려준 칸은 그 element가 칸이다. nullptr을 돌려준 칸은 <code>cell_text</code>의 글 한 줄이다.</p>
+          <p class="lede"><code>build_cell</code>이 element를 돌려준 칸은 그 element가 칸이다. nullptr을 돌려준 칸은 <code>cell_text</code>의 텍스트 한 줄이다.</p>
         </header>
         <div class="code" data-lang="cpp" data-src="tests/table_element_tests.cpp:143-147" data-path="tests/table_element_tests.cpp" data-start="143"><script type="text/plain">
         config.cell_text = [](const luil::virtual_list_item& row, std::size_t, const luil::table_column& column) { return row.key + u8"." + column.key; };
@@ -950,15 +950,15 @@ struct job
 
 void configure_cells(const std::vector<job>& jobs, luil::table_config& table)
 {
-    // 글로 충분한 열은 cell_text가 한 줄로 그린다 (칸마다 element를 만들지 않는다).
+    // 텍스트로 충분한 열은 cell_text가 한 줄로 그린다 (칸마다 element를 만들지 않는다).
     table.cell_text = [jobs](const luil::virtual_list_item& row, std::size_t, const luil::table_column& column) -> std::u8string {
         for (const job& item : jobs)
             if (item.id == row.key && column.key == u8"title")
                 return item.title;
         return {};
     };
-    // 상태 열만 앱이 칸을 짓는다. nullptr을 돌려준 열은 cell_text의 글로 돌아간다.
-    //  - 자리표는 표 안에서 유일해야 한다. 행 키와 열 키를 함께 담는다.
+    // 상태 열만 앱이 칸을 짓는다. nullptr을 돌려준 열은 cell_text의 텍스트로 돌아간다.
+    //  - 자리표는 테이블 안에서 유일해야 한다. 행 키와 열 키를 함께 담는다.
     //  - tree를 짓는 동안 불린다. 앱 상태를 바꾸지 않는다.
     table.build_cell = [jobs](const luil::virtual_list_item& row, std::size_t, const luil::table_column& column, const bool selected) -> std::unique_ptr<luil::ui_element> {
         static_cast<void>(selected);
@@ -984,11 +984,11 @@ namespace sample {
 </script>
         <div class="prose">
           <ul>
-            <li><strong>자리표.</strong> 칸 element의 자리표는 앱이 정하고 표 안에서 유일해야 한다. 행 키와 열 키를 함께 담는다 (test도 예도 <code>행 키 + "/" + 열 키</code>). 겹치면 <code>duplicate_ids()</code>에 나타난다.</li>
+            <li><strong>자리표.</strong> 칸 element의 자리표는 앱이 정하고 테이블 안에서 유일해야 한다. 행 키와 열 키를 함께 담는다 (test도 예도 <code>행 키 + "/" + 열 키</code>). 겹치면 <code>duplicate_ids()</code>에 나타난다.</li>
             <li><strong>넷째 인자</strong>는 그 행이 고른 행인지다. 고른 행에서 색을 바꾸는 칸이 쓴다.</li>
             <li><strong>자리.</strong> 앱의 칸은 트리 들여쓰기·체크박스 뒤에 선다. 다른 열은 밀리지 않는다.</li>
             <li><strong>말줄임</strong>(<code>table_column::elide</code>)은 앱의 칸에 쓰이지 않는다. 그 칸이 정한다.</li>
-            <li>칸 콜백은 본문이 배치에서 행을 지을 때 불린다. 앱 데이터를 값으로 담는다 (예의 <code class="free">jobs</code>).</li>
+            <li>칸 콜백은 본문이 레이아웃에서 행을 지을 때 불린다. 앱 데이터를 값으로 담는다 (예의 <code class="free">jobs</code>).</li>
           </ul>
         </div>
       </section>
@@ -1028,7 +1028,7 @@ TEST_CASE("The tree column indents its cells and holds the triangles", "[ui][tab
     REQUIRE(find(*tree, luil::virtual_list_row_id(u8"files", u8"row-b")).accessibility().expanded == false);
 }
 </script></div>
-<div class="code tall" data-lang="cpp" data-label="폴더 표: flatten_tree + 트리 열 + 같은 열의 체크 (직접 작성)" data-compile="pre-tree"><script type="text/plain">
+<div class="code tall" data-lang="cpp" data-label="폴더 테이블: flatten_tree + 트리 열 + 같은 열의 체크 (직접 작성)" data-compile="pre-tree"><script type="text/plain">
 struct folder_expand_intent
 {
     std::u8string key {};
@@ -1094,7 +1094,7 @@ struct folders_state
             return row.expansion == luil::list_expansion::none ? u8"파일" : u8"폴더";
         return row.label;
     };
-    // 트리 열과 체크 열을 같은 열에 두면 삼각형, 체크박스, 글 순서로 선다.
+    // 트리 열과 체크 열을 같은 열에 두면 삼각형, 체크박스, 텍스트 순서로 선다.
     table.tree_column = u8"name";
     table.check_column = u8"name";
     table.check_state_of = [roots = state.roots, checked = state.checked](const luil::virtual_list_item& row, std::size_t) {
@@ -1150,11 +1150,11 @@ namespace sample {
 }
 </script>
         <div class="prose">
-          <p>계층 모델을 줄로 펴는 일(<code>flatten_tree</code>·<code>tree_row_items</code>), 펼친 집합, 지연 로딩은 목록 문서의 <a class="xref" href="lists.html#build-lazy">트리 뷰 (지연 로딩)</a> 그대로다. 표만의 규칙:</p>
+          <p>계층 모델을 줄로 펴는 일(<code>flatten_tree</code>·<code>tree_row_items</code>), 펼친 집합, 지연 로딩은 리스트 문서의 <a class="xref" href="lists.html#build-lazy">트리 뷰 (지연 로딩)</a> 그대로다. 테이블만의 규칙:</p>
           <ul>
-            <li><strong>들여쓰기.</strong> 삼각형은 트리 열 안에서 <code>table_cell_padding + 깊이 × list_indent_step</code>에 선다. 잎도 삼각형 자리를 비워 글이 줄을 맞춘다. 가상 목록 자신의 행 앞 삼각형은 표가 끈다 (<code>tree_gutter</code> 거짓).</li>
+            <li><strong>들여쓰기.</strong> 삼각형은 트리 열 안에서 <code>table_cell_padding + 깊이 × list_indent_step</code>에 선다. 잎도 삼각형 자리를 비워 텍스트가 줄을 맞춘다. 가상 리스트 자신의 행 앞 삼각형은 테이블이 끈다 (<code>tree_gutter</code> 거짓).</li>
             <li><strong>삼각형</strong>은 <code>rows.set_expanded</code>가 있고 행이 가지일 때만 선다. 누르면 <code>set_expanded(행 키, !지금)</code>이다.</li>
-            <li><strong>←→</strong>는 본문이 계층 키로 먼저 쓴다 (펼친 가지 접기·부모로 / 접힌 가지 펴기·첫 자식으로). 갈 곳이 없을 때만 표의 가로 스크롤이 된다. 셀 탐색(<code>move_column</code>)을 켜면 셀 커서가 트리 열에 있을 때만 계층 키가 먼저다.</li>
+            <li><strong>←→</strong>는 본문이 계층 키로 먼저 쓴다 (펼친 가지 접기·부모로 / 접힌 가지 펴기·첫 자식으로). 갈 곳이 없을 때만 테이블의 가로 스크롤이 된다. 셀 탐색(<code>move_column</code>)을 켜면 셀 커서가 트리 열에 있을 때만 계층 키가 먼저다.</li>
             <li><strong>같은 열의 체크</strong>는 삼각형 뒤에 선다. 폴더의 "일부"는 앱이 <code>aggregate_check</code>로 계산해 <code>check_state::mixed</code>로 답한다.</li>
             <li><strong>보조 기술</strong>에서 펼침 상태는 행(DataItem)이 알린다.</li>
           </ul>
@@ -1192,7 +1192,7 @@ struct hide_column_intent
 
 struct sheet_state
 {
-    // 모든 열(순서·폭 포함)과 숨긴 열의 키다. 숨김은 표가 아니라 앱이 한다.
+    // 모든 열(순서·폭 포함)과 숨긴 열의 키다. 숨김은 테이블이 아니라 앱이 한다.
     std::vector<luil::table_column> all_columns {};
     std::unordered_set<std::u8string> hidden {};
     // 앞에서 고정할 열 수다. 앞 열을 숨기면 이 수도 앱이 맞춘다.
@@ -1205,7 +1205,7 @@ struct sheet_state
 
 void configure_columns(const sheet_state& state, luil::table_config& table)
 {
-    // 표는 받은 열만 그린다. 숨긴 열은 columns에서 뺀다.
+    // 테이블은 받은 열만 그린다. 숨긴 열은 columns에서 뺀다.
     for (const luil::table_column& column : state.all_columns)
         if (state.hidden.contains(column.key) == false)
             table.columns.push_back(column);
@@ -1263,11 +1263,11 @@ namespace sample {
 </script>
         <div class="prose">
           <ul>
-            <li><strong>숨김 표시가 없다.</strong> 표는 받은 열만 그린다. 앱은 모든 열과 숨긴 키 집합을 들고, 짓기 전에 거른다.</li>
+            <li><strong>숨김 표시가 없다.</strong> 테이블은 받은 열만 그린다. 앱은 모든 열과 숨긴 키 집합을 들고, 짓기 전에 거른다.</li>
             <li><strong>문맥</strong>의 <code>x</code>·<code>y</code>(물리 픽셀, 창 좌표)가 메뉴 자리다. 메뉴 popup 자체는 메뉴 쪽 API의 일이다.</li>
-            <li><strong>몸짓.</strong> 우클릭 길이라 터치의 길게 누르기와 펜 배럴 버튼도 같은 메시지를 낸다. 정렬할 수 없는 열의 머리글도 메뉴가 열린다.</li>
+            <li><strong>제스처.</strong> 우클릭 길이라 터치의 길게 누르기와 펜 배럴 버튼도 같은 메시지를 낸다. 정렬할 수 없는 열의 머리글도 메뉴가 열린다.</li>
             <li><strong>고정 열과 함께.</strong> 고정된 앞 열을 숨기면 <code>frozen_columns</code>도 하나 줄인다 — 예의 <code>handle</code>이 그렇게 한다. 안 줄이면 다음 열이 말없이 고정된다.</li>
-            <li><strong>키보드 길이 없다.</strong> 머리글 칸은 Tab 자리가 아니고, Shift+F10은 초점(본문)의 조상에서 우클릭 액션을 찾으므로 머리글 메뉴에 닿지 않는다 (코드에서 확인한 동작). 같은 일을 앱 메뉴나 단축키로도 열어 둔다.</li>
+            <li><strong>키보드 길이 없다.</strong> 머리글 칸은 Tab 자리가 아니고, Shift+F10은 포커스(본문)의 조상에서 우클릭 액션을 찾으므로 머리글 메뉴에 닿지 않는다 (코드에서 확인한 동작). 같은 일을 앱 메뉴나 단축키로도 열어 둔다.</li>
           </ul>
         </div>
       </section>
@@ -1275,7 +1275,7 @@ namespace sample {
       <section class="sec" id="build-edit">
         <header class="sec-head">
           <h2>만들기: 셀 커서와 F2 편집</h2>
-          <p class="lede"><code>move_column</code>을 주면 ←→가 셀 커서를 옆 열로 옮긴다. F2가 <code>begin_edit</code>를, 편집기 안의 Enter·Esc가 <code>commit_edit</code>·<code>cancel_edit</code>를 낸다. 초점은 표가 옮긴다.</p>
+          <p class="lede"><code>move_column</code>을 주면 ←→가 셀 커서를 옆 열로 옮긴다. F2가 <code>begin_edit</code>를, 편집기 안의 Enter·Esc가 <code>commit_edit</code>·<code>cancel_edit</code>를 낸다. 포커스는 테이블이 옮긴다.</p>
         </header>
         <div class="code" data-lang="cpp" data-src="tests/table_element_tests.cpp:216-231" data-path="tests/table_element_tests.cpp" data-start="216"><script type="text/plain">
     [[nodiscard]] luil::table_config editable_config(const std::u8string& cell_column)
@@ -1295,7 +1295,7 @@ namespace sample {
         return config;
     }
 </script></div>
-<div class="code tall" data-lang="cpp" data-label="연락처 표: 셀 커서·F2·두 번 누름·편집기·정책 (직접 작성)" data-compile="pre-edit"><script type="text/plain">
+<div class="code tall" data-lang="cpp" data-label="연락처 테이블: 셀 커서·F2·두 번 누름·편집기·정책 (직접 작성)" data-compile="pre-edit"><script type="text/plain">
 // 편집기의 kind와 텍스트 입력 대상이다. 정책이 둘을 잇는다 (text_target_of).
 constexpr luil::ui_element_kind kind_cell_editor { luil::application_element_kind(0) };
 constexpr luil::text_input_target target_cell_editor { 1 };
@@ -1385,7 +1385,7 @@ struct contacts_state
     table.begin_edit = [](const luil::table_cell_ref& cell) { return luil::make_app_action(contact_edit_intent { contact_edit_intent::verb::begin, cell }); };
     table.commit_edit = [](const luil::table_cell_ref& cell) { return luil::make_app_action(contact_edit_intent { contact_edit_intent::verb::commit, cell }); };
     table.cancel_edit = [](const luil::table_cell_ref& cell) { return luil::make_app_action(contact_edit_intent { contact_edit_intent::verb::cancel, cell }); };
-    // 편집기의 자리표는 표 안에서 유일해야 한다. 행 키와 열 키를 함께 담는다.
+    // 편집기의 자리표는 테이블 안에서 유일해야 한다. 행 키와 열 키를 함께 담는다.
     table.build_editor = [view = luil::make_text_input_view(state.draft, std::nullopt, target_cell_editor)](
                              const luil::virtual_list_item& row, std::size_t, const luil::table_column& column) -> std::unique_ptr<luil::ui_element> {
         return std::make_unique<luil::text_input_element>(luil::ui_element_id { kind_cell_editor, row.key + u8"/" + column.key }, view, luil::text_input_config {});
@@ -1450,7 +1450,7 @@ bool handle(contacts_state& state, const luil::app_message& message)
     return false;
 }
 
-// input thread의 정책이다. 편집기 kind를 텍스트 대상으로 등록해야 초점·caret·IME가 이어진다.
+// input thread의 정책이다. 편집기 kind를 텍스트 대상으로 등록해야 포커스·caret·IME가 이어진다.
 class contacts_policy final : public luil::interaction_policy
 {
 public:
@@ -1492,14 +1492,14 @@ namespace sample {
 </script>
         <div class="prose">
           <ul>
-            <li><strong>셀 커서</strong>는 행 = 본문 커서(<code>rows.cursor</code>), 열 = <code>cell_column</code>이다. 둘 다 앱 상태다. 커서 칸에는 키보드로 온 초점일 때만 테가 선다.</li>
+            <li><strong>셀 커서</strong>는 행 = 본문 커서(<code>rows.cursor</code>), 열 = <code>cell_column</code>이다. 둘 다 앱 상태다. 커서 칸에는 키보드로 온 포커스일 때만 테가 선다.</li>
             <li><strong>←→</strong>는 <code>move_column(옆 열 키)</code>다. 옮긴 칸이 창 밖이면 <code>scroll_horizontal(들이기 변화량)</code>을 함께 낸다. 끝 열에서는 키만 삼킨다. <code>cell_column</code>이 비었으면 →·← 모두 첫 열로 간다.</li>
-            <li><strong>F2</strong>는 커서 칸이 편집할 수 있는 열(<code>table_column::editable</code>)일 때만 표의 키다. <code>cell_column</code>이 비었으면 첫 편집 가능 열이다. 편집할 수 없는 열이면 F2가 앱 정책으로 흐른다. 커서 행이 비활성이어도 흐른다.</li>
+            <li><strong>F2</strong>는 커서 칸이 편집할 수 있는 열(<code>table_column::editable</code>)일 때만 테이블의 키다. <code>cell_column</code>이 비었으면 첫 편집 가능 열이다. 편집할 수 없는 열이면 F2가 앱 정책으로 흐른다. 커서 행이 비활성이어도 흐른다.</li>
             <li><strong>두 번 누름으로 시작</strong>하려면 앱이 <code>rows.double_click</code>에서 같은 일을 한다. 행 키만 오므로 열은 앱의 셀 커서로 정한다 (예의 <code class="free">contact_double_click_intent</code>).</li>
             <li><strong>편집기 kind를 텍스트 대상으로 등록한다.</strong> 정책의 <code>text_target_of</code>가 편집기 kind를 알아야 caret·IME·편집 메시지(<code>make_text_edit_action</code>)가 이어진다.</li>
           </ul>
         </div>
-        <h3>초점은 가둠이 옮긴다</h3>
+        <h3>포커스는 가둠이 옮긴다</h3>
         <div class="code" data-lang="cpp" data-src="tests/table_element_tests.cpp:686-717" data-path="tests/table_element_tests.cpp" data-start="686"><script type="text/plain">
 TEST_CASE("An editor takes focus, commits on Enter, cancels on Escape and hands focus back", "[ui][table][edit]")
 {
@@ -1568,12 +1568,12 @@ TEST_CASE("An editor takes focus, commits on Enter, cancels on Escape and hands 
             }
 </script></div>
           <ol class="walk-steps-src">
-            <li data-lines="134-140" data-title="규칙">편집 칸의 자리가 편집기를 담고 초점을 가둔다. 편집기가 서면 controller가 본문의 초점을 편집기로 옮기고, 자리가 사라지면 본문으로 돌려보낸다. 앱은 초점을 다루지 않는다.</li>
+            <li data-lines="134-140" data-title="규칙">편집 칸의 자리가 편집기를 담고 포커스를 가둔다. 편집기가 서면 controller가 본문의 포커스를 편집기로 옮기고, 자리가 사라지면 본문으로 돌려보낸다. 앱은 포커스를 다루지 않는다.</li>
             <li data-lines="148-153" data-title="가둠">진입점은 편집기, 복귀점은 본문이다. 가둠의 닫기 동작이 <code>cancel_edit</code>다.</li>
             <li data-lines="154-162" data-title="Enter·Esc">텍스트 칸이 쓰지 않은 Enter가 올라와 확정이 되고, Esc는 취소다. 키 처리기가 가둠의 Esc보다 앞이라 Esc는 한 번만 난다. 수식 키·Shift와 함께면 받지 않는다.</li>
           </ol>
         </div>
-        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">편집하는 행은 커서 행이어야 한다</span>가상 목록은 창에 걸치는 행과 커서 행(그리고 창 밖의 고른 행 64개까지)만 짓는다. 커서가 아닌 행을 편집 중으로 두고 흘리면 편집기가 tree에서 사라질 수 있다. 편집 중에 다른 행을 누르면 그 행의 고르기 메시지만 온다 — 확정할지 버릴지는 앱이 정한다. 헤더 주석은 IME 조합 중의 Enter·Esc가 조합의 것이라고 적었다 (이 문서에서 따로 확인하지 않은 동작).</div></div>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">편집하는 행은 커서 행이어야 한다</span>가상 리스트는 창에 걸치는 행과 커서 행(그리고 창 밖의 고른 행 64개까지)만 짓는다. 커서가 아닌 행을 편집 중으로 두고 흘리면 편집기가 tree에서 사라질 수 있다. 편집 중에 다른 행을 누르면 그 행의 선택 메시지만 온다 — 확정할지 버릴지는 앱이 정한다. 헤더 주석은 IME 조합 중의 Enter·Esc가 조합의 것이라고 적었다 (이 문서에서 따로 확인하지 않은 동작).</div></div>
       </section>
 
       <section class="sec" id="config">
@@ -1638,15 +1638,15 @@ TEST_CASE("An editor takes focus, commits on Enter, cancels on Escape and hands 
               <table class="t">
                 <thead><tr><th>필드</th><th>기본값</th><th>뜻 · 주의</th></tr></thead>
                 <tbody>
-                  <tr><td><code>key</code></td><td>빈 글</td><td>표 안에서 유일해야 한다. 모든 메시지와 부품 자리표가 이 값이다</td></tr>
-                  <tr><td><code>header</code></td><td>빈 글</td><td>머리글 글이자 보조 기술이 읽는 열 이름(HeaderItem·손잡이의 이름)</td></tr>
-                  <tr><td><code>width</code></td><td>120 (논리 픽셀)</td><td>음수는 0으로 본다. 끄는 동안 <code>resize_column</code>이 변화량을 알린다</td></tr>
-                  <tr><td><code>min_width</code></td><td>40</td><td>끌어도 이 아래로 줄지 않는다. 앱이 이미 더 작은 폭을 줬으면 줄이는 쪽만 막는다</td></tr>
-                  <tr><td><code>align</code></td><td><code>column_align::start</code></td><td>칸 글과 <strong>머리글 글</strong>이 붙는 쪽. <code>end</code>는 글이 들어갈 때만 오른쪽에 붙는다 (뒤 줄임일 때)</td></tr>
+                  <tr><td><code>key</code></td><td>빈 텍스트</td><td>테이블 안에서 유일해야 한다. 모든 메시지와 부품 자리표가 이 값이다</td></tr>
+                  <tr><td><code>header</code></td><td>빈 텍스트</td><td>머리글 텍스트이자 보조 기술이 읽는 열 이름(HeaderItem·핸들의 이름)</td></tr>
+                  <tr><td><code>width</code></td><td>120 (논리 픽셀)</td><td>음수는 0으로 본다. 드래그하는 동안 <code>resize_column</code>이 변화량을 알린다</td></tr>
+                  <tr><td><code>min_width</code></td><td>40</td><td>드래그해도 이 아래로 줄지 않는다. 앱이 이미 더 작은 폭을 줬으면 줄이는 쪽만 막는다</td></tr>
+                  <tr><td><code>align</code></td><td><code>column_align::start</code></td><td>칸 텍스트와 <strong>머리글 텍스트</strong>가 붙는 쪽. <code>end</code>는 텍스트가 들어갈 때만 오른쪽에 붙는다 (뒤 줄임일 때)</td></tr>
                   <tr><td><code>elide</code></td><td><code>text_elide::end</code></td><td>넘칠 때 줄이는 자리. <code>middle</code>·<code>start</code>도 된다. <code>cell_text</code>에만 쓰인다</td></tr>
-                  <tr><td><code>sort</code></td><td><code>sort_direction::none</code></td><td>머리글의 화살표(오름·내림)와 진한 글색. <strong>표시일 뿐</strong>이다</td></tr>
-                  <tr><td><code>resizable</code></td><td>참</td><td>거짓이면 오른쪽 경계 손잡이를 짓지 않는다</td></tr>
-                  <tr><td><code>sortable</code></td><td>참</td><td>거짓이면 머리글 누름(정렬 요청)·손 모양 커서·hover 채움이 없다. 끌기·우클릭은 그대로</td></tr>
+                  <tr><td><code>sort</code></td><td><code>sort_direction::none</code></td><td>머리글의 화살표(오름·내림)와 진한 텍스트 색. <strong>표시일 뿐</strong>이다</td></tr>
+                  <tr><td><code>resizable</code></td><td>참</td><td>거짓이면 오른쪽 경계 핸들을 짓지 않는다</td></tr>
+                  <tr><td><code>sortable</code></td><td>참</td><td>거짓이면 머리글 누름(정렬 요청)·손 모양 커서·hover 채움이 없다. 드래그·우클릭은 그대로</td></tr>
                   <tr><td><code>editable</code></td><td>거짓</td><td>참이면 F2로 이 열의 칸 편집을 청한다</td></tr>
                 </tbody>
               </table>
@@ -1739,31 +1739,31 @@ TEST_CASE("An editor takes focus, commits on Enter, cancels on Escape and hands 
     };
 </script></div>
               <ol class="walk-steps-src">
-                <li data-lines="93-102" data-title="열과 본문">표 owner, 보이는 열(그리는 순서 = 이 순서), 본문 설정, 칸 글과 앱의 칸. <code>rows</code>의 <code>owner</code>·<code>build_row</code>·<code>role</code>·<code>row_role</code>은 표가 덮는다.</li>
-                <li data-lines="103-117" data-title="가로 스크롤">앱이 든 가로 위치, 변화량 메시지, 보조 기술의 절대 자리, 가로 막대를 세울 때.</li>
-                <li data-lines="118-128" data-title="머리글 메시지">누름 정렬, 경계 끌기와 끝, 끌어 순서 바꾸기, 우클릭 메뉴. 넷 다 메시지만 낸다.</li>
+                <li data-lines="93-102" data-title="열과 본문">테이블 owner, 보이는 열(그리는 순서 = 이 순서), 본문 설정, 칸 텍스트와 앱의 칸. <code>rows</code>의 <code>owner</code>·<code>build_row</code>·<code>role</code>·<code>row_role</code>은 테이블이 덮는다.</li>
+                <li data-lines="103-117" data-title="가로 스크롤">앱이 든 가로 위치, 변화량 메시지, 보조 기술의 절대 자리, 가로 스크롤바를 세울 때.</li>
+                <li data-lines="118-128" data-title="머리글 메시지">누름 정렬, 경계 드래그와 끝, 드래그해 순서 바꾸기, 우클릭 메뉴. 넷 다 메시지만 낸다.</li>
                 <li data-lines="129-141" data-title="트리 열과 체크 열">계층을 그릴 열, 체크 칸을 둘 열과 그 상태·토글. 같은 열이면 체크가 삼각형 뒤다.</li>
                 <li data-lines="143-164" data-title="셀 커서와 편집">셀 커서의 열(앱 상태), 셀 탐색을 켜는 <code>move_column</code>, 편집 중인 칸과 시작·확정·취소, 편집기 짓기.</li>
-                <li data-lines="166-171" data-title="고정 열">앞에서 고정할 열 수. 창이 좁으면 그 배치에서 풀린다. 앞 열을 숨기거나 옮기는 앱이 함께 맞춘다.</li>
+                <li data-lines="166-171" data-title="고정 열">앞에서 고정할 열 수. 창이 좁으면 그 레이아웃에서 풀린다. 앞 열을 숨기거나 옮기는 앱이 함께 맞춘다.</li>
               </ol>
             </div>
             <div class="table-wrap">
               <table class="t">
                 <thead><tr><th>필드</th><th>기본값</th><th>없거나 비면</th></tr></thead>
                 <tbody>
-                  <tr><td><code>owner</code></td><td>빈 글</td><td>같은 화면의 표를 가르지 못한다. 본문 목록·영역·세로 막대와 모든 부품 자리표가 이 값을 쓴다</td></tr>
+                  <tr><td><code>owner</code></td><td>빈 텍스트</td><td>같은 화면의 테이블을 가르지 못한다. 본문 리스트·영역·세로 스크롤바와 모든 부품 자리표가 이 값을 쓴다</td></tr>
                   <tr><td><code>cell_text</code></td><td>없음</td><td>첫 열에만 행의 <code>label</code>이 보이고 나머지 열은 빈다</td></tr>
-                  <tr><td><code>scroll_horizontal</code></td><td>없음</td><td>가로로 흐르지 않는다. 넘친 열은 잘리고 가로 막대도 ←→도 없다</td></tr>
-                  <tr><td><code>scroll_horizontal_to</code></td><td>없음</td><td>가로 막대의 값이 보조 기술에 읽기 전용이다</td></tr>
-                  <tr><td><code>horizontal_bar</code></td><td><code>scrollbar_visibility::automatic</code></td><td>— (<code>never</code>는 막대만 없앤다. 휠·←→ 흐름은 남는다)</td></tr>
+                  <tr><td><code>scroll_horizontal</code></td><td>없음</td><td>가로로 흐르지 않는다. 넘친 열은 잘리고 가로 스크롤바도 ←→도 없다</td></tr>
+                  <tr><td><code>scroll_horizontal_to</code></td><td>없음</td><td>가로 스크롤바의 값이 보조 기술에 읽기 전용이다</td></tr>
+                  <tr><td><code>horizontal_bar</code></td><td><code>scrollbar_visibility::automatic</code></td><td>— (<code>never</code>는 스크롤바만 없앤다. 휠·←→ 흐름은 남는다)</td></tr>
                   <tr><td><code>sort_request</code></td><td>없음</td><td>어느 머리글도 누를 것이 없다</td></tr>
-                  <tr><td><code>resize_column</code></td><td>없음</td><td>경계 손잡이를 짓지 않는다</td></tr>
-                  <tr><td><code>reorder_column</code></td><td>없음</td><td>머리글 칸이 끌기 원천도, 놓을 자리도 아니다</td></tr>
+                  <tr><td><code>resize_column</code></td><td>없음</td><td>경계 핸들을 짓지 않는다</td></tr>
+                  <tr><td><code>reorder_column</code></td><td>없음</td><td>머리글 칸이 드래그 원천도, 놓을 자리도 아니다</td></tr>
                   <tr><td><code>column_menu</code></td><td>없음</td><td>머리글 우클릭·길게 누르기가 아무 일도 하지 않는다</td></tr>
-                  <tr><td><code>tree_column</code></td><td>빈 글</td><td>평평한 표다. 있어도 <code>rows.set_expanded</code>가 없으면 삼각형이 서지 않는다</td></tr>
-                  <tr><td><code>check_column</code> · <code>check_state_of</code></td><td>빈 글 · 없음</td><td>체크박스가 서지 않는다 (둘 다 있어야 선다)</td></tr>
+                  <tr><td><code>tree_column</code></td><td>빈 텍스트</td><td>평평한 테이블이다. 있어도 <code>rows.set_expanded</code>가 없으면 삼각형이 서지 않는다</td></tr>
+                  <tr><td><code>check_column</code> · <code>check_state_of</code></td><td>빈 텍스트 · 없음</td><td>체크박스가 서지 않는다 (둘 다 있어야 선다)</td></tr>
                   <tr><td><code>move_column</code></td><td>없음</td><td>셀 탐색이 꺼진다. ←→는 가로 스크롤이다 (트리 열이면 계층 키가 먼저)</td></tr>
-                  <tr><td><code>editing</code> · <code>build_editor</code></td><td>없음</td><td>편집기가 서지 않는다. <code>build_editor</code>가 nullptr을 돌려줘도 칸 글이 그대로다</td></tr>
+                  <tr><td><code>editing</code> · <code>build_editor</code></td><td>없음</td><td>편집기가 서지 않는다. <code>build_editor</code>가 nullptr을 돌려줘도 칸 텍스트가 그대로다</td></tr>
                   <tr><td><code>frozen_columns</code></td><td>0</td><td>고정이 없다. 열 수보다 크면 열 수로 본다</td></tr>
                 </tbody>
               </table>
@@ -1771,21 +1771,21 @@ TEST_CASE("An editor takes focus, commits on Enter, cancels on Escape and hands 
           </section>
           <section data-tab="rows (본문)">
             <div class="prose">
-              <p><code>rows</code>는 <code>virtual_list_config</code> 그대로다. 원문과 전체 표는 목록 문서의 <a class="xref" href="lists.html#config">설정 레퍼런스</a>에 있다. 표에서 뜻이 달라지거나 함께 알아야 할 칸만 적는다.</p>
+              <p><code>rows</code>는 <code>virtual_list_config</code> 그대로다. 원문과 전체 표는 리스트 문서의 <a class="xref" href="lists.html#config">설정 레퍼런스</a>에 있다. 테이블에서 뜻이 달라지거나 함께 알아야 할 칸만 적는다.</p>
             </div>
             <div class="table-wrap">
               <table class="t">
-                <thead><tr><th>칸</th><th>표에서</th></tr></thead>
+                <thead><tr><th>칸</th><th>테이블에서</th></tr></thead>
                 <tbody>
-                  <tr><td><code>items</code> · <code>shared_items</code></td><td>행 모델. 표가 본문으로 옮기므로 생성 뒤 <code>config().rows</code>는 비어 있다. 큰 모델은 <code>shared_items</code></td></tr>
+                  <tr><td><code>items</code> · <code>shared_items</code></td><td>행 모델. 테이블이 본문으로 옮기므로 생성 뒤 <code>config().rows</code>는 비어 있다. 큰 모델은 <code>shared_items</code></td></tr>
                   <tr><td><code>cursor</code></td><td>커서 행 = 셀 커서의 행. 편집하는 행도 이 행이어야 한다</td></tr>
-                  <tr><td><code>move</code> · <code>move_with</code> · <code>activate</code></td><td>셋 다 없으면 표 전체가 Tab 자리가 아니다</td></tr>
+                  <tr><td><code>move</code> · <code>move_with</code> · <code>activate</code></td><td>셋 다 없으면 테이블 전체가 Tab 자리가 아니다</td></tr>
                   <tr><td><code>activate</code></td><td>있으면 Space·Enter가 실행이다. Space가 체크 토글로 가지 않는다</td></tr>
                   <tr><td><code>double_click</code></td><td>행 두 번 누름. F2 편집을 두 번 누름으로도 시작하려면 여기서 같은 일을 한다</td></tr>
-                  <tr><td><code>scroll</code> · <code>bar</code></td><td>세로 스크롤과 세로 막대. <code>scroll</code>이 없으면 세로 막대가 서지 않는다</td></tr>
+                  <tr><td><code>scroll</code> · <code>bar</code></td><td>세로 스크롤과 세로 스크롤바. <code>scroll</code>이 없으면 세로 스크롤바가 서지 않는다</td></tr>
                   <tr><td><code>set_expanded</code></td><td>트리 열의 삼각형이 쓴다</td></tr>
-                  <tr><td><code>owner</code> · <code>build_row</code> · <code>role</code> · <code>row_role</code> · <code>tree_gutter</code> · <code>tree_keys</code></td><td>표가 덮는다. 넣어도 쓰이지 않는다</td></tr>
-                  <tr><td><code>columns</code> · <code>minimum_column_width</code></td><td>가상 목록의 격자 모드다. 표의 열 배치와 맞지 않으니 쓰지 않는다 (표 코드는 이 값을 보지 않는다)</td></tr>
+                  <tr><td><code>owner</code> · <code>build_row</code> · <code>role</code> · <code>row_role</code> · <code>tree_gutter</code> · <code>tree_keys</code></td><td>테이블이 덮는다. 넣어도 쓰이지 않는다</td></tr>
+                  <tr><td><code>columns</code> · <code>minimum_column_width</code></td><td>가상 리스트의 격자 모드다. 테이블의 열 레이아웃과 맞지 않으니 쓰지 않는다 (테이블 코드는 이 값을 보지 않는다)</td></tr>
                 </tbody>
               </table>
             </div>
@@ -1849,9 +1849,9 @@ TEST_CASE("An editor takes focus, commits on Enter, cancels on Escape and hands 
                   <tr><td><code>scroll_x()</code></td><td>범위 안으로 다듬은 가로 스크롤</td><td><code>arrange</code> 뒤</td></tr>
                   <tr><td><code>content_width()</code></td><td>열 폭 합</td><td>생성 직후</td></tr>
                   <tr><td><code>body()</code></td><td>본문 <code>virtual_list_element</code>. 행 모델은 <code>body().model()</code></td><td>늘</td></tr>
-                  <tr><td><code>horizontal_bar()</code></td><td>가로 막대. 넘치지 않는 배치에서는 <code>visible()</code>이 거짓</td><td><code>arrange</code> 뒤 (보임)</td></tr>
-                  <tr><td><code>frozen_columns()</code> · <code>frozen_width()</code></td><td>이번 배치에 선 고정 수·폭. 없거나 풀렸으면 0</td><td><code>arrange</code> 뒤</td></tr>
-                  <tr><td><code>viewport_width()</code></td><td>가로 창 폭 (세로 막대를 뺀 본문 폭)</td><td><code>arrange</code> 뒤</td></tr>
+                  <tr><td><code>horizontal_bar()</code></td><td>가로 스크롤바. 넘치지 않는 레이아웃에서는 <code>visible()</code>이 거짓</td><td><code>arrange</code> 뒤 (보임)</td></tr>
+                  <tr><td><code>frozen_columns()</code> · <code>frozen_width()</code></td><td>이번 레이아웃에 선 고정 수·폭. 없거나 풀렸으면 0</td><td><code>arrange</code> 뒤</td></tr>
+                  <tr><td><code>viewport_width()</code></td><td>가로 창 폭 (세로 스크롤바를 뺀 본문 폭)</td><td><code>arrange</code> 뒤</td></tr>
                   <tr><td><code>scroll_delta_to_reveal</code></td><td>칸 안 컨트롤을 흐르는 창으로 들이는 변화량. 왼쪽 끝이 고정 경계 이상인 대상에만 답한다</td><td><code>route_reveal</code>이 부른다</td></tr>
                 </tbody>
               </table>
@@ -1921,53 +1921,53 @@ TEST_CASE("An editor takes focus, commits on Enter, cancels on Escape and hands 
                 </tbody>
               </table>
             </div>
-            <div class="prose small"><p>상수는 논리 픽셀이다: 머리글 높이 28, 칸 글 여백 8(머리글과 본문이 같아 글의 끝이 맞는다), 경계 손잡이 8(경계에 절반씩 걸친다), ←→ 한 번 48.</p></div>
+            <div class="prose small"><p>상수는 논리 픽셀이다: 머리글 높이 28, 칸 텍스트 여백 8(머리글과 본문이 같아 텍스트의 끝이 맞는다), 경계 핸들 8(경계에 절반씩 걸친다), ←→ 한 번 48.</p></div>
           </section>
         </div>
       </section>
 
       <section class="sec" id="messages">
         <header class="sec-head">
-          <h2>사건과 메시지</h2>
-          <p class="lede">표는 콜백을 부르지 않는다. 앱이 준 factory가 메시지를 만들고, 표는 그것을 돌려줄 뿐이다. 메시지는 logic thread의 <code>handle</code>로 간다.</p>
+          <h2>이벤트와 메시지</h2>
+          <p class="lede">테이블은 콜백을 부르지 않는다. 앱이 준 factory가 메시지를 만들고, 테이블은 그것을 돌려줄 뿐이다. 메시지는 logic thread의 <code>handle</code>로 간다.</p>
         </header>
         <div class="prose small"><p>스레드 칸은 factory가 불리는 자리다. <span class="thread-chip in">input</span>은 controller가 포인터·키·휠·터치를 처리할 때, <span class="thread-chip ui">UI</span>는 보조 기술의 명령을 계획할 때(Win32에서는 창 thread의 UIA provider)다. 누름류 명령(Invoke·Toggle)의 결과는 input thread로 넘어가 정책의 <code>on_click</code> 뒤에 나간다.</p></div>
         <div class="table-wrap">
           <table class="t">
-            <thead><tr><th>사건</th><th>메시지</th><th>앱이 할 일</th></tr></thead>
+            <thead><tr><th>이벤트</th><th>메시지</th><th>앱이 할 일</th></tr></thead>
             <tbody>
               <tr><td>머리글 칸 누름 (클릭·탭)<br><span class="thread-chip in">input</span></td><td><code>sort_request(열 키)</code> — <code>sortable</code>인 열만</td><td>정렬 열·방향과 행 순서를 바꾸고, 다음 frame에 그 열의 <code>sort</code>를 칠한다</td></tr>
               <tr><td>보조 기술: 머리글 칸 Invoke<br><span class="thread-chip ui">UI</span></td><td><code>sort_request(열 키)</code> (기본 실행이 왼쪽 누름이다)</td><td>위와 같다</td></tr>
-              <tr><td>경계 손잡이 끌기<br><span class="thread-chip in">input</span></td><td><code>resize_column(열 키, Δ)</code>가 이어서</td><td>폭에 Δ를 더한다. 자기 지금 폭으로 <code>table_resize_delta</code>를 한 번 더 부른다</td></tr>
-              <tr><td>경계 손잡이 놓기<br><span class="thread-chip in">input</span></td><td><code>resize_column_end(열 키)</code> 한 번</td><td>실행 취소 합치기를 끊는다 (<code>break_merge()</code>)</td></tr>
-              <tr><td>머리글 칸을 다른 머리글 칸에 놓기<br><span class="thread-chip in">input</span></td><td><code>reorder_column(옮긴 열, 대상 열)</code> — 같은 표·같은 고정 구역만</td><td>열 목록의 순서를 바꾼다. 앞 열이 바뀌면 <code>frozen_columns</code>도 맞춘다</td></tr>
+              <tr><td>경계 핸들 드래그<br><span class="thread-chip in">input</span></td><td><code>resize_column(열 키, Δ)</code>가 이어서</td><td>폭에 Δ를 더한다. 자기 지금 폭으로 <code>table_resize_delta</code>를 한 번 더 부른다</td></tr>
+              <tr><td>경계 핸들 놓기<br><span class="thread-chip in">input</span></td><td><code>resize_column_end(열 키)</code> 한 번</td><td>실행 취소 합치기를 끊는다 (<code>break_merge()</code>)</td></tr>
+              <tr><td>머리글 칸을 다른 머리글 칸에 드롭<br><span class="thread-chip in">input</span></td><td><code>reorder_column(옮긴 열, 대상 열)</code> — 같은 테이블·같은 고정 구역만</td><td>열 목록의 순서를 바꾼다. 앞 열이 바뀌면 <code>frozen_columns</code>도 맞춘다</td></tr>
               <tr><td>머리글 우클릭 · 길게 누르기 · 펜 배럴<br><span class="thread-chip in">input</span></td><td><code>column_menu(열 키, 문맥)</code></td><td>문맥의 <code>x</code>·<code>y</code>(물리 픽셀)에 메뉴를 연다</td></tr>
               <tr><td>체크박스 누름 · Space (<code>rows.activate</code>가 없을 때)<br><span class="thread-chip in">input</span></td><td><code>toggle_check(행 키)</code> — 활성 행만</td><td>다음 상태를 정한다</td></tr>
               <tr><td>트리 열 삼각형 누름<br><span class="thread-chip in">input</span></td><td><code>rows.set_expanded(행 키, !지금)</code></td><td>펼친 집합을 고치고 다시 평탄화한다</td></tr>
               <tr><td>가로 휠 · 터치 가로 쓸기(놓으면 관성)<br><span class="thread-chip in">input</span></td><td><code>scroll_horizontal(Δ)</code> — 범위 안으로 깎음, 끝이면 0</td><td><code>scroll_x += Δ</code></td></tr>
               <tr><td>← · → (셀 탐색 없음)<br><span class="thread-chip in">input</span></td><td><code>scroll_horizontal(±48을 깎은 값)</code>. 끝이면 메시지 없이 삼킨다</td><td><code>scroll_x += Δ</code></td></tr>
-              <tr><td>가로 막대 끌기 · 트랙 누름 · 막대 키<br><span class="thread-chip in">input</span></td><td><code>scroll_horizontal(Δ)</code> — <strong>깎지 않는다</strong></td><td>더하고 범위로 다듬는다 (<a class="xref" href="#build-hscroll">가로 스크롤</a>)</td></tr>
-              <tr><td>보조 기술: 가로 막대 값 정하기 (UIA <code>SetValue</code>)<br><span class="thread-chip ui">UI</span></td><td><code>scroll_horizontal_to(offset)</code> — 막대가 범위로 다듬고, 같은 값이면 내지 않는다</td><td><code>scroll_x = offset</code></td></tr>
+              <tr><td>가로 스크롤바 드래그 · 트랙 누름 · 스크롤바 키<br><span class="thread-chip in">input</span></td><td><code>scroll_horizontal(Δ)</code> — <strong>깎지 않는다</strong></td><td>더하고 범위로 다듬는다 (<a class="xref" href="#build-hscroll">가로 스크롤</a>)</td></tr>
+              <tr><td>보조 기술: 가로 스크롤바 값 정하기 (UIA <code>SetValue</code>)<br><span class="thread-chip ui">UI</span></td><td><code>scroll_horizontal_to(offset)</code> — 스크롤바가 범위로 다듬고, 같은 값이면 내지 않는다</td><td><code>scroll_x = offset</code></td></tr>
               <tr><td>← · → (셀 탐색)<br><span class="thread-chip in">input</span></td><td><code>move_column(옆 열 키)</code>, 창 밖이면 <code>scroll_horizontal(들이기 Δ)</code>를 함께</td><td><code>cell_column</code>을 바꾼다</td></tr>
               <tr><td>F2<br><span class="thread-chip in">input</span></td><td><code>begin_edit({ 커서 행, 열 })</code>, 창 밖이면 들이기 Δ를 함께</td><td><code>editing</code>을 세우고 편집기 초안을 채운다</td></tr>
               <tr><td>편집기 안의 Enter · Esc<br><span class="thread-chip in">input</span></td><td><code>commit_edit(칸)</code> · <code>cancel_edit(칸)</code> — 한 번씩</td><td>값을 반영하고 <code>editing</code>을 비운다 · 그냥 비운다</td></tr>
-              <tr><td>칸 안 컨트롤로 간 키보드 초점<br><span class="thread-chip in">input</span></td><td><code>scroll_horizontal(Δ)</code> — 정책의 <code>on_focus_moved</code>가 <code>route_reveal</code>을 돌려줄 때만</td><td><code>scroll_x += Δ</code></td></tr>
-              <tr><td>끌기 중 가장자리 띠 (머리글 칸 끌기·행 끌어 놓기)<br><span class="thread-chip in">input</span></td><td><code>scroll_horizontal(Δ)</code>가 시간마다</td><td><code>scroll_x += Δ</code></td></tr>
+              <tr><td>칸 안 컨트롤로 간 키보드 포커스<br><span class="thread-chip in">input</span></td><td><code>scroll_horizontal(Δ)</code> — 정책의 <code>on_focus_moved</code>가 <code>route_reveal</code>을 돌려줄 때만</td><td><code>scroll_x += Δ</code></td></tr>
+              <tr><td>드래그 중 가장자리 띠 (머리글 칸 드래그·행 드래그 앤 드롭)<br><span class="thread-chip in">input</span></td><td><code>scroll_horizontal(Δ)</code>가 시간마다</td><td><code>scroll_x += Δ</code></td></tr>
             </tbody>
           </table>
         </div>
         <div class="prose">
-          <p>행 누름·두 번 누름·행 우클릭·↑↓·Page·Ctrl+A·세로 휠·행 끌어 놓기·보조 기술의 펼치기와 선택 더하기는 본문 가상 목록의 메시지다. 표 안에서도 같다 — <a class="xref" href="lists.html#messages">목록: 사건과 메시지</a>.</p>
+          <p>행 누름·두 번 누름·행 우클릭·↑↓·Page·Ctrl+A·세로 휠·행 드래그 앤 드롭·보조 기술의 펼치기와 선택 더하기는 본문 가상 리스트의 메시지다. 테이블 안에서도 같다 — <a class="xref" href="lists.html#messages">리스트: 이벤트와 메시지</a>.</p>
         </div>
       </section>
 
       <section class="sec" id="keyboard">
         <header class="sec-head">
           <h2>키보드와 접근성</h2>
-          <p class="lede">표 전체가 Tab 자리 하나(본문)다. 본문이 쓰지 않은 키가 표로 올라온다 — ←→, F2, Space가 표의 키다.</p>
+          <p class="lede">테이블 전체가 Tab 자리 하나(본문)다. 본문이 쓰지 않은 키가 테이블로 올라온다 — ←→, F2, Space가 테이블의 키다.</p>
         </header>
         <div class="tabs">
-          <section data-tab="표의 키">
+          <section data-tab="테이블의 키">
             <div class="walk side">
               <div class="code" data-lang="cpp" data-src="src/ui/table_element.cpp:843-873" data-path="src/ui/table_element.cpp" data-start="843"><script type="text/plain">
     std::optional<std::vector<input_action>> table_element::handle_key(const key_pressed_event& event) const
@@ -2003,7 +2003,7 @@ TEST_CASE("An editor takes focus, commits on Enter, cancels on Escape and hands 
     }
 </script></div>
               <ol class="walk-steps-src">
-                <li data-lines="845-850" data-title="수식 키">Ctrl·Alt·Meta·Shift와 함께 누른 키는 표가 받지 않는다. 앱 단축키로 흐른다.</li>
+                <li data-lines="845-850" data-title="수식 키">Ctrl·Alt·Meta·Shift와 함께 누른 키는 테이블이 받지 않는다. 앱 단축키로 흐른다.</li>
                 <li data-lines="851-852" data-title="F2">커서 칸의 편집이다. 편집할 수 없는 열이면 흐른다.</li>
                 <li data-lines="853-859" data-title="Space">체크 열과 <code>toggle_check</code>가 있을 때 커서 행의 체크다. 커서가 없거나 비활성이면 삼키기만 한다.</li>
                 <li data-lines="860-866" data-title="← · →">셀 탐색이 켜졌으면 열 이동, 아니면 가로 스크롤. 둘 다 없으면 흐른다.</li>
@@ -2014,37 +2014,37 @@ TEST_CASE("An editor takes focus, commits on Enter, cancels on Escape and hands 
               <table class="t">
                 <thead><tr><th>키</th><th>동작</th></tr></thead>
                 <tbody>
-                  <tr><td>Tab · Shift+Tab</td><td>표 전체가 한 자리(본문)다. 머리글 칸·경계 손잡이·체크박스·두 막대는 자리가 아니다. <code>rows</code>에 <code>move</code>·<code>move_with</code>·<code>activate</code> 중 하나라도 있어야 자리다</td></tr>
-                  <tr><td>↑↓ · Page · Home · End · 글자 · Ctrl+Space · Ctrl+A</td><td>본문 가상 목록의 키다 (<a class="xref" href="lists.html#keyboard">목록: 키보드</a>)</td></tr>
-                  <tr><td>← · →</td><td>① 셀 탐색이 꺼져 있고 본문이 계층 목록(<code>rows.set_expanded</code>)이면 본문의 계층 키가 먼저다. ② <code>move_column</code>이 있으면 셀 커서 이동 (셀 커서가 트리 열이면 계층 키가 먼저, 끝 열이면 삼킨다). ③ <code>scroll_horizontal</code>이 있으면 가로 스크롤. ④ 아무것도 없으면 앱 정책으로 흐른다</td></tr>
-                  <tr><td>F2</td><td>편집 시작. 편집할 수 있는 열이고 커서 행이 활성일 때만 표의 것이다</td></tr>
+                  <tr><td>Tab · Shift+Tab</td><td>테이블 전체가 한 자리(본문)다. 머리글 칸·경계 핸들·체크박스·두 스크롤바는 자리가 아니다. <code>rows</code>에 <code>move</code>·<code>move_with</code>·<code>activate</code> 중 하나라도 있어야 자리다</td></tr>
+                  <tr><td>↑↓ · Page · Home · End · 글자 · Ctrl+Space · Ctrl+A</td><td>본문 가상 리스트의 키다 (<a class="xref" href="lists.html#keyboard">리스트: 키보드</a>)</td></tr>
+                  <tr><td>← · →</td><td>① 셀 탐색이 꺼져 있고 본문이 계층 리스트(<code>rows.set_expanded</code>)이면 본문의 계층 키가 먼저다. ② <code>move_column</code>이 있으면 셀 커서 이동 (셀 커서가 트리 열이면 계층 키가 먼저, 끝 열이면 삼킨다). ③ <code>scroll_horizontal</code>이 있으면 가로 스크롤. ④ 아무것도 없으면 앱 정책으로 흐른다</td></tr>
+                  <tr><td>F2</td><td>편집 시작. 편집할 수 있는 열이고 커서 행이 활성일 때만 테이블의 것이다</td></tr>
                   <tr><td>Space</td><td><code>rows.activate</code>가 있으면 실행. 없고 체크 열이 있으면 커서 행의 <code>toggle_check</code></td></tr>
-                  <tr><td>Enter</td><td><code>rows.activate</code>가 있으면 실행. 없으면 기본 단추를 거쳐 앱으로 흐른다</td></tr>
-                  <tr><td>수식 키 + ←→ · F2 · Space</td><td>표가 받지 않는다 (앱 단축키)</td></tr>
-                  <tr><td>Shift+F10</td><td>머리글·행의 메뉴에 닿지 않는다. controller는 초점(본문)과 그 조상에서 우클릭 액션을 찾는데, 머리글 칸과 행은 본문의 조상이 아니다 (코드에서 확인한 동작)</td></tr>
+                  <tr><td>Enter</td><td><code>rows.activate</code>가 있으면 실행. 없으면 기본 버튼을 거쳐 앱으로 흐른다</td></tr>
+                  <tr><td>수식 키 + ←→ · F2 · Space</td><td>테이블이 받지 않는다 (앱 단축키)</td></tr>
+                  <tr><td>Shift+F10</td><td>머리글·행의 메뉴에 닿지 않는다. controller는 포커스(본문)과 그 조상에서 우클릭 액션을 찾는데, 머리글 칸과 행은 본문의 조상이 아니다 (코드에서 확인한 동작)</td></tr>
                   <tr><td>편집 중 Enter · Esc</td><td><code>commit_edit</code> · <code>cancel_edit</code>. 수식 키·Shift와 함께면 받지 않는다</td></tr>
                   <tr><td>편집 중 Tab</td><td>가둠 안의 자리가 편집기 하나라 제자리다</td></tr>
-                  <tr><td>편집 중 F2</td><td>텍스트 칸이 F2를 쓰지 않아 표까지 올라오므로 <code>begin_edit</code>가 다시 날 수 있다 (코드에서 확인한 동작, test 없음)</td></tr>
+                  <tr><td>편집 중 F2</td><td>텍스트 칸이 F2를 쓰지 않아 테이블까지 올라오므로 <code>begin_edit</code>가 다시 날 수 있다 (코드에서 확인한 동작, test 없음)</td></tr>
                 </tbody>
               </table>
             </div>
-            <div class="prose small"><p>행 커서 테와 셀 커서 테는 키보드로 온 초점일 때만 선다. 머리글 칸·손잡이·체크박스·가로 막대를 눌러도 초점은 본문으로 간다 — 그래서 머리글을 누른 뒤에도 ↓가 표의 것이고, 그 초점에는 테가 없다. 정렬·폭·순서·머리글 메뉴는 키보드로 다룰 길이 없다.</p></div>
+            <div class="prose small"><p>행 커서 테와 셀 커서 테는 키보드로 온 포커스일 때만 선다. 머리글 칸·핸들·체크박스·가로 스크롤바를 눌러도 포커스는 본문으로 간다 — 그래서 머리글을 누른 뒤에도 ↓가 테이블의 것이고, 그 포커스에는 테가 없다. 정렬·폭·순서·머리글 메뉴는 키보드로 다룰 길이 없다.</p></div>
           </section>
           <section data-tab="보조 기술">
             <div class="table-wrap">
               <table class="t">
                 <thead><tr><th>부품</th><th>역할</th><th>이름 · 상태 · 동작</th></tr></thead>
                 <tbody>
-                  <tr><td>표</td><td>구조 (접힌다)</td><td>—</td></tr>
-                  <tr><td>머리글 줄</td><td><code>header</code></td><td>이름 = 표 이름</td></tr>
+                  <tr><td>테이블</td><td>구조 (접힌다)</td><td>—</td></tr>
+                  <tr><td>머리글 줄</td><td><code>header</code></td><td>이름 = 테이블 이름</td></tr>
                   <tr><td>머리글 칸</td><td><code>header_item</code></td><td>이름 = <code>header</code>. 기본 실행 = 정렬 요청</td></tr>
-                  <tr><td>경계 손잡이</td><td><code>handle</code></td><td>이름 = 열 <code>header</code>. 값이 없다</td></tr>
-                  <tr><td>본문</td><td><code>table</code> (선택 container)</td><td>이름은 배치 때 표에서 물려받는다. 여러 선택·선택 읽기. 창 밖 행은 모델로 답한다</td></tr>
+                  <tr><td>경계 핸들</td><td><code>handle</code></td><td>이름 = 열 <code>header</code>. 값이 없다</td></tr>
+                  <tr><td>본문</td><td><code>table</code> (선택 container)</td><td>이름은 레이아웃 때 테이블에서 물려받는다. 여러 선택·선택 읽기. 창 밖 행은 모델로 답한다</td></tr>
                   <tr><td>행</td><td><code>data_item</code></td><td>이름 = 행 <code>label</code>. <code>selected</code>, 가지면 <code>expanded</code>. 펼치기·접기·선택 더하기·빼기</td></tr>
-                  <tr><td>칸 묶음 · 레인</td><td>구조 (접힌다)</td><td>—</td></tr>
+                  <tr><td>칸 그룹 · 레인</td><td>구조 (접힌다)</td><td>—</td></tr>
                   <tr><td>체크박스</td><td><code>check_box</code></td><td>이름 = 행 <code>label</code>. <code>checked</code>·<code>mixed</code></td></tr>
-                  <tr><td>가로 막대</td><td><code>scroll_bar</code> (가로)</td><td>이름 = 표 이름. 범위 <code>{ 0, 내용 − 창, scroll_x }</code>. 값 정하기 → <code>scroll_horizontal_to</code></td></tr>
-                  <tr><td>세로 막대</td><td><code>scroll_bar</code> (세로)</td><td>이름 = 표 이름. 값 정하기 → <code>rows.scroll_to</code></td></tr>
+                  <tr><td>가로 스크롤바</td><td><code>scroll_bar</code> (가로)</td><td>이름 = 테이블 이름. 범위 <code>{ 0, 내용 − 창, scroll_x }</code>. 값 정하기 → <code>scroll_horizontal_to</code></td></tr>
+                  <tr><td>세로 스크롤바</td><td><code>scroll_bar</code> (세로)</td><td>이름 = 테이블 이름. 값 정하기 → <code>rows.scroll_to</code></td></tr>
                 </tbody>
               </table>
             </div>
@@ -2062,10 +2062,10 @@ TEST_CASE("An editor takes focus, commits on Enter, cancels on Escape and hands 
             </div>
             <div class="prose small">
               <ul>
-                <li>UIA의 Grid·Table 패턴(행·열 좌표, 칸 단위 탐색, 열 머리글 연결)은 없다. 칸이 element가 아니라 행이 그리는 글이라서다.</li>
+                <li>UIA의 Grid·Table 패턴(행·열 좌표, 칸 단위 탐색, 열 머리글 연결)은 없다. 칸이 element가 아니라 행이 그리는 텍스트라서다.</li>
                 <li>고정 열이 있어도 접근 tree의 모양·순서·이름·자동화 id는 같다. 고정 경계 밑에 가린 흐르는 칸은 화면 밖으로 읽힌다.</li>
                 <li>보조 기술의 명령은 UI thread에서 계획된다. 그때 불리는 factory(<code>scroll_horizontal_to</code>·<code>rows.scroll_to</code>·<code>rows.set_expanded</code>·<code>sort_request</code>)도 메시지만 지어야 한다.</li>
-                <li>Android에는 접근성 다리가 없다 — 표도 보조 기술에 보이지 않는다 (<a class="xref" href="accessibility.html#platforms">접근성: 플랫폼</a>).</li>
+                <li>Android에는 접근성 다리가 없다 — 테이블도 보조 기술에 보이지 않는다 (<a class="xref" href="accessibility.html#platforms">접근성: 플랫폼</a>).</li>
               </ul>
             </div>
           </section>
@@ -2075,27 +2075,27 @@ TEST_CASE("An editor takes focus, commits on Enter, cancels on Escape and hands 
       <section class="sec" id="platforms">
         <header class="sec-head">
           <h2>플랫폼 차이</h2>
-          <p class="lede">표 코드에는 플랫폼 분기가 없다. 배치·그리기·키·메시지는 모든 OS에서 같고, 차이는 입력 장치와 접근성 다리에서 난다.</p>
+          <p class="lede">테이블 코드에는 플랫폼 분기가 없다. 레이아웃·그리기·키·메시지는 모든 OS에서 같고, 차이는 입력 장치와 접근성 다리에서 난다.</p>
         </header>
         <div class="table-wrap">
           <table class="t">
             <thead><tr><th>항목</th><th>Windows</th><th>Android</th><th>macOS</th><th>iOS</th></tr></thead>
             <tbody>
-              <tr><td>가로 휠</td><td><code>WM_MOUSEHWHEEL</code></td><td>스크롤 사건의 가로 축</td><td>트랙패드·휠의 가로 성분 (정밀 스크롤 40점 = 한 눈금)</td><td>트랙패드 두 손가락 팬 → 휠</td></tr>
-              <tr><td>터치 가로 쓸기</td><td>터치 → 표의 가로 흐름</td><td>같다</td><td>터치가 없다</td><td>같다</td></tr>
+              <tr><td>가로 휠</td><td><code>WM_MOUSEHWHEEL</code></td><td>스크롤 이벤트의 가로 축</td><td>트랙패드·휠의 가로 성분 (정밀 스크롤 40점 = 한 눈금)</td><td>트랙패드 두 손가락 팬 → 휠</td></tr>
+              <tr><td>터치 가로 쓸기</td><td>터치 → 테이블의 가로 흐름</td><td>같다</td><td>터치가 없다</td><td>같다</td></tr>
               <tr><td>길게 누르기 = 머리글·행 메뉴</td><td>기본값 (600ms)</td><td>시스템 길게 누르기 시간·터치 슬롭</td><td>—</td><td>기본값</td></tr>
               <tr><td>두 번 누름 시간</td><td><code>GetDoubleClickTime()</code></td><td>시스템 두 번 탭 시간</td><td>시스템 더블 클릭 간격</td><td>350ms 고정</td></tr>
               <tr><td>보조 기술</td><td>UIA (위 표)</td><td><strong>없다</strong></td><td>AX (위 표)</td><td>VoiceOver (위 표)</td></tr>
-              <tr><td>데모</td><td>작업대의 "변경 파일" 표</td><td>모바일 데모에 표가 없다</td><td>—</td><td>—</td></tr>
+              <tr><td>데모</td><td>작업대의 "변경 파일" 테이블</td><td>모바일 데모에 테이블이 없다</td><td>—</td><td>—</td></tr>
             </tbody>
           </table>
         </div>
         <div class="prose">
-          <p>터치에서 갈리는 것 (표 전용 test 없이 코드에서 확인한 동작):</p>
+          <p>터치에서 갈리는 것 (테이블 전용 test 없이 코드에서 확인한 동작):</p>
           <ul>
-            <li><strong>경계 손잡이는 터치에서도 누르는 즉시 끌기다.</strong> 손잡이는 시작 거리가 0인 끌기 대상이라 스크롤 후보가 되지 않는다. 손잡이 폭이 8 논리 픽셀이라, 머리글 위의 가로 쓸기가 경계 근처에서 시작하면 폭 끌기가 된다.</li>
-            <li><strong>머리글 칸 끌기(순서 바꾸기)</strong>는 일반 끌어 놓기다. 400ms(<code>pan_start_time</code>) 안에 12 논리 픽셀을 넘기면 스크롤이고, 그 뒤의 이동이 끌기다 — 머리글 위의 빠른 쓸기는 가로 스크롤, 눌렀다 천천히 끌면 순서 바꾸기다.</li>
-            <li>행 높이는 플랫폼마다 같다 (기본 24). 터치에 큰 행이 필요하면 앱이 <code>rows.row_height</code>를 정한다. 터치 몸짓의 공통 규칙은 <a class="xref" href="input.html#s8">입력과 초점: 터치</a>에 있다.</li>
+            <li><strong>경계 핸들은 터치에서도 누르는 즉시 드래그다.</strong> 핸들은 시작 거리가 0인 드래그 대상이라 스크롤 후보가 되지 않는다. 핸들 폭이 8 논리 픽셀이라, 머리글 위의 가로 쓸기가 경계 근처에서 시작하면 폭 드래그가 된다.</li>
+            <li><strong>머리글 칸 드래그(순서 바꾸기)</strong>는 일반 드래그 앤 드롭이다. 400ms(<code>pan_start_time</code>) 안에 12 논리 픽셀을 넘기면 스크롤이고, 그 뒤의 이동이 드래그다 — 머리글 위의 빠른 쓸기는 가로 스크롤, 눌렀다 천천히 드래그하면 순서 바꾸기다.</li>
+            <li>행 높이는 플랫폼마다 같다 (기본 24). 터치에 큰 행이 필요하면 앱이 <code>rows.row_height</code>를 정한다. 터치 제스처의 공통 규칙은 <a class="xref" href="input.html#s8">입력과 포커스: 터치</a>에 있다.</li>
           </ul>
         </div>
       </section>
@@ -2106,26 +2106,26 @@ TEST_CASE("An editor takes focus, commits on Enter, cancels on Escape and hands 
           <p class="lede">오류 없이 조용히 틀리는 자리다. 설계 문서와 코드가 다른 곳은 코드를 따랐다.</p>
         </header>
         <ol class="recap">
-          <li><strong>본문이 Tab 자리가 아니면 키보드가 통째로 죽는다.</strong> <code>rows.move</code>·<code>rows.move_with</code>·<code>rows.activate</code>가 모두 없으면 표는 Tab 자리가 아니고, 머리글을 눌러도 초점이 서지 않는다. ←→·F2·Space 체크·셀 탐색이 모두 닿지 않는다. 휠과 포인터는 된다.</li>
-          <li><strong>정책을 둔 앱은 휠과 초점 들이기를 직접 잇는다.</strong> 정책이 있으면 휠은 <code>on_wheel</code>로만 가고, 키보드로 옮긴 초점은 <code>on_focus_moved</code>로만 간다. 둘의 기본 구현은 빈 목록이다. 몸통은 <code>return luil::route_wheel(tree, event, scroll_delta);</code>와 <code>return luil::route_reveal(tree, focused);</code>다.</li>
-          <li><strong>정책이 없으면 휠은 되지만 초점 들이기는 없다.</strong> controller가 휠은 직접 <code>route_wheel</code>로 보내지만, 칸 안 컨트롤로 간 초점을 흐르는 창에 들이는 일은 정책이 있어야만 일어난다. 헤더 주석("정책이 없으면 휠 라우팅이 꺼진다")은 휠에 대해서는 코드와 다르다.</li>
-          <li><strong>가로 막대 끌기는 앱 값을 끝 너머로 쌓는다.</strong> 막대의 끌기·트랙 누름 변화량은 범위를 보지 않는다. 휠·←→·들이기는 깎인 변화량을 낸다. 앱이 0 아래만 다듬으면 되돌아오는 휠이 한동안 아무 일도 하지 않는 것처럼 보인다. 배치 뒤 <code>scroll_x()</code>를 되돌려 쓴다.</li>
+          <li><strong>본문이 Tab 자리가 아니면 키보드가 통째로 죽는다.</strong> <code>rows.move</code>·<code>rows.move_with</code>·<code>rows.activate</code>가 모두 없으면 테이블은 Tab 자리가 아니고, 머리글을 눌러도 포커스가 서지 않는다. ←→·F2·Space 체크·셀 탐색이 모두 닿지 않는다. 휠과 포인터는 된다.</li>
+          <li><strong>정책을 둔 앱은 휠과 포커스 들이기를 직접 잇는다.</strong> 정책이 있으면 휠은 <code>on_wheel</code>로만 가고, 키보드로 옮긴 포커스는 <code>on_focus_moved</code>로만 간다. 둘의 기본 구현은 빈 목록이다. 몸통은 <code>return luil::route_wheel(tree, event, scroll_delta);</code>와 <code>return luil::route_reveal(tree, focused);</code>다.</li>
+          <li><strong>정책이 없으면 휠은 되지만 포커스 들이기는 없다.</strong> controller가 휠은 직접 <code>route_wheel</code>로 보내지만, 칸 안 컨트롤로 간 포커스를 흐르는 창에 들이는 일은 정책이 있어야만 일어난다. 헤더 주석("정책이 없으면 휠 라우팅이 꺼진다")은 휠에 대해서는 코드와 다르다.</li>
+          <li><strong>가로 스크롤바 드래그는 앱 값을 끝 너머로 쌓는다.</strong> 스크롤바의 드래그·트랙 누름 변화량은 범위를 보지 않는다. 휠·←→·들이기는 깎인 변화량을 낸다. 앱이 0 아래만 다듬으면 되돌아오는 휠이 한동안 아무 일도 하지 않는 것처럼 보인다. 레이아웃 뒤 <code>scroll_x()</code>를 되돌려 쓴다.</li>
           <li><strong>←→ 한 걸음은 48이 아닐 수 있다.</strong> 코드는 ±48을 범위 안으로 깎은 값을 낸다. 끝 근처에서는 더 작고, 끝이면 메시지가 없다. 설계 문서의 "<code>scroll_horizontal(±48)</code>"과 다르다.</li>
-          <li><strong>세로 휠이 표를 가로로 흘리는 자리가 있다.</strong> 세로 휠은 축을 묻지 않고 좌표를 덮는 가장 안쪽 흘리는 창에 간다. 머리글 위, 또는 행이 적어 본문이 흘릴 것이 없는 표 위의 세로 휠은 표의 가로 흐름이 받는다 (코드에서 확인한 동작).</li>
-          <li><strong>정렬은 표가 하지 않는다.</strong> <code>table_column::sort</code>는 화살표만 그린다. 앱이 행 순서를 바꾸고 frame마다 <code>sort</code>를 칠한다.</li>
-          <li><strong>열 폭 변화량은 게시된 옛 폭 기준이다.</strong> 끄는 동안의 최소 폭 다듬기가 마지막 게시 폭을 기준으로 해서, 포인터가 최소 폭 아래로 갔다 돌아오면 경계가 늦게 따라온다. 앱이 자기 지금 폭으로 <code>table_resize_delta</code>를 한 번 더 부른다.</li>
-          <li><strong>표가 <code>rows</code>의 여섯 칸을 덮는다.</strong> <code>owner</code>·<code>build_row</code>·<code>role</code>·<code>row_role</code>(헤더 주석)에 더해 코드는 <code>tree_gutter</code>·<code>tree_keys</code>도 덮는다. 생성 뒤의 <code>config().rows</code>는 비어 있다 — 행은 <code>body().model()</code>로 읽는다.</li>
-          <li><strong>자리표 중복.</strong> <code>build_cell</code>·<code>build_editor</code>의 element 자리표는 표 안에서 유일해야 한다. 같은 표면의 다른 <code>scroll_area_element</code>가 표와 같은 owner를 쓰면 본문의 세로 막대와 겹친다. 겹치면 <code>duplicate_ids()</code>에 나타나고 hover·초점이 첫 id로 간다.</li>
-          <li><strong>고정 열 수는 표가 맞춰 주지 않는다.</strong> 앞 열을 숨기거나 옮기면 앱이 <code>frozen_columns</code>를 함께 맞춘다. 창이 좁으면 고정이 그 배치에서만 풀리고, 섰는지는 <code>arrange</code> 뒤의 <code>frozen_columns()</code>만 안다.</li>
-          <li><strong>Tab으로 간 초점의 들이기에는 한계가 있다.</strong> <code>scroll_delta_to_reveal</code>은 왼쪽 끝이 고정 경계 이상인 대상에만 답한다. 왼쪽 밖이나 고정 구역 아래에 일부 숨은 칸은 이 길로 들이지 못한다. 셀 커서와 F2는 들인다.</li>
+          <li><strong>세로 휠이 테이블을 가로로 흘리는 자리가 있다.</strong> 세로 휠은 축을 묻지 않고 좌표를 덮는 가장 안쪽 흘리는 창에 간다. 머리글 위, 또는 행이 적어 본문이 흘릴 것이 없는 테이블 위의 세로 휠은 테이블의 가로 흐름이 받는다 (코드에서 확인한 동작).</li>
+          <li><strong>정렬은 테이블이 하지 않는다.</strong> <code>table_column::sort</code>는 화살표만 그린다. 앱이 행 순서를 바꾸고 frame마다 <code>sort</code>를 칠한다.</li>
+          <li><strong>열 폭 변화량은 게시된 옛 폭 기준이다.</strong> 드래그하는 동안의 최소 폭 다듬기가 마지막 게시 폭을 기준으로 해서, 포인터가 최소 폭 아래로 갔다 돌아오면 경계가 늦게 따라온다. 앱이 자기 지금 폭으로 <code>table_resize_delta</code>를 한 번 더 부른다.</li>
+          <li><strong>테이블이 <code>rows</code>의 여섯 칸을 덮는다.</strong> <code>owner</code>·<code>build_row</code>·<code>role</code>·<code>row_role</code>(헤더 주석)에 더해 코드는 <code>tree_gutter</code>·<code>tree_keys</code>도 덮는다. 생성 뒤의 <code>config().rows</code>는 비어 있다 — 행은 <code>body().model()</code>로 읽는다.</li>
+          <li><strong>자리표 중복.</strong> <code>build_cell</code>·<code>build_editor</code>의 element 자리표는 테이블 안에서 유일해야 한다. 같은 표면의 다른 <code>scroll_area_element</code>가 테이블과 같은 owner를 쓰면 본문의 세로 스크롤바와 겹친다. 겹치면 <code>duplicate_ids()</code>에 나타나고 hover·포커스가 첫 id로 간다.</li>
+          <li><strong>고정 열 수는 테이블이 맞춰 주지 않는다.</strong> 앞 열을 숨기거나 옮기면 앱이 <code>frozen_columns</code>를 함께 맞춘다. 창이 좁으면 고정이 그 레이아웃에서만 풀리고, 섰는지는 <code>arrange</code> 뒤의 <code>frozen_columns()</code>만 안다.</li>
+          <li><strong>Tab으로 간 포커스의 들이기에는 한계가 있다.</strong> <code>scroll_delta_to_reveal</code>은 왼쪽 끝이 고정 경계 이상인 대상에만 답한다. 왼쪽 밖이나 고정 구역 아래에 일부 숨은 칸은 이 길로 들이지 못한다. 셀 커서와 F2는 들인다.</li>
           <li><strong>편집하는 행은 커서 행이어야 하고, 편집기 kind는 텍스트 대상이어야 한다.</strong> 커서가 아닌 행의 편집기는 흘리면 tree에서 사라질 수 있다. 정책의 <code>text_target_of</code>가 편집기 kind를 모르면 caret·IME·편집 메시지가 이어지지 않는다.</li>
-          <li><strong>F2는 편집할 수 있는 열에서만 표의 것이다.</strong> 아니면 앱으로 흐른다. 편집 중의 F2도 표까지 올라와 <code>begin_edit</code>를 다시 낼 수 있다 (코드에서 확인한 동작). 편집 중에 다른 행을 누르면 그 행의 고르기 메시지만 온다.</li>
+          <li><strong>F2는 편집할 수 있는 열에서만 테이블의 것이다.</strong> 아니면 앱으로 흐른다. 편집 중의 F2도 테이블까지 올라와 <code>begin_edit</code>를 다시 낼 수 있다 (코드에서 확인한 동작). 편집 중에 다른 행을 누르면 그 행의 선택 메시지만 온다.</li>
           <li><strong>Space가 체크가 되는 것은 <code>rows.activate</code>가 빌 때뿐이다.</strong> 비활성 행은 체크박스가 눌리지 않고 Space도 삼키기만 한다.</li>
           <li><strong><code>elide</code>는 <code>cell_text</code>에만 쓰인다.</strong> 머리글은 늘 뒤 줄임, 앱의 칸은 자기 규칙이다. 주석은 <code>end</code>·<code>middle</code>만 말하지만 <code>text_elide::start</code>도 그린다. 끝 맞춤 숫자가 넘치면 왼쪽부터 그린다.</li>
-          <li><strong><code>scroll_horizontal</code>이 없으면 넘친 열은 그냥 잘린다.</strong> 가로 막대도 ←→도 없다. <code>horizontal_bar = never</code>는 막대만 없애고 흐름은 남긴다. <code>cell_text</code>가 없으면 첫 열에만 행 이름이 보인다.</li>
-          <li><strong>factory는 어느 thread에서 불려도 되는 메시지 짓기여야 한다.</strong> 포인터·키의 factory는 input thread, 보조 기술 명령의 factory는 UI thread에서 불린다. 칸 콜백은 배치 때 불리므로 앱 데이터를 값으로 담는다.</li>
-          <li><strong>키보드로 정렬·폭·순서·머리글 메뉴를 다룰 길이 없다.</strong> 머리글 칸과 손잡이는 Tab 자리가 아니고 Shift+F10도 닿지 않는다. 같은 기능을 앱 메뉴에도 둔다.</li>
-          <li><strong>이름 없는 표는 막대도 이름 없이 읽힌다.</strong> 표에 <code>set_access_name</code>을 단다. Android에서는 표가 보조 기술에 아예 보이지 않는다 (접근성 다리가 없다).</li>
+          <li><strong><code>scroll_horizontal</code>이 없으면 넘친 열은 그냥 잘린다.</strong> 가로 스크롤바도 ←→도 없다. <code>horizontal_bar = never</code>는 스크롤바만 없애고 흐름은 남긴다. <code>cell_text</code>가 없으면 첫 열에만 행 이름이 보인다.</li>
+          <li><strong>factory는 어느 thread에서 불려도 되는 메시지 짓기여야 한다.</strong> 포인터·키의 factory는 input thread, 보조 기술 명령의 factory는 UI thread에서 불린다. 칸 콜백은 레이아웃 때 불리므로 앱 데이터를 값으로 담는다.</li>
+          <li><strong>키보드로 정렬·폭·순서·머리글 메뉴를 다룰 길이 없다.</strong> 머리글 칸과 핸들은 Tab 자리가 아니고 Shift+F10도 닿지 않는다. 같은 기능을 앱 메뉴에도 둔다.</li>
+          <li><strong>이름 없는 테이블은 스크롤바도 이름 없이 읽힌다.</strong> 테이블에 <code>set_access_name</code>을 단다. Android에서는 테이블이 보조 기술에 아예 보이지 않는다 (접근성 다리가 없다).</li>
           <li><strong>열은 가상화되지 않는다.</strong> 행마다 모든 열의 칸을 짓는다. <code>rows.items</code>는 frame마다 깊은 복사이니 큰 모델은 <code>shared_items</code>로 넘긴다.</li>
           <li><strong>앱 키에 U+001F를 넣지 않는다.</strong> 부품 자리표가 <code>owner + U+001F + 키</code>라 다른 부품과 겹칠 수 있다.</li>
         </ol>
@@ -2136,24 +2136,24 @@ TEST_CASE("An editor takes focus, commits on Enter, cancels on Escape and hands 
           <h2>자주 묻는 질문</h2>
         </header>
         <div class="faq-list">
-          <details class="faq"><summary>표가 정렬까지 해 주나?</summary><div class="faq-a"><p class="faq-short">아니다. 머리글을 누르면 <code>sort_request(열 키)</code>만 온다.</p><p>앱이 정렬 열·방향을 바꾸고 행 순서를 다시 정한 뒤, 다음 frame에 그 열의 <code>sort</code>를 칠한다. 보기 순서는 <code>sort_filter</code>로 만들면 원본이 그대로다 (<a class="xref" href="#build-sort">정렬</a>).</p></div></details>
-          <details class="faq"><summary>열 폭은 어디에 저장되나?</summary><div class="faq-a"><p class="faq-short">앱의 <code>table_column::width</code>다.</p><p>끄는 동안 <code>resize_column(키, Δ)</code>가 이어서 오고, 놓으면 <code>resize_column_end(키)</code>가 한 번 온다. 앱이 폭에 Δ를 더한다. 실행 취소를 쓰면 한 번의 끌기를 한 걸음으로 합친다 (<a class="xref" href="#build-resize">열 폭</a>).</p></div></details>
-          <details class="faq"><summary>화살표 키가 안 먹는다.</summary><div class="faq-a"><p class="faq-short">본문에 <code>rows.move</code>(또는 <code>move_with</code>·<code>activate</code>)를 줬는지 본다.</p><p>셋 다 없으면 표는 Tab 자리가 아니어서 키보드 초점이 서지 않는다. 머리글을 눌러도 마찬가지다.</p></div></details>
-          <details class="faq"><summary>가로 막대가 안 보인다.</summary><div class="faq-a"><p class="faq-short"><code>scroll_horizontal</code>을 줬는지, 열 폭 합이 가로 창보다 넓은지 본다.</p><p>가로 창은 세로 막대를 뺀 본문 폭이다. <code>automatic</code>은 넘칠 때만 세우고, <code>never</code>는 짓지 않는다. <code>scroll_horizontal</code>이 없으면 막대를 만들지 않는다.</p></div></details>
-          <details class="faq"><summary>열을 숨겼다 다시 보이려면?</summary><div class="faq-a"><p class="faq-short">표에는 숨김 표시가 없다. 숨긴 열을 <code>columns</code>에서 뺀다.</p><p>머리글 우클릭의 <code>column_menu</code>로 메뉴를 열고, 앱이 숨긴 키 집합을 든다. 고정된 앞 열을 숨기면 <code>frozen_columns</code>도 줄인다 (<a class="xref" href="#build-menu">열 메뉴</a>).</p></div></details>
-          <details class="faq"><summary>숫자 열을 오른쪽에 붙이고, 긴 경로는 가운데를 줄이려면?</summary><div class="faq-a"><p class="faq-short"><code>align = column_align::end</code>, <code>elide = text_elide::middle</code>이다.</p><p>머리글 글도 같은 쪽에 붙는다. 끝 맞춤 글이 넘치면 왼쪽부터 그린다. 파일 이름처럼 끝을 남기려면 <code>text_elide::start</code>도 된다 (<a class="xref" href="#build-align">맞춤과 말줄임</a>).</p></div></details>
-          <details class="faq"><summary>칸에 배지·아이콘·단추를 넣으려면?</summary><div class="faq-a"><p class="faq-short"><code>build_cell</code>이 그 열의 칸 element를 돌려준다.</p><p>자리표는 행 키와 열 키를 함께 담아 표 안에서 유일하게 한다. 다른 열에는 nullptr을 돌려주면 <code>cell_text</code>의 글이 그대로 선다 (<a class="xref" href="#build-cell">앱이 짓는 칸</a>).</p></div></details>
-          <details class="faq"><summary>첫 열을 가로 스크롤에서 고정하려면?</summary><div class="faq-a"><p class="faq-short"><code>frozen_columns = 1</code>이다.</p><p>창이 좁아 흐르는 창이 48 논리 픽셀보다 좁아지면 그 배치에서만 풀린다. 앱 값은 그대로이고 창이 넓어지면 돌아온다 (<a class="xref" href="#build-frozen">앞 열 고정</a>).</p></div></details>
-          <details class="faq"><summary>칸을 편집하게 하려면?</summary><div class="faq-a"><p class="faq-short">열에 <code>editable = true</code>, 표에 <code>begin_edit</code>·<code>commit_edit</code>·<code>cancel_edit</code>·<code>build_editor</code>, 앱 상태 <code>editing</code>이다.</p><p>F2로 시작하고 Enter로 확정, Esc로 취소한다. 초점은 표가 편집기로 옮기고 끝나면 본문으로 돌려준다. 편집기 kind는 정책의 <code>text_target_of</code>에 등록한다 (<a class="xref" href="#build-edit">셀 편집</a>).</p></div></details>
+          <details class="faq"><summary>테이블이 정렬까지 해 주나?</summary><div class="faq-a"><p class="faq-short">아니다. 머리글을 누르면 <code>sort_request(열 키)</code>만 온다.</p><p>앱이 정렬 열·방향을 바꾸고 행 순서를 다시 정한 뒤, 다음 frame에 그 열의 <code>sort</code>를 칠한다. 보기 순서는 <code>sort_filter</code>로 만들면 원본이 그대로다 (<a class="xref" href="#build-sort">정렬</a>).</p></div></details>
+          <details class="faq"><summary>열 폭은 어디에 저장되나?</summary><div class="faq-a"><p class="faq-short">앱의 <code>table_column::width</code>다.</p><p>드래그하는 동안 <code>resize_column(키, Δ)</code>가 이어서 오고, 놓으면 <code>resize_column_end(키)</code>가 한 번 온다. 앱이 폭에 Δ를 더한다. 실행 취소를 쓰면 한 번의 드래그를 한 걸음으로 합친다 (<a class="xref" href="#build-resize">열 폭</a>).</p></div></details>
+          <details class="faq"><summary>화살표 키가 안 먹는다.</summary><div class="faq-a"><p class="faq-short">본문에 <code>rows.move</code>(또는 <code>move_with</code>·<code>activate</code>)를 줬는지 본다.</p><p>셋 다 없으면 테이블은 Tab 자리가 아니어서 키보드 포커스가 서지 않는다. 머리글을 눌러도 마찬가지다.</p></div></details>
+          <details class="faq"><summary>가로 스크롤바가 안 보인다.</summary><div class="faq-a"><p class="faq-short"><code>scroll_horizontal</code>을 줬는지, 열 폭 합이 가로 창보다 넓은지 본다.</p><p>가로 창은 세로 스크롤바를 뺀 본문 폭이다. <code>automatic</code>은 넘칠 때만 세우고, <code>never</code>는 짓지 않는다. <code>scroll_horizontal</code>이 없으면 스크롤바를 만들지 않는다.</p></div></details>
+          <details class="faq"><summary>열을 숨겼다 다시 보이려면?</summary><div class="faq-a"><p class="faq-short">테이블에는 숨김 표시가 없다. 숨긴 열을 <code>columns</code>에서 뺀다.</p><p>머리글 우클릭의 <code>column_menu</code>로 메뉴를 열고, 앱이 숨긴 키 집합을 든다. 고정된 앞 열을 숨기면 <code>frozen_columns</code>도 줄인다 (<a class="xref" href="#build-menu">열 메뉴</a>).</p></div></details>
+          <details class="faq"><summary>숫자 열을 오른쪽에 붙이고, 긴 경로는 가운데를 줄이려면?</summary><div class="faq-a"><p class="faq-short"><code>align = column_align::end</code>, <code>elide = text_elide::middle</code>이다.</p><p>머리글 텍스트도 같은 쪽에 붙는다. 끝 맞춤 텍스트가 넘치면 왼쪽부터 그린다. 파일 이름처럼 끝을 남기려면 <code>text_elide::start</code>도 된다 (<a class="xref" href="#build-align">맞춤과 말줄임</a>).</p></div></details>
+          <details class="faq"><summary>칸에 배지·아이콘·버튼을 넣으려면?</summary><div class="faq-a"><p class="faq-short"><code>build_cell</code>이 그 열의 칸 element를 돌려준다.</p><p>자리표는 행 키와 열 키를 함께 담아 테이블 안에서 유일하게 한다. 다른 열에는 nullptr을 돌려주면 <code>cell_text</code>의 텍스트가 그대로 선다 (<a class="xref" href="#build-cell">앱이 짓는 칸</a>).</p></div></details>
+          <details class="faq"><summary>첫 열을 가로 스크롤에서 고정하려면?</summary><div class="faq-a"><p class="faq-short"><code>frozen_columns = 1</code>이다.</p><p>창이 좁아 흐르는 창이 48 논리 픽셀보다 좁아지면 그 레이아웃에서만 풀린다. 앱 값은 그대로이고 창이 넓어지면 돌아온다 (<a class="xref" href="#build-frozen">앞 열 고정</a>).</p></div></details>
+          <details class="faq"><summary>칸을 편집하게 하려면?</summary><div class="faq-a"><p class="faq-short">열에 <code>editable = true</code>, 테이블에 <code>begin_edit</code>·<code>commit_edit</code>·<code>cancel_edit</code>·<code>build_editor</code>, 앱 상태 <code>editing</code>이다.</p><p>F2로 시작하고 Enter로 확정, Esc로 취소한다. 포커스는 테이블이 편집기로 옮기고 끝나면 본문으로 돌려준다. 편집기 kind는 정책의 <code>text_target_of</code>에 등록한다 (<a class="xref" href="#build-edit">셀 편집</a>).</p></div></details>
           <details class="faq"><summary>두 번 클릭으로 편집을 시작하려면?</summary><div class="faq-a"><p class="faq-short"><code>rows.double_click</code>에서 앱이 같은 편집 시작을 한다.</p><p>두 번 누름은 행 키만 준다. 열은 앱의 셀 커서(<code>cell_column</code>)로 정한다.</p></div></details>
           <details class="faq"><summary>←→로 칸 사이를 옮기려면?</summary><div class="faq-a"><p class="faq-short"><code>move_column</code>과 앱 상태 <code>cell_column</code>이다.</p><p><code>move_column</code>이 있으면 ←→가 가로 스크롤 대신 열 이동이 되고, 옮긴 칸이 창 밖이면 <code>scroll_horizontal</code>로 함께 들인다. ↑↓·Page·Home·End는 행의 키 그대로다.</p></div></details>
-          <details class="faq"><summary>폴더 트리 같은 표는?</summary><div class="faq-a"><p class="faq-short"><code>tree_column</code> + <code>rows.set_expanded</code> + 앱이 평탄화한 <code>depth</code>·<code>expansion</code>이다.</p><p>평탄화는 <code>flatten_tree</code>가 돕는다. ←→는 본문의 계층 키가 먼저다 (<a class="xref" href="#build-tree">트리 열</a>, <a class="xref" href="lists.html#build-lazy">목록: 지연 로딩</a>).</p></div></details>
+          <details class="faq"><summary>폴더 트리 같은 테이블은?</summary><div class="faq-a"><p class="faq-short"><code>tree_column</code> + <code>rows.set_expanded</code> + 앱이 평탄화한 <code>depth</code>·<code>expansion</code>이다.</p><p>평탄화는 <code>flatten_tree</code>가 돕는다. ←→는 본문의 계층 키가 먼저다 (<a class="xref" href="#build-tree">트리 열</a>, <a class="xref" href="lists.html#build-lazy">리스트: 지연 로딩</a>).</p></div></details>
           <details class="faq"><summary>체크박스 열과 폴더의 "일부 선택"은?</summary><div class="faq-a"><p class="faq-short"><code>check_column</code>·<code>check_state_of</code>·<code>toggle_check</code>이고, 가지는 <code>aggregate_check</code>로 <code>check_state::mixed</code>다.</p><p>다음 상태와 자식으로의 전파는 앱이 정한다. Space는 <code>rows.activate</code>가 없을 때만 체크다 (<a class="xref" href="#build-check">체크 열</a>).</p></div></details>
-          <details class="faq"><summary>여러 행을 Ctrl·Shift로 고르려면?</summary><div class="faq-a"><p class="faq-short">가상 목록과 같다. <code>rows.multiple_selection</code> + <code>pick</code> + <code>move_with</code>, 계산은 <code>selection_pick</code>·<code>selection_move</code>다.</p><p>표가 더하는 규칙은 없다 (<a class="xref" href="lists.html#build-select">목록: 선택</a>).</p></div></details>
-          <details class="faq"><summary>머리글을 누른 뒤에도 ↓가 먹나?</summary><div class="faq-a"><p class="faq-short">먹는다. 머리글·손잡이·체크박스·가로 막대를 눌러도 초점은 본문에 선다.</p><p>포인터로 잡은 초점이라 커서 테는 그리지 않는다. 키를 누르면 키보드 초점이 되어 테가 선다.</p></div></details>
-          <details class="faq"><summary>10만 행도 되나?</summary><div class="faq-a"><p class="faq-short">행은 가상화된다. 모델은 <code>shared_items</code>로 공유한다.</p><p>창에 걸치는 행과 위아래 여분, 커서 행만 짓는다. 열은 가상화되지 않으니 열이 아주 많은 표는 행마다 모든 칸을 짓는다 (<a class="xref" href="lists.html#build-large">목록: 아주 큰 목록</a>).</p></div></details>
-          <details class="faq"><summary>스크린 리더는 표를 어떻게 읽나?</summary><div class="faq-a"><p class="faq-short">본문은 DataGrid, 행은 DataItem, 머리글은 Header·HeaderItem이다 (Windows).</p><p>칸 단위 Grid·Table 패턴은 없다. 머리글 칸의 Invoke가 정렬 요청이다. Android에는 접근성 다리가 없다.</p></div></details>
-          <details class="faq"><summary>가로 스크롤 값이 범위를 넘으면?</summary><div class="faq-a"><p class="faq-short">그림은 <code>arrange</code>가 다듬지만 앱 값은 그대로다.</p><p>막대 끌기는 깎지 않은 변화량을 내므로 끝 너머로 쌓일 수 있다. 배치 뒤 <code>scroll_x()</code>를 상태에 되돌린다 (<a class="xref" href="#build-hscroll">가로 스크롤</a>).</p></div></details>
+          <details class="faq"><summary>여러 행을 Ctrl·Shift로 고르려면?</summary><div class="faq-a"><p class="faq-short">가상 리스트와 같다. <code>rows.multiple_selection</code> + <code>pick</code> + <code>move_with</code>, 계산은 <code>selection_pick</code>·<code>selection_move</code>다.</p><p>테이블이 더하는 규칙은 없다 (<a class="xref" href="lists.html#build-select">리스트: 선택</a>).</p></div></details>
+          <details class="faq"><summary>머리글을 누른 뒤에도 ↓가 먹나?</summary><div class="faq-a"><p class="faq-short">먹는다. 머리글·핸들·체크박스·가로 스크롤바를 눌러도 포커스는 본문에 선다.</p><p>포인터로 잡은 포커스라 커서 테는 그리지 않는다. 키를 누르면 키보드 포커스가 되어 테가 선다.</p></div></details>
+          <details class="faq"><summary>10만 행도 되나?</summary><div class="faq-a"><p class="faq-short">행은 가상화된다. 모델은 <code>shared_items</code>로 공유한다.</p><p>창에 걸치는 행과 위아래 여분, 커서 행만 짓는다. 열은 가상화되지 않으니 열이 아주 많은 테이블은 행마다 모든 칸을 짓는다 (<a class="xref" href="lists.html#build-large">리스트: 아주 큰 리스트</a>).</p></div></details>
+          <details class="faq"><summary>스크린 리더는 테이블을 어떻게 읽나?</summary><div class="faq-a"><p class="faq-short">본문은 DataGrid, 행은 DataItem, 머리글은 Header·HeaderItem이다 (Windows).</p><p>칸 단위 Grid·Table 패턴은 없다. 머리글 칸의 Invoke가 정렬 요청이다. Android에는 접근성 다리가 없다.</p></div></details>
+          <details class="faq"><summary>가로 스크롤 값이 범위를 넘으면?</summary><div class="faq-a"><p class="faq-short">그림은 <code>arrange</code>가 다듬지만 앱 값은 그대로다.</p><p>스크롤바 드래그는 깎지 않은 변화량을 내므로 끝 너머로 쌓일 수 있다. 레이아웃 뒤 <code>scroll_x()</code>를 상태에 되돌린다 (<a class="xref" href="#build-hscroll">가로 스크롤</a>).</p></div></details>
         </div>
       </section>
 

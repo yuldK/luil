@@ -1,17 +1,17 @@
-/* luil 설명서 — 탭 막대 실습
+/* luil 설명서 — 탭 바 실습
  *
- * tab_bar_element의 배치와 놓는 자리, 그리고 데모 앱의 처리를 JS로 옮겼다. 이름 옆 주석은 C++ 원본이다.
+ * tab_bar_element의 레이아웃과 드롭 자리, 그리고 데모 앱의 처리를 JS로 옮겼다. 이름 옆 주석은 C++ 원본이다.
  *  - 대조한 것 (원본 줄을 그대로 오려 컴파일한 대조기와 무작위 입력으로 견줬다):
  *      fitted_tab_width·tab_step_offset (src/ui/tab_bar_element.cpp:909-946), clamp_scroll (layout_metrics.h:118-124),
- *      tab_bar_element::arrange (tab_bar_element.cpp:1122-1191)와 띠·레인의 배치 (strip_element.cpp:45-57·77-92,
+ *      tab_bar_element::arrange (tab_bar_element.cpp:1122-1191)와 띠·레인의 레이아웃 (strip_element.cpp:45-57·77-92,
  *      tab_bar_element.cpp:799-814), step_delta (1117), side_at·changes_order (75-79·95-104),
  *      데스크톱 데모의 이동·닫기·드러내기 (examples/demo/tabs_page.cpp:174-195·409-424·498-512),
  *      모바일 데모의 순서 바꾸기 (examples/mobile_demo/tabs_page.cpp:67-88).
  *    줄 번호는 기준 커밋 103a58d의 것이다. 모바일 데모의 처리는 2026-11-28에 "대상의 앞"에서 "대상의 자리"로 고쳐졌다.
- *  - 놓는 자리의 조합(탭이 먼저 답하고, 거절되면 막대의 끝 틈 — tab_bar_element.cpp:356-363·1068-1072·1085-1094)은
+ *  - 드롭 자리의 조합(탭이 먼저 답하고, 거절되면 탭 바의 끝 틈 — tab_bar_element.cpp:356-363·1068-1072·1085-1094)은
  *    원본을 읽고 옮겼고, 대조기에도 같은 조합을 손으로 써서 견줬다.
- *  - 읽고만 옮긴 것: 메뉴 명령(다음 탭·왼쪽/오른쪽으로 이동, examples/demo/tabs_page.cpp:528-557), 끌기 문턱 6,
- *    끄는 동안 Esc 취소, 가운데 버튼 닫기.
+ *  - 읽고만 옮긴 것: 메뉴 명령(다음 탭·왼쪽/오른쪽으로 이동, examples/demo/tabs_page.cpp:528-557), 드래그 문턱 6,
+ *    드래그하는 동안 Esc 취소, 가운데 버튼 닫기.
  * C++의 float 계산은 Math.fround로 한 연산씩 맞춘다. 배율은 1이다 (논리 픽셀 = CSS 픽셀).
  */
 (function () {
@@ -63,7 +63,7 @@
 
   // tab_bar_element::arrange + strip_element::arrange + 레인의 arrange
   //   c: { count, tabWidth, minTabWidth, total, scale, trailing, trailingWidth, overflow, steps, scrollOffset, x0 }
-  //   steps는 "앞·뒤 단추가 지어졌다"(overflow_mode가 step이고 scroll factory가 있다)는 뜻이다.
+  //   steps는 "앞·뒤 버튼이 지어졌다"(overflow_mode가 step이고 scroll factory가 있다)는 뜻이다.
   function arrange(c) {
     const scale = c.scale > 0 ? c.scale : 1; // positive_scale
     const x0 = c.x0 || 0;
@@ -137,7 +137,7 @@
     return slot !== from && slot !== from + 1;
   }
 
-  // 놓는 자리: 띠 안의 탭이 먼저 답하고(accepts_at), 거절되면 막대의 끝 틈이다 (move가 있을 때만).
+  // 드롭 자리: 띠 안의 탭이 먼저 답하고(accepts_at), 거절되면 탭 바의 끝 틈이다 (move가 있을 때만).
   //   답: null(받는 곳 없음) | { kind: "tab"|"end", index, side }
   function dropAt(layout, order, moved, moving, x, y, height) {
     const s = layout.strip;
@@ -272,7 +272,7 @@
       return arrange({ count: s.keys.length, tabWidth: s.tabWidth, minTabWidth: s.minTabWidth, total: s.barWidth, scale: 1, trailing: s.trailing, trailingWidth: TRAILING_WIDTH, overflow: s.overflow, steps: s.mode === "step", scrollOffset: s.scroll, x0: 0 });
     }
 
-    // 앱이 다음 frame에 쓸 값을 되읽는다 (scroll_offset() — 배치가 다듬은 값)
+    // 앱이 다음 frame에 쓸 값을 되읽는다 (scroll_offset() — 레이아웃이 다듬은 값)
     function settle() {
       layout = computeLayout();
       s.scroll = layout.offset;
@@ -302,7 +302,7 @@
         strip.append(tab);
       });
       bar.append(strip);
-      // 받는 틈의 세로 막대 (move): 탭의 왼쪽·오른쪽 끝, 끝 틈은 띠 안으로 자른다
+      // 받는 틈의 세로 바 (move): 탭의 왼쪽·오른쪽 끝, 끝 틈은 띠 안으로 자른다
       if (drag && drag.live && drag.hit && drag.moving) {
         const h = drag.hit;
         const box = L.tabs[h.index];
@@ -366,7 +366,7 @@
       items.forEach((it) => {
         box.append(el("button", { type: "button", role: "menuitem", disabled: !!it.disabled, text: it.label, onclick: () => { menu = null; it.run(); } }));
       });
-      // 처음 열 때만 첫 항목에 초점을 준다 (다시 그릴 때마다 초점을 빼앗지 않는다).
+      // 처음 열 때만 첫 항목에 포커스를 준다 (다시 그릴 때마다 포커스를 빼앗지 않는다).
       if (!menu.focused) {
         menu.focused = true;
         queueMicrotask(() => { const first = box.querySelector("button:not([disabled])"); if (first) first.focus(); });
@@ -448,7 +448,7 @@
       drag.hit = hit;
       status.textContent = hit
         ? `${name(drag.key)} → ${hit.kind === "end" ? "마지막 탭 뒤의 빈 곳" : name(s.keys[hit.index])}` + (drag.moving ? (hit.side === "before" ? "의 앞" : "의 뒤") : " 자리")
-        : `${name(drag.key)} 끄는 중 — 이 자리는 받지 않는다` + (drag.moving ? " (순서가 그대로이거나 막대 밖)" : " (자기 자신이거나 막대 밖)");
+        : `${name(drag.key)} 드래그하는 중 — 이 자리는 받지 않는다` + (drag.moving ? " (순서가 그대로이거나 탭 바 밖)" : " (자기 자신이거나 탭 바 밖)");
       if (changed || starting) render();
     });
 
@@ -504,7 +504,7 @@
       if (drag && drag.live) {
         drag = null;
         status.textContent = "";
-        log("Esc", "", "끌기를 거뒀다 — 메시지가 없다");
+        log("Esc", "", "드래그를 거뒀다 — 메시지가 없다");
         render();
       } else if (menu) {
         menu = null;
@@ -526,11 +526,11 @@
         const steps = act === "back" ? -1 : 1;
         const delta = stepDelta(layout, steps);
         s.scroll = f(s.scroll + delta);
-        log(act === "back" ? "앞 단추" : "뒤 단추", `scroll(step_delta(${steps})) = scroll(${fmt(delta)})`, `scroll_offset += ${fmt(delta)}`);
+        log(act === "back" ? "앞 버튼" : "뒤 버튼", `scroll(step_delta(${steps})) = scroll(${fmt(delta)})`, `scroll_offset += ${fmt(delta)}`);
         render();
       } else if (act === "overflow") {
         menu = menu && menu.kind === "overflow" ? null : { kind: "overflow", x: b.offsetLeft };
-        log("넘침 메뉴 단추", "overflow (앱의 액션)", menu ? "앱이 탭 목록을 띄운다" : "닫았다");
+        log("넘침 메뉴 버튼", "overflow (앱의 액션)", menu ? "앱이 탭 목록을 띄운다" : "닫았다");
         render();
       } else if (act === "new") {
         const key = "d" + s.nextId;
@@ -540,7 +540,7 @@
         s.selected = key;
         settle();
         reveal();
-        log("꼬리 단추 (새 탭)", 'tab_menu_command_intent { "new" }', `${obj(key)} 끝에 더하고 골랐다`);
+        log("꼬리 버튼 (새 탭)", 'tab_menu_command_intent { "new" }', `${obj(key)} 끝에 더하고 골랐다`);
         render();
       }
     });

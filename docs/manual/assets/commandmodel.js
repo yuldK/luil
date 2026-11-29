@@ -7,7 +7,7 @@
  *   - src/ui/ui_interaction.cpp: search_query, 열린 메뉴의 ↑/↓·Enter·Esc 판정(process_menu_key의 팔레트에 닿는 갈래)
  *   - src/ui/menu_element.cpp: 강조가 없을 때 기본 항목을 강조처럼 그리는 판정(shown_as_default)
  * 맞춘 방법:
- *   - commands.cpp·command_palette.cpp·case_fold.cpp를 컴파일해 링크한 대조기에 무작위 입력 여섯 벌, 약 6만 줄(단축키 글 두 플랫폼,
+ *   - commands.cpp·command_palette.cpp·case_fold.cpp를 컴파일해 링크한 대조기에 무작위 입력 여섯 벌, 약 6만 줄(단축키 텍스트 두 플랫폼,
  *     해석, 맞추기, 겹침, 팔레트 거르기·줄)을 넣어 이 파일의 답과 한 줄씩 견줬다. search_query는 ui_interaction.cpp를
  *     통째로 링크할 수 없어 그 함수 본문(1270-1281행)을 그대로 옮겨 붙여 대조했다.
  *   - 메뉴 키 판정은 controller를 혼자 링크할 수 없어 tests/command_palette_tests.cpp(170-210행)의 장면을 node에서 되풀이했다.
@@ -24,7 +24,7 @@
   if (!root.LuilText || !root.LuilText.foldString) throw new Error("commandmodel.js: textlab.js(LuilText)를 먼저 불러야 한다");
   const fold = root.LuilText.foldString;
 
-  // key_names (commands.cpp 38-92): 영문자·숫자 밖의 이름 키의 글이다
+  // key_names (commands.cpp 38-92): 영문자·숫자 밖의 이름 키의 텍스트다
   const KEY_NAMES = [
     ["enter", "Enter"], ["escape", "Esc"], ["tab", "Tab"], ["space", "Space"], ["backspace", "Backspace"], ["delete_forward", "Delete"],
     ["insert", "Insert"], ["home", "Home"], ["end", "End"], ["page_up", "PageUp"], ["page_down", "PageDown"],
@@ -115,7 +115,7 @@
     return active === "focused" ? find("window") : null;
   }
 
-  // shortcut_label (184-210): macOS(command_key_shortcuts)는 ⌥⇧⌘ 차례로 붙이고 '+'가 없다
+  // shortcut_label (184-210): macOS(command_key_shortcuts)는 ⌥⇧⌘ 순서로 붙이고 '+'가 없다
   function shortcutLabel(c, commandKeys) {
     if (!c || c.key === "none") return "";
     const key = keyText(c.key);
@@ -212,7 +212,7 @@
 
   const RANK = ["label_start", "word_start", "label_contains", "id_contains"]; // match_rank (17-23)
 
-  // separates_words (26-30): 접은 글의 ASCII 바이트만 본다
+  // separates_words (26-30): 접은 텍스트의 ASCII 바이트만 본다
   const separatesWords = (ch) => ch !== undefined && ch.charCodeAt(0) < 0x80 && " -_./([:".includes(ch);
 
   // rank_of (32-49)
@@ -232,7 +232,7 @@
   // trimmed (51-58): 앞뒤의 공백과 탭만 벗긴다
   const trimmed = (s) => s.replace(/^[ \t]+/, "").replace(/[ \t]+$/, "");
 
-  // filter_commands (80-101): 단계로 안정 정렬, 같은 단계는 명령표 차례
+  // filter_commands (80-101): 단계로 안정 정렬, 같은 단계는 명령표 순서
   function filterCommands(commands, query) {
     const needle = fold(trimmed(query));
     const ranked = [];
@@ -248,7 +248,7 @@
     return ranked.map((r) => r[1]);
   }
 
-  // search_query (ui_interaction.cpp 1270-1281): 조합 글이 아무것도 맞히지 못하면 확정 글로 물러선다
+  // search_query (ui_interaction.cpp 1270-1281): 조합 텍스트가 아무것도 맞히지 못하면 확정 텍스트로 물러선다
   //   view: { text, composing, composition_text }
   function searchQuery(view, anyMatch) {
     const displayed = view.composing ? view.composition_text || "" : view.text || "";
@@ -279,8 +279,8 @@
     return "";
   };
 
-  // 열린 메뉴의 키 (ui_interaction.cpp process_menu_key의 팔레트 갈래 — 하위 메뉴·메뉴 막대·접근 키는 팔레트에 없다)
-  //   state: { highlight: key | null }   items: menu_item_config[] (보이는 차례)
+  // 열린 메뉴의 키 (ui_interaction.cpp process_menu_key의 팔레트 갈래 — 하위 메뉴·메뉴 바·접근 키는 팔레트에 없다)
+  //   state: { highlight: key | null }   items: menu_item_config[] (보이는 순서)
   //   돌려주는 값: { consumed: bool, highlight, run: key | null, close: bool }
   //    - consumed=false면 메뉴의 키가 아니어서 검색 칸으로 간다 (Home·End·글자…)
   function menuKey(items, highlight, event) {

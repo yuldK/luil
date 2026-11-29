@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="claude:viewport-fit-sides" content="cover">
-<title>배치 · luil 설명서</title>
-<meta name="description" content="luil 설명서 — 논리 픽셀과 물리 픽셀, 부모가 slot을 주는 arrange 계약, stack의 고정·유연·맞춤 길이와 하한·상한 풀기, 자르는 컨테이너와 흘리는 창, 10만 행 가상 목록.">
+<title>레이아웃 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — 논리 픽셀과 물리 픽셀, 부모가 slot을 주는 arrange 계약, stack의 고정·유연·맞춤 길이와 하한·상한 풀기, 자르는 컨테이너와 흘리는 창, 10만 행 가상 리스트.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
@@ -59,12 +59,12 @@
   <main class="doc-main">
     <header class="doc-head">
       <div class="crumbs" data-auto></div>
-      <h1>배치</h1>
-      <p class="summary">부모가 자리를 정하고, 자식은 그 안에 선다. 측정 단계 없이 한 방향으로 흐르는 배치는 logic thread가 tree를 지을 때 끝난다.</p>
+      <h1>레이아웃</h1>
+      <p class="summary">부모가 자리를 정하고, 자식은 그 안에 선다. 측정 단계 없이 한 방향으로 흐르는 레이아웃은 logic thread가 tree를 지을 때 끝난다.</p>
       <div class="head-cols">
         <dl class="meta">
           <div><dt>관련 소스</dt><dd><code>stack_element.cpp</code>·<code>flexible_lengths.h</code>·<code>virtual_list_element.cpp</code></dd></div>
-          <div><dt>실습</dt><dd>stack 실험장, 10만 행 가상 목록</dd></div>
+          <div><dt>실습</dt><dd>stack 실험장, 10만 행 가상 리스트</dd></div>
           <div><dt>먼저 읽기</dt><dd><a class="xref" href="ui-tree.html">불변 UI tree</a>, CSS flexbox를 알면 도움</dd></div>
         </dl>
         <div class="goals">
@@ -74,7 +74,7 @@
             <li>arrange 계약과, luil이 측정 단계를 두지 않은 이유를 말할 수 있다.</li>
             <li>stack이 고정·유연·맞춤 길이와 하한·상한을 나누는 걸음을 따라갈 수 있다.</li>
             <li>컨테이너를 "자르지 않음"과 "자르고 흘림"으로 나눠 고를 수 있다.</li>
-            <li>가상 목록이 10만 행을 수십 개의 element로 보여 주는 방법을 설명한다.</li>
+            <li>가상 리스트가 10만 행을 수십 개의 element로 보여 주는 방법을 설명한다.</li>
           </ol>
         </div>
       </div>
@@ -84,17 +84,17 @@
 
       <section class="sec" id="s1">
         <header class="sec-head">
-          <h2>배치는 tree를 지을 때 끝난다</h2>
-          <p class="lede">그리기 직전에 계산하지 않는다. 창 크기가 바뀌면 옛 tree를 다시 배치하지 않고 새 크기로 새 tree를 짓는다.</p>
+          <h2>레이아웃은 tree를 지을 때 끝난다</h2>
+          <p class="lede">그리기 직전에 계산하지 않는다. 창 크기가 바뀌면 옛 tree의 레이아웃을 다시 구하지 않고 새 크기로 새 tree를 짓는다.</p>
         </header>
         <ol class="recap">
           <li><span class="thread-chip ui">UI</span> 창 크기나 DPI가 바뀌면 delegate가 <code>make_window_metrics_message(width, height, scale)</code>로 앱 메시지를 만든다. 폭·높이는 물리 픽셀, scale은 물리 ÷ 논리다.</li>
           <li><span class="thread-chip lg">logic</span> <code>handle()</code>이 크기를 상태에 저장하고, 바뀐 것이 있으니 <code>make_frame()</code>이 불린다.</li>
-          <li><span class="thread-chip lg">logic</span> 앱이 <code>make_frame()</code> 안에서 tree를 새로 짓고 <code>arrange()</code>를 부른다. <b>배치는 여기서 끝난다.</b></li>
+          <li><span class="thread-chip lg">logic</span> 앱이 <code>make_frame()</code> 안에서 tree를 새로 짓고 <code>arrange()</code>를 부른다. <b>레이아웃은 여기서 끝난다.</b></li>
           <li><span class="thread-chip lg">logic</span> host가 tree, 표면 tree 목록, frame 순서로 게시한다(<a class="xref" href="threads.html">스레드 모델</a>).</li>
-          <li><span class="thread-chip ui">UI</span>·<span class="thread-chip in">input</span> 배치가 끝난 불변 tree를 그리고, hit test한다.</li>
+          <li><span class="thread-chip ui">UI</span>·<span class="thread-chip in">input</span> 레이아웃이 끝난 불변 tree를 그리고, hit test한다.</li>
         </ol>
-        <div class="callout key"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">결과는 값이다</span>배치의 결과는 element마다 확정된 <code>bounds()</code>다. 게시된 뒤에는 바뀌지 않으므로 그리기와 hit test가 같은 사각형을 본다. 그리기와 입력이 서로 다른 배치를 보는 일이 구조적으로 없다.</div></div>
+        <div class="callout key"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">결과는 값이다</span>레이아웃의 결과는 element마다 확정된 <code>bounds()</code>다. 게시된 뒤에는 바뀌지 않으므로 그리기와 hit test가 같은 사각형을 본다. 그리기와 입력이 서로 다른 레이아웃을 보는 일이 구조적으로 없다.</div></div>
       </section>
 
       <section class="sec" id="s2">
@@ -108,10 +108,10 @@
             <ul>
               <li><b>논리로 남는 것</b> — 모든 config, <code>preferred_size()</code>의 답, scroll offset, scroll 치수</li>
               <li><b>물리인 것</b> — <code>slot</code>, <code>bounds()</code>, <code>viewport()</code>, hit test 좌표</li>
-              <li><b>반올림은 없다</b> — stack의 배치 코드에는 round·floor·ceil이 없어 139.5 같은 소수가 그대로 나온다.</li>
+              <li><b>반올림은 없다</b> — stack의 레이아웃 코드에는 round·floor·ceil이 없어 139.5 같은 소수가 그대로 나온다.</li>
             </ul>
           </div>
-          <div class="lw" data-title="hello의 배치를 손으로" data-surface="stack · padding 24 · spacing 12" id="px-lab">
+          <div class="lw" data-title="hello의 레이아웃을 손으로" data-surface="stack · padding 24 · spacing 12" id="px-lab">
             <div class="lw-body">
               <div class="controls">
                 <span class="field">모니터 배율</span>
@@ -199,8 +199,8 @@
 </script></div>
           <ol class="walk-steps-src">
             <li data-lines="778-782" data-title="slot·scale·scroll_offset">부모가 준 자리(물리), 물리 ÷ 논리 배율, 그리고 가장 가까운 세로 스크롤 창이 흘러간 양(논리)이다. scroll_offset은 sticky 머리행이 창의 윗변을 되짚을 때 쓴다.</li>
-            <li data-lines="783-808" data-title="surface·measurer·metrics·style">그릴 수 있는 표면 전체, 글 폭 측정기, 스타일 치수, 앱 스타일이다. 모두 포인터만 들고 배치가 끝나면 잊는다. 측정기를 넣을 수 있어 test가 고정 폭 가짜를 쓴다.</li>
-            <li data-lines="814-820" data-title="measure — 묻는 문맥">맞춤 항목에게 원하는 크기를 물을 때의 문맥이다. 배치 결과(bounds)를 읽지 않고 config만으로 답하게 한다.</li>
+            <li data-lines="783-808" data-title="surface·measurer·metrics·style">그릴 수 있는 표면 전체, 텍스트 폭 측정기, 스타일 치수, 앱 스타일이다. 모두 포인터만 들고 레이아웃이 끝나면 잊는다. 측정기를 넣을 수 있어 test가 고정 폭 가짜를 쓴다.</li>
+            <li data-lines="814-820" data-title="measure — 묻는 문맥">맞춤 항목에게 원하는 크기를 물을 때의 문맥이다. 레이아웃 결과(bounds)를 읽지 않고 config만으로 답하게 한다.</li>
             <li data-lines="822-830" data-title="for_child — 자리만 바꾸고 나머지는 잇는다">자식 문맥을 손으로 지으면 뒤의 값을 빠뜨리기 쉽고, 빠뜨려도 그 자리에서는 아무 일도 없다. 몇 계층 아래의 sticky 머리행이 조용히 어긋날 뿐이다. 그래서 자리만 새로 주는 함수 하나로 모았다. 문맥에 새 값이 생겨도 모든 부모가 저절로 잇는다.</li>
           </ol>
         </div>
@@ -211,13 +211,13 @@
               <li>자기 bounds를 <code>context.slot</code>으로 정한다.</li>
               <li>논리 길이에 유효한 scale(<code>scale &gt; 0 ? scale : 1</code>)을 곱한다.</li>
               <li>자식마다 물리 slot을 계산한다.</li>
-              <li><code>context.for_child(slot)</code>으로 자식을 배치한다.</li>
+              <li><code>context.for_child(slot)</code>으로 자식의 <code>arrange</code>를 부른다.</li>
               <li>스크롤 창의 viewport·최대치 같은 결과를 남긴다.</li>
             </ol>
           </div>
           <div class="panel">
             <h3>측정 단계를 두지 않는 이유</h3>
-            <p>길이는 담을 때 정한다. element가 자기 크기를 알릴 필요가 없고, 배치가 담는 쪽 코드에 그대로 드러난다. 내용 크기가 꼭 필요한 맞춤 자리만 <code>preferred_size()</code>로 묻는다. 고정·유연 길이만 쓰는 tree는 아무에게도 묻지 않는다.</p>
+            <p>길이는 담을 때 정한다. element가 자기 크기를 알릴 필요가 없고, 레이아웃이 담는 쪽 코드에 그대로 드러난다. 내용 크기가 꼭 필요한 맞춤 자리만 <code>preferred_size()</code>로 묻는다. 고정·유연 길이만 쓰는 tree는 아무에게도 묻지 않는다.</p>
           </div>
         </div>
       </section>
@@ -381,12 +381,12 @@
           <ol class="walk-steps-src">
             <li data-lines="58-62" data-title="자기 bounds부터">계약의 첫걸음이다. 빈 stack은 자기 bounds만 잡고 끝난다.</li>
             <li data-lines="64-71" data-title="padding을 빼고 두 축을 정한다">padding에 scale을 곱해 안쪽 영역을 구한다. padding이 slot보다 커서 음수가 되어도 다듬지 않는다. 주축은 쌓는 방향, 교차축은 그와 직각이다.</li>
-            <li data-lines="73-80" data-title="맞춤 항목만 묻는다">맞춤(<code>fit</code>) 항목에게만 원하는 크기를 묻는다. 가로 stack은 폭 제한 없이, 세로 stack은 교차 폭에서 묻는다. 여러 줄 글이 그 폭에서 접히기 때문이다.</li>
+            <li data-lines="73-80" data-title="맞춤 항목만 묻는다">맞춤(<code>fit</code>) 항목에게만 원하는 크기를 묻는다. 가로 stack은 폭 제한 없이, 세로 stack은 교차 폭에서 묻는다. 여러 줄 텍스트가 그 폭에서 접히기 때문이다.</li>
             <li data-lines="83-96" data-title="고정 합과 남은 자리">간격은 항목 수 − 1번 들어가고, gap도 항목으로 센다. 고정·맞춤 길이를 더해 빼고 남은 자리를 구한다. 음수면 0이다.</li>
             <li data-lines="98-119" data-title="유연 항목의 분배">하한·상한도 물리로 바꿔 <code>distribute_flexible</code>에 넘긴다(<a class="xref" href="#s6">비율 분배</a>). 하한에 걸린 항목의 부족분은 다른 유연 항목의 몫에서 나온다.</li>
             <li data-lines="121-129" data-title="정렬은 남는 자리가 있을 때만">유연 항목이 남는 자리를 다 가져가므로 정렬은 유연 항목이 없거나 모두 상한에 섰을 때만 뜻이 있다. free는 음수로 내려가지 않아, 넘칠 때 가운데 정렬이 여백 밖으로 새지 않는다.</li>
             <li data-lines="131-151" data-title="교차축 길이와 자리">교차 길이를 주면 그 길이, 아니면 남는 폭을 다 채운다. <code>stretch</code>는 지정한 교차 길이를 늘리지 않는다. 그때는 start와 같다.</li>
-            <li data-lines="152-161" data-title="자식에게 slot을 내려 준다">slot을 만들어 <code>for_child</code>로 배치하고 offset을 늘린다. gap 항목은 자식이 없어 offset만 늘린다.</li>
+            <li data-lines="152-161" data-title="자식에게 slot을 내려 준다">slot을 만들어 <code>for_child</code>로 자식의 <code>arrange</code>를 부르고 offset을 늘린다. gap 항목은 자식이 없어 offset만 늘린다.</li>
           </ol>
         </div>
       </section>
@@ -521,7 +521,7 @@
             <li data-lines="57-63" data-title="지정 초기화가 오류를 쓸 수 없게 한다">세 번째 인자였던 <code>cross_length</code>가 세로 stack의 습관인 (높이, 폭) 순서로 가로 stack에 적혀 있었다. <code>{ .length = 96.0f, .cross_length = 30.0f }</code>처럼 이름을 쓰게 하면 그 실수는 애초에 쓸 수 없다. <a class="xref" href="overview.html">luil 개요</a> 문서의 hello 버튼도 이 꼴로 담는다.</li>
             <li data-lines="65-66" data-title="없음은 언제나 0">한 구조체 안에서 "없음"을 말하는 법이 둘(<code>0</code>과 <code>std::optional</code>)이 되면 안 된다.</li>
             <li data-lines="69-74" data-title="length·weight·cross_length"><code>weight &gt; 0</code>이면 유연 항목이고 <code>length</code>는 쓰지 않는다. 교차 길이가 0이면 남는 폭을 다 채운다.</li>
-            <li data-lines="75-88" data-title="하한과 상한은 유연 항목만">고정 항목은 <code>length</code>가 이미 하한이자 상한이다. 배치가 그것을 다시 흥정하면 "길이는 담을 때 정한다"가 거짓이 된다.</li>
+            <li data-lines="75-88" data-title="하한과 상한은 유연 항목만">고정 항목은 <code>length</code>가 이미 하한이자 상한이다. 레이아웃이 그것을 다시 흥정하면 "길이는 담을 때 정한다"가 거짓이 된다.</li>
             <li data-lines="89-93" data-title="fit — 묻는 항목">주축 길이를 자식의 원하는 크기로 잰다. 답하지 않는 자식은 0이다.</li>
           </ol>
         </div>
@@ -542,7 +542,7 @@
               <tr><td><code>layer_element</code></td><td>한 자리에 겹치기, 칸 안 정렬</td><td>넘친다</td><td>없음</td></tr>
               <tr class="hi"><td><code>strip_element</code></td><td>가로로 긴 내용</td><td><b>잘린다</b></td><td>가로</td></tr>
               <tr class="hi"><td><code>scroll_view_element</code></td><td>세로로 긴 내용</td><td><b>잘린다</b></td><td>세로</td></tr>
-              <tr class="hi"><td><code>scroll_area_element</code></td><td>scroll_view + 막대 + 휠 + 치수</td><td>안쪽 scroll_view가 자른다</td><td>세로 + 막대</td></tr>
+              <tr class="hi"><td><code>scroll_area_element</code></td><td>scroll_view + 스크롤바 + 휠 + 치수</td><td>안쪽 scroll_view가 자른다</td><td>세로 + 스크롤바</td></tr>
               <tr><td><code>root</code> · <code>panel</code></td><td>가지를 담기만 / 바탕을 칠하고 내용에 자기 slot을 그대로</td><td>—</td><td>없음</td></tr>
             </tbody>
           </table>
@@ -583,8 +583,8 @@
 </script></div>
           <ol class="walk-steps-src">
             <li data-lines="52-55" data-title="창은 받은 slot 그대로">viewport는 받은 slot(물리)이다.</li>
-            <li data-lines="57-63" data-title="다듬는 식은 앱과 한 벌">넘치는 만큼만 흘릴 수 있다. 앱이 tree를 짓기 전에 쓰는 공개 함수 <code>clamp_scroll</code>과 같은 식이라 막대와 내용이 어긋나지 않는다. 식이 두 벌이 되면 반드시 어긋난다.</li>
-            <li data-lines="68-75" data-title="내용을 흘러간 만큼 위로">내용은 offset × scale만큼 위로 올린 자리에 통째로 배치된다. 내용이 받은 slot으로 보이는 범위를 알 수 있어 가상화가 여기서 가능해진다.</li>
+            <li data-lines="57-63" data-title="다듬는 식은 앱과 한 벌">넘치는 만큼만 흘릴 수 있다. 앱이 tree를 짓기 전에 쓰는 공개 함수 <code>clamp_scroll</code>과 같은 식이라 스크롤바와 내용이 어긋나지 않는다. 식이 두 벌이 되면 반드시 어긋난다.</li>
+            <li data-lines="68-75" data-title="내용을 흘러간 만큼 위로">내용은 offset × scale만큼 위로 올린 자리에 통째로 놓인다. 내용이 받은 slot으로 보이는 범위를 알 수 있어 가상화가 여기서 가능해진다.</li>
             <li data-lines="76-79" data-title="문맥을 새로 짓는 유일한 자리">다른 컨테이너는 모두 <code>for_child</code>로 잇는다. 세로 스크롤 창만 scroll_offset을 자기 값으로 바꾸고 surface를 비운다. 아래의 sticky 머리행이 가장 가까운 스크롤 창의 값을 봐야 하기 때문이다.</li>
           </ol>
         </div>
@@ -592,7 +592,7 @@
 
       <section class="sec" id="s9">
         <header class="sec-head">
-          <h2>가상 목록: 10만 행을 수십 개로</h2>
+          <h2>가상 리스트: 10만 행을 수십 개로</h2>
           <p class="lede">"십만 줄짜리 화면이 element 십만 개가 되지 않게 하는 것이 이 컴포넌트가 하는 일의 전부다." 창에 걸치는 행과 그 위아래 몇 줄만 짓는다.</p>
         </header>
         <div class="lw" data-title="virtual_list_element" data-surface="row_height 24 · 창 240 · 반열린 구간" data-reset id="vl-lab">
@@ -613,7 +613,7 @@
             </div>
             <div class="vl">
               <div class="vl-stage">
-                <div class="vl-lane" id="vl-lane" aria-label="목록 창. 휠이나 끌기로 흘린다"></div>
+                <div class="vl-lane" id="vl-lane" aria-label="리스트 창. 휠이나 드래그로 흘린다"></div>
                 <div class="vl-mini" id="vl-mini" aria-hidden="true"><i></i></div>
               </div>
               <div style="display:grid;gap:12px;min-width:0">
@@ -693,10 +693,10 @@
 </script></div>
           <ol class="walk-steps-src">
             <li data-lines="841-845" data-title="창 높이를 안다">slot이 정해져야 창 높이를 알고, 창 높이를 알아야 어디까지 걸치는지 답할 수 있다.</li>
-            <li data-lines="847-859" data-title="배치가 자식을 짓는 유일한 자리">tree가 아직 게시되지 않았으므로 arrange에서 행 element를 만드는 것이 허용된다. 행은 높이가 있는 첫 배치에서 한 번만 짓는다. 두 번 지으면 같은 자리표가 둘 서고, 높이 0 배치를 계기로 삼으면 빈 목록이 굳는다.</li>
-            <li data-lines="860-875" data-title="격자는 폭에서 열을 센다">격자 모드는 지금 폭에서 열 수를 세고, 막대가 서면 막대 폭을 빼고 한 번 더 센다. 열이 줄면 더 넘칠 뿐이라 한 번이면 된다.</li>
+            <li data-lines="847-859" data-title="레이아웃이 자식을 짓는 유일한 자리">tree가 아직 게시되지 않았으므로 arrange에서 행 element를 만드는 것이 허용된다. 행은 높이가 있는 첫 레이아웃에서 한 번만 짓는다. 두 번 지으면 같은 자리표가 둘 서고, 높이 0 레이아웃을 계기로 삼으면 빈 리스트가 굳는다.</li>
+            <li data-lines="860-875" data-title="격자는 폭에서 열을 센다">격자 모드는 지금 폭에서 열 수를 세고, 스크롤바가 서면 스크롤바 폭을 빼고 한 번 더 센다. 열이 줄면 더 넘칠 뿐이라 한 번이면 된다.</li>
             <li data-lines="876-894" data-title="반열린 구간과 overscan">offset을 다듬고 창에 걸치는 반열린 구간 [begin, end)를 구한 뒤 위아래로 overscan만큼 넓힌다. 반열린 구간이라 창 높이가 행 높이의 배수여도 한 줄을 덤으로 짓지 않는다.</li>
-            <li data-lines="895-899" data-title="짓고, 한 번 배치한다">창 구간의 행, 구간 밖이면 커서 행, 창 밖에서 고른 행(최대 64개)을 모델 차례로 짓는다. 그리고 안쪽 scroll_area를 한 번 배치한다. 내용의 arrange가 한 frame에 두 번 불리면 같은 행이 둘 선다.</li>
+            <li data-lines="895-899" data-title="짓고, arrange는 한 번만">창 구간의 행, 구간 밖이면 커서 행, 창 밖에서 고른 행(최대 64개)을 모델 순서로 짓는다. 그리고 안쪽 scroll_area의 arrange를 한 번 부른다. 내용의 arrange가 한 frame에 두 번 불리면 같은 행이 둘 선다.</li>
           </ol>
         </div>
         <div class="callout"><i class="ci" aria-hidden="true">&#xEA74;</i><div><span class="ttl">아직 재지 않은 것은 재지 않았다고 쓴다</span>가변 높이를 지원하려고 보이는 범위는 앞에서부터 더해 찾는다(O(n)). 누적 높이 캐시는 "100만 줄 frame 하나가 Release에서 1ms를 넘으면 넣는다"는 기준과 함께 계측 뒤로 미뤘고, 설계 문서의 계측 표는 아직 "측정 전"이다. 잰 것은 공유 모델의 효과다. 10만 항목을 frame마다 값으로 넘기면 약 2.1ms, <code>shared_items</code>로 공유하면 약 0.1ms였다.</div></div>
@@ -707,12 +707,12 @@
           <h2>요약</h2>
         </header>
         <ol class="recap">
-          <li>배치는 logic thread가 <code>make_frame()</code>에서 tree를 지을 때 끝난다. 결과인 bounds는 게시 뒤 바뀌지 않는다.</li>
-          <li>config는 논리 픽셀, slot과 bounds는 물리 픽셀이다. scale이 둘을 잇고, 배치 코드에는 반올림이 없다.</li>
+          <li>레이아웃은 logic thread가 <code>make_frame()</code>에서 tree를 지을 때 끝난다. 결과인 bounds는 게시 뒤 바뀌지 않는다.</li>
+          <li>config는 논리 픽셀, slot과 bounds는 물리 픽셀이다. scale이 둘을 잇고, 레이아웃 코드에는 반올림이 없다.</li>
           <li>부모가 slot을 정하고 자식이 bounds를 확정한다. 측정 단계는 없고, 맞춤 자리만 <code>preferred_size()</code>로 묻는다.</li>
           <li>stack은 고정·간격을 빼고 남은 자리를 유연 항목에 나눈다. 하한·상한은 CSS flexbox식 걸음으로 풀고, 넘쳐도 자르지 않는다.</li>
           <li>stack·wrap·grid·layer는 자르지 않고, strip·scroll_view는 자르고 흘린다. scroll_view만 자식 문맥의 scroll_offset을 새로 짓는다.</li>
-          <li>가상 목록은 배치 시점에 창의 반열린 구간과 overscan, 커서 행, 고른 행(최대 64)만 짓는다.</li>
+          <li>가상 리스트는 레이아웃 시점에 창의 반열린 구간과 overscan, 커서 행, 고른 행(최대 64)만 짓는다.</li>
         </ol>
       </section>
 
@@ -721,20 +721,20 @@
           <h2>자주 묻는 질문</h2>
         </header>
         <div class="faq-list">
-          <details class="faq"><summary>자식을 내용 크기에 맞추려면?</summary><div class="faq-a"><p class="faq-short"><code>add_fit(child)</code>로 담는다 (<code>stack_item::fit</code>). 그 자리만 자식에게 <code>preferred_size</code>를 묻는다.</p><p>가로 stack은 폭 제한 없이 원하는 폭을, 세로 stack은 자기 교차 폭에서 원하는 높이를 묻는다. 그래서 여러 줄 글은 그 폭에서 접힌 높이가 된다. 답하는 것은 글이 든 element(label·글자 버튼·체크·글리프·배지 등)와 stack·grid·layer다. 아이콘 버튼(<code>button_element</code>)처럼 답하지 않는 자식은 0이 된다. 교차축 정렬이 <code>stretch</code>가 아니고 <code>cross_length</code>가 0이면 교차 길이도 원하는 크기다 (<a class="xref" href="#s5">stack 읽기</a>, <a class="xref" href="containers.html#build-toolbar">도구 막대</a>).</p></div></details>
+          <details class="faq"><summary>자식을 내용 크기에 맞추려면?</summary><div class="faq-a"><p class="faq-short"><code>add_fit(child)</code>로 담는다 (<code>stack_item::fit</code>). 그 자리만 자식에게 <code>preferred_size</code>를 묻는다.</p><p>가로 stack은 폭 제한 없이 원하는 폭을, 세로 stack은 자기 교차 폭에서 원하는 높이를 묻는다. 그래서 여러 줄 텍스트는 그 폭에서 접힌 높이가 된다. 답하는 것은 텍스트가 든 element(label·글자 버튼·체크·글리프·배지 등)와 stack·grid·layer다. 아이콘 버튼(<code>button_element</code>)처럼 답하지 않는 자식은 0이 된다. 교차축 정렬이 <code>stretch</code>가 아니고 <code>cross_length</code>가 0이면 교차 길이도 원하는 크기다 (<a class="xref" href="#s5">stack 읽기</a>, <a class="xref" href="containers.html#build-toolbar">툴바</a>).</p></div></details>
           <details class="faq"><summary>남는 공간을 나눠 가지려면?</summary><div class="faq-a"><p class="faq-short"><code>add_flexible(child, weight)</code>로 담는다. 고정·맞춤 길이와 간격을 뺀 나머지를 비율대로 나눈다.</p><p>하한·상한은 <code>add(child, { .weight = 1, .minimum = 200, .maximum = 300 })</code>처럼 <a class="xref" href="api.html#stack-item"><code>stack_item</code></a>으로 준다. 하한에 걸린 항목의 부족분은 다른 유연 항목의 몫에서 나오고, 하한들의 합이 남은 자리를 넘을 때만 넘친다. 상한에 걸린 항목이 남긴 자리는 아직 걸리지 않은 유연 항목이 나눈다. 하한이 상한보다 크면 하한이 이긴다. 0 이하 비율을 1로 고치는 것은 <code>add_flexible</code>뿐이고, 구조체로 담으면 다듬지 않는다 (<a class="xref" href="#s6">비율 분배</a>, <a class="xref" href="#s4">stack 실험장</a>).</p></div></details>
           <details class="faq"><summary>논리 픽셀과 물리 픽셀은?</summary><div class="faq-a"><p class="faq-short">config에 적는 길이는 논리 픽셀(96 DPI 기준, Android의 dp)이고, <code>slot</code>·<code>bounds()</code>·hit test 좌표는 물리 픽셀이다. 배율 <code>scale</code>은 물리 ÷ 논리다.</p><p>150% 모니터에서 scale은 1.5라 여백 24가 물리 36이 된다. 창 크기 메시지의 폭·높이는 물리 픽셀이라 그대로 뿌리의 slot으로 쓰고(<code>make_arranged_tree(root, { 0, 0, width, height }, scale)</code>), 배율은 각 컨테이너가 곱한다. <code>preferred_size()</code>의 답과 scroll offset은 논리 픽셀로 남는다 (<a class="xref" href="#s2">두 가지 픽셀</a>).</p></div></details>
-          <details class="faq"><summary>오른쪽 끝에 붙이거나 가운데에 두려면?</summary><div class="faq-a"><p class="faq-short">항목 사이를 벌리는 것은 <code>add_flexible_gap()</code>, 남는 자리를 앞이나 뒤에 두는 것은 <code>main_alignment</code>다.</p><p>유연 항목이 하나라도 있으면 남는 자리를 그것이 다 가져가므로, <code>main_alignment</code>는 유연 항목이 없거나 모두 상한에 섰을 때만 뜻이 있다. "제목은 왼쪽, 단추는 오른쪽"은 둘 사이에 <code>add_flexible_gap()</code>을 둔다. <code>space_between</code>은 없다. 교차축은 <code>cross_alignment</code>다. 자식 하나를 두 축 모두 가운데에 세우려면 <code>layer_element</code>에 담고 <code>layer_item</code>의 <code>horizontal</code>·<code>vertical</code>을 <code>layout_alignment::center</code>로 준다. 길이(<code>width</code>·<code>height</code>)를 주지 않으면 원하는 크기에 서고, 답하지 않는 자식은 칸을 채운다 (<a class="xref" href="containers.html#build-toolbar">도구 막대</a>, <a class="xref" href="containers.html#build-layer">겹치기</a>).</p></div></details>
+          <details class="faq"><summary>오른쪽 끝에 붙이거나 가운데에 두려면?</summary><div class="faq-a"><p class="faq-short">항목 사이를 벌리는 것은 <code>add_flexible_gap()</code>, 남는 자리를 앞이나 뒤에 두는 것은 <code>main_alignment</code>다.</p><p>유연 항목이 하나라도 있으면 남는 자리를 그것이 다 가져가므로, <code>main_alignment</code>는 유연 항목이 없거나 모두 상한에 섰을 때만 뜻이 있다. "제목은 왼쪽, 버튼은 오른쪽"은 둘 사이에 <code>add_flexible_gap()</code>을 둔다. <code>space_between</code>은 없다. 교차축은 <code>cross_alignment</code>다. 자식 하나를 두 축 모두 가운데에 세우려면 <code>layer_element</code>에 담고 <code>layer_item</code>의 <code>horizontal</code>·<code>vertical</code>을 <code>layout_alignment::center</code>로 준다. 길이(<code>width</code>·<code>height</code>)를 주지 않으면 원하는 크기에 서고, 답하지 않는 자식은 칸을 채운다 (<a class="xref" href="containers.html#build-toolbar">툴바</a>, <a class="xref" href="containers.html#build-layer">겹치기</a>).</p></div></details>
           <details class="faq"><summary>stack에 다 들어가지 않으면? 넘친 것을 자르거나 흘리려면?</summary><div class="faq-a"><p class="faq-short">stack·wrap·grid·layer는 자르지 않는다. 넘친 자식도 그대로 그려지고 눌린다. 자르고 흘리려면 세로는 <code>scroll_area_element</code>, 가로는 <code>strip_element</code>에 담는다.</p><p>넘친 stack에서 유연 항목은 0을 받고, 고정 항목은 slot 밖으로 나간다. 자르는 컨테이너는 bounds 밖의 자식을 그리지도 누르지도 않는다. 흘러간 양(<code>scroll_offset</code>)은 앱 상태다 (<a class="xref" href="#s8">컨테이너 지도</a>, <a class="xref" href="scrolling.html#build-area">흘리는 영역</a>).</p></div></details>
-          <details class="faq"><summary>흘리는 창의 내용 높이는 누가 알려 주나?</summary><div class="faq-a"><p class="faq-short">담는 쪽(앱)이다. 측정 단계가 없어서 <code>scroll_area_config::content_height</code>에 직접 적는다.</p><p>내용이 stack이면 그 stack의 <code>preferred_size</code>(고정·맞춤 길이와 간격·여백의 합)로 읽고, 폭은 막대 칸(<code>scroll_area_bar_width</code>)을 뺀 값을 준다. 칩 묶음은 <code>wrap_height_for</code>, 접이식 섹션은 <code>group_element::height_for</code>로 센다. 폭에 따라 줄 수가 바뀌는 내용은 담는 element가 자기 <code>arrange</code>에서 <code>set_content_height</code>를 부른 뒤 영역을 배치한다 (<a class="xref" href="scrolling.html#concepts">위치는 앱이</a>, <a class="xref" href="scrolling.html#build-measured">배치에서 재는 높이</a>).</p></div></details>
-          <details class="faq"><summary>창 크기를 바꿔도 배치가 그대로다.</summary><div class="faq-a"><p class="faq-short">delegate가 크기 메시지를 만드는지 본다. <code>make_window_metrics_message</code>의 기본 구현은 빈 메시지를 돌려주고, 빈 메시지는 게시되지 않는다.</p><p>앱은 그 메시지를 <code>handle</code>에서 상태에 저장하고, <code>make_frame()</code>에서 그 크기로 tree를 새로 짓는다. host는 메시지를 처리한 뒤 <code>make_frame()</code>을 부르므로 따로 다시 그리라고 할 일이 없다. 게시된 tree를 다시 배치하는 길은 없다. hello 예제가 이 꼴이다 (<a class="xref" href="#s1">배치는 tree를 지을 때 끝난다</a>, <a class="xref" href="overview.html#s7">hello 읽기 ②</a>).</p></div></details>
+          <details class="faq"><summary>흘리는 창의 내용 높이는 누가 알려 주나?</summary><div class="faq-a"><p class="faq-short">담는 쪽(앱)이다. 측정 단계가 없어서 <code>scroll_area_config::content_height</code>에 직접 적는다.</p><p>내용이 stack이면 그 stack의 <code>preferred_size</code>(고정·맞춤 길이와 간격·여백의 합)로 읽고, 폭은 스크롤바 칸(<code>scroll_area_bar_width</code>)을 뺀 값을 준다. 칩 그룹은 <code>wrap_height_for</code>, 접이식 섹션은 <code>group_element::height_for</code>로 센다. 폭에 따라 줄 수가 바뀌는 내용은 담는 element가 자기 <code>arrange</code>에서 <code>set_content_height</code>를 먼저 부르고 영역의 <code>arrange</code>를 부른다 (<a class="xref" href="scrolling.html#concepts">위치는 앱이</a>, <a class="xref" href="scrolling.html#build-measured">레이아웃에서 재는 높이</a>).</p></div></details>
+          <details class="faq"><summary>창 크기를 바꿔도 레이아웃이 그대로다.</summary><div class="faq-a"><p class="faq-short">delegate가 크기 메시지를 만드는지 본다. <code>make_window_metrics_message</code>의 기본 구현은 빈 메시지를 돌려주고, 빈 메시지는 게시되지 않는다.</p><p>앱은 그 메시지를 <code>handle</code>에서 상태에 저장하고, <code>make_frame()</code>에서 그 크기로 tree를 새로 짓는다. host는 메시지를 처리한 뒤 <code>make_frame()</code>을 부르므로 따로 다시 그리라고 할 일이 없다. 게시된 tree의 레이아웃을 다시 구하는 길은 없다. hello 예제가 이 꼴이다 (<a class="xref" href="#s1">레이아웃은 tree를 지을 때 끝난다</a>, <a class="xref" href="overview.html#s7">hello 읽기 ②</a>).</p></div></details>
           <details class="faq"><summary>창 폭에 따라 한 판·두 판을 바꾸려면?</summary><div class="faq-a"><p class="faq-short"><code>window_metrics::width_class</code>로 고른다. 이 값을 받으려면 delegate의 <code>make_metrics_message(const window_metrics&amp;)</code>를 재정의한다.</p><p>host가 논리 폭(물리 폭 ÷ 배율)을 기본 경계 600·840으로 나눠 compact·medium·expanded를 싣는다. 세 값짜리 <code>make_window_metrics_message</code>만 재정의하면 등급은 버려진다. 다른 경계를 쓰려면 앱이 논리 폭으로 <a class="xref" href="api.html#classify-window-width"><code>classify_window_width</code></a>를 다시 부른다. 기기 방향이 아니라 창 폭으로 고르므로 화면 분할·접는 기기·태블릿이 한 규칙이다 (<a class="xref" href="containers.html#build-width">창 폭 등급</a>).</p></div></details>
-          <details class="faq"><summary>여러 줄 글은 폭에 따라 높이가 바뀌는데 어떻게 담나?</summary><div class="faq-a"><p class="faq-short">세로 stack에 <code>add_fit</code>으로 담는다. stack이 자기 교차 폭에서 높이를 묻고, 줄을 바꾸는 label(<code>label_config::wrap</code>)은 그 폭에서 접은 줄 수만큼의 높이를 답한다.</p><p>tree를 짓기 전에 높이가 필요하면 <code>label_element::measure_wrap</code>이 그리기·배치와 같은 규칙으로 잰다. 한 줄 label의 높이는 <code>label_element::height_for</code>다. 같은 규칙으로 글을 직접 재고 그리는 길은 <code>measure_text_block</code>·<code>draw_text_block</code>이다 (<a class="xref" href="#s5">stack 읽기</a>, <a class="xref" href="text-display.html#build-label">label</a>).</p></div></details>
-          <details class="faq"><summary>배치가 좌표를 정수 픽셀로 맞추나?</summary><div class="faq-a"><p class="faq-short">맞추지 않는다. 배치 코드에는 반올림이 없어 150%에서 139.5 같은 좌표가 그대로 bounds가 된다.</p><p>stack·grid·wrap·layer·scroll_view·strip의 arrange에 round·floor·ceil이 없다 (stack 밖은 코드에서 확인한 동작). 맞춤 크기를 답하는 label과 글자 버튼은 잰 글 폭을 올림해 논리 픽셀로 답한다. 잰 폭에 꼭 맞춘 자리에서 부동소수 잔차로 말줄임이 서지 않게 하려는 것이다 (<a class="xref" href="#s2">두 가지 픽셀</a>).</p></div></details>
-          <details class="faq"><summary>배치 요소를 직접 만들려면?</summary><div class="faq-a"><p class="faq-short"><code>ui_element</code>를 상속해 <code>arrange</code>와 <code>draw</code>를 구현한다. <code>arrange</code>는 <code>set_bounds(context.slot)</code>으로 시작하고, 자식은 <code>context.for_child(slot)</code>으로 배치한다.</p><p>자식은 생성자에서 <code>add_child</code>로 들이고, 그리기는 <code>draw_children</code>에 맡긴다. 논리 길이에는 유효한 배율(<code>context.scale</code>, 0 이하면 1)을 곱한다. 맞춤 자리에 담길 것이면 <code>preferred_size</code>도 답한다. 문맥을 손으로 지으면 측정기·스타일 같은 뒤의 값을 빠뜨려 몇 계층 아래가 조용히 어긋난다. 데모의 <code>style_scope</code>(<code>examples/demo/tabs_page.cpp</code>)가 자식 하나를 담는 작은 예다 (<a class="xref" href="#s3">arrange 계약</a>).</p></div></details>
-          <details class="faq"><summary>담았는데 화면에 보이지 않고 눌리지도 않는다.</summary><div class="faq-a"><p class="faq-short">배치(<code>arrange</code>)를 빠뜨렸을 수 있다. 배치되지 않은 element는 bounds가 0이라 그려지지도 맞지도 않는다.</p><p><code>ui_tree::unarranged()</code>가 그런 보이는 element의 id를 모은다. test에서 <code>duplicate_ids()</code>와 함께 비었는지 확인하고, <code>dump_tree</code>의 첫 줄에도 미배치 수가 나온다. 뿌리 하나가 전부 배치하는 tree는 <code>make_arranged_tree</code>로 감싸면 빠뜨릴 자리가 없다. <code>root_element</code>처럼 가지를 각자 배치해 담는 조립에서 잘 생긴다 (<a class="xref" href="ui-tree.html#s8">진단</a>).</p></div></details>
-          <details class="faq"><summary>폭에 따라 열 수가 바뀌는 타일 목록은?</summary><div class="faq-a"><p class="faq-short"><code>grid_element</code>에는 그 규칙이 없어 열 수는 앱이 고른다. 항목이 많으면 <code>virtual_list_element</code>의 격자 모드가 <code>minimum_column_width</code>로 폭에서 열을 센다.</p><p>grid는 config의 <code>columns</code> 길이만큼 열을 두므로, 데모 갤러리는 폭을 보고 2열·3열을 고른다. 가상 목록의 격자에서는 모든 칸이 <code>row_height</code> 높이다. 열 수가 바뀌어도 같은 항목을 보이려면 <code>virtual_list_grid_offset_keeping</code>으로 스크롤 값을 다시 정한다 (<a class="xref" href="containers.html#build-cards">카드 격자</a>, <a class="xref" href="lists.html#config">목록 설정</a>).</p></div></details>
-          <details class="faq"><summary>노치·상태 표시줄 밑까지 바탕을 칠하려면?</summary><div class="faq-a"><p class="faq-short">앱이 받는 크기는 안전 영역이다. <code>window_surface(metrics)</code>를 배치 문맥의 <code>surface</code>(<code>make_arranged_tree</code>의 넷째 인자)로 넘기면 scrim과 시트 바탕이 화면 끝까지 칠해진다.</p><p><code>window_metrics::outside</code>가 앱 자리에서 표면 끝까지의 거리(물리 픽셀)다. Android는 시스템 막대·컷아웃 몫이고 Windows는 0이다. iOS host도 상태 표시줄·홈 표시줄·키보드 몫을 빼고 알린다 (코드에서 확인한 동작). 누르기는 여전히 자리 안에서만 받는다. 이 값을 쓰는 것은 <code>modal_host_element</code>·<code>sheet_host_element</code>처럼 화면 끝까지 칠해야 하는 것뿐이다 (<a class="xref" href="#s3">arrange 계약</a>).</p></div></details>
+          <details class="faq"><summary>여러 줄 텍스트는 폭에 따라 높이가 바뀌는데 어떻게 담나?</summary><div class="faq-a"><p class="faq-short">세로 stack에 <code>add_fit</code>으로 담는다. stack이 자기 교차 폭에서 높이를 묻고, 줄을 바꾸는 label(<code>label_config::wrap</code>)은 그 폭에서 접은 줄 수만큼의 높이를 답한다.</p><p>tree를 짓기 전에 높이가 필요하면 <code>label_element::measure_wrap</code>이 그리기·레이아웃과 같은 규칙으로 잰다. 한 줄 label의 높이는 <code>label_element::height_for</code>다. 같은 규칙으로 텍스트를 직접 재고 그리는 길은 <code>measure_text_block</code>·<code>draw_text_block</code>이다 (<a class="xref" href="#s5">stack 읽기</a>, <a class="xref" href="text-display.html#build-label">label</a>).</p></div></details>
+          <details class="faq"><summary>레이아웃이 좌표를 정수 픽셀로 맞추나?</summary><div class="faq-a"><p class="faq-short">맞추지 않는다. 레이아웃 코드에는 반올림이 없어 150%에서 139.5 같은 좌표가 그대로 bounds가 된다.</p><p>stack·grid·wrap·layer·scroll_view·strip의 arrange에 round·floor·ceil이 없다 (stack 밖은 코드에서 확인한 동작). 맞춤 크기를 답하는 label과 글자 버튼은 잰 텍스트 폭을 올림해 논리 픽셀로 답한다. 잰 폭에 꼭 맞춘 자리에서 부동소수 잔차로 말줄임이 서지 않게 하려는 것이다 (<a class="xref" href="#s2">두 가지 픽셀</a>).</p></div></details>
+          <details class="faq"><summary>레이아웃 컨테이너를 직접 만들려면?</summary><div class="faq-a"><p class="faq-short"><code>ui_element</code>를 상속해 <code>arrange</code>와 <code>draw</code>를 구현한다. <code>arrange</code>는 <code>set_bounds(context.slot)</code>으로 시작하고, 자식의 <code>arrange</code>에는 <code>context.for_child(slot)</code>을 넘긴다.</p><p>자식은 생성자에서 <code>add_child</code>로 들이고, 그리기는 <code>draw_children</code>에 맡긴다. 논리 길이에는 유효한 배율(<code>context.scale</code>, 0 이하면 1)을 곱한다. 맞춤 자리에 담길 것이면 <code>preferred_size</code>도 답한다. 문맥을 손으로 지으면 측정기·스타일 같은 뒤의 값을 빠뜨려 몇 계층 아래가 조용히 어긋난다. 데모의 <code>style_scope</code>(<code>examples/demo/tabs_page.cpp</code>)가 자식 하나를 담는 작은 예다 (<a class="xref" href="#s3">arrange 계약</a>).</p></div></details>
+          <details class="faq"><summary>담았는데 화면에 보이지 않고 눌리지도 않는다.</summary><div class="faq-a"><p class="faq-short"><code>arrange</code> 호출을 빠뜨렸을 수 있다. arrange되지 않은 element는 bounds가 0이라 그려지지도 맞지도 않는다.</p><p><code>ui_tree::unarranged()</code>가 그런 보이는 element의 id를 모은다. test에서 <code>duplicate_ids()</code>와 함께 비었는지 확인하고, <code>dump_tree</code>의 첫 줄에도 arrange되지 않은 element의 수가 나온다. 뿌리 하나가 모든 자식의 <code>arrange</code>를 부르는 tree는 <code>make_arranged_tree</code>로 감싸면 빠뜨릴 자리가 없다. <code>root_element</code>처럼 가지마다 따로 <code>arrange</code>를 불러 담는 조립에서 잘 생긴다 (<a class="xref" href="ui-tree.html#s8">진단</a>).</p></div></details>
+          <details class="faq"><summary>폭에 따라 열 수가 바뀌는 타일 목록은?</summary><div class="faq-a"><p class="faq-short"><code>grid_element</code>에는 그 규칙이 없어 열 수는 앱이 고른다. 항목이 많으면 <code>virtual_list_element</code>의 격자 모드가 <code>minimum_column_width</code>로 폭에서 열을 센다.</p><p>grid는 config의 <code>columns</code> 길이만큼 열을 두므로, 데모 갤러리는 폭을 보고 2열·3열을 고른다. 가상 리스트의 격자에서는 모든 칸이 <code>row_height</code> 높이다. 열 수가 바뀌어도 같은 항목을 보이려면 <code>virtual_list_grid_offset_keeping</code>으로 스크롤 값을 다시 정한다 (<a class="xref" href="containers.html#build-cards">카드 격자</a>, <a class="xref" href="lists.html#config">리스트 설정</a>).</p></div></details>
+          <details class="faq"><summary>노치·상태 표시줄 밑까지 바탕을 칠하려면?</summary><div class="faq-a"><p class="faq-short">앱이 받는 크기는 안전 영역이다. <code>window_surface(metrics)</code>를 레이아웃 문맥의 <code>surface</code>(<code>make_arranged_tree</code>의 넷째 인자)로 넘기면 scrim과 시트 바탕이 화면 끝까지 칠해진다.</p><p><code>window_metrics::outside</code>가 앱 자리에서 표면 끝까지의 거리(물리 픽셀)다. Android는 시스템 바·컷아웃 몫이고 Windows는 0이다. iOS host도 상태 표시줄·홈 표시줄·키보드 몫을 빼고 알린다 (코드에서 확인한 동작). 누르기는 여전히 자리 안에서만 받는다. 이 값을 쓰는 것은 <code>modal_host_element</code>·<code>sheet_host_element</code>처럼 화면 끝까지 칠해야 하는 것뿐이다 (<a class="xref" href="#s3">arrange 계약</a>).</p></div></details>
         </div>
       </section>
 
@@ -745,7 +745,7 @@
         </header>
         <div class="faq-list">
           <details class="faq">
-            <summary>세로 stack(spacing 8, 좌우 padding 10)에 길이 30짜리 고정 항목 둘을 담고 slot {0, 0, 200, 200}, scale 2로 배치했다. 둘째 항목의 y는?</summary>
+            <summary>세로 stack(spacing 8, 좌우 padding 10)에 길이 30짜리 고정 항목 둘을 담고 slot {0, 0, 200, 200}, scale 2로 arrange를 불렀다. 둘째 항목의 y는?</summary>
             <div class="faq-a">
               <p class="faq-short">76</p>
               <p>길이·간격은 논리라 stack이 scale을 곱한다. 첫째 높이 30 × 2 = 60, 간격 8 × 2 = 16이므로 둘째 y = 60 + 16 = 76이다. 좌우 padding 10은 각각 20이 되어 x = 20, 폭 = 160이다.</p>
@@ -909,7 +909,7 @@
     return result;
   }
 
-  /* ---------- 5.2 hello의 배치 ---------- */
+  /* ---------- 5.2 hello의 레이아웃 ---------- */
   const pxTable = document.getElementById("px-table");
   const pxNote = document.getElementById("px-note");
   function pxRender(scale) {
@@ -1068,7 +1068,7 @@
   document.getElementById("st-lab").addEventListener("lw-reset", () => { setSeg("st-preset", "basic"); loadPreset("basic"); });
   loadPreset("basic");
 
-  /* ---------- 5.9 가상 목록 (브리프 §5.4~5.6 재현) ---------- */
+  /* ---------- 5.9 가상 리스트 (브리프 §5.4~5.6 재현) ---------- */
   const N = 100000;
   const VIEW = 240;
   const VL = { over: 2, variable: false, offset: 0, cursor: null };
@@ -1116,7 +1116,7 @@
       lane.append(el("div", { class: "vl-row" + (h > 24 ? " tall" : "") + (VL.cursor === i ? " cursor" : ""), style: { top: y + "px", height: h + "px" } }, el("span", { class: "ix", text: "#" + i }), el("span", { text: "항목 " + (i + 1).toLocaleString("ko-KR") })));
     }
     lane.append(el("span", { class: "vl-tag", style: { top: "4px" }, text: "overscan 위" }), el("span", { class: "vl-tag", style: { bottom: "4px" }, text: "overscan 아래" }));
-    // 막대 thumb (scrollbar_element.cpp 재현, 트랙 384로 그림)
+    // 스크롤바 thumb (scrollbar_element.cpp 재현, 트랙 384로 그림)
     const track = 384 - 4;
     let th = track * (VIEW / content);
     if (th < 24) th = 24;
@@ -1127,7 +1127,7 @@
     stats.textContent = "";
     const st = [["내용 높이", content.toLocaleString("ko-KR")], ["offset (다듬음)", Math.round(VL.offset).toLocaleString("ko-KR")], ["창에 걸침", "[" + R.vb.toLocaleString("ko-KR") + ", " + R.ve.toLocaleString("ko-KR") + ")"], ["실현 (overscan)", "[" + R.b.toLocaleString("ko-KR") + ", " + R.e.toLocaleString("ko-KR") + ")"]];
     for (const [k, v] of st) stats.append(el("div", null, el("span", { class: "k", text: k }), el("span", { class: "v", text: v })));
-    note.textContent = cursorOut ? "커서 행 #" + VL.cursor.toLocaleString("ko-KR") + "은 창 밖이지만 초점 테와 행 안 컨트롤을 위해 따로 하나 더 지었다. 그 자리는 y = " + (beginOf(VL.cursor) - VL.offset).toLocaleString("ko-KR") + " (창 기준)이라 잘려 보이지 않는다." : "창 구간 " + (R.ve - R.vb) + "행 + overscan " + (R.e - R.b - (R.ve - R.vb)) + "행. 모델이 100만이어도 이 수는 같다.";
+    note.textContent = cursorOut ? "커서 행 #" + VL.cursor.toLocaleString("ko-KR") + "은 창 밖이지만 포커스 테와 행 안 컨트롤을 위해 따로 하나 더 지었다. 그 자리는 y = " + (beginOf(VL.cursor) - VL.offset).toLocaleString("ko-KR") + " (창 기준)이라 잘려 보이지 않는다." : "창 구간 " + (R.ve - R.vb) + "행 + overscan " + (R.e - R.b - (R.ve - R.vb)) + "행. 모델이 100만이어도 이 수는 같다.";
   }
   lane.addEventListener("wheel", (e) => { e.preventDefault(); VL.offset += e.deltaY; vlRender(); }, { passive: false });
   let drag = null;

@@ -318,7 +318,7 @@
   }
 
   // 목록
-  const DIR = { ui: "ui — 화면 요소와 배치", app: "app — 앱·창·OS 서비스", text: "text — 글자 처리", theme: "theme — 색·스타일", messaging: "messaging — 스레드 사이", net: "net — 네트워크", win32: "win32 — Windows host", macos: "macos — macOS host", ios: "ios — iOS host", android: "android — Android host" };
+  const DIR = { ui: "ui — 화면 요소와 레이아웃", app: "app — 앱·창·OS 서비스", text: "text — 글자 처리", theme: "theme — 색·스타일", messaging: "messaging — 스레드 사이", net: "net — 네트워크", win32: "win32 — Windows host", macos: "macos — macOS host", ios: "ios — iOS host", android: "android — Android host" };
   function render() {
     const q = $("api-q").value.trim().toLowerCase();
     const withMembers = $("api-members").checked;
@@ -327,7 +327,7 @@
     box.textContent = "";
     let shown = 0;
     if (!q) {
-      // 헤더별 묶음 (최상위 기호만)
+      // 헤더별 그룹 (최상위 기호만)
       const byHeader = new Map();
       for (const s of S) {
         if (s.p != null) continue;
@@ -388,7 +388,7 @@
     const slug = decodeURIComponent(location.hash.replace(/^#/, ""));
     const s = bySlug.get(slug);
     if (s) {
-      // 목록에서 보이게: 묶음을 채워 둔다
+      // 목록에서 보이게: 그룹을 채워 둔다
       const top = pathOf(s)[0];
       const groups = document.querySelectorAll(".api-group");
       for (const g of groups) {

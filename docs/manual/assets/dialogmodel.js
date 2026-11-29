@@ -1,4 +1,4 @@
-/* luil 설명서 — 시트와 확인 대화 상자의 판정을 JS로 옮긴 것
+/* luil 설명서 — 시트와 확인 다이얼로그의 판정을 JS로 옮긴 것
  *
  * 함수 단위로 옮긴 원본:
  *  - src/ui/sheet_host_element.cpp: resolve_sheet_kind, sheet_detent_height, sheet_visible_height, settle_sheet,
@@ -133,7 +133,7 @@
     return { x: f(f(last.x - first.x) / seconds), y: f(f(last.y - first.y) / seconds) };
   };
 
-  // 확인 대화 상자의 역할 규칙 (roles: "normal"|"accept"|"reject"|"destructive")
+  // 확인 다이얼로그의 역할 규칙 (roles: "normal"|"accept"|"reject"|"destructive")
   function lastIndexOf(roles, role) {
     let found = -1;
     roles.forEach((r, i) => {
@@ -144,7 +144,7 @@
   // message_box_default_index — 마지막 accept (Enter의 대상)
   const messageBoxDefaultIndex = (roles) => lastIndexOf(roles, "accept");
   // message_box_entry_index (message_box_element.cpp:174-191) — 마지막 accept, 없으면 마지막 reject,
-  // 그것도 없으면 destructive가 아닌 첫 단추. destructive뿐이거나 단추가 없으면 서지 않는다(-1).
+  // 그것도 없으면 destructive가 아닌 첫 버튼. destructive뿐이거나 버튼이 없으면 서지 않는다(-1).
   function messageBoxEntryIndex(roles) {
     const accept = messageBoxDefaultIndex(roles);
     if (accept >= 0) return accept;
@@ -152,8 +152,8 @@
     if (reject >= 0) return reject;
     return roles.findIndex((r) => r !== "destructive");
   }
-  // message_box_dismiss_index (message_box_element.cpp:193-206) — 마지막 reject, 없고 단추가 하나면
-  // 그 단추. 단 그 하나가 destructive면 서지 않는다.
+  // message_box_dismiss_index (message_box_element.cpp:193-206) — 마지막 reject, 없고 버튼이 하나면
+  // 그 버튼. 단 그 하나가 destructive면 서지 않는다.
   function messageBoxDismissIndex(roles) {
     const reject = lastIndexOf(roles, "reject");
     if (reject >= 0) return reject;

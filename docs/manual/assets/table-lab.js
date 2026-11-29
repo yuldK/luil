@@ -1,4 +1,4 @@
-/* luil 설명서 — 표 실습: 열과 가로 창.
+/* luil 설명서 — 테이블 실습: 열과 가로 창.
  * 판정은 assets/tablemodel.js(원본을 옮긴 함수)가 하고, 이 파일은 그리기·입력·앱 상태만 맡는다.
  * 앱 쪽 규칙은 데모 작업대(examples/demo/workbench_page.cpp)를 따른다:
  *   - scroll_horizontal(Δ) → scroll_x = max(0, scroll_x + Δ)  (712-716행)
@@ -9,7 +9,7 @@
   const { el, svg } = window.LU;
   const T = window.LuilTable;
   const ROW = 24;
-  const HEIGHT = 236; // 머리글 28 + 행 8줄 + 가로 막대 16
+  const HEIGHT = 236; // 머리글 28 + 행 8줄 + 가로 스크롤바 16
   const PAD = 8; // table_cell_padding
   const COLUMNS = [
     { key: "path", header: "경로", width: 340, min_width: 120, align: "start" },
@@ -40,7 +40,7 @@
     const stateBox = q("state");
     const logBox = q("log");
     let app;
-    let frame = null; // 지금 "게시된" 배치 결과
+    let frame = null; // 지금 "게시된" 레이아웃 결과
     let drag = null;
 
     function initial() {
@@ -66,7 +66,7 @@
       if (app.clampBack && frame && app.scrollX !== frame.scrollX) {
         const raw = app.scrollX;
         app.scrollX = frame.scrollX;
-        note += ` · 배치 뒤 scroll_x() ${fmt(raw)} → ${fmt(app.scrollX)}`;
+        note += ` · 레이아웃 뒤 scroll_x() ${fmt(raw)} → ${fmt(app.scrollX)}`;
         render();
       }
       log(input, message, note || `scroll_x ${fmt(before)} → ${fmt(app.scrollX)}`);
@@ -102,7 +102,7 @@
       const spans = T.spans(app.columns);
       const F = r.frozenWidth;
       const vw = r.viewWidth;
-      const s = svg("svg", { viewBox: `0 0 ${app.width} ${HEIGHT}`, width: app.width, height: HEIGHT, role: "img", "aria-label": `표 재현: 가로 창 ${fmt(r.viewportWidth)}, scroll_x ${fmt(r.scrollX)}` });
+      const s = svg("svg", { viewBox: `0 0 ${app.width} ${HEIGHT}`, width: app.width, height: HEIGHT, role: "img", "aria-label": `테이블 재현: 가로 창 ${fmt(r.viewportWidth)}, scroll_x ${fmt(r.scrollX)}` });
       const defs = svg("defs");
       defs.append(svg("clipPath", { id: "tl-clip-frozen" }, svg("rect", { x: 0, y: 0, width: Math.max(0, vw), height: HEIGHT })));
       defs.append(svg("clipPath", { id: "tl-clip-flow" }, svg("rect", { x: F, y: 0, width: Math.max(0, vw - F), height: HEIGHT })));
@@ -115,7 +115,7 @@
         const x = frozen ? spans[i].begin : spans[i].begin - r.scrollX;
         const w = spans[i].width;
         const layer = frozen ? frozenLayer : flowLayer;
-        // 칸 밖으로 넘친 글은 자른다 (말줄임은 옮기지 않았다).
+        // 칸 밖으로 넘친 텍스트는 자른다 (말줄임은 옮기지 않았다).
         defs.append(svg("clipPath", { id: `tl-c${i}` }, svg("rect", { x, y: 0, width: Math.max(0, w), height: HEIGHT })));
         const cell = svg("g", { "clip-path": `url(#tl-c${i})` });
         cell.append(svg("rect", { x, y: 0, width: w, height: r.headerHeight, class: "tl-head" }));
@@ -136,7 +136,7 @@
         if (y <= r.headerHeight + r.bodyHeight) s.append(svg("line", { x1: 0, x2: vw, y1: y - 0.5, y2: y - 0.5, class: "tl-row-rule" }));
       }
       if (F > 0) s.append(svg("line", { x1: F - 0.5, x2: F - 0.5, y1: 0, y2: r.headerHeight + r.bodyHeight, class: "tl-edge" }));
-      // 경계 손잡이 (칸 뒤에 담아 hit에서 이긴다). 고정 열의 손잡이가 마지막이다.
+      // 경계 핸들 (칸 뒤에 담아 hit에서 이긴다). 고정 열의 핸들이 마지막이다.
       const grips = svg("g", {});
       const order = app.columns.map((c, i) => i).sort((a, b) => (a < r.frozenColumns) - (b < r.frozenColumns));
       for (const i of order) {
@@ -147,13 +147,13 @@
         grips.append(grip);
       }
       s.append(grips);
-      // 세로 막대 (본문의 것, 행이 넘칠 때)
+      // 세로 스크롤바 (본문의 것, 행이 넘칠 때)
       if (r.vertical) {
         const b = T.thumb(r.headerHeight, r.bodyHeight, 1, app.rows * ROW, r.bodyHeight, 0);
         s.append(svg("rect", { x: vw, y: r.headerHeight, width: app.width - vw, height: r.bodyHeight, class: "tl-track" }));
         s.append(svg("rect", { x: app.width - 8 - 2, y: b.top + 1, width: 6, height: Math.max(0, b.length - 2), rx: 3, class: "tl-thumb" }));
       }
-      // 가로 막대 (표의 것, 열이 넘칠 때)
+      // 가로 스크롤바 (테이블의 것, 열이 넘칠 때)
       let bar = null;
       if (r.horizontal) {
         bar = T.thumb(0, vw, 1, r.contentWidth, r.viewportWidth, r.scrollX);
@@ -171,11 +171,11 @@
       const rows = [
         ["앱 scroll_x", fmt(app.scrollX)],
         ["scroll_x()", `${fmt(r.scrollX)} (최대 ${fmt(Math.max(0, r.contentWidth - r.viewportWidth))})`],
-        ["viewport_width()", `${fmt(r.viewportWidth)} = 표 폭 ${fmt(app.width)}${r.vertical ? " − 세로 막대 16" : ""}`],
+        ["viewport_width()", `${fmt(r.viewportWidth)} = 테이블 폭 ${fmt(app.width)}${r.vertical ? " − 세로 스크롤바 16" : ""}`],
         ["열 폭 합", fmt(r.contentWidth)],
         ["frozen_columns()", app.frozen === 0 ? "0" : `${r.frozenColumns} / 설정 ${app.frozen}${r.frozenColumns === 0 ? " (흐르는 창이 48보다 좁아 풀림)" : ""}`],
         ["frozen_width()", fmt(r.frozenWidth)],
-        ["두 막대", `세로 ${r.vertical ? "섬" : "없음"} · 가로 ${r.horizontal ? "섬" : app.mode === "never" ? "짓지 않음" : "숨김"}`],
+        ["두 스크롤바", `세로 ${r.vertical ? "섬" : "없음"} · 가로 ${r.horizontal ? "섬" : app.mode === "never" ? "짓지 않음" : "숨김"}`],
         ["열 폭", app.columns.map((c) => `${c.header} ${fmt(c.width)}`).join(" · ")],
       ];
       stateBox.replaceChildren(...rows.flatMap(([k, v]) => [el("dt", { text: k }), el("dd", {}, el("code", { text: v }))]));
@@ -183,18 +183,18 @@
 
     // ---------- 조작판 ----------
     const tools = q("tools");
-    const widthInput = el("input", { type: "range", min: 160, max: 900, step: 1, "aria-label": "표 폭 (논리 픽셀)" });
+    const widthInput = el("input", { type: "range", min: 160, max: 900, step: 1, "aria-label": "테이블 폭 (논리 픽셀)" });
     const widthOut = el("output", {});
     const rowsInput = el("input", { type: "range", min: 2, max: 12, step: 1, "aria-label": "행 수" });
     const frozenSelect = el("select", { "aria-label": "frozen_columns" }, [0, 1, 2, 3, 4].map((n) => el("option", { value: n, text: `고정 ${n}열` })));
     const modeSelect = el("select", { "aria-label": "horizontal_bar" }, ["automatic", "always", "never"].map((m) => el("option", { value: m, text: `horizontal_bar ${m}` })));
     const clampBox = el("input", { type: "checkbox" });
     tools.append(
-      el("label", { class: "tl-range" }, "표 폭 ", widthInput, widthOut),
+      el("label", { class: "tl-range" }, "테이블 폭 ", widthInput, widthOut),
       el("label", { class: "tl-range" }, "행 ", rowsInput),
       frozenSelect,
       modeSelect,
-      el("label", { title: "배치 뒤 table_element::scroll_x()를 앱 상태에 되돌린다" }, clampBox, " 배치 뒤 scroll_x() 되돌리기")
+      el("label", { title: "레이아웃 뒤 table_element::scroll_x()를 앱 상태에 되돌린다" }, clampBox, " 레이아웃 뒤 scroll_x() 되돌리기")
     );
     const buttons = q("buttons");
     const button = (label, title, fn) => el("button", { type: "button", class: "btn", title, onclick: fn }, label);
@@ -225,7 +225,7 @@
     frozenSelect.addEventListener("change", () => {
       app.frozen = Number(frozenSelect.value);
       render();
-      log(`frozen_columns = ${app.frozen}`, null, frame.frozenColumns === app.frozen ? "이번 배치에 섰다" : "흐르는 창이 48보다 좁아 이번 배치에서 풀렸다");
+      log(`frozen_columns = ${app.frozen}`, null, frame.frozenColumns === app.frozen ? "이번 레이아웃에 섰다" : "흐르는 창이 48보다 좁아 이번 레이아웃에서 풀렸다");
     });
     modeSelect.addEventListener("change", () => {
       app.mode = modeSelect.value;
@@ -236,7 +236,7 @@
       send("되돌리기 " + (app.clampBack ? "켬" : "끔"), null, () => "");
     });
 
-    // ---------- 포인터: 손잡이·가로 막대 ----------
+    // ---------- 포인터: 핸들·가로 스크롤바 ----------
     function localX(event) {
       const s = view.querySelector("svg");
       const box = s.getBoundingClientRect();
@@ -252,7 +252,7 @@
       } else if (target.dataset.bar === "h" && frame.bar) {
         const pressed = T.barPress(frame.bar, x);
         drag = { kind: "bar", x };
-        if (pressed !== null) scrollMessage("가로 막대 트랙 누름", pressed);
+        if (pressed !== null) scrollMessage("가로 스크롤바 트랙 누름", pressed);
       } else return;
       view.setPointerCapture(event.pointerId);
       event.preventDefault();
@@ -267,7 +267,7 @@
         const delta = T.gripDelta(column, drag.x, x, 1, frozenTable);
         drag.x = x;
         if (delta === null) return;
-        send(`${column.header} 경계 끌기`, `resize_column("${column.key}", ${fmt(delta)})`, () => {
+        send(`${column.header} 경계 드래그`, `resize_column("${column.key}", ${fmt(delta)})`, () => {
           const before = column.width;
           column.width = Math.fround(column.width + T.resizeDelta(column, delta));
           return `${column.header} 폭 ${fmt(before)} → ${fmt(column.width)}`;
@@ -275,7 +275,7 @@
       } else if (drag.kind === "bar" && frame.bar) {
         const delta = T.barDrag(frame.bar, drag.x, x);
         drag.x = x;
-        if (delta !== null) scrollMessage("가로 막대 끌기", delta);
+        if (delta !== null) scrollMessage("가로 스크롤바 드래그", delta);
       }
     });
     const endDrag = () => {

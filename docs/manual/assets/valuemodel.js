@@ -125,13 +125,13 @@
     return [{ kind: "change", value: delta }];
   }
 
-  // pointer_drag_target::on_press — 누른 자리로 손잡이가 곧장 간다.
+  // pointer_drag_target::on_press — 누른 자리로 핸들이 곧장 간다.
   function sliderPress(s, x, control) {
     const t = knobOffsetFor(s, x, control);
     return moveKnob(s, f(f(knobCenter(s) - s.x) - halfKnob(s)), t.offset, t.magnet);
   }
 
-  // pointer_drag_target::on_move — 앞뒤 포인터 자리의 손잡이 차이만 낸다. 지금 값을 읽지 않는다.
+  // pointer_drag_target::on_move — 앞뒤 포인터 자리의 핸들 차이만 낸다. 지금 값을 읽지 않는다.
   function sliderMove(s, previousX, previousControl, x, control) {
     const from = knobOffsetFor(s, previousX, previousControl).offset;
     const t = knobOffsetFor(s, x, control);
@@ -289,7 +289,7 @@
     return result;
   }
 
-  // stepped_number_input → 다음 글, 답이 없으면 null
+  // stepped_number_input → 다음 텍스트, 답이 없으면 null
   function steppedNumberInput(text, r, step) {
     const range = rangeOf(r);
     const scale = scaleOf(range);
