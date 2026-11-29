@@ -545,10 +545,11 @@
       const xi = D.messageBoxDismissIndex(cfg.roles);
       const lastReject = cfg.roles.lastIndexOf("reject");
       kv("기본 버튼 (채움)", di >= 0 ? `${nameOf(cfg, cfg.buttons[di].key)} — 마지막 accept` : "없음 — accept가 없다");
-      kv("첫 초점", ei >= 0 ? `${nameOf(cfg, cfg.buttons[ei].key)} — ${di >= 0 ? "마지막 accept" : lastReject >= 0 ? "accept가 없어 마지막 reject" : "역할로 못 갈라 첫 단추"}` : "없음 — 단추가 없다");
+      const onlyDestructive = cfg.roles.length > 0 && cfg.roles.every((r) => r === "destructive");
+      kv("첫 초점", ei >= 0 ? `${nameOf(cfg, cfg.buttons[ei].key)} — ${di >= 0 ? "마지막 accept" : lastReject >= 0 ? "accept가 없어 마지막 reject" : "역할로 못 갈라 destructive가 아닌 첫 단추"}` : onlyDestructive ? "없음 — destructive뿐이다. Tab을 쳐야 단추에 선다" : "없음 — 단추가 없다");
       let esc;
       if (!cfg.result) esc = "없음 — result가 비었다. Esc는 앱으로, 바깥 누름은 흡수";
-      else if (xi < 0) esc = "없음 — reject가 없고 단추가 하나가 아니다. Esc는 앱으로, 바깥 누름은 흡수";
+      else if (xi < 0) esc = `없음 — ${cfg.roles.length === 1 ? "하나뿐인 단추가 destructive다" : "reject가 없고 단추가 하나가 아니다"}. Esc는 앱으로, 바깥 누름은 흡수`;
       else esc = `${nameOf(cfg, cfg.buttons[xi].key)} — ${xi === lastReject ? "마지막 reject" : "하나뿐인 단추"}${cfg.outside ? "" : " (바깥 누름은 끔)"}`;
       kv("Esc · 바깥 누름", esc);
       if (M.open) kv("초점 · 테", M.focus ? `${nameOf(cfg, M.focus)} · 테 ${M.ring ? "켬" : "끔"}` : "없음");
@@ -568,7 +569,8 @@
       M.ring = false;
       render();
       if (takeFocus) box.focus({ preventScroll: true });
-      log(input, [], M.focus ? `첫 초점: ${nameOf(cfg, M.focus)} — 테 없이 선다. 첫 Tab이 테를 켠다` : "단추가 없어 첫 초점이 없다");
+      const noFocusWhy = cfg.roles.length ? "destructive뿐이라 첫 초점이 없다 — 뜨자마자 친 Enter는 아무것도 누르지 않는다. Tab을 쳐야 단추에 선다" : "단추가 없어 첫 초점이 없다";
+      log(input, [], M.focus ? `첫 초점: ${nameOf(cfg, M.focus)} — 테 없이 선다. 첫 Tab이 테를 켠다` : noFocusWhy);
     }
     // 앱이 닫는다 — 가둠이 사라지면 focus_return 자리로, 테를 켠 채
     function closeBox() {
@@ -602,7 +604,7 @@
         return;
       }
       if (!cfg.result || xi < 0) {
-        const why = !cfg.result ? "result가 비어 닫는 액션이 없다" : "reject가 없고 단추가 하나가 아니라 닫는 길이 없다";
+        const why = !cfg.result ? "result가 비어 닫는 액션이 없다" : cfg.roles.length === 1 ? "하나뿐인 단추가 destructive라 닫는 길이 아니다" : "reject가 없고 단추가 하나가 아니라 닫는 길이 없다";
         if (outside) log(input, [], `${why} — 바깥 누름은 흡수만 한다`);
         else {
           // 앱의 키 정책이 받은 Esc다. 재현의 앱은 초점을 재현 밖(본보기 선택)으로 내보낸다 — 가둠에서 나갈 길이다

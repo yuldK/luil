@@ -2,14 +2,15 @@
  *
  * tab_bar_element의 배치와 놓는 자리, 그리고 데모 앱의 처리를 JS로 옮겼다. 이름 옆 주석은 C++ 원본이다.
  *  - 대조한 것 (원본 줄을 그대로 오려 컴파일한 대조기와 무작위 입력으로 견줬다):
- *      fitted_tab_width·tab_step_offset (src/ui/tab_bar_element.cpp:900-937), clamp_scroll (layout_metrics.h:118-124),
- *      tab_bar_element::arrange (tab_bar_element.cpp:1113-1182)와 띠·레인의 배치 (strip_element.cpp:45-57·77-92,
- *      tab_bar_element.cpp:790-805), step_delta (1108), side_at·changes_order (74-78·94-103),
- *      데스크톱 데모의 이동·닫기·드러내기 (examples/demo/tabs_page.cpp:174-195·408-423·497-511),
- *      모바일 데모의 순서 바꾸기 (examples/mobile_demo/tabs_page.cpp:67-84).
- *  - 놓는 자리의 조합(탭이 먼저 답하고, 거절되면 막대의 끝 틈 — tab_bar_element.cpp:355-362·1059-1063·1076-1085)은
+ *      fitted_tab_width·tab_step_offset (src/ui/tab_bar_element.cpp:909-946), clamp_scroll (layout_metrics.h:118-124),
+ *      tab_bar_element::arrange (tab_bar_element.cpp:1122-1191)와 띠·레인의 배치 (strip_element.cpp:45-57·77-92,
+ *      tab_bar_element.cpp:799-814), step_delta (1117), side_at·changes_order (75-79·95-104),
+ *      데스크톱 데모의 이동·닫기·드러내기 (examples/demo/tabs_page.cpp:174-195·409-424·498-512),
+ *      모바일 데모의 순서 바꾸기 (examples/mobile_demo/tabs_page.cpp:67-88).
+ *    줄 번호는 기준 커밋 103a58d의 것이다. 모바일 데모의 처리는 2026-11-28에 "대상의 앞"에서 "대상의 자리"로 고쳐졌다.
+ *  - 놓는 자리의 조합(탭이 먼저 답하고, 거절되면 막대의 끝 틈 — tab_bar_element.cpp:356-363·1068-1072·1085-1094)은
  *    원본을 읽고 옮겼고, 대조기에도 같은 조합을 손으로 써서 견줬다.
- *  - 읽고만 옮긴 것: 메뉴 명령(다음 탭·왼쪽/오른쪽으로 이동, examples/demo/tabs_page.cpp:527-556), 끌기 문턱 6,
+ *  - 읽고만 옮긴 것: 메뉴 명령(다음 탭·왼쪽/오른쪽으로 이동, examples/demo/tabs_page.cpp:528-557), 끌기 문턱 6,
  *    끄는 동안 Esc 취소, 가운데 버튼 닫기.
  * C++의 float 계산은 Math.fround로 한 연산씩 맞춘다. 배율은 1이다 (논리 픽셀 = CSS 픽셀).
  */
@@ -94,7 +95,7 @@
       left = f(left + buttonWidth);
     }
 
-    // 띠 (strip_element::arrange). 처음 값은 앱의 scroll_offset 그대로다 (tab_bar_element.cpp:992).
+    // 띠 (strip_element::arrange). 처음 값은 앱의 scroll_offset 그대로다 (tab_bar_element.cpp:1001).
     const contentWidth = f(f(count) * tabWidth);
     const strip = { x: left, width: max(0, f(right - left)) };
     const viewportWidth = f(strip.width / scale);
@@ -184,16 +185,16 @@
     return { keys: next, revealed: true };
   }
 
-  // 모바일 데모의 순서 바꾸기 (tab_reorder_intent { moved, target }) — 대상의 앞에 끼운다.
+  // 모바일 데모의 순서 바꾸기 (tab_reorder_intent { moved, target }) — 대상 탭이 있던 index에 끼운다
+  // (examples/mobile_demo/tabs_page.cpp:77-86). 오른쪽으로 옮기면 대상의 뒤, 왼쪽으로 옮기면 앞이 된다.
   function mobileReorder(keys, moved, target) {
     if (moved === target) return keys.slice();
     const from = keys.indexOf(moved);
-    if (from < 0) return keys.slice();
+    const to = keys.indexOf(target);
+    if (from < 0 || to < 0) return keys.slice();
     const next = keys.slice();
     next.splice(from, 1);
-    let at = next.indexOf(target);
-    if (at < 0) at = next.length;
-    next.splice(at, 0, moved);
+    next.splice(to, 0, moved);
     return next;
   }
 

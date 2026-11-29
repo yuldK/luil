@@ -197,6 +197,21 @@
   }
 
   // draw_lines: 줄마다 그린 글과 x, 줄 상자의 가운데 y. 빈 글은 그리지 않는다 (draw_text)
+  // trim_hanging_end (src/ui/line_fold.cpp:89-102) — 접은 줄의 끝에 매단 공백을 걷어낸 길이(JS 문자열 index).
+  // 끝에서 글자소 하나씩 물러서며, 그 글자소가 코드포인트 하나이고 매다는 공백이면 걷어낸다.
+  // 공백 뒤 결합 부호는 그 공백과 한 글자소라 보이는 글자로 보고 멈춘다.
+  function trimHangingEnd(piece) {
+    const G = LB.graphemes(piece);
+    let k = G.length - 1;
+    while (k > 0) {
+      const previous = G[k - 1];
+      const cp = piece.codePointAt(previous.index);
+      if (LB.cpLen(cp) !== G[k].byte - previous.byte || !LB.hangs(cp)) break;
+      k -= 1;
+    }
+    return G[k].index;
+  }
+
   function drawLines(text, box, style, layout, ctx) {
     const out = { drawn: [], rect: { x: box.x, y: box.y, width: 0, height: 0 } };
     if (!text.length || !layout.lines.length) return out;
@@ -216,16 +231,24 @@
       const begin = Math.min(line.begin, total);
       const end = Math.min(Math.max(line.end, begin), total);
       let piece = sliceBytes(text, map, begin, end);
+      // 정렬할 폭을 잴 글의 길이다. 접은 줄은 끝에 매단 공백을 뺀다 (text_block.cpp:161-187)
+      let aligned = -1;
       if (style.wrap) {
         // 말줄임한 마지막 줄은 남은 글을 한 줄로 펴서(LF는 공백) 끝을 줄인다
         const lastTruncated = layout.truncated && index + 1 === layout.lines.length;
         if (lastTruncated) piece = piece.replace(/\n/g, " ");
+        const ranged = piece.length;
         while (piece.length && (piece.endsWith("\n") || piece.endsWith("\r"))) piece = piece.slice(0, -1);
         if (lastTruncated) piece = elideText(piece, box.width, size, shaping);
+        // 공백에서 접은 줄은 그 공백이 줄 끝에 매달린다. 줄 폭이 그 공백을 빼므로 정렬도 같은 폭으로 한다.
+        // 문단·글의 끝 줄은 공백을 그대로 두고, 말줄임한 마지막 줄은 줄인 글을 다시 잰다.
+        const nextIndex = end < total ? map.get(end) : -1;
+        const paragraphEnd = end >= total || text[nextIndex] === "\n" || text[nextIndex] === "\r" || piece.length !== ranged;
+        if (!lastTruncated && !paragraphEnd) aligned = trimHangingEnd(piece);
       } else {
         piece = elided(piece, style.elide, box.width, size, shaping);
       }
-      const width = measureText(piece, size);
+      const width = measureText(aligned < 0 ? piece : piece.slice(0, aligned), size);
       let offset = 0;
       if (style.align === "end") offset = box.width - width;
       else if (style.align === "center") offset = (box.width - width) * 0.5;

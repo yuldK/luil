@@ -177,8 +177,14 @@
       }
       if (state.wrap && m.height > s.height + 1e-6) facts.push(`줄 높이의 합(${fmt(m.height)})이 칸 높이(${s.height})보다 크다. label은 자르지 않으므로 아래 줄이 칸 밖에 그려진다 — 이웃을 덮는다.`);
       if (!state.wrap && /[\r\n]/.test(state.text)) facts.push("한 줄 label이라 줄바꿈을 공백 하나로 그리고 잰다 (single_line_break::space).");
-      if (state.align !== "start" && r.drawn.some((d) => visibleWidth(d) < d.width - eps))
-        facts.push("정렬은 줄 끝 공백까지 잰 폭으로 한다 — 접힌 줄 끝에 매단 공백도 들어간다. 그래서 그 줄의 글은 공백만큼(가운데 정렬은 절반) 안쪽에 서고, 공백까지 칸보다 넓으면 상자 왼쪽으로 나간다.");
+      if (state.align !== "start") {
+        // 줄 끝에 공백이 있는 줄: 접은 줄은 그 공백을 빼고 맞추고(trim_hanging_end), 문단·글의 끝 줄은 공백까지 잰다
+        const trailing = (d) => visibleWidth(d) < TB.measureText(d.text, FONT) - eps;
+        if (r.drawn.some((d) => trailing(d) && d.width <= visibleWidth(d) + eps))
+          facts.push("공백에서 접은 줄은 끝에 매단 공백을 뺀 폭으로 맞춘다 — 줄 폭과 같은 기준이라 끝(가운데 정렬은 가운데)에 바로 선다.");
+        if (r.drawn.some((d) => trailing(d) && d.width > visibleWidth(d) + eps))
+          facts.push("문단이나 글의 끝 줄은 끝 공백까지 잰 폭으로 맞춘다 — 접은 줄이 아니라 줄 폭도 그 공백을 넣는다. 그래서 그 줄의 글은 공백만큼(가운데 정렬은 절반) 안쪽에 선다.");
+      }
       if (r.drawn.some((d) => visibleWidth(d) > r.textBox.width + eps))
         facts.push("후보가 없는 줄은 글자소 경계에서 자르되, 글자소 하나는 상자보다 넓어도 남긴다. 상자를 자르지 않는다.");
       if (state.wrap && m.truncated) facts.push("max_lines를 넘겨, 마지막 보이는 줄이 남은 글 전체를 한 줄로 펴서 끝을 줄였다 (elide 설정과 상관없이 끝이다).");

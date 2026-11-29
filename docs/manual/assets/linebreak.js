@@ -234,5 +234,7 @@
     return text.slice(start, end);
   }
 
-  window.LuilLineBreak = { classOf, units, decisions, opportunities, graphemes, wrap, sliceBytes, byteLength, cpLen, unicode: D.unicode };
+  // line_break_hangs: 줄 끝에 매달리는 공백인가 (U+0020·U+3000 등 GL이 아닌 너비 있는 Zs)
+  const hangs = (cp) => inTable("hanging", cp);
+  window.LuilLineBreak = { classOf, units, decisions, opportunities, graphemes, wrap, sliceBytes, byteLength, cpLen, hangs, unicode: D.unicode };
 })();

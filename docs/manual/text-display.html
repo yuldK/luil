@@ -262,13 +262,13 @@
         </header>
         <div class="lw" data-title="글 상자" data-surface="label_element · measure_text_block · draw_text_block" data-reset id="tb-lab">
           <div class="lw-body tb-grid"></div>
-          <div class="lw-foot">옮긴 것: <code>text_block.cpp</code>의 <code>wrap_lines</code>·<code>single_line</code>·<code>draw_lines</code>·<code>measure_text_block</code>, <code>draw_primitives.cpp</code>의 말줄임 셋과 <code>single_line_text</code>, <code>label_element.cpp</code>의 <code>block_style</code>·<code>measure_wrap</code>·<code>preferred_size</code>·그리기, <code>text_layout.cpp</code>의 문단 고리. 접기 자체는 <a class="xref" href="text.html#s6">텍스트 처리의 실험</a>과 같은 이식이다. 원본 C++을 그대로 컴파일한 대조기(Skia 경계만 대역)에 무작위 label 설정 4만 건을 넣어 줄 구간·truncated·폭·높이·<code>preferred_size</code>·그린 글·x·줄 자리가 모두 같음을 확인했다 (배율 1, 시스템 글자 표 없음, 보통 굵기). 원본과 다른 것은 셋이다. 글꼴 폭은 단순 측정기다 — 글자 크기 10에서 ASCII 글자소는 6, 그 밖은 10이다. 글자소는 브라우저의 <code>Intl.Segmenter</code>로 나눈다. baseline은 글꼴 metrics라 그리지 않고 줄 상자만 그린다.</div>
+          <div class="lw-foot">옮긴 것: <code>text_block.cpp</code>의 <code>wrap_lines</code>·<code>single_line</code>·<code>draw_lines</code>·<code>measure_text_block</code>, <code>draw_primitives.cpp</code>의 말줄임 셋과 <code>single_line_text</code>, <code>label_element.cpp</code>의 <code>block_style</code>·<code>measure_wrap</code>·<code>preferred_size</code>·그리기, <code>text_layout.cpp</code>의 문단 고리. 접기 자체는 <a class="xref" href="text.html#s6">텍스트 처리의 실험</a>과 같은 이식이다. 원본 C++을 그대로 컴파일한 대조기(Skia 경계만 대역)에 무작위 label 설정 4만 건을 넣어 줄 구간·truncated·폭·높이·<code>preferred_size</code>·그린 글·x·줄 자리가 모두 같음을 확인했다 — 기준 커밋 103a58d의 고친 정렬(<code>trim_hanging_end</code>)로 다시 지어 견줬다 (배율 1, 시스템 글자 표 없음, 보통 굵기). 원본과 다른 것은 셋이다. 글꼴 폭은 단순 측정기다 — 글자 크기 10에서 ASCII 글자소는 6, 그 밖은 10이다. 글자소는 브라우저의 <code>Intl.Segmenter</code>로 나눈다. baseline은 글꼴 metrics라 그리지 않고 줄 상자만 그린다.</div>
         </div>
         <div class="callout think">
           <i class="ci" aria-hidden="true">&#xEA61;</i>
           <div>
             <p class="ttl">해 볼 것</p>
-            <p>"끝 정렬"에서 칸 폭을 움직여 보라. 공백에서 접힌 줄은 오른쪽 끝에 붙지 않고 매단 공백만큼 안쪽에 선다 — 이 견본에서는 마지막 줄만 끝에 붙는다. "두 줄까지"에서 <code>max_lines</code>를 0으로 바꾸고 "높이 맞추기"를 누르면 <code>preferred_size</code>가 답할 높이가 된다. "경로"에서 <code>elide</code>를 셋 다 골라 보고, <code>wrap</code>을 켜면 <code>elide</code>가 더는 듣지 않는 것도 보라.</p>
+            <p>"끝 정렬"에서 칸 폭을 움직여 보라. 공백에서 접힌 줄도 매단 공백을 뺀 폭으로 맞춰 오른쪽 끝에 붙는다 — 2026-11-28 전의 판은 매단 공백만큼 안쪽에 섰다. "두 줄까지"에서 <code>max_lines</code>를 0으로 바꾸고 "높이 맞추기"를 누르면 <code>preferred_size</code>가 답할 높이가 된다. "경로"에서 <code>elide</code>를 셋 다 골라 보고, <code>wrap</code>을 켜면 <code>elide</code>가 더는 듣지 않는 것도 보라.</p>
           </div>
         </div>
       </section>
@@ -2072,7 +2072,7 @@ namespace luil {
           <li><strong><code>padding</code>은 바탕이 없어도 글을 들인다.</strong> 주석은 "바탕이 있을 때"지만 코드는 늘 좌우를 줄인다. 위아래는 들이지 않는다.</li>
           <li><strong>글이 빈 label은 바탕도 그리지 않는다.</strong> <code>notice</code>·<code>raised</code> 띠를 빈 글로 자리만 잡아 둘 수 없다.</li>
           <li><strong>접는 label은 상자를 자르지 않고, 한 줄이어도 위에 붙는다.</strong> 칸이 줄 수보다 낮으면 아래 줄이 이웃을 덮는다. 높이는 <code>measure_wrap</code>·<code>preferred_size</code>로 받거나 <code>max_lines</code>로 막는다. 한 줄 label은 세로 가운데인데 <code>wrap</code>이면 위에서부터 쌓는다.</li>
-          <li><strong>끝·가운데 정렬은 줄 끝 공백까지 잰 폭으로 맞춘다.</strong> 공백에서 접힌 줄은 그 공백이 줄 끝에 매달린다. 매단 공백은 줄 폭(<code>measure_wrap</code>의 <code>width</code>)에서는 빠지지만 정렬에는 들어간다. 그래서 그 줄의 글은 공백만큼(가운데 정렬은 절반) 안쪽에 서고, 공백까지 칸보다 넓으면 상자 왼쪽으로 나간다. 공백으로 끝나지 않는 줄(하이픈·슬래시 뒤, 한자 사이, 비상 분할, 문단의 끝)은 끝에 붙는다. 원본을 컴파일한 대조기로 확인했다 — 실기에서 보지는 않았다 (<a class="xref" href="#lab">실습</a>의 "끝 정렬").</li>
+          <li><strong>문단 끝 줄의 공백은 끝·가운데 정렬을 밀어낸다.</strong> 공백에서 접힌 줄은 그 공백이 줄 끝에 매달리고, 정렬은 줄 폭(<code>measure_wrap</code>의 <code>width</code>)과 같이 그 공백을 뺀 폭으로 한다 (<code>trim_hanging_end</code>, <code>text_block.cpp:161-187</code>). 그러나 문단이나 글의 끝 줄은 접은 줄이 아니라 끝 공백이 남고 줄 폭에도 든다 — 그 줄의 글은 공백만큼(가운데 정렬은 절반) 안쪽에 선다. 끝 공백은 앱이 글에서 걷어낸다. 2026-11-28 전의 판은 접은 줄도 공백까지 잰 폭으로 맞춰 공백만큼 안쪽에 섰고, 공백까지 칸보다 넓으면 상자 왼쪽으로 나갔다. 원본을 컴파일한 대조기로 확인했다 — 실기에서 보지는 않았다 (<a class="xref" href="#lab">실습</a>의 "끝 정렬").</li>
           <li><strong>손으로 지은 측정 문맥은 앱 스타일을 모른다.</strong> <code>measure_context { .scale, .measurer }</code>만 적으면 정책 칸이 빈 글을 내장 스타일(<code>hangul_words</code>)로 잰다. 앱이 <code>unicode</code>를 골랐다면 화면과 줄 수가 갈린다. <code>.style</code>을 싣거나 칸에 정책을 적는다. 빈 칸을 <code>== hangul_words</code>로 견주면 거짓이니, 견줄 때는 <code>line_break_for</code>로 푼 값을 쓴다.</li>
           <li><strong>접지 않는 글의 줄바꿈은 공백이다.</strong> 앱 스타일의 기본 <code>single_line_break::space</code> 때문에 한 줄 label·tooltip·배지의 <code>\n</code>이 사라진다. 여러 줄은 <code>wrap</code>을 켠다.</li>
           <li><strong>markdown은 시스템 글자 크기를 따르지 않는다.</strong> 블록 크기는 <code>font_size</code> × 화면 배율이다. label과 나란히 두면 사용자가 글자를 키울 때 markdown만 작다.</li>

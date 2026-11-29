@@ -973,7 +973,7 @@ namespace sample {
         <div class="prose">
           <ul>
             <li><code>reorder(moved, target)</code>를 달면 모든 행이 끌 수 있고 받을 수 있는 자리가 되고, 왼쪽에 손잡이 그림이 선다. 손잡이는 그림일 뿐이고 끌기는 행 어디서나 시작한다. 따로 켜는 플래그가 없다 — "손잡이는 있는데 끌리지 않는" 조합이 생기지 않는다.</li>
-            <li>"target 자리로"의 뜻은 앱이 정한다. 이 데모는 "지우고 대상 <strong>앞</strong>에 끼운다"라서 어느 쪽으로 끌든 놓은 행의 바로 위에 선다. 그래서 이 데모로는 맨 끝 자리로 옮길 수 없다. 뒤에 끼울지는 앱이 두 키의 순서를 보고 정할 수 있다.</li>
+            <li>"target 자리로"의 뜻은 앱이 정한다. 이 데모는 대상 행의 index를 먼저 잡아 두고, 옮길 행을 지운 뒤 그 index에 끼운다. 그래서 아래로 끌면 대상의 뒤, 위로 끌면 대상의 앞에 서고 맨 끝 자리로도 옮길 수 있다. 2026-11-28 전의 판은 "지우고 대상 <strong>앞</strong>에 끼운다"여서 바로 아래 이웃에 놓으면 제자리였고 맨 끝으로는 옮길 수 없었다.</li>
             <li>받는 쪽은 같은 목록의 행이고, 자기 자신 위와 밖에서 온 파일 끌기는 받지 않는다.</li>
             <li>트리에서는 "저 자리로"가 앞·뒤·자식으로 갈리므로 <code>reorder</code>의 뜻이 하나가 아니다. 계층의 끌어 놓기는 가상 목록의 <code>drop</code>으로 앱이 정한다.</li>
           </ul>
@@ -2034,7 +2034,7 @@ struct pick_file_intent
             <li>플랫폼별 기본 행 높이는 없다. 두 목록 모두 24 논리 픽셀이고, 휴대폰 데모도 데스크톱과 같은 높이를 쓴다. 터치에 더 큰 행이 필요하면 앱이 <code>row_height</code>(가상 목록은 항목별 <code>height</code>)를 정한다.</li>
             <li>Android host는 길게 누르기·이동 허용치를 시스템 설정으로 덮고, 길게 누르기 햅틱을 켜서 시작한다. iOS도 햅틱을 켜서 시작한다. Windows는 끈 채다.</li>
             <li>Windows는 두 번 누름 시간을 <code>GetDoubleClickTime()</code>으로 받는다.</li>
-            <li>macOS는 Command+←/→를 Home/End로 바꿔 보낸다. 그리고 Command를 주 단축키와 meta 둘 다로 싣는데, 가상 목록의 key handler는 Alt·Meta가 함께면 키를 쓰지 않는다 — 그래서 <strong>macOS의 Command+A는 가상 목록의 <code>select_all</code>에 닿지 않는다</strong> (test 없이 코드에서 확인한 동작).</li>
+            <li>macOS는 Command+←/→를 Home/End로 바꿔 보낸다. 그리고 Command를 주 단축키와 meta 둘 다로 싣는다. 가상 목록의 key handler는 Alt나 Meta가 함께면 키를 흘리되, <strong>주 단축키를 맡은 Meta(macOS의 Command)의 A만은 받아 <code>select_all</code>을 낸다</strong> — 그래서 Command+A가 Ctrl+A처럼 모두 고른다. Windows 키와 함께 누른 Ctrl+A, Command+화살표는 뜻을 정하지 않아 지금처럼 흘린다 (<code>virtual_list_element.cpp:541-545</code>, <code>key_pressed_event::non_primary_meta_down</code>, 시험 "Command+A on macOS selects all like Ctrl+A …"). 2026-11-28 전의 판은 Meta가 함께면 모든 키를 흘려 Command+A가 닿지 않았다.</li>
           </ul>
         </div>
       </section>
@@ -2084,7 +2084,7 @@ struct pick_file_intent
           <details class="faq"><summary>클릭은 "고르기", Enter와 더블 클릭은 "열기"로 가르려면?</summary><div class="faq-a"><p class="faq-short">가상 목록에 <code>select</code>(클릭), <code>activate</code>(Enter·Space), <code>double_click</code>(두 번 누름)을 따로 준다.</p><p><code>list_element</code>에는 그 갈래가 없다 — Enter가 곧 <code>select</code>다.</p></div></details>
           <details class="faq"><summary>행을 우클릭하면 그 행이 골라지나?</summary><div class="faq-a"><p class="faq-short">골라지지 않는다. <code>context_menu(key, context)</code>만 난다.</p><p>"고르지 않은 행을 우클릭하면 그 행만 고르고 연다"(탐색기 규칙)는 앱이 <code>selection_contains</code>로 보고 <code>selection_pick</code>을 불러 만든다 (<a class="xref" href="#build-menu">컨텍스트 메뉴</a>).</p></div></details>
           <details class="faq"><summary>행에 체크 박스를 둘 수 있나? 폴더의 "일부"는?</summary><div class="faq-a"><p class="faq-short">목록 설정에는 없다. 표의 <code>check_column</code>·<code>check_state_of</code>·<code>toggle_check</code>를 쓴다.</p><p>폴더의 일부 상태는 앱이 <code>aggregate_check</code>로 계산해 <code>check_state::mixed</code>로 답한다. 가지를 누르면 자식 전부를 바꾸는 전파도 앱이 한다 (<a class="xref" href="#build-check">체크 박스</a>).</p></div></details>
-          <details class="faq"><summary>끌어서 순서를 바꿀 때 "앞에/뒤에/안에"는?</summary><div class="faq-a"><p class="faq-short">라이브러리는 구분하지 않는다. 놓을 자리는 언제나 행 전체다.</p><p><code>list_element</code>는 <code>reorder(moved, target)</code> 하나이고 데모는 대상 앞에 끼운다. 가상 목록은 받는 행에 <code>drop</code>이 오고 뜻은 앱이 정한다.</p></div></details>
+          <details class="faq"><summary>끌어서 순서를 바꿀 때 "앞에/뒤에/안에"는?</summary><div class="faq-a"><p class="faq-short">라이브러리는 구분하지 않는다. 놓을 자리는 언제나 행 전체다.</p><p><code>list_element</code>는 <code>reorder(moved, target)</code> 하나이고 데모는 대상 행이 있던 자리로 옮긴다(아래로 옮기면 대상의 뒤, 위로 옮기면 앞). 가상 목록은 받는 행에 <code>drop</code>이 오고 뜻은 앱이 정한다.</p></div></details>
           <details class="faq"><summary>같은 키를 두 목록에 써도 되나?</summary><div class="faq-a"><p class="faq-short">가상 목록끼리는 된다. <code>list_element</code>끼리는 안 된다.</p><p>가상 목록의 자리표에는 목록 owner가 든다. <code>list_element</code>의 행 id는 <code>{ list_row, key }</code>라 같은 표면에서 겹치면 <code>duplicate_ids()</code>에 나타나고 초점·액션이 첫 행으로 간다.</p></div></details>
           <details class="faq"><summary>고른 자식이 든 부모를 접으면 선택과 초점은?</summary><div class="faq-a"><p class="faq-short">라이브러리는 고치지 않는다. 앱이 고친다.</p><p><code>list_element</code>는 초점 행이 사라져 초점이 거둬지고, <code>selected</code>는 그대로지만 그 행이 없어 고른 것으로 그려지지 않는다. 가상 목록은 첫 활성 항목을 커서로 본다. 그대로 두고 다시 펴면 그 자식이 다시 고른 행(가상 목록은 커서도)이 된다. 앱이 커서를 부모로 올리거나, <code>selection_reconcile</code>을 부르면 커서가 접힌 가지 다음 줄로 간다.</p></div></details>
           <details class="faq"><summary>펼칠 때 자식을 불러오려면 (지연 로딩)?</summary><div class="faq-a"><p class="faq-short">노드를 <code>node_load::unloaded</code>로 두고, 펼침 메시지에서 <code>tree_nodes_to_load</code>와 <code>request_ledger</code>로 요청한다.</p><p>자식이 없어도 <code>unloaded</code>면 가지로 보인다. 요청한 노드는 <code>loading</code>으로 바꾸고, 결과는 <code>settle</code>이 참일 때만 들인다. 실패 줄은 Enter로 다시 시도할 수 있게 활성이다 (<a class="xref" href="#lab">실습</a>에서 해 볼 수 있다).</p></div></details>
@@ -2093,7 +2093,7 @@ struct pick_file_intent
           <details class="faq"><summary>글자를 치면 어디로 가나?</summary><div class="faq-a"><p class="faq-short">라벨 접두(대소문자 무시)로 찾는다. 1초가 지나면 질의를 잊는다.</p><p>첫 글자는 다음 항목부터, 이어 친 글자는 지금 항목부터 찾는다. <code>list_element</code>는 초점을 옮기고, 가상 목록은 <code>move</code>를 낸다. 맞는 것이 없어도 글자는 목록이 삼킨다.</p></div></details>
           <details class="faq"><summary>목록이 비었을 때 안내 글은?</summary><div class="faq-a"><p class="faq-short">설정은 없다. 목록 대신 글을 짓거나 고를 수 없는 안내 줄을 싣는다 (<a class="xref" href="#build-empty">빈 상태</a>).</p></div></details>
           <details class="faq"><summary>행 높이를 행마다 다르게 할 수 있나?</summary><div class="faq-a"><p class="faq-short"><code>virtual_list_element</code>만 된다 — <code>virtual_list_item::height</code> (0이면 <code>row_height</code>).</p><p>Page 키도 실제 높이로 잰다. <code>list_element</code>는 모든 행이 <code>row_height</code>다. 격자 모드는 항목별 높이를 보지 않는다.</p></div></details>
-          <details class="faq"><summary>macOS에서 Command+A로 다 고르지 못한다.</summary><div class="faq-a"><p class="faq-short">코드상 그렇게 동작한다. 가상 목록의 key handler는 Meta가 함께면 키를 쓰지 않는데, macOS host는 Command를 meta로도 싣는다.</p><p>test로 잠긴 동작은 아니고 소스를 따라가 확인한 것이다. 앱이 메뉴의 "전체 선택"이나 자기 단축키로 <code>select_all</code>과 같은 메시지를 내면 된다.</p></div></details>
+          <details class="faq"><summary>macOS에서 Command+A로 다 고를 수 있나?</summary><div class="faq-a"><p class="faq-short">된다. 가상 목록의 key handler가 주 단축키를 맡은 Meta(Command)의 A를 받아 <code>select_all</code>을 낸다.</p><p>macOS host는 Command를 주 단축키와 <code>meta</code> 둘 다로 싣는다. key handler는 <code>key_pressed_event::non_primary_meta_down()</code>으로 주 단축키가 아닌 Meta(Windows 키)만 가려 흘린다. Command+화살표는 아직 뜻을 정하지 않아 흘린다. 2026-11-28 전의 판은 <code>meta</code>만 보고 모든 키를 흘려 Command+A가 닿지 않았다 (시험 <code>keyboard_selection_tests.cpp</code>).</p></div></details>
         </div>
       </section>
 

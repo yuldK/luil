@@ -6,6 +6,7 @@
  *  - 앱 쪽(logic thread): 위젯 예제처럼 목록을 들고 next_tick에 가장 이른 만료 시각을 답하고 tick에서 지운다.
  *    실행 취소의 두 메시지(toast_undo_intent, toast_request_intent)는 데스크톱 데모의 것이다.
  *  - 다 흐려진 토스트도 지우기 전까지 tree에 남아 몸이 누름을 흡수한다 (hit_opaque). 점선은 그 자리를 보이는 표시다.
+ *  - duration이 있는 토스트의 동작 단추는 만료 시각이 지나면 눌러도 액션을 부르지 않는다 (toast_element.cpp:35-46).
  * 그림은 luil의 실제 렌더링이 아니라 같은 치수(높이 40, 폭 320, 단추 64×24, 논리 픽셀)로 그린 재현이다.
  */
 (function () {
@@ -225,11 +226,16 @@
     function pressAction(id, input) {
       const toast = S.toasts.find((x) => x.id === id);
       if (!toast) return;
-      const invisible = T.opacityAt(toast, now(), 1) <= 0;
+      // 만료 시각(shown_at + duration)이 지난 누름은 액션을 부르지 않는다. 누름을 처리하는 순간의 시계로 견준다.
+      if (toast.duration > 0 && now() >= toast.shown_at + toast.duration) {
+        log(input + " (보이지 않는 단추)", [], "만료 시각이 지난 누름이라 액션을 부르지 않는다 — 메시지가 없다. 몸은 지울 때까지 그 자리의 누름을 흡수한다");
+        return;
+      }
+      const fading = T.opacityAt(toast, now(), 1) < 1;
       S.toasts = S.toasts.filter((x) => x.id !== id);
       const added = push("되돌렸습니다.", "success", UNDO_DONE_MS, false);
       frame();
-      log(input + (invisible ? " (보이지 않는 단추)" : ""), [`toast_undo_intent { u8"${id}" }`, 'toast_request_intent { u8"되돌렸습니다.", toast_severity::success }'], `한 누름이 메시지 둘을 낸다. 앱: ${id} 지움, ${added} 더함${invisible ? ". 다 흐려진 토스트의 단추도 지우기 전까지 눌린다" : ""}`);
+      log(input, [`toast_undo_intent { u8"${id}" }`, 'toast_request_intent { u8"되돌렸습니다.", toast_severity::success }'], `한 누름이 메시지 둘을 낸다. 앱: ${id} 지움, ${added} 더함${fading ? ". 흐려지는 동안(만료 전)은 단추가 그대로 동작한다" : ""}`);
     }
 
     function drawState(at, list) {
@@ -286,7 +292,7 @@
       log(pruneCb.checked ? "앱이 만료를 지운다" : "앱이 만료를 지우지 않는다", [], pruneCb.checked ? "next_tick이 가장 이른 만료 시각을 답한다. 이미 지난 것은 곧바로 tick이 지운다" : "next_tick이 비었다. 다 흐려진 토스트가 목록과 tree에 남는다");
       frame();
     });
-    ghostCb.addEventListener("change", () => log(ghostCb.checked ? "시간 토스트에도 동작을 단다" : "동작은 계속 남는 토스트에만", [], ghostCb.checked ? "다음에 올리는 시간 토스트부터. 흐려진 뒤에도 지우기 전까지 단추가 눌린다" : "데모의 규칙이다"));
+    ghostCb.addEventListener("change", () => log(ghostCb.checked ? "시간 토스트에도 동작을 단다" : "동작은 계속 남는 토스트에만", [], ghostCb.checked ? "다음에 올리는 시간 토스트부터. 흐려지는 300ms 동안은 눌리고, 다 흐려진(만료된) 뒤의 누름은 아무것도 내지 않는다" : "데모의 규칙이다"));
     outlineCb.addEventListener("change", () => draw());
 
     function reset() {

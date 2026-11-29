@@ -244,7 +244,7 @@
               <div class="dl-log" data-ts="log" aria-live="polite" aria-label="메시지 기록"></div>
             </div>
           </div>
-          <div class="lw-foot">불투명도·다시 그리기 예고·장 수·자리는 원본을 함수 단위로 옮긴 <code>assets/toastmodel.js</code>다 — <code>toast_element::opacity_at</code>·<code>next_update</code>, <code>toast_stack_element</code>의 생성자(장 수)와 <code>arrange</code>(자리). 원본 줄을 잘라 그대로 컴파일한 대조기의 무작위 입력 6만 건과 <code>toast_element_tests.cpp</code>의 기대값에 단정밀도까지 같음을 확인했다. 그리기는 예고대로만 한다: 흐려지기 시작할 때까지 쉬고, 흐려지는 동안 매 frame, 끝나면 멈춘다. 앱 쪽 지우기는 위젯 예제처럼 가장 이른 만료 시각에 timer 하나를 걸어 흉내 냈고, 실행 취소의 두 메시지는 데모의 것이다. 움직임 줄이기 설정에서도 300ms 흐려짐을 남긴다 — luil이 그렇다 (자리는 움직이지 않는다). 토스트 안의 치수(글리프 칸 16, 단추 64×24, 글 줄이기)는 그리기 코드를 읽어 옮긴 근사이고 대조하지 않았다. 다 흐려진 토스트의 점선은 luil이 그리지 않는다 — tree에 남은 자리를 보이려는 표시다. 재현의 토스트는 화면 읽기에 따로 알리지 않는다 (기록 창이 polite로 알린다).</div>
+          <div class="lw-foot">불투명도·다시 그리기 예고·장 수·자리는 원본을 함수 단위로 옮긴 <code>assets/toastmodel.js</code>다 — <code>toast_element::opacity_at</code>·<code>next_update</code>, <code>toast_stack_element</code>의 생성자(장 수)와 <code>arrange</code>(자리). 원본 줄을 잘라 그대로 컴파일한 대조기의 무작위 입력 6만 건과 <code>toast_element_tests.cpp</code>의 기대값에 단정밀도까지 같음을 확인했다. 그리기는 예고대로만 한다: 흐려지기 시작할 때까지 쉬고, 흐려지는 동안 매 frame, 끝나면 멈춘다. 앱 쪽 지우기는 위젯 예제처럼 가장 이른 만료 시각에 timer 하나를 걸어 흉내 냈고, 실행 취소의 두 메시지는 데모의 것이다. 움직임 줄이기 설정에서도 300ms 흐려짐을 남긴다 — luil이 그렇다 (자리는 움직이지 않는다). 만료 시각이 지난 동작 단추의 누름이 아무것도 내지 않는 것은 <code>toast_element.cpp:35-46</code>을 읽고 옮겼다 (대조기 밖이다). 토스트 안의 치수(글리프 칸 16, 단추 64×24, 글 줄이기)는 그리기 코드를 읽어 옮긴 근사이고 대조하지 않았다. 다 흐려진 토스트의 점선은 luil이 그리지 않는다 — tree에 남은 자리를 보이려는 표시다. 재현의 토스트는 화면 읽기에 따로 알리지 않는다 (기록 창이 polite로 알린다).</div>
         </div>
       </section>
 
@@ -469,7 +469,7 @@
 </script></div>
           <ol class="walk-steps-src">
             <li data-lines="560-563" data-title="쌓음 설정">오른쪽 아래, 넷까지.</li>
-            <li data-lines="573-575" data-title="동작은 계속 남는 토스트에만">흐려져 보이지 않는 토스트의 단추가 눌리는 일을 막는다. 단추는 흐려짐과 무관하게 tree에 남기 때문이다.</li>
+            <li data-lines="573-575" data-title="동작은 계속 남는 토스트에만">사라지는 토스트에는 누를 틈을 두지 않는다는 데모의 선택이다. 라이브러리는 만료 시각이 지난 누름을 이미 무시하지만(<code>toast_element.cpp:35-46</code>), 흐려지는 300ms 동안은 단추가 그대로 눌린다.</li>
             <li data-lines="576-584" data-title="한 누름, 메시지 둘">되돌리기와 확인 토스트 요청을 함께 낸다. 동작은 input thread에서 불리고 두 메시지가 차례로 logic thread에 간다.</li>
           </ol>
         </div>
@@ -1482,7 +1482,7 @@ namespace sample {
           <li><strong>흐려짐과 지우기의 시간이 따로 적힌다.</strong> 한쪽만 바꾸면 흐려진 뒤에도 남거나 흐려지기 전에 사라진다. 항목마다 <code>duration</code>을 들고 두 쪽에 같은 값을 쓴다.</li>
           <li><strong><code>maximum_count</code>는 목록의 앞에서부터 센다.</strong> 새 토스트를 끝에 더하는 앱에서는 넘친 새 토스트가 옛 것이 지워질 때까지 보이지 않는다. 그동안에도 그 토스트의 시계는 간다.</li>
           <li><strong>쌓음의 폭은 줄지 않는다.</strong> <code>width</code>(320)와 <code>margin</code>(16)으로 자리를 잡고 자리 폭으로 자르지 않는다. 336 논리 픽셀보다 좁은 자리에서는 반대편으로 넘친다.</li>
-          <li><strong>흐려지는 토스트의 단추도 눌린다.</strong> 다 흐려진 뒤에도 지우기 전까지는 보이지 않는 단추가 눌린다. 데모는 그래서 계속 남는 토스트에만 동작을 단다.</li>
+          <li><strong>흐려지는 동안의 단추는 눌린다.</strong> 만료 전 300ms의 흐려짐 동안은 단추가 그대로 동작한다. 만료 시각이 지난 누름은 액션을 부르지 않는다 — 다 흐려진 보이지 않는 단추가 유령처럼 눌리지 않게 한 것이다 (<code>toast_element.cpp:35-46</code>, 시험 <code>toast_element_tests.cpp</code>). 견주는 시각은 누름을 처리하는 순간의 <code>std::chrono::steady_clock::now()</code>라서, 그리기 문맥의 <code>now</code>를 따로 흘리는 앱(멈춘 시계로 찍는 화면)도 <code>shown_at</code>만은 실제 시계의 값이어야 단추가 눌린다.</li>
           <li><strong>마우스를 올려도 멈추지 않는다.</strong> 불투명도는 시각만의 함수다. 읽는 중에 사라지면 곤란한 글은 계속 남는 토스트나 정보 막대로 띄운다.</li>
           <li><strong>흐려짐은 움직임 줄이기 설정을 보지 않는다.</strong> <code>next_update</code>·<code>opacity_at</code>에 그 갈래가 없다. 자리는 움직이지 않고 300ms 동안 불투명도만 준다.</li>
           <li><strong>토스트에는 닫기 단추·밀어 닫기가 없다.</strong> 동작 단추를 닫기로 쓰거나 만료를 기다린다.</li>

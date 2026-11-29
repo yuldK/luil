@@ -143,19 +143,21 @@
   }
   // message_box_default_index — 마지막 accept (Enter의 대상)
   const messageBoxDefaultIndex = (roles) => lastIndexOf(roles, "accept");
-  // message_box_entry_index — 마지막 accept, 없으면 마지막 reject, 그것도 없으면 첫 단추
+  // message_box_entry_index (message_box_element.cpp:174-191) — 마지막 accept, 없으면 마지막 reject,
+  // 그것도 없으면 destructive가 아닌 첫 단추. destructive뿐이거나 단추가 없으면 서지 않는다(-1).
   function messageBoxEntryIndex(roles) {
     const accept = messageBoxDefaultIndex(roles);
     if (accept >= 0) return accept;
     const reject = lastIndexOf(roles, "reject");
     if (reject >= 0) return reject;
-    return roles.length ? 0 : -1;
+    return roles.findIndex((r) => r !== "destructive");
   }
-  // message_box_dismiss_index — 마지막 reject, 없고 단추가 하나면 그 단추
+  // message_box_dismiss_index (message_box_element.cpp:193-206) — 마지막 reject, 없고 단추가 하나면
+  // 그 단추. 단 그 하나가 destructive면 서지 않는다.
   function messageBoxDismissIndex(roles) {
     const reject = lastIndexOf(roles, "reject");
     if (reject >= 0) return reject;
-    return roles.length === 1 ? 0 : -1;
+    return roles.length === 1 && roles[0] !== "destructive" ? 0 : -1;
   }
   // message_box_stacks_buttons — 폭의 합 + 8 × (개수 − 1)이 안쪽 폭 + 0.01을 넘으면 쌓는다
   const BUTTON_GAP = 8; // button_gap

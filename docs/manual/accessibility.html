@@ -242,7 +242,7 @@ TEST_CASE("A container takes its name from the access name, not a visible toolti
             </tbody>
           </table>
         </div>
-        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">이름 없는 단추는 소음이라 사라진다</span>누를 수 있는 요소라도 이름이 비면 역할이 <code>none</code>이라 접근 tree에서 빠진다. 오류도 경고도 없다. 탭 막대의 닫기 단추가 바로 그 경우라 보조 기술에 없다 — <a class="xref" href="tabs.html">탭</a> 문서가 대신 길을 적는다.</div></div>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">이름 없는 단추는 소음이라 사라진다</span>누를 수 있는 요소라도 이름이 비면 역할이 <code>none</code>이라 접근 tree에서 빠진다. 오류도 경고도 없다. 글리프뿐인 단추에는 tooltip이나 access name을 꼭 단다. 라이브러리가 만드는 글리프 단추는 기본 문구로 이름을 단다 — 탭 막대의 닫기 단추는 "문서 닫기"다(2026-11-28부터. 그 전 판에는 이름이 없어 보조 기술에 없었다, <a class="xref" href="tabs.html#build-keys">탭</a>).</div></div>
       </section>
 
       <section class="sec" id="build-custom">
@@ -1481,7 +1481,7 @@ namespace luil {
           <p class="lede">오류 없이 조용히 틀리는 자리들이다.</p>
         </header>
         <ol class="recap">
-          <li><strong>이름 없는 누를 것은 사라진다.</strong> 기본 규칙은 이름이 비면 <code>none</code>이다. 글리프 단추에 tooltip도 access name도 없으면 접근 tree에 없다. 탭의 닫기 단추가 그 경우다.</li>
+          <li><strong>이름 없는 누를 것은 사라진다.</strong> 기본 규칙은 이름이 비면 <code>none</code>이다. 글리프 단추에 tooltip도 access name도 없으면 접근 tree에 없다. 앱이 짓는 글리프 단추에는 이름을 단다. 라이브러리의 탭 닫기 단추는 기본 이름("문서 닫기")을 단다.</li>
           <li><strong>tooltip은 이름과 도움말을 겸한다.</strong> 같은 글이 이름과 HelpText로 두 번 실린다. 실제로 몇 번 읽히는지는 스크린 리더가 정한다. 짧은 이름은 <code>set_access_name</code>에 둔다.</li>
           <li><strong>컨테이너에 tooltip을 달면 화면에 글 상자가 뜬다.</strong> 목록·탭 막대의 이름은 <code>set_access_name</code>이다.</li>
           <li><strong>절대 명령은 기본 실행이 없다.</strong> 펼치기·접기·값 정하기·더하기·빼기·흘림 백분율은 목표 상태를 나르는 메시지가 없으면 할 수 없는 일이다. 클릭(뒤집기)으로 대신하면 오래된 발행본을 본 두 명령이 두 번 뒤집기 때문이다.</li>

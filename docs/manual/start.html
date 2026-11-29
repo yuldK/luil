@@ -574,14 +574,14 @@ endif()
               <tr><td>driver·frame·host (<code>logic_driver</code>, <code>ui_frame</code>, <code>app_host</code>)</td><td><code>luil/app/app_host.h</code></td><td>든다</td></tr>
               <tr><td>Windows 진입 (<code>win32::run_application_window</code>, <code>win32::window_delegate</code>)</td><td><code>luil/win32/win32_window.h</code></td><td>든다</td></tr>
               <tr><td>Android 진입 (<code>android::run_application</code>)</td><td><code>luil/android/android_app.h</code></td><td>든다</td></tr>
-              <tr><td>macOS 진입 (<code>macos::run_application</code>)</td><td><code>luil/macos/macos_app.h</code></td><td><strong>들지 않는다</strong></td></tr>
-              <tr><td>iOS 진입 (<code>ios::run_application</code>)</td><td><code>luil/ios/ios_app.h</code></td><td><strong>들지 않는다</strong></td></tr>
+              <tr><td>macOS 진입 (<code>macos::run_application</code>)</td><td><code>luil/macos/macos_app.h</code></td><td>든다 (2026-11-29부터)</td></tr>
+              <tr><td>iOS 진입 (<code>ios::run_application</code>)</td><td><code>luil/ios/ios_app.h</code></td><td>든다 (2026-11-29부터)</td></tr>
               <tr><td>Codicons 상수 (<code>codicons::icon_search</code> 등)</td><td><code>luil/generated/codicons.h</code></td><td><strong>들지 않는다</strong> — 빌드가 만드는 헤더다</td></tr>
               <tr><td>판번 (<code>LUIL_VERSION_STRING</code>, <code>library_version()</code>)</td><td><code>luil/version.h</code></td><td>든다</td></tr>
             </tbody>
           </table>
         </div>
-        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">문서와 코드가 다르다: 우산 헤더</span>README와 <code>luil.h</code>의 주석은 우산 헤더가 공개 API 전체라고 말한다. 이 판의 <code>luil.h</code>에는 <code>luil/macos/macos_app.h</code>·<code>luil/ios/ios_app.h</code>가 없다. 이 체크아웃에서 <code>cmake/verify_umbrella_header.cmake</code>(Windows 시험 구성의 <code>luil_umbrella_header</code> test가 부르는 스크립트)를 돌리면 두 헤더가 빠졌다고 멈춘다. hello의 macOS·iOS 진입 파일은 그 헤더를 직접 include한다.</div></div>
+        <div class="callout think"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">우산 헤더는 네 플랫폼의 진입을 모두 든다</span>README와 <code>luil.h</code>의 주석대로 우산 헤더가 공개 API 전체다. <code>luil/macos/macos_app.h</code>·<code>luil/ios/ios_app.h</code>도 든다(<code>luil.h:166-172</code>). 둘 다 선언만 담은 헤더라 다른 플랫폼에서 include해도 컴파일되고, 부르면 그 플랫폼에서만 링크된다. 2026-11-29 전의 판에는 이 둘이 없어 <code>cmake/verify_umbrella_header.cmake</code>(Windows 시험 구성의 <code>luil_umbrella_header</code> test가 부르는 스크립트)가 두 헤더가 빠졌다고 멈췄다. hello의 macOS·iOS 진입 파일은 그 헤더를 직접 include한다 — 그래도 된다.</div></div>
         <div class="prose">
           <p>공개 헤더는 <code>&lt;windows.h&gt;</code>를 품지 않는다. <code>wWinMain</code>을 쓰는 파일이 직접 들인다 — hello의 <code>main.cpp</code>가 그렇다.</p>
         </div>
@@ -1446,7 +1446,7 @@ namespace sample {
           <li><span><strong>소스 트리 길은 Visual Studio generator와 x64만 받는다.</strong> Ninja나 <code>-A</code> 없는 configure는 luil의 검사에서 멈춘다.</span></li>
           <li><span><strong><code>luil_options</code>를 따라 링크하지 않는다.</strong> 예제가 링크하는 것은 저장소의 경고 규율이다. 앱은 <code>luil::luil</code> 하나만 링크한다.</span></li>
           <li><span><span class="tag">문서가 말하지 않는다</span><strong><code>find_package</code>는 Windows만이다.</strong> README와 시작 가이드는 설치 패키지 길의 플랫폼을 적지 않는다. 코드는 다른 플랫폼에서 설치 규칙을 끈다(<code>CMakeLists.txt:348</code>).</span></li>
-          <li><span><span class="tag">문서와 다르다</span><strong>우산 헤더에 macOS·iOS 진입 헤더가 없다.</strong> <code>luil/macos/macos_app.h</code>·<code>luil/ios/ios_app.h</code>를 직접 include한다. 우산 헤더 검사 스크립트를 이 체크아웃에서 돌리면 두 헤더가 빠졌다고 멈춘다.</span></li>
+          <li><span><span class="tag">판에 따라 다르다</span><strong>2026-11-29 전의 우산 헤더에는 macOS·iOS 진입 헤더가 없다.</strong> 그 판을 쓰면 <code>luil/macos/macos_app.h</code>·<code>luil/ios/ios_app.h</code>를 직접 include한다. 이 설명서의 기준 커밋(103a58d)부터는 <code>luil.h</code>가 둘을 든다.</span></li>
           <li><span><strong>Codicons 상수 헤더는 따로 들인다.</strong> <code>luil/generated/codicons.h</code>는 우산 헤더에 들지 않는다.</span></li>
           <li><span><span class="tag">문서와 예제가 다르다</span><strong>hello는 옛 이름을 쓴다.</strong> 소비자 계약은 새 코드에 <code>luil::logic_driver</code>·<code>luil::ui_frame</code>을 쓰라고 하는데, 첫 앱의 본보기인 hello는 <code>luil::win32::</code> 별칭을 쓴다. 별칭은 "한 판 동안" 남고, <code>namespace luil::win32 { class logic_driver; }</code> 같은 전방 선언은 이미 깨진다.</span></li>
           <li><span><strong><code>make_close_message</code>·<code>shutdown_completed</code>·<code>cancel</code>은 UI thread에서도 불린다.</strong> hello처럼 <code>std::atomic</code>으로 지킨다. <code>shutdown_completed</code>가 참이 되지 않으면 창을 닫을 때마다 종료가 3초 예산을 다 쓴다.</span></li>
