@@ -11,6 +11,7 @@
 #include "mobile_demo/popups_page.h"
 #include "mobile_demo/sheets_page.h"
 #include "mobile_demo/smb_page.h"
+#include "mobile_demo/tabs_page.h"
 #include "mobile_demo/theme_page.h"
 #include "mobile_demo/toasts_page.h"
 #include "mobile_demo/zoom_page.h"
@@ -2032,13 +2033,14 @@ TEST_CASE("Undoing a reorder on the mobile list page brings back the earlier ord
         const auto tree { lists_tree(page) };
         REQUIRE(list_row_top(*tree, 1) < list_row_top(*tree, 2));
     }
-    // 항목 1을 항목 4 앞으로 끌어 놓는다.
+    // 항목 1을 항목 4 위에 끌어 놓는다. 항목 4가 있던 자리로 가므로 아래로 옮기면 그 뒤에 선다.
     deliver(page, mobile_demo::reorder_intent { u8"항목 1", u8"항목 4" });
     {
         const auto tree { lists_tree(page) };
         REQUIRE(list_row_top(*tree, 2) < list_row_top(*tree, 3));
-        REQUIRE(list_row_top(*tree, 3) < list_row_top(*tree, 1));
-        REQUIRE(list_row_top(*tree, 1) < list_row_top(*tree, 4));
+        REQUIRE(list_row_top(*tree, 3) < list_row_top(*tree, 4));
+        REQUIRE(list_row_top(*tree, 4) < list_row_top(*tree, 1));
+        REQUIRE(list_row_top(*tree, 1) < list_row_top(*tree, 5));
     }
     REQUIRE(lists_text(page, u8"list-history") == u8"되돌리기 1 · 다시 실행 0 · 다음: 순서 바꿈");
     REQUIRE(lists_button_enabled(page, u8"list-undo"));
@@ -2059,18 +2061,72 @@ TEST_CASE("Undoing a reorder on the mobile list page brings back the earlier ord
     REQUIRE(press_list_button(page, u8"list-redo") == 1);
     {
         const auto tree { lists_tree(page) };
-        REQUIRE(list_row_top(*tree, 3) < list_row_top(*tree, 1));
+        REQUIRE(list_row_top(*tree, 4) < list_row_top(*tree, 1));
     }
     REQUIRE(lists_text(page, u8"list-history") == u8"되돌리기 1 · 다시 실행 0 · 다음: 순서 바꿈");
+}
+
+TEST_CASE("A row dropped on another on the mobile list page takes that row's place, down to the last row", "[mobile-demo][lists]")
+{
+    // 목록은 자기 자신만 빼고 모든 행을 놓을 자리로 받는다 (`accepts_reorder_drop`). 받은 놓기는 늘 순서를 바꾼다.
+    mobile_demo::lists_page page {};
+    // 바로 아래 이웃에 놓으면 둘이 자리를 바꾼다. 대상의 앞에 끼우던 때는 제자리였다.
+    deliver(page, mobile_demo::reorder_intent { u8"항목 1", u8"항목 2" });
+    {
+        const auto tree { lists_tree(page) };
+        REQUIRE(list_row_top(*tree, 2) < list_row_top(*tree, 1));
+        REQUIRE(list_row_top(*tree, 1) < list_row_top(*tree, 3));
+    }
+    REQUIRE(lists_text(page, u8"list-history") == u8"되돌리기 1 · 다시 실행 0 · 다음: 순서 바꿈");
+    // 마지막 행에 놓으면 맨 끝이 된다. 전에는 맨 끝으로 옮길 길이 없었다.
+    deliver(page, mobile_demo::reorder_intent { u8"항목 1", u8"항목 24" });
+    {
+        const auto tree { lists_tree(page) };
+        REQUIRE(list_row_top(*tree, 23) < list_row_top(*tree, 24));
+        REQUIRE(list_row_top(*tree, 24) < list_row_top(*tree, 1));
+    }
+    // 위로 옮기면 대상의 앞이다.
+    deliver(page, mobile_demo::reorder_intent { u8"항목 1", u8"항목 3" });
+    const auto tree { lists_tree(page) };
+    REQUIRE(list_row_top(*tree, 2) < list_row_top(*tree, 1));
+    REQUIRE(list_row_top(*tree, 1) < list_row_top(*tree, 3));
+}
+
+TEST_CASE("A tab dropped on another on the mobile tab page takes that tab's place", "[mobile-demo][tabs]")
+{
+    // 탭 막대의 `reorder`는 끌어 놓은 탭을 대상 탭 자리로 옮기자는 메시지다. 탭은 띠에 순서대로 서므로 순서가 x로 읽힌다.
+    mobile_demo::tabs_page page {};
+    const auto left_of = [&page](const int number) {
+        const luil::ui_tree tree { luil::make_arranged_tree(page.build(400.0f, 800.0f, 1.0f), { 0.0f, 0.0f, 400.0f, 800.0f }, 1.0f) };
+        const auto* const tab { tree.find({ luil::ui_element_kind::tab, u8"tab-" + mobile_demo::to_u8(number) }) };
+        REQUIRE(tab != nullptr);
+        return tab->bounds().x;
+    };
+    // 바로 오른쪽 이웃에 놓으면 둘이 자리를 바꾼다. 대상의 앞에 끼우던 때는 제자리였다.
+    deliver(page, mobile_demo::tab_reorder_intent { u8"tab-1", u8"tab-2" });
+    REQUIRE(left_of(2) < left_of(1));
+    REQUIRE(left_of(1) < left_of(3));
+    // 오른쪽으로 옮기면 대상의 뒤다. 마지막 탭에 놓으면 맨 끝이 된다.
+    deliver(page, mobile_demo::tab_reorder_intent { u8"tab-1", u8"tab-8" });
+    REQUIRE(left_of(7) < left_of(8));
+    REQUIRE(left_of(8) < left_of(1));
+    // 왼쪽으로 옮기면 대상의 앞이다.
+    deliver(page, mobile_demo::tab_reorder_intent { u8"tab-1", u8"tab-3" });
+    REQUIRE(left_of(2) < left_of(1));
+    REQUIRE(left_of(1) < left_of(3));
+    // 없는 탭 위에 놓으면 그대로다.
+    deliver(page, mobile_demo::tab_reorder_intent { u8"tab-1", u8"tab-99" });
+    REQUIRE(left_of(2) < left_of(1));
+    REQUIRE(left_of(1) < left_of(3));
 }
 
 TEST_CASE("A new reorder after an undo clears the redo side and a reorder that moves nothing is not a step", "[mobile-demo][lists][undo]")
 {
     mobile_demo::lists_page page {};
-    // 제자리로 놓거나 없는 항목을 옮기면 걸음이 없다.
+    // 제자리로 놓거나 없는 항목을 옮기거나 없는 항목 위에 놓으면 걸음이 없다.
     deliver(page, mobile_demo::reorder_intent { u8"항목 2", u8"항목 2" });
     deliver(page, mobile_demo::reorder_intent { u8"없는 항목", u8"항목 2" });
-    deliver(page, mobile_demo::reorder_intent { u8"항목 1", u8"항목 2" });
+    deliver(page, mobile_demo::reorder_intent { u8"항목 1", u8"없는 항목" });
     REQUIRE(lists_text(page, u8"list-history") == u8"되돌리기 0 · 다시 실행 0 · 다음: 없음");
 
     deliver(page, mobile_demo::reorder_intent { u8"항목 1", u8"항목 3" });

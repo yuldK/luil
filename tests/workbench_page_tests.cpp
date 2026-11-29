@@ -483,6 +483,30 @@ TEST_CASE("The undo state names the next step for the palette and the menu", "[d
     REQUIRE(published(page).find(workbench(u8"workbench-redo"))->tooltip() == u8"다시 실행: 스테이지 바꿈 (Ctrl+Y)");
 }
 
+TEST_CASE("A header cell dropped on another takes that column's place, out to the last column", "[demo][workbench]")
+{
+    // 표는 자기 자신만 빼고 같은 구역의 머리글 칸을 놓을 자리로 받는다. 받은 놓기는 늘 순서를 바꾼다.
+    demo::workbench_page page {};
+    const auto keys = [&page] {
+        const luil::ui_tree tree { published(page) };
+        std::vector<std::u8string> order {};
+        for (const luil::table_column& column : changes(tree).config().columns)
+            order.push_back(column.key);
+        return order;
+    };
+    REQUIRE(keys() == std::vector<std::u8string> { u8"path", u8"status", u8"size", u8"folder" });
+    // 바로 오른쪽 이웃에 놓으면 둘이 자리를 바꾼다. 대상의 앞에 끼우던 때는 제자리였다.
+    REQUIRE(page.handle(luil::app_message { demo::workbench_reorder_column_intent { u8"status", u8"size" } }));
+    REQUIRE(keys() == std::vector<std::u8string> { u8"path", u8"size", u8"status", u8"folder" });
+    // 마지막 열에 놓으면 맨 끝이 된다. 전에는 맨 끝으로 옮길 길이 없었다.
+    REQUIRE(page.handle(luil::app_message { demo::workbench_reorder_column_intent { u8"size", u8"folder" } }));
+    REQUIRE(keys() == std::vector<std::u8string> { u8"path", u8"status", u8"folder", u8"size" });
+    // 왼쪽으로 옮기면 대상의 앞이다. 없는 열 위에 놓으면 그대로다.
+    REQUIRE(page.handle(luil::app_message { demo::workbench_reorder_column_intent { u8"size", u8"status" } }));
+    REQUIRE(page.handle(luil::app_message { demo::workbench_reorder_column_intent { u8"size", u8"none" } }));
+    REQUIRE(keys() == std::vector<std::u8string> { u8"path", u8"size", u8"status", u8"folder" });
+}
+
 TEST_CASE("The freeze toggle pins the path column as a view state and makes no undo step", "[demo][workbench][frozen]")
 {
     demo::workbench_page page {};

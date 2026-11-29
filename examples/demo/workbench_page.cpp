@@ -816,11 +816,15 @@ namespace demo {
                 return [key](const luil::table_column& column) { return column.key == key; };
             };
             const auto moved { std::find_if(columns_.begin(), columns_.end(), key_is(reorder->moved)) };
-            if (reorder->moved == reorder->target || moved == columns_.end())
+            const auto target { std::find_if(columns_.begin(), columns_.end(), key_is(reorder->target)) };
+            if (reorder->moved == reorder->target || moved == columns_.end() || target == columns_.end())
                 return true;
+            // 대상 열이 있던 자리로 옮긴다 (탭·목록 행과 같은 재배치 규칙). 오른쪽으로 옮기면 대상의 뒤, 왼쪽으로 옮기면
+            // 앞이 된다. 지운 뒤 대상의 앞에 끼우면 바로 오른쪽 이웃에 놓은 것이 제자리가 되고 맨 끝으로는 옮길 길이 없다.
+            const auto to { target - columns_.begin() };
             const luil::table_column value { *moved };
             columns_.erase(moved);
-            columns_.insert(std::find_if(columns_.begin(), columns_.end(), key_is(reorder->target)), value);
+            columns_.insert(columns_.begin() + to, value);
             return true;
         }
         // 걸음이 싣는 재생 메시지다. 모두 절대 값이라 몇 번을 받아도 결과가 같다.
