@@ -317,6 +317,9 @@ int main(int argc, char** argv)
 
     static const registry_font_resolver resolver {};
     luil::set_font_fallback(&resolver);
+    // 코드 폰트는 앱이 이름을 줘야 고정폭이 된다(주지 않으면 UI 폰트로 돌아온다). 데모가 Windows에서 Consolas를 주듯
+    // 여기서는 macOS에 늘 있는 Menlo를 준다. 코드 에디터 카드가 실제 앱처럼 고정폭으로 그려진다.
+    luil::set_configured_fonts(u8"", u8"Menlo");
     fonts faces {};
     faces.resolver = &resolver;
     faces.ui = luil::configured_ui_typeface();
