@@ -13,6 +13,11 @@
 상세 파일(c-<id>.html)이 있는 카드는 assets/manual.js의 DOCS에 있는 "catalog:pages" 표지 사이에도 한 줄씩 적는다.
 검색 색인(gen_search.py)과 관련 헤더(gen_pages.py)가 그 줄로 상세 문서를 안다.
 
+가이드(조리법)의 정본은 tools/guides.json이다. 가이드 하나가 g-<id>.html 한 쪽이다. 카드와 같이 assets/catalog.js의
+guides에 싣고, 파일이 있는 가이드는 DOCS의 "guides:pages" 표지 사이에 적는다.
+
+확인하는 것(가이드): id 중복, 없는 분류, 없는 카드, 없는 파일(g-<id>.html), guides.json에 없는 g-*.html.
+
 확인하는 것: id 중복, 없는 분류, 없는 of, 없는 헤더·문서·절, include/에 없는 형식 이름, 카드에도 skipped에도 없는 요소 헤더.
 """
 import json
@@ -77,7 +82,7 @@ def problems(cat):
     return out
 
 
-def build(cat):
+def build(cat, guides=()):
     cards = []
     for c in cat["cards"]:
         row = {k: c[k] for k in KEEP if c.get(k) not in (None, "", [])}
@@ -89,7 +94,49 @@ def build(cat):
             row["preview"] = True
         cards.append(row)
     payload = {"categories": cat["categories"], "cards": cards}
+    if guides:
+        payload["guides"] = [{k: g[k] for k in ("id", "title", "summary", "category", "cards") if g.get(k) not in (None, "", [])} for g in guides]
     return "/* tools/gen_catalog.py가 tools/catalog.json에서 만든다. 손으로 고치지 않는다. */\nwindow.LUIL_CATALOG = " + json.dumps(payload, ensure_ascii=False, separators=(",", ":")) + ";\n"
+
+
+def load_guides():
+    path = HERE / "guides.json"
+    return json.loads(path.read_text(encoding="utf-8"))["guides"] if path.is_file() else []
+
+
+def guide_problems(cat, guides):
+    out = []
+    cats = {c["id"] for c in cat["categories"]}
+    cards = {c["id"] for c in cat["cards"]}
+    ids = [g["id"] for g in guides]
+    for i in sorted({i for i in ids if ids.count(i) > 1}):
+        out.append(f"가이드 id가 겹친다: {i}")
+    for g in guides:
+        if not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", g["id"]):
+            out.append(f"가이드 {g['id']}: id는 영문 소문자·숫자·하이픈만 쓴다")
+        if g["category"] not in cats:
+            out.append(f"가이드 {g['id']}: 없는 분류 {g['category']}")
+        for c in g.get("cards", []):
+            if c not in cards:
+                out.append(f"가이드 {g['id']}: 없는 카드 {c}")
+        if not (MANUAL / f"g-{g['id']}.html").is_file():
+            out.append(f"가이드 {g['id']}: g-{g['id']}.html이 없다")
+    for f in sorted(MANUAL.glob("g-*.html")):
+        if f.stem[2:] not in ids:
+            out.append(f"guides.json에 없는 가이드 파일: {f.name}")
+    return out
+
+
+def guide_rows(guides):
+    return [f'          {{ id: "g-{g["id"]}", file: "g-{g["id"]}.html", title: "{g["title"]}" }},' for g in guides if (MANUAL / f"g-{g['id']}.html").is_file()]
+
+
+def sync_block(js, marker, rows):
+    """manual.js에서 marker 표지 사이를 rows로 바꾼 글을 돌려준다. 표지가 없으면 None."""
+    m = re.search(r"(          // " + marker + r"[^\n]*\n)(.*?)(          // /" + marker + r")", js, re.S)
+    if not m:
+        return None
+    return js[: m.start(2)] + "".join(r + "\n" for r in rows) + js[m.end(2) :]
 
 
 def docs_block(cat):
@@ -101,43 +148,46 @@ def docs_block(cat):
     return rows
 
 
-def sync_docs(cat, write):
+def sync_docs(cat, guides, write):
     path = MANUAL / "assets" / "manual.js"
     js = path.read_text(encoding="utf-8")
-    m = re.search(r"(          // catalog:pages[^\n]*\n)(.*?)(          // /catalog:pages)", js, re.S)
-    if not m:
+    new = sync_block(js, "catalog:pages", docs_block(cat))
+    if new is None:
         return "manual.js에서 catalog:pages 표지를 찾지 못했다"
-    body = "".join(r + "\n" for r in docs_block(cat))
-    if m.group(2) == body:
+    new2 = sync_block(new, "guides:pages", guide_rows(guides))
+    if new2 is None:
+        return "manual.js에서 guides:pages 표지를 찾지 못했다"
+    if new2 == js:
         return ""
     if write:
-        path.write_text(js[: m.start(2)] + body + js[m.end(2) :], encoding="utf-8", newline="\n")
+        path.write_text(new2, encoding="utf-8", newline="\n")
         return ""
-    return "manual.js의 DOCS에 상세 문서 줄이 어긋났다. gen_catalog.py를 다시 돌린다."
+    return "manual.js의 DOCS에 상세·가이드 문서 줄이 어긋났다. gen_catalog.py를 다시 돌린다."
 
 
 def main():
     cat = json.loads((HERE / "catalog.json").read_text(encoding="utf-8"))
-    bad = problems(cat)
+    guides = load_guides()
+    bad = problems(cat) + guide_problems(cat, guides)
     for b in bad:
         print("문제:", b)
-    text = build(cat)
+    text = build(cat, guides)
     out = MANUAL / "assets" / "catalog.js"
     if "--check" in sys.argv:
         stale = not out.is_file() or out.read_text(encoding="utf-8") != text
         if stale:
             print("assets/catalog.js가 정본과 다르다. gen_catalog.py를 다시 돌린다.")
-        docs = sync_docs(cat, False)
+        docs = sync_docs(cat, guides, False)
         if docs:
             print(docs)
         sys.exit(1 if bad or stale or docs else 0)
     out.write_text(text, encoding="utf-8", newline="\n")
-    docs = sync_docs(cat, True)
+    docs = sync_docs(cat, guides, True)
     if docs:
         print("문제:", docs)
         bad.append(docs)
     n = len(cat["cards"])
-    print(f"카드 {n}장, 상세 {sum('\"detail\"' in json.dumps(c) for c in json.loads(text[text.index('{'):text.rindex('}') + 1])['cards'])}장, 미리보기 {text.count('\"preview\":true')}장, 문제 {len(bad)}개")
+    print(f"카드 {n}장, 상세 {sum('\"detail\"' in json.dumps(c) for c in json.loads(text[text.index('{'):text.rindex('}') + 1])['cards'])}장, 미리보기 {text.count('\"preview\":true')}장, 가이드 {len(guides)}개, 문제 {len(bad)}개")
     sys.exit(1 if bad else 0)
 
 

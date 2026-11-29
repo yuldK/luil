@@ -3543,6 +3543,11 @@ table.t tr.hi th {
   object-fit: cover;
 }
 
+/* 가이드의 "만들 것" 절에 두는 결과 그림. 카드 크기를 넘지 않는다 */
+.g-preview {
+  max-width: 320px;
+}
+
 .c-title {
   display: grid;
   gap: 10px;

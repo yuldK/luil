@@ -160,6 +160,16 @@
         ],
       },
       {
+        // 가이드(조리법). 가이드 목록(guides.html)에서 들어온다. 앞뒤 문서에는 넣지 않는다.
+        id: "g",
+        name: "가이드",
+        rail: "guides",
+        pages: [
+          // guides:pages — tools/gen_catalog.py가 guides.json과 g-*.html에서 채운다. 손으로 고치지 않는다.
+          // /guides:pages
+        ],
+      },
+      {
         id: "app",
         name: "앱과 플랫폼",
         rail: "app",
@@ -181,6 +191,7 @@
     // 목록 화면. 레일의 한 자리가 여는 첫 화면이고, 그 자리에 속한 문서의 "뒤로"가 돌아오는 곳이다.
     hubs: [
       { id: "components", file: "components.html", title: "컴포넌트" },
+      { id: "guides", file: "guides.html", title: "가이드" },
       { id: "concepts", file: "concepts.html", title: "핵심 개념" },
       { id: "app", file: "app.html", title: "앱과 플랫폼" },
     ],
@@ -194,6 +205,7 @@
   const RAIL = [
     { id: "home", title: "홈", file: "index.html", d: "M4 11.5 12 4l8 7.5M6.5 10v9.5h4v-5h3v5h4V10" },
     { id: "components", title: "컴포넌트", file: "components.html", d: "M4.5 4.5h6v6h-6zM13.5 4.5h6v6h-6zM4.5 13.5h6v6h-6zM13.5 13.5h6v6h-6z" },
+    { id: "guides", title: "가이드", file: "guides.html", d: "M4.5 6.5l1.5 1.5 2.5-3M4.5 12.5l1.5 1.5 2.5-3M4.5 18.5l1.5 1.5 2.5-3M11.5 7h8M11.5 13h8M11.5 19h8" },
     { id: "concepts", title: "개념", file: "concepts.html", d: "M12 6.5c-2-1.3-4.6-1.8-7.5-1.5v13c2.9-.3 5.5.2 7.5 1.5 2-1.3 4.6-1.8 7.5-1.5V5c-2.9-.3-5.5.2-7.5 1.5zM12 6.5v13" },
     { id: "app", title: "플랫폼", file: "app.html", d: "M3.5 5.5h12v9h-12zM6.5 18.5h6M9.5 14.5v4M17.5 9.5h3v10h-3z" },
     { id: "api", title: "API", file: "api.html", d: "M9 4.5c-2 0-2.5 1-2.5 2.5v2.5c0 1.2-.8 2.3-2 2.5 1.2.2 2 1.3 2 2.5V17c0 1.5.5 2.5 2.5 2.5M15 4.5c2 0 2.5 1 2.5 2.5v2.5c0 1.2.8 2.3 2 2.5-1.2.2-2 1.3-2 2.5V17c0 1.5-.5 2.5-2.5 2.5" },
@@ -336,6 +348,9 @@
     const card = id.startsWith("c-") && window.LUIL_CATALOG ? window.LUIL_CATALOG.cards.find((c) => "c-" + c.id === id) : null;
     const sec = DOCS.sections.find((x) => x.id === "c");
     if (card && sec) return { id, file: id + ".html", title: card.name, section: sec };
+    // 아직 DOCS에 오르지 않은 가이드(쓰는 중인 g-*.html)는 문서의 <title>로 알아본다
+    const gsec = DOCS.sections.find((x) => x.id === "g");
+    if (id.startsWith("g-") && gsec) return { id, file: id + ".html", title: document.title.split(" · ")[0], section: gsec };
     return ALL_PAGES[0];
   }
 
@@ -927,10 +942,34 @@
   function fillNav(nav) {
     const page = currentPage();
     nav.textContent = "";
-    if (page.hub || page.id === "home" || page.section.pages.length < 2) return false;
     const sec = page.section;
-    const hub = parentPage(page);
     const cat = window.LUIL_CATALOG;
+    if (page.hub || page.id === "home" || (sec.pages.length < 2 && !(cat && (sec.id === "c" || sec.id === "g")))) return false;
+    const hub = parentPage(page);
+    if (sec.id === "g" && cat && cat.guides) {
+      // 가이드: 지금 가이드와 같은 분류의 가이드를 늘어놓고, 이 문서의 목차를 단다
+      const me = cat.guides.find((g) => "g-" + g.id === page.id);
+      nav.append(el("a", { class: "nav-up", href: hub.file }, icon("EA9B"), "가이드 목록"));
+      const group = cat.categories.find((g) => me && g.id === me.category);
+      const list = cat.guides.filter((g) => me && g.category === me.category);
+      const ul = el("ul");
+      for (const g of list) {
+        const cur = "g-" + g.id === page.id;
+        const li = el("li", null, el("a", { href: "g-" + g.id + ".html", "aria-current": cur ? "page" : null, text: g.title }));
+        if (cur) {
+          const secs = sectionList();
+          if (secs.length) {
+            const sub = el("ul", { class: "page-toc", "aria-label": "이 문서의 목차" });
+            for (const x of secs) sub.append(el("li", null, el("a", { href: "#" + x.id, "data-sec": x.id, text: sectionTitle(x) })));
+            li.append(sub);
+          }
+        }
+        ul.append(li);
+      }
+      if (!list.length) return false;
+      nav.append(el("div", { class: "nav-sec" }, el("div", { class: "nav-sec-title", text: group ? group.name : "가이드" }), ul));
+      return true;
+    }
     if (sec.id === "c" && cat) {
       // 컴포넌트 상세: 카탈로그의 카드 이름을 분류별로 늘어놓는다
       nav.append(el("a", { class: "nav-up", href: hub.file }, icon("EA9B"), "컴포넌트 카탈로그"));
@@ -1135,6 +1174,65 @@
     window.addEventListener("hashchange", apply);
     apply();
     setupPreviews(root);
+  }
+
+  /* ---------- 가이드 목록 (guides.html) ---------- */
+
+  function setupGuides() {
+    const root = document.querySelector("[data-guides]");
+    const cat = window.LUIL_CATALOG;
+    if (!root || !cat || !cat.guides) return;
+    const input = el("input", { type: "search", id: "guides-filter", placeholder: "하려는 일로 거르기 (예: 트리, 정렬, 드래그)", "aria-label": "가이드 거르기", autocomplete: "off", spellcheck: "false" });
+    const count = el("span", { class: "catalog-count", role: "status" });
+    const chips = el("div", { class: "chips catalog-chips", role: "group", "aria-label": "분류" });
+    const groups = el("div", { class: "catalog-groups", id: "cat-all" });
+    const empty = el("p", { class: "catalog-empty", hidden: true }, "맞는 가이드가 없다. 다른 낱말로 거르거나 ", el("button", { type: "button", class: "linklike", text: "설명서 전체에서 찾는다", onclick: () => openPalette(input.value) }), ".");
+    root.append(el("div", { class: "catalog-tools" }, el("label", { class: "catalog-filter" }, icon("EA6D"), input), count), chips, groups, empty);
+    const names = new Map(cat.cards.map((c) => [c.id, c.name]));
+    const hay = new Map(cat.guides.map((g) => [g.id, norm([g.title, g.summary, (g.cards || []).map((c) => names.get(c) || c).join(" ")].join(" "))]));
+    const sections = cat.categories
+      .map((g) => {
+        const list = cat.guides.filter((x) => x.category === g.id);
+        if (!list.length) return null;
+        const ul = el("ul", { class: "hub-list" });
+        for (const x of list) ul.append(el("li", { "data-id": x.id }, el("a", { href: "g-" + x.id + ".html" }, el("span", { class: "hub-t", text: x.title }), el("span", { class: "hub-d", text: x.summary }), icon("EA9C"))));
+        const sec = el("section", { class: "catalog-group", id: "cat-" + g.id, "aria-labelledby": "cat-h-" + g.id }, el("h2", { id: "cat-h-" + g.id }, g.name, el("span", { class: "n", text: String(list.length) })), ul);
+        groups.append(sec);
+        return { g, sec };
+      })
+      .filter(Boolean);
+    const chipFor = (id, name) => el("a", { class: "chip", href: "#cat-" + (id || "all"), "data-cat": id, text: name });
+    chips.append(chipFor("", "전체"), ...sections.map((x) => chipFor(x.g.id, x.g.name)));
+    const apply = () => {
+      const h = decodeURIComponent(location.hash.slice(1));
+      const active = h.startsWith("cat-") && sections.some((x) => "cat-" + x.g.id === h) ? h.slice(4) : "";
+      const words = norm(input.value).split(/\s+/).filter(Boolean);
+      let shown = 0;
+      for (const x of sections) {
+        let n = 0;
+        for (const li of x.sec.querySelectorAll("li[data-id]")) {
+          const ok = words.every((w) => hay.get(li.dataset.id).includes(w));
+          li.hidden = !ok;
+          if (ok) n++;
+        }
+        const on = n > 0 && (!active || active === x.g.id);
+        x.sec.hidden = !on;
+        if (on) shown += n;
+      }
+      chips.querySelectorAll(".chip").forEach((c) => c.setAttribute("aria-current", c.dataset.cat === active ? "true" : "false"));
+      count.textContent = shown === cat.guides.length ? "가이드 " + shown + "개" : cat.guides.length + "개 중 " + shown + "개";
+      empty.hidden = shown > 0;
+    };
+    chips.addEventListener("click", (e) => {
+      const chip = e.target.closest(".chip");
+      if (!chip) return;
+      e.preventDefault();
+      history.replaceState(null, "", chip.dataset.cat ? chip.getAttribute("href") : location.pathname + location.search);
+      apply();
+    });
+    input.addEventListener("input", apply);
+    window.addEventListener("hashchange", apply);
+    apply();
   }
 
   /* ---------- 컴포넌트 상세의 탭 (.doc-body[data-tabs]) ----------
@@ -1570,7 +1668,7 @@
     if (!pager) return;
     const page = currentPage();
     // 컴포넌트 상세는 카탈로그에서 들어오는 화면이라 읽는 차례에 넣지 않는다
-    const order = ALL_PAGES.filter((p) => p.section.id !== "c");
+    const order = ALL_PAGES.filter((p) => p.section.id !== "c" && p.section.id !== "g");
     const i = order.findIndex((p) => p.id === page.id);
     if (i < 0) return;
     const prev = order[i - 1];
@@ -1836,6 +1934,7 @@
     setupDetailTabs();
     setupSitenav();
     setupCatalog();
+    setupGuides();
     setupPreviews();
     onTheme(() => setupPreviews());
     document.querySelectorAll(".walk").forEach(setupWalk);
