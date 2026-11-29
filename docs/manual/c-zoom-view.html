@@ -1,0 +1,921 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>줌 뷰 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — zoom_view_element로 도면·지도·큰 이미지를 확대·이동·회전하는 법: 배율·원점·각도를 앱 상태로 들기, 도우미 함수, 확대 버튼과 맞춤, 쪽 보기와 두 번 탭, 키보드와 보조 기술, 플랫폼 차이, 문제 해결.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+<style>
+  /* 확대 보기 실습 — scrolling.html의 실습과 같은 스타일이다 (assets/scrolling-lab.js가 그린다) */
+  .zl-grid { display: grid; gap: 10px; min-width: 0; }
+  .zl-tools { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; font-size: var(--fs-xs); color: var(--fg-2); }
+  .zl-tools select { font-size: var(--fs-xs); min-height: 26px; }
+  .zl-group { display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .zl-pct { font-family: var(--font-code); min-width: 4.5ch; text-align: center; color: var(--fg); }
+  .zl-view { position: relative; min-width: 0; overflow: hidden; outline: none; border-radius: var(--r-row); touch-action: none; cursor: grab; }
+  .zl-view:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
+  .zl-view svg { display: block; max-width: 100%; height: auto; user-select: none; -webkit-user-select: none; }
+  .zl-bg { fill: var(--sunk); stroke: var(--line-2); }
+  .zl-page { fill: var(--panel); stroke: var(--fg-3); vector-effect: non-scaling-stroke; }
+  .zl-grid line, line.zl-grid { stroke: var(--line); vector-effect: non-scaling-stroke; }
+  .zl-node { fill: var(--accent-wash); stroke: var(--accent); vector-effect: non-scaling-stroke; }
+  .zl-ntext { fill: var(--fg); font-size: 18px; font-weight: 600; }
+  .zl-bounds { fill: none; stroke: var(--accent); stroke-dasharray: 4 3; }
+  .zl-center { stroke: var(--fg-3); fill: none; }
+  .zl-keys { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 11.5px; color: var(--fg-3); }
+  .zl-keys kbd { font-family: var(--font-code); font-size: 10.5px; border: 1px solid var(--line-2); border-radius: 3px; padding: 0 4px; color: var(--fg-2); background: var(--panel); }
+  .zl-panel { display: grid; gap: 10px; min-width: 0; }
+  @media (min-width: 900px) { .zl-panel { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; } }
+  .zl-state { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 10px; margin: 0; font-size: 12px; border: 1px solid var(--line); border-radius: var(--r-row); padding: 10px 12px; background: var(--bg); }
+  .zl-state dt { color: var(--fg-3); font-family: var(--font-code); font-size: 11px; padding-top: 2px; }
+  .zl-state dd { margin: 0; overflow-wrap: anywhere; }
+  .zl-state code { font-size: 11.5px; background: none; padding: 0; }
+  .zl-log { border: 1px solid var(--line); border-radius: var(--r-row); background: var(--bg); height: 220px; overflow: auto; padding: 4px 0; font-size: 12px; }
+  .zl-entry { padding: 6px 12px; border-bottom: 1px solid var(--line); display: grid; gap: 2px; }
+  .zl-entry:first-child { background: var(--accent-wash); }
+  .zl-entry .in { font-weight: 600; color: var(--fg); }
+  .zl-entry .msg { font-family: var(--font-code); font-size: 11.5px; color: var(--accent-ink); overflow-wrap: anywhere; }
+  .zl-entry .msg::before { content: "→ "; color: var(--fg-3); }
+  .zl-entry .eff { color: var(--fg-2); overflow-wrap: anywhere; }
+  /* 문제 해결의 원인·해결·확인 */
+  .fix { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; margin: 0 0 6px; font-size: var(--fs-sm); }
+  .fix dt { color: var(--fg-3); font-weight: 600; }
+  .fix dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+  @media (max-width: 480px) { .fix { grid-template-columns: minmax(0, 1fr); gap: 2px; } .fix dd { margin-bottom: 6px; } }
+</style>
+</head>
+<body data-page="c-zoom-view">
+<header class="topbar"></header>
+
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head c-head">
+      <div class="crumbs" data-auto></div>
+      <figure class="c-preview"><img data-preview="zoom-view" alt="luil이 그린 줌 뷰. 노을 진 하늘 아래 안개 낀 산등성이 사진을 1.8배로 키워, 사진의 일부가 창을 가득 채운다." width="320" height="180"></figure>
+      <div class="c-title">
+        <h1>줌 뷰</h1>
+        <p class="summary">도면·지도·노드 그래프·큰 이미지를 배율과 위치로 보이는 컴포넌트다. 휠·핀치·드래그·키·두 번 탭이 확대·이동·회전 메시지가 되고, 배율·원점·각도는 앱 상태로 남아 도우미 함수(<code>zoom_about</code>·<code>pan_by</code>·<code>rotate_about</code>)가 다음 값을 계산한다. 축소·확대·맞춤 버튼은 <code>zoom_controls_element</code>가 짓는다.</p>
+        <p class="c-types"><code>zoom_view_element</code> <code>zoom_view_config</code> <code>zoom_view_state</code> <code>zoom_controls_element</code> <code>zoom_controls_config</code> <code>zoom_double_tap</code> <code>zoom_bounds</code> <code>zoom_fit</code></p>
+      </div>
+    </header>
+
+    <div class="doc-body" data-tabs>
+
+      <section class="sec" id="overview" data-tab="개요">
+        <header class="sec-head">
+          <h2>배율과 위치는 앱 상태다</h2>
+          <p class="lede">줌 뷰는 앱이 준 배율·원점으로 내용을 키워 세우고, 사용자의 제스처를 "이 비율로 키우자", "이만큼 옮기자", "이만큼 돌리자"는 메시지로 돌려준다. 앱은 같은 이름의 도우미 함수를 지금 상태에 적용한다.</p>
+        </header>
+        <div class="prose">
+          <p>도면·지도·노드 그래프처럼 화면보다 크고 확대해서 봐야 하는 내용, 사진 한 장이나 쪽 보기에 쓴다. 보기는 캔버스를 늘리지 않는다. 내용 요소에 <code>배율 × zoom</code>을 레이아웃 배율로 주므로 텍스트가 그 배율로 다시 그려지고, 눌리는 자리가 그림과 같다. 대신 배율·위치가 바뀔 때마다 앱이 tree를 다시 짓는다.</p>
+          <p>내용은 하나다. 보기 자신이 Tab 자리이고, 포커스가 있을 때 +·−·0·화살표·Page·Shift+←/→/Home을 받는다. 회전은 알림만 한다. 보기는 내용을 돌리지 않고, 돌려 그리는 것은 내용 요소의 몫이다.</p>
+        </div>
+
+        <h3>이 컴포넌트가 맞나</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>하고 싶은 것</th><th>쓰는 것</th><th>고르는 기준</th></tr></thead>
+            <tbody>
+              <tr><td>도면·지도를 휠·핀치로 확대하고 드래그해 옮기기</td><td><code>zoom_view_element</code> (기본 <code>overlap</code> 경계)</td><td>큰 도면의 가장자리를 창 가운데까지 옮길 수 있다</td></tr>
+              <tr><td>사진 한 장이나 쪽을 맞춤으로 보고, 두 번 탭으로 확대, 쓸어서 넘기기</td><td><code>zoom_view_element</code> + <code>zoom_bounds::contain</code> · <code>double_tap</code> · <code>edge_swipe</code></td><td>빈 곳이 보이지 않게 다듬고, 경계에 막힌 쓸기를 한 번 알린다</td></tr>
+              <tr><td>축소·확대·맞춤 버튼과 배율 표시</td><td><code>zoom_controls_element</code></td><td>보기와 같은 설정을 받아 같은 메시지를 낸다. 폭·높이 맞춤은 <code>zoom_fit_actions</code></td></tr>
+              <tr><td>긴 문서를 세로로만 흘리기</td><td><code>scroll_area_element</code></td><td>배율이 필요 없다 (<a class="xref" href="c-scroll-view.html">스크롤 뷰</a>)</td></tr>
+              <tr><td>이미지를 칸에 맞춰 보이기만</td><td><code>image_element</code></td><td>확대·이동이 없으면 이미지의 맞춤(<code>image_fit</code>)으로 된다 (<a class="xref" href="c-image.html">이미지</a>)</td></tr>
+              <tr><td>확대한 화면 위에 펜으로 그리기</td><td><code>ink_canvas_element</code>를 내용으로</td><td>펜은 그리기, 손가락은 보기의 이동·핀치다 (<a class="xref" href="c-ink-canvas.html">잉크 캔버스</a>)</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>좌표</h3>
+        <div class="prose">
+          <ul>
+            <li>원점(<code>origin</code>)·기준점(<code>anchor</code>)·이동량은 <strong>창 가운데 기준 논리 픽셀</strong>이다. 내용 경계(<code>content_bounds</code>)만 내용 좌표다.</li>
+            <li>내용 좌표 <code>p</code>는 창 가운데에서 <code>origin + zoom × R(rotation) p</code>에 선다. <code>R</code>은 시계 방향이 양수인 회전이고 중심은 내용 좌표의 원점이다.</li>
+            <li>레이아웃은 내용 slot을 <code>content_bounds</code>의 자리에 세운다. <strong><code>content_bounds</code>가 없으면</strong> 내용은 내용 좌표 <code>(0, 0)</code>에서 <code>창 ÷ zoom</code> 크기의 상자로 선다. 원점이 <code>{0, 0}</code>이면 내용의 왼쪽 위가 창 가운데에 온다 (<code>zoom_view_element.cpp:333-340</code>).</li>
+            <li>경계가 없으면 위치를 다듬지 않고, 맞춤·맞춤 버튼·<code>0</code> 키의 맞춤이 서지 않는다. 대부분의 앱은 경계를 준다.</li>
+          </ul>
+        </div>
+
+        <h3>상태는 누가 드나</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>값</th><th>드는 쪽</th><th>싣는 자리</th></tr></thead>
+            <tbody>
+              <tr><td>배율·원점·각도</td><td>앱 (보기는 다듬어 arrange하고 <code>state()</code>로 알린다)</td><td><code>zoom</code> · <code>origin</code> · <code>rotation</code> (<code>zoom_view_state</code>)</td></tr>
+              <tr><td>보기의 논리 크기</td><td>앱이 레이아웃에서 계산해 둔다</td><td>도우미의 <code>viewport</code> 인자 · <code>zoom_controls_config::viewport</code></td></tr>
+              <tr><td>내용 경계 (돌린 경계)</td><td>앱</td><td><code>content_bounds</code> (<code>rotated_bounds</code>)</td></tr>
+              <tr><td>쪽 번호 같은 내용 상태</td><td>앱</td><td>—</td></tr>
+              <tr><td>드래그·핀치·두 번 탭·관성의 진행</td><td>input thread의 <code>interaction_controller</code></td><td>—</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout key"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">메시지는 지금 상태에 적용한다</span><code>zoom_by</code> → <code>zoom_about</code>, <code>pan_by</code> → <code>pan_by</code>, <code>rotate_by</code> → <code>rotate_about</code>을 메시지가 온 순서대로 <strong>지금 상태</strong>에 적용한다. <code>zoom_to</code>만 절대 목표다. factory에 발행본의 원점을 잡아 절대 메시지로 바꾸면 한 frame 전에 온 연속 이동이 서로 덮어쓴다.</div></div>
+
+        <h3>실습: 도면 확대 보기</h3>
+        <div class="prose">
+          <p>데모의 도면 페이지를 브라우저로 재현했다. 휠·드래그·키·버튼이 낼 메시지와, 앱이 도우미 함수로 바꾼 상태가 쌓인다. 경계 방식을 바꿔 가며 가장자리까지 드래그해 본다.</p>
+        </div>
+        <div class="lw" data-title="도면 확대 보기" data-surface="zoom_view_element · zoom_about · pan_by · zoom_to_fit" data-reset id="zl-lab">
+          <div class="lw-body zl-grid">
+            <div class="zl-tools" data-zl="tools"></div>
+            <div class="zl-view" data-zl="view" tabindex="0" aria-label="확대 보기 재현 — 휠로 확대, 드래그해 이동, +·−·0·화살표·Page·Shift+←→/Home 키" data-keys></div>
+            <div class="zl-keys"><span><kbd>휠</kbd> 확대(포인터 기준)</span><span><kbd>Ctrl</kbd>+<kbd>휠</kbd></span><span><kbd>Shift</kbd>+<kbd>휠</kbd></span><span>가로 휠</span><span>드래그 이동</span><span><kbd>+</kbd><kbd>−</kbd><kbd>0</kbd></span><span><kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> 32</span><span><kbd>Page</kbd> 0.9배</span><span><kbd>Shift</kbd>+<kbd>←</kbd><kbd>→</kbd> 15° · <kbd>Shift</kbd>+<kbd>Home</kbd> 0°</span></div>
+            <div class="zl-panel">
+              <dl class="zl-state" data-zl="state" aria-label="앱 상태"></dl>
+              <div class="zl-log" data-zl="log" aria-live="polite" aria-label="메시지 기록"></div>
+            </div>
+          </div>
+          <div class="lw-foot">판정은 원본을 옮긴 함수다 — <code>zoom_about</code>·<code>pan_by</code>·<code>rotate_about</code>·<code>zoom_to_fit</code>·<code>zoom_fit_actions</code>·<code>pan_blocked</code>·<code>rotated_bounds</code>와 경계 다듬기(<code>overlap</code>·<code>contain</code>), 보기의 키, 휠의 확대·이동 갈래(<code>zoom_view_element.cpp</code>·<code>ui_interaction.cpp</code>). 원본 줄을 그대로 넣어 컴파일한 대조기의 무작위 입력 20,000건에서 float 값까지 같았다. 다른 것은 휠의 배율 <code>std::pow(1.2f, 눈금)</code>가 절댓값 45를 넘는 분수 눈금에서 float 한 칸 달랐던 세 건이고, 이 실습은 휠 한 번을 한 눈금(±120)으로 보낸다. 앱 쪽은 데모처럼 메시지마다 지금 상태에 도우미를 적용하고, 짓기 전에 <code>zoom_about(…, 1, {})</code>로 다듬는다. 처음 상태만 모바일 데모처럼 맞춤이다. 옮기지 않은 것: 핀치·두 손가락 회전·두 번 탭·경계 쓸기(터치 제스처의 시간 판정은 controller의 몫이다), 관성. 그림은 재현이지 luil의 실제 렌더링이 아니다.</div>
+        </div>
+      </section>
+
+      <section class="sec" id="usage" data-tab="사용 예">
+        <header class="sec-head">
+          <h2>줌 뷰 만들기</h2>
+          <p class="lede">가장 짧은 완성 예는 데모의 도면 페이지다. 그 뒤에 확대 버튼과 축 맞춤, 회전, 쪽 보기, 보이는 것만 짓기를 든다.</p>
+        </header>
+
+        <h3>도면 확대 보기: 가장 짧은 완성 예</h3>
+        <div class="prose">
+          <p><code>examples/demo/zoom_page.cpp</code>다. 순서는 메시지와 앱 상태 → 상태에서 설정 짓기 → 메시지마다 도우미 적용 → 짓기 전에 다듬기 → 보기 세우기다. 먼저 메시지 넷과 앱 상태다. 상태는 <code>zoom_view_state</code> 하나와 보기의 논리 크기다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/zoom_page.h:7-43" data-path="examples/demo/zoom_page.h" data-start="7"><script type="text/plain">
+    struct zoom_intent
+    {
+        float factor { 1.0f };
+        luil::zoom_point anchor {};
+    };
+    struct pan_intent
+    {
+        luil::zoom_point delta {};
+    };
+    struct zoom_to_intent
+    {
+        float value { 1.0f };
+    };
+    // 도면을 `degrees`만큼 돌리자는 메시지다. 두 손가락, Shift+←/→/Home, 단추가 같은 것을 보낸다.
+    struct rotate_intent
+    {
+        float degrees { 0.0f };
+        luil::zoom_point anchor {};
+    };
+    // 줌 단추의 글을 영어로 쓸지다. 누른 때의 반대 언어를 절대 값으로 담아 거듭 와도 결과가 같다.
+    struct zoom_labels_intent
+    {
+        bool english { false };
+    };
+    class zoom_page
+    {
+    public:
+        bool handle(const luil::app_message& message);
+        [[nodiscard]] std::unique_ptr<luil::ui_element> build(float width, float height, float scale);
+
+    private:
+        [[nodiscard]] luil::zoom_view_config config() const;
+        luil::zoom_view_state state_ { 1.0f, {} };
+        luil::zoom_point viewport_ {};
+        // 줌 단추의 글을 영어로 주는가. 거짓이면 config 칸을 비워 기본 문구가 서게 한다.
+        bool english_labels_ { false };
+    };
+</script></div>
+        <div class="walk side">
+          <div class="code" data-lang="cpp" data-src="examples/demo/zoom_page.cpp:81-120" data-path="examples/demo/zoom_page.cpp" data-start="81"><script type="text/plain">
+    luil::zoom_view_config zoom_page::config() const
+    {
+        return {
+            .owner = u8"diagram",
+            .zoom = state_.zoom,
+            .origin = state_.origin,
+            .minimum_zoom = 0.1f,
+            .maximum_zoom = 5.0f,
+            .content_bounds = luil::rotated_bounds(page_bounds, state_.rotation),
+            .zoom_by = [](const float factor, const luil::zoom_point anchor) { return luil::make_app_action(zoom_intent { factor, anchor }); },
+            .pan_by = [](const luil::zoom_point delta) { return luil::make_app_action(pan_intent { delta }); },
+            .zoom_to = [](const float value) { return luil::make_app_action(zoom_to_intent { value }); },
+            .rotate_by = [](const float degrees, const luil::zoom_point anchor) { return luil::make_app_action(rotate_intent { degrees, anchor }); },
+            .rotation = state_.rotation,
+        };
+    }
+
+    bool zoom_page::handle(const luil::app_message& message)
+    {
+        if (const auto* const zoom { message.get<zoom_intent>() }; zoom != nullptr)
+            state_ = luil::zoom_about(config(), viewport_, zoom->factor, zoom->anchor);
+        else if (const auto* const pan { message.get<pan_intent>() }; pan != nullptr)
+            state_ = luil::pan_by(config(), viewport_, pan->delta);
+        else if (const auto* const target { message.get<zoom_to_intent>() }; target != nullptr)
+            state_ = luil::zoom_about(config(), viewport_, target->value / state_.zoom, {});
+        else if (const auto* const rotate { message.get<rotate_intent>() }; rotate != nullptr)
+            state_ = luil::rotate_about(config(), viewport_, rotate->degrees, rotate->anchor);
+        else if (const auto* const labels { message.get<zoom_labels_intent>() }; labels != nullptr)
+            english_labels_ = labels->english;
+        else
+            return false;
+        return true;
+    }
+
+    std::unique_ptr<luil::ui_element> zoom_page::build(const float width, const float height, const float scale)
+    {
+        static_cast<void>(scale);
+        // 위아래 여백 32, 설명 28, 단추 줄 둘, 사이 간격 셋이다.
+        viewport_ = { std::max(0.0f, width - 32.0f), std::max(0.0f, height - (32.0f + 28.0f + 2.0f * controls_height + 3.0f * row_spacing)) };
+        state_ = luil::zoom_about(config(), viewport_, 1.0f, {});
+</script></div>
+          <ol class="walk-steps-src">
+            <li data-lines="81-96" data-title="설정은 상태에서">배율·원점·각도는 앱 상태에서, 경계는 지금 각도로 돌린 도면 경계(<code>rotated_bounds</code>)에서 온다. 범위는 0.1~5배다. factory 넷은 메시지만 짓는다.</li>
+            <li data-lines="98-113" data-title="지금 상태에 적용">변화 메시지는 같은 이름의 도우미를 <strong>지금 상태</strong>에 적용한다. <code>zoom_to</code>(보조 기술의 절대 배율)는 <code>value / zoom</code>을 가운데 기준 <code>zoom_about</code>에 준다.</li>
+            <li data-lines="115-120" data-title="창 크기와 다듬기">보기의 논리 크기를 앱이 계산해 둔다. 다듬기와 맞춤이 같은 창을 보게 한다. 짓기 전에 <code>zoom_about(…, 1.0f, {})</code>로 지금 상태를 다듬는다. 회전 뒤 새 경계로 다듬는 일도 이 한 줄이 한다.</li>
+          </ol>
+        </div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/zoom_page.cpp:179-185" data-path="examples/demo/zoom_page.cpp" data-start="179"><script type="text/plain">
+        auto view { std::make_unique<luil::zoom_view_element>(config()) };
+        view->set_access_name(u8"도면 확대 보기");
+        // 그림 위에서 포인터가 1.5초 멈추면 커서를 감춘다. 움직이거나 누르면 곧바로 돌아온다.
+        view->set_cursor_idle_hide(std::chrono::milliseconds { 1500 });
+        view->set_content(std::make_unique<diagram>(state_.rotation));
+        column->add_flexible(std::move(view));
+        return column;
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>보기에 이름을 준다(<code>set_access_name</code>). 보조 기술은 보기를 Pane으로, 배율을 값으로 읽는다.</li>
+            <li><code>set_cursor_idle_hide</code>는 포인터가 멈추면 커서를 감춘다. 움직이거나 누르면 곧바로 돌아온다.</li>
+            <li><code>zoom_about</code>은 배율을 범위로 다듬고 <strong>실제 비율</strong>(다음 배율 ÷ 지금 배율)로 원점을 옮긴다: <code>origin' = anchor − (anchor − origin) × ratio</code>. 그래서 상한에서 더 키우려 해도 기준점 아래의 내용이 미끄러지지 않는다.</li>
+            <li>설정이 잘못되면 생성자가 <code>std::invalid_argument</code>를 던진다 (<a class="xref" href="#config">설정</a>). 둘째 <code>set_content</code>는 <code>std::logic_error</code>를 던진다.</li>
+          </ul>
+        </div>
+
+        <h3>확대 버튼과 축 맞춤</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/zoom_page.cpp:126-150" data-path="examples/demo/zoom_page.cpp" data-start="126"><script type="text/plain">
+        // 축 맞춤 단추 둘이다 (image-frames-scaling-design.md). 계산은 라이브러리의 `zoom_fit_actions`이고 단추 글은 앱이 단다.
+        //  - 맞추지 않는 축은 지금 창 가운데에 있는 도면 자리를 지킨다.
+        luil::stack_config controls_config {};
+        controls_config.direction = luil::stack_direction::row;
+        controls_config.spacing = 8.0f;
+        auto controls { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"zoom-controls" }, controls_config) };
+        // 영어 앱은 세 칸을 채운다. 비워 두면 단추 이름이 기본 문구(축소·확대·맞춤)다.
+        // 단추 폭이 56dp로 정해져 있어 "Zoom out"은 잘린다. 모바일 데모와 같이 세 글자 안팎으로 짧게 쓴다.
+        luil::zoom_controls_config zoom_buttons { .view = config(), .viewport = viewport_ };
+        if (english_labels_)
+        {
+            zoom_buttons.decrease_label = u8"Out";
+            zoom_buttons.increase_label = u8"In";
+            zoom_buttons.fit_label = u8"Fit";
+        }
+
+        controls->add(std::make_unique<luil::zoom_controls_element>(std::move(zoom_buttons)), 244.0f);
+        const auto fit_button = [this](std::u8string owner, std::u8string text, const luil::zoom_fit axis) {
+            auto button { std::make_unique<luil::text_button_element>(luil::ui_element_id { kind_layout, std::move(owner) }, luil::text_button_config { .text = std::move(text) }) };
+            button->set_action(
+                luil::ui_trigger::left_click, [view = config(), viewport = viewport_, axis](const luil::ui_action_context&) { return luil::zoom_fit_actions(view, viewport, 16.0f, 5.0f, axis); });
+            return button;
+        };
+        controls->add(fit_button(u8"zoom-fit-width", u8"폭 맞춤", luil::zoom_fit::width), 72.0f);
+        controls->add(fit_button(u8"zoom-fit-height", u8"높이 맞춤", luil::zoom_fit::height), 80.0f);
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>zoom_controls_config::view</code>에 보기와 같은 설정을, <code>viewport</code>에 <strong>보기의 논리 크기</strong>를 준다. 버튼 줄의 폭이 아니다. 맞춤 메시지가 이 창으로 계산된다.</li>
+            <li>축소·확대는 가운데 기준 <code>zoom_by(1 / 1.2)</code>·<code>zoom_by(1.2)</code>이고, 범위 끝이면 그 버튼이 꺼진다. 가운데 텍스트는 반올림한 백분율이다.</li>
+            <li>맞춤 버튼은 <code>content_bounds</code>가 있을 때만 서고, <code>zoom_by</code> 다음 <code>pan_by</code> 두 메시지를 낸다. 이미 맞춘 상태면 빈 목록이다.</li>
+            <li>버튼의 텍스트가 곧 접근 이름이다. 칸이 비면 기본 문구(한국어 기본값은 축소·확대·맞춤, 앱이 <code>set_text_languages</code>로 정한 언어를 따른다)다. 자연 폭은 버튼 56·텍스트 64·간격 4 논리 픽셀이라 네 칸이면 244다. 칸이 좁으면 비율대로 줄인다.</li>
+            <li>축 맞춤(<code>zoom_fit::width</code>·<code>zoom_fit::height</code>)은 맞추지 않는 축에서 지금 창 가운데의 내용 자리를 지킨다. 버튼 텍스트는 앱이 단다.</li>
+          </ul>
+        </div>
+
+        <h3>회전</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/zoom_page.cpp:157-178" data-path="examples/demo/zoom_page.cpp" data-start="157"><script type="text/plain">
+        // 회전 단추 셋과 지금 각도다. 단추는 키(Shift+←/→/Home)와 같은 `rotate_by` 메시지를 보내 UIA가 Invoke로 되풀이한다.
+        //  - 0도 복귀는 지금 각도를 되돌리는 상대 각도다. 이미 0도면 할 일이 없으므로 단추를 끈다. 켜 둔 채 빈 동작을 내면
+        //    보조 기술의 Invoke가 오류로 끝난다.
+        luil::stack_config rotation_controls_config {};
+        rotation_controls_config.direction = luil::stack_direction::row;
+        rotation_controls_config.spacing = 8.0f;
+        auto rotation_controls { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"zoom-rotation-controls" }, rotation_controls_config) };
+        const luil::zoom_view_config settings { config() };
+        const auto rotate_button = [&settings](std::u8string owner, std::u8string text, const float degrees) {
+            auto button { std::make_unique<luil::text_button_element>(luil::ui_element_id { kind_layout, std::move(owner) }, luil::text_button_config { .text = std::move(text) }) };
+            button->set_action(luil::ui_trigger::left_click, [view = settings, degrees](const luil::ui_action_context&) {
+                return std::vector<luil::input_action> { view.rotate_by(degrees, {}) };
+            });
+            button->set_enabled(degrees != 0.0f);
+            return button;
+        };
+        rotation_controls->add(rotate_button(u8"zoom-rotate-left", u8"-15°", -settings.rotation_step), 56.0f);
+        rotation_controls->add(rotate_button(u8"zoom-rotate-right", u8"+15°", settings.rotation_step), 56.0f);
+        rotation_controls->add(rotate_button(u8"zoom-rotate-reset", u8"0°", -state_.rotation), 48.0f);
+        rotation_controls->add(
+            make_label({ kind_text, u8"zoom-rotation" }, u8"회전 " + to_u8(static_cast<int>(std::lround(state_.rotation))) + u8"°", 13.0f, luil::label_color_role::primary), 120.0f);
+        column->add(std::move(rotation_controls), controls_height);
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>보기는 "이만큼 돌리자"(<code>rotate_by</code>)만 알린다. 앱이 각도를 들고, 돌린 경계(<code>rotated_bounds</code>)를 <code>content_bounds</code>에 주고, 내용 요소가 스스로 돌려 그린다.</li>
+            <li>버튼은 키(Shift+←/→/Home)와 같은 <code>rotate_by</code>를 보낸다. 0도 복귀는 지금 각도를 되돌리는 상대 각도라, 이미 0도면 버튼을 끈다. 켜 둔 채 빈 동작을 내면 보조 기술의 Invoke가 오류로 끝난다.</li>
+            <li><code>rotate_about</code>은 기준점 아래의 내용을 두고 돌리지만 <strong>경계를 다듬지 않는다</strong>. 새 각도의 설정으로 <code>zoom_about(config, viewport, 1.0f, {})</code>을 다시 불러 다듬는다. 데모는 짓기 전의 그 한 줄로 한다.</li>
+            <li>두 손가락 회전은 핀치와 함께 온다. 문턱은 6°(<code>minimum_rotation_angle</code>)다. <code>rotate_by</code>가 없으면 회전이 없고 Shift+화살표는 이동으로 남는다.</li>
+          </ul>
+          <p>도면 요소가 돌린 경계의 slot에서 노드를 <code>rotate_point</code>로 세우는 코드는 <a class="xref" href="scrolling.html#build-rotate">스크롤과 확대: 회전</a>에 있다.</p>
+        </div>
+
+        <h3>쪽 보기: 맞춤, 두 번 탭, 쓸어 넘기기</h3>
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/zoom_page.cpp:103-123,137-148" data-path="examples/mobile_demo/zoom_page.cpp" data-start="103"><script type="text/plain">
+    luil::zoom_view_config zoom_page::config() const
+    {
+        return {
+            .owner = u8"diagram",
+            .zoom = state_.zoom,
+            .origin = state_.origin,
+            .minimum_zoom = 0.1f,
+            .maximum_zoom = 5.0f,
+            .content_bounds = luil::rotated_bounds(page_bounds, state_.rotation),
+            .zoom_by = [](const float factor, const luil::zoom_point anchor) { return luil::make_app_action(zoom_intent { factor, anchor }); },
+            .pan_by = [](const luil::zoom_point delta) { return luil::make_app_action(pan_intent { delta }); },
+            .zoom_to = [](const float value) { return luil::make_app_action(zoom_to_intent { value }); },
+            // 쪽 보기라 맞춤 상태에서는 옮길 여지가 없다. 그래서 쓸기가 전부 경계에 막혀 쪽 넘기기가 된다.
+            .bounds = luil::zoom_bounds::contain,
+            .edge_swipe = [](const luil::zoom_edge_swipe& swipe) { return luil::make_app_action(edge_swipe_intent { swipe }); },
+            // 도면에는 탭 동작이 없어 두 번 탭을 확대에 쓴다.
+            .double_tap = { .enabled = true },
+            .rotate_by = [](const float degrees, const luil::zoom_point anchor) { return luil::make_app_action(rotate_intent { degrees, anchor }); },
+            .rotation = state_.rotation,
+        };
+    }
+⋯@137
+        else if (const auto* const edge { message.get<edge_swipe_intent>() }; edge != nullptr)
+        {
+            last_swipe_ = edge->swipe;
+            // 왼쪽으로 쓸면 다음 쪽, 오른쪽이면 앞 쪽이다. 넘긴 쪽은 곧게 세워 맞춤으로 연다.
+            const int next { std::clamp(page_ - edge->swipe.horizontal, 1, page_count) };
+            if (next != page_)
+            {
+                page_ = next;
+                state_.rotation = 0.0f;
+                state_ = luil::zoom_to_fit(config(), viewport_);
+            }
+        }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><strong><code>bounds = zoom_bounds::contain</code></strong>: 창보다 작은 축은 가운데에 고정하고, 큰 축은 빈 곳이 보이지 않게 한다. 맞춤 상태에서는 옮길 여지가 없어 쓸기가 전부 경계에 막힌다.</li>
+            <li><strong><code>edge_swipe</code></strong>: 터치·펜 접촉이 끝날 때 경계에 막힌 쓸기를 한 번 알린다. 기준은 막힌 거리 32 이상·옮겨진 거리 32 미만·막힌 쪽 속도 초당 300 논리 픽셀 이상(<code>zoom_edge_swipe_config</code>)이다. 핀치가 섞인 접촉과 마우스 드래그는 알리지 않는다. 확대한 채 끝까지 드래그한 접촉도 쓸기가 아니다. 끝에 닿은 뒤 한 번 더 쓸어야 한다.</li>
+            <li><strong><code>double_tap = { .enabled = true }</code></strong>: 기준 배율(경계가 있으면 맞춤, 없으면 100%)과 1% 안이면 탭한 점을 기준으로 <code>factor</code>(기본 2)배로 키우고, 아니면 기준으로 돌아간다. <code>zoom_by</code>와 <code>pan_by</code>가 둘 다 있어야 선다. 첫 탭을 늦추지 않으므로 내용에 탭 동작이 있으면 그것도 실행된다. 탭 동작이 없는 보기에서만 켠다.</li>
+            <li>쪽을 넘기면 각도를 0으로 세우고 <code>zoom_to_fit</code>으로 다시 맞춘다. 모바일 데모는 창 크기를 처음 안 짓기에서도 한 번 맞춘다 (<a class="xref" href="scrolling.html#build-pages">스크롤과 확대: 쪽 보기</a>).</li>
+          </ul>
+        </div>
+
+        <h3>보이는 것만 짓기</h3>
+<div class="code" data-lang="cpp" data-label="창에 보이는 내용 좌표 사각형 (직접 작성)" data-compile="pre-visible"><script type="text/plain">
+// 창에 보이는 내용 좌표의 사각형이다 (회전 0도일 때). 걸치는 항목만 지으면 큰 노드 그래프도 frame마다 가볍다.
+//  - 내용 좌표 p는 창 가운데 기준 논리 픽셀 `origin + zoom × p`에 선다 (zoom_view_element.h의 좌표 규칙).
+//  - 창의 논리 범위는 가운데 기준 [-w/2, w/2] × [-h/2, h/2]다. 그것을 되돌리면 아래 식이다.
+[[nodiscard]] luil::rect_f visible_content(const luil::zoom_view_state& state, const luil::zoom_point viewport) noexcept
+{
+    const float left { (-viewport.x / 2.0f - state.origin.x) / state.zoom };
+    const float top { (-viewport.y / 2.0f - state.origin.y) / state.zoom };
+    return { left, top, viewport.x / state.zoom, viewport.y / state.zoom };
+}
+
+// 한 항목(내용 좌표의 사각형)이 창에 걸치는가다.
+[[nodiscard]] bool intersects(const luil::rect_f& a, const luil::rect_f& b) noexcept
+{
+    return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+}
+</script></div>
+<script type="text/plain" id="pre-visible" data-prelude>
+#include "luil/ui/zoom_view_element.h"
+namespace sample {
+/*SAMPLE*/
+}
+</script>
+        <div class="prose">
+          <p>배율·위치가 바뀔 때마다 앱은 tree를 다시 짓는다. 항목이 많으면 창에 걸치는 것만 짓는다. 회전한 보기라면 창의 네 꼭짓점에서 원점을 빼고 배율로 나눈 뒤 <code>rotate_point(…, −rotation)</code>으로 되돌려 경계 상자를 잡는다. 핀치 동안 낡은 이미지만 늘리는 모드는 없다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="config" data-tab="설정">
+        <header class="sec-head">
+          <h2>설정과 도우미</h2>
+          <p class="lede">선언 원문이다. 표는 자주 묻는 필드만 추렸다. 모든 필드는 <a class="xref" href="api.html#zoom-view-config">API 찾아보기</a>에 있다.</p>
+        </header>
+        <div class="tabs">
+          <section data-tab="zoom_view_config">
+            <div class="code tall" data-lang="cpp" data-src="include/luil/ui/zoom_view_element.h:6-78" data-path="include/luil/ui/zoom_view_element.h" data-start="6"><script type="text/plain">
+    struct zoom_view_state
+    {
+        float zoom { 1.0f };
+        zoom_point origin {};
+        // 도다. 시계 방향이 양수이고 (-180, 180]로 접는다. 앞 두 필드만 채운 기존 초기화는 0도다.
+        float rotation { 0.0f };
+    };
+
+    // 내용 경계(`content_bounds`)로 위치를 다듬는 방식이다.
+    enum class zoom_bounds
+    {
+        // 내용과 창의 겹침을 축마다 최소 1 논리 픽셀 남긴다. 큰 도면의 가장자리를 창 가운데로 옮길 수 있다.
+        overlap,
+        // 창보다 작은 축은 가운데에 고정하고, 큰 축은 빈 곳이 보이지 않게 한다. 쪽·사진 한 장 보기의 방식이다 —
+        // 맞춤 상태에서는 옮길 여지가 없어 쓸기가 전부 경계에 막힌다.
+        contain,
+    };
+
+    // 맞춤의 축이다 (image-frames-scaling-design.md의 축 맞춤).
+    enum class zoom_fit
+    {
+        // 내용 전체가 여백 뺀 창에 든다. 지금까지의 맞춤이다.
+        whole,
+        // 내용 폭을 창 폭에 맞춘다. 세로는 지금 창 가운데에 있는 내용 자리를 지킨다 (읽던 자리가 그대로다).
+        width,
+        // 내용 높이를 창 높이에 맞춘다. 가로는 지금 창 가운데에 있는 내용 자리를 지킨다.
+        height,
+    };
+
+    // 두 번 탭 확대다 (zoom-view-design.md의 두 번 탭). 기본은 끈다.
+    //  - 내용에 두 번 탭 동작이 없는 보기(그림 한 장 등)에서 켠다. 첫 탭은 늦추지 않고 그대로 나가므로, 내용의
+    //    탭 동작이 있으면 두 번 탭의 첫 탭이 그것도 실행한다.
+    //  - 기준 배율(내용 경계가 있으면 맞춤, 없으면 100%)이면 탭한 점을 기준으로 `factor`배로 키우고, 아니면 기준으로
+    //    돌아간다. 메시지는 `zoom_by`·`pan_by`다.
+    struct zoom_double_tap
+    {
+        bool enabled { false };
+        float factor { 2.0f };
+        // 맞춤의 여백과 상한이다 (`zoom_controls_config`와 같은 뜻).
+        float fit_margin { 16.0f };
+        float maximum_fit_zoom { 1.0f };
+    };
+
+    // 원점·기준점·이동량은 창 가운데 기준 논리 픽셀이다. 내용 경계만 내용 좌표다.
+    //  - 내용 좌표 `p`의 위치는 `origin + zoom × R(rotation) p`다. `R`은 화면(아래가 +y)에서 양수가 시계 방향인 회전이고, 중심은
+    //    내용 좌표의 원점이다 (rotate-gesture-design.md).
+    struct zoom_view_config
+    {
+        std::u8string owner {};
+        float zoom { 1.0f };
+        zoom_point origin {};
+        float minimum_zoom { 0.1f };
+        float maximum_zoom { 10.0f };
+        std::optional<rect_f> content_bounds {};
+        std::function<input_action(float factor, zoom_point anchor)> zoom_by {};
+        std::function<input_action(zoom_point delta)> pan_by {};
+        std::function<input_action(float value)> zoom_to {};
+        zoom_wheel_mode wheel { zoom_wheel_mode::zoom };
+        zoom_bounds bounds { zoom_bounds::overlap };
+        // 터치·펜 접촉이 끝날 때 경계에 막힌 쓸기를 알리는 메시지다 (`zoom_edge_swipe`). 비어 있으면 끈다.
+        //  - 핀치가 섞인 접촉과 마우스 끌기는 알리지 않는다.
+        std::function<input_action(const zoom_edge_swipe&)> edge_swipe {};
+        zoom_edge_swipe_config edge_swipe_config {};
+        // 터치의 두 번 탭으로 기준 배율과 확대를 오간다. 기본은 끈다.
+        zoom_double_tap double_tap {};
+        // 두 손가락과 키(Shift+←/→/Home)가 내용을 돌리자는 메시지다 (`zoom_source::rotate_by`와 같다). 비어 있으면 회전이 없고
+        // 핀치와 Shift+화살표(이동)는 지금과 같다. 보기는 내용을 돌려 주지 않는다. 돌려 그리는 것은 내용 요소의 몫이다.
+        std::function<input_action(float degrees, zoom_point anchor)> rotate_by {};
+        // 앱이 든 지금 각도다 (도). 보기는 배치·그리기에 쓰지 않고 `state()`와 키의 0도 복귀가 읽는다.
+        float rotation { 0.0f };
+        // 키 한 번의 각도다 (도). 유한한 양수이고 180 이하여야 한다.
+        float rotation_step { 15.0f };
+    };
+</script></div>
+            <div class="table-wrap">
+              <table class="t">
+                <thead><tr><th>필드</th><th>기본값</th><th>뜻 · 주의</th></tr></thead>
+                <tbody>
+                  <tr><td><code>owner</code></td><td>빈 텍스트</td><td>보기 키. 버튼(<code>zoom_controls_element</code>)도 같은 owner로 kind만 다르다</td></tr>
+                  <tr><td><code>zoom</code> · <code>origin</code></td><td>1 · {0, 0}</td><td>앱 상태. 원점은 창 가운데 기준 논리 픽셀</td></tr>
+                  <tr><td><code>minimum_zoom</code> · <code>maximum_zoom</code></td><td>0.1 · 10</td><td>유한한 양수, 최대 ≥ 최소</td></tr>
+                  <tr><td><code>content_bounds</code></td><td>없음</td><td>있으면 위치를 <code>bounds</code> 방식으로 다듬고 맞춤·맞춤 버튼·두 번 탭의 기준이 선다. 폭·높이 &gt; 0. 없으면 내용이 <code>(0, 0)</code>에서 창 ÷ zoom 크기로 선다</td></tr>
+                  <tr><td><code>zoom_by</code> · <code>pan_by</code></td><td>없음</td><td>없으면 그 제스처가 메시지를 내지 않는다. 두 번 탭과 맞춤은 둘 다 있어야 선다</td></tr>
+                  <tr><td><code>zoom_to</code></td><td>없음</td><td>보조 기술의 절대 배율. 없으면 값이 읽기 전용</td></tr>
+                  <tr><td><code>wheel</code></td><td><code>zoom_wheel_mode::zoom</code></td><td><code>pan</code>이면 세로 휠이 이동이다. Ctrl+휠은 어느 쪽이든 확대다</td></tr>
+                  <tr><td><code>bounds</code></td><td><code>zoom_bounds::overlap</code></td><td>축마다 겹침을 1 논리 픽셀만 남긴다. 쪽·사진 한 장 보기는 <code>contain</code></td></tr>
+                  <tr><td><code>edge_swipe</code> · <code>edge_swipe_config</code></td><td>없음 · 32·300</td><td>비면 막힌 쓸기를 재지도 않는다</td></tr>
+                  <tr><td><code>double_tap</code></td><td>꺼짐 (factor 2, 여백 16, 맞춤 상한 1)</td><td>탭 동작이 없는 내용에서만 켠다</td></tr>
+                  <tr><td><code>rotate_by</code> · <code>rotation</code></td><td>없음 · 0</td><td>비면 회전이 없고 Shift+화살표는 이동이다. 각도는 레이아웃·그리기에 쓰지 않고 <code>state()</code>와 Shift+Home이 읽는다</td></tr>
+                  <tr><td><code>rotation_step</code></td><td>15</td><td>키 한 번의 각도. (0, 180] 안이어야 한다</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">잘못된 설정은 생성자가 던진다</span>유한하지 않은 수, 0 이하의 <code>zoom</code>·<code>minimum_zoom</code>, 최소보다 작은 최대, 유한하지 않은 <code>rotation</code>, (0, 180] 밖의 <code>rotation_step</code>, 켠 두 번 탭의 잘못된 <code>factor</code>·<code>fit_margin</code>·<code>maximum_fit_zoom</code>, 비었거나 유한하지 않은 <code>content_bounds</code>면 <code>std::invalid_argument</code>다 (<code>zoom_view_element.cpp:50-66</code>). 범위 밖의 양수 배율과 원점은 레이아웃이 다듬는다. <code>zoom_controls_element</code>도 같은 판정으로 던진다.</div></div>
+          </section>
+          <section data-tab="도우미 함수">
+            <div class="code" data-lang="cpp" data-src="include/luil/ui/zoom_view_element.h:80-103" data-path="include/luil/ui/zoom_view_element.h" data-start="80"><script type="text/plain">
+    [[nodiscard]] zoom_view_state zoom_about(const zoom_view_config& config, zoom_point viewport, float factor, zoom_point anchor) noexcept;
+    [[nodiscard]] zoom_view_state pan_by(const zoom_view_config& config, zoom_point viewport, zoom_point delta) noexcept;
+    // 맞춘 상태다. 맞춘 축의 배율은 `maximum_fit_zoom`과 `minimum_zoom`·`maximum_zoom`으로 자르고, 위치는 `zoom_bounds`로 다듬는다.
+    //  - 맞출 축의 창이 여백 두 배 이하이거나 내용 경계가 없으면 지금 상태 그대로다.
+    [[nodiscard]] zoom_view_state zoom_to_fit(const zoom_view_config& config, zoom_point viewport, float margin = 16.0f, float maximum_fit_zoom = 1.0f, zoom_fit axis = zoom_fit::whole) noexcept;
+    // 지금 상태에서 `zoom_to_fit`의 상태로 가는 메시지다 (`zoom_by` 다음 `pan_by`). 맞춤 단추와 두 번 탭이 쓰는 그 계산이다.
+    //  - 내용 경계나 두 메시지가 없으면 빈 목록이다. 이미 그 상태면 빈 목록이다.
+    [[nodiscard]] std::vector<input_action> zoom_fit_actions(const zoom_view_config& config, zoom_point viewport, float margin = 16.0f, float maximum_fit_zoom = 1.0f, zoom_fit axis = zoom_fit::whole);
+    // 기준점 아래의 내용을 두고 `degrees`만큼 돌린 상태다. 원점은 `origin' = anchor - R(degrees)(anchor - origin)`로 움직이고
+    // `rotation`은 접은 합이다. 배율과 지금 각도에 상관없이 기준점 아래의 내용은 제자리다.
+    //  - 0도(360의 배수)와 유한하지 않은 각도·기준점은 지금 상태다.
+    //  - 경계를 다듬지 않는다. 각도가 바뀌면 `rotated_bounds`도 바뀌므로, 다듬기는 새 각도의 경계를 담은 config로
+    //    `zoom_about(config, viewport, 1.0f, {})`를 불러 한다.
+    [[nodiscard]] zoom_view_state rotate_about(const zoom_view_config& config, zoom_point viewport, float degrees, zoom_point anchor) noexcept;
+    // 원점 둘레로 `degrees`만큼 돌린 점이다. 누른 점을 내용 쪽으로 되돌릴 때는 `-degrees`를 준다. 유한하지 않은 각도는 점 그대로다.
+    [[nodiscard]] zoom_point rotate_point(zoom_point point, float degrees) noexcept;
+    // 네 꼭짓점을 원점 둘레로 돌린 경계 상자다. 0도면 그대로다. 앱이 이것을 `content_bounds`에 준다.
+    [[nodiscard]] rect_f rotated_bounds(const rect_f& bounds, float degrees) noexcept;
+    // `pan_by`가 경계 다듬기로 버리는 몫이다 (`delta` − 실제로 옮겨진 몫). 축마다 따로다.
+    [[nodiscard]] zoom_point pan_blocked(const zoom_view_config& config, zoom_point viewport, zoom_point delta) noexcept;
+    // 접촉 하나의 옮겨진 몫·막힌 몫·뗄 때의 속도로 경계 쓸기를 판정한다 (`zoom_edge_swipe_config`의 세 기준).
+    [[nodiscard]] zoom_edge_swipe judge_edge_swipe(const zoom_edge_swipe_config& config, zoom_point moved, zoom_point blocked, zoom_point velocity) noexcept;
+    // 두 번 탭의 메시지다 (`zoom_double_tap`). 기준 배율이면 `anchor`를 기준으로 키우고, 아니면 기준으로 돌아간다.
+    [[nodiscard]] std::vector<input_action> double_tap_zoom(const zoom_view_config& config, zoom_point viewport, zoom_point anchor);
+</script></div>
+            <div class="table-wrap">
+              <table class="t">
+                <thead><tr><th>함수</th><th>하는 일</th></tr></thead>
+                <tbody>
+                  <tr><td><code>zoom_about</code></td><td>배율을 범위로 다듬고 실제 비율로 원점을 옮긴 뒤 경계로 다듬는다. <code>factor = 1, anchor = {}</code>이면 "지금 상태 다듬기"다</td></tr>
+                  <tr><td><code>pan_by</code></td><td>원점 + 이동량을 경계로 다듬는다</td></tr>
+                  <tr><td><code>zoom_to_fit</code></td><td>여백 뺀 창에 맞춘 상태. 다섯째 인자가 축(<code>zoom_fit</code>)이다. 경계가 없거나 맞출 축의 창이 여백 두 배 이하이면 지금 상태</td></tr>
+                  <tr><td><code>zoom_fit_actions</code></td><td>지금에서 맞춤으로 가는 메시지 (<code>zoom_by</code> 다음 <code>pan_by</code>). 경계·두 factory가 없거나 이미 그 상태면 빈 목록</td></tr>
+                  <tr><td><code>rotate_about</code></td><td>기준점 아래의 내용을 두고 돌린다. 경계를 다듬지 않는다</td></tr>
+                  <tr><td><code>rotate_point</code> · <code>rotated_bounds</code></td><td>원점 둘레 회전(90°의 배수는 정확한 값) · 네 꼭짓점을 돌린 경계 상자</td></tr>
+                  <tr><td><code>pan_blocked</code> · <code>judge_edge_swipe</code></td><td><code>pan_by</code>가 다듬어 버리는 몫 · 경계 쓸기 판정</td></tr>
+                  <tr><td><code>double_tap_zoom</code></td><td>기준이면 키우고, 아니면 기준으로 돌아가는 메시지</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="prose small"><p>모든 도우미는 잘못된 설정이나 숫자가 아닌 값에서 지금 상태로 물러선다. 숫자가 아닌 값을 만들지 않는다.</p></div>
+          </section>
+          <section data-tab="zoom_view_element · 버튼">
+            <div class="code" data-lang="cpp" data-src="include/luil/ui/zoom_view_element.h:105-146" data-path="include/luil/ui/zoom_view_element.h" data-start="105"><script type="text/plain">
+    // 내용은 하나다. 배치 배율을 바꾸므로 그림과 hit test가 같은 물리 좌표를 쓴다.
+    class zoom_view_element final : public ui_element
+    {
+    public:
+        explicit zoom_view_element(zoom_view_config config);
+        void set_content(std::unique_ptr<ui_element> content);
+        void arrange(const arrange_context& context) override;
+        void draw(draw_context& context, const interaction_snapshot& interaction) const override;
+        [[nodiscard]] zoom_view_state state() const noexcept;
+        [[nodiscard]] access_info accessibility() const override;
+        [[nodiscard]] std::optional<std::vector<input_action>> access_actions(const access_request& request) const override;
+
+    private:
+        [[nodiscard]] std::optional<std::vector<input_action>> keys(const key_pressed_event& event) const;
+        // 배치한 상태와 창 크기로 컨트롤러에 내놓을 확대 원천이다.
+        [[nodiscard]] zoom_source make_source(zoom_point viewport) const;
+        zoom_view_config config_ {};
+        float scale_ { 1.0f };
+        ui_element* content_ { nullptr };
+    };
+
+    struct zoom_controls_config
+    {
+        zoom_view_config view {};
+        // 보기의 논리 크기다. 맞춤 식과 본문이 같은 창을 보게 담는 쪽이 준다.
+        zoom_point viewport {};
+        float fit_margin { 16.0f };
+        float maximum_fit_zoom { 1.0f };
+        // 단추의 글이자 접근 이름이다. 칸마다 비면 기본 문구(축소·확대·맞춤)다.
+        std::u8string decrease_label {};
+        std::u8string increase_label {};
+        std::u8string fit_label {};
+    };
+
+    // 축소·배율·확대·맞춤 단추다. 맞춤은 내용 경계를 받은 때만 선다.
+    class zoom_controls_element final : public ui_element
+    {
+    public:
+        explicit zoom_controls_element(zoom_controls_config config);
+        void arrange(const arrange_context& context) override;
+        void draw(draw_context& context, const interaction_snapshot& interaction) const override;
+    };
+</script></div>
+            <div class="table-wrap">
+              <table class="t">
+                <thead><tr><th>멤버 · 필드</th><th>뜻 · 주의</th></tr></thead>
+                <tbody>
+                  <tr><td><code>set_content</code></td><td>내용 하나. 둘째는 <code>std::logic_error</code>. 내용의 레이아웃 배율은 <code>배율 × zoom</code>이다</td></tr>
+                  <tr><td><code>state()</code></td><td>레이아웃이 다듬은 배율·원점·각도</td></tr>
+                  <tr><td><code>zoom_controls_config::view</code></td><td>보기와 같은 설정. 버튼의 켜짐과 맞춤 계산이 이 값으로 정해진다</td></tr>
+                  <tr><td><code>zoom_controls_config::viewport</code></td><td>보기의 논리 크기. 버튼 줄의 폭이 아니다</td></tr>
+                  <tr><td><code>fit_margin</code> · <code>maximum_fit_zoom</code></td><td>16 · 1. 맞춤 버튼의 여백과 상한</td></tr>
+                  <tr><td><code>decrease_label</code> · <code>increase_label</code> · <code>fit_label</code></td><td>버튼 텍스트이자 접근 이름. 칸마다 비면 기본 문구</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <section class="sec" id="events" data-tab="이벤트">
+        <header class="sec-head">
+          <h2>확대·이동·회전 메시지</h2>
+          <p class="lede">줌 뷰는 콜백을 부르지 않는다. 앱이 준 factory가 메시지를 만들고, 앱의 <code>handle</code>이 logic thread에서 받는다.</p>
+        </header>
+        <div class="prose small"><p><span class="thread-chip in">input</span>은 controller가 포인터·키·휠·터치를 처리하며 factory를 부르는 자리, <span class="thread-chip ui">UI</span>는 보조 기술의 명령을 계획하는 자리다. factory는 어느 쪽에서 불려도 메시지만 짓는다.</p></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>사용자가 한 것</th><th>메시지</th><th>비고</th></tr></thead>
+            <tbody>
+              <tr><td>세로 휠 (<code>wheel = zoom</code>)<br><span class="thread-chip in">input</span></td><td><code>zoom_by(1.2^눈금, 포인터 기준점)</code></td><td>기준점 = (포인터 − 보기 가운데) ÷ 배율. 눈금은 ±64로 자른다</td></tr>
+              <tr><td>Ctrl+휠 (어느 방식이든)<br><span class="thread-chip in">input</span></td><td>위와 같은 확대·축소</td><td>macOS는 Command나 Control을 <code>control</code>로 싣는다</td></tr>
+              <tr><td>세로 휠 (<code>wheel = pan</code>)<br><span class="thread-chip in">input</span></td><td><code>pan_by({ 0, −Δ })</code>. Shift와 함께면 <code>pan_by({ −Δ, 0 })</code></td><td>Shift가 가로 이동인 것은 <code>pan</code> 방식에서만이다. <code>zoom</code> 방식의 Shift+휠은 확대다</td></tr>
+              <tr><td>가로 휠 (Ctrl 없이)<br><span class="thread-chip in">input</span></td><td><code>pan_by({ Δ, 0 })</code></td><td>두 방식 모두 가로 이동이다</td></tr>
+              <tr><td>보기 안 흘리는 창 위의 휠<br><span class="thread-chip in">input</span></td><td>안쪽 창의 <code>scroll(Δ)</code></td><td>가장 안쪽 하나가 받는다. 정책이 있어도 이 길은 공통이다</td></tr>
+              <tr><td>마우스·펜으로 빈 곳 드래그<br><span class="thread-chip in">input</span></td><td><code>pan_by(Δ)</code>가 곧바로</td><td>버튼 위 드래그는 이동이 아니다</td></tr>
+              <tr><td>터치 이동<br><span class="thread-chip in">input</span></td><td><code>pan_by(Δ)</code></td><td>클릭 대상 위면 허용치를 넘는 순간 클릭을 거둔다. 핸들·드래그 원천은 그쪽이 먼저다</td></tr>
+              <tr><td>같은 보기의 두 접촉 (핀치)<br><span class="thread-chip in">input</span></td><td>이동마다 <code>pan_by</code> → <code>zoom_by(거리 비, 가운데)</code> → (있으면) <code>rotate_by</code></td><td>간격이 24 논리 픽셀(<code>minimum_pinch_distance</code>) 미만이면 비율 없이 이동만. 회전 문턱 6°</td></tr>
+              <tr><td>두 번 탭 (터치)<br><span class="thread-chip in">input</span></td><td>기준이면 <code>zoom_by</code>, 아니면 맞춤(<code>zoom_by</code> → <code>pan_by</code>) 또는 <code>zoom_by(1 / zoom)</code></td><td><code>double_tap.enabled</code>와 두 factory가 있을 때</td></tr>
+              <tr><td>막힌 쓸기를 빠르게 떼기 (터치·펜)<br><span class="thread-chip in">input</span></td><td><code>edge_swipe(zoom_edge_swipe)</code> 한 번</td><td>접촉이 끝날 때. <code>horizontal</code>·<code>vertical</code>은 −1·0·1의 손가락 방향</td></tr>
+              <tr><td>키<br><span class="thread-chip in">input</span></td><td><code>zoom_by</code> · <code>pan_by</code> · <code>rotate_by</code> · 맞춤</td><td><a class="xref" href="#keyboard">키보드·접근성</a>의 표</td></tr>
+              <tr><td>확대 버튼<br><span class="thread-chip in">input</span></td><td>축소·확대 <code>zoom_by(1 / 1.2 · 1.2, {})</code>, 맞춤 <code>zoom_by</code> → <code>pan_by</code></td><td>보조 기술의 Invoke로 누르면 계획은 UI thread에서 한다</td></tr>
+              <tr><td>보조 기술: 값 정하기<br><span class="thread-chip ui">UI</span></td><td><code>zoom_to(범위로 다듬은 값)</code></td><td>절대 배율</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>앱이 할 일</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>받은 메시지</th><th>앱이 할 일</th></tr></thead>
+            <tbody>
+              <tr><td><code>zoom_by(factor, anchor)</code></td><td><code>state = zoom_about(config, viewport, factor, anchor)</code></td></tr>
+              <tr><td><code>pan_by(delta)</code></td><td><code>state = pan_by(config, viewport, delta)</code></td></tr>
+              <tr><td><code>zoom_to(value)</code></td><td><code>state = zoom_about(config, viewport, value / zoom, {})</code></td></tr>
+              <tr><td><code>rotate_by(degrees, anchor)</code></td><td><code>state = rotate_about(config, viewport, degrees, anchor)</code>. 경계는 다음 짓기의 <code>zoom_about(…, 1, {})</code>가 다듬는다</td></tr>
+              <tr><td><code>edge_swipe(swipe)</code></td><td>쪽을 넘기고 <code>zoom_to_fit</code>으로 다시 맞추는 것처럼 앱의 뜻대로</td></tr>
+              <tr><td>창 크기가 바뀜</td><td>보기의 논리 크기를 다시 계산하고 짓기 전에 <code>zoom_about(…, 1, {})</code>로 다듬는다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose small"><p>위의 <code>config</code>는 지금 상태로 지은 설정이고 <code>viewport</code>는 보기의 논리 크기다. 두 메시지가 한 번에 오면(핀치의 이동과 확대, 맞춤의 확대와 이동) 온 순서대로 적용한다.</p></div>
+      </section>
+
+      <section class="sec" id="keyboard" data-tab="키보드·접근성">
+        <header class="sec-head">
+          <h2>키보드와 보조 기술</h2>
+          <p class="lede">키는 보기 자신의 것이고, 보기에 포커스가 있을 때만 온다. 보조 기술은 보기를 배율을 값으로 가진 Pane으로 읽는다.</p>
+        </header>
+
+        <h3>보기의 키</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>키 (보기에 포커스)</th><th>메시지</th></tr></thead>
+            <tbody>
+              <tr><td>+ · −</td><td>가운데 기준 <code>zoom_by(1.2)</code> · <code>zoom_by(1 / 1.2)</code>. 글자 <code>+</code>·<code>=</code>·<code>-</code>가 이 키로 바뀌어 온다</td></tr>
+              <tr><td>0</td><td>경계가 있으면 맞춤(여백 16·상한 1, <code>zoom_by</code> → <code>pan_by</code>), 없으면 <code>zoom_by(1 / zoom)</code>(100%)</td></tr>
+              <tr><td>← · →</td><td><code>pan_by({ +32, 0 })</code> · <code>pan_by({ −32, 0 })</code>. 내용이 화살표 반대로 가서 그쪽을 보게 된다</td></tr>
+              <tr><td>↑ · ↓</td><td><code>pan_by({ 0, +32 })</code> · <code>pan_by({ 0, −32 })</code></td></tr>
+              <tr><td>PageUp · PageDown</td><td>세로로 창 높이의 0.9배만큼 <code>pan_by</code></td></tr>
+              <tr><td>Shift+← · Shift+→</td><td><code>rotate_by</code>가 있으면 <code>rotate_by(∓rotation_step, {})</code>. 없으면 Shift를 보지 않는 이동</td></tr>
+              <tr><td>Shift+Home</td><td><code>rotate_by</code>가 있으면 <code>rotate_by(−rotation, {})</code>(0도 복귀). 이미 0도면 키만 삼킨다</td></tr>
+              <tr><td>Ctrl · Alt · Meta와 함께</td><td>받지 않는다 (앱 단축키로 흐른다)</td></tr>
+              <tr><td>그 밖의 키</td><td>보기의 것이 아니다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="code" data-lang="cpp" data-src="src/ui/zoom_view_element.cpp:372-419" data-path="src/ui/zoom_view_element.cpp" data-start="372"><script type="text/plain">
+    std::optional<std::vector<input_action>> zoom_view_element::keys(const key_pressed_event& event) const
+    {
+        if (event.shortcut_modifier_down())
+            return std::nullopt;
+        // Shift+←/→는 한 걸음씩, Shift+Home은 0도 복귀다. 회전을 켠 보기만 쓰고, 아니면 Shift+화살표는 이동으로 남는다.
+        // 이미 0도면 키만 소비하고 메시지는 없다.
+        if (config_.rotate_by && event.shift && (event.key == key_code::arrow_left || event.key == key_code::arrow_right || event.key == key_code::home))
+        {
+            const float degrees { event.key == key_code::home ? -config_.rotation : (event.key == key_code::arrow_right ? config_.rotation_step : -config_.rotation_step) };
+            if (degrees == 0.0f)
+                return std::vector<input_action> {};
+            return std::vector<input_action> { config_.rotate_by(degrees, {}) };
+        }
+        if (event.key == key_code::zoom_in || event.key == key_code::zoom_out)
+            return config_.zoom_by ? std::vector<input_action> { config_.zoom_by(event.key == key_code::zoom_in ? 1.2f : 1.0f / 1.2f, {}) } : std::vector<input_action> {};
+        const zoom_point viewport { bounds().width / scale_, bounds().height / scale_ };
+        if (event.key == key_code::key_0)
+        {
+            if (config_.content_bounds.has_value())
+                return fit_actions(config_, viewport);
+            return config_.zoom_by ? std::vector<input_action> { config_.zoom_by(1.0f / config_.zoom, {}) } : std::vector<input_action> {};
+        }
+        zoom_point delta {};
+        switch (event.key)
+        {
+        case key_code::arrow_left:
+            delta.x = 32.0f;
+            break;
+        case key_code::arrow_right:
+            delta.x = -32.0f;
+            break;
+        case key_code::arrow_up:
+            delta.y = 32.0f;
+            break;
+        case key_code::arrow_down:
+            delta.y = -32.0f;
+            break;
+        case key_code::page_up:
+            delta.y = viewport.y * 0.9f;
+            break;
+        case key_code::page_down:
+            delta.y = -viewport.y * 0.9f;
+            break;
+        default:
+            return std::nullopt;
+        }
+        return config_.pan_by ? std::vector<input_action> { config_.pan_by(delta) } : std::vector<input_action> {};
+    }
+</script></div>
+
+        <h3>포커스</h3>
+        <div class="prose">
+          <ul>
+            <li>보기 자신이 Tab 자리다(<code>set_tab_stop(true)</code>). 키는 <strong>보기에 포커스가 있을 때만</strong> 온다. 보기 안 버튼에 포커스가 있으면 <code>+</code>·<code>-</code>·<code>0</code>·화살표는 보기의 것이 아니다. 텍스트 칸에 포커스가 있으면 글자는 칸이 먼저다.</li>
+            <li><code>0</code> 키의 맞춤은 기본 여백·상한(16·1)이다. 앱의 맞춤 버튼이 다른 상한을 써도 키는 기본값이다.</li>
+            <li>보기 안의 포커스는 자동으로 들여지지 않는다. 보기는 흘리는 원천도 들이기 답도 두지 않아 <code>route_reveal</code>의 대상이 아니다 (코드에서 확인한 동작).</li>
+          </ul>
+        </div>
+
+        <h3>보조 기술이 읽는 것</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>요소</th><th>역할</th><th>이름 · 값 · 동작</th></tr></thead>
+            <tbody>
+              <tr><td><code>zoom_view_element</code></td><td><code>pane</code></td><td>이름 = <code>set_access_name</code>. 범위 <code>{ minimum_zoom, maximum_zoom, zoom }</code>. 값 정하기 → <code>zoom_to</code> (없으면 읽기 전용). 이동·회전은 내걸지 않는다</td></tr>
+              <tr><td><code>zoom_controls_element</code>의 버튼</td><td><code>button</code></td><td>이름 = 버튼 텍스트(기본 축소·확대·맞춤). Invoke = 클릭. 범위 끝의 버튼은 꺼져 있다</td></tr>
+              <tr><td>배율 텍스트 (<code>label_element</code>)</td><td><code>static_text</code></td><td>이름 = "150%"처럼 반올림한 백분율</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose small"><p><code>tests/zoom_view_tests.cpp</code>의 "Zoom keyboard and absolute accessibility use current view factories"가 키(+, ←, PageDown, Ctrl+←)와 Pane·범위·값 정하기를 함께 잠근다.</p></div>
+      </section>
+
+      <section class="sec" id="platforms" data-tab="플랫폼">
+        <header class="sec-head">
+          <h2>플랫폼마다 다른 것</h2>
+          <p class="lede">보기와 도우미의 구현에는 플랫폼 분기가 없다. 차이는 각 플랫폼이 만드는 휠·터치 이벤트와 보조 기술 번역에서 난다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>항목</th><th>Windows</th><th>macOS</th><th>iOS</th><th>Android</th></tr></thead>
+            <tbody>
+              <tr><td>Ctrl+휠 확대</td><td>Ctrl+휠</td><td>Command+스크롤 또는 Control+스크롤</td><td>없다 (트랙패드 휠에 수식 키가 오지 않는다 — 코드에서 확인한 동작)</td><td>Ctrl+휠 (마우스)</td></tr>
+              <tr><td>트랙패드 핀치</td><td>정밀 터치패드의 핀치는 Ctrl+휠로 와서 같은 길을 탄다 (설계 문서의 기록, 돌려 보지 않았다)</td><td><strong>보기에 오지 않는다.</strong> 플랫폼 계층에 트랙패드 확대 이벤트를 받는 코드가 없다 (웹뷰의 확대뿐 — 코드에서 확인한 동작)</td><td>트랙패드 핀치를 받는 코드도 웹뷰의 것뿐이다 (코드에서 확인한 동작)</td><td>—</td></tr>
+              <tr><td>터치 이동·핀치·두 번 탭</td><td>터치·펜 포인터</td><td>터치가 없다</td><td>터치·Pencil</td><td>터치</td></tr>
+              <tr><td>두 번 탭 시간</td><td><code>GetDoubleClickTime()</code></td><td>시스템 더블 클릭 간격</td><td>350ms</td><td>시스템 두 번 탭 시간</td></tr>
+              <tr><td>펜</td><td>빈 곳 드래그 = 이동, 경계 쓸기도 잰다. 두 번 접촉은 더블 클릭이다 (확대가 아니다)</td><td>—</td><td>같다 (Pencil)</td><td>—</td></tr>
+              <tr><td>보조 기술</td><td>UIA Pane + RangeValue</td><td>AX</td><td>VoiceOver</td><td>접근성 다리가 없다</td></tr>
+              <tr><td>데모</td><td>도면 확대 보기</td><td>—</td><td>모바일 데모와 같다</td><td>모바일 데모의 쪽 보기 (다섯 장, <code>contain</code>·경계 쓸기·두 번 탭)</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <ul>
+            <li>두 번 탭의 첫 탭을 늦추지 않는 것은 의도다. 늦추면 모든 한 번 탭이 Android의 두 번 탭 시간이나 Windows의 더블 클릭 시간만큼 늦어진다.</li>
+            <li>macOS와 iOS에서 트랙패드로 확대하려면 확대 버튼이나 키를 함께 둔다.</li>
+            <li>위 표는 <a class="xref" href="scrolling.html#platforms">스크롤과 확대: 플랫폼 차이</a>와 코드에서 읽은 것이다. 각 플랫폼에서 직접 돌려 확인하지는 않았다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="troubleshooting" data-tab="문제 해결">
+        <header class="sec-head">
+          <h2>줌 뷰가 조용히 틀릴 때</h2>
+          <p class="lede">오류 없이 내용이 엉뚱한 자리에 서거나, 제스처가 먹지 않거나, 이동이 사라지는 자리다. 문제 상황마다 원인, 해결, 확인 방법을 적었다.</p>
+        </header>
+
+        <h3>내용이 창 가운데에서 시작하고 왼쪽 위가 비어 있다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd><code>content_bounds</code>를 주지 않았다. 경계가 없으면 내용은 내용 좌표 <code>(0, 0)</code>에서 <code>창 ÷ zoom</code> 크기로 서고, 원점은 창 가운데 기준이라 원점 <code>{0, 0}</code>에서 내용의 왼쪽 위가 창 가운데에 온다. 위치도 다듬지 않아 드래그로 멀리 사라질 수 있다.</dd>
+          <dt>해결</dt><dd>내용의 크기로 <code>content_bounds</code>를 준다(가운데를 원점으로 두려면 <code>{ −w/2, −h/2, w, h }</code>). 처음 상태는 <code>zoom_to_fit</code>으로 맞추거나, 짓기 전에 <code>zoom_about(…, 1, {})</code>로 다듬는다.</dd>
+          <dt>확인</dt><dd>arrange 뒤 내용의 <code>bounds()</code>에서 <code>content_bounds</code>의 왼쪽 위를 뺀 자리가 창 가운데 + 원점이다 (<code>tests/zoom_view_tests.cpp</code>의 "A zoom view places its content by the bounds the app gives it").</dd>
+        </dl>
+
+        <h3>휠을 굴리거나 드래그해도 그대로다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd><code>zoom_by</code>·<code>pan_by</code> factory가 없거나, 앱이 메시지를 받고도 상태를 바꿔 다시 짓지 않았다. 버튼 위에서 드래그했다면 이동이 아니다. scrim 같은 방벽이 위를 덮었을 수도 있다.</dd>
+          <dt>해결</dt><dd>factory를 달고, <code>handle</code>에서 도우미 결과를 상태에 쓰고, 다음 frame에 그 상태로 설정을 짓는다.</dd>
+          <dt>확인</dt><dd>휠 한 눈금에 <code>zoom_by(1.2, …)</code>가 오고 다음 frame의 <code>state().zoom</code>이 바뀐다.</dd>
+        </dl>
+
+        <h3>빠르게 드래그하면 이동이 일부 사라진다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>factory가 발행본의 원점을 잡아 절대 위치 메시지를 지었거나, 앱이 메시지를 발행본 기준으로 계산했다. 한 frame 안에 온 연속 이동이 서로 덮어쓴다.</dd>
+          <dt>해결</dt><dd>factory는 변화량만 싣고, 앱은 메시지마다 <strong>지금 상태</strong>에 <code>pan_by</code>를 적용한다.</dd>
+          <dt>확인</dt><dd>같은 거리를 빠르게 한 번, 느리게 한 번 드래그했을 때 원점이 같은 만큼 움직인다.</dd>
+        </dl>
+
+        <h3>생성할 때 <code>std::invalid_argument</code>가 난다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>숫자가 아닌 배율·원점, 0 이하 배율, 뒤집힌 범위, 빈 경계, (0, 180] 밖의 <code>rotation_step</code>, 켠 두 번 탭의 잘못된 값이다. 앱 상태를 <code>zoom_about</code>으로 다듬어도 이것은 막지 못한다.</dd>
+          <dt>해결</dt><dd>앱 상태를 처음부터 유한한 값으로 두고, 경계 폭·높이가 0보다 큰지 짓기 전에 본다. 빈 도면이면 경계를 빼고 짓는다.</dd>
+          <dt>확인</dt><dd><code>tests/zoom_view_tests.cpp</code>의 "A zoom view refuses a rotation that is not a number or a step out of range"처럼 잘못된 값만 던진다.</dd>
+        </dl>
+
+        <h3>맞춤 버튼이 없거나 맞춤이 어긋난다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>맞춤은 <code>content_bounds</code>가 있을 때만 선다. 어긋나면 <code>zoom_controls_config::viewport</code>나 도우미에 준 창이 보기의 실제 논리 크기와 다르다. 버튼 줄의 폭을 줬을 수 있다.</dd>
+          <dt>해결</dt><dd>경계를 주고, 보기의 논리 크기를 한 곳에서 계산해 다듬기·맞춤·버튼에 같이 쓴다.</dd>
+          <dt>확인</dt><dd>맞춤을 누른 뒤 경계 전체가 여백 16을 남기고 창에 들고, 다시 누르면 메시지가 없다(이미 맞춘 상태).</dd>
+        </dl>
+
+        <h3>두 번 탭으로 확대되지 않거나, 내용의 탭 동작도 실행된다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd><code>double_tap.enabled</code>가 거짓이거나 <code>zoom_by</code>·<code>pan_by</code> 중 하나가 없다. 펜의 두 번 접촉은 더블 클릭이라 확대가 아니다. 첫 탭은 늦추지 않으므로 내용에 탭 동작이 있으면 그것도 실행된다.</dd>
+          <dt>해결</dt><dd>두 factory를 달고 <code>double_tap = { .enabled = true }</code>를 준다. 탭 동작이 있는 내용에는 켜지 않는다.</dd>
+          <dt>확인</dt><dd>맞춤 상태에서 두 번 탭하면 <code>zoom_by(2, 탭한 점)</code>, 한 번 더 두 번 탭하면 맞춤으로 돌아오는 메시지가 온다.</dd>
+        </dl>
+
+        <h3>돌려도 그림이 그대로이거나, 돌린 뒤 가장자리 밖으로 나간다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>보기는 내용을 돌리지 않는다. 내용 요소가 각도를 받아 스스로 돌려 그려야 한다. 돌린 뒤 밖으로 나가면 <code>content_bounds</code>를 돌리지 않았거나, <code>rotate_about</code> 뒤에 새 경계로 다듬지 않았다.</dd>
+          <dt>해결</dt><dd>내용 요소에 각도를 넘기고, <code>content_bounds = rotated_bounds(경계, rotation)</code>으로 주고, 짓기 전에 <code>zoom_about(…, 1, {})</code>을 부른다.</dd>
+          <dt>확인</dt><dd>90° 돌린 뒤 <code>state().rotation</code>이 90이고, 경계 상자의 가로세로가 바뀌어 있다.</dd>
+        </dl>
+
+        <h3>키가 먹지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>보기에 포커스가 없다. 보기 안의 버튼이나 텍스트 칸이 포커스를 가졌다. 또는 Ctrl·Alt·Meta를 함께 눌렀다.</dd>
+          <dt>해결</dt><dd>Tab으로 보기에 포커스를 준다. 보기 밖에서도 확대가 필요하면 확대 버튼을 둔다.</dd>
+          <dt>확인</dt><dd>포커스 테가 보기에 선 상태에서 <code>+</code>를 누르면 <code>zoom_by(1.2, {})</code>가 온다.</dd>
+        </dl>
+
+        <h3>쪽 넘기기 쓸기가 오지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd><code>edge_swipe</code>가 비었다. 마우스 드래그이거나 핀치가 섞였다. 확대한 채 쓸어서 그 접촉에서 실제로 옮겨진 거리가 32 이상이었다. 속도가 초당 300보다 느렸다.</dd>
+          <dt>해결</dt><dd><code>edge_swipe</code>를 달고 쪽 보기에는 <code>bounds = zoom_bounds::contain</code>을 준다. 맞춤 상태에서 쓸거나, 확대했다면 끝에 닿은 뒤 한 번 더 쓴다.</dd>
+          <dt>확인</dt><dd><code>judge_edge_swipe</code>에 그 접촉의 옮겨진 몫·막힌 몫·속도를 넣으면 <code>horizontal</code>이 0이 아니다.</dd>
+        </dl>
+
+        <h3 id="faq">자주 묻는 질문</h3>
+        <div class="faq-list">
+          <details class="faq"><summary>확대 배율과 위치는 누가 들고 있나?</summary><div class="faq-a"><p class="faq-short">앱이다.</p><p><code>zoom_by</code>·<code>pan_by</code>·<code>zoom_to</code>·<code>rotate_by</code>를 받아 <code>zoom_about</code>·<code>pan_by</code>·<code>rotate_about</code>을 지금 상태에 적용한다. 보기는 받은 값을 다듬어 arrange하고 <code>state()</code>로 알린다.</p></div></details>
+          <details class="faq"><summary>휠로 확대하지 않고 옮기게 하려면?</summary><div class="faq-a"><p class="faq-short"><code>wheel = zoom_wheel_mode::pan</code>이다.</p><p>그래도 Ctrl+휠은 확대다. Shift+휠은 가로 이동이 된다. 가로 휠은 어느 방식이든 가로 이동이다.</p></div></details>
+          <details class="faq"><summary>"화면에 맞춤" 버튼은?</summary><div class="faq-a"><p class="faq-short"><code>zoom_controls_element</code>가 맞춤 버튼을 짓는다. 폭·높이 맞춤은 <code>zoom_fit_actions</code>다.</p><p>맞춤 버튼은 내용 경계가 있을 때만 선다. 키 <code>0</code>도 맞춤이다.</p></div></details>
+          <details class="faq"><summary>처음 열 때 맞춤으로 보이려면?</summary><div class="faq-a"><p class="faq-short">창 크기를 처음 안 짓기에서 한 번 <code>state = zoom_to_fit(config, viewport)</code>를 한다.</p><p>창이 0이면 맞춤은 지금 상태를 돌려주므로, 창 크기가 양수일 때 한 번만 한다. 모바일 데모가 이렇게 한다.</p></div></details>
+          <details class="faq"><summary>핀치가 안 된다.</summary><div class="faq-a"><p class="faq-short">두 접촉이 같은 보기에 있어야 하고, <code>zoom_by</code>·<code>pan_by</code>가 있어야 하고, <code>pinch_enabled</code>가 켜져 있어야 한다.</p><p>두 손가락 간격이 24 논리 픽셀보다 좁으면 이동만 한다. macOS·iOS의 트랙패드 핀치는 보기에 오지 않는다 (<a class="xref" href="#platforms">플랫폼</a>).</p></div></details>
+          <details class="faq"><summary>도면을 돌리려면?</summary><div class="faq-a"><p class="faq-short"><code>rotate_by</code>와 <code>rotation</code>을 주고, 내용이 스스로 돌려 그린다.</p><p>경계는 <code>rotated_bounds</code>로 준다. 키는 Shift+←/→(걸음)·Shift+Home(0도), 터치는 두 손가락 회전이다.</p></div></details>
+          <details class="faq"><summary>확대하면 텍스트가 흐려지나?</summary><div class="faq-a"><p class="faq-short">아니다. 캔버스를 늘리지 않고 내용의 레이아웃 배율을 바꿔 다시 그린다.</p><p>내용 요소는 <code>배율 × zoom</code>을 배율로 받아 그 크기의 폰트로 텍스트를 그린다. 그래서 눌리는 자리도 그림과 같다.</p></div></details>
+          <details class="faq"><summary>스크린 리더는 줌 뷰를 어떻게 읽나?</summary><div class="faq-a"><p class="faq-short">Pane이고 값이 배율이다 (범위는 최소~최대 배율).</p><p><code>zoom_to</code>가 있으면 값을 정할 수 있다. 이동·회전은 내걸지 않으므로 확대 버튼과 키를 함께 둔다. Android에는 접근성 다리가 없다.</p></div></details>
+          <details class="faq"><summary>보기에 큰 그래프를 넣으면 느리다.</summary><div class="faq-a"><p class="faq-short">배율·위치마다 tree를 다시 짓는다. 창에 걸치는 항목만 짓는다.</p><p>창의 내용 좌표 사각형은 <code>(창 가장자리 − origin) ÷ zoom</code>이다 (<a class="xref" href="#usage">사용 예</a>의 보이는 것만 짓기).</p></div></details>
+          <details class="faq"><summary>보기 안에 스크롤되는 리스트를 넣으면 휠은?</summary><div class="faq-a"><p class="faq-short">포인터 아래 가장 안쪽의 흘리는 창이 받는다. 그 밖에서는 보기가 받는다.</p><p>정책이 있어도 보기 안의 휠은 공통 길(<code>route_wheel</code>)을 탄다. 보기는 경계에서도 휠을 바깥으로 넘기지 않는다.</p></div></details>
+        </div>
+      </section>
+
+      <section class="sec" id="related" data-tab="관련">
+        <header class="sec-head">
+          <h2>함께 보는 문서</h2>
+          <p class="lede">줌 뷰와 함께 쓰거나 대신 쓰는 컴포넌트, 긴 조리법, 바탕이 되는 개념이다.</p>
+        </header>
+        <h3>관련 컴포넌트</h3>
+        <ul class="hub-list">
+          <li><a href="c-scroll-view.html"><span class="hub-t">스크롤 뷰</span><span class="hub-d">배율 없이 긴 내용을 세로로 흘린다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-image.html"><span class="hub-t">이미지</span><span class="hub-d">줌 뷰의 내용으로 흔히 넣는 <code>image_element</code>다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-ink-canvas.html"><span class="hub-t">잉크 캔버스</span><span class="hub-d">확대한 화면 위에 펜으로 그린다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-button.html"><span class="hub-t">버튼</span><span class="hub-d">회전·축 맞춤 버튼을 앱이 직접 단다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+        <h3>조리법</h3>
+        <ul class="hub-list">
+          <li><a href="scrolling.html#build-zoom"><span class="hub-t">확대 보기</span><span class="hub-d">데모 도면 페이지의 전체 흐름이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="scrolling.html#build-zoom-buttons"><span class="hub-t">확대 버튼과 축 맞춤</span><span class="hub-d"><code>zoom_controls_element</code>와 <code>zoom_fit_actions</code>다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="scrolling.html#build-rotate"><span class="hub-t">회전</span><span class="hub-d">돌린 경계의 slot에서 내용 요소가 노드를 세우는 코드다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="scrolling.html#build-pages"><span class="hub-t">쪽 보기</span><span class="hub-d">맞춤, 두 번 탭, 쓸어서 쪽 넘기기의 전체 코드다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+        <h3>개념</h3>
+        <ul class="hub-list">
+          <li><a href="scrolling.html#concepts"><span class="hub-t">위치는 앱이, 다듬기는 레이아웃이</span><span class="hub-d">누가 휠을 받는지와 확대 보기의 좌표다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="input.html#s8"><span class="hub-t">터치의 탭·쓸기·길게 누르기</span><span class="hub-d">터치 제스처의 공통 규칙이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="accessibility.html#build-actions"><span class="hub-t">보조 기술의 명령 받기</span><span class="hub-d">값 정하기가 <code>zoom_to</code>가 되는 길이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="messaging.html"><span class="hub-t">스레드 경계 메시징</span><span class="hub-d">factory가 만든 메시지가 logic thread로 가는 길이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+      </section>
+
+      <!-- auto:headers — tools/gen_pages.py가 manifest.json에서 채운다. 손으로 고치지 않는다. -->
+      <section class="sec" id="headers" data-toc="관련 헤더">
+        <header class="sec-head">
+          <h2>이 문서가 다루는 헤더</h2>
+          <p class="lede">이 문서의 내용이 기대는 공개 헤더다. 기호를 누르면 API 찾아보기에서 주석과 선언 원문을 본다.</p>
+        </header>
+        <div class="hdr-list">
+          <div class="hdr">
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/zoom_view_element.h" target="_blank" rel="noopener">include/luil/ui/zoom_view_element.h</a><span class="n">최상위 기호 18</span></div>
+            <div class="hdr-syms"><a href="api.html#zoom-view-state" title="구조체"><span class="kb t">S</span>zoom_view_state</a><a href="api.html#zoom-bounds" title="열거형"><span class="kb e">E</span>zoom_bounds</a><a href="api.html#zoom-fit" title="열거형"><span class="kb e">E</span>zoom_fit</a><a href="api.html#zoom-double-tap" title="구조체"><span class="kb t">S</span>zoom_double_tap</a><a href="api.html#zoom-view-config" title="구조체"><span class="kb t">S</span>zoom_view_config</a><a href="api.html#zoom-about" title="함수"><span class="kb f">f</span>zoom_about</a><a href="api.html#pan-by" title="함수"><span class="kb f">f</span>pan_by</a><a href="api.html#zoom-to-fit" title="함수"><span class="kb f">f</span>zoom_to_fit</a><a href="api.html#zoom-fit-actions" title="함수"><span class="kb f">f</span>zoom_fit_actions</a><a href="api.html#rotate-about" title="함수"><span class="kb f">f</span>rotate_about</a><a href="api.html#rotate-point" title="함수"><span class="kb f">f</span>rotate_point</a><a href="api.html#rotated-bounds" title="함수"><span class="kb f">f</span>rotated_bounds</a><a href="api.html#pan-blocked" title="함수"><span class="kb f">f</span>pan_blocked</a><a href="api.html#judge-edge-swipe" title="함수"><span class="kb f">f</span>judge_edge_swipe</a><a href="api.html#double-tap-zoom" title="함수"><span class="kb f">f</span>double_tap_zoom</a><a href="api.html#zoom-view-element" title="클래스"><span class="kb t">C</span>zoom_view_element</a><a href="api.html#zoom-controls-config" title="구조체"><span class="kb t">S</span>zoom_controls_config</a><a href="api.html#zoom-controls-element" title="클래스"><span class="kb t">C</span>zoom_controls_element</a></div>
+          </div>
+        </div>
+      </section>
+      <!-- /auto:headers -->
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+<script src="assets/zoommodel.js"></script>
+<script src="assets/scrolling-lab.js"></script>
+<script>
+  LuilScrollingLab.setup(document.getElementById("zl-lab"));
+</script>
+</body>
+</html>

@@ -1,0 +1,897 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>메뉴 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — menu_element와 make_menu_popup으로 명령 목록을 popup에 띄우는 법: 체크·라디오·구분선·단축키 열·하위 메뉴, 고른 키가 메시지로 오는 길, 메뉴 키보드와 보조 기술, 플랫폼마다 다른 popup 표면, 문제 해결.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+<style>
+  /* 한 번의 고름이 지나는 길 */
+  .mn-path { margin: 0; padding-left: 1.6em; display: grid; gap: 4px; font-size: var(--fs-sm); }
+  .mn-path li::marker { font-family: var(--font-code); color: var(--accent-ink); }
+  .mn-path .who { font-size: var(--fs-xs); color: var(--fg-3); margin-right: 6px; }
+  /* 문제 해결의 원인·해결·확인 */
+  .fix { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; margin: 0 0 6px; font-size: var(--fs-sm); }
+  .fix dt { color: var(--fg-3); font-weight: 600; }
+  .fix dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+  @media (max-width: 480px) { .fix { grid-template-columns: minmax(0, 1fr); gap: 2px; } .fix dd { margin-bottom: 6px; } }
+</style>
+</head>
+<body data-page="c-menu">
+<header class="topbar"></header>
+
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head c-head">
+      <div class="crumbs" data-auto></div>
+      <figure class="c-preview"><img data-preview="menu" alt="luil이 그린 메뉴. 잘라내기·복사·붙여넣기 항목 오른쪽에 단축키 텍스트 ⌘X·⌘C·⌘V가 서고, 복사 앞에는 아이콘이 있다. 붙여넣기는 흐리게 꺼져 있다. 구분선 아래에 체크 표시가 붙은 '줄 바꿈'과 휴지통 아이콘의 '삭제'가 있다." width="320" height="180"></figure>
+      <div class="c-title">
+        <h1>메뉴</h1>
+        <p class="summary">항목을 띄워 하나를 고르는 판이다. <code>menu_element</code>가 항목·체크·라디오·구분선·단축키 열·하위 메뉴 표시를 그리고 고른 키를 메시지로 내며, 메뉴가 떠 있는지와 어느 하위 메뉴가 열렸는지는 앱 상태로 남는다.</p>
+        <p class="c-types"><code>menu_element</code> <code>menu_config</code> <code>menu_item_config</code> <code>menu_item_kind</code> <code>make_menu_popup</code> <code>menu_popup_config</code></p>
+      </div>
+    </header>
+
+    <div class="doc-body" data-tabs>
+
+      <section class="sec" id="overview" data-tab="개요">
+        <header class="sec-head">
+          <h2>메뉴는 popup에 싣는 항목 판이다</h2>
+          <p class="lede">메뉴는 주 tree의 자식이 아니다. 앱이 frame마다 popup 하나에 <code>menu_element</code>를 실어 띄우고, 메뉴는 고른 키를 메시지로 돌려줄 뿐이다.</p>
+        </header>
+        <div class="prose">
+          <p>"문서 작업…" 버튼의 명령 목록, 우클릭 메뉴, 메뉴 바의 "파일" 메뉴처럼 여러 명령 가운데 하나를 고르게 할 때 쓴다. 보통 <code>make_menu_popup</code>이 메뉴 하나짜리 분리 tree를 짓고, 높이·폭·배율·모서리를 한 번에 채운 <code>ui_popup</code>을 돌려준다. 앱은 그것을 <code>ui_frame::popups</code>에 싣는 동안만 메뉴를 띄운다.</p>
+          <p>키보드 탐색은 메뉴 요소가 아니라 input thread의 controller가 맡는다. 앱 정책의 <code>menu()</code>가 <code>{ ui_element_kind::menu, ui_element_kind::menu_item }</code>을 돌려주면, 메뉴가 어느 표면에든 서 있는 동안 ↑/↓/Enter/←/→/Esc가 메뉴의 것이 된다.</p>
+        </div>
+
+        <h3>이 컴포넌트가 맞나</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>하고 싶은 것</th><th>쓰는 것</th><th>고르는 기준</th></tr></thead>
+            <tbody>
+              <tr><td>버튼이나 아이콘으로 여는 명령 목록 ("문서 작업…")</td><td><code>menu_element</code> + <code>make_menu_popup</code></td><td><a class="xref" href="#usage">이 문서</a></td></tr>
+              <tr><td>우클릭·길게 누른 자리에 뜨는 메뉴</td><td>같은 메뉴. 여는 계기만 <code>right_click</code> 액션이다</td><td><a class="xref" href="c-context-menu.html">컨텍스트 메뉴</a></td></tr>
+              <tr><td>창 위의 "파일·편집·보기" 줄과 접근 키</td><td><code>menu_bar_element</code> + <code>make_menu_bar_popup</code></td><td><a class="xref" href="c-menu-bar.html">메뉴 바</a></td></tr>
+              <tr><td>고른 값 하나를 보이는 닫힌 칸</td><td><code>dropdown_element</code>. 열린 목록이 <code>menu_element</code>다</td><td><a class="xref" href="c-dropdown.html">드롭다운</a></td></tr>
+              <tr><td>기본 동작 버튼과 메뉴 화살표를 한 상자에</td><td><code>split_button_element</code>. 메뉴는 <code>menu_popup_config::below</code>로 띄운다</td><td><a class="xref" href="c-split-button.html">스플릿 버튼</a></td></tr>
+              <tr><td>텍스트를 치면서 후보 고르기</td><td><code>combo_box_element</code>. 후보 popup은 메뉴가 아니고 포커스는 텍스트 칸에 남는다</td><td><a class="xref" href="c-combo-box.html">콤보 박스</a></td></tr>
+              <tr><td>명령을 텍스트로 거르고 실행</td><td>명령 팔레트 (<code>command_palette_items</code>가 메뉴 항목을 짓는다)</td><td><a class="xref" href="c-command-palette.html">명령 팔레트</a></td></tr>
+              <tr><td>트레이 아이콘의 오른쪽 클릭 메뉴</td><td><code>tray_icon::menu</code>. 같은 <code>menu_config</code>를 OS 메뉴로 띄운다</td><td><a class="xref" href="c-tray-icon.html">트레이 아이콘</a></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>메뉴 한 장의 치수</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>부분</th><th>크기 (논리 픽셀)</th><th>근거</th></tr></thead>
+            <tbody>
+              <tr><td>항목 한 줄</td><td>26. 시스템이 텍스트를 키우면 같은 배율로 커진다 (<code>menu_row_height()</code>)</td><td><code>menu_element.cpp:212</code></td></tr>
+              <tr><td>메뉴 둘레 여백</td><td>4 (<code>menu_padding</code>)</td><td><code>menu_element.h:71</code></td></tr>
+              <tr><td>구분선 띠</td><td>9 (<code>menu_separator_height</code>). 띠 한가운데에 1 두께 선</td><td><code>menu_element.cpp:283</code></td></tr>
+              <tr><td>아이콘 열</td><td>항목 안쪽 여백 8 뒤 16. 텍스트는 아이콘이 없어도 22만큼 들여 시작한다</td><td><code>menu_element.cpp:75</code></td></tr>
+              <tr><td>단축키 열 · ›</td><td>라벨과 단축키 사이 16, 하위 메뉴 › 칸 18</td><td><code>menu_element.cpp:95</code></td></tr>
+              <tr><td>높이</td><td><code>menu_element::height_for</code> = 여백 둘 + 줄 수 × 줄 높이 + 구분선 수 × 9</td><td><code>menu_element.cpp:218</code></td></tr>
+              <tr><td>폭</td><td><code>menu_element::width_for</code>. 가장 긴 줄(라벨 + 단축키 + ›)에 여백과 아이콘 열을 더한다</td><td><code>menu_element.cpp:231</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <p>항목의 hover·눌림과 키보드 강조는 같은 바탕으로 그린다. 하위 메뉴를 연 항목도 강조로 남아, 강조가 자식으로 옮겨 가도 어느 항목의 자식인지 보인다. check 항목은 <code>checked</code>일 때 체크 글리프를, radio 항목은 점을 그리고, 이 둘은 <code>icon</code>을 그리지 않는다.</p>
+        </div>
+
+        <h3>상태는 누가 드는가</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>값</th><th>임자</th><th>싣는 자리</th></tr></thead>
+            <tbody>
+              <tr><td>메뉴가 떠 있는가, 그 자리</td><td>앱</td><td><code>ui_frame::popups</code>에 싣는 동안만 있다</td></tr>
+              <tr><td>하위 메뉴의 열림 경로</td><td>앱</td><td><code>menu_config::opened_key</code> · 메시지 <code>open_submenu</code>·<code>close_submenu</code></td></tr>
+              <tr><td>체크·라디오 표시</td><td>앱</td><td><code>menu_item_config::checked</code></td></tr>
+              <tr><td>항목을 고를 수 있는가</td><td>앱</td><td><code>menu_item_config::enabled</code></td></tr>
+              <tr><td>키보드 강조 항목과 그 표면</td><td>input thread의 controller</td><td>— (<code>interaction_snapshot::menu_highlight</code>·<code>menu_surface</code>)</td></tr>
+              <tr><td>하위 메뉴를 여는 hover 시계</td><td>controller</td><td>— (지연은 <code>menu_config::hover_delay</code>)</td></tr>
+              <tr><td>popup 창의 화면 자리, 모니터 안으로 밀기, 긴 popup의 스크롤</td><td>UI thread의 host</td><td>— 앱이 준 x·y는 바꾸지 않는다</td></tr>
+              <tr><td>메뉴 요소 자신</td><td>아무것도 기억하지 않는다</td><td>그 frame의 설정을 그리고 factory를 부를 뿐이다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout key"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">고른 뒤 닫는 것도 앱이다</span>메뉴는 고른 키를 메시지로 낼 뿐 스스로 닫히지 않는다. 앱이 그 메시지에서 열림을 지우면 다음 frame에 popup이 빠지고 표면이 사라진다. 닫기 메시지를 고름과 함께 내려면 <code>menu_config::after_select</code>를 준다.</div></div>
+      </section>
+
+      <section class="sec" id="usage" data-tab="사용 예">
+        <header class="sec-head">
+          <h2>버튼으로 메뉴를 열고 고른다</h2>
+          <p class="lede">가장 짧은 완성 예는 데모 "메뉴와 팝업" 페이지의 "문서 작업…" 메뉴다. 그 뒤에 체크·라디오, 단축키 열, 고르면 닫기, 하위 메뉴, 모양을 든다.</p>
+        </header>
+
+        <h3>가장 짧은 완성 예</h3>
+        <div class="prose">
+          <p>순서는 메시지 → 여는 버튼 → <code>handle</code> → popup 짓기 → 정책이다. 먼저 메시지 셋이다. 연 자리, 닫기, 고른 키다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/popups_page.h:42-58" data-path="examples/demo/popups_page.h" data-start="42"><script type="text/plain">
+    // 카드의 오른쪽 클릭 자리다 (주 창 client 물리 픽셀).
+    struct card_menu_intent
+    {
+        float x { 0.0f };
+        float y { 0.0f };
+    };
+
+    struct card_menu_close_intent
+    {
+    };
+
+    // 컨텍스트 메뉴에서 항목을 골랐다.
+    // 페이지는 메뉴를 닫고, 셸이 토스트 알림으로 잇는다.
+    struct card_menu_select_intent
+    {
+        std::u8string key {};
+    };
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/popups_page.cpp:487-494" data-path="examples/demo/popups_page.cpp" data-start="487"><script type="text/plain">
+        luil::text_button_config menu_button_config { .text = deleted_ ? u8"문서 복원" : u8"문서 작업…", .glyph = luil::codicons::icon_ellipsis };
+        auto menu_button { std::make_unique<luil::text_button_element>(luil::ui_element_id { kind_layout, u8"card-menu-button" }, std::move(menu_button_config)) };
+        menu_button->set_cursor(luil::ui_cursor::hand);
+        if (deleted_)
+            menu_button->set_action(luil::ui_trigger::left_click, luil::make_message_action(card_menu_select_intent { u8"복원" }));
+        else
+            menu_button->set_action(luil::ui_trigger::left_click,
+                [](const luil::ui_action_context& context) { return std::vector<luil::input_action> { luil::make_app_action(card_menu_intent { context.x, context.y }) }; });
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/popups_page.cpp:447-458" data-path="examples/demo/popups_page.cpp" data-start="447"><script type="text/plain">
+        if (const auto* const open { message.get<card_menu_intent>() }; open != nullptr)
+        {
+            show_popup(u8"card");
+            menu_x_ = open->x;
+            menu_y_ = open->y;
+            return true;
+        }
+        if (message.get<card_menu_close_intent>() != nullptr)
+        {
+            close_popup(u8"card");
+            return true;
+        }
+</script></div>
+        <div class="prose">
+          <p>버튼의 액션이 누른 자리(물리 픽셀)를 담은 메시지를 낸다. Enter·Space로 누르면 그 자리는 버튼의 한가운데라, 키보드로 열어도 메뉴가 버튼 위에 선다. 페이지는 열린 popup의 임자 하나(<code>open_popup_</code>)를 들고 <code>show_popup</code>·<code>close_popup</code>으로 갈아 끼운다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/popups_page.cpp:777-805" data-path="examples/demo/popups_page.cpp" data-start="777"><script type="text/plain">
+        if (open_popup_ == u8"card")
+        {
+            luil::menu_config menu {};
+            menu.owner = u8"card";
+            menu.items.push_back({ u8"열기", u8"열기", luil::codicons::icon_go_to_file });
+            menu.items.push_back({ u8"복사", u8"경로 복사", luil::codicons::icon_copy });
+            luil::menu_item_config remove {};
+            remove.key = u8"지우기";
+            remove.label = u8"지우기";
+            remove.icon = luil::codicons::icon_trash;
+            remove.enabled = locked_ == false;
+            remove.separator_above = true;
+            menu.items.push_back({ .key = u8"즐겨찾기", .label = u8"즐겨찾기", .kind = luil::menu_item_kind::check, .checked = pinned_ });
+            menu.items.push_back({ .key = u8"편집 잠금", .label = u8"편집 잠금", .kind = luil::menu_item_kind::check, .checked = locked_ });
+            menu.items.push_back(std::move(remove));
+            // 선택이 메뉴를 닫는 것도 앱 몫이다.
+            // 셸이 이 메시지를 받아 토스트 알림으로 잇는다.
+            menu.select = [](const std::u8string& key) { return luil::make_app_action(card_menu_select_intent { key }); };
+
+            luil::menu_popup_config popup {};
+            popup.id = u8"card-menu";
+            popup.x = menu_x_ / scale;
+            popup.y = menu_y_ / scale;
+            popup.scale = scale;
+            popup.dismiss = [](const luil::popup_dismiss_reason) { return luil::make_app_action(card_menu_close_intent {}); };
+            popup.corner = corner_;
+            popup.border = popup_border_;
+            popups.push_back(luil::make_menu_popup(std::move(menu), std::move(popup)));
+        }
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/popups_page.cpp:238-252" data-path="examples/demo/popups_page.cpp" data-start="238"><script type="text/plain">
+        if (const auto* const select { message.get<card_menu_select_intent>() }; select != nullptr)
+        {
+            close_popup(u8"card");
+            if (select->key == u8"열기")
+                preview_ = !preview_;
+            if (select->key == u8"즐겨찾기")
+                pinned_ = !pinned_;
+            if (select->key == u8"편집 잠금")
+                locked_ = !locked_;
+            if (select->key == u8"지우기" && locked_ == false)
+                deleted_ = true;
+            if (select->key == u8"복원")
+                deleted_ = false;
+            return true;
+        }
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1402-1412" data-path="examples/demo_main.cpp" data-start="1402"><script type="text/plain">
+            // popup의 메뉴가 이 kind 짝을 쓴다.
+            // 열려 있으면 ↑/↓/Enter/Esc가 메뉴 탐색이 된다.
+            [[nodiscard]] std::optional<luil::menu_kinds> menu() const override
+            {
+                return luil::menu_kinds { luil::ui_element_kind::menu, luil::ui_element_kind::menu_item };
+            }
+
+            [[nodiscard]] std::vector<luil::input_action> close_menu() const override
+            {
+                return { luil::make_app_action(popup_close_intent {}) };
+            }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>항목 <code>{ key, label, icon }</code>은 집합 초기화다. <code>menu_item_config</code>의 칸 순서가 <code>key</code>, <code>label</code>, <code>icon</code>, <code>enabled</code>, <code>separator_above</code>…이기 때문이다.</li>
+            <li><code>popup.x</code>·<code>popup.y</code>는 앵커 표면의 <strong>논리 픽셀</strong>이다. 액션이 준 물리 픽셀을 배율로 나눈다. <code>width</code>를 비우면 <code>make_menu_popup</code>이 텍스트를 재서 정한다.</li>
+            <li>비활성 항목(<code>remove.enabled</code>가 거짓)은 흐리게 그리고, 눌리지 않고, 키보드 탐색이 건너뛴다.</li>
+            <li>고른 뒤 닫는 것도 앱이다. 이 페이지는 <code>card_menu_select_intent</code>를 받으면 먼저 <code>close_popup</code>을 부른다.</li>
+            <li>셸은 페이지가 돌려준 popup을 <code>frame-&gt;popups</code>에 싣는다. 정책의 <code>menu()</code>가 없으면 메뉴가 떠도 ↑/↓/Enter가 뒤 화면으로 간다.</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-check">체크·라디오 항목 만들기</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1420-1427" data-path="examples/demo/workbench_page.cpp" data-start="1420"><script type="text/plain">
+        // 정렬 하위 메뉴다. 라디오 항목이 지금 정렬 열을, 체크 항목이 방향을 보인다.
+        std::vector<luil::menu_item_config> sort_items {
+            { .key = u8"sort:path", .label = u8"경로", .kind = luil::menu_item_kind::radio, .checked = sort_column_ == u8"path" },
+            { .key = u8"sort:status", .label = u8"상태", .kind = luil::menu_item_kind::radio, .checked = sort_column_ == u8"status" },
+            { .key = u8"sort:size", .label = u8"크기", .kind = luil::menu_item_kind::radio, .checked = sort_column_ == u8"size" },
+        };
+        const bool descending { sort_direction_ == luil::sort_direction::descending };
+        sort_items.push_back({ .key = u8"sort-descending", .label = u8"내림차순", .separator_above = true, .kind = luil::menu_item_kind::check, .checked = descending });
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>체크는 <code>kind = menu_item_kind::check</code>, 라디오는 <code>menu_item_kind::radio</code>다. 표시는 앱 상태에서 바로 계산한 <code>checked</code>다.</li>
+            <li>실행 메시지는 셋 다 같은 <code>select(key)</code>다. 다음 frame의 <code>checked</code>를 정하는 것은 앱이다. 라이브러리는 라디오 그룹의 하나만 켜기를 강제하지 않는다.</li>
+            <li>라디오 항목이 하나라도 있는 메뉴는 보조 기술에 선택 container로 읽힌다.</li>
+            <li>이 예는 체크 항목에 <code>separator_above</code>를 줘서 라디오 셋과 가른다. 구분선은 항목이 아니라 아래 항목의 칸이다.</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-shortcut">명령표에서 항목과 단축키 열 만들기</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/tabs_page.cpp:446-456" data-path="examples/demo/tabs_page.cpp" data-start="446"><script type="text/plain">
+            for (const luil::app_command& command : tab_commands())
+            {
+                if (command.id != u8"new" && command.id != u8"reopen")
+                    continue;
+                luil::menu_item_config item { luil::menu_item_from(command) };
+                item.separator_above = command.id == u8"new";
+                item.enabled = command.id != u8"reopen" || closed_.empty() == false;
+                menu.items.push_back(std::move(item));
+            }
+            menu.items.front().shortcut_text = luil::shortcut_label(luil::key_chord { luil::key_code::key_w, true });
+            menu.select = [](const std::u8string& command) { return luil::make_app_action(tab_menu_command_intent { command }); };
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>menu_item_from</code>은 명령 하나를 항목으로 옮긴다. 라벨·활성·체크와, 실제로 쓰는 첫 단축키의 텍스트를 채운다.</li>
+            <li><code>shortcut_text</code>는 <strong>그리기만 하는</strong> 열이다. 그 키를 실행하는 일치 판정은 정책의 <code>on_key</code>에서 같은 명령표를 <code>match_command</code>로 맞춘다.</li>
+            <li><code>shortcut_label</code>은 플랫폼에 맞는 텍스트를 쓴다. Windows는 "Ctrl+W", macOS는 "⌘W"다.</li>
+            <li>명령표의 전체 짜임은 <a class="xref" href="c-shortcut.html">단축키</a>에 있다.</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-close">고르면 닫히는 메뉴 만들기</h3>
+        <div class="code" data-lang="cpp" data-src="tests/menu_element_tests.cpp:255-277" data-path="tests/menu_element_tests.cpp" data-start="255"><script type="text/plain">
+TEST_CASE("A menu sends its after-select message only for leaf items", "[ui][menu]")
+{
+    // 고르면 닫히는 메뉴다. 하위 메뉴를 여는 항목은 고른 것이 아니라 닫기가 따라가지 않는다.
+    luil::menu_config config { make_config() };
+    luil::menu_item_config parent {};
+    parent.key = u8"more";
+    parent.label = u8"더 보기";
+    parent.children.push_back({ u8"child", u8"자식" });
+    config.items.push_back(std::move(parent));
+    config.open_submenu = [](const std::u8string& key) { return luil::input_action { luil::app_message { select_intent { u8"open:" + key } } }; };
+    config.after_select = [](const luil::ui_action_context&) { return std::vector<luil::input_action> { luil::input_action { luil::app_message { select_intent { u8"close" } } } }; };
+    const luil::menu_element menu { std::move(config) };
+    const auto keys_of = [](const std::vector<luil::input_action>& actions) {
+        std::vector<std::u8string> keys {};
+        for (const luil::input_action& action : actions)
+            keys.push_back(std::get<luil::app_message>(action).get<select_intent>()->key);
+        return keys;
+    };
+    const luil::ui_element& open { *menu.children()[0] };
+    REQUIRE(keys_of((*open.action(luil::ui_trigger::left_click))({ open.id() })) == std::vector<std::u8string> { u8"open", u8"close" });
+    const luil::ui_element& more { *menu.children()[3] };
+    REQUIRE(keys_of((*more.action(luil::ui_trigger::left_click))({ more.id() })) == std::vector<std::u8string> { u8"open:more" });
+}
+</script></div>
+        <div class="prose">
+          <p><code>after_select</code>를 주면 잎 항목을 고를 때 <code>select(key)</code> 다음에 그 메시지가 함께 나간다. 하위 메뉴를 여는 항목은 고른 것이 아니라서 내지 않는다. 닫기 메시지를 "열림 = 거짓" 같은 절대 상태로 지으면 바깥 누름 닫기와 겹쳐 두 번 와도 결과가 같다.</p>
+        </div>
+
+        <h3 id="usage-submenu">하위 메뉴 만들기</h3>
+        <div class="prose">
+          <p>하위 메뉴는 라이브러리가 띄우지 않는다. 부모 메뉴가 <code>open_submenu(key)</code>를 내면 앱이 열림 경로를 적고, 자식 메뉴를 실은 두 번째 popup을 부모 popup에 앵커해 짓는다. 데모 변경 작업대의 "정렬" 하위 메뉴다.</p>
+        </div>
+        <div class="walk side">
+          <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1429-1469" data-path="examples/demo/workbench_page.cpp" data-start="1429"><script type="text/plain">
+        luil::menu_config menu {};
+        menu.owner = u8"workbench-menu";
+        menu.items.push_back({ u8"stage", u8"스테이지", luil::codicons::icon_add });
+        menu.items.push_back({ u8"unstage", u8"스테이지 취소", luil::codicons::icon_remove });
+        menu.items.push_back({ .key = std::u8string { sort_submenu }, .label = u8"정렬", .separator_above = true, .children = sort_items });
+        menu.items.push_back({ .key = u8"discard", .label = u8"변경 버리기", .icon = luil::codicons::icon_trash, .separator_above = true });
+        menu.select = [](const std::u8string& command) { return luil::make_app_action(workbench_menu_select_intent { command }); };
+        // 하위 메뉴의 열림 경로는 앱 상태다. 오른쪽·Enter·hover가 열고 왼쪽·Esc가 한 단계만 닫는다 (popup-anchor-design.md).
+        menu.open_submenu = [](const std::u8string& key) { return luil::make_app_action(workbench_submenu_intent { key }); };
+        menu.close_submenu = luil::make_message_action(workbench_submenu_intent {});
+        menu.opened_key = submenu_;
+
+        // 하위 메뉴는 부모 popup 기준 자리에 선다. 붙는 항목의 위 끝까지의 높이를 앞 항목들로 센다.
+        float submenu_y { luil::menu_padding };
+        for (const luil::menu_item_config& item : menu.items)
+        {
+            if (item.separator_above)
+                submenu_y += luil::menu_separator_height;
+            if (item.key == sort_submenu)
+                break;
+            submenu_y += luil::menu_row_height();
+        }
+
+        const auto dismiss = [](luil::win32::popup_dismiss_reason) { return luil::make_app_action(workbench_menu_close_intent {}); };
+        popups.push_back(luil::make_menu_popup(
+            std::move(menu), { .id = u8"workbench-menu", .x = menu_x_ / scale, .y = menu_y_ / scale, .width = workbench_menu_width, .scale = scale, .dismiss = dismiss }));
+        if (submenu_ == sort_submenu)
+        {
+            luil::menu_config child {};
+            child.owner = u8"workbench-sort-menu";
+            child.items = std::move(sort_items);
+            child.select = [](const std::u8string& command) { return luil::make_app_action(workbench_menu_select_intent { command }); };
+            child.close_submenu = luil::make_message_action(workbench_submenu_intent {});
+            child.depth = 1;
+            child.parent_surface = u8"workbench-menu";
+            child.anchor_key = std::u8string { sort_submenu };
+            popups.push_back(luil::make_menu_popup(std::move(child),
+                { .id = u8"workbench-sort-menu", .anchor = u8"workbench-menu", .x = workbench_menu_width, .y = submenu_y - luil::menu_padding, .scale = scale, .dismiss = dismiss }));
+        }
+        return popups;
+    }
+</script></div>
+          <ol class="walk-steps-src">
+            <li data-lines="1429-1439" data-title="부모 메뉴">"정렬" 항목에 <code>children</code>을 준다. 그러면 오른쪽에 ›를 그리고, 클릭·Enter·→·hover가 <code>select</code> 대신 <code>open_submenu(key)</code>를 낸다. <code>opened_key</code>는 앱이 든 열림 경로다.</li>
+            <li data-lines="1441-1450" data-title="자식의 y">붙을 항목 줄의 위 끝을 센다. <code>menu_padding</code>에서 시작해 구분선마다 <code>menu_separator_height</code>, 앞 항목마다 <code>menu_row_height()</code>를 더한다.</li>
+            <li data-lines="1452-1454" data-title="부모 popup">부모와 자식이 <code>dismiss</code> 하나를 함께 쓴다. 어느 계기든 메뉴 전체를 닫는다.</li>
+            <li data-lines="1455-1467" data-title="자식 popup">자식 메뉴에는 <code>depth = 1</code>, <code>parent_surface</code>(부모 popup id), <code>anchor_key</code>(연 항목 키), <code>close_submenu</code>를 준다. popup의 <code>anchor</code>는 부모 popup id, <code>x</code>는 부모 폭, <code>y</code>는 줄 위 끝에서 <code>menu_padding</code>을 뺀 값이다.</li>
+          </ol>
+        </div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:739-743" data-path="examples/demo/workbench_page.cpp" data-start="739"><script type="text/plain">
+        if (const auto* const submenu { message.get<workbench_submenu_intent>() }; submenu != nullptr)
+        {
+            submenu_ = submenu->key;
+            return true;
+        }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>controller는 <code>depth</code>(부모 + 1)·<code>parent_surface</code>·<code>anchor_key</code> 셋이 다 맞는 메뉴를 "부모가 연 자식"으로 본다. 하나라도 어긋나면 잎 형제 위에 멎었을 때 그 자식을 닫지 못한다.</li>
+            <li>상수 <code>menu_item_height</code>가 아니라 함수 <code>menu_row_height()</code>로 세야 시스템 텍스트 크기를 키웠을 때 자식이 어긋나지 않는다.</li>
+            <li>둘 이상 깊어지는 메뉴는 열림 경로를 키의 목록으로 든다. 전체 코드는 <a class="xref" href="menus.html#build-deep">여러 단계의 하위 메뉴</a>에, 이 예의 나머지 갈래는 <a class="xref" href="menus.html#build-submenu">하위 메뉴와 라디오 항목</a>에 있다.</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-look">모서리·경계·배경 효과 바꾸기</h3>
+        <div class="prose">
+          <ul>
+            <li><code>menu_popup_config</code>의 <code>corner</code>·<code>border</code>·<code>backdrop</code>은 <code>ui_popup</code>으로 그대로 옮겨진다. 둥근 창이 되면 <code>make_menu_popup</code>이 메뉴 자신의 사각 선(<code>menu_config::border</code>)을 끄고 경계를 OS 테두리에 맡긴다.</li>
+            <li><code>corner</code>·<code>font_size</code>·<code>weight</code>를 비우면 <strong>내장 스타일</strong>의 값이다. 실행 중에 스타일(<code>ui_frame::style</code>)을 바꾼 앱이 넘기지 않으면 큰 텍스트에서 항목이 잘린다.</li>
+            <li>popup의 배경 효과는 <code>window_backdrop::acrylic</code>만 선다. 효과가 선 표면에서는 메뉴가 몸통을 칠하지 않아 효과가 비친다. 데모 코드는 <a class="xref" href="menus.html#build-look">popup 모양</a>에 있다.</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-more">그 밖의 쓰임</h3>
+        <div class="prose">
+          <ul>
+            <li><strong>버튼·필드 바로 아래에 붙이기.</strong> <code>menu_popup_config::below</code>를 주면 메뉴 크기를 잰 뒤 필드 아래에 두고, 모자라면 위로 뒤집는다. 그때 <code>x</code>·<code>y</code>는 쓰지 않는다 (<a class="xref" href="menus.html#build-below">필드 아래 메뉴</a>).</li>
+            <li><strong>보조 창 안에서 열기.</strong> <code>anchor</code>에 그 창 id를 주면 자리와 배율이 그 창 기준이다 (<a class="xref" href="menus.html#build-window">보조 창에 앵커한 메뉴</a>).</li>
+            <li><strong>검색 칸이 있는 메뉴.</strong> <code>make_menu_popup</code> 대신 tree를 직접 짓고 메뉴 위에 텍스트 칸을 둔다 (<a class="xref" href="popups.html#build-search">검색 칸이 있는 목록</a>).</li>
+            <li><strong><code>make_menu_popup</code> 없이 조립하기.</strong> <code>ui_popup</code>에 높이(<code>menu_element::height_for</code>)와 분리 tree를 손으로 채운다. <a class="xref" href="c-context-menu.html#usage">컨텍스트 메뉴의 사용 예</a>가 그렇게 짓는다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="config" data-tab="설정">
+        <header class="sec-head">
+          <h2>항목·메뉴·popup의 설정</h2>
+          <p class="lede">선언 원문이다. 주석이 곧 설명이고, 표는 자주 찾는 필드만 추렸다. 모든 필드는 <a class="xref" href="api.html#menu-config">API 찾아보기</a>에 있다.</p>
+        </header>
+
+        <h3 id="config-item"><code>menu_item_config</code></h3>
+        <div class="code tall" data-lang="cpp" data-src="include/luil/ui/menu_element.h:10-36" data-path="include/luil/ui/menu_element.h" data-start="10"><script type="text/plain">
+    // 메뉴 항목 하나의 설정이다.
+    enum class menu_item_kind { action, check, radio };
+
+    struct menu_item_config
+    {
+        // 항목을 가리키는 앱 정의 키다 (ui_element_id::owner 규약).
+        std::u8string key {};
+        std::u8string label {};
+        // 0이면 아이콘이 없다.
+        char32_t icon { 0 };
+        // 거짓이면 흐리게 그리고 눌리지 않으며 키보드 탐색이 건너뛴다.
+        bool enabled { true };
+        // 참이면 이 항목 위에 구분선을 긋는다.
+        bool separator_above { false };
+        menu_item_kind kind { menu_item_kind::action };
+        bool checked { false };
+        // 표시만 하는 열이다. 실행의 일치 판정은 명령표가 맡는다.
+        std::u8string shortcut_text {};
+        std::vector<menu_item_config> children {};
+        // 접근 키다. 영문자나 숫자 하나이고 대소문자를 가리지 않는다. 0이면 없다 (docs/menu-bar-design.md).
+        //  - 메뉴 막대에서 연 메뉴(하위 메뉴 포함)만 받는다. 수식 키 없는 그 글자 키가 이 항목을 고른다. 맞는 항목이
+        //    하나면 실행하고(하위 메뉴가 있으면 연다) 여럿이면 다음 것으로 강조만 옮긴다.
+        //  - 컨텍스트 메뉴·명령 팔레트에서는 쓰지 않는다. 그 글자는 문자 경로(검색 칸)의 것이다.
+        //  - 글자가 라벨에 없으면 라벨 뒤에 "(N)"을 붙여 그린다 (폭에도 든다). 밑줄은 막대가 선 동안
+        //    (`interaction_snapshot::menu_keys`)만 그 글자 아래에 긋는다. 접근 이름에는 붙이지 않는다.
+        char32_t access_key { 0 };
+    };
+</script></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>필드</th><th>기본값</th><th>뜻 · 주의</th></tr></thead>
+            <tbody>
+              <tr><td><code>key</code></td><td>빈 텍스트</td><td>항목 id <code>{ menu_item, key }</code>의 owner다. 고르면 이 값이 <code>select</code>로 간다. 한 메뉴 안에서 겹치지 않게 짓는다</td></tr>
+              <tr><td><code>label</code></td><td>빈 텍스트</td><td>그리는 텍스트이자 보조 기술이 읽는 이름이다</td></tr>
+              <tr><td><code>icon</code></td><td>0</td><td>Codicon 글리프. 0이면 아이콘이 없다. <strong>check·radio 항목은 그리지 않는다</strong></td></tr>
+              <tr><td><code>enabled</code></td><td>참</td><td>거짓이면 흐리게 그리고, 눌리지 않고, 키보드 탐색과 접근 키가 건너뛴다</td></tr>
+              <tr><td><code>separator_above</code></td><td>거짓</td><td>참이면 이 항목 위에 9 논리 픽셀 띠와 가운데 선</td></tr>
+              <tr><td><code>kind</code> · <code>checked</code></td><td><code>action</code> · 거짓</td><td>check는 체크 글리프, radio는 점. 실행 메시지는 셋 다 <code>select</code>다</td></tr>
+              <tr><td><code>shortcut_text</code></td><td>빈 텍스트</td><td>오른쪽 열에 그리기만 한다. 실행하지 않는다</td></tr>
+              <tr><td><code>children</code></td><td>빈 목록</td><td>비지 않으면 ›를 그리고 클릭이 <code>open_submenu</code>가 된다. 자식 메뉴 popup은 앱이 짓는다</td></tr>
+              <tr><td><code>access_key</code></td><td>0</td><td>메뉴 바에서 연 메뉴에서만 먹는다. 라벨에 그 글자가 없으면 "(N)"을 붙여 그린다 (<a class="xref" href="c-menu-bar.html#keyboard">메뉴 바의 키</a>)</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 id="config-menu"><code>menu_config</code></h3>
+        <div class="code tall" data-lang="cpp" data-src="include/luil/ui/menu_element.h:38-74" data-path="include/luil/ui/menu_element.h" data-start="38"><script type="text/plain">
+    // 고른 항목의 키를 담은 메시지다.
+    using menu_message_factory = std::function<input_action(const std::u8string& key)>;
+
+    struct menu_config
+    {
+        // 같은 화면에 메뉴가 여럿일 때 구분하는 키다.
+        // 채워도 키보드 탐색은 그대로 붙는다 — 정책의 `menu_kinds`는 kind로만 찾는다.
+        std::u8string owner {};
+        std::vector<menu_item_config> items {};
+        // 없으면 항목이 눌리지 않는다.
+        menu_message_factory select {};
+        // 열림 경로는 앱 상태다. 자식이 있는 항목만 이 메시지를 낸다.
+        menu_message_factory open_submenu {};
+        ui_action close_submenu {};
+        std::size_t depth { 0 };
+        std::u8string opened_key {};
+        std::u8string parent_surface {};
+        std::u8string anchor_key {};
+        std::chrono::milliseconds hover_delay { 300 };
+        // 메뉴 둘레에 1px 선을 긋는다. 둥근 popup 창에 담을 때는 끈다 — 사각 선이 모서리에서 튀어나오고, OS가 같은
+        // 모양의 테두리를 긋는다 (`make_menu_popup`이 popup 모양에 맞춰 정한다).
+        bool border { true };
+        // 강조가 없거나 강조한 항목이 사라졌을 때 Enter가 고를 항목의 키다 (명령 팔레트의 첫 결과).
+        //  - 강조가 없는 동안 그 항목을 강조와 같은 바탕으로 그려 무엇이 실행될지 보인다.
+        //  - 비어 있으면 지금처럼 강조 없는 Enter는 아무것도 하지 않는다.
+        std::u8string default_key {};
+        // 끝 항목(하위 메뉴가 없는 것)을 고르면 `select` 다음에 함께 내는 메시지다 (고르면 닫히는 메뉴).
+        ui_action after_select {};
+    };
+
+    // 항목 한 줄의 높이, 구분선 줄의 높이, 메뉴 둘레 여백이다 (논리 픽셀).
+    inline constexpr float menu_item_height { 26.0f };
+    inline constexpr float menu_separator_height { 9.0f };
+    inline constexpr float menu_padding { 4.0f };
+    // 지금 글자 크기에서 항목 한 줄의 높이다 (논리 픽셀). 시스템이 글자를 키운 만큼 `menu_item_height`를 키운다.
+    //  - 줄을 그대로 두면 키운 글자가 줄을 넘어 이웃 항목에 닿는다. 메뉴 자리를 세는 쪽은 상수가 아니라 이것을 쓴다.
+    [[nodiscard]] float menu_row_height() noexcept;
+</script></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>필드</th><th>기본값</th><th>뜻 · 주의</th></tr></thead>
+            <tbody>
+              <tr><td><code>owner</code></td><td>빈 텍스트</td><td>메뉴 root id <code>{ menu, owner }</code>의 owner. 채워도 키보드 탐색은 kind로 찾으므로 그대로 붙는다</td></tr>
+              <tr><td><code>select</code></td><td>없음</td><td>잎 항목에 클릭 액션이 서지 않아 눌리지 않는다</td></tr>
+              <tr><td><code>after_select</code></td><td>없음</td><td>고른 뒤에도 메뉴가 그대로 떠 있다. 잎 항목에서만 <code>select</code> 다음에 낸다</td></tr>
+              <tr><td><code>open_submenu</code></td><td>없음</td><td>자식이 있어도 하위 메뉴를 열 수 없다</td></tr>
+              <tr><td><code>close_submenu</code></td><td>없음</td><td>깊이 &gt; 0 메뉴를 ←·Esc(controller까지 왔을 때)·hover로 닫을 수 없다</td></tr>
+              <tr><td><code>depth</code> · <code>parent_surface</code> · <code>anchor_key</code></td><td>0 · 빈 텍스트 · 빈 텍스트</td><td>자식 메뉴에 셋 다 준다. 여러 메뉴가 서 있으면 <code>depth</code>가 가장 큰 것이 키를 받는다</td></tr>
+              <tr><td><code>opened_key</code></td><td>빈 텍스트</td><td>지금 하위 메뉴를 연 항목. 그 항목은 강조로 그려지고 보조 기술에 펼침으로 읽힌다</td></tr>
+              <tr><td><code>hover_delay</code></td><td>300ms</td><td>자식 있는 항목 위에 멎은 뒤 하위 메뉴를 여는(또는 형제의 열린 자식을 닫는) 지연</td></tr>
+              <tr><td><code>border</code></td><td>참</td><td>메뉴 둘레의 1px 선. <code>make_menu_popup</code>이 popup 모양에 맞춰 다시 정한다</td></tr>
+              <tr><td><code>default_key</code></td><td>빈 텍스트</td><td>강조 없는 Enter가 고를 항목. 강조가 없는 동안 그 항목을 강조처럼 그린다. 비면 강조 없는 Enter는 아무것도 하지 않는다</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 id="config-popup"><code>menu_popup_config</code>와 <code>make_menu_popup</code></h3>
+        <div class="code tall" data-lang="cpp" data-src="include/luil/app/menu_popup.h:9-47" data-path="include/luil/app/menu_popup.h" data-start="9"><script type="text/plain">
+    struct menu_popup_config
+    {
+        std::u8string id {};
+        std::u8string anchor {};
+        // 앵커 표면의 논리 픽셀이다. 포인터 좌표라면 해당 표면 배율로 나눈다.
+        float x { 0.0f };
+        float y { 0.0f };
+        // 0이면 메뉴 글·아이콘·단축키 열을 측정해 정한다.
+        float width { 0.0f };
+        // 표면의 배율이다. tree를 이 배율로 배치하고, `width`가 0일 때 글 폭도 이 배율의 물리 글자 크기로 잰다
+        // (그리는 크기와 같아야 가장 긴 항목이 말줄임되지 않는다). 0 이하거나 유한하지 않으면 1로 본다.
+        float scale { 1.0f };
+        std::function<input_action(popup_dismiss_reason)> dismiss {};
+        // popup 창의 모서리다 (`ui_popup::corner`). 비어 있으면 내장 스타일의 값이다 — 실행 시점에 스타일을 세운 앱은
+        // 그 스타일의 `popup.corner`를 넘긴다.
+        //  - 둥근 창이 되면 메뉴의 사각 선을 끈다 (`menu_config::border`). 경계는 OS 테두리가 맡는다.
+        std::optional<popup_corner> corner {};
+        // popup의 경계다 (`ui_popup::border`). 끄면 메뉴 자신의 선도 긋지 않는다.
+        bool border { true };
+        // popup 뒤의 배경 효과다 (`ui_popup::backdrop`). 효과가 서면 메뉴 몸통이 효과를 비춘다. popup에는 `acrylic`만 선다.
+        window_backdrop backdrop { window_backdrop::none };
+        // 폭(`width`가 0일 때)을 잴 글 크기다 (논리 픽셀). 비어 있으면 내장 스타일의 본문 글자다 — 항목은 그리는
+        // 시점 스타일의 `metrics.body_font_size`로 그려지므로, 실행 시점에 스타일을 세운 앱은 그 값을 넘긴다.
+        // 넘기지 않으면 큰 글자에서 글이 잘린다.
+        std::optional<float> font_size {};
+        // 폭을 잴 글 굵기다. 비어 있으면 내장 스타일의 본문 굵기(`metrics.font_weights.body_text`)다 — `font_size`와 같은
+        // 까닭으로 실행 시점에 스타일을 세운 앱은 그 값을 넘긴다.
+        std::optional<font_weight> weight {};
+        // 폭을 잴 함수다. 비어 있으면 `weight`를 건 UI 글꼴이다 (`styled_text_measurer`). 넣으면 `weight`는 쓰지 않는다.
+        text_measurer measurer {};
+        // 닫힌 필드 아래에 놓을 때의 앵커다 (`place_field_popup`). 값이 있으면 `x`·`y`는 쓰지 않는다.
+        //  - 폭을 스스로 재는 곳이 `make_menu_popup`이라, 크기를 잰 뒤에 자리를 정한다. 앱이 같은 식을 되풀이하지 않는다.
+        //  - `scale`은 앵커의 물리 픽셀을 논리 좌표로 옮기는 배율이기도 하다.
+        std::optional<field_popup_anchor> below {};
+    };
+
+    // 메뉴 높이·배율·분리 tree를 한곳에서 조립한다. 열림 상태와 명령 실행은 앱의 몫이다.
+    // 반환한 popup을 ui_frame::popups에 싣고, 닫힘 메시지에서 목록에서 뺀다.
+    [[nodiscard]] ui_popup make_menu_popup(menu_config menu, menu_popup_config popup);
+</script></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>필드</th><th>기본값</th><th>뜻 · 주의</th></tr></thead>
+            <tbody>
+              <tr><td><code>id</code></td><td>빈 텍스트</td><td>popup이 서지 않는다. 같은 frame에서 겹친 id는 둘 다 서지 않는다</td></tr>
+              <tr><td><code>anchor</code></td><td>빈 텍스트 (주 창)</td><td>보조 창 id나 같은 frame의 다른 popup id면 그 표면 기준이다</td></tr>
+              <tr><td><code>x</code> · <code>y</code></td><td>0</td><td>앵커 표면의 논리 픽셀. 포인터 좌표면 배율로 나눈다. <code>below</code>가 있으면 쓰지 않는다</td></tr>
+              <tr><td><code>width</code></td><td>0</td><td>라벨·아이콘·단축키·› 열을 재서 정한다</td></tr>
+              <tr><td><code>scale</code></td><td>1</td><td>tree 레이아웃과 폭 재기의 배율. 0 이하나 무한이면 1</td></tr>
+              <tr><td><code>dismiss</code></td><td>없음</td><td>어느 닫힘 계기에도 메시지를 내지 않는다 (popup이 남는다)</td></tr>
+              <tr><td><code>corner</code> · <code>font_size</code> · <code>weight</code></td><td>비어 있음</td><td>내장 스타일의 값. 실행 중 스타일을 바꾼 앱은 그 값을 넘긴다</td></tr>
+              <tr><td><code>border</code></td><td>참</td><td>끄면 메뉴 자신의 선도 끈다. 둥근 창이면 메뉴의 사각 선은 늘 꺼진다</td></tr>
+              <tr><td><code>backdrop</code></td><td><code>none</code></td><td>popup에는 <code>acrylic</code>만 선다</td></tr>
+              <tr><td><code>below</code></td><td>비어 있음</td><td>주면 크기를 잰 뒤 <code>place_field_popup</code>으로 필드 아래(모자라면 위)에 둔다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose small"><p><code>make_menu_popup</code>이 돌려주는 것은 평범한 <code>ui_popup</code>이다. 닫힘 계기, 앵커, 자리 다듬기 같은 popup 표면 자체의 설정은 <a class="xref" href="c-popup.html#config">팝업</a>에 있다. 메뉴 바의 메뉴는 <code>make_menu_bar_popup</code>이 이 함수를 감싼다 (<a class="xref" href="c-menu-bar.html#config">메뉴 바</a>).</p></div>
+
+        <h3 id="config-policy">키보드 탐색을 켜는 정책</h3>
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/ui_interaction.h:252-259,302-314" data-path="include/luil/ui/ui_interaction.h" data-start="252"><script type="text/plain">
+    // 컨텍스트 메뉴의 키보드 탐색에 필요한 kind 짝이다.
+    // container가 tree에 있으면 메뉴가 열린 것으로 보고 ↑/↓/Enter/Esc를 메뉴가 가져간다.
+    //  - owner는 보지 않는다. `menu_config::owner`로 구분한 메뉴도 같은 kind면 찾는다.
+    struct menu_kinds
+    {
+        ui_element_kind container { ui_element_kind::none };
+        ui_element_kind item { ui_element_kind::none };
+    };
+⋯@302
+        // 컨텍스트 메뉴 kind다.
+        // 값이 있어야 메뉴 키보드 탐색이 켜진다.
+        [[nodiscard]] virtual std::optional<menu_kinds> menu() const
+        {
+            return std::nullopt;
+        }
+
+        // 메뉴가 열린 채 Esc다.
+        // 통상 닫기 메시지를 돌려준다.
+        [[nodiscard]] virtual std::vector<input_action> close_menu() const
+        {
+            return {};
+        }
+</script></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>이름</th><th>기본</th><th>뜻</th></tr></thead>
+            <tbody>
+              <tr><td><code>interaction_policy::menu()</code></td><td><code>std::nullopt</code></td><td>값이 있어야 메뉴 키보드 탐색이 켜진다. 라이브러리 메뉴의 kind 짝은 <code>{ ui_element_kind::menu, ui_element_kind::menu_item }</code>이다</td></tr>
+              <tr><td><code>interaction_policy::close_menu()</code></td><td>빈 목록</td><td>깊이 0 메뉴가 열린 채 controller까지 온 Esc의 메시지. popup의 <code>dismiss</code>가 Esc에 메시지를 내면 여기까지 오지 않는다</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="sec" id="events" data-tab="이벤트">
+        <header class="sec-head">
+          <h2>고른 키는 메시지로 온다</h2>
+          <p class="lede">메뉴는 콜백을 부르지 않는다. 앱이 준 factory가 메시지를 만들고, 메뉴와 popup 표면은 그것을 돌려줄 뿐이다. 메시지는 모두 logic thread의 <code>handle</code>로 간다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>사용자가 한 일</th><th>나가는 것</th><th>만드는 스레드</th></tr></thead>
+            <tbody>
+              <tr><td>잎 항목 클릭 · 강조 후 Enter</td><td><code>select(key)</code>, 이어서 <code>after_select</code>가 있으면 그 메시지</td><td><span class="thread-chip in">input</span></td></tr>
+              <tr><td>자식 있는 항목 클릭 · Enter · →</td><td><code>open_submenu(key)</code>. 이미 열려 있어도 다시 낸다</td><td><span class="thread-chip in">input</span></td></tr>
+              <tr><td>자식 있는 항목 위에 <code>hover_delay</code>(300ms) 멎음</td><td><code>open_submenu(key)</code>. 이미 연 항목이면 내지 않는다</td><td><span class="thread-chip in">input</span></td></tr>
+              <tr><td>하위 메뉴가 열린 채 잎·비활성 형제 위에 멎음</td><td>열린 자식 메뉴의 <code>close_submenu</code></td><td><span class="thread-chip in">input</span></td></tr>
+              <tr><td>깊이 &gt; 0에서 ← · (controller까지 온) Esc</td><td>그 메뉴의 <code>close_submenu</code>. 강조는 부모 항목으로 간다</td><td><span class="thread-chip in">input</span></td></tr>
+              <tr><td>깊이 0에서 (controller까지 온) Esc</td><td><code>interaction_policy::close_menu()</code>. 메뉴 바의 메뉴면 메뉴 바 상태</td><td><span class="thread-chip in">input</span></td></tr>
+              <tr><td>↑/↓, 비활성 항목 클릭</td><td>메시지 없음. ↑/↓는 강조(<code>menu_highlight</code>)만 바꾼다</td><td>—</td></tr>
+              <tr><td>popup 밖 누름 · 휠 · Esc · 창 이동·크기 · 활성 전환 · 앵커 닫힘</td><td><code>dismiss(reason)</code>의 메시지. popup마다 frame당 한 번</td><td><span class="thread-chip ui">UI</span></td></tr>
+              <tr><td>보조 기술: 항목 누르기 · 체크 · 선택</td><td>클릭과 같은 액션</td><td><span class="thread-chip ui">UI</span></td></tr>
+              <tr><td>보조 기술: 자식 있는 항목 펼치기</td><td><code>open_submenu(key)</code>. 접기는 부모 항목에서 낼 수 없다</td><td><span class="thread-chip ui">UI</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>한 번의 고름이 지나가는 길</h3>
+        <ol class="mn-path">
+          <li><span class="who">사용자</span>"문서 작업…" 버튼을 누른다.</li>
+          <li><span class="who">logic thread</span>앱의 <code>handle</code>이 열림과 자리를 적는다. <code>make_frame</code>이 <code>menu_config</code>를 짓고 <code>make_menu_popup</code>으로 싸서 <code>frame-&gt;popups</code>에 싣는다.</li>
+          <li><span class="who">UI thread</span>host가 popup 표면을 만들어 그린다. 표면은 활성화되지 않아 키보드 포커스는 버튼에 그대로 있다.</li>
+          <li><span class="who">input thread</span>↓가 controller의 강조만 옮긴다. Enter나 클릭이 그 항목의 액션을 부르고, 액션이 <code>select(key)</code>와 <code>after_select</code>의 메시지를 돌려준다.</li>
+          <li><span class="who">logic thread</span>앱이 명령을 실행하고 열림을 지운다. 다음 frame에 popup이 빠지면 표면이 사라진다.</li>
+        </ol>
+
+        <h3>앱이 할 일</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>받은 메시지</th><th>앱이 할 일 (logic thread)</th></tr></thead>
+            <tbody>
+              <tr><td>여는 메시지</td><td>열림과 자리를 적는다. 다른 popup을 닫을지 정한다. "한 번에 하나만"은 라이브러리가 강제하지 않는다</td></tr>
+              <tr><td><code>select(key)</code></td><td>명령을 실행한다. check·radio면 다음 frame의 <code>checked</code>가 될 값을 바꾼다</td></tr>
+              <tr><td><code>after_select</code>의 메시지 · 닫기 메시지</td><td>열림과 열림 경로를 지운다. 절대 상태로 받으면 두 번 와도 같다</td></tr>
+              <tr><td><code>open_submenu(key)</code> · <code>close_submenu</code></td><td>열림 경로(<code>opened_key</code>가 될 값)를 바꾼다. 자식 popup은 다음 frame에 서거나 빠진다</td></tr>
+              <tr><td><code>dismiss(reason)</code>의 메시지</td><td>계기를 보고 닫는다. 남기려면 factory가 빈 액션 <code>luil::input_action {}</code>을 돌려줘야 한다 — 메시지를 받고 무시하는 것과 다르다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">factory는 logic thread 밖에서 불린다</span><code>select</code>·<code>open_submenu</code>는 input thread(포인터·키)나 UI thread(보조 기술)에서, <code>dismiss</code>는 UI thread에서 불린다. 그래서 값만 캡처한 람다여야 하고, 앱 상태는 logic thread의 <code>handle</code>에서만 바꾼다 (<a class="xref" href="messaging.html">스레드 경계 메시징</a>).</div></div>
+      </section>
+
+      <section class="sec" id="keyboard" data-tab="키보드·접근성">
+        <header class="sec-head">
+          <h2>열린 메뉴의 키와 보조 기술</h2>
+          <p class="lede">메뉴의 키는 메뉴 요소가 아니라 input thread의 controller가 처리한다. 정책의 <code>menu()</code>가 켜져 있고 메뉴가 어느 표면에든 서 있으면 키가 메뉴 경로로 간다.</p>
+        </header>
+        <h3>열린 메뉴의 키</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>키</th><th>하는 일</th><th>근거</th></tr></thead>
+            <tbody>
+              <tr><td>↓</td><td>다음 활성 항목. 강조가 없으면 첫 활성 항목. <strong>끝에서 돌지 않고 멈춘다</strong></td><td><code>ui_interaction.cpp:3906</code></td></tr>
+              <tr><td>↑</td><td>앞 활성 항목. 강조가 없으면 끝 활성 항목. 처음에서 멈춘다</td><td><code>ui_interaction.cpp:3916</code></td></tr>
+              <tr><td>Enter (Shift는 허용)</td><td>강조 항목에 하위 메뉴가 있으면 연다. 아니면 강조 항목을 클릭과 같은 길로 실행한다. 강조가 없거나 사라졌으면 <code>default_key</code>, 그것도 없으면 아무것도 하지 않는다</td><td><code>ui_interaction.cpp:3861</code>, <code>ui_interaction.cpp:3928</code></td></tr>
+              <tr><td>Ctrl·Alt·Meta + Enter</td><td>메뉴의 키가 아니다</td><td><code>ui_interaction.cpp:3930</code></td></tr>
+              <tr><td>Enter 자동 반복</td><td>삼킨다. 연 키를 떼기 전의 반복이 항목을 거듭 실행하지 않게 한다</td><td><code>ui_interaction.cpp:3857</code></td></tr>
+              <tr><td>→</td><td>강조 항목에 하위 메뉴가 있으면 연다 (이미 열렸어도 메시지). hover로 연 자식이 서 있고 강조가 부모에 있으면 자식의 첫 활성 항목으로 들어간다</td><td><code>ui_interaction.cpp:3842</code>, <code>ui_interaction.cpp:3861</code></td></tr>
+              <tr><td>← · Esc (깊이 &gt; 0)</td><td>이 메뉴를 닫고(<code>close_submenu</code>) 강조를 부모 항목으로 옮긴다</td><td><code>ui_interaction.cpp:3867</code></td></tr>
+              <tr><td>Esc (깊이 0)</td><td>정책의 <code>close_menu()</code>. 메뉴 바의 메뉴면 메뉴 바가 받는다</td><td><code>ui_interaction.cpp:3941</code></td></tr>
+              <tr><td>글자·숫자</td><td>메뉴 바가 선 동안만 접근 키다. 그 밖의 메뉴에는 글자로 항목을 찾는 기능이 없다</td><td><code>ui_interaction.cpp:3955</code></td></tr>
+              <tr><td>Home · End · PageUp · PageDown · Tab · 그 밖</td><td>메뉴의 키가 아니다. 메뉴 표면의 텍스트 칸에 포커스가 있으면 그 칸이 받고, 아니면 <strong>삼킨다</strong>. 앱 정책의 <code>on_key</code>로 흐르지 않는다</td><td><code>ui_interaction.cpp:3615</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose small"><p>Esc는 controller보다 먼저 popup 표면이 받는다. 표면은 가장 깊은 popup의 <code>dismiss(escape_key)</code>에 먼저 묻고, 그 답이 메시지면 키를 거기서 삼킨다. 위 표의 Esc 줄은 popup이 빈 액션을 돌려줘 Esc가 controller까지 왔을 때의 동작이다 (<a class="xref" href="#troubleshooting">문제 해결</a>).</p></div>
+
+        <h3>포커스와 강조</h3>
+        <div class="prose">
+          <ul>
+            <li><strong>메뉴 항목은 Tab 자리가 아니다.</strong> 메뉴가 열려도 키보드 포커스는 연 자리에 남고, 강조(<code>menu_highlight</code>)는 포커스와 따로 선다. 그래서 메뉴를 닫은 뒤 포커스를 돌려놓는 일이 따로 없다.</li>
+            <li><strong>마우스로 항목을 누르면 포커스가 지워진다.</strong> 메뉴 항목은 누름에 포커스를 지키지 않아, 누를 때 controller가 포커스를 비운다. 텍스트 칸에서 연 메뉴라면 고른 뒤 caret이 없다. Enter로 고르면 포커스는 그대로다. 코드에서 확인한 동작이고 잠근 테스트는 없다.</li>
+            <li>여러 메뉴가 서 있으면 <code>depth</code>가 가장 큰 메뉴가 키를 받는다. 키보드(→·Enter)로 연 자식은 첫 활성 항목이 강조된 채 서고, hover로 연 자식은 강조 없이 선다.</li>
+            <li>메뉴 요소는 hit를 흡수한다. 항목 사이 여백이나 구분선을 눌러도 아래 요소로 새지 않는다 (<code>menu_element_tests.cpp:88</code>).</li>
+            <li>메뉴는 포커스 가둠이 아니다. 뒤 화면을 누르면 그 누름은 그대로 진행하고, popup은 <code>pointer_press_outside</code>로 닫자고 할 뿐이다.</li>
+          </ul>
+        </div>
+
+        <h3>보조 기술이 읽는 것</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>요소</th><th>역할 (Windows UIA)</th><th>상태·패턴</th></tr></thead>
+            <tbody>
+              <tr><td><code>menu_element</code></td><td><code>menu</code> (Menu). 라디오 항목이 있으면 선택 container</td><td>—</td></tr>
+              <tr><td>잎 항목</td><td><code>menu_item</code> (MenuItem), 이름 = <code>label</code></td><td>Invoke. check: Toggle(<code>checked</code>). radio: SelectionItem(<code>selected</code>)</td></tr>
+              <tr><td>자식 있는 항목</td><td><code>menu_item</code></td><td>ExpandCollapse(펼침 = <code>opened_key</code>가 이 항목). Invoke 대신 펼치기다</td></tr>
+              <tr><td>접근 키가 있는 항목</td><td>—</td><td>AccessKey = 글자 하나 (메뉴 바 항목은 "Alt+F")</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose small">
+          <ul>
+            <li>근거는 <code>menu_element.cpp:128</code>(항목)과 <code>menu_element.cpp:295</code>(메뉴)다. 꺼진 항목은 접근 tree에 남고 <code>enabled = false</code>로 읽힌다.</li>
+            <li>열린 메뉴 안에서 강조가 옮겨 갈 때의 UIA 포커스 알림은 없다. 설계 문서가 범위 밖으로 둔다.</li>
+            <li>보조 기술의 접기(Collapse)는 부모 항목에서 낼 수 없다. 열린 하위 메뉴의 <code>close_submenu</code>는 자식 메뉴가 쥐기 때문이다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="platforms" data-tab="플랫폼">
+        <header class="sec-head">
+          <h2>메뉴는 하나, popup 표면은 플랫폼마다</h2>
+          <p class="lede"><code>menu_element</code>와 <code>make_menu_popup</code>에는 플랫폼 분기가 없다. 그리기·키·메시지는 같고, 차이는 popup 표면을 세우는 host에서 난다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th></th><th>Windows</th><th>macOS</th><th>Android · iOS</th></tr></thead>
+            <tbody>
+              <tr><td>popup 표면</td><td>popup마다 활성화되지 않는 <code>WS_POPUP</code> 창. 앵커의 최상위 창이 owner다</td><td>popup마다 테두리 없는 비활성화 판(<code>NSPanel</code>). 앵커 창의 자식 창이다</td><td>창이 없다. 같은 <code>ui_popup</code>을 주 표면 안의 레이어로 겹쳐 그린다. 그림자·바탕·테두리도 표면이 그린다</td></tr>
+              <tr><td>창 밖으로</td><td>나간다. 가장 가까운 모니터 작업 영역 안으로만 민다</td><td>나간다. 작업 영역(시스템 메뉴 바·Dock 제외) 안으로 민다</td><td>내용 영역 안으로 들인다</td></tr>
+              <tr><td>하위 메뉴가 오른쪽을 넘침</td><td>부모의 왼쪽으로 뒤집은 뒤 안으로 민다</td><td>같다</td><td>뒤집는지는 코드에서 확인하지 않았다</td></tr>
+              <tr><td>긴 popup</td><td>작업 영역 높이로 줄이고 위·아래 화살표 칸(16 논리 픽셀)과 휠로 흘린다</td><td>화살표 칸 없이 휠로만</td><td>보이는 높이를 줄이고 host가 세로 스크롤을 지킨다. 쓸면 눌린 항목이 취소된다</td></tr>
+              <tr><td>Esc 닫힘</td><td>가장 깊은 popup에 묻는다 (사슬이 없으면 모두에)</td><td>맨 위의 자식 popup에, 조합 중이 아닐 때</td><td>Esc와 <strong>뒤로 가기</strong>가 <code>escape_key</code>다. 아무 popup도 닫지 않으면 뒤로 가기는 앱의 <code>ui_frame::back</code>으로 간다</td></tr>
+              <tr><td>hover와 하위 메뉴</td><td colspan="2">마우스·펜이면 <code>hover_delay</code> 뒤에 열린다</td><td>터치에는 hover가 없다. 자식 있는 항목을 탭하면 열린다(클릭과 같다)</td></tr>
+              <tr><td>모양</td><td>Windows 11의 <code>system</code>은 작게 둥근 창(반지름 4). 원격 세션처럼 둥근 모서리를 못 쓰면 직각</td><td>레이어 모서리로 자른다</td><td>표면이 그린다</td></tr>
+              <tr><td>단축키 텍스트 (<code>shortcut_label</code>)</td><td>"Ctrl+S"</td><td>"⌘S"</td><td>Android는 "Ctrl+S", iOS는 "⌘S" (<code>ui_platform::command_key_shortcuts</code>)</td></tr>
+              <tr><td>접근성</td><td>UIA (<a class="xref" href="#keyboard">키보드·접근성</a> 탭)</td><td>popup 판마다 VoiceOver 다리</td><td>Android에는 luil의 접근성 계층이 없다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <ul>
+            <li>Windows의 popup 창은 <code>WS_EX_NOACTIVATE</code>이고 누름에도 활성화되지 않는다. 키는 앵커 창에서 오므로, 메뉴가 열려 있어도 앵커 창의 IME와 포커스가 그대로다.</li>
+            <li>트레이 아이콘의 메뉴는 이 표가 아니다. <code>tray_icon::menu</code>는 같은 <code>menu_config</code>를 OS의 시스템 메뉴로 띄우고, 아이콘 글리프와 열림 상태 칸은 쓰지 않으며 앱 테마를 따르지 않는다 (<a class="xref" href="c-tray-icon.html">트레이 아이콘</a>).</li>
+            <li>위 표는 <a class="xref" href="menus.html#platforms">메뉴와 메뉴 바의 플랫폼 차이</a>와 host 코드에서 읽은 동작이다. 각 OS의 실기기에서 직접 돌려 확인하지는 않았다. 특히 macOS·iOS의 VoiceOver가 메뉴를 어떻게 읽는지는 확인하지 않았다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="troubleshooting" data-tab="문제 해결">
+        <header class="sec-head">
+          <h2>메뉴가 조용히 틀릴 때</h2>
+          <p class="lede">오류 없이 메뉴가 뜨지 않거나, 키가 먹지 않거나, 닫히지 않는 자리들이다. 문제 상황마다 원인, 해결, 확인 방법을 적었다.</p>
+        </header>
+
+        <h3>메뉴가 떴는데 ↑/↓·Enter가 먹지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>정책의 <code>menu()</code>를 재정의하지 않았다. 기본 구현이 <code>std::nullopt</code>라 메뉴 키보드 탐색이 꺼져 있고, 키가 뒤 화면으로 간다.</dd>
+          <dt>해결</dt><dd><code>menu()</code>가 <code>luil::menu_kinds { luil::ui_element_kind::menu, luil::ui_element_kind::menu_item }</code>을 돌려주게 한다. <code>close_menu()</code>도 닫기 메시지로 채운다.</dd>
+          <dt>확인</dt><dd>메뉴를 열고 ↓를 누르면 첫 활성 항목이 강조된다. <code>tests/ui_interaction_tests.cpp</code>의 "Menu keys reach a menu whose root carries an owner"가 같은 것을 본다.</dd>
+        </dl>
+
+        <h3>항목을 골랐는데 메뉴가 닫히지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>고름은 메시지일 뿐이다. 앱이 열림을 지우지 않으면 다음 frame에도 popup이 실린다.</dd>
+          <dt>해결</dt><dd><code>select</code>의 메시지에서 열림을 지우거나, <code>menu_config::after_select</code>에 닫기 메시지를 준다.</dd>
+          <dt>확인</dt><dd>고른 다음 frame의 <code>ui_frame::popups</code>에 그 id가 없다.</dd>
+        </dl>
+
+        <h3>항목을 눌러도 아무 일도 없다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd><code>select</code>가 없거나, 자식 있는 항목인데 <code>open_submenu</code>가 없거나, 항목이 <code>enabled = false</code>다. factory가 없으면 항목에 클릭 액션이 서지 않는다.</dd>
+          <dt>해결</dt><dd><code>select</code>와 (하위 메뉴가 있으면) <code>open_submenu</code>를 준다.</dd>
+          <dt>확인</dt><dd>항목 element의 <code>action(ui_trigger::left_click)</code>이 비어 있지 않다 (<code>menu_element_tests.cpp:110</code>가 반대 경우를 잠근다).</dd>
+        </dl>
+
+        <h3>메뉴가 엉뚱한 자리에 뜬다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>액션의 <code>ui_action_context::x</code>·<code>y</code>는 물리 픽셀인데 popup의 <code>x</code>·<code>y</code>는 앵커 표면의 논리 픽셀이다. 나누지 않으면 배율 1이 아닌 화면에서 어긋난다. 보조 창에서 열었다면 앵커와 배율이 그 창의 것이어야 한다.</dd>
+          <dt>해결</dt><dd><code>popup.x = x / scale</code>처럼 그 표면의 배율로 나눈다. 보조 창이면 <code>anchor</code>에 그 창 id를 주고 그 창의 배율을 쓴다.</dd>
+          <dt>확인</dt><dd>배율 150%인 모니터에서 메뉴의 왼쪽 위가 누른 자리에 선다.</dd>
+        </dl>
+
+        <h3>메뉴가 아예 뜨지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>popup <code>id</code>가 비었거나, 같은 frame의 다른 popup·보조 창과 id가 겹쳤거나, 앵커 표면이 그 frame에 없다. 이런 popup은 오류 없이 걸러진다. 겹친 id는 둘 다 서지 않는다.</dd>
+          <dt>해결</dt><dd>popup id를 frame 안에서 유일하게 짓는다. 하위 메뉴 popup id를 부모와 다르게 짓는다.</dd>
+          <dt>확인</dt><dd>그 frame의 <code>ui_frame::popups</code>에서 id가 하나뿐이고 앵커가 주 창(빈 텍스트)이나 실제로 있는 표면이다.</dd>
+        </dl>
+
+        <h3>Esc 한 번에 하위 메뉴까지 전부 닫힌다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>표면은 Esc를 controller보다 먼저 가장 깊은 popup의 <code>dismiss(escape_key)</code>에 묻고, 메시지가 나면 키를 삼킨다. 자식 popup의 <code>dismiss</code>가 Esc에 "메뉴 전체 닫기"를 내면 <code>close_submenu</code>는 불리지 않는다. 코드에서 확인한 동작이다.</dd>
+          <dt>해결</dt><dd>자식 popup의 <code>dismiss</code>가 Esc에 "그 깊이만 닫기"를 내거나, 빈 액션을 돌려줘 Esc를 controller의 <code>close_submenu</code>로 보낸다.</dd>
+          <dt>확인</dt><dd>하위 메뉴를 연 채 Esc를 누르면 부모 메뉴가 남고 강조가 부모 항목에 선다.</dd>
+        </dl>
+
+        <h3>"남기기"로 돌려준 계기에서도 Esc가 삼켜진다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd><code>luil::app_message {}</code>를 돌려줬다. 그것은 빈 액션이 아니라 메시지 하나로 나간다. 그 popup은 그 frame에 "닫자고 했다"로 표시되고, Esc라면 키가 삼켜진다.</dd>
+          <dt>해결</dt><dd>남길 계기에는 <code>luil::input_action {}</code>을 돌려준다.</dd>
+          <dt>확인</dt><dd>그 계기에서 앱의 <code>handle</code>에 메시지가 오지 않는다.</dd>
+        </dl>
+
+        <h3>하위 메뉴가 형제 위에 멎어도 닫히지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>자식 메뉴의 짝이 어긋났다. controller는 <code>depth</code>가 부모 + 1이고, <code>parent_surface</code>가 부모 <strong>popup id</strong>이고, <code>anchor_key</code>가 부모의 <code>opened_key</code>인 메뉴만 "부모가 연 자식"으로 찾는다. 자식에 <code>close_submenu</code>가 없어도 닫지 못한다.</dd>
+          <dt>해결</dt><dd>세 칸과 <code>close_submenu</code>를 자식 메뉴에 모두 준다.</dd>
+          <dt>확인</dt><dd>하위 메뉴를 연 채 잎 형제 위에 300ms 멎으면 자식의 <code>close_submenu</code> 메시지가 한 번 온다 (<code>tests/submenu_tests.cpp</code>의 "Resting on a leaf sibling past the hover delay closes the open submenu once").</dd>
+        </dl>
+
+        <h3>큰 텍스트에서 하위 메뉴가 줄과 어긋나거나 항목이 잘린다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>자식의 y를 상수 <code>menu_item_height</code>(26)로 셌다. 또는 실행 중 스타일을 바꿨는데 <code>font_size</code>·<code>weight</code>를 넘기지 않아 폭을 내장 스타일로 쟀다.</dd>
+          <dt>해결</dt><dd>자리는 <code>menu_row_height()</code>로 세고 앞 항목의 구분선(9)도 더한다. 스타일을 바꾼 앱은 그 스타일의 본문 텍스트 크기와 굵기를 <code>menu_popup_config</code>에 넘긴다.</dd>
+          <dt>확인</dt><dd>시스템 텍스트 크기를 키운 뒤에도 자식 메뉴의 첫 줄이 부모의 그 줄과 나란하고, 가장 긴 항목이 말줄임되지 않는다.</dd>
+        </dl>
+
+        <h3>메뉴에 단축키를 그렸는데 눌러도 실행되지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd><code>shortcut_text</code>는 그리기만 한다. 게다가 메뉴가 열린 동안에는 메뉴가 쓰지 않은 키를 controller가 삼켜 앱의 <code>on_key</code>까지 가지 않는다.</dd>
+          <dt>해결</dt><dd>같은 명령표를 정책의 <code>on_key</code>에서 <code>match_command</code>로 맞춘다. 메뉴가 닫힌 상태에서 단축키를 누른다.</dd>
+          <dt>확인</dt><dd>메뉴를 닫은 채 단축키를 누르면 명령 메시지가 온다.</dd>
+        </dl>
+
+        <h3>체크 항목에 아이콘이 나오지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>check·radio 항목은 <code>icon</code>을 그리지 않는다. 그 자리를 체크 글리프와 점이 쓴다.</dd>
+          <dt>해결</dt><dd>아이콘이 필요하면 <code>menu_item_kind::action</code>으로 두고 켜짐은 라벨로 알린다. 켜짐이 보조 기술에 읽혀야 하면 check 항목을 그대로 쓴다.</dd>
+          <dt>확인</dt><dd>check 항목의 <code>accessibility().checked</code>에 값이 있다.</dd>
+        </dl>
+
+        <h3 id="faq">자주 묻는 질문</h3>
+        <div class="faq-list">
+          <details class="faq"><summary>메뉴가 열려 있는지는 누가 들고 있나?</summary><div class="faq-a"><p class="faq-short">앱이다. popup을 <code>ui_frame::popups</code>에 싣는 동안만 메뉴가 있다.</p><p>메뉴 요소는 고른 키를 메시지로 낼 뿐 아무것도 기억하지 않는다. 고른 뒤 닫는 것, 바깥 누름에 닫는 것 모두 앱이 상태를 지워서 일어난다.</p></div></details>
+          <details class="faq"><summary>구분선은 어떻게 넣나?</summary><div class="faq-a"><p class="faq-short">구분선 항목은 없다. 아래 항목의 <code>separator_above = true</code>다.</p><p>그 항목 위에 9 논리 픽셀(<code>menu_separator_height</code>) 띠가 서고 가운데에 선을 긋는다. 하위 메뉴 자리를 셀 때 이 높이도 더한다.</p></div></details>
+          <details class="faq"><summary>체크 표시가 있는 메뉴 항목은?</summary><div class="faq-a"><p class="faq-short"><code>kind = menu_item_kind::check</code>와 <code>checked</code>다. 라디오는 <code>menu_item_kind::radio</code>다.</p><p>실행 메시지는 그대로 <code>select(key)</code>다. 표시는 앱이 다음 frame의 <code>checked</code>로 바꾼다.</p></div></details>
+          <details class="faq"><summary>고른 뒤 메뉴가 저절로 닫히게 하려면?</summary><div class="faq-a"><p class="faq-short"><code>menu_config::after_select</code>에 닫기 메시지를 준다.</p><p>잎 항목을 고르면 <code>select</code> 다음에 함께 나간다. 하위 메뉴를 여는 항목에서는 나가지 않는다.</p></div></details>
+          <details class="faq"><summary>하위 메뉴는 라이브러리가 띄우나?</summary><div class="faq-a"><p class="faq-short">아니다. 앱이 <code>open_submenu</code>로 경로를 받아 자식 popup을 짓는다.</p><p>자식 메뉴에는 <code>depth</code>·<code>parent_surface</code>·<code>anchor_key</code>·<code>close_submenu</code>를, 자식 popup에는 부모 popup id를 <code>anchor</code>로 준다 (<a class="xref" href="#usage-submenu">하위 메뉴 만들기</a>).</p></div></details>
+          <details class="faq"><summary>하위 메뉴가 너무 빨리(늦게) 열린다.</summary><div class="faq-a"><p class="faq-short"><code>menu_config::hover_delay</code>다. 기본 300ms다.</p><p>같은 지연이 "잎 형제 위에 멎으면 열린 자식을 닫는" 데도 쓰인다. 형제 위를 지나며 움직이면 시계를 다시 센다.</p></div></details>
+          <details class="faq"><summary>메뉴 폭을 직접 정할 수 있나?</summary><div class="faq-a"><p class="faq-short"><code>menu_popup_config::width</code>에 논리 픽셀을 준다.</p><p>비우면 <code>menu_element::width_for</code>가 라벨·단축키·› 열을 그 배율의 물리 텍스트 크기로 재서 정한다. 좁게 주면 긴 라벨은 말줄임된다.</p></div></details>
+          <details class="faq"><summary>메뉴에서 글자를 쳐서 항목으로 갈 수 있나?</summary><div class="faq-a"><p class="faq-short">메뉴 바에서 연 메뉴의 접근 키만 된다.</p><p>그 밖의 메뉴에는 글자 탐색이 없다. 검색이 필요하면 popup에 텍스트 칸을 함께 둔다 (<a class="xref" href="popups.html#build-search">검색 칸이 있는 목록</a>).</p></div></details>
+          <details class="faq"><summary>Enter 한 번에 첫 항목을 실행하게 하려면?</summary><div class="faq-a"><p class="faq-short"><code>menu_config::default_key</code>에 그 항목의 키를 준다.</p><p>강조가 없는 동안 그 항목을 강조처럼 그리고, 강조 없는 Enter가 그것을 고른다. 명령 팔레트의 첫 결과가 이렇게 선다.</p></div></details>
+          <details class="faq"><summary>메뉴를 고른 뒤 텍스트 칸의 caret이 사라졌다.</summary><div class="faq-a"><p class="faq-short">마우스로 고르면 포커스가 지워진다. 코드에서 확인한 동작이다.</p><p>메뉴 항목은 Tab 자리가 아니고 누름에 포커스를 지키지 않는다. 키보드로 고르면 포커스가 남는다. 되돌리려면 <code>ui_frame::focus</code>로 텍스트 칸을 다시 요청한다.</p></div></details>
+        </div>
+      </section>
+
+      <section class="sec" id="related" data-tab="관련">
+        <header class="sec-head">
+          <h2>함께 보는 문서</h2>
+          <p class="lede">메뉴를 여는 다른 길, 메뉴를 속에 품은 컴포넌트, 긴 조리법, 바탕이 되는 개념이다.</p>
+        </header>
+        <h3>관련 컴포넌트</h3>
+        <div class="prose"><ul>
+          <li><a class="xref" href="c-context-menu.html">컨텍스트 메뉴</a> — 우클릭·길게 누르기·Shift+F10으로 이 메뉴를 그 자리에 연다.</li>
+          <li><a class="xref" href="c-menu-bar.html">메뉴 바</a> — 창 위의 "파일·편집·보기" 줄. 그 메뉴는 <code>make_menu_bar_popup</code>으로 짓는다.</li>
+          <li><a class="xref" href="c-dropdown.html">드롭다운</a> — 고른 값을 보이는 칸. 열린 목록이 <code>menu_element</code>다.</li>
+          <li><a class="xref" href="c-split-button.html">스플릿 버튼</a> — 본체 버튼과 메뉴 화살표. 메뉴는 <code>below</code>로 버튼 아래에 붙는다.</li>
+          <li><a class="xref" href="c-command-palette.html">명령 팔레트</a> — 명령을 텍스트로 거르고 실행하는 메뉴다.</li>
+          <li><a class="xref" href="c-popup.html">팝업</a> — 메뉴가 실리는 popup 표면, 닫힘 계기, 앵커.</li>
+          <li><a class="xref" href="c-tray-icon.html">트레이 아이콘</a> — 같은 <code>menu_config</code>를 OS 메뉴로 띄운다.</li>
+          <li><a class="xref" href="c-shortcut.html">단축키</a> — 명령표와 <code>menu_item_from</code>.</li>
+        </ul></div>
+        <h3>조리법</h3>
+        <div class="prose"><ul>
+          <li><a class="xref" href="menus.html#build-menu-popup">make_menu_popup, 체크 항목, 버튼으로 열기</a> · <a class="xref" href="menus.html#build-submenu">하위 메뉴와 라디오 항목</a> · <a class="xref" href="menus.html#build-deep">여러 단계의 하위 메뉴</a></li>
+          <li><a class="xref" href="menus.html#build-commands">명령표에서 항목과 단축키 열을 짓기</a> · <a class="xref" href="menus.html#build-below">필드 아래에 붙는 메뉴</a> · <a class="xref" href="menus.html#build-window">보조 창에 앵커한 메뉴</a> · <a class="xref" href="menus.html#build-look">popup 모양</a></li>
+        </ul></div>
+        <h3>개념</h3>
+        <div class="prose"><ul>
+          <li><a class="xref" href="menus.html#concepts">popup은 frame의 별도 표면이다</a> — 선언, 대조, 앵커와 자리, 닫힘 계기, Esc가 지나는 순서.</li>
+          <li><a class="xref" href="messaging.html">스레드 경계 메시징</a> — factory가 만든 메시지가 logic thread로 가는 길.</li>
+          <li><a class="xref" href="input.html#s5">입력과 포커스 — 키 라우팅</a> — 메뉴가 키를 받는 자리와 <code>on_key</code>의 순서.</li>
+          <li><a class="xref" href="accessibility.html">접근성</a> — 역할과 UIA 패턴의 대응.</li>
+        </ul></div>
+      </section>
+
+      <!-- auto:headers — tools/gen_pages.py가 manifest.json에서 채운다. 손으로 고치지 않는다. -->
+      <section class="sec" id="headers" data-toc="관련 헤더">
+        <header class="sec-head">
+          <h2>이 문서가 다루는 헤더</h2>
+          <p class="lede">이 문서의 내용이 기대는 공개 헤더다. 기호를 누르면 API 찾아보기에서 주석과 선언 원문을 본다.</p>
+        </header>
+        <div class="hdr-list">
+          <div class="hdr">
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/app/menu_popup.h" target="_blank" rel="noopener">include/luil/app/menu_popup.h</a><span class="n">최상위 기호 3</span></div>
+            <div class="hdr-syms"><a href="api.html#menu-popup-config" title="구조체"><span class="kb t">S</span>menu_popup_config</a><a href="api.html#make-menu-popup" title="함수"><span class="kb f">f</span>make_menu_popup</a><a href="api.html#make-menu-bar-popup" title="함수"><span class="kb f">f</span>make_menu_bar_popup</a></div>
+          </div>
+          <div class="hdr">
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/menu_element.h" target="_blank" rel="noopener">include/luil/ui/menu_element.h</a><span class="n">최상위 기호 9</span></div>
+            <div class="hdr-syms"><a href="api.html#menu-item-kind" title="열거형"><span class="kb e">E</span>menu_item_kind</a><a href="api.html#menu-item-config" title="구조체"><span class="kb t">S</span>menu_item_config</a><a href="api.html#menu-message-factory" title="별칭"><span class="kb t">=</span>menu_message_factory</a><a href="api.html#menu-config" title="구조체"><span class="kb t">S</span>menu_config</a><a href="api.html#menu-item-height" title="상수"><span class="kb ">k</span>menu_item_height</a><a href="api.html#menu-separator-height" title="상수"><span class="kb ">k</span>menu_separator_height</a><a href="api.html#menu-padding" title="상수"><span class="kb ">k</span>menu_padding</a><a href="api.html#menu-row-height" title="함수"><span class="kb f">f</span>menu_row_height</a><a href="api.html#menu-element" title="클래스"><span class="kb t">C</span>menu_element</a></div>
+          </div>
+        </div>
+      </section>
+      <!-- /auto:headers -->
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

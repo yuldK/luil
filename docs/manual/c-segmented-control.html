@@ -1,0 +1,650 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>세그먼트 컨트롤 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — choice_style::toggle로 가로 한 판 위의 칸에서 하나를 고르는 세그먼트 컨트롤을 만드는 법: 맞춤과 채움, 가로 줄에 담기, 칸의 크기와 그리기, 키보드와 보조 기술, 문제 해결.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+<style>
+  /* 실습 1: 선택 그룹 — luil 치수: 라디오 행 24, 고리 14, 점 6, 트랙 26, 안쪽 2, 칸 사이 2 (논리 픽셀) */
+  .lw-body.cg { display: grid; gap: 10px; }
+  .cg-tools { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; font-size: var(--fs-xs); color: var(--fg-2); }
+  .cg-tools select { font-size: var(--fs-xs); min-height: 26px; max-width: 100%; }
+  .cg-check { display: inline-flex; gap: 5px; align-items: center; cursor: pointer; }
+  .seg button:disabled { opacity: 0.45; cursor: default; }
+  .cg-grid { display: grid; gap: 12px; }
+  @media (min-width: 1100px) { .cg-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; } }
+  .cg-side { display: grid; gap: 10px; min-width: 0; align-content: start; }
+  .cg-stage { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--line-2); border-radius: var(--r-row); background: var(--panel); outline: none; font-size: 12px; line-height: 1; user-select: none; -webkit-user-select: none; min-width: 0; }
+  .cg-stage:focus { border-color: var(--accent); }
+  .cg-btn { justify-self: start; height: 28px; padding: 0 12px; min-width: 64px; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--r-control); background: var(--sunk); color: var(--fg); cursor: pointer; box-sizing: border-box; }
+  .cg-btn.ring, .cg-radio.ring, .cg-seg.ring { box-shadow: 0 0 0 2px var(--accent); }
+  .cg-group.radio { display: grid; }
+  .cg-radio { height: 24px; display: flex; align-items: center; gap: 8px; padding-left: 4px; border-radius: var(--r-control); cursor: pointer; color: var(--fg); }
+  .cg-radio:hover { background: var(--sunk); }
+  .cg-radio.inert, .cg-seg.inert { cursor: default; }
+  .cg-ring { flex: none; width: 14px; height: 14px; border-radius: 50%; box-sizing: border-box; border: 1.5px solid var(--line-3); display: grid; place-items: center; }
+  .cg-ring.on { border-color: var(--accent); }
+  .cg-ring.on::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+  .cg-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .cg-group.toggle { position: relative; height: 26px; border-radius: 6px; background: var(--sunk); max-width: 100%; }
+  .cg-seg { position: absolute; display: flex; align-items: center; justify-content: center; border-radius: 4px; color: var(--fg-2); cursor: pointer; box-sizing: border-box; overflow: hidden; }
+  .cg-seg span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 4px; }
+  .cg-seg:not(.on):hover { background: var(--line); }
+  .cg-seg.on { background: var(--panel); border: 1px solid var(--line-2); color: var(--fg); font-weight: 600; }
+  .cg-keys { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 11.5px; color: var(--fg-3); }
+  .cg-keys kbd { font-family: var(--font-code); font-size: 10.5px; border: 1px solid var(--line-2); border-radius: 3px; padding: 0 4px; color: var(--fg-2); background: var(--panel); }
+  .cg-state { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 10px; margin: 0; font-size: 12px; border: 1px solid var(--line); border-radius: var(--r-row); padding: 10px 12px; background: var(--bg); }
+  .cg-state dt { color: var(--fg-3); font-family: var(--font-code); font-size: 11px; padding-top: 2px; }
+  .cg-state dd { margin: 0; overflow-wrap: anywhere; min-width: 0; }
+  .cg-state code { font-size: 11.5px; }
+  @media (max-width: 560px) { .cg-state { grid-template-columns: minmax(0, 1fr); gap: 0; } .cg-state dd { margin-bottom: 6px; } }
+  .cg-sub { font-size: var(--fs-xs); color: var(--fg-3); }
+  .cg-access { margin: 0; padding: 8px 12px 8px 28px; border: 1px solid var(--line); border-radius: var(--r-row); background: var(--bg); font-size: 12px; display: grid; gap: 3px; }
+  .cg-access li.sub { margin-left: 16px; }
+  .cg-access code { font-size: 11.5px; }
+  .cg-log { border: 1px solid var(--line); border-radius: var(--r-row); background: var(--bg); height: 260px; overflow: auto; padding: 4px 0; font-size: 12px; min-width: 0; }
+  .cg-log.short { height: 230px; }
+  .cg-entry { padding: 6px 12px; border-bottom: 1px solid var(--line); display: grid; gap: 2px; }
+  .cg-entry:first-child { background: var(--accent-wash); }
+  .cg-entry .in { font-weight: 600; color: var(--fg); }
+  .cg-entry .msg { font-family: var(--font-code); font-size: 11.5px; color: var(--accent-ink); overflow-wrap: anywhere; }
+  .cg-entry .msg::before { content: "→ "; color: var(--fg-3); }
+  .cg-entry .eff { color: var(--fg-2); overflow-wrap: anywhere; }
+  /* 문제 해결의 원인·해결·확인 */
+  .fix { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; margin: 0 0 6px; font-size: var(--fs-sm); }
+  .fix dt { color: var(--fg-3); font-weight: 600; }
+  .fix dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+  @media (max-width: 480px) { .fix { grid-template-columns: minmax(0, 1fr); gap: 2px; } .fix dd { margin-bottom: 6px; } }
+</style>
+</head>
+<body data-page="c-segmented-control">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head c-head">
+      <div class="crumbs" data-auto></div>
+      <figure class="c-preview"><img data-preview="segmented-control" alt="luil이 그린 세그먼트 컨트롤. '일', '주', '월', 'Year' 네 칸이 같은 폭으로 회색 트랙 위에 나란히 서 있고, 고른 '주' 칸에만 흰 판이 떠 있으며 그 텍스트가 더 진하고 굵게 보인다." width="320" height="180"></figure>
+      <div class="c-title">
+        <h1>세그먼트 컨트롤</h1>
+        <p class="summary">가로로 늘어선 칸 가운데 하나를 고르는 컴포넌트다. 한 판(트랙) 위에서 고른 칸에만 밝은 판이 뜨고, 폭은 맞춤과 채움 중에 정한다. 고른 값은 앱이 들고, 칸을 누르면 고른 값을 실은 메시지 하나만 나간다.</p>
+        <p class="c-of">따로 있는 요소가 아니라 <a class="xref" href="c-radio-group.html#overview">라디오 그룹</a>의 모드다. <code>choice_style::toggle</code>을 주면 같은 <code>choice_group_element</code>가 이 모양으로 선다.</p>
+        <p class="c-types"><code>choice_group_element</code> <code>choice_style</code> <code>choice_width</code></p>
+      </div>
+    </header>
+
+    <div class="doc-body" data-tabs>
+
+      <section class="sec" id="overview" data-tab="개요">
+        <header class="sec-head">
+          <h2>세그먼트 컨트롤은 라디오 그룹의 가로 모양이다</h2>
+          <p class="lede"><code>style</code>만 <code>toggle</code>로 바꾸면 라디오 그룹과 같은 계약이 가로 한 판 위의 칸으로 선다. 고른 값은 앱이 들고, 칸을 누르면 <code>select(value)</code> 메시지 하나가 나간다.</p>
+        </header>
+        <div class="prose">
+          <p>목록·바둑판·자세히 같은 보기 전환, 일·주·월 같은 기간, 설정 화면의 둘에서 넷짜리 옵션에 쓴다. 이름이 짧고 모든 선택지가 한눈에 보여야 할 때 알맞다. 칸은 같은 폭이고, 고른 칸에만 밝은 판이 떠 어느 것이 골라졌는지 보인다.</p>
+          <p>라디오 그룹에서 달라지는 것은 셋이다. 첫째, 모양이다. 세로 행 대신 가로 트랙 위의 칸이다. 둘째, 폭이다. 맞춤(<code>fit</code>)과 채움(<code>fill</code>) 중에 정한다. 셋째, 화살표의 축이다. ←/→가 포커스를 옮긴다. 상태를 앱이 드는 것, 메시지, Tab에서 자리 하나인 것, 글자 찾기, 보조 기술의 역할은 라디오 그룹과 같다. 같은 것은 <a class="xref" href="c-radio-group.html">라디오 그룹</a>에 있고 이 문서는 달라지는 것만 다룬다.</p>
+        </div>
+
+        <h3>이 컴포넌트가 맞나</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>하고 싶은 것</th><th>쓰는 것</th><th>문서</th></tr></thead>
+            <tbody>
+              <tr><td>가로 한 줄에서 짧은 이름 하나를 고른다 (보기 전환, 기간)</td><td><code>choice_group_element</code> + <code>choice_style::toggle</code></td><td><a class="xref" href="#usage">이 문서</a></td></tr>
+              <tr><td>선택지를 세로 행으로 모두 보인다</td><td><code>choice_group_element</code> + <code>choice_style::radio</code></td><td><a class="xref" href="c-radio-group.html">라디오 그룹</a></td></tr>
+              <tr><td>화면(페이지)을 바꾸는 가로 탭. 닫기·순서 바꾸기·넘침 메뉴·배지가 필요하다</td><td><code>tab_bar_element</code></td><td><a class="xref" href="c-tab.html">탭</a></td></tr>
+              <tr><td>눌린 상태가 남고 여럿이 함께 켜질 수 있는 버튼 줄 (굵게·기울임)</td><td><code>check_style::toggle_button</code></td><td><a class="xref" href="c-toggle-button.html">토글 버튼</a></td></tr>
+              <tr><td>알약 모양으로 여럿을 함께 켜는 줄 (거르기)</td><td><code>check_style::toggle_chip</code></td><td><a class="xref" href="c-chip.html">칩</a></td></tr>
+              <tr><td>선택지가 많거나 자리가 좁다</td><td><code>dropdown_element</code></td><td><a class="xref" href="c-dropdown.html">드롭다운</a></td></tr>
+              <tr><td>켜고 끄는 즉시 적용되는 설정</td><td><code>check_style::toggle_switch</code></td><td><a class="xref" href="c-toggle-switch.html">토글 스위치</a></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>모양과 상태</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>칸</th><th>바탕</th><th>텍스트</th></tr></thead>
+            <tbody>
+              <tr><td>트랙 (그룹 전체)</td><td><code>input_background</code>. 모서리는 <code>row_corner_radius</code> + 2 = 6 논리 픽셀. 칸 사이 틈도 이 판이다</td><td>—</td></tr>
+              <tr><td>고른 칸</td><td><code>thumb_background</code> 판과 1 논리 픽셀 <code>divider</code> 테. 호버·눌림 바탕은 없다</td><td><code>selection_foreground</code>, <code>selected_choice</code> 굵기(기본 semibold)</td></tr>
+              <tr><td>고르지 않은 칸</td><td>바탕 없음. 호버는 <code>button_hover_background</code>, 눌림은 <code>button_pressed_background</code></td><td><code>secondary_foreground</code>, 보통 굵기</td></tr>
+              <tr><td>비활성 칸</td><td>고른 칸의 판을 트랙과 같은 <code>input_background</code>로 낮춘다. 호버·눌림 바탕은 없다</td><td><code>disabled_foreground</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <p>고른 칸은 밝기와 굵기로 말하고 강조색을 쓰지 않는다. 강조 채움은 "누르면 실행"하는 기본 버튼의 모양이다. 그리는 코드는 <code>choice_group_element.cpp:116</code>의 <code>toggle_segment_element::draw</code>다. 비활성 칸의 모양은 있지만 앱이 칸을 끄는 공개 설정은 없다 (<a class="xref" href="#troubleshooting">문제 해결</a>).</p>
+        </div>
+
+        <h3>상태는 누가 드는가</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>값</th><th>드는 쪽</th><th>그룹에 싣는 자리</th></tr></thead>
+            <tbody>
+              <tr><td>고른 값</td><td>앱</td><td><code>choice_group_config::selected</code></td></tr>
+              <tr><td>칸 (값과 라벨)</td><td>앱</td><td><code>choice_group_config::items</code></td></tr>
+              <tr><td>폭을 쓰는 방식</td><td>앱</td><td><code>choice_group_config::width</code></td></tr>
+              <tr><td>호버, 눌림, 키보드 포커스, 글자 찾기 질의</td><td>input thread의 <code>interaction_controller</code></td><td>— (<code>interaction_snapshot</code>)</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout key"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">고른 칸은 앱이 바꾼다</span>칸을 눌러도 판은 스스로 옮겨 가지 않는다. 앱이 <code>handle</code>에서 고른 값을 바꾸고 다음 frame에 새 값을 <code>selected</code>로 넘겨야 판이 옮겨 간다. 이미 고른 칸을 눌러도 <code>select</code> 메시지는 나간다.</div></div>
+
+        <h3>실습: 선택 그룹</h3>
+        <div class="prose">
+          <p>앞 버튼, 선택 그룹, 뒤 버튼이 선 tree를 키보드로 다룬다. 이 문서의 모양인 segmented로 열린다. "라디오 그룹" 버튼을 누르면 세로 행으로 바뀐다. 맞춤과 채움을 바꿔 칸 폭이 어떻게 달라지는지 볼 수 있다.</p>
+        </div>
+        <div class="lw" data-title="선택 그룹" data-surface="choice_group_element · interaction_controller" data-reset id="cg-lab">
+          <div class="lw-body cg"></div>
+          <div class="lw-foot">판정은 <code>assets/choicemodel.js</code>가 한다 — Tab 순서와 그룹 진입(<code>ui_tree.cpp</code>의 <code>collect_focus_stops</code>·<code>group_entry</code>·<code>focus_stop_of</code>), 실행 키·Tab·그룹 화살표·Home·End·글자 찾기·누름의 포커스(<code>ui_interaction.cpp</code>), 축과 진입·칸 레이아웃(<code>choice_group_element.cpp</code>), 글자 접기(<code>textlab.js</code>가 옮긴 <code>case_fold.cpp</code> 표)를 옮겼다. <code>tests/ui_interaction_tests.cpp</code>(화살표·Home·End, 글자 찾기, 그룹에서 Tab)와 <code>tests/choice_group_element_tests.cpp</code>(진입, 칸 폭)의 장면을 같은 순서로 되풀이해 57가지 판정이 모두 같음을 확인했다. Space는 Windows·Android처럼 키와 글자(' ')로 함께 넣는다 — 그래서 Space로 고른 직후 1초 안에 친 글자는 공백 뒤에 붙어 맞지 않는다. 문서를 떠날 수 있게 마지막 자리의 Tab은 문서로 나간다 (luil 창에서는 처음으로 돈다). segmented 칸 폭은 브라우저 폰트로 잰 근사다. 이 실습은 처음 열릴 때와 처음 상태로 돌릴 때 segmented 모양으로 맞춘다. 항목 이름은 저장소의 글자 찾기 테스트에서 왔다. 화면은 같은 치수로 그린 재현이지 luil의 실제 렌더링이 아니다.</div>
+        </div>
+      </section>
+
+      <section class="sec" id="usage" data-tab="사용 예">
+        <header class="sec-head">
+          <h2>보기 방식 세그먼트 만들기</h2>
+          <p class="lede">가장 짧은 완성 예는 위젯 예제의 보기 방식 그룹이다. 라디오 그룹과 짓는 법이 같고 <code>style</code>만 다르다. 그 뒤에 맞춤과 채움, 가로 줄에 담는 법을 든다.</p>
+        </header>
+        <div class="prose">
+          <p>먼저 고른 값을 나르는 메시지와 앱 상태다. 고른 값은 앱이 <code>std::u8string</code> 하나로 든다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-src="examples/widgets/app.h:91-94,168-169,177" data-path="examples/widgets/app.h" data-start="91"><script type="text/plain">
+    struct choose_view_intent
+    {
+        std::u8string value {};
+    };
+⋯@168
+    struct app_state
+    {
+⋯@177
+        std::u8string view { u8"list" };
+</script></div>
+        <div class="prose">
+          <p>다음은 그룹을 짓는 코드다. 칸, 고른 값, 팩토리, 이름을 주고 <code>height_for</code>로 높이를 구해 stack에 담는다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-src="examples/widgets/choices_section.cpp:50-62,83-85,87" data-path="examples/widgets/choices_section.cpp" data-start="50"><script type="text/plain">
+        // 토글 묶음: 같은 choice_group을 모양만 바꿔 쓴다.
+        luil::choice_group_config view {};
+        view.owner = u8"view";
+        view.style = luil::choice_style::toggle;
+        view.items = {
+            { u8"list", u8"목록" },
+            { u8"grid", u8"바둑판" },
+            { u8"detail", u8"자세히" },
+        };
+        view.selected = state.view;
+        view.select = [](const std::u8string& value) { return luil::make_app_action(choose_view_intent { value }); };
+        view.name = u8"보기 방식";
+        const float view_height { luil::choice_group_element::height_for(view) };
+⋯@83
+        luil::stack_config column_config {};
+        column_config.spacing = 12.0f;
+        auto column { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"choices" }, column_config) };
+⋯@87
+        column->add(std::make_unique<luil::choice_group_element>(view), view_height);
+</script></div>
+        <div class="prose">
+          <p>마지막으로 <code>handle</code>이 메시지를 받아 상태를 바꾼다. 다음 frame이 새 값으로 그룹을 처음부터 다시 짓는다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-src="examples/widgets/app.cpp:72-76" data-path="examples/widgets/app.cpp" data-start="72"><script type="text/plain">
+        if (const auto* const view { message.get<choose_view_intent>() }; view != nullptr)
+        {
+            state_.view = view->value;
+            return;
+        }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>라디오 그룹과 달라지는 줄은 <code>view.style = luil::choice_style::toggle</code> 하나다. 칸, 고른 값, 팩토리, 이름은 같다.</li>
+            <li><code>height_for</code>는 세그먼트에서 26 논리 픽셀(<code>choice_toggle_height</code>)이다. 설정으로 바꿀 수 없다.</li>
+            <li>폭은 <code>width</code>의 기본값 <code>fit</code>이다. 칸이 가장 긴 텍스트에 맞춘 같은 폭이고 왼쪽에 붙는다.</li>
+            <li><code>name</code>은 "무엇을 고르는 중인가"다. 화면의 머리글과 같은 말을 적는다.</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-width">맞춤과 채움 고르기</h3>
+        <div class="prose">
+          <p>기본은 맞춤이다. 짧은 텍스트의 칸이 멀리 떨어지지 않아 화면이 넓어도 고른 칸이 한눈에 들어온다. 설정 화면처럼 여러 줄의 그룹을 같은 폭으로 맞출 때는 채움이다. 아래는 데모 갤러리의 두 그룹이다.</p>
+        </div>
+        <div class="walk side">
+          <div class="code" data-lang="cpp" data-src="examples/demo/gallery_page.cpp:408-429" data-path="examples/demo/gallery_page.cpp" data-start="408"><script type="text/plain">
+        luil::choice_group_config choices {};
+        choices.owner = u8"gallery/density";
+        choices.name = u8"표시 밀도";
+        choices.style = luil::choice_style::toggle;
+        choices.items = { { u8"compact", u8"간결하게" }, { u8"comfortable", u8"여유롭게" }, { u8"wide", u8"넓게" } };
+        choices.selected = choice_;
+        choices.select = [](const std::u8string& value) { return luil::make_app_action(gallery_choice_intent { value }); };
+        page.begin_card(u8"선택 묶음", u8"여럿 가운데 하나를 고릅니다. 고른 칸만 판이 떠오릅니다.");
+        // 기본은 맞춤이다 — 칸이 가장 긴 글에 맞춘 같은 폭이라 화면이 넓어도 고른 칸이 멀어지지 않는다.
+        page.add(std::make_unique<luil::choice_group_element>(std::move(choices)), luil::choice_toggle_height);
+        page.gap(14.0f);
+        // 설정 화면처럼 줄을 맞출 때는 앱이 판 폭 채움을 고른다.
+        page.add(make_label({ kind_text, u8"gallery/language-title" }, u8"판 폭에 채움 — 언어", 11.0f, luil::label_color_role::dim), 18.0f);
+        luil::choice_group_config languages {};
+        languages.owner = u8"gallery/language";
+        languages.name = u8"언어";
+        languages.style = luil::choice_style::toggle;
+        languages.width = luil::choice_width::fill;
+        languages.items = { { u8"system", u8"시스템" }, { u8"ko", u8"한국어" }, { u8"en", u8"English" } };
+        languages.selected = language_;
+        languages.select = [](const std::u8string& value) { return luil::make_app_action(gallery_choice_intent { value, u8"language" }); };
+        page.add(std::make_unique<luil::choice_group_element>(std::move(languages)), luil::choice_toggle_height);
+</script></div>
+          <ol class="walk-steps-src">
+            <li data-lines="408-414" data-title="맞춤">기본 폭(<code>fit</code>)이다. 모든 칸이 가장 긴 텍스트에 맞춘 같은 폭이고 왼쪽에 붙는다.</li>
+            <li data-lines="415-417" data-title="담기">높이는 <code>choice_toggle_height</code>(26)다.</li>
+            <li data-lines="418-429" data-title="채움"><code>choice_width::fill</code>이면 받은 폭을 칸들이 같은 크기로 나눠 갖는다.</li>
+          </ol>
+        </div>
+
+        <h3 id="usage-row">가로 줄에 담기</h3>
+        <div class="prose">
+          <p>어디에 담느냐에 따라 그룹이 받는 폭이 다르다. 맞춤은 어디에 담아도 트랙 폭만 차지하고 왼쪽에 붙는다. 채움은 받은 폭 전부를 쓰므로 가로 stack에서는 담는 법을 가려야 한다.</p>
+        </div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>담는 곳</th><th>그룹이 받는 폭</th><th><code>fit</code></th><th><code>fill</code></th></tr></thead>
+            <tbody>
+              <tr><td>세로 stack, <code>add(group, choice_toggle_height)</code></td><td>stack의 폭 (교차 길이를 주면 그 값)</td><td>트랙 폭, 왼쪽에 붙는다</td><td>받은 폭 전부</td></tr>
+              <tr><td>가로 stack, 고정 길이</td><td>그 길이</td><td>길이와 트랙 폭 중 작은 쪽</td><td>그 길이 전부</td></tr>
+              <tr><td>가로 stack, <code>add_flexible(group)</code></td><td>남은 자리의 몫</td><td>트랙 폭, 왼쪽에 붙는다</td><td>몫 전부</td></tr>
+              <tr><td>가로 stack, <code>add_fit(group)</code></td><td>그룹이 답한 폭</td><td>트랙 폭. 데모의 영상 화면이 이렇게 담는다</td><td><strong>쓰지 않는다.</strong> 폭이 무한대가 된다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <p>설정 한 줄(왼쪽에 이름, 오른쪽에 배타 선택)은 이름을 고정 길이로, 그룹을 <code>add_flexible</code>로 담는다. 데모의 탭 설정 화면이 이 줄을 함수 하나로 짓는다. <code>select</code> 람다는 설정 이름(<code>setting</code>)을 값으로 캡처해 메시지에 싣는다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/tabs_page.cpp:71-86" data-path="examples/demo/tabs_page.cpp" data-start="71"><script type="text/plain">
+        // 설정 한 줄이다: 왼쪽에 이름, 오른쪽에 배타 선택이다.
+        [[nodiscard]] std::unique_ptr<luil::ui_element> setting_row(const std::u8string& setting, std::u8string title, std::vector<luil::choice_item> items, const std::u8string_view selected)
+        {
+            const luil::stack_config line { .direction = luil::stack_direction::row, .spacing = 12.0f };
+            auto row { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"tabs-setting/" + setting }, line) };
+            row->add(make_label({ kind_text, u8"tabs-setting-title/" + setting }, title, 12.0f, luil::label_color_role::dim), 110.0f);
+            luil::choice_group_config choices {};
+            choices.owner = u8"tabs-setting/" + setting;
+            choices.name = std::move(title);
+            choices.style = luil::choice_style::toggle;
+            choices.items = std::move(items);
+            choices.selected = std::u8string { selected };
+            choices.select = [setting](const std::u8string& value) { return luil::make_app_action(tab_setting_intent { setting, value }); };
+            row->add_flexible(std::make_unique<luil::choice_group_element>(std::move(choices)));
+            return row;
+        }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>줄 사이 간격으로 <code>choice_toggle_gap</code>(4)을 쓴다. 헤더가 "선택 그룹을 여러 줄 쌓을 때 줄 사이에 두는 간격"이라 적는 상수다 (<code>tabs_page.cpp:230</code>).</li>
+            <li><code>add_fit</code>이 맞춤 항목에 원하는 폭을 묻는 방식은 가로 stack에서 제한이 없다. 채움 그룹은 그 물음에 받은 폭을 그대로 답하므로 무한대가 된다. 코드로 읽은 결론이고 이 경우를 다룬 테스트는 없다 (<code>stack_element.cpp:77</code>, <code>choice_group_element.cpp:275</code>).</li>
+            <li>가운데나 오른쪽에 두는 정렬은 그룹이 하지 않는다. 담는 쪽 레이아웃이 한다.</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-prefix">같은 화면에 그룹 여럿 두기</h3>
+        <div class="prose">
+          <p>칸 id는 <code>{ choice, value }</code>이고 그룹의 <code>owner</code>가 들어가지 않는다. 두 그룹에 같은 값("system")이 있으면 id가 겹친다. 값에 접두를 붙이는 법은 <a class="xref" href="c-radio-group.html#usage">라디오 그룹의 사용 예</a>에 있고 규칙은 세그먼트도 같다.</p>
+        </div>
+
+        <h3 id="usage-radio">라디오 행으로 바꾸기</h3>
+        <div class="prose">
+          <p><code>style</code>을 <code>choice_style::radio</code>로 두면 같은 설정이 세로 행이 된다. 높이는 항목 수 × 24가 되고 <code>width</code>는 뜻이 없어진다. 라디오 행은 <code>preferred_size</code>가 없어서 <code>add_fit</code>으로 담을 수 없다 (<a class="xref" href="c-radio-group.html#usage">라디오 그룹의 사용 예</a>).</p>
+        </div>
+      </section>
+
+      <section class="sec" id="config" data-tab="설정">
+        <header class="sec-head">
+          <h2>세그먼트에서 달라지는 설정</h2>
+          <p class="lede">설정 구조체는 라디오 그룹과 같은 <code>choice_group_config</code>다. 아래는 세그먼트에서 값이 바뀌거나 뜻이 달라지는 것만 추렸다. 전체 필드는 <a class="xref" href="c-radio-group.html#config">라디오 그룹의 설정</a>에 있다.</p>
+        </header>
+
+        <h3 id="config-style"><code>choice_style::toggle</code>과 <code>choice_width</code></h3>
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/choice_group_element.h:11-29,62-70" data-path="include/luil/ui/choice_group_element.h" data-start="11"><script type="text/plain">
+    // 선택지를 그리는 방식이다.
+    enum class choice_style
+    {
+        // 세로 목록의 라디오 행이다.
+        radio,
+        // 가로로 늘어선 선택 묶음이다 (segmented control). 한 판(트랙) 위에서 고른 칸에만 밝은 판이 뜬다.
+        toggle,
+    };
+
+    // 선택 묶음(`choice_style::toggle`)이 받은 폭을 쓰는 방식이다.
+    enum class choice_width
+    {
+        // 칸을 가장 긴 글에 맞춘 같은 폭으로 놓고 왼쪽에 붙는다. 남는 폭은 비운다.
+        //  - 짧은 글의 칸이 멀리 떨어지지 않아 고른 칸이 한눈에 들어온다.
+        //  - 받은 폭이 모자라면 칸을 같은 비율로 줄인다.
+        fit,
+        // 받은 폭을 칸들이 같은 크기로 나눠 갖는다. 설정 화면에서 여러 줄의 묶음을 같은 폭으로 맞출 때 쓴다.
+        fill,
+    };
+⋯@62
+    // 라디오 행 하나의 높이, 선택 묶음 전체(트랙)의 높이다 (논리 픽셀).
+    inline constexpr float choice_radio_row_height { 24.0f };
+    inline constexpr float choice_toggle_height { 26.0f };
+    // 선택 묶음을 여러 줄 쌓을 때 줄 사이에 두는 간격이다 (논리 픽셀).
+    inline constexpr float choice_toggle_gap { 4.0f };
+    // 트랙의 안쪽 여백, 칸 사이 간격, 칸 안의 좌우 여백이다 (논리 픽셀).
+    inline constexpr float choice_track_padding { 2.0f };
+    inline constexpr float choice_segment_gap { 2.0f };
+    inline constexpr float choice_segment_padding { 14.0f };
+</script></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>필드</th><th>이 모양에서의 뜻</th></tr></thead>
+            <tbody>
+              <tr><td><code>style</code></td><td><code>toggle</code>을 준다. 켜는 설정은 이것 하나다. 화살표의 축이 가로가 된다</td></tr>
+              <tr><td><code>width</code></td><td><code>fit</code>(기본)은 가장 긴 텍스트에 맞춘 같은 폭의 칸을 왼쪽에 붙인다. 받은 폭이 모자라면 칸이 같은 비율로 준다. <code>fill</code>은 받은 폭을 칸들이 같은 크기로 나눠 갖는다</td></tr>
+              <tr><td><code>items</code></td><td>그리기 순서가 곧 칸의 순서이자 화살표 순서다. 텍스트는 짧게 쓴다</td></tr>
+              <tr><td><code>selected</code></td><td>앱 상태. <code>items</code>에 없는 값이면 어느 칸에도 판이 뜨지 않고 Tab 진입은 첫 칸이다</td></tr>
+              <tr><td><code>select</code> · <code>name</code> · <code>owner</code></td><td>라디오 그룹과 같다</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 id="config-layout">칸의 크기 (논리 픽셀)</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>부분</th><th>값</th><th>근거</th></tr></thead>
+            <tbody>
+              <tr><td>칸의 맞춤 폭</td><td><code>ceil(가장 넓은 텍스트) + 14 × 2</code>. 텍스트는 보통 굵기와 고른 칸 굵기(<code>selected_choice</code>) 가운데 넓은 쪽으로 잰다. 고른 칸이 바뀌어도 폭이 들썩이지 않는다</td><td><code>choice_group_element.cpp:170</code></td></tr>
+              <tr><td>트랙 폭</td><td>칸 폭 × n + 2 × (n − 1) + 2 × 2</td><td><code>choice_group_element.cpp:183</code></td></tr>
+              <tr><td><code>fit</code>의 자리</td><td><code>min(받은 폭, 트랙 폭)</code>. 왼쪽에 붙고, 모자라면 칸이 같은 비율로 준다</td><td><code>choice_group_element.cpp:236</code></td></tr>
+              <tr><td><code>fill</code>의 자리</td><td>받은 폭 전부</td><td><code>choice_group_element.cpp:235</code></td></tr>
+              <tr><td>칸 하나</td><td>트랙 안쪽을 같은 폭으로 나눈다. 높이는 26 − 2 × 2 = 22. 칸 사이 2의 틈은 아무것도 hit하지 않는다</td><td><code>choice_group_element.cpp:243</code></td></tr>
+              <tr><td>그룹의 높이</td><td>26 (<code>choice_toggle_height</code>). 바꿀 설정이 없다</td><td><code>choice_group_element.h:64</code>, <code>choice_group_element.cpp:211</code></td></tr>
+              <tr><td><code>preferred_size</code></td><td><code>fit</code>은 트랙 폭 × 26, <code>fill</code>은 <strong>받은 폭(<code>available_width</code>) 그대로</strong> × 26</td><td><code>choice_group_element.cpp:271</code></td></tr>
+              <tr><td>칸 안의 텍스트</td><td>양옆 14를 뺀 자리의 가운데에 둔다. 넘으면 뒤를 잘라 <code>…</code>를 붙인다</td><td><code>choice_group_element.cpp:152</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <p>헤더 주석은 <code>preferred_size</code>를 "<code>fit</code>의 트랙 폭과 <code>height_for</code> 높이"라고만 적는다. 코드는 <code>fill</code>일 때 받은 폭을 그대로 답한다 (<code>choice_group_element.cpp:275</code>). 문서와 코드가 달라 코드를 따랐다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/choice_group_element_tests.cpp:54-74" data-path="tests/choice_group_element_tests.cpp" data-start="54"><script type="text/plain">
+TEST_CASE("A filled toggle choice group splits the slot width evenly inside its track", "[ui][choice]")
+{
+    luil::choice_group_config config { make_config(luil::choice_style::toggle) };
+    config.width = luil::choice_width::fill;
+    REQUIRE(luil::choice_group_element::height_for(config) == luil::choice_toggle_height);
+
+    luil::choice_group_element group { std::move(config) };
+    group.arrange({ { 0.0f, 0.0f, 308.0f, 999.0f }, 1.0f });
+    // 트랙은 받은 폭 전부이고, 안쪽 여백 2와 칸 사이 2를 뺀 자리를 세 칸이 나눈다: (308 - 2*2 - 2*2) / 3 = 100.
+    REQUIRE(group.bounds().width == 308.0f);
+    REQUIRE(group.bounds().height == luil::choice_toggle_height);
+    const luil::rect_f first { group.children()[0]->bounds() };
+    const luil::rect_f second { group.children()[1]->bounds() };
+    const luil::rect_f third { group.children()[2]->bounds() };
+    REQUIRE(first.x == 2.0f);
+    REQUIRE(first.y == 2.0f);
+    REQUIRE(first.width == 100.0f);
+    REQUIRE(first.height == luil::choice_toggle_height - 4.0f);
+    REQUIRE(second.x == 104.0f);
+    REQUIRE(third.x == 206.0f);
+}
+</script></div>
+
+        <h3 id="config-draw">그리는 방법</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>부분</th><th>그리기</th><th>근거</th></tr></thead>
+            <tbody>
+              <tr><td>트랙</td><td><code>input_background</code>로 채운 둥근 사각형. 칸을 그리기 전에 그린다</td><td><code>choice_group_element.cpp:256</code></td></tr>
+              <tr><td>고른 칸의 판</td><td><code>thumb_background</code>. 가장자리에 1 논리 픽셀 <code>divider</code> 선을 몸 안쪽에 긋는다. 라이트의 흰 판이 밝은 트랙에서 번지지 않게 한다</td><td><code>choice_group_element.cpp:125</code></td></tr>
+              <tr><td>고른 칸의 텍스트</td><td><code>selection_foreground</code>, <code>selected_choice</code> 굵기</td><td><code>choice_group_element.cpp:142</code></td></tr>
+              <tr><td>고르지 않은 칸</td><td>호버·눌림 바탕만 <code>row_corner_radius</code>(4) 모서리로 칠하고 텍스트는 <code>secondary_foreground</code></td><td><code>choice_group_element.cpp:139</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <p>테스트가 "고른 칸의 판이 트랙보다 밝다"를 라이트 테마의 픽셀로 잠근다 (<code>choice_group_element_tests.cpp:128</code>). 판이 트랙보다 어두우면 눌려 들어가 꺼진 것으로 읽히기 때문이다. 다크 테마의 픽셀은 이 테스트가 보지 않는다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="events" data-tab="이벤트">
+        <header class="sec-head">
+          <h2>메시지는 라디오 그룹과 같고, 칸 사이 틈만 다르다</h2>
+          <p class="lede">칸을 누르면 <code>select(value)</code> 메시지 하나가 나간다. 화살표·Home·End·글자는 포커스만 옮긴다. 이벤트 표와 앱이 할 일은 <a class="xref" href="c-radio-group.html#events">라디오 그룹의 이벤트</a>와 같다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>이벤트</th><th>나가는 것</th><th>스레드</th></tr></thead>
+            <tbody>
+              <tr><td>칸을 누르고 같은 칸 위에서 뗀다</td><td><code>select(value)</code>가 돌려준 <code>input_action</code>. 이미 고른 칸이어도 나간다</td><td>input</td></tr>
+              <tr><td>칸 사이 2 논리 픽셀의 틈을 누른다</td><td>아무것도 나가지 않는다. 틈은 hit가 되지 않고, 그룹은 hit를 흡수하지 않아 뒤에 놓인 것이 받는다</td><td>—</td></tr>
+              <tr><td>포커스된 칸에서 Space·Enter</td><td>같은 <code>select(value)</code></td><td>input</td></tr>
+              <tr><td>보조 기술의 Select</td><td>이미 고른 칸이면 아무것도 나가지 않는다. 아니면 <code>select(value)</code></td><td>UI → input</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <p>틈이 hit되지 않는 것은 <code>choice_group_element_tests.cpp:106</code>의 테스트가 잠근다. 그 테스트는 폭 308의 채움 그룹에서 칸 경계 바로 안쪽은 그 칸이, 틈은 아무것도 hit하지 않음을 확인한다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="keyboard" data-tab="키보드·접근성">
+        <header class="sec-head">
+          <h2>축이 가로다 — ←/→가 포커스를 옮긴다</h2>
+          <p class="lede">Tab 자리, Space·Enter, 글자 찾기는 라디오 그룹과 같다. 달라지는 것은 화살표의 축이다. 전체 키 표와 근거 줄은 <a class="xref" href="c-radio-group.html#keyboard">라디오 그룹의 키 표</a>에 있다.</p>
+        </header>
+
+        <h3>달라지는 키</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>키</th><th>하는 일</th><th>근거</th></tr></thead>
+            <tbody>
+              <tr><td>← · →</td><td>이전·다음 칸으로 포커스를 옮긴다. 끝에서 돈다. 고르지 않는다</td><td><code>ui_interaction.cpp:4610</code>, <code>choice_group_element.cpp:198</code></td></tr>
+              <tr><td>↑ · ↓</td><td>그룹이 받지 않는다. 정책 <code>on_key</code>와 <code>key_handler</code>로 흐른다</td><td><code>ui_interaction.cpp:4588</code></td></tr>
+              <tr><td>Home · End</td><td>첫·끝 칸으로 포커스를 옮긴다. 라디오 그룹과 같다</td><td><code>ui_interaction.cpp:4598</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <p>축은 그룹을 지을 때 <code>style</code>이 정한다. 세그먼트는 <code>focus_axis::horizontal</code>이다 (<code>choice_group_element.cpp:198</code>).</p>
+        </div>
+
+        <h3>포커스</h3>
+        <div class="prose">
+          <ul>
+            <li>그룹은 Tab에서 자리 하나이고, 들어오면 고른 칸에 선다. 고른 칸이 없거나 포커스를 받을 수 없으면 첫 칸이다 (<code>choice_group_element.cpp:200</code>).</li>
+            <li>포커스 테는 칸 하나를 두른다. tree가 칸 밖에 폭 2 논리 픽셀로 얹는다 (<code>ui_tree.cpp:711</code>). 테는 키보드로 옮긴 포커스에만 선다.</li>
+            <li>글자는 칸의 라벨 접두로 칸을 찾아 포커스만 옮긴다. 규칙은 라디오 그룹과 같다. 진입 자리와 Tab 자리를 잠그는 테스트는 <a class="xref" href="c-radio-group.html#keyboard">라디오 그룹의 키보드·접근성</a>에 있다.</li>
+          </ul>
+        </div>
+
+        <h3>보조 기술이 읽는 것</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>element</th><th>역할</th><th>이름</th><th>상태·실행</th></tr></thead>
+            <tbody>
+              <tr><td>그룹 root</td><td><code>radio_group</code></td><td><code>name</code></td><td>—</td></tr>
+              <tr><td>칸</td><td><code>radio_button</code></td><td><code>label</code></td><td><code>selected</code> · Select</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <ul>
+            <li>모양이 갈릴 뿐 하는 일이 같아 두 모양이 같은 역할로 읽힌다. 탭이나 버튼으로 읽히지 않는다 (<code>choice_group_element.h:85</code>).</li>
+            <li>OS별로 읽히는 길은 <a class="xref" href="c-radio-group.html#platforms">라디오 그룹의 플랫폼</a>에 있다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="platforms" data-tab="플랫폼">
+        <header class="sec-head">
+          <h2>코드는 하나, 다른 것은 입력 장치와 폰트</h2>
+          <p class="lede">그리기와 판정에는 플랫폼 분기가 없다. 달라지는 것은 터치의 크기, 맞춤 폭을 재는 폰트, 접근성 다리다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>항목</th><th>내용</th></tr></thead>
+            <tbody>
+              <tr><td>터치의 호버</td><td>없다. 호버 바탕은 포인터가 올라 있을 때만 서므로 터치에서는 눌림 바탕만 보인다</td></tr>
+              <tr><td>터치 크기</td><td>칸 높이는 22 논리 픽셀(트랙 26에서 안쪽 여백 2씩을 뺀 값)이다. 판정 영역을 넓히는 장치가 없다</td></tr>
+              <tr><td>휴대폰의 폭</td><td>모바일 데모는 <code>fill</code>로 화면 폭에 채워 손가락이 닿는 칸을 넓힌다 (<code>examples/mobile_demo/groups_page.cpp:66</code>, <code>examples/mobile_demo/device_page.cpp:276</code>)</td></tr>
+              <tr><td>맞춤 폭을 재는 폰트</td><td>스타일의 본문 폰트로 보통·고른 칸 두 굵기를 재어 넓은 쪽을 쓴다. 플랫폼마다 폰트가 다르면 칸 폭도 다르다. 실습의 칸 폭은 브라우저 폰트로 잰 근사다 (<code>choice_group_element.cpp:170</code>)</td></tr>
+              <tr><td>접근 정보</td><td>Windows는 UIA, macOS는 AX, iOS는 UIAccessibility다. Android는 소비하는 코드가 없다. 라디오 행과 같다 (<a class="xref" href="c-radio-group.html#platforms">라디오 그룹의 플랫폼</a>)</td></tr>
+              <tr><td>테마</td><td>판과 트랙의 색은 팔레트 역할이다. 미리보기 이미지로는 라이트와 다크 모두 판이 트랙보다 밝게 그려진다. 고대비에서의 모양은 직접 켜 보지 않았다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <p>위 내용은 코드에서 읽은 것이다. 실제 기기에서 칸 폭과 터치 동작을 재 보지는 않았다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="troubleshooting" data-tab="문제 해결">
+        <header class="sec-head">
+          <h2>세그먼트가 조용히 틀릴 때</h2>
+          <p class="lede">오류 없이 폭이나 모양이 기대와 다르게 나오는 자리들이다. 문제 상황마다 원인, 해결, 확인 방법을 적었다.</p>
+        </header>
+
+        <h3>칸이 창 폭에 맞게 늘지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>기본 <code>width</code>는 <code>fit</code>이다. 칸을 가장 긴 텍스트에 맞춘 같은 폭으로 놓고 왼쪽에 붙이고 남는 폭은 비운다.</dd>
+          <dt>해결</dt><dd><code>width = choice_width::fill</code>을 준다. 받은 폭을 칸들이 같은 크기로 나눠 갖는다.</dd>
+          <dt>확인</dt><dd>그룹의 <code>bounds().width</code>가 받은 폭과 같다 (<code>choice_group_element_tests.cpp:54</code>).</dd>
+        </dl>
+
+        <h3>채움 그룹을 가로 줄에 담았더니 폭이 이상하다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>가로 stack의 <code>add_fit</code>은 맞춤 항목에 원하는 폭을 제한 없이 묻는다. 채움 그룹은 그 물음에 받은 폭을 그대로 답해 폭이 무한대가 된다. 코드로 읽은 결론이고 테스트는 없다.</dd>
+          <dt>해결</dt><dd>가로 줄에서는 고정 길이나 <code>add_flexible</code>로 담는다. 맞춤 그룹은 <code>add_fit</code>도 된다.</dd>
+          <dt>확인</dt><dd>줄에 담은 그룹의 <code>bounds().width</code>가 유한하고 그 줄의 다른 항목이 밀려나지 않는다.</dd>
+        </dl>
+
+        <h3>칸의 텍스트가 잘린다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>트랙이 받은 폭보다 넓으면 받은 폭으로 줄고 칸이 같이 준다. 텍스트는 칸 안 폭(양옆 14를 뺀 자리)보다 길면 뒤가 <code>…</code>로 잘린다.</dd>
+          <dt>해결</dt><dd>텍스트를 줄이거나 더 넓은 자리에 담는다. 칸이 많거나 이름이 길면 라디오 그룹이 낫다 (<a class="xref" href="c-radio-group.html">라디오 그룹</a>).</dd>
+          <dt>확인</dt><dd>받은 폭이 트랙 폭(<code>preferred_size().width</code>) 이상이다.</dd>
+        </dl>
+
+        <h3>고른 칸이 강조색으로 칠해지지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>설계다. 고른 칸은 밝은 판과 진한 텍스트로 말한다. 강조 채움은 "누르면 실행"하는 기본 버튼의 모양이다.</dd>
+          <dt>해결</dt><dd>그대로 쓴다. 강조색으로 켜짐을 보이는 줄이 필요하면 <a class="xref" href="c-toggle-button.html">토글 버튼</a>이나 <a class="xref" href="c-chip.html">칩</a>이다. 이들은 하나만 켜지는 규칙이 없다.</dd>
+          <dt>확인</dt><dd>고른 칸의 판이 트랙보다 밝다 (<code>choice_group_element_tests.cpp:128</code>).</dd>
+        </dl>
+
+        <h3>칸 사이를 눌렀는데 아무 일도 없다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>칸 사이 2 논리 픽셀의 틈은 hit가 되지 않는다. 그룹이 hit를 흡수하지 않아 그 자리를 누르면 뒤에 놓인 것이 받는다.</dd>
+          <dt>해결</dt><dd>그대로 쓴다. 칸을 더 크게 누르게 하려면 <code>fill</code>로 칸 폭을 넓힌다.</dd>
+          <dt>확인</dt><dd>틈의 좌표에서 <code>hit_test</code>가 비어 있다 (<code>choice_group_element_tests.cpp:106</code>).</dd>
+        </dl>
+
+        <h3>↑/↓가 먹지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>세그먼트의 축은 가로다. ↑/↓는 그룹의 키가 아니라 정책 <code>on_key</code>나 <code>key_handler</code>로 흐른다.</dd>
+          <dt>해결</dt><dd>←/→를 쓴다. 세로로 돌리고 싶으면 <code>choice_style::radio</code>다.</dd>
+          <dt>확인</dt><dd>가로 그룹에서 ↓가 정책으로 흐른다 (<code>ui_interaction_tests.cpp:2136</code>).</dd>
+        </dl>
+
+        <h3>칸을 흐리게 끄는 길이 없다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>설정에 <code>enabled</code> 칸이 없다. 그룹 root의 <code>set_enabled(false)</code>는 자식에 이어지지 않는다. 비활성 칸의 모양은 있지만 칸 element는 그룹이 안에서 짓는다.</dd>
+          <dt>해결</dt><dd>눌리지 않게만 하려면 <code>select</code>를 비운다. 칸마다 끄는 일은 지금 공개된 길이 없다. 그룹이 지은 칸에 <code>children()</code>로 접근하는 길은 확인하지 않았다.</dd>
+          <dt>확인</dt><dd>눌리지 않는 그룹의 칸 <code>interactive()</code>가 거짓이다 (<code>choice_group_element_tests.cpp:169</code>).</dd>
+        </dl>
+
+        <h3>탭처럼 쓰는데 스크린 리더가 탭으로 읽지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>세그먼트의 칸은 <code>radio_button</code>이고 그룹은 <code>radio_group</code>이다. <code>tab</code>·<code>tab_list</code> 역할이 아니다.</dd>
+          <dt>해결</dt><dd>화면을 바꾸는 가로 탭이면 <a class="xref" href="c-tab.html">탭</a>을 쓴다. 값을 고르는 것이면 지금 그대로가 맞다.</dd>
+          <dt>확인</dt><dd>그룹의 <code>accessibility().role</code>이 <code>radio_group</code>이다.</dd>
+        </dl>
+
+        <h3 id="faq">자주 묻는 질문</h3>
+        <div class="faq-list">
+          <details class="faq"><summary>세그먼트 컨트롤은 어떻게 만드나?</summary><div class="faq-a"><p class="faq-short"><code>choice_group_config</code>의 <code>style</code>을 <code>choice_style::toggle</code>로 주고 <code>choice_group_element</code>를 짓는다.</p><p>높이는 <code>height_for</code>가 26을 답한다. 폭은 <code>width</code>로 정한다 (<a class="xref" href="#usage">사용 예</a>).</p></div></details>
+          <details class="faq"><summary>칸이 창 폭에 맞게 늘지 않는다.</summary><div class="faq-a"><p class="faq-short">기본 <code>fit</code>은 가장 긴 텍스트에 맞춘다. 채우려면 <code>width = choice_width::fill</code>이다.</p><p><code>fill</code>은 받은 폭 전부를 같은 크기로 나눈다. 가로 줄에 담을 때는 <code>add_fit</code>이 아니라 고정 길이나 <code>add_flexible</code>로 담는다 (<a class="xref" href="#usage-row">가로 줄에 담기</a>).</p></div></details>
+          <details class="faq"><summary>칸 텍스트가 길면?</summary><div class="faq-a"><p class="faq-short">트랙이 받은 폭보다 넓으면 받은 폭으로 줄고 칸이 같이 준다. 텍스트는 칸 안에서 잘린다.</p><p>칸 안 폭은 양옆 14를 뺀 자리다. 텍스트를 줄이거나 라디오 그룹을 쓴다.</p></div></details>
+          <details class="faq"><summary>라디오 그룹과 무엇이 다른가?</summary><div class="faq-a"><p class="faq-short">같은 element의 모양이다. 가로 한 판 위의 칸이고 폭을 <code>width</code>로 정하며 화살표 축이 가로다.</p><p>상태를 앱이 드는 것, 메시지, 접근 역할은 같다 (<a class="xref" href="c-radio-group.html">라디오 그룹</a>).</p></div></details>
+          <details class="faq"><summary>탭 바와 무엇이 다른가?</summary><div class="faq-a"><p class="faq-short">세그먼트는 값을 고르고, 탭은 화면을 바꾼다.</p><p>탭은 닫기·순서 바꾸기·넘침 메뉴·배지를 지원하고 탭 내용은 앱이 놓는다. 세그먼트는 칸의 값과 텍스트뿐이다 (<a class="xref" href="c-tab.html">탭</a>).</p></div></details>
+          <details class="faq"><summary>고른 칸을 강조색으로 칠할 수 있나?</summary><div class="faq-a"><p class="faq-short">설정으로는 안 된다. 고른 칸의 판과 텍스트는 팔레트의 <code>thumb_background</code>와 <code>selection_foreground</code>를 쓴다.</p><p>강조 채움은 "누르면 실행"하는 기본 버튼의 모양이라 일부러 쓰지 않는다 (<code>choice_group_element.cpp:94</code>의 주석).</p></div></details>
+          <details class="faq"><summary>그룹이 가운데에 서게 하려면?</summary><div class="faq-a"><p class="faq-short">그룹은 정렬하지 않는다. 맞춤 그룹은 받은 자리의 왼쪽에 붙는다.</p><p>가운데나 오른쪽에 두는 일은 담는 쪽의 레이아웃이 한다.</p></div></details>
+          <details class="faq"><summary>높이를 바꿀 수 있나?</summary><div class="faq-a"><p class="faq-short">설정으로는 안 된다. 높이는 26 논리 픽셀(<code>choice_toggle_height</code>)이다.</p><p>칸 높이는 거기서 안쪽 여백 2씩을 뺀 22다.</p></div></details>
+          <details class="faq"><summary>칸에 아이콘이나 툴팁을 달 수 있나?</summary><div class="faq-a"><p class="faq-short">설정에는 없다. <code>choice_item</code>은 <code>value</code>와 <code>label</code>뿐이다.</p><p>칸은 그룹이 안에서 짓는 element라 앱이 따로 설정을 줄 자리가 없다.</p></div></details>
+        </div>
+      </section>
+
+      <section class="sec" id="related" data-tab="관련">
+        <header class="sec-head">
+          <h2>함께 보는 문서</h2>
+          <p class="lede">바탕이 되는 라디오 그룹, 비슷한 컴포넌트, 긴 조리법, 바탕이 되는 개념이다.</p>
+        </header>
+        <h3>관련 컴포넌트</h3>
+        <ul class="hub-list">
+          <li><a href="c-radio-group.html"><span class="hub-t">라디오 그룹</span><span class="hub-d">이 모드의 바탕이다. 설정·이벤트·키 표의 전체가 있다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-tab.html"><span class="hub-t">탭</span><span class="hub-d">화면을 바꾸는 가로 탭 바다. 닫기·순서 바꾸기·배지가 있다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-toggle-button.html"><span class="hub-t">토글 버튼</span><span class="hub-d">눌린 상태가 남는 텍스트 버튼이다. 여럿이 함께 켜질 수 있다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-chip.html"><span class="hub-t">칩</span><span class="hub-d">알약 모양으로 여럿을 함께 켜는 줄이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-dropdown.html"><span class="hub-t">드롭다운</span><span class="hub-d">선택지가 많을 때 닫힌 칸에 고른 값만 보인다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-stack.html"><span class="hub-t">스택</span><span class="hub-d">고정·유연·맞춤 길이로 그룹을 가로 줄에 담는 레이아웃이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+        <h3>조리법</h3>
+        <ul class="hub-list">
+          <li><a href="choices.html#build-segmented"><span class="hub-t">segmented — 맞춤과 채움</span><span class="hub-d">칸 폭 규칙과 레이아웃 치수의 전체 표다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="choices.html#build-prefix"><span class="hub-t">같은 화면의 그룹 여럿 — 값 충돌 피하기</span><span class="hub-d">값에 접두를 붙이고 메시지에서 떼는 법이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="choices.html#lab"><span class="hub-t">실습: 선택 그룹과 삼상 체크</span><span class="hub-d">가족 문서에서 선택 그룹과 삼상 체크 실습을 함께 본다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+        <h3>개념</h3>
+        <ul class="hub-list">
+          <li><a href="input.html#s7"><span class="hub-t">포커스의 규칙</span><span class="hub-d">Tab 자리, 포커스 그룹, 가둠이다. 화살표의 축이 정해지는 곳이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="ui-tree.html#s2"><span class="hub-t">element의 정체성은 id다</span><span class="hub-d">칸 id가 겹치면 생기는 일이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="messaging.html#s9"><span class="hub-t">input_action</span><span class="hub-d">팩토리가 만든 메시지가 logic thread로 가는 길이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+      </section>
+
+      <!-- auto:headers — tools/gen_pages.py가 manifest.json에서 채운다. 손으로 고치지 않는다. -->
+      <section class="sec" id="headers" data-toc="관련 헤더">
+        <header class="sec-head">
+          <h2>이 문서가 다루는 헤더</h2>
+          <p class="lede">이 문서의 내용이 기대는 공개 헤더다. 기호를 누르면 API 찾아보기에서 주석과 선언 원문을 본다.</p>
+        </header>
+        <div class="hdr-list">
+          <div class="hdr">
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/choice_group_element.h" target="_blank" rel="noopener">include/luil/ui/choice_group_element.h</a><span class="n">최상위 기호 12</span></div>
+            <div class="hdr-syms"><a href="api.html#choice-style" title="열거형"><span class="kb e">E</span>choice_style</a><a href="api.html#choice-width" title="열거형"><span class="kb e">E</span>choice_width</a><a href="api.html#choice-item" title="구조체"><span class="kb t">S</span>choice_item</a><a href="api.html#choice-message-factory" title="별칭"><span class="kb t">=</span>choice_message_factory</a><a href="api.html#choice-group-config" title="구조체"><span class="kb t">S</span>choice_group_config</a><a href="api.html#choice-radio-row-height" title="상수"><span class="kb ">k</span>choice_radio_row_height</a><a href="api.html#choice-toggle-height" title="상수"><span class="kb ">k</span>choice_toggle_height</a><a href="api.html#choice-toggle-gap" title="상수"><span class="kb ">k</span>choice_toggle_gap</a><a href="api.html#choice-track-padding" title="상수"><span class="kb ">k</span>choice_track_padding</a><a href="api.html#choice-segment-gap" title="상수"><span class="kb ">k</span>choice_segment_gap</a><a href="api.html#choice-segment-padding" title="상수"><span class="kb ">k</span>choice_segment_padding</a><a href="api.html#choice-group-element" title="클래스"><span class="kb t">C</span>choice_group_element</a></div>
+          </div>
+        </div>
+      </section>
+      <!-- /auto:headers -->
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+<script src="assets/textlab.js"></script>
+<script src="assets/choicemodel.js"></script>
+<script src="assets/choices-lab.js"></script>
+<script>
+  (function () {
+    var lab = document.getElementById("cg-lab");
+    LuilChoicesLab.setupGroup(lab);
+    // 이 문서의 모양인 segmented로 연다. 처음 상태로 돌려도 같다 (실습의 reset이 먼저 돌고 이 줄이 뒤따른다)
+    function toSegmented() {
+      var b = lab.querySelector('.seg button[data-v="toggle"]');
+      if (b) b.click();
+    }
+    toSegmented();
+    lab.addEventListener("lw-reset", toSegmented);
+  })();
+</script>
+</body>
+</html>

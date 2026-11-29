@@ -1,0 +1,841 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>다이얼로그 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — modal_host_element로 뒤 화면을 막고 포커스를 가두는 다이얼로그를 띄우는 법: 앱이 지은 내용 넣기, 캡션으로 옮기기, Enter·Esc가 가는 곳, 포커스 진입과 복귀, 보조 기술, 문제 해결.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+<style>
+  /* 결과 하나가 지나가는 길 — dialogs.html과 같은 모양 */
+  .loop { display: grid; gap: 0; counter-reset: loop; border: 1px solid var(--line); border-radius: var(--r-row); overflow: hidden; }
+  .loop > div { display: grid; grid-template-columns: 2.2em 8.4em minmax(0, 1fr); gap: 10px; align-items: baseline; padding: 9px 14px; border-top: 1px solid var(--line); font-size: var(--fs-sm); background: var(--panel); }
+  .loop > div:first-child { border-top: 0; }
+  .loop > div::before { counter-increment: loop; content: counter(loop, decimal-leading-zero); font-family: var(--font-code); font-size: var(--fs-xs); color: var(--accent-ink); }
+  .loop .who { font-size: var(--fs-xs); color: var(--fg-3); }
+  @media (max-width: 560px) { .loop > div { grid-template-columns: 2.2em minmax(0, 1fr); } .loop .who { grid-column: 2; } .loop > div > span:last-child { grid-column: 2; } }
+  /* 문제 해결의 원인·해결·확인 */
+  .fix { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; margin: 0 0 6px; font-size: var(--fs-sm); }
+  .fix dt { color: var(--fg-3); font-weight: 600; }
+  .fix dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+  @media (max-width: 480px) { .fix { grid-template-columns: minmax(0, 1fr); gap: 2px; } .fix dd { margin-bottom: 6px; } }
+</style>
+</head>
+<body data-page="c-dialog">
+<header class="topbar"></header>
+
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head c-head">
+      <div class="crumbs" data-auto></div>
+      <figure class="c-preview"><img data-preview="dialog" alt="luil이 그린 다이얼로그. 문서 목록 위를 회색 scrim이 덮고, 가운데에 둥근 모서리의 표면이 떠 있다. 위쪽 캡션에 '이름 바꾸기' 제목과 닫기 ×가 있고, 본문에 '새 이름을 적는다.'와 '보고서 최종.md'가 든 입력 칸, 오른쪽 아래에 '취소' 버튼과 강조색으로 채운 '바꾸기' 버튼이 있다." width="320" height="180"></figure>
+      <div class="c-title">
+        <h1>다이얼로그</h1>
+        <p class="summary">뒤 화면을 scrim으로 막고 Tab을 안에 가두는 모달 창이다. 앱이 지은 내용을 <code>modal_host_element</code>에 넣으면 host가 누름 막기·포커스 가둠·Esc 셋을 맡고, 열림·옮긴 자리·결과는 앱 상태로 남는다.</p>
+        <p class="c-types"><code>modal_host_element</code> <code>modal_host_config</code> <code>dialog_caption_element</code> <code>dialog_caption_config</code></p>
+      </div>
+    </header>
+
+    <div class="doc-body" data-tabs>
+
+      <section class="sec" id="overview" data-tab="개요">
+        <header class="sec-head">
+          <h2>내용은 앱이, 막기·가둠·Esc는 host가</h2>
+          <p class="lede">luil의 다이얼로그는 OS 창이 아니라 같은 tree 안에 겹쳐 그리는 element다. 앱은 열려 있는 frame에서만 host를 tree에 담는다.</p>
+        </header>
+        <div class="prose">
+          <p>입력 칸이 든 대화, 캡션을 드래그해 옮기는 대화, 되돌릴 수 없는 일을 Enter로 하는 대화처럼 버튼 몇 개로 끝나지 않는 창에 쓴다. 앱이 무엇을 담든 <code>modal_host_element</code>는 세 가지를 맡는다 (<code>modal_host_element.h</code> 100~112줄).</p>
+          <ol>
+            <li><strong>누름을 막는다.</strong> 자리 전체를 덮는 scrim을 언제나 만든다. 진하기가 0이어도 뒤로 새는 누름을 흡수한다.</li>
+            <li><strong>포커스를 가둔다.</strong> Tab은 이 안만 돌고, 이름 지은 자리(<code>focus_entry</code>)가 있으면 뜨는 순간 거기 포커스가 서며, 사라지면 <code>focus_return</code> 자리로 돌아간다.</li>
+            <li><strong>Esc를 받는다.</strong> 설정의 <code>dismiss</code> 액션을 낸다. 비어 있으면 Esc는 앱으로 흐른다.</li>
+          </ol>
+          <p>제목·본문·버튼만 있는 확인 창은 직접 짓지 않는다. <code>make_message_box</code>가 같은 host 위에 상자를 지어 준다 (<a class="xref" href="c-message-box.html">메시지 박스</a>).</p>
+        </div>
+
+        <h3>이 컴포넌트가 맞나</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>하고 싶은 것</th><th>쓰는 것</th><th>고르는 기준</th></tr></thead>
+            <tbody>
+              <tr><td>"지울까요?" 같은 확인, 버튼 2~3개, "다시 묻지 않기" 칸</td><td><code>make_message_box</code></td><td>버튼의 역할이 Enter·Esc·첫 포커스를 정하고 높이는 내용에서 나온다. 입력 칸·캡션·드래그는 없다 (<a class="xref" href="c-message-box.html">메시지 박스</a>)</td></tr>
+              <tr><td>입력 칸이 든 대화, 옮기는 대화, Enter로 되돌릴 수 없는 일을 하는 대화</td><td><code>modal_host_element</code> + 앱이 지은 내용</td><td>이 문서다. 무엇을 담을지 묻지 않는다</td></tr>
+              <tr><td>아래나 옆에서 올라오는 판, 드래그해 닫기, 반·전체 높이</td><td><code>sheet_host_element</code></td><td>modal이 아니면 뒤 화면을 그대로 쓴다 (<a class="xref" href="c-sheet.html">시트</a>)</td></tr>
+              <tr><td>파일 열기·저장·폴더 고르기</td><td><code>ui_frame::file_dialog</code></td><td>OS가 그리는 창이다. 결과는 메시지로 온다 (<a class="xref" href="c-file-dialog.html">파일 다이얼로그</a>)</td></tr>
+              <tr><td>주 창 밖으로 뜨는 메뉴·목록</td><td><code>ui_popup</code></td><td>별도 표면이다. 표면 크기가 바뀌면 닫힌다 (<a class="xref" href="c-popup.html">팝업</a>)</td></tr>
+              <tr><td>화면의 한 요소를 가리키며 설명</td><td><code>teaching_tip_element</code></td><td>가리키는 대상이 있다 (<a class="xref" href="c-teaching-tip.html">티칭 팁</a>)</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>상태는 누가 드나</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>값</th><th>드는 쪽</th><th>host에 싣는 자리</th></tr></thead>
+            <tbody>
+              <tr><td>다이얼로그가 열려 있는가</td><td>앱</td><td>host를 tree에 담는가. host는 열림을 기억하지 않는다</td></tr>
+              <tr><td>캡션을 드래그해 옮긴 자리</td><td>앱 (host는 화면 안으로 다듬지도 않는다)</td><td><code>offset_x</code> · <code>offset_y</code></td></tr>
+              <tr><td>내용의 값 (입력 칸의 텍스트, 고른 항목)</td><td>앱</td><td>내용 element의 설정</td></tr>
+              <tr><td>무엇이 닫는 계기인가</td><td>앱</td><td><code>outside</code> · <code>dismiss</code> · 내용 버튼의 액션</td></tr>
+              <tr><td>키보드 포커스, 포커스 테, 호버, 드래그</td><td>input thread의 <code>interaction_controller</code></td><td>— (<code>focus_entry</code> · <code>focus_return</code>은 자리의 이름만 준다)</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout key"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">닫기는 다음 frame에 짓지 않는 것이다</span>버튼·Esc·바깥 누름은 앱 메시지를 낼 뿐이다. 그 메시지를 받은 앱이 열림을 끄고 다음 frame에 host를 짓지 않아야 다이얼로그가 사라진다. 같은 메시지가 두 번 와도 결과가 같도록 "열기/닫기"는 뒤집기가 아니라 절대값으로 싣는다.</div></div>
+      </section>
+
+      <section class="sec" id="usage" data-tab="사용 예">
+        <header class="sec-head">
+          <h2>다이얼로그 만들기</h2>
+          <p class="lede">가장 짧은 완성 예는 앱 상태 → <code>handle</code> → 내용 → host 순서다. 그 뒤에 캡션으로 옮기기, Esc로 닫지 않기, 휴대폰의 뒤로 가기를 든다.</p>
+        </header>
+
+        <h3>보관함으로 옮기기: 가장 짧은 완성 예</h3>
+        <div class="prose"><p>데모와 예제에는 <code>modal_host_element</code>를 직접 쓰는 앱 코드가 없다 (테스트만 있다). 표면·내용에게 높이 묻기·여백 자르기·기본 버튼·포커스 진입과 복귀를 모두 쓰는 최소 예를 썼다.</p></div>
+        <div class="code" data-lang="cpp" data-label="보관함으로 옮기기 다이얼로그 (직접 작성)" data-compile="pre-modal"><script type="text/plain">
+constexpr luil::ui_element_kind kind_text { luil::application_element_kind(0) };
+constexpr luil::ui_element_kind kind_layout { luil::application_element_kind(1) };
+constexpr luil::ui_element_kind kind_archive_open { luil::application_element_kind(2) };
+constexpr luil::ui_element_kind kind_archive_cancel { luil::application_element_kind(3) };
+constexpr luil::ui_element_kind kind_archive_confirm { luil::application_element_kind(4) };
+
+// 대화를 열거나 닫는다. 값이 절대 값이라 같은 메시지가 두 번 와도 결과가 같다.
+struct archive_dialog_intent
+{
+    bool open { false };
+    bool confirmed { false };
+};
+
+// 열림은 앱 상태다. host는 이 값을 받아 그 frame에 설 뿐이다.
+struct app_state
+{
+    bool archive_open { false };
+    int archived { 0 };
+};
+
+// logic thread의 handle 갈래다. 버튼·Esc·바깥 누름이 모두 이 메시지 하나로 온다.
+bool handle(app_state& state, const luil::app_message& message)
+{
+    if (const auto* const intent { message.get<archive_dialog_intent>() }; intent != nullptr)
+    {
+        if (intent->confirmed)
+            ++state.archived;
+        state.archive_open = intent->open;
+        return true;
+    }
+    return false;
+}
+
+// dialog 본체다. 텍스트는 폭에서 줄을 바꾸고(add_fit), 버튼 행은 오른쪽에 붙인다.
+[[nodiscard]] std::unique_ptr<luil::ui_element> make_archive_dialog()
+{
+    luil::stack_config column_config {};
+    column_config.spacing = 12.0f;
+    column_config.padding = luil::edge_insets::all(20.0f);
+    auto column { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"archive-body" }, column_config) };
+
+    luil::label_config text {};
+    text.text = u8"보관함으로 옮긴 항목은 30일 뒤에 지워진다.";
+    text.font_size = 13.0f;
+    text.color = luil::label_color_role::primary;
+    text.wrap = true;
+    column->add_fit(std::make_unique<luil::label_element>(luil::ui_element_id { kind_text, u8"archive-text" }, text));
+
+    luil::stack_config row_config {};
+    row_config.direction = luil::stack_direction::row;
+    row_config.spacing = 8.0f;
+    auto row { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"archive-buttons" }, row_config) };
+    row->add_flexible_gap();
+    auto cancel { std::make_unique<luil::text_button_element>(luil::ui_element_id { kind_archive_cancel }, luil::text_button_config { .text = u8"취소" }) };
+    cancel->set_cursor(luil::ui_cursor::hand);
+    cancel->set_action(luil::ui_trigger::left_click, luil::make_message_action(archive_dialog_intent { false, false }));
+    row->add(std::move(cancel), 88.0f);
+    // Enter의 대상(기본 버튼)이다. 가둠 안의 기본 버튼만 Enter를 받는다.
+    auto confirm { std::make_unique<luil::text_button_element>(luil::ui_element_id { kind_archive_confirm },
+        luil::text_button_config { .text = u8"옮기기", .visual = luil::text_button_visual::accent, .default_button = true }) };
+    confirm->set_cursor(luil::ui_cursor::hand);
+    confirm->set_action(luil::ui_trigger::left_click, luil::make_message_action(archive_dialog_intent { false, true }));
+    row->add(std::move(confirm), 88.0f);
+    column->add(std::move(row), luil::text_button_height);
+    return column;
+}
+
+// 열려 있을 때만 tree에 담는다. 닫기는 다음 frame에 짓지 않는 것이다.
+void add_archive_overlay(const app_state& state, luil::root_element& root, const float width, const float height, const float scale)
+{
+    if (state.archive_open == false)
+        return;
+    luil::modal_host_config config {};
+    config.owner = u8"archive";
+    config.name = u8"보관함으로 옮길까요";
+    config.outside = luil::make_message_action(archive_dialog_intent { false, false });
+    config.dismiss = luil::make_message_action(archive_dialog_intent { false, false });
+    config.focus_entry = luil::ui_element_id { kind_archive_confirm };
+    config.focus_return = luil::ui_element_id { kind_archive_open };
+    luil::panel_config surface {};
+    surface.background = [](const luil::ui_color_palette& palette) { return palette.surface_background; };
+    surface.corner_radius = 8.0f;
+    surface.border = [](const luil::ui_color_palette& palette) { return palette.divider; };
+    config.surface = surface;
+    config.content_width = 360.0f;
+    config.fit_height = true;
+    config.edge_margin = 16.0f;
+    auto host { std::make_unique<luil::modal_host_element>(std::move(config)) };
+    host->set_content(make_archive_dialog());
+    host->arrange({ { 0.0f, 0.0f, width, height }, scale });
+    root.add(std::move(host));
+}
+</script></div>
+        <script type="text/plain" id="pre-modal" data-prelude>
+#include "luil/ui/dialog_elements.h"
+#include "luil/ui/label_element.h"
+#include "luil/ui/modal_host_element.h"
+#include "luil/ui/panel_element.h"
+#include "luil/ui/root_element.h"
+#include "luil/ui/stack_element.h"
+#include <memory>
+#include <utility>
+namespace sample {
+/*SAMPLE*/
+}
+</script>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>설정</th><th>host가 하는 일</th></tr></thead>
+            <tbody>
+              <tr><td><code>surface</code></td><td>내용을 <code>panel_element</code>로 감싼다. 위 값은 <code>make_message_box</code>의 표면과 같다 (바탕 <code>surface_background</code>, 모서리 8, <code>divider</code> 테)</td></tr>
+              <tr><td><code>fit_height</code></td><td>레이아웃 때 <strong>안쪽 내용</strong>에게 높이를 묻는다. 세로 stack은 맞춤 항목(<code>add_fit</code>)의 높이와 고정 길이를 더해 답한다. 답이 없으면 <code>content_height</code>다</td></tr>
+              <tr><td><code>edge_margin</code></td><td>폭과 높이를 자리 − 2 × 16으로 자른다. 높이를 자르면 내용이 그 높이를 받는다</td></tr>
+              <tr><td><code>focus_entry</code> · <code>focus_return</code></td><td>뜨는 순간 확인 버튼에 포커스(테 없이), 사라지면 여는 버튼으로 복귀(테와 함께)</td></tr>
+              <tr><td><code>outside</code> · <code>dismiss</code></td><td>바깥 누름과 Esc가 낼 액션. 비우면 바깥 누름은 흡수만, Esc는 앱으로</td></tr>
+              <tr><td><code>default_button</code> (내용의 버튼)</td><td>가둠 안의 기본 버튼만 Enter를 받는다. 강조색 채움이 그 표시다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose"><p>앱은 <code>make_frame</code>에서 화면 내용을 다 담은 뒤 <code class="free">add_archive_overlay</code>를 부른다. 그리기 순서로 마지막이어야 scrim이 화면 전체를 덮고, tree가 이 host를 가둠으로 고른다. 테스트가 잠근 모양은 이렇다. 뒤 화면의 누름은 scrim이 받고, 다이얼로그의 빈 자리는 내용이 받고, Tab 순서에는 다이얼로그 안의 자리만 있다.</p></div>
+        <div class="code" data-lang="cpp" data-src="tests/modal_host_element_tests.cpp:129-162" data-path="tests/modal_host_element_tests.cpp" data-start="129"><script type="text/plain">
+TEST_CASE("A modal host blocks the pointer and traps the focus", "[ui][modal]")
+{
+    luil::modal_host_config config {};
+    config.content_width = 100.0f;
+    config.content_height = 40.0f;
+    config.outside = make_close(u8"outside");
+
+    auto shell { std::make_unique<test_shell>(luil::ui_element_id { luil::ui_element_kind::root }) };
+    auto behind { std::make_unique<luil::panel_element>(luil::ui_element_id { kind_dialog, u8"behind" }, luil::panel_config {}) };
+    behind->set_action(luil::ui_trigger::left_click, make_close(u8"behind"));
+    shell->add(std::move(behind));
+
+    auto host { std::make_unique<luil::modal_host_element>(config) };
+    host->set_content(make_content());
+    shell->add(std::move(host));
+
+    const luil::ui_tree tree { luil::make_arranged_tree(std::move(shell), { 0.0f, 0.0f, 400.0f, 200.0f }, 1.0f) };
+
+    // 뒤의 element는 scrim이 흡수해 눌리지 않는다.
+    const luil::ui_element* const behind_hit { tree.hit_test(10.0f, 10.0f) };
+    REQUIRE(behind_hit != nullptr);
+    REQUIRE(behind_hit->id().kind == luil::ui_element_kind::modal_scrim);
+
+    // dialog의 빈 자리를 눌러도 뒤의 scrim으로 새지 않는다.
+    // 앱이 흡수 액션을 손으로 달지 않아도 host가 세운다.
+    const luil::ui_element* const body_hit { tree.hit_test(155.0f, 85.0f) };
+    REQUIRE(body_hit != nullptr);
+    REQUIRE(body_hit->id() == luil::ui_element_id { kind_dialog, u8"body" });
+
+    // Tab은 dialog 안만 돈다. scrim은 눌리지만 자리가 아니다.
+    REQUIRE(tree.focus_trap() != nullptr);
+    REQUIRE(tree.focus_trap()->id().kind == luil::ui_element_kind::modal_host);
+    REQUIRE(tree.focus_order() == std::vector<luil::ui_element_id> { luil::ui_element_id { kind_dialog, u8"confirm" } });
+}
+</script></div>
+
+        <h3 id="usage-caption">캡션을 드래그해 옮기는 다이얼로그 만들기</h3>
+        <div class="prose"><p><code>dialog_caption_element</code>는 제목과 닫기 버튼을 담은 캡션 바다. 잡아 드래그하면 이동량(논리 픽셀)을 앱 메시지로 낸다. 옮긴 자리는 앱 상태 <code>offset_x</code>·<code>offset_y</code>에 쌓고 다음 frame에 다시 싣는다.</p></div>
+        <div class="code" data-lang="cpp" data-label="캡션으로 옮기는 이름 바꾸기 다이얼로그 (직접 작성)" data-compile="pre-caption"><script type="text/plain">
+constexpr luil::ui_element_kind kind_text { luil::application_element_kind(0) };
+constexpr luil::ui_element_kind kind_layout { luil::application_element_kind(1) };
+constexpr luil::ui_element_kind kind_rename_open { luil::application_element_kind(2) };
+
+// 캡션을 드래그한 양이다 (논리 픽셀).
+struct rename_move_intent
+{
+    float dx { 0.0f };
+    float dy { 0.0f };
+};
+struct rename_close_intent
+{
+};
+
+constexpr float rename_width { 360.0f };
+constexpr float rename_height { 140.0f };
+
+// 옮긴 자리도 앱 상태다. host는 받은 값으로 자리를 잡을 뿐 기억하지 않는다.
+struct rename_state
+{
+    bool open { false };
+    float offset_x { 0.0f };
+    float offset_y { 0.0f };
+};
+
+// room은 앱이 마지막 frame에 준 자리의 크기다 (논리 픽셀).
+bool handle(rename_state& state, const luil::app_message& message, const luil::size_f room)
+{
+    if (const auto* const move { message.get<rename_move_intent>() }; move != nullptr)
+    {
+        // host는 화면 밖으로 나간 자리를 다듬지 않는다. 다듬지 않으면 다음 드래그가 화면 밖에서 시작한다.
+        const float reach_x { std::max(0.0f, (room.width - rename_width) / 2.0f) };
+        const float reach_y { std::max(0.0f, (room.height - rename_height) / 2.0f) };
+        state.offset_x = std::clamp(state.offset_x + move->dx, -reach_x, reach_x);
+        state.offset_y = std::clamp(state.offset_y + move->dy, -reach_y, reach_y);
+        return true;
+    }
+    if (message.get<rename_close_intent>() != nullptr)
+    {
+        state = rename_state {};
+        return true;
+    }
+    return false;
+}
+
+[[nodiscard]] std::unique_ptr<luil::ui_element> make_rename_dialog()
+{
+    auto column { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"rename-column" }, luil::stack_config {}) };
+
+    luil::dialog_caption_config caption {};
+    caption.owner = u8"rename";
+    caption.title = u8"이름 바꾸기";
+    caption.close = luil::make_message_action(rename_close_intent {});
+    // 닫기 버튼의 툴팁이자 보조 기술이 읽는 이름이다.
+    caption.close_tooltip = u8"닫기";
+    caption.move = [](const float dx, const float dy) { return luil::make_app_action(rename_move_intent { dx, dy }); };
+    // 높이는 설정이 정한다. 본문을 먼저 레이아웃해야 하면 이 값을 쓴다.
+    const float caption_height { luil::dialog_caption_element::height_for(caption) };
+    column->add(std::make_unique<luil::dialog_caption_element>(std::move(caption)), caption_height);
+
+    luil::stack_config body_config {};
+    body_config.padding = luil::edge_insets::all(20.0f);
+    auto body { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"rename-body" }, body_config) };
+    luil::label_config text {};
+    text.text = u8"새 이름을 적는다.";
+    text.color = luil::label_color_role::primary;
+    body->add_fit(std::make_unique<luil::label_element>(luil::ui_element_id { kind_text, u8"rename-text" }, text));
+    column->add_flexible(std::move(body));
+    return column;
+}
+
+void add_rename_overlay(const rename_state& state, luil::root_element& root, const float width, const float height, const float scale)
+{
+    if (state.open == false)
+        return;
+    luil::modal_host_config config {};
+    config.owner = u8"rename";
+    // 화면 읽기가 뜨는 순간 말하는 이름이다. 캡션의 제목과 같은 말을 적는다.
+    config.name = u8"이름 바꾸기";
+    config.dismiss = luil::make_message_action(rename_close_intent {});
+    config.focus_return = luil::ui_element_id { kind_rename_open };
+    luil::panel_config surface {};
+    surface.background = [](const luil::ui_color_palette& palette) { return palette.surface_background; };
+    surface.corner_radius = 8.0f;
+    surface.border = [](const luil::ui_color_palette& palette) { return palette.divider; };
+    config.surface = surface;
+    config.content_width = rename_width;
+    config.content_height = rename_height;
+    // 앱 상태를 그대로 싣는다.
+    config.offset_x = state.offset_x;
+    config.offset_y = state.offset_y;
+    auto host { std::make_unique<luil::modal_host_element>(std::move(config)) };
+    host->set_content(make_rename_dialog());
+    host->arrange({ { 0.0f, 0.0f, width, height }, scale });
+    root.add(std::move(host));
+}
+</script></div>
+        <script type="text/plain" id="pre-caption" data-prelude>
+#include "luil/ui/dialog_elements.h"
+#include "luil/ui/label_element.h"
+#include "luil/ui/modal_host_element.h"
+#include "luil/ui/panel_element.h"
+#include "luil/ui/root_element.h"
+#include "luil/ui/stack_element.h"
+#include <algorithm>
+#include <memory>
+#include <utility>
+namespace sample {
+/*SAMPLE*/
+}
+</script>
+        <div class="prose">
+          <ul>
+            <li>캡션의 높이는 <code>height</code>(기본 34)가 정하고 slot 높이는 무시한다. 드래그 이동량은 논리 픽셀이라 배율 2에서 물리 20·30을 드래그하면 10·15가 온다 (<code>tests/dialog_elements_tests.cpp</code> 61~88줄).</li>
+            <li><code>close</code>가 비면 닫기 버튼을 만들지 않고, <code>move</code>가 비면 드래그해도 움직이지 않으며 잡는 커서도 없다. 닫기 버튼 위에서 누르면 이동이 시작되지 않는다.</li>
+            <li>캡션은 창의 캡션(<code>caption_element</code>)과 달리 창 명령을 실행하지 않는다. 무엇을 닫고 어디로 옮길지는 앱이 정한다.</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-no-dismiss">Esc나 바깥 누름으로 닫지 않는 다이얼로그 만들기</h3>
+        <div class="prose">
+          <p>저장하는 중처럼 사용자가 실수로 닫으면 안 되는 다이얼로그는 <code>dismiss</code>와 <code>outside</code>를 비운다. 따로 켜고 끄는 플래그는 없다. 빈 액션이 곧 "이 계기로는 닫지 않는다"다 (<code>modal_host_element.h</code> 42~48줄).</p>
+          <ul>
+            <li>바깥 누름은 scrim이 여전히 흡수한다. 뒤 화면이 눌리지 않는다.</li>
+            <li>Esc는 앱의 <code>interaction_policy::on_key</code>로 흐른다. 앱이 그 키를 다른 일에 쓰지 않는지 본다.</li>
+            <li>닫는 길은 내용 안의 버튼 하나만 남는다. 그 버튼에 <code>focus_entry</code>를 두면 키보드 사용자가 바로 닿는다.</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-mobile">휴대폰의 뒤로 가기와 안전 영역</h3>
+        <div class="prose">
+          <ul>
+            <li>뒤로 가기는 host가 받지 않는다. 플랫폼의 계기라 frame의 <code>ui_frame::back</code>이 받는다. 다이얼로그가 열려 있는 동안 <code>frame-&gt;back</code>에 Esc와 같은 닫기 메시지를 싣고, 닫혀 있으면 비운다. Android는 비어 있으면 Activity를 끝낸다.</li>
+            <li>레이아웃 문맥에 <code>surface</code>(그릴 수 있는 표면 전체, <code>luil::window_surface(metrics)</code>)를 주면 scrim이 상태 표시줄·제스처 바 자리까지 칠해진다. 누르기는 자리 안의 scrim만 받는다 (<code>modal_host_element.cpp</code> 121~132줄).</li>
+            <li>버튼을 손가락 크기로 키우는 일은 내용의 몫이다. 확인 창이면 <code>message_box_config::control_size</code>가 그 일을 한다.</li>
+          </ul>
+          <p>메시지 박스로 쓴 휴대폰 예의 전체 코드는 <a class="xref" href="dialogs.html#build-box-mobile">휴대폰의 확인 다이얼로그</a>에 있다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="config" data-tab="설정">
+        <header class="sec-head">
+          <h2>설정 레퍼런스</h2>
+          <p class="lede">선언 원문이다. 주석이 곧 설명이다. 표는 필드마다 기본값과 비었을 때 일어나는 일을 추렸다.</p>
+        </header>
+
+        <h3 id="config-host"><code>modal_host_config</code></h3>
+        <div class="code tall" data-lang="cpp" data-src="include/luil/ui/modal_host_element.h:12-98" data-path="include/luil/ui/modal_host_element.h" data-start="12"><script type="text/plain">
+    // 화면을 덮는 modal dialog host의 설정이다.
+    // 내용(dialog 본체)은 앱이 만들어 `set_content`로 넣는다.
+    //
+    // 앱 정책은 밖으로.
+    //  - 무엇을 닫을지는 앱이 액션으로 정하고 host는 메시지만 나른다.
+    //  - 열림 상태와 밀어낸 양도 앱 상태다. host는 그 값을 받아 자리를 잡는다.
+    struct modal_host_config
+    {
+        // 같은 화면에 modal이 여럿일 때 구분하는 키다.
+        // 하나뿐이면 비워 둔다.
+        std::u8string owner {};
+        // dialog의 이름이다 (「이 파일을 지울까요」·「저장하지 않고 닫을까요」).
+        //
+        // **화면 읽기는 dialog가 뜨는 순간 이 이름을 말한다.** 안에 담은 캡션
+        // 글과 같은 말을 적는다 — 그 글은 dialog 안의 한 줄일 뿐이라, 이름이
+        // 비면 "대화상자"라고만 들린다. 비우면 이름 없는 dialog로 선다.
+        std::u8string name {};
+        // 뒤를 덮는 scrim의 진하기다 (0~1).
+        // 0이면 보이지 않지만 **여전히 막는다** — 포인터를 막는 것이 modal의 몫이라
+        // scrim 자체는 언제나 있다.
+        float scrim_opacity { 0.45f };
+        // 팔레트에서 scrim의 색을 직접 고른다.
+        // 비어 있으면 `content_shadow`에 위의 진하기를 얹은 색이다 — 지금까지의 scrim이
+        // 그 특수 경우다.
+        //  - **선택자를 주면 `scrim_opacity`는 쓰이지 않는다.** 알파까지 고른 색이 돌아오는데
+        //    그 위에 다시 진하기를 곱하면 앱이 적은 값과 화면의 값이 갈린다. 진하기가 필요하면
+        //    선택자 안에서 `with_alpha`로 말한다 — 그 자리에 팔레트가 통째로 와 있다.
+        //  - 구체 색이 아니라 선택자인 이유는 다른 곳과 같다. 색을 받으면 테마가 바뀌어도
+        //    따라오지 못한다 (concepts/theming.md의 "선택자" 절).
+        std::function<ui_color(const ui_color_palette&)> scrim_background {};
+        // 바깥(scrim)을 눌렀을 때의 액션이다.
+        // 비어 있으면 누름을 흡수만 하고 아무 일도 하지 않는다.
+        ui_action outside {};
+        // 가둠이 떠 있는 동안의 Esc다.
+        // 비어 있으면 Esc가 그대로 앱으로 흐른다 — "이 dialog는 Esc로 닫지 않는다"
+        // 가 따로 플래그 없이 그렇게 표현된다 (modal-dialog-design.md).
+        ui_action dismiss {};
+        // 이 host가 뜨는 순간 초점이 설 자리다.
+        // **비어 있으면 자동 초점이 없다** — Tab을 한 번 쳐야 초점이 선다.
+        //  - 그 자리가 지금 초점을 받을 수 없으면 dialog 안 첫 자리로 물러선다.
+        //  - 사용자가 먼저 다른 자리를 잡았으면 그 자리가 이긴다. 술어의 전제가
+        //    "초점이 없다"라서 규칙을 따로 쓰지 않는다 (focus-entry-design.md).
+        ui_element_id focus_entry {};
+        // 이 host가 사라진 뒤 초점이 돌아갈 **바깥** 자리다 (통상 dialog를 연 그 자리).
+        // 비어 있으면 되돌리지 않는다 — 초점은 그대로 사라진다.
+        //  - `focus_entry`와 나란히 선다. 자동 초점은 되돌리기와 함께 와야 뜻이
+        //    생기고(modal-dialog-design.md), 두 줄이 붙어 있는 것이 그 요구를
+        //    어휘로 말한다.
+        //  - **바깥에 또 다른 가둠이 서 있으면 이 값은 쓰이지 않는다.** 되돌리기는
+        //    "가둠이 하나도 없다"를 전제로 발화한다 — 중첩에서 이 host가 닫히면
+        //    그때 초점을 받는 것은 **바깥 host의 `focus_entry`**이고, 여기 적은
+        //    이름은 그냥 버려진다 (focus-entry-design.md).
+        ui_element_id focus_return {};
+        // 내용 아래에 깔 표면이다 (바탕색과 둥근 모서리).
+        // **비어 있으면 표면을 아예 만들지 않는다** — 내용이 host의 가운데 자리를 그대로
+        // 받고, 지금까지의 host가 그 특수 경우다.
+        //
+        // 편의다. 없어도 앱이 `panel_element`로 감싸면 같은 화면이 나온다. 그런데 dialog를
+        // 세우는 앱이 예외 없이 같은 다섯 줄(surface_background 선택자 + corner_radius 8을
+        // 담은 panel로 내용을 감싸기)을 적고 있었고(examples/demo/basics_page.cpp의 dialog),
+        // 되풀이되는 다섯 줄은 언젠가 한 앱에서만 모서리가 달라진다. 그 다섯 줄을 host의
+        // 설정 한 줄로 옮긴다.
+        //  - 크기를 대신 재 주지는 않는다. 표면은 여전히 `content_width`·`content_height`가
+        //    정한 자리를 받는다. 내용에게 높이를 물으려면 아래 `fit_height`를 켠다 — 꺼진 host는
+        //    내용을 묻지 않으므로 host가 추측해 앱의 배치와 갈릴 일이 없다.
+        std::optional<panel_config> surface {};
+        // 내용의 크기다 (논리 픽셀).
+        float content_width { 360.0f };
+        float content_height { 200.0f };
+        // 가운데에서 밀어낼 양이다 (논리 픽셀).
+        // 캡션을 잡아 끄는 앱 상태를 그대로 받는다 — host가 기억하면 tree가 다시
+        // 지어질 때 사라진다.
+        //  - 화면 밖으로 나가지 않게 다듬는 것도 앱의 몫이다. host가 몰래 다듬으면
+        //    앱 상태는 화면 밖에 남고 다음 끌기가 거기서 시작한다.
+        float offset_x { 0.0f };
+        float offset_y { 0.0f };
+        // 참이면 배치할 때 내용에게 높이를 묻는다 (`ui_element::preferred_size`, 배치 문맥의 측정기·치수·배율).
+        // 폭은 아래 `edge_margin`으로 자른 `content_width`다.
+        //  - 측정 문맥이 곧 배치 문맥이라 만들 때 잰 높이와 배치가 갈릴 수 없다. 앱은 창 크기도 측정기도 넘기지 않는다.
+        //  - 표면이 있으면 표면이 아니라 **안쪽 내용**에게 묻는다. panel은 크기를 답하지 않는다.
+        //  - 내용이 답하지 않으면(nullopt) `content_height`다. 거짓(기본)이면 내용을 묻지 않고 `content_height`를 그대로 쓴다.
+        bool fit_height { false };
+        // 0보다 크면 내용의 폭과 높이를 host 자리에서 이 여백(논리 픽셀)의 두 배를 뺀 값으로 자른다. 0(기본)이면 자르지 않는다.
+        //  - 좁은 화면이나 키 큰 글자에서 대화가 자리 밖으로 나가지 않는다. 높이를 자르면 내용이 그 높이를 받는다.
+        //  - 앱 상태인 `offset_x`·`offset_y`는 자르지 않는다 (위 설명과 같다).
+        float edge_margin { 0.0f };
+    };
+</script></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>필드</th><th>기본값</th><th>뜻·주의</th></tr></thead>
+            <tbody>
+              <tr><td><code>owner</code></td><td>빈 텍스트</td><td>같은 화면에 host가 여럿일 때 가르는 키다. host id는 <code>{ modal_host, owner }</code>, scrim id는 <code>{ modal_scrim, owner }</code>다</td></tr>
+              <tr><td><code>name</code></td><td>빈 텍스트</td><td>보조 기술의 dialog 이름이다. 비면 이름 없는 dialog로 서고 화면 읽기에는 "대화상자"로만 들린다. 캡션 제목과 같은 말을 적는다</td></tr>
+              <tr><td><code>scrim_opacity</code></td><td>0.45</td><td>팔레트의 <code>content_shadow</code>에 곱하는 진하기다. 0이어도 포인터를 막는다</td></tr>
+              <tr><td><code>scrim_background</code></td><td>없음</td><td>scrim 색 선택자다. 주면 <code>scrim_opacity</code>는 쓰이지 않는다. 진하기는 선택자 안에서 <code>with_alpha</code>로 정한다</td></tr>
+              <tr><td><code>outside</code></td><td>없음</td><td>바깥(scrim) 누름의 액션이다. 비면 흡수만 한다</td></tr>
+              <tr><td><code>dismiss</code></td><td>없음</td><td>Esc의 액션이다. 비면 Esc가 앱의 키 정책으로 흐른다</td></tr>
+              <tr><td><code>focus_entry</code></td><td>빈 id</td><td>뜨는 순간 포커스가 설 자리다. 비면 자동 포커스가 없고 첫 Tab이 세운다. 그 자리가 포커스를 받을 수 없으면 가둠 안 첫 자리로 물러선다</td></tr>
+              <tr><td><code>focus_return</code></td><td>빈 id</td><td>host가 사라진 뒤 포커스가 돌아갈 바깥 자리다. 비면 되돌리지 않는다. 바깥에 다른 가둠이 서 있으면 버려진다</td></tr>
+              <tr><td><code>surface</code></td><td>없음</td><td>내용을 감쌀 표면(<code>panel_config</code>)이다. 비면 표면을 만들지 않고 내용이 가운데 자리를 그대로 받는다</td></tr>
+              <tr><td><code>content_width</code> · <code>content_height</code></td><td>360 · 200 (논리 픽셀)</td><td>내용의 크기다. <code>fit_height</code>를 켜면 높이는 내용이 답한다</td></tr>
+              <tr><td><code>offset_x</code> · <code>offset_y</code></td><td>0 · 0 (논리 픽셀)</td><td>가운데에서 밀어낼 양이다. 앱 상태를 싣는다. host는 다듬지 않고 <code>edge_margin</code>도 이 값은 자르지 않는다</td></tr>
+              <tr><td><code>fit_height</code></td><td>거짓</td><td>참이면 레이아웃 때 안쪽 내용의 <code>preferred_size</code>로 높이를 묻는다. 표면이 있어도 표면이 아니라 내용에게 묻는다. 거짓이면 <code>content_height</code>다</td></tr>
+              <tr><td><code>edge_margin</code></td><td>0</td><td>0보다 크면 내용의 폭과 높이를 자리 − 2 × 이 값으로 자른다. 폭을 먼저 자르고 그 폭에서 높이를 묻는다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/modal_host_element.h:113-127" data-path="include/luil/ui/modal_host_element.h" data-start="113"><script type="text/plain">
+    class modal_host_element final : public ui_element
+    {
+    public:
+        explicit modal_host_element(modal_host_config config);
+
+        // dialog 본체다.
+        // 가운데 자리를 통째로 받는다 — 안쪽 여백이 필요하면 padding 있는 stack을 넣는다.
+        //  - 내용은 자기 자리의 누름을 흡수하도록 세워진다. 그러지 않으면 dialog의
+        //    빈 자리를 누른 것이 뒤의 scrim으로 새어 dialog가 닫힌다.
+        //  - 설정에 `surface`가 있으면 그 표면 **안에** 놓인다. 자리도 흡수도 그대로다.
+        void set_content(std::unique_ptr<ui_element> content);
+
+        void arrange(const arrange_context& context) override;
+        void draw(draw_context& context, const interaction_snapshot& interaction) const override;
+        [[nodiscard]] access_info accessibility() const override;
+</script></div>
+        <div class="prose"><p><code>set_content</code>는 내용을 <code>hit_opaque</code>로 세운다. 다이얼로그의 빈 자리를 누른 것이 뒤의 scrim으로 새어 닫히지 않게 하는 장치라 앱이 따로 달 일이 없다. 내용을 넣지 않은 host는 scrim만 있는 host다.</p></div>
+
+        <h3 id="config-caption"><code>dialog_caption_config</code></h3>
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/dialog_elements.h:22-50" data-path="include/luil/ui/dialog_elements.h" data-start="22"><script type="text/plain">
+    // 캡션을 잡아 끈 만큼 dialog를 옮기는 메시지를 만든다.
+    // 이동량은 논리 픽셀이고, 무엇을 얼마나 옮길지는 앱이 정한다.
+    using dialog_move_message_factory = std::function<input_action(float dx, float dy)>;
+
+    // in-app dialog의 캡션 바 설정이다.
+    // 창의 caption(`caption_element`)과 달리 창 명령을 실행하지 않는다.
+    //  - 무엇을 닫고 어디로 옮길지는 앱이 액션과 factory로 정한다.
+    //
+    // 없는 것은 두지 않는다.
+    //  - 비어 있는 항목은 그 부분을 아예 만들지 않는다는 뜻이라 불가능한 조합이 생기지 않는다.
+    struct dialog_caption_config
+    {
+        // 같은 화면에 dialog가 여럿일 때 구분하는 키다.
+        // 하나뿐이면 비워 둔다.
+        std::u8string owner {};
+        // 캡션에 그릴 제목이다.
+        // 비어 있으면 제목 없이 닫기 버튼만 둔다.
+        std::u8string title {};
+        // 닫기 버튼이 실행할 액션이다.
+        // 비어 있으면 닫기 버튼을 두지 않는다.
+        ui_action close {};
+        std::u8string close_tooltip {};
+        // 캡션을 잡아 끄는 동안의 이동량을 메시지로 바꾼다.
+        // 비어 있으면 캡션을 잡아도 dialog가 움직이지 않는다.
+        dialog_move_message_factory move {};
+        // 캡션 높이와 제목 글자 크기다 (논리 픽셀).
+        float height { 34.0f };
+        float title_font_size { 12.0f };
+    };
+</script></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>필드</th><th>기본값</th><th>뜻·주의</th></tr></thead>
+            <tbody>
+              <tr><td><code>owner</code></td><td>빈 텍스트</td><td>캡션 id는 <code>{ dialog_caption, owner }</code>, 닫기 버튼 id는 <code>{ dialog_caption_close, owner }</code>다</td></tr>
+              <tr><td><code>title</code></td><td>빈 텍스트</td><td>캡션에 그릴 제목이자 캡션의 접근 이름이다. 비면 닫기 버튼만 둔다</td></tr>
+              <tr><td><code>close</code></td><td>없음</td><td>닫기 버튼이 실행할 액션이다. 비면 닫기 버튼을 만들지 않는다</td></tr>
+              <tr><td><code>close_tooltip</code></td><td>빈 텍스트</td><td>닫기 버튼의 툴팁이다. 따로 단 이름이 없으면 이것이 버튼의 접근 이름이 된다. 비면 닫기 버튼이 보조 기술에 버튼으로 서지 않는다</td></tr>
+              <tr><td><code>move</code></td><td>없음</td><td>드래그 이동량(논리 픽셀)을 메시지로 바꾸는 factory다. 비면 잡아도 움직이지 않고 잡는 커서도 없다</td></tr>
+              <tr><td><code>height</code> · <code>title_font_size</code></td><td>34 · 12 (논리 픽셀)</td><td>높이는 slot과 무관하게 이 값이다. <code>dialog_caption_element::height_for</code>가 같은 값을 답한다</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="sec" id="events" data-tab="이벤트">
+        <header class="sec-head">
+          <h2>닫는 계기와 메시지</h2>
+          <p class="lede">host의 액션은 input thread에서 불리고, 액션이 낸 앱 메시지는 app inbox를 거쳐 logic thread의 <code>handle</code>로 간다. host는 콜백을 직접 부르지 않는다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>사용자가 한 것</th><th>나가는 것</th><th>앱이 할 일</th></tr></thead>
+            <tbody>
+              <tr><td>바깥(scrim) 누름</td><td><code>outside</code> 액션. 비면 흡수만 하고 아무것도 내지 않는다</td><td>닫거나 무시한다</td></tr>
+              <tr><td>Esc</td><td><code>dismiss</code> 액션. 좌표는 가둠의 한가운데다. 비면 Esc가 앱의 <code>on_key</code>로 흐른다</td><td>닫는다</td></tr>
+              <tr><td>Enter</td><td>포커스 element의 <code>left_click</code>. 포커스가 받지 않으면 가둠 안 기본 버튼의 <code>left_click</code></td><td>그 버튼의 메시지를 처리한다</td></tr>
+              <tr><td>내용의 버튼 (클릭·탭·Space·Enter)</td><td>그 버튼에 단 액션</td><td>결과를 반영하고 대개 닫는다</td></tr>
+              <tr><td>캡션 드래그</td><td>이동마다 <code>move(dx, dy)</code> (논리 픽셀). 둘 다 0이면 내지 않는다</td><td><code>offset_x</code>·<code>offset_y</code>에 더하고 화면 안으로 다듬는다</td></tr>
+              <tr><td>캡션의 닫기 ×</td><td><code>close</code> 액션</td><td>닫는다</td></tr>
+              <tr><td>뒤로 가기 (Android)</td><td>host는 내지 않는다. 앱이 <code>frame-&gt;back</code>에 실은 동작이 나간다</td><td>Esc와 같은 메시지를 싣는다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <h3>결과 하나가 지나가는 길</h3>
+        <div class="loop" role="list">
+          <div role="listitem"><span class="who">사용자</span><span>다이얼로그가 떠 있는 동안 Esc를 친다.</span></div>
+          <div role="listitem"><span class="who">input thread</span><span>controller가 드래그 취소·포커스 쪽 키 처리기를 지나 가둠(host)의 <code>dismiss_action</code>을 실행한다 (<code>ui_interaction.cpp</code> 3686~3705줄).</span></div>
+          <div role="listitem"><span class="who">input thread</span><span>액션이 앱 메시지를 지어 app inbox에 넣는다. 바깥 누름·버튼 누름도 같은 길이다.</span></div>
+          <div role="listitem"><span class="who">logic thread</span><span>앱의 <code>handle</code>이 메시지를 받아 열림을 끈다.</span></div>
+          <div role="listitem"><span class="who">logic thread</span><span>다음 <code>make_frame()</code>은 host를 짓지 않는다.</span></div>
+          <div role="listitem"><span class="who">input thread</span><span>가둠이 사라진 tree를 받은 controller가 <code>focus_return</code> 자리로 포커스를 돌린다. 테는 켠 채다.</span></div>
+        </div>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">액션은 값으로 캡처한다</span>액션과 <code>move</code> factory는 input thread에서 불린다. 앱 상태를 참조로 잡지 말고 메시지에 실을 값만 캡처한다. 위 예처럼 <code>make_message_action</code>에 절대값 메시지를 주면 된다.</div></div>
+      </section>
+
+      <section class="sec" id="keyboard" data-tab="키보드·접근성">
+        <header class="sec-head">
+          <h2>키보드와 보조 기술</h2>
+          <p class="lede">다이얼로그만의 키 처리기는 없다. 모든 키는 공용 controller의 순서를 타고, host의 몫은 가둠·Esc·기본 버튼을 거르는 일이다.</p>
+        </header>
+        <h3>키와 포커스</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>키 · 순간</th><th>동작</th><th>근거</th></tr></thead>
+            <tbody>
+              <tr><td>뜨는 순간</td><td>포커스가 없으면 <code>focus_entry</code>에 선다. 테는 끈다. 사용자가 먼저 다른 자리를 잡았으면 그 자리가 이긴다</td><td><code>ui_interaction.cpp</code> 4688~4693줄</td></tr>
+              <tr><td>Tab · Shift+Tab</td><td>가둠 안만 돈다. 끝에서 처음으로 돈다. 첫 Tab이 테를 켠다. scrim과 캡션의 닫기 버튼은 Tab 자리가 아니다</td><td><code>ui_interaction.cpp</code> 3658줄</td></tr>
+              <tr><td>Enter</td><td>포커스 element 실행이 먼저다. 포커스가 받지 않으면 가둠 안 기본 버튼</td><td><code>ui_interaction.cpp</code> 3650줄, 3709줄</td></tr>
+              <tr><td>Space</td><td>포커스 element의 <code>left_click</code></td><td><code>ui_interaction.cpp</code> 3650줄</td></tr>
+              <tr><td>Ctrl·Alt·Meta+Enter</td><td>포커스 실행도 기본 버튼도 건너뛰고 앱 단축키로 간다. Shift+Enter는 Enter와 같다</td><td><code>ui_interaction.cpp</code> 3747줄</td></tr>
+              <tr><td>Esc</td><td>드래그 취소, 포커스에서 root 쪽 키 처리기(콤보의 목록 닫기 등)가 먼저다. 그다음 가둠의 <code>dismiss</code>. 비었으면 앱으로</td><td><code>ui_interaction.cpp</code> 3686~3705줄</td></tr>
+              <tr><td>닫힌 뒤</td><td><code>focus_return</code> 자리에 포커스가 선다. 테는 켠 채다. 그 자리가 포커스를 받을 수 없으면 포커스 없음으로 남는다</td><td><code>ui_interaction.cpp</code> 4705~4712줄</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout key"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">포커스가 이긴다</span>기본 버튼(강조색 채움)이 있어도 Enter는 포커스 element를 먼저 실행한다. <code>focus_entry</code>를 취소에 두고 확인에 <code>default_button</code>을 주면 뜨자마자 친 Enter는 취소다. 둘을 같은 버튼에 둔다 (<code>ui_interaction.cpp</code> 3646~3651줄).</div></div>
+        <div class="prose">
+          <ul>
+            <li>가둠은 그리기 순서로 <strong>마지막</strong>의 보이는 가둠 하나다. 다이얼로그 위에 다이얼로그를 띄우면 안쪽이 임자이고, 안쪽이 닫히면 바깥 host의 <code>focus_entry</code>가 포커스를 받는다. 안쪽의 <code>focus_return</code>은 버려진다.</li>
+            <li>가둠은 <strong>활성 표면</strong>의 것이다. 주 창에 다이얼로그가 떠 있어도 보조 창(<code>ui_window</code>)의 키보드는 막지 않는다.</li>
+            <li>기본 버튼은 tree를 지을 때 한 번 고른다. tree 전체에서 마지막 기본 버튼을 고른 뒤 가둠 밖이면 버린다 (<code>ui_tree.cpp</code> 107~111줄).</li>
+          </ul>
+        </div>
+        <h3>보조 기술이 읽는 것</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>대상</th><th>역할</th><th>이름</th></tr></thead>
+            <tbody>
+              <tr><td><code>modal_host_element</code></td><td><code>dialog</code></td><td><code>modal_host_config::name</code></td></tr>
+              <tr><td><code>dialog_caption_element</code></td><td><code>title_bar</code></td><td><code>dialog_caption_config::title</code></td></tr>
+              <tr><td>캡션의 닫기 버튼</td><td><code>button</code> (이름이 있을 때만)</td><td><code>close_tooltip</code></td></tr>
+              <tr><td>scrim</td><td>— 이름 없는 누름 자리라 버튼으로 서지 않는다</td><td>—</td></tr>
+              <tr><td>내용</td><td>앱이 지은 element 각자의 것</td><td>—</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose"><p>뜨는 순간 이름을 따로 알리는 코드는 없다. 헤더는 "화면 읽기는 dialog가 뜨는 순간 이 이름을 말한다"고 적지만, 읽기 프로그램이 실제로 그렇게 읽는지는 직접 확인하지 않았다.</p></div>
+      </section>
+
+      <section class="sec" id="platforms" data-tab="플랫폼">
+        <header class="sec-head">
+          <h2>플랫폼마다 다른 것</h2>
+          <p class="lede"><code>modal_host_element</code>는 core element라 그리기·키·메시지가 모든 host에서 같은 코드다. 차이는 뒤로 가기, 안전 영역, 접근성 다리에서 난다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th></th><th>Windows</th><th>macOS</th><th>iOS</th><th>Android</th></tr></thead>
+            <tbody>
+              <tr><td><code>dialog</code> 역할</td><td>UIA Window</td><td>AXGroup + AXApplicationDialog</td><td>의미 그룹 컨테이너</td><td>접근성 다리가 없다</td></tr>
+              <tr><td>뒤로 가기</td><td>부르지 않는다</td><td>host에서 그 호출을 찾지 못했다</td><td>host에서 그 호출을 찾지 못했다</td><td>popup을 먼저 닫고, 다음에 <code>ui_frame::back</code>, 비었으면 Activity를 끝낸다</td></tr>
+              <tr><td>Esc</td><td>키보드</td><td>키보드</td><td>VoiceOver 두 손가락 Z가 dialog 안이면 Esc를 넣는다</td><td>하드웨어 키보드의 <code>AKEYCODE_ESCAPE</code></td></tr>
+              <tr><td>안전 영역 밖 (<code>window_metrics::outside</code>)</td><td>0</td><td>host가 채우지 않아 0이다</td><td>시스템의 안전 영역 여백</td><td>상태 표시줄·제스처 바·컷아웃</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <ul>
+            <li>터치의 탭은 클릭과 같다. scrim을 탭하면 <code>outside</code>, 버튼을 탭하면 그 액션이다. 캡션 드래그도 터치·펜·마우스가 같은 포인터 드래그다.</li>
+            <li>안전 영역 밖 여백이 있는 플랫폼에서 레이아웃 문맥에 <code>surface</code>를 주면 scrim이 그 자리까지 칠해진다.</li>
+            <li>플랫폼별 기본 크기는 없다. 휴대폰에서 버튼과 입력 칸의 높이는 앱이 내용에서 정한다.</li>
+          </ul>
+          <p>위 표는 코드와 <a class="xref" href="dialogs.html#platforms">다이얼로그와 시트의 플랫폼 차이</a>에서 옮긴 것이다. 각 OS의 화면 읽기 프로그램과 기기에서 직접 돌려 확인하지는 않았다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="troubleshooting" data-tab="문제 해결">
+        <header class="sec-head">
+          <h2>다이얼로그가 조용히 틀릴 때</h2>
+          <p class="lede">오류 없이 닫히지 않거나, Enter가 엉뚱한 버튼을 누르거나, 포커스가 사라지는 자리들이다. 문제 상황마다 원인, 해결, 확인 방법을 적었다.</p>
+        </header>
+
+        <h3>Enter가 기본 버튼이 아닌 버튼을 누른다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>포커스가 이긴다. <code>focus_entry</code>가 다른 버튼에 서 있으면 Enter는 그 버튼을 실행하고 기본 버튼까지 가지 않는다.</dd>
+          <dt>해결</dt><dd><code>focus_entry</code>와 <code>default_button</code>을 같은 버튼에 둔다. 입력 칸이 있으면 <code>focus_entry</code>를 입력 칸에 둔다. 칸이 쓰지 않은 Enter는 기본 버튼으로 흐른다.</dd>
+          <dt>확인</dt><dd>뜨자마자 Enter를 쳐서 기본 버튼의 메시지가 오는지 본다. 테스트에서는 <code>interaction_controller::snapshot().focused</code>가 기본 버튼의 id다.</dd>
+        </dl>
+
+        <h3>뜬 직후 키가 아무 데도 가지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd><code>focus_entry</code>가 비었다. 자동 포커스가 없어서 Tab을 한 번 쳐야 포커스가 선다. 그 사이 Enter는 가둠 안 기본 버튼으로, 기본 버튼이 없으면 앱으로 간다.</dd>
+          <dt>해결</dt><dd><code>focus_entry</code>에 첫 입력 칸이나 기본 버튼의 id를 준다.</dd>
+          <dt>확인</dt><dd>마우스로 열고 바로 Space를 쳐서 그 자리가 실행되는지 본다. 진입은 테를 끄므로 테가 보이지 않는 것은 정상이다.</dd>
+        </dl>
+
+        <h3>Esc를 쳐도 닫히지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd><code>dismiss</code>가 비었거나, 포커스에서 root 쪽 키 처리기(열린 콤보의 목록 등)가 Esc를 먼저 소비했다. <code>dismiss</code>가 있어도 앱이 메시지를 받고 열림을 끄지 않으면 다음 frame에 다시 선다.</dd>
+          <dt>해결</dt><dd><code>dismiss</code>에 닫기 메시지를 달고, <code>handle</code>에서 열림을 끈다. 콤보가 목록을 닫은 Esc는 다이얼로그로 가지 않는 것이 맞다. 두 번째 Esc가 닫는다.</dd>
+          <dt>확인</dt><dd>host의 <code>dismiss_action()</code>이 nullptr가 아니다 (<code>tests/modal_host_element_tests.cpp</code> 164~193줄과 같은 꼴).</dd>
+        </dl>
+
+        <h3>닫은 뒤 포커스가 사라진다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd><code>focus_return</code>이 비었거나, 그 id의 element가 다음 tree에 없거나 포커스를 받을 수 없다. 다이얼로그 위의 다이얼로그였다면 안쪽의 <code>focus_return</code>은 버려지고 바깥 host의 <code>focus_entry</code>가 포커스를 받는다.</dd>
+          <dt>해결</dt><dd>여는 버튼에 안정된 id를 주고 그 id를 <code>focus_return</code>에 싣는다. 닫힌 frame에서도 그 버튼을 짓는다.</dd>
+          <dt>확인</dt><dd>Esc로 닫은 직후 Space를 치면 여는 버튼이 다시 눌려 다이얼로그가 뜬다.</dd>
+        </dl>
+
+        <h3>다이얼로그가 내용보다 길거나 짧다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd><code>fit_height</code>는 기본이 거짓이라 host가 내용을 묻지 않고 <code>content_height</code>(200)를 쓴다. 켜도 내용이 <code>preferred_size</code>에 답하지 않으면(높이를 모르는 element) <code>content_height</code>다.</dd>
+          <dt>해결</dt><dd><code>fit_height = true</code>로 두고 내용을 세로 stack으로 지어 텍스트는 <code>add_fit</code>, 버튼 행은 고정 길이로 담는다. 좁은 화면을 대비해 <code>edge_margin</code>을 준다.</dd>
+          <dt>확인</dt><dd>레이아웃 뒤 내용의 <code>bounds()</code> 높이가 텍스트 줄 수에 맞게 바뀐다. 폭을 줄이면 높이가 늘어난다.</dd>
+        </dl>
+
+        <h3>옮긴 다이얼로그가 화면 밖으로 나간다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>host는 <code>offset_x</code>·<code>offset_y</code>를 다듬지 않는다. <code>edge_margin</code>도 이 값은 자르지 않는다. 앱 상태가 화면 밖에 남으면 다음 드래그가 거기서 시작한다.</dd>
+          <dt>해결</dt><dd><code>move</code> 메시지를 받을 때 앱이 자리 크기로 다듬는다 (<a class="xref" href="#usage">사용 예</a>의 <code class="free">handle</code>). 창 크기가 바뀌었을 때도 다시 다듬는다.</dd>
+          <dt>확인</dt><dd>캡션을 화면 끝 너머로 드래그한 뒤 반대로 드래그하면 곧바로 따라온다.</dd>
+        </dl>
+
+        <h3>다이얼로그가 떠 있는데 위쪽 토스트 버튼이 눌린다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>포인터 hit test는 가둠으로 거르지 않는다. scrim이 막는 것은 그리기 순서로 그 아래뿐이다. 토스트 더미를 host보다 뒤(위)에 담으면 다이얼로그 중에도 눌린다 (<code>ui_element.cpp</code> 571~594줄).</dd>
+          <dt>해결</dt><dd>다이얼로그 중에 눌리면 안 되는 것은 host보다 먼저 담는다. 일부러 위에 둔 것이면 앱이 그 메시지를 받아도 되는지 본다.</dd>
+          <dt>확인</dt><dd><code>ui_tree::hit_test</code>로 그 자리를 찍어 <code>modal_scrim</code>이 나오는지 본다.</dd>
+        </dl>
+
+        <h3>다이얼로그 안의 기본 버튼이 Enter를 받지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>tree는 전체에서 마지막 기본 버튼 하나를 고른 뒤 가둠 밖이면 버린다. 그리기 순서로 host보다 뒤에 가둠 밖의 기본 버튼이 있으면 다이얼로그 안의 기본 버튼까지 잃는다. 기본 버튼이 비활성이어도 Enter는 앱으로 흐른다.</dd>
+          <dt>해결</dt><dd>다이얼로그가 떠 있는 frame에서는 바깥 버튼의 <code>default_button</code>을 끄거나 host를 맨 뒤에 담는다.</dd>
+          <dt>확인</dt><dd><code>ui_tree::default_button()</code>이 다이얼로그 안 버튼을 가리킨다. 코드에서 읽은 동작이다.</dd>
+        </dl>
+
+        <h3>scrim 진하기를 바꿔도 그대로다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd><code>scrim_background</code> 선택자를 주면 <code>scrim_opacity</code>는 쓰이지 않는다.</dd>
+          <dt>해결</dt><dd>선택자 안에서 <code>with_alpha</code>로 진하기를 정하거나 선택자를 빼고 <code>scrim_opacity</code>만 쓴다.</dd>
+          <dt>확인</dt><dd><code>tests/modal_host_element_tests.cpp</code> 195~232줄이 같은 규칙을 그린 픽셀로 본다.</dd>
+        </dl>
+
+        <h3>화면 읽기가 "대화상자"라고만 읽는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd><code>name</code>이 비었다. 캡션의 제목은 다이얼로그 안의 한 줄일 뿐 다이얼로그의 이름이 아니다.</dd>
+          <dt>해결</dt><dd><code>name</code>에 캡션 제목과 같은 말을 적는다. 캡션 닫기 버튼에는 <code>close_tooltip</code>을 준다.</dd>
+          <dt>확인</dt><dd>host의 <code>accessibility()</code>가 <code>dialog</code> 역할과 그 이름을 답한다. Windows에서는 Inspect 같은 UIA 도구로 Window의 Name을 본다.</dd>
+        </dl>
+
+        <h3>Android에서 뒤로 가기를 누르면 앱이 끝난다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>다이얼로그가 열려 있는데 <code>frame-&gt;back</code>을 싣지 않았다. 비어 있으면 Android는 기본 동작으로 Activity를 끝낸다.</dd>
+          <dt>해결</dt><dd>열려 있는 동안 <code>frame-&gt;back</code>에 닫기 메시지를 싣고, 맨 앞 화면에서는 비운다.</dd>
+          <dt>확인</dt><dd>다이얼로그를 띄우고 뒤로 가기를 누르면 다이얼로그만 닫힌다.</dd>
+        </dl>
+
+        <h3 id="faq">자주 묻는 질문</h3>
+        <div class="faq-list">
+          <details class="faq"><summary>다이얼로그는 어떻게 닫나?</summary><div class="faq-a"><p class="faq-short">앱 상태를 바꾸고 다음 frame에 host를 짓지 않는다.</p><p>버튼·Esc·바깥 누름이 낸 메시지를 받는 <code>handle</code>이 닫는 곳이다. host는 열림을 기억하지 않는다.</p></div></details>
+          <details class="faq"><summary>입력 칸이 있는 다이얼로그에서 Enter로 확인하려면?</summary><div class="faq-a"><p class="faq-short">확인 버튼에 <code>default_button</code>을 주고, <code>focus_entry</code>는 입력 칸에 둔다.</p><p>텍스트 칸이 쓰지 않은 Enter는 가둠 안의 기본 버튼으로 흐른다 (<a class="xref" href="input.html#s5">키 라우팅</a>, <a class="xref" href="c-text-input.html">한 줄 입력</a>).</p></div></details>
+          <details class="faq"><summary>Esc로 닫히지 않게 하려면?</summary><div class="faq-a"><p class="faq-short"><code>dismiss</code>를 비운다.</p><p>빈 <code>dismiss</code>가 곧 "Esc로 닫지 않는다"다. Esc는 앱의 키 정책으로 흐른다.</p></div></details>
+          <details class="faq"><summary>바깥을 눌러도 닫히지 않게 하려면?</summary><div class="faq-a"><p class="faq-short"><code>outside</code>를 비운다.</p><p>누름은 scrim이 여전히 흡수한다. 뒤 화면으로 새지 않는다.</p></div></details>
+          <details class="faq"><summary>scrim을 투명하게 하면 뒤 화면을 쓸 수 있나?</summary><div class="faq-a"><p class="faq-short">쓸 수 없다. 진하기 0은 "보이지 않게 막는다"다.</p><p>scrim은 언제나 있다. 뒤 화면을 쓰게 하려면 다이얼로그가 아니라 비modal 시트(<a class="xref" href="c-sheet.html">시트</a>)나 앱이 직접 그리는 판을 쓴다.</p></div></details>
+          <details class="faq"><summary>다이얼로그의 크기는 누가 정하나?</summary><div class="faq-a"><p class="faq-short">폭은 <code>content_width</code>, 높이는 <code>content_height</code>나 <code>fit_height</code>로 내용이 답한 값이다.</p><p><code>edge_margin</code>을 주면 둘 다 자리 안으로 자른다. 창 크기를 앱이 넘길 일은 없다.</p></div></details>
+          <details class="faq"><summary>다이얼로그를 드래그해 옮기려면?</summary><div class="faq-a"><p class="faq-short">내용 맨 위에 <code>dialog_caption_element</code>를 두고 <code>move</code>의 이동량을 앱 상태 <code>offset_x</code>·<code>offset_y</code>에 쌓는다.</p><p>화면 밖으로 나가지 않게 다듬는 것도 앱이다 (<a class="xref" href="#usage-caption">사용 예</a>).</p></div></details>
+          <details class="faq"><summary>닫힌 뒤 포커스는 어디로 가나?</summary><div class="faq-a"><p class="faq-short"><code>focus_return</code> 자리로 돌아가고 테가 켜진 채다.</p><p>비어 있으면 돌아가지 않는다. 그 자리가 그때 포커스를 받을 수 없으면 포커스 없음으로 남는다.</p></div></details>
+          <details class="faq"><summary>다이얼로그 위에 다이얼로그를 띄울 수 있나?</summary><div class="faq-a"><p class="faq-short">된다. 그리기 순서로 마지막 host가 가둠의 임자다.</p><p>안쪽이 닫히면 바깥이 다시 임자가 되고 바깥 host의 <code>focus_entry</code>가 포커스를 받는다. 두 host를 가르려면 <code>owner</code>를 다르게 준다.</p></div></details>
+          <details class="faq"><summary>OS의 진짜 창으로 띄울 수는 없나?</summary><div class="faq-a"><p class="faq-short"><code>modal_host_element</code>는 같은 표면 안의 element다. 별도 OS 창이 필요하면 보조 창을 쓴다.</p><p>보조 창은 <code>ui_window</code>로 띄운다 (<a class="xref" href="c-window.html">창</a>). 주 창의 다이얼로그는 보조 창의 입력을 막지 않는다.</p></div></details>
+        </div>
+      </section>
+
+      <section class="sec" id="related" data-tab="관련">
+        <header class="sec-head">
+          <h2>함께 보는 문서</h2>
+          <p class="lede">이 host 위에 선 컴포넌트와 이웃, 긴 조리법, 바탕이 되는 개념이다.</p>
+        </header>
+        <h3>관련 컴포넌트</h3>
+        <ul class="hub-list">
+          <li><a href="c-message-box.html"><span class="hub-t">메시지 박스</span><span class="hub-d">같은 host 위에 제목·본문·버튼 행을 지어 주는 확인 다이얼로그다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-sheet.html"><span class="hub-t">시트</span><span class="hub-d">아래나 옆에서 올라오는 판. modal이면 같은 scrim·가둠·Esc를 쓴다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-file-dialog.html"><span class="hub-t">파일 다이얼로그</span><span class="hub-d">OS가 그리는 열기·저장·폴더 창이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-popup.html"><span class="hub-t">팝업</span><span class="hub-d">주 창 밖으로 뜨는 별도 표면. 메뉴와 드롭다운이 이 위에 선다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-button.html"><span class="hub-t">버튼</span><span class="hub-d">Enter가 가는 기본 버튼과 강조·위험 모양이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-text-input.html"><span class="hub-t">한 줄 입력</span><span class="hub-d">다이얼로그에 가장 자주 담는 입력 칸이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+        <h3>조리법</h3>
+        <ul class="hub-list">
+          <li><a href="dialogs.html#build-modal"><span class="hub-t">직접 짓는 modal</span><span class="hub-d">이 문서의 완성 예와 테스트가 잠근 모양의 원래 자리다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="buttons.html#build-caption"><span class="hub-t">창 안 다이얼로그의 캡션</span><span class="hub-d">캡션의 비운 칸과 드래그 이동량을 테스트로 본다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="buttons.html#build-default"><span class="hub-t">Enter가 가는 기본 버튼</span><span class="hub-d">포커스와 기본 버튼이 Enter를 나누는 규칙이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="dialogs.html#build-box-mobile"><span class="hub-t">휴대폰의 확인 다이얼로그</span><span class="hub-d">뒤로 가기와 안전 영역 밖 scrim의 전체 코드다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+        <h3>개념</h3>
+        <ul class="hub-list">
+          <li><a href="input.html#s7"><span class="hub-t">포커스의 규칙: Tab, 그룹, 가둠</span><span class="hub-d">가둠의 임자와 진입·복귀의 술어다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="input.html#s5"><span class="hub-t">키 라우팅</span><span class="hub-d">Enter와 Esc가 소비되는 순서다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="ui-tree.html#s7"><span class="hub-t">그리기 순서가 곧 Tab 순서</span><span class="hub-d">host를 마지막에 담아야 하는 이유다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="messaging.html"><span class="hub-t">스레드 경계 메시징</span><span class="hub-d">액션이 낸 메시지가 logic thread로 가는 길이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="accessibility.html#build-name"><span class="hub-t">이름 붙이기</span><span class="hub-d">아이콘 버튼과 컨테이너의 접근 이름이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+      </section>
+
+      <!-- auto:headers — tools/gen_pages.py가 manifest.json에서 채운다. 손으로 고치지 않는다. -->
+      <section class="sec" id="headers" data-toc="관련 헤더">
+        <header class="sec-head">
+          <h2>이 문서가 다루는 헤더</h2>
+          <p class="lede">이 문서의 내용이 기대는 공개 헤더다. 기호를 누르면 API 찾아보기에서 주석과 선언 원문을 본다.</p>
+        </header>
+        <div class="hdr-list">
+          <div class="hdr">
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/dialog_elements.h" target="_blank" rel="noopener">include/luil/ui/dialog_elements.h</a><span class="n">최상위 기호 21</span></div>
+            <div class="hdr-syms"><a href="api.html#dialog-move-message-factory" title="별칭"><span class="kb t">=</span>dialog_move_message_factory</a><a href="api.html#dialog-caption-config" title="구조체"><span class="kb t">S</span>dialog_caption_config</a><a href="api.html#dialog-caption-element" title="클래스"><span class="kb t">C</span>dialog_caption_element</a><a href="api.html#text-button-visual" title="열거형"><span class="kb e">E</span>text_button_visual</a><a href="api.html#text-button-config" title="구조체"><span class="kb t">S</span>text_button_config</a><a href="api.html#text-button-fill" title="열거형"><span class="kb e">E</span>text_button_fill</a><a href="api.html#text-button-fill-for" title="함수"><span class="kb f">f</span>text_button_fill_for</a><a href="api.html#text-button-icon-size" title="상수"><span class="kb ">k</span>text_button_icon_size</a><a href="api.html#text-button-icon-gap" title="상수"><span class="kb ">k</span>text_button_icon_gap</a><a href="api.html#text-button-padding" title="상수"><span class="kb ">k</span>text_button_padding</a><a href="api.html#text-button-minimum-width" title="상수"><span class="kb ">k</span>text_button_minimum_width</a><a href="api.html#text-button-height" title="상수"><span class="kb ">k</span>text_button_height</a><a href="api.html#text-button-element" title="클래스"><span class="kb t">C</span>text_button_element</a><a href="api.html#text-input-number" title="구조체"><span class="kb t">S</span>text_input_number</a><a href="api.html#text-input-config" title="구조체"><span class="kb t">S</span>text_input_config</a><a href="api.html#text-input-glyph-size" title="상수"><span class="kb ">k</span>text_input_glyph_size</a><a href="api.html#text-input-clear-size" title="상수"><span class="kb ">k</span>text_input_clear_size</a><a href="api.html#text-input-icon-gap" title="상수"><span class="kb ">k</span>text_input_icon_gap</a><a href="api.html#text-input-spin-width" title="상수"><span class="kb ">k</span>text_input_spin_width</a><a href="api.html#text-input-error-height" title="상수"><span class="kb ">k</span>text_input_error_height</a><a href="api.html#text-input-element" title="클래스"><span class="kb t">C</span>text_input_element</a></div>
+          </div>
+          <div class="hdr">
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/modal_host_element.h" target="_blank" rel="noopener">include/luil/ui/modal_host_element.h</a><span class="n">최상위 기호 2</span></div>
+            <div class="hdr-syms"><a href="api.html#modal-host-config" title="구조체"><span class="kb t">S</span>modal_host_config</a><a href="api.html#modal-host-element" title="클래스"><span class="kb t">C</span>modal_host_element</a></div>
+          </div>
+        </div>
+      </section>
+      <!-- /auto:headers -->
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

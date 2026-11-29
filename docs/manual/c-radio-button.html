@@ -1,0 +1,666 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>라디오 버튼 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — check_style::radio로 낱개 라디오 버튼을 만드는 법: 배타 선택을 앱이 만드는 구조, 켜짐·비활성·가로 놓기, 키보드와 보조 기술, 라디오 그룹과 고르는 기준, 문제 해결.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+<style>
+  /* 문제 해결의 원인·해결·확인 */
+  .fix { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; margin: 0 0 6px; font-size: var(--fs-sm); }
+  .fix dt { color: var(--fg-3); font-weight: 600; }
+  .fix dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+  @media (max-width: 480px) { .fix { grid-template-columns: minmax(0, 1fr); gap: 2px; } .fix dd { margin-bottom: 6px; } }
+</style>
+</head>
+<body data-page="c-radio-button">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head c-head">
+      <div class="crumbs" data-auto></div>
+      <figure class="c-preview"><img data-preview="radio-button" alt="luil이 그린 낱개 라디오 버튼 셋. '작게', '보통', '크게'가 세로로 놓여 있고, '보통'만 강조색 고리 안에 점이 찍혀 고른 상태로 보인다." width="320" height="180"></figure>
+      <div class="c-title">
+        <h1>라디오 버튼</h1>
+        <p class="summary">낱개로 놓는 동그란 선택 칸이다. 켜짐은 앱이 들고, 누르면 <code>toggle</code> 메시지 하나만 나간다. 서로 배타적인 선택지 여럿을 고르는 곳에는 라디오 그룹을 쓴다.</p>
+        <p class="c-of">따로 있는 요소가 아니라 <a class="xref" href="c-checkbox.html#overview">체크박스</a>의 모드다. <code>check_style::radio</code>를 주면 같은 <code>check_element</code>가 이 모양으로 선다.</p>
+        <p class="c-types"><code>check_element</code> <code>check_style</code></p>
+      </div>
+    </header>
+
+    <div class="doc-body" data-tabs>
+
+      <section class="sec" id="overview" data-tab="개요">
+        <header class="sec-head">
+          <h2>라디오 버튼은 체크의 동그란 모양이다</h2>
+          <p class="lede"><code>style</code>만 <code>radio</code>로 바꾸면 체크박스와 같은 계약이 동그란 선택 칸으로 선다. 켜짐은 앱이 들고, 누르면 <code>toggle</code> 메시지 하나가 나간다. 다른 라디오를 꺼 주는 일은 라이브러리가 아니라 앱이 한다.</p>
+        </header>
+        <div class="prose">
+          <p>고리와 안쪽 점이 있는 칸 하나가 한 요소다. 라벨까지 줄 전체가 눌린다. 헤더 주석은 낱개 배타 선택에 쓴다고 적는다. 이 요소는 다른 라디오를 모르므로, 여럿을 배타적으로 만들려면 앱이 고른 값 하나를 들고 라디오마다 "고른 값이 내 값인가"를 <code>checked</code>로 넘긴다.</p>
+          <p>체크박스에서 달라지는 것은 셋이다. 첫째, 모양이다. 꺼짐은 고리만, 켜짐은 고리 안에 점이 찍힌다. 둘째, <code>mixed</code>다. 일부 켜짐은 체크박스에만 있어 라디오는 무시한다. 셋째, 보조 기술이 읽는 역할이다. <code>radio_button</code>에 <code>selected</code> 상태가 실려 켬/끔(Toggle)이 아니라 고르기(Select)로 읽힌다. 나머지 설정, 크기, 키는 체크박스와 같다. 이 문서는 달라지는 것만 다룬다.</p>
+        </div>
+        <div class="callout key"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">선택지 여럿이면 라디오 그룹을 쓴다</span>서로 배타적인 선택지 여럿은 <a class="xref" href="c-radio-group.html">라디오 그룹</a>이 낫다. 그룹은 Tab에서 자리 하나이고 화살표로 돌며, 보조 기술에 이름 있는 선택 container로 읽힌다. 낱개 라디오는 이 셋이 모두 없다. 헤더 주석도 같은 말을 한다 (<code>check_element.h:17</code>).</div></div>
+
+        <h3>이 컴포넌트가 맞나</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>하고 싶은 것</th><th>쓰는 것</th><th>문서</th></tr></thead>
+            <tbody>
+              <tr><td>서로 배타적인 선택지 여럿을 세로로 놓고 하나를 고른다</td><td><code>choice_group_element</code> + <code>choice_style::radio</code></td><td><a class="xref" href="c-radio-group.html">라디오 그룹</a></td></tr>
+              <tr><td>가로 한 판 위의 칸에서 하나를 고른다</td><td><code>choice_group_element</code> + <code>choice_style::toggle</code></td><td><a class="xref" href="c-segmented-control.html">세그먼트 컨트롤</a></td></tr>
+              <tr><td>선택지 사이에 다른 컴포넌트가 끼거나, 선택지마다 따로 꺼야 하거나, 가로로 놓는다</td><td><code>check_element</code> + <code>check_style::radio</code></td><td><a class="xref" href="#usage">이 문서</a></td></tr>
+              <tr><td>켜고 끄는 옵션 하나. 확인이나 저장을 눌러야 적용되는 폼</td><td><code>check_style::checkbox</code></td><td><a class="xref" href="c-checkbox.html">체크박스</a></td></tr>
+              <tr><td>켜고 끄는 즉시 적용되는 설정</td><td><code>check_style::toggle_switch</code></td><td><a class="xref" href="c-toggle-switch.html">토글 스위치</a></td></tr>
+              <tr><td>여럿을 함께 켜는 알약 줄 (거르기)</td><td><code>check_style::toggle_chip</code></td><td><a class="xref" href="c-chip.html">칩</a></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>라디오 그룹과 낱개 라디오</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th></th><th>라디오 그룹</th><th>라디오 버튼 (낱개)</th></tr></thead>
+            <tbody>
+              <tr><td>배타 선택</td><td>앱이 고른 값 하나를 <code>selected</code>로 넘기면 그룹이 항목을 그린다</td><td>앱이 고른 값 하나를 들고 라디오마다 <code>checked</code>에 "고른 값이 내 값인가"를 싣는다</td></tr>
+              <tr><td>나가는 메시지</td><td><code>select(value)</code></td><td><code>toggle</code> 액션이 만든 메시지. 값은 앱이 정한다</td></tr>
+              <tr><td>Tab</td><td>그룹 전체가 자리 하나. 들어오면 고른 항목</td><td>라디오마다 자리 하나</td></tr>
+              <tr><td>화살표 · Home · End · 글자</td><td>포커스를 옮긴다</td><td>받지 않는다. 포커스 그룹이 없다</td></tr>
+              <tr><td>보조 기술</td><td><code>radio_group</code>(이름) 안의 <code>radio_button</code></td><td><code>radio_button</code>만. 선택 container가 없다</td></tr>
+              <tr><td>항목 하나만 끄기</td><td>설정 칸이 없다</td><td><code>set_enabled(false)</code></td></tr>
+              <tr><td>툴팁 · 라벨 없는 칸</td><td>없다</td><td><code>tooltip</code>, 빈 <code>label</code></td></tr>
+              <tr><td>놓는 법</td><td>세로. <code>height_for</code>로 길이를 구해 담는다</td><td>줄마다 24 논리 픽셀. <code>add_fit</code>으로 가로에도 놓는다</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>상태는 누가 드는가</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>값</th><th>드는 쪽</th><th>라디오에 싣는 자리</th></tr></thead>
+            <tbody>
+              <tr><td>어느 선택지가 골라졌는가</td><td>앱. 값 하나(<code>std::u8string</code>이나 열거형)로 든다</td><td>라디오마다 <code>check_config::checked</code></td></tr>
+              <tr><td>누르면 무엇이 되는가</td><td>앱의 <code>handle</code></td><td>— (<code>toggle</code> 메시지만 나간다)</td></tr>
+              <tr><td>누를 수 있는가</td><td>앱</td><td><code>toggle</code>의 유무, <code>set_enabled</code></td></tr>
+              <tr><td>호버, 눌림, 키보드 포커스</td><td>input thread의 <code>interaction_controller</code></td><td>— (<code>interaction_snapshot</code>)</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout key"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">배타는 앱이 만든다</span>라디오 셋을 누르는 순서대로 켜기만 하면 여럿이 함께 켜진다. 고른 값은 앱이 하나만 들고, 라디오는 모두 그 값에서 <code>checked</code>를 정해야 한다. 라디오를 눌렀을 때 나가는 메시지는 뒤집기가 아니라 "이 값을 고른다"는 절대값이다.</div></div>
+        <div class="prose">
+          <p>부모 체크의 모양을 <code>radio</code>로 바꿔 <code>mixed</code>가 무시되는 것을 보려면 <a class="xref" href="c-checkbox.html#overview">체크박스의 실습</a>을 쓴다. 키와 포커스를 한 그룹에서 돌려 보려면 <a class="xref" href="c-radio-group.html#overview">라디오 그룹의 실습</a>이다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="usage" data-tab="사용 예">
+        <header class="sec-head">
+          <h2>크기를 고르는 라디오 셋 만들기</h2>
+          <p class="lede">가장 짧은 완성 예는 라디오 셋을 세로 stack에 놓는 함수와 <code>handle</code>의 한 갈래다. 그 뒤에 가로 놓기와 하나만 끄기, 켬/끔에 쓰지 않는 이유를 든다.</p>
+        </header>
+        <div class="prose">
+          <p>저장소에는 배타 선택에 낱개 라디오를 쓰는 예제가 없다. 그래서 아래는 직접 쓴 예이고 공개 헤더에 대고 컴파일되는지 확인했다. 순서는 메시지 → 라디오 하나 짓기 → 셋을 stack에 놓기 → 메시지 처리다. 먼저 고른 값을 나르는 메시지와 선택지다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-label="크기 라디오 셋 (직접 작성)" data-compile="pre-radio"><script type="text/plain">
+constexpr luil::ui_element_kind kind_layout { luil::application_element_kind(0) };
+
+// 라디오를 눌렀을 때 나가는 메시지다. 뒤집기가 아니라 "이 값을 고른다"를 싣는다.
+struct choose_size_intent
+{
+    std::u8string value {};
+};
+
+struct size_option
+{
+    std::u8string value {};
+    std::u8string label {};
+};
+
+// 낱개 라디오 하나다. 켜짐은 앱이 든 고른 값과 이 선택지의 값이 같은가로 정한다.
+[[nodiscard]] std::unique_ptr<luil::check_element> make_size_radio(const size_option& option, const std::u8string& chosen)
+{
+    luil::check_config radio {};
+    // id가 { check, owner }라 라디오마다 owner가 달라야 한다.
+    radio.owner = u8"size/" + option.value;
+    radio.style = luil::check_style::radio;
+    radio.label = option.label;
+    radio.checked = option.value == chosen;
+    radio.toggle = luil::make_message_action(choose_size_intent { option.value });
+    return std::make_unique<luil::check_element>(std::move(radio));
+}
+
+// 세로 stack에 줄마다 24 논리 픽셀로 놓는다.
+[[nodiscard]] std::unique_ptr<luil::ui_element> make_size_radios(const std::u8string& chosen)
+{
+    const std::vector<size_option> options { { u8"small", u8"작게" }, { u8"medium", u8"보통" }, { u8"large", u8"크게" } };
+    auto column { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"size-radios" }, luil::stack_config {}) };
+    for (const size_option& option : options)
+        column->add(make_size_radio(option, chosen), luil::check_row_height);
+    return column;
+}
+
+// handle의 한 갈래다. 받은 값을 그대로 고른 값으로 둔다. 같은 값이 거듭 와도 결과가 같다.
+void handle_size(std::u8string& chosen, const luil::app_message& message)
+{
+    if (const auto* const size { message.get<choose_size_intent>() }; size != nullptr)
+        chosen = size->value;
+}
+</script></div>
+        <script type="text/plain" id="pre-radio" data-prelude>
+#include "luil/ui/app_message.h"
+#include "luil/ui/check_element.h"
+#include "luil/ui/stack_element.h"
+#include "luil/ui/ui_element.h"
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
+namespace sample {
+/*SAMPLE*/
+}
+</script>
+        <div class="prose">
+          <ul>
+            <li>고른 값은 앱이 <code>chosen</code> 하나로 든다. 라디오는 설정으로 받은 <code>checked</code>를 그릴 뿐 상태를 따로 들지 않는다. 다음 frame이 <code>chosen</code>에서 다시 계산한다.</li>
+            <li><code>owner</code>는 라디오마다 다르게 준다. 기본값은 빈 텍스트라 owner 없는 라디오 둘은 id가 같아진다. 같은 id가 둘이면 그리기 순서의 첫 element가 임자가 된다.</li>
+            <li><code>toggle</code>이 있어야 눌린다. <code>make_message_action</code>이 메시지를 액션으로 싼다. 라디오는 이 액션만 낸다. 다른 라디오를 끄지 않는다.</li>
+            <li>메시지는 값을 실은 절대값이다. 이미 고른 라디오를 다시 눌러도 같은 메시지가 나가고, <code class="free">handle_size</code>는 같은 값을 다시 넣을 뿐이다. 그래서 고른 라디오를 눌러도 꺼지지 않는다.</li>
+            <li>높이는 <code>check_row_height</code>(24 논리 픽셀)다. 폭은 받은 slot을 다 쓴다.</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-row">가로 한 줄에 놓고 하나만 끄기</h3>
+        <div class="prose">
+          <p>낱개라서 가로 stack에 놓을 수 있다. 체크는 <code>preferred_size</code>가 표시 부분과 라벨의 폭을 답하므로 <code>add_fit</code>이 그 폭으로 담는다. 선택지 하나를 지금 고를 수 없게 하려면 그 라디오만 <code>set_enabled(false)</code>로 끈다. 흐리게 그려지고 눌리지 않고 Tab 자리에서 빠진다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-label="가로 한 줄과 꺼진 선택지 (직접 작성)" data-compile="pre-radio-row"><script type="text/plain">
+// 가로 한 줄이다. 라디오는 위의 make_size_radio로 짓는다. "크게"는 지금 고를 수 없어 꺼 둔다.
+[[nodiscard]] std::unique_ptr<luil::ui_element> make_size_row(const std::u8string& chosen)
+{
+    const std::vector<size_option> options { { u8"small", u8"작게" }, { u8"medium", u8"보통" }, { u8"large", u8"크게" } };
+    luil::stack_config config {};
+    config.direction = luil::stack_direction::row;
+    config.spacing = 12.0f;
+    auto row { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"size-row" }, config) };
+    for (const size_option& option : options)
+    {
+        auto radio { make_size_radio(option, chosen) };
+        if (option.value == u8"large")
+            radio->set_enabled(false);
+        row->add_fit(std::move(radio));
+    }
+    return row;
+}
+</script></div>
+        <script type="text/plain" id="pre-radio-row" data-prelude>
+#include "luil/ui/app_message.h"
+#include "luil/ui/check_element.h"
+#include "luil/ui/stack_element.h"
+#include "luil/ui/ui_element.h"
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
+namespace sample {
+constexpr luil::ui_element_kind kind_layout { luil::application_element_kind(0) };
+
+struct choose_size_intent
+{
+    std::u8string value {};
+};
+
+struct size_option
+{
+    std::u8string value {};
+    std::u8string label {};
+};
+
+[[nodiscard]] std::unique_ptr<luil::check_element> make_size_radio(const size_option& option, const std::u8string& chosen)
+{
+    luil::check_config radio {};
+    radio.owner = u8"size/" + option.value;
+    radio.style = luil::check_style::radio;
+    radio.label = option.label;
+    radio.checked = option.value == chosen;
+    radio.toggle = luil::make_message_action(choose_size_intent { option.value });
+    return std::make_unique<luil::check_element>(std::move(radio));
+}
+/*SAMPLE*/
+}
+</script>
+        <div class="prose">
+          <ul>
+            <li>꺼진 라디오는 고리와 텍스트가 <code>disabled_foreground</code>로 그려진다. 라디오 그룹의 행에는 이 흐린 모양이 없다. 그래서 선택지마다 따로 꺼야 하면 낱개를 쓴다.</li>
+            <li>꺼진 라디오는 포커스를 받지 않는다. hit는 되므로 마우스를 올리면 툴팁은 뜬다. 눌러도 아무것도 나가지 않는다.</li>
+            <li>고른 값이 꺼진 선택지를 가리키고 있으면 앱이 다음 frame에 고른 값을 옮긴다. 라디오는 그것을 대신 하지 않는다.</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-switch">켬/끔 하나에는 쓰지 않는다</h3>
+        <div class="prose">
+          <p>위젯 예제는 세 모양을 보이려고 라디오 모양을 켬/끔 하나("미터법")에 쓴다. 눌러서 켜고 끄는 것은 되지만 보조 기술은 그런 라디오를 끄지 못한다. 이유는 <a class="xref" href="#keyboard">키보드·접근성</a>에 있다. 켬/끔이면 체크박스나 토글 스위치를 쓴다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-src="examples/widgets/choices_section.cpp:64-81" data-path="examples/widgets/choices_section.cpp" data-start="64"><script type="text/plain">
+        // 낱개 컨트롤 셋: 같은 element를 style만 바꿔 쓴다.
+        // 상태는 앱 것이고 element는 "뒤집자"는 메시지만 낸다 — 스스로 바뀌지 않는다.
+        const auto make_check = [](std::u8string owner, const luil::check_style style, std::u8string label, const bool checked) {
+            luil::check_config config {};
+            config.owner = owner;
+            config.style = style;
+            config.label = std::move(label);
+            config.checked = checked;
+            config.toggle = luil::make_message_action(check_intent { std::move(owner) });
+            return std::make_unique<luil::check_element>(std::move(config));
+        };
+
+        luil::stack_config checks_config {};
+        auto checks { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"checks" }, checks_config) };
+        checks->add(make_check(u8"wrap", luil::check_style::checkbox, u8"줄 바꿈 (checkbox)", state.wrap_lines), luil::check_row_height);
+        checks->add(make_check(u8"metric", luil::check_style::radio, u8"미터법 (radio)", state.use_metric), luil::check_row_height);
+        checks->add(make_check(u8"dark", luil::check_style::toggle_switch, u8"어두운 미리보기 (switch)", state.dark_preview), luil::check_row_height);
+        const float checks_height { 3.0f * luil::check_row_height };
+</script></div>
+      </section>
+
+      <section class="sec" id="config" data-tab="설정">
+        <header class="sec-head">
+          <h2>라디오에서 달라지는 설정</h2>
+          <p class="lede">설정 구조체는 체크박스와 같은 <code>check_config</code>다. 아래는 이 모양에서 값이 바뀌거나 뜻이 달라지는 것만 추렸다. 전체 필드는 <a class="xref" href="c-checkbox.html#config">체크박스의 설정</a>에 있다.</p>
+        </header>
+
+        <h3 id="config-style"><code>check_style::radio</code></h3>
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/check_element.h:12-13,16-18,28" data-path="include/luil/ui/check_element.h" data-start="12"><script type="text/plain">
+    enum class check_style
+    {
+⋯@16
+        // 동그라미와 안쪽 점이다. 낱개 배타 선택에 쓴다.
+        //  - 서로 배타적인 묶음은 `choice_group_element`가 낫다.
+        radio,
+⋯@28
+    };
+</script></div>
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/check_element.h:30-49" data-path="include/luil/ui/check_element.h" data-start="30"><script type="text/plain">
+    struct check_config
+    {
+        // 같은 화면에 여럿일 때 구분하는 키다.
+        std::u8string owner {};
+        check_style style { check_style::checkbox };
+        // 비어 있으면 컨트롤만 그린다 (표 안의 칸처럼 라벨이 밖에 있을 때).
+        std::u8string label {};
+        // 켜졌는지다 (앱 상태).
+        bool checked { false };
+        // 일부만 켜졌다 (앱 상태). 폴더 안의 몇 항목만 고른 것, 고른 항목들의 값이 서로 다른 것이다.
+        //  - 참이면 `checked`보다 앞서 가운데 줄로 그리고, 보조 기술은 일부 상태(Indeterminate)로 읽는다.
+        //  - 체크박스만 뜻이 있다. 라디오와 스위치에는 가운데 상태가 없어 무시한다.
+        //  - 누름은 지금처럼 `toggle` 하나다. 일부 상태에서 무엇이 될지는 앱이 정한다 (보통은 켜짐 —
+        //    Windows 탐색기와 Qt의 기본이다). 자식들의 상태를 모아 이 값을 정하는 것은 `aggregate_check`다.
+        bool mixed { false };
+        // 없으면 컨트롤이 눌리지 않는다.
+        // 바꿀 수 없는 자리에 바꾸는 시늉을 두지 않는다.
+        ui_action toggle {};
+        std::u8string tooltip {};
+    };
+</script></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>필드</th><th>이 모양에서의 뜻</th></tr></thead>
+            <tbody>
+              <tr><td><code>style</code></td><td><code>radio</code>를 준다. 켜는 설정은 이것 하나다</td></tr>
+              <tr><td><code>owner</code></td><td>id <code>{ check, owner }</code>다. 라디오마다 달라야 한다. 기본값(빈 텍스트)이 같은 라디오 둘은 id가 겹친다</td></tr>
+              <tr><td><code>label</code></td><td>고리 오른쪽의 텍스트이자 접근 이름이다. 비면 고리만 그린다. 그때 이름은 접근 이름 → search label → 툴팁 순서로 찾는다</td></tr>
+              <tr><td><code>checked</code></td><td>고른 것. 참이면 고리가 <code>accent</code> 색이 되고 안쪽에 점이 찍힌다. 접근 정보에는 <code>checked</code>가 아니라 <code>selected</code>로 간다</td></tr>
+              <tr><td><code>mixed</code></td><td><strong>무시한다.</strong> 그리기에도 접근 정보에도 일부 켜짐이 없다</td></tr>
+              <tr><td><code>toggle</code></td><td>누르면 나가는 액션이다. 라디오가 고르기를 하더라도 이름은 <code>toggle</code>이다. 없으면 눌리지 않고, Tab 자리·손 커서·툴팁도 없다</td></tr>
+              <tr><td><code>tooltip</code></td><td><code>toggle</code>이 있을 때만 걸린다. 라벨이 비면 이것이 접근 이름이다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/check_element_tests.cpp:119-122" data-path="tests/check_element_tests.cpp" data-start="119"><script type="text/plain">
+    // 라디오와 스위치에는 가운데 상태가 없다.
+    luil::check_config radio { box };
+    radio.style = luil::check_style::radio;
+    REQUIRE(luil::check_element { radio }.accessibility().mixed == false);
+</script></div>
+
+        <h3 id="config-size">크기와 그리는 방법</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>부분 (논리 픽셀)</th><th>값</th><th>근거</th></tr></thead>
+            <tbody>
+              <tr><td>줄 높이</td><td>24 (<code>check_row_height</code>). 줄 폭은 받은 slot 전부다</td><td><code>check_element.cpp:113</code>, <code>check_element.h:65</code></td></tr>
+              <tr><td>표시 부분</td><td>폭·높이 14 (<code>check_box_size</code>). 줄 왼쪽에서 4 떨어져 시작하고 세로로 가운데다</td><td><code>check_element.cpp:118</code>, <code>check_element.cpp:131</code></td></tr>
+              <tr><td>고리</td><td>선 1.5. 꺼진 것은 <code>control_border</code>, 고른 것은 <code>accent</code>, 비활성은 <code>disabled_foreground</code></td><td><code>check_element.cpp:170</code>, <code>check_element.cpp:175</code></td></tr>
+              <tr><td>안쪽 점</td><td>지름은 표시 폭의 0.42배로 약 5.9다. 고른 라디오에만, 고리와 같은 색이다</td><td><code>check_element.cpp:227</code></td></tr>
+              <tr><td>텍스트</td><td>표시 부분 오른쪽 8 떨어져 시작한다. 본문 폰트 12. 색은 <code>primary_foreground</code>, 비활성이면 <code>disabled_foreground</code>. 줄 안 폭을 넘으면 뒤를 잘라 <code>…</code>를 붙인다</td><td><code>check_element.cpp:256</code></td></tr>
+              <tr><td>호버 · 눌림</td><td>줄 전체에 <code>button_hover_background</code> · <code>button_pressed_background</code>를 겹친다. 비활성이면 그리지 않는다. 모서리는 <code>control_corner_radius</code>(3)</td><td><code>check_element.cpp:167</code></td></tr>
+              <tr><td><code>preferred_size</code></td><td>폭은 4 + 14 + 4에 라벨이 있으면 8과 텍스트 폭(올림)을 더한 값, 높이는 24다. <code>add_fit</code>이 이 크기로 담는다</td><td><code>check_element.cpp:298</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="code" data-lang="cpp" data-src="src/ui/check_element.cpp:167-180,227-236" data-path="src/ui/check_element.cpp" data-start="167"><script type="text/plain">
+        draw_hover_fill(context, box, id(), interaction, enabled(), context.metrics.control_corner_radius);
+
+        // 꺼진 표시의 선과 켜진 표시의 채움은 팔레트의 역할로만 고른다.
+        const ui_color line { enabled() ? context.palette.control_border : context.palette.disabled_foreground };
+        const ui_color fill { enabled() ? context.palette.accent : context.palette.disabled_foreground };
+        const rect_f mark { indicator_bounds(scale) };
+        // 일부 상태는 체크박스에만 있다 (`check_config::mixed`).
+        const bool mixed { config_.mixed && config_.style == check_style::checkbox };
+        SkPaint stroke { solid_paint(config_.checked || mixed ? fill : line) };
+        stroke.setStyle(SkPaint::kStroke_Style);
+        stroke.setStrokeWidth(1.5f * scale);
+        stroke.setAntiAlias(true);
+        SkPaint solid { solid_paint(fill) };
+        solid.setAntiAlias(true);
+⋯@227
+        case check_style::radio: {
+            context.canvas.drawOval(SkRect::MakeXYWH(mark.x, mark.y, mark.width, mark.height), stroke);
+            if (config_.checked)
+            {
+                const float dot { mark.width * 0.42f };
+                const float inset { (mark.width - dot) / 2.0f };
+                context.canvas.drawOval(SkRect::MakeXYWH(mark.x + inset, mark.y + inset, dot, dot), solid);
+            }
+            break;
+        }
+</script></div>
+        <div class="prose">
+          <p>slot을 키워도 라디오의 bounds 높이는 <code>height_for</code>로 고정이다. 큰 slot에 담아도 위쪽 24 논리 픽셀만 element이고 나머지는 비어 있다 (<code>check_element.cpp:125</code>). 손가락 판정 영역을 넓히는 장치는 없다.</p>
+        </div>
+
+        <h3 id="config-common">공통 설정 (<code>ui_element</code>)</h3>
+        <div class="prose">
+          <ul>
+            <li><code>set_enabled(false)</code>는 흐리게 그리고 포커스와 실행을 막는다. 부모에서 이어지지 않는다. 라디오 줄을 한꺼번에 끄려면 라디오마다 부른다.</li>
+            <li><code>set_access_name</code>은 라벨이 비었을 때만 접근 이름이 된다. 라벨이 있으면 라벨이 이긴다.</li>
+            <li><code>set_preserve_pointer_focus(true)</code>를 달면 눌러도 포커스를 가져오지 않는다. 편집 칸의 포커스와 조합을 지키는 설정이고, <a class="xref" href="c-toggle-button.html">토글 버튼</a>의 서식 툴바가 이것을 쓴다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="events" data-tab="이벤트">
+        <header class="sec-head">
+          <h2>누름은 toggle 메시지 하나이고, 값은 앱이 정한다</h2>
+          <p class="lede">이벤트 표와 앱이 할 일은 체크박스와 같다. 달라지는 것은 그 메시지가 "뒤집기"가 아니라 "이 값을 고른다"로 읽히는 점과 보조 기술의 명령이다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>이벤트</th><th>나가는 것</th><th>스레드</th></tr></thead>
+            <tbody>
+              <tr><td>라디오 줄(라벨 포함)을 누르고 같은 줄 위에서 뗀다</td><td><code>toggle</code> 액션이 돌려준 <code>input_action</code>. 이미 고른 라디오여도 나간다</td><td>input</td></tr>
+              <tr><td>포커스된 라디오에서 Space·Enter (Shift는 허용)</td><td>같은 액션. 좌표는 bounds 한가운데</td><td>input</td></tr>
+              <tr><td>보조 기술의 Select</td><td>이미 고른 라디오면 아무것도 나가지 않는다. 아니면 클릭과 같은 액션. <code>access_click_event</code>로 input thread를 지나 정책 훅 뒤에 나간다</td><td>UI → input</td></tr>
+              <tr><td>보조 기술의 Toggle</td><td>서지 않는다. 라디오는 <code>checked</code>를 싣지 않는다</td><td>—</td></tr>
+              <tr><td>꺼진 라디오를 누른다</td><td>아무것도 나가지 않는다. hit는 되므로 툴팁은 뜬다</td><td>—</td></tr>
+              <tr><td><code>toggle</code>이 없는 라디오를 누른다</td><td>아무것도 나가지 않는다. 눌리지 않는다</td><td>—</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>받은 메시지</th><th>앱이 할 일 (logic thread)</th></tr></thead>
+            <tbody>
+              <tr><td>라디오의 메시지</td><td>고른 값을 메시지의 값으로 둔다. 지금 값을 뒤집지 않는다. 다음 frame이 라디오마다 <code>checked</code>를 새로 정한다. 그 사이 라디오는 옛 값으로 그려진다</td></tr>
+              <tr><td>고른 선택지를 껐다</td><td>다음 frame에 고른 값을 다른 선택지로 옮긴다. 꺼진 라디오가 고른 채로 그려지는 것은 앱이 고칠 일이다</td></tr>
+              <tr><td>할 일이 없어진 라디오</td><td>다음 frame에서 <code>toggle</code>을 비우거나 <code>set_enabled(false)</code>로 끈다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">액션은 input thread나 UI thread에서 불린다</span>액션 람다는 앱 상태를 참조로 잡지 않는다. build 때의 값을 <strong>값으로 캡처</strong>해 메시지만 짓는다. 상태를 바꾸는 곳은 logic thread의 <code>handle</code> 하나다 (<a class="xref" href="messaging.html#s9">input_action</a>).</div></div>
+        <div class="prose">
+          <p>체크박스의 이벤트와 한 번의 누름이 지나가는 길은 <a class="xref" href="c-checkbox.html#events">체크박스의 이벤트</a>에 있다. 보조 기술의 Select가 이미 고른 라디오를 거르는 것은 <code>plan_access_request</code>다 (<code>accessibility.cpp:78</code>).</p>
+        </div>
+      </section>
+
+      <section class="sec" id="keyboard" data-tab="키보드·접근성">
+        <header class="sec-head">
+          <h2>라디오마다 Tab 자리, 읽히는 역할은 radio_button</h2>
+          <p class="lede">키는 체크박스와 같다. 화살표로 옆 라디오에 가는 키가 없고, 선택 container가 없어 보조 기술이 그룹으로 묶어 읽지 않는다.</p>
+        </header>
+
+        <h3>키</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>키</th><th>포커스 자리</th><th>하는 일</th><th>근거</th></tr></thead>
+            <tbody>
+              <tr><td>Tab · Shift+Tab</td><td>—</td><td><code>toggle</code>이 있고 켜진 라디오에 선다. 라디오마다 자리 하나다. 그리기 순서가 Tab 순서다</td><td><code>ui_element.cpp:420</code>, <code>ui_element.cpp:466</code></td></tr>
+              <tr><td>Space · Enter (Shift 허용)</td><td><code>toggle</code>이 있는 켜진 라디오</td><td>그 액션을 클릭과 같은 길로 실행한다</td><td><code>ui_interaction.cpp:4319</code></td></tr>
+              <tr><td>Ctrl·Alt·Meta + Space·Enter</td><td>어디든</td><td>실행하지 않고 정책으로 흐른다 (macOS Command도 같다)</td><td><code>ui_events.h:509</code></td></tr>
+              <tr><td>화살표 · Home · End · 글자</td><td>낱개 라디오</td><td>라디오가 받지 않는다. 포커스 그룹을 세우지 않아 옆 라디오로 가는 키가 없다</td><td><code>check_element.cpp:101</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <p>키 표 전체와 포커스 규칙은 <a class="xref" href="c-checkbox.html#keyboard">체크박스의 키보드·접근성</a>에 있다. 라디오 여럿을 화살표로 돌리고 Tab에서 한 자리로 접으려면 라디오 그룹이다.</p>
+        </div>
+
+        <h3>포커스</h3>
+        <div class="prose">
+          <ul>
+            <li>누를 수 있으면 Tab 자리다. <code>toggle</code>이 없는 라디오는 hit도 Tab도 아니다 (<code>check_element_tests.cpp:48</code>).</li>
+            <li>꺼진 라디오는 Tab 순서에서 빠진다. 포커스 판정(<code>focusable</code>)이 <code>enabled</code>를 본다.</li>
+            <li>누르면 그 라디오가 논리 포커스를 받지만 테는 그리지 않는다. 테는 키보드로 옮긴 포커스에만 선다 (<code>ui_interaction.cpp:1437</code>).</li>
+            <li>그룹이 아니므로 "들어오는 자리"가 따로 없다. Tab은 그리기 순서로 라디오를 하나씩 지난다. 고른 라디오에 먼저 서게 하는 규칙은 없다.</li>
+          </ul>
+        </div>
+
+        <h3>보조 기술이 읽는 것</h3>
+        <div class="code" data-lang="cpp" data-src="src/ui/check_element.cpp:266-296" data-path="src/ui/check_element.cpp" data-start="266"><script type="text/plain">
+    access_info check_element::accessibility() const
+    {
+        access_info info {};
+        switch (config_.style)
+        {
+        case check_style::toggle_button:
+        case check_style::toggle_chip:
+            info.role = access_role::button;
+            break;
+        case check_style::checkbox:
+            info.role = access_role::check_box;
+            break;
+        case check_style::radio:
+            info.role = access_role::radio_button;
+            break;
+        case check_style::toggle_switch:
+            info.role = access_role::toggle_switch;
+            break;
+        }
+        // 라벨이 밖에 있는 칸(표 안)은 접근 이름 술어가 답한다. 표는 tooltip에 행 이름을 적어 그 끝자리로 읽힌다.
+        info.name = config_.label.empty() ? access_name() : config_.label;
+        // 라디오는 켬/끔이 아니라 **묶음 안의 하나를 고르는** 값이다.
+        // UIA도 그래서 Toggle이 아니라 SelectionItem으로 읽는다
+        // (accessibility-action-design.md).
+        if (config_.style == check_style::radio)
+            info.selected = config_.checked;
+        else
+            info.checked = config_.checked;
+        info.mixed = config_.mixed && config_.style == check_style::checkbox;
+        return info;
+    }
+</script></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>역할</th><th>이름</th><th>상태</th><th>실행</th></tr></thead>
+            <tbody>
+              <tr><td><code>radio_button</code></td><td><code>label</code>. 비면 접근 이름 → search label → 툴팁</td><td><code>selected</code>. <code>checked</code>와 <code>mixed</code>는 싣지 않는다</td><td>Select. Toggle과 Invoke는 서지 않는다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <ul>
+            <li>켬/끔이 아니라 <strong>그룹 안의 하나를 고르는</strong> 값으로 읽힌다. UIA도 Toggle이 아니라 SelectionItem으로 읽는다 (<code>check_element.cpp:287</code>).</li>
+            <li>Select가 이미 고른 라디오면 할 일이 없다. Toggle은 <code>checked</code>가 없어 서지 않는다. 그래서 낱개 라디오 하나는 보조 기술로 <strong>끄지 못한다</strong>. 켬/끔이 필요하면 체크박스나 토글 스위치다 (<code>accessibility.cpp:73</code>, <code>accessibility.cpp:78</code>).</li>
+            <li>선택 container가 없다. UIA의 SelectionContainer는 빈 답이고, 그룹 이름과 "하나만 고른다"는 정보가 읽히지 않는다 (<code>uia_provider.cpp:1810</code>). 이름 있는 그룹으로 읽히려면 라디오 그룹이다.</li>
+            <li>OS마다 읽히는 길은 <a class="xref" href="#platforms">플랫폼</a>에 있다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="platforms" data-tab="플랫폼">
+        <header class="sec-head">
+          <h2>코드는 하나, 읽히는 길은 OS마다 다르다</h2>
+          <p class="lede">그리기와 판정에는 플랫폼 분기가 없다. 달라지는 것은 입력 장치와 접근성 다리가 <code>radio_button</code>과 <code>selected</code>를 옮기는 방식이다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>항목</th><th>Windows</th><th>macOS</th><th>iOS</th><th>Android</th></tr></thead>
+            <tbody>
+              <tr><td>역할</td><td>RadioButton</td><td><code>AXRadioButton</code></td><td>Button 특성</td><td>소비하는 코드가 없다</td></tr>
+              <tr><td>고름이 읽히는 길</td><td>SelectionItem 패턴의 <code>IsSelected</code>. Toggle 패턴은 없다</td><td>값(<code>AXValue</code>)이 고르면 1, 아니면 0. <code>AXPress</code>가 Select로 간다</td><td>Selected 특성</td><td>—</td></tr>
+              <tr><td>선택 container</td><td>없다. SelectionContainer가 빈 답이다</td><td>—</td><td>—</td><td>—</td></tr>
+              <tr><td>근거</td><td><code>uia_provider.cpp:45</code>, <code>uia_provider.cpp:1165</code>, <code>uia_provider.cpp:1787</code></td><td><code>accessibility_mapping.cpp:109</code>, <code>accessibility_mapping.cpp:216</code>, <code>accessibility_mapping.cpp:259</code></td><td><code>accessibility_ios.mm:261</code>, <code>accessibility_ios.mm:306</code></td><td><code>src/android</code> 아래에서 접근성 코드를 찾지 못했다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <ul>
+            <li>터치에는 호버가 없다. 호버 바탕은 포인터가 올라 있을 때만 서므로 터치에서는 눌림 바탕만 보인다.</li>
+            <li>터치 크기는 줄 높이 24 논리 픽셀 그대로다. slot을 키워도 눌리는 곳은 그 위쪽 24다. <code>arrange</code>를 읽은 결론이고 기기에서 재 보지 않았다.</li>
+            <li>그리기는 모든 플랫폼에서 같은 Skia 코드다. 고리와 점의 색은 팔레트의 역할이라 라이트·다크 테마를 따른다. 고대비에서의 모양은 직접 켜 보지 않았다.</li>
+            <li>macOS와 iOS의 결과는 코드를 읽은 것이고 VoiceOver로 확인하지 않았다. Windows의 결과도 스크린 리더로 직접 확인하지 않았다.</li>
+            <li>체크박스와 공통인 플랫폼 항목은 <a class="xref" href="c-checkbox.html#platforms">체크박스의 플랫폼</a>에 있다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="troubleshooting" data-tab="문제 해결">
+        <header class="sec-head">
+          <h2>라디오가 조용히 틀릴 때</h2>
+          <p class="lede">오류 없이 화면이나 읽기가 기대와 다르게 도는 자리들이다. 문제 상황마다 원인, 해결, 확인 방법을 적었다.</p>
+        </header>
+
+        <h3>라디오 여럿이 함께 켜진다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>배타는 라디오가 아니라 앱이 만든다. 라디오마다 켜짐을 따로 들고 누른 것만 켜면 이전 것이 꺼지지 않는다.</dd>
+          <dt>해결</dt><dd>고른 값을 앱이 하나만 든다. 라디오마다 <code>checked = (고른 값 == 이 라디오의 값)</code>로 넘기고, <code>handle</code>은 메시지의 값을 고른 값에 둔다.</dd>
+          <dt>확인</dt><dd>다음 frame에 <code>checked</code>가 참인 라디오가 하나다. 같은 값을 거듭 눌러도 그대로다.</dd>
+        </dl>
+
+        <h3>고른 라디오를 눌렀더니 꺼진다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>앱이 메시지를 뒤집기로 처리한다. <code>toggle</code>이라는 이름 때문에 지금 값을 반대로 두기 쉽다.</dd>
+          <dt>해결</dt><dd>메시지에 값을 싣고, 받으면 그 값을 고른 값으로 둔다. 라디오는 눌러서 끄는 컴포넌트가 아니다.</dd>
+          <dt>확인</dt><dd>고른 라디오를 거듭 눌러도 켜진 채다.</dd>
+        </dl>
+
+        <h3>두 라디오가 같이 눌리거나 호버가 엉킨다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>id가 <code>{ check, owner }</code>인데 <code>owner</code> 기본값이 빈 텍스트다. owner를 주지 않은 라디오 둘은 id가 같고, 같은 id가 둘이면 그리기 순서의 첫 element가 임자가 된다.</dd>
+          <dt>해결</dt><dd>라디오마다 다른 <code>owner</code>를 준다. 선택지의 값을 접두와 붙여 쓰면 된다 (예: <code>size/small</code>).</dd>
+          <dt>확인</dt><dd><code>ui_tree::duplicate_ids</code>가 비어 있다.</dd>
+        </dl>
+
+        <h3>화살표로 옆 라디오에 갈 수 없다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>낱개 라디오는 포커스 그룹이 아니다. 라디오마다 Tab 자리이고 화살표·Home·End·글자는 받지 않는다.</dd>
+          <dt>해결</dt><dd>그대로 Tab으로 간다. 화살표로 돌리고 Tab에서 한 자리로 접으려면 <a class="xref" href="c-radio-group.html">라디오 그룹</a>을 쓴다.</dd>
+          <dt>확인</dt><dd>라디오 셋에서 Tab이 셋을 차례로 지난다.</dd>
+        </dl>
+
+        <h3>스크린 리더가 그룹 이름을 읽지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>낱개 라디오는 선택 container가 없다. 항목의 <code>radio_button</code>만 읽히고 "무엇을 고르는 중인가"와 "하나만 고른다"가 빠진다.</dd>
+          <dt>해결</dt><dd>이름 있는 그룹으로 읽혀야 하면 <a class="xref" href="c-radio-group.html">라디오 그룹</a>의 <code>name</code>을 쓴다. 낱개를 써야 하면 화면에 머리글을 세우고 각 라디오의 라벨에 맥락을 담는다.</dd>
+          <dt>확인</dt><dd>라디오의 <code>accessibility().role</code>이 <code>radio_button</code>이고 감싸는 <code>radio_group</code>이 없다.</dd>
+        </dl>
+
+        <h3>스크린 리더로 라디오를 끄지 못한다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>켬/끔 하나에 라디오를 썼다. 라디오는 <code>selected</code>만 싣고 이미 고른 것의 Select는 아무 일도 하지 않으며, <code>checked</code>가 없어 Toggle도 없다.</dd>
+          <dt>해결</dt><dd>켬/끔이면 <a class="xref" href="c-checkbox.html">체크박스</a>나 <a class="xref" href="c-toggle-switch.html">토글 스위치</a>를 쓴다.</dd>
+          <dt>확인</dt><dd>그 컨트롤이 <code>checked</code>를 싣고 보조 기술에 Toggle이 선다.</dd>
+        </dl>
+
+        <h3>라벨 없는 라디오의 이름이 읽히지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>이름은 라벨이고, 비면 접근 이름 → search label → 툴팁 순서다. 툴팁은 <code>toggle</code>이 있을 때만 걸린다.</dd>
+          <dt>해결</dt><dd><code>label</code>을 비울 때 <code>tooltip</code>과 <code>toggle</code>을 함께 주거나 <code>set_access_name</code>을 준다.</dd>
+          <dt>확인</dt><dd><code>accessibility().name</code>이 비어 있지 않다.</dd>
+        </dl>
+
+        <h3>큰 칸에 담았는데 눌리는 곳이 작다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>라디오의 bounds 높이는 slot이 아니라 <code>height_for</code>(24 논리 픽셀)다. 큰 slot에 담아도 위쪽 24만 element이고 나머지는 비어 있다.</dd>
+          <dt>해결</dt><dd>라이브러리에는 판정 영역을 넓히는 설정이 없다. 큰 slot은 줄 사이의 빈 간격으로만 남는다.</dd>
+          <dt>확인</dt><dd>라디오의 <code>bounds().height</code>가 24 × 배율이다 (<code>check_element_tests.cpp:30</code>).</dd>
+        </dl>
+
+        <h3>일부 켜짐으로 설정했는데 보이지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd><code>mixed</code>는 체크박스만 뜻이 있다. 라디오에 줘도 그리기와 접근 정보 모두 무시한다.</dd>
+          <dt>해결</dt><dd>일부 켜짐이 필요하면 <a class="xref" href="c-checkbox.html">체크박스</a>다.</dd>
+          <dt>확인</dt><dd>라디오의 <code>accessibility().mixed</code>가 거짓이다 (<code>check_element_tests.cpp:107</code>).</dd>
+        </dl>
+
+        <h3 id="faq">자주 묻는 질문</h3>
+        <div class="faq-list">
+          <details class="faq"><summary>라디오 버튼은 어떻게 만드나?</summary><div class="faq-a"><p class="faq-short"><code>check_config</code>의 <code>style</code>을 <code>check_style::radio</code>로 주고 <code>check_element</code>를 짓는다.</p><p>라벨, 켜짐(<code>checked</code>), 누르면 나가는 <code>toggle</code> 액션을 준다. 다른 설정과 크기는 체크박스와 같다 (<a class="xref" href="#usage">사용 예</a>).</p></div></details>
+          <details class="faq"><summary>라디오 여럿을 배타적으로 만들려면?</summary><div class="faq-a"><p class="faq-short">앱이 고른 값 하나를 들고 라디오마다 <code>checked</code>를 그 값에서 정한다.</p><p>라이브러리는 라디오끼리 끄지 않는다. 배타 선택이 중심이면 <a class="xref" href="c-radio-group.html">라디오 그룹</a>이 이것을 대신 그려 준다.</p></div></details>
+          <details class="faq"><summary>라디오 그룹과 라디오 버튼은 언제 갈라 쓰나?</summary><div class="faq-a"><p class="faq-short">선택지가 한 덩어리로 이어지면 그룹, 선택지 사이에 다른 컴포넌트가 끼거나 선택지마다 따로 다뤄야 하면 낱개다.</p><p>그룹은 Tab 한 자리, 화살표 이동, 이름 있는 선택 container가 따라온다. 낱개는 선택지마다 끄거나 툴팁을 달 수 있고 가로로 놓을 수 있다.</p></div></details>
+          <details class="faq"><summary>라디오 하나만 켬/끔으로 써도 되나?</summary><div class="faq-a"><p class="faq-short">권하지 않는다. 보조 기술이 끄지 못한다.</p><p>라디오는 고르기(Select)로 읽혀 이미 고른 것을 다시 고르는 것은 아무 일도 하지 않는다. 켬/끔은 체크박스나 토글 스위치다.</p></div></details>
+          <details class="faq"><summary>화살표로 옆 라디오에 갈 수 있나?</summary><div class="faq-a"><p class="faq-short">낱개로는 안 된다. Tab으로 간다.</p><p>낱개 라디오는 포커스 그룹을 세우지 않는다. 라디오 그룹은 ↑/↓로 돈다.</p></div></details>
+          <details class="faq"><summary>선택지 하나만 흐리게 끄는 길이 있나?</summary><div class="faq-a"><p class="faq-short">낱개라서 된다. 그 라디오에 <code>set_enabled(false)</code>를 건다.</p><p>고리와 텍스트가 흐려지고 눌리지 않으며 Tab 자리에서 빠진다. 라디오 그룹의 행에는 이 길이 없다.</p></div></details>
+          <details class="faq"><summary>라디오를 가로로 놓을 수 있나?</summary><div class="faq-a"><p class="faq-short">가로 stack에 <code>add_fit</code>으로 놓는다.</p><p>체크의 <code>preferred_size</code>가 표시 부분과 라벨의 폭을 답한다. 그룹 안의 라디오 행은 세로뿐이다.</p></div></details>
+          <details class="faq"><summary>라벨 없이 쓸 수 있나?</summary><div class="faq-a"><p class="faq-short">쓸 수 있다. <code>label</code>을 비우고 <code>tooltip</code>과 <code>toggle</code>을 함께 준다.</p><p>입력 칸 옆의 "직접 입력"처럼 라벨이 칸 밖에 있을 때 쓴다. 라벨 없는 체크의 이름 규칙은 같다 (<a class="xref" href="c-checkbox.html#usage">체크박스의 사용 예</a>).</p></div></details>
+        </div>
+      </section>
+
+      <section class="sec" id="related" data-tab="관련">
+        <header class="sec-head">
+          <h2>함께 보는 문서</h2>
+          <p class="lede">바탕이 되는 체크박스, 배타 선택을 맡는 라디오 그룹, 긴 조리법, 바탕이 되는 개념이다.</p>
+        </header>
+        <h3>관련 컴포넌트</h3>
+        <ul class="hub-list">
+          <li><a href="c-checkbox.html"><span class="hub-t">체크박스</span><span class="hub-d">이 모드의 바탕이다. 설정·이벤트·키 표·플랫폼의 전체가 있다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-radio-group.html"><span class="hub-t">라디오 그룹</span><span class="hub-d">서로 배타적인 선택지 여럿을 고르는 곳에 쓴다. 화살표와 선택 container가 따라온다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-segmented-control.html"><span class="hub-t">세그먼트 컨트롤</span><span class="hub-d">가로 한 판 위의 칸에서 하나를 고른다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-toggle-switch.html"><span class="hub-t">토글 스위치</span><span class="hub-d">켜고 끄는 즉시 적용되는 설정에 쓴다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-toggle-button.html"><span class="hub-t">토글 버튼</span><span class="hub-d">눌린 상태가 남는 텍스트 버튼이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-chip.html"><span class="hub-t">칩</span><span class="hub-d">여럿을 함께 켜는 알약 줄이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-stack.html"><span class="hub-t">스택</span><span class="hub-d">라디오를 세로나 가로로 담는 레이아웃이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+        <h3>조리법</h3>
+        <ul class="hub-list">
+          <li><a href="choices.html#build-checks"><span class="hub-t">체크박스·라디오·스위치 낱개</span><span class="hub-d">같은 element를 <code>style</code>만 바꿔 쓰는 전체 순서다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="choices.html#build-labelless"><span class="hub-t">라벨 없는 체크</span><span class="hub-d">라벨이 칸 밖에 있을 때 이름과 툴팁을 주는 법이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="choices.html#build-radio"><span class="hub-t">라디오 그룹 만들기</span><span class="hub-d">선택지 여럿이면 이 조리법을 쓴다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+        <h3>개념</h3>
+        <ul class="hub-list">
+          <li><a href="input.html#s7"><span class="hub-t">포커스의 규칙</span><span class="hub-d">Tab 자리와 포커스 그룹이다. 낱개 라디오가 그룹이 아닌 이유다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="ui-tree.html#s2"><span class="hub-t">element의 정체성은 id다</span><span class="hub-d">owner가 겹치면 생기는 일이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="accessibility.html#build-actions"><span class="hub-t">보조 기술의 명령 받기</span><span class="hub-d">Select 같은 명령이 메시지가 되는 길이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="messaging.html#s9"><span class="hub-t">input_action</span><span class="hub-d">액션이 만든 메시지가 logic thread로 가는 길이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+      </section>
+
+      <!-- auto:headers — tools/gen_pages.py가 manifest.json에서 채운다. 손으로 고치지 않는다. -->
+      <section class="sec" id="headers" data-toc="관련 헤더">
+        <header class="sec-head">
+          <h2>이 문서가 다루는 헤더</h2>
+          <p class="lede">이 문서의 내용이 기대는 공개 헤더다. 기호를 누르면 API 찾아보기에서 주석과 선언 원문을 본다.</p>
+        </header>
+        <div class="hdr-list">
+          <div class="hdr">
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/check_element.h" target="_blank" rel="noopener">include/luil/ui/check_element.h</a><span class="n">최상위 기호 9</span></div>
+            <div class="hdr-syms"><a href="api.html#check-style" title="열거형"><span class="kb e">E</span>check_style</a><a href="api.html#check-config" title="구조체"><span class="kb t">S</span>check_config</a><a href="api.html#check-state" title="열거형"><span class="kb e">E</span>check_state</a><a href="api.html#aggregate-check" title="함수"><span class="kb f">f</span>aggregate_check</a><a href="api.html#check-row-height" title="상수"><span class="kb ">k</span>check_row_height</a><a href="api.html#check-box-size" title="상수"><span class="kb ">k</span>check_box_size</a><a href="api.html#check-switch-width" title="상수"><span class="kb ">k</span>check_switch_width</a><a href="api.html#check-switch-height" title="상수"><span class="kb ">k</span>check_switch_height</a><a href="api.html#check-element" title="클래스"><span class="kb t">C</span>check_element</a></div>
+          </div>
+        </div>
+      </section>
+      <!-- /auto:headers -->
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

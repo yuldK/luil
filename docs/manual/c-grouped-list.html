@@ -1,0 +1,629 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>그룹 리스트 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — grouped_list_element로 그룹 머리행이 스크롤 중에도 위에 붙는 리스트를 만드는 법: 스크롤 뷰에 담기, 그룹 접기, 설정, 머리행 메시지, 키보드와 보조 기술, 휠·터치 라우팅, 문제 해결.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+<style>
+  /* 문제 해결의 원인·해결·확인 (c-tree-view.html과 같은 꼴) */
+  .fix { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; margin: 0 0 6px; font-size: var(--fs-sm); }
+  .fix dt { color: var(--fg-3); font-weight: 600; }
+  .fix dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+  @media (max-width: 480px) { .fix { grid-template-columns: minmax(0, 1fr); gap: 2px; } .fix dd { margin-bottom: 6px; } }
+</style>
+</head>
+<body data-page="c-grouped-list">
+<header class="topbar"></header>
+
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head c-head">
+      <div class="crumbs" data-auto></div>
+      <figure class="c-preview"><img data-preview="grouped-list" alt="luil이 그린 그룹 리스트. 'ㄱ' 머리행 아래 강민준·김서연, 'ㄴ' 머리행 아래 남지우, 'L' 머리행 아래 Lee, Alex가 이어진다. 머리행은 옅은 회색 바탕에 작은 회색 텍스트이고 아래에 구분선이 있다." width="320" height="180"></figure>
+      <div class="c-title">
+        <h1>그룹 리스트</h1>
+        <p class="summary">그룹 머리행이 스크롤 중에도 창 위에 붙어 있는 리스트다. 앱이 그룹마다 제목과 행 내용을 지어 넘기면 리스트는 머리행을 창 위에 고정하고, 다음 그룹이 다가오면 밀어 올린다. 선택과 커서는 없고, 흘리는 일은 감싼 스크롤 뷰가 맡는다.</p>
+        <p class="c-types"><code>grouped_list_element</code> <code>grouped_list_config</code> <code>list_group</code> <code>list_header_height</code></p>
+      </div>
+    </header>
+
+    <div class="doc-body" data-tabs>
+
+      <section class="sec" id="overview" data-tab="개요">
+        <header class="sec-head">
+          <h2>그룹 리스트는 스크롤 뷰 안의 내용이다</h2>
+          <p class="lede"><code>grouped_list_element</code>는 스스로 흘리지 않는다. <code>scroll_view_element</code>의 내용으로 두면 그 창의 스크롤 값을 읽어 머리행을 창 위에 붙인다.</p>
+        </header>
+        <div class="prose">
+          <p>연락처의 "ㄱ·ㄴ·ㄷ", 기록의 "오늘·이번 주·지난"처럼 긴 내용을 몇 개의 그룹으로 나눠 보일 때 쓴다. 앱은 그룹마다 <code>list_group { key, title, content_height, content }</code>를 짓는다. <code>content</code>는 그 그룹의 행을 담은 element 하나이고, 무엇을 담을지는 앱이 정한다. 측정 단계가 없으므로 그 높이(<code>content_height</code>)도 앱이 알린다.</p>
+          <p>리스트는 그룹마다 머리행(24 논리 픽셀, <code>list_header_height</code>)과 내용을 차례로 쌓는다. 머리행은 제자리보다 위로 흘러가면 창 위에 붙고, 그룹 끝을 넘지 못해 다음 머리행이 다가오면 밀려 올라간다. 머리행은 불투명한 바탕으로 아래를 지나가는 행을 덮고, 겹친 자리의 클릭도 머리행이 받는다.</p>
+          <p>행의 선택·커서·키보드 모델은 없다. 리스트가 쥐는 것은 머리행의 자리와 머리행을 누른 메시지(<code>activate</code>) 하나뿐이다.</p>
+        </div>
+
+        <h3>이 컴포넌트가 맞나</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>하고 싶은 것</th><th>쓰는 것</th><th>문서</th></tr></thead>
+            <tbody>
+              <tr><td>그룹 제목이 스크롤 중에도 위에 붙는 긴 내용</td><td><code>grouped_list_element</code></td><td><a class="xref" href="#usage">이 문서</a></td></tr>
+              <tr><td>머리행을 눌러 그룹을 접고 펴기</td><td><code>grouped_list_config::activate</code> + 앱의 접힌 집합</td><td><a class="xref" href="#usage-collapse">이 문서</a></td></tr>
+              <tr><td>행을 고르고 화살표·Page로 훑는 긴 리스트</td><td><code>virtual_list_element</code></td><td><a class="xref" href="c-virtual-list.html">가상 리스트</a></td></tr>
+              <tr><td>짧은 리스트에서 하나 고르기</td><td><code>list_element</code></td><td><a class="xref" href="c-list.html">리스트</a></td></tr>
+              <tr><td>여러 단계로 접고 펴는 계층</td><td><code>virtual_list_element</code> + <code>set_expanded</code></td><td><a class="xref" href="c-tree-view.html">트리 뷰</a></td></tr>
+              <tr><td>설정 화면의 접고 펴는 칸 하나</td><td><code>group_element</code></td><td><a class="xref" href="c-expander.html">익스팬더</a></td></tr>
+              <tr><td>그룹 없이 내용을 세로로 흘리기만</td><td><code>scroll_area_element</code></td><td><a class="xref" href="c-scroll-view.html">스크롤 뷰</a></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>상태는 누가 드는가</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>값</th><th>드는 쪽</th><th>싣는 자리</th></tr></thead>
+            <tbody>
+              <tr><td>그룹 (키·제목·내용·내용 높이)</td><td>앱</td><td><code>grouped_list_element</code> 생성자의 <code>groups</code></td></tr>
+              <tr><td>접힌 그룹</td><td>앱 (라이브러리 기능이 아니다)</td><td>접힌 그룹의 <code>content</code>와 <code>content_height</code>를 비운다</td></tr>
+              <tr><td>스크롤 위치</td><td>앱</td><td>감싼 창의 <code>scroll_view_config::scroll_offset</code></td></tr>
+              <tr><td>행의 상태 (고른 행 따위)</td><td>앱</td><td>앱이 지은 <code>content</code> 안</td></tr>
+              <tr><td>키보드 포커스, 호버, 눌림</td><td>input thread의 <code>interaction_controller</code></td><td>— (<code>interaction_snapshot</code>)</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>머리행이 붙는 규칙</h3>
+        <div class="code" data-lang="cpp" data-src="src/ui/grouped_list_element.cpp:107-131" data-path="src/ui/grouped_list_element.cpp" data-start="107"><script type="text/plain">
+    void grouped_list_element::arrange(const arrange_context& context)
+    {
+        const float scale { context.scale > 0.0f ? context.scale : 1.0f };
+        set_bounds({ context.slot.x, context.slot.y, context.slot.width, content_height_ * scale });
+
+        // slot은 흘러간 만큼 위로 올라가 있으므로 창의 윗변은 여기서 되짚을 수 있다.
+        const float viewport_top { context.slot.y + context.scroll_offset * scale };
+        const float header_height { list_header_height * scale };
+        for (const entry& item : entries_)
+        {
+            const float begin_y { context.slot.y + item.begin * scale };
+            const float end_y { begin_y + header_height + item.content_height * scale };
+            if (item.content != nullptr)
+                item.content->arrange(context.for_child({ context.slot.x, begin_y + header_height, context.slot.width, item.content_height * scale }));
+
+            // 머리행은 제자리보다 아래로는 창 위에 붙고, 그룹 끝을 넘지 못해
+            // 다음 머리행이 다가오면 밀려 올라간다.
+            float header_y { begin_y };
+            if (header_y < viewport_top)
+                header_y = viewport_top;
+            if (header_y > end_y - header_height)
+                header_y = end_y - header_height;
+            item.header->arrange(context.for_child({ context.slot.x, header_y, context.slot.width, header_height }));
+        }
+    }
+</script></div>
+        <div class="prose">
+          <p>창의 윗변은 받은 slot과 문맥의 스크롤 값으로 되짚는다(<code>slot.y + scroll_offset × scale</code>). 그래서 감싼 스크롤 창이 문맥에 스크롤 값을 실어 줘야 머리행이 붙는다. <code>scroll_view_element</code>가 그 일을 하고, 사이에 스택·사이드바 같은 컨테이너가 몇 겹 끼어도 값이 이어진다 (<code>tests/grouped_list_element_tests.cpp</code>의 "several layers" 테스트).</p>
+        </div>
+        <div class="callout key"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">선택이 없는 리스트다</span>그룹 리스트는 행을 고르지 않는다. 행을 눌러 고르는 기능이 필요하면 앱이 내용 안의 행에 액션을 달거나, 그룹마다의 행을 <code>list_element</code>로 짓는다. 그 경우 고른 키와 키보드는 그 리스트의 규칙을 따른다.</div></div>
+      </section>
+
+      <section class="sec" id="usage" data-tab="사용 예">
+        <header class="sec-head">
+          <h2>그룹 리스트 만들기</h2>
+          <p class="lede">가장 짧은 완성 예는 데모의 "오늘·이번 주·지난" 기록이다. 그 뒤에 휠 잇기, 그룹 접기, 내용 짓기를 든다.</p>
+        </header>
+
+        <h3>기록 세 그룹: 가장 짧은 완성 예</h3>
+        <div class="prose">
+          <p><code>examples/demo/lists_page.cpp</code>의 그룹 리스트다. 그룹마다 행을 세로 스택으로 짓고 높이를 알린 뒤, 리스트를 스크롤 뷰의 내용으로 둔다.</p>
+        </div>
+        <div class="code tall" data-lang="cpp" data-src="examples/demo/lists_page.cpp:526-570" data-path="examples/demo/lists_page.cpp" data-start="526"><script type="text/plain">
+    std::unique_ptr<luil::ui_element> lists_page::make_grouped_section(const float viewport_height)
+    {
+        // 머리행을 누르면 어느 그룹인지 토스트로 보여 준다 (activate factory의 예).
+        luil::grouped_list_config config {};
+        config.owner = u8"history";
+        config.activate = [](const std::u8string& key) { return luil::make_app_action(toast_request_intent { u8"그룹 머리행: " + key, luil::toast_severity::info }); };
+
+        const auto make_rows = [](const std::u8string_view prefix, const int count) {
+            luil::stack_config rows_config {};
+            auto rows { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"rows-" + std::u8string { prefix } }, rows_config) };
+            for (int index = 1; index <= count; ++index)
+                rows->add(make_label(luil::ui_element_id { kind_text, std::u8string { prefix } + u8"-" + to_u8(index) }, u8"    " + std::u8string { prefix } + u8" 문서 " + to_u8(index), 11.0f,
+                              luil::label_color_role::primary),
+                    grouped_row_height);
+            return rows;
+        };
+
+        std::vector<luil::list_group> groups {};
+        const auto add_group = [&](std::u8string key, std::u8string title, const int count) {
+            luil::list_group group {};
+            group.key = std::move(key);
+            group.title = std::move(title);
+            group.content_height = static_cast<float>(count) * grouped_row_height;
+            group.content = make_rows(group.key, count);
+            groups.push_back(std::move(group));
+        };
+        add_group(u8"오늘", u8"오늘", 4);
+        add_group(u8"이번 주", u8"이번 주", 6);
+        add_group(u8"지난", u8"지난", 8);
+
+        auto list { std::make_unique<luil::grouped_list_element>(std::move(config), std::move(groups)) };
+        list->set_access_name(u8"그룹 머리행 목록");
+        const float content_height { list->content_height() };
+        grouped_scroll_ = luil::clamp_scroll(content_height, viewport_height, grouped_scroll_);
+
+        auto view { std::make_unique<luil::scroll_view_element>(luil::ui_element_id { kind_grouped_list }, luil::scroll_view_config { content_height, grouped_scroll_ }) };
+        view->set_content(std::move(list));
+
+        luil::panel_config surface_panel {};
+        surface_panel.background = [](const luil::ui_color_palette& palette) { return palette.surface_background; };
+        surface_panel.corner_radius = 6.0f;
+        auto panel { std::make_unique<luil::panel_element>(luil::ui_element_id { kind_layout, u8"grouped-panel" }, std::move(surface_panel)) };
+        panel->set_content(std::move(view));
+        return panel;
+    }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>content_height</code>는 앱이 계산한다. 여기서는 행 수 × 행 높이다. 실제 내용 높이와 어긋나면 머리행이 밀려 올라가는 자리와 스크롤 끝이 함께 어긋난다.</li>
+            <li>리스트를 지은 뒤 <code>content_height()</code>(머리행 높이 합 + 내용 높이 합)를 읽어 스크롤 뷰에 같은 값을 준다. 그 전에 <code>clamp_scroll</code>로 앱의 스크롤 값을 다듬는다.</li>
+            <li><code>set_access_name</code>으로 준 이름을 보조 기술이 리스트 이름으로 읽는다.</li>
+            <li>스크롤 뷰는 스크롤바를 담지 않고 바탕도 칠하지 않는다. 데모는 패널로 감싸 표면 색과 모서리를 준다.</li>
+            <li>이 예의 <code>activate</code>는 머리행을 누르면 토스트를 띄운다. 누를 일이 없으면 비워 둔다. 그러면 머리행이 눌리지 않고 Tab 자리도 아니다.</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-wheel">휠과 포커스 되살리기 잇기</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/lists_page.cpp:572-602" data-path="examples/demo/lists_page.cpp" data-start="572"><script type="text/plain">
+    std::vector<luil::input_action> lists_page::route_wheel(const luil::ui_tree& tree, const luil::mouse_wheel_event& event, const float delta)
+    {
+        // 어느 목록을 어떤 메시지로 스크롤할지(표)만 적는다.
+        // 좌표 판정은 라이브러리의 route_wheel이 한다.
+        //  - **가상 목록은 이 표에 없다.** 그쪽은 자기 메시지를 든 흘리는 영역을
+        //    안에 품고 있어(`scroll_source`) 셸의 표 없는 짝이 찾는다. 여기 한 줄을
+        //    더 적으면 같은 factory가 두 곳에 살고 언젠가 한쪽만 고쳐진다.
+        static const luil::scroll_route routes[] {
+            { { luil::ui_element_kind::list, u8"items" }, [](const float value) { return luil::make_app_action(list_scroll_intent { value }); } },
+            { { luil::ui_element_kind::list, u8"tree" }, [](const float value) { return luil::make_app_action(tree_scroll_intent { value }); } },
+            { { kind_grouped_list }, [](const float value) { return luil::make_app_action(grouped_scroll_intent { value }); } },
+        };
+        return luil::route_wheel(tree, event.x, event.y, delta, routes);
+    }
+
+    std::vector<luil::input_action> lists_page::route_reveal(const luil::ui_tree& tree, const luil::ui_element_id& focused)
+    {
+        // **창의 id를 이름 댄다.** 목록 바깥(`kind_layout` 패널)은 스크롤 막대 칸까지
+        // 품어 창이 아니고, 그것을 대면 마지막 행이 막대 밑에 남는다.
+        //  - 휠의 표와 줄이 겹치지만 같은 표가 아니다. 휠은 포인터가 덮는 것을
+        //    묻고 되살리기는 초점을 품는 것을 묻는다.
+        //  - 가상 목록은 여기에도 없다. 커서는 초점이 아니라 앱 상태라 되살리기의
+        //    계기 자체가 오지 않고, 얼마나 흘릴지는 목록이 커서 메시지와 함께 낸다.
+        static const luil::scroll_route routes[] {
+            { { luil::ui_element_kind::list_scroll, u8"items" }, [](const float value) { return luil::make_app_action(list_scroll_intent { value }); } },
+            { { luil::ui_element_kind::list_scroll, u8"tree" }, [](const float value) { return luil::make_app_action(tree_scroll_intent { value }); } },
+            // 그룹 목록의 머리행이 묶음의 자리다 — 창은 그것을 감싼 흘리는 창이다.
+            { { kind_grouped_list }, [](const float value) { return luil::make_app_action(grouped_scroll_intent { value }); } },
+        };
+        return luil::route_reveal(tree, focused, routes);
+    }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>scroll_view_element</code>는 스크롤 메시지를 모르는 창이다. 그래서 표 없는 <code>route_wheel</code>·<code>route_reveal</code>이 이 창을 찾지 못한다. 앱이 정책의 <code>on_wheel</code>·<code>on_focus_moved</code>에서 이 창의 id(<code>kind_grouped_list</code>)와 메시지를 <code>scroll_route</code> 표에 적어 넘긴다.</li>
+            <li>되살리기 표에도 같은 창을 적는다. 머리행이나 행으로 포커스가 옮겨 가면 그 자리가 보이도록 이 창을 흘린다.</li>
+            <li>받은 <code>grouped_scroll_intent</code>는 앱이 스크롤 값에 더하고, 다음 frame에서 다듬는다 (<code>lists_page.cpp:184-188</code>).</li>
+            <li>터치 드래그로 흘리는 것도 같은 사정이다. 아래 <a class="xref" href="#platforms">플랫폼</a> 탭을 본다.</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-collapse">머리행을 눌러 그룹 접기</h3>
+        <div class="code" data-lang="cpp" data-label="접는 그룹 (직접 작성)" data-compile="pre-grouped-collapse"><script type="text/plain">
+struct group_toggle_intent
+{
+    std::u8string key {};
+};
+struct history_scroll_intent
+{
+    float delta { 0.0f };
+};
+
+struct history_group
+{
+    std::u8string key {};
+    std::u8string title {};
+    std::vector<std::u8string> rows {};
+};
+
+class history_list
+{
+public:
+    // group_toggle_intent를 받은 자리다. 접힌 그룹은 앱 상태다.
+    void toggle(const std::u8string& key)
+    {
+        if (collapsed_.erase(key) == 0)
+            collapsed_.insert(key);
+    }
+
+    [[nodiscard]] std::unique_ptr<luil::ui_element> build(const std::vector<history_group>& source, const float viewport_height)
+    {
+        luil::grouped_list_config config {};
+        config.owner = u8"history";
+        config.activate = [](const std::u8string& key) { return luil::make_app_action(group_toggle_intent { key }); };
+
+        std::vector<luil::list_group> groups {};
+        for (const history_group& item : source)
+        {
+            luil::list_group group {};
+            group.key = item.key;
+            group.title = item.title;
+            // 접힌 그룹은 내용과 높이를 비운다. 머리행만 남는다.
+            if (collapsed_.contains(item.key) == false)
+            {
+                group.content_height = static_cast<float>(item.rows.size()) * row_height;
+                group.content = make_rows(item);
+            }
+            groups.push_back(std::move(group));
+        }
+
+        auto list { std::make_unique<luil::grouped_list_element>(std::move(config), std::move(groups)) };
+        list->set_access_name(u8"기록");
+        const float content_height { list->content_height() };
+        scroll_ = luil::clamp_scroll(content_height, viewport_height, scroll_);
+        auto view { std::make_unique<luil::scroll_view_element>(luil::ui_element_id { kind_history_view }, luil::scroll_view_config { content_height, scroll_ }) };
+        view->set_content(std::move(list));
+        return view;
+    }
+
+private:
+    static constexpr float row_height { 22.0f };
+
+    [[nodiscard]] static std::unique_ptr<luil::ui_element> make_rows(const history_group& group)
+    {
+        auto rows { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_history_rows, group.key }, luil::stack_config {}) };
+        for (const std::u8string& text : group.rows)
+            rows->add(std::make_unique<luil::label_element>(luil::ui_element_id { kind_history_row, group.key + u8"/" + text }, luil::label_config { .text = text }), row_height);
+        return rows;
+    }
+
+    std::unordered_set<std::u8string> collapsed_ {};
+    float scroll_ { 0.0f };
+};
+</script></div>
+        <script type="text/plain" id="pre-grouped-collapse" data-prelude>
+#include "luil/ui/app_message.h"
+#include "luil/ui/grouped_list_element.h"
+#include "luil/ui/label_element.h"
+#include "luil/ui/layout_metrics.h"
+#include "luil/ui/scroll_view_element.h"
+#include "luil/ui/stack_element.h"
+#include <memory>
+#include <string>
+#include <unordered_set>
+#include <utility>
+#include <vector>
+namespace sample {
+constexpr luil::ui_element_kind kind_history_view { luil::application_element_kind(40) };
+constexpr luil::ui_element_kind kind_history_rows { luil::application_element_kind(41) };
+constexpr luil::ui_element_kind kind_history_row { luil::application_element_kind(42) };
+/*SAMPLE*/
+}
+</script>
+        <div class="prose">
+          <ul>
+            <li>그룹 접기는 라이브러리 기능이 아니다. 앱이 <code>activate(그룹 키)</code>를 받아 접힌 집합을 고치고, 다음 frame에 그 그룹의 <code>content</code>를 비우고 <code>content_height</code>를 0으로 둔다. 머리행만 남는다.</li>
+            <li>머리행에는 펼침 삼각형이 없고 보조 기술도 펼침 상태를 모른다. 접힘을 알려야 하면 제목 텍스트에 담는다(예: "오늘 (접힘)").</li>
+            <li>그룹을 접으면 내용 높이가 줄어든다. 스크롤 값은 다음 frame의 <code>clamp_scroll</code>이 다듬는다.</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-content">그룹 내용 짓기</h3>
+        <div class="prose">
+          <ul>
+            <li><code>content</code>는 element 하나다. 행을 늘어놓는 세로 스택이 보통이고, 버튼이나 체크박스를 담은 행도 된다. <code>nullptr</code>이면 그 그룹은 머리행만 있다.</li>
+            <li>리스트는 내용을 머리행 바로 아래에 <code>content_height</code> 높이로 둔다. 행을 그 높이 안에 맞추는 일은 내용 element의 몫이다.</li>
+            <li>그룹 키(<code>list_group::key</code>)는 머리행 id(<code>{ list_header, key }</code>)의 owner가 된다. 같은 표면에서 다른 그룹 리스트와 겹치지 않게 짓는다.</li>
+            <li>행 하나하나를 고르고 싶으면 그룹마다 <code>list_element</code>를 지어 내용으로 두는 길이 있다. 그때는 리스트마다 행 키가 화면 전체에서 유일해야 한다 (<a class="xref" href="c-list.html#troubleshooting">리스트의 문제 해결</a>). 저장소에 이 조합의 예제는 없다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="config" data-tab="설정">
+        <header class="sec-head">
+          <h2>grouped_list_config와 list_group</h2>
+          <p class="lede">선언 원문이다. 설정은 둘(<code>owner</code>, <code>activate</code>)뿐이고, 나머지는 그룹마다 넘긴다.</p>
+        </header>
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/grouped_list_element.h:11-53" data-path="include/luil/ui/grouped_list_element.h" data-start="11"><script type="text/plain">
+    // 목록의 그룹 하나다.
+    struct list_group
+    {
+        // 그룹을 가리키는 앱 정의 키다 (ui_element_id::owner 규약).
+        std::u8string key {};
+        std::u8string title {};
+        // 머리행 아래 내용의 높이다 (논리 픽셀).
+        // 측정 단계가 없으므로 담는 쪽이 알려 준다.
+        float content_height { 0.0f };
+        // 그룹의 행들이다 (nullptr이면 없는 것이다).
+        std::unique_ptr<ui_element> content {};
+    };
+
+    // 머리행을 눌렀을 때 그룹 키를 담은 메시지다 (예: 그룹 접기).
+    using list_group_message_factory = std::function<input_action(const std::u8string& key)>;
+
+    struct grouped_list_config
+    {
+        // 같은 화면에 목록이 여럿일 때 구분하는 키다.
+        std::u8string owner {};
+        // 없으면 머리행이 눌리지 않는다.
+        list_group_message_factory activate {};
+    };
+
+    // 머리행의 높이다 (논리 픽셀).
+    inline constexpr float list_header_height { 24.0f };
+
+    // 그룹으로 나뉜 목록의 내용 컨테이너다.
+    // scroll view의 content로 두면 각 그룹의 머리행이 스크롤 중에도 창 위에
+    // 붙어 있다가, 그룹 끝이 다가오면 다음 머리행에 밀려 올라간다.
+    //  - 창 위 좌표는 받은 slot과 스크롤 값으로 계산한다 (slot.y + scroll·scale).
+    class grouped_list_element final : public ui_element
+    {
+    public:
+        grouped_list_element(grouped_list_config config, std::vector<list_group> groups);
+
+        // 전체 내용 높이다 (논리 픽셀).
+        // 담는 쪽이 scroll view의 content_height에 같은 값을 쓴다.
+        [[nodiscard]] float content_height() const noexcept;
+
+        void arrange(const arrange_context& context) override;
+        void draw(draw_context& context, const interaction_snapshot& interaction) const override;
+        [[nodiscard]] access_info accessibility() const override;
+</script></div>
+
+        <h3>list_group</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>필드</th><th>기본값</th><th>뜻</th><th>주의</th></tr></thead>
+            <tbody>
+              <tr><td><code>key</code></td><td>빈 텍스트</td><td>그룹을 가리키는 앱의 키</td><td><code>activate</code>에 실린다. 머리행 id의 owner다</td></tr>
+              <tr><td><code>title</code></td><td>빈 텍스트</td><td>머리행의 텍스트. 보조 기술의 이름</td><td>비면 머리행은 바탕과 구분선만 그린다</td></tr>
+              <tr><td><code>content_height</code></td><td>0</td><td>머리행 아래 내용의 높이 (논리 픽셀)</td><td>앱이 계산한다. 음수는 0으로 본다</td></tr>
+              <tr><td><code>content</code></td><td><code>nullptr</code></td><td>그룹의 행을 담은 element</td><td><code>nullptr</code>이면 내용이 없다</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>grouped_list_config</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>필드</th><th>기본값</th><th>뜻</th><th>없거나 비면</th></tr></thead>
+            <tbody>
+              <tr><td><code>owner</code></td><td>빈 텍스트</td><td>같은 화면의 그룹 리스트를 가르는 키</td><td>리스트 id <code>{ grouped_list, owner }</code>가 겹칠 수 있다</td></tr>
+              <tr><td><code>activate</code></td><td>없음</td><td>머리행을 누르거나 Space·Enter를 쳤을 때 그룹 키를 담은 메시지</td><td>머리행이 눌리지 않고 Tab 자리도 아니다. 손 모양 포인터도 없다</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>상수와 함수</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>이름</th><th>값·뜻</th></tr></thead>
+            <tbody>
+              <tr><td><code>list_header_height</code></td><td>24 논리 픽셀. 머리행의 높이다. 설정으로 바꿀 수 없다</td></tr>
+              <tr><td><code>content_height()</code></td><td>그룹 수 × <code>list_header_height</code> + 내용 높이의 합. 감싼 창의 <code>content_height</code>에 같은 값을 준다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose small"><p>머리행은 <code>raised_background</code>를 불투명하게 칠하고 그 위에 호버 채움, 아래 끝에 1px <code>divider</code> 선을 긋는다. 제목은 작은 폰트(<code>small_font_size</code>)의 <code>secondary_foreground</code>이고 좌우 여백은 8 논리 픽셀이다 (<code>grouped_list_element.cpp:39-59</code>). 색은 테마 팔레트를 따르고 설정으로 바꿀 수 없다.</p></div>
+      </section>
+
+      <section class="sec" id="events" data-tab="이벤트">
+        <header class="sec-head">
+          <h2>머리행의 메시지 하나</h2>
+          <p class="lede">리스트가 내는 메시지는 <code>activate(그룹 키)</code> 하나다. 스크롤 메시지는 앱이 경로 표에 적은 것이 나간다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>사용자가 한 것</th><th>나가는 메시지</th><th>어디서</th></tr></thead>
+            <tbody>
+              <tr><td>머리행 클릭 · 탭</td><td><code>activate(그룹 키)</code></td><td>input thread가 factory를 부른다. 뗀 순간 나간다</td></tr>
+              <tr><td>머리행에 포커스를 두고 Space · Enter</td><td><code>activate(그룹 키)</code></td><td>포커스 element의 클릭과 같은 길</td></tr>
+              <tr><td>보조 기술이 머리행을 실행</td><td><code>activate(그룹 키)</code></td><td>UI thread. 클릭과 같은 액션을 부른다</td></tr>
+              <tr><td>창 위의 휠</td><td>앱이 <code>scroll_route</code> 표에 적은 메시지</td><td>정책의 <code>on_wheel</code></td></tr>
+              <tr><td>키보드가 창 밖의 머리행·행으로 포커스를 옮김</td><td>앱이 되살리기 표에 적은 메시지</td><td>정책의 <code>on_focus_moved</code></td></tr>
+              <tr><td>내용 안의 행을 누름</td><td>앱이 그 행에 단 액션의 메시지</td><td>리스트는 관여하지 않는다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>받은 메시지</th><th>앱이 할 일</th></tr></thead>
+            <tbody>
+              <tr><td><code>activate(key)</code></td><td>그룹을 접거나 펴고, 또는 그 그룹으로 할 앱 동작을 한다</td></tr>
+              <tr><td>스크롤 메시지</td><td>스크롤 값을 더한다. 다음 frame에서 <code>clamp_scroll</code>로 다듬는다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose small"><p>factory는 input thread나 UI thread에서 불리므로 앱 상태를 참조로 잡지 않고 값으로 캡처한다. 머리행이 겹친 행 위에 붙어 있을 때 그 자리의 클릭은 머리행이 받는다. 테스트 "A sticky header wins the hit test"가 이것을 본다.</p></div>
+      </section>
+
+      <section class="sec" id="keyboard" data-tab="키보드·접근성">
+        <header class="sec-head">
+          <h2>세로 포커스 그룹과 보조 기술</h2>
+          <p class="lede">리스트는 세로 포커스 그룹이다. 그 안의 Tab 자리(눌리는 머리행과 앱이 담은 컨트롤)가 Tab에서 한 자리로 묶이고, 화살표가 그 사이를 돈다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>키</th><th>동작</th></tr></thead>
+            <tbody>
+              <tr><td>Tab · Shift+Tab</td><td>리스트 안의 자리 전체가 한 자리다. 들어오는 자리를 이름 짓지 않으므로 첫 자리에 선다</td></tr>
+              <tr><td>↑ · ↓</td><td>이전·다음 자리로 포커스를 옮긴다. 끝에서 돈다. 메시지는 없다</td></tr>
+              <tr><td>Home · End</td><td>처음·끝 자리</td></tr>
+              <tr><td>Space · Enter</td><td>포커스가 머리행이면 <code>activate(그룹 키)</code>. 앱의 컨트롤이면 그 컨트롤의 클릭</td></tr>
+              <tr><td>← · → · PageUp · PageDown</td><td>리스트의 키가 아니다</td></tr>
+              <tr><td>글자</td><td>머리행은 글자 탐색 이름을 두지 않아 글자로 찾을 수 없다. 앱의 컨트롤은 그 컨트롤이 둔 이름으로 찾는다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose small"><p>근거: 생성자의 <code>set_focus_group(focus_axis::vertical)</code>(<code>grouped_list_element.cpp:79</code>), 머리행은 <code>activate</code>가 있을 때만 클릭 액션을 가진다(같은 파일 27-31). 화살표·Home/End는 controller의 <code>process_group_key</code>, Space·Enter는 <code>process_activation_key</code>다 (<code>ui_interaction.cpp</code>). <code>activate</code>가 없고 앱의 내용에도 포커스를 받는 것이 없으면 리스트는 Tab 자리가 아니다. 포커스를 창 안으로 들이는 일은 앱의 되살리기 표가 맡는다 (<a class="xref" href="#usage">사용 예</a>).</p></div>
+
+        <h3>보조 기술이 읽는 것</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>대상</th><th>역할</th><th>이름과 상태</th></tr></thead>
+            <tbody>
+              <tr><td>리스트</td><td><code>list</code></td><td>이름 = <code>set_access_name</code>으로 준 값</td></tr>
+              <tr><td>머리행</td><td><code>header</code></td><td>이름 = <code>title</code>. 선택·펼침 상태는 없다</td></tr>
+              <tr><td>내용 안의 행</td><td>앱이 지은 element의 역할</td><td>앱이 정한다. 리스트는 <code>list_item</code>을 붙이지 않는다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose small"><p>근거: <code>grouped_list_element.cpp</code>의 <code>accessibility</code>(137-140)와 머리행의 <code>accessibility</code>(61-64). 보조 기술은 tree 순서대로 내용과 머리행을 읽는다. 그룹마다 내용이 머리행보다 먼저 담기므로(머리행이 위에 그려지도록) 형제 순서가 화면 순서와 다르게 읽힐 수 있다. 화면 읽기 프로그램으로 직접 확인하지는 않았다.</p></div>
+      </section>
+
+      <section class="sec" id="platforms" data-tab="플랫폼">
+        <header class="sec-head">
+          <h2>플랫폼마다 다른 것</h2>
+          <p class="lede">그룹 리스트 코드에는 플랫폼 분기가 없다. 그리기와 머리행 메시지는 모든 플랫폼에서 같다. 차이는 휠·터치를 창으로 보내는 길과 접근성 다리에서 난다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>입력</th><th>그룹 리스트에서</th></tr></thead>
+            <tbody>
+              <tr><td>마우스 휠 · 트랙패드</td><td>앱 정책의 <code>on_wheel</code>이 <code>scroll_route</code> 표로 감싼 창에 보낸다. 표에 적지 않으면 흐르지 않는다</td></tr>
+              <tr><td>터치 탭</td><td>클릭이다. 머리행을 탭하면 <code>activate</code></td></tr>
+              <tr><td>터치 드래그로 흘리기</td><td>controller는 터치 드래그의 임자를 정책의 <code>pan_target_at</code>으로 찾고, 기본 구현은 스크롤 메시지를 든 창(<code>scroll_source</code>)만 찾는다. <code>scroll_view_element</code>는 그런 창이 아니다. 그래서 앱이 <code>pan_target_at</code>을 재정의해 <code>pan_route</code>로 이 창을 적거나, 스크롤 메시지를 든 창에 담아야 손가락으로 흐른다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <ul>
+            <li>휴대폰 데모(<code>examples/mobile_demo/lists_page.cpp</code>)도 같은 그룹 리스트를 <code>scroll_view_element</code>에 담고 휠·되살리기 표만 적는다. <code>pan_target_at</code>은 재정의하지 않는다. 위 터치 드래그 행은 코드에서 읽은 결과이고 기기에서 돌려 확인하지는 않았다.</li>
+            <li>머리행 높이(24 논리 픽셀)는 상수라 플랫폼마다 같다. 내용의 행 높이는 앱이 정한다.</li>
+            <li>보조 기술 역할은 Windows UIA에서 리스트가 List, 머리행이 Header다(<code>uia_provider.cpp</code>). macOS에서는 리스트가 AXTable, 머리행이 AXGroup이다(<code>accessibility_mapping.cpp</code>). Android에는 접근성 다리가 없다 (<a class="xref" href="platforms.html">플랫폼과 host</a>). 화면 읽기 프로그램으로 직접 확인하지는 않았다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="troubleshooting" data-tab="문제 해결">
+        <header class="sec-head">
+          <h2>그룹 리스트가 조용히 틀릴 때</h2>
+          <p class="lede">오류 없이 화면이나 입력이 기대와 다르게 도는 자리들이다. 문제 상황마다 원인, 해결, 확인 방법을 적었다.</p>
+        </header>
+
+        <h3>머리행이 위에 붙지 않고 그냥 흘러간다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>리스트가 스크롤 창의 내용이 아니다. 머리행은 문맥의 스크롤 값으로 창 윗변을 되짚는데, 스크롤 창 밖이면 그 값이 0이다. 리스트를 직접 옮기는 식으로 흘려도 같다.</dd>
+          <dt>해결</dt><dd>리스트를 <code>scroll_view_element</code>의 내용으로 두고 스크롤 값을 그 창에 싣는다. 사이에 스택·사이드바가 끼는 것은 괜찮다.</dd>
+          <dt>확인</dt><dd>100만큼 흘렸을 때 첫 그룹 머리행의 <code>bounds().y</code>가 창 윗변과 같다 (<code>tests/grouped_list_element_tests.cpp</code>).</dd>
+        </dl>
+
+        <h3>휠을 굴려도 흐르지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd><code>scroll_view_element</code>는 스크롤 메시지를 모른다. 표 없는 <code>route_wheel</code>은 이 창을 찾지 못한다.</dd>
+          <dt>해결</dt><dd>정책의 <code>on_wheel</code>에서 이 창의 id와 앱의 스크롤 메시지를 <code>scroll_route</code> 표에 적어 <code>route_wheel(tree, x, y, delta, routes)</code>를 부른다. 표 있는 짝을 표 없는 짝보다 먼저 부른다.</dd>
+          <dt>확인</dt><dd>휠을 굴리면 앱의 스크롤 메시지가 온다.</dd>
+        </dl>
+
+        <h3>손가락으로 드래그해도 흐르지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>터치 드래그의 기본 임자 찾기(<code>route_pan</code>)도 스크롤 메시지를 든 창만 본다.</dd>
+          <dt>해결</dt><dd>정책의 <code>pan_target_at</code>을 재정의해 <code>pan_route</code> 표로 이 창을 적는다. 또는 스크롤 메시지를 든 창에 담는다 (아래 질문).</dd>
+          <dt>확인</dt><dd>터치 기기나 테스트의 터치 이벤트로 드래그하면 앱의 스크롤 메시지가 온다. 이 문서는 기기에서 확인하지 않았다.</dd>
+        </dl>
+
+        <h3>머리행이 내용 중간에서 밀려 올라가거나 스크롤 끝이 모자란다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd><code>content_height</code>가 실제 내용 높이와 다르다. 리스트는 측정하지 않고 받은 높이로 그룹 끝을 정한다. 스크롤 창에 준 내용 높이가 <code>content_height()</code>와 달라도 끝이 어긋난다.</dd>
+          <dt>해결</dt><dd>행 수 × 행 높이처럼 내용을 지은 것과 같은 식으로 계산한다. 스크롤 창에는 리스트의 <code>content_height()</code>를 그대로 준다.</dd>
+          <dt>확인</dt><dd>맨 끝까지 흘렸을 때 마지막 행이 창 바닥에 닿고, 각 머리행이 자기 그룹의 마지막 행과 함께 올라간다.</dd>
+        </dl>
+
+        <h3>머리행이 눌리지 않고 Tab으로도 닿지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd><code>activate</code>가 없다. 머리행은 누를 수 있을 때만 Tab 자리다.</dd>
+          <dt>해결</dt><dd><code>activate</code>를 단다. 누를 일이 없는 머리행이면 그대로 두는 것이 맞다.</dd>
+          <dt>확인</dt><dd>머리행의 <code>action(ui_trigger::left_click)</code>이 있고 포인터가 손 모양이다.</dd>
+        </dl>
+
+        <h3>머리행을 눌러도 그룹이 접히지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>그룹 접기는 라이브러리 기능이 아니다. 앱이 <code>activate</code>를 받아 접힌 집합을 고치고, 다음 frame에 그 그룹의 내용과 높이를 비워야 한다.</dd>
+          <dt>해결</dt><dd><a class="xref" href="#usage-collapse">사용 예</a>의 꼴로 접힌 그룹의 <code>content</code>를 <code>nullptr</code>, <code>content_height</code>를 0으로 둔다.</dd>
+          <dt>확인</dt><dd>누른 뒤 리스트의 <code>content_height()</code>가 그 그룹의 내용 높이만큼 준다.</dd>
+        </dl>
+
+        <h3>키보드로 옮긴 포커스가 창 밖이나 머리행 밑에 숨는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>되살리기 표가 없으면 포커스가 창 밖으로 가도 흘리지 않는다. 표가 있어도 되살리기는 창(<code>scroll_view_element</code>)의 경계만 보고 붙은 머리행을 셈에 넣지 않으므로, 창 윗변 바로 아래의 행은 머리행에 가려진 채 남을 수 있다. 뒤의 것은 코드에서 읽은 것이고 직접 확인하지는 않았다.</dd>
+          <dt>해결</dt><dd>되살리기 표를 적는다 (<a class="xref" href="#usage-wheel">사용 예</a>). 라이브러리에 머리행 높이만큼 비켜 들이는 설정은 없다.</dd>
+          <dt>확인</dt><dd>↓로 창 밖의 행에 섰을 때 앱의 스크롤 메시지가 오고 그 행이 보인다.</dd>
+        </dl>
+
+        <h3 id="faq">자주 묻는 질문</h3>
+        <div class="faq-list">
+          <details class="faq"><summary>행을 고를 수 있나?</summary><div class="faq-a"><p class="faq-short">그룹 리스트 자체에는 선택이 없다.</p><p>행에 액션을 단 element를 내용으로 담거나, 그룹마다 <code>list_element</code>를 짓는다. 행이 많고 고르기가 중심이면 <a class="xref" href="c-virtual-list.html">가상 리스트</a>를 쓰고 그룹 표시는 행 내용으로 그리는 편이 키보드가 온전하다.</p></div></details>
+          <details class="faq"><summary>머리행 높이나 색을 바꿀 수 있나?</summary><div class="faq-a"><p class="faq-short">없다. 높이는 <code>list_header_height</code>(24 논리 픽셀) 상수이고 색은 테마 팔레트를 따른다.</p></div></details>
+          <details class="faq"><summary>스크롤 뷰 대신 <code>scroll_area_element</code>에 담아도 되나?</summary><div class="faq-a"><p class="faq-short">코드로 보면 된다. 다만 저장소에 그 조합의 예제와 테스트가 없다.</p><p><code>scroll_area_element</code>는 안에 <code>scroll_view_element</code>를 두고 내용을 그 창에 넘기므로 머리행이 같은 스크롤 값을 받는다. 그리고 스스로 스크롤 메시지를 들어 휠·터치·되살리기의 임자가 되므로 경로 표가 필요 없어진다. 직접 돌려 확인하지는 않았다.</p></div></details>
+          <details class="faq"><summary>그룹이 아주 많으면?</summary><div class="faq-a"><p class="faq-short">모든 그룹의 머리행과 내용을 tree에 세운다. 가상화하지 않는다.</p><p>내용 안의 행도 앱이 다 짓는다. 행이 수천 줄이면 <a class="xref" href="c-virtual-list.html">가상 리스트</a>가 맞다. 저장소에 그룹 리스트의 크기별 계측은 없다.</p></div></details>
+          <details class="faq"><summary>머리행에 버튼(모두 보기 따위)을 둘 수 있나?</summary><div class="faq-a"><p class="faq-short">설정으로는 없다. 머리행은 제목 텍스트 하나다.</p><p>버튼이 필요하면 그 그룹 내용의 첫 행에 앱이 둔다. 그 행은 위에 붙지 않는다.</p></div></details>
+          <details class="faq"><summary>머리행을 키보드로 누를 수 있나?</summary><div class="faq-a"><p class="faq-short"><code>activate</code>가 있으면 된다.</p><p>Tab으로 리스트에 들어와 ↑↓로 머리행에 선 뒤 Space나 Enter를 친다.</p></div></details>
+          <details class="faq"><summary>그룹이 하나도 없으면?</summary><div class="faq-a"><p class="faq-short">아무것도 그리지 않고 내용 높이가 0이다.</p><p>빈 상태 설정은 없다. 리스트 대신 안내 텍스트를 짓는다 (<a class="xref" href="lists.html#build-empty">빈 상태</a>).</p></div></details>
+        </div>
+      </section>
+
+      <section class="sec" id="related" data-tab="관련">
+        <header class="sec-head">
+          <h2>함께 보는 문서</h2>
+          <p class="lede">그룹 리스트와 고르는 이웃 컴포넌트, 감싸는 스크롤 창, 바탕이 되는 개념이다.</p>
+        </header>
+        <h3>관련 컴포넌트</h3>
+        <ul class="hub-list">
+          <li><a href="c-scroll-view.html"><span class="hub-t">스크롤 뷰</span><span class="hub-d">그룹 리스트를 담는 흘리는 창과 휠·되살리기 라우팅.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-list.html"><span class="hub-t">리스트</span><span class="hub-d">짧은 리스트에서 하나 고르기. 그룹 내용으로 담을 수도 있다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-virtual-list.html"><span class="hub-t">가상 리스트</span><span class="hub-d">행이 많고 고르기·키보드가 중심인 리스트.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-tree-view.html"><span class="hub-t">트리 뷰</span><span class="hub-d">한 단계 그룹이 아니라 여러 단계의 계층.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-expander.html"><span class="hub-t">익스팬더</span><span class="hub-d">제목을 눌러 접고 펴는 칸 하나.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+        <h3>조리법</h3>
+        <ul class="hub-list">
+          <li><a href="lists.html#build-grouped"><span class="hub-t">그룹 머리행이 있는 리스트</span><span class="hub-d">데모 코드와 함께 본 만들기 순서.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="lists.html#build-empty"><span class="hub-t">빈 상태</span><span class="hub-d">세 리스트 모두에 빈 상태 설정이 없을 때의 길.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+        <h3>개념</h3>
+        <ul class="hub-list">
+          <li><a href="scrolling.html"><span class="hub-t">스크롤</span><span class="hub-d">표 있는 라우팅과 표 없는 라우팅, 터치 드래그의 임자.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="input.html#s7"><span class="hub-t">포커스의 규칙</span><span class="hub-d">Tab 자리, 포커스 그룹, 키가 소비되는 순서.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="ui-tree.html#s2"><span class="hub-t">element의 정체성은 id다</span><span class="hub-d">그룹 키와 행 id가 frame 사이에 안정해야 하는 이유.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="messaging.html"><span class="hub-t">스레드 경계 메시징</span><span class="hub-d">factory가 만든 메시지가 logic thread로 가는 길.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+      </section>
+
+      <!-- auto:headers — tools/gen_pages.py가 manifest.json에서 채운다. 손으로 고치지 않는다. -->
+      <section class="sec" id="headers" data-toc="관련 헤더">
+        <header class="sec-head">
+          <h2>이 문서가 다루는 헤더</h2>
+          <p class="lede">이 문서의 내용이 기대는 공개 헤더다. 기호를 누르면 API 찾아보기에서 주석과 선언 원문을 본다.</p>
+        </header>
+        <div class="hdr-list">
+          <div class="hdr">
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/grouped_list_element.h" target="_blank" rel="noopener">include/luil/ui/grouped_list_element.h</a><span class="n">최상위 기호 5</span></div>
+            <div class="hdr-syms"><a href="api.html#list-group" title="구조체"><span class="kb t">S</span>list_group</a><a href="api.html#list-group-message-factory" title="별칭"><span class="kb t">=</span>list_group_message_factory</a><a href="api.html#grouped-list-config" title="구조체"><span class="kb t">S</span>grouped_list_config</a><a href="api.html#list-header-height" title="상수"><span class="kb ">k</span>list_header_height</a><a href="api.html#grouped-list-element" title="클래스"><span class="kb t">C</span>grouped_list_element</a></div>
+          </div>
+        </div>
+      </section>
+      <!-- /auto:headers -->
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

@@ -1,0 +1,527 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>프로그레스 바 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — progress_element로 끝을 아는 작업의 진행률(0~1)을 가로 바에 채워 보이는 법: 표시 전용의 규칙, 값 자르기와 숫자가 아닌 값, 스피너와 고르는 기준, 보조 기술과 문제 해결을 찾아보는 참조.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="c-progress-bar">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head c-head">
+      <div class="crumbs" data-auto></div>
+      <figure class="c-preview"><img data-preview="progress-bar" alt="luil이 그린 프로그레스 바. 옅은 회색의 둥근 트랙 왼쪽 6할이 강조색으로 채워져 있고, 채움의 오른쪽 끝도 둥글다." width="320" height="180"></figure>
+      <div class="c-title">
+        <h1>프로그레스 바</h1>
+        <p class="summary">끝을 아는 작업의 진행률(0~1)을 가로 바에 채워 보이는 표시 전용 컴포넌트다. 눌러서 옮기지 않고 메시지도 내지 않으며, 앱이 frame마다 싣는 값을 그릴 뿐이다.</p>
+        <p class="c-types"><code>progress_element</code> <code>progress_config</code></p>
+      </div>
+    </header>
+
+    <div class="doc-body" data-tabs>
+
+      <section class="sec" id="overview" data-tab="개요">
+        <header class="sec-head">
+          <h2>프로그레스 바는 받은 값을 그릴 뿐이다</h2>
+          <p class="lede"><code>progress_element</code>는 값을 기억하지 않고 메시지도 내지 않는다. 앱이 frame마다 싣는 0~1의 값을 트랙 위의 채움으로 그린다.</p>
+        </header>
+        <div class="prose">
+          <p>업로드·복사·설치처럼 끝을 아는 작업의 진행을 보일 때 쓴다. 앱이 <code>progress_config::value</code>에 진행률을 싣고, 값이 바뀌면 다음 frame이 새 값으로 바를 다시 짓는다. 표시 전용이라 액션도 커서도 Tab 자리도 없다.</p>
+          <p>값을 모르는 작업에는 쓰지 않는다. 바가 왔다 갔다 하는 모드는 없고, 그때는 <a class="xref" href="c-spinner.html">스피너</a>를 쓴다.</p>
+        </div>
+
+        <h3>이 컴포넌트가 맞나</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>하고 싶은 것</th><th>쓰는 것</th><th>문서</th></tr></thead>
+            <tbody>
+              <tr><td>끝을 아는 작업의 진행 표시 (업로드, 복사)</td><td><code>progress_element</code></td><td><a class="xref" href="#usage">이 문서</a></td></tr>
+              <tr><td>끝을 모르는 작업 ("불러오는 중")</td><td><code>spinner_element</code></td><td><a class="xref" href="c-spinner.html">스피너</a></td></tr>
+              <tr><td>값을 드래그해 바꾼다 (진행률처럼 보이는 볼륨, 재생 위치)</td><td><code>slider_element</code></td><td><a class="xref" href="c-slider.html">슬라이더</a></td></tr>
+              <tr><td>작업 표시줄 버튼과 Dock 타일의 진행률</td><td><code>taskbar_progress</code></td><td><a class="xref" href="c-taskbar.html">작업 표시줄</a></td></tr>
+              <tr><td>점수를 별 몇 개로 보이기 (평균 점수)</td><td><code>rating_element</code></td><td><a class="xref" href="c-rating.html">별점</a></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <p>슬라이더와 프로그레스 바는 일부러 따로 만들었다. 눌러서 자리를 옮기는 것은 슬라이더의 일이고, 한 컴포넌트에 담으면 "누를 수 있는 진행률"이라는 불가능한 조합이 생긴다(<code>progress_element.h:19</code>). 진행률처럼 보이는데 드래그할 수 있어야 하면 슬라이더다.</p>
+          <p>작업 표시줄 버튼의 프로그레스 바는 컴포넌트가 아니다. 창 밖의 것이라 앱이 frame의 <code>ui_frame::taskbar</code>(<code>taskbar_request::progress</code>)에 <code>taskbar_progress</code>를 싣는다.</p>
+        </div>
+        <div class="callout key"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">값을 모르는 진행은 바가 아니라 스피너다</span>미끄러지는 토막으로 "모르는 진행"을 그리면 같은 것을 말하는 법이 둘이 된다. 도는 글리프(<code>spinner_element</code>)가 이미 그 자리를 갖고 있다(<code>progress_element.h:27</code>). 값을 모르면서 0을 넣어 비워 두지 말고 스피너로 바꾼다.</div></div>
+
+        <h3>모양과 크기</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>부분</th><th>치수와 색</th><th>근거</th></tr></thead>
+            <tbody>
+              <tr><td>높이</td><td>두께와 같다(<code>height_for</code>). 기본 4 논리 픽셀. 두께가 0 이하면 0이고 그리지 않는다. 폭은 담는 쪽이 준다</td><td><code>progress_element.h:38</code></td></tr>
+              <tr><td>트랙</td><td>자리의 폭 전체. 양 끝은 두께의 절반으로 둥글다. 색은 <code>input_background</code></td><td><code>progress_element.cpp:38</code></td></tr>
+              <tr><td>채움</td><td>트랙 왼쪽부터 폭 × 자른 값. 색은 <code>accent</code>다. 채움이 짧으면 둥근 끝이 트랙을 넘지 않도록 반지름이 함께 줄어든다</td><td><code>progress_element.cpp:40</code></td></tr>
+              <tr><td>세로 자리</td><td>자리가 두께보다 높으면 가운데에 눕는다. 라벨과 같은 줄에 놓아도 그 줄의 가운데에 선다</td><td><code>progress_element.cpp:35</code></td></tr>
+              <tr><td>상태별 모양</td><td>없다. 호버·눌림·꺼짐에도 그리기가 바뀌지 않는다(그리기가 상호작용 상태를 읽지 않는다)</td><td><code>progress_element.cpp:25</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <p>트랙에 <code>accent_soft</code>를 쓰지 않는 것은 고대비에서 그 둘이 같은 색으로 접혀 트랙과 채움의 경계가 사라지기 때문이다(<code>progress_element.h:23</code>).</p>
+        </div>
+
+        <h3>상태는 누가 드는가</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>값</th><th>임자</th><th>프로그레스 바에 싣는 자리</th></tr></thead>
+            <tbody>
+              <tr><td>진행률 (0..1)</td><td>앱. 바는 그리기용으로만 [0, 1]로 자른다</td><td><code>progress_config::value</code></td></tr>
+              <tr><td>두께</td><td>앱</td><td><code>progress_config::thickness</code></td></tr>
+              <tr><td>보조 기술이 읽는 이름</td><td>앱</td><td><code>set_access_name</code></td></tr>
+              <tr><td>진행 중인지, 끝났는지</td><td>앱. 바는 끝을 모른다. 끝나면 앱이 tree에서 빼거나 다른 표시로 바꾼다</td><td>—</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <p>값을 자르는 일이 바에 있어도 되는 것은 표시뿐이라서다. 값을 나르는 컨트롤이라면 자르기가 값의 임자에게 남아야 하지만(드래그가 쌓이는 자리), 바는 받은 값을 그릴 뿐이라 앱 값과 어긋날 여지가 없다(<code>progress_element.h:8</code>). 컨트롤과 표시가 앱 상태 하나를 나눠 보는 짜임도 쉽다. <a class="xref" href="c-slider.html">슬라이더</a>가 정하고 바가 보이는 값이 그 예다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="usage" data-tab="사용 예">
+        <header class="sec-head">
+          <h2>값을 싣고 폭은 담는 쪽이 준다</h2>
+          <p class="lede">진행률을 앱 상태에서 꺼내 바에 싣는다. 폭은 남는 자리를 주고, 높이는 <code>height_for</code>나 그 줄의 라벨이 정한다. <code>examples/widgets</code>의 코드다.</p>
+        </header>
+        <div class="code" data-lang="cpp" data-src="examples/widgets/app.h:183-185" data-path="examples/widgets/app.h" data-start="183"><script type="text/plain">
+        // slider가 정하고 progress가 보여 주는 값이다 (0..1).
+        // 하나의 앱 상태를 컨트롤과 표시가 나눠 본다.
+        float progress { 0.3f };
+</script></div>
+        <div class="walk side">
+          <div class="code" data-lang="cpp" data-src="examples/widgets/status_section.cpp:50-72" data-path="examples/widgets/status_section.cpp" data-start="50"><script type="text/plain">
+        // 진행률 줄: 막대가 남는 폭을 갖고 오른쪽에 백분율 라벨을 둔다.
+        const int steps { static_cast<int>(state.progress * 100.0f + 0.5f) };
+        luil::progress_config progress {};
+        progress.value = state.progress;
+        progress.thickness = 6.0f;
+
+        luil::stack_config row_config {};
+        row_config.direction = luil::stack_direction::row;
+        row_config.spacing = 12.0f;
+        row_config.cross_alignment = luil::stack_alignment::center;
+        auto row { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"status-row" }, row_config) };
+        row->add_flexible(std::make_unique<luil::progress_element>(luil::ui_element_id { kind_progress }, progress));
+
+        luil::label_config percent {};
+        const std::string digits { std::to_string(steps) };
+        percent.text = std::u8string { digits.begin(), digits.end() } + u8"%";
+        percent.font_size = 11.0f;
+        percent.color = luil::label_color_role::dim;
+        row->add(std::make_unique<luil::label_element>(luil::ui_element_id { kind_text, u8"status-percent" }, percent), { .length = 40.0f });
+
+        // 줄 높이는 라벨 쪽이 정한다 — 막대는 그 줄의 가운데에 눕는다.
+        const float row_height { luil::label_element::height_for(percent) };
+        column->add(std::move(row), row_height);
+</script></div>
+          <ol class="walk-steps-src">
+            <li data-lines="50-54" data-title="값과 두께">같은 앱 상태를 진행률에 싣는다. 두께는 6 논리 픽셀이다. 기본은 4다.</li>
+            <li data-lines="56-61" data-title="남는 폭">가로 stack에 <code>add_flexible</code>로 담아 남는 폭을 준다. 바는 <code>preferred_size</code>를 답하지 않으므로 <code>add_fit</code>으로 담지 않는다.</li>
+            <li data-lines="63-68" data-title="백분율 라벨">백분율 텍스트는 앱이 레이블로 따로 짓는다. 바는 텍스트를 그리지 않는다.</li>
+            <li data-lines="70-72" data-title="줄 높이">줄 높이는 라벨이 정한다. 바는 그 줄의 가운데에 눕는다.</li>
+          </ol>
+        </div>
+        <div class="prose">
+          <ul>
+            <li>값은 0..1의 비율이다. 60%는 <code>0.6f</code>이고 <code>60</code>이 아니다. 범위를 넘은 값은 그리기에서 자르므로 <code>60</code>을 주면 가득 찬 바가 서고 오류는 나지 않는다.</li>
+            <li>이 예의 값 <code class="free">progress</code>는 슬라이더가 바꾼다. 컨트롤과 표시가 같은 앱 상태를 나눠 본다(<a class="xref" href="c-slider.html#usage">슬라이더의 사용 예</a>).</li>
+            <li>바의 높이는 두께와 같다. 두께보다 높은 자리에 담으면 가운데에 눕는다. 갤러리는 높이 8의 자리에 두께 4(기본)의 바를 둔다.</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-gallery">0..100 슬라이더 옆에 두기</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/gallery_page.cpp:443-444" data-path="examples/demo/gallery_page.cpp" data-start="443"><script type="text/plain">
+        page.add(std::make_unique<luil::progress_element>(luil::ui_element_id { kind_layout, u8"gallery/progress" }, luil::progress_config { .value = value_ / 100.0f }),
+            { .length = 8.0f, .cross_length = bar_width });
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>앱의 값이 0..100이면 바에는 100으로 나눠 준다(<code class="free">value_ / 100.0f</code>).</li>
+            <li>폭은 <code>cross_length</code>로, 높이는 <code>length</code>로 준다. 자리의 높이(8)가 두께(기본 4)보다 커도 바가 가운데에 눕는다.</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-switch">값을 알면 바, 모르면 스피너</h3>
+        <div class="prose">
+          <p>저장소에 같은 예가 없어 직접 썼다. 공개 헤더에 대고 컴파일되는 것만 확인했다. 작업자가 보고한 진행률을 앱 상태에 넣고, 값을 알면 프로그레스 바를, 모르면 스피너를 짓는다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-label="업로드 표시: 진행률 또는 스피너 (직접 작성)" data-compile="tu"><script type="text/plain">
+#include "luil/ui/app_message.h"
+#include "luil/ui/progress_element.h"
+#include "luil/ui/spinner_element.h"
+#include "luil/ui/stack_element.h"
+
+#include <algorithm>
+#include <cmath>
+#include <memory>
+#include <optional>
+
+namespace sample {
+    constexpr luil::ui_element_kind kind_job { luil::application_element_kind(41) };
+
+    // 작업자가 logic thread로 보내는 진행 보고다. 0..1이고, 전체를 모르면 아직 알 수 없다.
+    struct upload_progress_intent
+    {
+        float reported { 0.0f };
+    };
+
+    struct upload_state
+    {
+        // 값이 없으면 끝을 모르는 진행이다.
+        std::optional<float> fraction {};
+    };
+
+    // 보고된 값을 상태에 넣을 값으로 다듬는다.
+    // progress_element는 숫자가 아닌 값을 거르지 않으므로 앱이 먼저 거른다 (0.0 / 0.0 같은 계산이 낸다).
+    [[nodiscard]] std::optional<float> fraction_of(const float reported)
+    {
+        if (std::isnan(reported))
+            return std::nullopt;
+        return std::clamp(reported, 0.0f, 1.0f);
+    }
+
+    // logic thread의 handle 한 갈래다.
+    void handle(upload_state& state, const luil::app_message& message)
+    {
+        if (const auto* const progress { message.get<upload_progress_intent>() }; progress != nullptr)
+            state.fraction = fraction_of(progress->reported);
+    }
+
+    // 전체 크기를 알면 프로그레스 바, 모르면 도는 표시다. 둘 다 표시 전용이라 메시지가 없다.
+    [[nodiscard]] std::unique_ptr<luil::ui_element> make_job_indicator(const upload_state& state)
+    {
+        if (state.fraction.has_value())
+        {
+            auto bar { std::make_unique<luil::progress_element>(luil::ui_element_id { kind_job, u8"upload-bar" }, luil::progress_config { .value = *state.fraction, .thickness = 6.0f }) };
+            // 프로그레스 바의 접근 이름은 access_name()이다 (set_access_name → search_label → tooltip).
+            bar->set_access_name(u8"업로드");
+            return bar;
+        }
+        // 스피너의 접근 이름은 설정의 name뿐이다.
+        return std::make_unique<luil::spinner_element>(luil::ui_element_id { kind_job, u8"upload-spinner" }, luil::spinner_config { .name = u8"업로드 준비 중", .size = 16.0f });
+    }
+
+    void add_job_row(luil::stack_element& column, const upload_state& state)
+    {
+        const float height { state.fraction.has_value() ? luil::progress_element::height_for(luil::progress_config { .thickness = 6.0f }) : 20.0f };
+        column.add(make_job_indicator(state), { .length = height, .cross_length = state.fraction.has_value() ? 240.0f : 20.0f });
+    }
+}
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>작업자가 진행 보고를 <code class="free">upload_progress_intent</code> 메시지로 logic thread에 보낸다(<a class="xref" href="messaging.html#s2">channel 읽기 ① post</a>). 앱 상태를 바꾸는 곳은 <code>handle</code> 하나다.</li>
+            <li>프로그레스 바의 이름은 <code>access_name()</code>이다. 스피너의 이름은 <code>spinner_config::name</code>뿐이고 <code>set_access_name</code>도 툴팁도 보지 않는다.</li>
+            <li>스피너는 보이는 동안 16ms마다 다음 frame을 청한다. 일이 끝나면 tree에서 뺀다(<a class="xref" href="c-spinner.html">스피너</a>).</li>
+            <li>바의 폭은 240, 스피너의 자리는 20 × 20이다. 둘 다 담는 쪽이 준다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="config" data-tab="설정">
+        <header class="sec-head">
+          <h2>progress_config와 공개 함수</h2>
+          <p class="lede">선언 원문이다. 주석이 곧 설명이다. 모든 필드는 <a class="xref" href="api.html#progress-config">API 찾아보기</a>에 있다.</p>
+        </header>
+        <h3 id="config-fields"><code>progress_config</code></h3>
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/progress_element.h:6-15" data-path="include/luil/ui/progress_element.h" data-start="6"><script type="text/plain">
+    struct progress_config
+    {
+        // 진행률이다 (0..1). 범위 밖 값은 element가 자른다.
+        //  - 자르기가 여기 있어도 되는 이유는 **표시뿐이라서**다. 값을 나르는
+        //    컨트롤이라면 다듬기가 값의 임자에게 남아야 하지만(끌기가 쌓이는 자리),
+        //    이 element는 받은 값을 그릴 뿐이라 앱 값과 어긋날 여지가 없다.
+        float value { 0.0f };
+        // 막대 두께다 (논리 픽셀). 양 끝은 이 값의 절반으로 둥글다.
+        float thickness { 4.0f };
+    };
+</script></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>필드</th><th>기본값</th><th>뜻, 주의</th></tr></thead>
+            <tbody>
+              <tr><td><code>value</code></td><td>0</td><td>0..1의 진행률. 범위 밖은 element가 [0, 1]로 자른다. <strong>숫자가 아닌 값(NaN)은 거르지 않는다.</strong> 채움 폭과 접근 값이 망가지므로 앱이 먼저 거른다</td></tr>
+              <tr><td><code>thickness</code></td><td>4 논리 px</td><td>막대 두께. 양 끝은 두께의 절반으로 둥글다. 0 이하면 <code>height_for</code>가 0이고 그리지 않는다. 자리가 더 높으면 가운데에 눕는다</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 id="config-fns">공개 함수</h3>
+        <div class="code" data-lang="cpp" data-src="tests/progress_element_tests.cpp:14-17,23-27" data-path="tests/progress_element_tests.cpp" data-start="14"><script type="text/plain">
+    STATIC_REQUIRE(luil::progress_element::height_for(luil::progress_config {}) == 4.0f);
+    STATIC_REQUIRE(luil::progress_element::height_for(luil::progress_config { .value = 0.5f, .thickness = 10.0f }) == 10.0f);
+    // 두께가 없으면 높이도 0이다 (음수 두께로 위로 자라지 않는다).
+    STATIC_REQUIRE(luil::progress_element::height_for(luil::progress_config { .value = 0.5f, .thickness = -3.0f }) == 0.0f);
+⋯@23
+    STATIC_REQUIRE(luil::progress_element::clamp_value(0.0f) == 0.0f);
+    STATIC_REQUIRE(luil::progress_element::clamp_value(0.25f) == 0.25f);
+    STATIC_REQUIRE(luil::progress_element::clamp_value(1.0f) == 1.0f);
+    STATIC_REQUIRE(luil::progress_element::clamp_value(-2.0f) == 0.0f);
+    STATIC_REQUIRE(luil::progress_element::clamp_value(7.5f) == 1.0f);
+</script></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>함수</th><th>뜻</th></tr></thead>
+            <tbody>
+              <tr><td><code>height_for(config)</code></td><td>이 설정으로 막대가 차지할 높이(논리 픽셀). 두께가 0 이하면 0이다. <code>constexpr</code>라 테스트가 컴파일 타임에 고정한다</td></tr>
+              <tr><td><code>clamp_value(value)</code></td><td>[0, 1]로 자른 값. 그리기와 접근 정보가 같은 함수를 쓴다. 비교만 하므로 NaN은 그대로 남는다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <p><code>clamp_value</code>가 NaN을 그대로 둔다는 것은 호스트 쪽 코드도 안다. 작업 표시줄 진행률 변환(<code>taskbar_progress_units</code>)은 NaN을 0으로 만들며 "<code>progress_element::clamp_value</code>는 NaN을 그대로 둬서 먼저 거른다"고 적는다(<code>src/host/taskbar_sync.h:15</code>). 코드에서 확인한 동작이다.</p>
+        </div>
+
+        <h3 id="config-common">같이 쓰는 <code>ui_element</code> 설정</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>함수</th><th>프로그레스 바에서의 뜻</th></tr></thead>
+            <tbody>
+              <tr><td><code>set_access_name(text)</code></td><td>보조 기술이 읽는 이름. 화면은 그대로다. <code>set_access_name</code> → <code>set_search_label</code> → 툴팁 순서로 고른다(<code>ui_element.cpp:180</code>)</td></tr>
+              <tr><td><code>set_tooltip(text)</code></td><td>호버 툴팁. 접근 이름이 따로 없으면 그 이름이 된다. 툴팁을 달면 바가 호버를 받는 자리가 되지만 모양은 바뀌지 않는다</td></tr>
+              <tr><td><code>set_visible(false)</code></td><td>그리지 않는다. 진행이 끝난 바를 숨길 때 쓴다. tree에서 빼도 된다</td></tr>
+              <tr><td><code>set_enabled(false)</code></td><td>모양이 바뀌지 않는다. 그리기가 켜짐 여부를 읽지 않는다(<code>progress_element.cpp:25</code>). 보조 기술의 <code>enabled</code> 상태만 바뀐다</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="sec" id="events" data-tab="이벤트">
+        <header class="sec-head">
+          <h2>메시지를 내지 않는다</h2>
+          <p class="lede">프로그레스 바는 표시 전용이다. 누름·호버·키·휠에 반응하지 않고, 값이 바뀌었다는 알림도 내지 않는다. 일은 모두 앱 쪽에 있다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>이벤트</th><th>나가는 것</th></tr></thead>
+            <tbody>
+              <tr><td>누름, 드래그, 키, 휠</td><td>없다. 액션도 커서도 Tab 자리도 없다(<code>tests/progress_element_tests.cpp:30</code>)</td></tr>
+              <tr><td>값이 바뀐다</td><td>없다. 앱이 다음 frame에 새 값으로 바를 다시 짓는다</td></tr>
+              <tr><td>100%가 된다</td><td>없다. 끝을 아는 것도 앱이다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <h3>앱이 할 일</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>상황</th><th>앱이 할 일 (logic thread)</th></tr></thead>
+            <tbody>
+              <tr><td>작업자가 진행을 보고한다</td><td>보고를 메시지로 받아 상태에 넣는다. 숫자가 아닌 값은 거르고 [0, 1]로 자른다. 다음 frame이 새 값으로 바를 짓는다</td></tr>
+              <tr><td>작업이 끝난다</td><td>바를 tree에서 빼거나 "완료" 같은 다른 표시로 바꾼다. 바는 끝을 모른다</td></tr>
+              <tr><td>작업의 전체 크기를 알 수 없게 된다</td><td>바를 스피너로 바꿔 끼운다. 0을 넣어 비워 두지 않는다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <p>채움에는 전환이 없다. 그 frame의 값 하나만 읽어 그리므로 값이 바뀌면 채움이 바로 바뀐다(<code>progress_element.cpp:40</code>). 값을 부드럽게 보간하려면 앱이 frame마다 보간한 값을 싣는다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="keyboard" data-tab="키보드·접근성">
+        <header class="sec-head">
+          <h2>키는 받지 않고, 읽기 전용 범위로 읽힌다</h2>
+          <p class="lede">프로그레스 바는 포커스를 받지 않는다. 보조 기술에는 역할 <code>progress</code>와 범위 { 0, 1, 값 }으로 서고 값을 정할 수 없다.</p>
+        </header>
+        <h3>키와 포커스</h3>
+        <div class="prose">
+          <ul>
+            <li>받는 키가 없다. Tab 자리도 아니고 키 걸음(<code>key_step_target</code>)도 없다(<code>tests/progress_element_tests.cpp:30</code>).</li>
+            <li>값을 키로 바꿔야 하면 <a class="xref" href="c-slider.html">슬라이더</a>다.</li>
+          </ul>
+        </div>
+
+        <h3>보조 기술이 읽는 것</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>항목</th><th>값</th><th>근거</th></tr></thead>
+            <tbody>
+              <tr><td>역할</td><td><code>progress</code></td><td><code>progress_element.cpp:48</code></td></tr>
+              <tr><td>이름</td><td><code>access_name()</code> — <code>set_access_name</code> → <code>set_search_label</code> → 툴팁. 셋 다 비면 이름 없는 진행으로 읽힌다</td><td><code>progress_element.cpp:48</code>, <code>ui_element.cpp:180</code></td></tr>
+              <tr><td>범위와 값</td><td><code>access_range</code> { 0, 1, 자른 값 }. 알리는 걸음(<code>step</code>)과 Page(<code>page</code>)는 0이다</td><td><code>tests/accessibility_tests.cpp:410</code>, <code>tests/accessibility_tests.cpp:262</code></td></tr>
+              <tr><td>값 정하기</td><td>없다. 읽기 전용이다</td><td><code>tests/accessibility_tests.cpp:957</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th></th><th>Windows UIA</th><th>macOS</th><th>iOS</th></tr></thead>
+            <tbody>
+              <tr><td>범위 값</td><td>RangeValue 패턴은 범위가 있을 때 선다</td><td>값은 범위의 수다</td><td>진행률이라 Adjustable이 아니다</td></tr>
+              <tr><td>읽기 전용</td><td><code>IsReadOnly</code>가 참이다. <code>SetValue</code>는 <code>E_ACCESSDENIED</code>다</td><td>—</td><td>Adjustable이 아니다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <ul>
+            <li>Windows UIA의 근거는 <code>uia_provider.cpp:1569</code>·<code>uia_provider.cpp:1620</code>, iOS의 Adjustable 판정은 <code>accessibility_ios.mm:198</code>이다. 코드로 읽은 것이고 실제 보조 기술로 돌려 보지 않았다.</li>
+            <li>Android에는 접근성 다리가 없다. 역할의 대응은 <a class="xref" href="accessibility.html">접근성</a> 문서에 있다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="platforms" data-tab="플랫폼">
+        <header class="sec-head">
+          <h2>프로그레스 바 코드는 하나, 다른 것은 접근성 다리</h2>
+          <p class="lede">그리기와 레이아웃에 플랫폼 분기가 없다. 입력을 받지 않으므로 입력 장치 차이도 없다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>주제</th><th>무엇이 다른가</th></tr></thead>
+            <tbody>
+              <tr><td>그리기·크기</td><td>모든 플랫폼이 같다. 논리 픽셀 × 배율이다</td></tr>
+              <tr><td>터치·마우스·키</td><td>입력을 받지 않아 차이가 없다</td></tr>
+              <tr><td>움직임 줄이기</td><td>영향이 없다. 바에는 애니메이션이 없다</td></tr>
+              <tr><td>보조 기술</td><td><strong>Windows</strong> UIA(RangeValue), <strong>macOS</strong> NSAccessibility, <strong>iOS</strong> UIAccessibility. <strong>Android</strong>는 없다</td></tr>
+              <tr><td>작업 표시줄 진행률 (<code>taskbar_progress</code>)</td><td>요소가 아니다. <strong>Windows</strong>는 작업 표시줄 버튼, <strong>macOS</strong>는 Dock 타일 아래의 프로그레스 바(값을 모르면 빗금 친 꽉 찬 바)다. <strong>iOS</strong>에는 읽는 코드가 없고 <strong>Android</strong>는 받고 무시한다 (<a class="xref" href="c-taskbar.html">작업 표시줄</a>)</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <ul>
+            <li>오른쪽에서 왼쪽으로 쓰는 레이아웃에서도 채움은 왼쪽에서 오른쪽으로 찬다. 방향을 뒤집는 코드가 <code>progress_element.cpp</code>에 없다.</li>
+            <li>이 표는 코드를 읽어 정리한 것이다. 실기기에서 재어 본 결과가 아니다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="troubleshooting" data-tab="문제 해결">
+        <header class="sec-head">
+          <h2>조용히 틀리는 자리</h2>
+          <p class="lede">오류 없이 바가 보이지 않거나, 가득 차 있거나, 채움이 깨지는 경우다. 원인 → 해결 → 확인 순서로 적었다.</p>
+        </header>
+
+        <h3>프로그레스 바가 보이지 않는다</h3>
+        <div class="prose"><ul>
+          <li><strong>원인 1.</strong> <code>add_fit</code>으로 담았다. <code>progress_element</code>는 원하는 크기를 답하지 않아 맞춤 컨테이너에서 폭이 0이 된다(<code>ui_element.h:1390</code>).</li>
+          <li><strong>원인 2.</strong> <code>thickness</code>가 0 이하다. 높이가 0이라 그리지 않는다.</li>
+          <li><strong>해결.</strong> 폭을 정해 담는다. 가로 stack이면 <code>add_flexible</code>, 세로 stack이면 <code class="free">column-&gt;add(std::move(bar), { .length = height, .cross_length = 240.0f })</code>다. 두께는 0보다 크게 둔다.</li>
+          <li><strong>확인.</strong> arrange 뒤 바의 <code>bounds()</code> 폭이 0보다 크다.</li>
+        </ul></div>
+
+        <h3>값을 줬는데 바가 늘 가득 차 있다</h3>
+        <div class="prose"><ul>
+          <li><strong>원인.</strong> 값을 백분율로 줬다. 60을 주면 1로 잘려 가득 찬다. 오류는 나지 않는다.</li>
+          <li><strong>해결.</strong> 0..1의 비율로 준다. 앱 값이 0..100이면 100으로 나눈다.</li>
+          <li><strong>확인.</strong> 값 0.6에서 채움이 트랙의 6할이다.</li>
+        </ul></div>
+
+        <h3>채움이 깨지거나 보조 기술이 이상한 값을 읽는다</h3>
+        <div class="prose"><ul>
+          <li><strong>원인.</strong> 숫자가 아닌 값(NaN)이 들어갔다. 자르기는 비교만 하므로 NaN이 그대로 남아 채움 폭과 접근 값이 망가진다. <code>0.0f / 0.0f</code> 같은 계산이 낸다.</li>
+          <li><strong>해결.</strong> 앱이 <code>std::isnan</code>으로 걸러 넣는다. 값을 알 수 없으면 0을 넣지 말고 스피너로 바꾼다. 별점은 이런 값을 0으로 보지만 프로그레스 바는 거르지 않는다.</li>
+          <li><strong>확인.</strong> 바에 싣는 값이 늘 [0, 1] 안의 유한한 수다.</li>
+        </ul></div>
+
+        <h3>끝을 모르는 작업인데 바가 0에 멈춰 있다</h3>
+        <div class="prose"><ul>
+          <li><strong>원인.</strong> 값을 모르면서 0을 넣어 바를 비워 두었다. 바에는 값을 모르는 모드가 없다.</li>
+          <li><strong>해결.</strong> <a class="xref" href="c-spinner.html">스피너</a>로 바꾼다. 전체 크기를 알게 되면 바로 바꿔 끼운다(<a class="xref" href="#usage-switch">값을 알면 바, 모르면 스피너</a>).</li>
+          <li><strong>확인.</strong> 진행을 모르는 동안 도는 표시가 보인다.</li>
+        </ul></div>
+
+        <h3>눌러도 드래그해도 값이 바뀌지 않는다</h3>
+        <div class="prose"><ul>
+          <li><strong>원인.</strong> 프로그레스 바는 표시 전용이다. 액션도 커서도 Tab 자리도 없다.</li>
+          <li><strong>해결.</strong> 사용자가 값을 바꿔야 하면 <a class="xref" href="c-slider.html">슬라이더</a>를 쓰고, 같은 앱 상태를 바에도 싣는다.</li>
+          <li><strong>확인.</strong> 슬라이더를 움직이면 바가 같은 값으로 따라온다.</li>
+        </ul></div>
+
+        <h3>스크린 리더가 이름 없이 진행률만 읽는다</h3>
+        <div class="prose"><ul>
+          <li><strong>원인.</strong> 이름이 <code>access_name()</code>에서만 나오는데 셋 다 비었다. 바 곁의 레이블은 이어지지 않는다.</li>
+          <li><strong>해결.</strong> <code>set_access_name(u8"업로드")</code>처럼 이름을 준다.</li>
+          <li><strong>확인.</strong> 접근 정보의 <code>name</code>이 비어 있지 않다.</li>
+        </ul></div>
+
+        <h3>작업 표시줄 버튼에 진행률이 뜨지 않는다</h3>
+        <div class="prose"><ul>
+          <li><strong>원인.</strong> 작업 표시줄 버튼의 진행률은 프로그레스 바 컴포넌트가 아니다. 창 밖의 것이다.</li>
+          <li><strong>해결.</strong> frame의 <code>ui_frame::taskbar</code>에 <code>taskbar_progress</code>를 싣는다(<a class="xref" href="c-taskbar.html">작업 표시줄</a>). 작업 표시줄에 진행률이 닿는 것은 Windows와 macOS뿐이다.</li>
+          <li><strong>확인.</strong> 창 안의 바와 작업 표시줄의 진행률이 같은 값을 보인다.</li>
+        </ul></div>
+
+        <h3>채움이 뚝뚝 끊겨 늘어난다</h3>
+        <div class="prose"><ul>
+          <li><strong>원인.</strong> 바에는 전환이 없다. 앱이 새 값을 싣는 frame마다 채움이 그 값으로 바로 바뀐다.</li>
+          <li><strong>해결.</strong> 진행 보고가 드문 작업이면 값을 보간해서 싣는다. 보간은 앱이 한다.</li>
+          <li><strong>확인.</strong> 보고 사이에도 채움이 조금씩 움직인다.</li>
+        </ul></div>
+
+        <h3 id="faq">자주 묻는 질문</h3>
+        <div class="faq-list">
+          <details class="faq"><summary>값을 모르는 프로그레스 바는?</summary><div class="faq-a"><p class="faq-short">없다. <code>spinner_element</code>를 쓴다.</p><p>프로그레스 바가 왔다 갔다 하는 모드를 두지 않은 것은 같은 것을 말하는 법이 둘이 되기 때문이다 (<a class="xref" href="c-spinner.html">스피너</a>).</p></div></details>
+          <details class="faq"><summary>진행률 값은 어떤 범위인가?</summary><div class="faq-a"><p class="faq-short">0..1의 비율이다.</p><p>범위 밖은 element가 [0, 1]로 자른다. 숫자가 아닌 값은 거르지 않으므로 앱이 먼저 거른다.</p></div></details>
+          <details class="faq"><summary>"60%" 같은 텍스트는 어떻게 보이나?</summary><div class="faq-a"><p class="faq-short">앱이 레이블을 따로 짓는다. 바는 텍스트를 그리지 않는다.</p><p>데모는 가로 stack에 바를 남는 폭으로, 40 논리 픽셀 폭의 레이블을 오른쪽에 둔다.</p></div></details>
+          <details class="faq"><summary>바의 색을 바꾸고 싶다.</summary><div class="faq-a"><p class="faq-short"><code>progress_config</code>에 색 필드가 없다.</p><p>트랙은 <code>input_background</code>, 채움은 <code>accent</code>로 고정이고 테마와 고대비를 따라간다. 색을 바꾸려면 테마의 팔레트를 바꾼다.</p></div></details>
+          <details class="faq"><summary>줄무늬나 여러 구간을 칠할 수 있나?</summary><div class="faq-a"><p class="faq-short">없다. 채움은 하나의 값이다.</p><p>구간이 여럿이면 앱이 프로그레스 바를 여럿 쌓거나 직접 element를 짓는다.</p></div></details>
+          <details class="faq"><summary>누를 수 있게 만들 수 있나?</summary><div class="faq-a"><p class="faq-short">없다. 슬라이더를 쓴다.</p><p>눌러서 자리를 옮기는 것은 슬라이더의 일이다. 한 컴포넌트에 합치면 "누를 수 있는 진행률"이라는 조합이 생긴다.</p></div></details>
+          <details class="faq"><summary>끝난 뒤 바를 어떻게 하나?</summary><div class="faq-a"><p class="faq-short">앱이 정한다. tree에서 빼거나 숨기거나 1.0으로 둔다.</p><p>바는 끝을 모른다. 앱 상태의 "끝남"에서 다음 frame의 tree를 짓는다.</p></div></details>
+          <details class="faq"><summary>꺼진 모양이 있나?</summary><div class="faq-a"><p class="faq-short">없다. <code>set_enabled(false)</code>를 걸어도 그리기가 바뀌지 않는다.</p><p>꺼진 모양이 필요하면 앱이 값이나 레이아웃을 바꿔 보인다.</p></div></details>
+          <details class="faq"><summary>스크린 리더가 바의 이름을 읽지 못한다.</summary><div class="faq-a"><p class="faq-short"><code>set_access_name</code>이나 툴팁을 단다.</p><p>이름은 <code>access_name()</code>(<code>set_access_name</code> → <code>search_label</code> → 툴팁)에서만 나온다. 스피너만 예외로 <code>spinner_config::name</code>을 본다.</p></div></details>
+        </div>
+      </section>
+
+      <section class="sec" id="related" data-tab="관련">
+        <header class="sec-head">
+          <h2>함께 보는 문서</h2>
+          <p class="lede">비슷한 컴포넌트, 프로그레스 바를 쓰는 조리법, 바가 기대는 개념 문서다.</p>
+        </header>
+        <h3>관련 컴포넌트</h3>
+        <div class="prose"><ul>
+          <li><a class="xref" href="c-spinner.html">스피너</a> — 끝을 모르는 진행을 도는 글리프로 보인다.</li>
+          <li><a class="xref" href="c-slider.html">슬라이더</a> — 같은 값을 드래그해서 바꾼다. 바가 그 값을 보인다.</li>
+          <li><a class="xref" href="c-taskbar.html">작업 표시줄</a> — 작업 표시줄 버튼과 Dock 타일의 진행률(<code>taskbar_progress</code>)이다.</li>
+          <li><a class="xref" href="c-rating.html">별점</a> — 값을 보이기만 하는 표시 전용 모드가 있다.</li>
+          <li><a class="xref" href="c-label.html">레이블</a> — 바 옆의 백분율 텍스트를 그린다.</li>
+        </ul></div>
+        <h3>조리법</h3>
+        <div class="prose"><ul>
+          <li><a class="xref" href="values.html#build-slider">slider 하나와 그 값을 보이는 진행률</a> · <a class="xref" href="values.html#build-percent">0..100 슬라이더, 진행률, 스피너</a></li>
+          <li><a class="xref" href="values.html#build-progress">값을 알면 진행률, 모르면 스피너</a></li>
+        </ul></div>
+        <h3>개념</h3>
+        <div class="prose"><ul>
+          <li><a class="xref" href="values.html#concepts">값은 앱이, 제스처는 메시지로</a> — 표시 전용은 factory가 없음으로 정한다.</li>
+          <li><a class="xref" href="messaging.html">스레드 경계 메시징</a> — 작업자가 진행 보고를 logic thread로 보내는 길.</li>
+          <li><a class="xref" href="threads.html#s5">logic loop</a> — 상태를 바꾸고 frame마다 tree를 다시 짓는 자리.</li>
+          <li><a class="xref" href="accessibility.html">접근성</a> — 역할 <code>progress</code>와 범위의 플랫폼별 대응.</li>
+        </ul></div>
+      </section>
+
+      <!-- auto:headers — tools/gen_pages.py가 manifest.json에서 채운다. 손으로 고치지 않는다. -->
+      <section class="sec" id="headers" data-toc="관련 헤더">
+        <header class="sec-head">
+          <h2>이 문서가 다루는 헤더</h2>
+          <p class="lede">이 문서의 내용이 기대는 공개 헤더다. 기호를 누르면 API 찾아보기에서 주석과 선언 원문을 본다.</p>
+        </header>
+        <div class="hdr-list">
+          <div class="hdr">
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/progress_element.h" target="_blank" rel="noopener">include/luil/ui/progress_element.h</a><span class="n">최상위 기호 2</span></div>
+            <div class="hdr-syms"><a href="api.html#progress-config" title="구조체"><span class="kb t">S</span>progress_config</a><a href="api.html#progress-element" title="클래스"><span class="kb t">C</span>progress_element</a></div>
+          </div>
+        </div>
+      </section>
+      <!-- /auto:headers -->
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

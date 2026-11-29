@@ -1,0 +1,864 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>토스트 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — toast_stack_element로 창 한 모서리에 쌓였다 흐려지는 토스트와 실행 취소 버튼을 만들고, 목록과 만료를 앱이 드는 법, 이벤트·키보드·접근성·문제 해결을 찾아보는 참조.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+<style>
+  /* 심각도 색 — 팔레트 역할에 가까운 토큰 (secondary_foreground·accent·warning_accent·error_accent) */
+  .sev-info { color: var(--fg-2); }
+  .sev-success { color: var(--accent); }
+  .sev-warning { color: var(--warn); }
+  .sev-error { color: var(--error); }
+  .sev-cell { display: inline-flex; gap: 6px; align-items: center; }
+  .sev-cell .ci { font-size: 16px; }
+
+  /* 동작 버튼 한 번의 누름이 지나가는 길 */
+  .ev-path { margin: 0; padding-left: 1.6em; display: grid; gap: 4px; font-size: var(--fs-sm); }
+  .ev-path li::marker { font-family: var(--font-code); color: var(--accent-ink); }
+  .ev-path .who { font-size: var(--fs-xs); color: var(--fg-3); margin-right: 6px; }
+
+  /* 문제 해결: 원인·해결·확인 */
+  .fix { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; margin: 0 0 6px; font-size: var(--fs-sm); }
+  .fix dt { color: var(--fg-3); font-weight: 600; }
+  .fix dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+  @media (max-width: 480px) { .fix { grid-template-columns: minmax(0, 1fr); gap: 2px; } .fix dd { margin-bottom: 6px; } }
+
+  /* 실습 공통: 도구·상태판·기록 (notifications.html의 실습과 같은 스타일) */
+  .dl-grid { display: grid; gap: 14px; }
+  @media (min-width: 1100px) { .dl-grid { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); align-items: start; } }
+  .dl-side, .dl-panel { display: grid; gap: 10px; min-width: 0; align-content: start; }
+  .dl-tools { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; font-size: var(--fs-xs); color: var(--fg-2); }
+  .dl-tools label { display: inline-flex; gap: 5px; align-items: center; white-space: nowrap; cursor: pointer; }
+  .dl-tools select { font-size: var(--fs-xs); min-height: 26px; }
+  .dl-tools input[type="range"] { width: 120px; }
+  .dl-tools .grp { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .dl-tools .grp-name { color: var(--fg-3); font-family: var(--font-code); font-size: 11px; }
+  .dl-btn { appearance: none; display: inline-flex; gap: 5px; align-items: center; border: 1px solid var(--line-2); background: var(--panel); color: var(--fg); border-radius: var(--r-control); padding: 3px 9px; font: inherit; font-size: var(--fs-xs); cursor: pointer; min-height: 26px; }
+  .dl-btn:hover { background: var(--sunk); }
+  .dl-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .dl-btn .ci { font-size: 14px; }
+  .dl-state { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 10px; margin: 0; font-size: 12px; border: 1px solid var(--line); border-radius: var(--r-row); padding: 10px 12px; background: var(--bg); }
+  .dl-state dt { color: var(--fg-3); font-family: var(--font-code); font-size: 11px; padding-top: 2px; }
+  .dl-state dd { margin: 0; overflow-wrap: anywhere; }
+  .dl-state code { font-size: 11.5px; background: none; border: 0; padding: 0; }
+  .dl-state .item { display: block; }
+  .dl-state .item.off { color: var(--fg-3); }
+  @media (max-width: 560px) { .dl-state { grid-template-columns: minmax(0, 1fr); gap: 0; } .dl-state dd { margin-bottom: 6px; } }
+  .dl-log { border: 1px solid var(--line); border-radius: var(--r-row); background: var(--bg); height: 260px; overflow: auto; padding: 4px 0; font-size: 12px; }
+  .dl-entry { padding: 6px 12px; border-bottom: 1px solid var(--line); display: grid; gap: 2px; }
+  .dl-entry:first-child { background: var(--accent-wash); }
+  .dl-entry .in { font-weight: 600; color: var(--fg); }
+  .dl-entry .msg { font-family: var(--font-code); font-size: 11.5px; color: var(--accent-ink); overflow-wrap: anywhere; }
+  .dl-entry .msg::before { content: "→ "; color: var(--fg-3); }
+  .dl-entry .eff { color: var(--fg-2); overflow-wrap: anywhere; }
+
+  /* 토스트 실습: 창 재현 (논리 픽셀 = CSS 픽셀, 좁으면 통째로 줄인다). 치수는 toast_element.cpp의 것 */
+  .ts-wrap { position: relative; }
+  .ts-stage { position: absolute; left: 2px; top: 2px; transform-origin: 0 0; border-radius: 10px; background: var(--bg); box-shadow: 0 0 0 1px var(--line-2); overflow: hidden; user-select: none; -webkit-user-select: none; }
+  .ts-behind { position: absolute; inset: 0; padding: 10px 14px; display: grid; align-content: start; gap: 0; font-size: 13px; color: var(--fg-2); }
+  .ts-behind .bar { font-weight: 600; color: var(--fg); padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+  .ts-behind .row { height: 30px; border-bottom: 1px solid var(--line); display: flex; align-items: center; }
+  .ts-under { position: absolute; }
+  .ts-layer { position: absolute; inset: 0; pointer-events: none; }
+  .ts-toast { position: absolute; pointer-events: auto; border-radius: 6px; cursor: default; }
+  .ts-toast.gone.show-ghost { outline: 1px dashed var(--error); outline-offset: -1px; }
+  .ts-body { position: absolute; inset: 0; border-radius: 6px; background: var(--panel); border: 1px solid var(--line-3); font-size: 12px; color: var(--fg); }
+  .ts-body .g { position: absolute; left: 10px; top: 0; bottom: 0; width: 16px; display: grid; place-items: center; }
+  .ts-body .g .ci { font-size: 14px; }
+  .ts-body .t { position: absolute; left: 34px; top: 0; bottom: 0; display: flex; align-items: center; min-width: 0; }
+  .ts-body .t span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ts-body .a { position: absolute; right: 8px; top: 50%; margin-top: -12px; width: 64px; height: 24px; box-sizing: border-box; border-radius: var(--r-control); border: 1px solid var(--line-2); background: var(--panel-2); color: var(--fg); font: inherit; font-size: 11.5px; padding: 0; cursor: pointer; white-space: nowrap; overflow: hidden; }
+  .ts-body .a:hover { background: var(--sunk); }
+  /* 다섯 열 표는 좁은 화면에서 줄이지 않고 가로로 넘겨 본다 */
+  .t-wide { min-width: 760px; }
+</style>
+</head>
+<body data-page="c-toast">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head c-head">
+      <div class="crumbs" data-auto></div>
+      <figure class="c-preview"><img data-preview="toast" alt="한 줄짜리 토스트. 왼쪽에 성공을 뜻하는 체크 표시 원 글리프, 그 옆에 '저장했습니다', 오른쪽 끝에 '되돌리기' 버튼이 선다. 바탕은 옅은 회색이고 회색 테가 둘렸다" width="320" height="180"></figure>
+      <div class="c-title">
+        <h1>토스트</h1>
+        <p class="summary">창 한 모서리에 쌓였다가 끝날 무렵 흐려지는 한 줄 알림이다. 어떤 토스트를 언제까지 두는지는 앱이 들고, 라이브러리는 그리는 순간의 시각으로 불투명도를 셈해 그릴 뿐이다.</p>
+        <p class="c-types"><code>toast_stack_element</code> <code>toast_stack_config</code> <code>toast_element</code> <code>toast_config</code> <code>toast_corner</code> <code>ui_severity</code></p>
+      </div>
+    </header>
+
+    <div class="doc-body" data-tabs>
+
+      <section class="sec" id="overview" data-tab="개요">
+        <header class="sec-head">
+          <h2>토스트는 목록을 앱이 든다</h2>
+          <p class="lede">고르는 기준은 얼마나 남아야 하는가다. 토스트는 잠깐 보이면 되는 알림이다. 어떤 토스트가 언제까지 있는지는 앱 상태이고, 라이브러리는 그 목록을 받아 쌓아서 그린다.</p>
+        </header>
+        <div class="prose">
+          <p>"저장했습니다"처럼 사용자가 놓쳐도 일이 틀어지지 않는 결과를 알릴 때 쓴다. 창 한 모서리에 한 줄로 쌓이고, 심각도 글리프와 텍스트, 그리고 있으면 동작 버튼 하나를 담는다. <code>duration</code>이 다 되기 300ms 전부터 흐려진다. <code>duration</code>이 0이면 흐려지지 않고 앱이 지울 때까지 남는다.</p>
+          <p>element는 둘이다. <code>toast_stack_element</code>가 <code>toast_config</code> 목록을 받아 한 모서리에 쌓고, 한 장은 <code>toast_element</code>다. 앱은 보통 쌓음 하나만 짓는다. 닫기 버튼도 밀어 닫기도 없다. 사용자가 반드시 봐야 하는 말은 토스트로 띄우지 않는다.</p>
+        </div>
+
+        <h3>이 컴포넌트가 맞나</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>하고 싶은 것</th><th>쓰는 것</th><th>문서</th></tr></thead>
+            <tbody>
+              <tr><td>"저장했습니다"처럼 잠깐 보이고 사라질 말</td><td><code>toast_stack_element</code>, <code>duration</code> &gt; 0</td><td><a class="xref" href="#usage">이 문서</a></td></tr>
+              <tr><td>지운 것을 되돌릴 "실행 취소" 버튼 하나</td><td><code>toast_stack_element</code>, <code>duration</code> 0 + <code>action</code></td><td><a class="xref" href="#usage-undo">이 문서</a></td></tr>
+              <tr><td>"오프라인"처럼 사용자가 볼 때까지 남아야 하는 상태</td><td><code>info_bar_element</code></td><td><a class="xref" href="c-info-bar.html">인포 바</a></td></tr>
+              <tr><td>앱이 뒤에 있거나 꺼져 있어도 알릴 일</td><td><code>show_notification</code></td><td><a class="xref" href="c-system-notification.html">시스템 알림</a></td></tr>
+              <tr><td>결정을 받아야 하는 일 (진행을 막아도 된다)</td><td><code>make_message_box</code></td><td><a class="xref" href="c-message-box.html">메시지 박스</a></td></tr>
+              <tr><td>화면의 한 컴포넌트를 가리키며 알려 주는 안내</td><td><code>teaching_tip_element</code></td><td><a class="xref" href="c-teaching-tip.html">티칭 팁</a></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>상태는 누가 드는가</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>값</th><th>임자</th><th>싣는 자리</th></tr></thead>
+            <tbody>
+              <tr><td>토스트 목록과 순서</td><td>앱</td><td><code>toast_stack_element</code>에 넘기는 <code>toast_config</code> 목록</td></tr>
+              <tr><td>보이기 시작한 시각</td><td>앱 (logic thread에서 <code>steady_clock::now()</code>)</td><td><code>toast_config::shown_at</code></td></tr>
+              <tr><td>보일 시간</td><td>앱</td><td><code>toast_config::duration</code> — 0이면 계속</td></tr>
+              <tr><td>다음 만료 시각과 지우기</td><td>앱</td><td><code>logic_driver::next_tick</code> · <code>logic_driver::tick</code></td></tr>
+              <tr><td>불투명도, 다시 그릴 시각</td><td>라이브러리 (UI thread)</td><td><code>toast_element::opacity_at</code> · <code>toast_element::next_update</code></td></tr>
+              <tr><td>호버, 눌림</td><td>input thread의 <code>interaction_controller</code></td><td>— (<code>interaction_snapshot</code>)</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout key"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">다 흐려져도 지우기 전에는 남는다</span>다 흐려진 토스트는 그리기만 건너뛴다. tree·hit test·접근 tree에는 그대로 있고 몸이 누름을 흡수한다. 앱이 목록에서 지우지 않으면 보이지 않는 토스트가 그 자리의 클릭을 막는다.</div></div>
+
+        <h3>끝날 무렵 흐려진다</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>구간</th><th>불투명도</th><th><code>next_update</code>의 답</th><th>앱의 <code>tick</code></th></tr></thead>
+            <tbody>
+              <tr><td><code>shown_at</code>부터 흐려지기 시작 전까지 (<code>duration</code> &gt; 0)</td><td>1</td><td>흐려지기 시작할 시각. 그때까지 다시 그리지 않는다</td><td>—</td></tr>
+              <tr><td>끝나기 전 300ms (<code>toast_fade</code>)</td><td>남은 시간 / 300ms</td><td>지금(<code>now</code>). 흐려지는 동안 계속 다시 그린다</td><td>—</td></tr>
+              <tr><td><code>shown_at + duration</code>부터</td><td>0 — 그리지 않는다</td><td>없음</td><td>앱이 <code>next_tick</code>에 답한 시각에 <code>tick(now)</code>이 불려 목록에서 지운다</td></tr>
+              <tr><td><code>duration</code> 0</td><td>늘 1</td><td>없음</td><td>앱이 직접 지운다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <ul>
+            <li>앱은 logic thread에서 <code>shown_at</code>을, 라이브러리는 UI thread에서 그리는 순간의 <code>now</code>를 읽는다. 둘 다 <code>steady_clock</code>이다.</li>
+            <li>불투명도는 시각만의 함수다. 어느 frame에 그려도 같은 값이 나온다 (<code>toast_element.h:78</code>). 흐려짐은 동작 버튼까지 토스트 전체에 걸린다.</li>
+            <li>platform은 tree 전체의 가장 이른 예고에 timer 하나만 건다. 그래서 흐려지기 시작할 때까지는 다시 그리지 않는다 (Windows host: <code>win32_window.cpp:2246</code>).</li>
+            <li>마우스를 올려도 멈추지 않는다. 움직임 줄이기 설정(<code>update_context::reduce_motion</code>)도 보지 않는다. <code>opacity_at</code>과 <code>next_update</code>에 그 갈래가 없다 (<code>toast_element.cpp:51-61</code>, <code>toast_element.cpp:119-135</code>).</li>
+          </ul>
+        </div>
+
+        <h3>심각도</h3>
+        <div class="prose"><p>토스트와 <a class="xref" href="c-info-bar.html">인포 바</a>가 같은 <code>ui_severity</code>를 쓴다. <code>toast_severity</code>는 같은 형식의 옛 이름이다 (<code>toast_element.h:14</code>). 글리프와 색은 비공개 그리기 규칙(<code>severity_paint.cpp</code>)이 정하고 앱이 바꿀 칸은 없다. 토스트 몸은 심각도와 무관한 중립 바탕(<code>raised_background</code>)에 <code>tooltip_border</code> 테이고, 심각도는 글리프의 색이 말한다.</p></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>값</th><th>글리프 (codicon)</th><th>글리프 색 (팔레트 역할)</th></tr></thead>
+            <tbody>
+              <tr><td><code>ui_severity::info</code></td><td><span class="sev-cell"><i class="ci sev-info" aria-hidden="true">&#xEA74;</i> info U+EA74</span></td><td><code>secondary_foreground</code> — 강조하지 않는다</td></tr>
+              <tr><td><code>ui_severity::success</code></td><td><span class="sev-cell"><i class="ci sev-success" aria-hidden="true">&#xEBA4;</i> pass U+EBA4</span></td><td><code>accent</code></td></tr>
+              <tr><td><code>ui_severity::warning</code></td><td><span class="sev-cell"><i class="ci sev-warning" aria-hidden="true">&#xEA6C;</i> warning U+EA6C</span></td><td><code>warning_accent</code></td></tr>
+              <tr><td><code>ui_severity::error</code></td><td><span class="sev-cell"><i class="ci sev-error" aria-hidden="true">&#xEA87;</i> error U+EA87</span></td><td><code>error_accent</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose small"><p>고대비 팔레트는 정보·경고·오류의 색을 창 전경색 하나로 접는다. 성공만 강조색으로 따로 선다. 그래서 뜻은 글리프가 남긴다 (<code>tests/severity_paint_tests.cpp:46-63</code>).</p></div>
+
+        <h3>실습: 토스트 쌓음</h3>
+        <div class="prose">
+          <p>흐려짐·쌓기·장 수 규칙을 브라우저로 옮겼다. 앱 쪽은 데모와 같이 만료 시각을 예고하고 그 시각에 지운다. 지우기를 끄면 보이지 않는 토스트가 tree에 남아 누름을 막고 새 토스트의 자리를 차지한다.</p>
+        </div>
+        <div class="lw" data-title="토스트 쌓음" data-surface="toast_stack_element · opacity_at · next_update" data-icon="EB09" data-reset id="ts-lab">
+          <div class="lw-body dl-grid">
+            <div class="dl-side">
+              <div class="dl-tools">
+                <span class="grp" data-ts="push-row"><span class="grp-name">올리기</span></span>
+                <label title="toast_config::duration">duration <select data-ts="duration"><option value="1500">1.5초</option><option value="3000" selected>3초</option><option value="6000">6초</option><option value="0">0 — 계속</option></select></label>
+              </div>
+              <div class="dl-tools">
+                <button type="button" class="dl-btn" data-ts="sticky">실행 취소 토스트 (duration 0)</button>
+                <button type="button" class="dl-btn" data-ts="press-action" title="토스트 동작 버튼은 Tab 자리가 아니다. 재현은 이 버튼으로 대신 누른다">맨 앞 동작 누르기</button>
+              </div>
+              <div class="dl-tools">
+                <span class="grp"><span class="grp-name">corner</span><select data-ts="corner" aria-label="toast_stack_config::corner"><option value="bottom_right">bottom_right</option><option value="bottom_left">bottom_left</option><option value="top_right">top_right</option><option value="top_left">top_left</option></select></span>
+                <span class="grp"><span class="grp-name">maximum_count</span><select data-ts="max" aria-label="toast_stack_config::maximum_count"><option>1</option><option>2</option><option>3</option><option selected>4</option><option>5</option></select></span>
+                <label>자리 폭 <input type="range" data-ts="width" min="300" max="720" step="10" value="560" aria-label="자리 폭 (논리 픽셀)"> <span data-ts="width-out">560</span></label>
+              </div>
+              <div class="dl-tools">
+                <label title="logic_driver::next_tick · tick"><input type="checkbox" data-ts="prune" checked> 앱이 만료를 지운다</label>
+                <label><input type="checkbox" data-ts="ghost"> 시간 토스트에도 동작을 단다</label>
+                <label><input type="checkbox" data-ts="outline" checked> 다 흐려진 토스트 자리를 점선으로</label>
+              </div>
+              <div class="ts-wrap" data-ts="wrap"><div class="ts-stage" data-ts="stage"></div></div>
+            </div>
+            <div class="dl-panel">
+              <dl class="dl-state" data-ts="state" aria-label="앱 상태와 다시 그리기 예고"></dl>
+              <div class="dl-log" data-ts="log" aria-live="polite" aria-label="메시지 기록"></div>
+            </div>
+          </div>
+          <div class="lw-foot">불투명도·다시 그리기 예고·장 수·자리는 원본을 함수 단위로 옮긴 <code>assets/toastmodel.js</code>다 — <code>toast_element::opacity_at</code>·<code>next_update</code>, <code>toast_stack_element</code>의 생성자(장 수)와 <code>arrange</code>(자리). 원본 줄을 잘라 그대로 컴파일한 대조기의 무작위 입력 6만 건과 <code>toast_element_tests.cpp</code>의 기대값에 단정밀도까지 같음을 확인했다. 그리기는 예고대로만 한다: 흐려지기 시작할 때까지 쉬고, 흐려지는 동안 매 frame, 끝나면 멈춘다. 앱 쪽 지우기는 위젯 예제처럼 가장 이른 만료 시각에 timer 하나를 걸어 흉내 냈고, 실행 취소의 두 메시지는 데모의 것이다. 움직임 줄이기 설정에서도 300ms 흐려짐을 남긴다 — luil이 그렇다 (자리는 움직이지 않는다). 만료 시각이 지난 동작 버튼의 누름이 아무것도 내지 않는 것은 <code>toast_element.cpp:35-46</code>을 읽고 옮겼다 (대조기 밖이다). 토스트 안의 치수(글리프 칸 16, 버튼 64×24, 텍스트 줄이기)는 그리기 코드를 읽어 옮긴 근사이고 대조하지 않았다. 다 흐려진 토스트의 점선은 luil이 그리지 않는다 — tree에 남은 자리를 보이려는 표시다. 재현의 토스트는 화면 읽기에 따로 알리지 않는다 (기록 창이 polite로 알린다).</div>
+        </div>
+      </section>
+
+      <section class="sec" id="usage" data-tab="사용 예">
+        <header class="sec-head">
+          <h2>시간 토스트를 올리고 지운다</h2>
+          <p class="lede">위젯 예제다. 앱이 목록을 들고, 요청이 오면 지금 시각을 적어 더하고, frame마다 목록을 설정으로 옮기고, 만료 시각을 예고해 지운다.</p>
+        </header>
+        <div class="code" data-lang="cpp" data-label="요청 메시지" data-src="examples/widgets/app.h:158-163" data-path="examples/widgets/app.h" data-start="158"><script type="text/plain">
+    // toasts: 알림 요청.
+    struct toast_intent
+    {
+        std::u8string text {};
+        luil::toast_severity severity { luil::toast_severity::info };
+    };
+</script></div>
+        <div class="code" data-lang="cpp" data-label="앱 상태" data-src="examples/widgets/app.h:186-195" data-path="examples/widgets/app.h" data-start="186"><script type="text/plain">
+        // 토스트 목록이다. 만료 판정도 앱 몫이다 (tick이 지운다).
+        struct toast_entry
+        {
+            std::u8string id {};
+            std::u8string text {};
+            luil::toast_severity severity { luil::toast_severity::info };
+            std::chrono::steady_clock::time_point shown_at {};
+        };
+        std::vector<toast_entry> toasts {};
+        int next_toast_id { 0 };
+</script></div>
+        <div class="code" data-lang="cpp" data-label="handle — 요청이 오면 목록 끝에 더한다" data-src="examples/widgets/app.cpp:152-161" data-path="examples/widgets/app.cpp" data-start="152"><script type="text/plain">
+        if (const auto* const toast { message.get<toast_intent>() }; toast != nullptr)
+        {
+            app_state::toast_entry entry {};
+            entry.id = u8"toast-" + to_u8(++state_.next_toast_id);
+            entry.text = toast->text;
+            entry.severity = toast->severity;
+            entry.shown_at = std::chrono::steady_clock::now();
+            state_.toasts.push_back(std::move(entry));
+            return;
+        }
+</script></div>
+        <div class="walk side">
+          <div class="code" data-lang="cpp" data-label="목록을 쌓음으로 옮긴다" data-src="examples/widgets/toasts_section.cpp:57-82" data-path="examples/widgets/toasts_section.cpp" data-start="57"><script type="text/plain">
+    std::unique_ptr<luil::ui_element> build_toast_overlay(const app_state& state)
+    {
+        // 토스트가 없으면 오버레이도 없다 ("없는 것은 두지 않는다").
+        if (state.toasts.empty())
+            return nullptr;
+
+        luil::toast_stack_config config {};
+        config.owner = u8"toasts";
+        config.corner = luil::toast_corner::bottom_right;
+        config.maximum_count = 4;
+
+        std::vector<luil::toast_config> toasts {};
+        for (const app_state::toast_entry& entry : state.toasts)
+        {
+            luil::toast_config toast {};
+            toast.id = entry.id;
+            toast.text = entry.text;
+            toast.severity = entry.severity;
+            // shown_at·duration으로 라이브러리가 끝날 무렵 흐려지게 그린다.
+            // 목록에서 실제로 지우는 것은 driver의 tick이다.
+            toast.shown_at = entry.shown_at;
+            toast.duration = toast_duration;
+            toasts.push_back(std::move(toast));
+        }
+        return std::make_unique<luil::toast_stack_element>(std::move(config), std::move(toasts));
+    }
+</script></div>
+          <ol class="walk-steps-src">
+            <li data-lines="59-61" data-title="없으면 짓지 않는다">목록이 비면 쌓음도 없다. tree에 빈 element를 두지 않는다.</li>
+            <li data-lines="63-66" data-title="쌓음 설정">모서리와 장 수다. 넘치는 설정은 element가 되지 않는다. 목록의 앞에서부터 센다.</li>
+            <li data-lines="68-80" data-title="한 장씩 옮긴다">id·텍스트·심각도와 함께 <code>shown_at</code>·<code>duration</code>을 싣는다. 흐려짐은 라이브러리가, 지우기는 driver의 <code>tick</code>이 한다.</li>
+            <li data-lines="81" data-title="쌓음 하나">설정과 목록을 넘긴다. 자리만 잡는 컨테이너다.</li>
+          </ol>
+        </div>
+        <div class="code" data-lang="cpp" data-label="쌓음을 창 전체 위에 얹는다" data-src="examples/widgets/app.cpp:222-227" data-path="examples/widgets/app.cpp" data-start="222"><script type="text/plain">
+        // 토스트 오버레이는 섹션 위가 아니라 창 전체 위에 얹는다.
+        if (auto overlay { build_toast_overlay(state_) }; overlay != nullptr)
+        {
+            overlay->arrange({ { 0.0f, 0.0f, width, height }, scale });
+            root->add(std::move(overlay));
+        }
+</script></div>
+        <div class="code" data-lang="cpp" data-label="logic_driver — 만료를 예고하고 지운다" data-src="examples/widgets/app.cpp:246-264" data-path="examples/widgets/app.cpp" data-start="246"><script type="text/plain">
+    std::optional<std::chrono::steady_clock::time_point> widgets_driver::next_tick()
+    {
+        // 다음에 만료되는 토스트의 시각을 예고한다.
+        // 예고가 없으면 시간 경로는 완전히 잠잔다 (평소 비용 0).
+        std::optional<std::chrono::steady_clock::time_point> next {};
+        for (const app_state::toast_entry& entry : state_.toasts)
+        {
+            const std::chrono::steady_clock::time_point at { entry.shown_at + toast_duration };
+            if (next.has_value() == false || at < *next)
+                next = at;
+        }
+        return next;
+    }
+
+    void widgets_driver::tick(const std::chrono::steady_clock::time_point now)
+    {
+        // 예고한 시각이 지나면 메시지가 없어도 여기가 불리고 frame이 다시 게시된다.
+        std::erase_if(state_.toasts, [now](const app_state::toast_entry& entry) { return now >= entry.shown_at + toast_duration; });
+    }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>요청 메시지에는 시각이 없다. <code>handle</code>이 logic thread에서 <code>steady_clock::now()</code>를 <code>shown_at</code>으로 적는다. id(<code>toast-1</code>, <code>toast-2</code>…)는 앱이 정한다.</li>
+            <li>쌓음은 받은 자리의 한 모서리에서 <code>margin</code>(16)만큼 떨어져 선다. 그래서 창 전체의 자리를 받아 <code>arrange</code>하고 root의 자식으로 얹는다. <code>arrange</code>를 빼면 bounds가 0이라 화면에서 조용히 사라진다.</li>
+            <li>쌓음 자체는 누름을 흡수하지 않는다. 토스트 한 장의 몸만 흡수한다. 토스트 아닌 자리는 뒤 화면이 받는다.</li>
+            <li><code>next_tick</code>은 목록에서 가장 이른 만료 시각을 답하고, 그 시각이 지나면 메시지가 없어도 <code>tick(now)</code>이 logic thread에서 불리고 frame이 다시 게시된다 (<code>app_host.h:672-688</code>). 답이 없으면 시간 경로는 잠잔다.</li>
+          </ul>
+        </div>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">같은 시간을 두 곳에 적는다</span>흐려짐은 <code>toast_config::duration</code>, 지우기는 앱의 만료 판정이다. 위젯 예제는 3초를 <code>app.cpp</code>와 <code>toasts_section.cpp</code>에 따로 적는다. 둘이 어긋나면 토스트가 흐려진 뒤에도 남거나 흐려지기 전에 사라진다. 데모처럼 항목마다 <code>duration</code>을 들고 두 쪽이 같은 값을 쓰게 한다.</div></div>
+
+        <h3 id="usage-undo">실행 취소 버튼 달기</h3>
+        <div class="prose">
+          <p><code>action_label</code>과 <code>action</code>을 함께 주면 오른쪽 끝에 버튼이 선다. 데스크톱 데모는 <code>duration</code> 0인 토스트에만 단다. 사라지는 토스트에는 누를 틈을 두지 않으려는 선택이다. 한 번의 누름이 메시지 둘을 낸다: 지운 것을 되돌리는 메시지와 "되돌렸습니다"를 띄우는 요청이다.</p>
+        </div>
+        <div class="walk side">
+          <div class="code" data-lang="cpp" data-label="동작 버튼이 있는 토스트" data-src="examples/demo/toasts_page.cpp:555-589" data-path="examples/demo/toasts_page.cpp" data-start="555"><script type="text/plain">
+    std::unique_ptr<luil::ui_element> toasts_page::make_toast_stack() const
+    {
+        if (toasts_.empty())
+            return nullptr;
+
+        luil::toast_stack_config config {};
+        config.owner = u8"toasts";
+        config.corner = luil::toast_corner::bottom_right;
+        config.maximum_count = 4;
+        std::vector<luil::toast_config> toasts {};
+        for (const toast_entry& entry : toasts_)
+        {
+            luil::toast_config toast {};
+            toast.id = entry.id;
+            toast.text = entry.text;
+            toast.severity = entry.severity;
+            toast.shown_at = entry.shown_at;
+            toast.duration = entry.duration;
+            // 계속 남는 토스트만 액션 버튼을 갖는다.
+            //  - 흐려져 보이지 않는 토스트의 버튼이 눌리는 유령을 만들지 않는다.
+            if (entry.duration.count() == 0)
+            {
+                const std::u8string id { entry.id };
+                toast.action_label = u8"실행 취소";
+                toast.action = [id](const luil::ui_action_context&) -> std::vector<luil::input_action> {
+                    return {
+                        luil::make_app_action(toast_undo_intent { id }),
+                        luil::make_app_action(toast_request_intent { u8"되돌렸습니다.", luil::toast_severity::success }),
+                    };
+                };
+            }
+            toasts.push_back(std::move(toast));
+        }
+        return std::make_unique<luil::toast_stack_element>(std::move(config), std::move(toasts));
+    }
+</script></div>
+          <ol class="walk-steps-src">
+            <li data-lines="560-563" data-title="쌓음 설정">오른쪽 아래, 넷까지.</li>
+            <li data-lines="573-575" data-title="동작은 계속 남는 토스트에만">라이브러리는 만료 시각이 지난 누름을 이미 무시하지만(<code>toast_element.cpp:35-46</code>), 흐려지는 300ms 동안은 버튼이 그대로 눌린다.</li>
+            <li data-lines="576-584" data-title="한 누름, 메시지 둘">되돌리기와 확인 토스트 요청을 함께 낸다. 동작은 input thread에서 불리고 두 메시지가 차례로 logic thread에 간다.</li>
+          </ol>
+        </div>
+        <div class="code" data-lang="cpp" data-label="handle — 그 id의 토스트를 지운다" data-src="examples/demo/toasts_page.cpp:243-253" data-path="examples/demo/toasts_page.cpp" data-start="243"><script type="text/plain">
+        if (const auto* const undo { message.get<toast_undo_intent>() }; undo != nullptr)
+        {
+            for (auto position = toasts_.begin(); position != toasts_.end(); ++position)
+            {
+                if (position->id != undo->id)
+                    continue;
+                toasts_.erase(position);
+                break;
+            }
+            return true;
+        }
+</script></div>
+        <div class="prose"><p>항목마다 <code>duration</code>을 들고 두 쪽이 같은 값을 쓰는 전체 조리법(더하기·지우기·다음 만료 예고)은 <a class="xref" href="notifications.html#build-undo">알림 — 실행 취소가 있는 토스트</a>에 있다.</p></div>
+
+        <h3 id="usage-close">닫기 버튼처럼 쓰는 동작</h3>
+        <div class="prose"><p>토스트에는 닫기 버튼이 없다. 계속 남는 토스트를 닫게 하려면 동작 버튼을 "닫기"로 쓴다. 저장소에 이 꼴의 예제가 없어 직접 썼다.</p></div>
+        <div class="code" data-lang="cpp" data-label="닫기 동작이 있는 토스트 (직접 작성)" data-compile="pre-close"><script type="text/plain">
+struct toast_close_intent
+{
+    std::u8string id {};
+};
+
+struct toast_entry
+{
+    std::u8string id {};
+    std::u8string text {};
+};
+
+struct app_state
+{
+    std::vector<toast_entry> toasts {};
+};
+
+// logic thread의 handle 갈래다. 닫기 동작이 낸 메시지로 그 토스트를 목록에서 지운다.
+bool handle(app_state& state, const luil::app_message& message)
+{
+    if (const auto* const close { message.get<toast_close_intent>() }; close != nullptr)
+    {
+        std::erase_if(state.toasts, [&close](const toast_entry& entry) { return entry.id == close->id; });
+        return true;
+    }
+    return false;
+}
+
+// 계속 남는 토스트(duration 0)의 동작 버튼을 "닫기"로 쓴다.
+[[nodiscard]] luil::toast_config make_closable(const toast_entry& entry)
+{
+    luil::toast_config toast {};
+    toast.id = entry.id;
+    toast.text = entry.text;
+    toast.duration = std::chrono::milliseconds { 0 };
+    toast.action_label = u8"닫기";
+    toast.action = luil::make_message_action(toast_close_intent { entry.id });
+    return toast;
+}
+</script></div>
+        <script type="text/plain" id="pre-close" data-prelude>
+#include "luil/ui/toast_element.h"
+#include <algorithm>
+#include <chrono>
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
+namespace sample {
+/*SAMPLE*/
+}
+</script>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">키보드로는 누를 수 없다</span>토스트 동작 버튼은 Tab 자리가 아니다. 스스로 사라지는 알림에 포커스가 얹히면 그 포커스가 증발하기 때문이다. 키보드 사용자에게 꼭 필요한 동작은 <a class="xref" href="c-info-bar.html">인포 바</a>나 화면의 다른 자리에도 둔다. 보조 기술 tree에는 버튼으로 서서 Invoke로 누를 수 있다.</div></div>
+
+        <h3 id="usage-corner">모서리와 장 수 정하기</h3>
+        <div class="prose">
+          <p><code>corner</code>가 쌓음의 모서리, <code>maximum_count</code>가 만들 장 수다. 위 모서리는 첫 장이 가장 위에, 아래 모서리는 첫 장이 모서리 쪽(가장 아래)에 선다. 다음 장은 <code>toast_height + spacing</code>만큼 안쪽으로 쌓인다. 새 토스트를 목록 끝에 더하는 앱은 아래 모서리에서 새 토스트가 위로 쌓인다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-label="위 왼쪽 모서리는 위에서부터 쌓인다" data-src="tests/toast_element_tests.cpp:71-82" data-path="tests/toast_element_tests.cpp" data-start="71"><script type="text/plain">
+    // 위 모서리는 첫 장이 가장 위에 오고 아래로 쌓인다.
+    luil::toast_stack_config top_left {};
+    top_left.corner = luil::toast_corner::top_left;
+    std::vector<luil::toast_config> more {};
+    more.push_back(make_toast(u8"first"));
+    more.push_back(make_toast(u8"second"));
+    luil::toast_stack_element left_stack { top_left, std::move(more) };
+    left_stack.arrange({ slot, 1.0f });
+    REQUIRE(left_stack.children()[0]->bounds().x == 16.0f);
+    REQUIRE(left_stack.children()[0]->bounds().y == 16.0f);
+    REQUIRE(left_stack.children()[1]->bounds().y == 16.0f + luil::toast_height + 8.0f);
+}
+</script></div>
+        <div class="prose"><p>이 테스트는 <code>margin</code> 16, <code>spacing</code> 8, 높이 40 논리 픽셀의 기본값에서 둘째 장의 y가 <code>16 + 40 + 8</code>임을 본다. 아래 모서리는 같은 식을 창 아래에서 센다 (<code>tests/toast_element_tests.cpp:43-69</code>).</p></div>
+      </section>
+
+      <section class="sec" id="config" data-tab="설정">
+        <header class="sec-head">
+          <h2>설정 구조체와 치수</h2>
+          <p class="lede">선언 원문이다. 주석이 곧 설명이고, 표는 자주 찾는 필드만 추렸다. 모든 기호는 <a class="xref" href="api.html#toast-config">API 찾아보기</a>에 있다.</p>
+        </header>
+
+        <h3 id="config-toast"><code>toast_config</code></h3>
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/toast_element.h:13-37" data-path="include/luil/ui/toast_element.h" data-start="13"><script type="text/plain">
+    // 옛 이름이다. 심각도는 정보 막대와 함께 쓰는 `ui_severity` 하나이고, 값 이름(`toast_severity::info`)이 그대로 통한다.
+    using toast_severity = ui_severity;
+
+    // 토스트 한 장의 설정이다.
+    // 목록 관리와 만료 판정은 앱의 몫이다.
+    //  - 라이브러리는 `now`와 표시 시각으로 남은 시간을 계산해 끝날 무렵 흐려지게만 한다.
+    //    사라진 토스트를 목록에서 지우는 것은 앱이다.
+    struct toast_config
+    {
+        // 같은 화면의 토스트를 구분하는 앱 정의 키다 (ui_element_id::owner 규약).
+        std::u8string id {};
+        std::u8string text {};
+        toast_severity severity { toast_severity::info };
+        // 라벨과 액션이 모두 있어야 버튼을 만든다.
+        //  - 하나만 있으면 "버튼은 있는데 아무 일도 하지 않는" 조합이라 만들지 않는다.
+        //  - duration이 있으면 그 시각이 지난 뒤의 누름은 액션을 부르지 않는다. 다 흐려져 보이지 않는 단추가 눌리지 않게 한다.
+        //    견주는 시각은 누름을 처리하는 순간의 `std::chrono::steady_clock::now()`다 (누름에는 시각이 실리지 않는다).
+        //    그리기 문맥의 `now`를 따로 흘리는 앱(멈춘 시계로 찍는 화면)도 `shown_at`만은 실제 시계의 값이어야 눌린다.
+        std::u8string action_label {};
+        ui_action action {};
+        // 표시를 시작한 시각과 보여 줄 시간이다.
+        // duration이 0이면 흐려지지 않고 계속 남는다 (앱이 직접 지울 때까지).
+        std::chrono::steady_clock::time_point shown_at {};
+        std::chrono::milliseconds duration { 0 };
+    };
+</script></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>필드</th><th>기본값</th><th>뜻·주의</th></tr></thead>
+            <tbody>
+              <tr><td><code>id</code></td><td>빈 텍스트</td><td>같은 화면의 토스트를 가르는 앱 정의 키다. 토스트 element와 동작 버튼의 id owner가 된다. 같은 id가 둘이면 <code>ui_tree::duplicate_ids</code>에 드러난다</td></tr>
+              <tr><td><code>text</code></td><td>빈 텍스트</td><td>한 줄이다. 폭을 넘으면 끝을 줄여 그린다. 접근 이름이 이 텍스트뿐이다</td></tr>
+              <tr><td><code>severity</code></td><td><code>info</code></td><td>글리프와 그 색이다. 접근 이름에는 실리지 않는다</td></tr>
+              <tr><td><code>action_label</code> · <code>action</code></td><td>없음</td><td>둘이 다 있어야 버튼을 만든다. 하나만 있으면 만들지 않는다. 버튼은 64×24이고 Tab 자리가 아니다. <code>duration</code>이 있으면 만료 시각이 지난 누름은 액션을 부르지 않는다</td></tr>
+              <tr><td><code>shown_at</code></td><td>시계의 0</td><td>보이기 시작한 시각이다. 앱이 올릴 때 <code>steady_clock::now()</code>를 적는다. 안 적으면 시계의 0에서 세므로 보통 <code>duration</code>이 이미 다 지난 것으로 셈한다 (<code>toast_element.cpp:51-60</code>)</td></tr>
+              <tr><td><code>duration</code></td><td>0</td><td>0이면 흐려지지 않고 앱이 지울 때까지 남는다. 0보다 크면 끝나기 300ms 전부터 흐려진다</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 id="config-stack"><code>toast_stack_config</code>와 <code>toast_corner</code></h3>
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/toast_element.h:39-60" data-path="include/luil/ui/toast_element.h" data-start="39"><script type="text/plain">
+    // 토스트를 쌓을 모서리다.
+    enum class toast_corner
+    {
+        top_left,
+        top_right,
+        bottom_left,
+        bottom_right,
+    };
+
+    struct toast_stack_config
+    {
+        // 같은 화면에 stack이 여럿일 때 구분하는 키다.
+        std::u8string owner {};
+        toast_corner corner { toast_corner::bottom_right };
+        // 이 개수까지만 만든다.
+        // 넘치는 설정은 element가 되지 않는다.
+        std::size_t maximum_count { 3 };
+        // 토스트 사이 간격과 slot 가장자리 여백, 토스트 한 장의 폭이다 (논리 픽셀).
+        float spacing { 8.0f };
+        float margin { 16.0f };
+        float width { 320.0f };
+    };
+</script></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>필드</th><th>기본값</th><th>뜻·주의</th></tr></thead>
+            <tbody>
+              <tr><td><code>owner</code></td><td>빈 텍스트</td><td>쌓음의 id owner다. 같은 화면에 쌓음이 여럿이면 서로 달라야 한다</td></tr>
+              <tr><td><code>corner</code></td><td><code>bottom_right</code></td><td>위 모서리는 첫 장이 가장 위, 아래 모서리는 첫 장이 가장 아래다 (<code>toast_element.h:91-93</code>)</td></tr>
+              <tr><td><code>maximum_count</code></td><td>3</td><td>목록의 앞에서부터 이만큼만 element가 된다. 넘치는 설정은 만들지 않는다 (<code>toast_element.cpp:141-148</code>)</td></tr>
+              <tr><td><code>spacing</code> · <code>margin</code> · <code>width</code></td><td>8 · 16 · 320</td><td>논리 픽셀이다. 폭은 받은 자리로 줄지 않는다. <code>width + margin</code>(336)보다 좁은 자리에서는 반대편으로 넘친다</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 id="config-size">치수와 그리는 규칙</h3>
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/toast_element.h:62-66" data-path="include/luil/ui/toast_element.h" data-start="62"><script type="text/plain">
+    // 토스트 한 장의 높이와 액션 버튼의 폭이다 (논리 픽셀).
+    inline constexpr float toast_height { 40.0f };
+    inline constexpr float toast_action_width { 64.0f };
+    // 끝나기 전 흐려지는 데 쓰는 시간이다.
+    inline constexpr std::chrono::milliseconds toast_fade { 300 };
+</script></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>부분</th><th>값 (논리 픽셀)</th><th>근거</th></tr></thead>
+            <tbody>
+              <tr><td>토스트 한 장의 높이</td><td><code>toast_height</code> 40</td><td><code>toast_element.cpp:156</code></td></tr>
+              <tr><td>바탕과 테</td><td>모서리 6, <code>raised_background</code> 바탕, 1px <code>tooltip_border</code> 테</td><td><code>toast_element.cpp:90-96</code></td></tr>
+              <tr><td>글리프</td><td>왼쪽에서 10, 칸 16, 폰트 14</td><td><code>toast_element.cpp:98-102</code></td></tr>
+              <tr><td>텍스트</td><td>글리프 칸 뒤 8부터, 본문 폰트 크기. 버튼이 있으면 오른쪽 80(<code>toast_action_width</code> + 16)을, 없으면 10을 비운다</td><td><code>toast_element.cpp:104-112</code></td></tr>
+              <tr><td>동작 버튼</td><td>64×24, 오른쪽에서 8, 세로 가운데</td><td><code>toast_element.cpp:69-73</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose small"><p>배율은 그릴 때 곱한다. 안쪽 치수에는 설정 칸이 없다. 터치용으로 버튼을 키우는 <code>control_size</code> 같은 칸도 토스트에는 없다.</p></div>
+
+        <h3 id="config-class"><code>toast_element</code>의 공개 함수</h3>
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/toast_element.h:68-89" data-path="include/luil/ui/toast_element.h" data-start="68"><script type="text/plain">
+    // 잠깐 나타났다 사라지는 알림 한 장이다.
+    // 심각도는 팔레트의 역할색으로 그리고, 액션 버튼은 설정이 있을 때만 만든다.
+    // duration이 있으면 next_update로 흐려지기 시작하는 시각을 예고해 그때까지는 다시 그리지 않는다.
+    class toast_element final : public ui_element
+    {
+    public:
+        explicit toast_element(toast_config config);
+
+        // `now` 시점의 불투명도다 [0, 1].
+        // duration이 0이면 항상 1이고, 남은 시간이 toast_fade 아래로 내려가면 비례해 줄어든다.
+        // 시각만의 함수라 어느 frame에 그려도 같은 값이 나온다 (spinner와 같은 규칙).
+        [[nodiscard]] float opacity_at(std::chrono::steady_clock::time_point now) const noexcept;
+
+        void arrange(const arrange_context& context) override;
+        void draw(draw_context& context, const interaction_snapshot& interaction) const override;
+        [[nodiscard]] std::optional<std::chrono::steady_clock::time_point> next_update(const update_context& context, const interaction_snapshot& interaction) const override;
+        [[nodiscard]] access_info accessibility() const override;
+
+    private:
+        toast_config config_ {};
+        ui_element* action_ { nullptr };
+    };
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>opacity_at(now)</code>는 부수 효과가 없는 함수다. <code>duration</code>이 0이면 1, 남은 시간이 <code>toast_fade</code> 아래면 남은 시간 / 300ms, 끝났으면 0이다. 앱이 테스트에서 직접 불러 값을 본다 (<code>tests/toast_element_tests.cpp:158-176</code>).</li>
+            <li>쌓음(<code>toast_stack_element</code>)은 생성자에서 장 수만큼 <code>toast_element</code>를 짓고 <code>arrange</code>가 자리를 잡는다. 앱이 한 장을 따로 지어 쓸 수도 있으나 자리는 앱이 정해야 한다.</li>
+          </ul>
+        </div>
+
+        <h3 id="config-ids">element id</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>element</th><th><code>ui_element_id</code></th></tr></thead>
+            <tbody>
+              <tr><td>쌓음</td><td><code>ui_element_kind::toast_stack</code> + <code>toast_stack_config::owner</code></td></tr>
+              <tr><td>토스트 한 장</td><td><code>ui_element_kind::toast</code> + <code>toast_config::id</code></td></tr>
+              <tr><td>동작 버튼</td><td><code>ui_element_kind::toast_action</code> + <code>toast_config::id</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose small"><p>테스트가 hit test와 포커스 순서를 이 id로 확인한다 (<code>tests/toast_element_tests.cpp:112-131</code>).</p></div>
+      </section>
+
+      <section class="sec" id="events" data-tab="이벤트">
+        <header class="sec-head">
+          <h2>누름은 액션이 메시지로 바꾼다</h2>
+          <p class="lede">토스트 동작 버튼의 액션은 input thread에서 불리고, 그 메시지는 logic thread의 <code>handle</code>로 간다. 흐려짐과 만료에는 메시지가 없다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>이벤트</th><th>나가는 것</th><th>스레드</th></tr></thead>
+            <tbody>
+              <tr><td>동작 버튼을 누르고 같은 버튼 위에서 뗀다</td><td><code>toast_config::action</code>이 돌려준 <code>input_action</code> 목록</td><td>input</td></tr>
+              <tr><td>보조 기술 Invoke</td><td>같은 액션</td><td>UI → input</td></tr>
+              <tr><td>만료 시각이 지난 뒤 버튼을 누른다 (<code>duration</code> &gt; 0)</td><td>아무것도 나가지 않는다. 몸은 그 자리의 누름을 계속 흡수한다</td><td>input</td></tr>
+              <tr><td>토스트 몸을 누른다</td><td>없음 — 흡수만 한다</td><td>—</td></tr>
+              <tr><td>흐려지기 시작 · 흐려지는 중</td><td>없음 — UI thread가 다시 그리기만 한다</td><td>UI</td></tr>
+              <tr><td>시간이 다 됐다</td><td>없음. 앱이 예고한 <code>next_tick</code>이 지나면 <code>tick(now)</code>이 불리고 frame이 다시 게시된다</td><td>logic</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>동작 버튼 한 번의 누름이 지나가는 길</h3>
+        <ol class="ev-path">
+          <li><span class="who">사용자</span>동작 버튼을 누르고 같은 버튼 위에서 뗀다.</li>
+          <li><span class="who">input thread</span>버튼의 <code>left_click</code> 액션이 불린다. <code>duration</code>이 있으면 토스트가 이 액션을 한 겹 싸서, 지금 시각이 <code>shown_at + duration</code> 이상이면 빈 목록을 돌려준다 (<code>toast_element.cpp:39-46</code>).</li>
+          <li><span class="who">input thread</span>앱이 준 <code>action</code>이 <code>input_action</code> 목록을 돌려준다. 보통 <code>make_message_action</code>이나 <code>make_app_action</code>으로 싼 앱 메시지다.</li>
+          <li><span class="who">logic thread</span>앱의 <code>handle</code>이 메시지를 받아 목록에서 그 id를 지우거나 상태를 되돌린다.</li>
+          <li><span class="who">logic thread</span>다음 frame이 새 목록으로 쌓음을 처음부터 다시 짓는다.</li>
+        </ol>
+
+        <h3>앱이 할 일</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>받은 것</th><th>앱이 할 일 (logic thread)</th></tr></thead>
+            <tbody>
+              <tr><td>토스트를 올리자는 요청 메시지</td><td>목록에 더한다. 그 순간의 <code>steady_clock::now()</code>를 <code>shown_at</code>에 적고, 올릴 토스트마다 <code>duration</code>을 정한다</td></tr>
+              <tr><td>동작 버튼의 메시지</td><td>그 id를 목록에서 지우거나 하던 일을 되돌린다. 한 누름이 메시지 여럿을 낼 수 있다</td></tr>
+              <tr><td><code>next_tick</code> 질문</td><td>시간이 있는 토스트 가운데 가장 이른 만료 시각을 답한다. <code>duration</code> 0인 것은 건너뛴다. 없으면 답하지 않는다</td></tr>
+              <tr><td><code>tick(now)</code></td><td>만료된 토스트를 목록에서 지운다. 이 뒤 새 frame이 게시되어 쌓음이 다시 지어진다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">액션은 input thread나 UI thread에서 불린다</span>액션 람다는 앱 상태를 참조로 잡지 않는다. build 때의 값을 <strong>값으로 캡처</strong>해 메시지만 짓는다. 상태를 바꾸는 곳은 logic thread의 <code>handle</code> 하나다 (<a class="xref" href="messaging.html#s9">input_action</a>).</div></div>
+        <div class="prose"><p>버튼을 누르고 뗀 뒤의 흐름, Invoke가 정책 훅 뒤에 나가는 순서는 <a class="xref" href="c-button.html#events">버튼의 이벤트</a>와 같다. 동작 버튼은 텍스트 버튼(<code>text_button_element</code>)이다.</p></div>
+      </section>
+
+      <section class="sec" id="keyboard" data-tab="키보드·접근성">
+        <header class="sec-head">
+          <h2>키보드로 누를 수 없고, 화면 읽기에는 경고로 읽힌다</h2>
+          <p class="lede">토스트는 키보드 포커스 자리가 아니다. 보조 기술에는 <code>alert</code> 역할이라 정하지 않아도 하던 말을 끊고 읽는 live region이다.</p>
+        </header>
+        <h3>키</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>element</th><th>키보드</th><th>근거</th></tr></thead>
+            <tbody>
+              <tr><td>동작 버튼</td><td>Tab 자리가 아니다. 키보드로 누를 수 없다</td><td><code>toast_element.cpp:33</code></td></tr>
+              <tr><td>토스트 몸 · 쌓음</td><td>자리가 아니다. 액션이 없는 element라 Tab 자리 판정이 거짓이다</td><td><code>ui_element.cpp:420-424</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose"><p>이유는 코드 주석이 적는다. 스스로 사라지는 알림에 포커스가 얹히면 그 포커스가 증발하고, Tab이 여기 서면 다음 Tab이 갈 곳을 잃는다. 키보드 사용자에게 꼭 필요한 동작은 화면의 다른 자리에도 둔다.</p></div>
+
+        <h3>보조 기술이 읽는 것</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>element</th><th>역할</th><th>이름</th><th>읽기</th></tr></thead>
+            <tbody>
+              <tr><td>토스트</td><td><code>alert</code></td><td><code>text</code>만. 심각도 낱말이 없다</td><td><code>assertive</code>. 텍스트를 가진 채 새로 서면 알린다</td></tr>
+              <tr><td>동작 버튼</td><td><code>button</code> (Invoke)</td><td>버튼 텍스트(<code>action_label</code>)</td><td>—</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <ul>
+            <li>역할과 이름은 <code>toast_element::accessibility</code>가 답한다 (<code>toast_element.cpp:175-178</code>, 테스트 <code>tests/accessibility_tests.cpp:697-702</code>). <code>alert</code>를 정하지 않은 live region으로 두면 <code>assertive</code>가 된다 (<code>accessibility.cpp:127</code>).</li>
+            <li>알림 규칙: 이전 접근 발행본에 없던 요소가 텍스트를 가진 채 나타나면, 그 요소나 가장 가까운 live 조상이 한 frame에 한 번 알린다 (<code>accessibility.h:410-417</code>).</li>
+            <li>토스트 element는 쌓음이 안에서 짓고 <code>toast_config</code>에는 live region 칸이 없다. 인포 바와 달리 <code>set_live_region</code>으로 낮출 수 없다.</li>
+            <li>이름에 심각도가 없으므로 오류 토스트는 텍스트에 "실패" 같은 낱말을 넣는다. 색만으로 뜻을 말하지 않도록 글리프는 늘 그린다.</li>
+            <li>토스트의 300ms 흐려짐은 움직임 줄이기 설정을 보지 않는다. 자리는 움직이지 않고 불투명도만 준다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="platforms" data-tab="플랫폼">
+        <header class="sec-head">
+          <h2>토스트 코드는 하나, 다른 것은 다시 그리기와 접근성 다리</h2>
+          <p class="lede">토스트와 쌓음은 core element라 모든 host에서 같은 코드가 그린다. 차이는 흐려지는 동안 host가 다시 그리는 간격과 접근 정보의 번역에서 난다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t t-wide">
+            <thead><tr><th>항목</th><th>Windows</th><th>macOS</th><th>iOS</th><th>Android</th></tr></thead>
+            <tbody>
+              <tr><td>그리기·자리·불투명도·동작 규칙</td><td colspan="4">같은 코드다</td></tr>
+              <tr><td>흐려지는 동안(<code>next_update</code>가 지금을 답할 때) 다시 그리는 간격 상수</td><td>33ms (<code>win32_window.cpp:175</code>)</td><td>16ms (<code>macos_app.mm:113</code>)</td><td>16ms (<code>ios_app.mm:127</code>)</td><td>33ms (<code>android_app.cpp:67</code>)</td></tr>
+              <tr><td>마우스를 올리면</td><td colspan="4">플랫폼과 상관없이 멈추지 않는다. 터치에는 호버가 없다</td></tr>
+              <tr><td>접근 정보</td><td>UIA — Text 컨트롤, LiveSetting <code>Assertive</code>, 새로 서면 LiveRegionChanged</td><td>AX — <code>AXGroup</code> + <code>AXApplicationAlert</code></td><td>UIAccessibility — <code>alert</code>를 의미 그룹 컨테이너로 두고 같은 알림 표를 쓴다</td><td>소비하는 코드가 없다. 화면 읽기가 토스트를 알리지 않는다</td></tr>
+              <tr><td>동작 버튼의 크기</td><td colspan="4">64×24 논리 픽셀로 같다. 터치에서도 키우는 칸이 없다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <ul>
+            <li>휴대폰 데모도 오른쪽 아래에 쌓는다. 쌓음의 폭은 자리로 줄지 않으므로 아주 좁은 화면에서는 앱이 <code>width</code>를 줄인다.</li>
+            <li>터치에서 동작 버튼은 작다(높이 24). 손가락으로 누를 일이 중요한 동작이면 인포 바(<code>control_size</code>로 키운다)나 다이얼로그에 둔다.</li>
+            <li>다시 그리기 간격 상수는 코드에서 읽은 것이다. 소스의 주석은 macOS가 "Win32·Android와 같다"고 적지만 상수는 16과 33으로 다르다. 어느 쪽이든 흐려짐의 불투명도는 시각만의 함수라 결과는 같고, 부드러움만 달라질 수 있다. 직접 돌려 비교하지는 않았다.</li>
+            <li>Android host에는 접근성 다리가 없다 (<a class="xref" href="platforms.html">플랫폼과 host</a>). iOS의 VoiceOver 동작은 코드(<code>accessibility_ios.mm</code>)로 읽은 것이고 실제 기기에서 돌려 보지 않았다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="troubleshooting" data-tab="문제 해결">
+        <header class="sec-head">
+          <h2>조용히 틀리는 자리</h2>
+          <p class="lede">오류 없이 토스트가 안 보이거나, 남아서 클릭을 막거나, 버튼이 안 눌리는 경우다. 문제 상황 → 원인 → 해결 → 확인 순서로 적었다.</p>
+        </header>
+
+        <h3>토스트가 하나도 보이지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>세 가지가 흔하다. 쌓음을 <code>arrange</code>하지 않았거나 tree에 담지 않았다. <code>duration</code>을 주고 <code>shown_at</code>을 적지 않았다 — 시계의 0에서 세므로 보통 <code>now</code>가 거기서 <code>duration</code>보다 한참 지나 있어 불투명도가 처음부터 0이다. 목록이 비어 쌓음을 짓지 않았다.</dd>
+          <dt>해결</dt><dd>쌓음을 창 전체 자리로 <code>arrange</code>하고 root에 담는다. 올릴 때 logic thread에서 <code>shown_at</code>에 <code>steady_clock::now()</code>를 적는다.</dd>
+          <dt>확인</dt><dd><code>ui_tree::unarranged()</code>가 비어 있다. 방금 올린 토스트의 <code>opacity_at(now)</code>가 1이다.</dd>
+        </dl>
+
+        <h3>흐려진 토스트 자리의 클릭이 먹히지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>앱이 만료된 토스트를 목록에서 지우지 않았다. 다 흐려진 토스트는 그리기만 건너뛰고 tree에 남아 몸이 누름을 흡수한다.</dd>
+          <dt>해결</dt><dd><code>next_tick</code>에 가장 이른 만료 시각을 답하고 <code>tick(now)</code>에서 목록을 줄인다.</dd>
+          <dt>확인</dt><dd>시간이 지난 뒤 앱의 목록과 tree의 토스트가 함께 준다. <a class="xref" href="#overview">실습</a>에서 "앱이 만료를 지운다"를 끄면 같은 일이 점선으로 보인다.</dd>
+        </dl>
+
+        <h3>흐려진 뒤에도 남거나 흐려지기 전에 사라진다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>흐려짐의 <code>duration</code>과 지우기의 만료 판정이 따로 적혀 있고 값이 다르다. 만료 판정이 더 길면 흐려진 뒤에도 남고, 더 짧으면 흐려지기 전에 사라진다.</dd>
+          <dt>해결</dt><dd>항목마다 <code>duration</code>을 들고 설정으로 옮기는 곳과 <code>next_tick</code>·<code>tick</code>이 같은 값을 읽게 한다.</dd>
+          <dt>확인</dt><dd>3초로 올린 토스트가 2.7초부터 흐려지기 시작해 3초에 사라지고, 그 순간 목록에서도 빠진다.</dd>
+        </dl>
+
+        <h3>새 토스트가 한참 뒤에야 보인다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd><code>maximum_count</code>는 목록의 <strong>앞에서부터</strong> 센다. 새 토스트를 끝에 더하는 앱에서는 넘친 새 토스트가 앞의 것이 지워질 때까지 element가 되지 않는다. 그동안에도 그 토스트의 시계는 간다.</dd>
+          <dt>해결</dt><dd>한꺼번에 많이 올릴 일이 있으면 장 수를 늘리거나, 목록에 더하기 전에 오래된 것을 지워 장 수 안에 둔다.</dd>
+          <dt>확인</dt><dd>목록 길이가 <code>maximum_count</code>를 넘을 때 쌓음의 자식 수가 <code>maximum_count</code>다 (<code>tests/toast_element_tests.cpp:98-110</code>).</dd>
+        </dl>
+
+        <h3>좁은 창에서 토스트가 반대편으로 넘친다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>쌓음의 폭은 줄지 않는다. <code>width</code>(320)와 <code>margin</code>(16)으로 자리를 잡고 받은 자리로 자르지 않는다. 336 논리 픽셀보다 좁은 자리에서는 토스트가 반대편 가장자리를 넘는다.</dd>
+          <dt>해결</dt><dd>앱이 자리 폭을 보고 <code>width</code>를 줄여 쌓음을 짓는다.</dd>
+          <dt>확인</dt><dd>토스트 한 장의 <code>bounds()</code>가 창 안에 든다. 실습의 자리 폭을 300으로 끌어 보면 넘침이 보인다.</dd>
+        </dl>
+
+        <h3>동작 버튼이 없거나 눌러도 아무 일이 없다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>세 가지다. <code>action_label</code>과 <code>action</code> 가운데 하나만 줬다 — 누를 수 없는 버튼이라 아예 만들지 않는다. 키보드로 누르려 했다 — Tab 자리가 아니다. <code>duration</code>이 있는 토스트의 만료 시각이 지난 뒤에 눌렀다 — 액션이 빈 목록을 돌려준다.</dd>
+          <dt>해결</dt><dd>둘을 함께 준다. 키보드 사용자의 동작은 다른 자리에도 둔다. 되돌릴 틈이 필요한 동작은 <code>duration</code> 0으로 둔다.</dd>
+          <dt>확인</dt><dd>토스트 element의 자식이 하나다 (<code>tests/toast_element_tests.cpp:112-131</code>). 만료 시각 앞의 누름은 메시지를 내고 뒤의 누름은 내지 않는다 (<code>tests/toast_element_tests.cpp:133-156</code>).</dd>
+        </dl>
+
+        <h3>화면 읽기가 심각도를 말하지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>토스트의 접근 이름은 텍스트뿐이다. 인포 바와 달리 심각도 낱말이 앞에 붙지 않는다. 고대비 테마는 정보·경고·오류의 색까지 같게 접는다.</dd>
+          <dt>해결</dt><dd>텍스트에 뜻을 담는다: "실패: 연결을 확인하세요". 낱말을 앞세우는 자동 기능이 필요하면 <a class="xref" href="c-info-bar.html">인포 바</a>를 쓴다.</dd>
+          <dt>확인</dt><dd><code>toast_element::accessibility().name</code>이 앱이 준 <code>text</code>와 같다.</dd>
+        </dl>
+
+        <h3>모달 다이얼로그 위에서 토스트가 눌린다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>데모처럼 쌓음을 다이얼로그 뒤(위)에 담으면 scrim 위에 서서 포인터를 받는다. 키보드 가둠에는 들지 않는다.</dd>
+          <dt>해결</dt><dd>의도한 동작이다. 모달 위에서는 눌리지 않아야 하는 토스트라면 그 동안 동작 버튼을 달지 않는다.</dd>
+          <dt>확인</dt><dd>모달이 떠 있을 때 토스트 동작 버튼의 클릭이 앱 메시지를 낸다. 자세한 것은 <a class="xref" href="c-dialog.html#troubleshooting">다이얼로그의 문제 해결</a>에 있다.</dd>
+        </dl>
+
+        <h3 id="faq">자주 묻는 질문</h3>
+        <div class="faq-list">
+          <details class="faq"><summary>토스트는 누가 지우나?</summary><div class="faq-a"><p class="faq-short">앱이다. 라이브러리는 끝날 무렵 흐려지게만 그린다.</p><p>앱이 <code>next_tick</code>에 다음 만료 시각을 답하고 <code>tick</code>에서 목록을 줄인다 (<a class="xref" href="#usage">사용 예</a>).</p></div></details>
+          <details class="faq"><summary>3초 뒤 사라지게 하려면?</summary><div class="faq-a"><p class="faq-short"><code>shown_at = now</code>, <code>duration = 3000ms</code>로 싣고 <code>shown_at + duration</code>에 지운다.</p><p>2.7초부터 흐려지기 시작해 3초에 0이 된다. 지우는 시각도 같은 값으로 셈한다.</p></div></details>
+          <details class="faq"><summary>사라지지 않는 토스트는?</summary><div class="faq-a"><p class="faq-short"><code>duration</code>을 0으로 둔다.</p><p>흐려지지 않고 앱이 지울 때까지 남는다. 다시 그리기 예고도 없다.</p></div></details>
+          <details class="faq"><summary>"실행 취소" 버튼은?</summary><div class="faq-a"><p class="faq-short"><code>action_label</code>과 <code>action</code>을 함께 준다.</p><p>둘 중 하나만 있으면 버튼을 만들지 않는다. 데모는 계속 남는 토스트에만 단다 (<a class="xref" href="#usage-undo">실행 취소 버튼 달기</a>).</p></div></details>
+          <details class="faq"><summary>토스트를 닫는 × 버튼은?</summary><div class="faq-a"><p class="faq-short">없다. 동작 버튼을 "닫기"로 쓴다.</p><p>동작이 앱 메시지를 내고 앱이 그 id를 목록에서 지운다. 밀어 닫는 제스처도 없다 (<a class="xref" href="#usage-close">닫기 버튼처럼 쓰는 동작</a>).</p></div></details>
+          <details class="faq"><summary>어느 모서리에, 몇 장까지 쌓나?</summary><div class="faq-a"><p class="faq-short"><code>corner</code>(기본 오른쪽 아래)와 <code>maximum_count</code>(기본 3)다.</p><p>장 수는 목록의 앞에서부터 센다. 아래 모서리는 첫 장이 모서리 쪽에 선다.</p></div></details>
+          <details class="faq"><summary>마우스를 올리면 멈추나?</summary><div class="faq-a"><p class="faq-short">멈추지 않는다.</p><p>불투명도는 시각만의 함수이고 멈춤 칸이 없다. 읽는 중에 사라지면 곤란한 텍스트는 계속 남는 토스트(<code>duration</code> 0)나 인포 바로 띄운다.</p></div></details>
+          <details class="faq"><summary>토스트 텍스트가 길면?</summary><div class="faq-a"><p class="faq-short">한 줄이다. 폭을 넘으면 끝을 줄여 그린다.</p><p>줄이 바뀌는 본문이 필요하면 <a class="xref" href="c-info-bar.html">인포 바</a>를 쓴다. 접근 이름은 줄이지 않은 전체 <code>text</code>다.</p></div></details>
+          <details class="faq"><summary>글리프를 바꾸거나 색을 정할 수 있나?</summary><div class="faq-a"><p class="faq-short">설정 칸이 없다.</p><p>심각도마다 글리프와 색이 정해져 있다. 색은 팔레트 역할(<code>accent</code>·<code>warning_accent</code>·<code>error_accent</code>·<code>secondary_foreground</code>)이라 테마를 바꾸면 따라간다 (<a class="xref" href="theming.html">테마와 스타일</a>).</p></div></details>
+          <details class="faq"><summary>키보드로 토스트 버튼을 누를 수 있나?</summary><div class="faq-a"><p class="faq-short">없다. Tab 자리가 아니다.</p><p>보조 기술 tree에는 버튼으로 서서 Invoke로 누를 수 있다. 키보드 사용자에게 꼭 필요한 동작은 다른 자리에도 둔다.</p></div></details>
+          <details class="faq"><summary>화면 읽기가 토스트를 읽나?</summary><div class="faq-a"><p class="faq-short">읽는다. 경고 역할이라 <code>assertive</code> live region이고 새로 서면 알린다.</p><p>Windows·macOS·iOS에 번역이 있고 Android host에는 접근성 다리가 없다. 이름에 심각도 낱말은 없다.</p></div></details>
+        </div>
+      </section>
+
+      <section class="sec" id="related" data-tab="관련">
+        <header class="sec-head">
+          <h2>함께 보는 문서</h2>
+          <p class="lede">고르는 기준이 맞닿은 알림 컴포넌트, 토스트를 쓰는 조리법, 토스트가 기대는 개념 문서다.</p>
+        </header>
+        <h3>관련 컴포넌트</h3>
+        <div class="prose"><ul>
+          <li><a class="xref" href="c-info-bar.html">인포 바</a> — 닫을 때까지 화면 안에 남는 상태 알림. 줄이 바뀌는 본문과 키보드로 누르는 버튼이 있다.</li>
+          <li><a class="xref" href="c-system-notification.html">시스템 알림</a> — 앱 창 밖 OS 알림 센터에 올리는 알림. 앱이 뒤에 있어도 보인다.</li>
+          <li><a class="xref" href="c-message-box.html">메시지 박스</a> — 결정을 받아야 하는 확인 다이얼로그.</li>
+          <li><a class="xref" href="c-teaching-tip.html">티칭 팁</a> — 한 컴포넌트를 가리키며 닫을 수 있는 안내.</li>
+          <li><a class="xref" href="c-button.html">버튼</a> — 토스트의 동작 버튼은 텍스트 버튼이다.</li>
+        </ul></div>
+        <h3>조리법</h3>
+        <div class="prose"><ul>
+          <li><a class="xref" href="notifications.html#build-toast">시간이 지나면 사라지는 토스트</a> · <a class="xref" href="notifications.html#build-undo">실행 취소가 있는 토스트</a></li>
+          <li><a class="xref" href="notifications.html#lab">실습: 토스트 쌓음</a> — 이 문서의 개요에 실은 실습의 원본 문서 자리다.</li>
+        </ul></div>
+        <h3>개념</h3>
+        <div class="prose"><ul>
+          <li><a class="xref" href="notifications.html#concepts">알림 — 개념</a> — 목록은 앱이, 흐려짐은 라이브러리가.</li>
+          <li><a class="xref" href="messaging.html">스레드 경계 메시징</a> — 액션이 돌려준 메시지가 logic thread로 가는 길.</li>
+          <li><a class="xref" href="ui-tree.html">불변 UI tree</a> — frame마다 다시 짓는 tree, id, hit test.</li>
+          <li><a class="xref" href="motion.html">애니메이션</a> — <code>next_update</code>가 다시 그리기를 예고하는 규칙.</li>
+        </ul></div>
+      </section>
+
+      <!-- auto:headers — tools/gen_pages.py가 manifest.json에서 채운다. 손으로 고치지 않는다. -->
+      <section class="sec" id="headers" data-toc="관련 헤더">
+        <header class="sec-head">
+          <h2>이 문서가 다루는 헤더</h2>
+          <p class="lede">이 문서의 내용이 기대는 공개 헤더다. 기호를 누르면 API 찾아보기에서 주석과 선언 원문을 본다.</p>
+        </header>
+        <div class="hdr-list">
+          <div class="hdr">
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/severity.h" target="_blank" rel="noopener">include/luil/ui/severity.h</a><span class="n">최상위 기호 1</span></div>
+            <div class="hdr-syms"><a href="api.html#ui-severity" title="열거형"><span class="kb e">E</span>ui_severity</a></div>
+          </div>
+          <div class="hdr">
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/toast_element.h" target="_blank" rel="noopener">include/luil/ui/toast_element.h</a><span class="n">최상위 기호 9</span></div>
+            <div class="hdr-syms"><a href="api.html#toast-severity" title="별칭"><span class="kb t">=</span>toast_severity</a><a href="api.html#toast-config" title="구조체"><span class="kb t">S</span>toast_config</a><a href="api.html#toast-corner" title="열거형"><span class="kb e">E</span>toast_corner</a><a href="api.html#toast-stack-config" title="구조체"><span class="kb t">S</span>toast_stack_config</a><a href="api.html#toast-height" title="상수"><span class="kb ">k</span>toast_height</a><a href="api.html#toast-action-width" title="상수"><span class="kb ">k</span>toast_action_width</a><a href="api.html#toast-fade" title="상수"><span class="kb ">k</span>toast_fade</a><a href="api.html#toast-element" title="클래스"><span class="kb t">C</span>toast_element</a><a href="api.html#toast-stack-element" title="클래스"><span class="kb t">C</span>toast_stack_element</a></div>
+          </div>
+        </div>
+      </section>
+      <!-- /auto:headers -->
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+<script src="assets/toastmodel.js"></script>
+<script src="assets/notifications-lab.js"></script>
+<script>
+  LuilNotificationsLab.setup(document.getElementById("ts-lab"));
+</script>
+</body>
+</html>

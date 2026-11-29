@@ -76,7 +76,7 @@
       <div class="c-title">
         <h1>트리 뷰</h1>
         <p class="summary">접고 펼치는 계층을 보이는 리스트다. 앱이 지금 보이는 노드만 깊이와 함께 펴서 넘기면 리스트가 들여쓰기·펼침 삼각형·키보드·보조 기술을 맡고, 펼친 것·고른 것·커서는 앱 상태로 남는다.</p>
-        <p class="c-of">따로 있는 요소가 아니라 <a class="xref" href="lists.html#overview">리스트</a>의 모드다.</p>
+        <p class="c-of">따로 있는 요소가 아니라 <a class="xref" href="c-list.html">리스트</a>의 모드다.</p>
         <p class="c-types"><code>list_element</code> <code>virtual_list_element</code> <code>flatten_tree</code> <code>tree_node</code> <code>list_expansion</code></p>
       </div>
     </header>
@@ -101,9 +101,9 @@
               <tr><td>폴더 몇 개짜리 고정 트리, 클릭으로 고르기</td><td><code>list_element</code> + <code>set_expanded</code></td><td>모든 행을 tree에 세운다. 몇백 줄까지. ←/→·PageUp/Down이 없고, 보조 기술은 List로 읽는다</td></tr>
               <tr><td>펼칠 때 자식을 불러오는 트리, ←/→ 키, 여러 항목 선택</td><td><code>virtual_list_element</code> + <code>set_expanded</code> + <code>flatten_tree</code></td><td>창에 걸치는 행만 짓는다. 계층 키가 있고, 역할을 Tree로 바꿀 수 있다</td></tr>
               <tr><td>노드가 수만 개 넘는 계층</td><td><code>virtual_list_element</code> + <code>shared_items</code></td><td>모델을 frame마다 복사하지 않고 공유한다</td></tr>
-              <tr><td>이름·크기·날짜처럼 열이 여럿인 계층</td><td><code>table_element</code>의 <code>tree_column</code></td><td>테이블 본문이 같은 가상 리스트다. 계층은 한 열에 그린다 (<a class="xref" href="table.html#build-tree">테이블의 트리 열</a>)</td></tr>
-              <tr><td>"오늘·이번 주·지난" 같은 한 단계 그룹과 머리행</td><td><code>grouped_list_element</code></td><td>계층이 아니라 그룹 머리행이다. 선택·커서가 없다 (<a class="xref" href="lists.html#build-grouped">그룹 리스트</a>)</td></tr>
-              <tr><td>부모와 자식이 없는 항목 나열</td><td><code>list_element</code> (<code>expansion</code> 없이)</td><td>평평한 리스트다 (<a class="xref" href="lists.html#build-flat">평평한 리스트</a>)</td></tr>
+              <tr><td>이름·크기·날짜처럼 열이 여럿인 계층</td><td><code>table_element</code>의 <code>tree_column</code></td><td>테이블 본문이 같은 가상 리스트다. 계층은 한 열에 그린다 (<a class="xref" href="c-tree-table.html">테이블의 트리 열</a>)</td></tr>
+              <tr><td>"오늘·이번 주·지난" 같은 한 단계 그룹과 머리행</td><td><code>grouped_list_element</code></td><td>계층이 아니라 그룹 머리행이다. 선택·커서가 없다 (<a class="xref" href="c-grouped-list.html">그룹 리스트</a>)</td></tr>
+              <tr><td>부모와 자식이 없는 항목 나열</td><td><code>list_element</code> (<code>expansion</code> 없이)</td><td>평평한 리스트다 (<a class="xref" href="c-list.html">평평한 리스트</a>)</td></tr>
             </tbody>
           </table>
         </div>
@@ -321,7 +321,7 @@
         }
 </script></div>
         <div class="prose">
-          <p>같은 펼침 메시지가 겹쳐 와도 결과가 같다(멱등). <code>toggle</code>을 쓰면 오래된 frame을 보고 낸 두 번의 클릭이 두 번 뒤집는다. 스크롤 두 메시지의 처리는 평평한 리스트와 같다(<a class="xref" href="lists.html#build-flat">평평한 리스트</a>).</p>
+          <p>같은 펼침 메시지가 겹쳐 와도 결과가 같다(멱등). <code>toggle</code>을 쓰면 오래된 frame을 보고 낸 두 번의 클릭이 두 번 뒤집는다. 스크롤 두 메시지의 처리는 평평한 리스트와 같다(<a class="xref" href="c-list.html">평평한 리스트</a>).</p>
           <p>이 앱은 접을 때 고른 키(<code>tree_selected_</code>)를 고치지 않는다. 고른 자식이 든 가지를 접으면 그 행이 사라져 아무것도 고른 것으로 그려지지 않고, 다시 펴면 그 자식이 고른 행으로 다시 선다.</p>
         </div>
         <div class="callout"><i class="ci" aria-hidden="true">&#xEA74;</i><div><span class="ttl">이 모드에는 ←/→가 없다</span><code>list_element</code>의 트리는 그리기와 삼각형만 트리다. 펼치고 접는 길은 삼각형 클릭과 보조 기술의 Expand·Collapse뿐이다. 키보드로 계층을 다루려면 아래의 <code>virtual_list_element</code>를 쓴다. 더 긴 설명은 <a class="xref" href="lists.html#build-tree">조리법: 작은 트리</a>에 있다.</div></div>
@@ -569,7 +569,7 @@ namespace sample {
       <section class="sec" id="config" data-tab="설정">
         <header class="sec-head">
           <h2>트리에 쓰는 설정</h2>
-          <p class="lede">트리에 관계된 선언만 추렸다. 리스트의 모든 필드는 <a class="xref" href="lists.html#config">리스트의 설정 레퍼런스</a>에 있다.</p>
+          <p class="lede">트리에 관계된 선언만 추렸다. 리스트의 모든 필드는 <a class="xref" href="c-list.html#config">리스트의 설정 레퍼런스</a>에 있다.</p>
         </header>
         <div class="tabs">
           <section data-tab="list_element">
@@ -854,7 +854,7 @@ namespace sample {
               <tr><td>Enter · Space</td><td>포커스 행의 클릭 = <code>select(key)</code></td><td><code>activate(커서 키)</code>. 커서가 비활성이면 아무것도 내지 않는다</td></tr>
               <tr><td>두 번 누름</td><td>따로 없다. 두 번째 누름도 <code>select</code></td><td><code>double_click(key)</code>. 다시 고르지 않는다</td></tr>
               <tr><td>↑↓ · Page · Home · End · 글자</td><td>포커스만 옮긴다. 메시지 없음</td><td><code>move(key)</code> 또는 <code>move_with(key, context)</code>. 창 밖이면 <code>scroll(delta)</code>를 함께 낸다</td></tr>
-              <tr><td>우클릭 · 길게 누르기</td><td><code>context_menu(key, context)</code>. 고르지 않는다. 삼각형 위에서 눌러도 그 행의 메뉴다</td><td><code>context_menu(key, context)</code>. 고르지 않는다. 삼각형에는 우클릭 동작이 없고 우클릭은 행으로 올라가지 않아, 삼각형 위에서는 메시지가 없다 (<a class="xref" href="lists.html#build-menu">컨텍스트 메뉴</a>)</td></tr>
+              <tr><td>우클릭 · 길게 누르기</td><td><code>context_menu(key, context)</code>. 고르지 않는다. 삼각형 위에서 눌러도 그 행의 메뉴다</td><td><code>context_menu(key, context)</code>. 고르지 않는다. 삼각형에는 우클릭 동작이 없고 우클릭은 행으로 올라가지 않아, 삼각형 위에서는 메시지가 없다 (<a class="xref" href="c-context-menu.html">컨텍스트 메뉴</a>)</td></tr>
             </tbody>
           </table>
         </div>
@@ -969,7 +969,7 @@ TEST_CASE("Left and right walk the hierarchy", "[ui][list][tree][keys]")
                 </tbody>
               </table>
             </div>
-            <div class="prose small"><p>삼각형은 Tab 자리가 아니다. ↑↓가 행과 삼각형을 번갈아 지나지 않는다. 키보드로 펼치고 접는 길이 없으므로, 키보드 사용자에게 계층이 필요하면 <code>virtual_list_element</code>를 쓴다. 모든 키는 <a class="xref" href="lists.html#keyboard">리스트의 키보드 표</a>에 있다.</p></div>
+            <div class="prose small"><p>삼각형은 Tab 자리가 아니다. ↑↓가 행과 삼각형을 번갈아 지나지 않는다. 키보드로 펼치고 접는 길이 없으므로, 키보드 사용자에게 계층이 필요하면 <code>virtual_list_element</code>를 쓴다. 모든 키는 <a class="xref" href="c-list.html#keyboard">리스트의 키보드 표</a>에 있다.</p></div>
           </section>
           <section data-tab="보조 기술">
             <div class="table-wrap">
@@ -1145,12 +1145,13 @@ TEST_CASE("Rows report their expansion and expand through assistive technology",
         </header>
         <h3>리스트의 다른 쓰임</h3>
         <ul class="hub-list">
-          <li><a href="lists.html#build-flat"><span class="hub-t">평평한 리스트</span><span class="hub-d">계층 없이 키·이름·아이콘을 넣고 하나를 고르는 리스트다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-list.html"><span class="hub-t">리스트</span><span class="hub-d">계층 없이 키·이름·아이콘을 넣고 하나를 고르는 리스트다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-virtual-list.html"><span class="hub-t">가상 리스트</span><span class="hub-d">큰 트리가 서는 바탕이다. 창에 걸치는 행만 짓는다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
           <li><a href="lists.html#build-select"><span class="hub-t">단일 선택과 여러 선택</span><span class="hub-d">기준점·범위·뒤집기의 전체 규칙과 <code>selection_model.h</code> 함수다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
           <li><a href="lists.html#build-drag"><span class="hub-t">드래그로 순서 바꾸기와 폴더에 드롭하기</span><span class="hub-d"><code>reorder</code>와 <code>drag</code>·<code>accepts_drop</code>·<code>drop</code>이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
-          <li><a href="lists.html#build-menu"><span class="hub-t">행의 컨텍스트 메뉴</span><span class="hub-d">우클릭·길게 누르기로 행의 메뉴를 여는 법이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
-          <li><a href="lists.html#build-grouped"><span class="hub-t">그룹 머리행이 있는 리스트</span><span class="hub-d">계층 대신 한 단계 그룹이 필요할 때다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
-          <li><a href="table.html#build-tree"><span class="hub-t">테이블의 트리 열</span><span class="hub-d">열이 여럿인 계층. 같은 가상 리스트 위에 선다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-context-menu.html"><span class="hub-t">컨텍스트 메뉴</span><span class="hub-d">우클릭·길게 누르기로 행의 메뉴를 여는 법이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-grouped-list.html"><span class="hub-t">그룹 리스트</span><span class="hub-d">계층 대신 한 단계 그룹이 필요할 때다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-tree-table.html"><span class="hub-t">트리 테이블</span><span class="hub-d">열이 여럿인 계층. 같은 가상 리스트 위에 선다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
         </ul>
         <h3>조리법</h3>
         <ul class="hub-list">

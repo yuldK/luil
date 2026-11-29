@@ -1,0 +1,502 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>랩 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — wrap_element로 같은 크기의 항목을 줄바꿈해 놓는 법: 항목 크기와 간격, 칸 수와 높이를 미리 세는 wrap_columns_for·wrap_height_for, 넘칠 때의 동작, 문제 해결을 찾아보는 참조.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+<style>
+  /* 실습 공통 */
+  .cl-stage { position: relative; border: 1px solid var(--line); border-radius: var(--r-row); background: var(--bg); overflow: hidden; min-width: 0; }
+  .cl-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: var(--fs-xs); color: var(--fg-3); }
+  .cl-legend i { display: inline-block; width: 12px; height: 12px; border-radius: 2px; vertical-align: -2px; margin-right: 5px; }
+  .cl-nums { width: 72px; }
+  .cl-out { display: grid; gap: 4px; }
+  .cl-out .bad { color: var(--error); }
+  .cl-out .good { color: var(--ok, var(--accent-ink)); }
+  /* 줄바꿈 칸 수 */
+  .wl-stage { height: 230px; }
+  .wl-box { position: absolute; left: 8px; top: 8px; border: 1px dashed var(--line-3); border-radius: 3px; }
+  .wl-tile { position: absolute; border-radius: 3px; background: var(--accent-wash); border: 1px solid var(--accent); box-sizing: border-box; font-family: var(--font-code); font-size: 10px; color: var(--fg-2); display: grid; place-items: center; overflow: hidden; }
+  .wl-tile.over { background: var(--error-wash, var(--warn-wash)); border-color: var(--error); }
+  /* 문제 해결의 원인·해결·확인 */
+  .fix { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; margin: 0 0 6px; font-size: var(--fs-sm); }
+  .fix dt { color: var(--fg-3); font-weight: 600; }
+  .fix dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+  @media (max-width: 480px) { .fix { grid-template-columns: minmax(0, 1fr); gap: 2px; } .fix dd { margin-bottom: 6px; } }
+</style>
+</head>
+<body data-page="c-wrap">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head c-head">
+      <div class="crumbs" data-auto></div>
+      <figure class="c-preview"><img data-preview="wrap" alt="번호 1부터 10까지 같은 크기의 칸이 한 줄에 넷씩 채워지고, 셋째 줄에는 9와 10 두 칸만 선 모습" width="320" height="180"></figure>
+      <div class="c-title">
+        <h1>랩</h1>
+        <p class="summary">같은 크기의 자식을 왼쪽에서 오른쪽으로 채우다가 폭이 모자라면 다음 줄로 넘기는 컨테이너다. 항목 크기를 컨테이너에 한 번 적으므로 줄 수가 폭에서 나오고, 필요한 높이를 tree를 짓기 전에 알 수 있다.</p>
+        <p class="c-types"><code>wrap_element</code> <code>wrap_config</code> <code>wrap_columns_for</code> <code>wrap_height_for</code></p>
+      </div>
+    </header>
+
+    <div class="doc-body" data-tabs>
+
+      <section class="sec" id="overview" data-tab="개요">
+        <header class="sec-head">
+          <h2>항목 크기를 한 번 적으면 줄 수는 폭에서 나온다</h2>
+          <p class="lede">랩은 항목이 모두 같은 크기라는 약속으로 선다. 그래서 몇 줄이 될지를 산수로 알 수 있고, 랩은 상태도 메시지도 갖지 않는다.</p>
+        </header>
+        <div class="prose">
+          <p>색 견본, 칩, 같은 크기의 버튼 무리, 태그 줄처럼 항목이 많고 폭이 줄면 다음 줄로 넘어가야 할 때 쓴다. 항목 크기가 제각각이면 몇 줄이 될지를 담는 쪽이 미리 알 수 없다. luil에는 측정 단계가 없어 물어볼 수도 없다. 그래서 랩은 크기를 항목마다가 아니라 컨테이너에 한 번 적게 하고, 그 값으로 칸 수와 높이를 센다 (<code>wrap_element.h:12-18</code>).</p>
+        </div>
+
+        <h3>이 컴포넌트가 맞나</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>하고 싶은 것</th><th>쓰는 것</th><th>고르는 기준</th></tr></thead>
+            <tbody>
+              <tr><td>같은 크기 항목을 폭에 따라 줄바꿈한다</td><td><code>wrap_element</code></td><td>줄 수가 폭에서 나오고, 높이를 미리 센다</td></tr>
+              <tr><td>한 줄로 늘어놓고 길이를 항목마다 정한다</td><td><a class="xref" href="c-stack.html#overview">스택</a></td><td>고정·유연·맞춤 길이를 항목마다 고른다. 줄을 넘기지는 않는다</td></tr>
+              <tr><td>칸마다 크기가 다르고 칸을 걸쳐야 하는 격자</td><td><a class="xref" href="c-grid.html#overview">그리드</a></td><td>열 수와 줄 규칙을 앱이 정한다. 폭에 맞춰 열을 늘리는 규칙은 없다</td></tr>
+              <tr><td>항목이 수천 개라 가상화가 필요한 격자</td><td><a class="xref" href="c-virtual-list.html#overview">가상 리스트</a>의 격자 모드</td><td>창에 걸친 칸만 짓는다. 랩은 항목을 모두 자식으로 담는다</td></tr>
+              <tr><td>넘치는 한 줄을 가로로 흘린다</td><td><a class="xref" href="c-horizontal-scroll.html#overview">가로 스크롤 뷰</a></td><td>랩은 줄을 넘기고, 가로 스크롤 뷰는 자르고 흘린다</td></tr>
+              <tr><td>항목 크기가 제각각이다</td><td>랩이 맞지 않다</td><td>모든 자식이 같은 칸을 받는다. 줄을 앱이 나누고 가로 스택을 줄마다 쌓는다</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>칸을 놓는 식</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>값</th><th>식 (논리 픽셀)</th><th>근거</th></tr></thead>
+            <tbody>
+              <tr><td>한 줄의 칸 수</td><td><code>wrap_columns_for</code> = ⌊(폭 + <code>spacing</code>) ÷ (<code>item_width</code> + <code>spacing</code>)⌋, 적어도 1. 마지막 항목 뒤에는 간격이 붙지 않아 폭에 간격 한 칸을 더해 나눈다</td><td><code>wrap_element.h:39-49</code></td></tr>
+              <tr><td>i번째 항목의 자리</td><td>x = (i mod 칸 수) × (<code>item_width</code> + <code>spacing</code>), y = (i ÷ 칸 수) × (<code>item_height</code> + <code>line_spacing</code>). 크기는 <code>item_width</code> × <code>item_height</code></td><td><code>wrap_element.cpp:17-42</code></td></tr>
+              <tr><td>높이</td><td><code>wrap_height_for</code> = 줄 수 × <code>item_height</code> + (줄 수 − 1) × <code>line_spacing</code>. 개수가 0이면 0이다</td><td><code>wrap_element.h:55-62</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <p>arrange도 같은 <code>wrap_columns_for</code>로 칸 수를 센다. 세는 식이 둘이면 담는 쪽이 잡은 높이와 실제 줄 수가 어긋나 마지막 줄이 넘친다. 배율은 arrange가 곱한다. 폭은 물리 slot 폭을 배율로 나눈 논리 폭으로 센다.</p>
+        </div>
+
+        <h3>상태는 누가 드는가</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>값</th><th>임자</th><th>싣는 자리</th></tr></thead>
+            <tbody>
+              <tr><td>항목 크기·간격</td><td>앱</td><td><code>wrap_config</code></td></tr>
+              <tr><td>항목의 수와 순서</td><td>앱</td><td>담은 자식. 담은 순서가 줄을 채우는 순서다</td></tr>
+              <tr><td>칸 수와 줄 수</td><td>없음</td><td>저장하지 않는다. arrange마다 폭에서 센다</td></tr>
+              <tr><td>랩 자신의 hover·눌림·포커스</td><td>없음</td><td>랩은 누를 수 있는 요소가 아니다. 메시지를 내지 않는다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout key"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">랩은 자르지 않는다</span>한 줄이 slot보다 길면 그대로 넘치고, 담는 쪽이 <code>wrap_height_for</code>로 높이를 잡으면 아래로 넘치지 않는다. 폭이 모자라 항목이 slot보다 넓어도 한 줄에 하나이고 그만큼 넘친다 (<code>wrap_element.h:34-38</code>, <code>wrap_element.h:64-69</code>).</div></div>
+
+        <div class="lw" data-title="줄바꿈 칸 수" data-surface="wrap_columns_for · wrap_height_for 재현" data-reset id="wl-lab">
+          <div class="lw-body">
+            <div class="controls">
+              <span class="field">예시</span>
+              <div class="seg" role="group" aria-label="예시" id="wl-preset">
+                <button type="button" data-v="swatch" aria-pressed="true">견본 40×40</button>
+                <button type="button" data-v="sheet">시트 버튼 120×44</button>
+                <button type="button" data-v="test">test 20×10</button>
+              </div>
+            </div>
+            <div class="controls">
+              <label class="field" for="wl-width">폭</label><input type="range" id="wl-width" min="0" max="600" value="320"><output id="wl-width-out" for="wl-width">320</output>
+              <label class="field" for="wl-count">개수</label><input type="range" id="wl-count" min="0" max="40" value="12"><output id="wl-count-out" for="wl-count">12</output>
+            </div>
+            <div class="controls">
+              <label class="field" for="wl-iw">item_width</label><input class="cl-nums" type="number" id="wl-iw" min="-50" max="400" step="1" value="40">
+              <label class="field" for="wl-ih">item_height</label><input class="cl-nums" type="number" id="wl-ih" min="0" max="200" step="1" value="40">
+              <label class="field" for="wl-sp">spacing</label><input class="cl-nums" type="number" id="wl-sp" min="-200" max="60" step="1" value="10">
+              <label class="field" for="wl-ls">line_spacing</label><input class="cl-nums" type="number" id="wl-ls" min="0" max="60" step="1" value="10">
+            </div>
+            <div class="controls">
+              <label class="field"><input type="checkbox" id="wl-auto" checked> 칸 높이를 <code>wrap_height_for</code>로 잡는다</label>
+              <label class="field" for="wl-height">아니면 칸 높이</label><input class="cl-nums" type="number" id="wl-height" min="0" max="600" step="1" value="60" disabled>
+            </div>
+            <div class="cl-stage wl-stage" id="wl-stage" aria-hidden="true"></div>
+            <div class="cl-legend" aria-hidden="true"><span><i style="border:1px dashed var(--line-3)"></i>wrap의 slot</span><span><i style="background:var(--accent-wash);border:1px solid var(--accent)"></i>항목 칸</span><span><i style="border:1px solid var(--error)"></i>slot 밖으로 넘친 칸 (자르지 않는다)</span></div>
+            <div class="readout cl-out" id="wl-out" aria-live="polite"></div>
+          </div>
+          <div class="lw-foot">옮긴 것: <code>wrap_columns_for</code>·<code>wrap_height_for</code>(<code>wrap_element.h</code>)와 arrange가 칸을 놓는 식(<code>wrap_element.cpp</code>, 배율 1). 원본 헤더를 g++로 컴파일한 대조기와 무작위 입력 2만 5천 건을 float 값까지 같게 견주었고, 칸 자리는 <code>tests/wrap_element_tests.cpp</code>가 잠근 값과 견주었다. 해 볼 것: test 예시에서 폭 92와 91을 견주어 보라 — 마지막 항목 뒤에는 간격이 붙지 않아 92에서 넷이 든다. 칸 높이를 직접 줄이면 마지막 줄이 slot 밖으로 넘친다(wrap은 자르지 않는다). 그림은 재현이다.</div>
+        </div>
+      </section>
+
+      <section class="sec" id="usage" data-tab="사용 예">
+        <header class="sec-head">
+          <h2>견본 열 개를 줄바꿈해 놓는다</h2>
+          <p class="lede">모바일 데모의 강조색 견본이다. 항목 크기와 간격을 설정에 한 번 적고, 담는 칸의 높이는 <code>wrap_height_for</code>로 센다.</p>
+        </header>
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/theme_page.cpp:118-135" data-path="examples/mobile_demo/theme_page.cpp" data-start="118"><script type="text/plain">
+        // 손가락으로 누를 견본이라 데스크톱(16)보다 크게 둔다. 한 줄에 안 들어가면 다음 줄로 넘긴다.
+        luil::wrap_config swatches {};
+        swatches.item_width = 40.0f;
+        swatches.item_height = 40.0f;
+        swatches.spacing = 10.0f;
+        swatches.line_spacing = 10.0f;
+        auto grid { std::make_unique<luil::wrap_element>(luil::ui_element_id { kind_layout, u8"accents" }, swatches) };
+        for (const luil::accent_definition& accent : accents)
+        {
+            std::u8string id { accent.id };
+            auto swatch { std::make_unique<swatch_element>(luil::ui_element_id { kind_accent, id }, accent.swatch, appearance_.accent_id == accent.id) };
+            swatch->set_tooltip(std::u8string { accent.label });
+            swatch->set_cursor(luil::ui_cursor::hand);
+            swatch->set_action(luil::ui_trigger::left_click, [id](const luil::ui_action_context&) -> std::vector<luil::input_action> { return { luil::make_app_action(accent_intent { id }) }; });
+            grid->add(std::move(swatch));
+        }
+        // 줄 수는 폭에서 나오는 산수라 tree를 짓기 전에 높이를 알 수 있다.
+        column.add(std::move(grid), luil::wrap_height_for(swatches, width - 2.0f * page_padding, accents.size()));
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>항목 크기(<code>item_width</code>·<code>item_height</code>)와 두 간격은 설정에 한 번 적는다. <code>add</code>는 자식만 받는다.</li>
+            <li>40은 손가락으로 누를 견본이라 데스크톱 예제(16)보다 크게 둔 값이다. 같은 칸을 모든 자식이 받는다.</li>
+            <li>담는 칸의 높이는 <code>wrap_height_for(설정, 폭, 개수)</code>가 tree를 짓기 전에 답한다. 폭 인자는 랩이 실제로 받을 논리 폭이어야 한다. 예제는 페이지 양쪽 여백을 뺀다.</li>
+            <li>견본은 앱이 만든 요소다. id에 그 견본의 키를 담아 서로 다르게 하고, 누르면 앱 메시지를 낸다.</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-buttons">같은 크기 버튼 무리 만들기</h3>
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/sheets_page.cpp:176-184" data-path="examples/mobile_demo/sheets_page.cpp" data-start="176"><script type="text/plain">
+        luil::wrap_config grid {};
+        grid.item_width = 120.0f;
+        grid.item_height = touch_height;
+        grid.spacing = 8.0f;
+        grid.line_spacing = 8.0f;
+        auto buttons { std::make_unique<luil::wrap_element>(luil::ui_element_id { kind_layout, u8"sheet-buttons" }, grid) };
+        for (const sheet_choice& choice : sheet_choices)
+            buttons->add(make_button(std::u8string { choice.key }, choice.label, luil::make_message_action(sheet_open_intent { choice.kind, choice.modal })));
+        column.add(std::move(buttons), luil::wrap_height_for(grid, width - 2.0f * page_padding, sheet_choices.size()));
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>견본이 아니어도 같은 꼴이다. 폭 120, 높이 44(<code>touch_height</code>), 간격 8인 버튼이 폭에 따라 한 줄에 몇 개씩 선다.</li>
+            <li><code>make_button</code>과 <code>column.add</code>는 데모 앱의 보조 함수다. 랩에 쓰는 것은 설정, <code>add</code>, <code>wrap_height_for</code> 셋이다.</li>
+            <li>같은 크기의 버튼 무리라면 폭이 좁은 창에서는 줄이 늘어나고 높이도 따라 커진다. 앱이 높이를 frame마다 다시 센다.</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-numbers">칸 수와 높이를 숫자로 확인하기</h3>
+        <div class="code" data-lang="cpp" data-src="tests/wrap_element_tests.cpp:49-62" data-path="tests/wrap_element_tests.cpp" data-start="49"><script type="text/plain">
+TEST_CASE("Wrap sizers count the columns and rows that fit", "[ui][wrap]")
+{
+    // 넷은 20×4 + 4×3 = 92라 딱 들어가고, 다섯은 116이라 못 들어간다.
+    STATIC_REQUIRE(luil::wrap_columns_for(sample, 100.0f) == 4u);
+    STATIC_REQUIRE(luil::wrap_columns_for(sample, 92.0f) == 4u);
+    // 한 칸 모자라면 셋이다 — 마지막 항목 뒤에는 간격이 붙지 않는다.
+    STATIC_REQUIRE(luil::wrap_columns_for(sample, 91.0f) == 3u);
+
+    // 아홉 개를 네 열에 담으면 세 줄이고, 줄 사이 간격은 줄 수보다 하나 적다.
+    STATIC_REQUIRE(luil::wrap_height_for(sample, 100.0f, 9) == 42.0f);
+    STATIC_REQUIRE(luil::wrap_height_for(sample, 100.0f, 4) == 10.0f);
+    STATIC_REQUIRE(luil::wrap_height_for(sample, 100.0f, 5) == 26.0f);
+}
+
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>항목 20×10, 칸 사이 4, 줄 사이 6이다. 넷은 20 × 4 + 4 × 3 = 92라 폭 92에 딱 들어가고, 91이면 셋이다. 마지막 항목 뒤에는 간격이 붙지 않기 때문이다.</li>
+            <li>아홉 개를 네 열에 담으면 세 줄이고 높이는 3 × 10 + 2 × 6 = 42다. 줄 사이 간격은 줄 수보다 하나 적다.</li>
+            <li>네 값을 모두 다르게 둔 이유가 테스트 주석에 있다. 축이나 간격이 뒤바뀌면 테스트가 잡는다 (<code>wrap_element_tests.cpp:17-19</code>).</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-scroll">스크롤 뷰 안에 두기</h3>
+        <div class="prose">
+          <p>저장소에는 랩을 스크롤 뷰에 담은 예제가 없다. 칩이 많아 세로로 흘려야 하면 랩을 스크롤 뷰의 내용으로 두고, <code>wrap_height_for</code>가 답한 높이를 스크롤 뷰의 내용 높이(<code>scroll_view_config::content_height</code>)로 넘긴다. 높이를 세는 식이 하나라서 내용 높이와 실제 줄 수가 어긋나지 않는다. 스크롤 뷰는 <a class="xref" href="c-scroll-view.html#usage">스크롤 뷰</a>에 있다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="config" data-tab="설정">
+        <header class="sec-head">
+          <h2>항목 크기와 간격</h2>
+          <p class="lede">선언 원문이다. 주석이 곧 설명이고, 표는 필드와 함수의 기본값과 주의를 추렸다. 길이는 모두 논리 픽셀이다. 모든 필드는 <a class="xref" href="api.html#wrap-config">API 찾아보기</a>에 있다.</p>
+        </header>
+
+        <h3 id="config-wrap"><code>wrap_config</code>와 칸 수·높이 함수</h3>
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/wrap_element.h:10-62" data-path="include/luil/ui/wrap_element.h" data-start="10"><script type="text/plain">
+    // 한 줄에 들어가지 않으면 다음 줄로 넘기는 배치의 설정이다.
+    //
+    // 항목은 **전부 같은 크기**다.
+    //  - 크기가 제각각이면 몇 줄이 될지를 담는 쪽이 미리 알 수 없는데, 측정 단계가
+    //    없어 물어볼 수도 없다. 같은 크기면 줄 수가 폭에서 나오는 산수라
+    //    `wrap_height_for`가 tree를 짓기 **전에** 답할 수 있다 — 이미 있는 정적
+    //    사이저(`height_for`)들과 같은 결이다.
+    //  - "길이는 담을 때 정한다"는 그대로다. 다만 그 길이가 항목마다가 아니라
+    //    컨테이너에 한 번 적혀 있다.
+    //
+    // 비율(weight)은 두지 않는다 — 남는 자리가 줄마다 달라 "전체에서 몇 분의 몇"
+    // 이라는 기준 자체가 사라진다.
+    // 여백도 정렬도 두지 않는다 — 여백이 필요하면 감싸는 stack이 준다.
+    struct wrap_config
+    {
+        // 항목 하나의 크기다 (논리 픽셀).
+        float item_width { 0.0f };
+        float item_height { 0.0f };
+        // 한 줄 안 항목 사이 간격이다 (논리 픽셀).
+        float spacing { 0.0f };
+        // 줄과 줄 사이 간격이다 (논리 픽셀).
+        float line_spacing { 0.0f };
+    };
+
+    // 한 줄에 들어가는 항목 수다 (논리 픽셀 입력). 적어도 1이다.
+    //  - `item_width`가 0보다 크지 않으면 1이다. **나누지 않으므로** 크기를 주지
+    //    않은 설정이 정의되지 않은 답을 내지 않는다.
+    //  - 항목이 slot보다 넓어도 한 줄에 하나다. 그만큼 넘치고, 넘침은 stack과 같이
+    //    이 element가 다루지 않는다.
+    [[nodiscard]] constexpr std::size_t wrap_columns_for(const wrap_config& config, const float available_width) noexcept
+    {
+        if (config.item_width <= 0.0f)
+            return 1;
+        const float step { config.item_width + config.spacing };
+        if (step <= 0.0f)
+            return 1;
+        // 마지막 항목 뒤에는 간격이 붙지 않으므로 폭에 간격 한 칸을 더해 나눈다.
+        const float fits { (available_width + config.spacing) / step };
+        return fits < 1.0f ? std::size_t { 1 } : static_cast<std::size_t>(fits);
+    }
+
+    // `count`개를 `available_width`에 담았을 때의 높이다 (전부 논리 픽셀).
+    // `count`가 0이면 0이다.
+    //  - `arrange`도 **같은 함수**로 열 수를 센다. 세는 식이 둘이면 담는 쪽이 잡은
+    //    높이와 실제 줄 수가 어긋나 마지막 줄이 조용히 잘린다.
+    [[nodiscard]] constexpr float wrap_height_for(const wrap_config& config, const float available_width, const std::size_t count) noexcept
+    {
+        if (count == 0)
+            return 0.0f;
+        const std::size_t columns { wrap_columns_for(config, available_width) };
+        const std::size_t rows { (count + columns - 1) / columns };
+        return static_cast<float>(rows) * config.item_height + static_cast<float>(rows - 1) * config.line_spacing;
+    }
+</script></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>필드·함수</th><th>기본값</th><th>뜻·주의</th></tr></thead>
+            <tbody>
+              <tr><td><code>item_width</code></td><td>0</td><td>항목 하나의 폭이다. 0 이하면 한 줄에 하나다. 나누지 않으므로 크기를 주지 않은 설정이 정의되지 않은 답을 내지 않는다</td></tr>
+              <tr><td><code>item_height</code></td><td>0</td><td>항목 하나의 높이다. 0이면 높이가 0인 줄이 쌓인다</td></tr>
+              <tr><td><code>spacing</code></td><td>0</td><td>한 줄 안 항목 사이의 간격이다. 마지막 항목 뒤에는 붙지 않는다</td></tr>
+              <tr><td><code>line_spacing</code></td><td>0</td><td>줄과 줄 사이의 간격이다. 줄 수보다 하나 적게 들어간다</td></tr>
+              <tr><td><code>wrap_columns_for</code></td><td>—</td><td>한 줄에 들어가는 항목 수다. 적어도 1이다. 항목이 slot보다 넓어도 한 줄에 하나이고 그만큼 넘친다</td></tr>
+              <tr><td><code>wrap_height_for</code></td><td>—</td><td><code>count</code>개를 그 폭에 담았을 때의 높이다. 개수 0이면 0이다. arrange와 같은 칸 수 함수를 쓰므로 담는 칸 길이에 그대로 쓴다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <p>비율(<code>weight</code>)은 없다. 남는 자리가 줄마다 달라 "전체에서 몇 분의 몇"이라는 기준이 사라지기 때문이다. 여백과 정렬도 없다. 여백이 필요하면 감싸는 <a class="xref" href="c-stack.html#config">스택</a>의 <code>padding</code>이 준다 (<code>wrap_element.h:20-22</code>).</p>
+        </div>
+
+        <h3 id="config-element"><code>wrap_element</code></h3>
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/wrap_element.h:64-87" data-path="include/luil/ui/wrap_element.h" data-start="64"><script type="text/plain">
+    // 자식을 왼쪽에서 오른쪽으로 채우다가 폭이 모자라면 다음 줄로 넘긴다.
+    //
+    // `stack_element`와 갈린 자리는 하나다: **줄이 여럿이다.** 그래서 간격이 두
+    // 벌이고(`spacing`·`line_spacing`) 정렬과 비율이 뜻을 잃는다.
+    // 줄이 slot보다 길어지면 stack과 같이 **그냥 넘친다** — 담는 쪽이
+    // `wrap_height_for`로 높이를 잡으면 넘치지 않는다.
+    //
+    // 보이지 않는 자식도 자리를 그대로 차지하는 것은 stack과 같다.
+    // 보임은 표시의 일이고 자리는 배치의 일이라 한 값이 둘을 정하지 않는다.
+    class wrap_element final : public ui_element
+    {
+    public:
+        wrap_element(ui_element_id id, wrap_config config);
+
+        // 크기는 설정이 정하므로 자식만 담는다.
+        void add(std::unique_ptr<ui_element> child);
+
+        void arrange(const arrange_context& context) override;
+        void draw(draw_context& context, const interaction_snapshot& interaction) const override;
+
+    private:
+        // 항목이 전부 같은 크기라 항목별로 기억할 것이 없다 — `children()`이 곧 순서다.
+        wrap_config config_ {};
+    };
+</script></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>함수</th><th>뜻·주의</th></tr></thead>
+            <tbody>
+              <tr><td><code>wrap_element(id, config)</code></td><td>id를 생성자에서 받는다. 설정은 만든 뒤 바꾸지 않는다</td></tr>
+              <tr><td><code>add(child)</code></td><td>자식만 담는다. 크기는 설정이 정하므로 길이 인자가 없다. <code>nullptr</code>를 거르지 않는다</td></tr>
+              <tr><td><code>preferred_size</code></td><td>재정의하지 않는다. 맞춤으로 담으면 길이 0이다. 높이는 <code>wrap_height_for</code>가 알려 준다</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="sec" id="keyboard" data-tab="키보드·접근성">
+        <header class="sec-head">
+          <h2>키도 역할도 갖지 않는다</h2>
+          <p class="lede">랩은 포커스를 받지 않고 보조 기술에는 구조(<code>access_role::none</code>)로만 있다. Tab 순서와 읽는 순서는 항목을 담은 순서이고, 곧 줄을 채우는 순서다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>항목</th><th>동작</th><th>근거</th></tr></thead>
+            <tbody>
+              <tr><td>랩 자신의 키</td><td>없다. 누를 수 있는 액션이 없으면 Tab의 자리가 아니다</td><td><code>ui_element.cpp:420</code></td></tr>
+              <tr><td>Tab 순서</td><td>담은 순서다. 항목은 왼쪽에서 오른쪽, 줄은 위에서 아래로 채우므로 화면의 읽는 순서와 같다. 보이지 않는 항목은 건너뛴다</td><td><code>ui_tree.cpp:403</code>, <code>wrap_element.cpp:31-41</code></td></tr>
+              <tr><td>보조 기술의 역할</td><td>랩은 역할이 <code>none</code>이라 접근 tree에서 접히고 항목이 올라온다. 항목마다 누를 수 있고 이름이 있어야 버튼 따위로 읽힌다</td><td><code>accessibility.cpp:18</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <p>줄이 바뀌는 곳은 보조 기술에 알려지지 않는다. 폭에 따라 줄이 달라져도 읽는 순서는 담은 순서 그대로다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="platforms" data-tab="플랫폼">
+        <header class="sec-head">
+          <h2>레이아웃 결과는 어디서나 같다</h2>
+          <p class="lede">랩의 코드에는 플랫폼 분기가 없다. 차이가 생긴다면 배율에서다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>항목</th><th>모든 플랫폼</th></tr></thead>
+            <tbody>
+              <tr><td>코드</td><td><code>wrap_element.cpp</code>에 <code>#if</code>가 없다. 플랫폼마다 다른 경로가 없다</td></tr>
+              <tr><td>배율</td><td>항목 크기와 간격은 논리 픽셀이고 arrange가 배율을 곱한다. 칸 수는 slot 폭을 배율로 나눈 논리 폭으로 센다. 배율 1, 1.25, 2에서 같은 칸 수가 나오는 것을 테스트가 잠근다 (<code>wrap_element_tests.cpp:101-120</code>)</td></tr>
+              <tr><td>항목 크기</td><td>텍스트를 재지 않는다. 항목 크기는 설정이 정하므로 플랫폼의 폰트가 달라도 칸 수가 바뀌지 않는다</td></tr>
+              <tr><td>테스트</td><td><code>wrap_element_tests.cpp</code>는 플랫폼을 모르는 core의 테스트 실행 파일에 있다 (<code>tests/CMakeLists.txt:1-9</code>). 다른 운영 체제에서 돌려 본 기록은 찾지 못했다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <p>터치용 견본은 데스크톱보다 크게 둔다. 모바일 데모는 40×40 견본과 44 높이 버튼을 쓴다. 랩에는 터치 판정을 넓히는 장치가 없으므로 항목 크기로 누르기 쉬운 크기를 준다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="troubleshooting" data-tab="문제 해결">
+        <header class="sec-head">
+          <h2>랩이 조용히 틀릴 때</h2>
+          <p class="lede">오류 없이 마지막 줄이 넘치거나 항목이 한 줄에 하나만 서는 경우다. 문제 상황마다 원인, 해결, 확인 방법을 적었다.</p>
+        </header>
+
+        <h3>마지막 줄이 아래 요소를 덮는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>담는 칸의 길이가 실제 줄 수와 어긋났다. <code>wrap_height_for</code>에 준 폭이 랩이 실제로 받는 논리 폭과 다르거나(예: 페이지 여백을 빼지 않았다), 높이를 손으로 적었다. 랩은 자르지 않으므로 칸 아래로 넘친 줄이 그대로 그려지고 눌린다.</dd>
+          <dt>해결</dt><dd>담는 칸 길이에 <code>wrap_height_for(설정, 실제 폭, 개수)</code>를 그대로 쓴다. 폭 인자는 랩이 받을 논리 폭이다.</dd>
+          <dt>확인</dt><dd>arrange 뒤 마지막 항목의 <code>bounds()</code> 아래 끝이 랩 <code>bounds()</code> 아래 끝 이하다. 테스트는 둘이 같음을 본다 (<code>wrap_element_tests.cpp:101-120</code>).</dd>
+        </dl>
+
+        <h3>항목이 한 줄에 하나만 선다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd><code>item_width</code>가 0 이하이거나 항목 하나가 slot보다 넓다. 두 경우 모두 <code>wrap_columns_for</code>가 1을 답한다.</dd>
+          <dt>해결</dt><dd><code>item_width</code>를 정하고, 좁은 폭에서는 항목 폭이 폭 안에 들게 줄인다.</dd>
+          <dt>확인</dt><dd><code>wrap_columns_for(설정, 폭)</code>가 1보다 크다.</dd>
+        </dl>
+
+        <h3>항목마다 크기를 다르게 줘도 모두 같은 칸을 받는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>랩은 자식에게 원하는 크기를 묻지 않는다. 모든 자식이 <code>item_width × item_height</code> 칸을 받는다.</dd>
+          <dt>해결</dt><dd>크기가 같은 항목에만 랩을 쓴다. 크기가 제각각이면 줄을 앱이 나누고 가로 스택을 줄마다 쌓는다 (<a class="xref" href="c-stack.html#usage">스택</a>).</dd>
+          <dt>확인</dt><dd>모든 자식의 <code>bounds()</code> 폭과 높이가 설정 값 × 배율이다.</dd>
+        </dl>
+
+        <h3>랩을 맞춤으로 담았더니 보이지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>랩은 원하는 크기에 답하지 않아 <code>add_fit</code>으로 담으면 길이가 0이다.</dd>
+          <dt>해결</dt><dd><code>wrap_height_for</code>가 답한 높이를 고정 길이로 준다.</dd>
+          <dt>확인</dt><dd>랩 <code>bounds()</code>의 높이가 0보다 크다.</dd>
+        </dl>
+
+        <h3>숨긴 항목 자리가 비어 있다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd><code>set_visible(false)</code>는 그리기와 누름만 끈다. 자리는 그대로라 뒤 항목이 당겨지지 않는다 (<code>wrap_element_tests.cpp:122-132</code>).</dd>
+          <dt>해결</dt><dd>자리까지 빼려면 그 frame에서 항목을 담지 않는다. 높이를 세는 개수도 담은 개수에 맞춘다.</dd>
+          <dt>확인</dt><dd>뒤 항목의 <code>bounds()</code>가 앞으로 당겨진다.</dd>
+        </dl>
+
+        <h3>랩에 여백이나 정렬을 주고 싶다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>랩에는 <code>padding</code>도 정렬도 없다. 줄이 slot의 왼쪽 위에서 시작한다.</dd>
+          <dt>해결</dt><dd>여백은 감싸는 스택의 <code>padding</code>이 준다. 이때 <code>wrap_height_for</code>에 주는 폭은 여백을 뺀 폭이다.</dd>
+          <dt>확인</dt><dd>첫 항목이 감싼 스택의 안쪽 여백만큼 안쪽에 선다.</dd>
+        </dl>
+
+        <h3><code>nullptr</code>를 담았더니 그리다가 죽는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd><code>wrap_element::add</code>는 <code>nullptr</code>를 거르지 않는다. arrange와 그리기가 자식을 역참조한다 (<code>wrap_element.cpp:31-41</code>).</dd>
+          <dt>해결</dt><dd>담기 전에 자식이 있는지 보고, 없으면 담지 않는다.</dd>
+          <dt>확인</dt><dd>랩의 <code>children()</code>에 빈 칸이 없다.</dd>
+        </dl>
+
+        <h3 id="faq">자주 묻는 질문</h3>
+        <div class="faq-list">
+          <details class="faq"><summary>같은 크기 칩을 여러 줄로 놓고 높이를 미리 알려면?</summary><div class="faq-a"><p class="faq-short"><code>wrap_height_for(설정, 폭, 개수)</code>다.</p><p>arrange와 같은 칸 수 계산이라 담는 칸 길이에 그대로 쓴다. 위 실습에서 값을 바꿔 가며 볼 수 있다.</p></div></details>
+          <details class="faq"><summary>한 줄에 몇 개가 들어가나?</summary><div class="faq-a"><p class="faq-short"><code>wrap_columns_for(설정, 폭)</code>가 답한다. 적어도 1이다.</p><p>폭은 논리 픽셀이다. 마지막 항목 뒤에는 간격이 붙지 않아 항목 n개의 폭은 n × <code>item_width</code> + (n − 1) × <code>spacing</code>이다.</p></div></details>
+          <details class="faq"><summary>가로 간격과 세로 간격을 따로 줄 수 있나?</summary><div class="faq-a"><p class="faq-short">있다. <code>spacing</code>이 한 줄 안, <code>line_spacing</code>이 줄 사이다.</p></div></details>
+          <details class="faq"><summary>마지막 줄을 가운데로 모으려면?</summary><div class="faq-a"><p class="faq-short">랩에는 정렬이 없다.</p><p>항목은 언제나 줄의 왼쪽부터 채워진다. 정렬이 필요하면 줄을 앱이 나누고 스택으로 쌓는다.</p></div></details>
+          <details class="faq"><summary>칩을 세로 스크롤로 흘리려면?</summary><div class="faq-a"><p class="faq-short">랩을 스크롤 뷰의 내용으로 두고 <code>wrap_height_for</code>의 높이를 내용 높이로 넘긴다.</p><p>예제는 저장소에 없다. 높이를 세는 식이 하나라서 내용 높이와 줄 수가 어긋나지 않는다 (<a class="xref" href="c-scroll-view.html#usage">스크롤 뷰</a>).</p></div></details>
+          <details class="faq"><summary>배율이 달라도 줄 수는 같나?</summary><div class="faq-a"><p class="faq-short">같다. 칸 수를 논리 폭으로 센다.</p><p>배율 1, 1.25, 2에서 같은 폭이 같은 칸 수를 낸다는 것을 테스트가 잠근다.</p></div></details>
+          <details class="faq"><summary>항목을 수천 개 담아도 되나?</summary><div class="faq-a"><p class="faq-short">자식이 모두 tree에 선다. 항목이 많으면 가상 리스트의 격자 모드를 쓴다.</p><p>랩은 가상화를 하지 않는다. 창에 걸친 칸만 짓는 것은 <a class="xref" href="c-virtual-list.html#overview">가상 리스트</a>의 일이다.</p></div></details>
+        </div>
+      </section>
+
+      <section class="sec" id="related" data-tab="관련">
+        <header class="sec-head">
+          <h2>함께 보는 문서</h2>
+          <p class="lede">비슷한 레이아웃 컨테이너, 랩을 쓰는 조리법, 랩이 기대는 개념 문서다.</p>
+        </header>
+        <h3>관련 컴포넌트</h3>
+        <div class="prose"><ul>
+          <li><a class="xref" href="c-stack.html#overview">스택</a> — 한 줄로 쌓는다. 랩에 여백을 주는 감싸개로도 쓴다.</li>
+          <li><a class="xref" href="c-grid.html#overview">그리드</a> — 행과 열의 칸에 놓는다. 열 수는 앱이 고른다.</li>
+          <li><a class="xref" href="c-horizontal-scroll.html#overview">가로 스크롤 뷰</a> — 넘치는 한 줄을 가로로 흘린다.</li>
+          <li><a class="xref" href="c-scroll-view.html#overview">스크롤 뷰</a> — 랩을 세로로 흘릴 때의 바깥 컨테이너.</li>
+          <li><a class="xref" href="c-virtual-list.html#overview">가상 리스트</a> — 많은 항목을 격자로 보일 때.</li>
+          <li><a class="xref" href="c-chip.html#overview">칩</a> — 랩에 담기 좋은 같은 크기 항목.</li>
+        </ul></div>
+        <h3>조리법</h3>
+        <div class="prose"><ul>
+          <li><a class="xref" href="containers.html#build-wrap">같은 크기 타일 줄바꿈</a> — 이 문서의 실습과 같은 실습이 있다.</li>
+          <li><a class="xref" href="containers.html#build-strip">가로로 흐르는 띠</a> — 줄을 넘기는 대신 흘릴 때.</li>
+        </ul></div>
+        <h3>개념</h3>
+        <div class="prose"><ul>
+          <li><a class="xref" href="layout.html#s2">두 가지 픽셀</a> — 논리 픽셀과 물리 픽셀, 배율.</li>
+          <li><a class="xref" href="layout.html#s3">arrange 계약</a> — 부모가 slot을 주고 자식이 bounds를 확정한다.</li>
+          <li><a class="xref" href="layout.html#s8">컨테이너 지도</a> · <a class="xref" href="containers.html#overview">레이아웃 컨테이너 개요</a> — 자르는가, 흘리는가로 고른다.</li>
+        </ul></div>
+      </section>
+
+      <!-- auto:headers — tools/gen_pages.py가 manifest.json에서 채운다. 손으로 고치지 않는다. -->
+      <section class="sec" id="headers" data-toc="관련 헤더">
+        <header class="sec-head">
+          <h2>이 문서가 다루는 헤더</h2>
+          <p class="lede">이 문서의 내용이 기대는 공개 헤더다. 기호를 누르면 API 찾아보기에서 주석과 선언 원문을 본다.</p>
+        </header>
+        <div class="hdr-list">
+          <div class="hdr">
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/wrap_element.h" target="_blank" rel="noopener">include/luil/ui/wrap_element.h</a><span class="n">최상위 기호 4</span></div>
+            <div class="hdr-syms"><a href="api.html#wrap-config" title="구조체"><span class="kb t">S</span>wrap_config</a><a href="api.html#wrap-columns-for" title="함수"><span class="kb f">f</span>wrap_columns_for</a><a href="api.html#wrap-height-for" title="함수"><span class="kb f">f</span>wrap_height_for</a><a href="api.html#wrap-element" title="클래스"><span class="kb t">C</span>wrap_element</a></div>
+          </div>
+        </div>
+      </section>
+      <!-- /auto:headers -->
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+<script src="assets/containermodel.js"></script>
+<script src="assets/containers-lab.js"></script>
+<script>
+  LuilContainersLab.wrap(document.getElementById("wl-lab"));
+</script>
+</body>
+</html>

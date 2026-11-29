@@ -1,0 +1,682 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>트레이 아이콘 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — ui_frame::tray로 알림 영역(Windows)과 메뉴 바(macOS)에 앱 아이콘을 세우는 법: 요청 싣기, 클릭·메뉴 이벤트가 오는 길, 보고로 섰는지 알기, 창을 숨기고 되살리기, 플랫폼별 차이, 문제 해결.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+<style>
+  /* 아이콘 하나가 서고 눌리는 길 — c-file-dialog.html과 같은 모양 */
+  .loop { display: grid; gap: 0; counter-reset: loop; border: 1px solid var(--line); border-radius: var(--r-row); overflow: hidden; }
+  .loop > div { display: grid; grid-template-columns: 2.2em 8.4em minmax(0, 1fr); gap: 10px; align-items: baseline; padding: 9px 14px; border-top: 1px solid var(--line); font-size: var(--fs-sm); background: var(--panel); }
+  .loop > div:first-child { border-top: 0; }
+  .loop > div::before { counter-increment: loop; content: counter(loop, decimal-leading-zero); font-family: var(--font-code); font-size: var(--fs-xs); color: var(--accent-ink); }
+  .loop .who { font-size: var(--fs-xs); color: var(--fg-3); }
+  @media (max-width: 560px) { .loop > div { grid-template-columns: 2.2em minmax(0, 1fr); } .loop .who { grid-column: 2; } .loop > div > span:last-child { grid-column: 2; } }
+  /* 문제 해결의 원인·해결·확인 */
+  .fix { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; margin: 0 0 6px; font-size: var(--fs-sm); }
+  .fix dt { color: var(--fg-3); font-weight: 600; }
+  .fix dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+  @media (max-width: 480px) { .fix { grid-template-columns: minmax(0, 1fr); gap: 2px; } .fix dd { margin-bottom: 6px; } }
+  /* 네 열 표는 좁은 화면에서 줄이지 않고 가로로 넘겨 본다 */
+  .t-wide { min-width: 760px; }
+</style>
+</head>
+<body data-page="c-tray-icon">
+<header class="topbar"></header>
+
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head c-head">
+      <div class="crumbs" data-auto></div>
+      <div class="c-title">
+        <h1>트레이 아이콘</h1>
+        <p class="summary">Windows의 알림 영역이나 macOS의 메뉴 바에 앱 아이콘 하나를 세운다. tree에 담는 element가 아니라 플랫폼 서비스라, 앱이 <code>ui_frame::tray</code>에 바라는 아이콘을 실으면 서고 빼면 사라진다. 클릭과 메뉴 선택은 앱 메시지로 오고, 아이콘 모양 밖의 키·메뉴·보조 기술은 OS가 맡는다.</p>
+        <p class="c-types"><code>tray_icon</code> <code>tray_icon_event</code> <code>tray_icon_action</code> <code>win32::tray_report</code> <code>win32::tray_status</code></p>
+      </div>
+    </header>
+
+    <div class="doc-body" data-tabs>
+
+      <section class="sec" id="overview" data-tab="개요">
+        <header class="sec-head">
+          <h2>아이콘은 frame에, 이벤트는 함수로</h2>
+          <p class="lede">앱이 <code>ui_frame::tray</code>에 아이콘을 실으면 UI thread가 셸에 맞춘다. 클릭은 <code>activate</code>로, 메뉴 선택은 <code>menu</code>의 <code>select</code>로 돌아오고, 셸에 실제로 섰는지는 보고 훅이 따로 알린다.</p>
+        </header>
+        <div class="prose">
+          <p>창을 닫아도 앱을 살려 두거나, 창 없이 도는 앱에 눌러 볼 자리를 줄 때 쓴다. 앱이 정하는 것은 셋이다.</p>
+          <ul>
+            <li>모양: <code>icon</code>과 <code>tooltip</code>. 밝은 작업 표시줄용 <code>light_icon</code>, 고대비용 <code>high_contrast_icon</code>을 따로 줄 수 있다.</li>
+            <li>오른쪽 클릭 메뉴: <code>menu</code>. 있으면 라이브러리가 OS의 시스템 메뉴로 띄우고, 고른 항목의 키를 <code>menu</code>의 <code>select</code>로 낸다.</li>
+            <li>그 밖의 이벤트: <code>activate</code>. 왼쪽 클릭, 두 번 클릭, 키보드 고름이 오고, 메뉴가 없으면 오른쪽 클릭도 온다.</li>
+          </ul>
+          <p>Windows와 macOS에서 선다. Android와 iOS는 <code>ui_frame::tray</code>를 받고 아무 일도 하지 않는다. 아이콘은 창이 아니라 앱에 붙어 있어서, 주 창을 숨겨도(<code>main_hidden</code>) 그대로 서 있다.</p>
+        </div>
+
+        <h3>이 서비스가 맞나</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>하고 싶은 것</th><th>쓰는 것</th><th>고르는 기준</th></tr></thead>
+            <tbody>
+              <tr><td>창을 닫아도 앱을 살려 두고, 다시 여는 자리를 둔다</td><td><code>ui_frame::tray</code> + <code>main_hidden</code> + <code>close</code></td><td>이 문서다. 숨기고 되살리는 정책은 앱이 정한다</td></tr>
+              <tr><td>일이 끝났다는 것을 한 번 알린다</td><td><a class="xref" href="c-system-notification.html">시스템 알림</a></td><td>알림은 한 번 뜨고 사라진다. 아이콘은 계속 서 있다</td></tr>
+              <tr><td>작업 표시줄 버튼에 진행률이나 배지를 단다</td><td><a class="xref" href="c-taskbar.html">작업 표시줄</a></td><td>창의 버튼이 대상이다. 아이콘과 달리 창이 숨으면 버튼도 없다</td></tr>
+              <tr><td>앱이 뒤에 있을 때 키로 앱을 불러낸다</td><td><a class="xref" href="c-global-hotkey.html">전역 단축키</a></td><td>아이콘 없이도 된다. 숨은 창을 되살리는 길로 트레이와 함께 쓰는 일이 흔하다</td></tr>
+              <tr><td>창 안에서 오른쪽 클릭 메뉴를 띄운다</td><td><a class="xref" href="c-context-menu.html">컨텍스트 메뉴</a></td><td>앱이 그리는 메뉴다. 트레이 메뉴는 OS가 그려 앱 테마를 따르지 않는다</td></tr>
+              <tr><td>Android·iOS에서 백그라운드 표시를 한다</td><td>—</td><td>아이콘이 없다. 알림은 OS 알림이 맡는다</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>상태는 누가 드나</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>값</th><th>드는 쪽</th><th>자리</th></tr></thead>
+            <tbody>
+              <tr><td>아이콘을 세울지, 이미지·툴팁·메뉴</td><td>앱</td><td><code>ui_frame::tray</code>. 매 frame 지금 바라는 값을 싣는다</td></tr>
+              <tr><td>주 창을 숨겼는지</td><td>앱</td><td><code>ui_frame::main_hidden</code></td></tr>
+              <tr><td>되살릴 때의 활성화 요청</td><td>앱</td><td><code>ui_frame::focus</code>. <code>focus_request::id</code>가 바뀔 때만 새 요청이다</td></tr>
+              <tr><td>셸에 실제로 섰는가</td><td>OS가 정하고, 앱이 보고로 받아 보관한다</td><td><code>window_delegate::make_tray_message</code>가 돌려주는 앱 메시지</td></tr>
+              <tr><td>셸에 이미 건 이미지·툴팁, 메뉴가 떠 있는지</td><td>UI thread의 host</td><td>— 앱이 볼 수 없다</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>아이콘이 서고 눌리는 길</h3>
+        <div class="loop" role="list">
+          <div role="listitem"><span class="who">logic thread</span><span>앱의 <code>make_frame()</code>이 <code>frame-&gt;tray</code>에 아이콘을 싣는다. 같은 값을 frame마다 싣는다.</span></div>
+          <div role="listitem"><span class="who">UI thread</span><span>host가 새 frame을 셸과 견준다. 처음이면 아이콘을 더하고, 이미지나 툴팁이 바뀌었으면 바꾸고, 빠졌으면 지운다. 바뀐 것만 셸에 간다.</span></div>
+          <div role="listitem"><span class="who">UI thread</span><span>셸에 닿은 정도가 바뀌면 <code>make_tray_message(tray_report)</code>를 불러 앱 메시지를 짓고 app inbox에 넣는다.</span></div>
+          <div role="listitem"><span class="who">사용자 · OS</span><span>아이콘을 누른다. 왼쪽 클릭, 두 번 클릭, 키보드 고름은 <code>activate</code>로, 오른쪽 클릭은 메뉴가 있으면 시스템 메뉴로 간다.</span></div>
+          <div role="listitem"><span class="who">UI thread</span><span>그 순간 게시된 frame에서 <code>activate</code>나 <code>menu</code>의 <code>select</code>를 읽어 부른다. 돌려받은 <code>input_action</code>이 앱 메시지면 app inbox에 넣고, <code>ui_command</code>면 그 자리에서 실행한다.</span></div>
+          <div role="listitem"><span class="who">logic thread</span><span><code>handle</code>이 메시지를 받아 앱 상태를 고친다. 다음 <code>make_frame()</code>이 그 상태로 아이콘과 창을 짓는다.</span></div>
+        </div>
+      </section>
+
+      <section class="sec" id="usage" data-tab="사용 예">
+        <header class="sec-head">
+          <h2>트레이 아이콘 세우기</h2>
+          <p class="lede">데모의 요청 하나가 이미지·툴팁·메뉴·클릭 처리를 모두 쓴다. 그 뒤에 보고 받기와, 닫으면 트레이로 숨는 앱의 요점을 든다.</p>
+        </header>
+
+        <h3>이미지·툴팁·메뉴·activate 싣기</h3>
+        <div class="walk side">
+          <div class="code" data-lang="cpp" data-src="examples/demo/windows_page.cpp:1121-1143" data-path="examples/demo/windows_page.cpp" data-start="1121"><script type="text/plain">
+    std::optional<luil::tray_icon> windows_page::make_tray_request() const
+    {
+        if (tray_on_ == false || tray_pictures_[0].valid() == false)
+            return std::nullopt;
+        luil::tray_icon icon {};
+        icon.icon = tray_pictures_[static_cast<std::size_t>(tray_picture_)];
+        icon.tooltip = u8"luil 데모 · 그림 " + to_u8(tray_picture_ + 1);
+        const bool shown { tray_report_.has_value() && tray_report_->status == luil::win32::tray_status::shown };
+        luil::menu_config menu {};
+        menu.owner = u8"tray";
+        menu.items.push_back({ .key = u8"show", .label = u8"창 보이기" });
+        menu.items.push_back({ .key = u8"hide", .label = u8"주 창 숨기기", .enabled = shown && tray_hidden_ == false });
+        menu.items.push_back({ .key = u8"exit", .label = u8"끝내기", .separator_above = true });
+        // 끝내기는 창 명령이라 logic thread를 지나지 않는다. 닫힘 훅이 있어도 비켜 간다.
+        menu.select = [](const std::u8string& key) {
+            if (key == u8"exit")
+                return luil::input_action { luil::ui_command::application_exit };
+            return luil::make_app_action(tray_menu_intent { key });
+        };
+        icon.menu = std::move(menu);
+        icon.activate = [](const luil::tray_icon_event& event) { return luil::make_app_action(tray_event_intent { event }); };
+        return icon;
+    }
+</script></div>
+          <ol class="walk-steps-src">
+            <li data-lines="1121-1124" data-title="요청이 없으면 빈 값">아이콘을 세우지 않을 때는 <code>std::nullopt</code>를 돌려준다. frame에서 빠지면 아이콘이 사라진다. 이 데모에서 <code>tray_pictures_</code>는 앱이 처음 한 번 지어 둔 <code>ui_image</code>다.</li>
+            <li data-lines="1125-1128" data-title="이미지와 툴팁">이미지는 한 번 지은 <code>ui_image</code>의 복사본을 싣는다. 툴팁은 보조 기술이 읽는 이름도 된다. <code>shown</code>은 앱이 보고로 받아 둔 값이다.</li>
+            <li data-lines="1129-1133" data-title="메뉴 항목">항목을 <code>menu_config</code>에 쌓는다. 라이브러리가 읽는 칸은 <code>items</code>와 <code>select</code>다. 숨기기 항목은 아이콘이 선 뒤에만 켠다.</li>
+            <li data-lines="1134-1139" data-title="고른 항목">키를 메시지로 바꾼다. 끝내기는 <code>ui_command::application_exit</code>를 그대로 돌려주므로 logic thread를 거치지 않고 UI thread가 곧바로 끝낸다.</li>
+            <li data-lines="1140-1142" data-title="그 밖의 이벤트">왼쪽 클릭·두 번 클릭·키보드 고름은 <code>activate</code>가 메시지로 바꾼다. 이 함수가 비어 있으면 이벤트를 버린다.</li>
+          </ol>
+        </div>
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:991-997" data-path="examples/demo_main.cpp" data-start="991"><script type="text/plain">
+                // 주 창 작업 표시줄 단추의 진행률과 오버레이다. 독립 창의 것은 그 창(`ui_window::taskbar`)에 실린다.
+                frame->taskbar = windows_.make_taskbar_request();
+                // 알림 영역 아이콘과, 그 메뉴로 숨긴 주 창이다. 숨기는 것은 앱 상태라 페이지가 쥔다.
+                frame->tray = windows_.make_tray_request();
+                // 앱이 뒤에 있어도 받는 전역 단축키다. 눌림은 항목의 `pressed`가 앱 메시지로 돌려준다.
+                frame->hotkeys = windows_.make_hotkeys_request();
+                frame->main_hidden = windows_.main_hidden();
+</script></div>
+        <div class="prose"><p>frame에 싣는 줄은 한 줄이다. 데모는 주 창을 숨기는 상태(<code>main_hidden</code>)도 같은 자리에서 싣는다. 아이콘을 빼려면 <code>std::nullopt</code>를 싣는다.</p></div>
+
+        <h3>셸에 섰는지 보고 받기</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1530-1534" data-path="examples/demo_main.cpp" data-start="1530"><script type="text/plain">
+            // 알림 영역 아이콘이 셸에 닿은 정도도 창 페이지의 반영 줄이 읽는다.
+            [[nodiscard]] luil::app_message make_tray_message(const luil::win32::tray_report& report) override
+            {
+                return luil::app_message { tray_report_intent { report } };
+            }
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/windows_page.cpp:717-743" data-path="examples/demo/windows_page.cpp" data-start="717"><script type="text/plain">
+        if (const auto* const menu { message.get<tray_menu_intent>() }; menu != nullptr)
+        {
+            if (menu->key == u8"show")
+            {
+                tray_hidden_ = false;
+                focus_main_ = true;
+                focus_docked_ = false;
+                ++focus_revision_;
+                tray_event_ = u8"메뉴: 창 보이기";
+            }
+            else if (menu->key == u8"hide")
+            {
+                // 아이콘이 서 있을 때만 숨긴다. 메뉴 항목도 그때만 켜져 있다.
+                if (tray_report_.has_value() && tray_report_->status == luil::win32::tray_status::shown)
+                    tray_hidden_ = true;
+                tray_event_ = u8"메뉴: 주 창 숨기기";
+            }
+            return true;
+        }
+        if (const auto* const report { message.get<tray_report_intent>() }; report != nullptr)
+        {
+            tray_report_ = report->report;
+            // 아이콘이 내려가면 숨은 주 창을 되살린다.
+            if (report->report.status != luil::win32::tray_status::shown)
+                tray_hidden_ = false;
+            return true;
+        }
+</script></div>
+        <div class="prose">
+          <p>훅은 보고를 그대로 앱 메시지로 싼다. 기본 구현은 빈 메시지를 돌려주고 빈 메시지는 게시하지 않으므로, 이 훅을 넓히지 않으면 보고가 앱에 오지 않는다. 앱은 보고를 상태로 보관하고 두 곳에서 쓴다.</p>
+          <ul>
+            <li>메뉴 항목의 켜짐: 숨기기는 보고가 <code>shown</code>일 때만 켠다.</li>
+            <li>숨은 창의 구제: 아이콘이 내려가면(<code>waiting</code>·<code>failed</code>·<code>off</code>) 숨김을 푼다. 아이콘 없이 숨은 창은 되살릴 길이 없다.</li>
+          </ul>
+        </div>
+
+        <h3>닫으면 트레이로 숨기기</h3>
+        <div class="prose"><p>"닫으면 트레이로"는 라이브러리의 정책이 아니라 앱이 묶는 것이다. <code>ui_frame::close</code>를 달면 caption의 닫기·Alt+F4·작업 표시줄의 닫기가 그 동작만 내고 아무것도 닫지 않으므로, 진짜로 끝내는 길은 트레이 메뉴의 "끝내기"가 내는 <code>ui_command::application_exit</code> 하나다. 아래는 그 결정만 떼어 낸 예다. 예제의 이름(<code class="free">hide_intent</code>, <code class="free">show_intent</code>, <code class="free">report_intent</code>)은 앱이 지은 것이다.</p></div>
+        <div class="code" data-lang="cpp" data-label="닫으면 숨고, 트레이 메뉴로 되살리거나 끝낸다 (직접 작성)" data-compile="pre-tray-hide"><script type="text/plain">
+namespace tray_hide {
+    struct hide_intent
+    {
+    };
+    struct show_intent
+    {
+    };
+    struct report_intent
+    {
+        luil::win32::tray_report report {};
+    };
+
+    // 앱 상태의 한 조각이다. handle이 이벤트를 먹이고 make_frame이 fill로 frame에 옮긴다.
+    class state
+    {
+    public:
+        bool handle(const luil::app_message& message)
+        {
+            if (const auto* const report { message.get<report_intent>() }; report != nullptr)
+            {
+                // 아이콘이 내려가면 숨은 창을 되살린다. 아이콘 없이 숨은 창은 되살릴 길이 없다.
+                shown_ = report->report.status == luil::win32::tray_status::shown;
+                if (shown_ == false)
+                    hidden_ = false;
+                return true;
+            }
+            if (message.get<hide_intent>() != nullptr)
+            {
+                // 닫기가 왔다. 아이콘이 서 있을 때만 끝내지 않고 숨긴다.
+                if (shown_)
+                    hidden_ = true;
+                return true;
+            }
+            if (message.get<show_intent>() != nullptr)
+            {
+                // 숨김을 풀고 활성화를 새 번호로 청한다. 라이브러리는 아이콘 이벤트에서 창을 세우지 않는다.
+                hidden_ = false;
+                focus_ = luil::focus_request { .id = ++revision_, .activate = true };
+                return true;
+            }
+            return false;
+        }
+
+        void fill(luil::ui_frame& frame) const
+        {
+            frame.main_hidden = hidden_;
+            // 아이콘이 서지 않았으면 훅을 비워 닫기가 평소처럼 앱을 끝내게 한다.
+            if (shown_)
+                frame.close = [] { return luil::make_app_action(hide_intent {}); };
+            frame.focus = focus_;
+
+            luil::tray_icon icon {};
+            icon.tooltip = u8"예제";
+            luil::menu_config menu {};
+            menu.items.push_back({ .key = u8"show", .label = u8"열기" });
+            menu.items.push_back({ .key = u8"exit", .label = u8"끝내기", .separator_above = true });
+            menu.select = [](const std::u8string& key) {
+                // 끝내기는 닫힘 훅을 비켜 가는 창 명령이다.
+                if (key == u8"exit")
+                    return luil::input_action { luil::ui_command::application_exit };
+                return luil::make_app_action(show_intent {});
+            };
+            icon.menu = std::move(menu);
+            icon.activate = [](const luil::tray_icon_event& event) {
+                if (event.action == luil::tray_icon_action::double_click)
+                    return luil::make_app_action(show_intent {});
+                return luil::input_action {};
+            };
+            frame.tray = std::move(icon);
+        }
+
+    private:
+        bool shown_ { false };
+        bool hidden_ { false };
+        std::uint64_t revision_ { 0 };
+        std::optional<luil::focus_request> focus_ {};
+    };
+
+    // 보고를 앱 메시지로 싸는 훅이다. 이것을 넘기지 않으면 shown_이 영영 거짓이다.
+    class hooks final : public luil::win32::window_delegate
+    {
+    public:
+        [[nodiscard]] luil::app_message make_tray_message(const luil::win32::tray_report& report) override
+        {
+            return luil::app_message { report_intent { report } };
+        }
+    };
+}
+</script></div>
+        <script type="text/plain" id="pre-tray-hide" data-prelude>
+#include "luil/app/app_host.h"
+#include "luil/win32/win32_window.h"
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <utility>
+namespace sample {
+/*SAMPLE*/
+}
+</script>
+        <div class="prose">
+          <p>이 상태 조각을 앱의 <code>handle</code>과 <code>make_frame</code>이 부른다. 창을 만드는 진입점, caption과 tree를 짓는 코드까지 갖춘 전체 앱은 <a class="xref" href="window.html#build-shell">창 문서의 "닫으면 트레이로 숨기기"</a>에 있다.</p>
+        </div>
+
+        <h3>메뉴 없이 이벤트만 받기</h3>
+        <div class="prose">
+          <p><code>menu</code>를 비워 두면 오른쪽 클릭도 <code>activate</code>로 온다. 이때는 <code>event.action</code>이 <code>context</code>이고 <code>event.point</code>에 셸이 준 화면 물리 좌표가 담긴다. 앱이 그 자리에 자기 메뉴를 열 수 있다. 데모는 이벤트 종류를 글로 풀어 보인다(<code>examples/demo/windows_page.cpp</code> 445~457줄).</p>
+        </div>
+      </section>
+
+      <section class="sec" id="config" data-tab="설정">
+        <header class="sec-head">
+          <h2>아이콘 요청과 보고</h2>
+          <p class="lede">헤더 하나에 요청과 이벤트 구조체가 있다. 셸에 닿은 결과는 Win32 헤더의 보고 구조체와 델리게이트 훅이 말한다.</p>
+        </header>
+        <div class="code" data-lang="cpp" data-src="include/luil/app/tray_icon.h:12-59" data-path="include/luil/app/tray_icon.h" data-start="12"><script type="text/plain">
+    // 알림 영역(트레이) 아이콘이 앱에 돌려주는 사건이다 (docs/tray-icon-design.md).
+    enum class tray_icon_action
+    {
+        // 왼쪽 클릭, 키보드로 고름(Enter·Space)이다.
+        select,
+        // 왼쪽 두 번 클릭이다. 앞에 `select`가 하나 먼저 온다고 알려져 있다 (실측 전).
+        double_click,
+        // 오른쪽 클릭·Shift+F10·메뉴 키다. `tray_icon::menu`가 있으면 오지 않는다 (라이브러리가 메뉴를 띄운다).
+        context,
+    };
+
+    struct tray_icon_event
+    {
+        tray_icon_action action { tray_icon_action::select };
+        // 키보드로 냈다.
+        bool keyboard { false };
+        // 셸이 준 화면 물리 좌표다 (아이콘 자리나 커서).
+        screen_point point {};
+
+        [[nodiscard]] bool operator==(const tray_icon_event&) const noexcept = default;
+    };
+
+    // 알림 영역의 아이콘 하나다. `ui_frame::tray`에 실으면 서고 빼면 사라진다.
+    //  - 앱 상태다. 매 frame 지금 바라는 값을 싣고, UI thread가 바뀐 것만 셸에 옮긴다 (`taskbar_request`와 같다).
+    //  - 그림은 몸통(`ui_image::backing`)으로, 툴팁은 값으로 견준다. 같은 `ui_image` 복사본을 frame마다 실으면 되고,
+    //    새로 지으면 새 그림이다. 메뉴와 `activate`는 견주지 않는다. 사건이 올 때 그 순간의 frame에서 읽는다.
+    //  - 하지 못하는 플랫폼(Android)은 받고 무시한다. 무엇을 하는지는 `ui_platform::capabilities::tray`가 말한다.
+    //  - 셸에 닿았는지는 Win32의 `tray_report`가 말한다.
+    struct tray_icon
+    {
+        // 그림이다. 비면 창 아이콘(`window_config::icon_resource`, 없으면 시스템 기본)이다.
+        ui_image icon {};
+        // 밝은 작업 표시줄에서 쓸 그림이다. 비면 `icon`이다.
+        //  - 알림 영역은 앱 모드가 아니라 작업 표시줄의 테마를 따른다. 앱이 밝아도 작업 표시줄은 어두울 수 있다.
+        ui_image light_icon {};
+        // 고대비에서 쓸 그림이다. 비면 위 규칙을 따른다.
+        ui_image high_contrast_icon {};
+        // 툴팁이자 보조 기술이 읽는 이름이다. 비면 창 제목이다. 127 UTF-16 코드 단위에서 자른다.
+        std::u8string tooltip {};
+        // 오른쪽 클릭 메뉴다. 있으면 라이브러리가 시스템 메뉴로 띄우고 고른 키를 `menu->select`로 낸다. 비면 `context`
+        // 사건이 온다.
+        //  - 라이브러리가 읽는 칸은 `items`(글·흐림·구분선·체크·라디오·하위 메뉴·단축키 글)와 `select`다. 항목 아이콘
+        //    글리프와 열림 상태 칸은 쓰지 않는다. 메뉴는 OS가 그려 앱 테마를 따르지 않는다.
+        std::optional<menu_config> menu {};
+        // 사건이다. UI thread에서 그 순간의 frame 것을 부른다. 비면 사건을 버린다.
+        //  - 라이브러리는 사건에서 창을 앞으로 세우지 않는다. 앱이 `main_hidden`을 끄고 `focus_request::activate`를 싣는다.
+        std::function<input_action(const tray_icon_event&)> activate {};
+    };
+</script></div>
+
+        <h3 id="config-icon"><code>tray_icon</code></h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>필드</th><th>기본값</th><th>뜻·주의</th></tr></thead>
+            <tbody>
+              <tr><td><code>icon</code></td><td>빈 이미지</td><td>아이콘 이미지다. 비면 창 아이콘(<code>window_config::icon_resource</code>, 없으면 시스템 기본)이다. macOS는 앱 아이콘이다. 이미지는 몸통(<code>ui_image::backing</code>)으로 견주므로 같은 <code>ui_image</code>의 복사본을 frame마다 싣는다. 새로 지으면 새 이미지로 읽혀 셸을 다시 부른다</td></tr>
+              <tr><td><code>light_icon</code></td><td>빈 이미지</td><td>밝은 작업 표시줄에서 쓴다. 앱의 라이트·다크 모드가 아니라 작업 표시줄의 테마를 따른다. 비면 <code>icon</code>이다</td></tr>
+              <tr><td><code>high_contrast_icon</code></td><td>빈 이미지</td><td>고대비에서 쓴다. 고르는 순서는 고대비, 밝은 작업 표시줄, <code>icon</code>이다 (<code>choose_tray_image</code>)</td></tr>
+              <tr><td><code>tooltip</code></td><td>빈 텍스트</td><td>툴팁이자 보조 기술이 읽는 이름이다. 비면 창 제목, 그것도 비면 <code>luil</code>이다 (macOS는 앱 이름). Windows는 127 UTF-16 코드 단위에서 자른다. 잘못된 UTF-8이면 창 제목으로 물러서고 보고가 <code>failed</code>가 된다</td></tr>
+              <tr><td><code>menu</code></td><td>없음</td><td>있으면 오른쪽 클릭에 시스템 메뉴로 띄우고 <code>context</code> 이벤트는 내지 않는다. 읽는 칸은 <code>items</code>(<code>label</code>·<code>enabled</code>·<code>separator_above</code>·<code>kind</code>·<code>checked</code>·<code>shortcut_text</code>·<code>children</code>, Windows는 <code>access_key</code>도)와 <code>select</code>다. 항목의 아이콘 글리프와 열림 상태 칸은 쓰지 않는다</td></tr>
+              <tr><td><code>activate</code></td><td>빈 함수</td><td>이벤트를 <code>input_action</code>으로 바꾼다. UI thread에서 그 순간 게시된 frame의 것을 부른다. 비면 이벤트를 버린다. 창을 앞으로 세우지 않는다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose"><p>메뉴와 <code>activate</code>는 frame 사이에 견주지 않는다. 이벤트가 올 때 그 순간의 frame에서 읽는다. 그래서 함수는 앱 상태를 참조로 잡지 말고 값으로 캡처한다.</p></div>
+
+        <h3 id="config-event"><code>tray_icon_event</code>와 <code>tray_icon_action</code></h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>필드·값</th><th>뜻</th></tr></thead>
+            <tbody>
+              <tr><td><code>action</code></td><td><code>select</code>(왼쪽 클릭, 키보드 고름), <code>double_click</code>(왼쪽 두 번 클릭), <code>context</code>(오른쪽 클릭, Shift+F10, 메뉴 키. <code>menu</code>가 있으면 오지 않는다)</td></tr>
+              <tr><td><code>keyboard</code></td><td>키보드로 냈다. 기본값은 거짓이다</td></tr>
+              <tr><td><code>point</code></td><td>셸이 준 화면 물리 좌표다. 아이콘 자리나 커서 자리다. macOS는 주 화면 왼쪽 위가 원점이고 점에 주 화면 배율을 곱한 픽셀이다</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 id="config-report"><code>tray_report</code>와 <code>tray_status</code></h3>
+        <div class="code" data-lang="cpp" data-src="include/luil/win32/win32_window.h:209-232" data-path="include/luil/win32/win32_window.h" data-start="209"><script type="text/plain">
+    // 알림 영역 아이콘(`ui_frame::tray`)에 앱의 요청이 닿은 정도다 (docs/tray-icon-design.md).
+    enum class tray_status
+    {
+        // 요청이 없다. 셸에 걸린 것이 없다.
+        off,
+        // 요청이 있으나 셸이 받지 않았다 (탐색기가 아직 없다). `TaskbarCreated`를 기다린다.
+        waiting,
+        // 아이콘이 섰다. Windows 11은 넘침 칸에 숨어 있을 수 있다.
+        shown,
+        // 셸 호출이나 그림 변환이 실패했거나 툴팁이 올바른 UTF-8이 아니다. `error`가 그 까닭이다.
+        failed,
+    };
+
+    // 알림 영역 아이콘의 상태 보고다. 상태가 바뀔 때 한 번 알린다.
+    //  - 셸에는 읽는 길이 없어 `shown`은 호출이 오류 없이 끝났다는 뜻이다. 알림 영역에 실제로 보이는 모양은 사람이 본다.
+    //  - 실패는 다음 셸 호출(요청 변화나 탐색기 재시작)까지 남는다. 같은 요청으로 다시 하지 않는다.
+    struct tray_report
+    {
+        tray_status status { tray_status::off };
+        // `failed`일 때 첫 실패의 영문 진단이다. 그 밖에는 비었다.
+        std::u8string error {};
+
+        [[nodiscard]] bool operator==(const tray_report&) const = default;
+    };
+</script></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th><code>status</code></th><th>뜻</th></tr></thead>
+            <tbody>
+              <tr><td><code>off</code></td><td>요청이 없다. 셸에 걸린 것이 없다. 선 아이콘을 빼면 이 값이 한 번 온다</td></tr>
+              <tr><td><code>waiting</code></td><td>요청이 있으나 셸이 받지 않았다. 탐색기가 아직 없다. 탐색기가 다시 뜨면 라이브러리가 아이콘을 다시 더한다. macOS에는 이 값이 없다</td></tr>
+              <tr><td><code>shown</code></td><td>셸 호출이 오류 없이 끝났다. 셸에는 읽는 길이 없어 실제로 보이는지는 모른다. Windows 11은 넘침 칸에 숨어 있을 수 있다</td></tr>
+              <tr><td><code>failed</code></td><td>셸 호출이나 이미지 변환이 실패했다. <code>error</code>에 영문 진단이 있다. 같은 요청으로는 다시 하지 않고, 요청이 바뀌거나 탐색기가 다시 뜰 때 다시 한다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="small muted">보고는 상태가 바뀔 때 한 번 온다. 요청이 처음부터 없던 앱은 <code>off</code> 보고도 받지 않는다.</p>
+
+        <h3 id="config-hooks">frame의 자리와 UI thread의 훅</h3>
+        <div class="code" data-lang="cpp" data-src="include/luil/app/app_host.h:544-547" data-path="include/luil/app/app_host.h" data-start="544"><script type="text/plain">
+        // 알림 영역(트레이) 아이콘이다 (tray-icon-design.md). 비면 아이콘이 없다 (기본).
+        //  - 주 창이 숨은 동안(`main_hidden`)에도 선다. 주 창을 숨기고 트레이에서 되살리는 앱이 쓴다.
+        //  - 하지 못하는 플랫폼(Android)은 받고 무시한다 (`ui_platform::capabilities::tray`).
+        std::optional<tray_icon> tray {};
+</script></div>
+        <div class="code" data-lang="cpp" data-src="include/luil/win32/win32_window.h:492-498" data-path="include/luil/win32/win32_window.h" data-start="492"><script type="text/plain">
+        // 알림 영역 아이콘의 상태가 바뀌었다 (`make_taskbar_message`와 같은 모양이다). 빈 메시지는 게시하지 않는다.
+        // 아이콘의 사건(누름·메뉴)은 여기가 아니라 `tray_icon::activate`로 온다.
+        [[nodiscard]] virtual app_message make_tray_message(const tray_report& report)
+        {
+            static_cast<void>(report);
+            return {};
+        }
+</script></div>
+        <div class="prose"><p>훅은 <code>win32::window_delegate</code>의 가상 함수다. macOS host도 앱의 delegate가 그 클래스를 구현했을 때만 같은 보고를 낸다. 구현하지 않았으면 내지 않는다.</p></div>
+      </section>
+
+      <section class="sec" id="events" data-tab="이벤트">
+        <header class="sec-head">
+          <h2>아이콘에서 앱으로 오는 것</h2>
+          <p class="lede">이벤트와 메뉴 선택은 앱이 frame에 실은 함수를 UI thread가 부르고, 그 함수가 돌려준 <code>input_action</code>이 앱 메시지가 되어 logic thread의 <code>handle</code>로 간다. 셸 상태는 <code>make_tray_message</code>가 같은 길로 보낸다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t t-wide">
+            <thead><tr><th>일어난 것</th><th>나오는 것</th><th>thread</th><th>앱이 할 일</th></tr></thead>
+            <tbody>
+              <tr><td>왼쪽 클릭</td><td><code>activate({ select })</code></td><td>UI</td><td>창 되살리기 따위. 앞으로 세우기는 앱이 청한다</td></tr>
+              <tr><td>Enter · Space</td><td><code>activate({ select, keyboard = true })</code></td><td>UI</td><td>같다</td></tr>
+              <tr><td>왼쪽 두 번 클릭</td><td><code>activate({ double_click })</code></td><td>UI</td><td>앞에 <code>select</code>가 하나 먼저 온다. 두 이벤트의 일이 겹치지 않게 한다</td></tr>
+              <tr><td>오른쪽 클릭 · Shift+F10 · 메뉴 키, <code>menu</code>가 있음</td><td>시스템 메뉴, 고르면 <code>menu</code>의 <code>select(key)</code></td><td>UI</td><td>키를 메시지로 바꾼다. 아무것도 고르지 않고 닫으면 아무것도 오지 않는다</td></tr>
+              <tr><td>같은 입력, <code>menu</code>가 없음</td><td><code>activate({ context })</code></td><td>UI</td><td>앱이 자기 메뉴를 열거나 무시한다</td></tr>
+              <tr><td>아이콘 상태가 바뀜</td><td><code>make_tray_message(tray_report)</code></td><td>UI</td><td>보고를 앱 상태로 보관한다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>돌려준 <code>input_action</code></th><th>가는 곳</th></tr></thead>
+            <tbody>
+              <tr><td>앱 메시지 (<code>make_app_action</code>)</td><td>app inbox에 넣는다. logic thread의 <code>handle</code>이 받는다. 빈 메시지는 게시하지 않는다</td></tr>
+              <tr><td><code>ui_command</code></td><td>UI thread에서 그 자리에서 실행한다. <code>application_exit</code>는 <code>ui_frame::close</code> 훅을 비켜 간다</td></tr>
+              <tr><td><code>app_ui_command</code></td><td>delegate의 <code>execute_app_ui_command</code>로 간다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout key"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">이벤트가 창을 앞으로 세우지 않는다</span>라이브러리는 아이콘 이벤트에서 창을 세우지 않는다. 숨은 창을 되살리려면 앱이 다음 frame에 <code>main_hidden</code>을 끄고 새 번호의 <code>focus_request</code>(<code>activate = true</code>)를 싣는다. 앱이 앞 창이 아니면 OS가 활성화를 막고 작업 표시줄 버튼만 깜빡일 수 있다(<code>include/luil/app/app_host.h</code> 453줄).</div></div>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">함수가 던진 예외는 앱을 끝내지 않는다</span><code>activate</code>·<code>select</code>·보고 훅이 던진 예외는 호스트가 잡아 진단 출력에 적는다(Windows는 디버그 출력). 그 이벤트는 사라지고 앱은 계속 돈다. 함수 안에서 앱 상태를 건드리지 말고 메시지만 만든다.</div></div>
+      </section>
+
+      <section class="sec" id="keyboard" data-tab="키보드·접근성">
+        <header class="sec-head">
+          <h2>키와 보조 기술은 셸의 것</h2>
+          <p class="lede">아이콘에 닿는 키와 화면 읽기는 OS가 맡는다. luil이 하는 일은 셸이 준 이벤트를 <code>tray_icon_event</code>로 옮기고, 툴팁을 접근 이름으로 건네는 것이다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>입력</th><th>Windows</th><th>macOS</th></tr></thead>
+            <tbody>
+              <tr><td>Enter · Space로 고름</td><td><code>select</code>에 <code>keyboard = true</code> (<code>NIN_KEYSELECT</code>). 두 번 누름 시간 안에 겹쳐 오는 두 번째는 버린다</td><td>마우스가 아닌 누름(VoiceOver의 누름 동작)이 <code>select</code>에 <code>keyboard = true</code>로 온다. 자리는 아이콘 가운데다</td></tr>
+              <tr><td>Shift+F10 · 메뉴 키</td><td><code>context</code> (<code>WM_CONTEXTMENU</code>)</td><td>해당 입력을 코드에서 찾지 못했다</td></tr>
+              <tr><td>Control+왼쪽 클릭</td><td>해당 없음</td><td><code>context</code></td></tr>
+              <tr><td>알림 영역·메뉴 바로 키보드 포커스 옮기기</td><td>OS의 기능이다 (Win+B)</td><td>OS의 기능이다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <ul>
+            <li>근거는 <code>src/win32/tray_icon_win32.cpp</code> 173~205줄(이벤트 풀이와 겹친 키보드 고름 거르기), <code>src/macos/tray_icon_macos.h</code> 42~59줄이다.</li>
+            <li>Enter 한 번에 <code>NIN_KEYSELECT</code>가 두 번 온다고 알려져 있어 거르는 장치를 두었다. 실제로 두 번 오는지는 직접 돌려 확인하지 않았다.</li>
+            <li>접근 이름은 <code>tooltip</code>이다. Windows는 셸의 툴팁 칸(<code>szTip</code>)이 이름이고 luil의 접근성 다리는 아이콘에 닿지 않는다. macOS는 상태 항목 버튼의 <code>toolTip</code>과 접근성 라벨에 같은 텍스트를 건다(<code>src/macos/tray_icon_macos.mm</code> 351~356줄). 비워 두면 창 제목(macOS는 앱 이름)이 이름이므로 앱을 알아볼 수 있는 텍스트를 직접 준다.</li>
+            <li>메뉴는 OS가 그린다. 키보드 탐색, 배율, 고대비, 보조 기술이 모두 OS의 것이고 앱 테마를 따르지 않는다. 항목의 접근 키는 Windows에서만 쓴다(라벨의 <code>&amp;</code> 밑줄).</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="platforms" data-tab="플랫폼">
+        <header class="sec-head">
+          <h2>플랫폼마다 다른 것</h2>
+          <p class="lede">같은 frame을 네 플랫폼에 실어도 된다. Windows와 macOS는 구현이 따로이고, Android와 iOS는 받고 무시한다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t t-wide">
+            <thead><tr><th></th><th>Windows</th><th>macOS</th><th>Android · iOS</th></tr></thead>
+            <tbody>
+              <tr><td>서는 자리</td><td>알림 영역 아이콘 (<code>Shell_NotifyIconW</code>). 아이콘 번호는 1로 고정이라 앱에 하나다</td><td>메뉴 바의 상태 항목(<code>NSStatusItem</code>). 이미지는 18점</td><td>받고 무시한다. 로그도 없다</td></tr>
+              <tr><td><code>capabilities.tray</code></td><td>주 창이 서면 참</td><td>참</td><td>거짓</td></tr>
+              <tr><td>이미지 고르기</td><td>고대비, 밝은 작업 표시줄(<code>SystemUsesLightTheme</code>), 그 밖의 순서. 크기는 주 모니터 배율의 작은 아이콘 크기(<code>SM_CXSMICON</code>)</td><td>고대비, 밝은 메뉴 바, 그 밖의 순서. 크기는 가장 큰 화면 배율에 맞춘다. 비면 앱 아이콘이다. 템플릿 이미지가 아니라 색이 그대로 보인다</td><td>—</td></tr>
+              <tr><td>보고</td><td><code>off</code>·<code>waiting</code>·<code>shown</code>·<code>failed</code></td><td><code>off</code>·<code>shown</code>·<code>failed</code>. 더하기 실패는 <code>failed</code>다</td><td>보고가 없다</td></tr>
+              <tr><td>두 번 클릭</td><td><code>double_click</code>. 앞에 <code>select</code>가 온다고 알려져 있다 (실측 전)</td><td><code>double_click</code> (<code>clickCount</code> 2 이상). 첫 클릭은 <code>select</code>로 먼저 나간다</td><td>—</td></tr>
+              <tr><td>오른쪽 클릭</td><td><code>context</code></td><td><code>context</code>. Control+왼쪽 클릭도 같다</td><td>—</td></tr>
+              <tr><td>메뉴</td><td><code>TrackPopupMenuEx</code>의 시스템 메뉴. 라디오 항목은 라디오 표시(<code>MFT_RADIOCHECK</code>), 접근 키 밑줄</td><td><code>NSMenu</code>. 라디오 표시가 따로 없어 체크 표시로 보인다. 접근 키는 쓰지 않는다</td><td>—</td></tr>
+              <tr><td>탐색기 재시작</td><td><code>TaskbarCreated</code>를 받아 아이콘을 처음부터 다시 더한다. 관리자 권한 앱을 위해 콜백 메시지에 UIPI 허용을 건다</td><td>해당 없음</td><td>—</td></tr>
+              <tr><td>주 창을 숨겼을 때</td><td>아이콘은 그대로 선다</td><td>아이콘은 그대로 선다. Dock에도 서지 않는 앱은 <code>application_config::activation</code>을 <code>accessory</code>로 둔다</td><td>—</td></tr>
+              <tr><td>앱이 끝날 때</td><td>창이 끝날 때 아이콘을 지운다. 두면 마우스가 지나갈 때까지 유령 아이콘이 남는다</td><td>host가 없어질 때 상태 항목을 거둔다. 보고는 내지 않는다</td><td>—</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <ul>
+            <li>근거는 <code>src/win32/tray_icon_win32.cpp</code>, <code>src/host/tray_sync.cpp</code>, <code>src/macos/tray_icon_macos.mm</code>, <code>src/macos/macos_app.mm</code> 1407~1411줄(<code>capabilities</code>)이다. Android와 iOS의 host 소스에는 <code>ui_frame::tray</code>를 읽는 코드가 없다.</li>
+            <li><code>include/luil/ui/ui_platform.h</code>와 설계 문서는 트레이를 "Win32에서 주 창이 섰으면 참"이라 적는다. macOS host는 <code>tray</code>를 참으로 적고 메뉴 바 상태 항목으로 구현한다. 코드가 정본이다.</li>
+            <li>플랫폼 능력은 설정 화면에 "트레이 아이콘" 항목을 둘지 고를 때 읽는다 (<code>current_ui_platform().capabilities.tray</code>). frame은 플랫폼마다 다르게 짓지 않는다.</li>
+            <li>이 표는 소스를 읽어 모은 것이다. 네 플랫폼 어느 것에서도 이 문서를 쓰며 아이콘을 세워 보지 않았다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="troubleshooting" data-tab="문제 해결">
+        <header class="sec-head">
+          <h2>트레이 아이콘이 조용히 틀릴 때</h2>
+          <p class="lede">오류 없이 아이콘이 안 보이거나, 눌러도 아무 일이 없거나, 숨은 창을 되살릴 수 없는 자리들이다. 문제 상황마다 원인, 해결, 확인 방법을 적었다.</p>
+        </header>
+
+        <h3>아이콘이 보이지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>frame에 <code>tray</code>를 싣지 않았거나 비웠다. 보고가 <code>waiting</code>이다(탐색기가 아직 없다). 보고가 <code>failed</code>다(<code>error</code>에 진단이 있다). Windows 11이 아이콘을 넘침 칸에 숨겼다. 셸은 읽는 길이 없어 <code>shown</code>은 "호출이 오류 없이 끝났다"는 뜻이다. Android·iOS는 아이콘이 없다.</dd>
+          <dt>해결</dt><dd><code>make_tray_message</code>로 보고를 받아 상태를 화면에 보인다. <code>failed</code>면 <code>error</code>를 로그로 남긴다. 넘침 칸은 사용자가 OS 설정에서 꺼낸다. 앱이 꺼낼 길은 없다.</dd>
+          <dt>확인</dt><dd>보고가 <code>shown</code>으로 바뀐다. 그래도 안 보이면 넘침 칸을 연다.</dd>
+        </dl>
+
+        <h3>보고가 앱에 오지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd><code>window_delegate::make_tray_message</code>를 넓히지 않았다. 기본 구현은 빈 메시지이고 빈 메시지는 게시하지 않는다. macOS에서는 앱의 delegate가 <code>win32::window_delegate</code>를 구현하지 않았다.</dd>
+          <dt>해결</dt><dd>delegate에서 <code>luil::app_message { … }</code>를 돌려주고 <code>handle</code>에서 받는다. macOS 앱도 같은 delegate를 쓴다.</dd>
+          <dt>확인</dt><dd>아이콘을 세운 뒤 <code>handle</code>에 <code>shown</code> 보고가 한 번 온다.</dd>
+        </dl>
+
+        <h3>아이콘을 눌렀는데 창이 앞으로 오지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>라이브러리는 트레이 이벤트에서 창을 세우지 않는다. 앱이 숨김을 끄지 않았거나, <code>focus_request::id</code>가 그대로라 새 요청이 아니다. 앱이 앞 창이 아니면 OS가 활성화를 막고 작업 표시줄 버튼만 깜빡인다.</dd>
+          <dt>해결</dt><dd><code>handle</code>에서 숨김을 끄고 <code>focus_request</code>의 <code>id</code>를 올려 <code>activate = true</code>로 싣는다. 번호는 요청마다 올린다.</dd>
+          <dt>확인</dt><dd>다음 frame에서 <code>main_hidden</code>이 거짓이고 <code>focus</code>의 번호가 이전과 다르다.</dd>
+        </dl>
+
+        <h3>오른쪽 클릭이 <code>context</code> 이벤트로 오지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd><code>menu</code>가 있으면 라이브러리가 시스템 메뉴를 띄우고 <code>context</code>를 내지 않는다.</dd>
+          <dt>해결</dt><dd>메뉴 없이 오른쪽 클릭을 받으려면 <code>menu</code>를 비운다. 그러면 <code>activate</code>로 <code>context</code>가 오고 <code>point</code>에 화면 좌표가 있다.</dd>
+          <dt>확인</dt><dd>같은 클릭에 <code>activate</code>가 불린다.</dd>
+        </dl>
+
+        <h3>메뉴를 골라도 아무 일이 없다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd><code>menu</code>의 <code>select</code>가 비어 있다. 비면 고른 키를 내지 않는다. 또는 <code>select</code>가 돌려준 메시지를 <code>handle</code>이 처리하지 않는다. 메뉴에서 아무것도 고르지 않고 닫은 경우에도 아무것도 오지 않는다.</dd>
+          <dt>해결</dt><dd><code>select</code>를 달고 항목 키마다 메시지를 돌려준다. 끝내기처럼 창 명령이면 <code>ui_command</code>를 돌려준다.</dd>
+          <dt>확인</dt><dd>항목을 고르면 <code>select</code>가 그 키로 불린다.</dd>
+        </dl>
+
+        <h3>이미지를 바꾸지 않는데 셸 호출이 frame마다 나간다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>아이콘 이미지를 frame마다 새로 지었다. 이미지는 몸통 포인터로 견주므로 새로 지으면 매번 새 이미지로 읽힌다.</dd>
+          <dt>해결</dt><dd>이미지를 처음 한 번 짓고 앱 상태에 보관한다. frame마다 그 <code>ui_image</code>의 복사본을 싣는다.</dd>
+          <dt>확인</dt><dd>frame마다 싣는 <code>icon.icon.backing()</code>이 같은 값이다.</dd>
+        </dl>
+
+        <h3>닫으면 트레이로 숨긴 창을 되살릴 수 없다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>아이콘이 서기 전에 창을 숨겼거나, 숨긴 뒤에 아이콘이 내려갔다(<code>waiting</code>·<code>failed</code>·<code>off</code>). 탐색기가 다시 뜨는 동안이 그렇다.</dd>
+          <dt>해결</dt><dd>보고가 <code>shown</code>일 때만 숨기고, 보고가 <code>shown</code>이 아니게 되면 숨김을 푼다. 닫기 훅도 아이콘이 선 동안만 단다.</dd>
+          <dt>확인</dt><dd>아이콘이 서지 않은 상태에서 닫기가 앱을 평소처럼 끝낸다.</dd>
+        </dl>
+
+        <h3>닫기를 눌러도 앱이 끝나지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd><code>ui_frame::close</code>를 달면 caption의 닫기·Alt+F4·작업 표시줄의 닫기가 그 동작만 내고 아무것도 닫지 않는다. 주 창을 숨긴 채 끝내는 길이 없으면 보이는 창 없이 프로세스가 남는다.</dd>
+          <dt>해결</dt><dd>트레이 메뉴에 "끝내기"를 두고 <code>ui_command::application_exit</code>를 돌려준다. 이 명령은 닫힘 훅을 비켜 간다.</dd>
+          <dt>확인</dt><dd>"끝내기"를 고르면 종료 신호(<code>make_close_message</code>)가 게시되고 프로세스가 끝난다.</dd>
+        </dl>
+
+        <h3>작업 표시줄 색에 따라 아이콘이 안 보인다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>알림 영역은 앱 모드가 아니라 작업 표시줄의 테마를 따른다. 앱이 밝아도 작업 표시줄은 어두울 수 있다. 한 이미지가 한쪽에서만 또렷하다.</dd>
+          <dt>해결</dt><dd><code>light_icon</code>에 밝은 작업 표시줄용 이미지를 따로 준다. 고대비에는 <code>high_contrast_icon</code>을 준다.</dd>
+          <dt>확인</dt><dd>OS 설정에서 작업 표시줄 색을 바꿔 보고 이미지가 바뀌는지 본다. 직접 돌려 확인하지 않았다.</dd>
+        </dl>
+
+        <h3 id="faq">자주 묻는 질문</h3>
+        <div class="faq-list">
+          <details class="faq"><summary>트레이 이벤트는 어느 thread로 오나?</summary><div class="faq-a"><p class="faq-short"><code>activate</code>와 <code>menu</code>의 <code>select</code>는 UI thread에서 불리고, 그 함수가 돌려준 메시지는 logic thread의 <code>handle</code>로 간다.</p><p>함수는 메시지만 짓는다. 앱 상태를 바꾸는 일은 <code>handle</code>에서 한다.</p></div></details>
+          <details class="faq"><summary>두 번 클릭만 받으려면?</summary><div class="faq-a"><p class="faq-short"><code>double_click</code>만 보면 된다. 앞에 <code>select</code>가 하나 먼저 오므로 그쪽에서 하는 일이 겹치지 않게 한다.</p><p>첫 클릭에서 창을 되살리는 앱이면 두 번 클릭에서 할 일이 없다. 두 번 클릭만으로 되살리게 하려면 <code>select</code>를 무시한다.</p></div></details>
+          <details class="faq"><summary>아이콘을 여러 개 세울 수 있나?</summary><div class="faq-a"><p class="faq-short">없다. <code>ui_frame::tray</code>는 값 하나이고 Windows는 아이콘 번호를 1로 고정한다.</p><p>상태마다 이미지를 바꾸려면 같은 요청의 <code>icon</code>을 바꾼다.</p></div></details>
+          <details class="faq"><summary>macOS에서도 되나?</summary><div class="faq-a"><p class="faq-short">된다. 메뉴 바의 상태 항목으로 선다.</p><p>헤더 주석과 설계 문서는 "Win32 전용"으로 적지만 macOS host가 구현하고 능력 플래그도 참으로 적는다. 보고에 <code>waiting</code>이 없고 두 번 클릭 규칙이 조금 다른 점은 플랫폼 탭에 있다.</p></div></details>
+          <details class="faq"><summary>Windows 11에서 아이콘을 항상 보이게 하려면?</summary><div class="faq-a"><p class="faq-short">앱이 할 수 있는 길이 없다. 사용자가 OS 설정에서 정한다.</p><p>그래서 숨은 창을 되살리는 길을 아이콘 하나에만 의존하지 않는다면 <a class="xref" href="c-global-hotkey.html">전역 단축키</a>를 함께 두는 방법이 있다.</p></div></details>
+          <details class="faq"><summary>설정 화면에 "트레이 아이콘 쓰기" 항목을 둘지 어떻게 가르나?</summary><div class="faq-a"><p class="faq-short"><code>current_ui_platform().capabilities.tray</code>를 읽는다.</p><p>거짓이면 항목을 감춘다. 참은 "요청을 셸에 낼 수 있다"는 뜻이고, 아이콘이 섰는지는 보고가 말한다.</p></div></details>
+          <details class="faq"><summary>아이콘 이미지의 크기는 어떻게 정하나?</summary><div class="faq-a"><p class="faq-short">앱이 크기를 정하지 않는다. 플랫폼이 이미지를 정사각형 안에 비율을 지켜 맞춘다.</p><p>Windows는 주 모니터 배율의 작은 아이콘 크기에, macOS는 18점에 가장 큰 화면 배율을 곱한 픽셀에 맞춘다. 그래서 큰 이미지를 한 번 지어 두면 된다.</p></div></details>
+        </div>
+      </section>
+
+      <section class="sec" id="related" data-tab="관련">
+        <header class="sec-head">
+          <h2>함께 보는 문서</h2>
+          <p class="lede">이웃 서비스, 긴 조리법, 이벤트가 오는 길의 개념이다.</p>
+        </header>
+        <h3>관련 컴포넌트</h3>
+        <ul class="hub-list">
+          <li><a href="c-window.html"><span class="hub-t">창</span><span class="hub-d"><code>main_hidden</code>·<code>close</code>·<code>focus</code>와 <code>window_delegate</code>다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-global-hotkey.html"><span class="hub-t">전역 단축키</span><span class="hub-d">앱이 뒤에 있어도 받는 키로 숨은 창을 되살린다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-taskbar.html"><span class="hub-t">작업 표시줄</span><span class="hub-d">같은 방식으로 싣는 버튼의 진행률·오버레이·점프 목록이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-system-notification.html"><span class="hub-t">시스템 알림</span><span class="hub-d">OS 알림으로 한 번 알린다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-context-menu.html"><span class="hub-t">컨텍스트 메뉴</span><span class="hub-d">창 안에서 앱이 그리는 오른쪽 클릭 메뉴다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-menu.html"><span class="hub-t">메뉴</span><span class="hub-d">트레이 메뉴가 쓰는 <code>menu_config</code>의 원래 자리다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+        <h3>조리법</h3>
+        <ul class="hub-list">
+          <li><a href="window.html#build-shell"><span class="hub-t">작업 표시줄·점프 목록·트레이·전역 단축키</span><span class="hub-d">닫으면 트레이로 숨는 앱의 전체 코드가 있다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="window.html#build-instance"><span class="hub-t">둘째 인스턴스</span><span class="hub-d">트레이 앱이 두 번 뜨지 않게 하는 길이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+        <h3>개념</h3>
+        <ul class="hub-list">
+          <li><a href="messaging.html"><span class="hub-t">스레드 경계 메시징</span><span class="hub-d">UI thread에서 지은 메시지가 logic thread로 가는 길이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="threads.html"><span class="hub-t">스레드 모델</span><span class="hub-d">UI·input·logic 세 thread가 나눠 맡는 일이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="platforms.html#s5"><span class="hub-t">플랫폼 매트릭스</span><span class="hub-d">플랫폼마다 되는 기능의 표다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+      </section>
+
+      <!-- auto:headers — tools/gen_pages.py가 manifest.json에서 채운다. 손으로 고치지 않는다. -->
+      <section class="sec" id="headers" data-toc="관련 헤더">
+        <header class="sec-head">
+          <h2>이 문서가 다루는 헤더</h2>
+          <p class="lede">이 문서의 내용이 기대는 공개 헤더다. 기호를 누르면 API 찾아보기에서 주석과 선언 원문을 본다.</p>
+        </header>
+        <div class="hdr-list">
+          <div class="hdr">
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/app/tray_icon.h" target="_blank" rel="noopener">include/luil/app/tray_icon.h</a><span class="n">최상위 기호 3</span></div>
+            <div class="hdr-syms"><a href="api.html#tray-icon-action" title="열거형"><span class="kb e">E</span>tray_icon_action</a><a href="api.html#tray-icon-event" title="구조체"><span class="kb t">S</span>tray_icon_event</a><a href="api.html#tray-icon" title="구조체"><span class="kb t">S</span>tray_icon</a></div>
+          </div>
+          <div class="hdr">
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/win32/win32_window.h" target="_blank" rel="noopener">include/luil/win32/win32_window.h</a><span class="n">최상위 기호 29</span></div>
+            <p class="hdr-desc">이 헤더만 include한 소비자가 `luil::win32::app_host` 같은 옛 이름을 그대로 쓰도록 별칭 헤더를 들인다 (luil/win32/app_host.h).</p>
+            <div class="hdr-syms"><a href="api.html#win32--cursor-handle" title="구조체"><span class="kb t">S</span>cursor_handle</a><a href="api.html#win32--system-cursor" title="열거형"><span class="kb e">E</span>system_cursor</a><a href="api.html#win32--load-system-cursor" title="함수"><span class="kb f">f</span>load_system_cursor</a><a href="api.html#win32--load-cursor-resource" title="함수"><span class="kb f">f</span>load_cursor_resource</a><a href="api.html#win32--window-position" title="구조체"><span class="kb t">S</span>window_position</a><a href="api.html#win32--parse-window-position" title="함수"><span class="kb f">f</span>parse_window_position</a><a href="api.html#win32--placement-in-screen-range" title="함수"><span class="kb f">f</span>placement_in_screen_range</a><a href="api.html#win32--startup-error-config" title="구조체"><span class="kb t">S</span>startup_error_config</a><a href="api.html#win32--window-presentation" title="열거형"><span class="kb e">E</span>window_presentation</a><a href="api.html#win32--backdrop-status" title="열거형"><span class="kb e">E</span>backdrop_status</a><a href="api.html#win32--backdrop-report" title="구조체"><span class="kb t">S</span>backdrop_report</a><a href="api.html#win32--taskbar-status" title="열거형"><span class="kb e">E</span>taskbar_status</a><a href="api.html#win32--taskbar-report" title="구조체"><span class="kb t">S</span>taskbar_report</a><a href="api.html#win32--jump-list-status" title="열거형"><span class="kb e">E</span>jump_list_status</a><a href="api.html#win32--jump-list-report" title="구조체"><span class="kb t">S</span>jump_list_report</a><a href="api.html#win32--tray-status" title="열거형"><span class="kb e">E</span>tray_status</a><a href="api.html#win32--tray-report" title="구조체"><span class="kb t">S</span>tray_report</a><a href="api.html#win32--hotkey-status" title="열거형"><span class="kb e">E</span>hotkey_status</a><a href="api.html#win32--hotkey-report" title="구조체"><span class="kb t">S</span>hotkey_report</a><a href="api.html#win32--app-identity" title="구조체"><span class="kb t">S</span>app_identity</a><a href="api.html#win32--unregister-app-identity" title="함수"><span class="kb f">f</span>unregister_app_identity</a><a href="api.html#win32--acrylic-accent-style" title="구조체"><span class="kb t">S</span>acrylic_accent_style</a><a href="api.html#win32--window-config" title="구조체"><span class="kb t">S</span>window_config</a><a href="api.html#win32--window-delegate" title="클래스"><span class="kb t">C</span>window_delegate</a><a href="api.html#win32--window-environment" title="구조체"><span class="kb t">S</span>window_environment</a><a href="api.html#win32--run-application-window" title="함수"><span class="kb f">f</span>run_application_window</a><a href="api.html#win32--enable-per-monitor-dpi-awareness" title="함수"><span class="kb f">f</span>enable_per_monitor_dpi_awareness</a><a href="api.html#win32--com-sta-scope" title="클래스"><span class="kb t">C</span>com_sta_scope</a><a href="api.html#win32--command-line-arguments" title="함수"><span class="kb f">f</span>command_line_arguments</a></div>
+          </div>
+        </div>
+      </section>
+      <!-- /auto:headers -->
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

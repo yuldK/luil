@@ -1,0 +1,591 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>패널 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — panel_element로 팔레트 역할색 바탕·테두리·모서리·그림자를 칠한 상자 안에 내용 하나를 담는 법과, 그리기 순서·일부 변 테두리·눌리는 카드·보조 기술 이름을 찾아보는 참조.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+<style>
+  /* 문제 해결의 원인·해결·확인 */
+  .fix { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; margin: 0 0 6px; font-size: var(--fs-sm); }
+  .fix dt { color: var(--fg-3); font-weight: 600; }
+  .fix dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+  @media (max-width: 480px) { .fix { grid-template-columns: minmax(0, 1fr); gap: 2px; } .fix dd { margin-bottom: 6px; } }
+  /* 개요의 그리는 순서 */
+  .pn-order { margin: 0; padding-left: 1.6em; display: grid; gap: 4px; font-size: var(--fs-sm); }
+  .pn-order li::marker { font-family: var(--font-code); color: var(--accent-ink); }
+</style>
+</head>
+<body data-page="c-panel">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head c-head">
+      <div class="crumbs" data-auto></div>
+      <figure class="c-preview"><img data-preview="panel" alt="luil이 그린 패널. 둥근 모서리와 얇은 테두리가 있는 흰 상자 안에 굵은 제목 '패널'과 옅은 색 설명 두 줄이 놓여 있다. 이 그림에는 그림자를 그리지 않았다." width="320" height="180"></figure>
+      <div class="c-title">
+        <h1>패널</h1>
+        <p class="summary">배경과 테두리를 칠한 상자 안에 내용 하나를 담는 컴포넌트다. 카드, 다이얼로그 본문, 리스트를 얹는 판의 바탕이 된다. 색은 구체 값이 아니라 팔레트 역할을 고르는 함수로 주고, 패널은 아무 상태도 기억하지 않는다.</p>
+        <p class="c-types"><code>panel_element</code> <code>panel_config</code> <code>panel_border_sides</code></p>
+      </div>
+    </header>
+
+    <div class="doc-body" data-tabs>
+
+      <section class="sec" id="overview" data-tab="개요">
+        <header class="sec-head">
+          <h2>패널은 칠하는 상자다</h2>
+          <p class="lede">패널은 바탕과 테두리를 칠하고 내용 하나를 그 안에 둔다. 크기를 정하지 않고 아무것도 기억하지 않는다. 앱이 frame마다 설정을 다시 준다.</p>
+        </header>
+        <div class="prose">
+          <p>"색 있는 바탕 위의 내용"이 필요한 곳에 쓴다. 정보 카드, 목록을 얹는 판, 다이얼로그 본문이 그렇다. 앱은 <code>panel_config</code>에 바탕·테두리·모서리를 주고, <code>set_content</code>로 내용 하나를 담는다. 내용이 여럿이면 <a class="xref" href="c-stack.html">스택</a> 같은 레이아웃 컨테이너를 내용으로 담는다.</p>
+          <p>패널은 아래 순서로 그린다 (<code>panel_element.h</code>의 주석, <code>panel_element.cpp:38</code>).</p>
+        </div>
+        <ol class="pn-order">
+          <li><strong>그림자.</strong> <code>shadow</code>가 0보다 클 때만, 상자 바깥에 드리운다.</li>
+          <li><strong>바탕.</strong> 모서리 반지름만큼 둥근 상자를 <code>background</code>가 고른 색으로 채운다.</li>
+          <li><strong>내용.</strong> 자식을 그린다.</li>
+          <li><strong>테두리.</strong> <code>border</code>가 있을 때만, 내용 <strong>뒤에</strong> 긋는다.</li>
+        </ol>
+        <div class="prose">
+          <p>테두리를 내용 뒤에 긋는 이유는 내용이 가장자리까지 채워도 카드의 경계가 남게 하려는 것이다. 먼저 그으면 내용이 그 위를 덮는다. 테스트도 이 순서를 픽셀로 잠근다 (<code>panel_element_tests.cpp:103</code>).</p>
+          <p>내용은 패널의 slot 전체를 그대로 받는다. 안쪽 여백이 필요하면 <code>padding</code>이 있는 스택을 내용으로 담는다. 패널은 원하는 크기를 답하지 않으므로 칸의 길이는 담는 쪽이 정하고, 앱이 내용 높이에 여백을 더해 센다.</p>
+        </div>
+
+        <h3>이 컴포넌트가 맞나</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>하고 싶은 것</th><th>쓰는 것</th><th>문서</th></tr></thead>
+            <tbody>
+              <tr><td>색 있는 바탕 위에 내용 하나 (카드, 리스트를 얹는 판)</td><td><code>panel_element</code></td><td><a class="xref" href="#usage">이 문서</a></td></tr>
+              <tr><td>자식 여럿을 가로·세로 한 줄로 쌓기</td><td><code>stack_element</code> — 패널 안의 내용으로 둔다</td><td><a class="xref" href="c-stack.html">스택</a></td></tr>
+              <tr><td>폭에 따라 열 수가 바뀌는 카드 격자</td><td><code>grid_element</code>의 칸마다 패널</td><td><a class="xref" href="c-grid.html">그리드</a></td></tr>
+              <tr><td>같은 자리에 겹치기 (이미지 위 배지, 본문 위에 떠 있는 판)</td><td><code>layer_element</code> — 떠 있는 판의 바탕이 패널</td><td><a class="xref" href="c-layer.html">레이어</a></td></tr>
+              <tr><td>제목 줄이 있고 접히는 섹션</td><td><code>group_element</code> — 테두리를 스스로 그린다</td><td><a class="xref" href="c-expander.html">익스팬더</a></td></tr>
+              <tr><td>접고 펴는 옆 판</td><td><code>sidebar_element</code> — 바탕과 경계선을 스스로 그린다</td><td><a class="xref" href="c-sidebar.html">사이드바</a></td></tr>
+              <tr><td>다이얼로그의 표면</td><td><code>modal_host_config::surface</code>에 <code>panel_config</code>를 준다</td><td><a class="xref" href="c-dialog.html">다이얼로그</a></td></tr>
+              <tr><td>한 가지(예: 강조색)만 바꾼 팔레트로 그리기</td><td><code>palette_scope_element</code></td><td><a class="xref" href="c-palette-scope.html">팔레트 범위</a></td></tr>
+              <tr><td>세로로 흘러 넘치는 내용</td><td><code>scroll_view_element</code> — 패널은 자르지도 흘리지도 않는다</td><td><a class="xref" href="c-scroll-view.html">스크롤 뷰</a></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>상태는 누가 드나</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>값</th><th>임자</th><th>패널에 싣는 자리</th></tr></thead>
+            <tbody>
+              <tr><td>바탕·테두리·모서리·그림자</td><td>앱</td><td><code>panel_config</code>. 고른 항목을 표시하려면 앱 상태에 따라 <code>background</code>를 바꿔 준다</td></tr>
+              <tr><td>상자의 크기</td><td>앱 (담는 쪽)</td><td>칸 길이. 내용 높이에 안쪽 여백을 더해 센다</td></tr>
+              <tr><td>누를 수 있는가</td><td>앱</td><td><code>set_action(ui_trigger::left_click, …)</code>을 달 때만</td></tr>
+              <tr><td>hover·눌림·키보드 포커스</td><td>input thread의 <code>interaction_controller</code></td><td>— 패널은 hover·눌림 색을 그리지 않는다. 포커스 테는 tree가 얹는다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout key"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">색은 역할을 고르는 함수다</span><code>background</code>와 <code>border</code>는 구체 색이 아니라 <code>ui_color_palette</code>에서 한 색을 고르는 함수다. 패널은 그릴 때마다 지금의 팔레트로 이 함수를 부른다. 테마와 고대비가 바뀌어도 앱 코드는 그대로다 (<a class="xref" href="theming.html">테마와 스타일</a>).</div></div>
+      </section>
+
+      <section class="sec" id="usage" data-tab="사용 예">
+        <header class="sec-head">
+          <h2>패널 안에 내용 하나를 담는다</h2>
+          <p class="lede">팔레트 역할로 바탕을 고르고, 안쪽 여백이 있는 스택을 내용으로 담는다. <code>examples/widgets</code>의 코드다.</p>
+        </header>
+        <div class="code" data-lang="cpp" data-src="examples/widgets/controls_section.cpp:132-149" data-path="examples/widgets/controls_section.cpp" data-start="132"><script type="text/plain">
+        // panel: 색 있는 바탕. 색은 구체 값이 아니라 팔레트의 역할로 고른다 —
+        // 테마(밝음·어둠·고대비)가 바뀌어도 이 코드는 그대로다.
+        luil::panel_config panel_config {};
+        panel_config.background = [](const luil::ui_color_palette& palette) { return palette.surface_background; };
+        panel_config.corner_radius = 6.0f;
+        auto panel { std::make_unique<luil::panel_element>(luil::ui_element_id { kind_panel, u8"controls" }, std::move(panel_config)) };
+
+        luil::stack_config inner_config {};
+        inner_config.padding = luil::edge_insets::all(12.0f);
+        auto inner { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"controls-panel" }, inner_config) };
+        luil::label_config note {};
+        note.text = u8"이 상자가 panel_element다. 배경색은 팔레트에서 고른다.";
+        note.font_size = 11.0f;
+        const float note_height { luil::label_element::height_for(note) };
+        inner->add(std::make_unique<luil::label_element>(luil::ui_element_id { kind_text, u8"controls-note" }, note), note_height);
+        panel->set_content(std::move(inner));
+        const float panel_height { note_height + 24.0f };
+        column->add(std::move(panel), panel_height);
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>바탕은 람다가 팔레트의 <code>surface_background</code> 역할을 고른다. 비워 두어도 같은 색이다.</li>
+            <li>내용은 패널의 slot 전체를 받는다. 안쪽 여백은 스택의 <code>padding</code>(12)이 만든다.</li>
+            <li>패널의 높이도 앱이 센다. 예제는 레이블 높이에 위아래 여백 12 × 2를 더한다(<code>note_height + 24.0f</code>).</li>
+            <li>테두리 선택자를 주지 않아 테두리는 긋지 않는다.</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-card">테두리가 있는 눌리는 카드 만들기</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/gallery_page.cpp:322-336" data-path="examples/demo/gallery_page.cpp" data-start="322"><script type="text/plain">
+            luil::panel_config card {};
+            card.corner_radius = 8.0f;
+            card.border = [](const luil::ui_color_palette& palette) { return palette.control_border; };
+            auto panel { std::make_unique<luil::panel_element>(luil::ui_element_id { kind_layout, u8"feature/" + key }, std::move(card)) };
+            panel->set_access_name(std::u8string { item.title });
+            panel->set_search_label(std::u8string { item.title });
+            panel->set_cursor(luil::ui_cursor::hand);
+            panel->set_tooltip(std::u8string { item.description });
+            panel->set_action(luil::ui_trigger::left_click, luil::make_message_action(navigate_intent { key }));
+            luil::stack_config body_config {};
+            body_config.padding = luil::edge_insets::all(16.0f);
+            auto body { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"feature-body/" + key }, body_config) };
+            body->add(make_label({ kind_text, key + u8"/title" }, std::u8string { item.title }, 15.0f, luil::label_color_role::primary), 26.0f);
+            body->add(make_label({ kind_text, key + u8"/description" }, std::u8string { item.description }, 11.0f, luil::label_color_role::dim), 24.0f);
+            panel->set_content(std::move(body));
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>바탕을 비우고 <code>control_border</code> 테두리와 모서리 8을 준다. 바탕이 창과 같은 색이어도 테두리가 있어야 카드로 읽힌다.</li>
+            <li><code>set_action</code>을 달면 패널이 눌리고 Tab 자리가 된다. <code>set_cursor(ui_cursor::hand)</code>로 눌린다는 것을 알린다.</li>
+            <li>보조 기술이 읽는 이름은 <code>set_access_name</code>이 준다. 이름이 없으면 눌리는 패널도 접근 tree에서 빠진다 (<a class="xref" href="#keyboard">키보드·접근성</a>).</li>
+            <li>카드는 반복해 짓는다. id에 항목의 키를 넣어(<code>u8"feature/" + key</code>) 카드마다 다르게 한다.</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-selected">고른 항목을 배경으로 보이기</h3>
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/page_list.cpp:88-100" data-path="examples/mobile_demo/page_list.cpp" data-start="88"><script type="text/plain">
+        luil::panel_config panel_config {};
+        if (selected)
+            panel_config.background = [](const luil::ui_color_palette& palette) { return palette.row_selection_background; };
+        else
+            panel_config.background = [](const luil::ui_color_palette& palette) { return palette.window_background; };
+        panel_config.corner_radius = selected ? 8.0f : 0.0f;
+        const std::u8string key { entry.key };
+        auto panel { std::make_unique<luil::panel_element>(luil::ui_element_id { kind_page_entry, key }, std::move(panel_config)) };
+        panel->set_cursor(luil::ui_cursor::hand);
+        panel->set_action(luil::ui_trigger::left_click, luil::make_message_action(navigate_intent { key }));
+        // 이름이 없으면 누를 수 있어도 구조로 접혀 보조 기술이 칸을 이름으로 찾지 못한다. 기본 접근 규칙이 이름 있는 눌림을 단추로
+        // 읽고 Invoke를 왼쪽 클릭 액션으로 잇는다. 이름은 화면의 제목이다.
+        panel->set_access_name(std::u8string { entry.title });
+</script></div>
+        <div class="prose">
+          <p>패널은 고른 상태를 기억하지 않는다. 앱이 가진 "고른 항목"으로 이번 frame의 <code>background</code>와 <code>corner_radius</code>를 정한다. 예제는 고른 항목에 <code>row_selection_background</code>와 모서리 8을, 나머지에 창 배경색과 직각을 준다.</p>
+        </div>
+
+        <h3 id="usage-sides">위·아래 변에만 테두리 긋기</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/gallery_page.cpp:606-614" data-path="examples/demo/gallery_page.cpp" data-start="606"><script type="text/plain">
+        // 변을 고른 테두리: 위·아래만 그어 목록 띠처럼 앞뒤 내용과 가른다.
+        luil::panel_config strip {};
+        strip.background = [](const luil::ui_color_palette& palette) { return palette.window_background; };
+        strip.border = [](const luil::ui_color_palette& palette) { return palette.divider; };
+        strip.border_sides = { .top = true, .right = false, .bottom = true, .left = false };
+        auto strip_panel { std::make_unique<luil::panel_element>(luil::ui_element_id { kind_layout, u8"gallery/border-strip" }, std::move(strip)) };
+        strip_panel->set_content(make_label({ kind_text, u8"gallery/border-strip-text" }, u8"위·아래 변만 긋는 판입니다.", 12.0f, luil::label_color_role::primary));
+        page.add(std::move(strip_panel), 32.0f);
+        page.gap(24.0f);
+</script></div>
+        <div class="prose">
+          <p><code>border_sides</code>에 변을 고르면 그 변마다 곧은 1 논리 픽셀 선을 긋는다. 리스트 띠처럼 앞뒤 내용과 가르는 판에 쓴다. 일부 변만 그을 때는 모서리 반지름만큼 줄여 곧은 변만 긋고 둥근 부분은 비우므로, 이런 판은 모서리를 두지 않는다. 변을 고른 결과는 래스터 테스트가 픽셀로 잠근다 (<code>raster_draw_tests.cpp:1219</code>).</p>
+        </div>
+
+        <h3 id="usage-shadow">그림자가 있는 떠 있는 판 만들기</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/webview_page.cpp:440-467" data-path="examples/demo/webview_page.cpp" data-start="440"><script type="text/plain">
+            auto layers { std::make_unique<luil::layer_element>(luil::ui_element_id { kind_layout, u8"webview-floating-layers" }) };
+            layers->add(std::move(content));
+
+            // 판의 테두리 안쪽으로 한 칸 들여 자리표를 앉힌다. 자리표가 테두리까지 덮으면 아래층의 구멍이 테두리를 지운다.
+            luil::stack_config inner {};
+            inner.padding = luil::edge_insets::all(1.0f);
+            auto card { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"webview-floating-card" }, inner) };
+            luil::stack_config title_row {};
+            title_row.direction = luil::stack_direction::row;
+            title_row.padding = luil::edge_insets::symmetric(8.0f, 0.0f);
+            auto title { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"webview-floating-title-row" }, title_row) };
+            title->add_flexible(make_label(luil::ui_element_id { kind_text, u8"webview-floating-title" }, u8"떠 있는 웹뷰", 11.0f, luil::label_color_role::dim));
+            card->add(std::move(title), floating_title_height);
+            card->add_flexible(make_slot());
+            luil::panel_config surface {};
+            surface.border = [](const luil::ui_color_palette& palette) { return palette.control_border; };
+            surface.shadow = 0.5f;
+            auto panel { std::make_unique<luil::panel_element>(luil::ui_element_id { kind_card, u8"webview-floating" }, std::move(surface)) };
+            panel->set_content(std::move(card));
+
+            luil::layer_item place {};
+            place.horizontal = floating_left_ ? luil::layout_alignment::start : luil::layout_alignment::end;
+            place.vertical = floating_top_ ? luil::layout_alignment::start : luil::layout_alignment::end;
+            place.width = floating_width;
+            place.height = std::min(floating_height, body_height - floating_margin * 2.0f);
+            place.margin = luil::edge_insets::all(floating_margin);
+            layers->add(std::move(panel), place);
+            column->add(std::move(layers), { .length = body_height });
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>shadow</code>는 0~1의 진하기다. 헤더는 이 그림자가 "overlay 안의 dialog처럼 바깥에 그릴 자리가 있는 상자에서만 뜻이 있고, 표면 가장자리에 붙은 panel에서는 잘린다"고 적는다.</li>
+            <li>예제는 레이어 안에서 판의 둘레에 본문이 있도록 판을 놓는다. 자리는 <code>layer_item</code>의 정렬·고정 길이·여백이 정한다 (<a class="xref" href="c-layer.html">레이어</a>).</li>
+            <li>그림자가 화면에서 어떻게 보이는지는 이 문서에서 확인하지 않았다. 창 없이 그린 미리보기에서는 그림자가 짙은 검은 테로 나와 실제 창의 모양과 같은지 확인하지 못해 이 문서의 미리보기 그림에는 그림자를 넣지 않았다.</li>
+          </ul>
+        </div>
+        <div class="prose">
+          <p>다이얼로그의 표면은 같은 설정을 쓴다. <code>modal_host_config::surface</code>가 <code>std::optional&lt;panel_config&gt;</code>이고, <code>make_message_box</code>는 <code>surface_background</code> 바탕, 모서리 8, <code>divider</code> 테두리를 준다 (<code>message_box.cpp:62</code>). 자세한 것은 <a class="xref" href="c-dialog.html#config">다이얼로그의 설정</a>에 있다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="config" data-tab="설정">
+        <header class="sec-head">
+          <h2>설정 구조체와 패널에 다는 것</h2>
+          <p class="lede">선언 원문이다. 주석이 곧 설명이고, 표는 자주 찾는 필드만 추렸다. 모든 필드는 <a class="xref" href="api.html#panel-config">API 찾아보기</a>에 있다.</p>
+        </header>
+
+        <h3 id="config-panel"><code>panel_config</code></h3>
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/panel_element.h:9-48" data-path="include/luil/ui/panel_element.h" data-start="9"><script type="text/plain">
+    // 테두리를 긋는 변이다. 기본은 네 변 전부다.
+    struct panel_border_sides
+    {
+        bool top { true };
+        bool right { true };
+        bool bottom { true };
+        bool left { true };
+
+        [[nodiscard]] constexpr bool all() const noexcept
+        {
+            return top && right && bottom && left;
+        }
+
+        [[nodiscard]] bool operator==(const panel_border_sides&) const = default;
+    };
+
+    // 배경 panel의 설정이다.
+    struct panel_config
+    {
+        // 팔레트에서 배경색을 고른다.
+        // 비어 있으면 surface_background다 — 구체 색이 아니라 역할을 고르므로
+        // 테마가 바뀌어도 element는 그대로다.
+        std::function<ui_color(const ui_color_palette&)> background {};
+        // 모서리 반지름이다 (논리 픽셀). 0이면 직각이다.
+        float corner_radius { 0.0f };
+        // 둘레의 1px 테두리다. 팔레트에서 색을 고른다.
+        // 비어 있으면 긋지 않는다 — 지금까지의 panel이 그 특수 경우다.
+        //  - 바탕과 같은 색의 카드(대화상자 위의 설정 항목)는 테두리가 있어야 카드로 읽힌다.
+        //  - 내용을 그린 **뒤에** 긋는다. 내용이 가장자리까지 채워도 테두리가 남는다.
+        std::function<ui_color(const ui_color_palette&)> border {};
+        // 테두리를 긋는 변이다 (위·아래만 긋는 목록 판, 오른쪽만 긋는 옆 판).
+        //  - 네 변 전부면 지금처럼 둥근 모서리를 따라 한 줄로 긋는다.
+        //  - 일부만이면 변마다 곧은 선이다. 모서리가 둥글면 둥근 부분은 긋지 않고 곧은 변만 긋는다 —
+        //    빠진 변 쪽으로 휘어 들어가다 끊긴 선이 남지 않는다.
+        panel_border_sides border_sides {};
+        // 바깥으로 드리우는 그림자의 진하기다 (0~1). 0이면 없다.
+        // overlay 안의 dialog처럼 바깥에 그릴 자리가 있는 상자에서만 뜻이 있다 — 표면
+        // 가장자리에 붙은 panel에서는 잘린다. 색은 `content_shadow`다 (`draw_surface_shadow`).
+        float shadow { 0.0f };
+    };
+</script></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>필드</th><th>기본값</th><th>뜻·주의</th></tr></thead>
+            <tbody>
+              <tr><td><code>background</code></td><td>비어 있음 → <code>surface_background</code></td><td>팔레트에서 바탕색을 고르는 함수. 그릴 때마다 지금의 팔레트로 부른다 (<code>panel_element.cpp:37</code>). 바탕을 거의 보이지 않게 하려면 알파를 낮춘 색을 돌려준다 (<code>examples/demo/common.cpp:182</code>는 전경색에 알파 0.035를 준다)</td></tr>
+              <tr><td><code>corner_radius</code></td><td>0</td><td>모서리 반지름(논리 픽셀). 0이면 직각이다. <strong>내용을 자르지 않는다</strong></td></tr>
+              <tr><td><code>border</code></td><td>비어 있음</td><td>둘레 1 논리 픽셀 테두리의 색을 고르는 함수. 비면 긋지 않는다. 내용 뒤에 긋고, 네 변이면 획 전체가 상자 안에 든다 (<code>panel_element_tests.cpp:118</code>)</td></tr>
+              <tr><td><code>border_sides</code></td><td>네 변 전부</td><td>긋는 변. 일부만이면 변마다 곧은 선이고 둥근 모서리 자리는 비운다. <code>border</code>가 없으면 뜻이 없다</td></tr>
+              <tr><td><code>shadow</code></td><td>0</td><td>바깥에 드리우는 그림자의 진하기(0~1). 0이면 없다. 색은 팔레트의 <code>content_shadow</code>다. 패널은 값을 다듬지 않는다 (<code>panel_element.cpp:39</code>)</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 id="config-element"><code>panel_element</code></h3>
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/panel_element.h:50-68" data-path="include/luil/ui/panel_element.h" data-start="50"><script type="text/plain">
+    // 배경을 칠하고 content 하나를 그 안에 배치하는 컨테이너다.
+    // 카드·dialog 본문·목록 패널처럼 "색 있는 바탕 위 내용"의 공통 꼴이다.
+    // 그리는 순서는 그림자 → 바탕 → 내용 → 테두리다.
+    class panel_element final : public ui_element
+    {
+    public:
+        panel_element(ui_element_id id, panel_config config);
+
+        // 내용은 panel의 slot 전체를 받는다.
+        // 안쪽 여백이 필요하면 content로 padding 있는 stack을 넣는다.
+        void set_content(std::unique_ptr<ui_element> content);
+
+        void arrange(const arrange_context& context) override;
+        void draw(draw_context& context, const interaction_snapshot& interaction) const override;
+
+    private:
+        panel_config config_ {};
+        ui_element* content_ { nullptr };
+    };
+</script></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>멤버</th><th>뜻·주의</th></tr></thead>
+            <tbody>
+              <tr><td>생성자 <code>(ui_element_id, panel_config)</code></td><td>id는 담는 쪽이 준다. 카드를 반복해 지으면 항목마다 다르게 한다</td></tr>
+              <tr><td><code>set_content</code></td><td>내용 하나. 패널의 slot 전체를 받는다. 안쪽 여백은 내용 스택의 <code>padding</code>으로 준다. 두 번 부르면 앞의 내용은 arrange되지 않은 채 자식으로 남는다 (<a class="xref" href="#troubleshooting">문제 해결</a>)</td></tr>
+              <tr><td><code>arrange</code></td><td>자기 bounds를 slot으로 정하고 내용을 같은 문맥으로 arrange한다. 원하는 크기에는 답하지 않으므로 <code>add_fit</code> 자리에서는 길이가 0이다</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 id="config-common">패널에 다는 공통 설정 (<code>ui_element</code>)</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>호출</th><th>패널에서의 뜻</th></tr></thead>
+            <tbody>
+              <tr><td><code>set_action(ui_trigger::left_click, …)</code></td><td>카드를 눌리게 한다. 달면 Tab 자리가 되고 Space·Enter로도 실행된다 (<code>ui_element.cpp:423</code>)</td></tr>
+              <tr><td><code>set_cursor</code> · <code>set_tooltip</code></td><td>달면 액션이 없어도 hit 대상이 된다 (<code>ui_element.cpp:267</code>). 툴팁은 hover일 때만 선다</td></tr>
+              <tr><td><code>set_access_name</code> · <code>set_search_label</code></td><td>접근 이름과 글자 탐색의 레이블. 눌리는 패널에만 쓸모가 있다</td></tr>
+              <tr><td><code>set_hover_dwell</code></td><td>포인터가 머무른 뒤 메시지를 낸다. 마우스·펜의 hover만 잰다 (<code>ui_element.h:723</code>)</td></tr>
+              <tr><td><code>set_hit_opaque(true)</code></td><td>액션이 없어도 hit를 흡수해, 클릭이 패널 뒤로 새지 않게 한다 (<code>ui_element.cpp:589</code>)</td></tr>
+              <tr><td><code>set_clip_children(true)</code></td><td>자식을 패널의 bounds <strong>사각형</strong> 안으로 자른다 (<code>ui_element.cpp:833</code>). 둥근 모서리를 따라 자르지 않는다</td></tr>
+              <tr><td><code>set_enabled(false)</code></td><td>이 패널의 액션만 끈다. 부모에서 자식으로 이어지지 않으므로 안의 요소는 따로 끈다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <p>설정을 바꿀 때는 새 frame에서 패널을 다시 짓는다. tree는 게시된 뒤 바뀌지 않는다 (<a class="xref" href="ui-tree.html">불변 UI tree</a>).</p>
+        </div>
+
+        <h3 id="config-palette">예제가 고르는 팔레트 역할</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>역할</th><th>쓰는 자리</th></tr></thead>
+            <tbody>
+              <tr><td><code>surface_background</code></td><td>바탕의 기본값. 카드·판의 바탕</td></tr>
+              <tr><td><code>window_background</code></td><td>창과 같은 바탕 (고르지 않은 항목, 위·아래 변만 긋는 띠)</td></tr>
+              <tr><td><code>row_selection_background</code></td><td>고른 항목의 바탕</td></tr>
+              <tr><td><code>control_border</code></td><td>카드와 칸의 테두리</td></tr>
+              <tr><td><code>divider</code></td><td>구분선 색의 테두리 (카드, 메시지 박스 표면, 띠의 위·아래 변)</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <p>위는 이 저장소의 예제와 <code>message_box.cpp</code>가 고르는 역할만 모은 것이고, 팔레트에 있는 역할 전체가 아니다. 전체는 <code>ui_color_palette</code>의 선언에 있다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="events" data-tab="이벤트">
+        <header class="sec-head">
+          <h2>패널은 앱이 단 액션만 낸다</h2>
+          <p class="lede">패널은 스스로 메시지를 내지 않는다. 앱이 액션을 달았을 때만 누름이 메시지가 되고, 상태를 바꾸는 곳은 logic thread의 <code>handle</code> 하나다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>이벤트</th><th>나가는 것</th><th>스레드</th></tr></thead>
+            <tbody>
+              <tr><td>패널을 누르고 같은 패널 위에서 뗀다</td><td><code>left_click</code> 액션이 돌려준 <code>input_action</code> 목록. 보통 <code>make_message_action(intent)</code>로 싼 앱 메시지 하나</td><td>input</td></tr>
+              <tr><td>포커스된 패널에서 Space·Enter</td><td>같은 액션. 좌표는 bounds 한가운데 (<code>ui_interaction.cpp:4319</code>)</td><td>input</td></tr>
+              <tr><td>보조 기술의 Invoke (이름이 있을 때)</td><td>같은 액션을 같은 규칙으로 낸다 (<code>ui_element.cpp:719</code>)</td><td>UI → input</td></tr>
+              <tr><td>포인터를 머무른다 (<code>set_hover_dwell</code>)</td><td><code>on_dwell</code>이 돌려준 액션. 떠나거나 누르면 <code>on_end</code></td><td>input</td></tr>
+              <tr><td>액션이 없는 패널을 누른다</td><td>아무것도 나가지 않는다. 커서·툴팁·머무름·<code>set_hit_opaque</code>가 없으면 hit도 되지 않아 클릭이 뒤의 요소로 간다</td><td>—</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>받은 메시지</th><th>앱이 할 일 (logic thread)</th></tr></thead>
+            <tbody>
+              <tr><td>카드의 intent (예: 열기·이동)</td><td>상태를 바꾼다. 다음 frame이 새 tree를 짓고, 고른 항목을 표시하는 패널은 그 상태로 <code>background</code>를 다시 고른다</td></tr>
+              <tr><td>머무름의 시작·끝 intent</td><td>미리보기를 열고 닫는 상태를 켜고 끈다 (<code>examples/demo/gallery_page.cpp:617</code>)</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">액션 람다는 앱 상태를 참조로 잡지 않는다</span>액션은 input thread나 UI thread에서 불린다. build 때의 값을 <strong>값으로 캡처</strong>해 메시지만 짓는다 (<a class="xref" href="messaging.html#s9">input_action</a>).</div></div>
+      </section>
+
+      <section class="sec" id="keyboard" data-tab="키보드·접근성">
+        <header class="sec-head">
+          <h2>눌리는 패널만 키와 접근 이름이 있다</h2>
+          <p class="lede">액션이 없는 패널은 키 자리도 접근 역할도 없다. <code>left_click</code> 액션을 달고 이름을 주면 버튼으로 읽히고 Tab 자리가 된다.</p>
+        </header>
+        <h3>키</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>키</th><th>조건</th><th>하는 일</th><th>근거</th></tr></thead>
+            <tbody>
+              <tr><td>Tab · Shift+Tab</td><td><code>left_click</code> 액션이 있는 켜진 패널</td><td>그 패널에 포커스가 선다. 담은 순서가 Tab 순서다</td><td><code>ui_element.cpp:420</code>, <code>ui_element.cpp:466</code></td></tr>
+              <tr><td>Space · Enter</td><td>포커스된 패널</td><td>그 액션을 클릭과 같은 길로 실행한다. Ctrl·Alt·Meta와 함께면 실행하지 않고 앱 단축키로 흐른다</td><td><code>ui_interaction.cpp:4319</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <ul>
+            <li>포커스 테는 키보드로 옮긴 포커스에만 tree가 그린다. 패널이 그리는 것이 아니다.</li>
+            <li>꺼진 패널은 Tab 순서에서 빠진다. 포커스 판정(<code>focusable</code>)이 <code>enabled</code>를 본다 (<code>ui_element.cpp:468</code>).</li>
+          </ul>
+        </div>
+
+        <h3>보조 기술이 읽는 것</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>패널의 모습</th><th>역할</th><th>이름</th><th>실행</th></tr></thead>
+            <tbody>
+              <tr><td>액션이 없다</td><td><code>none</code> — 접근 tree에서 접히고 자식이 올라온다</td><td>—</td><td>—</td></tr>
+              <tr><td>액션이 있고 이름이 있다</td><td><code>button</code></td><td><code>set_access_name</code> → <code>set_search_label</code> → 툴팁</td><td>Invoke</td></tr>
+              <tr><td>액션이 있고 이름이 없다</td><td><code>none</code> — 눌려도 접근 tree에서 빠진다</td><td>—</td><td>—</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <p>패널은 접근 정보를 재정의하지 않는다. 기본 구현(<code>ui_element.cpp:706</code>)이 "누를 수 있고 이름이 있으면 버튼"으로 읽기 때문이다. 이름 없는 버튼은 스크린 리더에 소음이라 승격하지 않는다. <code>set_access_name</code>만 주고 액션을 달지 않은 패널도 접근 tree에 서지 않는다 (<a class="xref" href="accessibility.html#build-name">컨테이너에 이름 붙이기</a>).</p>
+        </div>
+      </section>
+
+      <section class="sec" id="platforms" data-tab="플랫폼">
+        <header class="sec-head">
+          <h2>패널은 모든 플랫폼에서 같은 코드다</h2>
+          <p class="lede">그리기와 hit 판정에는 플랫폼 분기가 없다. 달라지는 것은 포인터가 없는 입력과 접근성 다리다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>항목</th><th>Windows · macOS</th><th>iOS · Android</th></tr></thead>
+            <tbody>
+              <tr><td>그리기·hit·Tab 자리</td><td colspan="2">같다. 패널의 코드에 플랫폼 분기가 없다</td></tr>
+              <tr><td>hover, 툴팁, 머무름</td><td>마우스·펜이면 선다</td><td>터치에는 hover가 없어 툴팁도 머무름도 서지 않는다. 눌러서 여는 액션만 쓴다 (<code>ui_element.h:722</code>)</td></tr>
+              <tr><td>손 커서</td><td>시스템 커서로 바뀐다</td><td>포인터가 없는 터치 화면에서는 뜻이 없다</td></tr>
+              <tr><td>접근 정보</td><td>UIA · AX. 눌리는 패널은 Button으로 읽힌다</td><td>iOS는 <code>accessibility_ios.mm</code>가 옮긴다. Android는 <code>access_role</code>을 옮기는 코드가 저장소에 없다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <ul>
+            <li>그림자의 모양은 어느 플랫폼에서도 직접 확인하지 않았다. 래스터 테스트(<code>panel_element_tests.cpp:140</code>)는 상자 안이 바탕 그대로이고 바깥은 아래쪽이 위쪽보다 진한 것을 잠글 뿐이다.</li>
+            <li>iOS의 VoiceOver 읽기는 코드로 읽은 것이고 실제 기기에서 돌려 보지 않았다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="troubleshooting" data-tab="문제 해결">
+        <header class="sec-head">
+          <h2>조용히 틀리는 자리</h2>
+          <p class="lede">오류 없이 패널이 안 보이거나, 내용이 모서리 밖으로 나오거나, 스크린 리더가 못 읽는 경우다. 문제 상황마다 원인, 해결, 확인 방법을 적었다.</p>
+        </header>
+
+        <h3>패널이 보이지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd><code>add_fit</code>으로 담았다. 패널은 원하는 크기에 답하지 않아 칸의 길이가 0이 된다. 바탕이 창과 같은 색인데 테두리도 없으면 칠해도 구별되지 않는다.</dd>
+          <dt>해결</dt><dd>고정 길이나 유연 길이로 담는다. 내용 높이에 안쪽 여백을 더해 센다: <code class="free">column-&gt;add(std::move(panel), content_height + 24.0f)</code>. 바탕이 창과 같다면 <code>border</code>를 준다.</dd>
+          <dt>확인</dt><dd>arrange 뒤 패널의 <code>bounds()</code> 높이가 0보다 크다.</dd>
+        </dl>
+
+        <h3>글이 상자 가장자리에 붙는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>패널은 안쪽 여백이 없다. 내용이 slot 전체를 받는다.</dd>
+          <dt>해결</dt><dd>내용을 <code>padding</code>이 있는 스택에 담는다. 패널의 칸 길이에도 같은 여백을 더한다.</dd>
+          <dt>확인</dt><dd>내용 스택의 bounds가 패널의 bounds보다 padding만큼 안쪽에서 시작한다.</dd>
+        </dl>
+
+        <h3>내용이 둥근 모서리 밖으로 삐져나온다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>패널의 둥근 모서리는 바탕과 테두리를 그릴 뿐 내용을 자르지 않는다. 가장자리까지 칠하는 내용(리스트, 이미지)은 모서리 밖을 덮는다. <code>set_clip_children(true)</code>도 사각형으로 자르므로 모서리는 그대로다 (<code>ui_element.cpp:833</code>).</dd>
+          <dt>해결</dt><dd>내용을 모서리 반지름 이상 안쪽으로 들인다(스택 <code>padding</code>). 테두리는 내용 뒤에 그어지므로 가장자리까지 채운 내용에서도 카드 경계는 남는다.</dd>
+          <dt>확인</dt><dd>둥근 모서리 한 귀퉁이를 확대해 내용의 색이 모서리 밖에 번지지 않는다.</dd>
+        </dl>
+
+        <h3>눌리는 패널을 스크린 리더가 읽지 못한다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>이름이 없다. 액션이 있어도 이름이 비면 역할이 <code>none</code>이라 접근 tree에서 빠진다. 오류도 경고도 없다 (<code>ui_element.cpp:706</code>).</dd>
+          <dt>해결</dt><dd><code>set_access_name</code>에 화면의 제목을 준다. 툴팁을 달면 툴팁이 이름이 되지만 hover 때 툴팁도 함께 뜬다.</dd>
+          <dt>확인</dt><dd><code>access_info_of(panel).role</code>이 <code>access_role::button</code>이고 <code>name</code>이 비어 있지 않다.</dd>
+        </dl>
+
+        <h3>카드를 눌러도 hover나 눌림 색이 변하지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>패널은 <code>draw</code>에서 hover·눌림 상태를 보지 않는다. 받은 <code>interaction_snapshot</code>을 자식에게만 넘긴다 (<code>panel_element.cpp:42</code>).</dd>
+          <dt>해결</dt><dd><code>set_cursor(ui_cursor::hand)</code>로 눌린다는 것을 알리고 툴팁을 단다. 고른 항목을 보여야 하면 앱 상태로 <code>background</code>를 바꾼다. hover 색을 칠하는 일은 패널에 없다.</dd>
+          <dt>확인</dt><dd>마우스를 올리면 손 커서가 서고, 고른 항목의 <code>background</code>가 앱 상태를 따라 바뀐다.</dd>
+        </dl>
+
+        <h3>위·아래 변만 그었더니 모서리 쪽에서 선이 끊긴다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>일부 변만 그을 때 패널은 변마다 곧은 선을 모서리 반지름만큼 줄여 긋는다. 둥근 모서리가 있으면 그 자리는 비어 있다 (<code>panel_element.cpp:49</code>).</dd>
+          <dt>해결</dt><dd>변을 고르는 판은 <code>corner_radius</code>를 0으로 둔다. 예제의 띠 판이 그렇다.</dd>
+          <dt>확인</dt><dd>위 변의 선이 상자의 왼쪽 끝에서 오른쪽 끝까지 이어진다.</dd>
+        </dl>
+
+        <h3>그림자가 보이지 않거나 잘린다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>그림자는 상자 바깥에 그린다. 헤더는 바깥에 그릴 자리가 있는 상자에서만 뜻이 있다고 적는다. 표면 가장자리에 붙은 패널은 바깥 자리가 없어 그림자가 잘린다. <code>shadow</code>가 0이면 그리지 않는다.</dd>
+          <dt>해결</dt><dd>패널 둘레에 자리를 둔다. 예제처럼 레이어 안에서 본문 위에 놓거나 여백을 둔다. 진하기는 0~1 사이로 준다. 패널은 값을 다듬지 않는다.</dd>
+          <dt>확인</dt><dd>패널의 bounds 바깥으로 그림자가 그려질 여백이 있다. 화면에서의 모양은 직접 확인하지 않았다.</dd>
+        </dl>
+
+        <h3>카드 목록에서 hover와 포커스가 첫 카드로만 간다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>패널의 id가 겹쳤다. 같은 id가 둘이면 그리기 순서의 첫 element가 임자가 되고, hover·포커스·보조 기술이 그쪽으로 간다 (<code>ui_tree.h:94</code>).</dd>
+          <dt>해결</dt><dd>반복해 짓는 카드의 id에 항목의 키를 넣는다. 빈 <code>ui_element_id {}</code>를 되풀이해 쓰지 않는다.</dd>
+          <dt>확인</dt><dd>게시한 tree의 <code>ui_tree::duplicate_ids()</code>가 비어 있다.</dd>
+        </dl>
+
+        <h3><code>set_content</code>를 두 번 불렀더니 앞 내용이 사라진다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>패널은 내용 하나만 arrange한다. <code>set_content</code>는 새 내용을 자식으로 더하고 가리키는 곳을 바꾸므로 (<code>panel_element.cpp:18</code>) 앞의 내용은 arrange되지 않은 채 남는다. 코드로 읽은 결론이고 테스트로 잠긴 것은 아니다.</dd>
+          <dt>해결</dt><dd>내용을 하나로 모아 한 번만 담는다. 여럿이면 스택에 담아 그 스택을 내용으로 준다.</dd>
+          <dt>확인</dt><dd>게시한 tree의 <code>ui_tree::unarranged()</code>가 비어 있다.</dd>
+        </dl>
+
+        <h3 id="faq">자주 묻는 질문</h3>
+        <div class="faq-list">
+          <details class="faq"><summary>패널 안에 자식을 여럿 넣으려면?</summary><div class="faq-a"><p class="faq-short">스택에 담아 그 스택을 내용으로 준다.</p><p>패널은 내용 하나만 받는다. 가로·세로로 쌓을 자식이면 <a class="xref" href="c-stack.html">스택</a>, 겹칠 자식이면 <a class="xref" href="c-layer.html">레이어</a>를 내용으로 둔다.</p></div></details>
+          <details class="faq"><summary>패널의 크기는 누가 정하나?</summary><div class="faq-a"><p class="faq-short">담는 쪽이다. 패널은 원하는 크기를 답하지 않는다.</p><p>앱이 내용 높이에 안쪽 여백을 더해 칸 길이로 준다. 예제는 레이블 높이에 위아래 여백 24를 더했다.</p></div></details>
+          <details class="faq"><summary>테마를 바꾸면 패널을 다시 지어야 하나?</summary><div class="faq-a"><p class="faq-short">패널의 색은 그릴 때마다 지금의 팔레트로 고른다.</p><p><code>background</code>와 <code>border</code>가 팔레트의 역할을 고르는 함수이므로 테마와 고대비가 바뀌어도 앱 코드는 그대로다. 앱 상태가 바뀌면 다음 frame에서 다시 짓는다.</p></div></details>
+          <details class="faq"><summary>바탕 없이 테두리만 그리려면?</summary><div class="faq-a"><p class="faq-short">바탕을 비울 수는 없다. 비우면 <code>surface_background</code>로 칠한다.</p><p>창과 같은 색을 고르거나, 알파를 낮춘 색을 돌려준다. 알파를 0으로 둔 색이 어떻게 보이는지는 확인하지 않았다.</p></div></details>
+          <details class="faq"><summary>패널을 눌리는 카드로 만들려면?</summary><div class="faq-a"><p class="faq-short"><code>set_action(ui_trigger::left_click, make_message_action(…))</code>과 <code>set_access_name</code>을 준다.</p><p>액션이 있으면 Tab 자리가 되고 Space·Enter로도 실행된다. 이름이 있어야 보조 기술이 버튼으로 읽는다 (<a class="xref" href="#usage-card">눌리는 카드 만들기</a>).</p></div></details>
+          <details class="faq"><summary>다이얼로그 본문에 패널을 쓰나?</summary><div class="faq-a"><p class="faq-short">다이얼로그의 표면이 <code>panel_config</code>다.</p><p><code>modal_host_config::surface</code>가 <code>std::optional&lt;panel_config&gt;</code>다. 앱이 따로 패널을 감쌀 필요는 없다 (<a class="xref" href="c-dialog.html">다이얼로그</a>).</p></div></details>
+        </div>
+      </section>
+
+      <section class="sec" id="related" data-tab="관련">
+        <header class="sec-head">
+          <h2>함께 보는 문서</h2>
+          <p class="lede">패널과 함께 쓰는 컴포넌트, 패널이 나오는 조리법, 패널이 기대는 개념 문서다.</p>
+        </header>
+        <h3>관련 컴포넌트</h3>
+        <div class="prose"><ul>
+          <li><a class="xref" href="c-stack.html">스택</a> — 패널 안에서 여백을 주고 자식을 쌓는 내용.</li>
+          <li><a class="xref" href="c-grid.html">그리드</a> — 카드 격자. 칸마다 패널을 담는다.</li>
+          <li><a class="xref" href="c-layer.html">레이어</a> — 본문 위에 떠 있는 판. 그림자가 있는 패널을 놓는다.</li>
+          <li><a class="xref" href="c-expander.html">익스팬더</a> — 제목 줄이 있고 접히는 섹션. 자기 테두리를 그린다.</li>
+          <li><a class="xref" href="c-sidebar.html">사이드바</a> — 바탕과 경계선을 스스로 그리는 접이식 옆 판.</li>
+          <li><a class="xref" href="c-dialog.html">다이얼로그</a> — 표면이 <code>panel_config</code>다.</li>
+          <li><a class="xref" href="c-palette-scope.html">팔레트 범위</a> — 가지 안의 팔레트만 바꾼다.</li>
+        </ul></div>
+        <h3>조리법</h3>
+        <div class="prose"><ul>
+          <li><a class="xref" href="containers.html#build-panel">카드 바탕 (panel)</a></li>
+          <li><a class="xref" href="containers.html#build-cards">카드 격자: 열 수는 앱이 고른다</a></li>
+          <li><a class="xref" href="containers.html#build-layer">겹치기: 본문 위의 판, 화면 전체 오버레이</a></li>
+          <li><a class="xref" href="accessibility.html#build-name">아이콘 버튼과 컨테이너에 이름 붙이기</a></li>
+        </ul></div>
+        <h3>개념</h3>
+        <div class="prose"><ul>
+          <li><a class="xref" href="layout.html#s3">arrange 계약</a> — slot과 bounds, 길이는 담는 쪽이 정한다.</li>
+          <li><a class="xref" href="ui-tree.html">불변 UI tree</a> — frame마다 다시 짓는 tree, id, 그리기 순서와 Tab 순서.</li>
+          <li><a class="xref" href="theming.html">테마와 스타일</a> — 팔레트 역할과 선택자.</li>
+          <li><a class="xref" href="containers.html#concepts">컨테이너 개념</a> — 상태는 앱이, 메시지는 변화량으로.</li>
+        </ul></div>
+      </section>
+
+      <!-- auto:headers — tools/gen_pages.py가 manifest.json에서 채운다. 손으로 고치지 않는다. -->
+      <section class="sec" id="headers" data-toc="관련 헤더">
+        <header class="sec-head">
+          <h2>이 문서가 다루는 헤더</h2>
+          <p class="lede">이 문서의 내용이 기대는 공개 헤더다. 기호를 누르면 API 찾아보기에서 주석과 선언 원문을 본다.</p>
+        </header>
+        <div class="hdr-list">
+          <div class="hdr">
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/panel_element.h" target="_blank" rel="noopener">include/luil/ui/panel_element.h</a><span class="n">최상위 기호 3</span></div>
+            <div class="hdr-syms"><a href="api.html#panel-border-sides" title="구조체"><span class="kb t">S</span>panel_border_sides</a><a href="api.html#panel-config" title="구조체"><span class="kb t">S</span>panel_config</a><a href="api.html#panel-element" title="클래스"><span class="kb t">C</span>panel_element</a></div>
+          </div>
+        </div>
+      </section>
+      <!-- /auto:headers -->
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

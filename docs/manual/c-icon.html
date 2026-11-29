@@ -1,0 +1,443 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>아이콘 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — glyph_element로 내장 Codicons나 앱의 아이콘 폰트에서 글리프 하나를 칸 가운데에 그리는 법, 색·크기·설명, 보조 기술이 읽는 것과 플랫폼별 폰트 출처를 찾아보는 참조.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="c-icon">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head c-head">
+      <div class="crumbs" data-auto></div>
+      <figure class="c-preview"><img data-preview="icon" alt="집, 폴더, 돋보기, 편지, 종, 톱니바퀴 아이콘 여섯이 한 줄로 늘어선 모습. 윤곽선 글리프가 글자색으로 칸 가운데에 그려져 있다" width="320" height="180"></figure>
+      <div class="c-title">
+        <h1>아이콘</h1>
+        <p class="summary">폰트의 글리프 하나를 칸 가운데에 그리는 컴포넌트다(<code>glyph_element</code>). 기본은 내장 Codicons이고, 설명을 주면 보조 기술이 이미지로 읽는다. 누를 수 없는 표시 전용이다.</p>
+        <p class="c-types"><code>glyph_element</code> <code>glyph_config</code></p>
+      </div>
+    </header>
+
+    <div class="doc-body" data-tabs>
+
+      <section class="sec" id="overview" data-tab="개요">
+        <header class="sec-head">
+          <h2>아이콘은 코드포인트 하나를 칸 가운데에 그린다</h2>
+          <p class="lede">앱은 어느 글리프를 어느 크기로 그릴지만 준다. 색과 자리는 그리는 순간 정해지고, 아이콘은 아무것도 기억하지 않는다.</p>
+        </header>
+        <div class="prose">
+          <p>목록 행 앞의 종류 표지, 행 끝의 꺾쇠, 상태 옆의 작은 그림처럼 누르지 않는 아이콘에 <code>glyph_element</code>를 쓴다. 이벤트도 상태도 없다. 앱이 frame마다 <code>glyph_config</code>를 새로 지어 주면 그 값으로 그릴 뿐이다.</p>
+          <p><code>glyph</code>는 글리프 색인이 아니라 Unicode 코드포인트다. <code>typeface</code>를 비우면 내장 Codicons로 그리고, 코드포인트의 이름은 생성 헤더의 <code>luil::codicons::icon_*</code>다. 앱이 가진 아이콘 폰트는 <code>load_typeface_file</code>로 한 번 읽어 <code>typeface</code>에 준다.</p>
+        </div>
+
+        <h3>이 컴포넌트가 맞나</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>하고 싶은 것</th><th>쓰는 것</th><th>문서</th></tr></thead>
+            <tbody>
+              <tr><td>행 앞의 종류 표지나 행 끝의 꺾쇠 같은, 눌리지 않는 아이콘</td><td><code>glyph_element</code></td><td><a class="xref" href="#usage">이 문서</a></td></tr>
+              <tr><td>앱이 실어 온 아이콘 폰트(TTF)의 글리프</td><td><code>glyph_config::typeface</code> + <code>load_typeface_file</code></td><td><a class="xref" href="#usage-font">이 문서</a></td></tr>
+              <tr><td>누르면 명령이 실행되는 아이콘 (툴바 버튼)</td><td><code>button_element</code></td><td><a class="xref" href="c-button.html#usage-icon">아이콘 버튼</a></td></tr>
+              <tr><td>아이콘과 텍스트가 한 버튼 안에 있다</td><td><code>text_button_config::glyph</code></td><td><a class="xref" href="c-button.html#usage">버튼</a></td></tr>
+              <tr><td>사진·로고·SVG처럼 윤곽선 폰트가 아닌 그림</td><td><code>image_element</code></td><td><a class="xref" href="c-image.html">이미지</a></td></tr>
+              <tr><td>값을 모르는 진행을 도는 글리프로 보인다</td><td><code>spinner_element</code></td><td><a class="xref" href="c-spinner.html">스피너</a></td></tr>
+              <tr><td>개수·상태 이름을 알약 모양으로 보인다</td><td><code>badge_element</code></td><td><a class="xref" href="c-badge.html">배지</a></td></tr>
+              <tr><td>아이콘 옆에 놓는 텍스트</td><td><code>label_element</code></td><td><a class="xref" href="c-label.html">레이블</a></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>상태는 누가 드는가</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>값</th><th>임자</th><th>싣는 자리</th></tr></thead>
+            <tbody>
+              <tr><td>어느 글리프, 크기, 색, 설명</td><td>앱</td><td><code>glyph_config</code> — frame마다 새로 짓는다</td></tr>
+              <tr><td>칸의 폭과 높이</td><td>담는 쪽</td><td>고정 길이로 담거나 <code>add_fit</code>으로 맞춘다 (<a class="xref" href="#config">설정</a>)</td></tr>
+              <tr><td>화면 배율</td><td>그리기 문맥</td><td><code>draw_context::scale</code></td></tr>
+              <tr><td>내장 Codicons 폰트</td><td>host</td><td><code>draw_context::codicon_typeface</code></td></tr>
+              <tr><td>호버·눌림·포커스</td><td>—</td><td>아이콘은 <code>interaction_snapshot</code>을 읽지 않는다. 모양이 바뀌지 않는다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout key"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">고른 폰트에 없는 코드포인트는 빈칸이다</span>시스템 폰트로 바꿔 그리지 않고 아무것도 그리지 않는다. 내장 Codicons의 코드포인트와 앱 폰트의 코드포인트를 섞어 쓰면 틀린 쪽이 오류 없이 사라진다 (<code>glyph_element.h:23</code>).</div></div>
+      </section>
+
+      <section class="sec" id="usage" data-tab="사용 예">
+        <header class="sec-head">
+          <h2>행 끝에 꺾쇠 아이콘 하나를 놓는다</h2>
+          <p class="lede">글리프를 하나 만들고 칸 폭을 정해 행에 담는다. <code>examples/mobile_demo</code>의 코드다.</p>
+        </header>
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/page_list.cpp:22-22,118-121" data-path="examples/mobile_demo/page_list.cpp" data-start="22"><script type="text/plain">
+        constexpr float entry_chevron_width { 20.0f };
+⋯@118
+        if (chevron)
+            row->add(std::make_unique<luil::glyph_element>(
+                         luil::ui_element_id { kind_text, u8"entry-chevron-" + key }, luil::glyph_config { .glyph = luil::codicons::icon_chevron_right, .font_size = 18.0f }),
+                entry_chevron_width);
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>glyph</code>는 생성 헤더 <code>luil/generated/codicons.h</code>의 <code>luil::codicons::icon_chevron_right</code>다. 이 헤더는 빌드가 만든다 (<a class="xref" href="start.html#generated">시작하기 — 생성 헤더</a>).</li>
+            <li><code>font_size</code>는 논리 픽셀이다. 그릴 때 화면 배율만 곱한다.</li>
+            <li>칸은 담는 쪽이 정한다. 여기서는 20 논리 픽셀의 고정 길이 칸이고, 글리프는 그 칸 한가운데에 그려진다.</li>
+            <li>색을 주지 않아 <code>primary_foreground</code>로 그리고, 설명을 주지 않아 장식이다. 보조 기술에는 보이지 않는다.</li>
+            <li>id의 <code>owner</code>는 행마다 달라야 한다. 같은 id가 둘이면 그리기 순서의 첫 element가 임자가 되고 <code>ui_tree::duplicate_ids</code>에 드러난다.</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-description">뜻이 있는 아이콘에 설명 달기</h3>
+        <div class="code" data-lang="cpp" data-src="tests/glyph_element_tests.cpp:201-205" data-path="tests/glyph_element_tests.cpp" data-start="201"><script type="text/plain">
+    const luil::glyph_element decorative { {}, { .glyph = luil::codicons::icon_add } };
+    REQUIRE(decorative.accessibility().role == luil::access_role::none);
+    const luil::glyph_element described { {}, { .glyph = luil::codicons::icon_add, .description = u8"추가" } };
+    REQUIRE(described.accessibility().role == luil::access_role::image);
+    REQUIRE(described.accessibility().name == u8"추가");
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>description</code>이 있으면 접근 역할이 <code>image</code>이고 이름이 그 문자열이다. 비면 장식이라 역할이 없고 접근 tree에서 접힌다.</li>
+            <li>상태 표지처럼 아이콘이 뜻을 혼자 나르면 설명을 준다. 옆 텍스트가 같은 말을 하는 장식이라면 비워 두어 스크린 리더가 같은 말을 두 번 읽지 않게 한다.</li>
+            <li>설명은 앱의 언어로 준다. 라이브러리가 대신 채우지 않는다.</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-font">앱의 아이콘 폰트로 그리기</h3>
+        <div class="code" data-lang="cpp" data-label="아이콘 폰트 한 번 읽어 나눠 쓰기 (직접 작성)" data-compile="pre-icon-font"><script type="text/plain">
+// 아이콘 폰트는 한 번 읽어 앱 상태에 둔다. 돌려받은 값이 바이트를 소유하고, 복사는 같은 face를 공유한다.
+struct icon_fonts
+{
+    sk_sp<SkTypeface> brand {};
+};
+
+[[nodiscard]] icon_fonts load_icon_fonts(const std::filesystem::path& file)
+{
+    // 읽지 못하면(없는 파일, 깨진 데이터, 잘못된 face index) nullptr다.
+    return icon_fonts { .brand = luil::load_typeface_file(file) };
+}
+
+// 글리프는 폰트 안의 색인이 아니라 Unicode 코드포인트다.
+[[nodiscard]] std::unique_ptr<luil::glyph_element> brand_icon(const icon_fonts& fonts, luil::ui_element_id id, std::u8string description)
+{
+    return std::make_unique<luil::glyph_element>(std::move(id), luil::glyph_config {
+        .glyph = U'\uE001',
+        .font_size = 20.0f,
+        // 비어 있으면 내장 Codicons다. 이 폰트에 없는 글자는 그리지 않는다 (대체 폰트가 없다).
+        .typeface = fonts.brand,
+        // 비면 장식이고, 있으면 image 역할로 읽힌다.
+        .description = std::move(description),
+    });
+}
+</script></div>
+        <script type="text/plain" id="pre-icon-font" data-prelude>
+#include "luil/text/fonts.h"
+#include "luil/ui/glyph_element.h"
+#include <filesystem>
+#include <memory>
+#include <string>
+#include <utility>
+namespace sample {
+/*SAMPLE*/
+}
+</script>
+        <div class="prose">
+          <ul>
+            <li><code>load_typeface_file</code>은 파일을 읽어 <code>sk_sp&lt;SkTypeface&gt;</code>를 돌려준다. 돌려받은 값이 데이터를 소유하므로 원본 파일과 바이트를 둘 필요가 없다 (<code>fonts.h:13-17</code>). 바이트로는 <code>load_typeface_bytes</code>다.</li>
+            <li>실패는 모두 <code>nullptr</code>다. 빈 경로, 일반 파일이 아님, 크기 0, 음수나 없는 face index가 그렇다. 테스트가 그 성질을 잠근다 (<code>tests/glyph_element_tests.cpp:62-97</code>).</li>
+            <li>element마다 다시 읽지 않는다. <code>typeface</code>는 소유권을 공유하니 한 번 읽은 값을 여러 <code>glyph_config</code>에 나눠 준다.</li>
+            <li><code>nullptr</code>인 채로 <code>typeface</code>에 주면 비운 것과 같아 내장 Codicons로 그려진다. 엉뚱한 모양이나 빈칸이 나온다. 읽은 뒤 확인한다.</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-names">코드포인트 이름 찾기</h3>
+        <div class="prose">
+          <p>Codicons의 이름은 <code>assets/codicons/mapping.json</code>에 있다. 코드포인트 639개에 이름 746개가 걸려 있어 한 글리프에 이름이 여럿일 수 있다. 빌드가 이 파일에서 <code>luil::codicons</code> 이름 공간의 상수를 만든다 (<code>cmake/generate_codicons.cmake:21-36</code>). 변환 규칙은 이렇다.</p>
+        </div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>단계</th><th>규칙</th><th>예</th></tr></thead>
+            <tbody>
+              <tr><td>1</td><td>이름을 소문자로 바꾼다</td><td><code>settings-gear</code></td></tr>
+              <tr><td>2</td><td><code>a-z</code>·<code>0-9</code>·<code>_</code>가 아닌 글자를 <code>_</code>로 바꾼다</td><td><code class="free">settings_gear</code></td></tr>
+              <tr><td>3</td><td>숫자로 시작하면 <code>number_</code>를 앞에 붙인다</td><td>—</td></tr>
+              <tr><td>4</td><td><code>icon_</code>을 앞에 붙인다</td><td><code>luil::codicons::icon_settings_gear</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <p>상수는 <code>char32_t</code>이고 <code>glyph_config::glyph</code>에 그대로 들어간다. 앱 폰트의 코드포인트는 <code>U'\uE001'</code>처럼 <code>char32_t</code> 리터럴로 적는다. <code>u8"…"</code> 문자열은 맞지 않는다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="config" data-tab="설정">
+        <header class="sec-head">
+          <h2>설정 구조체와 그리는 규칙</h2>
+          <p class="lede">선언 원문이다. 주석이 곧 설명이고, 표는 기본값과 주의를 보탠다. 모든 필드는 <a class="xref" href="api.html#glyph-config">API 찾아보기</a>에 있다.</p>
+        </header>
+
+        <h3 id="config-glyph"><code>glyph_config</code></h3>
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/glyph_element.h:9-37" data-path="include/luil/ui/glyph_element.h" data-start="9"><script type="text/plain">
+    struct glyph_config
+    {
+        // 글리프 색인이 아닌 Unicode 코드포인트다. 0이면 그리지 않는다.
+        char32_t glyph { 0 };
+        float font_size { 16.0f };
+        // 비어 있으면 draw_context의 내장 Codicons를 쓴다. 소유권을 공유한다.
+        sk_sp<SkTypeface> typeface {};
+        // 비어 있으면 테마의 primary_foreground다.
+        std::optional<ui_color> color {};
+        // 비어 있으면 장식이다. 설명이 있으면 접근성 이미지로 노출한다.
+        std::u8string description {};
+    };
+
+    // bounds 중앙에 폰트 글리프 하나를 그린다. 크기는 논리 픽셀이고 bounds로 잘린다.
+    // 지정한 폰트에 없는 글리프는 그리지 않는다 (시스템 폰트로 대체하지 않는다).
+    class glyph_element final : public ui_element
+    {
+    public:
+        glyph_element(ui_element_id id, glyph_config config);
+
+        void arrange(const arrange_context& context) override;
+        void draw(draw_context& context, const interaction_snapshot& interaction) const override;
+        [[nodiscard]] access_info accessibility() const override;
+        // 글리프 크기의 정사각형이다.
+        [[nodiscard]] std::optional<size_f> preferred_size(const measure_context& context, float available_width) const override;
+
+    private:
+        glyph_config config_ {};
+    };
+</script></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>필드</th><th>기본값</th><th>뜻</th><th>주의</th></tr></thead>
+            <tbody>
+              <tr><td><code>glyph</code></td><td>0</td><td>그릴 Unicode 코드포인트</td><td>0·서로게이트(<code>U+D800</code>~<code>U+DFFF</code>)·<code>U+10FFFF</code> 너머는 그리지 않는다</td></tr>
+              <tr><td><code>font_size</code></td><td>16</td><td>글리프 크기 (논리 픽셀)</td><td>화면 배율만 곱한다. 시스템 글자 크기는 따르지 않는다. 0 이하·유한하지 않은 값이면 그리지 않는다</td></tr>
+              <tr><td><code>typeface</code></td><td>빔</td><td>그릴 폰트</td><td>비면 <code>draw_context</code>의 내장 Codicons다. 그것도 없으면 그리지 않는다. 소유권을 공유한다</td></tr>
+              <tr><td><code>color</code></td><td>빔</td><td>글리프 색</td><td>비면 <code>primary_foreground</code>. 값을 주면 구체 색이라 테마를 따라가지 않는다</td></tr>
+              <tr><td><code>description</code></td><td>빔</td><td>보조 기술이 읽는 설명</td><td>비면 장식이다. 있으면 접근 역할 <code>image</code>다</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 id="config-draw">그려지지 않는 경우와 크기 규칙</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>상황</th><th>결과</th><th>근거</th></tr></thead>
+            <tbody>
+              <tr><td><code>glyph</code>가 0, 서로게이트, <code>U+10FFFF</code> 너머</td><td>아무것도 그리지 않는다</td><td><code>glyph_element.cpp:32</code></td></tr>
+              <tr><td><code>font_size × 배율</code>이 0 이하이거나 유한하지 않다</td><td>아무것도 그리지 않는다</td><td><code>glyph_element.cpp:33</code></td></tr>
+              <tr><td>칸의 폭이나 높이가 0 이하</td><td>아무것도 그리지 않는다</td><td><code>glyph_element.cpp:33</code></td></tr>
+              <tr><td><code>typeface</code>도 내장 Codicons도 없다</td><td>아무것도 그리지 않는다</td><td><code>glyph_element.cpp:35-37</code></td></tr>
+              <tr><td>그 폰트에 코드포인트가 없다, 또는 글리프에 윤곽이 없다</td><td>아무것도 그리지 않는다. 대체 폰트가 없다</td><td><code>draw_primitives.cpp:593-599</code></td></tr>
+              <tr><td>칸이 글리프보다 작다</td><td>칸 경계에서 잘린다</td><td><code>glyph_element.cpp:41</code></td></tr>
+              <tr><td>칸이 정사각형이 아니다</td><td>글리프의 윤곽(ink) 중심을 칸의 중심에 놓는다. 폰트의 advance 칸이 아니다</td><td><code>draw_primitives.cpp:597-608</code></td></tr>
+              <tr><td>맞춤 크기를 물었다 (<code>preferred_size</code>)</td><td><code>font_size × font_size</code> 정사각형 (논리 픽셀). 배율은 곱하지 않는다</td><td><code>glyph_element.cpp:52-57</code>, <code>tests/content_layout_tests.cpp:106-107</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 id="config-common">공통 설정 (<code>ui_element</code>)</h3>
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/ui_element.h:1255-1256,1266-1281" data-path="include/luil/ui/ui_element.h" data-start="1255"><script type="text/plain">
+        void set_enabled(bool value) noexcept;
+        void set_visible(bool value) noexcept;
+⋯@1266
+        void set_tooltip(std::u8string text);
+        // 커스텀 내용이 문자열 대신 표시된다. 빈 content로 지우면 문자열 표시로 돌아간다.
+        // 게시 후에는 내용 tree도 불변이다. 화면 밖으로 넘치는 내용은 표면 안에서 잘린다.
+        void set_tooltip_content(tooltip_config config);
+        void set_search_label(std::u8string text);
+        // 화면에 뜨지 않는, 보조 기술만 읽는 이름이다 (`access_name`).
+        //
+        // 글을 세우지 않는 컨테이너(목록·탭 막대·스크롤 막대)에 이름을 주는 자리다.
+        // 그리기에도 글자 탐색에도 쓰이지 않으므로 화면은 그대로다.
+        void set_access_name(std::u8string text);
+        // 글이 바뀌면 보조 기술이 저절로 읽는 자리로 둔다 (`access_info::live`, UIA LiveSetting·LiveRegionChanged).
+        //  - 상태 글을 바꾸는 단추는 `polite`, 입력 거절 사유는 `assertive`다. 경고 역할(`access_role::alert`)은 정하지
+        //    않아도 `assertive`다.
+        //  - 이 요소 안쪽 요소의 글이 바뀌어도 이 요소가 알린다 — 여러 줄을 한 판에 담은 상태 막대가 그렇다.
+        //  - 접근 tree에 서는 요소(역할이 있는 것)만 뜻이 있다.
+        void set_live_region(access_live live) noexcept;
+</script></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>함수</th><th>아이콘에서의 뜻</th></tr></thead>
+            <tbody>
+              <tr><td><code>set_visible(false)</code></td><td>그리지 않고 접근 tree에서도 뺀다</td></tr>
+              <tr><td><code>set_enabled(false)</code></td><td>그리기가 <code>enabled</code>를 보지 않아 모양이 바뀌지 않는다</td></tr>
+              <tr><td><code>set_tooltip</code></td><td>아이콘이 호버 대상이 되어 툴팁이 뜬다. 접근 이름이 되지는 않는다 (<a class="xref" href="#keyboard">키보드·접근성</a>)</td></tr>
+              <tr><td><code>set_access_name</code></td><td>글리프는 <code>accessibility()</code>를 재정의해 <code>description</code>만 보므로 듣지 않는다</td></tr>
+              <tr><td><code>set_action</code> · <code>set_cursor</code></td><td>아이콘을 hit 대상으로 만들지만 접근 역할은 <code>button</code>이 되지 않는다. 눌러야 하면 <a class="xref" href="c-button.html#usage-icon">아이콘 버튼</a>을 쓴다</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="sec" id="keyboard" data-tab="키보드·접근성">
+        <header class="sec-head">
+          <h2>키는 받지 않고, 설명이 있어야 읽힌다</h2>
+          <p class="lede">아이콘은 Tab 자리도 키 처리도 없다. 보조 기술은 <code>description</code>이 있을 때만 이미지로 읽는다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th><code>description</code></th><th>접근 역할</th><th>이름</th><th>Tab 자리</th></tr></thead>
+            <tbody>
+              <tr><td>있다</td><td><code>image</code></td><td><code>description</code></td><td>아니다</td></tr>
+              <tr><td>비었다</td><td>없다 (<code>access_role::none</code>)</td><td>—</td><td>아니다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <ul>
+            <li><strong>키.</strong> 받는 키가 없다. 액션을 걸지 않으면 <code>tab_stop()</code>이 거짓이라 포커스가 서지 않는다 (<code>ui_element.cpp:420</code>).</li>
+            <li><strong>역할이 없는 아이콘은 접근 tree에서 접힌다.</strong> 접근 tree를 모을 때 역할이 <code>none</code>인 element는 건너뛰고 그 자식을 올린다 (<code>accessibility.cpp:25</code>). 툴팁이 있어도 같다. 툴팁은 접근 정보의 도움말(UIA HelpText)이 되지만 (<code>accessibility.cpp:124</code>), 역할이 없는 요소는 접근 tree에 서지 않아 읽히지 않는다.</li>
+            <li><strong>설명은 이름이다.</strong> <code>glyph_element</code>의 접근 정보는 <code>{ image, description }</code> 하나뿐이다 (<code>glyph_element.cpp:45-50</code>).</li>
+            <li><strong>색만으로 뜻을 말하지 않는다.</strong> 아이콘의 모양이 뜻을 나르더라도 보조 기술은 모양을 모른다. 뜻이 있는 아이콘은 설명을 주거나 옆 텍스트로 말한다.</li>
+            <li>바뀌는 상태를 알리려면 <code>set_live_region</code>을 쓸 수 있지만 역할이 있는 요소(설명이 있는 아이콘)만 뜻이 있다. 이 조합은 보조 기술에서 직접 들어 보지 않았다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="platforms" data-tab="플랫폼">
+        <header class="sec-head">
+          <h2>그리기는 같고, Codicons가 오는 길만 다르다</h2>
+          <p class="lede">글리프를 칸 가운데에 그리는 코드는 모든 플랫폼이 같다. 다른 것은 내장 폰트를 어디서 읽는가와 접근성 다리다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>항목</th><th>Windows</th><th>macOS · iOS</th><th>Android</th></tr></thead>
+            <tbody>
+              <tr><td>내장 Codicons의 출처</td><td>실행 파일 resource <code>IDR_CODICONS_FONT</code>(101). 앱마다 <code>.rc</code> 조각이 필요하다</td><td>라이브러리에 박은 바이트</td><td>라이브러리에 박은 바이트</td></tr>
+              <tr><td>resource가 없으면</td><td>앱이 시작하지 못한다. 시작 오류를 보이고 1로 끝난다 (<code>win32_window.cpp:4118</code>)</td><td>해당 없음</td><td>해당 없음</td></tr>
+              <tr><td><code>load_codicon_typeface()</code></td><td>부를 때마다 새 typeface다 (<code>embedded_assets.cpp:35</code>)</td><td>프로세스에 하나다 (<code>macos_assets.cpp:16</code>)</td><td>프로세스에 하나다 (<code>android_assets.cpp:17</code>)</td></tr>
+              <tr><td>접근 역할 <code>image</code></td><td>UIA Image</td><td>macOS <code>AXImage</code> · iOS <code>UIAccessibilityTraitImage</code></td><td>소비하는 코드가 없다</td></tr>
+              <tr><td>호버</td><td colspan="3">아이콘은 호버 모양이 없다. 툴팁을 달았다면 마우스·펜에서만 뜬다. 터치에는 호버가 없다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <ul>
+            <li>Windows 앱의 resource 설정은 <a class="xref" href="start.html#assets">시작하기 — 자산과 폰트</a>에 있다. 아이콘을 직접 부르는 앱은 <code>load_codicon_typeface()</code>의 결과를 한 번 받아 둔다. 호출마다 typeface가 새로 서기 때문이다.</li>
+            <li>앱 아이콘 폰트(<code>load_typeface_file</code>·<code>load_typeface_bytes</code>)는 어느 플랫폼에서나 같은 함수다. OS에 설치하지 않는다.</li>
+            <li>Android에는 접근성 다리가 없다. 코드에서 <code>access_role</code>을 소비하는 곳을 찾지 못했다. <code>description</code>은 Windows·macOS·iOS에서 읽힌다.</li>
+            <li>macOS와 iOS의 접근 역할은 코드(<code>accessibility_mapping.cpp:123</code>, <code>accessibility_ios.mm:279</code>)로 읽은 것이고, 각 플랫폼의 스크린 리더로 직접 들어 보지 않았다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="troubleshooting" data-tab="문제 해결">
+        <header class="sec-head">
+          <h2>조용히 틀리는 자리</h2>
+          <p class="lede">오류 없이 아이콘이 안 보이거나, 잘리거나, 스크린 리더가 못 읽는 경우다. 원인 → 해결 → 확인 순서로 적었다.</p>
+        </header>
+
+        <h3>아이콘이 보이지 않는다</h3>
+        <div class="prose"><ul>
+          <li><strong>원인 1.</strong> <code>glyph</code>가 0이다. 기본값이 0이라 코드포인트를 빠뜨려도 오류가 없다.</li>
+          <li><strong>원인 2.</strong> 그 폰트에 코드포인트가 없다. 앱 폰트에 Codicons의 코드포인트를 주었거나 반대로 준 경우다. 대체 폰트가 없어 빈칸이 된다.</li>
+          <li><strong>원인 3.</strong> 칸의 폭이나 높이가 0이다. 담는 쪽이 길이를 주지 않았거나, 남는 자리를 받는 칸에 담았는데 남는 자리가 없다.</li>
+          <li><strong>원인 4.</strong> <code>load_typeface_file</code>이 <code>nullptr</code>를 돌려줬다. 그대로 <code>typeface</code>에 주면 Codicons로 그려진다.</li>
+          <li><strong>해결.</strong> 코드포인트를 확인하고, 칸은 고정 길이나 <code>add_fit</code>(<code>font_size</code> 정사각형)으로 담는다. 읽은 폰트는 <code>nullptr</code>인지 본다.</li>
+          <li><strong>확인.</strong> <code>typeface-&gt;unicharToGlyph(코드포인트)</code>가 0이 아니다 (<code>tests/package_consumer/main.cpp:46</code>이 같은 확인을 한다). 레이아웃을 마친 뒤 <code>bounds()</code>의 폭과 높이가 0보다 크다.</li>
+        </ul></div>
+
+        <h3>아이콘이 반쪽으로 잘린다</h3>
+        <div class="prose"><ul>
+          <li><strong>원인.</strong> 칸이 <code>font_size</code>보다 작다. 글리프는 칸 경계에서 잘리고 칸 밖으로 번지지 않는다.</li>
+          <li><strong>해결.</strong> 칸을 <code>font_size</code> 이상으로 주거나, 칸에 맞게 <code>font_size</code>를 줄인다.</li>
+          <li><strong>확인.</strong> <code>preferred_size</code>가 돌려주는 정사각형 이상으로 칸이 잡혔다.</li>
+        </ul></div>
+
+        <h3>스크린 리더가 아이콘을 읽지 않는다</h3>
+        <div class="prose"><ul>
+          <li><strong>원인.</strong> <code>description</code>이 비었다. 툴팁이나 <code>set_access_name</code>만으로는 역할이 서지 않는다. 글리프의 접근 정보는 <code>description</code>만 본다.</li>
+          <li><strong>해결.</strong> 뜻이 있는 아이콘에 <code>description</code>을 준다.</li>
+          <li><strong>확인.</strong> <code>accessibility().role</code>이 <code>access_role::image</code>이고 <code>name</code>이 그 설명이다 (<code>tests/glyph_element_tests.cpp:204-205</code>).</li>
+        </ul></div>
+
+        <h3>테마를 바꿔도 아이콘 색이 그대로다</h3>
+        <div class="prose"><ul>
+          <li><strong>원인.</strong> <code>color</code>에 구체 색을 주었다. 이 값은 팔레트 역할이 아니라 색 그 자체라 라이트·다크·고대비를 따라가지 않는다.</li>
+          <li><strong>해결.</strong> <code>color</code>를 비운다. 비우면 그리는 순간 팔레트의 <code>primary_foreground</code>를 쓴다.</li>
+          <li><strong>확인.</strong> 라이트와 다크로 바꿨을 때 아이콘이 텍스트 색과 함께 바뀐다.</li>
+        </ul></div>
+
+        <h3>시스템 글자 크기를 키워도 아이콘이 그대로다</h3>
+        <div class="prose"><ul>
+          <li><strong>원인.</strong> 의도된 동작이다. <code>font_size</code>에는 화면 배율만 곱하고 시스템 글자 크기는 곱하지 않는다. <code>font_scale.h</code>의 주석도 아이콘과 여백에는 쓰지 않는다고 적는다 (<code>font_scale.h:7</code>).</li>
+          <li><strong>해결.</strong> 텍스트와 함께 키우고 싶으면 앱이 <code>scaled_font_size</code>로 구한 값을 <code>font_size</code>에 주고 칸도 함께 키운다. 코드에서 읽은 방법이고 직접 돌려 보지 않았다.</li>
+          <li><strong>확인.</strong> 시스템 글자 크기를 바꾼 뒤 frame을 다시 지었을 때 아이콘 크기가 달라진다.</li>
+        </ul></div>
+
+        <h3 id="faq">자주 묻는 질문</h3>
+        <div class="faq-list">
+          <details class="faq"><summary>아이콘은 어떻게 그리나? 어떤 글리프가 있나?</summary><div class="faq-a"><p class="faq-short"><code>glyph_element</code>에 Codicons 코드포인트(예: <code>luil::codicons::icon_chevron_right</code>)를 준다.</p><p>목록은 생성 헤더 <code>luil/generated/codicons.h</code>와 원본 <code>assets/codicons/mapping.json</code>이다. 색을 비우면 <code>primary_foreground</code>다. 뜻이 있는 아이콘은 <code>description</code>을 준다.</p></div></details>
+          <details class="faq"><summary>내 아이콘 폰트(TTF)를 쓰려면?</summary><div class="faq-a"><p class="faq-short"><code>load_typeface_file</code>로 한 번 읽어 <code>glyph_config::typeface</code>에 준다.</p><p>실패하면 <code>nullptr</code>이니 확인한다. 돌려받은 값이 데이터를 소유하므로 element마다 다시 읽지 않고 나눠 쓴다. 그 폰트에 없는 코드포인트는 그리지 않는다 (<a class="xref" href="#usage-font">앱의 아이콘 폰트로 그리기</a>).</p></div></details>
+          <details class="faq"><summary>한 폰트에 있는 글자로 아이콘을 그려도 되나? 예를 들어 이모지나 한글.</summary><div class="faq-a"><p class="faq-short">그 폰트에 그 글자가 있을 때만 그려진다.</p><p>Codicons에는 한글이 없다. 테스트가 <code>U'한'</code>을 그려 아무것도 그려지지 않음을 잠근다 (<code>tests/glyph_element_tests.cpp:197-198</code>). 이모지나 한글처럼 Codicons에 없는 글자는 그 글자가 든 폰트를 <code>typeface</code>에 주어야 그려진다.</p></div></details>
+          <details class="faq"><summary>아이콘 크기는 어떻게 정하나?</summary><div class="faq-a"><p class="faq-short">글리프 크기는 <code>font_size</code>(기본 16), 칸은 담는 쪽이 정한다.</p><p>칸이 더 커도 글리프는 크기를 키우지 않고 가운데에 놓인다. <code>add_fit</code>으로 담으면 <code>font_size</code> 정사각형 칸이 된다.</p></div></details>
+          <details class="faq"><summary>아이콘을 눌러서 뭔가 하려면?</summary><div class="faq-a"><p class="faq-short"><code>glyph_element</code>가 아니라 아이콘 버튼을 쓴다.</p><p>글리프에 액션을 걸 수는 있어도 접근 역할이 <code>button</code>이 되지 않고 호버·눌림 모양도 없다. <code>button_element</code>는 글리프를 가운데에 그리고 호버·눌림·켜짐 바탕과 접근 이름을 갖춘다 (<a class="xref" href="c-button.html#usage-icon">아이콘 버튼</a>).</p></div></details>
+          <details class="faq"><summary>아이콘을 돌리거나 애니메이션하려면?</summary><div class="faq-a"><p class="faq-short"><code>glyph_element</code>는 돌지 않는다.</p><p>값을 모르는 진행을 도는 글리프로 보이려면 스피너를 쓴다 (<a class="xref" href="c-spinner.html">스피너</a>).</p></div></details>
+        </div>
+      </section>
+
+      <section class="sec" id="related" data-tab="관련">
+        <header class="sec-head">
+          <h2>함께 보는 문서</h2>
+          <p class="lede">아이콘과 함께 쓰는 컴포넌트, 이 아이콘이 나오는 조리법, 기대는 개념 문서다.</p>
+        </header>
+        <h3>관련 컴포넌트</h3>
+        <div class="prose"><ul>
+          <li><a class="xref" href="c-button.html#usage-icon">아이콘 버튼</a> — <code>button_element</code>. 아이콘을 눌러 명령을 실행한다.</li>
+          <li><a class="xref" href="c-badge.html">배지</a> — <code>badge_element</code>. 경고·오류 tone은 글리프를 함께 그린다.</li>
+          <li><a class="xref" href="c-label.html">레이블</a> — <code>label_element</code>. 아이콘 옆 텍스트다.</li>
+          <li><a class="xref" href="c-font.html">폰트</a> — <code>load_typeface_file</code>·<code>load_typeface_bytes</code>. 앱 폰트를 읽는다.</li>
+          <li><a class="xref" href="c-image.html">이미지</a> — 윤곽선 폰트가 아닌 그림이다.</li>
+          <li><a class="xref" href="c-spinner.html">스피너</a> — 값을 모르는 진행을 도는 글리프로 보인다.</li>
+        </ul></div>
+        <h3>조리법</h3>
+        <div class="prose"><ul>
+          <li><a class="xref" href="text-display.html#build-icons">만들기: 글리프·배지·브레드크럼</a> — 이 컴포넌트가 나오는 가족 문서의 절이다.</li>
+          <li><a class="xref" href="start.html#assets">시작하기 — 자산과 폰트</a> · <a class="xref" href="start.html#generated">생성 헤더</a> — Windows의 Codicons resource와 <code>codicons.h</code>.</li>
+          <li><a class="xref" href="accessibility.html#build-name">아이콘 버튼과 컨테이너에 이름 붙이기</a></li>
+        </ul></div>
+        <h3>개념</h3>
+        <div class="prose"><ul>
+          <li><a class="xref" href="text-display.html#concepts">텍스트 표시와 폰트 — 개념</a> — 역할·정책·폰트 층·논리 크기.</li>
+          <li><a class="xref" href="theming.html">테마와 스타일</a> — 팔레트 역할 <code>primary_foreground</code>.</li>
+          <li><a class="xref" href="accessibility.html">접근성</a> — 역할과 이름이 접근 tree에 서는 길.</li>
+          <li><a class="xref" href="ui-tree.html">불변 UI tree</a> — frame마다 다시 짓는 tree와 id.</li>
+        </ul></div>
+      </section>
+
+      <!-- auto:headers — tools/gen_pages.py가 manifest.json에서 채운다. 손으로 고치지 않는다. -->
+      <section class="sec" id="headers" data-toc="관련 헤더">
+        <header class="sec-head">
+          <h2>이 문서가 다루는 헤더</h2>
+          <p class="lede">이 문서의 내용이 기대는 공개 헤더다. 기호를 누르면 API 찾아보기에서 주석과 선언 원문을 본다.</p>
+        </header>
+        <div class="hdr-list">
+          <div class="hdr">
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/glyph_element.h" target="_blank" rel="noopener">include/luil/ui/glyph_element.h</a><span class="n">최상위 기호 2</span></div>
+            <div class="hdr-syms"><a href="api.html#glyph-config" title="구조체"><span class="kb t">S</span>glyph_config</a><a href="api.html#glyph-element" title="클래스"><span class="kb t">C</span>glyph_element</a></div>
+          </div>
+        </div>
+      </section>
+      <!-- /auto:headers -->
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

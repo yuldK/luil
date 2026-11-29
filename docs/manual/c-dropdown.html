@@ -1,0 +1,695 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>드롭다운 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — dropdown_element로 고른 값을 보이는 닫힌 칸을 만들고 목록을 메뉴 popup으로 띄우는 법: 가장 작은 드롭다운, 여는 키와 포커스 떠남 닫기, 검색 칸이 있는 목록, set_open 메시지, 키보드와 보조 기술, 문제 해결.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+<style>
+  /* 문제 해결의 원인·해결·확인 */
+  .fix { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; margin: 0 0 6px; font-size: var(--fs-sm); }
+  .fix dt { color: var(--fg-3); font-weight: 600; }
+  .fix dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+  @media (max-width: 480px) { .fix { grid-template-columns: minmax(0, 1fr); gap: 2px; } .fix dd { margin-bottom: 6px; } }
+</style>
+</head>
+<body data-page="c-dropdown">
+<header class="topbar"></header>
+
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head c-head">
+      <div class="crumbs" data-auto></div>
+      <figure class="c-preview"><img data-preview="dropdown" alt="luil이 그린 드롭다운. 강조색 테두리로 열린 칸에 '보통'과 위를 가리키는 화살표가 있고, 칸 바로 아래 목록 popup에 작게·보통·크게·아주 크게가 있으며 '보통' 앞에 라디오 점이 찍혀 있다." width="320" height="180"></figure>
+      <div class="c-title">
+        <h1>드롭다운</h1>
+        <p class="summary">고른 값을 보이는 닫힌 칸이다. 누르면 앱이 칸 아래에 메뉴 popup으로 값 목록을 띄우고, 고른 값과 열림은 앱 상태로 남는다. 요소는 칸을 그리고 "열어라·닫아라"를 절대 메시지로 낼 뿐이다.</p>
+        <p class="c-types"><code>dropdown_element</code> <code>dropdown_config</code> <code>dropdown_height</code> <code>menu_popup_config</code> <code>field_popup_key_handler</code></p>
+      </div>
+    </header>
+
+    <div class="doc-body" data-tabs>
+
+      <section class="sec" id="overview" data-tab="개요">
+        <header class="sec-head">
+          <h2>드롭다운은 닫힌 칸과 앱의 목록이다</h2>
+          <p class="lede"><code>dropdown_element</code>는 닫힌 칸 하나뿐이다. 펼쳐지는 목록은 앱이 popup에 실은 <code>menu_element</code>이고, 어느 값을 골랐는지는 그 메뉴의 메시지로 온다.</p>
+        </header>
+        <div class="prose">
+          <p>정렬 기준, 폰트, 표시 방식처럼 정해진 값 몇 개에서 하나를 고를 때 쓴다(HTML의 select). 칸은 고른 값의 라벨(<code>text</code>)과 오른쪽의 펼침 화살표를 그린다. 값이 비면 <code>placeholder</code>를 흐리게 그린다. 목록이 떠 있는 동안(<code>open</code>)은 테두리를 강조색으로 그리고 화살표를 위로 뒤집는다.</p>
+          <p>칸을 누르면 칸은 <code>set_open(!open)</code> 메시지를 낸다. 앱은 열림을 적고, 열려 있는 동안 frame마다 칸 아래에 메뉴 popup을 싣는다. popup을 띄우고 닫는 공통 규약은 <a class="xref" href="c-popup.html">팝업</a>에 있다.</p>
+        </div>
+
+        <h3>이 컴포넌트가 맞나</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>하고 싶은 것</th><th>쓰는 것</th><th>고르는 기준</th></tr></thead>
+            <tbody>
+              <tr><td>정해진 값 몇 개에서 하나 고르기, 고른 값을 칸에 보이기</td><td><code>dropdown_element</code> + 메뉴 popup</td><td><a class="xref" href="#usage">이 문서</a>. 자리를 적게 차지한다</td></tr>
+              <tr><td>값이 많아 텍스트로 좁혀 고르기</td><td>드롭다운 + popup 안의 검색 칸</td><td><a class="xref" href="#usage-search">이 문서</a>. 목록에 없는 값은 받지 않는다</td></tr>
+              <tr><td>치면서 후보를 받고, 목록에 없는 텍스트도 받기</td><td><code>combo_box_element</code></td><td><a class="xref" href="c-combo-box.html">콤보 박스</a>. 후보가 서버에서 늦게 와도 된다</td></tr>
+              <tr><td>값이 두세 개이고 모두 늘 보여야 한다</td><td><code>choice_group_element</code></td><td><a class="xref" href="c-segmented-control.html">세그먼트 컨트롤</a> · <a class="xref" href="c-radio-group.html">라디오 그룹</a></td></tr>
+              <tr><td>기본 동작이 있고 옆 화살표로 다른 동작을 고른다 ("저장 ▾")</td><td><code>split_button_element</code></td><td><a class="xref" href="c-split-button.html">스플릿 버튼</a>. 값이 아니라 명령이다</td></tr>
+              <tr><td>날짜·색을 칸 아래 판에서 고르기</td><td>날짜 칸 · 색 칸</td><td><a class="xref" href="c-date-picker.html">데이트 피커</a> · <a class="xref" href="c-color-picker.html">컬러 피커</a></td></tr>
+              <tr><td>명령 여럿을 버튼 아래에 펼치기</td><td>메뉴 popup</td><td><a class="xref" href="c-menu.html">메뉴</a>. 칸에 고른 값을 보이지 않는다</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>상태는 누가 드는가</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>값</th><th>임자</th><th>싣는 자리</th></tr></thead>
+            <tbody>
+              <tr><td>고른 값</td><td>앱</td><td>칸의 <code>dropdown_config::text</code>, 목록 항목의 <code>checked</code>나 체크 아이콘</td></tr>
+              <tr><td>목록이 떠 있는가</td><td>앱</td><td><code>dropdown_config::open</code>과 <code>ui_frame::popups</code> (둘이 같이 간다)</td></tr>
+              <tr><td>어느 드롭다운이 열려 있나 ("한 번에 하나")</td><td>앱</td><td>열린 필드 owner 하나</td></tr>
+              <tr><td>목록 안의 키보드 강조</td><td>input thread의 controller</td><td>— (목록이 메뉴라서 <code>menu_highlight</code>)</td></tr>
+              <tr><td>hover, 눌림, 키보드 포커스</td><td>controller</td><td>— (<code>interaction_snapshot</code>)</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">필드 popup 규약의 일부만 갖는다</span><code>dropdown_element</code>는 여는 키 처리기(<code>field_popup_key_handler</code>)도, 포커스 떠남 닫기(<code>set_focus_leave_action</code>)도 달지 않는다. 그래서 라이브러리 드롭다운은 Alt+↓·F4로 열리지 않고, Tab으로 떠나도 목록이 닫히지 않는다 — 코드에서 확인한 동작이다. 앱이 단다 (<a class="xref" href="#usage-keys">여는 키 달기</a>). 규약 전체는 <a class="xref" href="c-popup.html#overview">팝업의 개요</a>에 있다.</div></div>
+        <div class="prose small"><p>필드 아래 자리 규칙은 <a class="xref" href="c-popup.html#overview">팝업의 실습</a>에서 필드를 드래그하며 해 볼 수 있다.</p></div>
+      </section>
+
+      <section class="sec" id="usage" data-tab="사용 예">
+        <header class="sec-head">
+          <h2>값을 고르는 칸 하나 만들기</h2>
+          <p class="lede">가장 짧은 완성 예는 <code>examples/widgets</code>의 "정렬" 칸이다. 그 뒤에 여는 키와 포커스 떠남 닫기, 검색 칸이 있는 목록을 든다.</p>
+        </header>
+
+        <h3>가장 짧은 완성 예: 정렬 칸</h3>
+        <div class="prose">
+          <p>순서는 메시지 → 앱 상태 → 닫힌 칸 → 목록 popup → <code>handle</code>이다. 메시지는 "이 상태로 열고 닫아라"와 "이 값을 골랐다" 둘이다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-src="examples/widgets/app.h:121-131" data-path="examples/widgets/app.h" data-start="121"><script type="text/plain">
+    // popups: 정렬 드롭다운을 여닫는다 (이 상태로 하라는 절대 메시지).
+    struct sort_open_intent
+    {
+        bool open { false };
+    };
+
+    // popups: 정렬 값을 고른다. 고르면 목록도 닫는다.
+    struct sort_select_intent
+    {
+        std::u8string value {};
+    };
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/widgets/app.h:198-200" data-path="examples/widgets/app.h" data-start="198"><script type="text/plain">
+        // popup은 앱 상태다: 열려 있으면 frame에 싣고, 닫으면 뺀다.
+        std::u8string sort { u8"이름순" };
+        bool sort_open { false };
+</script></div>
+        <div class="prose">
+          <p>닫힌 칸은 고른 값과 열림, <code>set_open</code> factory 하나를 받는다. 칸의 포인터는 같은 frame에서 목록 자리를 재는 데 쓰려고 남긴다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-src="examples/widgets/popups_section.cpp:41-48" data-path="examples/widgets/popups_section.cpp" data-start="41"><script type="text/plain">
+        luil::dropdown_config sort {};
+        sort.owner = u8"sort";
+        sort.text = state.sort;
+        sort.open = state.sort_open;
+        sort.set_open = [](const bool open) { return luil::make_app_action(sort_open_intent { open }); };
+        auto field { std::make_unique<luil::dropdown_element>(std::move(sort)) };
+        *dropdown = field.get();
+        column->add(std::move(field), { .length = luil::dropdown_height, .cross_length = dropdown_width });
+</script></div>
+        <div class="prose">
+          <p>열려 있는 동안 칸 바로 아래에 목록 popup을 싣는다. 목록은 메뉴이고, 고른 값에 체크 아이콘을 단다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-src="examples/widgets/popups_section.cpp:72-105" data-path="examples/widgets/popups_section.cpp" data-start="72"><script type="text/plain">
+    std::vector<luil::ui_popup> build_popups(const app_state& state, const luil::ui_element* const dropdown, const float scale)
+    {
+        std::vector<luil::ui_popup> popups {};
+        // 어느 계기에서든 닫는다. 남기고 싶은 계기는 빈 액션을 돌려주면 된다.
+        const auto close_on_any = [](luil::popup_dismiss_reason) { return luil::make_app_action(popup_close_intent {}); };
+
+        if (state.sort_open && dropdown != nullptr)
+        {
+            luil::menu_config menu {};
+            menu.owner = u8"sort";
+            for (const std::u8string_view value : sort_values)
+            {
+                luil::menu_item_config item {};
+                item.key = std::u8string { value };
+                item.label = std::u8string { value };
+                if (item.key == state.sort)
+                    item.icon = luil::codicons::icon_check;
+                menu.items.push_back(std::move(item));
+            }
+            menu.select = [](const std::u8string& value) { return luil::make_app_action(sort_select_intent { value }); };
+
+            // 칸 바로 아래에 붙인다.
+            const luil::rect_f field { dropdown->bounds() };
+            luil::ui_popup popup {};
+            popup.id = u8"sort-menu";
+            popup.x = field.x / scale;
+            popup.y = (field.y + field.height) / scale + 2.0f;
+            popup.width = dropdown_width;
+            popup.height = luil::menu_element::height_for(menu);
+            auto root { std::make_unique<luil::menu_element>(std::move(menu)) };
+            popup.tree = std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::move(root), { 0.0f, 0.0f, popup.width * scale, popup.height * scale }, scale));
+            popup.dismiss = close_on_any;
+            popups.push_back(std::move(popup));
+        }
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/widgets/app.cpp:119-130,146-151" data-path="examples/widgets/app.cpp" data-start="119"><script type="text/plain">
+        if (const auto* const open { message.get<sort_open_intent>() }; open != nullptr)
+        {
+            state_.sort_open = open->open;
+            state_.card_menu_open = false;
+            return;
+        }
+        if (const auto* const select { message.get<sort_select_intent>() }; select != nullptr)
+        {
+            state_.sort = select->value;
+            state_.sort_open = false;
+            return;
+        }
+⋯@146
+        if (message.get<popup_close_intent>() != nullptr)
+        {
+            state_.sort_open = false;
+            state_.card_menu_open = false;
+            return;
+        }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>set_open</code>만 주면 클릭이 <code>set_open(!open)</code>이고, 보조 기술의 펼치기·접기도 같은 factory를 목표 값으로 탄다.</li>
+            <li><code>dropdown-&gt;bounds()</code>는 그 frame에 레이아웃을 마친 칸의 물리 픽셀이다. 그래서 <code>/ scale</code>로 논리 픽셀을 만든다.</li>
+            <li>고르면 닫는 것도 앱이다(<code>sort_select_intent</code>의 갈래). 목록 popup의 <code>dismiss</code>는 어느 계기에든 "모두 닫기"를 낸다.</li>
+            <li>목록의 ↑/↓/Enter는 메뉴의 키라서, 정책의 <code>menu()</code>가 메뉴 kind 짝을 돌려줘야 먹는다(<code>examples/widgets/app.cpp</code>의 <code>widgets_policy::menu</code>).</li>
+            <li>이 예는 위로 뒤집지 않는다. 창 아래쪽에서 열면 host가 작업 영역 안으로 밀어 칸을 덮을 수 있다. 뒤집으려면 다음 예처럼 <code>menu_popup_config::below</code>를 쓴다.</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-keys">여는 키·포커스 떠남 닫기·뒤집는 목록 달기</h3>
+        <div class="prose">
+          <p>저장소의 드롭다운 예는 여는 키를 달지 않는다. 분할 버튼·날짜 칸·색 칸이 스스로 다는 처리기를 앱이 같은 방식으로 단다. 목록은 <code>make_menu_popup</code>과 <code>menu_popup_config::below</code>로 칸 아래에 붙이고, 아래가 모자라면 위로 뒤집는다.</p>
+        </div>
+        <div class="code tall" data-lang="cpp" data-label="여는 키·포커스 떠남·뒤집는 목록 (직접 작성)" data-compile="pre-keys"><script type="text/plain">
+// 목록을 이 상태로 하라는 절대 메시지다. 누름·Alt+↓·F4·↓·보조 기술·바깥 누름·포커스 떠남이 모두 이것을 낸다.
+struct font_open_intent
+{
+    bool open { false };
+};
+
+struct font_pick_intent
+{
+    std::u8string value {};
+};
+
+struct font_state
+{
+    std::u8string font { u8"Noto Sans" };
+    bool open { false };
+};
+
+constexpr std::u8string_view fonts[] { u8"Noto Sans", u8"Noto Serif", u8"D2Coding" };
+
+void handle(font_state& state, const luil::app_message& message)
+{
+    if (const auto* const open { message.get<font_open_intent>() }; open != nullptr)
+        state.open = open->open;
+    else if (const auto* const pick { message.get<font_pick_intent>() }; pick != nullptr)
+        state.font = pick->value; // 닫기는 `after_select`가 따로 보낸다.
+}
+
+// 닫힌 칸이다. `field`에 남긴 포인터는 이 frame이 게시되기 전까지만 popup 자리를 재는 데 쓴다.
+[[nodiscard]] std::unique_ptr<luil::dropdown_element> make_font_field(const font_state& state, const luil::dropdown_element** field)
+{
+    luil::dropdown_config config {};
+    config.owner = u8"font";
+    config.text = state.font;
+    // 접근 이름도 이 값이다 (`dropdown_element::accessibility`).
+    config.placeholder = u8"폰트";
+    config.open = state.open;
+    config.set_open = [](const bool open) { return luil::make_app_action(font_open_intent { open }); };
+    auto element { std::make_unique<luil::dropdown_element>(config) };
+    // 라이브러리 드롭다운은 여는 키를 달지 않는다. 닫혀 있을 때 Alt+↓·F4·↓가 연다.
+    element->set_key_handler(luil::field_popup_key_handler(state.open, config.set_open, true));
+    // 열린 동안 Tab 등으로 포커스가 칸을 떠나면 닫는다 (분할 버튼·콤보와 같은 규약).
+    if (state.open)
+        element->set_focus_leave_action([close = config.set_open](const luil::ui_action_context&) { return std::vector<luil::input_action> { close(false) }; });
+    *field = element.get();
+    return element;
+}
+
+// 열린 목록이다. 칸 아래에 두고, 아래가 모자라면 위로 뒤집는다 (`place_field_popup`).
+//  - `surface`는 앵커 표면(주 창)의 client 사각형이다 (물리 픽셀).
+[[nodiscard]] luil::ui_popup make_font_list(const font_state& state, const luil::ui_element& field, const luil::rect_f& surface, const float scale)
+{
+    luil::menu_config menu {};
+    menu.owner = u8"font";
+    for (const std::u8string_view value : fonts)
+        menu.items.push_back({ .key = std::u8string { value }, .label = std::u8string { value }, .kind = luil::menu_item_kind::radio, .checked = value == state.font });
+    menu.select = [](const std::u8string& value) { return luil::make_app_action(font_pick_intent { value }); };
+    menu.after_select = luil::make_message_action(font_open_intent { false });
+
+    luil::menu_popup_config popup {};
+    popup.id = u8"font-list";
+    popup.scale = scale;
+    popup.width = field.bounds().width / scale;
+    popup.below = luil::field_popup_anchor { .field = field.bounds(), .limit = surface };
+    popup.dismiss = [](const luil::popup_dismiss_reason) { return luil::make_app_action(font_open_intent { false }); };
+    return luil::make_menu_popup(std::move(menu), std::move(popup));
+}
+</script></div>
+        <script type="text/plain" id="pre-keys" data-prelude>
+#include "luil/app/menu_popup.h"
+#include "luil/ui/app_message.h"
+#include "luil/ui/dropdown_element.h"
+#include "luil/ui/field_popup.h"
+#include <memory>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+namespace sample {
+/*SAMPLE*/
+}
+</script>
+        <div class="prose">
+          <ul>
+            <li><code>field_popup_key_handler(open, set_open, true)</code>: 닫혀 있으면 Alt만 눌린 ↓, 수식 키 없는 F4, 수식 키 없는 ↓가 <code>set_open(true)</code>다. 열려 있으면 그 키들을 삼킨다. 키 표는 <a class="xref" href="#keyboard">키보드·접근성</a>에 있다.</li>
+            <li>포커스 떠남 액션은 열린 동안만 단다. 바깥 누름은 popup의 닫힘도 함께 내므로 <code>set_open(false)</code>가 두 번 올 수 있다. 절대 메시지라 결과가 같다.</li>
+            <li>목록 폭은 칸 폭에 맞춘다(<code>bounds().width / scale</code>). 라디오 항목이라 고른 값에 점이 선다. <code>after_select</code>가 고른 뒤 닫기를 함께 낸다.</li>
+            <li><code>placeholder</code>가 보조 기술이 읽는 이름이 된다. <code>set_access_name</code>은 드롭다운에 쓰이지 않는다.</li>
+            <li>이 예는 컴파일만 확인했다 (<code>-fsyntax-only</code>). 앱의 <code>make_frame</code>은 칸의 레이아웃이 끝난 뒤 같은 frame에서 <code class="free">make_font_list(state_, *field, client, scale)</code>를 <code>frame-&gt;popups</code>에 싣는다.</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-search">검색 칸이 있는 목록 만들기</h3>
+        <div class="prose">
+          <p>값이 많으면 popup 안에 검색 칸을 두고 메뉴를 좁힌다. 데모의 "문서 표시 방식" 칸이다. 닫힌 칸 쪽은 앞의 예와 같다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/popups_page.cpp:475-484" data-path="examples/demo/popups_page.cpp" data-start="475"><script type="text/plain">
+        luil::dropdown_config dropdown {};
+        dropdown.owner = u8"presentation";
+        dropdown.text = presentation_;
+        dropdown.open = open_popup_ == u8"presentation";
+        dropdown.set_open = [](const bool open) { return luil::make_app_action(dropdown_toggle_intent { open }); };
+        auto field { std::make_unique<luil::dropdown_element>(std::move(dropdown)) };
+        field->set_access_name(u8"문서 표시 방식");
+        dropdown_ = field.get();
+        page.add(make_label({ kind_text, u8"presentation-label" }, u8"문서 표시 방식 (검색 가능)", 15.0f, luil::label_color_role::primary), 28.0f);
+        page.add(std::move(field), luil::dropdown_height);
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>popup tree는 검색 칸과 메뉴를 쌓은 판이다. 검색어로 좁힌 메뉴는 <code>search_query</code>가 조합 중인 글자를 어떻게 다룰지 정한다.</li>
+            <li>검색 칸의 kind를 정책의 <code>text_target_of</code>에 등록하면 편집·조합 메시지가 여느 텍스트 칸처럼 온다. IME는 앵커 창의 session이 맡는다.</li>
+            <li>다른 창을 잠깐 보거나 창을 옮겨도 검색이 사라지지 않게, 목록 popup의 <code>dismiss</code>가 <code>surface_moved</code>·<code>activation_changed</code>에 빈 액션을 돌려준다.</li>
+            <li>이 데모는 <code>set_access_name</code>만 부르고 <code>placeholder</code>를 비워 이름 없는 콤보 상자로 읽힌다 (<a class="xref" href="#troubleshooting">문제 해결</a>).</li>
+          </ul>
+          <p>popup 쪽 전체 코드(<code>narrow_menu_items</code>, <code>make_search_menu_tree</code>)와 설명은 <a class="xref" href="popups.html#build-search">검색 칸이 있는 목록 조리법</a>에 있다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="config" data-tab="설정">
+        <header class="sec-head">
+          <h2><code>dropdown_config</code></h2>
+          <p class="lede">닫힌 칸의 설정 전부다. 목록의 설정은 메뉴의 것이고(<a class="xref" href="c-menu.html#config">메뉴의 설정</a>), popup과 자리 함수는 <a class="xref" href="c-popup.html#config">팝업의 설정</a>에 있다.</p>
+        </header>
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/dropdown_element.h:11-50" data-path="include/luil/ui/dropdown_element.h" data-start="11"><script type="text/plain">
+    struct dropdown_config
+    {
+        // 같은 화면에 드롭다운이 여럿일 때 구분하는 키다.
+        std::u8string owner {};
+        // 선택된 값의 라벨이다. 비어 있으면 placeholder를 흐리게 그린다.
+        std::u8string text {};
+        std::u8string placeholder {};
+        // 목록이 떠 있는지는 앱 상태다 (popup이 frame에 실려 있는지와 같이 간다).
+        // 참이면 테두리를 강조하고 화살표를 뒤집는다.
+        bool open { false };
+        // 누르면 낼 액션이다 (통상 목록 popup을 여닫자는 메시지).
+        // 없으면 `set_open`이 대신 눌리고, 둘 다 없으면 눌리지 않는다.
+        ui_action toggle {};
+        // 목록을 **이 상태로** 하라는 절대 메시지다. 없으면 보조 기술이 열고
+        // 닫을 수 없다 (UIA Expand·Collapse가 거절된다).
+        //  - 토글로 흘리면 오래된 발행본을 본 같은 명령 둘이 열었다 도로 닫는다 —
+        //    그룹의 `set_collapsed`와 같은 갈래다.
+        std::function<input_action(bool open)> set_open {};
+    };
+
+    // 닫힌 칸의 높이다 (논리 픽셀).
+    inline constexpr float dropdown_height { 28.0f };
+
+    // 드롭다운(select)의 닫힌 칸이다.
+    // 선택된 라벨과 펼침 화살표만 그리고, 열린 목록은 앱이 popup에
+    // `menu_element`를 실어 만든다. 어느 값을 고를지는 그 메뉴의 메시지다.
+    class dropdown_element final : public ui_element
+    {
+    public:
+        explicit dropdown_element(dropdown_config config);
+
+        void arrange(const arrange_context& context) override;
+        void draw(draw_context& context, const interaction_snapshot& interaction) const override;
+        [[nodiscard]] access_info accessibility() const override;
+        // 열고 닫기는 절대 메시지(`set_open`)로 답한다.
+        [[nodiscard]] std::optional<std::vector<input_action>> access_actions(const access_request& request) const override;
+
+    private:
+        dropdown_config config_ {};
+    };
+</script></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>필드</th><th>기본값</th><th>뜻</th><th>주의</th></tr></thead>
+            <tbody>
+              <tr><td><code>owner</code></td><td>빈 텍스트</td><td>칸 id <code>{ dropdown, owner }</code>의 owner</td><td>같은 화면의 드롭다운끼리 달라야 한다</td></tr>
+              <tr><td><code>text</code></td><td>빈 텍스트</td><td>고른 값의 라벨이자 접근 값</td><td>비면 <code>placeholder</code>를 흐리게 그린다. 화살표 자리를 뺀 폭을 넘는 부분은 잘린다(<code>draw_text_within</code>)</td></tr>
+              <tr><td><code>placeholder</code></td><td>빈 텍스트</td><td>빈 칸의 안내 텍스트이자 <strong>접근 이름</strong></td><td><code>set_access_name</code>은 쓰이지 않는다. 값이 있어도 이름으로 읽히니 비우지 않는다</td></tr>
+              <tr><td><code>open</code></td><td>거짓</td><td>목록이 떠 있는가 (앱 상태)</td><td>참이면 테두리를 강조색으로, 화살표를 위로 그리고 펼침으로 알린다. popup을 싣는 것과 같이 간다</td></tr>
+              <tr><td><code>toggle</code></td><td>없음</td><td>클릭의 액션</td><td>있으면 <code>set_open</code>보다 먼저다. 보조 기술의 펼치기·접기에는 쓰지 않는다</td></tr>
+              <tr><td><code>set_open</code></td><td>없음</td><td>"이 상태로" 여닫으라는 절대 메시지</td><td><code>toggle</code>이 없으면 클릭이 <code>set_open(!open)</code>. 없으면 보조 기술이 열고 닫을 수 없다. 둘 다 없으면 눌리지 않고 손 커서도 없다</td></tr>
+              <tr><td><code>dropdown_height</code></td><td>28</td><td>닫힌 칸의 높이 (논리 픽셀)</td><td>담는 쪽이 쓰는 값이다. 칸은 받은 자리를 그대로 쓴다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose small">
+          <ul>
+            <li>칸은 텍스트 입력 칸과 같은 표면·테두리 규칙으로 그린다. 바탕은 <code>input_background</code>, hover는 <code>button_hover_background</code>, 눌림은 <code>button_pressed_background</code>, 테두리는 <code>input_border</code>(열림이면 <code>accent</code>)다 (<code>src/ui/dropdown_element.cpp</code>의 <code>draw</code>).</li>
+            <li><code>set_enabled(false)</code>면 텍스트와 화살표를 <code>disabled_foreground</code>로 그리고, hover·눌림 바탕을 그리지 않는다. Space·Enter도 클릭으로 바뀌지 않는다.</li>
+            <li>목록에 쓰는 메뉴 popup의 <code>menu_popup_config::below</code>는 칸 자리와 limit(앵커 표면 client, 물리 픽셀)을 받아 <code>place_field_popup</code>으로 놓는다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="events" data-tab="이벤트">
+        <header class="sec-head">
+          <h2>여닫기와 고르기의 메시지</h2>
+          <p class="lede">칸은 여닫는 메시지만 내고, 고른 값은 목록 메뉴가 낸다. 둘 다 앱이 준 factory가 만들고, 앱의 <code>handle</code>이 logic thread에서 받는다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>사용자가 한 것</th><th>나는 것</th><th>만드는 thread</th></tr></thead>
+            <tbody>
+              <tr><td>닫힌 칸 클릭 · 포커스의 Space·Enter</td><td><code>toggle</code>, 없으면 <code>set_open(!open)</code> (build 때의 <code>open</code> 반대)</td><td><span class="thread-chip in">input</span></td></tr>
+              <tr><td>열린 칸을 다시 누름</td><td><code>set_open(false)</code>. popup의 <code>dismiss(pointer_press_outside)</code>도 함께 온다</td><td><span class="thread-chip in">input</span> <span class="thread-chip ui">UI</span></td></tr>
+              <tr><td>보조 기술의 펼치기 · 접기</td><td><code>set_open(true)</code> · <code>set_open(false)</code>. <code>set_open</code>이 없으면 거절된다</td><td><span class="thread-chip ui">UI</span></td></tr>
+              <tr><td>목록에서 고름 (클릭 · Enter)</td><td>메뉴의 <code>select(key)</code>, 있으면 이어서 <code>after_select</code></td><td><span class="thread-chip in">input</span></td></tr>
+              <tr><td>목록 밖 누름 · 휠 · Esc · 창 이동·크기 · 활성 전환</td><td>목록 popup의 <code>dismiss(reason)</code></td><td><span class="thread-chip ui">UI</span></td></tr>
+              <tr><td>앱이 단 처리기: 닫힌 칸의 Alt+↓ · F4 · ↓</td><td><code>set_open(true)</code></td><td><span class="thread-chip in">input</span></td></tr>
+              <tr><td>앱이 단 액션: 열린 칸에서 포커스가 떠남</td><td><code>set_open(false)</code></td><td><span class="thread-chip in">input</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>받은 메시지</th><th>앱이 할 일</th></tr></thead>
+            <tbody>
+              <tr><td><code>set_open(open)</code></td><td>그 값을 열림으로 둔다. 다른 드롭다운이나 popup이 열려 있으면 닫는다</td></tr>
+              <tr><td>메뉴의 <code>select(key)</code></td><td>고른 값을 바꾼다. <code>after_select</code>가 없으면 여기서 닫는다</td></tr>
+              <tr><td>popup <code>dismiss</code>의 메시지</td><td>닫는다. 남길 계기는 factory가 빈 액션을 돌려줘야 한다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">뒤집기보다 절대 메시지</span>입력은 이미 게시된 tree를 보고 처리된다. 앱이 첫 메시지를 반영하기 전에 같은 명령이 두 번 오면, 뒤집기 메시지는 열었다 도로 닫는다. <code>set_open</code>은 목표 상태를 실어 몇 번 와도 결과가 같다. 그래서 보조 기술의 펼치기·접기는 <code>set_open</code>만 탄다.</div></div>
+        <div class="prose">
+          <p>열린 칸을 다시 누르면 바깥 누름 닫힘과 클릭이 함께 온다. controller는 누를 때 펼쳐 있던 칸의 클릭을 <strong>누를 때의 tree</strong>에서 꺼내므로, 닫힌 frame이 그사이 게시되어도 다시 열리지 않는다. 마우스와 터치 모두 같다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/dropdown_element_tests.cpp:109-130" data-path="tests/dropdown_element_tests.cpp" data-start="109"><script type="text/plain">
+TEST_CASE("Re-pressing an open dropdown closes it even once the closed frame is published", "[ui][dropdown][reopen]")
+{
+    // 바깥 누름의 닫힘이 누름과 뗌 사이에 게시되어도 펼쳐 있던 칸의 클릭은 누를 때의 액션이다 (menu-focus-fixes-design.md의 X-4).
+    for (const luil::pointer_device device : { luil::pointer_device::mouse, luil::pointer_device::touch })
+    {
+        luil::interaction_controller controller {};
+        controller.set_tree(renderer_tree(true));
+        static_cast<void>(controller.process(press_at(0, device)));
+        controller.set_tree(renderer_tree(false));
+        REQUIRE(describe(controller.process(release_at(50, device))) == described_actions { u8"close" });
+
+        // 게시가 없어도 같은 닫힘이다.
+        controller.set_tree(renderer_tree(true));
+        static_cast<void>(controller.process(press_at(1000, device)));
+        REQUIRE(describe(controller.process(release_at(1050, device))) == described_actions { u8"close" });
+
+        // 닫힌 칸의 누름은 그대로 연다.
+        controller.set_tree(renderer_tree(false));
+        static_cast<void>(controller.process(press_at(2000, device)));
+        REQUIRE(describe(controller.process(release_at(2050, device))) == described_actions { u8"open" });
+    }
+}
+</script></div>
+      </section>
+
+      <section class="sec" id="keyboard" data-tab="키보드·접근성">
+        <header class="sec-head">
+          <h2>칸의 키와 목록의 키</h2>
+          <p class="lede">닫힌 칸은 버튼처럼 Space·Enter로 누른다. 목록이 열리면 키는 메뉴 경로가 받고, 키보드 포커스는 칸에 그대로 있다.</p>
+        </header>
+        <h3>키</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>상태</th><th>키</th><th>동작</th></tr></thead>
+            <tbody>
+              <tr><td>닫힘, 포커스</td><td>Space · Enter</td><td>클릭과 같다 (<code>toggle</code> 또는 <code>set_open(true)</code>). Ctrl 등 수식 키와 함께면 앱 단축키다</td></tr>
+              <tr><td>닫힘, 포커스</td><td>Alt+↓ · F4 · ↓</td><td>라이브러리는 받지 않는다. 앱이 <code>field_popup_key_handler</code>를 달면 연다</td></tr>
+              <tr><td>닫힘</td><td>Tab</td><td>칸은 Tab 자리다 (누를 수 있으면 자리)</td></tr>
+              <tr><td>열림</td><td>↑ · ↓ · Enter</td><td>목록 메뉴의 키 (<a class="xref" href="c-menu.html#keyboard">메뉴의 키</a>). 정책의 <code>menu()</code>가 메뉴 kind 짝을 돌려줄 때만 먹는다</td></tr>
+              <tr><td>열림</td><td>그 밖의 키 (Tab 포함)</td><td>메뉴가 쓰지 않은 키는 삼킨다. 예외는 그 popup 안에서 포커스를 가진 검색 칸의 편집 키다</td></tr>
+              <tr><td>열림</td><td>Esc</td><td>플랫폼이 controller보다 먼저 목록 popup의 <code>dismiss(escape_key)</code>에 묻는다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose small"><p>근거: 클릭 액션은 <code>src/ui/dropdown_element.cpp</code>의 생성자(19–35줄), Space·Enter가 클릭이 되는 것은 <code>interaction_controller::process_activation_key</code>(<code>src/ui/ui_interaction.cpp</code>)다. 여는 키를 달면 <code>src/ui/field_popup.cpp</code>의 처리기(144–158줄)가 판정한다 — Alt만 + ↓, 수식 키 없는 F4, (<code>down_opens</code>면) 수식 키 없는 ↓가 연다. 열려 있으면 그 키들을 삼킨다.</p></div>
+
+        <h3>포커스</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>때</th><th>키보드 포커스</th></tr></thead>
+            <tbody>
+              <tr><td>목록이 열린 동안</td><td>칸에 남는다. popup은 활성화되지 않고, 메뉴 항목은 Tab 자리가 아니다</td></tr>
+              <tr><td>키보드(Enter)로 고른 뒤</td><td>칸 그대로</td></tr>
+              <tr><td>목록 항목을 <strong>마우스로</strong> 고른 뒤</td><td>지워진다 (코드에서 확인한 동작). 메뉴 항목이 누름에 포커스를 지키지 않기 때문이다</td></tr>
+              <tr><td>검색 칸을 누른 뒤 popup이 닫힘</td><td>거둬지고 칸으로 돌아오지 않는다. 되돌리려면 앱이 <code>ui_frame::focus</code>로 요청한다</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>보조 기술이 읽는 것</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>대상</th><th>역할</th><th>이름 · 값 · 상태</th></tr></thead>
+            <tbody>
+              <tr><td>닫힌 칸</td><td><code>combo_box</code> (Windows UIA ComboBox)</td><td>이름 = <code>placeholder</code>, 값 = <code>text</code>, 펼침 = <code>open</code>. 펼치기·접기는 <code>set_open</code></td></tr>
+              <tr><td>목록</td><td><code>menu</code> · <code>menu_item</code></td><td><a class="xref" href="c-menu.html#keyboard">메뉴</a>와 같다. 라디오 항목이면 선택 상태를 알린다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="code" data-lang="cpp" data-src="src/ui/dropdown_element.cpp:37-47,98-102" data-path="src/ui/dropdown_element.cpp" data-start="37"><script type="text/plain">
+    std::optional<std::vector<input_action>> dropdown_element::access_actions(const access_request& request) const
+    {
+        if (request.command != access_command::expand && request.command != access_command::collapse)
+            return ui_element::access_actions(request);
+        // 펼치기·접기는 절대 메시지만 탄다 — 클릭(토글)으로 흘리면 오래된
+        // 발행본을 본 같은 명령 둘이 목록을 열었다 도로 닫는다
+        // (accessibility-action-design.md).
+        if (config_.set_open == nullptr)
+            return std::nullopt;
+        return std::vector<input_action> { config_.set_open(request.command == access_command::expand) };
+    }
+⋯@98
+    access_info dropdown_element::accessibility() const
+    {
+        // 이름은 "무엇을 고르는 칸인가"(placeholder), 값은 지금 고른 라벨이다.
+        return { .role = access_role::combo_box, .name = config_.placeholder, .expanded = config_.open, .value = config_.text };
+    }
+</script></div>
+        <div class="prose small"><p><code>accessibility()</code>가 이름을 <code>placeholder</code>로만 채우므로, 요소에 건 <code>set_access_name</code>은 드롭다운의 이름이 되지 않는다. 이름 규칙은 코드에서 확인했고, 실제 화면 읽기 프로그램으로 들어 보지는 않았다.</p></div>
+      </section>
+
+      <section class="sec" id="platforms" data-tab="플랫폼">
+        <header class="sec-head">
+          <h2>플랫폼마다 다른 것</h2>
+          <p class="lede">드롭다운 요소의 코드에는 플랫폼 분기가 없다. 칸의 그림·메시지·키는 모든 플랫폼에서 같고, 차이는 목록 popup을 세우는 host와 입력 장치에서 난다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th></th><th>Windows</th><th>macOS</th><th>Android · iOS</th></tr></thead>
+            <tbody>
+              <tr><td>목록 popup</td><td>활성화되지 않는 popup 창. 창 밖으로 나갈 수 있다</td><td>비활성화 판(<code>NSPanel</code>), 앵커 창의 자식</td><td>주 표면 위 layer. 내용 영역 안으로 들인다</td></tr>
+              <tr><td>여는 손</td><td>클릭 · Space · Enter</td><td>같다</td><td>탭. 외장 키보드면 Space · Enter도 같다</td></tr>
+              <tr><td>Esc · 뒤로 가기</td><td>Esc가 목록 popup의 닫힘 계기다</td><td>조합 중이 아닐 때 Esc</td><td>Esc와 뒤로 가기가 <code>escape_key</code>다</td></tr>
+              <tr><td>앱이 단 Alt+↓ · F4</td><td>시스템 키 메시지로도 온다. Alt+F4는 창 닫기라 처리기도 받지 않는다</td><td>확인하지 않았다</td><td>외장 키보드의 Alt·F4는 같은 키 이벤트다. 소프트 키보드에는 Alt가 없다</td></tr>
+              <tr><td>보조 기술</td><td>UIA ComboBox · ExpandCollapse</td><td>VoiceOver 다리</td><td>Android에는 luil 접근성 계층이 없다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <ul>
+            <li>모바일 데모의 popups 페이지도 같은 드롭다운·필드 메뉴 코드를 쓴다 (<code>examples/mobile_demo/popups_page.cpp</code>). 앱 코드가 플랫폼마다 다르지 않다.</li>
+            <li>플랫폼별 칸 높이는 없다. <code>dropdown_height</code>(28 논리 픽셀)는 담는 쪽이 쓰는 값이고, 칸은 받은 자리를 그대로 쓰므로 터치 앱은 더 큰 길이를 줄 수 있다.</li>
+            <li>목록 popup이 창 밖으로 나가는지, 긴 목록을 어떻게 흘리는지는 <a class="xref" href="c-popup.html#platforms">팝업의 플랫폼 표</a>에 있다.</li>
+          </ul>
+          <p>위 내용은 코드에서 읽은 동작이다. macOS의 여는 키 동작은 코드로도 실기기로도 확인하지 않았다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="troubleshooting" data-tab="문제 해결">
+        <header class="sec-head">
+          <h2>드롭다운이 조용히 틀릴 때</h2>
+          <p class="lede">오류 없이 칸이나 목록이 기대와 다르게 도는 자리들이다. 문제 상황마다 원인, 해결, 확인 방법을 적었다.</p>
+        </header>
+
+        <h3>칸을 눌러도 아무 일이 없다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd><code>toggle</code>과 <code>set_open</code>이 모두 없다. 그러면 칸은 클릭 액션을 만들지 않고 손 커서도 달지 않는다. 비활성(<code>set_enabled(false)</code>)이어도 눌리지 않는다.</dd>
+          <dt>해결</dt><dd><code>set_open</code>을 준다.</dd>
+          <dt>확인</dt><dd><code>tests/dropdown_element_tests.cpp</code>처럼 칸의 <code>action(ui_trigger::left_click)</code>이 있고 <code>cursor()</code>가 <code>ui_cursor::hand</code>다.</dd>
+        </dl>
+
+        <h3>칸은 열린 모양인데 목록이 뜨지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>칸은 <code>open</code>을 그릴 뿐이다. 앱이 그 frame에 목록 popup을 싣지 않았거나, 칸 포인터가 비어 popup을 짓지 못했다. popup id가 비었거나 다른 popup과 겹쳐도 서지 않는다.</dd>
+          <dt>해결</dt><dd>열림 값으로 칸과 popup을 같은 frame에서 함께 짓는다. 칸의 레이아웃을 마친 뒤 <code>bounds()</code>로 자리를 잰다.</dd>
+          <dt>확인</dt><dd>열린 frame의 <code>frame-&gt;popups</code>에 목록 id가 하나 있다.</dd>
+        </dl>
+
+        <h3>목록이 떠도 ↑↓·Enter가 먹지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>목록은 메뉴다. 정책의 <code>menu()</code>를 재정의하지 않으면 기본이 <code>std::nullopt</code>라 메뉴 키가 서지 않는다.</dd>
+          <dt>해결</dt><dd><code>menu()</code>가 <code>luil::menu_kinds { ui_element_kind::menu, ui_element_kind::menu_item }</code>을 돌려주게 한다.</dd>
+          <dt>확인</dt><dd>목록을 연 뒤 ↓를 누르면 첫 항목이 강조된다.</dd>
+        </dl>
+
+        <h3>스크린 리더가 칸의 이름을 읽지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>이름은 <code>placeholder</code>에서만 온다. <code>set_access_name</code>을 불러도 드롭다운의 접근 정보에 들지 않는다 (코드에서 확인한 동작). 데모의 "문서 표시 방식" 칸도 이렇게 이름 없는 콤보 상자로 읽힌다.</dd>
+          <dt>해결</dt><dd><code>placeholder</code>에 "무엇을 고르는 칸인가"를 둔다. 값이 있으면 화면에는 값이 그려지고 이름은 그대로 읽힌다.</dd>
+          <dt>확인</dt><dd>칸의 <code>accessibility().name</code>이 비어 있지 않다. Windows에서는 Inspect 같은 UIA 도구로 ComboBox의 Name을 본다.</dd>
+        </dl>
+
+        <h3>보조 기술로 목록을 펼칠 수 없다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd><code>toggle</code>만 주었다. 펼치기·접기는 <code>set_open</code>만 타므로 <code>set_open</code>이 없으면 거절된다.</dd>
+          <dt>해결</dt><dd><code>set_open</code>을 준다. 클릭도 거기서 나오므로 <code>toggle</code>은 빼도 된다.</dd>
+          <dt>확인</dt><dd>칸의 <code>access_actions</code>에 펼치기를 보내면 <code>set_open(true)</code> 메시지가 나온다.</dd>
+        </dl>
+
+        <h3>Alt+↓·F4로 열리지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>라이브러리 드롭다운은 여는 키 처리기를 달지 않는다.</dd>
+          <dt>해결</dt><dd><code>set_key_handler(field_popup_key_handler(open, set_open, true))</code>를 단다 (<a class="xref" href="#usage-keys">여는 키 달기</a>).</dd>
+          <dt>확인</dt><dd>닫힌 칸에 포커스를 두고 Alt+↓를 누르면 <code>set_open(true)</code>가 온다. 열린 동안 같은 키는 앱 단축키로 새지 않는다.</dd>
+        </dl>
+
+        <h3>Tab으로 칸을 떠나도 목록이 남는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>라이브러리 드롭다운은 포커스 떠남 닫기를 달지 않는다. 메뉴가 열린 동안 Tab은 메뉴가 삼키지만, 보조 기술의 포커스 이동이나 앱이 옮긴 포커스에는 목록이 남는다.</dd>
+          <dt>해결</dt><dd>열린 동안 <code>set_focus_leave_action</code>으로 <code>set_open(false)</code>를 단다.</dd>
+          <dt>확인</dt><dd>목록이 열린 채 포커스를 다른 요소로 옮기면 닫는 메시지가 한 번 온다.</dd>
+        </dl>
+
+        <h3>값을 골랐는데 칸이 그대로이거나 목록이 남는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>고르기는 메시지일 뿐이다. 앱이 <code>text</code>에 넣을 값을 바꾸지 않았거나 열림을 지우지 않았다. 메뉴의 선택은 메뉴를 닫지 않는다.</dd>
+          <dt>해결</dt><dd><code>select</code>를 받은 갈래에서 값을 바꾸고 닫는다. 또는 <code>after_select</code>에 닫기 메시지를 준다.</dd>
+          <dt>확인</dt><dd>고른 뒤 다음 frame의 칸 <code>text</code>가 고른 라벨이고 <code>popups</code>에 목록이 없다.</dd>
+        </dl>
+
+        <h3>목록에서 마우스로 고른 뒤 Tab이 처음부터 간다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>메뉴 항목을 마우스로 누르면 controller가 키보드 포커스를 지운다 (코드에서 확인한 동작). 키보드로 고르면 그대로다.</dd>
+          <dt>해결</dt><dd>포커스가 칸에 남아야 하면 앱이 닫을 때 <code>ui_frame::focus</code>로 칸에 포커스를 요청한다.</dd>
+          <dt>확인</dt><dd>마우스로 고른 뒤 Tab을 누르면 칸 다음 자리로 간다.</dd>
+        </dl>
+
+        <h3>창 아래쪽 칸에서 목록이 칸을 덮는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>목록 자리를 <code>y = 칸 아래 + 2</code>로 손으로 정했다. 아래가 모자라면 host가 작업 영역 안으로 민다.</dd>
+          <dt>해결</dt><dd><code>menu_popup_config::below</code>로 칸 자리와 limit을 넘긴다. 아래가 모자라고 위가 들어가면 위로 뒤집는다.</dd>
+          <dt>확인</dt><dd>칸을 창 아래쪽에 두고 열면 목록 아래 끝이 칸 위 2 논리 픽셀에 있다.</dd>
+        </dl>
+
+        <h3>드롭다운 둘이 동시에 열린다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>라이브러리는 "한 번에 하나"를 강제하지 못한다. 드롭다운마다 따로 <code>bool</code>을 두고 열 때 다른 것을 닫지 않았다.</dd>
+          <dt>해결</dt><dd>열린 필드 owner 하나를 앱 상태로 든다. 새 칸을 열면 그 값을 갈아 끼운다(데모의 <code>open_popup_</code>).</dd>
+          <dt>확인</dt><dd>한 칸을 연 채 다른 칸을 누르면 앞의 목록이 다음 frame에 빠진다.</dd>
+        </dl>
+
+        <h3 id="faq">자주 묻는 질문</h3>
+        <div class="faq-list">
+          <details class="faq"><summary>드롭다운 목록은 어떤 요소로 짓나?</summary><div class="faq-a"><p class="faq-short"><code>menu_element</code>를 popup에 싣는다. 드롭다운 요소는 닫힌 칸뿐이다.</p><p>보통 <code>make_menu_popup</code>으로 짓는다. 목록의 키보드는 메뉴의 키다 (<a class="xref" href="#usage">사용 예</a>).</p></div></details>
+          <details class="faq"><summary><code>toggle</code>과 <code>set_open</code> 중 무엇을 주나?</summary><div class="faq-a"><p class="faq-short"><code>set_open</code>이다.</p><p>클릭과 보조 기술이 한 factory를 쓰고, 같은 명령이 겹쳐 와도 결과가 같다. <code>toggle</code>만 주면 보조 기술의 펼치기·접기가 거절된다.</p></div></details>
+          <details class="faq"><summary>목록 폭을 칸 폭에 맞추려면?</summary><div class="faq-a"><p class="faq-short"><code>menu_popup_config::width</code>에 <code>bounds().width / scale</code>를 준다.</p><p>0이면 <code>make_menu_popup</code>이 라벨·아이콘 열을 재서 정한다. 그때는 칸보다 좁거나 넓을 수 있다.</p></div></details>
+          <details class="faq"><summary>고른 값에 체크와 라디오 점 중 무엇을 쓰나?</summary><div class="faq-a"><p class="faq-short">둘 다 된다. 라디오 항목(<code>menu_item_kind::radio</code>)이면 보조 기술이 선택 상태도 읽는다.</p><p><code>examples/widgets</code>는 <code>action</code> 항목에 체크 아이콘을 단다. 이때 체크는 그림일 뿐이다.</p></div></details>
+          <details class="faq"><summary>값이 많으면?</summary><div class="faq-a"><p class="faq-short">popup 안에 검색 칸을 두고 메뉴를 좁힌다.</p><p>목록에 없는 텍스트도 받아야 하거나 후보가 서버에서 오면 <a class="xref" href="c-combo-box.html">콤보 박스</a>를 쓴다.</p></div></details>
+          <details class="faq"><summary>콤보 박스와 무엇이 다른가?</summary><div class="faq-a"><p class="faq-short">드롭다운은 고르기만 하고, 콤보 박스는 텍스트를 치면서 고른다.</p><p>드롭다운의 목록은 메뉴라서 열린 동안 키를 메뉴가 가져간다. 콤보의 후보는 가상 리스트이고 포커스는 텍스트 칸에 남는다.</p></div></details>
+          <details class="faq"><summary>칸 높이를 바꿀 수 있나?</summary><div class="faq-a"><p class="faq-short">된다. 담는 쪽이 준 자리를 그대로 쓴다.</p><p><code>dropdown_height</code>(28)는 예제들이 쓰는 기본 길이다. 텍스트는 칸 높이의 가운데에 그린다.</p></div></details>
+          <details class="faq"><summary>목록이 열린 동안 앱 단축키가 먹지 않는다.</summary><div class="faq-a"><p class="faq-short">메뉴가 쓰지 않은 키를 controller가 삼키기 때문이다.</p><p>메뉴가 떠 있는 동안의 규칙이다. 목록을 닫으면 단축키가 다시 온다 (<a class="xref" href="c-menu.html#keyboard">메뉴의 키</a>).</p></div></details>
+        </div>
+      </section>
+
+      <section class="sec" id="related" data-tab="관련">
+        <header class="sec-head">
+          <h2>함께 보는 문서</h2>
+          <p class="lede">드롭다운이 기대는 popup과 메뉴, 비슷한 고르기 컴포넌트, 긴 조리법이다.</p>
+        </header>
+        <h3>관련 컴포넌트</h3>
+        <ul class="hub-list">
+          <li><a href="c-popup.html"><span class="hub-t">팝업</span><span class="hub-d">목록을 띄우고 닫는 공통 규약, 필드 아래 자리 함수와 실습이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-menu.html"><span class="hub-t">메뉴</span><span class="hub-d">목록으로 쓰는 메뉴 popup의 항목·키·설정이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-combo-box.html"><span class="hub-t">콤보 박스</span><span class="hub-d">치면서 고르고, 목록에 없는 값도 받는 칸이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-split-button.html"><span class="hub-t">스플릿 버튼</span><span class="hub-d">기본 동작과 메뉴 화살표를 한 상자에 둔다. 여는 키를 스스로 단다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-segmented-control.html"><span class="hub-t">세그먼트 컨트롤</span><span class="hub-d">값이 두세 개면 모두 보이는 쪽이 낫다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-date-picker.html"><span class="hub-t">데이트 피커</span><span class="hub-d">같은 필드 popup 규약으로 캘린더를 연다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+        <h3>조리법</h3>
+        <ul class="hub-list">
+          <li><a href="popups.html#build-dropdown"><span class="hub-t">가장 작은 드롭다운</span><span class="hub-d"><code>examples/widgets</code>의 정렬 칸 전체 순서다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="popups.html#build-search"><span class="hub-t">검색 칸이 있는 목록</span><span class="hub-d">popup 안의 텍스트 입력, IME, 검색어로 좁힌 메뉴다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="popups.html#build-keys"><span class="hub-t">여는 키와 포커스 떠남 닫기</span><span class="hub-d">드롭다운에 필드 popup 규약의 나머지를 다는 코드다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="menus.html#build-below"><span class="hub-t">필드 아래에 붙는 메뉴</span><span class="hub-d"><code>menu_popup_config::below</code>로 위로 뒤집는 법이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+        <h3>개념</h3>
+        <ul class="hub-list">
+          <li><a href="menus.html#concepts"><span class="hub-t">popup은 frame의 별도 표면이다</span><span class="hub-d">닫힘 계기와 Esc의 순서, 열린 메뉴가 키를 독점하는 규칙이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="accessibility.html#build-actions"><span class="hub-t">보조 기술의 명령 받기</span><span class="hub-d">펼치기·접기가 절대 메시지가 되는 길이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="input.html#s7"><span class="hub-t">포커스의 규칙</span><span class="hub-d">Tab 자리와 포커스 떠남 액션이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+      </section>
+
+      <!-- auto:headers — tools/gen_pages.py가 manifest.json에서 채운다. 손으로 고치지 않는다. -->
+      <section class="sec" id="headers" data-toc="관련 헤더">
+        <header class="sec-head">
+          <h2>이 문서가 다루는 헤더</h2>
+          <p class="lede">이 문서의 내용이 기대는 공개 헤더다. 기호를 누르면 API 찾아보기에서 주석과 선언 원문을 본다.</p>
+        </header>
+        <div class="hdr-list">
+          <div class="hdr">
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/app/menu_popup.h" target="_blank" rel="noopener">include/luil/app/menu_popup.h</a><span class="n">최상위 기호 3</span></div>
+            <div class="hdr-syms"><a href="api.html#menu-popup-config" title="구조체"><span class="kb t">S</span>menu_popup_config</a><a href="api.html#make-menu-popup" title="함수"><span class="kb f">f</span>make_menu_popup</a><a href="api.html#make-menu-bar-popup" title="함수"><span class="kb f">f</span>make_menu_bar_popup</a></div>
+          </div>
+          <div class="hdr">
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/dropdown_element.h" target="_blank" rel="noopener">include/luil/ui/dropdown_element.h</a><span class="n">최상위 기호 3</span></div>
+            <div class="hdr-syms"><a href="api.html#dropdown-config" title="구조체"><span class="kb t">S</span>dropdown_config</a><a href="api.html#dropdown-height" title="상수"><span class="kb ">k</span>dropdown_height</a><a href="api.html#dropdown-element" title="클래스"><span class="kb t">C</span>dropdown_element</a></div>
+          </div>
+          <div class="hdr">
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/field_popup.h" target="_blank" rel="noopener">include/luil/ui/field_popup.h</a><span class="n">최상위 기호 8</span></div>
+            <div class="hdr-syms"><a href="api.html#field-popup-alignment" title="열거형"><span class="kb e">E</span>field_popup_alignment</a><a href="api.html#field-popup-anchor" title="구조체"><span class="kb t">S</span>field_popup_anchor</a><a href="api.html#field-popup-position" title="구조체"><span class="kb t">S</span>field_popup_position</a><a href="api.html#place-field-popup" title="함수"><span class="kb f">f</span>place_field_popup</a><a href="api.html#field-popup-key-handler" title="함수"><span class="kb f">f</span>field_popup_key_handler</a><a href="api.html#field-popup-side" title="열거형"><span class="kb e">E</span>field_popup_side</a><a href="api.html#field-popup-side-position" title="구조체"><span class="kb t">S</span>field_popup_side_position</a><a href="api.html#place-field-popup-at-side" title="함수"><span class="kb f">f</span>place_field_popup_at_side</a></div>
+          </div>
+        </div>
+      </section>
+      <!-- /auto:headers -->
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

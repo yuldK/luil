@@ -1,0 +1,947 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>창 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — 주 창을 띄우고 보조 창을 frame에 싣는 법, 창 설정, 창 배치(자리·크기·최대화)의 보고와 저장·복원, 닫힘과 수명 주기, 플랫폼마다 되는 것과 안 되는 것, 문제 해결.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+<style>
+  /* 개요의 세 자리 */
+  .wn-places { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); margin: 12px 0; }
+  .wn-places .panel h4 { display: flex; gap: 8px; align-items: center; }
+  .wn-places .panel h4 code { font-size: 13px; }
+  .wn-places .panel ul { margin: 0; padding-left: 1.1em; font-size: var(--fs-sm); color: var(--fg-2); display: grid; gap: 3px; }
+  /* 이벤트 탭의 순서 */
+  .wn-path { margin: 0; padding-left: 1.6em; display: grid; gap: 4px; font-size: var(--fs-sm); }
+  .wn-path li::marker { font-family: var(--font-code); color: var(--accent-ink); }
+  .wn-path .who { font-size: var(--fs-xs); color: var(--fg-3); margin-right: 6px; }
+  /* 문제 해결의 원인·해결·확인 */
+  .fix { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; margin: 0 0 6px; font-size: var(--fs-sm); }
+  .fix dt { color: var(--fg-3); font-weight: 600; }
+  .fix dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+  @media (max-width: 480px) { .fix { grid-template-columns: minmax(0, 1fr); gap: 2px; } .fix dd { margin-bottom: 6px; } }
+</style>
+</head>
+<body data-page="c-window">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head c-head">
+      <div class="crumbs" data-auto></div>
+      <div class="c-title">
+        <h1>창</h1>
+        <p class="summary">주 창과 보조 창을 띄우고, 창 배치(자리·크기·최대화)를 알리고 저장했다가 되돌리고, 닫힘과 수명 주기를 다루는 플랫폼 서비스다. 주 창은 진입점이 띄우고, 보조 창은 앱이 frame에 실으면 서고 빼면 사라진다.</p>
+        <p class="c-types"><code>window_config</code> <code>ui_window</code> <code>window_placement</code> <code>window_delegate</code> <code>app_delegate</code> <code>app_host</code> <code>run_application_window</code></p>
+      </div>
+    </header>
+
+    <div class="doc-body" data-tabs>
+
+      <section class="sec" id="overview" data-tab="개요">
+        <header class="sec-head">
+          <h2>창은 frame 요청이다</h2>
+          <p class="lede">앱은 창을 열고 닫는 함수를 부르지 않는다. 지금 있어야 할 창을 frame에 싣고, UI thread가 지난 값과 견주어 바뀐 것만 OS에 옮긴다. OS에서 오는 크기·배치·닫힘은 훅이 앱 메시지로 바꿔 돌려준다.</p>
+        </header>
+        <div class="prose">
+          <p>창에 관한 값은 세 자리 가운데 하나에 산다. 창을 만들 때 한 번 주는 설정, 매 frame 싣는 요청, OS 이벤트마다 UI thread가 부르는 훅이다. 어느 자리인지가 "실행 중에 바꿀 수 있나"와 "어느 thread에서 불리나"를 정한다.</p>
+        </div>
+        <div class="wn-places">
+          <div class="panel">
+            <h4><i class="ci" aria-hidden="true">&#xEB7F;</i><code>window_config</code></h4>
+            <ul>
+              <li>Windows 주 창을 만들 때 한 번 읽는다. 실행 중에 바꿀 길이 없다.</li>
+              <li>타이틀 바의 판정용 설정과 OS 제목, 처음 크기·자리, 저장해 둔 창 배치, 최소 크기.</li>
+              <li>macOS는 <code>macos::application_config</code>가 같은 자리다.</li>
+            </ul>
+          </div>
+          <div class="panel">
+            <h4><i class="ci" aria-hidden="true">&#xEB17;</i><code>ui_frame</code></h4>
+            <ul>
+              <li>logic thread가 매 frame 짓는다. 실으면 서고 빼면 사라진다.</li>
+              <li>보조 창(<code>windows</code>), 주 창 숨김·전체 화면·배치 요청·포커스 요청, 주 창 닫힘 훅.</li>
+              <li>마지막 frame의 값이 이긴다. 바뀐 것만 OS에 간다.</li>
+            </ul>
+          </div>
+          <div class="panel">
+            <h4><i class="ci" aria-hidden="true">&#xEAAD;</i><code>window_delegate</code></h4>
+            <ul>
+              <li>OS 이벤트마다 UI thread가 부른다. 기본 구현은 아무 일도 하지 않는다.</li>
+              <li>크기·배율, 창 배치 보고, 드래그 중 자리 고치기(macOS), 네이티브 창 핸들.</li>
+              <li>플랫폼 공통 부분은 <code>app_delegate</code>다. 수명 주기는 여기 있다.</li>
+            </ul>
+          </div>
+        </div>
+
+        <h3>이 서비스가 맞나</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>하고 싶은 것</th><th>쓰는 것</th><th>문서</th></tr></thead>
+            <tbody>
+              <tr><td>앱의 주 창을 띄우기</td><td><code>run_application_window</code> + <code>window_config</code></td><td><a class="xref" href="#usage">이 문서</a></td></tr>
+              <tr><td>도구 창·문서 창을 하나 더 열기</td><td><code>ui_frame::windows</code>의 <code>ui_window</code></td><td><a class="xref" href="#usage-secondary">이 문서</a></td></tr>
+              <tr><td>작업 표시줄에 따로 서는 창</td><td><code>ui_window::independent</code></td><td><a class="xref" href="#usage-secondary">이 문서</a></td></tr>
+              <tr><td>창의 자리·크기를 다음 실행에 되돌리기</td><td><code>window_placement</code> · <code>initial_placement</code></td><td><a class="xref" href="#usage-placement">이 문서</a></td></tr>
+              <tr><td>창 맨 위의 제목과 창 버튼</td><td><code>caption_element</code></td><td><a class="xref" href="c-title-bar.html">타이틀 바</a></td></tr>
+              <tr><td>창 경계를 넘는 메뉴·드롭다운</td><td><code>ui_frame::popups</code>의 <code>ui_popup</code></td><td><a class="xref" href="c-popup.html">팝업</a></td></tr>
+              <tr><td>창 안에서 다른 내용을 막는 모달</td><td><code>modal_host_element</code></td><td><a class="xref" href="c-dialog.html">다이얼로그</a></td></tr>
+              <tr><td>닫으면 트레이로 숨기기</td><td><code>ui_frame::close</code> + <code>main_hidden</code> + <code>ui_frame::tray</code></td><td><a class="xref" href="c-tray-icon.html">트레이 아이콘</a></td></tr>
+              <tr><td>화면 가장자리에 붙는 작은 판</td><td><code>ui_frame::docked_surfaces</code></td><td><a class="xref" href="window.html#build-windows">도킹 표면</a></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>상태는 누가 드는가</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>상태</th><th>임자</th><th>싣는 자리 · 돌아오는 길</th></tr></thead>
+            <tbody>
+              <tr><td>보조 창이 열려 있는가</td><td>앱</td><td><code>ui_frame::windows</code>의 항목. id로 가른다</td></tr>
+              <tr><td>주 창 숨김 · 전체 화면</td><td>앱</td><td><code>main_hidden</code> · <code>fullscreen</code></td></tr>
+              <tr><td>창 배치 (자리·크기·최대화·전체 화면)</td><td>사용자와 OS. 앱은 보고를 받아 적어 둔다</td><td>보고 <code>make_window_placement_message</code> · <code>ui_window::placement</code>, 요청 <code>window_placement_request</code> + <code>window_placement_revision</code></td></tr>
+              <tr><td>창 크기와 배율</td><td>OS</td><td><code>make_window_metrics_message</code> · <code>ui_window::metrics</code></td></tr>
+              <tr><td>창을 앞으로 세우기 · 포커스</td><td>앱</td><td><code>ui_frame::focus</code>. <code>focus_request::id</code>가 바뀔 때만 새 요청이다</td></tr>
+              <tr><td>닫힘을 어떻게 할지</td><td>앱</td><td>주 창 <code>ui_frame::close</code>, 보조 창 <code>ui_window::close</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <ul>
+            <li><strong>실으면 서고 빼면 사라진다.</strong> UI thread는 frame의 id 목록을 살아 있는 창과 맞춘다. 새 id는 만들고, 남은 id에는 최신 tree·타이틀 바·함수를 적용하고, 사라진 id는 파괴한다.</li>
+            <li><strong>id 이름 공간은 하나다.</strong> 주 창은 빈 id이고 <code>ui_window::id</code>·<code>ui_popup::id</code>·<code>ui_docked_surface::id</code>가 같은 이름 공간을 쓴다. popup의 <code>anchor</code>와 포커스 요청의 <code>surface</code>가 이 id를 가리킨다.</li>
+            <li><strong>만들 때 한 번만 읽는 값이 있다.</strong> 보조 창의 <code>x</code>·<code>y</code>·<code>width</code>·<code>height</code>·<code>screen_anchor</code>·<code>initial_placement</code>·<code>independent</code>는 생성 때만 읽는다. 그 뒤 자리는 사용자의 것이다.</li>
+            <li><strong>번호가 바뀔 때만 새 요청이다.</strong> 실행 중 배치 요청은 <code>window_placement_revision</code>이, 포커스·활성화 요청은 <code>focus_request::id</code>가 바뀐 frame에서만 이행한다.</li>
+          </ul>
+        </div>
+        <div class="callout key"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">하지 못하는 플랫폼은 받기만 한다</span>같은 frame을 네 플랫폼에 실어도 된다. Android·iOS는 <code>ui_frame::windows</code>를 받고 한 번 경고한 뒤 무시한다. 앱은 플랫폼마다 frame을 다르게 짓지 않는다. 무엇이 되는지는 <a class="xref" href="#platforms">플랫폼</a> 탭에 있다.</div></div>
+        <div class="prose">
+          <p>창의 실습은 따로 없다. 창 위쪽의 어느 자리가 드래그·창 버튼·크기 조절인지는 <a class="xref" href="c-title-bar.html#overview">타이틀 바</a>의 판정 지도에서 본다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="usage" data-tab="사용 예">
+        <header class="sec-head">
+          <h2>주 창 하나 띄우기</h2>
+          <p class="lede">진입점이 <code>window_config</code>와 driver·delegate로 <code>run_application_window</code>를 부르고, delegate가 크기 메시지를 짓고, logic thread가 그 크기로 frame을 짓는다. <code>examples/hello</code>의 코드다.</p>
+        </header>
+        <div class="code" data-lang="cpp" data-src="examples/hello/main.cpp:26-61" data-path="examples/hello/main.cpp" data-start="26"><script type="text/plain">
+int WINAPI wWinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPWSTR, _In_ int)
+{
+    // DPI 인지는 창을 만들기 전에 한 번 켠다.
+    luil::win32::enable_per_monitor_dpi_awareness();
+    // COM STA는 TSF(텍스트 입력)·파일 dialog가 요구한다.
+    // 이 예제는 텍스트 입력이 없지만 켜 두는 것이 관례다.
+    const luil::win32::com_sta_scope com {};
+
+    // 창의 겉모습과 정책이다. 길이는 전부 논리 96 DPI 기준 px다.
+    luil::win32::window_config config {};
+    config.class_name = L"Luil.Hello.Window";
+    config.caption.title = u8"hello luil";
+    config.caption.minimize_tooltip = u8"Minimize";
+    config.caption.maximize_tooltip = u8"Maximize or restore";
+    config.caption.close_tooltip = u8"Close";
+    config.initial_width = 800;
+    config.initial_height = 500;
+
+    // --position=x,y 로 창이 뜰 자리를 정한다 (물리 픽셀, 음수도 된다).
+    // 읽지 못하면 그냥 두어 OS가 정한다.
+    if (const auto arguments { luil::win32::command_line_arguments() }; arguments.has_value())
+        for (const std::u8string& argument : *arguments)
+            if (argument.starts_with(u8"--position="))
+                config.initial_position = luil::win32::parse_window_position(std::u8string_view { argument }.substr(11));
+
+    // 앱의 세 조각을 꽂는다.
+    // policy는 텍스트 입력·휠·단축키가 생길 때 구현한다 — 없으면 nullptr로 둔다.
+    hello::hello_driver driver {};
+    hello::hello_delegate delegate {};
+    luil::win32::window_environment environment {};
+    environment.driver = &driver;
+    environment.delegate = &delegate;
+
+    // 메시지 루프가 끝날 때까지 여기서 돈다. 반환값이 프로세스 종료 코드다.
+    return luil::win32::run_application_window(config, environment);
+}
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/hello/hello_app.cpp:126-130" data-path="examples/hello/hello_app.cpp" data-start="126"><script type="text/plain">
+    luil::app_message hello_delegate::make_window_metrics_message(const float width, const float height, const float scale)
+    {
+        // 창 크기가 바뀔 때마다 이 메시지가 오고, driver가 새 크기로 다시 배치한다.
+        return luil::app_message { metrics_intent { width, height, scale } };
+    }
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/hello/hello_app.cpp:33-43,112-124" data-path="examples/hello/hello_app.cpp" data-start="33"><script type="text/plain">
+        if (message.get<close_intent>() != nullptr)
+        {
+            // 종료 저장이 있다면 여기서 제출한다. 이 예제는 저장할 것이 없다.
+            closed_.store(true);
+            return;
+        }
+        if (const auto* const metrics { message.get<metrics_intent>() }; metrics != nullptr)
+        {
+            metrics_ = *metrics;
+            return;
+        }
+⋯@112
+        frame->tree = std::make_shared<const luil::ui_tree>(std::move(root));
+        return frame;
+    }
+
+    luil::app_message hello_driver::make_close_message()
+    {
+        return luil::app_message { close_intent {} };
+    }
+
+    bool hello_driver::shutdown_completed() const
+    {
+        return closed_.load();
+    }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>DPI 인지(<code>enable_per_monitor_dpi_awareness</code>)를 창보다 먼저 켠다. <code>com_sta_scope</code>는 파일 다이얼로그·텍스트 입력·OS 드래그 앤 드롭·작업 표시줄이 요구한다. 빠뜨리면 그 기능이 오류 없이 빠진다.</li>
+            <li><code>initial_width</code>·<code>initial_height</code>는 논리 96 DPI 픽셀이고, 만든 뒤 그 모니터의 배율로 다시 잡는다. <code>initial_position</code>은 <strong>물리 픽셀·가상 화면 좌표</strong>라 단위가 다르다.</li>
+            <li>크기 메시지의 값은 물리 픽셀이다. 첫 메시지는 첫 <code>make_frame()</code>보다 먼저 처리된다.</li>
+            <li>종료 신호(<code>make_close_message</code>가 지은 메시지)를 처리하는 <code>handle</code>이 저장을 제출하고 <code>shutdown_completed</code>를 참으로 둔다. 두 함수는 UI thread에서도 불려 <code>std::atomic&lt;bool&gt;</code>을 쓴다.</li>
+            <li>tree는 <a class="xref" href="c-title-bar.html#usage">타이틀 바의 사용 예</a>와 같다. 반환값이 프로세스 종료 코드다.</li>
+          </ul>
+          <p>macOS는 <code>macos::run_application</code>, Android·iOS는 각 host의 진입점이다. 같은 앱을 네 진입점에 꽂는 법은 <a class="xref" href="platforms.html#s4">플랫폼과 host</a>에 있다.</p>
+        </div>
+
+        <h3 id="usage-secondary">보조 창 띄우기</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/windows_page.cpp:1337-1356,1376-1377" data-path="examples/demo/windows_page.cpp" data-start="1337"><script type="text/plain">
+    std::vector<luil::win32::ui_window> windows_page::make_windows()
+    {
+        tool_menu_button_ = nullptr;
+        std::vector<luil::win32::ui_window> windows {};
+        if (tool_open_)
+        {
+            luil::win32::ui_window tool {};
+            tool.id = u8"tool";
+            tool.caption = make_tool_caption();
+            tool.x = tool_initial_x;
+            tool.y = tool_initial_y;
+            tool.width = tool_initial_width;
+            tool.height = tool_initial_height;
+            tool.minimum_width = 260.0f;
+            tool.minimum_height = 160.0f;
+            tool.tree = make_tool_tree();
+            tool.metrics = [](const float width, const float height, const float scale) { return luil::app_message { tool_window_metrics_intent { width, height, scale } }; };
+            tool.close = [] { return luil::make_app_action(tool_window_toggle_intent { false }); };
+            windows.push_back(std::move(tool));
+        }
+⋯@1376
+        return windows;
+    }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>열림은 앱 상태다. 열려 있으면 싣고, 다음 frame에서 빼면 창이 사라진다.</li>
+            <li><code>x</code>·<code>y</code>는 주 창 client 기준 논리 픽셀이고 만들 때 한 번만 읽는다. <code>width</code>·<code>height</code>가 0 이하면 창을 만들지 않는다. 최소 크기는 살아 있는 정책이다.</li>
+            <li>tree는 그 창 client의 (0,0)에서 시작하는 따로 된 tree다. 맨 위에 <code>caption_element</code>를 앱이 담는다. 크기·배율이 바뀌면 <code>metrics</code>가 메시지를 낸다. 메시지가 오기 전(창이 만들어지는 frame)에는 요청 크기 × 배율로 레이아웃을 잡는다.</li>
+            <li>타이틀 바의 닫기와 Alt+F4는 <code>close</code>의 동작만 낸다. 창을 없애는 것은 앱이 목록에서 빼는 것이다. 비워 두면 닫기가 아무 일도 하지 않는다.</li>
+            <li>기본은 주 창이 소유하는 창(주 창 위에 뜨고 함께 숨는다)이다. <code>independent</code>면 작업 표시줄에 따로 서고 따로 최소화된다. 만들 때 정하므로 바꾸려면 id를 빼고 다시 싣는다.</li>
+          </ul>
+          <p>보조 창에 붙인 popup, 독립 창의 작업 표시줄 요청, 도킹 표면은 <a class="xref" href="window.html#build-windows">만들기: 창 하나와 여러 창</a>에 있다.</p>
+        </div>
+
+        <h3 id="usage-placement">창 배치를 저장했다가 되돌리기</h3>
+        <div class="code tall" data-lang="cpp" data-label="주 창의 배치를 저장했다가 되돌리기 (직접 작성)" data-compile="pre-window-placement"><script type="text/plain">
+// 저장 형식(파일·레지스트리)은 앱의 몫이다. 여기서는 load_placement/save_placement 두 함수로만 둔다.
+namespace placement_app {
+    struct placement_intent
+    {
+        luil::window_placement placement {};
+    };
+    struct close_intent
+    {
+    };
+
+    std::optional<luil::window_placement> load_placement();
+    void save_placement(const luil::window_placement& placement);
+
+    class driver final : public luil::logic_driver
+    {
+    public:
+        void handle(luil::app_message message) override
+        {
+            // 보고는 받은 그대로가 저장할 값이다 (x·y는 작업 영역 좌표, 크기는 물리 픽셀, fullscreen이면 돌아갈 자리).
+            if (const auto* const reported { message.get<placement_intent>() }; reported != nullptr)
+                placement_ = reported->placement;
+            else if (message.get<close_intent>() != nullptr)
+            {
+                // 종료 직전의 배치 보고는 종료 신호보다 먼저 게시된다 (같은 inbox의 순서).
+                if (placement_.valid())
+                    save_placement(placement_);
+                closed_.store(true);
+            }
+        }
+
+        // tree는 타이틀 바의 사용 예와 같아 뺐다. 이대로면 빈 창이 선다.
+        [[nodiscard]] std::shared_ptr<const luil::ui_frame> make_frame() override
+        {
+            return std::make_shared<luil::ui_frame>();
+        }
+
+        [[nodiscard]] luil::app_message make_close_message() override
+        {
+            return luil::app_message { close_intent {} };
+        }
+
+        [[nodiscard]] bool shutdown_completed() const override
+        {
+            return closed_.load();
+        }
+
+    private:
+        luil::window_placement placement_ {};
+        std::atomic<bool> closed_ { false };
+    };
+
+    class delegate final : public luil::win32::window_delegate
+    {
+    public:
+        // 첫 표시 직후(저장값이 없을 때도), 드래그 끝, 드래그 밖의 이동·크기·최대화, 전체 화면 전환, 종료 직전에 온다.
+        [[nodiscard]] luil::app_message make_window_placement_message(const luil::window_placement& placement) override
+        {
+            return luil::app_message { placement_intent { placement } };
+        }
+    };
+
+    inline int run()
+    {
+        luil::win32::window_config config {};
+        config.caption.title = u8"placement app";
+        // 잘못된 값·화면 밖·최소 크기 미만이면 통째로 무시되고 initial_position·initial_width·initial_height로 물러선다.
+        config.initial_placement = load_placement();
+        driver logic {};
+        delegate hooks {};
+        luil::win32::window_environment environment {};
+        environment.driver = &logic;
+        environment.delegate = &hooks;
+        return luil::win32::run_application_window(config, environment);
+    }
+}
+</script></div>
+        <script type="text/plain" id="pre-window-placement" data-prelude>
+#include "luil/app/app_host.h"
+#include "luil/win32/win32_window.h"
+#include <atomic>
+#include <memory>
+#include <optional>
+namespace sample {
+/*SAMPLE*/
+}
+</script>
+        <div class="prose">
+          <p>라이브러리는 창 배치를 <strong>알리고 요청을 적용할 뿐</strong>이다. 어디에 어떻게 적을지는 앱이 정한다. 저장소의 예제(데모)는 아직 <code>initial_placement</code>가 생기기 전의 길을 쓴다. 위는 새 앱이 쓸 길을 손으로 묶은 것이다.</p>
+          <ul>
+            <li>받은 <code>window_placement</code>를 그대로 저장했다가 <code>initial_placement</code>에 그대로 넣는다. x·y는 <strong>작업 영역 좌표</strong>이고 크기는 물리 픽셀이다. <code>fullscreen</code>이 참이면 나머지는 "전체 화면을 풀면 돌아갈 자리"다.</li>
+            <li><code>initial_placement</code>는 첫 표시·첫 frame 전에 적용되고 <code>initial_position</code>·처음 크기보다 앞선다. 크기가 양수가 아니거나, 어느 모니터에도 걸치지 않거나, 그 모니터에서 잰 최소 크기보다 작으면 <strong>통째로</strong> 무시한다.</li>
+            <li>보조 창은 <code>ui_window::placement</code>로 받고 <code>ui_window::initial_placement</code>로 되돌린다. 규약이 같고 <code>fullscreen</code>은 늘 거짓이다.</li>
+            <li>실행 중에 옮기려면 <code>window_placement_request</code>를 싣고 <code>window_placement_revision</code>을 올린다. 저장 자리가 화면 밖이면 크기만 적용하고, 주 창이 숨었거나 아직 보이지 않으면 미룬다.</li>
+          </ul>
+          <p>주 창과 보조 창을 함께 저장하는 예제와 데모의 옛 길은 <a class="xref" href="window.html#build-windows">만들기: 창 하나와 여러 창</a>의 "배치 저장과 복원"에 있다.</p>
+        </div>
+
+        <h3 id="usage-close">닫기를 앱이 정하기</h3>
+        <div class="prose">
+          <ul>
+            <li><code>ui_frame::close</code>가 비어 있으면 주 창의 닫기(타이틀 바·Alt+F4·작업 표시줄·<code>ui_command::window_close</code>)가 앱을 끝낸다. 보조 창도 함께 사라진다.</li>
+            <li>있으면 <strong>그 동작만 내고 아무것도 닫지 않는다.</strong> 게시된 frame당 한 번이다. 독립 창을 남기려면 <code>main_hidden</code>으로 주 창을 숨기고, 끝내려면 <code>ui_command::application_exit</code>를 낸다.</li>
+            <li>logic thread가 비동기 작업을 기다렸다가 끝낼 때는 <code>app_host::post_ui_command</code>로 <code>application_exit</code>(훅을 거치지 않는다)나 <code>window_close</code>(훅을 다시 거친다)를 낸다.</li>
+          </ul>
+          <p>닫으면 트레이로 숨기는 앱은 <a class="xref" href="window.html#build-shell">만들기: 셸 통합</a>의 "닫으면 트레이로 숨기기", 닫힘 계기마다의 표는 <a class="xref" href="window.html#build-lifecycle">만들기: 닫힘과 수명 주기</a>에 있다.</p>
+        </div>
+
+        <h3 id="usage-fullscreen">전체 화면과 앞으로 세우기</h3>
+        <div class="prose">
+          <ul>
+            <li>명령 <code>ui_command::window_toggle_fullscreen</code>은 지금 상태를 뒤집는다. frame 상태 <code>ui_frame::fullscreen</code>은 앱이 정한 값을 매 게시마다 맞춘다. 값을 싣는 앱은 <strong>배치 보고의 <code>fullscreen</code>을 되비추지 않는다</strong>.</li>
+            <li>창을 앞으로 세우려면 <code>focus_request</code>에 새 번호와 <code>activate = true</code>를 싣는다. 앱이 앞 창이 아니면 OS가 막고 작업 표시줄 버튼만 깜빡일 수 있다.</li>
+            <li>드래그해 떼어 낸 탭을 놓은 화면 점에 새 창을 세우려면 <code>ui_window::screen_anchor</code>(<code>window_screen_anchor</code>)를 쓴다. 잡은 점은 출발 창의 배율로 나눠 논리 점으로 바꾼다 (<a class="xref" href="window.html#build-windows">탭을 떼어 새 창 세우기</a>).</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="config" data-tab="설정">
+        <header class="sec-head">
+          <h2>창 설정과 요청 구조체</h2>
+          <p class="lede">선언 원문이다. 주석이 곧 설명이고, 표는 자주 찾는 필드만 추렸다. 모든 필드는 <a class="xref" href="api.html#win32--window-config">API 찾아보기</a>에 있다.</p>
+        </header>
+
+        <h3 id="config-window"><code>window_config</code> (Windows 주 창)</h3>
+        <div class="code" data-lang="cpp" data-src="include/luil/win32/win32_window.h:310-334,382-391" data-path="include/luil/win32/win32_window.h" data-start="310"><script type="text/plain">
+    // 창의 겉모습과 정책이다.
+    // 값만 바꾸면 되도록 한곳에 모아 둔다 (단위를 별도로 적지 않은 크기는 논리 96 DPI 기준 px).
+    struct window_config
+    {
+        std::wstring class_name { L"Luil.Window" };
+        // caption의 제목·아이콘·툴팁이다.
+        // Win32 창 제목도 title에서 만든다.
+        caption_config caption {};
+        int initial_width { 1280 };
+        int initial_height { 720 };
+        // 비어 있으면 OS가 자리를 정한다 (`CW_USEDEFAULT`) — 지금까지의 동작이다.
+        //  - 없음을 말하는 법은 이 `optional` 하나다. x·y를 따로 optional로 두면
+        //    "x만 정한 창"이라는 불가능한 조합이 생긴다.
+        std::optional<window_position> initial_position {};
+        // 사용자가 이보다 작게 줄일 수 없는 client 영역 크기다.
+        int minimum_client_width { 480 };
+        int minimum_client_height { 320 };
+        // 창 가장자리에서 크기 조절로 잡히는 두께다.
+        // 좁을수록 가장자리에 붙은 UI(스크롤 막대)를 잡기 쉽다.
+        // 모서리는 가장자리보다 넓게 두어야 잡기 쉽다.
+        int resize_border_thickness { 4 };
+        int resize_corner_thickness { 10 };
+        // 실행 파일 resource의 창 아이콘 id다.
+        // 0이면 시스템 기본 아이콘이다.
+        int icon_resource { 0 };
+⋯@382
+        // 저장 배치를 첫 표시·첫 frame 전에 적용한다. initial_position과 초기 논리 크기보다 우선한다.
+        // x·y는 GetWindowPlacement로 보고한 작업 영역 좌표, 크기는 물리 픽셀이다.
+        // 대상 모니터의 DPI로 최소 크기를 검사하며, 잘못된 값·화면 밖 배치는 전체를 무시한다.
+        // 비어 있거나 무시된 배치는 기존 initial_position·initial_width·initial_height를 따른다.
+        // STARTUPINFO의 비활성·최소화·숨김 실행 정책은 유지한다.
+        std::optional<window_placement> initial_placement {};
+        // 앱 식별이다. 비어 있으면 지금처럼 세우지 않고, OS 알림은 `unsupported`다.
+        //  - smoke test(`smoke_test`)는 id를 검사만 하고 적용하지 않는다.
+        app_identity identity {};
+    };
+</script></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>필드</th><th>기본값</th><th>뜻 · 주의</th></tr></thead>
+            <tbody>
+              <tr><td><code>caption</code></td><td><code>{}</code></td><td>판정용 창 버튼 집합·치수와 OS 제목. <strong>창을 만들 때 한 번</strong> 읽는다. tree의 타이틀 바와 같은 값을 준다</td></tr>
+              <tr><td><code>initial_width</code> · <code>initial_height</code></td><td>1280 · 720</td><td>논리 크기. 만든 뒤 그 모니터의 배율로 다시 잡는다</td></tr>
+              <tr><td><code>initial_position</code></td><td>없음 (OS가 정한다)</td><td><strong>물리 픽셀·가상 화면 좌표</strong>. 크기와 단위가 다르다. <code>parse_window_position</code>이 <code>"x,y"</code>를 읽는다</td></tr>
+              <tr><td><code>initial_placement</code></td><td>없음</td><td>저장해 둔 창 배치. 위 둘보다 앞선다. 잘못되거나 화면 밖이면 통째로 무시</td></tr>
+              <tr><td><code>minimum_client_width</code> · <code>minimum_client_height</code></td><td>480 · 320</td><td>사용자가 줄일 수 없는 client 크기 (논리). 저장 배치의 검사에도 쓴다</td></tr>
+              <tr><td><code>resize_border_thickness</code> · <code>resize_corner_thickness</code></td><td>4 · 10</td><td>가장자리·모서리의 크기 조절 두께 (논리)</td></tr>
+              <tr><td><code>icon_resource</code></td><td>0</td><td>실행 파일 리소스의 창 아이콘 id. 0이면 시스템 기본</td></tr>
+              <tr><td><code>presentation</code></td><td><code>window_presentation::standard</code></td><td><code>layered</code>는 CPU 렌더러·주 창 전용. 크기 변경이 한두 frame 늦게 따라온다</td></tr>
+              <tr><td><code>identity</code></td><td>비어 있음</td><td>앱 식별(AUMID). 이 프로세스의 창이 모두 이 id로 작업 표시줄에 묶인다</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 id="config-environment"><code>window_environment</code></h3>
+        <div class="code" data-lang="cpp" data-src="include/luil/win32/win32_window.h:514-531" data-path="include/luil/win32/win32_window.h" data-start="514"><script type="text/plain">
+    struct window_environment
+    {
+        logic_driver* driver { nullptr };
+        interaction_policy* policy { nullptr };
+        window_delegate* delegate { nullptr };
+        // 이 프로세스의 단일 인스턴스다. 첫째(`primary()`)이면 주 창이 같은 이름의 둘째가 보낸 인자를 받는다
+        // (`window_delegate::on_instance_arguments`). 창보다 오래 살아야 한다.
+        //  - 비었거나 둘째이거나 host가 없는 smoke 모드이거나 delegate가 없으면 받지 않는다. 보내는 쪽은 `not_found`를 본다.
+        const single_instance* instance { nullptr };
+        // 관리자 권한으로 도는 첫째가 낮은 권한 프로세스(일반 권한의 탐색기에서 연 파일)의 인자도 받는다 (UIPI를 연다).
+        //  - 기본은 닫힘이다. 인자가 높은 권한 앱의 입력이 되므로 앱이 그 위험을 알고 켠다.
+        //    닫힌 채 낮은 권한 둘째가 보내면 `send_to_primary`가 접근 거부로 `failed`다.
+        //  - 샌드박스 안의 프로세스를 포함해 낮은 권한 프로세스가 인자를 먹일 수 있다.
+        bool instance_from_lower_integrity { false };
+    };
+
+    // 실행 module은 라이브러리가 스스로 얻는다 (Win32 HINSTANCE를 받지 않는다).
+    int run_application_window(const window_config& config, const window_environment& environment);
+</script></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>필드</th><th>비면</th></tr></thead>
+            <tbody>
+              <tr><td><code>driver</code></td><td>host 없이 타이틀 바만 그리는 smoke 화면이다</td></tr>
+              <tr><td><code>policy</code></td><td>앱 정책(단축키·텍스트 입력 대상)이 없다</td></tr>
+              <tr><td><code>delegate</code></td><td>UI thread 훅이 없다. 크기 메시지도 배치 보고도 오지 않는다</td></tr>
+              <tr><td><code>instance</code></td><td>둘째 인스턴스의 인자를 받지 않는다. 달면 창보다 오래 살아야 한다</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 id="config-ui-window"><code>ui_window</code> (보조 창)</h3>
+        <div class="code tall" data-lang="cpp" data-src="include/luil/app/app_host.h:184-248" data-path="include/luil/app/app_host.h" data-start="184"><script type="text/plain">
+    // 주 창 곁의 보조 top-level 창 하나다. 기본은 주 창이 소유하는 도구·문서 창이고, `independent`면 주 창에 매이지
+    // 않는 창이다 (브라우저의 창 하나처럼).
+    // 열림·닫힘은 popup처럼 앱 상태다: frame에 실으면 창이 생기고 빼면 사라진다.
+    // 자기 캡션(custom caption)·테두리·DPI를 갖고 화면 어디로든 움직인다
+    // (multi-window-design.md).
+    // tree는 그 창 client의 (0,0)에서 시작하는 분리 tree이고,
+    // 주 창처럼 caption_element를 tree 맨 위에 앱이 담는다.
+    struct ui_window
+    {
+        // 표면 id다. popup id와 같은 이름 공간을 쓴다.
+        std::u8string id {};
+        // custom caption의 제목·아이콘·툴팁이다.
+        // 비클라이언트 hit test가 이 metrics를 쓴다.
+        caption_config caption {};
+        // 초기 배치다 (논리 픽셀). x·y는 주 창 client 기준이다.
+        // 창을 만들 때 한 번만 쓰고, 이후의 이동·크기 조절은 사용자의 것이다 (앱은 `placement`로 그 결과를 받는다).
+        //  - 화면 자리로 놓으려면 `screen_anchor`, 저장해 둔 배치로 되돌리려면 `initial_placement`다. 둘이 x·y보다 앞선다.
+        float x { 0.0f };
+        float y { 0.0f };
+        // client 크기다. 0 이하면 창을 만들지 않는다.
+        float width { 0.0f };
+        float height { 0.0f };
+        // 사용자가 이보다 작게 줄일 수 없는 client 크기다.
+        float minimum_width { 200.0f };
+        float minimum_height { 120.0f };
+        std::shared_ptr<const ui_tree> tree {};
+        // 크기·배율이 정해지거나 바뀔 때 게시할 메시지다 (생성 직후·크기 조절·DPI 변경).
+        // 앱은 이것으로 그 창의 tree를 다시 배치한다.
+        // 비어 있으면 알리지 않는다 (고정 배치 창).
+        std::function<app_message(float width, float height, float scale)> metrics {};
+        // 닫힘 요청(캡션 close, Alt+F4)에서 낼 메시지다.
+        // UI thread는 이 메시지만 내고, 창을 없애는 것은 앱이 목록에서 빼는 것이다.
+        // 비어 있으면 닫힘 요청을 무시한다 (앱이 다른 경로로만 닫는 창).
+        std::function<input_action()> close {};
+        // 화면 자리로 만든다 (끌어 낸 탭을 놓은 자리에 새 창을 세울 때 — `drag_release::screen`).
+        // 있으면 `x`·`y` 대신 쓴다. 만들 때 한 번만이다.
+        std::optional<window_screen_anchor> screen_anchor {};
+        // 주 창에 매이지 않는 최상위 창이다 — 작업 표시줄에 따로 서고, 따로 최소화되고, 주 창 위에 붙어 있지 않다.
+        // 거짓(기본)이면 지금처럼 주 창이 소유하는 창이다 (주 창 위에 뜨고 주 창과 함께 숨는다).
+        //  - 만들 때 정한다. 같은 id로 값을 바꿔 실어도 살아 있는 창은 그대로다 — 바꾸려면 id를 빼고 다시 싣는다.
+        //  - 여전히 앱 상태다. 목록에서 빼면 사라지고, 주 창과 같은 입력 pump·renderer 정책·popup 앵커를 쓴다.
+        //  - 주 창이 닫힐 때 이 창들을 어떻게 할지는 앱이 `ui_frame::close`로 정한다 (multi-window-design.md).
+        bool independent { false };
+        // 저장해 둔 배치로 만든다. 있으면 `x`·`y`·크기·`screen_anchor`보다 앞선다.
+        //  - 값의 규약은 주 창의 `window_config::initial_placement`와 같다 — `placement`로 받은 그대로다
+        //    (x·y는 작업 영역 좌표, 크기는 물리 픽셀). 잘못된 값·화면 밖 배치는 통째로 무시한다.
+        //  - `fullscreen`은 보지 않는다. 전체 화면은 주 창의 것이다.
+        std::optional<window_placement> initial_placement {};
+        // 처음 표시한 자리와 이동·크기·최대화 변경을 알린다. 끌기 안에서는 끝에 한 번 알린다.
+        //  - 앱은 받은 값을 저장했다가 다음 실행의 `initial_placement`로 되돌린다. 주 창의
+        //    `window_delegate::make_window_placement_message`와 같은 값이다 (`fullscreen`은 늘 거짓).
+        //  - 비어 있으면 알리지 않는다.
+        std::function<app_message(const window_placement&)> placement {};
+        // 이 창 뒤의 배경 효과다. 주 창(`ui_frame::backdrop`)과 같은 규칙으로 서고, 기본값이면 지금까지의 창이다.
+        //  - 효과가 선 창은 바탕과 캡션이 `backdrop_background`다. 비활성 창에서는 OS가 효과를 단색으로 깐다 (주 창과 같다).
+        //  - 상태는 주 창처럼 알린다 (`win32::backdrop_report::surface`가 이 창의 id다).
+        //  - 같은 id에서 이 값만 바뀌면 창을 다시 만들지 않고 효과만 다시 건다.
+        window_backdrop backdrop { window_backdrop::none };
+        // 이 창의 작업 표시줄 단추에 바라는 진행률과 오버레이다 (`independent`인 창만 읽는다).
+        //  - 소유된 창은 단추가 없어 읽지 않는다. 독립 창은 주 창(`ui_frame::taskbar`)과 따로 단추가 서므로 요청도 따로 건다.
+        //  - 창이 사라지면 그 창의 기록과 아이콘도 함께 사라진다. 상태는 주 창처럼 알린다
+        //    (`win32::taskbar_report::surface`가 이 창의 id다).
+        //  - 점프 목록(`taskbar_request::jump_list`)은 앱마다 하나라 이 창의 것은 읽지 않는다. 주 창의 것이 이 창 단추에도 보인다.
+        taskbar_request taskbar {};
+    };
+</script></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>필드</th><th>기본값</th><th>비면 · 주의</th></tr></thead>
+            <tbody>
+              <tr><td><code>id</code></td><td>빈 문자열</td><td>popup·도킹 표면과 같은 이름 공간. 주 창이 빈 id다</td></tr>
+              <tr><td><code>caption</code></td><td><code>{}</code></td><td>frame마다 다시 실린다. 판정·창 스타일·OS 제목이 따라온다</td></tr>
+              <tr><td><code>width</code> · <code>height</code></td><td>0</td><td><strong>0 이하면 창을 만들지 않는다</strong></td></tr>
+              <tr><td><code>minimum_width</code> · <code>minimum_height</code></td><td>200 · 120</td><td>살아 있는 정책 (논리)</td></tr>
+              <tr><td><code>x</code> · <code>y</code> · <code>screen_anchor</code> · <code>initial_placement</code></td><td>0 · 없음 · 없음</td><td>만들 때 한 번만 읽는다. 앞설수록 뒤의 것을 덮는다: <code>initial_placement</code> → <code>screen_anchor</code> → <code>x</code>·<code>y</code></td></tr>
+              <tr><td><code>independent</code></td><td>거짓</td><td>주 창이 소유한다 (주 창 위에 뜨고 함께 숨는다). 만들 때 정한다</td></tr>
+              <tr><td><code>close</code></td><td>없음</td><td><strong>닫기 버튼과 Alt+F4가 아무 일도 하지 않는다</strong></td></tr>
+              <tr><td><code>metrics</code> · <code>placement</code></td><td>없음</td><td>크기·배율을 알리지 않는다 · 배치를 알리지 않는다</td></tr>
+              <tr><td><code>taskbar</code></td><td><code>{}</code></td><td><code>independent</code>인 창만 읽는다 (<a class="xref" href="c-taskbar.html">작업 표시줄</a>)</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 id="config-placement"><code>window_placement</code></h3>
+        <div class="code" data-lang="cpp" data-src="include/luil/app/app_host.h:31-62" data-path="include/luil/app/app_host.h" data-start="31"><script type="text/plain">
+    // 저장·복원되는 창 배치다.
+    struct window_placement
+    {
+        int x { 0 };
+        int y { 0 };
+        int width { 0 };
+        int height { 0 };
+        bool maximized { false };
+        // 창이 화면을 덮고 있는가다 (주 창 전용 — 전체 화면은 주 창의 것이라 보조 창의 배치에서는 늘 거짓이다).
+        //
+        // **참이면 나머지 값은 지금 창의 사각형이 아니라 "돌아갈 자리"다.**
+        // 전체 화면 창의 사각형은 모니터가 정하므로 적어 둘 것이 없고, 적어 둘
+        // 가치가 있는 것은 나올 때 되돌아갈 배치뿐이다. 그래서 이 값을 그대로
+        // 저장했다가 그대로 다시 넣으면 **전체 화면으로 열리면서 돌아갈 자리도 함께
+        // 산다** — 둘을 따로 저장하지 않아도 되는 이유다.
+        //  - `maximized`는 뜻이 그대로이고 이 값과 **겹쳐 쓴다.** 둘 다 참이면
+        //    "지금은 전체 화면, 나오면 최대화된 창"이다. 최대화 상태에서 전체
+        //    화면에 들어간 사용자가 나왔을 때 창이 복원 크기로 앉지 않는 길이
+        //    그것이다.
+        //  - 전체 화면은 테두리 없는 창이다 (독점 전체 화면은 합성 스왑체인에
+        //    설 수 없다 — docs/concepts/window.md).
+        //  - **꼬리에 둔다.** 이 집합체를 위치 초기화로 짓는 앱이 있어
+        //    (examples/demo_main.cpp) 가운데 끼우면 그 자리들의 뜻이 조용히 어긋난다.
+        bool fullscreen { false };
+
+        [[nodiscard]] bool valid() const noexcept
+        {
+            return width > 0 && height > 0;
+        }
+
+        [[nodiscard]] bool operator==(const window_placement&) const noexcept = default;
+    };
+</script></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>필드</th><th>기본값</th><th>뜻 · 주의</th></tr></thead>
+            <tbody>
+              <tr><td><code>x</code> · <code>y</code></td><td>0</td><td>Windows는 <strong>작업 영역 좌표</strong>, macOS는 창 내용의 왼쪽 위 (주 화면 왼쪽 위 원점)</td></tr>
+              <tr><td><code>width</code> · <code>height</code></td><td>0</td><td>물리 픽셀 (macOS는 내용 픽셀). <code>valid()</code>는 둘이 양수인지만 본다</td></tr>
+              <tr><td><code>maximized</code></td><td>거짓</td><td>최대화된 창. <code>fullscreen</code>과 함께 참이면 "지금은 전체 화면, 나오면 최대화"다</td></tr>
+              <tr><td><code>fullscreen</code></td><td>거짓</td><td>주 창 전용. 참이면 나머지는 돌아갈 자리다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose small"><p>손상된 저장값이 화면 좌표 덧셈에서 넘치지 않는지는 <code>placement_in_screen_range</code>가 본다. <code>initial_placement</code>를 적용하는 쪽이 이것으로 먼저 거른다.</p></div>
+
+        <h3 id="config-frame"><code>ui_frame</code>의 창 칸</h3>
+        <div class="code tall" data-lang="cpp" data-src="include/luil/app/app_host.h:471-480,503-506,516-534,559-574" data-path="include/luil/app/app_host.h" data-start="471"><script type="text/plain">
+    struct ui_frame
+    {
+        std::shared_ptr<const ui_tree> tree {};
+        // 창 경계를 넘을 수 있는 popup들이다.
+        // 뒤에 있는 것이 위에 온다.
+        std::vector<ui_popup> popups {};
+        // 주 창 곁의 보조 top-level 창들이다.
+        std::vector<ui_window> windows {};
+        // 일반 창과 따로 화면에 붙는 도킹 표면들이다 (docked-surface-design.md).
+        std::vector<ui_docked_surface> docked_surfaces {};
+⋯@503
+        // 창 배치 적용 요청이다.
+        // revision이 바뀐 경우에만 UI thread가 적용한다.
+        std::uint64_t window_placement_revision { 0 };
+        std::optional<window_placement> window_placement_request {};
+⋯@516
+        // 주 창의 닫힘 요청(캡션 close, Alt+F4, 작업 표시줄 닫기, `ui_command::window_close`)에서 낼 동작이다.
+        //  - 비어 있으면 지금처럼 앱을 끝낸다 (다른 창도 함께 사라진다).
+        //  - 있으면 이 동작만 내고 아무것도 닫지 않는다. 나머지 창을 어떻게 할지는 앱이 정한다: 독립 창
+        //    (`ui_window::independent`)을 남기려면 `main_hidden`으로 주 창을 숨기고, 끝내려면
+        //    `ui_command::application_exit`를 낸다.
+        //  - 보조 창의 `close`처럼 게시된 frame당 한 번만 낸다. 같은 frame에 거듭 와도 앱이 넘치지 않는다.
+        //  - 세션 종료(로그오프·재시작)는 이것을 거치지 않고 끝낸다 — 저장은 종료 메시지가 한다.
+        //  - logic이나 input thread가 멈췄으면(`app_host::faulted`) 이것을 부르지 않고 끝낸다. 낸 동작을 받을 logic이 없다.
+        //  - logic thread가 비동기 작업을 기다렸다가 끝낼 때는 `app_host::post_ui_command`로 `application_exit`(훅을 거치지
+        //    않는다)나 `window_close`(훅을 다시 거친다)를 낸다.
+        std::function<input_action()> close {};
+        // 주 창을 숨긴다 (작업 표시줄에서도 빠진다). 독립 창만 남기고 앱을 계속 돌리는 동안이다.
+        //  - 주 창이 소유한 보조 창과 주 창에 앵커한 popup은 함께 숨지 않는다 — 앱이 같은 frame에서 뺀다.
+        //  - 숨긴 동안에도 앱은 살아 있다. 마지막 창을 닫을 때 `ui_command::application_exit`를 내는 것은 앱의 몫이다.
+        bool main_hidden { false };
+        // 나중에 서는 초점·활성화 요청이다 (`focus_request`). 비어 있으면 요청이 없다.
+        std::optional<focus_request> focus {};
+        // 초점 요청의 결과를 알릴 메시지다. 비어 있으면 알리지 않는다.
+        std::function<app_message(std::uint64_t id, focus_request_outcome outcome)> focus_report {};
+⋯@559
+        // 주 창에 바라는 전체 화면 상태다. 빈 값이면 명령과 배치 요청이 정한다.
+        // 보인 뒤 게시 wake에서 대조하며 같은 frame의 배치 요청보다 우선한다.
+        //  - **앱이 정한 값만 싣는다.** 배치 보고의 `fullscreen`을 여기에 되비추지 않는다. 대조는 게시마다 하고
+        //    전환마다 보고가 나가므로, 보고를 되비추면 늦게 도착한 보고와 새 frame이 서로를 뒤집어 전체 화면이
+        //    끝없이 들락거린다.
+        //  - 이 값을 싣는 앱은 `ui_command::window_toggle_fullscreen`을 쓰지 않고 자기 상태를 뒤집는다. 명령이 뒤집은
+        //    상태는 다음 게시 wake가 이 값으로 되돌린다.
+        //  - 최소화된 동안에는 전환을 미루고 창이 되살아난 뒤에 대조한다.
+        //  - 하지 못하는 플랫폼(Android)은 받고 무시한다.
+        std::optional<bool> fullscreen {};
+        // 주 창이 다른 앱의 창 위에 늘 뜨는가다 (Windows의 topmost). 빈 값이면 시작 설정을 그대로 둔다.
+        //  - 바뀐 frame에서 옮긴다. 앱 상태 하나로 싣는다 (`topmost = state_.pinned;`).
+        //  - macOS는 `NSFloatingWindowLevel`이다. 시작 값은 `macos::application_config::topmost`다.
+        //  - Win32·Android는 아직 읽지 않는다.
+        std::optional<bool> topmost {};
+    };
+</script></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>칸</th><th>기본값</th><th>뜻 · 주의</th></tr></thead>
+            <tbody>
+              <tr><td><code>windows</code></td><td>빈 목록</td><td>실으면 서고 빼면 사라진다</td></tr>
+              <tr><td><code>close</code></td><td>없음</td><td>비면 주 창 닫기가 앱을 끝낸다. 있으면 그 동작만 내고 아무것도 닫지 않는다</td></tr>
+              <tr><td><code>main_hidden</code></td><td>거짓</td><td>주 창을 숨긴다 (작업 표시줄에서도). 소유된 창과 주 창에 붙은 popup은 함께 숨지 않는다</td></tr>
+              <tr><td><code>window_placement_revision</code> · <code>window_placement_request</code></td><td>0 · 없음</td><td>번호가 바뀐 frame에서만 적용한다. 숨은 동안은 미룬다</td></tr>
+              <tr><td><code>fullscreen</code></td><td>없음</td><td>명령과 배치 요청이 정한다. 앱이 정한 값만 싣는다</td></tr>
+              <tr><td><code>topmost</code></td><td>없음</td><td>macOS만 읽는다</td></tr>
+              <tr><td><code>focus</code> · <code>focus_report</code></td><td>없음</td><td>요청 없음 · 결과를 알리지 않는다. <code>focus_request::id</code>가 바뀔 때만 새 요청이다</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 id="config-hooks">창 훅 (<code>window_delegate</code> · <code>app_delegate</code>)</h3>
+        <div class="code" data-lang="cpp" data-src="include/luil/win32/win32_window.h:420-439" data-path="include/luil/win32/win32_window.h" data-start="420"><script type="text/plain">
+        // 끌기 끝과 끌기 밖의 이동·크기 변경, 전체 화면 전환, 종료 직전의 배치를 보고한다.
+        // 빈 메시지는 게시하지 않는다.
+        [[nodiscard]] virtual app_message make_window_placement_message(const window_placement& placement)
+        {
+            static_cast<void>(placement);
+            return {};
+        }
+
+        // 사용자가 caption을 잡고 주 창을 끄는 동안, 창이 갈 자리를 앱이 고친다 (Win32 `WM_MOVING`의 자리).
+        // `bounds`는 이번 포인터 이동으로 창 바깥 사각형이 갈 자리다. 고쳐 두면 창이 그 자리로 간다. 크기는 바꾸지 않는다
+        // (너비·높이를 바꾸면 왼쪽 위만 쓴다).
+        //  - 화면 작업 영역 안으로 맞추기(`ui_frame::displays`의 `work_area`), 머릿줄의 자리를 기준으로 한 끌기 같은 데 쓴다.
+        //  - 끌기의 포인터 이동마다 UI thread에서 불린다. 곧 돌아와야 하고, 메시지를 게시하지 않는다 (배치는 끌기 끝에 한 번 알린다).
+        //  - macOS host가 테두리 없는 주 창(`macos::application_config::borderless`)의 caption 끌기에서 부른다. 좌표는 그 host의
+        //    화면 좌표 약속(주 화면 왼쪽 위 원점, 점 × 주 화면 배율)이다. Win32는 아직 부르지 않는다.
+        virtual void on_window_moving(app_host& host, screen_rect& bounds)
+        {
+            static_cast<void>(host);
+            static_cast<void>(bounds);
+        }
+</script></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>훅</th><th>언제</th><th>돌려주는 것 · 주의</th></tr></thead>
+            <tbody>
+              <tr><td><code>make_window_metrics_message</code> · <code>make_metrics_message</code></td><td>주 창 크기·배율이 정해지거나 바뀔 때</td><td>앱 메시지. 값은 물리 픽셀. 폭 등급이 필요하면 <code>window_metrics</code>를 받는 쪽을 넓힌다</td></tr>
+              <tr><td><code>make_window_placement_message</code></td><td>첫 표시, 드래그 끝, 드래그 밖 이동·크기·최대화, 전체 화면 전환, 종료 직전</td><td>앱 메시지. 저장할 값</td></tr>
+              <tr><td><code>on_window_moving</code></td><td>타이틀 바 드래그 걸음마다</td><td>자리를 고친다. 게시하지 않는다. <strong>Windows는 부르지 않는다</strong> (macOS borderless만)</td></tr>
+              <tr><td><code>make_lifecycle_message</code></td><td>앱이 앞뒤로 갈 때 (플랫폼마다 뜻이 다르다)</td><td>앱 메시지. <a class="xref" href="#platforms">플랫폼</a> 탭</td></tr>
+              <tr><td><code>on_native_window_created</code> · <code>on_native_window_destroying</code></td><td><code>on_started</code> 앞에 한 번 · host 종료 앞에 한 번</td><td>네이티브 창 핸들(HWND, macOS는 <code>NSWindow*</code>). 받은 것은 destroying에서 놓는다</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="sec" id="events" data-tab="이벤트">
+        <header class="sec-head">
+          <h2>창 이벤트는 UI thread에서 메시지가 된다</h2>
+          <p class="lede">OS의 크기·배치·닫힘은 UI thread가 훅이나 frame의 함수를 불러 앱 메시지로 바꾼다. 앱은 logic thread의 <code>handle</code>에서 받아 다음 frame에 반영한다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>이벤트</th><th>나오는 것</th><th>스레드</th><th>앱이 할 일</th></tr></thead>
+            <tbody>
+              <tr><td>주 창 크기·배율이 바뀜</td><td><code>make_window_metrics_message(width, height, scale)</code></td><td>UI</td><td>새 크기로 tree의 레이아웃을 다시 잡는다</td></tr>
+              <tr><td>보조 창 크기·배율이 바뀜</td><td><code>ui_window::metrics(width, height, scale)</code></td><td>UI</td><td>그 창 tree의 레이아웃을 다시 잡는다</td></tr>
+              <tr><td>주 창 이동·크기·최대화·전체 화면 전환·종료 직전</td><td><code>make_window_placement_message(placement)</code></td><td>UI</td><td>적어 두었다가 종료 때 저장한다</td></tr>
+              <tr><td>보조 창 이동·크기·최대화</td><td><code>ui_window::placement(placement)</code></td><td>UI</td><td>창마다 적어 둔다</td></tr>
+              <tr><td>주 창 닫힘 요청 (타이틀 바 닫기·Alt+F4·작업 표시줄)</td><td><code>ui_frame::close()</code>가 있으면 그 동작, 없으면 종료 신호 <code>make_close_message()</code></td><td>UI</td><td>숨길지 끝낼지 정한다 / 종료 저장을 제출한다</td></tr>
+              <tr><td>보조 창 닫힘 요청</td><td><code>ui_window::close()</code>의 동작 (frame당 한 번)</td><td>UI</td><td>다음 frame에서 목록에서 뺀다</td></tr>
+              <tr><td>포커스 요청의 결과</td><td><code>ui_frame::focus_report(id, outcome)</code></td><td>UI</td><td><code>expired</code>면 다시 청하거나 포기한다</td></tr>
+              <tr><td>모니터 배치가 바뀜</td><td><code>ui_frame::displays(list)</code></td><td>UI</td><td>창 자리를 다시 고른다</td></tr>
+              <tr><td>앱이 앞뒤로 감</td><td><code>make_lifecycle_message(foreground · background)</code></td><td>UI</td><td>뒤로 갈 때 저장한다 (모바일)</td></tr>
+              <tr><td>타이틀 바 드래그 걸음 (macOS borderless)</td><td><code>on_window_moving(host, bounds)</code></td><td>UI</td><td>자리를 고친다 (게시하지 않는다)</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <p>훅이 돌려준 빈 메시지는 게시하지 않는다. 훅이 던진 예외는 삼키고 디버그 출력에 적는다. frame의 함수들(<code>close</code>·<code>metrics</code>·<code>placement</code>)은 이벤트가 온 순간 게시된 frame에서 읽으므로 값으로 캡처한 람다여야 한다. 앱 상태를 참조로 잡지 않는다.</p>
+        </div>
+
+        <h3>종료가 지나가는 길 (Windows)</h3>
+        <ol class="wn-path">
+          <li><span class="who">사용자</span>타이틀 바의 닫기나 Alt+F4를 누른다. <code>ui_frame::close</code>가 비어 있거나, 앱이 <code>ui_command::application_exit</code>를 냈다.</li>
+          <li><span class="who">UI thread</span>둘째 인스턴스 표식·트레이 아이콘·전역 단축키를 먼저 거두고, 마지막 배치를 보고한다.</li>
+          <li><span class="who">UI thread</span><code>cancel()</code>을 알리고 종료 신호를 inbox에 넣은 뒤 <code>shutdown_completed()</code>가 참이 되기를 기다린다. 게시와 기다림이 함께 3초 예산이다.</li>
+          <li><span class="who">logic thread</span><code>handle</code>이 먼저 온 배치 보고를 적고, 종료 신호에서 저장을 제출하고 <code>shutdown_completed</code>를 참으로 둔다.</li>
+          <li><span class="who">UI thread</span>스레드를 정리한 뒤 창을 파괴하고 <code>run_application_window</code>가 돌아온다.</li>
+        </ol>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">닫힘 훅을 거치지 않는 종료</span>세션 종료(로그오프·재시작)와 logic·input thread가 멈춘 뒤의 닫기(<code>app_host::faulted</code>)는 <code>ui_frame::close</code>를 부르지 않고 끝낸다. 저장은 종료 신호가 한다. 모바일은 종료 알림 없이 프로세스를 거둘 수 있어 <code>background</code>가 저장할 마지막 기회일 수 있다.</div></div>
+      </section>
+
+      <section class="sec" id="keyboard" data-tab="키보드·접근성">
+        <header class="sec-head">
+          <h2>창의 키는 OS의 것이다</h2>
+          <p class="lede">창을 닫고 옮기고 붙이는 키는 OS가 처리하고, luil은 그 결과를 닫힘 요청과 배치 보고로 바꾼다. 타이틀 바 위의 키는 <a class="xref" href="c-title-bar.html#keyboard">타이틀 바</a>에 있다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>키</th><th>결과 (Windows)</th></tr></thead>
+            <tbody>
+              <tr><td>Alt+F4</td><td>주 창: 닫힘 요청 (<code>ui_frame::close</code>가 있으면 그 동작). 보조 창: <code>ui_window::close</code></td></tr>
+              <tr><td>Alt+Space</td><td>시스템 메뉴 (이동·크기 조정·최소화·최대화·닫기)</td></tr>
+              <tr><td>Win+← / → · 드래그해 붙이기</td><td>OS의 것이다. luil은 드래그 밖의 이동을 모아 마지막 배치를 한 번 알린다</td></tr>
+              <tr><td>Win+↑</td><td>최대화. 최대화 버튼을 뺀 창은 그 창 스타일도 빠져 멎는다</td></tr>
+              <tr><td>전체 화면 중</td><td>크기 조절·최대화 스타일을 빼 Alt+Space의 "크기 조정"·Win+↑을 막는다. Alt+Tab·Alt+F4는 산다</td></tr>
+              <tr><td>Alt+Tab · 작업 표시줄</td><td>창 제목은 주 창이면 <code>window_config::caption</code>의 <code>title</code>, 보조 창이면 <code>ui_window::caption</code>의 <code>title</code>이다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <ul>
+            <li>창 사이의 포커스는 OS의 활성 창을 따른다. 앱이 다른 창의 element에 포커스를 주려면 <code>focus_request</code>의 <code>surface</code>와 <code>target</code>을 싣는다. popup은 활성화를 받지 않는 표면이라 <code>activate</code>를 무시한다.</li>
+            <li>Windows에서 UIA의 뿌리는 그 창 핸들의 host provider(<code>UiaHostProviderFromHwnd</code>)를 쓴다. 그래서 창 이름으로는 OS 창 제목이 읽힐 것으로 보이지만, 보조 기술로 들어 확인하지는 않았다.</li>
+            <li>이 표는 코드를 읽어 정리한 것이고 실제 창에서 눌러 보지 않았다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="platforms" data-tab="플랫폼">
+        <header class="sec-head">
+          <h2>여러 창은 데스크톱만, 창 배치는 Windows와 macOS만</h2>
+          <p class="lede">같은 frame을 네 플랫폼에 실어도 되지만, 되는 것은 다르다. 모바일은 창이 하나뿐이고 창 배치가 없다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>기능</th><th>Windows</th><th>macOS</th><th>Android</th><th>iOS</th></tr></thead>
+            <tbody>
+              <tr><td>진입점</td><td><code>run_application_window</code></td><td><code>macos::run_application</code></td><td colspan="2">각 host의 진입점 (<a class="xref" href="platforms.html#s4">플랫폼과 host</a>)</td></tr>
+              <tr><td>주 창</td><td>시스템 caption을 떼고 앱이 타이틀 바를 그린다</td><td>시스템 타이틀 바. <code>borderless</code>면 앱이 그린다</td><td colspan="2">화면 전체. 앱의 자리는 안전 영역(<code>window_metrics::outside</code>를 뺀 곳)</td></tr>
+              <tr><td>보조 창 <code>ui_frame::windows</code></td><td>소유된 창은 주 창이 owner, 독립 창은 owner 없이 작업 표시줄에 선다</td><td>소유된 창은 주 창 위의 패널(앱이 뒤로 가면 함께 숨는다), 독립 창은 보통 창</td><td>받고 한 번 경고한다</td><td>받고 한 번 경고한다</td></tr>
+              <tr><td>배치 보고 · <code>initial_placement</code></td><td>예. x·y는 작업 영역 좌표, 크기는 물리 픽셀</td><td>예. x·y는 창 내용의 왼쪽 위(주 화면 왼쪽 위 원점, 아래로 는다), 크기는 내용 픽셀</td><td>—</td><td>—</td></tr>
+              <tr><td>실행 중 배치 요청</td><td>예</td><td>예</td><td>—</td><td>—</td></tr>
+              <tr><td>전체 화면</td><td>모니터를 덮는 테두리 없는 창 (주 창 전용, 독점 전체 화면 없음)</td><td>시스템 전체 화면 전환</td><td>받고 무시</td><td>읽지 않는다</td></tr>
+              <tr><td>늘 위 <code>ui_frame::topmost</code></td><td><strong>읽지 않는다</strong> (도킹 표면을 쓴다)</td><td>떠 있는 창 층</td><td>읽지 않는다</td><td>읽지 않는다</td></tr>
+              <tr><td>드래그 중 자리 고치기 <code>on_window_moving</code></td><td><strong>부르지 않는다</strong></td><td><code>borderless</code> 주 창의 타이틀 바 드래그</td><td>—</td><td>—</td></tr>
+              <tr><td><code>main_hidden</code></td><td>주 창을 숨긴다 (작업 표시줄에서도)</td><td>주 창과 소유된 창을 숨긴다</td><td colspan="2">코드에서 확인하지 않았다</td></tr>
+              <tr><td>수명 주기 <code>make_lifecycle_message</code></td><td>부르지 않는다</td><td>앱이 앞에 서거나 다른 앱에 자리를 내줄 때마다</td><td>Activity의 <code>onStart</code> · <code>onStop</code></td><td>장면이 앞뒤로 갈 때</td></tr>
+              <tr><td>뒤로 가기 <code>ui_frame::back</code></td><td>부르지 않는다</td><td>읽지 않는다</td><td>예</td><td>읽지 않는다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <ul>
+            <li><strong>macOS의 <code>background</code>는 앱을 바꿀 때마다 온다.</strong> <code>app_delegate.h</code>는 이 훅을 Android의 <code>onStart</code>·<code>onStop</code>으로 적고 "Win32는 부르지 않는다"고만 하지만, macOS host는 데스크톱인데도 앱 활성 전환마다 부른다. 무거운 정리를 걸면 macOS에서만 잦게 돈다.</li>
+            <li>iOS는 뒤로 갈 때 배경 작업 시간을 쥔 채 게시하고, 시간이 다 되면 <code>make_background_expired_message</code>를 한 번 부른다.</li>
+            <li>macOS 주 창의 제목은 <code>macos::application_config::title</code>이다. <code>macos_app.h</code>의 <code>run_application</code> 주석은 "창 제목은 <code>caption.title</code>"이라 적지만 <code>application_config</code>에는 <code>caption</code> 칸이 없고, host는 <code>title</code>로 창을 만든다. 보조 창은 <code>ui_window::caption</code>의 <code>title</code>을 쓴다.</li>
+            <li>이 표는 코드(<code>win32_window.cpp</code>, <code>macos_app.mm</code>, <code>android_app.cpp</code>, <code>ios_app.mm</code>)를 읽어 모은 것이다. 네 플랫폼 어느 것에서도 이 문서를 쓰며 실행해 보지 않았다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="troubleshooting" data-tab="문제 해결">
+        <header class="sec-head">
+          <h2>조용히 틀리는 자리</h2>
+          <p class="lede">오류 없이 창이 엉뚱한 자리에 열리거나, 닫히지 않거나, 프로세스가 남는 경우다. 원인 → 해결 → 확인 순서로 적었다.</p>
+        </header>
+
+        <h3>저장한 자리에서 작업 표시줄 두께만큼 어긋나 열린다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>저장한 배치의 x·y를 <code>initial_position</code>에 넣었다. <code>initial_position</code>은 화면 좌표이고 배치의 x·y는 작업 영역 좌표라, 작업 표시줄이 위나 왼쪽에 있는 모니터에서 그 두께만큼 어긋난다. 데모가 아직 이 길을 쓴다.</dd>
+          <dt>해결</dt><dd>받은 <code>window_placement</code>를 그대로 <code>initial_placement</code>에 넣는다. 라이브러리가 작업 영역 오프셋을 더해 화면 사각형을 짓는다.</dd>
+          <dt>확인</dt><dd>작업 표시줄을 화면 위로 옮긴 뒤 닫고 다시 열어도 같은 자리에 선다.</dd>
+        </dl>
+
+        <h3>저장한 배치가 무시되고 기본 자리에 열린다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>크기가 양수가 아니거나, 어느 모니터에도 걸치지 않거나(모니터를 뺐다), 그 모니터에서 잰 최소 크기보다 작다. 셋 중 하나면 <code>initial_placement</code> 전체를 버린다. 화면 가장자리에 붙인 채 끝낸 창은 보고가 OS의 복원 사각형이라 붙이기 전 자리로 열릴 수 있다.</dd>
+          <dt>해결</dt><dd>버려진 경우의 물러설 자리로 <code>initial_position</code>·<code>initial_width</code>·<code>initial_height</code>를 함께 준다.</dd>
+          <dt>확인</dt><dd>첫 표시 직후에 오는 배치 보고가 저장값과 같다.</dd>
+        </dl>
+
+        <h3>닫기를 눌러도 앱이 끝나지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd><code>ui_frame::close</code>를 달았다. 있으면 그 동작만 내고 아무것도 닫지 않는다.</dd>
+          <dt>해결</dt><dd>끝낼 때 <code>ui_command::application_exit</code>를 낸다. 주 창을 숨긴 채 독립 창만 남은 앱은 마지막 창을 닫을 때 반드시 낸다. 그러지 않으면 보이는 창 없이 프로세스가 남는다. 트레이 아이콘 없이 숨은 주 창은 되살릴 길이 없다.</dd>
+          <dt>확인</dt><dd>마지막 창을 닫은 뒤 프로세스가 사라진다.</dd>
+        </dl>
+
+        <h3>보조 창의 닫기 버튼이 아무 일도 하지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd><code>ui_window::close</code>가 비었다. 또는 동작은 왔는데 앱이 다음 frame에서 그 창을 목록에서 빼지 않았다.</dd>
+          <dt>해결</dt><dd><code>close</code>가 메시지를 내게 하고, <code>handle</code>에서 열림 상태를 끈 뒤 <code>make_frame</code>이 그 창을 싣지 않게 한다.</dd>
+          <dt>확인</dt><dd>닫은 다음 frame의 <code>ui_frame::windows</code>에 그 id가 없다.</dd>
+        </dl>
+
+        <h3>보조 창이 뜨지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd><code>width</code>·<code>height</code>가 0 이하다. 오류는 없다. 만들기에 실패한 id는 계속 실리는 동안 다시 시도하지 않는다. Android·iOS는 보조 창을 받지 않는다.</dd>
+          <dt>해결</dt><dd>크기를 준다. 실패했으면 id를 한 번 빼고 다시 싣는다.</dd>
+          <dt>확인</dt><dd><code>metrics</code> 메시지가 그 창의 크기로 온다.</dd>
+        </dl>
+
+        <h3>주 창을 숨겼는데 도구 창이 남는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd><code>main_hidden</code>은 소유된 보조 창과 주 창에 붙은 popup을 숨기지 않는다(Windows).</dd>
+          <dt>해결</dt><dd>주 창을 숨기는 같은 frame에서 그 창과 popup을 목록에서 뺀다.</dd>
+          <dt>확인</dt><dd>숨긴 frame의 <code>windows</code>·<code>popups</code>에 남길 것만 있다.</dd>
+        </dl>
+
+        <h3>전체 화면이 들락거린다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>배치 보고의 <code>fullscreen</code>을 <code>ui_frame::fullscreen</code>에 되비췄다. 대조는 게시마다 하고 전환마다 보고가 나가므로, 늦게 온 보고와 새 frame이 서로를 뒤집는다.</dd>
+          <dt>해결</dt><dd><code>ui_frame::fullscreen</code>에는 앱이 정한 값만 싣는다. 보고의 값은 화면을 짓는 데(타이틀 바 접기)만 쓴다. 이 값을 싣는 앱은 <code>window_toggle_fullscreen</code> 명령 대신 자기 상태를 뒤집는다.</dd>
+          <dt>확인</dt><dd>전환 한 번에 배치 보고가 한 번 온다.</dd>
+        </dl>
+
+        <h3>Windows에서 늘 위 창이 되지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>Windows host는 <code>ui_frame::topmost</code>를 읽지 않는다. macOS만 읽는다.</dd>
+          <dt>해결</dt><dd>Windows에서 늘 위의 작은 판이 필요하면 도킹 표면(<code>ui_frame::docked_surfaces</code>)을 쓴다 (<a class="xref" href="window.html#build-windows">도킹 표면</a>).</dd>
+          <dt>확인</dt><dd>다른 앱의 창을 앞으로 가져와도 도킹 표면이 위에 남는다.</dd>
+        </dl>
+
+        <h3>셸 기능이 조용히 빠진다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>진입점에서 <code>com_sta_scope</code>를 쥐지 않았다. 작업 표시줄과 점프 목록은 <code>unavailable</code>, 파일 드래그는 꺼진다.</dd>
+          <dt>해결</dt><dd><code>run_application_window</code>보다 먼저 <code>com_sta_scope</code>를 만들어 끝까지 쥔다.</dd>
+          <dt>확인</dt><dd>작업 표시줄 보고(<code>make_taskbar_message</code>)가 <code>unavailable</code>이 아니다.</dd>
+        </dl>
+
+        <h3 id="faq">자주 묻는 질문</h3>
+        <div class="faq-list">
+          <details class="faq"><summary>주 창은 어떻게 띄우나?</summary><div class="faq-a"><p class="faq-short">진입점에서 DPI 인지를 켜고 <code>com_sta_scope</code>를 쥔 뒤 <code>window_config</code>와 <code>window_environment</code>(driver·delegate)로 <code>run_application_window</code>를 부른다.</p><p>반환값이 프로세스 종료 코드다. macOS는 <code>macos::run_application</code>이다 (<a class="xref" href="#usage">사용 예</a>).</p></div></details>
+          <details class="faq"><summary>창을 하나 더 열려면?</summary><div class="faq-a"><p class="faq-short"><code>ui_frame::windows</code>에 <code>ui_window</code>를 싣는다. 빼면 사라진다.</p><p>tree 맨 위에 <code>caption_element</code>를 앱이 담는다. 작업 표시줄에 따로 서는 창이면 <code>independent = true</code>다.</p></div></details>
+          <details class="faq"><summary>보조 창의 닫기 버튼을 누르면 누가 닫나?</summary><div class="faq-a"><p class="faq-short">앱이다. <code>close</code>의 동작이 메시지를 내고, 앱이 다음 frame에서 그 창을 목록에서 뺀다.</p><p><code>close</code>가 비어 있으면 닫기 버튼과 Alt+F4가 아무 일도 하지 않는다.</p></div></details>
+          <details class="faq"><summary>창 크기·위치를 다음 실행에 되돌리려면?</summary><div class="faq-a"><p class="faq-short">주 창은 <code>make_window_placement_message</code>, 보조 창은 <code>ui_window::placement</code>로 받은 값을 저장했다가 <code>initial_placement</code>에 그대로 넣는다.</p><p>저장 배치의 x·y를 <code>initial_position</code>에 넣지 않는다. 단위가 다르다 (<a class="xref" href="#usage-placement">창 배치를 저장했다가 되돌리기</a>).</p></div></details>
+          <details class="faq"><summary>창 배치는 "레이아웃"과 같은 말인가?</summary><div class="faq-a"><p class="faq-short">아니다. 창 배치(<code>window_placement</code>)는 창이 화면의 어디에 얼마나 크게, 최대화·전체 화면으로 섰는가다.</p><p>레이아웃은 창 안 tree의 element를 어디에 두는가다. 창 배치가 바뀌면 크기 메시지가 오고, 앱이 그 크기로 레이아웃을 다시 잡는다.</p></div></details>
+          <details class="faq"><summary>저장은 언제 하나?</summary><div class="faq-a"><p class="faq-short">데스크톱은 종료 신호를 처리할 때, 모바일은 <code>background</code>를 받을 때다.</p><p>종료 직전의 배치 보고는 종료 신호보다 먼저 같은 inbox에 게시되므로, 그때 든 값이 닫히던 순간의 배치다. 게시와 기다림은 함께 3초 예산이다.</p></div></details>
+          <details class="faq"><summary>트레이 아이콘을 눌렀는데 창이 앞으로 안 온다.</summary><div class="faq-a"><p class="faq-short">라이브러리는 창을 세우지 않는다. 앱이 <code>main_hidden</code>을 끄고 새 번호의 <code>focus_request</code>(<code>activate = true</code>)를 싣는다.</p><p>번호가 그대로면 새 요청이 아니다. 앱이 앞 창이 아니면 OS가 막고 작업 표시줄 버튼만 깜빡일 수 있다 (<a class="xref" href="c-tray-icon.html">트레이 아이콘</a>).</p></div></details>
+          <details class="faq"><summary>늘 위에 뜨는 창은?</summary><div class="faq-a"><p class="faq-short">macOS는 <code>ui_frame::topmost</code>(시작은 <code>application_config::topmost</code>)다. Windows는 이 칸을 읽지 않는다.</p><p>Windows에서 늘 위의 작은 판이 필요하면 도킹 표면을 쓴다. 눌러도 활성화되지 않는 판이다.</p></div></details>
+          <details class="faq"><summary>모바일에서 보조 창을 실으면?</summary><div class="faq-a"><p class="faq-short">받고 한 번 경고한 뒤 무시한다. 오류는 아니다.</p><p>모바일에서 화면 위에 띄울 것은 다이얼로그·시트 같은 overlay로 짓는다 (<a class="xref" href="c-sheet.html">시트</a>).</p></div></details>
+        </div>
+      </section>
+
+      <section class="sec" id="related" data-tab="관련">
+        <header class="sec-head">
+          <h2>함께 보는 문서</h2>
+          <p class="lede">창에 얹히는 컴포넌트와 셸 서비스, 창을 쓰는 조리법, 기대는 개념 문서다.</p>
+        </header>
+        <h3>관련 컴포넌트와 서비스</h3>
+        <div class="prose"><ul>
+          <li><a class="xref" href="c-title-bar.html">타이틀 바</a> — 창 맨 위 줄. 판정 지도 실습이 여기 있다.</li>
+          <li><a class="xref" href="c-app-bar.html">앱 바</a> — 창 caption이 없는 플랫폼의 맨 위 줄.</li>
+          <li><a class="xref" href="c-popup.html">팝업</a> — 창 경계를 넘는 표면. 보조 창과 같은 id 이름 공간을 쓴다.</li>
+          <li><a class="xref" href="c-tray-icon.html">트레이 아이콘</a> · <a class="xref" href="c-taskbar.html">작업 표시줄</a> · <a class="xref" href="c-global-hotkey.html">전역 단축키</a> — 창과 함께 frame에 싣는 셸 서비스.</li>
+          <li><a class="xref" href="c-drag-and-drop.html">드래그 앤 드롭</a> — 창 밖에 드롭한 탭으로 새 창을 세우고, OS에서 파일을 받는다.</li>
+          <li><a class="xref" href="c-menu-bar.html">메뉴 바</a> — 주 창 맨 위의 메뉴 줄.</li>
+        </ul></div>
+        <h3>조리법</h3>
+        <div class="prose"><ul>
+          <li><a class="xref" href="window.html#build-windows">만들기: 창 하나와 여러 창</a> — 진입점, 첫 frame, 보조 창, 배치 저장과 복원, 전체 화면, 탭 떼기, 보조 창의 popup, 도킹 표면.</li>
+          <li><a class="xref" href="window.html#build-lifecycle">만들기: 닫힘과 수명 주기</a> — 닫힘 계기마다의 표, 앞뒤 전환, 뒤로 가기.</li>
+          <li><a class="xref" href="window.html#build-instance">만들기: 둘째 인스턴스</a> — 이미 뜬 앱에 인자 넘기기.</li>
+        </ul></div>
+        <h3>개념</h3>
+        <div class="prose"><ul>
+          <li><a class="xref" href="platforms.html">플랫폼과 host</a> — 네 진입점과 기능 매트릭스.</li>
+          <li><a class="xref" href="threads.html">스레드 모델</a> — UI·input·logic thread와 종료 절차.</li>
+          <li><a class="xref" href="messaging.html">스레드 경계 메시징</a> — 훅이 돌려준 메시지가 logic thread로 가는 길.</li>
+          <li><a class="xref" href="ui-tree.html">불변 UI tree</a> — 창마다 따로 된 tree.</li>
+        </ul></div>
+      </section>
+
+      <!-- auto:headers — tools/gen_pages.py가 manifest.json에서 채운다. 손으로 고치지 않는다. -->
+      <section class="sec" id="headers" data-toc="관련 헤더">
+        <header class="sec-head">
+          <h2>이 문서가 다루는 헤더</h2>
+          <p class="lede">이 문서의 내용이 기대는 공개 헤더다. 기호를 누르면 API 찾아보기에서 주석과 선언 원문을 본다.</p>
+        </header>
+        <div class="hdr-list">
+          <div class="hdr">
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/app/app_delegate.h" target="_blank" rel="noopener">include/luil/app/app_delegate.h</a><span class="n">최상위 기호 5</span></div>
+            <div class="hdr-syms"><a href="api.html#app-lifecycle" title="열거형"><span class="kb e">E</span>app_lifecycle</a><a href="api.html#window-metrics" title="구조체"><span class="kb t">S</span>window_metrics</a><a href="api.html#make-window-metrics" title="함수"><span class="kb f">f</span>make_window_metrics</a><a href="api.html#window-surface" title="함수"><span class="kb f">f</span>window_surface</a><a href="api.html#app-delegate" title="클래스"><span class="kb t">C</span>app_delegate</a></div>
+          </div>
+          <div class="hdr">
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/app/app_host.h" target="_blank" rel="noopener">include/luil/app/app_host.h</a><span class="n">최상위 기호 24</span></div>
+            <div class="hdr-syms"><a href="api.html#window-placement" title="구조체"><span class="kb t">S</span>window_placement</a><a href="api.html#popup-dismiss-reason" title="열거형"><span class="kb e">E</span>popup_dismiss_reason</a><a href="api.html#window-backdrop" title="열거형"><span class="kb e">E</span>window_backdrop</a><a href="api.html#ui-popup" title="구조체"><span class="kb t">S</span>ui_popup</a><a href="api.html#popup-corner-radius" title="함수"><span class="kb f">f</span>popup_corner_radius</a><a href="api.html#window-screen-anchor" title="구조체"><span class="kb t">S</span>window_screen_anchor</a><a href="api.html#ui-window" title="구조체"><span class="kb t">S</span>ui_window</a><a href="api.html#screen-rect" title="구조체"><span class="kb t">S</span>screen_rect</a><a href="api.html#display-info" title="구조체"><span class="kb t">S</span>display_info</a><a href="api.html#screen-edge" title="열거형"><span class="kb e">E</span>screen_edge</a><a href="api.html#edge-alignment" title="열거형"><span class="kb e">E</span>edge_alignment</a><a href="api.html#docked-edge-placement" title="구조체"><span class="kb t">S</span>docked_edge_placement</a><a href="api.html#ui-docked-surface" title="구조체"><span class="kb t">S</span>ui_docked_surface</a><a href="api.html#screen-orientation" title="열거형"><span class="kb e">E</span>screen_orientation</a><a href="api.html#system-bars-mode" title="열거형"><span class="kb e">E</span>system_bars_mode</a><a href="api.html#device-request" title="구조체"><span class="kb t">S</span>device_request</a><a href="api.html#app-permission" title="열거형"><span class="kb e">E</span>app_permission</a><a href="api.html#permission-state" title="열거형"><span class="kb e">E</span>permission_state</a><a href="api.html#focus-request" title="구조체"><span class="kb t">S</span>focus_request</a><a href="api.html#focus-request-outcome" title="열거형"><span class="kb e">E</span>focus_request_outcome</a><a href="api.html#ui-frame" title="구조체"><span class="kb t">S</span>ui_frame</a><a href="api.html#background-work" title="클래스"><span class="kb t">C</span>background_work</a><a href="api.html#logic-driver" title="클래스"><span class="kb t">C</span>logic_driver</a><a href="api.html#app-host" title="클래스"><span class="kb t">C</span>app_host</a></div>
+          </div>
+          <div class="hdr">
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/win32/win32_window.h" target="_blank" rel="noopener">include/luil/win32/win32_window.h</a><span class="n">최상위 기호 29</span></div>
+            <p class="hdr-desc">이 헤더만 include한 소비자가 `luil::win32::app_host` 같은 옛 이름을 그대로 쓰도록 별칭 헤더를 들인다 (luil/win32/app_host.h).</p>
+            <div class="hdr-syms"><a href="api.html#win32--cursor-handle" title="구조체"><span class="kb t">S</span>cursor_handle</a><a href="api.html#win32--system-cursor" title="열거형"><span class="kb e">E</span>system_cursor</a><a href="api.html#win32--load-system-cursor" title="함수"><span class="kb f">f</span>load_system_cursor</a><a href="api.html#win32--load-cursor-resource" title="함수"><span class="kb f">f</span>load_cursor_resource</a><a href="api.html#win32--window-position" title="구조체"><span class="kb t">S</span>window_position</a><a href="api.html#win32--parse-window-position" title="함수"><span class="kb f">f</span>parse_window_position</a><a href="api.html#win32--placement-in-screen-range" title="함수"><span class="kb f">f</span>placement_in_screen_range</a><a href="api.html#win32--startup-error-config" title="구조체"><span class="kb t">S</span>startup_error_config</a><a href="api.html#win32--window-presentation" title="열거형"><span class="kb e">E</span>window_presentation</a><a href="api.html#win32--backdrop-status" title="열거형"><span class="kb e">E</span>backdrop_status</a><a href="api.html#win32--backdrop-report" title="구조체"><span class="kb t">S</span>backdrop_report</a><a href="api.html#win32--taskbar-status" title="열거형"><span class="kb e">E</span>taskbar_status</a><a href="api.html#win32--taskbar-report" title="구조체"><span class="kb t">S</span>taskbar_report</a><a href="api.html#win32--jump-list-status" title="열거형"><span class="kb e">E</span>jump_list_status</a><a href="api.html#win32--jump-list-report" title="구조체"><span class="kb t">S</span>jump_list_report</a><a href="api.html#win32--tray-status" title="열거형"><span class="kb e">E</span>tray_status</a><a href="api.html#win32--tray-report" title="구조체"><span class="kb t">S</span>tray_report</a><a href="api.html#win32--hotkey-status" title="열거형"><span class="kb e">E</span>hotkey_status</a><a href="api.html#win32--hotkey-report" title="구조체"><span class="kb t">S</span>hotkey_report</a><a href="api.html#win32--app-identity" title="구조체"><span class="kb t">S</span>app_identity</a><a href="api.html#win32--unregister-app-identity" title="함수"><span class="kb f">f</span>unregister_app_identity</a><a href="api.html#win32--acrylic-accent-style" title="구조체"><span class="kb t">S</span>acrylic_accent_style</a><a href="api.html#win32--window-config" title="구조체"><span class="kb t">S</span>window_config</a><a href="api.html#win32--window-delegate" title="클래스"><span class="kb t">C</span>window_delegate</a><a href="api.html#win32--window-environment" title="구조체"><span class="kb t">S</span>window_environment</a><a href="api.html#win32--run-application-window" title="함수"><span class="kb f">f</span>run_application_window</a><a href="api.html#win32--enable-per-monitor-dpi-awareness" title="함수"><span class="kb f">f</span>enable_per_monitor_dpi_awareness</a><a href="api.html#win32--com-sta-scope" title="클래스"><span class="kb t">C</span>com_sta_scope</a><a href="api.html#win32--command-line-arguments" title="함수"><span class="kb f">f</span>command_line_arguments</a></div>
+          </div>
+        </div>
+      </section>
+      <!-- /auto:headers -->
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

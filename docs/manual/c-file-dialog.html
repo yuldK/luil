@@ -1,0 +1,688 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>파일 다이얼로그 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — OS의 파일 열기·여러 파일·저장·폴더 다이얼로그를 여는 법: ui_frame::file_dialog에 요청 싣기, 결과가 UI thread에서 logic thread로 오는 길, id 규칙, Windows·macOS·iOS·Android에서 달라지는 것, 문제 해결.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+<style>
+  /* 요청 하나가 지나가는 길 — dialogs.html과 같은 모양 */
+  .loop { display: grid; gap: 0; counter-reset: loop; border: 1px solid var(--line); border-radius: var(--r-row); overflow: hidden; }
+  .loop > div { display: grid; grid-template-columns: 2.2em 8.4em minmax(0, 1fr); gap: 10px; align-items: baseline; padding: 9px 14px; border-top: 1px solid var(--line); font-size: var(--fs-sm); background: var(--panel); }
+  .loop > div:first-child { border-top: 0; }
+  .loop > div::before { counter-increment: loop; content: counter(loop, decimal-leading-zero); font-family: var(--font-code); font-size: var(--fs-xs); color: var(--accent-ink); }
+  .loop .who { font-size: var(--fs-xs); color: var(--fg-3); }
+  @media (max-width: 560px) { .loop > div { grid-template-columns: 2.2em minmax(0, 1fr); } .loop .who { grid-column: 2; } .loop > div > span:last-child { grid-column: 2; } }
+  /* 문제 해결의 원인·해결·확인 */
+  .fix { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; margin: 0 0 6px; font-size: var(--fs-sm); }
+  .fix dt { color: var(--fg-3); font-weight: 600; }
+  .fix dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+  @media (max-width: 480px) { .fix { grid-template-columns: minmax(0, 1fr); gap: 2px; } .fix dd { margin-bottom: 6px; } }
+</style>
+</head>
+<body data-page="c-file-dialog">
+<header class="topbar"></header>
+
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head c-head">
+      <div class="crumbs" data-auto></div>
+      <div class="c-title">
+        <h1>파일 다이얼로그</h1>
+        <p class="summary">OS가 그리는 파일 열기·여러 파일·저장·폴더 다이얼로그를 연다. 앱은 요청을 frame에 싣고 결과를 메시지로 받는다. 요소가 아니라 플랫폼 서비스라 모양·키·보조 기술은 OS의 것이고, 되고 안 되는 것이 플랫폼마다 다르다.</p>
+        <p class="c-types"><code>file_dialog_request</code> <code>file_dialog_kind</code> <code>file_filter</code> <code>file_dialog_result</code> <code>file_dialog_status</code> <code>ui_frame::file_dialog</code></p>
+      </div>
+    </header>
+
+    <div class="doc-body" data-tabs>
+
+      <section class="sec" id="overview" data-tab="개요">
+        <header class="sec-head">
+          <h2>요청은 frame에, 결과는 메시지로</h2>
+          <p class="lede">tree에 담는 element가 없다. 앱이 <code>ui_frame::file_dialog</code>에 요청을 실으면 UI thread가 한 번만 열고, 끝나면 결과를 앱 메시지로 돌려준다.</p>
+        </header>
+        <div class="prose">
+          <p>파일을 열거나 저장할 자리를 고르게 할 때 쓴다. 종류는 넷이다 (<code>file_dialog_kind</code>).</p>
+          <ul>
+            <li><code>open</code>: 파일 하나를 고른다.</li>
+            <li><code>open_multiple</code>: 여러 파일을 고른다. 결과의 <code>paths</code>에 모두 온다.</li>
+            <li><code>save</code>: 저장할 경로를 고른다. 파일은 만들지 않는다. 쓰는 일은 앱이 한다.</li>
+            <li><code>folder</code>: 폴더 하나를 고른다.</li>
+          </ul>
+          <p>Windows·macOS·iOS에서 열린다. Android에는 구현이 없어 같은 id의 <code>unsupported</code>로 곧바로 답한다. 다이얼로그 안의 키·포커스·화면 읽기는 OS가 맡고 luil의 규칙은 닿지 않는다.</p>
+        </div>
+
+        <h3>이 서비스가 맞나</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>하고 싶은 것</th><th>쓰는 것</th><th>고르는 기준</th></tr></thead>
+            <tbody>
+              <tr><td>디스크의 파일·폴더를 고르게 하기, 저장 위치 묻기</td><td><code>ui_frame::file_dialog</code></td><td>이 문서다. OS의 창이고 결과는 경로다</td></tr>
+              <tr><td>탐색기·Finder에서 끌어 온 파일 받기</td><td><code>drop_target</code></td><td>사용자가 먼저 파일을 들고 온다 (<a class="xref" href="c-drag-and-drop.html">드래그 앤 드롭</a>)</td></tr>
+              <tr><td>앱이 아는 목록에서 고르게 하기 (최근 파일, 프로젝트 안 파일)</td><td><code>modal_host_element</code> + 리스트</td><td>앱이 그린다. 모양과 키를 앱이 정한다 (<a class="xref" href="c-dialog.html">다이얼로그</a>)</td></tr>
+              <tr><td>Android에서 파일 고르기</td><td>—</td><td>luil에는 길이 없다. 앱이 플랫폼 코드로 시스템 선택기를 띄워야 한다</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>상태는 누가 드나</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>값</th><th>드는 쪽</th><th>자리</th></tr></thead>
+            <tbody>
+              <tr><td>열어 달라는 요청</td><td>앱 (결과가 오면 뺀다)</td><td><code>ui_frame::file_dialog</code></td></tr>
+              <tr><td>다음 요청 id (0 아닌, 겹치지 않는 값)</td><td>앱</td><td><code>file_dialog_request::id</code></td></tr>
+              <tr><td>누가 물었나 (어느 페이지, 어떤 용도)</td><td>앱</td><td>앱 상태 (결과에는 실리지 않는다)</td></tr>
+              <tr><td>이미 연 id, 지금 열려 있는가</td><td>UI thread의 host (<code>file_dialog_gate</code>)</td><td>— 앱이 볼 수 없다</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>요청 하나가 지나가는 길</h3>
+        <div class="loop" role="list">
+          <div role="listitem"><span class="who">logic thread</span><span>앱의 <code>handle</code>이 새 id로 <code>file_dialog_request</code>를 지어 앱 상태에 둔다.</span></div>
+          <div role="listitem"><span class="who">logic thread</span><span><code>make_frame()</code>이 그 요청을 <code>frame-&gt;file_dialog</code>에 싣는다. 답이 올 때까지 frame마다 같은 요청을 싣는다.</span></div>
+          <div role="listitem"><span class="who">UI thread</span><span>host가 frame을 보고 처음 보는 id면 OS 다이얼로그를 연다. 이미 연 id나, 다른 다이얼로그가 열려 있으면 열지 않는다.</span></div>
+          <div role="listitem"><span class="who">사용자 · OS</span><span>파일을 고르거나 그만둔다. Windows는 UI thread가 OS modal loop 안에서 기다리고, macOS·iOS는 비동기로 답한다.</span></div>
+          <div role="listitem"><span class="who">UI thread</span><span>host가 <code>app_delegate::make_file_dialog_message(result)</code>를 불러 앱 메시지를 짓고 app inbox에 넣는다.</span></div>
+          <div role="listitem"><span class="who">logic thread</span><span><code>handle</code>이 <code>file_dialog_result</code>를 받아 id를 맞추고 요청을 뺀다. 고른 경로로 파일을 읽거나 쓴다.</span></div>
+        </div>
+      </section>
+
+      <section class="sec" id="usage" data-tab="사용 예">
+        <header class="sec-head">
+          <h2>파일 다이얼로그 열기</h2>
+          <p class="lede">데모가 요청 넷(이미지 열기, 폴더, 여러 파일, 저장)과 결과 처리를 모두 쓴다. 그 뒤에 driver와 delegate 한 쌍만 떼어 쓴 최소 예를 든다.</p>
+        </header>
+
+        <h3>요청 짓기: 열기·폴더·여러 파일·저장</h3>
+        <div class="walk side">
+          <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:449-494" data-path="examples/demo_main.cpp" data-start="449"><script type="text/plain">
+                // 파일 대화상자는 한 번에 하나다. 누가 물었는지 기억해 결과를 그 페이지에 돌려준다.
+                if (message.get<image_pick_intent>() != nullptr)
+                {
+                    luil::file_dialog_request request {};
+                    request.id = ++file_dialog_revision_;
+                    request.title = u8"이미지 파일";
+                    luil::file_filter filter { u8"이미지 파일" };
+                    for (const auto extension : image_extensions)
+                        filter.extensions.emplace_back(extension);
+                    request.filters.push_back(std::move(filter));
+                    file_dialog_ = std::move(request);
+                    file_dialog_purpose_ = file_dialog_purpose::image;
+                    return;
+                }
+                // 파일 페이지의 나머지 종류다 (폴더·여러 파일·저장 위치). 답은 그 페이지가 글로 적는다.
+                if (const auto* const pick { message.get<dialog_pick_intent>() }; pick != nullptr)
+                {
+                    luil::file_dialog_request request {};
+                    request.id = ++file_dialog_revision_;
+                    request.kind = pick->kind;
+                    switch (pick->kind)
+                    {
+                    case luil::file_dialog_kind::folder:
+                        request.title = u8"폴더 고르기";
+                        break;
+                    case luil::file_dialog_kind::open_multiple:
+                        request.title = u8"여러 파일 고르기";
+                        request.filters.push_back({ u8"그림", { u8"png", u8"gif", u8"webp" } });
+                        request.filters.push_back({ u8"글", { u8"txt", u8"md" } });
+                        break;
+                    default:
+                        request.title = u8"저장 위치 고르기";
+                        request.default_name = u8"luil-demo.txt";
+                        request.filters.push_back({ u8"글", { u8"txt" } });
+                        break;
+                    }
+                    file_dialog_ = std::move(request);
+                    file_dialog_purpose_ = file_dialog_purpose::files;
+                    return;
+                }
+                if (message.get<workbench_import_intent>() != nullptr)
+                {
+                    file_dialog_ = workbench_page::patch_dialog_request(++file_dialog_revision_);
+                    file_dialog_purpose_ = file_dialog_purpose::patch;
+                    return;
+                }
+</script></div>
+          <ol class="walk-steps-src">
+            <li data-lines="449-462" data-title="열기 하나">매번 새 id다. 거르개 하나에 확장자 여럿을 담는다. 누가 물었는지(<code>file_dialog_purpose_</code>)를 함께 적는다.</li>
+            <li data-lines="463-478" data-title="폴더·여러 파일">종류만 바꾼다. 폴더는 거르개를 쓰지 않는다. 여러 파일은 거르개 둘이다.</li>
+            <li data-lines="479-484" data-title="저장">기본 이름과 거르개 하나다. Windows는 확장자 없이 쓴 이름에 첫 거르개의 첫 확장자를 붙인다.</li>
+            <li data-lines="485-487" data-title="싣기">요청을 앱 상태에 두면 다음 frame에 실린다. 열고 닫는 일은 UI thread의 몫이다.</li>
+          </ol>
+        </div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:362-370" data-path="examples/demo/workbench_page.cpp" data-start="362"><script type="text/plain">
+    luil::file_dialog_request workbench_page::patch_dialog_request(const std::uint64_t id)
+    {
+        luil::file_dialog_request request {};
+        request.id = id;
+        request.title = u8"패치 불러오기";
+        request.filters.push_back({ u8"패치 파일", { u8"patch", u8"diff" } });
+        request.filters.push_back({ u8"모든 파일", { u8"*" } });
+        return request;
+    }
+</script></div>
+        <div class="prose"><p>"모든 파일"은 확장자 <code>*</code>다. Windows는 <code>*.*</code>로 옮기고, macOS·iOS는 그 요청을 거르지 않는다. 확장자는 <code>png</code>·<code>.png</code>·<code>*.png</code>를 모두 같게 본다.</p></div>
+
+        <h3>싣기와 결과 받기</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:990" data-path="examples/demo_main.cpp" data-start="990"><script type="text/plain">
+                frame->file_dialog = file_dialog_;
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1503-1506" data-path="examples/demo_main.cpp" data-start="1503"><script type="text/plain">
+            [[nodiscard]] luil::app_message make_file_dialog_message(const luil::file_dialog_result& result) override
+            {
+                return luil::app_message { result };
+            }
+</script></div>
+        <div class="prose"><p>frame에 싣는 줄과 UI thread의 훅은 한 줄씩이다. 훅은 결과를 그대로 앱 메시지로 싼다. 기본 구현은 빈 메시지를 돌려주고 빈 메시지는 게시하지 않으므로, 이 훅을 넓히지 않으면 결과가 앱에 오지 않는다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:495-530" data-path="examples/demo_main.cpp" data-start="495"><script type="text/plain">
+                if (const auto* result { message.get<luil::file_dialog_result>() }; result != nullptr)
+                {
+                    // 지금 실은 요청의 답만 받는다. 목적은 그 요청을 실을 때 정했다.
+                    if (file_dialog_.has_value() == false || file_dialog_->id != result->id)
+                        return;
+                    file_dialog_.reset();
+                    // 파일 페이지의 대화 상자는 고른 것을 그대로 적는다 (저장 위치는 파일을 만들지 않는다).
+                    if (file_dialog_purpose_ == file_dialog_purpose::files)
+                    {
+                        std::u8string text { u8"대화 상자: " };
+                        if (result->status == luil::file_dialog_status::chosen)
+                        {
+                            text += u8"골랐다 " + std::u8string { reinterpret_cast<const char8_t*>(std::to_string(result->paths.size()).c_str()) } + u8"개";
+                            for (std::size_t index { 0 }; index < result->paths.size() && index < 3; ++index)
+                                text += (index == 0 ? u8" · " : u8", ") + result->paths[index];
+                            if (result->paths.size() > 3)
+                                text += u8", …";
+                        }
+                        else if (result->status == luil::file_dialog_status::cancelled)
+                            text += u8"그만뒀다";
+                        else
+                            text += u8"실패 · " + result->error;
+                        static_cast<void>(files_.handle(luil::app_message { file_dialog_report_intent { std::move(text) } }));
+                        return;
+                    }
+                    if (result->status == luil::file_dialog_status::chosen && result->paths.empty() == false)
+                    {
+                        if (file_dialog_purpose_ == file_dialog_purpose::patch)
+                            static_cast<void>(workbench_.handle(luil::app_message { workbench_patch_intent { result->paths.front() } }));
+                        else
+                            static_cast<void>(images_.handle(luil::app_message { image_open_intent { result->paths.front() } }));
+                    }
+                    if (result->status == luil::file_dialog_status::failed)
+                        static_cast<void>(toasts_.handle(luil::app_message { toast_request_intent { result->error, luil::toast_severity::error } }));
+                    return;
+                }
+</script></div>
+        <div class="prose"><p>지금 실은 요청의 id만 받고, 받으면 요청을 뺀다. <code>chosen</code>은 UTF-8 절대 경로 목록, <code>cancelled</code>는 사용자가 그만둔 것, <code>failed</code>는 <code>error</code>에 영문 진단을 담는다. 데모는 실패를 토스트로 알린다.</p></div>
+
+        <h3 id="usage-minimal">driver와 delegate 한 쌍: 저장 위치 묻기</h3>
+        <div class="code" data-lang="cpp" data-label="내보내기 저장 다이얼로그 (직접 작성)" data-compile="pre-file"><script type="text/plain">
+struct export_requested_intent
+{
+};
+struct close_intent
+{
+};
+
+// logic thread가 소유하는 driver다. 요청을 frame에 싣고, 결과를 메시지로 받는다.
+class export_driver final : public luil::logic_driver
+{
+public:
+    void handle(luil::app_message message) override
+    {
+        if (message.get<close_intent>() != nullptr)
+        {
+            closed_.store(true);
+            return;
+        }
+        if (message.get<export_requested_intent>() != nullptr)
+        {
+            // 한 번에 하나다. 이미 실은 요청이 있으면 그 답을 기다린다.
+            if (pending_.has_value())
+                return;
+            luil::file_dialog_request request {};
+            // 앱 수명 동안 겹치지 않는 0 아닌 값이다. 같은 id는 두 번 열리지 않는다.
+            request.id = ++next_id_;
+            request.kind = luil::file_dialog_kind::save;
+            request.title = u8"내보내기";
+            request.default_name = u8"report.csv";
+            request.filters.push_back({ u8"CSV", { u8"csv" } });
+            request.filters.push_back({ u8"모든 파일", { u8"*" } });
+            pending_ = std::move(request);
+            return;
+        }
+        if (const auto* const result { message.get<luil::file_dialog_result>() }; result != nullptr)
+        {
+            // 지금 실은 요청의 답만 받는다.
+            if (pending_.has_value() == false || pending_->id != result->id)
+                return;
+            pending_.reset();
+            switch (result->status)
+            {
+            case luil::file_dialog_status::chosen:
+                last_path_ = result->paths.empty() ? std::u8string {} : result->paths.front();
+                break;
+            case luil::file_dialog_status::cancelled:
+                break;
+            case luil::file_dialog_status::failed:
+            case luil::file_dialog_status::unsupported:
+                last_error_ = result->error;
+                break;
+            }
+        }
+    }
+
+    [[nodiscard]] std::shared_ptr<const luil::ui_frame> make_frame() override
+    {
+        auto root { std::make_unique<luil::root_element>() };
+        auto frame { std::make_shared<luil::ui_frame>() };
+        frame->tree = std::make_shared<const luil::ui_tree>(std::move(root));
+        // 답이 올 때까지 같은 요청을 frame마다 그대로 싣는다. 한 번만 열린다.
+        frame->file_dialog = pending_;
+        return frame;
+    }
+
+    [[nodiscard]] luil::app_message make_close_message() override
+    {
+        return luil::app_message { close_intent {} };
+    }
+
+    [[nodiscard]] bool shutdown_completed() const override
+    {
+        return closed_.load();
+    }
+
+private:
+    std::optional<luil::file_dialog_request> pending_ {};
+    std::uint64_t next_id_ { 0 };
+    std::u8string last_path_ {};
+    std::u8string last_error_ {};
+    std::atomic<bool> closed_ { false };
+};
+
+// UI thread의 훅이다. 결과를 그대로 앱 메시지로 싼다. 빈 메시지를 돌려주면 앱은 결과를 받지 못한다.
+class export_delegate final : public luil::app_delegate
+{
+public:
+    [[nodiscard]] luil::app_message make_file_dialog_message(const luil::file_dialog_result& result) override
+    {
+        return luil::app_message { result };
+    }
+};
+</script></div>
+        <script type="text/plain" id="pre-file" data-prelude>
+#include "luil/app/app_delegate.h"
+#include "luil/app/app_host.h"
+#include "luil/app/file_dialog.h"
+#include "luil/ui/root_element.h"
+#include "luil/ui/ui_tree.h"
+#include <atomic>
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <string>
+#include <utility>
+namespace sample {
+/*SAMPLE*/
+}
+</script>
+        <div class="prose">
+          <ul>
+            <li>열린 동안 요청을 frame에서 빼지 않는다. 빼도 이미 열린 OS 다이얼로그는 닫히지 않고, 빼 두었다가 다시 실어도 같은 id라 다시 열리지 않는다.</li>
+            <li>저장은 경로만 돌려준다. 파일을 쓰는 일과 쓰기 실패의 알림은 앱이 한다. 파일 입출력은 logic thread를 막지 않도록 worker에 맡긴다.</li>
+            <li>보조 창에서 열려면 <code>owner_surface</code>에 그 창의 id를 준다. popup의 id를 주면 그 popup 사슬의 뿌리 창이 소유자다 (<a class="xref" href="#platforms">플랫폼</a>).</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="config" data-tab="설정">
+        <header class="sec-head">
+          <h2>요청과 결과</h2>
+          <p class="lede">헤더 하나에 요청·결과 구조체와 열거형이 다 있다. frame의 자리와 UI thread의 훅이 그 둘을 잇는다.</p>
+        </header>
+        <div class="code" data-lang="cpp" data-src="include/luil/app/file_dialog.h:7-34" data-path="include/luil/app/file_dialog.h" data-start="7"><script type="text/plain">
+namespace luil {
+    enum class file_dialog_kind { open, open_multiple, save, folder };
+    struct file_filter
+    {
+        std::u8string label {};
+        std::vector<std::u8string> extensions {};
+    };
+    struct file_dialog_request
+    {
+        // 같은 id는 실행 중인 앱의 수명 동안 한 번만 연다.
+        // 0은 채우지 않은 값이라 열지 않고 `failed` 결과로 답한다.
+        std::uint64_t id { 0 };
+        file_dialog_kind kind { file_dialog_kind::open };
+        std::u8string title {};
+        std::u8string initial_folder {};
+        std::u8string default_name {};
+        std::vector<file_filter> filters {};
+        // 소유 창이다. 비면 주 창이고, popup id면 그 사슬의 뿌리 창이다 (file-dialog-design.md).
+        std::u8string owner_surface {};
+    };
+    enum class file_dialog_status { chosen, cancelled, failed, unsupported };
+    struct file_dialog_result
+    {
+        std::uint64_t id { 0 };
+        file_dialog_status status { file_dialog_status::cancelled };
+        std::vector<std::u8string> paths {};
+        std::u8string error {};
+    };
+</script></div>
+        <h3 id="config-request"><code>file_dialog_request</code></h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>필드</th><th>기본값</th><th>뜻·주의</th></tr></thead>
+            <tbody>
+              <tr><td><code>id</code></td><td>0</td><td>앱 수명 동안 한 번만 열린다. 0이면 열지 않고 <code>failed</code>로 한 번 답한다. 요청마다 새 값을 쓴다</td></tr>
+              <tr><td><code>kind</code></td><td><code>open</code></td><td><code>open</code>·<code>open_multiple</code>·<code>save</code>·<code>folder</code></td></tr>
+              <tr><td><code>title</code></td><td>빈 텍스트</td><td>창 제목. 비면 OS 기본 제목. macOS는 안내 텍스트에도 쓴다. iOS는 쓸 자리가 없다</td></tr>
+              <tr><td><code>initial_folder</code></td><td>빈 텍스트</td><td>처음 보일 폴더(UTF-8 경로)다. 힌트라서 없거나 열 수 없으면 Windows는 무시하고 OS가 고른 폴더로 연다</td></tr>
+              <tr><td><code>default_name</code></td><td>빈 텍스트</td><td>저장할 이름 칸의 처음 값이다. iOS 저장은 비면 <code>Untitled</code></td></tr>
+              <tr><td><code>filters</code></td><td>없음</td><td>거르개 목록. 비면 거르지 않는다. <code>folder</code>에서는 쓰지 않는다. 플랫폼마다 쓰는 법이 다르다</td></tr>
+              <tr><td><code>owner_surface</code></td><td>빈 텍스트</td><td>소유 창의 표면 id다. 비면 주 창이다. popup id면 그 사슬의 뿌리 창이다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <h3 id="config-filter"><code>file_filter</code></h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>필드</th><th>뜻·주의</th></tr></thead>
+            <tbody>
+              <tr><td><code>label</code></td><td>OS 목록에 보일 이름("이미지 파일"). Windows만 거르개마다 따로 보인다</td></tr>
+              <tr><td><code>extensions</code></td><td>점 없는 확장자(<code>png</code>). <code>.png</code>·<code>*.png</code>도 같다. <code>*</code>는 모든 파일이다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <h3 id="config-result"><code>file_dialog_result</code></h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>필드</th><th>뜻·주의</th></tr></thead>
+            <tbody>
+              <tr><td><code>id</code></td><td>요청의 id다. id 0 요청에 대한 실패도 0이다</td></tr>
+              <tr><td><code>status</code></td><td><code>chosen</code>·<code>cancelled</code>·<code>failed</code>·<code>unsupported</code>. 기본값은 <code>cancelled</code>다</td></tr>
+              <tr><td><code>paths</code></td><td><code>chosen</code>일 때 UTF-8 절대 경로들. 그 밖에는 비어 있다</td></tr>
+              <tr><td><code>error</code></td><td><code>failed</code>·<code>unsupported</code>의 까닭. 영문 진단이라 사용자에게 보일 텍스트는 앱이 짓는다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <h3 id="config-hooks">frame의 자리와 UI thread의 훅</h3>
+        <div class="code" data-lang="cpp" data-src="include/luil/app/app_host.h:515" data-path="include/luil/app/app_host.h" data-start="515"><script type="text/plain">
+        std::optional<file_dialog_request> file_dialog {};
+</script></div>
+        <div class="code" data-lang="cpp" data-src="include/luil/app/app_delegate.h:72-77" data-path="include/luil/app/app_delegate.h" data-start="72"><script type="text/plain">
+        // 파일·폴더 대화상자의 결과다. 취소·실패·미지원도 구별해 알린다.
+        [[nodiscard]] virtual app_message make_file_dialog_message(const file_dialog_result& result)
+        {
+            static_cast<void>(result);
+            return {};
+        }
+</script></div>
+        <div class="prose"><p><code>make_file_dialog_message</code>는 기본 구현이 빈 메시지다. 앱의 <code>app_delegate</code>가 넓혀야 결과가 온다.</p></div>
+      </section>
+
+      <section class="sec" id="events" data-tab="이벤트">
+        <header class="sec-head">
+          <h2>결과가 오는 길</h2>
+          <p class="lede">훅 <code>make_file_dialog_message</code>는 UI thread에서 불리고, 그 메시지는 app inbox를 거쳐 logic thread의 <code>handle</code>로 간다. 요청 하나에 결과는 한 번이다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>일어난 것</th><th>결과</th><th>앱이 할 일</th></tr></thead>
+            <tbody>
+              <tr><td>골랐다</td><td><code>status = chosen</code>, <code>paths</code>에 절대 경로</td><td>id를 맞추고 요청을 뺀 뒤 연다·쓴다</td></tr>
+              <tr><td>그만뒀다</td><td><code>status = cancelled</code>, <code>paths</code> 빔</td><td>요청을 뺀다</td></tr>
+              <tr><td>실패 (소유 창이 없음, 텍스트가 잘못된 UTF-8, 경로를 얻지 못함 등)</td><td><code>status = failed</code>, <code>error</code>에 영문 진단</td><td>요청을 빼고 알린다</td></tr>
+              <tr><td>id 0으로 실었다</td><td>열지 않고 <code>failed</code>("The file dialog request needs a nonzero id") 한 번. 결과의 id도 0이다</td><td>새 id를 쓴다</td></tr>
+              <tr><td>이미 연 id를 다시 실었다</td><td>열지 않고 답도 없다</td><td>새 id를 쓴다</td></tr>
+              <tr><td>열려 있는 동안 다른 id를 실었다</td><td>열지 않는다. 지금 것이 끝난 뒤 그 frame에도 실려 있으면 연다</td><td>한 번에 하나만 싣는다</td></tr>
+              <tr><td>Android</td><td>곧바로 <code>status = unsupported</code> 한 번</td><td>다른 길을 쓴다</td></tr>
+              <tr><td>app inbox가 찼다</td><td>host가 결과를 쥐었다가 logic이 inbox를 비울 때 다시 넣는다</td><td>—</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="code" data-lang="cpp" data-src="src/host/file_dialog_gate.h:10-39" data-path="src/host/file_dialog_gate.h" data-start="10"><script type="text/plain">
+    // OS modal loop가 재진입해도 같은 요청이나 다른 요청을 겹쳐 열지 않는다.
+    class file_dialog_gate
+    {
+    public:
+        // id 0은 기본값 그대로 둔 요청이다. 한 번 열면 그 뒤의 0은 모두 중복으로 버려져 결과 없이 사라지므로 열지 않는다.
+        [[nodiscard]] bool try_begin(const std::uint64_t id)
+        {
+            if (id == 0 || active_)
+                return false;
+            zero_reported_ = false;
+            if (seen_.contains(id))
+                return false;
+            seen_.insert(id);
+            active_ = true;
+            return true;
+        }
+
+        // id 0 요청이면 열지 않고 돌려줄 `failed` 결과다. host는 try_begin보다 먼저 묻고 결과를 만든 뒤 finish한다.
+        //  - frame은 게시마다 다시 확인되므로 같은 요청이 남아 있는 동안 한 번만 알린다. 매번 알리면
+        //    결과 메시지가 새 frame을 낳고 그 frame이 다시 실패를 낳는 고리가 된다.
+        //  - 요청이 빠지거나(idle) 다른 id가 오면 다음 id 0을 다시 알린다.
+        [[nodiscard]] std::optional<file_dialog_result> rejection(const file_dialog_request& request)
+        {
+            if (request.id != 0 || active_ || zero_reported_)
+                return std::nullopt;
+            file_dialog_result result { .id = 0, .status = file_dialog_status::failed, .error = u8"The file dialog request needs a nonzero id" };
+            zero_reported_ = true;
+            active_ = true;
+            return result;
+        }
+</script></div>
+        <div class="prose"><p>모든 host가 이 문지기 하나로 중복을 거른다. 열기 전에 id를 적어 두므로 OS modal loop가 재진입해도 같은 요청을 겹쳐 열지 않는다. id 0의 실패는 같은 요청이 실려 있는 동안 한 번만 알린다. 매번 알리면 결과 메시지가 새 frame을 낳고 그 frame이 다시 실패를 낳는 고리가 된다. 테스트가 그 규칙을 잠근다.</p></div>
+        <div class="code" data-lang="cpp" data-src="tests/file_dialog_gate_tests.cpp:6-45" data-path="tests/file_dialog_gate_tests.cpp" data-start="6"><script type="text/plain">
+TEST_CASE("File dialog requests are deduplicated across intervening IDs", "[file_dialog]")
+{
+    luil::file_dialog_gate gate {};
+    REQUIRE(gate.try_begin(7));
+    REQUIRE_FALSE(gate.try_begin(7));
+    REQUIRE_FALSE(gate.try_begin(8));
+    gate.finish();
+    REQUIRE(gate.try_begin(8));
+    gate.finish();
+    REQUIRE_FALSE(gate.try_begin(7));
+    REQUIRE_FALSE(gate.try_begin(8));
+}
+
+TEST_CASE("File dialog requests without an ID fail instead of opening once", "[file_dialog]")
+{
+    luil::file_dialog_gate gate {};
+    const luil::file_dialog_request unnamed {};
+    // 기본값 0은 열지 않고 매번 같은 frame에 실패를 거듭 보내지도 않는다.
+    REQUIRE_FALSE(gate.try_begin(0));
+    const auto rejected { gate.rejection(unnamed) };
+    REQUIRE(rejected.has_value());
+    REQUIRE(rejected->id == 0);
+    REQUIRE(rejected->status == luil::file_dialog_status::failed);
+    REQUIRE(rejected->error.empty() == false);
+    REQUIRE_FALSE(gate.rejection(unnamed).has_value());
+    REQUIRE_FALSE(gate.try_begin(9));
+    gate.finish();
+    REQUIRE_FALSE(gate.rejection(unnamed).has_value());
+    // 요청이 빠졌다가 다시 오면 다시 알린다.
+    gate.idle();
+    REQUIRE(gate.rejection(unnamed).has_value());
+    gate.finish();
+    REQUIRE(gate.try_begin(9));
+    REQUIRE_FALSE(gate.rejection(unnamed).has_value());
+    gate.finish();
+    REQUIRE(gate.rejection(unnamed).has_value());
+    REQUIRE_FALSE(gate.try_begin(0));
+    const luil::file_dialog_request named { .id = 10 };
+    REQUIRE_FALSE(gate.rejection(named).has_value());
+}
+</script></div>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">훅에서 일하지 않는다</span><code>make_file_dialog_message</code>는 UI thread에서 불린다. 파일을 읽거나 앱 상태를 만지지 말고 결과를 메시지로 싸서 돌려준다. 읽고 쓰는 일은 logic thread(또는 그 worker)에서 한다.</div></div>
+      </section>
+
+      <section class="sec" id="platforms" data-tab="플랫폼">
+        <header class="sec-head">
+          <h2>플랫폼마다 다른 것</h2>
+          <p class="lede">이 서비스는 플랫폼마다 구현이 따로다. 같은 요청이라도 모양, 기다리는 방식, 거르개, 돌려주는 경로가 다르다. Android에는 구현이 없다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th></th><th>Windows</th><th>macOS</th><th>iOS</th><th>Android</th></tr></thead>
+            <tbody>
+              <tr><td>구현</td><td><code>IFileOpenDialog</code>·<code>IFileSaveDialog</code></td><td><code>NSOpenPanel</code>·<code>NSSavePanel</code></td><td><code>UIDocumentPickerViewController</code></td><td>없음 — <code>unsupported</code></td></tr>
+              <tr><td>모양·기다림</td><td>소유 창의 modal. UI thread가 OS modal loop 안에서 기다린다</td><td>소유 창이 보이면 그 창의 sheet, 아니면 떠 있는 패널. 비동기</td><td>맨 위에 떠 있는 view controller에서 띄운다. 비동기</td><td>곧바로 답</td></tr>
+              <tr><td>거르개</td><td>거르개마다 파일 형식 항목. <code>*</code>는 <code>*.*</code></td><td>모든 거르개의 확장자를 하나로 합친다. <code>*</code>가 있으면 거르지 않는다</td><td>합친다. <code>*</code>이거나 형식으로 옮긴 확장자가 없으면 모든 파일</td><td>—</td></tr>
+              <tr><td>저장</td><td>덮어쓰기 확인. 확장자 없이 쓴 이름에 첫 거르개의 첫 확장자를 붙인다</td><td>기본 이름을 이름 칸에</td><td>폴더를 고르게 하고 <code>폴더/기본 이름</code>을 준다. 같은 이름이 있으면 앱이 덮어쓴다</td><td>—</td></tr>
+              <tr><td>열기</td><td>있는 파일만 고른다</td><td>별칭을 풀어 준다</td><td>앱 임시 폴더로 <strong>복사한</strong> 경로. 원본을 고쳐 쓸 수 없다</td><td>—</td></tr>
+              <tr><td>폴더</td><td>폴더 선택</td><td>디렉터리만 고른다</td><td>원본 경로. 보안 범위 접근을 열어 두고 닫지 않는다</td><td>—</td></tr>
+              <tr><td>제목</td><td>창 제목</td><td>제목과 안내 텍스트</td><td>쓰지 않는다</td><td>—</td></tr>
+              <tr><td><code>owner_surface</code></td><td>그 창(popup이면 사슬의 뿌리 창)이 소유자</td><td>같다. 찾지 못하면 주 창</td><td>쓰지 않는다 (표면이 하나다)</td><td>—</td></tr>
+              <tr><td>소유 창이 없다</td><td><code>failed</code></td><td>주 창으로 연다. 주 창이 보이지 않으면 떠 있는 패널</td><td>host의 view controller가 아직 없으면 열지 않고 기다린다. 띄울 controller를 찾지 못하면 <code>failed</code></td><td>—</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <ul>
+            <li>Windows의 공통 옵션은 파일 시스템 항목만, 작업 폴더를 바꾸지 않음, 경로가 있어야 함이다 (<code>src/win32/file_dialog.cpp</code> 34줄). macOS 패널은 새 폴더 만들기를 허락한다.</li>
+            <li>popup을 소유 창으로 쓰지 않는 까닭: 다이얼로그가 활성을 가져가면 popup은 활성 변화로 닫히고, 소유 창이 사라지면 다이얼로그도 함께 끝난다 (<code>src/win32/win32_window.cpp</code> 2514~2523줄).</li>
+            <li>macOS·iOS는 고른 결과에 경로가 하나도 없으면 <code>failed</code>로 바꾼다.</li>
+            <li>키보드·포커스·보조 기술은 모두 OS 다이얼로그의 것이다. luil의 가둠·Enter·Esc 규칙은 적용되지 않는다.</li>
+          </ul>
+          <p>iOS 갈래는 설계 문서에 절이 없고 <code>file_dialog_ios.h</code>의 주석이 유일한 설명이다. 위 표는 각 플랫폼 소스를 읽은 것이고 실제 OS에서 돌려 확인하지는 않았다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="troubleshooting" data-tab="문제 해결">
+        <header class="sec-head">
+          <h2>파일 다이얼로그가 조용히 틀릴 때</h2>
+          <p class="lede">오류 없이 열리지 않거나 결과가 오지 않는 자리들이다. 문제 상황마다 원인, 해결, 확인 방법을 적었다.</p>
+        </header>
+
+        <h3>요청을 실었는데 열리지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>id가 0이거나(<code>failed</code> 결과가 한 번 온다), 이미 쓴 id이거나(아무 일도 없다), 다른 다이얼로그가 열려 있다. Android면 <code>unsupported</code>가 온다.</dd>
+          <dt>해결</dt><dd>요청마다 앱 수명 동안 겹치지 않는 0 아닌 id를 쓴다 (<code>++next_id_</code>). 한 번에 하나만 싣는다.</dd>
+          <dt>확인</dt><dd>요청을 실은 frame 뒤에 OS 창이 뜨거나, 같은 id의 결과가 <code>handle</code>에 온다.</dd>
+        </dl>
+
+        <h3>골랐는데 결과가 앱에 오지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd><code>app_delegate::make_file_dialog_message</code>를 넓히지 않았다. 기본 구현은 빈 메시지이고 빈 메시지는 게시하지 않는다. 또는 <code>handle</code>이 <code>file_dialog_result</code>를 보지 않는다.</dd>
+          <dt>해결</dt><dd>delegate에서 <code>luil::app_message { result }</code>를 돌려주고 <code>handle</code>에서 받는다.</dd>
+          <dt>확인</dt><dd>다이얼로그에서 그만두기를 누르면 <code>cancelled</code> 결과가 온다.</dd>
+        </dl>
+
+        <h3>같은 다이얼로그를 다시 열 수 없다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>같은 id를 다시 실었다. host는 한 번 연 id를 기억하고 다시 열지 않는다. 요청을 frame에서 뺐다가 다시 실어도 같다.</dd>
+          <dt>해결</dt><dd>다시 열 때마다 새 id로 요청을 짓는다.</dd>
+          <dt>확인</dt><dd><code>tests/file_dialog_gate_tests.cpp</code>의 첫 테스트처럼, 끝난 id는 다시 <code>try_begin</code>하지 못한다.</dd>
+        </dl>
+
+        <h3>엉뚱한 페이지가 결과를 받는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>결과에는 "누가 물었나"가 실리지 않는다. 앱이 용도를 기억하지 않았거나, 다른 요청의 결과를 id를 보지 않고 받았다.</dd>
+          <dt>해결</dt><dd>요청을 실을 때 용도를 앱 상태에 함께 적고(데모의 <code class="free">file_dialog_purpose_</code>), 결과는 지금 실은 요청의 id와 같을 때만 받는다.</dd>
+          <dt>확인</dt><dd>결과를 받은 뒤 앱의 요청이 비어 있다.</dd>
+        </dl>
+
+        <h3>요청을 빼도 다이얼로그가 닫히지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>frame에서 요청을 빼도 이미 열린 OS 다이얼로그를 닫는 길은 없다. 결과는 사용자가 끝낼 때 한 번 온다.</dd>
+          <dt>해결</dt><dd>열린 동안 요청을 빼지 않는다. 화면을 떠나도 결과가 오면 id로 걸러 버린다.</dd>
+          <dt>확인</dt><dd>요청을 뺀 뒤에도 다이얼로그를 닫으면 결과가 온다. 앱이 id로 버리는지 본다.</dd>
+        </dl>
+
+        <h3>Windows에서 <code>failed</code>가 온다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>소유 창이 없다(<code>owner_surface</code>가 닫힌 창), 제목·이름·폴더·거르개 텍스트가 잘못된 UTF-8이다, 또는 OS가 실패했다. <code>error</code>에 까닭과 HRESULT가 담긴다.</dd>
+          <dt>해결</dt><dd><code>owner_surface</code>를 비우거나 열려 있는 창의 id를 준다. 텍스트는 UTF-8로 짓는다.</dd>
+          <dt>확인</dt><dd><code>error</code>를 로그로 남겨 보고 고친 뒤 다시 연다.</dd>
+        </dl>
+
+        <h3>iOS에서 고른 파일을 고쳐 써도 원본이 그대로다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>iOS의 열기는 앱 임시 폴더로 복사한 경로를 준다.</dd>
+          <dt>해결</dt><dd>원본 자리에 쓰려면 저장(<code>save</code>)으로 폴더를 고르게 해 그 경로에 쓴다. 같은 이름이 있으면 덮어쓴다는 것을 앱이 알린다.</dd>
+          <dt>확인</dt><dd>결과 경로가 앱의 임시 폴더 아래인지 본다.</dd>
+        </dl>
+
+        <h3>저장한 파일에 확장자가 없다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>확장자를 붙여 주는 것은 Windows뿐이다(첫 거르개의 첫 확장자). macOS·iOS는 사용자가 쓴 이름이나 <code>default_name</code>을 그대로 준다. 첫 거르개가 <code>*</code>뿐이면 Windows도 붙이지 않는다.</dd>
+          <dt>해결</dt><dd>첫 거르개에 실제 확장자를 두고 <code>default_name</code>에도 확장자를 넣는다. 필요하면 받은 경로에 앱이 붙인다.</dd>
+          <dt>확인</dt><dd>각 플랫폼에서 확장자 없이 이름을 쓰고 저장해 결과 경로를 본다.</dd>
+        </dl>
+
+        <h3 id="faq">자주 묻는 질문</h3>
+        <div class="faq-list">
+          <details class="faq"><summary>파일 다이얼로그의 결과는 어느 thread로 오나?</summary><div class="faq-a"><p class="faq-short">훅 <code>make_file_dialog_message</code>는 UI thread, 그 메시지는 logic thread의 <code>handle</code>이다.</p><p>훅은 메시지만 짓는다. 파일을 읽는 일은 logic thread(또는 그 worker)에서 한다.</p></div></details>
+          <details class="faq"><summary>같은 다이얼로그를 다시 열려면?</summary><div class="faq-a"><p class="faq-short">새 id로 요청을 다시 싣는다.</p><p>같은 id는 앱 수명 동안 한 번만 연다. 데모는 요청마다 <code>++file_dialog_revision_</code>을 쓴다.</p></div></details>
+          <details class="faq"><summary>여러 파일을 고르게 하려면?</summary><div class="faq-a"><p class="faq-short"><code>kind = file_dialog_kind::open_multiple</code>이다. 결과의 <code>paths</code>에 모두 온다.</p></div></details>
+          <details class="faq"><summary>취소와 실패는 어떻게 가르나?</summary><div class="faq-a"><p class="faq-short"><code>status</code>가 <code>cancelled</code>·<code>failed</code>·<code>unsupported</code>로 갈린다.</p><p>실패는 <code>error</code>가 까닭(영문 진단)이다. 사용자에게 보일 텍스트는 앱이 짓는다.</p></div></details>
+          <details class="faq"><summary>Android에서 파일을 고르려면?</summary><div class="faq-a"><p class="faq-short">luil의 파일 다이얼로그는 Android에서 <code>unsupported</code>다.</p><p>요청은 곧바로 같은 id의 <code>unsupported</code>로 답한다. 시스템 선택기를 띄우는 길은 luil에 없다.</p></div></details>
+          <details class="faq"><summary>다이얼로그가 떠 있는 동안 앱 화면은 멈추나?</summary><div class="faq-a"><p class="faq-short">Windows는 UI thread가 OS modal loop 안에서 기다린다. macOS·iOS는 비동기다.</p><p>logic thread는 어느 쪽이든 멈추지 않는다. 결과가 올 때까지 앱은 같은 요청을 frame에 싣고 있으면 된다. modal loop 동안 luil 창이 다시 그려지는지는 직접 돌려 확인하지 않았다.</p></div></details>
+          <details class="faq"><summary>처음 보일 폴더를 정하려면?</summary><div class="faq-a"><p class="faq-short"><code>initial_folder</code>에 UTF-8 경로를 준다.</p><p>힌트일 뿐이다. 폴더가 없거나 열 수 없으면 Windows는 OS가 고른 폴더로 연다.</p></div></details>
+        </div>
+      </section>
+
+      <section class="sec" id="related" data-tab="관련">
+        <header class="sec-head">
+          <h2>함께 보는 문서</h2>
+          <p class="lede">이웃 컴포넌트, 긴 조리법, 결과가 오는 길의 개념이다.</p>
+        </header>
+        <h3>관련 컴포넌트</h3>
+        <ul class="hub-list">
+          <li><a href="c-drag-and-drop.html"><span class="hub-t">드래그 앤 드롭</span><span class="hub-d">OS에서 드래그해 온 파일을 받는 다른 길이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-dialog.html"><span class="hub-t">다이얼로그</span><span class="hub-d">앱이 그리는 창 안 다이얼로그다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-window.html"><span class="hub-t">창</span><span class="hub-d"><code>owner_surface</code>로 고르는 보조 창과 <code>app_delegate</code>다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-toast.html"><span class="hub-t">토스트</span><span class="hub-d">데모가 실패를 알리는 자리다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+        <h3>조리법</h3>
+        <ul class="hub-list">
+          <li><a href="dialogs.html#build-file"><span class="hub-t">파일 열기·여러 파일·저장·폴더</span><span class="hub-d">이 문서의 발췌와 최소 예의 원래 자리다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+        <h3>개념</h3>
+        <ul class="hub-list">
+          <li><a href="messaging.html"><span class="hub-t">스레드 경계 메시징</span><span class="hub-d">UI thread의 훅이 지은 메시지가 logic thread로 가는 길이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="threads.html"><span class="hub-t">스레드 모델</span><span class="hub-d">UI·input·logic 세 thread가 나눠 맡는 일이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="platforms.html#s5"><span class="hub-t">플랫폼 매트릭스</span><span class="hub-d">플랫폼마다 되는 기능의 표다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+      </section>
+
+      <!-- auto:headers — tools/gen_pages.py가 manifest.json에서 채운다. 손으로 고치지 않는다. -->
+      <section class="sec" id="headers" data-toc="관련 헤더">
+        <header class="sec-head">
+          <h2>이 문서가 다루는 헤더</h2>
+          <p class="lede">이 문서의 내용이 기대는 공개 헤더다. 기호를 누르면 API 찾아보기에서 주석과 선언 원문을 본다.</p>
+        </header>
+        <div class="hdr-list">
+          <div class="hdr">
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/app/app_delegate.h" target="_blank" rel="noopener">include/luil/app/app_delegate.h</a><span class="n">최상위 기호 5</span></div>
+            <div class="hdr-syms"><a href="api.html#app-lifecycle" title="열거형"><span class="kb e">E</span>app_lifecycle</a><a href="api.html#window-metrics" title="구조체"><span class="kb t">S</span>window_metrics</a><a href="api.html#make-window-metrics" title="함수"><span class="kb f">f</span>make_window_metrics</a><a href="api.html#window-surface" title="함수"><span class="kb f">f</span>window_surface</a><a href="api.html#app-delegate" title="클래스"><span class="kb t">C</span>app_delegate</a></div>
+          </div>
+          <div class="hdr">
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/app/file_dialog.h" target="_blank" rel="noopener">include/luil/app/file_dialog.h</a><span class="n">최상위 기호 5</span></div>
+            <div class="hdr-syms"><a href="api.html#file-dialog-kind" title="열거형"><span class="kb e">E</span>file_dialog_kind</a><a href="api.html#file-filter" title="구조체"><span class="kb t">S</span>file_filter</a><a href="api.html#file-dialog-request" title="구조체"><span class="kb t">S</span>file_dialog_request</a><a href="api.html#file-dialog-status" title="열거형"><span class="kb e">E</span>file_dialog_status</a><a href="api.html#file-dialog-result" title="구조체"><span class="kb t">S</span>file_dialog_result</a></div>
+          </div>
+        </div>
+      </section>
+      <!-- /auto:headers -->
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

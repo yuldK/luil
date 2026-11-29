@@ -1,0 +1,545 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>칩 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — check_style::toggle_chip으로 따로 켜고 끄는 알약 모양 칩을 만드는 법: 거르기 줄 짓기, 폭이 켬/끔과 무관한 이유, 칩 줄 담기, 보조 기술이 읽는 역할, 문제 해결.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="c-chip">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head c-head">
+      <div class="crumbs" data-auto></div>
+      <figure class="c-preview"><img data-preview="chip" alt="luil이 그린 칩 셋. '안 읽음'과 '깃발'은 옅은 강조 바탕과 강조색 테에 체크 표시가 앞에 붙은 켜진 칩이고, '첨부'는 바탕 없이 회색 테만 있는 꺼진 칩이다. 모두 알약 모양이다." width="320" height="180"></figure>
+      <div class="c-title">
+        <h1>칩</h1>
+        <p class="summary">따로 켜고 끄는 알약 모양 칩이다. 서식이나 거르기 줄에서 여럿을 함께 켠다. 켜지면 체크 표시가 붙고, 폭은 켜짐과 꺼짐이 같다.</p>
+        <p class="c-of">따로 있는 요소가 아니라 <a class="xref" href="c-checkbox.html#overview">체크박스</a>의 모드다. <code>check_style::toggle_chip</code>을 주면 같은 <code>check_element</code>가 이 모양으로 선다.</p>
+        <p class="c-types"><code>check_element</code> <code>check_style</code></p>
+      </div>
+    </header>
+
+    <div class="doc-body" data-tabs>
+
+      <section class="sec" id="overview" data-tab="개요">
+        <header class="sec-head">
+          <h2>칩은 알약 모양으로 그린 체크다</h2>
+          <p class="lede"><code>style</code>만 <code>toggle_chip</code>으로 바꾸면 체크박스와 같은 계약이 알약 모양으로 선다. 켜짐은 앱이 들고, 누르면 <code>toggle</code> 메시지 하나가 나간다.</p>
+        </header>
+        <div class="prose">
+          <p>받은 편지함의 "안 읽음·깃발·첨부" 거르기, 서식의 "굵게·기울임"처럼 여럿을 서로 상관없이 켜는 줄에 쓴다. 칩마다 앱 상태 하나를 들고, 다른 칩에 영향을 주지 않는다. 하나만 켜지는 줄은 칩이 아니라 <a class="xref" href="c-segmented-control.html">세그먼트 컨트롤</a>이나 <a class="xref" href="c-radio-group.html">라디오 그룹</a>이다.</p>
+          <p>체크박스에서 달라지는 것은 셋이다. 첫째, 모양이다. 켜지면 옅은 강조 바탕과 강조 테에 체크 표시가 붙는다. 둘째, 크기다. 높이는 텍스트 버튼과 같은 28이고 폭은 켜짐과 꺼짐이 같다. 셋째, 보조 기술이 읽는 역할이다. <code>button</code>에 <code>checked</code>가 실려 Toggle로 읽힌다. 이벤트와 키는 체크박스와 같다 (<a class="xref" href="c-checkbox.html#events">체크박스의 이벤트</a>).</p>
+        </div>
+
+        <h3>이 컴포넌트가 맞나</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>하고 싶은 것</th><th>쓰는 것</th><th>문서</th></tr></thead>
+            <tbody>
+              <tr><td>서식·거르기처럼 여럿을 따로 켜는 알약 줄</td><td><code>check_style::toggle_chip</code></td><td><a class="xref" href="#usage">이 문서</a></td></tr>
+              <tr><td>네모난 텍스트 버튼 모양의 토글 (서식 툴바)</td><td><code>check_style::toggle_button</code></td><td><a class="xref" href="c-toggle-button.html">토글 버튼</a></td></tr>
+              <tr><td>둘 이상 가운데 하나만 고르는 가로 줄</td><td><code>choice_group_element</code> + <code>choice_style::toggle</code></td><td><a class="xref" href="c-segmented-control.html">세그먼트 컨트롤</a></td></tr>
+              <tr><td>둘 이상 가운데 하나만 고르는 세로 목록</td><td><code>choice_group_element</code></td><td><a class="xref" href="c-radio-group.html">라디오 그룹</a></td></tr>
+              <tr><td>폼의 켬/끔 옵션</td><td><code>check_style::checkbox</code></td><td><a class="xref" href="c-checkbox.html">체크박스</a></td></tr>
+              <tr><td>켜고 끄는 즉시 적용되는 설정</td><td><code>check_style::toggle_switch</code></td><td><a class="xref" href="c-toggle-switch.html">토글 스위치</a></td></tr>
+              <tr><td>삭제 버튼이 달린 태그 칩</td><td>—</td><td>저장소에서 찾지 못했다</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>모양과 상태</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>상태</th><th>바탕</th><th>테 (1 논리 픽셀)</th><th>텍스트</th></tr></thead>
+            <tbody>
+              <tr><td>꺼짐</td><td>없음. hover와 눌림에만 <code>button_hover_background</code>·<code>button_pressed_background</code></td><td><code>group_border</code></td><td><code>primary_foreground</code>. 칩의 가운데</td></tr>
+              <tr><td>켜짐</td><td><code>active_toggle_background</code>(옅은 강조)</td><td><code>accent</code></td><td><code>accent_emphasis_foreground</code>. 체크 표시 오른쪽</td></tr>
+              <tr><td>비활성</td><td>켜졌어도 채우지 않는다</td><td><code>divider</code></td><td><code>disabled_foreground</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <p>모양은 알약이다. 모서리 반지름이 높이의 절반(14 논리 픽셀)이다. 체크 표시는 Codicon 글리프(<code>icon_check</code>)다. 켜진 칩의 바탕과 강조 테는 활성일 때만 선다. 비활성이면 켜졌어도 바탕이 없고 테가 <code>divider</code> 색이다 (<code>check_element.cpp:36</code>).</p>
+        </div>
+
+        <h3>폭은 켬/끔과 무관하다</h3>
+        <div class="prose">
+          <p>칩은 체크 표시 자리를 늘 비워 둔다. 꺼진 칩은 그 자리까지 합친 안쪽 폭의 가운데에 텍스트를 놓고, 켜진 칩은 체크 표시를 왼쪽에 놓고 그 오른쪽에 텍스트를 놓는다. 그래서 줄에 맞춰 놓은 칩이 누를 때마다 들썩이지 않는다 (헤더 주석이 말하는 이유다). 칩의 폭은 같지만 안의 텍스트는 켜질 때 오른쪽으로 비킨다. 폭이 <code>preferred_size</code>일 때 그 거리는 약 9 논리 픽셀이다. 코드로 계산한 값이고 화면에서 재지는 않았다.</p>
+        </div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>구성 (논리 픽셀)</th><th>값</th></tr></thead>
+            <tbody>
+              <tr><td>왼쪽 여백</td><td>10</td></tr>
+              <tr><td>체크 표시 자리</td><td>12</td></tr>
+              <tr><td>표시와 텍스트 사이</td><td>6</td></tr>
+              <tr><td>텍스트</td><td>라벨 폭(올림). 스타일의 본문 폰트로 잰다</td></tr>
+              <tr><td>오른쪽 여백</td><td>12</td></tr>
+              <tr><td><code>preferred_size</code></td><td>폭 40 + 텍스트, 높이 28 (<code>text_button_height</code>)</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>상태는 누가 드는가</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>값</th><th>드는 쪽</th><th>싣는 자리</th></tr></thead>
+            <tbody>
+              <tr><td>켜짐</td><td>앱. 칩마다 하나다</td><td><code>check_config::checked</code></td></tr>
+              <tr><td>누르면 무엇이 되는가</td><td>앱의 <code>handle</code></td><td>— (<code>toggle</code> 메시지만 나간다)</td></tr>
+              <tr><td>hover, 눌림, 키보드 포커스</td><td>input thread의 <code>interaction_controller</code></td><td>— (<code>interaction_snapshot</code>)</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout key"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">칩은 서로를 모른다</span>칩 줄에는 "하나만 켜진다"는 규칙이 없다. 칩마다 앱 상태 하나와 <code>toggle</code> 메시지 하나가 있고, 앱이 각자 뒤집는다. 배타 선택이 필요하면 <code>choice_group_element</code>로 바꾼다.</div></div>
+      </section>
+
+      <section class="sec" id="usage" data-tab="사용 예">
+        <header class="sec-head">
+          <h2>칩 줄 만들기</h2>
+          <p class="lede">가장 짧은 완성 예는 갤러리 페이지의 "토글 칩" 카드다. 그 뒤에 데이터에서 칩 줄을 짓는 법과 칩을 줄에 담는 법을 든다.</p>
+        </header>
+        <div class="prose">
+          <p>순서는 칩을 짓는 도우미 → 칩 줄 → 메시지 처리다. 먼저 <code>check_element</code>를 짓는 도우미다. 스위치와 칩이 같은 도우미를 쓰고, <code>style</code>만 인자로 받는다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/gallery_page.cpp:149-158" data-path="examples/demo/gallery_page.cpp" data-start="149"><script type="text/plain">
+        [[nodiscard]] std::unique_ptr<luil::check_element> toggle(std::u8string key, std::u8string label, const bool checked, const luil::check_style style)
+        {
+            luil::check_config config {};
+            config.owner = u8"gallery/" + key;
+            config.style = style;
+            config.label = std::move(label);
+            config.checked = checked;
+            config.toggle = luil::make_message_action(gallery_toggle_intent { std::move(key) });
+            return std::make_unique<luil::check_element>(std::move(config));
+        }
+</script></div>
+        <div class="prose">
+          <p>칩 줄은 가로 stack에 <code>add_fit</code>으로 담는다. 칩마다 앱 상태 하나(<code>bold_</code> 따위)를 넘긴다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/gallery_page.cpp:362-367" data-path="examples/demo/gallery_page.cpp" data-start="362"><script type="text/plain">
+        page.begin_card(u8"토글 칩", u8"칩마다 따로 켜고 끕니다.");
+        auto toggles { row(u8"gallery/toggles") };
+        toggles->add_fit(toggle(u8"bold", u8"굵게", bold_, luil::check_style::toggle_chip));
+        toggles->add_fit(toggle(u8"italic", u8"기울임", italic_, luil::check_style::toggle_chip));
+        toggles->add_fit(toggle(u8"pinned", u8"상단 고정", pinned_, luil::check_style::toggle_chip));
+        page.add(std::move(toggles), luil::text_button_height);
+</script></div>
+        <div class="prose">
+          <p>메시지를 받는 쪽은 어느 칩인지를 <code>key</code>로 가려 그 상태만 뒤집는다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/gallery_page.cpp:206-216" data-path="examples/demo/gallery_page.cpp" data-start="206"><script type="text/plain">
+        if (const auto* const toggle { message.get<gallery_toggle_intent>() }; toggle != nullptr)
+        {
+            if (toggle->key == u8"autosave")
+                autosave_ = !autosave_;
+            if (toggle->key == u8"bold")
+                bold_ = !bold_;
+            if (toggle->key == u8"italic")
+                italic_ = !italic_;
+            if (toggle->key == u8"pinned")
+                pinned_ = !pinned_;
+            return true;
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>설정은 체크박스와 같다. <code>style = toggle_chip</code>만 다르다. <code>label</code>이 칩의 텍스트다.</li>
+            <li><code>add_fit</code>이 칩 폭을 <code>preferred_size</code>로 정한다. 칩 줄을 담는 칸의 높이는 <code>text_button_height</code>(28)다.</li>
+            <li>칩마다 <code>owner</code>가 달라야 한다. 이 예제는 <code>u8"gallery/" + key</code>로 짓는다.</li>
+            <li>켜짐은 칩 안에 저장되지 않는다. 다음 frame이 새 <code>bold_</code>로 칩을 처음부터 다시 짓는다.</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-filters">데이터에서 거르기 칩 줄 짓기</h3>
+        <div class="prose">
+          <p>거르기 칩은 보통 코드에 하나씩 쓰지 않고 앱 데이터에서 반복해 짓는다. 저장소에는 이런 예제가 없어 직접 썼다. 칩마다 <code>owner</code>를 키로 짓고, 메시지에 칩의 키와 목표 값을 싣는다. 목표 값을 실으면 같은 메시지가 두 번 와도 상태가 같다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-label="데이터에서 짓는 거르기 칩 줄 (직접 작성)" data-compile="pre-filters"><script type="text/plain">
+constexpr luil::ui_element_kind kind_layout { luil::application_element_kind(0) };
+
+// 앱 상태: 거르기 조건 하나다.
+struct filter_chip
+{
+    std::u8string key {};
+    std::u8string label {};
+    bool on { false };
+};
+
+// 칩 하나를 켜고 끈다. 목표 값을 싣는다.
+struct toggle_filter_intent
+{
+    std::u8string key {};
+    bool on { false };
+};
+
+[[nodiscard]] std::unique_ptr<luil::ui_element> make_filter_row(const std::vector<filter_chip>& chips)
+{
+    luil::stack_config config {};
+    config.direction = luil::stack_direction::row;
+    config.spacing = 8.0f;
+    auto row { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"filters" }, config) };
+    for (const filter_chip& chip : chips)
+    {
+        luil::check_config check {};
+        // owner는 화면 안에서 유일해야 한다 (id = { check, owner }).
+        check.owner = u8"filter:" + chip.key;
+        check.style = luil::check_style::toggle_chip;
+        check.label = chip.label;
+        check.checked = chip.on;
+        check.toggle = luil::make_message_action(toggle_filter_intent { chip.key, chip.on == false });
+        // 칩 폭은 preferred_size가 정한다. 켜짐과 꺼짐이 같다.
+        row->add_fit(std::make_unique<luil::check_element>(std::move(check)));
+    }
+    return row;
+}
+
+// logic thread의 처리다. 메시지가 실은 목표 값을 그대로 둔다.
+void handle_toggle_filter(std::vector<filter_chip>& chips, const toggle_filter_intent& intent)
+{
+    for (filter_chip& chip : chips)
+        if (chip.key == intent.key)
+            chip.on = intent.on;
+}
+</script></div>
+        <script type="text/plain" id="pre-filters" data-prelude>
+#include "luil/ui/check_element.h"
+#include "luil/ui/stack_element.h"
+#include "luil/ui/ui_element.h"
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
+namespace sample {
+/*SAMPLE*/
+}
+</script>
+        <div class="prose">
+          <ul>
+            <li>이 줄을 담는 칸의 높이는 <code>text_button_height</code>다. 갤러리 예제도 그 값으로 담는다 (<code>gallery_page.cpp:367</code>).</li>
+            <li>거른 결과(어느 메일을 보일지)는 같은 <code>chips</code>에서 앱이 계산한다. 칩은 켜짐만 그린다.</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-layout">칩 줄 담기</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>담는 법</th><th>칩 폭</th><th>주의</th></tr></thead>
+            <tbody>
+              <tr><td>가로 stack에 <code>add_fit</code></td><td><code>preferred_size</code>(40 + 텍스트)</td><td>켜짐과 꺼짐이 같은 폭이라 줄이 들썩이지 않는다</td></tr>
+              <tr><td>고정 길이나 <code>add_flexible</code></td><td>칸이 준 폭 전부</td><td>알약이 칸만큼 늘어난다. 텍스트는 꺼지면 가운데, 켜지면 체크 오른쪽에 선다</td></tr>
+              <tr><td>줄이 칸보다 길다</td><td>—</td><td>stack은 줄이 칸보다 길어져도 그냥 넘친다 (<code>wrap_element.h:68</code>의 설명). 담는 쪽이 줄 길이를 미리 헤아린다</td></tr>
+              <tr><td><a class="xref" href="c-wrap.html">랩</a> (<code>wrap_element</code>)</td><td><code>wrap_config</code>가 모든 항목에 주는 크기</td><td>항목이 전부 같은 크기여야 한다. 텍스트 길이가 제각각인 칩은 가장 긴 라벨에 맞춘 고정 폭을 줘야 한다. 직접 돌려 보지 않았다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <p>높이는 설정이 정한다. <code>arrange</code>가 bounds 높이를 <code>height_for</code> × 배율로 잡으므로 칩의 칸 높이는 28이다. 체크박스 줄 높이 24로 담으면 4 논리 픽셀이 칸 밖에 놓인다 (<code>check_element.cpp:125</code>). <code>arrange</code>를 읽은 결론이다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="config" data-tab="설정">
+        <header class="sec-head">
+          <h2>칩에서 달라지는 설정</h2>
+          <p class="lede">설정 구조체는 체크박스와 같다. 아래는 이 모양에서 값이 바뀌거나 뜻이 달라지는 것만 추렸다. 전체 필드는 <a class="xref" href="c-checkbox.html#config">체크박스의 설정</a>에 있다.</p>
+        </header>
+
+        <h3 id="config-style"><code>check_style::toggle_chip</code></h3>
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/check_element.h:12-13,23-28" data-path="include/luil/ui/check_element.h" data-start="12"><script type="text/plain">
+    enum class check_style
+    {
+⋯@23
+        // 따로 켜고 끄는 알약 모양 칩이다. 켜지면 체크 표시가 붙고 옅은 강조 바탕에 강조 테를 두른다.
+        //  - 서식·거르기처럼 여럿을 함께 켜는 줄에 쓴다. 높이는 글자 버튼과 같다.
+        //  - 폭은 켬/끔과 무관하게 같다 — 체크 자리를 늘 비워 두고 꺼지면 글을 가운데로 옮긴다.
+        //    줄에 맞춰 놓은 칩이 누를 때마다 들썩이지 않는다.
+        toggle_chip,
+    };
+</script></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>필드</th><th>이 모양에서의 뜻</th></tr></thead>
+            <tbody>
+              <tr><td><code>style</code></td><td><code>toggle_chip</code>을 준다</td></tr>
+              <tr><td><code>label</code></td><td>칩의 텍스트이자 접근 이름이다. 한 줄이고 폭이 모자라면 끝을 …로 줄인다. 비워도 칩은 서지만 텍스트 없는 알약이 된다</td></tr>
+              <tr><td><code>checked</code></td><td>켜짐. 켜지면 체크 표시, 옅은 강조 바탕, 강조 테가 붙는다. 접근 정보에는 <code>checked</code>로 간다</td></tr>
+              <tr><td><code>mixed</code></td><td><strong>무시한다.</strong> 일부 켜짐이 없다. 테스트가 켜짐과 꺼짐의 그리기와 접근 정보를 잠근다 (<code>check_element_tests.cpp:173</code>)</td></tr>
+              <tr><td><code>toggle</code> · <code>tooltip</code></td><td>체크박스와 같다. <code>toggle</code>이 없으면 눌리지 않고, <code>tooltip</code>은 <code>toggle</code>이 있을 때만 걸린다</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 id="config-size">크기</h3>
+        <div class="code" data-lang="cpp" data-src="src/ui/check_element.cpp:25-29" data-path="src/ui/check_element.cpp" data-start="25"><script type="text/plain">
+        // 칩의 왼쪽 여백·체크 표시·표시와 글 사이·오른쪽 여백이다 (논리 픽셀).
+        constexpr float chip_leading { 10.0f };
+        constexpr float chip_mark { 12.0f };
+        constexpr float chip_mark_gap { 6.0f };
+        constexpr float chip_trailing { 12.0f };
+</script></div>
+        <div class="code" data-lang="cpp" data-src="src/ui/check_element.cpp:308-313" data-path="src/ui/check_element.cpp" data-start="308"><script type="text/plain">
+        if (config_.style == check_style::toggle_chip)
+        {
+            // 켬/끔과 무관하게 체크 자리를 넣어 잰다 — 그리기의 자리와 같다.
+            const float text { std::ceil(context.text_width(config_.label, context.style_metrics().body_font_size, { context.style_metrics().font_weights.body_text })) };
+            return size_f { chip_leading + chip_mark + chip_mark_gap + text + chip_trailing, height_for(config_) };
+        }
+</script></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>값 (논리 픽셀)</th><th>칩</th><th>근거</th></tr></thead>
+            <tbody>
+              <tr><td><code>height_for</code></td><td>28 (<code>text_button_height</code>)</td><td><code>check_element.cpp:113</code></td></tr>
+              <tr><td><code>indicator_width_for</code></td><td>0</td><td><code>check_element.cpp:118</code></td></tr>
+              <tr><td><code>preferred_size</code></td><td>폭 10 + 12 + 6 + 텍스트(올림) + 12, 높이 28. 켜짐과 꺼짐이 같다</td><td><code>check_element.cpp:308</code></td></tr>
+              <tr><td>텍스트 굵기</td><td>본문 텍스트의 굵기(<code>body_text</code>). 토글 버튼의 버튼 텍스트 굵기와 다르다</td><td><code>check_element.cpp:69</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 id="config-draw">그리는 방법</h3>
+        <div class="code tall" data-lang="cpp" data-src="src/ui/check_element.cpp:36-85" data-path="src/ui/check_element.cpp" data-start="36"><script type="text/plain">
+        // 칩 한 개를 그린다. 꺼지면 테만, 켜지면 옅은 강조 바탕·강조 테·체크 표시다.
+        void draw_chip(draw_context& context, const rect_f& box, const check_config& config, const ui_element_id& id, const interaction_snapshot& interaction, const bool enabled)
+        {
+            const float scale { context.scale > 0.0f ? context.scale : 1.0f };
+            const float radius { box.height / 2.0f };
+            const SkRect body { SkRect::MakeXYWH(box.x, box.y, box.width, box.height) };
+            if (config.checked && enabled)
+            {
+                SkPaint fill { solid_paint(context.palette.active_toggle_background) };
+                fill.setAntiAlias(true);
+                context.canvas.drawRRect(SkRRect::MakeRectXY(body, radius, radius), fill);
+            }
+            draw_hover_fill(context, box, id, interaction, enabled, radius / scale);
+
+            // 테가 몸 안쪽에 온전히 들어오도록 반 픽셀 오므린다.
+            ui_color line { context.palette.group_border };
+            if (enabled == false)
+                line = context.palette.divider;
+            else if (config.checked)
+                line = context.palette.accent;
+            SkPaint border { solid_paint(line) };
+            border.setStyle(SkPaint::kStroke_Style);
+            border.setStrokeWidth(scale);
+            border.setAntiAlias(true);
+            const SkRect edge { body.makeInset(scale / 2.0f, scale / 2.0f) };
+            context.canvas.drawRRect(SkRRect::MakeRectXY(edge, radius - scale / 2.0f, radius - scale / 2.0f), border);
+
+            ui_color text_color { context.palette.primary_foreground };
+            if (enabled == false)
+                text_color = context.palette.disabled_foreground;
+            else if (config.checked)
+                text_color = context.palette.accent_emphasis_foreground;
+            const SkPaint foreground { solid_paint(text_color) };
+            const SkFont font { make_text_font(context, { .size = context.metrics.body_font_size, .weight = context.metrics.font_weights.body_text }) };
+            const float baseline { box.y + centered_text_baseline(font, box.height) };
+            const float content_left { box.x + (chip_leading + chip_mark + chip_mark_gap) * scale };
+            const float content_width { std::max(0.0f, box.x + box.width - chip_trailing * scale - content_left) };
+            if (config.checked)
+            {
+                const SkFont glyph_font { sk_ref_sp(context.codicon_typeface), chip_mark * scale };
+                draw_centered_glyph(context.canvas, codicons::icon_check, { box.x + chip_leading * scale, box.y, chip_mark * scale, box.height }, glyph_font, foreground);
+                static_cast<void>(draw_text_within(context.canvas, config.label, content_left, baseline, content_width, font, foreground));
+                return;
+            }
+            // 꺼진 칩은 체크 자리까지 합친 안쪽 폭의 가운데에 글을 둔다.
+            const float inner_left { box.x + chip_leading * scale };
+            const float inner_width { std::max(0.0f, box.width - (chip_leading + chip_trailing) * scale) };
+            const float text_width { std::min(measure_text(config.label, font), inner_width) };
+            static_cast<void>(draw_text_within(context.canvas, config.label, inner_left + (inner_width - text_width) / 2.0f, baseline, inner_width, font, foreground));
+        }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>바탕은 켜졌고 활성일 때만 칠한다. hover와 눌림 바탕은 그 위에 한 번 더 얹힌다.</li>
+            <li>테는 몸 안쪽에 온전히 들어오게 반 픽셀 오므려 1 논리 픽셀로 긋는다. 켜짐이면 <code>accent</code>, 비활성이면 <code>divider</code>, 꺼짐이면 <code>group_border</code>다.</li>
+            <li>켜지면 체크 표시를 왼쪽에, 텍스트를 그 오른쪽에 그린다. 꺼지면 텍스트를 체크 자리까지 합친 안쪽 폭의 가운데에 그린다. 둘 다 폭이 모자라면 텍스트 끝을 …로 줄인다.</li>
+            <li>색은 팔레트 역할로만 고른다. 고대비에서도 역할이 바뀌므로 칩 쪽에서 따로 처리하는 것은 없다. 고대비에서 칩이 어떻게 보이는지는 직접 확인하지 않았다.</li>
+          </ul>
+        </div>
+
+        <h3 id="config-common">공통 설정 (<code>ui_element</code>)</h3>
+        <div class="prose">
+          <p><code>set_enabled</code>, <code>set_access_name</code>, <code>set_tab_stop</code>, <code>set_preserve_pointer_focus</code>는 체크박스와 같다 (<a class="xref" href="c-checkbox.html#config">공통 설정</a>). 비활성 칩은 흐리게 그려지고 포커스를 받지 않으며 눌러도 아무것도 나가지 않는다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="keyboard" data-tab="키보드·접근성">
+        <header class="sec-head">
+          <h2>키는 체크와 같고, 읽히는 역할은 버튼이다</h2>
+          <p class="lede">Tab 자리와 Space·Enter는 체크박스와 같다. 달라지는 것은 보조 기술이 읽는 역할이다. 토글 버튼과 같은 <code>button</code> + <code>checked</code>다.</p>
+        </header>
+
+        <h3>키</h3>
+        <div class="prose">
+          <p>Tab·Shift+Tab은 <code>toggle</code>이 있고 활성인 칩에 선다. 칩마다 Tab 자리다. Space와 Enter(Shift 허용)가 <code>toggle</code> 액션을 클릭과 같은 길로 실행한다. Ctrl·Alt·Meta와 함께인 Space·Enter는 실행하지 않는다. 근거 줄은 <a class="xref" href="c-checkbox.html#keyboard">체크박스의 키 표</a>에 있다. 화살표로 옆 칩에 가는 키는 없다. 칩 줄은 포커스 그룹이 아니다.</p>
+        </div>
+
+        <h3>보조 기술이 읽는 것</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>역할</th><th>이름</th><th>상태</th><th>실행</th></tr></thead>
+            <tbody>
+              <tr><td><code>button</code></td><td><code>label</code>. 비면 접근 이름 → search label → 툴팁</td><td><code>checked</code>. <code>selected</code>와 <code>mixed</code>는 싣지 않는다</td><td>Toggle (Invoke는 빠진다)</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <ul>
+            <li>칩과 토글 버튼은 접근 정보가 같다. 테스트가 둘 다 <code>button</code>, <code>checked</code>, <code>mixed</code> 거짓을 잠근다 (<code>check_element_tests.cpp:150</code>, <code>check_element_tests.cpp:173</code>).</li>
+            <li>체크 표시와 바탕은 눈으로만 읽는 단서다. 켜짐은 접근 정보의 <code>checked</code>가 말한다.</li>
+            <li>OS마다 읽히는 길은 토글 버튼과 같다 (<a class="xref" href="c-toggle-button.html#platforms">토글 버튼의 플랫폼</a>).</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="platforms" data-tab="플랫폼">
+        <header class="sec-head">
+          <h2>코드는 하나, 켜짐이 읽히는 길은 OS마다 다르다</h2>
+          <p class="lede">그리기와 판정에 플랫폼 분기가 없다. 접근성 다리의 차이는 토글 버튼과 같다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>항목</th><th>내용</th></tr></thead>
+            <tbody>
+              <tr><td>Windows</td><td>Button + Toggle (On · Off). 켜짐이 바뀌면 속성 변경 이벤트를 낸다 (<code>uia_provider.cpp:685</code>)</td></tr>
+              <tr><td>macOS</td><td><code>AXButton</code>. 값을 싣지 않고 <code>AXPress</code>가 토글로 간다. 그래서 켜짐의 변화가 값 변경 알림으로 가지 않을 수 있다 (<code>accessibility_mapping.cpp:206</code>). 코드로 읽은 결론이고 VoiceOver로 확인하지 않았다</td></tr>
+              <tr><td>iOS</td><td>Button 특성에 켜지면 Selected 특성 (<code>accessibility_ios.mm:306</code>). 체크박스·스위치와 달리 ToggleButton 특성은 받지 않는다</td></tr>
+              <tr><td>Android</td><td>접근 정보를 소비하는 코드를 <code>src/android</code> 아래에서 찾지 못했다</td></tr>
+              <tr><td>터치</td><td>높이 28 논리 픽셀. 판정 영역을 넓히는 장치가 없다. hover가 없어 눌림 바탕만 보인다</td></tr>
+              <tr><td>그리기</td><td>모든 플랫폼에서 같은 Skia 코드다. 체크 표시는 Codicon 폰트의 글리프다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <p>OS별 접근성 결과는 코드를 읽은 것이고 실제 기기에서 돌려 보지 않았다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="troubleshooting" data-tab="문제 해결">
+        <header class="sec-head">
+          <h2>조용히 틀리는 자리</h2>
+          <p class="lede">오류 없이 칩이 칸만큼 늘어나거나, 줄이 넘치거나, 라디오처럼 움직이지 않는 경우다. 문제 상황 → 원인 → 해결 → 확인 순서로 적었다. 체크박스와 같은 문제는 <a class="xref" href="c-checkbox.html#troubleshooting">체크박스의 문제 해결</a>에 있다.</p>
+        </header>
+
+        <h3>칩이 칸 폭만큼 넓게 늘어난다</h3>
+        <div class="prose"><ul>
+          <li><strong>원인.</strong> 고정 길이나 <code>add_flexible</code>로 담았다. 칩의 bounds 폭은 칸이 준 폭 전부이고, 알약의 모서리는 높이의 절반이라 칸만큼 긴 알약이 된다. 이 폭에서는 켜짐과 꺼짐의 텍스트 자리가 크게 달라 보인다. 꺼짐은 가운데, 켜짐은 체크 오른쪽이다.</li>
+          <li><strong>해결.</strong> 가로 stack에 <code>add_fit</code>으로 담는다. 같은 폭이 필요하면 모든 칩에 같은 고정 폭을 준다.</li>
+          <li><strong>확인.</strong> 칩의 폭이 <code>preferred_size</code>의 폭과 같다.</li>
+        </ul></div>
+
+        <h3>칩 줄이 칸 밖으로 넘친다</h3>
+        <div class="prose"><ul>
+          <li><strong>원인.</strong> stack은 줄이 칸보다 길어져도 넘치게 둔다. 줄 바꿈을 하지 않는다.</li>
+          <li><strong>해결.</strong> 칩 수와 라벨 길이를 미리 헤아려 줄을 나누어 담는다. 칩을 같은 폭으로 줄 바꿈하려면 <code>wrap_element</code>가 있다. 이 문서는 칩으로 확인하지 않았다.</li>
+          <li><strong>확인.</strong> 줄의 폭이 칸 폭 이하다.</li>
+        </ul></div>
+
+        <h3>칩 여럿이 라디오처럼 하나만 켜지지 않는다</h3>
+        <div class="prose"><ul>
+          <li><strong>원인.</strong> 칩은 서로를 모른다. 각자 앱 상태 하나를 들고, 누르면 그 하나만 뒤집는 메시지가 나간다.</li>
+          <li><strong>해결.</strong> 하나만 켜지는 줄은 <code>choice_group_element</code>(세그먼트 컨트롤 또는 라디오 그룹)로 바꾼다.</li>
+          <li><strong>확인.</strong> 앱이 고른 값 하나를 들고 <code>select(value)</code> 메시지를 받는다.</li>
+        </ul></div>
+
+        <h3>켜져 있는데 바탕이 보이지 않는다</h3>
+        <div class="prose"><ul>
+          <li><strong>원인.</strong> 칩이 비활성(<code>set_enabled(false)</code>)이다. 켜진 바탕과 강조 테는 활성일 때만 선다. 비활성 칩은 켜졌어도 바탕이 없고 테가 <code>divider</code> 색이다.</li>
+          <li><strong>해결.</strong> 비활성으로 둔 이유가 사라졌으면 다음 frame에 다시 활성으로 둔다. 비활성이면서 켜짐인 상태를 보여야 하면 체크 표시와 텍스트로 알린다. 체크 표시는 비활성에서도 그려진다.</li>
+          <li><strong>확인.</strong> 칩의 <code>enabled()</code>가 참이다.</li>
+        </ul></div>
+
+        <h3>일부 켜짐을 줬는데 칩에 안 보인다</h3>
+        <div class="prose"><ul>
+          <li><strong>원인.</strong> <code>mixed</code>는 <code>checkbox</code>에만 뜻이 있다. 칩에 주면 그리기와 접근 정보 모두 무시한다.</li>
+          <li><strong>해결.</strong> 일부 켜짐이 필요하면 체크박스를 쓴다.</li>
+          <li><strong>확인.</strong> <code>accessibility().mixed</code>가 거짓이다 (<code>check_element_tests.cpp:173</code>).</li>
+        </ul></div>
+
+        <h3>긴 라벨이 …로 잘린다</h3>
+        <div class="prose"><ul>
+          <li><strong>원인.</strong> 칩은 한 줄이다. 칸이 <code>preferred_size</code>보다 좁거나 고정 폭이 라벨보다 좁으면 텍스트 끝을 …로 줄인다 (<code>check_element.cpp:77</code>, <code>check_element.cpp:84</code>).</li>
+          <li><strong>해결.</strong> <code>add_fit</code>으로 담거나 폭을 늘린다. 칩의 라벨은 짧게 쓴다.</li>
+          <li><strong>확인.</strong> 칩의 폭이 <code>preferred_size</code> 이상이다.</li>
+        </ul></div>
+
+        <h3>칩이 눌리지 않고 Tab으로도 가지 않는다</h3>
+        <div class="prose"><ul>
+          <li><strong>원인.</strong> <code>toggle</code>이 없거나 <code>set_enabled(false)</code>다. <code>toggle</code>이 없는 칩은 hit도 Tab도 아니다.</li>
+          <li><strong>해결.</strong> <code>toggle</code>에 액션을 준다.</li>
+          <li><strong>확인.</strong> <code>tab_stop()</code>이 참이다.</li>
+        </ul></div>
+
+        <h3 id="faq">자주 묻는 질문</h3>
+        <div class="faq-list">
+          <details class="faq"><summary>칩이 켜질 때 폭이 바뀌나?</summary><div class="faq-a"><p class="faq-short">바뀌지 않는다.</p><p>체크 표시 자리를 늘 비워 두고, 꺼지면 텍스트를 그 자리까지 합친 폭의 가운데로 옮긴다. 칩의 폭은 같고 안의 텍스트만 켜질 때 오른쪽으로 비킨다.</p></div></details>
+          <details class="faq"><summary>칩과 토글 버튼은 무엇이 다른가?</summary><div class="faq-a"><p class="faq-short">모양이 다르고 계약은 같다.</p><p>칩은 알약이고 켜지면 체크 표시와 옅은 강조 바탕이 붙는다. 토글 버튼은 네모난 텍스트 버튼이고 켜지면 <code>accent</code> 모양과 강조 테가 붙는다. 높이는 둘 다 28이고, 둘 다 <code>button</code> + <code>checked</code>로 읽힌다 (<a class="xref" href="c-toggle-button.html">토글 버튼</a>).</p></div></details>
+          <details class="faq"><summary>칩 하나만 켜지게 하려면?</summary><div class="faq-a"><p class="faq-short">칩으로는 안 하고 <code>choice_group_element</code>를 쓴다.</p><p>세그먼트 컨트롤은 고른 값 하나를 앱이 들고 Tab에서 한 자리가 된다. 칩으로 꼭 만들겠다면 앱의 <code>handle</code>이 한 칩을 켤 때 나머지의 상태를 끈다.</p></div></details>
+          <details class="faq"><summary>칩에 아이콘이나 삭제 버튼을 넣을 수 있나?</summary><div class="faq-a"><p class="faq-short">설정으로는 안 된다.</p><p><code>check_config</code>에 아이콘 필드가 없고, 칩 안에 따로 누르는 자리도 없다. 체크 표시는 켜질 때 고정으로 붙는다. 삭제 버튼이 달린 태그 칩은 저장소에서 찾지 못했다.</p></div></details>
+          <details class="faq"><summary>칩의 높이를 바꿀 수 있나?</summary><div class="faq-a"><p class="faq-short">설정으로는 안 된다. 28 논리 픽셀이다.</p><p>높이는 <code>text_button_height</code>이고 <code>height_for</code>가 답한다. 칸을 키워도 bounds 높이는 그대로다.</p></div></details>
+          <details class="faq"><summary>칩 줄은 몇 개까지 담을 수 있나?</summary><div class="faq-a"><p class="faq-short">개수 제한은 없다. 줄이 칸보다 길어지면 넘친다.</p><p>stack은 줄 바꿈을 하지 않는다. 칸에 들어가는 개수는 담는 쪽이 라벨 폭으로 헤아린다.</p></div></details>
+          <details class="faq"><summary>비활성 칩에도 툴팁이 뜨나?</summary><div class="faq-a"><p class="faq-short">뜬다.</p><p>hit 판정은 <code>enabled</code>를 보지 않아 비활성 칩도 마우스가 올라오면 툴팁을 띄운다. 실행만 막힌다. <code>tooltip</code>은 <code>toggle</code>이 있을 때만 걸린다 (<a class="xref" href="c-checkbox.html#troubleshooting">체크박스의 문제 해결</a>).</p></div></details>
+        </div>
+      </section>
+
+      <section class="sec" id="related" data-tab="관련">
+        <header class="sec-head">
+          <h2>함께 보는 문서</h2>
+          <p class="lede">바탕이 되는 체크박스, 같은 element의 다른 모양, 칩 줄을 둘러싼 조리법과 개념이다.</p>
+        </header>
+        <h3>관련 컴포넌트</h3>
+        <ul class="hub-list">
+          <li><a href="c-checkbox.html"><span class="hub-t">체크박스</span><span class="hub-d">이 모양의 바탕이다. 전체 설정, 이벤트, 키, 문제 해결이 있다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-toggle-button.html"><span class="hub-t">토글 버튼</span><span class="hub-d">눌린 상태가 남는 네모난 텍스트 버튼이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-segmented-control.html"><span class="hub-t">세그먼트 컨트롤</span><span class="hub-d">가로 칸 가운데 하나만 고른다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-radio-group.html"><span class="hub-t">라디오 그룹</span><span class="hub-d">선택지 여럿 가운데 하나를 세로 행으로 고른다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-stack.html"><span class="hub-t">스택</span><span class="hub-d">칩 줄을 가로로 담는 레이아웃이다. <code>add_fit</code>이 칩 폭을 정한다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-wrap.html"><span class="hub-t">랩</span><span class="hub-d">같은 크기의 항목을 줄 바꿈하며 채운다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+        <h3>조리법</h3>
+        <ul class="hub-list">
+          <li><a href="choices.html#build-chips"><span class="hub-t">토글 칩 줄</span><span class="hub-d">이 문서의 사용 예가 나온 조리법이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="choices.html#build-checks"><span class="hub-t">체크박스·라디오·스위치 낱개</span><span class="hub-d">같은 element를 <code>style</code>만 바꿔 쓰는 순서다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+        <h3>개념</h3>
+        <ul class="hub-list">
+          <li><a href="choices.html#concepts"><span class="hub-t">켜짐은 앱이, 누름은 메시지로</span><span class="hub-d">상태의 임자와 한 번의 누름이 지나가는 길이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="accessibility.html"><span class="hub-t">접근성</span><span class="hub-d">역할과 상태가 OS의 접근성 API로 옮겨지는 대응이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="messaging.html#s9"><span class="hub-t">스레드 경계 메시징</span><span class="hub-d">액션이 만든 메시지가 logic thread로 가는 길이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+      </section>
+
+      <!-- auto:headers — tools/gen_pages.py가 manifest.json에서 채운다. 손으로 고치지 않는다. -->
+      <section class="sec" id="headers" data-toc="관련 헤더">
+        <header class="sec-head">
+          <h2>이 문서가 다루는 헤더</h2>
+          <p class="lede">이 문서의 내용이 기대는 공개 헤더다. 기호를 누르면 API 찾아보기에서 주석과 선언 원문을 본다.</p>
+        </header>
+        <div class="hdr-list">
+          <div class="hdr">
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/check_element.h" target="_blank" rel="noopener">include/luil/ui/check_element.h</a><span class="n">최상위 기호 9</span></div>
+            <div class="hdr-syms"><a href="api.html#check-style" title="열거형"><span class="kb e">E</span>check_style</a><a href="api.html#check-config" title="구조체"><span class="kb t">S</span>check_config</a><a href="api.html#check-state" title="열거형"><span class="kb e">E</span>check_state</a><a href="api.html#aggregate-check" title="함수"><span class="kb f">f</span>aggregate_check</a><a href="api.html#check-row-height" title="상수"><span class="kb ">k</span>check_row_height</a><a href="api.html#check-box-size" title="상수"><span class="kb ">k</span>check_box_size</a><a href="api.html#check-switch-width" title="상수"><span class="kb ">k</span>check_switch_width</a><a href="api.html#check-switch-height" title="상수"><span class="kb ">k</span>check_switch_height</a><a href="api.html#check-element" title="클래스"><span class="kb t">C</span>check_element</a></div>
+          </div>
+        </div>
+      </section>
+      <!-- /auto:headers -->
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

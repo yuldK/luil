@@ -1,0 +1,945 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>시트 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — sheet_host_element로 아래 시트·옆 시트·서랍을 띄우는 법: 반·전체 멈춤점, 핸들 드래그와 놓기, 튕김, 놓은 속도에서 이어 움직이기, 넓은 화면의 옆 시트, 뒤로 가기, 키보드와 보조 기술, 문제 해결.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+<style>
+  /* 실습 공통: 상태판과 기록 — dialogs.html의 실습과 같은 스타일이다 */
+  .dl-grid { display: grid; gap: 14px; }
+  @media (min-width: 1100px) { .dl-grid { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); align-items: start; } }
+  .dl-side, .dl-panel { display: grid; gap: 10px; min-width: 0; align-content: start; }
+  .dl-tools { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; font-size: var(--fs-xs); color: var(--fg-2); }
+  .dl-tools label { display: inline-flex; gap: 5px; align-items: center; white-space: nowrap; cursor: pointer; }
+  .dl-tools select { font-size: var(--fs-xs); min-height: 26px; }
+  .dl-tools input[type="range"] { width: 120px; }
+  .dl-tools .grp { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .dl-tools .grp-name { color: var(--fg-3); font-family: var(--font-code); font-size: 11px; }
+  .dl-btn { appearance: none; border: 1px solid var(--line-2); background: var(--panel); color: var(--fg); border-radius: var(--r-control); padding: 3px 9px; font: inherit; font-size: var(--fs-xs); cursor: pointer; min-height: 26px; }
+  .dl-btn:hover { background: var(--sunk); }
+  .dl-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .dl-state { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 10px; margin: 0; font-size: 12px; border: 1px solid var(--line); border-radius: var(--r-row); padding: 10px 12px; background: var(--bg); }
+  .dl-state dt { color: var(--fg-3); font-family: var(--font-code); font-size: 11px; padding-top: 2px; }
+  .dl-state dd { margin: 0; overflow-wrap: anywhere; }
+  .dl-state code { font-size: 11.5px; background: none; border: 0; padding: 0; }
+  @media (max-width: 560px) { .dl-state { grid-template-columns: minmax(0, 1fr); gap: 0; } .dl-state dd { margin-bottom: 6px; } }
+  .dl-log { border: 1px solid var(--line); border-radius: var(--r-row); background: var(--bg); height: 260px; overflow: auto; padding: 4px 0; font-size: 12px; }
+  .dl-entry { padding: 6px 12px; border-bottom: 1px solid var(--line); display: grid; gap: 2px; }
+  .dl-entry:first-child { background: var(--accent-wash); }
+  .dl-entry .in { font-weight: 600; color: var(--fg); }
+  .dl-entry .msg { font-family: var(--font-code); font-size: 11.5px; color: var(--accent-ink); overflow-wrap: anywhere; }
+  .dl-entry .msg::before { content: "→ "; color: var(--fg-3); }
+  .dl-entry .eff { color: var(--fg-2); overflow-wrap: anywhere; }
+
+  /* 시트 실습: 화면 재현 (논리 픽셀 = CSS 픽셀, 좁으면 통째로 줄인다) */
+  .sh-wrap { position: relative; }
+  .sh-screen { position: absolute; left: 2px; top: 2px; transform-origin: 0 0; border-radius: 10px; background: var(--bg); box-shadow: 0 0 0 1px var(--line-2); overflow: hidden; outline: none; user-select: none; -webkit-user-select: none; }
+  .sh-screen:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
+  .sh-behind { position: absolute; inset: 0; padding: 12px 14px; display: grid; align-content: start; gap: 8px; font-size: 13px; color: var(--fg-2); }
+  .sh-behind .bar { font-weight: 600; color: var(--fg); padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+  .sh-behind .row { height: 30px; border-bottom: 1px solid var(--line); display: flex; align-items: center; }
+  .sh-behind .dl-btn { justify-self: start; }
+  .sh-guides { position: absolute; inset: 0; pointer-events: none; }
+  .sh-guide { position: absolute; left: 0; right: 0; height: 0; border-top: 1px dashed var(--accent); }
+  .sh-guide span { position: absolute; right: 6px; top: -15px; font-family: var(--font-code); font-size: 10.5px; line-height: 14px; color: var(--accent-ink); background: var(--panel); padding: 0 4px; border-radius: 3px; white-space: nowrap; }
+  .sh-guide.edge { border-top-style: dotted; border-top-color: var(--line-3); }
+  .sh-guide.edge span { color: var(--fg-3); right: auto; left: 6px; }
+  .sh-guide.close { border-top-color: var(--error); }
+  .sh-guide.close span { color: var(--error); }
+  .sh-scrim { position: absolute; inset: 0; background: var(--fg); opacity: 0.32; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .sh-scrim { background: var(--bg); opacity: 0.7; } }
+  :root[data-theme="dark"] .sh-scrim { background: var(--bg); opacity: 0.7; }
+  .sh-sheet { position: absolute; background: var(--panel); border: 1px solid var(--line-2); box-shadow: 0 0 14px var(--line-2); overflow: hidden; display: flex; flex-direction: column; }
+  .sh-sheet.bottom { border-bottom: 0; border-radius: 16px 16px 0 0; }
+  .sh-sheet.end { border-right: 0; border-radius: 16px 0 0 16px; }
+  .sh-sheet.start { border-left: 0; border-radius: 0 16px 16px 0; }
+  .sh-handle { flex: none; height: 24px; display: grid; place-items: center; cursor: grab; touch-action: none; }
+  .sh-handle.dragging { cursor: grabbing; }
+  .sh-handle.inert { cursor: default; }
+  .sh-handle i { display: block; width: 32px; height: 4px; border-radius: 2px; background: var(--fg-2); opacity: 0.6; }
+  .sh-body { flex: 1 1 auto; min-height: 0; overflow: hidden; padding: 4px 14px 10px; font-size: 13px; color: var(--fg); }
+  .sh-body .ttl { font-weight: 600; padding: 4px 0 8px; }
+  .sh-body .row { height: 30px; display: flex; align-items: center; border-bottom: 1px solid var(--line); color: var(--fg-2); }
+
+  /* 문제 해결의 원인·해결·확인 */
+  .fix { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; margin: 0 0 6px; font-size: var(--fs-sm); }
+  .fix dt { color: var(--fg-3); font-weight: 600; }
+  .fix dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+  @media (max-width: 480px) { .fix { grid-template-columns: minmax(0, 1fr); gap: 2px; } .fix dd { margin-bottom: 6px; } }
+</style>
+</head>
+<body data-page="c-sheet">
+<header class="topbar"></header>
+
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head c-head">
+      <div class="crumbs" data-auto></div>
+      <figure class="c-preview"><img data-preview="sheet" alt="luil이 그린 아래 시트. 문서 목록이 회색 scrim에 덮여 흐리고, 화면 아래에서 위 모서리가 둥근 흰 시트가 반쯤 올라와 있다. 시트 맨 위 가운데에 짧은 핸들 막대가 있고, 그 아래에 '공유' 제목과 '링크 복사', '메일로 보내기' 항목이 있다." width="320" height="180"></figure>
+      <div class="c-title">
+        <h1>시트</h1>
+        <p class="summary">화면 아래에서 올라오는 시트, 오른쪽 옆 시트, 왼쪽 서랍을 같은 표면 안에 띄운다. 아래 시트는 핸들을 드래그해 반·전체 높이에 멈추거나 내려 닫고, 열림·멈춤점·드래그하는 양은 모두 앱 상태로 남는다.</p>
+        <p class="c-types"><code>sheet_host_element</code> <code>sheet_host_config</code> <code>sheet_kind</code> <code>sheet_detent</code> <code>sheet_dismiss_reason</code> <code>sheet_release</code></p>
+      </div>
+    </header>
+
+    <div class="doc-body" data-tabs>
+
+      <section class="sec" id="overview" data-tab="개요">
+        <header class="sec-head">
+          <h2>멈춤점과 드래그는 앱 상태, 판정은 host</h2>
+          <p class="lede">시트는 같은 tree 안에 겹쳐 그리는 element다. host는 드래그한 양과 놓은 자리를 메시지로 알릴 뿐 스스로 움직이지 않는다. 앱이 그 값을 상태에 넣고 다음 frame에 다시 지으면 시트가 그 자리에 선다.</p>
+        </header>
+        <div class="prose">
+          <p>휴대폰의 공유·거르개·세부 정보 판, 탐색 서랍, 넓은 화면의 세부 옆 판에 쓴다. <code>sheet_host_element</code> 하나가 세 종류를 짓는다.</p>
+          <ul>
+            <li><strong>아래 시트</strong>(<code>sheet_kind::bottom</code>): 위에 핸들 띠(24 논리 픽셀)가 있고 반(자리 높이의 반)·전체(위에 24를 남긴 높이)에 멈춘다. 넓은 자리에서는 폭이 640까지이고 가운데에 선다.</li>
+            <li><strong>옆 시트</strong>(<code>sheet_kind::end</code>): 오른쪽에서 들어온다. 오른쪽에서 왼쪽으로 읽는 화면에서도 오른쪽이다. 폭 360.</li>
+            <li><strong>서랍</strong>(<code>sheet_kind::start</code>): 왼쪽에서 들어오는 탐색 서랍이다. 폭 360.</li>
+          </ul>
+          <p><code>modal</code>(기본 참)이면 다이얼로그처럼 scrim으로 뒤를 막고 포커스를 가두고 Esc를 받는다. 거짓이면 뒤 화면을 그대로 쓰는 판이다. <code>side_from_width</code>를 주면 아래 시트가 넓은 자리에서 옆 시트로 선다. 회전·화면 분할·창 크기 변경은 닫힘 계기가 아니다. 팝업과 달리 표면이 바뀌어도 닫히지 않고 멈춤점과 시트 안 스크롤이 그대로 남는다.</p>
+        </div>
+
+        <h3>이 컴포넌트가 맞나</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>하고 싶은 것</th><th>쓰는 것</th><th>고르는 기준</th></tr></thead>
+            <tbody>
+              <tr><td>아래에서 올라오는 판, 드래그해 닫기, 반·전체 높이</td><td><code>sheet_host_element</code> · <code>sheet_kind::bottom</code></td><td>이 문서다</td></tr>
+              <tr><td>휴대폰의 탐색 서랍, 세부 옆 판</td><td><code>sheet_kind::start</code> · <code>sheet_kind::end</code></td><td>이 문서다. 멈춤점과 드래그가 없다</td></tr>
+              <tr><td>가운데에 뜨는 확인·입력 창</td><td><code>make_message_box</code> · <code>modal_host_element</code></td><td>멈춤점·드래그 대신 캡션 이동과 기본 버튼이 있다 (<a class="xref" href="c-dialog.html">다이얼로그</a>, <a class="xref" href="c-message-box.html">메시지 박스</a>)</td></tr>
+              <tr><td>데스크톱에서 늘 붙어 있는 옆 판, 접고 펴기</td><td><code>sidebar_element</code></td><td>레이아웃 안의 패널이다. 뒤를 덮지 않는다 (<a class="xref" href="c-sidebar.html">사이드바</a>)</td></tr>
+              <tr><td>주 창 밖으로 뜨는 메뉴·목록</td><td><code>ui_popup</code></td><td>별도 표면이다. 표면 크기가 바뀌면 닫힌다 (<a class="xref" href="c-popup.html">팝업</a>)</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>상태는 누가 드나</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>값</th><th>드는 쪽</th><th>host에 싣는 자리</th></tr></thead>
+            <tbody>
+              <tr><td>시트가 열려 있는가, 어느 종류인가</td><td>앱</td><td>host를 tree에 담는가 · <code>kind</code></td></tr>
+              <tr><td>멈춤점 (반·전체)</td><td>앱</td><td><code>detent</code></td></tr>
+              <tr><td>드래그하는 중인 양 (논리 픽셀, 아래가 양수)</td><td>앱 (<code>drag</code> 메시지를 쌓은 값)</td><td><code>drag_offset</code></td></tr>
+              <tr><td>놓은 뒤 이어 움직이는 스프링</td><td>앱</td><td><code>drag_offset</code>에 더해 싣는다</td></tr>
+              <tr><td>시트 안 목록의 스크롤과 맨 위인가</td><td>앱</td><td><code>scroll_source::at_start</code></td></tr>
+              <tr><td>지금 실제로 선 종류 (적응형)</td><td>host가 레이아웃 때 정한다</td><td><code>sheet_host_element::kind()</code>로 읽는다</td></tr>
+              <tr><td>포커스, 호버, 드래그 중인 포인터, 놓은 속도</td><td>input thread의 <code>interaction_controller</code></td><td>—</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout key"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">시트는 스스로 움직이지 않는다</span><code>sheet_host_element</code>에는 다시 그리기 예고(<code>next_update</code>)가 없다. 앱이 <code>settle</code>을 받아 멈춤점을 넣으면 그 frame에 바로 그 높이로 선다. 여닫기나 놓은 뒤의 애니메이션이 필요하면 앱이 스프링으로 <code>drag_offset</code>을 움직이고 <code>next_tick</code>으로 다음 frame을 부른다 (<a class="xref" href="#usage-release">사용 예</a>).</div></div>
+
+        <h3>실습: 아래 시트</h3>
+        <div class="prose"><p>멈춤점·핸들 드래그·놓기·튕김을 브라우저로 옮겼다. 핸들을 드래그하거나 버튼을 누를 때마다 host가 낼 메시지와 앱이 바꾸는 상태가 기록 창에 쌓인다. "앱이 단 칸"을 꺼 보면 콜백이 빠졌을 때 조용히 달라지는 동작이 보인다.</p></div>
+        <div class="lw" data-title="아래 시트" data-surface="sheet_host_element · settle_sheet · release_action" data-reset id="sh-lab">
+          <div class="lw-body dl-grid">
+            <div class="dl-side">
+              <div class="dl-tools">
+                <span class="grp"><span class="grp-name">kind</span><select data-sh="kind" aria-label="sheet_host_config::kind"><option value="bottom">아래 (bottom)</option><option value="end">옆 (end)</option><option value="start">서랍 (start)</option></select></span>
+                <label title="sheet_host_config::modal"><input type="checkbox" data-sh="modal" checked> modal</label>
+                <label title="sheet_host_config::side_from_width"><input type="checkbox" data-sh="adaptive"> side_from_width 600</label>
+                <label>폭 <input type="range" data-sh="width" min="320" max="860" step="10" value="390" aria-label="자리 폭 (논리 픽셀)"> <span data-sh="width-out">390</span></label>
+              </div>
+              <div class="dl-tools">
+                <span class="grp-name">앱이 단 칸</span>
+                <label title="sheet_host_config::drag"><input type="checkbox" data-sh="cb-drag" checked> drag</label>
+                <label title="sheet_host_config::settle"><input type="checkbox" data-sh="cb-settle" checked> settle</label>
+                <label title="sheet_host_config::dismiss"><input type="checkbox" data-sh="cb-dismiss" checked> dismiss</label>
+                <label title="sheet_host_config::release"><input type="checkbox" data-sh="cb-release"> release</label>
+              </div>
+              <div class="sh-wrap" data-sh="wrap"><div class="sh-screen" data-sh="screen" tabindex="0" role="application" aria-label="시트 화면 재현 — 핸들을 드래그하거나 Esc를 친다"></div></div>
+              <div class="dl-tools">
+                <button type="button" class="dl-btn" data-sh="open">열기</button>
+                <button type="button" class="dl-btn" data-sh="half">detent = half</button>
+                <button type="button" class="dl-btn" data-sh="full">detent = full</button>
+                <button type="button" class="dl-btn" data-sh="fling-up" title="놓은 속도 −1800(위)으로 놓기">↑ 튕겨 놓기</button>
+                <button type="button" class="dl-btn" data-sh="fling-down" title="놓은 속도 +1800(아래)으로 놓기">↓ 튕겨 놓기</button>
+                <button type="button" class="dl-btn" data-sh="back" title="ui_frame::back">뒤로 가기</button>
+              </div>
+            </div>
+            <div class="dl-panel">
+              <dl class="dl-state" data-sh="state" aria-label="앱 상태와 판정"></dl>
+              <div class="dl-log" data-sh="log" aria-live="polite" aria-label="메시지 기록"></div>
+            </div>
+          </div>
+          <div class="lw-foot">판정은 원본을 함수 단위로 옮긴 <code>assets/dialogmodel.js</code>다. <code>resolve_sheet_kind</code>·<code>sheet_detent_height</code>·<code>sheet_visible_height</code>·<code>settle_sheet</code>·<code>sheet_surface_bounds</code>·<code>release_action</code>(<code>sheet_host_element.cpp</code>)와 놓은 속도의 100ms 창(<code>motion_track</code>, <code>ui_interaction.cpp</code>)을 옮겼다. 원본 줄을 잘라 그대로 컴파일한 대조기의 무작위 입력 9만 건과 단정밀도까지 같음을 확인했다. 핸들 드래그는 마우스·펜·터치가 같고, 시트 몸 드래그(터치의 넘겨받기)와 시트 안 목록은 옮기지 않았다. 이 앱은 <code>drag</code> 메시지를 곧바로 반영해 다시 짓는다고 둔다. 실제로는 놓는 순간 input thread가 가진 tree의 <code>drag_offset</code>으로 정하므로, 앱이 마지막 이동을 반영하기 전에 놓으면 조금 앞의 자리로 판정한다. 이 앱은 <code>settle</code>·<code>release</code>를 받으면 스프링 없이 바로 멈춘다. 자리 폭·높이는 논리 픽셀이고 좁은 화면에서는 그림을 통째로 줄였다. 그림은 같은 치수로 그린 재현이지 luil의 실제 렌더링이 아니다.</div>
+        </div>
+      </section>
+
+      <section class="sec" id="usage" data-tab="사용 예">
+        <header class="sec-head">
+          <h2>시트 만들기</h2>
+          <p class="lede">가장 짧은 완성 예는 콜백 셋(<code>drag</code>·<code>settle</code>·<code>dismiss</code>)만 쓰는 아래 시트다. 그 뒤에 옆 시트와 적응형, 놓은 속도에서 이어 움직이기, 시트 안 목록을 든다.</p>
+        </header>
+
+        <h3>거르개 시트: 가장 짧은 완성 예</h3>
+        <div class="prose"><p><code>release</code> 없이 세 칸만 쓰는 가장 단순한 꼴은 저장소 예제에 따로 없다 (모바일 데모는 <code>release</code>와 스프링을 쓴다). 테스트의 설정과 같은 모양으로 썼다.</p></div>
+        <div class="code" data-lang="cpp" data-label="거르개 시트 (직접 작성)" data-compile="pre-sheet"><script type="text/plain">
+constexpr luil::ui_element_kind kind_text { luil::application_element_kind(0) };
+
+struct filter_sheet_open_intent
+{
+};
+struct filter_sheet_drag_intent
+{
+    float delta { 0.0f };
+};
+struct filter_sheet_settle_intent
+{
+    luil::sheet_detent detent { luil::sheet_detent::half };
+};
+struct filter_sheet_dismiss_intent
+{
+    luil::sheet_dismiss_reason reason { luil::sheet_dismiss_reason::scrim };
+};
+
+// 열림·멈춤점·드래그하는 양은 모두 앱 상태다.
+struct sheet_state
+{
+    bool open { false };
+    luil::sheet_detent detent { luil::sheet_detent::half };
+    float drag_offset { 0.0f };
+};
+
+bool handle(sheet_state& state, const luil::app_message& message)
+{
+    if (message.get<filter_sheet_open_intent>() != nullptr)
+    {
+        state = sheet_state { .open = true };
+        return true;
+    }
+    // 드래그한 만큼 더한다 (논리 픽셀, 아래가 양수).
+    if (const auto* const drag { message.get<filter_sheet_drag_intent>() }; drag != nullptr)
+    {
+        state.drag_offset += drag->delta;
+        return true;
+    }
+    // 놓았다. 멈춤점을 넣고 드래그하는 양을 0으로 되돌린다.
+    if (const auto* const settle { message.get<filter_sheet_settle_intent>() }; settle != nullptr)
+    {
+        state.detent = settle->detent;
+        state.drag_offset = 0.0f;
+        return true;
+    }
+    // scrim·Esc·뒤로 가기·드래그해 내림이 모두 여기로 온다. 닫는 것은 tree에서 빼는 것이다.
+    if (message.get<filter_sheet_dismiss_intent>() != nullptr)
+    {
+        state = sheet_state {};
+        return true;
+    }
+    return false;
+}
+
+[[nodiscard]] luil::sheet_host_config filter_sheet_config(const sheet_state& state)
+{
+    luil::sheet_host_config config {};
+    config.owner = u8"filters";
+    config.name = u8"거르개";
+    config.kind = luil::sheet_kind::bottom;
+    // 600 논리 픽셀 이상의 폭에서는 오른쪽 옆 시트로 선다.
+    config.side_from_width = 600.0f;
+    config.detent = state.detent;
+    config.drag_offset = state.drag_offset;
+    config.dismiss = [](const luil::sheet_dismiss_reason reason) { return luil::make_app_action(filter_sheet_dismiss_intent { reason }); };
+    config.drag = [](const float delta) { return luil::make_app_action(filter_sheet_drag_intent { delta }); };
+    config.settle = [](const luil::sheet_detent detent) { return luil::make_app_action(filter_sheet_settle_intent { detent }); };
+    return config;
+}
+
+// `surface`는 `luil::window_surface(metrics)`처럼 그릴 수 있는 표면 전체다. 비우면 자리 안에만 칠한다.
+void add_filter_sheet(const sheet_state& state, luil::root_element& root, const float width, const float height, const float scale, const luil::rect_f& surface)
+{
+    if (state.open == false)
+        return;
+    luil::label_config text {};
+    text.text = u8"거르개를 고른다.";
+    text.color = luil::label_color_role::primary;
+    auto host { std::make_unique<luil::sheet_host_element>(filter_sheet_config(state)) };
+    host->set_content(std::make_unique<luil::label_element>(luil::ui_element_id { kind_text, u8"filters-text" }, text));
+    host->arrange({ .slot = { 0.0f, 0.0f, width, height }, .scale = scale, .surface = surface });
+    root.add(std::move(host));
+}
+
+// 뒤로 가기는 host가 아니라 frame이 받는다. 시트가 열려 있을 때만 싣는다.
+void attach_back(const sheet_state& state, luil::ui_frame& frame)
+{
+    if (state.open)
+        frame.back = [] { return luil::make_app_action(filter_sheet_dismiss_intent { luil::sheet_dismiss_reason::back }); };
+}
+</script></div>
+        <script type="text/plain" id="pre-sheet" data-prelude>
+#include "luil/app/app_host.h"
+#include "luil/ui/label_element.h"
+#include "luil/ui/root_element.h"
+#include "luil/ui/sheet_host_element.h"
+#include <memory>
+#include <utility>
+namespace sample {
+/*SAMPLE*/
+}
+</script>
+        <div class="prose">
+          <ul>
+            <li>보이는 높이는 멈춤점 높이에서 <code>drag_offset</code>을 빼고 0과 전체 높이 사이로 다듬은 값이다 (<code>sheet_visible_height</code>).</li>
+            <li>놓으면 host가 닫힘(0)·반·전체 가운데 가장 가까운 자리를 고른다. 같은 거리면 닫지 않는 쪽, 그다음 반이다. 놓기 전 100ms의 속도가 <code>fling_velocity</code>(300) 이상이면 그 방향의 다음 자리다.</li>
+            <li>앱은 <code>settle</code>을 받으면 멈춤점을 넣고 <code>drag_offset</code>을 0으로 되돌린다. 시트는 그 frame에 바로 그 자리에 선다.</li>
+            <li>앱은 화면 내용을 다 담은 뒤 <code class="free">add_filter_sheet</code>를 부른다. 그리기 순서로 마지막이어야 scrim이 화면을 덮고 tree가 이 host를 가둠으로 고른다.</li>
+          </ul>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/sheet_host_element_tests.cpp:216-260" data-path="tests/sheet_host_element_tests.cpp" data-start="216"><script type="text/plain">
+TEST_CASE("Letting go settles on the nearest stop or closes", "[ui][sheet]")
+{
+    auto config { sheet_config() };
+    const auto settle_at = [&config](const luil::sheet_detent detent, const float offset) {
+        config.detent = detent;
+        config.drag_offset = offset;
+        return luil::settle_sheet(config, 800.0f);
+    };
+    // 반에서 조금 끈 것은 반으로 돌아온다. 반 높이의 반보다 더 내리면 닫힌다.
+    REQUIRE(settle_at(luil::sheet_detent::half, 100.0f) == luil::sheet_settle { luil::sheet_detent::half, false });
+    REQUIRE(settle_at(luil::sheet_detent::half, 320.0f).dismiss);
+    // 위로 끌어 전체에 가까우면 전체다.
+    REQUIRE(settle_at(luil::sheet_detent::half, -300.0f) == luil::sheet_settle { luil::sheet_detent::full, false });
+    // 전체에서 조금 내린 것은 전체, 많이 내리면 반이다.
+    REQUIRE(settle_at(luil::sheet_detent::full, 100.0f) == luil::sheet_settle { luil::sheet_detent::full, false });
+    REQUIRE(settle_at(luil::sheet_detent::full, 300.0f) == luil::sheet_settle { luil::sheet_detent::half, false });
+    // 닫힘과 반 사이 한가운데는 닫지 않는다.
+    REQUIRE(settle_at(luil::sheet_detent::half, 200.0f).dismiss == false);
+}
+
+TEST_CASE("A fling moves one stop in its direction", "[ui][sheet]")
+{
+    auto config { sheet_config() };
+    const auto settle_at = [&config](const luil::sheet_detent detent, const float offset, const float velocity) {
+        config.detent = detent;
+        config.drag_offset = offset;
+        return luil::settle_sheet(config, 800.0f, velocity);
+    };
+    // 기준(300)보다 빠르면 지금 높이에서 그 방향의 다음 자리다. 끈 양이 tree에 실리지 않아 멈춤점 높이 그대로여도 한 칸 간다.
+    REQUIRE(settle_at(luil::sheet_detent::full, 0.0f, 500.0f) == luil::sheet_settle { luil::sheet_detent::half, false });
+    REQUIRE(settle_at(luil::sheet_detent::half, 0.0f, 500.0f).dismiss);
+    REQUIRE(settle_at(luil::sheet_detent::half, 0.0f, -500.0f) == luil::sheet_settle { luil::sheet_detent::full, false });
+    REQUIRE(settle_at(luil::sheet_detent::full, 0.0f, -500.0f) == luil::sheet_settle { luil::sheet_detent::full, false });
+    // 반보다 위로 끌어 놓고 아래로 튕기면 반이고, 반보다 아래에서 위로 튕기면 반이다.
+    REQUIRE(settle_at(luil::sheet_detent::half, -60.0f, 500.0f) == luil::sheet_settle { luil::sheet_detent::half, false });
+    REQUIRE(settle_at(luil::sheet_detent::half, 60.0f, -500.0f) == luil::sheet_settle { luil::sheet_detent::half, false });
+    // 기준보다 느리면 가장 가까운 자리다. 반에서 조금 내린 시트는 반으로 돌아온다.
+    REQUIRE(settle_at(luil::sheet_detent::half, 100.0f, 200.0f) == luil::sheet_settle { luil::sheet_detent::half, false });
+    // 기준이 0이면 속도를 보지 않는다. 값이 아닌 속도도 보지 않는다.
+    config.fling_velocity = 0.0f;
+    REQUIRE(settle_at(luil::sheet_detent::half, 0.0f, 5000.0f) == luil::sheet_settle { luil::sheet_detent::half, false });
+    config.fling_velocity = 300.0f;
+    REQUIRE(settle_at(luil::sheet_detent::half, 0.0f, std::numeric_limits<float>::quiet_NaN()) == luil::sheet_settle { luil::sheet_detent::half, false });
+}
+
+</script></div>
+
+        <h3 id="usage-kinds">옆 시트·서랍·적응형 만들기</h3>
+        <div class="prose"><p>모바일 데모의 시트 페이지는 네 종류를 같은 설정으로 짓는다. 종류와 modal만 바꾸고, 적응형을 켜면 아래 시트에 <code>side_from_width</code>를 준다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/sheets_page.cpp:30-43" data-path="examples/mobile_demo/sheets_page.cpp" data-start="30"><script type="text/plain">
+        struct sheet_choice
+        {
+            std::u8string_view key {};
+            std::u8string_view label {};
+            luil::sheet_kind kind {};
+            bool modal { true };
+        };
+
+        constexpr std::array<sheet_choice, 4> sheet_choices {
+            sheet_choice { u8"bottom", u8"아래 시트", luil::sheet_kind::bottom, true },
+            sheet_choice { u8"bottom-plain", u8"아래 (비modal)", luil::sheet_kind::bottom, false },
+            sheet_choice { u8"end", u8"옆 시트", luil::sheet_kind::end, true },
+            sheet_choice { u8"start", u8"서랍", luil::sheet_kind::start, true },
+        };
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/sheets_page.cpp:199-224" data-path="examples/mobile_demo/sheets_page.cpp" data-start="199"><script type="text/plain">
+    luil::sheet_host_config sheets_page::config(const std::chrono::steady_clock::time_point now) const
+    {
+        luil::sheet_host_config config {};
+        config.owner = u8"demo-sheet";
+        config.name = u8"시트";
+        config.kind = open_.has_value() ? open_->kind : luil::sheet_kind::bottom;
+        config.modal = open_.has_value() ? open_->modal : true;
+        if (adaptive_ && config.kind == luil::sheet_kind::bottom)
+            config.side_from_width = side_sheet_width;
+        config.detent = detent_;
+        config.drag_offset = offset_at(now);
+        config.dismiss = [](const luil::sheet_dismiss_reason reason) { return luil::make_app_action(sheet_dismiss_intent { reason }); };
+        config.drag = [](const float delta) { return luil::make_app_action(sheet_drag_intent { delta }); };
+        // 놓기는 settle이 아니라 release로 나간다. 닫는 놓기는 전처럼 바로 거두고, 그 밖에는 놓은 자리에서 멈춤점까지 스프링으로 이어 간다.
+        config.release = [](const luil::sheet_release& release) {
+            if (release.settle.dismiss)
+                return luil::make_app_action(sheet_dismiss_intent { luil::sheet_dismiss_reason::drag });
+            return luil::make_app_action(sheet_release_intent { release });
+        };
+        return config;
+    }
+
+    luil::input_action sheets_page::back_action() const
+    {
+        return luil::make_app_action(sheet_dismiss_intent { luil::sheet_dismiss_reason::back });
+    }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>side_from_width</code>를 주면 아래 시트가 폭이 그 값(논리 픽셀) 이상인 자리에서 오른쪽 옆 시트로 선다. 600은 창 폭 등급 medium이 시작하는 자리다. 멈춤점은 앱 상태라 옆 시트로 갔다 돌아와도 그대로다.</li>
+            <li>옆 시트와 서랍에는 핸들도 멈춤점도 드래그도 없다. 레이아웃 때 핸들을 숨기고 드래그를 떼어 낸다 (<code>sheet_host_element.cpp</code> 318~324줄).</li>
+            <li>자리가 좁으면 옆 시트·서랍의 폭은 자리 − 56까지 준다. 56은 시트의 안쪽에 남아 뒤 화면이 비친다. 옆 시트는 왼쪽에, 서랍은 오른쪽에 남는다.</li>
+            <li>레이아웃에서 실제로 선 종류는 <code>sheet_host_element::kind()</code>가 답한다. 그리기 전에 알아야 하면 <code>resolve_sheet_kind(config, 폭)</code>을 부른다.</li>
+          </ul>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/sheet_host_element_tests.cpp:598-626" data-path="tests/sheet_host_element_tests.cpp" data-start="598"><script type="text/plain">
+TEST_CASE("A sheet keeps its stop through a rotation and turns into a side sheet when wide", "[ui][sheet]")
+{
+    auto config { sheet_config() };
+    config.detent = luil::sheet_detent::full;
+    config.side_from_width = 600.0f;
+    // 세로 400×800에서는 전체 높이의 아래 시트다.
+    const auto portrait { sheet_tree(config, {}, 400.0f, 800.0f) };
+    REQUIRE(host_of(*portrait).kind() == luil::sheet_kind::bottom);
+    REQUIRE(same(host_of(*portrait).surface_bounds(), luil::rect_f { 0.0f, 24.0f, 400.0f, 776.0f }));
+    // 돌려 800×400이 되면 넓은 자리라 오른쪽 옆 시트다. 멈춤점은 앱 상태라 그대로다.
+    const auto landscape { sheet_tree(config, {}, 800.0f, 400.0f) };
+    REQUIRE(host_of(*landscape).kind() == luil::sheet_kind::end);
+    REQUIRE(same(host_of(*landscape).surface_bounds(), luil::rect_f { 440.0f, 0.0f, 360.0f, 400.0f }));
+    // 옆 시트에는 끌기 손잡이가 없다.
+    const luil::ui_element* const handle { landscape->find(luil::ui_element_id { luil::ui_element_kind::sheet_handle, u8"sheet" }) };
+    REQUIRE(handle != nullptr);
+    REQUIRE(handle->visible() == false);
+    // 다시 세로가 되면 같은 전체 높이의 아래 시트다. 좁은 화면 분할(500)도 아래 시트다.
+    REQUIRE(same(host_of(*sheet_tree(config, {}, 400.0f, 800.0f)).surface_bounds(), luil::rect_f { 0.0f, 24.0f, 400.0f, 776.0f }));
+    REQUIRE(host_of(*sheet_tree(config, {}, 500.0f, 600.0f)).kind() == luil::sheet_kind::bottom);
+}
+
+TEST_CASE("Side sheets and drawers take the edge and leave room behind", "[ui][sheet]")
+{
+    REQUIRE(same(host_of(*sheet_tree(sheet_config(luil::sheet_kind::start), {}, 800.0f, 400.0f)).surface_bounds(), luil::rect_f { 0.0f, 0.0f, 360.0f, 400.0f }));
+    // 좁은 자리에서는 뒤가 보이도록 56을 남긴다.
+    REQUIRE(same(host_of(*sheet_tree(sheet_config(luil::sheet_kind::start), {}, 300.0f, 600.0f)).surface_bounds(), luil::rect_f { 0.0f, 0.0f, 244.0f, 600.0f }));
+    REQUIRE(same(host_of(*sheet_tree(sheet_config(luil::sheet_kind::end), {}, 300.0f, 600.0f)).surface_bounds(), luil::rect_f { 56.0f, 0.0f, 244.0f, 600.0f }));
+}
+</script></div>
+
+        <h3 id="usage-release">놓은 속도에서 스프링으로 이어 움직이기</h3>
+        <div class="prose"><p><code>release</code>를 주면 놓은 결과가 <code>settle</code>·<code>dismiss(drag)</code> 대신 이것 하나로 나간다. 놓은 순간의 보이는 높이, 멈출 높이, 높이의 속도가 함께 오므로 앱이 화면 높이를 몰라도 스프링을 짤 수 있다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/sheets_page.cpp:80-105" data-path="examples/mobile_demo/sheets_page.cpp" data-start="80"><script type="text/plain">
+    float sheets_page::offset_at(const std::chrono::steady_clock::time_point now) const noexcept
+    {
+        return drag_offset_ + luil::spring_value(motion_, now);
+    }
+
+    void sheets_page::close(const luil::sheet_dismiss_reason reason)
+    {
+        open_.reset();
+        drag_offset_ = 0.0f;
+        motion_ = luil::spring_at_rest(0.0f);
+        last_dismiss_ = reason;
+    }
+
+    void sheets_page::apply_release(const luil::sheet_release& release, const std::chrono::steady_clock::time_point now)
+    {
+        if (release.settle.dismiss)
+        {
+            close(luil::sheet_dismiss_reason::drag);
+            return;
+        }
+        detent_ = release.settle.detent;
+        drag_offset_ = 0.0f;
+        target_height_ = release.target_height;
+        // 시트가 오르면 끄는 양이 줄어든다. 그래서 끄는 양의 속도는 높이의 속도와 부호가 반대다.
+        motion_ = luil::spring_release(release.target_height - release.visible_height, -release.velocity, 0.0f, now, luil::spring_snappy, reduce_motion_);
+    }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>지금 드래그하는 양은 손가락이 드래그한 양에 놓은 뒤 도는 스프링의 값을 더한 것이다. 스프링은 높이가 아니라 드래그하는 양을 움직인다.</li>
+            <li>닫는 쪽이면 <code>release.settle.dismiss</code>가 참이다. 닫을지는 앱이 정한다. 데모는 바로 닫는다.</li>
+            <li><code>sheet_release::velocity</code>는 <strong>높아지는 쪽이 양수</strong>다. 아래로 드래그해 놓으면 음수다. <code>settle_sheet</code>의 <code>velocity</code>(아래가 양수)와 부호가 반대다.</li>
+            <li>도는 중에 다시 드래그하면 지금 드래그하는 양에서 이어 드래그하고 스프링을 거둔다. 셸은 스프링의 다음 시각을 <code>next_tick</code>에 더해 frame을 이어 부른다.</li>
+          </ul>
+          <p>전체 코드(<code>handle</code>, 옆 시트로 바뀔 때 거두기, 움직임 줄이기)는 <a class="xref" href="dialogs.html#build-sheet-kinds">옆 시트·서랍·적응형</a>에, 스프링 자체는 <a class="xref" href="motion.html#s5">재목표와 놓기</a>에 있다.</p>
+        </div>
+
+        <h3 id="usage-list">시트 안에 스크롤 목록 넣기</h3>
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/sheets_page.cpp:279-293" data-path="examples/mobile_demo/sheets_page.cpp" data-start="279"><script type="text/plain">
+        // 시트 안의 세로 목록이다. 위치는 이 페이지의 상태이고, 맨 위인지를 함께 싣는다.
+        page_column rows { u8"sheet-rows", 0.0f };
+        for (int index { 0 }; index < row_count; ++index)
+            rows.add(make_label({ kind_text, u8"sheet-row-" + to_u8(index) }, u8"항목 " + to_u8(index + 1), body_text_size, luil::label_color_role::primary), row_height);
+        page_content list { rows.finish() };
+        const float viewport { std::max(0.0f, inner_height - sheet_header_height - (kind == luil::sheet_kind::bottom ? sheet_motion_row_height : 0.0f)) };
+        list_offset_ = luil::clamp_scroll(list.height, viewport, list_offset_);
+        auto view { std::make_unique<luil::scroll_view_element>(luil::ui_element_id { kind_page_scroll, u8"sheet-list" }, luil::scroll_view_config { list.height, list_offset_ }) };
+        view->set_content(std::move(list.element));
+        view->set_scroll_source(luil::scroll_source {
+            .scroll = [](const float delta) { return luil::make_app_action(sheet_scroll_intent { delta }); },
+            .scale = scale,
+            .at_start = list_offset_ <= 0.0f,
+        });
+        content->add_flexible(std::move(view));
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>시트 몸의 터치 드래그는 안쪽 세로 목록이 맨 위(<code>at_start</code>)이고 손가락이 아래로 갈 때만 시트가 넘겨받는다. 그 밖에는 목록이 스크롤한다. 판정은 터치가 흐르기 시작하는 순간 한 번이다.</li>
+            <li><code>at_start</code>는 앱이 싣는다. 싣지 않으면(기본 거짓) 맨 위 목록을 아래로 쓸어도 시트가 내려가지 않는다.</li>
+            <li>목록이 없는 시트는 몸 전체가 넘겨받는다. 마우스·펜은 핸들로만 드래그한다.</li>
+            <li>아래 시트의 내용은 핸들 띠(24) 아래 자리를 받는다. 목록 창의 높이가 필요하면 <code>sheet_visible_height</code>에서 24를 뺀다.</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-nonmodal">뒤 화면을 쓰는 비modal 시트</h3>
+        <div class="prose">
+          <p><code>modal = false</code>면 scrim·포커스 가둠·Esc가 없고 보조 기술의 역할은 <code>pane</code>이다. 뒤 화면을 누르면 뒤의 element가 받는다. <code>focus_entry</code>·<code>focus_return</code>도 쓰이지 않는다. 닫는 길은 앱이 시트 안에 둔 버튼, 드래그해 내리기, 뒤로 가기다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/sheet_host_element_tests.cpp:652-660" data-path="tests/sheet_host_element_tests.cpp" data-start="652"><script type="text/plain">
+TEST_CASE("A non modal sheet leaves the screen behind usable", "[ui][sheet]")
+{
+    const auto tree { sheet_tree(sheet_config(luil::sheet_kind::bottom, false)) };
+    const luil::sheet_host_element& host { host_of(*tree) };
+    REQUIRE(host.accessibility().role == luil::access_role::pane);
+    REQUIRE(tree->focus_trap() == nullptr);
+    REQUIRE(host.dismiss_action() == nullptr);
+    REQUIRE(tree->hit_test(10.0f, 10.0f)->id() == luil::ui_element_id { kind_test, u8"behind" });
+}
+</script></div>
+      </section>
+
+      <section class="sec" id="config" data-tab="설정">
+        <header class="sec-head">
+          <h2>설정 레퍼런스</h2>
+          <p class="lede">선언 원문이다. 주석이 곧 설명이다. 표는 필드마다 기본값과 비었을 때 일어나는 일을 추렸다.</p>
+        </header>
+        <h3>종류·멈춤점·닫힘 계기·놓은 결과</h3>
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/sheet_host_element.h:11-67" data-path="include/luil/ui/sheet_host_element.h" data-start="11"><script type="text/plain">
+    // 시트가 서는 자리다 (sheet-design.md).
+    enum class sheet_kind
+    {
+        // 아래에서 올라오는 시트다. 끌기 손잡이가 있고 반·전체 높이에 멈춘다.
+        bottom,
+        // 오른쪽에서 들어오는 옆 시트다 (오른쪽에서 왼쪽으로 읽는 화면에서도 오른쪽이다).
+        end,
+        // 왼쪽에서 들어오는 탐색 서랍이다.
+        start,
+    };
+
+    // 아래 시트의 멈춤점이다.
+    enum class sheet_detent
+    {
+        // 화면 높이의 반이다.
+        half,
+        // 위에 `full_top_margin`만 남기고 끝까지다.
+        full,
+    };
+
+    // 시트가 닫힐 만한 계기다. 회전과 크기 변경은 계기가 아니다 — 시트는 화면의 일부라 남는다.
+    enum class sheet_dismiss_reason
+    {
+        // modal 시트 바깥의 scrim을 눌렀다.
+        scrim,
+        // 뒤로 가기다. host가 아니라 앱이 `ui_frame::back`에서 이 값으로 부른다.
+        back,
+        // modal 시트가 떠 있는 동안 Esc를 눌렀다.
+        escape,
+        // 아래 시트를 아래로 끌어 놓았다.
+        drag,
+    };
+
+    // 아래 시트를 놓은 자리에서 정한 결과다.
+    struct sheet_settle
+    {
+        sheet_detent detent { sheet_detent::half };
+        // 닫는 쪽(높이 0)이 가장 가깝다.
+        bool dismiss { false };
+
+        [[nodiscard]] bool operator==(const sheet_settle&) const noexcept = default;
+    };
+
+    // 아래 시트를 놓은 순간의 상태다. 앱이 놓은 자리에서 멈출 자리까지 값을 움직이려면 높이와 속도가 함께 필요하다
+    // (`sheet_host_config::release`). 높이는 모두 논리 픽셀이라 앱이 화면 높이를 몰라도 스프링을 짤 수 있다.
+    struct sheet_release
+    {
+        // `settle_sheet`가 정한 결과다. 닫는 쪽이면 `settle.dismiss`다.
+        sheet_settle settle {};
+        // 놓은 순간 보이던 높이다 (마지막 이동까지 더한 값).
+        float visible_height { 0.0f };
+        // 멈출 자리의 높이다 (닫으면 0).
+        float target_height { 0.0f };
+        // 놓은 순간 높이가 변하는 속도다 (초당 논리 픽셀, 높아지는 쪽이 양수라 아래로 끌어 놓으면 음수다).
+        // 취소와 입력 유실로 끝난 끌기는 끝을 모르므로 0이다.
+        float velocity { 0.0f };
+    };
+</script></div>
+        <h3 id="config-host"><code>sheet_host_config</code></h3>
+        <div class="code tall" data-lang="cpp" data-src="include/luil/ui/sheet_host_element.h:69-118" data-path="include/luil/ui/sheet_host_element.h" data-start="69"><script type="text/plain">
+    // 같은 표면 안에 겹쳐 그리는 시트·서랍의 설정이다.
+    //
+    // **열림·멈춤점·끄는 양은 앱 상태다.** 열려 있으면 앱이 매 frame tree에 담고, 닫으면 빼고, host는 받은 값으로
+    // 그 frame의 자리에 배치한다. 그래서 회전·화면 분할·창 크기 변경 뒤에도 열림·멈춤점과 시트 안의 스크롤이 그대로
+    // 남는다. popup(`ui_popup`)과 달리 표면이 바뀌어도 닫히지 않는다.
+    struct sheet_host_config
+    {
+        // 같은 화면에 시트가 여럿일 때 구분하는 키다.
+        std::u8string owner {};
+        // 보조 기술이 시트에 들어설 때 말하는 이름이다.
+        std::u8string name {};
+        sheet_kind kind { sheet_kind::bottom };
+        // 적응형이다. 아래 시트가 폭이 이 값(논리 픽셀) 이상인 자리에서는 오른쪽 옆 시트로 선다. 비어 있으면 바꾸지
+        // 않는다. 멈춤점은 앱 상태라 옆 시트로 갔다 돌아와도 그대로다.
+        std::optional<float> side_from_width {};
+        // 참이면 scrim으로 뒤를 덮고 포인터를 막고, 초점을 가두고, Esc를 받는다 (modal dialog와 같다). 거짓이면
+        // 뒤의 화면을 그대로 쓸 수 있는 비modal 시트다.
+        bool modal { true };
+        // 아래 시트의 지금 멈춤점이다 (앱 상태).
+        sheet_detent detent { sheet_detent::half };
+        // 아래 시트를 끄는 중인 이동량이다 (앱 상태, 논리 픽셀, 아래가 양수). `drag` 메시지를 쌓은 값이고, 놓으면
+        // 앱이 0으로 되돌린다.
+        float drag_offset { 0.0f };
+        // 옆 시트·서랍의 폭이다. 자리가 좁으면 오른쪽(서랍은 왼쪽)에 56을 남기고 줄인다.
+        float side_width { 360.0f };
+        // 전체 높이에서 위에 남기는 자리다. modal이면 그 자리로 뒤가 보여 시트임을 말한다.
+        float full_top_margin { 24.0f };
+        // 아래 시트의 최대 폭이다. 넓은 자리에서는 가운데에 선다.
+        float bottom_max_width { 640.0f };
+        // scrim의 진하기다 (0~1). modal일 때만 그린다.
+        float scrim_opacity { 0.32f };
+        // 닫힘 계기에서 낼 메시지다. 비어 있으면 계기를 감지해도 아무것도 내지 않는다.
+        std::function<input_action(sheet_dismiss_reason)> dismiss {};
+        // 아래 시트를 끈 만큼이다 (논리 픽셀, 아래가 양수). 앱은 `drag_offset`에 더한다.
+        std::function<input_action(float delta)> drag {};
+        // 끌기를 놓았고 멈출 자리가 이것이다 (`settle_sheet`). 앱은 `detent`에 넣고 `drag_offset`을 0으로 되돌린다.
+        // 닫는 쪽으로 정해지면 이것 대신 `dismiss(drag)`가 나간다.
+        std::function<input_action(sheet_detent)> settle {};
+        // 끌기를 놓은 순간의 높이와 속도, 멈출 자리를 한꺼번에 받는다. 앱이 놓은 속도에서 이어 움직이게 하려는 칸이다.
+        //  - 있으면 놓은 결과가 `settle`과 `dismiss(drag)` 대신 이것으로 나간다. 닫는 쪽이면 `release.settle.dismiss`가 참이고
+        //    닫을지는 앱이 정한다. 없으면 지금까지와 같다.
+        std::function<input_action(const sheet_release&)> release {};
+        // 튕김으로 보는 속도다 (초당 논리 픽셀). 놓는 순간 이보다 빠르면 가장 가까운 자리 대신 그 방향의 다음 자리로
+        // 간다 — 아래로 튕기면 지금 높이보다 낮은 첫 자리(없으면 닫힘), 위로 튕기면 높은 첫 자리(없으면 전체)다.
+        // 0 이하면 속도를 보지 않는다.
+        float fling_velocity { 300.0f };
+        // modal 시트가 뜨는 순간 초점이 설 자리와 닫힌 뒤 돌아갈 바깥 자리다 (`modal_host_config`와 같다).
+        ui_element_id focus_entry {};
+        ui_element_id focus_return {};
+    };
+</script></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>필드</th><th>기본값</th><th>뜻·주의</th></tr></thead>
+            <tbody>
+              <tr><td><code>owner</code></td><td>빈 텍스트</td><td>host id는 <code>{ sheet_host, owner }</code>, scrim은 <code>{ sheet_scrim, owner }</code>, 핸들은 <code>{ sheet_handle, owner }</code>다</td></tr>
+              <tr><td><code>name</code></td><td>빈 텍스트</td><td>보조 기술이 시트에 들어설 때 말하는 이름이다</td></tr>
+              <tr><td><code>kind</code></td><td><code>bottom</code></td><td>아래·옆(<code>end</code>)·서랍(<code>start</code>)</td></tr>
+              <tr><td><code>side_from_width</code></td><td>없음</td><td>아래 시트가 이 폭(논리 픽셀) 이상에서 옆 시트로 선다. 비면 바꾸지 않는다. <code>bottom</code>일 때만 본다</td></tr>
+              <tr><td><code>modal</code></td><td>참</td><td>거짓이면 scrim·가둠·Esc가 없고 역할이 <code>pane</code>이다</td></tr>
+              <tr><td><code>detent</code></td><td><code>half</code></td><td>아래 시트의 지금 멈춤점(앱 상태)</td></tr>
+              <tr><td><code>drag_offset</code></td><td>0</td><td>드래그하는 중인 양(앱 상태, 논리 픽셀, 아래가 양수). 놓으면 앱이 0으로 되돌린다</td></tr>
+              <tr><td><code>side_width</code></td><td>360</td><td>옆 시트·서랍의 폭이다. 자리가 좁으면 자리 − 56까지 준다. 옆 시트는 왼쪽에, 서랍은 오른쪽에 56을 남긴다. 헤더 주석은 방향을 반대로 적었다. 코드(<code>sheet_host_element.cpp</code> 261~264줄)와 테스트(<code>tests/sheet_host_element_tests.cpp</code> 623~624줄)가 정본이다</td></tr>
+              <tr><td><code>full_top_margin</code></td><td>24</td><td>전체 높이에서 위에 남기는 자리다. modal이면 그 자리로 뒤가 보인다</td></tr>
+              <tr><td><code>bottom_max_width</code></td><td>640</td><td>아래 시트의 최대 폭. 넓으면 가운데에 선다</td></tr>
+              <tr><td><code>scrim_opacity</code></td><td>0.32</td><td>modal일 때만 그린다. 다이얼로그(0.45)보다 옅다</td></tr>
+              <tr><td><code>dismiss</code></td><td>없음</td><td>닫힘 계기의 메시지다. 비면 scrim·Esc가 아무것도 내지 않고, 드래그해 닫는 놓기는 <code>settle(half)</code>로 돌아온다</td></tr>
+              <tr><td><code>drag</code></td><td>없음</td><td>드래그한 양의 메시지다. 비면 핸들은 그려지지만 드래그가 서지 않는다</td></tr>
+              <tr><td><code>settle</code></td><td>없음</td><td>놓은 자리의 멈춤점 메시지다. <code>settle</code>·<code>release</code>가 모두 없으면 놓아도 메시지가 없다</td></tr>
+              <tr><td><code>release</code></td><td>없음</td><td>있으면 놓은 결과가 <code>settle</code>·<code>dismiss(drag)</code> 대신 이것 하나로 나간다</td></tr>
+              <tr><td><code>fling_velocity</code></td><td>300 (초당 논리 픽셀)</td><td>놓을 때 이보다 빠르면 그 방향의 다음 자리다. 0 이하면 속도를 보지 않는다</td></tr>
+              <tr><td><code>focus_entry</code> · <code>focus_return</code></td><td>빈 id</td><td>modal 시트가 뜨는 순간 포커스가 설 자리와 닫힌 뒤 돌아갈 자리다. 비modal에서는 쓰이지 않는다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <h3 id="config-functions">판정 함수</h3>
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/sheet_host_element.h:120-138" data-path="include/luil/ui/sheet_host_element.h" data-start="120"><script type="text/plain">
+    // 이 폭(논리 픽셀)에서 실제로 설 시트의 종류다 (적응형).
+    [[nodiscard]] sheet_kind resolve_sheet_kind(const sheet_host_config& config, float width) noexcept;
+    // 아래 시트의 멈춤점 높이다 (논리 픽셀). 자리 높이가 `height`다.
+    [[nodiscard]] float sheet_detent_height(const sheet_host_config& config, sheet_detent detent, float height) noexcept;
+    // 아래 시트가 지금 보이는 높이다. 멈춤점 높이에서 끄는 양을 빼고 0과 전체 높이 사이로 다듬는다.
+    [[nodiscard]] float sheet_visible_height(const sheet_host_config& config, float height) noexcept;
+
+    // 놓은 자리와 속도로 멈출 자리를 정한다. `velocity`는 놓은 순간의 속도다 (초당 논리 픽셀, 아래가 양수).
+    //  - `fling_velocity` 이상이면 지금 보이는 높이에서 그 방향의 다음 자리다 (닫힘(0)·반·전체).
+    //  - 아니면 지금 보이는 높이와 가장 가까운 자리다.
+    [[nodiscard]] sheet_settle settle_sheet(const sheet_host_config& config, float height, float velocity = 0.0f) noexcept;
+
+    // 시트 표면의 자리다 (`slot` 안, 물리 픽셀). `scale`은 물리 / 논리 배율이다.
+    [[nodiscard]] rect_f sheet_surface_bounds(const sheet_host_config& config, const rect_f& slot, float scale) noexcept;
+
+    // 시트 바탕을 칠할 자리다. `sheet`가 `slot`의 가장자리에 닿은 변만 `surface`(표면 전체)의 끝까지 늘린다 — 아래
+    // 시트는 아래(폭이 꽉 차면 좌우도), 옆 시트는 위·아래·오른쪽, 서랍은 위·아래·왼쪽이다. `surface`가 비면 `sheet`
+    // 그대로다. 손잡이·내용의 자리와 누르는 자리는 `sheet`다.
+    [[nodiscard]] rect_f sheet_background_bounds(const rect_f& sheet, const rect_f& slot, const rect_f& surface) noexcept;
+</script></div>
+        <div class="prose"><p>host가 레이아웃과 놓기에서 쓰는 함수를 앱도 부를 수 있다. 시트 안 목록의 높이를 셈하거나(<code>sheet_visible_height</code>), 튕기기 버튼을 만들거나(<code>settle_sheet</code>), 그리기 전에 종류를 아는 데(<code>resolve_sheet_kind</code>) 쓴다. 높이와 폭은 논리 픽셀이고 <code>sheet_surface_bounds</code>만 물리 픽셀이다. 핸들 띠 24, 막대 32×4, 모서리 16, 옆 여백 56은 비공개 상수다 (<code>sheet_host_element.cpp</code> 17~23줄).</p></div>
+      </section>
+
+      <section class="sec" id="events" data-tab="이벤트">
+        <header class="sec-head">
+          <h2>드래그·놓기·닫힘의 메시지</h2>
+          <p class="lede">host의 액션은 input thread에서 불리고, 앱 메시지는 logic thread의 <code>handle</code>로 간다. 콜백은 메시지를 지을 뿐이라 값만 캡처한다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>사용자가 한 것</th><th>나가는 메시지</th><th>앱이 할 일</th></tr></thead>
+            <tbody>
+              <tr><td>scrim 누름 (modal)</td><td><code>dismiss(sheet_dismiss_reason::scrim)</code></td><td>tree에서 뺀다</td></tr>
+              <tr><td>Esc (modal)</td><td><code>dismiss(sheet_dismiss_reason::escape)</code></td><td>tree에서 뺀다</td></tr>
+              <tr><td>뒤로 가기</td><td>host는 내지 않는다. 앱이 <code>frame-&gt;back</code>에 <code>dismiss(sheet_dismiss_reason::back)</code>과 같은 메시지를 싣는다</td><td>tree에서 뺀다</td></tr>
+              <tr><td>핸들 드래그 (터치·펜·마우스, 누르는 즉시)</td><td>이동마다 <code>drag(delta)</code>. 논리 픽셀, 아래가 양수, 0이면 내지 않는다</td><td><code>drag_offset</code>에 더한다</td></tr>
+              <tr><td>시트 몸 드래그 (터치만)</td><td>같은 <code>drag(delta)</code>. 놓을 때 마지막 이동도 셈에 넣는다</td><td>같다</td></tr>
+              <tr><td>놓기</td><td><code>release</code>가 있으면 <code>release(sheet_release)</code> 하나. 없으면 닫는 쪽이고 <code>dismiss</code>가 있으면 <code>dismiss(drag)</code>, 아니면 <code>settle(detent)</code></td><td>멈춤점을 넣고 <code>drag_offset = 0</code>, 또는 닫는다</td></tr>
+              <tr><td>접촉 취소 · 입력 유실</td><td>놓기와 같다. 속도는 0이라 가장 가까운 자리다</td><td>같다</td></tr>
+              <tr><td>회전 · 크기 변경</td><td>메시지 없음. 넓으면 옆 시트로 선다</td><td>옆 시트가 되면 드래그하던 양과 스프링을 거둔다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="code" data-lang="cpp" data-src="src/ui/sheet_host_element.cpp:156-173" data-path="src/ui/sheet_host_element.cpp" data-start="156"><script type="text/plain">
+        // 놓은 자리에서 낼 메시지다. 닫는 쪽이 가까우면 닫힘, 아니면 가장 가까운 멈춤점이다.
+        // `velocity`는 놓은 순간의 속도다 (초당 논리 픽셀, 아래가 양수).
+        [[nodiscard]] input_action release_action(const sheet_host_config& config, const float height, const float velocity)
+        {
+            const sheet_settle settle { settle_sheet(config, height, velocity) };
+            if (config.release)
+            {
+                // 앱이 움직임을 이어 짜도록 놓은 순간의 높이와 속도를 건넨다. 속도는 높이의 방향으로 바꾼다 (아래가 양수 → 높아지는 쪽이 양수).
+                const float target { settle.dismiss ? 0.0f : sheet_detent_height(config, settle.detent, height) };
+                const float rising { std::isfinite(velocity) && velocity != 0.0f ? -velocity : 0.0f };
+                return config.release(sheet_release { settle, sheet_visible_height(config, height), target, rising });
+            }
+            if (settle.dismiss && config.dismiss)
+                return config.dismiss(sheet_dismiss_reason::drag);
+            if (config.settle)
+                return config.settle(settle.dismiss ? sheet_detent::half : settle.detent);
+            return {};
+        }
+</script></div>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">놓을 때의 판정은 게시된 tree로 한다</span>놓는 순간 host는 input thread가 가진 tree의 <code>drag_offset</code>에 마지막 이동을 더해 자리를 정한다. 앱이 앞선 <code>drag</code> 메시지를 아직 반영하지 않았으면 조금 앞의 자리로 판정한다. 튕김은 높이가 아니라 방향으로 정하므로 이때도 한 칸은 옮긴다 (<code>sheet_host_element.cpp</code> 210~211줄).</div></div>
+      </section>
+
+      <section class="sec" id="keyboard" data-tab="키보드·접근성">
+        <header class="sec-head">
+          <h2>키보드와 보조 기술</h2>
+          <p class="lede">시트에는 키로 멈춤점을 바꾸는 처리기가 없다. modal 시트의 키는 다이얼로그와 같은 가둠·Esc 규칙을 탄다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>키 · 순간</th><th>modal 시트</th><th>비modal 시트</th></tr></thead>
+            <tbody>
+              <tr><td>뜨는 순간</td><td><code>focus_entry</code>에 포커스(테 없이). 비면 자동 포커스가 없다</td><td>포커스를 옮기지 않는다</td></tr>
+              <tr><td>Tab · Shift+Tab</td><td>시트 안만 돈다. 핸들과 scrim은 Tab 자리가 아니다</td><td>화면 전체의 순서를 탄다. 시트는 그리기 순서로 뒤에 있다</td></tr>
+              <tr><td>Esc</td><td><code>dismiss(escape)</code>. <code>dismiss</code>가 비면 앱으로 흐른다</td><td>시트의 것이 아니다. 앱으로 흐른다</td></tr>
+              <tr><td>Enter · Space</td><td>포커스 element의 실행. 시트 자체에는 없다</td><td>같다</td></tr>
+              <tr><td>닫힌 뒤</td><td><code>focus_return</code> 자리로 복귀(테와 함께)</td><td>—</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose"><p>근거: 핸들은 <code>set_tab_stop(false)</code>(<code>sheet_host_element.cpp</code> 42줄), 가둠·Esc·진입·복귀는 modal일 때만 세운다(271~279줄). 키 순서 전체는 <a class="xref" href="c-dialog.html#keyboard">다이얼로그의 키보드·접근성</a>에 있다.</p></div>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">핸들은 키보드와 보조 기술에 보이지 않는다</span>핸들은 Tab 자리가 아니고 접근 역할도 없다. 키보드 사용자와 화면 읽기 사용자가 반·전체를 바꾸려면 앱이 시트 안에 버튼(예: "크게 보기")을 두고 그 메시지로 <code>detent</code>를 바꾼다. 닫기도 scrim·드래그만으로는 닿지 않으므로 Esc(<code>dismiss</code>)나 닫기 버튼을 둔다.</div></div>
+        <h3>보조 기술이 읽는 것</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>대상</th><th>역할</th><th>이름</th></tr></thead>
+            <tbody>
+              <tr><td>modal 시트</td><td><code>dialog</code></td><td><code>sheet_host_config::name</code></td></tr>
+              <tr><td>비modal 시트</td><td><code>pane</code></td><td><code>sheet_host_config::name</code></td></tr>
+              <tr><td>scrim · 핸들</td><td>— (서지 않는다)</td><td>—</td></tr>
+              <tr><td>내용</td><td>앱이 지은 element 각자의 것</td><td>—</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/sheet_host_element_tests.cpp:628-650" data-path="tests/sheet_host_element_tests.cpp" data-start="628"><script type="text/plain">
+TEST_CASE("A modal sheet traps the focus and reports the scrim and Esc", "[ui][sheet]")
+{
+    const auto tree { sheet_tree(sheet_config()) };
+    const luil::sheet_host_element& host { host_of(*tree) };
+    REQUIRE(host.accessibility().role == luil::access_role::dialog);
+    REQUIRE(host.accessibility().name == u8"Sheet");
+    REQUIRE(tree->focus_trap() == &host);
+    // 뒤는 scrim이 막고, 누르면 scrim 계기로 닫자고 한다.
+    const luil::ui_element* const hit { tree->hit_test(10.0f, 10.0f) };
+    REQUIRE(hit != nullptr);
+    REQUIRE(hit->id().kind == luil::ui_element_kind::sheet_scrim);
+    luil::interaction_controller controller {};
+    controller.set_tree(tree);
+    static_cast<void>(controller.process(luil::pointer_pressed_event { 10.0f, 10.0f, luil::pointer_button::left, at(0) }));
+    auto events { events_in(controller.process(luil::pointer_released_event { 10.0f, 10.0f, luil::pointer_button::left, at(30) })) };
+    REQUIRE(events.size() == 1u);
+    REQUIRE(events[0].dismiss == luil::sheet_dismiss_reason::scrim);
+    // 시트의 빈 자리는 흡수한다. Esc는 시트를 닫자고 한다.
+    REQUIRE(tree->hit_test(200.0f, 600.0f)->id().kind == luil::ui_element_kind::none);
+    REQUIRE(host.dismiss_action() != nullptr);
+    events = events_in((*host.dismiss_action())(luil::ui_action_context {}));
+    REQUIRE(events[0].dismiss == luil::sheet_dismiss_reason::escape);
+}
+</script></div>
+      </section>
+
+      <section class="sec" id="platforms" data-tab="플랫폼">
+        <header class="sec-head">
+          <h2>플랫폼마다 다른 것</h2>
+          <p class="lede">시트는 core element라 판정·그리기·메시지가 모든 host에서 같은 코드다. 차이는 입력 장치, 뒤로 가기, 안전 영역에서 난다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th></th><th>같은 것 / 다른 것</th></tr></thead>
+            <tbody>
+              <tr><td>핸들 드래그</td><td>터치·펜·마우스 모두 누르는 즉시 드래그다. 포인터가 scrim 위로 내려가도 이어진다(<code>follows_pointer</code>)</td></tr>
+              <tr><td>시트 몸 드래그</td><td>터치만이다. 마우스·펜으로 몸을 드래그하는 것은 제스처가 아니다</td></tr>
+              <tr><td>뒤로 가기</td><td>부르는 host는 Android다. popup을 먼저 닫고, 다음에 <code>ui_frame::back</code>, 비었으면 Activity를 끝낸다. Windows는 부르지 않는다. iOS·macOS host에서는 그 호출을 찾지 못했다</td></tr>
+              <tr><td>Esc</td><td>키보드의 Esc. Android의 <code>AKEYCODE_ESCAPE</code>도 Esc다</td></tr>
+              <tr><td>회전 · 화면 분할</td><td>Android의 popup은 표면 크기 변경에 닫히지만 시트는 남는다. 같은 앱 상태로 레이아웃을 다시 거칠 뿐이다</td></tr>
+              <tr><td>안전 영역</td><td>레이아웃에 <code>surface</code>를 넘기면 scrim과 시트 바탕이 상태 표시줄·제스처 바 자리까지 칠해진다. 핸들·내용·누르는 자리는 안전 영역 안이다. Windows는 바깥 여백이 0이다</td></tr>
+              <tr><td>터치 크기</td><td>핸들 띠 24는 고정이다. 플랫폼별 값은 없다</td></tr>
+              <tr><td>움직임 줄이기</td><td>시트는 움직이지 않으므로 볼 것이 없다. 앱이 스프링을 쓰면 앱이 OS 설정을 따른다 (데모의 <code class="free">set_reduce_motion</code>)</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose"><p>위 표는 코드와 <a class="xref" href="dialogs.html#platforms">다이얼로그와 시트의 플랫폼 차이</a>에서 옮긴 것이다. 각 기기에서 직접 돌려 확인하지는 않았다.</p></div>
+      </section>
+
+      <section class="sec" id="troubleshooting" data-tab="문제 해결">
+        <header class="sec-head">
+          <h2>시트가 조용히 틀릴 때</h2>
+          <p class="lede">오류 없이 드래그가 되지 않거나, 놓아도 그 자리에 남거나, 닫히지 않는 자리들이다. 문제 상황마다 원인, 해결, 확인 방법을 적었다.</p>
+        </header>
+
+        <h3>핸들은 보이는데 드래그되지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd><code>drag</code>가 비었다. 또는 앱이 <code>drag</code> 메시지를 받고 <code>drag_offset</code>에 더하지 않았거나, 더한 값을 다음 frame의 설정에 싣지 않았다. 옆 시트·서랍에는 드래그가 없다.</dd>
+          <dt>해결</dt><dd><code>drag</code>를 달고, <code>handle</code>에서 더하고, <code>sheet_host_config::drag_offset</code>에 싣는다.</dd>
+          <dt>확인</dt><dd>핸들을 드래그하는 동안 앱의 <code>drag_offset</code>이 바뀌고 <code>sheet_host_element::surface_bounds()</code>의 높이가 따라 바뀐다.</dd>
+        </dl>
+
+        <h3>놓았는데 드래그한 자리에 남는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd><code>settle</code>·<code>release</code>가 모두 비었다. <code>drag</code>만 있으면 놓아도 메시지가 없다 (<code>sheet_host_element.cpp</code> 158~173줄). 또는 <code>settle</code>을 받고 <code>drag_offset</code>을 0으로 되돌리지 않았다.</dd>
+          <dt>해결</dt><dd><code>settle</code>을 달고 받으면 멈춤점을 넣고 <code>drag_offset = 0</code>으로 둔다.</dd>
+          <dt>확인</dt><dd><a class="xref" href="#overview">개요</a>의 실습에서 "settle"을 끄고 핸들을 놓으면 같은 증상이 보인다.</dd>
+        </dl>
+
+        <h3>아래로 끌어 놓았는데 반으로 돌아온다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd><code>dismiss</code>가 비었다. 닫는 쪽으로 정해진 놓기는 <code>dismiss(drag)</code>를 낼 수 없어 <code>settle(half)</code>로 바뀐다. 이때 scrim·Esc도 아무것도 내지 않는다.</dd>
+          <dt>해결</dt><dd><code>dismiss</code>를 달고 받으면 tree에서 뺀다.</dd>
+          <dt>확인</dt><dd>반에서 반 높이의 반보다 더 내려 놓으면 <code>dismiss(sheet_dismiss_reason::drag)</code>가 온다 (<code>tests/sheet_host_element_tests.cpp</code> 502~523줄).</dd>
+        </dl>
+
+        <h3><code>release</code>를 단 뒤 드래그해 닫히지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd><code>release</code>가 있으면 <code>dismiss(drag)</code>도 <code>settle</code>도 나가지 않는다. 닫는 쪽이라는 표시는 <code>release.settle.dismiss</code>뿐이다.</dd>
+          <dt>해결</dt><dd><code>release</code> 콜백이나 <code>handle</code>에서 <code>settle.dismiss</code>를 보고 닫는다 (<a class="xref" href="#usage-release">사용 예</a>).</dd>
+          <dt>확인</dt><dd>빠르게 아래로 튕기면 <code>settle.dismiss</code>가 참인 <code>sheet_release</code>가 온다.</dd>
+        </dl>
+
+        <h3>튕겼더니 반대 방향으로 움직인다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd><code>sheet_release::velocity</code>는 높아지는 쪽이 양수인데, 드래그하는 양(아래가 양수)의 스프링에 그대로 넣었다.</dd>
+          <dt>해결</dt><dd>드래그하는 양을 움직이는 스프링에는 <code>-release.velocity</code>를 준다. 데모의 <code class="free">apply_release</code>가 그렇게 한다.</dd>
+          <dt>확인</dt><dd>위로 튕겨 놓았을 때 시트가 계속 위로 가다 전체에 멈춘다.</dd>
+        </dl>
+
+        <h3>넓은 화면으로 바뀌자 옆 시트가 어긋난다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>아래 시트에서 드래그하던 중이나 스프링이 도는 중에 옆 시트로 바뀌었다. 옆 시트에는 드래그 종료 콜백이 없어 앱의 <code>drag_offset</code>이 남는다.</dd>
+          <dt>해결</dt><dd>짓기 전에 <code>resolve_sheet_kind</code>로 종류를 보고, 아래가 아니면 드래그하던 양과 스프링을 거둔다. 멈춤점과 목록 위치는 지킨다.</dd>
+          <dt>확인</dt><dd>세로→가로→세로로 돌린 뒤 아래 시트가 원래 멈춤점 높이로 선다 (<code>tests/sheet_host_element_tests.cpp</code> 598~618줄).</dd>
+        </dl>
+
+        <h3>시트 안 목록을 맨 위에서 내려도 시트가 내려가지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd><code>scroll_source::at_start</code>를 싣지 않았다(기본 거짓). 또는 접촉 도중에 맨 위에 닿았다. 넘겨받기 판정은 터치가 흐르기 시작하는 순간 한 번이다.</dd>
+          <dt>해결</dt><dd>목록 스크롤 값이 0 이하일 때 <code>at_start = true</code>로 싣는다. 마우스는 핸들로 드래그한다.</dd>
+          <dt>확인</dt><dd><code>tests/sheet_host_element_tests.cpp</code> 662~692줄처럼 맨 위 목록을 아래로 쓸면 <code>drag</code>가 나온다.</dd>
+        </dl>
+
+        <h3>좁은 화면에서 옆 시트가 화면을 다 덮지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>설계다. 자리가 좁으면 폭을 자리 − 56까지 줄여 뒤 화면을 보인다. 옆 시트는 왼쪽에, 서랍은 오른쪽에 56이 남는다. 헤더 주석의 방향은 반대로 적혀 있다.</dd>
+          <dt>해결</dt><dd>꽉 채운 화면이 필요하면 시트가 아니라 페이지 전환을 쓴다.</dd>
+          <dt>확인</dt><dd>300 폭에서 옆 시트의 <code>surface_bounds()</code>가 x 56, 폭 244다.</dd>
+        </dl>
+
+        <h3>Android에서 뒤로 가기가 시트를 닫지 않고 앱을 끝낸다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>시트가 열려 있는데 <code>frame-&gt;back</code>을 싣지 않았다.</dd>
+          <dt>해결</dt><dd>열려 있는 동안 <code>dismiss(sheet_dismiss_reason::back)</code>과 같은 메시지를 싣는다 (<code class="free">attach_back</code>).</dd>
+          <dt>확인</dt><dd>시트를 열고 뒤로 가기를 누르면 시트만 닫히고 <code>back</code> 계기가 기록된다.</dd>
+        </dl>
+
+        <h3 id="faq">자주 묻는 질문</h3>
+        <div class="faq-list">
+          <details class="faq"><summary>시트의 멈춤점을 코드로 바꾸려면?</summary><div class="faq-a"><p class="faq-short">앱 상태 <code>detent</code>를 바꾸고 다시 짓는다.</p><p>시트는 그 frame에 바로 그 높이로 선다. 애니메이션이 필요하면 앱이 스프링으로 <code>drag_offset</code>을 움직인다.</p></div></details>
+          <details class="faq"><summary>회전하면 시트가 닫히나?</summary><div class="faq-a"><p class="faq-short">닫히지 않는다.</p><p>회전·크기 변경은 닫힘 계기가 아니다. 다시 지은 tree가 같은 앱 상태로 레이아웃을 거쳐 멈춤점과 목록 스크롤이 그대로 남는다.</p></div></details>
+          <details class="faq"><summary>태블릿에서 아래 시트를 옆 시트로 세우려면?</summary><div class="faq-a"><p class="faq-short"><code>side_from_width</code>에 기준 폭(예: 600)을 준다.</p><p>폭이 그 값 이상이면 오른쪽 옆 시트로 서고 핸들이 숨는다. 실제로 선 종류는 <code>sheet_host_element::kind()</code>가 답한다.</p></div></details>
+          <details class="faq"><summary>빨리 튕기면 어떻게 되나?</summary><div class="faq-a"><p class="faq-short">놓기 전 100ms의 속도가 <code>fling_velocity</code>(300) 이상이면 그 방향의 다음 자리로 간다.</p><p>전체에서 아래로 튕기면 반, 반에서 아래로면 닫힘, 반에서 위로면 전체다. 그 100ms에 이동이 둘보다 적으면 속도는 0이다. 드래그하다 멈추고 놓으면 튕김이 아니다.</p></div></details>
+          <details class="faq"><summary>반·전체 말고 다른 높이에 멈출 수 있나?</summary><div class="faq-a"><p class="faq-short">멈춤점은 <code>half</code>·<code>full</code> 둘뿐이다.</p><p>전체의 위 여백은 <code>full_top_margin</code>으로 바꾼다. 반의 높이는 자리 높이의 반으로 정해져 있다.</p></div></details>
+          <details class="faq"><summary>시트 안 목록 스크롤과 시트 드래그가 다투면?</summary><div class="faq-a"><p class="faq-short">목록이 맨 위(<code>at_start</code>)이고 손가락이 아래로 갈 때만 시트가 받는다.</p><p>그 밖에는 목록이 스크롤한다. 마우스는 핸들로만 드래그한다.</p></div></details>
+          <details class="faq"><summary>뒤 화면을 쓰면서 시트를 띄우려면?</summary><div class="faq-a"><p class="faq-short"><code>modal = false</code>다.</p><p>scrim·가둠·Esc가 없고 역할은 <code>pane</code>이다. 닫는 버튼은 앱이 시트 안에 둔다.</p></div></details>
+          <details class="faq"><summary>여닫을 때 미끄러지게 하려면?</summary><div class="faq-a"><p class="faq-short">앱이 스프링으로 <code>drag_offset</code>을 움직이고 <code>next_tick</code>으로 frame을 부른다.</p><p>host에는 애니메이션이 없다. 놓은 뒤의 움직임은 <code>release</code>가 주는 높이와 속도로 짠다 (<a class="xref" href="motion.html#s5">재목표와 놓기</a>).</p></div></details>
+        </div>
+      </section>
+
+      <section class="sec" id="related" data-tab="관련">
+        <header class="sec-head">
+          <h2>함께 보는 문서</h2>
+          <p class="lede">이웃 컴포넌트, 긴 조리법, 시트가 기대는 개념이다.</p>
+        </header>
+        <h3>관련 컴포넌트</h3>
+        <ul class="hub-list">
+          <li><a href="c-dialog.html"><span class="hub-t">다이얼로그</span><span class="hub-d">같은 scrim·가둠·Esc 규칙으로 가운데에 뜨는 창이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-message-box.html"><span class="hub-t">메시지 박스</span><span class="hub-d">버튼 두세 개로 끝나는 확인 창이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-sidebar.html"><span class="hub-t">사이드바</span><span class="hub-d">레이아웃 안에 붙어 있는 접고 펴는 옆 판이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-popup.html"><span class="hub-t">팝업</span><span class="hub-d">별도 표면에 뜨고 표면 크기가 바뀌면 닫히는 판이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-scroll-view.html"><span class="hub-t">스크롤 뷰</span><span class="hub-d">시트 안 목록의 <code>scroll_source</code>와 넘겨받기다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+        <h3>조리법</h3>
+        <ul class="hub-list">
+          <li><a href="dialogs.html#build-sheet"><span class="hub-t">아래 시트 (멈춤점·드래그·닫기)</span><span class="hub-d">이 문서의 완성 예와 놓기 테스트의 원래 자리다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="dialogs.html#build-sheet-kinds"><span class="hub-t">옆 시트·서랍·적응형, 놓은 속도로 이어 움직이기</span><span class="hub-d">모바일 데모 시트 페이지의 전체 코드다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+        <h3>개념</h3>
+        <ul class="hub-list">
+          <li><a href="motion.html#s5"><span class="hub-t">재목표와 놓기</span><span class="hub-d">놓은 속도에서 이어 가는 스프링이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="input.html#s8"><span class="hub-t">터치의 탭·쓸기·길게 누르기</span><span class="hub-d">시트 몸의 넘겨받기가 기대는 터치 판정이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="input.html#s7"><span class="hub-t">포커스의 규칙: Tab, 그룹, 가둠</span><span class="hub-d">modal 시트의 가둠과 진입·복귀다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="messaging.html"><span class="hub-t">스레드 경계 메시징</span><span class="hub-d">콜백이 지은 메시지가 logic thread로 가는 길이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+      </section>
+
+      <!-- auto:headers — tools/gen_pages.py가 manifest.json에서 채운다. 손으로 고치지 않는다. -->
+      <section class="sec" id="headers" data-toc="관련 헤더">
+        <header class="sec-head">
+          <h2>이 문서가 다루는 헤더</h2>
+          <p class="lede">이 문서의 내용이 기대는 공개 헤더다. 기호를 누르면 API 찾아보기에서 주석과 선언 원문을 본다.</p>
+        </header>
+        <div class="hdr-list">
+          <div class="hdr">
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/sheet_host_element.h" target="_blank" rel="noopener">include/luil/ui/sheet_host_element.h</a><span class="n">최상위 기호 13</span></div>
+            <div class="hdr-syms"><a href="api.html#sheet-kind" title="열거형"><span class="kb e">E</span>sheet_kind</a><a href="api.html#sheet-detent" title="열거형"><span class="kb e">E</span>sheet_detent</a><a href="api.html#sheet-dismiss-reason" title="열거형"><span class="kb e">E</span>sheet_dismiss_reason</a><a href="api.html#sheet-settle" title="구조체"><span class="kb t">S</span>sheet_settle</a><a href="api.html#sheet-release" title="구조체"><span class="kb t">S</span>sheet_release</a><a href="api.html#sheet-host-config" title="구조체"><span class="kb t">S</span>sheet_host_config</a><a href="api.html#resolve-sheet-kind" title="함수"><span class="kb f">f</span>resolve_sheet_kind</a><a href="api.html#sheet-detent-height" title="함수"><span class="kb f">f</span>sheet_detent_height</a><a href="api.html#sheet-visible-height" title="함수"><span class="kb f">f</span>sheet_visible_height</a><a href="api.html#settle-sheet" title="함수"><span class="kb f">f</span>settle_sheet</a><a href="api.html#sheet-surface-bounds" title="함수"><span class="kb f">f</span>sheet_surface_bounds</a><a href="api.html#sheet-background-bounds" title="함수"><span class="kb f">f</span>sheet_background_bounds</a><a href="api.html#sheet-host-element" title="클래스"><span class="kb t">C</span>sheet_host_element</a></div>
+          </div>
+        </div>
+      </section>
+      <!-- /auto:headers -->
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+<script src="assets/dialogmodel.js"></script>
+<script src="assets/dialogs-lab.js"></script>
+<script>
+  LuilDialogsLab.setupSheet(document.getElementById("sh-lab"));
+</script>
+</body>
+</html>

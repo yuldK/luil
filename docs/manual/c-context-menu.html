@@ -1,0 +1,671 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>컨텍스트 메뉴 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — 우클릭·길게 누르기·Shift+F10으로 그 자리에 메뉴를 띄우는 법: right_click 액션과 리스트·테이블·탭의 context_menu, 좌표와 배율, 우클릭한 행 고르기, 키보드와 보조 기술의 한계, 데스크톱과 모바일의 차이.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+<style>
+  /* 한 번의 우클릭이 지나는 길 */
+  .cm-path { margin: 0; padding-left: 1.6em; display: grid; gap: 4px; font-size: var(--fs-sm); }
+  .cm-path li::marker { font-family: var(--font-code); color: var(--accent-ink); }
+  .cm-path .who { font-size: var(--fs-xs); color: var(--fg-3); margin-right: 6px; }
+  /* 문제 해결의 원인·해결·확인 */
+  .fix { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; margin: 0 0 6px; font-size: var(--fs-sm); }
+  .fix dt { color: var(--fg-3); font-weight: 600; }
+  .fix dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+  @media (max-width: 480px) { .fix { grid-template-columns: minmax(0, 1fr); gap: 2px; } .fix dd { margin-bottom: 6px; } }
+</style>
+</head>
+<body data-page="c-context-menu">
+<header class="topbar"></header>
+
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head c-head">
+      <div class="crumbs" data-auto></div>
+      <figure class="c-preview"><img data-preview="context-menu" alt="luil이 그린 컨텍스트 메뉴. '문서' 아래 파일 목록(분기 보고서.md, 회의록 — 11월, README.md, 설계 메모)의 첫 행 옆에 그림자가 진 메뉴가 떠 있다. 메뉴에는 잘라내기·복사·흐리게 꺼진 붙여넣기와 단축키 텍스트, 구분선 아래 체크된 '줄 바꿈'과 '삭제'가 있다." width="320" height="180"></figure>
+      <div class="c-title">
+        <h1>컨텍스트 메뉴</h1>
+        <p class="summary">우클릭하거나 길게 누른 자리에 띄우는 메뉴다. 요소의 <code>right_click</code> 액션 하나가 마우스·터치·펜·Shift+F10을 함께 받아 누른 자리를 메시지로 내고, 앱이 그 자리에 <a class="xref" href="c-menu.html">메뉴</a> popup을 싣는다.</p>
+        <p class="c-of">따로 있는 요소가 아니라 <a class="xref" href="c-menu.html">메뉴</a>를 여는 한 가지 방법이다. 메뉴 자체의 설정·키·접근성은 메뉴 상세에 있다.</p>
+        <p class="c-types"><code>make_menu_popup</code> <code>menu_popup_config</code> <code>menu_element</code> <code>list_context_message_factory</code> <code>ui_trigger::right_click</code></p>
+      </div>
+    </header>
+
+    <div class="doc-body" data-tabs>
+
+      <section class="sec" id="overview" data-tab="개요">
+        <header class="sec-head">
+          <h2>여는 계기만 다른 메뉴다</h2>
+          <p class="lede">컨텍스트 메뉴 전용 요소는 없다. 대상 요소에 우클릭 액션을 달고, 그 액션이 낸 자리에 앱이 <code>menu_element</code>를 실은 popup을 띄운다.</p>
+        </header>
+        <div class="prose">
+          <p>파일 행의 "열기·이름 바꾸기·지우기", 탭의 "닫기·다른 탭 닫기"처럼 그 대상에만 해당하는 명령을 대상 위에서 바로 고르게 할 때 쓴다. 메뉴의 그리기·키·고름 메시지는 <a class="xref" href="c-menu.html">메뉴</a>와 같다. 이 문서는 메뉴를 <strong>여는 쪽</strong>만 다룬다. 어느 입력이 우클릭이 되는가, 그 좌표를 popup 자리로 어떻게 옮기는가, 우클릭한 행을 고를 것인가, 키보드와 보조 기술로는 어떻게 여는가다.</p>
+        </div>
+
+        <h3>이 컴포넌트가 맞나</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>하고 싶은 것</th><th>쓰는 것</th><th>고르는 기준</th></tr></thead>
+            <tbody>
+              <tr><td>카드·패널 같은 임의의 요소를 우클릭하면 메뉴</td><td><code>set_action(ui_trigger::right_click, …)</code> + <code>make_menu_popup</code></td><td><a class="xref" href="#usage">이 문서</a></td></tr>
+              <tr><td>리스트·가상 리스트·테이블의 행, 탭, 브레드크럼 조각의 메뉴</td><td>그 요소 설정의 <code>context_menu(key, context)</code></td><td>요소가 우클릭 액션을 대신 단다. 어느 행인지 키로 온다</td></tr>
+              <tr><td>테이블 머리글의 메뉴 (열 숨기기)</td><td><code>table_config::column_menu(column, context)</code></td><td>키보드로는 닿지 않는다 (<a class="xref" href="table.html#build-menu">머리글 메뉴</a>)</td></tr>
+              <tr><td>"…" 버튼을 눌러 같은 명령 목록 열기</td><td>버튼의 <code>left_click</code> 액션이 같은 여는 메시지를 낸다</td><td>키보드·보조 기술 사용자에게 길이 생긴다 (<a class="xref" href="c-menu.html#usage">메뉴</a>)</td></tr>
+              <tr><td>창 위의 "파일·편집·보기"</td><td><code>menu_bar_element</code></td><td><a class="xref" href="c-menu-bar.html">메뉴 바</a></td></tr>
+              <tr><td>텍스트 칸의 잘라내기·복사·붙여넣기 (모바일)</td><td>Android·iOS host의 편집 메뉴. 우클릭 액션이 없는 텍스트 칸을 길게 누르면 host가 연다</td><td>앱이 짓지 않는다 (<a class="xref" href="#platforms">플랫폼</a>)</td></tr>
+              <tr><td>트레이 아이콘의 오른쪽 클릭 메뉴</td><td><code>tray_icon::menu</code>. OS 메뉴로 뜬다</td><td><a class="xref" href="c-tray-icon.html">트레이 아이콘</a></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>우클릭이 되는 입력</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>입력</th><th>언제 액션이 나가나</th><th>좌표 (<code>ui_action_context::x</code>·<code>y</code>)</th></tr></thead>
+            <tbody>
+              <tr><td>마우스 오른쪽 버튼</td><td>누르고 <strong>같은 대상 위에서 뗄 때</strong>. 누른 뒤 벗어나면 아무 일도 없다</td><td>뗀 자리 (그 표면 tree의 물리 픽셀)</td></tr>
+              <tr><td>macOS Control+클릭</td><td>host가 오른쪽 버튼으로 바꿔 보낸다. 나머지는 위와 같다</td><td>같다</td></tr>
+              <tr><td>펜의 배럴 버튼</td><td>오른쪽 버튼과 같다</td><td>같다</td></tr>
+              <tr><td>터치 길게 누르기</td><td>움직이지 않고 <code>long_press_time</code> 동안 누르면 <strong>손을 떼기 전에</strong>. 우클릭 액션이 없는 대상은 길게 눌러도 탭이다</td><td>누른 자리</td></tr>
+              <tr><td>Shift+F10</td><td>포커스 요소에서 root 쪽으로 올라가며 <code>right_click</code> 액션을 가진 첫 활성 조상을 찾아 실행한다</td><td>그 요소의 한가운데</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>상태는 누가 드는가</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>값</th><th>임자</th><th>싣는 자리</th></tr></thead>
+            <tbody>
+              <tr><td>메뉴가 열렸는가, 연 자리(물리 픽셀)</td><td>앱</td><td>여는 메시지에서 적고, 열린 동안 <code>ui_frame::popups</code>에 싣는다</td></tr>
+              <tr><td>어느 대상(행·탭)의 메뉴인가</td><td>앱</td><td><code>context_menu(key, context)</code>의 <code>key</code>를 함께 적는다</td></tr>
+              <tr><td>우클릭한 행을 고를지</td><td>앱</td><td>리스트·테이블은 우클릭으로 고르지 않는다. 앱이 정한다</td></tr>
+              <tr><td>길게 누르기 시간, 햅틱</td><td>host와 앱</td><td><code>touch_gesture_config</code> (<a class="xref" href="#config">설정</a>)</td></tr>
+              <tr><td>메뉴 항목·강조·하위 메뉴</td><td><a class="xref" href="c-menu.html#overview">메뉴</a>와 같다</td><td>—</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout key"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">우클릭은 고르지 않는다</span>리스트·가상 리스트·테이블의 <code>context_menu</code>는 행을 고르지도 커서를 옮기지도 않는다. "고르지 않은 행을 우클릭하면 그 행 하나만 고르고, 고른 행이면 선택을 둔 채 연다" 같은 규칙은 앱마다 달라 메시지를 받은 앱이 정한다.</div></div>
+      </section>
+
+      <section class="sec" id="usage" data-tab="사용 예">
+        <header class="sec-head">
+          <h2>카드를 우클릭하면 그 자리에 메뉴가 뜬다</h2>
+          <p class="lede">가장 짧은 완성 예는 <code>examples/widgets</code>의 카드 메뉴다. 메뉴가 무엇으로 이루어지는지 보이도록 <code>make_menu_popup</code> 없이 <code>ui_popup</code>을 손으로 짓는다.</p>
+        </header>
+
+        <h3>가장 짧은 완성 예</h3>
+        <div class="prose">
+          <p>걸음은 늘 같다. ① 우클릭 액션이 자리를 담은 메시지를 낸다. ② <code>handle</code>이 열림과 자리를 적는다. ③ 열린 동안 frame에 popup을 싣는다. ④ 고름·닫힘 메시지에서 열림을 지운다. ⑤ 정책의 <code>menu()</code>가 키보드 탐색을 켠다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-src="examples/widgets/app.h:133-149" data-path="examples/widgets/app.h" data-start="133"><script type="text/plain">
+    // popups: 카드를 우클릭했다 (터치는 길게 눌렀다). 자리는 주 tree 좌표의 물리 픽셀이다.
+    struct card_menu_intent
+    {
+        float x { 0.0f };
+        float y { 0.0f };
+    };
+
+    // popups: 카드 메뉴에서 골랐다.
+    struct card_menu_select_intent
+    {
+        std::u8string key {};
+    };
+
+    // popups: 떠 있는 popup을 모두 닫는다 (바깥 누름·Esc·뒤로 가기 등).
+    struct popup_close_intent
+    {
+    };
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/widgets/app.h:198-203" data-path="examples/widgets/app.h" data-start="198"><script type="text/plain">
+        // popup은 앱 상태다: 열려 있으면 frame에 싣고, 닫으면 뺀다.
+        std::u8string sort { u8"이름순" };
+        bool sort_open { false };
+        bool card_menu_open { false };
+        float card_menu_x { 0.0f };
+        float card_menu_y { 0.0f };
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/widgets/popups_section.cpp:50-56" data-path="examples/widgets/popups_section.cpp" data-start="50"><script type="text/plain">
+        // 우클릭(터치는 길게 누르기)으로 컨텍스트 메뉴를 여는 카드다.
+        luil::panel_config surface {};
+        surface.background = [](const luil::ui_color_palette& palette) { return palette.surface_background; };
+        surface.corner_radius = 6.0f;
+        auto card { std::make_unique<luil::panel_element>(luil::ui_element_id { kind_card }, std::move(surface)) };
+        card->set_action(luil::ui_trigger::right_click,
+            [](const luil::ui_action_context& context) -> std::vector<luil::input_action> { return { luil::make_app_action(card_menu_intent { context.x, context.y }) }; });
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/widgets/popups_section.cpp:72-76,107-132" data-path="examples/widgets/popups_section.cpp" data-start="72"><script type="text/plain">
+    std::vector<luil::ui_popup> build_popups(const app_state& state, const luil::ui_element* const dropdown, const float scale)
+    {
+        std::vector<luil::ui_popup> popups {};
+        // 어느 계기에서든 닫는다. 남기고 싶은 계기는 빈 액션을 돌려주면 된다.
+        const auto close_on_any = [](luil::popup_dismiss_reason) { return luil::make_app_action(popup_close_intent {}); };
+⋯@107
+        if (state.card_menu_open)
+        {
+            luil::menu_config menu {};
+            menu.owner = u8"card";
+            menu.items.push_back({ u8"열기", u8"열기", luil::codicons::icon_go_to_file });
+            menu.items.push_back({ u8"복사", u8"경로 복사", luil::codicons::icon_copy });
+            luil::menu_item_config remove {};
+            remove.key = u8"지우기";
+            remove.label = u8"지우기";
+            remove.icon = luil::codicons::icon_trash;
+            remove.enabled = false;
+            remove.separator_above = true;
+            menu.items.push_back(std::move(remove));
+            menu.select = [](const std::u8string& key) { return luil::make_app_action(card_menu_select_intent { key }); };
+
+            luil::ui_popup popup {};
+            popup.id = u8"card-menu";
+            popup.x = state.card_menu_x / scale;
+            popup.y = state.card_menu_y / scale;
+            popup.width = card_menu_width;
+            popup.height = luil::menu_element::height_for(menu);
+            auto root { std::make_unique<luil::menu_element>(std::move(menu)) };
+            popup.tree = std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::move(root), { 0.0f, 0.0f, popup.width * scale, popup.height * scale }, scale));
+            popup.dismiss = close_on_any;
+            popups.push_back(std::move(popup));
+        }
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/widgets/app.cpp:229-233" data-path="examples/widgets/app.cpp" data-start="229"><script type="text/plain">
+        auto frame { std::make_shared<luil::win32::ui_frame>() };
+        frame->tree = std::make_shared<const luil::ui_tree>(std::move(root));
+        // popup의 자리는 배치가 끝난 tree에서 잰다. tree가 frame에 담긴 뒤에도 element는 그대로다.
+        frame->popups = build_popups(state_, dropdown, scale);
+        return frame;
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/widgets/app.cpp:131-151" data-path="examples/widgets/app.cpp" data-start="131"><script type="text/plain">
+        if (const auto* const card { message.get<card_menu_intent>() }; card != nullptr)
+        {
+            state_.card_menu_open = true;
+            state_.card_menu_x = card->x;
+            state_.card_menu_y = card->y;
+            state_.sort_open = false;
+            return;
+        }
+        if (const auto* const choice { message.get<card_menu_select_intent>() }; choice != nullptr)
+        {
+            // 선택이 메뉴를 닫는 것도 앱 몫이다. 고른 것은 토스트로 알린다.
+            state_.card_menu_open = false;
+            handle(luil::app_message { toast_intent { u8"메뉴: " + choice->key, luil::toast_severity::info } });
+            return;
+        }
+        if (message.get<popup_close_intent>() != nullptr)
+        {
+            state_.sort_open = false;
+            state_.card_menu_open = false;
+            return;
+        }
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/widgets/app.cpp:298-306" data-path="examples/widgets/app.cpp" data-start="298"><script type="text/plain">
+    std::optional<luil::menu_kinds> widgets_policy::menu() const
+    {
+        return luil::menu_kinds { luil::ui_element_kind::menu, luil::ui_element_kind::menu_item };
+    }
+
+    std::vector<luil::input_action> widgets_policy::close_menu() const
+    {
+        return { luil::make_app_action(popup_close_intent {}) };
+    }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>우클릭 액션 하나로 마우스 오른쪽 버튼, 터치 길게 누르기, 펜 배럴 버튼, Shift+F10이 함께 선다. 여는 쪽이 따로 할 일은 없다.</li>
+            <li>액션의 <code>context.x</code>·<code>y</code>는 <strong>물리 픽셀</strong>이다. popup의 <code>x</code>·<code>y</code>는 앵커 표면의 논리 픽셀이라 배율(<code>scale</code>)로 나눈다. 나누지 않으면 배율 150% 화면에서 메뉴가 누른 자리에서 벗어난다.</li>
+            <li>높이는 <code>menu_element::height_for</code>가 주고, tree는 물리 크기로 레이아웃을 돌린다. <code>make_menu_popup</code>을 쓰면 이 세 줄과 폭 재기를 대신한다 (<a class="xref" href="c-menu.html#usage">메뉴의 사용 예</a>).</li>
+            <li><code>close_on_any</code>는 어느 닫힘 계기에서든 닫자는 factory다. 고른 뒤 닫는 것은 <code>card_menu_select_intent</code>를 받은 <code>handle</code>이 한다.</li>
+            <li>카드 메뉴를 열면서 정렬 드롭다운(<code>sort_open</code>)을 닫는다. "한 번에 popup 하나"는 앱이 지킨다.</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-rows">리스트·테이블·탭의 행에 메뉴 달기</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1231-1231" data-path="examples/demo/workbench_page.cpp" data-start="1231"><script type="text/plain">
+        rows.context_menu = [](const std::u8string& key, const luil::ui_action_context& context) { return luil::make_app_action(workbench_menu_intent { key, context.x, context.y }); };
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:722-732" data-path="examples/demo/workbench_page.cpp" data-start="722"><script type="text/plain">
+        if (const auto* const menu { message.get<workbench_menu_intent>() }; menu != nullptr)
+        {
+            // 고르지 않은 행을 우클릭하면 그 행 하나를 고르고 연다 (탐색기의 규칙).
+            if (luil::selection_contains(selection_, menu->key) == false)
+                selection_ = luil::selection_pick(selection_, change_items(), menu->key, {});
+            menu_open_ = true;
+            submenu_.clear();
+            menu_x_ = menu->x;
+            menu_y_ = menu->y;
+            return true;
+        }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>요소가 행마다 우클릭 액션을 대신 달고, 어느 행인지 <code>key</code>로 알려 준다. 변경 작업대의 테이블은 본문 행 설정(<code>table_config::rows</code>, <code>virtual_list_config</code>)의 <code>context_menu</code>를 쓴다.</li>
+            <li>작업대는 탐색기의 규칙을 따른다. 고르지 않은 행이면 그 행 하나를 고르고, 이미 고른 행이면 여러 선택을 그대로 둔 채 메뉴를 연다.</li>
+            <li>탭은 <code>tab_bar_config::context_menu</code>, 브레드크럼 조각은 <code>breadcrumb_config::context_menu</code>, 테이블 머리글은 <code>table_config::column_menu</code>다. 모양이 모두 <code>(key, ui_action_context)</code>다 (<a class="xref" href="#config">설정</a>).</li>
+            <li>비활성 행은 클릭처럼 우클릭도 내지 않는다. <code>list_element</code>는 펼침 삼각형 위의 우클릭도 그 행의 메뉴다.</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-button">같은 메뉴를 버튼으로도 열기</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/popups_page.cpp:503-510" data-path="examples/demo/popups_page.cpp" data-start="503"><script type="text/plain">
+            panel.border = [](const luil::ui_color_palette& palette) { return palette.control_border; };
+            auto card { std::make_unique<luil::panel_element>(luil::ui_element_id { kind_card }, std::move(panel)) };
+            card->set_access_name(u8"보고서.md");
+            card->set_cursor(luil::ui_cursor::hand);
+            card->set_tooltip(u8"클릭해서 미리 보기 · 우클릭 또는 Shift+F10으로 문서 작업");
+            card->set_action(luil::ui_trigger::left_click, luil::make_message_action(card_menu_select_intent { u8"열기" }));
+            card->set_action(luil::ui_trigger::right_click,
+                [](const luil::ui_action_context& context) { return std::vector<luil::input_action> { luil::make_app_action(card_menu_intent { context.x, context.y }) }; });
+</script></div>
+        <div class="prose">
+          <p>데모의 문서 카드는 좌클릭이 "열기"이고 우클릭이 메뉴다. 옆의 "문서 작업…" 버튼은 같은 <code>card_menu_intent</code>를 낸다(<a class="xref" href="c-menu.html#usage">메뉴의 사용 예</a>). 툴팁이 "우클릭 또는 Shift+F10"을 알린다. 보조 기술에는 우클릭을 대신할 명령이 없어서, 같은 메뉴를 여는 버튼을 하나 두면 화면 읽기 프로그램 사용자도 닿는다.</p>
+        </div>
+
+        <h3 id="usage-keyboard">키보드와 터치로 열기</h3>
+        <div class="code" data-lang="cpp" data-src="src/ui/ui_interaction.cpp:3629-3644" data-path="src/ui/ui_interaction.cpp" data-start="3629"><script type="text/plain">
+        // 키보드의 컨텍스트 메뉴도 오른쪽 클릭과 같은 액션을 실행한다.
+        // 초점이 자식 단추에 있어도 가장 가까운 메뉴 임자를 찾는다.
+        if (event.key == key_code::f10 && event.shift && event.shortcut_modifier_down() == false)
+        {
+            const ui_tree* const focused_tree { surface_tree(snapshot_.focused_surface) };
+            if (focused_tree != nullptr)
+                for (const ui_element* const element : focused_tree->ancestry_of(snapshot_.focused))
+                {
+                    if (focused_tree->within_focus_trap(element->id()) == false)
+                        break;
+                    if (element->enabled() == false || element->action(ui_trigger::right_click) == nullptr)
+                        continue;
+                    const rect_f box { element->bounds() };
+                    return run_trigger(*element, ui_trigger::right_click, box.x + box.width / 2.0f, box.y + box.height / 2.0f, modifiers_of(event));
+                }
+        }
+</script></div>
+        <div class="code" data-lang="cpp" data-src="tests/key_propagation_tests.cpp:339-355" data-path="tests/key_propagation_tests.cpp" data-start="339"><script type="text/plain">
+TEST_CASE("Shift F10 opens the nearest enabled context menu at the focused control", "[ui][interaction][keys]")
+{
+    row_tree built { make_row_tree() };
+    built.row->set_action(luil::ui_trigger::right_click, [](const luil::ui_action_context& context) {
+        REQUIRE(context.x == 100.0f);
+        REQUIRE(context.y == 12.0f);
+        return std::vector<luil::input_action> { luil::make_app_action(handled_intent { u8"context" }) };
+    });
+    recording_policy policy {};
+    luil::interaction_controller controller { &policy };
+    controller.set_tree(std::make_shared<const luil::ui_tree>(std::move(built.root)));
+    focus_button(controller);
+    const auto actions { controller.process(luil::key_pressed_event { .key = luil::key_code::f10, .shift = true }) };
+    REQUIRE(intent_at(actions, 0) != nullptr);
+    REQUIRE(intent_at(actions, 0)->by == u8"context");
+    REQUIRE(policy.keys == 0);
+}
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>Shift+F10은 포커스 요소에서 root 쪽으로 올라가며 <code>right_click</code> 액션을 가진 첫 활성 조상을 찾는다. 포커스 가둠 밖으로는 올라가지 않는다. 그래서 포커스가 카드 안의 버튼에 있어도 카드의 메뉴가 열린다.</li>
+            <li>좌표는 그 요소의 한가운데다. 키보드로 연 메뉴는 강조 없이 서고, 첫 ↓가 첫 활성 항목을, 첫 ↑가 끝 활성 항목을 고른다.</li>
+            <li>터치는 따로 할 일이 없다. 움직이지 않고 <code>long_press_time</code> 동안 누르면 손을 떼기 전에 같은 액션이 나간다.</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-mobile">휴대폰에서 길게 눌러 열기</h3>
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/popups_page.cpp:278-288" data-path="examples/mobile_demo/popups_page.cpp" data-start="278"><script type="text/plain">
+        // 길게 누르면(마우스는 오른쪽 클릭) 컨텍스트 메뉴를 여는 카드다. 길게 누르기는 라이브러리가
+        // 오른쪽 클릭으로 옮겨 주므로 앱은 한 계기만 듣는다.
+        column.note(u8"card-label", u8"길게 누르면 메뉴가 뜬다");
+        column.gap(4.0f);
+        luil::panel_config surface_panel {};
+        surface_panel.background = [](const luil::ui_color_palette& palette) { return palette.surface_background; };
+        surface_panel.corner_radius = 8.0f;
+        auto card { std::make_unique<luil::panel_element>(luil::ui_element_id { kind_card }, std::move(surface_panel)) };
+        card->set_cursor(luil::ui_cursor::hand);
+        card->set_action(luil::ui_trigger::right_click,
+            [](const luil::ui_action_context& context) -> std::vector<luil::input_action> { return { luil::make_app_action(card_menu_intent { context.x, context.y }) }; });
+</script></div>
+        <div class="prose">
+          <p>모바일 데모도 같은 우클릭 액션 하나다. 메뉴 popup은 데스크톱과 같은 <code>ui_popup</code>이고, host가 그것을 창 대신 주 표면 위의 레이어로 겹쳐 그린다 (<a class="xref" href="#platforms">플랫폼</a>).</p>
+        </div>
+
+        <h3 id="usage-submenu">하위 메뉴가 있는 컨텍스트 메뉴</h3>
+        <div class="prose">
+          <p>여는 쪽은 그대로이고, 메뉴 쪽에 <code>children</code>·<code>open_submenu</code>와 자식 popup을 더한다. 데모 변경 작업대의 행 메뉴가 "정렬 ›" 하위 메뉴를 둔다 (<a class="xref" href="c-menu.html#usage">메뉴의 하위 메뉴 만들기</a>). 깊이 둘 이상은 <a class="xref" href="menus.html#build-deep">여러 단계의 하위 메뉴</a>에 열림 경로 하나로 popup 사슬을 짓는 전체 코드가 있다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="config" data-tab="설정">
+        <header class="sec-head">
+          <h2>여는 쪽의 설정</h2>
+          <p class="lede">메뉴와 popup의 설정(<code>menu_config</code>, <code>menu_popup_config</code>)은 <a class="xref" href="c-menu.html#config">메뉴의 설정</a>과 같다. 여기에는 우클릭을 메시지로 바꾸는 factory와 길게 누르기 설정만 둔다.</p>
+        </header>
+
+        <h3 id="config-factories">요소가 대신 다는 우클릭 factory</h3>
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/list_element.h:44-47,87-92" data-path="include/luil/ui/list_element.h" data-start="44"><script type="text/plain">
+    // 항목에 컨텍스트 메뉴를 열자는 메시지다.
+    // `tab_context_message_factory`와 같은 모양이다 — 문맥의 좌표(물리 픽셀, 창 좌표)는 메뉴를 띄울 자리이고,
+    // 수식 키는 그 순간의 것이다.
+    using list_context_message_factory = std::function<input_action(const std::u8string& key, const ui_action_context& context)>;
+⋯@87
+        // 행을 우클릭하면 낸다. 터치의 길게 누르기·펜의 배럴 버튼도 우클릭이라 이 하나로 함께 선다.
+        //  - 펼침 삼각형 위에서 눌러도 그 행의 메뉴다 — 삼각형은 행의 일부로 보인다.
+        //  - 고르지 않는다. 우클릭한 행을 먼저 고를지는 앱이 정한다.
+        //  - 비활성 행에서는 나지 않는다 (클릭과 같다).
+        //  - Tab 자리를 바꾸지 않는다. 자리는 `select`(좌클릭)가 정한다.
+        list_context_message_factory context_menu {};
+</script></div>
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/virtual_list_element.h:186-192" data-path="include/luil/ui/virtual_list_element.h" data-start="186"><script type="text/plain">
+        // 행을 우클릭하면 낸다. 터치의 길게 누르기·펜의 배럴 버튼도 우클릭이라 이 하나로 함께 선다.
+        //  - 고르지도 커서를 옮기지도 않는다. 다중 선택 목록에서 "고르지 않은 행을 우클릭하면 그 행만 고르고,
+        //    고른 행이면 선택을 둔 채 메뉴를 연다" 같은 규칙은 앱마다 다르므로 이 메시지를 받은 앱이 정한다.
+        //  - 비활성 행에서는 나지 않는다 (누름과 같다).
+        //  - `build_row`가 지은 내용 중 **누를 수 있는 것**(단추 같은 것) 위의 우클릭은 그것의 몫이다. 우클릭은
+        //    부모로 올라가지 않는다. 그 위에서도 행의 메뉴를 열려면 앱이 그 요소에 같은 우클릭 동작을 단다.
+        virtual_list_context_message_factory context_menu {};
+</script></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>설정 칸</th><th>대상</th><th>없으면 · 주의</th></tr></thead>
+            <tbody>
+              <tr><td><code>list_config::context_menu</code></td><td><code>list_element</code>의 행. 펼침 삼각형 위도 그 행이다</td><td>행에 우클릭 액션이 없다. Tab 자리는 바뀌지 않는다</td></tr>
+              <tr><td><code>virtual_list_config::context_menu</code></td><td>가상 리스트의 행 (테이블 본문 <code>table_config::rows</code>도 이것)</td><td><code>build_row</code>로 지은 버튼 위의 우클릭은 그 버튼의 몫이다. 우클릭은 부모로 올라가지 않는다</td></tr>
+              <tr><td><code>tab_bar_config::context_menu</code></td><td>탭. 탭의 닫기 버튼 위도 그 탭이다</td><td>포커스가 선 탭의 Shift+F10도 같은 메시지다</td></tr>
+              <tr><td><code>breadcrumb_config::context_menu</code></td><td>브레드크럼 조각</td><td>비어 있으면 받지 않는다</td></tr>
+              <tr><td><code>table_config::column_menu</code></td><td>테이블 머리글</td><td>머리글 칸은 Tab 자리가 아니라 키보드로 열 수 없다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose small"><p>모두 <code>(key, const ui_action_context&amp;)</code>를 받아 <code>input_action</code> 하나를 돌려준다. 문맥의 <code>x</code>·<code>y</code>는 메뉴를 띄울 자리(물리 픽셀)이고, <code>control</code>·<code>shift</code>·<code>alt</code>는 그 순간의 수식 키다.</p></div>
+
+        <h3 id="config-touch">길게 누르기 (<code>touch_gesture_config</code>)</h3>
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/ui_interaction.h:184-192,199-199,204-208" data-path="include/luil/ui/ui_interaction.h" data-start="184"><script type="text/plain">
+    // 터치 몸짓의 설정이다. 마우스·펜·키보드에는 몸짓을 켜는 설정이 없다.
+    //  - 끄는 것은 bool이다. 거리·시간 0을 "끔"으로 읽는 중의적 계약을 두지 않는다.
+    //  - 거리는 논리 픽셀이다 (누른 표면의 배율로 나눠 잰다).
+    struct touch_gesture_config
+    {
+        // 축에 맞는 빠른 쓸기가 스크롤한다.
+        bool pan_enabled { true };
+        // 움직이지 않고 오래 누르고 있으면 손을 떼기 전에 우클릭이다.
+        bool long_press_enabled { true };
+⋯@199
+        std::chrono::milliseconds long_press_time { 600 };
+⋯@204
+        // 길게 누르기로 우클릭 액션이 실제로 나갈 때 햅틱(`haptic_feedback::long_press`)을 한 번 낸다.
+        //  - 대상에 우클릭 액션이 없거나 그 액션이 아무것도 내지 않으면 내지 않는다.
+        //  - 기본은 끔이다. 플랫폼 host가 자기 관례대로 켠다 — Android의 `application_config::touch`는 켜고,
+        //    햅틱이 없는 Windows는 끈 채다.
+        bool long_press_haptic { false };
+</script></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>필드</th><th>기본값</th><th>뜻 · 주의</th></tr></thead>
+            <tbody>
+              <tr><td><code>long_press_enabled</code></td><td>참</td><td>거짓이면 길게 눌러도 우클릭이 되지 않는다. 터치로는 메뉴를 열 길이 없어진다</td></tr>
+              <tr><td><code>long_press_time</code></td><td>600ms</td><td>Android는 시스템 값(<code>ViewConfiguration.getLongPressTimeout</code>)으로 덮는다 (<code>use_system_touch_settings</code>가 참일 때)</td></tr>
+              <tr><td><code>long_press_haptic</code></td><td>거짓</td><td>Android·iOS의 <code>application_config::touch</code>는 참으로 시작한다. 우클릭 액션이 아무것도 내지 않으면 울리지 않는다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose small"><p>실행 중에 바꾸려면 <code>interaction_controller::set_touch_config</code>다. 터치 제스처 전체는 <a class="xref" href="input.html">입력과 포커스</a>에 있다.</p></div>
+      </section>
+
+      <section class="sec" id="events" data-tab="이벤트">
+        <header class="sec-head">
+          <h2>우클릭은 앱 메시지로 온다</h2>
+          <p class="lede">우클릭 액션과 요소의 <code>context_menu</code> factory는 input thread에서 불려 앱 메시지를 돌려준다. 메뉴를 띄운 뒤의 고름·닫힘 메시지는 <a class="xref" href="c-menu.html#events">메뉴의 이벤트</a>와 같다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>사용자가 한 일</th><th>나가는 것</th><th>스레드</th></tr></thead>
+            <tbody>
+              <tr><td>요소를 오른쪽 버튼으로 누르고 그 위에서 뗀다</td><td>요소의 <code>right_click</code> 액션이 돌려준 메시지. 수식 키는 뗀 순간의 것</td><td><span class="thread-chip in">input</span></td></tr>
+              <tr><td>터치로 움직이지 않고 오래 누른다</td><td>같은 액션. <code>long_press_haptic</code>이면 그 앞에 햅틱 요청 하나</td><td><span class="thread-chip in">input</span></td></tr>
+              <tr><td>Shift+F10 (Ctrl·Alt·Meta 없이)</td><td>포커스 조상의 같은 액션. 좌표는 요소 한가운데</td><td><span class="thread-chip in">input</span></td></tr>
+              <tr><td>리스트·가상 리스트 행, 탭, 브레드크럼 조각을 우클릭</td><td><code>context_menu(key, context)</code>. 고르지 않는다</td><td><span class="thread-chip in">input</span></td></tr>
+              <tr><td>테이블 머리글을 우클릭</td><td><code>column_menu(column, context)</code></td><td><span class="thread-chip in">input</span></td></tr>
+              <tr><td>비활성 요소·행을 우클릭</td><td>아무것도 나가지 않는다</td><td>—</td></tr>
+              <tr><td>메뉴가 뜬 뒤 고르거나 닫는다</td><td><code>select(key)</code>, <code>after_select</code>, <code>dismiss(reason)</code> (<a class="xref" href="c-menu.html#events">메뉴</a>)</td><td><span class="thread-chip in">input</span> · <span class="thread-chip ui">UI</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>한 번의 우클릭이 지나가는 길</h3>
+        <ol class="cm-path">
+          <li><span class="who">사용자</span>카드를 우클릭한다. 터치는 길게 누르기, 키보드는 Shift+F10이다.</li>
+          <li><span class="who">input thread</span>controller가 카드의 <code>right_click</code> 액션을 실행한다. 액션은 누른 자리(물리 픽셀)를 담은 앱 메시지를 만든다.</li>
+          <li><span class="who">logic thread</span>앱의 <code>handle</code>이 "열림"과 자리를 상태에 적는다. 행 메뉴라면 그 행을 고를지도 여기서 정한다.</li>
+          <li><span class="who">logic thread</span><code>make_frame</code>이 메뉴를 짓고 자리를 배율로 나눠 popup으로 싸서 <code>frame-&gt;popups</code>에 싣는다.</li>
+          <li><span class="who">UI thread</span>host가 popup 표면을 세운다. 표면은 활성화되지 않아 키보드 포커스는 연 자리에 그대로 있다.</li>
+        </ol>
+
+        <h3>앱이 할 일</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>받은 메시지</th><th>앱이 할 일 (logic thread)</th></tr></thead>
+            <tbody>
+              <tr><td>여는 메시지 (우클릭·버튼)</td><td>열림, 자리, 대상 키를 적는다. 다른 popup과 하위 메뉴 경로를 닫는다</td></tr>
+              <tr><td>행의 <code>context_menu(key, context)</code></td><td>그 행을 고를지 정한다. 다중 선택이면 대개 "고른 행이면 그대로, 아니면 그 행 하나"다</td></tr>
+              <tr><td>메뉴의 <code>select(key)</code></td><td>적어 둔 대상(또는 지금 선택)에 명령을 실행하고 열림을 지운다</td></tr>
+              <tr><td>popup의 <code>dismiss(reason)</code></td><td>열림을 지운다. 대상 키도 지운다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">액션은 값만 캡처한다</span>우클릭 액션과 <code>context_menu</code> factory는 input thread에서 불린다. 앱 상태를 참조로 잡지 않고, 자리와 키만 담은 메시지를 짓는다. 상태를 바꾸는 곳은 logic thread의 <code>handle</code> 하나다 (<a class="xref" href="messaging.html">스레드 경계 메시징</a>).</div></div>
+      </section>
+
+      <section class="sec" id="keyboard" data-tab="키보드·접근성">
+        <header class="sec-head">
+          <h2>Shift+F10과 그 한계</h2>
+          <p class="lede">키보드로 컨텍스트 메뉴를 여는 길은 Shift+F10 하나다. 포커스 자리에서 우클릭 액션을 찾지 못하면 열리지 않는다. 열린 뒤의 키는 <a class="xref" href="c-menu.html#keyboard">메뉴의 키</a>와 같다.</p>
+        </header>
+        <h3>Shift+F10이 닿는 곳</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>포커스 자리</th><th>열리는 메뉴</th><th>근거</th></tr></thead>
+            <tbody>
+              <tr><td>우클릭 액션이 있는 요소, 또는 그 안의 버튼·칸</td><td>그 요소의 메뉴. 한가운데 좌표</td><td><code>ui_interaction.cpp:3631</code>, <code>key_propagation_tests.cpp:339</code></td></tr>
+              <tr><td><code>list_element</code>의 행</td><td>그 행의 메뉴 (포커스가 행에 선다)</td><td><code>lists.html#build-menu</code></td></tr>
+              <tr><td><code>virtual_list_element</code> (테이블 본문 포함)</td><td><strong>행의 메뉴에 닿지 않는다.</strong> 포커스가 리스트 자신이라 조상에 행이 없다. <code>build_row</code>로 지은 행 안 컨트롤에 포커스가 있을 때만 열린다</td><td>코드에서 확인한 동작</td></tr>
+              <tr><td>탭</td><td>포커스가 선 탭의 메뉴</td><td><code>tab_bar_element.h:181</code></td></tr>
+              <tr><td>테이블 머리글</td><td>닿지 않는다. 머리글 칸은 Tab 자리가 아니다</td><td><code>table.html#build-menu</code></td></tr>
+              <tr><td>포커스 가둠(다이얼로그) 안</td><td>가둠 밖의 조상으로는 올라가지 않는다</td><td><code>ui_interaction.cpp:3637</code></td></tr>
+              <tr><td>메뉴가 이미 열린 동안</td><td>열린 메뉴가 키를 먼저 받아 삼킨다</td><td><code>ui_interaction.cpp:3609</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <ul>
+            <li><strong>메뉴 키(Application 키)는 받지 않는다.</strong> 그 키를 키 이벤트로 옮기는 코드를 저장소에서 찾지 못했다. 확인되는 것은 Shift+F10뿐이다.</li>
+            <li>가상 리스트·테이블에서 키보드로 메뉴를 열게 하려면 앱이 정책의 <code>on_key</code>에 단축키를 두고, 커서 행의 자리로 여는 메시지를 낸다. 행 자리는 그 frame의 리스트에서 잰다.</li>
+            <li>컨텍스트 메뉴에서는 접근 키(<code>access_key</code>)가 먹지 않는다. 글자로 항목을 찾는 기능도 없다.</li>
+            <li>메뉴를 키보드로 다루는 동안 포커스는 연 자리에 그대로 있다. 마우스로 항목을 고르면 포커스가 지워진다 (<a class="xref" href="c-menu.html#keyboard">메뉴의 포커스</a>).</li>
+          </ul>
+        </div>
+
+        <h3>보조 기술</h3>
+        <div class="prose">
+          <ul>
+            <li><strong>보조 기술의 명령으로는 컨텍스트 메뉴를 열 수 없다.</strong> luil의 접근 명령(<code>access_command</code>)은 누르기·켜기·고르기·펼치기·값·스크롤이고, 우클릭에 해당하는 것이 없다. 화면 읽기 프로그램 사용자는 Shift+F10을 쓰거나, 같은 메뉴를 여는 버튼으로 연다.</li>
+            <li>우클릭 액션은 요소의 역할을 바꾸지 않는다. 카드(<code>panel_element</code>)에 액션을 달아도 보조 기술에 "메뉴 있음"으로 읽히지 않는다. 툴팁이나 이름에 여는 법을 적는 것이 데모의 방식이다.</li>
+            <li>뜬 메뉴는 <code>menu</code>·<code>menu_item</code> 역할로 읽힌다 (<a class="xref" href="c-menu.html#keyboard">메뉴의 보조 기술</a>).</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="platforms" data-tab="플랫폼">
+        <header class="sec-head">
+          <h2>여는 손과 뜨는 자리가 다르다</h2>
+          <p class="lede">우클릭 액션과 메뉴의 코드는 같다. 무엇이 우클릭이 되는가, 메뉴가 어디까지 나갈 수 있는가가 플랫폼과 입력 장치마다 다르다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th></th><th>Windows</th><th>macOS</th><th>Android</th><th>iOS</th></tr></thead>
+            <tbody>
+              <tr><td>마우스</td><td>오른쪽 버튼 (뗄 때)</td><td>오른쪽 버튼, Control+클릭 (뗄 때)</td><td colspan="2">코드에서 확인하지 않았다</td></tr>
+              <tr><td>키보드</td><td>Shift+F10. Application 키는 받지 않는다</td><td>Shift+F10</td><td>외장 키보드의 Shift+F10. host가 F10을 키로 옮기고(<code>android_input.cpp</code>) 같은 controller 길을 탄다</td><td>외장 키보드의 F10을 옮기는지 코드에서 확인하지 않았다</td></tr>
+              <tr><td>펜</td><td>배럴 버튼이 오른쪽 버튼이다</td><td>배럴을 읽는 코드를 찾지 못했다</td><td>배럴 버튼이 오른쪽 버튼이다</td><td>배럴을 읽는 코드를 찾지 못했다</td></tr>
+              <tr><td>터치 길게 누르기</td><td>600ms. 햅틱 없음</td><td>—</td><td>시스템의 길게 누르기 시간. 햅틱을 켜고 시작한다</td><td>600ms. 햅틱을 켜고 시작한다 (진동 장치가 없는 iPad는 조용하다)</td></tr>
+              <tr><td>우클릭 액션이 없는 텍스트 칸을 길게 누름</td><td>탭이다</td><td>—</td><td colspan="2">host가 자기 편집 메뉴(잘라내기·복사·붙여넣기)를 연다</td></tr>
+              <tr><td>메뉴가 뜨는 곳</td><td>활성화되지 않는 popup 창. 창 밖으로 나가고 모니터 작업 영역 안으로 민다</td><td>테두리 없는 판. 창 밖으로 나가고 작업 영역 안으로 민다</td><td colspan="2">창이 없다. 주 표면 위의 레이어로 겹쳐 그리고 내용 영역 안으로 들인다. 긴 메뉴는 쓸어서 흘린다</td></tr>
+              <tr><td>닫기</td><td colspan="2">바깥 누름, Esc, 창 이동·크기·활성 전환</td><td>바깥 누름, Esc, <strong>뒤로 가기</strong>(<code>escape_key</code>)</td><td>바깥 누름, 외장 키보드 Esc</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <ul>
+            <li>마우스 우클릭은 모든 플랫폼에서 버튼을 <strong>뗄 때</strong> 액션이 나간다 (<code>ui_interaction.cpp:1606</code>). macOS 앱은 보통 누를 때 메뉴를 여는데, luil은 그렇게 하지 않는다. 코드에서 확인한 동작이다.</li>
+            <li>macOS의 Control+클릭은 host가 오른쪽 버튼으로 바꿔 보낸다 (<code>macos_app.mm:4069</code>). 그래서 Control+클릭을 앱이 따로 받을 수 없다.</li>
+            <li>Android host는 자기 편집 메뉴가 떠 있으면 Esc·뒤로 가기로 그것을 먼저 닫는다. iOS host도 같은 편집 메뉴를 켜지만(<code>text_edit_menu</code>), 그 메뉴를 닫는 순서는 코드에서 확인하지 않았다.</li>
+            <li>Android의 길게 누르기 시간은 <code>use_system_touch_settings</code>가 참(기본)이면 시스템 설정을 따른다. 끄면 <code>application_config::touch</code>의 값(기본 600ms)이다.</li>
+            <li>모바일 데모의 탭 바도 <code>tab_bar_config::context_menu</code>로 길게 누른 탭의 메뉴를 연다 (<code>examples/mobile_demo/tabs_page.cpp</code>).</li>
+            <li>위 표는 host와 controller 코드에서 읽은 동작이다. 각 OS의 실기기에서 직접 돌려 확인하지는 않았다. iOS의 마우스·펜 우클릭은 코드에서 확인하지 않았다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="troubleshooting" data-tab="문제 해결">
+        <header class="sec-head">
+          <h2>컨텍스트 메뉴가 조용히 틀릴 때</h2>
+          <p class="lede">우클릭해도 메뉴가 뜨지 않거나, 엉뚱한 자리에 뜨거나, 키보드로 열리지 않는 자리들이다. 메뉴가 뜬 뒤의 문제는 <a class="xref" href="c-menu.html#troubleshooting">메뉴의 문제 해결</a>에 있다.</p>
+        </header>
+
+        <h3>우클릭해도 아무 일도 없다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>그 요소나 행에 우클릭 액션이 없다. 리스트·테이블·탭은 <code>context_menu</code> factory가 없으면 우클릭 액션을 만들지 않는다. 요소나 행이 비활성이어도 나가지 않는다. 오른쪽 버튼을 누른 뒤 다른 요소 위에서 떼도 나가지 않는다.</dd>
+          <dt>해결</dt><dd><code>set_action(ui_trigger::right_click, …)</code>을 달거나 요소 설정의 <code>context_menu</code>를 준다.</dd>
+          <dt>확인</dt><dd>그 element의 <code>action(ui_trigger::right_click)</code>이 비어 있지 않다 (<code>list_element_tests.cpp</code>의 "A list without a context menu factory registers no right click"이 반대 경우를 잠근다).</dd>
+        </dl>
+
+        <h3>메시지는 오는데 메뉴가 뜨지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>여는 메시지를 받은 앱이 열림을 적지 않았거나, 그 frame에 popup을 싣지 않았다. popup id가 비었거나 다른 popup과 겹쳐도 오류 없이 서지 않는다.</dd>
+          <dt>해결</dt><dd><code>handle</code>에서 열림과 자리를 적고 <code>make_frame</code>에서 popup을 싣는다. id를 frame 안에서 유일하게 짓는다.</dd>
+          <dt>확인</dt><dd>우클릭 다음 frame의 <code>ui_frame::popups</code>에 메뉴 id가 하나 있다.</dd>
+        </dl>
+
+        <h3>메뉴가 누른 자리에서 벗어나 뜬다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>액션의 좌표는 물리 픽셀인데 그대로 popup의 <code>x</code>·<code>y</code>에 넣었다. 또는 보조 창에서 우클릭했는데 앵커를 주 창으로 두었다.</dd>
+          <dt>해결</dt><dd>그 표면의 배율로 나눈다: <code class="free">popup.x = menu_x / scale</code>. 보조 창이면 <code>anchor</code>에 그 창 id를 주고 그 창의 배율을 쓴다.</dd>
+          <dt>확인</dt><dd>배율 150%인 모니터에서 메뉴의 왼쪽 위가 포인터 끝에 선다.</dd>
+        </dl>
+
+        <h3>우클릭한 행이 아니라 고른 행에 명령이 간다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>우클릭은 행을 고르지 않는다. 앱이 메뉴 명령을 지금 선택에 실행하는데, 우클릭한 행이 선택에 없었다.</dd>
+          <dt>해결</dt><dd><code>context_menu</code>를 받을 때 고르지 않은 행이면 그 행을 고른다(<code>selection_contains</code>·<code>selection_pick</code>). 또는 메뉴를 연 행의 키를 따로 적어 두고 그 키에 실행한다.</dd>
+          <dt>확인</dt><dd>다른 행을 고른 채 고르지 않은 행을 우클릭하면 그 행 하나가 고른 상태로 그려지고, 메뉴 명령이 그 행에 간다.</dd>
+        </dl>
+
+        <h3>Shift+F10을 눌러도 행의 메뉴가 열리지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>가상 리스트와 테이블 본문은 포커스가 리스트 자신이라, Shift+F10이 조상을 거슬러 올라가도 행의 우클릭 액션을 만나지 않는다. 테이블 머리글은 Tab 자리가 아니다. 코드에서 확인한 동작이다.</dd>
+          <dt>해결</dt><dd>리스트를 감싼 요소에 우클릭 액션을 달아 커서 행의 메뉴를 열거나, 정책의 <code>on_key</code>에 메뉴 단축키를 둔다. 같은 메뉴를 여는 버튼을 두는 것도 방법이다.</dd>
+          <dt>확인</dt><dd>리스트에 포커스를 두고 Shift+F10을 누르면 여는 메시지가 온다.</dd>
+        </dl>
+
+        <h3>터치로 길게 눌러도 메뉴가 뜨지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>누르는 동안 손가락이 이동 허용치를 넘었거나, <code>long_press_enabled</code>가 거짓이다. 우클릭 액션이 없는 대상은 길게 눌러도 탭이다. 스크롤 영역 안이면 쓸기가 먼저 시작됐을 수 있다.</dd>
+          <dt>해결</dt><dd>대상에 우클릭 액션이 있는지 보고, <code>touch_gesture_config</code>의 길게 누르기를 켠다.</dd>
+          <dt>확인</dt><dd><code>tests/touch_input_tests.cpp</code>의 "A long press without a right click action is a tap"과 "A contact that wandered off loses the long press for good"이 이 경계를 잠근다.</dd>
+        </dl>
+
+        <h3>모바일에서 텍스트 칸을 길게 누르면 내 메뉴 대신 편집 메뉴가 뜬다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>Android·iOS host는 우클릭 액션이 없는 텍스트 칸의 길게 누르기에 자기 편집 메뉴를 연다.</dd>
+          <dt>해결</dt><dd>앱의 메뉴를 쓰려면 그 텍스트 칸(또는 감싼 요소가 아니라 칸 자신)에 우클릭 액션을 단다. 그러면 host의 편집 메뉴는 열리지 않는다.</dd>
+          <dt>확인</dt><dd>길게 누르면 앱의 여는 메시지가 오고 편집 메뉴는 뜨지 않는다.</dd>
+        </dl>
+
+        <h3 id="faq">자주 묻는 질문</h3>
+        <div class="faq-list">
+          <details class="faq"><summary>컨텍스트 메뉴 전용 요소가 있나?</summary><div class="faq-a"><p class="faq-short">없다. 대상에 우클릭 액션을 달고 그 자리에 메뉴 popup을 띄운다.</p><p>메뉴는 <a class="xref" href="c-menu.html">메뉴</a>의 <code>menu_element</code>와 <code>make_menu_popup</code> 그대로다.</p></div></details>
+          <details class="faq"><summary>키보드나 터치로 열게 하려면 무엇을 더 하나?</summary><div class="faq-a"><p class="faq-short">따로 할 일이 없다. 우클릭 액션 하나면 된다.</p><p>Shift+F10이 같은 액션을 요소 한가운데 좌표로 실행하고, 터치의 길게 누르기와 펜 배럴 버튼도 <code>right_click</code>이다.</p></div></details>
+          <details class="faq"><summary>우클릭하면 그 행이 저절로 골라지나?</summary><div class="faq-a"><p class="faq-short">아니다. 리스트·테이블은 우클릭으로 고르지 않는다.</p><p>고르지 않은 행이면 먼저 고를지는 앱이 <code>context_menu</code> 메시지에서 정한다. 데모 작업대는 탐색기처럼 고른다.</p></div></details>
+          <details class="faq"><summary>메뉴 자리는 어떻게 구하나?</summary><div class="faq-a"><p class="faq-short">액션 문맥의 <code>x</code>·<code>y</code>(물리 픽셀)를 그 표면의 배율로 나눈다.</p><p>popup의 <code>x</code>·<code>y</code>는 앵커 표면의 논리 픽셀이다. 모니터 밖으로 넘치는 것은 host가 작업 영역 안으로 민다.</p></div></details>
+          <details class="faq"><summary>컨텍스트 메뉴에서 글자로 항목을 고를 수 있나?</summary><div class="faq-a"><p class="faq-short">없다. 접근 키는 메뉴 바에서 연 메뉴에서만 먹는다.</p><p>그 글자는 검색 칸 같은 문자 경로의 것이다. 검색이 필요하면 popup에 텍스트 칸을 함께 둔다 (<a class="xref" href="popups.html#build-search">검색 칸이 있는 목록</a>).</p></div></details>
+          <details class="faq"><summary>화면 읽기 프로그램 사용자는 어떻게 여나?</summary><div class="faq-a"><p class="faq-short">Shift+F10이나, 같은 메뉴를 여는 버튼으로 연다.</p><p>보조 기술의 명령에는 우클릭에 해당하는 것이 없고, Application 키도 받지 않는다. "…" 버튼이 가장 확실한 길이다.</p></div></details>
+          <details class="faq"><summary>길게 누르기 시간을 바꿀 수 있나?</summary><div class="faq-a"><p class="faq-short"><code>touch_gesture_config::long_press_time</code>이다. 기본 600ms다.</p><p>Android는 기본으로 시스템 설정을 따른다. 앱 값을 쓰려면 <code>use_system_touch_settings</code>를 끈다.</p></div></details>
+          <details class="faq"><summary>길게 눌러 메뉴가 열릴 때 진동을 끄려면?</summary><div class="faq-a"><p class="faq-short"><code>long_press_haptic</code>을 거짓으로 둔다.</p><p>Android·iOS의 <code>application_config::touch</code>가 참으로 시작한다. 우클릭 액션이 아무것도 내지 않으면 처음부터 울리지 않는다.</p></div></details>
+        </div>
+      </section>
+
+      <section class="sec" id="related" data-tab="관련">
+        <header class="sec-head">
+          <h2>함께 보는 문서</h2>
+          <p class="lede">컨텍스트 메뉴가 기대는 메뉴, 메뉴를 다는 컴포넌트, 긴 조리법, 바탕이 되는 개념이다.</p>
+        </header>
+        <h3>관련 컴포넌트</h3>
+        <div class="prose"><ul>
+          <li><a class="xref" href="c-menu.html">메뉴</a> — 뜨는 메뉴 자체. 항목, 하위 메뉴, 키, 보조 기술.</li>
+          <li><a class="xref" href="c-list.html">리스트</a> · <a class="xref" href="c-virtual-list.html">가상 리스트</a> · <a class="xref" href="c-table.html">테이블</a> — 행의 <code>context_menu</code>.</li>
+          <li><a class="xref" href="c-tab.html">탭</a> — 탭의 <code>context_menu</code>와 넘침 메뉴.</li>
+          <li><a class="xref" href="c-breadcrumb.html">브레드크럼</a> — 조각의 <code>context_menu</code>.</li>
+          <li><a class="xref" href="c-popup.html">팝업</a> — popup 표면, 앵커, 닫힘 계기.</li>
+          <li><a class="xref" href="c-menu-bar.html">메뉴 바</a> — 창 위의 메뉴 줄.</li>
+        </ul></div>
+        <h3>조리법</h3>
+        <div class="prose"><ul>
+          <li><a class="xref" href="menus.html#build-context">가장 작은 컨텍스트 메뉴</a> · <a class="xref" href="menus.html#build-open">키보드와 터치로 컨텍스트 메뉴 열기</a></li>
+          <li><a class="xref" href="lists.html#build-menu">행의 컨텍스트 메뉴</a> · <a class="xref" href="table.html#build-menu">머리글 메뉴로 열 숨기기</a></li>
+          <li><a class="xref" href="menus.html#build-submenu">하위 메뉴와 라디오 항목</a> · <a class="xref" href="menus.html#build-deep">여러 단계의 하위 메뉴</a></li>
+        </ul></div>
+        <h3>개념</h3>
+        <div class="prose"><ul>
+          <li><a class="xref" href="menus.html#concepts">popup은 frame의 별도 표면이다</a> — 앵커와 자리, 닫힘 계기, Esc가 지나는 순서.</li>
+          <li><a class="xref" href="input.html">입력과 포커스</a> — 터치 제스처, 키 라우팅, Shift+F10이 서는 자리.</li>
+          <li><a class="xref" href="messaging.html">스레드 경계 메시징</a> — 액션이 돌려준 메시지가 logic thread로 가는 길.</li>
+        </ul></div>
+      </section>
+
+      <!-- auto:headers — tools/gen_pages.py가 manifest.json에서 채운다. 손으로 고치지 않는다. -->
+      <section class="sec" id="headers" data-toc="관련 헤더">
+        <header class="sec-head">
+          <h2>이 문서가 다루는 헤더</h2>
+          <p class="lede">이 문서의 내용이 기대는 공개 헤더다. 기호를 누르면 API 찾아보기에서 주석과 선언 원문을 본다.</p>
+        </header>
+        <div class="hdr-list">
+          <div class="hdr">
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/app/menu_popup.h" target="_blank" rel="noopener">include/luil/app/menu_popup.h</a><span class="n">최상위 기호 3</span></div>
+            <div class="hdr-syms"><a href="api.html#menu-popup-config" title="구조체"><span class="kb t">S</span>menu_popup_config</a><a href="api.html#make-menu-popup" title="함수"><span class="kb f">f</span>make_menu_popup</a><a href="api.html#make-menu-bar-popup" title="함수"><span class="kb f">f</span>make_menu_bar_popup</a></div>
+          </div>
+          <div class="hdr">
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/list_element.h" target="_blank" rel="noopener">include/luil/ui/list_element.h</a><span class="n">최상위 기호 11</span></div>
+            <div class="hdr-syms"><a href="api.html#list-expansion" title="열거형"><span class="kb e">E</span>list_expansion</a><a href="api.html#list-item" title="구조체"><span class="kb t">S</span>list_item</a><a href="api.html#list-message-factory" title="별칭"><span class="kb t">=</span>list_message_factory</a><a href="api.html#list-reorder-message-factory" title="별칭"><span class="kb t">=</span>list_reorder_message_factory</a><a href="api.html#list-context-message-factory" title="별칭"><span class="kb t">=</span>list_context_message_factory</a><a href="api.html#list-config" title="구조체"><span class="kb t">S</span>list_config</a><a href="api.html#list-scrollbar-width" title="상수"><span class="kb ">k</span>list_scrollbar_width</a><a href="api.html#list-indent-step" title="상수"><span class="kb ">k</span>list_indent_step</a><a href="api.html#list-expander-width" title="상수"><span class="kb ">k</span>list_expander_width</a><a href="api.html#list-handle-width" title="상수"><span class="kb ">k</span>list_handle_width</a><a href="api.html#list-element" title="클래스"><span class="kb t">C</span>list_element</a></div>
+          </div>
+          <div class="hdr">
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/menu_element.h" target="_blank" rel="noopener">include/luil/ui/menu_element.h</a><span class="n">최상위 기호 9</span></div>
+            <div class="hdr-syms"><a href="api.html#menu-item-kind" title="열거형"><span class="kb e">E</span>menu_item_kind</a><a href="api.html#menu-item-config" title="구조체"><span class="kb t">S</span>menu_item_config</a><a href="api.html#menu-message-factory" title="별칭"><span class="kb t">=</span>menu_message_factory</a><a href="api.html#menu-config" title="구조체"><span class="kb t">S</span>menu_config</a><a href="api.html#menu-item-height" title="상수"><span class="kb ">k</span>menu_item_height</a><a href="api.html#menu-separator-height" title="상수"><span class="kb ">k</span>menu_separator_height</a><a href="api.html#menu-padding" title="상수"><span class="kb ">k</span>menu_padding</a><a href="api.html#menu-row-height" title="함수"><span class="kb f">f</span>menu_row_height</a><a href="api.html#menu-element" title="클래스"><span class="kb t">C</span>menu_element</a></div>
+          </div>
+          <div class="hdr">
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/tab_bar_element.h" target="_blank" rel="noopener">include/luil/ui/tab_bar_element.h</a><span class="n">최상위 기호 17</span></div>
+            <div class="hdr-syms"><a href="api.html#tab-badge" title="구조체"><span class="kb t">S</span>tab_badge</a><a href="api.html#tab-indicator-kind" title="열거형"><span class="kb e">E</span>tab_indicator_kind</a><a href="api.html#tab-indicator" title="구조체"><span class="kb t">S</span>tab_indicator</a><a href="api.html#tab-item" title="구조체"><span class="kb t">S</span>tab_item</a><a href="api.html#tab-overflow-mode" title="열거형"><span class="kb e">E</span>tab_overflow_mode</a><a href="api.html#tab-bar-preview" title="구조체"><span class="kb t">S</span>tab_bar_preview</a><a href="api.html#tab-message-factory" title="별칭"><span class="kb t">=</span>tab_message_factory</a><a href="api.html#tab-reorder-message-factory" title="별칭"><span class="kb t">=</span>tab_reorder_message_factory</a><a href="api.html#tab-move-message-factory" title="별칭"><span class="kb t">=</span>tab_move_message_factory</a><a href="api.html#tab-receive-message-factory" title="별칭"><span class="kb t">=</span>tab_receive_message_factory</a><a href="api.html#tab-release-message-factory" title="별칭"><span class="kb t">=</span>tab_release_message_factory</a><a href="api.html#tab-context-message-factory" title="별칭"><span class="kb t">=</span>tab_context_message_factory</a><a href="api.html#tab-bar-config" title="구조체"><span class="kb t">S</span>tab_bar_config</a><a href="api.html#tab-overflow-width" title="상수"><span class="kb ">k</span>tab_overflow_width</a><a href="api.html#tab-step-offset" title="함수"><span class="kb f">f</span>tab_step_offset</a><a href="api.html#fitted-tab-width" title="함수"><span class="kb f">f</span>fitted_tab_width</a><a href="api.html#tab-bar-element" title="클래스"><span class="kb t">C</span>tab_bar_element</a></div>
+          </div>
+          <div class="hdr">
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/ui_interaction.h" target="_blank" rel="noopener">include/luil/ui/ui_interaction.h</a><span class="n">최상위 기호 25</span></div>
+            <div class="hdr-syms"><a href="api.html#text-edit-request" title="구조체"><span class="kb t">S</span>text_edit_request</a><a href="api.html#text-composition-event" title="구조체"><span class="kb t">S</span>text_composition_event</a><a href="api.html#text-insert-filter" title="별칭"><span class="kb t">=</span>text_insert_filter</a><a href="api.html#apply-text-edit" title="함수"><span class="kb f">f</span>apply_text_edit</a><a href="api.html#make-text-input-view" title="함수"><span class="kb f">f</span>make_text_input_view</a><a href="api.html#search-query" title="함수"><span class="kb f">f</span>search_query</a><a href="api.html#scroll-route" title="구조체"><span class="kb t">S</span>scroll_route</a><a href="api.html#route-wheel" title="함수"><span class="kb f">f</span>route_wheel</a><a href="api.html#route-reveal" title="함수"><span class="kb f">f</span>route_reveal</a><a href="api.html#zoom-owner-at" title="함수"><span class="kb f">f</span>zoom_owner_at</a><a href="api.html#wheel-taken-inside" title="함수"><span class="kb f">f</span>wheel_taken_inside</a><a href="api.html#pan-target" title="구조체"><span class="kb t">S</span>pan_target</a><a href="api.html#pan-route" title="구조체"><span class="kb t">S</span>pan_route</a><a href="api.html#route-pan" title="함수"><span class="kb f">f</span>route_pan</a><a href="api.html#pan-handoff-owner-at" title="함수"><span class="kb f">f</span>pan_handoff_owner_at</a><a href="api.html#touch-gesture-config" title="구조체"><span class="kb t">S</span>touch_gesture_config</a><a href="api.html#valid-touch-gesture-config" title="함수"><span class="kb f">f</span>valid_touch_gesture_config</a><a href="api.html#drag-auto-scroll-config" title="구조체"><span class="kb t">S</span>drag_auto_scroll_config</a><a href="api.html#drag-auto-scroll-speed" title="함수"><span class="kb f">f</span>drag_auto_scroll_speed</a><a href="api.html#menu-kinds" title="구조체"><span class="kb t">S</span>menu_kinds</a><a href="api.html#interaction-policy" title="클래스"><span class="kb t">C</span>interaction_policy</a><a href="api.html#interaction-config" title="구조체"><span class="kb t">S</span>interaction_config</a><a href="api.html#surface-tree-list" title="별칭"><span class="kb t">=</span>surface_tree_list</a><a href="api.html#interaction-controller" title="클래스"><span class="kb t">C</span>interaction_controller</a><a href="api.html#run-ui-input-pump" title="함수"><span class="kb f">f</span>run_ui_input_pump</a></div>
+          </div>
+          <div class="hdr">
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/virtual_list_element.h" target="_blank" rel="noopener">include/luil/ui/virtual_list_element.h</a><span class="n">최상위 기호 23</span></div>
+            <div class="hdr-syms"><a href="api.html#virtual-list-item" title="구조체"><span class="kb t">S</span>virtual_list_item</a><a href="api.html#virtual-row-builder" title="별칭"><span class="kb t">=</span>virtual_row_builder</a><a href="api.html#virtual-list-message-factory" title="별칭"><span class="kb t">=</span>virtual_list_message_factory</a><a href="api.html#virtual-list-pick-factory" title="별칭"><span class="kb t">=</span>virtual_list_pick_factory</a><a href="api.html#virtual-list-move-context" title="구조체"><span class="kb t">S</span>virtual_list_move_context</a><a href="api.html#virtual-list-move-with-factory" title="별칭"><span class="kb t">=</span>virtual_list_move_with_factory</a><a href="api.html#virtual-list-context-message-factory" title="별칭"><span class="kb t">=</span>virtual_list_context_message_factory</a><a href="api.html#virtual-list-offscreen-selection-limit" title="상수"><span class="kb ">k</span>virtual_list_offscreen_selection_limit</a><a href="api.html#virtual-list-reveal" title="열거형"><span class="kb e">E</span>virtual_list_reveal</a><a href="api.html#virtual-list-config" title="구조체"><span class="kb t">S</span>virtual_list_config</a><a href="api.html#virtual-list-grid-columns" title="함수"><span class="kb f">f</span>virtual_list_grid_columns</a><a href="api.html#virtual-list-grid-offset-keeping" title="함수"><span class="kb f">f</span>virtual_list_grid_offset_keeping</a><a href="api.html#virtual-list-reveal-offset" title="함수"><span class="kb f">f</span>virtual_list_reveal_offset</a><a href="api.html#virtual-list-step-target" title="함수"><span class="kb f">f</span>virtual_list_step_target</a><a href="api.html#virtual-list-search-target" title="함수"><span class="kb f">f</span>virtual_list_search_target</a><a href="api.html#virtual-list-span" title="구조체"><span class="kb t">S</span>virtual_list_span</a><a href="api.html#virtual-list-row-id" title="함수"><span class="kb f">f</span>virtual_list_row_id</a><a href="api.html#virtual-list-expander-id" title="함수"><span class="kb f">f</span>virtual_list_expander_id</a><a href="api.html#virtual-list-row-span" title="함수"><span class="kb f">f</span>virtual_list_row_span</a><a href="api.html#virtual-list-content-height" title="함수"><span class="kb f">f</span>virtual_list_content_height</a><a href="api.html#virtual-list-range" title="구조체"><span class="kb t">S</span>virtual_list_range</a><a href="api.html#virtual-list-visible-range" title="함수"><span class="kb f">f</span>virtual_list_visible_range</a><a href="api.html#virtual-list-element" title="클래스"><span class="kb t">C</span>virtual_list_element</a></div>
+          </div>
+        </div>
+      </section>
+      <!-- /auto:headers -->
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

@@ -1,0 +1,555 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>앱 바 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — app_bar_element로 모바일 화면 맨 위에 제목·뒤로 가기·동작 버튼 줄을 두는 법: 타이틀 바와 고르기, 시스템 뒤로 가기와 맞추기, 치수, 키보드·접근성, 플랫폼 차이, 문제 해결.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+<style>
+  /* 이벤트 탭의 한 번의 누름이 지나가는 길 */
+  .ab-path { margin: 0; padding-left: 1.6em; display: grid; gap: 4px; font-size: var(--fs-sm); }
+  .ab-path li::marker { font-family: var(--font-code); color: var(--accent-ink); }
+  .ab-path .who { font-size: var(--fs-xs); color: var(--fg-3); margin-right: 6px; }
+  /* 문제 해결의 원인·해결·확인 */
+  .fix { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; margin: 0 0 6px; font-size: var(--fs-sm); }
+  .fix dt { color: var(--fg-3); font-weight: 600; }
+  .fix dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+  @media (max-width: 480px) { .fix { grid-template-columns: minmax(0, 1fr); gap: 2px; } .fix dd { margin-bottom: 6px; } }
+</style>
+</head>
+<body data-page="c-app-bar">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head c-head">
+      <div class="crumbs" data-auto></div>
+      <figure class="c-preview"><img data-preview="app-bar" alt="luil이 그린 앱 바. 왼쪽에 가로줄 세 개의 메뉴 버튼과 큰 제목 '받은 편지함'이 있고, 오른쪽 끝에 돋보기 검색 버튼과 세로 점 세 개의 더 보기 버튼이 있다. 그 아래에 문서 목록 화면이 이어진다." width="320" height="180"></figure>
+      <div class="c-title">
+        <h1>앱 바</h1>
+        <p class="summary">모바일 화면 맨 위의 제목 줄이다(<code>app_bar_element</code>). 제목, 왼쪽의 뒤로 가기·메뉴 버튼, 오른쪽 끝의 동작 버튼을 담고, 창 caption이 없는 플랫폼에서 <a class="xref" href="c-title-bar.html">타이틀 바</a> 대신 맨 위에 선다.</p>
+        <p class="c-types"><code>app_bar_element</code> <code>app_bar_config</code> <code>app_bar_button</code> <code>app_bar_metrics</code></p>
+      </div>
+    </header>
+
+    <div class="doc-body" data-tabs>
+
+      <section class="sec" id="overview" data-tab="개요">
+        <header class="sec-head">
+          <h2>타이틀 바의 모바일 짝</h2>
+          <p class="lede">앱 바는 창 버튼도 드래그 띠도 없는 맨 위 줄이다. 시스템이 그리는 상태 표시줄 아래에 앱이 두고, 무엇을 넣을지와 버튼이 낼 메시지는 앱이 정한다.</p>
+        </header>
+        <div class="prose">
+          <p>Android·iOS에는 창 caption이 없다. 그 자리에서 화면의 이름을 보이고, 안쪽 화면에서 뒤로 돌아가고, 검색·더 보기 같은 화면의 명령을 두는 것이 앱 바다. 버튼은 모두 아이콘 버튼(<code>button_element</code>)이고, 누르면 앱 메시지를 낸다. 뒤로 가기도 앱의 화면 상태라 라이브러리가 대신 하지 않는다.</p>
+          <p>어느 쪽을 쓸지는 앱이 <code>current_ui_platform().window_caption</code>을 보고 고른다. 앱 바 자체는 데스크톱에서도 그대로 서므로, 모바일 화면을 데스크톱 창으로 띄우면 타이틀 바 아래에 앱 바를 둘 수 있다.</p>
+        </div>
+
+        <h3>이 컴포넌트가 맞나</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>하고 싶은 것</th><th>쓰는 것</th><th>문서</th></tr></thead>
+            <tbody>
+              <tr><td>모바일 화면 맨 위의 제목·뒤로·동작 버튼</td><td><code>app_bar_element</code></td><td><a class="xref" href="#usage">이 문서</a></td></tr>
+              <tr><td>데스크톱 창의 제목과 최소화·최대화·닫기, 창 드래그</td><td><code>caption_element</code></td><td><a class="xref" href="c-title-bar.html">타이틀 바</a></td></tr>
+              <tr><td>Android 시스템 뒤로 가기(버튼·제스처)를 받기</td><td><code>ui_frame::back</code></td><td><a class="xref" href="#usage-back">이 문서</a> · <a class="xref" href="window.html#build-lifecycle">닫힘과 수명 주기</a></td></tr>
+              <tr><td>더 보기 버튼에서 메뉴 열기</td><td><code>menu_element</code> (popup)</td><td><a class="xref" href="c-menu.html">메뉴</a></td></tr>
+              <tr><td>페이지를 오갈 때 밀려나는 전환</td><td><code>page_transition_direction</code></td><td><a class="xref" href="c-page-transition.html">페이지 전환</a></td></tr>
+              <tr><td>데스크톱에서 지금 위치의 경로를 보이기</td><td><code>breadcrumb_element</code></td><td><a class="xref" href="c-breadcrumb.html">브레드크럼</a></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>구성과 치수</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>부분</th><th>치수 (논리 픽셀, 모바일 1 = 1dp)</th><th>설정 · 주의</th></tr></thead>
+            <tbody>
+              <tr><td>줄 전체</td><td>높이 64</td><td><code>app_bar_metrics::height</code>. 폭은 slot의 폭, 높이는 slot과 상관없이 이 값 × 배율이다. 데스크톱에서도 0이 되지 않는다</td></tr>
+              <tr><td>버튼 (터치 자리)</td><td>48 × 48, 아이콘 24</td><td>둥근 버튼(지름 = 버튼 크기). 줄의 세로 가운데에 선다</td></tr>
+              <tr><td>양 끝 여백</td><td>4</td><td>줄 끝에서 첫 버튼까지</td></tr>
+              <tr><td>제목</td><td>폰트 22, 왼쪽 여백 16, 버튼과의 간격 4</td><td>왼쪽 버튼이 있으면 그 오른쪽 4에서, 없으면 16에서 시작한다. 첫 동작 버튼의 4 앞(동작 버튼이 없으면 오른쪽 끝 16 앞)에서 잘린다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <p>기본값은 Material의 작은 상단 앱 바를 따른다. 바탕과 제목은 타이틀 바와 같은 팔레트의 <code>caption</code> 색 묶음이고, 버튼은 <code>button_visual_role::toolbar</code> 색이다. 앱 바는 자기 bounds만 칠한다.</p>
+        </div>
+
+        <h3>상태는 누가 드는가</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>값</th><th>임자</th><th>싣는 자리</th></tr></thead>
+            <tbody>
+              <tr><td>제목 (지금 화면의 이름)</td><td>앱</td><td><code>app_bar_config::title</code>. frame마다 새로 짓는다</td></tr>
+              <tr><td>뒤로 갈 자리가 있는가</td><td>앱의 화면 상태</td><td><code>navigation</code>을 싣는가</td></tr>
+              <tr><td>화면의 명령</td><td>앱</td><td><code>actions</code></td></tr>
+              <tr><td>버튼의 호버·눌림·키보드 포커스</td><td>input thread의 <code>interaction_controller</code></td><td>—</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout key"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">뒤로 가기는 두 입구, 한 메시지</span>앱 바의 뒤로 버튼과 Android의 시스템 뒤로 가기는 같은 일이다. 데모는 둘 다 같은 메시지(<code>back_intent</code>)를 내게 해 <code>handle</code>의 갈래 하나로 받는다.</div></div>
+      </section>
+
+      <section class="sec" id="usage" data-tab="사용 예">
+        <header class="sec-head">
+          <h2>뒤로 버튼이 있는 앱 바</h2>
+          <p class="lede">안쪽 페이지에 들어가면 제목을 바꾸고 뒤로 버튼을 싣는다. 뒤로 버튼과 시스템 뒤로 가기가 같은 메시지를 낸다. <code>examples/mobile_demo</code>의 코드다.</p>
+        </header>
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/app.cpp:215-223" data-path="examples/mobile_demo/app.cpp" data-start="215"><script type="text/plain">
+        luil::app_bar_config bar {};
+        bar.title = nested ? page_title(page_) : std::u8string { u8"luil mobile demo" };
+        if (nested)
+            bar.navigation = luil::app_bar_button { .glyph = luil::codicons::icon_arrow_left, .label = u8"뒤로", .action = luil::make_message_action(back_intent {}) };
+        const float bar_height { luil::app_bar_element::height_for(bar) * scale };
+        auto app_bar { std::make_unique<luil::app_bar_element>(std::move(bar)) };
+        app_bar->arrange({ .slot = { 0.0f, top, width, bar_height }, .scale = scale, .style = style });
+        root->add(std::move(app_bar));
+        top += bar_height;
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/app.cpp:67-78" data-path="examples/mobile_demo/app.cpp" data-start="67"><script type="text/plain">
+        if (message.get<back_intent>() != nullptr)
+        {
+            // 앱 바의 뒤로 단추와 시스템 뒤로 가기는 뒤로다.
+            if (page_.empty() == false)
+            {
+                toasts_.close_tip();
+                page_motion_ = make_page_motion({}, luil::page_transition_direction::backward);
+            }
+            page_.clear();
+            close_popups();
+            return;
+        }
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/app.cpp:310-311" data-path="examples/mobile_demo/app.cpp" data-start="310"><script type="text/plain">
+        else if (nested)
+            frame->back = [] { return luil::make_app_action(back_intent {}); };
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>높이는 <code>app_bar_element::height_for</code>가 알려 준다(논리 픽셀). 배율을 곱해 slot 높이로 쓰고 그 아래가 내용이다.</li>
+            <li><code>navigation</code>이 없으면 버튼을 만들지 않고 제목이 왼쪽 여백 16에서 시작한다. 맨 앞 화면에서는 싣지 않는다.</li>
+            <li>버튼의 <code>label</code>은 툴팁이자 보조 기술이 읽는 이름이다. 아이콘만으로는 뜻이 말해지지 않는다.</li>
+            <li>앱 바는 뒤로 가기를 기억하지 않는다. <code>handle</code>이 화면 상태(<code class="free">page_</code>)를 고치고, 다음 frame이 새 제목과 버튼으로 앱 바를 다시 짓는다.</li>
+            <li>맨 위 자리(<code class="free">top</code>)는 데스크톱이면 타이틀 바 높이, 모바일이면 0이다 (<a class="xref" href="#usage-desktop">데스크톱 창에서 함께 쓰기</a>).</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-actions">동작 버튼 두기</h3>
+        <div class="code" data-lang="cpp" data-label="메뉴·검색·더 보기가 있는 앱 바 (직접 작성)" data-compile="pre-app-bar-actions"><script type="text/plain">
+struct menu_intent
+{
+};
+struct search_intent
+{
+};
+struct more_intent
+{
+};
+
+// 글리프는 부르는 쪽이 고른다 (예: luil::codicons::icon_menu · icon_search · icon_kebab_vertical — luil/generated/codicons.h).
+struct inbox_glyphs
+{
+    char32_t menu { 0 };
+    char32_t search { 0 };
+    char32_t more { 0 };
+};
+
+std::unique_ptr<luil::app_bar_element> make_inbox_bar(const inbox_glyphs& glyphs, const float top, const float width, const float scale)
+{
+    luil::app_bar_config bar {};
+    bar.title = u8"받은 편지함";
+    bar.navigation = luil::app_bar_button { .glyph = glyphs.menu, .label = u8"메뉴", .action = luil::make_message_action(menu_intent {}) };
+    // 오른쪽 끝부터 쌓인다. 목록의 앞 것이 왼쪽이다: [검색][더 보기]
+    bar.actions.push_back(luil::app_bar_button { .glyph = glyphs.search, .label = u8"검색", .action = luil::make_message_action(search_intent {}) });
+    bar.actions.push_back(luil::app_bar_button { .glyph = glyphs.more, .label = u8"더 보기", .action = luil::make_message_action(more_intent {}) });
+    const float height { luil::app_bar_element::height_for(bar) * scale };
+    auto element { std::make_unique<luil::app_bar_element>(std::move(bar)) };
+    element->arrange({ { 0.0f, top, width, height }, scale });
+    return element;
+}
+</script></div>
+        <script type="text/plain" id="pre-app-bar-actions" data-prelude>
+#include "luil/ui/app_bar_element.h"
+#include "luil/ui/ui_element.h"
+#include <memory>
+#include <utility>
+namespace sample {
+/*SAMPLE*/
+}
+</script>
+        <div class="prose">
+          <ul>
+            <li>동작 버튼은 <strong>오른쪽 끝부터</strong> 쌓이고, 목록의 앞 것이 왼쪽에 온다. 저장소에 동작 버튼을 쓰는 예제는 없다. 위 배치는 <code>tests/app_bar_element_tests.cpp</code>가 못 박은 것이다.</li>
+            <li>버튼 id는 <code>ui_element_kind::app_bar_button</code>과 자리 이름(<code>navigation</code>, <code>action:0</code>, <code>action:1</code> …)이다. 목록 <strong>순번</strong>이 id라 앞에 버튼을 끼우면 뒤 버튼의 id가 밀린다 (<a class="xref" href="#troubleshooting">문제 해결</a>).</li>
+            <li>더 보기 버튼에서 메뉴를 열려면 메시지를 받은 앱이 그 버튼 아래에 popup 메뉴를 싣는다 (<a class="xref" href="c-menu.html">메뉴</a>).</li>
+            <li><code>action</code>이 빈 버튼도 그려지지만 누를 수 없고 Tab 순서와 접근 tree에서 버튼으로 서지 않는다.</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-desktop">타이틀 바와 고르기, 데스크톱 창에서 함께 쓰기</h3>
+        <div class="code" data-lang="cpp" data-src="examples/hello/hello_app.cpp:63-81" data-path="examples/hello/hello_app.cpp" data-start="63"><script type="text/plain">
+        // 2) 맨 위 막대. 데스크톱은 custom caption, 모바일은 앱 바다.
+        //    어느 쪽인지는 플랫폼이 알려 준다. 높이는 height_for가 알려 준다 (논리 픽셀 → 배율 곱).
+        const luil::caption_config caption_config { make_caption() };
+        float caption_height { 0.0f };
+        if (luil::current_ui_platform().window_caption)
+        {
+            caption_height = luil::caption_element::height_for(caption_config) * scale;
+            auto caption { std::make_unique<luil::caption_element>(caption_config) };
+            caption->arrange({ { 0.0f, 0.0f, width, caption_height }, scale });
+            root->add(std::move(caption));
+        }
+        else
+        {
+            const luil::app_bar_config app_bar_config { .title = caption_config.title };
+            caption_height = luil::app_bar_element::height_for(app_bar_config) * scale;
+            auto app_bar { std::make_unique<luil::app_bar_element>(app_bar_config) };
+            app_bar->arrange({ { 0.0f, 0.0f, width, caption_height }, scale });
+            root->add(std::move(app_bar));
+        }
+</script></div>
+        <div class="prose">
+          <p><code>hello</code>는 맨 위 줄 하나를 플랫폼에 따라 고른다. 창 caption이 있으면 <a class="xref" href="c-title-bar.html">타이틀 바</a>, 없으면 같은 제목의 앱 바다. 둘 다 높이를 <code>height_for</code>로 재므로 아래 내용의 자리가 같은 식으로 나온다.</p>
+          <p><code>mobile_demo</code>는 반대로 앱 바를 늘 두고, 데스크톱 창으로 띄우면 그 위에 타이틀 바를 하나 더 둔다(<code>examples/mobile_demo/app.cpp</code>의 199-213줄). 앱 바의 <code>arrange</code>에 타이틀 바 높이만큼 내린 slot을 준다. 앱 바는 드래그 띠가 아니라서 그 자리를 잡아도 창이 드래그되지 않는다.</p>
+        </div>
+
+        <h3 id="usage-back">시스템 뒤로 가기와 맞추기</h3>
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/app.cpp:301-312" data-path="examples/mobile_demo/app.cpp" data-start="301"><script type="text/plain">
+        // 뒤로 가기는 열린 dialog·시트·덮개 안내 풍선을 먼저 닫고, 그다음 좁은 화면의 페이지를 닫는다. 맨 앞 화면이면 비워
+        // 두어 플랫폼의 기본 동작(앱을 떠나기)을 받는다. popup은 host가 그보다 먼저 닫는다.
+        //  - 비modal 풍선은 닫기 단추로만 닫아 뒤로 가기를 받지 않는다. 페이지를 떠나면 셸이 닫는다.
+        if (shown == page_basics && basics_.dialog_open())
+            frame->back = [action = basics_.back_action()] { return action; };
+        else if (shown == page_sheets && sheets_.sheet_open())
+            frame->back = [action = sheets_.back_action()] { return action; };
+        else if (shown == page_toasts && toasts_.back_closes_tip())
+            frame->back = [action = toasts_.back_action()] { return action; };
+        else if (nested)
+            frame->back = [] { return luil::make_app_action(back_intent {}); };
+        return frame;
+</script></div>
+        <div class="prose">
+          <p>안쪽 화면일 때만 <code>ui_frame::back</code>을 싣고, 맨 앞 화면이면 비워 플랫폼의 기본 동작(Activity 끝내기)을 받는다. 앱 바에 뒤로 버튼을 싣는 조건과 같은 조건(<code class="free">nested</code>)을 쓴다. 다이얼로그·시트가 열려 있으면 그것을 먼저 닫는다. popup이 떠 있으면 host가 popup을 먼저 닫고 이 함수는 부르지 않는다. 이 칸은 Android만 읽는다 — iOS와 데스크톱에서는 앱 바의 뒤로 버튼이 유일한 길이다.</p>
+          <p>조리법 전체는 <a class="xref" href="window.html#build-caption">만들기: 캡션과 앱 바</a>의 "모바일: caption 대신 앱 바"와 <a class="xref" href="window.html#build-lifecycle">닫힘과 수명 주기</a>의 "뒤로 가기"에 있다.</p>
+        </div>
+
+        <h3 id="usage-safe-area">안전 영역 안에 두기</h3>
+        <div class="prose">
+          <p>Android·iOS에서 <code>window_metrics</code>의 <code>width</code>·<code>height</code>는 상태 표시줄·컷아웃을 뺀 안전 영역이다. root를 (0, 0)에 두고 앱 바를 맨 위에 두면 앱 바는 상태 표시줄 바로 아래에 선다. 앱 바는 자기 bounds만 칠하고 레이아웃 문맥의 <code>surface</code>를 쓰지 않는다. scrim이나 시트 바탕처럼 안전 영역 밖까지 칠할 것은 따로 <code>window_surface(metrics)</code>를 넘긴다 (<a class="xref" href="window.html#build-caption">만들기: 캡션과 앱 바</a>).</p>
+        </div>
+      </section>
+
+      <section class="sec" id="config" data-tab="설정">
+        <header class="sec-head">
+          <h2>설정 구조체와 치수</h2>
+          <p class="lede">선언 원문이다. 주석이 곧 설명이다. 모든 필드는 <a class="xref" href="api.html#app-bar-config">API 찾아보기</a>에 있다.</p>
+        </header>
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/app_bar_element.h:10-48" data-path="include/luil/ui/app_bar_element.h" data-start="10"><script type="text/plain">
+    // 앱 바의 치수다 (논리 픽셀, 모바일에서는 1이 1dp다).
+    // 기본값은 Material의 작은 상단 앱 바를 따른다.
+    struct app_bar_metrics
+    {
+        int height { 64 };
+        // 아이콘 버튼 하나의 터치 영역이다. 손가락이 닿는 최소 크기라 아이콘보다 넓다.
+        int button_size { 48 };
+        int icon_size { 24 };
+        // 바 양 끝에서 첫 버튼까지다.
+        int edge_padding { 4 };
+        // 선행 버튼이 없을 때 제목이 시작하는 자리다.
+        int title_left_padding { 16 };
+        // 선행 버튼과 제목, 제목과 동작 버튼 사이다.
+        int title_gap { 4 };
+        int title_font_size { 22 };
+    };
+
+    inline constexpr app_bar_metrics default_app_bar_metrics {};
+
+    // 앱 바의 아이콘 버튼 하나다.
+    struct app_bar_button
+    {
+        // codicon 코드포인트다.
+        char32_t glyph { 0 };
+        // 보조 기술이 읽는 이름이자 tooltip이다. 아이콘만으로는 뜻이 말해지지 않는다.
+        std::u8string label {};
+        ui_action action {};
+    };
+
+    // 앱이 정하는 앱 바의 내용이다.
+    struct app_bar_config
+    {
+        std::u8string title {};
+        // 제목 왼쪽의 버튼이다 (뒤로 가기, 메뉴 열기). 없으면 제목이 왼쪽 여백에서 시작한다.
+        std::optional<app_bar_button> navigation {};
+        // 오른쪽 끝부터 쌓이는 동작 버튼이다. 앞의 것이 왼쪽에 온다.
+        std::vector<app_bar_button> actions {};
+        app_bar_metrics metrics { default_app_bar_metrics };
+    };
+</script></div>
+
+        <h3 id="config-bar"><code>app_bar_config</code> · <code>app_bar_button</code></h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>필드</th><th>기본값</th><th>뜻 · 주의</th></tr></thead>
+            <tbody>
+              <tr><td><code>title</code></td><td>빈 텍스트</td><td>그리는 제목이자 보조 기술이 읽는 <code>title_bar</code>의 이름. 비거나 자리가 없으면 그리지 않는다</td></tr>
+              <tr><td><code>navigation</code></td><td>없음</td><td>제목 왼쪽의 버튼(뒤로 가기, 메뉴 열기). 없으면 제목이 왼쪽 여백 16에서 시작한다</td></tr>
+              <tr><td><code>actions</code></td><td>빈 목록</td><td>오른쪽 끝부터 쌓고 앞의 것이 왼쪽이다. id가 순번이다</td></tr>
+              <tr><td><code>metrics</code></td><td><code>default_app_bar_metrics</code></td><td>아래 표</td></tr>
+              <tr><td><code>app_bar_button::glyph</code></td><td>0</td><td>codicon 코드포인트</td></tr>
+              <tr><td><code>app_bar_button::label</code></td><td>빈 텍스트</td><td>툴팁이자 접근 이름. <strong>비우면 이름이 없어 버튼으로 읽히지 않는다</strong></td></tr>
+              <tr><td><code>app_bar_button::action</code></td><td>없음</td><td>없으면 그려지기만 하고 누를 수 없다. Tab의 자리도 아니다</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 id="config-metrics"><code>app_bar_metrics</code></h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>필드</th><th>기본값</th><th>뜻</th></tr></thead>
+            <tbody>
+              <tr><td><code>height</code></td><td>64</td><td>줄 높이. <code>height_for</code>가 그대로 돌려준다</td></tr>
+              <tr><td><code>button_size</code></td><td>48</td><td>버튼 하나의 터치 영역(정사각형). 둥근 모서리 반지름은 이 값의 절반이다</td></tr>
+              <tr><td><code>icon_size</code></td><td>24</td><td>버튼 글리프 크기</td></tr>
+              <tr><td><code>edge_padding</code></td><td>4</td><td>줄 양 끝에서 첫 버튼까지</td></tr>
+              <tr><td><code>title_left_padding</code></td><td>16</td><td>왼쪽 버튼이 없을 때 제목의 시작, 동작 버튼이 없을 때 제목 끝의 여백</td></tr>
+              <tr><td><code>title_gap</code></td><td>4</td><td>버튼과 제목 사이</td></tr>
+              <tr><td><code>title_font_size</code></td><td>22</td><td>제목 폰트 크기</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 id="config-functions">함수와 타이틀 바와의 차이</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th></th><th><code>app_bar_element</code></th><th><code>caption_element</code></th></tr></thead>
+            <tbody>
+              <tr><td><code>height_for</code></td><td>늘 <code>metrics.height</code></td><td>창 caption이 없는 플랫폼에서 0</td></tr>
+              <tr><td>창 caption이 없는 플랫폼</td><td>보인다</td><td>스스로 숨는다</td></tr>
+              <tr><td>창 버튼 · 드래그 띠</td><td>없다</td><td>있다</td></tr>
+              <tr><td>버튼 색 역할</td><td><code>button_visual_role::toolbar</code></td><td><code>button_visual_role::caption</code> · <code>caption_close</code></td></tr>
+              <tr><td>접근 역할</td><td colspan="2"><code>title_bar</code>, 이름은 제목 (둘 다 같다)</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="sec" id="events" data-tab="이벤트">
+        <header class="sec-head">
+          <h2>버튼만 메시지를 낸다</h2>
+          <p class="lede">앱 바 자체는 아무것도 내지 않는다. 버튼의 액션이 앱 메시지를 만들고, 그것은 여느 버튼처럼 input thread에서 나간다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>이벤트</th><th>나가는 것</th><th>스레드</th></tr></thead>
+            <tbody>
+              <tr><td>뒤로·메뉴·동작 버튼을 누르고 같은 버튼 위에서 뗀다</td><td>그 버튼 <code>action</code>이 돌려준 <code>input_action</code> 목록</td><td>input</td></tr>
+              <tr><td>포커스된 버튼에서 Space·Enter</td><td>같은 액션</td><td>input</td></tr>
+              <tr><td>보조 기술의 Invoke</td><td>같은 액션</td><td>UI → input</td></tr>
+              <tr><td>Android 시스템 뒤로 가기</td><td>앱 바가 아니라 <code>ui_frame::back</code>의 동작. 비어 있으면 Activity를 끝낸다</td><td>UI</td></tr>
+              <tr><td><code>action</code>이 빈 버튼을 누른다</td><td>아무것도 나가지 않는다</td><td>—</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>뒤로 버튼 한 번의 누름이 지나가는 길</h3>
+        <ol class="ab-path">
+          <li><span class="who">사용자</span>앱 바의 뒤로 버튼을 누르고 뗀다.</li>
+          <li><span class="who">input thread</span><code>interaction_controller</code>가 그 버튼의 액션(<code>make_message_action(back_intent {})</code>)을 부른다.</li>
+          <li><span class="who">logic thread</span>앱의 <code>handle</code>이 화면 상태를 맨 앞 화면으로 돌린다.</li>
+          <li><span class="who">logic thread</span>다음 frame이 새 제목으로, 뒤로 버튼 없이 앱 바를 다시 짓고 <code>ui_frame::back</code>도 비운다.</li>
+        </ol>
+
+        <h3>앱이 할 일</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>받은 메시지</th><th>앱이 할 일 (logic thread)</th></tr></thead>
+            <tbody>
+              <tr><td>뒤로 가기</td><td>열린 다이얼로그·시트를 먼저 닫고, 없으면 화면을 한 층 올린다. 다음 frame의 <code>navigation</code>·<code>ui_frame::back</code>을 같은 조건으로 고친다</td></tr>
+              <tr><td>메뉴 열기</td><td>내비게이션 화면이나 사이드바를 연다 (<a class="xref" href="c-sidebar.html">사이드바</a>)</td></tr>
+              <tr><td>동작 버튼</td><td>그 화면의 명령을 실행한다. 메뉴를 열 버튼이면 popup을 싣는다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">액션은 값으로 캡처한다</span>버튼 액션은 input thread(보조 기술이면 UI thread에서 계획되어 input thread)에서 불린다. 앱 상태를 참조로 잡지 않고 메시지만 짓는다. 상태를 바꾸는 곳은 logic thread의 <code>handle</code> 하나다 (<a class="xref" href="messaging.html">스레드 경계 메시징</a>).</div></div>
+      </section>
+
+      <section class="sec" id="keyboard" data-tab="키보드·접근성">
+        <header class="sec-head">
+          <h2>버튼 규칙을 그대로 쓴다</h2>
+          <p class="lede">앱 바의 버튼은 보통 아이콘 버튼이다. 키와 포커스와 보조 기술의 규칙은 <a class="xref" href="c-button.html#keyboard">버튼</a>과 같고, 앱 바 자신은 <code>title_bar</code>로 읽힌다.</p>
+        </header>
+        <h3>키와 포커스</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>키</th><th>하는 일</th><th>근거</th></tr></thead>
+            <tbody>
+              <tr><td>Tab · Shift+Tab</td><td>액션이 있는 버튼만 선다. 순서는 왼쪽 버튼 → 동작 버튼(목록 순서)이라 화면의 왼쪽에서 오른쪽과 같다</td><td><code>app_bar_element.cpp:40-53</code>, <code>ui_element.h</code>의 <code>tab_stop()</code></td></tr>
+              <tr><td>Space · Enter</td><td>포커스된 버튼의 액션을 실행한다</td><td><a class="xref" href="c-button.html#keyboard">버튼의 키</a></td></tr>
+              <tr><td>Android 뒤로 가기</td><td>앱 바가 받지 않는다. <code>ui_frame::back</code>이다</td><td><code>app_host.h:507-512</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <p>앱 바 자체는 포커스를 받지 않는다. 포커스 테는 tree가 얹는다. 키보드에서 뒤로 가기에 키(Esc, Alt+←)를 걸고 싶으면 앱이 정책의 단축키로 같은 메시지를 낸다. 앱 바에는 그런 키가 없다.</p>
+        </div>
+
+        <h3>보조 기술이 읽는 것</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>대상</th><th>역할</th><th>이름</th></tr></thead>
+            <tbody>
+              <tr><td><code>app_bar_element</code></td><td><code>title_bar</code> — Windows UIA TitleBar, macOS <code>AXGroup</code></td><td><code>title</code></td></tr>
+              <tr><td>뒤로·메뉴·동작 버튼</td><td><code>button</code> — 액션과 <code>label</code>이 둘 다 있을 때만</td><td><code>label</code> (툴팁)</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose small">
+          <ul>
+            <li>근거: <code>app_bar_element.cpp:98-101</code>(역할과 이름), <code>app_bar_element.cpp:29-31</code>(툴팁과 액션), <code>tests/app_bar_element_tests.cpp</code>의 "An app bar reads as a title bar with its title".</li>
+            <li>iOS 접근성 다리(<code>accessibility_ios.mm</code>)는 <code>title_bar</code>에 따로 특성을 달지 않는다. 버튼은 Button 특성이다. 코드로 읽은 것이고 기기에서 VoiceOver로 들어 보지 않았다.</li>
+            <li>Android host에는 접근성 다리가 없다(<code>src/android</code>에 접근성 코드가 없다). TalkBack은 앱 바도 버튼도 읽지 못한다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="platforms" data-tab="플랫폼">
+        <header class="sec-head">
+          <h2>그리기는 같고, 뒤로 가기와 접근성이 다르다</h2>
+          <p class="lede">앱 바는 어느 플랫폼에서나 같은 코드로 그리고 판정한다. 다른 것은 맨 위에 타이틀 바가 함께 서는가, 시스템 뒤로 가기가 오는가, 보조 기술이 읽는가다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>항목</th><th>Android</th><th>iOS</th><th>Windows</th><th>macOS</th></tr></thead>
+            <tbody>
+              <tr><td><code>window_caption</code></td><td>거짓 — 앱 바가 맨 위</td><td>거짓 — 앱 바가 맨 위</td><td>참 — 쓰려면 타이틀 바 아래에 둔다</td><td>기본 거짓(시스템 타이틀 바 아래가 내용), <code>borderless</code>면 참</td></tr>
+              <tr><td>앱 바 위의 자리</td><td>상태 표시줄 (안전 영역 밖)</td><td>상태 표시줄 (안전 영역 밖)</td><td>타이틀 바</td><td>시스템 타이틀 바</td></tr>
+              <tr><td>시스템 뒤로 가기</td><td><code>ui_frame::back</code>을 부른다</td><td>없다 — 앱 바의 뒤로 버튼뿐</td><td>없다</td><td>없다</td></tr>
+              <tr><td>버튼의 툴팁</td><td colspan="2">터치에는 호버가 없어 서지 않는다</td><td colspan="2">마우스를 올리면 <code>label</code>이 선다</td></tr>
+              <tr><td>보조 기술</td><td>다리가 없다</td><td>UIAccessibility (title_bar 특성 없음, 버튼은 Button)</td><td>UIA TitleBar</td><td><code>AXGroup</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <ul>
+            <li>치수는 터치용이다. 데스크톱의 타이틀 바(높이 36)보다 훨씬 크다. 데스크톱에서 촘촘하게 쓰려면 <code>metrics</code>를 줄인다.</li>
+            <li>모바일 배율은 1 논리 픽셀 = 1dp다. 상태 표시줄 높이는 host가 안전 영역으로 빼므로 앱이 따로 더하지 않는다.</li>
+            <li>이 표는 코드(<code>app_bar_element.cpp</code>, <code>android_app.cpp</code>, <code>ios_app.mm</code>, <code>app_host.h</code>)를 읽어 모은 것이다. 기기와 에뮬레이터에서 직접 돌려 보지 않았다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="troubleshooting" data-tab="문제 해결">
+        <header class="sec-head">
+          <h2>조용히 틀리는 자리</h2>
+          <p class="lede">오류 없이 버튼이 안 눌리거나, 읽히지 않거나, 뒤로 가기가 앱을 끝내는 경우다. 원인 → 해결 → 확인 순서로 적었다.</p>
+        </header>
+
+        <h3>뒤로 버튼이 보이는데 눌리지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd><code>app_bar_button::action</code>이 비었다. 앱 바는 액션이 없어도 버튼을 만들고 그린다(<code>app_bar_element.cpp:30-31</code>).</dd>
+          <dt>해결</dt><dd>누를 수 없는 버튼이면 싣지 않는다. 누를 버튼이면 <code>make_message_action</code>으로 액션을 준다.</dd>
+          <dt>확인</dt><dd>tree에서 <code>{ ui_element_kind::app_bar_button, u8"navigation" }</code>로 버튼을 찾아 <code>left_click</code> 액션이 있는지 본다.</dd>
+        </dl>
+
+        <h3>스크린 리더가 버튼을 읽지 못한다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd><code>label</code>이 비었다. 버튼의 이름은 <code>label</code>(툴팁)뿐이고, 이름이 없으면 액션이 있어도 버튼 역할이 서지 않는다. Android는 접근성 다리 자체가 없다.</dd>
+          <dt>해결</dt><dd>버튼마다 <code>label</code>을 준다.</dd>
+          <dt>확인</dt><dd>Windows의 접근성 검사기(Inspect)나 macOS VoiceOver에서 버튼이 이름과 함께 선다.</dd>
+        </dl>
+
+        <h3>동작 버튼을 바꿨더니 포커스나 호버가 다른 버튼에 가 있다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>동작 버튼의 id가 목록 순번(<code>action:0</code>, <code>action:1</code> …)이다(<code>app_bar_element.cpp:47-50</code>). 앞에 버튼을 끼우거나 빼면 같은 id가 다른 버튼을 가리켜, 포커스·호버처럼 id로 이어지는 상태가 옆 버튼으로 옮겨 간다. 코드에서 읽은 결론이고, 이 경우를 다루는 테스트는 찾지 못했다.</dd>
+          <dt>해결</dt><dd>화면마다 버튼의 자리를 고정한다. 바뀌는 버튼은 목록 끝에 둔다.</dd>
+          <dt>확인</dt><dd>버튼을 바꾸기 전후의 frame에서 같은 id가 같은 명령의 버튼을 가리킨다.</dd>
+        </dl>
+
+        <h3>Android 뒤로 가기가 앱을 끝낸다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>안쪽 화면인데 <code>ui_frame::back</code>을 싣지 않았다. 비어 있으면 플랫폼 기본 동작(Activity 끝내기)이다.</dd>
+          <dt>해결</dt><dd>앱 바에 뒤로 버튼을 싣는 조건과 같은 조건으로 <code>ui_frame::back</code>을 싣는다.</dd>
+          <dt>확인</dt><dd>안쪽 화면에서 시스템 뒤로 가기가 앱 바의 뒤로 버튼과 같은 메시지를 낸다.</dd>
+        </dl>
+
+        <h3>제목이 보이지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>제목이 비었거나, 왼쪽 버튼과 동작 버튼 사이에 자리가 없다. 제목 칸의 오른쪽 끝이 왼쪽 끝보다 왼쪽이면 그리지 않는다(<code>app_bar_element.cpp:88</code>).</dd>
+          <dt>해결</dt><dd>좁은 화면에서는 동작 버튼을 줄여 더 보기 메뉴로 옮긴다.</dd>
+          <dt>확인</dt><dd>390 논리 픽셀 폭에서 왼쪽 버튼 하나와 동작 버튼 둘이면 제목 칸은 390 − 4 − 48 − 4 − (4 + 96 + 4) = 230이다.</dd>
+        </dl>
+
+        <h3>데스크톱 창에서 앱 바가 타이틀 바와 겹친다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>앱 바 slot의 y를 0으로 두었다. 데스크톱에서는 타이틀 바가 맨 위 36 논리 픽셀을 쓴다.</dd>
+          <dt>해결</dt><dd>타이틀 바 높이(<code>caption_element::height_for</code> × 배율)만큼 내려 둔다. 모바일에서는 그 값이 0이라 같은 코드가 맞는다.</dd>
+          <dt>확인</dt><dd>앱 바의 <code>bounds()</code>의 y가 타이틀 바의 아래 끝과 같다.</dd>
+        </dl>
+
+        <h3 id="faq">자주 묻는 질문</h3>
+        <div class="faq-list">
+          <details class="faq"><summary>모바일에서 타이틀 바 대신 무엇을 쓰나?</summary><div class="faq-a"><p class="faq-short">앱 바(<code>app_bar_element</code>)다.</p><p><code>current_ui_platform().window_caption</code>이 거짓이면 맨 위에 앱 바를 둔다. 타이틀 바를 그대로 넣어도 높이 0으로 숨어 해가 없다.</p></div></details>
+          <details class="faq"><summary>앱 바가 뒤로 가기를 알아서 해 주나?</summary><div class="faq-a"><p class="faq-short">아니다. 뒤로 버튼은 앱 메시지를 낼 뿐이다.</p><p>화면 상태를 바꾸는 것은 앱의 <code>handle</code>이다. Android의 시스템 뒤로 가기도 앱이 <code>ui_frame::back</code>에 같은 메시지를 실어야 같은 일을 한다.</p></div></details>
+          <details class="faq"><summary>동작 버튼은 몇 개까지 두나?</summary><div class="faq-a"><p class="faq-short">라이브러리에 상한은 없다. 버튼이 많아 제목 칸이 없어지면 제목을 그리지 않는다.</p><p>버튼 하나가 48 논리 픽셀이다. 좁은 화면에서는 둘쯤 두고 나머지는 더 보기 메뉴로 옮긴다.</p></div></details>
+          <details class="faq"><summary>제목을 가운데에 둘 수 있나?</summary><div class="faq-a"><p class="faq-short">설정으로는 안 된다. 제목은 왼쪽 버튼 다음에서 시작한다.</p><p><code>app_bar_config</code>에 정렬 칸이 없다. 가운데 제목이 꼭 필요하면 제목을 비우고 앱이 레이블을 앱 바 위에 겹쳐 둔다. 이때 보조 기술이 읽는 이름도 비므로 확인이 필요하다.</p></div></details>
+          <details class="faq"><summary>앱 바 색을 바꾸려면?</summary><div class="faq-a"><p class="faq-short">팔레트의 <code>caption</code> 색 묶음이 정한다. 설정에 색 칸은 없다.</p><p>타이틀 바와 같은 색을 쓰므로 테마를 바꾸면 둘이 함께 바뀐다 (<a class="xref" href="c-theme.html">테마</a>).</p></div></details>
+          <details class="faq"><summary>데스크톱에서도 써도 되나?</summary><div class="faq-a"><p class="faq-short">된다. 데스크톱에서도 높이 64로 선다.</p><p>창 caption이 있는 플랫폼에서는 타이틀 바 아래에 둔다. 치수가 터치용이라 데스크톱 화면에서 쓰면 <code>metrics</code>를 줄이는 편이 낫다.</p></div></details>
+        </div>
+      </section>
+
+      <section class="sec" id="related" data-tab="관련">
+        <header class="sec-head">
+          <h2>함께 보는 문서</h2>
+          <p class="lede">앱 바의 데스크톱 짝, 앱 바 아래와 곁에 서는 컴포넌트, 조리법과 개념 문서다.</p>
+        </header>
+        <h3>관련 컴포넌트</h3>
+        <div class="prose"><ul>
+          <li><a class="xref" href="c-title-bar.html">타이틀 바</a> — <code>caption_element</code>. 데스크톱 창의 맨 위 줄이다.</li>
+          <li><a class="xref" href="c-window.html">창</a> — 창 크기·배율 메시지, 수명 주기, 안전 영역.</li>
+          <li><a class="xref" href="c-menu.html">메뉴</a> — 더 보기 버튼에서 여는 popup 메뉴.</li>
+          <li><a class="xref" href="c-page-transition.html">페이지 전환</a> — 안쪽 화면으로 들어가고 뒤로 나올 때의 전환.</li>
+          <li><a class="xref" href="c-sidebar.html">사이드바</a> — 메뉴 버튼으로 여는 내비게이션.</li>
+          <li><a class="xref" href="c-button.html">버튼</a> — 앱 바의 버튼은 <code>button_element</code>다.</li>
+        </ul></div>
+        <h3>조리법</h3>
+        <div class="prose"><ul>
+          <li><a class="xref" href="window.html#build-caption">만들기: 캡션과 앱 바</a> — "모바일: caption 대신 앱 바".</li>
+          <li><a class="xref" href="window.html#build-lifecycle">만들기: 닫힘과 수명 주기</a> — Android 뒤로 가기.</li>
+        </ul></div>
+        <h3>개념</h3>
+        <div class="prose"><ul>
+          <li><a class="xref" href="platforms.html">플랫폼과 host</a> — <code>ui_platform</code>, 모바일 host, 안전 영역.</li>
+          <li><a class="xref" href="messaging.html">스레드 경계 메시징</a> — 버튼 액션이 돌려준 메시지가 logic thread로 가는 길.</li>
+          <li><a class="xref" href="accessibility.html">접근성</a> — 역할과 이름이 플랫폼 낱말이 되는 자리.</li>
+        </ul></div>
+      </section>
+
+      <!-- auto:headers — tools/gen_pages.py가 manifest.json에서 채운다. 손으로 고치지 않는다. -->
+      <section class="sec" id="headers" data-toc="관련 헤더">
+        <header class="sec-head">
+          <h2>이 문서가 다루는 헤더</h2>
+          <p class="lede">이 문서의 내용이 기대는 공개 헤더다. 기호를 누르면 API 찾아보기에서 주석과 선언 원문을 본다.</p>
+        </header>
+        <div class="hdr-list">
+          <div class="hdr">
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/app_bar_element.h" target="_blank" rel="noopener">include/luil/ui/app_bar_element.h</a><span class="n">최상위 기호 5</span></div>
+            <div class="hdr-syms"><a href="api.html#app-bar-metrics" title="구조체"><span class="kb t">S</span>app_bar_metrics</a><a href="api.html#default-app-bar-metrics" title="상수"><span class="kb ">k</span>default_app_bar_metrics</a><a href="api.html#app-bar-button" title="구조체"><span class="kb t">S</span>app_bar_button</a><a href="api.html#app-bar-config" title="구조체"><span class="kb t">S</span>app_bar_config</a><a href="api.html#app-bar-element" title="클래스"><span class="kb t">C</span>app_bar_element</a></div>
+          </div>
+        </div>
+      </section>
+      <!-- /auto:headers -->
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

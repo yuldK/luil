@@ -1,0 +1,542 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>강조색 피커 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — accent_picker_element로 키 컬러(강조색)를 색상 견본으로 고르게 하는 법: 시스템 견본, 견본이 줄에 나뉘는 규칙, 고른 id를 앱이 들고 frame에 싣는 길, 키보드·접근성, 문제 해결을 찾아보는 참조.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+<style>
+  /* 문제 해결의 원인·해결·확인 */
+  .fix { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; margin: 0 0 6px; font-size: var(--fs-sm); }
+  .fix dt { color: var(--fg-3); font-weight: 600; }
+  .fix dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+  @media (max-width: 480px) { .fix { grid-template-columns: minmax(0, 1fr); gap: 2px; } .fix dd { margin-bottom: 6px; } }
+</style>
+</head>
+<body data-page="c-accent-picker">
+<header class="topbar"></header>
+
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head c-head">
+      <div class="crumbs" data-auto></div>
+      <figure class="c-preview"><img data-preview="accent-picker" alt="luil이 그린 강조색 피커. 둥근 색상 견본 25개가 다섯 줄 다섯 칸의 격자로 놓여 있다. 파랑 계열에서 시작해 보라, 분홍, 주황, 황토, 초록 계열을 지나 민트, 청록, 하늘색으로 끝나고, 아래 줄 둘째 칸의 민트 견본이 고른 견본이라 바깥에 고리가 둘리고 가운데에 검은 체크가 있다." width="320" height="180"></figure>
+      <div class="c-title">
+        <h1>강조색 피커</h1>
+        <p class="summary">카탈로그의 키 컬러와 OS의 시스템 강조색을 둥근 색상 견본으로 고르는 컴포넌트다. 고른 id는 앱이 들고, 견본을 누르면 피커는 그 id를 담은 메시지만 낸다. 견본은 받은 폭에 드는 만큼 한 줄에 놓이고 줄마다 개수를 고르게 나눈다.</p>
+        <p class="c-types"><code>accent_picker_element</code> <code>accent_picker_config</code></p>
+      </div>
+    </header>
+
+    <div class="doc-body" data-tabs>
+
+      <section class="sec" id="overview" data-tab="개요">
+        <header class="sec-head">
+          <h2>고른 id는 앱이 들고 피커는 메시지만 낸다</h2>
+          <p class="lede">견본은 앱이 준 id와 같은 것에 고리와 체크를 그릴 뿐 아무것도 기억하지 않는다. 앱이 id를 바꿔 frame에 싣지 않으면 선택도, 화면의 키 컬러도 바뀌지 않는다.</p>
+        </header>
+        <div class="prose">
+          <p>설정 화면에서 사용자가 앱의 키 컬러(강조색)를 고르게 할 때 쓴다. 키 컬러는 기본 버튼의 채움, 선택 표시, 키보드 포커스 테 같은 강조 역할의 색이다. 견본의 순서는 OS가 알려 준 시스템 항목이 있으면 맨 앞이고, 그 뒤가 카탈로그(<code>accent_catalog()</code>, 빌드 때 내장된 25항목)의 JSON 순서다.</p>
+          <p>견본은 키 컬러의 대표색(<code>accent_definition::swatch</code>)으로 칠한다. 대표색은 테마와 무관해서 라이트와 다크에서 같은 색이다. 선택이 화면의 팔레트로 이어지는 길은 <a class="xref" href="c-theme.html#overview">테마</a>에 있다.</p>
+        </div>
+
+        <h3>이 컴포넌트가 맞나</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>하고 싶은 것</th><th>쓰는 것</th><th>고르는 기준</th></tr></thead>
+            <tbody>
+              <tr><td>카탈로그와 시스템 강조색 중에서 키 컬러를 고른다</td><td><code>accent_picker_element</code></td><td>카탈로그에 든 색만 고른다. 임의의 색은 고르지 못한다</td></tr>
+              <tr><td>테마(라이트·시스템·다크)를 고른다</td><td><code>theme_picker_element</code></td><td>같은 헤더의 짝이다. <a class="xref" href="c-theme-picker.html">테마 피커</a></td></tr>
+              <tr><td>문서의 내용이 되는 임의의 색을 고른다</td><td><code>color_picker_element</code></td><td>키 컬러와는 따로다. <a class="xref" href="c-color-picker.html">컬러 피커</a></td></tr>
+              <tr><td>피커 없이 앱의 기본 키 컬러만 바꾼다</td><td><code>LUIL_DEFAULT_ACCENT_ID</code></td><td>빌드 때 정한다(<a class="xref" href="c-theme.html#usage">테마</a>)</td></tr>
+              <tr><td>견본 크기나 모양을 바꾼다</td><td>앱 element</td><td>라이브러리 견본의 크기는 고정이다. 휴대폰 데모는 직접 그린다(<a class="xref" href="#platforms">플랫폼</a>)</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>상태는 누가 드나</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>값</th><th>드는 쪽</th><th>피커에 싣는 자리</th></tr></thead>
+            <tbody>
+              <tr><td>고른 키 컬러 id</td><td>앱</td><td><code>accent_picker_config::selected</code>. 화면의 키 컬러는 <code>ui_frame::appearance</code>의 <code>accent_id</code>에도 같은 값으로 싣는다</td></tr>
+              <tr><td>견본 목록</td><td>라이브러리</td><td>카탈로그와 OS가 알린 시스템 항목. 앱이 목록을 넘기지 않는다</td></tr>
+              <tr><td>그룹 이름</td><td>앱이 주거나 라이브러리의 기본 문구</td><td><code>accent_picker_config::name</code></td></tr>
+              <tr><td>키보드 포커스, hover</td><td>input thread의 <code>interaction_controller</code></td><td>— (<code>interaction_snapshot</code>)</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout key"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">견본을 눌러도 앱이 바꾸지 않으면 그대로다</span>고리와 체크는 견본의 id가 <code>selected</code>와 같은지로만 정해진다. 누른 메시지로 앱이 id를 바꾸고 다음 frame에 새 <code>selected</code>와 <code>ui_frame::appearance</code>를 실어야 선택이 옮겨 가고 화면의 색이 바뀐다.</div></div>
+
+        <h3>견본이 그리는 것</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>부분</th><th>그림</th></tr></thead>
+            <tbody>
+              <tr><td>견본</td><td>대표색으로 채운 원. 칸은 32 논리 픽셀이고 사방 5를 비워 지름 22다</td></tr>
+              <tr><td>고른 견본</td><td>원 바깥 3 논리 픽셀에 <code>primary_foreground</code> 색의 고리(굵기 2)와 가운데 체크다. 체크는 대표색이 어두우면 흰색, 아니면 검정이다</td></tr>
+              <tr><td>포인터가 올라간 견본</td><td>같은 고리를 굵기 1로 그린다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <ul>
+            <li>견본의 이름(툴팁과 접근 이름)은 <code>accent_label(accent)</code>다. 라이브러리 언어를 따르고, 카탈로그에 그 언어가 없으면 <code>label</code>이다.</li>
+            <li>근거는 <code>src/ui/theme_picker_element.cpp:65-124</code>이다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="usage" data-tab="사용 예">
+        <header class="sec-head">
+          <h2>견본을 짓고 고른 id를 상태로 되돌린다</h2>
+          <p class="lede"><code>select</code>가 낸 메시지를 앱이 받아 <code>accent_id</code>를 고치고 다음 frame에 싣는다. 데스크톱 데모의 테마 페이지가 그 꼴이다.</p>
+        </header>
+        <div class="code" data-lang="cpp" data-src="examples/demo/theme_page.cpp:259-265" data-path="examples/demo/theme_page.cpp" data-start="259"><script type="text/plain">
+        page.begin_card(u8"강조색 · " + std::u8string { luil::accent_for(appearance_.accent_id).label });
+        luil::accent_picker_config accents {};
+        accents.owner = u8"accent";
+        accents.selected = appearance_.accent_id;
+        accents.select = [](const std::u8string& key) { return luil::make_app_action(accent_intent { key }); };
+        const float accents_height { luil::accent_picker_element::height_for(accents, content_width) };
+        page.add(std::make_unique<luil::accent_picker_element>(std::move(accents)), accents_height);
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/theme_page.cpp:110-114" data-path="examples/demo/theme_page.cpp" data-start="110"><script type="text/plain">
+        if (const auto* const accent { message.get<accent_intent>() }; accent != nullptr)
+        {
+            appearance_.accent_id = accent->id;
+            return true;
+        }
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:925-928" data-path="examples/demo_main.cpp" data-start="925"><script type="text/plain">
+                auto frame { std::make_shared<luil::win32::ui_frame>() };
+                frame->tree = std::make_shared<const luil::ui_tree>(std::move(root));
+                frame->appearance = theme_.appearance();
+                frame->backdrop = theme_.backdrop();
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>select</code>는 견본을 누를 때 불리는 함수다. 누른 견본의 id(<code>std::u8string</code>)를 받아 앱 메시지(<code>accent_intent</code>)를 싼 액션을 돌려준다.</li>
+            <li><code>handle</code>이 그 메시지로 <code>appearance_.accent_id</code>를 바꾼다. 다음 frame에서 <code>selected</code>와 <code>frame->appearance</code>가 새 값으로 실린다. 데모는 <code>selected</code>에 같은 상태를 준다.</li>
+            <li>높이는 <code>height_for(config, 논리 폭)</code>로 미리 안다. 피커는 <code>preferred_size</code>가 없어 <code>add_fit</code>으로 담으면 높이가 0이다. 고정 길이로 담는다.</li>
+            <li><code>owner</code>는 견본 id의 앞머리다(<code>owner/blue</code>). 한 화면에 피커를 둘 두면 owner를 다르게 준다.</li>
+            <li><code>select</code>가 내는 id는 카탈로그의 id(<code>blue</code>, <code>mint</code>…)이거나 예약 id <code>system</code>이다.</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-title">고른 키 컬러의 이름을 표시 언어로 보이기</h3>
+        <div class="prose">
+          <p>데모의 카드 제목은 <code>accent_for(...).label</code>을 이어 붙인다. 그 칸은 늘 한국어 텍스트라 영어로 바꿔도 "블루"로 남는다. 표시 언어를 따르려면 <code>accent_label</code>을 쓴다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-label="키 컬러 이름을 표시 언어로 (직접 작성)" data-compile="tu"><script type="text/plain">
+#include "luil/theme/appearance.h"
+#include "luil/theme/ui_theme.h"
+
+#include <string>
+
+namespace sample {
+    // 카드 제목처럼 강조색 이름을 텍스트로 보일 때다. accent_definition::label은 늘 ko 텍스트다.
+    [[nodiscard]] std::u8string accent_title(const luil::appearance_settings& appearance)
+    {
+        return std::u8string { luil::accent_label(luil::accent_for(appearance.accent_id)) };
+    }
+}
+</script></div>
+
+        <h3 id="usage-system">시스템 견본 빼기</h3>
+        <div class="prose">
+          <p><code>include_system</code>의 기본은 참이다. OS가 강조색을 알렸을 때만 견본이 서고 맨 앞에 놓인다. 거짓이면 카탈로그만 보인다. 아래 테스트는 <code>include_system = false</code>로 카탈로그 25개가 줄에 고르게 나뉘는 것을 본다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/theme_picker_tests.cpp:105-121" data-path="tests/theme_picker_tests.cpp" data-start="105"><script type="text/plain">
+TEST_CASE("Accent swatches split evenly across the rows they need", "[ui][theme-picker]")
+{
+    luil::accent_picker_config config {};
+    config.owner = u8"accent";
+    config.include_system = false;
+    // 32px 견본 17개가 드는 폭이다. 카탈로그를 두 줄에 고르게 나누면 둘째 줄이 한두 개로 남지 않는다.
+    const float width { 17.0f * 40.0f - 8.0f };
+    const float height { luil::accent_picker_element::height_for(config, width) };
+    REQUIRE(height == 2.0f * 40.0f - 8.0f);
+    const luil::ui_tree tree { luil::make_arranged_tree(std::make_unique<luil::accent_picker_element>(config), { 0.0f, 0.0f, width, height }, 1.0f) };
+    std::size_t first_row { 0 };
+    for (const auto& child : tree.root()->children())
+        if (child->bounds().y == 0.0f)
+            ++first_row;
+    const std::size_t count { luil::accent_catalog().size() };
+    REQUIRE(first_row == (count + 1u) / 2u);
+}
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>시스템 견본의 id는 <code>system</code>(<code>system_accent_id</code>)이다. OS가 알린 색 하나에서 합성한 항목이고 정적 카탈로그에는 들지 않는다.</li>
+            <li><code>include_system</code>이 거짓인데 앱이 저장해 둔 id가 <code>system</code>이면 고른 견본이 없다. 화면의 키 컬러는 OS가 알린 색이다. 앱이 그 선택을 어떻게 보일지 정한다.</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-readonly">누를 수 없는(표시 전용) 피커</h3>
+        <div class="prose">
+          <p><code>select</code>를 비우면 견본에 액션도 손 커서도 달리지 않아 눌리지 않는다. 고른 견본은 그대로 표시된다. 테마 피커의 같은 규칙을 <code>tests/theme_picker_tests.cpp:123</code>이 잠근다. 견본에는 같은 테스트가 없고 코드가 같은 꼴이다(<code>theme_picker_element.cpp:76</code>).</p>
+        </div>
+      </section>
+
+      <section class="sec" id="config" data-tab="설정">
+        <header class="sec-head">
+          <h2>설정 구조체와 줄 나눔 규칙</h2>
+          <p class="lede">설정은 칸 다섯이다. 견본의 크기와 간격은 설정이 아니라 상수이고, 줄 수는 받은 폭과 견본 수에서 산수로 나온다.</p>
+        </header>
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/theme_picker_element.h:48-71" data-path="include/luil/ui/theme_picker_element.h" data-start="48"><script type="text/plain">
+    struct accent_picker_config
+    {
+        std::u8string owner {};
+        std::u8string selected { default_accent_id };
+        // 묶음의 접근 이름이다. 비면 기본 문구("강조색")다.
+        std::u8string name {};
+        bool include_system { true };
+        std::function<input_action(const std::u8string&)> select {};
+    };
+
+    // 카탈로그와 시스템 강조색을 고르는 색상 견본이다. 충분한 클릭 영역과 선택 표시를 제공한다.
+    // 받은 폭에 드는 만큼 한 줄에 놓되 줄마다 개수를 고르게 나눈다 — 마지막 줄에 한두 개만 남지 않는다.
+    class accent_picker_element final : public ui_element
+    {
+    public:
+        explicit accent_picker_element(accent_picker_config config);
+        [[nodiscard]] static float height_for(const accent_picker_config& config, float width) noexcept;
+        void arrange(const arrange_context& context) override;
+        void draw(draw_context& context, const interaction_snapshot& interaction) const override;
+        [[nodiscard]] access_info accessibility() const override;
+
+    private:
+        accent_picker_config config_ {};
+    };
+</script></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>칸</th><th>기본값</th><th>뜻</th><th>주의</th></tr></thead>
+            <tbody>
+              <tr><td><code>owner</code></td><td>빈 문자열</td><td>그룹의 id(<code>{ choice_group, owner }</code>)와 견본 id(<code>owner/&lt;id&gt;</code>)의 앞머리</td><td>같은 owner의 피커 둘은 견본 id가 겹친다</td></tr>
+              <tr><td><code>selected</code></td><td><code>default_accent_id</code></td><td>고른 견본의 id. 앱 상태다</td><td>Tab으로 들어올 때 서는 견본이기도 하다. 일치하는 견본이 없으면 아무것도 고르지 않은 것으로 그려지고 Tab은 첫 견본에 선다</td></tr>
+              <tr><td><code>name</code></td><td>빈 문자열 → 기본 문구</td><td>그룹의 접근 이름</td><td>ko "강조색", en "Accent color"</td></tr>
+              <tr><td><code>include_system</code></td><td><code>true</code></td><td>서 있는 시스템 견본을 맨 앞에 보인다</td><td>OS가 강조색을 알린 동안만 선다</td></tr>
+              <tr><td><code>select</code></td><td>빈 함수 (누를 수 없다)</td><td>누른 견본의 id를 받아 메시지를 짓는 함수</td><td>비면 견본에 액션도 손 커서도 Tab 자리도 없다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <ul>
+            <li><code>accent_picker_element::height_for(config, 논리 폭)</code>은 정적 함수다. 요소를 짓기 전에 높이를 답한다. 견본 수는 <code>accent_catalog().size()</code>에 시스템 견본이 서 있고 <code>include_system</code>이 참이면 1을 더한 값이다(<code>theme_picker_element.cpp:300</code>).</li>
+            <li>견본 칸은 32 논리 픽셀, 간격은 8이다. 두 값은 요소 안의 상수라 설정으로 바꿀 수 없다(<code>theme_picker_element.cpp:52</code>).</li>
+          </ul>
+        </div>
+
+        <h3>견본이 줄에 나뉘는 법</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>값</th><th>식 (논리 픽셀, 받은 폭 W, 견본 수 n)</th></tr></thead>
+            <tbody>
+              <tr><td>한 줄에 드는 수</td><td><code>fit = max(1, floor((W + 8) / 40))</code></td></tr>
+              <tr><td>줄 수</td><td><code>rows = ceil(n / fit)</code>. 드는 만큼으로 줄 수를 먼저 정한다</td></tr>
+              <tr><td>한 줄 개수</td><td><code>columns = ceil(n / rows)</code>. 그 줄 수에 고르게 나눈다. 마지막 줄에 한두 개만 남지 않는다</td></tr>
+              <tr><td>높이 (<code>height_for</code>)</td><td><code>rows × 40 − 8</code>. 견본이 없으면 0이다</td></tr>
+              <tr><td>배치</td><td>견본은 왼쪽 위부터 오른쪽으로, 줄마다 아래로 놓인다. 폭이 넓어도 견본은 늘지 않는다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <p>카탈로그 25개(시스템 견본 없음)를 식에 넣은 값이다. 코드의 식을 그대로 셈한 것이고 화면에서 잰 값은 아니다. 672일 때는 <code>tests/theme_picker_tests.cpp:105</code>가 같은 값(높이 72, 첫 줄 13개)을 잠근다.</p>
+        </div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>받은 폭 W</th><th>한 줄에 드는 수</th><th>줄 수</th><th>한 줄 개수</th><th>높이</th></tr></thead>
+            <tbody>
+              <tr><td>300</td><td>7</td><td>4</td><td>7 (마지막 줄 4)</td><td>152</td></tr>
+              <tr><td>360</td><td>9</td><td>3</td><td>9 (마지막 줄 7)</td><td>112</td></tr>
+              <tr><td>480</td><td>12</td><td>3</td><td>9 (마지막 줄 7)</td><td>112</td></tr>
+              <tr><td>672</td><td>17</td><td>2</td><td>13 (마지막 줄 12)</td><td>72</td></tr>
+              <tr><td>992 이상</td><td>25</td><td>1</td><td>25</td><td>32</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <ul>
+            <li>줄 수를 정한 뒤 그 줄 수로 나누므로, 폭이 12칸까지 들어도 3줄이면 한 줄이 9개다(W = 480). 들어가는 만큼 꽉 채우지 않는다.</li>
+            <li><code>height_for</code>에는 요소가 실제로 받는 <strong>논리 폭</strong>을 준다. 배치는 <code>slot.width / scale</code>로 줄을 정한다. 물리 폭을 주면 줄 수가 틀린다.</li>
+            <li>근거는 <code>theme_picker_element.cpp:56-63</code>(줄 나눔), <code>:300-306</code>(높이), <code>:308-323</code>(배치)다. 시스템 견본이 더해져 견본이 26개면 같은 식이 26으로 돈다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="events" data-tab="이벤트">
+        <header class="sec-head">
+          <h2>견본을 누르면 select가 낸 메시지가 간다</h2>
+          <p class="lede">피커는 누른 견본의 id로 <code>select</code>를 부르고 그 액션을 실행할 뿐이다. 키 컬러를 바꾸는 일은 앱의 <code>handle</code>이 한다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>사용자가 하는 것</th><th>나오는 것</th><th>앱이 할 일</th></tr></thead>
+            <tbody>
+              <tr><td>견본을 누름 (마우스·터치)</td><td><code>select(id)</code>가 돌려준 액션이 실행되어 앱 메시지가 logic thread로 간다</td><td><code>handle</code>에서 <code>accent_id</code>를 바꾼다</td></tr>
+              <tr><td>포커스가 있는 견본에서 Space·Enter</td><td>같다. 클릭과 같은 길로 낸다(<code>ui_interaction.cpp:4319</code>)</td><td>같다</td></tr>
+              <tr><td>보조 기술의 Select</td><td>같다. 선택 요청이 클릭 액션이 된다(<code>accessibility.cpp:78</code>)</td><td>같다. 이미 고른 견본의 Select는 아무 메시지도 내지 않는다</td></tr>
+              <tr><td>이미 고른 견본을 누름</td><td>같은 id로 <code>select</code>가 불린다</td><td>같은 값을 다시 받아도 상태가 그대로이게 한다</td></tr>
+              <tr><td>방향키로 포커스를 옮김</td><td>메시지 없음. 포커스만 옮긴다</td><td>없다. 선택은 바뀌지 않는다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <h3>선택이 화면에 닿는 길</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>순서</th><th>누가</th><th>하는 일</th></tr></thead>
+            <tbody>
+              <tr><td>1</td><td>input thread</td><td>견본의 액션이 <code>select</code>로 짠 메시지를 낸다. 람다는 id를 값으로 캡처하고 메시지만 짓는다.</td></tr>
+              <tr><td>2</td><td>logic thread</td><td><code>handle</code>이 <code>appearance_settings::accent_id</code>를 새 id로 바꾼다.</td></tr>
+              <tr><td>3</td><td>logic thread</td><td>다음 <code>make_frame</code>이 새 id를 피커 설정의 <code>selected</code>와 <code>ui_frame::appearance</code> 두 곳에 싣는다.</td></tr>
+              <tr><td>4</td><td>UI thread</td><td><code>accent_for(id)</code>로 키 컬러를 찾아 팔레트에 얹는다. 모르는 id는 기본 키 컬러로 물러선다(<a class="xref" href="c-theme.html#overview">테마</a>).</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <p>두 값이 같은 앱 상태에서 오도록 한다. 하나만 갱신하면 견본의 고리와 화면의 키 컬러가 어긋난다. 메시지가 thread를 건너는 규칙은 <a class="xref" href="messaging.html">스레드 경계 메시징</a>에 있다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="keyboard" data-tab="키보드·접근성">
+        <header class="sec-head">
+          <h2>견본은 가로 포커스 그룹이다</h2>
+          <p class="lede">Tab에서는 한 자리이고 그 안은 ←/→로 오간다. 화살표는 포커스만 옮기고 Space·Enter·클릭이 고른다. 견본은 툴팁과 접근 이름이 같은 텍스트다.</p>
+        </header>
+
+        <h3>키</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>키</th><th>포커스 자리</th><th>하는 일</th><th>근거</th></tr></thead>
+            <tbody>
+              <tr><td>Tab · Shift+Tab</td><td>피커</td><td>그룹 전체가 한 자리다. 들어오면 고른 견본(<code>selected</code>)에 선다. 일치하는 견본이 없으면 첫 견본이다</td><td><code>theme_picker_element.cpp:292</code>, <code>ui_tree.cpp:476</code></td></tr>
+              <tr><td>Tab</td><td>고르지 않은 견본</td><td>그룹을 떠나 다음 자리로 간다. 그룹의 대표 자리에서 센다</td><td><code>ui_tree.cpp:436</code></td></tr>
+              <tr><td>← · →</td><td>견본</td><td>이전·다음 견본으로 포커스. 줄이 여럿이어도 그리기 순서(왼쪽에서 오른쪽, 위에서 아래)로 가고 끝에서 돈다</td><td><code>ui_interaction.cpp:4571</code></td></tr>
+              <tr><td>↑ · ↓</td><td>견본</td><td>그룹의 키가 아니다. 축이 가로라 앱으로 흐른다. 줄을 오가려면 ←/→를 쓴다</td><td><code>theme_picker_element.cpp:291</code></td></tr>
+              <tr><td>Home · End</td><td>견본</td><td>첫 견본과 끝 견본으로 간다. 돌지 않고, 이미 끝이어도 키는 그룹이 가진다</td><td><code>ui_interaction.cpp:4602</code></td></tr>
+              <tr><td>Space · Enter (Shift 허용)</td><td>견본</td><td><code>select(id)</code>의 액션을 클릭과 같은 길로 실행한다</td><td><code>ui_interaction.cpp:4319</code></td></tr>
+              <tr><td>Ctrl·Alt·Meta와 함께인 화살표·Space·Enter</td><td>어디든</td><td>그룹이 받지 않는다. 앱 단축키로 흐른다 (macOS의 Command도 같다)</td><td><code>ui_events.h:509</code></td></tr>
+              <tr><td>글자</td><td>견본</td><td>견본 이름(<code>accent_label</code>)의 앞부분을 대소문자 없이 찾아 포커스를 옮긴다. 첫 글자는 다음 견본부터, 이어 친 글자는 지금 견본부터 찾는다. 1초가 끊기면 새 질의다</td><td><code>ui_interaction.cpp:4425</code>, <code>ui_interaction.h:415</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <ul>
+            <li>화살표로 포커스를 옮겨도 선택은 바뀌지 않는다. "포커스를 따라가는 선택"은 라이브러리에 없다. 선택은 Space·Enter·클릭이다.</li>
+            <li>포커스 테는 element가 아니라 tree가 키보드로 옮긴 포커스에만 그린다. 마우스로 누른 포커스에는 테가 서지 않는다(<code>ui_tree.cpp:711</code>).</li>
+            <li>이름 앞부분으로 찾으므로 한국어 이름("블루", "슬레이트"…)은 한글로, 영어 이름은 영어로 친다. 어느 쪽인지는 라이브러리 언어가 정한다.</li>
+          </ul>
+        </div>
+
+        <h3>보조 기술이 읽는 것</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>element</th><th>역할</th><th>이름</th><th>상태</th></tr></thead>
+            <tbody>
+              <tr><td>피커 (그룹)</td><td><code>radio_group</code></td><td><code>name</code>. 기본 "강조색" / "Accent color"</td><td>—</td></tr>
+              <tr><td>견본</td><td><code>radio_button</code></td><td><code>accent_label</code>. 툴팁과 같은 텍스트다</td><td><code>selected</code></td></tr>
+              <tr><td>시스템 견본</td><td><code>radio_button</code></td><td>"시스템" / "System"</td><td><code>selected</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>OS</th><th>그룹</th><th>견본</th><th>근거</th></tr></thead>
+            <tbody>
+              <tr><td>Windows (UIA)</td><td>Group (+ Selection)</td><td>RadioButton (+ SelectionItem)</td><td><code>uia_provider.cpp:45</code>, <code>:77</code></td></tr>
+              <tr><td>macOS (AX)</td><td><code>AXRadioGroup</code></td><td><code>AXRadioButton</code>, 값 0·1</td><td><code>accessibility_mapping.cpp:109</code>, <code>:148</code>, <code>:215</code></td></tr>
+              <tr><td>iOS</td><td>묶음 컨테이너(semantic group)</td><td>Button 특성, 고르면 Selected 특성</td><td><code>accessibility_ios.mm:261</code>, <code>:307</code>, <code>:326</code></td></tr>
+              <tr><td>Android</td><td colspan="2">접근 역할·상태를 소비하는 코드를 <code>src/android</code> 아래에서 찾지 못했다</td><td>—</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <ul>
+            <li>견본 이름은 색의 이름뿐이다. "고른 키 컬러가 무엇인가"는 <code>selected</code> 상태로 읽힌다. 설정 화면에서 고른 이름을 텍스트로도 보이면 터치와 보조 기술 모두에 도움이 된다.</li>
+            <li>역할 대응의 전체는 <a class="xref" href="accessibility.html">접근성</a> 문서에 있다. 위 OS 열은 소스를 읽은 결론이고 각 OS의 스크린 리더로 확인하지 않았다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="platforms" data-tab="플랫폼">
+        <header class="sec-head">
+          <h2>시스템 견본이 서는 OS와 서지 않는 OS</h2>
+          <p class="lede">피커의 코드에는 플랫폼 분기가 없다. 차이는 OS가 강조색을 알려 주는지, 입력 장치, 접근성 다리에서 난다. 아래는 소스를 읽은 결론이고 각 OS에서 직접 돌려 보지 않았다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t t-wide">
+            <thead><tr><th>항목</th><th>Win32</th><th>macOS</th><th>Android</th><th>iOS</th></tr></thead>
+            <tbody>
+              <tr><td>OS가 알리는 강조색</td><td><code>DwmGetColorizationColor()</code> (창 색소)</td><td><code>controlAccentColor</code></td><td>Android 12 이상의 동적 색 <code>system_accent1_500</code>. 11 이하는 없다</td><td><strong>없다.</strong> 시스템 항목을 늘 거둔다</td></tr>
+              <tr><td>시스템 견본</td><td>선다</td><td>선다</td><td>12부터 선다</td><td>서지 않는다</td></tr>
+              <tr><td>견본의 이름 보기</td><td>호버하면 툴팁</td><td>호버하면 툴팁</td><td>터치에는 호버가 없다</td><td>터치에는 호버가 없다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <ul>
+            <li><strong>근거.</strong> Win32 <code>win32_window.cpp:238</code>, macOS <code>macos_app.mm:2208</code>, Android <code>android_system_theme.cpp:27</code>, iOS <code>ios_app.mm:1363</code>이다. 읽은 색은 host가 <code>set_system_accent</code>로 세운다.</li>
+            <li><strong>견본 크기.</strong> 라이브러리 견본은 32 논리 픽셀로 고정이다. 휴대폰 데모는 손가락으로 누를 견본이라 40 논리 픽셀 칸을 직접 그린다. 시스템 항목을 앞에 두고 카탈로그를 잇는 목록은 앱이 짠다(아래 예). 직접 그리는 법은 <a class="xref" href="theming.html#build-custom">커스텀 그리기에서 역할 쓰기</a>에 있다.</li>
+            <li><strong>이름 보기.</strong> 견본의 이름은 툴팁으로 보이므로 터치에서는 보이지 않는다. 휴대폰 데모는 고른 색의 이름을 견본 위의 텍스트로 따로 보인다.</li>
+            <li>같은 OS 키 컬러라도 합성 규칙(밝기 사다리)은 모든 OS에서 같다. 견본의 대표색은 카탈로그 25항목 모두 그 항목의 다크 테마 <code>accentSoft</code> 값이고, 시스템 항목도 같은 규칙이다(<code>assets/accents.json</code>, <code>src/theme/ui_theme.cpp:415</code>).</li>
+          </ul>
+        </div>
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/theme_page.cpp:102-108" data-path="examples/mobile_demo/theme_page.cpp" data-start="102"><script type="text/plain">
+        // 실행 시점 항목(시스템)이 먼저, 그 뒤가 정적 카탈로그다. Android 12부터는 배경화면에서 뽑은
+        // 동적 색이 "시스템" 항목이 된다. 읽지 못한 기기에서는 항목이 서지 않는다.
+        std::vector<luil::accent_definition> accents {};
+        if (const std::optional<luil::accent_definition> system { luil::system_accent() }; system.has_value())
+            accents.push_back(*system);
+        for (const luil::accent_definition& accent : luil::accent_catalog())
+            accents.push_back(accent);
+</script></div>
+      </section>
+
+      <section class="sec" id="troubleshooting" data-tab="문제 해결">
+        <header class="sec-head">
+          <h2>피커가 조용히 틀릴 때</h2>
+          <p class="lede">오류 없이 선택이나 색이 기대와 다르게 나오는 자리들이다. 문제 상황마다 원인, 해결, 확인 방법을 적었다.</p>
+        </header>
+
+        <h3>견본을 눌러도 고리가 옮겨 가지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>고리는 <code>selected</code>와 견본 id가 같은지로만 정해진다. 앱이 메시지를 받아 <code>accent_id</code>를 바꾸지 않았거나, 바꿨어도 다음 frame의 <code>selected</code>에 새 id를 싣지 않았다. <code>select</code>를 비웠다면 견본은 눌리지도 않는다.</dd>
+          <dt>해결</dt><dd><code>handle</code>에서 id를 바꾸고 <code>make_frame</code>마다 그 값을 <code>selected</code>에 싣는다. <code>select</code>가 채워져 있는지 본다.</dd>
+          <dt>확인</dt><dd>견본을 누른 뒤 앱 상태의 id가 누른 견본이고, 다음 frame의 설정 <code>selected</code>가 같은 값이다.</dd>
+        </dl>
+
+        <h3>고리는 옮겨 가는데 화면의 키 컬러는 그대로다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>견본의 선택과 화면의 키 컬러는 다른 자리에서 온다. <code>selected</code>만 갱신하고 <code>ui_frame::appearance</code>의 <code>accent_id</code>에는 싣지 않았다. frame은 매번 새 값이라 싣지 않으면 기본 키 컬러로 그려진다.</dd>
+          <dt>해결</dt><dd>같은 앱 상태를 <code>selected</code>와 <code>frame->appearance.accent_id</code> 둘 다에 싣는다.</dd>
+          <dt>확인</dt><dd>다른 견본을 눌러 기본 버튼의 채움 색이 바뀐다.</dd>
+        </dl>
+
+        <h3>시스템 견본이 보이지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>시스템 견본은 OS가 강조색을 알렸을 때만 선다. iOS는 늘 알리지 않고, Android 11 이하와 읽기에 실패한 경우도 같다. <code>include_system</code>이 거짓이어도 서지 않는다.</dd>
+          <dt>해결</dt><dd>그 OS에서는 카탈로그만 둔다. 앱이 <code>system_accent().has_value()</code>로 알아 화면의 안내를 바꿀 수 있다.</dd>
+          <dt>확인</dt><dd><code>include_system</code>이 참이고 <code>system_accent()</code>가 값을 가질 때 id가 <code>system</code>인 견본이 선다(<code>tests/theme_picker_tests.cpp:209</code>).</dd>
+        </dl>
+
+        <h3>저장된 id에 맞는 견본이 없어 고른 견본이 없다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>앱이 저장한 id가 지금 서 있는 견본과 다르다. 카탈로그에 없는 id이거나, OS가 키 컬러를 주지 않는데 <code>system</code>을 저장했다. 이때 화면의 키 컬러는 기본색으로 물러서지만(<code>accent_for</code>) 견본에는 고리가 없다.</dd>
+          <dt>해결</dt><dd>설정을 읽을 때 <code>accent_exists(id)</code>로 확인해 경고를 남기거나 설정 화면에서 기본 id를 보인다. 저장된 값은 지우지 않는다. 다른 PC로 옮겼다 돌아오면 되살아난다.</dd>
+          <dt>확인</dt><dd><code>accent_exists(id)</code>가 거짓이고 <code>accent_for(id).id</code>가 기본 id다(<code>tests/ui_theme_tests.cpp:148</code>).</dd>
+        </dl>
+
+        <h3>피커의 높이가 0이다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd><code>accent_picker_element</code>는 <code>preferred_size</code>를 답하지 않는다. <code>add_fit</code>으로 담으면 답하지 않는 자식을 0으로 센다(<code>src/ui/stack_element.cpp:12</code>).</dd>
+          <dt>해결</dt><dd><code>height_for(config, 논리 폭)</code>를 고정 길이로 준다.</dd>
+          <dt>확인</dt><dd>담은 높이가 <code>rows × 40 − 8</code>이다.</dd>
+        </dl>
+
+        <h3>줄 수와 높이가 어긋난다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd><code>height_for</code>에 물리 폭이나 다른 폭을 줬다. 요소는 <code>slot.width / scale</code>의 논리 폭으로 줄을 나눈다.</dd>
+          <dt>해결</dt><dd>요소가 받는 slot의 논리 폭과 같은 값을 준다.</dd>
+          <dt>확인</dt><dd>배치한 tree의 루트 높이가 <code>height_for</code> × 배율이다(<code>tests/theme_picker_tests.cpp:133</code>).</dd>
+        </dl>
+
+        <h3>한 줄에 들어가는 수보다 적게 놓인다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>설계다. 줄 수를 먼저 정한 뒤 그 줄 수에 고르게 나눈다. 12칸이 들어도 3줄이 필요하면 한 줄이 9개다. 마지막 줄에 한두 개만 남지 않게 하려는 것이다.</dd>
+          <dt>해결</dt><dd>그대로 둔다. 한 줄에 더 놓으려면 폭을 더 준다. 줄 수가 줄어드는 폭부터 한 줄 개수가 달라진다.</dd>
+          <dt>확인</dt><dd>식 <code>columns = ceil(n / rows)</code>의 결과와 같다.</dd>
+        </dl>
+
+        <h3>↑/↓로 줄을 오갈 수 없다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>그룹의 축이 가로다. 견본이 여러 줄이어도 ↑/↓는 그룹의 키가 아니다. 헤더는 순서만 적고 축을 적지 않는다.</dd>
+          <dt>해결</dt><dd>←/→로 그리기 순서를 따라간다. 줄 단위 이동이 필요하면 견본을 앱 element로 직접 짠다.</dd>
+          <dt>확인</dt><dd>견본에 포커스를 두고 ↓를 누르면 포커스가 그대로이고 키가 앱의 키 처리로 흐른다.</dd>
+        </dl>
+
+        <h3>두 피커의 견본 id가 겹친다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>두 피커의 <code>owner</code>가 같다. 견본 id가 <code>owner/blue</code>처럼 owner에서 나와 겹친다. 겹치면 hover·포커스·Tab 진입이 엉킨다.</dd>
+          <dt>해결</dt><dd>피커마다 owner를 다르게 준다. 테마 피커와 같은 owner도 쓰지 않는다.</dd>
+          <dt>확인</dt><dd><code>ui_tree::duplicate_ids()</code>가 비어 있다.</dd>
+        </dl>
+
+        <h3>견본 이름이 영어로 바뀌지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>견본의 툴팁과 접근 이름은 <code>accent_label</code>이라 라이브러리 언어를 따른다. 언어를 정한 적이 없으면 한국어이고 OS 언어는 따르지 않는다. 앱이 이름을 따로 쓸 때 <code>accent_definition::label</code>을 쓰면 늘 한국어다.</dd>
+          <dt>해결</dt><dd>앱의 언어를 <code>set_text_languages</code>로 정하고, 이름을 텍스트로 보일 때는 <code>accent_label</code>을 쓴다.</dd>
+          <dt>확인</dt><dd>언어를 <code>en</code>으로 정한 뒤 <code>blue</code> 견본의 이름이 "Blue"다(<code>tests/theme_picker_tests.cpp:209</code>).</dd>
+        </dl>
+
+        <h3 id="faq">자주 묻는 질문</h3>
+        <div class="faq-list">
+          <details class="faq"><summary>강조색을 고른 뒤 무엇을 해야 하나?</summary><div class="faq-a"><p class="faq-short">앱 상태에 저장하고 frame의 <code>appearance</code>에 싣는다.</p><p>데모는 <code>appearance_settings::accent_id</code>에 넣고 frame마다 <code>ui_frame::appearance</code>로 넘긴다(<a class="xref" href="c-theme.html#usage">테마</a>).</p></div></details>
+          <details class="faq"><summary>시스템 강조색을 따르려면?</summary><div class="faq-a"><p class="faq-short"><code>accent_id</code>를 <code>system</code>으로 한다.</p><p>견본에 시스템 칸을 보이려면 <code>include_system</code>(기본 참)이다. iOS에는 없고 Android는 12부터다.</p></div></details>
+          <details class="faq"><summary>브랜드 색을 견본에 더하려면?</summary><div class="faq-a"><p class="faq-short">빌드 때 카탈로그(<code>LUIL_ACCENT_CATALOG</code>)에 항목을 둔다.</p><p>실행 중에 항목을 더하는 공개 함수는 없다. 피커는 카탈로그의 순서 그대로 견본을 놓는다. 기본 id도 함께 정한다(<a class="xref" href="theming.html#build-style-json">스타일 JSON과 카탈로그</a>).</p></div></details>
+          <details class="faq"><summary>견본의 순서나 크기를 바꿀 수 있나?</summary><div class="faq-a"><p class="faq-short">설정으로는 안 된다.</p><p>순서는 시스템 항목, 카탈로그 JSON 순서이고, 크기 32와 간격 8은 요소 안의 상수다. 달리 하려면 휴대폰 데모처럼 앱 element로 직접 그린다.</p></div></details>
+          <details class="faq"><summary>견본의 이름은 어디에 보이나?</summary><div class="faq-a"><p class="faq-short">툴팁과 접근 이름이다.</p><p>터치에는 호버가 없어 툴팁이 뜨지 않는다. 고른 색의 이름은 앱이 텍스트로 따로 보인다.</p></div></details>
+          <details class="faq"><summary>고른 견본에 체크가 안 보인다.</summary><div class="faq-a"><p class="faq-short"><code>selected</code>와 같은 id의 견본이 없을 때다.</p><p>카탈로그에 없는 id이거나 서지 않은 시스템 id면 고른 견본이 없다. 체크의 색은 대표색의 밝기로 흰색과 검정 중에서 정한다.</p></div></details>
+          <details class="faq"><summary>누를 수 없게(표시 전용으로) 하려면?</summary><div class="faq-a"><p class="faq-short"><code>select</code>를 비운다.</p><p>견본이 눌리지 않고 손 커서도 없다. 흐리게 그리는 설정은 없다.</p></div></details>
+          <details class="faq"><summary>임의의 색을 고르게 하려면?</summary><div class="faq-a"><p class="faq-short">이 피커로는 안 된다. 컬러 피커를 쓴다.</p><p>키 컬러는 카탈로그에 든 색이어야 한다. 임의의 색은 문서의 내용인 색이고 팔레트 역할이 아니다(<a class="xref" href="c-color-picker.html">컬러 피커</a>).</p></div></details>
+        </div>
+      </section>
+
+      <section class="sec" id="related" data-tab="관련">
+        <header class="sec-head">
+          <h2>함께 보는 문서</h2>
+          <p class="lede">고른 id가 쓰이는 테마, 짝인 테마 피커, 임의의 색을 고르는 컬러 피커, 긴 조리법이다.</p>
+        </header>
+        <h3>관련 컴포넌트</h3>
+        <ul class="hub-list">
+          <li><a href="c-theme.html#overview"><span class="hub-t">테마</span><span class="hub-d">키 컬러가 팔레트의 강조 역할이 되는 길과 카탈로그·시스템 항목이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-theme-picker.html#overview"><span class="hub-t">테마 피커</span><span class="hub-d">같은 헤더의 짝이다. 라이트·시스템·다크를 카드 셋으로 고른다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-color-picker.html#overview"><span class="hub-t">컬러 피커</span><span class="hub-d">사용자가 문서의 내용인 임의의 색을 고른다. 키 컬러와는 따로다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-radio-group.html#overview"><span class="hub-t">라디오 그룹</span><span class="hub-d">임의의 값 몇 개 가운데 하나를 라벨로 고르는 선택 묶음이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+        <h3>조리법</h3>
+        <ul class="hub-list">
+          <li><a href="choices.html#build-accent"><span class="hub-t">강조색 견본</span><span class="hub-d">카탈로그의 강조색을 견본으로 늘어놓고 고른 id를 받는 순서다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="theming.html#build-picker"><span class="hub-t">사용자가 테마와 키 컬러를 고르게</span><span class="hub-d">두 피커를 한 설정 화면에 담는 순서와 키 컬러 이름의 언어다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="theming.html#build-style-json"><span class="hub-t">자기 스타일 JSON과 키 컬러 카탈로그</span><span class="hub-d">견본에 보일 카탈로그를 바꾸는 빌드 때의 길이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+        <h3>개념</h3>
+        <ul class="hub-list">
+          <li><a href="input.html#s7"><span class="hub-t">포커스의 규칙</span><span class="hub-d">Tab 자리, 포커스 그룹, 키가 소비되는 순서다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="accessibility.html"><span class="hub-t">접근성</span><span class="hub-d">역할·이름·상태가 OS의 보조 기술에 닿는 길이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="messaging.html"><span class="hub-t">스레드 경계 메시징</span><span class="hub-d"><code>select</code>가 만든 메시지가 logic thread로 가는 길이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="i18n.html"><span class="hub-t">다국어</span><span class="hub-d">라이브러리 언어와 키 컬러 이름의 언어다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+      </section>
+
+      <!-- auto:headers — tools/gen_pages.py가 manifest.json에서 채운다. 손으로 고치지 않는다. -->
+      <section class="sec" id="headers" data-toc="관련 헤더">
+        <header class="sec-head">
+          <h2>이 문서가 다루는 헤더</h2>
+          <p class="lede">이 문서의 내용이 기대는 공개 헤더다. 기호를 누르면 API 찾아보기에서 주석과 선언 원문을 본다.</p>
+        </header>
+        <div class="hdr-list">
+          <div class="hdr">
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/theme_picker_element.h" target="_blank" rel="noopener">include/luil/ui/theme_picker_element.h</a><span class="n">최상위 기호 4</span></div>
+            <div class="hdr-syms"><a href="api.html#theme-picker-config" title="구조체"><span class="kb t">S</span>theme_picker_config</a><a href="api.html#theme-picker-element" title="클래스"><span class="kb t">C</span>theme_picker_element</a><a href="api.html#accent-picker-config" title="구조체"><span class="kb t">S</span>accent_picker_config</a><a href="api.html#accent-picker-element" title="클래스"><span class="kb t">C</span>accent_picker_element</a></div>
+          </div>
+        </div>
+      </section>
+      <!-- /auto:headers -->
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

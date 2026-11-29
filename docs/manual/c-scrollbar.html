@@ -1,0 +1,655 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>스크롤바 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — scrollbar_element로 스크롤 위치를 보이고 드래그·트랙 누름·키·보조 기술로 바꾸는 법: 원시 창 옆에 직접 짝 짓기, 가로 스크롤바, 표시 전용 스크롤바, thumb 계산, 키와 접근성, 문제 해결.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+<style>
+  /* 문제 해결의 원인·해결·확인 */
+  .fix { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; margin: 0 0 6px; font-size: var(--fs-sm); }
+  .fix dt { color: var(--fg-3); font-weight: 600; }
+  .fix dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+  @media (max-width: 480px) { .fix { grid-template-columns: minmax(0, 1fr); gap: 2px; } .fix dd { margin-bottom: 6px; } }
+</style>
+</head>
+<body data-page="c-scrollbar">
+<header class="topbar"></header>
+
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head c-head">
+      <div class="crumbs" data-auto></div>
+      <figure class="c-preview"><img data-preview="scrollbar" alt="luil이 그린 스크롤바. 테두리 친 창에 '긴 내용의 31번째 줄 — 옆으로도 길다'부터 34번째 줄까지가 보이고, 오른쪽 가장자리에 세로 스크롤바, 아래 가장자리에 가로 스크롤바의 회색 둥근 thumb가 트랙 홈 없이 그려져 있다." width="320" height="180"></figure>
+      <div class="c-title">
+        <h1>스크롤바</h1>
+        <p class="summary">스크롤 위치를 보이고 드래그·트랙 누름·키·보조 기술로 바꾸는 컴포넌트다. 앱이 내용 길이·창 길이·위치 세 값을 넘기고 변화량 메시지를 받는다. 보통은 스크롤 뷰·리스트·테이블이 안에 세우고, 원시 창 옆에 직접 짝 지을 때만 앱이 만든다.</p>
+        <p class="c-types"><code>scrollbar_element</code> <code>scrollbar_config</code> <code>scrollbar_axis</code> <code>scrollbar_visual_width</code> <code>scrollbar_minimum_thumb</code> <code>scrollbar_key_line_step</code></p>
+      </div>
+    </header>
+
+    <div class="doc-body" data-tabs>
+
+      <section class="sec" id="overview" data-tab="개요">
+        <header class="sec-head">
+          <h2>스크롤바는 위치를 고치지 않는다</h2>
+          <p class="lede">스크롤바는 앱이 준 세 값으로 thumb의 자리와 길이를 그리고, 사용자의 드래그와 키를 "이만큼 흘리자"는 변화량 메시지로 돌려준다. 위치를 바꾸는 것은 메시지를 받은 앱이다.</p>
+        </header>
+        <div class="prose">
+          <p>흘리는 창 옆에 서서 지금 어디를 보는지, 전체에서 얼마만큼을 보는지를 알린다. 앱은 <code>content_height</code>(내용 전체 길이), <code>viewport_height</code>(창 길이), <code>scroll_offset</code>(흘러간 양)을 논리 픽셀로 넘기고, <code>scroll</code> factory로 변화량 메시지를 받는다. 가로 스크롤바(<code>scrollbar_axis::horizontal</code>)는 같은 세 값을 폭으로 읽는다.</p>
+          <p>스크롤바는 창을 담지 않는다. 그래서 창 길이를 앱이 맞게 줘야 하고, 틀리면 thumb 길이와 실제로 흘릴 수 있는 양이 어긋난다. 이 일을 레이아웃이 대신하는 것이 <code>scroll_area_element</code>이고, 대부분의 화면은 그쪽을 쓴다.</p>
+        </div>
+
+        <h3>이 컴포넌트가 맞나</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>하고 싶은 것</th><th>쓰는 것</th><th>고르는 기준</th></tr></thead>
+            <tbody>
+              <tr><td>긴 내용을 흘리고 오른쪽에 스크롤바</td><td><code>scroll_area_element</code></td><td>창 높이를 레이아웃이 재서 안의 스크롤바에 준다. 이름·Tab 자리도 스스로 맞춘다 (<a class="xref" href="c-scroll-view.html">스크롤 뷰</a>)</td></tr>
+              <tr><td>스크롤바를 왼쪽에 두기, 창 여럿이 스크롤바 하나를 나눠 쓰기</td><td><code>scrollbar_element</code> + <code>scroll_view_element</code></td><td>앱이 창 길이를 알고 스크롤바와 창에 같은 factory를 준다. 이 문서의 주제다</td></tr>
+              <tr><td>스크롤바를 안에 담는 컨테이너를 직접 짓기</td><td><code>scrollbar_element</code> + <code>set_metrics</code></td><td>컨테이너가 자기 <code>arrange</code>에서 창 길이를 알려 준다 (테이블·여러 줄 입력의 가로 스크롤바가 이 방식이다)</td></tr>
+              <tr><td>위치만 보이고 조작은 받지 않기</td><td><code>scroll</code> 없는 <code>scrollbar_element</code></td><td>표시 전용이다. 드래그·키·Tab 자리·값 정하기가 없다</td></tr>
+              <tr><td>행이 많은 리스트·테이블</td><td><code>list_element</code> · <code>virtual_list_element</code> · <code>table_element</code></td><td>자기 스크롤바를 안에 세운다. 앱이 따로 두지 않는다</td></tr>
+              <tr><td>한 줄 항목을 가로로 흘리기</td><td><code>strip_element</code></td><td>스크롤바 없이 휠과 터치로 흘리는 띠다 (<a class="xref" href="c-horizontal-scroll.html">가로 스크롤 뷰</a>)</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>모양과 치수</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>항목</th><th>값</th><th>근거</th></tr></thead>
+            <tbody>
+              <tr><td>그리는 것</td><td>thumb 하나. 트랙(홈)은 그리지 않는다</td><td><code>scrollbar_element.cpp:149-175</code></td></tr>
+              <tr><td>보이는 폭</td><td>8 논리 픽셀(<code>scrollbar_visual_width</code>). slot 안에서 세로면 오른쪽, 가로면 아래쪽에 붙인다. slot이 넓으면 나머지는 잡기 쉬운 hit 영역이다</td><td><code>scrollbar_element.h:12</code></td></tr>
+              <tr><td>thumb 색</td><td><code>primary_foreground</code>를 불투명도 0.28로, 호버 0.45, 눌림 0.62. 모서리는 폭의 절반만큼 둥글다</td><td><code>scrollbar_element.cpp:168-174</code></td></tr>
+              <tr><td>thumb 길이</td><td>track × 창 ÷ 내용. 최소 24 논리 픽셀(<code>scrollbar_minimum_thumb</code>)이고 track보다 길지 않다</td><td><code>scrollbar_element.cpp:107-110</code></td></tr>
+              <tr><td>thumb 자리</td><td>track 시작 + (track − thumb) × (offset ÷ 흘릴 양). 비율은 0~1로 자른다</td><td><code>scrollbar_element.cpp:111-112</code></td></tr>
+              <tr><td>흘릴 것이 없을 때</td><td>thumb가 track 전체다. 드래그·키·값 정하기가 아무 일도 하지 않는다</td><td><code>scrollbar_element.cpp:100-105</code></td></tr>
+              <tr><td>스크롤바 칸 폭 (조립하는 쪽)</td><td>16 논리 픽셀(<code>scroll_area_bar_width</code> = 보이는 8 + 여백 8)</td><td><code>scroll_area_element.h:103</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose small"><p>트랙이 그려지지 않으므로 스크롤바만 따로 보면 회색 막대 조각 하나로 보인다. 창이나 테두리와 함께 둬야 스크롤바로 읽힌다. 툴팁은 두지 않는다. 드래그하는 동안 호버가 이어져 툴팁이 떠 버리기 때문이다 (<code>scrollbar_element.cpp:24-25</code>).</p></div>
+
+        <h3>상태는 누가 드나</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>값</th><th>드는 쪽</th><th>싣는 자리</th></tr></thead>
+            <tbody>
+              <tr><td>흘러간 양</td><td>앱</td><td><code>scroll_offset</code></td></tr>
+              <tr><td>내용 길이·창 길이</td><td>앱, 또는 스크롤바를 담는 컨테이너</td><td><code>content_height</code> · <code>viewport_height</code> · <code>set_metrics</code></td></tr>
+              <tr><td>thumb의 자리와 길이</td><td>스크롤바의 레이아웃 결과</td><td>— (<code>arrange</code> 뒤의 <code>thumb_start()</code>·<code>thumb_length()</code>)</td></tr>
+              <tr><td>드래그의 진행, 호버·눌림·포커스</td><td>input thread의 <code>interaction_controller</code></td><td>—</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout key"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">드래그는 변화량으로 이어진다</span>스크롤바는 포인터가 움직인 거리만 메시지로 바꾼다(상대 이동). 그래서 드래그 도중 앱이 tree를 다시 지어도 드래그가 끊기지 않는다. 대신 메시지는 범위를 보지 않으므로, 끝을 넘는 몫은 앱이 다듬는다.</div></div>
+      </section>
+
+      <section class="sec" id="usage" data-tab="사용 예">
+        <header class="sec-head">
+          <h2>스크롤바 짝 짓기</h2>
+          <p class="lede">가장 짧은 완성 예는 원시 창과 스크롤바를 손으로 나란히 둔 미리보기다. 그 뒤에 가로 스크롤바, 스크롤바를 담는 컨테이너, 표시 전용 스크롤바를 든다.</p>
+        </header>
+
+        <h3>원시 창 옆에 왼쪽 스크롤바: 가장 짧은 완성 예</h3>
+        <div class="prose">
+          <p>저장소에 앱이 스크롤바를 직접 짓는 예제가 없어 손으로 썼다(컴파일 확인). 스크롤바를 왼쪽에 두는 것처럼 <code>scroll_area_element</code>의 조립(세로 창 + 오른쪽 스크롤바)이 맞지 않을 때다.</p>
+        </div>
+<div class="code tall" data-lang="cpp" data-label="스크롤바를 왼쪽에 둔 미리보기 (직접 작성)" data-compile="pre-pair"><script type="text/plain">
+constexpr luil::ui_element_kind kind_preview { luil::application_element_kind(30) };
+
+struct preview_scroll_intent
+{
+    float delta { 0.0f };
+};
+struct preview_scroll_to_intent
+{
+    float offset { 0.0f };
+};
+
+// 원시 도구 둘을 손으로 나란히 놓는다 (스크롤바를 왼쪽에 두는 레이아웃처럼 scroll_area_element의 조립이 맞지 않을 때).
+//  - 창 높이(viewport_height)는 앱이 레이아웃 상수에서 구해 스크롤바에 준다. 틀리면 thumb와 흘릴 양이 어긋난다 —
+//    그래서 보통은 scroll_area_element를 쓴다.
+//  - 휠·포커스 되살리기의 임자는 창(scroll_view)이고, 스크롤바는 드래그·누름·키·보조 기술의 자리다. 두 곳에 같은 factory다.
+[[nodiscard]] std::unique_ptr<luil::ui_element> build_preview(std::unique_ptr<luil::ui_element> content, const float content_height, float& scroll_offset,
+    const float viewport_height, const float scale)
+{
+    // tree를 짓기 전에 같은 식으로 다듬는다 — 창·스크롤바·앱이 같은 값을 본다.
+    scroll_offset = luil::clamp_scroll(content_height, viewport_height, scroll_offset);
+    const auto scroll = [](const float delta) { return luil::make_app_action(preview_scroll_intent { delta }); };
+
+    auto view { std::make_unique<luil::scroll_view_element>(luil::ui_element_id { kind_preview, u8"view" }, luil::scroll_view_config { content_height, scroll_offset }) };
+    view->set_content(std::move(content));
+    // 흘릴 것이 있을 때만 휠의 임자가 되게 한다 (scroll_area_element와 같은 판정). 배율은 중첩 되살리기가 쓴다.
+    if (content_height > viewport_height)
+        view->set_scroll_source(luil::scroll_source { .scroll = scroll, .scale = scale, .at_start = scroll_offset <= 0.0f, .at_end = scroll_offset >= content_height - viewport_height });
+
+    luil::scrollbar_config bar_config {};
+    bar_config.scroll = scroll;
+    bar_config.scroll_to = [](const float offset) { return luil::make_app_action(preview_scroll_to_intent { offset }); };
+    bar_config.content_height = content_height;
+    bar_config.viewport_height = viewport_height;
+    bar_config.scroll_offset = scroll_offset;
+    auto bar { std::make_unique<luil::scrollbar_element>(luil::ui_element_id { kind_preview, u8"bar" }, std::move(bar_config)) };
+    // 스크롤바는 factory가 있으면 스스로 Tab 자리가 된다. 흘릴 것이 없는 frame에서는 자리를 거둔다 — 드래그할 수도 누를 수도
+    // 없는 스크롤바에 포커스가 서면 키가 조용히 사라진다 (scroll_area_element가 하는 판정과 같다).
+    bar->set_tab_stop(content_height > viewport_height);
+    // 스크롤바는 텍스트를 세우지 않는다. 보조 기술이 읽을 이름을 따로 준다.
+    bar->set_access_name(u8"미리보기");
+
+    luil::stack_config row_config {};
+    row_config.direction = luil::stack_direction::row;
+    auto row { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_preview, u8"row" }, row_config) };
+    // 스크롤바를 왼쪽에 둔다. 스크롤바 칸 폭은 영역과 같은 값을 쓴다 (보이는 스크롤바 8 + 여백 8).
+    row->add(std::move(bar), luil::scroll_area_bar_width);
+    row->add_flexible(std::move(view));
+    return row;
+}
+
+// 메시지를 받은 앱은 지금 값에 더한다. 위아래 끝은 다음 build_preview의 clamp_scroll이 다듬는다.
+bool handle_preview(float& scroll_offset, const luil::app_message& message)
+{
+    if (const auto* const scroll { message.get<preview_scroll_intent>() }; scroll != nullptr)
+    {
+        scroll_offset += scroll->delta;
+        return true;
+    }
+    if (const auto* const target { message.get<preview_scroll_to_intent>() }; target != nullptr)
+    {
+        scroll_offset = target->offset;
+        return true;
+    }
+    return false;
+}
+</script></div>
+<script type="text/plain" id="pre-pair" data-prelude>
+#include "luil/ui/app_message.h"
+#include "luil/ui/layout_metrics.h"
+#include "luil/ui/scroll_area_element.h"
+#include "luil/ui/scroll_view_element.h"
+#include "luil/ui/scrollbar_element.h"
+#include "luil/ui/stack_element.h"
+#include <memory>
+#include <utility>
+namespace sample {
+/*SAMPLE*/
+}
+</script>
+        <div class="prose">
+          <ul>
+            <li><strong>창 길이</strong>는 앱이 레이아웃 상수에서 구해 스크롤바에 준다. 틀리면 thumb 길이와 흘릴 양이 어긋난다. 같은 값을 창과 스크롤바가 보도록 짓기 전에 <code>clamp_scroll</code>로 상태를 다듬는다.</li>
+            <li><strong>임자를 나눈다.</strong> 휠·터치·포커스 되살리기의 임자는 창(<code>scroll_source</code>)이고, 스크롤바는 드래그·누름·키·보조 기술의 자리다. 두 곳에 같은 factory를 준다. 원천은 흘릴 것이 있을 때만 단다.</li>
+            <li><strong>Tab 자리를 거둔다.</strong> factory가 있는 스크롤바는 흘릴 것이 없어도 스스로 Tab 자리다. 흘릴 것이 없는 frame에서는 앱이 <code>set_tab_stop(false)</code>로 거둔다. <code>scroll_area_element</code>는 이 판정을 스스로 한다.</li>
+            <li><strong>이름을 준다.</strong> 스크롤바는 텍스트가 없어 <code>set_access_name</code>이 없으면 이름 없이 읽힌다.</li>
+            <li>스크롤바 칸 폭은 영역과 같은 <code>scroll_area_bar_width</code>(16)를 쓴다. 칸 안에서 보이는 8 논리 픽셀은 오른쪽에 붙어 그려지므로, 왼쪽에 둔 스크롤바는 창 쪽 가장자리에 thumb가 선다.</li>
+          </ul>
+        </div>
+
+        <h3>가로 스크롤바</h3>
+        <div class="code" data-lang="cpp" data-src="tests/ui_foundation_tests.cpp:15-35" data-path="tests/ui_foundation_tests.cpp" data-start="15"><script type="text/plain">
+TEST_CASE("Horizontal scrollbars use x for geometry dragging and key steps", "[ui][scrollbar]")
+{
+    float delta {};
+    luil::scrollbar_config config {};
+    config.content_height = 400.0f;
+    config.viewport_height = 100.0f;
+    config.scroll_offset = 150.0f;
+    config.axis = luil::scrollbar_axis::horizontal;
+    config.scroll = [&delta](const float value) { delta = value; return luil::input_action {}; };
+    luil::scrollbar_element bar { { luil::application_element_kind(0) }, config };
+    bar.arrange({ { 20.0f, 10.0f, 400.0f, 20.0f }, 2.0f });
+    REQUIRE(bar.thumb_start() == 170.0f);
+    REQUIRE(bar.thumb_length() == 100.0f);
+    REQUIRE(bar.key_step()->axis == luil::focus_axis::horizontal);
+    REQUIRE(bar.accessibility().orientation == luil::access_orientation::horizontal);
+    static_cast<void>(bar.pointer_drag()->on_move({}, { .x = 150.0f, .y = 999.0f }));
+    REQUIRE(delta == 150.0f);
+    static_cast<void>(bar.key_step()->on_step(luil::value_step::decrease_page));
+    REQUIRE(delta == -100.0f);
+    static_cast<void>(bar.key_step()->on_step(luil::value_step::maximum));
+    REQUIRE(delta == 150.0f);
+</script></div>
+        <div class="prose">
+          <p><code>axis = scrollbar_axis::horizontal</code>이면 <code>content_height</code>·<code>viewport_height</code>를 폭으로 읽는다. thumb의 자리와 드래그는 x로 재고, thumb는 slot의 아래쪽에 붙여 그린다. 키는 ←→와 Page·Home·End를 받고(↑↓는 받지 않는다), 보조 기술에는 가로 방향(<code>access_orientation::horizontal</code>)으로 선다. 위 테스트는 배율 2에서 물리 150 픽셀 드래그가 논리 150, PageUp 쪽 걸음이 창 폭 하나(−100)인 것을 잠근다. 세로·가로 메서드 이름(<code>thumb_top()</code>·<code>thumb_height()</code>)은 그대로 남아 있고, 축과 무관한 <code>thumb_start()</code>·<code>thumb_length()</code>가 같은 값을 돌려준다.</p>
+        </div>
+
+        <h3>스크롤바를 안에 담는 컨테이너</h3>
+        <div class="code" data-lang="cpp" data-src="src/ui/table_element.cpp:820-836,1082-1092" data-path="src/ui/table_element.cpp" data-start="820"><script type="text/plain">
+        // 가로 막대다. 보임과 자리는 창 폭을 아는 `arrange`가 정한다.
+        //  - 자리표는 본문의 세로 막대(`scroll_area_bar`, 표 owner)와 겹치지 않게 부품 자리표로 둔다.
+        //  - Tab의 자리가 아니다. 본문이 이미 ←·→를 가진 자리라, 막대까지 자리가 되면 같은 표에 자리가 둘 선다.
+        //  - 눌러도 초점은 본문에 선다 (머리글·체크 칸과 같은 이유). 막대를 끈 뒤에도 ↓·←·→가 표의 것이다.
+        if (config_.scroll_horizontal != nullptr && config_.horizontal_bar != scrollbar_visibility::never)
+        {
+            scrollbar_config bar {};
+            bar.axis = scrollbar_axis::horizontal;
+            bar.scroll = config_.scroll_horizontal;
+            bar.scroll_to = config_.scroll_horizontal_to;
+            auto element { std::make_unique<scrollbar_element>(ui_element_id { ui_element_kind::scroll_area_bar, part_owner(config_.owner, u8"scroll-x") }, std::move(bar)) };
+            element->set_tab_stop(false);
+            element->set_pointer_focus_target(body_id(config_.owner));
+            element->set_visible(false);
+            horizontal_bar_ = element.get();
+            add_child(std::move(element));
+        }
+⋯@1082
+        if (horizontal_bar_ == nullptr)
+            return;
+        // 넘치지 않는 배치에서는 숨긴다. 숨긴 막대는 그려지지도 눌리지도 않는다 (`scroll_area_element`의 세로 막대와 같다).
+        horizontal_bar_->set_visible(horizontal);
+        horizontal_bar_->set_enabled(horizontal);
+        if (horizontal == false)
+            return;
+        horizontal_bar_->set_access_name(access_name());
+        horizontal_bar_->set_metrics(content_width_, viewport_width_, scroll_x_);
+        // 세로 막대의 폭만큼 짧게 세워 구석을 비운다. 두 막대의 끝이 겹치면 구석의 누름이 어느 막대의 것인지 모른다.
+        horizontal_bar_->arrange(context.for_child({ context.slot.x, context.slot.y + header_height + body_height, view_width, horizontal_height }));
+</script></div>
+        <div class="prose">
+          <p>테이블이 가로 스크롤바를 품는 방식이다. 컨테이너를 직접 짓는다면 같은 걸음을 따른다.</p>
+          <ul>
+            <li>생성자에서 factory만 넣어 스크롤바를 짓는다. 창 길이는 아직 모른다.</li>
+            <li>자기 <code>arrange</code>에서 창 길이를 잰 뒤, 스크롤바를 arrange하기 <strong>전에</strong> <code>set_metrics(내용, 창, 위치)</code>를 부른다. 게시된 tree에서는 부르지 않는다.</li>
+            <li>흘릴 것이 없는 frame에서는 <code>set_visible(false)</code>·<code>set_enabled(false)</code>로 숨긴다. 숨긴 것은 그려지지도 눌리지도 않는다.</li>
+            <li>담는 쪽이 이미 같은 축의 키를 가지면 <code>set_tab_stop(false)</code>로 자리를 거절한다. 같은 컨테이너에 Tab 자리가 둘 서지 않는다. 테이블은 스크롤바를 눌러도 포커스가 본문에 서도록 <code>set_pointer_focus_target</code>도 준다.</li>
+            <li>이름은 컨테이너의 이름을 물려준다 (<code>set_access_name(access_name())</code>).</li>
+          </ul>
+        </div>
+
+        <h3>표시 전용 스크롤바</h3>
+        <div class="code" data-lang="cpp" data-src="tests/scrollbar_element_tests.cpp:108-119" data-path="tests/scrollbar_element_tests.cpp" data-start="108"><script type="text/plain">
+TEST_CASE("A scrollbar without a factory builds no drag handling at all", "[ui][scrollbar]")
+{
+    luil::scrollbar_config config {};
+    config.content_height = 400.0f;
+    config.viewport_height = 100.0f;
+    const luil::scrollbar_element bar { { kind_bar }, std::move(config) };
+    // "없는 것은 두지 않는다" — 잡히는데 아무 일도 없는 조합이 생기지 않는다.
+    REQUIRE(bar.pointer_drag() == nullptr);
+    REQUIRE(bar.interactive() == false);
+    REQUIRE(bar.key_step() == nullptr);
+    REQUIRE(bar.tab_stop() == false);
+}
+</script></div>
+        <div class="prose">
+          <p><code>scroll</code>이 없으면 드래그·키·Tab 자리를 아예 만들지 않는다. 잡히는데 아무 일도 없는 조합을 두지 않으려는 규칙이다. 위치만 보이는 지표가 필요할 때 쓴다. 보조 기술에는 여전히 범위와 값이 있는 스크롤바로 읽히지만, <code>scroll_to</code>를 줘도 드래그할 수 없으므로 값 정하기는 거절된다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="config" data-tab="설정">
+        <header class="sec-head">
+          <h2>설정과 멤버</h2>
+          <p class="lede">선언 원문이다. 길이는 모두 논리 픽셀이고 배율은 <code>arrange</code>가 곱한다.</p>
+        </header>
+        <div class="code tall" data-lang="cpp" data-src="include/luil/ui/scrollbar_element.h:10-90" data-path="include/luil/ui/scrollbar_element.h" data-start="10"><script type="text/plain">
+    // 보이는 막대의 폭과 thumb의 최소 높이다 (논리 픽셀).
+    // hit 영역 폭·배치 여백은 tree를 조립하는 쪽의 몫이다.
+    inline constexpr float scrollbar_visual_width { 8.0f };
+    inline constexpr float scrollbar_minimum_thumb { 24.0f };
+
+    // 화살표 한 번이 흘리는 양이다 (논리 픽셀).
+    // 휠 한 눈금(`input_wheel_scroll_step`)과 같은 값이라 두 입력이 같은 걸음으로
+    // 걷는다. Page는 창 높이 하나라 상수가 없다.
+    inline constexpr float scrollbar_key_line_step { 48.0f };
+
+    // 스크롤 막대의 설정이다.
+    // 길이는 전부 논리 픽셀이고 배율은 arrange가 곱한다 (다른 element와 같은 규약).
+    enum class scrollbar_axis { vertical, horizontal };
+
+    struct scrollbar_config
+    {
+        // 스크롤 위치를 바꾸자는 메시지를 만든다 (delta는 논리 픽셀).
+        // 통상 앱 스크롤 intent를 app_message에 담아 돌려준다.
+        std::function<input_action(float delta)> scroll {};
+        // 스크롤 위치를 **이 자리로** 하라는 절대 메시지다 (offset은 논리 픽셀).
+        // 없으면 보조 기술이 자리를 정할 수 없다 (UIA `SetValue`가 읽기 전용으로
+        // 선다). 델타로 환산해 보내면 오래된 발행본 기준의 변화량이 겹쳐 쌓인다 —
+        // 막대의 `change_to`와 같은 이유·같은 갈래다 (끌기와 키는 여전히 델타다).
+        std::function<input_action(float offset)> scroll_to {};
+        // 내용 전체 높이·보이는 창 높이·현재 스크롤 위치다.
+        float content_height { 0.0f };
+        float viewport_height { 0.0f };
+        float scroll_offset { 0.0f };
+        // 가로 축에서는 content_height와 viewport_height를 폭으로 읽는다.
+        scrollbar_axis axis { scrollbar_axis::vertical };
+    };
+
+    // 세로 스크롤 막대다.
+    // 표시뿐 아니라 클릭·끌기로 스크롤 위치를 바꾼다.
+    // 좌표 변화량만 메시지로 바꾸므로(상대 이동) tree가 다시 빌드되어도 끌기가 이어진다.
+    // 어느 대상을 스크롤할지는 id와 config.scroll이 정한다.
+    class scrollbar_element final : public ui_element
+    {
+    public:
+        using scroll_message_factory = std::function<input_action(float delta)>;
+
+        scrollbar_element(ui_element_id id, scrollbar_config config);
+
+        // 내용·창 높이와 스크롤 값을 배치 시점에 다시 알려 준다 (전부 논리 픽셀).
+        // 창 높이는 slot이 정해져야 알 수 있어, 막대를 **안에 담는** 컨테이너가
+        // 자기 `arrange`에서 채운다 — 밖에 두는 조립은 지금처럼 설정으로 준다.
+        //  - `arrange` 전에 부르는 것이 계약이다. tree가 게시된 뒤에는 부르지 않는다
+        //    (`tab_bar_element`가 넘침 버튼의 보임을 자기 arrange에서 정하는 것과
+        //    같은 걸음이다).
+        void set_metrics(float content_height, float viewport_height, float scroll_offset) noexcept;
+
+        void arrange(const arrange_context& context) override;
+        void draw(draw_context& context, const interaction_snapshot& interaction) const override;
+        [[nodiscard]] access_info accessibility() const override;
+        // 막대와 같은 자리다 — 목표 자리를 절대 메시지(`scroll_to`)로 내보낸다.
+        [[nodiscard]] std::optional<std::vector<input_action>> access_actions(const access_request& request) const override;
+
+        // arrange 뒤에 유효한 thumb의 세로 범위다 (물리 픽셀).
+        // 배치 계산을 test가 고정하고, 겹쳐 그리는 앱이 읽는다.
+        [[nodiscard]] float thumb_top() const noexcept;
+        [[nodiscard]] float thumb_height() const noexcept;
+        // 축과 무관한 시작점과 길이다. 옛 세로 접근자도 같은 값을 돌려준다.
+        [[nodiscard]] float thumb_start() const noexcept;
+        [[nodiscard]] float thumb_length() const noexcept;
+
+        // 끌 수 있는 여유가 없으면(내용이 화면보다 짧거나 thumb가
+        // track을 다 채우면) 클릭과 끌기가 아무 일도 하지 않는다.
+        [[nodiscard]] bool draggable() const noexcept;
+
+    private:
+        // thumb를 pixels(물리)만큼 움직이는 스크롤 변화량이다 (논리 픽셀).
+        [[nodiscard]] float scroll_delta_for(float pixels) const noexcept;
+
+        scrollbar_config config_ {};
+        float scale_ { 1.0f };
+        // arrange가 정하는 track과 thumb의 세로 범위다 (물리 픽셀).
+        float track_top_ { 0.0f };
+        float track_height_ { 0.0f };
+        float thumb_top_ { 0.0f };
+        float thumb_height_ { 0.0f };
+    };
+</script></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>필드</th><th>기본값</th><th>뜻</th><th>없거나 비면 · 주의</th></tr></thead>
+            <tbody>
+              <tr><td><code>scroll</code></td><td>없음</td><td>변화량 메시지 (논리 픽셀). 드래그·트랙 누름·키가 쓴다</td><td>표시 전용이다. 드래그·키·Tab 자리가 없다</td></tr>
+              <tr><td><code>scroll_to</code></td><td>없음</td><td>보조 기술의 값 정하기가 쓰는 절대 자리</td><td>값이 보조 기술에 읽기 전용이다 (UIA <code>SetValue</code>가 거절된다)</td></tr>
+              <tr><td><code>content_height</code></td><td>0</td><td>내용 전체 길이 (가로면 폭)</td><td>창보다 짧으면 thumb가 track을 다 채운다</td></tr>
+              <tr><td><code>viewport_height</code></td><td>0</td><td>보이는 창 길이 (가로면 폭)</td><td>앱이 추측하면 틀리기 쉽다. 담는 컨테이너는 <code>set_metrics</code>로 준다</td></tr>
+              <tr><td><code>scroll_offset</code></td><td>0</td><td>흘러간 양</td><td>범위 밖이면 thumb 자리는 끝에 붙고, 보조 기술 값은 범위로 다듬어 알린다</td></tr>
+              <tr><td><code>axis</code></td><td><code>scrollbar_axis::vertical</code></td><td>축</td><td><code>horizontal</code>이면 세 값을 폭으로 읽고, x로 재고, 아래쪽에 그린다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>멤버 · 상수</th><th>뜻 · 주의</th></tr></thead>
+            <tbody>
+              <tr><td><code>set_metrics</code></td><td>세 값을 다시 정한다. 스크롤바를 담는 컨테이너가 자기 <code>arrange</code>에서, 스크롤바를 arrange하기 전에 부른다. 게시 뒤에는 부르지 않는다</td></tr>
+              <tr><td><code>thumb_start()</code> · <code>thumb_length()</code></td><td>thumb의 시작과 길이 (물리 픽셀, <code>arrange</code> 뒤). <code>thumb_top()</code>·<code>thumb_height()</code>는 같은 값의 옛 이름이다</td></tr>
+              <tr><td><code>draggable()</code></td><td>내용이 창보다 길고 thumb가 track을 다 채우지 않을 때만 참. 거짓이면 누름·드래그·키·값 정하기가 아무 일도 하지 않는다</td></tr>
+              <tr><td><code>scrollbar_visual_width</code></td><td>8. 보이는 폭. hit 영역 폭과 여백은 조립하는 쪽이 정한다</td></tr>
+              <tr><td><code>scrollbar_minimum_thumb</code></td><td>24. thumb 최소 길이</td></tr>
+              <tr><td><code>scrollbar_key_line_step</code></td><td>48. 화살표 키 한 번 (휠 한 눈금 <code>input_wheel_scroll_step</code>과 같다). Page는 창 길이 하나라 상수가 없다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose small"><p>스크롤바 자체에는 보이기 설정이 없다. 흘릴 것이 있을 때만 보이게 하려면 담는 쪽이 <code>set_visible</code>·<code>set_enabled</code>를 정한다. <code>scroll_area_element</code>의 <code>bar</code>(<code>scrollbar_visibility</code>)가 그 판정을 대신한다.</p></div>
+      </section>
+
+      <section class="sec" id="events" data-tab="이벤트">
+        <header class="sec-head">
+          <h2>스크롤바가 내는 메시지</h2>
+          <p class="lede">스크롤바는 콜백을 부르지 않는다. 앱이 준 factory가 메시지를 만들고, 앱의 <code>handle</code>이 logic thread에서 받는다.</p>
+        </header>
+        <div class="prose small"><p><span class="thread-chip in">input</span>은 controller가 포인터·키를 처리하며 factory를 부르는 자리, <span class="thread-chip ui">UI</span>는 보조 기술의 명령을 계획하는 자리다. factory는 어느 쪽에서 불려도 메시지만 짓는다.</p></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>사용자가 한 것</th><th>메시지</th><th>조건 · 비고</th></tr></thead>
+            <tbody>
+              <tr><td>thumb 밖(트랙 자리) 누름<br><span class="thread-chip in">input</span></td><td><code>scroll(Δ)</code> 한 번 — thumb 가운데가 누른 자리로 오는 만큼</td><td><code>draggable()</code>일 때. 이어서 드래그된다</td></tr>
+              <tr><td>thumb 안 누름<br><span class="thread-chip in">input</span></td><td>없음 (잡기만 한다)</td><td>—</td></tr>
+              <tr><td>드래그<br><span class="thread-chip in">input</span></td><td>움직일 때마다 <code>scroll(Δ)</code></td><td>Δ = 움직인 물리 픽셀 × (흘릴 양 ÷ thumb가 움직일 거리) ÷ 배율. 0이면 내지 않는다. <strong>범위를 보지 않는다</strong></td></tr>
+              <tr><td>↑↓ 또는 ←→<br><span class="thread-chip in">input</span></td><td><code>scroll(∓48)</code> · <code>scroll(±48)</code></td><td>포커스가 있고 흘릴 것이 있을 때. 축에 맞는 화살표만</td></tr>
+              <tr><td>PageUp · PageDown<br><span class="thread-chip in">input</span></td><td><code>scroll(∓창 길이)</code></td><td>같다</td></tr>
+              <tr><td>Home · End<br><span class="thread-chip in">input</span></td><td><code>scroll(−offset)</code> · <code>scroll(최대 − offset)</code></td><td>처음과 끝도 변화량이다</td></tr>
+              <tr><td>보조 기술: 값 정하기 (UIA <code>SetValue</code>, macOS·iOS의 올리기·내리기)<br><span class="thread-chip ui">UI</span></td><td><code>scroll_to(범위로 다듬은 값)</code></td><td><code>scroll_to</code>가 있고 <code>draggable()</code>일 때. 지금 값과 같으면 빈 목록(받기만 한다)</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/scrollbar_element_tests.cpp:80-106" data-path="tests/scrollbar_element_tests.cpp" data-start="80"><script type="text/plain">
+TEST_CASE("Dragging the thumb converts physical pixels back to logical scroll deltas", "[ui][scrollbar]")
+{
+    // 배율 2: track 400px(물리), thumb 100px, 이동 가능 300px(물리),
+    // 스크롤 가능 (400-100)*2 = 600px(물리) → 물리 150px 끌기 = 논리 150px.
+    luil::scrollbar_element bar { { kind_bar }, scrolling_config(400.0f, 100.0f, 0.0f) };
+    bar.arrange({ { 0.0f, 0.0f, 16.0f, 400.0f }, 2.0f });
+
+    const auto delta { delta_of(bar.pointer_drag()->on_move({ bar.id(), 0.0f, 0.0f, false }, { bar.id(), 0.0f, 150.0f, false })) };
+    REQUIRE(delta.has_value());
+    REQUIRE(*delta == 150.0f);
+}
+
+TEST_CASE("Pressing outside the thumb jumps toward that spot, inside only grabs", "[ui][scrollbar]")
+{
+    // 스크롤 0이라 thumb(높이 100)는 track 맨 위에 있다.
+    luil::scrollbar_element bar { { kind_bar }, scrolling_config(400.0f, 100.0f, 0.0f) };
+    bar.arrange({ { 0.0f, 0.0f, 16.0f, 400.0f }, 1.0f });
+
+    // thumb 안(중앙 50)을 누르면 잡기만 한다.
+    REQUIRE(bar.pointer_drag()->on_press({ bar.id(), 8.0f, 50.0f, false }).empty());
+
+    // thumb 밖(350)을 누르면 그 자리로 이동한다: thumb 중앙 50 → 350,
+    // 물리 300px = 논리 300px (스크롤 가능 300 / 이동 가능 300).
+    const auto delta { delta_of(bar.pointer_drag()->on_press({ bar.id(), 8.0f, 350.0f, false })) };
+    REQUIRE(delta.has_value());
+    REQUIRE(*delta == 300.0f);
+}
+</script></div>
+        <div class="prose small"><p>배율 2에서 물리 150 픽셀 드래그가 논리 150이 되는 것과, thumb 밖을 누르면 그 자리로 한 번 뛰고 thumb 안은 잡기만 하는 것을 잠근 테스트다.</p></div>
+
+        <h3>앱이 할 일</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>받은 메시지</th><th>앱이 할 일</th></tr></thead>
+            <tbody>
+              <tr><td><code>scroll(delta)</code></td><td>지금 offset에 더한다. 드래그는 끝을 넘는 Δ도 내므로, 다음 짓기 전에 <code>clamp_scroll</code>로 다듬는다</td></tr>
+              <tr><td><code>scroll_to(offset)</code></td><td>offset을 그 값으로 둔다. 스크롤바가 이미 범위로 다듬어 보낸다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">절대 자리를 변화량으로 바꾸지 않는다</span>보조 기술의 값 정하기가 <code>scroll_to</code>로 따로 오는 까닭이다. 앱이 "목표 − 지금"을 변화량으로 보내게 하면, 메시지가 닿기 전에 다른 변화량이 먼저 반영된 경우 오래된 발행본 기준의 차이가 겹쳐 쌓인다. 반대로 드래그와 키는 변화량이라 tree가 다시 서도 이어진다.</div></div>
+      </section>
+
+      <section class="sec" id="keyboard" data-tab="키보드·접근성">
+        <header class="sec-head">
+          <h2>키보드와 보조 기술</h2>
+          <p class="lede">스크롤바의 키는 값 걸음(<code>key_step_target</code>)이다. 포커스가 스크롤바에 있을 때만 오고, 축에 맞는 화살표와 Page·Home·End를 받는다.</p>
+        </header>
+
+        <h3>키</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>키 (스크롤바에 포커스)</th><th>세로 스크롤바</th><th>가로 스크롤바</th></tr></thead>
+            <tbody>
+              <tr><td>↑ · ↓</td><td><code>scroll(−48)</code> · <code>scroll(+48)</code></td><td>받지 않는다 (위로 흐른다)</td></tr>
+              <tr><td>← · →</td><td>받지 않는다 (위로 흐른다)</td><td><code>scroll(−48)</code> · <code>scroll(+48)</code></td></tr>
+              <tr><td>PageUp · PageDown</td><td><code>scroll(∓창 높이)</code></td><td><code>scroll(∓창 폭)</code></td></tr>
+              <tr><td>Home · End</td><td colspan="2"><code>scroll(−offset)</code> · <code>scroll(최대 − offset)</code></td></tr>
+              <tr><td>Ctrl · Alt · Meta와 함께</td><td colspan="2">받지 않는다 (앱 단축키로 흐른다)</td></tr>
+              <tr><td>흘릴 것이 없을 때</td><td colspan="2">키를 삼키고 메시지를 내지 않는다</td></tr>
+              <tr><td>스크롤바가 꺼져 있을 때 (<code>set_enabled(false)</code>)</td><td colspan="2">받지 않는다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose small"><p>걸음의 크기는 <code>src/ui/scrollbar_element.cpp:50-82</code>, 키에서 걸음으로 바꾸는 규칙(축, 수식 키, 꺼진 요소)은 <code>src/ui/ui_interaction.cpp:4500-4567</code>에 있다. <code>tests/scrollbar_element_tests.cpp:121-157</code>이 걸음과 "흘릴 것이 없으면 삼킨다"를 잠근다.</p></div>
+
+        <h3>포커스</h3>
+        <div class="prose">
+          <ul>
+            <li><strong><code>scroll</code>이 있으면 스스로 Tab 자리다.</strong> 흘릴 것이 없어도 자리다. 그 frame에 포커스가 서면 누른 키가 조용히 삼켜지므로, 손으로 놓은 스크롤바는 앱이 <code>set_tab_stop(content &gt; viewport)</code>처럼 거둔다.</li>
+            <li><strong>영역·리스트·테이블 안의 스크롤바</strong>는 담는 쪽이 자리를 정한다. <code>scroll_area_element</code>는 <code>bar_tab_stop</code>이 참이고 흘릴 것이 있을 때만 자리로 둔다. 리스트·가상 리스트의 스크롤바와 테이블의 가로 스크롤바는 자리를 거절한다. 그 컨테이너 자신이 같은 축의 키를 가져서다.</li>
+          </ul>
+        </div>
+
+        <h3>보조 기술이 읽는 것</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>항목</th><th>값</th></tr></thead>
+            <tbody>
+              <tr><td>역할</td><td><code>access_role::scroll_bar</code></td></tr>
+              <tr><td>방향</td><td><code>access_orientation::vertical</code> 또는 <code>horizontal</code> (축에서)</td></tr>
+              <tr><td>이름</td><td><code>access_name()</code> — <code>set_access_name</code> → <code>search_label</code> → 툴팁 순서. 스크롤바는 텍스트를 세우지 않으므로 앱이나 담는 쪽이 준다</td></tr>
+              <tr><td>범위와 값</td><td><code>{ 0, max(0, 내용 − 창), 범위로 다듬은 offset }</code> (논리 픽셀)</td></tr>
+              <tr><td>값 정하기</td><td><code>set_value</code> → <code>scroll_to(다듬은 값)</code>. <code>scroll_to</code>가 없거나 <code>draggable()</code>이 거짓이면 거절. 같은 값이면 받기만 한다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose small"><p>값 정하기를 <code>draggable()</code>로 묻는 것은 "보조 기술로 할 수 있는 일은 사람이 할 수 있는 일의 부분집합"을 지키려는 것이다 (<code>scrollbar_element.cpp:188-206</code>의 주석). 키 걸음도 같은 술어로 삼킨다.</p></div>
+      </section>
+
+      <section class="sec" id="platforms" data-tab="플랫폼">
+        <header class="sec-head">
+          <h2>플랫폼마다 다른 것</h2>
+          <p class="lede">스크롤바 코드에는 플랫폼 분기가 없다. 그리기·thumb 계산·키·메시지는 모두 같고, 차이는 입력 장치와 보조 기술 다리에서 난다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>항목</th><th>Windows</th><th>macOS</th><th>iOS</th><th>Android</th></tr></thead>
+            <tbody>
+              <tr><td>역할</td><td>ScrollBar + RangeValue 패턴</td><td>AXScrollBar</td><td>잎 요소. 값을 정할 수 있을 때(<code>scroll_to</code>가 있고 <code>draggable()</code>)만 Adjustable 특성</td><td rowspan="2">접근성 다리가 없다</td></tr>
+              <tr><td>값 바꾸기</td><td><code>SetValue</code> → <code>scroll_to</code></td><td>올리기·내리기가 범위의 1/20 걸음을 값 정하기로 보낸다</td><td>VoiceOver 조절(위·아래 쓸기)이 1/20 걸음</td></tr>
+              <tr><td>폭</td><td colspan="4">보이는 8, 칸 16 논리 픽셀로 같다. 오버레이 스크롤바나 플랫폼 기본 모양을 따르지 않는다</td></tr>
+              <tr><td>터치</td><td colspan="4">터치로 thumb를 드래그하면 같은 메시지다. 터치로 창을 쓸 때는 스크롤바가 아니라 창의 <code>scroll_source</code>가 받는다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <p>위 표는 코드와 <a class="xref" href="scrolling.html#keyboard">스크롤과 확대: 키보드와 접근성</a>에서 읽은 것이다. iOS의 Adjustable 판정은 <code>src/ios/accessibility_ios.mm</code>의 <code class="free">adjustable</code>에서 읽었다. 각 플랫폼의 화면 읽기 프로그램으로 직접 돌려 확인하지는 않았다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="troubleshooting" data-tab="문제 해결">
+        <header class="sec-head">
+          <h2>스크롤바가 조용히 틀릴 때</h2>
+          <p class="lede">오류 없이 스크롤바가 안 보이거나, 드래그가 먹지 않거나, thumb와 내용이 어긋나는 자리다. 문제 상황마다 원인, 해결, 확인 방법을 적었다.</p>
+        </header>
+
+        <h3>스크롤바가 보이지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>스크롤바는 트랙 없이 thumb만 그린다. slot의 길이가 0이거나 <code>set_visible(false)</code>로 숨겼거나, 바탕과 대비가 낮은 자리에 섰다. slot이 넓으면 thumb는 오른쪽(가로면 아래쪽) 8 논리 픽셀에만 그려진다.</dd>
+          <dt>해결</dt><dd>창과 맞닿는 고정 칸(<code>scroll_area_bar_width</code>)을 준다. 숨김을 담는 쪽이 정하는지 본다.</dd>
+          <dt>확인</dt><dd><code>arrange</code> 뒤 <code>thumb_length()</code>가 0보다 크고 <code>bounds()</code>가 창 옆에 있다.</dd>
+        </dl>
+
+        <h3>thumb를 드래그해도 움직이지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd><code>scroll</code>이 없는 표시 전용 스크롤바다. 또는 <code>draggable()</code>이 거짓이다(내용이 창보다 짧거나 thumb가 track을 다 채움). 또는 앱이 메시지를 받고도 offset을 바꿔 다시 짓지 않았다.</dd>
+          <dt>해결</dt><dd><code>scroll</code>을 달고, <code>handle</code>에서 offset에 Δ를 더하고, 다음 frame에 그 값을 <code>scroll_offset</code>으로 넘긴다.</dd>
+          <dt>확인</dt><dd>드래그 중 <code>handle</code>에 스크롤 메시지가 오고, 다음 frame에서 <code>thumb_start()</code>가 바뀐다.</dd>
+        </dl>
+
+        <h3>thumb 길이와 흘릴 수 있는 양이 어긋난다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>앱이 준 <code>viewport_height</code>가 창이 실제로 받은 높이와 다르다. 창 높이는 레이아웃이 정해져야 알 수 있어 앱이 추측하면 틀리기 쉽다. 또는 컨테이너가 스크롤바를 arrange한 <strong>뒤에</strong> <code>set_metrics</code>를 불렀다.</dd>
+          <dt>해결</dt><dd>스크롤바가 오른쪽에 서도 되면 <code>scroll_area_element</code>를 쓴다. 직접 담는다면 창 높이를 잰 뒤, 스크롤바를 arrange하기 전에 <code>set_metrics</code>를 부른다.</dd>
+          <dt>확인</dt><dd>끝까지 드래그했을 때 내용의 마지막 줄 아래가 창 아래와 맞는다.</dd>
+        </dl>
+
+        <h3>끝까지 드래그한 뒤 반대로 끌면 한동안 안 움직인다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>드래그 메시지는 범위를 보지 않는다. 앱이 끝을 넘는 몫까지 더해 두었다.</dd>
+          <dt>해결</dt><dd>짓기 전에 <code>clamp_scroll(content, viewport, offset)</code>으로 상태를 다듬는다.</dd>
+          <dt>확인</dt><dd>끝에서 더 끌다가 되돌리면 포인터가 thumb 위에 있는 동안 thumb가 바로 따라온다.</dd>
+        </dl>
+
+        <h3>Tab이 스크롤바에 서는데 키가 아무 일도 하지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>factory가 있는 스크롤바는 흘릴 것이 없어도 Tab 자리다. 그 상태의 키는 삼켜지고 메시지가 없다. 또는 세로 스크롤바에서 ←→를 눌렀다.</dd>
+          <dt>해결</dt><dd>흘릴 것이 없는 frame에서 <code>set_tab_stop(false)</code>로 거둔다. 축에 맞는 화살표를 쓴다.</dd>
+          <dt>확인</dt><dd>내용이 창보다 짧을 때 Tab 순서(<code>ui_tree::focus_order()</code>)에 스크롤바 id가 없다.</dd>
+        </dl>
+
+        <h3>스크린 리더가 값을 바꾸지 못한다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd><code>scroll_to</code>가 없으면 값이 읽기 전용이다. 있어도 <code>draggable()</code>이 거짓이면 거절된다.</dd>
+          <dt>해결</dt><dd><code>scroll_to</code>를 달고 앱이 offset을 그 값으로 둔다.</dd>
+          <dt>확인</dt><dd><code>access_actions</code>에 <code>set_value</code> 요청을 보내면 <code>scroll_to</code> 메시지가 하나 나온다. Windows에서는 Inspect 같은 UIA 도구로 RangeValue의 IsReadOnly가 거짓이다.</dd>
+        </dl>
+
+        <h3>스크롤바가 이름 없이 읽힌다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>스크롤바는 텍스트를 세우지 않는다. <code>set_access_name</code>도 툴팁도 없다.</dd>
+          <dt>해결</dt><dd><code>set_access_name</code>으로 흘리는 대상의 이름을 준다. 영역·리스트·테이블 안의 스크롤바는 담는 쪽에 이름을 주면 물려받는다.</dd>
+          <dt>확인</dt><dd><code>accessibility().name</code>이 비어 있지 않다.</dd>
+        </dl>
+
+        <h3 id="faq">자주 묻는 질문</h3>
+        <div class="faq-list">
+          <details class="faq"><summary>스크롤바를 따로 만들어야 하나?</summary><div class="faq-a"><p class="faq-short">대부분은 아니다. <code>scroll_area_element</code>·리스트·테이블이 안에 세운다.</p><p>스크롤바를 왼쪽에 두거나 창 여럿이 하나를 나눠 쓰는 등 조립이 다를 때만 원시 창 옆에 직접 둔다 (<a class="xref" href="#usage">사용 예</a>).</p></div></details>
+          <details class="faq"><summary>트랙(홈)을 그리려면?</summary><div class="faq-a"><p class="faq-short">스크롤바 설정에는 없다. 담는 쪽이 칸 바탕을 칠한다.</p><p>스크롤바는 thumb만 그린다. 칸 뒤에 <code>panel_element</code> 같은 바탕을 두면 트랙처럼 보인다.</p></div></details>
+          <details class="faq"><summary>thumb 색이나 두께를 바꿀 수 있나?</summary><div class="faq-a"><p class="faq-short">설정으로는 안 된다.</p><p>두께는 <code>scrollbar_visual_width</code>(8) 상수이고, 색은 팔레트의 <code>primary_foreground</code>에 불투명도를 곱한 값이다. 테마를 바꾸면 따라간다.</p></div></details>
+          <details class="faq"><summary>흘릴 것이 없을 때 스크롤바를 숨기려면?</summary><div class="faq-a"><p class="faq-short">담는 쪽이 <code>set_visible(false)</code>·<code>set_enabled(false)</code>를 준다.</p><p>스크롤바 자체에는 보이기 설정이 없다. <code>scroll_area_element</code>의 <code>bar = scrollbar_visibility::automatic</code>이 그 판정을 대신한다.</p></div></details>
+          <details class="faq"><summary>thumb 위치는 어떻게 계산되나?</summary><div class="faq-a"><p class="faq-short">길이 = track × 창 ÷ 내용(최소 24), 자리 = track 시작 + (track − thumb) × offset ÷ 흘릴 양이다.</p><p>모두 <code>arrange</code>가 배율을 곱한 물리 픽셀로 계산한다. 결과는 <code>thumb_start()</code>·<code>thumb_length()</code>로 읽는다.</p></div></details>
+          <details class="faq"><summary>트랙을 누르면 한 쪽씩 넘어가나?</summary><div class="faq-a"><p class="faq-short">아니다. thumb 가운데가 누른 자리로 한 번에 옮겨 가고, 이어서 드래그된다.</p><p>한 창씩 넘기는 것은 PageUp·PageDown이다.</p></div></details>
+          <details class="faq"><summary>휠은 스크롤바가 받나?</summary><div class="faq-a"><p class="faq-short">아니다. 휠은 좌표를 덮는 흘리는 창(<code>scroll_source</code>)이 받는다.</p><p>원시 창 옆에 스크롤바를 두었다면 창에 원천을 달아야 휠이 먹는다. 스크롤바 위에서 굴린 휠은 그 스크롤바를 감싼 흘리는 컨테이너가 있을 때만 그쪽으로 간다. 영역 안 스크롤바는 영역이 감싸므로 영역이 받고, 창 옆에 나란히 둔 스크롤바 위의 휠은 그 창이 받지 않는다.</p></div></details>
+          <details class="faq"><summary>스크롤바 하나로 창 둘을 함께 흘릴 수 있나?</summary><div class="faq-a"><p class="faq-short">된다. 스크롤바의 메시지는 앱이 정하므로, 한 offset을 두 창에 같이 넘기면 된다.</p><p>두 창의 내용 길이가 다르면 스크롤바에 줄 길이와 각 창의 다듬기를 앱이 정한다. 휠은 창마다 원천을 달아 같은 메시지를 내게 한다.</p></div></details>
+        </div>
+      </section>
+
+      <section class="sec" id="related" data-tab="관련">
+        <header class="sec-head">
+          <h2>함께 보는 문서</h2>
+          <p class="lede">스크롤바를 품는 컴포넌트, 긴 조리법, 바탕이 되는 개념이다.</p>
+        </header>
+        <h3>관련 컴포넌트</h3>
+        <ul class="hub-list">
+          <li><a href="c-scroll-view.html"><span class="hub-t">스크롤 뷰</span><span class="hub-d">창·스크롤바·치수·휠을 한 번에 세우는 <code>scroll_area_element</code>와 원시 창이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-horizontal-scroll.html"><span class="hub-t">가로 스크롤 뷰</span><span class="hub-d">한 줄 항목을 가로로 흘리는 <code>strip_element</code>다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-table.html"><span class="hub-t">테이블</span><span class="hub-d">세로 스크롤바와 가로 스크롤바를 안에 품는다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-list.html"><span class="hub-t">리스트</span><span class="hub-d">자기 스크롤바를 세우고 Tab 자리를 거절한다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+        <h3>조리법</h3>
+        <ul class="hub-list">
+          <li><a href="scrolling.html#build-pair"><span class="hub-t">창과 스크롤바를 손으로 나란히</span><span class="hub-d">이 문서의 완성 예가 나온 조각이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="scrolling.html#build-view"><span class="hub-t">원시 창과 휠 표</span><span class="hub-d">창을 휠 표와 되살리기 표에 이름 대는 법이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="table.html#build-hscroll"><span class="hub-t">테이블의 가로 스크롤</span><span class="hub-d">가로 스크롤바와 가로 휠의 원천이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+        <h3>개념</h3>
+        <ul class="hub-list">
+          <li><a href="scrolling.html#concepts"><span class="hub-t">위치는 앱이, 다듬기는 레이아웃이</span><span class="hub-d">한 식(<code>clamp_scroll</code>)과 부호, 걸음이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="input.html#s7"><span class="hub-t">포커스의 규칙</span><span class="hub-d">Tab 자리, 값 걸음 키, 키가 소비되는 순서다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="accessibility.html#build-actions"><span class="hub-t">보조 기술의 명령 받기</span><span class="hub-d">값 정하기가 메시지가 되는 길이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="messaging.html"><span class="hub-t">스레드 경계 메시징</span><span class="hub-d">factory가 만든 메시지가 logic thread로 가는 길이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+      </section>
+
+      <!-- auto:headers — tools/gen_pages.py가 manifest.json에서 채운다. 손으로 고치지 않는다. -->
+      <section class="sec" id="headers" data-toc="관련 헤더">
+        <header class="sec-head">
+          <h2>이 문서가 다루는 헤더</h2>
+          <p class="lede">이 문서의 내용이 기대는 공개 헤더다. 기호를 누르면 API 찾아보기에서 주석과 선언 원문을 본다.</p>
+        </header>
+        <div class="hdr-list">
+          <div class="hdr">
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/scrollbar_element.h" target="_blank" rel="noopener">include/luil/ui/scrollbar_element.h</a><span class="n">최상위 기호 6</span></div>
+            <div class="hdr-syms"><a href="api.html#scrollbar-visual-width" title="상수"><span class="kb ">k</span>scrollbar_visual_width</a><a href="api.html#scrollbar-minimum-thumb" title="상수"><span class="kb ">k</span>scrollbar_minimum_thumb</a><a href="api.html#scrollbar-key-line-step" title="상수"><span class="kb ">k</span>scrollbar_key_line_step</a><a href="api.html#scrollbar-axis" title="열거형"><span class="kb e">E</span>scrollbar_axis</a><a href="api.html#scrollbar-config" title="구조체"><span class="kb t">S</span>scrollbar_config</a><a href="api.html#scrollbar-element" title="클래스"><span class="kb t">C</span>scrollbar_element</a></div>
+          </div>
+        </div>
+      </section>
+      <!-- /auto:headers -->
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

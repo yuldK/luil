@@ -1,0 +1,544 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>팔레트 범위 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — palette_scope_element로 가지 하나만 바뀐 팔레트로 그리는 법: 옅은 미리 보기, 위험 구역, 역할 맞바꾸기, 고대비에서의 동작과 문제 해결을 찾아보는 참조.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+<style>
+  /* 문제 해결의 원인·해결·확인 */
+  .fix { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; margin: 0 0 6px; font-size: var(--fs-sm); }
+  .fix dt { color: var(--fg-3); font-weight: 600; }
+  .fix dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+  @media (max-width: 480px) { .fix { grid-template-columns: minmax(0, 1fr); gap: 2px; } .fix dd { margin-bottom: 6px; } }
+</style>
+</head>
+<body data-page="c-palette-scope">
+<header class="topbar"></header>
+
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head c-head">
+      <div class="crumbs" data-auto></div>
+      <figure class="c-preview"><img data-preview="palette-scope" alt="luil이 그린 팔레트 범위의 비교. 위쪽 줄은 바깥 팔레트로 그린 진한 민트 채움의 기본 버튼과 검은 텍스트이고, 아래쪽 줄은 palette_scope 안에서 같은 버튼과 텍스트가 옅은 민트 채움과 흐린 글자로 바뀐 모습이다. 줄마다 위에 설명 한 줄이 있다." width="320" height="180"></figure>
+      <div class="c-title">
+        <h1>팔레트 범위</h1>
+        <p class="summary">감싼 가지 하나만 바뀐 팔레트로 그리는 컨테이너다. 안의 컨트롤마다 색 선택자를 달지 않고 팔레트의 역할을 한 번 고쳐 쓰면, 옅은 미리 보기나 위험 구역 같은 모양이 hover·눌림·비활성 그림까지 따라온다.</p>
+        <p class="c-types"><code>palette_scope_element</code> <code>palette_scope_config</code></p>
+      </div>
+    </header>
+
+    <div class="doc-body" data-tabs>
+
+      <section class="sec" id="overview" data-tab="개요">
+        <header class="sec-head">
+          <h2>가지 하나의 팔레트를 함수로 고쳐 쓴다</h2>
+          <p class="lede"><code>palette_scope_element</code>는 자기는 아무것도 그리지 않고 감싼 내용을 바뀐 팔레트로 그린다. 바뀐 팔레트는 앱이 준 함수가 그리기마다 짓는다.</p>
+        </header>
+        <div class="prose">
+          <p>기본 컨트롤을 옅게 그릴 때(잠긴 판, 미리 보기), 안의 기본 버튼과 강조를 오류색 역할로 그릴 때(위험 구역), 표면 바탕을 창 바탕으로 맞바꿀 때(영상의 레터박스) 쓴다. 이런 모양을 컨트롤마다 색 선택자로 달면 컨트롤 수만큼 같은 코드가 늘고, 선택자를 준 텍스트 버튼은 hover와 눌림에도 그 색 그대로라 상태 그림이 사라진다. 가지의 팔레트를 고치면 그 안의 컨트롤이 읽는 역할이 한 번에 바뀌고, 상태 그림은 바뀐 역할에서 선다.</p>
+          <p>내용은 하나이고 slot 전체를 받는다. 이 요소는 레이아웃에 더하는 것이 없다. 팔레트의 역할 전체와 팔레트가 정해지는 길은 <a class="xref" href="c-theme.html#overview">테마</a>에 있다.</p>
+        </div>
+
+        <h3>이 컴포넌트가 맞나</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>하고 싶은 것</th><th>쓰는 것</th><th>고르는 기준</th></tr></thead>
+            <tbody>
+              <tr><td>가지 안의 컨트롤 전부를 옅게, 또는 다른 역할로 그린다</td><td><code>palette_scope_element</code></td><td>팔레트의 역할을 고쳐 쓴다. hover·눌림·비활성 그림이 그 역할의 바뀐 색으로 선다. 포커스 테는 tree가 바깥 팔레트로 그리므로 예외다</td></tr>
+              <tr><td>텍스트 버튼 하나의 바탕·글자 색</td><td><code>text_button_config::fill</code> · <code>label_color</code></td><td>팔레트 선택자다. 선택자를 준 버튼은 hover와 눌림에도 그 색 그대로다(<code>dialog_elements.h:142</code>). 아이콘 버튼은 다섯 자리다(<a class="xref" href="c-button.html#config">버튼의 설정</a>)</td></tr>
+              <tr><td>판 하나의 바탕·테두리 색</td><td><code>panel_config::background</code> · <code>border</code></td><td>선택자다. 그 판 하나만 바뀐다</td></tr>
+              <tr><td>앱 전체의 중립 색·모서리·글자 크기</td><td><code>ui_style</code></td><td>앱 스타일이다(<a class="xref" href="c-theme.html#usage">테마의 앱 스타일 바꾸기</a>). 가지의 범위 안에서만 바꾸는 것이 아니다</td></tr>
+              <tr><td>앱 전체의 키 컬러와 테마</td><td><code>appearance_settings</code></td><td>사용자 설정이다(<a class="xref" href="c-theme.html#usage">테마</a>). 이 요소는 선호를 바꾸지 않고 고른 팔레트의 칸만 고친다</td></tr>
+              <tr><td>보조 창 하나만 다른 테마로</td><td>—</td><td>창마다 외양 칸이 없다. 그 창의 tree를 감싸 역할을 바꿀 수는 있으나 창 바탕을 칠하는 일은 tree 밖이라 그대로다</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>상태는 누가 드나</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>값</th><th>드는 쪽</th><th>자리</th></tr></thead>
+            <tbody>
+              <tr><td>팔레트를 바꾸는 규칙</td><td>앱이 정하고 element가 함수로 든다</td><td><code>palette_scope_config::palette</code></td></tr>
+              <tr><td>고대비에서도 바꿀지</td><td>앱이 정하고 element가 든다</td><td><code>palette_scope_config::in_high_contrast</code></td></tr>
+              <tr><td>바뀐 팔레트</td><td>아무도 들지 않는다. 그리기마다 짓고 그 그리기가 끝나면 버린다</td><td><code>draw_context::palette</code>(가지 안의 문맥)</td></tr>
+              <tr><td>가지를 옅게 할지 같은 켜짐 상태</td><td>앱</td><td>함수가 값으로 캡처한 값, 또는 frame마다 다른 config로 다시 짓는다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout key"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">고른 테마가 바뀌면 함수가 다시 불린다</span>함수는 그리기마다 불리고 현재의 바깥 팔레트와 테마를 받는다. 그래서 라이트와 다크, 키 컬러 바꿈이 가지 안에 그대로 따라온다. 함수 안에서 구체 색을 박으면 그 따라옴이 끊긴다.</div></div>
+
+        <h3>한 번의 그리기에서 일어나는 일</h3>
+        <div class="walk side">
+          <div class="code" data-lang="cpp" data-src="src/ui/palette_scope_element.cpp:18-42" data-path="src/ui/palette_scope_element.cpp" data-start="18"><script type="text/plain">
+    void palette_scope_element::arrange(const arrange_context& context)
+    {
+        set_bounds(context.slot);
+        if (content_ != nullptr)
+            content_->arrange(context);
+    }
+
+    void palette_scope_element::draw(draw_context& context, const interaction_snapshot& interaction) const
+    {
+        const bool applies { config_.palette != nullptr && (context.theme != color_theme::high_contrast || config_.in_high_contrast) };
+        if (applies == false)
+        {
+            draw_children(context, interaction);
+            return;
+        }
+        // 바뀐 팔레트는 이 그리기 동안만 산다 — 문맥이 참조로 든다.
+        const ui_color_palette palette { config_.palette(context.palette, context.theme) };
+        draw_context scoped { derive_draw_context(context, palette, context.scale) };
+        draw_children(scoped, interaction);
+    }
+
+    std::optional<size_f> palette_scope_element::preferred_size(const measure_context& context, const float available_width) const
+    {
+        return content_ != nullptr ? content_->preferred_size(context, available_width) : std::nullopt;
+    }
+</script></div>
+          <ol class="walk-steps-src">
+            <li data-lines="18-23" data-title="배치는 내용에 맡긴다">자기 bounds를 slot으로 두고 내용에 같은 문맥을 그대로 넘긴다. 내용은 slot 전체를 받는다.</li>
+            <li data-lines="27-32" data-title="고대비면 그대로">함수가 없거나, 고대비인데 <code>in_high_contrast</code>가 거짓이면 바깥 팔레트로 그린다. 사용자가 OS에서 고른 시스템 색을 앱이 옅게 하지 않는다.</li>
+            <li data-lines="33-34" data-title="그리기마다 부른다">UI thread가 그리기마다 함수를 부른다. 결과 팔레트는 이 그리기 동안만 산다. 문맥이 참조로 들기 때문이다.</li>
+            <li data-lines="35-36" data-title="하위 문맥">팔레트와 배율만 바꾼 문맥을 <code>derive_draw_context</code>가 짓고, 나머지 필드는 그대로 옮긴다. 내용이 그 문맥으로 그려진다.</li>
+            <li data-lines="39-42" data-title="크기는 내용의 것">원하는 크기를 내용이 답하는 그대로 돌려준다. 내용이 없으면 답하지 않는다.</li>
+          </ol>
+        </div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>가지 안에서</th><th>어떻게 되나</th></tr></thead>
+            <tbody>
+              <tr><td>팔레트의 역할 전부</td><td>함수가 돌려준 값이다</td></tr>
+              <tr><td>배율·폰트·치수·<code>theme</code>·움직임 줄이기·배경 효과</td><td>바깥 문맥 그대로다. 이 요소는 팔레트만 바꾸고 배율도 <code>context.scale</code> 그대로 넘긴다(<code>src/ui/ui_element.cpp:805-825</code>)</td></tr>
+              <tr><td>키보드 포커스 테</td><td>tree가 마지막에 바깥 팔레트로 긋는다. 가지 안에서도 같은 색이다(<code>src/ui/ui_tree.cpp:525</code>)</td></tr>
+              <tr><td>툴팁</td><td>tree가 바깥 팔레트로 그린다(<code>src/ui/ui_tree.cpp:768</code>)</td></tr>
+              <tr><td>중첩한 가지</td><td>안쪽 함수가 바깥 함수가 바꾼 팔레트를 받는다</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="sec" id="usage" data-tab="사용 예">
+        <header class="sec-head">
+          <h2>가지를 감싸고 함수 하나를 준다</h2>
+          <p class="lede"><code>palette_scope_config::palette</code>에 바깥 팔레트와 테마를 받아 가지의 팔레트를 돌려주는 함수를 주고, <code>set_content</code>로 내용을 하나 건다. 데스크톱 데모의 갤러리가 그 꼴이다.</p>
+        </header>
+        <div class="code" data-lang="cpp" data-src="examples/demo/gallery_page.cpp:589-603" data-path="examples/demo/gallery_page.cpp" data-start="589"><script type="text/plain">
+        // 가지 단위 팔레트: 안의 기본 컨트롤을 옅게 그린다 (잠긴 판·미리 보기). 고대비에서는 바꾸지 않는다.
+        luil::palette_scope_config faded {};
+        faded.palette = [](luil::ui_color_palette colors, luil::color_theme) {
+            colors.primary_foreground = luil::with_alpha(colors.primary_foreground, 0.55f);
+            colors.secondary_foreground = luil::with_alpha(colors.secondary_foreground, 0.55f);
+            colors.accent = luil::with_alpha(colors.accent, 0.45f);
+            colors.accent_hover = luil::with_alpha(colors.accent_hover, 0.45f);
+            return colors;
+        };
+        auto faded_scope { std::make_unique<luil::palette_scope_element>(luil::ui_element_id { kind_layout, u8"gallery/faded" }, std::move(faded)) };
+        auto faded_row { row(u8"gallery/faded-row") };
+        faded_row->add_fit(button(u8"gallery/faded-primary", u8"옅게 그린 기본 단추", luil::text_button_visual::accent, luil::make_message_action(toast_request_intent { u8"옅은 판 안의 단추" })));
+        faded_row->add_fit(make_label({ kind_text, u8"gallery/faded-text" }, u8"판 안의 글과 강조색이 함께 옅어집니다.", 12.0f, luil::label_color_role::primary));
+        faded_scope->set_content(std::move(faded_row));
+        page.add(std::move(faded_scope), luil::text_button_height);
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>함수는 바깥 팔레트를 값으로 받아 고친 사본을 돌려준다. 바깥 팔레트는 바뀌지 않는다.</li>
+            <li>글자 역할 둘과 강조 역할 둘에 <code>with_alpha</code>로 알파를 얹었다. 이 가지의 컨트롤이 그 역할을 읽는 만큼 옅어진다.</li>
+            <li><code>set_content</code>는 내용 하나를 받는다. 여러 element를 넣으려면 컨테이너(여기서는 줄)에 담아 건다.</li>
+            <li>크기는 내용이 정한다. 위 예는 담는 쪽(<code>page.add</code>)이 높이를 고정 길이로 줬다.</li>
+            <li>고대비에서는 바꾸지 않는다. <code>in_high_contrast</code>의 기본값이 거짓이기 때문이다.</li>
+          </ul>
+        </div>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">무엇이 옅어지는지는 컨트롤이 읽는 역할이 정한다</span>위 예의 버튼은 옅은 강조(<code>text_button_visual::accent</code>)라 바탕을 <code>soft_button_background</code>로, 글자를 <code>accent_emphasis_foreground</code>로 칠한다. 이 함수가 고치는 <code>accent</code>·<code>accent_hover</code>는 읽지 않으므로, 코드를 읽으면 옅어지는 것은 <code>primary_foreground</code>로 칠하는 옆의 텍스트뿐이다. 채운 기본 버튼(<code>default_button</code>)은 <code>accent</code>·<code>accent_hover</code>로 칠하므로 이 함수가 그대로 옅게 한다. 이 문서 위의 그림이 그 경우다. 화면으로 확인하지는 않았다. 아래 표에서 컨트롤이 읽는 역할을 고른다.</div></div>
+
+        <h3 id="usage-roles">고칠 역할은 컨트롤이 읽는 역할이다</h3>
+        <div class="prose">
+          <p>텍스트 버튼이 읽는 역할이다(<code>src/ui/dialog_elements.cpp:210</code>, <code>:238</code>). 가지의 함수는 이 역할을 고쳐야 그 컨트롤이 바뀐다.</p>
+        </div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>버튼</th><th>바탕 (쉼 → hover → 눌림)</th><th>글자</th></tr></thead>
+            <tbody>
+              <tr><td>기본 버튼 (<code>default_button</code>)</td><td><code>accent</code> → <code>accent_hover</code> → <code>accent_pressed</code></td><td><code>accent_foreground</code></td></tr>
+              <tr><td>옅은 강조 (<code>visual = accent</code>)</td><td><code>soft_button_background</code> → <code>soft_button_hover_background</code> → <code>button_pressed_background</code></td><td><code>accent_emphasis_foreground</code></td></tr>
+              <tr><td>위험 (<code>visual = danger</code>)</td><td><code>danger_button_background</code> → <code>danger_button_hover_background</code> → <code>danger_button_pressed_background</code></td><td><code>error_accent</code></td></tr>
+              <tr><td>링크 (<code>visual = link</code>)</td><td>바탕이 없다</td><td><code>accent</code>, hover면 <code>accent_hover</code></td></tr>
+              <tr><td>보통</td><td><code>input_background</code> → <code>button_hover_background</code> → <code>button_pressed_background</code></td><td><code>primary_foreground</code></td></tr>
+              <tr><td>꺼진 버튼</td><td>모양에 따른 쉬는 바탕만이다. hover·눌림이 없고 기본 버튼도 채우지 않는다</td><td><code>disabled_foreground</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <p>다른 컨트롤이 읽는 역할은 그 컨트롤의 문서에 있다. 앱 element가 읽는 역할은 앱이 <code>draw</code>에서 고른다(<a class="xref" href="theming.html#build-custom">커스텀 그리기에서 역할 쓰기</a>).</p>
+        </div>
+
+        <h3 id="usage-swap">역할 맞바꾸기</h3>
+        <div class="prose">
+          <p>동영상 예제는 표면 바탕을 창 바탕으로 바꿔 레터박스가 창과 이어지게 한다. 색을 새로 짓지 않고 팔레트의 다른 역할을 가져다 쓰는 꼴이다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-src="examples/video/scene.cpp:192-204" data-path="examples/video/scene.cpp" data-start="192"><script type="text/plain">
+        // 레터박스를 창 바탕에 맞춰 화면 비율이 바뀌어도 영상 둘레의 여백이 이어진다.
+        luil::palette_scope_config stage_colors {};
+        stage_colors.palette = [](luil::ui_color_palette palette, luil::color_theme)
+        {
+            palette.surface_background = palette.window_background;
+            return palette;
+        };
+        auto stage { std::make_unique<luil::palette_scope_element>(luil::ui_element_id {}, std::move(stage_colors)) };
+        stage->set_content(std::make_unique<luil::video_element>(luil::ui_element_id { kind, u8"video" }
+            , luil::video_config { .name = view.text(key::video), .frame = view.image }, overlay(view, film.width < 300.0f)
+        ));
+
+        body->add_flexible(std::move(stage));
+</script></div>
+
+        <h3 id="usage-state">잠긴 상태에 따라 옅게 하기</h3>
+        <div class="prose">
+          <p>켜짐 상태는 앱이 든다. 함수는 UI thread에서 그리기마다 불리므로 앱 상태를 참조로 잡지 않고 값으로 잡는다. 아래는 <code class="free">locked</code>일 때만 옅게 그리는 가지다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-label="잠긴 판 (직접 작성)" data-compile="tu"><script type="text/plain">
+#include "luil/ui/palette_scope_element.h"
+
+#include <memory>
+#include <utility>
+
+namespace sample {
+    // locked를 값으로 잡는다. 함수는 UI thread에서 그리기마다 불리고 앱 상태는 logic thread의 것이다.
+    // 잠기지 않았을 때도 같은 가지를 두어 tree의 모양이 상태에 따라 바뀌지 않게 한다.
+    [[nodiscard]] std::unique_ptr<luil::ui_element> lockable(const bool locked, std::unique_ptr<luil::ui_element> content)
+    {
+        luil::palette_scope_config config {};
+        config.palette = [locked](luil::ui_color_palette colors, luil::color_theme) {
+            if (locked)
+            {
+                colors.primary_foreground = luil::with_alpha(colors.primary_foreground, 0.55f);
+                colors.secondary_foreground = luil::with_alpha(colors.secondary_foreground, 0.55f);
+                colors.accent = luil::with_alpha(colors.accent, 0.45f);
+                colors.accent_hover = luil::with_alpha(colors.accent_hover, 0.45f);
+            }
+            return colors;
+        };
+        auto scope { std::make_unique<luil::palette_scope_element>(luil::ui_element_id { luil::application_element_kind(0), u8"lockable" }, std::move(config)) };
+        scope->set_content(std::move(content));
+        return scope;
+    }
+}
+</script></div>
+        <div class="prose">
+          <p>이 예는 안의 컨트롤을 눌리지 않게 하지 않는다. 가지는 그림만 바꾼다. 누를 수 없게 하려면 컨트롤마다 비활성으로 두거나 액션을 비운다.</p>
+        </div>
+
+        <h3 id="usage-danger">위험 구역: 고대비에서도 바꾸기</h3>
+        <div class="prose">
+          <p>뜻이 있는 바꿈만 <code>in_high_contrast</code>를 켠다. 아래 가지는 안의 기본 버튼과 강조를 오류색 역할로 그린다. 고대비에서 <code>error_accent</code>는 창 글자색이고 <code>error_foreground</code>는 창 바탕색이라, 쉬는 버튼은 사용자가 고른 창 글자·바탕 짝 그대로다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-label="위험 구역 (직접 작성)" data-compile="tu"><script type="text/plain">
+#include "luil/ui/palette_scope_element.h"
+
+#include <memory>
+#include <utility>
+
+namespace sample {
+    // 위험 구역: 안의 기본 버튼과 강조를 오류색 역할로 바꿔 그린다. 뜻이 있는 바꿈이라 고대비에서도 켠다.
+    [[nodiscard]] std::unique_ptr<luil::ui_element> danger_zone(std::unique_ptr<luil::ui_element> content)
+    {
+        luil::palette_scope_config danger {};
+        danger.palette = [](luil::ui_color_palette colors, luil::color_theme) {
+            colors.accent = colors.error_accent;
+            colors.accent_hover = colors.error_accent;
+            colors.accent_pressed = colors.danger_button_pressed_background;
+            colors.accent_foreground = colors.error_foreground;
+            return colors;
+        };
+        danger.in_high_contrast = true;
+        auto scope { std::make_unique<luil::palette_scope_element>(luil::ui_element_id { luil::application_element_kind(0), u8"danger-zone" }, std::move(danger)) };
+        scope->set_content(std::move(content));
+        return scope;
+    }
+}
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>이 가지가 바꾸는 것은 <code>accent</code>를 읽는 컨트롤이다. 채운 기본 버튼과 링크가 그렇고, 옅은 강조·위험·보통 버튼은 다른 역할을 읽어 그대로다(<a class="xref" href="#usage-roles">고칠 역할</a>).</li>
+            <li>고대비 팔레트에서 <code>error_accent</code>는 창 글자색, <code>error_foreground</code>는 창 바탕색, <code>danger_button_pressed_background</code>는 highlight 바탕이다(<code>src/theme/ui_theme.cpp:231</code>). 쉬는 버튼은 그래서 사용자가 고른 창 글자·바탕 짝이다.</li>
+            <li>위험은 색만으로 말하지 않는다. 구역의 제목이나 버튼 라벨이 뜻을 함께 싣게 한다. 고대비에서는 색이 접혀 구분이 줄기 때문이다.</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-nest">가지를 겹쳐 쓰기</h3>
+        <div class="prose">
+          <p>안쪽 함수는 바깥 함수가 바꾼 팔레트를 받는다. 테스트는 바깥이 <code>accent</code>를 빨강으로, 안쪽이 빨강을 받았을 때만 파랑으로 바꿔 안쪽 버튼이 파랑이 되는 것을 본다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/raster_draw_tests.cpp:1252-1260,1292-1304" data-path="tests/raster_draw_tests.cpp" data-start="1252"><script type="text/plain">
+TEST_CASE("A palette scope redraws its branch with the adjusted palette", "[ui][raster][palette]")
+{
+    // 기본 버튼은 `accent` 채움이다. 가지가 accent를 바꾸면 그 안의 버튼만 바뀐 색으로 칠해진다.
+    const luil::ui_color_palette palette { luil::color_palette_for(luil::color_theme::dark) };
+    // 상수는 static이라 람다가 잡지 않고 읽는다 (MSVC와 clang이 함께 받는 꼴).
+    static constexpr luil::ui_color red { luil::make_ui_color(255, 0, 0) };
+    static constexpr luil::ui_color blue { luil::make_ui_color(0, 0, 255) };
+    const auto to_red = [](luil::ui_color_palette colors, luil::color_theme) {
+        colors.accent = red;
+⋯@1292
+    SECTION("nested scopes see the outer change")
+    {
+        // 안쪽 함수는 바깥이 바꾼 팔레트를 받는다 — 빨강을 받았으면 파랑으로 바꾼다.
+        const auto red_to_blue = [](luil::ui_color_palette colors, luil::color_theme) {
+            if (colors.accent == red)
+                colors.accent = blue;
+            return colors;
+        };
+        const luil::ui_tree tree { build({ .palette = to_red }, luil::palette_scope_config { .palette = red_to_blue }) };
+        luil::testing::raster_frame frame { 400, 120, palette, raster_scale };
+        frame.draw(tree, {});
+        REQUIRE(frame.pixel_at(100, 48) == blue);
+    }
+</script></div>
+      </section>
+
+      <section class="sec" id="config" data-tab="설정">
+        <header class="sec-head">
+          <h2>설정 구조체와 고쳐 쓸 역할</h2>
+          <p class="lede">설정은 칸 둘이다. 어떤 역할을 고칠지는 팔레트(<code>ui_color_palette</code>)의 몫이고, 칸 전체의 표는 <a class="xref" href="c-theme.html#config">테마의 설정</a>에 있다.</p>
+        </header>
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/palette_scope_element.h:9-40" data-path="include/luil/ui/palette_scope_element.h" data-start="9"><script type="text/plain">
+    // 감싼 가지가 그릴 팔레트다 (palette-scope-design.md).
+    struct palette_scope_config
+    {
+        // 바깥 팔레트와 그 테마를 받아 가지의 팔레트를 돌려준다. 비어 있으면 바깥 팔레트 그대로다.
+        //  - 역할을 고쳐 쓰는 것이라 hover·눌림·초점·비활성 그림은 그대로 그 역할의 바뀐 색으로 선다.
+        std::function<ui_color_palette(const ui_color_palette& palette, color_theme theme)> palette {};
+        // 고대비에서도 바꾼다. 기본(거짓)은 고대비면 바꾸지 않는다 — 사용자가 OS에서 고른 시스템 색을 앱이 옅게
+        // 하거나 바꿔 대비를 무너뜨리지 않는다.
+        bool in_high_contrast { false };
+    };
+
+    // 감싼 가지(내용 하나)를 바뀐 팔레트로 그리는 컨테이너다.
+    // 기본 컨트롤을 옅게(미리 보기·잠긴 판) 또는 다른 역할로(위험 구역) 그릴 때 컨트롤마다 색 선택자를 달지 않는다.
+    //  - 내용은 slot 전체를 받는다. 자기는 아무것도 그리지 않는다.
+    //  - 중첩하면 안쪽 함수가 바깥 함수가 바꾼 팔레트를 받는다.
+    //  - 키보드 초점 테는 tree가 바깥 팔레트로 마지막에 긋는다. 가지 안에서도 초점이 늘 같은 색으로 보인다.
+    //  - 고른 테마가 바뀌면 다음 frame에 바뀐 테마의 팔레트로 함수가 다시 불린다 (그리기마다 부른다).
+    class palette_scope_element final : public ui_element
+    {
+    public:
+        palette_scope_element(ui_element_id id, palette_scope_config config);
+
+        void set_content(std::unique_ptr<ui_element> content);
+
+        void arrange(const arrange_context& context) override;
+        void draw(draw_context& context, const interaction_snapshot& interaction) const override;
+        [[nodiscard]] std::optional<size_f> preferred_size(const measure_context& context, float available_width) const override;
+
+    private:
+        palette_scope_config config_ {};
+        ui_element* content_ { nullptr };
+    };
+</script></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>칸</th><th>기본값</th><th>뜻</th></tr></thead>
+            <tbody>
+              <tr><td><code>palette_scope_config::palette</code></td><td>빈 함수 (바깥 팔레트 그대로)</td><td>바깥 팔레트와 그 테마를 받아 가지의 팔레트를 돌려준다. 그리기마다 UI thread에서 불린다. 값으로 받은 사본을 고쳐 돌려준다</td></tr>
+              <tr><td><code>palette_scope_config::in_high_contrast</code></td><td><code>false</code></td><td>고대비에서도 바꾸는가. 거짓이면 고대비에서 함수를 부르지 않고 바깥 팔레트로 그린다</td></tr>
+              <tr><td><code>palette_scope_element(id, config)</code></td><td>—</td><td>요소의 id와 설정. 내용은 <code>set_content</code>로 따로 건다</td></tr>
+              <tr><td><code>set_content(content)</code></td><td>—</td><td>가지의 내용 하나. 한 번만 부른다(<a class="xref" href="#troubleshooting">문제 해결</a>)</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>고쳐 쓰기 좋은 역할</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>역할</th><th>뜻 (헤더의 주석)</th><th>이 문서의 예</th></tr></thead>
+            <tbody>
+              <tr><td><code>primary_foreground</code> · <code>secondary_foreground</code></td><td>본문 글자와 흐린 보조 글자(아이콘·설명·머리행 제목)</td><td>옅게 그리기</td></tr>
+              <tr><td><code>accent</code> · <code>accent_hover</code></td><td>키 컬러의 기본 색과 hover. 기본 버튼의 바탕이다</td><td>옅게 그리기, 위험 구역</td></tr>
+              <tr><td><code>accent_pressed</code></td><td>채운 강조 버튼을 누르는 동안의 바탕</td><td>위험 구역</td></tr>
+              <tr><td><code>accent_foreground</code></td><td>채운 강조 바탕 위의 글자와 기호(기본 버튼, 체크 표시, 켜진 스위치 핸들, 강조 배지)</td><td>위험 구역</td></tr>
+              <tr><td><code>error_accent</code> · <code>error_foreground</code></td><td>오류 색과, 채운 오류색 위의 글자</td><td>위험 구역</td></tr>
+              <tr><td><code>danger_button_pressed_background</code></td><td>옅은 위험 버튼의 눌림 바탕</td><td>위험 구역</td></tr>
+              <tr><td><code>window_background</code> · <code>surface_background</code></td><td>창 바탕과, 표면 위의 바탕</td><td>역할 맞바꾸기</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <ul>
+            <li>역할을 하나 고치면 그 역할을 읽는 곳이 모두 바뀐다. 기본 버튼의 <code>accent</code>를 고치면 체크 표시나 키보드 포커스 테처럼 <code>accent</code>를 읽는 다른 컨트롤도 같은 색이 된다. 포커스 테는 tree가 바깥 팔레트로 그리므로 예외다.</li>
+            <li>함수에 넘어오는 <code>color_theme</code>은 바깥 문맥의 테마다. 라이트와 다크에서 다르게 고치려면 이 값으로 가른다. 고대비는 <code>in_high_contrast</code>가 참일 때만 이 함수까지 온다.</li>
+            <li><code>with_alpha</code>는 알파를 곱하지 않고 바꿔 끼운다(<code>include/luil/theme/ui_theme.h:27</code>). 이미 알파가 있는 역할(<code>secondary_foreground</code>, <code>soft_button_background</code> 따위)에 쓰면 원래보다 더 진해질 수도 있다.</li>
+            <li>전체 역할 표와 칸마다의 합성 식은 <a class="xref" href="theming.html#concepts">테마와 스타일</a>과 그 실습에 있다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="keyboard" data-tab="키보드·접근성">
+        <header class="sec-head">
+          <h2>이 요소가 더하는 키와 접근 정보는 없다</h2>
+          <p class="lede">가지 안 컨트롤의 키와 접근 정보는 그 컨트롤의 것이다. 포커스 테와 툴팁은 tree가 바깥 팔레트로 그리므로 가지 안에서도 늘 같은 색이다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>항목</th><th>동작</th><th>근거</th></tr></thead>
+            <tbody>
+              <tr><td>키</td><td>이 요소는 키를 받지 않고 Tab 자리나 포커스 그룹도 세우지 않는다. 안의 컨트롤이 각자 자리를 갖는다</td><td><code>palette_scope_element.cpp</code> 전체에 키·포커스 코드가 없다</td></tr>
+              <tr><td>포커스 테</td><td>tree가 그리기의 마지막에 바깥 팔레트로 긋는다. 가지 안의 포커스도 같은 색이다</td><td><code>ui_tree.cpp:525</code></td></tr>
+              <tr><td>툴팁</td><td>tree가 바깥 팔레트로 그린다</td><td><code>ui_tree.cpp:768</code></td></tr>
+              <tr><td>보조 기술</td><td>접근 정보를 재정의하지 않는다. 기본 구현은 누를 수 있고 이름이 있을 때만 버튼으로 서는데, 이 요소는 액션이 없어 역할이 없다. 안의 컨트롤의 역할·이름·상태는 팔레트와 무관하다</td><td><code>ui_element.cpp:706</code></td></tr>
+              <tr><td>고대비</td><td>기본으로 가지 팔레트를 쓰지 않아 사용자의 시스템 색이 그대로 남는다. <code>in_high_contrast</code>를 켜면 함수가 고대비 팔레트와 <code>color_theme::high_contrast</code>를 받는다. 그때 대비를 지키는 것은 함수의 몫이다</td><td><code>palette_scope_element.cpp:27</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <ul>
+            <li>옅게 그린 가지의 글자는 대비가 줄어든다. 알파를 얼마나 얹을지는 앱이 정하고, 라이브러리는 대비를 검사하지 않는다. 읽어야 하는 텍스트를 너무 옅게 하지 않는다.</li>
+            <li>가지의 그림이 옅어도 안의 컨트롤은 그대로 눌리고 포커스를 받는다. "잠김"을 보조 기술에 알리려면 컨트롤을 비활성으로 두거나 접근 이름·상태로 앱이 말한다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="platforms" data-tab="플랫폼">
+        <header class="sec-head">
+          <h2>플랫폼마다 다른 코드는 없다</h2>
+          <p class="lede">이 요소의 소스에는 플랫폼 분기가 없다. 달라지는 것은 고대비에서 함수가 받는 시스템 색의 출처뿐이다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><strong>같다.</strong> 팔레트를 짓는 함수 호출과 하위 문맥 만들기는 어느 OS에서도 같은 코드다(<code>src/ui/palette_scope_element.cpp</code>).</li>
+            <li><strong>고대비.</strong> <code>in_high_contrast</code>를 켠 가지가 받는 고대비 팔레트의 색은 OS가 정한다. Windows는 사용자의 대비 테마, macOS는 라이브러리가 색을 채우지 않아 검정 바탕 기본값, Android와 iOS는 라이트·다크에 맞춘 고정 색이다. 이 표는 <a class="xref" href="c-theme.html#platforms">테마의 플랫폼</a>에 있다.</li>
+            <li>각 OS에서 직접 돌려 보지 않았다. 위 내용은 소스를 읽은 결론이다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="troubleshooting" data-tab="문제 해결">
+        <header class="sec-head">
+          <h2>가지가 조용히 틀릴 때</h2>
+          <p class="lede">오류 없이 색이 기대와 다르게 나오는 자리들이다. 문제 상황마다 원인, 해결, 확인 방법을 적었다.</p>
+        </header>
+
+        <h3>고대비에서 가지가 바뀌지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>기본이 "고대비면 바꾸지 않는다"이다. 사용자가 OS에서 고른 시스템 색을 앱이 바꿔 대비를 무너뜨리지 않으려는 뜻이다.</dd>
+          <dt>해결</dt><dd>그대로 둔다. 위험 구역처럼 뜻이 있는 바꿈만 <code>in_high_contrast = true</code>로 켜고, 함수가 고대비 팔레트에서도 읽히는 역할만 고르는지 본다.</dd>
+          <dt>확인</dt><dd><code>tests/raster_draw_tests.cpp:1306</code>처럼 고대비 문맥으로 그리면 기본 가지는 시스템 팔레트의 색이고, <code>in_high_contrast</code>를 켠 가지는 함수가 바꾼 색이다.</dd>
+        </dl>
+
+        <h3>옅게 했는데 버튼이 그대로다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>함수가 고친 역할을 그 버튼이 읽지 않는다. 갤러리 예제(<code>examples/demo/gallery_page.cpp:589</code>)의 버튼은 옅은 강조라 <code>soft_button_background</code>와 <code>accent_emphasis_foreground</code>를 읽는데, 함수는 <code>accent</code>·<code>accent_hover</code>를 고친다. 채운 기본 버튼이 <code>accent</code>를 읽는다. 코드를 읽은 결론이고 화면으로 확인하지 않았다.</dd>
+          <dt>해결</dt><dd>그 버튼이 읽는 역할을 고친다(<a class="xref" href="#usage-roles">고칠 역할</a>). <code>with_alpha</code>가 알파를 바꿔 끼우는 점도 본다. 이미 알파가 있는 <code>soft_button_background</code>에 쓰면 더 진해질 수 있다.</dd>
+          <dt>확인</dt><dd>가지 안의 버튼 종류(기본·옅은 강조·위험·보통)별로 쉬는 색, hover, 눌림이 바뀌는지 본다.</dd>
+        </dl>
+
+        <h3>가지 안의 어떤 자리만 바뀌지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>그 자리가 팔레트의 역할이 아닌 색으로 칠해진다. 앱이 <code>draw</code>에 색 값을 박은 element, 팔레트가 아니라 고른 값에서 색을 얻는 그림이 그렇다. 테마 피커의 카드 미리 보기는 <code>color_palette_for</code>로 따로 칠하고(<code>theme_picker_element.cpp:163</code>), 강조색 견본의 색 동그라미는 카탈로그의 대표색이다(<code>theme_picker_element.cpp:97</code>). 둘 다 가지 팔레트를 따르지 않는다. 견본의 고리와 카드의 테·글자는 <code>context.palette</code>의 역할이라 따른다.</dd>
+          <dt>해결</dt><dd>앱 element는 <code>draw_context::palette</code>의 역할로 칠한다(<a class="xref" href="theming.html#build-custom">커스텀 그리기에서 역할 쓰기</a>). 라이브러리 element의 내용 색은 그 element의 설정에서 바꾼다.</dd>
+          <dt>확인</dt><dd>그 element의 <code>draw</code>가 <code>context.palette</code>의 칸을 읽는지 본다.</dd>
+        </dl>
+
+        <h3>함수가 앱 상태를 잡았더니 값이 틀린다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>함수는 UI thread에서 그리기마다 불린다. 앱 상태는 logic thread의 것이라, 참조로 잡으면 다른 thread가 읽거나 이미 사라진 값을 읽는다.</dd>
+          <dt>해결</dt><dd>값으로 캡처한다. 상태가 바뀌면 새 값을 잡은 config로 가지를 다시 짓는다(frame마다 tree를 다시 짓는다).</dd>
+          <dt>확인</dt><dd>람다의 캡처 목록에 참조(<code>&amp;</code>)나 앱 객체의 포인터가 없다.</dd>
+        </dl>
+
+        <h3>고정한 색이 테마를 바꿔도 그대로다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>함수 안에서 구체 색을 박았다. 가지의 팔레트가 테마와 키 컬러를 따르는 것은 함수가 받은 <code>colors</code>에서 파생할 때뿐이다.</dd>
+          <dt>해결</dt><dd><code>colors</code>의 다른 역할을 가져다 쓰거나 <code>with_alpha</code>로 알파만 얹는다. 라이트와 다크에서 달라야 하면 두 번째 인자 <code>color_theme</code>로 가른다.</dd>
+          <dt>확인</dt><dd>라이트와 다크를 오가며 가지의 색이 바깥과 함께 바뀐다.</dd>
+        </dl>
+
+        <h3>가지 안 포커스 테와 툴팁 색이 바뀌지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>설계다. 포커스 테와 툴팁은 element가 아니라 tree가 바깥 팔레트로 그린다. 가지 안에서도 포커스가 늘 같은 색으로 보이게 하려는 것이다.</dd>
+          <dt>해결</dt><dd>그대로 둔다. 이 색은 가지로 바꾸지 않는다.</dd>
+          <dt>확인</dt><dd>가지 밖과 안에서 Tab으로 옮긴 포커스 테가 같은 색이다.</dd>
+        </dl>
+
+        <h3>내용을 두 번 걸었더니 앞의 내용이 이상하다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd><code>set_content</code>는 새 내용을 자식에 더하고 배치 대상만 바꾼다. 앞의 내용은 지워지지 않고 배치도 받지 않는다. 빈 포인터를 넘기면 <code>add_child</code>가 거르지 않아 자식 목록에 그대로 들어간다(<code>src/ui/palette_scope_element.cpp:12</code>, <code>src/ui/ui_element.cpp:800</code>). 코드를 읽은 결론이고 돌려 보지 않았다.</dd>
+          <dt>해결</dt><dd>내용을 컨테이너 하나에 모아 <code>set_content</code>를 한 번만 부른다. 빈 포인터를 넘기지 않는다.</dd>
+          <dt>확인</dt><dd>가지를 짓는 함수 한 곳에서 <code>set_content</code> 호출이 한 번이다.</dd>
+        </dl>
+
+        <h3>가지를 <code>add_fit</code>으로 담았더니 높이가 0이다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>가지는 원하는 크기를 내용이 답하는 대로 돌려준다. 내용이 <code>preferred_size</code>를 답하지 않으면 가지도 답하지 못해 담는 쪽이 0으로 센다.</dd>
+          <dt>해결</dt><dd>갤러리 예제처럼 담는 쪽이 높이를 고정 길이로 준다.</dd>
+          <dt>확인</dt><dd>내용의 <code>preferred_size</code>가 값을 가진다. 가지의 <code>preferred_size</code>는 그 값과 같다(<code>src/ui/palette_scope_element.cpp:39</code>).</dd>
+        </dl>
+
+        <h3 id="faq">자주 묻는 질문</h3>
+        <div class="faq-list">
+          <details class="faq"><summary>화면 일부만 옅게(잠긴 판) 그리려면?</summary><div class="faq-a"><p class="faq-short"><code>palette_scope_element</code>로 그 가지의 글자·강조 역할에 알파를 얹는다.</p><p>hover·눌림도 그 색에서 선다. 컨트롤마다 색 선택자를 달 필요가 없다(<a class="xref" href="#usage">사용 예</a>).</p></div></details>
+          <details class="faq"><summary>컨트롤마다 색 선택자를 달아야 하나?</summary><div class="faq-a"><p class="faq-short">아니다. 가지를 감싸 역할을 고치면 안의 컨트롤이 모두 따라온다.</p><p>선택자는 컨트롤 하나의 색을 정할 때 쓴다. 선택자를 준 텍스트 버튼은 hover와 눌림에도 그 색 그대로다.</p></div></details>
+          <details class="faq"><summary>팔레트 범위로 글자 크기나 모서리도 바꿀 수 있나?</summary><div class="faq-a"><p class="faq-short">없다. 색(역할)만 바꾼다.</p><p>하위 문맥은 팔레트와 배율만 바꾸고 나머지 필드는 바깥 그대로다. 치수와 굵기는 앱 스타일이다(<a class="xref" href="c-theme.html#usage">테마</a>).</p></div></details>
+          <details class="faq"><summary>가지를 겹쳐도 되나?</summary><div class="faq-a"><p class="faq-short">된다. 안쪽 함수가 바깥 함수가 바꾼 팔레트를 받는다.</p><p>바깥의 원래 팔레트가 필요한 함수는 둘을 한 함수로 합쳐야 한다.</p></div></details>
+          <details class="faq"><summary>위험 구역처럼 고대비에서도 바꾸려면?</summary><div class="faq-a"><p class="faq-short"><code>palette_scope_config::in_high_contrast</code>를 참으로 한다.</p><p>그 가지의 함수는 고대비 팔레트를 받는다. 뜻이 있는 바꿈에만 켠다(<a class="xref" href="#usage-danger">위험 구역</a>).</p></div></details>
+          <details class="faq"><summary>보조 창 하나만 라이트 테마로 할 수 있나?</summary><div class="faq-a"><p class="faq-short">창마다 외양 칸이 없다.</p><p>그 창의 tree를 팔레트 범위로 감싸 역할을 바꿀 수는 있지만, 창 바탕을 칠하는 일은 tree 밖이라 그대로다(<a class="xref" href="c-theme.html#troubleshooting">테마의 문제 해결</a>).</p></div></details>
+          <details class="faq"><summary>테마가 바뀔 때 가지에 전환 효과가 있나?</summary><div class="faq-a"><p class="faq-short">라이브러리에는 없다.</p><p>팔레트는 frame마다 새로 짓고 함수도 그리기마다 불러 그 frame에 바로 바뀐다(코드에서 읽은 결론이다).</p></div></details>
+        </div>
+      </section>
+
+      <section class="sec" id="related" data-tab="관련">
+        <header class="sec-head">
+          <h2>함께 보는 문서</h2>
+          <p class="lede">팔레트가 정해지는 길, 컨트롤 하나의 색을 정하는 길, 앱 element가 역할을 쓰는 법이다.</p>
+        </header>
+        <h3>관련 컴포넌트</h3>
+        <ul class="hub-list">
+          <li><a href="c-theme.html#overview"><span class="hub-t">테마</span><span class="hub-d">선호·키 컬러·스타일·OS 상태가 팔레트 하나가 되는 길이다. 가지 팔레트는 그 위에서 고쳐 쓴다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-button.html#config"><span class="hub-t">버튼</span><span class="hub-d">텍스트 버튼의 <code>fill</code>·<code>label_color</code>와 아이콘 버튼의 다섯 선택자다. 컨트롤 하나의 색을 정한다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-panel.html#config"><span class="hub-t">패널</span><span class="hub-d"><code>panel_config::background</code>·<code>border</code> 선택자로 판 하나의 색을 정한다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-theme-picker.html#overview"><span class="hub-t">테마 피커</span><span class="hub-d">라이트·시스템·다크를 카드 셋으로 고른다. 카드 미리 보기는 가지 팔레트를 따르지 않는다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+        <h3>조리법</h3>
+        <ul class="hub-list">
+          <li><a href="theming.html#build-scope"><span class="hub-t">가지 하나만 다른 팔레트</span><span class="hub-d">옅게 그리기, 역할 맞바꾸기, 고대비에서도 바꾸기의 전체 순서다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="theming.html#build-custom"><span class="hub-t">커스텀 그리기에서 역할 쓰기</span><span class="hub-d">앱 element가 <code>draw</code>에서 역할을 골라 가지의 팔레트를 따르게 하는 법이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+        <h3>개념</h3>
+        <ul class="hub-list">
+          <li><a href="rendering.html#s8"><span class="hub-t">색은 역할로만 말한다</span><span class="hub-d">element가 색 값을 받지 않고 팔레트의 역할만 고르는 원칙이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="theming.html#concepts"><span class="hub-t">역할이 그리는 순간 색이 된다</span><span class="hub-d">팔레트가 어디서 어떻게 지어지는지와 element의 값이 고르는 칸이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="threads.html"><span class="hub-t">스레드</span><span class="hub-d">logic thread와 UI thread가 나뉜 이유와 값으로 잡아야 하는 까닭이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+      </section>
+
+      <!-- auto:headers — tools/gen_pages.py가 manifest.json에서 채운다. 손으로 고치지 않는다. -->
+      <section class="sec" id="headers" data-toc="관련 헤더">
+        <header class="sec-head">
+          <h2>이 문서가 다루는 헤더</h2>
+          <p class="lede">이 문서의 내용이 기대는 공개 헤더다. 기호를 누르면 API 찾아보기에서 주석과 선언 원문을 본다.</p>
+        </header>
+        <div class="hdr-list">
+          <div class="hdr">
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/palette_scope_element.h" target="_blank" rel="noopener">include/luil/ui/palette_scope_element.h</a><span class="n">최상위 기호 2</span></div>
+            <div class="hdr-syms"><a href="api.html#palette-scope-config" title="구조체"><span class="kb t">S</span>palette_scope_config</a><a href="api.html#palette-scope-element" title="클래스"><span class="kb t">C</span>palette_scope_element</a></div>
+          </div>
+        </div>
+      </section>
+      <!-- /auto:headers -->
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

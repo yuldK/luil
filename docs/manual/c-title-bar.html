@@ -1,0 +1,801 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>타이틀 바 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — caption_element로 창 맨 위의 제목 줄을 직접 그리는 법: 앱 버튼과 검색 칸, 창 버튼 집합, 드래그 띠의 자리와 비클라이언트 판정, 키보드·접근성, Windows·macOS·모바일의 차이, 문제 해결.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+<style>
+  /* 판정 지도 재현 — window.html의 실습과 같은 스타일이다. 좌표는 창 왼쪽 위 기준 물리 픽셀이다 (caption_surface.cpp) */
+  .ch-grid { display: grid; gap: 14px; }
+  @media (min-width: 1180px) { .ch-grid { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); align-items: start; } }
+  .ch-side, .ch-main { display: grid; gap: 10px; min-width: 0; align-content: start; }
+  .ch-tools { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; font-size: var(--fs-xs); color: var(--fg-2); }
+  .ch-tools label { display: inline-flex; gap: 5px; align-items: center; white-space: nowrap; cursor: pointer; }
+  .ch-tools select { font-size: var(--fs-xs); min-height: 26px; max-width: 100%; }
+  .ch-tools input[type="range"] { width: 120px; }
+  .ch-tools fieldset { border: 0; margin: 0; padding: 0; display: inline-flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; }
+  .ch-tools legend { float: left; padding: 0 6px 0 0; color: var(--fg-3); }
+  .ch-map { position: relative; border: 1px solid var(--line-2); border-radius: var(--r-row); background: var(--panel); outline: none; user-select: none; -webkit-user-select: none; touch-action: none; }
+  .ch-map svg { display: block; width: 100%; height: auto; }
+  .ch-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 11.5px; color: var(--fg-2); }
+  .ch-legend span { display: inline-flex; gap: 5px; align-items: center; }
+  .ch-legend i { display: inline-block; width: 12px; height: 12px; border-radius: 2px; border: 1px solid var(--line-2); }
+  .ch-read { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 10px; margin: 0; font-size: 12px; border: 1px solid var(--line); border-radius: var(--r-row); padding: 10px 12px; background: var(--bg); }
+  .ch-read dt { color: var(--fg-3); font-family: var(--font-code); font-size: 11px; padding-top: 2px; }
+  .ch-read dd { margin: 0; overflow-wrap: anywhere; }
+  .ch-read code { font-size: 11.5px; background: none; padding: 0; }
+  .ch-acts { display: flex; flex-wrap: wrap; gap: 6px; }
+  .ch-log { border: 1px solid var(--line); border-radius: var(--r-row); background: var(--bg); height: 220px; overflow: auto; padding: 4px 0; font-size: 12px; }
+  .ch-entry { padding: 6px 12px; border-bottom: 1px solid var(--line); display: grid; gap: 2px; }
+  .ch-entry:first-child { background: var(--accent-wash); }
+  .ch-entry .in { font-weight: 600; color: var(--fg); }
+  .ch-entry .msg { font-family: var(--font-code); font-size: 11.5px; color: var(--accent-ink); overflow-wrap: anywhere; }
+  .ch-entry .msg::before { content: "→ "; color: var(--fg-3); }
+  .ch-entry .eff { color: var(--fg-2); overflow-wrap: anywhere; }
+  .ch-keys { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 11.5px; color: var(--fg-3); }
+  .ch-keys kbd { font-family: var(--font-code); font-size: 10.5px; border: 1px solid var(--line-2); border-radius: 3px; padding: 0 4px; color: var(--fg-2); background: var(--panel); }
+  .ch-map:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
+  .ch-win { fill: var(--bg); stroke: var(--line-3); stroke-width: 1px; vector-effect: non-scaling-stroke; }
+  .ch-cap { fill: var(--panel-2); }
+  .ch-title { fill: var(--fg-2); font-family: var(--font-body); }
+  .ch-glyph { fill: none; stroke: var(--fg-2); stroke-width: 1.2px; vector-effect: non-scaling-stroke; }
+  .ch-appglyph { fill: var(--fg-2); font-family: "codicon"; }
+  .ch-search { fill: var(--panel); stroke: var(--line-2); stroke-width: 1px; vector-effect: non-scaling-stroke; }
+  .ch-h { stroke-width: 1px; vector-effect: non-scaling-stroke; }
+  .ch-h-drag { fill: var(--accent); fill-opacity: 0.16; }
+  .ch-h-sys { fill: var(--t-lg); fill-opacity: 0.32; }
+  .ch-h-btn { fill: var(--t-ui); fill-opacity: 0.30; stroke: var(--t-ui); stroke-opacity: 0.5; }
+  .ch-h-close { fill: var(--error); fill-opacity: 0.30; stroke: var(--error); stroke-opacity: 0.5; }
+  .ch-h-edge { fill: var(--warn); fill-opacity: 0.55; }
+  .ch-h-flip { fill: var(--t-in); fill-opacity: 0.30; stroke: var(--t-in); stroke-opacity: 0.6; stroke-dasharray: 4 3; }
+  .ch-probe { stroke: var(--fg); stroke-opacity: 0.35; stroke-width: 1px; vector-effect: non-scaling-stroke; }
+  .ch-probe-dot { fill: none; stroke: var(--fg); stroke-width: 1.5px; vector-effect: non-scaling-stroke; }
+  .ch-sw-drag { background: var(--accent-wash-2); }
+  .ch-sw-sys { background: var(--t-lg-wash); border-color: var(--t-lg) !important; }
+  .ch-sw-btn { background: var(--t-ui-wash); border-color: var(--t-ui) !important; }
+  .ch-sw-close { background: var(--error-wash); border-color: var(--error) !important; }
+  .ch-sw-edge { background: var(--warn-wash); border-color: var(--warn) !important; }
+  .ch-sw-flip { background: var(--t-in-wash); border-color: var(--t-in) !important; border-style: dashed !important; }
+  .ch-sw-client { background: var(--bg); }
+  .ch-ref { font-size: 12px; }
+  .ch-refbox > summary { cursor: pointer; font-size: var(--fs-sm); color: var(--fg-2); }
+  .ch-refbox > summary code { font-size: 11.5px; }
+  .ch-refbox[open] > summary { margin-bottom: 8px; }
+  .ch-ref td.ok { color: var(--accent-ink); }
+  .ch-ref td.bad { color: var(--error); font-weight: 600; }
+  /* 이벤트 탭의 한 번의 누름이 지나가는 길 */
+  .tb-path { margin: 0; padding-left: 1.6em; display: grid; gap: 4px; font-size: var(--fs-sm); }
+  .tb-path li::marker { font-family: var(--font-code); color: var(--accent-ink); }
+  .tb-path .who { font-size: var(--fs-xs); color: var(--fg-3); margin-right: 6px; }
+  /* 문제 해결의 원인·해결·확인 */
+  .fix { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; margin: 0 0 6px; font-size: var(--fs-sm); }
+  .fix dt { color: var(--fg-3); font-weight: 600; }
+  .fix dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+  @media (max-width: 480px) { .fix { grid-template-columns: minmax(0, 1fr); gap: 2px; } .fix dd { margin-bottom: 6px; } }
+</style>
+</head>
+<body data-page="c-title-bar">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head c-head">
+      <div class="crumbs" data-auto></div>
+      <figure class="c-preview"><img data-preview="title-bar" alt="luil이 그린 타이틀 바. 왼쪽에 문서 아이콘과 제목 '문서 1 — 편집기'가 있고, 오른쪽 끝에 톱니바퀴 앱 버튼과 최소화·최대화·닫기 창 버튼이 나란히 서 있다. 그 아래에 문서 목록 화면이 이어진다." width="320" height="180"></figure>
+      <div class="c-title">
+        <h1>타이틀 바</h1>
+        <p class="summary">창 맨 위의 제목 줄을 앱이 tree에 담아 직접 그리는 컴포넌트다(<code>caption_element</code>). 놓은 자리가 곧 창을 드래그하는 띠이고, 그 띠 위에 제목·앱 아이콘·창 버튼 셋과 앱 버튼이 선다.</p>
+        <p class="c-types"><code>caption_element</code> <code>caption_config</code> <code>caption_app_button</code> <code>caption_buttons</code> <code>caption_ui_metrics</code> <code>make_caption_tree</code></p>
+      </div>
+    </header>
+
+    <div class="doc-body" data-tabs>
+
+      <section class="sec" id="overview" data-tab="개요">
+        <header class="sec-head">
+          <h2>그림과 판정이 한 tree를 본다</h2>
+          <p class="lede">타이틀 바는 앱이 tree에 담는 element다. 그리기는 이 element가 하고, 창을 드래그할 자리와 창 버튼의 자리는 host가 게시된 tree에서 이 element가 선 자리를 읽어 정한다.</p>
+        </header>
+        <div class="prose">
+          <p>Windows 주 창은 시스템 타이틀 바를 떼어 내고 창 전체를 client로 쓴다. 그래서 앱이 <code>caption_element</code>를 담지 않으면 제목도 창 버튼도 그려지지 않는다. 타이틀 바는 왼쪽에 앱 아이콘과 제목, 오른쪽 끝에 닫기 → 최대화 → 최소화 순서로 창 버튼, 그 왼쪽에 앱 버튼을 그린다. 창 버튼을 누르면 창 명령(<code>ui_command::window_minimize</code> 따위)이 실행되고, 빈 자리를 잡으면 창이 드래그된다.</p>
+          <p>창 caption이 없는 플랫폼(Android·iOS, 그리고 시스템 타이틀 바를 쓰는 macOS 창)에서는 스스로 숨고 높이가 0이다. 그런 플랫폼의 맨 위는 <a class="xref" href="c-app-bar.html">앱 바</a>의 자리다.</p>
+        </div>
+
+        <h3>이 컴포넌트가 맞나</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>하고 싶은 것</th><th>쓰는 것</th><th>문서</th></tr></thead>
+            <tbody>
+              <tr><td>데스크톱 창의 제목·창 버튼·드래그 자리</td><td><code>caption_element</code></td><td><a class="xref" href="#usage">이 문서</a></td></tr>
+              <tr><td>창 버튼 옆에 설정·고정 같은 창 전체의 명령</td><td><code>caption_config::app_buttons</code></td><td><a class="xref" href="#usage-app-buttons">이 문서</a></td></tr>
+              <tr><td>타이틀 바 가운데의 검색 칸</td><td><code>make_command_palette_entry</code> (<code>set_caption_client</code>)</td><td><a class="xref" href="#usage-overlay">이 문서</a> · <a class="xref" href="c-command-palette.html">명령 팔레트</a></td></tr>
+              <tr><td>모바일 화면 맨 위의 제목·뒤로·동작 버튼</td><td><code>app_bar_element</code></td><td><a class="xref" href="c-app-bar.html">앱 바</a></td></tr>
+              <tr><td>창 안에 띄운 다이얼로그의 제목과 닫기 버튼</td><td><code>dialog_caption_element</code></td><td><a class="xref" href="c-dialog.html">다이얼로그</a></td></tr>
+              <tr><td>창 위의 파일·편집·보기 메뉴 줄</td><td><code>menu_bar_element</code></td><td><a class="xref" href="c-menu-bar.html">메뉴 바</a></td></tr>
+              <tr><td>창을 띄우고 자리·크기를 저장하기</td><td><code>window_config</code> · <code>ui_window</code></td><td><a class="xref" href="c-window.html">창</a></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>구성과 치수</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>부분</th><th>치수 (논리 픽셀)</th><th>설정 · 주의</th></tr></thead>
+            <tbody>
+              <tr><td>줄 전체</td><td>높이 36</td><td><code>caption_ui_metrics::height</code>. 폭은 <code>arrange</code>에 준 slot의 폭이고, 높이는 slot과 상관없이 이 값 × 배율이다</td></tr>
+              <tr><td>창 버튼 (최소화·최대화·닫기)</td><td>폭 42, 아이콘 14</td><td><code>caption_config::buttons</code>에서 뺀 버튼은 자리도 없고 남은 버튼이 오른쪽으로 당겨진다</td></tr>
+              <tr><td>앱 버튼</td><td>폭 42 (창 버튼과 같다)</td><td>창 버튼 바로 왼쪽에 목록 순서대로 왼쪽에서 오른쪽으로 선다</td></tr>
+              <tr><td>앱 아이콘</td><td>칸 40, 아이콘 16</td><td><code>application_icon</code>이 0이면 그리지 않는다. 드래그 판정의 시스템 메뉴 칸 40은 아이콘이 없어도 있다</td></tr>
+              <tr><td>제목</td><td>폰트 14, 왼쪽 여백 14 (아이콘이 있으면 40 + 6)</td><td>가장 왼쪽 버튼의 6 앞에서 잘린다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <p>색은 팔레트의 <code>caption</code> 색 묶음이다. 창 버튼은 <code>button_visual_role::caption</code>, 닫기 버튼은 <code>button_visual_role::caption_close</code>로 호버 색이 다르다. 창이 최대화되어 있으면 최대화 버튼이 복원 글리프로 바뀐다. 최대화 여부는 host가 그리기 문맥(<code>draw_context::maximized</code>)에 싣는다.</p>
+        </div>
+
+        <h3>상태는 누가 드는가</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>값</th><th>임자</th><th>싣는 자리</th></tr></thead>
+            <tbody>
+              <tr><td>제목·아이콘·창 버튼 집합·앱 버튼</td><td>앱</td><td><code>caption_config</code>. frame마다 새로 짓는다</td></tr>
+              <tr><td>앱 버튼을 누를 수 있는가</td><td>앱</td><td><code>caption_app_button::enabled</code></td></tr>
+              <tr><td>드래그 띠의 자리</td><td>앱의 레이아웃</td><td><code>arrange</code>에 준 slot. 숨기면(<code>set_visible(false)</code>) 띠가 없다</td></tr>
+              <tr><td>창이 최대화됐는가</td><td>OS</td><td>— (host가 <code>draw_context::maximized</code>로 싣는다)</td></tr>
+              <tr><td>창 버튼의 호버</td><td>UI thread (비클라이언트 마우스 추적)</td><td>—</td></tr>
+              <tr><td>앱 버튼의 호버·눌림·키보드 포커스</td><td>input thread의 <code>interaction_controller</code></td><td>—</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout key"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">Windows 주 창은 같은 설정을 두 곳에 준다</span>판정이 쓰는 창 버튼 집합·치수와 OS 제목(작업 표시줄·Alt+Tab)은 <code>window_config::caption</code>에서 <strong>창을 만들 때 한 번</strong> 읽는다. tree의 <code>caption_element</code>는 그리기와 툴팁을 맡는다. 두 값이 같아야 그린 버튼과 판정한 버튼의 자리가 맞물린다. 설정을 짓는 함수 하나를 두 곳에서 부른다. 보조 창은 frame마다 <code>ui_window::caption</code>을 다시 실어 이 문제가 없다.</div></div>
+
+        <h3>실습: caption 판정 지도</h3>
+        <div class="prose">
+          <p>OS가 창의 한 점을 물으면(<code>WM_NCHITTEST</code>) luil이 무엇을 답하는지를 자리마다 칠했다. 창 크기·배율·모드·타이틀 바의 자리·버튼을 바꾸고, 지도를 누르면 그 누름과 뗌이 어디로 가는지 기록 창에 쌓인다. <a class="xref" href="window.html#lab">창과 셸 통합</a>의 실습과 같은 것이다.</p>
+        </div>
+        <div class="lw" data-title="caption 판정 지도" data-surface="caption_band_in · hit_test_window · caption_client_at" data-reset id="ch-lab">
+          <div class="lw-body">
+          <div class="ch-grid">
+            <div class="ch-main">
+              <div class="ch-tools">
+                <label title="창 폭 (물리 픽셀)">폭 <input type="range" data-ch="w" min="480" max="1600" step="10" aria-label="창 폭 (물리 픽셀)"></label>
+                <label title="창 높이 (물리 픽셀)">높이 <input type="range" data-ch="h" min="300" max="900" step="10" aria-label="창 높이 (물리 픽셀)"></label>
+                <span class="ch-keys" data-ch="wv"></span>
+                <select data-ch="dpi" aria-label="배율 (DPI)">
+                  <option value="96">100% (96 DPI)</option>
+                  <option value="120">125% (120 DPI)</option>
+                  <option value="144">150% (144 DPI)</option>
+                  <option value="168">175% (168 DPI)</option>
+                  <option value="192">200% (192 DPI)</option>
+                </select>
+                <select data-ch="mode" aria-label="창의 모습 (window_display_mode)">
+                  <option value="normal">보통 창</option>
+                  <option value="maximized">최대화</option>
+                  <option value="fullscreen">전체 화면</option>
+                </select>
+                <select data-ch="place" aria-label="caption의 자리 (앱의 레이아웃)">
+                  <option value="top">caption: 위</option>
+                  <option value="bottom">caption: 아래</option>
+                  <option value="part">caption: 창 일부</option>
+                  <option value="hidden">caption: 숨김</option>
+                  <option value="none">caption: 없음</option>
+                </select>
+                <fieldset><legend>창 버튼</legend>
+                  <label><input type="checkbox" data-ch="min"> 최소화</label>
+                  <label><input type="checkbox" data-ch="max"> 최대화</label>
+                  <label><input type="checkbox" data-ch="close"> 닫기</label>
+                </fieldset>
+                <select data-ch="apps" aria-label="caption 앱 버튼 수">
+                  <option value="0">앱 버튼 0</option>
+                  <option value="1">앱 버튼 1</option>
+                  <option value="2">앱 버튼 2</option>
+                </select>
+                <label title="caption 위에 겹친 client 칸 (명령 팔레트 입구)"><input type="checkbox" data-ch="search"> 검색 칸</label>
+              </div>
+              <div class="ch-map" data-ch="map" tabindex="0" role="application" aria-label="판정 지도 (luil 재현). 화살표로 점을 옮기고 Enter로 누른다"></div>
+              <div class="ch-legend">
+                <span><i class="ch-sw-client"></i>client</span>
+                <span><i class="ch-sw-drag"></i>드래그 띠 (HTCAPTION)</span>
+                <span><i class="ch-sw-sys"></i>시스템 메뉴 칸</span>
+                <span><i class="ch-sw-btn"></i>최소화·최대화</span>
+                <span><i class="ch-sw-close"></i>닫기</span>
+                <span><i class="ch-sw-flip"></i>드래그 → client로 뒤집힌 칸</span>
+                <span><i class="ch-sw-edge"></i>크기 조절</span>
+              </div>
+              <div class="ch-keys"><span><kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> 점 옮기기 (<kbd>Shift</kbd> 10px)</span><span><kbd>Enter</kbd> 왼쪽 누르고 떼기</span><span><kbd>Shift</kbd>+<kbd>F10</kbd> 오른쪽 떼기</span><span>누른 자리와 뗀 자리가 다르면 그대로 적는다</span></div>
+            </div>
+            <div class="ch-side">
+              <dl class="ch-read" data-ch="read" aria-label="이 점의 판정"></dl>
+              <div class="ch-acts">
+                <button type="button" class="btn" data-ch="left">왼쪽 누르고 떼기</button>
+                <button type="button" class="btn" data-ch="right">오른쪽 떼기</button>
+              </div>
+              <div class="ch-log" data-ch="log" aria-live="polite" aria-label="누름이 간 곳"></div>
+            </div>
+          </div>
+          <details class="ch-refbox">
+            <summary>테스트 기준값을 옮긴 함수로 다시 잰 결과 (<code>tests/caption_layout_tests.cpp</code>)</summary>
+            <div class="table-wrap ch-ref"><table class="t" data-ch="ref"></table></div>
+          </details>
+          </div>
+          <div class="lw-foot">판정은 전부 원본을 옮긴 함수(<code>assets/captionhit.js</code>)이고 지도는 그 답을 칠할 뿐이다. <code>make_caption_layout</code>·<code>hit_test_caption</code>·<code>hit_test_window</code>·<code>default_caption_band</code>는 <code>caption_layout.cpp</code>·<code>window_mode.cpp</code>를 손대지 않고 컴파일한 대조기에 무작위 입력 40만 건을 넣어 같음을 확인했다. 띠의 반올림(<code>caption_band_in</code>), client 칸(<code>ui_tree::caption_client_at</code>), 그린 버튼의 자리(<code>caption_element::arrange</code>), 누름과 뗌의 짝(<code>caption_click_executes</code>)은 원본을 읽어 옮겼고 실습 안 표의 테스트 기준값에만 맞추었다. OS가 먼저 답할 수 있는 자리(<code>DwmDefWindowProc</code>)는 코드로 알 수 없어 뺐고, 드래그·크기 조절·시스템 메뉴 칸의 왼쪽 누름 뒤는 OS의 기본 처리라 옮기지 않았다. 창 크기·caption의 자리·검색 칸의 레이아웃은 데모를 본뜬 앱 쪽 선택이다. macOS borderless 창은 규칙이 다르다 — 가장자리와 시스템 메뉴 칸이 없고 caption이 없으면 드래그할 자리가 없다. 그림은 같은 치수로 그린 재현이지 luil의 실제 렌더링이 아니다.</div>
+        </div>
+      </section>
+
+      <section class="sec" id="usage" data-tab="사용 예">
+        <header class="sec-head">
+          <h2>타이틀 바 하나 세우기</h2>
+          <p class="lede">설정을 짓는 함수 하나를 두고, frame의 tree 맨 위에 <code>caption_element</code>를 담고, Windows 주 창의 시작 설정에도 같은 값을 준다. <code>examples/hello</code>의 코드다.</p>
+        </header>
+        <div class="code" data-lang="cpp" data-src="examples/hello/hello_app.cpp:9-20" data-path="examples/hello/hello_app.cpp" data-start="9"><script type="text/plain">
+        // 창 caption의 겉모습이다.
+        // 같은 설정을 두 곳이 쓴다: 창(window_config.caption — 비클라이언트 hit test)과
+        // tree의 caption_element(그리기·tooltip). 값이 같아야 버튼 자리가 맞물린다.
+        [[nodiscard]] luil::caption_config make_caption()
+        {
+            luil::caption_config caption {};
+            caption.title = u8"hello luil";
+            caption.minimize_tooltip = u8"Minimize";
+            caption.maximize_tooltip = u8"Maximize or restore";
+            caption.close_tooltip = u8"Close";
+            return caption;
+        }
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/hello/hello_app.cpp:63-73" data-path="examples/hello/hello_app.cpp" data-start="63"><script type="text/plain">
+        // 2) 맨 위 막대. 데스크톱은 custom caption, 모바일은 앱 바다.
+        //    어느 쪽인지는 플랫폼이 알려 준다. 높이는 height_for가 알려 준다 (논리 픽셀 → 배율 곱).
+        const luil::caption_config caption_config { make_caption() };
+        float caption_height { 0.0f };
+        if (luil::current_ui_platform().window_caption)
+        {
+            caption_height = luil::caption_element::height_for(caption_config) * scale;
+            auto caption { std::make_unique<luil::caption_element>(caption_config) };
+            caption->arrange({ { 0.0f, 0.0f, width, caption_height }, scale });
+            root->add(std::move(caption));
+        }
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/hello/main.cpp:34-42" data-path="examples/hello/main.cpp" data-start="34"><script type="text/plain">
+    // 창의 겉모습과 정책이다. 길이는 전부 논리 96 DPI 기준 px다.
+    luil::win32::window_config config {};
+    config.class_name = L"Luil.Hello.Window";
+    config.caption.title = u8"hello luil";
+    config.caption.minimize_tooltip = u8"Minimize";
+    config.caption.maximize_tooltip = u8"Maximize or restore";
+    config.caption.close_tooltip = u8"Close";
+    config.initial_width = 800;
+    config.initial_height = 500;
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>높이는 <code>caption_element::height_for</code>가 미리 알려 준다(논리 픽셀). 배율을 곱해 slot 높이로 쓰고, 그 아래가 내용의 자리다. 높이를 알려고 타이틀 바를 미리 arrange해 볼 필요가 없다.</li>
+            <li>slot이 곧 드래그 띠다. 내용이 그 위를 덮지 않게 둔다.</li>
+            <li>창 버튼의 툴팁(<code>minimize_tooltip</code>·<code>maximize_tooltip</code>·<code>close_tooltip</code>)은 보조 기술이 읽는 유일한 이름이다. 비우면 그 버튼은 이름도 역할도 없이 읽힌다.</li>
+            <li>진입점의 <code>config.caption</code>은 판정·창 스타일·OS 제목에 쓰이고 창을 만들 때 한 번 읽힌다. <code>hello</code>는 같은 값을 손으로 적었다. <code>make_caption</code> 같은 함수를 두 곳에서 부르는 편이 어긋나지 않는다.</li>
+            <li>창 caption이 없는 플랫폼에서 <code>current_ui_platform().window_caption</code>이 거짓이면 같은 자리에 <a class="xref" href="c-app-bar.html#usage">앱 바</a>를 담는다(<code>hello_app.cpp</code>의 <code>else</code> 갈래).</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-app-buttons">앱 버튼 두기</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:263-280" data-path="examples/demo_main.cpp" data-start="263"><script type="text/plain">
+        // 같은 사용자 세션에서 먼저 뜬 데모가 있으면 제목에 그 사실을 적는다 (`single_instance`).
+        [[nodiscard]] luil::caption_config make_caption_config(const bool primary_instance = true)
+        {
+            luil::caption_config caption {};
+            caption.title = primary_instance ? u8"luil demo" : u8"luil demo — 둘째 인스턴스";
+            caption.application_icon = luil::codicons::icon_rocket;
+            caption.minimize_tooltip = u8"Minimize";
+            caption.maximize_tooltip = u8"Maximize or restore";
+            caption.close_tooltip = u8"Close";
+            // 창 전체의 명령을 caption에 둔다. 그 자리는 창을 끄는 자리가 아니라 눌리는 단추다.
+            caption.app_buttons.push_back(luil::caption_app_button {
+                .key = u8"settings",
+                .glyph = luil::codicons::icon_settings_gear,
+                .tooltip = u8"테마 설정",
+                .action = luil::make_message_action(navigate_intent { std::u8string { page_theme } }),
+            });
+            return caption;
+        }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>앱 버튼은 창 버튼 바로 왼쪽에 <strong>목록 순서대로 왼쪽에서 오른쪽</strong>으로 서고 폭은 창 버튼과 같다. 제목은 그 앞에서 잘린다.</li>
+            <li><code>action</code>이 없으면 버튼을 만들지 않는다. <code>tooltip</code>이 툴팁이자 보조 기술이 읽는 이름이다.</li>
+            <li>앱 버튼은 스스로 <code>set_caption_client(true)</code>를 단다. 드래그 띠 위에 있어도 누르면 창이 드래그되지 않고 버튼이 눌린다. 꺼진 버튼(<code>enabled = false</code>) 위도 드래그 자리가 아니다.</li>
+            <li>앱 버튼은 Tab의 자리다. 창 버튼은 아니다(<a class="xref" href="#keyboard">키보드·접근성</a>).</li>
+            <li>판정은 게시된 tree의 앱 버튼을 본다. 버튼을 더하거나 빼거나 끄는 것은 다음 frame부터 그대로 판정에 든다. 창을 만들 때의 설정에 묶이지 않는다.</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-overlay">타이틀 바 위에 검색 칸 겹치기</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:821-845" data-path="examples/demo_main.cpp" data-start="821"><script type="text/plain">
+                // 명령 찾기 단추다 (command-palette-design.md). caption client 표시와 툴팁의 단축키는 라이브러리가 단다.
+                //  - 제목 표시줄이 있으면 그 가운데에 겹쳐 세운다. client 표시를 달면 끌기 띠 위에서도 눌린다 (caption-button-design.md).
+                //  - 창 caption이 시스템의 것인 플랫폼(macOS)에서는 caption이 자리를 차지하지 않는다. 메뉴 막대 줄 가운데에 둔다.
+                const auto add_search = [&](const float row_top, const float row_height) {
+                    constexpr float search_width { 240.0f };
+                    constexpr float search_inset { 4.0f };
+                    luil::command_palette_entry_config search_config {
+                        .owner = u8"caption/search",
+                        .text = u8"명령 찾기…",
+                        .tooltip = u8"명령 팔레트를 엽니다",
+                        .shortcut = palette_shortcut,
+                        .open = luil::make_message_action(palette_open_intent {}),
+                    };
+                    auto search { luil::make_command_palette_entry(std::move(search_config)) };
+                    search->arrange({ { (width - search_width * scale) / 2.0f, row_top + search_inset * scale, search_width * scale, row_height - search_inset * 2.0f * scale }, scale });
+                    root->add(std::move(search));
+                };
+                if (placement_.fullscreen == false)
+                {
+                    auto caption { std::make_unique<luil::caption_element>(caption_config) };
+                    caption->arrange({ .slot = { 0.0f, caption_top, width, caption_height }, .scale = scale, .style = style });
+                    root->add(std::move(caption));
+                    if (caption_height > 0.0f)
+                        add_search(caption_top, caption_height);
+                }
+</script></div>
+        <div class="prose">
+          <p>드래그 띠 위의 element에 <code>set_caption_client(true)</code>가 달려 있으면 그 <strong>보이는 자리</strong>는 드래그가 아니라 client다. 타이틀 바 <strong>다음에</strong> 담아야 위에 그려진다. 명령 팔레트 입구(<code>make_command_palette_entry</code>)는 이 표시를 스스로 단다. 숨은 조상 아래의 칸은 자리를 내지 않고, 자르는 조상(<code>clip_children</code>) 아래에서는 잘린 만큼만 client다. 꺼진 element도 client다. 왼쪽 40 논리 픽셀의 시스템 메뉴 칸에 겹친 칸은 client로 뒤집히지 않는다 — 뒤집기는 드래그 자리에서만 일어난다.</p>
+        </div>
+
+        <h3 id="usage-buttons">창 버튼 줄이기</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/windows_page.cpp:310-323" data-path="examples/demo/windows_page.cpp" data-start="310"><script type="text/plain">
+        // 창 caption과 tree의 caption element가 같은 설정을 쓴다.
+        // 비클라이언트 hit test·그리기·창 스타일이 같은 metrics와 버튼 집합으로 맞물린다.
+        [[nodiscard]] luil::caption_config make_tool_caption()
+        {
+            luil::caption_config caption {};
+            caption.title = u8"도구 창";
+            caption.application_icon = luil::codicons::icon_tools;
+            // 도구 창은 닫기만 둔다.
+            // 최소화·최대화 버튼이 사라질 뿐 아니라 그 창 스타일도 함께 빠져,
+            // 캡션 더블클릭·Win+↑·시스템 메뉴로도 최대화되지 않는다.
+            caption.buttons = { .minimize = false, .maximize = false, .close = true };
+            caption.close_tooltip = u8"Close";
+            return caption;
+        }
+</script></div>
+        <div class="prose">
+          <p>빠진 버튼은 자리를 차지하지 않고, 그 창 스타일(<code>WS_MINIMIZEBOX</code>·<code>WS_MAXIMIZEBOX</code>)도 함께 빠진다. 그래서 닫기만 둔 창은 타이틀 바 더블클릭·Win+↑·시스템 메뉴로도 최대화되지 않는다. 크기 조절 테두리와 시스템 메뉴는 버튼 집합과 상관없이 남는다. Windows 주 창이면 이 집합도 <code>window_config::caption</code>에서 한 번 읽는다.</p>
+        </div>
+
+        <h3 id="usage-placement">자리 정하기: 아래에 두기, 숨기기, 전체 화면에서 접기</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:810-815" data-path="examples/demo_main.cpp" data-start="810"><script type="text/plain">
+                const luil::caption_config caption_config { make_caption_config(primary_instance_) };
+                const float caption_height { placement_.fullscreen ? 0.0f : luil::caption_element::height_for(caption_config) * scale };
+                // 캡션은 창 위나 아래에 선다 (창 페이지의 전환). 놓는 자리가 곧 끌기 띠의 자리다 —
+                // 라이브러리는 게시된 tree에서 캡션이 선 자리를 읽어 판정한다 (caption-button-design.md).
+                const bool caption_bottom { windows_.caption_at_bottom() };
+                const float caption_top { caption_bottom ? height - caption_height : 0.0f };
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>타이틀 바를 놓은 자리가 곧 드래그 띠다. 창 아래에 두면 띠·창 버튼·시스템 메뉴 칸이 모두 그리로 간다. 아래 가장자리 몇 픽셀은 여전히 크기 조절이다. 가장자리 판정이 띠보다 먼저다.</li>
+            <li><strong>숨긴 타이틀 바(<code>set_visible(false)</code>)에는 띠가 없다.</strong> 어느 자리도 드래그가 아니다.</li>
+            <li><strong>tree에 타이틀 바가 아예 없으면 Windows는 맨 위 36 논리 픽셀을 기본 띠로 판정한다.</strong> 그리지 않은 자리가 드래그 띠가 되고 오른쪽 끝에 보이지 않는 창 버튼이 선다. 타이틀 바를 그리지 않을 화면이면 담고 숨긴다.</li>
+            <li>데모는 전체 화면이면 높이를 0으로 두어 줄을 접는다. 전체 화면 창에는 비클라이언트가 없어 어디를 눌러도 client다.</li>
+          </ul>
+          <p>세 경우를 <a class="xref" href="#overview">개요</a>의 판정 지도에서 바꿔 가며 볼 수 있다.</p>
+        </div>
+
+        <h3 id="usage-macos">macOS: 시스템 타이틀 바와 테두리 없는 창</h3>
+        <div class="code" data-lang="cpp" data-src="examples/tool_window/main.cpp:166-181" data-path="examples/tool_window/main.cpp" data-start="166"><script type="text/plain">
+            // 머릿줄이다. 제목 막대가 있는 창에서는 자리를 차지하지 않고, 앱 단추는 시스템 제목 막대에 선다.
+            luil::caption_config caption_config {};
+            caption_config.title = u8"tool";
+            caption_config.minimize_tooltip = u8"Minimize";
+            caption_config.maximize_tooltip = u8"Zoom";
+            caption_config.close_tooltip = u8"Close";
+            caption_config.app_buttons.push_back(luil::caption_app_button {
+                .key = u8"pin",
+                .glyph = pinned_ ? luil::codicons::icon_pinned : luil::codicons::icon_pin,
+                .tooltip = pinned_ ? u8"Unpin" : u8"Keep on top",
+                .action = luil::make_message_action(pin_intent {}),
+            });
+            const float caption_height { luil::caption_element::height_for(caption_config) * scale };
+            auto caption { std::make_unique<luil::caption_element>(caption_config) };
+            caption->arrange({ { 0.0f, 0.0f, width, caption_height }, scale });
+            root->add(std::move(caption));
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>macOS는 기본으로 시스템 타이틀 바를 쓴다. 그때 <code>caption_element</code>는 자리를 차지하지 않고, 앱 버튼만 타이틀 바 오른쪽 끝의 부속 view(<code>NSTitlebarAccessoryViewController</code>)로 옮겨 선다. 글리프·툴팁·접근 이름·켜짐이 같다.</li>
+            <li><code>macos::application_config::borderless</code>를 켜면 <code>window_caption</code>이 참이 되어 앱이 타이틀 바 전체를 그리고 host가 같은 계산으로 판정한다. 버튼 집합·치수는 tree의 설정에서 읽는다. 시스템 메뉴 칸과 크기 조절 가장자리는 판정에 없다.</li>
+          </ul>
+          <p>테두리 없는 도구 창의 진입점과 드래그 중 자리 고치기(<code>on_window_moving</code>)는 <a class="xref" href="window.html#build-caption">만들기: 캡션과 앱 바</a>에 있다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="config" data-tab="설정">
+        <header class="sec-head">
+          <h2>설정 구조체와 치수</h2>
+          <p class="lede">선언 원문이다. 주석이 곧 설명이고, 표는 자주 찾는 필드만 추렸다. 모든 필드는 <a class="xref" href="api.html#caption-config">API 찾아보기</a>에 있다.</p>
+        </header>
+
+        <h3 id="config-caption"><code>caption_config</code> · <code>caption_app_button</code></h3>
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/caption_element.h:13-51" data-path="include/luil/ui/caption_element.h" data-start="13"><script type="text/plain">
+    // caption 안에 앱이 두는 단추다 (설정 같은 창 전체의 명령).
+    //
+    // **끌기와 갈린다.** 창 버튼이 아닌 caption의 빈 자리는 창을 끄는 자리인데, 이 단추의 자리는
+    // 비클라이언트 판정이 client로 답해 평소의 단추처럼 눌린다 (caption-button-design.md).
+    //  - 판정은 게시된 tree의 이 단추를 본다. 그래서 단추를 더하거나 빼거나 비활성으로 두는 것이
+    //    다음 frame부터 그대로 판정에 든다 — 창을 만들 때의 설정에 묶이지 않는다.
+    //  - 창 버튼과 달리 Tab의 자리다. 창 버튼은 Alt+Space의 시스템 메뉴가 키보드의 길이지만 이 단추에는
+    //    다른 길이 없다.
+    struct caption_app_button
+    {
+        // 같은 caption 안에서 단추를 가르는 앱 정의 키다 (`ui_element_id::owner`).
+        std::u8string key {};
+        // codicon 코드포인트다.
+        char32_t glyph { 0 };
+        // tooltip이자 **보조 기술이 읽는 이름**이다. 글리프뿐인 단추라 이름의 원천이 이것뿐이다.
+        std::u8string tooltip {};
+        // 누르면 낼 액션이다. 없으면 단추를 만들지 않는다 — 없는 것은 두지 않는다.
+        ui_action action {};
+        bool enabled { true };
+    };
+
+    // 앱이 정하는 caption의 겉모습이다.
+    // 아이콘 글리프는 codicon 코드포인트이고 0이면 아이콘 없이 제목이 왼쪽 여백에서 시작한다.
+    // 툴팁은 앱의 언어로 넣는다.
+    struct caption_config
+    {
+        std::u8string title {};
+        char32_t application_icon { 0 };
+        std::u8string minimize_tooltip {};
+        std::u8string maximize_tooltip {};
+        std::u8string close_tooltip {};
+        caption_ui_metrics metrics { default_caption_ui_metrics };
+        // 둘 창 버튼이다. 없는 버튼은 만들지 않고 자리도 차지하지 않으며,
+        // 그 창 스타일(`WS_MINIMIZEBOX`·`WS_MAXIMIZEBOX`)도 함께 빠진다.
+        caption_buttons buttons { default_caption_buttons };
+        // 창 버튼 바로 왼쪽에 서는 앱 단추다. 목록 차례대로 왼쪽에서 오른쪽으로 서고,
+        // 폭은 창 버튼과 같다 (`caption_ui_metrics::button_width`). 제목은 그 앞에서 잘린다.
+        std::vector<caption_app_button> app_buttons {};
+    };
+</script></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>필드</th><th>기본값</th><th>뜻 · 주의</th></tr></thead>
+            <tbody>
+              <tr><td><code>title</code></td><td>빈 텍스트</td><td>그리는 제목이자 보조 기술이 읽는 <code>title_bar</code>의 이름. Windows OS 제목(작업 표시줄·Alt+Tab)은 주 창이면 <code>window_config::caption</code>, 보조 창이면 <code>ui_window::caption</code>의 것이다</td></tr>
+              <tr><td><code>application_icon</code></td><td>0</td><td>codicon 코드포인트. 0이면 아이콘 없이 제목이 왼쪽 여백 14에서 시작한다</td></tr>
+              <tr><td><code>minimize_tooltip</code> · <code>maximize_tooltip</code> · <code>close_tooltip</code></td><td>빈 텍스트</td><td>창 버튼의 툴팁이자 <strong>유일한 접근 이름</strong>. 비우면 그 버튼은 이름도 역할도 없다</td></tr>
+              <tr><td><code>metrics</code></td><td><code>default_caption_ui_metrics</code></td><td>그리기와 판정이 같은 치수를 본다. Windows 주 창에서 바꾸면 <code>window_config::caption</code>에도 같은 값을 준다</td></tr>
+              <tr><td><code>buttons</code></td><td>셋 다 참</td><td>빠진 버튼은 자리도 창 스타일도 없다</td></tr>
+              <tr><td><code>app_buttons</code></td><td>빈 목록</td><td>창 버튼 왼쪽에 목록 순서대로 선다. 판정은 게시된 tree를 frame마다 본다</td></tr>
+              <tr><td><code>caption_app_button::key</code></td><td>빈 문자열</td><td>같은 타이틀 바 안에서 버튼을 가르는 키(<code>ui_element_id::owner</code>). 버튼마다 다르게 준다</td></tr>
+              <tr><td><code>caption_app_button::glyph</code></td><td>0</td><td>codicon 코드포인트</td></tr>
+              <tr><td><code>caption_app_button::tooltip</code></td><td>빈 텍스트</td><td>툴팁이자 접근 이름</td></tr>
+              <tr><td><code>caption_app_button::action</code></td><td>없음</td><td><strong>없으면 버튼을 만들지 않는다</strong></td></tr>
+              <tr><td><code>caption_app_button::enabled</code></td><td>참</td><td>거짓이면 눌리지 않고 Tab 순서에서 빠진다. 그 자리는 여전히 client다</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 id="config-metrics"><code>caption_ui_metrics</code> · <code>caption_buttons</code></h3>
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/caption_metrics.h:4-39" data-path="include/luil/ui/caption_metrics.h" data-start="4"><script type="text/plain">
+    // caption 그리기(caption_element)와 Win32 비클라이언트
+    // hit test(caption_layout)가 공유하는 논리 픽셀 치수다.
+    // 의존성이 없는 독립 헤더라 어느 계층에서도 포함할 수 있다.
+    struct caption_ui_metrics
+    {
+        int height { 36 };
+        int button_width { 42 };
+        int application_icon_slot_width { 40 };
+        int title_left_padding { 14 };
+        int title_icon_gap { 6 };
+        int title_font_size { 14 };
+        int application_icon_size { 16 };
+        int button_icon_size { 14 };
+    };
+
+    inline constexpr caption_ui_metrics default_caption_ui_metrics {};
+
+    // caption에 둘 창 버튼이다.
+    // 그리기(caption_element)·비클라이언트 hit test(caption_layout)·창 스타일이
+    // **같은 값**을 본다 — 셋이 어긋나면 "버튼은 없는데 그 자리가 최대화"이거나
+    // "버튼은 없는데 더블클릭으로 최대화되는" 창이 된다
+    // (caption-button-design.md).
+    //
+    // 존재를 키로 삼을 데이터가 없어(명령은 라이브러리가 고정하고 툴팁은 있어도
+    // 없어도 된다) 집합을 그대로 말한다. `tab_item::closable`과 같은 선례다.
+    // 기본은 셋 다 있음이라 값을 주지 않던 앱은 그대로다.
+    struct caption_buttons
+    {
+        bool minimize { true };
+        bool maximize { true };
+        bool close { true };
+
+        [[nodiscard]] bool operator==(const caption_buttons&) const = default;
+    };
+
+    inline constexpr caption_buttons default_caption_buttons {};
+</script></div>
+        <div class="prose">
+          <p>판정은 버튼 폭을 정수 식 (값 × DPI + 48) / 96으로 재고, 그리기는 실수 (값 × 배율)로 놓는다. 125%에서 버튼 폭이 판정 53px, 그림 52.5px이다. 일치를 못 박는 테스트(<code>tests/caption_layout_tests.cpp</code>)는 100%·150%만 본다. 화면에서 실제로 어긋나 보이는지는 확인하지 못했다.</p>
+        </div>
+
+        <h3 id="config-where">설정을 읽는 곳</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>판정·그리기가 쓰는 것</th><th>Windows 주 창</th><th>Windows 보조 창</th><th>macOS borderless 창</th></tr></thead>
+            <tbody>
+              <tr><td>그리기·툴팁</td><td>tree의 <code>caption_element</code></td><td>같다</td><td>같다</td></tr>
+              <tr><td>드래그 띠의 자리</td><td>tree의 첫 <code>caption_element</code>. 없으면 맨 위 띠, 숨겼으면 띠 없음</td><td>같다</td><td>tree의 타이틀 바. 없으면 드래그할 자리가 없다</td></tr>
+              <tr><td>창 버튼 집합·치수</td><td><code>window_config::caption</code> — <strong>창을 만들 때 한 번</strong></td><td><code>ui_window::caption</code> — frame마다</td><td>tree의 설정</td></tr>
+              <tr><td>OS 제목</td><td><code>window_config::caption</code>의 <code>title</code> — 한 번</td><td><code>ui_window::caption</code>의 <code>title</code> — frame마다</td><td>—</td></tr>
+              <tr><td>앱 버튼·검색 칸 (client 칸)</td><td>tree — <code>set_caption_client(true)</code>가 달린 element</td><td>같다</td><td>같다</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 id="config-functions">함수</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>함수</th><th>하는 일</th></tr></thead>
+            <tbody>
+              <tr><td><code>caption_element::height_for(config)</code></td><td>그 설정의 높이(논리 픽셀). 창 caption이 없는 플랫폼에서는 0</td></tr>
+              <tr><td><code>caption_element::config()</code></td><td>만든 설정. macOS host가 앱 버튼을 시스템 타이틀 바로 옮길 때 읽는다</td></tr>
+              <tr><td><code>make_caption_tree(width, scale, config)</code></td><td>타이틀 바 하나만 든 tree. host 없이 그리는 smoke 화면용이다</td></tr>
+              <tr><td><code>caption_button_element_id(hover)</code></td><td>창 버튼의 element id(<code>ui_element_kind::caption_minimize</code> 따위). tree에서 창 버튼을 찾을 때 쓴다</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="sec" id="events" data-tab="이벤트">
+        <header class="sec-head">
+          <h2>창 버튼은 UI thread, 앱 버튼은 input thread</h2>
+          <p class="lede">창 버튼은 비클라이언트 판정을 지나 UI thread가 창 명령으로 실행한다. 앱 버튼은 여느 버튼처럼 input thread에서 액션을 낸다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>이벤트</th><th>나가는 것</th><th>스레드</th></tr></thead>
+            <tbody>
+              <tr><td>창 버튼을 누르고 같은 버튼 위에서 뗀다</td><td>tree의 그 버튼 액션이 낸 창 명령 (<code>ui_command::window_minimize</code>·<code>window_toggle_maximize</code>·<code>window_close</code>). tree가 아직 없으면 같은 명령을 바로 낸다</td><td>UI</td></tr>
+              <tr><td>닫기 버튼 · Alt+F4</td><td>닫힘 요청. 주 창이면 <code>ui_frame::close</code>의 동작(없으면 앱 종료), 보조 창이면 <code>ui_window::close</code>의 동작</td><td>UI</td></tr>
+              <tr><td>앱 버튼을 누른다 (Windows · macOS borderless)</td><td>버튼 <code>action</code>이 돌려준 <code>input_action</code> 목록</td><td>input</td></tr>
+              <tr><td>앱 버튼을 누른다 (macOS 시스템 타이틀 바)</td><td>지금 게시된 tree에서 같은 <code>key</code>의 액션을 불러 낸 것</td><td>UI (메인 thread)</td></tr>
+              <tr><td>빈 자리를 잡고 드래그 · 더블클릭</td><td>OS의 기본 처리(창 이동·최대화). 메시지는 없고, 드래그 끝에 배치 보고가 한 번 온다</td><td>—</td></tr>
+              <tr><td>띠·시스템 메뉴 칸에서 오른쪽 클릭을 뗀다 · Alt+Space</td><td>시스템 메뉴. 고른 항목은 OS의 창 명령(<code>WM_SYSCOMMAND</code>)이다</td><td>UI</td></tr>
+              <tr><td>창 버튼 위에 마우스를 올린다</td><td>호버 색과 툴팁. 비클라이언트 마우스 이동을 UI thread가 추적해 interaction 상태에 합친다</td><td>UI</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>창 버튼 한 번의 누름이 지나가는 길 (Windows)</h3>
+        <ol class="tb-path">
+          <li><span class="who">OS</span>창의 한 점을 묻는다(<code>WM_NCHITTEST</code>). host가 게시된 tree의 타이틀 바 자리로 <code>HTCLOSE</code> 따위를 답한다.</li>
+          <li><span class="who">UI thread</span>비클라이언트 누름(<code>WM_NCLBUTTONDOWN</code>)에서 누른 버튼을 기억하고 기본 처리를 막는다.</li>
+          <li><span class="who">UI thread</span>뗌(<code>WM_NCLBUTTONUP</code>)이 같은 버튼 위면 tree에서 그 버튼(<code>caption_button_element_id</code>)을 찾아 액션을 부른다. 다르면 아무것도 하지 않는다.</li>
+          <li><span class="who">UI thread</span>액션이 돌려준 <code>ui_command</code>를 그 자리에서 실행한다. 닫기는 닫힘 요청이 된다.</li>
+        </ol>
+
+        <h3>앱이 할 일</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>받은 것</th><th>앱이 할 일 (logic thread)</th></tr></thead>
+            <tbody>
+              <tr><td>앱 버튼의 메시지</td><td>상태를 바꾼다. 켜짐을 글리프로 보이려면 다음 frame의 설정에 새 글리프를 싣는다(<code>tool_window</code>의 고정 버튼)</td></tr>
+              <tr><td>창 크기 메시지</td><td>새 크기로 타이틀 바와 내용을 다시 둔다 (<a class="xref" href="c-window.html#events">창의 이벤트</a>)</td></tr>
+              <tr><td>닫힘 요청의 동작</td><td>숨길지 끝낼지 정한다 (<a class="xref" href="c-window.html#events">창의 이벤트</a>)</td></tr>
+              <tr><td>창 버튼 클릭</td><td>없다. 라이브러리가 창 명령을 실행한다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">액션은 값으로 캡처한다</span>앱 버튼의 액션은 input thread에서, macOS 시스템 타이틀 바에서는 UI thread에서 불린다. 앱 상태를 참조로 잡지 않고 메시지만 짓는다. 상태를 바꾸는 곳은 logic thread의 <code>handle</code> 하나다 (<a class="xref" href="messaging.html">스레드 경계 메시징</a>).</div></div>
+      </section>
+
+      <section class="sec" id="keyboard" data-tab="키보드·접근성">
+        <header class="sec-head">
+          <h2>창 버튼은 Tab의 자리가 아니다</h2>
+          <p class="lede">시스템 창처럼 창 버튼의 키보드 길은 Alt+Space의 시스템 메뉴다. 앱 버튼은 Tab의 자리이고 이름은 툴팁이다.</p>
+        </header>
+        <h3>키와 포인터</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>키 · 동작</th><th>결과 (Windows)</th><th>근거</th></tr></thead>
+            <tbody>
+              <tr><td>Alt+Space</td><td>시스템 메뉴를 <strong>드래그 띠의 왼쪽 아래</strong>에서 연다. 띠가 창 아래면 OS가 메뉴를 위로 뒤집는다. 보조 창도 같다. 키 잡기 모드에서는 열지 않는다</td><td><code>caption_surface.cpp:501-516</code></td></tr>
+              <tr><td>띠·시스템 메뉴 칸에서 오른쪽 클릭을 뗀다</td><td>커서 자리에 시스템 메뉴</td><td><code>caption_surface.cpp:494-500</code></td></tr>
+              <tr><td>Tab</td><td>창 버튼은 건너뛴다. 앱 버튼은 선다. 앱 버튼이 창 버튼보다 먼저 담겨 Tab 순서가 화면 순서다</td><td><code>caption_element.cpp:30</code>, <code>caption_element.cpp:64-80</code></td></tr>
+              <tr><td>창 버튼 누름</td><td>누른 버튼 위에서 뗐을 때만 실행한다. 다른 곳에서 눌러 닫기 위에서 떼면 닫지 않는다</td><td><code>caption_surface.cpp:560-565</code></td></tr>
+              <tr><td>전체 화면 중</td><td>비클라이언트 누름을 버리고 창 버튼도 실행하지 않는다</td><td><code>caption_surface.cpp:467-492</code></td></tr>
+              <tr><td>더블클릭 · Win+↑ · 시스템 메뉴의 최대화</td><td>최대화 버튼을 빼면 그 창 스타일도 빠져 셋 다 멎는다</td><td><code>caption_element.h:45-47</code></td></tr>
+              <tr><td>Alt+F4</td><td>닫힘 요청. 닫기 버튼과 같은 길이다</td><td><code>win32_window.cpp:1153-1157</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose small"><p>Windows 11의 최대화 버튼 위 스냅 레이아웃 창은 저장소에 언급이 없다. 판정은 <code>DwmDefWindowProc</code>에 먼저 묻고 그 답을 그대로 쓰는데, 그 자리에서 스냅 레이아웃이 서는지는 코드로 알 수 없다. 이 표는 코드를 읽어 정리한 것이고 실제 창에서 눌러 보지 않았다.</p></div>
+
+        <h3>포커스</h3>
+        <div class="prose">
+          <ul>
+            <li>창 버튼은 <code>set_tab_stop(false)</code>로 만든다. 마우스·시스템 메뉴·보조 기술로만 누른다.</li>
+            <li>앱 버튼은 액션이 있으면 Tab의 자리다. 꺼진 앱 버튼은 빠진다. 포커스 테는 tree가 얹는다.</li>
+            <li>타이틀 바 자체는 포커스를 받지 않는다.</li>
+          </ul>
+        </div>
+
+        <h3>보조 기술이 읽는 것</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>대상</th><th>역할</th><th>이름</th></tr></thead>
+            <tbody>
+              <tr><td><code>caption_element</code></td><td><code>title_bar</code> — UIA는 <code>UIA_TitleBarControlTypeId</code>, macOS는 <code>AXGroup</code></td><td><code>title</code></td></tr>
+              <tr><td>창 버튼 · 앱 버튼</td><td><code>button</code> — <strong>이름이 있을 때만</strong></td><td>툴팁</td></tr>
+              <tr><td>macOS 시스템 타이틀 바로 옮긴 앱 버튼</td><td>AppKit 버튼</td><td><code>tooltip</code> (<code>accessibilityLabel</code>)</td></tr>
+              <tr><td>창 caption이 없는 플랫폼의 타이틀 바</td><td>숨는다 — 보이는 경로에서 빠져 읽히지 않는다</td><td>—</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose small">
+          <ul>
+            <li>창 버튼과 앱 버튼은 <code>button_element</code>이고 기본 접근 규칙을 쓴다. 누를 액션이 있고 이름(접근 이름, 없으면 검색 라벨, 없으면 툴팁)이 있을 때만 <code>button</code> 역할이다 (<code>ui_element.h</code>의 <code>accessibility()</code> 주석).</li>
+            <li>근거: <code>caption_element.cpp:200-203</code>(역할), <code>caption_element.cpp:113-116</code>(숨김), <code>uia_provider.cpp:87</code>, <code>accessibility_mapping.cpp:158</code>, <code>macos_app.mm:1817-1819</code>. <code>tests/app_bar_element_tests.cpp</code>가 창 caption이 없는 플랫폼에서 접근 tree가 비는 것을 못 박는다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="platforms" data-tab="플랫폼">
+        <header class="sec-head">
+          <h2>앱이 그리는 곳은 Windows와 macOS borderless뿐</h2>
+          <p class="lede">그리기 코드는 하나지만, 앱이 타이틀 바를 그리는가(<code>current_ui_platform().window_caption</code>)와 누가 판정하는가가 플랫폼마다 다르다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>항목</th><th>Windows</th><th>macOS (기본)</th><th>macOS <code>borderless</code></th><th>iOS · Android</th></tr></thead>
+            <tbody>
+              <tr><td><code>window_caption</code></td><td>참</td><td>거짓</td><td>참</td><td>거짓</td></tr>
+              <tr><td>타이틀 바를 그리나</td><td>앱이 그린다. 주 창은 만들자마자 시스템 caption을 떼고 비클라이언트를 0으로 만든다</td><td>시스템 타이틀 바. <code>caption_element</code>는 높이 0으로 숨는다</td><td>앱이 그린다</td><td>숨는다 (높이 0)</td></tr>
+              <tr><td>드래그·창 버튼 판정</td><td>OS의 물음(<code>WM_NCHITTEST</code>)에 host가 tree의 타이틀 바 자리로 답한다</td><td>시스템</td><td>host가 같은 계산으로 판정한다. 시스템 메뉴 칸·크기 조절 가장자리 없음</td><td>—</td></tr>
+              <tr><td>창 버튼 집합의 출처</td><td>주 창 <code>window_config::caption</code>(한 번), 보조 창 <code>ui_window::caption</code></td><td>시스템 버튼</td><td>tree의 설정</td><td>—</td></tr>
+              <tr><td>tree에 타이틀 바가 없을 때</td><td>맨 위 36 논리 픽셀이 드래그 띠</td><td>상관없다</td><td>드래그할 자리가 없다</td><td>—</td></tr>
+              <tr><td>앱 버튼</td><td>타이틀 바 안</td><td>타이틀 바 오른쪽 끝 부속 view (28×22점 버튼)</td><td>타이틀 바 안</td><td>—</td></tr>
+              <tr><td>더블클릭</td><td>OS 기본 처리(최대화)</td><td>시스템</td><td>시스템 설정(타이틀 바를 두 번 클릭할 때)을 따른다</td><td>—</td></tr>
+              <tr><td>드래그 중 자리 고치기 (<code>on_window_moving</code>)</td><td>부르지 않는다</td><td>부르지 않는다</td><td>테두리 없는 주 창에서 부른다</td><td>—</td></tr>
+              <tr><td>접근 역할</td><td>UIA TitleBar</td><td>읽히지 않는다 (숨음)</td><td><code>AXGroup</code></td><td>읽히지 않는다 (숨음)</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <ul>
+            <li>macOS에서 앱이 타이틀 바를 그리는가는 플랫폼에 하나뿐이라(<code>ui_platform</code>) 창마다 가를 수 없다. <code>borderless</code>면 보조 창도 같은 모양이다.</li>
+            <li>macOS 주 창의 제목은 <code>macos::application_config::title</code>이고, 보조 창의 제목은 <code>ui_window::caption</code>의 <code>title</code>이다.</li>
+            <li>모바일에서 타이틀 바를 넣어도 오류는 없다. 버튼도 크기 0으로 놓여 눌리지 않는다. 같은 tree를 데스크톱과 나눠 써도 된다.</li>
+            <li>이 표는 코드(<code>caption_surface.cpp</code>, <code>macos_app.mm</code>, <code>macos_app.h</code>)를 읽어 모은 것이다. 네 플랫폼 어느 것에서도 이 문서를 쓰며 실행해 보지 않았다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="troubleshooting" data-tab="문제 해결">
+        <header class="sec-head">
+          <h2>조용히 틀리는 자리</h2>
+          <p class="lede">오류 없이 그림과 판정이 어긋나거나, 엉뚱한 자리가 드래그되거나, 스크린 리더가 못 읽는 경우다. 원인 → 해결 → 확인 순서로 적었다.</p>
+        </header>
+
+        <h3>실행 중에 버튼이나 제목을 바꿨더니 그림만 바뀐다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>Windows 주 창의 판정용 버튼 집합·치수와 OS 제목은 <code>window_config::caption</code>에서 창을 만들 때 한 번 읽는다. tree의 <code>buttons</code>·<code>metrics</code>·<code>title</code>만 바꾸면 판정·창 스타일·작업 표시줄 제목은 옛 값이다. 따라오는 것은 띠의 자리와 앱 버튼·client 칸뿐이다.</dd>
+          <dt>해결</dt><dd>주 창의 창 버튼 집합과 치수는 실행 중에 바꾸지 않는다. 바뀌어야 하는 창이면 보조 창(<code>ui_window</code>)으로 띄운다. 보조 창은 frame마다 <code>ui_window::caption</code>을 다시 싣는다.</dd>
+          <dt>확인</dt><dd>판정 지도처럼 버튼 자리를 눌러 본다. 그린 버튼과 실행되는 버튼이 같다.</dd>
+        </dl>
+
+        <h3>스크린 리더가 창 버튼을 읽지 못한다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>창 버튼의 툴팁이 비었다. 창 버튼의 이름은 <code>minimize_tooltip</code>·<code>maximize_tooltip</code>·<code>close_tooltip</code>뿐이고 기본은 빈 텍스트다. 데모의 독립 창 타이틀 바(<code>make_taskbar_window_caption</code>)도 닫기 툴팁만 준다.</dd>
+          <dt>해결</dt><dd>버튼마다 툴팁을 준다. 앱 버튼도 <code>tooltip</code>이 유일한 이름이다.</dd>
+          <dt>확인</dt><dd>접근 tree에서 창 버튼이 <code>button</code> 역할과 이름으로 선다.</dd>
+        </dl>
+
+        <h3>타이틀 바를 그리지 않는데 창 위쪽이 드래그된다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>tree에 <code>caption_element</code>가 없으면 Windows는 맨 위 36 논리 픽셀을 기본 띠로 판정하고 오른쪽 끝에 보이지 않는 창 버튼을 세운다. tree가 서기 전 첫 frame과 같은 답이다.</dd>
+          <dt>해결</dt><dd>타이틀 바를 담고 <code>set_visible(false)</code>로 숨긴다. 숨긴 타이틀 바에는 띠가 없다.</dd>
+          <dt>확인</dt><dd>판정 지도에서 "caption: 없음"과 "caption: 숨김"을 견준다.</dd>
+        </dl>
+
+        <h3>타이틀 바 위의 검색 칸을 누르면 창이 드래그된다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>그 element에 <code>set_caption_client(true)</code>가 없다. 또는 왼쪽 40 논리 픽셀의 시스템 메뉴 칸에 겹쳤다. 시스템 메뉴 칸은 창 버튼처럼 드래그보다 먼저 판정되어 client로 뒤집히지 않는다.</dd>
+          <dt>해결</dt><dd>표시를 달고, 시스템 메뉴 칸을 피해 둔다. 명령 팔레트 입구(<code>make_command_palette_entry</code>)는 표시를 스스로 단다. 타이틀 바 다음에 담아야 위에 그려진다.</dd>
+          <dt>확인</dt><dd>판정 지도의 "드래그 → client로 뒤집힌 칸"이 그 자리를 덮는다.</dd>
+        </dl>
+
+        <h3>앱 버튼이 보이지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd><code>caption_app_button::action</code>이 비었다. 액션이 없는 앱 버튼은 만들지 않는다. macOS 시스템 타이틀 바의 부속 view도 같은 버튼만 옮긴다.</dd>
+          <dt>해결</dt><dd>누를 수 없게 두려면 액션을 주고 <code>enabled = false</code>로 끈다.</dd>
+          <dt>확인</dt><dd>tree에서 <code>ui_element_kind::caption_app_button</code>과 그 <code>key</code>로 버튼을 찾는다.</dd>
+        </dl>
+
+        <h3>모바일에서 타이틀 바가 보이지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>정상이다. 창 caption이 없는 플랫폼에서 타이틀 바는 숨고 높이가 0이다. 시스템 타이틀 바를 쓰는 macOS 창도 같다.</dd>
+          <dt>해결</dt><dd><code>current_ui_platform().window_caption</code>이 거짓이면 맨 위에 <a class="xref" href="c-app-bar.html">앱 바</a>를 둔다. 높이는 <code>height_for</code>로 재면 0이 나와 내용이 맨 위부터 선다.</dd>
+          <dt>확인</dt><dd><code>caption_element::height_for</code>가 0을 돌려준다.</dd>
+        </dl>
+
+        <h3 id="faq">자주 묻는 질문</h3>
+        <div class="faq-list">
+          <details class="faq"><summary>타이틀 바에 설정 버튼을 넣으려면?</summary><div class="faq-a"><p class="faq-short"><code>caption_config::app_buttons</code>에 <code>caption_app_button</code>{<code>key</code>, <code>glyph</code>, <code>tooltip</code>, <code>action</code>}을 넣는다.</p><p>창 버튼 바로 왼쪽에 서고, 드래그가 아니라 client로 판정되며, Tab의 자리다. Windows 주 창이면 같은 설정을 <code>window_config::caption</code>에도 준다 (<a class="xref" href="#usage-app-buttons">앱 버튼 두기</a>).</p></div></details>
+          <details class="faq"><summary>최대화 버튼을 없애면 더블클릭 최대화도 막히나?</summary><div class="faq-a"><p class="faq-short">막힌다. 빠진 버튼은 그 창 스타일도 빠져 더블클릭·Win+↑·시스템 메뉴의 최대화가 함께 멎는다.</p><p>크기 조절 테두리와 시스템 메뉴는 버튼 집합과 상관없이 남는다.</p></div></details>
+          <details class="faq"><summary>타이틀 바를 창 아래에 둘 수 있나?</summary><div class="faq-a"><p class="faq-short">있다. 놓은 자리가 곧 드래그 띠다.</p><p>창 버튼과 시스템 메뉴 칸도 그리로 간다. 아래 가장자리 몇 픽셀은 여전히 크기 조절이다. Alt+Space의 메뉴는 띠의 왼쪽 아래에서 열리고 OS가 위로 뒤집는다.</p></div></details>
+          <details class="faq"><summary>타이틀 바 높이를 바꿀 수 있나?</summary><div class="faq-a"><p class="faq-short"><code>caption_config::metrics</code>의 <code>height</code>를 바꾼다.</p><p><code>arrange</code>는 slot 높이를 보지 않고 이 값 × 배율로 높이를 정한다. Windows 주 창이면 판정이 <code>window_config::caption</code>의 치수를 쓰므로 같은 값을 거기에도 준다.</p></div></details>
+          <details class="faq"><summary>창 버튼을 누르면 앱에 메시지가 오나?</summary><div class="faq-a"><p class="faq-short">최소화·최대화는 오지 않는다. 라이브러리가 창 명령을 실행한다.</p><p>닫기는 닫힘 요청이 되어 <code>ui_frame::close</code>(주 창)나 <code>ui_window::close</code>(보조 창)의 동작을 낸다. 크기와 자리가 바뀐 결과는 크기 메시지와 배치 보고로 온다 (<a class="xref" href="c-window.html#events">창의 이벤트</a>).</p></div></details>
+          <details class="faq"><summary>전체 화면에서 타이틀 바는 어떻게 하나?</summary><div class="faq-a"><p class="faq-short">앱이 정한다. 데모는 높이를 0으로 두어 줄을 접는다.</p><p>전체 화면 창은 어디를 눌러도 client라, 남겨 둔 타이틀 바의 창 버튼은 실행되지 않고 드래그도 되지 않는다.</p></div></details>
+          <details class="faq"><summary>macOS에서 타이틀 바가 안 보인다.</summary><div class="faq-a"><p class="faq-short">기본 macOS 창은 시스템 타이틀 바를 쓰므로 <code>caption_element</code>가 숨는다.</p><p>앱 버튼만 시스템 타이틀 바 오른쪽 끝으로 옮겨 선다. 앱이 그리려면 <code>macos::application_config::borderless</code>를 켠다.</p></div></details>
+          <details class="faq"><summary>모바일에서는 무엇을 쓰나?</summary><div class="faq-a"><p class="faq-short"><code>app_bar_element</code>다.</p><p><code>current_ui_platform().window_caption</code>으로 고른다. 데스크톱 tree를 그대로 써도 타이틀 바는 높이 0으로 숨는다 (<a class="xref" href="c-app-bar.html">앱 바</a>).</p></div></details>
+        </div>
+      </section>
+
+      <section class="sec" id="related" data-tab="관련">
+        <header class="sec-head">
+          <h2>함께 보는 문서</h2>
+          <p class="lede">타이틀 바와 짝이 되는 컴포넌트, 타이틀 바를 쓰는 조리법, 기대는 개념 문서다.</p>
+        </header>
+        <h3>관련 컴포넌트</h3>
+        <div class="prose"><ul>
+          <li><a class="xref" href="c-app-bar.html">앱 바</a> — <code>app_bar_element</code>. 창 caption이 없는 플랫폼의 맨 위 줄이다.</li>
+          <li><a class="xref" href="c-window.html">창</a> — 주 창과 보조 창, 창 배치의 저장과 복원. 타이틀 바 설정을 싣는 <code>window_config</code>·<code>ui_window</code>가 여기 있다.</li>
+          <li><a class="xref" href="c-command-palette.html">명령 팔레트</a> — 타이틀 바 가운데에 두는 검색 칸의 입구다.</li>
+          <li><a class="xref" href="c-menu-bar.html">메뉴 바</a> — 타이틀 바 아래의 파일·편집 메뉴 줄이다.</li>
+          <li><a class="xref" href="c-dialog.html">다이얼로그</a> — 창 안 다이얼로그의 제목 줄은 <code>dialog_caption_element</code>다.</li>
+          <li><a class="xref" href="c-button.html">버튼</a> — 창 버튼과 앱 버튼은 <code>button_element</code>다.</li>
+        </ul></div>
+        <h3>조리법</h3>
+        <div class="prose"><ul>
+          <li><a class="xref" href="window.html#build-caption">만들기: 캡션과 앱 바</a> — 앱 버튼, 겹친 검색 칸, 자리, 모바일, macOS 테두리 없는 도구 창.</li>
+          <li><a class="xref" href="window.html#build-windows">만들기: 창 하나와 여러 창</a> — 주 창 진입점과 보조 창의 타이틀 바.</li>
+          <li><a class="xref" href="window.html#lab">실습: caption 판정 지도</a></li>
+        </ul></div>
+        <h3>개념</h3>
+        <div class="prose"><ul>
+          <li><a class="xref" href="platforms.html">플랫폼과 host</a> — <code>ui_platform</code>과 플랫폼마다 다른 host.</li>
+          <li><a class="xref" href="ui-tree.html">불변 UI tree</a> — frame마다 다시 짓는 tree, 그리기 순서와 Tab 순서.</li>
+          <li><a class="xref" href="threads.html">스레드 모델</a> — UI·input·logic thread가 무엇을 부르나.</li>
+          <li><a class="xref" href="accessibility.html">접근성</a> — 역할과 이름이 플랫폼 낱말이 되는 자리.</li>
+        </ul></div>
+      </section>
+
+      <!-- auto:headers — tools/gen_pages.py가 manifest.json에서 채운다. 손으로 고치지 않는다. -->
+      <section class="sec" id="headers" data-toc="관련 헤더">
+        <header class="sec-head">
+          <h2>이 문서가 다루는 헤더</h2>
+          <p class="lede">이 문서의 내용이 기대는 공개 헤더다. 기호를 누르면 API 찾아보기에서 주석과 선언 원문을 본다.</p>
+        </header>
+        <div class="hdr-list">
+          <div class="hdr">
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/caption_element.h" target="_blank" rel="noopener">include/luil/ui/caption_element.h</a><span class="n">최상위 기호 5</span></div>
+            <div class="hdr-syms"><a href="api.html#caption-button-element-id" title="함수"><span class="kb f">f</span>caption_button_element_id</a><a href="api.html#caption-app-button" title="구조체"><span class="kb t">S</span>caption_app_button</a><a href="api.html#caption-config" title="구조체"><span class="kb t">S</span>caption_config</a><a href="api.html#caption-element" title="클래스"><span class="kb t">C</span>caption_element</a><a href="api.html#make-caption-tree" title="함수"><span class="kb f">f</span>make_caption_tree</a></div>
+          </div>
+          <div class="hdr">
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/caption_metrics.h" target="_blank" rel="noopener">include/luil/ui/caption_metrics.h</a><span class="n">최상위 기호 5</span></div>
+            <div class="hdr-syms"><a href="api.html#caption-ui-metrics" title="구조체"><span class="kb t">S</span>caption_ui_metrics</a><a href="api.html#default-caption-ui-metrics" title="상수"><span class="kb ">k</span>default_caption_ui_metrics</a><a href="api.html#caption-buttons" title="구조체"><span class="kb t">S</span>caption_buttons</a><a href="api.html#default-caption-buttons" title="상수"><span class="kb ">k</span>default_caption_buttons</a><a href="api.html#caption-button-hover" title="열거형"><span class="kb e">E</span>caption_button_hover</a></div>
+          </div>
+        </div>
+      </section>
+      <!-- /auto:headers -->
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+<script src="assets/captionhit.js"></script>
+<script src="assets/window-lab.js"></script>
+<script>
+  LuilWindowLab.setup(document.getElementById("ch-lab"));
+</script>
+</body>
+</html>

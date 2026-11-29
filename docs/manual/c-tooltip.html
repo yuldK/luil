@@ -1,0 +1,697 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>툴팁 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — 어느 요소에나 거는 호버 설명: set_tooltip 문자열, 마크다운과 직접 짠 내용, 지연과 모양, 머무름 카드, 보조 기술이 읽는 것, 터치와 키보드에서 서지 않는 이유와 문제 해결.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+<style>
+  /* 호버 한 번이 지나가는 길 */
+  .ev-path { margin: 0; padding-left: 1.6em; display: grid; gap: 4px; font-size: var(--fs-sm); }
+  .ev-path li::marker { font-family: var(--font-code); color: var(--accent-ink); }
+  .ev-path .who { font-size: var(--fs-xs); color: var(--fg-3); margin-right: 6px; }
+  /* 문제 해결: 원인·해결·확인 */
+  .fix { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; margin: 0 0 6px; font-size: var(--fs-sm); }
+  .fix dt { color: var(--fg-3); font-weight: 600; }
+  .fix dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+  @media (max-width: 480px) { .fix { grid-template-columns: minmax(0, 1fr); gap: 2px; } .fix dd { margin-bottom: 6px; } }
+  /* 다섯 열 표는 좁은 화면에서 줄이지 않고 가로로 넘겨 본다 */
+  .t-wide { min-width: 760px; }
+</style>
+</head>
+<body data-page="c-tooltip">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head c-head">
+      <div class="crumbs" data-auto></div>
+      <figure class="c-preview"><img data-preview="tooltip" alt="luil이 그린 툴팁. 복사 아이콘 버튼 바로 아래에 테두리가 있는 한 줄 상자가 떠 있고 '클립보드에 복사 (⌘C)'라고 적혀 있다" width="320" height="180"></figure>
+      <div class="c-title">
+        <h1>툴팁</h1>
+        <p class="summary">어느 요소에나 거는 호버 설명이다. <code>set_tooltip</code>으로 문자열을, <code>set_tooltip_content</code>로 마크다운이나 직접 짠 내용을 달면 표면이 지연 시계와 자리를 맡고, 마우스·펜이 머무를 때만 뜬다.</p>
+        <p class="c-types"><code>ui_element::set_tooltip</code> <code>tooltip_config</code> <code>tooltip_delay</code> <code>make_markdown_tooltip</code> <code>hover_dwell_target</code></p>
+      </div>
+    </header>
+
+    <div class="doc-body" data-tabs>
+
+      <section class="sec" id="overview" data-tab="개요">
+        <header class="sec-head">
+          <h2>툴팁은 요소에 다는 설명이다</h2>
+          <p class="lede">따로 만드는 요소가 아니다. 어느 요소에든 설명을 달면 마우스나 펜이 그 위에 머물 때 표면이 상자를 그린다. 앱은 열림도 시계도 들지 않는다.</p>
+        </header>
+        <div class="prose">
+          <p>아이콘 버튼의 뜻과 단축키를 알리거나, 텍스트 버튼이 하는 일을 한 줄로 보충하거나, 꺼진 버튼이 왜 꺼졌는지 말하는 데 쓴다. 요소에 <code>set_tooltip</code>으로 문자열을, <code>set_tooltip_content</code>로 마크다운이나 직접 짠 내용을 달면 끝이다. 호버가 시작된 시각과 포인터 자리는 input thread의 <code>interaction_controller</code>가 적고, 지연이 지났는지는 그리는 쪽이 판정해 <code>ui_tree</code>가 맨 위에 상자를 얹는다 (<code>ui_tree.h:225-226</code>).</p>
+        </div>
+
+        <h3>세 가지 모양</h3>
+        <div class="table-wrap">
+          <table class="t t-wide">
+            <thead><tr><th>모양</th><th>다는 법</th><th>상자</th><th>지연</th><th>상자 안의 입력</th></tr></thead>
+            <tbody>
+              <tr><td>문자열</td><td><code>set_tooltip(text)</code></td><td>작은 텍스트 한 줄. 높이 22, 안쪽 여백 5 (논리 픽셀)</td><td>500ms 고정 (<code>tooltip_delay</code>)</td><td>없다. 포인터가 요소를 벗어나면 사라진다</td></tr>
+              <tr><td>마크다운</td><td><code>set_tooltip_content(make_markdown_tooltip(…))</code></td><td>제목·목록·코드·링크. 폭 기본 320</td><td><code>tooltip_config::delay</code> (기본 500ms)</td><td>링크 클릭과 세로 휠. 요소와 상자 사이를 건너도 열려 있다</td></tr>
+              <tr><td>직접 짠 내용</td><td><code>set_tooltip_content(config)</code>, <code>config.content</code>에 tree</td><td>내용 tree의 크기에 <code>padding</code>을 더한 크기</td><td>같다</td><td>내용 tree 요소의 클릭·커서와 세로 휠</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <p>둘을 함께 달면 내용이 그려지고 문자열은 보조 기술의 도움말로 남는다. 내용을 지우면 문자열 표시로 돌아간다 (<code>ui_element.h:1266-1269</code>).</p>
+        </div>
+
+        <h3>이 컴포넌트가 맞나</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>하고 싶은 것</th><th>쓰는 것</th><th>문서</th></tr></thead>
+            <tbody>
+              <tr><td>버튼의 뜻이나 단축키를 한 줄로</td><td><code>set_tooltip</code></td><td><a class="xref" href="#usage">이 문서</a></td></tr>
+              <tr><td>제목·목록·코드·링크가 든 설명</td><td><code>make_markdown_tooltip</code></td><td><a class="xref" href="#usage-markdown">이 문서</a></td></tr>
+              <tr><td>이미지나 여러 요소를 직접 짠 설명</td><td><code>tooltip_config::content</code></td><td><a class="xref" href="#usage-content">이 문서</a></td></tr>
+              <tr><td>포인터가 머무르면 앱이 미리보기 판을 연다</td><td><code>hover_dwell_target</code></td><td><a class="xref" href="#usage-dwell">이 문서</a></td></tr>
+              <tr><td>숨은 툴바를 호버로 드러내는 띠</td><td><code>hover_region_target</code></td><td><a class="xref" href="popups.html#build-dwell">머무름과 호버 영역</a></td></tr>
+              <tr><td>터치와 키보드에서도 서야 하는 안내, 처음 쓰는 기능 소개</td><td>티칭 팁</td><td><a class="xref" href="c-teaching-tip.html#overview">티칭 팁</a></td></tr>
+              <tr><td>누르면 열리는 판 (메뉴, 목록)</td><td>팝업·메뉴·드롭다운</td><td><a class="xref" href="c-popup.html#overview">팝업</a> · <a class="xref" href="c-menu.html#overview">메뉴</a> · <a class="xref" href="c-dropdown.html#overview">드롭다운</a></td></tr>
+              <tr><td>작업의 결과나 상태를 알림</td><td>토스트·인포 바</td><td><a class="xref" href="c-toast.html#overview">토스트</a> · <a class="xref" href="c-info-bar.html#overview">인포 바</a></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>상태는 누가 드는가</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>값</th><th>임자</th><th>싣는 자리</th></tr></thead>
+            <tbody>
+              <tr><td>설명 문자열, 커스텀 내용, 지연, 모양</td><td>앱. frame을 지을 때 요소에 단다. 게시한 뒤에는 불변이다</td><td><code>set_tooltip</code> · <code>set_tooltip_content</code></td></tr>
+              <tr><td>어느 요소 위에서 호버가 시작됐나, 시작 시각, 포인터 자리</td><td>input thread의 <code>interaction_controller</code></td><td><code>interaction_snapshot::hovered</code> · <code>hover_started_at</code> · <code>hover_point</code></td></tr>
+              <tr><td>지연이 지났나 (지금 상자를 그릴 때인가)</td><td>그리는 쪽이 판정한다</td><td>— (시작 시각 + 지연과 지금 시각)</td></tr>
+              <tr><td>떠 있는 커스텀 상자 안의 호버·눌림·스크롤</td><td>controller</td><td><code>interaction_snapshot::tooltip</code> (<code>tooltip_interaction</code>)</td></tr>
+              <tr><td>상자의 화면 자리</td><td>tree가 계산한다. 그리기·hit test·커서가 같은 답을 쓴다</td><td><code>ui_tree::place_tooltip</code></td></tr>
+              <tr><td>머무름 시계</td><td>controller. 찬 것과 끝난 것만 앱 메시지로 온다</td><td><code>ui_element::set_hover_dwell</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">툴팁은 보조 설명이다</span>터치에는 호버가 없고 키보드 포커스로는 서지 않는다. 이 설명이 없으면 쓸 수 없는 화면을 만들지 않는다. 꼭 필요한 정보는 화면의 텍스트나 접근 이름으로도 둔다.</div></div>
+      </section>
+
+      <section class="sec" id="usage" data-tab="사용 예">
+        <header class="sec-head">
+          <h2>버튼에 설명 한 줄을 단다</h2>
+          <p class="lede"><code>set_tooltip</code>을 부르면 끝이다. 요소가 hit 대상이 되어 마우스·펜이 500ms 머물면 상자가 뜬다. <code>examples/widgets</code>의 코드다.</p>
+        </header>
+        <div class="code" data-lang="cpp" data-src="examples/widgets/controls_section.cpp:58-66" data-path="examples/widgets/controls_section.cpp" data-start="58"><script type="text/plain">
+        // 아이콘 버튼: 글리프는 내장 codicon에서 고른다.
+        luil::button_config icon_config {};
+        icon_config.glyph = luil::codicons::icon_add;
+        icon_config.corner_radius = 3.0f;
+        auto icon_button { std::make_unique<luil::button_element>(luil::ui_element_id { kind_icon_button }, icon_config) };
+        icon_button->set_tooltip(u8"하나 더한다");
+        icon_button->set_cursor(luil::ui_cursor::hand);
+        icon_button->set_action(luil::ui_trigger::left_click, luil::make_message_action(increment_intent {}));
+        row->add(std::move(icon_button), 30.0f);
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>문자열 하나가 전부다. 열림도 시계도 앱 상태에 없고, 다음 frame에 같은 문자열을 다시 달면 된다.</li>
+            <li>툴팁을 달면 요소가 hit 대상이 된다 (<code>ui_element::interactive</code>). 액션이 없는 요소도 호버를 받는다.</li>
+            <li>글리프뿐인 아이콘 버튼은 이 문자열이 보조 기술이 읽는 이름이기도 하다. 이름이 없으면 버튼으로 서지 않는다 (<a class="xref" href="#keyboard">키보드·접근성</a>).</li>
+            <li>문자열은 한 줄로 그린다. 여러 줄이나 링크가 필요하면 아래의 마크다운 툴팁을 쓴다.</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-shortcut">단축키를 함께 보이기</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1103-1113" data-path="examples/demo/workbench_page.cpp" data-start="1103"><script type="text/plain">
+        const std::array<luil::app_command, 2> commands { luil::make_undo_commands(undo_state()) };
+        const auto history_button = [&row](std::u8string owner, std::u8string text, const char32_t glyph, const luil::app_command& command, luil::ui_action action) {
+            luil::text_button_config button_config {};
+            button_config.text = std::move(text);
+            button_config.glyph = glyph;
+            auto button { std::make_unique<luil::text_button_element>(workbench_id(std::move(owner)), std::move(button_config)) };
+            button->set_action(luil::ui_trigger::left_click, std::move(action));
+            button->set_tooltip(luil::command_tooltip(command));
+            button->set_enabled(command.enabled);
+            row->add_fit(std::move(button));
+        };
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>command_tooltip</code>은 명령표의 이름 뒤에 실제로 쓰는 첫 단축키를 괄호로 붙인다. 예: "확대 (Ctrl+=)". 단축키가 없으면 이름 그대로다. 사용자가 다시 정한 단축키도 따른다. 이름과 조합을 따로 가졌다면 <code>label_with_shortcut(label, chord)</code>다 (<code>tests/keyboard_shortcut_tests.cpp:276-283</code>).</li>
+            <li>보이는 단축키와 실제 키가 한 명령표에서 나온다. 문자열을 손으로 쓰면 둘이 어긋날 수 있다. 명령표는 <a class="xref" href="c-shortcut.html#overview">단축키</a>와 <a class="xref" href="buttons.html#build-tooltips">툴팁과 명령표</a>에 있다.</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-disabled">꺼진 버튼이 왜 꺼졌는지 알리기</h3>
+        <div class="code" data-lang="cpp" data-src="tests/accessibility_tests.cpp:1866-1872" data-path="tests/accessibility_tests.cpp" data-start="1866"><script type="text/plain">
+    luil::text_button_element button { luil::ui_element_id { kind_item, u8"send" }, { .text = u8"보내기" } };
+    button.set_enabled(false);
+    button.set_tooltip(u8"받는 사람이 없습니다");
+    const luil::access_info info { luil::access_info_of(button) };
+    REQUIRE(info.enabled == false);
+    REQUIRE(info.help == u8"받는 사람이 없습니다");
+    REQUIRE(info.live == luil::access_live::off);
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>꺼진 요소도 툴팁을 위해 hit는 된다. 실행만 막히므로 마우스를 올리면 이유가 뜬다 (<code>tests/ui_element_tests.cpp:354</code>).</li>
+            <li>같은 문자열이 보조 기술에는 도움말(UIA HelpText)로 간다. 꺼진 버튼은 이름과 이유를 지닌 채 접근 tree에 남는다.</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-markdown">마크다운 툴팁 만들기</h3>
+        <div class="code" data-lang="cpp" data-src="examples/widgets/controls_section.cpp:23-34" data-path="examples/widgets/controls_section.cpp" data-start="23"><script type="text/plain">
+        [[nodiscard]] luil::tooltip_config make_counter_tooltip()
+        {
+            return luil::make_markdown_tooltip({
+                .text = u8"### 카운터를 하나 더합니다\n\n**마크다운**과 *강조*, `인라인 코드`를 표시합니다. "
+                        u8"툴팁 위로 이동해도 열린 채로 유지됩니다.\n\n"
+                        u8"- 여러 줄 설명과 목록\n- 클릭할 수 있는 링크\n\n"
+                        u8"```cpp\nbutton->set_tooltip_content(\n    make_markdown_tooltip(help));\n```\n\n"
+                        u8"[여기를 눌러 카운터 더하기](app:increment)",
+                .activate_link
+                = [](const std::u8string_view destination) -> luil::input_action { return destination == u8"app:increment" ? luil::make_app_action(increment_intent {}) : luil::input_action {}; },
+            });
+        }
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/widgets/controls_section.cpp:69-73" data-path="examples/widgets/controls_section.cpp" data-start="69"><script type="text/plain">
+        auto text_button { std::make_unique<luil::text_button_element>(luil::ui_element_id { kind_counter_button }, luil::text_button_config { .text = u8"하나 더" }) };
+        text_button->set_cursor(luil::ui_cursor::hand);
+        text_button->set_tooltip(u8"카운터를 하나 더합니다. 제목·설명·코드가 있는 커스텀 툴팁입니다.");
+        text_button->set_tooltip_content(make_counter_tooltip());
+        text_button->set_action(luil::ui_trigger::left_click, luil::make_message_action(increment_intent {}));
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>make_markdown_tooltip(config, width, appearance)</code>는 마크다운을 그 폭에서 재서 배율 1로 레이아웃을 마친 tree를 <code>tooltip_config::content</code>에 담아 돌려준다. 폭은 기본 320 논리 픽셀이다.</li>
+            <li>링크는 <code>markdown_config::activate_link</code>가 목적지를 보고 앱 액션을 돌려준다. 링크가 아니면 빈 액션 <code>luil::input_action {}</code>을 돌려준다. 콜백이 없으면 링크는 표시만 한다.</li>
+            <li>예제는 <code>set_tooltip</code>도 함께 단다. 문자열은 보조 기술이 읽는 요약으로 남는다.</li>
+            <li>CommonMark의 제목·목록·코드 블록·링크 같은 문법은 <a class="xref" href="c-markdown.html#overview">마크다운</a> 요소와 같다.</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-content">직접 짠 내용 달기</h3>
+        <div class="code" data-lang="cpp" data-label="두 줄짜리 커스텀 툴팁 (직접 작성)" data-compile="pre-tip-content"><script type="text/plain">
+// 두 줄짜리 설명이다. 내용 tree는 배율 1의 논리 좌표로 레이아웃을 끝내 둔다 (`tooltip_config`의 규약).
+[[nodiscard]] luil::tooltip_config make_save_tooltip()
+{
+    constexpr float width { 260.0f };
+    luil::label_config title { .text = u8"저장", .font_size = 13.0f, .weight = luil::font_weight::semibold, .color = luil::label_color_role::primary };
+    luil::label_config hint { .text = u8"바꾼 내용을 파일에 씁니다.", .color = luil::label_color_role::dim };
+    const float title_height { luil::label_element::height_for(title) };
+    const float hint_height { luil::label_element::height_for(hint) };
+
+    luil::stack_config column {};
+    column.spacing = 4.0f;
+    auto content { std::make_unique<luil::stack_element>(luil::ui_element_id { luil::ui_element_kind::root, u8"save-tooltip" }, column) };
+    content->add(std::make_unique<luil::label_element>(luil::ui_element_id { luil::ui_element_kind::none, u8"save-tooltip-title" }, title), title_height);
+    content->add(std::make_unique<luil::label_element>(luil::ui_element_id { luil::ui_element_kind::none, u8"save-tooltip-hint" }, hint), hint_height);
+
+    luil::tooltip_config config {};
+    // root의 bounds가 내용 크기다. 레이아웃을 하지 않았거나 크기가 0이면 없는 내용이 되어 문자열 툴팁으로 돌아간다.
+    config.content = std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::move(content), { 0.0f, 0.0f, width, title_height + column.spacing + hint_height }, 1.0f));
+    config.delay = std::chrono::milliseconds { 700 };
+    return config;
+}
+
+void decorate(luil::ui_element& save_button)
+{
+    // 문자열은 보조 기술의 도움말(UIA HelpText)과 내용이 없을 때의 표시다. 그대로 둔다.
+    save_button.set_tooltip(u8"저장 (Ctrl+S)");
+    save_button.set_tooltip_content(make_save_tooltip());
+}
+</script></div>
+        <script type="text/plain" id="pre-tip-content" data-prelude>
+#include "luil/ui/label_element.h"
+#include "luil/ui/stack_element.h"
+#include "luil/ui/ui_element.h"
+#include "luil/ui/ui_tree.h"
+#include <chrono>
+#include <memory>
+#include <string>
+#include <utility>
+namespace sample {
+/*SAMPLE*/
+}
+</script>
+        <div class="prose">
+          <ul>
+            <li>내용 tree의 root <code>bounds()</code>가 내용 크기다. 빈 tree, 레이아웃을 마치지 않은 root, 숨은 root, 크기가 없는 root는 없는 내용으로 보고 문자열 표시로 돌아간다.</li>
+            <li>내용 tree는 배율 1의 논리 좌표로 지어 두면 여러 요소·창·배율이 함께 쓴다. 그릴 때 소유 표면의 배율을 곱한다.</li>
+            <li>내용 안 요소의 액션(<code>set_action</code>)은 클릭에 실행된다. 키보드 포커스와 텍스트 편집은 받지 않는다. 그런 판은 팝업으로 짓는다 (<a class="xref" href="c-popup.html#overview">팝업</a>).</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-look">지연과 모양 바꾸기</h3>
+        <div class="code" data-lang="cpp" data-label="지연·여백·색을 준 마크다운 툴팁 (직접 작성)" data-compile="pre-tip-look"><script type="text/plain">
+// 셋째 인자의 tooltip_config가 모양을 정한다. content는 make_markdown_tooltip이 채운다.
+void decorate(luil::ui_element& element)
+{
+    luil::tooltip_config look {};
+    look.delay = std::chrono::milliseconds { 800 };
+    look.padding = 10.0f;
+    look.corner_radius = 6.0f;
+    // 색은 구체 값이 아니라 팔레트 선택자다. 그릴 때 불러 테마와 고대비를 따른다.
+    look.background = [](const luil::ui_color_palette& palette) { return palette.notice_background; };
+
+    element.set_tooltip(u8"자세히 보기");
+    element.set_tooltip_content(luil::make_markdown_tooltip({ .text = u8"**자세히** 보려면 문서를 연다." }, 280.0f, look));
+}
+</script></div>
+        <script type="text/plain" id="pre-tip-look" data-prelude>
+#include "luil/ui/markdown_element.h"
+#include "luil/ui/ui_element.h"
+#include <chrono>
+#include <string>
+#include <utility>
+namespace sample {
+/*SAMPLE*/
+}
+</script>
+        <div class="prose">
+          <ul>
+            <li>지연을 바꾸는 길은 커스텀 내용의 <code>tooltip_config::delay</code>뿐이다. 문자열 툴팁의 지연은 500ms로 고정이다.</li>
+            <li>음수 지연은 0, 음수나 비정상인 치수는 0, 그림자는 0~1로 다듬는다 (<code>ui_element.cpp:309-318</code>).</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-dwell">머무르면 미리보기를 연다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/gallery_page.cpp:622-626" data-path="examples/demo/gallery_page.cpp" data-start="622"><script type="text/plain">
+        dwell_card->set_hover_dwell(luil::hover_dwell_target {
+            .delay = std::chrono::milliseconds { 350 },
+            .on_dwell = luil::make_message_action(gallery_preview_intent { true }),
+            .on_end = luil::make_message_action(gallery_preview_intent { false }),
+        });
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/gallery_page.cpp:256-260" data-path="examples/demo/gallery_page.cpp" data-start="256"><script type="text/plain">
+        if (const auto* const preview { message.get<gallery_preview_intent>() }; preview != nullptr)
+        {
+            preview_open_ = preview->open;
+            return true;
+        }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>툴팁이 상자를 직접 그리는 것과 달리 머무름은 앱 메시지를 낸다. 포인터가 요소 위에서 <code>delay</code>(기본 350ms) 머물면 <code>on_dwell</code>이 한 번, 찬 뒤 떠나거나 누르거나 드래그가 시작되면 <code>on_end</code>가 한 번 온다.</li>
+            <li>앱은 메시지로 열림을 상태에 적고 다음 frame에 판을 짓는다. 판은 tree에 담아도 되고 팝업으로 띄워도 된다.</li>
+            <li>차기 전에 떠나거나 누르면 아무것도 나오지 않는다. 누른 뒤에는 요소를 떠났다 돌아올 때까지 다시 재지 않는다.</li>
+            <li>마우스·펜만이다. 터치에는 머무름이 없다. 액션 없이 머무름만 단 요소도 hit 대상이다 (<code>tests/hover_dwell_tests.cpp:135-148</code>).</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="config" data-tab="설정">
+        <header class="sec-head">
+          <h2>설정은 두 setter와 <code>tooltip_config</code>다</h2>
+          <p class="lede">문자열은 <code>set_tooltip</code> 하나라 고를 것이 없다. 지연과 모양은 커스텀 내용의 <code>tooltip_config</code>에 있다.</p>
+        </header>
+
+        <h3 id="config-tooltip"><code>tooltip_config</code>와 setter</h3>
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/ui_element.h:1061-1078,1266-1269" data-path="include/luil/ui/ui_element.h" data-start="1061"><script type="text/plain">
+    inline constexpr std::chrono::milliseconds tooltip_delay { 500 };
+    class ui_tree;
+
+    // 정보 표시용 hover 콘텐츠다. 내용은 배율 1의 논리 좌표로 배치한 독립 tree이고,
+    // root의 bounds가 내용 크기다. 그릴 때 소유 표면의 DPI를 적용하므로 여러 배율에서 공유할 수 있다.
+    // 포인터는 내용에 먼저 전달한다. 키보드 초점·접근 tree는 분리하며 읽을 요약은 소유 요소의 set_tooltip에 둔다.
+    struct tooltip_config
+    {
+        std::shared_ptr<const ui_tree> content {};
+        std::chrono::milliseconds delay { tooltip_delay };
+        float padding { 8.0f };
+        float gap { 3.0f };
+        float corner_radius { 4.0f };
+        float shadow { 0.16f };
+        // 비어 있으면 각각 tooltip_background·tooltip_border다.
+        std::function<ui_color(const ui_color_palette&)> background {};
+        std::function<ui_color(const ui_color_palette&)> border {};
+    };
+⋯@1266
+        void set_tooltip(std::u8string text);
+        // 커스텀 내용이 문자열 대신 표시된다. 빈 content로 지우면 문자열 표시로 돌아간다.
+        // 게시 후에는 내용 tree도 불변이다. 화면 밖으로 넘치는 내용은 표면 안에서 잘린다.
+        void set_tooltip_content(tooltip_config config);
+</script></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>이름</th><th>기본값</th><th>뜻 · 주의</th></tr></thead>
+            <tbody>
+              <tr><td><code>set_tooltip(text)</code></td><td>빈 문자열</td><td>문자열 툴팁이자 보조 기술의 도움말, 이름의 마지막 후보다. 빈 문자열을 주면 문자열 툴팁이 없다</td></tr>
+              <tr><td><code>set_tooltip_content(config)</code></td><td>없음</td><td>유효한 내용이 문자열 대신 그려진다. <code>content</code>가 비면 지우고 문자열 표시로 돌아간다</td></tr>
+              <tr><td><code>tooltip_delay</code></td><td>500ms</td><td>문자열 툴팁의 지연. 바꿀 수 없다</td></tr>
+              <tr><td><code>tooltip_config::content</code></td><td>없음</td><td>배율 1의 논리 좌표로 레이아웃을 마친 독립 tree. root <code>bounds()</code>가 내용 크기다. 비었거나 레이아웃 전이거나 숨었거나 크기가 0이면 없는 내용이다</td></tr>
+              <tr><td><code>tooltip_config::delay</code></td><td>500ms</td><td>포인터가 들어온 뒤 상자가 서기까지. 음수는 0으로 다듬는다</td></tr>
+              <tr><td><code>padding</code></td><td>8</td><td>내용 둘레 여백 (논리 픽셀)</td></tr>
+              <tr><td><code>gap</code></td><td>3</td><td>포인터 자리가 없을 때 대상 아래와 상자 사이. 위로 뒤집을 때는 기준(포인터 또는 대상)과 상자 사이다</td></tr>
+              <tr><td><code>corner_radius</code></td><td>4</td><td>상자 모서리 반지름</td></tr>
+              <tr><td><code>shadow</code></td><td>0.16</td><td>그림자 진하기. 0~1로 다듬는다</td></tr>
+              <tr><td><code>background</code> · <code>border</code></td><td>없음</td><td>팔레트 선택자. 비면 <code>tooltip_background</code>·<code>tooltip_border</code>다. 그릴 때 부르므로 테마를 따른다</td></tr>
+              <tr><td><code>tooltip()</code> · <code>tooltip_content()</code> · <code>has_tooltip()</code></td><td>—</td><td>읽는 쪽이다. <code>tooltip_content()</code>는 유효한 내용이 없으면 <code>nullptr</code>이고, <code>has_tooltip()</code>은 문자열이 있거나 유효한 내용이 있을 때 참이다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <p>문자열 툴팁의 모양은 설정 칸이 없고 코드에 고정이다. 텍스트는 작은 폰트(<code>small_font_size</code>, 기본 11)에 <code>primary_foreground</code> 색이고, 상자는 높이 22, 안쪽 여백 5, 대상과의 간격 3, 모서리 2, 테두리 1(논리 픽셀)에 <code>tooltip_background</code>·<code>tooltip_border</code> 색이다 (<code>ui_tree.cpp:768-804</code>).</p>
+        </div>
+
+        <h3 id="config-markdown"><code>make_markdown_tooltip</code>과 <code>markdown_config</code></h3>
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/markdown_element.h:34-45,75-76" data-path="include/luil/ui/markdown_element.h" data-start="34"><script type="text/plain">
+    struct markdown_config
+    {
+        std::u8string text {};
+        float font_size { 12.0f };
+        float line_height { 18.0f };
+        float block_spacing { 8.0f };
+        // 링크를 눌렀을 때 앱 액션을 만든다. 없으면 링크는 표시만 한다.
+        std::function<input_action(std::u8string_view destination)> activate_link {};
+        // 블록을 폭에서 접는 자리를 고르는 규칙이다 (line_break.h). 비면 앱 스타일의 `text.wrap_policy`다
+        // (배치 문맥의 `style`, docs/wrap-policy-key-design.md). 적은 값이 스타일보다 앞선다.
+        std::optional<text::line_break_policy> line_break {};
+    };
+⋯@75
+    // 마크다운을 논리 좌표로 측정·배치해 툴팁에 붙일 내용으로 만든다.
+    [[nodiscard]] tooltip_config make_markdown_tooltip(markdown_config config, float width = 320.0f, tooltip_config appearance = {});
+</script></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>이름</th><th>기본값</th><th>뜻 · 주의</th></tr></thead>
+            <tbody>
+              <tr><td><code>text</code></td><td>빈 텍스트</td><td>마크다운 본문. HTML은 텍스트로 표시하고 외부 자원을 가져오지 않는다</td></tr>
+              <tr><td><code>font_size</code> · <code>line_height</code> · <code>block_spacing</code></td><td>12 · 18 · 8</td><td>본문 폰트 크기, 줄 높이, 블록 사이 간격 (논리 픽셀)</td></tr>
+              <tr><td><code>activate_link</code></td><td>없음</td><td>링크를 누르면 목적지를 받아 앱 액션을 만든다. 없으면 링크는 표시만 한다. input thread에서 불린다</td></tr>
+              <tr><td><code>line_break</code></td><td>앱 스타일의 <code>text.wrap_policy</code></td><td>줄을 접는 자리를 고르는 규칙. 적은 값이 스타일보다 앞선다</td></tr>
+              <tr><td><code>width</code> (둘째 인자)</td><td>320</td><td>마크다운을 이 폭에서 재서 내용 크기를 정한다. 0 이하나 비정상이면 320이다</td></tr>
+              <tr><td><code>appearance</code> (셋째 인자)</td><td><code>{}</code></td><td>지연·여백·색 같은 모양을 주는 <code>tooltip_config</code>. 그 <code>content</code>는 덮어쓴다</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 id="config-dwell"><code>hover_dwell_target</code></h3>
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/ui_element.h:716-728,1306-1306" data-path="include/luil/ui/ui_element.h" data-start="716"><script type="text/plain">
+    // 포인터가 이 element 위에 `delay` 동안 머무르면 낸다 (미리보기 카드 — hover-dwell-design.md).
+    //  - 머무름의 임자는 포인터 아래 element에서 root 쪽으로 처음 만나는 이 역할이다. 안쪽 자식 사이를 옮겨 다녀도
+    //    임자가 같으면 시계가 이어진다.
+    //  - 머무름이 찬 뒤 그 끝(`on_end`)이 한 번 온다: 임자를 떠남, 아무 버튼이나 누름, 끌기 시작. 가둠·popup이
+    //    덮어 hover가 그쪽으로 옮겨도 떠남이다.
+    //  - 차기 전에 떠나거나 누르면 아무것도 내지 않는다. 누른 뒤에는 임자를 떠났다 돌아올 때까지 다시 재지 않는다.
+    //  - 마우스·펜의 hover만 잰다. 터치에는 머무름이 없다.
+    struct hover_dwell_target
+    {
+        std::chrono::milliseconds delay { 350 };
+        ui_action on_dwell {};
+        ui_action on_end {};
+    };
+⋯@1306
+        void set_hover_dwell(std::optional<hover_dwell_target> target);
+</script></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>이름</th><th>기본값</th><th>뜻 · 주의</th></tr></thead>
+            <tbody>
+              <tr><td><code>delay</code></td><td>350ms</td><td>머문 뒤 <code>on_dwell</code>까지. 시계는 controller가 든다</td></tr>
+              <tr><td><code>on_dwell</code></td><td>없음</td><td>찼을 때 한 번 나갈 액션</td></tr>
+              <tr><td><code>on_end</code></td><td>없음</td><td>찬 뒤 요소를 떠남·아무 버튼 누름·드래그 시작·가둠이나 팝업이 덮어 호버가 옮겨 감에 한 번 나갈 액션</td></tr>
+              <tr><td><code>set_hover_dwell(target)</code></td><td>없음</td><td>요소에 머무름 역할을 단다. 임자는 포인터 아래에서 root 쪽으로 처음 만나는 머무름 역할이고, 꺼진 요소는 임자가 아니다</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 id="config-fields">컴포넌트가 받는 툴팁 칸</h3>
+        <div class="prose">
+          <p>컴포넌트가 버튼을 스스로 지을 때는 config의 <code>close_tooltip</code>·<code>toggle_tooltip</code> 같은 칸으로 그 버튼의 툴팁을 받는다. 글리프뿐인 버튼이면 이 문자열이 보조 기술이 읽는 이름이기도 하다 (<code>caption_element.h:27</code>). 비워 두면 라이브러리의 기본 문구를 쓰는 칸도 있고, 이름이 비면 접근 tree에서 빠지는 칸도 있으니 해당 헤더의 주석을 따른다.</p>
+        </div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>컴포넌트</th><th>칸</th></tr></thead>
+            <tbody>
+              <tr><td>티칭 팁</td><td><code>teaching_tip_config::close_tooltip</code></td></tr>
+              <tr><td>인포 바</td><td><code>info_bar_config::close_tooltip</code></td></tr>
+              <tr><td>다이얼로그 캡션</td><td><code>dialog_caption_config::close_tooltip</code></td></tr>
+              <tr><td>창 캡션</td><td><code>caption_config::minimize_tooltip</code> · <code>maximize_tooltip</code> · <code>close_tooltip</code></td></tr>
+              <tr><td>탭 바</td><td><code>tab_bar_config::step_back_tooltip</code> · <code>step_forward_tooltip</code> · <code>overflow_tooltip</code></td></tr>
+              <tr><td>사이드바</td><td><code>sidebar_config::toggle_tooltip</code></td></tr>
+              <tr><td>스플릿 버튼</td><td><code>split_button_config::tooltip</code> · <code>arrow_tooltip</code></td></tr>
+              <tr><td>체크</td><td><code>check_config::tooltip</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="sec" id="events" data-tab="이벤트">
+        <header class="sec-head">
+          <h2>문자열 툴팁은 메시지를 내지 않는다</h2>
+          <p class="lede">앱이 메시지를 받는 것은 커스텀 내용 안의 클릭(링크)과 머무름 카드뿐이다. 서고 거두는 일은 controller와 표면 안에서 끝난다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>사용자가 한 일</th><th>나는 것</th><th>스레드</th></tr></thead>
+            <tbody>
+              <tr><td>마우스·펜이 요소 위로 움직여 들어온다</td><td>메시지 없음. controller가 호버 대상·시작 시각·포인터 자리를 적는다</td><td><span class="thread-chip in">input</span></td></tr>
+              <tr><td>지연이 지난다</td><td>메시지 없음. tree가 시작 시각과 지연으로 판정해 상자를 그린다. 지연이 끝나는 시각은 <code>ui_tree::next_update</code>가 알려 다시 그리게 한다</td><td><span class="thread-chip ui">UI</span></td></tr>
+              <tr><td>커스텀 상자 안의 링크·요소를 누르고 같은 요소 위에서 뗀다</td><td>그 요소의 액션. 마크다운 링크는 <code>activate_link</code>가 돌려준 액션이다</td><td><span class="thread-chip in">input</span></td></tr>
+              <tr><td>커스텀 상자 위에서 휠을 돌린다</td><td>내용 스크롤. 앱 메시지 없음</td><td><span class="thread-chip in">input</span></td></tr>
+              <tr><td>문자열 툴팁이 떠 있을 때 포인터가 요소를 벗어난다, 표면을 떠난다, 드래그가 시작된다</td><td>사라진다. 메시지 없음</td><td><span class="thread-chip in">input</span></td></tr>
+              <tr><td>커스텀 상자가 떠 있을 때 포인터가 요소·상자·사이 간격을 모두 벗어난다, 표면을 떠난다, 창이 포커스를 잃는다, 상자 밖을 누른다, 드래그가 시작된다</td><td>거둔다. 메시지 없음</td><td><span class="thread-chip in">input</span></td></tr>
+              <tr><td>커스텀 상자가 떠 있을 때 아무 키나 누른다</td><td>거둔다. 메시지 없음. Esc는 거두는 데 쓰여 앱으로 가지 않는다</td><td><span class="thread-chip in">input</span></td></tr>
+              <tr><td>머무름 카드 위에 포인터가 머문다 · 떠나거나 누른다</td><td><code>on_dwell</code> · <code>on_end</code>가 돌려준 액션</td><td><span class="thread-chip in">input</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>호버 한 번이 상자가 되기까지</h3>
+        <ol class="ev-path">
+          <li><span class="who">사용자</span>마우스나 펜을 툴팁이 달린 요소 위로 움직인다. 같은 자리에서 되풀이된 이동 메시지는 실제 이동으로 치지 않는다 (<code>ui_interaction.cpp:536-538</code>).</li>
+          <li><span class="who">input thread</span><code>interaction_controller</code>가 hit test로 호버 대상을 정하고 <code>hover_started_at</code>을 적는다. 지연이 끝나기 전의 이동은 <code>hover_point</code>를 마지막 자리로 갱신한다 (<code>ui_interaction.cpp:4306-4316</code>).</li>
+          <li><span class="who">UI thread</span>그리는 쪽이 지금 시각에서 시작 시각을 뺀 값이 지연 이상이면 상자를 그린다. 포인터 자리가 있으면 그 x와 커서 높이만큼 아래(y + 20 논리 픽셀)에, 없으면 대상의 보이는 영역 아래에 놓고 아래가 모자라면 위로 뒤집는다 (<code>ui_tree.cpp:27-57</code>).</li>
+          <li><span class="who">input thread</span>상자가 뜬 뒤에는 포인터를 따라가지 않는다. 포인터가 요소와 상자와 그 사이 간격을 모두 벗어나면 거둔다.</li>
+        </ol>
+
+        <h3>앱이 할 일</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>받는 것</th><th>앱이 할 일</th></tr></thead>
+            <tbody>
+              <tr><td>(문자열 툴팁)</td><td>없다. 설명을 frame마다 요소에 달 뿐이고, 열림을 상태로 들지 않는다</td></tr>
+              <tr><td><code>activate_link(destination)</code>의 호출</td><td>목적지를 보고 앱 액션을 돌려준다 (문서 열기, 주소를 브라우저로 넘기기). URL을 직접 열거나 UI 상태를 고치지 않는다. 링크가 아니면 빈 액션을 돌려준다</td></tr>
+              <tr><td>머무름의 <code>on_dwell</code> 메시지</td><td>열림을 상태에 적고 build가 판을 짓는다</td></tr>
+              <tr><td>머무름의 <code>on_end</code> 메시지</td><td>열림을 지운다. 팝업으로 띄웠다면 남길 계기에는 빈 액션 <code>luil::input_action {}</code>을 돌려준다 (<a class="xref" href="popups.html#pitfalls">함정</a>)</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">콜백은 input thread에서 불린다</span><code>activate_link</code>와 머무름의 액션 람다는 앱 상태를 참조로 잡지 않는다. build 때의 값을 <strong>값으로 캡처</strong>해 메시지만 짓는다. 상태를 바꾸는 곳은 logic thread의 <code>handle</code> 하나다 (<a class="xref" href="messaging.html#s9">input_action</a>).</div></div>
+      </section>
+
+      <section class="sec" id="keyboard" data-tab="키보드·접근성">
+        <header class="sec-head">
+          <h2>키를 받지 않고, 문자열은 도움말로 읽힌다</h2>
+          <p class="lede">툴팁은 키보드 포커스를 받지 않고 포커스로 서지도 않는다. 보조 기술에는 문자열이 도움말로 가고, 이름이 없는 요소에서는 이름이 된다.</p>
+        </header>
+
+        <h3>키</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>상태</th><th>키</th><th>동작</th><th>근거</th></tr></thead>
+            <tbody>
+              <tr><td>문자열 툴팁이 떠 있다</td><td>아무 키</td><td>영향이 없다. 키로 거두는 길이 코드에 없다</td><td><code>ui_interaction.cpp:4231-4242</code></td></tr>
+              <tr><td>커스텀 상자가 떠 있다. 또는 그 요소 위에서 호버가 시작됐다</td><td>Esc 밖의 아무 키</td><td>상자를 거둔다. 키는 이어서 평소처럼 처리된다</td><td><code>ui_interaction.cpp:4231-4242</code></td></tr>
+              <tr><td>같은 상태</td><td>Esc</td><td>상자를 거두고 키를 삼킨다. 앱 정책의 <code>on_key</code>로 가지 않는다</td><td><code>ui_interaction.cpp:273-276</code> · <code>tests/tooltip_tests.cpp:355-356</code></td></tr>
+              <tr><td>키보드 포커스가 옮겨 간다</td><td>Tab · Shift+Tab</td><td>툴팁을 세우지 않는다. 시계를 세우는 곳이 포인터 이동(과 Windows의 창 버튼 호버)뿐이다</td><td><code>ui_interaction.cpp:4261-4304</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <ul>
+            <li>커스텀 상자 안의 요소는 Tab 순서에도 접근 tree에도 들지 않는다. 내용 tree는 주 tree와 분리돼 있고, 포인터가 먼저 내용에 전달된다 (<code>ui_element.h:1064-1066</code>, <code>tests/tooltip_tests.cpp:189-192</code>).</li>
+            <li>키보드 사용자에게 필요한 설명은 툴팁에만 두지 않는다. 접근 이름이나 화면의 텍스트로도 둔다.</li>
+          </ul>
+        </div>
+
+        <h3>보조 기술이 읽는 것</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>무엇</th><th>값</th><th>근거</th></tr></thead>
+            <tbody>
+              <tr><td>이름</td><td><code>set_access_name</code> → <code>set_search_label</code> → 툴팁 문자열 순. 앞이 비면 다음이다</td><td><code>ui_element.cpp:180-187</code></td></tr>
+              <tr><td>도움말 (UIA HelpText, macOS AXHelp, iOS accessibilityHint)</td><td>요소가 도움말을 따로 답하지 않았으면 툴팁 문자열. 입력 칸의 오류 텍스트가 있으면 그것이 먼저다</td><td><code>accessibility.cpp:122-124</code> · <code>uia_provider.cpp:617-621</code> · <code>accessibility_macos.mm:581-586</code> · <code>accessibility_ios.mm:744-749</code></td></tr>
+              <tr><td>커스텀 내용</td><td>접근 tree에 들지 않는다. 읽히는 것은 <code>set_tooltip</code>의 문자열뿐이다</td><td><code>tests/uia_provider_tests.cpp:528-545</code></td></tr>
+              <tr><td>꺼진 요소</td><td>툴팁은 뜬다. 보조 기술에는 <code>enabled = false</code>와 도움말이 함께 간다</td><td><code>tests/accessibility_tests.cpp:1864-1872</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <ul>
+            <li>글리프뿐인 아이콘 버튼은 툴팁이 이름이 되고, 같은 문자열이 도움말로도 간다. 그래서 이름과 도움말이 같은 텍스트다. 티칭 팁의 닫기 버튼이 그렇다 (<code>tests/accessibility_tests.cpp:1830</code>). 스크린 리더가 이것을 어떻게 읽는지는 들어 보지 않았다.</li>
+            <li>툴팁 문자열을 상태에 따라 바꾸면("맨 위에 고정" / "고정 풀기") 이름도 따라 바뀐다.</li>
+            <li>리스트·탭 바·스크롤바처럼 자기 텍스트를 세우지 않는 컨테이너에는 툴팁으로 이름을 주지 않는다. 화면에 상자가 뜬다. 화면에 나오지 않는 이름은 <code>set_access_name</code>이다 (<code>ui_element.h:1114-1122</code>). 이름 붙이는 법은 <a class="xref" href="accessibility.html#build-name">접근성</a>에 있다.</li>
+            <li>커스텀 내용을 줄 때도 읽혀야 할 요약은 <code>set_tooltip</code>에 둔다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="platforms" data-tab="플랫폼">
+        <header class="sec-head">
+          <h2>코드는 하나, 차이는 호버가 오느냐다</h2>
+          <p class="lede">그리기·시계·자리 계산은 모든 host가 같은 core 코드를 쓴다. 플랫폼마다 다른 것은 포인터 호버가 오는 길과 보조 기술의 다리다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t t-wide">
+            <thead><tr><th>항목</th><th>Windows</th><th>macOS</th><th>iOS</th><th>Android</th></tr></thead>
+            <tbody>
+              <tr><td>그리기·지연·자리</td><td colspan="4">같은 코드다</td></tr>
+              <tr><td>마우스·펜의 호버</td><td>선다</td><td>선다. 앱이 뒤에 있어도 보이는 창이면 호버가 온다 (<code>macos::application_config::inactive_hover</code>, 기본 참)</td><td>마우스·트랙패드의 호버 인식기가 마우스 이동으로 넘겨 선다 (<code>ios_app.mm:880-897</code>)</td><td>마우스·펜의 호버 이벤트를 포인터 이동으로 넘겨 선다 (<code>android_input.cpp:250-253</code>)</td></tr>
+              <tr><td>터치</td><td colspan="4">서지 않는다. 터치는 호버를 남기지 않는다 (<code>ui_interaction.cpp:533</code>)</td></tr>
+              <tr><td>키보드 포커스</td><td colspan="4">서지 않는다</td></tr>
+              <tr><td>보조 기술</td><td>UIA HelpText</td><td>AXHelp</td><td>accessibilityHint</td><td>소비하는 코드가 없다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <ul>
+            <li><strong>터치 앱</strong>: 툴팁이 서지 않으니 꼭 필요한 설명은 화면의 텍스트나 접근 이름으로 둔다. 길게 누르기는 툴팁이 아니라 오른쪽 클릭 액션이다 (<code>ui_interaction.cpp:2823-2825</code>). 처음 쓰는 기능 소개는 티칭 팁이다.</li>
+            <li><strong>Windows의 창 버튼</strong>: 비클라이언트 영역의 호버는 메시지로만 와서 UI thread가 시작 시각을 얹는다. 포인터 자리는 싣지 않아 상자가 버튼의 보이는 영역 아래에 선다 (<code>caption_surface.cpp:544-551</code>).</li>
+            <li><strong>표면 안에서만</strong>: 툴팁은 요소가 속한 표면 안에 그린다. 좁은 창이나 팝업 끝에서는 안쪽으로 밀리고 큰 내용은 잘려 휠로 읽는다. 창 밖으로 나가야 하는 카드는 팝업으로 짓는다.</li>
+            <li>iOS와 Android의 호버, macOS의 비활성 앱 호버는 코드로 읽은 것이고 실제 기기에서 돌려 보지 않았다. Android에는 luil 접근성 계층이 없다 (<a class="xref" href="platforms.html">플랫폼과 host</a>).</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="troubleshooting" data-tab="문제 해결">
+        <header class="sec-head">
+          <h2>툴팁이 조용히 안 뜰 때</h2>
+          <p class="lede">오류 없이 툴팁이 안 뜨거나 엉뚱하게 뜨는 자리들이다. 문제 상황마다 원인, 해결, 확인 방법을 적었다.</p>
+        </header>
+
+        <h3>터치나 키보드 포커스에서 툴팁이 안 뜬다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>호버로만 선다. 터치는 호버를 남기지 않고, 상자를 세우는 시계(<code>hover_started_at</code>)를 정하는 곳이 마우스·펜의 포인터 이동뿐이라 키보드 포커스로도 서지 않는다.</dd>
+          <dt>해결</dt><dd>꼭 필요한 정보는 화면의 텍스트나 접근 이름으로 둔다. 처음 쓰는 기능을 알리는 일은 티칭 팁이 맡는다.</dd>
+          <dt>확인</dt><dd>같은 요소에 마우스를 올리면 지연 뒤에 뜬다. 터치와 Tab 이동으로는 뜨지 않는 것이 정상이다.</dd>
+        </dl>
+
+        <h3>컨테이너에 달았는데 안쪽 버튼 위에서는 안 뜬다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>툴팁은 hit된 요소 자신의 것만 뜬다. 부모의 것을 물려받지 않는다. 안쪽 버튼이 hit를 받으면 그 버튼에 툴팁이 없어 아무것도 뜨지 않는다 (<code>ui_tree.cpp:759-766</code>, hit test는 <code>ui_element.cpp:571-594</code>). 코드를 읽은 결론이고 이 경우를 잠근 테스트는 찾지 못했다.</dd>
+          <dt>해결</dt><dd>설명이 필요한 요소마다 단다.</dd>
+          <dt>확인</dt><dd><code>ui_tree::hit_test(x, y)</code>가 돌려준 요소의 <code>has_tooltip()</code>이 참이다.</dd>
+        </dl>
+
+        <h3>커스텀 툴팁을 달았는데 문자열만 뜨거나 아무것도 안 뜬다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>내용 tree가 "없는 내용"이다. tree가 비었거나, root의 레이아웃을 마치지 않았거나, root가 숨었거나, 폭·높이가 0이거나 유한하지 않으면 <code>tooltip_content()</code>가 <code>nullptr</code>이다 (<code>ui_element.cpp:156-168</code>). 그러면 문자열 표시로 돌아가고, 문자열도 비었으면 아무것도 뜨지 않는다.</dd>
+          <dt>해결</dt><dd><code>make_arranged_tree(내용, { 0, 0, 폭, 높이 }, 1.0f)</code>로 레이아웃을 마친 tree를 준다. 마크다운이면 <code>make_markdown_tooltip</code>이 그 일을 한다.</dd>
+          <dt>확인</dt><dd><code>element.tooltip_content() != nullptr</code>이다 (<code>tests/tooltip_tests.cpp:139-149</code>).</dd>
+        </dl>
+
+        <h3>긴 문자열 툴팁이 한 줄로 잘린다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>문자열 툴팁은 한 줄 도우미로 그린다. 상자 폭은 텍스트 폭에 안쪽 여백을 더한 값이고 창 폭을 넘으면 거기서 잘린다. 줄바꿈은 기본 설정에서 공백 하나로 그려진다 (<code>ui_tree.cpp:785-804</code>, <code>single_line_break::space</code>).</dd>
+          <dt>해결</dt><dd>여러 줄 설명은 <code>make_markdown_tooltip</code>으로 짓는다. 폭을 정해 그 폭에서 줄을 바꾼다.</dd>
+          <dt>확인</dt><dd>마크다운 툴팁이 정한 폭 안에서 여러 줄로 선다.</dd>
+        </dl>
+
+        <h3>문자열 툴팁의 지연을 바꿀 수 없다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>문자열 툴팁의 지연은 <code>tooltip_delay</code>(500ms) 고정이다 (<code>ui_tree.cpp:21-25</code>).</dd>
+          <dt>해결</dt><dd>커스텀 내용의 <code>tooltip_config::delay</code>를 준다. 마크다운이면 <code>make_markdown_tooltip</code>의 셋째 인자로 준다. <code>set_tooltip</code>의 문자열은 그대로 두어 보조 기술의 요약으로 남긴다.</dd>
+          <dt>확인</dt><dd>호버가 시작되고 그 지연이 지나기 전에는 안 뜨고 지난 뒤에 뜬다 (<code>tests/tooltip_tests.cpp:205-208</code>).</dd>
+        </dl>
+
+        <h3>스크롤한 뒤 포인터를 가만히 두면 새 요소의 툴팁이 안 뜬다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>시계는 포인터가 <strong>움직여 들어왔을 때만</strong> 선다. 포인터가 머문 채 화면이 다시 지어져 밑의 요소가 바뀐 것은 호버 강조만 옮긴다. 옛 이동 시각으로 시계를 세우면 지연이 이미 지나 있어, 가리키지도 않은 요소의 툴팁이 곧바로 뜨기 때문이다 (<code>ui_interaction.cpp:4294-4301</code>).</dd>
+          <dt>해결</dt><dd>고칠 것이 없다. 포인터를 조금 움직이면 그때부터 잰다.</dd>
+          <dt>확인</dt><dd><code>tests/ui_interaction_tests.cpp:3802-3853</code>의 테스트가 이 규칙을 잠근다.</dd>
+        </dl>
+
+        <h3>커스텀 툴팁이 있는 요소 위에서 첫 Esc가 앱에 닿지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>커스텀 상자가 떠 있거나 그 요소 위에서 호버가 시작된 상태에서는 아무 키나 상자를 거두고, Esc는 거두는 데 쓰여 앱으로 가지 않는다. 지연이 끝나기 전이어도 그렇다 (<code>ui_interaction.cpp:4231-4242</code>). 그 키 하나가 지나가면 시작 시각이 지워져 다음 Esc는 평소처럼 간다.</dd>
+          <dt>해결</dt><dd>첫 Esc에 반드시 일어나야 하는 동작(다이얼로그 닫기 등)이 있는 화면에서는 그 위의 요소에 문자열 툴팁을 쓴다. 문자열 툴팁은 키에 영향받지 않는다.</dd>
+          <dt>확인</dt><dd>상자를 연 채 Esc를 처리하면 빈 결과가 나오고 <code>hover_point</code>가 지워진다 (<code>tests/tooltip_tests.cpp:355-356</code>).</dd>
+        </dl>
+
+        <h3>스크린 리더가 아이콘 버튼의 이름을 못 읽는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>이름의 마지막 후보가 툴팁이다. <code>set_access_name</code>도 <code>set_search_label</code>도 툴팁도 비면 이름이 없어 버튼으로 서지 않는다. 툴팁을 지우거나 빈 문자열로 바꾸면 이름도 사라진다.</dd>
+          <dt>해결</dt><dd>이름이 필요한 요소에는 툴팁이나 <code>set_access_name</code>을 둔다.</dd>
+          <dt>확인</dt><dd><code>access_info_of(element).name</code>이 비어 있지 않다.</dd>
+        </dl>
+
+        <h3>마크다운 툴팁의 링크를 눌러도 아무 일이 없다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd><code>activate_link</code>가 없으면 링크는 표시만 한다. 그 목적지에 빈 액션을 돌려주었거나, 누른 링크와 뗀 요소가 다르면 실행하지 않는다 (<code>ui_interaction.cpp:4177-4209</code>).</dd>
+          <dt>해결</dt><dd><code>activate_link</code>가 목적지를 보고 앱 액션을 돌려준다. 누른 채 포인터를 옮기지 않는다.</dd>
+          <dt>확인</dt><dd>링크를 누르면 logic thread의 <code>handle</code>에 그 메시지가 온다.</dd>
+        </dl>
+
+        <h3 id="faq">자주 묻는 질문</h3>
+        <div class="faq-list">
+          <details class="faq"><summary>툴팁이 떠 있는지를 앱이 알 수 있나?</summary><div class="faq-a"><p class="faq-short">알 수 없고, 알 필요도 없다.</p><p>열림과 지연 시계는 controller와 표면이 든다. 앱에 오는 것은 커스텀 내용 안의 클릭과 머무름 카드의 메시지뿐이다. 호버 자체는 앱에 오지 않는다 (<a class="xref" href="input.html#faq">입력과 포커스의 질문</a>).</p></div></details>
+          <details class="faq"><summary>툴팁을 달면 무엇이 바뀌나?</summary><div class="faq-a"><p class="faq-short">요소가 hit 대상이 된다.</p><p>액션·드래그·툴팁·커서·머무름 중 하나라도 있으면 <code>interactive()</code>가 참이다. 포인터 모양도 툴팁처럼 호버에만 필요해서 hit가 되어야 뜻이 생긴다. 툴팁만 달았다고 Tab 순서에 들지는 않는다. Tab 자리는 누를 수 있는 요소다.</p></div></details>
+          <details class="faq"><summary>문자열과 커스텀 내용을 함께 주면?</summary><div class="faq-a"><p class="faq-short">내용이 그려지고 문자열은 보조 기술의 도움말로 남는다.</p><p>내용을 지우면(<code>set_tooltip_content({})</code>) 문자열 표시로 돌아간다. 그래서 커스텀 내용을 줄 때도 요약을 <code>set_tooltip</code>에 둔다.</p></div></details>
+          <details class="faq"><summary>툴팁 안의 링크를 누를 수 있나?</summary><div class="faq-a"><p class="faq-short">커스텀 내용이면 된다.</p><p>요소·상자·사이 간격을 건너도 열린 채 남는다. 링크는 <code>markdown_config::activate_link</code>가 앱 액션을 만든다. 문자열 툴팁은 상자 위로 옮기면 요소를 벗어나 사라진다.</p></div></details>
+          <details class="faq"><summary>툴팁 상자가 창 밖으로 나갈 수 있나?</summary><div class="faq-a"><p class="faq-short">나갈 수 없다.</p><p>툴팁은 팝업이 아니라 요소가 속한 표면의 tree가 그린다. 표면 안으로 밀리고 큰 내용은 잘린다. 창 밖에 떠야 하는 카드는 팝업으로 짓는다 (<a class="xref" href="c-popup.html#overview">팝업</a>).</p></div></details>
+          <details class="faq"><summary>포인터가 머무를 때 미리보기를 띄우려면?</summary><div class="faq-a"><p class="faq-short"><code>set_hover_dwell</code>의 <code>on_dwell</code>·<code>on_end</code>로 앱 상태를 바꾸고 판을 짓는다.</p><p>판은 tree에 담아도, 팝업으로 띄워도 된다. 터치에는 머무름이 없다 (<a class="xref" href="#usage-dwell">머무르면 미리보기를 연다</a>).</p></div></details>
+        </div>
+      </section>
+
+      <section class="sec" id="related" data-tab="관련">
+        <header class="sec-head">
+          <h2>함께 보는 문서</h2>
+          <p class="lede">비슷한 컴포넌트, 툴팁을 쓰는 조리법, 툴팁이 기대는 개념 문서다.</p>
+        </header>
+        <h3>관련 컴포넌트</h3>
+        <div class="prose"><ul>
+          <li><a class="xref" href="c-teaching-tip.html#overview">티칭 팁</a> — 대상을 꼬리로 가리키고 버튼이 있는 상주 안내. 터치와 키보드에서도 선다.</li>
+          <li><a class="xref" href="c-popup.html#overview">팝업</a> — 창 밖으로 나갈 수 있고 포커스와 편집을 받는 판.</li>
+          <li><a class="xref" href="c-button.html#usage">버튼의 툴팁</a> — 버튼에 툴팁을 다는 사용 예.</li>
+          <li><a class="xref" href="c-shortcut.html#overview">단축키</a> — 툴팁에 붙는 단축키를 정하는 명령표.</li>
+          <li><a class="xref" href="c-markdown.html#overview">마크다운</a> — 툴팁 밖에서도 쓰는 같은 렌더링 요소.</li>
+          <li><a class="xref" href="c-context-menu.html#overview">컨텍스트 메뉴</a> — 터치의 길게 누르기와 오른쪽 클릭이 여는 메뉴.</li>
+        </ul></div>
+        <h3>조리법</h3>
+        <div class="prose"><ul>
+          <li><a class="xref" href="popups.html#build-tooltip">tooltip — 문자열, 마크다운, 임의의 내용</a> · <a class="xref" href="popups.html#build-dwell">머무름 카드와 hit를 받지 않는 호버 영역</a></li>
+          <li><a class="xref" href="buttons.html#build-tooltips">툴팁·켜짐·메뉴 줄을 명령표에서</a></li>
+          <li><a class="xref" href="accessibility.html#build-name">아이콘 버튼과 컨테이너에 이름 붙이기</a></li>
+        </ul></div>
+        <h3>개념</h3>
+        <div class="prose"><ul>
+          <li><a class="xref" href="input.html#s9">입력과 포커스 — interaction_snapshot</a> — 호버 대상·시작 시각·포인터 자리가 게시되는 길.</li>
+          <li><a class="xref" href="messaging.html">스레드 경계 메시징</a> — 링크와 머무름의 액션이 logic thread로 가는 길.</li>
+          <li><a class="xref" href="accessibility.html">접근성</a> — 이름·도움말·역할이 보조 기술에 가는 길.</li>
+          <li><a class="xref" href="theming.html">테마와 스타일</a> — 툴팁이 쓰는 팔레트 역할과 선택자.</li>
+        </ul></div>
+      </section>
+
+      <!-- auto:headers — tools/gen_pages.py가 manifest.json에서 채운다. 손으로 고치지 않는다. -->
+      <section class="sec" id="headers" data-toc="관련 헤더">
+        <header class="sec-head">
+          <h2>이 문서가 다루는 헤더</h2>
+          <p class="lede">이 문서의 내용이 기대는 공개 헤더다. 기호를 누르면 API 찾아보기에서 주석과 선언 원문을 본다.</p>
+        </header>
+        <div class="hdr-list">
+          <div class="hdr">
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/markdown_element.h" target="_blank" rel="noopener">include/luil/ui/markdown_element.h</a><span class="n">최상위 기호 6</span></div>
+            <div class="hdr-syms"><a href="api.html#markdown-span" title="구조체"><span class="kb t">S</span>markdown_span</a><a href="api.html#markdown-block" title="구조체"><span class="kb t">S</span>markdown_block</a><a href="api.html#parse-markdown" title="함수"><span class="kb f">f</span>parse_markdown</a><a href="api.html#markdown-config" title="구조체"><span class="kb t">S</span>markdown_config</a><a href="api.html#markdown-element" title="클래스"><span class="kb t">C</span>markdown_element</a><a href="api.html#make-markdown-tooltip" title="함수"><span class="kb f">f</span>make_markdown_tooltip</a></div>
+          </div>
+          <div class="hdr">
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/ui_element.h" target="_blank" rel="noopener">include/luil/ui/ui_element.h</a><span class="n">최상위 기호 60</span></div>
+            <div class="hdr-syms"><a href="api.html#rect-f" title="구조체"><span class="kb t">S</span>rect_f</a><a href="api.html#point-f" title="구조체"><span class="kb t">S</span>point_f</a><a href="api.html#size-f" title="구조체"><span class="kb t">S</span>size_f</a><a href="api.html#bands-outside" title="함수"><span class="kb f">f</span>bands_outside</a><a href="api.html#focus-axis" title="열거형"><span class="kb e">E</span>focus_axis</a><a href="api.html#ui-trigger" title="열거형"><span class="kb e">E</span>ui_trigger</a><a href="api.html#ui-trigger-count" title="상수"><span class="kb ">k</span>ui_trigger_count</a><a href="api.html#ui-action-context" title="구조체"><span class="kb t">S</span>ui_action_context</a><a href="api.html#text-measurer" title="별칭"><span class="kb t">=</span>text_measurer</a><a href="api.html#default-text-measurer" title="함수"><span class="kb f">f</span>default_text_measurer</a><a href="api.html#default-code-text-measurer" title="함수"><span class="kb f">f</span>default_code_text_measurer</a><a href="api.html#styled-text-measurer" title="함수"><span class="kb f">f</span>styled_text_measurer</a><a href="api.html#text-span-query" title="구조체"><span class="kb t">S</span>text_span_query</a><a href="api.html#text-input-snapshot" title="구조체"><span class="kb t">S</span>text_input_snapshot</a><a href="api.html#text-caret-position" title="구조체"><span class="kb t">S</span>text_caret_position</a><a href="api.html#ui-action" title="별칭"><span class="kb t">=</span>ui_action</a><a href="api.html#make-message-action" title="함수"><span class="kb f">f</span>make_message_action</a><a href="api.html#access-handler" title="별칭"><span class="kb t">=</span>access_handler</a><a href="api.html#key-handler" title="별칭"><span class="kb t">=</span>key_handler</a><a href="api.html#drag-payload" title="구조체"><span class="kb t">S</span>drag_payload</a><a href="api.html#drag-release" title="구조체"><span class="kb t">S</span>drag_release</a><a href="api.html#drag-source" title="구조체"><span class="kb t">S</span>drag_source</a><a href="api.html#drop-side" title="열거형"><span class="kb e">E</span>drop_side</a><a href="api.html#drop-target" title="구조체"><span class="kb t">S</span>drop_target</a><a href="api.html#drop-hit-result" title="구조체"><span class="kb t">S</span>drop_hit_result</a><a href="api.html#drag-velocity" title="구조체"><span class="kb t">S</span>drag_velocity</a><a href="api.html#pointer-drag-target" title="구조체"><span class="kb t">S</span>pointer_drag_target</a><a href="api.html#value-step" title="열거형"><span class="kb e">E</span>value_step</a><a href="api.html#key-step-context" title="구조체"><span class="kb t">S</span>key_step_context</a><a href="api.html#key-step-target" title="구조체"><span class="kb t">S</span>key_step_target</a><a href="api.html#scroll-axis" title="열거형"><span class="kb e">E</span>scroll_axis</a><a href="api.html#zoom-point" title="구조체"><span class="kb t">S</span>zoom_point</a><a href="api.html#zoom-wheel-mode" title="열거형"><span class="kb e">E</span>zoom_wheel_mode</a><a href="api.html#zoom-edge-swipe" title="구조체"><span class="kb t">S</span>zoom_edge_swipe</a><a href="api.html#zoom-edge-swipe-config" title="구조체"><span class="kb t">S</span>zoom_edge_swipe_config</a><a href="api.html#zoom-source" title="구조체"><span class="kb t">S</span>zoom_source</a><a href="api.html#ink-phase" title="열거형"><span class="kb e">E</span>ink_phase</a><a href="api.html#ink-sample" title="구조체"><span class="kb t">S</span>ink_sample</a><a href="api.html#ink-input" title="구조체"><span class="kb t">S</span>ink_input</a><a href="api.html#ink-source" title="구조체"><span class="kb t">S</span>ink_source</a><span class="more">외 20개</span></div>
+          </div>
+        </div>
+      </section>
+      <!-- /auto:headers -->
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

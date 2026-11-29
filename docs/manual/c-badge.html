@@ -1,0 +1,525 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>배지 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — badge_element로 개수·분류·상태 이름을 알약 모양으로 보이는 법: tone이 정하는 색과 글리프, 폭 맞추기, 버튼 모서리에 얹기, 접근 이름과 고대비에서 남는 뜻을 찾아보는 참조.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="c-badge">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head c-head">
+      <div class="crumbs" data-auto></div>
+      <figure class="c-preview"><img data-preview="badge" alt="알약 모양 배지 넷이 한 줄로 선 모습. 옅은 바탕에 회색 테를 두른 '진행 중', 강조색으로 채운 'New', 경고 삼각형 글리프가 붙은 '확인 필요', 오류 글리프가 붙은 '실패'" width="320" height="180"></figure>
+      <div class="c-title">
+        <h1>배지</h1>
+        <p class="summary">개수·분류·상태 이름을 알약 모양 이름표로 보이는 컴포넌트다(<code>badge_element</code>). <code>badge_tone</code> 하나가 색을 정하고, 경고·오류에는 글리프가 함께 붙는다. 누를 수 없는 표시 전용이다.</p>
+        <p class="c-types"><code>badge_element</code> <code>badge_config</code> <code>badge_tone</code></p>
+      </div>
+    </header>
+
+    <div class="doc-body" data-tabs>
+
+      <section class="sec" id="overview" data-tab="개요">
+        <header class="sec-head">
+          <h2>배지는 tone 하나로 색과 글리프를 정한다</h2>
+          <p class="lede">앱은 텍스트와 tone, 글자 크기만 준다. 알약 모양·테·글리프는 그리는 순간 정해지고, 배지는 아무것도 기억하지 않는다.</p>
+        </header>
+        <div class="prose">
+          <p>읽지 않은 개수("12"), 이름표("새것", "베타"), 상태 이름("진행 중", "확인 필요", "실패")처럼 작고 뜻이 분명한 표시에 배지를 쓴다. 이벤트도 상태도 없다. 개수를 세는 것도, 그 값을 "99+"로 줄이는 것도 앱의 일이고, 배지는 받은 문자열을 그린다.</p>
+        </div>
+
+        <h3>이 컴포넌트가 맞나</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>하고 싶은 것</th><th>쓰는 것</th><th>문서</th></tr></thead>
+            <tbody>
+              <tr><td>개수·이름표·상태 이름을 알약으로 보인다</td><td><code>badge_element</code></td><td><a class="xref" href="#usage">이 문서</a></td></tr>
+              <tr><td>버튼 모서리에 개수를 얹는다</td><td><code>layer_element</code> + <code>badge_element</code></td><td><a class="xref" href="#usage-corner">이 문서</a></td></tr>
+              <tr><td>탭 이름 뒤에 개수나 상태 점을 단다</td><td><code>tab_item::badge</code> (<code>tab_badge</code>)</td><td><a class="xref" href="c-tab.html">탭</a></td></tr>
+              <tr><td>따로 켜고 끄는, 눌리는 알약</td><td><code>check_style::toggle_chip</code></td><td><a class="xref" href="c-chip.html">칩</a></td></tr>
+              <tr><td>닫기 전까지 남는 상태 알림 문장</td><td><code>info_bar_element</code></td><td><a class="xref" href="c-info-bar.html">인포 바</a></td></tr>
+              <tr><td>잠깐 떴다 사라지는 알림</td><td><code>toast_element</code></td><td><a class="xref" href="c-toast.html">토스트</a></td></tr>
+              <tr><td>알약 없이 텍스트만</td><td><code>label_element</code></td><td><a class="xref" href="c-label.html">레이블</a></td></tr>
+              <tr><td>값을 모르는 진행을 보인다</td><td><code>spinner_element</code></td><td><a class="xref" href="c-spinner.html">스피너</a></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>모양과 tone</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th><code>badge_tone</code></th><th>쓰는 곳</th><th>바탕</th><th>테</th><th>텍스트</th><th>글리프</th></tr></thead>
+            <tbody>
+              <tr><td><code>neutral</code></td><td>개수·분류·상태 이름</td><td><code>raised_background</code></td><td><code>divider</code></td><td><code>secondary_foreground</code></td><td>없다</td></tr>
+              <tr><td><code>accent</code></td><td>"새것"·"베타"처럼 눈에 띄어야 하는 이름표</td><td><code>accent</code>로 채운다</td><td><code>accent</code></td><td><code>accent_foreground</code></td><td>없다</td></tr>
+              <tr><td><code>warning</code></td><td>심각도: 경고</td><td><code>raised_background</code></td><td><code>warning_accent</code></td><td>테와 같은 색</td><td><code>codicons::icon_warning</code></td></tr>
+              <tr><td><code>error</code></td><td>심각도: 오류</td><td><code>raised_background</code></td><td><code>error_accent</code></td><td>테와 같은 색</td><td><code>codicons::icon_error</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <p>어느 tone이든 1 논리 픽셀 테를 두르고 모서리는 높이의 절반이라 알약이 된다. 높이는 <code>font_size + 7</code>이다. 근거는 <code>badge_paint.cpp:22-69</code>(색·글리프)와 <code>badge_paint.cpp:110-139</code>(그리기)다.</p>
+        </div>
+        <div class="callout key"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">심각도 배지는 색만으로 말하지 않는다</span>고대비 팔레트는 경고색과 오류색을 같은 전경색으로 접는다 (<code>src/theme/ui_theme.cpp:273-274</code>). 색만으로는 둘을 가를 수 없어서 <code>warning</code>·<code>error</code> tone이 글리프를 함께 정한다. "글리프 없는 경고 배지"를 만들 칸은 없다. 올라온 바탕도 창 바탕으로 접히므로 테가 배지의 경계를 남긴다 (<code>ui_theme.cpp:283</code>).</div></div>
+
+        <h3>상태는 누가 드는가</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>값</th><th>임자</th><th>싣는 자리</th></tr></thead>
+            <tbody>
+              <tr><td>텍스트·tone·글자 크기</td><td>앱</td><td><code>badge_config</code> — frame마다 새로 짓는다</td></tr>
+              <tr><td>개수 같은 값 자체</td><td>앱</td><td>앱 상태. 배지는 받은 문자열을 그릴 뿐이다</td></tr>
+              <tr><td>폭</td><td>담는 쪽</td><td>고정 길이로 주거나 <code>add_fit</code>으로 맞춘다. 좁게 주면 텍스트가 잘린다</td></tr>
+              <tr><td>호버·눌림·포커스</td><td>—</td><td>배지는 <code>interaction_snapshot</code>을 읽지 않는다. 액션도 커서도 Tab 자리도 없다</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="sec" id="usage" data-tab="사용 예">
+        <header class="sec-head">
+          <h2>tone 넷의 배지 줄을 만든다</h2>
+          <p class="lede">tone마다 배지를 하나씩 만들어 가로 stack에 담는다. <code>examples/widgets</code>의 코드다.</p>
+        </header>
+        <div class="code" data-lang="cpp" data-src="examples/widgets/status_section.cpp:76-100" data-path="examples/widgets/status_section.cpp" data-start="76"><script type="text/plain">
+        luil::stack_config badges_config {};
+        badges_config.direction = luil::stack_direction::row;
+        badges_config.spacing = 8.0f;
+        auto badges { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"status-badges" }, badges_config) };
+
+        const struct
+        {
+            std::u8string_view text {};
+            luil::badge_tone tone {};
+            float width { 0.0f };
+        } samples[] {
+            { u8"진행 중", luil::badge_tone::neutral, 64.0f },
+            { u8"새것", luil::badge_tone::accent, 52.0f },
+            { u8"확인 필요", luil::badge_tone::warning, 88.0f },
+            { u8"실패", luil::badge_tone::error, 64.0f },
+        };
+        float badge_height { 0.0f };
+        for (const auto& sample : samples)
+        {
+            luil::badge_config badge {};
+            badge.text = std::u8string { sample.text };
+            badge.tone = sample.tone;
+            badge_height = luil::badge_element::height_for(badge);
+            badges->add(std::make_unique<luil::badge_element>(luil::ui_element_id { kind_badge, std::u8string { sample.text } }, std::move(badge)), sample.width);
+        }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>badge_config</code>는 <code>text</code>와 <code>tone</code>이 전부다. <code>font_size</code>를 주지 않으면 11이다.</li>
+            <li>높이는 <code>badge_element::height_for(badge)</code>가 알려 준다. 줄의 높이를 그 값으로 준다.</li>
+            <li>이 예는 칸마다 폭을 손으로 준다(64·52·88·64 논리 픽셀). 폭을 텍스트에 맞추는 법은 아래에 있다.</li>
+            <li>id의 <code>owner</code>가 텍스트다. 같은 텍스트의 배지가 한 화면에 둘이면 id가 겹치니 owner를 달리 준다. 겹치면 그리기 순서의 첫 element가 임자가 되고 <code>ui_tree::duplicate_ids</code>에 드러난다.</li>
+            <li>이 파일 머리의 주석은 배지 폭을 배치 시점에 잴 수 없다고 적지만 낡았다. <code>preferred_size</code>가 알약 폭을 답한다 (<code>badge_element.cpp:31-36</code>).</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-fit">텍스트 폭에 맞춘 배지 줄 만들기</h3>
+        <div class="code" data-lang="cpp" data-label="텍스트 폭에 맞춘 배지 줄 (직접 작성)" data-compile="pre-badge-fit"><script type="text/plain">
+// 배지를 텍스트 폭에 맞춰 담는다. 맞춤 칸(add_fit)은 badge_element::preferred_size의 알약 폭을 받는다.
+[[nodiscard]] std::unique_ptr<luil::stack_element> status_badges()
+{
+    luil::stack_config row_config {};
+    row_config.direction = luil::stack_direction::row;
+    row_config.spacing = 6.0f;
+    auto row { std::make_unique<luil::stack_element>(luil::ui_element_id { luil::application_element_kind(1), u8"badges" }, row_config) };
+    row->add_fit(std::make_unique<luil::badge_element>(luil::ui_element_id { luil::application_element_kind(2), u8"unread" },
+        luil::badge_config { .text = u8"12", .tone = luil::badge_tone::accent }));
+    row->add_fit(std::make_unique<luil::badge_element>(luil::ui_element_id { luil::application_element_kind(2), u8"review" },
+        luil::badge_config { .text = u8"확인 필요", .tone = luil::badge_tone::warning }));
+    return row;
+}
+
+// 담는 쪽 줄 높이다 (논리 픽셀). 배지 높이는 font_size + 7이다.
+inline constexpr float status_badges_height { luil::badge_element::height_for(luil::badge_config {}) };
+</script></div>
+        <script type="text/plain" id="pre-badge-fit" data-prelude>
+#include "luil/ui/badge_element.h"
+#include "luil/ui/stack_element.h"
+#include <memory>
+namespace sample {
+/*SAMPLE*/
+}
+</script>
+        <div class="prose">
+          <ul>
+            <li><code>add_fit</code>은 자식에게 원하는 크기를 묻는다. 배지의 <code>preferred_size</code>는 그리기와 같은 식으로 알약 폭을, <code>height_for</code>로 높이를 답한다.</li>
+            <li>맞춤으로 담은 배지는 텍스트가 잘리지 않는다. 폭을 좁게 주었을 때만 텍스트 끝이 <code>…</code>로 줄어든다.</li>
+            <li>폭은 <a class="xref" href="#config-size">설정 탭의 크기 규칙</a>의 식으로 정해진다. 직접 어림하지 않는다.</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-corner">버튼 모서리에 개수 배지 얹기</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1074-1088" data-path="examples/demo/workbench_page.cpp" data-start="1074"><script type="text/plain">
+        const auto staged { std::count_if(changes_.begin(), changes_.end(), [](const change& item) { return item.staged; }) };
+        luil::text_button_config commit_config {};
+        commit_config.text = u8"커밋";
+        commit_config.visual = luil::text_button_visual::accent;
+        commit_config.glyph = luil::codicons::icon_check;
+        auto commit { std::make_unique<luil::text_button_element>(workbench_id(u8"commit"), std::move(commit_config)) };
+        commit->set_action(luil::ui_trigger::left_click, luil::make_message_action(workbench_commit_intent {}));
+        commit->set_enabled(staged > 0 && summary_.text.empty() == false);
+        commit->set_tooltip(u8"요약을 쓰고 스테이지한 파일을 커밋한다");
+        auto layer { std::make_unique<luil::layer_element>(workbench_id(u8"commit-layer")) };
+        layer->add(std::move(commit));
+        if (staged > 0)
+            layer->add(std::make_unique<luil::badge_element>(workbench_id(u8"commit-count"), luil::badge_config { .text = to_u8(static_cast<int>(staged)), .tone = luil::badge_tone::accent }),
+                { .horizontal = luil::layout_alignment::end, .vertical = luil::layout_alignment::start, .margin = { 0.0f, -8.0f, -8.0f, 0.0f } });
+        row->add_fit(std::move(layer));
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>layer가 버튼과 배지를 같은 자리에 겹친다. 담은 순서가 그리는 순서라 나중에 담은 배지가 위에 그려진다 (<a class="xref" href="c-layer.html">레이어</a>).</li>
+            <li>배지는 <code>layer_item</code>에 정렬을 주어 원하는 크기로 선다. <code>horizontal = end</code>·<code>vertical = start</code>에 <code>margin</code>의 위와 오른쪽을 -8로 주어 버튼 모서리 밖으로 8 논리 픽셀 나온다. <code>edge_insets</code>의 차례는 왼쪽·위·오른쪽·아래다.</li>
+            <li>개수가 0이면 배지를 담지 않는다. 이 예는 <code>staged &gt; 0</code>일 때만 배지를 만든다.</li>
+            <li>배지는 hit 대상이 아니라 그 자리의 누름은 아래 버튼이 받는다 (<code>ui_element.cpp:591</code>). 배지에 툴팁을 달면 이 성질이 깨진다 (<a class="xref" href="#troubleshooting">문제 해결</a>).</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-severity">심각도 배지의 뜻을 접근 이름에 싣기</h3>
+        <div class="prose">
+          <p>접근 이름은 <code>text</code> 그대로이고 tone은 들어가지 않는다. 경고 배지 "3"은 보조 기술에 "3"으로 읽힌다. 뜻을 귀로도 전하려면 텍스트에 담는다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-label="뜻을 텍스트에 담은 경고 배지 (직접 작성)" data-compile="pre-badge-name"><script type="text/plain">
+// 숫자만 적으면 스크린 리더는 "3"만 읽는다. 무엇의 몇 개인지를 텍스트에 담아 받는다.
+// 호출: warning_badge(u8"경고 3")
+[[nodiscard]] std::unique_ptr<luil::badge_element> warning_badge(std::u8string text)
+{
+    return std::make_unique<luil::badge_element>(luil::ui_element_id { luil::application_element_kind(2), u8"warnings" },
+        luil::badge_config { .text = std::move(text), .tone = luil::badge_tone::warning });
+}
+</script></div>
+        <script type="text/plain" id="pre-badge-name" data-prelude>
+#include "luil/ui/badge_element.h"
+#include <memory>
+#include <string>
+#include <utility>
+namespace sample {
+/*SAMPLE*/
+}
+</script>
+        <div class="prose">
+          <ul>
+            <li>글리프와 색이 이미 경고를 말하므로 눈에는 "경고"가 겹쳐 보인다. 텍스트를 짧게 두려면 감싸는 요소의 접근 이름에 뜻을 적는 길도 있다 (<a class="xref" href="accessibility.html#build-name">접근 이름 붙이기</a>).</li>
+            <li>배지에 <code>set_access_name</code>을 걸어도 소용없다. 배지는 이름을 <code>text</code>로 고정한다 (<code>badge_element.cpp:28</code>).</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="config" data-tab="설정">
+        <header class="sec-head">
+          <h2>설정 구조체와 크기 규칙</h2>
+          <p class="lede">선언 원문이다. 주석이 곧 설명이고, 표는 기본값과 주의를 보탠다. 모든 필드는 <a class="xref" href="api.html#badge-config">API 찾아보기</a>에 있다.</p>
+        </header>
+
+        <h3 id="config-badge"><code>badge_config</code>와 <code>badge_tone</code></h3>
+        <div class="code tall" data-lang="cpp" data-src="include/luil/ui/badge_element.h:8-65" data-path="include/luil/ui/badge_element.h" data-start="8"><script type="text/plain">
+    // 배지가 말하는 뜻이다. 구체 색은 theme이 그리기 시점에 정한다.
+    enum class badge_tone
+    {
+        // 뜻이 색에 있지 않은 이름표다 (개수·분류·상태 이름).
+        neutral,
+        // 눈에 띄어야 하는 이름표다 ("새것"·"베타").
+        accent,
+        // 심각도다. **색과 함께 글리프가 붙는다.**
+        //  - 고대비는 경고색과 오류색을 같은 전경색으로 접으므로 색만으로는 둘을
+        //    가를 수 없다. 글리프를 설정으로 두면 "글리프 없는 경고 배지"라는 조합이
+        //    생기는데 그것은 고대비에서 뜻을 잃은 배지다 — 그래서 tone이 함께 정한다.
+        warning,
+        error,
+    };
+
+    struct badge_config
+    {
+        std::u8string text {};
+        badge_tone tone { badge_tone::neutral };
+        float font_size { 11.0f };
+    };
+
+    // 알약 모양의 작은 상태 표시다. 액션도 커서도 갖지 않는다.
+    //
+    // **폭은 담는 쪽이 준다.** 준 폭이 좁으면 글자가 잘린다(`draw_text_within`) — 배지가 옆 UI를 침범하지 않는다.
+    //  - 글에 맞는 폭은 `preferred_size`가 답한다. 맞춤으로 담으면(`stack_element::add_fit`) 글이 잘리지 않는다.
+    //
+    // 어느 tone이든 **1px 테를 두른다.** 고대비는 바탕을 전부 창 배경으로 접으므로
+    // 채우기만으로는 배지가 표면에서 사라진다. 테가 tone의 색을 나르고, 심각도는
+    // 거기에 글리프까지 더해 색이 접혀도 뜻이 남는다.
+    class badge_element final : public ui_element
+    {
+    public:
+        badge_element(ui_element_id id, badge_config config);
+
+        // 이 설정으로 배지가 차지할 높이다 (논리 픽셀).
+        // 라벨 한 줄과 같은 식이라 같은 줄에 나란히 서면 높이가 맞는다.
+        [[nodiscard]] static constexpr float height_for(const badge_config& config) noexcept
+        {
+            return config.font_size + 7.0f;
+        }
+
+        // 이 tone이 글리프를 함께 그리는지다.
+        // 심각도만 참이다 — test가 "색만으로 말하지 않는다"를 이 함수로 잠근다.
+        [[nodiscard]] static constexpr bool shows_glyph(const badge_tone tone) noexcept
+        {
+            return tone == badge_tone::warning || tone == badge_tone::error;
+        }
+
+        void arrange(const arrange_context& context) override;
+        // 글과 글리프를 담는 알약 폭(그리기와 같은 식)과 `height_for` 높이다.
+        [[nodiscard]] std::optional<size_f> preferred_size(const measure_context& context, float available_width) const override;
+        void draw(draw_context& context, const interaction_snapshot& interaction) const override;
+        [[nodiscard]] access_info accessibility() const override;
+
+    private:
+        badge_config config_ {};
+    };
+</script></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>필드</th><th>기본값</th><th>뜻</th><th>주의</th></tr></thead>
+            <tbody>
+              <tr><td><code>text</code></td><td>빈 텍스트</td><td>알약 안에 적는 텍스트</td><td>비어도 알약은 선다. 폭은 원(<code>height_for</code>)보다 좁지 않다. 글리프만 든 알약은 심각도 tone에서만 나온다</td></tr>
+              <tr><td><code>tone</code></td><td><code>neutral</code></td><td>색과 심각도 글리프를 정한다</td><td><code>warning</code>·<code>error</code>는 글리프가 붙는다. 접근 이름에는 tone이 없다</td></tr>
+              <tr><td><code>font_size</code></td><td>11</td><td>텍스트와 글리프의 크기 (논리 픽셀)</td><td>높이는 <code>font_size + 7</code> 고정이다. 시스템 글자 크기를 따르지 않는다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <ul>
+            <li>색 칸이 없다. 앱은 구체 색을 줄 수 없고 tone만 고른다. 구체 색은 팔레트가 그리는 순간 정한다.</li>
+            <li>앱의 글리프를 텍스트 앞에 붙이는 칸이 없다. 그 칸(<code>tab_badge::glyph</code>)은 탭 바의 배지에만 있다 (<code>tab_bar_element.h:33</code>).</li>
+            <li>한 줄만 그린다. 텍스트 안의 줄바꿈은 한 줄 도우미의 <code>single_line_break</code>가 정하고 기본 <code>space</code>는 줄바꿈 하나를 공백 하나로 그린다 (<code>draw_primitives.cpp:63</code>, <code>:131-136</code>).</li>
+          </ul>
+        </div>
+
+        <h3 id="config-size">크기 규칙</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>값</th><th>식 (논리 픽셀)</th><th>근거</th></tr></thead>
+            <tbody>
+              <tr><td>높이 <code>height_for</code></td><td><code>font_size + 7</code>. 기본은 18</td><td><code>badge_element.h:45-48</code>, <code>tests/badge_element_tests.cpp:15-16</code></td></tr>
+              <tr><td>맞춤 폭 <code>preferred_size</code></td><td>양옆 여백 6씩 12 + 텍스트 폭(올림) + (심각도면 글리프 <code>font_size</code>, 텍스트가 함께 있으면 간격 4 더). 원(높이)보다 좁지 않다</td><td><code>badge_paint.cpp:82-96</code>, <code>badge_element.cpp:31-36</code></td></tr>
+              <tr><td>테</td><td>1</td><td><code>badge_paint.cpp:125-130</code></td></tr>
+              <tr><td>모서리 반지름</td><td>높이의 절반</td><td><code>badge_paint.cpp:118</code></td></tr>
+              <tr><td>글리프 칸</td><td><code>font_size</code> 정사각형. 알약 왼쪽 여백 뒤에 선다</td><td><code>badge_paint.cpp:141-151</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <p>폭 식을 테스트가 잠근다 (<code>tests/content_layout_tests.cpp:99-104</code>). 글자 폭이 글자 크기의 절반인 측정기에서 "new"는 텍스트 폭이 17(16.5의 올림)이라 맞춤 폭이 29(12 + 17), 경고 tone이면 44(12 + 11 + 4 + 17)이고, 텍스트가 없는 배지는 높이와 같은 18이다. 준 폭이 이보다 좁으면 텍스트 끝이 <code>…</code>로 줄어든다 (<code>badge_paint.cpp:154-155</code>의 <code>draw_text_within</code>).</p>
+        </div>
+
+        <h3 id="config-common">공통 설정 (<code>ui_element</code>)</h3>
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/ui_element.h:1255-1256,1266-1281" data-path="include/luil/ui/ui_element.h" data-start="1255"><script type="text/plain">
+        void set_enabled(bool value) noexcept;
+        void set_visible(bool value) noexcept;
+⋯@1266
+        void set_tooltip(std::u8string text);
+        // 커스텀 내용이 문자열 대신 표시된다. 빈 content로 지우면 문자열 표시로 돌아간다.
+        // 게시 후에는 내용 tree도 불변이다. 화면 밖으로 넘치는 내용은 표면 안에서 잘린다.
+        void set_tooltip_content(tooltip_config config);
+        void set_search_label(std::u8string text);
+        // 화면에 뜨지 않는, 보조 기술만 읽는 이름이다 (`access_name`).
+        //
+        // 글을 세우지 않는 컨테이너(목록·탭 막대·스크롤 막대)에 이름을 주는 자리다.
+        // 그리기에도 글자 탐색에도 쓰이지 않으므로 화면은 그대로다.
+        void set_access_name(std::u8string text);
+        // 글이 바뀌면 보조 기술이 저절로 읽는 자리로 둔다 (`access_info::live`, UIA LiveSetting·LiveRegionChanged).
+        //  - 상태 글을 바꾸는 단추는 `polite`, 입력 거절 사유는 `assertive`다. 경고 역할(`access_role::alert`)은 정하지
+        //    않아도 `assertive`다.
+        //  - 이 요소 안쪽 요소의 글이 바뀌어도 이 요소가 알린다 — 여러 줄을 한 판에 담은 상태 막대가 그렇다.
+        //  - 접근 tree에 서는 요소(역할이 있는 것)만 뜻이 있다.
+        void set_live_region(access_live live) noexcept;
+</script></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>함수</th><th>배지에서의 뜻</th></tr></thead>
+            <tbody>
+              <tr><td><code>set_visible(false)</code></td><td>그리지 않고 접근 tree에서도 뺀다</td></tr>
+              <tr><td><code>set_enabled(false)</code></td><td>그리기가 <code>enabled</code>를 보지 않아 모양이 바뀌지 않는다</td></tr>
+              <tr><td><code>set_tooltip</code></td><td>배지가 hit 대상이 되어 호버에 툴팁이 뜬다. 그 자리의 누름이 아래 요소로 가지 않는다. 문자열은 접근 도움말이 된다</td></tr>
+              <tr><td><code>set_access_name</code></td><td>배지는 <code>accessibility()</code>를 재정의해 이름이 늘 <code>text</code>다. 듣지 않는다</td></tr>
+              <tr><td><code>set_live_region</code></td><td>바뀌는 개수를 보조 기술이 읽게 한다. 역할이 있는 요소(<code>static_text</code>)라 뜻이 있다</td></tr>
+              <tr><td><code>set_action</code></td><td>걸 수는 있으나 접근 역할이 <code>static_text</code>라 보조 기술이 누를 수 없다. 눌러야 하면 다른 컴포넌트를 쓴다</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="sec" id="keyboard" data-tab="키보드·접근성">
+        <header class="sec-head">
+          <h2>키는 받지 않고, 이름은 텍스트다</h2>
+          <p class="lede">배지는 Tab 자리도 키 처리도 없다. 보조 기술에는 <code>static_text</code>로 읽히고 이름은 <code>text</code>뿐이다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>항목</th><th>값</th><th>근거</th></tr></thead>
+            <tbody>
+              <tr><td>키</td><td>없다. <code>interactive()</code>·<code>tab_stop()</code>이 거짓이고 커서는 <code>inherit</code>다</td><td><code>tests/badge_element_tests.cpp:34-37</code></td></tr>
+              <tr><td>접근 역할</td><td><code>static_text</code></td><td><code>badge_element.cpp:28</code></td></tr>
+              <tr><td>접근 이름</td><td><code>text</code></td><td><code>tests/accessibility_tests.cpp:461-464</code></td></tr>
+              <tr><td>텍스트가 빈 배지</td><td>이름이 빈 <code>static_text</code>로 읽힌다</td><td><code>badge_element.cpp:28</code></td></tr>
+              <tr><td>tone</td><td>이름에 없다. 경고인지 오류인지는 읽히지 않는다</td><td><code>badge_element.cpp:28</code></td></tr>
+              <tr><td>도움말</td><td>툴팁을 달았다면 그 문자열 (UIA HelpText)</td><td><code>accessibility.cpp:124</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <ul>
+            <li><strong>뜻은 텍스트로 전한다.</strong> 심각도는 글리프와 색이 눈에 말하지만 귀에는 텍스트만 간다. "경고 3"처럼 텍스트에 담거나 감싸는 요소의 접근 이름에 적는다 (<a class="xref" href="#usage-severity">사용 예</a>).</li>
+            <li><strong>바뀌는 개수는 <code>set_live_region(access_live::polite)</code>로 알린다.</strong> 그 요소의 텍스트가 바뀌면 platform이 읽게 한다. 이 조합은 코드(<code>ui_element.h:1276-1281</code>의 주석)로 읽었고 보조 기술에서 직접 들어 보지 않았다.</li>
+            <li><strong>색만으로 뜻을 말하지 않는다.</strong> 고대비에서 경고색과 오류색이 같아져도 글리프의 모양이 둘을 가른다 (<code>badge_element.h:50-55</code>의 <code>shows_glyph</code>가 그 약속을 잠근다).</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="platforms" data-tab="플랫폼">
+        <header class="sec-head">
+          <h2>그리기는 같고, 고대비와 접근성 다리가 다르다</h2>
+          <p class="lede">알약을 그리는 코드는 모든 플랫폼이 같다. 다른 것은 텍스트 폰트, 고대비를 읽는 길, 접근 역할의 이름이다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>항목</th><th>Windows</th><th>macOS</th><th>iOS</th><th>Android</th></tr></thead>
+            <tbody>
+              <tr><td>텍스트 폰트</td><td>Segoe UI</td><td>.AppleSystemUIFont</td><td>.AppleSystemUIFont</td><td>sans-serif</td></tr>
+              <tr><td>고대비 팔레트의 출처</td><td>OS 고대비 설정과 시스템 색 (<code>win32_window.cpp:205</code>, <code>:231</code>)</td><td>"대비 높이기" 설정 (<code>macos_app.mm:2205</code>)</td><td>읽는 코드를 찾지 못했다</td><td><code>read_high_contrast</code> (<code>android_app.cpp:1042</code>)</td></tr>
+              <tr><td>접근 역할 <code>static_text</code></td><td>UIA Text</td><td><code>AXStaticText</code></td><td><code>UIAccessibilityTraitStaticText</code></td><td>소비하는 코드가 없다</td></tr>
+              <tr><td>시스템 글자 크기</td><td colspan="4">텍스트는 따르고 높이(<code>font_size + 7</code>)는 따르지 않는다. 따르는 플랫폼은 Windows·Android·iOS이고 macOS는 읽지 않는다 (<a class="xref" href="text-display.html#platforms">텍스트 표시와 폰트 — 플랫폼 차이</a>)</td></tr>
+              <tr><td>호버·툴팁</td><td colspan="4">배지는 호버 모양이 없다. 툴팁을 달았다면 마우스·펜 호버에만 뜬다. 터치에는 호버가 없다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <ul>
+            <li>텍스트 폭은 플랫폼의 UI 폰트로 잰다. 같은 텍스트라도 플랫폼마다 맞춤 폭이 조금 다르다. 폭을 손으로 어림하지 않고 <code>add_fit</code>으로 담는 까닭이다.</li>
+            <li>Android에는 접근성 다리가 없다. 코드에서 <code>access_role</code>을 소비하는 곳을 찾지 못했다.</li>
+            <li>고대비의 색 접힘과 접근 역할의 대응은 코드로 읽은 것이고, 각 플랫폼에서 직접 돌려 보지 않았다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="troubleshooting" data-tab="문제 해결">
+        <header class="sec-head">
+          <h2>조용히 틀리는 자리</h2>
+          <p class="lede">오류 없이 배지 텍스트가 잘리거나, 버튼이 안 눌리거나, 스크린 리더가 경고를 말하지 않는 경우다. 원인 → 해결 → 확인 순서로 적었다.</p>
+        </header>
+
+        <h3>배지의 텍스트가 …로 잘린다</h3>
+        <div class="prose"><ul>
+          <li><strong>원인.</strong> 담는 쪽이 폭을 좁게 주었다. 배지는 준 폭을 그대로 쓰고, 좁으면 텍스트 끝을 줄여 옆 UI를 침범하지 않는다.</li>
+          <li><strong>해결.</strong> <code>add_fit</code>이나 layer로 담아 <code>preferred_size</code>의 폭을 받는다. 폭을 손으로 주는 경우는 <a class="xref" href="#config-size">크기 규칙</a>의 식으로 어림한다.</li>
+          <li><strong>확인.</strong> 레이아웃을 마친 <code>bounds().width</code>가 <code>preferred_size</code>의 폭 이상이다.</li>
+        </ul></div>
+
+        <h3>배지가 보이지 않는다</h3>
+        <div class="prose"><ul>
+          <li><strong>원인.</strong> 칸의 폭이나 높이가 0이다. 그리기는 칸이 0 이하이면 아무것도 그리지 않는다 (<code>badge_paint.cpp:112</code>).</li>
+          <li><strong>해결.</strong> 가로 stack에는 폭과 함께 담거나 <code>add_fit</code>으로 담고, 줄의 높이는 <code>height_for</code>로 준다.</li>
+          <li><strong>확인.</strong> 레이아웃을 마친 뒤 <code>bounds()</code>의 폭이 <code>height_for</code> 이상이고 높이가 <code>height_for</code>다.</li>
+        </ul></div>
+
+        <h3>배지 아래 버튼이 눌리지 않는다</h3>
+        <div class="prose"><ul>
+          <li><strong>원인.</strong> 배지에 툴팁이나 액션, 커서를 달았다. 그러면 배지가 hit 대상이 되어 그 자리의 누름을 받고, 액션이 없으면 아무 일도 하지 않는다. 달지 않은 배지는 hit를 받지 않아 누름이 아래 버튼으로 간다 (<code>ui_element.cpp:265-280</code>, <code>ui_element.cpp:591</code>). hit 판정까지는 코드로 확인했고, 달았을 때 누름이 끝내 막히는지는 직접 돌려 보지 않았다.</li>
+          <li><strong>해결.</strong> 모서리에 얹은 배지에는 툴팁·액션·커서를 달지 않는다. 설명은 버튼의 툴팁에 쓴다.</li>
+          <li><strong>확인.</strong> 배지의 <code>interactive()</code>가 거짓이다 (<code>tests/badge_element_tests.cpp:35</code>).</li>
+        </ul></div>
+
+        <h3>스크린 리더가 경고 배지를 경고로 읽지 않는다</h3>
+        <div class="prose"><ul>
+          <li><strong>원인.</strong> 접근 이름이 <code>text</code>뿐이고 tone이 들어가지 않는다. 경고 배지 "3"은 "3"으로 읽힌다.</li>
+          <li><strong>해결.</strong> 뜻을 텍스트에 담거나("경고 3") 감싸는 요소의 접근 이름에 적는다. <code>set_access_name</code>을 배지에 걸어도 소용없다. 배지는 이름을 <code>text</code>로 고정한다.</li>
+          <li><strong>확인.</strong> <code>accessibility().name</code>에 뜻이 들어 있다.</li>
+        </ul></div>
+
+        <h3>큰 글자 설정에서 배지가 레이블보다 낮다</h3>
+        <div class="prose"><ul>
+          <li><strong>원인.</strong> 배지 높이는 <code>font_size + 7</code>로 고정이고, 레이블 높이는 시스템 글자 크기를 반영한 값에 7을 더한다. 시스템 글자 표가 서면 둘이 갈린다. 텍스트는 커지는데 알약은 그대로라 큰 글자에서 텍스트가 알약 밖으로 넘칠 수 있다 (<a class="xref" href="text-display.html#pitfalls">텍스트 표시와 폰트 — 함정</a>).</li>
+          <li><strong>해결.</strong> 줄 높이를 두 높이 중 큰 값으로 잡고 stack의 <code>cross_alignment</code>를 가운데로 둔다. 코드에서 읽은 방법이고 큰 글자 설정을 켜고 직접 돌려 보지 않았다.</li>
+          <li><strong>확인.</strong> 시스템 글자 크기를 바꿨을 때 줄 안에서 배지와 레이블이 같은 가운데 선에 선다.</li>
+        </ul></div>
+
+        <h3>같은 텍스트의 배지 둘 가운데 하나가 안 보인다</h3>
+        <div class="prose"><ul>
+          <li><strong>원인.</strong> id의 <code>owner</code>를 텍스트로 지었는데 텍스트가 같았다. 같은 id가 둘이면 그리기 순서의 첫 element가 임자다.</li>
+          <li><strong>해결.</strong> owner를 배지마다 다른 키로 준다. 텍스트가 겹칠 수 있으면 텍스트를 owner로 쓰지 않는다.</li>
+          <li><strong>확인.</strong> 게시한 tree의 <code>ui_tree::duplicate_ids()</code>가 비어 있다.</li>
+        </ul></div>
+
+        <h3 id="faq">자주 묻는 질문</h3>
+        <div class="faq-list">
+          <details class="faq"><summary>배지 폭을 텍스트에 맞추려면?</summary><div class="faq-a"><p class="faq-short">맞춤 칸(<code>add_fit</code>)이나 layer에 담는다. <code>preferred_size</code>가 알약 폭을 답한다.</p><p>폭은 담는 쪽이 준다. 준 폭이 좁으면 텍스트가 잘린다. 배지가 옆 UI를 침범하지 않는다. 높이는 <code>height_for</code>(<code>font_size + 7</code>)다.</p></div></details>
+          <details class="faq"><summary>경고 배지를 글리프 없이 만들 수 있나?</summary><div class="faq-a"><p class="faq-short">없다. <code>warning</code>·<code>error</code>는 늘 글리프를 붙인다.</p><p>고대비는 경고색과 오류색을 같은 전경색으로 접는다. 색만으로는 둘을 가를 수 없어 tone이 글리프까지 정한다. 다만 접근성 이름에는 tone이 없으니 텍스트나 감싸는 이름에 뜻을 담는다.</p></div></details>
+          <details class="faq"><summary>배지를 눌러서 뭔가 하려면?</summary><div class="faq-a"><p class="faq-short">배지는 누를 수 없다. 칩이나 버튼을 쓴다.</p><p>켜고 끄는 알약이면 <code>check_style::toggle_chip</code>(<a class="xref" href="c-chip.html">칩</a>), 명령이면 <a class="xref" href="c-button.html">버튼</a>이다. 배지에 액션을 걸어도 접근 역할이 <code>static_text</code>라 보조 기술에는 눌리는 것으로 알려지지 않는다.</p></div></details>
+          <details class="faq"><summary>배지 색을 직접 정하고 싶다.</summary><div class="faq-a"><p class="faq-short">색 칸이 없다. tone으로 고른다.</p><p>tone은 뜻이고 구체 색은 그리는 순간의 팔레트가 정한다. 그래서 라이트·다크·고대비를 따라간다. 강조색 자체는 테마에서 바꾼다 (<a class="xref" href="c-theme.html">테마</a>).</p></div></details>
+          <details class="faq"><summary>배지에 아이콘이나 글리프를 앞에 붙이고 싶다.</summary><div class="faq-a"><p class="faq-short"><code>badge_element</code>에는 앱 글리프 칸이 없다.</p><p>심각도 tone의 글리프만 붙는다. 앱이 고른 글리프는 탭 바의 배지(<code>tab_badge::glyph</code>)에만 있다. 직접 짜려면 아이콘과 배지를 한 줄에 놓는다 (<a class="xref" href="c-icon.html">아이콘</a>).</p></div></details>
+          <details class="faq"><summary>"99+"처럼 개수를 줄여 보이려면?</summary><div class="faq-a"><p class="faq-short">앱이 문자열을 만들어 <code>text</code>에 준다.</p><p>배지는 개수를 모르고 받은 텍스트를 그린다. 상한과 서식은 앱의 일이다.</p></div></details>
+          <details class="faq"><summary>텍스트가 없는 점 모양 배지를 만들 수 있나?</summary><div class="faq-a"><p class="faq-short"><code>text</code>를 비우면 높이와 같은 폭의 원이 선다.</p><p>neutral이면 옅은 바탕에 회색 테, accent면 강조색으로 채운 원이다. 작은 상태 점은 탭 바의 배지(<code>tab_badge</code>의 비운 <code>text</code>)가 따로 그리고, <code>badge_element</code>의 원은 지름이 높이(기본 18)다 (<code>badge_paint.h:30-34</code>).</p></div></details>
+        </div>
+      </section>
+
+      <section class="sec" id="related" data-tab="관련">
+        <header class="sec-head">
+          <h2>함께 보는 문서</h2>
+          <p class="lede">같은 그림을 쓰는 탭, 비슷한 컴포넌트, 이 배지가 나오는 조리법, 기대는 개념 문서다.</p>
+        </header>
+        <h3>관련 컴포넌트</h3>
+        <div class="prose"><ul>
+          <li><a class="xref" href="c-tab.html">탭</a> — <code>tab_badge</code>. 탭 바의 배지가 이 알약과 같은 그림이다 (<code>badge_paint.h:9</code>).</li>
+          <li><a class="xref" href="c-chip.html">칩</a> — <code>check_style::toggle_chip</code>. 눌러 켜고 끄는 알약이다.</li>
+          <li><a class="xref" href="c-layer.html">레이어</a> — 버튼 모서리 같은 자리에 배지를 겹친다.</li>
+          <li><a class="xref" href="c-info-bar.html">인포 바</a> · <a class="xref" href="c-toast.html">토스트</a> — 같은 심각도 글리프를 쓰는 알림이다.</li>
+          <li><a class="xref" href="c-label.html">레이블</a> — 알약 없는 텍스트다.</li>
+          <li><a class="xref" href="c-icon.html">아이콘</a> — 글리프 하나를 그린다.</li>
+        </ul></div>
+        <h3>조리법</h3>
+        <div class="prose"><ul>
+          <li><a class="xref" href="text-display.html#build-icons">만들기: 글리프·배지·브레드크럼</a> — 이 컴포넌트가 나오는 가족 문서의 절이다.</li>
+          <li><a class="xref" href="accessibility.html#build-name">아이콘 버튼과 컨테이너에 이름 붙이기</a> — 감싸는 요소의 접근 이름.</li>
+        </ul></div>
+        <h3>개념</h3>
+        <div class="prose"><ul>
+          <li><a class="xref" href="text-display.html#concepts">텍스트 표시와 폰트 — 개념</a> — 색은 역할로 고른다, 논리 크기와 시스템 글자 크기.</li>
+          <li><a class="xref" href="theming.html">테마와 스타일</a> — 팔레트 역할과 고대비.</li>
+          <li><a class="xref" href="accessibility.html">접근성</a> — 역할과 이름이 접근 tree에 서는 길.</li>
+          <li><a class="xref" href="layout.html">레이아웃</a> — 담는 쪽이 길이를 정하는 규칙.</li>
+        </ul></div>
+      </section>
+
+      <!-- auto:headers — tools/gen_pages.py가 manifest.json에서 채운다. 손으로 고치지 않는다. -->
+      <section class="sec" id="headers" data-toc="관련 헤더">
+        <header class="sec-head">
+          <h2>이 문서가 다루는 헤더</h2>
+          <p class="lede">이 문서의 내용이 기대는 공개 헤더다. 기호를 누르면 API 찾아보기에서 주석과 선언 원문을 본다.</p>
+        </header>
+        <div class="hdr-list">
+          <div class="hdr">
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/badge_element.h" target="_blank" rel="noopener">include/luil/ui/badge_element.h</a><span class="n">최상위 기호 3</span></div>
+            <div class="hdr-syms"><a href="api.html#badge-tone" title="열거형"><span class="kb e">E</span>badge_tone</a><a href="api.html#badge-config" title="구조체"><span class="kb t">S</span>badge_config</a><a href="api.html#badge-element" title="클래스"><span class="kb t">C</span>badge_element</a></div>
+          </div>
+        </div>
+      </section>
+      <!-- /auto:headers -->
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

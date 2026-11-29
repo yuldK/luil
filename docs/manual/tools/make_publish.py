@@ -3,6 +3,7 @@
     python3 docs/manual/tools/make_publish.py <출력 폴더>
 
 <출력 폴더>/index.html(아티팩트의 본 페이지)과 <출력 폴더>/publish_files.json(아티팩트 도구의 files 인자)을 쓴다.
+파일이 240개를 넘으면 publish_files_1.json, publish_files_2.json …으로도 나눠 쓴다(한 번에 255개까지만 올릴 수 있다).
 아티팩트는 본 페이지를 껍데기(doctype·html·head·body)로 감싸므로 홈에서 그것을 벗긴다. 나머지 문서는 files로 그대로 간다.
 """
 import glob, json, os, re, sys
@@ -43,5 +44,13 @@ bad = [k for k, v in files.items() if not v.endswith('.png') and '\ufffd' in ope
 if bad:
     sys.exit(f'U+FFFD 문자가 들어 있는 파일: {bad}')
 json.dump(files, open(os.path.join(SP, 'publish_files.json'), 'w'), ensure_ascii=False, indent=1)
+# 한 번에 올릴 수 있는 파일은 255개까지다. 넘으면 나눠 올릴 수 있게 묶음 파일도 쓴다.
+# 첫 묶음은 홈과 함께 올리고, 나머지는 같은 주소에 files만 더해 올린다(올린 파일은 남는다).
+LIMIT = 240
+names = list(files)
+chunks = [names[i:i + LIMIT] for i in range(0, len(names), LIMIT)]
+if len(chunks) > 1:
+    for n, chunk in enumerate(chunks, 1):
+        json.dump({k: files[k] for k in chunk}, open(os.path.join(SP, f'publish_files_{n}.json'), 'w'), ensure_ascii=False, indent=1)
 size = sum(os.path.getsize(v) for v in files.values()) + len(out.encode())
-print(f'홈 {len(out.encode()):,} B, 파일 {len(files)}개, 합 {size/1e6:.2f} MB')
+print(f'홈 {len(out.encode()):,} B, 파일 {len(files)}개, 합 {size/1e6:.2f} MB' + (f', 묶음 {len(chunks)}개(publish_files_1.json …)' if len(chunks) > 1 else ''))

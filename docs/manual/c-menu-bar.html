@@ -1,0 +1,855 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>메뉴 바 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — menu_bar_element와 make_menu_bar_popup으로 창 위의 파일·편집·보기 줄을 만드는 법: menu_bar_state의 세 상태, Alt·F10·Alt+글자·←/→, 접근 키, 메뉴 바 메뉴와 하위 메뉴, macOS 시스템 메뉴 바와 모바일의 차이, 문제 해결.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+<style>
+  /* 한 번의 Alt+F가 지나는 길 */
+  .mb-path { margin: 0; padding-left: 1.6em; display: grid; gap: 4px; font-size: var(--fs-sm); }
+  .mb-path li::marker { font-family: var(--font-code); color: var(--accent-ink); }
+  .mb-path .who { font-size: var(--fs-xs); color: var(--fg-3); margin-right: 6px; }
+  /* 문제 해결의 원인·해결·확인 */
+  .fix { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; margin: 0 0 6px; font-size: var(--fs-sm); }
+  .fix dt { color: var(--fg-3); font-weight: 600; }
+  .fix dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+  @media (max-width: 480px) { .fix { grid-template-columns: minmax(0, 1fr); gap: 2px; } .fix dd { margin-bottom: 6px; } }
+</style>
+</head>
+<body data-page="c-menu-bar">
+<header class="topbar"></header>
+
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head c-head">
+      <div class="crumbs" data-auto></div>
+      <figure class="c-preview"><img data-preview="menu-bar" alt="luil이 그린 메뉴 바. 창 위 줄에 '파일(F)·편집(E)·보기(V)·도움말(H)'이 서고, '편집(E)'이 눌린 바탕으로 열려 있다. 그 바로 아래에 잘라내기·복사·흐리게 꺼진 붙여넣기와 단축키 텍스트, 구분선 아래 체크된 '줄 바꿈'과 '삭제'가 든 메뉴가 붙어 있다." width="320" height="180"></figure>
+      <div class="c-title">
+        <h1>메뉴 바</h1>
+        <p class="summary">창 위의 "파일·편집·보기" 줄이다. <code>menu_bar_element</code>가 항목과 접근 키를 그리고 클릭·Alt·F10·Alt+글자·←/→를 상태 메시지로 바꾸며, 어느 항목에 섰는지·열렸는지·키보드로 들어왔는지는 앱이 드는 <code>menu_bar_state</code>다.</p>
+        <p class="c-types"><code>menu_bar_element</code> <code>menu_bar_config</code> <code>menu_bar_item_config</code> <code>menu_bar_state</code> <code>make_menu_bar_popup</code></p>
+      </div>
+    </header>
+
+    <div class="doc-body" data-tabs>
+
+      <section class="sec" id="overview" data-tab="개요">
+        <header class="sec-head">
+          <h2>메뉴 바는 상태를 그리는 줄이다</h2>
+          <p class="lede">메뉴 바는 주 tree에, 열린 메뉴는 popup에 선다. 둘을 잇는 것은 앱이 든 <code>menu_bar_state</code> 하나다.</p>
+        </header>
+        <div class="prose">
+          <p>데스크톱 앱에서 명령 전체를 "파일·편집·보기"로 묶어 늘 보이게 둘 때 쓴다. <code>menu_bar_element</code>는 그 frame의 상태를 그리고, 바꿀 상태를 <code>set_state</code>의 절대 메시지로 낼 뿐이다. 앱은 그 상태가 "열림"인 동안 <code>make_menu_bar_popup</code>으로 선 항목 바로 아래에 <a class="xref" href="c-menu.html">메뉴</a> popup을 싣는다. 열린 메뉴의 항목·하위 메뉴·체크는 메뉴와 같다.</p>
+          <p>luil의 메뉴 바는 창 안에 그리는 줄이다. macOS에서도 화면 위의 시스템 메뉴 바로 옮기지 않는다 (<a class="xref" href="#platforms">플랫폼</a>).</p>
+        </div>
+
+        <h3>이 컴포넌트가 맞나</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>하고 싶은 것</th><th>쓰는 것</th><th>고르는 기준</th></tr></thead>
+            <tbody>
+              <tr><td>창 위의 "파일·편집·보기"와 Alt·F10·접근 키</td><td><code>menu_bar_element</code> + <code>make_menu_bar_popup</code></td><td><a class="xref" href="#usage">이 문서</a></td></tr>
+              <tr><td>버튼 하나로 여는 명령 목록 ("…")</td><td><code>menu_element</code> + <code>make_menu_popup</code></td><td><a class="xref" href="c-menu.html">메뉴</a></td></tr>
+              <tr><td>대상 위에서 우클릭으로 여는 메뉴</td><td><code>right_click</code> 액션 + 메뉴</td><td><a class="xref" href="c-context-menu.html">컨텍스트 메뉴</a></td></tr>
+              <tr><td>창 제목과 최소화·최대화·닫기 버튼</td><td>caption (타이틀 바)</td><td><a class="xref" href="c-title-bar.html">타이틀 바</a></td></tr>
+              <tr><td>화면 제목과 몇 개의 동작 버튼 (모바일 포함)</td><td>앱 바</td><td><a class="xref" href="c-app-bar.html">앱 바</a></td></tr>
+              <tr><td>명령을 이름으로 찾아 실행</td><td>명령 팔레트</td><td><a class="xref" href="c-command-palette.html">명령 팔레트</a></td></tr>
+              <tr><td>macOS 화면 위 시스템 메뉴 바에 앱 메뉴 넣기</td><td>지원하지 않는다. host는 앱 메뉴(종료)와 편집 메뉴 자리만 세운다</td><td><a class="xref" href="#platforms">플랫폼</a></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>세 상태</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>상태 (<code>menu_bar_state</code>)</th><th>언제</th><th>모양</th></tr></thead>
+            <tbody>
+              <tr><td>쉼 <code>{}</code></td><td>처음, 메뉴를 고른 뒤, 메뉴 바 밖 누름, 창 비활성화</td><td>바탕 없음, 밑줄 없음</td></tr>
+              <tr><td>섬 <code>{ key, false, keyboard }</code></td><td>Alt 단독·F10 (<code>keyboard</code>가 참), 열린 메뉴에서 깊이 0의 Esc (<code>keyboard</code>는 그대로)</td><td>선 항목에 hover 바탕. <code>keyboard</code>면 모든 항목의 접근 키 글자에 밑줄</td></tr>
+              <tr><td>열림 <code>{ key, true, keyboard }</code></td><td>항목 클릭 (<code>keyboard</code>가 거짓), Alt+글자·선 메뉴 바의 ↓·Enter (참)</td><td>선 항목에 눌림 바탕, 그 아래 메뉴 popup. 밑줄 규칙은 섬과 같다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose small"><p>"(F)"처럼 라벨에 없는 접근 키 글자를 덧붙인 표시는 상태와 상관없이 늘 그린다. 폭이 상태마다 흔들리지 않게 하려는 것이다 (<code>menu_bar_element.cpp:91</code>).</p></div>
+
+        <h3>상태는 누가 드는가</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>값</th><th>임자</th><th>싣는 자리</th></tr></thead>
+            <tbody>
+              <tr><td>선 항목·열림·키보드 진입</td><td>앱</td><td><code>menu_bar_config::state</code> · 메시지 <code>set_state</code></td></tr>
+              <tr><td>열린 메뉴의 하위 메뉴 경로</td><td>앱</td><td>메뉴의 <code>opened_key</code>. 메뉴 바가 쉬거나 다른 메뉴로 옮기면 앱이 지운다</td></tr>
+              <tr><td>체크·라디오, 항목 활성</td><td>앱</td><td>메뉴 항목의 <code>checked</code>·<code>enabled</code></td></tr>
+              <tr><td>열린 메뉴 안의 키보드 강조</td><td>input thread의 controller</td><td>— (<code>interaction_snapshot::menu_highlight</code>)</td></tr>
+              <tr><td>"메뉴 바가 키를 쥐었다"</td><td>controller가 상태에서 센다</td><td>— (<code>interaction_snapshot::menu_keys</code>. 플랫폼이 읽는다)</td></tr>
+              <tr><td>메뉴 바 요소 자신</td><td>아무것도 기억하지 않는다</td><td>그 frame의 상태를 그릴 뿐이다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout key"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">받은 상태를 그대로 둔다</span><code>set_state</code>는 "이 상태로 하라"는 절대 메시지다. 앱은 지금 상태를 보고 뒤집지 않고 받은 값을 그대로 상태로 둔다. 그래서 같은 메시지가 두 번 와도 결과가 같다. 하위 메뉴 경로만 앱이 함께 지운다.</div></div>
+      </section>
+
+      <section class="sec" id="usage" data-tab="사용 예">
+        <header class="sec-head">
+          <h2>파일·편집·보기 줄을 세운다</h2>
+          <p class="lede">가장 짧은 완성 예는 데모 셸의 <code>shell_menu</code>다. 상태·메시지·메뉴 바·popup이 한 클래스에 있고, 셸은 그것을 frame에 잇기만 한다.</p>
+        </header>
+
+        <h3>가장 짧은 완성 예</h3>
+        <div class="prose">
+          <p>순서는 메시지 → 메뉴 바 설정 → <code>handle</code> → 메뉴 popup → 셸에 잇기다. 먼저 메시지 둘이다. 메뉴 바의 새 상태와 고른 명령이다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/shell_menu.h:16-26" data-path="examples/demo/shell_menu.h" data-start="16"><script type="text/plain">
+    // 셸 메뉴 막대의 상태를 이것으로 하라는 메시지다 (`menu_bar_config::set_state`).
+    struct shell_menu_state_intent
+    {
+        luil::menu_bar_state state {};
+    };
+
+    // 막대 메뉴에서 고른 명령이다. 키는 `file.new`처럼 메뉴 이름과 명령을 점으로 잇는다.
+    struct shell_menu_select_intent
+    {
+        std::u8string key {};
+    };
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/shell_menu.cpp:170-183" data-path="examples/demo/shell_menu.cpp" data-start="170"><script type="text/plain">
+    luil::menu_bar_config shell_menu::bar_config() const
+    {
+        luil::menu_bar_config config {};
+        config.owner = u8"shell-menu";
+        // 한글 라벨에는 글자가 없어 "파일(F)"로 그린다. 접근 이름은 "파일"이고 키는 AccessKey로 읽힌다.
+        config.items = {
+            { .key = u8"file", .label = u8"파일", .access_key = U'f' },
+            { .key = u8"edit", .label = u8"편집", .access_key = U'e' },
+            { .key = u8"view", .label = u8"보기", .access_key = U'v' },
+        };
+        config.state = state_;
+        config.set_state = [](const luil::menu_bar_state& state) { return luil::make_app_action(shell_menu_state_intent { state }); };
+        return config;
+    }
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/shell_menu.cpp:140-163" data-path="examples/demo/shell_menu.cpp" data-start="140"><script type="text/plain">
+    bool shell_menu::handle(const luil::app_message& message)
+    {
+        if (const auto* const next { message.get<shell_menu_state_intent>() }; next != nullptr)
+        {
+            // 막대가 쉬거나 다른 메뉴로 옮기면 열린 하위 메뉴도 닫는다.
+            if (next->state.open == false || next->state.current != state_.current)
+                submenu_.clear();
+            state_ = next->state;
+            return true;
+        }
+        if (const auto* const submenu { message.get<shell_menu_submenu_intent>() }; submenu != nullptr)
+        {
+            submenu_ = submenu->key;
+            return true;
+        }
+        if (const auto* const select { message.get<shell_menu_select_intent>() }; select != nullptr)
+        {
+            last_command_ = select->key;
+            if (select->key == shell_menu_sidebar || select->key.starts_with(u8"theme.") || select->key.starts_with(shell_menu_page_transition_prefix))
+                pending_ = select->key;
+            return true;
+        }
+        return false;
+    }
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/shell_menu.cpp:216-238,278-280" data-path="examples/demo/shell_menu.cpp" data-start="216"><script type="text/plain">
+    std::vector<luil::ui_popup> shell_menu::make_popups(
+        const luil::menu_bar_element& bar, const float scale, const luil::rect_f& limit, const bool sidebar_visible, const luil::theme_preference theme, const std::u8string_view page_transition) const
+    {
+        std::vector<luil::ui_popup> popups {};
+        if (state_.open == false || state_.current.empty())
+            return popups;
+        std::vector<luil::menu_item_config> items { items_of(state_.current, sidebar_visible, theme, page_transition) };
+        if (items.empty())
+            return popups;
+
+        const auto select = [](const std::u8string& key) { return luil::make_app_action(shell_menu_select_intent { key }); };
+        luil::menu_config menu {};
+        menu.items = items;
+        menu.select = select;
+        // 하위 메뉴의 열림 경로는 앱 상태다. 오른쪽·Enter·hover·접근 키가 열고 왼쪽·Esc가 한 단계만 닫는다.
+        menu.open_submenu = [](const std::u8string& key) { return luil::make_app_action(shell_menu_submenu_intent { key }); };
+        menu.close_submenu = luil::make_message_action(shell_menu_submenu_intent {});
+        menu.opened_key = submenu_;
+        // 고르면 막대가 쉰다 (`make_menu_bar_popup`이 `after_select`를 채운다).
+        luil::menu_popup_config config {};
+        config.id = std::u8string { bar_popup_id };
+        config.scale = scale;
+        luil::ui_popup top { luil::make_menu_bar_popup(bar, std::move(menu), std::move(config), limit) };
+⋯@278
+        popups.push_back(std::move(top));
+        return popups;
+    }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>메뉴 바 항목의 <code>key</code>가 <code>menu_bar_state::current</code>에 들어가는 값이다. 열린 메뉴의 항목은 그 키로 고른다(<code>items_of(state_.current, …)</code>).</li>
+            <li>한글 라벨에는 접근 키 글자가 없어 "파일(F)"로 그린다. 보조 기술이 읽는 이름은 "파일" 그대로이고 키는 "Alt+F"로 따로 읽힌다.</li>
+            <li><code>handle</code>은 받은 상태를 그대로 둔다. 메뉴 바가 쉬거나 다른 메뉴로 옮기면 열린 하위 메뉴 경로도 지운다.</li>
+            <li><code>make_menu_bar_popup</code>에는 id와 배율만 준다. 선 항목 바로 아래 자리(간격 0), Esc와 그 밖의 닫힘, 고른 뒤 메뉴 바를 쉬게 하는 <code>after_select</code>를 이 함수가 채운다. <code>limit</code>은 주 창 client의 물리 픽셀이다.</li>
+            <li>가운데 생략한 줄(240–277행)은 하위 메뉴다 (<a class="xref" href="#usage-submenu">아래</a>).</li>
+          </ul>
+        </div>
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:818-819,869-886" data-path="examples/demo_main.cpp" data-start="818"><script type="text/plain">
+                const float menu_bar_row { luil::menu_bar_height * scale };
+                const float menu_bar_top { caption_bottom ? 0.0f : caption_height };
+⋯@869
+                // 막대와 그 오른쪽 상태 label 둘이다. 막대는 메뉴 popup의 자리를 정하므로 아래에서 다시 읽는다.
+                const luil::menu_bar_element* menu_bar { nullptr };
+                {
+                    constexpr float state_label_width { 150.0f };
+                    constexpr float last_label_width { 220.0f };
+                    constexpr float label_gap { 12.0f };
+                    const float labels_width { (state_label_width + last_label_width + label_gap * 2.0f) * scale };
+                    auto bar { shell_menu_.make_bar() };
+                    bar->arrange({ .slot = { 0.0f, menu_bar_top, std::max(0.0f, width - labels_width), menu_bar_row }, .scale = scale, .style = style });
+                    menu_bar = bar.get();
+                    root->add(std::move(bar));
+                    auto state { shell_menu_.make_state_label() };
+                    state->arrange({ { width - labels_width + label_gap * scale, menu_bar_top, state_label_width * scale, menu_bar_row }, scale });
+                    root->add(std::move(state));
+                    auto last { shell_menu_.make_last_label() };
+                    last->arrange({ { width - (last_label_width + label_gap) * scale, menu_bar_top, last_label_width * scale, menu_bar_row }, scale });
+                    root->add(std::move(last));
+                }
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:959-962" data-path="examples/demo_main.cpp" data-start="959"><script type="text/plain">
+                // 메뉴 막대의 메뉴는 이번 frame에 배치한 항목 아래에 선다. 보기 메뉴는 사이드바와 테마의 지금 상태를 그린다.
+                if (menu_bar != nullptr)
+                    for (luil::win32::ui_popup& popup : shell_menu_.make_popups(*menu_bar, scale, { 0.0f, 0.0f, width, height }, sidebar_collapsed_ == false, theme_.appearance().theme, page_transition_mode_))
+                        frame->popups.push_back(std::move(popup));
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:688-708" data-path="examples/demo_main.cpp" data-start="688"><script type="text/plain">
+                // 메뉴 막대다. 막대가 고른 셸 명령(사이드바·테마)은 단축키·팔레트와 같은 메시지로 잇는다.
+                if (shell_menu_.handle(message))
+                {
+                    if (const std::optional<std::u8string> command { shell_menu_.take_command() }; command.has_value())
+                    {
+                        if (*command == shell_menu_sidebar)
+                            handle(luil::app_message { sidebar_toggle_intent {} });
+                        else if (*command == shell_menu_theme_light)
+                            static_cast<void>(theme_.handle(luil::app_message { theme_intent { luil::theme_preference::light } }));
+                        else if (*command == shell_menu_theme_system)
+                            static_cast<void>(theme_.handle(luil::app_message { theme_intent { luil::theme_preference::system } }));
+                        else if (*command == shell_menu_theme_dark)
+                            static_cast<void>(theme_.handle(luil::app_message { theme_intent { luil::theme_preference::dark } }));
+                        else if (command->starts_with(shell_menu_page_transition_prefix))
+                        {
+                            page_transition_mode_ = *command;
+                            page_motion_ = {};
+                        }
+                    }
+                    return;
+                }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>메뉴 바는 caption 바로 아래 줄에 높이 <code>menu_bar_height</code>(28 논리 픽셀)로 둔다. 줄 바탕은 칠하지 않으므로 앱이 둔 자리의 바탕이 비친다.</li>
+            <li>메뉴 바의 레이아웃을 이번 frame에 마쳐 두고, 그 포인터로 <strong>같은 frame</strong>의 popup 자리를 잰다. 포인터는 그 frame이 게시되기 전까지만 쓴다.</li>
+            <li>고른 셸 명령(사이드바·테마)은 단축키·명령 팔레트와 같은 메시지로 잇는다. 메뉴 바는 명령을 실행하는 또 하나의 입구일 뿐이다.</li>
+            <li>키보드 탐색은 메뉴와 같은 정책의 <code>menu()</code>로 켠다 (<a class="xref" href="c-menu.html#config">메뉴의 설정</a>). 메뉴 바 자신의 키(Alt·F10·←/→)는 <code>menu()</code> 없이도 받는다.</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-access">접근 키와 단축키 텍스트 붙이기</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/shell_menu.cpp:73-82" data-path="examples/demo/shell_menu.cpp" data-start="73"><script type="text/plain">
+        // 주 단축키 수정자 조합의 글이다. Windows는 "Ctrl+S", macOS는 "⌘S"다 (`luil::shortcut_label`).
+        [[nodiscard]] std::u8string primary(const luil::key_code key)
+        {
+            return luil::shortcut_label(luil::key_chord { key, true });
+        }
+
+        [[nodiscard]] luil::menu_item_config command(const std::u8string_view key, const char32_t access_key, std::u8string shortcut = {})
+        {
+            return { .key = std::u8string { key }, .label = std::u8string { label_of(key) }, .shortcut_text = std::move(shortcut), .access_key = access_key };
+        }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>메뉴 항목의 <code>access_key</code>는 메뉴 바에서 연 메뉴에서만 먹는다. 메뉴 바가 선 동안 수식 키 없는 그 글자가 항목을 고른다. 맞는 항목이 여럿이면 강조만 다음 것으로 옮긴다.</li>
+            <li>단축키 텍스트는 <code>shortcut_label</code>이 플랫폼에 맞게 쓴다(Windows "Ctrl+S", macOS "⌘S"). 그리기만 하는 열이라, 실행은 명령표가 맡는다 (<a class="xref" href="c-shortcut.html">단축키</a>).</li>
+            <li>메뉴별 항목 전체(체크 항목 "사이드바", 라디오 하위 메뉴 "테마")는 <a class="xref" href="menus.html#build-menubar">메뉴 바 조리법</a>에 있다.</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-submenu">메뉴 바 메뉴에 하위 메뉴 두기</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/shell_menu.cpp:240-277" data-path="examples/demo/shell_menu.cpp" data-start="240"><script type="text/plain">
+        if (submenu_.empty() == false)
+        {
+            // 하위 메뉴는 부모 popup 기준 자리에 선다. 붙는 항목의 위 끝까지의 높이를 앞 항목들로 센다.
+            float submenu_y { luil::menu_padding };
+            for (const luil::menu_item_config& item : items)
+            {
+                if (item.separator_above)
+                    submenu_y += luil::menu_separator_height;
+                if (item.key == submenu_ && item.children.empty() == false)
+                {
+                    const std::u8string popup_id { submenu_popup_id(item.key) };
+                    luil::menu_config child {};
+                    child.owner = popup_id;
+                    child.items = item.children;
+                    child.select = select;
+                    // 고르면 하위 메뉴와 막대가 함께 닫힌다.
+                    child.after_select = luil::make_message_action(shell_menu_state_intent {});
+                    child.close_submenu = luil::make_message_action(shell_menu_submenu_intent {});
+                    child.depth = 1;
+                    child.parent_surface = std::u8string { bar_popup_id };
+                    child.anchor_key = item.key;
+                    luil::menu_popup_config child_popup {};
+                    child_popup.id = popup_id;
+                    child_popup.anchor = std::u8string { bar_popup_id };
+                    child_popup.x = top.width;
+                    child_popup.y = submenu_y - luil::menu_padding;
+                    child_popup.scale = scale;
+                    // Esc는 하위 메뉴만 닫는다. 그 밖의 닫힘은 막대도 쉬게 한다.
+                    child_popup.dismiss = [](const luil::popup_dismiss_reason reason) {
+                        return reason == luil::popup_dismiss_reason::escape_key ? luil::make_app_action(shell_menu_submenu_intent {}) : luil::make_app_action(shell_menu_state_intent {});
+                    };
+                    popups.push_back(std::move(top));
+                    popups.push_back(luil::make_menu_popup(std::move(child), std::move(child_popup)));
+                    return popups;
+                }
+                submenu_y += luil::menu_row_height();
+            }
+        }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>하위 메뉴의 짝 맞추기(<code>depth</code>·<code>parent_surface</code>·<code>anchor_key</code>)와 자리 세기는 <a class="xref" href="c-menu.html#usage">메뉴의 하위 메뉴</a>와 같다.</li>
+            <li>자식 메뉴의 <code>after_select</code>가 쉬는 상태(<code>shell_menu_state_intent {}</code>)를 내서, 고르면 하위 메뉴와 메뉴 바가 함께 닫힌다.</li>
+            <li>자식 popup의 <code>dismiss</code>는 Esc에 "하위 메뉴만 닫기"를, 그 밖의 계기에 "메뉴 바 쉬기"를 낸다. 표면이 Esc를 가장 깊은 popup에 먼저 묻기 때문에 이 답이 곧 Esc의 뜻이다. 그래서 이 셸에서는 Esc가 한 단계씩 닫는다.</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-f10">F10을 앱이 쓰고 Alt 단축키 겹침 찾기</h3>
+        <div class="code" data-lang="cpp" data-src="tests/menu_bar_tests.cpp:300-311" data-path="tests/menu_bar_tests.cpp" data-start="300"><script type="text/plain">
+TEST_CASE("F10 flows to the app when the menu bar does not take it", "[ui][menu-bar]")
+{
+    bar_policy policy {};
+    luil::interaction_controller controller { &policy };
+    luil::menu_bar_config config { bar_config({}) };
+    config.f10_activates = false;
+    controller.set_tree(bar_tree(std::move(config)));
+    REQUIRE(bar_state_of(controller.process(key(key_code::f10))).has_value() == false);
+    REQUIRE(policy.keys == std::vector<key_code> { key_code::f10 });
+    // Alt 단독은 그대로 막대를 세운다.
+    REQUIRE(bar_state_of(controller.process(key(key_code::alt_tap))) == menu_bar_state { u8"file", false, true });
+}
+</script></div>
+        <div class="code" data-lang="cpp" data-src="tests/menu_bar_tests.cpp:532-545" data-path="tests/menu_bar_tests.cpp" data-start="532"><script type="text/plain">
+TEST_CASE("Alt shortcuts that collide with menu bar access keys are reported", "[ui][menu-bar]")
+{
+    std::vector<luil::app_command> commands {
+        { .id = u8"find", .label = u8"Find", .shortcut = { key_code::key_f, false, false, true } },
+        { .id = u8"control", .label = u8"Control", .shortcut = { key_code::key_f, true, false, false } },
+        { .id = u8"shifted", .label = u8"Shifted", .shortcut = { key_code::key_e, false, true, true } },
+        { .id = u8"free", .label = u8"Free", .shortcut = { key_code::key_z, false, false, true } },
+        { .id = u8"extra", .label = u8"Extra", .shortcut = { key_code::key_z, true }, .extra_shortcuts = { { key_code::key_x, false, false, true } } },
+        { .id = u8"view", .label = u8"View", .shortcut = { key_code::key_v, false, false, true } },
+    };
+    // 꺼진 View 항목의 접근 키는 막대가 받지 않으므로 겹침이 아니다.
+    REQUIRE(luil::menu_bar_access_conflicts(bar_config({}, false), commands) == std::vector<std::u8string> { u8"find", u8"extra" });
+    REQUIRE(luil::menu_bar_access_conflicts(bar_config({}), commands) == std::vector<std::u8string> { u8"find", u8"extra", u8"view" });
+}
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>f10_activates = false</code>면 F10이 앱 정책으로 흐르고, Alt 단독만 메뉴 바를 세운다. macOS에는 Alt 단독이 없으므로 macOS를 겨냥하면 끄지 않는다 (<a class="xref" href="#platforms">플랫폼</a>).</li>
+            <li>메뉴 바의 Alt+접근 키는 키 처리기와 앱 정책보다 먼저 받는다. 같은 Alt+글자 앱 명령은 메뉴 바에 진다. <code>menu_bar_access_conflicts</code>가 그런 명령의 id를 미리 알려 준다. Ctrl·Shift가 함께인 단축키와 꺼진 메뉴 바 항목은 겹침이 아니다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="config" data-tab="설정">
+        <header class="sec-head">
+          <h2>메뉴 바와 메뉴 바 메뉴의 설정</h2>
+          <p class="lede">선언 원문이다. 열린 메뉴의 설정(<code>menu_config</code>, <code>menu_popup_config</code>)은 <a class="xref" href="c-menu.html#config">메뉴의 설정</a>과 같다. 모든 필드는 <a class="xref" href="api.html#menu-bar-config">API 찾아보기</a>에 있다.</p>
+        </header>
+
+        <h3 id="config-bar"><code>menu_bar_config</code>와 항목</h3>
+        <div class="code tall" data-lang="cpp" data-src="include/luil/ui/menu_bar_element.h:16-58" data-path="include/luil/ui/menu_bar_element.h" data-start="16"><script type="text/plain">
+    // 막대 한 줄의 높이와 항목 글 양옆의 여백이다 (논리 픽셀).
+    inline constexpr float menu_bar_height { 28.0f };
+    inline constexpr float menu_bar_item_padding { 10.0f };
+
+    struct menu_bar_item_config
+    {
+        // 항목 owner이자 열린 메뉴의 이름이다 (`make_menu_bar_popup`이 메뉴 owner로 싣는다).
+        std::u8string key {};
+        std::u8string label {};
+        // 접근 키다. 영문자나 숫자 하나이고 대소문자를 가리지 않는다. 0이면 없다.
+        //  - 글자가 라벨에 있으면 그 글자에 밑줄을, 없으면 라벨 뒤에 "(F)"를 붙여 그린다.
+        //  - 그 밖의 글자는 접근 키가 아니다 (없는 것으로 본다).
+        char32_t access_key { 0 };
+        bool enabled { true };
+    };
+
+    // 막대의 상태다. 앱이 들고 `set_state`의 절대 메시지로 바꾼다 (docs/menu-bar-design.md의 표).
+    struct menu_bar_state
+    {
+        // 막대가 선 항목이다. 비면 막대가 쉰다.
+        std::u8string current {};
+        // current의 메뉴가 떠 있다.
+        bool open { false };
+        // 키보드로 들어왔다. 밑줄을 보이고 연 메뉴의 첫 항목을 강조한다.
+        bool keyboard { false };
+        [[nodiscard]] bool operator==(const menu_bar_state&) const = default;
+    };
+
+    struct menu_bar_config
+    {
+        // 막대 root의 owner다. 항목은 자기 키가 owner다.
+        std::u8string owner {};
+        std::vector<menu_bar_item_config> items {};
+        // 앱 상태다.
+        menu_bar_state state {};
+        // 막대를 이 상태로 하라는 절대 메시지다. 없으면 막대가 눌리지 않고 키도 받지 않는다.
+        std::function<input_action(const menu_bar_state&)> set_state {};
+        bool enabled { true };
+        // 거짓이면 F10은 앱 단축키로 흐르고 Alt 단독만 막대를 세운다.
+        bool f10_activates { true };
+        // 비면 기본 문구다 ("메뉴 막대").
+        std::u8string access_name {};
+    };
+</script></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>필드</th><th>기본값</th><th>뜻 · 주의</th></tr></thead>
+            <tbody>
+              <tr><td><code>menu_bar_item_config::key</code></td><td>빈 텍스트</td><td>항목 owner이자 <code>menu_bar_state::current</code>에 들어가는 값. <code>make_menu_bar_popup</code>이 열린 메뉴의 owner로 싣는다</td></tr>
+              <tr><td><code>menu_bar_item_config::label</code></td><td>빈 텍스트</td><td>그리는 텍스트이자 접근 이름이다. 덧붙인 "(F)"는 이름에 넣지 않는다</td></tr>
+              <tr><td><code>menu_bar_item_config::access_key</code></td><td>0</td><td>영문자·숫자 하나. 라벨에 있으면 그 글자에 밑줄, 없으면 "(F)"를 붙인다. 보조 기술에는 "Alt+F"로 읽힌다</td></tr>
+              <tr><td><code>menu_bar_item_config::enabled</code></td><td>참</td><td>거짓이면 흐리게 그리고, ←/→·hover·접근 키가 건너뛴다</td></tr>
+              <tr><td><code>owner</code></td><td>빈 텍스트</td><td>메뉴 바 root id <code>{ menu_bar, owner }</code>의 owner</td></tr>
+              <tr><td><code>state</code></td><td><code>{}</code> (쉼)</td><td>앱 상태다</td></tr>
+              <tr><td><code>set_state</code></td><td>없음</td><td>메뉴 바가 눌리지 않고 키도 받지 않는다</td></tr>
+              <tr><td><code>enabled</code></td><td>참</td><td>거짓이면 메뉴 바 전체가 키를 받지 않는다</td></tr>
+              <tr><td><code>f10_activates</code></td><td>참</td><td>거짓이면 F10은 앱 단축키로 흐르고 Alt 단독만 메뉴 바를 세운다</td></tr>
+              <tr><td><code>access_name</code></td><td>빈 텍스트</td><td>비면 기본 문구다. 한국어 문자열 표의 값은 <code>"메뉴 막대"</code>, 영어는 "Menu bar"다 (<code>assets/strings/ko.json</code>)</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose small"><p>높이는 <code>menu_bar_height</code>(28), 항목 폭은 텍스트 폭("(F)" 포함) + 양옆 <code>menu_bar_item_padding</code>(10)이다 (논리 픽셀). <code>preferred_size</code>가 항목 폭의 합과 28을 답한다. 자리가 모자라면 오른쪽 항목이 잘리지만 키보드로는 닿는다.</p></div>
+
+        <h3 id="config-popup"><code>make_menu_bar_popup</code></h3>
+        <div class="code" data-lang="cpp" data-src="include/luil/app/menu_popup.h:49-55" data-path="include/luil/app/menu_popup.h" data-start="49"><script type="text/plain">
+    // 막대 항목 아래에 그 메뉴를 띄운다 (docs/menu-bar-design.md). 막대 상태의 `current`가 그 항목이다.
+    //  - `popup.below`는 항목 자리와 `limit`(앵커 표면의 client 사각형, 물리 픽셀)으로 채운다. 간격은 0이라 메뉴가
+    //    항목 바로 아래에 붙는다. 항목이 없으면 `popup.x`·`popup.y`를 그대로 쓴다.
+    //  - dismiss는 Esc면 { current, false, keyboard }, 그 밖의 계기면 {}다. `menu.after_select`가 비면 {}로 채운다.
+    //    막대에 `set_state`가 없으면 둘 다 건드리지 않는다.
+    //  - `menu.owner`는 항목 키다. 나머지는 `make_menu_popup`이다.
+    [[nodiscard]] ui_popup make_menu_bar_popup(const menu_bar_element& bar, menu_config menu, menu_popup_config popup, rect_f limit);
+</script></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>채우는 것</th><th>값</th><th>조건</th></tr></thead>
+            <tbody>
+              <tr><td><code>menu.owner</code></td><td>메뉴 바의 <code>current</code> (항목 키)</td><td>늘. controller가 ←/→로 메뉴가 바뀐 것을 이 owner로 안다</td></tr>
+              <tr><td><code>popup.below</code></td><td>그 항목 자리와 <code>limit</code>, 간격 0</td><td>항목이 있을 때. 없으면 <code>popup.x</code>·<code>y</code>를 그대로 쓴다</td></tr>
+              <tr><td><code>menu.after_select</code></td><td><code>set_state({})</code></td><td>메뉴 바에 <code>set_state</code>가 있고 <code>after_select</code>가 비었을 때</td></tr>
+              <tr><td><code>popup.dismiss</code></td><td>Esc면 <code>{ current, false, keyboard }</code>, 그 밖이면 <code>{}</code></td><td>메뉴 바에 <code>set_state</code>가 있을 때. <strong>앱이 넘긴 dismiss를 덮어쓴다</strong></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose small"><p>나머지(폭 재기, 높이, 분리 tree, 모양)는 <code>make_menu_popup</code>이다. 메뉴 바 메뉴의 닫힘을 바꾸려면 돌려받은 <code>ui_popup</code>의 <code>dismiss</code>를 다시 단다.</p></div>
+
+        <h3 id="config-helpers">도우미 함수</h3>
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/menu_bar_element.h:94-101" data-path="include/luil/ui/menu_bar_element.h" data-start="94"><script type="text/plain">
+    // tree에서 키를 받을 수 있는 막대다. 숨었거나 꺼졌거나 `set_state`가 없거나 가둠 밖이면 nullptr다.
+    //  - 여럿이면 그리기 순서의 앞 것이다.
+    [[nodiscard]] const menu_bar_element* active_menu_bar(const ui_tree& tree);
+
+    // 막대 접근 키와 겹치는 Alt+글자 명령의 id다. 겹치면 막대가 이긴다 (Alt만 눌린 글자 키를 막대가 먼저 받는다).
+    //  - 명령이 실제로 쓰는 단축키(`effective_shortcuts`)를 본다. Ctrl·Shift가 함께인 단축키는 겹치지 않는다.
+    //  - 꺼진 막대 항목의 접근 키는 막대가 받지 않으므로 겹침이 아니다.
+    [[nodiscard]] std::vector<std::u8string> menu_bar_access_conflicts(const menu_bar_config& config, std::span<const app_command> commands);
+</script></div>
+        <div class="prose small"><p><code>active_menu_bar</code>가 nullptr이면 controller는 Alt·F10을 메뉴 바에 주지 않는다. 숨었거나, 꺼졌거나, <code>set_state</code>가 없거나, 포커스 가둠(다이얼로그) 밖인 메뉴 바다.</p></div>
+      </section>
+
+      <section class="sec" id="events" data-tab="이벤트">
+        <header class="sec-head">
+          <h2>메뉴 바는 새 상태를 메시지로 낸다</h2>
+          <p class="lede">메뉴 바의 모든 동작은 <code>set_state(새 상태)</code> 하나로 온다. 열린 메뉴 안의 고름은 <a class="xref" href="c-menu.html#events">메뉴의 이벤트</a>와 같다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>사용자가 한 일</th><th>나가는 상태</th><th>스레드</th></tr></thead>
+            <tbody>
+              <tr><td>닫힌 항목 클릭</td><td><code>{ key, true, false }</code></td><td><span class="thread-chip in">input</span></td></tr>
+              <tr><td>열린 항목 클릭</td><td><code>{}</code></td><td><span class="thread-chip in">input</span></td></tr>
+              <tr><td>열린 동안 다른 항목에 마우스·펜이 옴</td><td><code>{ 그 항목, true, false }</code> (지연 없음, 터치에는 없다)</td><td><span class="thread-chip in">input</span></td></tr>
+              <tr><td>Alt 단독 · F10</td><td>쉼이면 <code>{ 첫 활성 항목, false, true }</code>, 아니면 <code>{}</code></td><td><span class="thread-chip in">input</span></td></tr>
+              <tr><td>Alt+접근 키</td><td><code>{ 그 항목, true, true }</code></td><td><span class="thread-chip in">input</span></td></tr>
+              <tr><td>선 메뉴 바에서 ← · → · Home · End · ↓ · Enter · Esc · 접근 키</td><td>키 표대로 (<a class="xref" href="#keyboard">키보드·접근성</a>)</td><td><span class="thread-chip in">input</span></td></tr>
+              <tr><td>열리지 않고 선 메뉴 바의 바깥 누름 · 메뉴 바 창의 비활성화</td><td>그 이벤트의 다른 액션 앞에 <code>{}</code></td><td><span class="thread-chip in">input</span></td></tr>
+              <tr><td>메뉴 바 메뉴에서 잎 항목을 고름</td><td>메뉴의 <code>select(key)</code> 다음에 <code>{}</code> (<code>after_select</code>)</td><td><span class="thread-chip in">input</span></td></tr>
+              <tr><td>메뉴 바 메뉴 popup의 닫힘 계기</td><td>Esc면 <code>{ current, false, keyboard }</code>, 그 밖이면 <code>{}</code></td><td><span class="thread-chip ui">UI</span></td></tr>
+              <tr><td>보조 기술: 메뉴 바 항목 펼치기 · 접기</td><td><code>{ key, true, false }</code> · <code>{}</code></td><td><span class="thread-chip ui">UI</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>한 번의 Alt+F가 지나가는 길</h3>
+        <ol class="mb-path">
+          <li><span class="who">UI thread</span>Windows host가 Alt+F를 키 이벤트로 보낸다. 메뉴 바가 있는 창이면 IME 조합을 먼저 확정하고, OS 메뉴 모드로 들어가지 않게 막는다.</li>
+          <li><span class="who">input thread</span>controller가 키 처리기와 앱 정책보다 먼저 메뉴 바의 <code>handle_key</code>를 부른다. 메뉴 바가 <code>set_state({ u8"file", true, true })</code>를 돌려준다.</li>
+          <li><span class="who">logic thread</span>앱의 <code>handle</code>이 그 상태를 그대로 둔다.</li>
+          <li><span class="who">logic thread</span>다음 frame에 메뉴 바가 "파일"을 눌림 바탕과 밑줄로 그리고, 앱이 <code>make_menu_bar_popup</code>으로 그 아래에 메뉴를 싣는다.</li>
+          <li><span class="who">input thread</span>키보드로 연 메뉴라 controller가 첫 활성 항목을 강조한다. ↓·Enter·접근 키가 메뉴의 것이 된다.</li>
+        </ol>
+
+        <h3>앱이 할 일</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>받은 메시지</th><th>앱이 할 일 (logic thread)</th></tr></thead>
+            <tbody>
+              <tr><td><code>set_state(state)</code></td><td>그 값을 그대로 상태로 둔다. 쉬거나(<code>open</code>이 거짓) 다른 메뉴로 옮기면 하위 메뉴 경로를 지운다</td></tr>
+              <tr><td>메뉴의 <code>select(key)</code></td><td>명령을 실행한다. 메뉴 바를 쉬게 하는 것은 이어서 오는 <code>{}</code>가 한다</td></tr>
+              <tr><td>메뉴의 <code>open_submenu</code> · <code>close_submenu</code></td><td>하위 메뉴 경로를 바꾼다 (<a class="xref" href="c-menu.html#events">메뉴</a>)</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/menu_bar_tests.cpp:547-573" data-path="tests/menu_bar_tests.cpp" data-start="547"><script type="text/plain">
+TEST_CASE("A menu bar popup sits under its item and maps Escape to keeping the bar", "[ui][menu-bar]")
+{
+    const auto tree { bar_tree(bar_config({ u8"edit", true, true })) };
+    const luil::menu_bar_element& bar { bar_in(*tree) };
+    luil::menu_config menu {};
+    menu.items = { { .key = u8"undo", .label = u8"Undo" } };
+    menu.select = [](const std::u8string& key) { return luil::make_app_action(pick_intent { key }); };
+    luil::menu_popup_config popup {};
+    popup.id = u8"menu";
+    popup.width = 120.0f;
+    const luil::ui_popup made { luil::make_menu_bar_popup(bar, std::move(menu), std::move(popup), { 0.0f, 0.0f, 400.0f, 300.0f }) };
+    // 항목(44, 0, 44, 28) 바로 아래다.
+    REQUIRE(made.x == 44.0f);
+    REQUIRE(made.y == 28.0f);
+    const auto* const root { dynamic_cast<const luil::menu_element*>(made.tree->root()) };
+    REQUIRE(root != nullptr);
+    REQUIRE(root->config().owner == u8"edit");
+    REQUIRE(bar_state_of({ made.dismiss(luil::popup_dismiss_reason::escape_key) }) == menu_bar_state { u8"edit", false, true });
+    REQUIRE(bar_state_of({ made.dismiss(luil::popup_dismiss_reason::pointer_press_outside) }) == menu_bar_state {});
+    REQUIRE(bar_state_of({ made.dismiss(luil::popup_dismiss_reason::activation_changed) }) == menu_bar_state {});
+    // 고르면 메뉴의 메시지 뒤에 막대가 쉰다.
+    const auto* const undo { made.tree->find(item(u8"undo")) };
+    const std::vector<luil::input_action> chosen { (*undo->action(luil::ui_trigger::left_click))({ undo->id() }) };
+    REQUIRE(chosen.size() == 2u);
+    REQUIRE(picked(chosen) == u8"undo");
+    REQUIRE(bar_state_of({ chosen[1] }) == menu_bar_state {});
+}
+</script></div>
+        <div class="prose small"><p>이 테스트가 <code>make_menu_bar_popup</code>의 계약을 잠근다. 메뉴는 항목 바로 아래에 서고, Esc는 메뉴 바를 선 채 남기고, 바깥 누름·활성 전환은 쉬게 하고, 고르면 메뉴의 메시지 뒤에 메뉴 바가 쉰다.</p></div>
+      </section>
+
+      <section class="sec" id="keyboard" data-tab="키보드·접근성">
+        <header class="sec-head">
+          <h2>Alt·F10·접근 키와 보조 기술</h2>
+          <p class="lede">메뉴 바의 키는 <code>menu_bar_element::handle_key</code>가, 열린 메뉴 안의 키는 controller의 메뉴 경로가 받는다. 메뉴 바는 키 처리기와 앱 정책보다 먼저 키를 본다.</p>
+        </header>
+        <h3>메뉴 바의 키</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>메뉴 바</th><th>키</th><th>새 상태</th><th>근거</th></tr></thead>
+            <tbody>
+              <tr><td>어디서나</td><td>Alt 단독 · 수식 키 없는 F10 (<code>f10_activates</code>일 때)</td><td>쉼이면 <code>{ 첫 활성 항목, false, true }</code>, 아니면 <code>{}</code></td><td><code>menu_bar_element.cpp:233</code></td></tr>
+              <tr><td>어디서나</td><td>Alt+접근 키 (Ctrl·Meta 없이)</td><td><code>{ 그 항목, true, true }</code>. 열린 동안이면 그 메뉴로 옮긴다. 맞지 않으면 앱 단축키로 흐른다</td><td><code>menu_bar_element.cpp:245</code></td></tr>
+              <tr><td>어디서나</td><td>Shift+F10</td><td>메뉴 바가 받지 않는다 (컨텍스트 메뉴)</td><td><code>menu_bar_element.cpp:234</code></td></tr>
+              <tr><td>쉼</td><td>그 밖</td><td>메뉴 바가 받지 않는다</td><td><code>menu_bar_element.cpp:252</code></td></tr>
+              <tr><td>섬</td><td>← · →</td><td>이웃 활성 항목. 끝에서 돌고 꺼진 항목은 건너뛴다</td><td><code>menu_bar_element.cpp:270</code></td></tr>
+              <tr><td>섬</td><td>Home · End</td><td>처음·끝 활성 항목</td><td><code>menu_bar_element.cpp:272</code></td></tr>
+              <tr><td>섬</td><td>↓ · ↑ · Enter · Space</td><td><code>{ current, true, true }</code> (연다)</td><td><code>menu_bar_element.cpp:279</code></td></tr>
+              <tr><td>섬</td><td>수식 키 없는 접근 키 글자</td><td><code>{ 그 항목, true, true }</code></td><td><code>menu_bar_element.cpp:290</code></td></tr>
+              <tr><td>섬</td><td>Esc</td><td><code>{}</code></td><td><code>menu_bar_element.cpp:284</code></td></tr>
+              <tr><td>섬</td><td>그 밖의 모든 키 (Ctrl+S, Tab 포함)</td><td><strong>삼킨다</strong>. 앱 정책까지 가지 않는다</td><td><code>ui_interaction.cpp:3600</code></td></tr>
+              <tr><td>열림</td><td>메뉴가 쓰지 않은 ← · →</td><td>이웃 메뉴 <code>{ 이웃, true, true }</code>. →는 강조 항목의 하위 메뉴가 먼저다</td><td><code>menu_bar_element.cpp:258</code></td></tr>
+              <tr><td>열림</td><td>깊이 0의 Esc (controller까지 왔을 때)</td><td><code>{ current, false, keyboard }</code></td><td><code>menu_bar_element.cpp:263</code></td></tr>
+              <tr><td>열림</td><td>Alt 단독 · F10</td><td><code>{}</code></td><td><code>menu_bar_element.cpp:237</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/menu_bar_tests.cpp:313-342" data-path="tests/menu_bar_tests.cpp" data-start="313"><script type="text/plain">
+TEST_CASE("A selected menu bar moves, opens and steps back with the keyboard and swallows the rest", "[ui][menu-bar]")
+{
+    bar_policy policy {};
+    luil::interaction_controller controller { &policy };
+    controller.set_tree(bar_tree(bar_config({ u8"file", false, true }, false)));
+    REQUIRE(controller.snapshot().menu_keys);
+    // 끝에서 돌고 꺼진 View는 건너뛴다.
+    REQUIRE(bar_state_of(controller.process(key(key_code::arrow_right))) == menu_bar_state { u8"edit", false, true });
+    REQUIRE(bar_state_of(controller.process(key(key_code::arrow_left))) == menu_bar_state { u8"help", false, true });
+    REQUIRE(bar_state_of(controller.process(key(key_code::end))) == menu_bar_state { u8"help", false, true });
+    REQUIRE(bar_state_of(controller.process(key(key_code::home))) == menu_bar_state { u8"file", false, true });
+    controller.set_tree(bar_tree(bar_config({ u8"edit", false, true }, false)));
+    REQUIRE(bar_state_of(controller.process(key(key_code::arrow_right))) == menu_bar_state { u8"help", false, true });
+    // ↓·↑·Enter·Space는 선 항목의 메뉴를 연다.
+    for (const key_code code : { key_code::arrow_down, key_code::arrow_up, key_code::enter, key_code::space })
+        REQUIRE(bar_state_of(controller.process(key(code))) == menu_bar_state { u8"edit", true, true });
+    // 수식 키 없는 접근 키 글자도 그 메뉴를 연다.
+    REQUIRE(bar_state_of(controller.process(key(key_code::key_f))) == menu_bar_state { u8"file", true, true });
+    // Esc·Alt 단독·F10은 막대를 쉬게 한다.
+    for (const key_code code : { key_code::escape, key_code::alt_tap, key_code::f10 })
+        REQUIRE(bar_state_of(controller.process(key(code))) == menu_bar_state {});
+    // 막대의 것이 아닌 키는 삼킨다. 앱 정책까지 가지 않는다.
+    policy.keys.clear();
+    REQUIRE(controller.process(key(key_code::key_q)).empty());
+    REQUIRE(controller.process(key(key_code::tab)).empty());
+    REQUIRE(controller.process(key(key_code::key_s, true)).empty());
+    REQUIRE(policy.keys.empty());
+    // 같은 키가 글자로도 온다. 막대가 선 동안의 글자는 버린다.
+    REQUIRE(controller.process(luil::character_typed_event { U'q' }).empty());
+}
+</script></div>
+
+        <h3>접근 키</h3>
+        <div class="prose">
+          <ul>
+            <li><strong>글자.</strong> 영문자는 대문자로 올린다. 영문자·숫자가 아니면 접근 키가 없는 것으로 본다.</li>
+            <li><strong>맞추기는 키 이름으로 한다</strong> (<code>key_code</code>, 미국 배열의 자리). 한국어 입력기가 켜져 있어도 같은 키가 맞는다.</li>
+            <li><strong>표시.</strong> 라벨에 그 글자가 있으면(대소문자 무관, 첫 자리) 거기에 밑줄을 긋고, 없으면 라벨 뒤에 "(F)"를 붙여 그린다. 메뉴 바 항목의 밑줄은 <code>state.keyboard</code>일 때만이다. 메뉴 항목의 밑줄은 메뉴 바가 서 있거나 열린 동안(<code>menu_keys</code>)이라, 포인터로 연 메뉴 바 메뉴에도 선다.</li>
+            <li><strong>메뉴 안의 접근 키</strong>는 메뉴 바가 선 동안만, 수식 키 없이 받는다. 맞는 활성 항목이 하나면 실행한다(하위 메뉴면 키보드로 연 것처럼 연다). 여럿이면 지금 강조 다음 것으로 강조만 옮기고 끝에서 처음으로 돈다.</li>
+            <li>메뉴 바가 선 동안의 글자 입력(문자)은 버린다. 같은 키가 이미 키로 왔기 때문이다.</li>
+          </ul>
+        </div>
+
+        <h3>포커스</h3>
+        <div class="prose">
+          <ul>
+            <li>메뉴 바 항목은 Tab 자리가 아니다. 선 자리는 포커스가 아니라 상태가 그린다. 텍스트 칸의 포커스가 메뉴 바에 들어갔다 나와도 그대로 남는다.</li>
+            <li>메뉴 바와 그 항목은 눌러도 포커스를 가져가지 않는다(<code>set_preserve_pointer_focus(true)</code>). 그러나 <strong>메뉴 popup의 항목을 마우스로 누르면 포커스가 지워진다</strong>. 메뉴 바 소스의 주석은 "메뉴를 고르고 나면 글을 치던 자리로 돌아가야 한다"고 적지만, 메뉴 항목에는 그 설정이 없다. 코드에서 확인한 동작이다.</li>
+            <li>다이얼로그(포커스 가둠)가 떠 있으면 가둠 밖의 메뉴 바는 Alt에 반응하지 않는다 (<code>active_menu_bar</code>).</li>
+          </ul>
+        </div>
+
+        <h3>보조 기술이 읽는 것</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>요소</th><th>역할 (Windows UIA)</th><th>상태·패턴</th></tr></thead>
+            <tbody>
+              <tr><td><code>menu_bar_element</code></td><td><code>menu_bar</code> (MenuBar), 이름 = <code>access_name</code> 또는 기본 문구</td><td>—</td></tr>
+              <tr><td>메뉴 바 항목</td><td><code>menu_item</code>, 이름 = <code>label</code> ("(F)" 없이)</td><td>펼침 = <code>current == key &amp;&amp; open</code>. ExpandCollapse만 (Invoke 없음). AccessKey "Alt+F"</td></tr>
+              <tr><td>열린 메뉴와 항목</td><td><code>menu</code> · <code>menu_item</code></td><td><a class="xref" href="c-menu.html#keyboard">메뉴의 보조 기술</a>과 같다. 항목의 AccessKey는 글자 하나다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose small"><p>근거는 <code>menu_bar_element.cpp:103</code>(항목)과 <code>menu_bar_element.cpp:337</code>(메뉴 바)이고, <code>tests/menu_bar_tests.cpp</code>의 "Menu bar accessibility reports the bar, expanded items and their access keys"가 잠근다. 보조 기술의 펼치기·접기는 목표 상태를 나르는 절대 메시지라, 오래된 tree를 본 같은 명령 둘이 열었다 도로 닫지 않는다.</p></div>
+      </section>
+
+      <section class="sec" id="platforms" data-tab="플랫폼">
+        <header class="sec-head">
+          <h2>데스크톱 창 안의 줄이다</h2>
+          <p class="lede">메뉴 바의 코드에는 플랫폼 분기가 없다. 차이는 Alt를 어떻게 알아보는가, 메뉴 바가 선 동안 글자 키를 입력기에 주는가, 시스템 메뉴 바와 어떻게 사는가에서 난다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th></th><th>Windows</th><th>macOS</th><th>Android · iOS</th></tr></thead>
+            <tbody>
+              <tr><td>Alt 단독으로 세우기</td><td>된다. Alt를 눌렀다 다른 키 없이 떼면 메뉴 바가 선다</td><td><strong>없다.</strong> Alt 단독(<code>alt_tap</code>)을 내는 host는 Windows뿐이다</td><td>Alt는 수식 키라 홀로는 키가 아니다</td></tr>
+              <tr><td>F10</td><td>된다</td><td>된다. 키보드로 메뉴 바를 세우는 남은 길이다</td><td>Android는 외장 키보드의 F10을 옮긴다. iOS는 코드에서 확인하지 않았다</td></tr>
+              <tr><td>쉬는 메뉴 바의 Alt(Option)+글자</td><td>메뉴를 연다</td><td>Option+글자는 키가 아니라 입력기의 글자가 되어 메뉴 바에 닿지 않는다</td><td>Android 외장 키보드의 Alt+글자는 같은 controller 길이다. iOS는 확인하지 않았다</td></tr>
+              <tr><td>메뉴 바가 선 동안의 글자 키</td><td>입력기(TIP)를 건너뛰고 키로 보낸다</td><td colspan="2"><code>menu_keys</code>를 키 잡기처럼 보고 글자를 키로 보낸다</td></tr>
+              <tr><td>OS 메뉴</td><td>메뉴 바가 있는 창은 Alt를 뗄 때 OS 메뉴 모드로 들어가지 않게 막고, Alt+글자의 경고음도 막는다. Alt+F4는 창 닫기로 OS에 맡기고, Alt+Space(시스템 메뉴)는 caption이 먼저 받는다</td><td>화면 위 시스템 메뉴 바는 host가 따로 세운다 (아래). luil 메뉴 바는 거기로 옮겨지지 않는다</td><td>—</td></tr>
+              <tr><td>열린 메뉴</td><td>활성화되지 않는 popup 창. 창 밖으로 나갈 수 있다</td><td>테두리 없는 판. 창 밖으로 나갈 수 있다</td><td>주 표면 위의 레이어</td></tr>
+              <tr><td>쓰는 곳</td><td colspan="2">데스크톱 앱의 caption 아래 줄</td><td>모바일 데모에는 두지 않는다 (아래 테스트)</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 id="platforms-macos">macOS의 시스템 메뉴 바</h3>
+        <div class="code" data-lang="cpp" data-src="src/macos/macos_app.mm:1544-1568" data-path="src/macos/macos_app.mm" data-start="1544"><script type="text/plain">
+        void install_menu()
+        {
+            NSMenu* const bar { [NSMenu new] };
+            NSMenuItem* const app_item { [NSMenuItem new] };
+            [bar addItem:app_item];
+            NSMenu* const app_menu { [NSMenu new] };
+            NSString* const title { make_ns_string(config_.title) };
+            NSString* const quit_title { [@"Quit " stringByAppendingString:title != nil ? title : @"luil"] };
+            [app_menu addItemWithTitle:quit_title action:@selector(terminate:) keyEquivalent:@"q"];
+            [app_item setSubmenu:app_menu];
+
+            // 편집 메뉴는 메뉴 막대의 자리만 세운다. 단축키는 view가 직접 받는다 (Command 조합은 입력기를 거치지 않는다).
+            NSMenuItem* const edit_item { [NSMenuItem new] };
+            [bar addItem:edit_item];
+            NSMenu* const edit_menu { [[NSMenu alloc] initWithTitle:@"Edit"] };
+            [edit_menu addItemWithTitle:@"Undo" action:@selector(luilUndo:) keyEquivalent:@""];
+            [edit_menu addItemWithTitle:@"Redo" action:@selector(luilRedo:) keyEquivalent:@""];
+            [edit_menu addItem:[NSMenuItem separatorItem]];
+            [edit_menu addItemWithTitle:@"Cut" action:@selector(luilCut:) keyEquivalent:@""];
+            [edit_menu addItemWithTitle:@"Copy" action:@selector(luilCopy:) keyEquivalent:@""];
+            [edit_menu addItemWithTitle:@"Paste" action:@selector(luilPaste:) keyEquivalent:@""];
+            [edit_menu addItemWithTitle:@"Select All" action:@selector(luilSelectAll:) keyEquivalent:@""];
+            [edit_item setSubmenu:edit_menu];
+            [NSApp setMainMenu:bar];
+        }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>macOS host는 화면 위 시스템 메뉴 바에 메뉴 둘만 세운다. 앱 메뉴(창 제목으로 "Quit …", ⌘Q)와 편집 메뉴(Undo·Redo·Cut·Copy·Paste·Select All)다. 편집 메뉴의 단축키는 비어 있고, Command 조합은 view가 직접 받는다.</li>
+            <li>luil의 <code>menu_bar_element</code>는 창 안에 그린다. 시스템 메뉴 바에 "파일·편집·보기"를 넣는 API는 없다. 그래서 macOS에서 메뉴 바를 쓰면 시스템 메뉴 바의 "Edit"과 창 안의 "편집"이 함께 보인다.</li>
+            <li>macOS 사용자는 키보드로 메뉴 바를 세울 때 F10만 쓸 수 있다. <code>f10_activates</code>를 끄면 키보드로 세울 길이 없어진다. 노트북 키보드에서 F10이 Fn과 함께여야 하는지는 OS 설정의 일이고 luil은 관여하지 않는다.</li>
+          </ul>
+        </div>
+
+        <h3 id="platforms-mobile">모바일</h3>
+        <div class="code" data-lang="cpp" data-src="tests/mobile_demo_page_tests.cpp:2794-2803" data-path="tests/mobile_demo_page_tests.cpp" data-start="2794"><script type="text/plain">
+TEST_CASE("The mobile first screen stands no menu bar", "[mobile-demo][menu-bar]")
+{
+    // 메뉴 막대는 데스크톱 chrome이다. 휴대폰 화면에는 서지 않는다 (docs/menu-bar-design.md의 결정 7).
+    mobile_demo::basics_page page {};
+    auto content { page.build(400.0f, 1.0f) };
+    const float height { content.height };
+    const luil::ui_tree tree { luil::make_arranged_tree(std::move(content.element), { 0.0f, 0.0f, 400.0f, height }, 1.0f) };
+    REQUIRE(tree.ids_of_kind(luil::ui_element_kind::menu_bar).empty());
+    REQUIRE(tree.ids_of_kind(luil::ui_element_kind::menu_bar_item).empty());
+}
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>메뉴 바는 데스크톱 chrome이다. 모바일 데모의 첫 화면에는 서지 않고, 위 테스트가 그것을 잠근다. 휴대폰 화면의 명령은 <a class="xref" href="c-app-bar.html">앱 바</a>나 메뉴 버튼으로 연다.</li>
+            <li>라이브러리가 모바일에서 <code>menu_bar_element</code>를 막지는 않는다. 세우면 메뉴는 주 표면 위 레이어로 뜨고, 열린 동안 다른 항목으로의 hover 이동은 터치에 없다.</li>
+          </ul>
+        </div>
+        <div class="prose small"><p>macOS의 Option 동작과 Alt 단독의 부재, 시스템 메뉴 바와의 공존, 모바일 외장 키보드의 동작은 host 코드를 따라가 얻은 결론이다. 실기기에서 직접 돌려 보지는 않았다.</p></div>
+      </section>
+
+      <section class="sec" id="troubleshooting" data-tab="문제 해결">
+        <header class="sec-head">
+          <h2>메뉴 바가 조용히 틀릴 때</h2>
+          <p class="lede">오류 없이 메뉴 바가 눌리지 않거나, 키가 먹지 않거나, 단축키가 사라지는 자리들이다. 문제 상황마다 원인, 해결, 확인 방법을 적었다.</p>
+        </header>
+
+        <h3>메뉴 바가 눌리지 않고 Alt에도 반응하지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd><code>set_state</code>가 없거나, 메뉴 바나 전체가 꺼졌거나(<code>enabled</code>), 숨었거나, 다이얼로그(포커스 가둠)가 떠 있다. 이때 <code>active_menu_bar</code>가 nullptr이라 controller가 키를 주지 않는다.</dd>
+          <dt>해결</dt><dd><code>set_state</code>를 준다. 다이얼로그가 닫힌 뒤에 다시 본다.</dd>
+          <dt>확인</dt><dd>게시한 tree에서 <code>active_menu_bar(tree)</code>가 그 메뉴 바를 돌려준다 (<code>tests/menu_bar_tests.cpp</code>의 "A menu bar without set_state is inert to pointer and keys").</dd>
+        </dl>
+
+        <h3>항목을 눌렀는데 메뉴가 뜨지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>앱이 <code>set_state</code>의 상태를 두지 않았거나, 상태가 "열림"인데 그 frame에 메뉴 popup을 싣지 않았다. <code>current</code>에 해당하는 메뉴 항목이 비어 있어도 popup을 짓지 않는다.</dd>
+          <dt>해결</dt><dd><code>handle</code>에서 받은 상태를 그대로 두고, <code>open</code>이 참인 동안 <code>make_menu_bar_popup</code>으로 popup을 싣는다.</dd>
+          <dt>확인</dt><dd>항목을 누른 다음 frame의 <code>ui_frame::popups</code>에 메뉴 바 메뉴의 id가 있다.</dd>
+        </dl>
+
+        <h3>메뉴 바가 선 동안 Ctrl+S 같은 단축키가 먹지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>메뉴 바가 "선"(열리지 않았어도) 동안 메뉴 바의 것이 아닌 키를 controller가 삼킨다. 열린 메뉴도 같다. 의도된 동작이다.</dd>
+          <dt>해결</dt><dd>Esc·Alt·F10이나 바깥 누름으로 메뉴 바를 쉬게 한 뒤 누른다. 메뉴 바가 오래 서 있지 않도록 고른 뒤에는 <code>after_select</code>가 쉬게 한다.</dd>
+          <dt>확인</dt><dd>쉬는 메뉴 바에서 같은 단축키가 앱 정책의 <code>on_key</code>에 온다.</dd>
+        </dl>
+
+        <h3>Alt+F로 등록한 앱 명령이 실행되지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>메뉴 바의 Alt+접근 키는 키 처리기와 앱 정책보다 앞서 받는다. 같은 글자의 활성 메뉴 바 항목이 있으면 메뉴 바가 이긴다.</dd>
+          <dt>해결</dt><dd>앱 명령의 단축키나 메뉴 바 항목의 접근 키를 바꾼다. 시작할 때 <code>menu_bar_access_conflicts(config, commands)</code>로 겹침을 찾는다.</dd>
+          <dt>확인</dt><dd><code>menu_bar_access_conflicts</code>가 빈 목록을 돌려준다.</dd>
+        </dl>
+
+        <h3>F10을 앱 단축키로 썼는데 메뉴 바가 선다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd><code>f10_activates</code>의 기본값이 참이다.</dd>
+          <dt>해결</dt><dd><code>menu_bar_config::f10_activates = false</code>. 다만 macOS에는 Alt 단독이 없어, 끄면 키보드로 메뉴 바를 세울 길이 없어진다.</dd>
+          <dt>확인</dt><dd>F10이 앱 정책의 <code>on_key</code>에 온다 ("F10 flows to the app when the menu bar does not take it").</dd>
+        </dl>
+
+        <h3>메뉴 바 메뉴에 단 dismiss가 불리지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd><code>make_menu_bar_popup</code>은 메뉴 바에 <code>set_state</code>가 있으면 popup의 <code>dismiss</code>를 "Esc면 섬, 그 밖이면 쉼"으로 덮어쓴다. 넘긴 <code>popup.dismiss</code>는 쓰이지 않는다.</dd>
+          <dt>해결</dt><dd>돌려받은 <code>ui_popup</code>의 <code>dismiss</code>를 다시 단다.</dd>
+          <dt>확인</dt><dd>바깥을 누르면 앱이 단 메시지가 온다.</dd>
+        </dl>
+
+        <h3>메뉴를 바꿨는데 하위 메뉴가 남는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>←/→로 이웃 메뉴로 옮기거나 메뉴 바가 쉬어도 라이브러리는 하위 메뉴 경로를 지우지 않는다. 경로는 앱 상태다.</dd>
+          <dt>해결</dt><dd><code>set_state</code>를 받을 때 <code>open</code>이 거짓이거나 <code>current</code>가 바뀌면 하위 메뉴 경로를 지운다 (데모 <code>shell_menu::handle</code>).</dd>
+          <dt>확인</dt><dd>"보기 › 테마"를 연 채 →를 누르면 다음 메뉴만 서고 테마 하위 메뉴가 사라진다.</dd>
+        </dl>
+
+        <h3>macOS에서 Option+F를 눌러도 메뉴가 열리지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>쉬는 메뉴 바에서 Command·Control 없는 글자 키는 입력기로 가므로, Option+글자는 키가 아니라 입력기의 글자(ƒ 같은)가 된다. macOS host에는 Alt 단독도 없다. 코드에서 확인한 동작이고 실기기에서 돌려 보지는 않았다.</dd>
+          <dt>해결</dt><dd>F10으로 메뉴 바를 세운 뒤 수식 키 없는 접근 키 글자로 연다. 메뉴 바가 선 동안에는 글자가 키로 간다.</dd>
+          <dt>확인</dt><dd>F10 다음 F를 누르면 "파일" 메뉴가 열린다.</dd>
+        </dl>
+
+        <h3 id="faq">자주 묻는 질문</h3>
+        <div class="faq-list">
+          <details class="faq"><summary>메뉴 바의 열림 상태는 누가 드나?</summary><div class="faq-a"><p class="faq-short">앱이다. <code>menu_bar_config::state</code>로 넘기고 <code>set_state</code> 메시지로만 바뀐다.</p><p>메뉴 바 요소는 그 frame의 상태를 그리고 바꿀 상태를 낼 뿐이다. 열린 메뉴 popup도 앱이 그 상태를 보고 싣는다.</p></div></details>
+          <details class="faq"><summary>한글 라벨에 접근 키를 어떻게 다나?</summary><div class="faq-a"><p class="faq-short"><code>access_key = U'f'</code>다. 라벨에 F가 없으면 "파일(F)"로 그린다.</p><p>접근 이름은 "파일" 그대로이고 보조 기술에는 "Alt+F"로 따로 읽힌다. 맞추기는 키 이름으로 하므로 한국어 입력기가 켜져 있어도 같은 키가 맞는다.</p></div></details>
+          <details class="faq"><summary>메뉴를 고르면 메뉴 바가 저절로 쉬나?</summary><div class="faq-a"><p class="faq-short">쉰다. <code>make_menu_bar_popup</code>이 비어 있는 <code>after_select</code>를 <code>set_state({})</code>로 채운다.</p><p>하위 메뉴에서 고를 때도 쉬게 하려면 자식 메뉴의 <code>after_select</code>에 쉬는 상태를 직접 준다. 자식은 <code>make_menu_popup</code>으로 지으므로 채워지지 않는다.</p></div></details>
+          <details class="faq"><summary>F10을 내 앱 단축키로 쓰고 싶다.</summary><div class="faq-a"><p class="faq-short"><code>menu_bar_config::f10_activates = false</code>다.</p><p>Alt 단독은 그대로 메뉴 바를 세운다. 다만 Alt 단독은 Windows host에만 있어, macOS에서는 키보드로 메뉴 바를 세울 길이 없어진다.</p></div></details>
+          <details class="faq"><summary>메뉴 바가 macOS 화면 위 시스템 메뉴 바에 들어가나?</summary><div class="faq-a"><p class="faq-short">들어가지 않는다. 창 안에 그린다.</p><p>macOS host는 시스템 메뉴 바에 앱 메뉴(종료)와 편집 메뉴 자리만 세운다. 그 메뉴를 앱이 바꾸는 API는 없다.</p></div></details>
+          <details class="faq"><summary>모바일에서도 쓸 수 있나?</summary><div class="faq-a"><p class="faq-short">막지는 않지만 모바일 데모는 쓰지 않는다.</p><p>메뉴 바는 데스크톱 chrome으로 설계되었다. 휴대폰 화면에서는 앱 바나 메뉴 버튼이 맞다. 외장 키보드의 Alt+글자·F10은 Android host가 같은 controller 길로 보낸다.</p></div></details>
+          <details class="faq"><summary>다이얼로그 안에서 메뉴 바가 Alt에 반응하지 않는다.</summary><div class="faq-a"><p class="faq-short">포커스 가둠 밖의 메뉴 바는 키를 받지 않는다.</p><p><code>active_menu_bar</code>가 보이고, 켜져 있고, <code>set_state</code>가 있고, 가둠 안인 메뉴 바만 고른다.</p></div></details>
+          <details class="faq"><summary>메뉴 바 항목이 넘치면?</summary><div class="faq-a"><p class="faq-short">오른쪽 항목이 잘린다. 키보드로는 닿는다.</p><p>넘침 메뉴(»)는 없다. 자리가 모자라면 항목을 줄이거나 라벨을 짧게 한다. 필요한 폭은 <code>menu_bar_element::width_for</code>로 잰다.</p></div></details>
+        </div>
+      </section>
+
+      <section class="sec" id="related" data-tab="관련">
+        <header class="sec-head">
+          <h2>함께 보는 문서</h2>
+          <p class="lede">메뉴 바가 여는 메뉴, 창 위의 다른 줄들, 긴 조리법, 바탕이 되는 개념이다.</p>
+        </header>
+        <h3>관련 컴포넌트</h3>
+        <div class="prose"><ul>
+          <li><a class="xref" href="c-menu.html">메뉴</a> — 메뉴 바가 여는 메뉴. 항목, 하위 메뉴, 키, 보조 기술.</li>
+          <li><a class="xref" href="c-context-menu.html">컨텍스트 메뉴</a> — 같은 메뉴를 우클릭한 자리에 연다.</li>
+          <li><a class="xref" href="c-title-bar.html">타이틀 바</a> · <a class="xref" href="c-app-bar.html">앱 바</a> — 메뉴 바 위아래에 서는 창의 다른 줄.</li>
+          <li><a class="xref" href="c-command-palette.html">명령 팔레트</a> · <a class="xref" href="c-shortcut.html">단축키</a> — 같은 명령을 여는 다른 입구.</li>
+        </ul></div>
+        <h3>조리법</h3>
+        <div class="prose"><ul>
+          <li><a class="xref" href="menus.html#build-menubar">메뉴 바 (파일·편집·보기, 접근 키)</a> — 데모 셸의 전체 코드와 줄 단위 해설.</li>
+          <li><a class="xref" href="menus.html#build-commands">명령표에서 항목과 단축키 열을 짓기</a></li>
+          <li><a class="xref" href="window.html#build-caption">caption 만들기</a> — 메뉴 바를 둘 caption 아래 줄.</li>
+        </ul></div>
+        <h3>개념</h3>
+        <div class="prose"><ul>
+          <li><a class="xref" href="menus.html#concepts">popup은 frame의 별도 표면이다</a> — 메뉴 바의 세 상태와 Esc가 지나는 순서.</li>
+          <li><a class="xref" href="input.html#s5">입력과 포커스 — 키 라우팅</a> — 메뉴 바가 키를 받는 자리.</li>
+          <li><a class="xref" href="messaging.html">스레드 경계 메시징</a> — <code>set_state</code>의 메시지가 logic thread로 가는 길.</li>
+        </ul></div>
+      </section>
+
+      <!-- auto:headers — tools/gen_pages.py가 manifest.json에서 채운다. 손으로 고치지 않는다. -->
+      <section class="sec" id="headers" data-toc="관련 헤더">
+        <header class="sec-head">
+          <h2>이 문서가 다루는 헤더</h2>
+          <p class="lede">이 문서의 내용이 기대는 공개 헤더다. 기호를 누르면 API 찾아보기에서 주석과 선언 원문을 본다.</p>
+        </header>
+        <div class="hdr-list">
+          <div class="hdr">
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/app/menu_popup.h" target="_blank" rel="noopener">include/luil/app/menu_popup.h</a><span class="n">최상위 기호 3</span></div>
+            <div class="hdr-syms"><a href="api.html#menu-popup-config" title="구조체"><span class="kb t">S</span>menu_popup_config</a><a href="api.html#make-menu-popup" title="함수"><span class="kb f">f</span>make_menu_popup</a><a href="api.html#make-menu-bar-popup" title="함수"><span class="kb f">f</span>make_menu_bar_popup</a></div>
+          </div>
+          <div class="hdr">
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/menu_bar_element.h" target="_blank" rel="noopener">include/luil/ui/menu_bar_element.h</a><span class="n">최상위 기호 8</span></div>
+            <div class="hdr-syms"><a href="api.html#menu-bar-height" title="상수"><span class="kb ">k</span>menu_bar_height</a><a href="api.html#menu-bar-item-padding" title="상수"><span class="kb ">k</span>menu_bar_item_padding</a><a href="api.html#menu-bar-item-config" title="구조체"><span class="kb t">S</span>menu_bar_item_config</a><a href="api.html#menu-bar-state" title="구조체"><span class="kb t">S</span>menu_bar_state</a><a href="api.html#menu-bar-config" title="구조체"><span class="kb t">S</span>menu_bar_config</a><a href="api.html#menu-bar-element" title="클래스"><span class="kb t">C</span>menu_bar_element</a><a href="api.html#active-menu-bar" title="함수"><span class="kb f">f</span>active_menu_bar</a><a href="api.html#menu-bar-access-conflicts" title="함수"><span class="kb f">f</span>menu_bar_access_conflicts</a></div>
+          </div>
+        </div>
+      </section>
+      <!-- /auto:headers -->
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

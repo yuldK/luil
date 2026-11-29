@@ -1,0 +1,463 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>토글 버튼 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — check_style::toggle_button으로 누른 상태가 남는 텍스트 버튼을 만드는 법: 서식 툴바, 켜짐의 모양과 크기, 편집 칸의 포커스 지키기, 보조 기술이 읽는 역할, 문제 해결.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="c-toggle-button">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head c-head">
+      <div class="crumbs" data-auto></div>
+      <figure class="c-preview"><img data-preview="toggle-button" alt="luil이 그린 토글 버튼 셋. '굵게'는 옅은 강조 바탕에 강조색 글자와 얇은 강조 테를 두른 켜진 버튼이고, '기울임'과 '밑줄'은 회색 바탕의 꺼진 버튼이다." width="320" height="180"></figure>
+      <div class="c-title">
+        <h1>토글 버튼</h1>
+        <p class="summary">누른 상태가 남는 텍스트 버튼이다. 서식 툴바의 굵게·기울임처럼 켜고 끄는 명령에 쓰고, 켜짐은 앱이 들며 보조 기술에도 읽힌다.</p>
+        <p class="c-of">따로 있는 요소가 아니라 <a class="xref" href="c-checkbox.html#overview">체크박스</a>의 모드다. <code>check_style::toggle_button</code>을 주면 같은 <code>check_element</code>가 이 모양으로 선다.</p>
+        <p class="c-types"><code>check_element</code> <code>check_style</code> <code>check_config</code></p>
+      </div>
+    </header>
+
+    <div class="doc-body" data-tabs>
+
+      <section class="sec" id="overview" data-tab="개요">
+        <header class="sec-head">
+          <h2>토글 버튼은 체크의 버튼 모양이다</h2>
+          <p class="lede"><code>style</code>만 <code>toggle_button</code>으로 바꾸면 체크박스와 같은 계약이 텍스트 버튼 모양으로 선다. 켜짐은 앱이 들고, 누르면 <code>toggle</code> 메시지 하나가 나간다.</p>
+        </header>
+        <div class="prose">
+          <p>서식 툴바의 굵게·기울임·밑줄처럼 눌린 상태가 남는 명령에 쓴다. 버튼마다 독립이라 여럿이 함께 켜질 수 있다. 하나만 켜지는 줄은 이 모양이 아니라 <a class="xref" href="c-segmented-control.html">세그먼트 컨트롤</a>이다.</p>
+          <p>체크박스에서 달라지는 것은 셋이다. 첫째, 모양이다. 꺼짐은 보통 텍스트 버튼이고 켜짐은 <code>accent</code> 모양의 텍스트 버튼에 1 논리 픽셀 강조 테가 붙는다. 둘째, 크기다. 높이가 28이고 표시 부분의 폭이 0이며 폭은 텍스트 버튼 식으로 정해진다. 셋째, 보조 기술이 읽는 역할이다. <code>button</code>에 <code>checked</code> 상태가 실려 Toggle로 읽히고 Invoke는 빠진다. 이벤트·키·앱이 할 일은 체크박스와 같다 (<a class="xref" href="c-checkbox.html#events">체크박스의 이벤트</a>).</p>
+        </div>
+
+        <h3>이 컴포넌트가 맞나</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>하고 싶은 것</th><th>쓰는 것</th><th>문서</th></tr></thead>
+            <tbody>
+              <tr><td>눌린 상태가 남고 보조 기술에도 읽히는 텍스트 버튼 (굵게, 기울임)</td><td><code>check_style::toggle_button</code></td><td><a class="xref" href="#usage">이 문서</a></td></tr>
+              <tr><td>텍스트 없이 아이콘만 있는 툴바 토글</td><td><code>button_element</code> + <code>button_config::active</code></td><td><a class="xref" href="c-button.html#usage-icon">버튼</a> (켜짐은 색으로만 보인다)</td></tr>
+              <tr><td>누르면 한 번 실행하는 명령 (저장, 취소)</td><td><code>text_button_element</code></td><td><a class="xref" href="c-button.html#overview">버튼</a></td></tr>
+              <tr><td>여러 칸 가운데 하나만 켜지는 가로 줄</td><td><code>choice_group_element</code> + <code>choice_style::toggle</code></td><td><a class="xref" href="c-segmented-control.html">세그먼트 컨트롤</a></td></tr>
+              <tr><td>알약 모양으로 여럿을 함께 켜는 줄 (거르기)</td><td><code>check_style::toggle_chip</code></td><td><a class="xref" href="c-chip.html">칩</a></td></tr>
+              <tr><td>켜고 끄는 즉시 적용되는 설정</td><td><code>check_style::toggle_switch</code></td><td><a class="xref" href="c-toggle-switch.html">토글 스위치</a></td></tr>
+              <tr><td>폼의 켬/끔 옵션</td><td><code>check_style::checkbox</code></td><td><a class="xref" href="c-checkbox.html">체크박스</a></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>모양과 상태</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>상태</th><th>바탕</th><th>텍스트</th><th>테</th></tr></thead>
+            <tbody>
+              <tr><td>꺼짐</td><td><code>normal</code> 텍스트 버튼의 <code>input_background</code>. hover는 <code>button_hover_background</code></td><td><code>primary_foreground</code></td><td>없음</td></tr>
+              <tr><td>켜짐</td><td><code>accent</code> 텍스트 버튼의 <code>soft_button_background</code></td><td><code>accent_emphasis_foreground</code></td><td><code>accent</code>, 1 논리 픽셀. 모서리는 <code>control_corner_radius</code></td></tr>
+              <tr><td>비활성</td><td>켜짐·꺼짐 각자의 모양 그대로</td><td><code>disabled_foreground</code></td><td>켜짐이면 <code>disabled_foreground</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <p>바탕과 텍스트 색은 텍스트 버튼의 규칙이다 (<code>text_button_fill_for</code>). 토글 버튼은 같은 id로 텍스트 버튼 하나를 안에서 지어 그리고, 켜졌을 때만 테를 덧그린다 (<code>check_element.cpp:148</code>). 그래서 hover와 눌림 바탕도 텍스트 버튼과 같다.</p>
+        </div>
+
+        <h3>상태는 누가 드는가</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>값</th><th>드는 쪽</th><th>싣는 자리</th></tr></thead>
+            <tbody>
+              <tr><td>켜짐</td><td>앱. 서식 툴바에서는 편집기의 현재 서식에서 읽은 값이다</td><td><code>check_config::checked</code></td></tr>
+              <tr><td>누르면 무엇이 되는가</td><td>앱의 <code>handle</code></td><td>— (<code>toggle</code> 메시지만 나간다)</td></tr>
+              <tr><td>hover, 눌림, 키보드 포커스</td><td>input thread의 <code>interaction_controller</code></td><td>— (<code>interaction_snapshot</code>)</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout key"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">켜짐을 버튼이 기억하지 않는다</span>툴바의 "굵게"가 켜져 있는지는 커서나 선택 범위의 서식에서 정해진다. 앱이 frame마다 <code>rich_text_state_of</code>로 그 값을 읽어 <code>checked</code>에 넘기므로, 커서를 옮기면 버튼의 켜짐도 따라 바뀐다 (<code>rich_text.h:44</code>). 눌러서 켜진 상태를 버튼이 따로 들고 있지 않다.</div></div>
+        <div class="prose">
+          <p>부모 모양을 <code>toggle_button</code>으로 바꿔 보며 <code>mixed</code>가 무시되는 것을 보려면 <a class="xref" href="c-checkbox.html#overview">체크박스의 실습</a>을 쓴다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="usage" data-tab="사용 예">
+        <header class="sec-head">
+          <h2>서식 툴바 만들기</h2>
+          <p class="lede">가장 짧은 완성 예는 데모 리치 텍스트 페이지의 서식 토글 다섯 줄이다. 그 뒤에 단축키와 같은 명령으로 묶는 법과 하나만 켜지는 줄을 든다.</p>
+        </header>
+        <div class="prose">
+          <p>순서는 명령 메시지 → 토글 줄 짓기 → 메시지 처리다. 먼저 명령 하나를 나르는 메시지다. 툴바 토글과 편집 칸의 단축키가 같은 메시지를 낸다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/rich_text_sample.h:32-36" data-path="examples/demo/rich_text_sample.h" data-start="32"><script type="text/plain">
+    // 서식 명령 하나다. 도구 막대 토글과 칸의 키 처리기가 낸다.
+    struct rich_text_command_intent
+    {
+        luil::rich_text_command command { luil::rich_text_command::bold };
+    };
+</script></div>
+        <div class="prose">
+          <p>토글 줄은 <code>make_toolbar</code>가 짓는다. <code>checked</code>는 편집기 상태에서 읽은 <code>on.bold</code> 따위다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/rich_text_sample.h:163-188" data-path="examples/demo/rich_text_sample.h" data-start="163"><script type="text/plain">
+        // 서식 토글 다섯 줄이다. 누르는 동안 초점이 칸에 남아 IME 조합이 끊기지 않는다 (`set_preserve_pointer_focus`).
+        [[nodiscard]] std::unique_ptr<luil::stack_element> make_toolbar(const luil::ui_element_kind layout_kind, const float spacing) const
+        {
+            const luil::rich_text_state on { luil::rich_text_state_of(state_) };
+            luil::stack_config config {};
+            config.direction = luil::stack_direction::row;
+            config.spacing = spacing;
+            auto row { std::make_unique<luil::stack_element>(luil::ui_element_id { layout_kind, u8"rich-toolbar" }, config) };
+            const auto add = [&row](std::u8string owner, std::u8string label, const bool checked, const luil::rich_text_command command) {
+                luil::check_config toggle {};
+                toggle.owner = std::move(owner);
+                toggle.style = luil::check_style::toggle_button;
+                toggle.label = std::move(label);
+                toggle.checked = checked;
+                toggle.toggle = luil::make_message_action(rich_text_command_intent { command });
+                auto element { std::make_unique<luil::check_element>(std::move(toggle)) };
+                element->set_preserve_pointer_focus(true);
+                row->add_fit(std::move(element));
+            };
+            add(u8"rich-bold", u8"굵게", on.bold, luil::rich_text_command::bold);
+            add(u8"rich-italic", u8"기울임", on.italic, luil::rich_text_command::italic);
+            add(u8"rich-underline", u8"밑줄", on.underline, luil::rich_text_command::underline);
+            add(u8"rich-code", u8"코드", on.code, luil::rich_text_command::code);
+            add(u8"rich-link", u8"링크", on.link, luil::rich_text_command::link);
+            return row;
+        }
+</script></div>
+        <div class="prose">
+          <p>메시지를 받는 쪽은 편집기 상태에 명령을 적용한다. 적용한 결과가 다음 frame의 <code>on.bold</code>로 돌아와 버튼의 켜짐이 된다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/rich_text_sample.h:95-106" data-path="examples/demo/rich_text_sample.h" data-start="95"><script type="text/plain">
+            if (const auto* const command { message.get<rich_text_command_intent>() }; command != nullptr)
+            {
+                if (clipboard_command(command->command))
+                    return true;
+                // 링크는 대화 상자 대신 고정 주소다. 켜져 있으면 걷는다.
+                if (command->command == luil::rich_text_command::link)
+                    static_cast<void>(luil::set_rich_text_link(state_, luil::rich_text_state_of(state_).link ? std::u8string_view {} : rich_text_link_address));
+                else
+                    static_cast<void>(luil::apply_rich_text_command(state_, command->command));
+                presenter_.update(state_);
+                return true;
+            }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>설정은 체크박스와 같다. <code>style = toggle_button</code>만 다르다. <code>label</code>이 버튼의 텍스트다.</li>
+            <li><code>add_fit</code>으로 담으면 폭이 텍스트에 맞는다. 상자가 있는 텍스트 버튼처럼 최소 64이고, 양옆 여백이 12다.</li>
+            <li>줄을 담는 칸의 높이는 <code>text_button_height</code>(28)다. 이 예제의 페이지도 그 값으로 담는다 (<code>rich_text_page.cpp:55</code>). 체크박스 줄 높이 24로 담지 않는다.</li>
+            <li><code>set_preserve_pointer_focus(true)</code>는 편집 칸 옆 툴바에 필요하다. 눌러도 칸의 논리 포커스가 남아 IME 조합이 끊기지 않는다 (<a class="xref" href="#keyboard">키보드·접근성</a>).</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-commands">단축키와 같은 명령으로 묶기</h3>
+        <div class="prose">
+          <p>툴바 버튼과 편집 칸의 Ctrl+B 같은 단축키는 같은 메시지를 낸다. 편집 칸의 키 처리기가 명령표로 키를 맞추고, 맞으면 버튼이 내는 것과 같은 <code>rich_text_command_intent</code>를 돌려준다. 그러면 켜짐은 어느 쪽으로 눌러도 편집기 상태에서 한 번만 정해진다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/rich_text_sample.h:158-159" data-path="examples/demo/rich_text_sample.h" data-start="158"><script type="text/plain">
+            editor->set_key_handler(luil::make_rich_text_key_handler(luil::make_rich_text_commands({}),
+                [](const luil::rich_text_command command) { return luil::make_app_action(rich_text_command_intent { command }); }));
+</script></div>
+        <div class="prose">
+          <p>명령표와 단축키의 전체 순서는 <a class="xref" href="buttons.html#build-scope">버튼과 명령 — 범위</a>에 있다.</p>
+        </div>
+
+        <h3 id="usage-exclusive">하나만 켜지는 줄은 토글 버튼이 아니다</h3>
+        <div class="prose">
+          <p>토글 버튼 여럿은 서로를 풀어 주지 않는다. 각자 앱 상태 하나를 든다. 헤더 주석도 "배타 선택은 <code>choice_group</code>으로 묶는다"고 적는다. "목록·격자·자세히" 같은 보기 방식은 <a class="xref" href="c-segmented-control.html">세그먼트 컨트롤</a>이나 <a class="xref" href="c-radio-group.html">라디오 그룹</a>으로 짓는다. 그러면 고른 값 하나를 앱이 들고 Tab에서 한 자리가 된다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="config" data-tab="설정">
+        <header class="sec-head">
+          <h2>토글 버튼에서 달라지는 설정</h2>
+          <p class="lede">설정 구조체는 체크박스와 같다. 아래는 이 모양에서 값이 바뀌거나 뜻이 달라지는 것만 추렸다. 전체 필드는 <a class="xref" href="c-checkbox.html#config">체크박스의 설정</a>에 있다.</p>
+        </header>
+
+        <h3 id="config-style"><code>check_style::toggle_button</code></h3>
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/check_element.h:12-13,21-22,28" data-path="include/luil/ui/check_element.h" data-start="12"><script type="text/plain">
+    enum class check_style
+    {
+⋯@21
+        // 누른 상태가 남는 글자 버튼이다. 배타 선택은 choice_group으로 묶는다.
+        toggle_button,
+⋯@28
+    };
+</script></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>필드</th><th>이 모양에서의 뜻</th></tr></thead>
+            <tbody>
+              <tr><td><code>style</code></td><td><code>toggle_button</code>을 준다. 켜는 설정은 이것 하나다</td></tr>
+              <tr><td><code>label</code></td><td>버튼의 텍스트이자 접근 이름이다. 비우면 텍스트 없는 64 폭 버튼이 된다</td></tr>
+              <tr><td><code>checked</code></td><td>켜짐. 참이면 <code>accent</code> 모양과 강조 테로 그린다. 접근 정보에는 <code>checked</code>로 간다 (<code>selected</code>가 아니다)</td></tr>
+              <tr><td><code>mixed</code></td><td><strong>무시한다.</strong> 그리기에도 접근 정보에도 일부 켜짐이 없다 (<code>check_element_tests.cpp:150</code>)</td></tr>
+              <tr><td><code>toggle</code></td><td>체크박스와 같다. 없으면 눌리지 않는다</td></tr>
+              <tr><td><code>tooltip</code></td><td>체크박스와 같다. <code>toggle</code>이 있을 때만 걸린다</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 id="config-size">크기</h3>
+        <div class="code" data-lang="cpp" data-src="src/ui/check_element.cpp:113-123" data-path="src/ui/check_element.cpp" data-start="113"><script type="text/plain">
+    float check_element::height_for(const check_config& config) noexcept
+    {
+        return button_like(config.style) ? text_button_height : check_row_height;
+    }
+
+    float check_element::indicator_width_for(const check_config& config) noexcept
+    {
+        if (button_like(config.style))
+            return 0.0f;
+        return config.style == check_style::toggle_switch ? check_switch_width : check_box_size;
+    }
+</script></div>
+        <div class="code" data-lang="cpp" data-src="src/ui/check_element.cpp:298-307" data-path="src/ui/check_element.cpp" data-start="298"><script type="text/plain">
+    std::optional<size_f> check_element::preferred_size(const measure_context& context, const float available_width) const
+    {
+        static_cast<void>(available_width);
+        if (config_.style == check_style::toggle_button)
+        {
+            text_button_config button {};
+            button.text = config_.label;
+            const text_button_element visual { id(), std::move(button) };
+            return visual.preferred_size(context, available_width);
+        }
+</script></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>값 (논리 픽셀)</th><th>토글 버튼</th><th>근거</th></tr></thead>
+            <tbody>
+              <tr><td><code>height_for</code></td><td>28 (<code>text_button_height</code>)</td><td><code>check_element.cpp:113</code></td></tr>
+              <tr><td><code>indicator_width_for</code></td><td>0</td><td><code>check_element.cpp:118</code></td></tr>
+              <tr><td><code>preferred_size</code></td><td>폭 = 텍스트 버튼의 폭, 높이 28</td><td><code>check_element.cpp:301</code></td></tr>
+              <tr><td>텍스트 버튼의 폭</td><td><code>max(64, 텍스트 폭(올림) + 24)</code>. 텍스트는 버튼 텍스트의 굵기로 잰다</td><td><code>dialog_elements.cpp:861</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <ul>
+            <li><code>arrange</code>는 bounds 높이를 <code>height_for</code> × 배율로 잡는다. 칸이 더 높아도 위쪽만 버튼이고, 24짜리 칸에 담으면 4 논리 픽셀이 칸 밖으로 나간다. <code>arrange</code>를 읽은 결론이고 직접 돌려 보지는 않았다.</li>
+            <li>폭은 칸이 정한다. <code>add_fit</code>이 아니라 고정 길이로 담으면 버튼이 칸 폭만큼 넓어진다.</li>
+          </ul>
+        </div>
+
+        <h3 id="config-draw">그리는 방법</h3>
+        <div class="code" data-lang="cpp" data-src="src/ui/check_element.cpp:148-166" data-path="src/ui/check_element.cpp" data-start="148"><script type="text/plain">
+        if (config_.style == check_style::toggle_button)
+        {
+            text_button_config button {};
+            button.text = config_.label;
+            button.visual = config_.checked ? text_button_visual::accent : text_button_visual::normal;
+            text_button_element visual { id(), std::move(button) };
+            visual.set_enabled(enabled());
+            visual.arrange({ box, scale });
+            visual.draw(context, interaction);
+            if (config_.checked)
+            {
+                SkPaint border { solid_paint(enabled() ? context.palette.accent : context.palette.disabled_foreground) };
+                border.setStyle(SkPaint::kStroke_Style);
+                border.setStrokeWidth(scale);
+                const float radius { context.metrics.control_corner_radius * scale };
+                context.canvas.drawRRect(SkRRect::MakeRectXY(SkRect::MakeXYWH(box.x, box.y, box.width, box.height), radius, radius), border);
+            }
+            return;
+        }
+</script></div>
+        <div class="prose">
+          <p>꺼짐과 켜짐은 텍스트 버튼의 <code>normal</code>과 <code>accent</code>다. 켜졌을 때만 <code>accent</code> 색(비활성 버튼이면 <code>disabled_foreground</code>)의 1 논리 픽셀 테가 덧그려진다. 이 테는 포커스 테와 다르다. 포커스 테는 tree가 버튼 밖에 따로 얹는다 (<code>ui_tree.cpp:711</code>).</p>
+        </div>
+
+        <h3 id="config-common">공통 설정 (<code>ui_element</code>)</h3>
+        <div class="prose">
+          <p><code>set_enabled</code>, <code>set_access_name</code>, <code>set_tab_stop</code>는 체크박스와 같다 (<a class="xref" href="c-checkbox.html#config">공통 설정</a>). 이 모양에서 따로 쓰는 것은 <code>set_preserve_pointer_focus(true)</code>다. 편집 칸 옆 툴바 버튼에 단다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="keyboard" data-tab="키보드·접근성">
+        <header class="sec-head">
+          <h2>키는 체크와 같고, 읽히는 역할은 버튼이다</h2>
+          <p class="lede">Tab 자리와 Space·Enter는 체크박스와 같다. 달라지는 것은 편집 칸 옆에서 포커스를 지키는 법과 보조 기술이 읽는 역할이다.</p>
+        </header>
+
+        <h3>키</h3>
+        <div class="prose">
+          <p>Tab·Shift+Tab은 <code>toggle</code>이 있고 켜진 토글 버튼에 선다. Space·Enter(Shift 허용)가 <code>toggle</code> 액션을 클릭과 같은 길로 실행한다. Ctrl·Alt·Meta와 함께인 Space·Enter는 실행하지 않고 앱 단축키로 흐른다. 근거 줄은 <a class="xref" href="c-checkbox.html#keyboard">체크박스의 키 표</a>에 있다. 화살표로 옆 버튼에 가는 키는 없다. 버튼마다 Tab 자리다.</p>
+        </div>
+
+        <h3>포커스</h3>
+        <div class="prose">
+          <ul>
+            <li>토글 버튼을 누르면 보통 그 버튼이 논리 포커스를 받는다. 편집 칸에서 텍스트를 치던 중이면 포커스가 칸에서 버튼으로 옮겨 간다. 데모의 주석은 이때 IME 조합이 끊긴다고 적는다 (<code>rich_text_sample.h:163</code>).</li>
+            <li><code>set_preserve_pointer_focus(true)</code>를 단 버튼은 누름이 포커스를 건드리지 않는다. 칸의 포커스와 조합이 그대로 남고 누름은 메시지로만 나간다 (<code>ui_interaction.cpp:1437</code>). 데모의 서식 툴바가 모든 토글에 이것을 건다.</li>
+            <li>이 설정은 포인터 누름에만 걸린다. Tab으로 버튼에 가면 포커스가 버튼으로 간다.</li>
+            <li>비활성 토글 버튼은 포커스를 받지 않는다 (<code>check_element_tests.cpp:169</code>).</li>
+          </ul>
+        </div>
+
+        <h3>보조 기술이 읽는 것</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>역할</th><th>이름</th><th>상태</th><th>실행</th></tr></thead>
+            <tbody>
+              <tr><td><code>button</code></td><td><code>label</code>. 비면 접근 이름 → search label → 툴팁</td><td><code>checked</code>. <code>selected</code>와 <code>mixed</code>는 싣지 않는다</td><td>Toggle (Invoke는 빠진다)</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <ul>
+            <li>아이콘 버튼의 <code>active</code>와 달리 켜짐이 접근 정보에 실린다. 아이콘 버튼은 색으로만 켜짐을 보인다 (<a class="xref" href="c-button.html#troubleshooting">버튼의 문제 해결</a>).</li>
+            <li><code>checked</code>가 실려 있어 UIA는 Invoke를 내걸지 않는다. 상태를 가진 것은 그 상태의 패턴으로 실행하는 규칙이다 (<code>uia_provider.cpp:135</code>).</li>
+            <li>OS마다 읽히는 길은 <a class="xref" href="#platforms">플랫폼</a>에 있다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="platforms" data-tab="플랫폼">
+        <header class="sec-head">
+          <h2>코드는 하나, 켜짐이 읽히는 길은 OS마다 다르다</h2>
+          <p class="lede">그리기와 판정에 플랫폼 분기가 없다. 달라지는 것은 접근성 다리가 <code>button</code>과 <code>checked</code>를 옮기는 방식이다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>항목</th><th>Windows</th><th>macOS</th><th>iOS</th><th>Android</th></tr></thead>
+            <tbody>
+              <tr><td>역할</td><td>Button</td><td><code>AXButton</code></td><td>Button 특성</td><td>소비하는 코드가 없다</td></tr>
+              <tr><td>켜짐이 읽히는 길</td><td>Toggle 패턴의 ToggleState (On · Off). 바뀌면 속성 변경 이벤트를 낸다</td><td>값(<code>AXValue</code>)을 싣지 않는다. <code>AXPress</code>가 토글로 간다</td><td>Selected 특성</td><td>—</td></tr>
+              <tr><td>근거</td><td><code>uia_provider.cpp:122</code>, <code>uia_provider.cpp:685</code></td><td><code>accessibility_mapping.cpp:206</code>, <code>accessibility_mapping.cpp:257</code></td><td><code>accessibility_ios.mm:306</code></td><td><code>src/android</code> 아래에서 접근성 코드를 찾지 못했다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <ul>
+            <li>macOS에서 이 모양의 켜짐은 값으로 실리지 않는다. <code>ax_value_of</code>가 값을 싣는 역할은 체크박스·스위치·라디오·탭이다. 그래서 켜짐이 바뀌어도 값 변경 알림이 가지 않을 수 있다. 코드로 읽은 결론이고 VoiceOver로 확인하지 않았다.</li>
+            <li>체크박스·스위치는 iOS 17부터 ToggleButton 특성을 더 받는다. 토글 버튼은 받지 않는다 (<code>accessibility_ios.mm:262</code>).</li>
+            <li>터치에서도 높이는 28 논리 픽셀이다. 판정 영역을 넓히는 장치는 없다. hover는 터치에 없어 눌림 바탕만 보인다.</li>
+            <li>iOS와 macOS의 결과는 코드를 읽은 것이고 실제 기기에서 돌려 보지 않았다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="troubleshooting" data-tab="문제 해결">
+        <header class="sec-head">
+          <h2>조용히 틀리는 자리</h2>
+          <p class="lede">오류 없이 눌림이 안 남거나, 편집 칸의 조합이 끊기거나, 여럿이 라디오처럼 움직이지 않는 경우다. 문제 상황 → 원인 → 해결 → 확인 순서로 적었다. 체크박스와 같은 문제는 <a class="xref" href="c-checkbox.html#troubleshooting">체크박스의 문제 해결</a>에 있다.</p>
+        </header>
+
+        <h3>누르면 편집 칸의 조합이 끊기거나 포커스가 사라진다</h3>
+        <div class="prose"><ul>
+          <li><strong>원인.</strong> 토글 버튼을 누르면 그 버튼이 논리 포커스를 가져간다. 칸에서 한글을 조합하던 중이면 포커스가 옮겨 가 조합이 끊긴다.</li>
+          <li><strong>해결.</strong> 서식 툴바의 토글마다 <code>set_preserve_pointer_focus(true)</code>를 부른다.</li>
+          <li><strong>확인.</strong> 버튼을 누른 뒤에도 칸이 caret을 그리고, 이어 치는 텍스트가 칸에 들어간다.</li>
+        </ul></div>
+
+        <h3>토글 버튼 여럿이 라디오처럼 하나만 켜지지 않는다</h3>
+        <div class="prose"><ul>
+          <li><strong>원인.</strong> 토글 버튼은 서로를 모른다. 각자 앱 상태 하나를 들고, 누르면 그 상태 하나만 뒤집는 메시지가 나간다.</li>
+          <li><strong>해결.</strong> 하나만 켜지는 줄은 <code>choice_group_element</code>(세그먼트 컨트롤 또는 라디오 그룹)로 바꾼다. 토글 버튼으로 꼭 만들겠다면 앱의 <code>handle</code>이 한 버튼을 켤 때 나머지의 상태를 끈다.</li>
+          <li><strong>확인.</strong> 하나를 켜면 나머지의 <code>checked</code>가 거짓으로 넘어온다.</li>
+        </ul></div>
+
+        <h3>켜짐이 스크린 리더에 읽히지 않는다</h3>
+        <div class="prose"><ul>
+          <li><strong>원인 1.</strong> 아이콘 버튼의 <code>active</code>로 만들었다. 이 값은 색으로만 나타나고 접근 정보에 실리지 않는다.</li>
+          <li><strong>원인 2.</strong> macOS에서 보고 있다. 이 모양의 켜짐은 값으로 실리지 않는다 (<a class="xref" href="#platforms">플랫폼</a>). 코드로 읽은 결론이다.</li>
+          <li><strong>해결.</strong> 원인 1은 <code>check_style::toggle_button</code>으로 바꾼다. 원인 2는 켜짐을 텍스트로도 알린다. 툴팁을 상태마다 바꾸는 식이다.</li>
+          <li><strong>확인.</strong> <code>accessibility().checked</code>가 켜짐과 같고, Windows의 Inspect에서 Toggle 상태가 보인다.</li>
+        </ul></div>
+
+        <h3>버튼이 칸 아래로 삐져나온다</h3>
+        <div class="prose"><ul>
+          <li><strong>원인.</strong> 토글 버튼의 높이는 28이다. 체크박스 줄 높이(<code>check_row_height</code>, 24)로 담았다. bounds 높이가 칸이 아니라 <code>height_for</code>로 정해지므로 4 논리 픽셀이 칸 밖에 놓이고 아래 항목과 겹칠 수 있다. <code>arrange</code>를 읽은 결론이다.</li>
+          <li><strong>해결.</strong> 칸의 높이를 <code>check_element::height_for(config)</code>나 <code>text_button_height</code>로 준다.</li>
+          <li><strong>확인.</strong> 칸 높이가 28 이상이다.</li>
+        </ul></div>
+
+        <h3>켜져 있어도 일부 켜짐으로 보이지 않는다</h3>
+        <div class="prose"><ul>
+          <li><strong>원인.</strong> <code>mixed</code>는 <code>checkbox</code>에만 뜻이 있다. 토글 버튼에 주면 무시한다.</li>
+          <li><strong>해결.</strong> 선택 범위에 굵은 텍스트와 보통 텍스트가 섞였을 때를 보이려면 텍스트나 툴팁으로 따로 알린다. 일부 켜짐 모양이 필요하면 체크박스를 쓴다.</li>
+          <li><strong>확인.</strong> <code>accessibility().mixed</code>가 거짓이다 (<code>check_element_tests.cpp:150</code>).</li>
+        </ul></div>
+
+        <h3>토글 버튼이 가끔 원래대로 돌아간다</h3>
+        <div class="prose"><ul>
+          <li><strong>원인.</strong> 메시지가 "뒤집어라"이고 같은 메시지가 두 번 처리되면 원래대로 돌아간다. 두 번 처리되는 경우를 재현해 보지는 않았다. 서식 명령도 뒤집는 명령이다. 고른 구간이 모두 그 서식이면 끄고 아니면 켠다 (<code>rich_text.h:50</code>).</li>
+          <li><strong>해결.</strong> 앱이 켜짐을 직접 들면 메시지에 목표 값을 싣는다 (<a class="xref" href="c-checkbox.html#usage">체크박스의 사용 예</a>). 편집기가 정하는 서식 토글에서 같은 효과를 내는 길은 이 문서에서 확인하지 못했다.</li>
+          <li><strong>확인.</strong> 같은 메시지를 두 번 처리해도 상태가 같다.</li>
+        </ul></div>
+
+        <h3 id="faq">자주 묻는 질문</h3>
+        <div class="faq-list">
+          <details class="faq"><summary>토글 버튼은 체크박스와 무엇이 다른가?</summary><div class="faq-a"><p class="faq-short">같은 <code>check_element</code>의 모양이다.</p><p>텍스트 버튼 모양으로 그리고 <code>button</code> + <code>checked</code>(Toggle 패턴)로 읽힌다. 높이가 28이고 일부 켜짐이 없다. 메시지와 키는 같다.</p></div></details>
+          <details class="faq"><summary>아이콘 버튼의 <code>active</code>와는 무엇이 다른가?</summary><div class="faq-a"><p class="faq-short">켜짐이 보조 기술에 실린다.</p><p>아이콘 버튼의 <code>active</code>는 색으로만 나타난다. 토글 버튼은 <code>checked</code>가 접근 정보에 실리지만 아이콘 칸이 없고 텍스트만 쓴다 (<a class="xref" href="c-button.html#usage-icon">버튼</a>).</p></div></details>
+          <details class="faq"><summary>토글 버튼에 아이콘을 넣을 수 있나?</summary><div class="faq-a"><p class="faq-short">설정으로는 안 된다.</p><p><code>check_config</code>에 아이콘 필드가 없고 텍스트 버튼의 <code>glyph</code>도 이 모양은 쓰지 않는다. 아이콘만 있는 토글은 아이콘 버튼의 <code>active</code>다.</p></div></details>
+          <details class="faq"><summary>서식 툴바 버튼을 눌러도 편집 칸의 포커스가 남게 하려면?</summary><div class="faq-a"><p class="faq-short"><code>set_preserve_pointer_focus(true)</code>를 단다.</p><p>누르는 동안 논리 포커스가 칸에 남아 IME 조합이 끊기지 않는다. 데모의 서식 툴바가 모든 토글에 건다.</p></div></details>
+          <details class="faq"><summary>Ctrl+B 같은 단축키와 함께 쓰려면?</summary><div class="faq-a"><p class="faq-short">같은 메시지를 내게 묶는다.</p><p>편집 칸의 키 처리기가 명령표로 키를 맞추고 버튼과 같은 intent를 돌려준다. 켜짐은 편집기 상태에서 한 번만 정해진다 (<a class="xref" href="#usage-commands">사용 예</a>).</p></div></details>
+          <details class="faq"><summary>여러 토글 버튼 중 하나만 켜게 하려면?</summary><div class="faq-a"><p class="faq-short">토글 버튼으로는 안 하고 <code>choice_group_element</code>를 쓴다.</p><p>토글 버튼은 서로를 풀어 주지 않는다. 세그먼트 컨트롤은 고른 값 하나를 앱이 들고 Tab에서 한 자리가 된다.</p></div></details>
+          <details class="faq"><summary>토글 버튼의 폭은 어떻게 정하나?</summary><div class="faq-a"><p class="faq-short">텍스트에 맞추려면 <code>add_fit</code>이다.</p><p>폭은 <code>max(64, 텍스트 폭 + 24)</code> 논리 픽셀이고 높이는 28이다. 고정 길이로 담으면 그 길이가 폭이 된다.</p></div></details>
+        </div>
+      </section>
+
+      <section class="sec" id="related" data-tab="관련">
+        <header class="sec-head">
+          <h2>함께 보는 문서</h2>
+          <p class="lede">바탕이 되는 체크박스, 같은 element의 다른 모양, 서식 툴바를 둘러싼 조리법과 개념이다.</p>
+        </header>
+        <h3>관련 컴포넌트</h3>
+        <ul class="hub-list">
+          <li><a href="c-checkbox.html"><span class="hub-t">체크박스</span><span class="hub-d">이 모양의 바탕이다. 전체 설정, 이벤트, 키, 문제 해결이 있다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-chip.html"><span class="hub-t">칩</span><span class="hub-d">같은 줄에 여럿을 함께 켜는 알약 모양이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-toggle-switch.html"><span class="hub-t">토글 스위치</span><span class="hub-d">켜고 끄는 즉시 적용되는 설정이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-segmented-control.html"><span class="hub-t">세그먼트 컨트롤</span><span class="hub-d">가로 칸 가운데 하나만 고른다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-button.html"><span class="hub-t">버튼</span><span class="hub-d">누르면 한 번 실행되는 텍스트 버튼과 아이콘 버튼이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-rich-text-editor.html"><span class="hub-t">리치 텍스트 에디터</span><span class="hub-d">서식 툴바가 명령을 보내는 편집 칸이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+        <h3>조리법</h3>
+        <ul class="hub-list">
+          <li><a href="choices.html#build-toggle-button"><span class="hub-t">서식 툴바의 토글 버튼</span><span class="hub-d">이 문서의 사용 예가 나온 조리법이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="buttons.html#build-toggle"><span class="hub-t">아이콘 토글</span><span class="hub-d">아이콘 버튼의 <code>active</code>로 켬/끔을 보이는 법이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="buttons.html#build-scope"><span class="hub-t">범위 고르기와 자동 반복 거르기</span><span class="hub-d">명령표와 단축키를 툴바 버튼과 맞추는 법이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+        <h3>개념</h3>
+        <ul class="hub-list">
+          <li><a href="input.html#s7"><span class="hub-t">포커스의 규칙</span><span class="hub-d">누름이 포커스를 옮기는 규칙과 Tab 자리다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="accessibility.html"><span class="hub-t">접근성</span><span class="hub-d">역할과 상태가 OS의 접근성 API로 옮겨지는 대응이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="messaging.html#s9"><span class="hub-t">스레드 경계 메시징</span><span class="hub-d">액션이 만든 메시지가 logic thread로 가는 길이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+      </section>
+
+      <!-- auto:headers — tools/gen_pages.py가 manifest.json에서 채운다. 손으로 고치지 않는다. -->
+      <section class="sec" id="headers" data-toc="관련 헤더">
+        <header class="sec-head">
+          <h2>이 문서가 다루는 헤더</h2>
+          <p class="lede">이 문서의 내용이 기대는 공개 헤더다. 기호를 누르면 API 찾아보기에서 주석과 선언 원문을 본다.</p>
+        </header>
+        <div class="hdr-list">
+          <div class="hdr">
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/check_element.h" target="_blank" rel="noopener">include/luil/ui/check_element.h</a><span class="n">최상위 기호 9</span></div>
+            <div class="hdr-syms"><a href="api.html#check-style" title="열거형"><span class="kb e">E</span>check_style</a><a href="api.html#check-config" title="구조체"><span class="kb t">S</span>check_config</a><a href="api.html#check-state" title="열거형"><span class="kb e">E</span>check_state</a><a href="api.html#aggregate-check" title="함수"><span class="kb f">f</span>aggregate_check</a><a href="api.html#check-row-height" title="상수"><span class="kb ">k</span>check_row_height</a><a href="api.html#check-box-size" title="상수"><span class="kb ">k</span>check_box_size</a><a href="api.html#check-switch-width" title="상수"><span class="kb ">k</span>check_switch_width</a><a href="api.html#check-switch-height" title="상수"><span class="kb ">k</span>check_switch_height</a><a href="api.html#check-element" title="클래스"><span class="kb t">C</span>check_element</a></div>
+          </div>
+        </div>
+      </section>
+      <!-- /auto:headers -->
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

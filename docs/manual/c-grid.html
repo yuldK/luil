@@ -1,0 +1,641 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>그리드 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — grid_element로 자식을 행과 열의 칸에 놓는 법: 고정·맞춤·유연 줄, 폼의 라벨 열 맞추기, 칸 걸치기와 칸 안 정렬, 넘칠 때의 동작, 문제 해결을 찾아보는 참조.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+<style>
+  /* 실습 공통 */
+  .cl-stage { position: relative; border: 1px solid var(--line); border-radius: var(--r-row); background: var(--bg); overflow: hidden; min-width: 0; }
+  .cl-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: var(--fs-xs); color: var(--fg-3); }
+  .cl-legend i { display: inline-block; width: 12px; height: 12px; border-radius: 2px; vertical-align: -2px; margin-right: 5px; }
+  .cl-nums { width: 72px; }
+  .cl-out { display: grid; gap: 4px; }
+  .cl-out .bad { color: var(--error); }
+  .cl-out .good { color: var(--ok, var(--accent-ink)); }
+  /* 격자 열 계산기 */
+  .gl-tracks td, .gl-tracks th { vertical-align: middle; white-space: nowrap; }
+  .gl-tracks input[type="number"] { width: 72px; min-height: 26px; padding: 2px 6px; }
+  .gl-tracks select { min-height: 26px; font-size: var(--fs-xs); }
+  .gl-tracks input:disabled { opacity: .45; }
+  .gl-track-row output { font-family: var(--font-code); font-size: var(--fs-xs); }
+  .gl-stage { height: 92px; }
+  .gl-box { position: absolute; top: 10px; height: 50px; border: 1px dashed var(--line-3); border-radius: 3px; }
+  .gl-bar { position: absolute; top: 16px; height: 38px; border-radius: 3px; display: flex; align-items: center; justify-content: center; overflow: hidden; font-family: var(--font-code); font-size: 11px; color: var(--fg); white-space: nowrap; box-sizing: border-box; }
+  .gl-bar.fixed { background: var(--panel-2); border: 1px solid var(--line-3); }
+  .gl-bar.fit { background: var(--t-ui-wash); border: 1px solid var(--t-ui); }
+  .gl-bar.flexible { background: var(--accent-wash); border: 1px solid var(--accent); }
+  .gl-bar.min { background: var(--warn-wash); border: 1px solid var(--warn); }
+  .gl-bar.over { outline: 2px solid var(--error); outline-offset: -2px; }
+  .gl-ruler { position: absolute; left: 0; right: 0; bottom: 6px; height: 16px; font-family: var(--font-code); font-size: 10.5px; color: var(--fg-3); }
+  .gl-ruler span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+  /* 문제 해결의 원인·해결·확인 */
+  .fix { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; margin: 0 0 6px; font-size: var(--fs-sm); }
+  .fix dt { color: var(--fg-3); font-weight: 600; }
+  .fix dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+  @media (max-width: 480px) { .fix { grid-template-columns: minmax(0, 1fr); gap: 2px; } .fix dd { margin-bottom: 6px; } }
+</style>
+</head>
+<body data-page="c-grid">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head c-head">
+      <div class="crumbs" data-auto></div>
+      <figure class="c-preview"><img data-preview="grid" alt="머리 칸 하나가 세 열을 차지하고, 그 아래 줄은 폭 72로 고정한 칸과 1 대 2로 나눈 두 칸이 서며, 맨 아래 줄은 왼쪽 칸 하나와 두 열을 건너 차지한 칸이 선 모습" width="320" height="180"></figure>
+      <div class="c-title">
+        <h1>그리드</h1>
+        <p class="summary">행과 열의 칸에 자식을 놓는 컨테이너다. 열과 행마다 길이를 고정, 맞춤, 유연 중 하나로 정하고, 라벨 열을 맞춤으로 두면 폼의 라벨 폭이 가장 긴 라벨에 저절로 맞는다.</p>
+        <p class="c-types"><code>grid_element</code> <code>grid_config</code> <code>grid_track</code> <code>grid_track_kind</code> <code>grid_cell</code></p>
+      </div>
+    </header>
+
+    <div class="doc-body" data-tabs>
+
+      <section class="sec" id="overview" data-tab="개요">
+        <header class="sec-head">
+          <h2>줄마다 길이 규칙을 정하고 자식은 칸에 놓는다</h2>
+          <p class="lede">그리드는 열과 행을 줄로 선언하고 자식을 (행, 열) 칸에 놓는다. 열 폭을 먼저, 행 높이를 나중에 정한다. 상태도 메시지도 갖지 않는다.</p>
+        </header>
+        <div class="prose">
+          <p>라벨과 입력이 줄마다 맞아야 하는 폼, 같은 크기 카드의 격자처럼 행과 열이 있는 화면에 쓴다. 폼은 이 컨테이너의 사용법 하나다. 라벨 열을 맞춤(<code>fit</code>)으로, 입력 열을 유연(<code>flexible</code>)으로 두면 라벨 열이 가장 긴 라벨 폭이 되고, 언어가 바뀌어도 손으로 고칠 폭이 없다 (<code>grid_element.h:78-81</code>).</p>
+        </div>
+
+        <h3>이 컴포넌트가 맞나</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>하고 싶은 것</th><th>쓰는 것</th><th>고르는 기준</th></tr></thead>
+            <tbody>
+              <tr><td>라벨 열이 가장 긴 라벨 폭인 폼</td><td><code>grid_element</code></td><td><code>fit</code> 열과 <code>flexible</code> 열을 함께 둔다</td></tr>
+              <tr><td>폭에 따라 열 수가 바뀌는 카드 격자</td><td><code>grid_element</code></td><td>열 수는 앱이 폭으로 고른다. 그리드에 폭에 맞춰 열을 늘리는 규칙은 없다</td></tr>
+              <tr><td>한 줄로 쌓는다</td><td><a class="xref" href="c-stack.html#overview">스택</a></td><td>줄 사이에 열을 맞출 일이 없다</td></tr>
+              <tr><td>같은 크기 항목을 폭에 따라 줄바꿈한다</td><td><a class="xref" href="c-wrap.html#overview">랩</a></td><td>칸 수를 앱이 정하지 않고 폭에서 센다</td></tr>
+              <tr><td>항목이 수천 개라 가상화가 필요한 격자</td><td><a class="xref" href="c-virtual-list.html#overview">가상 리스트</a>의 격자 모드</td><td>창에 걸친 칸만 짓는다. 그리드는 자식을 모두 tree에 담는다</td></tr>
+              <tr><td>헤더·정렬·선택이 있는 데이터 표</td><td><a class="xref" href="c-table.html#overview">테이블</a></td><td>그리드는 칸을 놓을 뿐 데이터 모델을 갖지 않는다</td></tr>
+              <tr><td>한 자리에 둘 이상을 겹친다</td><td><a class="xref" href="c-layer.html#overview">레이어</a></td><td>그리드도 칸이 겹치면 뒤에 담은 것이 위에 서지만, 겹침이 목적이면 레이어다</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>줄 길이를 정하는 세 가지</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>종류</th><th>만드는 함수</th><th>길이가 되는 값</th></tr></thead>
+            <tbody>
+              <tr><td>고정</td><td><code>grid_track::fixed(length)</code></td><td>적은 길이 그대로다</td></tr>
+              <tr><td>맞춤</td><td><code>grid_track::fit(minimum)</code></td><td>그 줄 하나에만 놓인 자식이 원하는 크기 중 가장 큰 것이다. 열은 제한 없는 폭에서 원하는 폭, 행은 자기 칸 폭에서 원하는 높이다. 하한 이상이다</td></tr>
+              <tr><td>유연</td><td><code>grid_track::flexible(weight, minimum)</code></td><td>고정·맞춤 줄과 간격을 뺀 나머지를 <code>weight</code> 비율로 나눈 몫이다. 하한에 걸린 줄의 부족분은 다른 유연 줄의 몫에서 나온다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <p>줄을 선언한 수보다 뒤의 칸에 자식을 놓으면 모자란 줄은 맞춤 줄이 된다. <code>grid_track {}</code>도 맞춤 줄이다. 길이는 모두 논리 픽셀이다.</p>
+        </div>
+
+        <h3>줄 길이를 정하는 순서</h3>
+        <ol class="recap">
+          <li><strong>안쪽 영역.</strong> 받은 slot을 배율로 나눈 논리 폭과 높이에서 <code>padding</code>을 뺀다.</li>
+          <li><strong>열 폭.</strong> 열마다 그 열 하나에만 놓인 자식(<code>column_span</code>이 1)에게 제한 없는 폭에서 원하는 폭을 묻는다. 고정은 <code>length</code>, 맞춤은 잰 값(하한 이상), 유연은 남은 자리를 비율로 나눈 값이다.</li>
+          <li><strong>행 높이.</strong> 열 폭이 정해진 뒤, 행마다 그 행 하나에만 놓인 자식(<code>row_span</code>이 1)에게 자기 칸 폭에서 원하는 높이를 묻는다. 같은 규칙으로 정한다.</li>
+          <li><strong>칸 안 자리.</strong> 칸은 걸친 줄의 길이에 사이 간격을 더한 영역이다. 정렬이 <code>stretch</code>면 자식이 칸을 채우고, 아니면 원하는 크기(칸보다 크지 않게)에 서서 <code>align_within</code>이 자리를 정한다.</li>
+        </ol>
+        <div class="prose">
+          <p>순서의 근거는 <code>grid_element.cpp:28-67</code>, <code>grid_element.cpp:98-133</code>, <code>grid_element.cpp:135-181</code>다. 유연 줄을 나누는 걸음은 스택과 같은 <code>distribute_flexible</code>이라 <a class="xref" href="layout.html#s6">비율 분배</a>에 설명이 있다. 여러 줄에 걸친 자식은 맞춤 줄을 넓히지 않는다. 넓힐 몫을 어느 줄에 줄지가 규칙마다 달라 읽는 사람이 예측할 수 없기 때문이다 (<code>grid_element.h:84-85</code>).</p>
+        </div>
+
+        <h3>상태는 누가 드는가</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>값</th><th>임자</th><th>싣는 자리</th></tr></thead>
+            <tbody>
+              <tr><td>열과 행의 규칙, 간격, 여백</td><td>앱</td><td><code>grid_config</code></td></tr>
+              <tr><td>열 수와 행 수</td><td>앱</td><td><code>columns</code>·<code>rows</code>의 길이. 폭에 따라 저절로 늘지 않는다</td></tr>
+              <tr><td>자식이 놓이는 칸</td><td>앱</td><td><code>add</code>의 <code>grid_cell</code></td></tr>
+              <tr><td>정해진 열 폭과 행 높이</td><td>그리드 (arrange가 만든다)</td><td><code>column_widths()</code> · <code>row_heights()</code>. 논리 픽셀이고 arrange 뒤에만 유효하다</td></tr>
+              <tr><td>그리드 자신의 hover·눌림·포커스</td><td>없음</td><td>그리드는 누를 수 있는 요소가 아니다. 메시지를 내지 않는다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout key"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">그리드는 칸 밖으로 넘친 자식을 자르지 않는다</span>스택과 같다. 자식이 칸보다 크면 칸 밖에 그려지고 거기서 눌린다. 그리기와 hit test의 순서는 담은 순서이고, 칸이 겹치면 뒤에 담은 것이 위다 (<code>grid_element.h:86-87</code>).</div></div>
+
+        <div class="lw" data-title="격자 열 계산기" data-surface="grid_element · resolve_tracks · distribute_flexible 재현" data-reset id="gl-lab">
+          <div class="lw-body">
+            <div class="controls">
+              <span class="field">예시</span>
+              <div class="seg" role="group" aria-label="예시" id="gl-preset">
+                <button type="button" data-v="form" aria-pressed="true">폼</button>
+                <button type="button" data-v="minimum">하한 재분배</button>
+                <button type="button" data-v="tight">하한 넘침</button>
+                <button type="button" data-v="cards">카드 3열</button>
+                <button type="button" data-v="mixed">섞기</button>
+              </div>
+            </div>
+            <div class="controls">
+              <label class="field" for="gl-width">안쪽 폭</label><input type="range" id="gl-width" min="0" max="900" value="300"><output id="gl-width-out" for="gl-width">300</output>
+              <label class="field" for="gl-spacing">column_spacing</label><input type="range" id="gl-spacing" min="0" max="32" value="8"><output id="gl-spacing-out" for="gl-spacing">8</output>
+            </div>
+            <div class="table-wrap"><table class="t gl-tracks" id="gl-tracks"></table></div>
+            <div class="controls"><button class="btn sm" type="button" id="gl-add"><i class="ci" aria-hidden="true">&#xEA60;</i>열 더하기</button><button class="btn sm" type="button" id="gl-remove"><i class="ci" aria-hidden="true">&#xEABF;</i>마지막 열 빼기</button><span class="small muted">"내용 폭"은 그 열 하나에만 놓인 자식이 답한 원하는 폭 중 가장 큰 것이다.</span></div>
+            <div class="cl-stage gl-stage" id="gl-stage" aria-hidden="true"></div>
+            <div class="cl-legend" aria-hidden="true"><span><i style="border:1px dashed var(--line-3)"></i>안쪽 폭</span><span><i style="background:var(--panel-2);border:1px solid var(--line-3)"></i>fixed</span><span><i style="background:var(--t-ui-wash);border:1px solid var(--t-ui)"></i>fit</span><span><i style="background:var(--accent-wash);border:1px solid var(--accent)"></i>flexible</span><span><i style="background:var(--warn-wash);border:1px solid var(--warn)"></i>하한에 선 줄</span><span><i style="outline:2px solid var(--error)"></i>안쪽 폭 밖으로 넘침</span></div>
+            <div class="readout cl-out" id="gl-out" aria-live="polite"></div>
+          </div>
+          <div class="lw-foot">옮긴 것: 줄 길이를 정하는 <code>resolve_tracks</code>(<code>grid_element.cpp</code>)와 그것이 부르는 <code>distribute_flexible</code>(<code>flexible_lengths.h</code>), 줄 시작점, 그리고 grid가 맞춤 자리에서 답하는 원하는 폭(같은 함수를 무한대 폭으로). 옮기지 않은 것: 자식의 원하는 크기 재기("내용 폭"을 직접 넣는다), 걸친 칸, 행 높이, padding, 칸 안 정렬. 줄 길이와 그 합은 원본 <code>grid_element.cpp</code>를 g++로 대조기에 그대로 넣어 무작위 입력 2만 5천 건(유연 분배만 따로 2만 5천 건)을 float 값까지 같게 견주었다. 줄 시작점은 arrange 안의 람다라 같은 식을 대조기에 옮겨 적어 견주었다. 해 볼 것: <b>하한 재분배</b>에서 첫 열의 하한 200이 둘째 열의 몫을 줄이는 것, <b>하한 넘침</b>에서 하한들의 합이 폭을 넘을 때만 넘치는 것. 그림은 재현이다.</div>
+        </div>
+      </section>
+
+      <section class="sec" id="usage" data-tab="사용 예">
+        <header class="sec-head">
+          <h2>폼: 라벨 열은 맞춤, 입력 열은 유연</h2>
+          <p class="lede">변경 작업대 데모의 폼이다. 라벨 열이 가장 긴 라벨 폭이 되고 입력 열이 나머지를 갖는다. 편집형 콤보가 든 둘째 줄은 같은 규칙으로 놓으므로 뺐다.</p>
+        </header>
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1359-1378,1405-1409" data-path="examples/demo/workbench_page.cpp" data-start="1359"><script type="text/plain">
+    std::unique_ptr<luil::ui_element> workbench_page::make_form()
+    {
+        // 라벨 열은 가장 긴 라벨 폭이다 (맞춤 열). 줄 높이는 입력 칸이 서는 28 이상이다.
+        luil::grid_config config {};
+        config.columns = { luil::grid_track::fit(), luil::grid_track::flexible() };
+        // 작성자 줄은 콤보가 검증 글을 칸 아래에 둘 자리만큼 높아진다.
+        const float author_height { author_error_.empty() ? 28.0f : 48.0f };
+        config.rows = { luil::grid_track::fit(28.0f), luil::grid_track::fixed(author_height), luil::grid_track::fit(28.0f) };
+        config.column_spacing = 12.0f;
+        config.row_spacing = 6.0f;
+        auto form { std::make_unique<luil::grid_element>(workbench_id(u8"form"), std::move(config)) };
+
+        const auto caption = [](std::u8string owner, std::u8string text) {
+            return std::make_unique<luil::label_element>(workbench_id(std::move(owner)), luil::label_config { .text = std::move(text), .color = luil::label_color_role::primary });
+        };
+
+        form->add(caption(u8"summary-label", u8"요약"), { .row = 0, .column = 0, .vertical = luil::layout_alignment::center });
+        form->add(std::make_unique<luil::text_input_element>(luil::ui_element_id { kind_workbench_summary_input }, luil::make_text_input_view(summary_, composition_, target_workbench_summary),
+                      luil::text_input_config { .placeholder = u8"무엇을 바꿨는지 한 줄로" }),
+            { .row = 0, .column = 1 });
+⋯@1405
+        form->add(caption(u8"last-label", u8"마지막 커밋"), { .row = 2, .column = 0, .vertical = luil::layout_alignment::center });
+        form->add(std::make_unique<luil::label_element>(workbench_id(u8"last"), luil::label_config { .text = last_commit_.empty() ? std::u8string { u8"아직 없음" } : last_commit_ }),
+            { .row = 2, .column = 1, .vertical = luil::layout_alignment::center });
+        return form;
+    }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>열은 <code>{ fit(), flexible() }</code>이다. 라벨 열이 그 열 하나에만 놓인 라벨 중 가장 긴 폭이 되고, 입력 열이 나머지를 갖는다.</li>
+            <li>행은 맞춤과 고정을 섞었다. <code>fit(28.0f)</code>의 하한 28이 입력 칸이 서는 높이를 지킨다. 입력 칸은 원하는 높이를 답하지 않기 때문이다.</li>
+            <li>라벨은 <code>.vertical = center</code>로 칸 가운데에 원하는 높이로 선다. 입력은 기본 <code>stretch</code>라 칸을 채운다.</li>
+            <li>담는 순서가 곧 Tab 순서다. 행 순서대로 담는다.</li>
+            <li>결과는 테스트가 잠근다. 고정 폭 가짜 측정기로 가장 긴 라벨 "마지막 커밋"(16바이트)의 열이 96, 첫 행이 28이다 (<code>workbench_page_tests.cpp:240-248</code>).</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-cards">카드 격자 만들기: 열 수는 앱이 고른다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/gallery_page.cpp:309-339" data-path="examples/demo/gallery_page.cpp" data-start="309"><script type="text/plain">
+        const float content_width { page_layout::content_width(width, overview_max_width) };
+        const std::size_t columns { content_width >= 720.0f ? 3u : (content_width >= 460.0f ? 2u : 1u) };
+        const std::size_t rows { (features.size() + columns - 1) / columns };
+        luil::grid_config config {};
+        config.column_spacing = 12.0f;
+        config.row_spacing = 12.0f;
+        config.columns.assign(columns, luil::grid_track::flexible());
+        config.rows.assign(rows, luil::grid_track::fixed(94.0f));
+        auto grid { std::make_unique<luil::grid_element>(luil::ui_element_id { kind_layout, u8"feature-index" }, config) };
+        for (std::size_t index = 0; index < features.size(); ++index)
+        {
+            const feature& item { features[index] };
+            const std::u8string key { item.page };
+            luil::panel_config card {};
+            card.corner_radius = 8.0f;
+            card.border = [](const luil::ui_color_palette& palette) { return palette.control_border; };
+            auto panel { std::make_unique<luil::panel_element>(luil::ui_element_id { kind_layout, u8"feature/" + key }, std::move(card)) };
+            panel->set_access_name(std::u8string { item.title });
+            panel->set_search_label(std::u8string { item.title });
+            panel->set_cursor(luil::ui_cursor::hand);
+            panel->set_tooltip(std::u8string { item.description });
+            panel->set_action(luil::ui_trigger::left_click, luil::make_message_action(navigate_intent { key }));
+            luil::stack_config body_config {};
+            body_config.padding = luil::edge_insets::all(16.0f);
+            auto body { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"feature-body/" + key }, body_config) };
+            body->add(make_label({ kind_text, key + u8"/title" }, std::u8string { item.title }, 15.0f, luil::label_color_role::primary), 26.0f);
+            body->add(make_label({ kind_text, key + u8"/description" }, std::u8string { item.description }, 11.0f, luil::label_color_role::dim), 24.0f);
+            panel->set_content(std::move(body));
+            grid->add(std::move(panel), { .row = index / columns, .column = index % columns });
+        }
+        page.add(std::move(grid), static_cast<float>(rows) * 106.0f - 12.0f);
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>열은 설정의 <code>columns</code> 길이다. 갤러리는 폭이 720 이상이면 3열, 460 이상이면 2열을 앱이 고르고, 열은 모두 <code>flexible()</code>, 행은 모두 <code>fixed(94)</code>로 둔다.</li>
+            <li>그리드 전체의 높이(<code>rows × 106 − 12</code>, 즉 94에 행 간격 12를 더한 값)도 앱이 센다.</li>
+            <li>카드는 <a class="xref" href="c-panel.html#overview">패널</a>에 <code>set_action</code>과 <code>set_access_name</code>을 주어 눌리는 버튼으로 읽힌다.</li>
+            <li>칸은 <code>{ .row = index / columns, .column = index % columns }</code>로 지정한다.</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-span">칸 걸치기와 칸 안 정렬</h3>
+        <div class="code" data-lang="cpp" data-src="tests/content_layout_tests.cpp:200-232" data-path="tests/content_layout_tests.cpp" data-start="200"><script type="text/plain">
+TEST_CASE("A form grid sizes the label column to the longest label", "[ui][layout][grid]")
+{
+    luil::grid_config config { .columns = { luil::grid_track::fit(), luil::grid_track::flexible() }, .column_spacing = 8.0f, .row_spacing = 4.0f };
+    auto grid { std::make_unique<luil::grid_element>(named(u8"form"), config) };
+    grid->add(label(u8"name", u8"Name"), { .row = 0, .column = 0 });
+    grid->add(label(u8"address", u8"Address"), { .row = 1, .column = 0 });
+    grid->add(label(u8"zip", u8"Zip"), { .row = 2, .column = 0 });
+    grid->add(button(u8"pick", u8"OK"), { .row = 2, .column = 1, .horizontal = luil::layout_alignment::end });
+    // 두 열에 걸친 자식은 맞춤 열을 넓히지 않는다.
+    grid->add(label(u8"note", u8"a very long note that spans"), { .row = 3, .column = 0, .column_span = 2 });
+    auto* const form { grid.get() };
+    const luil::ui_tree tree { arranged(std::move(grid), { 0.0f, 0.0f, 300.0f, 200.0f }) };
+
+    REQUIRE(form->column_widths().size() == 2u);
+    REQUIRE(form->column_widths()[0] == 42.0f);
+    REQUIRE(form->column_widths()[1] == 300.0f - 42.0f - 8.0f);
+    // 모자란 행은 맞춤 행이다. 버튼이 놓인 행은 버튼 높이다.
+    REQUIRE(form->row_heights().size() == 4u);
+    REQUIRE(form->row_heights()[0] == luil::label_element::height_for({ .font_size = 12.0f }));
+    REQUIRE(form->row_heights()[2] == luil::text_button_height);
+
+    // 칸 안 정렬은 원하는 크기에 선다.
+    const luil::rect_f pick { bounds_of(tree, u8"pick") };
+    REQUIRE(pick.width == luil::text_button_minimum_width);
+    REQUIRE(pick.x + pick.width == 300.0f);
+    REQUIRE(bounds_of(tree, u8"zip").y == form->row_heights()[0] + form->row_heights()[1] + 2.0f * 4.0f);
+    REQUIRE(bounds_of(tree, u8"note").width == 300.0f);
+
+    // 원하는 크기는 유연 열도 잰 폭이다.
+    const std::optional<luil::size_f> wanted { tree.root()->preferred_size(measuring(), infinite) };
+    REQUIRE(wanted.has_value());
+    REQUIRE(wanted->width == 42.0f + 8.0f + luil::text_button_minimum_width);
+}
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>마지막 줄의 긴 글은 <code>.column_span = 2</code>로 두 열에 걸친다. 걸친 자식은 맞춤 열을 넓히지 않으므로 라벨 열은 여전히 가장 긴 라벨 "Address"의 폭 42다.</li>
+            <li>이 설정은 행을 선언하지 않았으므로 네 행이 모두 맞춤 행이다. 버튼이 놓인 행은 버튼 높이가 된다.</li>
+            <li><code>.horizontal = layout_alignment::end</code>인 버튼은 칸을 채우지 않고 원하는 크기에 서서 칸의 끝에 붙는다.</li>
+            <li>그리드가 원하는 크기를 답할 때는 유연 열도 잰 폭으로 본다. 마지막 줄이 그 값이다.</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-minimum">유연 열에 하한 주기</h3>
+        <div class="code" data-lang="cpp" data-src="tests/content_layout_tests.cpp:271-290" data-path="tests/content_layout_tests.cpp" data-start="271"><script type="text/plain">
+TEST_CASE("A grid flexible column at its minimum takes room from the other flexible columns", "[ui][layout][grid]")
+{
+    // 400을 1:3으로 나누면 100·300이다. 첫 열이 하한 200에 서면 둘째 열은 나머지 200을 받는다 — 넘치지 않는다.
+    luil::grid_config config { .columns = { luil::grid_track::flexible(1.0f, 200.0f), luil::grid_track::flexible(3.0f) } };
+    auto grid { std::make_unique<luil::grid_element>(named(u8"columns"), config) };
+    grid->add(label(u8"left", u8""), { .row = 0, .column = 0 });
+    grid->add(label(u8"right", u8""), { .row = 0, .column = 1 });
+    auto* const columns { grid.get() };
+    const luil::ui_tree tree { arranged(std::move(grid), { 0.0f, 0.0f, 400.0f, 40.0f }) };
+    REQUIRE(columns->column_widths() == std::vector<float> { 200.0f, 200.0f });
+    REQUIRE(bounds_of(tree, u8"right").x + bounds_of(tree, u8"right").width == 400.0f);
+
+    // 하한만으로 모자라면 그때만 넘친다.
+    luil::grid_config tight { .columns = { luil::grid_track::flexible(1.0f, 200.0f), luil::grid_track::flexible(1.0f, 300.0f) } };
+    auto narrow { std::make_unique<luil::grid_element>(named(u8"tight"), tight) };
+    auto* const tight_columns { narrow.get() };
+    const luil::ui_tree narrow_tree { arranged(std::move(narrow), { 0.0f, 0.0f, 400.0f, 40.0f }) };
+    REQUIRE(tight_columns->column_widths() == std::vector<float> { 200.0f, 300.0f });
+}
+
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>400을 1 대 3으로 나누면 100과 300이다. 첫 열이 하한 200에 서면 둘째 열은 나머지 200을 받는다. 합이 폭 그대로라 넘치지 않는다.</li>
+            <li>하한들의 합이 폭을 넘을 때만 넘친다. 200과 300이면 400 폭에서 그대로 200과 300이다.</li>
+            <li>맞춤 줄의 하한은 고정 길이처럼 먼저 빠진다. 유연 줄의 하한만 다른 유연 줄의 몫을 줄인다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="config" data-tab="설정">
+        <header class="sec-head">
+          <h2>줄 규칙과 칸 설정</h2>
+          <p class="lede">선언 원문이다. 주석이 곧 설명이고, 표는 자주 찾는 필드만 추렸다. 길이는 모두 논리 픽셀이고, 없음은 언제나 0으로 말한다. 모든 필드는 <a class="xref" href="api.html#grid-config">API 찾아보기</a>에 있다.</p>
+        </header>
+
+        <h3 id="config-grid"><code>grid_track</code> · <code>grid_config</code> · <code>grid_cell</code></h3>
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/grid_element.h:12-76" data-path="include/luil/ui/grid_element.h" data-start="12"><script type="text/plain">
+    // 표 배치의 열 하나 또는 행 하나의 길이 규칙이다.
+    enum class grid_track_kind
+    {
+        // `length`만큼이다.
+        fixed,
+        // 그 줄에 놓인 자식이 원하는 크기 중 가장 큰 것이다 (`ui_element::preferred_size`). 폼의 라벨 열이다.
+        fit,
+        // 고정·맞춤 줄을 뺀 나머지를 `weight` 비율로 나눠 갖는다.
+        flexible,
+    };
+
+    // 열·행 하나다 (길이는 전부 논리 픽셀).
+    //  - **없음은 언제나 0으로 말한다** (`stack_item`과 같은 규칙).
+    struct grid_track
+    {
+        grid_track_kind kind { grid_track_kind::fit };
+        // `fixed`의 길이다.
+        float length { 0.0f };
+        // `flexible`의 비율이다. 0 이하면 1로 본다.
+        float weight { 0.0f };
+        // 맞춤·유연 줄이 반드시 받는 길이다. 유연 줄의 부족분은 stack처럼 다른 유연 줄의 몫에서 나오고, 유연 줄
+        // 하한들의 합이 남은 자리를 넘을 때만 넘친다. 맞춤 줄의 하한은 고정 길이처럼 먼저 빠진다.
+        float minimum { 0.0f };
+
+        [[nodiscard]] static constexpr grid_track fixed(const float length) noexcept
+        {
+            return { .kind = grid_track_kind::fixed, .length = length };
+        }
+
+        [[nodiscard]] static constexpr grid_track fit(const float minimum = 0.0f) noexcept
+        {
+            return { .kind = grid_track_kind::fit, .minimum = minimum };
+        }
+
+        [[nodiscard]] static constexpr grid_track flexible(const float weight = 1.0f, const float minimum = 0.0f) noexcept
+        {
+            return { .kind = grid_track_kind::flexible, .weight = weight, .minimum = minimum };
+        }
+
+        [[nodiscard]] bool operator==(const grid_track&) const noexcept = default;
+    };
+
+    struct grid_config
+    {
+        // 열과 행의 규칙이다. 자식이 그 너머의 칸에 놓이면 모자란 줄은 맞춤 줄로 본다.
+        std::vector<grid_track> columns {};
+        std::vector<grid_track> rows {};
+        // 열 사이·행 사이 간격이다 (논리 픽셀).
+        float column_spacing { 0.0f };
+        float row_spacing { 0.0f };
+        edge_insets padding {};
+    };
+
+    // 자식 하나가 놓이는 칸이다.
+    struct grid_cell
+    {
+        std::size_t row { 0 };
+        std::size_t column { 0 };
+        // 걸치는 줄 수다. 0이면 1로 본다.
+        std::size_t row_span { 1 };
+        std::size_t column_span { 1 };
+        // 칸 안의 자리다. `stretch`가 아니면 자식이 원하는 크기에 선다 (답이 없으면 칸을 채운다).
+        layout_alignment horizontal { layout_alignment::stretch };
+        layout_alignment vertical { layout_alignment::stretch };
+    };
+</script></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>필드</th><th>기본값</th><th>뜻·주의</th></tr></thead>
+            <tbody>
+              <tr><td><code>grid_track::kind</code></td><td><code>fit</code></td><td><code>grid_track {}</code>는 맞춤 줄이다. 상한 필드는 없다</td></tr>
+              <tr><td><code>grid_track::length</code></td><td>0</td><td><code>fixed</code>의 길이다</td></tr>
+              <tr><td><code>grid_track::weight</code></td><td>0</td><td><code>flexible</code>의 비율이다. 0 이하면 1로 본다</td></tr>
+              <tr><td><code>grid_track::minimum</code></td><td>0</td><td>맞춤 줄은 고정 길이처럼 먼저 빠지고, 유연 줄은 부족분을 다른 유연 줄에서 받는다</td></tr>
+              <tr><td><code>columns</code> · <code>rows</code></td><td>비어 있음</td><td>줄 규칙이다. 선언보다 뒤의 칸에 자식이 놓이면 모자란 줄은 맞춤 줄이다</td></tr>
+              <tr><td><code>column_spacing</code> · <code>row_spacing</code></td><td>0</td><td>열 사이, 행 사이의 간격이다. 걸친 칸의 길이에도 사이 간격이 들어간다</td></tr>
+              <tr><td><code>padding</code></td><td>없음</td><td>안쪽 여백(<code>edge_insets</code>)이다. 위치 초기화 순서는 (left, top, right, bottom)이다 (<a class="xref" href="c-stack.html#config">스택의 설정</a>)</td></tr>
+              <tr><td><code>row</code> · <code>column</code></td><td>0</td><td>자식이 놓이는 칸의 위치다. 0부터 센다</td></tr>
+              <tr><td><code>row_span</code> · <code>column_span</code></td><td>1</td><td>걸치는 줄 수다. 0이면 1로 본다. 걸친 자식은 맞춤 줄을 넓히지 않는다</td></tr>
+              <tr><td><code>horizontal</code> · <code>vertical</code></td><td><code>stretch</code></td><td>칸 안의 자리다. <code>stretch</code>가 아니면 자식이 원하는 크기(칸보다 크지 않게)에 선다. 자식이 답하지 않으면 칸을 채운다</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 id="config-element"><code>grid_element</code></h3>
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/grid_element.h:78-120" data-path="include/luil/ui/grid_element.h" data-start="78"><script type="text/plain">
+    // 자식을 행과 열의 칸에 놓는 배치 컨테이너다 (Qt `QGridLayout`, WPF `Grid`).
+    //
+    // 폼은 이 배치의 한 사용법이다. 라벨 열을 맞춤(`fit`)으로, 입력 열을 유연(`flexible`)으로 두면 라벨 열이 가장 긴
+    // 라벨 폭이 되고 언어가 바뀌어도 손으로 고칠 폭이 없다.
+    //  - **열 폭을 먼저, 행 높이를 나중에 정한다.** 맞춤 행의 높이는 자식이 자기 칸 폭에서 원하는 높이라, 여러 줄
+    //    글이 열 폭에서 접힌 높이가 된다.
+    //  - 맞춤 줄은 그 줄 **하나에만** 놓인 자식만 잰다. 여러 줄에 걸친 자식은 걸친 줄을 넓히지 않는다 — 넓힐 몫을
+    //    어느 줄에 줄지가 규칙마다 달라 읽는 사람이 예측할 수 없다. 걸친 자식은 줄들이 정해진 자리를 받는다.
+    //  - 칸 밖으로 넘치는 자식을 자르지 않는다 (stack과 같다).
+    //  - 그리기와 hit test 순서는 담은 순서다. 칸이 겹치면 뒤에 담은 것이 위다.
+    class grid_element final : public ui_element
+    {
+    public:
+        grid_element(ui_element_id id, grid_config config);
+
+        void add(std::unique_ptr<ui_element> child, grid_cell cell);
+
+        void arrange(const arrange_context& context) override;
+        void draw(draw_context& context, const interaction_snapshot& interaction) const override;
+        // 유연 줄도 맞춤처럼 잰 크기다 (하한과 자식의 원하는 크기 중 큰 것). 자식이 하나도 없으면 답하지 않는다.
+        [[nodiscard]] std::optional<size_f> preferred_size(const measure_context& context, float available_width) const override;
+
+        // `arrange`가 정한 열 폭과 행 높이다 (논리 픽셀). test와 진단이 읽는다.
+        [[nodiscard]] const std::vector<float>& column_widths() const noexcept;
+        [[nodiscard]] const std::vector<float>& row_heights() const noexcept;
+
+    private:
+        struct entry
+        {
+            ui_element* child { nullptr };
+            grid_cell cell {};
+        };
+
+        // 열 폭이다 (논리 픽셀). `inner_width`가 무한대면 유연 열도 맞춤으로 잰다.
+        [[nodiscard]] std::vector<float> measure_columns(const measure_context& context, float inner_width) const;
+        // 그 열 폭에서의 행 높이다 (논리 픽셀). `inner_height`가 무한대면 유연 행도 맞춤으로 잰다.
+        [[nodiscard]] std::vector<float> measure_rows(const measure_context& context, const std::vector<float>& columns, float inner_height) const;
+
+        grid_config config_ {};
+        std::vector<entry> entries_ {};
+        std::vector<float> column_widths_ {};
+        std::vector<float> row_heights_ {};
+    };
+</script></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>함수</th><th>뜻·주의</th></tr></thead>
+            <tbody>
+              <tr><td><code>grid_element(id, config)</code></td><td>id를 생성자에서 받는다</td></tr>
+              <tr><td><code>add(child, grid_cell)</code></td><td>자식을 칸에 놓는다. <code>nullptr</code>는 무시한다. 담은 순서가 그리기·hit test·Tab 순서다</td></tr>
+              <tr><td><code>preferred_size</code></td><td>그리드가 원하는 크기다. 받은 폭을 버리고 유연 열과 행도 맞춤처럼 잰다. 자식이 하나도 없으면 답하지 않는다</td></tr>
+              <tr><td><code>column_widths()</code> · <code>row_heights()</code></td><td>arrange가 정한 열 폭과 행 높이(논리 픽셀)다. 테스트와 진단이 읽는다</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="sec" id="keyboard" data-tab="키보드·접근성">
+        <header class="sec-head">
+          <h2>키도 역할도 갖지 않는다</h2>
+          <p class="lede">그리드는 포커스를 받지 않고 보조 기술에는 구조(<code>access_role::none</code>)로만 있다. Tab 순서와 읽는 순서는 칸의 위치가 아니라 자식을 담은 순서다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>항목</th><th>동작</th><th>근거</th></tr></thead>
+            <tbody>
+              <tr><td>그리드 자신의 키</td><td>없다. 누를 수 있는 액션이 없으면 Tab의 자리가 아니다</td><td><code>ui_element.cpp:420</code></td></tr>
+              <tr><td>Tab 순서</td><td>담은 순서다. 칸의 행과 열은 보지 않는다. 보이지 않는 자식은 그 안까지 건너뛴다</td><td><code>ui_tree.cpp:403</code>, <code>grid_element.h:87</code></td></tr>
+              <tr><td>보조 기술의 역할</td><td>그리드는 역할이 <code>none</code>이라 접근 tree에서 접히고 자식이 올라온다</td><td><code>accessibility.cpp:18</code></td></tr>
+              <tr><td>읽는 순서</td><td>담은 순서다. 보이지 않는 자식은 읽히지 않는다</td><td><code>accessibility.cpp:18</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <p>화면에서는 같은 칸 배치라도 담은 순서가 다르면 Tab과 읽는 순서가 어긋난다. 폼은 행 순서대로 담고, 한 행에서는 왼쪽 칸부터 담는다. 칸을 걸치거나 겹쳐도 순서를 정하는 것은 담은 순서뿐이다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="platforms" data-tab="플랫폼">
+        <header class="sec-head">
+          <h2>레이아웃 결과는 어디서나 같다</h2>
+          <p class="lede">그리드의 코드에는 플랫폼 분기가 없다. 차이가 생긴다면 배율과 맞춤 줄을 재는 폰트에서다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>항목</th><th>모든 플랫폼</th></tr></thead>
+            <tbody>
+              <tr><td>코드</td><td><code>grid_element.cpp</code>와 <code>flexible_lengths.h</code>에 <code>#if</code>가 없다. 플랫폼마다 다른 경로가 없다</td></tr>
+              <tr><td>배율</td><td>줄 길이와 간격은 논리 픽셀로 센다. arrange가 slot 폭과 높이를 배율로 나눠 세고, 칸의 자리에 배율을 곱한다. 반올림이 없다</td></tr>
+              <tr><td>맞춤 줄</td><td>자식이 원하는 크기에서 나온다. 텍스트 폭은 측정기가 잰다. 플랫폼마다 같은 폰트가 쓰이는지는 코드에서 확인하지 못했다</td></tr>
+              <tr><td>테스트</td><td><code>content_layout_tests.cpp</code>는 플랫폼을 모르는 core의 테스트 실행 파일에 있다 (<code>tests/CMakeLists.txt:1-9</code>). 다른 운영 체제에서 돌려 본 기록은 찾지 못했다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <p>열 수를 폭으로 고르는 앱은 논리 폭을 쓴다. 갤러리는 페이지를 지을 때 물리 폭을 배율로 나눈 값을 넘긴다 (<code>demo_main.cpp:1221</code>). 창 폭 등급(<code>window_width_class</code>)으로 가르면 휴대폰·태블릿·데스크톱 창이 한 규칙이다 (<a class="xref" href="containers.html#build-width">창 폭 등급</a>).</p>
+        </div>
+      </section>
+
+      <section class="sec" id="troubleshooting" data-tab="문제 해결">
+        <header class="sec-head">
+          <h2>그리드가 조용히 틀릴 때</h2>
+          <p class="lede">오류 없이 열이 너무 넓거나 입력 칸이 사라지는 경우다. 문제 상황마다 원인, 해결, 확인 방법을 적었다.</p>
+        </header>
+
+        <h3>라벨 열이 한 줄 폭만큼 넓어진다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>맞춤 열은 자식에게 제한 없는 폭(무한대)을 묻는다. 여러 줄로 접히는 긴 텍스트를 맞춤 열에 두면 그 열이 한 줄 폭만큼 넓어진다. 그리드에는 상한 필드가 없다 (<code>grid_element.cpp:104-112</code>).</dd>
+          <dt>해결</dt><dd>긴 텍스트는 유연 열에 두거나, 열을 <code>fixed</code>로 한다. 맞춤 열에는 짧은 라벨만 둔다.</dd>
+          <dt>확인</dt><dd>arrange 뒤 <code>column_widths()</code>의 그 열이 가장 긴 라벨 폭이다.</dd>
+        </dl>
+
+        <h3>입력 칸이 보이지 않는다 (행 높이가 0)</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>입력 칸(<code>text_input_element</code>)은 원하는 크기에 답하지 않는다. 선언하지 않은 행이나 맞춤 행에 입력만 놓으면 그 행의 높이가 0이다.</dd>
+          <dt>해결</dt><dd>행에 하한을 준다: <code>grid_track::fit(28.0f)</code>. 높이를 정해 두려면 <code>grid_track::fixed(28.0f)</code>를 쓴다. 변경 작업대 폼이 이 꼴이다.</dd>
+          <dt>확인</dt><dd><code>row_heights()</code>의 그 행이 28 이상이다.</dd>
+        </dl>
+
+        <h3>걸친 자식이 맞춤 열을 넓히지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>맞춤 줄은 그 줄 하나에만 놓인 자식만 잰다. 여러 줄에 걸친 자식은 줄을 넓히지 않고 줄들이 이미 정한 자리를 받는다.</dd>
+          <dt>해결</dt><dd>열 폭이 걸친 자식에 맞아야 하면 그 열을 <code>fixed</code>로 정하거나, 그 열 하나에만 놓이는 자식을 둔다.</dd>
+          <dt>확인</dt><dd><code>column_widths()</code>가 걸친 자식을 빼고 센 폭이다 (<code>content_layout_tests.cpp:200-232</code>).</dd>
+        </dl>
+
+        <h3>맞춤으로 담은 그리드의 높이가 모자란다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>그리드의 원하는 크기는 받은 폭을 버리고 유연 열까지 맞춤처럼 잰다. 폭에 따라 줄이 접히는 내용을 유연 열에 두고 스택에 <code>add_fit</code>으로 담으면 잡힌 높이가 모자랄 수 있다 (코드에서 확인한 동작이다). 한 줄 입력만 든 폼은 영향이 없다.</dd>
+          <dt>해결</dt><dd>줄이 접히는 내용이 든 그리드는 고정 길이로 담고 높이는 앱이 센다. 갤러리의 카드 격자가 이 꼴이다.</dd>
+          <dt>확인</dt><dd>arrange 뒤 <code>row_heights()</code>의 합과 간격이 담은 칸 길이 이하다.</dd>
+        </dl>
+
+        <h3>열 수가 폭에 따라 늘지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>그리드에는 폭에 맞춰 열을 늘리는 규칙이 없다. 열은 설정의 <code>columns</code> 길이다.</dd>
+          <dt>해결</dt><dd>앱이 폭으로 열 수를 고르고 <code>columns.assign(n, grid_track::flexible())</code>로 채운다. 행 수와 그리드 전체 높이도 앱이 센다. 수천 개를 보인다면 가상 리스트의 격자 모드를 쓴다.</dd>
+          <dt>확인</dt><dd>폭을 바꿔 frame을 다시 지었을 때 <code>column_widths().size()</code>가 앱이 고른 수다.</dd>
+        </dl>
+
+        <h3>칸 안 정렬이 먹지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>기본 정렬이 <code>stretch</code>라 자식이 칸을 채운다. 정렬을 줘도 자식이 원하는 크기에 답하지 않으면 칸을 채운다.</dd>
+          <dt>해결</dt><dd><code>.horizontal</code>이나 <code>.vertical</code>에 <code>start</code>·<code>center</code>·<code>end</code>를 준다. 라벨·텍스트 버튼·체크처럼 원하는 크기에 답하는 자식을 쓴다.</dd>
+          <dt>확인</dt><dd>자식의 <code>bounds()</code> 폭이 칸 폭보다 작다.</dd>
+        </dl>
+
+        <h3>두 자식이 한 칸에 겹친다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>같은 <code>row</code>와 <code>column</code>을 두 번 줬거나 걸친 칸이 다른 자식의 칸과 겹친다. 그리드는 겹침을 막지 않고 뒤에 담은 것을 위에 그린다.</dd>
+          <dt>해결</dt><dd><code>.row</code>와 <code>.column</code>, 걸친 수를 확인한다. 겹치는 것이 목적이면 레이어를 쓴다.</dd>
+          <dt>확인</dt><dd>두 자식의 <code>bounds()</code>가 겹치지 않는다.</dd>
+        </dl>
+
+        <h3>하한을 준 유연 열이 폭을 넘친다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>유연 줄의 하한들의 합이 남은 자리를 넘으면 그때만 넘친다. 그리드는 넘침을 자르지 않는다.</dd>
+          <dt>해결</dt><dd>하한을 줄이거나 열을 줄인다. 좁은 창에서는 열 수를 앱이 줄인다.</dd>
+          <dt>확인</dt><dd><code>column_widths()</code>의 합과 간격이 안쪽 폭 이하다.</dd>
+        </dl>
+
+        <h3 id="faq">자주 묻는 질문</h3>
+        <div class="faq-list">
+          <details class="faq"><summary>폼의 라벨 열을 가장 긴 라벨에 맞추려면?</summary><div class="faq-a"><p class="faq-short"><code>grid_config::columns = { grid_track::fit(), grid_track::flexible() }</code>.</p><p>라벨 열이 그 열 하나에만 놓인 라벨의 원하는 폭 중 가장 큰 것이 된다. 언어가 바뀌어도 고칠 폭이 없다. arrange 뒤에는 <code>column_widths()</code>로 읽을 수 있다.</p></div></details>
+          <details class="faq"><summary>열 폭을 어디서 읽나?</summary><div class="faq-a"><p class="faq-short"><code>column_widths()</code>와 <code>row_heights()</code>다.</p><p>arrange가 정한 논리 픽셀이다. arrange 전에는 비어 있다. 테스트와 진단용이다.</p></div></details>
+          <details class="faq"><summary>선언한 열보다 뒤의 칸에 자식을 놓으면?</summary><div class="faq-a"><p class="faq-short">모자란 줄은 맞춤 줄이 된다.</p><p>행도 같다. 줄 규칙을 적지 않은 행은 모두 맞춤 행이다.</p></div></details>
+          <details class="faq"><summary>두 열에 걸쳐 놓으려면?</summary><div class="faq-a"><p class="faq-short"><code>.column_span = 2</code>를 준다.</p><p>걸친 자식은 맞춤 열을 넓히지 않는다. 0을 주면 1로 본다.</p></div></details>
+          <details class="faq"><summary>칸 안에서 자식을 가운데나 끝에 두려면?</summary><div class="faq-a"><p class="faq-short"><code>.horizontal</code>과 <code>.vertical</code>에 정렬을 준다.</p><p><code>stretch</code>가 아니면 자식이 원하는 크기에 서고, 그 크기는 칸보다 크지 않다.</p></div></details>
+          <details class="faq"><summary>열과 행의 간격을 따로 줄 수 있나?</summary><div class="faq-a"><p class="faq-short">있다. <code>column_spacing</code>과 <code>row_spacing</code>다.</p></div></details>
+          <details class="faq"><summary><code>nullptr</code>를 담아도 되나?</summary><div class="faq-a"><p class="faq-short">그리드는 거른다.</p><p><code>add</code>가 <code>nullptr</code>를 무시한다. 같은 일을 스택과 랩에 하면 그리다가 죽는다.</p></div></details>
+          <details class="faq"><summary>스크롤되는 큰 격자는?</summary><div class="faq-a"><p class="faq-short">그리드는 흘리지 않고 가상화하지도 않는다.</p><p>항목이 많으면 <a class="xref" href="c-virtual-list.html#overview">가상 리스트</a>의 격자 모드를 쓴다. 적은 수라면 그리드를 <a class="xref" href="c-scroll-view.html#overview">스크롤 뷰</a>의 내용으로 담을 수 있다. 내용 높이는 앱이 센다.</p></div></details>
+        </div>
+      </section>
+
+      <section class="sec" id="related" data-tab="관련">
+        <header class="sec-head">
+          <h2>함께 보는 문서</h2>
+          <p class="lede">비슷한 레이아웃 컨테이너, 그리드를 쓰는 조리법, 그리드가 기대는 개념 문서다.</p>
+        </header>
+        <h3>관련 컴포넌트</h3>
+        <div class="prose"><ul>
+          <li><a class="xref" href="c-stack.html#overview">스택</a> — 한 줄로 쌓는다. 폼 전체의 세로 뼈대에 쓴다.</li>
+          <li><a class="xref" href="c-wrap.html#overview">랩</a> — 같은 크기 항목을 줄바꿈한다. 칸 수를 폭에서 센다.</li>
+          <li><a class="xref" href="c-layer.html#overview">레이어</a> — 같은 자리에 겹친다.</li>
+          <li><a class="xref" href="c-panel.html#overview">패널</a> — 카드 격자의 칸이 되는 상자.</li>
+          <li><a class="xref" href="c-virtual-list.html#overview">가상 리스트</a> · <a class="xref" href="c-table.html#overview">테이블</a> — 많은 항목을 격자로, 데이터를 표로 보일 때.</li>
+          <li><a class="xref" href="c-label.html#overview">레이블</a> · <a class="xref" href="c-text-input.html#overview">한 줄 입력</a> — 폼의 라벨 열과 입력 열에 놓는 자식.</li>
+        </ul></div>
+        <h3>조리법</h3>
+        <div class="prose"><ul>
+          <li><a class="xref" href="containers.html#build-form">폼: 라벨 열은 맞춤, 입력 열은 유연</a> — 이 문서의 실습과 같은 실습이 있다.</li>
+          <li><a class="xref" href="containers.html#build-cards">카드 격자: 열 수는 앱이 고른다</a></li>
+          <li><a class="xref" href="containers.html#build-skeleton">화면 뼈대: 스택 안의 스택</a> — 폼을 화면 아래에 맞춤으로 담는다.</li>
+        </ul></div>
+        <h3>개념</h3>
+        <div class="prose"><ul>
+          <li><a class="xref" href="layout.html#s3">arrange 계약</a> — 부모가 slot을 주고 자식이 bounds를 확정한다.</li>
+          <li><a class="xref" href="layout.html#s6">하한·상한을 지키는 비율 분배</a> — 유연 줄이 몫을 나누는 걸음.</li>
+          <li><a class="xref" href="layout.html#s8">컨테이너 지도</a> · <a class="xref" href="containers.html#overview">레이아웃 컨테이너 개요</a> — 자르는가, 흘리는가로 고른다.</li>
+        </ul></div>
+      </section>
+
+      <!-- auto:headers — tools/gen_pages.py가 manifest.json에서 채운다. 손으로 고치지 않는다. -->
+      <section class="sec" id="headers" data-toc="관련 헤더">
+        <header class="sec-head">
+          <h2>이 문서가 다루는 헤더</h2>
+          <p class="lede">이 문서의 내용이 기대는 공개 헤더다. 기호를 누르면 API 찾아보기에서 주석과 선언 원문을 본다.</p>
+        </header>
+        <div class="hdr-list">
+          <div class="hdr">
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/grid_element.h" target="_blank" rel="noopener">include/luil/ui/grid_element.h</a><span class="n">최상위 기호 5</span></div>
+            <div class="hdr-syms"><a href="api.html#grid-track-kind" title="열거형"><span class="kb e">E</span>grid_track_kind</a><a href="api.html#grid-track" title="구조체"><span class="kb t">S</span>grid_track</a><a href="api.html#grid-config" title="구조체"><span class="kb t">S</span>grid_config</a><a href="api.html#grid-cell" title="구조체"><span class="kb t">S</span>grid_cell</a><a href="api.html#grid-element" title="클래스"><span class="kb t">C</span>grid_element</a></div>
+          </div>
+        </div>
+      </section>
+      <!-- /auto:headers -->
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+<script src="assets/containermodel.js"></script>
+<script src="assets/containers-lab.js"></script>
+<script>
+  LuilContainersLab.grid(document.getElementById("gl-lab"));
+</script>
+</body>
+</html>

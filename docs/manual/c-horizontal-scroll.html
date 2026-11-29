@@ -1,0 +1,720 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>가로 스크롤 뷰 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — strip_element로 넘치는 한 줄 내용을 가로로 흘리는 법: 내용 폭과 흘린 양, 스크롤 메시지와 clamp_scroll, 터치·휠·포커스 되살리기, 넘침 버튼과 함께 두기, 문제 해결을 찾아보는 참조.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+<style>
+  /* 한 번의 쓸기가 지나가는 길 */
+  .hs-path { margin: 0; padding-left: 1.6em; display: grid; gap: 4px; font-size: var(--fs-sm); }
+  .hs-path li::marker { font-family: var(--font-code); color: var(--accent-ink); }
+  .hs-path .who { font-size: var(--fs-xs); color: var(--fg-3); margin-right: 6px; }
+  /* 문제 해결의 원인·해결·확인 */
+  .fix { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; margin: 0 0 6px; font-size: var(--fs-sm); }
+  .fix dt { color: var(--fg-3); font-weight: 600; }
+  .fix dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+  @media (max-width: 480px) { .fix { grid-template-columns: minmax(0, 1fr); gap: 2px; } .fix dd { margin-bottom: 6px; } }
+</style>
+</head>
+<body data-page="c-horizontal-scroll">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head c-head">
+      <div class="crumbs" data-auto></div>
+      <figure class="c-preview"><img data-preview="horizontal-scroll" alt="'항목 2'부터 '항목 5'까지 같은 크기 칸이 가로로 늘어서고, 왼쪽 '항목 1'은 흘러 나가 보이지 않으며 오른쪽 '항목 5'는 띠 가장자리에서 잘린 가로 스크롤 띠" width="320" height="180"></figure>
+      <div class="c-title">
+        <h1>가로 스크롤 뷰</h1>
+        <p class="summary">한 줄로 넘치는 내용을 가로로 흘려 보이는 띠(<code>strip_element</code>)다. 내용 폭과 흘린 양은 앱이 들고, 띠는 넘친 부분을 잘라 내고 터치·휠·포커스 이동을 스크롤 메시지로 바꾼다. 탭 바의 탭 줄이 이 위에 선다.</p>
+        <p class="c-types"><code>strip_element</code> <code>strip_config</code> <code>clamp_scroll</code> <code>route_wheel</code> <code>route_reveal</code></p>
+      </div>
+    </header>
+
+    <div class="doc-body" data-tabs>
+
+      <section class="sec" id="overview" data-tab="개요">
+        <header class="sec-head">
+          <h2>띠는 자르고, 흘린 양은 앱이 든다</h2>
+          <p class="lede">띠는 내용 하나를 흘린 만큼 왼쪽으로 민 자리에 통째로 두고, 자기 bounds 밖은 그리지도 누르지도 않는다. 사용자가 쓸거나 휠을 굴리면 "이만큼 흘리자"는 변화량 메시지를 내고, 앱이 흘린 양에 더해 다듬는다.</p>
+        </header>
+        <div class="prose">
+          <p>좁은 화면에서 넘치는 버튼 줄, 칩·필터 줄, 별점 줄, 가로로 긴 이미지 줄처럼 한 줄이어야 하는데 폭이 모자랄 때 쓴다. 항목을 늘어놓는 것은 내용의 몫이라 보통 가로 <code>stack_element</code>를 내용으로 담는다. 띠는 스크롤바도, 한쪽 끝의 넘침 버튼도 담지 않는다. 그 옆에 무엇을 둘지는 담는 쪽이 가로 스택으로 정한다.</p>
+          <p>luil에는 측정 단계가 없다. 그래서 띠는 내용의 폭을 재지 않고 담는 쪽이 <code>content_width</code>로 알려 준다. 세로 스크롤 뷰의 <code>content_height</code>와 같은 계약이다.</p>
+        </div>
+
+        <h3>이 컴포넌트가 맞나</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>하고 싶은 것</th><th>쓰는 것</th><th>문서</th></tr></thead>
+            <tbody>
+              <tr><td>넘치는 한 줄을 가로로 흘림</td><td><code>strip_element</code></td><td><a class="xref" href="#usage">이 문서</a></td></tr>
+              <tr><td>긴 내용을 세로로 흘림 (스크롤바·가장자리 그림자 포함)</td><td><code>scroll_view_element</code> · <code>scroll_area_element</code></td><td><a class="xref" href="c-scroll-view.html#overview">스크롤 뷰</a></td></tr>
+              <tr><td>한 장씩 넘기고 장 경계에 멈춤</td><td><code>pager_element</code></td><td><a class="xref" href="c-pager.html#overview">페이저</a></td></tr>
+              <tr><td>넘치면 줄을 바꿔 아래로 이어 놓음</td><td><code>wrap_element</code></td><td><a class="xref" href="c-wrap.html#overview">랩</a></td></tr>
+              <tr><td>탭이 넘치면 흘리거나 줄이거나 넘침 메뉴를 냄</td><td><code>tab_bar_element</code> (안에 띠가 있다)</td><td><a class="xref" href="c-tab.html#overview">탭</a></td></tr>
+              <tr><td>넘쳐도 자르지 않고 한 줄로 쌓기만</td><td>가로 <code>stack_element</code></td><td><a class="xref" href="c-stack.html#overview">스택</a></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>상태는 누가 드는가</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>값</th><th>임자</th><th>싣는 자리</th></tr></thead>
+            <tbody>
+              <tr><td>흘린 양 (논리 픽셀)</td><td>앱 (logic thread)</td><td><code>strip_config::scroll_offset</code></td></tr>
+              <tr><td>내용 전체 폭</td><td>앱 (내용을 지으며 센다)</td><td><code>strip_config::content_width</code>, 또는 arrange 직전의 <code>set_content_width</code></td></tr>
+              <tr><td>화면에 쓸 흘린 양</td><td>element (arrange의 사본)</td><td><code>[0, 내용 폭 − 띠 폭]</code>로 다듬은 값. <code>scroll_offset()</code>으로 읽는다. 앱 상태는 바꾸지 않는다</td></tr>
+              <tr><td>흘릴 수 있는 최대치</td><td>element (arrange 때 계산)</td><td><code>maximum_scroll()</code></td></tr>
+              <tr><td>관성으로 흐르는 중</td><td>input thread의 <code>interaction_controller</code></td><td>— 손을 놓은 뒤에도 <code>scroll</code> 메시지를 이어 낸다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout key"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">arrange는 자기 사본만 다듬는다</span>범위 밖 값을 받으면 띠는 화면에서만 잘라 보인다. 앱 상태에는 넘친 값이 그대로 쌓인다. 그래서 앱은 handle과 frame 양쪽에서 같은 <code>clamp_scroll</code>로 다듬는다. 띠가 쓰는 식과 같은 함수라 둘이 어긋나지 않는다.</div></div>
+      </section>
+
+      <section class="sec" id="usage" data-tab="사용 예">
+        <header class="sec-head">
+          <h2>별점 줄을 손가락으로 옆으로 흘린다</h2>
+          <p class="lede">휴대폰 데모의 별 열이다. 메시지 하나, handle의 다듬기, frame에서 한계 계산, 띠 조립 순서로 읽는다. <code>examples/mobile_demo</code>의 코드다.</p>
+        </header>
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/basics_page.h:96-100" data-path="examples/mobile_demo/basics_page.h" data-start="96"><script type="text/plain">
+    // 별 열을 담은 가로로 흐르는 창의 스크롤이다 (논리 픽셀, 양수는 내용이 왼쪽으로). 위치는 앱 상태다.
+    struct rating_scroll_intent
+    {
+        float delta { 0.0f };
+    };
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/basics_page.cpp:204-208,376-382,620-630" data-path="examples/mobile_demo/basics_page.cpp" data-start="204"><script type="text/plain">
+        if (const auto* const scroll { message.get<rating_scroll_intent>() }; scroll != nullptr)
+        {
+            rating_scroll_ = std::clamp(rating_scroll_ + scroll->delta, 0.0f, rating_scroll_limit_);
+            return true;
+        }
+⋯@376
+        // 가로로 흐르는 창 안의 별 열이다. 쓸면 창이 흐르고, 잠깐 눌러 창이 흐르지 않게 된 뒤에 옮기면 별이 따라온다.
+        column.note(u8"rating-strip-title", u8"가로로 흐르는 창 안의 별 열 (쓸면 창이 흐릅니다)");
+        column.gap(4.0f);
+        const luil::rating_config strip_rating { make_strip_rating_config() };
+        rating_scroll_limit_ = std::max(0.0f, luil::rating_element::width_for(strip_rating) - (width - 2.0f * page_padding));
+        column.add(make_rating_strip(), luil::rating_element::height_for(strip_rating));
+        column.body(u8"rating-strip-value", u8"가로 창 별점: " + rating_text(rating_strip_, 10));
+⋯@620
+    std::unique_ptr<luil::ui_element> basics_page::make_rating_strip() const
+    {
+        luil::rating_config config { make_strip_rating_config() };
+        luil::strip_config strip {};
+        strip.content_width = luil::rating_element::width_for(config);
+        strip.scroll_offset = rating_scroll_;
+        strip.scroll = [](const float delta) { return luil::make_app_action(rating_scroll_intent { delta }); };
+        auto window { std::make_unique<luil::strip_element>(luil::ui_element_id { kind_layout, u8"rating-strip-window" }, std::move(strip)) };
+        window->set_content(std::make_unique<luil::rating_element>(std::move(config)));
+        return window;
+    }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>메시지는 변화량(<code>delta</code>) 하나다. 양수면 내용이 왼쪽으로 간다(흘린 양이 는다). 다음 frame 앞에 여러 번 와도 잃지 않는다.</li>
+            <li><code>handle</code>은 더한 뒤 양쪽을 다듬는다. 한계는 frame에서 <code>내용 폭 − 띠 폭</code>으로 적어 둔 값이다. 같은 식이 <code>clamp_scroll</code>이다.</li>
+            <li><code>content_width</code>는 담는 쪽이 알려 준다. 별점은 <code>rating_element::width_for</code>가 폭을 답한다.</li>
+            <li><code>scroll</code>을 주면 넘칠 때 띠가 가로 흘림의 임자가 된다. 터치 드래그·휠·포커스 되살리기가 모두 이 메시지로 띠를 흘린다. 주지 않으면 아무도 흘리지 않는다.</li>
+            <li>띠는 원하는 크기에 답하지 않는다. 높이는 담는 쪽이 고정 길이로 준다(여기서는 <code>rating_element::height_for</code>).</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-buttons">버튼 줄을 가로 스택으로 담기</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/network_page.cpp:704-742" data-path="examples/demo/network_page.cpp" data-start="704"><script type="text/plain">
+    std::unique_ptr<luil::ui_element> network_page::make_preset_strip() const
+    {
+        constexpr float spacing { 6.0f };
+        luil::stack_config lane_config {};
+        lane_config.direction = luil::stack_direction::row;
+        lane_config.spacing = spacing;
+        auto lane { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"network-presets" }, lane_config) };
+
+        float content_width { 0.0f };
+        for (const preset_target& target : preset_targets)
+        {
+            const std::u8string path { target.path };
+            luil::text_button_config button_config {};
+            button_config.text = std::u8string { target.label };
+            auto button { std::make_unique<luil::text_button_element>(luil::ui_element_id { kind_network_target, path }, std::move(button_config)) };
+            button->set_cursor(luil::ui_cursor::hand);
+            button->set_tooltip(std::u8string { target.post ? u8"POST " : u8"GET " } + path);
+            // 서버가 서지 못했으면 과녁도 두지 않는다 — 눌러도 아무 일이 없는
+            // 단추는 화면에서 고장으로 보인다.
+            button->set_enabled(base_url_.empty() == false);
+            if (base_url_.empty() == false)
+                button->set_action(luil::ui_trigger::left_click, luil::make_message_action(network_send_intent { base_url_ + path, target.post }));
+            const float button_width { label_width(target.label) };
+            lane->add(std::move(button), button_width);
+            content_width += button_width + spacing;
+        }
+        if (content_width > 0.0f)
+            content_width -= spacing;
+
+        // 좁은 창에서는 띠가 흘러 준다 — 넘치는 단추가 사라지지 않는다.
+        luil::strip_config strip_config {};
+        strip_config.content_width = content_width;
+        strip_config.scroll_offset = strip_scroll_;
+        // 손가락으로 옆으로 쓸어 흘린다. 휠 표와 같은 메시지다.
+        strip_config.scroll = [](const float value) { return luil::make_app_action(network_strip_scroll_intent { value }); };
+        auto strip { std::make_unique<luil::strip_element>(luil::ui_element_id { kind_network_preview, u8"strip" }, strip_config) };
+        strip->set_content(std::move(lane));
+        return strip;
+    }
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/network_page.cpp:419-425" data-path="examples/demo/network_page.cpp" data-start="419"><script type="text/plain">
+        if (const auto* const strip { message.get<network_strip_scroll_intent>() }; strip != nullptr)
+        {
+            strip_scroll_ += strip->delta;
+            if (strip_scroll_ < 0.0f)
+                strip_scroll_ = 0.0f;
+            return true;
+        }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>내용은 가로 스택이다. 내용 폭은 버튼 폭과 간격의 합에서 마지막 간격 하나를 뺀 값이다. 스택에 준 간격·여백과 같은 식으로 세어야 끝 항목이 잘리거나 빈 자리가 남지 않는다.</li>
+            <li>내용이 띠보다 짧으면 내용은 띠 폭을 다 받는다. 스택의 항목은 왼쪽부터 선다.</li>
+          </ul>
+        </div>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">아래 한계만 다듬으면</span>이 handle은 0 아래만 막는다. 끝을 넘은 값은 띠가 화면에서만 잘라 보이고 앱 상태에는 쌓인다. 되돌려 흘릴 때 넘친 만큼이 먼저 소진되어 한동안 띠가 움직이지 않는다 (코드에서 확인한 동작). 휴대폰 데모처럼 양쪽을 다듬는다.</div></div>
+
+        <h3 id="usage-overflow">넘침 버튼이 붙은 도구 띠 만들기</h3>
+        <div class="prose">
+          <p>"고정 폭 하나 + 나머지"는 가로 스택 두 칸이다. 띠가 넘침 버튼 자리를 스스로 떼면 "얼마를 떼야 넘치는가"가 자기참조가 되므로, 담는 쪽이 정한다. 저장소에 이 조합의 예제가 없어 묶어 썼다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-label="넘침 버튼이 붙은 도구 띠 (직접 작성)" data-compile="pre-strip-toolbar"><script type="text/plain">
+// ---- 앱 쪽 이름 ----
+constexpr luil::ui_element_kind kind_layout { luil::application_element_kind(0) };
+constexpr luil::ui_element_kind kind_tool { luil::application_element_kind(2) };
+
+struct tool_intent { std::u8string key {}; };
+struct tools_scroll_intent { float delta { 0.0f }; };   // 양수 = 내용이 왼쪽으로
+struct tools_more_intent {};
+
+struct toolbar_state
+{
+    float scroll { 0.0f };          // 띠의 흘린 양 (논리 픽셀) — 앱 상태
+    float viewport_width { 0.0f };  // 지난 frame에서 띠에 준 폭 (논리 픽셀)
+    float content_width { 0.0f };   // 지난 frame의 내용 폭 (논리 픽셀)
+};
+
+constexpr float tool_width { 96.0f };
+constexpr float tool_spacing { 4.0f };
+constexpr float more_width { 32.0f };
+
+// logic thread — handle()에서. arrange가 화면 값은 다듬지만 앱 상태는 다듬지 않으므로 같은 식으로 다듬는다.
+inline void apply(toolbar_state& state, const luil::app_message& message)
+{
+    if (const auto* const scroll { message.get<tools_scroll_intent>() }; scroll != nullptr)
+        state.scroll = luil::clamp_scroll(state.content_width, state.viewport_width, state.scroll + scroll->delta);
+}
+
+// logic thread — make_frame()에서. `width`는 도구 띠 전체에 줄 폭이다 (논리 픽셀).
+inline std::unique_ptr<luil::ui_element> make_toolbar(toolbar_state& state, const std::vector<std::u8string>& keys, const float width)
+{
+    luil::stack_config lane_config {};
+    lane_config.direction = luil::stack_direction::row;
+    lane_config.spacing = tool_spacing;
+    auto lane { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"tools-lane" }, lane_config) };
+    float content_width { 0.0f };
+    for (const std::u8string& key : keys)
+    {
+        auto tool { std::make_unique<luil::text_button_element>(luil::ui_element_id { kind_tool, key }, luil::text_button_config { .text = key }) };
+        tool->set_action(luil::ui_trigger::left_click, luil::make_message_action(tool_intent { key }));
+        lane->add(std::move(tool), tool_width);
+        content_width += tool_width + tool_spacing;
+    }
+    if (content_width > 0.0f)
+        content_width -= tool_spacing;
+
+    // 측정 단계가 없으므로 내용 폭은 담는 쪽이 알려 준다.
+    state.content_width = content_width;
+    state.viewport_width = width - more_width;
+    state.scroll = luil::clamp_scroll(state.content_width, state.viewport_width, state.scroll);
+
+    luil::strip_config strip {};
+    strip.content_width = content_width;
+    strip.scroll_offset = state.scroll;
+    // 있으면 넘칠 때 띠가 가로 흘림의 임자가 된다 — 터치 드래그·표 없는 휠·포커스 되살리기.
+    strip.scroll = [](const float delta) { return luil::make_app_action(tools_scroll_intent { delta }); };
+    auto band { std::make_unique<luil::strip_element>(luil::ui_element_id { kind_layout, u8"tools-strip" }, std::move(strip)) };
+    band->set_content(std::move(lane));
+
+    // "고정 폭 하나 + 나머지"는 가로 스택 두 칸이다.
+    luil::stack_config bar_config {};
+    bar_config.direction = luil::stack_direction::row;
+    auto bar { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"tools-bar" }, bar_config) };
+    bar->add_flexible(std::move(band));
+    auto more { std::make_unique<luil::text_button_element>(luil::ui_element_id { kind_tool, u8"more" }, luil::text_button_config { .text = u8"…" }) };
+    more->set_tooltip(u8"도구 더 보기");
+    more->set_action(luil::ui_trigger::left_click, luil::make_message_action(tools_more_intent {}));
+    bar->add(std::move(more), more_width);
+    return bar;
+}
+</script></div>
+        <script type="text/plain" id="pre-strip-toolbar" data-prelude>
+#include "luil/ui/app_message.h"
+#include "luil/ui/dialog_elements.h"
+#include "luil/ui/layout_metrics.h"
+#include "luil/ui/stack_element.h"
+#include "luil/ui/strip_element.h"
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
+namespace sample {
+/*SAMPLE*/
+}
+</script>
+        <div class="prose">
+          <p><code class="free">viewport_width</code>는 띠가 받을 논리 폭과 같아야 한다. 이 띠는 간격·여백이 없고 넘침 버튼이 고정 폭이라 <code class="free">width - more_width</code>가 그 값이다. 띠가 arrange 뒤에 돌려주는 <code>maximum_scroll()</code>도 같은 식이다.</p>
+        </div>
+
+        <h3 id="usage-policy">앱 정책이 있을 때 휠과 포커스 되살리기 잇기</h3>
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/app.cpp:431-449" data-path="examples/mobile_demo/app.cpp" data-start="431"><script type="text/plain">
+    std::vector<luil::input_action> mobile_policy::on_wheel(const luil::ui_tree& tree, const luil::mouse_wheel_event& event, const float scroll_delta)
+    {
+        // 표를 든 페이지가 먼저다. 표 없는 짝은 좌표를 덮는 아무 흘리는 창이나 답해, 순서를 뒤집으면
+        // 표가 이름 댄 것을 감싼 페이지 창이 휠을 먼저 삼킨다.
+        if (auto actions { lists_page::route_wheel(tree, event, scroll_delta) }; actions.empty() == false)
+            return actions;
+        if (auto actions { tabs_page::route_wheel(tree, event, scroll_delta) }; actions.empty() == false)
+            return actions;
+        return luil::route_wheel(tree, event, scroll_delta);
+    }
+
+    std::vector<luil::input_action> mobile_policy::on_focus_moved(const luil::ui_tree& tree, const luil::ui_element_id& focused)
+    {
+        if (auto actions { lists_page::route_reveal(tree, focused) }; actions.empty() == false)
+            return actions;
+        if (auto actions { tabs_page::route_reveal(tree, focused) }; actions.empty() == false)
+            return actions;
+        return luil::route_reveal(tree, focused);
+    }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>앱이 <code>interaction_policy</code>를 주면 휠은 정책의 <code>on_wheel</code>을, 키보드 포커스 이동은 <code>on_focus_moved</code>를 거친다. 두 훅의 기본 몸통은 빈 목록이라 띠가 흐르지 않는다.</li>
+            <li>몸통에서 표 없는 짝 <code>route_wheel(tree, event, scroll_delta)</code>과 <code>route_reveal(tree, focused)</code>를 부른다. 휴대폰 데모는 표를 든 페이지를 먼저 묻고 마지막에 표 없는 짝을 부른다. 순서를 뒤집으면 표 없는 짝이 감싼 창의 휠을 먼저 삼킨다.</li>
+            <li>정책이 없으면 휠은 controller가 곧바로 표 없는 길을 탄다. 포커스 되살리기는 정책이 있을 때만 선다.</li>
+          </ul>
+        </div>
+        <div class="prose">
+          <p>더 긴 조리법은 <a class="xref" href="containers.html#build-strip">가로로 흐르는 띠 (strip)</a>와 <a class="xref" href="containers.html#build-strip-toolbar">넘침 버튼이 붙은 도구 띠</a>에 있다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="config" data-tab="설정">
+        <header class="sec-head">
+          <h2>내용 폭, 흘린 양, 두 메시지</h2>
+          <p class="lede">설정은 넷이다. 길이는 모두 논리 픽셀이다. arrange 뒤에는 다듬은 값과 최대치를 읽을 수 있다.</p>
+        </header>
+        <h3 id="config-strip"><code>strip_config</code>와 <code>strip_element</code></h3>
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/strip_element.h:10-25,45-69" data-path="include/luil/ui/strip_element.h" data-start="10"><script type="text/plain">
+    struct strip_config
+    {
+        // 내용 전체 폭이다 (논리 픽셀).
+        // 측정 단계가 없으므로 담는 쪽이 알려 준다
+        // (`scroll_view_config::content_height`와 같은 계약이다).
+        float content_width { 0.0f };
+        // 지금 흘러간 양이다 (논리 픽셀).
+        // 범위 밖 값은 arrange가 다듬는다.
+        float scroll_offset { 0.0f };
+        // 스크롤 값을 이만큼 옮기자는 메시지다 (논리 픽셀, 양수 = 내용이 왼쪽으로).
+        // 있으면 넘칠 때 이 띠가 가로 흘림의 임자로 선다 (`scroll_source`) —
+        // 터치 끌기·표 없는 휠·초점 되살리기가 이 메시지로 띠를 흘린다.
+        std::function<input_action(float delta)> scroll {};
+        // 휠을 칸으로 넘기는 메시지다 (`scroll_source::step`). 비어 있으면 휠은 양만큼 흘린다.
+        std::function<input_action(int steps)> step {};
+    };
+⋯@45
+    class strip_element final : public ui_element
+    {
+    public:
+        strip_element(ui_element_id id, strip_config config);
+
+        void set_content(std::unique_ptr<ui_element> content);
+        // 내용 폭을 배치 직전에 다시 정한다 (논리 픽셀, arrange 전에 부른다).
+        //  - 내용 폭이 자리에 달린 담는 쪽(자리가 모자라면 탭을 줄이는 탭 막대)이 쓴다. 측정 단계가 없다는 계약은
+        //    그대로다 — 폭을 정하는 것은 여전히 담는 쪽이고, 정하는 때만 배치로 늦춘다.
+        void set_content_width(float width) noexcept;
+
+        // 이 띠에서 흘릴 수 있는 최대치다 (논리 픽셀).
+        // arrange 뒤에 유효하며 앱이 스크롤 값을 다듬을 때 쓴다.
+        //  - 내용이 없어도 `content_width`로 계산한다. 담는 쪽이 알려 준 값이
+        //    내용의 유무보다 앞선다 (측정 단계가 없다는 계약의 결과다).
+        [[nodiscard]] float maximum_scroll() const noexcept;
+        // arrange가 범위 안으로 다듬은 스크롤 값이다 (논리 픽셀).
+        [[nodiscard]] float scroll_offset() const noexcept;
+
+        // 내용에 주는 자리는 `{ slot.x - offset*scale, slot.y,
+        // max(content_width*scale, slot.width), slot.height }`다.
+        // 내용이 slot보다 짧아도 slot 폭을 다 받는다 (세로 창과 같은 규칙).
+        // 그 자리를 띠 안으로 들이는 스크롤 변화량이다 (논리 픽셀).
+        // 가로 띠라 x·width만 본다. arrange 뒤에 유효하다.
+        [[nodiscard]] float scroll_delta_to_reveal(const rect_f& target) const override;
+</script></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>필드·함수</th><th>기본값</th><th>뜻</th><th>주의</th></tr></thead>
+            <tbody>
+              <tr><td><code>content_width</code></td><td>0</td><td>내용 전체 폭</td><td>담는 쪽이 알려 준다. 0이면 넘치지 않아 흐르지 않는다. 내용이 짧아도 내용은 띠 폭을 다 받는다</td></tr>
+              <tr><td><code>scroll_offset</code></td><td>0</td><td>흘린 양. 내용이 이만큼 왼쪽으로 밀린다</td><td>arrange는 자기 사본만 <code>[0, 최대치]</code>로 다듬는다</td></tr>
+              <tr><td><code>scroll</code></td><td>없음</td><td>"이만큼 흘리자"는 변화량 메시지 (양수 = 내용이 왼쪽으로)</td><td>없거나 넘치지 않으면 띠를 흘리는 임자가 없다 (터치·휠·포커스 되살리기 모두)</td></tr>
+              <tr><td><code>step</code></td><td>없음</td><td>휠 한 눈금(120)을 한 칸으로 넘기는 메시지 (칸 수)</td><td><code>scroll</code>이 있을 때만 쓴다. 비면 휠은 양만큼 흘린다. 칸을 항목 경계에 맞춘 변화량으로 바꾸는 것은 앱의 몫이다</td></tr>
+              <tr><td><code>set_content</code></td><td>—</td><td>내용 하나를 담는다</td><td>한 번만 부른다. <code>nullptr</code>를 거르지 않는다</td></tr>
+              <tr><td><code>set_content_width</code></td><td>—</td><td>arrange 직전에 내용 폭을 다시 정한다</td><td>내용 폭이 자리에 달린 담는 쪽(자리가 모자라면 탭을 줄이는 탭 바)이 쓴다</td></tr>
+              <tr><td><code>maximum_scroll()</code></td><td>—</td><td>흘릴 수 있는 최대치</td><td>arrange 뒤에 유효하다. 내용이 없어도 <code>content_width</code>로 센다</td></tr>
+              <tr><td><code>scroll_offset()</code></td><td>—</td><td>arrange가 다듬은 흘린 양</td><td>arrange 뒤에 유효하다</td></tr>
+              <tr><td><code>scroll_delta_to_reveal</code></td><td>—</td><td>자리 하나를 띠 안으로 들이는 변화량</td><td><code>route_reveal</code>이 부른다. 이미 안이면 0</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <ul>
+            <li>내용에 주는 자리는 <code>{ x − 흘린 양 × 배율, y, max(내용 폭 × 배율, 띠 폭), 띠 높이 }</code>다 (물리 픽셀).</li>
+            <li>띠는 자기 흘린 양을 자식 문맥(<code>arrange_context::scroll_offset</code>)에 싣지 않는다. 그 값은 축이 없는 스칼라이고 sticky 머리행이 y에 더하므로, 가로 값을 실으면 몇 계층 아래가 조용히 어긋난다.</li>
+            <li>id는 생성자에서 받는다.</li>
+          </ul>
+        </div>
+
+        <h3 id="config-clamp"><code>clamp_scroll</code></h3>
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/layout_metrics.h:112-124" data-path="include/luil/ui/layout_metrics.h" data-start="112"><script type="text/plain">
+    // 스크롤 값을 [0, content - viewport]로 다듬는다 (전부 논리 픽셀).
+    // 흘리는 컨테이너의 `arrange`가 같은 식으로 다듬으므로, tree를 만들기
+    // **전에** 앱 상태를 이 함수로 다듬으면 창·스크롤 막대·내용 가상화가 전부
+    // 같은 값을 본다 — 앱이 식을 다시 쓰면 둘이 어긋난다.
+    //  - 이름에 축을 넣지 않는다. 식이 축과 무관해서다 — 세로 창과 가로 띠가
+    //    같은 함수를 쓰고, 축마다 함수를 두면 같은 식이 다시 둘이 된다.
+    [[nodiscard]] constexpr float clamp_scroll(const float content_length, const float viewport_length, const float offset) noexcept
+    {
+        const float maximum { content_length > viewport_length ? content_length - viewport_length : 0.0f };
+        if (offset < 0.0f)
+            return 0.0f;
+        return offset > maximum ? maximum : offset;
+    }
+</script></div>
+        <div class="prose">
+          <p>띠의 arrange가 같은 함수로 다듬는다. 앱이 handle과 frame에서 이 함수를 쓰면 화면과 앱 상태가 같은 값을 본다. 세로 스크롤 뷰도 같은 함수를 쓴다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/strip_element_tests.cpp:59-100" data-path="tests/strip_element_tests.cpp" data-start="59"><script type="text/plain">
+TEST_CASE("An overflowed strip pushes its content left by the clamped offset", "[ui][strip]")
+{
+    const auto place = [](const float scale, const float offset) {
+        luil::strip_config config {};
+        config.content_width = 1000.0f;
+        config.scroll_offset = offset;
+        auto strip { std::make_unique<luil::strip_element>(luil::ui_element_id { kind_strip }, config) };
+        auto content { std::make_unique<content_probe>(luil::ui_element_id { kind_content }) };
+        const content_probe* const probe { content.get() };
+        strip->set_content(std::move(content));
+        strip->arrange({ { 0.0f, 0.0f, 400.0f * scale, 40.0f * scale }, scale });
+        return std::tuple { strip->maximum_scroll(), strip->scroll_offset(), probe->bounds().x, probe->bounds().width };
+    };
+
+    // 최대치는 논리 픽셀이라 배율과 무관하게 600이다 (1000 - 400).
+    for (const float scale : { 1.0f, 1.25f, 2.0f })
+    {
+        const auto [maximum, offset, x, width] { place(scale, 150.0f) };
+        REQUIRE(maximum == 600.0f);
+        REQUIRE(offset == 150.0f);
+        // 원점은 흘러간 만큼 왼쪽으로 밀리고 내용은 제 폭을 그대로 받는다.
+        REQUIRE(x == -150.0f * scale);
+        REQUIRE(width == 1000.0f * scale);
+    }
+}
+
+TEST_CASE("A strip clamps a scroll offset that is out of range", "[ui][strip]")
+{
+    const auto clamped = [](const float offset) {
+        luil::strip_config config {};
+        config.content_width = 1000.0f;
+        config.scroll_offset = offset;
+        luil::strip_element strip { luil::ui_element_id { kind_strip }, config };
+        strip.arrange({ { 0.0f, 0.0f, 400.0f, 40.0f }, 1.0f });
+        return strip.scroll_offset();
+    };
+
+    // 내용이 없어도 담는 쪽이 알려 준 폭으로 다듬는다.
+    REQUIRE(clamped(-30.0f) == 0.0f);
+    REQUIRE(clamped(900.0f) == 600.0f);
+    REQUIRE(clamped(600.0f) == 600.0f);
+}
+</script></div>
+      </section>
+
+      <section class="sec" id="events" data-tab="이벤트">
+        <header class="sec-head">
+          <h2>쓸고, 굴리고, 포커스가 나가면 흘리자는 메시지가 온다</h2>
+          <p class="lede">띠는 콜백을 부르지 않는다. 입력을 <code>scroll(delta)</code>나 <code>step(칸)</code> 메시지로 바꿀 뿐이고, 흘린 양은 앱이 바꾼다. 모두 input thread에서 지어진다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>사용자 동작</th><th>나가는 메시지</th><th>조건</th></tr></thead>
+            <tbody>
+              <tr><td>손가락으로 가로 드래그</td><td><code>scroll(논리 이동)</code> 여러 번. 손가락이 왼쪽으로 가면 양수</td><td>넘치고 <code>scroll</code>이 있을 때. 세로로 쓴 손가락은 띠를 지나 감싼 세로 창이 받는다</td></tr>
+              <tr><td>손을 놓는다 (빠르게)</td><td>관성으로 <code>scroll(delta)</code>를 이어 낸다. 끝에 닿으면 멈춘다</td><td>터치 설정의 관성이 켜져 있을 때</td></tr>
+              <tr><td>세로 휠 (띠 위)</td><td><code>scroll(delta)</code>, <code>step</code>이 있으면 <code>step(칸 수)</code></td><td>세로 휠은 축을 묻지 않는다. 아래로 굴리면 내용이 왼쪽으로</td></tr>
+              <tr><td>가로 휠 (띠 위)</td><td>같다. 오른쪽(양수)이면 내용이 왼쪽으로</td><td>가로 휠은 가로 창만 받는다</td></tr>
+              <tr><td>키보드 포커스가 띠 밖으로 잘린 자식으로 간다</td><td><code>scroll(되살릴 양)</code></td><td>앱 정책이 있고 <code>on_focus_moved</code>가 <code>route_reveal</code>을 부를 때만</td></tr>
+              <tr><td>마우스로 드래그</td><td>아무것도 나가지 않는다. 흘리기 판정은 터치에만 있다</td><td>—</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <ul>
+            <li>휠의 양은 한 눈금(120)에 48 논리 픽셀이다 (<code>input_wheel_scroll_step</code>).</li>
+            <li><code>step</code>이 있는 띠의 휠은 앱 정책보다 먼저 받는다. 터치패드처럼 잘게 오는 휠도 controller가 120을 쌓아 한 칸씩 낸다.</li>
+            <li>띠가 넘치지 않으면 띠는 흘리는 창으로 서지 않는다. 그 자리의 휠과 쓸기는 바깥 창으로 간다.</li>
+          </ul>
+        </div>
+
+        <h3>한 번의 쓸기가 지나가는 길</h3>
+        <ol class="hs-path">
+          <li><span class="who">사용자</span>넘치는 띠 위에 손가락을 대고 왼쪽으로 빠르게 쓸다가 놓는다.</li>
+          <li><span class="who">input thread</span>400ms 안에 가로로 12 논리 픽셀을 넘기면 controller가 흘리기로 정하고, 축이 맞는 임자로 띠를 고른다.</li>
+          <li><span class="who">input thread</span>움직일 때마다 띠의 <code>scroll</code> factory가 <code>scroll(이동 ÷ 배율)</code> 메시지를 짓는다.</li>
+          <li><span class="who">logic thread</span>앱의 <code>handle</code>이 흘린 양에 더하고 <code>clamp_scroll</code>로 다듬는다. 다음 frame이 새 값으로 띠를 다시 짓는다.</li>
+          <li><span class="who">input thread</span>손을 놓으면 관성이 같은 메시지를 이어 내다가, 띠가 끝(<code>at_end</code>)에 있으면 멈춘다.</li>
+        </ol>
+
+        <h3>앱이 할 일</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>받은 메시지</th><th>앱이 할 일 (logic thread)</th></tr></thead>
+            <tbody>
+              <tr><td><code>scroll(delta)</code>로 지은 앱 메시지</td><td><code>흘린 양 = clamp_scroll(내용 폭, 띠 폭, 흘린 양 + delta)</code></td></tr>
+              <tr><td><code>step(칸)</code>으로 지은 앱 메시지</td><td>칸 수를 항목 경계에 맞춘 변화량으로 바꿔 더하고 다듬는다</td></tr>
+              <tr><td>frame을 지을 때</td><td>이번 내용 폭과 띠 폭으로 흘린 양을 다시 다듬는다. 창이 넓어져 최대치가 줄었을 수 있다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">factory는 input thread에서 불린다</span><code>scroll</code>·<code>step</code>은 앱 상태를 참조로 잡지 않고 메시지만 짓는다. 흘린 양을 바꾸는 곳은 logic thread의 <code>handle</code> 하나다 (<a class="xref" href="messaging.html">스레드 경계 메시징</a>).</div></div>
+      </section>
+
+      <section class="sec" id="keyboard" data-tab="키보드·접근성">
+        <header class="sec-head">
+          <h2>띠에는 자기 키가 없다</h2>
+          <p class="lede">띠는 Tab 자리가 아니고 키를 받지 않는다. 키보드로는 안의 자식에 포커스를 옮기고, 포커스가 잘린 자리로 가면 앱 정책이 띠를 흘려 그 자식을 보이게 한다. 보조 기술에는 띠가 보이지 않는다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>상황</th><th>동작</th><th>근거</th></tr></thead>
+            <tbody>
+              <tr><td>Tab · Shift+Tab</td><td>띠는 자리가 아니다. 안의 자식이 tree 순서대로 Tab 자리다. 잘린 자식도 든다</td><td>Tab 순서는 잘림을 보지 않는다</td></tr>
+              <tr><td>키보드로 포커스가 잘린 자식에 섰다</td><td>정책의 <code>on_focus_moved</code>가 불린다. 몸통이 <code>route_reveal</code>을 부르면 띠의 <code>scroll</code>로 되살릴 양이 나간다</td><td><code>ui_interaction.cpp:511</code></td></tr>
+              <tr><td>눌러서 포커스를 잡았다</td><td>되살리지 않는다. 누른 자리는 이미 보인다</td><td><code>ui_interaction.cpp:511</code></td></tr>
+              <tr><td>←/→ 등 화살표</td><td>띠는 받지 않는다. 안의 요소(탭 바 같은 그룹)의 규칙을 따른다</td><td>—</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/strip_element_tests.cpp:144-165" data-path="tests/strip_element_tests.cpp" data-start="144"><script type="text/plain">
+TEST_CASE("A strip answers the offset change that brings a tab into view", "[ui][strip][focus]")
+{
+    // 세로 창과 같은 식이고 축만 다르다.
+    const auto reveal = [](const float scale, const luil::rect_f& target) {
+        luil::strip_config config {};
+        config.content_width = 1000.0f;
+        config.scroll_offset = 150.0f;
+        luil::strip_element strip { luil::ui_element_id { kind_strip }, config };
+        strip.set_content(std::make_unique<content_probe>(luil::ui_element_id { kind_content }));
+        strip.arrange({ { 0.0f, 0.0f, 400.0f * scale, 40.0f * scale }, scale });
+        return strip.scroll_delta_to_reveal(target);
+    };
+
+    // 띠는 물리 [0, 400)이다.
+    REQUIRE(reveal(1.0f, { 100.0f, 0.0f, 80.0f, 40.0f }) == 0.0f);
+    // 오른쪽으로 30 넘친 탭은 30 흘린다.
+    REQUIRE(reveal(1.0f, { 350.0f, 0.0f, 80.0f, 40.0f }) == 30.0f);
+    // 왼쪽으로 벗어난 탭은 음수다.
+    REQUIRE(reveal(1.0f, { -20.0f, 0.0f, 80.0f, 40.0f }) == -20.0f);
+    // 답은 논리 픽셀이다 — 배율 2에서 물리 60 넘친 탭이 논리 30이다.
+    REQUIRE(reveal(2.0f, { 700.0f, 0.0f, 160.0f, 80.0f }) == 30.0f);
+}
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>되살릴 양은 세로 창과 같은 식이다. 이미 안이면 0, 오른쪽으로 넘치면 넘친 만큼 양수, 왼쪽으로 벗어나면 음수, 대상이 띠보다 길면 앞쪽 끝을 맞춘다. 답은 논리 픽셀이다.</li>
+          </ul>
+        </div>
+
+        <h3>보조 기술이 읽는 것</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>부품</th><th>역할</th><th>상태</th></tr></thead>
+            <tbody>
+              <tr><td><code>strip_element</code></td><td><code>none</code> — 접근 tree에서 접히고 자식이 올라온다</td><td>스크롤 값을 내걸지 않는다</td></tr>
+              <tr><td>내용의 자식</td><td>그 element들의 것</td><td>띠 밖으로 잘린 자식도 접근 tree에 있다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <p>띠는 접근 정보를 재정의하지 않아 스크롤 패턴(UIA Scroll)이 없다. 보조 기술이 띠를 직접 흘리는 길은 없고, 보조 기술의 포커스 이동(<code>access_focus_event</code>)이 정책의 되살리기를 거치는지는 코드에서 확인하지 않았다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="platforms" data-tab="플랫폼">
+        <header class="sec-head">
+          <h2>코드는 하나, 흘리는 손은 장치마다</h2>
+          <p class="lede">띠에는 플랫폼 분기가 없다. 레이아웃 결과는 어디서나 같고, 다른 것은 입력 장치다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>입력·항목</th><th>동작</th></tr></thead>
+            <tbody>
+              <tr><td>손가락으로 가로 쓸기</td><td>400ms 안에 가로로 12 논리 픽셀을 넘기면 흘리기가 된다 (<code>touch_gesture_config</code>의 기본값). 손가락이 움직인 축의 창만 흐른다</td></tr>
+              <tr><td>손을 놓음</td><td>관성으로 이어 흐르다 끝에서 멈춘다. 관성은 터치 설정(<code>inertia_enabled</code>)으로 끈다</td></tr>
+              <tr><td>마우스 드래그</td><td>흐르지 않는다. 마우스는 휠, 키보드 포커스 되살리기, 앱의 버튼으로 흘린다</td></tr>
+              <tr><td>휠·터치패드</td><td>한 눈금 48 논리 픽셀. <code>step</code>이 있으면 120을 쌓아 한 칸씩</td></tr>
+              <tr><td>배율</td><td>최대치와 흘린 양은 논리 픽셀이라 배율 1·1.25·2에서 같다 (테스트)</td></tr>
+              <tr><td>테스트</td><td><code>tests/strip_element_tests.cpp</code>는 플랫폼을 쓰지 않는 core 테스트다. 기기에서 돌려 본 기록은 이 문서에서 확인하지 못했다</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="sec" id="troubleshooting" data-tab="문제 해결">
+        <header class="sec-head">
+          <h2>띠가 조용히 틀릴 때</h2>
+          <p class="lede">오류 없이 흐르지 않거나, 되돌릴 때 멈추거나, 포커스가 보이지 않는 자리로 가는 경우다. 문제 상황마다 원인, 해결, 확인 방법을 적었다.</p>
+        </header>
+
+        <h3>손가락으로 쓸어도 흐르지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd><code>scroll</code>이 없거나, 넘치지 않는다. <code>content_width</code>를 주지 않았으면 0이라 언제나 넘치지 않는다. 마우스로 드래그했다면 의도된 동작이다.</dd>
+          <dt>해결</dt><dd><code>scroll</code>을 주고 내용 폭을 센다. 마우스에서는 휠이나 버튼으로 흘린다.</dd>
+          <dt>확인</dt><dd>arrange 뒤 <code>maximum_scroll()</code>이 0보다 크다.</dd>
+        </dl>
+
+        <h3>끝까지 흘린 뒤 되돌리면 한동안 움직이지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>앱이 한쪽만 다듬었다. 끝을 넘은 값이 앱 상태에 쌓여, 되돌릴 때 넘친 만큼이 먼저 소진된다 (코드에서 확인한 동작).</dd>
+          <dt>해결</dt><dd>handle에서 <code>clamp_scroll(내용 폭, 띠 폭, 값 + delta)</code>로 양쪽을 다듬는다. frame에서도 같은 함수로 다시 다듬는다.</dd>
+          <dt>확인</dt><dd>앱 상태의 흘린 양이 <code>maximum_scroll()</code>을 넘지 않는다.</dd>
+        </dl>
+
+        <h3>마우스 휠을 굴려도 흐르지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>앱이 <code>interaction_policy</code>를 주었고 <code>on_wheel</code>이 기본(빈 목록)이다.</dd>
+          <dt>해결</dt><dd>몸통에서 <code>route_wheel(tree, event, scroll_delta)</code>을 부른다 (<a class="xref" href="#usage-policy">정책이 있을 때</a>).</dd>
+          <dt>확인</dt><dd>띠 위에서 한 눈금 굴리면 흘린 양이 48 논리 픽셀 바뀐다.</dd>
+        </dl>
+
+        <h3>Tab으로 간 버튼이 띠 밖에 있어 보이지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>포커스 되살리기는 앱 정책의 <code>on_focus_moved</code>로만 선다. 정책이 없거나 기본(빈 목록)이면 띠는 흐르지 않는다.</dd>
+          <dt>해결</dt><dd>정책의 <code>on_focus_moved</code>에서 <code>route_reveal(tree, focused)</code>를 부른다. 정책이 없던 앱은 정책을 하나 둔다.</dd>
+          <dt>확인</dt><dd>Tab으로 오른쪽 끝 버튼에 가면 띠가 흘러 그 버튼이 다 보인다.</dd>
+        </dl>
+
+        <h3>세로로 흐르는 화면에서 띠 위의 휠이 화면을 흘리지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>세로 휠은 축을 묻지 않고 덮는 창 가운데 가장 안쪽이 받는다. 넘치는 띠가 그 휠을 가로로 쓴다. 의도된 동작이다 (<code>ui_element.h</code>의 <code>scroll_source::axis</code> 주석).</dd>
+          <dt>해결</dt><dd>띠 밖에서 굴리면 바깥 창이 흐른다. 띠가 넘치지 않으면 띠는 휠을 받지 않는다. 손가락의 세로 쓸기는 축이 달라 바깥 창이 받는다.</dd>
+          <dt>확인</dt><dd>띠 밖의 휠은 바깥 창을, 띠 위의 휠은 띠를 흘린다.</dd>
+        </dl>
+
+        <h3>마지막 항목이 잘리거나 끝에 빈 자리가 남는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd><code>content_width</code>가 내용 스택의 실제 폭과 다르다. 간격을 항목 수만큼 더했거나(하나가 많다), 스택의 여백을 빠뜨렸거나, 폭을 물리 픽셀로 셌다.</dd>
+          <dt>해결</dt><dd>스택에 준 길이·간격·여백을 그대로 논리 픽셀로 더한다. 간격은 항목 수 − 1번이다.</dd>
+          <dt>확인</dt><dd>끝까지 흘렸을 때 마지막 항목의 오른쪽 끝이 띠의 오른쪽 끝과 맞는다.</dd>
+        </dl>
+
+        <h3>그리다가 죽거나 <code>unarranged()</code>에 내용이 잡힌다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd><code>set_content</code>에 <code>nullptr</code>를 넘겼다(띠는 거르지 않는다). 또는 <code>set_content</code>를 두 번 불렀다. 띠는 마지막 것만 arrange하고 앞의 것은 자식으로 남는다.</dd>
+          <dt>해결</dt><dd>내용이 없으면 <code>set_content</code>를 부르지 않는다. 한 번만 부른다.</dd>
+          <dt>확인</dt><dd>게시한 tree의 <code>unarranged()</code>가 비어 있다.</dd>
+        </dl>
+
+        <h3>띠 자리가 비어 있다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>맞춤으로 담았다. 띠는 원하는 크기에 답하지 않아 길이가 0이다.</dd>
+          <dt>해결</dt><dd>높이는 고정 길이로, 폭은 <code>add_flexible</code>이나 고정 길이로 준다.</dd>
+          <dt>확인</dt><dd>arrange 뒤 띠의 <code>bounds()</code> 폭과 높이가 0보다 크다.</dd>
+        </dl>
+
+        <h3>띠 가장자리에 걸쳐 둔 핸들의 바깥 절반이 눌리지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>띠는 자식을 자기 bounds로 자른다. 걸치기는 부모가 자르지 않을 때만 선다.</dd>
+          <dt>해결</dt><dd>자르는 띠 안에서는 핸들을 판 사이의 한 칸으로 담는다.</dd>
+          <dt>확인</dt><dd>핸들 전체 폭에서 드래그가 잡힌다.</dd>
+        </dl>
+
+        <h3 id="faq">자주 묻는 질문</h3>
+        <div class="faq-list">
+          <details class="faq"><summary>흘린 양은 누가 들고 있나?</summary><div class="faq-a"><p class="faq-short">앱이다. <code>scroll_offset</code>으로 frame마다 넘긴다.</p><p>띠는 변화량만 낸다. 앱이 더하고 <code>clamp_scroll</code>로 다듬는다.</p></div></details>
+          <details class="faq"><summary>내용 폭은 왜 앱이 알려 줘야 하나?</summary><div class="faq-a"><p class="faq-short">luil에는 측정 단계가 없다.</p><p>세로 스크롤 뷰의 <code>content_height</code>와 같은 계약이다. 자리에 따라 폭이 바뀌는 내용은 arrange 직전에 <code>set_content_width</code>로 정한다.</p></div></details>
+          <details class="faq"><summary>스크롤바를 달 수 있나?</summary><div class="faq-a"><p class="faq-short">띠는 담지 않는다.</p><p>세로 창은 세로 스크롤바와 짝이고 가로 띠는 넘침 버튼과 짝이라고 헤더가 적는다. 가로 스크롤바가 꼭 필요하면 앱이 띠 아래에 <code>scrollbar_element</code>를 가로 축으로 두고 같은 흘린 양을 준다.</p></div></details>
+          <details class="faq"><summary>넘침 버튼이나 양 끝 화살표를 붙이려면?</summary><div class="faq-a"><p class="faq-short">가로 스택 두 칸(띠 + 고정 폭 버튼)으로 짓는다.</p><p>띠가 그 자리를 스스로 떼면 "얼마를 떼야 넘치는가"가 자기참조가 된다 (<a class="xref" href="#usage-overflow">도구 띠</a>).</p></div></details>
+          <details class="faq"><summary>휠을 항목 단위로 넘기려면?</summary><div class="faq-a"><p class="faq-short"><code>step</code>을 준다.</p><p>휠 한 눈금이 <code>step(1)</code>이 된다. 다음 항목이 온전히 드러나는 변화량으로 바꾸는 것은 앱의 몫이다. 탭 바가 이 길을 쓴다.</p></div></details>
+          <details class="faq"><summary>마우스로 드래그해 흘릴 수 있나?</summary><div class="faq-a"><p class="faq-short">없다. 흘리기 판정은 터치에만 있다.</p><p>마우스는 휠·키보드 되살리기·앱의 버튼으로 흘린다.</p></div></details>
+          <details class="faq"><summary>내용이 띠보다 짧으면 가운데에 서나?</summary><div class="faq-a"><p class="faq-short">아니다. 내용은 띠 폭을 다 받는다.</p><p>가운데에 두려면 내용 스택의 <code>main_alignment</code>나 유연 간격으로 정한다.</p></div></details>
+          <details class="faq"><summary>띠 밖으로 잘린 버튼이 눌리나?</summary><div class="faq-a"><p class="faq-short">눌리지 않는다. 그리기와 hit test가 함께 잘린다.</p><p>드롭할 대상으로도 찾지 않는다. 다만 Tab 순서와 접근 tree에는 남는다.</p></div></details>
+          <details class="faq"><summary>세로 스크롤 뷰에 방향만 바꾸면 안 되나?</summary><div class="faq-a"><p class="faq-short">따로 세운 이유가 둘 있다.</p><p>문맥의 <code>scroll_offset</code>이 축 없는 스칼라라 가로 값을 실으면 sticky 머리행이 어긋나고, 세로 창은 스크롤바와, 가로 띠는 넘침 버튼과 짝이라 옆에 서는 것이 다르다 (헤더 주석).</p></div></details>
+        </div>
+      </section>
+
+      <section class="sec" id="related" data-tab="관련">
+        <header class="sec-head">
+          <h2>함께 보는 문서</h2>
+          <p class="lede">흘리거나 넘기는 다른 컴포넌트, 띠를 쓰는 조리법, 기대는 개념 문서다.</p>
+        </header>
+        <h3>관련 컴포넌트</h3>
+        <div class="prose"><ul>
+          <li><a class="xref" href="c-scroll-view.html#overview">스크롤 뷰</a> — 세로로 흘린다. 같은 <code>clamp_scroll</code>을 쓴다.</li>
+          <li><a class="xref" href="c-tab.html#overview">탭</a> — 탭 줄이 띠 위에 서고, 휠은 <code>step</code>으로 한 탭씩 넘긴다.</li>
+          <li><a class="xref" href="c-pager.html#overview">페이저</a> — 장 단위로 넘기고 놓으면 경계에 멈춘다.</li>
+          <li><a class="xref" href="c-stack.html#overview">스택</a> — 띠의 내용으로 담는 가로 줄.</li>
+          <li><a class="xref" href="c-wrap.html#overview">랩</a> — 흘리지 않고 줄을 바꾼다.</li>
+          <li><a class="xref" href="c-rating.html#overview">레이팅</a> — 사용 예의 별점 줄.</li>
+        </ul></div>
+        <h3>조리법</h3>
+        <div class="prose"><ul>
+          <li><a class="xref" href="containers.html#build-strip">가로로 흐르는 띠 (strip)</a></li>
+          <li><a class="xref" href="containers.html#build-strip-toolbar">넘침 버튼이 붙은 도구 띠</a></li>
+        </ul></div>
+        <h3>개념</h3>
+        <div class="prose"><ul>
+          <li><a class="xref" href="containers.html#concepts">레이아웃 컨테이너의 개념</a> — 상태는 앱이, 메시지는 변화량이다.</li>
+          <li><a class="xref" href="layout.html#s8">컨테이너 지도</a> — 자르는 컨테이너와 자르지 않는 컨테이너.</li>
+          <li><a class="xref" href="scrolling.html">스크롤과 확대</a> — 휠 라우팅, 포커스 되살리기, 관성.</li>
+          <li><a class="xref" href="input.html">입력과 포커스</a> — 터치 흘리기 판정과 정책의 훅.</li>
+        </ul></div>
+      </section>
+
+      <!-- auto:headers — tools/gen_pages.py가 manifest.json에서 채운다. 손으로 고치지 않는다. -->
+      <section class="sec" id="headers" data-toc="관련 헤더">
+        <header class="sec-head">
+          <h2>이 문서가 다루는 헤더</h2>
+          <p class="lede">이 문서의 내용이 기대는 공개 헤더다. 기호를 누르면 API 찾아보기에서 주석과 선언 원문을 본다.</p>
+        </header>
+        <div class="hdr-list">
+          <div class="hdr">
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/strip_element.h" target="_blank" rel="noopener">include/luil/ui/strip_element.h</a><span class="n">최상위 기호 2</span></div>
+            <div class="hdr-syms"><a href="api.html#strip-config" title="구조체"><span class="kb t">S</span>strip_config</a><a href="api.html#strip-element" title="클래스"><span class="kb t">C</span>strip_element</a></div>
+          </div>
+        </div>
+      </section>
+      <!-- /auto:headers -->
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

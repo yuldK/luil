@@ -1,0 +1,746 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>페이지 전환 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — page_transition_element와 page_transition으로 화면을 바꿀 때 이전 화면과 새 화면을 함께 밀고 옅게 하고 확대하는 법: 떠나는 화면 tree, 시작과 놓는 시각, 효과·곡선, 입력을 막는 오버레이, 움직임 줄이기, 문제 해결을 찾아보는 참조.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+<style>
+  /* 한 번의 전환이 지나가는 길 */
+  .pt-path { margin: 0; padding-left: 1.6em; display: grid; gap: 4px; font-size: var(--fs-sm); }
+  .pt-path li::marker { font-family: var(--font-code); color: var(--accent-ink); }
+  .pt-path .who { font-size: var(--fs-xs); color: var(--fg-3); margin-right: 6px; }
+  /* 문제 해결의 원인·해결·확인 */
+  .fix { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; margin: 0 0 6px; font-size: var(--fs-sm); }
+  .fix dt { color: var(--fg-3); font-weight: 600; }
+  .fix dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+  @media (max-width: 480px) { .fix { grid-template-columns: minmax(0, 1fr); gap: 2px; } .fix dd { margin-bottom: 6px; } }
+</style>
+</head>
+<body data-page="c-page-transition">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head c-head">
+      <div class="crumbs" data-auto></div>
+      <figure class="c-preview"><img data-preview="page-transition" alt="'목록 — 떠나는 화면' 카드가 왼쪽으로 밀려 나가고, '상세 — 들어오는 화면' 카드가 오른쪽에서 들어오는 가로 밀기 전환의 중간" width="320" height="180"></figure>
+      <div class="c-title">
+        <h1>페이지 전환</h1>
+        <p class="summary">화면을 바꿀 때 떠나는 화면과 들어오는 화면을 함께 밀거나, 옅게 바꾸거나, 확대하며 바꾸는 컴포넌트다. 전환 값은 앱이 들고, OS의 "움직임 줄이기" 설정이 켜져 있으면 전환 없이 새 화면이 바로 선다.</p>
+        <p class="c-types"><code>page_transition_element</code> <code>page_transition_config</code> <code>page_transition</code> <code>page_transition_style</code> <code>page_transition_effect</code> <code>start_page_transition</code> <code>page_transition_end</code> <code>page_transition_finished</code></p>
+      </div>
+    </header>
+
+    <div class="doc-body" data-tabs>
+
+      <section class="sec" id="overview" data-tab="개요">
+        <header class="sec-head">
+          <h2>떠나는 화면은 tree 밖에서 그려진다</h2>
+          <p class="lede">앱은 바뀌는 자리를 늘 <code>page_transition_element</code>로 감싼다. 화면을 바꿀 때 떠나는 화면을 따로 지은 tree(prior)를 한 번 넘기면, 요소가 시각만으로 두 화면을 겹쳐 그린다. 앱이 tree를 짓는 것은 시작과 끝, 두 번이다.</p>
+        </header>
+        <div class="prose">
+          <p>목록에서 상세로 들어가거나, 내비게이션에서 다른 페이지를 고르거나, 뒤로 가기로 돌아올 때 쓴다. 들어오는 화면은 요소의 자식이고 처음부터 hit test·포커스·접근 tree에 선다. 떠나는 화면은 자식이 아니다. 같은 tree에 넣으면 id가 겹치고 두 화면이 함께 눌리고 읽히기 때문이다. 그래서 앱이 요소와 같은 자리·같은 배율로 arrange를 마친 <code>std::shared_ptr&lt;const ui_tree&gt;</code>로 따로 넘긴다.</p>
+          <p>그림이 움직이는 동안 hit test와 포커스 테는 새 화면의 최종 자리를 읽는다. 그래서 prior가 있는 동안 요소는 칠하지 않는 오버레이를 마지막 자식으로 두어 누름·hover·드롭을 막는다. 오버레이는 앱이 끝 시각에 prior를 놓을 때 걷힌다.</p>
+        </div>
+
+        <h3>이 컴포넌트가 맞나</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>하고 싶은 것</th><th>쓰는 것</th><th>문서</th></tr></thead>
+            <tbody>
+              <tr><td>화면을 바꿀 때 이전 화면과 새 화면을 함께 옮김</td><td><code>page_transition_element</code> + <code>start_page_transition</code></td><td><a class="xref" href="#usage">이 문서</a></td></tr>
+              <tr><td>값 하나(폭, 불투명도)를 부드럽게 바꿈</td><td>앱 상태의 <code>transition</code>이나 <code>spring</code></td><td><a class="xref" href="motion.html#s1">애니메이션의 세 질문</a></td></tr>
+              <tr><td>사용자가 손가락으로 장을 넘기고, 놓으면 장 경계에 멈춤</td><td><code>pager_element</code></td><td><a class="xref" href="c-pager.html#overview">페이저</a></td></tr>
+              <tr><td>화면 위에 아래에서 올라오는 판</td><td>시트</td><td><a class="xref" href="c-sheet.html#overview">시트</a></td></tr>
+              <tr><td>접었다 펴는 옆 판의 폭 애니메이션</td><td><code>sidebar_element</code> + 앱의 <code>spring</code></td><td><a class="xref" href="c-sidebar.html#overview">사이드바</a></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>효과</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th><code>effect</code></th><th><code>forward</code> (깊이 들어감)</th><th><code>backward</code> (돌아옴)</th></tr></thead>
+            <tbody>
+              <tr><td><code>slide</code> (기본)</td><td>새 화면이 끝 가장자리(가로는 오른쪽, 세로는 아래)에서 들어오고 이전 화면이 시작 쪽으로 나간다</td><td>쪽이 반대다</td></tr>
+              <tr><td><code>fade</code></td><td>앞 절반에 이전 화면이 사라지고 뒤 절반에 새 화면이 나타난다. 두 화면이 반투명으로 겹치지 않는다</td><td>같다</td></tr>
+              <tr><td><code>zoom</code></td><td><code>fade</code>에 배율을 얹는다. 이전 화면 1 → 1.04배, 새 화면 0.94 → 1배</td><td>이전 1 → 0.94배, 새 1.04 → 1배</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <ul>
+            <li>밀기 거리는 기기 픽셀로 반올림한다. 나간 거리만 반올림하고 들어오는 쪽은 그 나머지라 두 화면 사이에 한 픽셀 틈이 생기지 않는다.</li>
+            <li>옅어짐·확대는 화면 하나를 한 층으로 옅게 그린다. 겹친 자식이 따로 비치지 않는다.</li>
+            <li>요소는 자식을 자기 bounds로 자른다. 밀리는 화면이 칸 밖으로 새지 않는다.</li>
+          </ul>
+        </div>
+
+        <h3>상태는 누가 드는가</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>값</th><th>임자</th><th>싣는 자리</th></tr></thead>
+            <tbody>
+              <tr><td>도는 전환 (떠나는 화면, 시작 시각, 모양)</td><td>앱 (logic thread)</td><td><code>page_transition_config::transition</code></td></tr>
+              <tr><td>들어오는 화면</td><td>앱</td><td>생성자의 <code>content</code></td></tr>
+              <tr><td>"움직임 줄이기"</td><td>OS. host가 읽어 보낸다</td><td>logic thread에는 <code>window_metrics::reduce_motion</code>, UI thread에는 <code>draw_context::reduce_motion</code></td></tr>
+              <tr><td>지금 진행 (0~1)</td><td>아무도 들지 않는다</td><td>그릴 때마다 <code>page_transition_progress(전환, draw_context::now)</code>로 계산한다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout key"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">전환은 시각만의 함수다</span>어느 frame에 물어도 같은 진행이 나온다. frame을 건너뛰거나 timer가 늦어도 그림은 맞고 덜 촘촘할 뿐이다. 도는 동안의 그림은 요소의 <code>next_update</code>가 UI thread에 다음 시각을 알려 같은 tree를 다시 그리게 한다.</div></div>
+        <div class="prose">
+          <p>효과·축·곡선·"움직임 줄이기"를 바꿔 가며 시각을 직접 움직여 보는 실습은 <a class="xref" href="motion.html#pt-lab">애니메이션 — 화면 전환 실습</a>에 있다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="usage" data-tab="사용 예">
+        <header class="sec-head">
+          <h2>페이지를 고르면 본문이 세로로 밀려 바뀐다</h2>
+          <p class="lede">본문을 늘 전환 요소로 감싸고, 페이지를 바꾸는 메시지에서 떠나는 화면을 지어 <code>start_page_transition</code>에 넘기고, 끝 시각에 깨어 전환을 놓는다. 데스크톱 데모(<code>examples/demo_main.cpp</code>)의 코드다.</p>
+        </header>
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:859-866" data-path="examples/demo_main.cpp" data-start="859"><script type="text/plain">
+                // 페이지는 늘 화면 전환 요소로 감싼다. 떠나는 화면이 없으면 새 화면만 그리는 껍질이다.
+                auto page { std::make_unique<luil::page_transition_element>(luil::page_transition_config { u8"page", page_motion_ }, build_page(content_width, content_height, scale)) };
+                const luil::page_transition_element* const page_slot { page.get() };
+                shell->add_flexible(std::move(page));
+                shell->arrange({ .slot = { 0.0f, content_top, width, height - caption_height - menu_bar_row }, .scale = scale, .style = style });
+                // 다음 이동에서 떠나는 화면을 이 자리와 배율로 짓는다.
+                content_slot_ = page_slot->bounds();
+                content_scale_ = scale;
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:577-586" data-path="examples/demo_main.cpp" data-start="577"><script type="text/plain">
+                if (const auto* const navigate { message.get<navigate_intent>() }; navigate != nullptr)
+                {
+                    // 떠나는 화면은 `page_`가 아직 옛 값일 때 짓는다. 도는 중에 또 바뀌면 들어오던 화면을 다시 지어 새 전환이다.
+                    //  - 안내 풍선은 대상 가지가 있는 페이지에만 선다. 떠나는 화면을 짓기 전에 닫아 그 화면의 상태 줄도 닫힘을 그린다.
+                    if (navigate->page != page_)
+                    {
+                        toasts_.close_tip();
+                        page_motion_ = make_page_motion(navigate->page);
+                    }
+                    page_ = navigate->page;
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1213-1225" data-path="examples/demo_main.cpp" data-start="1213"><script type="text/plain">
+            // 지금 페이지(`page_`)에서 `next`로 가는 전환이다. 떠나는 화면을 지난 frame의 본문 자리와 배율로 따로 짓는다.
+            //  - 꺼져 있거나 움직임 줄이기면 짓지도 않는다. 웹뷰는 창 위의 자식 창이라 함께 움직이지 않아 오가는 바꿈은 전환하지 않는다.
+            [[nodiscard]] luil::page_transition make_page_motion(const std::u8string& next)
+            {
+                if (page_transition_name(page_transition_mode_).empty() || metrics_.reduce_motion || page_ == page_webview || next == page_webview
+                    || content_slot_.width <= 0.0f || content_slot_.height <= 0.0f)
+                    return {};
+                const float scale { content_scale_ };
+                auto prior { build_page(content_slot_.width / scale, content_slot_.height / scale, scale) };
+                const luil::ui_style* const style { nullptr };
+                auto tree { std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::move(prior), content_slot_, scale, {}, nullptr, style)) };
+                return luil::start_page_transition(std::move(tree), page_style_for(next), std::chrono::steady_clock::now(), metrics_.reduce_motion);
+            }
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1049-1069" data-path="examples/demo_main.cpp" data-start="1049"><script type="text/plain">
+            [[nodiscard]] std::optional<std::chrono::steady_clock::time_point> next_tick() override
+            {
+                std::optional<std::chrono::steady_clock::time_point> next { toasts_.next_expiry() };
+                // 접힘 스프링은 마지막으로 지은 frame의 시각에서 센다. 그 frame이 도는 중이었다면 한 frame 뒤에 하나를 더 지어
+                // 멈춘 모습으로 끝낸다 (지금 시각에서 세면 그 사이에 끝난 스프링이 "도는 중" 표시를 남긴 채 잠든다).
+                //  - 페이지 전환은 끝 시각 하나를 싣는다. 도는 동안의 frame은 요소의 예고가 다시 그리고, tree는 끝에 한 번 짓는다.
+                for (const std::optional<std::chrono::steady_clock::time_point> other :
+                    { luil::spring_next_update(sidebar_motion_, frame_time_), workbench_.next_due(), luil::page_transition_end(page_motion_) })
+                    if (other.has_value() && (next.has_value() == false || *other < *next))
+                        next = other;
+                return next;
+            }
+
+            void tick(const std::chrono::steady_clock::time_point now) override
+            {
+                toasts_.prune();
+                workbench_.tick(now);
+                // 끝난 전환은 놓는다. 다음 frame은 prior 없는 tree라 덮개가 걷혀 포인터가 풀린다.
+                if (page_motion_.prior != nullptr && luil::page_transition_finished(page_motion_, now))
+                    page_motion_ = {};
+            }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><strong>늘 감싼다.</strong> prior가 빈 전환이면 요소는 새 화면만 그리는 껍질이다. 그래서 전환이 있든 없든 frame의 모양이 같다.</li>
+            <li><strong>자리를 기억해 둔다.</strong> 이번 frame에서 요소가 선 자리(<code>bounds()</code>)와 배율을 앱 상태에 둔다. 다음 이동에서 떠나는 화면을 이 자리·배율로 짓는다.</li>
+            <li><strong>떠나는 화면은 옛 페이지 값으로 짓는다.</strong> 메시지를 처리할 때 <code>page_</code>를 바꾸기 <em>전에</em> 짓는다. 본문만 짓고, 다이얼로그·토스트·티칭 팁처럼 root에 겹치는 것과 전환 요소는 넣지 않는다.</li>
+            <li><strong>끝 시각 하나를 예고한다.</strong> <code>next_tick</code>에 <code>page_transition_end</code>를 싣는다. 도는 동안 앱은 tree를 다시 짓지 않는다. 그 시각에 <code>tick</code>이 와서 <code>page_transition_finished</code>가 참이면 전환을 비운다. 다음 frame은 prior 없는 tree라 오버레이가 걷힌다.</li>
+            <li>"움직임 줄이기"가 켜져 있으면 데모는 떠나는 화면을 짓지도 않는다. <code>start_page_transition</code>도 같은 값을 받아 prior를 버리지만, 짓는 비용까지 아끼려면 앱이 먼저 본다.</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-style">효과·축·방향·곡선 고르기</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1227-1246" data-path="examples/demo_main.cpp" data-start="1227"><script type="text/plain">
+            // 고른 전환의 모양이다. 사이드바 목록이 세로라 밀기는 세로 축이다.
+            [[nodiscard]] luil::page_transition_style page_style_for(const std::u8string& next) const
+            {
+                luil::page_transition_style style {};
+                style.axis = luil::page_transition_axis::vertical;
+                style.direction = navigation_index(next) >= navigation_index(page_) ? luil::page_transition_direction::forward : luil::page_transition_direction::backward;
+                style.curve = luil::page_transition_timing { page_transition_length_.value_or(luil::page_transition_duration) };
+                if (page_transition_mode_ == shell_menu_page_transition_fade)
+                    style.effect = luil::page_transition_effect::fade;
+                else if (page_transition_mode_ == shell_menu_page_transition_zoom)
+                    style.effect = luil::page_transition_effect::zoom;
+                else if (page_transition_mode_ == shell_menu_page_transition_spring)
+                {
+                    luil::spring_config config { luil::spring_smooth };
+                    if (page_transition_length_.has_value())
+                        config.response = *page_transition_length_;
+                    style.curve = luil::page_transition_spring { config, 0.0f };
+                }
+                return style;
+            }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>데모의 사이드바 목록은 세로라 밀기 축을 세로로 둔다. 목록에서 아래 페이지로 가면 <code>forward</code>, 위면 <code>backward</code>다.</li>
+            <li>곡선은 <code>page_transition_timing</code>(길이와 easing, 기본 250ms·<code>ease_in_out</code>)이나 <code>page_transition_spring</code>(스프링 설정과 처음 속도)이다. 스프링의 끝 허용치는 요소가 0.001 이하로 낮춰 쓴다.</li>
+            <li>오른쪽에서 왼쪽으로 쓰는 앱은 밀기에서 <code>forward</code>·<code>backward</code>를 바꿔 넣어 같은 쪽을 얻는다. 확대는 바꾸지 않는다.</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-back">뒤로 가기에 반대 방향 쓰기</h3>
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/app.cpp:67-76" data-path="examples/mobile_demo/app.cpp" data-start="67"><script type="text/plain">
+        if (message.get<back_intent>() != nullptr)
+        {
+            // 앱 바의 뒤로 단추와 시스템 뒤로 가기는 뒤로다.
+            if (page_.empty() == false)
+            {
+                toasts_.close_tip();
+                page_motion_ = make_page_motion({}, luil::page_transition_direction::backward);
+            }
+            page_.clear();
+            close_popups();
+</script></div>
+        <div class="prose">
+          <p>모바일 데모는 앱 바의 뒤로 버튼과 시스템 뒤로 가기를 같은 메시지로 받아 <code>backward</code> 밀기를 시작한다. 넓은 화면에서는 오른쪽 판의 자리가 그대로라 옅어짐(<code>fade</code>)을 쓴다.</p>
+        </div>
+
+        <h3 id="usage-started">무거운 화면에서 시작 시각을 다시 적기</h3>
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/app.cpp:233-244" data-path="examples/mobile_demo/app.cpp" data-start="233"><script type="text/plain">
+        // 바뀌는 자리는 늘 화면 전환 요소로 감싼다. 떠나는 화면이 없으면 새 화면만 그리는 껍질이다.
+        //  - 들어오는 본문(인자)을 다 지은 뒤 새 전환의 시작 시각을 적는다. 요소는 전환을 만들 때 복사하므로 그 앞이어야 한다.
+        //    처음 가는 무거운 페이지는 짓는 데 전환 길이보다 오래 걸려, 메시지 시각에서 세면 첫 그림에 이미 끝나 밀기가 보이지 않는다.
+        //    배치와 첫 그리기에 드는 시간은 이 시각 뒤라 세지 않는다.
+        const auto wrap = [this](std::unique_ptr<luil::ui_element> content) {
+            if (page_motion_pending_)
+            {
+                page_motion_.started = std::chrono::steady_clock::now();
+                page_motion_pending_ = false;
+            }
+            return std::make_unique<luil::page_transition_element>(luil::page_transition_config { u8"page", page_motion_ }, std::move(content));
+        };
+</script></div>
+        <div class="prose">
+          <p><code>started</code>는 앱이 적는 시각이다. 메시지를 처리할 때 적으면, 들어오는 화면을 짓는 데 오래 걸린 경우 첫 그림이 이미 전환 중간이다. 모바일 데모는 들어오는 본문을 다 지은 뒤 시작 시각을 다시 적고, 그 전까지는 <code>tick</code>에서 전환을 놓지 않는다. 요소는 생성자에서 전환을 복사하므로 다시 적는 일은 요소를 짓기 전이어야 한다.</p>
+        </div>
+
+        <h3 id="usage-release">"움직임 줄이기"와 창 크기 변화에 전환 놓기</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:564-576" data-path="examples/demo_main.cpp" data-start="564"><script type="text/plain">
+                if (const auto* const metrics { message.get<window_metrics_intent>() }; metrics != nullptr)
+                {
+                    // 도는 중에 움직임 줄이기가 켜지면 끝 폭에 붙인다. 두면 남은 시간만큼 더 돌고 끝난다.
+                    if (metrics->reduce_motion && metrics_.reduce_motion == false)
+                        sidebar_motion_ = luil::spring_at_rest(target_sidebar_width());
+                    // 페이지 전환은 움직임 줄이기가 켜지거나 창 크기·배율이 바뀌면 놓는다. 요소도 옛 크기 그림을 그리지 않지만
+                    // 놓아야 덮개가 곧 걷혀 포인터가 풀린다 (page-transition-design.md 결정 5).
+                    if ((metrics->reduce_motion && metrics_.reduce_motion == false) || metrics->width != metrics_.width || metrics->height != metrics_.height
+                        || metrics->scale != metrics_.scale)
+                        page_motion_ = {};
+                    metrics_ = *metrics;
+                    return;
+                }
+</script></div>
+        <div class="prose">
+          <p>도는 중에 "움직임 줄이기"가 켜지거나 창 크기·배율이 바뀌면 요소는 새 화면만 그리고 다음 frame을 청하지 않는다. 그래도 prior가 남아 있으면 오버레이가 끝 시각까지 포인터를 막는다. 그래서 데모는 그 metrics 메시지에서 전환을 비운다. 모바일 데모는 창 폭 등급이 바뀔 때도 비운다.</p>
+          <p>조리법과 설계 배경은 <a class="xref" href="motion.html#s7">애니메이션 — 화면 전환</a>과 <a class="xref" href="motion.html#s8">움직임 줄이기</a>에 있다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="config" data-tab="설정">
+        <header class="sec-head">
+          <h2>전환 값, 모양, 요소 설정</h2>
+          <p class="lede">헤더 둘이다. <code>page_transition.h</code>에 앱 상태의 값과 순수 함수가, <code>page_transition_element.h</code>에 요소가 있다.</p>
+        </header>
+
+        <h3 id="config-style">모양: <code>page_transition_style</code></h3>
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/page_transition.h:14-69" data-path="include/luil/ui/page_transition.h" data-start="14"><script type="text/plain">
+    // 화면 전환의 모양이다 (docs/page-transition-design.md).
+    //  - 밀기: 두 화면이 축을 따라 나란히 움직인다.
+    //  - 옅어짐: 앞 절반에 이전 화면이 사라지고 뒤 절반에 새 화면이 나타난다. 두 화면이 반투명으로 겹치지 않는다.
+    //  - 확대: 옅어짐에 배율을 얹는다.
+    enum class page_transition_effect
+    {
+        slide,
+        fade,
+        zoom
+    };
+
+    enum class page_transition_axis
+    {
+        horizontal,
+        vertical
+    };
+
+    // 앞으로(깊이 들어감)인가 뒤로(돌아옴)인가다. 밀기의 쪽과 확대의 쪽을 정한다.
+    enum class page_transition_direction
+    {
+        forward,
+        backward
+    };
+
+    // 화면 전환의 기본 길이다. 값 하나의 전환(`transition_duration`)보다 길다 — 화면 전체가 움직여 눈이 따라갈 시간이 든다.
+    inline constexpr std::chrono::milliseconds page_transition_duration { 250 };
+
+    // [0, 1] → [0, 1]인 easing이다 (`ease_in_out`).
+    using page_transition_easing = float (*)(float) noexcept;
+
+    // 길이 곡선이다. 길이가 0 이하면 전환이 없다. easing이 비면 `ease_in_out`이다.
+    struct page_transition_timing
+    {
+        std::chrono::milliseconds duration { page_transition_duration };
+        page_transition_easing easing { ease_in_out };
+    };
+
+    // 스프링 곡선이다. 진행이 0에서 1로 간다.
+    //  - velocity는 진행 / 초다 (끌다 놓은 속도 ÷ 요소의 폭).
+    //  - 허용치는 0.001을 넘지 않게 쓰고 진행은 [0, 1]로 자른다 (결정 6). 기본 허용치 0.01은 논리 픽셀 값에 맞춘 것이라
+    //    0~1 진행에서는 마지막 1%가 한 번에 붙고, 넘치는 스프링은 밀기 가장자리에 바탕 띠를 남긴다.
+    struct page_transition_spring
+    {
+        spring_config config { spring_smooth };
+        float velocity { 0.0f };
+    };
+
+    using page_transition_curve = std::variant<page_transition_timing, page_transition_spring>;
+
+    struct page_transition_style
+    {
+        page_transition_effect effect { page_transition_effect::slide };
+        page_transition_axis axis { page_transition_axis::horizontal };
+        page_transition_direction direction { page_transition_direction::forward };
+        page_transition_curve curve { page_transition_timing {} };
+    };
+</script></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>필드</th><th>기본값</th><th>뜻</th><th>주의</th></tr></thead>
+            <tbody>
+              <tr><td><code>effect</code></td><td><code>slide</code></td><td>밀기·옅어짐·확대</td><td>밀기만 축을 본다</td></tr>
+              <tr><td><code>axis</code></td><td><code>horizontal</code></td><td>밀기의 축</td><td>옅어짐·확대에서는 쓰지 않는다</td></tr>
+              <tr><td><code>direction</code></td><td><code>forward</code></td><td>밀기의 쪽과 확대의 쪽</td><td>옅어짐에서는 같다</td></tr>
+              <tr><td><code>curve</code></td><td><code>page_transition_timing {}</code></td><td>길이 곡선이나 스프링</td><td>움직이지 않는 곡선이면 <code>start_page_transition</code>이 prior를 버린다</td></tr>
+              <tr><td><code>page_transition_timing::duration</code></td><td>250ms (<code>page_transition_duration</code>)</td><td>전환 길이</td><td>0 이하면 전환이 없다</td></tr>
+              <tr><td><code>page_transition_timing::easing</code></td><td><code>ease_in_out</code></td><td><code>[0, 1] → [0, 1]</code> 함수 포인터</td><td>비면 <code>ease_in_out</code>. 유한하지 않은 값은 끝(1)으로 본다</td></tr>
+              <tr><td><code>page_transition_spring::config</code></td><td><code>spring_smooth</code></td><td>스프링의 빠르기와 튕김</td><td>허용치는 앱 값과 0.001 중 작은 쪽을 쓴다. 진행은 <code>[0, 1]</code>로 자른다</td></tr>
+              <tr><td><code>page_transition_spring::velocity</code></td><td>0</td><td>처음 속도 (진행 / 초)</td><td>드래그하다 놓은 속도 ÷ 요소의 폭</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 id="config-value">값: <code>page_transition</code>과 함수</h3>
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/page_transition.h:71-100" data-path="include/luil/ui/page_transition.h" data-start="71"><script type="text/plain">
+    // 도는 화면 전환이다. **앱 상태다** (`transition`·`spring`과 같다). 앱이 들고 전환 요소(`page_transition_element`)에 넘긴다.
+    //  - 시각만의 함수다. 어느 frame에 물어도 같은 진행이 나온다.
+    //  - 놓는 것은 앱이다. `page_transition_end`의 시각에 `tick`이 와서 끝났으면 prior를 버린다.
+    struct page_transition
+    {
+        // 떠나는 화면이다. 앱이 따로 지어 요소가 설 자리와 같은 크기·같은 배율로 배치한 tree다. 비면 전환이 없다 (언제 물어도 끝).
+        //  - 전환 요소·modal·시트·토스트처럼 root에 겹치는 것은 넣지 않는다. 화면 본문만이다.
+        //  - `const`라 logic thread가 짓고 UI thread는 읽기만 한다 (tooltip 내용과 같은 규칙).
+        std::shared_ptr<const ui_tree> prior {};
+        std::chrono::steady_clock::time_point started {};
+        page_transition_style style {};
+    };
+
+    // 새 전환이다. `reduce_motion`(`window_metrics::reduce_motion`)이 참이면 prior를 버린 값이다.
+    //  - 곡선이 움직이지 않는 것(길이 0 이하, 쓸 수 없는 스프링)이어도 prior를 버린다. 언제 물어도 끝인 전환이 입력을 막지 않는다.
+    //  - 짓는 비용까지 아끼려는 앱은 먼저 `reduce_motion`을 보고 이전 화면을 짓지 않는다.
+    [[nodiscard]] page_transition start_page_transition(
+        std::shared_ptr<const ui_tree> prior, const page_transition_style& style, std::chrono::steady_clock::time_point now, bool reduce_motion);
+
+    // [0, 1]이다. 시작 전이면 0, 끝났거나 prior가 없으면 1이다.
+    [[nodiscard]] float page_transition_progress(const page_transition& value, std::chrono::steady_clock::time_point now) noexcept;
+    // `now`가 끝 시각(`page_transition_end`) 이후인가다. prior가 없으면 참이다.
+    [[nodiscard]] bool page_transition_finished(const page_transition& value, std::chrono::steady_clock::time_point now) noexcept;
+    // 끝나는 시각이다 (prior가 없으면 nullopt). 길이 곡선은 `started + duration`, 스프링은 `spring_rest_time`이다.
+    //  - 앱이 `next_tick`에 싣는다. 스프링이어도 frame마다 깰 필요가 없다 (결정 2).
+    [[nodiscard]] std::optional<std::chrono::steady_clock::time_point> page_transition_end(const page_transition& value) noexcept;
+    // `transition_next_update`와 같은 계약이다. 시작 전이면 시작 시각, 도는 중이면 `transition_frame` 뒤, 끝났으면 nullopt다.
+    //  - 요소의 `next_update`가 쓴다.
+    [[nodiscard]] std::optional<std::chrono::steady_clock::time_point> page_transition_next_update(
+        const page_transition& value, std::chrono::steady_clock::time_point now) noexcept;
+</script></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>필드·함수</th><th>뜻</th><th>주의</th></tr></thead>
+            <tbody>
+              <tr><td><code>prior</code></td><td>떠나는 화면 tree</td><td>요소와 같은 크기·같은 배율로 arrange를 마친 것. 비면 전환이 없다. 본문만 넣는다</td></tr>
+              <tr><td><code>started</code></td><td>시작 시각</td><td>앱이 적는다. 그 앞 시각에 물으면 진행 0</td></tr>
+              <tr><td><code>style</code></td><td>모양</td><td>—</td></tr>
+              <tr><td><code>start_page_transition</code></td><td>새 전환을 만든다</td><td><code>reduce_motion</code>이 참이거나 곡선이 움직이지 않으면 prior를 버린 값을 돌려준다</td></tr>
+              <tr><td><code>page_transition_progress</code></td><td>진행 <code>[0, 1]</code></td><td>시작 전 0, 끝났거나 prior가 없으면 1</td></tr>
+              <tr><td><code>page_transition_end</code></td><td>끝 시각</td><td>길이 곡선은 <code>started + duration</code>, 스프링은 <code>spring_rest_time</code>. prior가 없으면 <code>nullopt</code>. 앱이 <code>next_tick</code>에 싣는다</td></tr>
+              <tr><td><code>page_transition_finished</code></td><td>끝났는가</td><td>prior가 없으면 참. 앱이 <code>tick</code>에서 보고 전환을 놓는다</td></tr>
+              <tr><td><code>page_transition_next_update</code></td><td>다음 그릴 시각</td><td>시작 전이면 시작 시각, 도는 중이면 16ms 뒤(<code>transition_frame</code>), 끝났으면 <code>nullopt</code>. 요소의 <code>next_update</code>가 쓴다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/page_transition_tests.cpp:160-183" data-path="tests/page_transition_tests.cpp" data-start="160"><script type="text/plain">
+TEST_CASE("A timed page transition answers progress, end and the next update from the clock alone", "[ui][page-transition]")
+{
+    const time_point started { at(1000) };
+    const luil::page_transition value { prior_screen(), started, { luil::page_transition_effect::slide, luil::page_transition_axis::horizontal, luil::page_transition_direction::forward, luil::page_transition_timing {} } };
+    REQUIRE(luil::page_transition_progress(value, at(900)) == 0.0f);
+    REQUIRE(luil::page_transition_progress(value, started) == 0.0f);
+    REQUIRE(luil::page_transition_progress(value, started + milliseconds { 125 }) == Catch::Approx(luil::ease_in_out(0.5f)));
+    REQUIRE(luil::page_transition_progress(value, started + luil::page_transition_duration) == 1.0f);
+    REQUIRE(luil::page_transition_end(value) == started + luil::page_transition_duration);
+    REQUIRE(luil::page_transition_finished(value, started + milliseconds { 249 }) == false);
+    REQUIRE(luil::page_transition_finished(value, started + milliseconds { 250 }));
+
+    // 예고는 `transition_next_update`와 같은 계약이다.
+    REQUIRE(luil::page_transition_next_update(value, at(900)) == started);
+    REQUIRE(luil::page_transition_next_update(value, started + milliseconds { 100 }) == started + milliseconds { 116 });
+    REQUIRE(luil::page_transition_next_update(value, started + milliseconds { 250 }) == std::nullopt);
+
+    // prior가 없으면 언제 물어도 끝이다.
+    const luil::page_transition empty {};
+    REQUIRE(luil::page_transition_progress(empty, at(0)) == 1.0f);
+    REQUIRE(luil::page_transition_finished(empty, at(0)));
+    REQUIRE(luil::page_transition_end(empty) == std::nullopt);
+    REQUIRE(luil::page_transition_next_update(empty, at(0)) == std::nullopt);
+}
+</script></div>
+
+        <h3 id="config-element">요소: <code>page_transition_config</code></h3>
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/page_transition_element.h:12-30" data-path="include/luil/ui/page_transition_element.h" data-start="12"><script type="text/plain">
+    struct page_transition_config
+    {
+        // 요소 id의 owner다 (`{ page_transition, owner }`, 덮개는 `{ page_transition_cover, owner }`).
+        std::u8string owner {};
+        page_transition transition {};
+    };
+
+    // 새 화면(content)을 담고, 전환이 도는 동안 이전 화면을 시각만으로 함께 그린다 (docs/page-transition-design.md).
+    //  - 이전 tree는 자식이 아니다. 색인·hit·초점·접근 tree에 없다. 빈 snapshot으로 그려 hover·누름·초점 테가 없다.
+    //  - prior가 있는 동안(시각과 무관하게) 마지막 자식으로 칠하지 않는 덮개(`hit_opaque`)를 둔다. 누름·hover·끌어 놓기가
+    //    덮개에서 멈춘다. 그림이 움직이는 동안 hit·초점 테·UIA 좌표는 새 화면의 최종 자리라서다. 키는 막지 않는다.
+    //  - 자식을 자기 bounds로 자른다 (`clip_children`). 밀리는 화면이 칸 밖으로 새지 않는다.
+    //  - 그대로 새 화면만 그리는 때: prior가 없을 때, 끝났을 때, 움직임 줄이기(`draw_context::reduce_motion`), 이전 root의
+    //    크기가 요소와 다를 때(창 크기·배율·회전이 바뀐 도중). 그때는 예고도 없다.
+    //  - prior가 빈 config로 늘 감싸도 된다. 그때는 새 화면만 그리는 껍질이다.
+    class page_transition_element final : public ui_element
+    {
+    public:
+        page_transition_element(page_transition_config config, std::unique_ptr<ui_element> content);
+</script></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>필드·인자</th><th>기본값</th><th>뜻</th><th>주의</th></tr></thead>
+            <tbody>
+              <tr><td><code>owner</code></td><td>빈 텍스트</td><td>요소 id <code>{ page_transition, owner }</code>와 오버레이 id <code>{ page_transition_cover, owner }</code>의 owner</td><td>한 화면에 둘이면 다르게 준다</td></tr>
+              <tr><td><code>transition</code></td><td>빈 전환</td><td>앱이 든 전환. 생성자가 복사한다</td><td>요소를 지은 뒤에 앱 상태를 바꿔도 이 tree에는 닿지 않는다</td></tr>
+              <tr><td>생성자의 <code>content</code></td><td>—</td><td>들어오는 화면. 요소의 유일한 내용 자식</td><td><code>nullptr</code>이면 내용 없이 선다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <ul>
+            <li>요소는 받은 slot을 그대로 내용에 준다. 원하는 크기는 내용의 것을 그대로 답한다.</li>
+            <li>이전 root와 요소의 크기 차가 0.5 물리 픽셀을 넘으면 이전 화면을 그리지 않는다. 창 크기·배율·회전이 바뀐 도중이다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="events" data-tab="이벤트">
+        <header class="sec-head">
+          <h2>메시지는 없고, 시각이 흐른다</h2>
+          <p class="lede">전환 요소는 메시지를 내지 않는다. 앱이 시작하고 앱이 놓는다. 그 사이에 오는 입력은 오버레이가 포인터만 막는다.</p>
+        </header>
+
+        <h3>한 번의 전환이 지나가는 길</h3>
+        <ol class="pt-path">
+          <li><span class="who">logic thread</span>페이지를 바꾸는 메시지가 온다. 앱이 옛 페이지로 떠나는 화면을 지어 <code>start_page_transition</code>에 넘기고, 새 페이지를 고른다.</li>
+          <li><span class="who">logic thread</span><code>make_frame</code>이 새 화면을 전환 요소로 감싸 게시한다. 요소는 prior가 있으니 오버레이를 마지막 자식으로 둔다.</li>
+          <li><span class="who">UI thread</span>그릴 때마다 <code>draw_context::now</code>로 진행을 구해 두 화면을 그린다. 요소의 <code>next_update</code>가 16ms 뒤를 알려 같은 tree를 다시 그린다.</li>
+          <li><span class="who">logic thread</span><code>next_tick</code>에 실은 끝 시각에 <code>tick</code>이 온다. <code>page_transition_finished</code>가 참이면 앱이 전환을 비운다.</li>
+          <li><span class="who">logic thread</span>다음 frame은 prior 없는 tree다. 오버레이가 없어 포인터가 새 화면에 닿는다.</li>
+        </ol>
+
+        <h3>도는 동안의 입력</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>입력</th><th>prior가 있는 동안</th></tr></thead>
+            <tbody>
+              <tr><td>누름, hover, 드래그 앤 드롭</td><td>오버레이에서 멈춘다. 진행이 1이 된 뒤에도 앱이 prior를 놓을 때까지 그렇다</td></tr>
+              <tr><td>요소 밖의 누름</td><td>막지 않는다. 오버레이는 요소 자리만 덮는다</td></tr>
+              <tr><td>키</td><td>막지 않는다. controller가 새 tree의 포커스 자리에 보낸다</td></tr>
+              <tr><td>보조 기술의 Invoke 같은 패턴</td><td>막지 않는다. 포인터가 아니라서다</td></tr>
+              <tr><td>hover 영역(<code>hover_region_target</code>)</td><td>오버레이 아래에서도 들고 난다. 설계 문서가 한계로 둔 동작이다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/page_transition_tests.cpp:371-401" data-path="tests/page_transition_tests.cpp" data-start="371"><script type="text/plain">
+TEST_CASE("While a prior screen is held the cover takes the pointer and blocks drops", "[ui][page-transition]")
+{
+    const time_point started { at(1000) };
+    luil::drag_payload payload {};
+    payload.dragged_owner = u8"file";
+    // 새 화면의 판이 아무것이나 받는다.
+    const auto make = [](luil::page_transition transition) {
+        auto screen { std::make_unique<plate>(u8"next", next_color, true) };
+        screen->set_drop_target(luil::drop_target { .accepts = [](const luil::drag_payload&) { return true; } });
+        auto element { std::make_unique<luil::page_transition_element>(luil::page_transition_config { u8"page", std::move(transition) }, std::move(screen)) };
+        return luil::make_arranged_tree(std::move(element), slot, 2.0f);
+    };
+
+    const luil::ui_tree moving { make({ prior_screen(), started, style_of(luil::page_transition_effect::slide, luil::page_transition_direction::forward) }) };
+    const luil::ui_element* const hit { moving.hit_test(90.0f, 50.0f) };
+    REQUIRE(hit != nullptr);
+    REQUIRE(hit->id() == luil::ui_element_id { luil::ui_element_kind::page_transition_cover, u8"page" });
+    const luil::drop_hit_result blocked { moving.drop_hit_test(90.0f, 50.0f, payload) };
+    REQUIRE(blocked.target == nullptr);
+    REQUIRE(blocked.blocked);
+    REQUIRE(moving.find_drop_target(90.0f, 50.0f, payload) == nullptr);
+    // 요소 밖은 덮개가 막지 않는다.
+    REQUIRE(moving.hit_test(10.0f, 50.0f) == nullptr);
+
+    const luil::ui_tree settled { make({}) };
+    REQUIRE(settled.find({ luil::ui_element_kind::page_transition_cover, u8"page" }) == nullptr);
+    const luil::ui_element* const button { settled.hit_test(90.0f, 50.0f) };
+    REQUIRE(button != nullptr);
+    REQUIRE(button->id() == luil::ui_element_id { kind_plate, u8"next" });
+    REQUIRE(settled.find_drop_target(90.0f, 50.0f, payload) == button);
+}
+</script></div>
+
+        <h3>앱이 할 일</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>때</th><th>앱이 할 일 (logic thread)</th></tr></thead>
+            <tbody>
+              <tr><td>화면을 바꾸는 메시지</td><td>떠나는 화면을 지어 <code>start_page_transition(prior, style, now, reduce_motion)</code>. 도는 중에 또 바뀌면 들어오던 화면을 떠나는 화면으로 다시 지어 새 전환이다</td></tr>
+              <tr><td><code>next_tick</code></td><td><code>page_transition_end(전환)</code>을 다른 예고와 함께 가장 이른 것으로 답한다</td></tr>
+              <tr><td><code>tick</code></td><td><code>page_transition_finished(전환, now)</code>가 참이면 전환을 비운다</td></tr>
+              <tr><td>창 크기·배율이 바뀌거나 "움직임 줄이기"가 켜짐</td><td>전환을 비운다. 두면 끝 시각까지 포인터가 막힌다</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="sec" id="keyboard" data-tab="키보드·접근성">
+        <header class="sec-head">
+          <h2>키와 보조 기술은 새 화면만 본다</h2>
+          <p class="lede">전환 요소에는 자기 키가 없고 키를 막지도 않는다. 포커스와 접근 tree에는 처음 frame부터 새 화면만 선다. 요소와 오버레이는 보조 기술에 보이지 않는다.</p>
+        </header>
+        <h3>키와 포커스</h3>
+        <div class="prose">
+          <ul>
+            <li>키는 도는 동안에도 새 화면의 포커스 자리로 간다. Tab은 새 화면 안으로 들어간다.</li>
+            <li>포커스는 새 tree에만 선다. 떠나는 화면에 있던 포커스는 그 id가 새 tree에 없으면 controller가 거둔다.</li>
+            <li>새 화면 안에 키보드 포커스가 있는 채 밀기·확대가 돌면, 포커스 테와 IME 후보 창이 최종 자리에 먼저 선다. 두 화면을 함께 움직이기로 한 설계의 대가다.</li>
+            <li>떠나는 화면은 빈 snapshot으로 그린다. hover·누름·caret·포커스 테·툴팁이 없다.</li>
+            <li>오버레이는 Tab 자리가 아니다.</li>
+          </ul>
+        </div>
+
+        <h3>보조 기술이 읽는 것</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>부품</th><th>역할</th><th>접근 tree</th></tr></thead>
+            <tbody>
+              <tr><td><code>page_transition_element</code></td><td><code>none</code> — 접힌다</td><td>새 화면이 부모 바로 아래에 읽힌다</td></tr>
+              <tr><td>오버레이</td><td><code>none</code></td><td>접힌다</td></tr>
+              <tr><td>들어오는 화면</td><td>그 element들의 것</td><td>시작 frame부터 선다. UIA 좌표는 최종 자리다</td></tr>
+              <tr><td>떠나는 화면</td><td>—</td><td>어느 frame에도 없다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/page_transition_tests.cpp:349-369" data-path="tests/page_transition_tests.cpp" data-start="349"><script type="text/plain">
+TEST_CASE("The prior tree is not part of the new tree's index, focus or access tree", "[ui][page-transition]")
+{
+    const time_point started { at(1000) };
+    const luil::ui_tree tree { transition_tree({ prior_screen(), started, style_of(luil::page_transition_effect::slide, luil::page_transition_direction::forward) }) };
+    REQUIRE(tree.find({ kind_plate, u8"prior-only" }) == nullptr);
+    REQUIRE(tree.find({ kind_plate, u8"prior" }) == nullptr);
+    REQUIRE(tree.duplicate_ids().empty());
+    REQUIRE(tree.unarranged().empty());
+    const std::vector<luil::ui_element_id> plates { tree.ids_of_kind(kind_plate) };
+    REQUIRE(std::find(plates.begin(), plates.end(), luil::ui_element_id { kind_plate, u8"prior-only" }) == plates.end());
+    REQUIRE(plates.size() == 2u);
+    for (const luil::ui_element_id& id : tree.focus_order())
+        REQUIRE(id.owner != u8"prior-only");
+    // 요소와 덮개는 구조라 접혀 새 화면이 root 바로 아래에 읽힌다.
+    REQUIRE(tree.access_top_level().size() == 1u);
+    REQUIRE(tree.access_top_level().front()->id() == luil::ui_element_id { kind_plate, u8"next" });
+    const auto* const cover { tree.find({ luil::ui_element_kind::page_transition_cover, u8"page" }) };
+    REQUIRE(cover != nullptr);
+    REQUIRE(cover->accessibility().role == luil::access_role::none);
+    REQUIRE(cover->tab_stop() == false);
+}
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>화면이 바뀌었다는 알림 API는 없다. 자식 목록이 바뀌면 Windows에서는 부모의 구조 변화(UIA StructureChanged)가 나간다.</li>
+            <li>새 화면의 제목을 읽히려는 앱은 frame에 새 화면 머리글로 가는 <code>focus_request</code>를 싣는다 (설계 문서 <code>docs/page-transition-design.md</code>의 길). 이 조합을 쓰는 예제는 없다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="platforms" data-tab="플랫폼">
+        <header class="sec-head">
+          <h2>그리기는 같고, 설정을 읽는 곳이 다르다</h2>
+          <p class="lede">전환의 계산과 그리기는 모든 플랫폼에서 같은 Skia 코드다. 다른 것은 host가 "움직임 줄이기"를 읽는 자리, 함께 움직이지 않는 네이티브 표면, 접근성 다리다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>항목</th><th>Windows</th><th>macOS</th><th>iOS</th><th>Android</th></tr></thead>
+            <tbody>
+              <tr><td>"움직임 줄이기"를 읽는 값</td><td><code>SPI_GETCLIENTAREAANIMATION</code>이 FALSE</td><td><code>accessibilityDisplayShouldReduceMotion</code></td><td><code>UIAccessibilityIsReduceMotionEnabled()</code></td><td><code>animator_duration_scale</code> ≤ 0</td></tr>
+              <tr><td>도는 동안 다시 그리기</td><td colspan="4">요소의 <code>next_update</code>를 host의 다시 그리기 timer가 받는다. 플랫폼 코드에 전환만의 분기는 없다</td></tr>
+              <tr><td>웹뷰·네이티브 자식 표면</td><td colspan="4">창 위의 자식 창이라 함께 움직이지 않는다. 그런 화면은 전환하지 않는다 (데모가 웹뷰 페이지를 오갈 때 끈다)</td></tr>
+              <tr><td>뒤로 가기</td><td colspan="3">앱의 뒤로 버튼에서 <code>backward</code>를 시작한다</td><td>시스템 뒤로 가기 메시지에서 <code>backward</code>를 시작한다. 손가락을 따라가는 예측형 뒤로 가기는 지원하지 않는다</td></tr>
+              <tr><td>접근성</td><td>UIA — 위 규칙대로</td><td colspan="2">역할 <code>none</code>은 같다. 돌려 보지 않았다</td><td>접근성 계층이 없다</td></tr>
+              <tr><td>돌려 본 기록</td><td>설계 문서의 확인 절이 데스크톱 데모를 UIA로 조작해 도는 중·멈춤을 되읽는 확인을 적는다. 자동 테스트는 core 테스트 묶음에 든다</td><td colspan="2">없다</td><td>모바일 데모를 실기기 Debug 빌드로 돌린 기록이 있다. 움직이는 그림이 든 페이지에서 첫 그림이 약 60% 진행이었다 (설계 문서)</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <p>"움직임 줄이기"는 같은 값이 UI thread(<code>draw_context</code>)와 logic thread(<code>window_metrics</code>)로 함께 간다. logic thread에는 메시지로 늦게 닿아 바뀐 직후 한두 frame은 어긋날 수 있다. 다른 효과로 바꾸지는 않는다. 켜져 있으면 옅어짐으로 대신하지 않고 전환 없이 선다. 설정을 읽는 때는 플랫폼마다 다르다 (<a class="xref" href="motion.html#s8">움직임 줄이기</a>).</p>
+        </div>
+      </section>
+
+      <section class="sec" id="troubleshooting" data-tab="문제 해결">
+        <header class="sec-head">
+          <h2>전환이 조용히 틀릴 때</h2>
+          <p class="lede">오류 없이 새 화면이 눌리지 않거나, 전환이 보이지 않거나, 첫 그림이 중간부터인 경우다. 문제 상황마다 원인, 해결, 확인 방법을 적었다.</p>
+        </header>
+
+        <h3>전환이 끝났는데 새 화면이 클릭을 받지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>앱이 prior를 놓지 않았다. 오버레이는 prior가 있는 동안 시각과 상관없이 서 있다. <code>hit_test</code>는 시각을 받지 않아 요소가 끝을 스스로 알 수 없다.</dd>
+          <dt>해결</dt><dd><code>next_tick</code>에 <code>page_transition_end</code>를 싣고, <code>tick</code>에서 <code>page_transition_finished</code>가 참이면 전환을 비운다.</dd>
+          <dt>확인</dt><dd>끝 시각 뒤에 게시된 tree에서 <code>{ page_transition_cover, owner }</code>를 찾을 수 없다.</dd>
+        </dl>
+
+        <h3>전환이 보이지 않고 새 화면이 바로 선다</h3>
+        <dl class="fix">
+          <dt>원인 1</dt><dd>"움직임 줄이기"가 켜져 있다. <code>start_page_transition</code>이 prior를 버리고, 요소도 <code>draw_context::reduce_motion</code>이면 새 화면만 그린다. 의도된 동작이다.</dd>
+          <dt>원인 2</dt><dd>떠나는 화면 root의 크기가 요소와 다르다. 요소를 arrange하기 전 자리로 지었거나, 논리 픽셀 자리를 물리 픽셀처럼 넘겼거나, 다른 배율로 지었다. 크기 차가 0.5 물리 픽셀을 넘으면 그리지 않는다.</dd>
+          <dt>원인 3</dt><dd>곡선이 움직이지 않는다. 길이가 0 이하이거나 스프링의 <code>response</code>가 0 이하다.</dd>
+          <dt>해결</dt><dd>떠나는 화면은 지난 frame에서 요소가 선 <code>bounds()</code>와 배율로 <code>make_arranged_tree</code>에 넘긴다 (<a class="xref" href="#usage">사용 예</a>). 길이는 0보다 크게 준다.</dd>
+          <dt>확인</dt><dd><code>start_page_transition</code>이 돌려준 값의 <code>prior</code>가 비어 있지 않고, <code>prior-&gt;root()-&gt;bounds()</code>의 폭·높이가 요소의 것과 같다.</dd>
+        </dl>
+
+        <h3>첫 그림이 이미 전환 중간이다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd><code>started</code>를 메시지를 처리할 때 적었고, 들어오는 화면을 짓는 데 오래 걸렸다. 전환은 시각만의 함수라 첫 그림 시각에 이미 진행이 앞서 있다.</dd>
+          <dt>해결</dt><dd>들어오는 화면을 다 지은 뒤, 요소를 짓기 전에 <code>started</code>를 다시 적는다. 그 전에는 <code>tick</code>에서 전환을 놓지 않는다 (<a class="xref" href="#usage-started">시작 시각 다시 적기</a>).</dd>
+          <dt>확인</dt><dd>무거운 페이지로 처음 갈 때도 밀기가 처음부터 보인다. Debug 빌드의 짓기 시간은 Release보다 길다는 점도 감안한다.</dd>
+        </dl>
+
+        <h3>떠나는 화면에 다이얼로그나 토스트가 함께 밀려 간다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>떠나는 화면 tree에 root에 겹치는 것을 넣었다. prior는 본문만이어야 한다.</dd>
+          <dt>해결</dt><dd>본문을 짓는 함수만 불러 prior를 짓는다. 다이얼로그·티칭 팁은 화면을 바꿀 때 앱이 닫는다. 데모는 떠나는 화면을 짓기 전에 티칭 팁을 닫는다.</dd>
+          <dt>확인</dt><dd>전환 중 떠나는 화면에 본문만 보인다.</dd>
+        </dl>
+
+        <h3>떠나는 화면 안에서 또 다른 애니메이션이 돈다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>prior에 전환 요소를 넣었다. 안의 전환이 <code>draw_context::now</code>로 따로 돈다. 반대로 떠나는 화면의 도는 표시(회전 표시 등)는 예고를 합치지 않아 전환 frame에 그려질 뿐이다.</dd>
+          <dt>해결</dt><dd>prior는 전환 요소의 <em>안쪽</em> 본문으로 짓는다.</dd>
+          <dt>확인</dt><dd>prior tree에 <code>{ page_transition, … }</code> kind의 element가 없다.</dd>
+        </dl>
+
+        <h3>창 크기를 바꾸는 동안 한참 클릭이 막힌다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>크기가 바뀌면 요소는 이전 화면을 그리지 않지만, prior가 남아 있어 오버레이도 남는다.</dd>
+          <dt>해결</dt><dd>metrics 메시지에서 크기·배율이 바뀌었거나 "움직임 줄이기"가 켜졌으면 전환을 비운다 (<a class="xref" href="#usage-release">전환 놓기</a>).</dd>
+          <dt>확인</dt><dd>크기를 바꾼 다음 frame에 오버레이가 없다.</dd>
+        </dl>
+
+        <h3>튕기는 스프링을 줬는데 화면이 튕기지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>진행은 <code>[0, 1]</code>로 자른다. 넘치는 스프링이 밀기 가장자리에 바탕 띠를 남기지 않게 하려는 것이다. 그래서 <code>spring_bouncy</code>를 줘도 진행이 1에 닿은 뒤로는 그대로 서 있다가 끝 시각에 끝난다.</dd>
+          <dt>해결</dt><dd>화면 전환에는 넘치지 않는 스프링(<code>spring_smooth</code>처럼 <code>damping_fraction</code>이 1에 가까운 것)을 쓴다. 넘치는 스프링은 끝 시각만 늦춘다. 끝 허용치는 요소가 0.001 이하로 낮춰 쓰므로 앱이 따로 줄일 필요가 없다.</dd>
+          <dt>확인</dt><dd>세 프리셋 모두 진행이 늘 <code>[0, 1]</code> 안이고, 허용치 0.01을 준 스프링도 끝 직전 진행이 0.999 이상이다 (<code>page_transition_tests.cpp:206</code>).</dd>
+        </dl>
+
+        <h3 id="faq">자주 묻는 질문</h3>
+        <div class="faq-list">
+          <details class="faq"><summary>전환 중에 앱은 tree를 몇 번 짓나?</summary><div class="faq-a"><p class="faq-short">시작과 끝, 두 번이다.</p><p>도는 동안의 그림은 요소의 <code>next_update</code>가 맡는다. UI thread가 같은 불변 tree를 <code>draw_context::now</code>만 바꿔 다시 그린다. 앱의 <code>next_tick</code>에는 끝 시각 하나만 실린다.</p></div></details>
+          <details class="faq"><summary>떠나는 화면은 어떻게 짓나?</summary><div class="faq-a"><p class="faq-short">요소가 선 자리와 같은 크기·같은 배율로 <code>make_arranged_tree</code>에 넘겨 <code>std::shared_ptr&lt;const ui_tree&gt;</code>로 싼다.</p><p>데모는 지난 frame의 본문 자리를 기억해 두었다가 옛 페이지 값으로 본문을 다시 짓는다. 배율 1로 짓고 키워 그리지 않는다. 글이 번진다.</p></div></details>
+          <details class="faq"><summary>두 화면에 같은 id가 있어도 되나?</summary><div class="faq-a"><p class="faq-short">된다. 떠나는 화면은 다른 tree다.</p><p>새 tree의 <code>duplicate_ids()</code>는 비어 있다. 떠나는 화면의 id는 <code>find</code>·<code>focus_order</code>·접근 tree에 나타나지 않는다.</p></div></details>
+          <details class="faq"><summary>도는 중에 또 페이지를 바꾸면?</summary><div class="faq-a"><p class="faq-short">새 전환이다. 들어오던 화면을 떠나는 화면으로 다시 지어 시작한다.</p><p>도는 중의 그림을 이어받지는 않는다. 새 전환은 진행 0에서 시작한다.</p></div></details>
+          <details class="faq"><summary>옅어짐·확대·세로 밀기, 뒤로 갈 때의 반대 방향은?</summary><div class="faq-a"><p class="faq-short"><code>page_transition_style</code>의 <code>effect</code>·<code>axis</code>·<code>direction</code>·<code>curve</code>로 고른다.</p><p>뒤로 가는 이동은 <code>backward</code>로 시작한다 (<a class="xref" href="#usage-style">모양 고르기</a>).</p></div></details>
+          <details class="faq"><summary>"움직임 줄이기"를 따르게 하려면?</summary><div class="faq-a"><p class="faq-short"><code>window_metrics::reduce_motion</code>을 앱 상태에 두고 <code>start_page_transition</code>의 마지막 인자로 넘긴다.</p><p>참이면 prior를 버려 전환 없이 새 화면이 선다. 세 값짜리 metrics 훅만 넓힌 delegate는 이 값을 받지 못한다 (<a class="xref" href="motion.html#s8">움직임 줄이기</a>).</p></div></details>
+          <details class="faq"><summary>드래그하다 놓은 손가락의 속도로 전환을 이어 가려면?</summary><div class="faq-a"><p class="faq-short"><code>page_transition_spring::velocity</code>에 놓은 속도 ÷ 요소 폭(진행 / 초)을 넣는다.</p><p>드래그하는 동안 진행을 손가락이 정하는 뒤로 가기는 범위 밖이다. 놓은 뒤만 스프링 속도로 된다.</p></div></details>
+          <details class="faq"><summary>웹뷰가 든 페이지도 전환되나?</summary><div class="faq-a"><p class="faq-short">되지 않는다. 웹뷰는 창 위의 자식 창이라 함께 움직이지 않는다.</p><p>데모는 웹뷰 페이지로 오가는 바꿈에서 전환을 시작하지 않는다.</p></div></details>
+          <details class="faq"><summary>화면 하나의 일부만 전환할 수 있나?</summary><div class="faq-a"><p class="faq-short">된다. 바뀌는 자리만 전환 요소로 감싼다.</p><p>모바일 데모는 넓은 화면에서 오른쪽 판만 감싸 옅어짐으로 바꾼다. 떠나는 화면은 그 자리의 크기로 짓는다.</p></div></details>
+        </div>
+      </section>
+
+      <section class="sec" id="related" data-tab="관련">
+        <header class="sec-head">
+          <h2>함께 보는 문서</h2>
+          <p class="lede">화면을 바꾸거나 넘기는 컴포넌트, 전환을 쓰는 조리법, 시간이 흐르는 길을 설명하는 개념 문서다.</p>
+        </header>
+        <h3>관련 컴포넌트</h3>
+        <div class="prose"><ul>
+          <li><a class="xref" href="c-pager.html#overview">페이저</a> — 사용자가 손가락으로 장을 넘긴다.</li>
+          <li><a class="xref" href="c-sidebar.html#overview">사이드바</a> — 데스크톱 데모의 내비게이션. 고르면 본문이 전환된다.</li>
+          <li><a class="xref" href="c-sheet.html#overview">시트</a> — 화면 위로 올라오는 판. 떠나는 화면에 넣지 않는다.</li>
+          <li><a class="xref" href="c-tab.html#overview">탭</a> — 탭을 고르면 내용이 바뀐다. 같은 꼴로 감쌀 수 있다.</li>
+        </ul></div>
+        <h3>조리법</h3>
+        <div class="prose"><ul>
+          <li><a class="xref" href="motion.html#s7">화면 전환: 떠나는 화면은 tree 밖에 있다</a> — 실습과 코드 읽기.</li>
+          <li><a class="xref" href="motion.html#s8">움직임 줄이기</a> — 플랫폼마다 설정을 읽는 자리.</li>
+        </ul></div>
+        <h3>개념</h3>
+        <div class="prose"><ul>
+          <li><a class="xref" href="motion.html#s1">애니메이션의 세 질문</a> — 애니메이션 값은 앱 상태다.</li>
+          <li><a class="xref" href="motion.html#s6">두 시계</a> — <code>next_tick</code>·<code>tick</code>과 <code>next_update</code>·<code>draw_context::now</code>.</li>
+          <li><a class="xref" href="threads.html#s7">시간이 흐르는 두 길</a> — logic thread와 UI thread의 시간.</li>
+          <li><a class="xref" href="ui-tree.html">불변 UI tree</a> — 게시한 tree는 바뀌지 않는다.</li>
+          <li><a class="xref" href="accessibility.html">접근성</a> — 역할 <code>none</code>이 접히는 규칙.</li>
+        </ul></div>
+      </section>
+
+      <!-- auto:headers — tools/gen_pages.py가 manifest.json에서 채운다. 손으로 고치지 않는다. -->
+      <section class="sec" id="headers" data-toc="관련 헤더">
+        <header class="sec-head">
+          <h2>이 문서가 다루는 헤더</h2>
+          <p class="lede">이 문서의 내용이 기대는 공개 헤더다. 기호를 누르면 API 찾아보기에서 주석과 선언 원문을 본다.</p>
+        </header>
+        <div class="hdr-list">
+          <div class="hdr">
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/page_transition.h" target="_blank" rel="noopener">include/luil/ui/page_transition.h</a><span class="n">최상위 기호 15</span></div>
+            <div class="hdr-syms"><a href="api.html#page-transition-effect" title="열거형"><span class="kb e">E</span>page_transition_effect</a><a href="api.html#page-transition-axis" title="열거형"><span class="kb e">E</span>page_transition_axis</a><a href="api.html#page-transition-direction" title="열거형"><span class="kb e">E</span>page_transition_direction</a><a href="api.html#page-transition-duration" title="상수"><span class="kb ">k</span>page_transition_duration</a><a href="api.html#page-transition-easing" title="별칭"><span class="kb t">=</span>page_transition_easing</a><a href="api.html#page-transition-timing" title="구조체"><span class="kb t">S</span>page_transition_timing</a><a href="api.html#page-transition-spring" title="구조체"><span class="kb t">S</span>page_transition_spring</a><a href="api.html#page-transition-curve" title="별칭"><span class="kb t">=</span>page_transition_curve</a><a href="api.html#page-transition-style" title="구조체"><span class="kb t">S</span>page_transition_style</a><a href="api.html#page-transition" title="구조체"><span class="kb t">S</span>page_transition</a><a href="api.html#start-page-transition" title="함수"><span class="kb f">f</span>start_page_transition</a><a href="api.html#page-transition-progress" title="함수"><span class="kb f">f</span>page_transition_progress</a><a href="api.html#page-transition-finished" title="함수"><span class="kb f">f</span>page_transition_finished</a><a href="api.html#page-transition-end" title="함수"><span class="kb f">f</span>page_transition_end</a><a href="api.html#page-transition-next-update" title="함수"><span class="kb f">f</span>page_transition_next_update</a></div>
+          </div>
+          <div class="hdr">
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/page_transition_element.h" target="_blank" rel="noopener">include/luil/ui/page_transition_element.h</a><span class="n">최상위 기호 2</span></div>
+            <div class="hdr-syms"><a href="api.html#page-transition-config" title="구조체"><span class="kb t">S</span>page_transition_config</a><a href="api.html#page-transition-element" title="클래스"><span class="kb t">C</span>page_transition_element</a></div>
+          </div>
+        </div>
+      </section>
+      <!-- /auto:headers -->
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

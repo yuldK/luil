@@ -1,0 +1,938 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>체크박스 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — check_element로 체크박스를 만들고, 일부 켜짐과 aggregate_check, 누름이 toggle 메시지로 오는 길, 키보드와 보조 기술, 문제 해결을 찾아보는 참조. 라디오·스위치·토글 버튼·칩 모양의 바탕이다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+<style>
+  /* 한 번의 누름이 지나가는 길 (이벤트 탭) */
+  .ck-path { margin: 0; padding-left: 1.6em; display: grid; gap: 4px; font-size: var(--fs-sm); }
+  .ck-path li::marker { font-family: var(--font-code); color: var(--accent-ink); }
+  .ck-path .who { font-size: var(--fs-xs); color: var(--fg-3); margin-right: 6px; }
+
+  /* 실습: 삼상 체크 — luil 치수: check_row_height 24, check_box_size 14, 스위치 30×16 (논리 픽셀). choices.html의 실습과 같은 스타일이다 */
+  .lw-body.tri { display: grid; gap: 10px; }
+  .cg-tools { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; font-size: var(--fs-xs); color: var(--fg-2); }
+  .cg-tools select { font-size: var(--fs-xs); min-height: 26px; max-width: 100%; }
+  .cg-grid { display: grid; gap: 12px; }
+  @media (min-width: 1180px) { .cg-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; } }
+  .cg-side { display: grid; gap: 10px; min-width: 0; align-content: start; }
+  .cg-log { border: 1px solid var(--line); border-radius: var(--r-row); background: var(--bg); height: 260px; overflow: auto; padding: 4px 0; font-size: 12px; min-width: 0; }
+  .cg-log.short { height: 230px; }
+  .cg-entry { padding: 6px 12px; border-bottom: 1px solid var(--line); display: grid; gap: 2px; }
+  .cg-entry:first-child { background: var(--accent-wash); }
+  .cg-entry .in { font-weight: 600; color: var(--fg); }
+  .cg-entry .msg { font-family: var(--font-code); font-size: 11.5px; color: var(--accent-ink); overflow-wrap: anywhere; }
+  .cg-entry .msg::before { content: "→ "; color: var(--fg-3); }
+  .cg-entry .eff { color: var(--fg-2); overflow-wrap: anywhere; }
+  .tri-list { display: grid; gap: 0; padding: 8px 10px; border: 1px solid var(--line-2); border-radius: var(--r-row); background: var(--panel); }
+  .tri-row { appearance: none; border: 0; background: transparent; font: inherit; font-size: 13px; color: var(--fg); height: 24px; display: flex; align-items: center; gap: 8px; padding: 0 4px; border-radius: var(--r-control); cursor: pointer; text-align: left; justify-self: start; min-width: 0; max-width: 100%; }
+  .tri-row:hover { background: var(--sunk); }
+  .tri-row:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--accent); }
+  .tri-row.child { margin-left: 22px; }
+  .tri-box { flex: none; width: 14px; height: 14px; box-sizing: border-box; border: 1.5px solid var(--line-3); border-radius: 3px; display: grid; place-items: center; }
+  .tri-box.on { background: var(--accent); border-color: var(--accent); }
+  .tri-box.on::after { content: ""; width: 6px; height: 3px; border-left: 2px solid var(--on-accent); border-bottom: 2px solid var(--on-accent); transform: translateY(-1px) rotate(-45deg); }
+  .tri-box.mixed { background: var(--accent); border-color: var(--accent); }
+  .tri-box.mixed::after { content: ""; width: 8px; height: 2px; background: var(--on-accent); }
+  .tri-row.st-radio .tri-box { border-radius: 50%; background: transparent; }
+  .tri-row.st-radio .tri-box.on { border-color: var(--accent); }
+  .tri-row.st-radio .tri-box.on::after { width: 6px; height: 6px; border: 0; border-radius: 50%; background: var(--accent); transform: none; }
+  .tri-row.st-toggle_switch .tri-box { width: 30px; height: 16px; border-radius: 8px; justify-items: start; padding: 0 2px; }
+  .tri-row.st-toggle_switch .tri-box::after { content: ""; width: 10px; height: 10px; border: 0; border-radius: 50%; background: var(--fg-3); transform: none; }
+  .tri-row.st-toggle_switch .tri-box.on { justify-items: end; }
+  .tri-row.st-toggle_switch .tri-box.on::after { background: var(--on-accent); }
+  .tri-row.st-toggle_button, .tri-row.st-toggle_chip { height: 28px; padding: 0 12px; border: 1px solid var(--line-2); margin: 2px 0; }
+  .tri-row.st-toggle_chip { border-radius: 14px; }
+  .tri-row.st-toggle_button .tri-box, .tri-row.st-toggle_chip .tri-box { display: none; }
+  .tri-table { min-width: 320px; }
+  .tri-table td { font-size: 12px; }
+</style>
+</head>
+<body data-page="c-checkbox">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head c-head">
+      <div class="crumbs" data-auto></div>
+      <figure class="c-preview"><img data-preview="checkbox" alt="luil이 그린 체크박스 셋. '줄 바꿈'은 강조색으로 채운 네모에 흰 체크 표시, '자동 저장'은 회색 테두리의 빈 네모, '모두 선택 (일부)'는 강조색으로 채운 네모에 가운데 줄이 그려져 있다." width="320" height="180"></figure>
+      <div class="c-title">
+        <h1>체크박스</h1>
+        <p class="summary">켜짐·꺼짐·일부 켜짐을 고르는 네모 칸이다. 켜짐 상태는 앱이 들고, 체크는 그것을 그린 뒤 누르면 <code>toggle</code> 메시지 하나만 낸다. 같은 <code>check_element</code>가 라디오·스위치·토글 버튼·칩도 그린다.</p>
+        <p class="c-types"><code>check_element</code> <code>check_config</code> <code>check_style</code> <code>check_state</code> <code>aggregate_check</code></p>
+      </div>
+    </header>
+
+    <div class="doc-body" data-tabs>
+
+      <section class="sec" id="overview" data-tab="개요">
+        <header class="sec-head">
+          <h2>체크박스는 켜짐을 그리고 누름을 메시지로 돌려준다</h2>
+          <p class="lede"><code>check_element</code>는 아무것도 기억하지 않는다. 앱이 준 <code>checked</code>·<code>mixed</code>로 그리고, 줄을 누르면 앱이 준 <code>toggle</code> 액션이 만든 메시지를 돌려줄 뿐이다.</p>
+        </header>
+        <div class="prose">
+          <p>폼의 옵션, 확인 다이얼로그의 "다시 묻지 않기", 폴더의 "모두 선택"처럼 켜짐과 꺼짐 가운데 하나를 고르는 곳에 쓴다. 라벨까지 줄 전체가 눌리므로 작은 네모만 겨냥하게 하지 않는다. 폴더 안의 몇 항목만 고른 "일부 켜짐"도 그리고 보조 기술에 알린다.</p>
+          <p>체크박스는 <code>check_style</code>이 고르는 다섯 모양 가운데 기본이다. 다섯 모양은 모두 <code>check_element</code> 하나이고 계약이 같다. 상태를 설정으로 받아 그리고, 누르면 <code>toggle</code> 액션 하나를 낸다. 이 문서는 체크박스와 다섯 모양에 공통인 것을 다룬다. 나머지 모양은 달라지는 것만 각자의 문서에 있다.</p>
+        </div>
+
+        <h3>이 컴포넌트가 맞나</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>하고 싶은 것</th><th>쓰는 것</th><th>문서</th></tr></thead>
+            <tbody>
+              <tr><td>켜고 끄는 옵션 하나. 확인이나 저장을 눌러야 적용되는 폼</td><td><code>check_element</code> (<code>check_style::checkbox</code>)</td><td><a class="xref" href="#usage">이 문서</a></td></tr>
+              <tr><td>폴더의 "모두 선택"처럼 일부만 켜진 상태</td><td><code>checkbox</code> + <code>mixed</code> + <code>aggregate_check</code></td><td><a class="xref" href="#usage-mixed">이 문서</a></td></tr>
+              <tr><td>켜고 끄는 즉시 적용되는 설정</td><td><code>check_style::toggle_switch</code></td><td><a class="xref" href="c-toggle-switch.html">토글 스위치</a></td></tr>
+              <tr><td>누른 상태가 남는 텍스트 버튼 (서식 툴바의 굵게)</td><td><code>check_style::toggle_button</code></td><td><a class="xref" href="c-toggle-button.html">토글 버튼</a></td></tr>
+              <tr><td>여럿을 함께 켜는 알약 줄 (거르기, 서식)</td><td><code>check_style::toggle_chip</code></td><td><a class="xref" href="c-chip.html">칩</a></td></tr>
+              <tr><td>낱개로 놓는 배타 선택 칸</td><td><code>check_style::radio</code></td><td><a class="xref" href="c-radio-button.html">라디오 버튼</a></td></tr>
+              <tr><td>선택지 여럿 가운데 하나. 세로 라디오 행</td><td><code>choice_group_element</code></td><td><a class="xref" href="c-radio-group.html">라디오 그룹</a></td></tr>
+              <tr><td>선택지 여럿 가운데 하나. 가로 세그먼트</td><td><code>choice_group_element</code> + <code>choice_style::toggle</code></td><td><a class="xref" href="c-segmented-control.html">세그먼트 컨트롤</a></td></tr>
+              <tr><td>테이블 행 앞의 체크 칸</td><td><code>table_config::check_column</code></td><td><a class="xref" href="c-table.html">테이블</a></td></tr>
+              <tr><td>확인 다이얼로그의 "다시 묻지 않기"</td><td><code>message_box_config::check</code></td><td><a class="xref" href="c-message-box.html">메시지 박스</a></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>다섯 모양</h3>
+        <div class="prose">
+          <p>헤더 주석은 "넷은 그리는 모양만 다르고 계약이 같다"고 적지만 <code>check_style</code>의 값은 다섯이다. 계약은 다섯 모두 같다. 높이와 표시 폭은 논리 픽셀이고 <code>check_element::height_for</code>·<code>indicator_width_for</code>가 답한다.</p>
+        </div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>모양</th><th>높이</th><th>표시 폭</th><th>켜진 모양</th><th><code>mixed</code></th><th>접근 역할 · 상태</th></tr></thead>
+            <tbody>
+              <tr><td><code>checkbox</code></td><td>24</td><td>14</td><td>강조색으로 채운 네모와 체크 표시. 일부면 가운데 줄</td><td>뜻 있음</td><td><code>check_box</code> · <code>checked</code>, <code>mixed</code></td></tr>
+              <tr><td><a class="xref" href="c-radio-button.html"><code>radio</code></a></td><td>24</td><td>14</td><td>고리와 안쪽 점</td><td>무시</td><td><code>radio_button</code> · <code>selected</code></td></tr>
+              <tr><td><a class="xref" href="c-toggle-switch.html"><code>toggle_switch</code></a></td><td>24</td><td>30×16</td><td>채운 트랙, 핸들이 오른쪽 끝</td><td>무시</td><td><code>toggle_switch</code> · <code>checked</code></td></tr>
+              <tr><td><a class="xref" href="c-toggle-button.html"><code>toggle_button</code></a></td><td>28</td><td>0</td><td><code>accent</code> 모양 텍스트 버튼과 1 논리 픽셀 강조 테</td><td>무시</td><td><code>button</code> · <code>checked</code></td></tr>
+              <tr><td><a class="xref" href="c-chip.html"><code>toggle_chip</code></a></td><td>28</td><td>0</td><td>옅은 강조 바탕, 강조 테, 체크 표시</td><td>무시</td><td><code>button</code> · <code>checked</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>상태는 누가 드는가</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>값</th><th>드는 쪽</th><th>체크에 싣는 자리</th></tr></thead>
+            <tbody>
+              <tr><td>켜짐</td><td>앱</td><td><code>check_config::checked</code></td></tr>
+              <tr><td>일부 켜짐</td><td>앱 (자식의 상태로 <code>aggregate_check</code>가 모은다)</td><td><code>check_config::mixed</code></td></tr>
+              <tr><td>누르면 무엇이 되는가</td><td>앱의 <code>handle</code></td><td>— (체크는 <code>toggle</code> 메시지만 낸다)</td></tr>
+              <tr><td>누를 수 있는가</td><td>앱</td><td><code>toggle</code>의 유무, <code>set_enabled</code> — 부모에서 이어지지 않는다</td></tr>
+              <tr><td>hover, 눌림, 키보드 포커스</td><td>input thread의 <code>interaction_controller</code></td><td>— (<code>interaction_snapshot</code>)</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout key"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">켜짐은 앱이 바꾼다</span>체크를 눌러도 체크는 스스로 켜지지 않는다. 앱이 <code>handle</code>에서 상태를 바꾸고 다음 frame에 새 값을 <code>checked</code>로 넘겨야 화면이 바뀐다 (<code>check_element_tests.cpp:68</code>의 테스트가 "스스로 뒤집지 않는다"를 잠근다).</div></div>
+
+        <h3>실습: 삼상 체크</h3>
+        <div class="prose">
+          <p>폴더 체크 하나와 파일 체크 넷이다. 자식을 누르면 앱이 그 파일만 뒤집고, 부모의 상태는 다음 frame에 <code>aggregate_check</code>로 다시 모인다. 부모 모양을 바꾸면 <code>mixed</code>가 체크박스에서만 그려지고 읽히는 것을 볼 수 있다.</p>
+        </div>
+        <div class="lw" data-title="삼상 체크" data-surface="check_element · aggregate_check" data-reset id="tri-lab">
+          <div class="lw-body tri"></div>
+          <div class="lw-foot">부모의 상태는 <code>aggregate_check</code>를, 접근 정보는 <code>check_element::accessibility</code>를 옮긴 함수가 낸다 (<code>tests/check_element_tests.cpp</code>의 장면으로 맞췄다). 부모를 누를 때의 규칙 — 모두 켜졌으면 모두 끄고 그 밖은 모두 켠다 — 은 라이브러리가 아니라 데모 앱(<code>examples/demo/workbench_page.cpp</code>)의 것이다. 체크는 브라우저 버튼이라 Tab·Space·Enter가 그대로 선다. 화면은 luil의 실제 렌더링이 아니라 재현이다.</div>
+        </div>
+      </section>
+
+      <section class="sec" id="usage" data-tab="사용 예">
+        <header class="sec-head">
+          <h2>체크박스 만들기</h2>
+          <p class="lede">가장 짧은 완성 예는 <code>examples/widgets</code>의 낱개 체크 셋이다. 그 뒤에 일부 켜짐, 라벨이 칸 밖에 있는 체크, 눌리지 않는 체크, 목표 값을 싣는 메시지, 레이아웃에 담는 법을 든다.</p>
+        </header>
+        <div class="prose">
+          <p>순서는 메시지 → 앱 상태 → 체크 짓기 → 메시지 처리다. 먼저 어느 체크인지 말하는 메시지와 앱이 드는 켜짐 셋이다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-src="examples/widgets/app.h:100-105" data-path="examples/widgets/app.h" data-start="100"><script type="text/plain">
+    // choices: 낱개 컨트롤 하나를 뒤집는다.
+    // 어느 것인지는 owner가 말한다 — element는 뒤집지 않고 이 메시지만 낸다.
+    struct check_intent
+    {
+        std::u8string owner {};
+    };
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/widgets/app.h:179-182" data-path="examples/widgets/app.h" data-start="179"><script type="text/plain">
+        // 낱개 컨트롤 셋의 상태다 (체크박스·라디오·스위치).
+        bool wrap_lines { true };
+        bool use_metric { false };
+        bool dark_preview { false };
+</script></div>
+        <div class="prose">
+          <p>체크는 <code>make_check</code> 람다 하나로 짓는다. <code>style</code>만 바꿔 체크박스·라디오·스위치를 만든다. 아래 셋 가운데 첫 줄이 체크박스다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-src="examples/widgets/choices_section.cpp:64-81" data-path="examples/widgets/choices_section.cpp" data-start="64"><script type="text/plain">
+        // 낱개 컨트롤 셋: 같은 element를 style만 바꿔 쓴다.
+        // 상태는 앱 것이고 element는 "뒤집자"는 메시지만 낸다 — 스스로 바뀌지 않는다.
+        const auto make_check = [](std::u8string owner, const luil::check_style style, std::u8string label, const bool checked) {
+            luil::check_config config {};
+            config.owner = owner;
+            config.style = style;
+            config.label = std::move(label);
+            config.checked = checked;
+            config.toggle = luil::make_message_action(check_intent { std::move(owner) });
+            return std::make_unique<luil::check_element>(std::move(config));
+        };
+
+        luil::stack_config checks_config {};
+        auto checks { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"checks" }, checks_config) };
+        checks->add(make_check(u8"wrap", luil::check_style::checkbox, u8"줄 바꿈 (checkbox)", state.wrap_lines), luil::check_row_height);
+        checks->add(make_check(u8"metric", luil::check_style::radio, u8"미터법 (radio)", state.use_metric), luil::check_row_height);
+        checks->add(make_check(u8"dark", luil::check_style::toggle_switch, u8"어두운 미리보기 (switch)", state.dark_preview), luil::check_row_height);
+        const float checks_height { 3.0f * luil::check_row_height };
+</script></div>
+        <div class="prose">
+          <p>마지막은 logic thread의 <code>handle</code>이다. 메시지의 <code>owner</code>로 어느 상태를 뒤집을지 가른다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-src="examples/widgets/app.cpp:82-92" data-path="examples/widgets/app.cpp" data-start="82"><script type="text/plain">
+        // 뒤집는 것은 앱이다. element는 어느 것인지만 말한다.
+        if (const auto* const check { message.get<check_intent>() }; check != nullptr)
+        {
+            if (check->owner == u8"wrap")
+                state_.wrap_lines = state_.wrap_lines == false;
+            else if (check->owner == u8"metric")
+                state_.use_metric = state_.use_metric == false;
+            else if (check->owner == u8"dark")
+                state_.dark_preview = state_.dark_preview == false;
+            return;
+        }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>켜짐은 앱 상태(<code>wrap_lines</code> 따위)다. 체크는 <code>toggle</code> 액션이 낸 메시지만 돌려주고, 뒤집는 것은 <code>handle</code>이다.</li>
+            <li><code>owner</code>는 id <code>{ check, owner }</code>의 일부다. 같은 화면에서 체크마다 달라야 하고, 이 예는 같은 <code>owner</code>를 메시지에도 실어 어느 체크인지 가린다.</li>
+            <li>라벨 텍스트까지 줄 전체가 눌린다. 라벨은 한 줄이고, 폭이 모자라면 끝을 …로 줄인다.</li>
+            <li>다음 frame이 새 <code>state_</code>로 체크를 처음부터 다시 짓는다. 그 사이 체크는 옛 값으로 그려진다.</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-mixed">일부 켜짐: 폴더의 "모두 선택" 만들기</h3>
+        <div class="prose">
+          <p>자식들의 상태를 <code>aggregate_check</code>로 모아 부모의 <code>checked</code>·<code>mixed</code>에 싣는다. 데모 작업대의 "모두 스테이지" 체크다. 부모 체크를 누르면 무엇이 될지는 아래 <code>handle</code>의 갈래가 정한다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1060-1071" data-path="examples/demo/workbench_page.cpp" data-start="1060"><script type="text/plain">
+        // 전체 스테이지 체크다. 일부만 스테이지했으면 일부 상태로 그리고 읽힌다.
+        std::vector<luil::check_state> states {};
+        for (const change& item : changes_)
+            states.push_back(item.staged ? luil::check_state::checked : luil::check_state::unchecked);
+        const luil::check_state all { luil::aggregate_check(states) };
+        luil::check_config all_config {};
+        all_config.owner = u8"workbench-stage-all";
+        all_config.label = u8"모두 스테이지";
+        all_config.checked = all == luil::check_state::checked;
+        all_config.mixed = all == luil::check_state::mixed;
+        all_config.toggle = luil::make_message_action(workbench_stage_all_intent {});
+        row->add_fit(std::make_unique<luil::check_element>(std::move(all_config)));
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:766-774" data-path="examples/demo/workbench_page.cpp" data-start="766"><script type="text/plain">
+        if (message.get<workbench_stage_all_intent>() != nullptr)
+        {
+            const bool all { std::all_of(changes_.begin(), changes_.end(), [](const change& item) { return item.staged; }) };
+            std::vector<std::u8string> keys {};
+            for (const change& item : changes_)
+                keys.push_back(item.path);
+            stage_changes(all ? u8"모두 스테이지 취소" : u8"모두 스테이지", keys, all == false);
+            return true;
+        }
+</script></div>
+        <div class="prose">
+          <p>저장소에는 부모 체크만 있고 자식 줄까지 함께 짓는 예제는 없다. 폴더 하나와 그 안의 파일들을 묶어 썼다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-label="부모와 자식이 함께 있는 삼상 체크 (직접 작성)" data-compile="pre-tristate"><script type="text/plain">
+constexpr luil::ui_element_kind kind_layout { luil::application_element_kind(0) };
+
+// 앱 상태: 폴더 하나와 그 안의 파일들이다.
+struct file_entry
+{
+    std::u8string path {};
+    bool selected { false };
+};
+
+struct folder_state
+{
+    std::vector<file_entry> files {};
+};
+
+struct toggle_folder_intent
+{
+};
+
+struct toggle_file_intent
+{
+    std::u8string path {};
+};
+
+[[nodiscard]] std::unique_ptr<luil::ui_element> make_folder_checks(const folder_state& state)
+{
+    // 부모의 상태는 자식에서 모은다. 모두 켜짐/모두 꺼짐/그 밖은 일부다.
+    std::vector<luil::check_state> children {};
+    for (const file_entry& file : state.files)
+        children.push_back(file.selected ? luil::check_state::checked : luil::check_state::unchecked);
+    const luil::check_state folder { luil::aggregate_check(children) };
+
+    auto column { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"folder" }, luil::stack_config {}) };
+    luil::check_config parent {};
+    parent.owner = u8"folder";
+    parent.label = u8"src";
+    parent.checked = folder == luil::check_state::checked;
+    parent.mixed = folder == luil::check_state::mixed;
+    parent.toggle = luil::make_message_action(toggle_folder_intent {});
+    column->add(std::make_unique<luil::check_element>(std::move(parent)), luil::check_row_height);
+
+    for (const file_entry& file : state.files)
+    {
+        luil::check_config child {};
+        // owner는 화면 안에서 유일해야 한다 (id = { check, owner }).
+        child.owner = u8"file:" + file.path;
+        child.label = file.path;
+        child.checked = file.selected;
+        child.toggle = luil::make_message_action(toggle_file_intent { file.path });
+        column->add(std::make_unique<luil::check_element>(std::move(child)), luil::check_row_height);
+    }
+    return column;
+}
+
+// logic thread의 처리다. 일부 상태에서 누르면 모두 켠다 (Windows 탐색기·Qt의 기본).
+void handle_toggle_folder(folder_state& state)
+{
+    const bool all { std::all_of(state.files.begin(), state.files.end(), [](const file_entry& file) { return file.selected; }) };
+    for (file_entry& file : state.files)
+        file.selected = all == false;
+}
+
+void handle_toggle_file(folder_state& state, const toggle_file_intent& intent)
+{
+    for (file_entry& file : state.files)
+        if (file.path == intent.path)
+            file.selected = file.selected == false;
+}
+</script></div>
+        <script type="text/plain" id="pre-tristate" data-prelude>
+#include "luil/ui/check_element.h"
+#include "luil/ui/stack_element.h"
+#include "luil/ui/ui_element.h"
+#include <algorithm>
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
+namespace sample {
+/*SAMPLE*/
+}
+</script>
+        <div class="prose">
+          <ul>
+            <li>부모의 값은 저장하지 않는다. frame마다 자식에서 다시 모은다.</li>
+            <li>손주가 있는 트리라면 자식의 상태를 <code>check_state::mixed</code>로 넘겨도 된다. 하나라도 일부면 부모도 일부다 (<code>check_element_tests.cpp:133</code>).</li>
+            <li><code>mixed</code>는 <code>checkbox</code>에만 뜻이 있다. 참이면 <code>checked</code>보다 앞서 가운데 줄로 그리고 보조 기술은 일부 상태로 읽는다.</li>
+            <li>행이 많으면 테이블의 체크 칸(<code>table_config::check_column</code>·<code>check_state_of</code>·<code>toggle_check</code>)이 이미 있다 (<a class="xref" href="c-table.html">테이블</a>). 리스트의 계층 위 집계는 <a class="xref" href="lists.html#build-check">행의 체크 박스</a>에 있다.</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-labelless">라벨이 칸 밖에 있는 체크 만들기</h3>
+        <div class="prose">
+          <p><code>label</code>을 비우면 컨트롤만 그린다. 이름은 <code>tooltip</code>으로 주고, <code>toggle</code>을 함께 준다. 라이브러리 안에서는 테이블의 체크 칸이 같은 방식이다. 아래는 "메일 [ ]  푸시 [ ]"처럼 라벨이 칸 밖에 있는 줄이다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-label="라벨이 칸 밖에 있는 한 줄 (직접 작성)" data-compile="pre-labelless"><script type="text/plain">
+constexpr luil::ui_element_kind kind_layout { luil::application_element_kind(0) };
+constexpr luil::ui_element_kind kind_text { luil::application_element_kind(1) };
+
+struct toggle_notify_intent
+{
+    std::u8string channel {};
+};
+
+// "메일 [ ]  푸시 [ ]"처럼 라벨이 칸 밖에 있는 한 줄이다.
+[[nodiscard]] std::unique_ptr<luil::ui_element> make_channel_row(const std::u8string& channel, const std::u8string& title, const bool on)
+{
+    luil::stack_config row_config {};
+    row_config.direction = luil::stack_direction::row;
+    row_config.spacing = 8.0f;
+    auto row { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"row:" + channel }, row_config) };
+    row->add_flexible(std::make_unique<luil::label_element>(luil::ui_element_id { kind_text, u8"title:" + channel }, luil::label_config { .text = title }));
+
+    luil::check_config check {};
+    check.owner = u8"notify:" + channel;
+    check.checked = on;
+    // 라벨이 비면 보조 기술의 이름은 접근 이름 → search label → 툴팁 순서로 찾는다.
+    // tooltip은 toggle이 있을 때만 걸린다. 둘을 함께 준다.
+    check.tooltip = title;
+    check.toggle = luil::make_message_action(toggle_notify_intent { channel });
+    // 라벨이 없으면 preferred_size가 안쪽 여백 + 표시 부분 폭만 답한다 (add_fit이 그것을 쓴다).
+    row->add_fit(std::make_unique<luil::check_element>(std::move(check)));
+    return row;
+}
+</script></div>
+        <script type="text/plain" id="pre-labelless" data-prelude>
+#include "luil/ui/check_element.h"
+#include "luil/ui/label_element.h"
+#include "luil/ui/stack_element.h"
+#include "luil/ui/ui_element.h"
+#include <memory>
+#include <string>
+#include <utility>
+namespace sample {
+/*SAMPLE*/
+}
+</script>
+        <div class="prose">
+          <ul>
+            <li>접근 이름은 라벨이 있으면 라벨이고, 없으면 <code>set_access_name</code> → <code>set_search_label</code> → 툴팁 순서로 찾는다 (<code>ui_element.cpp:180</code>).</li>
+            <li>표시 폭만 따로 맞춰 여러 줄을 세우려면 <code>indicator_width_for</code>를 쓴다. 체크박스·라디오는 14, 스위치는 30, 버튼 모양은 0이다.</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-readonly">눌리지 않는 체크 만들기</h3>
+        <div class="prose">
+          <p>바꿀 수 없는 자리에 바꾸는 시늉을 두지 않는다. <code>toggle</code>을 주지 않으면 체크는 상태만 보이고 눌리지 않는다. 손 커서도 툴팁도 Tab 자리도 없다. 테스트가 이 계약을 잠근다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/check_element_tests.cpp:48-66" data-path="tests/check_element_tests.cpp" data-start="48"><script type="text/plain">
+TEST_CASE("A check control without a toggle action is not interactive", "[ui][check]")
+{
+    // "없는 것은 두지 않는다": 바꿀 수 없는 자리에 바꾸는 시늉을 두지 않는다.
+    luil::check_config plain {};
+    plain.owner = u8"readonly";
+    plain.label = u8"읽기 전용";
+    plain.tooltip = u8"바꿀 수 없다";
+    const luil::check_element quiet { plain };
+    REQUIRE(quiet.interactive() == false);
+    REQUIRE(quiet.cursor() == luil::ui_cursor::inherit);
+    REQUIRE(quiet.tooltip().empty());
+
+    luil::check_config live { plain };
+    live.toggle = make_toggle(u8"readonly");
+    const luil::check_element active { live };
+    REQUIRE(active.interactive());
+    REQUIRE(active.cursor() == luil::ui_cursor::hand);
+    REQUIRE(active.tooltip() == u8"바꿀 수 없다");
+}
+</script></div>
+        <div class="prose">
+          <p>잠깐 눌리지 않게 하려면 <code>toggle</code>을 두고 그 체크에 <code>set_enabled(false)</code>를 부른다. 흐리게 그려지고 Tab 순서에서 빠지며, 눌러도 아무것도 나가지 않는다 (<a class="xref" href="#troubleshooting">문제 해결</a>).</p>
+        </div>
+
+        <h3 id="usage-target">같은 메시지가 두 번 와도 같은 상태가 되게 하기</h3>
+        <div class="prose">
+          <p>위 예제들의 메시지는 "뒤집어라"다. 받을 때마다 현재 값을 뒤집는다. 메시지에 목표 값을 실으면 같은 메시지를 두 번 처리해도 상태가 같다. 모바일 데모의 "페이지 전환" 스위치가 그렇게 짓는다 (스위치도 같은 <code>check_element</code>다).</p>
+        </div>
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/device_page.h:77-81" data-path="examples/mobile_demo/device_page.h" data-start="77"><script type="text/plain">
+    // 페이지를 바꿀 때 화면 전환을 쓸지다 (docs/page-transition-design.md). 셸이 읽는다.
+    struct page_transition_toggle_intent
+    {
+        bool enabled { true };
+    };
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/device_page.cpp:257-262" data-path="examples/mobile_demo/device_page.cpp" data-start="257"><script type="text/plain">
+        luil::check_config transition {};
+        transition.owner = u8"page-transition";
+        transition.style = luil::check_style::toggle_switch;
+        transition.label = u8"페이지 전환";
+        transition.checked = page_transition_;
+        transition.toggle = luil::make_message_action(page_transition_toggle_intent { page_transition_ == false });
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/device_page.cpp:195-199" data-path="examples/mobile_demo/device_page.cpp" data-start="195"><script type="text/plain">
+        if (const auto* const transition { message.get<page_transition_toggle_intent>() }; transition != nullptr)
+        {
+            page_transition_ = transition->enabled;
+            return true;
+        }
+</script></div>
+        <div class="prose">
+          <p>메시지가 <code>page_transition_ == false</code>를 싣는다. 만들 때의 값을 뒤집은 목표다. <code>handle</code>은 그 값을 그대로 대입한다.</p>
+        </div>
+
+        <h3 id="usage-layout">레이아웃에 담기</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>담는 법</th><th>폭</th><th>높이</th></tr></thead>
+            <tbody>
+              <tr><td>세로 stack에 <code>add(체크, check_row_height)</code></td><td>stack이 준 폭 전부. 라벨까지 줄 전체가 눌린다. <code>.cross_length</code>를 주면 그 폭이다 (<code>stack_element.h:73</code>)</td><td><code>height_for</code> × 배율. 칸을 더 키워도 위쪽만 체크다</td></tr>
+              <tr><td>가로 stack에 <code>add_fit(체크)</code></td><td><code>preferred_size</code>: 안쪽 여백 4 + 표시 폭 + 4. 라벨이 있으면 간격 8 + 라벨 폭(올림)을 더한다</td><td><code>height_for</code></td></tr>
+              <tr><td>라벨 없는 체크 여럿의 줄 맞춤</td><td>담는 쪽이 <code>indicator_width_for</code>로 정한다</td><td><code>height_for</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <ul>
+            <li>높이는 칸이 아니라 설정이 정한다. 담는 쪽은 레이아웃에 <code>check_element::height_for(config)</code>와 같은 값을 쓴다. <code>arrange</code>가 bounds 높이를 <code>height_for</code> × 배율로 잡는다 (<code>check_element.cpp:125</code>, <code>check_element_tests.cpp:30</code>).</li>
+            <li>라벨 폭은 스타일의 본문 폰트로 잰다. 그리기와 같은 폰트다 (<code>measure_context::style_metrics</code>).</li>
+            <li>버튼 모양(<code>toggle_button</code>·<code>toggle_chip</code>)은 높이가 28이다. 체크박스 줄 높이 24로 담으면 안 된다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="config" data-tab="설정">
+        <header class="sec-head">
+          <h2>설정 구조체와 크기 상수</h2>
+          <p class="lede">선언 원문이다. 주석이 곧 설명이고, 표는 자주 찾는 필드만 추렸다. 모든 필드는 <a class="xref" href="api.html#check-config">API 찾아보기</a>에 있다.</p>
+        </header>
+
+        <h3 id="config-style"><code>check_style</code></h3>
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/check_element.h:9-28" data-path="include/luil/ui/check_element.h" data-start="9"><script type="text/plain">
+    // 낱개 컨트롤이 그려지는 모양이다.
+    // 넷은 **그리는 모양만 다르고 계약이 같다** — 상태를 설정으로 받아 그리고,
+    // 바꾸자는 메시지만 낸다. 무엇이 바뀌는지(뒤집기·고르기)는 앱이 액션으로 정한다.
+    enum class check_style
+    {
+        // 네모와 체크 표시다.
+        checkbox,
+        // 동그라미와 안쪽 점이다. 낱개 배타 선택에 쓴다.
+        //  - 서로 배타적인 묶음은 `choice_group_element`가 낫다.
+        radio,
+        // 미끄러지는 손잡이가 있는 스위치다. 켬/끔이 즉시 반영되는 설정에 쓴다.
+        toggle_switch,
+        // 누른 상태가 남는 글자 버튼이다. 배타 선택은 choice_group으로 묶는다.
+        toggle_button,
+        // 따로 켜고 끄는 알약 모양 칩이다. 켜지면 체크 표시가 붙고 옅은 강조 바탕에 강조 테를 두른다.
+        //  - 서식·거르기처럼 여럿을 함께 켜는 줄에 쓴다. 높이는 글자 버튼과 같다.
+        //  - 폭은 켬/끔과 무관하게 같다 — 체크 자리를 늘 비워 두고 꺼지면 글을 가운데로 옮긴다.
+        //    줄에 맞춰 놓은 칩이 누를 때마다 들썩이지 않는다.
+        toggle_chip,
+    };
+</script></div>
+        <div class="prose">
+          <p>값은 다섯이다. 주석은 "넷"이라 적지만 코드가 정본이다. 모양마다 높이·표시 폭·접근 역할이 다르다 (<a class="xref" href="#overview">개요</a>의 표).</p>
+        </div>
+
+        <h3 id="config-check"><code>check_config</code></h3>
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/check_element.h:30-49" data-path="include/luil/ui/check_element.h" data-start="30"><script type="text/plain">
+    struct check_config
+    {
+        // 같은 화면에 여럿일 때 구분하는 키다.
+        std::u8string owner {};
+        check_style style { check_style::checkbox };
+        // 비어 있으면 컨트롤만 그린다 (표 안의 칸처럼 라벨이 밖에 있을 때).
+        std::u8string label {};
+        // 켜졌는지다 (앱 상태).
+        bool checked { false };
+        // 일부만 켜졌다 (앱 상태). 폴더 안의 몇 항목만 고른 것, 고른 항목들의 값이 서로 다른 것이다.
+        //  - 참이면 `checked`보다 앞서 가운데 줄로 그리고, 보조 기술은 일부 상태(Indeterminate)로 읽는다.
+        //  - 체크박스만 뜻이 있다. 라디오와 스위치에는 가운데 상태가 없어 무시한다.
+        //  - 누름은 지금처럼 `toggle` 하나다. 일부 상태에서 무엇이 될지는 앱이 정한다 (보통은 켜짐 —
+        //    Windows 탐색기와 Qt의 기본이다). 자식들의 상태를 모아 이 값을 정하는 것은 `aggregate_check`다.
+        bool mixed { false };
+        // 없으면 컨트롤이 눌리지 않는다.
+        // 바꿀 수 없는 자리에 바꾸는 시늉을 두지 않는다.
+        ui_action toggle {};
+        std::u8string tooltip {};
+    };
+</script></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>필드</th><th>기본값</th><th>뜻·주의</th></tr></thead>
+            <tbody>
+              <tr><td><code>owner</code></td><td>빈 텍스트</td><td>id <code>{ check, owner }</code>의 일부다. 같은 화면에서 유일해야 한다. 기본값이 비어 있어 owner를 안 준 체크 둘은 id가 같다</td></tr>
+              <tr><td><code>style</code></td><td><code>checkbox</code></td><td>다섯 모양 가운데 하나</td></tr>
+              <tr><td><code>label</code></td><td>빈 텍스트</td><td>비면 컨트롤만 그린다. 있으면 접근 이름이다. 한 줄이고, 폭이 모자라면 끝을 …로 줄인다</td></tr>
+              <tr><td><code>checked</code></td><td>거짓</td><td>앱 상태. 라디오 모양은 접근 정보에 <code>selected</code>로 간다</td></tr>
+              <tr><td><code>mixed</code></td><td>거짓</td><td>앱 상태. <code>checkbox</code>만 뜻이 있다. 참이면 <code>checked</code>보다 앞선다. 누름은 그대로 <code>toggle</code>이다</td></tr>
+              <tr><td><code>toggle</code></td><td>없음</td><td>없으면 눌리지 않고 Tab 자리도 손 커서도 툴팁도 없다</td></tr>
+              <tr><td><code>tooltip</code></td><td>빈 텍스트</td><td><strong><code>toggle</code>이 있을 때만 걸린다.</strong> 라벨이 비면 이것이 접근 이름이 된다</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 id="config-state"><code>check_state</code>와 <code>aggregate_check</code></h3>
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/check_element.h:51-62" data-path="include/luil/ui/check_element.h" data-start="51"><script type="text/plain">
+    // 체크 하나의 세 상태다.
+    enum class check_state
+    {
+        unchecked,
+        checked,
+        mixed,
+    };
+
+    // 자식들의 상태를 모은 부모의 상태다 (폴더의 체크).
+    //  - 모두 켜졌으면 켜짐, 모두 꺼졌으면 꺼짐, 그 밖(섞였거나 일부 상태인 자식이 있다)은 일부다.
+    //  - 자식이 없으면 꺼짐이다.
+    [[nodiscard]] check_state aggregate_check(std::span<const check_state> children) noexcept;
+</script></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>자식들의 상태</th><th>부모</th></tr></thead>
+            <tbody>
+              <tr><td>자식이 없다</td><td><code>unchecked</code></td></tr>
+              <tr><td>모두 <code>checked</code></td><td><code>checked</code></td></tr>
+              <tr><td>모두 <code>unchecked</code></td><td><code>unchecked</code></td></tr>
+              <tr><td><code>checked</code>와 <code>unchecked</code>가 섞였다</td><td><code>mixed</code></td></tr>
+              <tr><td><code>mixed</code>인 자식이 하나라도 있다 (손주가 섞였다)</td><td><code>mixed</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <p>판정은 <code>src/ui/check_element.cpp:88</code>의 순수 함수다. 첫 자식이 일부면 일부이고, 첫 자식과 다른 자식이 하나라도 있으면 일부다. 테스트가 다섯 경우를 모두 잠근다 (<code>check_element_tests.cpp:133</code>).</p>
+        </div>
+
+        <h3 id="config-size">크기 상수와 <code>check_element</code></h3>
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/check_element.h:64-97" data-path="include/luil/ui/check_element.h" data-start="64"><script type="text/plain">
+    // 컨트롤 한 줄의 높이와 표시 부분의 크기다 (논리 픽셀).
+    inline constexpr float check_row_height { 24.0f };
+    inline constexpr float check_box_size { 14.0f };
+    inline constexpr float check_switch_width { 30.0f };
+    inline constexpr float check_switch_height { 16.0f };
+
+    // 체크박스·라디오·스위치 한 개다.
+    // 상태는 앱이 갖고 element는 그것을 그린 뒤 바꾸자는 메시지만 낸다.
+    // 라벨까지 포함한 줄 전체가 눌린다 — 작은 네모만 겨냥하게 하지 않는다.
+    class check_element final : public ui_element
+    {
+    public:
+        explicit check_element(check_config config);
+
+        // 이 설정으로 차지할 높이다 (논리 픽셀).
+        // 담는 쪽이 배치(stack의 길이)에 같은 값을 쓴다.
+        [[nodiscard]] static float height_for(const check_config& config) noexcept;
+        // 표시 부분이 차지하는 폭이다 (논리 픽셀).
+        // 라벨 없이 여럿을 줄 맞춰 놓을 때 담는 쪽이 쓴다.
+        [[nodiscard]] static float indicator_width_for(const check_config& config) noexcept;
+
+        void arrange(const arrange_context& context) override;
+        void draw(draw_context& context, const interaction_snapshot& interaction) const override;
+        [[nodiscard]] access_info accessibility() const override;
+        // 표시 부분과 라벨 한 줄을 그리는 그 자리 그대로 더한 폭(양옆 안쪽 여백 포함)과 `height_for` 높이다.
+        //  - 라벨 글은 스타일의 본문 글자로 잰다 (`measure_context::style_metrics`). 그리기와 같은 글꼴이다.
+        [[nodiscard]] std::optional<size_f> preferred_size(const measure_context& context, float available_width) const override;
+
+    private:
+        // 표시 부분이 놓이는 자리다 (물리 픽셀).
+        [[nodiscard]] rect_f indicator_bounds(float scale) const noexcept;
+
+        check_config config_ {};
+    };
+</script></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>이름</th><th>값 (논리 픽셀)</th><th>뜻</th></tr></thead>
+            <tbody>
+              <tr><td><code>check_row_height</code></td><td>24</td><td>체크박스·라디오·스위치 한 줄의 높이. <code>height_for</code>의 답이다</td></tr>
+              <tr><td><code>check_box_size</code></td><td>14</td><td>체크박스·라디오의 표시 부분. <code>indicator_width_for</code>의 답이다</td></tr>
+              <tr><td><code>check_switch_width</code> · <code>check_switch_height</code></td><td>30 · 16</td><td>스위치 트랙</td></tr>
+              <tr><td>안쪽 여백 · 표시와 라벨 사이</td><td>4 · 8</td><td><code>check_element.cpp</code>의 상수다 (22–24행). 공개 이름은 없다</td></tr>
+              <tr><td><code>text_button_height</code></td><td>28</td><td>버튼 모양(<code>toggle_button</code>·<code>toggle_chip</code>)의 높이</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <ul>
+            <li><code>height_for</code>는 버튼 모양이면 28, 아니면 24다. <code>indicator_width_for</code>는 버튼 모양이면 0, 스위치면 30, 아니면 14다 (<code>check_element.cpp:113</code>).</li>
+            <li>색은 팔레트 역할로만 고른다. 꺼진 표시의 선은 <code>control_border</code>, 켜진 채움은 <code>accent</code>, 체크 표시와 가운데 줄은 <code>accent_foreground</code>다. 비활성 체크는 선·채움·라벨이 <code>disabled_foreground</code>다.</li>
+            <li>체크에는 애니메이션이 없다. <code>check_element</code>는 <code>next_update</code>를 구현하지 않아 상태가 바뀌면 다음 frame에 바로 새 모양으로 선다.</li>
+          </ul>
+        </div>
+
+        <h3 id="config-common">공통 설정 (<code>ui_element</code>)</h3>
+        <div class="prose">
+          <p>생성자는 <code>toggle</code>이 있을 때만 손 커서, 툴팁, <code>left_click</code> 액션을 건다 (<code>check_element.cpp:101</code>). 그 밖의 설정은 <code>ui_element</code>의 함수로 준다.</p>
+        </div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>함수</th><th>체크에서의 뜻</th></tr></thead>
+            <tbody>
+              <tr><td><code>set_enabled(false)</code></td><td>흐리게 그리고 누름을 막는다. Tab 순서에서도 빠진다. hover 바탕도 서지 않는다. 부모에서 이어지지 않으므로 체크마다 부른다</td></tr>
+              <tr><td><code>set_access_name</code></td><td>화면에 뜨지 않는 접근 이름. <code>label</code>이 비었을 때만 쓰인다</td></tr>
+              <tr><td><code>set_search_label</code></td><td>접근 이름을 찾는 순서의 둘째다 (<code>set_access_name</code> 다음, 툴팁 앞)</td></tr>
+              <tr><td><code>set_preserve_pointer_focus(true)</code></td><td>눌러도 논리 포커스를 가져오지 않는다. 편집 칸 옆 서식 툴바에서 쓴다 (<a class="xref" href="c-toggle-button.html#usage">토글 버튼</a>)</td></tr>
+              <tr><td><code>set_tab_stop</code></td><td>Tab 자리 판정(기본: <code>toggle</code> 액션이 있는가)을 뒤집는다. 테이블의 체크 칸은 이것으로 Tab에서 빠진다</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="sec" id="events" data-tab="이벤트">
+        <header class="sec-head">
+          <h2>누름은 뗀 순간 toggle 메시지가 된다</h2>
+          <p class="lede">체크는 콜백을 부르지 않는다. 앱이 준 <code>toggle</code> 액션이 메시지를 만들고, 체크는 그것을 돌려줄 뿐이다. 다섯 모양이 모두 같다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>이벤트</th><th>나가는 것</th><th>스레드</th></tr></thead>
+            <tbody>
+              <tr><td>체크 줄(라벨 포함)을 누르고 같은 줄 위에서 뗀다</td><td><code>toggle</code> 액션이 돌려준 <code>input_action</code> 목록. 보통 앱 메시지 하나다. 문맥 좌표는 물리 픽셀이다</td><td>input</td></tr>
+              <tr><td>포커스된 체크에서 Space·Enter (Shift는 허용)</td><td>같은 액션. 좌표는 bounds 한가운데. 정책의 <code>on_click</code>이 먼저 불린다</td><td>input</td></tr>
+              <tr><td>Ctrl·Alt·Meta와 함께 Space·Enter</td><td>체크를 뒤집지 않고 앱 단축키로 흐른다</td><td>input</td></tr>
+              <tr><td>일부 켜짐(<code>mixed</code>)인 체크를 누른다</td><td>같은 <code>toggle</code> 하나다. 일부용 메시지는 없다</td><td>input</td></tr>
+              <tr><td>보조 기술의 Toggle</td><td><code>checked</code>가 실려 있으면 클릭과 같은 액션. <code>access_click_event</code>로 input thread를 지나 정책 훅 뒤에 나간다</td><td>UI → input</td></tr>
+              <tr><td>비활성 체크를 누른다</td><td>아무것도 나가지 않는다. hit는 되므로 마우스를 올리면 툴팁은 뜬다</td><td>—</td></tr>
+              <tr><td><code>toggle</code>이 없는 체크를 누른다</td><td>아무것도 나가지 않는다. hit도 되지 않는다</td><td>—</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>한 번의 누름이 지나가는 길</h3>
+        <ol class="ck-path">
+          <li><span class="who">사용자</span>체크 줄 아무 데나 누르고 뗀다. 또는 포커스가 선 체크에서 Space·Enter를 친다.</li>
+          <li><span class="who">input thread</span><code>interaction_controller</code>가 그 체크의 <code>left_click</code> 액션(곧 <code>toggle</code>)을 부른다.</li>
+          <li><span class="who">input thread</span>액션이 <code>input_action</code> 목록을 돌려준다. 보통 <code>make_message_action(intent)</code>로 싼 앱 메시지 하나다.</li>
+          <li><span class="who">logic thread</span>앱의 <code>handle</code>이 메시지를 받아 켜짐을 바꾼다. 일부 켜짐에서 무엇이 될지도 여기서 정한다.</li>
+          <li><span class="who">logic thread</span>다음 frame이 새 값으로 체크를 처음부터 다시 짓는다.</li>
+        </ol>
+
+        <h3>앱이 할 일</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>받은 메시지</th><th>앱이 할 일 (logic thread)</th></tr></thead>
+            <tbody>
+              <tr><td>체크의 intent</td><td>그 체크의 상태를 바꾼다. 다음 frame이 새 <code>checked</code>로 짓는다. 그 사이 체크는 옛 값으로 그려진다</td></tr>
+              <tr><td>일부 켜짐인 체크의 intent</td><td>다음 상태를 정한다. 보통 켜짐이다. 데모는 "모두 켜졌으면 모두 끄고, 그 밖에는 모두 켠다" (<code>workbench_page.cpp:766</code>)</td></tr>
+              <tr><td>부모 체크의 상태</td><td>저장하지 않는다. frame마다 자식의 상태로 <code>aggregate_check</code>를 다시 불러 <code>checked</code>·<code>mixed</code>에 싣는다</td></tr>
+              <tr><td>할 일이 없어진 체크</td><td>다음 frame에서 <code>toggle</code>을 비우거나 <code>set_enabled(false)</code>로 끈다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">액션은 input thread나 UI thread에서 불린다</span>액션 람다는 앱 상태를 참조로 잡지 않는다. build 때의 값을 <strong>값으로 캡처</strong>해 메시지만 짓는다. 상태를 바꾸는 곳은 logic thread의 <code>handle</code> 하나다 (<a class="xref" href="messaging.html#s9">input_action</a>).</div></div>
+        <div class="prose">
+          <p>이 element는 메뉴와 달리 키 반복을 거르지 않는다. 실행 키 경로(<code>ui_interaction.cpp:4319</code>)가 <code>key_pressed_event::repeat</code>를 보지 않는다. 키를 누르고 있는 동안 체크가 거듭 뒤집히는지는 실제 기기에서 돌려 보지 않았다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="keyboard" data-tab="키보드·접근성">
+        <header class="sec-head">
+          <h2>Space·Enter, 포커스, 보조 기술</h2>
+          <p class="lede">낱개 체크는 각자 Tab 자리이고 Space·Enter로 실행된다. 보조 기술에는 모양마다 역할이 다르고 켜짐과 일부 켜짐이 상태로 실린다.</p>
+        </header>
+
+        <h3>체크의 키</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>키</th><th>포커스 자리</th><th>하는 일</th><th>근거</th></tr></thead>
+            <tbody>
+              <tr><td>Space · Enter (Shift 허용)</td><td><code>toggle</code>이 있는 활성 체크</td><td>그 액션을 클릭과 같은 길로 실행</td><td><code>ui_interaction.cpp:4319</code></td></tr>
+              <tr><td>Ctrl·Alt·Meta + Space·Enter</td><td>어디든</td><td>실행하지 않고 정책으로 흐른다 (macOS Command도 같다)</td><td><code>ui_events.h:509</code></td></tr>
+              <tr><td>Tab · Shift+Tab</td><td>—</td><td><code>toggle</code>이 있고 활성인 체크에 선다. 그리기 순서가 Tab 순서다</td><td><code>ui_element.cpp:420</code>, <code>ui_element.cpp:466</code></td></tr>
+              <tr><td>화살표 · Home · End</td><td>낱개 체크</td><td>체크가 받지 않는다. 체크는 포커스 그룹을 세우지 않는다. 그룹 안 이동은 <a class="xref" href="c-radio-group.html">라디오 그룹</a>이 맡는다</td><td><code>check_element.cpp:101</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>포커스</h3>
+        <div class="prose">
+          <ul>
+            <li><strong>누를 수 있으면 Tab 자리다.</strong> <code>tab_stop()</code>의 기본값은 <code>left_click</code> 액션이 있는가다. <code>toggle</code>이 없는 체크는 hit도 Tab도 아니다 (<code>check_element_tests.cpp:48</code>).</li>
+            <li>비활성 체크는 Tab 순서에서 빠진다. 포커스 판정(<code>focusable</code>)이 <code>enabled</code>를 본다.</li>
+            <li>누르면 그 체크가 논리 포커스를 받지만 테는 그리지 않는다. 테는 키보드로 옮긴 포커스에만 선다 (<code>ui_interaction.cpp:1437</code>).</li>
+            <li>포커스 테는 체크가 그리지 않고 tree가 체크 밖에 폭 2 논리 픽셀로 얹는다 (<code>ui_tree.cpp:711</code>).</li>
+            <li><code>set_preserve_pointer_focus(true)</code>를 단 체크는 눌러도 포커스를 가져오지 않는다. 입력 칸의 포커스와 조합이 그대로 남는다.</li>
+            <li>같은 id가 둘이면 그리기 순서의 첫 element가 임자가 되고 <code>ui_tree::duplicate_ids</code>에 드러난다.</li>
+          </ul>
+        </div>
+
+        <h3>보조 기술이 읽는 것</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>모양</th><th>역할</th><th>상태</th><th>Windows (UIA)</th><th>macOS (AX)</th></tr></thead>
+            <tbody>
+              <tr><td><code>checkbox</code></td><td><code>check_box</code></td><td><code>checked</code>, <code>mixed</code></td><td>CheckBox + Toggle (On · Off · Indeterminate)</td><td><code>AXCheckBox</code>, 값 0·1, 일부는 2</td></tr>
+              <tr><td><code>radio</code></td><td><code>radio_button</code></td><td><code>selected</code></td><td>RadioButton + SelectionItem, 선택 container 없음</td><td><code>AXRadioButton</code>, 값 0·1</td></tr>
+              <tr><td><code>toggle_switch</code></td><td><code>toggle_switch</code></td><td><code>checked</code></td><td>Button + Toggle (스위치 ControlType이 없다)</td><td><code>AXCheckBox</code>에 <code>AXSwitch</code> 하위 역할, 값 0·1</td></tr>
+              <tr><td><code>toggle_button</code> · <code>toggle_chip</code></td><td><code>button</code></td><td><code>checked</code></td><td>Button + Toggle (Invoke는 빠진다)</td><td><code>AXButton</code>. 값은 싣지 않고 <code>AXPress</code>가 토글이 된다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <ul>
+            <li><strong>이름.</strong> 라벨이 있으면 라벨이다. 라벨이 비면 접근 이름 → search label → 툴팁 순서다. 라벨이 있으면 <code>set_access_name</code>을 줘도 라벨이 이긴다 (<code>accessibility_tests.cpp:222</code>).</li>
+            <li><strong>Toggle 요청.</strong> <code>checked</code>가 실려 있을 때만 서고, 클릭과 같은 <code>toggle</code> 액션이 된다. 라디오는 <code>checked</code> 대신 <code>selected</code>라 Select로 간다 (<code>accessibility.cpp:73</code>).</li>
+            <li><strong>상태 변화 알림.</strong> Windows는 <code>checked</code>나 <code>mixed</code>가 바뀌면 ToggleState 변경 이벤트를 낸다 (<code>uia_provider.cpp:685</code>). macOS는 AXValue가 바뀔 때 알리므로 값이 없는 버튼 모양의 변화는 알리지 않는다 (<code>accessibility_mapping.cpp:448</code>). 코드로 읽은 결론이고 VoiceOver로 확인하지 않았다.</li>
+            <li><strong>iOS.</strong> 체크박스·스위치는 Button 특성이고 iOS 17부터 ToggleButton이 더해진다. 켜짐은 값이 아니라 Selected 특성이다. 일부 켜짐은 켜졌다고 말하지 않는다 (<code>accessibility_ios.mm:266</code>, <code>accessibility_ios.mm:306</code>).</li>
+            <li><strong>Android.</strong> 접근 역할과 상태를 소비하는 코드를 <code>src/android</code> 아래에서 찾지 못했다. 역할의 대응 전체는 <a class="xref" href="accessibility.html">접근성</a> 문서에 있다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="platforms" data-tab="플랫폼">
+        <header class="sec-head">
+          <h2>체크 코드는 하나, 다른 것은 입력 장치와 접근성 다리</h2>
+          <p class="lede"><code>check_element</code>의 그리기와 판정에는 플랫폼 분기가 없다. 차이는 입력 장치, OS가 알리는 상태, 접근성 다리에서 난다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>항목</th><th>내용</th></tr></thead>
+            <tbody>
+              <tr><td>터치의 hover</td><td>없다. hover 바탕은 포인터가 올라 있을 때만 서므로 터치에서는 눌림 바탕만 보인다</td></tr>
+              <tr><td>터치 크기</td><td>체크 줄 24 논리 픽셀이다. 판정 영역을 넓히는 장치가 없다. 칸을 키워도 bounds는 <code>height_for</code>로 고정이다. 모바일 데모는 체크를 44 높이의 칸에 담지만(<code>examples/mobile_demo/common.h:203</code>) 눌리는 곳은 그 위쪽 24다. <code>arrange</code>를 읽은 결론이고 기기에서 재 보지 않았다</td></tr>
+              <tr><td>실행 키를 막는 수식 키</td><td>Ctrl·Alt·Meta. macOS Command도 같다 (<code>shortcut_modifier_down</code>). iOS 하드웨어 키보드에서의 동작은 코드에서 확인하지 않았다</td></tr>
+              <tr><td>접근 정보</td><td>Windows는 UIA, macOS는 AX, iOS는 UIAccessibility다. Android는 소비하는 코드가 없다 (<a class="xref" href="#keyboard">키보드·접근성</a>의 표)</td></tr>
+              <tr><td>고대비</td><td>일부 켜짐의 가운데 줄과 체크 표시는 팔레트의 짝(<code>accent</code>·<code>accent_foreground</code>)으로 그려져 대비가 산다 (<code>check_element.cpp:192</code>). 직접 켜 보지는 않았다</td></tr>
+              <tr><td>그리기</td><td>모든 플랫폼에서 같은 Skia 코드다. 라벨 폰트는 스타일의 본문 폰트다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <ul>
+            <li>iOS의 VoiceOver 특성은 코드(<code>accessibility_ios.mm</code>)로 읽은 것이고 실제 기기에서 돌려 보지 않았다.</li>
+            <li>Windows와 macOS의 접근성 결과도 코드를 따라 읽은 것이다. 스크린 리더로 직접 확인한 것은 이 문서에 없다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="troubleshooting" data-tab="문제 해결">
+        <header class="sec-head">
+          <h2>조용히 틀리는 자리</h2>
+          <p class="lede">오류 없이 체크가 켜지지 않거나, 두 체크가 겹치거나, 일부 켜짐이 안 보이는 경우다. 문제 상황 → 원인 → 해결 → 확인 순서로 적었다.</p>
+        </header>
+
+        <h3>체크를 눌러도 켜지지 않는다</h3>
+        <div class="prose"><ul>
+          <li><strong>원인.</strong> 체크는 스스로 뒤집지 않는다. 앱의 <code>handle</code>이 그 메시지로 상태를 바꾸지 않았거나, 다음 frame에 바뀐 값을 <code>checked</code>로 넘기지 않았다. 메시지의 <code>owner</code>로 갈랐는데 맞는 갈래가 없을 수도 있다.</li>
+          <li><strong>해결.</strong> <code>handle</code>에서 그 체크의 상태를 바꾸고, frame을 짓는 함수가 그 상태를 <code>checked</code>에 넣게 한다.</li>
+          <li><strong>확인.</strong> 누른 뒤 다음 frame의 <code>check_config::checked</code>가 바뀌어 있다.</li>
+        </ul></div>
+
+        <h3>체크가 눌리지 않고 Tab으로도 가지 않는다</h3>
+        <div class="prose"><ul>
+          <li><strong>원인.</strong> <code>toggle</code>이 없거나, <code>set_enabled(false)</code>로 비활성이다. <code>toggle</code>이 없으면 손 커서도 툴팁도 Tab 자리도 없다.</li>
+          <li><strong>해결.</strong> <code>toggle</code>에 <code>make_message_action(...)</code>을 준다. 비활성으로 둔 이유가 사라졌으면 다음 frame에서 다시 활성으로 둔다.</li>
+          <li><strong>확인.</strong> <code>tab_stop()</code>이 참이고 <code>ui_tree::focus_order()</code>에 그 체크의 id가 있다.</li>
+        </ul></div>
+
+        <h3>체크 둘이 같이 움직이거나 하나만 눌린다</h3>
+        <div class="prose"><ul>
+          <li><strong>원인.</strong> id가 같다. 체크의 id는 <code>{ check, owner }</code>이고 <code>owner</code>의 기본값은 빈 텍스트라서 owner를 안 준 체크 둘이 겹친다. 같은 id가 둘이면 그리기 순서의 첫 element가 임자가 되어 hover·포커스·Tab이 엉킨다.</li>
+          <li><strong>해결.</strong> 체크마다 화면 안에서 유일한 <code>owner</code>를 준다. 행마다 짓는 체크는 행 키를 붙인다 (<code>u8"file:" + path</code>).</li>
+          <li><strong>확인.</strong> 게시한 tree의 <code>ui_tree::duplicate_ids()</code>가 비어 있다.</li>
+        </ul></div>
+
+        <h3>일부 켜짐이 그려지지 않는다</h3>
+        <div class="prose"><ul>
+          <li><strong>원인.</strong> <code>mixed</code>는 <code>checkbox</code>에만 뜻이 있다. 스위치·라디오·토글 버튼·칩에 주면 그리기와 접근 정보 모두 무시한다 (<code>check_element.cpp:174</code>, <code>check_element.cpp:294</code>).</li>
+          <li><strong>해결.</strong> 일부 켜짐이 필요한 체크는 <code>style</code>을 <code>checkbox</code>로 둔다.</li>
+          <li><strong>확인.</strong> <code>accessibility().mixed</code>가 참이고 역할이 <code>check_box</code>다 (<code>check_element_tests.cpp:107</code>).</li>
+        </ul></div>
+
+        <h3>일부 켜짐을 눌렀더니 기대와 다른 상태가 된다</h3>
+        <div class="prose"><ul>
+          <li><strong>원인.</strong> 체크는 일부 켜짐에서도 <code>toggle</code> 하나만 낸다. 다음 상태는 앱이 정하는데 규칙을 정하지 않았다.</li>
+          <li><strong>해결.</strong> <code>handle</code>에서 정한다. 보통은 켜짐이다. 모두 켜졌으면 모두 끄고, 그 밖(일부 포함)은 모두 켠다.</li>
+          <li><strong>확인.</strong> 일부 → 켜짐 → 꺼짐 순으로 돈다.</li>
+        </ul></div>
+
+        <h3>부모 체크가 자식과 어긋난다</h3>
+        <div class="prose"><ul>
+          <li><strong>원인.</strong> 부모의 상태를 따로 저장해 두었다. 자식이 바뀌어도 부모 값이 그대로다.</li>
+          <li><strong>해결.</strong> 부모 값을 저장하지 않는다. frame마다 자식에서 <code>aggregate_check</code>로 다시 모은다. 손주가 있으면 자식 자리에 <code>check_state::mixed</code>를 넘긴다.</li>
+          <li><strong>확인.</strong> 자식 하나만 바꿔도 부모가 일부로 바뀐다.</li>
+        </ul></div>
+
+        <h3>라벨 없는 체크에 툴팁이 안 뜨고 스크린 리더가 이름을 못 읽는다</h3>
+        <div class="prose"><ul>
+          <li><strong>원인.</strong> <code>tooltip</code>은 <code>toggle</code>이 있을 때만 걸린다. 눌리지 않는 체크의 툴팁은 버려진다. 라벨이 비면 이름은 접근 이름 → search label → 툴팁 순서로 찾으므로 셋 다 비면 이름이 없다.</li>
+          <li><strong>해결.</strong> <code>label</code>을 비울 때는 <code>tooltip</code>과 <code>toggle</code>을 함께 준다. 읽기 전용이면 <code>set_access_name</code>을 준다.</li>
+          <li><strong>확인.</strong> <code>accessibility().name</code>이 원하는 텍스트다 (<code>accessibility_tests.cpp:238</code>).</li>
+        </ul></div>
+
+        <h3>체크가 가끔 원래대로 돌아간다</h3>
+        <div class="prose"><ul>
+          <li><strong>원인.</strong> 메시지가 "뒤집어라"이면 같은 메시지를 두 번 처리할 때 원래대로 돌아간다. 두 번 처리되는 경우를 재현해 보지는 않았다.</li>
+          <li><strong>해결.</strong> 메시지에 목표 값을 싣고 <code>handle</code>이 그 값을 대입한다 (<a class="xref" href="#usage-target">사용 예</a>).</li>
+          <li><strong>확인.</strong> 같은 메시지를 두 번 처리해도 상태가 같다.</li>
+        </ul></div>
+
+        <h3>줄 전체를 비활성으로 했는데 체크가 눌린다</h3>
+        <div class="prose"><ul>
+          <li><strong>원인.</strong> <code>set_enabled</code>는 부모에서 이어지지 않는다. 부모 stack을 비활성으로 해도 안의 체크는 활성이다.</li>
+          <li><strong>해결.</strong> 체크마다 <code>set_enabled(false)</code>를 부른다.</li>
+          <li><strong>확인.</strong> 체크가 <code>disabled_foreground</code>로 흐려지고 Tab이 건너뛴다.</li>
+        </ul></div>
+
+        <h3>라벨에서 먼 빈 곳도 눌린다</h3>
+        <div class="prose"><ul>
+          <li><strong>원인.</strong> 체크 줄은 칸 폭 전부가 bounds다. 세로 stack은 교차축 길이를 정하지 않은 자식에게 남는 폭을 다 주므로, 넓은 stack에 담으면 라벨 오른쪽의 빈 곳도 체크다 (<code>check_element.cpp:125</code>, <code>stack_element.h:73</code>).</li>
+          <li><strong>해결.</strong> 폭을 정해 담는다. 가로 stack이면 <code>add_fit</code>이다. 세로 stack이면 <code>.cross_length</code>를 준다. 데모의 줄 나눔 스위치가 <code>{ .length = policy_height, .cross_length = … }</code>로 담는다 (<code>basics_page.cpp:637</code>).</li>
+          <li><strong>확인.</strong> 라벨 끝에서 멀리 떨어진 곳을 눌러도 상태가 바뀌지 않는다.</li>
+        </ul></div>
+
+        <h3>긴 라벨이 …로 잘린다</h3>
+        <div class="prose"><ul>
+          <li><strong>원인.</strong> 라벨은 한 줄이다. 표시 부분을 뺀 남는 폭에 들지 않으면 끝을 …로 줄인다 (<code>draw_primitives.cpp:348</code>). 줄 바꿈은 없다.</li>
+          <li><strong>해결.</strong> 폭을 늘리거나 라벨을 줄인다. 긴 설명은 <code>label</code>을 비우고 옆에 <a class="xref" href="c-label.html">레이블</a>을 따로 둔다.</li>
+          <li><strong>확인.</strong> 체크 줄의 폭이 <code>preferred_size</code>의 폭 이상이다.</li>
+        </ul></div>
+
+        <h3 id="faq">자주 묻는 질문</h3>
+        <div class="faq-list">
+          <details class="faq"><summary>체크를 누르면 체크가 저절로 켜지나?</summary><div class="faq-a"><p class="faq-short">아니다. <code>toggle</code> 메시지만 나간다.</p><p>앱이 <code>handle</code>에서 상태를 바꾸고 다음 frame에 <code>checked</code>로 넘겨야 켜진다. 테스트도 "스스로 뒤집지 않는다"를 잠근다.</p></div></details>
+          <details class="faq"><summary>체크박스와 스위치는 언제 갈라 쓰나?</summary><div class="faq-a"><p class="faq-short">스위치는 켜고 끄는 즉시 적용되는 설정에 쓴다.</p><p>"저장"이나 "확인"을 눌러야 적용되는 폼에는 체크박스를 쓴다. 메시지와 동작은 같고 모양과 접근 역할(<code>toggle_switch</code>)만 다르다 (<a class="xref" href="c-toggle-switch.html">토글 스위치</a>).</p></div></details>
+          <details class="faq"><summary>"일부 선택" 체크는 어떻게 만드나?</summary><div class="faq-a"><p class="faq-short"><code>checkbox</code>에 <code>mixed = true</code>를 준다. 값은 <code>aggregate_check</code>로 모은다.</p><p>자식 상태를 <code>check_state</code>로 모아 넘기면 모두 켜짐·모두 꺼짐·일부가 나온다. <a class="xref" href="#overview">개요</a>의 실습에서 자식을 눌러 볼 수 있다.</p></div></details>
+          <details class="faq"><summary>일부 켜짐에서 누르면 무엇이 되나?</summary><div class="faq-a"><p class="faq-short">앱이 정한다. 보통은 켜짐이다.</p><p>Windows 탐색기와 Qt의 기본이 켜짐이다. 데모 작업대는 "모두 켜져 있지 않으면 모두 켠다"를 쓴다.</p></div></details>
+          <details class="faq"><summary>라디오 버튼 여럿은 <code>check_style::radio</code>로 만드나?</summary><div class="faq-a"><p class="faq-short">배타 그룹은 <code>choice_group_element</code>가 낫다.</p><p>Tab 한 자리, 화살표 이동, 이름 있는 <code>radio_group</code>이 따라온다. 낱개 라디오는 선택 container가 없어 보조 기술이 그룹으로 읽지 못한다 (<a class="xref" href="c-radio-button.html">라디오 버튼</a>, <a class="xref" href="c-radio-group.html">라디오 그룹</a>).</p></div></details>
+          <details class="faq"><summary>체크를 비활성으로 만들려면?</summary><div class="faq-a"><p class="faq-short"><code>set_enabled(false)</code>다.</p><p>선·채움·라벨이 <code>disabled_foreground</code>로 그려지고 포커스를 받지 않는다. 눌러도 아무것도 나가지 않는다.</p></div></details>
+          <details class="faq"><summary>비활성 체크에도 툴팁이 뜨나?</summary><div class="faq-a"><p class="faq-short">뜬다.</p><p>hit 판정은 <code>enabled</code>를 보지 않아 비활성 체크도 마우스가 올라오면 툴팁을 띄운다 (<code>ui_element.cpp:571</code>). 실행만 막힌다. "왜 못 누르나"를 툴팁으로 알릴 수 있다.</p></div></details>
+          <details class="faq"><summary>테이블 안 칸처럼 라벨 없는 체크의 이름은?</summary><div class="faq-a"><p class="faq-short"><code>label</code>을 비우고 <code>tooltip</code>과 <code>toggle</code>을 함께 준다.</p><p>툴팁은 <code>toggle</code>이 있을 때만 걸리므로 둘이 짝이다 (<a class="xref" href="#usage-labelless">사용 예</a>).</p></div></details>
+          <details class="faq"><summary>손가락으로 누르기 쉽게 체크를 키울 수 있나?</summary><div class="faq-a"><p class="faq-short">설정으로는 안 된다. 체크 줄은 24 논리 픽셀이다.</p><p>칸을 키워도 bounds 높이는 <code>height_for</code>에 고정이다. 판정 영역을 넓히는 장치를 코드에서 찾지 못했다 (<a class="xref" href="#platforms">플랫폼</a>).</p></div></details>
+          <details class="faq"><summary>체크박스 라벨을 두 줄로 쓸 수 있나?</summary><div class="faq-a"><p class="faq-short">없다. 라벨은 한 줄이다.</p><p>폭이 모자라면 끝을 …로 줄인다. 긴 설명이 필요하면 <code>label</code>을 비우고 레이블을 옆에 둔다.</p></div></details>
+        </div>
+      </section>
+
+      <section class="sec" id="related" data-tab="관련">
+        <header class="sec-head">
+          <h2>함께 보는 문서</h2>
+          <p class="lede">같은 <code>check_element</code>의 다른 모양, 비슷하게 고르는 컴포넌트, 긴 조리법, 바탕이 되는 개념이다.</p>
+        </header>
+        <h3>관련 컴포넌트</h3>
+        <ul class="hub-list">
+          <li><a href="c-radio-button.html"><span class="hub-t">라디오 버튼</span><span class="hub-d"><code>check_style::radio</code>. 낱개로 놓는 동그란 선택 칸이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-toggle-switch.html"><span class="hub-t">토글 스위치</span><span class="hub-d"><code>check_style::toggle_switch</code>. 켜고 끄는 즉시 적용되는 설정이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-toggle-button.html"><span class="hub-t">토글 버튼</span><span class="hub-d"><code>check_style::toggle_button</code>. 누른 상태가 남는 텍스트 버튼이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-chip.html"><span class="hub-t">칩</span><span class="hub-d"><code>check_style::toggle_chip</code>. 따로 켜고 끄는 알약 줄이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-radio-group.html"><span class="hub-t">라디오 그룹</span><span class="hub-d">선택지 여럿 가운데 하나를 고른다. Tab 한 자리이고 화살표가 포커스를 옮긴다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-segmented-control.html"><span class="hub-t">세그먼트 컨트롤</span><span class="hub-d">가로로 늘어선 칸 가운데 하나를 고른다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-table.html"><span class="hub-t">테이블</span><span class="hub-d">행 앞의 체크 칸과 헤더의 일부 켜짐이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-message-box.html"><span class="hub-t">메시지 박스</span><span class="hub-d">"다시 묻지 않기" 체크를 대신 짓는다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-button.html"><span class="hub-t">버튼</span><span class="hub-d">누르면 한 번 실행되는 명령이다. 켜짐이 보조 기술에 읽혀야 하면 토글 버튼이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+        <h3>조리법</h3>
+        <ul class="hub-list">
+          <li><a href="choices.html#build-checks"><span class="hub-t">체크박스·라디오·스위치 낱개</span><span class="hub-d">같은 element를 <code>style</code>만 바꿔 쓰는 전체 순서다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="choices.html#build-mixed"><span class="hub-t">일부 상태를 가진 "모두" 체크</span><span class="hub-d"><code>aggregate_check</code>와 부모를 누를 때의 규칙이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="choices.html#build-labelless"><span class="hub-t">라벨이 칸 밖에 있는 체크</span><span class="hub-d">툴팁과 접근 이름을 함께 주는 법이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="lists.html#build-check"><span class="hub-t">리스트 행의 체크 박스</span><span class="hub-d">세 상태 집계와 가지 아래 전파를 앱이 하는 법이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="table.html#build-check"><span class="hub-t">테이블의 체크 칸</span><span class="hub-d"><code>check_column</code>·<code>check_state_of</code>·<code>toggle_check</code>의 전체 코드다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+        <h3>개념</h3>
+        <ul class="hub-list">
+          <li><a href="choices.html#concepts"><span class="hub-t">켜짐은 앱이, 누름은 메시지로</span><span class="hub-d">상태의 임자와 한 번의 누름이 지나가는 길이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="ui-tree.html#s2"><span class="hub-t">element의 정체성은 id다</span><span class="hub-d">owner가 겹치면 생기는 일과 frame 사이에 id가 안정해야 하는 이유다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="input.html#s7"><span class="hub-t">포커스의 규칙</span><span class="hub-d">Tab 자리, 포커스 그룹, 키가 소비되는 순서다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="accessibility.html#build-name"><span class="hub-t">접근 이름 붙이기</span><span class="hub-d">라벨이 없는 컨트롤에 이름을 주는 법이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="messaging.html#s9"><span class="hub-t">스레드 경계 메시징</span><span class="hub-d">액션이 만든 메시지가 logic thread로 가는 길이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+      </section>
+
+      <!-- auto:headers — tools/gen_pages.py가 manifest.json에서 채운다. 손으로 고치지 않는다. -->
+      <section class="sec" id="headers" data-toc="관련 헤더">
+        <header class="sec-head">
+          <h2>이 문서가 다루는 헤더</h2>
+          <p class="lede">이 문서의 내용이 기대는 공개 헤더다. 기호를 누르면 API 찾아보기에서 주석과 선언 원문을 본다.</p>
+        </header>
+        <div class="hdr-list">
+          <div class="hdr">
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/check_element.h" target="_blank" rel="noopener">include/luil/ui/check_element.h</a><span class="n">최상위 기호 9</span></div>
+            <div class="hdr-syms"><a href="api.html#check-style" title="열거형"><span class="kb e">E</span>check_style</a><a href="api.html#check-config" title="구조체"><span class="kb t">S</span>check_config</a><a href="api.html#check-state" title="열거형"><span class="kb e">E</span>check_state</a><a href="api.html#aggregate-check" title="함수"><span class="kb f">f</span>aggregate_check</a><a href="api.html#check-row-height" title="상수"><span class="kb ">k</span>check_row_height</a><a href="api.html#check-box-size" title="상수"><span class="kb ">k</span>check_box_size</a><a href="api.html#check-switch-width" title="상수"><span class="kb ">k</span>check_switch_width</a><a href="api.html#check-switch-height" title="상수"><span class="kb ">k</span>check_switch_height</a><a href="api.html#check-element" title="클래스"><span class="kb t">C</span>check_element</a></div>
+          </div>
+        </div>
+      </section>
+      <!-- /auto:headers -->
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+<script src="assets/textlab.js"></script>
+<script src="assets/choicemodel.js"></script>
+<script src="assets/choices-lab.js"></script>
+<script>
+  LuilChoicesLab.setupTristate(document.getElementById("tri-lab"));
+</script>
+</body>
+</html>

@@ -1,0 +1,728 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>작업 표시줄 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — taskbar_request로 작업 표시줄 버튼(Windows)과 Dock 타일(macOS)에 진행률·오버레이 이미지·점프 목록을 다는 법: 요청 싣기, 셸에 닿았는지 보고 받기, 독립 창, 플랫폼별 차이, 문제 해결.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+<style>
+  /* 요청 하나가 버튼에 닿는 길 — c-file-dialog.html과 같은 모양 */
+  .loop { display: grid; gap: 0; counter-reset: loop; border: 1px solid var(--line); border-radius: var(--r-row); overflow: hidden; }
+  .loop > div { display: grid; grid-template-columns: 2.2em 8.4em minmax(0, 1fr); gap: 10px; align-items: baseline; padding: 9px 14px; border-top: 1px solid var(--line); font-size: var(--fs-sm); background: var(--panel); }
+  .loop > div:first-child { border-top: 0; }
+  .loop > div::before { counter-increment: loop; content: counter(loop, decimal-leading-zero); font-family: var(--font-code); font-size: var(--fs-xs); color: var(--accent-ink); }
+  .loop .who { font-size: var(--fs-xs); color: var(--fg-3); }
+  @media (max-width: 560px) { .loop > div { grid-template-columns: 2.2em minmax(0, 1fr); } .loop .who { grid-column: 2; } .loop > div > span:last-child { grid-column: 2; } }
+  /* 문제 해결의 원인·해결·확인 */
+  .fix { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; margin: 0 0 6px; font-size: var(--fs-sm); }
+  .fix dt { color: var(--fg-3); font-weight: 600; }
+  .fix dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+  @media (max-width: 480px) { .fix { grid-template-columns: minmax(0, 1fr); gap: 2px; } .fix dd { margin-bottom: 6px; } }
+  /* 네 열 표는 좁은 화면에서 줄이지 않고 가로로 넘겨 본다 */
+  .t-wide { min-width: 760px; }
+</style>
+</head>
+<body data-page="c-taskbar">
+<header class="topbar"></header>
+
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head c-head">
+      <div class="crumbs" data-auto></div>
+      <div class="c-title">
+        <h1>작업 표시줄</h1>
+        <p class="summary">Windows의 작업 표시줄 버튼이나 macOS의 Dock 타일에 진행률, 오버레이 이미지, 점프 목록을 단다. tree에 담는 element가 아니라 플랫폼 서비스라, 앱이 <code>taskbar_request</code>를 frame에 싣고 셸에 닿았는지는 보고 훅으로 안다. 세 칸이 한 요청에 들어 있지만 점프 목록은 버튼과 따로 돈다.</p>
+        <p class="c-types"><code>taskbar_progress</code> <code>taskbar_progress_state</code> <code>taskbar_overlay</code> <code>taskbar_jump_task</code> <code>taskbar_jump_list</code> <code>taskbar_request</code> <code>win32::taskbar_report</code> <code>win32::jump_list_report</code></p>
+      </div>
+    </header>
+
+    <div class="doc-body" data-tabs>
+
+      <section class="sec" id="overview" data-tab="개요">
+        <header class="sec-head">
+          <h2>요청은 frame에, 결과는 보고로</h2>
+          <p class="lede">앱이 주 창은 <code>ui_frame::taskbar</code>에, 독립 창은 <code>ui_window::taskbar</code>에 <code>taskbar_request</code>를 싣는다. UI thread가 바뀐 것만 셸에 내고, 셸에 닿은 정도는 보고 훅이 따로 알린다.</p>
+        </header>
+        <div class="prose">
+          <p>오래 걸리는 일의 진행을 창이 가려져 있어도 보이게 하거나, 버튼에 작은 표식을 얹거나, 버튼의 오른쪽 클릭 목록에 작업을 두고 싶을 때 쓴다. 요청은 세 칸이다.</p>
+          <ul>
+            <li>진행률(<code>progress</code>): 막대 없음, 값을 모르는 진행, 정상, 오류, 일시정지 가운데 하나와 0에서 1 사이의 값.</li>
+            <li>오버레이(<code>overlay</code>): 버튼 모서리에 얹는 작은 이미지와 보조 기술이 읽는 설명.</li>
+            <li>점프 목록(<code>jump_list</code>): 버튼 메뉴의 "작업" 줄. 고르면 셸이 이 앱의 실행 파일을 작업의 인자로 새로 띄운다.</li>
+          </ul>
+          <p>기본값이면 셸을 만지지 않는다. Windows와 macOS에서 선다. Android와 iOS는 받고 무시한다. 같은 frame을 네 플랫폼에 실어도 된다.</p>
+        </div>
+
+        <h3>이 서비스가 맞나</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>하고 싶은 것</th><th>쓰는 것</th><th>고르는 기준</th></tr></thead>
+            <tbody>
+              <tr><td>창이 가려져도 긴 작업의 진행을 보인다</td><td><code>taskbar_request::progress</code></td><td>이 문서다. 창 안의 진행은 <a class="xref" href="c-progress-bar.html">프로그레스 바</a>가 보인다. 둘은 서로 영향을 주지 않으므로 둘 다 앱 상태에서 그린다</td></tr>
+              <tr><td>버튼에 "새 소식 있음" 같은 표식을 얹는다</td><td><code>taskbar_request::overlay</code></td><td>이미지다. 숫자 텍스트를 쓰는 배지 칸은 없다. 숫자는 앱이 이미지로 그려 준다</td></tr>
+              <tr><td>버튼 메뉴에 "새 창 열기" 같은 작업을 둔다</td><td><code>taskbar_request::jump_list</code></td><td>이 앱을 인자와 함께 새로 띄운다. 앱 안의 동작을 부르는 길이 아니다</td></tr>
+              <tr><td>일이 끝났음을 한 번 알린다</td><td><a class="xref" href="c-system-notification.html">시스템 알림</a></td><td>알림은 한 번 뜨고 사라진다. 진행률은 계속 서 있다</td></tr>
+              <tr><td>창이 숨어도 남는 표시를 둔다</td><td><a class="xref" href="c-tray-icon.html">트레이 아이콘</a></td><td>버튼은 주 창이 숨으면 사라지고 아이콘은 남는다</td></tr>
+              <tr><td>창 안의 컴포넌트에 개수를 단다</td><td><a class="xref" href="c-badge.html">배지</a></td><td>앱이 그리는 element다. 작업 표시줄과 무관하다</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>상태는 누가 드나</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>값</th><th>드는 쪽</th><th>자리</th></tr></thead>
+            <tbody>
+              <tr><td>진행 상태와 값, 오버레이 이미지와 설명</td><td>앱</td><td><code>ui_frame::taskbar</code>, 독립 창은 <code>ui_window::taskbar</code>. 매 frame 지금 바라는 값을 싣는다</td></tr>
+              <tr><td>점프 목록의 작업들</td><td>앱</td><td><code>taskbar_request::jump_list</code>. 비어 있으면 셸의 목록을 만지지 않는다</td></tr>
+              <tr><td>버튼이 섰는지</td><td>셸</td><td>보고 <code>waiting</code>·<code>applied</code> 따위로만 안다</td></tr>
+              <tr><td>마지막으로 셸에 낸 값</td><td>UI thread의 host</td><td>— 앱이 볼 수 없다. 이것과 견주어 바뀐 것만 낸다</td></tr>
+              <tr><td>점프 목록의 실제 내용 (Windows)</td><td>셸 (사용자 프로필)</td><td>— 앱이 읽을 길이 없다. 앱이 꺼진 뒤에도 남는다</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>요청이 버튼에 닿는 길</h3>
+        <div class="loop" role="list">
+          <div role="listitem"><span class="who">logic thread</span><span>앱의 <code>make_frame()</code>이 앱 상태에서 <code>taskbar_request</code>를 짓고 <code>frame-&gt;taskbar</code>에 싣는다. 마지막 frame의 값이 이긴다.</span></div>
+          <div role="listitem"><span class="who">UI thread</span><span>host가 frame을 받고 마지막으로 셸에 낸 값과 견준다. 달라진 칸만 셸 호출로 옮긴다. 진행 값은 1000단계로 반올림해 내므로 그보다 작은 변화는 호출이 되지 않는다.</span></div>
+          <div role="listitem"><span class="who">UI thread</span><span>버튼이 아직 없으면(첫 표시 전, 주 창이 숨은 동안) 요청을 쥐기만 한다. 셸이 버튼을 만들었다고 알리면 요청을 처음부터 다시 낸다.</span></div>
+          <div role="listitem"><span class="who">UI thread</span><span>셸에 닿은 정도가 바뀌면 <code>make_taskbar_message</code>나 <code>make_jump_list_message</code>를 불러 앱 메시지를 짓고 app inbox에 넣는다.</span></div>
+          <div role="listitem"><span class="who">logic thread</span><span><code>handle</code>이 보고를 받아 앱 상태에 둔다. 앱이 원하면 그 상태를 화면에 보인다.</span></div>
+        </div>
+      </section>
+
+      <section class="sec" id="usage" data-tab="사용 예">
+        <header class="sec-head">
+          <h2>진행률·오버레이·점프 목록 싣기</h2>
+          <p class="lede">진행률 하나만 거는 가장 짧은 예가 먼저다. 그 뒤에 데모의 요청이 세 칸을 모두 쓰는 모양과, 오버레이 이미지·점프 목록·보고 받기를 든다.</p>
+        </header>
+
+        <h3>진행률 하나만 걸기</h3>
+        <div class="code" data-lang="cpp" data-label="전송 진행률을 작업 표시줄에 거는 요청 (직접 작성)" data-compile="pre-taskbar-min"><script type="text/plain">
+namespace taskbar_sample {
+    enum class transfer_phase
+    {
+        idle,
+        running,
+        paused,
+        failed,
+    };
+
+    struct transfer
+    {
+        transfer_phase phase { transfer_phase::idle };
+        std::uint64_t done { 0 };
+        std::uint64_t total { 0 };
+    };
+
+    // 앱 상태에서 지금 바라는 요청을 짓는다. 기본값이면 셸을 만지지 않는다.
+    [[nodiscard]] luil::taskbar_request make_taskbar(const transfer& state)
+    {
+        luil::taskbar_request request {};
+        if (state.phase == transfer_phase::idle)
+            return request;
+        if (state.total == 0)
+        {
+            // 전체 크기를 모르는 동안은 값 없는 진행이다. value는 읽지 않는다.
+            request.progress.state = luil::taskbar_progress_state::indeterminate;
+            return request;
+        }
+        request.progress.state = state.phase == transfer_phase::paused ? luil::taskbar_progress_state::paused
+            : state.phase == transfer_phase::failed ? luil::taskbar_progress_state::error
+            : luil::taskbar_progress_state::normal;
+        request.progress.value = static_cast<float>(state.done) / static_cast<float>(state.total);
+        return request;
+    }
+
+    // make_frame이 frame에 싣는 줄이다.
+    void fill(luil::ui_frame& frame, const transfer& state)
+    {
+        frame.taskbar = make_taskbar(state);
+    }
+}
+</script></div>
+        <script type="text/plain" id="pre-taskbar-min" data-prelude>
+#include "luil/app/app_host.h"
+#include <cstdint>
+namespace sample {
+/*SAMPLE*/
+}
+</script>
+        <div class="prose">
+          <p>앱 상태에서 요청을 새로 지어 매 frame 싣는다. 바뀌었는지 견주는 일은 host가 한다. <code>value</code>는 <code>normal</code>·<code>error</code>·<code>paused</code>에서만 읽고, 0~1 밖의 값은 자르며, NaN은 0이다. 전송이 끝나면 기본값을 싣는다. 그러면 막대가 사라진다.</p>
+        </div>
+
+        <h3>데모의 요청: 세 칸 모두</h3>
+        <div class="walk side">
+          <div class="code" data-lang="cpp" data-src="examples/demo/windows_page.cpp:1004-1026" data-path="examples/demo/windows_page.cpp" data-start="1004"><script type="text/plain">
+    luil::taskbar_request windows_page::make_taskbar_request() const
+    {
+        luil::taskbar_request request {};
+        request.progress.state = taskbar_state_;
+        request.progress.value = taskbar_percent_ / 100.0f;
+        if (taskbar_overlay_on_)
+        {
+            request.overlay.icon = taskbar_icon_;
+            request.overlay.description = u8"새 소식 있음";
+        }
+        // 누르기 전에는 손대지 않는다. 앞 실행이 남긴 목록은 비우기를 눌러야 지워진다.
+        if (jump_list_filled_.has_value())
+            request.jump_list = *jump_list_filled_ ? make_demo_jump_list() : luil::taskbar_jump_list {};
+        return request;
+    }
+
+    luil::taskbar_request windows_page::make_taskbar_window_request() const
+    {
+        luil::taskbar_request request {};
+        request.progress.state = taskbar_window_state(taskbar_window_step_);
+        request.progress.value = taskbar_window_percent / 100.0f;
+        return request;
+    }
+</script></div>
+          <ol class="walk-steps-src">
+            <li data-lines="1004-1008" data-title="진행률">앱 상태의 단계와 백분율을 <code>state</code>와 0~1의 <code>value</code>로 옮긴다.</li>
+            <li data-lines="1009-1013" data-title="오버레이">켜져 있을 때만 이미지와 설명을 싣는다. 이미지는 앱이 처음 켤 때 한 번 지어 둔 것이다. 설명은 보조 기술이 읽는다.</li>
+            <li data-lines="1014-1016" data-title="점프 목록">기본은 <code>std::nullopt</code>라 손대지 않는다. 값을 넣으면 마지막으로 낸 것과 다를 때만 다시 짓고, 빈 목록은 지운다.</li>
+            <li data-lines="1020-1026" data-title="독립 창">독립 창의 요청은 그 창의 <code>taskbar</code>에 따로 싣는다. 모양은 같고, 점프 목록 칸만 읽지 않는다.</li>
+          </ol>
+        </div>
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:991-992" data-path="examples/demo_main.cpp" data-start="991"><script type="text/plain">
+                // 주 창 작업 표시줄 단추의 진행률과 오버레이다. 독립 창의 것은 그 창(`ui_window::taskbar`)에 실린다.
+                frame->taskbar = windows_.make_taskbar_request();
+</script></div>
+        <div class="prose">
+          <p>주 창의 요청은 <code>ui_frame::taskbar</code>에, 독립 창(<code>ui_window::independent</code>)의 요청은 <code>ui_window::taskbar</code>에 싣는다. 소유된 창은 버튼이 없어 읽지 않는다. 주 창이 숨은 동안(<code>main_hidden</code>) 주 창의 진행률과 오버레이는 쥐기만 하고, 다시 보일 때 한 번에 낸다.</p>
+        </div>
+
+        <h3>오버레이 이미지는 한 번만 짓는다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/windows_page.cpp:642-649" data-path="examples/demo/windows_page.cpp" data-start="642"><script type="text/plain">
+        if (const auto* const overlay { message.get<taskbar_overlay_intent>() }; overlay != nullptr)
+        {
+            // 그림은 처음 켤 때 지어 둔다. 같은 `ui_image` 복사본을 frame마다 실어야 같은 그림으로 읽힌다.
+            if (overlay->on && taskbar_icon_.valid() == false)
+                taskbar_icon_ = make_taskbar_icon();
+            taskbar_overlay_on_ = overlay->on;
+            return true;
+        }
+</script></div>
+        <div class="prose">
+          <p>오버레이 이미지는 몸통 포인터(<code>ui_image::backing</code>)로 견준다. 같은 <code>ui_image</code>의 복사본을 frame마다 실으면 같은 이미지이고, 새로 지으면 매번 새 이미지로 읽혀 셸을 다시 부른다. 데모는 RGBA 픽셀을 <code>make_rgba_image</code>로 한 번 지어 상태에 둔다. 셸은 이미지를 작은 아이콘 크기로 쓰므로 단순한 모양이 낫다. Windows는 배율이 바뀌면 같은 이미지를 새 크기로 다시 건다.</p>
+        </div>
+
+        <h3>점프 목록 싣기</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/windows_page.cpp:232-248" data-path="examples/demo/windows_page.cpp" data-start="232"><script type="text/plain">
+        // 점프 목록의 작업 둘이다. 데모를 `--send-to-first`로 띄워, 떠 있는 데모가 있으면 그 창 페이지의 둘째 인스턴스 줄에
+        // 인자가 닿는다. 아이콘은 실행 파일의 것이다.
+        [[nodiscard]] luil::taskbar_jump_list make_demo_jump_list()
+        {
+            luil::taskbar_jump_list list {};
+            list.tasks.push_back(luil::taskbar_jump_task {
+                .title = u8"메모로 보내기"
+                , .arguments = { u8"--send-to-first", u8"jump:note" }
+                , .description = u8"떠 있는 데모의 창 페이지에 jump:note를 넘긴다"
+            });
+            list.tasks.push_back(luil::taskbar_jump_task {
+                .title = u8"그림으로 보내기"
+                , .arguments = { u8"--send-to-first", u8"jump:image" }
+                , .description = u8"떠 있는 데모의 창 페이지에 jump:image를 넘긴다"
+            });
+            return list;
+        }
+</script></div>
+        <div class="prose">
+          <p>작업 하나는 "이 실행 파일을 이 인자로 새로 띄운다"이다. 인자의 따옴표는 라이브러리가 붙이고 해석은 하지 않는다. 앱이 이미 떠 있으면 새 프로세스는 둘째 인스턴스이므로 <code>single_instance::send_to_primary</code>로 첫째에 인자를 넘기고 끝낸다. 위 작업 둘이 <code>--send-to-first</code>를 싣는 까닭이다(<a class="xref" href="window.html#build-instance">둘째 인스턴스</a>). 앱이 꺼져 있었다면 새 프로세스가 첫째이고 명령 줄로 같은 인자를 읽는다.</p>
+        </div>
+
+        <h3>셸에 닿았는지 보고 받기</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/windows_page.cpp:673-681" data-path="examples/demo/windows_page.cpp" data-start="673"><script type="text/plain">
+        if (const auto* const report { message.get<taskbar_report_intent>() }; report != nullptr)
+        {
+            // 보고는 단추가 있는 창만 낸다: 주 창은 빈 id, 독립 창은 `ui_window::id`다.
+            if (report->report.surface.empty())
+                taskbar_report_ = report->report;
+            else if (report->report.surface == taskbar_window_id && taskbar_window_open_)
+                taskbar_window_report_ = report->report;
+            return true;
+        }
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1518-1528" data-path="examples/demo_main.cpp" data-start="1518"><script type="text/plain">
+            // 작업 표시줄 단추에 요청이 닿은 정도다. 창 페이지가 받아 글로 보인다.
+            [[nodiscard]] luil::app_message make_taskbar_message(const luil::win32::taskbar_report& report) override
+            {
+                return luil::app_message { taskbar_report_intent { report } };
+            }
+
+            // 점프 목록을 셸에 낸 결과는 창 페이지의 반영 줄이 읽는다.
+            [[nodiscard]] luil::app_message make_jump_list_message(const luil::win32::jump_list_report& report) override
+            {
+                return luil::app_message { jump_list_report_intent { report } };
+            }
+</script></div>
+        <div class="prose">
+          <p>훅은 보고를 앱 메시지로 싼다. 기본 구현은 빈 메시지라, 넓히지 않으면 보고가 앱에 오지 않는다. 보고는 버튼마다 온다. <code>surface</code>가 빈 것이 주 창이고, 아니면 그 독립 창의 id다. 점프 목록의 보고(<code>make_jump_list_message</code>)는 진행률·오버레이의 보고에 섞이지 않고 따로 온다. 보고를 읽는 앱은 대개 설정 화면이나 진단 줄에 상태를 보이는 앱이다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="config" data-tab="설정">
+        <header class="sec-head">
+          <h2>요청 구조체와 보고</h2>
+          <p class="lede">요청 구조체는 헤더 하나에 모여 있다. 셸에 닿은 결과는 Win32 헤더의 보고 구조체와 델리게이트 훅이 말한다.</p>
+        </header>
+        <div class="code tall" data-lang="cpp" data-src="include/luil/app/taskbar.h:10-86" data-path="include/luil/app/taskbar.h" data-start="10"><script type="text/plain">
+    // 작업 표시줄 단추의 진행 막대다 (docs/taskbar-design.md).
+    enum class taskbar_progress_state
+    {
+        // 막대 없음 (기본).
+        none,
+        // 값을 모르는 진행이다.
+        indeterminate,
+        // `taskbar_progress::value`가 뜻을 갖는다.
+        normal,
+        // 같은 값, 빨간 막대다.
+        error,
+        // 같은 값, 노란 막대다.
+        paused,
+    };
+
+    struct taskbar_progress
+    {
+        taskbar_progress_state state { taskbar_progress_state::none };
+        // 0..1이다. `normal`·`error`·`paused`에서만 읽는다. 범위 밖은 자르고 NaN은 0이다.
+        //  - 셸에는 1000단계로 내므로 그보다 작은 변화는 호출이 되지 않는다.
+        float value { 0.0f };
+    };
+
+    struct taskbar_overlay
+    {
+        // 단추 모서리에 얹는 작은 그림이다. 비면 오버레이가 없다.
+        //  - 같은 그림인지는 이미지의 몸통(`ui_image::backing`)으로 가른다. 앱은 같은 `ui_image` 복사본을 frame마다 실으면
+        //    되고, 새로 지으면 새 그림이다.
+        ui_image icon {};
+        // 보조 기술이 읽는 글이다. 앱이 준다. 그림이 비면 읽지 않는다.
+        std::u8string description {};
+    };
+
+    // 점프 목록의 작업 하나다 (docs/jump-list-design.md). 누르면 셸이 이 앱의 실행 파일을 `arguments`로 새로 띄운다.
+    //  - 앱이 떠 있으면 새 프로세스가 둘째다. 앱이 `single_instance::send_to_primary`로 첫째에 넘긴다. 꺼져 있으면 새
+    //    프로세스가 첫째라 명령 줄로 같은 인자를 읽는다. 라이브러리는 인자를 해석하지 않는다.
+    struct taskbar_jump_task
+    {
+        // 목록에 보이는 글이다. 비면 안 된다.
+        std::u8string title {};
+        // 실행 파일 뒤에 붙일 인자다. 따옴표는 라이브러리가 붙인다 (argv 경계가 그대로 산다). 작업 폴더는 정하지 않는다.
+        std::vector<std::u8string> arguments {};
+        // 마우스를 올리면 보이는 설명이다. 비면 없다.
+        std::u8string description {};
+        // 아이콘 파일(.ico·.exe·.dll)의 절대 경로와 그 안의 번호다. 경로가 비면 이 실행 파일의 `icon_index`번이다.
+        std::u8string icon_path {};
+        int icon_index { 0 };
+
+        [[nodiscard]] bool operator==(const taskbar_jump_task&) const = default;
+    };
+
+    // 작업 표시줄 단추의 점프 목록이다. 창이 아니라 앱 식별(AUMID)에 묶이고, 셸이 사용자 프로필에 적어 앱이 꺼진 뒤에도 남는다.
+    struct taskbar_jump_list
+    {
+        // 셸의 "작업" 범주에 위에서 아래로 선다. 비면 이 앱의 목록을 지운다.
+        std::vector<taskbar_jump_task> tasks {};
+
+        [[nodiscard]] bool operator==(const taskbar_jump_list&) const = default;
+    };
+
+    // 작업 표시줄 단추 하나의 바라는 상태다. 기본값이면 셸을 만지지 않는다.
+    //  - 앱 상태다. 매 frame 지금 바라는 값을 싣고, UI thread가 바뀐 것만 셸에 옮긴다. 마지막 frame의 값이 이긴다.
+    //    다른 thread가 바꾸려면 앱 메시지(`app_host::post_app_message`)로 상태를 바꾼다.
+    //  - 주 창은 `ui_frame::taskbar`, 독립 창(`ui_window::independent`)은 `ui_window::taskbar`다. 소유된 창은 단추가
+    //    없어 읽지 않는다.
+    //  - 하지 못하는 플랫폼은 받고 무시한다. 무엇을 하는지는 `ui_platform::capabilities::taskbar`가 말한다.
+    struct taskbar_request
+    {
+        taskbar_progress progress {};
+        taskbar_overlay overlay {};
+        // 점프 목록이다. 비어 있으면 셸의 목록을 만지지 않는다 (기본, 앞 실행이 지은 목록도 그대로다). 값이 있으면 마지막으로
+        // 낸 것과 다를 때만 그 목록으로 다시 짓고, 작업이 없으면 지운다.
+        //  - 주 창(`ui_frame::taskbar`)의 것만 읽는다. 목록은 앱마다 하나라 독립 창(`ui_window::taskbar`)의 것은 읽지 않는다.
+        //  - 단추와 무관하다. 주 창이 숨은 동안에도 내고, 단추가 다시 서도 다시 짓지 않는다. 앱이 끝나도 지우지 않는다.
+        //  - 결과는 Win32의 `jump_list_report`가 말한다. 진행률·오버레이의 `taskbar_report`에는 섞이지 않는다.
+        std::optional<taskbar_jump_list> jump_list {};
+    };
+</script></div>
+
+        <h3 id="config-progress"><code>taskbar_progress</code></h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>필드</th><th>기본값</th><th>뜻·주의</th></tr></thead>
+            <tbody>
+              <tr><td><code>state</code></td><td><code>none</code></td><td><code>none</code> 막대 없음, <code>indeterminate</code> 값을 모르는 진행, <code>normal</code>, <code>error</code> 빨간 막대, <code>paused</code> 노란 막대. 뒤의 셋은 같은 값을 읽는다</td></tr>
+              <tr><td><code>value</code></td><td>0</td><td>0~1이다. <code>normal</code>·<code>error</code>·<code>paused</code>에서만 읽는다. 범위 밖은 자르고 NaN은 0이다. 셸에는 1000단계로 반올림해 내므로 그보다 작은 변화는 호출이 되지 않는다</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 id="config-overlay"><code>taskbar_overlay</code></h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>필드</th><th>기본값</th><th>뜻·주의</th></tr></thead>
+            <tbody>
+              <tr><td><code>icon</code></td><td>빈 이미지</td><td>버튼 모서리에 얹는 작은 이미지다. 비면 오버레이가 없고, 걸려 있던 것은 거둔다. 몸통으로 견주므로 같은 복사본을 frame마다 싣는다. 이미지를 옮기지 못하면 이전 오버레이를 그대로 두고 보고가 <code>failed</code>가 된다</td></tr>
+              <tr><td><code>description</code></td><td>빈 텍스트</td><td>보조 기술이 읽는 텍스트다. 이미지가 비면 읽지 않는다. 잘못된 UTF-8이면 빈 텍스트로 보내고 보고가 <code>failed</code>가 된다</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 id="config-jump"><code>taskbar_jump_task</code>와 <code>taskbar_jump_list</code></h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>필드</th><th>기본값</th><th>뜻·주의</th></tr></thead>
+            <tbody>
+              <tr><td><code>title</code></td><td>빈 텍스트</td><td>목록에 보이는 텍스트다. 비면 안 된다. 보고가 <code>failed</code>다</td></tr>
+              <tr><td><code>arguments</code></td><td>없음</td><td>실행 파일 뒤에 붙일 인자다. 빈칸·탭·따옴표가 든 인자는 라이브러리가 따옴표로 감싸 한 인자로 남긴다. 빈칸으로 이어 한 줄로 낸다. 작업 폴더는 정하지 않는다. Windows는 잇고 난 줄이 1023 UTF-16 코드 단위를 넘으면 규칙 밖이다</td></tr>
+              <tr><td><code>description</code></td><td>빈 텍스트</td><td>마우스를 올리면 보이는 설명이다. 비면 없다. Windows는 1023 UTF-16 코드 단위를 넘으면 규칙 밖이다. macOS는 메뉴 항목의 툴팁이다</td></tr>
+              <tr><td><code>icon_path</code> · <code>icon_index</code></td><td>빈 문자열 · 0</td><td>아이콘 파일(.ico·.exe·.dll)의 절대 경로와 그 안의 번호다. 경로가 비면 이 실행 파일의 <code>icon_index</code>번이다. 경로는 <code>MAX_PATH</code>보다 짧아야 한다. macOS는 읽지 않는다</td></tr>
+              <tr><td><code>taskbar_jump_list::tasks</code></td><td>빈 목록</td><td>위에서 아래로 선다. 작업이 없는 목록을 실으면 이 앱의 목록을 지운다</td></tr>
+              <tr><td><code>taskbar_request::jump_list</code></td><td>값 없음</td><td>값이 없으면 셸의 목록을 만지지 않는다(앞 실행이 지은 목록도 그대로다). 값이 있으면 마지막으로 낸 것과 다를 때만 다시 짓는다. 주 창(<code>ui_frame::taskbar</code>)의 것만 읽고, 버튼과 무관하게 주 창이 숨은 동안에도 낸다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="small muted">점프 목록은 첫 요청을 한 번은 낸다. 셸에 읽는 길이 없어 앞 실행의 목록과 같아도 비교할 수 없기 때문이다. 텍스트에 NUL이 있거나 올바른 UTF-8이 아니어도 규칙 밖이다. 규칙 밖의 요청은 셸을 부르기 전에 걸러지고 앞서 지은 목록은 그대로 남는다.</p>
+
+        <h3 id="config-report">보고 구조체</h3>
+        <div class="code tall" data-lang="cpp" data-src="include/luil/win32/win32_window.h:153-207" data-path="include/luil/win32/win32_window.h" data-start="153"><script type="text/plain">
+    // 작업 표시줄 단추에 앱의 요청이 닿은 정도다 (docs/taskbar-design.md).
+    enum class taskbar_status
+    {
+        // 요청이 기본값이다. 셸에 걸린 것이 없다.
+        off,
+        // 요청이 있으나 단추가 아직 없다 (단추가 설 때까지, 주 창이 숨은 동안).
+        waiting,
+        // 셸 호출이 모두 성공했다.
+        applied,
+        // 셸 개체(`ITaskbarList3`)를 만들지 못했다 — `com_sta_scope`가 없는 앱 등.
+        unavailable,
+        // 셸 호출이 실패했다. `error`가 그 까닭이다.
+        failed,
+    };
+
+    // 작업 표시줄 단추 하나의 상태 보고다. 단추마다 상태가 바뀔 때 한 번 알린다.
+    //  - 주 창과 독립 창(`ui_window::independent`)이 알린다. 소유된 창은 단추가 없어 알리지 않는다.
+    //  - 요청이 기본값이던 단추는 알리지 않는다. 창을 다시 만들면 처음부터 다시 알린다.
+    //  - 셸에는 읽는 길이 없어 `applied`는 호출이 오류 없이 끝났다는 뜻이다. 단추에 실제로 보이는 모양은 사람이 본다.
+    struct taskbar_report
+    {
+        // 표면 id다. 비어 있으면 주 창, 아니면 독립 창(`ui_window::id`)이다.
+        std::u8string surface {};
+        taskbar_status status { taskbar_status::off };
+        // `failed`일 때 첫 실패의 영문 진단이다 (HRESULT가 붙는다). 그 밖에는 비었다.
+        std::u8string error {};
+
+        [[nodiscard]] bool operator==(const taskbar_report&) const = default;
+    };
+
+    // 점프 목록(`taskbar_request::jump_list`)에 앱의 요청이 닿은 정도다 (docs/jump-list-design.md).
+    enum class jump_list_status
+    {
+        // 작업 목록을 지었다.
+        applied,
+        // 이 앱의 목록을 지웠다.
+        removed,
+        // 셸 개체(`ICustomDestinationList`)를 만들지 못했다. `com_sta_scope`가 없는 앱 등이다.
+        unavailable,
+        // 요청이 규칙 밖이거나 셸 호출이 실패했다. `error`가 그 까닭이다.
+        failed,
+    };
+
+    // 점프 목록의 보고다. 셸에 낸 일(짓기·지우기)마다 한 번 알린다. 요청이 비어 있거나 바뀌지 않았으면 알리지 않는다.
+    //  - 셸에는 읽는 길이 없어 `applied`는 호출이 오류 없이 끝났다는 뜻이다. 목록에 실제로 보이는 모양은 사람이 본다.
+    struct jump_list_report
+    {
+        jump_list_status status { jump_list_status::applied };
+        // 지은 작업 수다. 지웠거나 실패했으면 0이다. 셸은 자리가 모자라면 덜 보인다.
+        std::size_t tasks { 0 };
+        // `failed`·`unavailable`일 때의 영문 진단이다 (HRESULT가 붙는다). 그 밖에는 비었다.
+        std::u8string error {};
+
+        [[nodiscard]] bool operator==(const jump_list_report&) const = default;
+    };
+</script></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>보고</th><th>상태</th><th>뜻</th></tr></thead>
+            <tbody>
+              <tr><td rowspan="5"><code>taskbar_report</code></td><td><code>off</code></td><td>요청이 기본값이다. 셸에 걸린 것이 없다</td></tr>
+              <tr><td><code>waiting</code></td><td>요청이 있으나 버튼이 아직 없다. 버튼이 서면 처음부터 다시 낸다</td></tr>
+              <tr><td><code>applied</code></td><td>셸 호출이 오류 없이 끝났다. 셸에는 읽는 길이 없어 버튼에 실제로 보이는 모양은 사람이 본다</td></tr>
+              <tr><td><code>unavailable</code></td><td>셸 개체를 만들지 못했다. <code>com_sta_scope</code>가 없는 앱 따위다</td></tr>
+              <tr><td><code>failed</code></td><td>셸 호출이 실패했다. <code>error</code>에 첫 실패의 영문 진단이 있다. 다음 변화나 버튼이 다시 설 때 다시 한다</td></tr>
+              <tr><td rowspan="4"><code>jump_list_report</code></td><td><code>applied</code></td><td>작업 목록을 지었다. <code>tasks</code>가 지은 작업 수다</td></tr>
+              <tr><td><code>removed</code></td><td>이 앱의 목록을 지웠다</td></tr>
+              <tr><td><code>unavailable</code></td><td>셸 개체(<code>ICustomDestinationList</code>)를 만들지 못했다</td></tr>
+              <tr><td><code>failed</code></td><td>요청이 규칙 밖이거나 셸 호출이 실패했다. <code>error</code>가 까닭이다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="small muted"><code>taskbar_report</code>는 상태가 바뀐 버튼만 한 번 알린다. 요청이 처음부터 기본값이던 버튼은 알리지 않는다. <code>jump_list_report</code>는 셸에 낸 일(짓기·지우기)마다 한 번이고, 요청이 비어 있거나 바뀌지 않았으면 알리지 않는다.</p>
+
+        <h3 id="config-hooks">frame의 자리와 UI thread의 훅</h3>
+        <div class="code" data-lang="cpp" data-src="include/luil/app/app_host.h:535-539" data-path="include/luil/app/app_host.h" data-start="535"><script type="text/plain">
+        // 주 창의 작업 표시줄 단추에 바라는 진행률과 오버레이다 (taskbar-design.md). 기본값이면 셸을 만지지 않는다.
+        //  - 주 창이 숨은 동안(`main_hidden`)은 단추가 없어 요청을 쥐기만 한다. 보이면 단추가 새로 서고 그때 한 번에 낸다.
+        //  - 하지 못하는 플랫폼(Android)은 받고 무시한다. 독립 창은 `ui_window::taskbar`다.
+        //  - 점프 목록(`taskbar_request::jump_list`)은 이 칸의 것만 읽는다 (docs/jump-list-design.md).
+        taskbar_request taskbar {};
+</script></div>
+        <div class="code" data-lang="cpp" data-src="include/luil/app/app_host.h:242-247" data-path="include/luil/app/app_host.h" data-start="242"><script type="text/plain">
+        // 이 창의 작업 표시줄 단추에 바라는 진행률과 오버레이다 (`independent`인 창만 읽는다).
+        //  - 소유된 창은 단추가 없어 읽지 않는다. 독립 창은 주 창(`ui_frame::taskbar`)과 따로 단추가 서므로 요청도 따로 건다.
+        //  - 창이 사라지면 그 창의 기록과 아이콘도 함께 사라진다. 상태는 주 창처럼 알린다
+        //    (`win32::taskbar_report::surface`가 이 창의 id다).
+        //  - 점프 목록(`taskbar_request::jump_list`)은 앱마다 하나라 이 창의 것은 읽지 않는다. 주 창의 것이 이 창 단추에도 보인다.
+        taskbar_request taskbar {};
+</script></div>
+        <div class="code" data-lang="cpp" data-src="include/luil/win32/win32_window.h:450-463" data-path="include/luil/win32/win32_window.h" data-start="450"><script type="text/plain">
+        // 주 창이나 독립 창의 작업 표시줄 단추 상태가 바뀌었다 (`make_backdrop_message`와 같은 모양이다).
+        // 어느 창인지는 `report.surface`다. 빈 메시지는 게시하지 않는다. 앱이 "셸이 요청을 받았는가"를 화면에 보일 때 쓴다.
+        [[nodiscard]] virtual app_message make_taskbar_message(const taskbar_report& report)
+        {
+            static_cast<void>(report);
+            return {};
+        }
+
+        // 점프 목록을 셸에 냈다 (짓기·지우기마다 한 번). 빈 메시지는 게시하지 않는다. UI thread에서 불린다.
+        [[nodiscard]] virtual app_message make_jump_list_message(const jump_list_report& report)
+        {
+            static_cast<void>(report);
+            return {};
+        }
+</script></div>
+        <div class="prose"><p>훅은 <code>win32::window_delegate</code>의 가상 함수다. macOS host는 앱의 delegate가 그 클래스를 구현했을 때만 같은 보고를 낸다. 능력은 <code>current_ui_platform().capabilities.taskbar</code>로 읽는다. 참은 이 프로세스가 요청을 셸에 낼 수 있다는 뜻이고, 버튼이 실제로 섰는지는 보고가 말한다.</p></div>
+      </section>
+
+      <section class="sec" id="events" data-tab="이벤트">
+        <header class="sec-head">
+          <h2>셸에서 앱으로 오는 것</h2>
+          <p class="lede">앱이 받는 것은 보고뿐이다. 두 훅 모두 UI thread에서 불리고, 앱 메시지가 되어 app inbox를 거쳐 logic thread의 <code>handle</code>로 간다. 점프 목록의 작업을 누르는 일만은 프로세스 사이로 온다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t t-wide">
+            <thead><tr><th>일어난 것</th><th>나오는 것</th><th>thread</th><th>앱이 할 일</th></tr></thead>
+            <tbody>
+              <tr><td>진행률·오버레이 요청이 처음 걸렸거나 바뀐 뒤 상태가 달라짐</td><td><code>make_taskbar_message(taskbar_report)</code></td><td>UI</td><td>보고를 상태로 보관하고, 필요하면 화면에 보인다</td></tr>
+              <tr><td>버튼이 아직 없다 (첫 표시 전, 주 창이 숨음)</td><td>보고 <code>waiting</code>. 요청은 쥐기만 한다</td><td>UI</td><td>없다. 버튼이 서면 한 번에 낸다</td></tr>
+              <tr><td>독립 창의 버튼</td><td>같은 훅. <code>report.surface</code>가 그 창의 id</td><td>UI</td><td>주 창과 독립 창의 보고를 <code>surface</code>로 가른다</td></tr>
+              <tr><td>점프 목록을 지었거나 지움</td><td><code>make_jump_list_message(jump_list_report)</code></td><td>UI</td><td>보관한다. <code>failed</code>면 <code>error</code>를 로그로 남기고 요청을 고친다</td></tr>
+              <tr><td>점프 목록의 작업을 누름</td><td>셸이 이 실행 파일을 작업의 인자로 새로 띄운다. 앱이 떠 있으면 새 프로세스(둘째)가 <code>send_to_primary</code>로 첫째에 넘기고, 첫째는 <code>on_instance_arguments</code>로 받는다</td><td>—</td><td>인자를 해석한다. 라이브러리는 해석하지 않는다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout key"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">applied는 "호출이 오류 없이 끝났다"이다</span>셸에는 요청한 모양을 읽는 길이 없다. <code>applied</code>인데 막대나 오버레이가 보이지 않으면 요청한 값(상태·값·이미지)을 먼저 의심한다.</div></div>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">다른 thread에서 요청을 바꾸지 않는다</span>요청은 frame에 싣는 앱 상태다. 다운로드 thread 같은 곳에서 진행률을 바꾸려면 <code>app_host::post_app_message</code>로 앱 메시지를 보내 <code>handle</code>이 상태를 바꾸게 하고, 다음 frame이 그 상태로 요청을 짓는다.</div></div>
+      </section>
+
+      <section class="sec" id="keyboard" data-tab="키보드·접근성">
+        <header class="sec-head">
+          <h2>키와 보조 기술은 셸의 것</h2>
+          <p class="lede">luil은 이 서비스에 키 규칙을 두지 않는다. 버튼의 포커스, 점프 목록을 여는 키, 목록 안의 이동은 모두 OS의 것이다. 앱이 하는 일은 읽는 텍스트를 주는 것이다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>칸</th><th>보조 기술이 읽는 것</th><th>앱이 줄 것</th></tr></thead>
+            <tbody>
+              <tr><td>진행률</td><td>없다. 이 요청에는 읽는 텍스트 칸이 없다</td><td>같은 정보를 창 안에도 둔다. 예: 프로그레스 바와 그 이름</td></tr>
+              <tr><td>오버레이</td><td>Windows는 <code>description</code>을 오버레이의 접근 설명으로 건다. macOS는 Dock 타일 view의 접근성 이름으로만 싣고 Dock이 읽는지는 확인하지 않았다</td><td>이미지만으로 뜻이 닿지 않으니 <code>description</code>을 채운다. 이미지가 비면 읽지 않는다</td></tr>
+              <tr><td>점프 목록</td><td>셸이 목록의 <code>title</code>과 <code>description</code>을 보인다. macOS는 메뉴 항목 제목과 툴팁이다</td><td><code>title</code>은 비우지 않는다. 앱 이름이 아니라 하는 일을 쓴다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <ul>
+            <li>근거는 <code>src/win32/taskbar_button.cpp</code> 120~149줄(오버레이 호출), <code>src/macos/dock_macos.mm</code> 252줄(접근성 이름), 145~147줄(툴팁)이다.</li>
+            <li>점프 목록 항목은 OS가 그리는 메뉴라 luil의 포커스·키·테마 규칙이 닿지 않는다.</li>
+            <li>보조 기술이 오버레이나 진행률을 실제로 읽는지는 직접 돌려 확인하지 않았다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="platforms" data-tab="플랫폼">
+        <header class="sec-head">
+          <h2>플랫폼마다 다른 것</h2>
+          <p class="lede">같은 요청을 Windows와 macOS가 각자 셸에 옮긴다. 가장 크게 다른 것은 대상이 버튼 여럿이냐 타일 하나냐, 점프 목록이 남느냐다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t t-wide">
+            <thead><tr><th></th><th>Windows</th><th>macOS</th><th>Android · iOS</th></tr></thead>
+            <tbody>
+              <tr><td>구현</td><td><code>ITaskbarList3</code>와 <code>ICustomDestinationList</code></td><td><code>NSApp.dockTile</code>의 content view와 Dock 메뉴(<code>applicationDockMenu:</code>)</td><td>받고 무시한다. 로그도 없다</td></tr>
+              <tr><td>대상</td><td>주 창과 독립 창의 버튼마다. 소유된 창은 버튼이 없다</td><td>앱의 Dock 타일 하나. 주 창의 요청만 읽고 독립 창의 <code>ui_window::taskbar</code>는 받고 무시한다</td><td>—</td></tr>
+              <tr><td><code>capabilities.taskbar</code></td><td>셸의 작업 표시줄 개체를 만들었을 때 참 (COM STA가 있어야 한다)</td><td>참</td><td>거짓</td></tr>
+              <tr><td>진행률 모양</td><td>셸이 그린다. 오류는 빨강, 일시정지는 노랑이다</td><td>앱 아이콘 아래쪽의 막대. 정상은 강조색, 오류는 빨강, 일시정지는 노랑, 값 없는 진행은 빗금 친 꽉 찬 막대. 기본값이면 평소 아이콘으로 돌아간다</td><td>—</td></tr>
+              <tr><td>오버레이</td><td>버튼 모서리. 이미지를 작은 아이콘 크기(배율에 따라)로 만들어 건다</td><td>타일 오른쪽 아래, 타일 변의 0.42. 배지 텍스트는 쓰지 않는다</td><td>—</td></tr>
+              <tr><td>보고 상태</td><td><code>off</code>·<code>waiting</code>·<code>applied</code>·<code>unavailable</code>·<code>failed</code></td><td><code>off</code>·<code>applied</code>·<code>failed</code>. 타일은 늘 있어 <code>waiting</code>이 없다</td><td>보고가 없다</td></tr>
+              <tr><td>주 창이 숨음 (<code>main_hidden</code>)</td><td>버튼이 없다. 주 창의 진행률·오버레이는 쥐기만 한다. 점프 목록은 계속 낸다</td><td>코드에서 <code>main_hidden</code>으로 타일을 거르는 곳을 찾지 못했다</td><td>—</td></tr>
+              <tr><td>점프 목록</td><td>셸의 "작업" 줄. 앱 식별(AUMID)에 묶이고, 사용자 프로필에 남아 앱이 끝나도 지워도 남는다</td><td>Dock 메뉴. 앱이 떠 있는 동안만 있다. 시작한 앱이 첫 frame에서 다시 싣는다. 아이콘 칸은 읽지 않는다</td><td>—</td></tr>
+              <tr><td>작업을 누르면</td><td>셸이 실행 파일을 인자와 함께 띄운다</td><td>번들(.app)이면 LaunchServices로 새 인스턴스를, 맨 실행 파일이면 바로 띄운다</td><td>—</td></tr>
+              <tr><td>탐색기 재시작·버튼 재생성</td><td>셸이 버튼 생성 메시지를 다시 보내면 요청을 처음부터 다시 낸다. 관리자 권한 앱이 받도록 메시지 필터를 연다</td><td>해당 없음</td><td>—</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <ul>
+            <li>근거는 <code>src/win32/taskbar_button.cpp</code>, <code>src/win32/jump_list.cpp</code>, <code>src/macos/dock_macos.mm</code>, <code>src/macos/dock_plan.cpp</code>, <code>src/host/taskbar_sync.cpp</code>, <code>src/macos/macos_app.mm</code> 1407~1411줄(능력)이다. Android와 iOS의 host 소스에는 <code>ui_frame::taskbar</code>를 읽는 코드가 없다.</li>
+            <li>헤더 주석과 설계 문서는 작업 표시줄을 "Win32 전용"이고 macOS의 Dock 연결이 아직 없다고 적지만, macOS host가 구현하고 능력 플래그도 참으로 적는다. 코드가 정본이다.</li>
+            <li>점프 목록의 규칙 밖 요청(빈 제목, NUL, 잘못된 UTF-8, Windows의 길이 한계)은 두 플랫폼 모두 셸을 만지기 전에 걸러 <code>failed</code>로 알리고 앞서 지은 목록을 그대로 둔다. 한계 수치(1023, <code>MAX_PATH</code>)는 Windows만의 것이다.</li>
+            <li>셸이 화면에 맞는 수만 목록에 보이고 나머지는 자른다고 알려져 있다. 라이브러리는 작업 수를 묶지 않는다. 설계 문서가 실측 전이라고 적었다.</li>
+            <li>이 표는 소스를 읽어 모은 것이다. 네 플랫폼 어느 것에서도 이 문서를 쓰며 막대·오버레이·목록을 눈으로 확인하지 않았다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="troubleshooting" data-tab="문제 해결">
+        <header class="sec-head">
+          <h2>작업 표시줄이 조용히 틀릴 때</h2>
+          <p class="lede">오류 없이 막대가 안 보이거나, 오버레이가 남거나, 점프 목록이 그대로인 자리들이다. 문제 상황마다 원인, 해결, 확인 방법을 적었다.</p>
+        </header>
+
+        <h3>진행률이 보이지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>주 창이 숨어 있다(<code>main_hidden</code>). 보고가 <code>waiting</code>이다. 보고가 <code>unavailable</code>이다(<code>com_sta_scope</code>를 쥐지 않은 앱). 독립 창의 요청을 <code>ui_frame::taskbar</code>에 실었다. 소유된 창의 <code>taskbar</code>는 읽지 않는다. macOS에서는 독립 창의 요청이 무시된다. 상태가 <code>none</code>이다.</dd>
+          <dt>해결</dt><dd>창에 맞는 자리에 싣고, 보고를 받아 상태를 확인한다. <code>unavailable</code>이면 진입점에서 <code>com_sta_scope</code>를 쥔다.</dd>
+          <dt>확인</dt><dd>보고가 <code>applied</code>가 된다. 그래도 안 보이면 <code>state</code>와 <code>value</code>를 로그로 남긴다.</dd>
+        </dl>
+
+        <h3>값이 있는 진행인데 막대가 비어 있다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd><code>value</code>가 0이거나 NaN이다. 값은 <code>normal</code>·<code>error</code>·<code>paused</code>에서만 읽고 범위 밖은 자른다. 값을 모르는 진행에 <code>normal</code>을 쓰면 0%의 막대가 선다.</dd>
+          <dt>해결</dt><dd>값을 모르면 <code>indeterminate</code>를 쓴다. 값을 나눌 때 분모가 0이 아닌지 먼저 본다.</dd>
+          <dt>확인</dt><dd>전체 크기가 0일 때 요청 상태가 <code>indeterminate</code>다.</dd>
+        </dl>
+
+        <h3>진행률이 잘게 움직이지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>값은 1000단계로 반올림해 셸에 낸다. 0.0004의 변화는 같은 단계라 호출이 되지 않는다.</dd>
+          <dt>해결</dt><dd>고칠 것이 없다. 더 잘게 보이게 할 길도 없다.</dd>
+          <dt>확인</dt><dd><code>taskbar_progress_units(value)</code>가 달라지는 만큼만 셸에 나간다.</dd>
+        </dl>
+
+        <h3>오버레이가 깜빡이거나 셸 호출이 frame마다 나간다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>오버레이 이미지를 frame마다 새로 지었다. 몸통 포인터로 견주므로 매번 새 이미지로 읽혀 셸을 다시 부른다.</dd>
+          <dt>해결</dt><dd>이미지를 처음 켤 때 한 번 짓고 앱 상태에 둔다. frame마다 그 <code>ui_image</code>의 복사본을 싣는다.</dd>
+          <dt>확인</dt><dd>frame마다 싣는 <code>overlay.icon.backing()</code>이 같은 값이다.</dd>
+        </dl>
+
+        <h3>오버레이를 껐는데 남아 있다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>끄는 방법은 <code>overlay.icon</code>을 비우는 것이다. 설명만 비워서는 이미지가 남는다. 새 이미지로 바꾸다 변환이 실패하면 이전 오버레이를 그대로 둔다. 주 창이 숨은 동안의 요청은 버튼이 다시 설 때 낸다.</dd>
+          <dt>해결</dt><dd><code>overlay</code>를 기본값으로 싣는다. 보고가 <code>failed</code>면 <code>error</code>를 본다.</dd>
+          <dt>확인</dt><dd>보고가 <code>applied</code>로 바뀌고 오버레이가 사라진다.</dd>
+        </dl>
+
+        <h3>점프 목록이 바뀌지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd><code>jump_list</code>가 값 없음이면 셸의 목록을 만지지 않는다. 독립 창의 <code>ui_window::taskbar</code>에 실은 목록은 읽지 않는다. 앞 실행이 지은 목록은 사용자 프로필에 남아 있다. 규칙 밖의 요청은 <code>failed</code>로 알리고 앞서 지은 목록을 그대로 둔다.</dd>
+          <dt>해결</dt><dd>주 창의 <code>ui_frame::taskbar</code>에 목록을 싣는다. 지우려면 작업이 없는 목록을 싣는다. 보고의 <code>error</code>를 읽는다.</dd>
+          <dt>확인</dt><dd><code>make_jump_list_message</code>로 <code>applied</code>(작업 수와 함께)나 <code>removed</code>가 온다.</dd>
+        </dl>
+
+        <h3>점프 목록 보고가 <code>failed</code>다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>작업의 <code>title</code>이 비었다. 텍스트에 NUL이 있거나 올바른 UTF-8이 아니다. (Windows) 인자를 이은 줄이나 설명이 1023 UTF-16 코드 단위를 넘는다. (Windows) 아이콘 경로가 <code>MAX_PATH</code> 이상이다. <code>error</code>에 몇 번째 작업인지 적힌다.</dd>
+          <dt>해결</dt><dd>해당 작업을 규칙에 맞게 고친다. 긴 인자는 파일 경로나 짧은 키로 바꾼다.</dd>
+          <dt>확인</dt><dd>같은 요청에 <code>applied</code> 보고가 온다.</dd>
+        </dl>
+
+        <h3>점프 목록의 작업을 눌러도 떠 있는 앱에 인자가 닿지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>작업을 누르면 새 프로세스가 뜰 뿐이다. 그 프로세스가 둘째 인스턴스로서 첫째에 인자를 넘기지 않으면 새 창이 하나 더 뜬다. 라이브러리는 인자를 해석하지 않는다.</dd>
+          <dt>해결</dt><dd>앱의 시작 코드가 <code>single_instance::send_to_primary</code>로 인자를 첫째에 넘기고 끝낸다. 첫째는 <code>on_instance_arguments</code>로 받아 <code>post_app_message_ticketed</code>로 게시한다. 인자는 믿을 수 없는 입력이므로 거른다.</dd>
+          <dt>확인</dt><dd>이미 떠 있는 앱에서 작업을 눌러도 두 번째 창이 뜨지 않고 첫째가 인자를 받는다.</dd>
+        </dl>
+
+        <h3>앱을 지웠는데 점프 목록이 남아 있다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>Windows의 점프 목록은 사용자 프로필에 남는다. 라이브러리는 앱이 끝나도 스스로 지우지 않는다.</dd>
+          <dt>해결</dt><dd>지우는 기능이 필요하면 앱이 작업이 없는 목록을 싣는다. 설치 제거 때 지울 길은 앱이 따로 마련한다.</dd>
+          <dt>확인</dt><dd>보고가 <code>removed</code>다.</dd>
+        </dl>
+
+        <h3>macOS에서 Dock 메뉴가 다음 실행 때 비어 있다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>Dock 메뉴는 앱이 떠 있는 동안만 있다. Windows처럼 앱이 끝난 뒤에 남지 않는다.</dd>
+          <dt>해결</dt><dd>시작한 앱이 첫 frame에서 점프 목록을 다시 싣는다. 같은 frame을 두 플랫폼에 그대로 실으면 된다.</dd>
+          <dt>확인</dt><dd>실행 직후 Dock 아이콘의 메뉴에 작업이 보인다. 직접 돌려 확인하지 않았다.</dd>
+        </dl>
+
+        <h3 id="faq">자주 묻는 질문</h3>
+        <div class="faq-list">
+          <details class="faq"><summary>진행 상태를 바꿀 때 어떤 thread에서 불러야 하나?</summary><div class="faq-a"><p class="faq-short">어느 thread에서도 셸을 부르지 않는다. 앱 상태를 바꾸고 다음 frame의 요청에 싣는다.</p><p>다른 thread에서는 <code>app_host::post_app_message</code>로 앱 메시지를 보내 <code>handle</code>이 상태를 바꾸게 한다. 셸 호출은 UI thread의 host만 한다.</p></div></details>
+          <details class="faq"><summary>값이 범위를 벗어나거나 NaN이면?</summary><div class="faq-a"><p class="faq-short">범위 밖은 자르고 NaN은 0이다.</p><p>0 이하는 0, 1 이상은 1000단계의 끝이다.</p></div></details>
+          <details class="faq"><summary>창마다 따로 진행률을 보이려면?</summary><div class="faq-a"><p class="faq-short">독립 창의 <code>ui_window::taskbar</code>에 싣는다. Windows는 독립 창마다 버튼이 서므로 따로 걸린다.</p><p>macOS는 Dock 타일 하나라 주 창의 요청만 읽는다. 소유된 창은 어느 쪽에서도 읽지 않는다.</p></div></details>
+          <details class="faq"><summary>오버레이에 숫자를 쓰려면?</summary><div class="faq-a"><p class="faq-short">텍스트 칸이 없다. 앱이 숫자를 그린 이미지를 짓는다.</p><p>숫자가 바뀔 때만 새 이미지를 지어 싣는다. 같은 이미지를 frame마다 새로 지으면 셸을 매번 다시 부른다.</p></div></details>
+          <details class="faq"><summary>점프 목록의 작업은 몇 개까지 되나?</summary><div class="faq-a"><p class="faq-short">라이브러리는 수를 묶지 않는다.</p><p>셸이 화면 높이와 설정에 맞는 수만 보이고 나머지를 자른다고 알려져 있다. 설계 문서가 실측 전이라고 적었고 직접 확인하지 않았다.</p></div></details>
+          <details class="faq"><summary>점프 목록에 최근 파일 같은 항목도 둘 수 있나?</summary><div class="faq-a"><p class="faq-short">"작업"만 있다. 최근·자주 쓰는 범주는 라이브러리에 없다.</p><p><code>taskbar_jump_list</code>에는 <code>tasks</code>뿐이다.</p></div></details>
+          <details class="faq"><summary>macOS에서도 되나?</summary><div class="faq-a"><p class="faq-short">된다. Dock 타일의 막대와 이미지, Dock 메뉴로 선다.</p><p>설계 문서 일부는 Win32 전용이라 적지만 코드가 정본이다. 타일이 하나라 독립 창의 요청이 무시된다는 점이 다르다.</p></div></details>
+        </div>
+      </section>
+
+      <section class="sec" id="related" data-tab="관련">
+        <header class="sec-head">
+          <h2>함께 보는 문서</h2>
+          <p class="lede">이웃 서비스와 컴포넌트, 긴 조리법, 보고가 오는 길의 개념이다.</p>
+        </header>
+        <h3>관련 컴포넌트</h3>
+        <ul class="hub-list">
+          <li><a href="c-window.html"><span class="hub-t">창</span><span class="hub-d">독립 창(<code>ui_window::independent</code>)과 <code>main_hidden</code>이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-tray-icon.html"><span class="hub-t">트레이 아이콘</span><span class="hub-d">같은 방식으로 싣는 알림 영역 아이콘이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-global-hotkey.html"><span class="hub-t">전역 단축키</span><span class="hub-d">같은 방식으로 싣는 앱 밖 키 조합이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-system-notification.html"><span class="hub-t">시스템 알림</span><span class="hub-d">OS 알림으로 한 번 알린다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-progress-bar.html"><span class="hub-t">프로그레스 바</span><span class="hub-d">창 안에서 진행을 보이는 element다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+        <h3>조리법</h3>
+        <ul class="hub-list">
+          <li><a href="window.html#build-shell"><span class="hub-t">작업 표시줄·점프 목록·트레이·전역 단축키</span><span class="hub-d">이 문서의 데모 발췌의 원래 자리다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="window.html#build-instance"><span class="hub-t">둘째 인스턴스</span><span class="hub-d">점프 목록의 작업이 떠 있는 앱에 인자를 넘기는 길이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+        <h3>개념</h3>
+        <ul class="hub-list">
+          <li><a href="messaging.html"><span class="hub-t">스레드 경계 메시징</span><span class="hub-d">다른 thread에서 앱 상태를 바꾸는 길이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="threads.html"><span class="hub-t">스레드 모델</span><span class="hub-d">UI·input·logic 세 thread가 나눠 맡는 일이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="platforms.html#s5"><span class="hub-t">플랫폼 매트릭스</span><span class="hub-d">플랫폼마다 되는 기능의 표다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+      </section>
+
+      <!-- auto:headers — tools/gen_pages.py가 manifest.json에서 채운다. 손으로 고치지 않는다. -->
+      <section class="sec" id="headers" data-toc="관련 헤더">
+        <header class="sec-head">
+          <h2>이 문서가 다루는 헤더</h2>
+          <p class="lede">이 문서의 내용이 기대는 공개 헤더다. 기호를 누르면 API 찾아보기에서 주석과 선언 원문을 본다.</p>
+        </header>
+        <div class="hdr-list">
+          <div class="hdr">
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/app/taskbar.h" target="_blank" rel="noopener">include/luil/app/taskbar.h</a><span class="n">최상위 기호 6</span></div>
+            <div class="hdr-syms"><a href="api.html#taskbar-progress-state" title="열거형"><span class="kb e">E</span>taskbar_progress_state</a><a href="api.html#taskbar-progress" title="구조체"><span class="kb t">S</span>taskbar_progress</a><a href="api.html#taskbar-overlay" title="구조체"><span class="kb t">S</span>taskbar_overlay</a><a href="api.html#taskbar-jump-task" title="구조체"><span class="kb t">S</span>taskbar_jump_task</a><a href="api.html#taskbar-jump-list" title="구조체"><span class="kb t">S</span>taskbar_jump_list</a><a href="api.html#taskbar-request" title="구조체"><span class="kb t">S</span>taskbar_request</a></div>
+          </div>
+          <div class="hdr">
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/win32/win32_window.h" target="_blank" rel="noopener">include/luil/win32/win32_window.h</a><span class="n">최상위 기호 29</span></div>
+            <p class="hdr-desc">이 헤더만 include한 소비자가 `luil::win32::app_host` 같은 옛 이름을 그대로 쓰도록 별칭 헤더를 들인다 (luil/win32/app_host.h).</p>
+            <div class="hdr-syms"><a href="api.html#win32--cursor-handle" title="구조체"><span class="kb t">S</span>cursor_handle</a><a href="api.html#win32--system-cursor" title="열거형"><span class="kb e">E</span>system_cursor</a><a href="api.html#win32--load-system-cursor" title="함수"><span class="kb f">f</span>load_system_cursor</a><a href="api.html#win32--load-cursor-resource" title="함수"><span class="kb f">f</span>load_cursor_resource</a><a href="api.html#win32--window-position" title="구조체"><span class="kb t">S</span>window_position</a><a href="api.html#win32--parse-window-position" title="함수"><span class="kb f">f</span>parse_window_position</a><a href="api.html#win32--placement-in-screen-range" title="함수"><span class="kb f">f</span>placement_in_screen_range</a><a href="api.html#win32--startup-error-config" title="구조체"><span class="kb t">S</span>startup_error_config</a><a href="api.html#win32--window-presentation" title="열거형"><span class="kb e">E</span>window_presentation</a><a href="api.html#win32--backdrop-status" title="열거형"><span class="kb e">E</span>backdrop_status</a><a href="api.html#win32--backdrop-report" title="구조체"><span class="kb t">S</span>backdrop_report</a><a href="api.html#win32--taskbar-status" title="열거형"><span class="kb e">E</span>taskbar_status</a><a href="api.html#win32--taskbar-report" title="구조체"><span class="kb t">S</span>taskbar_report</a><a href="api.html#win32--jump-list-status" title="열거형"><span class="kb e">E</span>jump_list_status</a><a href="api.html#win32--jump-list-report" title="구조체"><span class="kb t">S</span>jump_list_report</a><a href="api.html#win32--tray-status" title="열거형"><span class="kb e">E</span>tray_status</a><a href="api.html#win32--tray-report" title="구조체"><span class="kb t">S</span>tray_report</a><a href="api.html#win32--hotkey-status" title="열거형"><span class="kb e">E</span>hotkey_status</a><a href="api.html#win32--hotkey-report" title="구조체"><span class="kb t">S</span>hotkey_report</a><a href="api.html#win32--app-identity" title="구조체"><span class="kb t">S</span>app_identity</a><a href="api.html#win32--unregister-app-identity" title="함수"><span class="kb f">f</span>unregister_app_identity</a><a href="api.html#win32--acrylic-accent-style" title="구조체"><span class="kb t">S</span>acrylic_accent_style</a><a href="api.html#win32--window-config" title="구조체"><span class="kb t">S</span>window_config</a><a href="api.html#win32--window-delegate" title="클래스"><span class="kb t">C</span>window_delegate</a><a href="api.html#win32--window-environment" title="구조체"><span class="kb t">S</span>window_environment</a><a href="api.html#win32--run-application-window" title="함수"><span class="kb f">f</span>run_application_window</a><a href="api.html#win32--enable-per-monitor-dpi-awareness" title="함수"><span class="kb f">f</span>enable_per_monitor_dpi_awareness</a><a href="api.html#win32--com-sta-scope" title="클래스"><span class="kb t">C</span>com_sta_scope</a><a href="api.html#win32--command-line-arguments" title="함수"><span class="kb f">f</span>command_line_arguments</a></div>
+          </div>
+        </div>
+      </section>
+      <!-- /auto:headers -->
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

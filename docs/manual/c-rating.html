@@ -1,0 +1,797 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>별점 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — rating_element로 별 몇 개의 점수를 매기게 하고 평균 점수를 같은 모양으로 보이는 법: 정수 별과 반 별, 목표 값 하나로 오는 모든 입력, 지우기 규칙, 키·접근성, 터치 앱과 문제 해결을 찾아보는 참조.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="c-rating">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head c-head">
+      <div class="crumbs" data-auto></div>
+      <figure class="c-preview"><img data-preview="rating" alt="luil이 그린 별점. 별 다섯 가운데 셋은 강조색으로 가득 채워져 있고, 네 번째 별은 왼쪽 절반만 채워져 있으며, 다섯째 별은 테두리만 있다. 반 별 정밀도로 3.5점을 보인다." width="320" height="180"></figure>
+      <div class="c-title">
+        <h1>별점</h1>
+        <p class="summary">별 몇 개로 점수를 매기게 하고, 같은 모양으로 평균 점수도 보이는 컴포넌트다. 값은 앱이 들고, 별점은 누름·드래그·키·보조 기술의 모든 입력을 "값을 이것으로"라는 목표 값 하나로 바꿔 돌려준다.</p>
+        <p class="c-types"><code>rating_element</code> <code>rating_config</code> <code>rating_precision</code></p>
+      </div>
+    </header>
+
+    <div class="doc-body" data-tabs>
+
+      <section class="sec" id="overview" data-tab="개요">
+        <header class="sec-head">
+          <h2>별점은 목표 값 하나만 돌려준다</h2>
+          <p class="lede"><code>rating_element</code>는 값을 기억하지 않는다. 앱이 frame마다 준 값으로 별을 그리고, 모든 입력을 절대 메시지 <code>change_to(value)</code> 하나로 바꿔 돌려줄 뿐이다.</p>
+        </header>
+        <div class="prose">
+          <p>리뷰 점수나 만족도처럼 별 몇 개로 점수를 매길 때 쓴다. 별은 1~20개이고 기본은 다섯이다. 걸음은 한 별(<code>rating_precision::whole</code>)이나 반 별(<code>rating_precision::half</code>)이다. 값은 0이 "아직 매기지 않음"이다. 소수 값은 별을 일부만 채워 그린다. 4.3이면 별 넷과 다섯째 별의 30%다.</p>
+          <p>앱은 <code>value</code>와 <code>change_to</code>를 싣는다. 메시지를 받은 logic thread의 <code>handle</code>이 값을 고치고, 다음 frame이 새 값으로 별점을 처음부터 다시 짓는다. <code>change_to</code>를 주지 않으면 같은 모양의 표시 전용이 되어 평균 점수를 보일 수 있다.</p>
+        </div>
+
+        <h3>이 컴포넌트가 맞나</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>하고 싶은 것</th><th>쓰는 것</th><th>문서</th></tr></thead>
+            <tbody>
+              <tr><td>별 몇 개로 점수를 매긴다. 반 별도 된다</td><td><code>rating_element</code> + <code>change_to</code></td><td><a class="xref" href="#usage">이 문서</a></td></tr>
+              <tr><td>평균 점수를 같은 모양으로 보이기만 한다</td><td><code>rating_element</code> (<code>change_to</code> 없이)</td><td><a class="xref" href="#usage-average">평균 표시</a></td></tr>
+              <tr><td>터치 앱, 가로로 흐르는 창 안의 별점</td><td><code>rating_config::control_size</code> + <code>strip_element</code></td><td><a class="xref" href="#usage-touch">터치 별점</a></td></tr>
+              <tr><td>값이 별 수로 떨어지지 않는 연속 값 (볼륨, 밝기)</td><td><code>slider_element</code></td><td><a class="xref" href="c-slider.html">슬라이더</a></td></tr>
+              <tr><td>여러 값 가운데 하나를 고르기</td><td><code>choice_group_element</code></td><td><a class="xref" href="c-radio-group.html">라디오 그룹</a> · <a class="xref" href="c-segmented-control.html">세그먼트 컨트롤</a></td></tr>
+              <tr><td>정확한 수를 적기</td><td><code>text_input_config::number</code></td><td><a class="xref" href="c-number-input.html">숫자 입력</a></td></tr>
+              <tr><td>끝을 아는 작업의 진행 표시</td><td><code>progress_element</code></td><td><a class="xref" href="c-progress-bar.html">프로그레스 바</a></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <p>별점은 슬라이더로도, 버튼 다섯 개로도 만들 수 있지만 따로 있다. 슬라이더로는 값이 별 수로 떨어지지 않고, 버튼 다섯을 놓으면 보조 기술에 버튼 다섯이 선다. 별점은 보조 기술에 슬라이더 하나로 선다. 값을 조작하는 규약은 <a class="xref" href="c-slider.html">슬라이더</a>를, 표시 전용의 선례는 <a class="xref" href="c-progress-bar.html">프로그레스 바</a>를 따른다(<code>rating_element.h:69</code>).</p>
+        </div>
+
+        <h3>모양과 크기</h3>
+        <div class="prose">
+          <p>그리기는 모두 논리 픽셀 × 배율이다. 칸은 별 하나가 차지하는 정사각형이고, 별 줄의 폭은 별 수 × 칸이다.</p>
+        </div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>부분</th><th>치수와 색</th><th>근거</th></tr></thead>
+            <tbody>
+              <tr><td>칸</td><td>한 변 28(<code>rating_default_cell_size</code>). <code>control_size</code>로 바꾼다. 자리 폭을 별 수로 나눈 값보다 크면 그 값으로 줄어든다</td><td><code>rating_element.cpp:251</code></td></tr>
+              <tr><td>별 줄</td><td>폭은 별 수 × 칸이다. 자리가 더 넓으면 왼쪽에 붙이고 남는 자리는 비운다. 포커스 테와 보조 기술의 사각형도 별 줄에 붙는다</td><td><code>rating_element.h:66</code>, <code>rating_element.cpp:253</code></td></tr>
+              <tr><td>별</td><td>칸보다 한 변이 여백(<code>rating_star_inset</code>, 4)의 두 배만큼 작다. 칸이 여백의 네 배보다 좁으면 여백이 칸의 1/4로 줄어 별이 칸의 절반 아래로 작아지지 않는다</td><td><code>rating_element.h:17</code>, <code>rating_element.cpp:287</code></td></tr>
+              <tr><td>채운 별</td><td><code>accent</code>. 호버 미리 보기는 <code>accent_hover</code>, 꺼지면 <code>disabled_foreground</code></td><td><code>rating_element.cpp:275</code></td></tr>
+              <tr><td>빈 별</td><td>선만 그린다. 굵기 1.5, <code>secondary_foreground</code>. 꺼지면 <code>disabled_foreground</code></td><td><code>rating_element.cpp:276</code></td></tr>
+              <tr><td>일부만 채운 별</td><td>별의 가로 폭에서 그 비율 지점을 경계로 왼쪽은 채움, 오른쪽은 빈 별이다</td><td><code>rating_element.cpp:308</code></td></tr>
+              <tr><td>호버 미리 보기</td><td>마우스·펜이 칸 위에 있으면 그 칸의 값까지 <code>accent_hover</code>로 미리 그린다. 칸의 값이 지금 값보다 작으면 사이의 별이 빈 별로 돌아간다. 누르는 동안은 끄고, 터치에는 없다</td><td><code>rating_element.cpp:228</code>, <code>rating_element.cpp:272</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>상태는 누가 드는가</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>값</th><th>임자</th><th>별점에 싣는 자리</th></tr></thead>
+            <tbody>
+              <tr><td>별점 값 (0은 "아직 매기지 않음")</td><td>앱. 별점은 그리기용으로만 [0, 별 수]로 자른다</td><td><code>rating_config::value</code></td></tr>
+              <tr><td>별 수, 걸음, 지울 수 있는가</td><td>앱</td><td><code>count</code> · <code>precision</code> · <code>clearable</code></td></tr>
+              <tr><td>칸 번호와 칸의 값</td><td>별점 안에서 정해진다 (칸 번호 × 걸음). 앱이 들지 않는다</td><td>—</td></tr>
+              <tr><td>호버, 눌림, 포커스</td><td>input thread의 <code>interaction_controller</code></td><td>— (<code>interaction_snapshot</code>)</td></tr>
+              <tr><td>눌러서 매길 수 있는가</td><td>앱</td><td><code>change_to</code> 유무와 <code>set_enabled</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout key"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">입력이 내는 값은 늘 범위 안의 격자점이다</span>누름·드래그·키·보조 기술이 내는 값은 [최소, 별 수] 안의 칸 값이다(<code>rating_element.cpp:149</code>, <code>rating_element.cpp:221</code>, <code>rating_element.cpp:351</code>). 슬라이더처럼 범위 밖이 쌓이지 않는다. 앱이 받은 값을 [0, 별 수]로 자르는 것은 같은 값이 다른 길로 들어올 때를 위한 방어다. 코드에서 확인한 동작이다.</div></div>
+
+        <h3>모든 입력이 목표 값 하나를 탄다</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>입력</th><th>나가는 메시지</th></tr></thead>
+            <tbody>
+              <tr><td>칸을 눌렀다 뗀다 (클릭·탭)</td><td><code>change_to(칸의 값)</code>. 칸의 값이 지금 값과 같고 <code>clearable</code>이면 <code>change_to(0)</code></td></tr>
+              <tr><td>드래그</td><td>시작 거리를 넘는 순간 눌린 칸의 값, 이어 포인터가 든 칸의 값. 칸이 바뀔 때마다 그 칸의 값</td></tr>
+              <tr><td>키</td><td>목표 격자점 하나</td></tr>
+              <tr><td>보조 기술의 값 정하기</td><td>가장 가까운 격자점. 같은 거리면 큰 쪽</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <p><strong>델타가 없는 까닭.</strong> 값이 이산이라 변화량(<code>slider_config::change</code> 같은 것)을 두지 않았다. 절대 값은 같은 메시지가 몇 번 겹쳐도 마지막 값 그대로다(<code>rating_element.h:41</code>). 대가로, 다음 frame 전에 같은 키가 겹쳐 오면 같은 목표라 한 걸음만 간다. 이 점은 받아들인 것이다.</p>
+          <p>드래그도 지금 값을 읽지 않는다. 앞뒤 포인터의 칸 값이 같으면 메시지가 없고, 다르면 뒤 칸의 값을 보낸다. 그래서 이동이 frame 사이에 여럿 와도 쌓이지 않는다.</p>
+        </div>
+
+        <h3>별점 안의 구조</h3>
+        <div class="prose">
+          <ul>
+            <li>root(<code>ui_element_kind::rating</code>)가 보조 기술에 slider로 서고 별·채움·미리 보기를 직접 그린다. id는 <code>ui_element_id { ui_element_kind::rating, owner }</code>이고, 별점은 id를 따로 받지 않는다. 같은 <code>owner</code>가 둘이면 id가 겹쳐 <code>ui_tree::duplicate_ids</code>에 드러난다.</li>
+            <li><code>change_to</code>가 있으면 걸음 하나마다 자식 칸(<code>rating_cell</code>)을 둔다. 정수 별은 <code>count</code>개, 반 별은 <code>2 × count</code>개다. 칸의 owner는 <code>owner</code> + U+001F + 칸 번호(1부터)다.</li>
+            <li>칸은 hit·호버·드래그만 맡는다. 그리지 않고, 접근 역할이 없고, Tab 자리가 아니다. 칸을 눌러 얻은 포커스는 root로 간다. 칸을 누른 직후 ← →가 먹히게 하려는 것이다(<code>rating_element.cpp:120</code>).</li>
+            <li>칸이 빈틈없이 이어져 별 사이를 지나도 호버가 끊기지 않는다. 그래서 미리 보기가 깜빡이지 않는다.</li>
+            <li>표시 전용(<code>change_to</code> 없음)에는 칸도 커서도 Tab 자리도 키 역할도 없다(<code>rating_element.cpp:91</code>).</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="usage" data-tab="사용 예">
+        <header class="sec-head">
+          <h2>별점 줄을 짓고 목표 값을 그대로 받는다</h2>
+          <p class="lede">줄마다 <code>change_to</code>가 목표 값을 앱 메시지로 싸고, <code>handle</code>이 그 값을 상태에 넣는다. 데모 갤러리의 코드다.</p>
+        </header>
+        <div class="code" data-lang="cpp" data-src="examples/demo/gallery_page.h:23-29" data-path="examples/demo/gallery_page.h" data-start="23"><script type="text/plain">
+    // 별점 줄의 값이다. key는 어느 줄인지(`whole` 정수 별, `half` 반 별)이고 `reset`은 두 줄을 아직 매기지 않음(0)으로 되돌린다.
+    // 값은 절대 값이라 몇 번 겹쳐 와도 마지막 값 그대로다.
+    struct gallery_rating_intent
+    {
+        std::u8string key {};
+        float value { 0.0f };
+    };
+</script></div>
+        <div class="walk side">
+          <div class="code" data-lang="cpp" data-src="examples/demo/gallery_page.cpp:454-478" data-path="examples/demo/gallery_page.cpp" data-start="454"><script type="text/plain">
+        // 별점: 정수 별과 반 별은 조작하고 평균은 같은 모양의 표시 전용이다. 줄마다 값을 label로 그려 화면과 보조 기술이 같은 말을 한다.
+        page.begin_card(u8"별점", u8"별을 누르거나 끌고 ← →로 옮깁니다. 같은 별을 다시 누르면 지웁니다. 평균은 표시 전용입니다.");
+        const auto rating_line = [&page](std::u8string key, std::u8string name, std::u8string title, const float value, const luil::rating_precision precision, const bool editable) {
+            luil::rating_config config {};
+            config.owner = u8"gallery/rating-" + key;
+            config.name = std::move(name);
+            config.value = value;
+            config.precision = precision;
+            if (editable)
+                config.change_to = [key](const float target) { return luil::make_app_action(gallery_rating_intent { key, target }); };
+            const float width { luil::rating_element::width_for(config) };
+            const float height { luil::rating_element::height_for(config) };
+            auto line { row(u8"gallery/rating-" + key + u8"-row") };
+            line->add(std::make_unique<luil::rating_element>(std::move(config)), luil::stack_item { .length = width, .cross_length = height });
+            line->add_fit(make_label({ kind_text, u8"gallery/rating-" + key + u8"-value" }, std::move(title) + u8": " + rating_text(value, 5), 13.0f, luil::label_color_role::primary));
+            page.add(std::move(line), height);
+            page.gap();
+        };
+        rating_line(u8"whole", u8"별점", u8"별점", rating_whole_, luil::rating_precision::whole, true);
+        rating_line(u8"half", u8"반 별 점수", u8"반 별", rating_half_, luil::rating_precision::half, true);
+        rating_line(u8"average", u8"평균 점수", u8"평균", rating_average, luil::rating_precision::whole, false);
+        auto rating_actions { row(u8"gallery/rating-actions") };
+        rating_actions->add_fit(button(u8"gallery/rating-reset", u8"별점 초기화", luil::text_button_visual::normal, luil::make_message_action(gallery_rating_intent { u8"reset", 0.0f })));
+        page.add(std::move(rating_actions), luil::text_button_height);
+        page.end_card();
+</script></div>
+          <ol class="walk-steps-src">
+            <li data-lines="456-463" data-title="설정">별점은 id를 따로 받지 않는다. <code>owner</code>가 root와 칸 id의 뿌리다. 고칠 수 있는 줄만 <code>change_to</code>를 단다.</li>
+            <li data-lines="464-467" data-title="크기">폭은 <code>width_for</code>(별 수 × 칸), 높이는 <code>height_for</code>(칸)다. 칸은 기본 28 논리 픽셀이다.</li>
+            <li data-lines="468-470" data-title="값 텍스트">화면의 텍스트와 보조 기술의 값 텍스트를 같은 꼴로 둔다.</li>
+            <li data-lines="472-474" data-title="세 줄">정수 별, 반 별, 평균 4.3이다. 평균 줄은 <code>change_to</code>가 없어 표시 전용이다.</li>
+            <li data-lines="475-477" data-title="초기화">두 줄을 0("아직 매기지 않음")으로 되돌리는 버튼이다.</li>
+          </ol>
+        </div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/gallery_page.cpp:232-243" data-path="examples/demo/gallery_page.cpp" data-start="232"><script type="text/plain">
+        if (const auto* const rating { message.get<gallery_rating_intent>() }; rating != nullptr)
+        {
+            // 범위 다듬기는 값을 가진 앱의 몫이다 (rating_config).
+            const float value { std::clamp(rating->value, 0.0f, 5.0f) };
+            if (rating->key == u8"whole")
+                rating_whole_ = value;
+            else if (rating->key == u8"half")
+                rating_half_ = value;
+            else if (rating->key == u8"reset")
+                rating_whole_ = rating_half_ = 0.0f;
+            return true;
+        }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>change_to</code>의 인자는 목표 값이다. 앱은 그것을 그대로 상태에 넣는다. 델타를 더하지 않으므로 같은 메시지가 겹쳐도 결과가 같다.</li>
+            <li>폭과 높이를 <code>width_for</code>·<code>height_for</code>로 정해 담는다. <code>rating_element</code>는 <code>preferred_size</code>를 답하지 않으므로 <code>add_fit</code>으로 담으면 폭이 0이다(<code>ui_element.h:1390</code>).</li>
+            <li>지금 값의 별을 다시 누르면 0으로 지운다(<code>clearable</code>, 기본 참). 드래그는 지우지 않는다.</li>
+            <li>반 별(<code>rating_precision::half</code>)은 칸이 별의 절반 폭이고 칸 수가 2배다. 화살표 한 번이 0.5, Page가 한 별이다.</li>
+            <li>값은 앱이 자른다. 별점은 그리기용으로만 [0, 별 수]로 자른다.</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-text">화면의 값 텍스트와 보조 기술의 값 텍스트를 맞추기</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/gallery_page.cpp:65-77" data-path="examples/demo/gallery_page.cpp" data-start="65"><script type="text/plain">
+        // 별점 줄의 평균이다. 표시 전용이라 앱 상태가 아니라 정해진 값이다.
+        constexpr float rating_average { 4.3f };
+
+        // 별점 값을 "3 / 5", 소수 첫째 자리가 있으면 "3.5 / 5"로 적는다. 라이브러리의 기본 접근 값 글과 같은 꼴이라
+        // 화면의 글과 보조 기술이 읽는 값이 같다.
+        [[nodiscard]] std::u8string rating_text(const float value, const int count)
+        {
+            const int tenths { static_cast<int>(std::lround(value * 10.0f)) };
+            std::u8string text { to_u8(tenths / 10) };
+            if (tenths % 10 != 0)
+                text += u8"." + to_u8(tenths % 10);
+            return text + u8" / " + to_u8(count);
+        }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>별점의 보조 기술 값 텍스트 기본은 "3 / 5"이고, 소수 첫째 자리가 있으면 "3.5 / 5"다(<code>default_text.cpp:229</code>). 데모의 <code class="free">rating_text</code>는 같은 꼴을 화면에 쓴다.</li>
+            <li>화면에 다른 꼴로 적었다면 <code>value_name</code>으로 보조 기술의 텍스트도 그 꼴로 준다(아래 <a class="xref" href="#usage-names">이름과 값 텍스트</a>).</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-average">평균 점수를 표시 전용으로 보이기</h3>
+        <div class="prose">
+          <p><code>change_to</code> 없이 <code>value = 4.3</code>을 주면 다섯째 별의 30%가 채워진다. 위 데모의 세 번째 줄(<code class="free">rating_line(u8"average", …, false)</code>)이 그렇다.</p>
+          <ul>
+            <li>칸도 커서도 Tab 자리도 키 역할도 없다. 호버 미리 보기도 서지 않는다.</li>
+            <li>보조 기술은 값(별 수 안의 값)을 읽기만 한다. 값 정하기는 읽기 전용으로 선다.</li>
+            <li>평균처럼 한 걸음보다 작은 값도 접근 범위 안에 든다(<code>rating_element.cpp:333</code>).</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-clear">지울 수 없게 하기</h3>
+        <div class="code" data-lang="cpp" data-src="tests/rating_element_tests.cpp:349-363" data-path="tests/rating_element_tests.cpp" data-start="349"><script type="text/plain">
+    REQUIRE(clicked(*make_rating(make_config(0.0f)), 3) == std::vector<float> { 3.0f });
+    REQUIRE(clicked(*make_rating(make_config(5.0f)), 3) == std::vector<float> { 3.0f });
+    // 칸의 값이 현재 값과 같으면 지운다.
+    REQUIRE(clicked(*make_rating(make_config(3.0f)), 3) == std::vector<float> { 0.0f });
+
+    // 반 별은 칸 번호 곱하기 0.5다. 3.5의 칸을 다시 누르면 지운다.
+    REQUIRE(clicked(*make_rating(make_config(0.0f, luil::rating_precision::half)), 7) == std::vector<float> { 3.5f });
+    REQUIRE(clicked(*make_rating(make_config(3.5f, luil::rating_precision::half)), 7) == std::vector<float> { 0.0f });
+    // 소수 값은 어느 칸과도 같지 않아 칸의 값을 낸다.
+    REQUIRE(clicked(*make_rating(make_config(4.3f)), 4) == std::vector<float> { 4.0f });
+
+    // 지울 수 없으면 같은 값을 다시 낸다.
+    luil::rating_config fixed { make_config(3.0f) };
+    fixed.clearable = false;
+    REQUIRE(clicked(*make_rating(fixed), 3) == std::vector<float> { 3.0f });
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>clearable = false</code>면 같은 칸을 다시 눌러도 같은 값을 다시 낸다. 한 번 매긴 뒤에는 0으로 돌아갈 수 없고, 가장 작은 값이 한 걸음이다(<code>minimum_for</code>).</li>
+            <li>아직 매기지 않았으면(값 0) 최소는 0이다. 오른쪽으로는 간다.</li>
+            <li>다시 매기게 하려면 앱이 "초기화" 버튼으로 0을 보낸다. 별점 자신은 0을 내지 않는다.</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-names">이름과 값 텍스트 바꾸기</h3>
+        <div class="prose">
+          <p>저장소에 같은 예가 없어 직접 썼다. 공개 헤더에 대고 컴파일되는 것만 확인했다. 한 번 매긴 점수는 지울 수 없게 하고, 접근 이름과 값 텍스트를 앱의 말로 준다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-label="리뷰 별점: 지울 수 없음, 이름과 값 텍스트 (직접 작성)" data-compile="tu"><script type="text/plain">
+#include "luil/ui/app_message.h"
+#include "luil/ui/rating_element.h"
+
+#include <algorithm>
+#include <cstddef>
+#include <memory>
+#include <string>
+#include <utility>
+
+namespace sample {
+    struct rate_intent
+    {
+        float value { 0.0f };
+    };
+
+    // 리뷰 화면의 앱 상태다. 0은 아직 매기지 않음이다.
+    struct review_state
+    {
+        float stars { 0.0f };
+    };
+
+    [[nodiscard]] std::unique_ptr<luil::rating_element> make_review_rating(const review_state& state)
+    {
+        luil::rating_config config {};
+        // owner가 root와 칸 id의 뿌리다. 같은 tree의 별점마다 달라야 한다.
+        config.owner = u8"review-stars";
+        config.value = state.stars;
+        // 한 번 매긴 점수는 지울 수 없다. 가장 작은 값이 한 걸음이다.
+        config.clearable = false;
+        // 비우면 기본 문구("별점", "3 / 5")다. 앱의 말로 덮는다.
+        config.name = u8"리뷰 점수";
+        config.value_name = [](const float value, const std::size_t count) {
+            if (value <= 0.0f)
+                return std::u8string { u8"아직 매기지 않음" };
+            const std::string text { std::to_string(static_cast<int>(value)) + "점 / " + std::to_string(count) + "점" };
+            return std::u8string { text.begin(), text.end() };
+        };
+        config.change_to = [](const float value) { return luil::make_app_action(rate_intent { value }); };
+        return std::make_unique<luil::rating_element>(std::move(config));
+    }
+
+    // logic thread의 handle 한 갈래다. 목표 값을 그대로 넣고 범위로 자른다.
+    void handle(review_state& state, const luil::app_message& message)
+    {
+        if (const auto* const rate { message.get<rate_intent>() }; rate != nullptr)
+            state.stars = std::clamp(rate->value, 0.0f, 5.0f);
+    }
+}
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>접근 이름의 기본은 문자열 표의 <code>rating_name</code>이다. ko는 "별점", en은 "Rating"이다(<code>assets/strings/ko.json:69</code>).</li>
+            <li><code>value_name</code>은 자른 값과 별 수를 받는다. 값 텍스트가 비지 않으므로 Windows에서는 UIA Value 패턴도 함께 선다(<code>uia_provider.cpp:1207</code>).</li>
+            <li>높이와 폭은 담는 쪽이 <code>width_for</code>·<code>height_for</code>로 준다. 위 함수는 별점만 돌려주고 담는 일은 하지 않는다.</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-touch">터치 앱의 별점, 가로로 흐르는 창 안의 별점</h3>
+        <div class="prose">
+          <p>휴대폰 데모다. 칸을 44로 키우고, 별 열 개짜리 줄은 가로로 흐르는 창(<code>strip_element</code>)에 담는다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/basics_page.cpp:597-630" data-path="examples/mobile_demo/basics_page.cpp" data-start="597"><script type="text/plain">
+    luil::rating_config basics_page::make_stars_config() const
+    {
+        luil::rating_config config {};
+        config.owner = u8"rating";
+        config.name = u8"별점";
+        config.value = rating_stars_;
+        config.control_size = touch_height;
+        config.change_to = [](const float value) { return luil::make_app_action(rating_intent { u8"stars", value }); };
+        return config;
+    }
+
+    luil::rating_config basics_page::make_strip_rating_config() const
+    {
+        luil::rating_config config {};
+        config.owner = u8"rating-strip";
+        config.name = u8"가로 창 별점";
+        config.count = 10;
+        config.value = rating_strip_;
+        config.control_size = touch_height;
+        config.change_to = [](const float value) { return luil::make_app_action(rating_intent { u8"strip", value }); };
+        return config;
+    }
+
+    std::unique_ptr<luil::ui_element> basics_page::make_rating_strip() const
+    {
+        luil::rating_config config { make_strip_rating_config() };
+        luil::strip_config strip {};
+        strip.content_width = luil::rating_element::width_for(config);
+        strip.scroll_offset = rating_scroll_;
+        strip.scroll = [](const float delta) { return luil::make_app_action(rating_scroll_intent { delta }); };
+        auto window { std::make_unique<luil::strip_element>(luil::ui_element_id { kind_layout, u8"rating-strip-window" }, std::move(strip)) };
+        window->set_content(std::make_unique<luil::rating_element>(std::move(config)));
+        return window;
+    }
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/basics_page.cpp:175-183" data-path="examples/mobile_demo/basics_page.cpp" data-start="175"><script type="text/plain">
+        if (const auto* const rating { message.get<rating_intent>() }; rating != nullptr)
+        {
+            // 범위 다듬기는 값을 가진 앱의 몫이다 (rating_config).
+            if (rating->key == u8"stars")
+                rating_stars_ = std::clamp(rating->value, 0.0f, 5.0f);
+            else if (rating->key == u8"strip")
+                rating_strip_ = std::clamp(rating->value, 0.0f, 10.0f);
+            return true;
+        }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>칸은 <code>control_size</code>로 정한다. 44면 별 다섯이 220이다. 자리 폭을 별 수로 나눈 값보다 크면 그 값으로 줄어든다.</li>
+            <li>별 열 개짜리 줄은 폭이 440이라 창보다 넓다. <code>strip_config::content_width</code>에 <code>width_for</code>를 주고, 스크롤 위치(<code>scroll_offset</code>)는 앱이 든다.</li>
+            <li>터치의 드래그 시작 거리는 별점의 6이 아니라 터치 제스처 설정의 <code>press_move_tolerance</code>(기본 12 논리 픽셀)다. 창 안에서 축에 맞는 빠른 쓸기는 창을 흘리고, 잠깐 눌러 스크롤이 될 수 없게 된 뒤 옮기면 별이 드래그된다. 탭은 클릭이다(<code>ui_interaction.cpp:2047</code>).</li>
+            <li>터치에는 호버 미리 보기가 없다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="config" data-tab="설정">
+        <header class="sec-head">
+          <h2>rating_config와 상수</h2>
+          <p class="lede">선언 원문이다. 주석이 곧 설명이고, 표는 필드마다의 기본값과 주의를 모았다. 모든 필드는 <a class="xref" href="api.html#rating-config">API 찾아보기</a>에 있다.</p>
+        </header>
+        <h3 id="config-fields"><code>rating_config</code></h3>
+        <div class="code tall" data-lang="cpp" data-src="include/luil/ui/rating_element.h:12-55" data-path="include/luil/ui/rating_element.h" data-start="12"><script type="text/plain">
+    inline constexpr std::size_t rating_default_count { 5 };
+    inline constexpr std::size_t rating_max_count { 20 };
+    // 별 한 칸의 한 변이다 (논리 픽셀).
+    inline constexpr float rating_default_cell_size { 28.0f };
+    // 칸 안쪽 여백이다 (논리 픽셀). 별은 칸보다 한 변이 이 값의 두 배만큼 작다.
+    //  - 칸이 이 여백의 네 배보다 좁으면 여백이 칸의 1/4로 줄어 별이 칸의 절반 아래로 작아지지 않는다.
+    inline constexpr float rating_star_inset { 4.0f };
+    // 누른 채 이 거리를 넘으면 끌기다 (물리 픽셀, `pointer_drag_target::start_distance`와 같은 단위).
+    inline constexpr float rating_drag_start_distance { 6.0f };
+
+    // 입력의 걸음이다.
+    enum class rating_precision
+    {
+        // 한 별이 한 걸음이다.
+        whole,
+        // 반 별이 한 걸음이다.
+        half,
+    };
+
+    struct rating_config
+    {
+        // 상자와 칸의 owner다.
+        std::u8string owner {};
+        // 별 수다. 1 이상 `rating_max_count` 이하로 자른다.
+        std::size_t count { rating_default_count };
+        // 앱 상태다. 0은 아직 매기지 않음이다. [0, count]로 자르고 소수는 별을 일부만 채워 그린다.
+        //  - 자르기가 여기 있어도 되는 이유는 진행률 막대와 같다. 받은 값을 그릴 뿐이라 앱 값과 어긋날 여지가 없다.
+        float value { 0.0f };
+        rating_precision precision { rating_precision::whole };
+        // 값을 **이것으로** 하라는 절대 메시지다. 눌림, 끌기, 키, 보조 기술이 모두 이 하나를 탄다.
+        //  - 값이 이산이라 변화량(`slider_config::change`)을 두지 않는다. 다음 frame 전에 같은 키가 겹쳐도 같은 목표라
+        //    한 걸음만 가는 것은 받아들인다 (슬라이더의 `change_to`와 같은 이유다).
+        //  - 없으면 표시 전용이다. 칸도 커서도 Tab 자리도 서지 않고 보조 기술은 읽기만 한다 (슬라이더에서는 `change`가 가르던 자리다).
+        std::function<input_action(float value)> change_to {};
+        // 참이면 칸의 값이 현재 값과 같은 칸을 다시 눌러 0으로 지울 수 있다.
+        // 거짓이면 한 번 매긴 뒤에는 0으로 돌아갈 수 없다 (최소가 한 걸음이다).
+        bool clearable { true };
+        // 별 칸의 한 변이다 (논리 픽셀). 0이면 `rating_default_cell_size`다. 터치 앱이 올린다.
+        float control_size { 0.0f };
+        // 접근 이름이다. 비면 기본 문구(별점)다.
+        std::u8string name {};
+        // 접근 값 글이다. 비면 기본 문구("3 / 5", 소수 첫째 자리가 있으면 "3.5 / 5")다.
+        std::function<std::u8string(float value, std::size_t count)> value_name {};
+    };
+</script></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>필드</th><th>기본값</th><th>없거나 비면, 주의</th></tr></thead>
+            <tbody>
+              <tr><td><code>owner</code></td><td>빈 텍스트</td><td>root와 칸 id의 뿌리다. 칸의 owner는 <code>owner</code> + U+001F + 칸 번호(1부터)다. 같은 owner가 둘이면 id가 겹친다</td></tr>
+              <tr><td><code>count</code></td><td>5</td><td>별 수. 1..20으로 자른다</td></tr>
+              <tr><td><code>value</code></td><td>0</td><td>[0, <code>count</code>]로 잘라 그린다. 숫자가 아닌 값은 0으로 본다. 소수는 별을 일부 채운다</td></tr>
+              <tr><td><code>precision</code></td><td><code>whole</code></td><td><code>half</code>면 칸이 2 × <code>count</code>개이고 칸 폭이 별의 절반이다</td></tr>
+              <tr><td><code>change_to</code></td><td>없음</td><td>표시 전용이다. 칸·Tab 자리·키가 없다</td></tr>
+              <tr><td><code>clearable</code></td><td>참</td><td>지금 값과 같은 칸을 다시 누르면 0이다. 거짓이면 한 번 매긴 뒤 가장 작은 값이 한 걸음이다</td></tr>
+              <tr><td><code>control_size</code></td><td>0 (= 28)</td><td>칸의 한 변(논리 px). 0 이하이거나 숫자가 아니면 28이다. 자리 폭을 별 수로 나눈 값보다 크면 그 값으로 줄인다</td></tr>
+              <tr><td><code>name</code></td><td>빈 텍스트</td><td>접근 이름. 비면 기본 문구("별점")다</td></tr>
+              <tr><td><code>value_name</code></td><td>없음</td><td>접근 값 텍스트. 비면 "3 / 5", 소수 첫째 자리가 있으면 "3.5 / 5"다</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 id="config-consts">상수</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>상수</th><th>값</th><th>뜻</th></tr></thead>
+            <tbody>
+              <tr><td><code>rating_default_count</code> · <code>rating_max_count</code></td><td>5 · 20</td><td>기본 별 수와 상한</td></tr>
+              <tr><td><code>rating_default_cell_size</code></td><td>28 논리 px</td><td><code>control_size</code>가 0일 때의 칸 한 변</td></tr>
+              <tr><td><code>rating_star_inset</code></td><td>4 논리 px</td><td>칸 안쪽 여백. 별은 칸보다 한 변이 이 값의 두 배만큼 작다</td></tr>
+              <tr><td><code>rating_drag_start_distance</code></td><td>6 물리 px</td><td>누른 채 이 거리를 넘으면 드래그다. 마우스·펜에서 쓴다. 터치는 터치 제스처 설정의 허용치를 쓴다</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 id="config-fns">공개 함수</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>함수</th><th>뜻</th></tr></thead>
+            <tbody>
+              <tr><td><code>height_for(config)</code></td><td>칸의 한 변(논리 픽셀). <code>control_size</code>가 0 이하이거나 숫자가 아니면 28이다</td></tr>
+              <tr><td><code>width_for(config)</code></td><td>별 수 × 칸(논리 픽셀). 별 수는 [1, 20]으로 자른 값이다</td></tr>
+              <tr><td><code>count_of(config)</code></td><td>자른 별 수</td></tr>
+              <tr><td><code>step_of(config)</code></td><td>한 걸음의 값. 정수 별은 1, 반 별은 0.5다</td></tr>
+              <tr><td><code>clamp_value(config)</code></td><td>범위 안으로 자른 값. 숫자가 아닌 값은 0이다. 그리기와 테스트가 같은 함수를 쓴다</td></tr>
+              <tr><td><code>minimum_for(config)</code></td><td>만들 수 있는 가장 작은 값. 지울 수 있거나 값이 0이면 0, 아니면 한 걸음이다</td></tr>
+              <tr><td><code>value_at(x)</code></td><td>arrange 뒤에 유효하다. 가로 자리(물리 픽셀)가 정하는 값이다. 칸 번호 × 걸음이다. 왼쪽 밖은 최소(지울 수 있으면 0, 아니면 한 걸음), 오른쪽 밖은 <code>count</code>다. 왼쪽 밖은 지금 값을 읽지 않는다</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 id="config-common">같이 쓰는 <code>ui_element</code> 설정</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>함수</th><th>별점에서의 뜻</th></tr></thead>
+            <tbody>
+              <tr><td><code>set_enabled(false)</code></td><td><code>rating_config</code>에는 <code>enabled</code>가 없다. root에 건다. 칸이 따라가고 누름·드래그·키·보조 기술의 값 정하기가 모두 말이 없다. 별은 <code>disabled_foreground</code>로 그린다</td></tr>
+              <tr><td><code>set_tooltip(text)</code></td><td>호버 툴팁이다. 접근 이름은 <code>rating_config::name</code>이 따로 정한다</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="sec" id="events" data-tab="이벤트">
+        <header class="sec-head">
+          <h2>모든 입력이 change_to 하나로 나간다</h2>
+          <p class="lede">별점은 콜백을 부르지 않는다. 앱이 준 <code>change_to</code>가 메시지를 짓고, 별점은 그것을 돌려줄 뿐이다. 포인터와 키의 메시지는 input thread에서, 보조 기술의 메시지는 UI thread에서 지어지고, 받는 쪽은 언제나 logic thread의 <code>handle</code>이다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>이벤트</th><th>나가는 메시지</th><th>짓는 thread</th><th>앱이 할 일</th></tr></thead>
+            <tbody>
+              <tr><td>호버 (마우스·펜)</td><td>없다. 그 칸까지 <code>accent_hover</code>로 미리 그린다</td><td>—</td><td>—</td></tr>
+              <tr><td>칸을 눌렀다 뗀다 (클릭·탭)</td><td><code>change_to(칸 값)</code>. 칸 값이 지금 값과 같고 <code>clearable</code>이면 <code>change_to(0)</code>. 포커스는 root로 간다</td><td>input</td><td>대입하고 [0, 별 수]로 자른다</td></tr>
+              <tr><td>시작 거리(마우스·펜은 6 물리 px) 안의 떨림</td><td>클릭과 같다</td><td>input</td><td>—</td></tr>
+              <tr><td>거리를 넘긴 드래그</td><td>넘는 순간 누른 칸의 값, 이어 포인터 칸의 값. 칸이 바뀔 때마다 그 값이다. 왼쪽 밖은 지울 수 있으면 0, 아니면 한 걸음이고 오른쪽 밖은 별 수다. 지우기 규칙은 없다</td><td>input</td><td>같다</td></tr>
+              <tr><td>드래그 뒤의 뗌</td><td>없다</td><td>—</td><td>—</td></tr>
+              <tr><td>빠른 두 번 누름</td><td>클릭 둘이다. 앱이 첫 값을 반영한 frame 뒤에 둘째가 오면 매기고 바로 지운다. 반영 전이면 같은 값이 한 번 더 간다</td><td>input</td><td>—</td></tr>
+              <tr><td>← → PageUp PageDown Home End</td><td><code>change_to(목표)</code> (<a class="xref" href="#keyboard">키 표</a>)</td><td>input</td><td>대입하고 자른다</td></tr>
+              <tr><td>끝에 닿은 키</td><td>빈 목록(삼킴)</td><td>input</td><td>—</td></tr>
+              <tr><td>비활성</td><td>칸·키·보조 기술 모두 말이 없다</td><td>—</td><td>—</td></tr>
+              <tr><td>보조 기술의 값 정하기</td><td>가장 가까운 격자점(같은 거리면 큰 쪽)을 [<code>minimum_for</code>, 별 수]로 자른 <code>change_to</code>. 지금과 같으면 빈 목록. 숫자가 아닌 값도 빈 목록</td><td>UI</td><td>같다</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>앱이 할 일</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>받은 메시지</th><th>앱이 할 일 (logic thread)</th></tr></thead>
+            <tbody>
+              <tr><td><code>change_to(value)</code>의 메시지</td><td>값을 상태에 넣고 [0, 별 수]로 자른다. 델타를 더하지 않는다</td></tr>
+              <tr><td>"초기화" 같은 앱의 메시지</td><td>값을 0으로 둔다. 별점은 지울 수 없게 해 두었더라도 앱의 0은 받아 그린다</td></tr>
+              <tr><td>(없음) 드래그의 끝</td><td>알리지 않는다. 놓은 뒤에 한 번 할 일은 앱이 다른 계기에 단다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">change_to는 값을 잡는다</span><code>change_to</code>는 불변 tree 안에 저장되고 input thread나 UI thread에서 불린다. logic thread가 고치는 앱 상태를 참조로 잡지 말고 값으로 잡는다. 데모의 별점 줄은 어느 줄인지 가리키는 <code class="free">key</code>를 값으로 잡는다(<a class="xref" href="messaging.html#s9">input_action</a>).</div></div>
+      </section>
+
+      <section class="sec" id="keyboard" data-tab="키보드·접근성">
+        <header class="sec-head">
+          <h2>← →는 격자점 하나, 읽히는 역할은 slider</h2>
+          <p class="lede">포커스를 가진 별점은 공용 controller의 표로 키를 걸음으로 받고, 걸음을 격자점의 목표 값으로 바꾼다. 끝에 닿은 걸음은 삼킨다. 보조 기술에는 이름·범위·값 텍스트를 가진 slider 하나로 읽힌다.</p>
+        </header>
+        <h3>별점의 키</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>키</th><th>결과</th><th>근거</th></tr></thead>
+            <tbody>
+              <tr><td>→</td><td>지금 값보다 큰 가장 가까운 격자점 (걸음의 1/1000 오차를 둔다)</td><td><code>rating_element.cpp:203</code></td></tr>
+              <tr><td>←</td><td>지금 값보다 작은 가장 가까운 격자점. <code>minimum_for</code> 아래로 가지 않는다</td><td><code>rating_element.cpp:200</code></td></tr>
+              <tr><td>PageDown</td><td>한 별 늘린다 (반 별은 걸음 둘)</td><td><code>rating_element.cpp:210</code></td></tr>
+              <tr><td>PageUp</td><td>한 별 줄인다</td><td><code>rating_element.cpp:206</code></td></tr>
+              <tr><td>Home</td><td><code>minimum_for</code>. 지울 수 있거나 값이 0이면 0, 아니면 한 걸음</td><td><code>rating_element.cpp:214</code></td></tr>
+              <tr><td>End</td><td>별 수</td><td><code>rating_element.cpp:217</code></td></tr>
+              <tr><td>↑ · ↓</td><td>받지 않는다(축이 가로)</td><td><code>rating_element.cpp:128</code></td></tr>
+              <tr><td>Ctrl·Alt·Meta·주 단축키와 함께</td><td>앱 단축키로 흐른다</td><td><code>ui_interaction.cpp:4515</code></td></tr>
+              <tr><td>Tab</td><td>root 하나가 자리다. 칸을 누르면 포커스가 root로 간다</td><td><code>rating_element.cpp:126</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/rating_element_tests.cpp:496-514" data-path="tests/rating_element_tests.cpp" data-start="496"><script type="text/plain">
+TEST_CASE("Pressing a cell then walks the value with the arrow, page and end keys", "[ui][rating][focus]")
+{
+    luil::interaction_controller controller {};
+    controller.set_tree(make_tree(make_rating(make_config(2.0f))));
+    // 칸을 눌러 초점을 root에 세운다. 누른 클릭의 메시지는 이 test의 관심이 아니다.
+    static_cast<void>(controller.process(press(center_of_cell(4), 54.0f, 0)));
+    static_cast<void>(controller.process(release(center_of_cell(4), 54.0f, 10)));
+    REQUIRE(controller.snapshot().focused == luil::ui_element_id { luil::ui_element_kind::rating, u8"review" });
+
+    REQUIRE(values_of(controller.process(key(luil::key_code::arrow_right))) == std::vector<float> { 3.0f });
+    REQUIRE(values_of(controller.process(key(luil::key_code::arrow_left))) == std::vector<float> { 1.0f });
+    // controller는 PageUp을 감소, PageDown을 증가로 보낸다 (슬라이더와 같다). 정수 별에서는 화살표와 같다.
+    REQUIRE(values_of(controller.process(key(luil::key_code::page_down))) == std::vector<float> { 3.0f });
+    REQUIRE(values_of(controller.process(key(luil::key_code::page_up))) == std::vector<float> { 1.0f });
+    REQUIRE(values_of(controller.process(key(luil::key_code::home))) == std::vector<float> { 0.0f });
+    REQUIRE(values_of(controller.process(key(luil::key_code::end))) == std::vector<float> { 5.0f });
+    // Ctrl을 든 키는 앱 단축키로 흐른다.
+    REQUIRE(values_of(controller.process(key(luil::key_code::arrow_right, true))).empty());
+}
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>4.3에서 →는 5, ←는 4다. 반 별 4.3에서 →는 4.5, ←는 4.0, PageDown은 5.0, PageUp은 3.5다(<code>tests/rating_element_tests.cpp:516</code>).</li>
+            <li><strong>PageUp이 줄이고 PageDown이 늘린다.</strong> 공용 controller가 PageUp을 감소, PageDown을 증가로 보낸다(<code>ui_interaction.cpp:4540</code>). 정수 별에서는 화살표와 같다.</li>
+            <li><strong>끝에 닿은 걸음은 모두 삼킨다.</strong> 이미 끝인 별점의 키가 앱 단축키로 새면 화면이 함께 맨 위로 뛰기 때문이다. 슬라이더는 끝에서도 ←→·Page가 델타를 내지만 별점은 아니다(<code>rating_element.cpp:223</code>, <code>tests/rating_element_tests.cpp:541</code>).</li>
+            <li>꺼진 별점은 키를 받지 않는다. 포커스 판정(<code>focusable</code>)이 <code>enabled</code>를 보고, controller가 꺼진 element의 걸음을 다음 처리로 흘린다(<code>ui_interaction.cpp:4506</code>).</li>
+          </ul>
+        </div>
+
+        <h3>포커스</h3>
+        <div class="prose">
+          <ul>
+            <li>Tab 자리는 root 하나이고 칸은 자리가 아니다. 포커스 테와 보조 기술의 사각형은 별 줄에 붙는다.</li>
+            <li>칸을 누른 포커스는 root로 간다(<code>set_pointer_focus_target</code>). 눌러서 얻은 포커스에는 포커스 테를 그리지 않는다(<code>ui_interaction.cpp:1445</code>).</li>
+            <li>표시 전용은 Tab 자리도 키 역할도 없다. 꺼진 별점은 Tab 순서에서 빠진다.</li>
+          </ul>
+        </div>
+
+        <h3>보조 기술이 읽는 것</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>항목</th><th>값</th><th>근거</th></tr></thead>
+            <tbody>
+              <tr><td>역할</td><td>root가 <code>slider</code>다. 칸은 접근 tree에서 접힌다(역할 없음)</td><td><code>rating_element.cpp:330</code></td></tr>
+              <tr><td>이름</td><td><code>rating_config::name</code>, 비면 기본 문구(ko "별점", en "Rating")</td><td><code>rating_element.cpp:331</code></td></tr>
+              <tr><td>범위와 값</td><td><code>access_range</code> { min(<code>minimum_for</code>, 값), 별 수, 값, 걸음(1·0.5), 1 }</td><td><code>rating_element.cpp:333</code>, <code>tests/rating_element_tests.cpp:569</code></td></tr>
+              <tr><td>값 텍스트</td><td><code>value_name</code>, 비면 "3 / 5" · "3.5 / 5"</td><td><code>rating_element.cpp:335</code></td></tr>
+              <tr><td>값 정하기</td><td>가장 가까운 격자점(같은 거리면 큰 쪽)으로 <code>change_to</code>. <code>change_to</code>가 없으면 읽기 전용</td><td><code>rating_element.cpp:339</code></td></tr>
+              <tr><td>좌표 질의</td><td>별 위의 좌표는 root가 답한다. 별 줄 밖은 root가 아니다</td><td><code>tests/rating_element_tests.cpp:667</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th></th><th>Windows UIA</th><th>macOS</th><th>iOS</th></tr></thead>
+            <tbody>
+              <tr><td>범위 값</td><td>RangeValue 패턴은 범위가 있을 때 선다. 값 텍스트가 비지 않아 Value 패턴도 선다</td><td>값은 범위의 수다. 값 텍스트가 있으면 그것을 쓴다</td><td>범위가 있고, 진행률이 아니고, 값 정하기가 되는 요소만 Adjustable이다. 값 텍스트가 있으면 그것을 읽는다</td></tr>
+              <tr><td>값 정하기</td><td><code>SetValue</code>는 범위 밖이면 자르지 않고 <code>E_INVALIDARG</code>, 읽기 전용이면 <code>E_ACCESSDENIED</code>다</td><td>올리기·내리기가 <code>step</code>(1 또는 0.5)만큼 값을 청하고 범위로 자른다</td><td>같다</td></tr>
+              <tr><td>걸음</td><td><code>SmallChange</code>·<code>LargeChange</code> = 걸음(1 · 0.5)·한 별(1)</td><td colspan="2"><code>step</code>을 올리기·내리기 걸음으로 쓴다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <ul>
+            <li>슬라이더와 달리 별점은 걸음(<code>step</code>)과 Page(<code>page</code>)를 채운다. 값이 이산이라 걸음이 곧 본질이기 때문이다(<code>accessibility.h:81</code>).</li>
+            <li>Android에는 접근성 다리가 없다. 역할의 대응은 <a class="xref" href="accessibility.html">접근성</a> 문서에 있다.</li>
+            <li>Windows UIA의 근거는 <code>uia_provider.cpp:1207</code>·<code>uia_provider.cpp:1569</code>, 값 텍스트의 iOS 판정은 <code>accessibility_ios.mm:223</code>이다. 코드로 읽은 것이고 실제 보조 기술로 돌려 보지 않았다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="platforms" data-tab="플랫폼">
+        <header class="sec-head">
+          <h2>별점 코드는 하나, 다른 것은 입력 장치와 접근성 다리</h2>
+          <p class="lede">별점의 코드에는 플랫폼 분기가 없다. 차이는 공용 controller의 입력 장치 규칙, host가 키를 옮기는 방식, 접근성 다리에서 난다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>주제</th><th>무엇이 다른가</th></tr></thead>
+            <tbody>
+              <tr><td>마우스·펜의 드래그 시작</td><td>누른 채 6 물리 픽셀(<code>rating_drag_start_distance</code>)을 넘으면 드래그, 그 전에 떼면 클릭이다 (<code>ui_interaction.cpp:643</code>)</td></tr>
+              <tr><td>터치의 드래그 시작</td><td>탭은 클릭이다. 축에 맞는 빠른 쓸기는 감싼 창의 스크롤이다. 오래 잡았다가 옮기면 드래그다. 시작 거리는 <code>press_move_tolerance</code>다. <strong>Android</strong>는 이 허용치를 시스템 값(touch slop)으로 덮는다(<code>android_settings.cpp:120</code>)</td></tr>
+              <tr><td>호버 미리 보기</td><td>마우스·펜이 있을 때만 그린다. 터치에는 없다</td></tr>
+              <tr><td>Command+←/→</td><td><strong>macOS</strong>(그리고 iOS의 하드웨어 키보드)는 Home/End로 바꾼다. 별점의 최소·최대가 된다 (<code>macos_input.cpp:351</code>)</td></tr>
+              <tr><td>Command+↑/↓</td><td>Home/End로 바뀌지만 주 단축키로 남는다. 그래서 값 걸음이 받지 않고 앱으로 흐른다</td></tr>
+              <tr><td>보조 기술</td><td><strong>Windows</strong> UIA(RangeValue·Value), <strong>macOS</strong> NSAccessibility, <strong>iOS</strong> UIAccessibility(Adjustable). <strong>Android</strong>는 없다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <ul>
+            <li>키 표는 공용 controller의 것이라 플랫폼이 같은 키 이벤트를 내면 결과가 같다.</li>
+            <li>그리기와 레이아웃은 논리 픽셀 × 배율이다. 플랫폼마다 다른 치수가 없다. 터치 앱에 큰 칸이 필요하면 앱이 <code>control_size</code>를 키운다.</li>
+            <li>오른쪽에서 왼쪽으로 쓰는 레이아웃에서도 반전이 없다. 방향을 뒤집는 코드가 <code>rating_element.cpp</code>에 없고, 왼쪽이 늘 작은 값이다(<a class="xref" href="i18n.html">다국어</a>).</li>
+            <li>이 표는 모두 코드를 읽어 정리한 것이다. 실기기에서 재어 본 결과가 아니다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="troubleshooting" data-tab="문제 해결">
+        <header class="sec-head">
+          <h2>조용히 틀리는 자리</h2>
+          <p class="lede">오류 없이 별이 눌리지 않거나, 점수가 지워지거나, 보조 기술이 엉뚱하게 읽는 경우다. 원인 → 해결 → 확인 순서로 적었다.</p>
+        </header>
+
+        <h3>별이 눌리지 않고 Tab으로도 가지 않는다</h3>
+        <div class="prose"><ul>
+          <li><strong>원인.</strong> <code>change_to</code>를 주지 않았다. 표시 전용에는 칸도 커서도 Tab 자리도 키 역할도 없다. 또는 root가 꺼져 있다.</li>
+          <li><strong>해결.</strong> <code>change_to</code>를 달고 <code>set_enabled(false)</code>를 걸지 않았는지 본다.</li>
+          <li><strong>확인.</strong> 별을 눌러 <code>change_to</code>의 메시지가 <code>handle</code>에 온다.</li>
+        </ul></div>
+
+        <h3>별점이 보이지 않는다</h3>
+        <div class="prose"><ul>
+          <li><strong>원인.</strong> <code>add_fit</code>으로 담았다. <code>rating_element</code>는 원하는 크기를 답하지 않아 맞춤 컨테이너에서 폭이 0이 된다.</li>
+          <li><strong>해결.</strong> 폭과 높이를 정해 담는다: <code class="free">row-&gt;add(std::move(rating), luil::stack_item { .length = width, .cross_length = height })</code>. <code>width_for</code>·<code>height_for</code>가 그 값을 준다.</li>
+          <li><strong>확인.</strong> arrange 뒤 별점의 <code>bounds()</code> 폭이 별 수 × 칸이다.</li>
+        </ul></div>
+
+        <h3>별점 둘이 서로 겹쳐 하나만 반응한다</h3>
+        <div class="prose"><ul>
+          <li><strong>원인.</strong> 같은 <code>owner</code>를 줬다. 별점은 id를 따로 받지 않고 <code>owner</code>가 root와 칸 id의 뿌리라 id가 겹친다. 그리기 순서의 첫 element가 임자가 되고 <code>ui_tree::duplicate_ids</code>에 드러난다.</li>
+          <li><strong>해결.</strong> 별점마다 다른 <code>owner</code>를 준다. 데모는 <code class="free">u8"gallery/rating-" + key</code>로 줄마다 가른다.</li>
+          <li><strong>확인.</strong> 게시된 tree의 <code>duplicate_ids()</code>가 비어 있다.</li>
+        </ul></div>
+
+        <h3>두 번 눌렀더니 점수가 지워진다</h3>
+        <div class="prose"><ul>
+          <li><strong>원인.</strong> <code>clearable</code>이 참(기본)이다. 지금 값과 같은 칸을 다시 누르면 0이다. 빠른 두 번 누름은 클릭 둘이라 매기고 바로 지운다.</li>
+          <li><strong>해결.</strong> 지우지 않으려면 <code>clearable = false</code>를 준다. 지우는 길이 필요하면 앱이 "초기화" 버튼으로 0을 보낸다.</li>
+          <li><strong>확인.</strong> 같은 칸을 다시 눌러도 같은 값이 온다.</li>
+        </ul></div>
+
+        <h3>한 번 매긴 뒤 0점으로 돌릴 수 없다</h3>
+        <div class="prose"><ul>
+          <li><strong>원인.</strong> <code>clearable = false</code>면 가장 작은 값이 한 걸음이다. 왼쪽 밖으로 드래그해도, Home을 눌러도, 보조 기술이 0을 청해도 한 걸음이 된다.</li>
+          <li><strong>해결.</strong> 앱의 "초기화" 버튼이 0을 상태에 넣는다. 별점 자신은 그 값을 받아 그린다.</li>
+          <li><strong>확인.</strong> 앱 값을 0으로 둔 frame에 별이 모두 비어 있다.</li>
+        </ul></div>
+
+        <h3>키를 빠르게 눌러도 한 걸음만 간다</h3>
+        <div class="prose"><ul>
+          <li><strong>원인.</strong> 키 걸음은 그 frame의 값에서 목표를 계산한다. 다음 frame 전에 같은 키가 겹쳐 오면 같은 목표를 두 번 보내고, 앱이 같은 값을 두 번 넣으니 한 걸음이다. 절대 값을 택한 대가로 받아들인 동작이다.</li>
+          <li><strong>해결.</strong> 앱이 메시지를 받는 즉시 값을 반영하고 frame을 다시 짓는다. 별점 쪽에서 바꿀 설정은 없다.</li>
+          <li><strong>확인.</strong> 키를 한 번씩 천천히 누르면 한 걸음씩 간다.</li>
+        </ul></div>
+
+        <h3>별 줄 옆의 빈 자리를 눌러도 반응이 없다</h3>
+        <div class="prose"><ul>
+          <li><strong>원인.</strong> 별 줄의 폭은 별 수 × 칸이다. 자리가 더 넓으면 왼쪽에 붙이고 남는 자리는 비운다. 비운 자리는 누르는 자리가 아니다.</li>
+          <li><strong>해결.</strong> 자리를 <code>width_for</code> 폭으로 맞춘다. 별 줄을 가운데에 놓고 싶으면 담는 쪽이 그 폭의 자리를 가운데에 둔다.</li>
+          <li><strong>확인.</strong> 별점의 <code>bounds()</code>가 별 줄 폭과 같다.</li>
+        </ul></div>
+
+        <h3>반 별 칸이 누르기 어렵다</h3>
+        <div class="prose"><ul>
+          <li><strong>원인.</strong> 반 별은 칸 폭이 별의 절반이다. 기본 28이면 칸 폭이 14다.</li>
+          <li><strong>해결.</strong> 터치 앱에서는 <code>control_size</code>를 키운다(44면 칸 폭 22).</li>
+          <li><strong>확인.</strong> 칸 폭이 손가락에 알맞다. 실기기에서 재어 확인한다.</li>
+        </ul></div>
+
+        <h3>가로로 흐르는 창 안에서 별을 드래그하면 창이 흘러간다</h3>
+        <div class="prose"><ul>
+          <li><strong>원인.</strong> 터치에서 축에 맞는 빠른 쓸기는 감싼 창의 스크롤이다. 별 줄 위에서 시작해도 값 메시지가 없다.</li>
+          <li><strong>해결.</strong> 별을 드래그하려면 잠깐 눌러 스크롤이 될 수 없게 된 뒤 옮긴다. 탭은 클릭이라 별을 매긴다.</li>
+          <li><strong>확인.</strong> 오래 누른 뒤 옮기면 눌린 칸의 값과 포인터 칸의 값이 이어서 나간다 (<code>tests/rating_element_tests.cpp:477</code>).</li>
+        </ul></div>
+
+        <h3>스크린 리더가 별점을 "3 / 5"로만 읽는다</h3>
+        <div class="prose"><ul>
+          <li><strong>원인.</strong> 이름과 값 텍스트의 기본 문구다. 이름은 "별점", 값은 "3 / 5"다.</li>
+          <li><strong>해결.</strong> <code>name</code>과 <code>value_name</code>에 앱의 말을 준다. 화면의 텍스트와 같은 꼴로 두면 화면과 보조 기술이 같은 말을 한다.</li>
+          <li><strong>확인.</strong> 접근 정보의 <code>name</code>과 <code>value</code>가 앱이 준 텍스트다.</li>
+        </ul></div>
+
+        <h3>별점을 꺼 두고 싶은데 설정이 없다</h3>
+        <div class="prose"><ul>
+          <li><strong>원인.</strong> <code>rating_config</code>에 <code>enabled</code>가 없다.</li>
+          <li><strong>해결.</strong> 별점 element에 <code>set_enabled(false)</code>를 건다. 칸이 따라간다. 표시만 하려면 <code>change_to</code>를 주지 않는다.</li>
+          <li><strong>확인.</strong> 별이 <code>disabled_foreground</code>로 그려지고 누름이 아무 메시지도 내지 않는다.</li>
+        </ul></div>
+
+        <h3 id="faq">자주 묻는 질문</h3>
+        <div class="faq-list">
+          <details class="faq"><summary>별점 값은 어디에 저장되나?</summary><div class="faq-a"><p class="faq-short">앱 상태다. 별점은 <code>value</code>를 받아 그리고 목표 값만 돌려준다.</p><p>앱이 <code>change_to</code>의 값을 상태에 넣고, 다음 frame이 그 값으로 별점을 다시 짓는다.</p></div></details>
+          <details class="faq"><summary>반 별 점수를 받으려면?</summary><div class="faq-a"><p class="faq-short"><code>precision = rating_precision::half</code>를 준다.</p><p>칸이 2배가 되고 칸 폭이 별의 절반이다. 화살표 한 번이 0.5, Page가 한 별이다.</p></div></details>
+          <details class="faq"><summary>평균 4.3을 별로 보이려면?</summary><div class="faq-a"><p class="faq-short"><code>change_to</code> 없이 <code>value = 4.3</code>을 준다. 다섯째 별의 30%가 채워진다.</p><p>표시 전용이라 Tab 자리도 키도 없고, 보조 기술은 값을 읽기만 한다.</p></div></details>
+          <details class="faq"><summary>별점을 0점으로 되돌리려면?</summary><div class="faq-a"><p class="faq-short"><code>clearable</code>(기본 참)이면 지금 값의 별을 다시 누르거나 Home을 누른다.</p><p><code>clearable</code>이 거짓이면 한 번 매긴 뒤 가장 작은 값이 한 걸음이다. 앱이 "초기화" 버튼으로 0을 보낼 수 있다.</p></div></details>
+          <details class="faq"><summary>별 수를 20개보다 늘릴 수 있나?</summary><div class="faq-a"><p class="faq-short">없다. <code>count</code>는 1 이상 20 이하로 잘린다.</p><p>그보다 큰 척도는 슬라이더나 숫자 입력이 맞다.</p></div></details>
+          <details class="faq"><summary>별 크기를 키우려면?</summary><div class="faq-a"><p class="faq-short"><code>control_size</code>(칸의 한 변, 논리 픽셀)를 준다.</p><p>별은 칸보다 한 변이 여백의 두 배만큼 작게 그려진다. 자리 폭을 별 수로 나눈 값보다 크면 그 값으로 줄어든다.</p></div></details>
+          <details class="faq"><summary>호버 미리 보기를 끌 수 있나?</summary><div class="faq-a"><p class="faq-short">끄는 설정은 없다.</p><p>마우스·펜이 칸 위에 있고 <code>change_to</code>가 있고 꺼져 있지 않을 때, 누르는 동안이 아닐 때 선다. 표시 전용에는 미리 보기가 없다.</p></div></details>
+          <details class="faq"><summary>드래그가 끝났을 때 알림을 받을 수 있나?</summary><div class="faq-a"><p class="faq-short">받을 수 없다. 드래그 뒤의 뗌은 메시지가 없다.</p><p>드래그하는 동안의 메시지가 모두 같은 <code>change_to</code>라 앱이 끝을 가를 수 없다.</p></div></details>
+          <details class="faq"><summary>별점을 서버 값으로 채울 때 범위 밖 값이 오면?</summary><div class="faq-a"><p class="faq-short">그리기는 [0, 별 수]로 자르고, 숫자가 아닌 값은 0으로 본다.</p><p>앱 상태에 범위 밖 값이 남지 않게 앱이 자르는 것은 그대로 권한다.</p></div></details>
+          <details class="faq"><summary>화면의 "3.5 / 5"와 스크린 리더가 읽는 값이 다르다.</summary><div class="faq-a"><p class="faq-short"><code>value_name</code>을 같은 꼴로 준다.</p><p>비워 두면 "3 / 5", 소수 첫째 자리가 있으면 "3.5 / 5"다. 데모의 <code class="free">rating_text</code>가 같은 꼴을 화면에 쓴다.</p></div></details>
+          <details class="faq"><summary>휠로 별점을 바꿀 수 있나?</summary><div class="faq-a"><p class="faq-short">없다. 별점에는 휠 처리가 없다.</p><p>휠은 포인터 아래 흘리는 창이 받는다.</p></div></details>
+        </div>
+      </section>
+
+      <section class="sec" id="related" data-tab="관련">
+        <header class="sec-head">
+          <h2>함께 보는 문서</h2>
+          <p class="lede">비슷한 컴포넌트, 별점을 쓰는 조리법, 별점이 기대는 개념 문서다.</p>
+        </header>
+        <h3>관련 컴포넌트</h3>
+        <div class="prose"><ul>
+          <li><a class="xref" href="c-slider.html">슬라이더</a> — 연속 값을 드래그해 바꾼다. 별점이 값을 조작하는 규약을 따르는 쪽이다.</li>
+          <li><a class="xref" href="c-progress-bar.html">프로그레스 바</a> — 값을 보이기만 하는 표시 전용의 선례다.</li>
+          <li><a class="xref" href="c-radio-group.html">라디오 그룹</a> · <a class="xref" href="c-segmented-control.html">세그먼트 컨트롤</a> — 이름 붙은 선택지 가운데 하나를 고른다.</li>
+          <li><a class="xref" href="c-number-input.html">숫자 입력</a> — 정확한 수를 적는다.</li>
+          <li><a class="xref" href="c-horizontal-scroll.html">가로 스크롤 뷰</a> — 별 열 개짜리 줄을 담는 가로로 흐르는 창(<code>strip_element</code>)이다.</li>
+        </ul></div>
+        <h3>조리법</h3>
+        <div class="prose"><ul>
+          <li><a class="xref" href="values.html#build-rating">별점 (정수 별, 반 별, 평균)</a></li>
+          <li><a class="xref" href="values.html#build-rating-touch">터치 앱의 별점, 가로로 흐르는 창 안의 별점</a></li>
+        </ul></div>
+        <h3>개념</h3>
+        <div class="prose"><ul>
+          <li><a class="xref" href="values.html#concepts">값은 앱이, 제스처는 메시지로</a> — 델타와 절대 메시지, 표시 전용의 규칙.</li>
+          <li><a class="xref" href="messaging.html">스레드 경계 메시징</a> — <code>change_to</code>가 지은 메시지가 logic thread로 가는 길.</li>
+          <li><a class="xref" href="input.html#s5">입력과 포커스 — 키 라우팅</a> — 값 걸음이 텍스트 칸 다음, 그룹 앞에서 처리되는 순서.</li>
+          <li><a class="xref" href="accessibility.html">접근성</a> — 역할과 범위, 값 정하기의 플랫폼별 대응.</li>
+        </ul></div>
+      </section>
+
+      <!-- auto:headers — tools/gen_pages.py가 manifest.json에서 채운다. 손으로 고치지 않는다. -->
+      <section class="sec" id="headers" data-toc="관련 헤더">
+        <header class="sec-head">
+          <h2>이 문서가 다루는 헤더</h2>
+          <p class="lede">이 문서의 내용이 기대는 공개 헤더다. 기호를 누르면 API 찾아보기에서 주석과 선언 원문을 본다.</p>
+        </header>
+        <div class="hdr-list">
+          <div class="hdr">
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/rating_element.h" target="_blank" rel="noopener">include/luil/ui/rating_element.h</a><span class="n">최상위 기호 8</span></div>
+            <div class="hdr-syms"><a href="api.html#rating-default-count" title="상수"><span class="kb ">k</span>rating_default_count</a><a href="api.html#rating-max-count" title="상수"><span class="kb ">k</span>rating_max_count</a><a href="api.html#rating-default-cell-size" title="상수"><span class="kb ">k</span>rating_default_cell_size</a><a href="api.html#rating-star-inset" title="상수"><span class="kb ">k</span>rating_star_inset</a><a href="api.html#rating-drag-start-distance" title="상수"><span class="kb ">k</span>rating_drag_start_distance</a><a href="api.html#rating-precision" title="열거형"><span class="kb e">E</span>rating_precision</a><a href="api.html#rating-config" title="구조체"><span class="kb t">S</span>rating_config</a><a href="api.html#rating-element" title="클래스"><span class="kb t">C</span>rating_element</a></div>
+          </div>
+        </div>
+      </section>
+      <!-- /auto:headers -->
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

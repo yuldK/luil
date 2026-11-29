@@ -1,0 +1,864 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>잉크 캔버스 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — ink_canvas_element로 펜 획을 받아 그리고 지우는 법. 획은 앱 상태이고 캔버스는 표본마다 메시지를 낸다. 압력과 폭, 굳힐 때의 단순화, 지우개 판정, 내보내기, 키보드·접근성과 플랫폼별 펜 입력의 차이를 찾아보는 참조.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+<style>
+  /* 획 하나가 지나가는 길 */
+  .ik-path { margin: 0; padding-left: 1.6em; display: grid; gap: 4px; font-size: var(--fs-sm); }
+  .ik-path li::marker { font-family: var(--font-code); color: var(--accent-ink); }
+  .ik-path .who { font-size: var(--fs-xs); color: var(--fg-3); margin-right: 6px; }
+  /* 넓은 표 */
+  .t.plat { min-width: 720px; }
+  .t.plat td:first-child { min-width: 7em; }
+  .t td.no { color: var(--fg-3); }
+  /* 잉크 실습 — media.html과 같은 스타일이다 */
+  #ink-lab .lw-cap .lw-title { flex-shrink: 0; }
+  .ink-panel .log .m { overflow-wrap: anywhere; }
+  .ink-grid { display: grid; gap: 14px; }
+  @media (min-width: 1180px) { .ink-grid { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); align-items: start; } }
+  .ink-side, .ink-panel { display: grid; gap: 10px; min-width: 0; align-content: start; }
+  .ink-board { display: block; width: 100%; height: 270px; border: 1px solid var(--line-2); border-radius: var(--r-row); background: var(--panel); touch-action: none; cursor: crosshair; }
+  .ink-knobs .field { flex-wrap: wrap; }
+  .ink-knobs input[type="range"] { width: 120px; }
+  .ink-curve-box { border: 1px solid var(--line); border-radius: var(--r-row); background: var(--bg); padding: 6px 8px 2px; }
+  .ink-curve-box svg { display: block; }
+  .ink-axis { stroke: var(--line-2); stroke-width: 1; }
+  .ink-curve { fill: none; stroke: var(--accent); stroke-width: 2; }
+  .ink-mark { fill: var(--accent-ink); }
+  .ink-tick { fill: var(--fg-3); font-size: 10px; font-family: var(--font-code); }
+  .ink-panel .log { max-height: 220px; }
+  /* 문제 해결의 원인·해결·확인 */
+  .fix { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; margin: 0 0 6px; font-size: var(--fs-sm); }
+  .fix dt { color: var(--fg-3); font-weight: 600; }
+  .fix dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+  @media (max-width: 480px) { .fix { grid-template-columns: minmax(0, 1fr); gap: 2px; } .fix dd { margin-bottom: 6px; } }
+</style>
+</head>
+<body data-page="c-ink-canvas">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head c-head">
+      <div class="crumbs" data-auto></div>
+      <figure class="c-preview"><img data-preview="ink-canvas" alt="luil이 그린 잉크 캔버스. 둥근 모서리의 판 안에 물결 모양 획 하나와 그 아래 가로 획 하나가 있다. 물결 획은 압력이 센 가운데 마루에서 가장 굵고 양 끝으로 갈수록 가늘다." width="320" height="180"></figure>
+      <div class="c-title">
+        <h1>잉크 캔버스</h1>
+        <p class="summary">펜 접촉을 받아 획 메시지를 내고, 앱이 준 획을 그리는 컴포넌트다. 굳은 획도 그리는 중인 획도 앱 상태이고, 캔버스는 표본마다 <code>on_stroke</code>·<code>on_erase</code> 메시지를 낼 뿐이다. 필기, 스케치, 서명 칸에 쓴다.</p>
+        <p class="c-types"><code>ink_canvas_element</code> <code>ink_canvas_config</code> <code>ink_stroke_input</code> <code>ink_tool</code> <code>ink_layer</code> <code>ink_stroke</code> <code>ink_style</code></p>
+      </div>
+    </header>
+
+    <div class="doc-body" data-tabs>
+
+      <section class="sec" id="overview" data-tab="개요">
+        <header class="sec-head">
+          <h2>획은 앱 상태이고, 캔버스는 그리기만 한다</h2>
+          <p class="lede">캔버스는 frame마다 다시 지어지고 아무것도 기억하지 않는다. 펜이 움직일 때마다 표본 하나가 앱 메시지로 logic thread에 가고, 앱이 고친 획으로 다음 frame의 캔버스가 그린다.</p>
+        </header>
+        <div class="prose">
+          <p>손으로 쓴 메모, 스케치, 서명처럼 압력이 실린 자유 곡선을 받을 때 쓴다. 폭은 압력의 함수이고, 지우개는 닿은 획을 통째로 뺀다. 기본은 펜만 그린다. 마우스와 손가락은 앱이 켜야 그린다.</p>
+        </div>
+
+        <h3>이 컴포넌트가 맞나</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>하고 싶은 것</th><th>쓰는 것</th><th>문서</th></tr></thead>
+            <tbody>
+              <tr><td>펜으로 필기·스케치, 압력에 따라 굵기가 바뀌는 획</td><td><code>ink_canvas_element</code></td><td><a class="xref" href="#usage">이 문서</a></td></tr>
+              <tr><td>그린 획을 PNG로 저장·복사</td><td><code>render_ink_image</code> → <code>encode_png</code></td><td><a class="xref" href="#usage-export">이 문서</a></td></tr>
+              <tr><td>확대·이동·회전하는 도면 위에 그리기</td><td><code>zoom_view_element</code> 안의 캔버스 + <code>rotation</code>·<code>content_bounds</code></td><td><a class="xref" href="c-zoom-view.html">줌 뷰</a></td></tr>
+              <tr><td>정해 둔 그림·사진 보이기</td><td><code>image_element</code></td><td><a class="xref" href="c-image.html">이미지</a></td></tr>
+              <tr><td>드래그해서 값 하나 고르기 (자유 곡선이 아님)</td><td><code>slider_element</code></td><td><a class="xref" href="c-slider.html">슬라이더</a></td></tr>
+              <tr><td>도형·선을 코드로 그리는 사용자 정의 컴포넌트</td><td><code>ui_element</code>를 상속해 <code>draw</code></td><td><a class="xref" href="ui-tree.html">불변 UI tree</a></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>상태는 누가 드는가</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>값</th><th>임자</th><th>싣는 자리</th></tr></thead>
+            <tbody>
+              <tr><td>굳은 획 묶음</td><td>앱. 불변 값이고 복사는 같은 실체를 나눈다</td><td><code>ink_canvas_config::strokes</code> (<code>ink_layer</code>)</td></tr>
+              <tr><td>그리는 중인 획 (모으는 점)</td><td>앱. frame마다 점으로 새로 짓는다</td><td><code>ink_canvas_config::wet</code> (<code>ink_stroke</code>)</td></tr>
+              <tr><td>도구, 마우스·손가락 허용</td><td>앱</td><td><code>tool</code> · <code>mouse</code> · <code>touch</code></td></tr>
+              <tr><td>지금 쥔 펜 접촉</td><td>input thread의 <code>interaction_controller</code></td><td>—</td></tr>
+              <tr><td>획 그림의 memo</td><td><code>ink_layer</code>의 실체 안. 처음 그릴 때 기록하고 같은 묶음이면 다시 쓴다</td><td>—</td></tr>
+              <tr><td>되돌리기 기록</td><td>앱. 라이브러리는 짓지 않는다</td><td>—</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <ul>
+            <li><strong>폭 = <code>width</code> × (<code>minimum_ratio</code> + (1 − <code>minimum_ratio</code>) × 압력).</strong> <code>width</code>는 가장 센 압력의 폭이다 (<code>ink_width_at</code>). 압력을 알리지 않는 장치는 압력 1이라 폭이 늘 <code>width</code>다.</li>
+            <li>점마다 폭의 절반을 반지름으로 한 원을 찍고 이웃 원을 바깥 접선의 사다리꼴로 잇는다. 점 사이는 Catmull-Rom으로 보간한 원을 더 찍는다(간격은 작은 쪽 반지름 이하, 0.5 논리 픽셀 아래로는 내리지 않는다, 선분 하나에 32개까지). 이 모양을 한 path에 모아 nonzero로 채운다. 저장한 점은 바꾸지 않는다.</li>
+            <li>점의 좌표는 <strong>내용 논리 픽셀</strong>이다. 캔버스가 표면 물리 픽셀을 <code>ink_content_point</code>로 옮겨 넘긴다. 그릴 때 화면 배율만 곱하므로 확대 보기에서는 획도 굵어진다.</li>
+            <li>캔버스는 바탕을 칠하지 않는다. 판(바탕·테두리)은 앱이 깐다.</li>
+          </ul>
+        </div>
+        <div class="callout key"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">그리는 중인 획도 logic thread를 한 바퀴 돈다</span>표본마다 앱 메시지가 logic thread로 가고, tree가 다시 서서 <code>wet</code>으로 그린다. 그래서 펜 끝과 획 끝 사이에 UI → input → logic → UI 왕복 지연이 보인다. 그 대가로 획은 처음부터 끝까지 앱 상태 하나로 설명된다.</div></div>
+
+        <h3>실습: 잉크 획</h3>
+        <div class="prose">
+          <p><code>ink_canvas_element</code>와 데모 앱의 잉크 상태를 브라우저로 옮겼다. 펜으로 그리면 압력이 폭이 되고, 떼는 순간 앱이 점을 줄여 굳힌다. 마우스와 손가락은 압력 1이다. 키보드로는 "견본 획" 버튼을 쓴다.</p>
+        </div>
+        <div class="lw" data-title="잉크 획" data-surface="ink_canvas_element · ink_width_at · simplify_ink_points · ink_strokes_hit" data-reset id="ink-lab">
+          <div class="lw-body ink-grid">
+            <div class="ink-side">
+              <div class="controls">
+                <div class="seg" data-ink="tool" role="group" aria-label="도구 (ink_canvas_config::tool)">
+                  <button type="button" data-value="pen" aria-pressed="true">펜</button>
+                  <button type="button" data-value="eraser" aria-pressed="false">지우개</button>
+                </div>
+                <div class="seg" data-ink="scale" role="group" aria-label="화면 배율">
+                  <button type="button" data-value="1" aria-pressed="true">배율 1</button>
+                  <button type="button" data-value="2" aria-pressed="false">배율 2</button>
+                </div>
+                <span class="sep" aria-hidden="true"></span>
+                <button type="button" class="btn sm soft" data-ink="sample"><i class="ci" aria-hidden="true">&#xEA73;</i>견본 획</button>
+                <button type="button" class="btn sm ghost" data-ink="clear">모두 지우기</button>
+              </div>
+              <canvas class="ink-board" data-ink="canvas" role="img" aria-label="잉크 캔버스 재현. 펜·마우스·손가락으로 그린다. 키보드로는 견본 획 버튼을 쓴다."></canvas>
+              <div class="readout" data-ink="cfg"></div>
+              <div class="controls ink-knobs">
+                <label class="field"><code>width</code><input type="range" min="0.5" max="24" step="0.5" data-ink="width"><output data-ink="width-out"></output></label>
+                <label class="field"><code>minimum_ratio</code><input type="range" min="0" max="1" step="0.05" data-ink="ratio"><output data-ink="ratio-out"></output></label>
+                <label class="field">자리 오차<input type="range" min="0" max="4" step="0.05" data-ink="tol"><output data-ink="tol-out"></output></label>
+                <label class="field">압력 오차<input type="range" min="0" max="0.5" step="0.01" data-ink="ptol"><output data-ink="ptol-out"></output></label>
+              </div>
+              <div class="controls ink-knobs">
+                <label class="field"><input type="checkbox" data-ink="syn">마우스를 압력 있는 펜으로</label>
+                <label class="field">그 압력<input type="range" min="0" max="1" step="0.05" data-ink="synp"><output data-ink="synp-out"></output></label>
+              </div>
+              <div class="controls">
+                <label class="field"><input type="checkbox" data-ink="discs">보간한 원 보이기</label>
+                <label class="field"><input type="checkbox" data-ink="points" checked>받은 점 · 남긴 점 보이기</label>
+              </div>
+            </div>
+            <div class="ink-panel">
+              <div class="stat-row" data-ink="stats"></div>
+              <div class="readout" data-ink="last"></div>
+              <div class="ink-curve-box" data-ink="curve"></div>
+              <div class="log" data-ink="log" aria-live="polite" aria-label="메시지 기록"></div>
+            </div>
+          </div>
+          <div class="lw-foot">판정은 원본을 옮긴 함수다 — 폭(<code>ink_width_at</code>), 원과 사다리꼴 짓기와 경계(<code>make_ink_stroke</code>), 단순화(<code>simplify_ink_points</code>), 지우개 판정(<code>ink_strokes_hit</code>). 원본 <code>src/ui/ink.cpp</code>를 작은 Skia 흉내 위에 그대로 컴파일한 대조기에 무작위 입력 10만여 건(경계값과 유한하지 않은 폭·비율·압력 포함)을 넣어 float 비트까지 같음을 확인했다. 대조는 곱셈·덧셈을 합치지 않는 빌드(FMA 없음) 기준이다. 앱의 몫은 <code>examples/demo/ink_sketch.h</code>를 옮겼다: 점을 모으다 떼면 오차 0.25·0.05로 줄여 굳히고, 획 모양은 폭 4·비율 0.25, 지우개 반지름은 10, 견본 획은 그 파일의 물결 획이다. 실습에만 있는 것도 있다. 캔버스는 데모의 마우스·손가락 토글을 켠 상태로 돈다 — 라이브러리와 데모의 기본은 펜만이다. "마우스를 압력 있는 펜으로"는 마우스 표본을 정한 압력의 펜 표본으로 바꾸는 실습용 스위치이고 luil에는 없다. 배율 버튼은 표면 배율을 흉내 낸다 — 점은 내용 논리 픽셀로 남고 그릴 때만 배율을 곱한다. 브라우저의 펜 압력·묶인 표본·지우개 끝 해석은 OS 호스트와 다를 수 있다. 그림은 같은 원·사다리꼴 목록을 브라우저 canvas의 nonzero 채우기로 그린 재현이지 luil의 Skia 렌더링이 아니다.</div>
+        </div>
+      </section>
+
+      <section class="sec" id="usage" data-tab="사용 예">
+        <header class="sec-head">
+          <h2>점을 모으다가 떼면 굳힌다</h2>
+          <p class="lede">앱 상태를 그대로 캔버스 설정에 싣고, 획 메시지로 점을 모으고, <code>end</code>에서 줄여 굳힌다. <code>examples/demo</code>의 <code>ink_sketch</code>가 이 일을 한 곳에 모은다.</p>
+        </header>
+        <div class="code" data-lang="cpp" data-src="examples/demo/ink_sketch.h:18-28" data-path="examples/demo/ink_sketch.h" data-start="18"><script type="text/plain">
+    // 캔버스가 낸 획 입력이다. `ink-sample` 단추도 같은 메시지를 낸다.
+    struct ink_stroke_intent
+    {
+        luil::ink_stroke_input input {};
+    };
+
+    // 지우개가 닿은 획 id다.
+    struct ink_erase_intent
+    {
+        std::vector<std::uint64_t> ids {};
+    };
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/ink_sketch.h:110-125" data-path="examples/demo/ink_sketch.h" data-start="110"><script type="text/plain">
+        [[nodiscard]] luil::ink_canvas_config canvas_config() const
+        {
+            return {
+                .owner = u8"ink-canvas",
+                .strokes = layer_,
+                .wet = luil::make_ink_stroke(0, points_, style()),
+                .tool = tool_,
+                .mouse = mouse_,
+                .touch = touch_,
+                .eraser_radius = 10.0f,
+                .on_stroke = [](const luil::ink_stroke_input& input) { return luil::make_app_action(ink_stroke_intent { input }); },
+                .on_erase = [](std::vector<std::uint64_t> ids) { return luil::make_app_action(ink_erase_intent { std::move(ids) }); },
+                .access_name = u8"잉크 캔버스",
+                .access_summary = [](const std::size_t strokes) { return u8"획 " + number(strokes) + u8"개"; },
+            };
+        }
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/ink_sketch.h:179-198" data-path="examples/demo/ink_sketch.h" data-start="179"><script type="text/plain">
+        void apply(const luil::ink_stroke_input& input)
+        {
+            if (input.phase == luil::ink_phase::begin)
+            {
+                points_ = { input.point };
+                device_ = input.device;
+                pressure_ = input.pressure_reported;
+            }
+            else if (input.phase == luil::ink_phase::extend)
+                points_.push_back(input.point);
+            else if (input.phase == luil::ink_phase::end)
+            {
+                if (points_.empty())
+                    return;
+                layer_ = layer_.with(luil::make_ink_stroke(next_id_++, luil::simplify_ink_points(std::exchange(points_, {}), 0.25f, 0.05f), style()));
+                last_ = u8"마지막 획: " + device_name(device_) + (pressure_ ? u8", 압력 있음" : u8", 압력 없음");
+            }
+            else
+                points_.clear();
+        }
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/ink_page.cpp:66-73" data-path="examples/demo/ink_page.cpp" data-start="66"><script type="text/plain">
+        // 캔버스는 투명하다. 판(바탕·테두리)은 앱이 깐다.
+        luil::panel_config board_config {};
+        board_config.background = [](const luil::ui_color_palette& palette) { return palette.surface_background; };
+        board_config.corner_radius = 6.0f;
+        board_config.border = [](const luil::ui_color_palette& palette) { return palette.control_border; };
+        auto board { std::make_unique<luil::panel_element>(luil::ui_element_id { kind_layout, u8"ink-board" }, std::move(board_config)) };
+        board->set_content(std::make_unique<luil::ink_canvas_element>(sketch_.canvas_config()));
+        column->add_flexible(std::move(board));
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>메시지는 둘이다. 획 입력을 담은 <code>ink_stroke_intent</code>와 지울 획 id를 담은 <code>ink_erase_intent</code>다. <code>on_stroke</code>·<code>on_erase</code>는 input thread에서 불리는 factory라 앱 상태를 참조로 잡지 않고 받은 값을 싸기만 한다.</li>
+            <li><code>owner</code>가 캔버스의 element id <code>{ ui_element_kind::ink_canvas, owner }</code>가 된다. 생성자는 설정 하나만 받는다.</li>
+            <li><code>wet</code>은 모으는 점으로 frame마다 새로 짓는 획이다. id 0은 굳은 획과 겹치지 않는 자리다.</li>
+            <li><code>begin</code>에서 새로 열고, <code>extend</code>에서 더하고, <code>end</code>에서 굳히고, <code>cancel</code>에서 버린다. 끊긴 끝(<code>interrupted</code>가 참인 <code>end</code>)도 받은 점까지가 획이다.</li>
+            <li><code>simplify_ink_points(점, 0.25, 0.05)</code>의 두 값은 자리 오차(내용 논리 픽셀)와 압력 오차다. 끝점은 늘 남는다. <a class="xref" href="#overview">실습</a>에서 받은 점과 남긴 점을 견줄 수 있다.</li>
+            <li>캔버스는 투명하다. 데모는 <code>panel_element</code>로 바탕과 테두리를 깔고 그 안에 캔버스를 둔다.</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-eraser">지우개로 획 빼기</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/ink_sketch.h:48-61" data-path="examples/demo/ink_sketch.h" data-start="48"><script type="text/plain">
+            if (const auto* const stroke { message.get<ink_stroke_intent>() }; stroke != nullptr)
+                apply(stroke->input);
+            else if (const auto* const erase { message.get<ink_erase_intent>() }; erase != nullptr)
+            {
+                // 같은 id가 앱이 지우기 전에 다시 온다. 실제로 지운 수만 센다.
+                const std::size_t before { layer_.size() };
+                layer_ = layer_.without(erase->ids);
+                if (layer_.size() < before)
+                    last_ = u8"지운 획 " + number(before - layer_.size());
+            }
+            else if (const auto* const command { message.get<ink_command_intent>() }; command != nullptr)
+            {
+                if (command->command == ink_command::toggle_tool)
+                    tool_ = tool_ == luil::ink_tool::pen ? luil::ink_tool::eraser : luil::ink_tool::pen;
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>지우개는 <code>tool</code>이 <code>ink_tool::eraser</code>일 때, 또는 펜의 지우개 끝이 닿았을 때다. 지우개 끝은 도구와 상관없이 지우개다.</li>
+            <li>캔버스는 직전 표본에서 이번 표본까지의 선분을 <code>eraser_radius</code>로 쓸어, 닿은 획 id를 <code>on_erase</code>로 낸다. 획을 쪼개지 않고 <strong>통째로</strong> 지운다.</li>
+            <li>같은 id가 앱이 지우기 전에 다시 올 수 있다 (<a class="xref" href="#events">이벤트</a>). <code>ink_layer::without</code>은 없는 id를 무시하고, 지울 것이 없으면 같은 묶음을 돌려준다. memo도 그대로 남는다.</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-devices">마우스·손가락으로도 그리기</h3>
+        <div class="prose">
+          <p><code>ink_canvas_config::mouse</code>·<code>touch</code>를 참으로 둔다. 데모는 체크박스 둘로 두 값을 앱 상태에서 바꾼다(<code>ink_command::toggle_mouse</code>·<code>toggle_touch</code>).</p>
+          <ul>
+            <li>끈 장치에는 캔버스가 일반 element다. 마우스는 클릭 경로를 타고, 손가락은 감싼 창의 스크롤과 확대 보기의 이동·핀치를 한다.</li>
+            <li>손가락을 켜면 누르는 즉시 접촉을 쥐므로 캔버스 위에서 스크롤·핀치가 되지 않는다. 스크롤되는 화면에 둘 때는 캔버스 밖에 스크롤할 자리를 남긴다.</li>
+            <li>마우스는 왼쪽 버튼만 그린다. 마우스와 손가락은 압력을 알리지 않아 압력 1이고 <code>pressure_reported</code>가 거짓이다.</li>
+            <li>macOS에는 펜 입력이 없어 태블릿도 마우스로 온다. macOS에서 그리려면 <code>mouse</code>를 켠다 (<a class="xref" href="#platforms">플랫폼</a>).</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-sample">키보드와 보조 기술을 위한 버튼</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/ink_sketch.h:126-150" data-path="examples/demo/ink_sketch.h" data-start="126"><script type="text/plain">
+
+        // 정해 둔 물결 획 하나를 캔버스가 내는 것과 같은 메시지로 낸다 (`ink-sample`). 펜이 압력을 실은 획이다.
+        //  - UIA는 그리기를 만들지 못하므로 이 단추가 획 수와 요약 값을 되읽는 길이다.
+        [[nodiscard]] std::vector<luil::input_action> sample_actions() const
+        {
+            std::vector<luil::input_action> actions {};
+            const float shift { static_cast<float>(layer_.size() % 6) * 24.0f };
+            constexpr int count { 16 };
+            for (int index { 0 }; index < count; ++index)
+            {
+                const float along { static_cast<float>(index) / static_cast<float>(count - 1) };
+                luil::ink_stroke_input input {};
+                input.phase = index == 0 ? luil::ink_phase::begin : luil::ink_phase::extend;
+                input.device = luil::pointer_device::pen;
+                input.point = { 24.0f + along * 220.0f, 40.0f + shift + std::sin(along * 6.2831853f) * 16.0f, 0.2f + along * 0.8f };
+                input.pressure_reported = true;
+                actions.push_back(luil::make_app_action(ink_stroke_intent { input }));
+                if (index + 1 == count)
+                {
+                    input.phase = luil::ink_phase::end;
+                    actions.push_back(luil::make_app_action(ink_stroke_intent { input }));
+                }
+            }
+            return actions;
+        }
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/ink_page.cpp:54-56" data-path="examples/demo/ink_page.cpp" data-start="54"><script type="text/plain">
+        add_button(u8"ink-tool-toggle", u8"도구 바꾸기", luil::make_message_action(ink_command_intent { ink_command::toggle_tool }), 96.0f);
+        add_button(u8"ink-clear", u8"모두 지우기", luil::make_message_action(ink_command_intent { ink_command::clear }), 96.0f);
+        add_button(u8"ink-sample", u8"견본 획", [actions = sketch_.sample_actions()](const luil::ui_action_context&) { return actions; }, 80.0f);
+</script></div>
+        <div class="prose">
+          <p>캔버스는 Tab 자리가 아니고 키보드로 그리지 않는다. 도구 바꾸기·모두 지우기·되돌리기는 앱이 버튼과 단축키로 둔다. 데모의 "견본 획" 버튼은 캔버스가 내는 것과 같은 <code>ink_stroke_intent</code>를 한꺼번에 내서, 키보드와 UI 자동화로도 획 수와 요약 값을 되읽을 수 있게 한다.</p>
+        </div>
+
+        <h3 id="usage-style">획 모양 고르기</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/ink_sketch.h:159-162" data-path="examples/demo/ink_sketch.h" data-start="159"><script type="text/plain">
+        [[nodiscard]] static luil::ink_style style()
+        {
+            return { .width = 4.0f, .minimum_ratio = 0.25f };
+        }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>모양은 획마다 <code>make_ink_stroke(id, 점, style)</code>로 정한다. 같은 묶음 안에 다른 굵기·색의 획이 함께 있어도 된다.</li>
+            <li><code>minimum_ratio = 1</code>이면 압력과 무관한 고른 폭이다. 0이면 압력 0에서 폭이 0이다.</li>
+            <li><code>color</code>를 비우면 그리는 시점 팔레트의 <code>primary_foreground</code>라 테마·고대비 전환을 따른다. 색을 준 획은 문서 내용이라 그 색 그대로다.</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-export">PNG로 내보내기</h3>
+        <div class="code" data-lang="cpp" data-src="tests/ink_stroke_tests.cpp:275-285" data-path="tests/ink_stroke_tests.cpp" data-start="275"><script type="text/plain">
+TEST_CASE("Rendering an ink layer gives a transparent image of the asked size", "[ink][draw]")
+{
+    const luil::ui_color_palette palette { luil::color_palette_for(luil::color_theme::light) };
+    const luil::ink_layer layer { luil::ink_layer {}.with(luil::make_ink_stroke(1, { { 5.0f, 5.0f, 1.0f }, { 35.0f, 5.0f, 1.0f } }, { .width = 4.0f })) };
+    const luil::ui_image image { luil::render_ink_image(layer, { 40.0f, 10.0f }, 2.0f, palette) };
+    REQUIRE(image.valid());
+    REQUIRE(image.width() == 80);
+    REQUIRE(image.height() == 20);
+    REQUIRE(luil::render_ink_image(layer, { 0.0f, 10.0f }, 2.0f, palette).valid() == false);
+    REQUIRE(luil::render_ink_image(layer, { 40.0f, 10.0f }, std::numeric_limits<float>::quiet_NaN(), palette).valid() == false);
+}
+</script></div>
+        <div class="code" data-lang="cpp" data-label="PNG 파일과 클립보드로 (직접 작성)" data-compile="pre-ik-export"><script type="text/plain">
+// 내보낼 판의 크기다 (내용 논리 픽셀). 배율 2면 1200×800 픽셀 이미지다.
+constexpr luil::size_f board { 600.0f, 400.0f };
+constexpr float export_scale { 2.0f };
+
+// logic thread(또는 worker)에서 부른다. 바탕은 투명하고, 색 없는 획은 이 팔레트의 primary_foreground다.
+[[nodiscard]] inline std::vector<std::uint8_t> export_png(const luil::ink_layer& strokes, std::u8string& error)
+{
+    const luil::ui_color_palette palette { luil::color_palette_for(luil::color_theme::light) };
+    const luil::ui_image picture { luil::render_ink_image(strokes, board, export_scale, palette) };
+    if (picture.valid() == false)
+    {
+        error = u8"bad export size or scale";
+        return {};
+    }
+    return luil::encode_png(picture, error);
+}
+
+// 같은 이미지를 클립보드에 넣는 요청이다. 넣기는 `app_host::post_clipboard_request`가 UI thread로 나른다.
+[[nodiscard]] inline std::optional<luil::clipboard_data_copy_request> copy_request(const luil::ink_layer& strokes)
+{
+    const luil::ui_color_palette palette { luil::color_palette_for(luil::color_theme::light) };
+    luil::clipboard_data_copy_request request {};
+    request.image = luil::render_ink_image(strokes, board, export_scale, palette);
+    if (request.image.valid() == false)
+        return std::nullopt;
+    std::u8string error {};
+    request.png = luil::encode_png(request.image, error);
+    return request;
+}
+</script></div>
+        <script type="text/plain" id="pre-ik-export" data-prelude>
+#include "luil/theme/ui_theme.h"
+#include "luil/ui/image_encode.h"
+#include "luil/ui/ink.h"
+#include "luil/ui/ui_events.h"
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <vector>
+namespace sample {
+/*SAMPLE*/
+}
+</script>
+        <div class="prose">
+          <ul>
+            <li>이미지의 픽셀 크기는 <code>size × scale</code>을 올림한 값이다. 크기가 비었거나 배율이 유한한 양수가 아니면 빈 이미지다.</li>
+            <li>바탕은 투명하다. 색 없는 획은 넘긴 팔레트의 <code>primary_foreground</code>로 칠한다. 다크 테마에서 그렸어도 라이트 팔레트를 넘기면 밝은 바탕용 색으로 나온다.</li>
+            <li>저장 형식(점 목록)은 앱이 고른다. ISF·SVG 내보내기는 범위 밖이다. 파일 저장과 클립보드는 <a class="xref" href="media.html#build-ink-export">잉크 내보내기</a>와 <a class="xref" href="c-image.html">이미지</a>의 저장 규칙을 따른다.</li>
+          </ul>
+        </div>
+        <div class="prose">
+          <p>설정·획 모으기·지우기·판 깔기를 한 줄기로 따라가는 조리법은 <a class="xref" href="media.html#build-ink">잉크 캔버스 만들기</a>에 있다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="config" data-tab="설정">
+        <header class="sec-head">
+          <h2>캔버스 설정과 획 모양</h2>
+          <p class="lede">캔버스 설정은 앱 상태를 그대로 옮긴 값이고, 획 모양은 획마다 따로 든다. 선언 원문의 주석이 곧 설명이고, 표는 자주 묻는 것만 추렸다.</p>
+        </header>
+
+        <h3 id="config-canvas"><code>ink_canvas_config</code></h3>
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/ink_canvas_element.h:14-19,39-61" data-path="include/luil/ui/ink_canvas_element.h" data-start="14"><script type="text/plain">
+    // 캔버스의 도구다. 지우개 끝의 접촉은 도구와 상관없이 지우개다.
+    enum class ink_tool
+    {
+        pen,
+        eraser,
+    };
+⋯@39
+    // 잉크 캔버스의 설정이다. 상태는 앱이 들고 캔버스는 그리며 앱 메시지를 낸다.
+    //  - strokes는 굳은 획, wet는 진행 중 획이다 (결정 2). eraser_radius는 내용 논리 픽셀이다.
+    //  - mouse·touch를 켜면 마우스 왼쪽 버튼과 손가락도 그린다 (기본은 펜만, 결정 4). 끈 장치에는 일반 요소다.
+    //  - rotation·content_bounds는 내용 좌표 변환이다 (rotate-gesture-design.md의 규약). `content_bounds`는 돌리기 전의
+    //    내용 경계이고 확대 보기에는 `rotated_bounds(content_bounds, rotation)`을 준다. 확대 보기 밖이면 기본값이다.
+    //    zoom 칸은 없다. 확대 보기가 준 `context.scale`에 이미 들어 있다.
+    //  - access_name·access_summary가 비면 기본 문구다 (G6).
+    struct ink_canvas_config
+    {
+        std::u8string owner {};
+        ink_layer strokes {};
+        ink_stroke wet {};
+        ink_tool tool { ink_tool::pen };
+        bool mouse { false };
+        bool touch { false };
+        float eraser_radius { 8.0f };
+        float rotation { 0.0f };
+        std::optional<rect_f> content_bounds {};
+        std::function<input_action(const ink_stroke_input&)> on_stroke {};
+        std::function<input_action(std::vector<std::uint64_t> ids)> on_erase {};
+        std::u8string access_name {};
+        std::function<std::u8string(std::size_t strokes)> access_summary {};
+    };
+</script></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>필드</th><th>기본값</th><th>뜻 · 주의</th></tr></thead>
+            <tbody>
+              <tr><td><code>owner</code></td><td>빈 텍스트</td><td>element id <code>{ ui_element_kind::ink_canvas, owner }</code>의 owner다. 펜 접촉은 이동마다 이 id로 최신 tree에서 캔버스를 다시 찾으므로 frame마다 같은 값을 준다</td></tr>
+              <tr><td><code>strokes</code></td><td>빈 묶음</td><td>굳은 획이다. 지우개 판정도 이 값으로 한다. 정확히는 input thread가 쥔 최신 tree에서 그 캔버스가 arrange될 때 복사해 둔 묶음이다 (<a class="xref" href="#events-erase">아래</a>)</td></tr>
+              <tr><td><code>wet</code></td><td>id 0의 빈 획</td><td>그리는 중인 획. 굳은 획 위에 그린다. 지우개 판정에는 들지 않는다</td></tr>
+              <tr><td><code>tool</code></td><td><code>ink_tool::pen</code></td><td><code>eraser</code>면 펜촉 접촉도 지운다. 지우개 끝은 도구와 상관없이 지우개다</td></tr>
+              <tr><td><code>mouse</code> · <code>touch</code></td><td>거짓</td><td>그 장치에는 일반 element다. 켜면 마우스 왼쪽 버튼·손가락도 그린다</td></tr>
+              <tr><td><code>eraser_radius</code></td><td>8 (내용 논리 픽셀)</td><td>지우개 선분에서 이 거리 + 그 자리 획 폭의 절반 안이면 닿는다. 음수이거나 유한하지 않으면 0이다</td></tr>
+              <tr><td><code>rotation</code> · <code>content_bounds</code></td><td>0 · 비었다</td><td>확대 보기 안에서만 준다. <code>content_bounds</code>는 돌리기 전의 내용 경계이고, 보기에는 <code>rotated_bounds(content_bounds, rotation)</code>을 준다. zoom 칸은 없다. 확대 보기가 준 배율에 이미 들어 있다</td></tr>
+              <tr><td><code>on_stroke</code></td><td>빈 함수</td><td>펜촉 접촉의 메시지를 내지 않는다. 캔버스는 그래도 펜 접촉을 쥔다</td></tr>
+              <tr><td><code>on_erase</code></td><td>빈 함수</td><td>지우지 않는다. 닿은 획이 없으면 부르지 않는다</td></tr>
+              <tr><td><code>access_name</code></td><td>빈 텍스트</td><td>비면 <code>set_access_name</code>의 이름, 그것도 비면 라이브러리 문자열 표의 기본 이름 (한국어 표는 "잉크 캔버스")</td></tr>
+              <tr><td><code>access_summary</code></td><td>빈 함수</td><td>획 수를 받아 값 텍스트를 돌려준다. 비거나 빈 텍스트를 돌려주면 기본 요약 (한국어 표는 "획 N개")</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 id="config-style"><code>ink_style</code>과 획</h3>
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/ink.h:14-38" data-path="include/luil/ui/ink.h" data-start="14"><script type="text/plain">
+    // 잉크의 점 하나다 (ink-design.md). 좌표는 내용 논리 픽셀이고 압력은 0~1이다.
+    struct ink_point
+    {
+        float x { 0.0f };
+        float y { 0.0f };
+        float pressure { 1.0f };
+
+        [[nodiscard]] bool operator==(const ink_point&) const noexcept = default;
+    };
+
+    // 획의 모양이다.
+    //  - color가 비면 그리는 시점 팔레트의 `primary_foreground`다 (결정 6). 테마·고대비 전환을 따른다. 색을 가진 획은
+    //    문서 내용이라 그 색 그대로다.
+    //  - width는 가장 센 압력의 폭이다 (내용 논리 픽셀). 폭 = width × (minimum_ratio + (1 − minimum_ratio) × pressure)이다.
+    struct ink_style
+    {
+        std::optional<ui_color> color {};
+        float width { 2.0f };
+        float minimum_ratio { 0.25f };
+
+        [[nodiscard]] bool operator==(const ink_style&) const noexcept = default;
+    };
+
+    // 압력 하나의 폭이다 (`ink_style`의 식). 압력은 0~1로 접고, 폭과 비율이 유한하지 않거나 음수면 0이다.
+    [[nodiscard]] float ink_width_at(const ink_style& style, float pressure) noexcept;
+</script></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>필드</th><th>기본값</th><th>뜻 · 주의</th></tr></thead>
+            <tbody>
+              <tr><td><code>ink_point::pressure</code></td><td>1</td><td>0~1. <code>make_ink_stroke</code>가 접는다</td></tr>
+              <tr><td><code>ink_style::color</code></td><td>비었다</td><td>그리는 시점 팔레트의 <code>primary_foreground</code>. 테마를 따른다</td></tr>
+              <tr><td><code>ink_style::width</code></td><td>2 (내용 논리 픽셀)</td><td>가장 센 압력의 폭. 음수이거나 유한하지 않으면 폭 0</td></tr>
+              <tr><td><code>ink_style::minimum_ratio</code></td><td>0.25</td><td>압력 0일 때의 폭 비율. <strong>0~1로 자른다.</strong> 유한하지 않으면 폭 0. 헤더는 "음수면 0"이라 적지만 코드는 음수 비율을 0으로 잘라 폭 × 압력을 낸다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/ink.h:66-107" data-path="include/luil/ui/ink.h" data-start="66"><script type="text/plain">
+    // 획 하나를 짓는다. 유한하지 않은 점은 버리고 압력은 0~1로 접는다. 점이 없으면 빈 획이다. 점 하나는 둥근 점이다.
+    //  - 그리는 모양은 점마다 반지름이 폭의 절반인 원과 이웃 원을 잇는 사다리꼴을 한 path에 모아 nonzero로 채운 것이다.
+    //    겹친 곳이 두 번 칠해지지 않아 반투명 색도 고르다. 선분 사이는 Catmull-Rom으로 보간해 그린다 (저장한 점은 그대로다).
+    [[nodiscard]] ink_stroke make_ink_stroke(std::uint64_t id, std::vector<ink_point> points, ink_style style);
+
+    // 확정 때 점을 줄인다 (Ramer-Douglas-Peucker). 자리 오차(`tolerance`, 내용 논리 픽셀)와 압력 오차(`pressure_tolerance`)를
+    // 함께 본다. 어느 쪽이든 오차를 넘는 점은 남는다. 처음과 끝은 언제나 남는다.
+    //  - `tolerance`가 0 이하이거나 유한하지 않으면 그대로다. `pressure_tolerance`가 그렇다면 압력은 보지 않는다.
+    [[nodiscard]] std::vector<ink_point> simplify_ink_points(std::span<const ink_point> points, float tolerance, float pressure_tolerance);
+
+    // 굳은 획 묶음이다. 불변 값이고 그림 한 장(SkPicture)을 memo로 든다 (결정 7).
+    //  - 그림은 처음 그릴 때 기록하고 기본색이 같으면 다시 쓴다. 복사한 묶음은 그 memo를 함께 나눈다. 앱이 frame마다
+    //    같은 묶음을 config에 실어도 다시 기록하지 않는다.
+    //  - 더하기·빼기는 새 묶음을 돌려준다. 새 묶음은 처음 그릴 때 한 번 다시 기록한다.
+    class ink_layer
+    {
+    public:
+        ink_layer() = default;
+
+        [[nodiscard]] std::span<const ink_stroke> strokes() const noexcept;
+        [[nodiscard]] std::size_t size() const noexcept;
+        [[nodiscard]] bool empty() const noexcept;
+        // 획 하나를 끝에 더한 묶음이다. 빈 획은 더하지 않는다.
+        [[nodiscard]] ink_layer with(ink_stroke stroke) const;
+        // 그 id의 획을 뺀 묶음이다. 없는 id는 무시한다 (지우개가 앱이 지우기 전에 같은 id를 다시 낼 수 있다).
+        [[nodiscard]] ink_layer without(std::span<const std::uint64_t> ids) const;
+
+    private:
+        friend struct ink_access;
+
+        std::shared_ptr<const ink_layer_backing> backing_ {};
+    };
+
+    // 지우개가 `from`에서 `to`까지 반지름 `radius`로 쓸 때 닿는 획 id다 (묶음의 순서). 경계 상자로 먼저 거른다.
+    //  - 닿음은 지우개 선분과 획의 선분(점 하나면 그 점) 사이의 거리가 `radius` + 그 자리 폭의 절반 이하인 것이다.
+    //  - 압력은 보지 않는다. `radius`가 음수이거나 유한하지 않으면 0이다.
+    [[nodiscard]] std::vector<std::uint64_t> ink_strokes_hit(const ink_layer& layer, ink_point from, ink_point to, float radius);
+
+    // 묶음을 그림 하나로 옮긴다 (내보내기). `size`는 내용 논리 픽셀이고 그림은 `size × scale` 픽셀이다.
+    //  - 바탕은 투명하다. 기본색 획은 `palette.primary_foreground`로 칠한다. PNG는 앱이 `encode_png`로 쓴다.
+    //  - 크기·배율이 양수가 아니거나 유한하지 않으면 빈 그림이다.
+    [[nodiscard]] ui_image render_ink_image(const ink_layer& layer, size_f size, float scale, const ui_color_palette& palette);
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>make_ink_stroke</code>는 유한하지 않은 점을 버리고 압력을 0~1로 접는다. 점이 없으면 빈 획이고, 점 하나는 둥근 점이다. 그릴 path와 경계를 만들 때 한 번 지어 둔다.</li>
+            <li><code>ink_layer</code>는 그림 한 장(<code>SkPicture</code>)을 memo로 든다. 앱이 frame마다 같은 묶음을 실어도 다시 기록하지 않는다. <code>with</code>·<code>without</code>은 새 묶음을 돌려주고, 새 묶음은 처음 그릴 때 한 번 기록한다.</li>
+            <li><code>simplify_ink_points</code>는 Ramer–Douglas–Peucker다. 자리 오차와 압력 오차 가운데 어느 쪽이든 넘는 점은 남는다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="events" data-tab="이벤트">
+        <header class="sec-head">
+          <h2>표본마다 메시지가 input thread에서 나간다</h2>
+          <p class="lede">캔버스의 입력 역할은 input thread에서 불린다. <code>on_stroke</code>·<code>on_erase</code>도 그 안에서 불리고, 돌려준 앱 메시지가 logic thread로 간다.</p>
+        </header>
+        <h3>획 하나가 지나가는 길</h3>
+        <ol class="ik-path">
+          <li><span class="who">사용자</span>캔버스 위에 펜을 댄다 (켰다면 마우스 왼쪽 버튼·손가락).</li>
+          <li><span class="who">input thread</span><code>interaction_controller</code>가 접촉을 쥐고, 표면 물리 픽셀 표본을 내용 좌표로 옮겨 <code>on_stroke(input)</code>을 부른다.</li>
+          <li><span class="who">logic thread</span>앱의 <code>handle</code>이 점을 모은다. <code>end</code>면 줄여 굳히고 <code>strokes</code>에 더한다.</li>
+          <li><span class="who">logic thread</span>다음 frame이 새 <code>strokes</code>·<code>wet</code>으로 캔버스를 다시 짓는다.</li>
+          <li><span class="who">input thread</span>다음 표본에서 최신 tree의 같은 id 캔버스를 다시 찾아 그 역할을 부른다.</li>
+        </ol>
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/ink_canvas_element.h:21-37" data-path="include/luil/ui/ink_canvas_element.h" data-start="21"><script type="text/plain">
+    // 캔버스가 앱에 건네는 획 입력이다 (ink-design.md). 자리는 내용 좌표다.
+    //  - `point.pressure`는 0~1로 접은 압력이고, 장치가 알리지 않았으면 1이다. 알렸는지는 `pressure_reported`다.
+    //  - `time`은 표본의 시각이다. 뗄 때의 속도는 앱이 이 시각으로 잰다 (spring-design.md의 약속).
+    //  - `interrupted`는 `end`가 정상적인 뗌이 아니라는 뜻이다 (입력 큐 유실, 접촉 중 배럴 전환). 받은 점까지가 획이다.
+    //  - cancel의 `point`에는 뜻이 없다.
+    struct ink_stroke_input
+    {
+        ink_phase phase { ink_phase::begin };
+        pointer_device device { pointer_device::pen };
+        std::uint32_t pointer_id { 0 };
+        ink_point point {};
+        float tilt_x { 0.0f };
+        float tilt_y { 0.0f };
+        bool interrupted { false };
+        bool pressure_reported { false };
+        std::chrono::steady_clock::time_point time {};
+    };
+</script></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th><code>ink_phase</code></th><th>언제</th><th>실리는 점</th></tr></thead>
+            <tbody>
+              <tr><td><code>begin</code></td><td>받는 장치의 누름(펜촉, 켰다면 마우스 왼쪽·손가락)이 캔버스에 닿았다</td><td>누른 자리</td></tr>
+              <tr><td><code>extend</code></td><td>이동마다. 묶여 온 과거 표본도 하나씩 온다. 쥔 동안 캔버스 밖으로 나간 점도 같은 획이다</td><td>이동한 자리</td></tr>
+              <tr><td><code>end</code></td><td>정상적인 뗌. 버튼 위에서 뗐어도 클릭이 아니다</td><td>뗀 자리</td></tr>
+              <tr><td><code>end</code> + <code>interrupted</code></td><td>입력 큐 유실, 접촉 중 배럴 버튼 전환. 받은 표본까지가 획이고 남은 이벤트는 삼킨다</td><td>마지막으로 받은 자리</td></tr>
+              <tr><td><code>cancel</code></td><td>시스템 취소(손바닥 판정), 마우스 캡처 상실, 캔버스가 사라짐·숨음·비활성·포커스 가둠 밖, 다른 장치의 새 누름</td><td>뜻이 없다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <ul>
+            <li>캔버스는 클릭·두 번 누름·길게 누르기를 만들지 않고 누름 표시도 세우지 않는다. 누름 관찰(<code>interaction_policy::on_press</code>)은 다른 누름과 같이 부른다. 포커스도 다른 누름의 규칙을 탄다. 캔버스는 포커스 자리가 아니므로 누르면 "다른 곳을 누른" 것이 되어 텍스트 칸의 포커스를 거둔다 (<code>ui_interaction.cpp:1447</code> 근처의 <code>apply_press_focus</code>, 코드로 읽은 결론이다).</li>
+            <li>그리는 중에 모달이 서서 캔버스가 포커스 가둠 밖이 되면 <code>cancel</code>이 온다. 이동마다 캔버스가 보이는가·켜져 있는가·가둠 안인가를 다시 보기 때문이다.</li>
+            <li>손가락 제스처의 일반 규칙은 <a class="xref" href="input.html#s8">터치</a>에 있다.</li>
+          </ul>
+        </div>
+
+        <h3 id="events-erase">지우개 판정은 어느 획으로 하나</h3>
+        <div class="code" data-lang="cpp" data-src="src/ui/ink_canvas_element.cpp:51-56,74-87" data-path="src/ui/ink_canvas_element.cpp" data-start="51"><script type="text/plain">
+    void ink_canvas_element::arrange(const arrange_context& context)
+    {
+        set_bounds(context.slot);
+        scale_ = positive_scale(context.scale);
+        set_ink_source(make_source());
+    }
+⋯@74
+        // 묶음과 콜백은 공유 실체라 복사가 싸다. 지우개는 이 배치가 그린 묶음으로 닿은 획을 찾는다.
+        source.on_ink = [to_content, config { config_ }](const ink_input& input) -> std::vector<input_action> {
+            if (input.eraser || config.tool == ink_tool::eraser)
+            {
+                // 지우개는 직전 표본에서 이번 표본까지를 쓴다. 뗌·취소는 새 자리가 없다.
+                if (config.on_erase == nullptr || input.phase == ink_phase::end || input.phase == ink_phase::cancel)
+                    return {};
+                const ink_point from { to_content(input.phase == ink_phase::begin ? input.sample : input.previous) };
+                const ink_point to { to_content(input.sample) };
+                std::vector<std::uint64_t> ids { ink_strokes_hit(config.strokes, from, to, config.eraser_radius) };
+                if (ids.empty())
+                    return {};
+                return { config.on_erase(std::move(ids)) };
+            }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>캔버스는 <code>arrange</code>에서 자기 설정을 통째로 복사해 입력 역할을 만든다. 지우개는 그 복사본의 <code>strokes</code>로 <code>ink_strokes_hit</code>를 부른다.</li>
+            <li>input thread는 표본마다 <strong>지금 쥔 최신 tree</strong>에서 같은 id의 캔버스를 다시 찾아 그 역할을 부른다 (<code>ui_element.h</code>의 <code>ink_source</code> 주석, <code>ui_interaction.cpp</code>의 <code>move_ink</code>). 그래서 판정에 쓰는 묶음은 앱의 logic thread가 지금 든 값이 아니라, <strong>가장 최근에 게시되어 input thread에 넘어간 frame의 <code>strokes</code></strong>다.</li>
+            <li>그 결과 앱이 지운 획도 지운 frame이 게시되기 전까지는 다시 닿는다. 같은 id가 두 번 오는 까닭이다. 앱은 <code>ink_layer::without</code>처럼 없는 id를 무시하고, 실제로 지운 수로 센다.</li>
+            <li>판정은 저장한 점을 잇는 곧은 선분으로 한다. 압력은 보지 않고 그 자리의 폭은 본다. 그려진 Catmull-Rom 곡선과 조금 다를 수 있다.</li>
+            <li><code>end</code>·<code>cancel</code>은 지우개에서 아무것도 내지 않는다. <code>begin</code>은 누른 점 하나를, <code>extend</code>는 직전 표본에서 이번 표본까지를 쓴다.</li>
+          </ul>
+        </div>
+
+        <h3>앱이 할 일</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>받은 메시지</th><th>앱이 할 일 (logic thread)</th></tr></thead>
+            <tbody>
+              <tr><td><code>begin</code></td><td>모으는 점을 새로 연다. 장치와 <code>pressure_reported</code>를 기억해도 된다</td></tr>
+              <tr><td><code>extend</code></td><td>점을 더한다. 다음 frame의 <code>wet</code>이 된다</td></tr>
+              <tr><td><code>end</code></td><td><code>simplify_ink_points</code>로 줄이고 <code>make_ink_stroke</code>로 굳혀 <code>ink_layer::with</code>로 더한다. 되돌리기를 쓰면 여기서 기록한다</td></tr>
+              <tr><td><code>cancel</code></td><td>모으던 점을 버린다</td></tr>
+              <tr><td>지우개의 id 목록</td><td><code>ink_layer::without</code>으로 뺀다. 없는 id는 무시된다. 되돌리기를 쓰면 실제로 뺀 획을 기록한다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">factory는 input thread에서 불린다</span><code>on_stroke</code>·<code>on_erase</code>의 람다는 앱 상태를 참조로 잡지 않는다. 받은 입력을 메시지로 싸기만 한다. 상태를 바꾸는 곳은 logic thread의 <code>handle</code> 하나다 (<a class="xref" href="messaging.html">스레드 경계 메시징</a>).</div></div>
+      </section>
+
+      <section class="sec" id="keyboard" data-tab="키보드·접근성">
+        <header class="sec-head">
+          <h2>키보드로 그리지 않는다, 보조 기술에는 이미지로 읽힌다</h2>
+          <p class="lede">캔버스는 Tab 자리가 아니다. 보조 기술에는 이름과 획 수 요약을 가진 <code>image</code>로 읽힌다. 도구·지우기·되돌리기는 앱의 버튼과 단축키가 맡는다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>항목</th><th>값</th><th>근거</th></tr></thead>
+            <tbody>
+              <tr><td>Tab 자리</td><td>아니다. 왼쪽 클릭 액션이 없어 기본 판정이 거짓이다</td><td><code>ink_canvas_tests.cpp:557</code></td></tr>
+              <tr><td>키</td><td>없다. 캔버스는 키를 쓰지 않는다</td><td><code>ink_canvas_element.h:74</code></td></tr>
+              <tr><td>역할</td><td><code>access_role::image</code></td><td><code>ink_canvas_element.cpp:134</code></td></tr>
+              <tr><td>이름</td><td><code>access_name</code> → <code>set_access_name</code> → 기본 이름 (한국어 표 "잉크 캔버스", 영어 표 "Ink canvas")</td><td><code>ink_canvas_element.cpp:127</code></td></tr>
+              <tr><td>값</td><td><code>access_summary(획 수)</code> → 기본 요약 (한국어 표 "획 N개", 영어 표 "N stroke(s)")</td><td><code>ink_canvas_element.cpp:131</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <ul>
+            <li>값이 있으므로 Windows UIA에서는 Value 패턴으로 획 수가 읽힌다. 데모는 상태 줄의 "획 N개" 레이블과 캔버스의 값을 같은 텍스트로 맞춘다.</li>
+            <li>UI 자동화는 그리기를 만들지 못한다. 데모의 "견본 획" 버튼이 캔버스가 내는 것과 같은 메시지를 내서, 자동화 테스트가 획 수와 요약 값을 되읽는 길이 된다 (<a class="xref" href="#usage-sample">사용 예</a>).</li>
+            <li>캔버스 자신은 포커스를 받지 않아 포커스 테가 서지 않는다. 캔버스를 누르면 다른 곳을 누른 것처럼 기존 포커스를 거둔다.</li>
+            <li>macOS·iOS·Android에서 보조 기술이 이 값을 어떻게 읽는지는 실기에서 돌려 보지 않았다.</li>
+          </ul>
+          <p>역할 이름과 플랫폼 다리의 전체 표는 <a class="xref" href="accessibility.html">접근성</a>에 있다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="platforms" data-tab="플랫폼">
+        <header class="sec-head">
+          <h2>그리기는 같고, 펜 입력이 다르다</h2>
+          <p class="lede">획을 짓고 그리고 지우는 코드는 모든 플랫폼에서 같다. 무엇을 펜으로 알아보는지, 압력·기울기·지우개 끝을 어떻게 옮기는지가 host마다 다르다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t plat">
+            <thead><tr><th>항목</th><th>Windows</th><th>macOS</th><th>iOS</th><th>Android</th></tr></thead>
+            <tbody>
+              <tr><td>펜으로 알아보는 것</td><td>펜 포인터</td><td class="no"><strong>없다.</strong> 태블릿도 마우스로 온다</td><td>Apple Pencil 터치</td><td>스타일러스·지우개 도구</td></tr>
+              <tr><td>압력</td><td><code>pressure / 1024</code>. 압력 마스크가 없으면 없음</td><td class="no">없다. 폭은 늘 <code>width</code></td><td>힘 ÷ 최대 힘, 0~1로 자른다</td><td>압력 축. 1을 넘으면 1로 접는다</td></tr>
+              <tr><td>기울기</td><td>그대로 (도)</td><td class="no">없다</td><td>고도·방위각에서 짓는다</td><td>극좌표 축(기울기 θ, 방향 φ)에서 짓는다</td></tr>
+              <tr><td>지우개 끝</td><td>있다</td><td class="no">없다</td><td class="no">없다</td><td>지우개 도구</td></tr>
+              <tr><td>과거 표본</td><td>펜 기록을 오래된 것부터 (frame 번호로 거른다)</td><td>—</td><td>묶인 터치</td><td>GameActivity의 과거 축 값</td></tr>
+              <tr><td>그리려면</td><td>기본(펜). 마우스·손가락은 켠다</td><td><code>mouse</code>를 켠다. 압력은 없다</td><td>기본(펜). 손가락은 <code>touch</code></td><td>기본(펜). 손가락은 <code>touch</code></td></tr>
+              <tr><td>그리기·지우개 판정·내보내기</td><td colspan="4">모두 같다. Skia로 그리고, 판정과 단순화는 플랫폼과 무관한 <code>ink.cpp</code>의 함수다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <ul>
+            <li>Windows의 저지연 잉크(Windows Ink)와 Android의 앞 버퍼·움직임 예측은 쓰지 않는다. 그래서 펜 끝과 획 끝 사이에 logic thread 왕복만큼의 지연이 어느 플랫폼에서나 보인다.</li>
+            <li>원격 연결이나 합성 입력이 압력을 잃으면 압력 1, 곧 <code>width</code>로 그린다. <code>pressure_reported</code>로 가린다.</li>
+            <li>잉크 설계 문서의 플랫폼 절은 Windows·Android만 적는다. iOS Pencil의 압력·기울기와 macOS에 펜이 없다는 것은 코드에만 있다.</li>
+            <li>이 표는 host 코드를 읽어 적었다. 각 OS의 실제 펜·태블릿으로 돌려 보지 않았다.</li>
+          </ul>
+          <p>플랫폼마다의 host 구조는 <a class="xref" href="platforms.html#s5">플랫폼 매트릭스</a>에 있다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="troubleshooting" data-tab="문제 해결">
+        <header class="sec-head">
+          <h2>조용히 틀리는 자리</h2>
+          <p class="lede">오류 없이 획이 안 그려지거나, 안 보이거나, 지운 획이 다시 오는 경우다. 원인 → 해결 → 확인 순서로 적었다.</p>
+        </header>
+
+        <h3>마우스나 손가락으로 그려지지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>기본은 펜만 그린다. <code>mouse</code>·<code>touch</code>가 거짓이면 캔버스는 그 장치에 일반 element다.</dd>
+          <dt>해결</dt><dd>그 장치를 켠다. 데모처럼 앱 상태의 값으로 두고 체크박스로 바꾸게 한다.</dd>
+          <dt>확인</dt><dd>마우스 왼쪽 버튼으로 누르면 <code>begin</code>이 오고 <code>device</code>가 <code>pointer_device::mouse</code>다.</dd>
+        </dl>
+
+        <h3>macOS에서 펜 태블릿으로 그려지지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>macOS host에는 펜 입력이 없다. 태블릿도 마우스로 온다.</dd>
+          <dt>해결</dt><dd><code>mouse</code>를 켠다. 압력은 없어 폭이 늘 <code>width</code>다.</dd>
+          <dt>확인</dt><dd><code>pressure_reported</code>가 거짓인 <code>begin</code>이 온다.</dd>
+        </dl>
+
+        <h3>그린 뒤에 아무것도 남지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>앱이 <code>end</code>에서 굳히지 않았거나, 굳힌 묶음을 다음 frame의 <code>strokes</code>에 싣지 않았다. 캔버스는 받은 값만 그린다. <code>on_stroke</code>가 비었으면 메시지 자체가 없다.</dd>
+          <dt>해결</dt><dd><code>end</code>에서 <code>layer = layer.with(make_ink_stroke(…))</code>로 더하고, frame마다 그 묶음을 싣는다.</dd>
+          <dt>확인</dt><dd>뗀 뒤 앱 상태의 <code>ink_layer::size()</code>가 하나 늘고, 캔버스의 접근 값(획 수)이 같다.</dd>
+        </dl>
+
+        <h3>다크 테마에서 획이 보이지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>획에 색(<code>ink_style::color</code>)을 줬다. 색 있는 획은 문서 내용이라 테마를 따르지 않는다. 또는 캔버스 뒤에 바탕이 없다. 캔버스는 바탕을 칠하지 않는다.</dd>
+          <dt>해결</dt><dd>테마를 따라야 하는 획은 색을 비운다. 판(<code>panel_element</code>)으로 바탕을 깐다.</dd>
+          <dt>확인</dt><dd>테마를 바꾸면 색 없는 획이 <code>primary_foreground</code>로 바뀐다.</dd>
+        </dl>
+
+        <h3>지운 획 id가 두 번 온다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>지우개 판정은 input thread가 쥔 최신 tree의 <code>strokes</code>로 한다. 앱이 지운 frame이 게시되기 전 표본은 같은 획에 다시 닿는다 (<a class="xref" href="#events-erase">이벤트</a>).</dd>
+          <dt>해결</dt><dd>없는 id를 무시한다. <code>ink_layer::without</code>은 이미 그렇다. 지운 수는 실제로 줄어든 수로 센다. 되돌리기 기록도 실제로 뺀 획만 남긴다.</dd>
+          <dt>확인</dt><dd>같은 id를 두 번 처리해도 묶음 크기가 한 번만 준다.</dd>
+        </dl>
+
+        <h3>지우개가 획 위를 지났는데 지우지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>판정은 저장한 점을 잇는 곧은 선분으로 한다. 보간한 곡선이 크게 휘는 자리에서는 그려진 모양과 다르다. 또는 <code>on_erase</code>가 비었거나, 막 굳힌 획이 아직 게시된 tree에 없다.</dd>
+          <dt>해결</dt><dd><code>eraser_radius</code>를 키운다. 단순화 오차를 줄여 점을 더 남긴다. <code>on_erase</code>를 단다.</dd>
+          <dt>확인</dt><dd><code>ink_strokes_hit(layer, from, to, radius)</code>를 테스트에서 직접 불러 그 선분이 닿는지 본다.</dd>
+        </dl>
+
+        <h3>그리던 획이 중간에 사라진다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd><code>cancel</code>이 왔다. 모달이 서서 캔버스가 포커스 가둠 밖이 됐거나, 캔버스를 숨기거나 끄거나 tree에서 뺐거나, 다른 장치의 새 누름(펜이 손가락 획을 끊음)이나 손바닥 판정이 있었다.</dd>
+          <dt>해결</dt><dd>그리는 동안에는 모달을 띄우지 않는다. <code>cancel</code>에서 버리는 것이 맞는지, 받은 점까지 굳히는 것이 맞는지 앱이 정한다.</dd>
+          <dt>확인</dt><dd><code>cancel</code>이 온 frame과 모달이 선 frame이 같다.</dd>
+        </dl>
+
+        <h3>획이 펜을 늦게 따라온다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>그리는 중인 획도 표본마다 logic thread를 한 바퀴 돈다. <code>wet</code>은 frame마다 다시 지으므로 점이 많은 획일수록 frame마다 그만큼 든다.</dd>
+          <dt>해결</dt><dd>logic thread의 <code>handle</code>과 <code>make_frame</code>을 가볍게 둔다. 긴 작업은 worker로 옮긴다. 굳은 획은 같은 <code>ink_layer</code>를 실어 memo를 다시 쓰게 한다.</dd>
+          <dt>확인</dt><dd>획이 길어져도 frame 시간이 크게 늘지 않는다.</dd>
+        </dl>
+
+        <h3>손가락을 켰더니 화면이 스크롤되지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd><code>touch</code>를 켜면 캔버스가 누르는 즉시 접촉을 쥔다. 캔버스 위에서는 스크롤·핀치가 일어나지 않는다.</dd>
+          <dt>해결</dt><dd>캔버스 밖에 스크롤할 자리를 남기거나, 손가락 그리기를 끄고 펜만 쓰게 한다.</dd>
+          <dt>확인</dt><dd><code>touch</code>를 끄면 캔버스 위 손가락이 감싼 창을 스크롤한다 (<code>ink_canvas_tests.cpp:335</code>).</dd>
+        </dl>
+
+        <h3>폭이 압력을 따르지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>장치가 압력을 알리지 않아 압력이 1이다(마우스, 손가락, 원격 연결, macOS). 또는 <code>minimum_ratio</code>가 1이다.</dd>
+          <dt>해결</dt><dd><code>pressure_reported</code>로 장치를 가리고, 필요하면 <code>minimum_ratio</code>를 낮춘다. 음수 비율은 0으로 잘린다.</dd>
+          <dt>확인</dt><dd><code>ink_width_at(style, 0.0f)</code>와 <code>ink_width_at(style, 1.0f)</code>가 다르다.</dd>
+        </dl>
+
+        <h3>확대 보기 안에서 획이 펜과 어긋난다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd><code>rotation</code>·<code>content_bounds</code>를 보기와 다르게 줬다. 캔버스는 이 둘로 표면 좌표를 내용 좌표로 옮긴다.</dd>
+          <dt>해결</dt><dd>보기에 준 회전과 같은 <code>rotation</code>, 돌리기 전 내용 경계를 <code>content_bounds</code>로 준다. 보기에는 <code>rotated_bounds(content_bounds, rotation)</code>을 준다.</dd>
+          <dt>확인</dt><dd><code>ink_content_point(slot, scale, rotation, content_bounds, x, y)</code>가 펜이 닿은 내용 자리를 돌려준다.</dd>
+        </dl>
+
+        <h3 id="faq">자주 묻는 질문</h3>
+        <div class="faq-list">
+          <details class="faq"><summary>지우개로 획의 일부만 지울 수 있나?</summary><div class="faq-a"><p class="faq-short">없다. 닿은 획을 통째로 지운다.</p><p>캔버스는 닿은 획 id만 <code>on_erase</code>로 낸다. 획을 쪼개려면 앱이 점 목록을 잘라 새 획을 짓는다.</p></div></details>
+          <details class="faq"><summary>되돌리기는 어떻게 하나?</summary><div class="faq-a"><p class="faq-short">라이브러리는 짓지 않는다. 획의 끝과 지우기가 앱 메시지라 앱의 undo stack에 넣는다.</p><p><code>ink_layer</code>는 불변 값이라 이전 묶음을 그대로 들고 있다가 되돌릴 때 다시 실어도 된다. 일반 규칙은 <a class="xref" href="undo.html">앱 수준 실행 취소</a>에 있다.</p></div></details>
+          <details class="faq"><summary>펜 압력이 먹지 않는다 / 폭이 늘 같다.</summary><div class="faq-a"><p class="faq-short">장치가 압력을 알리지 않으면 압력은 1이다. <code>pressure_reported</code>로 가린다.</p><p>원격 연결·합성 입력은 압력이 없을 수 있다. macOS는 펜 자체가 없다. <code>minimum_ratio = 1</code>이면 압력과 무관한 폭이다.</p></div></details>
+          <details class="faq"><summary>잉크를 PNG로 저장하거나 복사하려면?</summary><div class="faq-a"><p class="faq-short"><code>render_ink_image(layer, size, scale, palette)</code> → <code>encode_png</code>다.</p><p>클립보드는 그 이미지를 <code>clipboard_data_copy_request</code>에 싣는다 (<a class="xref" href="#usage-export">사용 예</a>).</p></div></details>
+          <details class="faq"><summary>획을 파일에 저장해 다시 열려면?</summary><div class="faq-a"><p class="faq-short">점 목록과 모양을 앱이 고른 형식으로 적는다.</p><p><code>ink_stroke</code>의 <code>id()</code>·<code>points()</code>·<code>style()</code>을 읽어 저장하고, 열 때 <code>make_ink_stroke</code>로 다시 지어 <code>ink_layer::with</code>로 모은다. ISF 같은 표준 형식은 범위 밖이다.</p></div></details>
+          <details class="faq"><summary>서명 칸으로 쓰려면?</summary><div class="faq-a"><p class="faq-short">작은 판에 캔버스를 두고 <code>mouse</code>·<code>touch</code>를 켠다.</p><p>서명은 펜이 없는 기기에서도 받아야 하므로 두 장치를 켜는 편이 맞다. 손가락을 켜면 캔버스 위에서는 스크롤되지 않는다. 내보낼 때는 <code>render_ink_image</code>로 이미지 한 장을 만든다.</p></div></details>
+          <details class="faq"><summary>키보드만으로 그릴 수 있나?</summary><div class="faq-a"><p class="faq-short">없다. 캔버스는 Tab 자리가 아니고 키를 쓰지 않는다.</p><p>도구·지우기·되돌리기는 앱의 버튼과 단축키로 둔다. 데모의 "견본 획"처럼 정해 둔 획을 메시지로 내는 버튼은 만들 수 있다.</p></div></details>
+          <details class="faq"><summary>점이 너무 많아 무겁다.</summary><div class="faq-a"><p class="faq-short">굳힐 때 <code>simplify_ink_points</code>로 줄인다.</p><p>데모는 자리 오차 0.25 논리 픽셀, 압력 오차 0.05로 줄인다. 그리는 중인 <code>wet</code>은 줄이지 않으므로 아주 긴 획은 그리는 동안 frame마다 그만큼 든다.</p></div></details>
+          <details class="faq"><summary>한 화면에 캔버스를 둘 둘 수 있나?</summary><div class="faq-a"><p class="faq-short">된다. <code>owner</code>를 다르게 준다.</p><p>펜 접촉은 누른 캔버스의 id로 쥐고, 이동마다 그 id로 최신 tree에서 다시 찾는다. 두 캔버스의 획은 앱이 따로 든다.</p></div></details>
+        </div>
+      </section>
+
+      <section class="sec" id="related" data-tab="관련">
+        <header class="sec-head">
+          <h2>함께 보는 문서</h2>
+          <p class="lede">같은 미디어 묶음의 컴포넌트, 잉크를 쓰는 조리법, 캔버스가 기대는 개념 문서다.</p>
+        </header>
+        <h3>관련 컴포넌트</h3>
+        <div class="prose"><ul>
+          <li><a class="xref" href="c-image.html">이미지</a> — 내보낸 잉크 이미지를 그리고 PNG·JPEG·WebP로 저장한다.</li>
+          <li><a class="xref" href="c-zoom-view.html">줌 뷰</a> — 확대·이동·회전하는 보기 안에 캔버스를 둔다.</li>
+          <li><a class="xref" href="c-panel.html">패널</a> — 캔버스 아래 바탕과 테두리를 까는 판.</li>
+          <li><a class="xref" href="c-button.html">버튼</a> — 도구 바꾸기·지우기·되돌리기·견본 획.</li>
+          <li><a class="xref" href="c-video.html">비디오</a> · <a class="xref" href="c-webview.html">웹뷰</a> — 같은 미디어 묶음의 컴포넌트.</li>
+        </ul></div>
+        <h3>조리법</h3>
+        <div class="prose"><ul>
+          <li><a class="xref" href="media.html#build-ink">잉크 캔버스 만들기</a> — 설정, 점 모으기, 지우개, 획 모양과 판.</li>
+          <li><a class="xref" href="media.html#build-ink-export">잉크 내보내기</a> — PNG 파일과 클립보드.</li>
+          <li><a class="xref" href="media.html#lab">실습: 잉크 획</a> — 이 문서의 실습과 같은 것을 가족 문서에서.</li>
+        </ul></div>
+        <h3>개념</h3>
+        <div class="prose"><ul>
+          <li><a class="xref" href="ui-tree.html">불변 UI tree</a> — frame마다 다시 짓는 tree와 element id.</li>
+          <li><a class="xref" href="messaging.html">스레드 경계 메시징</a> — factory가 돌려준 메시지가 logic thread로 가는 길.</li>
+          <li><a class="xref" href="input.html#s8">입력과 포커스 — 터치</a> — 손가락 제스처의 일반 규칙.</li>
+          <li><a class="xref" href="undo.html">앱 수준 실행 취소</a> — 획과 지우기를 되돌리기에 넣기.</li>
+          <li><a class="xref" href="theming.html">테마와 스타일</a> — 색 없는 획이 따르는 <code>primary_foreground</code>.</li>
+          <li><a class="xref" href="accessibility.html">접근성</a> — 역할 이름과 플랫폼 다리.</li>
+        </ul></div>
+      </section>
+
+      <!-- auto:headers — tools/gen_pages.py가 manifest.json에서 채운다. 손으로 고치지 않는다. -->
+      <section class="sec" id="headers" data-toc="관련 헤더">
+        <header class="sec-head">
+          <h2>이 문서가 다루는 헤더</h2>
+          <p class="lede">이 문서의 내용이 기대는 공개 헤더다. 기호를 누르면 API 찾아보기에서 주석과 선언 원문을 본다.</p>
+        </header>
+        <div class="hdr-list">
+          <div class="hdr">
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/ink.h" target="_blank" rel="noopener">include/luil/ui/ink.h</a><span class="n">최상위 기호 9</span></div>
+            <div class="hdr-syms"><a href="api.html#ink-point" title="구조체"><span class="kb t">S</span>ink_point</a><a href="api.html#ink-style" title="구조체"><span class="kb t">S</span>ink_style</a><a href="api.html#ink-width-at" title="함수"><span class="kb f">f</span>ink_width_at</a><a href="api.html#ink-stroke" title="클래스"><span class="kb t">C</span>ink_stroke</a><a href="api.html#make-ink-stroke" title="함수"><span class="kb f">f</span>make_ink_stroke</a><a href="api.html#simplify-ink-points" title="함수"><span class="kb f">f</span>simplify_ink_points</a><a href="api.html#ink-layer" title="클래스"><span class="kb t">C</span>ink_layer</a><a href="api.html#ink-strokes-hit" title="함수"><span class="kb f">f</span>ink_strokes_hit</a><a href="api.html#render-ink-image" title="함수"><span class="kb f">f</span>render_ink_image</a></div>
+          </div>
+          <div class="hdr">
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/ink_canvas_element.h" target="_blank" rel="noopener">include/luil/ui/ink_canvas_element.h</a><span class="n">최상위 기호 5</span></div>
+            <div class="hdr-syms"><a href="api.html#ink-tool" title="열거형"><span class="kb e">E</span>ink_tool</a><a href="api.html#ink-stroke-input" title="구조체"><span class="kb t">S</span>ink_stroke_input</a><a href="api.html#ink-canvas-config" title="구조체"><span class="kb t">S</span>ink_canvas_config</a><a href="api.html#ink-content-point" title="함수"><span class="kb f">f</span>ink_content_point</a><a href="api.html#ink-canvas-element" title="클래스"><span class="kb t">C</span>ink_canvas_element</a></div>
+          </div>
+        </div>
+      </section>
+      <!-- /auto:headers -->
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+<script src="assets/mediamodel.js"></script>
+<script src="assets/media-lab.js"></script>
+<script>
+  LuilMediaLab.setupInk(document.getElementById("ink-lab"));
+</script>
+</body>
+</html>

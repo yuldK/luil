@@ -1,0 +1,703 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>도킹 레이아웃 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — dock_element와 dock_layout으로 패널을 탭 그룹·분할·떠 있는 그룹으로 도킹하는 법: 레이아웃 상태와 명령, apply_dock_command, 드래그 앤 드롭으로 오는 명령, 키보드·접근성, 문제 해결을 찾아보는 참조.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+<style>
+  /* dock_layout의 node tree */
+  .dk-tree { margin: 0; padding: 12px 14px; list-style: none; border: 1px solid var(--line); border-radius: var(--r-row); background: var(--panel); font-size: var(--fs-sm); display: grid; gap: 4px; min-width: 0; }
+  .dk-tree ul { list-style: none; margin: 4px 0 0; padding-left: 18px; border-left: 1px dashed var(--line-2); display: grid; gap: 4px; }
+  .dk-tree .k { font-family: var(--font-code); font-size: var(--fs-xs); color: var(--accent-ink); }
+  .dk-tree .d { color: var(--fg-3); font-size: var(--fs-xs); }
+  /* 한 번의 드롭이 지나가는 길 */
+  .dk-path { margin: 0; padding-left: 1.6em; display: grid; gap: 4px; font-size: var(--fs-sm); }
+  .dk-path li::marker { font-family: var(--font-code); color: var(--accent-ink); }
+  .dk-path .who { font-size: var(--fs-xs); color: var(--fg-3); margin-right: 6px; }
+  /* 문제 해결의 원인·해결·확인 */
+  .fix { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; margin: 0 0 6px; font-size: var(--fs-sm); }
+  .fix dt { color: var(--fg-3); font-weight: 600; }
+  .fix dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+  @media (max-width: 480px) { .fix { grid-template-columns: minmax(0, 1fr); gap: 2px; } .fix dd { margin-bottom: 6px; } }
+</style>
+</head>
+<body data-page="c-dock">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head c-head">
+      <div class="crumbs" data-auto></div>
+      <figure class="c-preview"><img data-preview="dock" alt="왼쪽 위 탭 그룹은 '편집기'와 '개요' 탭에 main.cpp, 그 아래 그룹은 '콘솔' 탭에 '> 빌드 성공', 세로 분할 핸들 너머 오른쪽 그룹은 '속성' 탭에 '폭: 240'을 보이는 세 판 도킹 레이아웃" width="320" height="180"></figure>
+      <div class="c-title">
+        <h1>도킹 레이아웃</h1>
+        <p class="summary">패널을 탭 그룹과 분할로 도킹하고, 탭을 드래그해 합치거나 나누거나 따로 띄우는 IDE식 작업 공간이다. 레이아웃 전체(<code>dock_layout</code>)는 앱이 들고, element는 사용자의 드래그를 <code>dock_command</code>로 바꿔 돌려줄 뿐이다.</p>
+        <p class="c-types"><code>dock_element</code> <code>dock_config</code> <code>dock_layout</code> <code>dock_node</code> <code>floating_dock</code> <code>dock_command</code> <code>dock_operation</code> <code>dock_placement</code> <code>apply_dock_command</code> <code>valid_dock_layout</code></p>
+      </div>
+    </header>
+
+    <div class="doc-body" data-tabs>
+
+      <section class="sec" id="overview" data-tab="개요">
+        <header class="sec-head">
+          <h2>레이아웃은 앱의 값, 바꾸는 것은 명령</h2>
+          <p class="lede"><code>dock_element</code>는 앱이 준 <code>dock_layout</code>대로 탭 그룹과 분할 핸들을 짓는다. 탭을 고르거나 드래그해 드롭하면 <code>dock_command</code> 하나를 내고, 앱이 그것을 순수 함수 <code>apply_dock_command</code>로 레이아웃에 적용한다.</p>
+        </header>
+        <div class="prose">
+          <p>편집기·속성·콘솔처럼 여러 패널을 한 화면에 두고, 사용자가 패널의 자리를 바꾸게 할 때 쓴다. 패널 하나는 key 문자열 하나이고, 패널은 언제나 어느 한 탭 그룹에 든다. 사용자는 탭을 다른 탭 바에 드롭해 그룹을 합치고, 그룹 본문의 가장자리에 드롭해 그 방향으로 나누고, 받는 곳 없는 자리에 드롭해 같은 표면 위에 띄운다.</p>
+          <p>레이아웃은 tree다. 자식이 없는 node는 탭 그룹이고, 자식이 둘인 node는 비율(<code>ratio</code>)로 나눈 분할이다. 떠 있는 그룹은 tree 밖의 목록(<code>floating</code>)에 자리(<code>bounds</code>)와 함께 든다.</p>
+        </div>
+
+        <h3>이 컴포넌트가 맞나</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>하고 싶은 것</th><th>쓰는 것</th><th>문서</th></tr></thead>
+            <tbody>
+              <tr><td>사용자가 패널을 드래그해 합치고 나누고 띄우는 작업 공간</td><td><code>dock_element</code> + <code>apply_dock_command</code></td><td><a class="xref" href="#usage">이 문서</a></td></tr>
+              <tr><td>자리가 정해진 두 판의 경계만 드래그로 옮김</td><td>스택 두 칸 사이의 <code>split_handle_element</code></td><td><a class="xref" href="c-splitter.html#overview">스플리터</a></td></tr>
+              <tr><td>접었다 펴는 옆 판 하나</td><td><code>sidebar_element</code></td><td><a class="xref" href="c-sidebar.html#overview">사이드바</a></td></tr>
+              <tr><td>문서 탭 한 줄 (닫기·순서 바꾸기·넘침 메뉴)</td><td><code>tab_bar_element</code></td><td><a class="xref" href="c-tab.html#overview">탭</a></td></tr>
+              <tr><td>탭을 창 밖으로 드래그해 새 OS 창으로 떼어 냄</td><td><code>tab_bar_config::unclaimed_drop</code> + <code>ui_window</code></td><td><a class="xref" href="tabs.html#build-detach">다른 창으로 떼어 내기</a></td></tr>
+              <tr><td>본문 위에 떠 있는 판 하나 (사용자가 옮기지 않음)</td><td><code>layer_element</code></td><td><a class="xref" href="c-layer.html#overview">레이어</a></td></tr>
+              <tr><td>운영 체제 화면 가장자리에 붙는 별도 창</td><td><code>ui_docked_surface</code> — <code>dock_element</code>와 관계없다</td><td><a class="xref" href="window.html">창과 셸 통합</a></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>레이아웃의 생김새</h3>
+        <div class="prose">
+          <p>예제 <code>luil_selected_nodes</code>의 처음 레이아웃이다. 패널 넷을 든 그룹 하나에서 시작해 오른쪽·아래로 나누고 하나를 띄웠다. <code>src/ui/dock_layout.cpp</code>의 명령 셋을 손으로 따라간 결과이고, <code>containers.html</code>이 g++로 돌린 결과와 같다.</p>
+        </div>
+        <ul class="dk-tree" aria-label="initial_layout()이 만드는 dock_layout">
+          <li><span class="k">dock-2</span> <span class="d">— 분할, 좌우 (<code>layout.root</code>)</span>
+            <ul>
+              <li><span class="k">dock-4</span> <span class="d">— 분할, 위아래</span>
+                <ul>
+                  <li><span class="k">root</span> <span class="d">— 탭 그룹: editor (처음 그룹이 자식으로 내려갔다)</span></li>
+                  <li><span class="k">dock-3</span> <span class="d">— 탭 그룹: console</span></li>
+                </ul>
+              </li>
+              <li><span class="k">dock-1</span> <span class="d">— 탭 그룹: inspector</span></li>
+            </ul>
+          </li>
+          <li><span class="k">dock-5</span> <span class="d">— 떠 있는 그룹: notes, 자리 (40, 48, 280, 180)</span></li>
+        </ul>
+        <div class="prose">
+          <ul>
+            <li>가장자리 드롭은 대상 그룹의 자리를 새 분할로 바꾸고, 원래 그룹과 새 그룹을 그 자식으로 내린다. 그래서 <strong><code>layout.root.key</code>는 "root"로 남지 않는다.</strong></li>
+            <li>새 key는 <code>"dock-"</code> 뒤에 <code>next_key</code>를 붙여 짓는다. 가장자리 드롭 한 번에 새 그룹과 새 분할로 두 개를 쓴다.</li>
+            <li>그룹이 비거나 분할에 한쪽만 남으면 <code>apply_dock_command</code>가 정리한다. 남은 쪽이 분할의 자리로 올라온다.</li>
+          </ul>
+        </div>
+
+        <h3>상태는 누가 드는가</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>값</th><th>임자</th><th>싣는 자리</th></tr></thead>
+            <tbody>
+              <tr><td>분할 tree, 그룹마다의 패널 순서와 고른 탭, 분할 비율, 떠 있는 그룹과 자리</td><td>앱 (logic thread)</td><td><code>dock_config::layout</code> 하나</td></tr>
+              <tr><td>패널의 이름과 아이콘</td><td>앱</td><td><code>dock_config::panels</code></td></tr>
+              <tr><td>패널 안의 편집 초안·스크롤 위치</td><td>앱</td><td><code>content</code> factory 밖의 앱 상태. 고르지 않은 탭의 내용은 tree에 없다</td></tr>
+              <tr><td>드래그 중인 탭과 드롭할 자리 미리 보기</td><td>input thread의 <code>interaction_controller</code></td><td>— (<code>interaction_snapshot::drag</code>)</td></tr>
+              <tr><td>분할의 실제 픽셀 길이, 떠 있는 그룹의 화면 자리</td><td>element (arrange 때 계산)</td><td>— 상태의 값은 바꾸지 않는다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout key"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">명령은 사본에서 검증한 뒤에만 반영된다</span><code>apply_dock_command</code>는 레이아웃의 사본을 바꾸고 <code>valid_dock_layout</code>을 통과할 때만 원본을 바꾼다. 잘못된 목적지가 와도 패널이 사라지지 않고, <code>false</code>를 돌려줄 뿐이다.</div></div>
+      </section>
+
+      <section class="sec" id="usage" data-tab="사용 예">
+        <header class="sec-head">
+          <h2>패널 넷을 세 판과 떠 있는 그룹으로 도킹한다</h2>
+          <p class="lede">처음 레이아웃을 명령으로 짓고, element에 레이아웃·패널 이름·내용 factory·명령 factory를 주고, <code>handle</code>에서 명령을 적용한다. <code>examples/selected_nodes</code>의 코드다.</p>
+        </header>
+        <div class="code" data-lang="cpp" data-src="examples/selected_nodes/scene.h:11-24" data-path="examples/selected_nodes/scene.h" data-start="11"><script type="text/plain">
+    [[nodiscard]] inline luil::dock_layout initial_layout()
+    {
+        luil::dock_layout layout {};
+        layout.root.panels = { u8"editor", u8"inspector", u8"console", u8"notes" };
+        layout.root.selected = u8"editor";
+        (void)luil::apply_dock_command(layout, { .panel = u8"inspector", .target = u8"root", .placement = luil::dock_placement::right });
+        (void)luil::apply_dock_command(layout, { .panel = u8"console", .target = u8"root", .placement = luil::dock_placement::bottom });
+        (void)luil::apply_dock_command(layout, { .operation = luil::dock_operation::detach, .panel = u8"notes", .bounds = { 40.0f, 48.0f, 280.0f, 180.0f } });
+        return layout;
+    }
+
+    struct scene_state
+    {
+        luil::dock_layout dock { initial_layout() };
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/selected_nodes/scene.cpp:15-29" data-path="examples/selected_nodes/scene.cpp" data-start="15"><script type="text/plain">
+        luil::dock_config dock {};
+        dock.owner = u8"selected";
+        dock.layout = state.dock;
+        dock.panels = { { u8"editor", u8"편집기" }, { u8"inspector", u8"속성" }, { u8"console", u8"콘솔" }, { u8"notes", u8"메모" } };
+        dock.change = [](luil::dock_command command) { return luil::make_app_action(std::move(command)); };
+        dock.content = [&state](const std::u8string& panel) -> std::unique_ptr<luil::ui_element> {
+            if (panel == u8"editor")
+                return std::make_unique<luil::text_input_element>(luil::ui_element_id { kind_sample }, luil::make_text_input_view(state.sample, state.composition, target_sample), luil::text_input_config {});
+            if (panel == u8"inspector")
+                return label(u8"탭을 끌어 합치거나 패널 가장자리에 놓아 분할합니다.");
+            if (panel == u8"notes")
+                return label(u8"떠 있는 패널입니다. 탭을 다른 그룹에 놓으면 다시 붙습니다.");
+            return label(u8"합자 caret: LUIL_ENABLE_TEXT_SHAPING을 켠 글꼴의 GDEF 좌표를 사용합니다.");
+        };
+        column->add_flexible(std::make_unique<luil::dock_element>(std::move(dock)));
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/selected_nodes/main.cpp:20-21" data-path="examples/selected_nodes/main.cpp" data-start="20"><script type="text/plain">
+                if (const auto* command { message.get<luil::dock_command>() }; command != nullptr)
+                    (void)luil::apply_dock_command(state_.dock, *command);
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>앱 상태는 <code>dock_layout</code> 값 하나다. 처음 값은 <code>apply_dock_command</code>를 차례로 불러 짓는다. 구조를 손으로 짜도 되지만 그때는 <code>valid_dock_layout</code>으로 확인한다.</li>
+            <li><code>change</code>는 명령을 그대로 앱 메시지로 싼다. input thread에서 불리므로 앱 상태를 잡지 않는다.</li>
+            <li><code>content</code>는 <code>dock_element</code> 생성자에서, 그룹마다 고른 패널 하나에 대해 불린다. 생성자를 부르는 곳이 frame을 짓는 logic thread라 <code>[&amp;state]</code>로 잡아도 된다.</li>
+            <li><code>handle</code>은 한 줄이다. 돌려받은 <code>bool</code>은 버려도 된다. 거절된 명령은 레이아웃을 건드리지 않는다.</li>
+            <li>dock은 원하는 크기에 답하지 않는다. 스택에는 <code>add_flexible</code>이나 고정 길이로 담는다.</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-ids">패널 key로 내용의 id 짓기</h3>
+        <div class="code" data-lang="cpp" data-src="tests/selected_nodes_tests.cpp:123-135" data-path="tests/selected_nodes_tests.cpp" data-start="123"><script type="text/plain">
+        std::shared_ptr<luil::ui_tree> build(const float scale = 1.0f)
+        {
+            luil::dock_config config {};
+            config.owner = u8"d";
+            config.layout = layout;
+            config.panels = { { u8"editor", u8"Editor" }, { u8"inspector", u8"Inspector" }, { u8"console", u8"Console" }, { u8"notes", u8"Notes" } };
+            config.change = [](luil::dock_command command) { return luil::make_app_action(std::move(command)); };
+            config.content = [](const std::u8string& panel) {
+                return std::make_unique<luil::label_element>(luil::ui_element_id { luil::application_element_kind(900), panel }, luil::label_config { .text = panel });
+            };
+            tree = std::make_shared<luil::ui_tree>(luil::make_arranged_tree(std::make_unique<luil::dock_element>(std::move(config)), { 0.0f, 0.0f, 1000.0f * scale, 600.0f * scale }, scale));
+            return tree;
+        }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>예제는 내용 레이블에 빈 id <code>ui_element_id {}</code>를 쓴다. 빈 id도 중복으로 세므로 패널이 둘 이상 보이면 <code>duplicate_ids()</code>에 잡힌다. 테스트처럼 패널 key를 owner로 쓴다.</li>
+            <li><code>owner</code>는 dock 안의 모든 부품 id에 앞붙는다(<code>"d/" + node key</code>). 한 화면에 dock이 둘이면 owner를 다르게 준다.</li>
+            <li>탭 id는 <code>{ tab, 패널 key }</code>라 owner가 붙지 않는다. dock 둘이나 dock과 다른 탭 바가 같은 패널 key를 쓰면 탭 id가 겹친다.</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-close">패널 닫기, 떠 있는 그룹 앞으로·옮기기</h3>
+        <div class="prose">
+          <p><code>dock_operation</code>에는 닫기가 없다. 떼어 띄우기(<code>detach</code>)가 원래 자리를 정리한 뒤 그 패널만 든 떠 있는 그룹을 맨 뒤에 붙이므로, 그 그룹을 지우면 닫기가 된다. <code>raise</code>·<code>reposition</code>은 <code>dock_element</code>가 내지 않는 명령이라 앱이 자기 버튼이나 제목 줄에 잇는다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-label="패널 닫기와 떠 있는 그룹 명령 (직접 작성)" data-compile="pre-dock-close"><script type="text/plain">
+// 패널 하나를 layout에서 뺀다 (앱 쪽 함수).
+//  - dock_operation에 닫기가 없고, 빈 그룹·한쪽만 남은 분할을 치우는 정리는 공개 함수가 아니다.
+//  - 떼어 띄우기(detach)는 원래 자리를 정리한 뒤 그 패널만 든 떠 있는 그룹을 맨 뒤에 붙인다.
+//    그 그룹을 지우면 "닫기"가 된다.
+inline bool close_dock_panel(luil::dock_layout& layout, const std::u8string& panel)
+{
+    luil::dock_layout next { layout };
+    if (luil::apply_dock_command(next, { .operation = luil::dock_operation::detach, .panel = panel }) == false)
+        return false;
+    next.floating.pop_back();
+    layout = std::move(next);
+    return true;
+}
+
+// dock_element는 raise·reposition을 내지 않는다. 앱이 자기 버튼·제목 줄에 잇는다.
+inline luil::dock_command raise_floating(const std::u8string& group_key)
+{
+    return { .operation = luil::dock_operation::raise, .target = group_key };
+}
+
+// reposition의 bounds는 x·y 변화량이다 (dock 자리 안의 논리 픽셀).
+inline luil::dock_command move_floating(const std::u8string& group_key, const float dx, const float dy)
+{
+    return { .operation = luil::dock_operation::reposition, .target = group_key, .bounds = { dx, dy } };
+}
+</script></div>
+        <script type="text/plain" id="pre-dock-close" data-prelude>
+#include "luil/ui/dock_element.h"
+#include <string>
+#include <utility>
+namespace sample {
+/*SAMPLE*/
+}
+</script>
+        <div class="prose">
+          <ul>
+            <li><code class="free">close_dock_panel(layout, u8"inspector")</code>를 처음 레이아웃에 돌리면 한쪽만 남은 분할 <code>dock-2</code>가 사라져 <code>dock-4</code>가 root가 되고, 결과는 <code>valid_dock_layout</code>을 통과한다 (<code>containers.html</code>이 g++로 돌려 본 결과).</li>
+            <li><code>raise</code>·<code>reposition</code>의 <code>target</code>은 떠 있는 그룹의 <strong>맨 위 node key</strong>다. 떠 있는 그룹 안에 가장자리 드롭으로 분할이 생겼으면 그 분할의 key다.</li>
+            <li>떠 있는 그룹에는 옮길 제목 줄이 없다. 옮기려면 앱이 그 위에 자기 부품을 얹고 <code class="free">move_floating</code>을 낸다.</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-restore">저장한 레이아웃 되살리기</h3>
+        <div class="prose">
+          <p><code>dock_layout</code>은 문자열·숫자·벡터로만 된 값이라 앱이 그대로 직렬화한다. 직렬화 함수는 라이브러리에 없다. 되살린 값은 반드시 확인한다. 잘못된 레이아웃을 받은 <code>dock_element</code>는 오류 없이 아무것도 짓지 않는다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-label="되살린 레이아웃 확인 (직접 작성)" data-compile="pre-dock-restore"><script type="text/plain">
+// 파일에서 읽어 온 layout을 확인하고, 잘못이면 처음 레이아웃으로 돌린다 (앱 쪽 함수).
+//  - 잘못된 layout을 받은 dock_element는 아무것도 짓지 않는다. 오류도 내지 않는다.
+//  - 앱이 그사이 패널을 더하거나 뺐다면 key가 맞는지도 앱이 본다. valid_dock_layout은 구조만 본다.
+inline luil::dock_layout restore_dock(luil::dock_layout restored, luil::dock_layout fallback)
+{
+    if (luil::valid_dock_layout(restored))
+        return restored;
+    return fallback;
+}
+</script></div>
+        <script type="text/plain" id="pre-dock-restore" data-prelude>
+#include "luil/ui/dock_element.h"
+namespace sample {
+/*SAMPLE*/
+}
+</script>
+        <div class="prose">
+          <ul>
+            <li><code>valid_dock_layout</code>은 node key가 비지 않고 유일한지, 분할의 자식이 꼭 둘이고 패널이 없는지, <code>selected</code>가 <code>panels</code> 안인지, 패널 key가 비지 않고 layout 전체에서 유일한지, <code>ratio</code>와 떠 있는 자리가 유한한지(폭·높이는 0보다 큰지) 본다.</li>
+            <li><code>next_key</code>도 함께 저장한다. 새 key를 지을 때 이미 있는 key는 건너뛰므로 잃어도 깨지지는 않는다.</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-window">떼어 낸 패널을 OS 창으로 세우기</h3>
+        <div class="prose">
+          <p>기본 동작은 같은 표면 위에 띄우는 것이다. OS 창을 만들지 않는다. 별도 창으로 세우려는 앱은 <code>detach</code> 명령의 <code>release</code>를 읽는다. <code>release.outside</code>가 참이면 앱의 어느 창 위도 아닌 자리에 드롭한 것이고, <code>release.screen</code>은 드롭한 화면 좌표다(모르는 플랫폼은 비운다). 그때 앱은 레이아웃에 떠 있는 그룹을 남기는 대신 그 패널로 <code>ui_window</code>를 세운다. 창을 세우는 순서는 탭 바의 <a class="xref" href="tabs.html#build-detach">다른 창으로 떼어 내기</a>와 같다. 이 조합을 쓰는 예제는 저장소에 없다.</p>
+        </div>
+        <div class="prose">
+          <p>더 긴 조리법은 <a class="xref" href="containers.html#build-dock-layout">도킹: 분할 tree·탭 그룹·떠 있는 패널</a>과 <a class="xref" href="containers.html#build-dock-helpers">패널 닫기, 떠 있는 패널 앞으로·옮기기</a>에 있다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="config" data-tab="설정">
+        <header class="sec-head">
+          <h2>레이아웃 값, 명령, element 설정</h2>
+          <p class="lede">헤더 하나(<code>dock_element.h</code>)에 앱 상태의 꼴(<code>dock_layout</code>), 바꾸는 명령(<code>dock_command</code>), 순수 함수 둘, element의 설정(<code>dock_config</code>)이 모두 있다. 길이는 논리 픽셀이다.</p>
+        </header>
+
+        <h3 id="config-layout"><code>dock_node</code> · <code>floating_dock</code> · <code>dock_layout</code></h3>
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/dock_element.h:7-30" data-path="include/luil/ui/dock_element.h" data-start="7"><script type="text/plain">
+    // leaf는 탭 그룹, children 두 개가 있으면 분할이다. key는 layout 전체에서 유일하다.
+    struct dock_node
+    {
+        std::u8string key {};
+        std::vector<std::u8string> panels {};
+        std::u8string selected {};
+        split_axis axis { split_axis::horizontal };
+        float ratio { 0.5f };
+        std::vector<dock_node> children {};
+    };
+
+    struct floating_dock
+    {
+        dock_node group {};
+        // dock 자리 안의 논리 픽셀이다. 같은 표면 위에 떠 있고 뒤 항목이 앞에 선다.
+        rect_f bounds { 24.0f, 24.0f, 360.0f, 240.0f };
+    };
+
+    struct dock_layout
+    {
+        dock_node root { .key = u8"root" };
+        std::vector<floating_dock> floating {};
+        std::uint64_t next_key { 1 };
+    };
+</script></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>필드</th><th>기본값</th><th>뜻</th><th>주의</th></tr></thead>
+            <tbody>
+              <tr><td><code>dock_node::key</code></td><td>빈 텍스트</td><td>node 이름. 명령의 <code>target</code>이 가리킨다</td><td>비면 잘못된 layout이다. layout 전체에서 유일해야 한다</td></tr>
+              <tr><td><code>dock_node::panels</code></td><td>없음</td><td>탭 그룹이 든 패널 key, 탭 순서</td><td>분할 node에는 없어야 한다. 패널 key는 layout 전체에서 유일</td></tr>
+              <tr><td><code>dock_node::selected</code></td><td>빈 텍스트</td><td>고른 탭</td><td><code>panels</code> 안이어야 한다. 비면 첫 패널을 보인다</td></tr>
+              <tr><td><code>dock_node::axis</code></td><td><code>split_axis::horizontal</code></td><td>분할 방향. <code>horizontal</code>은 좌우로 나눈다</td><td>탭 그룹에서는 쓰지 않는다</td></tr>
+              <tr><td><code>dock_node::ratio</code></td><td>0.5</td><td>첫 자식이 가져가는 몫 (핸들 폭을 뺀 길이에 대한 비)</td><td>유한해야 한다. 표시는 0.05~0.95로 묶고 <code>minimum_pane</code>으로 다시 다듬는다. 상태는 다듬지 않는다</td></tr>
+              <tr><td><code>dock_node::children</code></td><td>없음</td><td>비면 탭 그룹, 둘이면 분할</td><td>하나나 셋 이상이면 잘못된 layout이다</td></tr>
+              <tr><td><code>floating_dock::group</code></td><td>—</td><td>떠 있는 그룹의 node (안에 분할이 생길 수 있다)</td><td>key는 root 쪽과도 겹치면 안 된다</td></tr>
+              <tr><td><code>floating_dock::bounds</code></td><td>24, 24, 360, 240</td><td>dock 자리 안의 자리. 목록의 뒤 항목이 앞에 선다</td><td>폭·높이는 0보다 커야 한다. 표시는 dock 자리 안으로 다듬는다(상태는 그대로)</td></tr>
+              <tr><td><code>dock_layout::root</code></td><td><code>{ .key = u8"root" }</code></td><td>tree의 뿌리</td><td>분할이 생기면 key가 바뀐다</td></tr>
+              <tr><td><code>dock_layout::next_key</code></td><td>1</td><td>새 node key의 다음 번호</td><td>명령이 올린다</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 id="config-command"><code>dock_command</code>와 적용 함수</h3>
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/dock_element.h:32-53" data-path="include/luil/ui/dock_element.h" data-start="32"><script type="text/plain">
+    enum class dock_placement { center, left, right, top, bottom };
+    enum class dock_operation { select, move, detach, resize, raise, reposition };
+
+    struct dock_command
+    {
+        dock_operation operation { dock_operation::move };
+        std::u8string panel {};
+        std::u8string target {};
+        dock_placement placement { dock_placement::center };
+        // center에 넣을 때 이 탭 앞/뒤다. 비면 맨 뒤다.
+        std::u8string relative_to {};
+        drop_side side { drop_side::before };
+        // resize는 비율 변화량, reposition은 bounds의 x/y 변화량이다.
+        float delta { 0.0f };
+        rect_f bounds {};
+        // 앱이 별도 OS 창으로 떼어 낼 때 쓸 원본 좌표다. 기본 helper는 같은 표면에 띄운다.
+        std::optional<drag_release> release {};
+    };
+
+    [[nodiscard]] bool valid_dock_layout(const dock_layout& layout);
+    // 잘못된 명령은 false이고 원본은 그대로다. 빈 그룹·한쪽만 남은 분할은 정리한다.
+    [[nodiscard]] bool apply_dock_command(dock_layout& layout, const dock_command& command);
+</script></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th><code>operation</code></th><th>쓰는 필드</th><th>바뀌는 것</th><th>거절(<code>false</code>)하는 경우</th></tr></thead>
+            <tbody>
+              <tr><td><code>select</code></td><td><code>panel</code>, <code>target</code>(그룹 key)</td><td>그 그룹의 <code>selected</code>. 떠 있는 그룹이면 맨 앞으로 올린다</td><td>그룹이 없거나 패널이 그 그룹에 없다</td></tr>
+              <tr><td><code>move</code> + <code>center</code></td><td><code>panel</code>, <code>target</code>, <code>relative_to</code>, <code>side</code></td><td>패널을 빼서 대상 그룹의 <code>relative_to</code> 앞·뒤(비면 맨 뒤)에 넣고 고른다. 떠 있는 그룹이면 맨 앞으로</td><td>대상이 없거나 분할이다. <code>panel == relative_to</code>다. 패널이 layout에 없다</td></tr>
+              <tr><td><code>move</code> + 가장자리</td><td><code>panel</code>, <code>target</code>, <code>placement</code></td><td>대상 그룹 자리를 새 분할로 바꾸고, 패널만 든 새 그룹을 <code>left</code>·<code>top</code>이면 앞, <code>right</code>·<code>bottom</code>이면 뒤에 둔다. 비율은 0.5</td><td>위와 같다</td></tr>
+              <tr><td><code>detach</code></td><td><code>panel</code>, <code>bounds</code>, <code>release</code></td><td>패널을 빼서 그것만 든 떠 있는 그룹을 목록 맨 뒤에 붙인다. 자리는 <code>bounds</code>, 폭이나 높이가 0이면 24, 24, 360, 240</td><td>패널이 layout에 없다</td></tr>
+              <tr><td><code>resize</code></td><td><code>target</code>(분할 key), <code>delta</code></td><td><code>ratio += delta</code>를 0.05~0.95로 묶는다</td><td>대상이 분할이 아니다. <code>delta</code>가 유한하지 않다</td></tr>
+              <tr><td><code>raise</code></td><td><code>target</code>(떠 있는 그룹의 맨 위 key)</td><td>그 그룹을 목록 맨 뒤(맨 앞에 보임)로</td><td>떠 있는 그룹의 맨 위 key가 아니다</td></tr>
+              <tr><td><code>reposition</code></td><td><code>target</code>, <code>bounds.x</code>·<code>bounds.y</code>(변화량)</td><td>자리를 옮기고 맨 앞으로 올린다</td><td>위와 같다. 변화량이 유한하지 않다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <ul>
+            <li><code>move</code>와 <code>detach</code>는 패널을 뺀 뒤 빈 그룹과 한쪽만 남은 분할을 정리한다. 떠 있는 그룹이 비면 목록에서 지운다.</li>
+            <li>적용 전 layout이 이미 잘못이면 어떤 명령도 거절한다. 적용 후 결과가 잘못이어도 거절하고 원본을 지킨다 (<code>dock_layout.cpp:195</code>).</li>
+            <li><code>dock_command</code>의 기본 <code>operation</code>은 <code>move</code>, 기본 <code>placement</code>는 <code>center</code>다. 그래서 <code>{ .panel = …, .target = … }</code>만 주면 그 그룹의 맨 뒤 탭으로 옮기는 명령이다.</li>
+          </ul>
+        </div>
+
+        <h3 id="config-element"><code>dock_panel</code> · <code>dock_config</code></h3>
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/dock_element.h:55-75" data-path="include/luil/ui/dock_element.h" data-start="55"><script type="text/plain">
+    struct dock_panel
+    {
+        std::u8string key {};
+        std::u8string label {};
+        char32_t icon { 0 };
+    };
+
+    struct dock_config
+    {
+        std::u8string owner {};
+        dock_layout layout {};
+        std::vector<dock_panel> panels {};
+        std::function<std::unique_ptr<ui_element>(const std::u8string& panel)> content {};
+        std::function<input_action(dock_command)> change {};
+        float tab_height { 32.0f };
+        float handle_width { 6.0f };
+        float minimum_pane { 80.0f };
+        // 보조 기술이 읽는 탭 묶음과 분할 손잡이의 이름이다. 비면 기본 문구다.
+        std::u8string group_name {};
+        std::u8string divider_name {};
+    };
+</script></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>필드</th><th>기본값</th><th>뜻</th><th>주의</th></tr></thead>
+            <tbody>
+              <tr><td><code>owner</code></td><td>빈 텍스트</td><td>dock과 그 안 부품의 id에 붙는 이름 (<code>{ dock, owner }</code>, 그룹은 <code>owner + "/" + node key</code>)</td><td>한 화면의 dock 둘은 owner를 다르게 준다. 탭 id에는 붙지 않는다</td></tr>
+              <tr><td><code>layout</code></td><td>—</td><td>앱 상태의 레이아웃</td><td><code>valid_dock_layout</code>이 거짓이면 <strong>아무것도 짓지 않는다</strong></td></tr>
+              <tr><td><code>panels</code></td><td>없음</td><td>패널 key마다 탭 텍스트(<code>label</code>)와 아이콘(<code>icon</code>, codicon 글리프)</td><td>목록에 없는 패널은 key를 텍스트로 쓴다</td></tr>
+              <tr><td><code>content</code></td><td>없음</td><td>패널 key로 그 패널의 내용 element를 짓는다</td><td>생성자에서 그룹마다 고른 패널 하나만, logic thread에서 불린다. <code>nullptr</code>를 돌려도 된다</td></tr>
+              <tr><td><code>change</code></td><td>없음</td><td>명령을 앱 메시지로 싼다</td><td>없으면 탭 고르기·탭 드래그·드롭·분할 핸들이 모두 서지 않는다. input thread에서 불린다</td></tr>
+              <tr><td><code>tab_height</code></td><td>32</td><td>그룹 위 탭 바의 높이</td><td>그룹 높이보다 크면 그룹 높이로 잘린다</td></tr>
+              <tr><td><code>handle_width</code></td><td>6</td><td>분할 핸들의 두께</td><td>핸들은 쉬는 동안에도 가는 선(<code>resting_divider</code>)을 긋는다</td></tr>
+              <tr><td><code>minimum_pane</code></td><td>80</td><td>분할의 한 판이 지키는 최소 길이</td><td>남은 길이의 절반을 넘지 않는다. 표시에만 적용하고 상태의 <code>ratio</code>는 다듬지 않는다</td></tr>
+              <tr><td><code>group_name</code></td><td>빈 텍스트</td><td>보조 기술이 읽는 탭 바(탭 묶음)의 이름</td><td>비면 기본 문구 "패널 묶음" (영어 "Panel group")</td></tr>
+              <tr><td><code>divider_name</code></td><td>빈 텍스트</td><td>보조 기술이 읽는 분할 핸들의 이름</td><td>비면 기본 문구 "패널 크기 조절" (영어 "Resize panels")</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <p>그룹의 탭 바는 dock이 짓는다. 탭 폭 144, 최소 탭 폭 72로 정해져 있고(<code>dock_element.cpp:175</code>) 설정으로 바꿀 수 없다. 탭 바의 다른 설정(닫기 버튼, 넘침 메뉴, 배지)도 dock을 거쳐서는 줄 수 없다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="events" data-tab="이벤트">
+        <header class="sec-head">
+          <h2>탭을 고르고 드롭하면 명령 하나가 온다</h2>
+          <p class="lede">dock은 콜백을 부르지 않는다. 탭 바와 분할 핸들의 입력을 <code>dock_command</code>로 바꿔 <code>change</code>에 넘기고, 앱이 받은 명령을 레이아웃에 적용한다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>사용자 동작</th><th>나가는 명령</th><th>스레드</th></tr></thead>
+            <tbody>
+              <tr><td>탭을 누른다 (Space·Enter, 보조 기술의 고르기 포함)</td><td><code>{ select, .panel, .target = 그룹 key }</code></td><td>input</td></tr>
+              <tr><td>탭을 같은 탭 바의 다른 탭 위에 드롭한다</td><td><code>{ move, .panel, .target = 그 그룹, .relative_to = 놓인 탭, .side }</code></td><td>input</td></tr>
+              <tr><td>탭을 다른 그룹의 탭 바에 드롭한다</td><td>같은 꼴. <code>.target</code>은 받은 그룹이다</td><td>input</td></tr>
+              <tr><td>탭을 그룹 본문에 드롭한다</td><td><code>{ move, .panel, .target, .placement }</code>. 가장 가까운 변까지가 25% 안이면 그 변, 아니면 <code>center</code></td><td>input</td></tr>
+              <tr><td>탭을 받는 곳 없는 자리에 드롭한다 (창 밖 포함)</td><td><code>{ detach, .panel, .bounds = 드롭한 자리 − 잡은 자리의 360×240, .release }</code></td><td>input</td></tr>
+              <tr><td>분할 핸들을 드래그하거나 화살표·Page를 누른다</td><td><code>{ resize, .target = 분할 key, .delta = 논리 이동 ÷ 판 길이 }</code>. 끝 알림은 없다</td><td>input</td></tr>
+              <tr><td>다른 dock의 탭을 이 dock에 드롭한다</td><td>받지 않는다. 그 자리는 드롭 대상으로 서지 않는다</td><td>—</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <ul>
+            <li>본문의 가장자리 판정은 그룹 자리(탭 바 포함)에 대한 비율이다. 가로·세로 가운데 가까운 쪽 변을 먼저 고르고, 그 변까지 25% 안이면 그 방향이다 (<code>dock_element.cpp:90</code>). 테스트가 다섯 점으로 잠근다.</li>
+            <li>드래그하는 동안 대상 그룹은 드롭될 반쪽(<code>center</code>면 그룹 전체)에 3 물리 픽셀 두께의 강조색 테를 긋는다. 드롭 대상의 기본 강조는 끈다(<code>custom_highlight</code>).</li>
+            <li>떼어 낸 자리는 드롭한 좌표에서 탭을 잡은 지점만큼 뺀 dock 안 좌표다. 크기는 늘 360×240 논리 픽셀이다.</li>
+          </ul>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/selected_nodes_tests.cpp:491-507" data-path="tests/selected_nodes_tests.cpp" data-start="491"><script type="text/plain">
+        const probe probes[] {
+            { 0.05f, 0.5f, luil::dock_placement::left }
+            , { 0.95f, 0.5f, luil::dock_placement::right }
+            , { 0.5f, 0.05f, luil::dock_placement::top }
+            , { 0.5f, 0.95f, luil::dock_placement::bottom }
+            , { 0.5f, 0.5f, luil::dock_placement::center }
+        };
+        for (const auto& p : probes)
+        {
+            const auto commands { messages_of<luil::dock_command>(group->drop()->on_drop(payload, { group->id(), box.x + box.width * p.fx, box.y + box.height * p.fy })) };
+            REQUIRE(commands.size() == 1);
+            CHECK(commands[0].placement == p.expected);
+            CHECK(commands[0].panel == u8"console");
+            auto copy { fixture.layout };
+            REQUIRE(luil::apply_dock_command(copy, commands[0]));
+            REQUIRE(panel_count(copy) == 3);
+        }
+</script></div>
+
+        <h3>한 번의 드롭이 지나가는 길</h3>
+        <ol class="dk-path">
+          <li><span class="who">사용자</span>"콘솔" 탭을 눌러 왼쪽 그룹 본문의 아래 가장자리까지 드래그하고 손을 놓는다.</li>
+          <li><span class="who">input thread</span><code>interaction_controller</code>가 드래그를 시작하고, 지나는 자리의 드롭 대상을 찾는다. 왼쪽 그룹이 <code>hovered_drop_target</code>이 되어 아래 반쪽에 테가 선다.</li>
+          <li><span class="who">input thread</span>손을 놓으면 그룹의 <code>on_drop</code>이 <code>{ move, .panel = "console", .target = 그룹 key, .placement = bottom }</code>을 <code>change</code>로 싸서 돌려준다.</li>
+          <li><span class="who">logic thread</span>앱의 <code>handle</code>이 <code>apply_dock_command(state.dock, command)</code>를 부른다. 콘솔 그룹은 비어 정리되고 왼쪽 그룹 자리에 위아래 분할이 선다.</li>
+          <li><span class="who">logic thread</span>다음 frame이 새 레이아웃으로 dock을 처음부터 다시 짓는다. 고른 패널의 내용도 이때 다시 지어진다.</li>
+        </ol>
+
+        <h3>앱이 할 일</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>받은 메시지</th><th>앱이 할 일 (logic thread)</th></tr></thead>
+            <tbody>
+              <tr><td><code>dock_command</code></td><td><code>apply_dock_command(layout, command)</code>. 거절되면 할 일이 없다</td></tr>
+              <tr><td><code>detach</code>이고 <code>release-&gt;outside</code>가 참</td><td>OS 창으로 떼어 낼 앱은 적용하기 전에 여기서 가른다</td></tr>
+              <tr><td>분할 비율을 저장하고 싶다</td><td>끝 알림이 없다. 저장 시점(종료, 일정 시간 뒤)은 앱이 정한다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl"><code>change</code>와 <code>content</code>는 부르는 스레드가 다르다</span><code>change</code>는 input thread(보조 기술이면 UI thread를 거쳐)에서 불리므로 앱 상태를 참조로 잡지 않고 명령만 싼다. <code>content</code>는 <code>dock_element</code> 생성자가 부르므로 tree를 짓는 logic thread다 (<a class="xref" href="threads.html">스레드 모델</a>).</div></div>
+      </section>
+
+      <section class="sec" id="keyboard" data-tab="키보드·접근성">
+        <header class="sec-head">
+          <h2>탭 바의 키와 핸들의 키</h2>
+          <p class="lede">dock 자신은 키를 받지 않는다. 그룹마다의 탭 바가 탭 바의 키 규칙을, 분할 핸들이 스플리터의 키 규칙을 따른다. 패널을 키보드로 다른 그룹에 옮기는 길은 없다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>포커스 자리</th><th>키</th><th>하는 일</th><th>근거</th></tr></thead>
+            <tbody>
+              <tr><td>그룹의 탭 바</td><td>← · →, Home · End</td><td>탭 사이로 포커스만 옮긴다. 고르지 않는다</td><td><a class="xref" href="c-tab.html#keyboard">탭</a></td></tr>
+              <tr><td>그룹의 탭</td><td>Space · Enter</td><td><code>select</code> 명령</td><td><a class="xref" href="c-tab.html#keyboard">탭</a></td></tr>
+              <tr><td>탭을 드래그하는 중</td><td>Esc</td><td>드래그를 취소한다. 명령은 나가지 않는다</td><td><a class="xref" href="c-tab.html#keyboard">탭</a></td></tr>
+              <tr><td>분할 핸들 (좌우 분할)</td><td>← / →</td><td>8 논리 픽셀만큼 <code>resize</code></td><td><code>split_handle_element.cpp:47</code></td></tr>
+              <tr><td>분할 핸들 (위아래 분할)</td><td>↑ / ↓</td><td>같다</td><td><code>split_handle_element.cpp:47</code></td></tr>
+              <tr><td>분할 핸들</td><td>PageUp / PageDown</td><td>64 논리 픽셀만큼 <code>resize</code></td><td><code>split_handle_element.cpp:47</code></td></tr>
+              <tr><td>분할 핸들</td><td>Home / End</td><td>받지 않는다. 핸들은 범위를 몰라 키가 앱으로 흐른다</td><td><code>split_handle_element.cpp:66</code></td></tr>
+              <tr><td>어디든</td><td>Ctrl·Alt·Meta와 함께인 위 키</td><td>받지 않고 앱 단축키로 흐른다</td><td><code>ui_interaction.cpp:4515</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>포커스</h3>
+        <div class="prose">
+          <ul>
+            <li>그룹마다의 탭 바가 Tab 순서의 한 자리다. 들어오면 고른 탭에 선다. 분할 핸들은 <code>change</code>가 있을 때 Tab 자리다.</li>
+            <li>Tab 순서는 tree를 앞에서부터 걷는 순서다. 분할은 첫 판, 핸들, 둘째 판 순이고 떠 있는 그룹은 root 뒤에 목록 순서로 온다.</li>
+            <li>탭을 골라도 내용으로 포커스가 옮겨 가지 않는다. 내용은 다음 frame에 새로 지어진다.</li>
+          </ul>
+        </div>
+
+        <h3>보조 기술이 읽는 것</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>부품</th><th>역할</th><th>이름</th><th>상태</th></tr></thead>
+            <tbody>
+              <tr><td>dock, 분할, 그룹 바탕</td><td>없다 — 접근 tree에서 접히고 자식이 올라온다</td><td>—</td><td>—</td></tr>
+              <tr><td>그룹의 탭 바</td><td><code>tab_list</code></td><td><code>group_name</code>, 비면 "패널 묶음"</td><td>—</td></tr>
+              <tr><td>탭</td><td><code>tab</code></td><td><code>dock_panel::label</code> (없으면 패널 key)</td><td><code>selected</code></td></tr>
+              <tr><td>분할 핸들</td><td><code>handle</code></td><td><code>divider_name</code>, 비면 "패널 크기 조절"</td><td>범위 값이 없다</td></tr>
+              <tr><td>패널 내용</td><td>내용 element의 것</td><td>—</td><td>고른 패널만 tree에 있다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <ul>
+            <li>이름이 비면 화면 읽기 프로그램이 탭 바와 핸들을 "탭", "엄지"로만 읽던 것을 고치려고 기본 문구를 넣었다고 테스트 주석이 적는다 (<code>selected_nodes_tests.cpp:616</code>).</li>
+            <li>분할 핸들은 범위 값(UIA RangeValue)을 내걸지 않는다. 보조 기술로 판 크기를 바꾸는 길은 없다. 키보드로는 바꾼다.</li>
+            <li>보조 기술로 패널을 다른 그룹에 옮기거나 띄우는 명령은 없다. 탭의 고르기만 된다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="platforms" data-tab="플랫폼">
+        <header class="sec-head">
+          <h2>코드는 하나, 돌려 본 것은 Windows뿐</h2>
+          <p class="lede">dock의 레이아웃·명령·그리기에는 플랫폼 분기가 없다. 다른 것은 입력 장치와 떼어 낸 창이고, 실제로 돌려 본 기록은 Windows에만 있다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>항목</th><th>Windows</th><th>macOS</th><th>iOS · Android</th></tr></thead>
+            <tbody>
+              <tr><td>레이아웃과 명령</td><td colspan="3">같다. <code>dock_layout.cpp</code>는 순수 함수다</td></tr>
+              <tr><td>돌려 본 기록</td><td>있다 — 예제 <code>luil_selected_nodes</code>와 테스트(Windows 전용 테스트 묶음)</td><td colspan="2">없다. 공용 core에 들어 빌드는 되지만 실행해 보지 않았다</td></tr>
+              <tr><td>마우스로 탭 드래그</td><td>된다 (테스트가 controller를 거친 실제 마우스 드래그로 잠근다)</td><td>같은 코드다. 돌려 보지 않았다</td><td>—</td></tr>
+              <tr><td>터치로 탭 드래그</td><td colspan="3">controller에는 손가락이 흘릴 수 없게 된 뒤에 드래그를 시작하는 길이 있다. dock에서 돌려 보지 않았다</td></tr>
+              <tr><td>떼어 낸 패널</td><td colspan="3">같은 표면 안에 떠서 dock 자리로 잘린다. OS 창은 앱이 <code>release</code>로 세운다</td></tr>
+              <tr><td>드롭한 화면 좌표 <code>release.screen</code></td><td colspan="3">그것을 아는 플랫폼에서만 찬다. 모르는 플랫폼은 비운다</td></tr>
+              <tr><td>접근성 다리</td><td>UIA (Tab, TabItem, Thumb)</td><td>AX (AXTabGroup, AXSplitter)</td><td>iOS는 탭 바 규칙을 따른다. Android는 접근성 계층이 없다</td></tr>
+              <tr><td>배율</td><td colspan="3">핸들의 변화량은 물리 이동 ÷ 배율 ÷ 판 길이라 배율 1·1.5·2에서 같은 비율이다 (테스트)</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <p>macOS·iOS의 역할 이름은 접근성 다리 코드로 읽은 것이고 dock에서 돌려 보지 않았다. 역할 번역 전체는 <a class="xref" href="platforms.html#s7">플랫폼과 host — 접근성</a>에 있다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="troubleshooting" data-tab="문제 해결">
+        <header class="sec-head">
+          <h2>dock이 조용히 틀릴 때</h2>
+          <p class="lede">오류 없이 아무것도 안 그려지거나, 드롭이 먹지 않거나, 핸들이 멈추는 경우다. 문제 상황마다 원인, 해결, 확인 방법을 적었다.</p>
+        </header>
+
+        <h3>dock 자리에 아무것도 그려지지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd><code>layout</code>이 잘못이다. 생성자는 <code>valid_dock_layout</code>이 거짓이면 자식을 하나도 짓지 않고, 오류도 내지 않는다. 손으로 고친 layout에서 key가 겹쳤거나, 분할에 패널을 넣었거나, <code>selected</code>가 <code>panels</code> 밖인 경우가 흔하다.</dd>
+          <dt>해결</dt><dd>layout은 <code>apply_dock_command</code>로만 바꾼다. 손으로 짓거나 되살린 값은 <code>valid_dock_layout</code>으로 확인하고, 거짓이면 처음 레이아웃으로 돌린다 (<a class="xref" href="#usage-restore">되살리기</a>).</dd>
+          <dt>확인</dt><dd>게시한 tree에 <code>{ dock_group, owner + "/" + key }</code> id의 element가 있다.</dd>
+        </dl>
+
+        <h3>"root"로 보낸 명령이 거절된다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>가장자리 드롭 뒤에는 <code>layout.root.key</code>가 새 분할의 key(<code>dock-2</code> 따위)가 된다. "root" node는 자식으로 내려갔거나, 정리되며 사라졌다. 분할을 <code>target</code>으로 한 <code>move</code>는 거절된다.</dd>
+          <dt>해결</dt><dd>"root"를 박아 두지 않는다. 패널이 든 그룹의 key를 layout에서 찾아 쓴다.</dd>
+          <dt>확인</dt><dd><code>apply_dock_command</code>가 <code>true</code>를 돌려준다.</dd>
+        </dl>
+
+        <h3>탭을 드래그해도 아무 일이 없다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd><code>change</code>가 없다. 그러면 탭의 고르기·드래그·드롭과 분할 핸들이 모두 서지 않는다. 또는 다른 dock(owner가 다른 dock)의 탭을 드롭했다. dock은 자기 그룹의 탭만 받는다.</dd>
+          <dt>해결</dt><dd><code>change</code>를 준다. dock 사이로 패널을 옮기는 일은 라이브러리가 하지 않는다.</dd>
+          <dt>확인</dt><dd>그룹 element의 <code>drop()</code>이 있고, 드래그하는 동안 대상 그룹에 강조 테가 선다.</dd>
+        </dl>
+
+        <h3>탭을 바꾸면 편집하던 내용이 사라진다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd><code>content</code>는 그룹마다 고른 패널 하나만 짓는다. 고르지 않은 탭의 내용은 tree에 없고, element는 아무것도 기억하지 않는다.</dd>
+          <dt>해결</dt><dd>편집 초안·스크롤 위치는 factory 밖 앱 상태에 패널 key별로 둔다. factory는 그 상태로 내용을 다시 짓는다.</dd>
+          <dt>확인</dt><dd>탭을 오가도 앱 상태의 초안이 그대로다.</dd>
+        </dl>
+
+        <h3>hover·포커스가 엉뚱한 패널로 간다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>id가 겹쳤다. 내용에 빈 id를 썼거나(예제가 그렇다), dock 둘이 같은 owner를 쓰거나, dock과 다른 탭 바가 같은 패널 key를 쓴다. 겹친 id는 첫 것이 이긴다.</dd>
+          <dt>해결</dt><dd>내용 id는 패널 key로 짓고(<a class="xref" href="#usage-ids">패널 key로 id 짓기</a>), dock마다 owner를 다르게 주고, 패널 key를 앱 전체에서 유일하게 정한다.</dd>
+          <dt>확인</dt><dd><code>ui_tree::duplicate_ids()</code>가 비어 있다.</dd>
+        </dl>
+
+        <h3>핸들을 되돌려 드래그해도 한동안 움직이지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>최소 판(<code>minimum_pane</code>)은 표시에만 적용된다. 핸들을 최소 판 너머로 드래그하면 상태의 <code>ratio</code>는 0.05나 0.95까지 계속 가고, 화면의 핸들은 최소 판에 멈춘다. 되돌릴 때는 비율이 표시 범위로 돌아올 때까지 핸들이 서 있다 (코드에서 확인한 동작).</dd>
+          <dt>해결</dt><dd>앱이 <code>resize</code>를 적용한 뒤 자기 화면 크기로 비율을 다듬는다. 판 길이를 알아야 하므로 지난 frame의 dock 크기를 앱 상태에 둔다.</dd>
+          <dt>확인</dt><dd>핸들을 끝까지 드래그한 뒤 되돌리면 바로 따라온다.</dd>
+        </dl>
+
+        <h3>분할 비율을 드래그가 끝날 때 저장하지 못한다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>dock의 분할 핸들에는 <code>finish</code>가 달리지 않는다. 드래그 동안 <code>resize</code>만 여러 번 온다.</dd>
+          <dt>해결</dt><dd>저장 시점은 앱이 정한다. 종료 처리나, 마지막 <code>resize</code>에서 일정 시간이 지난 뒤에 저장한다.</dd>
+          <dt>확인</dt><dd>다시 열었을 때 같은 비율로 선다.</dd>
+        </dl>
+
+        <h3>떠 있는 그룹이 창을 줄였다 키워도 제자리로 오지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>떠 있는 그룹의 자리는 표시에서만 dock 자리 안으로 다듬는다. 상태의 <code>bounds</code>는 그대로라, dock이 작아진 동안 밀려 보였던 그룹은 다시 커지면 원래 자리로 간다. 반대로 <code>reposition</code>으로 밖에 둔 값도 상태에는 그대로 남는다.</dd>
+          <dt>해결</dt><dd>옮기기 명령을 적용할 때 앱이 자리를 dock 크기 안으로 다듬는다.</dd>
+          <dt>확인</dt><dd>상태의 <code>floating[i].bounds</code>가 dock 크기 안이다.</dd>
+        </dl>
+
+        <h3>떼어 낸 패널이 OS 창으로 뜨지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>기본 동작이다. <code>detach</code>는 같은 표면에 떠 있는 그룹을 만들 뿐이다.</dd>
+          <dt>해결</dt><dd><code>detach</code> 명령의 <code>release-&gt;outside</code>를 보고 앱이 <code>ui_window</code>를 세운다 (<a class="xref" href="#usage-window">OS 창으로 세우기</a>).</dd>
+          <dt>확인</dt><dd>창 밖에 드롭하면 새 창이 그 화면 좌표 근처에 선다.</dd>
+        </dl>
+
+        <h3 id="faq">자주 묻는 질문</h3>
+        <div class="faq-list">
+          <details class="faq"><summary>레이아웃은 누가 들고 있나?</summary><div class="faq-a"><p class="faq-short">앱이다. <code>dock_config::layout</code>으로 frame마다 넘긴다.</p><p>element는 그것을 읽어 짓고, 바꾸자는 명령만 돌려준다. 앱이 <code>apply_dock_command</code>로 적용하면 다음 frame이 새 값으로 다시 짓는다.</p></div></details>
+          <details class="faq"><summary>패널을 닫는 명령이 있나?</summary><div class="faq-a"><p class="faq-short">없다. <code>detach</code> 뒤에 생긴 떠 있는 그룹을 지우면 정리까지 공개 API로 된다.</p><p><a class="xref" href="#usage-close">패널 닫기</a>의 <code class="free">close_dock_panel</code>이 그 꼴이다.</p></div></details>
+          <details class="faq"><summary>새 패널을 더하려면?</summary><div class="faq-a"><p class="faq-short">원하는 그룹의 <code>panels</code>에 key를 넣고 <code>dock_config::panels</code>에 이름을 더한다.</p><p>더할 명령은 없으므로 앱이 사본을 고치고 <code>valid_dock_layout</code>으로 확인한 뒤 반영한다. 패널 key는 layout 전체에서 유일해야 한다.</p></div></details>
+          <details class="faq"><summary>레이아웃을 저장했다가 되살리려면?</summary><div class="faq-a"><p class="faq-short"><code>dock_layout</code>은 값이라 앱이 그대로 직렬화한다. 직렬화 함수는 라이브러리에 없다.</p><p>되살린 값은 <code>valid_dock_layout</code>으로 확인한다. 잘못이면 dock이 아무것도 짓지 않는다 (<a class="xref" href="#usage-restore">되살리기</a>).</p></div></details>
+          <details class="faq"><summary>패널 내용은 언제 지어지나?</summary><div class="faq-a"><p class="faq-short"><code>dock_element</code> 생성자에서, 그룹마다 고른 패널 하나만, logic thread에서다.</p><p>그래서 <code>content</code>는 앱 상태를 참조로 잡아도 된다. 고르지 않은 탭의 내용은 tree에 없으니 초안은 factory 밖에 둔다.</p></div></details>
+          <details class="faq"><summary>본문에 드롭했는데 분할이 아니라 탭으로 합쳐졌다.</summary><div class="faq-a"><p class="faq-short">가장 가까운 변까지가 그룹 크기의 25% 밖이었다.</p><p>그 안쪽이면 <code>center</code>라 탭으로 합친다. 드래그하는 동안 강조 테가 그룹 전체에 서면 <code>center</code>, 반쪽에 서면 그 방향 분할이다.</p></div></details>
+          <details class="faq"><summary>탭을 창 밖으로 드래그해 새 OS 창을 띄우려면?</summary><div class="faq-a"><p class="faq-short"><code>detach</code> 명령의 <code>release</code>(<code>outside</code>, <code>screen</code>)를 읽어 앱이 창을 연다.</p><p>기본은 같은 표면에 띄운다. 창을 세우는 순서는 <a class="xref" href="tabs.html#build-detach">다른 창으로 떼어 내기</a>에 있다.</p></div></details>
+          <details class="faq"><summary>떠 있는 그룹을 사용자가 옮기게 하려면?</summary><div class="faq-a"><p class="faq-short">앱이 그 위에 제목 줄 같은 부품을 얹고 <code>reposition</code> 명령을 낸다.</p><p><code>dock_element</code>는 떠 있는 그룹에 제목 줄을 그리지 않고 <code>raise</code>·<code>reposition</code>을 내지 않는다. <code>target</code>은 떠 있는 그룹의 맨 위 node key다.</p></div></details>
+          <details class="faq"><summary>분할 비율을 드래그가 끝났을 때 저장하려면?</summary><div class="faq-a"><p class="faq-short">그런 메시지가 없다. <code>resize</code> 명령만 온다.</p><p>저장 시점은 앱이 정한다.</p></div></details>
+          <details class="faq"><summary>dock을 둘 두고 그 사이로 패널을 옮길 수 있나?</summary><div class="faq-a"><p class="faq-short">없다. dock은 자기 그룹의 탭만 받는다.</p><p>다른 dock의 탭은 드롭 대상으로 서지 않는다. 한 화면의 dock 둘은 owner와 패널 key를 서로 다르게 준다.</p></div></details>
+          <details class="faq"><summary>탭에 닫기 버튼이나 배지를 달 수 있나?</summary><div class="faq-a"><p class="faq-short"><code>dock_config</code>로는 줄 수 없다.</p><p>dock이 짓는 탭 바에는 <code>label</code>과 <code>icon</code>만 간다. 탭 폭도 144·최소 72로 정해져 있다.</p></div></details>
+        </div>
+      </section>
+
+      <section class="sec" id="related" data-tab="관련">
+        <header class="sec-head">
+          <h2>함께 보는 문서</h2>
+          <p class="lede">dock이 쓰는 부품, 비슷한 레이아웃 컨테이너, 긴 조리법, 기대는 개념 문서다.</p>
+        </header>
+        <h3>관련 컴포넌트</h3>
+        <div class="prose"><ul>
+          <li><a class="xref" href="c-tab.html#overview">탭</a> — dock의 그룹마다 서는 탭 바. 키와 드래그 규칙이 같다.</li>
+          <li><a class="xref" href="c-splitter.html#overview">스플리터</a> — dock의 분할 핸들. 두 판 경계 하나만 필요하면 이것만 쓴다.</li>
+          <li><a class="xref" href="c-sidebar.html#overview">사이드바</a> — 접었다 펴는 옆 판 하나.</li>
+          <li><a class="xref" href="c-layer.html#overview">레이어</a> — 사용자가 옮기지 않는 떠 있는 판.</li>
+          <li><a class="xref" href="c-stack.html#overview">스택</a> — dock을 화면의 남은 자리에 담는 그릇.</li>
+          <li><a class="xref" href="c-pager.html#overview">페이저</a> — 같은 문서의 "도킹과 페이지" 조리법에 함께 있는, 장을 넘기는 컨테이너.</li>
+        </ul></div>
+        <h3>조리법</h3>
+        <div class="prose"><ul>
+          <li><a class="xref" href="containers.html#build-dock-layout">도킹: 분할 tree·탭 그룹·떠 있는 패널</a></li>
+          <li><a class="xref" href="containers.html#build-dock-helpers">패널 닫기, 떠 있는 패널 앞으로·옮기기</a></li>
+          <li><a class="xref" href="tabs.html#build-detach">다른 창으로 떼어 내기</a> · <a class="xref" href="tabs.html#build-move">드래그해서 옮기기</a></li>
+        </ul></div>
+        <h3>개념</h3>
+        <div class="prose"><ul>
+          <li><a class="xref" href="containers.html#concepts">레이아웃 컨테이너의 개념</a> — 상태는 앱이, 메시지는 변화량이나 명령이다.</li>
+          <li><a class="xref" href="ui-tree.html">불변 UI tree</a> — frame마다 다시 짓는 tree, id, Tab 순서.</li>
+          <li><a class="xref" href="messaging.html">스레드 경계 메시징</a> — 명령이 logic thread로 가는 길.</li>
+          <li><a class="xref" href="threads.html">스레드 모델</a> — factory가 불리는 스레드.</li>
+          <li><a class="xref" href="window.html">창과 셸 통합</a> — 다중 창과 <code>ui_window</code>.</li>
+        </ul></div>
+      </section>
+
+      <!-- auto:headers — tools/gen_pages.py가 manifest.json에서 채운다. 손으로 고치지 않는다. -->
+      <section class="sec" id="headers" data-toc="관련 헤더">
+        <header class="sec-head">
+          <h2>이 문서가 다루는 헤더</h2>
+          <p class="lede">이 문서의 내용이 기대는 공개 헤더다. 기호를 누르면 API 찾아보기에서 주석과 선언 원문을 본다.</p>
+        </header>
+        <div class="hdr-list">
+          <div class="hdr">
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/dock_element.h" target="_blank" rel="noopener">include/luil/ui/dock_element.h</a><span class="n">최상위 기호 11</span></div>
+            <div class="hdr-syms"><a href="api.html#dock-node" title="구조체"><span class="kb t">S</span>dock_node</a><a href="api.html#floating-dock" title="구조체"><span class="kb t">S</span>floating_dock</a><a href="api.html#dock-layout" title="구조체"><span class="kb t">S</span>dock_layout</a><a href="api.html#dock-placement" title="열거형"><span class="kb e">E</span>dock_placement</a><a href="api.html#dock-operation" title="열거형"><span class="kb e">E</span>dock_operation</a><a href="api.html#dock-command" title="구조체"><span class="kb t">S</span>dock_command</a><a href="api.html#valid-dock-layout" title="함수"><span class="kb f">f</span>valid_dock_layout</a><a href="api.html#apply-dock-command" title="함수"><span class="kb f">f</span>apply_dock_command</a><a href="api.html#dock-panel" title="구조체"><span class="kb t">S</span>dock_panel</a><a href="api.html#dock-config" title="구조체"><span class="kb t">S</span>dock_config</a><a href="api.html#dock-element" title="클래스"><span class="kb t">C</span>dock_element</a></div>
+          </div>
+        </div>
+      </section>
+      <!-- /auto:headers -->
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

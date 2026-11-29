@@ -1,0 +1,530 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>레이어 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — layer_element로 자식을 같은 자리에 겹치는 법: 그리는 순서와 누르는 순서, 정렬·크기·여백으로 자리 정하기, 이미지 위 배지와 화면 전체 오버레이, 문제 해결을 찾아보는 참조.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+<style>
+  /* 문제 해결의 원인·해결·확인 */
+  .fix { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; margin: 0 0 6px; font-size: var(--fs-sm); }
+  .fix dt { color: var(--fg-3); font-weight: 600; }
+  .fix dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+  @media (max-width: 480px) { .fix { grid-template-columns: minmax(0, 1fr); gap: 2px; } .fix dd { margin-bottom: 6px; } }
+</style>
+</head>
+<body data-page="c-layer">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head c-head">
+      <div class="crumbs" data-auto></div>
+      <figure class="c-preview"><img data-preview="layer" alt="테두리가 있는 상자 안에 같은 크기의 칸 셋이 겹쳐 서 있다. 하나는 위·왼쪽, 하나는 가운데, 하나는 아래·오른쪽에 정렬되어 서로 다른 자리에 선 모습" width="320" height="180"></figure>
+      <div class="c-title">
+        <h1>레이어</h1>
+        <p class="summary">자식을 같은 자리에 겹쳐 놓는 컨테이너다. 담은 순서가 그리는 순서이고, 뒤에 담은 것이 위에 그려지며 먼저 눌린다. 자식마다 정렬, 고정 크기, 여백으로 자리를 따로 정한다.</p>
+        <p class="c-types"><code>layer_element</code> <code>layer_item</code> <code>layout_alignment</code> <code>edge_insets</code></p>
+      </div>
+    </header>
+
+    <div class="doc-body" data-tabs>
+
+      <section class="sec" id="overview" data-tab="개요">
+        <header class="sec-head">
+          <h2>스택은 자리를 나눠 갖고 레이어는 자리를 함께 쓴다</h2>
+          <p class="lede">레이어는 모든 자식에게 같은 안쪽 영역을 주고, 자식마다 정렬·크기·여백으로 그 안의 자리를 정한다. 겹친 자식끼리는 서로를 모른다.</p>
+        </header>
+        <div class="prose">
+          <p>이미지 위의 배지, 빈 리스트 위의 안내 텍스트, 내용 위에 떠 있는 버튼, 본문 위에 얹은 판, 화면 전체를 덮는 알림 더미처럼 한 자리에 둘 이상이 서는 조립에 쓴다 (<code>layer_element.h:26-31</code>). 레이어는 상태도 메시지도 갖지 않는다. 겹친 자식이 각자 자기 일을 한다.</p>
+        </div>
+
+        <h3>이 컴포넌트가 맞나</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>하고 싶은 것</th><th>쓰는 것</th><th>고르는 기준</th></tr></thead>
+            <tbody>
+              <tr><td>한 자리에 둘 이상을 겹친다 (배지, 안내 텍스트, 떠 있는 판)</td><td><code>layer_element</code></td><td>자식마다 자리를 따로 정한다. 겹친 자식은 서로를 모른다</td></tr>
+              <tr><td>자식이 자리를 나눠 갖는 한 줄</td><td><a class="xref" href="c-stack.html#overview">스택</a></td><td>겹치지 않고 길이를 나눈다</td></tr>
+              <tr><td>행과 열의 칸</td><td><a class="xref" href="c-grid.html#overview">그리드</a></td><td>칸이 겹쳐도 되지만 겹침이 목적이면 레이어다</td></tr>
+              <tr><td>배경과 테두리가 있는 상자</td><td><a class="xref" href="c-panel.html#overview">패널</a></td><td>패널이 배경을 칠한다. 레이어 안에 패널을 얹어 떠 있는 판을 만든다</td></tr>
+              <tr><td>창 밖으로 나갈 수 있는 떠 있는 표면</td><td><a class="xref" href="c-popup.html#overview">팝업</a></td><td>레이어 안의 판은 자기 영역을 벗어나지 않는다. 창 밖으로 나가는 popup 표면과 다른 점이다 (<code>webview_page.cpp:438-439</code>)</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>자식의 자리가 정해지는 식</h3>
+        <div class="prose">
+          <p>자식의 안쪽 영역은 받은 slot에서 레이어의 <code>padding</code>과 그 자식의 <code>margin</code>을 뺀 영역이다. 축마다 따로 정한다.</p>
+        </div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>정렬</th><th>길이(<code>width</code>·<code>height</code>)</th><th>자식의 길이와 자리</th></tr></thead>
+            <tbody>
+              <tr><td><code>stretch</code> (기본)</td><td>없음 (0)</td><td>안쪽 영역 전체를 채운다</td></tr>
+              <tr><td><code>stretch</code></td><td>있음</td><td>그 길이로 안쪽 영역의 처음에 선다</td></tr>
+              <tr><td><code>start</code>·<code>center</code>·<code>end</code></td><td>없음</td><td>자식이 원하는 크기(안쪽 영역보다 크지 않게)에 서서 정렬한다. 자식이 답하지 않으면 안쪽 영역을 채운다</td></tr>
+              <tr><td><code>start</code>·<code>center</code>·<code>end</code></td><td>있음</td><td>그 길이로 서서 정렬한다. 안쪽 영역으로 다듬지 않는다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th><code>horizontal</code></th><th><code>vertical</code></th><th>자리</th></tr></thead>
+            <tbody>
+              <tr><td><code>stretch</code></td><td><code>stretch</code></td><td>안쪽 영역 전체 (기본). 뒤에 담은 전체 크기 자식이 앞의 것을 덮는다</td></tr>
+              <tr><td><code>start</code></td><td><code>start</code></td><td>왼쪽 위</td></tr>
+              <tr><td><code>end</code></td><td><code>start</code></td><td>오른쪽 위. 모서리 배지의 자리</td></tr>
+              <tr><td><code>center</code></td><td><code>center</code></td><td>가운데. 빈 리스트 위 안내 텍스트의 자리</td></tr>
+              <tr><td><code>end</code></td><td><code>end</code></td><td>오른쪽 아래</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <p><code>margin</code>은 이 자식만 더 들이는 여백이다. 음수면 안쪽 영역 바깥으로 나가고, 레이어는 자르지 않으므로 바깥에 선 자식도 그려진다. 위치 초기화의 순서는 (left, top, right, bottom)이다. 자리를 정하는 식은 <code>layer_element.cpp:21-52</code>에 있다.</p>
+        </div>
+
+        <h3>레이어가 원하는 크기를 답하는 법</h3>
+        <div class="prose">
+          <p>레이어를 스택에 <code>add_fit</code>으로 담으면 레이어가 크기를 답한다. 자식들의 원하는 크기(정한 길이와 여백 포함) 중 가장 큰 폭과 높이에 레이어의 <code>padding</code>을 더한 값이다. 자식 중 누구도 답하지 않고 길이도 정하지 않았다면 답하지 않아 맞춤 길이가 0이다 (<code>layer_element.cpp:59-80</code>). 버튼 모서리에 배지를 얹는 조립이 이 꼴이다. 버튼보다 작은 배지는 레이어 크기를 키우지 않는다.</p>
+        </div>
+
+        <h3>상태는 누가 드는가</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>값</th><th>임자</th><th>싣는 자리</th></tr></thead>
+            <tbody>
+              <tr><td>겹칠 자식과 순서</td><td>앱</td><td>frame을 지을 때 담는다. 조건에 따라 자식을 담을지도 frame마다 정한다 (배지는 개수가 0이면 담지 않는다)</td></tr>
+              <tr><td>자식의 정렬·크기·여백</td><td>앱</td><td><code>layer_item</code></td></tr>
+              <tr><td>레이어 자신의 hover·눌림·포커스</td><td>없음</td><td>레이어는 누를 수 있는 요소가 아니다. 메시지를 내지 않는다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout key"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">뒤에 담은 것이 위에 그려지고 먼저 눌린다</span>그리기와 hit test가 같은 순서를 쓴다. 다만 누름을 가져가는 것은 상호작용이 있는 자식뿐이다. 액션·툴팁·커서·드래그 대상 같은 것이 없는 위층(라벨 따위)은 누름을 아래층에 흘려보낸다. 막으려면 위층에 <code>set_hit_opaque(true)</code>를 준다 (<code>ui_element.cpp:265-280</code>, <code>ui_element.cpp:571-598</code>).</div></div>
+      </section>
+
+      <section class="sec" id="usage" data-tab="사용 예">
+        <header class="sec-head">
+          <h2>버튼 모서리에 배지를 겹친다</h2>
+          <p class="lede">변경 작업대의 커밋 버튼이다. 버튼을 먼저, 스테이지한 수를 나타내는 배지를 나중에 담아 배지가 위에 선다.</p>
+        </header>
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1073-1089" data-path="examples/demo/workbench_page.cpp" data-start="1073"><script type="text/plain">
+        // 커밋 버튼 모서리에 스테이지한 수를 겹쳐 둔다 (겹침 배치).
+        const auto staged { std::count_if(changes_.begin(), changes_.end(), [](const change& item) { return item.staged; }) };
+        luil::text_button_config commit_config {};
+        commit_config.text = u8"커밋";
+        commit_config.visual = luil::text_button_visual::accent;
+        commit_config.glyph = luil::codicons::icon_check;
+        auto commit { std::make_unique<luil::text_button_element>(workbench_id(u8"commit"), std::move(commit_config)) };
+        commit->set_action(luil::ui_trigger::left_click, luil::make_message_action(workbench_commit_intent {}));
+        commit->set_enabled(staged > 0 && summary_.text.empty() == false);
+        commit->set_tooltip(u8"요약을 쓰고 스테이지한 파일을 커밋한다");
+        auto layer { std::make_unique<luil::layer_element>(workbench_id(u8"commit-layer")) };
+        layer->add(std::move(commit));
+        if (staged > 0)
+            layer->add(std::make_unique<luil::badge_element>(workbench_id(u8"commit-count"), luil::badge_config { .text = to_u8(static_cast<int>(staged)), .tone = luil::badge_tone::accent }),
+                { .horizontal = luil::layout_alignment::end, .vertical = luil::layout_alignment::start, .margin = { 0.0f, -8.0f, -8.0f, 0.0f } });
+        row->add_fit(std::move(layer));
+        return row;
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>레이어는 <code>layer_element(id)</code>로 만들고 <code>add(child, layer_item)</code>로 담는다. 둘째 인자를 생략하면 기본 <code>layer_item {}</code>(양 축 <code>stretch</code>)라 자식이 레이어 전체를 채운다. 버튼이 그 꼴이다.</li>
+            <li>배지는 <code>{ .horizontal = end, .vertical = start, .margin = { 0.0f, -8.0f, -8.0f, 0.0f } }</code>다. 정렬이 <code>stretch</code>가 아니고 길이를 주지 않았으므로 배지는 자기가 원하는 크기에 서고, 오른쪽 위 모서리에 붙는다.</li>
+            <li><code>margin</code>은 (left, top, right, bottom) 순서라 위로 8, 오른쪽으로 8 바깥이다. 레이어는 자르지 않으므로 바깥으로 나간 배지도 그려진다.</li>
+            <li>배지가 없으면(스테이지한 수가 0) 담지 않는다. 담지 않은 자식은 tree에 없어 Tab 순서도 읽는 순서도 차지하지 않는다.</li>
+            <li>이 레이어는 가로 스택에 <code>add_fit</code>으로 담긴다. 레이어가 원하는 크기를 답하기 때문이다.</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-float">본문 위에 떠 있는 판 만들기</h3>
+        <div class="walk side">
+          <div class="code" data-lang="cpp" data-src="examples/demo/webview_page.cpp:436-470" data-path="examples/demo/webview_page.cpp" data-start="436"><script type="text/plain">
+        if (floating_)
+        {
+            // **겹침 배치 하나면 된다.** 본문을 먼저, 판을 나중에 담아 판이 위에 선다. 판의 자리는 정렬과 여백이
+            // 정하므로 본문 영역을 벗어나지 않는다 — 창 밖으로 나가는 popup 표면과 다른 점이다.
+            auto layers { std::make_unique<luil::layer_element>(luil::ui_element_id { kind_layout, u8"webview-floating-layers" }) };
+            layers->add(std::move(content));
+
+            // 판의 테두리 안쪽으로 한 칸 들여 자리표를 앉힌다. 자리표가 테두리까지 덮으면 아래층의 구멍이 테두리를 지운다.
+            luil::stack_config inner {};
+            inner.padding = luil::edge_insets::all(1.0f);
+            auto card { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"webview-floating-card" }, inner) };
+            luil::stack_config title_row {};
+            title_row.direction = luil::stack_direction::row;
+            title_row.padding = luil::edge_insets::symmetric(8.0f, 0.0f);
+            auto title { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"webview-floating-title-row" }, title_row) };
+            title->add_flexible(make_label(luil::ui_element_id { kind_text, u8"webview-floating-title" }, u8"떠 있는 웹뷰", 11.0f, luil::label_color_role::dim));
+            card->add(std::move(title), floating_title_height);
+            card->add_flexible(make_slot());
+            luil::panel_config surface {};
+            surface.border = [](const luil::ui_color_palette& palette) { return palette.control_border; };
+            surface.shadow = 0.5f;
+            auto panel { std::make_unique<luil::panel_element>(luil::ui_element_id { kind_card, u8"webview-floating" }, std::move(surface)) };
+            panel->set_content(std::move(card));
+
+            luil::layer_item place {};
+            place.horizontal = floating_left_ ? luil::layout_alignment::start : luil::layout_alignment::end;
+            place.vertical = floating_top_ ? luil::layout_alignment::start : luil::layout_alignment::end;
+            place.width = floating_width;
+            place.height = std::min(floating_height, body_height - floating_margin * 2.0f);
+            place.margin = luil::edge_insets::all(floating_margin);
+            layers->add(std::move(panel), place);
+            column->add(std::move(layers), { .length = body_height });
+        }
+        else
+            column->add(std::move(content), { .length = body_height });
+</script></div>
+          <ol class="walk-steps-src">
+            <li data-lines="438-441" data-title="본문을 먼저">담은 순서가 그리는 순서다. 본문을 먼저 담아 판이 위에 선다. 뒤에 담은 것이 먼저 눌린다.</li>
+            <li data-lines="443-458" data-title="판 짓기">판은 테두리와 그림자가 있는 패널이다. 그림자는 바깥에 그릴 자리가 있을 때만 뜻이 있다. 둘레에 본문이 있는 레이어 안이 그 경우다.</li>
+            <li data-lines="460-466" data-title="자리 정하기">정렬(<code>start</code>·<code>end</code>), 고정 폭·높이, 여백이 판의 자리를 정한다. 고정 길이가 있으면 <code>stretch</code>에서도 그 길이로 칸의 처음에 선다.</li>
+            <li data-lines="467-470" data-title="담기">레이어를 스택 칸에 담는다. 판의 자리가 본문 영역 안이라 창 밖으로 나가는 팝업과 다르다.</li>
+          </ol>
+        </div>
+        <div class="prose">
+          <p>판의 크기를 <code>width</code>·<code>height</code>로 정하고 <code>start</code>·<code>end</code>로 모서리를 고른다. 높이는 본문 영역에서 여백을 뺀 값으로 다듬었다. 레이어는 고정 길이를 안쪽 영역으로 다듬지 않으므로 앱이 다듬는다.</p>
+        </div>
+
+        <h3 id="usage-overlay">화면 전체를 덮는 오버레이 만들기</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/toasts_page.cpp:511-525" data-path="examples/demo/toasts_page.cpp" data-start="511"><script type="text/plain">
+    std::unique_ptr<luil::ui_element> toasts_page::make_overlay()
+    {
+        prune();
+        std::unique_ptr<luil::ui_element> tip { make_tip() };
+        std::unique_ptr<luil::ui_element> stack { make_toast_stack() };
+        if (tip == nullptr)
+            return stack;
+        if (stack == nullptr)
+            return tip;
+        // 둘 다 창 전체를 받는다. 풍선이 뒤라 위에 그려지고 Tab 순서의 끝이다.
+        auto layer { std::make_unique<luil::layer_element>(luil::ui_element_id { kind_layout, u8"toasts/overlay" }) };
+        layer->add(std::move(stack));
+        layer->add(std::move(tip));
+        return layer;
+    }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>토스트 더미와 티칭 팁은 둘 다 기본 <code>layer_item {}</code>(양 축 <code>stretch</code>)이라 레이어 전체를 받는다.</li>
+            <li>뒤에 담은 팁이 위에 그려지고 Tab 순서의 끝이다.</li>
+            <li>둘 중 하나만 있으면 레이어를 만들지 않고 그것을 바로 돌려준다.</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-numbers">자리와 누르는 순서를 숫자로 확인하기</h3>
+        <div class="code" data-lang="cpp" data-src="tests/content_layout_tests.cpp:234-254" data-path="tests/content_layout_tests.cpp" data-start="234"><script type="text/plain">
+TEST_CASE("A layer puts children in one place and the last one on top", "[ui][layout][layer]")
+{
+    auto layer { std::make_unique<luil::layer_element>(named(u8"layer"), luil::edge_insets::all(10.0f)) };
+    layer->add(button(u8"base", u8"base"));
+    layer->add(button(u8"badge", u8"!"), { .horizontal = luil::layout_alignment::end, .vertical = luil::layout_alignment::start, .width = 16.0f, .height = 16.0f, .margin = luil::edge_insets::all(2.0f) });
+    layer->add(label(u8"hint", u8"abcd"), { .horizontal = luil::layout_alignment::center, .vertical = luil::layout_alignment::center });
+    const luil::ui_tree tree { arranged(std::move(layer), { 0.0f, 0.0f, 200.0f, 100.0f }) };
+
+    REQUIRE(bounds_of(tree, u8"base").x == 10.0f);
+    REQUIRE(bounds_of(tree, u8"base").width == 180.0f);
+    const luil::rect_f badge { bounds_of(tree, u8"badge") };
+    REQUIRE(badge.x == 200.0f - 10.0f - 2.0f - 16.0f);
+    REQUIRE(badge.y == 12.0f);
+    const luil::rect_f hint { bounds_of(tree, u8"hint") };
+    REQUIRE(hint.width == 24.0f);
+    REQUIRE(hint.x == 100.0f - 12.0f);
+
+    // 뒤에 담은 것이 위다.
+    REQUIRE(tree.hit_test(badge.x + 4.0f, badge.y + 4.0f)->id() == named(u8"badge"));
+    REQUIRE(tree.hit_test(30.0f, 50.0f)->id() == named(u8"base"));
+}
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>여백 10인 레이어에 세 자식을 담았다. 첫 자식은 기본 정렬이라 안쪽 영역 전체(x 10, 폭 180)를 채운다.</li>
+            <li>끝·처음 정렬에 16×16 크기와 여백 2를 준 배지는 <code>x = 200 − 10 − 2 − 16</code>, <code>y = 12</code>에 선다.</li>
+            <li>가운데 정렬 라벨은 길이를 주지 않았으므로 원하는 폭 24로 가운데에 선다.</li>
+            <li>배지 위를 누르면 배지가, 배지가 없는 자리를 누르면 첫 자식이 hit된다. 뒤에 담은 것이 먼저다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="config" data-tab="설정">
+        <header class="sec-head">
+          <h2>자식의 자리를 정하는 설정</h2>
+          <p class="lede">선언 원문이다. 주석이 곧 설명이고, 표는 필드의 기본값과 주의를 추렸다. 길이는 모두 논리 픽셀이고, 없음은 언제나 0으로 말한다. 모든 필드는 <a class="xref" href="api.html#layer-item">API 찾아보기</a>에 있다.</p>
+        </header>
+
+        <h3 id="config-item"><code>layer_item</code>과 <code>layer_element</code></h3>
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/layer_element.h:11-53" data-path="include/luil/ui/layer_element.h" data-start="11"><script type="text/plain">
+    // 겹침 배치의 자식 하나가 서는 자리다 (길이는 논리 픽셀).
+    //  - **없음은 언제나 0으로 말한다** (`stack_item`과 같은 규칙).
+    struct layer_item
+    {
+        // 안쪽 영역 안의 자리다. `stretch`가 아니면 `width`·`height`, 없으면 자식이 원하는 크기에 선다
+        // (답이 없으면 채운다).
+        layout_alignment horizontal { layout_alignment::stretch };
+        layout_alignment vertical { layout_alignment::stretch };
+        // 0보다 크면 그 길이다 (`stretch`에서도 그 길이로 정렬의 처음에 선다).
+        float width { 0.0f };
+        float height { 0.0f };
+        // 안쪽 영역에서 이 자식만 더 들이는 여백이다 (모서리 배지·떠 있는 버튼의 거리).
+        edge_insets margin {};
+    };
+
+    // 자식들을 **같은 자리에 겹쳐** 놓는 배치 컨테이너다 (WPF 한 칸 `Grid`, Qt `QStackedLayout::StackAll`).
+    //
+    // 그림 위의 배지, 빈 목록 위의 안내 글, 내용 위에 떠 있는 버튼처럼 한 자리에 둘 이상이 서는 조립이다. stack은
+    // 자리를 나눠 갖고, 이것은 자리를 함께 쓴다.
+    //  - 담은 순서가 그리는 순서다. 뒤에 담은 것이 위에 그려지고 먼저 눌린다 (기본 hit test).
+    //  - 자식마다 자리를 따로 정한다. 겹친 자식끼리는 서로를 모른다.
+    class layer_element final : public ui_element
+    {
+    public:
+        layer_element(ui_element_id id, edge_insets padding = {});
+
+        void add(std::unique_ptr<ui_element> child, layer_item item = {});
+
+        void arrange(const arrange_context& context) override;
+        void draw(draw_context& context, const interaction_snapshot& interaction) const override;
+        // 자식들의 원하는 크기(정한 길이와 여백 포함) 중 가장 큰 폭·높이와 여백이다. 아무도 답하지 않으면 답하지 않는다.
+        [[nodiscard]] std::optional<size_f> preferred_size(const measure_context& context, float available_width) const override;
+
+    private:
+        struct entry
+        {
+            ui_element* child { nullptr };
+            layer_item item {};
+        };
+
+        edge_insets padding_ {};
+        std::vector<entry> entries_ {};
+    };
+</script></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>필드·함수</th><th>기본값</th><th>뜻·주의</th></tr></thead>
+            <tbody>
+              <tr><td><code>horizontal</code> · <code>vertical</code></td><td><code>stretch</code></td><td>안쪽 영역 안의 자리다. <code>stretch</code>가 아니고 길이를 정하지 않았으면 자식이 원하는 크기(안쪽 영역보다 크지 않게)에 선다. 자식이 답하지 않으면 채운다</td></tr>
+              <tr><td><code>width</code> · <code>height</code></td><td>0</td><td>0보다 크면 그 길이다. <code>stretch</code>에서도 그 길이로 정렬의 처음에 선다. 안쪽 영역으로 다듬지 않는다</td></tr>
+              <tr><td><code>margin</code></td><td>없음</td><td>이 자식만 더 들이는 여백이다. 음수면 바깥으로 나간다. 자르지 않는다</td></tr>
+              <tr><td>생성자의 <code>padding</code></td><td>없음</td><td>레이어 전체의 안쪽 여백이다. 모든 자식에게 걸린다</td></tr>
+              <tr><td><code>add(child, layer_item)</code></td><td>—</td><td><code>nullptr</code>는 무시한다. 담은 순서가 그리는 순서이고, 뒤에 담은 것이 먼저 눌린다. 둘째 인자를 생략하면 기본 <code>layer_item {}</code>다</td></tr>
+              <tr><td><code>preferred_size</code></td><td>—</td><td>자식들의 원하는 크기(정한 길이와 여백 포함) 중 가장 큰 폭·높이에 <code>padding</code>을 더한다. 아무도 답하지 않으면 답하지 않는다</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 id="config-alignment"><code>layout_alignment</code>와 <code>align_within</code></h3>
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/layout_metrics.h:64-92" data-path="include/luil/ui/layout_metrics.h" data-start="64"><script type="text/plain">
+    // 칸 안에서 자식을 어디에 둘지다 (한 축). 표 배치(`grid_element`)와 겹침 배치(`layer_element`)가 같은 값을 쓴다.
+    //  - `stretch`는 칸을 다 채운다. 나머지는 자식의 원하는 크기(`ui_element::preferred_size`)로 서고, 답이 없으면
+    //    칸을 다 채운다.
+    //  - stack의 교차축 정렬(`stack_alignment`)과 뜻이 같지만 그쪽은 그대로 둔다 (이미 쓰는 이름이다).
+    enum class layout_alignment
+    {
+        start,
+        center,
+        end,
+        stretch,
+    };
+
+    // 칸(`start`부터 `available`만큼) 안에 `length`를 정렬한 시작점이다. 같은 단위면 무엇이든 된다.
+    //  - `stretch`는 시작점이 칸의 처음이다 (길이는 부르는 쪽이 칸 전체로 잡는다).
+    //  - 길이가 칸보다 길면 가운데·끝은 칸 앞으로 넘친다. 자르지 않는다 (stack의 교차축과 같다).
+    [[nodiscard]] constexpr float align_within(const float start, const float available, const float length, const layout_alignment alignment) noexcept
+    {
+        switch (alignment)
+        {
+        case layout_alignment::center:
+            return start + (available - length) / 2.0f;
+        case layout_alignment::end:
+            return start + available - length;
+        case layout_alignment::start:
+        case layout_alignment::stretch:
+            break;
+        }
+        return start;
+    }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>그리드의 칸 안 정렬(<code>grid_cell</code>)도 같은 <code>layout_alignment</code>와 <code>align_within</code>을 쓴다 (<a class="xref" href="c-grid.html#config">그리드의 설정</a>).</li>
+            <li>길이가 칸보다 길면 가운데·끝 정렬은 칸 앞으로 넘친다. 자르지 않는다.</li>
+            <li><code>edge_insets</code>의 선언과 위치 초기화 순서는 <a class="xref" href="c-stack.html#config">스택의 설정</a>에 있다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="keyboard" data-tab="키보드·접근성">
+        <header class="sec-head">
+          <h2>키도 역할도 갖지 않는다</h2>
+          <p class="lede">레이어는 포커스를 받지 않고 보조 기술에는 구조(<code>access_role::none</code>)로만 있다. Tab 순서와 읽는 순서는 담은 순서이므로 위층이 마지막이다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>항목</th><th>동작</th><th>근거</th></tr></thead>
+            <tbody>
+              <tr><td>레이어 자신의 키</td><td>없다. 누를 수 있는 액션이 없으면 Tab의 자리가 아니다</td><td><code>ui_element.cpp:420</code></td></tr>
+              <tr><td>Tab 순서</td><td>담은 순서다. 위에 그려지는 자식은 뒤에 담았으므로 Tab 순서의 끝이다. 보이지 않는 자식은 건너뛴다</td><td><code>ui_tree.cpp:403</code></td></tr>
+              <tr><td>보조 기술의 역할</td><td>레이어는 역할이 <code>none</code>이라 접근 tree에서 접히고 자식이 올라온다</td><td><code>accessibility.cpp:18</code></td></tr>
+              <tr><td>읽는 순서</td><td>담은 순서다. 다른 자식에 가려진 자식도 보이는 한 접근 tree에 남는다</td><td><code>accessibility.cpp:18-31</code></td></tr>
+              <tr><td>누르는 순서</td><td>뒤에 담은 자식이 먼저 hit된다. 상호작용이 없는 위층은 누름을 아래층에 흘려보낸다</td><td><code>ui_element.cpp:571-598</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <p>위층이 화면에서는 가장 앞에 있지만 키보드로는 가장 나중에 닿는다. 레이어에는 그리는 순서와 Tab 순서를 따로 정하는 설정이 없다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="platforms" data-tab="플랫폼">
+        <header class="sec-head">
+          <h2>레이아웃 결과는 어디서나 같다</h2>
+          <p class="lede">레이어의 코드에는 플랫폼 분기가 없다. 차이가 생긴다면 배율에서다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>항목</th><th>모든 플랫폼</th></tr></thead>
+            <tbody>
+              <tr><td>코드</td><td><code>layer_element.cpp</code>에 <code>#if</code>가 없다. 플랫폼마다 다른 경로가 없다</td></tr>
+              <tr><td>배율</td><td>padding·margin·width·height는 논리 픽셀이다. arrange가 slot을 배율로 나눈 논리 값에서 자리를 구해 배율을 곱한다. 반올림이 없다</td></tr>
+              <tr><td>화면 가장자리</td><td>레이어는 시스템 바나 컷아웃을 아는 표면 정보(<code>arrange_context::surface</code>)를 쓰지 않고, 받은 slot 안에서만 자리를 정한다. 그 정보는 자식의 문맥으로 그대로 이어진다 (<code>ui_element.h:827-829</code>)</td></tr>
+              <tr><td>테스트</td><td><code>content_layout_tests.cpp</code>는 플랫폼을 모르는 core의 테스트 실행 파일에 있다 (<code>tests/CMakeLists.txt:1-9</code>). 다른 운영 체제에서 돌려 본 기록은 찾지 못했다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <p>레이어 안의 판은 자기 영역 안에 서고 창 밖으로 나가지 않는다. 창 밖으로 나가는 표면이 필요하면 <a class="xref" href="c-popup.html#overview">팝업</a>을 쓴다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="troubleshooting" data-tab="문제 해결">
+        <header class="sec-head">
+          <h2>레이어가 조용히 틀릴 때</h2>
+          <p class="lede">오류 없이 배지가 엉뚱한 자리에 서거나 아래 버튼이 눌리지 않는 경우다. 문제 상황마다 원인, 해결, 확인 방법을 적었다.</p>
+        </header>
+
+        <h3>위에 얹을 자식이 아래에 그려진다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>담은 순서가 그리는 순서다. 위에 둘 자식을 먼저 담았다.</dd>
+          <dt>해결</dt><dd>본문을 먼저, 얹을 것을 나중에 담는다.</dd>
+          <dt>확인</dt><dd>겹친 자리를 눌렀을 때 <code>ui_tree::hit_test(x, y)</code>가 위층의 id를 돌려준다.</dd>
+        </dl>
+
+        <h3>배지가 모서리에 붙지 않고 전체를 덮는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>기본 정렬이 <code>stretch</code>라 자식이 안쪽 영역 전체를 채운다.</dd>
+          <dt>해결</dt><dd>정렬을 준다: <code class="free">{ .horizontal = layout_alignment::end, .vertical = layout_alignment::start }</code>. 크기를 정하려면 <code>.width</code>와 <code>.height</code>도 준다.</dd>
+          <dt>확인</dt><dd>배지 <code>bounds()</code>의 폭과 높이가 원하는 크기이고, 오른쪽 위 모서리에 붙어 있다.</dd>
+        </dl>
+
+        <h3>위층 때문에 아래 버튼이 눌리지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>위층이 상호작용(액션, 툴팁, 커서, 드래그 대상 등)을 가지고 <code>stretch</code>로 레이어 전체를 덮었다. 툴팁이나 커서만 달아도 위층이 누름을 가져간다 (<code>ui_element.cpp:265-280</code>).</dd>
+          <dt>해결</dt><dd>위층에 필요한 만큼만 자리를 주고(정렬과 길이), 장식에는 툴팁과 커서를 달지 않는다.</dd>
+          <dt>확인</dt><dd>아래 버튼 자리를 눌렀을 때 <code>ui_tree::hit_test</code>가 아래 버튼의 id를 돌려준다.</dd>
+        </dl>
+
+        <h3>위층의 빈 자리를 눌렀는데 아래가 눌린다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>상호작용이 없는 위층은 누름을 가져가지 않고 아래층에 흘려보낸다.</dd>
+          <dt>해결</dt><dd>아래로 새면 안 되는 위층(예: 판의 바탕)에 <code>set_hit_opaque(true)</code>를 준다. 흡수만 하고 아무 일도 하지 않는다.</dd>
+          <dt>확인</dt><dd>위층의 빈 자리를 눌렀을 때 <code>ui_tree::hit_test</code>가 위층의 id를 돌려준다.</dd>
+        </dl>
+
+        <h3>음수 여백이 엉뚱한 변으로 간다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd><code>edge_insets</code>의 위치 초기화는 (left, top, right, bottom)이다. CSS의 (top, right, bottom, left)로 읽으면 위·오른쪽으로 나가려던 값이 다른 변으로 간다.</dd>
+          <dt>해결</dt><dd><code>{ 0.0f, -8.0f, -8.0f, 0.0f }</code>이 위·오른쪽으로 8 나간다. 헷갈리면 <code>.top =</code>, <code>.right =</code> 지정 초기화를 쓴다.</dd>
+          <dt>확인</dt><dd>배지 <code>bounds()</code>가 레이어 오른쪽 위 모서리 밖으로 8 나가 있다.</dd>
+        </dl>
+
+        <h3>바깥으로 뺀 배지가 잘린다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>레이어는 자르지 않지만 감싼 컨테이너가 자를 수 있다. 자르는 컨테이너(스크롤 뷰, 가로 스크롤 뷰, 페이저, 도킹 레이아웃)는 bounds 밖의 자식을 그리지도 누르지도 않는다 (<code>ui_element.cpp:576-578</code>, <code>ui_element.cpp:827-839</code>).</dd>
+          <dt>해결</dt><dd>배지가 나가는 만큼 레이어 바깥에 여백을 두거나, 배지를 안쪽 영역 안에 둔다.</dd>
+          <dt>확인</dt><dd>배지 전체가 감싼 컨테이너의 <code>bounds()</code> 안에 든다.</dd>
+        </dl>
+
+        <h3>레이어를 맞춤으로 담았더니 보이지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>자식 누구도 원하는 크기에 답하지 않고 길이(<code>width</code>·<code>height</code>)도 주지 않으면 레이어가 답하지 않아 맞춤 길이가 0이다. 아이콘 버튼이나 한 줄 입력만 든 레이어가 그 경우다.</dd>
+          <dt>해결</dt><dd>스택에서 고정 길이로 담거나 자식에 <code>.width</code>와 <code>.height</code>를 준다.</dd>
+          <dt>확인</dt><dd>레이어 <code>bounds()</code>의 폭과 높이가 0보다 크다.</dd>
+        </dl>
+
+        <h3>Tab이 위층에 먼저 가지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>Tab 순서는 담은 순서이고 위층은 뒤에 담았다. 레이어에는 순서를 바꾸는 설정이 없다.</dd>
+          <dt>해결</dt><dd>위층을 먼저 닿게 하려면 그 자식을 먼저 담는다. 그러면 그리기도 아래로 가므로, 위에 그려야 하는 자식은 Tab 순서의 끝일 수밖에 없다. 레이어에는 둘을 따로 정하는 설정이 없다.</dd>
+          <dt>확인</dt><dd><code>ui_tree::focus_order()</code>에서 위층 id의 자리가 기대한 곳이다.</dd>
+        </dl>
+
+        <h3 id="faq">자주 묻는 질문</h3>
+        <div class="faq-list">
+          <details class="faq"><summary>이미지 위 오른쪽 위 모서리에 배지를 띄우려면?</summary><div class="faq-a"><p class="faq-short"><code>layer_element</code>에 이미지, 배지 순서로 담고 배지에 <code>{ .horizontal = end, .vertical = start }</code>를 준다.</p><p>바깥으로 빼려면 음수 <code>margin</code>을 준다. <code>{ 0.0f, -8.0f, -8.0f, 0.0f }</code>는 (left, top, right, bottom) 순서라 위·오른쪽으로 8 나간다.</p></div></details>
+          <details class="faq"><summary>빈 리스트 위에 안내 텍스트를 가운데로 놓으려면?</summary><div class="faq-a"><p class="faq-short">리스트, 안내 텍스트 순서로 담고 텍스트에 <code>center</code>·<code>center</code>를 준다.</p><p>텍스트가 원하는 크기에 서서 가운데에 놓인다. 리스트가 비어 있을 때만 텍스트를 담는다.</p></div></details>
+          <details class="faq"><summary>자식마다 다른 정렬을 줄 수 있나?</summary><div class="faq-a"><p class="faq-short">있다. 자리는 자식마다 <code>layer_item</code>으로 따로 정한다.</p><p>겹친 자식끼리는 서로를 모른다. 하나의 크기가 다른 자식의 자리에 영향을 주지 않는다.</p></div></details>
+          <details class="faq"><summary>레이어 전체에 여백을 줄 수 있나?</summary><div class="faq-a"><p class="faq-short">있다. 생성자의 둘째 인자 <code>padding</code>이다.</p><p>모든 자식의 안쪽 영역이 그만큼 줄어든다. 한 자식만 들이려면 그 자식의 <code>margin</code>이다.</p></div></details>
+          <details class="faq"><summary>레이어 안의 판은 창 밖으로 나갈 수 있나?</summary><div class="faq-a"><p class="faq-short">없다. 레이어 안의 자식은 레이어 영역 안에 선다.</p><p>창 밖으로 나가는 표면은 <a class="xref" href="c-popup.html#overview">팝업</a>이다.</p></div></details>
+          <details class="faq"><summary>자식이 하나뿐이어도 레이어를 쓰나?</summary><div class="faq-a"><p class="faq-short">정렬·크기·여백으로 slot 안에 자리를 잡을 때만 쓴다.</p><p>겹칠 것이 없고 slot 전체를 채우면 자식을 바로 담는다. 토스트 더미와 티칭 팁 예제도 둘 중 하나만 있으면 레이어 없이 그것을 돌려준다.</p></div></details>
+          <details class="faq"><summary><code>nullptr</code>를 담아도 되나?</summary><div class="faq-a"><p class="faq-short">레이어는 거른다.</p><p><code>add</code>가 <code>nullptr</code>를 무시한다. 같은 일을 스택과 랩에 하면 그리다가 죽는다.</p></div></details>
+        </div>
+      </section>
+
+      <section class="sec" id="related" data-tab="관련">
+        <header class="sec-head">
+          <h2>함께 보는 문서</h2>
+          <p class="lede">비슷한 레이아웃 컨테이너, 레이어를 쓰는 조리법, 레이어가 기대는 개념 문서다.</p>
+        </header>
+        <h3>관련 컴포넌트</h3>
+        <div class="prose"><ul>
+          <li><a class="xref" href="c-stack.html#overview">스택</a> — 자리를 나눠 갖는 한 줄. 레이어를 맞춤으로 담는 부모.</li>
+          <li><a class="xref" href="c-grid.html#overview">그리드</a> — 행과 열의 칸에 놓는다.</li>
+          <li><a class="xref" href="c-panel.html#overview">패널</a> — 레이어 안에 얹는 판의 바탕.</li>
+          <li><a class="xref" href="c-popup.html#overview">팝업</a> — 창 밖으로 나갈 수 있는 떠 있는 표면.</li>
+          <li><a class="xref" href="c-badge.html#overview">배지</a> · <a class="xref" href="c-image.html#overview">이미지</a> — 레이어에 얹는 대표 자식.</li>
+          <li><a class="xref" href="c-toast.html#overview">토스트</a> · <a class="xref" href="c-teaching-tip.html#overview">티칭 팁</a> — 화면 전체 오버레이에 쌓이는 자식.</li>
+        </ul></div>
+        <h3>조리법</h3>
+        <div class="prose"><ul>
+          <li><a class="xref" href="containers.html#build-layer">겹치기: 본문 위의 판, 화면 전체 오버레이</a></li>
+          <li><a class="xref" href="containers.html#build-toolbar">툴바: 맞춤 항목·유연 간격·겹친 배지</a></li>
+        </ul></div>
+        <h3>개념</h3>
+        <div class="prose"><ul>
+          <li><a class="xref" href="layout.html#s3">arrange 계약</a> — 부모가 slot을 주고 자식이 bounds를 확정한다.</li>
+          <li><a class="xref" href="layout.html#s8">컨테이너 지도</a> · <a class="xref" href="containers.html#overview">레이아웃 컨테이너 개요</a> — 자르는가, 흘리는가로 고른다.</li>
+          <li><a class="xref" href="input.html#s5">입력과 포커스 — 키 라우팅</a> — Tab 순서와 포커스 이동.</li>
+          <li><a class="xref" href="ui-tree.html">불변 UI tree</a> — 그리기 순서, hit test, Tab 순서.</li>
+        </ul></div>
+      </section>
+
+      <!-- auto:headers — tools/gen_pages.py가 manifest.json에서 채운다. 손으로 고치지 않는다. -->
+      <section class="sec" id="headers" data-toc="관련 헤더">
+        <header class="sec-head">
+          <h2>이 문서가 다루는 헤더</h2>
+          <p class="lede">이 문서의 내용이 기대는 공개 헤더다. 기호를 누르면 API 찾아보기에서 주석과 선언 원문을 본다.</p>
+        </header>
+        <div class="hdr-list">
+          <div class="hdr">
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/layer_element.h" target="_blank" rel="noopener">include/luil/ui/layer_element.h</a><span class="n">최상위 기호 2</span></div>
+            <div class="hdr-syms"><a href="api.html#layer-item" title="구조체"><span class="kb t">S</span>layer_item</a><a href="api.html#layer-element" title="클래스"><span class="kb t">C</span>layer_element</a></div>
+          </div>
+        </div>
+      </section>
+      <!-- /auto:headers -->
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

@@ -1,0 +1,690 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>스택 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — stack_element로 자식을 가로나 세로 한 줄로 쌓는 법: 고정·유연·맞춤 길이, 하한·상한, 간격과 정렬, 넘칠 때의 동작, 문제 해결을 찾아보는 참조.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+<style>
+  /* 문제 해결의 원인·해결·확인 */
+  .fix { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; margin: 0 0 6px; font-size: var(--fs-sm); }
+  .fix dt { color: var(--fg-3); font-weight: 600; }
+  .fix dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+  @media (max-width: 480px) { .fix { grid-template-columns: minmax(0, 1fr); gap: 2px; } .fix dd { margin-bottom: 6px; } }
+</style>
+</head>
+<body data-page="c-stack">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head c-head">
+      <div class="crumbs" data-auto></div>
+      <figure class="c-preview"><img data-preview="stack" alt="가로로 쌓은 한 줄은 폭 64로 고정한 칸 둘이 양 끝에 서고 그 사이를 유연 1 칸이 채운다. 그 아래 줄은 유연 1 칸과 유연 2 칸이 1 대 2 폭으로 나눠 선 모습" width="320" height="180"></figure>
+      <div class="c-title">
+        <h1>스택</h1>
+        <p class="summary">자식을 가로나 세로 한 줄로 쌓는 컨테이너다. 길이는 담을 때 고정, 유연, 맞춤 중 하나로 정하고, 스택 자신은 상태도 메시지도 갖지 않는다.</p>
+        <p class="c-types"><code>stack_element</code> <code>stack_config</code> <code>stack_item</code> <code>stack_direction</code> <code>stack_alignment</code> <code>stack_main_alignment</code> <code>edge_insets</code></p>
+      </div>
+    </header>
+
+    <div class="doc-body" data-tabs>
+
+      <section class="sec" id="overview" data-tab="개요">
+        <header class="sec-head">
+          <h2>스택은 길이를 담는 쪽이 정한다</h2>
+          <p class="lede">스택은 자식을 한 축으로 쌓고, 자식마다의 길이는 담을 때 적은 규칙이 정한다. 기억하는 값도 내는 메시지도 없다.</p>
+        </header>
+        <div class="prose">
+          <p>머리 줄, 툴바, 폼의 한 줄, 화면 전체의 세로 뼈대처럼 자식을 한 줄로 늘어놓을 때 쓴다. 화면은 대개 스택 안의 스택으로 선다. luil에는 모든 자식의 크기를 재는 측정 단계가 없다. 그래서 길이는 담는 코드에 그대로 적히고, 맞춤으로 담은 자식에게만 원하는 크기를 묻는다.</p>
+        </div>
+
+        <h3>이 컴포넌트가 맞나</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>하고 싶은 것</th><th>쓰는 것</th><th>고르는 기준</th></tr></thead>
+            <tbody>
+              <tr><td>자식을 가로나 세로 한 줄로 늘어놓는다</td><td><code>stack_element</code></td><td>길이를 고정·유연·맞춤으로 정한다</td></tr>
+              <tr><td>같은 크기 항목을 폭에 따라 여러 줄로 넘긴다</td><td><a class="xref" href="c-wrap.html#overview">랩</a> (<code>wrap_element</code>)</td><td>항목 크기를 컨테이너에 한 번 적고, 줄 수는 폭에서 나온다</td></tr>
+              <tr><td>행과 열이 맞아야 하는 칸 (폼의 라벨 열)</td><td><a class="xref" href="c-grid.html#overview">그리드</a> (<code>grid_element</code>)</td><td>열 폭을 줄 단위로 맞춘다. 스택 여러 줄은 서로의 폭을 맞추지 않는다</td></tr>
+              <tr><td>한 자리에 둘 이상을 겹친다 (배지, 오버레이)</td><td><a class="xref" href="c-layer.html#overview">레이어</a> (<code>layer_element</code>)</td><td>스택은 자리를 나눠 갖고, 레이어는 자리를 함께 쓴다</td></tr>
+              <tr><td>배경과 테두리가 있는 상자</td><td><a class="xref" href="c-panel.html#overview">패널</a> (<code>panel_element</code>)</td><td>패널이 배경을 칠한다. 안쪽 여백은 내용 스택의 <code>padding</code>이 준다</td></tr>
+              <tr><td>넘치는 내용을 잘라 흘린다</td><td><a class="xref" href="c-scroll-view.html#overview">스크롤 뷰</a> · <a class="xref" href="c-horizontal-scroll.html#overview">가로 스크롤 뷰</a></td><td>스택은 자르지 않는다. 넘친 자식은 밖으로 나가 그려진다</td></tr>
+              <tr><td>두 판의 경계를 드래그로 옮긴다</td><td><a class="xref" href="c-splitter.html#overview">스플리터</a></td><td>스택 두 칸 사이의 한 칸으로 담는다</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>길이를 정하는 세 가지</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>종류</th><th>담는 함수</th><th>길이가 되는 값</th></tr></thead>
+            <tbody>
+              <tr><td>고정</td><td><code>add(child, length)</code></td><td>적은 길이 그대로다</td></tr>
+              <tr><td>유연</td><td><code>add_flexible(child, weight)</code></td><td>고정·맞춤 길이와 간격을 뺀 나머지를 <code>weight</code> 비율로 나눈 몫이다. 하한과 상한을 지킨다</td></tr>
+              <tr><td>맞춤</td><td><code>add_fit(child)</code></td><td>자식이 원하는 크기(<code>preferred_size</code>)다. 가로 스택은 원하는 폭, 세로 스택은 이 스택의 교차 폭에서 원하는 높이를 쓴다. 답하지 않는 자식은 0이다</td></tr>
+              <tr><td>빈 자리</td><td><code>add_gap(length)</code> · <code>add_flexible_gap(weight)</code></td><td>자식 없이 자리만 비운다. tree에 요소가 늘지 않는다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <p>길이는 모두 논리 픽셀이다. arrange가 배율을 곱해 물리 bounds를 만든다 (<a class="xref" href="layout.html#s2">두 가지 픽셀</a>). 구조체 <code>stack_item</code>으로 담으면 위 셋을 한 자리에서 고르고, 하한·상한·교차축 길이도 함께 준다 (<a class="xref" href="#config">설정</a>).</p>
+        </div>
+
+        <h3>남는 자리를 나누는 순서</h3>
+        <ol class="recap">
+          <li><strong>안쪽 영역.</strong> 받은 slot에서 <code>padding</code>을 뺀다.</li>
+          <li><strong>맞춤 항목 묻기.</strong> 맞춤 항목에게만 원하는 크기를 한 번씩 묻는다. 맞춤 항목이 없으면 아무에게도 묻지 않는다.</li>
+          <li><strong>고정 몫 빼기.</strong> 주축 길이에서 고정 길이, 맞춤 길이, 간격을 뺀다. 간격은 항목 수 − 1번 들어가고 빈 자리도 항목으로 센다. 결과가 음수면 0이다.</li>
+          <li><strong>유연 항목 나누기.</strong> 남은 자리를 유연 항목이 <code>weight</code> 비율로 나눈다. 하한이나 상한에 걸린 항목은 그 길이에 서고, 나머지가 남은 자리를 다시 나눈다.</li>
+          <li><strong>주축 정렬.</strong> 유연 항목이 없거나 모두 상한에 걸렸을 때만 남는 자리가 있다. 그 자리를 <code>main_alignment</code>대로 앞뒤에 둔다.</li>
+          <li><strong>교차축.</strong> <code>cross_length</code>가 있으면 그 길이로, 없으면 안쪽 폭 전체(<code>stretch</code>)로 놓고 <code>cross_alignment</code>대로 선다.</li>
+        </ol>
+        <div class="prose">
+          <p>순서의 근거는 <code>stack_element.cpp:58-162</code>다. 하한·상한이 몫을 다시 나누는 걸음은 <a class="xref" href="layout.html#s6">비율 분배</a>에, 값을 바꿔 가며 결과를 보는 실험장은 <a class="xref" href="layout.html#s4">stack 실험장</a>에 있다. 코드를 줄 단위로 읽는 글은 <a class="xref" href="layout.html#s5">stack 읽기</a>다.</p>
+        </div>
+
+        <h3>상태는 누가 드는가</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>값</th><th>임자</th><th>싣는 자리</th></tr></thead>
+            <tbody>
+              <tr><td>길이·비율·하한·상한·간격·여백</td><td>앱</td><td>frame을 지을 때 <code>stack_config</code>와 담는 함수의 인자에 적는다</td></tr>
+              <tr><td>자식의 수와 순서</td><td>앱</td><td>담은 자식. 어떤 자식을 둘지도 frame마다 앱이 정한다</td></tr>
+              <tr><td>스택 자신의 hover·눌림·포커스</td><td>없음</td><td>스택은 누를 수 있는 요소가 아니다. 이벤트를 내지 않는다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <p>tree는 frame마다 새로 서고 게시된 뒤에는 바뀌지 않는다. 길이나 자식이 달라지면 앱이 다음 frame에서 스택을 처음부터 다시 짓는다.</p>
+        </div>
+        <div class="callout key"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">넘친 자식은 그려지고 눌린다</span>스택은 자식을 자르지 않는다. 고정 길이의 합이 slot보다 길면 뒤의 자식이 slot 밖으로 나가 옆 요소 위에 그려지고, 거기서 눌린다. 잘라야 하면 흘리는 컨테이너에 담는다 (<a class="xref" href="layout.html#s8">컨테이너 지도</a>).</div></div>
+      </section>
+
+      <section class="sec" id="usage" data-tab="사용 예">
+        <header class="sec-head">
+          <h2>세로 스택에 라벨과 버튼을 쌓는다</h2>
+          <p class="lede">hello 예제의 화면 본문이다. 여백 24, 간격 12인 세로 스택에 라벨과 버튼을 고정 길이로 담는다.</p>
+        </header>
+        <div class="code" data-lang="cpp" data-src="examples/hello/hello_app.cpp:83-107" data-path="examples/hello/hello_app.cpp" data-start="83"><script type="text/plain">
+        // 3) 내용: 세로 stack에 라벨과 버튼을 쌓는다.
+        //    stack의 길이 인자는 논리 픽셀이고 배율은 stack의 arrange가 곱한다.
+        luil::stack_config column_config {};
+        column_config.padding = luil::edge_insets::all(24.0f);
+        column_config.spacing = 12.0f;
+        auto column { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_label, u8"layout" }, column_config) };
+
+        luil::label_config label_config {};
+        label_config.text = count_text(clicks_);
+        label_config.font_size = 14.0f;
+        label_config.color = luil::label_color_role::primary;
+        auto label { std::make_unique<luil::label_element>(luil::ui_element_id { kind_label }, label_config) };
+        column->add(std::move(label), luil::label_element::height_for(label_config));
+
+        // 버튼의 액션은 상태를 바꾸지 않는다.
+        // increment_intent 메시지를 만들 뿐이고, 실제 증가는 handle이 한다.
+        // 이 규칙 덕에 tree가 불변이어도 안전하다.
+        auto button { std::make_unique<luil::text_button_element>(luil::ui_element_id { kind_button }, luil::text_button_config { .text = u8"하나 더" }) };
+        button->set_cursor(luil::ui_cursor::hand);
+        button->set_action(luil::ui_trigger::left_click, luil::make_message_action(increment_intent {}));
+        column->add(std::move(button), { .length = 30.0f, .cross_length = 120.0f });
+
+        // caption 아래 나머지 영역이 내용의 slot이다.
+        column->arrange({ { 0.0f, caption_height, width, height - caption_height }, scale });
+        root->add(std::move(column));
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>stack_config</code>의 기본 방향은 세로(<code>column</code>)다. <code>padding</code>은 안쪽 여백, <code>spacing</code>은 자식 사이의 간격이다.</li>
+            <li><code>add</code>의 둘째 인자는 주축 길이다. 세로 스택이라 높이이고, 라벨의 높이는 <code>label_element::height_for</code>가 알려 준다.</li>
+            <li>버튼은 <code>{ .length = 30.0f, .cross_length = 120.0f }</code>로 담았다. 교차축 길이(폭)를 정하면 안쪽 폭 전체로 늘어나지 않고 왼쪽에 선다.</li>
+            <li>길이 인자는 논리 픽셀이다. 배율은 스택의 arrange가 곱한다.</li>
+            <li>이 스택은 뿌리가 아니라 <code>root_element</code>의 가지라서 앱이 직접 <code>arrange</code>한 채로 담는다. 스택 하나가 tree 전체의 뿌리이면 <code>make_arranged_tree(std::move(root), slot, scale)</code> 한 줄이다.</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-toolbar">맞춤 항목과 유연 간격으로 툴바 만들기</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1040-1058" data-path="examples/demo/workbench_page.cpp" data-start="1040"><script type="text/plain">
+    std::unique_ptr<luil::ui_element> workbench_page::make_header(const float scale)
+    {
+        static_cast<void>(scale);
+        luil::stack_config config {};
+        config.direction = luil::stack_direction::row;
+        config.spacing = 12.0f;
+        config.cross_alignment = luil::stack_alignment::center;
+        auto row { std::make_unique<luil::stack_element>(workbench_id(u8"header"), config) };
+        row->add_fit(std::make_unique<luil::label_element>(workbench_id(u8"title"), luil::label_config { .text = u8"변경 작업대", .font_size = 16.0f, .color = luil::label_color_role::primary }));
+        row->add_flexible_gap();
+
+        // 패치 파일은 공용 파일 대화상자로 고른다. 요청과 결과는 셸이 frame으로 나른다 (file-dialog-design.md).
+        luil::text_button_config import_config {};
+        import_config.text = u8"패치 불러오기…";
+        import_config.glyph = luil::codicons::icon_folder_opened;
+        auto import { std::make_unique<luil::text_button_element>(workbench_id(u8"import"), std::move(import_config)) };
+        import->set_action(luil::ui_trigger::left_click, luil::make_message_action(workbench_import_intent {}));
+        import->set_tooltip(u8".patch·.diff 파일을 골라 변경 내용 보기에 띄운다");
+        row->add_fit(std::move(import));
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>가로 스택(<code>stack_direction::row</code>)에 <code>cross_alignment = center</code>를 주면 맞춤 항목이 원하는 높이로 줄의 가운데에 선다.</li>
+            <li><code>add_fit</code>으로 담은 제목과 버튼은 텍스트가 길어져도 길이를 고칠 곳이 없다. 언어와 폰트가 바뀌면 원하는 폭이 따라 바뀐다.</li>
+            <li><code>add_flexible_gap()</code>이 제목과 버튼 무리 사이를 벌린다. 남는 자리를 바깥에 두는 것은 <code>main_alignment</code>, 항목 사이를 벌리는 것은 빈 자리다. 정렬이 몰래 자리를 끼우면 그 자리를 만든 것이 정렬인지 빈 자리인지 코드에서 사라지므로 <code>stack_main_alignment</code>에는 <code>space_between</code>이 없다 (<code>stack_element.h:34-36</code>).</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-limits">상한·하한으로 옆 판 만들기</h3>
+        <div class="walk side">
+          <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1008-1038" data-path="examples/demo/workbench_page.cpp" data-start="1008"><script type="text/plain">
+    std::unique_ptr<luil::ui_element> workbench_page::build(const float width, const float height, const float scale)
+    {
+        static_cast<void>(width);
+        static_cast<void>(height);
+        // 표의 커서가 옮겨 갔거나 행이 지워졌으면 보기도 따라간다.
+        refresh_diff();
+        author_combo_ = nullptr;
+        luil::stack_config config {};
+        config.padding = luil::edge_insets::all(16.0f);
+        config.spacing = 12.0f;
+        auto root { std::make_unique<luil::stack_element>(workbench_id(u8"root"), config) };
+        // 머리 줄과 양식은 내용 크기로 담는다 — 버튼 글·라벨 폭이 언어와 글꼴에 따라 바뀌어도 손으로 고칠 길이가 없다.
+        root->add_fit(make_header(scale));
+        root->add_fit(make_history_bar());
+
+        luil::stack_config body_config {};
+        body_config.direction = luil::stack_direction::row;
+        body_config.spacing = 12.0f;
+        auto body { std::make_unique<luil::stack_element>(workbench_id(u8"body"), body_config) };
+        // 저장소 판은 창을 따라 넓어지되 300을 넘지 않는다. 남는 폭은 표와 변경 내용 보기가 갖는다 (stack 상한의 재분배).
+        body->add(make_tree_panel(), luil::stack_item { .weight = 1.0f, .minimum = 200.0f, .maximum = 300.0f });
+        luil::stack_config detail_config {};
+        detail_config.spacing = 12.0f;
+        auto detail { std::make_unique<luil::stack_element>(workbench_id(u8"detail"), detail_config) };
+        detail->add(make_changes_table(), luil::stack_item { .weight = 1.0f, .minimum = 120.0f });
+        detail->add(make_diff_panel(), luil::stack_item { .weight = 1.0f, .minimum = 160.0f });
+        body->add_flexible(std::move(detail), 3.0f);
+        root->add_flexible(std::move(body));
+        root->add_fit(make_form());
+        return root;
+    }
+</script></div>
+          <ol class="walk-steps-src">
+            <li data-lines="1015-1018" data-title="세로 뿌리">여백 16, 간격 12인 세로 스택이 화면 전체를 받는다.</li>
+            <li data-lines="1019-1021" data-title="맞춤 줄">머리 줄과 이력 줄은 <code>add_fit</code>으로 담는다. 버튼 텍스트와 라벨 폭이 언어와 폰트에 따라 바뀌어도 고칠 길이가 없다.</li>
+            <li data-lines="1023-1028" data-title="상한 있는 옆 판">가로 스택의 저장소 판은 <code>{ .weight = 1, .minimum = 200, .maximum = 300 }</code>이다. 창이 넓어지면 300에서 멈춘다.</li>
+            <li data-lines="1029-1035" data-title="남는 폭">상한이 남긴 폭은 아직 걸리지 않은 유연 항목(<code>detail</code>, 비율 3)이 갖는다. <code>detail</code> 안의 두 판은 하한 120과 160을 지킨다.</li>
+            <li data-lines="1036-1037" data-title="맞춤 양식">양식은 <code>grid_element</code>라서 그리드가 원하는 높이를 답한다 (<a class="xref" href="c-grid.html#overview">그리드</a>).</li>
+          </ol>
+        </div>
+        <div class="prose">
+          <p>결과는 테스트가 잠근다. 창 폭 1600에서 저장소 판이 300, 700에서 200이다 (<code>workbench_page_tests.cpp:251-256</code>). 상한에 걸린 항목이 남긴 자리는 아직 걸리지 않은 유연 항목이 나눠 갖는다. 모두 걸렸으면 남는 자리가 되어 <code>main_alignment</code>이 둔다.</p>
+        </div>
+
+        <h3 id="usage-minimum">하한이 다른 항목의 몫을 줄이는 것 보기</h3>
+        <div class="code" data-lang="cpp" data-src="tests/stack_element_tests.cpp:424-447" data-path="tests/stack_element_tests.cpp" data-start="424"><script type="text/plain">
+TEST_CASE("A minimum takes its room from the other flexible items", "[ui][stack]")
+{
+    const auto place = [](const float width) {
+        luil::stack_config config {};
+        config.direction = luil::stack_direction::row;
+        auto stack { std::make_unique<luil::stack_element>(luil::ui_element_id { luil::application_element_kind(47) }, config) };
+        auto guarded { make_probe(u8"guarded") };
+        auto plain { make_probe(u8"plain") };
+        const luil::ui_element* const guarded_probe { guarded.get() };
+        const luil::ui_element* const plain_probe { plain.get() };
+        stack->add(std::move(guarded), { .weight = 1.0f, .minimum = 160.0f });
+        stack->add(std::move(plain), { .weight = 1.0f });
+        stack->arrange({ { 0.0f, 0.0f, width, 40.0f }, 1.0f });
+        return std::pair { guarded_probe->bounds().width, plain_probe->bounds().width };
+    };
+
+    // 하한이 넉넉하면 비율 분배 그대로다.
+    REQUIRE(place(400.0f) == std::pair { 200.0f, 200.0f });
+    // 하나가 하한에 걸리면 그 부족분은 다른 유연 항목의 몫에서 나온다. 합이 stack 폭 그대로라 넘치지 않는다.
+    REQUIRE(place(300.0f) == std::pair { 160.0f, 140.0f });
+    // 하한만으로 자리가 모자라면 다른 항목은 0이 되고, 그때만 넘친다.
+    REQUIRE(place(120.0f) == std::pair { 160.0f, 0.0f });
+}
+
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>하한이 넉넉하면 비율 분배 그대로다. 400이면 200과 200이다.</li>
+            <li>하나가 하한에 걸리면 그 부족분은 다른 유연 항목의 몫에서 나온다. 300이면 160과 140으로, 합이 스택 폭 그대로라 넘치지 않는다.</li>
+            <li>하한들의 합이 자리를 넘을 때만 넘친다. 120이면 160과 0이다. 넘침을 자르는 것은 스택의 일이 아니다.</li>
+            <li>하한은 유연 항목에만 뜻이 있다. 고정 항목은 <code>length</code>가 이미 하한이자 상한이라 <code>minimum</code>을 줘도 아무 일이 없다 (<code>stack_element_tests.cpp:482-506</code>).</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-align">남는 자리를 앞이나 뒤에 두기</h3>
+        <div class="code" data-lang="cpp" data-src="tests/stack_element_tests.cpp:306-331" data-path="tests/stack_element_tests.cpp" data-start="306"><script type="text/plain">
+TEST_CASE("Main alignment moves the free room to the middle or the end", "[ui][stack]")
+{
+    const auto place = [](const luil::stack_main_alignment alignment) {
+        luil::stack_config config {};
+        config.spacing = 10.0f;
+        config.padding = luil::edge_insets::all(20.0f);
+        config.main_alignment = alignment;
+        auto stack { std::make_unique<luil::stack_element>(luil::ui_element_id { luil::application_element_kind(42) }, config) };
+        auto first { make_probe(u8"first") };
+        auto second { make_probe(u8"second") };
+        const luil::ui_element* const first_probe { first.get() };
+        const luil::ui_element* const second_probe { second.get() };
+        stack->add(std::move(first), 30.0f);
+        stack->add(std::move(second), 30.0f);
+        stack->arrange({ { 0.0f, 0.0f, 100.0f, 300.0f }, 1.0f });
+        return std::pair { first_probe->bounds().y, second_probe->bounds().y };
+    };
+
+    // 안쪽 높이 260에서 고정 60과 간격 10을 빼면 190이 남는다.
+    REQUIRE(place(luil::stack_main_alignment::start).first == 20.0f);
+    REQUIRE(place(luil::stack_main_alignment::center).first == 115.0f);
+    REQUIRE(place(luil::stack_main_alignment::end).first == 210.0f);
+    // 마지막 항목의 아래끝이 안쪽 끝(280)에 붙는다.
+    REQUIRE(place(luil::stack_main_alignment::end).second == 250.0f);
+}
+
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>start</code>는 항목을 처음에 붙이고 남는 자리를 뒤에 둔다. <code>end</code>는 항목을 끝에 붙이고 남는 자리를 앞에 둔다. <code>center</code>는 양쪽에 반씩 둔다. 기본은 <code>start</code>다.</li>
+            <li>유연 항목이 하나라도 있으면 그 항목이 남는 자리를 가져가 정렬이 아무 일도 하지 않는다 (<code>stack_element_tests.cpp:332-351</code>). 오른쪽 끝에 붙이려면 앞에 <code>add_flexible_gap()</code>을 담는다. 이 둘이 같은 결과를 낸다는 것도 테스트가 잠근다 (<code>stack_element_tests.cpp:372</code>).</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="config" data-tab="설정">
+        <header class="sec-head">
+          <h2>설정 구조체와 항목 설정</h2>
+          <p class="lede">선언 원문이다. 주석이 곧 설명이고, 표는 자주 찾는 필드만 추렸다. 길이는 모두 논리 픽셀이고, 없음은 언제나 0으로 말한다. 모든 필드는 <a class="xref" href="api.html#stack-config">API 찾아보기</a>에 있다.</p>
+        </header>
+
+        <h3 id="config-stack"><code>stack_config</code></h3>
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/stack_element.h:11-55" data-path="include/luil/ui/stack_element.h" data-start="11"><script type="text/plain">
+    enum class stack_direction
+    {
+        // 위에서 아래로 쌓는다.
+        column,
+        // 왼쪽에서 오른쪽으로 쌓는다.
+        row,
+    };
+
+    // 교차축(쌓는 방향과 직각)에서 자식을 어디에 둘지다.
+    // 교차축 길이를 정하지 않은 자식은 남는 폭을 다 채우므로 정렬이 뜻을 갖지 않는다.
+    enum class stack_alignment
+    {
+        start,
+        center,
+        end,
+        stretch,
+    };
+
+    // 주축(쌓는 방향)에서 **남는 자리**를 어디에 둘지다.
+    //  - 유연 항목이 하나라도 있으면 남는 자리를 그 항목들이 다 가져가므로 정렬이
+    //    뜻을 갖지 않는다. 넘칠 때도 남는 자리가 0이라 셋이 모두 같다.
+    //  - `stretch`에 해당하는 값은 두지 않는다. 주축에서 늘리는 일은 `weight`가
+    //    이미 한다 — 같은 일에 이름이 둘이면 다음 사람이 다시 고를 수 있다.
+    //  - `space_between`도 두지 않는다. 항목 **사이**에 자리를 만드는 것은
+    //    `add_flexible_gap`이고, 정렬이 몰래 자리를 끼우면 그 자리를 만든 것이
+    //    gap인지 정렬인지 코드에서 사라진다.
+    enum class stack_main_alignment
+    {
+        start,
+        center,
+        end,
+    };
+
+    struct stack_config
+    {
+        stack_direction direction { stack_direction::column };
+        // 자식 사이 간격이다 (논리 픽셀).
+        float spacing { 0.0f };
+        edge_insets padding {};
+        stack_alignment cross_alignment { stack_alignment::stretch };
+        // 남는 자리를 주축의 어디에 둘지다.
+        // `main_alignment`은 남는 공간을 항목 앞·뒤에 둔다.
+        // `add_flexible_gap()`은 항목 사이에 유연한 간격을 둔다.
+        stack_main_alignment main_alignment { stack_main_alignment::start };
+    };
+</script></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>필드</th><th>기본값</th><th>뜻·주의</th></tr></thead>
+            <tbody>
+              <tr><td><code>direction</code></td><td><code>column</code></td><td><code>column</code>은 위에서 아래, <code>row</code>는 왼쪽에서 오른쪽으로 쌓는다</td></tr>
+              <tr><td><code>spacing</code></td><td>0</td><td>자식 사이의 간격이다. 항목 수 − 1번 들어가고, 빈 자리(<code>add_gap</code>·<code>add_flexible_gap</code>)도 항목으로 센다. 그래서 빈 자리의 앞뒤에도 간격이 붙는다</td></tr>
+              <tr><td><code>padding</code></td><td>없음</td><td>안쪽 여백(<code>edge_insets</code>)이다. slot보다 커서 안쪽이 음수가 되어도 다듬지 않는다 (코드에서 확인한 동작)</td></tr>
+              <tr><td><code>cross_alignment</code></td><td><code>stretch</code></td><td>교차축에서 자식이 서는 자리다. <code>stretch</code>면 <code>cross_length</code>가 없는 자식이 안쪽 폭 전체를 채운다. <code>cross_length</code>를 준 자식은 늘리지 않고 <code>start</code>처럼 선다</td></tr>
+              <tr><td><code>main_alignment</code></td><td><code>start</code></td><td>남는 자리를 주축의 어디에 둘지다. 유연 항목이 없거나 모두 상한에 섰을 때만 남는 자리가 생긴다. 헤더 주석은 "유연 항목이 하나라도 있으면 뜻이 없다"고 쓰지만, 코드는 모두 상한에 섰을 때 남는 자리를 이 값대로 둔다 (<code>stack_element.cpp:121-129</code>)</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 id="config-item"><code>stack_item</code></h3>
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/stack_element.h:57-94" data-path="include/luil/ui/stack_element.h" data-start="57"><script type="text/plain">
+    // 한 항목의 배치 설정이다 (길이는 전부 논리 픽셀).
+    //
+    // 항목 쪽 값을 여기 모으는 이유는 **이름 없는 float가 늘면 부르는 쪽에서 무슨
+    // 값인지 읽을 수 없어서다.** 세 번째 인자였던 `cross_length`는 세로 stack의
+    // 습관인 (높이, 폭) 순서로 가로 stack의 두 자리에 적혀 있었고, 그 버튼들이 줄
+    // 밖으로 60px 넘게 삐져나간 채로 아무도 알아채지 못했다. 지정 초기화
+    // `{ .length = 96.0f, .cross_length = 30.0f }`는 그 오류를 애초에 쓸 수 없게 한다.
+    //
+    // **없음은 언제나 0으로 말한다.** `std::optional`을 섞지 않는다 — 한 구조체
+    // 안에서 없음을 말하는 법이 둘이 되면 안 된다.
+    struct stack_item
+    {
+        // 주축 길이다. `weight`가 0보다 크면 쓰지 않는다.
+        float length { 0.0f };
+        // 0보다 크면 고정 길이를 뺀 나머지를 이 비율로 나눠 갖는다.
+        float weight { 0.0f };
+        // 0보다 크면 교차축 길이도 정하고, 아니면 남는 폭을 다 채운다.
+        float cross_length { 0.0f };
+        // 유연 항목이 **반드시 받는** 주축 길이다. 0이면 하한이 없다.
+        // `weight`가 0보다 클 때만 뜻을 갖는다 — 고정 항목은 `length`가 이미
+        // 하한이자 상한이라, 배치가 그것을 다시 흥정하면 "길이는 담을 때 정한다"가
+        // 거짓이 된다.
+        //  - 하한에 걸려 늘어난 만큼은 **다른 유연 항목의 몫에서 나온다.** 하한에 걸린 항목은 하한에 서고 나머지
+        //    유연 항목이 남은 자리를 비율대로 다시 나눈다.
+        //  - 유연 하한들의 합이 남은 자리를 넘을 때만 컨테이너를 넘친다. 넘침을 자르는 것은 이 element의 일이 아니다.
+        //  - 예전에는 다른 항목에서 빼지 않아 하나가 하한에 걸리면 늘 넘쳤다. 이 필드의 뜻(반드시 받는 길이)은 그대로다.
+        float minimum { 0.0f };
+        // 유연 항목이 넘지 않는 주축 길이다. 0이면 상한이 없다.
+        //  - 상한에 걸린 항목이 남긴 자리는 **아직 걸리지 않은 유연 항목이** 비율대로 나눠 갖는다. 모두 걸렸으면
+        //    남는 자리가 되어 `main_alignment`이 둔다 (stack-expressiveness-design.md).
+        //  - 하한보다 작으면 하한이 이긴다.
+        float maximum { 0.0f };
+        // 주축 길이를 자식이 원하는 크기로 잰다 (`ui_element::preferred_size`). `length`와 `weight`는 쓰지 않는다.
+        //  - 가로 stack은 자식의 원하는 폭을, 세로 stack은 이 stack의 교차 폭에서 원하는 높이를 쓴다.
+        //  - 답하지 않는 자식은 0이다.
+        //  - `cross_length`가 0이고 교차축 정렬이 `stretch`가 아니면 교차축 길이도 원하는 크기다.
+        bool fit { false };
+    };
+</script></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>필드</th><th>기본값</th><th>뜻·주의</th></tr></thead>
+            <tbody>
+              <tr><td><code>length</code></td><td>0</td><td>고정 길이다. <code>weight</code>가 0보다 크면 쓰지 않는다</td></tr>
+              <tr><td><code>weight</code></td><td>0 (고정)</td><td>0보다 크면 유연 항목이다. 구조체로 담으면 다듬지 않는다. 0 이하를 1로 고치는 것은 <code>add_flexible</code>뿐이다</td></tr>
+              <tr><td><code>cross_length</code></td><td>0</td><td>0보다 크면 교차축 길이를 정한다. 0이면 안쪽 폭 전체다. 가로 스택에서는 높이다</td></tr>
+              <tr><td><code>minimum</code> · <code>maximum</code></td><td>0 (없음)</td><td>유연 항목에만 뜻이 있다. 하한의 부족분은 다른 유연 항목의 몫에서 나오고, 하한이 상한보다 크면 하한이 이긴다. 음수 하한은 조용히 무시된다</td></tr>
+              <tr><td><code>fit</code></td><td>거짓</td><td>주축 길이를 자식이 원하는 크기로 잰다. <code>length</code>와 <code>weight</code>보다 앞선다. 교차축 정렬이 <code>stretch</code>가 아니고 <code>cross_length</code>가 0이면 교차 길이도 원하는 크기다</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 id="config-add">담는 함수와 원하는 크기</h3>
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/stack_element.h:104-139" data-path="include/luil/ui/stack_element.h" data-start="104"><script type="text/plain">
+    class stack_element final : public ui_element
+    {
+    public:
+        stack_element(ui_element_id id, stack_config config);
+
+        // 항목 설정을 그대로 주고 담는다.
+        // 새 표현력은 전부 이 자리로 들어온다.
+        //  - **값을 다듬지 않는다.** 구조체가 말하는 대로 담고 `weight`가 0 이하면
+        //    고정 항목이라 `length`를 쓴다. 유연 항목을 만드는 것은 `add_flexible`의
+        //    계약이고 그쪽이 0 이하를 1.0으로 다듬는다 — 진입점 둘이 같은 값을 다르게
+        //    다듬으면 어느 쪽이 정본인지 사라진다.
+        void add(std::unique_ptr<ui_element> child, stack_item item);
+        // 주축 길이만 정해 담는다 (논리 픽셀).
+        //  - 위 함수의 얇은 편의 함수다. 담는 호출 대부분이 "길이 하나"뿐이라 그
+        //    자리를 지정 초기화로 바꾸면 읽기만 나빠진다.
+        //  - 교차축 길이는 `.cross_length =`로만 준다. 한 값을 말하는 법이 둘일 때
+        //    나쁜 쪽이 실제로 두 번 틀렸다 (`stack_item` 주석).
+        void add(std::unique_ptr<ui_element> child, float length);
+        // 고정 길이를 뺀 나머지를 `weight` 비율로 나눠 갖는다.
+        // `weight`가 0 이하면 1.0으로 본다.
+        void add_flexible(std::unique_ptr<ui_element> child, float weight = 1.0f);
+        // 주축 길이를 자식이 원하는 크기로 담는다 (`stack_item::fit`).
+        //  - 버튼 글·라벨처럼 언어와 글꼴에 따라 길이가 바뀌는 자식을 손으로 어림하지 않고 담는다.
+        void add_fit(std::unique_ptr<ui_element> child);
+        // 자식 없이 자리만 비운다.
+        // 빈 element를 tree에 넣지 않으므로 hit test와 그리기가 늘지 않는다.
+        void add_gap(float length);
+        void add_flexible_gap(float weight = 1.0f);
+
+        void arrange(const arrange_context& context) override;
+        void draw(draw_context& context, const interaction_snapshot& interaction) const override;
+        // 자식들의 원하는 크기를 쌓은 크기다 (stack 안에 stack을 맞춤으로 담을 때).
+        //  - 주축은 고정 길이·맞춤 길이·유연 항목의 하한·간격·여백의 합이다. 유연 항목은 하한만큼 원한다.
+        //  - 교차축은 자식의 교차 길이(`cross_length`, 없으면 원하는 크기) 중 가장 긴 것과 여백이다.
+        //  - 자식이 하나도 답하지 않고 맞춤 항목도 없으면 답하지 않는다.
+        [[nodiscard]] std::optional<size_f> preferred_size(const measure_context& context, float available_width) const override;
+</script></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>함수</th><th>뜻·주의</th></tr></thead>
+            <tbody>
+              <tr><td><code>add(child, stack_item)</code></td><td>항목 설정을 그대로 주고 담는다. 값을 다듬지 않는다</td></tr>
+              <tr><td><code>add(child, length)</code></td><td>주축 길이만 정해 담는다. 교차축 길이는 <code>.cross_length =</code>로만 준다</td></tr>
+              <tr><td><code>add_flexible(child, weight)</code></td><td><code>weight</code>가 0 이하면 1로 본다. 하한과 상한이 필요하면 <code>stack_item</code>으로 담는다</td></tr>
+              <tr><td><code>add_fit(child)</code></td><td>원하는 크기로 담는다. 자식이 답하지 않으면 길이 0이다</td></tr>
+              <tr><td><code>add_gap(length)</code> · <code>add_flexible_gap(weight)</code></td><td>자식 없이 자리만 비운다. hit test와 그리기가 늘지 않는다</td></tr>
+              <tr><td><code>preferred_size</code></td><td>스택 안에 스택을 맞춤으로 담을 때 답하는 크기다. 주축은 고정 길이·맞춤 길이·유연 항목의 하한·간격·여백의 합이고, 교차축은 자식의 교차 길이 중 가장 큰 것과 여백이다. 맞춤 항목이 없고 자식도 아무도 답하지 않으면 스택도 답하지 않는다</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 id="config-insets"><code>edge_insets</code></h3>
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/layout_metrics.h:43-62" data-path="include/luil/ui/layout_metrics.h" data-start="43"><script type="text/plain">
+    // 네 변의 여백이다 (논리 픽셀).
+    struct edge_insets
+    {
+        float left { 0.0f };
+        float top { 0.0f };
+        float right { 0.0f };
+        float bottom { 0.0f };
+
+        [[nodiscard]] static constexpr edge_insets all(const float value) noexcept
+        {
+            return { value, value, value, value };
+        }
+
+        [[nodiscard]] static constexpr edge_insets symmetric(const float horizontal, const float vertical) noexcept
+        {
+            return { horizontal, vertical, horizontal, vertical };
+        }
+
+        [[nodiscard]] bool operator==(const edge_insets&) const noexcept = default;
+    };
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>위치 초기화의 순서는 (left, top, right, bottom)이다. CSS의 (top, right, bottom, left)와 다르다. 헷갈리면 <code>.left =</code> 지정 초기화나 <code>all</code>·<code>symmetric</code>을 쓴다.</li>
+            <li>그리드와 레이어도 같은 <code>edge_insets</code>를 쓴다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="keyboard" data-tab="키보드·접근성">
+        <header class="sec-head">
+          <h2>키도 역할도 갖지 않는다</h2>
+          <p class="lede">스택은 포커스를 받지 않고, 보조 기술에는 구조(<code>access_role::none</code>)로만 있어 접근 tree에서 접힌다. Tab 순서와 읽는 순서는 자식을 담은 순서다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>항목</th><th>동작</th><th>근거</th></tr></thead>
+            <tbody>
+              <tr><td>스택 자신의 키</td><td>없다. 누를 수 있는 액션이 없으면 Tab의 자리가 아니다</td><td><code>ui_element.cpp:420</code></td></tr>
+              <tr><td>Tab 순서</td><td>tree를 앞에서부터 걷는 순서다. 스택은 자식을 담은 순서로 내려간다. 보이지 않는 자식은 그 안까지 통째로 건너뛴다</td><td><code>ui_tree.cpp:403</code></td></tr>
+              <tr><td>보조 기술의 역할</td><td>스택은 역할이 <code>none</code>이다. 접근 tree에서 접히고 자식이 그 자리로 올라온다. 자식이 누를 수 있고 이름이 있어야 버튼 따위로 읽힌다</td><td><code>accessibility.cpp:18</code>, <code>ui_element.cpp:706</code></td></tr>
+              <tr><td>읽는 순서</td><td>담은 순서다. 가로 스택이면 왼쪽에서 오른쪽이다. 보이지 않는 자식은 읽히지 않는다</td><td><code>accessibility.cpp:18</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <p>Tab 순서와 읽는 순서를 바꾸려면 자식을 담는 순서를 바꾼다. 스택은 둘을 따로 정하는 설정을 갖지 않는다. 스택 자신에 이름을 달아 보조 기술이 읽게 하는 설정도 없다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="platforms" data-tab="플랫폼">
+        <header class="sec-head">
+          <h2>레이아웃 결과는 어디서나 같다</h2>
+          <p class="lede">스택의 코드에는 플랫폼 분기가 없다. 차이가 생긴다면 배율과 텍스트를 재는 폰트에서다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>항목</th><th>모든 플랫폼</th></tr></thead>
+            <tbody>
+              <tr><td>코드</td><td><code>stack_element.cpp</code>와 <code>flexible_lengths.h</code>에 <code>#if</code>가 없다. 플랫폼마다 다른 경로가 없다</td></tr>
+              <tr><td>배율</td><td>길이는 논리 픽셀이고 arrange가 배율을 곱한다. 반올림이 없어서 배율 1.5나 1.25에서 소수 bounds가 그대로 나온다. 길이를 논리 픽셀로 적으므로 같은 값이 배율마다 같은 논리 결과가 된다 (<code>stack_element_tests.cpp:113</code>, <code>stack_element_tests.cpp:448</code>)</td></tr>
+              <tr><td>맞춤 길이</td><td>텍스트를 재는 측정기에서 나온다. 기본 측정기는 그리기와 같은 UI 폰트로 잰다 (<code>ui_element.h:789-791</code>). 플랫폼마다 같은 폰트가 쓰이는지는 코드에서 확인하지 못했다</td></tr>
+              <tr><td>테스트</td><td><code>stack_element_tests.cpp</code>는 플랫폼을 모르는 core의 테스트 실행 파일에 있다 (<code>tests/CMakeLists.txt:1-9</code>). 다른 운영 체제에서 돌려 본 기록은 찾지 못했다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <p>core 테스트의 폰트 관리자는 비어 있어 기본 측정기가 폭 0을 잰다. 테스트에서 맞춤 항목을 시험하려면 고정 폭 측정기를 arrange에 넣는다 (<code>content_layout_tests.cpp:53-57</code>).</p>
+        </div>
+      </section>
+
+      <section class="sec" id="troubleshooting" data-tab="문제 해결">
+        <header class="sec-head">
+          <h2>스택이 조용히 틀릴 때</h2>
+          <p class="lede">오류 없이 자식이 안 보이거나 줄 밖으로 나가는 경우다. 문제 상황마다 원인, 해결, 확인 방법을 적었다.</p>
+        </header>
+
+        <h3>맞춤으로 담은 자식이 보이지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>자식이 원하는 크기에 답하지 않아 길이가 0이다. 아이콘 버튼(<code>button_element</code>)과 한 줄 입력(<code>text_input_element</code>)은 <code>preferred_size</code>를 재정의하지 않는다. core 테스트라면 측정기가 비어 있어 텍스트 폭이 0일 수도 있다.</dd>
+          <dt>해결</dt><dd>고정 길이로 담는다: <code class="free">row-&gt;add(std::move(button), 30.0f)</code>. 라벨의 높이는 <code>label_element::height_for</code>로 얻는다. 테스트에서는 측정기를 넣는다.</dd>
+          <dt>확인</dt><dd>arrange 뒤 자식의 <code>bounds()</code> 폭과 높이가 0보다 크다.</dd>
+        </dl>
+
+        <h3>유연 항목이 사라진다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>고정 길이, 맞춤 길이, 간격의 합이 주축 길이 이상이다. 남는 자리가 0이 되면 유연 항목이 먼저 0이 되고, 고정 항목은 제 길이를 지킨다 (<code>stack_element_tests.cpp:189-212</code>).</dd>
+          <dt>해결</dt><dd>유연 항목에 <code>minimum</code>을 줘서 최소한을 지킨다. 줄이는 쪽은 고정 길이다. 줄일 수 없으면 흘리는 컨테이너에 담는다.</dd>
+          <dt>확인</dt><dd>유연 항목의 <code>bounds()</code> 길이가 <code>minimum × 배율</code> 이상이다.</dd>
+        </dl>
+
+        <h3>줄 밖으로 넘친 버튼이 옆 요소 위에서 눌린다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>스택은 자식을 자르지 않는다. 고정 길이의 합이 slot보다 길거나 유연 하한의 합이 남는 자리를 넘으면 자식이 slot 밖에 서서 그려지고 눌린다. hit test가 자식 탐색을 스택의 bounds로 막지 않기 때문이다 (<code>ui_element.cpp:571-590</code>).</dd>
+          <dt>해결</dt><dd>길이를 줄이거나, 넘치는 내용을 <a class="xref" href="c-scroll-view.html#overview">스크롤 뷰</a>나 <a class="xref" href="c-horizontal-scroll.html#overview">가로 스크롤 뷰</a>에 담는다.</dd>
+          <dt>확인</dt><dd>마지막 자식의 끝이 스택 <code>bounds()</code>의 끝을 넘지 않는다.</dd>
+        </dl>
+
+        <h3>가로 스택에서 버튼이 줄 밖으로 삐져나간다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>길이를 이름 없는 인자로 적으면서 세로 스택의 습관대로 (높이, 폭) 순서로 적었다. 가로 스택의 주축 길이는 폭이다. 이런 실수로 버튼이 60px 넘게 삐져나간 채 아무도 몰랐던 일이 <code>stack_item</code>이 생긴 이유다 (<code>stack_element.h:59-63</code>).</dd>
+          <dt>해결</dt><dd>지정 초기화로 적는다: <code class="free">{ .length = 96.0f, .cross_length = 30.0f }</code>.</dd>
+          <dt>확인</dt><dd>arrange 뒤 버튼 <code>bounds()</code>의 폭이 <code>96 × 배율</code>, 높이가 <code>30 × 배율</code>이다.</dd>
+        </dl>
+
+        <h3><code>stack_item { .weight = 0 }</code>으로 담은 자식의 길이가 0이다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>구조체로 담으면 값을 다듬지 않는다. <code>weight</code> 0은 길이 0인 고정 항목이다. 0 이하를 1로 고치는 것은 <code>add_flexible</code>뿐이다. 그리고 <code>fit</code>은 <code>weight</code>와 <code>length</code>보다 앞선다.</dd>
+          <dt>해결</dt><dd>유연 항목은 <code>add_flexible</code>로 담거나 <code>.weight = 1.0f</code>를 직접 적는다.</dd>
+          <dt>확인</dt><dd>자식의 <code>bounds()</code> 길이가 남는 자리를 비율로 나눈 값이다.</dd>
+        </dl>
+
+        <h3><code>main_alignment</code>를 <code>end</code>로 했는데 항목이 끝에 붙지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>유연 항목이 남는 자리를 다 가져간다. 남는 자리가 없으면 정렬이 둘 곳이 없다.</dd>
+          <dt>해결</dt><dd>유연 항목을 빼거나, 끝에 붙일 항목 앞에 <code>add_flexible_gap()</code>을 담는다.</dd>
+          <dt>확인</dt><dd>마지막 항목의 끝이 안쪽 끝에 붙는다.</dd>
+        </dl>
+
+        <h3>숨긴 자식의 자리가 비어 있다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd><code>set_visible(false)</code>는 그리기와 누름만 끈다. 길이와 간격은 그대로 먹으므로 뒤 항목이 당겨지지 않는다. 숨긴 유연 항목도 제 몫을 가져간다 (<code>stack_element_tests.cpp:137-187</code>).</dd>
+          <dt>해결</dt><dd>자리까지 빼려면 그 frame에서 자식을 담지 않는다.</dd>
+          <dt>확인</dt><dd>뒤 항목의 <code>bounds()</code>가 앞으로 당겨진다.</dd>
+        </dl>
+
+        <h3>스택 안에 담은 스택의 길이가 0이다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>안쪽 스택을 <code>add_fit</code>으로 담았는데 맞춤 항목도 없고 자식도 아무도 원하는 크기에 답하지 않으면 안쪽 스택이 답하지 않는다. 답하지 않는 맞춤 항목은 0이다 (<code>content_layout_tests.cpp:256-270</code>).</dd>
+          <dt>해결</dt><dd>안쪽 스택의 길이를 바깥 스택에서 고정 길이로 준다. 안쪽에 맞춤 항목을 하나라도 두면 안쪽 스택이 쌓은 크기를 답한다.</dd>
+          <dt>확인</dt><dd>안쪽 스택의 <code>preferred_size</code>가 값을 가진다.</dd>
+        </dl>
+
+        <h3><code>nullptr</code>를 담았더니 그리다가 죽는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>스택은 <code>nullptr</code> 자식을 거르지 않는다. 그리기가 자식을 역참조한다 (<code>ui_element.cpp:827-839</code>). 그리드와 레이어는 거른다.</dd>
+          <dt>해결</dt><dd>담기 전에 자식이 있는지 보고, 없으면 담지 않는다. 자리만 비우려면 <code>add_gap</code>을 쓴다.</dd>
+          <dt>확인</dt><dd>스택의 <code>children()</code>에 빈 칸이 없다.</dd>
+        </dl>
+
+        <h3 id="faq">자주 묻는 질문</h3>
+        <div class="faq-list">
+          <details class="faq"><summary>스택 칸이 모자랄 때 하한을 준 항목은 넘치나?</summary><div class="faq-a"><p class="faq-short">다른 유연 항목의 몫을 먼저 줄인다. 하한들의 합이 자리를 넘을 때만 넘친다.</p><p>폭 300에 <code>{ weight 1, minimum 160 }</code>과 <code>{ weight 1 }</code>이면 160과 140이다. 걸음은 <a class="xref" href="layout.html#s6">비율 분배</a>에 있다.</p></div></details>
+          <details class="faq"><summary>간격은 빈 자리에도 붙나?</summary><div class="faq-a"><p class="faq-short">붙는다. 빈 자리도 항목으로 센다.</p><p>간격은 항목 수 − 1번 들어가므로 <code>add_gap(10)</code>의 앞뒤에 <code>spacing</code>이 한 번씩 더 붙는다.</p></div></details>
+          <details class="faq"><summary>버튼 줄을 오른쪽 끝에 붙이려면?</summary><div class="faq-a"><p class="faq-short">앞에 <code>add_flexible_gap()</code>을 담는다.</p><p>유연한 빈 자리가 남는 자리를 가져가 뒤의 항목이 끝에 붙는다. 이름 칸과 취소·저장 줄이 이 꼴이다 (<a class="xref" href="c-button.html#usage">버튼</a>).</p></div></details>
+          <details class="faq"><summary>가로 스택에서 자식의 높이는 어떻게 정하나?</summary><div class="faq-a"><p class="faq-short"><code>cross_length</code>를 주거나, 아니면 줄 전체 높이를 채운다.</p><p>맞춤 항목은 <code>cross_alignment</code>가 <code>stretch</code>가 아닐 때 원하는 높이에 선다. 툴바는 보통 <code>center</code>를 준다.</p></div></details>
+          <details class="faq"><summary>스택의 높이를 자식의 합으로 알 수 있나?</summary><div class="faq-a"><p class="faq-short">스택이 원하는 크기를 답한다. 맞춤으로 담은 부모가 그것을 쓴다.</p><p>주축은 고정 길이·맞춤 길이·유연 하한·간격·여백의 합이다. 앱이 직접 길이를 세려면 라벨의 <code>height_for</code> 같은 정적 사이저를 쓴다.</p></div></details>
+          <details class="faq"><summary>유연 항목의 상한에 걸리면 남는 자리는 어디로 가나?</summary><div class="faq-a"><p class="faq-short">아직 걸리지 않은 유연 항목이 비율대로 나눠 갖는다.</p><p>모두 걸렸으면 남는 자리가 되어 <code>main_alignment</code>가 앞뒤에 둔다.</p></div></details>
+          <details class="faq"><summary>스택으로 넘치는 내용을 스크롤하게 할 수 있나?</summary><div class="faq-a"><p class="faq-short">스택은 흘리지 않는다. 흘리는 컨테이너의 내용으로 담는다.</p><p>세로는 <a class="xref" href="c-scroll-view.html#overview">스크롤 뷰</a>, 가로는 <a class="xref" href="c-horizontal-scroll.html#overview">가로 스크롤 뷰</a>다.</p></div></details>
+          <details class="faq"><summary>폼의 라벨 열을 줄마다 맞추려면?</summary><div class="faq-a"><p class="faq-short">스택이 아니라 그리드를 쓴다.</p><p>가로 스택 여러 줄은 줄끼리 열 폭을 맞추지 않는다. 라벨 열을 맞춤으로 둔 그리드가 가장 긴 라벨에 열 폭을 맞춘다 (<a class="xref" href="c-grid.html#overview">그리드</a>).</p></div></details>
+        </div>
+      </section>
+
+      <section class="sec" id="related" data-tab="관련">
+        <header class="sec-head">
+          <h2>함께 보는 문서</h2>
+          <p class="lede">비슷한 레이아웃 컨테이너, 스택으로 화면을 짜는 조리법, 스택이 기대는 개념 문서다.</p>
+        </header>
+        <h3>관련 컴포넌트</h3>
+        <div class="prose"><ul>
+          <li><a class="xref" href="c-wrap.html#overview">랩</a> — 같은 크기 항목을 줄바꿈한다.</li>
+          <li><a class="xref" href="c-grid.html#overview">그리드</a> — 행과 열의 칸에 놓는다. 폼의 라벨 열.</li>
+          <li><a class="xref" href="c-layer.html#overview">레이어</a> — 같은 자리에 겹친다.</li>
+          <li><a class="xref" href="c-panel.html#overview">패널</a> — 배경과 테두리를 칠한 상자. 내용으로 스택을 담는다.</li>
+          <li><a class="xref" href="c-scroll-view.html#overview">스크롤 뷰</a> · <a class="xref" href="c-horizontal-scroll.html#overview">가로 스크롤 뷰</a> — 넘치는 내용을 자르고 흘린다.</li>
+          <li><a class="xref" href="c-splitter.html#overview">스플리터</a> · <a class="xref" href="c-sidebar.html#overview">사이드바</a> · <a class="xref" href="c-expander.html#overview">익스팬더</a> — 스택 칸 길이를 앱 상태로 바꾸는 컨테이너들이다.</li>
+          <li><a class="xref" href="c-label.html#overview">레이블</a> · <a class="xref" href="c-button.html#overview">버튼</a> — 맞춤 항목으로 담기 좋은 자식. 원하는 크기에 답한다.</li>
+        </ul></div>
+        <h3>조리법</h3>
+        <div class="prose"><ul>
+          <li><a class="xref" href="containers.html#build-skeleton">화면 뼈대: 스택 안의 스택</a></li>
+          <li><a class="xref" href="containers.html#build-toolbar">툴바: 맞춤 항목·유연 간격·겹친 배지</a></li>
+          <li><a class="xref" href="containers.html#build-strip-toolbar">넘침 버튼이 붙은 도구 띠</a></li>
+          <li><a class="xref" href="containers.html#build-width">창 폭 등급으로 한 판과 두 판 고르기</a></li>
+        </ul></div>
+        <h3>개념</h3>
+        <div class="prose"><ul>
+          <li><a class="xref" href="layout.html#s3">arrange 계약</a> — 부모가 slot을 주고 자식이 bounds를 확정한다.</li>
+          <li><a class="xref" href="layout.html#s2">두 가지 픽셀</a> — 논리 픽셀과 물리 픽셀, 배율.</li>
+          <li><a class="xref" href="layout.html#s4">stack 실험장</a> · <a class="xref" href="layout.html#s5">stack 읽기</a> · <a class="xref" href="layout.html#s6">비율 분배</a> — 하한·상한이 몫을 다시 나누는 걸음.</li>
+          <li><a class="xref" href="layout.html#s7">이름 붙은 필드가 막은 버그</a> — <code>stack_item</code>이 생긴 이유.</li>
+          <li><a class="xref" href="layout.html#s8">컨테이너 지도</a> · <a class="xref" href="containers.html#overview">레이아웃 컨테이너 개요</a> — 자르는가, 흘리는가로 고른다.</li>
+          <li><a class="xref" href="ui-tree.html">불변 UI tree</a> — frame마다 다시 짓는 tree, Tab 순서.</li>
+        </ul></div>
+      </section>
+
+      <!-- auto:headers — tools/gen_pages.py가 manifest.json에서 채운다. 손으로 고치지 않는다. -->
+      <section class="sec" id="headers" data-toc="관련 헤더">
+        <header class="sec-head">
+          <h2>이 문서가 다루는 헤더</h2>
+          <p class="lede">이 문서의 내용이 기대는 공개 헤더다. 기호를 누르면 API 찾아보기에서 주석과 선언 원문을 본다.</p>
+        </header>
+        <div class="hdr-list">
+          <div class="hdr">
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/layout_metrics.h" target="_blank" rel="noopener">include/luil/ui/layout_metrics.h</a><span class="n">최상위 기호 9</span></div>
+            <div class="hdr-syms"><a href="api.html#window-width-class" title="열거형"><span class="kb e">E</span>window_width_class</a><a href="api.html#window-width-breakpoints" title="구조체"><span class="kb t">S</span>window_width_breakpoints</a><a href="api.html#classify-window-width" title="함수"><span class="kb f">f</span>classify_window_width</a><a href="api.html#edge-insets" title="구조체"><span class="kb t">S</span>edge_insets</a><a href="api.html#layout-alignment" title="열거형"><span class="kb e">E</span>layout_alignment</a><a href="api.html#align-within" title="함수"><span class="kb f">f</span>align_within</a><a href="api.html#scroll-edges" title="구조체"><span class="kb t">S</span>scroll_edges</a><a href="api.html#clamp-scroll" title="함수"><span class="kb f">f</span>clamp_scroll</a><a href="api.html#scroll-delta-to-reveal" title="함수"><span class="kb f">f</span>scroll_delta_to_reveal</a></div>
+          </div>
+          <div class="hdr">
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/stack_element.h" target="_blank" rel="noopener">include/luil/ui/stack_element.h</a><span class="n">최상위 기호 6</span></div>
+            <div class="hdr-syms"><a href="api.html#stack-direction" title="열거형"><span class="kb e">E</span>stack_direction</a><a href="api.html#stack-alignment" title="열거형"><span class="kb e">E</span>stack_alignment</a><a href="api.html#stack-main-alignment" title="열거형"><span class="kb e">E</span>stack_main_alignment</a><a href="api.html#stack-config" title="구조체"><span class="kb t">S</span>stack_config</a><a href="api.html#stack-item" title="구조체"><span class="kb t">S</span>stack_item</a><a href="api.html#stack-element" title="클래스"><span class="kb t">C</span>stack_element</a></div>
+          </div>
+        </div>
+      </section>
+      <!-- /auto:headers -->
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

@@ -1,0 +1,1114 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>테마 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — 시스템의 라이트·다크 설정 따르기, 다크 고정, 키 컬러와 앱 스타일 바꾸기, OS 바뀜이 앱에 닿는 길, 고대비와 플랫폼 차이를 찾아보는 참조.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+<style>
+  .t-wide { min-width: 760px; }
+  /* 문제 해결의 원인·해결·확인 */
+  .fix { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; margin: 0 0 6px; font-size: var(--fs-sm); }
+  .fix dt { color: var(--fg-3); font-weight: 600; }
+  .fix dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+  @media (max-width: 480px) { .fix { grid-template-columns: minmax(0, 1fr); gap: 2px; } .fix dd { margin-bottom: 6px; } }
+  /* 실습: 팔레트 조합기 (theming.html과 같은 실습이다) — 견본 칸은 luil이 계산한 실제 색(내용의 색)을 칠하고, 껍데기만 토큰을 쓴다 */
+  .tl-controls { display: grid; gap: 10px; }
+  .tl-swatches { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tl-sw { appearance: none; display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 9px 0 4px; border-radius: 999px; border: 1px solid var(--line-2); background: var(--panel); color: var(--fg-2); font: inherit; font-size: var(--fs-xs); cursor: pointer; }
+  .tl-sw .dot { width: 17px; height: 17px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--line-2); }
+  .tl-sw[aria-pressed="true"] { border-color: var(--accent); color: var(--fg); box-shadow: 0 0 0 1px var(--accent); }
+  .tl-sw:focus-visible, .lw .seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .tl-grid { display: grid; gap: 18px; margin-top: 14px; }
+  @media (min-width: 1000px) { .tl-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; } }
+  .tl-left, .tl-right { min-width: 0; display: grid; gap: 8px; align-content: start; }
+  .tl-left h4, .tl-right h4 { margin: 6px 0 0; font-size: var(--fs-sm); color: var(--fg); }
+  .tl-call { font-size: var(--fs-xs); color: var(--fg-2); }
+  .tl-call code { font-size: 11.5px; }
+  .tl-states { display: grid; gap: 6px; }
+  .tl-state { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 10px; align-items: center; }
+  .tl-btn { height: 30px; border-radius: 4px; display: grid; place-items: center; font-size: 13px; font-weight: 500; }
+  .tl-st-txt { font-size: var(--fs-sm); line-height: 1.35; }
+  .tl-st-txt .ok, .tl-st-txt .low { font-family: var(--font-code); font-size: 12px; }
+  .tl-st-txt .low { color: var(--error); font-weight: 600; }
+  .tl-st-txt .muted { font-size: 11.5px; }
+  .tl-meter { margin: 4px 0 18px; }
+  .tl-meter .lbl { display: flex; justify-content: space-between; font-size: 11px; color: var(--fg-3); margin-bottom: 5px; }
+  .tl-meter .track { position: relative; height: 10px; border-radius: 5px; background: var(--sunk); border: 1px solid var(--line-2); }
+  .tl-meter .edge { position: absolute; top: -5px; bottom: -5px; width: 2px; margin-left: -1px; background: var(--fg-2); }
+  .tl-meter .edge span { position: absolute; top: 20px; left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: 10.5px; color: var(--fg-3); font-family: var(--font-code); }
+  .tl-meter .mark { position: absolute; top: -4px; width: 16px; height: 16px; margin-left: -8px; border-radius: 50%; border: 2px solid var(--panel); box-shadow: 0 0 0 1px var(--line-3); }
+  .tl-meter .mark.h { width: 12px; height: 12px; margin-left: -6px; top: -2px; }
+  .tl-verdict p { margin: 2px 0; font-size: var(--fs-sm); overflow-wrap: anywhere; }
+  .tl-sample { border: 1px solid; border-radius: var(--r-row); padding: 10px 12px; display: grid; gap: 8px; font-size: 13px; }
+  .tl-sample .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .tl-chip { padding: 4px 10px; border-radius: 3px; font-size: 12px; }
+  .tl-link { text-decoration: underline; font-size: 12px; }
+  .tl-rowsel { padding: 4px 8px; border-left: 3px solid; border-radius: 0 4px 4px 0; font-size: 12px; }
+  /* 이 문서에서는 실습의 역할 표(56칸)를 접어 둔다. 전체 표는 theming.html#lab의 같은 실습에서 본다 */
+  #th-lab .tl-table-h, #th-lab .lw-body > .table-wrap { display: none; }
+</style>
+</head>
+<body data-page="c-theme">
+<header class="topbar"></header>
+
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head c-head">
+      <div class="crumbs" data-auto></div>
+      <figure class="c-preview"><img data-preview="theme" alt="luil이 그린 라이트 테마의 팔레트 견본 열두 칸. 창 바탕·표면 바탕·본문 글자·보조 글자, 민트 강조색의 accent·accent_soft·선택 바탕과 구분선, 경고·오류 색과 구문 색 둘이 역할 이름표와 함께 3행 4열로 놓여 있다." width="320" height="180"></figure>
+      <div class="c-title">
+        <h1>테마</h1>
+        <p class="summary">시스템의 라이트·다크 설정을 따르거나 한 테마로 고정하고, 키 컬러와 앱 스타일을 바꾸는 서비스다. 앱은 선호와 스타일만 frame에 싣고, 팔레트는 UI thread가 OS 상태와 함께 frame마다 짓는다.</p>
+        <p class="c-types"><code>appearance_settings</code> <code>theme_preference</code> <code>color_theme</code> <code>ui_color_palette</code> <code>ui_style</code></p>
+      </div>
+    </header>
+
+    <div class="doc-body" data-tabs>
+
+      <section class="sec" id="overview" data-tab="개요">
+        <header class="sec-head">
+          <h2>테마는 앱이 싣는 값과 OS가 알리는 값으로 정해진다</h2>
+          <p class="lede">element는 색을 들지 않는다. 앱은 선호와 스타일을 frame에 싣고, UI thread가 OS 상태와 합쳐 frame마다 팔레트 하나를 짓는다.</p>
+        </header>
+        <div class="prose">
+          <p>다크 모드를 지원하고, 앱의 키 컬러와 중립 색을 바꾸고, 사용자가 테마를 고르는 설정 화면을 만들 때 쓴다. 시스템 테마를 따르는 데에는 앱이 처리할 메시지가 없다. 기본 선호가 <code>system</code>이라 host가 OS의 라이트 모드를 읽어 푼다.</p>
+          <p>element의 config는 "이 자리가 무엇을 뜻하는가"만 담고, 그리기가 팔레트의 칸(역할)을 골라 칠한다. 앱이 element에 색 값을 직접 주는 자리는 없다(<a class="xref" href="rendering.html#s8">색은 역할로만 말한다</a>). 그래서 테마가 바뀌어도 element는 손대지 않는다. 이 문서는 그 팔레트를 정하는 쪽, 곧 선호·키 컬러·스타일·OS 상태를 다룬다.</p>
+        </div>
+
+        <h3>무엇을 바꾸나</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>하고 싶은 것</th><th>바꾸는 것</th><th>자세히</th></tr></thead>
+            <tbody>
+              <tr><td>OS의 다크 모드를 따른다</td><td>아무것도. 기본 선호가 <code>system</code>이다</td><td><a class="xref" href="#usage-system">시스템 테마 따르기</a></td></tr>
+              <tr><td>늘 다크(또는 라이트)로 둔다</td><td><code>appearance_settings::theme</code></td><td><a class="xref" href="#usage-dark">늘 다크로 고정</a></td></tr>
+              <tr><td>키 컬러를 바꾼다</td><td><code>appearance_settings::accent_id</code>(실행 중) · <code>LUIL_DEFAULT_ACCENT_ID</code>(빌드 때)</td><td><a class="xref" href="#usage-accent">키 컬러 바꾸기</a></td></tr>
+              <tr><td>사용자가 테마를 고르게 한다</td><td><code>theme_picker_element</code></td><td><a class="xref" href="c-theme-picker.html">테마 피커</a></td></tr>
+              <tr><td>사용자가 키 컬러를 고르게 한다</td><td><code>accent_picker_element</code></td><td><a class="xref" href="c-accent-picker.html">강조색 피커</a></td></tr>
+              <tr><td>중립 색·모서리·글자 크기를 바꾼다</td><td><code>LUIL_STYLE</code>의 JSON(빌드 때) · <code>ui_style</code> 값(실행 중)</td><td><a class="xref" href="#usage-style">앱 스타일 바꾸기</a></td></tr>
+              <tr><td>화면 일부만 옅게, 또는 다른 역할로 그린다</td><td><code>palette_scope_element</code></td><td><a class="xref" href="c-palette-scope.html">팔레트 범위</a></td></tr>
+              <tr><td>내 element를 테마에 맞게 그린다</td><td><code>draw_context::palette</code>의 역할</td><td><a class="xref" href="theming.html#build-custom">커스텀 그리기에서 역할 쓰기</a></td></tr>
+              <tr><td>앱이 팔레트 값을 손에 쥔다(웹뷰에 넘길 색 따위)</td><td><code>color_palette_for</code>와 <code>current_system_appearance()</code></td><td><a class="xref" href="#usage-palette">앱이 팔레트를 쥘 때</a></td></tr>
+              <tr><td>OS가 테마를 바꾼 순간을 안다</td><td><code>app_delegate::make_system_appearance_message</code></td><td><a class="xref" href="#events">이벤트</a></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>누가 무엇을 드나</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>값</th><th>드는 쪽</th><th>싣는 자리</th><th>바뀌는 때</th></tr></thead>
+            <tbody>
+              <tr><td>테마 선호, 키 컬러 id</td><td>앱 (사용자 설정)</td><td><code>appearance_settings</code> → <code>ui_frame::appearance</code></td><td>사용자가 고르고 앱이 상태를 바꿀 때</td></tr>
+              <tr><td>앱 스타일: 두 테마의 중립 색·tone·치수·컴포넌트 칸</td><td>앱</td><td>빌드 때 <code>LUIL_STYLE</code>의 JSON. 실행 중에는 <code>ui_frame::style</code>과 레이아웃에 같은 포인터</td><td>앱이 새 값을 지을 때</td></tr>
+              <tr><td>라이트 모드, 고대비와 그 시스템 색, OS 키 컬러, 움직임 줄이기, 투명 효과</td><td>OS. host가 읽는다</td><td><code>system_appearance</code> — <code>current_system_appearance()</code>로 묻거나 메시지로 받는다</td><td>OS가 바꿀 때</td></tr>
+              <tr><td>이번 frame의 테마와 팔레트</td><td>아무도 들지 않는다</td><td><code>draw_context::theme</code> · <code>draw_context::palette</code></td><td>frame마다 새로 짓는다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout key"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">고대비는 앱 스타일과 키 컬러보다 세다</span>고대비는 사용자가 OS에서 고르는 접근성 설정이다. 선호가 <code>dark</code>여도, 앱이 키 컬러와 스타일을 바꿨어도 고대비가 켜져 있으면 팔레트는 OS가 준 시스템 색으로 지어진다.</div></div>
+
+        <h3>테마가 정해지는 길</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>순서</th><th>누가</th><th>하는 일</th></tr></thead>
+            <tbody>
+              <tr><td>1</td><td>logic thread</td><td>앱이 <code>make_frame</code>에서 선호(<code>ui_frame::appearance</code>)와 스타일 포인터(<code>ui_frame::style</code>)를 싣는다. 스타일이 비면 내장 스타일이다.</td></tr>
+              <tr><td>2</td><td>UI thread</td><td>host가 캐시해 둔 OS 값으로 <code>resolve_color_theme</code>을 부른다. 고대비가 가장 세고, <code>system</code>만 OS를 따른다.</td></tr>
+              <tr><td>3</td><td>UI thread</td><td>팔레트 하나를 짓는다. 고대비면 OS의 시스템 색으로(<code>high_contrast_palette_for</code>), 아니면 스타일의 중립 색 위에 키 컬러를 얹는다(<code>compose_palette</code>).</td></tr>
+              <tr><td>4</td><td>UI thread</td><td>그 팔레트가 <code>draw_context::palette</code>로 tree 전체에 내려간다. Win32에서는 창 테두리(DWM)와 웹뷰 바닥색도 같은 팔레트를 본다(<code>win32_window.cpp:2356</code>, <code>:2380</code>).</td></tr>
+              <tr><td>5</td><td>element</td><td>config의 역할을 팔레트의 칸으로 바꿔 칠한다. <code>label_color_role::dim</code>이면 <code>secondary_foreground</code>, 기본 버튼이면 <code>accent</code>와 <code>accent_foreground</code>다.</td></tr>
+              <tr><td>6</td><td>다음 frame</td><td>선호·스타일·OS 값 가운데 하나가 바뀌면 다음 그리기부터 새 팔레트다. element는 하나도 손대지 않는다.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <p>2단계가 푸는 규칙은 아래 표와 같다. 근거는 <code>src/theme/ui_theme.cpp</code>의 <code>resolve_color_theme</code>이고, <code>tests/ui_theme_tests.cpp:483</code>이 같은 짝을 잠근다.</p>
+        </div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>선호</th><th>고대비</th><th>OS의 앱 모드</th><th>결과 (<code>color_theme</code>)</th></tr></thead>
+            <tbody>
+              <tr><td>어느 값이든</td><td>켜짐</td><td>—</td><td><code>high_contrast</code></td></tr>
+              <tr><td><code>light</code></td><td>꺼짐</td><td>—</td><td><code>light</code></td></tr>
+              <tr><td><code>dark</code></td><td>꺼짐</td><td>—</td><td><code>dark</code></td></tr>
+              <tr><td><code>system</code></td><td>꺼짐</td><td>밝음</td><td><code>light</code></td></tr>
+              <tr><td><code>system</code></td><td>꺼짐</td><td>어두움</td><td><code>dark</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="code" data-lang="cpp" data-src="src/theme/ui_theme.cpp:442-457" data-path="src/theme/ui_theme.cpp" data-start="442"><script type="text/plain">
+    color_theme resolve_color_theme(const theme_preference preference, const bool high_contrast, const bool system_prefers_light) noexcept
+    {
+        // 고대비는 접근성 설정이라 어떤 선호보다 세다.
+        if (high_contrast)
+            return color_theme::high_contrast;
+        switch (preference)
+        {
+        case theme_preference::light:
+            return color_theme::light;
+        case theme_preference::dark:
+            return color_theme::dark;
+        case theme_preference::system:
+        default:
+            return system_prefers_light ? color_theme::light : color_theme::dark;
+        }
+    }
+</script></div>
+
+        <h3>실습: 팔레트 조합기</h3>
+        <div class="prose">
+          <p>테마와 내장 키 컬러를 고르면 luil이 그 조합으로 짓는 팔레트에서 채운 강조 위 글자가 흰색인지 검정인지를 밝기 수와 함께 보이고, 같은 색으로 견본을 그린다. <a class="xref" href="theming.html#lab">테마와 스타일</a>의 실습과 같은 것이다. 거기서는 팔레트의 모든 칸(색 56개)과 칸마다의 합성 식을 표로도 본다. 이 문서에서는 그 표를 접어 두었다.</p>
+        </div>
+        <div class="lw" data-title="팔레트 조합기" data-surface="color_palette_for · compose_palette · foreground_on" data-reset id="th-lab">
+          <div class="lw-body"></div>
+          <div class="lw-foot">옮긴 것: <code>with_alpha</code>·<code>relative_luminance</code>·<code>is_dark_background</code>·<code>foreground_on</code>·<code>compose_palette</code>·<code>high_contrast_palette_for</code>·<code>color_palette_for</code>(<code>assets/thememodel.js</code>). 데이터는 <code>assets/style.json</code>·<code>assets/accents.json</code>을 스크립트로 옮겼고 원본과 같은지 견주었다. 대조: 이 커밋의 <code>src/theme</code>를 컴파일한 프로그램의 출력과 팔레트 51개(25 키 컬러 × dark·light + 기본 고대비)의 색 2,856칸, 상대 밝기 4,452건, 알파 10,001건이 모두 같다. <strong>눌림의 대비는 luil이 셈하는 값이 아니다.</strong> 기본 버튼은 눌림 바탕 <code>accent_pressed</code>(<code>accent</code>의 알파 0.70)를 아래 바탕 위에 칠하므로, 그 색을 고른 바탕에 알파로 얹은 값(test의 <code>composite_over</code> 꼴)으로 이 문서가 셈했다. 화면에서 잰 값이 아니다. 고대비는 OS 색을 모를 때의 기본값(검정 바탕)만 보인다. 실행 시점 시스템 키 컬러(<code>make_system_accent</code>)는 옮기지 않았다. 견본 그림은 luil의 실제 렌더링이 아니라 같은 색으로 그린 재현이다.</div>
+        </div>
+      </section>
+
+      <section class="sec" id="usage" data-tab="사용 예">
+        <header class="sec-head">
+          <h2>선호를 앱 상태로 들고 frame마다 싣는다</h2>
+          <p class="lede">시스템 테마를 따르는 데는 할 일이 없다. 선호를 바꾸는 화면이 있으면 앱이 값을 들고 frame에 싣는다. <code>examples/demo</code>의 테마 페이지가 그 꼴이다.</p>
+        </header>
+        <div class="code" data-lang="cpp" data-src="examples/demo/theme_page.h:78-82,109" data-path="examples/demo/theme_page.h" data-start="78"><script type="text/plain">
+        // 셸이 frame에 싣는 유효 선호다.
+        [[nodiscard]] const luil::appearance_settings& appearance() const noexcept
+        {
+            return appearance_;
+        }
+⋯@109
+        luil::appearance_settings appearance_ {};
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/theme_page.cpp:105-114" data-path="examples/demo/theme_page.cpp" data-start="105"><script type="text/plain">
+        if (const auto* const theme { message.get<theme_intent>() }; theme != nullptr)
+        {
+            appearance_.theme = theme->theme;
+            return true;
+        }
+        if (const auto* const accent { message.get<accent_intent>() }; accent != nullptr)
+        {
+            appearance_.accent_id = accent->id;
+            return true;
+        }
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:925-928" data-path="examples/demo_main.cpp" data-start="925"><script type="text/plain">
+                auto frame { std::make_shared<luil::win32::ui_frame>() };
+                frame->tree = std::make_shared<const luil::ui_tree>(std::move(root));
+                frame->appearance = theme_.appearance();
+                frame->backdrop = theme_.backdrop();
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>앱은 <code>appearance_settings</code> 하나를 상태로 든다. 기본값은 선호 <code>system</code>, 키 컬러 <code>default_accent_id</code>(빌드 기본 <code>mint</code>)다.</li>
+            <li>선호를 바꾸는 메시지(<code>theme_intent</code>, <code>accent_intent</code>)는 앱의 것이다. <code>handle</code>이 상태를 고치면 다음 frame의 <code>frame->appearance</code>가 새 값이다.</li>
+            <li>frame은 매번 새 값이다. <code>appearance</code>를 싣지 않은 frame은 기본값(<code>system</code>·<code>mint</code>)으로 그려진다.</li>
+            <li>고른 선호가 어떤 팔레트가 되는지는 라이브러리가 맡는다. 앱은 <code>color_theme</code>을 따로 셈하지 않는다.</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-system">시스템 테마 따르기</h3>
+        <div class="prose">
+          <p>할 일이 없다. host가 frame마다 선호와 OS 값으로 테마를 푼다. Win32의 그 자리는 아래와 같다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-src="src/win32/win32_window.cpp:2332-2341" data-path="src/win32/win32_window.cpp" data-start="2332"><script type="text/plain">
+            // 테마·키 컬러·글꼴 선호를 state에 옮긴다.
+            // frame을 아직 받지 못했으면 기본값(system·mint)이다.
+            // 반환된 typeface는 render 호출 동안 살아 있어야 한다.
+            [[nodiscard]] sk_sp<SkTypeface> apply_frame_appearance(frame_state& state, const ui_frame* const frame) override
+            {
+                const appearance_settings appearance { frame != nullptr ? frame->appearance : appearance_settings {} };
+                // 고대비 여부는 밝은 모드처럼 캐시를 읽는다.
+                // 매 frame·표면마다 시스템 호출을 반복하지 않고 WM_SETTINGCHANGE가 갱신한다.
+                state.theme = resolve_color_theme(appearance.theme, system_.high_contrast, system_.prefers_light);
+                state.accent_id = appearance.accent_id;
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>host는 frame을 하나도 받기 전에도 기본값(<code>system</code>·<code>mint</code>)으로 푼다.</li>
+            <li>OS가 다크 모드로 바뀌면 host가 OS 값을 다시 읽고 모든 표면을 다시 칠한다. Win32는 설정·색·DWM 색소·테마 메시지를 한 갈래에서 받는다(<code>src/win32/win32_window.cpp:1323</code>).</li>
+            <li>바뀐 순간을 앱이 <strong>알아야</strong> 할 때만 delegate 훅을 넓힌다(<a class="xref" href="#events">이벤트</a>). 그리기에는 필요 없다.</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-dark">늘 다크로 고정</h3>
+        <div class="prose">
+          <p>선호를 <code>dark</code>로 싣는다. 동영상 예제는 버튼 하나로 <code>system</code> → <code>dark</code> → <code>light</code>를 돌고, frame에는 그 선호만 싣는다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-src="examples/video/main.cpp:108-115" data-path="examples/video/main.cpp" data-start="108"><script type="text/plain">
+                case command::change_theme:
+                    if (theme_ == luil::theme_preference::system)
+                        theme_ = luil::theme_preference::dark;
+                    else if (theme_ == luil::theme_preference::dark)
+                        theme_ = luil::theme_preference::light;
+                    else
+                        theme_ = luil::theme_preference::system;
+                    break;
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/video/main.cpp:203-204" data-path="examples/video/main.cpp" data-start="203"><script type="text/plain">
+                auto frame { std::make_shared<luil::ui_frame>() };
+                frame->appearance.theme = theme_;
+</script></div>
+        <div class="prose">
+          <p>처음부터 다크로 고정하는 가장 짧은 꼴은 아래다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-label="늘 다크 (직접 작성)" data-compile="tu"><script type="text/plain">
+#include "luil/app/app_host.h"
+
+#include <memory>
+#include <utility>
+
+namespace sample {
+    // 고대비가 아니면 OS가 라이트 모드여도 늘 다크로 그린다. 고대비만 이 선호보다 세다 (resolve_color_theme).
+    [[nodiscard]] std::shared_ptr<const luil::ui_frame> make_dark_frame(std::shared_ptr<const luil::ui_tree> tree)
+    {
+        auto frame { std::make_shared<luil::ui_frame>() };
+        frame->tree = std::move(tree);
+        frame->appearance.theme = luil::theme_preference::dark;
+        return frame;
+    }
+}
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>다크 테마의 내장 중립 색은 창 <code>#1e1e1e</code>, 표면 <code>#2d2d30</code>, 글자 <code>#ffffff</code>다. 라이트는 창 <code>#f8f8f8</code>, 표면 <code>#ffffff</code>, 글자 <code>#1f1f1f</code>다(<code>assets/style.json</code>).</li>
+            <li>창 테두리의 명암은 테마 이름이 아니라 <code>is_dark_background(window_background)</code>가 정한다. 스타일이 "dark" 칸에 밝은 바탕을 두면 Windows의 DWM 창 그림도 밝은 쪽을 따른다. 고대비에서는 건드리지 않는다(<code>src/win32/win32_window.cpp:2372</code>).</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-accent">키 컬러 바꾸기</h3>
+        <div class="prose">
+          <p><strong>실행 중(사용자 설정).</strong> 위 첫 예제의 <code>handle</code>이 <code>appearance_.accent_id</code>를 바꾸는 것이 전부다. 고르는 id는 카탈로그의 id(<code>blue</code>, <code>mint</code>…)이거나 예약 id <code>system</code>(<code>system_accent_id</code>)이다.</p>
+        </div>
+        <div class="prose">
+          <ul>
+            <li>목록에 없는 id는 그리기에서 기본 id로 물러서고, 저장된 값은 그대로 둔다.</li>
+            <li><code>system</code>은 OS가 키 컬러를 알려 준 동안만 선다. 서지 않으면 기본색이다. 플랫폼마다 서는지가 다르다(<a class="xref" href="#platforms">플랫폼</a>).</li>
+          </ul>
+        </div>
+        <div class="prose"><p><strong>빌드 때(앱의 기본 키 컬러).</strong> 기본 id를 카탈로그의 다른 id로 준다. 모르는 id의 물러설 곳과 설정의 초기값이 함께 바뀐다. 소문자·숫자·하이픈만 받고 <code>system</code>은 막는다.</p></div>
+        <div class="code" data-lang="cmake" data-src="CMakeLists.txt:79-91" data-path="CMakeLists.txt" data-start="79"><script type="text/plain">
+# 키 컬러 정의는 JSON에서 빌드 시점에 만든다.
+# 소비자는 자기 카탈로그 JSON으로 바꿔칠 수 있다
+# (같은 스키마여야 하며 LUIL_DEFAULT_ACCENT_ID를 담아야 한다).
+set(LUIL_ACCENT_CATALOG "${PROJECT_SOURCE_DIR}/assets/accents.json"
+    CACHE FILEPATH "Accent catalog JSON embedded at build time.")
+set(LUIL_DEFAULT_ACCENT_ID "mint" CACHE STRING "Default accent id in the embedded catalog.")
+if(NOT LUIL_DEFAULT_ACCENT_ID MATCHES "^[a-z0-9-]+$" OR LUIL_DEFAULT_ACCENT_ID STREQUAL "system")
+    message(FATAL_ERROR "LUIL_DEFAULT_ACCENT_ID must be a non-reserved accent id.")
+endif()
+configure_file("${LUIL_CMAKE_DIRECTORY}/accent_defaults.h.in"
+    "${LUIL_GENERATED_INCLUDE_DIRECTORY}/luil/generated/accent_defaults.h" @ONLY)
+set(LUIL_GENERATED_ACCENTS
+    "${LUIL_GENERATED_INCLUDE_DIRECTORY}/luil/generated/accents.h")
+</script></div>
+        <div class="prose">
+          <p>임의의 색을 키 컬러로 등록하려면 카탈로그 JSON(<code>LUIL_ACCENT_CATALOG</code>)을 바꿔 다시 빌드한다. 실행 중에 카탈로그에 항목을 더하는 공개 함수는 없다. 실행 시점 항목은 OS가 채우는 <code>system</code> 하나뿐이다. 카탈로그 JSON의 스키마와 25항목은 <a class="xref" href="theming.html#build-style-json">테마와 스타일</a>에 있다.</p>
+        </div>
+
+        <h3 id="usage-pick">사용자가 고르게 하기</h3>
+        <div class="prose">
+          <p>설정 화면에는 라이브러리의 피커 둘을 쓴다. 값은 앱이 들고, 피커는 고르라는 메시지만 낸다. 테마는 <a class="xref" href="c-theme-picker.html">테마 피커</a>(라이트·시스템·다크 카드 셋), 키 컬러는 <a class="xref" href="c-accent-picker.html">강조색 피커</a>(색상 견본)다. 두 피커의 메시지가 위 첫 예제의 <code>theme_intent</code>·<code>accent_intent</code> 자리에 온다.</p>
+        </div>
+
+        <h3 id="usage-style">앱 스타일 바꾸기</h3>
+        <div class="prose">
+          <p>스타일은 사용자 설정이 아니라 앱의 것이다. 두 테마의 중립 색, tone(키 컬러 위에 얹는 알파), 치수, 컴포넌트 칸이 든다. 길이 둘이다. 빌드 때 JSON을 구워 넣거나, 실행 중에 코드로 값을 짓는다.</p>
+        </div>
+        <div class="prose"><p><strong>빌드 때.</strong> <code>LUIL_STYLE</code>이 가리키는 JSON이 내장 스타일이 된다. 가장 안전한 길은 <code>assets/style.json</code>을 통째로 복사해 바꾸는 것이다. 아래는 복사본에서 바꾼 칸만 보인 것이다. 이것만으로는 스타일 파일이 아니다(필수 키가 모두 있어야 한다).</p></div>
+        <div class="code" data-lang="cmake" data-src="CMakeLists.txt:92-97" data-path="CMakeLists.txt" data-start="92"><script type="text/plain">
+# 중립 색·tone·치수(스타일)도 JSON에서 빌드 시점에 만든다.
+# 소비자는 자기 파일로 바꿔칠 수 있다 (같은 스키마여야 한다 — 생성 script가 검사한다).
+set(LUIL_STYLE "${PROJECT_SOURCE_DIR}/assets/style.json"
+    CACHE FILEPATH "Style JSON (neutral palettes, accent tones, metrics) embedded at build time.")
+set(LUIL_GENERATED_STYLE
+    "${LUIL_GENERATED_INCLUDE_DIRECTORY}/luil/generated/ui_style.h")
+</script></div>
+        <div class="code" data-lang="json" data-label="복사본에서 바꾼 칸 (직접 작성)"><script type="text/plain">
+{
+    "dark": { "windowBackground": "#1a1b26", "surfaceBackground": "#24283b" },
+    "light": { "windowBackground": "#fafaff" },
+    "tones": { "rowSelection": 0.30 },
+    "metrics": { "controlCornerRadius": 6, "fontWeights": { "title": "semibold" } },
+    "tabBar": { "variant": "connected" },
+    "popup": { "corner": "roundSmall" }
+}
+</script></div>
+        <div class="prose">
+          <p>JSON을 바꾸면 라이브러리를 다시 빌드한다. 설치된 바이너리가 실행 중에 JSON을 읽는 기능이 아니다. 키 검사·색 꼴·허용 값은 <a class="xref" href="theming.html#build-style-json">스타일 JSON과 카탈로그</a>에 있다.</p>
+        </div>
+        <div class="prose"><p><strong>실행 중.</strong> 내장 스타일을 복사해 바꿀 칸만 고친 <code>ui_style</code>을 짓고, 같은 포인터를 frame과 레이아웃에 함께 준다. 바꿀 때는 새 값을 지어 포인터를 갈아 끼운다. 다음 frame부터 새 값이다.</p></div>
+        <div class="code" data-lang="cpp" data-label="스타일을 짓고 싣기 (직접 작성)" data-compile="tu"><script type="text/plain">
+#include "luil/app/app_host.h"
+#include "luil/theme/ui_style.h"
+#include "luil/ui/ui_tree.h"
+
+#include <memory>
+#include <utility>
+
+namespace sample {
+    // 앱이 고르는 스타일 묶음이다. 바꿀 때마다 새 값을 짓고 포인터를 갈아 끼운다.
+    [[nodiscard]] std::shared_ptr<const luil::ui_style> make_style(const bool brand)
+    {
+        luil::ui_style style { luil::default_ui_style() };
+        if (brand)
+        {
+            style.dark.window_background = luil::make_ui_color(26, 27, 38);
+            style.dark.surface_background = luil::make_ui_color(36, 40, 59);
+            style.light.window_background = luil::make_ui_color(250, 250, 255);
+            style.tones.row_selection = 0.30f;
+            style.metrics.control_corner_radius = 6.0f;
+            style.tab_bar.variant = luil::tab_bar_variant::connected;
+            // JSON 키가 없다. 코드로만 정한다.
+            style.text.wrap_policy = luil::line_break_policy::unicode;
+        }
+        return std::make_shared<const luil::ui_style>(std::move(style));
+    }
+
+    // logic thread가 frame을 지을 때다. 레이아웃과 그리기에 같은 포인터를 준다.
+    [[nodiscard]] std::shared_ptr<const luil::ui_frame> publish(const std::shared_ptr<const luil::ui_style>& style, std::unique_ptr<luil::ui_element> root, const float width, const float height, const float scale)
+    {
+        auto frame { std::make_shared<luil::ui_frame>() };
+        frame->tree = std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::move(root), { 0.0f, 0.0f, width, height }, scale, {}, nullptr, style.get()));
+        frame->style = style;
+        return frame;
+    }
+}
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>팔레트와 그리기 치수는 <code>frame->style</code>에서, 컴포넌트 칸(탭 바 모양)·텍스트 크기·줄 나눔 정책은 레이아웃 문맥(<code>make_arranged_tree</code>의 <code>style</code> 인자)에서 읽는다. 한쪽에만 주면 잰 텍스트 폭과 그린 텍스트가 어긋난다.</li>
+            <li><code>ui_style {}</code>로 시작하지 않는다. 중립 색이 모두 0(투명 검정)이다. <code>default_ui_style()</code>을 복사해 시작한다.</li>
+            <li>이 갈래를 앱 수준에서 보이는 예제는 저장소에 없다. 두 데모는 <code>style</code> 포인터를 비워 두고 frame에 스타일을 싣지 않는다. 실린 스타일이 팔레트가 되는 것은 host의 비공개 헤더를 쓰는 test가 잠근다.</li>
+          </ul>
+        </div>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">스타일 JSON을 실행 중에 읽는 기능은 없다</span>설계 문서가 말하는 스타일 파서와 파일 핫 리로드는 이 저장소의 공개 헤더·구현·예제·test 어디에도 없다. 실행 중에 스타일을 바꾸는 길은 코드로 <code>ui_style</code> 값을 짓는 것뿐이다.</div></div>
+
+        <h3 id="usage-palette">앱이 팔레트를 쥘 때</h3>
+        <div class="prose">
+          <p>웹뷰에 넘길 색이나 이미지로 내보낼 색처럼 앱이 팔레트 값을 손에 쥐어야 하면 host와 같은 갈래를 밟는다. 요점은 고대비 갈래에서 OS의 시스템 색을 쓰는 것이다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-label="host와 같은 팔레트 (직접 작성)" data-compile="tu"><script type="text/plain">
+#include "luil/theme/appearance.h"
+#include "luil/theme/ui_style.h"
+#include "luil/theme/ui_theme.h"
+
+namespace sample {
+    // 앱이 팔레트를 손에 쥐어야 할 때다 (웹뷰에 넘길 색, 이미지 파일로 내보낼 색 등).
+    // host의 frame_palette와 같은 갈래를 밟는다: 고대비면 OS 색, 아니면 스타일 + 키 컬러.
+    [[nodiscard]] luil::ui_color_palette app_palette(const luil::appearance_settings& settings, const luil::ui_style& style)
+    {
+        const luil::system_appearance system { luil::current_system_appearance() };
+        const luil::color_theme theme { luil::resolve_color_theme(settings.theme, system.high_contrast, system.prefers_light) };
+        if (theme == luil::color_theme::high_contrast)
+            return luil::high_contrast_palette_for(system.contrast_colors);
+        return luil::color_palette_for(style, theme, luil::accent_for(settings.accent_id));
+    }
+}
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>current_system_appearance()</code>는 어느 thread에서나 부른다. 첫 관찰 전에는 기본값이고, host는 첫 관찰을 첫 frame 전에 한다.</li>
+            <li>공개 <code>color_palette_for</code>는 OS를 모른다. 고대비 테마를 넘기면 기본 <code>high_contrast_colors {}</code>(검정 바탕)로 짓는다. 사용자의 고대비 색이 필요하면 위처럼 <code>high_contrast_palette_for(system.contrast_colors)</code>를 부른다.</li>
+            <li>배경 효과가 선 창의 캡션 바탕 바꿈은 이 셈에 들지 않는다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="config" data-tab="설정">
+        <header class="sec-head">
+          <h2>선호·테마·키 컬러·스타일의 구조체</h2>
+          <p class="lede">선언 원문과 칸 표다. 팔레트의 모든 칸(색 56개)과 스타일 JSON의 전체 표는 <a class="xref" href="theming.html#config">테마와 스타일</a>에 있다.</p>
+        </header>
+        <div class="tabs">
+          <section data-tab="선호">
+            <div class="code" data-lang="cpp" data-src="include/luil/theme/appearance.h:10-50" data-path="include/luil/theme/appearance.h" data-start="10"><script type="text/plain">
+    // 화면 테마 선호다.
+    // `system`은 OS 설정을 따르며, 실제 팔레트 선택은 표시 계층이 고대비 여부와 함께 해석한다.
+    enum class theme_preference
+    {
+        system,
+        light,
+        dark,
+    };
+
+    // 앱 단위 외양 설정이다.
+    // 외양은 사용자·기기 단위 값이라 이것이 기준 계층이고,
+    // 더 좁은 범위는 `appearance_overrides`로만 덮어쓴다.
+    struct appearance_settings
+    {
+        theme_preference theme { theme_preference::system };
+        // 키 컬러 id다.
+        // 표시 계층의 목록(assets/accents.json)에 없으면
+        // 그쪽이 기본색으로 물러서고 저장된 값은 그대로 둔다.
+        std::u8string accent_id { default_accent_id };
+
+        [[nodiscard]] bool operator==(const appearance_settings&) const noexcept = default;
+    };
+
+    // 좁은 범위가 덮어쓴 외양만 담는다.
+    // 값이 없는 항목은 앱 설정을 따르며, 직렬화할 때도 정의된 키만 남는다.
+    struct appearance_overrides
+    {
+        std::optional<theme_preference> theme {};
+        // 빈 문자열은 정의로 보지 않는다.
+        //  - 고를 수 있는 색은 항상 id가 있다.
+        std::optional<std::u8string> accent_id {};
+
+        [[nodiscard]] bool operator==(const appearance_overrides&) const noexcept = default;
+        // 모든 항목이 "앱 설정 따름"이다.
+        // 저장 측이 외양 항목을 통째로 생략할지 정하는 판정이다.
+        [[nodiscard]] bool empty() const noexcept;
+    };
+
+    // 앱 단위 외양 위에 override를 얹은 유효 값이다.
+    // 표시 계층은 이 결과만 본다.
+    [[nodiscard]] appearance_settings apply_overrides(const appearance_settings& base, const appearance_overrides& overrides);
+</script></div>
+            <div class="table-wrap">
+              <table class="t">
+                <thead><tr><th>칸</th><th>기본값</th><th>뜻</th></tr></thead>
+                <tbody>
+                  <tr><td><code>appearance_settings::theme</code></td><td><code>system</code></td><td>테마 선호. 고대비는 선호가 아니라 OS 상태다</td></tr>
+                  <tr><td><code>appearance_settings::accent_id</code></td><td><code>default_accent_id</code> (빌드 기본 <code>mint</code>)</td><td>키 컬러 id. 목록에 없으면 그리기만 기본색이고 저장된 값은 그대로다</td></tr>
+                  <tr><td><code>appearance_overrides::theme</code> · <code>accent_id</code></td><td>빈 값 (<code>std::optional</code>)</td><td>좁은 범위의 덮어쓰기. 값이 있는 칸만 <code>apply_overrides</code>가 바꾼다</td></tr>
+                  <tr><td><code>font_settings::ui_family</code> · <code>code_family</code></td><td>빈 문자열 (내장 폰트)</td><td>UI·고정폭 폰트 가족. 설치되지 않은 이름도 값은 그대로 두고 표시만 내장 폰트다. 스타일이 아니라 사용자 설정이다(<code>ui_frame::fonts</code>)</td></tr>
+                  <tr><td><code>theme_preference_name</code> · <code>parse_theme_preference</code></td><td>—</td><td>JSON에 적는 이름 <code>"system"</code>·<code>"light"</code>·<code>"dark"</code>의 왕복. 모르는 이름이면 거짓이고 대상은 그대로다(<code>tests/ui_theme_tests.cpp:522</code>)</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="prose"><p><code>appearance_overrides</code>·<code>font_overrides</code>·<code>apply_overrides</code>는 저장소의 라이브러리·예제·test 어디에서도 쓰지 않는다. <code>ui_frame</code>에도 보조 창 <code>ui_window</code>에도 덮어쓰기 칸이 없다. 앱이 합친 결과를 <code>ui_frame::appearance</code>에 싣는 데 쓰는 도구다.</p></div>
+          </section>
+          <section data-tab="OS 상태">
+            <div class="code" data-lang="cpp" data-src="include/luil/theme/ui_theme.h:11-20,340-353" data-path="include/luil/theme/ui_theme.h" data-start="11"><script type="text/plain">
+    using ui_color = std::uint32_t;
+
+    enum class color_theme
+    {
+        dark,
+        // 밝은 바탕이다.
+        // 설정의 선호나 OS 설정이 고른다.
+        light,
+        high_contrast,
+    };
+⋯@340
+    struct system_appearance
+    {
+        bool prefers_light { false };
+        bool high_contrast { false };
+        high_contrast_colors contrast_colors {};
+        std::optional<ui_color> accent {};
+        bool reduce_motion { false };
+        bool transparency { true };
+
+        [[nodiscard]] bool operator==(const system_appearance&) const noexcept = default;
+    };
+
+    // host가 마지막으로 읽은 값이다. 첫 관찰 전에는 기본값이다.
+    [[nodiscard]] system_appearance current_system_appearance() noexcept;
+</script></div>
+            <div class="table-wrap">
+              <table class="t">
+                <thead><tr><th>칸</th><th>기본값</th><th>뜻</th></tr></thead>
+                <tbody>
+                  <tr><td><code>color_theme</code></td><td>—</td><td>그리기가 쓰는 테마 셋(<code>dark</code>·<code>light</code>·<code>high_contrast</code>). 선호와 달리 <code>system</code>이 없고 <code>high_contrast</code>가 있다. <code>resolve_color_theme</code>의 결과다</td></tr>
+                  <tr><td><code>system_appearance::prefers_light</code></td><td><code>false</code></td><td>OS의 앱 모드가 라이트인가. <code>system</code> 선호가 이 값을 따른다</td></tr>
+                  <tr><td><code>system_appearance::high_contrast</code></td><td><code>false</code></td><td>고대비가 켜져 있는가. 어떤 선호보다 세다</td></tr>
+                  <tr><td><code>system_appearance::contrast_colors</code></td><td>검정 바탕 기본값</td><td>고대비의 시스템 색 여덟(<code>high_contrast_colors</code>). 고대비가 꺼져 있으면 observer가 기본값으로 지운다</td></tr>
+                  <tr><td><code>system_appearance::accent</code></td><td>빈 값</td><td>OS의 키 컬러. 있으면 host가 <code>set_system_accent</code>로 <code>system</code> 항목을 세운다</td></tr>
+                  <tr><td><code>system_appearance::reduce_motion</code></td><td><code>false</code></td><td>움직임 줄이기. element와 앱 둘 다에 닿는다</td></tr>
+                  <tr><td><code>system_appearance::transparency</code></td><td><code>true</code></td><td>투명 효과. 꺼지면 배경 효과를 깔지 않는다</td></tr>
+                  <tr><td><code>current_system_appearance()</code></td><td>—</td><td>host가 마지막으로 읽은 값. 어느 thread에서나 부른다. 첫 관찰 전에는 기본값이다</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+          <section data-tab="키 컬러">
+            <div class="code" data-lang="cpp" data-src="include/luil/theme/ui_theme.h:56-124" data-path="include/luil/theme/ui_theme.h" data-start="56"><script type="text/plain">
+    // 키 컬러 하나가 한 테마에서 맡는 네 역할이다.
+    // 값은 assets/accents.json에서 빌드 시점에 들어온다.
+    struct accent_color_set
+    {
+        // 채움·테두리·상태 표시의 기본 색이다.
+        ui_color accent { 0 };
+        // 위 요소의 hover다.
+        ui_color hover { 0 };
+        // 낮은 알파로 겹치는 옅은 강조 바탕이다 (배지·토글 트랙·선택 행).
+        ui_color soft { 0 };
+        // 바탕 위 강조 글자다 (설정 행 제목·강조 버튼 라벨).
+        ui_color emphasis_foreground { 0 };
+
+        [[nodiscard]] bool operator==(const accent_color_set&) const noexcept = default;
+    };
+
+    // 고를 수 있는 키 컬러 하나다.
+    // 문자열은 생성 표를 가리키는 정적 수명이다.
+    struct accent_definition
+    {
+        std::u8string_view id {};
+        std::u8string_view label {};
+        // 설정의 색 동그라미다.
+        // 테마와 무관한 대표색이다.
+        ui_color swatch { 0 };
+        accent_color_set dark {};
+        accent_color_set light {};
+
+        [[nodiscard]] const accent_color_set& for_theme(color_theme theme) const noexcept;
+    };
+
+    // 앱 설정이 모르는 id를 담고 있을 때 물러설 기본 키 컬러다.
+    // default_accent_id는 LUIL_DEFAULT_ACCENT_ID로 구성하며 appearance.h가 제공한다.
+
+    // 빌드 시점에 내장된 키 컬러 목록이다.
+    // 순서는 JSON 그대로다.
+    [[nodiscard]] std::span<const accent_definition> accent_catalog() noexcept;
+    // id로 찾는다.
+    // 없으면 기본 키 컬러다.
+    //  - 저장된 값은 지우지 않는다.
+    // 참조가 아니라 값이다 — 참조는 답의 수명을 정적 표에 묶는 계약이라,
+    // 표 밖에서 합성되는 항목이 설 수 없다.
+    [[nodiscard]] accent_definition accent_for(std::u8string_view id) noexcept;
+    // 목록에 그 id가 있는지다.
+    // 설정을 읽을 때 경고를 남길지 판정한다.
+    [[nodiscard]] bool accent_exists(std::u8string_view id) noexcept;
+    // 키 컬러의 이름을 라이브러리 언어(`set_text_languages`)로 고른다. 카탈로그에 그 언어가 없으면 `label`이다.
+    //  - 프레임마다 견본 수만큼 부르므로 라이브러리 표에서 고른 언어를 잠금 없이 읽는다. 표에 없는 언어는 고르지 않는다.
+    [[nodiscard]] std::u8string_view accent_label(const accent_definition& accent) noexcept;
+
+    // 실행 시점 항목이 쓰는 예약 id다.
+    // 정적 목록(assets/accents.json)은 이 id를 가질 수 없다 — 생성이 거른다.
+    inline constexpr std::u8string_view system_accent_id { u8"system" };
+
+    // OS가 알려 준 키 컬러 하나로 시스템 accent 항목을 합성한다.
+    // 입력의 알파는 무시하고 역할은 전부 불투명이다.
+    // 내장 표와 같은 OKLCH 자리(고정 밝기 사다리·색상 보존·채도 상한)에 세우므로
+    // 정적 항목들 곁에 두어도 다른 규칙으로 만든 색처럼 보이지 않는다.
+    [[nodiscard]] accent_definition make_system_accent(ui_color key) noexcept;
+
+    // 실행 시점 항목을 세우거나 거둔다.
+    // platform이 OS accent를 읽어 부른다. 빈 값은 "OS가 답하지 않았다"이고 항목이 내려간다.
+    // 어느 스레드에서든 안전하다 — 키 하나만 원자로 바꾸고, 조회가 그때마다 합성한다.
+    //  - 항목을 통째로 저장하면 읽는 중에 바뀌는 자리가 생긴다.
+    void set_system_accent(std::optional<ui_color> key) noexcept;
+    // 실행 시점 항목이다. 서 있지 않으면 빈 값이다.
+    // 정적 목록(accent_catalog)에는 넣지 않는다 — span은 정적 수명·연속 배열의
+    // 계약이라 실행 시점 항목이 낄 수 없다. 목록을 보여 주는 쪽이 곁에 세운다.
+    [[nodiscard]] std::optional<accent_definition> system_accent() noexcept;
+</script></div>
+            <div class="table-wrap">
+              <table class="t">
+                <thead><tr><th>이름</th><th>하는 일</th></tr></thead>
+                <tbody>
+                  <tr><td><code>accent_catalog()</code></td><td>빌드 때 내장된 25항목을 JSON 순서대로. 정적 수명의 연속 배열이라 실행 시점 항목은 끼지 않는다</td></tr>
+                  <tr><td><code>accent_for(id)</code></td><td>값으로 돌려준다. <code>system</code>이면 실행 시점 항목, 다음은 카탈로그, 없으면 기본 id다. 저장된 id는 지우지 않는다</td></tr>
+                  <tr><td><code>accent_exists(id)</code></td><td>그 id가 지금 서 있는가. 저장된 <code>system</code>은 OS가 답했을 때만 참이다</td></tr>
+                  <tr><td><code>accent_label(accent)</code></td><td>이름을 라이브러리 언어로 고른다. <code>accent_definition::label</code>은 늘 <code>ko</code> 텍스트다(<code>tests/ui_theme_tests.cpp:167</code>)</td></tr>
+                  <tr><td><code>make_system_accent(key)</code> · <code>set_system_accent</code> · <code>system_accent()</code></td><td>OS 키 컬러로 <code>system</code> 항목을 합성하고 세우고 읽는다. 알파는 무시한다. 어느 thread에서나 안전하다</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="prose">
+              <ul>
+                <li>항목 하나는 id, 이름, 대표색(<code>swatch</code>), 테마마다 네 역할(<code>accent</code>·<code>hover</code>·<code>soft</code>·<code>emphasis_foreground</code>)이다. 채운 강조 위의 글자는 카탈로그에 두지 않는다. 팔레트가 바탕 밝기로 고른다(<a class="xref" href="#keyboard">접근성</a>).</li>
+                <li>카탈로그는 <code>assets/accents.json</code>의 25항목이고 기본 id <code>mint</code>는 22번째다. 25개의 색 값은 <a class="xref" href="theming.html#config">테마와 스타일의 키 컬러 25</a> 표에 있다.</li>
+                <li>시스템 항목은 조회할 때마다 OKLab에서 색상을 보존하고 역할마다 밝기를 고정한 사다리(dark 0.58·0.65·0.84·0.90, light 0.49·0.43·0.40)에 세운다(<code>src/theme/ui_theme.cpp:383</code>). OS가 준 색의 밝기는 쓰이지 않고 색상과 채도만 쓰인다.</li>
+              </ul>
+            </div>
+          </section>
+          <section data-tab="팔레트 합성">
+            <div class="code" data-lang="cpp" data-src="include/luil/theme/ui_theme.h:355-381" data-path="include/luil/theme/ui_theme.h" data-start="355"><script type="text/plain">
+    // 시스템 색으로 고대비 팔레트를 합성한다.
+    // 키 컬러도 앱의 중립 색도 쓰지 않고, 강조·선택은 시스템의 hotlight·highlight가 맡는다.
+    [[nodiscard]] ui_color_palette high_contrast_palette_for(const high_contrast_colors& colors) noexcept;
+
+    // 채운 바탕 위의 글자색이다. 흰색과 거의 검정 가운데 그 바탕에 대고 대비가 큰 쪽이다
+    // (`is_dark_background`의 경계). `compose_palette`가 채운 강조·오류 바탕의 글자를 이것으로 짓는다.
+    [[nodiscard]] ui_color foreground_on(ui_color background) noexcept;
+
+    // 중립 색 위에 accent 4역할을 얹고 tone으로 파생 역할을 만든다.
+    // **동적 합성의 진입점이다.** 테마 이름을 묻지 않는다 — 어떤 중립 색과 어떤 accent를
+    // 짝지을지는 부르는 쪽의 일이고, 여기는 그 둘을 한 팔레트로 접기만 한다.
+    // 실행 시점에 색을 계산하는 앱은 이것으로 팔레트를 세우고 `ui_style`로 싣는다.
+    [[nodiscard]] ui_color_palette compose_palette(const neutral_color_palette& neutral, const accent_color_set& accent, const accent_tones& tones = {}) noexcept;
+
+    // 내장 스타일(assets/style.json)의 중립 색 위에 키 컬러를 얹은 팔레트다.
+    // 고대비는 키 컬러를 무시하고 기본 시스템 색(검정 바탕 fallback)으로
+    // 합성한다 — 실제 시스템 색을 아는 platform은 `high_contrast_palette_for`를 쓴다.
+    // 앱이 세운 스타일로 합성하는 오버로드는 ui_style.h에 있다.
+    [[nodiscard]] ui_color_palette color_palette_for(color_theme theme, const accent_definition& accent) noexcept;
+    // 기본 키 컬러(mint)를 쓰는 팔레트다.
+    // 설정을 아직 모르는 경로가 쓴다.
+    [[nodiscard]] ui_color_palette color_palette_for(color_theme theme) noexcept;
+
+    // 설정의 선호를 실제 팔레트 선택으로 바꾼다.
+    // 고대비가 가장 세고, `system`은 OS의 밝은 앱 설정(`system_prefers_light`)을 따른다.
+    [[nodiscard]] color_theme resolve_color_theme(theme_preference preference, bool high_contrast, bool system_prefers_light) noexcept;
+}
+</script></div>
+            <div class="table-wrap">
+              <table class="t">
+                <thead><tr><th>함수</th><th>하는 일</th></tr></thead>
+                <tbody>
+                  <tr><td><code>resolve_color_theme</code></td><td>선호·고대비·OS 앱 모드를 <code>color_theme</code> 하나로 푼다(<a class="xref" href="#overview">개요</a>의 표)</td></tr>
+                  <tr><td><code>compose_palette</code></td><td>중립 색 위에 키 컬러 네 역할을 얹고 tone으로 파생 역할을 만든다. 테마 이름을 묻지 않는 동적 합성의 진입점이다</td></tr>
+                  <tr><td><code>color_palette_for(style, theme, accent)</code></td><td>스타일의 중립 색 위에 키 컬러를 얹은 팔레트. 고대비는 스타일을 무시하고 기본 시스템 색(검정 바탕)으로 짓는다</td></tr>
+                  <tr><td><code>color_palette_for(theme, accent)</code> · <code>color_palette_for(theme)</code></td><td>내장 스타일로 짓는다. 뒤의 것은 기본 키 컬러를 쓴다</td></tr>
+                  <tr><td><code>high_contrast_palette_for</code></td><td>OS가 준 시스템 색으로 고대비 팔레트를 합성한다. 키 컬러도 앱의 중립 색도 쓰지 않는다</td></tr>
+                  <tr><td><code>foreground_on(background)</code></td><td>채운 바탕 위의 글자색. 흰색과 거의 검정 가운데 대비가 큰 쪽이다</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="prose"><p><code>ui_color_palette</code>는 그리기가 보는 팔레트다. 중립 색, 키 컬러 네 역할, 둘에서 파생한 역할이 칸마다 <code>ui_color</code>(<code>0xAARRGGBB</code>)로 든다. 칸 하나하나의 값과 합성 식은 <a class="xref" href="theming.html#lab">테마와 스타일의 실습</a>에서 테마와 키 컬러를 골라 본다. 칸의 뜻은 <code>include/luil/theme/ui_theme.h:222</code>의 주석이 원문이다.</p></div>
+          </section>
+          <section data-tab="스타일">
+            <div class="code" data-lang="cpp" data-src="include/luil/theme/ui_style.h:182-211" data-path="include/luil/theme/ui_style.h" data-start="182"><script type="text/plain">
+    // 앱이 정하는 스타일이다 — 두 테마의 중립 색, accent tone, 치수.
+    // 키 컬러(accent)와 테마 선호는 여기 없다. 그 둘은 사용자 설정(`appearance_settings`)이고,
+    // 이것은 **앱의 것**이라 계층이 다르다: 설정이 바뀌어도 스타일은 그대로다.
+    //
+    // 내장값은 assets/style.json에서 빌드 시점에 만들어진다 (`default_ui_style`).
+    // 앱은 (1) 자기 JSON으로 내장값을 바꿔치거나(LUIL_STYLE), (2) 실행 시점에 값을 세워
+    // `ui_frame::style`로 싣는다. 둘 다 같은 자리로 온다.
+    struct ui_style
+    {
+        neutral_color_palette dark {};
+        neutral_color_palette light {};
+        accent_tones tones {};
+        ui_metrics metrics {};
+        // 컴포넌트 스타일이다. 컴포넌트마다 한 칸이고, 그 컴포넌트가 그리기에서 읽는다
+        // (`arrange_context::app_style`). 막대 config의 `style`이 비어 있으면 이 값이다.
+        tab_bar_style tab_bar {};
+        // popup 창의 모양이다. popup은 tree가 아니라 host가 만드는 창이라 배치 문맥이 아니라 frame의 스타일
+        // (`ui_frame::style`)에서 읽는다.
+        popup_style popup {};
+        // 글의 스타일이다. 한 줄 도우미의 줄바꿈 처리(`line_break`)는 popup과 같이 host가 frame의 스타일에서 읽고,
+        // 여러 줄 글의 정책(`wrap_policy`)은 배치 문맥(`arrange_context::style`)과 그리기 문맥(`draw_context::wrap_policy`)으로 닿는다.
+        text_style text {};
+
+        // 테마의 중립 색이다.
+        // 고대비는 중립 색을 쓰지 않으므로 dark를 돌려준다 — 부르는 쪽이 고대비를
+        // 먼저 걸러야 하고(`color_palette_for`가 그렇게 한다), 여기서는 답이 비지 않는다.
+        [[nodiscard]] const neutral_color_palette& neutral_for(color_theme theme) const noexcept;
+
+        [[nodiscard]] bool operator==(const ui_style&) const noexcept = default;
+    };
+</script></div>
+            <div class="table-wrap">
+              <table class="t">
+                <thead><tr><th>칸</th><th>기본값</th><th>JSON</th></tr></thead>
+                <tbody>
+                  <tr><td><code>ui_style::dark</code> · <code>light</code> (<code>neutral_color_palette</code>)</td><td><code>assets/style.json</code></td><td><code>dark</code> · <code>light</code> (필수)</td></tr>
+                  <tr><td><code>ui_style::tones</code> (<code>accent_tones</code>)</td><td>pressed 0.70, soft_button 0.25, selection 0.35 …</td><td><code>tones</code> (필수)</td></tr>
+                  <tr><td><code>ui_metrics::body_font_size</code> · <code>small_font_size</code></td><td>12 · 11 논리 픽셀</td><td><code>metrics.bodyFontSize</code> · <code>smallFontSize</code> (필수)</td></tr>
+                  <tr><td><code>ui_metrics::control_corner_radius</code> · <code>row_corner_radius</code></td><td>3 · 4 논리 픽셀</td><td><code>controlCornerRadius</code> · <code>rowCornerRadius</code> (필수)</td></tr>
+                  <tr><td><code>ui_metrics::font_weights</code> (<code>ui_font_weights</code>)</td><td>모두 <code>regular</code>, <code>selected_choice</code>만 <code>semibold</code></td><td><code>metrics.fontWeights</code> (빠져도 된다)</td></tr>
+                  <tr><td><code>ui_style::tab_bar</code> (<code>tab_bar_style</code>)</td><td><code>underline</code> · <code>always</code> · <code>icon_corner</code></td><td><code>tabBar</code> (빠져도 된다)</td></tr>
+                  <tr><td><code>ui_style::popup</code> (<code>popup_style::corner</code>)</td><td><code>system</code></td><td><code>popup.corner</code>: <code>system</code> · <code>round</code> · <code>roundSmall</code> · <code>square</code></td></tr>
+                  <tr><td><code>text_style::line_break</code></td><td><code>space</code></td><td><code>text.lineBreak</code>: <code>space</code> · <code>symbol</code> · <code>paragraphs</code></td></tr>
+                  <tr><td><code>text_style::wrap_policy</code></td><td><code>hangul_words</code></td><td><strong>JSON 키가 없다.</strong> 적으면 빌드가 선다. 코드로만 정한다</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="prose"><p><code>neutral_for(theme)</code>는 고대비에서 <code>dark</code>를 돌려준다. 고대비는 중립 색을 쓰지 않으므로 부르는 쪽이 고대비를 먼저 걸러야 하고, <code>color_palette_for</code>가 그렇게 한다. <code>ui_font_weights</code>·<code>tab_bar_style</code> 같은 컴포넌트 칸의 선언 전체는 <code>include/luil/theme/ui_style.h</code>에 있다.</p></div>
+          </section>
+          <section data-tab="frame·빌드">
+            <div class="code" data-lang="cpp" data-src="include/luil/app/app_host.h:490-499" data-path="include/luil/app/app_host.h" data-start="490"><script type="text/plain">
+        // 외양·글꼴의 유효 선호다.
+        // 실제 팔레트는 UI thread가 OS 상태(고대비·밝은 모드)와 함께 해석한다.
+        appearance_settings appearance {};
+        font_settings fonts {};
+        // 앱의 스타일이다 (두 테마의 중립 색·accent tone·치수).
+        // 비어 있으면 내장 스타일(assets/style.json)이다. 앱이 한 번 세워 두고 매 frame
+        // 같은 포인터를 실으면 되고, 바꾸면 다음 frame부터 새 값이다.
+        //  - 선호(`appearance`)가 아니라 여기 있는 이유: 사용자 설정이 아니라 **앱의
+        //    것**이라 계층이 다르다 (ui_style.h).
+        std::shared_ptr<const ui_style> style {};
+</script></div>
+            <div class="table-wrap">
+              <table class="t">
+                <thead><tr><th>칸·변수</th><th>기본값</th><th>뜻</th></tr></thead>
+                <tbody>
+                  <tr><td><code>ui_frame::appearance</code></td><td>선호 <code>system</code>, 키 컬러 기본 id</td><td>유효 선호. 실제 팔레트는 UI thread가 OS 상태와 함께 푼다</td></tr>
+                  <tr><td><code>ui_frame::style</code></td><td>빈 포인터 (내장 스타일)</td><td>앱의 스타일. 한 번 세워 두고 같은 포인터를 싣는다</td></tr>
+                  <tr><td><code>arrange_context::style</code> · <code>measure_context::style</code></td><td>빈 포인터 (내장 스타일)</td><td>레이아웃·측정이 읽는 앱 스타일. <code>make_arranged_tree</code>가 받는다</td></tr>
+                  <tr><td><code>draw_context::palette</code></td><td>—</td><td>이 그리기의 팔레트(참조)</td></tr>
+                  <tr><td><code>draw_context::theme</code></td><td><code>dark</code></td><td>이 팔레트가 난 테마. 고대비 판정에 쓴다</td></tr>
+                  <tr><td><code>draw_context::metrics</code> · <code>wrap_policy</code></td><td>struct 기본값 · <code>hangul_words</code></td><td>스타일의 치수와 여러 줄 정책</td></tr>
+                  <tr><td><code>draw_context::reduce_motion</code></td><td><code>false</code></td><td>움직임 줄이기</td></tr>
+                  <tr><td><code>LUIL_ACCENT_CATALOG</code></td><td><code>assets/accents.json</code></td><td>내장할 키 컬러 카탈로그(CMake 캐시 변수)</td></tr>
+                  <tr><td><code>LUIL_DEFAULT_ACCENT_ID</code></td><td><code>mint</code></td><td>기본 키 컬러 id. 바꾼 카탈로그에 그 id가 없으면 빌드가 선다</td></tr>
+                  <tr><td><code>LUIL_STYLE</code></td><td><code>assets/style.json</code></td><td>내장할 스타일 JSON</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <section class="sec" id="events" data-tab="이벤트">
+        <header class="sec-head">
+          <h2>OS의 바뀜이 앱에 닿는 길</h2>
+          <p class="lede">OS 외양의 바뀜은 모든 host가 같은 관찰기를 지난다. 바뀐 때만, 첫 값은 첫 frame 전에 알린다.</p>
+        </header>
+        <div class="code" data-lang="cpp" data-src="src/host/app_delegate.cpp:14-33" data-path="src/host/app_delegate.cpp" data-start="14"><script type="text/plain">
+    system_appearance current_system_appearance() noexcept
+    {
+        const std::lock_guard lock { appearance_mutex };
+        return latest_appearance;
+    }
+
+    app_message system_appearance_observer::observe(system_appearance value, app_delegate* const delegate)
+    {
+        if (value.high_contrast == false)
+            value.contrast_colors = {};
+        if (last_ == value)
+            return {};
+        last_ = value;
+        {
+            const std::lock_guard lock { appearance_mutex };
+            latest_appearance = value;
+            set_system_accent(value.accent);
+        }
+        return delegate != nullptr ? delegate->make_system_appearance_message(value) : app_message {};
+    }
+</script></div>
+        <div class="prose">
+          <ol>
+            <li>고대비가 꺼져 있으면 대비 색을 기본값으로 지운다.</li>
+            <li>지난번과 같으면 아무 일도 없다.</li>
+            <li>프로세스의 최신 값(<code>current_system_appearance</code>)과 시스템 키 컬러를 먼저 세우고 delegate 훅을 부른다.</li>
+            <li>훅이 돌려준 메시지가 비어 있지 않으면 logic thread의 app inbox로 간다. 첫 관찰의 메시지는 <code>initial_messages</code>에 실려 첫 <code>make_frame</code> 전에 처리된다(<code>include/luil/app/app_host.h:752</code>).</li>
+          </ol>
+        </div>
+
+        <h3>host가 OS 값을 다시 읽는 계기</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>host</th><th>다시 읽는 계기</th><th>근거</th></tr></thead>
+            <tbody>
+              <tr><td>Win32</td><td><code>WM_SETTINGCHANGE</code>·<code>WM_SYSCOLORCHANGE</code>·<code>WM_DWMCOLORIZATIONCOLORCHANGED</code>·<code>WM_THEMECHANGED</code>를 한 갈래에서 받아 모두 다시 읽고 표면 전체를 다시 칠한다</td><td><code>win32_window.cpp:1323</code></td></tr>
+              <tr><td>macOS</td><td><code>NSApp.effectiveAppearance</code> 관찰, 접근성 표시 옵션 알림, 시스템 색 알림</td><td><code>macos_app.mm:4442</code></td></tr>
+              <tr><td>Android</td><td>구성 변경(다크 모드·회전)과 재개. 대비 설정은 구성 변경으로 오지 않아 설정 앱에서 돌아올 때(재개) 읽는다</td><td><code>android_app.cpp:754</code>, <code>:808</code></td></tr>
+              <tr><td>iOS</td><td>trait 바뀜(iOS 17부터 등록하고, 15·16은 <code>traitCollectionDidChange:</code>)</td><td><code>ios_app.mm:3343</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>무엇을 하면 무엇이 오나</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>이벤트</th><th>나오는 것</th><th>앱이 할 일</th></tr></thead>
+            <tbody>
+              <tr><td>OS의 라이트 모드·고대비·키 컬러가 바뀜</td><td><code>make_system_appearance_message(appearance)</code>가 돌려준 메시지(훅을 넓혔을 때만). 기본 구현은 빈 메시지라 inbox에 아무것도 오지 않는다</td><td>대개 없다. 그리기는 host가 다시 푼다</td></tr>
+              <tr><td>테마 카드를 누름 · 보조 기술의 Select</td><td><code>theme_picker_config::select(value)</code></td><td>선호를 바꿔 다음 frame의 <code>selected</code>와 <code>ui_frame::appearance</code>에 싣는다</td></tr>
+              <tr><td>키 컬러 견본을 누름</td><td><code>accent_picker_config::select(id)</code></td><td><code>accent_id</code>를 바꿔 싣는다</td></tr>
+              <tr><td>움직임 줄이기가 바뀜</td><td><code>window_metrics::reduce_motion</code>이 실린 metrics 메시지(<code>make_metrics_message</code>를 넓혔을 때)</td><td>새 전환에 <code>motion_duration</code>을 거친다(<a class="xref" href="motion.html">애니메이션</a>)</td></tr>
+              <tr><td>라이브러리 언어가 바뀜</td><td>메시지 없음</td><td>다음에 짓는 카드 낱말·견본 이름이 새 언어다(<a class="xref" href="i18n.html">다국어</a>)</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>OS 바뀜을 앱이 알아야 할 때</h3>
+        <div class="prose">
+          <p>동영상 예제는 투명 효과가 꺼졌거나 고대비면 자막 오버레이를 불투명하게 바꾼다. 훅은 <code>system_appearance</code>를 그대로 메시지로 싸고, logic thread의 <code>handle</code>이 받는다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-src="examples/video/main.cpp:315-318" data-path="examples/video/main.cpp" data-start="315"><script type="text/plain">
+            luil::app_message make_system_appearance_message(const luil::system_appearance& appearance) override
+            {
+                return luil::app_message { appearance };
+            }
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/video/main.cpp:88-89" data-path="examples/video/main.cpp" data-start="88"><script type="text/plain">
+                if (const auto* appearance { message.get<luil::system_appearance>() }; appearance != nullptr)
+                    translucent_overlays_ = appearance->transparency && appearance->high_contrast == false;
+</script></div>
+
+        <h3>누가 언제 하나</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>일</th><th>thread·시점</th></tr></thead>
+            <tbody>
+              <tr><td>선호·스타일 포인터를 frame에 싣는다</td><td>logic thread, <code>make_frame</code></td></tr>
+              <tr><td>OS 값을 읽는다</td><td>host(UI thread). 창을 세울 때와 OS의 설정 변경 알림에서</td></tr>
+              <tr><td>테마를 풀고 팔레트를 짓는다</td><td>UI thread, frame마다</td></tr>
+              <tr><td>가지 팔레트의 함수</td><td>UI thread, 그리기마다(<a class="xref" href="c-palette-scope.html">팔레트 범위</a>)</td></tr>
+              <tr><td><code>current_system_appearance()</code> · <code>set_system_accent</code></td><td>어느 thread에서나. 앞의 것은 잠금 아래에서, 뒤의 것은 키 하나를 원자로 바꾼다</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="sec" id="keyboard" data-tab="접근성">
+        <header class="sec-head">
+          <h2>고대비, 글자 대비, 움직임 줄이기</h2>
+          <p class="lede">테마는 키로 다루는 대상이 아니다. 보조 기술과 접근성 설정에서는 고대비가 팔레트 전체를 접고, 채운 바탕 위의 글자는 밝기로 고르고, 움직임 줄이기는 element와 앱 둘 다에 닿는다. 테마를 고르는 카드와 견본의 키는 각 피커의 문서에 있다.</p>
+        </header>
+
+        <h3>고대비</h3>
+        <div class="prose">
+          <p>Windows 대비 테마나 웹의 강제 색과 같은 생각이다. 고대비는 사용자가 OS에서 고른 시스템 색으로 팔레트 전체를 접는다(<code>src/theme/ui_theme.cpp:231</code>).</p>
+          <ul>
+            <li><strong>알파를 섞지 않는다.</strong> 보조 글자·구분선·테두리도 온전한 창 글자색이고 비활성만 시스템의 비활성 글자색이다.</li>
+            <li><strong>키 컬러와 앱 스타일을 쓰지 않는다.</strong> 강조는 hotlight(<code>emphasis</code>), 선택·hover는 highlight 짝이다.</li>
+            <li><strong>고른 행의 채움을 접는다</strong>(알파 0). 행의 글자는 앱이 그려 highlight 글자로 바꿀 수 없으니 온전한 highlight를 깔면 텍스트가 사라진다. 왼쪽 표식(<code>accent</code>)이 남는다.</li>
+            <li><strong>구문 색 여섯을 창 글자색 하나로 접는다.</strong> 렉서는 굵기·기울임으로도 가른다.</li>
+            <li>가지 팔레트는 기본으로 바꾸지 않는다(<code>in_high_contrast</code>). Win32는 DWM 창 명암·테두리를 건드리지 않고 배경 효과를 깔지 않는다.</li>
+          </ul>
+        </div>
+
+        <h3>채운 강조 위의 글자 — 0.179 규칙</h3>
+        <div class="code" data-lang="cpp" data-src="src/theme/ui_theme.cpp:149-168" data-path="src/theme/ui_theme.cpp" data-start="149"><script type="text/plain">
+    float relative_luminance(const ui_color color) noexcept
+    {
+        const double red { linear_channel(static_cast<double>((color >> 16U) & 0xFFU) / 255.0) };
+        const double green { linear_channel(static_cast<double>((color >> 8U) & 0xFFU) / 255.0) };
+        const double blue { linear_channel(static_cast<double>(color & 0xFFU) / 255.0) };
+        return static_cast<float>(0.2126 * red + 0.7152 * green + 0.0722 * blue);
+    }
+
+    bool is_dark_background(const ui_color color) noexcept
+    {
+        // 흰 글자와의 대비가 검은 글자와의 대비 이상이면 어두운 바탕이다
+        // (WCAG 대비식 (L1+0.05)/(L2+0.05)에서 두 대비가 같아지는 밝기가 0.179다).
+        return relative_luminance(color) <= 0.179f;
+    }
+
+    ui_color foreground_on(const ui_color background) noexcept
+    {
+        // 검정을 조금이라도 띄우면 중간 밝기 바탕에서 대비가 크게 준다 (20/255만 띄워도 4.9:1이 4.3:1이 된다).
+        return is_dark_background(background) ? make_ui_color(255, 255, 255) : make_ui_color(0, 0, 0);
+    }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>WCAG 대비식에서 흰 글자와 검은 글자의 대비가 같아지는 밝기가 0.179다. 그 이하면 흰색 <code>#ffffff</code>, 아니면 검정 <code>#000000</code>이다.</li>
+            <li>그래서 고른 바탕 위에서는 늘 약 4.58:1 이상이다. 경계의 흰 글자가 (1+0.05)/(0.179+0.05) ≈ 4.58, 경계 바로 위의 검은 글자가 (0.179+0.05)/0.05 ≈ 4.58이다.</li>
+            <li>내장 카탈로그에서 다크의 채운 강조 위 글자는 25개 모두 검정이고, 라이트는 25개 모두 흰색이다. 키 컬러 25개와 시스템 키 셋이 두 테마에서 4.5:1 이상인 것을 test가 잠근다(<code>tests/ui_theme_tests.cpp:67</code>).</li>
+            <li><code>is_dark_background</code>는 테마 이름이 아니라 색으로 어두운지 가른다. 앱 스타일이 "dark" 칸에 밝은 바탕을 둘 수 있기 때문이다.</li>
+          </ul>
+        </div>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">눌리는 동안의 대비는 보장하지 않는다</span>글자는 <code>accent</code> 위에서 한 번 고른다. 그런데 기본 버튼은 hover면 <code>accent_hover</code>, 눌림이면 <code>accent_pressed</code> 위에 같은 글자를 그린다. <code>accent_pressed</code>는 <code>accent</code>의 알파 0.70이라 아래 바탕과 섞이므로 대비가 줄 수 있다. 위 실습의 "눌림" 줄이 이 셈을 보이고, 화면에서 잰 값이 아니다. 카탈로그를 바꾼 앱은 hover 색이 0.179의 반대쪽에 서지 않게 직접 살핀다. 생성기는 hover 색의 대비를 검사하지 않는다.</div></div>
+
+        <h3>움직임 줄이기와 투명 효과</h3>
+        <div class="prose">
+          <ul>
+            <li>움직임 줄이기는 시스템의 것이다. element는 <code>draw_context::reduce_motion</code>·<code>update_context::reduce_motion</code>을, 앱은 <code>window_metrics::reduce_motion</code>을 받는다. 앱이 든 전환은 시작할 때 <code>motion_duration(duration, reduce_motion)</code>을 거친다. 참이면 길이 0이라 언제 물어도 끝값이다(<a class="xref" href="motion.html">애니메이션</a>).</li>
+            <li>투명 효과가 꺼지면(<code>system_appearance::transparency</code>가 거짓) 배경 효과를 깔지 않는다. Android에는 그 설정이 없어 늘 참이다.</li>
+            <li>색만으로 뜻을 싣지 않는 일은 앱의 몫이다. 고대비에서는 구문 색과 위험·경고 색이 접히므로 심각도는 글리프나 텍스트로도 말한다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="platforms" data-tab="플랫폼">
+        <header class="sec-head">
+          <h2>host 넷이 같은 값을 채우지만 출처와 빈칸이 다르다</h2>
+          <p class="lede">host 넷이 같은 <code>system_appearance</code>를 채우는 길이다. 아래는 소스에서 읽은 것이고, 각 OS에서 직접 돌려 보지 않았다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t t-wide">
+            <thead><tr><th>항목</th><th>Win32</th><th>macOS</th><th>Android</th><th>iOS</th></tr></thead>
+            <tbody>
+              <tr><td>라이트 모드</td><td>레지스트리 <code>AppsUseLightTheme</code>. 못 읽으면 어둡다</td><td><code>NSApp.effectiveAppearance</code>를 Aqua·DarkAqua로 맞춰 본다</td><td>구성의 UI 모드 night 비트. 어두운 모드가 아니면 라이트다</td><td><code>userInterfaceStyle</code>이 다크가 아니면 라이트다</td></tr>
+              <tr><td>고대비 여부</td><td><code>SPI_GETHIGHCONTRAST</code></td><td>대비 증가 (<code>accessibilityDisplayShouldIncreaseContrast</code>)</td><td>API 34 이상의 <code>UiModeManager.getContrast()</code>가 높음. 33 이하는 늘 거짓</td><td>더 어두운 시스템 색 또는 높은 대비 trait</td></tr>
+              <tr><td>고대비 색</td><td><code>GetSysColor</code> 여덟. 사용자의 대비 테마 그대로</td><td><strong>채우지 않는다.</strong> 라이트 모드에서도 검정 바탕 기본값이다</td><td>라이트 모드면 흰 바탕, 아니면 검정 바탕의 고정 색</td><td>Android와 같은 고정 색</td></tr>
+              <tr><td>OS 키 컬러</td><td><code>DwmGetColorizationColor()</code> (창 색소)</td><td><code>controlAccentColor</code></td><td>Android 12 이상의 동적 색 <code>system_accent1_500</code>. 11 이하는 없다</td><td><strong>없다.</strong> 시스템 항목을 늘 거둔다</td></tr>
+              <tr><td>피커의 시스템 견본</td><td>선다</td><td>선다</td><td>Android 12부터 선다</td><td>서지 않는다</td></tr>
+              <tr><td>움직임 줄이기</td><td><code>SPI_GETCLIENTAREAANIMATION</code></td><td>움직임 줄이기 설정</td><td>애니메이션 배율이 0 (<code>animator_duration_scale</code>)</td><td>움직임 줄이기 설정</td></tr>
+              <tr><td>투명 효과</td><td>레지스트리 <code>EnableTransparency</code></td><td>투명도 줄이기의 반대</td><td>늘 참</td><td>투명도 줄이기의 반대</td></tr>
+              <tr><td>OS가 그리는 부분의 명암</td><td>DWM 다크 모드·테두리를 <strong>바탕의 밝기</strong>로. 고대비면 건드리지 않는다</td><td>창의 외양을 앱 테마로 맞추는 호출을 찾지 못했다</td><td>상태 바·내비게이션 바 아이콘을 <strong>테마 이름</strong>으로. 고대비면 OS 라이트 모드로</td><td>상태 표시줄은 테마 이름으로, 화면 키보드는 <strong>OS</strong> 라이트 모드로</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <ul>
+            <li><strong>근거.</strong> Win32 <code>win32_window.cpp:179-275</code>(읽는 함수들), macOS <code>macos_app.mm:2200-2209</code>, Android <code>android_app.cpp:174</code>·<code>:1024-1047</code>과 <code>android_system_theme.cpp:27-108</code>, iOS <code>ios_app.mm:255-268</code>·<code>:1355-1364</code>. OS가 그리는 부분의 명암은 <code>win32_window.cpp:2372</code>, <code>android_app.cpp:1068</code>, <code>ios_app.mm:1407</code>·<code>:2447</code>이다.</li>
+            <li>Windows의 고대비는 검정 바탕만이 아니다(흰 바탕 테마와 사용자 지정 색이 있다). 색을 하드코딩하면 "고대비 흰색" 사용자에게 정반대 화면이 나온다. luil이 OS 색을 그대로 옮기는 까닭이다.</li>
+            <li>같은 OS 키 컬러라도 합성 규칙(밝기 사다리)은 모든 OS에서 같다.</li>
+            <li>macOS의 고대비 색, iOS의 키보드 명암, Android의 아이콘 명암은 코드에서 읽은 동작이고 그 OS에서 돌려 보지 않았다.</li>
+            <li>테마 코드(<code>resolve_color_theme</code>·<code>compose_palette</code>)에는 플랫폼 분기가 없다. 차이는 위 표의 OS 값을 읽는 자리에서만 난다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="troubleshooting" data-tab="문제 해결">
+        <header class="sec-head">
+          <h2>테마가 조용히 틀릴 때</h2>
+          <p class="lede">오류 없이 색이 기대와 다르게 나오는 자리들이다. 문제 상황마다 원인, 해결, 확인 방법을 적었다.</p>
+        </header>
+
+        <h3>테마를 바꿨는데 화면이 그대로다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>선호는 앱 상태이고, 화면은 frame에 실린 값으로 정해진다. 앱이 선택 메시지로 상태를 고치지 않았거나, 고쳤어도 다음 frame의 <code>ui_frame::appearance</code>에 싣지 않았다. frame은 매번 새 값이라 빠뜨린 frame은 기본값(<code>system</code>·<code>mint</code>)으로 그려진다.</dd>
+          <dt>해결</dt><dd><code>handle</code>에서 <code>appearance_settings</code>를 고치고, <code>make_frame</code>마다 <code>frame->appearance</code>에 그 값을 싣는다.</dd>
+          <dt>확인</dt><dd>선택 뒤 다음 frame의 <code>appearance.theme</code>이 고른 값이다.</dd>
+        </dl>
+
+        <h3>다크로 고정했는데 OS의 고대비에서는 색이 다르다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>고대비는 어떤 선호보다 세다. 앱 스타일과 키 컬러도 쓰지 않는다. 브랜드 색이 사라지는 것도 같은 이유이고 버그가 아니다.</dd>
+          <dt>해결</dt><dd>그대로 둔다. 위험 구역처럼 뜻이 있는 바꿈만 <code>palette_scope_config::in_high_contrast</code>로 고대비에서도 켠다(<a class="xref" href="c-palette-scope.html">팔레트 범위</a>).</dd>
+          <dt>확인</dt><dd><code>resolve_color_theme(dark, true, …)</code>가 <code>high_contrast</code>다(<code>tests/ui_theme_tests.cpp:490</code>).</dd>
+        </dl>
+
+        <h3><code>system</code>을 골랐는데 기본색이 나온다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>OS가 키 컬러를 주지 않았다. iOS는 늘 그렇고 Android 11 이하와 읽기에 실패한 경우도 같다. 그리기만 기본색으로 물러서고 저장된 id는 그대로다.</dd>
+          <dt>해결</dt><dd>설정 화면에서 <code>accent_exists(u8"system")</code>이 거짓이면 그 선택을 숨기거나 안내한다. 강조색 피커는 서 있는 시스템 항목만 견본으로 보인다.</dd>
+          <dt>확인</dt><dd><code>system_accent().has_value()</code>가 거짓이고 <code>accent_for(u8"system").id</code>가 기본 id다.</dd>
+        </dl>
+
+        <h3>키 컬러 id를 바꿨는데 기본색이다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>id가 카탈로그에 없다(철자, 대소문자). 목록에 없는 id는 오류 없이 기본색으로 그려진다.</dd>
+          <dt>해결</dt><dd>카탈로그의 id를 쓴다. 소문자·숫자·하이픈이다. 설정을 읽을 때 <code>accent_exists</code>로 경고를 남길 수 있다.</dd>
+          <dt>확인</dt><dd><code>accent_for(id).id == id</code>다(<code>tests/ui_theme_tests.cpp:148</code>).</dd>
+        </dl>
+
+        <h3>키 컬러 이름이 영어로 바뀌지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd><code>accent_definition::label</code>은 늘 <code>ko</code> 텍스트다. 두 데모의 테마 페이지는 그 칸을 카드 제목에 이어 붙여 영어로 바꿔도 "블루"가 남는다.</dd>
+          <dt>해결</dt><dd><code>accent_label(accent_for(id))</code>를 쓴다. 라이브러리 언어(<code>set_text_languages</code>)를 따른다. 정한 적이 없으면 한국어다.</dd>
+          <dt>확인</dt><dd>언어를 <code>en</code>으로 정한 뒤 <code>accent_label</code>이 "Blue"다(<code>tests/ui_theme_tests.cpp:167</code>).</dd>
+        </dl>
+
+        <h3>스타일을 바꿨더니 탭 바 모양과 텍스트 폭이 그대로다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd><code>ui_frame::style</code>에만 주고 레이아웃에는 주지 않았다. 팔레트와 그리기 치수는 바뀌지만 탭 바 모양·줄 나눔 정책·잰 텍스트 폭은 내장 스타일이다. 글자 크기를 바꾸면 잰 폭과 그린 텍스트가 어긋난다.</dd>
+          <dt>해결</dt><dd><code>make_arranged_tree</code>에도 같은 스타일 포인터를 준다.</dd>
+          <dt>확인</dt><dd><code>make_arranged_tree</code>에 넘긴 <code>style.get()</code>이 <code>frame->style</code>과 같은 포인터다.</dd>
+        </dl>
+
+        <h3>스타일이 투명한 검정으로 나온다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd><code>ui_style {}</code>로 시작했다. 기본 생성한 값은 중립 색이 모두 0이다.</dd>
+          <dt>해결</dt><dd><code>default_ui_style()</code>를 복사해 바꿀 칸만 고친다.</dd>
+          <dt>확인</dt><dd>복사본의 <code>dark.window_background</code>가 <code>assets/style.json</code>의 값이다.</dd>
+        </dl>
+
+        <h3>스타일 JSON에 <code>text.wrapPolicy</code>를 적었더니 빌드가 선다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>그 키는 없다. 생성기의 <code>text</code> 칸에는 <code>lineBreak</code> 하나뿐이다. 설계 문서 몇 곳이 스타일 키로 적지만 코드가 다르다.</dd>
+          <dt>해결</dt><dd>여러 줄 정책은 코드로 <code>text_style::wrap_policy</code>에 정한다.</dd>
+          <dt>확인</dt><dd><code>cmake/generate_style.cmake</code>의 <code>text_fields</code>에 <code>lineBreak</code>만 있다.</dd>
+        </dl>
+
+        <h3>앱이 쥔 팔레트가 고대비에서 검정 바탕이다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>공개 <code>color_palette_for</code>는 OS를 모른다. 고대비 테마를 넘기면 기본 시스템 색(검정 바탕)으로 짓는다. 사용자의 고대비 색이 아니다.</dd>
+          <dt>해결</dt><dd><code>current_system_appearance().contrast_colors</code>로 <code>high_contrast_palette_for</code>를 부른다(<a class="xref" href="#usage-palette">앱이 팔레트를 쥘 때</a>).</dd>
+          <dt>확인</dt><dd>흰 바탕 고대비 테마에서도 앱이 쥔 팔레트의 <code>window_background</code>가 <code>current_system_appearance().contrast_colors.window_background</code>와 같다.</dd>
+        </dl>
+
+        <h3>앱 코드의 옅은 색이 고대비에서 접히지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>앱이 <code>with_alpha</code>로 팔레트 역할에 알파를 얹어 직접 만든 색은 고대비 접기와 앱 스타일의 tone을 따르지 않는다. 같은 뜻의 역할이 팔레트에 이미 있는 경우가 많다(<code>soft_button_background</code> 따위).</dd>
+          <dt>해결</dt><dd>역할을 쓴다. 역할로 말할 수 없는 모양이면 가지를 <a class="xref" href="c-palette-scope.html">팔레트 범위</a>로 감싼다.</dd>
+          <dt>확인</dt><dd>고대비에서 그 자리가 알파 없이 온전한 시스템 색으로 그려진다.</dd>
+        </dl>
+
+        <h3>빈 문자열의 키 컬러 덮어쓰기가 기본색이 된다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>헤더 주석은 빈 문자열을 정의로 보지 않는다고 한다. 코드의 <code>apply_overrides</code>와 <code>empty()</code>는 값이 있는지만 본다(<code>src/theme/appearance.cpp:6</code>, <code>:14</code>). <code>accent_id = u8""</code>인 덮어쓰기는 유효 id를 빈 문자열로 바꾸고, 그리기는 기본색으로 물러선다. 코드를 읽은 결론이고 이 덮어쓰기 도구는 저장소 어디서도 쓰지 않는다.</dd>
+          <dt>해결</dt><dd>덮어쓰지 않으려면 <code>std::optional</code>을 비워 둔다.</dd>
+          <dt>확인</dt><dd><code>apply_overrides(base, { .accent_id = u8"" }).accent_id</code>가 빈 문자열이다.</dd>
+        </dl>
+
+        <h3 id="faq">자주 묻는 질문</h3>
+        <div class="faq-list">
+          <details class="faq"><summary>다크 모드는 어떻게 켜나?</summary><div class="faq-a"><p class="faq-short"><code>appearance_settings::theme = theme_preference::dark</code>를 <code>ui_frame::appearance</code>에 싣는다.</p><p>고대비만 이것보다 세다(<a class="xref" href="#usage-dark">늘 다크로 고정</a>).</p></div></details>
+          <details class="faq"><summary>OS의 다크 모드를 따르게 하려면 무엇을 처리하나?</summary><div class="faq-a"><p class="faq-short">아무것도. 기본 선호가 <code>system</code>이다.</p><p>host가 frame마다 OS 값으로 풀고, OS가 바뀌면 다시 읽어 다시 칠한다(<a class="xref" href="#usage-system">시스템 테마 따르기</a>).</p></div></details>
+          <details class="faq"><summary>OS 테마가 바뀐 순간을 앱이 알 수 있나?</summary><div class="faq-a"><p class="faq-short"><code>app_delegate::make_system_appearance_message</code>를 넓혀 메시지로 받는다.</p><p>바뀐 때만 오고 첫 값은 첫 frame 전에 온다. 어느 thread에서나 <code>current_system_appearance()</code>로도 읽는다(<a class="xref" href="#events">이벤트</a>).</p></div></details>
+          <details class="faq"><summary>고대비에서 내 브랜드 색이 사라진다. 버그인가?</summary><div class="faq-a"><p class="faq-short">의도다. 고대비는 앱 스타일과 키 컬러를 무시하고 사용자가 고른 시스템 색을 쓴다.</p><p>접근성 설정은 앱의 스타일보다 세다. 위험 구역처럼 뜻이 있는 바꿈만 <code>palette_scope_config::in_high_contrast</code>로 고대비에서도 켠다.</p></div></details>
+          <details class="faq"><summary>키 컬러를 브랜드 색으로 바꾸려면?</summary><div class="faq-a"><p class="faq-short">빌드 때 카탈로그(<code>LUIL_ACCENT_CATALOG</code>)에 항목을 두고 <code>LUIL_DEFAULT_ACCENT_ID</code>를 그 id로 한다.</p><p>실행 중에 임의의 색을 키 컬러로 등록하는 공개 함수는 없다. 실행 시점 항목은 OS가 채우는 <code>system</code> 하나뿐이고 host가 OS 값으로 덮어쓴다(<a class="xref" href="theming.html#build-style-json">스타일 JSON과 카탈로그</a>).</p></div></details>
+          <details class="faq"><summary>element에 색(hex)을 직접 줄 수 있나?</summary><div class="faq-a"><p class="faq-short">없다. 역할로 말한다.</p><p>역할로 안 되는 모양은 팔레트 선택자를 받는 자리 넷(판의 바탕·테두리, 아이콘 버튼의 다섯 칸, 텍스트 버튼의 채움·글자, modal의 scrim)이다. 가지 전체는 <a class="xref" href="c-palette-scope.html">팔레트 범위</a>다. 잉크 획·컬러 피커의 색처럼 문서의 내용인 색만 예외다.</p></div></details>
+          <details class="faq"><summary>스타일을 실행 중에 바꾸거나 파일에서 다시 읽을 수 있나?</summary><div class="faq-a"><p class="faq-short">바꾸는 것은 된다. 파일 읽기와 감시는 이 저장소에 없다.</p><p><code>ui_style</code> 값을 지어 <code>ui_frame::style</code>과 <code>make_arranged_tree</code>에 같은 포인터를 준다(<a class="xref" href="#usage-style">앱 스타일 바꾸기</a>).</p></div></details>
+          <details class="faq"><summary>다크 테마의 기본 버튼 글자가 검정이다. 흰색으로 바꾸려면?</summary><div class="faq-a"><p class="faq-short">글자 색은 바탕의 밝기로 정해진다. 0.179 이하면 흰색이다.</p><p>내장 25색의 다크 <code>accent</code>는 밝기가 모두 0.179를 넘어 글자가 검정이다. 대비를 위한 선택이고 버그가 아니다. 흰 글자를 원하면 그 경계 아래로 어두운 <code>accent</code>를 카탈로그에 둔다. 버튼 하나만이면 <code>text_button_config::label_color</code> 선택자가 있으나 대비 보장이 사라진다.</p></div></details>
+          <details class="faq"><summary>글자 크기·모서리·굵기를 앱 전체에서 바꾸려면?</summary><div class="faq-a"><p class="faq-short"><code>ui_style::metrics</code>다. JSON이면 <code>metrics</code>와 <code>metrics.fontWeights</code>다.</p><p>본문 12·작은 글자 11·모서리 3·4 논리 픽셀이 기본이다. 폰트 가족은 스타일이 아니라 <code>ui_frame::fonts</code>(<code>font_settings</code>)다.</p></div></details>
+          <details class="faq"><summary>Windows의 강조색(시스템 키 컬러)을 따르려면?</summary><div class="faq-a"><p class="faq-short"><code>accent_id</code>를 <code>system</code>으로 한다.</p><p>피커에 시스템 칸을 보이려면 <code>accent_picker_config::include_system</code>(기본 참)이다. iOS에는 없고 Android는 12부터다.</p></div></details>
+          <details class="faq"><summary>커스텀 element에서 지금 테마가 어두운지 알려면?</summary><div class="faq-a"><p class="faq-short"><code>context.theme</code>(고대비 포함)을 본다.</p><p>바탕이 어두운지는 이름이 아니라 <code>is_dark_background(context.palette.window_background)</code>가 답한다. 앱 스타일이 "dark"에 밝은 바탕을 둘 수 있기 때문이다.</p></div></details>
+          <details class="faq"><summary>테마를 바꿀 때 전환 효과가 있나?</summary><div class="faq-a"><p class="faq-short">라이브러리에는 없다.</p><p>팔레트는 frame마다 새로 지어 그 frame에 바로 바뀐다(코드에서 읽은 결론이다).</p></div></details>
+          <details class="faq"><summary>보조 창 하나만 다른 테마로 할 수 있나?</summary><div class="faq-a"><p class="faq-short">창마다 외양 칸이 없다.</p><p>모든 창이 주 frame의 선호와 스타일을 쓴다. 그 창의 tree를 <a class="xref" href="c-palette-scope.html">팔레트 범위</a>로 감싸 역할을 바꿀 수는 있지만, 창 바탕을 칠하는 일은 tree 밖이라 그대로다.</p></div></details>
+          <details class="faq"><summary>웹뷰가 뜨는 동안 흰 판이 번쩍이지 않나?</summary><div class="faq-a"><p class="faq-short">Win32 host가 웹뷰 바닥을 팔레트의 <code>window_background</code>로 깐다.</p><p>테마를 따르므로 앱이 할 일은 없다. 다른 host는 코드에서 확인하지 않았다.</p></div></details>
+        </div>
+      </section>
+
+      <section class="sec" id="related" data-tab="관련">
+        <header class="sec-head">
+          <h2>함께 보는 문서</h2>
+          <p class="lede">테마를 고르는 피커, 가지 하나만 바꾸는 팔레트 범위, 긴 조리법, 바탕이 되는 개념이다.</p>
+        </header>
+        <h3>관련 컴포넌트</h3>
+        <ul class="hub-list">
+          <li><a href="c-theme-picker.html"><span class="hub-t">테마 피커</span><span class="hub-d">라이트·시스템·다크를 카드 셋으로 고른다. 고른 선호는 앱이 든다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-accent-picker.html"><span class="hub-t">강조색 피커</span><span class="hub-d">카탈로그와 시스템 강조색을 색상 견본으로 고른다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-palette-scope.html"><span class="hub-t">팔레트 범위</span><span class="hub-d">가지 하나만 다른 팔레트로 그린다. 옅은 미리 보기와 위험 구역에 쓴다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-color-picker.html"><span class="hub-t">컬러 피커</span><span class="hub-d">사용자가 문서의 내용인 색을 고른다. 테마의 키 컬러와는 따로다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-font.html"><span class="hub-t">폰트</span><span class="hub-d">UI·고정폭 폰트 가족은 스타일이 아니라 <code>font_settings</code>다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-window.html"><span class="hub-t">창</span><span class="hub-d">주 창의 배경 효과(<code>ui_frame::backdrop</code>)와 창 테두리가 테마를 따른다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+        <h3>조리법</h3>
+        <ul class="hub-list">
+          <li><a href="theming.html#build-system"><span class="hub-t">시스템 테마 따르기</span><span class="hub-d">기본 선호와 OS 바뀜을 host가 푸는 길이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="theming.html#build-picker"><span class="hub-t">사용자가 테마와 키 컬러를 고르게</span><span class="hub-d">피커 둘로 설정 화면을 만들고 메시지를 받는 순서다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="theming.html#build-style-json"><span class="hub-t">자기 스타일 JSON과 키 컬러 카탈로그</span><span class="hub-d">빌드 때 굽는 값과 생성기의 검사 규칙이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="theming.html#build-runtime-style"><span class="hub-t">실행 중에 스타일 바꾸기</span><span class="hub-d">코드로 짓는 <code>ui_style</code>과 탭 바 스타일 예제다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="theming.html#build-custom"><span class="hub-t">커스텀 그리기에서 역할 쓰기</span><span class="hub-d">앱 element의 <code>draw</code>가 팔레트 역할을 고르는 법이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="theming.html#build-notify"><span class="hub-t">OS 바뀜을 알고, 앱이 팔레트를 쥘 때</span><span class="hub-d">delegate 훅과 host와 같은 팔레트 갈래다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+        <h3>개념</h3>
+        <ul class="hub-list">
+          <li><a href="theming.html#concepts"><span class="hub-t">역할이 그리는 순간 색이 된다</span><span class="hub-d"><code>compose_palette</code>의 칸마다의 식과 element의 값이 고르는 칸이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="rendering.html#s8"><span class="hub-t">색은 역할로만 말한다</span><span class="hub-d">그리기 원칙. element가 색 값을 받지 않는 이유다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="messaging.html"><span class="hub-t">스레드 경계 메시징</span><span class="hub-d">선호를 바꾸는 메시지가 logic thread로 가는 길이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="i18n.html"><span class="hub-t">다국어</span><span class="hub-d">라이브러리 언어와 키 컬러 이름의 언어다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+      </section>
+
+      <!-- auto:headers — tools/gen_pages.py가 manifest.json에서 채운다. 손으로 고치지 않는다. -->
+      <section class="sec" id="headers" data-toc="관련 헤더">
+        <header class="sec-head">
+          <h2>이 문서가 다루는 헤더</h2>
+          <p class="lede">이 문서의 내용이 기대는 공개 헤더다. 기호를 누르면 API 찾아보기에서 주석과 선언 원문을 본다.</p>
+        </header>
+        <div class="hdr-list">
+          <div class="hdr">
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/app/app_delegate.h" target="_blank" rel="noopener">include/luil/app/app_delegate.h</a><span class="n">최상위 기호 5</span></div>
+            <div class="hdr-syms"><a href="api.html#app-lifecycle" title="열거형"><span class="kb e">E</span>app_lifecycle</a><a href="api.html#window-metrics" title="구조체"><span class="kb t">S</span>window_metrics</a><a href="api.html#make-window-metrics" title="함수"><span class="kb f">f</span>make_window_metrics</a><a href="api.html#window-surface" title="함수"><span class="kb f">f</span>window_surface</a><a href="api.html#app-delegate" title="클래스"><span class="kb t">C</span>app_delegate</a></div>
+          </div>
+          <div class="hdr">
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/theme/appearance.h" target="_blank" rel="noopener">include/luil/theme/appearance.h</a><span class="n">최상위 기호 8</span></div>
+            <div class="hdr-syms"><a href="api.html#theme-preference" title="열거형"><span class="kb e">E</span>theme_preference</a><a href="api.html#appearance-settings" title="구조체"><span class="kb t">S</span>appearance_settings</a><a href="api.html#appearance-overrides" title="구조체"><span class="kb t">S</span>appearance_overrides</a><a href="api.html#apply-overrides" title="함수"><span class="kb f">f</span>apply_overrides</a><a href="api.html#font-settings" title="구조체"><span class="kb t">S</span>font_settings</a><a href="api.html#font-overrides" title="구조체"><span class="kb t">S</span>font_overrides</a><a href="api.html#theme-preference-name" title="함수"><span class="kb f">f</span>theme_preference_name</a><a href="api.html#parse-theme-preference" title="함수"><span class="kb f">f</span>parse_theme_preference</a></div>
+          </div>
+          <div class="hdr">
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/theme/ui_style.h" target="_blank" rel="noopener">include/luil/theme/ui_style.h</a><span class="n">최상위 기호 15</span></div>
+            <div class="hdr-syms"><a href="api.html#line-break-policy" title="별칭"><span class="kb t">=</span>line_break_policy</a><a href="api.html#ui-font-weights" title="구조체"><span class="kb t">S</span>ui_font_weights</a><a href="api.html#ui-metrics" title="구조체"><span class="kb t">S</span>ui_metrics</a><a href="api.html#palette-role" title="열거형"><span class="kb e">E</span>palette_role</a><a href="api.html#palette-color" title="함수"><span class="kb f">f</span>palette_color</a><a href="api.html#tab-bar-variant" title="열거형"><span class="kb e">E</span>tab_bar_variant</a><a href="api.html#tab-close-visibility" title="열거형"><span class="kb e">E</span>tab_close_visibility</a><a href="api.html#tab-indicator-placement" title="열거형"><span class="kb e">E</span>tab_indicator_placement</a><a href="api.html#popup-corner" title="열거형"><span class="kb e">E</span>popup_corner</a><a href="api.html#popup-style" title="구조체"><span class="kb t">S</span>popup_style</a><a href="api.html#tab-bar-style" title="구조체"><span class="kb t">S</span>tab_bar_style</a><a href="api.html#single-line-break" title="열거형"><span class="kb e">E</span>single_line_break</a><a href="api.html#text-style" title="구조체"><span class="kb t">S</span>text_style</a><a href="api.html#ui-style" title="구조체"><span class="kb t">S</span>ui_style</a><a href="api.html#default-ui-style" title="함수"><span class="kb f">f</span>default_ui_style</a></div>
+          </div>
+          <div class="hdr">
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/theme/ui_theme.h" target="_blank" rel="noopener">include/luil/theme/ui_theme.h</a><span class="n">최상위 기호 28</span></div>
+            <div class="hdr-syms"><a href="api.html#ui-color" title="별칭"><span class="kb t">=</span>ui_color</a><a href="api.html#color-theme" title="열거형"><span class="kb e">E</span>color_theme</a><a href="api.html#make-ui-color" title="함수"><span class="kb f">f</span>make_ui_color</a><a href="api.html#with-alpha" title="함수"><span class="kb f">f</span>with_alpha</a><a href="api.html#relative-luminance" title="함수"><span class="kb f">f</span>relative_luminance</a><a href="api.html#is-dark-background" title="함수"><span class="kb f">f</span>is_dark_background</a><a href="api.html#caption-color-palette" title="구조체"><span class="kb t">S</span>caption_color_palette</a><a href="api.html#accent-color-set" title="구조체"><span class="kb t">S</span>accent_color_set</a><a href="api.html#accent-definition" title="구조체"><span class="kb t">S</span>accent_definition</a><a href="api.html#accent-catalog" title="함수"><span class="kb f">f</span>accent_catalog</a><a href="api.html#accent-for" title="함수"><span class="kb f">f</span>accent_for</a><a href="api.html#accent-exists" title="함수"><span class="kb f">f</span>accent_exists</a><a href="api.html#accent-label" title="함수"><span class="kb f">f</span>accent_label</a><a href="api.html#system-accent-id" title="상수"><span class="kb ">k</span>system_accent_id</a><a href="api.html#make-system-accent" title="함수"><span class="kb f">f</span>make_system_accent</a><a href="api.html#set-system-accent" title="함수"><span class="kb f">f</span>set_system_accent</a><a href="api.html#system-accent" title="함수"><span class="kb f">f</span>system_accent</a><a href="api.html#neutral-color-palette" title="구조체"><span class="kb t">S</span>neutral_color_palette</a><a href="api.html#accent-tones" title="구조체"><span class="kb t">S</span>accent_tones</a><a href="api.html#ui-color-palette" title="구조체"><span class="kb t">S</span>ui_color_palette</a><a href="api.html#high-contrast-colors" title="구조체"><span class="kb t">S</span>high_contrast_colors</a><a href="api.html#system-appearance" title="구조체"><span class="kb t">S</span>system_appearance</a><a href="api.html#current-system-appearance" title="함수"><span class="kb f">f</span>current_system_appearance</a><a href="api.html#high-contrast-palette-for" title="함수"><span class="kb f">f</span>high_contrast_palette_for</a><a href="api.html#foreground-on" title="함수"><span class="kb f">f</span>foreground_on</a><a href="api.html#compose-palette" title="함수"><span class="kb f">f</span>compose_palette</a><a href="api.html#color-palette-for" title="함수"><span class="kb f">f</span>color_palette_for</a><a href="api.html#resolve-color-theme" title="함수"><span class="kb f">f</span>resolve_color_theme</a></div>
+          </div>
+        </div>
+      </section>
+      <!-- /auto:headers -->
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+<script src="assets/thememodel.js"></script>
+<script src="assets/theming-lab.js"></script>
+<script>
+  LuilThemingLab.setup(document.getElementById("th-lab"));
+</script>
+</body>
+</html>

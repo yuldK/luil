@@ -1,0 +1,739 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>브레드크럼 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — breadcrumb_element로 경로 조각을 꺾쇠로 이어 보이는 법: 조각 이동·아래 단계 메뉴·접힌 앞쪽 메뉴를 메시지로 받기, 폭에 따라 접히는 규칙, 키보드·접근성·플랫폼 차이와 문제 해결을 찾아보는 참조.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="c-breadcrumb">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head c-head">
+      <div class="crumbs" data-auto></div>
+      <figure class="c-preview"><img data-preview="breadcrumb" alt="홈, 문서, 2026, 보고서.md 네 경로 조각이 꺾쇠로 이어진 모습. 마지막 조각 '보고서.md'만 진한 글자이고 앞의 셋은 흐린 글자다" width="320" height="180"></figure>
+      <div class="c-title">
+        <h1>브레드크럼</h1>
+        <p class="summary">경로 조각을 꺾쇠로 이어 한 줄로 보이는 컴포넌트다(<code>breadcrumb_element</code>). 조각을 누르면 그 자리로 가고, 꺾쇠는 아래 단계 메뉴를, 폭이 모자라 접힌 앞쪽은 "…" 버튼의 메뉴를 연다. 경로는 앱이 들고 눌림은 메시지로 받는다.</p>
+        <p class="c-types"><code>breadcrumb_element</code> <code>breadcrumb_config</code> <code>breadcrumb_segment</code></p>
+      </div>
+    </header>
+
+    <div class="doc-body" data-tabs>
+
+      <section class="sec" id="overview" data-tab="개요">
+        <header class="sec-head">
+          <h2>경로는 앱이 들고, 조각과 꺾쇠만 그린다</h2>
+          <p class="lede">앱이 맨 위에서 지금 자리까지의 조각 목록을 주면 브레드크럼이 한 줄로 늘어놓고, 폭이 모자라면 앞에서부터 접는다. 어디로 갈지는 눌림이 메시지로 돌아와 앱이 정한다.</p>
+        </header>
+        <div class="prose">
+          <p>파일 관리자의 주소 바나 문서·설정 화면의 계층처럼 "지금 자리가 상위 단계 아래 어디인가"를 보이고, 상위 단계로 올라가는 길을 주는 곳에 쓴다. 조각 목록의 마지막이 지금 자리다. 브레드크럼은 경로 문자열을 나누지 않는다. 조각의 키와 텍스트는 앱이 준다.</p>
+        </div>
+
+        <h3>이 컴포넌트가 맞나</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>하고 싶은 것</th><th>쓰는 것</th><th>문서</th></tr></thead>
+            <tbody>
+              <tr><td>계층 경로를 보이고 상위 단계로 이동한다</td><td><code>breadcrumb_element</code></td><td><a class="xref" href="#usage">이 문서</a></td></tr>
+              <tr><td>눌리지 않는 한 줄 경로에서 파일 이름을 남긴다</td><td><code>label_config::elide</code> = <code>text_elide::start</code></td><td><a class="xref" href="c-label.html">레이블</a></td></tr>
+              <tr><td>같은 층의 화면을 오간다</td><td><code>tab_bar_element</code></td><td><a class="xref" href="c-tab.html">탭</a></td></tr>
+              <tr><td>모바일 화면 맨 위의 뒤로 가기와 제목</td><td><code>app_bar_element</code></td><td><a class="xref" href="c-app-bar.html">앱 바</a></td></tr>
+              <tr><td>펼쳐 가며 계층을 훑는다</td><td><code>list_element</code>의 트리 모드</td><td><a class="xref" href="c-tree-view.html">트리 뷰</a></td></tr>
+              <tr><td>경로를 직접 입력한다</td><td><code>text_input_element</code></td><td><a class="xref" href="c-text-input.html">한 줄 입력</a></td></tr>
+              <tr><td>꺾쇠가 여는 아래 단계 목록</td><td><code>menu_element</code></td><td><a class="xref" href="c-menu.html">메뉴</a></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>모양과 부분</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>부분</th><th>서는 때</th><th>id</th><th>눌렀을 때</th><th>접근 역할</th></tr></thead>
+            <tbody>
+              <tr><td>조각</td><td>접히지 않은 모든 조각</td><td><code>breadcrumb_segment_id(owner, key)</code></td><td><code>navigate(key)</code>. 지금 자리는 누를 것이 없다</td><td><code>link</code></td></tr>
+              <tr><td>꺾쇠 버튼</td><td><code>has_children</code>이고 <code>open_children</code>가 있는 조각 뒤</td><td><code>breadcrumb_chevron_id(owner, key)</code></td><td><code>open_children(key, context)</code></td><td><code>button</code></td></tr>
+              <tr><td>흐린 꺾쇠</td><td>다음 조각이 있거나, <code>has_children</code>인데 꺾쇠 버튼이 없을 때</td><td>없다. 브레드크럼이 그린다</td><td>없다</td><td>없다</td></tr>
+              <tr><td>"…" 버튼</td><td>접은 조각이 하나라도 있을 때 맨 앞</td><td><code>breadcrumb_collapsed_id(owner)</code></td><td><code>open_collapsed(keys, context)</code></td><td><code>button</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <ul>
+            <li>지금 자리는 <code>primary_foreground</code>의 진한 글자, 지나온 조각은 <code>secondary_foreground</code>의 흐린 글자다. 지나온 조각에 마우스를 올리면 모서리 3의 호버 바탕이 선다 (<code>breadcrumb_element.cpp:60-64</code>).</li>
+            <li>누를 수 없는 꺾쇠는 브레드크럼이 흐린 글리프로 긋는다. 버튼이 아니라서 Tab 자리도 접근 tree의 항목도 아니다 (<code>breadcrumb_element.cpp:246-263</code>).</li>
+            <li>브레드크럼 자체의 id는 <code>{ breadcrumb, owner }</code>이고 접근 역할은 <code>navigation</code>이다.</li>
+          </ul>
+        </div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>치수 (논리 픽셀)</th><th>값</th><th>근거</th></tr></thead>
+            <tbody>
+              <tr><td>한 줄 높이</td><td>24</td><td><code>breadcrumb_element.cpp:25</code></td></tr>
+              <tr><td>조각 텍스트 양옆 여백</td><td>6</td><td><code>breadcrumb_element.cpp:22</code></td></tr>
+              <tr><td>꺾쇠 칸 폭 · 꺾쇠 글리프 크기</td><td>16 · 12</td><td><code>breadcrumb_element.cpp:23</code>, <code>:26</code></td></tr>
+              <tr><td>"…" 버튼 칸 폭</td><td>24</td><td><code>breadcrumb_element.cpp:24</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout key"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">접는 일은 앱 상태가 아니라 배치가 정한다</span>접은 수는 <code>arrange</code>가 칸의 폭에서 매번 정한다. 같은 설정이라도 폭이 바뀌면 다시 접는다. 앱이 접힘을 들고 있을 필요가 없고, 지난 배치가 접은 수는 <code>collapsed()</code>가 알려 준다.</div></div>
+
+        <h3>상태는 누가 드는가</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>값</th><th>임자</th><th>싣는 자리</th></tr></thead>
+            <tbody>
+              <tr><td>경로 (조각 목록, 지금 자리)</td><td>앱</td><td><code>breadcrumb_config::segments</code> — frame마다 새로 짓는다</td></tr>
+              <tr><td>접은 조각의 수</td><td>브레드크럼 (배치)</td><td><code>collapsed()</code>, <code>collapsed_count()</code>로 읽는다</td></tr>
+              <tr><td>열린 아래 단계 메뉴·접힌 경로 메뉴</td><td>앱</td><td>메시지를 받은 앱 상태. 다음 frame이 메뉴 popup을 짓는다</td></tr>
+              <tr><td>호버·눌림·키보드 포커스</td><td>input thread의 <code>interaction_controller</code></td><td>— (<code>interaction_snapshot</code>)</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="sec" id="usage" data-tab="사용 예">
+        <header class="sec-head">
+          <h2>경로 조각 여섯을 놓고 눌림을 메시지로 받는다</h2>
+          <p class="lede">조각 목록과 콜백 셋을 설정에 채워 브레드크럼을 만든다. 창 폭을 줄이면 앞에서부터 "…"로 접힌다. <code>examples/demo</code>의 코드다.</p>
+        </header>
+        <div class="walk side">
+          <div class="code" data-lang="cpp" data-src="examples/demo/gallery_page.cpp:552-576" data-path="examples/demo/gallery_page.cpp" data-start="552"><script type="text/plain">
+        // 경로 조각 막대: 폭이 모자라면 앞부터 "…"로 접는다. 꺾쇠는 아래 단계, "…"는 접힌 조각을 연다.
+        luil::breadcrumb_config path {};
+        path.owner = u8"gallery/path";
+        path.segments = {
+            { u8"c", u8"C:", true },
+            { u8"users", u8"Users", true },
+            { u8"someone", u8"someone", true },
+            { u8"documents", u8"Documents", true },
+            { u8"projects", u8"Projects", true },
+            { u8"luil", u8"luil", false },
+        };
+        path.navigate = [](const std::u8string& key) { return luil::make_app_action(toast_request_intent { u8"이동: " + key }); };
+        path.open_children = [](const std::u8string& key, const luil::ui_action_context&) { return luil::make_app_action(toast_request_intent { u8"하위 항목 메뉴: " + key }); };
+        path.open_collapsed = [](const std::vector<std::u8string>& keys, const luil::ui_action_context&) {
+            std::u8string listed {};
+            for (const std::u8string& key : keys)
+                listed += (listed.empty() ? u8"" : u8" · ") + key;
+            return luil::make_app_action(toast_request_intent { u8"접힌 경로: " + listed });
+        };
+        path.name = u8"경로";
+        path.current_label = u8"현재 위치";
+        path.children_label = u8"하위 항목";
+        path.collapsed_label = u8"앞 경로";
+        page.add(make_label({ kind_text, u8"gallery/path-title" }, u8"경로 조각 — 창 폭을 줄이면 앞부터 접힙니다", 12.0f, luil::label_color_role::dim), 24.0f);
+        page.add(std::make_unique<luil::breadcrumb_element>(std::move(path)), luil::breadcrumb_element::height_for({}));
+</script></div>
+          <ol class="walk-steps-src">
+            <li data-lines="553-562" data-title="조각 목록">맨 위에서 지금 자리까지다. 마지막이 지금 자리다. 조각마다 앱의 키, 보일 텍스트, 아래 단계가 있는가를 준다.</li>
+            <li data-lines="563" data-title="이동">지나온 조각을 왼쪽 클릭·Enter·Space로 누르면 <code>navigate(key)</code>다. 지금 자리는 누를 것이 없다.</li>
+            <li data-lines="564" data-title="꺾쇠">아래 단계가 있는 조각 뒤의 꺾쇠 버튼이 <code>open_children(key, context)</code>를 낸다. 앱이 아래 단계를 메뉴로 연다.</li>
+            <li data-lines="565-570" data-title="접힌 앞쪽">폭이 모자라 앞쪽을 "…" 버튼 하나로 접었을 때, 그 버튼이 접힌 조각의 키를 앞에서부터 <code>open_collapsed(keys, context)</code>로 낸다.</li>
+            <li data-lines="571-574" data-title="읽히는 이름">브레드크럼의 이름, 지금 자리 뒤에 붙는 상태, 꺾쇠와 "…"의 툴팁이자 이름이다. 앱의 언어로 주고, 비면 붙이지 않는다.</li>
+            <li data-lines="576" data-title="높이"><code>height_for</code>는 설정과 상관없이 24다. 세로로 쌓는 줄에 그 높이로 담았으니 폭은 줄의 폭이고, 그 폭에서 접는다.</li>
+          </ol>
+        </div>
+        <div class="prose">
+          <ul>
+            <li>이 예의 콜백은 모두 토스트를 띄우는 메시지를 낸다. 콜백이 하는 일은 <code>input_action</code>을 짓는 것뿐이고, 상태를 바꾸는 곳은 logic thread의 <code>handle</code> 하나다.</li>
+            <li><code>owner</code>가 브레드크럼과 조각·꺾쇠·"…" id의 바탕이 된다. 한 화면에 브레드크럼이 둘이면 다르게 준다.</li>
+            <li>콜백은 값만 캡처해 메시지를 짓는다. 앱 상태를 참조로 잡지 않는다 (<a class="xref" href="messaging.html#s9">input_action</a>).</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-state">경로를 앱 상태로 들고 이동 처리하기</h3>
+        <div class="code" data-lang="cpp" data-label="경로 상태와 이동 처리 (직접 작성)" data-compile="pre-bc-state"><script type="text/plain">
+// 경로는 앱 상태다. 맨 위에서 지금 자리까지의 키를 순서대로 든다.
+struct path_state
+{
+    std::vector<std::u8string> keys {};
+};
+
+struct go_intent
+{
+    std::u8string key {};
+};
+
+// frame을 지을 때마다 상태에서 브레드크럼을 새로 만든다. 조각의 키가 곧 경로의 키다.
+[[nodiscard]] std::unique_ptr<luil::breadcrumb_element> make_path_bar(const path_state& state)
+{
+    luil::breadcrumb_config config {};
+    config.owner = u8"address";
+    for (const std::u8string& key : state.keys)
+        config.segments.push_back({ .key = key, .label = key, .has_children = false });
+    config.navigate = [](const std::u8string& key) { return luil::make_app_action(go_intent { key }); };
+    config.name = u8"경로";
+    config.current_label = u8"현재 위치";
+    return std::make_unique<luil::breadcrumb_element>(std::move(config));
+}
+
+// logic thread의 handle이 go_intent를 받으면 부른다. 누른 조각 뒤의 경로를 잘라 낸다.
+void apply_go(path_state& state, const go_intent& intent)
+{
+    const auto at { std::find(state.keys.begin(), state.keys.end(), intent.key) };
+    if (at != state.keys.end())
+        state.keys.erase(at + 1, state.keys.end());
+}
+</script></div>
+        <script type="text/plain" id="pre-bc-state" data-prelude>
+#include "luil/ui/breadcrumb_element.h"
+#include <algorithm>
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
+namespace sample {
+/*SAMPLE*/
+}
+</script>
+        <div class="prose">
+          <ul>
+            <li>조각마다 키를 준다. 키는 id의 일부이고 콜백이 돌려받는 값이다. 한 브레드크럼 안에서 키가 겹치면 첫 조각만 찾힌다.</li>
+            <li>이동은 경로를 잘라 상태에 두는 것으로 끝난다. 다음 frame이 새 목록으로 브레드크럼을 짓는다. 그 사이 화면은 옛 경로로 그려진다.</li>
+            <li><code>navigate</code>는 지금 자리(마지막 조각)에 걸리지 않는다. 그래서 콜백이 마지막 키를 받는 일이 없다 (<code>breadcrumb_element.cpp:143</code>).</li>
+            <li>아래 단계가 있는 조각의 <code>has_children</code>을 참으로 주고 <code>open_children</code>도 채우면 꺾쇠 버튼이 선다 (다음 예).</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-menus">꺾쇠·가운데 버튼·오른쪽 버튼을 메시지로 잇기</h3>
+        <div class="code" data-lang="cpp" data-label="아래 단계 메뉴와 부가 동작 잇기 (직접 작성)" data-compile="pre-bc-menus"><script type="text/plain">
+// 꺾쇠가 낸 메시지다. 누른 점은 물리 픽셀이다. Enter·Space로 열었으면 꺾쇠 버튼의 한가운데다.
+struct children_menu_intent
+{
+    std::u8string key {};
+    float x { 0.0f };
+    float y { 0.0f };
+};
+
+struct open_in_new_tab_intent
+{
+    std::u8string key {};
+};
+
+struct path_menu_intent
+{
+    std::u8string key {};
+    float x { 0.0f };
+    float y { 0.0f };
+};
+
+void connect_path_actions(luil::breadcrumb_config& config)
+{
+    // has_children이고 open_children가 있는 조각 뒤에 꺾쇠 버튼이 선다. 둘 중 하나라도 없으면 흐린 꺾쇠만 그린다.
+    config.open_children = [](const std::u8string& key, const luil::ui_action_context& at) { return luil::make_app_action(children_menu_intent { key, at.x, at.y }); };
+    // 가운데 버튼은 새 탭에서 열기에 쓴다. 지금 자리 조각도 낸다.
+    config.middle_click = [](const std::u8string& key) { return luil::make_app_action(open_in_new_tab_intent { key }); };
+    // 오른쪽 버튼 · Shift+F10 · 터치의 길게 누르기. 지금 자리 조각도 낸다.
+    config.context_menu = [](const std::u8string& key, const luil::ui_action_context& at) { return luil::make_app_action(path_menu_intent { key, at.x, at.y }); };
+}
+</script></div>
+        <script type="text/plain" id="pre-bc-menus" data-prelude>
+#include "luil/ui/breadcrumb_element.h"
+#include <string>
+namespace sample {
+/*SAMPLE*/
+}
+</script>
+        <div class="prose">
+          <ul>
+            <li>브레드크럼은 메뉴를 열지 않는다. 메시지를 받은 앱이 상태에 "어느 조각의 메뉴가 열렸나"를 적고, 다음 frame에서 메뉴 popup을 짓는다 (<a class="xref" href="menus.html#build-menu-popup">메뉴 popup 만들기</a>, <a class="xref" href="menus.html#build-below">필드 아래에 붙는 메뉴</a>).</li>
+            <li>메뉴의 자리가 꺾쇠에 붙어야 하면 <code>breadcrumb_chevron_id(owner, key)</code>로 그 버튼을 tree에서 찾아 <code>bounds()</code>를 앵커로 쓴다. 접힌 경로 메뉴는 <code>breadcrumb_collapsed_id(owner)</code>다.</li>
+            <li>문맥의 <code>x</code>·<code>y</code>는 물리 픽셀(창 좌표)이다 (<code>ui_element.h:91-92</code>). 메뉴 popup 설정의 <code>x</code>·<code>y</code>는 논리 픽셀이라 표면 배율로 나눠 준다 (<code>menu_popup.h:13-15</code>).</li>
+            <li>메뉴에서 항목을 고르면 <code>navigate</code>와 같은 이동으로 처리한다. 앱의 이동 함수를 하나로 둔다.</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-fold">폭에 따라 앞쪽이 접히는 수 읽기</h3>
+        <div class="code" data-lang="cpp" data-src="tests/breadcrumb_tests.cpp:82-99" data-path="tests/breadcrumb_tests.cpp" data-start="82"><script type="text/plain">
+TEST_CASE("A breadcrumb folds leading segments as the width shrinks", "[ui][breadcrumb]")
+{
+    const luil::breadcrumb_config config { make_config() };
+    // 접지 않은 폭: 조각 (2+5+9+6)*6 + 4*12 = 180, 꺾쇠는 아래 단계가 없는 마지막 조각 뒤를 빼고 셋 48 → 228.
+    REQUIRE(luil::breadcrumb_element::collapsed_count(config, measure(), 228.0f) == 0u);
+    // "C:"(24 + 꺾쇠 16)를 접으면 접은 단추(24 + 꺾쇠 16)가 같은 폭을 차지해 줄지 않는다. 그다음 수인 둘을 접는다
+    // (40 + 66 + 16 + 48 = 170).
+    REQUIRE(luil::breadcrumb_element::collapsed_count(config, measure(), 227.0f) == 2u);
+    REQUIRE(luil::breadcrumb_element::collapsed_count(config, measure(), 170.0f) == 2u);
+    // 셋을 접으면 40 + 48 = 88이다.
+    REQUIRE(luil::breadcrumb_element::collapsed_count(config, measure(), 169.0f) == 3u);
+    // 지금 자리는 끝까지 남는다.
+    REQUIRE(luil::breadcrumb_element::collapsed_count(config, measure(), 10.0f) == 3u);
+    // 조각이 하나면 접을 것이 없다.
+    luil::breadcrumb_config single { make_config() };
+    single.segments.resize(1);
+    REQUIRE(luil::breadcrumb_element::collapsed_count(single, measure(), 1.0f) == 0u);
+}
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>측정기는 글자 하나가 글자 크기의 절반 폭인 테스트용이다. 12 논리 픽셀 글자 하나가 6이다. 조각 "C:"·"Users"·"Documents"·"report"의 폭은 글자 + 양옆 여백 12이고, 꺾쇠 칸은 16이다.</li>
+            <li>접지 않은 폭은 228이다. 이보다 좁으면 앞에서부터 접어 들어가 폭이 칸에 들어가는 가장 작은 수를 고른다.</li>
+            <li>"C:" 하나를 접으면 "…" 칸(24 + 꺾쇠 16)이 "C:" 칸(24 + 꺾쇠 16)과 같은 폭을 차지해 폭이 줄지 않는다. 줄지 않는 접기는 하지 않고 다음 수인 둘을 접는다(170).</li>
+            <li>지금 자리는 접지 않는다. 그마저 들어가지 않으면 앞을 모두 접고 지금 자리의 끝을 <code>…</code>로 줄인다. 조각이 하나뿐이면 접을 것이 없다.</li>
+            <li><code>collapsed_count</code>는 정적 함수라 레이아웃 없이 설정과 폭만으로 접힘 수를 물을 수 있다 (<code>breadcrumb_element.h:69</code>).</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-slot">담는 칸과 접기</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>담는 법</th><th>브레드크럼이 받는 폭</th><th>접히나</th></tr></thead>
+            <tbody>
+              <tr><td>세로 stack에 높이(<code>height_for</code>)로 담는다</td><td>stack의 폭 전체 (교차축 기본값은 채움)</td><td>그 폭에 모자라면 접힌다</td></tr>
+              <tr><td>가로 stack에 <code>add_flexible</code>로 담는다</td><td>고정 칸을 뺀 남는 폭</td><td>남는 폭에 모자라면 접힌다</td></tr>
+              <tr><td>가로 stack에 고정 길이로 담는다</td><td>준 길이</td><td>그 길이에 모자라면 접힌다</td></tr>
+              <tr><td>가로 stack에 <code>add_fit</code>으로 담는다</td><td>접지 않은 폭 (<code>preferred_size</code>)</td><td>줄이 좁아도 접히지 않는다. 폭을 그대로 받아 서기 때문이다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <p>높이는 설정과 상관없이 24 논리 픽셀이다 (<code>height_for</code>). 가로 stack의 <code>add_fit</code>은 자식의 <code>preferred_size</code> 폭을 그대로 주므로 (<code>stack_element.cpp:135-136</code>) 줄 안에서 접히게 하려면 남는 폭을 받는 칸에 담는다. 접힌 수는 <code>arrange</code> 뒤 <code>collapsed()</code>로 읽는다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="config" data-tab="설정">
+        <header class="sec-head">
+          <h2>설정 구조체와 콜백</h2>
+          <p class="lede">선언 원문이다. 주석이 곧 설명이고, 표는 기본값과 "없으면 어떻게 되나"를 보탠다. 모든 필드는 <a class="xref" href="api.html#breadcrumb-config">API 찾아보기</a>에 있다.</p>
+        </header>
+
+        <h3 id="config-breadcrumb"><code>breadcrumb_config</code>와 조각</h3>
+        <div class="code tall" data-lang="cpp" data-src="include/luil/ui/breadcrumb_element.h:10-52" data-path="include/luil/ui/breadcrumb_element.h" data-start="10"><script type="text/plain">
+    // 경로 조각 하나다 (`breadcrumb_config::segments`).
+    struct breadcrumb_segment
+    {
+        // 앱이 조각을 가르는 키다 (자식 id의 owner에 들어간다).
+        std::u8string key {};
+        std::u8string label {};
+        // 아래 단계가 있다. 참이면 조각 뒤에 그것을 여는 꺾쇠 단추가 선다.
+        bool has_children { false };
+    };
+
+    // 경로 조각 막대다 (breadcrumb-design.md).
+    struct breadcrumb_config
+    {
+        // 막대를 가르는 키다. 막대·조각·꺾쇠·접은 단추 id의 owner가 이것으로 시작한다.
+        std::u8string owner {};
+        // 맨 위에서 지금 자리까지다. 마지막이 지금 자리다.
+        std::vector<breadcrumb_segment> segments {};
+        // 조각을 눌렀다 (왼쪽 누름·Enter·Space). 지금 자리(마지막 조각)는 누를 것이 없다.
+        std::function<input_action(const std::u8string& key)> navigate {};
+        // 꺾쇠를 눌렀다. 앱이 그 조각의 아래 단계를 메뉴로 연다 — 자리는 문맥의 누른 점이고, 앵커가 필요하면
+        // `breadcrumb_chevron_id`로 그 단추를 찾는다.
+        std::function<input_action(const std::u8string& key, const ui_action_context& context)> open_children {};
+        // 폭이 모자라 앞쪽 조각을 접었을 때 그 "…" 단추를 눌렀다. 접힌 조각의 키다 (앞에서부터).
+        std::function<input_action(const std::vector<std::u8string>& keys, const ui_action_context& context)> open_collapsed {};
+        // 조각을 가운데 버튼으로 눌렀다 (새 탭에서 열기). 비어 있으면 받지 않는다.
+        std::function<input_action(const std::u8string& key)> middle_click {};
+        // 조각을 오른쪽 버튼으로 눌렀다 (컨텍스트 메뉴). 비어 있으면 받지 않는다.
+        std::function<input_action(const std::u8string& key, const ui_action_context& context)> context_menu {};
+        float font_size { 12.0f };
+        // 보조 기술이 읽는 이름이다 (앱의 언어 — "경로"). 막대는 navigation 랜드마크로 선다.
+        std::u8string name {};
+        // 지금 자리 조각의 이름 뒤에 붙는 상태다 ("현재 위치"). 비어 있으면 붙이지 않는다.
+        std::u8string current_label {};
+        // 꺾쇠 단추의 tooltip이자 이름의 뒤다 ("하위 항목" → "문서 · 하위 항목").
+        std::u8string children_label {};
+        // 접은 단추의 tooltip이자 이름이다 ("앞 경로").
+        std::u8string collapsed_label {};
+    };
+
+    // 꺾쇠·접은 단추의 id다. 메뉴의 앵커로 그 자리를 찾을 때 쓴다.
+    [[nodiscard]] ui_element_id breadcrumb_segment_id(std::u8string_view owner, std::u8string_view key);
+    [[nodiscard]] ui_element_id breadcrumb_chevron_id(std::u8string_view owner, std::u8string_view key);
+    [[nodiscard]] ui_element_id breadcrumb_collapsed_id(std::u8string_view owner);
+</script></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>필드</th><th>기본값</th><th>없거나 비면</th></tr></thead>
+            <tbody>
+              <tr><td><code>owner</code></td><td>빈 텍스트</td><td>브레드크럼의 id가 <code>{ breadcrumb, owner }</code>, 조각 id의 owner가 <code>"owner/key"</code>다. 브레드크럼이 둘이면 다르게 준다</td></tr>
+              <tr><td><code>segments</code></td><td>빈 목록</td><td>아무것도 서지 않는다. 폭도 0이다</td></tr>
+              <tr><td><code>segment.key</code></td><td>빈 텍스트</td><td>브레드크럼 안에서 겹치면 첫 조각만 찾힌다</td></tr>
+              <tr><td><code>segment.label</code></td><td>빈 텍스트</td><td>조각의 보이는 텍스트이자 접근 이름이다</td></tr>
+              <tr><td><code>segment.has_children</code></td><td>거짓</td><td>참이어도 <code>open_children</code>가 없으면 꺾쇠 버튼 대신 흐린 꺾쇠만 선다</td></tr>
+              <tr><td><code>font_size</code></td><td>12</td><td>조각 텍스트의 크기다. 높이(24)는 바뀌지 않는다</td></tr>
+              <tr><td><code>name</code></td><td>빈 텍스트</td><td>이름 없는 navigation 랜드마크가 선다</td></tr>
+              <tr><td><code>current_label</code></td><td>빈 텍스트</td><td>지금 자리 이름에 상태를 붙이지 않는다</td></tr>
+              <tr><td><code>children_label</code></td><td>빈 텍스트</td><td>꺾쇠 이름이 조각 이름과 같다 (<code>breadcrumb_element.cpp:162</code>)</td></tr>
+              <tr><td><code>collapsed_label</code></td><td>빈 텍스트</td><td>"…" 버튼이 이름이 없어 접근 tree에서 빠진다</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 id="config-callbacks">콜백</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>콜백</th><th>받는 것</th><th>언제</th><th>없으면</th></tr></thead>
+            <tbody>
+              <tr><td><code>navigate</code></td><td><code>key</code></td><td>지나온 조각의 왼쪽 클릭·Enter·Space</td><td>조각이 눌리지 않는다. Tab 자리는 그대로다</td></tr>
+              <tr><td><code>open_children</code></td><td><code>key</code>, <code>ui_action_context</code></td><td>꺾쇠 버튼</td><td><code>has_children</code>여도 꺾쇠 버튼이 없다</td></tr>
+              <tr><td><code>open_collapsed</code></td><td>접힌 조각의 <code>keys</code>(앞에서부터), <code>ui_action_context</code></td><td>"…" 버튼</td><td>"…" 버튼이 서지만 누를 것이 없다</td></tr>
+              <tr><td><code>middle_click</code></td><td><code>key</code></td><td>조각의 가운데 버튼 (지금 자리 포함)</td><td>그 버튼을 받지 않는다</td></tr>
+              <tr><td><code>context_menu</code></td><td><code>key</code>, <code>ui_action_context</code></td><td>조각의 오른쪽 버튼·Shift+F10·터치 길게 누르기 (지금 자리 포함)</td><td>그 버튼을 받지 않는다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <p>콜백은 모두 <code>input_action</code>을 돌려준다. 보통 <code>make_app_action(intent)</code>로 싼 앱 메시지 하나다. 브레드크럼이 콜백을 부르는 곳은 조각마다 단 액션 람다다 (<code>breadcrumb_element.cpp:143-152</code>).</p>
+        </div>
+
+        <h3 id="config-element">브레드크럼 element</h3>
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/breadcrumb_element.h:49-52,65-78" data-path="include/luil/ui/breadcrumb_element.h" data-start="49"><script type="text/plain">
+    // 꺾쇠·접은 단추의 id다. 메뉴의 앵커로 그 자리를 찾을 때 쓴다.
+    [[nodiscard]] ui_element_id breadcrumb_segment_id(std::u8string_view owner, std::u8string_view key);
+    [[nodiscard]] ui_element_id breadcrumb_chevron_id(std::u8string_view owner, std::u8string_view key);
+    [[nodiscard]] ui_element_id breadcrumb_collapsed_id(std::u8string_view owner);
+⋯@65
+        // 한 줄의 높이다 (논리 픽셀).
+        [[nodiscard]] static float height_for(const breadcrumb_config& config) noexcept;
+        // 폭 `available_width`(논리 픽셀)에서 앞에서부터 접을 조각의 수다. 배치와 같은 규칙이다.
+        //  - 조각이 하나면 0이다. 지금 자리는 접지 않는다.
+        [[nodiscard]] static std::size_t collapsed_count(const breadcrumb_config& config, const measure_context& context, float available_width);
+
+        void arrange(const arrange_context& context) override;
+        void draw(draw_context& context, const interaction_snapshot& interaction) const override;
+        [[nodiscard]] access_info accessibility() const override;
+        // 접지 않은 모든 조각을 늘어놓은 폭과 한 줄 높이다.
+        [[nodiscard]] std::optional<size_f> preferred_size(const measure_context& context, float available_width) const override;
+
+        // 지난 배치가 접은 조각의 수다.
+        [[nodiscard]] std::size_t collapsed() const noexcept;
+</script></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>함수</th><th>하는 일</th></tr></thead>
+            <tbody>
+              <tr><td><code>height_for(config)</code></td><td>한 줄의 높이. 설정과 상관없이 24 논리 픽셀</td></tr>
+              <tr><td><code>collapsed_count(config, context, width)</code></td><td>폭 <code>width</code>(논리 픽셀)에서 앞에서부터 접을 조각의 수. 배치와 같은 규칙. 조각이 하나면 0</td></tr>
+              <tr><td><code>preferred_size</code></td><td>접지 않은 모든 조각을 늘어놓은 폭과 24</td></tr>
+              <tr><td><code>collapsed()</code></td><td>지난 배치가 접은 조각의 수</td></tr>
+              <tr><td><code>breadcrumb_segment_id</code> · <code>breadcrumb_chevron_id</code> · <code>breadcrumb_collapsed_id</code></td><td>조각·꺾쇠 버튼·"…" 버튼의 id. tree에서 찾거나 메뉴의 앵커를 잡을 때 쓴다</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 id="config-common">공통 설정 (<code>ui_element</code>)</h3>
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/ui_element.h:1255-1256,1266-1281" data-path="include/luil/ui/ui_element.h" data-start="1255"><script type="text/plain">
+        void set_enabled(bool value) noexcept;
+        void set_visible(bool value) noexcept;
+⋯@1266
+        void set_tooltip(std::u8string text);
+        // 커스텀 내용이 문자열 대신 표시된다. 빈 content로 지우면 문자열 표시로 돌아간다.
+        // 게시 후에는 내용 tree도 불변이다. 화면 밖으로 넘치는 내용은 표면 안에서 잘린다.
+        void set_tooltip_content(tooltip_config config);
+        void set_search_label(std::u8string text);
+        // 화면에 뜨지 않는, 보조 기술만 읽는 이름이다 (`access_name`).
+        //
+        // 글을 세우지 않는 컨테이너(목록·탭 막대·스크롤 막대)에 이름을 주는 자리다.
+        // 그리기에도 글자 탐색에도 쓰이지 않으므로 화면은 그대로다.
+        void set_access_name(std::u8string text);
+        // 글이 바뀌면 보조 기술이 저절로 읽는 자리로 둔다 (`access_info::live`, UIA LiveSetting·LiveRegionChanged).
+        //  - 상태 글을 바꾸는 단추는 `polite`, 입력 거절 사유는 `assertive`다. 경고 역할(`access_role::alert`)은 정하지
+        //    않아도 `assertive`다.
+        //  - 이 요소 안쪽 요소의 글이 바뀌어도 이 요소가 알린다 — 여러 줄을 한 판에 담은 상태 막대가 그렇다.
+        //  - 접근 tree에 서는 요소(역할이 있는 것)만 뜻이 있다.
+        void set_live_region(access_live live) noexcept;
+</script></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>함수</th><th>브레드크럼에서의 뜻</th></tr></thead>
+            <tbody>
+              <tr><td><code>set_visible(false)</code></td><td>조각·꺾쇠·"…"를 포함해 그리지도 눌리지도 않는다. 접근 tree에서도 빠진다</td></tr>
+              <tr><td><code>set_enabled(false)</code></td><td>브레드크럼 element 자신에게만 걸린다. 안의 조각·버튼으로 이어지지 않아 눌림을 막지 못한다 (<code>ui_element.cpp:294-297</code>)</td></tr>
+              <tr><td><code>set_access_name</code> · <code>set_tooltip</code></td><td>접근 이름은 <code>breadcrumb_config::name</code>이 정한다. 브레드크럼은 <code>accessibility()</code>를 재정의해 <code>set_access_name</code>을 듣지 않는다</td></tr>
+              <tr><td>자식의 <code>set_*</code></td><td>조각·꺾쇠·"…"는 브레드크럼이 안에서 짓는 자식이라 앱이 따로 설정할 수 없다. 모양·툴팁·이름은 위 설정 필드로만 정한다</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="sec" id="events" data-tab="이벤트">
+        <header class="sec-head">
+          <h2>눌림은 앱이 준 콜백을 지나 메시지가 된다</h2>
+          <p class="lede">브레드크럼은 경로를 바꾸지 않는다. 앱이 준 콜백이 메시지를 만들고, 브레드크럼은 그것을 돌려줄 뿐이다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>이벤트</th><th>나가는 것</th><th>스레드</th></tr></thead>
+            <tbody>
+              <tr><td>지나온 조각을 왼쪽 클릭</td><td><code>navigate(key)</code>가 돌려준 <code>input_action</code></td><td>input</td></tr>
+              <tr><td>포커스 선 조각·꺾쇠·"…"에서 Space·Enter</td><td>같은 액션. 좌표는 요소의 한가운데이고 정책의 <code>on_click</code>이 먼저 불린다. 수식 키와 함께면 앱 단축키로 흐른다</td><td>input</td></tr>
+              <tr><td>지금 자리 조각의 클릭·Enter·Space</td><td>없다. 왼쪽 클릭 액션이 없다. 키는 앱으로 흐른다</td><td>—</td></tr>
+              <tr><td>조각의 가운데 버튼</td><td><code>middle_click(key)</code>. 지금 자리도 낸다</td><td>input</td></tr>
+              <tr><td>조각의 오른쪽 버튼 · 포커스 선 조각의 Shift+F10 · 터치 길게 누르기</td><td><code>context_menu(key, context)</code>. 지금 자리도 낸다</td><td>input</td></tr>
+              <tr><td>꺾쇠 버튼</td><td><code>open_children(key, context)</code></td><td>input</td></tr>
+              <tr><td>"…" 버튼</td><td><code>open_collapsed(keys, context)</code>. 접힌 조각의 키를 앞에서부터 담는다</td><td>input</td></tr>
+              <tr><td>보조 기술 Invoke (조각·꺾쇠·"…")</td><td>클릭과 같은 액션. 지금 자리 조각은 Invoke가 없다</td><td>UI → input</td></tr>
+              <tr><td>폭이 바뀜</td><td>없다. 다음 <code>arrange</code>가 다시 접는다</td><td>—</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>한 번의 누름이 지나가는 길</h3>
+        <div class="prose">
+          <ol>
+            <li><strong>사용자.</strong> 지나온 조각을 누르고 같은 조각 위에서 뗀다. 또는 포커스가 선 조각에서 Space·Enter를 친다.</li>
+            <li><strong>input thread.</strong> <code>interaction_controller</code>가 그 조각의 <code>left_click</code> 액션을 부르고, 액션이 <code>navigate(key)</code>를 불러 <code>input_action</code> 하나를 돌려준다 (<code>breadcrumb_element.cpp:146</code>).</li>
+            <li><strong>logic thread.</strong> 앱의 <code>handle</code>이 메시지를 받아 경로 상태를 바꾼다.</li>
+            <li><strong>logic thread.</strong> 다음 frame이 새 조각 목록으로 브레드크럼을 처음부터 다시 짓는다.</li>
+          </ol>
+        </div>
+
+        <h3>앱이 할 일</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>받은 메시지</th><th>앱이 할 일 (logic thread)</th></tr></thead>
+            <tbody>
+              <tr><td><code>navigate</code>의 메시지</td><td>경로를 그 키까지 잘라 상태에 둔다. 다음 frame이 새 목록을 짓는다. 그 사이 브레드크럼은 옛 경로로 그려진다</td></tr>
+              <tr><td><code>open_children</code>의 메시지</td><td>그 조각의 아래 단계를 메뉴 popup으로 연다. 열림 상태는 앱 상태이고, 메뉴에서 고른 항목은 이동으로 처리한다</td></tr>
+              <tr><td><code>open_collapsed</code>의 메시지</td><td>접힌 조각의 키로 메뉴를 연다. 고르면 <code>navigate</code>와 같은 이동이다</td></tr>
+              <tr><td><code>middle_click</code>의 메시지</td><td>새 탭·새 창에서 그 경로를 연다. 현재 경로는 바꾸지 않는다</td></tr>
+              <tr><td><code>context_menu</code>의 메시지</td><td>컨텍스트 메뉴를 연다 (<a class="xref" href="c-context-menu.html">컨텍스트 메뉴</a>)</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">콜백은 input thread나 UI thread에서 불린다</span>콜백은 build 때의 값을 <strong>값으로 캡처</strong>해 메시지만 짓는다. 앱 상태를 참조로 잡지 않는다. 상태를 바꾸는 곳은 logic thread의 <code>handle</code> 하나다 (<a class="xref" href="messaging.html#s9">input_action</a>).</div></div>
+      </section>
+
+      <section class="sec" id="keyboard" data-tab="키보드·접근성">
+        <header class="sec-head">
+          <h2>Tab 한 자리 안을 ← →로 돈다</h2>
+          <p class="lede">브레드크럼은 Tab의 한 자리이고 그 안은 방향키로 돈다. 보조 기술에는 이름 있는 navigation 랜드마크로 읽히고 조각은 링크다.</p>
+        </header>
+        <h3>브레드크럼의 키</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>키</th><th>포커스 자리</th><th>하는 일</th><th>근거</th></tr></thead>
+            <tbody>
+              <tr><td>Tab · Shift+Tab</td><td>—</td><td>브레드크럼 전체가 한 자리다. 들어오면 첫 구성원에 선다. 보이는 "…"가 있으면 그것, 없으면 보이는 첫 조각이다</td><td><code>ui_tree.cpp:411-416</code>, <code>ui_tree.cpp:476-486</code></td></tr>
+              <tr><td>← · →</td><td>브레드크럼 안</td><td>"…"·조각·꺾쇠 사이를 돈다. <strong>끝에서 처음으로 돈다</strong></td><td><code>ui_interaction.cpp:4610-4614</code></td></tr>
+              <tr><td>Home · End</td><td>브레드크럼 안</td><td>첫·끝 구성원으로 간다. 돌지 않는다</td><td><code>ui_interaction.cpp:4598-4607</code></td></tr>
+              <tr><td>↑ · ↓</td><td>브레드크럼 안</td><td>가로 묶음이라 브레드크럼의 키가 아니다. 앱으로 흐른다</td><td><code>ui_interaction.cpp:4588-4591</code></td></tr>
+              <tr><td>Enter · Space</td><td>조각(지나온)·꺾쇠·"…"</td><td>왼쪽 클릭과 같은 액션. 정책의 <code>on_click</code>이 먼저 불린다</td><td><code>ui_interaction.cpp:4339-4346</code></td></tr>
+              <tr><td>Enter · Space</td><td>지금 자리 조각</td><td>할 일이 없다. 왼쪽 클릭 액션이 없어 키가 앱으로 흐른다</td><td><code>ui_interaction.cpp:4339</code></td></tr>
+              <tr><td>Shift+F10</td><td>조각</td><td><code>context_menu</code>가 있으면 그 액션을 실행한다. 좌표는 조각의 한가운데다</td><td><code>ui_interaction.cpp:3631-3643</code></td></tr>
+              <tr><td>Ctrl·Alt·Meta(macOS Command 포함)와 함께인 위 키</td><td>어디든</td><td>브레드크럼이 받지 않고 앱 단축키로 흐른다</td><td><code>ui_interaction.cpp:4323</code>, <code>:4573-4575</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>포커스</h3>
+        <div class="prose">
+          <ul>
+            <li><strong>지금 자리도 포커스를 받는다.</strong> 조각은 모두 <code>set_tab_stop(true)</code>다. 지금 자리는 눌러도 아무 일이 없지만 방향키가 지나가며 이름을 읽게 하려는 것이다 (<code>breadcrumb_element.cpp:47-48</code>).</li>
+            <li>꺾쇠 버튼과 "…" 버튼도 Tab 자리다. "…" 버튼은 <code>open_collapsed</code>가 없어도 포커스를 받는다 (<code>breadcrumb_element.cpp:130</code>).</li>
+            <li>접어서 숨은 조각과 꺾쇠는 포커스 순서에서 빠진다. 폭이 바뀌어 접힘이 달라지면 구성원도 달라진다.</li>
+            <li>포커스 테는 키보드로 옮긴 포커스에만 tree가 그린다. 브레드크럼이 그리는 것이 아니다.</li>
+            <li>키 하나가 지나는 전체 순서는 <a class="xref" href="input.html#s5">입력과 포커스 — 키 라우팅</a>에 있다.</li>
+          </ul>
+        </div>
+
+        <h3>보조 기술이 읽는 것</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>부분</th><th>역할</th><th>이름</th><th>그 밖</th></tr></thead>
+            <tbody>
+              <tr><td>브레드크럼</td><td><code>navigation</code></td><td><code>name</code></td><td>랜드마크로 선다. <code>name</code>이 비면 이름 없는 랜드마크다</td></tr>
+              <tr><td>지나온 조각</td><td><code>link</code></td><td><code>label</code></td><td>Invoke가 있다</td></tr>
+              <tr><td>지금 자리 조각</td><td><code>link</code></td><td>"label · <code>current_label</code>". <code>current_label</code>이 비면 <code>label</code></td><td>Invoke가 없다. 왼쪽 클릭 액션이 없다</td></tr>
+              <tr><td>꺾쇠 버튼</td><td><code>button</code></td><td>"label · <code>children_label</code>". 비면 <code>label</code> (툴팁 텍스트가 곧 이름)</td><td><code>open_children</code>가 있을 때만 선다</td></tr>
+              <tr><td>"…" 버튼</td><td><code>button</code></td><td><code>collapsed_label</code> (툴팁 텍스트가 곧 이름)</td><td><code>open_collapsed</code>와 <code>collapsed_label</code>이 둘 다 있을 때만 접근 tree에 선다</td></tr>
+              <tr><td>흐린 꺾쇠 · 접힌 조각</td><td>없다</td><td>—</td><td>흐린 꺾쇠는 그림이다. 접힌 조각은 숨어서 접근 tree에서 빠진다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/breadcrumb_tests.cpp:130-141" data-path="tests/breadcrumb_tests.cpp" data-start="130"><script type="text/plain">
+    // 지금 자리는 누를 것이 없고 이름에 상태를 함께 말한다.
+    const luil::ui_element* const current { tree.find(luil::breadcrumb_segment_id(u8"path", u8"report")) };
+    REQUIRE(current->action(luil::ui_trigger::left_click) == nullptr);
+    REQUIRE(current->accessibility().role == luil::access_role::link);
+    REQUIRE(current->accessibility().name == u8"report · 현재 위치");
+    REQUIRE(chevron->tooltip() == u8"Documents · 하위 항목");
+    // 아래 단계가 없는 지금 자리에는 꺾쇠가 없다.
+    REQUIRE(tree.find(luil::breadcrumb_chevron_id(u8"path", u8"report")) == nullptr);
+    // 막대는 이름 있는 navigation이고 Tab의 한 자리다(←/→가 안을 돈다).
+    REQUIRE(tree.root()->accessibility().role == luil::access_role::navigation);
+    REQUIRE(tree.root()->accessibility().name == u8"경로");
+    REQUIRE(tree.root()->focus_group() == luil::focus_axis::horizontal);
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>접근 tree의 차례는 화면의 차례다. "…" 버튼이 맨 앞이고 조각과 꺾쇠가 이어진다 (<code>breadcrumb_element.cpp:124-133</code>).</li>
+            <li>이름과 상태 문구는 앱의 언어로 준다. 브레드크럼은 이 문구들에 기본값을 채우지 않고, 비우면 붙이지 않는다.</li>
+            <li>꺾쇠 버튼과 "…" 버튼의 툴팁이 접근 이름이면서 마우스·펜 호버의 툴팁이다. 도움말(UIA HelpText)로도 같은 문자열이 나간다 (<code>accessibility.cpp:124</code>).</li>
+            <li>지금 자리 조각에 Invoke가 없는 것은 Windows UIA가 <code>plan_access_request</code>가 답할 때만 Invoke를 내걸기 때문이다 (<code>uia_provider.cpp:1153-1154</code>). 다른 플랫폼의 대응은 코드에서 따로 확인하지 않았다.</li>
+            <li>역할의 플랫폼별 대응은 <a class="xref" href="#platforms">플랫폼</a> 탭에 있다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="platforms" data-tab="플랫폼">
+        <header class="sec-head">
+          <h2>다른 것은 입력 방식과 접근성 다리</h2>
+          <p class="lede">조각을 놓고 접는 코드는 모든 플랫폼이 같다. 마우스·터치가 낼 수 있는 이벤트와 접근 역할의 이름이 다르다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>항목</th><th>Windows</th><th>macOS</th><th>iOS</th><th>Android</th></tr></thead>
+            <tbody>
+              <tr><td>navigation 역할</td><td>UIA Group + navigation 랜드마크 (<code>uia_provider.cpp:113-114</code>, <code>:1339-1340</code>)</td><td><code>AXGroup</code> + <code>AXLandmarkNavigation</code> (<code>accessibility_mapping.cpp:167-168</code>)</td><td>랜드마크 컨테이너 <code>UIAccessibilityContainerTypeLandmark</code> (<code>accessibility_ios.mm:321-323</code>)</td><td>소비하는 코드가 없다</td></tr>
+              <tr><td>조각 <code>link</code></td><td>UIA Hyperlink</td><td><code>AXLink</code></td><td><code>UIAccessibilityTraitLink</code></td><td>—</td></tr>
+              <tr><td>꺾쇠·"…" <code>button</code></td><td>UIA Button</td><td><code>AXButton</code></td><td><code>UIAccessibilityTraitButton</code></td><td>—</td></tr>
+              <tr><td>가운데 버튼 (<code>middle_click</code>)</td><td>마우스</td><td>마우스</td><td colspan="2">터치에는 가운데 버튼이 없다 (<code>ui_element.h:83-86</code>). <code>middle_click</code>는 마우스 입력에서만 선다</td></tr>
+              <tr><td>컨텍스트 메뉴 (<code>context_menu</code>)</td><td colspan="2">오른쪽 버튼, 포커스 선 조각의 Shift+F10</td><td colspan="2">터치의 길게 누르기도 낸다 (<code>ui_interaction.cpp:2823-2825</code>)</td></tr>
+              <tr><td>호버와 툴팁</td><td colspan="4">지나온 조각의 호버 바탕과 꺾쇠·"…"의 툴팁은 마우스·펜 호버에만 선다. 터치에는 호버가 없다</td></tr>
+              <tr><td>수식 키</td><td colspan="4">Ctrl·Alt·Meta(macOS Command 포함)와 함께인 Enter·Space·방향키는 브레드크럼이 받지 않는다 (<code>ui_events.h:509-512</code>)</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <ul>
+            <li>경로 구분자(<code>\</code>, <code>/</code>)와 드라이브 이름을 브레드크럼은 모른다. 조각과 키를 앱이 플랫폼의 경로 규칙으로 나눠 준다.</li>
+            <li>조각의 높이는 24 논리 픽셀이다. 터치에는 판정 영역을 넓히는 설정을 코드에서 찾지 못했다. 터치 화면에서 쓰려면 앱이 폭과 줄 높이를 크게 잡는다. 모바일 화면의 위쪽 줄은 <a class="xref" href="c-app-bar.html">앱 바</a>가 맡는다.</li>
+            <li>Android에는 접근성 다리가 없다. 코드에서 <code>access_role</code>을 소비하는 곳을 찾지 못했다.</li>
+            <li>접근 역할의 대응은 코드로 읽은 것이다. 각 플랫폼의 스크린 리더로 직접 들어 보지 않았다. 터치의 길게 누르기와 가운데 버튼도 코드 기준이고 실기에서 돌려 보지 않았다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="troubleshooting" data-tab="문제 해결">
+        <header class="sec-head">
+          <h2>조용히 틀리는 자리</h2>
+          <p class="lede">오류 없이 접히지 않거나, 꺾쇠가 안 서거나, 메뉴가 엉뚱한 자리에 뜨거나, 스크린 리더가 못 읽는 경우다. 원인 → 해결 → 확인 순서로 적었다.</p>
+        </header>
+
+        <h3>폭이 모자란데도 접히지 않는다</h3>
+        <div class="prose"><ul>
+          <li><strong>원인.</strong> 가로 stack에 <code>add_fit</code>으로 담았다. 맞춤 칸은 접지 않은 폭(<code>preferred_size</code>)을 그대로 주므로 줄이 좁아도 접을 일이 없다 (<code>stack_element.cpp:135-136</code>).</li>
+          <li><strong>해결.</strong> 남는 폭을 받는 <code>add_flexible</code>이나 고정 길이, 세로 stack에 담는다.</li>
+          <li><strong>확인.</strong> 좁은 폭으로 <code>arrange</code>한 뒤 <code>collapsed()</code>가 0보다 크고 "…" 버튼이 보인다.</li>
+        </ul></div>
+
+        <h3>꺾쇠를 눌러도 반응이 없다, 흐린 꺾쇠만 있다</h3>
+        <div class="prose"><ul>
+          <li><strong>원인 1.</strong> 꺾쇠 버튼은 <code>has_children</code>과 <code>open_children</code>가 <strong>둘 다</strong> 있어야 선다 (<code>breadcrumb_element.cpp:156</code>). 하나라도 없으면 누를 수 없는 흐린 꺾쇠만 그린다.</li>
+          <li><strong>원인 2.</strong> 콜백은 메시지만 낸다. 앱의 <code>handle</code>이 메뉴를 열지 않으면 눌러도 아무것도 뜨지 않는다.</li>
+          <li><strong>해결.</strong> 조각의 <code>has_children</code>을 참으로 주고 <code>open_children</code>를 채운다. <code>handle</code>에서 그 메시지로 메뉴 popup을 연다.</li>
+          <li><strong>확인.</strong> <code>tree.find(breadcrumb_chevron_id(owner, key))</code>가 <code>nullptr</code>가 아니고 그 버튼의 <code>left_click</code> 액션이 있다 (<code>tests/breadcrumb_tests.cpp:128-129</code>).</li>
+        </ul></div>
+
+        <h3>"…"를 눌러도 아무 일이 없다</h3>
+        <div class="prose"><ul>
+          <li><strong>원인.</strong> <code>open_collapsed</code>가 없다. "…" 버튼은 접은 조각이 있으면 늘 서고 Tab 자리도 되지만 (<code>breadcrumb_element.cpp:125-133</code>), 액션은 콜백이 있을 때만 건다 (<code>breadcrumb_element.cpp:173-179</code>).</li>
+          <li><strong>해결.</strong> <code>open_collapsed</code>를 채운다. 받은 키로 접힌 경로를 메뉴로 연다.</li>
+          <li><strong>확인.</strong> "…" 버튼의 <code>left_click</code> 액션이 있고, 누르면 접힌 키가 앞에서부터 온다 (<code>tests/breadcrumb_tests.cpp:116-123</code>).</li>
+        </ul></div>
+
+        <h3>지금 자리 조각을 눌러도 아무 일이 없다</h3>
+        <div class="prose"><ul>
+          <li><strong>원인.</strong> 의도된 동작이다. <code>navigate</code>는 지금 자리(마지막 조각)에 걸리지 않는다 (<code>breadcrumb_element.cpp:143</code>). Enter·Space도 앱으로 흐른다.</li>
+          <li><strong>해결.</strong> 지금 자리에 거는 동작이 필요하면 가운데 버튼·오른쪽 버튼(<code>middle_click</code>·<code>context_menu</code>, 지금 자리도 낸다)이나 앱 단축키를 쓴다. 눌러서 새로 고치는 동작은 이 컴포넌트에 없다.</li>
+          <li><strong>확인.</strong> 지금 자리 조각의 <code>action(ui_trigger::left_click)</code>이 <code>nullptr</code>다 (<code>tests/breadcrumb_tests.cpp:131-132</code>).</li>
+        </ul></div>
+
+        <h3>마지막 조각의 끝이 …로 잘린다</h3>
+        <div class="prose"><ul>
+          <li><strong>원인.</strong> 앞 조각을 모두 접고도 지금 자리 텍스트가 칸보다 넓다. 지금 자리는 끝까지 남고, 들어가지 않으면 그 텍스트의 끝을 줄인다.</li>
+          <li><strong>해결.</strong> 칸을 넓히거나 지금 자리의 <code>label</code>을 줄인다. 전체 텍스트가 필요하면 화면의 다른 곳에 함께 둔다.</li>
+          <li><strong>확인.</strong> <code>collapsed()</code>가 <code>segments.size() - 1</code>이다.</li>
+        </ul></div>
+
+        <h3>메뉴가 눌렀거나 꺾쇠가 있는 곳과 다른 자리에 뜬다</h3>
+        <div class="prose"><ul>
+          <li><strong>원인.</strong> 콜백이 받는 <code>x</code>·<code>y</code>는 물리 픽셀(창 좌표)이다 (<code>ui_element.h:91-92</code>). 메뉴 popup 설정의 <code>x</code>·<code>y</code>는 논리 픽셀이라, 그대로 주면 화면 배율만큼 먼 곳에 뜬다 (<code>menu_popup.h:13-15</code>). Enter·Space로 열었다면 누른 점이 없어 좌표는 버튼의 한가운데다.</li>
+          <li><strong>해결.</strong> 표면 배율로 나눠 주거나, 꺾쇠 버튼의 <code>bounds()</code>를 앵커로 써서 아래에 붙인다.</li>
+          <li><strong>확인.</strong> 배율 1.5나 2에서도 메뉴가 꺾쇠 바로 아래에 뜬다.</li>
+        </ul></div>
+
+        <h3>스크린 리더가 못 읽거나 되풀이한다</h3>
+        <div class="prose"><ul>
+          <li><strong>원인.</strong> 이름 문구가 비어 있다. <code>name</code>이 비면 이름 없는 랜드마크가 서고, <code>collapsed_label</code>이 비면 "…" 버튼이 접근 tree에서 빠진다. <code>children_label</code>이 비면 꺾쇠 이름이 조각 이름과 같아 같은 말이 두 번 읽힌다.</li>
+          <li><strong>해결.</strong> 네 문구(<code>name</code>·<code>current_label</code>·<code>children_label</code>·<code>collapsed_label</code>)를 앱의 언어로 모두 준다.</li>
+          <li><strong>확인.</strong> 지금 자리 조각의 이름이 "label · 현재 위치"이고 꺾쇠의 툴팁이 "label · 하위 항목"이다 (<code>tests/breadcrumb_tests.cpp:134-135</code>).</li>
+        </ul></div>
+
+        <h3>같은 키·같은 owner가 엉킨다</h3>
+        <div class="prose"><ul>
+          <li><strong>원인.</strong> 조각 키가 겹치거나 브레드크럼 둘이 같은 <code>owner</code>다. id가 같아져 그리기 순서의 첫 element만 임자가 되고 나머지는 <code>ui_tree::duplicate_ids</code>에 드러난다.</li>
+          <li><strong>해결.</strong> 조각 키를 브레드크럼 안에서 유일하게, <code>owner</code>를 브레드크럼마다 다르게 준다.</li>
+          <li><strong>확인.</strong> 게시한 tree의 <code>ui_tree::duplicate_ids()</code>가 비어 있다.</li>
+        </ul></div>
+
+        <h3 id="faq">자주 묻는 질문</h3>
+        <div class="faq-list">
+          <details class="faq"><summary>"…"를 누르면 어떤 조각이 접혔는지 어떻게 아나? 메뉴는 어디에 띄우나?</summary><div class="faq-a"><p class="faq-short"><code>open_collapsed(keys, context)</code>의 <code>keys</code>가 접힌 조각의 키를 앞에서부터 담는다.</p><p>메뉴의 앵커는 <code>breadcrumb_collapsed_id(owner)</code>, 꺾쇠는 <code>breadcrumb_chevron_id(owner, key)</code>로 찾는다. 문맥의 <code>x</code>·<code>y</code>는 누른 점이다 (<a class="xref" href="c-menu.html">메뉴</a>).</p></div></details>
+          <details class="faq"><summary>지금 자리 조각을 눌러 새로 고치게 할 수 있나?</summary><div class="faq-a"><p class="faq-short">없다. 지금 자리에는 왼쪽 클릭 액션이 걸리지 않는다.</p><p>가운데 버튼과 오른쪽 버튼은 지금 자리도 받는다. 눌러서 하는 동작은 앱 단축키나 별도의 버튼으로 둔다.</p></div></details>
+          <details class="faq"><summary>조각에 아이콘(홈 아이콘 같은)을 넣을 수 있나?</summary><div class="faq-a"><p class="faq-short">없다. 조각은 <code>key</code>·<code>label</code>·<code>has_children</code> 셋뿐이다.</p><p><code>breadcrumb_segment</code>에 글리프 칸이 없다. 텍스트로 "홈"처럼 적는다 (<code>breadcrumb_element.h:11-18</code>).</p></div></details>
+          <details class="faq"><summary>경로 구분을 꺾쇠가 아닌 슬래시로 바꿀 수 있나?</summary><div class="faq-a"><p class="faq-short">설정이 없다. 구분은 꺾쇠 글리프로 고정이다.</p><p>꺾쇠는 <code>codicons::icon_chevron_right</code>이고 크기는 12 논리 픽셀이다 (<code>breadcrumb_element.cpp:26</code>, <code>:159</code>, <code>:256</code>).</p></div></details>
+          <details class="faq"><summary>앞이 아니라 가운데를 접을 수 있나?</summary><div class="faq-a"><p class="faq-short">없다. 접기는 앞에서부터이고 지금 자리는 끝까지 남는다.</p><p>접는 수는 폭이 정한다. 앱이 접을 조각을 고르는 설정은 없다. 가운데를 줄이는 것은 긴 한 줄 텍스트의 <code>text_elide::middle</code>이다 (<a class="xref" href="c-label.html">레이블</a>).</p></div></details>
+          <details class="faq"><summary>조각의 최소 폭을 정하거나 긴 조각 이름을 줄이고 싶다.</summary><div class="faq-a"><p class="faq-short">설정이 없다. 조각은 텍스트 폭에 양옆 여백만 더한 폭이다.</p><p>조각 텍스트는 자르지 않고, 칸이 모자라면 앞쪽 조각을 접는다. 지금 자리의 끝만 <code>…</code>로 줄인다. 긴 이름은 앱이 <code>label</code>을 줄여 준다.</p></div></details>
+          <details class="faq"><summary>↑·↓로 꺾쇠의 메뉴를 열 수 있나?</summary><div class="faq-a"><p class="faq-short">아니다. ↑·↓는 가로 묶음의 키가 아니라 앱으로 흐른다.</p><p>꺾쇠 버튼에 포커스를 두고 Enter·Space를 누르면 마우스 클릭과 같은 <code>open_children</code>가 나간다. 키 처리가 필요하면 앱의 정책 <code>on_key</code>에서 맞춘다.</p></div></details>
+          <details class="faq"><summary>긴 경로 한 줄에서 파일 이름을 남기고 싶다. 누를 필요는 없다.</summary><div class="faq-a"><p class="faq-short">브레드크럼이 아니라 레이블의 <code>text_elide::start</code>다.</p><p>앞을 <code>…</code>로 줄이고 끝(파일 이름)을 남긴다. 자르는 자리는 글자소 경계다 (<a class="xref" href="c-label.html">레이블</a>).</p></div></details>
+          <details class="faq"><summary>브레드크럼의 높이를 바꾸려면?</summary><div class="faq-a"><p class="faq-short">바꿀 수 없다. <code>height_for</code>가 설정과 상관없이 24 논리 픽셀이다.</p><p><code>font_size</code>를 바꿔도 높이는 그대로다. 시스템 글자 크기도 따르지 않는다. 큰 글자에서 텍스트가 넘칠 수 있다 (실기 미확인).</p></div></details>
+        </div>
+      </section>
+
+      <section class="sec" id="related" data-tab="관련">
+        <header class="sec-head">
+          <h2>함께 보는 문서</h2>
+          <p class="lede">이 브레드크럼이 여는 메뉴, 비슷한 컴포넌트, 이 컴포넌트가 나오는 조리법, 기대는 개념 문서다.</p>
+        </header>
+        <h3>관련 컴포넌트</h3>
+        <div class="prose"><ul>
+          <li><a class="xref" href="c-menu.html">메뉴</a> — 꺾쇠와 "…" 버튼이 메시지로 요청하면 앱이 메뉴 popup으로 연다.</li>
+          <li><a class="xref" href="c-context-menu.html">컨텍스트 메뉴</a> — 조각의 <code>context_menu</code>가 여는 메뉴다.</li>
+          <li><a class="xref" href="c-label.html">레이블</a> — 눌리지 않는 긴 경로 한 줄은 <code>text_elide::start</code>다.</li>
+          <li><a class="xref" href="c-tab.html">탭</a> · <a class="xref" href="c-app-bar.html">앱 바</a> — 같은 층의 화면 전환과 모바일의 뒤로 가기다.</li>
+          <li><a class="xref" href="c-tree-view.html">트리 뷰</a> — 펼쳐 가며 훑는 계층이다.</li>
+          <li><a class="xref" href="c-tooltip.html">툴팁</a> — 꺾쇠와 "…" 버튼의 툴팁이 접근 이름이기도 하다.</li>
+          <li><a class="xref" href="c-icon.html">아이콘</a> — 꺾쇠는 Codicons 글리프다.</li>
+        </ul></div>
+        <h3>조리법</h3>
+        <div class="prose"><ul>
+          <li><a class="xref" href="text-display.html#build-icons">만들기: 글리프·배지·브레드크럼</a> — 이 컴포넌트가 나오는 가족 문서의 절이다.</li>
+          <li><a class="xref" href="menus.html#build-menu-popup">메뉴 popup 만들기</a> · <a class="xref" href="menus.html#build-below">필드 아래에 붙는 메뉴</a> · <a class="xref" href="menus.html#build-context">컨텍스트 메뉴 만들기</a> — 꺾쇠·"…"·오른쪽 버튼의 메시지를 받아 열 메뉴.</li>
+          <li><a class="xref" href="accessibility.html#build-name">아이콘 버튼과 컨테이너에 이름 붙이기</a></li>
+        </ul></div>
+        <h3>개념</h3>
+        <div class="prose"><ul>
+          <li><a class="xref" href="ui-tree.html">불변 UI tree</a> — frame마다 다시 짓는 tree, id, 그리기 순서와 Tab 순서.</li>
+          <li><a class="xref" href="messaging.html#s9">스레드 경계 메시징 — input_action</a> — 콜백이 돌려준 메시지가 logic thread로 가는 길.</li>
+          <li><a class="xref" href="input.html#s5">입력과 포커스 — 키 라우팅</a> — 키 하나가 지나는 순서.</li>
+          <li><a class="xref" href="layout.html">레이아웃</a> — 담는 쪽이 길이를 정하는 규칙.</li>
+          <li><a class="xref" href="accessibility.html">접근성</a> — 역할·이름이 접근 tree에 서는 길.</li>
+        </ul></div>
+      </section>
+
+      <!-- auto:headers — tools/gen_pages.py가 manifest.json에서 채운다. 손으로 고치지 않는다. -->
+      <section class="sec" id="headers" data-toc="관련 헤더">
+        <header class="sec-head">
+          <h2>이 문서가 다루는 헤더</h2>
+          <p class="lede">이 문서의 내용이 기대는 공개 헤더다. 기호를 누르면 API 찾아보기에서 주석과 선언 원문을 본다.</p>
+        </header>
+        <div class="hdr-list">
+          <div class="hdr">
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/breadcrumb_element.h" target="_blank" rel="noopener">include/luil/ui/breadcrumb_element.h</a><span class="n">최상위 기호 6</span></div>
+            <div class="hdr-syms"><a href="api.html#breadcrumb-segment" title="구조체"><span class="kb t">S</span>breadcrumb_segment</a><a href="api.html#breadcrumb-config" title="구조체"><span class="kb t">S</span>breadcrumb_config</a><a href="api.html#breadcrumb-segment-id" title="함수"><span class="kb f">f</span>breadcrumb_segment_id</a><a href="api.html#breadcrumb-chevron-id" title="함수"><span class="kb f">f</span>breadcrumb_chevron_id</a><a href="api.html#breadcrumb-collapsed-id" title="함수"><span class="kb f">f</span>breadcrumb_collapsed_id</a><a href="api.html#breadcrumb-element" title="클래스"><span class="kb t">C</span>breadcrumb_element</a></div>
+          </div>
+        </div>
+      </section>
+      <!-- /auto:headers -->
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

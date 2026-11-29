@@ -1,0 +1,925 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>콤보 박스 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — combo_box_element로 텍스트를 치면서 후보 목록에서 고르는 칸을 만드는 법: 늦게 오는 후보와 token, 목록에 있는 값만 받기, 거르기 규칙, 키와 보조 기술, 후보 popup의 닫힘, 문제 해결.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+<style>
+  /* 문제 해결의 원인·해결·확인 */
+  .fix { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; margin: 0 0 6px; font-size: var(--fs-sm); }
+  .fix dt { color: var(--fg-3); font-weight: 600; }
+  .fix dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+  @media (max-width: 480px) { .fix { grid-template-columns: minmax(0, 1fr); gap: 2px; } .fix dd { margin-bottom: 6px; } }
+</style>
+</head>
+<body data-page="c-combo-box">
+<header class="topbar"></header>
+
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head c-head">
+      <div class="crumbs" data-auto></div>
+      <figure class="c-preview"><img data-preview="combo-box" alt="luil이 그린 콤보 박스. 텍스트 칸에 '서'가 쳐져 있고 오른쪽에 아래 화살표가 있다. 칸 바로 아래 후보 popup에 서울·서귀포·서산·서천이 있고, '서귀포' 행이 왼쪽 강조색 띠와 옅은 바탕으로 강조되어 있다." width="320" height="180"></figure>
+      <div class="c-title">
+        <h1>콤보 박스</h1>
+        <p class="summary">텍스트를 치면서 후보 목록에서 고르는 입력 칸이다. 텍스트·후보·강조·열림이 모두 앱 상태이고, 후보는 서버에서 늦게 와도 token으로 옛 답을 버린다. 목록에 있는 값만 받게 할 수도 있다.</p>
+        <p class="c-types"><code>combo_box_element</code> <code>combo_box_config</code> <code>combo_suggestion</code> <code>combo_suggestion_state</code> <code>begin_combo_query</code> <code>accept_combo_suggestions</code></p>
+      </div>
+    </header>
+
+    <div class="doc-body" data-tabs>
+
+      <section class="sec" id="overview" data-tab="개요">
+        <header class="sec-head">
+          <h2>콤보 박스는 텍스트 칸과 후보 popup이다</h2>
+          <p class="lede"><code>combo_box_element</code>는 안쪽 텍스트 칸과 (있으면) 검증 텍스트 줄을 짓고, 앱이 frame에 싣는 후보 popup(<code>suggestion_popup()</code>)을 만들어 준다. 키보드 포커스는 내내 텍스트 칸에 있다.</p>
+        </header>
+        <div class="prose">
+          <p>작성자·주소·태그처럼 텍스트로 치되 알려진 값에서 고를 수도 있는 칸에 쓴다(자동 완성, AutoSuggestBox). 사용자가 치면 앱은 텍스트를 고치고, 후보를 묻고, 열림을 세운다. 답이 오기 전에도 콤보는 앞 후보를 지금 텍스트로 다시 걸러 보이고, popup 위쪽에 받는 중 표시(스피너)를 세운다.</p>
+          <p>칸이 쓰지 않은 ↑↓·Page·Enter·Esc는 콤보의 키 처리기로 와서 강조 옮기기(<code>move</code>), 고르기(<code>select</code>), 후보 밖 텍스트의 확정(<code>commit</code>)이 된다. 후보 popup은 <a class="xref" href="c-popup.html">팝업</a>이고, 띄우고 닫는 공통 규약은 그 문서에 있다.</p>
+        </div>
+
+        <h3>이 컴포넌트가 맞나</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>하고 싶은 것</th><th>쓰는 것</th><th>고르는 기준</th></tr></thead>
+            <tbody>
+              <tr><td>치면서 후보를 받고, 목록에 없는 텍스트도 받는다</td><td><code>combo_box_element</code></td><td><a class="xref" href="#usage">이 문서</a>. 후보가 늦게 와도 된다</td></tr>
+              <tr><td>치면서 고르되 목록에 있는 값만 받는다</td><td><code>combo_box_element</code> + <code>allow_custom = false</code></td><td><a class="xref" href="#usage-strict">이 문서</a></td></tr>
+              <tr><td>정해진 값 몇 개에서 고르기만 한다</td><td><code>dropdown_element</code> + 메뉴 popup</td><td><a class="xref" href="c-dropdown.html">드롭다운</a>. 텍스트를 치지 않는다</td></tr>
+              <tr><td>값이 많아 검색해 고르되 텍스트 칸이 필요 없다</td><td>드롭다운의 popup 안 검색 칸</td><td><a class="xref" href="c-dropdown.html#usage">검색 칸이 있는 목록</a></td></tr>
+              <tr><td>후보 없이 텍스트만 받는다</td><td><code>text_input_element</code></td><td><a class="xref" href="c-text-input.html">한 줄 입력</a></td></tr>
+              <tr><td>명령을 이름으로 찾아 실행한다</td><td>명령 팔레트</td><td><a class="xref" href="c-command-palette.html">명령 팔레트</a></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>상태는 누가 드는가</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>값</th><th>임자</th><th>싣는 자리</th></tr></thead>
+            <tbody>
+              <tr><td>텍스트, caret, IME 조합</td><td>앱</td><td>생성자의 <code>text_input_view</code></td></tr>
+              <tr><td>후보 상태 (token, 질의, 항목, 받는 중)</td><td>앱</td><td><code>suggestions</code> (<code>combo_suggestion_state</code>)</td></tr>
+              <tr><td>강조 후보 키</td><td>앱</td><td><code>highlighted</code></td></tr>
+              <tr><td>후보 popup이 떠 있는가</td><td>앱</td><td><code>open</code>과 <code>ui_frame::popups</code></td></tr>
+              <tr><td>후보 목록의 스크롤</td><td>앱</td><td><code>scroll_offset</code></td></tr>
+              <tr><td>검증 텍스트</td><td>앱</td><td><code>validation_message</code></td></tr>
+              <tr><td>보이는 후보 (거른 목록)</td><td>요소가 build마다 새로 계산한다</td><td>—</td></tr>
+              <tr><td>키보드 포커스, hover, 눌림</td><td>input thread의 controller</td><td>— (<code>interaction_snapshot</code>)</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout key"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">받는 동안에도 앞 후보가 남는다</span><code>begin_combo_query</code>는 token을 올리고 받는 중을 세울 뿐 앞 후보를 지우지 않는다. 그래서 답을 기다리는 동안 목록이 비어 깜빡이지 않고, ↑↓·Enter도 앞 후보로 계속 돈다. 늦게 온 옛 답은 <code>accept_combo_suggestions</code>가 token으로 버린다.</div></div>
+
+        <h3>보이는 후보를 고르는 규칙</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>때</th><th>보이는 후보</th></tr></thead>
+            <tbody>
+              <tr><td><code>matches</code>를 주었다</td><td>언제나 <code>matches(후보, 칸의 텍스트)</code>가 참인 것</td></tr>
+              <tr><td>다 받았고 칸의 텍스트가 그 질의와 같다</td><td>원천의 답 그대로 (다시 거르지 않는다)</td></tr>
+              <tr><td>받는 중이거나, 받은 뒤 텍스트가 바뀌었다</td><td>라벨에 칸의 텍스트가 든 것 (대소문자 구분)</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose small"><p>칸의 텍스트는 조합 중인 글자를 포함한 보이는 텍스트(<code>displayed_text()</code>)다. 근거: <code>src/ui/combo_box_element.cpp</code>의 생성자(26–33줄)와 <code>tests/combo_box_element_tests.cpp</code>의 "answered query" 테스트.</p></div>
+      </section>
+
+      <section class="sec" id="usage" data-tab="사용 예">
+        <header class="sec-head">
+          <h2>늦게 오는 후보를 받는 칸 만들기</h2>
+          <p class="lede">가장 짧은 완성 예는 데모 작업대의 "작성자" 칸이다. 치면 흉내 낸 서버에 후보를 묻고, 답(250ms 뒤)이 오기 전에는 popup에 스피너가 돈다. 그 뒤에 목록에 있는 값만 받는 콤보와 후보 요청 메시지를 든다.</p>
+        </header>
+
+        <h3>가장 짧은 완성 예: 작성자 칸</h3>
+        <div class="prose">
+          <p>순서는 메시지 → 앱 상태 → 콤보 짓기 → 후보 popup 싣기 → 질의 시작 → 답 받기 → <code>handle</code>이다. 먼저 메시지다. 여닫기, 강조 옮기기, 고르기, 후보 밖 텍스트의 확정, 닫힌 칸의 Esc(되돌리기), 스크롤 둘이다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.h:215-250" data-path="examples/demo/workbench_page.h" data-start="215"><script type="text/plain">
+    // 작성자 콤보의 메시지다. 후보·열림·강조·스크롤은 전부 앱 상태다 (combo-box-design.md).
+    struct workbench_author_open_intent
+    {
+        bool open { false };
+    };
+
+    struct workbench_author_move_intent
+    {
+        std::u8string key {};
+    };
+
+    struct workbench_author_select_intent
+    {
+        std::u8string key {};
+    };
+
+    // 후보 밖의 글을 Enter로 확정했다.
+    struct workbench_author_commit_intent
+    {
+        std::u8string text {};
+    };
+
+    // 닫힌 콤보의 Esc다. 마지막으로 확정한 작성자로 되돌린다.
+    struct workbench_author_restore_intent
+    {
+    };
+
+    struct workbench_author_scroll_intent
+    {
+        float delta { 0.0f };
+    };
+
+    struct workbench_author_scroll_to_intent
+    {
+        float offset { 0.0f };
+    };
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.h:435-452" data-path="examples/demo/workbench_page.h" data-start="435"><script type="text/plain">
+        // 작성자 콤보의 앱 상태다. 후보는 흉내 낸 서버가 늦게 답한다.
+        struct pending_authors
+        {
+            std::uint64_t token { 0 };
+            std::u8string query {};
+            std::chrono::steady_clock::time_point due {};
+        };
+        luil::text::text_edit_state author_ {};
+        std::optional<luil::text_composition_event> author_composition_ {};
+        std::u8string author_committed_ {};
+        luil::combo_suggestion_state author_suggestions_ {};
+        std::optional<pending_authors> author_pending_ {};
+        std::u8string author_highlight_ {};
+        std::u8string author_error_ {};
+        float author_scroll_ { 0.0f };
+        bool author_open_ { false };
+        // 이번 frame에 배치한 콤보다. 후보 popup은 그 자리를 따라 선다.
+        const luil::combo_box_element* author_combo_ { nullptr };
+</script></div>
+        <div class="walk side">
+          <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1380-1403" data-path="examples/demo/workbench_page.cpp" data-start="1380"><script type="text/plain">
+        // 작성자 칸은 편집형 콤보다. 치면 흉내 낸 서버에 후보를 묻고, 답이 오기 전에는 popup에 스피너가 돈다.
+        //  - 후보 밖의 글도 확정할 수 있다. 형식이 틀리면 앱이 검증 글을 칸 아래에 둔다.
+        //  - 닫힌 칸의 Esc는 마지막으로 확정한 작성자로 되돌린다.
+        form->add(caption(u8"author-label", u8"작성자"), { .row = 1, .column = 0, .vertical = author_error_.empty() ? luil::layout_alignment::center : luil::layout_alignment::start });
+        luil::combo_box_config combo {};
+        combo.input.placeholder = u8"이름 <메일>";
+        combo.suggestions = author_suggestions_;
+        combo.highlighted = author_highlight_;
+        combo.validation_message = author_error_;
+        combo.open = author_open_;
+        combo.popup_height = author_popup_height;
+        combo.set_open = [](const bool open) { return luil::make_app_action(workbench_author_open_intent { open }); };
+        combo.move = [](const std::u8string& key) { return luil::make_app_action(workbench_author_move_intent { key }); };
+        combo.select = [](const std::u8string& key) { return luil::make_app_action(workbench_author_select_intent { key }); };
+        combo.commit = [](const std::u8string& text) { return luil::make_app_action(workbench_author_commit_intent { text }); };
+        combo.restore = luil::make_message_action(workbench_author_restore_intent {});
+        combo.scroll_offset = author_scroll_;
+        combo.scroll = [](const float delta) { return luil::make_app_action(workbench_author_scroll_intent { delta }); };
+        combo.scroll_to = [](const float offset) { return luil::make_app_action(workbench_author_scroll_to_intent { offset }); };
+        const luil::text_input_view author_view { luil::make_text_input_view(author_, author_composition_, target_workbench_author) };
+        auto author { std::make_unique<luil::combo_box_element>(luil::ui_element_id { kind_workbench_author_input, u8"workbench-author" }, author_view, std::move(combo)) };
+        author->set_access_name(u8"작성자");
+        author_combo_ = author.get();
+        form->add(std::move(author), { .row = 1, .column = 1 });
+</script></div>
+          <ol class="walk-steps-src">
+            <li data-lines="1384-1390" data-title="값">안쪽 텍스트 칸 설정(<code>input.placeholder</code>), 후보 상태, 강조 키, 검증 텍스트, 열림, popup 높이를 싣는다. 보이는 후보는 요소가 build마다 이 값으로 다시 거른다.</li>
+            <li data-lines="1391-1398" data-title="메시지">여닫기, 강조, 고르기, 확정, 되돌리기, 스크롤 둘. 모두 앱 메시지다.</li>
+            <li data-lines="1399-1400" data-title="텍스트와 id">텍스트 칸의 보기는 여느 텍스트 칸과 같다. root id의 owner에 <code>:input</code>을 붙인 것이 안쪽 텍스트 칸의 id다. kind는 같다.</li>
+            <li data-lines="1401-1403" data-title="이름과 포인터"><code>set_access_name</code>은 콤보의 접근 이름이 되지 않는다. 읽히는 것은 <code>input.placeholder</code>다. 포인터는 같은 frame의 popup 자리에만 쓴다.</li>
+          </ol>
+        </div>
+        <div class="prose">
+          <p>정책의 <code>text_target_of</code>는 콤보 root와 안쪽 텍스트 칸(같은 kind)을 같은 편집 대상으로 돌려준다. 후보 popup은 <code>suggestion_popup()</code>이 짓는다. 열려 있을 때만 싣는다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/text_targets.h:48-50" data-path="examples/demo/text_targets.h" data-start="48"><script type="text/plain">
+        // 콤보는 root와 안쪽 입력 칸이 같은 kind다. 둘 다 같은 편집 대상이다 (combo-box-design.md).
+        if (kind == kind_workbench_author_input)
+            return target_workbench_author;
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1411-1416" data-path="examples/demo/workbench_page.cpp" data-start="1411"><script type="text/plain">
+    std::vector<luil::win32::ui_popup> workbench_page::make_popups(const float scale) const
+    {
+        std::vector<luil::win32::ui_popup> popups {};
+        // 작성자 후보 popup은 이번 frame에 배치한 콤보의 자리를 따라 선다.
+        if (author_open_ && author_combo_ != nullptr)
+            popups.push_back(author_combo_->suggestion_popup());
+</script></div>
+        <div class="prose">
+          <p>텍스트가 바뀌면 질의를 시작하고, logic thread의 <code>tick</code>에서 때가 된 답을 받는다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:437-453" data-path="examples/demo/workbench_page.cpp" data-start="437"><script type="text/plain">
+    void workbench_page::apply_author_edit(const luil::text_edit_request& request)
+    {
+        const std::u8string before { author_.text };
+        luil::apply_text_edit(author_, request);
+        if (author_.text == before)
+            return;
+        author_error_.clear();
+        author_open_ = true;
+        query_authors(std::chrono::steady_clock::now());
+    }
+
+    void workbench_page::query_authors(const std::chrono::steady_clock::time_point now)
+    {
+        std::u8string query { luil::make_text_input_view(author_, author_composition_, target_workbench_author).displayed_text() };
+        const std::uint64_t token { luil::begin_combo_query(author_suggestions_, query) };
+        author_pending_ = pending_authors { token, std::move(query), now + author_delay };
+    }
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:342-359" data-path="examples/demo/workbench_page.cpp" data-start="342"><script type="text/plain">
+        if (author_pending_.has_value() && author_pending_->due <= now)
+        {
+            // 서버는 부분 일치로 거른다. 받는 동안 콤보가 앞 후보를 보이는 글로 거르므로 둘이 같은 규칙이어야 한다 (combo-box-design.md).
+            //  - 칸의 글이 확정한 작성자 그대로면 펼치기다. 그 하나만 돌려주면 고를 것이 없으므로 전부를 돌려준다.
+            const bool browse { author_pending_->query == author_committed_ };
+            auto items { std::make_shared<std::vector<luil::combo_suggestion>>() };
+            for (const std::u8string_view author : author_catalog)
+                if (browse || author.find(author_pending_->query) != std::u8string_view::npos)
+                    items->push_back({ std::u8string { author }, std::u8string { author } });
+            // 더 새 물음이 이미 나갔으면 이 답은 버려진다 (token이 다르다).
+            if (luil::accept_combo_suggestions(author_suggestions_, author_pending_->token, std::move(items))
+                && std::none_of(author_suggestions_.items->begin(), author_suggestions_.items->end(), [this](const luil::combo_suggestion& item) { return item.key == author_highlight_; }))
+            {
+                author_highlight_.clear();
+                author_scroll_ = 0.0f;
+            }
+            author_pending_.reset();
+        }
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:904-947" data-path="examples/demo/workbench_page.cpp" data-start="904"><script type="text/plain">
+        if (const auto* const open { message.get<workbench_author_open_intent>() }; open != nullptr)
+        {
+            author_open_ = open->open;
+            if (author_open_)
+                query_authors(now);
+            return true;
+        }
+        if (const auto* const move { message.get<workbench_author_move_intent>() }; move != nullptr)
+        {
+            author_highlight_ = move->key;
+            return true;
+        }
+        if (const auto* const select { message.get<workbench_author_select_intent>() }; select != nullptr)
+        {
+            set_author(select->key);
+            return true;
+        }
+        if (const auto* const commit { message.get<workbench_author_commit_intent>() }; commit != nullptr)
+        {
+            // 후보 밖의 글도 받는다. 형식만 앱이 본다 — 틀리면 칸 아래에 이유를 적고 칸을 그대로 둔다.
+            if (commit->text.find(u8'<') == std::u8string::npos || commit->text.find(u8'@') == std::u8string::npos || commit->text.ends_with(u8'>') == false)
+            {
+                author_error_ = u8"\"이름 <메일>\" 꼴로 적는다";
+                author_open_ = false;
+                return true;
+            }
+            set_author(commit->text);
+            return true;
+        }
+        if (message.get<workbench_author_restore_intent>() != nullptr)
+        {
+            set_author(author_committed_);
+            return true;
+        }
+        if (const auto* const scroll { message.get<workbench_author_scroll_intent>() }; scroll != nullptr)
+        {
+            author_scroll_ = std::max(0.0f, author_scroll_ + scroll->delta);
+            return true;
+        }
+        if (const auto* const scroll { message.get<workbench_author_scroll_to_intent>() }; scroll != nullptr)
+        {
+            author_scroll_ = std::max(0.0f, scroll->offset);
+            return true;
+        }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>begin_combo_query(state, query)</code>는 token을 1 올리고(0은 건너뛴다), 질의를 적고, <code>loading</code>을 세운다. 앞 후보는 남긴다.</li>
+            <li><code>accept_combo_suggestions(state, token, items)</code>는 token이 지금 것이고 받는 중일 때만 넣고 참을 돌려준다. 더 새 질의가 이미 나갔으면 옛 답은 버려진다(거짓).</li>
+            <li>원천의 일치 규칙(여기서는 부분 일치)과 콤보의 기본 거르기가 같아야 답이 올 때 목록이 덜컥 바뀌지 않는다. 답에 강조 키가 없으면 앱이 지운다.</li>
+            <li>확정한 앱은 열림도 닫는다(<code class="free">set_author</code>). 편집과 IME 조합 메시지도 텍스트를 고친 뒤 다시 묻는다 — 조합 중인 글자도 보이는 대로 묻는다.</li>
+            <li>검증 텍스트(<code>validation_message</code>)는 칸 아래에 20 논리 픽셀 줄을 더 차지한다. 콤보를 담는 쪽이 그만큼 자리를 준다.</li>
+          </ul>
+          <p>편집·조합 메시지의 갈래까지 든 전체 순서는 <a class="xref" href="popups.html#build-combo">편집형 콤보 조리법</a>에 있다.</p>
+        </div>
+
+        <h3 id="usage-strict">목록에 있는 값만 받는 콤보 만들기</h3>
+        <div class="prose">
+          <p><code>allow_custom = false</code>면 Enter가 후보 밖 텍스트를 <code>invalid</code>로 보낸다. 라벨이 칸의 텍스트와 정확히 같은 활성 후보는 그대로 고른다. 아래는 고정 목록을 원천으로 쓰고 거르기 규칙(<code>matches</code>)을 바꾼 콤보 하나다.</p>
+        </div>
+        <div class="code tall" data-lang="cpp" data-label="엄격한 콤보 하나 (직접 작성)" data-compile="pre-strict"><script type="text/plain">
+constexpr luil::ui_element_kind kind_country_input { luil::application_element_kind(7) };
+constexpr luil::text_input_target target_country { static_cast<luil::text_input_target>(7) };
+
+struct country_open_intent
+{
+    bool open { false };
+};
+struct country_move_intent
+{
+    std::u8string key {};
+};
+struct country_select_intent
+{
+    std::u8string key {};
+};
+struct country_invalid_intent
+{
+    std::u8string text {};
+};
+struct country_edit_intent
+{
+    luil::text_edit_request request {};
+};
+
+struct country_state
+{
+    luil::text::text_edit_state text {};
+    std::optional<luil::text_composition_event> composition {};
+    luil::combo_suggestion_state suggestions {};
+    std::u8string highlighted {};
+    std::u8string error {};
+    bool open { false };
+};
+
+// 이 앱의 원천은 고정 목록이다. 비동기 원천이라도 상태 다루기는 같다 (begin → accept).
+[[nodiscard]] std::shared_ptr<const std::vector<luil::combo_suggestion>> all_countries()
+{
+    return std::make_shared<const std::vector<luil::combo_suggestion>>(std::vector<luil::combo_suggestion> {
+        { u8"kr", u8"Korea" }, { u8"jp", u8"Japan" }, { u8"de", u8"Germany" }, { u8"fr", u8"France", false } });
+}
+
+// ASCII 대소문자를 가리지 않는 접두어 일치다. 주면 받는 중이든 아니든 언제나 이것으로 거른다.
+[[nodiscard]] bool starts_with_folded(const luil::combo_suggestion& item, const std::u8string_view query)
+{
+    if (query.size() > item.label.size())
+        return false;
+    for (std::size_t index = 0; index < query.size(); ++index)
+    {
+        const auto fold = [](const char8_t c) { return c >= u8'A' && c <= u8'Z' ? static_cast<char8_t>(c - u8'A' + u8'a') : c; };
+        if (fold(item.label[index]) != fold(query[index]))
+            return false;
+    }
+    return true;
+}
+
+void handle(country_state& state, const luil::app_message& message)
+{
+    if (const auto* const open { message.get<country_open_intent>() }; open != nullptr)
+    {
+        state.open = open->open;
+        if (state.open && state.suggestions.items == nullptr)
+        {
+            const std::uint64_t token { luil::begin_combo_query(state.suggestions, state.text.text) };
+            static_cast<void>(luil::accept_combo_suggestions(state.suggestions, token, all_countries()));
+        }
+    }
+    else if (const auto* const move { message.get<country_move_intent>() }; move != nullptr)
+        state.highlighted = move->key;
+    else if (const auto* const select { message.get<country_select_intent>() }; select != nullptr)
+    {
+        for (const luil::combo_suggestion& item : *all_countries())
+            if (item.key == select->key)
+                state.text = { .text = item.label, .caret = item.label.size(), .anchor = item.label.size() };
+        state.error.clear();
+        state.open = false;
+    }
+    else if (const auto* const invalid { message.get<country_invalid_intent>() }; invalid != nullptr)
+        state.error = u8"목록에 있는 나라를 고른다";
+    else if (const auto* const edit { message.get<country_edit_intent>() }; edit != nullptr && edit->request.target == target_country)
+    {
+        luil::apply_text_edit(state.text, edit->request);
+        state.error.clear();
+        state.open = true;
+    }
+}
+
+[[nodiscard]] std::unique_ptr<luil::combo_box_element> make_country_combo(const country_state& state)
+{
+    luil::combo_box_config combo {};
+    combo.input.placeholder = u8"나라";
+    combo.suggestions = state.suggestions;
+    combo.highlighted = state.highlighted;
+    combo.validation_message = state.error;
+    combo.open = state.open;
+    combo.allow_custom = false;
+    combo.matches = starts_with_folded;
+    combo.set_open = [](const bool open) { return luil::make_app_action(country_open_intent { open }); };
+    combo.move = [](const std::u8string& key) { return luil::make_app_action(country_move_intent { key }); };
+    combo.select = [](const std::u8string& key) { return luil::make_app_action(country_select_intent { key }); };
+    combo.invalid = [](const std::u8string& text) { return luil::make_app_action(country_invalid_intent { text }); };
+    const luil::text_input_view view { luil::make_text_input_view(state.text, state.composition, target_country) };
+    return std::make_unique<luil::combo_box_element>(luil::ui_element_id { kind_country_input, u8"country" }, view, std::move(combo));
+}
+
+// 정책은 콤보 root와 입력 칸(같은 kind, owner만 다르다)을 같은 편집 대상으로 등록한다.
+class country_policy final : public luil::interaction_policy
+{
+public:
+    [[nodiscard]] std::optional<luil::text_input_target> text_target_of(const luil::ui_element_kind kind) const override
+    {
+        return kind == kind_country_input ? std::optional<luil::text_input_target> { target_country } : std::nullopt;
+    }
+
+    [[nodiscard]] luil::input_action make_text_edit_action(const luil::text_edit_request& request) const override
+    {
+        return luil::make_app_action(country_edit_intent { request });
+    }
+};
+</script></div>
+        <script type="text/plain" id="pre-strict" data-prelude>
+#include "luil/ui/app_message.h"
+#include "luil/ui/combo_box_element.h"
+#include "luil/ui/ui_interaction.h"
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+namespace sample {
+/*SAMPLE*/
+}
+</script>
+        <div class="prose">
+          <ul>
+            <li>Enter의 순서: 열려 있고 강조가 활성 후보면 <code>select(강조)</code>. 아니면 라벨이 칸의 텍스트와 정확히 같은 활성 후보의 <code>select</code>. 그것도 없을 때 받는 중이면 Enter를 삼키고, 다 받았으면 <code>invalid(칸의 텍스트)</code>다.</li>
+            <li><code>matches</code>는 주면 받는 중이든 아니든 언제나 그것으로 거른다. 대소문자 무시·초성 검색 같은 앱의 규칙을 여기에 둔다.</li>
+            <li>비활성 후보(<code>enabled = false</code>, 위의 France)는 ↑↓가 건너뛰고 Enter가 고르지 않는다.</li>
+            <li>검증 텍스트는 앱이 <code>validation_message</code>로 싣는다. 콤보는 그 텍스트를 칸 아래에 오류색으로 그릴 뿐이다.</li>
+            <li>이 예는 컴파일만 확인했다 (<code>-fsyntax-only</code>). 후보 popup을 싣는 것은 앞의 예와 같다.</li>
+          </ul>
+        </div>
+
+        <h3>후보 요청을 메시지로 만들기</h3>
+        <div class="prose">
+          <p>원천을 다른 thread의 작업으로 돌리는 앱은 <code>request_suggestions</code>를 주고, 편집을 반영한 뒤 <code>suggestion_request(token)</code>으로 요청 메시지를 만든다. 질의는 그 token에 <code>begin_combo_query</code>가 남긴 텍스트다. 칸의 텍스트는 앞 frame의 것일 수 있어서다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/combo_box_element_tests.cpp:162-176" data-path="tests/combo_box_element_tests.cpp" data-start="162"><script type="text/plain">
+TEST_CASE("Combo requests suggestions with the query stored for the token", "[ui][combo][async]")
+{
+    luil::combo_box_config config {};
+    config.suggestions.token = 5;
+    config.suggestions.query = u8"ab";
+    std::u8string query {};
+    config.request_suggestions = [&query](std::uint64_t, const std::u8string& text) { query = text; return luil::input_action {}; };
+    luil::text_input_view value {};
+    value.text = u8"abc";
+    luil::combo_box_element combo { { luil::application_element_kind(0), u8"request" }, value, config };
+    static_cast<void>(combo.suggestion_request(5));
+    REQUIRE(query == u8"ab");
+    static_cast<void>(combo.suggestion_request(6));
+    REQUIRE(query == u8"abc");
+}
+</script></div>
+        <div class="prose small"><p>저장소의 예제는 이 길을 쓰지 않는다. 데모는 logic thread의 <code>tick</code>에서 원천을 직접 부른다.</p></div>
+      </section>
+
+      <section class="sec" id="config" data-tab="설정">
+        <header class="sec-head">
+          <h2><code>combo_box_config</code>와 후보 상태</h2>
+          <p class="lede">선언 원문이다. 안쪽 텍스트 칸의 설정(<code>text_input_config</code>)은 <a class="xref" href="c-text-input.html#config">한 줄 입력의 설정</a>에 있고, 후보 popup의 형식은 <a class="xref" href="c-popup.html#config">팝업의 설정</a>에 있다.</p>
+        </header>
+        <div class="code tall" data-lang="cpp" data-src="include/luil/ui/combo_box_element.h:12-78" data-path="include/luil/ui/combo_box_element.h" data-start="12"><script type="text/plain">
+    struct combo_suggestion
+    {
+        std::u8string key {};
+        std::u8string label {};
+        bool enabled { true };
+    };
+
+    struct combo_suggestion_state
+    {
+        std::uint64_t token { 0 };
+        std::u8string query {};
+        std::shared_ptr<const std::vector<combo_suggestion>> items {};
+        bool loading { false };
+    };
+
+    [[nodiscard]] std::uint64_t begin_combo_query(combo_suggestion_state& state, std::u8string query);
+    [[nodiscard]] bool accept_combo_suggestions(combo_suggestion_state& state, std::uint64_t token, std::shared_ptr<const std::vector<combo_suggestion>> items);
+
+    struct combo_box_config
+    {
+        text_input_config input {};
+        combo_suggestion_state suggestions {};
+        std::u8string highlighted {};
+        std::u8string validation_message {};
+        bool open { false };
+        bool allow_custom { true };
+        float popup_height { 240.0f };
+        std::function<input_action(bool)> set_open {};
+        std::function<input_action(const std::u8string&)> move {};
+        std::function<input_action(const std::u8string&)> select {};
+        std::function<input_action(const std::u8string&)> commit {};
+        std::function<input_action(const std::u8string&)> invalid {};
+        std::function<input_action(std::uint64_t, const std::u8string&)> request_suggestions {};
+        ui_action restore {};
+        float scroll_offset { 0.0f };
+        std::function<input_action(float delta)> scroll {};
+        std::function<input_action(float offset)> scroll_to {};
+        std::function<bool(const combo_suggestion&, std::u8string_view)> matches {};
+        // 후보를 받는 동안 popup에 서는 진행 표시의 접근 이름이다. 화면에는 그리지 않는다. 비면 기본 문구("추천 항목을 불러오는 중")다.
+        std::u8string loading_name {};
+    };
+
+    class combo_box_element final : public ui_element
+    {
+    public:
+        // 입력 칸은 같은 kind와 다른 owner다. 기존 text_target_of를 그대로 쓴다.
+        combo_box_element(ui_element_id id, text_input_view value, combo_box_config config);
+        [[nodiscard]] bool ancestor_keys_connected() const noexcept;
+        [[nodiscard]] std::optional<std::vector<input_action>> on_key(const key_pressed_event& event) const;
+        // 앱이 편집·IME 표시를 반영한 뒤 그 token의 후보 요청을 만든다.
+        [[nodiscard]] std::optional<input_action> suggestion_request(std::uint64_t token) const;
+        [[nodiscard]] ui_popup suggestion_popup(std::u8string anchor = {}) const;
+        void arrange(const arrange_context& context) override;
+        void draw(draw_context& context, const interaction_snapshot& interaction) const override;
+        [[nodiscard]] access_info accessibility() const override;
+        [[nodiscard]] std::optional<text_input_snapshot> text_input() const override;
+        [[nodiscard]] std::optional<std::vector<input_action>> access_actions(const access_request& request) const override;
+
+    private:
+        text_input_view value_ {};
+        combo_box_config config_ {};
+        text_input_element* input_ { nullptr };
+        ui_element* validation_ { nullptr };
+        float scale_ { 1.0f };
+        bool keys_connected_ { false };
+        std::vector<combo_suggestion> visible_items_ {};
+    };
+</script></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>필드</th><th>기본값</th><th>뜻</th><th>없거나 비면 · 주의</th></tr></thead>
+            <tbody>
+              <tr><td><code>input</code></td><td><code>{}</code></td><td>안쪽 텍스트 칸 설정</td><td><code>placeholder</code>가 콤보의 접근 이름이 된다. <code>clear</code>가 비고 <code>set_open</code>이 있으면 지우기 자리에 ▾ 펼침 버튼이 선다</td></tr>
+              <tr><td><code>suggestions</code></td><td><code>{}</code></td><td>앱의 후보 상태 (token·질의·항목·받는 중)</td><td>그대로 싣는다. <code>items</code>가 없으면 보이는 후보도 없다</td></tr>
+              <tr><td><code>highlighted</code></td><td>빈 텍스트</td><td>강조 후보 키</td><td>목록의 고른 행으로 그린다</td></tr>
+              <tr><td><code>validation_message</code></td><td>빈 텍스트</td><td>칸 아래 오류색 텍스트</td><td>비지 않으면 20 논리 픽셀 줄을 칸 아래에 더 쓴다</td></tr>
+              <tr><td><code>open</code></td><td>거짓</td><td>후보 popup이 떠 있는가 (앱 상태)</td><td>거짓이면 <code>suggestion_popup()</code>이 높이 0, tree 없는 popup을 돌려준다</td></tr>
+              <tr><td><code>allow_custom</code></td><td>참</td><td>후보 밖 텍스트를 받는가</td><td>거짓이면 후보 밖 Enter가 <code>invalid</code></td></tr>
+              <tr><td><code>popup_height</code></td><td>240</td><td>후보 popup 높이 (논리 픽셀)</td><td>PageUp·Down 한 번은 <code>popup_height / 24</code>개(최소 1)</td></tr>
+              <tr><td><code>set_open</code></td><td>없음</td><td>"이 상태로" 여닫는 절대 메시지</td><td>닫힌 콤보의 ↑↓·Page가 열지 못하고, ▾ 버튼·Esc 닫기·닫힘 계기·포커스 떠남·보조 기술도 쓰지 못한다</td></tr>
+              <tr><td><code>move</code></td><td>없음</td><td>강조를 옮기자는 메시지</td><td>열린 콤보의 ↑↓·Page가 아무것도 내지 않는다 (삼킨다)</td></tr>
+              <tr><td><code>select</code></td><td>없음</td><td>후보를 골랐다</td><td>후보를 고를 수 없다 (Enter·행 클릭)</td></tr>
+              <tr><td><code>commit</code></td><td>없음</td><td>후보 밖 텍스트를 Enter로 확정했다</td><td><code>allow_custom</code>일 때 강조 없는 Enter가 콤보 밖으로 흐른다</td></tr>
+              <tr><td><code>invalid</code></td><td>없음</td><td>목록에 없는 텍스트로 Enter를 쳤다</td><td><code>allow_custom = false</code>에서 후보 밖 Enter를 삼키기만 한다</td></tr>
+              <tr><td><code>request_suggestions</code></td><td>없음</td><td>후보 요청 메시지 factory</td><td><code>suggestion_request(token)</code>이 <code>std::nullopt</code>다</td></tr>
+              <tr><td><code>restore</code></td><td>없음</td><td>닫힌 콤보의 Esc</td><td>Esc가 콤보 밖으로 흐른다</td></tr>
+              <tr><td><code>scroll_offset</code> · <code>scroll</code> · <code>scroll_to</code></td><td>0 · 없음 · 없음</td><td>후보 목록의 스크롤 값과 메시지</td><td><code>scroll</code>이 없으면 강조가 창 밖으로 나가도 따라 흘리지 않는다</td></tr>
+              <tr><td><code>matches</code></td><td>없음</td><td>거르기 규칙</td><td>없으면 기본 거르기(라벨에 텍스트가 든 것, 대소문자 구분). 주면 언제나 이것이다</td></tr>
+              <tr><td><code>loading_name</code></td><td>빈 텍스트</td><td>받는 중 스피너의 접근 이름</td><td>기본 문구다(한국어는 "추천 항목을 불러오는 중"). 화면에는 그리지 않는다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>함수</th><th>뜻</th></tr></thead>
+            <tbody>
+              <tr><td><code>begin_combo_query(state, query)</code></td><td>token을 1 올리고(0은 건너뛴다) 질의를 적고 <code>loading</code>을 세운다. 앞 후보는 남긴다. 새 token을 돌려준다</td></tr>
+              <tr><td><code>accept_combo_suggestions(state, token, items)</code></td><td>token이 지금 것이고 받는 중일 때만 <code>items</code>를 넣고 <code>loading</code>을 내린 뒤 참. 아니면 거짓 (옛 답, 겹친 답)</td></tr>
+              <tr><td><code>suggestion_popup(anchor)</code></td><td>후보 popup을 짓는다. id는 owner + <code>:suggestions</code>, 자리는 콤보 왼쪽과 텍스트 칸 아래, 폭은 콤보 폭, 높이는 <code>popup_height</code>. <code>dismiss</code>는 모든 계기에 <code>set_open(false)</code>다</td></tr>
+              <tr><td><code>suggestion_request(token)</code></td><td><code>request_suggestions</code>로 요청 메시지를 만든다. token이 지금 것이면 상태의 질의, 아니면 칸의 텍스트</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose small"><p>후보 popup의 tree는 받는 중이면 위쪽 24 논리 픽셀에 스피너를 두고, 나머지에 가상 리스트(행 24 논리 픽셀)를 채운다. 리스트의 고른 행이 <code>highlighted</code>, 행 클릭이 <code>select</code>다 (<code>src/ui/combo_box_element.cpp</code>의 <code>suggestion_popup</code>).</p></div>
+      </section>
+
+      <section class="sec" id="events" data-tab="이벤트">
+        <header class="sec-head">
+          <h2>치기·고르기·확정의 메시지</h2>
+          <p class="lede">콤보는 상태를 바꾸지 않는다. 텍스트 편집은 정책의 factory가, 나머지는 <code>combo_box_config</code>의 factory가 메시지를 만들고, 앱의 <code>handle</code>이 logic thread에서 받는다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>사용자가 한 것</th><th>나는 것</th><th>만드는 thread</th></tr></thead>
+            <tbody>
+              <tr><td>텍스트 입력 · IME 조합</td><td>정책의 <code>make_text_edit_action</code>·<code>make_text_composition_action</code>이 만든 앱 메시지</td><td><span class="thread-chip in">input</span> (조합은 <span class="thread-chip ui">UI</span>도)</td></tr>
+              <tr><td>닫힌 콤보의 ↑↓ · PageUp·Down</td><td><code>set_open(true)</code></td><td><span class="thread-chip in">input</span></td></tr>
+              <tr><td>▾ 버튼</td><td><code>set_open(!open)</code></td><td><span class="thread-chip in">input</span></td></tr>
+              <tr><td>열린 콤보의 ↑↓ · PageUp·Down</td><td><code>move(key)</code>. 강조가 창 밖이면 <code>scroll(delta)</code>도</td><td><span class="thread-chip in">input</span></td></tr>
+              <tr><td>후보 행 클릭</td><td>목록의 <code>select(key)</code> = 콤보의 <code>select</code></td><td><span class="thread-chip in">input</span></td></tr>
+              <tr><td>후보 목록 휠</td><td><code>scroll(delta)</code> · <code>scroll_to(offset)</code></td><td><span class="thread-chip in">input</span></td></tr>
+              <tr><td>Enter</td><td><code>select</code> · <code>commit(텍스트)</code> · 삼킴 · <code>invalid(텍스트)</code> (<a class="xref" href="#keyboard">키 표</a>의 순서)</td><td><span class="thread-chip in">input</span></td></tr>
+              <tr><td>Esc</td><td>열림: <code>set_open(false)</code>. 닫힘: <code>restore</code></td><td><span class="thread-chip in">input</span></td></tr>
+              <tr><td>후보 popup의 모든 닫힘 계기 (바깥 누름·Esc·휠·창 이동·크기·활성 전환)</td><td><code>set_open(false)</code> (<code>suggestion_popup()</code>이 단 것)</td><td><span class="thread-chip ui">UI</span></td></tr>
+              <tr><td>열린 콤보에서 포커스가 떠남 (Tab · 보조 기술 포커스)</td><td><code>set_open(false)</code> 한 번</td><td><span class="thread-chip in">input</span></td></tr>
+              <tr><td>보조 기술의 펼치기 · 접기</td><td><code>set_open(true)</code> · <code>set_open(false)</code></td><td><span class="thread-chip ui">UI</span></td></tr>
+              <tr><td>(앱의 비동기 작업이 끝남)</td><td>앱의 메시지 또는 <code>tick</code></td><td><span class="thread-chip lg">logic</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>받은 메시지</th><th>앱이 할 일</th></tr></thead>
+            <tbody>
+              <tr><td>텍스트 편집 · 조합</td><td>텍스트를 고친다. 바뀌었으면 검증 텍스트를 지우고, 열고, <code>begin_combo_query</code>로 묻는다</td></tr>
+              <tr><td>비동기 답</td><td><code>accept_combo_suggestions(state, token, items)</code>. 거짓이면 늦게 온 옛 답이다. 강조 키가 새 후보에 없으면 지운다</td></tr>
+              <tr><td><code>set_open(open)</code></td><td>열림을 둔다. 열 때 질의를 시작한다. 다른 popup을 닫을지 정한다</td></tr>
+              <tr><td><code>move</code> · <code>scroll</code> · <code>scroll_to</code></td><td>강조 키와 스크롤 값을 바꾼다</td></tr>
+              <tr><td><code>select(key)</code></td><td>그 후보로 텍스트를 바꾸고, 확정 값으로 적고, 닫는다</td></tr>
+              <tr><td><code>commit(text)</code></td><td>형식을 보고 확정하거나, 검증 텍스트를 단다</td></tr>
+              <tr><td><code>invalid(text)</code></td><td>검증 텍스트를 단다</td></tr>
+              <tr><td><code>restore</code></td><td>마지막 확정 값으로 되돌린다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <p>바깥 누름은 후보 popup의 닫힘과 포커스 떠남을 함께 낼 수 있어 <code>set_open(false)</code>가 두 번 올 수 있다. 절대 메시지라 결과가 같다. 창의 비활성화는 포커스 떠남이 아니지만, 후보 popup의 <code>activation_changed</code> 닫힘이 따로 온다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/combo_suggestion_tests.cpp:5-24" data-path="tests/combo_suggestion_tests.cpp" data-start="5"><script type="text/plain">
+TEST_CASE("Combo suggestions reject stale and duplicate responses", "[ui][combo][async]")
+{
+    luil::combo_suggestion_state state {};
+    const auto first { luil::begin_combo_query(state, u8"a") };
+    const auto second { luil::begin_combo_query(state, u8"ab") };
+    auto items { std::make_shared<const std::vector<luil::combo_suggestion>>(std::vector<luil::combo_suggestion> { { u8"ab", u8"About" } }) };
+    REQUIRE(luil::accept_combo_suggestions(state, first, items) == false);
+    REQUIRE(state.loading);
+    REQUIRE(luil::accept_combo_suggestions(state, second, items));
+    REQUIRE(state.loading == false);
+    REQUIRE(state.items == items);
+    REQUIRE(luil::accept_combo_suggestions(state, second, items) == false);
+    // 새 질의를 받는 동안에도 앞 후보는 남는다.
+    const auto third { luil::begin_combo_query(state, u8"abc") };
+    REQUIRE(state.loading);
+    REQUIRE(state.items == items);
+    REQUIRE(state.query == u8"abc");
+    REQUIRE(luil::accept_combo_suggestions(state, third, nullptr));
+    REQUIRE(state.items == nullptr);
+}
+</script></div>
+      </section>
+
+      <section class="sec" id="keyboard" data-tab="키보드·접근성">
+        <header class="sec-head">
+          <h2>텍스트 칸이 먼저, 콤보가 다음</h2>
+          <p class="lede">글자와 편집 키는 텍스트 칸이 먼저 받는다. 칸이 쓰지 않은 ↑↓·Page·Enter·Esc만 조상 전파로 콤보의 키 처리기에 온다.</p>
+        </header>
+        <h3>키</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>키</th><th>동작</th></tr></thead>
+            <tbody>
+              <tr><td>IME 조합 중의 모든 키 · Ctrl·Alt·Meta가 든 키</td><td>콤보가 받지 않는다 (입력기·앱 단축키로)</td></tr>
+              <tr><td>↓ · ↑ · PageDown · PageUp (닫힘)</td><td><code>set_open(true)</code></td></tr>
+              <tr><td>↓ · ↑ (열림)</td><td>다음·앞 <strong>활성</strong> 후보로 <code>move</code>. 강조가 없으면 ↓는 첫, ↑는 끝. 끝에서 멈춘다 (돌지 않는다)</td></tr>
+              <tr><td>PageDown · PageUp (열림)</td><td><code>popup_height / 24</code>개(최소 1) 활성 후보만큼. 끝에서 멈춘다</td></tr>
+              <tr><td>강조가 창 밖으로 나가면</td><td><code>scroll(delta)</code>도 낸다. 줄은 24 논리 픽셀, 받는 중이면 스피너 줄 24를 뺀 높이로 잰다</td></tr>
+              <tr><td>Home · End (Shift 포함)</td><td>텍스트 칸의 caret이다. 열려 있어도 그렇다. 목록의 처음·끝은 PageUp·PageDown으로 간다</td></tr>
+              <tr><td>Enter</td><td>열려 있고 강조가 활성 후보면 <code>select(강조)</code>. 아니면 <code>allow_custom</code>이면 <code>commit(텍스트)</code>(없으면 콤보 밖으로 흐른다). 아니면 라벨이 같은 활성 후보의 <code>select</code> → 받는 중이면 삼킴 → <code>invalid(텍스트)</code></td></tr>
+              <tr><td>Esc</td><td>열림: <code>set_open(false)</code> (대개 후보 popup의 <code>dismiss</code>가 먼저 받는다). 닫힘: <code>restore</code></td></tr>
+              <tr><td>Tab</td><td>다음 자리로 간다. 떠나면 열린 후보를 닫는다</td></tr>
+              <tr><td>Alt+↓ · F4</td><td>콤보는 받지 않는다 (수식 키가 든 키를 거르고 F4 갈래가 없다)</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose small"><p>근거: <code>src/ui/combo_box_element.cpp</code>의 <code>on_key</code>(77–149줄). 열린 동안 텍스트 칸은 ↑↓·Page·Enter를 부모로 넘긴다(<code>navigation_keys_to_parent</code>, <code>src/ui/ui_interaction.cpp</code>의 <code>process_text_input_key</code>). 글자 찾기(typeahead)는 없다. 후보를 좁히는 것은 칸의 텍스트와 앱의 질의다.</p></div>
+        <div class="code" data-lang="cpp" data-src="tests/combo_box_element_tests.cpp:105-139" data-path="tests/combo_box_element_tests.cpp" data-start="105"><script type="text/plain">
+TEST_CASE("Combo navigation and Escape use the candidate and editing state", "[ui][combo]")
+{
+    luil::combo_box_config config {};
+    config.open = true;
+    config.suggestions.items = std::make_shared<const std::vector<luil::combo_suggestion>>(
+        std::vector<luil::combo_suggestion> { { u8"a", u8"Alpha" }, { u8"b", u8"Beta" } });
+    config.move = [](const std::u8string& key) { return luil::input_action { luil::app_message { key } }; };
+    config.set_open = [](const bool open) { return luil::input_action { luil::app_message { open } }; };
+    luil::combo_box_element combo { { luil::application_element_kind(0), u8"repo" }, {}, config };
+    // Home·End는 글 칸의 caret 몫이라 콤보가 받지 않는다. 처음·끝은 Page로 간다.
+    REQUIRE(combo.on_key({ luil::key_code::home }).has_value() == false);
+    REQUIRE(combo.on_key({ luil::key_code::end }).has_value() == false);
+    const auto first { combo.on_key({ luil::key_code::page_up }) };
+    const auto last { combo.on_key({ luil::key_code::page_down }) };
+    REQUIRE(first->size() == 1u);
+    REQUIRE(last->size() == 1u);
+    REQUIRE(*std::get<luil::app_message>(first->front()).get<std::u8string>() == u8"a");
+    REQUIRE(*std::get<luil::app_message>(last->front()).get<std::u8string>() == u8"b");
+    config.suggestions.items = std::make_shared<const std::vector<luil::combo_suggestion>>(
+        std::vector<luil::combo_suggestion> { { u8"a", u8"Alpha" }, { u8"b", u8"Beta" }, { u8"c", u8"Disabled", false } });
+    luil::combo_box_element paged { { luil::application_element_kind(0), u8"paged" }, {}, config };
+    const auto page { paged.on_key({ luil::key_code::page_down }) };
+    REQUIRE(*std::get<luil::app_message>(page->front()).get<std::u8string>() == u8"b");
+    const auto close { combo.on_key({ luil::key_code::escape }) };
+    REQUIRE(*std::get<luil::app_message>(close->front()).get<bool>() == false);
+    luil::text_input_view composing {};
+    composing.composing = true;
+    composing.composition_text = u8"베";
+    std::u8string query {};
+    config.request_suggestions = [&query](std::uint64_t, const std::u8string& text) { query = text; return luil::input_action {}; };
+    luil::combo_box_element ime { { luil::application_element_kind(0), u8"ime" }, composing, config };
+    REQUIRE(ime.on_key({ luil::key_code::escape }).has_value() == false);
+    static_cast<void>(ime.suggestion_request(1));
+    REQUIRE(query == u8"베");
+}
+</script></div>
+
+        <h3>포커스</h3>
+        <div class="prose">
+          <ul>
+            <li>Tab이 서는 자리는 안쪽 텍스트 칸(owner + <code>:input</code>)이다. 콤보 root는 그 칸을 감싼 가지다.</li>
+            <li>후보 popup의 부품은 모두 누름에 포커스를 지킨다. 후보를 눌러도 텍스트 칸의 포커스와 caret이 남는다.</li>
+            <li>포커스 떠남 닫기는 열린 동안만 달린다. 포커스가 콤보 가지 안에 남으면 떠남이 아니고, 창의 비활성화가 거둔 포커스도 떠남이 아니다 (<code>tests/combo_box_element_tests.cpp</code>의 focus 테스트).</li>
+          </ul>
+        </div>
+
+        <h3>보조 기술이 읽는 것</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>대상</th><th>역할</th><th>이름 · 값 · 상태</th></tr></thead>
+            <tbody>
+              <tr><td><code>combo_box_element</code></td><td><code>combo_box</code></td><td>안쪽 텍스트 칸의 이름(<code>input.placeholder</code>)과 값, 펼침 = <code>open</code>. 펼치기·접기는 <code>set_open</code>. root의 <code>set_access_name</code>은 쓰이지 않는다</td></tr>
+              <tr><td>받는 중 표시</td><td><code>progress</code></td><td>이름 = <code>loading_name</code> 또는 기본 문구. 받는 중이고 열려 있을 때만 선다</td></tr>
+              <tr><td>후보 목록</td><td>가상 리스트</td><td>고른 행 = <code>highlighted</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose small"><p>근거: <code>combo_box_element::accessibility</code>는 안쪽 칸의 접근 정보에 역할과 펼침만 덧씌운다. 안쪽 칸의 이름은 그 칸의 접근 이름이 비면 <code>placeholder</code>인데, 그 칸에는 앱이 이름을 달 수 없다. 실제 화면 읽기 프로그램으로 들어 보지는 않았다.</p></div>
+      </section>
+
+      <section class="sec" id="platforms" data-tab="플랫폼">
+        <header class="sec-head">
+          <h2>플랫폼마다 다른 것</h2>
+          <p class="lede">콤보 요소와 후보 상태 함수에는 플랫폼 분기가 없다. 차이는 후보 popup을 세우는 host와 IME, 입력 장치에서 난다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th></th><th>Windows</th><th>macOS</th><th>Android · iOS</th></tr></thead>
+            <tbody>
+              <tr><td>후보 popup</td><td>활성화되지 않는 popup 창. 창 밖으로 나갈 수 있다</td><td>비활성화 판(<code>NSPanel</code>), 앵커 창의 자식</td><td>주 표면 위 layer. 내용 영역 안으로 들인다</td></tr>
+              <tr><td>IME 조합</td><td colspan="3">조합 중에는 콤보가 키를 받지 않고, 보이는 텍스트(조합 포함)로 거르고 묻는다. 포커스가 앵커 창의 텍스트 칸에 있어 popup과 무관하게 여느 텍스트 칸과 같다</td></tr>
+              <tr><td>Esc · 뒤로 가기</td><td>Esc가 후보 popup의 닫힘 계기다</td><td>조합 중이 아닐 때 Esc</td><td>Esc와 뒤로 가기가 <code>escape_key</code>다. 후보 popup이 그 계기에 <code>set_open(false)</code>를 낸다</td></tr>
+              <tr><td>활성 전환 (<code>activation_changed</code>)</td><td>창이 비활성화됨 → 후보가 닫힌다</td><td>키 창을 잃음 → 닫힌다</td><td>창이 포커스를 잃음 → 닫힌다</td></tr>
+              <tr><td>보조 기술</td><td>UIA ComboBox · ExpandCollapse</td><td>VoiceOver 다리</td><td>Android에는 luil 접근성 계층이 없다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <ul>
+            <li>터치의 탭으로 후보 행을 고르면 <code>select</code>다. 터치 키보드에는 ↑↓가 없을 수 있어, 터치 앱은 ▾ 버튼(<code>set_open</code>을 주면 선다)과 행 탭으로 다룬다.</li>
+            <li>후보 행 높이(24 논리 픽셀)는 플랫폼마다 같다. 바꾸는 설정은 없다.</li>
+          </ul>
+          <p>위 표는 코드에서 읽은 동작이다. 각 플랫폼에서 직접 돌려 확인하지는 않았다. popup 표면 전반은 <a class="xref" href="c-popup.html#platforms">팝업의 플랫폼 표</a>에 있다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="troubleshooting" data-tab="문제 해결">
+        <header class="sec-head">
+          <h2>콤보가 조용히 틀릴 때</h2>
+          <p class="lede">오류 없이 후보나 키가 기대와 다르게 도는 자리들이다. 문제 상황마다 원인, 해결, 확인 방법을 적었다.</p>
+        </header>
+
+        <h3>텍스트를 쳐도 후보가 뜨지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>앱이 편집 메시지에서 열림을 세우지 않았거나, 열린 frame에 <code>suggestion_popup()</code>을 싣지 않았다. 정책의 <code>text_target_of</code>가 콤보의 kind를 모르면 편집 메시지부터 오지 않는다.</dd>
+          <dt>해결</dt><dd><code>text_target_of</code>가 콤보 kind를 편집 대상으로 돌려주게 한다(root와 안쪽 칸이 같은 kind다). 편집으로 텍스트가 바뀌면 열고 묻는다. 열려 있으면 <code>frame-&gt;popups</code>에 <code>suggestion_popup()</code>을 싣는다.</dd>
+          <dt>확인</dt><dd>한 글자 친 뒤 앱의 열림이 참이고, 그 frame의 <code>popups</code>에 owner + <code>:suggestions</code> id가 있다.</dd>
+        </dl>
+
+        <h3>늦게 온 옛 답이 새 후보를 덮는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>답을 token 없이 <code>items</code>에 바로 넣었다. 먼저 낸 질의의 답이 나중에 오면 그대로 들어간다.</dd>
+          <dt>해결</dt><dd>질의마다 <code>begin_combo_query</code>가 준 token을 작업에 실어 보내고, 답은 <code>accept_combo_suggestions(state, token, items)</code>로만 넣는다.</dd>
+          <dt>확인</dt><dd><code>tests/combo_suggestion_tests.cpp</code>처럼 질의 둘을 낸 뒤 첫 token의 답이 거짓이다.</dd>
+        </dl>
+
+        <h3>답이 오는 순간 목록이 덜컥 바뀐다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>받는 동안 콤보는 앞 후보를 기본 규칙(라벨에 텍스트가 든 것, 대소문자 구분)으로 다시 거른다. 원천이 대소문자 무시·접두어·별칭으로 고르면 답과 다르다.</dd>
+          <dt>해결</dt><dd>원천과 같은 규칙을 <code>matches</code>로 준다. 주면 받는 중이든 아니든 언제나 그것으로 거른다.</dd>
+          <dt>확인</dt><dd>한 글자씩 칠 때 받는 중과 받은 뒤의 목록이 같다.</dd>
+        </dl>
+
+        <h3>받는 동안 목록이 비어 깜빡인다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>앱이 질의를 시작할 때 <code>items</code>를 지웠다. <code>begin_combo_query</code>는 앞 후보를 남기는데 앱이 비운 것이다.</dd>
+          <dt>해결</dt><dd><code>items</code>는 <code>accept_combo_suggestions</code>로만 바꾼다.</dd>
+          <dt>확인</dt><dd>질의를 시작한 frame에도 <code>suggestions.items</code>가 앞 포인터 그대로다.</dd>
+        </dl>
+
+        <h3>Alt+Tab만 해도 후보가 닫힌다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd><code>suggestion_popup()</code>의 <code>dismiss</code>가 계기를 가리지 않고 <code>set_open(false)</code>를 낸다. 그래서 다른 창을 잠깐 보는 것(<code>activation_changed</code>)이나 창 이동에도 닫힌다 — 코드에서 확인한 동작이다. 소스 주석의 "Alt+Tab으로는 닫히지 않는다"는 포커스 떠남 훅의 이야기다.</dd>
+          <dt>해결</dt><dd>돌려받은 <code>ui_popup</code>의 <code>dismiss</code>를 앱이 바꿔 싣는다. 남길 계기(<code>activation_changed</code>·<code>surface_moved</code>)에 <code>luil::input_action {}</code>을 돌려주고 나머지에 <code>set_open(false)</code> 메시지를 낸다. 이 길은 직접 돌려 보지 않았다.</dd>
+          <dt>확인</dt><dd>후보를 연 채 Alt+Tab으로 다른 창을 봤다 돌아오면 후보가 그대로다.</dd>
+        </dl>
+
+        <h3>창 아래쪽 콤보에서 후보가 칸을 덮는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>후보 popup은 위로 뒤집지 않는다. 자리는 언제나 텍스트 칸 아래다. 아래가 모자라면 host가 작업 영역 안으로 밀어 칸을 덮을 수 있다 (코드에서 확인한 동작).</dd>
+          <dt>해결</dt><dd><code>popup_height</code>를 줄이거나 콤보를 창 위쪽에 둔다. 돌려받은 popup의 <code>x</code>·<code>y</code>를 <code>place_field_popup</code>의 답으로 바꿔 실을 수도 있다 — 이 길은 직접 돌려 보지 않았다.</dd>
+          <dt>확인</dt><dd>창 아래쪽에서 열어도 텍스트 칸이 가려지지 않는다.</dd>
+        </dl>
+
+        <h3>↑↓가 강조를 옮기지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>열린 콤보에 <code>move</code>가 없으면 ↑↓를 삼키기만 한다. 닫힌 콤보에 <code>set_open</code>이 없으면 열지 못한다. IME 조합 중이면 콤보가 키를 받지 않는다. 보이는 후보가 모두 비활성이어도 움직일 곳이 없다.</dd>
+          <dt>해결</dt><dd><code>move</code>와 <code>set_open</code>을 주고, <code>move</code>를 받은 앱이 <code>highlighted</code>를 바꾼다.</dd>
+          <dt>확인</dt><dd>열린 콤보에서 ↓를 누르면 첫 활성 후보의 키로 <code>move</code>가 온다.</dd>
+        </dl>
+
+        <h3>Enter를 쳐도 아무 일이 없다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd><code>allow_custom</code>이 참인데 <code>commit</code>이 없으면 강조 없는 Enter가 콤보 밖(기본 버튼 등)으로 흐른다. <code>allow_custom = false</code>면 받는 중에는 Enter를 삼키고, <code>invalid</code>가 없으면 다 받은 뒤에도 삼키기만 한다.</dd>
+          <dt>해결</dt><dd>받는 쪽에 맞는 factory(<code>commit</code> 또는 <code>invalid</code>)를 준다. 받는 중에 삼키는 것은 틀렸다고 단정하지 않으려는 규칙이다.</dd>
+          <dt>확인</dt><dd><code>tests/combo_box_element_tests.cpp</code>의 "keeps previous candidates for Enter" 테스트처럼, 받는 중의 정확한 라벨은 고르고 모르는 텍스트는 빈 목록으로 삼킨다.</dd>
+        </dl>
+
+        <h3>스크린 리더가 콤보의 이름을 읽지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>콤보는 안쪽 텍스트 칸의 이름을 쓴다. root에 건 <code>set_access_name</code>은 쓰이지 않고, 안쪽 칸에는 앱이 이름을 달 수 없다 (코드에서 확인한 동작).</dd>
+          <dt>해결</dt><dd><code>input.placeholder</code>에 이름이 될 텍스트를 둔다.</dd>
+          <dt>확인</dt><dd>콤보의 <code>accessibility().name</code>이 <code>placeholder</code>와 같다.</dd>
+        </dl>
+
+        <h3>강조가 사라진 후보를 가리킨다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>새 답에 강조 키가 없는데 앱이 <code>highlighted</code>를 그대로 두었다. Enter는 보이는 후보에서만 강조를 찾으므로 고르지 않고 다음 갈래로 간다.</dd>
+          <dt>해결</dt><dd>답을 받아들인 뒤(<code>accept_combo_suggestions</code>가 참) 새 후보에 강조 키가 없으면 지우고 스크롤을 0으로 돌린다. 데모의 <code>tick</code>이 그렇게 한다.</dd>
+          <dt>확인</dt><dd>답이 바뀐 뒤 ↓를 누르면 새 목록의 첫 후보로 간다.</dd>
+        </dl>
+
+        <h3>검증 텍스트가 잘리거나 다음 칸과 겹친다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>검증 텍스트는 콤보가 받은 자리의 아래 20 논리 픽셀을 쓴다. 담는 쪽이 텍스트 칸 높이만 주었다.</dd>
+          <dt>해결</dt><dd><code>validation_message</code>가 있을 때 콤보 자리에 20 논리 픽셀을 더한다.</dd>
+          <dt>확인</dt><dd>검증 텍스트가 선 frame에서 텍스트 칸 높이가 줄지 않는다.</dd>
+        </dl>
+
+        <h3 id="faq">자주 묻는 질문</h3>
+        <div class="faq-list">
+          <details class="faq"><summary>콤보 후보는 어떻게 비동기로 넣나?</summary><div class="faq-a"><p class="faq-short">텍스트가 바뀌면 <code>begin_combo_query</code>로 token을 받고 작업을 시작한다. 답이 오면 <code>accept_combo_suggestions(state, token, items)</code>.</p><p>옛 token의 답은 거짓으로 버려진다. 받는 동안 <code>loading</code>이 서서 popup 위에 스피너 줄이 선다 (<a class="xref" href="#usage">사용 예</a>).</p></div></details>
+          <details class="faq"><summary>후보 popup은 앱이 짓나?</summary><div class="faq-a"><p class="faq-short">콤보가 <code>suggestion_popup()</code>으로 지어 준다. 앱은 열려 있을 때 그것을 <code>frame-&gt;popups</code>에 싣는다.</p><p>닫혀 있으면 높이 0인 popup이 돌아오므로 싣지 않는 편이 낫다. 다른 창에 붙이려면 그 표면 id를 인자로 준다.</p></div></details>
+          <details class="faq"><summary>후보에 없는 값을 막으려면?</summary><div class="faq-a"><p class="faq-short"><code>allow_custom = false</code>와 <code>invalid</code>를 준다. 검증 텍스트는 <code>validation_message</code>로 싣는다.</p><p>라벨이 칸의 텍스트와 정확히 같은 활성 후보는 그대로 고른다 (<a class="xref" href="#usage-strict">엄격한 콤보</a>).</p></div></details>
+          <details class="faq"><summary>대소문자 무시·초성 검색으로 거르고 싶다.</summary><div class="faq-a"><p class="faq-short"><code>combo_box_config::matches</code>를 준다.</p><p>주면 받는 중이든 아니든 언제나 그것으로 거른다. 원천(서버)에도 같은 규칙을 쓴다.</p></div></details>
+          <details class="faq"><summary>Home·End가 목록 처음·끝으로 가지 않는다.</summary><div class="faq-a"><p class="faq-short">텍스트 칸 caret의 몫이다. 목록의 처음·끝은 PageUp·PageDown이다.</p><p>PageUp·Down 한 번은 <code>popup_height / 24</code>개의 활성 후보다. 끝에서 멈춘다.</p></div></details>
+          <details class="faq"><summary>Alt+↓·F4로 후보를 열 수 있나?</summary><div class="faq-a"><p class="faq-short">콤보는 받지 않는다. 닫힌 콤보는 ↑↓·PageUp·PageDown으로 연다.</p><p>콤보의 키 처리기는 수식 키가 든 키를 거르고 F4 갈래가 없다. 필드 popup의 여는 키 처리기(<code>field_popup_key_handler</code>)를 쓰지 않는다.</p></div></details>
+          <details class="faq"><summary>▾ 버튼은 어떻게 세우나?</summary><div class="faq-a"><p class="faq-short"><code>set_open</code>을 주고 <code>input.clear</code>를 비운다.</p><p>콤보가 텍스트 칸의 지우기 자리를 ▾ 글리프로 바꾸고 그 누름을 <code>set_open(!open)</code>로 단다. 지우기 버튼을 따로 주면 ▾는 서지 않는다.</p></div></details>
+          <details class="faq"><summary>드롭다운과 무엇이 다른가?</summary><div class="faq-a"><p class="faq-short">콤보는 텍스트를 치면서 고르고, 드롭다운은 고르기만 한다.</p><p>콤보의 포커스는 텍스트 칸에 남고 후보는 가상 리스트다. 드롭다운의 목록은 메뉴라서 열린 동안 키를 메뉴가 가져간다 (<a class="xref" href="c-dropdown.html">드롭다운</a>).</p></div></details>
+        </div>
+      </section>
+
+      <section class="sec" id="related" data-tab="관련">
+        <header class="sec-head">
+          <h2>함께 보는 문서</h2>
+          <p class="lede">콤보가 기대는 popup과 텍스트 칸, 비슷한 고르기 컴포넌트, 긴 조리법이다.</p>
+        </header>
+        <h3>관련 컴포넌트</h3>
+        <ul class="hub-list">
+          <li><a href="c-popup.html"><span class="hub-t">팝업</span><span class="hub-d">후보 popup을 띄우고 닫는 공통 규약과 닫힘 계기다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-text-input.html"><span class="hub-t">한 줄 입력</span><span class="hub-d">안쪽 텍스트 칸의 설정, 편집·IME 메시지다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-dropdown.html"><span class="hub-t">드롭다운</span><span class="hub-d">텍스트 없이 정해진 값에서 고른다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-virtual-list.html"><span class="hub-t">가상 리스트</span><span class="hub-d">후보 목록이 쓰는 리스트다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-spinner.html"><span class="hub-t">스피너</span><span class="hub-d">받는 중 표시다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-command-palette.html"><span class="hub-t">명령 팔레트</span><span class="hub-d">명령을 이름으로 찾아 실행한다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+        <h3>조리법</h3>
+        <ul class="hub-list">
+          <li><a href="popups.html#build-combo"><span class="hub-t">편집형 콤보와 늦게 오는 후보</span><span class="hub-d">작성자 칸의 편집·조합 갈래까지 든 전체 순서다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="popups.html#build-strict"><span class="hub-t">목록에 있는 값만 받는 콤보</span><span class="hub-d"><code>allow_custom = false</code>와 <code>matches</code>다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+        <h3>개념</h3>
+        <ul class="hub-list">
+          <li><a href="text-input.html#concepts"><span class="hub-t">텍스트는 앱이, 키는 controller가</span><span class="hub-d">편집 요청과 IME 조합이 앱 메시지로 오는 길이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="input.html#s5"><span class="hub-t">키 라우팅</span><span class="hub-d">칸이 쓰지 않은 키가 조상으로 전파되는 순서다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="threads.html#s7"><span class="hub-t">시간이 흐르는 두 길</span><span class="hub-d">늦게 오는 답을 <code>tick</code>이나 메시지로 받는 법이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+      </section>
+
+      <!-- auto:headers — tools/gen_pages.py가 manifest.json에서 채운다. 손으로 고치지 않는다. -->
+      <section class="sec" id="headers" data-toc="관련 헤더">
+        <header class="sec-head">
+          <h2>이 문서가 다루는 헤더</h2>
+          <p class="lede">이 문서의 내용이 기대는 공개 헤더다. 기호를 누르면 API 찾아보기에서 주석과 선언 원문을 본다.</p>
+        </header>
+        <div class="hdr-list">
+          <div class="hdr">
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/combo_box_element.h" target="_blank" rel="noopener">include/luil/ui/combo_box_element.h</a><span class="n">최상위 기호 6</span></div>
+            <div class="hdr-syms"><a href="api.html#combo-suggestion" title="구조체"><span class="kb t">S</span>combo_suggestion</a><a href="api.html#combo-suggestion-state" title="구조체"><span class="kb t">S</span>combo_suggestion_state</a><a href="api.html#begin-combo-query" title="함수"><span class="kb f">f</span>begin_combo_query</a><a href="api.html#accept-combo-suggestions" title="함수"><span class="kb f">f</span>accept_combo_suggestions</a><a href="api.html#combo-box-config" title="구조체"><span class="kb t">S</span>combo_box_config</a><a href="api.html#combo-box-element" title="클래스"><span class="kb t">C</span>combo_box_element</a></div>
+          </div>
+          <div class="hdr">
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/field_popup.h" target="_blank" rel="noopener">include/luil/ui/field_popup.h</a><span class="n">최상위 기호 8</span></div>
+            <div class="hdr-syms"><a href="api.html#field-popup-alignment" title="열거형"><span class="kb e">E</span>field_popup_alignment</a><a href="api.html#field-popup-anchor" title="구조체"><span class="kb t">S</span>field_popup_anchor</a><a href="api.html#field-popup-position" title="구조체"><span class="kb t">S</span>field_popup_position</a><a href="api.html#place-field-popup" title="함수"><span class="kb f">f</span>place_field_popup</a><a href="api.html#field-popup-key-handler" title="함수"><span class="kb f">f</span>field_popup_key_handler</a><a href="api.html#field-popup-side" title="열거형"><span class="kb e">E</span>field_popup_side</a><a href="api.html#field-popup-side-position" title="구조체"><span class="kb t">S</span>field_popup_side_position</a><a href="api.html#place-field-popup-at-side" title="함수"><span class="kb f">f</span>place_field_popup_at_side</a></div>
+          </div>
+        </div>
+      </section>
+      <!-- /auto:headers -->
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

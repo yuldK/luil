@@ -1,0 +1,761 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>트리 테이블 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — 테이블의 트리 열(table_config::tree_column)로 열이 여럿인 계층을 접고 펴는 법: 켜는 법, 트리 뷰와 다른 점, 펼침 메시지, ←/→와 셀 탐색, 보조 기술, 문제 해결.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+<style>
+  /* 문제 해결의 원인·해결·확인 */
+  .fix { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; margin: 0 0 6px; font-size: var(--fs-sm); }
+  .fix dt { color: var(--fg-3); font-weight: 600; }
+  .fix dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+  @media (max-width: 480px) { .fix { grid-template-columns: minmax(0, 1fr); gap: 2px; } .fix dd { margin-bottom: 6px; } }
+</style>
+</head>
+<body data-page="c-tree-table">
+<header class="topbar"></header>
+
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head c-head">
+      <div class="crumbs" data-auto></div>
+      <figure class="c-preview"><img data-preview="tree-table" alt="luil이 그린 트리 테이블. 이름·크기·수정한 날 열이 있고, 이름 열에서 펼친 src 폴더 아래 main.cpp와 ui_tree.cpp가 한 단계 들여쓰여 있으며 그 아래 접힌 docs 폴더가 있다. 가지에는 펼침 삼각형이 서 있고, 폴더의 크기 칸은 줄표다. ui_tree.cpp 행이 선택되어 강조되어 있다." width="320" height="180"></figure>
+      <div class="c-title">
+        <h1>트리 테이블</h1>
+        <p class="summary">열이 여럿인 계층을 한 열에서 접고 펴는 테이블이다. 앱이 지금 보이는 노드만 깊이와 함께 펴서 넘기면 테이블이 그 열에 들여쓰기와 펼침 삼각형을 그리고, 펼친 것·커서·셀 커서는 앱 상태로 남는다.</p>
+        <p class="c-of">따로 있는 요소가 아니라 <a class="xref" href="c-table.html">테이블</a>의 모드다. 공통 설정·이벤트·키는 테이블 상세에 있다.</p>
+        <p class="c-types"><code>table_element</code> <code>table_config</code> <code>tree_node</code> <code>flatten_tree</code> <code>list_expansion</code></p>
+      </div>
+    </header>
+
+    <div class="doc-body" data-tabs>
+
+      <section class="sec" id="overview" data-tab="개요">
+        <header class="sec-head">
+          <h2>트리 테이블은 테이블의 모드다</h2>
+          <p class="lede">luil에는 트리 테이블 요소가 없다. <code>table_config::tree_column</code>에 열 키를 주면 테이블이 그 열의 칸 앞에 깊이만큼 들여 쓰고 가지에 삼각형을 세운다.</p>
+        </header>
+        <div class="prose">
+          <p>파일 탐색기의 자세히 보기, 저장소의 폴더별 변경, 크기와 날짜가 붙은 설정 갈래처럼 계층인데 열이 여럿인 곳에 쓴다. 켜는 데 드는 것은 셋이다.</p>
+          <ol>
+            <li><code>tree_column</code>: 계층을 그릴 열의 키. 첫 열이 아니어도 된다.</li>
+            <li><code>rows.set_expanded</code>: 펼침 메시지. 없으면 삼각형이 서지 않는다.</li>
+            <li>평탄화한 행: 앱이 지금 보이는 노드만 깊이 우선 순서로 펴서 줄마다 <code>depth</code>(0이 뿌리)와 <code>expansion</code>(<code>none</code>·<code>collapsed</code>·<code>expanded</code>)을 붙인다. <code>flatten_tree</code>가 이 일을 돕는다.</li>
+          </ol>
+          <p>테이블에는 트리 모델이 없고 부모도 저장하지 않는다. 평탄화한 순서에서 앞쪽으로 처음 만나는 더 얕은 줄이 부모다. ←가 부모로 갈 때도, 보조 기술이 "n개 중 m번째"를 셀 때도 이 규칙을 쓴다. 정렬·열 폭·가로 스크롤 같은 나머지는 <a class="xref" href="c-table.html#overview">테이블</a> 그대로다.</p>
+        </div>
+
+        <h3>이 컴포넌트가 맞나</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>하고 싶은 것</th><th>쓰는 것</th><th>고르는 기준</th></tr></thead>
+            <tbody>
+              <tr><td>이름·크기·날짜처럼 열이 여럿인 계층</td><td><code>table_element</code> + <code>tree_column</code></td><td>이 문서. 머리글 정렬·열 폭·가로 스크롤이 함께 있다</td></tr>
+              <tr><td>열 없는 계층, 보조 기술이 Tree로 읽어야 한다</td><td><code>virtual_list_element</code> + <code>set_expanded</code></td><td>삼각형이 행 앞에 선다. 역할을 <code>tree</code>·<code>tree_item</code>으로 바꿀 수 있다 (<a class="xref" href="c-tree-view.html">트리 뷰</a>)</td></tr>
+              <tr><td>계층이 없는 여러 열</td><td><code>table_element</code></td><td><code>tree_column</code>을 비운다 (<a class="xref" href="c-table.html">테이블</a>)</td></tr>
+              <tr><td>"오늘·이번 주" 같은 한 단계 그룹과 머리행</td><td><code>grouped_list_element</code></td><td>계층이 아니라 그룹 머리행이다 (<a class="xref" href="c-grouped-list.html">그룹 리스트</a>)</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>트리 뷰와 다른 점</h3>
+        <div class="prose">
+          <p>테이블의 본문이 가상 리스트이므로 평탄화·펼침 메시지·계층 키의 규칙은 <a class="xref" href="c-tree-view.html">트리 뷰</a>(가상 리스트 쪽)와 같다. 다른 것만 적는다.</p>
+        </div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th></th><th>트리 테이블</th><th>트리 뷰 (<code>virtual_list_element</code>)</th></tr></thead>
+            <tbody>
+              <tr><td>들여쓰기와 삼각형의 자리</td><td><code>tree_column</code> 열의 칸 안. 칸 여백 8 뒤에서 시작한다</td><td>행 앞</td></tr>
+              <tr><td>행 앞 삼각형 자리 (<code>tree_gutter</code>)</td><td>테이블이 끈다</td><td>앱이 정한다 (기본 켜짐)</td></tr>
+              <tr><td>← · →</td><td>본문의 계층 키가 먼저, 갈 곳이 없으면 테이블의 가로 스크롤. 셀 탐색을 켜면 셀 커서가 트리 열에 있을 때만 계층 키</td><td>계층 키. 갈 곳이 없으면 위로 흐른다</td></tr>
+              <tr><td>보조 기술 역할</td><td>본문 <code>table</code>, 행 <code>data_item</code>으로 고정</td><td><code>role</code>·<code>row_role</code>로 <code>tree</code>·<code>tree_item</code>을 줄 수 있다</td></tr>
+              <tr><td>불러오는 중·실패 줄</td><td>다른 행처럼 <code>cell_text</code>로 그린다. <code>build_row</code>는 테이블이 덮는다</td><td>앱의 <code>build_row</code>로 따로 그릴 수 있다</td></tr>
+              <tr><td>행의 체크박스</td><td><code>check_column</code>을 같은 열에 두면 삼각형 뒤에 선다</td><td>리스트 설정에는 없다</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>상태는 누가 드나</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>값</th><th>드는 쪽</th><th>테이블에 싣는 자리</th></tr></thead>
+            <tbody>
+              <tr><td>노드 (키·이름·자식·불러온 상태)</td><td>앱</td><td>펴서 <code>rows.items</code> · <code>rows.shared_items</code></td></tr>
+              <tr><td>펼친 가지의 집합</td><td>앱 (테이블은 줄마다의 <code>expansion</code>만 본다)</td><td><code>flatten_tree</code>의 <code>expanded</code> 인자</td></tr>
+              <tr><td>키보드 커서 · 셀 커서의 열</td><td>앱</td><td><code>rows.cursor</code> · <code>cell_column</code></td></tr>
+              <tr><td>체크한 잎</td><td>앱 (가지의 "일부"도 앱이 모은다)</td><td><code>check_state_of</code>가 답한다</td></tr>
+              <tr><td>정렬·거르기</td><td>앱</td><td><code>tree_flatten_options</code>의 <code>less</code>·<code>keep</code></td></tr>
+              <tr><td>키보드 포커스, 호버</td><td>input thread의 <code>interaction_controller</code></td><td>—</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout key"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">펼침은 앱이 바꾼다</span>삼각형을 누르면 테이블은 <code>rows.set_expanded(행 키, !지금)</code> 메시지만 낸다. 앱이 펼친 집합을 고치고 다음 frame에 다시 펴지 않으면 화면은 그대로다. 반대로 접힌 가지의 자식을 줄에 넣으면 테이블은 거르지 않고 그대로 그린다.</div></div>
+        <div class="prose">
+          <p>이 모드만 보이는 실습은 없다. 평탄화·지연 로딩·←/→ 규칙은 트리 뷰 상세의 <a class="xref" href="c-tree-view.html#overview">실습</a>에서, 열과 가로 스크롤은 테이블 상세의 <a class="xref" href="c-table.html#overview">실습</a>에서 해 볼 수 있다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="usage" data-tab="사용 예">
+        <header class="sec-head">
+          <h2>트리 테이블 만들기</h2>
+          <p class="lede">가장 짧은 완성 예는 폴더 테이블이다. 그 뒤에 들여쓰기 자리, 같은 열의 체크, 셀 탐색과 함께 쓰기, 지연 로딩과 정렬의 요점을 든다.</p>
+        </header>
+
+        <h3 id="usage-minimal">가장 짧은 완성 예</h3>
+<div class="code" data-lang="cpp" data-label="폴더 테이블: flatten_tree + 트리 열 (직접 작성)" data-compile="pre-tree"><script type="text/plain">
+struct folder_expand_intent
+{
+    std::u8string key {};
+    bool expanded { false };
+};
+struct folder_cursor_intent
+{
+    std::u8string key {};
+};
+
+// logic thread가 드는 앱 상태다. 계층 모델과 펼친 키, 커서가 전부 앱의 것이다.
+struct folders_state
+{
+    std::vector<luil::tree_node> roots {};
+    std::unordered_set<std::u8string> expanded {};
+    std::u8string cursor {};
+};
+
+// make_frame에서 부른다 (logic thread).
+[[nodiscard]] std::unique_ptr<luil::table_element> build_folders(const folders_state& state)
+{
+    luil::table_config table {};
+    table.owner = u8"folders";
+    table.columns = {
+        { .key = u8"name", .header = u8"이름", .width = 260.0f },
+        { .key = u8"kind", .header = u8"종류", .width = 100.0f },
+    };
+    // 지금 보이는 노드만 깊이 우선으로 편다. 접힌 가지의 자식은 줄이 되지 않는다.
+    table.rows.items = luil::tree_row_items(luil::flatten_tree(state.roots, state.expanded));
+    table.rows.cursor = state.cursor;
+    table.rows.move = [](const std::u8string& key) { return luil::make_app_action(folder_cursor_intent { key }); };
+    // 펼침은 절대 메시지다. 삼각형·←→·보조 기술의 펼치기가 모두 이것이다. 없으면 삼각형이 서지 않는다.
+    table.rows.set_expanded = [](const std::u8string& key, const bool expanded) { return luil::make_app_action(folder_expand_intent { key, expanded }); };
+    // 계층을 그릴 열이다. 이 열의 칸 앞에 깊이만큼 들여 쓰고 가지에 삼각형을 세운다.
+    table.tree_column = u8"name";
+    table.cell_text = [](const luil::virtual_list_item& row, std::size_t, const luil::table_column& column) -> std::u8string {
+        if (column.key == u8"kind")
+            return row.expansion == luil::list_expansion::none ? u8"파일" : u8"폴더";
+        return row.label;
+    };
+    return std::make_unique<luil::table_element>(std::move(table));
+}
+
+bool handle(folders_state& state, const luil::app_message& message)
+{
+    if (const auto* const expand { message.get<folder_expand_intent>() }; expand != nullptr)
+    {
+        if (expand->expanded)
+            state.expanded.insert(expand->key);
+        else
+            state.expanded.erase(expand->key);
+        return true;
+    }
+    if (const auto* const cursor { message.get<folder_cursor_intent>() }; cursor != nullptr)
+    {
+        state.cursor = cursor->key;
+        return true;
+    }
+    return false;
+}
+</script></div>
+<script type="text/plain" id="pre-tree" data-prelude>
+#include "luil/ui/app_message.h"
+#include "luil/ui/check_element.h"
+#include "luil/ui/item_model.h"
+#include "luil/ui/table_element.h"
+#include <memory>
+#include <string>
+#include <unordered_set>
+#include <vector>
+namespace sample {
+/*SAMPLE*/
+}
+</script>
+        <div class="prose">
+          <ul>
+            <li><strong>펴기.</strong> <code>flatten_tree</code>가 펼친 집합에 키가 있는 가지의 자식만 깊이 + 1로 편다. 자식이 있거나 다 불러오지 않은 노드가 가지(<code>collapsed</code>·<code>expanded</code>)다. <code>tree_row_items</code>가 그 줄에서 행 항목만 꺼낸다.</li>
+            <li><strong>펼침 메시지.</strong> 앱이 집합에 넣고 빼면 다음 frame의 <code>flatten_tree</code>가 새 줄을 낸다. 테이블은 펼침 상태를 기억하지 않는다.</li>
+            <li><strong>Tab 자리.</strong> <code>rows.move</code>가 있어야 본문이 Tab 자리가 되고, ←가 부모로·→가 첫 자식으로 커서를 옮길 수 있다.</li>
+            <li><strong>칸 텍스트.</strong> 트리 열의 칸은 들여쓰기·삼각형 뒤에 <code>cell_text</code>의 텍스트가 선다. 다른 열은 밀리지 않는다.</li>
+          </ul>
+          <p>같은 예에 체크 열을 더한 전체 코드는 <a class="xref" href="table.html#build-tree">테이블 문서의 트리 열</a>에 있다.</p>
+        </div>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">접을 때 커서를 올린다</span>위 <code>handle</code>은 접기만 한다. 커서나 고른 키가 접은 가지 안에 있으면 그 행이 사라지고, 본문은 첫 활성 항목을 커서로 본다. 앱이 접을 때 커서를 그 가지로 올리는 것이 안전하다.</div></div>
+
+        <h3 id="usage-indent">들여쓰기와 삼각형의 자리</h3>
+        <div class="code" data-lang="cpp" data-src="tests/table_element_tests.cpp:565-592" data-path="tests/table_element_tests.cpp" data-start="565"><script type="text/plain">
+TEST_CASE("The tree column indents its cells and holds the triangles", "[ui][table][tree]")
+{
+    luil::table_config config { make_config(true) };
+    config.tree_column = u8"name";
+    config.rows.items[0].expansion = luil::list_expansion::expanded;
+    config.rows.items[1].depth = 1;
+    config.rows.items[1].expansion = luil::list_expansion::collapsed;
+    config.rows.items[2].depth = 2;
+    config.rows.set_expanded = [](const std::u8string& key, const bool expanded) { return luil::make_app_action(sort_intent { key + (expanded ? u8"+" : u8"-") }); };
+    const std::shared_ptr<const luil::ui_tree> tree { published(std::move(config)) };
+    REQUIRE(tree->duplicate_ids().empty());
+
+    // 삼각형은 트리 열 안, 깊이만큼 들여 선다. 행 앞의 가상 목록 삼각형은 서지 않는다.
+    const luil::ui_element& top { find(*tree, { luil::ui_element_kind::table_expander, part(u8"row-a") }) };
+    const luil::ui_element& child { find(*tree, { luil::ui_element_kind::table_expander, part(u8"row-b") }) };
+    REQUIRE(top.bounds().x == luil::table_cell_padding);
+    REQUIRE(child.bounds().x - top.bounds().x == luil::list_indent_step);
+    REQUIRE(tree->find(luil::virtual_list_expander_id(u8"files", u8"row-a")) == nullptr);
+    REQUIRE(tree->find({ luil::ui_element_kind::table_expander, part(u8"row-c") }) == nullptr);
+
+    // 앱의 칸은 들여쓰기와 삼각형 뒤에 선다. 다른 열은 밀리지 않는다.
+    const float lead { 2.0f * luil::list_indent_step + luil::list_expander_width };
+    REQUIRE(find(*tree, { kind_cell, u8"row-c/name" }).bounds().x == lead);
+    REQUIRE(find(*tree, { kind_cell, u8"row-c/author" }).bounds().x == 160.0f);
+
+    // 펼침 상태는 행(DataItem)이 알린다.
+    REQUIRE(find(*tree, luil::virtual_list_row_id(u8"files", u8"row-b")).accessibility().expanded == false);
+}
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>삼각형은 트리 열 안에서 <code>table_cell_padding + 깊이 × list_indent_step</code>(8 + 깊이 × 14 논리 픽셀)에 선다. 폭은 <code>list_expander_width</code>(16)다.</li>
+            <li>잎도 삼각형 자리를 비운다. 그래서 깊이 2인 잎의 텍스트(앱의 칸)는 <code>2 × 14 + 16</code> 뒤에서 시작하고, 형제 가지와 텍스트 줄이 맞는다.</li>
+            <li>가상 리스트의 행 앞 삼각형(<code>virtual_list_expander_id</code>)은 서지 않는다. 테이블이 <code>rows.tree_gutter</code>를 끈다.</li>
+            <li>펼침 상태는 삼각형이 아니라 행(DataItem)이 보조 기술에 알린다.</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-check">같은 열에 체크 두기</h3>
+<div class="code" data-lang="cpp" data-label="폴더의 세 상태 체크 (직접 작성)" data-compile="pre-tree"><script type="text/plain">
+struct folder_check_intent
+{
+    std::u8string key {};
+};
+
+// 잎이면 자기 체크, 가지면 자식들을 모은 체크다 (일부만 골랐으면 mixed).
+[[nodiscard]] luil::check_state check_of(const luil::tree_node& node, const std::unordered_set<std::u8string>& checked)
+{
+    if (node.children.empty())
+        return checked.contains(node.key) ? luil::check_state::checked : luil::check_state::unchecked;
+    std::vector<luil::check_state> children {};
+    for (const luil::tree_node& child : node.children)
+        children.push_back(check_of(child, checked));
+    return luil::aggregate_check(children);
+}
+
+[[nodiscard]] const luil::tree_node* find_node(const std::vector<luil::tree_node>& nodes, const std::u8string& key)
+{
+    for (const luil::tree_node& node : nodes)
+    {
+        if (node.key == key)
+            return &node;
+        if (const luil::tree_node* const found { find_node(node.children, key) }; found != nullptr)
+            return found;
+    }
+    return nullptr;
+}
+
+void configure_checks(const std::vector<luil::tree_node>& roots, const std::unordered_set<std::u8string>& checked, luil::table_config& table)
+{
+    // 트리 열과 같은 열이면 삼각형, 체크박스, 텍스트 순서로 선다.
+    table.check_column = table.tree_column;
+    table.check_state_of = [roots, checked](const luil::virtual_list_item& row, std::size_t) {
+        const luil::tree_node* const node { find_node(roots, row.key) };
+        return node != nullptr ? check_of(*node, checked) : luil::check_state::unchecked;
+    };
+    table.toggle_check = [](const std::u8string& key) { return luil::make_app_action(folder_check_intent { key }); };
+}
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>체크박스는 삼각형 뒤에 서고, 그 폭만큼 텍스트가 밀린다.</li>
+            <li>가지의 "일부"(<code>check_state::mixed</code>)는 테이블이 모으지 않는다. 앱이 <code>aggregate_check</code>로 자식들을 모아 답한다. 가지를 누르면 자식 전부를 바꾸는 전파도 앱이 한다 (<a class="xref" href="lists.html#build-check">리스트 문서의 행 체크</a>).</li>
+            <li>상태 줄(불러오는 중·실패)의 키는 모델에 없으므로 <code class="free">find_node</code>가 nullptr을 돌려준다. 위 예는 그때 <code>unchecked</code>로 답한다.</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-cells">셀 탐색과 함께 쓰기</h3>
+        <div class="code" data-lang="cpp" data-src="tests/table_element_tests.cpp:652-667" data-path="tests/table_element_tests.cpp" data-start="652"><script type="text/plain">
+TEST_CASE("A cell cursor in the tree column walks the hierarchy before it leaves the column", "[ui][table][cells][tree]")
+{
+    luil::table_config config { editable_config(u8"name") };
+    config.tree_column = u8"name";
+    config.rows.items[1].expansion = luil::list_expansion::expanded;
+    config.rows.set_expanded = [](const std::u8string& key, const bool expanded) { return luil::make_app_action(cell_intent { expanded ? u8"expand" : u8"collapse", { key, {} } }); };
+    luil::interaction_controller controller {};
+    controller.set_tree(published(std::move(config)));
+    focus_body(controller);
+
+    const auto collapsed { controller.process(press(luil::key_code::arrow_left, 10)) };
+    REQUIRE(message_at<cell_intent>(collapsed, 0) != nullptr);
+    REQUIRE(message_at<cell_intent>(collapsed, 0)->verb == u8"collapse");
+    // 펼친 가지 위의 →는 첫 자식으로 가려 하지만 자식이 없어 키만 삼킨다 (계층 키가 이긴다).
+    REQUIRE(controller.process(press(luil::key_code::arrow_right, 20)).empty());
+}
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>move_column</code>을 주면 ←→가 셀 커서를 옮긴다. 테이블은 본문의 계층 키를 끄고(<code>rows.tree_keys</code> 거짓), 셀 커서가 트리 열에 있을 때만 계층 키를 먼저 시도한다. 갈 곳이 없을 때만 옆 열로 간다.</li>
+            <li>그래서 셀 커서가 다른 열에 있으면 ←→로 접거나 펴지 못한다. 삼각형과 보조 기술의 펼치기는 그대로 된다.</li>
+            <li>위 테스트처럼 자식이 없는 펼친 가지 위의 →는 옆 열로 가지 않고 키만 삼킨다. 같은 키가 줄마다 다른 일을 하지 않게 한다.</li>
+          </ul>
+          <p>셀 탐색과 F2 편집의 나머지 규칙: <a class="xref" href="c-table.html#usage">테이블의 사용 예</a>, <a class="xref" href="table.html#build-edit">셀 커서와 F2 편집</a>.</p>
+        </div>
+
+        <h3 id="usage-lazy">자식을 나중에 채우기</h3>
+        <div class="prose">
+          <p>펼칠 때 자식을 불러오는 순서는 트리 뷰와 같다. 노드를 <code>node_load::unloaded</code>로 두고, 펼침 메시지에서 <code>tree_nodes_to_load</code>로 불러올 키를 얻어 요청한 뒤 노드를 <code>loading</code>으로 바꾼다. 결과는 <code>request_ledger</code>가 최신 요청일 때만 들인다. 전체 코드는 <a class="xref" href="lists.html#build-lazy">리스트 문서의 지연 로딩</a>에 있다.</p>
+          <p>테이블에서 다른 것은 상태 줄을 그리는 방법이다.</p>
+          <ul>
+            <li>불러오는 중·실패 줄도 다른 행처럼 <code>cell_text</code>가 칸마다 텍스트를 답한다. 테이블은 <code>rows.build_row</code>를 덮으므로 가상 리스트에서처럼 상태 줄만 따로 짓는 길은 없다.</li>
+            <li>상태 줄의 키는 <code>노드 키 + tree_loading_suffix</code> 또는 <code>tree_failed_suffix</code>다. 상태 줄의 이름은 <code>tree_flatten_options</code>의 <code>loading_label</code>·<code>failed_label</code>이고 기본값은 빈 텍스트다. 이름을 주지 않으면 트리 열에 빈 줄이 선다.</li>
+            <li>다른 열의 칸은 앱이 비워 둔다. 행 키로 모델을 찾는 <code>cell_text</code>라면 상태 줄 키에서 아무것도 찾지 못해야 한다.</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-sort">머리글 정렬과 거르기</h3>
+        <div class="prose">
+          <ul>
+            <li><strong>정렬.</strong> 머리글을 누르면 <code>sort_request(열 키)</code>가 온다. 계층을 지키려면 행을 통째로 정렬하지 않고 <code>tree_flatten_options::less</code>에 그 열의 비교를 넣는다. <code>flatten_tree</code>는 같은 부모 아래 형제끼리만 견준다.</li>
+            <li><strong>거르기.</strong> <code>tree_flatten_options::keep</code>이 남긴 노드의 조상은 함께 남는다. <code>expand_matches</code>를 켜면 맞는 자손이 있는 가지를 펼친 것으로 보고, 앱의 펼친 집합은 바꾸지 않는다.</li>
+          </ul>
+          <p>예제: <a class="xref" href="c-tree-view.html#usage">트리 뷰의 거르기와 정렬</a>. 정렬 표시를 칠하는 쪽은 <a class="xref" href="c-table.html#usage">테이블의 사용 예</a>에 있다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="config" data-tab="설정">
+        <header class="sec-head">
+          <h2>트리 테이블에 쓰는 설정</h2>
+          <p class="lede">이 모드에 관계된 선언만 추렸다. 테이블의 모든 필드는 <a class="xref" href="c-table.html#config">테이블의 설정</a>에 있다.</p>
+        </header>
+        <div class="tabs">
+          <section data-tab="table_config">
+            <div class="code" data-lang="cpp" data-src="include/luil/ui/table_element.h:129-141,147-151" data-path="include/luil/ui/table_element.h" data-start="129"><script type="text/plain">
+        // 계층을 그리는 열이다 (열 키). 비어 있으면 표는 평평하다.
+        //  - 깊이와 펼침은 행 모델의 값(`virtual_list_item::depth`·`expansion`)이고, 펼치기는 `rows.set_expanded`다.
+        //  - 그 열의 칸 앞에 깊이만큼 들여쓰고 가지에는 삼각형을 세운다. ←·→는 본문 목록이 계층으로 쓰고
+        //    (접기·부모로·펴기·첫 자식으로), 갈 곳이 없을 때만 표의 가로 스크롤이 된다.
+        std::u8string tree_column {};
+        // 체크 칸을 둘 열이다 (열 키). 비어 있으면 체크 칸이 없다.
+        //  - 칸 앞에 체크박스가 서고, 상태는 `check_state_of`가 답한다. 폴더처럼 일부만 고른 행은 `mixed`다
+        //    (`aggregate_check`). 트리 열과 같은 열이면 삼각형 뒤에 선다.
+        //  - 누르거나, 본문이 Space를 쓰지 않을 때(`rows.activate`가 비었을 때) Space가 `toggle_check(행 키)`를 낸다.
+        //    다음 상태는 앱이 정한다.
+        std::u8string check_column {};
+        std::function<check_state(const virtual_list_item& row, std::size_t index)> check_state_of {};
+        std::function<input_action(const std::u8string& row)> toggle_check {};
+⋯@147
+        // ←·→가 셀 커서를 옆 열로 옮기자는 메시지다. **있으면 셀 탐색이 켜진다.**
+        //  - ←·→는 가로 스크롤 대신 열 이동이 되고, 옮긴 칸이 창 밖이면 `scroll_horizontal`로 그 칸을 들인다.
+        //  - 셀 커서가 트리 열에 서 있으면 계층 키(접기·부모로·펴기·첫 자식으로)가 먼저다. 갈 곳이 없을 때만 열 이동이다.
+        //  - ↑↓·Page·Home·End는 지금처럼 행의 것이다.
+        table_column_message_factory move_column {};
+</script></div>
+            <div class="table-wrap">
+              <table class="t">
+                <thead><tr><th>필드</th><th>기본값</th><th>뜻 · 주의</th></tr></thead>
+                <tbody>
+                  <tr><td><code>tree_column</code></td><td>빈 텍스트</td><td>계층을 그릴 열의 키. 비었거나 <code>columns</code>에 없는 키면 들여쓰기도 삼각형도 없다. 오류는 나지 않는다</td></tr>
+                  <tr><td><code>check_column</code></td><td>빈 텍스트</td><td><code>tree_column</code>과 같은 키면 체크박스가 삼각형 뒤에 선다</td></tr>
+                  <tr><td><code>move_column</code></td><td>없음</td><td>있으면 셀 탐색이 켜지고, ←→의 계층 키는 셀 커서가 트리 열에 있을 때만 먼저다</td></tr>
+                  <tr><td><code>cell_column</code></td><td>빈 텍스트</td><td>셀 커서의 열. 비어 있으면 ←→가 계층 키를 시도하지 않고 첫 열로 간다</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+          <section data-tab="rows (본문)">
+            <div class="code" data-lang="cpp" data-src="include/luil/ui/virtual_list_element.h:40-44,237-247" data-path="include/luil/ui/virtual_list_element.h" data-start="40"><script type="text/plain">
+        // 계층의 깊이다. 0이면 뿌리 줄이다 (`list_item::depth`와 같다).
+        // **앱이 평탄화해서 준다** — 접힌 가지의 자식은 모델에 담지 않는다 (list-view-design.md의 평탄화).
+        int depth { 0 };
+        // 잎·접힘·펼침이다. 삼각형과 ←·→, 보조 기술의 펼침 상태가 이 값을 읽는다.
+        list_expansion expansion { list_expansion::none };
+⋯@237
+        // 가지를 이 상태로 하라는 절대 메시지다 (`list_config::set_expanded`와 같다). 있으면 목록이 계층이 된다.
+        //  - 행 앞에 깊이만큼 들여쓰고 가지에는 삼각형을 세운다. 잎도 삼각형 자리를 비워 글이 줄을 맞춘다.
+        //  - ←는 펼친 가지를 접고, 접혔거나 잎이면 부모로 간다. →는 접힌 가지를 펴고, 펼친 가지면 첫 자식으로 간다.
+        //    갈 곳이 없는 ←·→는 소비하지 않아 위로 흐른다 (표에서는 가로 스크롤이 된다).
+        //  - 보조 기술의 펼치기·접기도 이 메시지다. 행은 펼침 상태를 ExpandCollapse로 알린다.
+        std::function<input_action(const std::u8string& key, bool expanded)> set_expanded {};
+        // 행 앞에 들여쓰기와 삼각형 자리를 두는가. 계층을 다른 자리에 그리는 컴포넌트(표의 트리 열)가 끈다.
+        bool tree_gutter { true };
+        // ←·→를 계층 키로 쓰는가. ←·→에 다른 뜻을 먼저 주는 컴포넌트(셀 커서가 있는 표)가 끄고, 계층 키가 필요한
+        // 자리에서 `step_tree`를 직접 부른다.
+        bool tree_keys { true };
+</script></div>
+            <div class="table-wrap">
+              <table class="t">
+                <thead><tr><th>칸</th><th>기본값</th><th>트리 테이블에서</th></tr></thead>
+                <tbody>
+                  <tr><td><code>virtual_list_item::depth</code></td><td>0</td><td>트리 열의 들여쓰기 단계. 앱이 평탄화해서 준다</td></tr>
+                  <tr><td><code>virtual_list_item::expansion</code></td><td><code>list_expansion::none</code></td><td>잎·접힘·펼침. 삼각형, ←→, 행의 보조 기술 펼침 상태가 읽는다</td></tr>
+                  <tr><td><code>set_expanded</code></td><td>없음</td><td>없으면 삼각형이 서지 않고 ←→도 계층 키가 아니다. 들여쓰기는 그대로 선다</td></tr>
+                  <tr><td><code>tree_gutter</code></td><td>참</td><td>테이블이 거짓으로 덮는다. 행 앞 삼각형 자리가 없다</td></tr>
+                  <tr><td><code>tree_keys</code></td><td>참</td><td>테이블이 덮는다: <code>move_column</code>이 없을 때만 참</td></tr>
+                  <tr><td><code>role</code> · <code>row_role</code></td><td><code>list</code> · <code>list_item</code></td><td>테이블이 <code>table</code> · <code>data_item</code>으로 덮는다. <code>tree</code>로 바꿀 수 없다</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="code" data-lang="cpp" data-src="src/ui/table_element.cpp:806-811" data-path="src/ui/table_element.cpp" data-start="806"><script type="text/plain">
+        // 계층은 트리 열 안에 그린다. 행 앞에 따로 자리를 두지 않는다.
+        rows.tree_gutter = false;
+        // 셀 탐색이 켜지면 ←·→는 표가 먼저 해석한다. 셀 커서가 트리 열에 있을 때만 계층 키로 넘긴다 (`move_cell`).
+        rows.tree_keys = config_.move_column == nullptr;
+        rows.role = access_role::table;
+        rows.row_role = access_role::data_item;
+</script></div>
+          </section>
+          <section data-tab="tree_node · flatten_tree">
+            <div class="code" data-lang="cpp" data-src="include/luil/ui/item_model.h:39-48,92-100" data-path="include/luil/ui/item_model.h" data-start="39"><script type="text/plain">
+    // 계층 모델의 노드 하나다 (앱의 모델에서 frame마다 짓거나, 앱이 이 모양 그대로 든다).
+    struct tree_node
+    {
+        // 항목 키다. 모델 전체에서 유일해야 한다 (`virtual_list_item::key` 규약).
+        std::u8string key {};
+        std::u8string label {};
+        std::vector<tree_node> children {};
+        node_load load { node_load::loaded };
+        bool enabled { true };
+    };
+⋯@92
+    // 계층 모델을 목록의 줄로 편다 (가상 목록·표의 트리 열).
+    //  - 가지는 자식이 있거나 아직 다 불러오지 않은(`loaded`가 아닌) 노드다. 펼침은 `expanded`에 키가 있는가다.
+    //  - 펼친 가지의 자식이 그 아래에 깊이 + 1로 선다. 접힌 가지의 자식은 줄이 되지 않는다.
+    //  - 펼친 가지가 `unloaded`·`loading`이면 그 아래에 불러오는 중 줄, `failed`면 실패 줄이 선다.
+    //  - 자식이 없고 다 불러온 펼친 가지는 빈 가지로 남는다 (펼침 상태 그대로).
+    [[nodiscard]] std::vector<tree_row> flatten_tree(std::span<const tree_node> roots, const std::unordered_set<std::u8string>& expanded, const tree_flatten_options& options = {});
+
+    // 줄들의 항목만이다 (`virtual_list_config::items`에 싣는다).
+    [[nodiscard]] std::vector<virtual_list_item> tree_row_items(std::span<const tree_row> rows);
+</script></div>
+            <div class="prose small"><p><code>node_load</code>·<code>tree_flatten_options</code>·<code>tree_nodes_to_load</code>·<code>request_ledger</code>의 원문과 표는 <a class="xref" href="c-tree-view.html#config">트리 뷰의 설정</a>에 있다. 테이블은 이 함수들을 쓰지 않는다. 앱이 이 함수로 만든 행을 <code>rows.items</code>에 싣는다.</p></div>
+          </section>
+          <section data-tab="치수">
+            <div class="code" data-lang="cpp" data-src="include/luil/ui/list_element.h:112-114" data-path="include/luil/ui/list_element.h" data-start="112"><script type="text/plain">
+    // 깊이 한 칸의 들여쓰기와 펼침 삼각형이 차지하는 폭이다 (논리 픽셀).
+    inline constexpr float list_indent_step { 14.0f };
+    inline constexpr float list_expander_width { 16.0f };
+</script></div>
+            <div class="table-wrap">
+              <table class="t">
+                <thead><tr><th>상수</th><th>값 (논리 픽셀)</th><th>트리 열에서</th></tr></thead>
+                <tbody>
+                  <tr><td><code>table_cell_padding</code></td><td>8</td><td>칸 왼쪽 여백. 삼각형은 이 뒤에서 시작한다</td></tr>
+                  <tr><td><code>list_indent_step</code></td><td>14</td><td>깊이 한 칸의 들여쓰기</td></tr>
+                  <tr><td><code>list_expander_width</code></td><td>16</td><td>삼각형 자리. 잎도 비운다</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="prose small"><p>셋 다 상수라 설정으로 바꿀 수 없다. 트리 열의 텍스트는 <code>8 + 깊이 × 14 + 16</code> 뒤에서 시작하고, 같은 열에 체크가 있으면 체크박스 자리만큼 더 밀린다.</p></div>
+          </section>
+        </div>
+      </section>
+
+      <section class="sec" id="events" data-tab="이벤트">
+        <header class="sec-head">
+          <h2>펼침 메시지</h2>
+          <p class="lede">트리 테이블이 더하는 메시지는 <code>rows.set_expanded(key, expanded)</code> 하나다. 앱이 준 factory가 만들고, 앱의 <code>handle</code>이 logic thread에서 받는다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>사용자가 한 것</th><th>메시지</th><th>스레드</th></tr></thead>
+            <tbody>
+              <tr><td>트리 열의 삼각형 클릭·탭</td><td><code>set_expanded(key, !지금)</code>. 포커스는 본문에 선다</td><td><span class="thread-chip in">input</span></td></tr>
+              <tr><td>← · → (셀 탐색 없음, 또는 셀 커서가 트리 열)</td><td><code>set_expanded</code> 또는 커서 이동(<code>move</code>·<code>move_with</code>). 표는 <a class="xref" href="#keyboard">키보드 탭</a>에 있다</td><td><span class="thread-chip in">input</span></td></tr>
+              <tr><td>보조 기술: 행 Expand · Collapse</td><td><code>set_expanded(key, expanded)</code>. 가지 행만</td><td><span class="thread-chip ui">UI</span></td></tr>
+              <tr><td>삼각형 우클릭</td><td>삼각형에는 우클릭 동작이 없다. 행의 <code>context_menu</code>도 오지 않는다 (트리 뷰와 같다. 코드에서 확인한 동작)</td><td>—</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>받은 메시지</th><th>앱이 할 일</th></tr></thead>
+            <tbody>
+              <tr><td><code>set_expanded(key, true)</code></td><td>펼친 집합에 넣는다. 지연 로딩이면 <code>tree_nodes_to_load</code>로 불러오기를 시작한다</td></tr>
+              <tr><td><code>set_expanded(key, false)</code></td><td>펼친 집합에서 뺀다. 커서나 고른 키가 그 가지 안이면 가지로 올린다. 편집 중인 칸이 그 안이면 편집을 끝낸다</td></tr>
+              <tr><td>모델이 바뀜 (불러옴·거르기·정렬)</td><td>다시 편다. 여러 선택이면 <code>selection_reconcile</code>로 새 보기에 맞춘다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">뒤집기가 아니라 절대값이다</span>입력은 이미 게시된 tree를 보고 처리된다. 삼각형이 "지금의 반대"를 목표 상태로 실어 보내므로 앱이 첫 메시지를 반영하기 전에 두 번 눌러도 결과가 같다. 테이블에는 <code>toggle</code> 꼴의 펼침 메시지가 없다.</div></div>
+        <div class="prose">
+          <p>정렬·열 폭·가로 스크롤·체크·셀 편집의 메시지는 평평한 테이블과 같다 (<a class="xref" href="c-table.html#events">테이블의 이벤트</a>).</p>
+        </div>
+      </section>
+
+      <section class="sec" id="keyboard" data-tab="키보드·접근성">
+        <header class="sec-head">
+          <h2>←/→와 보조 기술</h2>
+          <p class="lede">←/→를 누가 먼저 쓰는지가 셀 탐색(<code>move_column</code>)에 따라 갈린다. 행의 역할은 언제나 <code>data_item</code>이다.</p>
+        </header>
+
+        <h3>셀 탐색이 없을 때</h3>
+        <div class="prose">
+          <p>본문 가상 리스트가 계층 키를 먼저 쓴다. 소비하지 않은 키만 테이블로 올라와 가로 스크롤이 된다 (<code>scroll_horizontal</code>이 없으면 앱 정책으로 흐른다).</p>
+        </div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>커서가 선 줄</th><th>←</th><th>→</th></tr></thead>
+            <tbody>
+              <tr><td>펼친 가지</td><td><code>set_expanded(key, false)</code></td><td>첫 자식으로 커서 이동. 자식이 없으면(빈 폴더) 키만 삼킨다</td></tr>
+              <tr><td>접힌 가지</td><td>부모로 이동. 깊이 0이면 가로 스크롤</td><td><code>set_expanded(key, true)</code></td></tr>
+              <tr><td>잎</td><td>부모로 이동. 깊이 0이면 가로 스크롤</td><td>가로 스크롤</td></tr>
+              <tr><td>Ctrl·Shift와 함께</td><td colspan="2">계층 키도 가로 스크롤도 아니다. 앱 단축키로 흐른다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="code" data-lang="cpp" data-src="src/ui/virtual_list_element.cpp:655-680" data-path="src/ui/virtual_list_element.cpp" data-start="655"><script type="text/plain">
+    std::optional<std::vector<input_action>> virtual_list_element::step_tree(const bool forward) const
+    {
+        if (config_.set_expanded == nullptr || cursor_.has_value() == false || *cursor_ >= model().size())
+            return std::nullopt;
+        const std::size_t index { *cursor_ };
+        const virtual_list_item& item { model()[index] };
+        if (forward)
+        {
+            if (item.expansion == list_expansion::collapsed)
+                return std::vector<input_action> { config_.set_expanded(item.key, true) };
+            if (item.expansion != list_expansion::expanded)
+                return std::nullopt;
+            // 펼친 가지의 첫 자식이다. 자식이 없는 펼친 가지(빈 폴더)에서는 키만 삼킨다 — 가지 위의 →가 표를 가로로
+            // 흘리면 같은 키가 줄마다 다른 일을 한다.
+            if (index + 1u < model().size() && model()[index + 1u].depth > item.depth && moves_cursor())
+                return move_cursor(index + 1u, {});
+            return std::vector<input_action> {};
+        }
+        if (item.expansion == list_expansion::expanded)
+            return std::vector<input_action> { config_.set_expanded(item.key, false) };
+        // 접혔거나 잎이면 부모로 간다. 부모는 앞쪽에서 처음 만나는 더 얕은 항목이다 (평탄화의 순서).
+        if (item.depth > 0 && moves_cursor())
+            for (std::size_t parent = index; parent > 0u; --parent)
+                if (model()[parent - 1u].depth < item.depth)
+                    return move_cursor(parent - 1u, {});
+        return std::nullopt;
+</script></div>
+        <div class="prose small"><p>부모·첫 자식으로 옮기는 것은 커서 메시지라 <code>rows.move</code>나 <code>rows.move_with</code>가 있어야 한다. 둘 다 없으면 부모로 가는 ←는 소비되지 않아 가로 스크롤이 되고, 첫 자식으로 가는 →는 키만 삼킨다.</p></div>
+
+        <h3>셀 탐색이 있을 때</h3>
+        <div class="code" data-lang="cpp" data-src="src/ui/table_element.cpp:875-891" data-path="src/ui/table_element.cpp" data-start="875"><script type="text/plain">
+    std::optional<std::vector<input_action>> table_element::move_cell(const bool forward) const
+    {
+        const std::optional<std::size_t> current { column_index(config_.cell_column) };
+        // 트리 열에 선 셀 커서는 계층 키가 먼저다 (탐색기와 같다). 갈 곳이 없을 때만 옆 열로 간다.
+        if (current.has_value() && config_.tree_column.empty() == false && config_.columns[*current].key == config_.tree_column)
+            if (std::optional<std::vector<input_action>> tree { body_->step_tree(forward) }; tree.has_value())
+                return tree;
+        if (config_.columns.empty())
+            return std::nullopt;
+        std::size_t target { 0 };
+        if (current.has_value())
+        {
+            // 끝에서는 키만 삼킨다 (가로 스크롤 키와 같은 규약).
+            if ((forward && *current + 1u >= config_.columns.size()) || (forward == false && *current == 0u))
+                return std::vector<input_action> {};
+            target = forward ? *current + 1u : *current - 1u;
+        }
+</script></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>셀 커서</th><th>← · →</th></tr></thead>
+            <tbody>
+              <tr><td>트리 열</td><td>위 표의 계층 키를 먼저 시도한다. 갈 곳이 없을 때만 옆 열로 <code>move_column</code>. 첫 열에서 ←, 끝 열에서 →는 키만 삼킨다</td></tr>
+              <tr><td>다른 열</td><td>옆 열로 <code>move_column</code>. 접거나 펴지 않는다</td></tr>
+              <tr><td>비었다 (<code>cell_column</code> 없음)</td><td>첫 열로 <code>move_column</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>포커스</h3>
+        <div class="prose">
+          <ul>
+            <li>삼각형은 Tab 자리가 아니다. 누르면 포커스가 본문에 선다. 그 뒤의 ↓도 테이블의 것이다.</li>
+            <li>삼각형에는 손 모양 커서가 서고, 호버하면 색이 진해진다.</li>
+          </ul>
+        </div>
+
+        <h3>보조 기술이 읽는 것</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th></th><th>Windows (UIA)</th><th>macOS</th><th>iOS</th></tr></thead>
+            <tbody>
+              <tr><td>본문 · 행의 역할</td><td>DataGrid · DataItem</td><td>AXTable · AXRow (AXTableRow)</td><td>container · 접근 요소</td></tr>
+              <tr><td>가지 행의 펼침 상태</td><td>ExpandCollapse 패턴 (역할과 무관)</td><td>속성으로 서지 않는다. AXDisclosing·AXDisclosureLevel은 <code>tree_item</code> 행만 낸다. 펼침·접힘 알림은 행 역할에 낸다</td><td>말하지 않는다</td></tr>
+              <tr><td>수준</td><td><code>Level</code> = 깊이 + 1 (가지이거나 깊이가 있는 행)</td><td>—</td><td>—</td></tr>
+              <tr><td>"n개 중 m번째"</td><td>PositionInSet · SizeOfSet을 모델의 형제로 센다</td><td>—</td><td>—</td></tr>
+              <tr><td>Expand · Collapse 명령</td><td><code>set_expanded</code></td><td>AXPress는 행 선택이 먼저다</td><td>—</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <ul>
+            <li>테이블이 <code>rows.role</code>·<code>rows.row_role</code>을 덮으므로 Tree·TreeItem(AXOutline)으로 읽게 할 수 없다. 보조 기술이 트리로 읽어야 하면 <a class="xref" href="c-tree-view.html">트리 뷰</a>를 쓴다.</li>
+            <li>보조 기술의 명령은 UI thread에서 계획되므로 <code>set_expanded</code> factory도 메시지만 지어야 한다.</li>
+            <li>Android에는 접근성 다리가 없다 (<a class="xref" href="accessibility.html#platforms">접근성: 플랫폼</a>).</li>
+          </ul>
+          <p>위 표는 코드(<code>uia_provider.cpp</code>, <code>accessibility_macos.mm</code>, <code>accessibility_ios.mm</code>)에서 읽은 동작이다. 각 플랫폼의 화면 읽기 프로그램으로 직접 돌려 확인하지는 않았다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="platforms" data-tab="플랫폼">
+        <header class="sec-head">
+          <h2>플랫폼마다 다른 것</h2>
+          <p class="lede">트리 열과 평탄화 코드에는 플랫폼 분기가 없다. 그리기·키·메시지는 모든 플랫폼에서 같다. 차이는 보조 기술과 입력 장치에서 난다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><strong>보조 기술.</strong> Windows는 가지 행의 펼침 상태와 수준을 읽는다. macOS는 행이 AXTableRow라 펼침 상태를 속성으로 내지 않는다. iOS는 말하지 않는다. Android에는 접근성 다리가 없다. 표는 <a class="xref" href="#keyboard">키보드·접근성 탭</a>에 있다.</li>
+            <li><strong>터치.</strong> 탭은 클릭이라 삼각형을 탭하면 펼침 메시지가 난다. 삼각형 자리는 16 논리 픽셀(<code>list_expander_width</code>) 상수다. 터치에 더 큰 행이 필요하면 앱이 <code>rows.row_height</code>를 키운다. 삼각형 폭은 그대로다.</li>
+            <li><strong>macOS 키.</strong> macOS host는 Command+←/→를 Home/End로 바꿔 보낸다. 그래서 Command+←는 부모로 가지 않고 처음 행으로 간다.</li>
+            <li>가로 휠·터치 가로 쓸기·길게 누르기의 차이는 평평한 테이블과 같다 (<a class="xref" href="c-table.html#platforms">테이블의 플랫폼</a>).</li>
+          </ul>
+          <p>위 목록은 코드에서 읽은 동작이다. 각 플랫폼에서 직접 돌려 확인하지는 않았다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="troubleshooting" data-tab="문제 해결">
+        <header class="sec-head">
+          <h2>트리 테이블이 조용히 틀릴 때</h2>
+          <p class="lede">오류 없이 삼각형이 안 서거나, ←/→가 접지 않고 가로로 흐르거나, 상태 줄이 비어 보이는 자리다. 문제 상황마다 원인, 해결, 확인 방법을 적었다.</p>
+        </header>
+
+        <h3>삼각형을 눌러도 펼쳐지지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>펼침은 앱 상태다. 앱이 <code>set_expanded</code>를 받아 펼친 집합을 고치지 않았거나, 고쳤어도 다음 frame에 그 집합으로 다시 펴지 않았다.</dd>
+          <dt>해결</dt><dd><code>handle</code>에서 키를 넣고 빼고, 테이블을 지을 때 그 집합으로 <code>flatten_tree</code>(또는 앱의 평탄화)를 부른다.</dd>
+          <dt>확인</dt><dd>삼각형을 누른 뒤 다음 frame의 행에서 그 키의 <code>expansion</code>이 <code>expanded</code>이고 자식 행이 그 아래에 있다.</dd>
+        </dl>
+
+        <h3>들여쓰기도 삼각형도 없다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd><code>tree_column</code>이 비었거나 <code>columns</code>에 없는 키다. 그 열을 숨겨 <code>columns</code>에서 뺐거나 열 키를 바꾼 경우도 같다. 그래도 <code>rows.set_expanded</code>가 있으면 ←→와 보조 기술의 펼치기는 계속 돈다.</dd>
+          <dt>해결</dt><dd><code>tree_column</code>을 지금 보이는 열의 키로 둔다. 트리 열을 숨길 수 있게 하려면 숨길 때 다른 열로 옮긴다.</dd>
+          <dt>확인</dt><dd>게시한 tree에서 <code>{ ui_element_kind::table_expander, owner + U+001F + 가지 키 }</code>가 찾아진다.</dd>
+        </dl>
+
+        <h3>들여쓰기는 되는데 삼각형이 없다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd><code>rows.set_expanded</code>가 없다. 들여쓰기는 <code>tree_column</code>만 보고 서지만, 삼각형은 펼침 메시지가 있어야 선다. 가지 행의 <code>expansion</code>이 <code>none</code>이어도 서지 않는다.</dd>
+          <dt>해결</dt><dd><code>rows.set_expanded</code>를 달고, 가지 행에 <code>collapsed</code>·<code>expanded</code>를 준다.</dd>
+          <dt>확인</dt><dd>가지 행에는 <code>table_expander</code>가 있고 잎 행에는 없다 (<a class="xref" href="#usage">사용 예</a>의 테스트).</dd>
+        </dl>
+
+        <h3>←/→가 접지 않고 가로로 흐른다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>셋 중 하나다. ① <code>move_column</code>이 있고 셀 커서가 트리 열이 아니다. ② 커서가 깊이 0의 잎이나 접힌 가지에 있어 ←가 갈 곳이 없다(의도한 동작). ③ <code>rows.move</code>·<code>move_with</code>가 없어 부모로 가는 ←가 소비되지 않았다.</dd>
+          <dt>해결</dt><dd>① 셀 탐색을 쓰면 트리 열을 셀 커서의 기본 열로 둔다. ③ 본문에 <code>rows.move</code>를 준다.</dd>
+          <dt>확인</dt><dd>펼친 가지에서 ←가 <code>set_expanded(key, false)</code>를 내고, 깊이 1의 잎에서 ←가 부모 키로 커서 메시지를 낸다.</dd>
+        </dl>
+
+        <h3>가지를 접은 뒤 커서나 선택이 엉뚱한 곳에 있다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>라이브러리는 커서와 선택을 고치지 않는다. 커서 행이 사라지면 본문은 첫 활성 항목을 커서로 본다.</dd>
+          <dt>해결</dt><dd>접을 때 커서·고른 키가 그 가지의 자손이면 가지 키로 올린다. 여러 선택이면 <code>selection_reconcile</code>로 맞춘다.</dd>
+          <dt>확인</dt><dd>자식에 커서를 두고 부모를 ←로 접으면 커서가 부모에 선다.</dd>
+        </dl>
+
+        <h3>불러오는 중 줄이 빈 줄로 보인다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>상태 줄의 이름은 <code>tree_flatten_options</code>의 <code>loading_label</code>·<code>failed_label</code>이고 기본값이 빈 텍스트다. 또는 앱의 <code>cell_text</code>가 행 키로 모델을 찾다 상태 줄 키(<code>tree_loading_suffix</code>로 끝난다)에서 빈 텍스트를 돌려준다.</dd>
+          <dt>해결</dt><dd>두 이름을 앱의 언어로 준다. <code>cell_text</code>는 트리 열에서 모델에 없는 키면 <code>row.label</code>을 돌려준다.</dd>
+          <dt>확인</dt><dd>가지를 펼친 직후 트리 열에 "불러오는 중" 같은 텍스트가 깊이 + 1로 선다.</dd>
+        </dl>
+
+        <h3>폴더의 체크가 "일부"로 보이지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>테이블은 자식의 체크를 모으지 않는다. <code>check_state_of</code>가 가지에 자기 값만 답했다.</dd>
+          <dt>해결</dt><dd>가지는 자식들의 상태를 <code>aggregate_check</code>로 모아 답한다.</dd>
+          <dt>확인</dt><dd>자식 일부만 체크한 가지의 체크박스가 <code>accessibility().mixed</code>다.</dd>
+        </dl>
+
+        <h3>VoiceOver가 펼침 상태를 말하지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>테이블의 행은 <code>data_item</code>(AXTableRow)이다. macOS 다리는 AXDisclosing을 <code>tree_item</code> 행에만 내고, 행 역할에는 AXExpanded도 내지 않는다. 테이블이 역할을 덮으므로 앱이 바꿀 수 없다 (코드에서 읽은 동작, VoiceOver로 확인하지 않았다).</dd>
+          <dt>해결</dt><dd>열이 꼭 필요하지 않으면 <code>role = access_role::tree</code>를 준 <a class="xref" href="c-tree-view.html">트리 뷰</a>를 쓴다. 열이 필요하면 행 이름에 상태를 담는 것을 검토한다.</dd>
+          <dt>확인</dt><dd>macOS 접근성 검사기에서 행의 역할과 AXDisclosing 유무를 본다.</dd>
+        </dl>
+
+        <h3 id="faq">자주 묻는 질문</h3>
+        <div class="faq-list">
+          <details class="faq"><summary>트리 테이블은 어떻게 켜나?</summary><div class="faq-a"><p class="faq-short"><code>tree_column</code>에 열 키, <code>rows.set_expanded</code>에 펼침 메시지, <code>rows.items</code>에 깊이·펼침이 붙은 평탄화한 행이다.</p><p>평탄화는 <code>flatten_tree</code> → <code>tree_row_items</code>가 돕는다 (<a class="xref" href="#usage">사용 예</a>).</p></div></details>
+          <details class="faq"><summary>계층을 첫 열이 아닌 열에 그릴 수 있나?</summary><div class="faq-a"><p class="faq-short">된다. <code>tree_column</code>은 아무 열의 키나 받는다.</p><p>들여쓰기와 삼각형은 그 열의 칸 안에만 선다. 다른 열은 밀리지 않는다. 열 순서를 바꾸면 트리 열도 함께 옮겨 간다.</p></div></details>
+          <details class="faq"><summary>스크린 리더가 Tree로 읽게 할 수 있나?</summary><div class="faq-a"><p class="faq-short">없다. 테이블이 본문을 <code>table</code>, 행을 <code>data_item</code>으로 덮는다.</p><p>Windows에서는 DataItem에도 ExpandCollapse와 Level이 서므로 펼침과 수준은 읽힌다. macOS는 펼침 상태가 속성으로 서지 않는다.</p></div></details>
+          <details class="faq"><summary><code>flatten_tree</code> 없이 써도 되나?</summary><div class="faq-a"><p class="faq-short">된다. 테이블은 행의 <code>depth</code>·<code>expansion</code>만 본다.</p><p>앱이 직접 깊이 우선으로 펴서 <code>virtual_list_item</code>을 채워도 같다. 접힌 가지의 자식을 넣지 않는 것만 지킨다.</p></div></details>
+          <details class="faq"><summary>머리글로 정렬하면 계층이 깨지나?</summary><div class="faq-a"><p class="faq-short">행을 통째로 정렬하면 깨진다. 형제끼리만 정렬한다.</p><p><code>tree_flatten_options::less</code>에 정렬 열의 비교를 넣으면 <code>flatten_tree</code>가 같은 부모 아래 형제끼리만 견준다.</p></div></details>
+          <details class="faq"><summary>들여쓰기 폭을 바꿀 수 있나?</summary><div class="faq-a"><p class="faq-short">설정으로는 안 된다.</p><p>깊이 한 칸은 <code>list_indent_step</code>(14 논리 픽셀), 삼각형 자리는 <code>list_expander_width</code>(16), 칸 여백은 <code>table_cell_padding</code>(8) 상수다.</p></div></details>
+          <details class="faq"><summary><code>rows.tree_gutter</code>를 켜도 행 앞에 삼각형이 안 선다.</summary><div class="faq-a"><p class="faq-short">테이블이 <code>tree_gutter</code>를 거짓으로 덮는다.</p><p>계층은 트리 열 안에만 그린다. <code>tree_keys</code>·<code>role</code>·<code>row_role</code>·<code>build_row</code>·<code>owner</code>도 테이블이 정한다.</p></div></details>
+          <details class="faq"><summary>노드가 10만 개면?</summary><div class="faq-a"><p class="faq-short">행은 가상화된다. 펴 둔 행을 <code>rows.shared_items</code>로 공유해 넘긴다.</p><p>펼침이나 모델이 바뀔 때만 <code>flatten_tree</code>를 다시 부른다. 열은 가상화되지 않으니 열이 많으면 행마다 모든 칸을 짓는다 (<a class="xref" href="lists.html#build-large">아주 큰 리스트와 트리</a>).</p></div></details>
+        </div>
+      </section>
+
+      <section class="sec" id="related" data-tab="관련">
+        <header class="sec-head">
+          <h2>함께 보는 문서</h2>
+          <p class="lede">바탕이 되는 테이블, 같은 규칙을 쓰는 트리 뷰, 긴 조리법과 개념이다.</p>
+        </header>
+        <h3>관련 컴포넌트</h3>
+        <ul class="hub-list">
+          <li><a href="c-table.html"><span class="hub-t">테이블</span><span class="hub-d">이 모드의 바탕이다. 정렬·열 폭·가로 스크롤·체크·셀 편집의 전체 규칙이 여기 있다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-tree-view.html"><span class="hub-t">트리 뷰</span><span class="hub-d">열 없는 계층이다. 평탄화·지연 로딩·←/→ 규칙이 같고, 보조 기술이 Tree로 읽을 수 있다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-virtual-list.html"><span class="hub-t">가상 리스트</span><span class="hub-d">테이블의 본문이다. 선택·커서·세로 스크롤의 규칙이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-checkbox.html"><span class="hub-t">체크박스</span><span class="hub-d">세 상태 체크와 <code>aggregate_check</code>다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+        <h3>조리법</h3>
+        <ul class="hub-list">
+          <li><a href="table.html#build-tree"><span class="hub-t">테이블의 트리 열</span><span class="hub-d">폴더 테이블에 같은 열의 체크까지 단 전체 코드다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="lists.html#build-lazy"><span class="hub-t">트리 뷰 (지연 로딩, ←/→ 키)</span><span class="hub-d">불러오는 중 줄과 실패 줄, 다시 시도까지의 전체 코드다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="lists.html#build-check"><span class="hub-t">행의 체크 박스</span><span class="hub-d">세 상태 집계와 가지 아래 전파를 앱이 하는 법이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="table.html#build-edit"><span class="hub-t">셀 커서와 F2 편집</span><span class="hub-d">셀 탐색을 켠 테이블의 전체 코드다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+        <h3>개념</h3>
+        <ul class="hub-list">
+          <li><a href="ui-tree.html#s2"><span class="hub-t">element의 정체성은 id다</span><span class="hub-d">노드 키가 frame 사이에 안정해야 하는 이유다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="input.html#s7"><span class="hub-t">포커스의 규칙</span><span class="hub-d">본문이 쓰지 않은 키가 테이블로 올라가는 순서다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="accessibility.html#build-actions"><span class="hub-t">보조 기술의 명령 받기</span><span class="hub-d">Expand·Collapse 같은 명령이 메시지가 되는 길이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="messaging.html"><span class="hub-t">스레드 경계 메시징</span><span class="hub-d">factory가 만든 메시지가 logic thread로 가는 길이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+      </section>
+
+      <!-- auto:headers — tools/gen_pages.py가 manifest.json에서 채운다. 손으로 고치지 않는다. -->
+      <section class="sec" id="headers" data-toc="관련 헤더">
+        <header class="sec-head">
+          <h2>이 문서가 다루는 헤더</h2>
+          <p class="lede">이 문서의 내용이 기대는 공개 헤더다. 기호를 누르면 API 찾아보기에서 주석과 선언 원문을 본다.</p>
+        </header>
+        <div class="hdr-list">
+          <div class="hdr">
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/item_model.h" target="_blank" rel="noopener">include/luil/ui/item_model.h</a><span class="n">최상위 기호 14</span></div>
+            <div class="hdr-syms"><a href="api.html#node-load" title="열거형"><span class="kb e">E</span>node_load</a><a href="api.html#tree-node" title="구조체"><span class="kb t">S</span>tree_node</a><a href="api.html#tree-row-kind" title="열거형"><span class="kb e">E</span>tree_row_kind</a><a href="api.html#tree-row" title="구조체"><span class="kb t">S</span>tree_row</a><a href="api.html#tree-loading-suffix" title="상수"><span class="kb ">k</span>tree_loading_suffix</a><a href="api.html#tree-failed-suffix" title="상수"><span class="kb ">k</span>tree_failed_suffix</a><a href="api.html#tree-flatten-options" title="구조체"><span class="kb t">S</span>tree_flatten_options</a><a href="api.html#flatten-tree" title="함수"><span class="kb f">f</span>flatten_tree</a><a href="api.html#tree-row-items" title="함수"><span class="kb f">f</span>tree_row_items</a><a href="api.html#tree-nodes-to-load" title="함수"><span class="kb f">f</span>tree_nodes_to_load</a><a href="api.html#view-order" title="구조체"><span class="kb t">S</span>view_order</a><a href="api.html#sort-filter" title="함수"><span class="kb f">f</span>sort_filter</a><a href="api.html#request-token" title="구조체"><span class="kb t">S</span>request_token</a><a href="api.html#request-ledger" title="클래스"><span class="kb t">C</span>request_ledger</a></div>
+          </div>
+          <div class="hdr">
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/table_element.h" target="_blank" rel="noopener">include/luil/ui/table_element.h</a><span class="n">최상위 기호 24</span></div>
+            <div class="hdr-syms"><a href="api.html#sort-direction" title="열거형"><span class="kb e">E</span>sort_direction</a><a href="api.html#column-align" title="열거형"><span class="kb e">E</span>column_align</a><a href="api.html#table-column" title="구조체"><span class="kb t">S</span>table_column</a><a href="api.html#table-cell-ref" title="구조체"><span class="kb t">S</span>table_cell_ref</a><a href="api.html#table-cell-text-factory" title="별칭"><span class="kb t">=</span>table_cell_text_factory</a><a href="api.html#table-cell-builder" title="별칭"><span class="kb t">=</span>table_cell_builder</a><a href="api.html#table-column-message-factory" title="별칭"><span class="kb t">=</span>table_column_message_factory</a><a href="api.html#table-cell-message-factory" title="별칭"><span class="kb t">=</span>table_cell_message_factory</a><a href="api.html#table-editor-builder" title="별칭"><span class="kb t">=</span>table_editor_builder</a><a href="api.html#table-resize-message-factory" title="별칭"><span class="kb t">=</span>table_resize_message_factory</a><a href="api.html#table-header-height" title="상수"><span class="kb ">k</span>table_header_height</a><a href="api.html#table-cell-padding" title="상수"><span class="kb ">k</span>table_cell_padding</a><a href="api.html#table-grip-width" title="상수"><span class="kb ">k</span>table_grip_width</a><a href="api.html#table-key-scroll-step" title="상수"><span class="kb ">k</span>table_key_scroll_step</a><a href="api.html#table-config" title="구조체"><span class="kb t">S</span>table_config</a><a href="api.html#table-column-span" title="구조체"><span class="kb t">S</span>table_column_span</a><a href="api.html#table-column-spans" title="함수"><span class="kb f">f</span>table_column_spans</a><a href="api.html#table-content-width" title="함수"><span class="kb f">f</span>table_content_width</a><a href="api.html#table-resize-delta" title="함수"><span class="kb f">f</span>table_resize_delta</a><a href="api.html#table-clamp-scroll" title="함수"><span class="kb f">f</span>table_clamp_scroll</a><a href="api.html#table-frozen-width" title="함수"><span class="kb f">f</span>table_frozen_width</a><a href="api.html#table-frozen-fits" title="함수"><span class="kb f">f</span>table_frozen_fits</a><a href="api.html#table-reveal-delta" title="함수"><span class="kb f">f</span>table_reveal_delta</a><a href="api.html#table-element" title="클래스"><span class="kb t">C</span>table_element</a></div>
+          </div>
+          <div class="hdr">
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/virtual_list_element.h" target="_blank" rel="noopener">include/luil/ui/virtual_list_element.h</a><span class="n">최상위 기호 23</span></div>
+            <div class="hdr-syms"><a href="api.html#virtual-list-item" title="구조체"><span class="kb t">S</span>virtual_list_item</a><a href="api.html#virtual-row-builder" title="별칭"><span class="kb t">=</span>virtual_row_builder</a><a href="api.html#virtual-list-message-factory" title="별칭"><span class="kb t">=</span>virtual_list_message_factory</a><a href="api.html#virtual-list-pick-factory" title="별칭"><span class="kb t">=</span>virtual_list_pick_factory</a><a href="api.html#virtual-list-move-context" title="구조체"><span class="kb t">S</span>virtual_list_move_context</a><a href="api.html#virtual-list-move-with-factory" title="별칭"><span class="kb t">=</span>virtual_list_move_with_factory</a><a href="api.html#virtual-list-context-message-factory" title="별칭"><span class="kb t">=</span>virtual_list_context_message_factory</a><a href="api.html#virtual-list-offscreen-selection-limit" title="상수"><span class="kb ">k</span>virtual_list_offscreen_selection_limit</a><a href="api.html#virtual-list-reveal" title="열거형"><span class="kb e">E</span>virtual_list_reveal</a><a href="api.html#virtual-list-config" title="구조체"><span class="kb t">S</span>virtual_list_config</a><a href="api.html#virtual-list-grid-columns" title="함수"><span class="kb f">f</span>virtual_list_grid_columns</a><a href="api.html#virtual-list-grid-offset-keeping" title="함수"><span class="kb f">f</span>virtual_list_grid_offset_keeping</a><a href="api.html#virtual-list-reveal-offset" title="함수"><span class="kb f">f</span>virtual_list_reveal_offset</a><a href="api.html#virtual-list-step-target" title="함수"><span class="kb f">f</span>virtual_list_step_target</a><a href="api.html#virtual-list-search-target" title="함수"><span class="kb f">f</span>virtual_list_search_target</a><a href="api.html#virtual-list-span" title="구조체"><span class="kb t">S</span>virtual_list_span</a><a href="api.html#virtual-list-row-id" title="함수"><span class="kb f">f</span>virtual_list_row_id</a><a href="api.html#virtual-list-expander-id" title="함수"><span class="kb f">f</span>virtual_list_expander_id</a><a href="api.html#virtual-list-row-span" title="함수"><span class="kb f">f</span>virtual_list_row_span</a><a href="api.html#virtual-list-content-height" title="함수"><span class="kb f">f</span>virtual_list_content_height</a><a href="api.html#virtual-list-range" title="구조체"><span class="kb t">S</span>virtual_list_range</a><a href="api.html#virtual-list-visible-range" title="함수"><span class="kb f">f</span>virtual_list_visible_range</a><a href="api.html#virtual-list-element" title="클래스"><span class="kb t">C</span>virtual_list_element</a></div>
+          </div>
+        </div>
+      </section>
+      <!-- /auto:headers -->
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

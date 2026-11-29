@@ -66,7 +66,10 @@
       "types": [
         "stack_element",
         "stack_item",
-        "stack_direction"
+        "stack_direction",
+        "stack_config",
+        "stack_alignment",
+        "stack_main_alignment"
       ],
       "headers": [
         "include/luil/ui/stack_element.h",
@@ -112,7 +115,7 @@
       "summary": "같은 크기의 자식을 한 줄에 채우다가 폭이 모자라면 다음 줄로 넘긴다.",
       "kind": "element",
       "page": "containers.html",
-      "anchor": "build-stack",
+      "anchor": "build-wrap",
       "aliases": [
         "wrap",
         "랩 레이아웃",
@@ -165,7 +168,8 @@
       "category": "layout",
       "types": [
         "layer_element",
-        "layer_item"
+        "layer_item",
+        "layout_alignment"
       ],
       "headers": [
         "include/luil/ui/layer_element.h"
@@ -173,7 +177,7 @@
       "summary": "자식을 같은 자리에 겹쳐 놓는다. 이미지 위 배지나 빈 리스트 위 안내 텍스트에 쓴다.",
       "kind": "element",
       "page": "containers.html",
-      "anchor": "build-forms",
+      "anchor": "build-layer",
       "aliases": [
         "layer",
         "겹치기",
@@ -201,7 +205,7 @@
       "summary": "배경과 테두리를 칠한 상자 안에 내용 하나를 놓는다. 카드와 다이얼로그 본문의 바탕이다.",
       "kind": "element",
       "page": "containers.html",
-      "anchor": "build-forms",
+      "anchor": "build-panel",
       "aliases": [
         "panel",
         "카드",
@@ -229,7 +233,7 @@
       "summary": "제목 줄을 눌러 접고 펴는 섹션이다. 접으면 제목 줄만 남는다.",
       "kind": "element",
       "page": "containers.html",
-      "anchor": "build-forms",
+      "anchor": "build-group",
       "aliases": [
         "expander",
         "그룹 박스",
@@ -255,7 +259,8 @@
       "types": [
         "split_handle_element",
         "split_handle_config",
-        "split_axis"
+        "split_axis",
+        "split_grows"
       ],
       "headers": [
         "include/luil/ui/split_handle_element.h"
@@ -263,7 +268,7 @@
       "summary": "핸들을 드래그해 옆 패널의 길이를 바꾼다. 패널 사이의 칸으로도 가장자리의 띠로도 놓는다.",
       "kind": "element",
       "page": "containers.html",
-      "anchor": "build-screens",
+      "anchor": "build-split",
       "aliases": [
         "splitter",
         "분할 바",
@@ -294,7 +299,7 @@
       "summary": "접었다 펼 수 있는 옆 패널이다. 펼친 폭과 접힌 폭, 폭 조절 핸들을 정한다.",
       "kind": "element",
       "page": "containers.html",
-      "anchor": "build-screens",
+      "anchor": "build-side-panel",
       "aliases": [
         "sidebar",
         "옆 판",
@@ -315,7 +320,8 @@
         "dock_element",
         "dock_layout",
         "dock_command",
-        "apply_dock_command"
+        "apply_dock_command",
+        "dock_config"
       ],
       "headers": [
         "include/luil/ui/dock_element.h"
@@ -344,7 +350,9 @@
       "types": [
         "scroll_area_element",
         "scroll_area_config",
-        "scroll_view_element"
+        "scroll_view_element",
+        "scroll_view_config",
+        "scroll_metrics"
       ],
       "headers": [
         "include/luil/ui/scroll_area_element.h",
@@ -402,7 +410,8 @@
         "zoom_view_element",
         "zoom_controls_element",
         "zoom_view_config",
-        "zoom_double_tap"
+        "zoom_double_tap",
+        "zoom_view_state"
       ],
       "headers": [
         "include/luil/ui/zoom_view_element.h"
@@ -442,7 +451,7 @@
       "summary": "내용을 가로로 흘리는 띠다. 넘치는 한 줄 항목에 쓰고 탭 바가 이 위에 선다.",
       "kind": "element",
       "page": "containers.html",
-      "anchor": "build-stack",
+      "anchor": "build-strip",
       "aliases": [
         "horizontal scroll",
         "가로 스크롤",
@@ -532,10 +541,12 @@
       "category": "button",
       "types": [
         "split_button_element",
-        "split_button_config"
+        "split_button_config",
+        "split_button_arrow_width"
       ],
       "headers": [
-        "include/luil/ui/split_button_element.h"
+        "include/luil/ui/split_button_element.h",
+        "include/luil/ui/field_popup.h"
       ],
       "summary": "기본 동작과 메뉴를 여는 화살표를 한 상자에 담은 버튼이다.",
       "kind": "element",
@@ -593,7 +604,7 @@
         "include/luil/ui/command_palette.h",
         "include/luil/ui/commands.h"
       ],
-      "summary": "명령표의 명령을 글자로 거르고 골라 실행하는 리스트다.",
+      "summary": "명령표의 명령을 텍스트로 거르고 골라 실행하는 메뉴 팔레트다.",
       "kind": "element",
       "page": "buttons.html",
       "anchor": "build-palette",
@@ -619,10 +630,14 @@
         "key_chord",
         "match_command",
         "find_conflicts",
-        "shortcut_label"
+        "shortcut_label",
+        "command_scope",
+        "parse_shortcut",
+        "chord_of"
       ],
       "headers": [
-        "include/luil/ui/commands.h"
+        "include/luil/ui/commands.h",
+        "include/luil/ui/undo_commands.h"
       ],
       "summary": "명령표 하나로 단축키·메뉴 항목·툴팁을 함께 맞춘다. 겹치는 단축키도 찾아낸다.",
       "kind": "service",
@@ -655,7 +670,8 @@
         "check_element",
         "check_config",
         "check_state",
-        "aggregate_check"
+        "aggregate_check",
+        "check_style"
       ],
       "headers": [
         "include/luil/ui/check_element.h"
@@ -687,7 +703,8 @@
       "category": "selection",
       "types": [
         "check_element",
-        "check_style"
+        "check_style",
+        "check_config"
       ],
       "headers": [
         "include/luil/ui/check_element.h"
@@ -779,7 +796,7 @@
       "headers": [
         "include/luil/ui/check_element.h"
       ],
-      "summary": "켜고 끄는 즉시 적용되는 설정에 쓴다. 핸들이 미끄러지는 스위치다.",
+      "summary": "켜고 끄는 즉시 적용되는 설정에 쓴다. 핸들이 켜짐이면 오른쪽, 꺼짐이면 왼쪽 끝에 서는 스위치다.",
       "kind": "mode",
       "of": "checkbox",
       "page": "choices.html",
@@ -808,7 +825,7 @@
       "headers": [
         "include/luil/ui/check_element.h"
       ],
-      "summary": "따로 켜고 드래그하는 알약 모양 칩이다. 서식이나 거르기 줄에서 여럿을 함께 켠다.",
+      "summary": "따로 켜고 끄는 알약 모양 칩이다. 서식이나 거르기 줄에서 여럿을 함께 켠다.",
       "kind": "mode",
       "of": "checkbox",
       "page": "choices.html",
@@ -952,7 +969,10 @@
         "number_input_range",
         "check_number_input",
         "format_number_input",
-        "number_input_filter"
+        "number_input_filter",
+        "stepped_number_input",
+        "number_input_check",
+        "number_input_problem"
       ],
       "headers": [
         "include/luil/ui/number_input.h",
@@ -993,7 +1013,8 @@
       ],
       "headers": [
         "include/luil/ui/calendar_element.h",
-        "include/luil/ui/calendar_date.h"
+        "include/luil/ui/calendar_date.h",
+        "include/luil/app/platform_services.h"
       ],
       "summary": "한 달을 6주×7일로 보이고 날짜 하나를 고른다. 화면에 바로 놓는 인라인 달력이다.",
       "kind": "element",
@@ -1026,7 +1047,7 @@
         "include/luil/app/date_picker_popup.h",
         "include/luil/ui/field_popup.h"
       ],
-      "summary": "닫힌 날짜 칸을 누르면 아래에 캘린더가 뜬다. 고른 날짜는 앱이 들고 있다.",
+      "summary": "닫힌 날짜 칸을 누르면 앱이 칸 아래에 캘린더 popup을 띄운다. 고른 날짜는 앱이 들고 있다.",
       "kind": "element",
       "page": "pickers.html",
       "anchor": "build-date-field",
@@ -1056,7 +1077,8 @@
         "read_time_picker"
       ],
       "headers": [
-        "include/luil/ui/time_picker_element.h"
+        "include/luil/ui/time_picker_element.h",
+        "include/luil/ui/number_input.h"
       ],
       "summary": "시와 분 두 칸으로 시각을 고른다. 24시간제와 오전·오후 12시간제를 지원한다.",
       "kind": "element",
@@ -1120,7 +1142,9 @@
         "label_element",
         "label_config",
         "text_block_style",
-        "draw_text_block"
+        "draw_text_block",
+        "label_wrap",
+        "measure_text_block"
       ],
       "headers": [
         "include/luil/ui/label_element.h",
@@ -1155,7 +1179,10 @@
       "types": [
         "markdown_element",
         "markdown_config",
-        "make_markdown_tooltip"
+        "make_markdown_tooltip",
+        "parse_markdown",
+        "markdown_block",
+        "markdown_span"
       ],
       "headers": [
         "include/luil/ui/markdown_element.h"
@@ -1285,7 +1312,8 @@
       "headers": [
         "include/luil/ui/dialog_elements.h",
         "include/luil/ui/text_input_options.h",
-        "include/luil/ui/text_input_state.h"
+        "include/luil/ui/text_input_state.h",
+        "include/luil/ui/ui_interaction.h"
       ],
       "summary": "한 줄 텍스트를 입력받는다. 안내 텍스트·지우기 버튼·앞 아이콘·오류 표시를 붙인다.",
       "kind": "element",
@@ -1356,7 +1384,8 @@
       "types": [
         "text_area_element",
         "text_area_config",
-        "text_face"
+        "text_face",
+        "text_area_wrap_cache"
       ],
       "headers": [
         "include/luil/ui/text_area_element.h",
@@ -1395,7 +1424,8 @@
         "syntax_highlighter",
         "syntax_highlighter_config",
         "gutter_column",
-        "text_face"
+        "text_face",
+        "syntax_line_lexer"
       ],
       "headers": [
         "include/luil/ui/text_area_element.h",
@@ -1440,7 +1470,8 @@
         "include/luil/ui/rich_text.h",
         "include/luil/ui/rich_text_commands.h",
         "include/luil/ui/text_area_element.h",
-        "include/luil/text/text_format.h"
+        "include/luil/text/text_format.h",
+        "include/luil/text/text_edit.h"
       ],
       "summary": "굵게·기울임·밑줄 같은 서식을 텍스트에 넣는다. HTML로 주고받는다.",
       "kind": "mode",
@@ -1469,7 +1500,8 @@
       "types": [
         "list_element",
         "list_config",
-        "list_item"
+        "list_item",
+        "list_expansion"
       ],
       "headers": [
         "include/luil/ui/list_element.h"
@@ -1573,7 +1605,8 @@
       "types": [
         "grouped_list_element",
         "grouped_list_config",
-        "list_group"
+        "list_group",
+        "list_header_height"
       ],
       "headers": [
         "include/luil/ui/grouped_list_element.h"
@@ -1604,7 +1637,8 @@
         "table_element",
         "table_config",
         "table_column",
-        "table_column_spans"
+        "table_column_spans",
+        "table_cell_ref"
       ],
       "headers": [
         "include/luil/ui/table_element.h"
@@ -1640,13 +1674,15 @@
         "table_element",
         "table_config",
         "tree_node",
-        "flatten_tree"
+        "flatten_tree",
+        "list_expansion"
       ],
       "headers": [
         "include/luil/ui/table_element.h",
-        "include/luil/ui/item_model.h"
+        "include/luil/ui/item_model.h",
+        "include/luil/ui/virtual_list_element.h"
       ],
-      "summary": "첫 열에서 행을 접고 펴는 계층 테이블이다. 테이블의 한 모드다.",
+      "summary": "한 열에서 행을 접고 펴는 계층 테이블이다. 테이블의 한 모드다.",
       "kind": "mode",
       "of": "table",
       "page": "table.html",
@@ -1672,7 +1708,8 @@
         "tab_bar_config",
         "tab_item",
         "tab_overflow_mode",
-        "tab_badge"
+        "tab_badge",
+        "tab_indicator"
       ],
       "headers": [
         "include/luil/ui/tab_bar_element.h"
@@ -1743,12 +1780,18 @@
         "make_menu_popup",
         "menu_popup_config",
         "menu_element",
-        "list_context_message_factory"
+        "list_context_message_factory",
+        "touch_gesture_config",
+        "virtual_list_context_message_factory",
+        "tab_context_message_factory"
       ],
       "headers": [
         "include/luil/app/menu_popup.h",
         "include/luil/ui/menu_element.h",
-        "include/luil/ui/list_element.h"
+        "include/luil/ui/list_element.h",
+        "include/luil/ui/virtual_list_element.h",
+        "include/luil/ui/tab_bar_element.h",
+        "include/luil/ui/ui_interaction.h"
       ],
       "summary": "우클릭이나 길게 누른 자리에 메뉴를 띄운다. 메뉴의 한 사용법이다.",
       "kind": "mode",
@@ -1777,7 +1820,10 @@
       "types": [
         "menu_bar_element",
         "menu_bar_config",
-        "make_menu_bar_popup"
+        "make_menu_bar_popup",
+        "menu_bar_item_config",
+        "menu_bar_state",
+        "menu_bar_access_conflicts"
       ],
       "headers": [
         "include/luil/ui/menu_bar_element.h",
@@ -1847,7 +1893,7 @@
       "summary": "페이지를 옆으로 쓸어 넘기는 컨테이너다. 손을 떼면 한 페이지에 맞춰 멈춘다.",
       "kind": "element",
       "page": "containers.html",
-      "anchor": "build-dock",
+      "anchor": "build-pager",
       "aliases": [
         "pager",
         "페이지 뷰",
@@ -1869,7 +1915,10 @@
       "types": [
         "page_transition_element",
         "page_transition_config",
-        "page_transition"
+        "page_transition",
+        "page_transition_style",
+        "page_transition_effect",
+        "start_page_transition"
       ],
       "headers": [
         "include/luil/ui/page_transition_element.h",
@@ -1900,11 +1949,13 @@
       "types": [
         "dropdown_element",
         "dropdown_config",
-        "dropdown_height"
+        "dropdown_height",
+        "menu_popup_config"
       ],
       "headers": [
         "include/luil/ui/dropdown_element.h",
-        "include/luil/ui/field_popup.h"
+        "include/luil/ui/field_popup.h",
+        "include/luil/app/menu_popup.h"
       ],
       "summary": "닫힌 칸에 고른 값을 보이고 누르면 목록이 펼쳐진다. 목록은 앱이 팝업으로 띄운다.",
       "kind": "element",
@@ -1934,7 +1985,9 @@
         "combo_box_element",
         "combo_box_config",
         "combo_suggestion",
-        "accept_combo_suggestions"
+        "accept_combo_suggestions",
+        "combo_suggestion_state",
+        "begin_combo_query"
       ],
       "headers": [
         "include/luil/ui/combo_box_element.h",
@@ -1970,7 +2023,9 @@
         "ui_popup",
         "popup_dismiss_reason",
         "place_field_popup",
-        "field_popup_anchor"
+        "field_popup_anchor",
+        "field_popup_key_handler",
+        "place_field_popup_at_side"
       ],
       "headers": [
         "include/luil/app/app_host.h",
@@ -2037,12 +2092,15 @@
       "types": [
         "teaching_tip_element",
         "teaching_tip_config",
-        "teaching_tip_dismiss_reason"
+        "teaching_tip_dismiss_reason",
+        "teaching_tip_button",
+        "teaching_tip_target"
       ],
       "headers": [
-        "include/luil/ui/teaching_tip_element.h"
+        "include/luil/ui/teaching_tip_element.h",
+        "include/luil/ui/field_popup.h"
       ],
-      "summary": "화면의 한 요소를 꼬리로 가리키며 설명하는 안내 팝업이다.",
+      "summary": "화면의 한 요소를 꼬리로 가리키며 설명하는 안내 판이다. popup이 아니라 주 tree 끝에 담는다.",
       "kind": "element",
       "page": "popups.html",
       "anchor": "build-tip",
@@ -2069,7 +2127,8 @@
         "modal_host_element",
         "modal_host_config",
         "dialog_caption_element",
-        "dialog_caption_config"
+        "dialog_caption_config",
+        "dialog_move_message_factory"
       ],
       "headers": [
         "include/luil/ui/modal_host_element.h",
@@ -2142,7 +2201,10 @@
         "sheet_host_element",
         "sheet_host_config",
         "sheet_kind",
-        "sheet_detent"
+        "sheet_detent",
+        "sheet_release",
+        "sheet_dismiss_reason",
+        "settle_sheet"
       ],
       "headers": [
         "include/luil/ui/sheet_host_element.h"
@@ -2178,10 +2240,12 @@
         "file_dialog_request",
         "file_dialog_kind",
         "file_dialog_result",
-        "file_filter"
+        "file_filter",
+        "file_dialog_status"
       ],
       "headers": [
-        "include/luil/app/file_dialog.h"
+        "include/luil/app/file_dialog.h",
+        "include/luil/app/app_delegate.h"
       ],
       "summary": "OS의 파일 열기·여러 파일·저장·폴더 선택 다이얼로그를 연다.",
       "kind": "service",
@@ -2214,7 +2278,8 @@
         "toast_element",
         "toast_stack_element",
         "toast_config",
-        "toast_stack_config"
+        "toast_stack_config",
+        "toast_corner"
       ],
       "headers": [
         "include/luil/ui/toast_element.h",
@@ -2243,7 +2308,8 @@
       "types": [
         "info_bar_element",
         "info_bar_config",
-        "ui_severity"
+        "ui_severity",
+        "info_bar_size"
       ],
       "headers": [
         "include/luil/ui/info_bar_element.h",
@@ -2277,10 +2343,12 @@
         "notification",
         "show_notification",
         "notification_status",
-        "notification_event"
+        "notification_event",
+        "notification_availability"
       ],
       "headers": [
-        "include/luil/app/notification.h"
+        "include/luil/app/notification.h",
+        "include/luil/win32/win32_window.h"
       ],
       "summary": "OS 알림 센터에 알림을 올린다. 사용자가 누르거나 닫은 이벤트를 돌려받는다.",
       "kind": "service",
@@ -2311,7 +2379,9 @@
         "ui_image",
         "ui_animated_image",
         "ui_lottie",
-        "decode_clipboard_image"
+        "decode_clipboard_image",
+        "image_playback",
+        "image_decode_options"
       ],
       "headers": [
         "include/luil/ui/image_element.h",
@@ -2390,7 +2460,8 @@
         "webview_element",
         "webview_config",
         "webview_policy",
-        "webview_event"
+        "webview_event",
+        "webview_creation_failure"
       ],
       "headers": [
         "include/luil/ui/webview_element.h",
@@ -2425,7 +2496,10 @@
         "ink_canvas_element",
         "ink_canvas_config",
         "ink_stroke",
-        "ink_tool"
+        "ink_tool",
+        "ink_layer",
+        "ink_style",
+        "ink_stroke_input"
       ],
       "headers": [
         "include/luil/ui/ink_canvas_element.h",
@@ -2494,7 +2568,8 @@
       "types": [
         "app_bar_element",
         "app_bar_config",
-        "app_bar_button"
+        "app_bar_button",
+        "app_bar_metrics"
       ],
       "headers": [
         "include/luil/ui/app_bar_element.h"
@@ -2527,14 +2602,17 @@
         "window_placement",
         "app_host",
         "app_delegate",
-        "window_config"
+        "window_config",
+        "window_delegate",
+        "window_environment",
+        "focus_request"
       ],
       "headers": [
         "include/luil/app/app_host.h",
         "include/luil/app/app_delegate.h",
         "include/luil/win32/win32_window.h"
       ],
-      "summary": "창 하나와 여러 창을 띄우고 위치와 수명 주기를 다룬다.",
+      "summary": "창 하나와 여러 창을 띄우고 창 배치(자리·크기)의 저장·복원과 수명 주기를 다룬다.",
       "kind": "service",
       "page": "window.html",
       "anchor": "build-windows",
@@ -2563,10 +2641,13 @@
       "types": [
         "tray_icon",
         "tray_icon_event",
-        "tray_icon_action"
+        "tray_icon_action",
+        "tray_report",
+        "tray_status"
       ],
       "headers": [
-        "include/luil/app/tray_icon.h"
+        "include/luil/app/tray_icon.h",
+        "include/luil/win32/win32_window.h"
       ],
       "summary": "알림 영역에 앱 아이콘을 두고 메뉴와 클릭 이벤트를 받는다.",
       "kind": "service",
@@ -2594,10 +2675,15 @@
         "taskbar_progress",
         "taskbar_overlay",
         "taskbar_jump_list",
-        "taskbar_request"
+        "taskbar_request",
+        "taskbar_report",
+        "jump_list_report",
+        "taskbar_progress_state",
+        "taskbar_jump_task"
       ],
       "headers": [
-        "include/luil/app/taskbar.h"
+        "include/luil/app/taskbar.h",
+        "include/luil/win32/win32_window.h"
       ],
       "summary": "작업 표시줄 버튼에 진행률·오버레이 아이콘·점프 목록을 단다.",
       "kind": "service",
@@ -2623,10 +2709,13 @@
       "category": "window",
       "types": [
         "global_hotkey",
-        "key_chord"
+        "key_chord",
+        "hotkey_report",
+        "hotkey_status"
       ],
       "headers": [
-        "include/luil/app/global_hotkey.h"
+        "include/luil/app/global_hotkey.h",
+        "include/luil/win32/win32_window.h"
       ],
       "summary": "앱이 뒤에 있어도 눌리는 OS 전역 단축키를 건다. 다른 프로그램이 쓰는 조합은 걸리지 않는다.",
       "kind": "service",
@@ -2657,7 +2746,9 @@
       ],
       "headers": [
         "include/luil/ui/ui_element.h",
-        "include/luil/win32/drop_data.h"
+        "include/luil/win32/drop_data.h",
+        "include/luil/win32/win32_window.h",
+        "include/luil/macos/macos_app.h"
       ],
       "summary": "요소를 드래그해 다른 요소에 드롭하고, OS에서 드래그해 온 파일도 받는다.",
       "kind": "property",
@@ -2690,12 +2781,17 @@
         "theme_preference",
         "color_theme",
         "ui_color_palette",
-        "ui_style"
+        "ui_style",
+        "system_appearance",
+        "accent_definition",
+        "accent_color_set",
+        "high_contrast_colors"
       ],
       "headers": [
         "include/luil/theme/appearance.h",
         "include/luil/theme/ui_theme.h",
-        "include/luil/theme/ui_style.h"
+        "include/luil/theme/ui_style.h",
+        "include/luil/app/app_delegate.h"
       ],
       "summary": "시스템의 라이트·다크 설정을 따르거나 다크로 고정하고 키 컬러와 스타일을 바꾼다.",
       "kind": "service",

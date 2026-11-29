@@ -1,0 +1,793 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>드래그 앤 드롭 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — 어느 element에든 set_drag_source와 set_drop_target을 달아 드래그해 다른 element에 드롭하는 법, 같은 drop_target으로 OS에서 드래그해 온 파일·주소·텍스트를 받는 법, payload와 이벤트가 오는 길, 플랫폼 차이, 문제 해결.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+<style>
+  /* 드래그가 지나가는 길 — c-file-dialog.html과 같은 모양 */
+  .loop { display: grid; gap: 0; counter-reset: loop; border: 1px solid var(--line); border-radius: var(--r-row); overflow: hidden; }
+  .loop > div { display: grid; grid-template-columns: 2.2em 8.4em minmax(0, 1fr); gap: 10px; align-items: baseline; padding: 9px 14px; border-top: 1px solid var(--line); font-size: var(--fs-sm); background: var(--panel); }
+  .loop > div:first-child { border-top: 0; }
+  .loop > div::before { counter-increment: loop; content: counter(loop, decimal-leading-zero); font-family: var(--font-code); font-size: var(--fs-xs); color: var(--accent-ink); }
+  .loop .who { font-size: var(--fs-xs); color: var(--fg-3); }
+  @media (max-width: 560px) { .loop > div { grid-template-columns: 2.2em minmax(0, 1fr); } .loop .who { grid-column: 2; } .loop > div > span:last-child { grid-column: 2; } }
+  /* 문제 해결의 원인·해결·확인 */
+  .fix { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; margin: 0 0 6px; font-size: var(--fs-sm); }
+  .fix dt { color: var(--fg-3); font-weight: 600; }
+  .fix dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+  @media (max-width: 480px) { .fix { grid-template-columns: minmax(0, 1fr); gap: 2px; } .fix dd { margin-bottom: 6px; } }
+  /* 네 열 표는 좁은 화면에서 줄이지 않고 가로로 넘겨 본다 */
+  .t-wide { min-width: 760px; }
+</style>
+</head>
+<body data-page="c-drag-and-drop">
+<header class="topbar"></header>
+
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head c-head">
+      <div class="crumbs" data-auto></div>
+      <figure class="c-preview"><img data-preview="drag-and-drop" alt="luil이 그린 드래그 앤 드롭. 왼쪽 리스트(보고서.pdf, 사진.jpg, 메모.txt)에서 끌어 온 보고서.pdf 항목의 ghost 상자가 오른쪽 보관함 판 위에 떠 있고, 놓을 자리인 보관함 판이 강조색 테두리와 옅은 바탕으로 강조되어 있다." width="320" height="180"></figure>
+      <div class="c-title">
+        <h1>드래그 앤 드롭</h1>
+        <p class="summary">어느 element에든 <code>set_drag_source</code>를 달면 드래그할 수 있고 <code>set_drop_target</code>을 달면 드롭을 받는다. 같은 <code>drop_target</code>이 OS에서 드래그해 온 파일·주소·텍스트도 받는다. 라이브러리가 시작 판정·강조·ghost를 맡고, 무엇을 옮기고 드롭에서 무엇을 바꿀지는 앱이 정한다.</p>
+        <p class="c-types"><code>drag_source</code> <code>drop_target</code> <code>drag_payload</code> <code>drag_release</code> <code>drop_side</code> <code>drop_virtual_files</code></p>
+      </div>
+    </header>
+
+    <div class="doc-body" data-tabs>
+
+      <section class="sec" id="overview" data-tab="개요">
+        <header class="sec-head">
+          <h2>출발과 도착을 payload 하나가 잇는다</h2>
+          <p class="lede">드래그하는 쪽(<code>drag_source</code>)과 받는 쪽(<code>drop_target</code>)은 서로를 모른다. 둘은 <code>drag_payload</code> 하나로만 만나고, 라이브러리는 아무것도 옮기지 않는다. 드롭이 낸 메시지를 앱의 <code>handle</code>이 처리해 상태를 바꾼다.</p>
+        </header>
+        <div class="prose">
+          <p>용어를 먼저 정한다. <strong>드래그</strong>는 누른 채 끄는 동작이다. <strong>드롭</strong>은 드래그하던 것을 다른 element에 떨어뜨리는 일이다. 받는 곳 없이 손을 떼는 일반 동작은 "놓기"라 부르고, 그 놓기는 출발 쪽의 <code>on_unclaimed_drop</code>이 받는다. 앱이 할 일은 셋이다.</p>
+          <ul>
+            <li>끄는 element에 <code>drag_source</code>를 달고, 드래그가 시작될 때 <code>make_payload</code>가 무엇을 옮기는지 담은 <code>drag_payload</code>를 짓는다.</li>
+            <li>받는 element에 <code>drop_target</code>을 달고, <code>accepts</code>로 받을지 가르고 <code>on_drop</code>으로 드롭을 앱 메시지로 바꾼다.</li>
+            <li>OS에서 끌어 온 파일을 받으려면 창을 만들 때 <code>accept_file_drop</code>을 켠다. 받는 쪽은 같은 <code>drop_target</code>이다.</li>
+          </ul>
+          <p>모든 element가 <code>set_drag_source</code>·<code>set_drop_target</code>을 가진다(<code>ui_element</code>의 멤버). 하나를 달면 그 element는 포인터를 받는 대상이 되어 hit test에 잡힌다. 리스트·탭·테이블·도킹은 이 속성 위에 자기 설정(<code>reorder</code>, <code>drag</code>, <code>drop</code> 따위)을 얹어 두었으므로, 이미 있는 순서 바꾸기는 따로 속성을 달지 않는다.</p>
+        </div>
+
+        <h3>이 속성이 맞나</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>하고 싶은 것</th><th>쓰는 것</th><th>고르는 기준</th></tr></thead>
+            <tbody>
+              <tr><td>리스트 행의 순서를 바꾼다</td><td><code>list_config::reorder</code></td><td>같은 리스트 안의 순서 바꾸기다. 따로 속성을 달지 않는다 (<a class="xref" href="c-list.html">리스트</a>)</td></tr>
+              <tr><td>고른 행 여럿을 폴더 행에 드롭한다</td><td><code>virtual_list_config</code>의 <code>drag</code>·<code>accepts_drop</code>·<code>drop</code></td><td>행 단위로 payload와 받을 행을 앱이 정한다 (<a class="xref" href="c-virtual-list.html">가상 리스트</a>)</td></tr>
+              <tr><td>탭을 옮기거나 창 밖으로 떼어 낸다</td><td><code>tab_bar_config</code>의 <code>reorder</code>·<code>move</code>·<code>receive</code>·<code>unclaimed_drop</code></td><td>앞·뒤 자리와 다른 막대·새 창까지 탭 바가 맡는다 (<a class="xref" href="c-tab.html">탭</a>)</td></tr>
+              <tr><td>테이블 열의 순서를 바꾼다</td><td><code>table_config::reorder_column</code></td><td>같은 테이블의 머리글 칸끼리다 (<a class="xref" href="c-table.html">테이블</a>)</td></tr>
+              <tr><td>임의의 element를 끌어 다른 element에 드롭한다</td><td><code>set_drag_source</code> + <code>set_drop_target</code></td><td>이 문서다</td></tr>
+              <tr><td>탐색기·Finder에서 끌어 온 파일을 받는다</td><td><code>set_drop_target</code> + <code>accept_file_drop</code></td><td>이 문서다. 사용자가 파일을 먼저 들고 오는 경우다</td></tr>
+              <tr><td>누른 채 연속으로 반응한다 (스크롤바, 값 조절)</td><td><code>set_pointer_drag_target</code></td><td>받는 대상도 ghost도 없다. 포인터 이동을 그때그때 메시지로 바꿀 뿐이다</td></tr>
+              <tr><td>앱이 파일을 고르게 한다</td><td><a class="xref" href="c-file-dialog.html">파일 다이얼로그</a></td><td>OS의 선택 창이다. 드래그가 필요 없다</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>상태는 누가 드나</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>값</th><th>드는 쪽</th><th>자리</th></tr></thead>
+            <tbody>
+              <tr><td>드래그 중인지, ghost의 자리, 지금 받을 대상</td><td>input thread의 <code>interaction_controller</code></td><td><code>interaction_snapshot::drag</code>. 앱이 쥐지 않는다. 그리기가 읽는다</td></tr>
+              <tr><td>무엇을 옮기는지 (payload)</td><td>앱</td><td><code>make_payload</code>가 드래그가 시작될 때 한 번 짓는다</td></tr>
+              <tr><td>어디에 놓을 수 있는지</td><td>앱</td><td><code>accepts</code>(와 <code>accepts_at</code>). 드래그하는 동안 이동마다 불린다</td></tr>
+              <tr><td>드롭의 결과 (순서, 소속, 복사본)</td><td>앱</td><td><code>on_drop</code>이 낸 메시지를 logic thread의 <code>handle</code>이 처리한다</td></tr>
+              <tr><td>OS의 파일 드롭을 받을지</td><td>앱의 창 설정</td><td><code>window_config::accept_file_drop</code>. 창을 만들 때 한 번 읽는다</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>앱 안에서 시작한 드래그가 지나가는 길</h3>
+        <div class="loop" role="list">
+          <div role="listitem"><span class="who">사용자 · input</span><span>왼쪽 버튼으로 <code>drag_source</code>가 달린 element를 누르고, 창 좌표의 물리 픽셀로 <code>drag_start_distance</code>(기본 6) 이상 움직인다. 그 전에 떼면 클릭이다.</span></div>
+          <div role="listitem"><span class="who">input thread</span><span><code>make_payload(context)</code>를 불러 payload를 짓고, <code>interaction_snapshot::drag</code>를 게시한다. 출발 쪽의 <code>on_unclaimed_drop</code>은 이때 쥐어 둔다.</span></div>
+          <div role="listitem"><span class="who">input thread</span><span>포인터가 움직일 때마다 아래에서 <code>accepts</code>가 참인 가장 위의 element를 찾아 <code>hovered_drop_target</code>에 둔다. UI thread가 강조 테두리와 ghost를 그린다.</span></div>
+          <div role="listitem"><span class="who">사용자</span><span>버튼을 뗀다. Esc를 누르면 드롭 없이 드래그를 거둔다.</span></div>
+          <div role="listitem"><span class="who">input thread</span><span>받는 element가 있으면 그 <code>on_drop(payload, context)</code>가 돌려준 <code>input_action</code>들을 낸다. 없으면 출발 쪽 <code>on_unclaimed_drop</code>을 부른다.</span></div>
+          <div role="listitem"><span class="who">logic thread</span><span><code>handle</code>이 메시지를 받아 앱 상태를 고친다. 다음 frame이 새 순서·소속으로 tree를 짓는다.</span></div>
+        </div>
+
+        <h3>OS에서 끌어 온 드래그가 지나가는 길</h3>
+        <div class="loop" role="list">
+          <div role="listitem"><span class="who">사용자 · OS</span><span>탐색기·Finder·브라우저가 파일이나 주소를 끌어 창 위로 온다. 창이 <code>accept_file_drop</code>으로 받기를 켠 창이어야 한다.</span></div>
+          <div role="listitem"><span class="who">UI thread</span><span>경로(<code>files</code>)와 실린 형식 이름(<code>formats</code>)을 읽고, 포인터 자리에 받을 element가 있는지 직접 물어 OS에 "받음·안 받음"을 답한다. 같은 정보를 input thread에도 보내 강조만 세운다.</span></div>
+          <div role="listitem"><span class="who">사용자</span><span>버튼을 뗀다.</span></div>
+          <div role="listitem"><span class="who">UI thread</span><span>그 자리에서 <code>accepts</code>를 참으로 답한 element의 <code>on_drop</code>을 곧바로 부른다. 원시 데이터 객체는 이 호출 동안만 살아 있다. 돌려받은 <code>input_action</code>을 내보낸다.</span></div>
+          <div role="listitem"><span class="who">UI thread</span><span>받는 element가 없고 파일이 실려 있으면 delegate의 <code>on_file_dropped</code>를 경로 순서대로 부른다.</span></div>
+          <div role="listitem"><span class="who">logic thread</span><span><code>handle</code>이 메시지를 받아 앱 상태를 고친다.</span></div>
+        </div>
+      </section>
+
+      <section class="sec" id="usage" data-tab="사용 예">
+        <header class="sec-head">
+          <h2>드래그해서 드롭하기</h2>
+          <p class="lede">element 둘에 속성을 다는 가장 짧은 예가 먼저다. 그 뒤에 라이브러리 컴포넌트가 이미 단 드래그, OS에서 온 파일, 형식만 실린 드래그, 받는 곳 없이 놓기를 든다.</p>
+        </header>
+
+        <h3>카드를 칸에 드롭하기</h3>
+        <div class="code" data-lang="cpp" data-label="카드(출발)와 칸(도착) 한 쌍 (직접 작성)" data-compile="pre-dnd-min"><script type="text/plain">
+namespace dnd_sample {
+    constexpr luil::ui_element_kind kind_card { luil::application_element_kind(0) };
+    constexpr luil::ui_element_kind kind_slot { luil::application_element_kind(1) };
+
+    struct card_dropped_intent
+    {
+        std::u8string card {};
+        std::u8string slot {};
+    };
+
+    // 출발: 누른 채 6 물리 픽셀을 넘기면 payload를 짓는다. 옮길 것의 키와 ghost에 쓸 이름만 담는다.
+    [[nodiscard]] std::unique_ptr<luil::ui_element> make_card(const std::u8string& key, const std::u8string& name)
+    {
+        auto card { std::make_unique<luil::panel_element>(luil::ui_element_id { kind_card, key }, luil::panel_config {}) };
+        luil::drag_source drag {};
+        drag.make_payload = [name](const luil::ui_action_context& context) {
+            luil::drag_payload payload {};
+            payload.source = context.element;
+            payload.dragged_owner = context.element.owner;
+            payload.label = name;
+            return payload;
+        };
+        card->set_drag_source(std::move(drag));
+        return card;
+    }
+
+    // 도착: 안에서 시작한 카드 드래그만 받는다. 드롭하면 어느 카드가 어느 칸에 왔는지를 메시지로 낸다.
+    [[nodiscard]] std::unique_ptr<luil::ui_element> make_slot(const std::u8string& key)
+    {
+        auto slot { std::make_unique<luil::panel_element>(luil::ui_element_id { kind_slot, key }, luil::panel_config {}) };
+        luil::drop_target drop {};
+        drop.accepts = [](const luil::drag_payload& payload) { return payload.external() == false && payload.source.kind == kind_card; };
+        drop.on_drop = [key](const luil::drag_payload& payload, const luil::ui_action_context&) -> std::vector<luil::input_action> {
+            return { luil::make_app_action(card_dropped_intent { payload.dragged_owner, key }) };
+        };
+        slot->set_drop_target(std::move(drop));
+        return slot;
+    }
+}
+</script></div>
+        <script type="text/plain" id="pre-dnd-min" data-prelude>
+#include "luil/ui/panel_element.h"
+#include "luil/ui/ui_events.h"
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
+namespace sample {
+/*SAMPLE*/
+}
+</script>
+        <div class="prose">
+          <ul>
+            <li><code>make_payload</code>는 드래그가 시작되는 이동의 순간에 한 번 불린다. <code>context.element</code>가 누른 element이고, 수식 키는 그 순간의 것이다. 이 함수가 비어 있으면 드래그가 서지 않는다.</li>
+            <li><code>accepts</code>는 드래그하는 동안 포인터가 움직일 때마다 불린다. payload만 보고 가볍게 답한다. 비어 있으면 그 element는 받지 않는다. 참이면 라이브러리가 그 element에 강조 테두리를 그린다.</li>
+            <li><code>on_drop</code>은 메시지를 만들기만 한다. 순서나 소속을 바꾸는 일은 앱의 <code>handle</code>이 한다. 함수는 앱 상태를 참조로 잡지 말고 값으로 캡처한다.</li>
+            <li>밖에서 온 드래그(파일 등)는 <code>source</code>가 비어 있다. 안의 드래그만 받으려면 <code>external()</code>이 거짓인지 본다.</li>
+          </ul>
+        </div>
+        <div class="prose"><p>받는 쪽이 강조를 직접 칠할 수도 있다. 그리기에서 <code>interaction.drag->hovered_drop_target == id()</code>를 읽는다. 데모의 그림 드롭 영역이 그렇게 받는 동안만 바탕과 테두리를 바꾼다(<code>examples/demo/images_page.cpp</code> 174~190줄).</p></div>
+
+        <h3>컴포넌트가 이미 단 드래그: 여러 행을 폴더에 드롭</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/files_page.cpp:560-578" data-path="examples/demo/files_page.cpp" data-start="560"><script type="text/plain">
+        // 고른 행을 끌면 고른 것 모두가, 고르지 않은 행을 끌면 그것 하나가 간다.
+        config.drag = [selection = selection_, labels = items_](const std::u8string& key, const luil::ui_action_context&) {
+            luil::drag_payload payload {};
+            payload.dragged_owner = key;
+            if (std::find(selection.begin(), selection.end(), key) != selection.end())
+                payload.dragged_owners = selection;
+            for (const luil::virtual_list_item& item : labels)
+                if (item.key == key)
+                    payload.label = item.label;
+            payload.rejected_cursor = luil::ui_cursor::not_allowed;
+            return payload;
+        };
+        // 폴더 행에만 놓는다. 끌리는 폴더 자신은 받지 않는다 — 출발 목록까지 견주므로 보관함의 같은 키 폴더는 받는다.
+        //  - 안에서 시작한 끌기만 받는다. 밖에서 온 끌기(탐색기의 파일, 브라우저의 글·링크)는 옮길 항목 키가 없다.
+        config.accepts_drop = [](const std::u8string& key, const luil::drag_payload& payload) { return payload.external() == false && is_folder(key) && payload.carries(files_list_id, key) == false; };
+        config.drop = [](const std::u8string& key, const luil::drag_payload& payload, const luil::ui_action_context& context) {
+            std::vector<std::u8string> items { payload.dragged_owners.empty() ? std::vector<std::u8string> { payload.dragged_owner } : payload.dragged_owners };
+            return luil::make_app_action(files_drop_intent { u8"파일", key, std::move(items), context.control });
+        };
+</script></div>
+        <div class="prose">
+          <p>가상 리스트는 행마다 <code>set_drag_source</code>와 <code>set_drop_target</code>을 자기가 단다. 앱은 <code>drag</code>·<code>accepts_drop</code>·<code>drop</code> 세 함수만 준다. 고른 행을 드래그하면 <code>dragged_owners</code>에 고른 키를 모두 담아 함께 옮기고(ghost에 <code>+N</code>이 뜬다), 드롭에서는 <code>context.control</code>로 복사와 옮기기를 가른다. 자기 자신을 거절할 때는 키만 견주지 말고 <code>payload.carries(목록 id, 키)</code>로 묻는다. 목록이 payload의 <code>container</code>에 자기 id를 채우므로 다른 목록의 같은 키 행을 잘못 거절하지 않는다. 평평한 리스트의 <code>reorder</code>, 탭 바의 <code>move</code>까지 포함한 전체 조리법은 <a class="xref" href="lists.html#build-drag">드래그해서 순서 바꾸기와 폴더에 드롭</a>과 <a class="xref" href="tabs.html#build-move">탭 옮기기</a>에 있다.</p>
+        </div>
+
+        <h3>OS에서 끌어 온 파일 받기</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1749-1750" data-path="examples/demo_main.cpp" data-start="1749"><script type="text/plain">
+    // 파일을 받는다 — 노트 칸(기본 페이지·도구 창)이 대상이고 나머지는 토스트다.
+    config.accept_file_drop = true;
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/images_page.cpp:430-435" data-path="examples/demo/images_page.cpp" data-start="430"><script type="text/plain">
+        luil::drop_target drop {};
+        drop.accepts = [](const luil::drag_payload& payload) { return payload.files.empty() == false && is_supported_image(payload.files.front()); };
+        drop.on_drop = [](const luil::drag_payload& payload, const luil::ui_action_context&) -> std::vector<luil::input_action> {
+            return { luil::make_app_action(image_open_intent { payload.files.front() }) };
+        };
+        zone->set_drop_target(std::move(drop));
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1566-1572" data-path="examples/demo_main.cpp" data-start="1566"><script type="text/plain">
+            // 받는 칸이 아닌 곳에 놓인 파일의 물러섬이다.
+            // 데모는 토스트로 알린다 — 참을 돌려주므로 여러 개를 놓아도 하나다.
+            [[nodiscard]] bool on_file_dropped(luil::win32::app_host& host, const std::u8string& path) override
+            {
+                host.post_app_message(luil::app_message { toast_request_intent { u8"받은 파일: " + path, luil::toast_severity::info } });
+                return true;
+            }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><strong>창 설정.</strong> <code>accept_file_drop</code>을 켜면 주 창·보조 창·도킹 표면이 OS 드래그를 받는다. popup은 받지 않는다. 창을 만들 때 한 번만 읽는다. Windows는 COM STA가 있어야 서고, 없으면 오류 없이 꺼진다.</li>
+            <li><strong>받는 element.</strong> <code>accepts</code>가 payload의 <code>files</code>를 본다. 위 데모는 읽을 수 있는 그림 파일만 받는다. 거절한 파일은 강조도 뜨지 않고 아래의 물러섬으로 간다. <code>on_drop</code>은 UI thread에서 놓는 순간 불리고, 첫 경로를 메시지에 담아 돌려준다.</li>
+            <li><strong>받는 element가 없는 자리.</strong> 파일은 delegate의 <code>on_file_dropped</code>가 경로마다 받는다. <code>true</code>를 돌려주면 나머지 경로를 보지 않는다. 메시지를 돌려주는 훅이 아니라서 앱이 <code>post_app_message</code>로 스스로 게시한다. 경로는 셸이 준 그대로이고 절대 경로라는 보장이 없다.</li>
+          </ul>
+          <p>macOS는 <code>macos::application_config::accept_file_drop</code>이 같은 자리다. 같은 앱이 두 플랫폼에서 같은 <code>drop_target</code>을 쓴다.</p>
+        </div>
+
+        <h3>경로 없는 드래그: 브라우저의 이미지, 주소</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/windows_page.cpp:1316-1331" data-path="examples/demo/windows_page.cpp" data-start="1316"><script type="text/plain">
+        // 들어온 순간에는 형식만 보고 받는다. OS에서 온 끌기면 무엇이든 받는다 — 무엇이 실렸는지 보이는 것이 이 칸의 일이다.
+        luil::drop_target target {};
+        target.accepts = [](const luil::drag_payload& payload) { return payload.external(); };
+        // 놓는 순간 원시 데이터 객체에서 꺼낸다. OLE는 `Drop` 밖에서 꺼내지 말라고 하므로 꺼낸 값을 메시지에 담는다.
+        target.on_drop = [](const luil::drag_payload& payload, const luil::ui_action_context& context) -> std::vector<luil::input_action> {
+            docked_drop_intent drop {};
+            drop.formats = payload.formats;
+            drop.files = payload.files;
+            for (const luil::win32::dropped_virtual_file& file : luil::win32::drop_virtual_files(context.native_drop_data))
+                drop.virtual_files.push_back(file.name);
+            // 주소 형식의 이름은 플랫폼마다 다르다 (Windows `UniformResourceLocatorW`, macOS `public.url`). 도우미는 둘 다 읽는다.
+            if (payload.has_format(u8"UniformResourceLocatorW") || payload.has_format(u8"public.url"))
+                drop.url = luil::win32::drop_data_text(context.native_drop_data, u8"UniformResourceLocatorW").value_or(std::u8string {});
+            return { luil::make_app_action(std::move(drop)) };
+        };
+        column->set_drop_target(std::move(target));
+</script></div>
+        <div class="prose">
+          <p>디스크에 없는 가상 파일(브라우저가 끄는 이미지, 메일 첨부)이나 주소만 실린 드래그는 <code>files</code>가 비어 있다. "밖에서 온 드래그인가"는 <code>files.empty()</code>가 아니라 <code>payload.external()</code>로 가른다. 들어오는 순간 받을지는 <code>formats</code>(형식 이름 목록)만 보고 정하고, 내용은 <code>on_drop</code> 안에서 <code>context.native_drop_data</code>로 꺼낸다. 도우미 <code>drop_virtual_files</code>·<code>drop_data_bytes</code>·<code>drop_data_text</code>가 흔한 셋을 덮는다. 꺼낸 값은 메시지에 값으로 담는다. 원시 객체는 <code>on_drop</code>이 돌아오면 쓸 수 없다. 파일 없는 드래그는 받는 element가 없는 자리에서 <code>on_file_dropped</code>로 물러서지 않는다.</p>
+        </div>
+
+        <h3>받는 곳 없이 놓기</h3>
+        <div class="prose">
+          <p>드롭을 받은 element가 없을 때 알아야 하면 <code>drag_source::on_unclaimed_drop(payload, release)</code>를 단다. <code>release</code>가 놓은 표면과 그 표면 좌표, 창 밖인지(<code>outside</code>), 화면 좌표(<code>screen</code>), 놓는 순간의 수식 키를 준다. 탭을 창 밖에 놓아 새 창으로 떼어 낼 때 쓴다(<a class="xref" href="tabs.html#build-detach">탭 떼어 내기</a>). 이 함수는 드래그가 시작될 때 쥐어 두므로, 출발 element가 드래그하는 동안 tree에서 사라져도 불린다. Esc·캡처 상실 같은 취소와, 불투명 표면이 가린 자리에 놓은 것에는 부르지 않는다.</p>
+        </div>
+        <p class="small muted">누르고 끄는 동작을 눈으로 확인하려면 <a class="xref" href="input.html#s4">입력 문서의 "마우스 상태 기계" 실습</a>에서 A를 B로 드래그해 볼 수 있다. 그 실습의 초기화가 입력 문서의 긴 인라인 스크립트에 묶여 있어 이 문서에는 싣지 않았다.</p>
+      </section>
+
+      <section class="sec" id="config" data-tab="설정">
+        <header class="sec-head">
+          <h2>payload·출발·도착 구조체</h2>
+          <p class="lede">세 구조체가 <code>ui_element.h</code>에 있다. 달 때는 <code>set_drag_source</code>·<code>set_drop_target</code>에 <code>std::optional</code>로 주고, 빈 값을 주면 뗀다. 둘은 tree를 지을 때 정한다.</p>
+        </header>
+        <div class="code tall" data-lang="cpp" data-src="include/luil/ui/ui_element.h:219-295" data-path="include/luil/ui/ui_element.h" data-start="219"><script type="text/plain">
+    struct drag_payload
+    {
+        ui_element_id source {};
+        // 끌리는 대상의 앱 정의 키다 (ui_element_id::owner와 같은 규약).
+        // 여러 항목을 함께 끌면 대표 항목(통상 누른 항목)이다. 모두는 `dragged_owners`에 있다.
+        std::u8string dragged_owner {};
+        // drag ghost에 표시할 이름이다.
+        // 비어 있으면 dragged_owner를 대신 쓴다.
+        std::u8string label {};
+        // 참이면 tree의 기본 ghost를 그리지 않는다.
+        //  - 출발 element가 자기 방식으로 drag를 표시한다.
+        //  - **누르는 것은 ghost 하나다.** 수락 대상의 강조는 그대로 선다 —
+        //    놓을 자리를 아는 것은 이쪽뿐이라, 그림을 밖(탐색기)이 그리는 파일
+        //    끌기에도 강조는 우리 몫이다 (os-dragdrop-design.md).
+        bool custom_visual { false };
+        // drag 시작 시 포인터와 출발 element 원점의 차이다 (물리 픽셀, tree 좌표).
+        // 끌리는 그림이 잡은 지점 그대로 포인터를 따라오게 한다.
+        //  - 논리 점이 필요한 자리(`window_screen_anchor`의 client 점, dock의 떠 있는 판 자리)는 tree의 배율로 나눈다.
+        float grab_offset_x { 0.0f };
+        float grab_offset_y { 0.0f };
+        // OS에서 들어온 파일 끌기의 경로 목록이다.
+        // 비어 있지 않으면 밖에서 온 끌기이고 source·dragged_owner는 비어 있다
+        // (os-dragdrop-design.md).
+        std::vector<std::u8string> files {};
+        // 순서를 바꾸는 drop은 출발 종류와 소속 컨테이너를 함께 확인한다.
+        // 기존 위치 초기화를 보존하기 위해 끝에 둔다. 밖에서 온 끌기는 비어 있다.
+        ui_element_id container {};
+
+        // 기본 drop 강조(테두리와 목록·탭 배경)만 끈다. 수락과 drop 동작은 유지한다.
+        bool suppress_drop_highlight { false };
+
+        // 함께 끌리는 항목들의 앱 정의 키다 (앱이 고른 여러 항목을 한 번에 끈다).
+        //  - 비어 있으면 `dragged_owner` 하나를 끄는 것이다 — 지금까지의 끌기 그대로다.
+        //  - 채울 때는 `dragged_owner`도 그 안에 넣는다. 기본 ghost는 대표 항목의 이름과 나머지 개수(`+N`)를
+        //    보인다 (`drag_ghost_label_of`).
+        //  - 받는 쪽(`drop_target`)은 이 목록으로 무엇이 왔는지 알고, 놓는 순간의 수식 키(`ui_action_context`의
+        //    `control`)로 옮기기·복사를 가른다.
+        std::vector<std::u8string> dragged_owners {};
+        // 놓을 자리가 없는 곳 위의 포인터 모양이다.
+        //  - `inherit`(기본)이면 지금처럼 끄는 동안 잡은 쪽의 모양이 이어진다.
+        //  - `not_allowed`를 주면 받는 대상이 없는 자리(놓을 수 없는 행·빈 곳) 위에서 금지 모양이다. 받는 대상 위에서는
+        //    잡은 쪽의 모양이다.
+        ui_cursor rejected_cursor { ui_cursor::inherit };
+        // 포인터가 이 앱의 어느 창 위에도 없을 때의 모양이다 (창 밖으로 끌어 내 새 창으로 떼어 낼 자리).
+        //  - `inherit`(기본)이면 잡은 쪽의 모양이 이어진다. 앱이 정의한 모양(`application_cursor`)을 주면 "떼어 낸다"를
+        //    알아볼 수 있다. 실제 커서는 `window_config::resolve_cursor`가 준다.
+        //  - 창 밖에서는 ghost도 화면 위를 따로 따라온다 (`custom_visual`이 아닐 때 — multi-window-design.md).
+        ui_cursor outside_cursor { ui_cursor::inherit };
+        // OS에서 들어온 끌기에 실린 데이터 형식의 이름들이다 (데이터 객체가 알린 순서, 같은 이름은 한 번).
+        //  - 등록 형식은 OS가 준 이름 그대로다 (`FileGroupDescriptorW`, `FileContents`, `UniformResourceLocatorW`,
+        //    `HTML Format`). 표준 형식은 상수 이름이다 (`CF_HDROP`, `CF_UNICODETEXT`, `CF_DIB` …).
+        //  - 들어온 순간 받을지는 이 목록만 보고 정한다 (`drop_target::accepts`). 내용은 놓는 순간 꺼낸다
+        //    (`ui_action_context::native_drop_data`).
+        //  - 안에서 시작한 끌기는 비어 있다.
+        std::vector<std::u8string> formats {};
+
+        // OS에서 들어온 끌기인가다 (파일 경로나 데이터 형식이 실려 있다). 안에서 시작한 끌기와 가르는 판별은 이것 하나다.
+        [[nodiscard]] bool external() const noexcept
+        {
+            return files.empty() == false || formats.empty() == false;
+        }
+        // 그 이름의 형식이 실려 있는가다.
+        [[nodiscard]] bool has_format(std::u8string_view format) const noexcept;
+
+        // 이 끌기가 그 키의 항목을 싣고 있는가 (`dragged_owner` 또는 `dragged_owners`).
+        [[nodiscard]] bool carries(std::u8string_view owner) const noexcept;
+        // `from` 목록의 그 키 항목을 싣고 있는가다. 키는 목록 안에서만 유일하므로, 두 목록 사이에서 끌 때 받는
+        // 목록의 같은 키 행을 끌리는 것으로 오인하지 않게 출발 목록(`container`)까지 견준다.
+        //  - `container`가 비어 있으면(앱이 직접 지은 payload) 키만 견준다 — 지금까지의 `carries`다.
+        //  - 목록(`list_element`·`virtual_list_element`)은 행의 payload에 자기 id를 `container`로 채운다. 받는
+        //    목록의 `accepts_drop`이 자기 자신 위의 놓기를 거를 때 이것을 쓴다.
+        [[nodiscard]] bool carries(const ui_element_id& from, std::u8string_view owner) const noexcept;
+        // 끌리는 항목 수다. `dragged_owners`가 비어 있으면 `dragged_owner`가 있을 때 1이다.
+        [[nodiscard]] std::size_t dragged_count() const noexcept;
+
+        [[nodiscard]] bool operator==(const drag_payload&) const = default;
+    };
+</script></div>
+
+        <h3 id="config-payload"><code>drag_payload</code></h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>필드</th><th>기본값</th><th>뜻·주의</th></tr></thead>
+            <tbody>
+              <tr><td><code>source</code></td><td>빈 id</td><td>출발 element의 id다. 리스트·탭이 순서 바꾸기를 받을 때 종류를 이것으로 본다. 밖에서 온 드래그는 비어 있다. 리스트는 비어 있으면 <code>context.element</code>로 채운다. 직접 짓는 payload에도 넣어 두면 받는 쪽이 종류를 가를 수 있다</td></tr>
+              <tr><td><code>dragged_owner</code></td><td>빈 텍스트</td><td>끌리는 대상의 앱 정의 키다. 여럿이면 대표 항목이다</td></tr>
+              <tr><td><code>dragged_owners</code></td><td>없음</td><td>함께 끌리는 항목들의 키다. 채울 때는 <code>dragged_owner</code>도 그 안에 넣는다. 받는 쪽은 이 목록으로 무엇이 왔는지 안다</td></tr>
+              <tr><td><code>label</code></td><td>빈 텍스트</td><td>ghost에 보일 이름이다. 비면 <code>dragged_owner</code>(없으면 <code>dragged_owners</code>의 첫 키)를 쓴다. 여럿이면 나머지 수가 <code>+N</code>으로 붙는다</td></tr>
+              <tr><td><code>custom_visual</code></td><td>거짓</td><td>참이면 기본 ghost를 그리지 않는다. 출발 element가 자기 방식으로 보인다. 수락 대상의 강조는 그대로 선다. OS에서 온 드래그는 늘 참이다(그림은 탐색기가 그린다)</td></tr>
+              <tr><td><code>suppress_drop_highlight</code></td><td>거짓</td><td>기본 강조(테두리와 목록·탭 배경)만 끈다. 수락과 드롭은 그대로다</td></tr>
+              <tr><td><code>grab_offset_x</code> · <code>grab_offset_y</code></td><td>0</td><td>시작할 때 포인터와 출발 element 원점의 차이다(물리 픽셀). 끌리는 그림이 잡은 지점 그대로 따라오게 하거나 새 창의 자리를 맞출 때 쓴다</td></tr>
+              <tr><td><code>files</code></td><td>없음</td><td>OS에서 온 파일 경로다. 비어 있지 않으면 밖에서 온 드래그이고 <code>source</code>·<code>dragged_owner</code>는 비어 있다</td></tr>
+              <tr><td><code>formats</code></td><td>없음</td><td>OS 드래그에 실린 데이터 형식 이름이다(알린 순서, 같은 이름은 한 번). 안에서 시작한 드래그는 비어 있다</td></tr>
+              <tr><td><code>container</code></td><td>빈 id</td><td>출발 컨테이너(리스트·탭 바)의 id다. 목록은 행의 payload에 자기 id를 채운다. <code>carries(from, owner)</code>가 이것을 견준다</td></tr>
+              <tr><td><code>rejected_cursor</code></td><td><code>inherit</code></td><td>받는 대상이 없는 자리 위의 포인터 모양이다. <code>not_allowed</code>를 주면 그런 자리에서 금지 모양이 된다. 받는 대상 위에서는 잡은 쪽의 모양이다</td></tr>
+              <tr><td><code>outside_cursor</code></td><td><code>inherit</code></td><td>포인터가 이 앱의 어느 창 위에도 없을 때의 모양이다. 창 밖에 놓으면 새 창이 된다는 것을 알릴 때 쓴다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>멤버 함수</th><th>뜻</th></tr></thead>
+            <tbody>
+              <tr><td><code>external()</code></td><td>OS에서 온 드래그인가. 경로나 형식이 실려 있으면 참이다. 안에서 시작한 드래그와 가르는 판별은 이것 하나다</td></tr>
+              <tr><td><code>has_format(이름)</code></td><td>그 이름의 형식이 실려 있는가</td></tr>
+              <tr><td><code>carries(키)</code> · <code>carries(출발 id, 키)</code></td><td>이 드래그가 그 키의 항목을 싣고 있는가. 뒤의 것은 출발 컨테이너까지 견주어 다른 목록의 같은 키를 가린다</td></tr>
+              <tr><td><code>dragged_count()</code></td><td>끌리는 항목 수. <code>dragged_owners</code>가 비면 <code>dragged_owner</code>가 있을 때 1이다</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 id="config-source-target"><code>drag_source</code>·<code>drop_target</code>·<code>drag_release</code></h3>
+        <div class="code tall" data-lang="cpp" data-src="include/luil/ui/ui_element.h:297-353" data-path="include/luil/ui/ui_element.h" data-start="297"><script type="text/plain">
+    // 받는 대상 없이 끝난 놓기다 (`drag_source::on_unclaimed_drop`).
+    // 놓은 자리를 두 가지로 준다 — 어느 표면 위였는지와 그 표면 좌표, 그리고 화면 좌표다.
+    struct drag_release
+    {
+        // 놓은 자리의 표면이다 (표면 표식의 통상 규칙 — 비면 주 창이다).
+        //  - `outside`면 끌기가 시작된 표면이다. 아래 좌표도 그 표면 기준이라 창 밖의 값일 수 있다.
+        std::u8string surface {};
+        // 그 표면의 client 좌표다 (물리 픽셀).
+        float x { 0.0f };
+        float y { 0.0f };
+        // 이 앱의 어느 표면 위도 아니다 (바탕화면·다른 앱·작업 표시줄 위). 탭을 새 창으로 떼어 낼 자리다.
+        //  - 거짓이면 이 앱의 창 위였지만 받는 대상이 없는 자리다 (다른 창의 빈 곳). 그 창에 합칠지는 앱이 정한다.
+        bool outside { false };
+        // 놓은 자리의 화면 좌표다 (가상 화면 물리 픽셀). 모르는 플랫폼은 비운다.
+        //  - 새 창을 그 자리에 세우려면 `ui_window::screen_anchor`에 그대로 넘긴다.
+        std::optional<screen_point> screen {};
+        // 놓는 순간의 수식 키다 (`ui_action_context`와 같은 규약).
+        bool control { false };
+        bool shift { false };
+        bool alt { false };
+
+        [[nodiscard]] bool operator==(const drag_release&) const = default;
+    };
+
+    struct drag_source
+    {
+        std::function<drag_payload(const ui_action_context&)> make_payload {};
+        // 받는 대상 없이 놓였다 (창 밖에 놓았다, 창 안이지만 받는 element가 없는 자리다).
+        //  - **취소에는 부르지 않는다.** Esc, 캡처 상실, 시스템의 접촉 취소, 입력 큐 유실, 출발 표면의 소멸은 놓기가
+        //    아니다. 불투명 표면(modal·메뉴)이 가린 자리에 놓은 것도 부르지 않는다 — 그 자리는 막힌 것이지 빈 것이
+        //    아니다 (OS 파일 drop의 창 전체 물러섬과 같은 규칙, os-dragdrop-design.md).
+        //  - 끌기가 **시작될 때** 쥐어 둔다. 출발 element가 끄는 동안의 새 tree에서 사라져도 이 값으로 알린다.
+        //  - 비어 있으면 지금처럼 아무것도 내지 않는다.
+        std::function<std::vector<input_action>(const drag_payload&, const drag_release&)> on_unclaimed_drop {};
+    };
+
+    // 순서가 있는 항목의 어느 쪽에 놓는가다 (항목의 앞 반쪽이면 앞, 뒤 반쪽이면 뒤).
+    enum class drop_side
+    {
+        before,
+        after,
+    };
+
+    struct drop_target
+    {
+        std::function<bool(const drag_payload&)> accepts {};
+        std::function<std::vector<input_action>(const drag_payload&, const ui_action_context&)> on_drop {};
+        // 자리마다 받기를 가른다 (같은 항목이라도 앞 반쪽은 받고 뒤 반쪽은 받지 않는 식).
+        //  - 있으면 `accepts`가 참인 뒤에 이것도 참이어야 받는다. 좌표는 그 표면의 client 물리 픽셀이다.
+        //  - 받지 않은 자리는 아래의 대상으로 내려가 다시 찾는다 (보통 element처럼 지나친다).
+        //  - 끄는 동안 이동마다 불린다. `accepts`처럼 가볍게 둔다.
+        std::function<bool(const drag_payload&, float x, float y)> accepts_at {};
+        // 받는 쪽이 자기 강조를 그린다 (항목 사이의 틈 표시 등). 기본 강조 테두리를 그리지 않는다.
+        //  - 끄는 쪽이 끈 강조(`drag_payload::suppress_drop_highlight`)와는 다른 자리의 판단이다 — 그쪽은 모든
+        //    대상의 기본 강조를 끄고, 이쪽은 이 대상의 테두리만 자기 그림으로 바꾼다.
+        bool custom_highlight { false };
+    };
+</script></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>필드</th><th>기본값</th><th>뜻·주의</th></tr></thead>
+            <tbody>
+              <tr><td><code>drag_source::make_payload</code></td><td>빈 함수</td><td>드래그가 시작되는 이동의 순간 한 번 부른다. 비어 있으면 드래그가 서지 않는다. 던지면 반쯤 선 드래그가 남지 않는다</td></tr>
+              <tr><td><code>drag_source::on_unclaimed_drop</code></td><td>빈 함수</td><td>받는 대상 없이 놓였을 때 부른다. 취소에는 부르지 않는다. 드래그가 시작될 때 쥐어 둔다</td></tr>
+              <tr><td><code>drop_target::accepts</code></td><td>빈 함수</td><td>받을지 가른다. <strong>비어 있으면 받지 않는다.</strong> 드래그하는 동안 이동마다 불리므로 가볍게 둔다. element가 비활성이거나 보이지 않으면 부르지 않고 받지 않는다</td></tr>
+              <tr><td><code>drop_target::on_drop</code></td><td>빈 함수</td><td>놓는 순간 부른다. 낼 <code>input_action</code>들을 돌려준다. 비어 있으면 받을 수 있는 자리로 강조는 되지만 놓아도 아무 일이 없다(OS 파일 드롭이면 delegate의 <code>on_file_dropped</code>로 물러선다)</td></tr>
+              <tr><td><code>drop_target::accepts_at</code></td><td>빈 함수</td><td>자리마다 받기를 가른다. 있으면 <code>accepts</code>가 참인 뒤에 이것도 참이어야 받는다. 거절한 자리는 아래 대상으로 내려가 다시 찾는다. 좌표는 그 표면의 client 물리 픽셀이다</td></tr>
+              <tr><td><code>drop_target::custom_highlight</code></td><td>거짓</td><td>참이면 기본 강조 테두리를 그리지 않는다. 받는 쪽이 항목 사이의 틈 표시 같은 자기 강조를 그린다</td></tr>
+              <tr><td><code>drag_release</code></td><td>—</td><td><code>surface</code>·<code>x</code>·<code>y</code>(놓은 표면과 좌표), <code>outside</code>(앱의 어느 창 위도 아님), <code>screen</code>(화면 좌표), <code>control</code>·<code>shift</code>·<code>alt</code>(놓는 순간의 수식 키)다. 새 창을 그 자리에 세우려면 <code>screen</code>을 <code>ui_window::screen_anchor</code>에 넘긴다</td></tr>
+              <tr><td><code>drop_side</code></td><td>—</td><td>순서가 있는 항목의 어느 쪽에 놓는가다. <code>before</code>·<code>after</code>. 탭 바가 쓰고, 항목 앞 반쪽이면 앞이다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose"><p>드롭 대상을 직접 찾아볼 때는 <code>ui_tree::find_drop_target(x, y, payload)</code>가 가장 위의 수락 대상을 돌려주고, <code>ui_tree::drop_hit_test</code>는 불투명 표면이 가려 막힌 자리(<code>blocked</code>)인지도 함께 알린다. 테스트가 이 함수로 드롭 자리를 검증한다.</p></div>
+
+        <h3 id="config-context"><code>on_drop</code>의 문맥과 시작 거리</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>값</th><th>뜻</th></tr></thead>
+            <tbody>
+              <tr><td><code>ui_action_context::element</code></td><td>받는 element의 id다</td></tr>
+              <tr><td><code>x</code> · <code>y</code></td><td>놓은 자리다. 그 표면의 물리 픽셀 좌표다</td></tr>
+              <tr><td><code>control</code> · <code>shift</code> · <code>alt</code></td><td>놓는 순간의 수식 키다. 복사와 옮기기를 가르는 근거다. OS에서 끌어 오는 동안 키보드는 끄는 쪽 프로그램에 있어서, Windows는 OLE가 <code>Drop</code>에 실은 키 상태를, macOS는 그 순간의 수식 키(Command와 Control이 <code>control</code>)를 쓴다</td></tr>
+              <tr><td><code>native_drop_data</code></td><td>OS 드래그의 원시 데이터 객체다. Windows는 <code>IDataObject*</code>, macOS는 <code>NSPasteboard*</code>, 그 밖에는 <code>nullptr</code>다. <strong><code>on_drop</code> 호출 동안만 유효하다.</strong> UI thread에서만 온다</td></tr>
+              <tr><td><code>interaction_config::drag_start_distance</code></td><td>드래그가 시작되는 거리다. 기본 6(창 좌표의 물리 픽셀)이다</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 id="config-window">OS 파일 드래그를 켜는 설정과 물러섬 훅</h3>
+        <div class="code" data-lang="cpp" data-src="include/luil/win32/win32_window.h:368-371" data-path="include/luil/win32/win32_window.h" data-start="368"><script type="text/plain">
+        // 주 창·보조 창이 OS 파일 끌기를 받는다 (표면마다 IDropTarget 하나).
+        // 놓인 자리의 drop 대상 element가 받고, 없으면 delegate의
+        // `on_file_dropped`가 본다 (os-dragdrop-design.md).
+        bool accept_file_drop { false };
+</script></div>
+        <div class="code" data-lang="cpp" data-src="include/luil/win32/win32_window.h:465-474" data-path="include/luil/win32/win32_window.h" data-start="465"><script type="text/plain">
+        // 드롭된 파일 경로다 (절대 경로 아님 — 셸이 준 그대로).
+        // true면 소비했다는 뜻이라 다음 파일을 보지 않는다.
+        //  - 수락한 drop 대상 element가 없는 드롭의 물러섬이다.
+        //    자리가 뜻을 갖는 드롭은 element의 `drop_target`이 좌표와 함께 받는다.
+        [[nodiscard]] virtual bool on_file_dropped(app_host& host, const std::u8string& path)
+        {
+            static_cast<void>(host);
+            static_cast<void>(path);
+            return false;
+        }
+</script></div>
+        <div class="code" data-lang="cpp" data-src="include/luil/win32/drop_data.h:10-44" data-path="include/luil/win32/drop_data.h" data-start="10"><script type="text/plain">
+namespace luil::win32 {
+    // OS 끌어 놓기의 원시 데이터 객체(`ui_action_context::native_drop_data`, Win32 `IDataObject*`)에서 내용을 꺼내는
+    // 도우미다 (os-dragdrop-design.md).
+    //  - 모두 **`on_drop` 안의 UI thread**에서 부른다. OLE는 내용을 `Drop` 안에서 꺼내라고 하고, 그 밖에서는 객체가 이미
+    //    풀렸을 수 있다.
+    //  - 형식 이름은 `drag_payload::formats`의 것이다 (등록 형식은 OS 이름, 표준 형식은 `CF_*` 상수 이름).
+    //  - 실패는 빈 값이다. source가 그 형식을 싣지 않았거나, 매체를 읽지 못했거나, 상한을 넘었다.
+    //  - 원시 객체는 그대로 `IDataObject*`로 바꿔 직접 써도 된다. 도우미는 흔한 셋(가상 파일·바이트·UTF-16 글)만 덮는다.
+
+    // 가상 파일 하나다 (`FileGroupDescriptorW`). 브라우저가 끄는 그림, 메일 첨부, 압축 파일의 항목처럼 디스크에 없는 파일이다.
+    struct dropped_virtual_file
+    {
+        // source가 준 이름이다. 폴더 경로(`a\b.txt`)가 섞일 수 있다 — 저장하는 앱이 걸러서 쓴다.
+        std::u8string name {};
+        // source가 크기를 알렸으면 그 값이다.
+        std::optional<std::uint64_t> size {};
+        bool directory { false };
+    };
+
+    // 한 번에 읽을 내용의 기본 상한이다 (64 MiB). 밖의 프로그램이 정하는 매체가 메모리를 정하지 못하게 묶는다.
+    inline constexpr std::size_t default_drop_data_limit { 64u * 1024u * 1024u };
+
+    // 가상 파일 목록이다 (`FileGroupDescriptorW`). 순서가 `FileContents`의 색인이다.
+    [[nodiscard]] std::vector<dropped_virtual_file> drop_virtual_files(void* data);
+
+    // 그 형식의 내용을 바이트로 읽는다. `HGLOBAL`과 `IStream` 매체를 읽는다.
+    //  - `index`는 `FORMATETC::lindex`다. 가상 파일의 내용(`FileContents`)은 `drop_virtual_files`의 색인을 준다. 그 밖은 -1이다.
+    //  - `limit`보다 길면 빈 값이다 (잘린 내용을 온전한 것처럼 돌려주지 않는다).
+    //  - `HGLOBAL` 매체는 할당 크기만큼 읽는다. 할당은 내용보다 클 수 있어 꼬리가 붙는다 — 가상 파일은
+    //    `dropped_virtual_file::size`가 있으면 그 길이로 자른다. 글 형식은 `drop_data_text`가 첫 NUL에서 끊는다.
+    [[nodiscard]] std::optional<std::vector<std::byte>> drop_data_bytes(void* data, std::u8string_view format, int index = -1, std::size_t limit = default_drop_data_limit);
+
+    // UTF-16 글 형식의 내용을 UTF-8로 읽는다 (`CF_UNICODETEXT`, `UniformResourceLocatorW` …). 첫 NUL에서 끝난다.
+    [[nodiscard]] std::optional<std::u8string> drop_data_text(void* data, std::u8string_view format, std::size_t limit = default_drop_data_limit);
+}
+</script></div>
+        <div class="prose"><p>macOS의 설정은 <code>macos::application_config::accept_file_drop</code>이고, 같은 훅은 앱의 delegate가 <code>win32::window_delegate</code>를 구현했을 때만 불린다. <code>drop_data.h</code>의 도우미는 두 플랫폼이 같은 이름으로 구현한다. 모두 <code>on_drop</code> 안의 UI thread에서 부르고, 실패는 빈 값이다. 한 번에 읽는 내용은 64 MiB(<code>default_drop_data_limit</code>)까지이고, 넘으면 잘린 값 대신 빈 값이다.</p></div>
+      </section>
+
+      <section class="sec" id="events" data-tab="이벤트">
+        <header class="sec-head">
+          <h2>드래그의 단계마다 오는 것</h2>
+          <p class="lede">앱 안의 드래그는 input thread가, OS에서 온 드래그의 드롭은 UI thread가 앱의 함수를 부른다. 함수가 돌려준 <code>input_action</code>이 앱 메시지가 되어 logic thread의 <code>handle</code>로 간다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t t-wide">
+            <thead><tr><th>일어난 것</th><th>나오는 것</th><th>thread</th><th>앱이 할 일</th></tr></thead>
+            <tbody>
+              <tr><td>누른 채 시작 거리를 넘음 (왼쪽 버튼)</td><td><code>make_payload(context)</code></td><td>input</td><td>옮길 것의 키·이름을 payload에 담는다. 자리는 누른 자리이고 수식 키는 이 이동의 순간이다</td></tr>
+              <tr><td>드래그하는 동안 이동</td><td><code>accepts(payload)</code>, 있으면 <code>accepts_at(payload, x, y)</code></td><td>input</td><td>가볍게 답한다. 앱 상태를 참조로 잡지 않는다</td></tr>
+              <tr><td>받는 element 위에서 놓음</td><td><code>on_drop(payload, context)</code></td><td>input</td><td>메시지를 만든다. <code>context.control</code>로 복사·옮기기를 가른다</td></tr>
+              <tr><td>받는 element 없이 놓음 (창 밖, 창 안의 빈 자리)</td><td><code>on_unclaimed_drop(payload, release)</code></td><td>input</td><td>새 창 만들기 같은 일을 정한다. 달지 않았으면 아무 일도 없다</td></tr>
+              <tr><td>Esc, 포인터 잃음(캡처 상실), 시스템의 접촉 취소, 입력 큐 유실, 출발 표면이 사라짐</td><td>아무것도 오지 않는다. <code>on_unclaimed_drop</code>도 없다</td><td>—</td><td>취소는 놓기가 아니다. 앱 상태는 드래그 전 그대로다</td></tr>
+              <tr><td>불투명 표면(modal·메뉴·토스트)이 가린 자리에 놓음</td><td>아무것도 오지 않는다</td><td>—</td><td>그 자리는 빈 곳이 아니라 막힌 곳이다</td></tr>
+              <tr><td>OS 드래그가 창에 들어옴·이동·나감</td><td>강조와 커서 답만 선다. <code>accepts</code>는 UI thread에서 OS 답을 정하려고, input thread에서 강조를 세우려고 불린다</td><td>UI · input</td><td><code>accepts</code>는 두 thread에서 불려도 안전한 순수 판정으로 둔다</td></tr>
+              <tr><td>OS 드래그를 받는 element 위에서 놓음</td><td><code>on_drop(payload, context)</code>. <code>context.native_drop_data</code>에 원시 객체</td><td>UI</td><td>필요한 값을 <code>on_drop</code> 안에서 꺼내 메시지에 값으로 담는다</td></tr>
+              <tr><td>OS 파일을 받는 element 없는 자리에 놓음</td><td><code>on_file_dropped(host, path)</code>, 경로마다</td><td>UI</td><td>직접 게시한다. <code>true</code>를 돌려주면 나머지 경로를 보지 않는다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <ul>
+            <li>드래그는 표면을 넘는다. 한 창에서 시작한 드래그가 이 앱의 다른 창 위에 오면 그 창의 tree에서 받을 자리를 찾고 ghost와 강조도 그 창에 선다. 출발 표면이 사라지면 드래그도 거둔다.</li>
+            <li>포인터가 이 앱의 어느 창 위에도 없을 때 Windows는 기본 ghost를 화면 위에 따로 따라오게 그린다(<code>custom_visual</code>이면 그리지 않는다). macOS에서 같은 것은 코드에서 찾지 못했다.</li>
+            <li>터치에서는 누르고 빠르게 쓸면 스크롤이고, 흘릴 창이 없거나 시간 창(<code>touch_gesture_config::pan_start_time</code>, 400ms)이 지난 뒤 허용치(<code>press_move_tolerance</code>)를 넘게 움직이면 드래그가 선다. 입력 문서의 터치 제스처 절에 값이 있다.</li>
+          </ul>
+        </div>
+        <div class="callout key"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">드롭은 메시지로 끝난다</span>라이브러리는 순서도 소속도 바꾸지 않는다. <code>on_drop</code>이 돌려준 메시지를 앱이 처리해 상태를 고치고, 다음 frame이 그 상태로 tree를 짓는다. 메시지를 처리하지 않으면 강조까지 뜨고도 아무 일이 없다.</div></div>
+      </section>
+
+      <section class="sec" id="keyboard" data-tab="키보드·접근성">
+        <header class="sec-head">
+          <h2>드래그는 포인터의 일이다</h2>
+          <p class="lede">드래그 앤 드롭은 마우스·펜·터치로만 시작한다. 키보드로 드래그를 시작하거나 드롭하는 길은 이 속성에 없고, 키는 취소(Esc)만 있다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>입력</th><th>동작</th><th>근거</th></tr></thead>
+            <tbody>
+              <tr><td>드래그하는 중의 Esc</td><td>드래그를 거두고 키를 소비한다. 앱 정책의 <code>on_key</code>까지 가지 않는다</td><td><code>src/ui/ui_interaction.cpp</code> 3686~3690줄</td></tr>
+              <tr><td>놓는 순간의 Ctrl 등 수식 키</td><td>드롭의 <code>context.control</code>·<code>shift</code>·<code>alt</code>로 앱에 간다. 복사·옮기기를 가르는 근거다</td><td><code>include/luil/ui/ui_element.h</code> 91~102줄</td></tr>
+              <tr><td>보조 기술의 명령</td><td>드래그나 드롭에 해당하는 명령이 없다 (<code>access_command</code>는 실행·토글·선택·펼침·값·선택 더하기·스크롤)</td><td><code>include/luil/ui/accessibility.h</code> 187~208줄</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <ul>
+            <li>키보드와 보조 기술 사용자가 같은 일을 하려면 앱이 다른 길을 둔다. 리스트 행의 "위로 옮기기·아래로 옮기기", 컨텍스트 메뉴의 "다른 폴더로 이동" 같은 명령이다. 드래그가 유일한 길이 되지 않게 한다.</li>
+            <li>ghost와 강조 테두리는 그리기일 뿐이다. 접근 tree에 서지 않고 보조 기술에 알려지지 않는다(접근 정보를 만드는 코드를 찾지 못했다). 드롭의 결과는 앱이 상태를 바꿔 새로 짓는 tree에서 읽힌다.</li>
+            <li>포인터 모양은 기본으로 잡은 쪽의 모양이 이어지고, <code>rejected_cursor</code>·<code>outside_cursor</code>로 받을 수 없는 자리와 창 밖을 구별해 보일 수 있다.</li>
+            <li>드롭 결과를 색만으로 알리지 않는다. 드롭한 항목이 어디로 갔는지를 텍스트로도 알린다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="platforms" data-tab="플랫폼">
+        <header class="sec-head">
+          <h2>플랫폼마다 다른 것</h2>
+          <p class="lede">앱 안의 드래그는 플랫폼 공통 코드다. 다른 것은 OS에서 온 드래그를 받는 길이다. Windows와 macOS에서만 되고, Android와 iOS에는 없다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t t-wide">
+            <thead><tr><th></th><th>Windows</th><th>macOS</th><th>Android · iOS</th></tr></thead>
+            <tbody>
+              <tr><td>앱 안의 드래그</td><td colspan="3">같은 코드(<code>interaction_controller</code>)다. 마우스·펜은 시작 거리 6, 터치는 스크롤과 가르는 시간 창을 따른다. Android·iOS는 터치로 서야 하고, 이 문서를 쓰며 기기에서 돌려 확인하지 않았다</td></tr>
+              <tr><td>OS에서 온 드래그</td><td>OLE <code>IDropTarget</code>이다. <code>accept_file_drop</code>을 켠 주 창·보조 창·도킹 표면마다 등록한다</td><td><code>NSDraggingDestination</code>이다. 같은 창들에 파일 URL·주소·텍스트·PNG·TIFF를 등록한다</td><td>없다. 받는 코드가 host에 없고 <code>accept_file_drop</code>에 해당하는 설정도 없다</td></tr>
+              <tr><td>켜는 설정</td><td><code>window_config::accept_file_drop</code></td><td><code>macos::application_config::accept_file_drop</code></td><td>—</td></tr>
+              <tr><td>COM</td><td>STA가 있어야 한다(<code>com_sta_scope</code>가 <code>OleInitialize</code>를 부른다). 없으면 등록이 실패하고 오류 없이 꺼진다</td><td>해당 없음</td><td>—</td></tr>
+              <tr><td>OS에 답하는 효과</td><td>복사만 답한다. 이동을 답하면 source가 원본을 지우는데 앱은 읽기만 하므로 이동·링크는 답하지 않는다. 복사를 허락하지 않는 source는 받지 않는다</td><td>늘 복사다</td><td>—</td></tr>
+              <tr><td>읽는 상한</td><td>경로 1,024개(<code>max_dropped_paths</code>), 형식 256개(<code>max_drag_formats</code>). 넘는 것은 버린다</td><td>코드에서 경로·형식 수의 상한을 찾지 못했다</td><td>—</td></tr>
+              <tr><td>형식 이름</td><td>표준 형식은 상수 이름(<code>CF_HDROP</code>, <code>CF_UNICODETEXT</code> …), 등록 형식은 OS 이름(<code>FileGroupDescriptorW</code>, <code>UniformResourceLocatorW</code> …)</td><td>붙여넣기 판의 형식 이름(UTI)이다. 도우미는 흔한 Windows 이름을 같은 뜻의 형식으로 옮겨 읽는다</td><td>—</td></tr>
+              <tr><td>원시 객체</td><td><code>IDataObject*</code></td><td><code>NSPasteboard*</code></td><td>—</td></tr>
+              <tr><td>가상 파일</td><td><code>drop_virtual_files</code>가 이름·크기·폴더 여부를 주고, <code>drop_data_bytes</code>가 <code>FileContents</code>를 색인으로 읽는다</td><td>파일 약속(<code>NSFilePromiseReceiver</code>)이다. 이름만 읽고 내용은 읽지 못한다(빈 값)</td><td>—</td></tr>
+              <tr><td>형식만 실린 드래그</td><td>파일이 없으면 창 전체 물러섬이 없다. 그 자리의 element가 받을 때만 복사를 답한다</td><td>같다</td><td>—</td></tr>
+              <tr><td>가린 자리</td><td>modal·메뉴·토스트 같은 불투명 표면이 가린 자리는 "받지 않음"을 답한다. 가림 밖으로 옮기면 다시 받음이 된다</td><td>같다</td><td>—</td></tr>
+              <tr><td>popup</td><td>드롭을 등록하지 않는다</td><td>받지 않는다</td><td>—</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <ul>
+            <li>근거는 <code>src/win32/win32_drop.cpp</code>, <code>src/win32/win32_drop.h</code>, <code>src/win32/window_surface.cpp</code> 432~539줄, <code>src/macos/macos_app.mm</code> 1241~1322줄·3980~4040줄, <code>src/macos/drop_data_macos.mm</code>, <code>src/ui/ui_interaction.cpp</code>다. Android와 iOS의 host 소스에는 드래그를 받는 코드가 없다.</li>
+            <li>macOS의 <code>context.control</code>은 Command와 Control을 모두 포함한다. 앱 안 드래그에서 수식 키가 플랫폼마다 어떻게 오는지는 코드에서 확인하지 않았다.</li>
+            <li>이 표는 소스를 읽어 모은 것이다. 직접 돌려 확인하지 않았다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="troubleshooting" data-tab="문제 해결">
+        <header class="sec-head">
+          <h2>드래그 앤 드롭이 조용히 틀릴 때</h2>
+          <p class="lede">오류 없이 드래그가 시작되지 않거나, 강조가 안 뜨거나, 드롭이 아무 일도 하지 않는 자리들이다. 문제 상황마다 원인, 해결, 확인 방법을 적었다.</p>
+        </header>
+
+        <h3>드래그가 시작되지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd><code>make_payload</code>가 비어 있다. 누른 자리에 눌림을 받는 자식(버튼, 텍스트 칸, 액션이 달린 element)이 있어 그 자식이 눌림의 임자가 된다. 누른 자리가 <code>drag_source</code>를 단 element 자신이 아니다. 왼쪽 버튼이 아니다. 시작 거리 6을 넘기기 전에 뗐다(클릭이다). element가 비활성이다. 같은 element에 <code>pointer_drag_target</code>도 달았다(<code>pointer_drag_target</code>이 이기므로 드래그 앤 드롭 후보를 세우지 않는다).</dd>
+          <dt>해결</dt><dd>드래그하려는 자리를 덮는 가장 안쪽 element에 <code>set_drag_source</code>를 단다. 내용이 액션을 가진 자식이면 그 자식에 달거나 자식을 눌림에서 빼 준다. 한 element에 <code>pointer_drag_target</code>과 <code>drag_source</code>를 함께 달지 않는다.</dd>
+          <dt>확인</dt><dd>누르고 6 물리 픽셀 넘게 움직이면 <code>interaction_snapshot::drag</code>가 생기고 ghost가 보인다.</dd>
+        </dl>
+
+        <h3>드롭 대상 위에서 강조가 뜨지 않고 놓아도 받지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd><code>accepts</code>가 비어 있거나 거짓을 돌려준다. payload를 잘못 읽는다(밖에서 온 드래그는 <code>source</code>가 비어 있다). 대상 element가 비활성이거나 보이지 않거나 자르는 컨테이너 밖이다. 위에 뜬 불투명 표면(modal, 메뉴, 토스트)이 그 자리를 가린다. 목록 행의 자기 자리는 받지 않는다.</dd>
+          <dt>해결</dt><dd><code>accepts</code>가 payload의 <code>source</code>·<code>dragged_owner</code>·<code>external()</code>를 올바르게 보는지 확인한다. 막힌 자리에서는 가린 표면을 닫거나 대상을 그 표면 안에 둔다.</dd>
+          <dt>확인</dt><dd>테스트에서 <code>ui_tree::find_drop_target(x, y, payload)</code>가 그 element를 돌려준다. <code>drop_hit_test</code>의 <code>blocked</code>가 거짓이다.</dd>
+        </dl>
+
+        <h3>강조는 뜨는데 놓아도 아무 일이 없다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd><code>on_drop</code>이 비어 있다(받을 수 있는 자리로 강조되고 놓으면 아무 일이 없다). <code>on_drop</code>이 빈 목록을 돌려준다. 돌려준 메시지를 <code>handle</code>이 처리하지 않는다.</dd>
+          <dt>해결</dt><dd><code>on_drop</code>이 앱 메시지를 돌려주게 하고, <code>handle</code>에서 그 메시지로 상태를 고친다. 상태를 고쳤어도 다음 frame의 tree가 그 상태를 읽어야 화면이 바뀐다.</dd>
+          <dt>확인</dt><dd>드롭하면 <code>handle</code>에 메시지가 한 번 온다.</dd>
+        </dl>
+
+        <h3>자기 자신이나 다른 목록의 같은 키 행을 잘못 거절한다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>키만 견주어 거절했다. 두 리스트에 같은 키의 행이 있으면 다른 리스트에서 온 드래그를 자기 자신으로 오인한다.</dd>
+          <dt>해결</dt><dd><code>payload.carries(목록 id, 키)</code>로 출발 컨테이너까지 견준다. 목록은 행의 payload에 자기 id를 <code>container</code>로 채운다.</dd>
+          <dt>확인</dt><dd>같은 키의 폴더가 있는 다른 리스트에서 끌어 온 항목을 받는다.</dd>
+        </dl>
+
+        <h3>창 밖이나 빈 자리에 놓았는데 아무 일이 없다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>받는 element가 없는 놓기는 출발 쪽의 <code>on_unclaimed_drop</code>이 받는다. 달지 않았으면 아무것도 오지 않는다. Esc나 캡처 상실로 취소된 드래그와 불투명 표면이 가린 자리에는 이 함수도 불리지 않는다.</dd>
+          <dt>해결</dt><dd>창 밖에 놓는 동작이 의미가 있으면 <code>on_unclaimed_drop</code>을 달고 <code>release.outside</code>·<code>release.screen</code>으로 처리한다.</dd>
+          <dt>확인</dt><dd>창 밖에 놓으면 <code>release.outside</code>가 참인 호출이 온다.</dd>
+        </dl>
+
+        <h3>파일을 창에 드롭해도 받지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd><code>accept_file_drop</code>을 켜지 않았다. Windows에서 <code>com_sta_scope</code>가 없어 등록이 오류 없이 실패했다. 드롭한 곳이 popup이다. 불투명 표면이 가린 자리다. <code>accepts</code>가 <code>files</code>만 보는데 파일 없이 형식만 실린 드래그다.</dd>
+          <dt>해결</dt><dd>창 설정에서 <code>accept_file_drop</code>을 켜고, 진입점에서 <code>com_sta_scope</code>를 쥔다(Windows). 받는 자리가 없는 파일은 delegate의 <code>on_file_dropped</code>로 받는다.</dd>
+          <dt>확인</dt><dd>창 위에 파일을 끌어 오면 포인터가 "받음"을 보이고, 놓으면 <code>on_drop</code>이나 <code>on_file_dropped</code>가 불린다.</dd>
+        </dl>
+
+        <h3>브라우저에서 끌어 온 이미지나 주소를 받지 못한다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>그 드래그는 경로 없이 형식만 싣는다. <code>files</code>가 비어 있어 <code>accepts</code>가 거절했거나, 받는 element가 없는 자리라 <code>on_file_dropped</code>로도 물러서지 않았다.</dd>
+          <dt>해결</dt><dd><code>accepts</code>에서 <code>external()</code>이나 <code>has_format</code>으로 받고, <code>on_drop</code> 안에서 <code>native_drop_data</code>와 <code>drop_virtual_files</code>·<code>drop_data_bytes</code>·<code>drop_data_text</code>로 내용을 꺼낸다. 형식 이름은 플랫폼마다 다르므로 둘을 모두 본다(<code>UniformResourceLocatorW</code>, <code>public.url</code>).</dd>
+          <dt>확인</dt><dd>드롭한 뒤 메시지에 형식 이름과 꺼낸 값이 담겨 있다.</dd>
+        </dl>
+
+        <h3><code>on_drop</code> 밖에서 원시 데이터 객체를 쓰면 틀린다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd><code>native_drop_data</code>는 <code>on_drop</code> 호출 동안만 유효하다. 포인터를 쥐어 두거나 다른 thread로 넘기면 이미 풀린 객체를 읽는다.</dd>
+          <dt>해결</dt><dd><code>on_drop</code> 안에서 필요한 값(경로, 텍스트, 바이트)을 꺼내 메시지에 값으로 담는다. 포인터는 메시지에 싣지 않는다.</dd>
+          <dt>확인</dt><dd>메시지 구조체에 포인터 필드가 없다.</dd>
+        </dl>
+
+        <h3>여러 파일을 드롭했는데 하나만 처리한다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd><code>on_file_dropped</code>가 <code>true</code>를 돌려주면 나머지 경로를 보지 않는다. <code>on_drop</code>의 payload에는 경로가 모두 있는데 첫 경로만 썼다.</dd>
+          <dt>해결</dt><dd>모든 경로를 처리하려면 <code>false</code>를 돌려주고 경로마다 게시한다. <code>on_drop</code>에서는 <code>payload.files</code>를 모두 메시지에 담는다.</dd>
+          <dt>확인</dt><dd>세 파일을 드롭하면 세 번(또는 경로 셋이 든 한 번) 앱에 닿는다.</dd>
+        </dl>
+
+        <h3>큰 드롭이 잘리거나 비어 온다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>Windows는 경로를 1,024개까지, 형식을 256개까지만 읽는다. <code>drop_data_bytes</code>·<code>drop_data_text</code>는 한 번에 64 MiB를 넘으면 잘린 값이 아니라 빈 값을 준다.</dd>
+          <dt>해결</dt><dd>경로가 아주 많은 드롭은 상한을 알고 처리한다. 큰 내용은 <code>limit</code> 인자를 늘리되 메모리를 감당할 만큼만 늘린다.</dd>
+          <dt>확인</dt><dd>상한 안의 드롭은 모두 읽힌다.</dd>
+        </dl>
+
+        <h3>끄는 중에 화면이 끊긴다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd><code>accepts</code>와 <code>accepts_at</code>는 드래그하는 동안 포인터 이동마다 불린다. 그 안에서 앱 상태를 훑거나 파일을 열면 입력이 밀린다.</dd>
+          <dt>해결</dt><dd>payload의 몇 필드만 보는 순수한 판정으로 둔다. 무거운 확인은 드롭 뒤 <code>handle</code>에서 하고 실패하면 알린다.</dd>
+          <dt>확인</dt><dd><code>accepts</code>에 앱 상태 접근이 없다.</dd>
+        </dl>
+
+        <h3 id="faq">자주 묻는 질문</h3>
+        <div class="faq-list">
+          <details class="faq"><summary><code>accepts</code>와 <code>on_drop</code>은 어느 thread에서 불리나?</summary><div class="faq-a"><p class="faq-short">앱 안의 드래그는 둘 다 input thread, OS에서 온 드래그는 <code>on_drop</code>이 UI thread다.</p><p>OS 드래그의 <code>accepts</code>는 OS에 답하려고 UI thread에서, 강조를 세우려고 input thread에서 불린다. 그래서 둘 다 순수한 판정으로 둔다. 어느 쪽이든 돌려준 메시지는 logic thread의 <code>handle</code>이 받는다.</p></div></details>
+          <details class="faq"><summary>복사와 옮기기는 어떻게 가르나?</summary><div class="faq-a"><p class="faq-short">앱이 <code>on_drop</code>의 <code>context.control</code>(놓는 순간의 Ctrl)로 가른다.</p><p>라이브러리는 무엇도 옮기지 않으므로 의미는 앱이 정한다. OS에서 온 드래그에는 OS에 늘 복사를 답한다. 앱이 이동으로 처리해도 원본은 끄는 쪽이 지우지 않는다.</p></div></details>
+          <details class="faq"><summary>여러 항목을 함께 드래그하려면?</summary><div class="faq-a"><p class="faq-short">payload의 <code>dragged_owners</code>에 키를 모두 담는다.</p><p><code>dragged_owner</code>도 그 안에 넣는다. 기본 ghost가 대표 항목 이름과 나머지 수(<code>+N</code>)를 보이고, 리스트는 함께 끌리는 행을 흐리게 남긴다.</p></div></details>
+          <details class="faq"><summary>ghost의 모양을 바꾸려면?</summary><div class="faq-a"><p class="faq-short"><code>label</code>로 이름을 바꾸거나 <code>custom_visual</code>을 참으로 하고 출발 element가 자기 방식으로 그린다.</p><p><code>custom_visual</code>이 눌러 두는 것은 ghost 하나다. 받는 쪽의 강조 테두리는 그대로 서고, 그것까지 끄려면 <code>suppress_drop_highlight</code>를 쓴다.</p></div></details>
+          <details class="faq"><summary>다른 창으로 드롭할 수 있나?</summary><div class="faq-a"><p class="faq-short">된다. 드래그는 이 앱의 창을 넘는다.</p><p>포인터가 다른 창 위에 오면 그 창의 tree에서 받을 자리를 찾는다. 출발 창이 닫히면 드래그를 거둔다.</p></div></details>
+          <details class="faq"><summary>드래그 시작 거리를 바꾸려면?</summary><div class="faq-a"><p class="faq-short"><code>interaction_config::drag_start_distance</code>다. 기본은 6(창 좌표의 물리 픽셀)이다.</p><p>터치는 이 값 대신 터치 제스처 규칙을 따른다.</p></div></details>
+          <details class="faq"><summary>드롭한 자리의 좌표는?</summary><div class="faq-a"><p class="faq-short"><code>context.x</code>·<code>y</code>다. 그 표면의 물리 픽셀 좌표다.</p><p>받는 element 안의 상대 위치는 앱이 element의 <code>bounds()</code>와 견주어 계산한다.</p></div></details>
+          <details class="faq"><summary>탭 바에서 탭을 창 밖으로 떼어 내려면?</summary><div class="faq-a"><p class="faq-short">탭 바의 <code>unclaimed_drop</code>을 단다.</p><p>그 위에서 이 속성의 <code>on_unclaimed_drop</code>이 불린다. 자세한 조리법은 <a class="xref" href="tabs.html#build-detach">탭 떼어 내기</a>에 있다.</p></div></details>
+          <details class="faq"><summary>파일을 창 아무 데나 드롭해도 받으려면?</summary><div class="faq-a"><p class="faq-short"><code>accept_file_drop</code>과 <code>window_delegate::on_file_dropped</code>다. 자리가 뜻을 가지면 element의 <code>drop_target</code>이다.</p><p>받는 element가 없는 자리의 파일은 delegate로 물러선다.</p></div></details>
+        </div>
+      </section>
+
+      <section class="sec" id="related" data-tab="관련">
+        <header class="sec-head">
+          <h2>함께 보는 문서</h2>
+          <p class="lede">이 속성을 이미 쓰는 컴포넌트, 긴 조리법, 입력이 오는 길의 개념이다.</p>
+        </header>
+        <h3>관련 컴포넌트</h3>
+        <ul class="hub-list">
+          <li><a href="c-list.html"><span class="hub-t">리스트</span><span class="hub-d"><code>reorder</code> 하나로 행의 순서 바꾸기가 선다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-virtual-list.html"><span class="hub-t">가상 리스트</span><span class="hub-d"><code>drag</code>·<code>accepts_drop</code>·<code>drop</code>으로 여러 행을 폴더에 드롭한다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-tab.html"><span class="hub-t">탭</span><span class="hub-d">순서 바꾸기, 다른 막대로 옮기기, 창 밖으로 떼어 내기다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-table.html"><span class="hub-t">테이블</span><span class="hub-d">머리글 칸을 끌어 열의 순서를 바꾼다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-dock.html"><span class="hub-t">도킹 레이아웃</span><span class="hub-d">드롭으로 판을 붙이고 떼는 레이아웃이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-text-input.html"><span class="hub-t">한 줄 입력</span><span class="hub-d">데모가 파일 드롭을 받는 칸으로 쓴다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-file-dialog.html"><span class="hub-t">파일 다이얼로그</span><span class="hub-d">드래그 없이 OS 창으로 파일을 고르게 하는 길이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-window.html"><span class="hub-t">창</span><span class="hub-d"><code>accept_file_drop</code>과 <code>window_delegate</code>다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+        <h3>조리법</h3>
+        <ul class="hub-list">
+          <li><a href="window.html#build-drop"><span class="hub-t">파일 드래그 앤 드롭</span><span class="hub-d">창 설정, 자리에 드롭된 파일, 받는 자리가 없는 파일, 경로 없는 드래그다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="lists.html#build-drag"><span class="hub-t">드래그해서 순서 바꾸기와 폴더에 드롭</span><span class="hub-d">리스트의 <code>reorder</code>와 가상 리스트의 세 함수다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="tabs.html#build-move"><span class="hub-t">탭 옮기기</span><span class="hub-d"><code>move</code>와 <code>drop_side</code>다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="tabs.html#build-detach"><span class="hub-t">탭 떼어 내기</span><span class="hub-d"><code>on_unclaimed_drop</code>으로 새 창을 세운다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+        <h3>개념</h3>
+        <ul class="hub-list">
+          <li><a href="input.html#s4"><span class="hub-t">클릭·더블클릭·drag 실습</span><span class="hub-d">누른 채 6px을 넘기면 클릭이 아니라 드래그가 서는 판정이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="input.html"><span class="hub-t">입력의 네 정거장</span><span class="hub-d">OS 입력이 input thread의 판정을 거쳐 메시지가 되는 길이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="ui-tree.html"><span class="hub-t">불변 UI tree</span><span class="hub-d">드롭 대상을 찾는 <code>find_drop_target</code>가 걷는 tree다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="threads.html"><span class="hub-t">스레드 모델</span><span class="hub-d">UI·input·logic 세 thread가 나눠 맡는 일이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+      </section>
+
+      <!-- auto:headers — tools/gen_pages.py가 manifest.json에서 채운다. 손으로 고치지 않는다. -->
+      <section class="sec" id="headers" data-toc="관련 헤더">
+        <header class="sec-head">
+          <h2>이 문서가 다루는 헤더</h2>
+          <p class="lede">이 문서의 내용이 기대는 공개 헤더다. 기호를 누르면 API 찾아보기에서 주석과 선언 원문을 본다.</p>
+        </header>
+        <div class="hdr-list">
+          <div class="hdr">
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/macos/macos_app.h" target="_blank" rel="noopener">include/luil/macos/macos_app.h</a><span class="n">최상위 기호 6</span></div>
+            <div class="hdr-syms"><a href="api.html#macos--activation-policy" title="열거형"><span class="kb e">E</span>activation_policy</a><a href="api.html#macos--application-config" title="구조체"><span class="kb t">S</span>application_config</a><a href="api.html#macos--application-environment" title="구조체"><span class="kb t">S</span>application_environment</a><a href="api.html#macos--run-application" title="함수"><span class="kb f">f</span>run_application</a><a href="api.html#macos--system-cursor" title="함수"><span class="kb f">f</span>system_cursor</a><a href="api.html#macos--command-line-arguments" title="함수"><span class="kb f">f</span>command_line_arguments</a></div>
+          </div>
+          <div class="hdr">
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/ui_element.h" target="_blank" rel="noopener">include/luil/ui/ui_element.h</a><span class="n">최상위 기호 60</span></div>
+            <div class="hdr-syms"><a href="api.html#rect-f" title="구조체"><span class="kb t">S</span>rect_f</a><a href="api.html#point-f" title="구조체"><span class="kb t">S</span>point_f</a><a href="api.html#size-f" title="구조체"><span class="kb t">S</span>size_f</a><a href="api.html#bands-outside" title="함수"><span class="kb f">f</span>bands_outside</a><a href="api.html#focus-axis" title="열거형"><span class="kb e">E</span>focus_axis</a><a href="api.html#ui-trigger" title="열거형"><span class="kb e">E</span>ui_trigger</a><a href="api.html#ui-trigger-count" title="상수"><span class="kb ">k</span>ui_trigger_count</a><a href="api.html#ui-action-context" title="구조체"><span class="kb t">S</span>ui_action_context</a><a href="api.html#text-measurer" title="별칭"><span class="kb t">=</span>text_measurer</a><a href="api.html#default-text-measurer" title="함수"><span class="kb f">f</span>default_text_measurer</a><a href="api.html#default-code-text-measurer" title="함수"><span class="kb f">f</span>default_code_text_measurer</a><a href="api.html#styled-text-measurer" title="함수"><span class="kb f">f</span>styled_text_measurer</a><a href="api.html#text-span-query" title="구조체"><span class="kb t">S</span>text_span_query</a><a href="api.html#text-input-snapshot" title="구조체"><span class="kb t">S</span>text_input_snapshot</a><a href="api.html#text-caret-position" title="구조체"><span class="kb t">S</span>text_caret_position</a><a href="api.html#ui-action" title="별칭"><span class="kb t">=</span>ui_action</a><a href="api.html#make-message-action" title="함수"><span class="kb f">f</span>make_message_action</a><a href="api.html#access-handler" title="별칭"><span class="kb t">=</span>access_handler</a><a href="api.html#key-handler" title="별칭"><span class="kb t">=</span>key_handler</a><a href="api.html#drag-payload" title="구조체"><span class="kb t">S</span>drag_payload</a><a href="api.html#drag-release" title="구조체"><span class="kb t">S</span>drag_release</a><a href="api.html#drag-source" title="구조체"><span class="kb t">S</span>drag_source</a><a href="api.html#drop-side" title="열거형"><span class="kb e">E</span>drop_side</a><a href="api.html#drop-target" title="구조체"><span class="kb t">S</span>drop_target</a><a href="api.html#drop-hit-result" title="구조체"><span class="kb t">S</span>drop_hit_result</a><a href="api.html#drag-velocity" title="구조체"><span class="kb t">S</span>drag_velocity</a><a href="api.html#pointer-drag-target" title="구조체"><span class="kb t">S</span>pointer_drag_target</a><a href="api.html#value-step" title="열거형"><span class="kb e">E</span>value_step</a><a href="api.html#key-step-context" title="구조체"><span class="kb t">S</span>key_step_context</a><a href="api.html#key-step-target" title="구조체"><span class="kb t">S</span>key_step_target</a><a href="api.html#scroll-axis" title="열거형"><span class="kb e">E</span>scroll_axis</a><a href="api.html#zoom-point" title="구조체"><span class="kb t">S</span>zoom_point</a><a href="api.html#zoom-wheel-mode" title="열거형"><span class="kb e">E</span>zoom_wheel_mode</a><a href="api.html#zoom-edge-swipe" title="구조체"><span class="kb t">S</span>zoom_edge_swipe</a><a href="api.html#zoom-edge-swipe-config" title="구조체"><span class="kb t">S</span>zoom_edge_swipe_config</a><a href="api.html#zoom-source" title="구조체"><span class="kb t">S</span>zoom_source</a><a href="api.html#ink-phase" title="열거형"><span class="kb e">E</span>ink_phase</a><a href="api.html#ink-sample" title="구조체"><span class="kb t">S</span>ink_sample</a><a href="api.html#ink-input" title="구조체"><span class="kb t">S</span>ink_input</a><a href="api.html#ink-source" title="구조체"><span class="kb t">S</span>ink_source</a><span class="more">외 20개</span></div>
+          </div>
+          <div class="hdr">
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/win32/drop_data.h" target="_blank" rel="noopener">include/luil/win32/drop_data.h</a><span class="n">최상위 기호 5</span></div>
+            <div class="hdr-syms"><a href="api.html#win32--dropped-virtual-file" title="구조체"><span class="kb t">S</span>dropped_virtual_file</a><a href="api.html#win32--default-drop-data-limit" title="상수"><span class="kb ">k</span>default_drop_data_limit</a><a href="api.html#win32--drop-virtual-files" title="함수"><span class="kb f">f</span>drop_virtual_files</a><a href="api.html#win32--drop-data-bytes" title="함수"><span class="kb f">f</span>drop_data_bytes</a><a href="api.html#win32--drop-data-text" title="함수"><span class="kb f">f</span>drop_data_text</a></div>
+          </div>
+          <div class="hdr">
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/win32/win32_window.h" target="_blank" rel="noopener">include/luil/win32/win32_window.h</a><span class="n">최상위 기호 29</span></div>
+            <p class="hdr-desc">이 헤더만 include한 소비자가 `luil::win32::app_host` 같은 옛 이름을 그대로 쓰도록 별칭 헤더를 들인다 (luil/win32/app_host.h).</p>
+            <div class="hdr-syms"><a href="api.html#win32--cursor-handle" title="구조체"><span class="kb t">S</span>cursor_handle</a><a href="api.html#win32--system-cursor" title="열거형"><span class="kb e">E</span>system_cursor</a><a href="api.html#win32--load-system-cursor" title="함수"><span class="kb f">f</span>load_system_cursor</a><a href="api.html#win32--load-cursor-resource" title="함수"><span class="kb f">f</span>load_cursor_resource</a><a href="api.html#win32--window-position" title="구조체"><span class="kb t">S</span>window_position</a><a href="api.html#win32--parse-window-position" title="함수"><span class="kb f">f</span>parse_window_position</a><a href="api.html#win32--placement-in-screen-range" title="함수"><span class="kb f">f</span>placement_in_screen_range</a><a href="api.html#win32--startup-error-config" title="구조체"><span class="kb t">S</span>startup_error_config</a><a href="api.html#win32--window-presentation" title="열거형"><span class="kb e">E</span>window_presentation</a><a href="api.html#win32--backdrop-status" title="열거형"><span class="kb e">E</span>backdrop_status</a><a href="api.html#win32--backdrop-report" title="구조체"><span class="kb t">S</span>backdrop_report</a><a href="api.html#win32--taskbar-status" title="열거형"><span class="kb e">E</span>taskbar_status</a><a href="api.html#win32--taskbar-report" title="구조체"><span class="kb t">S</span>taskbar_report</a><a href="api.html#win32--jump-list-status" title="열거형"><span class="kb e">E</span>jump_list_status</a><a href="api.html#win32--jump-list-report" title="구조체"><span class="kb t">S</span>jump_list_report</a><a href="api.html#win32--tray-status" title="열거형"><span class="kb e">E</span>tray_status</a><a href="api.html#win32--tray-report" title="구조체"><span class="kb t">S</span>tray_report</a><a href="api.html#win32--hotkey-status" title="열거형"><span class="kb e">E</span>hotkey_status</a><a href="api.html#win32--hotkey-report" title="구조체"><span class="kb t">S</span>hotkey_report</a><a href="api.html#win32--app-identity" title="구조체"><span class="kb t">S</span>app_identity</a><a href="api.html#win32--unregister-app-identity" title="함수"><span class="kb f">f</span>unregister_app_identity</a><a href="api.html#win32--acrylic-accent-style" title="구조체"><span class="kb t">S</span>acrylic_accent_style</a><a href="api.html#win32--window-config" title="구조체"><span class="kb t">S</span>window_config</a><a href="api.html#win32--window-delegate" title="클래스"><span class="kb t">C</span>window_delegate</a><a href="api.html#win32--window-environment" title="구조체"><span class="kb t">S</span>window_environment</a><a href="api.html#win32--run-application-window" title="함수"><span class="kb f">f</span>run_application_window</a><a href="api.html#win32--enable-per-monitor-dpi-awareness" title="함수"><span class="kb f">f</span>enable_per_monitor_dpi_awareness</a><a href="api.html#win32--com-sta-scope" title="클래스"><span class="kb t">C</span>com_sta_scope</a><a href="api.html#win32--command-line-arguments" title="함수"><span class="kb f">f</span>command_line_arguments</a></div>
+          </div>
+        </div>
+      </section>
+      <!-- /auto:headers -->
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

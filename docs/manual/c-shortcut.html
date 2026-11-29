@@ -1,0 +1,877 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>단축키 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — app_command 명령표와 key_chord로 앱 단축키를 맞추고, 같은 표로 메뉴 줄·툴팁·팔레트를 짓는 규약. 범위, 키 처리 순서, 겹침 검사, 사용자 재정의, 플랫폼별 수정자 차이를 찾아보는 참조.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+<style>
+  /* 실습: 단축키 판정기 — buttons.html의 실습과 같은 스타일이다 */
+  .lw-body.sc { display: grid; gap: 10px; }
+  .sc-row { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; font-size: var(--fs-xs); color: var(--fg-2); min-width: 0; }
+  .sc-lab { color: var(--fg-3); font-family: var(--font-code); font-size: 11px; }
+  .sc-row select { font-size: var(--fs-xs); min-height: 26px; min-width: 0; max-width: 100%; }
+  .sc-row input[type="text"] { flex: 1 1 150px; min-width: 0; max-width: 100%; min-height: 26px; font-family: var(--font-code); font-size: 12px; }
+  .sc-mod[aria-pressed="true"] { background: var(--accent-wash); border-color: var(--accent); color: var(--accent-ink); }
+  .sc-check { display: inline-flex; gap: 5px; align-items: center; cursor: pointer; font-size: var(--fs-xs); color: var(--fg-2); }
+  .sc-capture { display: flex; gap: 8px; align-items: center; padding: 9px 12px; border: 1px dashed var(--line-2); border-radius: var(--r-row); background: var(--sunk); color: var(--fg-2); font-size: var(--fs-xs); cursor: pointer; outline: none; min-width: 0; }
+  .sc-capture:focus { border-style: solid; border-color: var(--accent); color: var(--fg); }
+  .sc-grid { display: grid; gap: 12px; }
+  @media (min-width: 1100px) { .sc-grid { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); align-items: start; } }
+  .sc-col { display: grid; gap: 8px; min-width: 0; align-content: start; }
+  .sc-kv { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 10px; margin: 0; font-size: 12px; border: 1px solid var(--line); border-radius: var(--r-row); padding: 10px 12px; background: var(--bg); }
+  .sc-kv dt { color: var(--fg-3); font-family: var(--font-code); font-size: 11px; padding-top: 2px; }
+  .sc-kv dd { margin: 0; overflow-wrap: anywhere; min-width: 0; }
+  .sc-kv dd.ok { color: var(--accent-ink); font-weight: 600; }
+  .sc-kv dd.warn, .sc-parse .warn { color: var(--warn); }
+  .sc-kv code { font-size: 11.5px; }
+  @media (max-width: 560px) { .sc-kv { grid-template-columns: minmax(0, 1fr); gap: 0 10px; } .sc-kv dd { margin-bottom: 6px; } }
+  .sc-note { display: grid; gap: 4px; }
+  .sc-note p { margin: 0; font-size: 12px; color: var(--fg-2); }
+  .sc-table { min-width: 470px; }
+  .sc-table th, .sc-table td { font-size: 12px; }
+  .sc-table code, .sc-table td:nth-child(2) { white-space: nowrap; }
+  .sc-table tr.hit td { background: var(--accent-wash); }
+  .sc-dim { color: var(--fg-3); font-size: 11px; }
+  .sc-keys { font-family: var(--font-code); font-size: 11.5px; white-space: nowrap; }
+  .sc-parse { font-size: 12px; overflow-wrap: anywhere; min-width: 0; flex: 1 1 100%; color: var(--fg-2); }
+  /* 이벤트·키보드 탭의 경로 목록 */
+  .sk-path { margin: 0; padding-left: 1.6em; display: grid; gap: 4px; font-size: var(--fs-sm); }
+  .sk-path li::marker { font-family: var(--font-code); color: var(--accent-ink); }
+  .sk-path .who { font-size: var(--fs-xs); color: var(--fg-3); margin-right: 6px; }
+  .sk-path .src { font-size: var(--fs-xs); color: var(--fg-3); margin-left: 6px; }
+  /* 문제 해결의 원인·해결·확인 */
+  .fix { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; margin: 0 0 6px; font-size: var(--fs-sm); }
+  .fix dt { color: var(--fg-3); font-weight: 600; }
+  .fix dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+  @media (max-width: 480px) { .fix { grid-template-columns: minmax(0, 1fr); gap: 2px; } .fix dd { margin-bottom: 6px; } }
+</style>
+</head>
+<body data-page="c-shortcut">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head c-head">
+      <div class="crumbs" data-auto></div>
+      <div class="c-title">
+        <h1>단축키</h1>
+        <p class="summary">단축키는 element가 아니라 규약이다. 순수 값인 명령표(<code>app_command</code>) 하나를 앱 정책의 <code>on_key</code>에서 <code>match_command</code>로 맞추고, 같은 표로 메뉴 줄·툴팁·명령 팔레트의 단축키 텍스트를 짓는다. 겹치는 단축키도 같은 표에서 찾는다.</p>
+        <p class="c-types"><code>app_command</code> <code>key_chord</code> <code>command_scope</code> <code>match_command</code> <code>find_conflicts</code> <code>shortcut_label</code> <code>parse_shortcut</code> <code>chord_of</code></p>
+      </div>
+    </header>
+
+    <div class="doc-body" data-tabs>
+
+      <section class="sec" id="overview" data-tab="개요">
+        <header class="sec-head">
+          <h2>명령표 하나를 넷이 읽는다</h2>
+          <p class="lede">luil에는 단축키를 거는 element가 없다. 앱이 명령표를 값으로 들고, 키가 오면 그 표로 맞춰 메시지를 낸다. 같은 표에서 메뉴의 단축키 열과 버튼 툴팁을 지어 보이는 키와 실제 키가 어긋나지 않게 한다.</p>
+        </header>
+        <div class="prose">
+          <p>명령 하나는 id·이름·단축키·범위·켜짐을 담은 <code>app_command</code>다. 라이브러리는 명령을 실행하지 않는다. 표를 읽는 순수 함수만 준다.</p>
+        </div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>읽는 곳</th><th>함수</th><th>표에서 쓰는 것</th></tr></thead>
+            <tbody>
+              <tr><td>키 판정 (정책 <code>on_key</code>, input thread)</td><td><code>match_command</code></td><td>켜진 명령의 실제 단축키 전부, 범위</td></tr>
+              <tr><td>메뉴 줄</td><td><code>menu_item_from</code></td><td>id·이름·켜짐·체크, 첫 실제 단축키의 텍스트</td></tr>
+              <tr><td>버튼 툴팁</td><td><code>command_tooltip</code></td><td>이름과 첫 실제 단축키: "실행 취소 (Ctrl+Z)"</td></tr>
+              <tr><td>명령 팔레트</td><td><code>make_command_palette</code></td><td>표 전체. 줄은 <code>menu_item_from</code>으로 짓는다</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>이 컴포넌트가 맞나</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>하고 싶은 것</th><th>쓰는 것</th><th>문서</th></tr></thead>
+            <tbody>
+              <tr><td>앱 창이 앞에 있을 때 키 조합으로 명령 실행 (Ctrl+S)</td><td><code>app_command</code> 표 + 정책 <code>on_key</code>의 <code>match_command</code></td><td><a class="xref" href="#usage">이 문서</a></td></tr>
+              <tr><td>포커스된 칸 안에서만 이기는 키 (편집기의 Ctrl+B)</td><td><code>scope = focused</code>, 또는 그 element의 키 처리기에서 <code>match_command</code></td><td><a class="xref" href="#usage-scope">이 문서</a> · <a class="xref" href="c-rich-text-editor.html">리치 텍스트 에디터</a></td></tr>
+              <tr><td>사용자가 조합을 눌러 단축키를 다시 정한다</td><td>키 잡기 칸(<code>set_key_capture</code>) + <code>user_shortcuts</code></td><td><a class="xref" href="#usage-capture">이 문서</a></td></tr>
+              <tr><td>앱이 뒤에 있어도 받는 시스템 전역 키</td><td><code>global_hotkey</code></td><td><a class="xref" href="c-global-hotkey.html">전역 단축키</a></td></tr>
+              <tr><td>Alt+F로 파일 메뉴를 연다 (접근 키)</td><td><code>menu_bar_element</code></td><td><a class="xref" href="c-menu-bar.html">메뉴 바</a></td></tr>
+              <tr><td>포커스된 버튼을 Space·Enter로, 기본 버튼을 Enter로 실행</td><td>버튼이 스스로 받는다</td><td><a class="xref" href="c-button.html#keyboard">버튼의 키</a></td></tr>
+              <tr><td>명령을 이름으로 찾아 실행</td><td><code>make_command_palette</code></td><td><a class="xref" href="c-command-palette.html">명령 팔레트</a></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>주 단축키 수정자</h3>
+        <div class="prose">
+          <p><code>key_chord</code>의 <code>control</code>은 물리 Ctrl이 아니라 <strong>주 단축키 수정자</strong>다. Windows·Android는 Ctrl, macOS·iOS는 Command다. 그래서 <code>{ key_s, control = true }</code> 하나가 Windows의 Ctrl+S와 macOS의 Command+S를 함께 뜻한다. 텍스트도 플랫폼을 따라 "Ctrl+S"와 "⌘S"로 갈린다. host가 키 이벤트에 어느 물리 키가 주 단축키인지(<code>key_pressed_event::primary_shortcut</code>)를 실어 보내고, <code>match_command</code>가 그것을 본다.</p>
+        </div>
+
+        <h3>상태는 누가 드는가</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>값</th><th>임자</th><th>자리</th></tr></thead>
+            <tbody>
+              <tr><td>판정용 명령표</td><td>앱 — input thread의 정책이 읽으므로 정적인 값</td><td><code>on_key</code>가 넘기는 <code>std::span&lt;const app_command&gt;</code></td></tr>
+              <tr><td>보이는 명령표 (켜짐·체크·이름)</td><td>앱 — logic thread 상태로 frame마다 짓는다</td><td>메뉴·툴팁·팔레트</td></tr>
+              <tr><td>지금 범위 (창·포커스·가둠)</td><td>앱이 고른다. 라이브러리는 모른다</td><td><code>match_command</code>의 셋째 인자</td></tr>
+              <tr><td>사용자가 다시 정한 단축키</td><td>앱 — 저장과 읽기도 앱이 한다</td><td><code>user_shortcuts</code></td></tr>
+              <tr><td>키 잡기 중인가</td><td>input thread의 <code>interaction_controller</code></td><td>— (<code>interaction_snapshot::key_capture</code>)</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout key"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">판정은 input thread, 실행은 logic thread</span><code>on_key</code>는 input thread에서 불려 logic 상태를 읽지 못한다. 그래서 판정용 표는 정적으로 켜 두고, 맞은 id를 메시지로 보낸다. 지금 할 일이 있는지는 실행하는 logic thread가 본다.</div></div>
+
+        <h3>실습: 단축키 판정기</h3>
+        <div class="prose">
+          <p>물리 키 하나가 플랫폼마다 어떤 <code>key_pressed_event</code>가 되고, 명령표의 무엇과 맞는지 브라우저로 재현했다. 플랫폼·범위·수정자를 바꿔 본다.</p>
+        </div>
+        <div class="lw" data-title="단축키 판정기" data-surface="key_pressed_event · match_command · shortcut_label · parse_shortcut" data-reset id="sc-lab">
+          <div class="lw-body sc"></div>
+          <div class="lw-foot">판정은 <code>commands.cpp</code>를 옮긴 <code>assets/commandmodel.js</code>가 한다 — <code>match_command</code>·<code>effective_shortcuts</code>·<code>shortcut_label</code>·<code>parse_shortcut</code>·<code>chord_of</code>·<code>system_reserved_chord</code>. 원본 <code>commands.cpp</code>·<code>command_palette.cpp</code>·<code>case_fold.cpp</code>를 컴파일해 링크한 대조기에 무작위 입력 여섯 벌(약 6만 줄)을 넣어 한 줄씩 같음을 확인했다. 물리 키를 <code>key_pressed_event</code>로 바꾸는 갈래는 그 대조 밖이다 — host 코드를 읽어 옮기고(Windows <code>window_surface.cpp</code>·<code>surface_input.cpp</code>, Android <code>android_input.cpp</code>, macOS·iOS <code>macos_input.cpp</code>) 세 host의 입력 테스트 장면 23개를 되풀이해 맞췄다: Windows는 Ctrl·Alt가 없는 글자 키를, Android는 Ctrl·Alt·Meta가 없는 글자 키를, macOS는 Command·Control이 없는 글자 키를 키로 보내지 않고, macOS는 Command+화살표를 Home·End로 바꾼다. 브라우저 키 코드를 <code>key_code</code> 이름으로 옮기는 짝은 이 실습이 지은 것이다(미국 배열 자리). Ctrl+T·Ctrl+W처럼 브라우저가 먼저 가져가는 조합은 위의 버튼으로 만든다. 명령표는 저장소의 명령들이고, <code>dialog.confirm</code>(Ctrl+Enter, <code>modal</code>)만 <a class="xref" href="#usage-scope">사용 예의 범위 예제</a>의 것이다 (표에는 "위 범위 예제"로 적힌다).</div>
+        </div>
+      </section>
+
+      <section class="sec" id="usage" data-tab="사용 예">
+        <header class="sec-head">
+          <h2>명령표를 짓고 <code>on_key</code>에서 맞춘다</h2>
+          <p class="lede">명령표를 함수 하나가 짓고, input thread의 정책이 그 표로 키를 맞추고, logic thread가 고른 명령을 실행한다. <code>examples/demo</code>의 셸 코드다.</p>
+        </header>
+        <div class="code" data-lang="cpp" data-src="examples/demo/palette.cpp:45-62" data-path="examples/demo/palette.cpp" data-start="45"><script type="text/plain">
+    namespace {
+        // 판정용 표와 보이는 표가 같은 목록이고 실행 취소 두 항목의 글과 켜짐만 다르다.
+        [[nodiscard]] std::vector<luil::app_command> commands_with(luil::undo_command_state undo)
+        {
+            std::vector<luil::app_command> commands {};
+            for (const page_entry& page : pages)
+                commands.push_back({ .id = u8"page:" + std::u8string { page.key }, .label = u8"페이지 열기: " + std::u8string { page.label } });
+            commands.push_back({ .id = u8"view.sidebar", .label = u8"사이드바 접기·펴기", .shortcut = { luil::key_code::key_b, true } });
+            for (luil::app_command& command : luil::make_undo_commands(std::move(undo)))
+                commands.push_back(std::move(command));
+            return commands;
+        }
+    }
+
+    std::vector<luil::app_command> palette_commands()
+    {
+        return commands_with({});
+    }
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1451-1465" data-path="examples/demo_main.cpp" data-start="1451"><script type="text/plain">
+            [[nodiscard]] std::vector<luil::input_action> on_key(const luil::ui_tree* tree, const luil::key_pressed_event& event, const luil::interaction_snapshot& snapshot) override
+            {
+                // 읽기 전용 안내 칸에 초점이 있는 채 닿은 Ctrl+Z·Ctrl+Y다. 칸이 삼키지 않고 넘긴 키를 기본 페이지가 센다.
+                if (const auto undo { readonly_undo_key_of(event, snapshot, kind_link_view_input) }; undo.has_value())
+                    return { luil::make_app_action(*undo) };
+                // 팔레트를 여는 단축키와 팔레트 명령의 단축키(Ctrl+B)다. 팔레트에 보이는 단축키 열과 같은 명령표로 맞춘다.
+                if (luil::chord_of(event) == palette_shortcut)
+                    return { luil::make_app_action(palette_open_intent {}) };
+                // 검사기를 켜고 끈다. 검사기 페이지의 단추와 같은 메시지다.
+                if (luil::chord_of(event) == inspector_shortcut)
+                    return { luil::make_app_action(inspector_command_intent { inspector_command::toggle }) };
+                if (const auto id { luil::match_command(palette_commands(), event, luil::command_scope::window) }; id.has_value())
+                    return { luil::make_app_action(palette_run_intent { *id }) };
+                return tabs_page::route_key(tree, event);
+            }
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:671-684" data-path="examples/demo_main.cpp" data-start="671"><script type="text/plain">
+                // 명령 팔레트에서 고른 명령이다. 팔레트는 무엇을 골랐는지만 알리고 실행은 셸이 한다 — 단축키(Ctrl+B)와 같은
+                // 메시지라 두 길이 갈라지지 않는다.
+                if (const auto* const run { message.get<palette_run_intent>() }; run != nullptr)
+                {
+                    if (run->id.starts_with(u8"page:"))
+                        handle(luil::app_message { navigate_intent { run->id.substr(5) } });
+                    else if (run->id == u8"view.sidebar")
+                        handle(luil::app_message { sidebar_toggle_intent {} });
+                    else if (run->id == luil::undo_command_id && page_ == page_workbench)
+                        static_cast<void>(workbench_.handle(luil::app_message { workbench_undo_intent {} }));
+                    else if (run->id == luil::redo_command_id && page_ == page_workbench)
+                        static_cast<void>(workbench_.handle(luil::app_message { workbench_redo_intent {} }));
+                    return;
+                }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>표는 값이다. 단축키는 지정 초기화로 <code>{ key_code::key_b, true }</code>(Ctrl+B)처럼 준다. 단축키 없는 명령(페이지 열기)도 같은 표에 둔다. 팔레트가 같은 표를 쓰기 때문이다.</li>
+            <li><code>on_key</code>는 <strong>안쪽 소비자가 모두 거절한 키만</strong> 받는다. 맞으면 id를 담은 메시지 하나를 낸다. 맞지 않으면 다른 라우팅으로 넘긴다.</li>
+            <li>logic thread는 그 메시지 하나를 받아 id로 갈라 실행한다. 팔레트에서 고른 명령도 같은 메시지라 두 길이 갈라지지 않는다.</li>
+            <li>판정용 표의 실행 취소 둘은 늘 켠다(<code>commands_with({})</code>). 꺼진 명령은 <code>match_command</code>가 건너뛰기 때문이다. 할 일이 있는지는 실행하는 쪽이 본다.</li>
+          </ul>
+        </div>
+        <div class="prose">
+          <p>긴 조리법은 <a class="xref" href="buttons.html#build-commands">버튼과 명령 — 명령표 하나로 단축키 맞추기</a>에 있다.</p>
+        </div>
+
+        <h3 id="usage-scope">범위 고르기와 자동 반복 거르기</h3>
+        <div class="prose">
+          <p>저장소의 예제는 범위를 <code>window</code>로만 쓴다. 편집기 포커스면 <code>focused</code>, 가둠이 서면 <code>modal</code>을 고르는 정책을 묶어 썼다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-label="범위를 고르는 on_key (직접 작성)" data-compile="pre-scope"><script type="text/plain">
+constexpr luil::ui_element_kind kind_editor { luil::application_element_kind(0) };
+
+struct run_command_intent
+{
+    std::u8string id {};
+};
+
+// input thread의 정책이 읽는 판정용 표다. 앱 상태(logic thread)를 읽지 않는 정적 값이다.
+[[nodiscard]] const std::vector<luil::app_command>& shortcut_table()
+{
+    static const std::vector<luil::app_command> table {
+        { .id = u8"file.save", .label = u8"저장", .shortcut = { .key = luil::key_code::key_s, .control = true } },
+        { .id = u8"view.sidebar", .label = u8"사이드바", .shortcut = { .key = luil::key_code::key_b, .control = true } },
+        // 편집기에 포커스가 있을 때만 이기는 명령이다 (focused는 window로 물러선다).
+        { .id = u8"editor.bold", .label = u8"굵게", .shortcut = { .key = luil::key_code::key_b, .control = true }, .scope = luil::command_scope::focused },
+        // 다이얼로그(가둠)가 떠 있을 때만 맞는 명령이다 (modal은 window로 물러서지 않는다).
+        { .id = u8"dialog.confirm", .label = u8"확인", .shortcut = { .key = luil::key_code::enter, .control = true }, .scope = luil::command_scope::modal },
+    };
+    return table;
+}
+
+class shortcut_policy final : public luil::interaction_policy
+{
+public:
+    [[nodiscard]] std::vector<luil::input_action> on_key(const luil::ui_tree* tree, const luil::key_pressed_event& event, const luil::interaction_snapshot& snapshot) override
+    {
+        // 누른 채 둔 키의 자동 반복은 한 번만 반응할 명령에서 거른다. match_command는 repeat를 보지 않는다.
+        if (event.repeat)
+            return {};
+        // 범위는 앱이 고른다. 라이브러리는 지금 범위를 알지 못한다.
+        luil::command_scope active { luil::command_scope::window };
+        if (tree != nullptr && tree->focus_trap() != nullptr)
+            active = luil::command_scope::modal;
+        else if (snapshot.focused.kind == kind_editor)
+            active = luil::command_scope::focused;
+        if (const std::optional<std::u8string> id { luil::match_command(shortcut_table(), event, active) }; id.has_value())
+            return { luil::make_app_action(run_command_intent { *id }) };
+        return {};
+    }
+};
+</script></div>
+        <script type="text/plain" id="pre-scope" data-prelude>
+#include "luil/ui/commands.h"
+#include "luil/ui/ui_interaction.h"
+#include "luil/ui/ui_tree.h"
+#include <optional>
+#include <string>
+#include <vector>
+namespace sample {
+/*SAMPLE*/
+}
+</script>
+        <div class="code" data-lang="cpp" data-src="tests/command_tests.cpp:6-24" data-path="tests/command_tests.cpp" data-start="6"><script type="text/plain">
+TEST_CASE("Command matching respects focused overrides modal isolation and disabled state", "[ui][commands]")
+{
+    std::vector<luil::app_command> commands {
+        { u8"window", u8"Window", { luil::key_code::key_a, true }, luil::command_scope::window },
+        { u8"focus", u8"Focus", { luil::key_code::key_a, true }, luil::command_scope::focused },
+        { u8"modal", u8"Modal", { luil::key_code::key_a, true }, luil::command_scope::modal }
+    };
+    const luil::key_pressed_event key { luil::key_code::key_a, true };
+    REQUIRE(luil::match_command(commands, key, luil::command_scope::focused) == u8"focus");
+    REQUIRE(luil::match_command(commands, key, luil::command_scope::modal) == u8"modal");
+    commands[2].enabled = false;
+    REQUIRE(luil::match_command(commands, key, luil::command_scope::modal).has_value() == false);
+    commands[1].enabled = false;
+    REQUIRE(luil::match_command(commands, key, luil::command_scope::focused) == u8"window");
+    REQUIRE(luil::find_conflicts(commands).empty());
+    commands.push_back(commands[0]);
+    commands.back().id = u8"duplicate";
+    REQUIRE(luil::find_conflicts(commands).size() == 1u);
+}
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>범위 규칙을 잠근 테스트다. 같은 Ctrl+A 셋이 범위만 다르다. <code>focused</code>에서 맞는 것이 없으면 <code>window</code>로 물러서고, <code>modal</code>은 물러서지 않는다.</li>
+            <li><code>active</code>가 <code>window</code>면 <code>focused</code>·<code>modal</code> 명령은 보지 않는다.</li>
+            <li>가둠이 서면 단축키를 아예 맞추지 않는 길도 있다. 데모의 탭 페이지가 그렇게 해서 다이얼로그 뒤의 문서가 Ctrl+Z로 되돌아가지 않게 한다 (<a class="xref" href="undo.html">앱 수준 실행 취소</a>).</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-tooltip">툴팁과 메뉴 줄을 명령표에서 짓기</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1100-1115" data-path="examples/demo/workbench_page.cpp" data-start="1100"><script type="text/plain">
+        // 툴팁(글과 단축키)과 켜짐은 팔레트와 같은 명령표에서 읽는다.
+        //  - 읽기 전용 차이 보기에 초점이 있으면 Ctrl+Z가 앱에 닿지 않으므로 같은 요청을 단추가 낸다.
+        //  - 할 일이 없으면 끈다. 켜 둔 채 빈 동작을 내면 보조 기술의 Invoke가 오류로 끝난다.
+        const std::array<luil::app_command, 2> commands { luil::make_undo_commands(undo_state()) };
+        const auto history_button = [&row](std::u8string owner, std::u8string text, const char32_t glyph, const luil::app_command& command, luil::ui_action action) {
+            luil::text_button_config button_config {};
+            button_config.text = std::move(text);
+            button_config.glyph = glyph;
+            auto button { std::make_unique<luil::text_button_element>(workbench_id(std::move(owner)), std::move(button_config)) };
+            button->set_action(luil::ui_trigger::left_click, std::move(action));
+            button->set_tooltip(luil::command_tooltip(command));
+            button->set_enabled(command.enabled);
+            row->add_fit(std::move(button));
+        };
+        history_button(u8"workbench-undo", u8"실행 취소", luil::codicons::icon_discard, commands[0], luil::make_message_action(workbench_undo_intent {}));
+        history_button(u8"workbench-redo", u8"다시 실행", luil::codicons::icon_redo, commands[1], luil::make_message_action(workbench_redo_intent {}));
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>command_tooltip</code>은 사용자 재정의까지 따른 <strong>실제 첫 단축키</strong>를 붙인다. 단축키가 없으면 이름 그대로다. 이름과 조합을 따로 가진 자리는 <code>label_with_shortcut(label, chord)</code>를 쓴다.</li>
+            <li>메뉴는 <code>menu_item_from(command)</code>로 줄을 짓는다. 메뉴의 단축키 열은 보이기만 한다. 실행의 판정은 명령표가 맡는다 (<a class="xref" href="menus.html#build-commands">명령표에서 메뉴 항목 짓기</a>).</li>
+            <li>버튼의 켜짐도 보이는 표의 <code>enabled</code>에서 읽는다. 할 일이 없는 버튼은 끈다.</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-extra">한 명령에 단축키 여럿 걸기</h3>
+        <div class="code" data-lang="cpp" data-src="tests/keyboard_shortcut_tests.cpp:236-256" data-path="tests/keyboard_shortcut_tests.cpp" data-start="236"><script type="text/plain">
+TEST_CASE("A command answers to every effective shortcut", "[shortcut][commands]")
+{
+    luil::app_command redo { u8"redo", u8"다시 실행", { key_code::key_y, true } };
+    redo.extra_shortcuts = { { key_code::key_z, true, true }, { key_code::key_y, true } };
+    // 겹친 단축키는 한 번만 센다.
+    REQUIRE(luil::effective_shortcuts(redo).size() == 2u);
+    const std::vector<luil::app_command> commands { redo };
+    REQUIRE(luil::match_command(commands, key(key_code::key_z, true, true), luil::command_scope::window) == u8"redo");
+    REQUIRE(luil::match_command(commands, key(key_code::key_y, true), luil::command_scope::window) == u8"redo");
+
+    // 사용자가 다시 정하면 그것만 쓴다. 빈 목록은 단축키가 없다는 뜻이다.
+    luil::app_command overridden { redo };
+    overridden.user_shortcuts = std::vector<key_chord> { { key_code::f9 } };
+    const std::vector<luil::app_command> custom { overridden };
+    REQUIRE(luil::match_command(custom, key(key_code::key_y, true), luil::command_scope::window).has_value() == false);
+    REQUIRE(luil::match_command(custom, key(key_code::f9), luil::command_scope::window) == u8"redo");
+    REQUIRE(luil::menu_item_from(overridden).shortcut_text == u8"F9");
+    overridden.user_shortcuts = std::vector<key_chord> {};
+    REQUIRE(luil::effective_shortcuts(overridden).empty());
+    REQUIRE(luil::menu_item_from(overridden).shortcut_text.empty());
+}
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>기본 단축키는 <code>shortcut</code>, 같은 명령을 부르는 다른 조합은 <code>extra_shortcuts</code>다. 겹친 조합은 한 번만 센다.</li>
+            <li><code>user_shortcuts</code>가 있으면 기본·추가 단축키 대신 그것만 쓴다. 빈 목록은 "단축키 없음"이다.</li>
+            <li>라이브러리의 <code>make_undo_commands</code>가 다시 실행을 Ctrl+Y와 Ctrl+Shift+Z 둘로 짓는다. 툴팁·메뉴에는 첫 것(Ctrl+Y)만 보인다.</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-capture">사용자에게 조합 받기</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/gallery_page.cpp:532-549" data-path="examples/demo/gallery_page.cpp" data-start="532"><script type="text/plain">
+        // 단축키 잡기 칸: 초점을 가진 동안 Tab·Esc·Alt 조합까지 모든 키가 이 칸의 것이다.
+        page.add(make_label({ kind_text, u8"gallery/shortcut-title" }, u8"단축키 잡기", 15.0f, luil::label_color_role::primary), 28.0f);
+        page.add(make_label({ kind_text, u8"gallery/shortcut-help" }, u8"칸을 누르고 키를 누르세요. Tab·Esc도 잡힙니다. 빠져나가려면 다른 곳을 누르세요.", 12.0f, luil::label_color_role::dim), 24.0f);
+        auto shortcut_row { row(u8"gallery/shortcut-row") };
+        const std::u8string current { luil::shortcut_label(shortcut_) };
+        // 눌러서 초점을 받는 자리라 누름 자체는 아무 일도 하지 않는다.
+        const luil::ui_action focus_only { [](const luil::ui_action_context&) -> std::vector<luil::input_action> { return {}; } };
+        auto capture { button(u8"gallery/shortcut", current.empty() ? u8"(없음)" : current, luil::text_button_visual::normal, focus_only) };
+        capture->set_tooltip(luil::label_with_shortcut(u8"명령 팔레트 열기", shortcut_));
+        capture->set_key_capture(luil::key_capture_target {
+            .on_key = [](const luil::key_pressed_event& event) -> std::vector<luil::input_action> { return { luil::make_app_action(gallery_shortcut_intent { luil::chord_of(event) }) }; },
+        });
+        shortcut_row->add(std::move(capture), luil::stack_item { .length = 160.0f, .cross_length = luil::text_button_height });
+        shortcut_row->add(button(u8"gallery/shortcut-clear", u8"지우기", luil::text_button_visual::normal, luil::make_message_action(gallery_shortcut_intent {})),
+            luil::stack_item { .length = 72.0f, .cross_length = luil::text_button_height });
+        page.add(std::move(shortcut_row), luil::text_button_height);
+        if (shortcut_note_.empty() == false)
+            page.add(make_label({ kind_text, u8"gallery/shortcut-note" }, shortcut_note_, 12.0f, luil::label_color_role::dim), 24.0f);
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/gallery_page.cpp:244-254" data-path="examples/demo/gallery_page.cpp" data-start="244"><script type="text/plain">
+        if (const auto* const shortcut { message.get<gallery_shortcut_intent>() }; shortcut != nullptr)
+        {
+            // 예약 키는 정하지 않고 그렇다고 보여 준다. 저장할 때는 글로 왕복한다 (shortcut_label·parse_shortcut).
+            if (luil::system_reserved_chord(shortcut->chord))
+            {
+                shortcut_note_ = u8"시스템 예약 키라 정할 수 없습니다 — " + luil::shortcut_label(shortcut->chord);
+                return true;
+            }
+            shortcut_ = luil::parse_shortcut(luil::shortcut_label(shortcut->chord)).value_or(luil::key_chord {});
+            shortcut_note_.clear();
+            return true;
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>잡기 칸(<code>set_key_capture</code>)에 포커스가 있는 동안은 Tab·Esc·Alt 조합까지 모든 키가 그 칸의 <code>on_key</code>로 간다. 메뉴·Tab·앱 단축키보다 먼저다.</li>
+            <li>잡기 칸은 Tab 자리여야 포커스를 받는다. 빈 액션을 단 버튼이 그 자리를 만든다(<code class="free">focus_only</code>). 빠져나가는 길(다른 곳 누르기)은 앱이 안내한다.</li>
+            <li>받은 키는 <code>chord_of(event)</code>로 조합이 된다. 예약 조합(<code>system_reserved_chord</code>)은 정하지 말고 그렇다고 보여 준다.</li>
+            <li>저장은 텍스트로 왕복한다. <code>parse_shortcut(shortcut_label(chord)) == chord</code>가 이름 있는 모든 키에서 성립한다. 정한 조합은 앱이 해당 명령의 <code>user_shortcuts</code>에 넣는다.</li>
+          </ul>
+        </div>
+        <div class="prose">
+          <p>사용자 재정의의 긴 조리법은 <a class="xref" href="buttons.html#build-rebind">여러 단축키와 사용자 재정의</a>에 있다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="config" data-tab="설정">
+        <header class="sec-head">
+          <h2>명령표의 구조</h2>
+          <p class="lede">명령표는 <code>app_command</code>의 목록이다. 조합은 <code>key_chord</code>, 범위는 <code>command_scope</code>다. 표를 읽는 함수는 모두 순수 함수다.</p>
+        </header>
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/commands.h:11-38" data-path="include/luil/ui/commands.h" data-start="11"><script type="text/plain">
+    struct key_chord
+    {
+        key_code key { key_code::none };
+        bool control { false };
+        bool shift { false };
+        bool alt { false };
+        [[nodiscard]] bool operator==(const key_chord&) const = default;
+    };
+
+    enum class command_scope { window, focused, modal };
+
+    struct app_command
+    {
+        std::u8string id {};
+        std::u8string label {};
+        // 기본 단축키다. 메뉴·tooltip에 보이는 것은 실제로 쓰이는 첫 단축키다 (`effective_shortcuts`).
+        key_chord shortcut {};
+        command_scope scope { command_scope::window };
+        bool enabled { true };
+        bool checked { false };
+        // 꺼진 체크 명령도 표시할 수 있어야 한다.
+        bool checkable { false };
+        // 기본 단축키 말고도 같은 명령을 부르는 단축키다 (Ctrl+Y와 Ctrl+Shift+Z처럼).
+        std::vector<key_chord> extra_shortcuts {};
+        // 사용자가 다시 정한 단축키다. 있으면 기본·추가 단축키 대신 이것만 쓴다 (빈 목록이면 단축키가 없다).
+        //  - 값은 앱이 저장한다. 문자열로 저장하려면 `shortcut_label`·`parse_shortcut`이 왕복한다.
+        std::optional<std::vector<key_chord>> user_shortcuts {};
+    };
+</script></div>
+
+        <h3 id="config-chord"><code>key_chord</code></h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>필드</th><th>기본값</th><th>뜻·주의</th></tr></thead>
+            <tbody>
+              <tr><td><code>key</code></td><td><code>key_code::none</code></td><td>키 하나. <code>none</code>이면 단축키가 없다는 뜻이고 어떤 키와도 맞지 않는다</td></tr>
+              <tr><td><code>control</code></td><td>거짓</td><td>주 단축키 수정자다. Windows·Android는 Ctrl, macOS·iOS는 Command</td></tr>
+              <tr><td><code>shift</code> · <code>alt</code></td><td>거짓</td><td>Shift · Alt(macOS는 Option)</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <p>Meta(Windows 키)나 macOS의 Control처럼 주 단축키를 맡지 않은 수정자는 담을 자리가 없다. 그 수정자가 눌린 키는 어떤 조합과도 맞지 않는다.</p>
+        </div>
+
+        <h3 id="config-scope"><code>command_scope</code></h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>값</th><th>맞는 때 (<code>match_command</code>의 셋째 인자)</th><th>물러섬</th></tr></thead>
+            <tbody>
+              <tr><td><code>window</code></td><td><code>window</code>나 <code>focused</code>를 넘겼을 때</td><td>—</td></tr>
+              <tr><td><code>focused</code></td><td><code>focused</code>를 넘겼을 때</td><td>맞는 것이 없으면 <code>window</code> 명령을 본다</td></tr>
+              <tr><td><code>modal</code></td><td><code>modal</code>을 넘겼을 때</td><td>물러서지 않는다. <code>window</code> 명령은 맞지 않는다</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 id="config-command"><code>app_command</code></h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>필드</th><th>기본값</th><th>뜻</th><th>주의</th></tr></thead>
+            <tbody>
+              <tr><td><code>id</code></td><td>빈 텍스트</td><td>명령의 키. <code>match_command</code>가 돌려주고, 메뉴 항목과 팔레트 줄의 <code>key</code>가 된다</td><td>표 안에서 겹치지 않게 앱이 짓는다</td></tr>
+              <tr><td><code>label</code></td><td>빈 텍스트</td><td>메뉴·팔레트·툴팁에 보이는 이름</td><td>팔레트가 이 텍스트로 거른다</td></tr>
+              <tr><td><code>shortcut</code></td><td><code>{}</code> (없음)</td><td>기본 단축키</td><td>보이는 것은 실제로 쓰이는 첫 단축키다</td></tr>
+              <tr><td><code>scope</code></td><td><code>window</code></td><td>어느 범위에서 맞는가</td><td>위 표를 본다</td></tr>
+              <tr><td><code>enabled</code></td><td>참</td><td>켜짐</td><td>꺼지면 <code>match_command</code>가 건너뛰고, 메뉴·팔레트 줄은 흐리다</td></tr>
+              <tr><td><code>checked</code> · <code>checkable</code></td><td>거짓 · 거짓</td><td>체크 명령인가, 지금 켜졌는가</td><td>둘 중 하나가 참이면 메뉴 줄이 체크 항목이다. 꺼진 체크 명령도 체크 항목으로 보이려면 <code>checkable</code></td></tr>
+              <tr><td><code>extra_shortcuts</code></td><td>빈 목록</td><td>같은 명령을 부르는 다른 조합</td><td>메뉴·툴팁에는 보이지 않는다</td></tr>
+              <tr><td><code>user_shortcuts</code></td><td>없음 (<code>std::nullopt</code>)</td><td>사용자가 다시 정한 조합</td><td>있으면 기본·추가 대신 이것만 쓴다. 빈 목록은 "단축키 없음"</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 id="config-functions">표를 읽는 함수</h3>
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/commands.h:40-79" data-path="include/luil/ui/commands.h" data-start="40"><script type="text/plain">
+    struct chord_conflict
+    {
+        std::u8string first {};
+        std::u8string second {};
+        command_scope scope { command_scope::window };
+        // 두 명령이 함께 쓰는 단축키다.
+        key_chord chord {};
+    };
+
+    // 명령이 실제로 쓰는 단축키다. 사용자가 다시 정했으면 그것이고, 아니면 기본 단축키와 추가 단축키다.
+    // 비어 있는(`key_code::none`) 것과 겹친 것은 뺀다.
+    [[nodiscard]] std::vector<key_chord> effective_shortcuts(const app_command& command);
+
+    // 가장 안쪽 컨트롤이 소비하지 않은 키를 앱 정책의 마지막 단계에서 맞춘다.
+    // modal 범위는 window 명령으로 물러서지 않는다.
+    [[nodiscard]] std::optional<std::u8string> match_command(std::span<const app_command> commands, const key_pressed_event& event, command_scope active);
+    [[nodiscard]] menu_item_config menu_item_from(const app_command& command);
+    // 같은 범위에서 같은 단축키를 쓰는 명령 쌍이다. 명령마다 실제로 쓰는 단축키 전부를 본다.
+    [[nodiscard]] std::vector<chord_conflict> find_conflicts(std::span<const app_command> commands);
+
+    // 단축키의 글이다: "Ctrl+Shift+P", "Ctrl+-", "Alt+Num5". 이름이 없는 키(플랫폼 대역)는 빈 글이다.
+    //  - 수정자는 언제나 Ctrl·Shift·Alt 차례다.
+    [[nodiscard]] std::u8string shortcut_label(const key_chord& chord);
+    // `shortcut_label`의 반대다. 대소문자를 가리지 않고 "Control"·"Escape"·"Del"·"Return"도 받는다.
+    // 모르는 이름·키 없는 글·같은 수정자를 두 번 쓴 글은 없다(nullopt).
+    //  - `parse_shortcut(shortcut_label(chord)) == chord`가 이름 있는 모든 키에서 성립한다 (구두점·키패드 포함).
+    [[nodiscard]] std::optional<key_chord> parse_shortcut(std::u8string_view text);
+
+    // tooltip 끝에 단축키를 괄호로 붙인다: "닫기 (Ctrl+W)". 단축키가 없으면 글 그대로다 (app-screens 규칙).
+    [[nodiscard]] std::u8string label_with_shortcut(std::u8string_view label, const key_chord& chord);
+    // 명령의 tooltip이다. 실제로 쓰는 첫 단축키를 붙인다.
+    [[nodiscard]] std::u8string command_tooltip(const app_command& command);
+
+    // OS가 예약한 조합인가 (Alt+F4·Alt+Tab·Alt+Esc·Ctrl+Esc·Alt+Space·Ctrl+Alt+Delete).
+    // 키 잡기 칸(`key_capture_target`)이 받아도 단축키로 정하지 말고 예약 키라고 보여 준다. 그 가운데 일부는
+    // OS가 먼저 가져가 아예 오지 않는다.
+    [[nodiscard]] bool system_reserved_chord(const key_chord& chord) noexcept;
+    // 키 이벤트의 단축키다 (잡은 키를 저장할 때).
+    //  - 조합의 `control`은 주 단축키 수정자다 (`key_pressed_event::primary_shortcut_down`). macOS의 Command+S는 Ctrl+S로 잡힌다.
+    [[nodiscard]] key_chord chord_of(const key_pressed_event& event) noexcept;
+</script></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>함수</th><th>돌려주는 것</th><th>주의</th></tr></thead>
+            <tbody>
+              <tr><td><code>effective_shortcuts(command)</code></td><td>실제로 쓰는 조합. <code>user_shortcuts</code>가 있으면 그것, 없으면 기본과 추가</td><td><code>none</code>과 겹친 것은 뺀다</td></tr>
+              <tr><td><code>match_command(commands, event, active)</code></td><td>맞은 명령의 id, 없으면 <code>std::nullopt</code></td><td>표 순서의 첫 명령이 이긴다. <code>repeat</code>를 보지 않는다</td></tr>
+              <tr><td><code>menu_item_from(command)</code></td><td>메뉴 줄 하나</td><td><code>shortcut_text</code>는 첫 실제 조합의 텍스트</td></tr>
+              <tr><td><code>find_conflicts(commands)</code></td><td>같은 범위에서 같은 조합을 쓰는 명령 쌍</td><td>범위가 다르면 겹침이 아니다 (<a class="xref" href="#keyboard">키보드</a>)</td></tr>
+              <tr><td><code>shortcut_label(chord)</code></td><td>"Ctrl+Shift+P", macOS는 "⇧⌘P"</td><td>이름이 없는 키(플랫폼 대역)는 빈 텍스트</td></tr>
+              <tr><td><code>parse_shortcut(text)</code></td><td>조합, 읽지 못하면 <code>std::nullopt</code></td><td>두 플랫폼의 꼴을 다 읽는다. 같은 수정자를 두 번 쓰면 실패</td></tr>
+              <tr><td><code>label_with_shortcut(label, chord)</code> · <code>command_tooltip(command)</code></td><td>"닫기 (Ctrl+W)"</td><td>단축키가 없으면 이름 그대로</td></tr>
+              <tr><td><code>system_reserved_chord(chord)</code></td><td>OS 예약 조합인가</td><td>Alt+F4·Alt+Tab·Alt+Esc·Alt+Space·Ctrl+Esc·Ctrl+Alt+Delete</td></tr>
+              <tr><td><code>chord_of(event)</code></td><td>키 이벤트의 조합</td><td>주 단축키 수정자를 <code>control</code>로 담는다. Meta와 여분 수정자는 버린다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <p>라이브러리가 지어 주는 표도 있다. <code>make_undo_commands</code>는 실행 취소(Ctrl+Z)와 다시 실행(Ctrl+Y, Ctrl+Shift+Z) 둘을 <code>window</code> 범위로, <code>make_rich_text_commands</code>는 서식 명령(굵게 Ctrl+B·기울임 Ctrl+I·밑줄 Ctrl+U·링크 Ctrl+K 따위)을 <code>focused</code> 범위로 짓는다. 둘 다 판정용으로는 모두 켠 표를 쓰라고 헤더가 적는다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="events" data-tab="이벤트">
+        <header class="sec-head">
+          <h2>키가 명령이 되어 메시지로 가는 길</h2>
+          <p class="lede">host가 물리 키를 <code>key_pressed_event</code>로 바꾸고, input thread의 controller가 소비자들에게 차례로 묻고, 아무도 받지 않은 키가 정책 <code>on_key</code>에 닿는다. 거기서 앱이 표로 맞춰 메시지를 낸다.</p>
+        </header>
+        <ol class="sk-path">
+          <li><span class="who">UI thread (host)</span>OS의 키 메시지를 <code>key_pressed_event</code>로 바꾼다. 어느 물리 키가 주 단축키인지(<code>primary_shortcut</code>), Meta가 눌렸는지, 자동 반복인지를 싣는다. 수정자 없는 글자 키는 키가 아니라 문자 입력으로 보낸다.</li>
+          <li><span class="who">input thread</span><code>interaction_controller</code>가 키를 소비자들에게 차례로 준다: 키 잡기 칸, 메뉴 바, 열린 메뉴, 포커스 버튼, Tab, 텍스트 칸, 포커스 그룹, 키 처리기… (<a class="xref" href="#keyboard">키보드</a>의 순서).</li>
+          <li><span class="who">input thread</span>모두 거절한 키만 정책 <code>on_key(tree, event, snapshot)</code>에 온다. 앱이 범위를 고르고 <code>match_command</code>로 맞춘다.</li>
+          <li><span class="who">input thread</span>맞으면 <code>make_app_action(intent { id })</code>를 돌려준다. 메시지가 logic thread로 간다.</li>
+          <li><span class="who">logic thread</span><code>handle</code>이 id로 명령을 실행한다. 팔레트·메뉴·버튼에서 온 같은 명령도 여기서 만난다.</li>
+        </ol>
+
+        <h3>키가 메시지가 되는 자리</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>이벤트</th><th>나가는 것</th><th>스레드</th></tr></thead>
+            <tbody>
+              <tr><td>아무 소비자도 받지 않은 키</td><td>정책 <code>on_key</code>가 돌려준 액션. 보통 <code>match_command</code>로 맞춘 id의 메시지</td><td>input</td></tr>
+              <tr><td>포커스 element(또는 그 조상)의 키 처리기가 받은 키</td><td>처리기가 돌려준 액션. 서식 칸은 <code>make_rich_text_key_handler</code>가 <code>focused</code> 범위로 맞춘다</td><td>input</td></tr>
+              <tr><td>잡기 칸에 포커스가 있는 동안의 아무 키</td><td><code>key_capture_target::on_key(event)</code>의 액션. 앱 단축키는 서지 않는다</td><td>input</td></tr>
+              <tr><td>팔레트에서 명령을 고른다</td><td><code>run(id)</code>의 메시지 — 단축키와 같은 메시지를 쓰면 된다</td><td>input</td></tr>
+              <tr><td>메뉴 항목을 고른다</td><td>메뉴의 <code>select(key)</code>. 키는 명령 id다</td><td>input</td></tr>
+              <tr><td>걸어 둔 전역 단축키</td><td><code>global_hotkey::pressed</code>. 앱 안 키 이벤트로는 오지 않는다</td><td>UI</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>앱이 할 일</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>받은 메시지</th><th>앱이 할 일 (logic thread)</th></tr></thead>
+            <tbody>
+              <tr><td>명령 id</td><td>단축키·팔레트·메뉴가 같은 갈래에서 실행한다. 할 일이 없으면(빈 실행 취소 stack) 아무것도 하지 않는다</td></tr>
+              <tr><td>잡기 칸의 조합</td><td><code>system_reserved_chord</code>면 거절하고 알린다. 아니면 <code>user_shortcuts</code>에 넣고 <code>shortcut_label</code>로 저장한다</td></tr>
+              <tr><td>명령표를 바꾼 뒤</td><td><code>find_conflicts</code>로 겹침을 찾아 알린다. 판정용 표도 새 값으로 바꾼다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl"><code>on_key</code>는 앱 상태를 읽지 못한다</span>정책은 input thread에서 불린다. logic thread의 상태를 참조로 잡으면 경합이다. 판정용 표는 정적인 값(또는 logic thread가 바꿀 때 통째로 갈아 끼우는 값)으로 두고, 정책은 맞은 id만 메시지로 보낸다 (<a class="xref" href="messaging.html">스레드 경계 메시징</a>).</div></div>
+      </section>
+
+      <section class="sec" id="keyboard" data-tab="키보드·접근성">
+        <header class="sec-head">
+          <h2>키 처리 순서와 겹침 검사</h2>
+          <p class="lede">키 하나는 순서대로 선 소비자들을 지난다. 단축키(<code>on_key</code>)는 그 맨 끝이다. 앞에서 누가 받으면 단축키는 서지 않는다.</p>
+        </header>
+        <h3>키 처리 순서</h3>
+        <ol class="sk-path">
+          <li>키 잡기 칸 — 포커스가 있으면 모든 키가 그 칸의 것이다<span class="src"><code>ui_interaction.cpp:3581</code></span></li>
+          <li>메뉴 바 — Alt 단독·F10, Alt+접근 키. 선 막대는 모든 키를 받는다<span class="src"><code>ui_interaction.cpp:3589</code></span></li>
+          <li>열린 메뉴(정책 <code>menu()</code>가 답할 때) — ↑/↓·Enter·Esc. 메뉴가 갖지 않은 키는 그 안의 텍스트 칸까지만 가고 <strong>나머지는 삼킨다</strong><span class="src"><code>ui_interaction.cpp:3609</code></span></li>
+          <li>Shift+F10 컨텍스트 메뉴<span class="src"><code>ui_interaction.cpp:3631</code></span></li>
+          <li>포커스 element의 실행: Space·Enter (Shift만 허용)<span class="src"><code>ui_interaction.cpp:3650</code></span></li>
+          <li>Tab · Shift+Tab<span class="src"><code>ui_interaction.cpp:3658</code></span></li>
+          <li>텍스트 칸<span class="src"><code>ui_interaction.cpp:3663</code></span></li>
+          <li>확대 보기·값 단계 (슬라이더 따위)<span class="src"><code>ui_interaction.cpp:3672</code></span></li>
+          <li>포커스 그룹의 화살표·Home·End<span class="src"><code>ui_interaction.cpp:3681</code></span></li>
+          <li>드래그 중의 Esc<span class="src"><code>ui_interaction.cpp:3686</code></span></li>
+          <li>포커스에서 root 쪽으로 키 처리기(<code>set_key_handler</code>)<span class="src"><code>ui_interaction.cpp:3697</code></span></li>
+          <li>가둠(modal)의 Esc<span class="src"><code>ui_interaction.cpp:3703</code></span></li>
+          <li>기본 버튼의 Enter<span class="src"><code>ui_interaction.cpp:3709</code></span></li>
+          <li>정책 <code>on_key</code> — 단축키를 맞추는 자리<span class="src"><code>ui_interaction.cpp:3717</code></span></li>
+        </ol>
+        <div class="prose">
+          <ul>
+            <li>Ctrl·Alt·Meta가 눌린 Space·Enter는 포커스 버튼도 기본 버튼도 실행하지 않고 흘려보낸다. 그래서 Ctrl+Enter 같은 조합은 <code>on_key</code>까지 온다.</li>
+            <li>텍스트 칸이 쓰는 편집 키는 칸에서 끝난다. 예를 들어 칸 안의 Backspace는 수정자가 있어도 앱의 "뒤로" 단축키로 새지 않는다 (<code>keyboard_shortcut_tests.cpp:332</code>).</li>
+            <li>열린 메뉴와 명령 팔레트가 떠 있는 동안에는 앱 단축키가 서지 않는다. 메뉴 뒤의 화면이 키를 받으면 안 된다는 규칙이다.</li>
+            <li>자세한 경로는 <a class="xref" href="input.html#s5">입력과 포커스 — 키 라우팅</a>에 있다.</li>
+          </ul>
+        </div>
+
+        <h3>맞춤 규칙</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>규칙</th><th>뜻</th><th>근거</th></tr></thead>
+            <tbody>
+              <tr><td>수정자는 정확히 견준다</td><td>Ctrl+Z와 Ctrl+Shift+Z는 서로 맞지 않는다</td><td><code>commands.cpp:20</code></td></tr>
+              <tr><td>여분 수정자가 섞이면 다른 조합</td><td>Windows 키가 함께인 Ctrl+S, macOS의 Control+Command+S는 Ctrl+S 명령과 맞지 않는다</td><td><code>commands.cpp:15</code></td></tr>
+              <tr><td>꺼진 명령은 건너뛴다</td><td><code>enabled = false</code>면 그 명령의 모든 조합이 죽는다</td><td><code>commands.cpp:169</code></td></tr>
+              <tr><td>같은 범위에서는 표 순서</td><td>먼저 놓인 명령이 조용히 이긴다</td><td><code>commands.cpp:167</code></td></tr>
+              <tr><td><code>focused</code>는 <code>window</code>로 물러선다</td><td><code>modal</code>은 물러서지 않는다</td><td><code>commands.cpp:179</code></td></tr>
+              <tr><td>자동 반복을 거르지 않는다</td><td><code>event.repeat</code>는 앱이 본다</td><td><code>ui_events.h:479</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 id="keyboard-conflicts">겹침 검사</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>겹침</th><th>찾는 함수</th><th>실제로 이기는 것</th></tr></thead>
+            <tbody>
+              <tr><td>같은 범위의 두 명령이 같은 조합</td><td><code>find_conflicts</code> — 기본·추가·사용자 단축키 전부를 본다</td><td>표에서 앞선 명령</td></tr>
+              <tr><td>범위가 다른 두 명령이 같은 조합</td><td>겹침이 아니다</td><td>지금 범위가 고른다 (<code>focused</code>가 먼저, 없으면 <code>window</code>)</td></tr>
+              <tr><td>메뉴 바 접근 키와 Alt+글자 명령</td><td><code>menu_bar_access_conflicts</code></td><td>메뉴 바 — Alt만 눌린 글자 키를 막대가 먼저 받는다</td></tr>
+              <tr><td>OS 예약 조합</td><td><code>system_reserved_chord</code></td><td>OS — 일부는 아예 앱에 오지 않는다</td></tr>
+              <tr><td>전역 단축키와 같은 조합</td><td>검사 함수가 없다</td><td>OS가 키 입력 단계에서 전역 단축키로 가져간다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="code" data-lang="cpp" data-label="명령표의 겹침을 모으기 (직접 작성)" data-compile="pre-conflicts"><script type="text/plain">
+// 명령표를 지은 뒤(사용자 재정의를 읽은 뒤) 겹침을 설정 화면에 보일 텍스트로 모은다.
+[[nodiscard]] std::vector<std::u8string> shortcut_warnings(const std::vector<luil::app_command>& commands, const luil::menu_bar_config& bar)
+{
+    std::vector<std::u8string> warnings {};
+    // 같은 범위에서 같은 조합을 쓰는 명령 쌍이다. 표의 앞 명령이 조용히 이긴다.
+    for (const luil::chord_conflict& conflict : luil::find_conflicts(commands))
+        warnings.push_back(luil::shortcut_label(conflict.chord) + u8": " + conflict.first + u8" / " + conflict.second);
+    // 메뉴 바 접근 키(Alt+F 따위)와 겹치는 Alt+글자 명령이다. 메뉴 바가 이긴다.
+    for (const std::u8string& id : luil::menu_bar_access_conflicts(bar, commands))
+        warnings.push_back(id + u8": 메뉴 바 접근 키와 겹친다");
+    // OS가 예약한 조합은 단축키로 쓰지 않는다.
+    for (const luil::app_command& command : commands)
+        for (const luil::key_chord& chord : luil::effective_shortcuts(command))
+            if (luil::system_reserved_chord(chord))
+                warnings.push_back(command.id + u8": 시스템 예약 키 " + luil::shortcut_label(chord));
+    return warnings;
+}
+</script></div>
+        <script type="text/plain" id="pre-conflicts" data-prelude>
+#include "luil/ui/commands.h"
+#include "luil/ui/menu_bar_element.h"
+#include <string>
+#include <vector>
+namespace sample {
+/*SAMPLE*/
+}
+</script>
+        <div class="code" data-lang="cpp" data-src="tests/keyboard_shortcut_tests.cpp:258-275" data-path="tests/keyboard_shortcut_tests.cpp" data-start="258"><script type="text/plain">
+TEST_CASE("Conflicts name the shared chord across extra and user shortcuts", "[shortcut][commands]")
+{
+    luil::app_command close { u8"close", u8"닫기", { key_code::key_w, true } };
+    luil::app_command quit { u8"quit", u8"끝내기", { key_code::key_q, true } };
+    quit.extra_shortcuts = { { key_code::key_w, true } };
+    luil::app_command other_scope { u8"panel", u8"판 닫기", { key_code::key_w, true }, luil::command_scope::focused };
+    const std::vector<luil::app_command> commands { close, quit, other_scope };
+    const std::vector<luil::chord_conflict> conflicts { luil::find_conflicts(commands) };
+    REQUIRE(conflicts.size() == 1u);
+    REQUIRE(conflicts[0].first == u8"close");
+    REQUIRE(conflicts[0].second == u8"quit");
+    REQUIRE(conflicts[0].chord == key_chord { key_code::key_w, true });
+
+    // 사용자가 끝내기를 다시 정하면 충돌이 사라진다.
+    quit.user_shortcuts = std::vector<key_chord> { { key_code::key_q, true } };
+    const std::vector<luil::app_command> fixed { close, quit, other_scope };
+    REQUIRE(luil::find_conflicts(fixed).empty());
+}
+</script></div>
+
+        <h3>보조 기술이 읽는 것</h3>
+        <div class="prose">
+          <ul>
+            <li>luil은 단축키를 보조 기술에 따로 싣지 않는다. 접근 정보(<code>access_info</code>)에 단축키 칸이 없다. 메뉴 항목의 이름은 <code>label</code>뿐이고 <code>shortcut_text</code>는 싣지 않는다 (<code>menu_element.cpp:130</code>).</li>
+            <li>버튼의 툴팁은 도움말(UIA HelpText)이 된다. 그래서 <code>command_tooltip</code>으로 지은 "실행 취소 (Ctrl+Z)"는 도움말로 읽힌다.</li>
+            <li>메뉴 안의 접근 키(밑줄 글자)는 <code>access_key</code>로 싣는다. 단축키와는 다른 것이다 (<a class="xref" href="c-menu.html#keyboard">메뉴의 키</a>).</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="platforms" data-tab="플랫폼">
+        <header class="sec-head">
+          <h2>표는 하나, 다른 것은 수정자와 키 변환</h2>
+          <p class="lede">명령표와 맞춤 함수는 모든 플랫폼에서 같은 코드다. 차이는 host가 물리 키를 이벤트로 바꾸는 방식과 단축키 텍스트의 꼴에서 난다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>항목</th><th>Windows</th><th>macOS · iOS</th><th>Android</th></tr></thead>
+            <tbody>
+              <tr><td>주 단축키 수정자</td><td>Ctrl (<code>primary_shortcut</code>을 비워 <code>control</code>을 따른다)</td><td>Command (<code>primary_shortcut</code>·<code>meta</code> 둘 다 Command)</td><td>Ctrl. Meta는 따로</td></tr>
+              <tr><td><code>{ key_s, control = true }</code>가 맞는 키</td><td>Ctrl+S (Win+Ctrl+S는 아니다)</td><td>Command+S (Control+S도, Control+Command+S도 아니다)</td><td>Ctrl+S (Meta+Ctrl+S는 아니다)</td></tr>
+              <tr><td><code>shortcut_label</code></td><td>"Ctrl+Shift+Alt+S"</td><td>"⌥⇧⌘S" — 기호를 ⌥⇧⌘ 순서로, '+' 없이</td><td>"Ctrl+Shift+Alt+S"</td></tr>
+              <tr><td>글자 키가 키 이벤트가 되는 조건</td><td>Ctrl이나 Alt가 함께일 때 (Win+글자는 키가 아니다)</td><td>Command나 Control이 함께일 때 — <strong>Option+글자는 키가 아니다</strong></td><td>Ctrl·Alt·Meta 가운데 하나가 함께일 때</td></tr>
+              <tr><td>키 잡기 칸에 포커스가 있을 때</td><td colspan="3">수정자 없는 글자 키도 키로 보낸다. 잡기 칸이 "N" 하나도 받아야 하기 때문이다</td></tr>
+              <tr><td>Command+화살표</td><td>—</td><td>Command+←/→는 Home/End(주 단축키 없이), Command+↑/↓는 주 단축키+Home/End로 바뀐다</td><td>—</td></tr>
+              <tr><td>Alt 조합</td><td><code>WM_SYSKEYDOWN</code>으로 온다. Alt+F4는 시스템이 가진다</td><td>Option이 <code>alt</code>다</td><td>소프트 키보드에는 Alt가 없다</td></tr>
+              <tr><td>전역 단축키</td><td colspan="3"><code>ui_platform_capabilities::global_hotkeys</code>가 참인 플랫폼만 (<a class="xref" href="c-global-hotkey.html#platforms">전역 단축키의 플랫폼</a>)</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <ul>
+            <li><code>parse_shortcut</code>은 어느 플랫폼에서나 두 꼴을 다 읽는다 (<code>Ctrl+</code>·<code>Control+</code>·<code>Cmd+</code>·<code>Command+</code>·<code>⌘</code> → <code>control</code>, <code>Option+</code>·<code>Opt+</code>·<code>⌥</code> → <code>alt</code>). 한 플랫폼에서 저장한 텍스트를 다른 플랫폼에서 읽을 수 있다.</li>
+            <li>헤더 주석은 "수정자는 언제나 Ctrl·Shift·Alt 순서"라고 적지만, <code>command_key_shortcuts</code>를 켠 플랫폼(macOS·iOS)에서는 Alt·Shift·Command 순서의 기호다 (<code>commands.cpp:191</code>).</li>
+            <li>iOS host는 하드웨어 키보드의 키를 macOS와 같은 함수(<code>key_event_for</code>)로 바꾼다. 코드로 읽은 결론이고 iPad 하드웨어 키보드로 돌려 보지 않았다.</li>
+            <li>macOS의 Option+글자, Command+화살표 변환은 테스트(<code>macos_input_tests.cpp</code>)와 코드로 확인했고 Mac에서 직접 돌려 보지는 않았다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="troubleshooting" data-tab="문제 해결">
+        <header class="sec-head">
+          <h2>단축키가 조용히 틀릴 때</h2>
+          <p class="lede">오류 없이 키가 안 먹거나 엉뚱한 명령이 실행되는 경우다. 문제 상황마다 원인, 해결, 확인 방법을 적었다.</p>
+        </header>
+
+        <h3>단축키를 쳐도 아무 일이 없다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>키가 <code>on_key</code>까지 오지 않았다. 텍스트 칸이 쓰는 키, 열린 메뉴·팔레트가 삼킨 키, 포커스 버튼이 실행한 Space·Enter, 키 처리기가 받은 키는 오지 않는다. 또는 왔는데 범위가 맞지 않거나 판정용 표의 명령이 꺼져 있다.</dd>
+          <dt>해결</dt><dd><code>on_key</code> 맨 앞에서 키를 기록해 오는지 본다. 오면 넘긴 범위와 표의 <code>scope</code>·<code>enabled</code>를 본다. 판정용 표는 정적으로 켜 둔다.</dd>
+          <dt>확인</dt><dd>같은 표·키·범위로 <code>match_command</code>를 테스트에서 불러 id가 나온다.</dd>
+        </dl>
+
+        <h3>같은 조합의 두 명령 가운데 엉뚱한 것이 실행된다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>같은 범위의 겹침이다. <code>match_command</code>는 표 순서의 첫 명령을 조용히 고른다. 사용자 재정의나 추가 단축키가 겹침을 만들었을 수 있다.</dd>
+          <dt>해결</dt><dd>명령표를 바꿀 때마다 <code>find_conflicts</code>로 겹침을 찾아 알린다. 편집기 안에서만 이길 명령은 <code>scope = focused</code>로 나눈다.</dd>
+          <dt>확인</dt><dd><code>find_conflicts(commands)</code>가 비어 있다.</dd>
+        </dl>
+
+        <h3>macOS에서 Option+글자 단축키가 오지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>macOS host는 Command나 Control이 없는 글자 키를 키 이벤트로 만들지 않는다. Option+글자는 특수 문자를 만드는 입력이다 (<code>macos_input.cpp:376</code>). Windows에서는 Alt+글자가 키라서 거기서만 된다.</dd>
+          <dt>해결</dt><dd>글자 단축키에는 주 단축키 수정자(<code>control</code>)를 단다. Alt+글자가 꼭 필요하면 macOS용으로 다른 조합을 <code>extra_shortcuts</code>에 더한다.</dd>
+          <dt>확인</dt><dd>실습에서 플랫폼을 macOS로 두고 Option+글자를 고르면 "키가 아니다"가 나온다. Mac에서 직접 돌려 보지는 않았다.</dd>
+        </dl>
+
+        <h3>잡기 칸에서 정한 단축키가 실제로는 먹지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>잡기 칸에 포커스가 있는 동안 host는 수정자 없는 글자 키도 키로 보낸다. 그래서 "N", "Shift+N", macOS의 "Option+N"도 조합으로 잡힌다. 그런데 잡기가 끝나면 그 키는 문자 입력으로 가서 <code>on_key</code>에 오지 않는다. 코드(<code>window_surface.cpp:1595</code>, <code>macos_input.cpp:376</code>)로 읽은 결론이다.</dd>
+          <dt>해결</dt><dd>잡은 조합에 글자 키가 있고 그 플랫폼의 단축키 수정자가 없으면 거절하고 알린다. 예약 키(<code>system_reserved_chord</code>)와 같은 자리에서 거른다.</dd>
+          <dt>확인</dt><dd>잡은 뒤 다른 곳을 눌러 잡기를 끝내고 그 키를 친다. 정책 <code>on_key</code>에 오는지 본다.</dd>
+        </dl>
+
+        <h3>다이얼로그가 떠 있는데 뒤의 문서가 Ctrl+Z로 되돌아간다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>가둠이 서도 <code>window</code> 범위로 맞췄다. 라이브러리는 지금 범위를 모른다.</dd>
+          <dt>해결</dt><dd><code>tree-&gt;focus_trap()</code>이 있으면 <code>command_scope::modal</code>을 넘긴다. <code>modal</code>은 <code>window</code>로 물러서지 않는다. 또는 가둠이 서면 맞추지 않는다.</dd>
+          <dt>확인</dt><dd>다이얼로그를 띄운 채 Ctrl+Z를 치면 <code>on_key</code>가 빈 목록을 돌려준다.</dd>
+        </dl>
+
+        <h3>누른 채 두면 명령이 여러 번 실행된다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>controller도 <code>match_command</code>도 자동 반복을 거르지 않는다. <code>key_pressed_event::repeat</code>는 앱 몫으로 둔 칸이다.</dd>
+          <dt>해결</dt><dd>한 번만 반응할 명령은 <code>on_key</code>에서 <code>event.repeat</code>를 보고 거른다. "확대"처럼 반복이 뜻이 있는 명령은 거르지 않는다.</dd>
+          <dt>확인</dt><dd>키를 누른 채 두어도 메시지가 한 번만 나간다.</dd>
+        </dl>
+
+        <h3>메뉴에 보이는 단축키와 실제 키가 다르다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>메뉴 항목의 <code>shortcut_text</code>를 손으로 적었다. 또는 판정용 표에 사용자 재정의를 반영하지 않았다.</dd>
+          <dt>해결</dt><dd>메뉴 줄은 <code>menu_item_from</code>, 툴팁은 <code>command_tooltip</code>으로 짓는다. <code>user_shortcuts</code>를 바꾸면 판정용 표도 함께 바꾼다.</dd>
+          <dt>확인</dt><dd><code>menu_item_from(command).shortcut_text</code>가 <code>shortcut_label(effective_shortcuts(command).front())</code>와 같다.</dd>
+        </dl>
+
+        <h3>Alt+글자 명령이 먹지 않고 메뉴가 열린다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>메뉴 바의 접근 키와 겹쳤다. Alt만 눌린 글자 키는 메뉴 바가 정책보다 먼저 받는다.</dd>
+          <dt>해결</dt><dd><code>menu_bar_access_conflicts(bar, commands)</code>로 겹치는 명령을 찾아 다른 조합으로 옮긴다. Ctrl·Shift가 함께인 조합은 겹치지 않는다.</dd>
+          <dt>확인</dt><dd>그 함수가 빈 목록을 돌려준다.</dd>
+        </dl>
+
+        <h3>저장한 단축키를 읽었더니 없다고 나온다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd><code>parse_shortcut</code>이 읽지 못하는 텍스트다. 모르는 키 이름, 키가 없는 텍스트("Ctrl+"), 같은 수정자를 두 번 쓴 텍스트는 <code>std::nullopt</code>다. 플랫폼 대역의 키는 <code>shortcut_label</code>이 빈 텍스트를 내 저장 자체가 비어 있다.</dd>
+          <dt>해결</dt><dd>저장은 언제나 <code>shortcut_label</code>로, 읽기는 <code>parse_shortcut</code>으로 한다. 빈 텍스트로 저장되는 키는 잡을 때 거절한다.</dd>
+          <dt>확인</dt><dd><code>parse_shortcut(shortcut_label(chord)) == chord</code>가 성립한다 (<code>keyboard_shortcut_tests.cpp:151</code>).</dd>
+        </dl>
+
+        <h3 id="faq">자주 묻는 질문</h3>
+        <div class="faq-list">
+          <details class="faq"><summary>macOS에서 Command+S는 어떻게 거나?</summary><div class="faq-a"><p class="faq-short"><code>key_chord { key_code::key_s, true }</code> 그대로다.</p><p><code>control</code>이 주 단축키 수정자라 macOS에서는 Command다. 텍스트도 저절로 "⌘S"가 된다. macOS의 Control+S는 이 조합과 맞지 않는다.</p></div></details>
+          <details class="faq"><summary>같은 Ctrl+B를 편집기에서는 굵게, 밖에서는 사이드바로 쓰려면?</summary><div class="faq-a"><p class="faq-short">굵게를 <code>scope = focused</code>로 두고, 편집기에 포커스가 있을 때 <code>command_scope::focused</code>로 맞춘다.</p><p>맞는 것이 없으면 <code>window</code>로 물러서 사이드바가 맞는다. 범위가 다르니 <code>find_conflicts</code>도 겹침으로 세지 않는다. 실습에서 범위를 바꿔 볼 수 있다.</p></div></details>
+          <details class="faq"><summary>Ctrl+Enter로 보내기를 하려면?</summary><div class="faq-a"><p class="faq-short">명령표에 넣고 <code>on_key</code>에서 맞춘다.</p><p>포커스 버튼과 기본 버튼은 수정자가 있는 Enter를 받지 않는다. 그 키는 끝까지 흘러 <code>on_key</code>에 닿는다. 버튼 액션 안에서 Ctrl을 보는 길은 키보드에서는 서지 않는다.</p></div></details>
+          <details class="faq"><summary>Ctrl+Y와 Ctrl+Shift+Z를 둘 다 다시 실행에 걸려면?</summary><div class="faq-a"><p class="faq-short"><code>extra_shortcuts</code>에 더한다.</p><p><code>make_undo_commands</code>가 그렇게 짓는다. 툴팁·메뉴에는 첫 단축키(Ctrl+Y)만 보인다.</p></div></details>
+          <details class="faq"><summary>사용자가 단축키를 지우게 하려면?</summary><div class="faq-a"><p class="faq-short"><code>user_shortcuts</code>를 빈 목록으로 둔다.</p><p>값이 없는 것(<code>std::nullopt</code>)은 "재정의 안 함"이고, 빈 목록은 "단축키 없음"이다. 메뉴 줄과 툴팁에서도 단축키가 사라진다.</p></div></details>
+          <details class="faq"><summary>판정용 표와 보이는 표를 따로 둬야 하나?</summary><div class="faq-a"><p class="faq-short">켜짐·체크가 앱 상태를 따르면 그렇다.</p><p>판정은 input thread라 상태를 읽지 못한다. 판정용은 모두 켠 정적 표, 보이는 표는 frame마다 상태로 짓는다. 데모의 <code class="free">commands_with</code>처럼 같은 함수에 상태만 달리 넘기면 목록이 어긋나지 않는다.</p></div></details>
+          <details class="faq"><summary>두 키를 차례로 누르는 조합(Ctrl+K, Ctrl+S)을 걸 수 있나?</summary><div class="faq-a"><p class="faq-short"><code>key_chord</code>는 키 하나와 수정자다. 연속 조합을 담는 자리는 없다.</p><p>앱이 <code>on_key</code>에서 첫 키를 기억했다가 다음 키로 갈라야 한다. 라이브러리에 그 도움 함수는 없다.</p></div></details>
+          <details class="faq"><summary>예약 키는 왜 거절하나?</summary><div class="faq-a"><p class="faq-short">OS가 먼저 가져가거나 사용자가 그 뜻으로 쓰기 때문이다.</p><p><code>system_reserved_chord</code>는 Alt+F4·Alt+Tab·Alt+Esc·Alt+Space·Ctrl+Esc·Ctrl+Alt+Delete를 참으로 답한다. 그 가운데 일부는 잡기 칸에도 오지 않는다.</p></div></details>
+          <details class="faq"><summary>F 키와 키패드 키도 단축키가 되나?</summary><div class="faq-a"><p class="faq-short">된다. F1~F12, 키패드 숫자·연산 키, 구두점 키에 이름이 있다.</p><p>텍스트는 "F5", "Num5", "Ctrl+-"처럼 적힌다. 이름 없는 플랫폼 대역의 키는 텍스트가 비어 저장할 수 없다.</p></div></details>
+          <details class="faq"><summary>앱이 뒤에 있을 때도 단축키를 받으려면?</summary><div class="faq-a"><p class="faq-short">명령표가 아니라 전역 단축키다.</p><p><a class="xref" href="c-global-hotkey.html">전역 단축키</a>가 같은 <code>key_chord</code>를 쓰므로 <code>parse_shortcut</code>·잡기 칸이 그대로 통한다. 걸린 조합은 OS가 가져가 앱 안 키로 오지 않는다.</p></div></details>
+        </div>
+      </section>
+
+      <section class="sec" id="related" data-tab="관련">
+        <header class="sec-head">
+          <h2>함께 보는 문서</h2>
+          <p class="lede">같은 명령표를 읽는 컴포넌트, 단축키 조리법, 키 라우팅 개념이다.</p>
+        </header>
+        <h3>관련 컴포넌트</h3>
+        <div class="prose"><ul>
+          <li><a class="xref" href="c-command-palette.html">명령 팔레트</a> — 같은 명령표를 이름으로 거르고 실행한다.</li>
+          <li><a class="xref" href="c-menu.html">메뉴</a> · <a class="xref" href="c-menu-bar.html">메뉴 바</a> — 단축키 열과 접근 키.</li>
+          <li><a class="xref" href="c-button.html">버튼</a> — 툴팁에 단축키를 붙이는 자리. Space·Enter와 기본 버튼의 키.</li>
+          <li><a class="xref" href="c-global-hotkey.html">전역 단축키</a> — 앱이 뒤에 있어도 받는 키.</li>
+          <li><a class="xref" href="c-rich-text-editor.html">리치 텍스트 에디터</a> — <code>focused</code> 범위의 서식 명령표.</li>
+        </ul></div>
+        <h3>조리법</h3>
+        <div class="prose"><ul>
+          <li><a class="xref" href="buttons.html#build-commands">명령표 하나로 단축키 맞추기</a> · <a class="xref" href="buttons.html#build-scope">범위 고르기와 자동 반복 거르기</a></li>
+          <li><a class="xref" href="buttons.html#build-tooltips">툴팁·켜짐·메뉴 줄을 명령표에서</a> · <a class="xref" href="buttons.html#build-rebind">여러 단축키와 사용자 재정의</a></li>
+          <li><a class="xref" href="menus.html#build-commands">명령표에서 메뉴 항목과 단축키 열을 짓기</a></li>
+        </ul></div>
+        <h3>개념</h3>
+        <div class="prose"><ul>
+          <li><a class="xref" href="input.html#s5">입력과 포커스 — 키 라우팅</a> — 키 처리 순서의 전체.</li>
+          <li><a class="xref" href="messaging.html">스레드 경계 메시징</a> — 정책이 낸 메시지가 logic thread로 가는 길.</li>
+          <li><a class="xref" href="undo.html">앱 수준 실행 취소</a> — 실행 취소 명령표와 가둠.</li>
+        </ul></div>
+      </section>
+
+      <!-- auto:headers — tools/gen_pages.py가 manifest.json에서 채운다. 손으로 고치지 않는다. -->
+      <section class="sec" id="headers" data-toc="관련 헤더">
+        <header class="sec-head">
+          <h2>이 문서가 다루는 헤더</h2>
+          <p class="lede">이 문서의 내용이 기대는 공개 헤더다. 기호를 누르면 API 찾아보기에서 주석과 선언 원문을 본다.</p>
+        </header>
+        <div class="hdr-list">
+          <div class="hdr">
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/commands.h" target="_blank" rel="noopener">include/luil/ui/commands.h</a><span class="n">최상위 기호 14</span></div>
+            <div class="hdr-syms"><a href="api.html#key-chord" title="구조체"><span class="kb t">S</span>key_chord</a><a href="api.html#command-scope" title="열거형"><span class="kb e">E</span>command_scope</a><a href="api.html#app-command" title="구조체"><span class="kb t">S</span>app_command</a><a href="api.html#chord-conflict" title="구조체"><span class="kb t">S</span>chord_conflict</a><a href="api.html#effective-shortcuts" title="함수"><span class="kb f">f</span>effective_shortcuts</a><a href="api.html#match-command" title="함수"><span class="kb f">f</span>match_command</a><a href="api.html#menu-item-from" title="함수"><span class="kb f">f</span>menu_item_from</a><a href="api.html#find-conflicts" title="함수"><span class="kb f">f</span>find_conflicts</a><a href="api.html#shortcut-label" title="함수"><span class="kb f">f</span>shortcut_label</a><a href="api.html#parse-shortcut" title="함수"><span class="kb f">f</span>parse_shortcut</a><a href="api.html#label-with-shortcut" title="함수"><span class="kb f">f</span>label_with_shortcut</a><a href="api.html#command-tooltip" title="함수"><span class="kb f">f</span>command_tooltip</a><a href="api.html#system-reserved-chord" title="함수"><span class="kb f">f</span>system_reserved_chord</a><a href="api.html#chord-of" title="함수"><span class="kb f">f</span>chord_of</a></div>
+          </div>
+          <div class="hdr">
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/undo_commands.h" target="_blank" rel="noopener">include/luil/ui/undo_commands.h</a><span class="n">최상위 기호 4</span></div>
+            <div class="hdr-syms"><a href="api.html#undo-command-id" title="상수"><span class="kb ">k</span>undo_command_id</a><a href="api.html#redo-command-id" title="상수"><span class="kb ">k</span>redo_command_id</a><a href="api.html#undo-command-state" title="구조체"><span class="kb t">S</span>undo_command_state</a><a href="api.html#make-undo-commands" title="함수"><span class="kb f">f</span>make_undo_commands</a></div>
+          </div>
+        </div>
+      </section>
+      <!-- /auto:headers -->
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+<script src="assets/textlab.js"></script>
+<script src="assets/commandmodel.js"></script>
+<script src="assets/buttons-lab.js"></script>
+<script>
+  LuilButtonsLab.setupShortcuts(document.getElementById("sc-lab"));
+</script>
+</body>
+</html>

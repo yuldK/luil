@@ -1,0 +1,715 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>마크다운 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — markdown_element로 마크다운 본문을 읽기 전용으로 그리는 법, 지원하는 문법, 링크를 앱 메시지로 받는 길, make_markdown_tooltip, 키보드·접근성과 플랫폼 차이를 찾아보는 참조.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+<style>
+  /* 링크 한 번이 지나가는 길 (개요·이벤트 탭) */
+  .md-path { margin: 0; padding-left: 1.6em; display: grid; gap: 4px; font-size: var(--fs-sm); }
+  .md-path li::marker { font-family: var(--font-code); color: var(--accent-ink); }
+  .md-path .who { font-size: var(--fs-xs); color: var(--fg-3); margin-right: 6px; }
+</style>
+</head>
+<body data-page="c-markdown">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head c-head">
+      <div class="crumbs" data-auto></div>
+      <figure class="c-preview"><img data-preview="markdown" alt="굵은 제목 '마크다운' 아래에 굵게·기울임·회색 바탕의 코드·밑줄이 있는 초록색 링크가 섞인 한 줄이 있고, 그 아래에 점 목록 둘이 이어진 모습" width="320" height="180"></figure>
+      <div class="c-title">
+        <h1>마크다운</h1>
+        <p class="summary">마크다운 본문을 읽기 전용으로 그리는 컴포넌트다(<code>markdown_element</code>). 제목·강조·코드·목록·인용·링크를 그리고, 링크를 누르면 앱이 준 콜백이 지은 메시지가 앱으로 간다. 같은 설정을 툴팁 내용으로도 쓴다.</p>
+        <p class="c-types"><code>markdown_element</code> <code>markdown_config</code> <code>make_markdown_tooltip</code></p>
+      </div>
+    </header>
+
+    <div class="doc-body" data-tabs>
+
+      <section class="sec" id="overview" data-tab="개요">
+        <header class="sec-head">
+          <h2>마크다운은 읽기 전용 서식 본문이다</h2>
+          <p class="lede">원문을 주면 생성자가 곧바로 파싱하고, 그리는 일만 한다. 선택도 편집도 없고, 눌리는 것은 링크뿐이다.</p>
+        </header>
+        <div class="prose">
+          <p>도움말 본문, 변경 내역, 미리 보기처럼 굵게·코드·목록·링크가 섞인 텍스트를 보일 때 <code>markdown_element</code>를 쓴다. 앱은 <code>markdown_config::text</code>에 원문을 주고, 링크를 열려면 <code>activate_link</code>로 목적지를 앱 메시지로 바꿔 준다. 라이브러리는 주소를 스스로 열지 않는다. 여는 것은 앱이다.</p>
+          <p>같은 <code>markdown_config</code>를 <code>make_markdown_tooltip</code>에 넘기면 마크다운 툴팁이 된다. 파서는 MD4C 0.5.2(CommonMark)이고 켠 플래그는 HTML 끄기(<code>MD_FLAG_NOHTML</code>)와 취소선(<code>MD_FLAG_STRIKETHROUGH</code>) 둘뿐이다 (<code>third_party/md4c/version.json</code>, <code>markdown_element.cpp:307</code>).</p>
+        </div>
+
+        <h3>이 컴포넌트가 맞나</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>하고 싶은 것</th><th>쓰는 것</th><th>문서</th></tr></thead>
+            <tbody>
+              <tr><td>굵게·코드·목록·링크가 섞인 본문을 읽기 전용으로</td><td><code>markdown_element</code></td><td><a class="xref" href="#usage">이 문서</a></td></tr>
+              <tr><td>본문 안 링크를 눌러 앱 화면을 열거나 브라우저로 보낸다</td><td><code>markdown_config::activate_link</code></td><td><a class="xref" href="#usage-handle">이 문서</a></td></tr>
+              <tr><td>마우스를 올리면 서식·링크가 있는 설명이 뜬다</td><td><code>make_markdown_tooltip</code></td><td><a class="xref" href="#usage-tooltip">이 문서</a> · <a class="xref" href="c-tooltip.html">툴팁</a></td></tr>
+              <tr><td>서식 없는 텍스트 한 덩어리</td><td><code>label_element</code></td><td><a class="xref" href="c-label.html">레이블</a></td></tr>
+              <tr><td>선택·복사가 되는 읽기 전용 텍스트</td><td><code>text_area_config::read_only</code></td><td><a class="xref" href="c-text-area.html">여러 줄 입력</a></td></tr>
+              <tr><td>굵게·기울임을 사용자가 넣는 편집</td><td><code>rich_text_presenter</code></td><td><a class="xref" href="c-rich-text-editor.html">리치 텍스트 에디터</a></td></tr>
+              <tr><td>줄 번호와 구문 강조가 붙는 코드</td><td><code>syntax_highlighter</code></td><td><a class="xref" href="c-code-editor.html">코드 에디터</a></td></tr>
+              <tr><td>그림이 들어가는 본문</td><td><code>image_element</code>를 따로 담는다</td><td><a class="xref" href="c-image.html">이미지</a></td></tr>
+              <tr><td>긴 본문을 스크롤로 본다</td><td><code>scroll_area_element</code></td><td><a class="xref" href="c-scroll-view.html">스크롤 뷰</a></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>상태는 누가 드는가</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>값</th><th>임자</th><th>싣는 자리</th></tr></thead>
+            <tbody>
+              <tr><td>마크다운 원문</td><td>앱</td><td><code>markdown_config::text</code> — frame마다 상태에서 지어 준다</td></tr>
+              <tr><td>파싱한 블록</td><td>element</td><td>생성자가 파싱해 <code>blocks()</code>로 쥔다</td></tr>
+              <tr><td>줄을 바꾼 결과, 링크 조각의 자리</td><td>element</td><td><code>arrange</code>가 받은 폭에서 계산한다</td></tr>
+              <tr><td>링크 목적지 → 메시지</td><td>앱</td><td><code>activate_link</code> 콜백</td></tr>
+              <tr><td>링크를 연 결과 (화면 이동, 브라우저)</td><td>앱</td><td>logic thread의 <code>handle</code></td></tr>
+              <tr><td>툴팁의 열림·자리·닫힘</td><td>tree·input thread</td><td>앱이 열림 상태를 들지 않는다</td></tr>
+              <tr><td>구체 색과 폰트</td><td>팔레트·host</td><td>그리는 순간 정한다 (<a class="xref" href="c-font.html">폰트</a>)</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>지원하는 문법과 luil이 짓는 것</h3>
+        <div class="prose">
+          <p>파싱 결과는 <code>markdown_block</code>의 목록이다. 블록마다 텍스트 한 덩어리와 서식 구간(<code>markdown_span</code>)이 든다.</p>
+        </div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>쓴 것</th><th>짓는 것</th></tr></thead>
+            <tbody>
+              <tr><td><code># 제목</code> … <code>###### 제목</code></td><td>블록 하나. <code>heading</code> = 수준. 글자 크기는 <code>font_size + 7 − 수준</code>(H1이 +6)이고 늘 굵게다</td></tr>
+              <tr><td>빈 줄로 가른 문단</td><td>블록 하나. 강제 줄 바꿈(줄 끝 공백 둘이나 <code>\</code>)은 <code>\n</code>이고, 그냥 줄바꿈은 공백이다</td></tr>
+              <tr><td><code>- 항목</code> · <code>3. 항목</code></td><td>항목마다 블록 하나. 텍스트 앞에 <code>"• "</code> 또는 <code>"N. "</code>이 붙는다(시작 번호를 따른다). 들여쓰기는 (목록 깊이 − 1) × 14 논리 픽셀이다</td></tr>
+              <tr><td><code>&gt; 인용</code></td><td>블록에 <code>quote</code>. 깊이와 상관없이 인용 바 하나와 들여쓰기 10이다</td></tr>
+              <tr><td>울타리·들여쓴 코드 블록</td><td><code>code</code> 블록. 코드 폰트, 사방 여백 8, <code>input_background</code> 바탕이다. 언어별 구문 강조는 없다. 끝의 줄바꿈 하나는 뗀다</td></tr>
+              <tr><td><code>---</code></td><td><code>rule</code> 블록. 높이 4에 선 1 논리 픽셀이다</td></tr>
+              <tr><td><code>**굵게**</code> · <code>*기울임*</code> · <code>`코드`</code> · <code>~~취소~~</code></td><td>서식 구간(<code>bold</code>·<code>italic</code>·<code>code</code>·<code>strike</code>). 굵게는 바탕 굵기와 700 가운데 굵은 쪽이다</td></tr>
+              <tr><td><code>[글](주소)</code> · 참조 링크 · <code>&lt;https://…&gt;</code></td><td>링크 구간. 주소의 엔티티를 푼다. 강조가 섞인 한 링크는 조각이 여럿이어도 <code>link</code> 자식 하나다</td></tr>
+              <tr><td><code>![대체 글](그림)</code></td><td>대체 텍스트만 텍스트로 남는다. 이미지를 가져오지 않는다</td></tr>
+              <tr><td>HTML</td><td>텍스트 그대로 보인다. 실행하지 않는다</td></tr>
+              <tr><td>표, <code>- [ ] 할 일</code>, 맨 URL·www 자동 링크</td><td>MD4C 확장을 켜지 않아 <strong>글자 그대로 문단이 된다</strong></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout key"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl"><code>activate_link</code>가 없으면 누를 수 없는 "링크"다</span>강조색과 밑줄로 그리고 보조 기술에 <code>link</code>로 읽히지만, hit도 Tab 자리도 실행도 없다. 목적지가 빈 <code>[글]()</code>는 아예 링크가 아니다 (<code>markdown_element.cpp:326</code>).</div></div>
+
+        <h3>색은 역할로 칠한다</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>무엇</th><th>팔레트 역할</th></tr></thead>
+            <tbody>
+              <tr><td>본문 텍스트</td><td><code>primary_foreground</code></td></tr>
+              <tr><td>링크 텍스트·밑줄</td><td><code>accent</code></td></tr>
+              <tr><td>코드 블록·인라인 코드 바탕</td><td><code>input_background</code></td></tr>
+              <tr><td>인용 바·구분선</td><td><code>tooltip_border</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <p>설정에 색 칸이 없다. 테마를 바꾸면 마크다운도 따라 바뀐다 (<code>markdown_element.cpp:407-432</code>).</p>
+        </div>
+      </section>
+
+      <section class="sec" id="usage" data-tab="사용 예">
+        <header class="sec-head">
+          <h2>원문 한 덩어리를 본문으로 보인다</h2>
+          <p class="lede">설정에 원문을 넣고 element를 만들어 고정 길이로 담는다. <code>examples/demo</code>의 코드다.</p>
+        </header>
+        <div class="code" data-lang="cpp" data-src="examples/demo/popups_page.cpp:522-528" data-path="examples/demo/popups_page.cpp" data-start="522"><script type="text/plain">
+        if (preview_ && deleted_ == false)
+        {
+            luil::markdown_config markdown {};
+            markdown.text = u8"## 보고서 미리 보기\n공용 메뉴에서 **열기**를 실행했습니다.\n\n- 즐겨찾기: 체크 메뉴 상태로 표시\n- 편집 잠금: 지우기 명령의 활성 상태와 연결\n\n표시 방식과 메뉴 "
+                            u8"선택은 페이지를 이동해도 유지됩니다.";
+            page.add(std::make_unique<luil::markdown_element>(luil::ui_element_id { kind_text, u8"document-preview" }, std::move(markdown)), 180.0f);
+        }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>text</code>가 원문이다. <code>## 보고서 미리 보기</code>는 제목, <code>**열기**</code>는 굵게, <code>- …</code>는 점 목록이 된다.</li>
+            <li>생성자가 원문을 곧바로 파싱한다. 너무 큰 원문이나 파서 실패는 예외다 (<a class="xref" href="#config">설정</a>).</li>
+            <li>고정 길이(180)로 담으면 넘치는 아래쪽은 <strong>잘린다</strong>. 마크다운은 칸에서 자르고 말줄임을 하지 않는다 (<code>markdown_element.cpp:399</code>). 길이를 모르면 맞춤 칸(<code>add_fit</code>)이나 스크롤 뷰에 넣는다. <code>preferred_size</code>가 받은 폭에서의 내용 높이를 답한다.</li>
+            <li>링크 처리가 없어 링크가 있어도 표시만 한다.</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-state">상태에서 원문을 지어 frame마다 새로 준다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/gallery_page.cpp:370-379" data-path="examples/demo/gallery_page.cpp" data-start="370"><script type="text/plain">
+        luil::markdown_config preview {};
+        preview.text = u8"선택한 서식: ";
+        if (bold_)
+            preview.text += u8"**굵은 글씨** ";
+        if (italic_)
+            preview.text += u8"*기울임 글씨* ";
+        if (bold_ == false && italic_ == false)
+            preview.text += u8"기본 글씨";
+        preview.text += pinned_ ? u8" · 상단 고정 켜짐" : u8" · 상단 고정 꺼짐";
+        page.add(std::make_unique<luil::markdown_element>(luil::ui_element_id { kind_text, u8"gallery/format-preview" }, std::move(preview)), 32.0f);
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>마크다운은 원문을 기억하지 않는다. 앱이 상태(<code class="free">bold_</code>·<code class="free">italic_</code>)로 문자열을 짓고, 다음 frame이 새 element를 짓는다.</li>
+            <li>element를 지을 때마다 원문을 파싱한다 (<code>markdown_element.cpp:319</code>). 원문이 바뀌지 않아도 frame마다 새로 지으면 그때마다 파싱한다. 큰 원문에서 얼마나 드는지는 재 보지 않았다.</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-link">링크가 있는 본문 만들기</h3>
+        <div class="code" data-lang="cpp" data-src="tests/markdown_element_tests.cpp:41-48" data-path="tests/markdown_element_tests.cpp" data-start="41"><script type="text/plain">
+    [[nodiscard]] std::shared_ptr<const luil::ui_tree> content(const std::u8string_view first_destination = u8"app:first")
+    {
+        luil::markdown_config config { .text = u8"[first](" + std::u8string { first_destination } + u8") and [second](https://example.test/?x=1&y=2)" };
+        config.activate_link = [](const std::u8string_view destination) { return luil::make_app_action(visit_link { std::u8string { destination } }); };
+        auto markdown { std::make_unique<luil::markdown_element>(luil::ui_element_id { luil::ui_element_kind::root, u8"help" }, std::move(config)) };
+        markdown->arrange({ .slot = { 0.0f, 0.0f, 120.0f, 72.0f }, .measurer = &cells });
+        return std::make_shared<const luil::ui_tree>(std::move(markdown));
+    }
+</script></div>
+        <div class="code" data-lang="cpp" data-src="tests/markdown_element_tests.cpp:216-226" data-path="tests/markdown_element_tests.cpp" data-start="216"><script type="text/plain">
+TEST_CASE("Inline emphasis keeps one anchor across all of its styled fragments", "[ui][markdown]")
+{
+    luil::markdown_config config { .text = u8"[**bold** and *italic*](app:one) [next](app:two)" };
+    config.activate_link = [](std::u8string_view) { return luil::make_app_action(visit_link {}); };
+    luil::markdown_element markdown { { luil::ui_element_kind::root, u8"styled" }, std::move(config) };
+    markdown.arrange({ .slot = { 0.0f, 0.0f, 300.0f, 100.0f }, .measurer = &cells });
+    REQUIRE(markdown.children().size() == 2);
+    REQUIRE(markdown.children()[0]->accessibility().name == u8"bold and italic");
+    REQUIRE(markdown.hit_test(10.0f, 5.0f) == markdown.children()[0].get());
+    REQUIRE(markdown.hit_test(100.0f, 5.0f) == markdown.children()[0].get());
+}
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>activate_link</code>가 있으면 링크마다 Tab 자리·손 모양 커서·왼쪽 클릭 액션이 선다 (<code>markdown_element.cpp:243-250</code>).</li>
+            <li>클릭 대상은 줄을 바꾼 뒤의 실제 텍스트 조각뿐이다. 링크가 두 줄에 걸치면 두 조각만 맞는다 (<code>markdown_element.cpp:278-285</code>).</li>
+            <li>강조가 섞인 한 링크는 조각이 여럿이어도 자식 하나다. 두 번째 테스트가 그 앵커를 잠근다. 접근 이름은 조각 텍스트를 이은 <code>"bold and italic"</code>이다.</li>
+            <li>자식의 id는 <code>"&lt;owner&gt;/link/&lt;번호&gt;:&lt;목적지&gt;"</code>다. 번호는 0부터다 (<code>markdown_element.cpp:332-335</code>). 목적지가 id에 들어 있어서, 누르는 사이 내용이 바뀌어 같은 자리의 링크 목적지가 달라지면 그 누름은 취소된다.</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-handle">링크 메시지를 받아 처리하기</h3>
+        <ol class="md-path">
+          <li><span class="who">사용자</span>링크를 누르고 같은 링크에서 뗀다. 또는 포커스가 선 링크에서 Enter·Space를 친다.</li>
+          <li><span class="who">input thread</span>controller가 링크 자식의 <code>left_click</code> 액션을 실행한다. 액션이 <code>activate_link(destination)</code>을 부른다.</li>
+          <li><span class="who">input thread</span>콜백이 <code>input_action</code> 하나를 돌려준다. 보통 <code>make_app_action(intent)</code>로 싼 앱 메시지다.</li>
+          <li><span class="who">logic thread</span>앱의 <code>handle</code>이 그 메시지를 받아 앱 화면을 열거나, 바깥 주소를 <code>open_url</code>로 연다.</li>
+        </ol>
+        <div class="prose"><p>1) 목적지를 앱 메시지로 바꾼다. 앱 안의 주소는 <code>app:</code> 같은 scheme으로 가른다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/gallery_page.cpp:105-112" data-path="examples/demo/gallery_page.cpp" data-start="105"><script type="text/plain">
+        [[nodiscard]] luil::input_action follow_link(const std::u8string_view destination)
+        {
+            if (destination == u8"app:theme")
+                return luil::make_app_action(navigate_intent { std::u8string { page_theme } });
+            if (destination == u8"app:tabs")
+                return luil::make_app_action(navigate_intent { std::u8string { page_tabs } });
+            return luil::make_app_action(toast_request_intent { u8"마크다운 링크를 실행했습니다.", luil::toast_severity::success });
+        }
+</script></div>
+        <div class="prose"><p>2) logic thread의 <code>handle</code>에서 메시지를 복원해 상태를 바꾼다. 이 예는 토스트를 띄우는 메시지를 받는다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/toasts_page.cpp:169-175" data-path="examples/demo/toasts_page.cpp" data-start="169"><script type="text/plain">
+    bool toasts_page::handle(const luil::app_message& message)
+    {
+        if (const auto* const request { message.get<toast_request_intent>() }; request != nullptr)
+        {
+            push(request->text, request->severity, request->duration);
+            return true;
+        }
+</script></div>
+        <div class="prose"><p>3) 바깥 주소는 앱이 확인하고 연다. <code>open_url</code>은 허용한 scheme(기본 http·https·mailto)만 연다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/basics_page.cpp:164-170" data-path="examples/demo/basics_page.cpp" data-start="164"><script type="text/plain">
+        if (const auto* const link { message.get<open_link_intent>() }; link != nullptr)
+        {
+            // 라이브러리는 링크를 열지 않는다 — 여는 것은 앱이고, `open_url`은 허용한 scheme(http·https·mailto)만 연다.
+            const luil::platform_result result { luil::open_url(link->destination) };
+            link_report_ = result.ok() ? link->destination + u8" 를 열었다." : link->destination + u8" 를 열지 못했다 — " + result.error;
+            return true;
+        }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>3)의 <code>open_link_intent</code>는 텍스트 입력 칸의 링크가 내는 메시지다. 그 칸의 <code>activate_link</code>가 마크다운과 같은 모양의 콜백이라 <code>handle</code> 쪽은 같다.</li>
+            <li>라이브러리는 링크를 열지 않는다. 열 주소를 믿어도 되는지는 앱이 정한다. <code>open_url</code>이 <code>file:</code>이나 실행 파일 scheme을 기본으로 막는다 (<code>platform_services.h:132-136</code>).</li>
+            <li>모르는 목적지에는 <code>input_action {}</code>(<code>std::monostate</code>)를 돌려주면 아무 일도 없다 (<a class="xref" href="#events">이벤트</a>).</li>
+          </ul>
+        </div>
+        <div class="callout"><i class="ci" aria-hidden="true">&#xEA74;</i><div><span class="ttl">콜백은 메시지만 만든다</span><code>activate_link</code>는 포인터·키로 실행되면 input thread에서, 보조 기술의 Invoke면 그 요청을 받은 platform 쪽에서 불린다. 앱 상태를 참조로 잡지 말고 메시지만 짓는다. 상태를 바꾸는 곳은 logic thread의 <code>handle</code> 하나다 (<a class="xref" href="messaging.html">스레드 경계 메시징</a>).</div></div>
+
+        <h3 id="usage-tooltip">마크다운 툴팁 달기</h3>
+        <div class="code" data-lang="cpp" data-src="examples/widgets/controls_section.cpp:23-34" data-path="examples/widgets/controls_section.cpp" data-start="23"><script type="text/plain">
+        [[nodiscard]] luil::tooltip_config make_counter_tooltip()
+        {
+            return luil::make_markdown_tooltip({
+                .text = u8"### 카운터를 하나 더합니다\n\n**마크다운**과 *강조*, `인라인 코드`를 표시합니다. "
+                        u8"툴팁 위로 이동해도 열린 채로 유지됩니다.\n\n"
+                        u8"- 여러 줄 설명과 목록\n- 클릭할 수 있는 링크\n\n"
+                        u8"```cpp\nbutton->set_tooltip_content(\n    make_markdown_tooltip(help));\n```\n\n"
+                        u8"[여기를 눌러 카운터 더하기](app:increment)",
+                .activate_link
+                = [](const std::u8string_view destination) -> luil::input_action { return destination == u8"app:increment" ? luil::make_app_action(increment_intent {}) : luil::input_action {}; },
+            });
+        }
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/widgets/controls_section.cpp:69-72" data-path="examples/widgets/controls_section.cpp" data-start="69"><script type="text/plain">
+        auto text_button { std::make_unique<luil::text_button_element>(luil::ui_element_id { kind_counter_button }, luil::text_button_config { .text = u8"하나 더" }) };
+        text_button->set_cursor(luil::ui_cursor::hand);
+        text_button->set_tooltip(u8"카운터를 하나 더합니다. 제목·설명·코드가 있는 커스텀 툴팁입니다.");
+        text_button->set_tooltip_content(make_counter_tooltip());
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>둘을 함께 단다. 화면에는 마크다운 내용이 서고, 문자열(<code>set_tooltip</code>)은 보조 기술이 읽는 이름과 도움말(UIA HelpText)로 남는다.</li>
+            <li>툴팁 상자는 대상·상자·둘 사이의 좁은 간격을 지나는 동안 열려 있다. 포인터를 상자로 옮겨 링크를 누를 수 있다.</li>
+            <li>폭은 둘째 인자다(기본 320, 예: <code>make_markdown_tooltip(std::move(markdown), 340.0f)</code>). 셋째 인자 <code>tooltip_config</code>로 지연·여백·색을 바꾼다 (<a class="xref" href="c-tooltip.html#config">툴팁 — 설정</a>).</li>
+            <li><code>make_markdown_tooltip</code>은 부를 때마다 파싱하고 잰다. 결과는 불변이고 여러 element·창·배율에서 함께 쓸 수 있으니, frame마다 짓지 말고 한 번 지어 들고 있는다. 폰트를 바꾸면 다시 짓는다 (<code>markdown_element.cpp:449-456</code>).</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-code">코드 블록을 고정폭으로 그리기</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:933-935" data-path="examples/demo_main.cpp" data-start="933"><script type="text/plain">
+                // 코드 글꼴은 이름을 줘야 고정폭이 된다. 비워 두면 내장 UI 글꼴이다 (appearance.h).
+                // 변경 작업대의 차이 보기가 이 글꼴로 열을 맞춘다. Windows에 늘 있는 Consolas다.
+                frame->fonts.code_family = u8"Consolas";
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>코드 블록과 인라인 코드는 코드 폰트로 그린다. 앱이 <code>fonts.code_family</code>를 정하지 않으면 코드 폰트는 기본 UI 폰트(비례폭)라 <strong>고정폭이 아니다</strong>. 이때 코드 폰트는 <code>ui_family</code>가 아니라 기본 UI 폰트를 따른다 (<a class="xref" href="c-font.html#config">폰트 — 설정</a>).</li>
+            <li>이름이 없는 폰트를 적어도 오류 없이 UI 폰트로 돌아간다. 이름이 설치돼 있는지는 <code>installed_font_families()</code>에서 확인한다 (<a class="xref" href="c-font.html">폰트</a>).</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-parse">그리지 않고 구조만 읽기</h3>
+        <div class="code" data-lang="cpp" data-src="tests/markdown_element_tests.cpp:82-98" data-path="tests/markdown_element_tests.cpp" data-start="82"><script type="text/plain">
+TEST_CASE("CommonMark blocks preserve headings, lists, quotes, fences and nested inline styles", "[ui][markdown]")
+{
+    const auto blocks { luil::parse_markdown(u8"# Title\n\n**bold *nested*** and `code` and ~~gone~~\n\n> quote\n\n3. third\n4. fourth\n\n```cpp\nif (x < 2) {}\n```\n\n---") };
+    REQUIRE(blocks.size() == 7);
+    REQUIRE(blocks[0].heading == 1);
+    REQUIRE(blocks[0].text == u8"Title");
+    REQUIRE(blocks[1].text == u8"bold nested and code and gone");
+    REQUIRE(std::any_of(blocks[1].spans.begin(), blocks[1].spans.end(), [](const auto& span) { return span.bold && span.italic; }));
+    REQUIRE(std::any_of(blocks[1].spans.begin(), blocks[1].spans.end(), [](const auto& span) { return span.code; }));
+    REQUIRE(std::any_of(blocks[1].spans.begin(), blocks[1].spans.end(), [](const auto& span) { return span.strike; }));
+    REQUIRE(blocks[2].quote);
+    REQUIRE(blocks[3].text == u8"3. third");
+    REQUIRE(blocks[4].text == u8"4. fourth");
+    REQUIRE(blocks[5].code);
+    REQUIRE(blocks[5].text == u8"if (x < 2) {}");
+    REQUIRE(blocks[6].rule);
+}
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>parse_markdown</code>은 element 없이 블록·텍스트·서식·링크를 돌려준다. 목록 번호는 블록 텍스트의 머리에 들어간다(<code>"3. third"</code>).</li>
+            <li>입력이 <code>MD_SIZE</code>보다 크면 <code>std::length_error</code>, 파서가 실패하면 <code>std::runtime_error</code>를 던진다. <code>markdown_element</code>의 생성자도 이 함수를 부르므로 같은 예외가 난다 (<code>markdown_element.cpp:302-314</code>).</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="config" data-tab="설정">
+        <header class="sec-head">
+          <h2>설정 구조체와 그리는 규칙</h2>
+          <p class="lede">선언 원문이다. 주석이 곧 설명이고, 표는 기본값과 주의를 보탠다. 모든 기호는 <a class="xref" href="api.html#markdown-config">API 찾아보기</a>에 있다.</p>
+        </header>
+
+        <h3 id="config-markdown"><code>markdown_config</code></h3>
+        <div class="code tall" data-lang="cpp" data-src="include/luil/ui/markdown_element.h:7-60" data-path="include/luil/ui/markdown_element.h" data-start="7"><script type="text/plain">
+    struct markdown_span
+    {
+        std::size_t begin { 0 };
+        std::size_t end { 0 };
+        bool bold { false };
+        bool italic { false };
+        bool code { false };
+        bool strike { false };
+        std::u8string link {};
+        std::size_t link_id { 0 };
+    };
+
+    struct markdown_block
+    {
+        std::u8string text {};
+        std::vector<markdown_span> spans {};
+        unsigned heading { 0 };
+        unsigned indent { 0 };
+        bool quote { false };
+        bool code { false };
+        bool rule { false };
+    };
+
+    // CommonMark의 문단·제목·강조·코드·목록·인용·링크와 취소선을 파싱한다.
+    // HTML은 글로 표시하며 이미지의 대체 글만 읽는다. 외부 자원을 가져오지 않는다.
+    [[nodiscard]] std::vector<markdown_block> parse_markdown(std::u8string_view text);
+
+    struct markdown_config
+    {
+        std::u8string text {};
+        float font_size { 12.0f };
+        float line_height { 18.0f };
+        float block_spacing { 8.0f };
+        // 링크를 눌렀을 때 앱 액션을 만든다. 없으면 링크는 표시만 한다.
+        std::function<input_action(std::u8string_view destination)> activate_link {};
+        // 블록을 폭에서 접는 자리를 고르는 규칙이다 (line_break.h). 비면 앱 스타일의 `text.wrap_policy`다
+        // (배치 문맥의 `style`, docs/wrap-policy-key-design.md). 적은 값이 스타일보다 앞선다.
+        std::optional<text::line_break_policy> line_break {};
+    };
+
+    // 선택·편집 상태가 없는 마크다운 본문이다. 링크는 자식 접근 요소이자 클릭 대상이다.
+    class markdown_element final : public ui_element
+    {
+    public:
+        markdown_element(ui_element_id id, markdown_config config);
+        void arrange(const arrange_context& context) override;
+        void draw(draw_context& context, const interaction_snapshot& interaction) const override;
+        [[nodiscard]] access_info accessibility() const override;
+        [[nodiscard]] std::optional<size_f> preferred_size(const measure_context& context, float available_width) const override;
+        [[nodiscard]] const std::vector<markdown_block>& blocks() const noexcept
+        {
+            return blocks_;
+        }
+
+</script></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>필드</th><th>기본값</th><th>뜻</th><th>주의</th></tr></thead>
+            <tbody>
+              <tr><td><code>text</code></td><td>빈 텍스트</td><td>마크다운 원문 (UTF-8)</td><td>생성자가 곧바로 파싱한다. 실패하면 예외다</td></tr>
+              <tr><td><code>font_size</code></td><td>12</td><td>본문 글자 크기 (논리 픽셀)</td><td>0 이하이거나 유한하지 않으면 12다. 제목은 <code>+ (7 − 수준)</code>. 시스템 글자 크기는 따르지 않는다 (<code>markdown_element.cpp:296-298</code>)</td></tr>
+              <tr><td><code>line_height</code></td><td>18</td><td>줄 높이 (논리 픽셀)</td><td>0 이하면 18이다. 실제 줄 높이는 <code>max(line_height, 글자 크기 × 1.5)</code>라 더 작게 줄 수 없다 (<code>markdown_element.cpp:355</code>)</td></tr>
+              <tr><td><code>block_spacing</code></td><td>8</td><td>블록 사이 간격 (논리 픽셀)</td><td><strong>0 이하면 8로 되돌린다. 0을 줄 수 없다.</strong> 마지막 블록 뒤는 높이에 넣지 않는다 (<code>markdown_element.cpp:323</code>, <code>markdown_element.cpp:372</code>)</td></tr>
+              <tr><td><code>activate_link</code></td><td>없음</td><td>링크 목적지 → 액션</td><td>없으면 링크는 표시만 한다. hit·Tab 자리·실행이 없다</td></tr>
+              <tr><td><code>line_break</code></td><td>빔</td><td>블록을 접는 정책</td><td>비면 앱 스타일의 <code>text.wrap_policy</code>다. <code>make_markdown_tooltip</code>은 빈 문맥으로 재서 내장 스타일이다. 설정에 적은 값이 스타일보다 앞선다 (<code>markdown_element.cpp:356</code>)</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 id="config-tooltip"><code>make_markdown_tooltip</code></h3>
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/markdown_element.h:75-76" data-path="include/luil/ui/markdown_element.h" data-start="75"><script type="text/plain">
+    // 마크다운을 논리 좌표로 측정·배치해 툴팁에 붙일 내용으로 만든다.
+    [[nodiscard]] tooltip_config make_markdown_tooltip(markdown_config config, float width = 320.0f, tooltip_config appearance = {});
+</script></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>인자</th><th>기본값</th><th>주의</th></tr></thead>
+            <tbody>
+              <tr><td><code>config</code></td><td>—</td><td>같은 <code>markdown_config</code>다. 배율 1의 논리 좌표로 지어 레이아웃까지 마친다</td></tr>
+              <tr><td><code>width</code></td><td>320</td><td>0 이하이거나 유한하지 않으면 320이다 (<code>markdown_element.cpp:451</code>). 높이는 그 폭에서 <code>preferred_size</code>가 정한다</td></tr>
+              <tr><td><code>appearance</code></td><td>빈 <code>tooltip_config</code></td><td>지연·여백·모서리·그림자·색을 담는다. <code>content</code>는 이 함수가 채워 덮어쓴다 (<a class="xref" href="c-tooltip.html#config">툴팁 — 설정</a>)</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <p>내용 root의 id는 <code>{ ui_element_kind::root, "markdown-tooltip" }</code>로 고정이다. 툴팁 내용의 id 공간은 주 tree와 갈려서 겹쳐도 섞이지 않는다. 줄 나눔 정책은 빈 측정 문맥으로 재므로 앱 스타일이 아니라 내장 스타일이다 (<code>markdown_element.cpp:453</code>).</p>
+        </div>
+
+        <h3 id="config-rules">그리는 규칙</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>무엇</th><th>규칙 (논리 픽셀, 그릴 때 배율을 곱한다)</th><th>근거</th></tr></thead>
+            <tbody>
+              <tr><td>글자 크기</td><td><code>font_size</code>. 제목은 H1~H6이 +6~+1이고 늘 굵게다</td><td><code>markdown_element.cpp:348</code></td></tr>
+              <tr><td>줄 높이</td><td><code>max(line_height, 글자 크기 × 1.5)</code></td><td><code>markdown_element.cpp:355</code></td></tr>
+              <tr><td>목록 들여쓰기</td><td>(깊이 − 1) × 14. 머리는 <code>"• "</code> 또는 <code>"N. "</code></td><td><code>markdown_element.cpp:145</code>, <code>markdown_element.cpp:346</code></td></tr>
+              <tr><td>인용</td><td>들여쓰기 10. 왼쪽에 폭 2의 바(<code>tooltip_border</code>)</td><td><code>markdown_element.cpp:346</code>, <code>markdown_element.cpp:409-411</code></td></tr>
+              <tr><td>코드 블록</td><td>코드 폰트. 사방 여백 8. <code>input_background</code> 바탕</td><td><code>markdown_element.cpp:347</code>, <code>markdown_element.cpp:407-408</code></td></tr>
+              <tr><td>구분선</td><td>블록 높이 4, 선 1 (<code>tooltip_border</code>)</td><td><code>markdown_element.cpp:361</code>, <code>markdown_element.cpp:409-411</code></td></tr>
+              <tr><td>링크</td><td><code>accent</code> 글자 + 밑줄 1. 호버하면 밑줄 1.5</td><td><code>markdown_element.cpp:418-432</code></td></tr>
+              <tr><td>취소선</td><td>글자 높이의 가운데에 선 1</td><td><code>markdown_element.cpp:427</code></td></tr>
+              <tr><td>인라인 코드</td><td>코드 폰트와 <code>input_background</code> 바탕</td><td><code>markdown_element.cpp:423-424</code></td></tr>
+              <tr><td>높이</td><td>받은 폭에서 블록 높이와 <code>block_spacing</code>의 합. 마지막 블록 뒤 간격은 뺀다. 빈 문서는 1</td><td><code>markdown_element.cpp:368-374</code></td></tr>
+              <tr><td>넘침</td><td>칸(bounds)에서 자른다. 말줄임이 없다</td><td><code>markdown_element.cpp:399</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <ul>
+            <li>줄은 칸 폭에서 모든 블록이 접는다. 문자열 툴팁과 달리 한 줄로 두는 블록이 없다.</li>
+            <li>글자 크기는 <code>font_size × 배율</code>로 레이아웃을 계산한다. label과 달리 <code>scaled_font_size</code>를 지나지 않아 시스템 글자 크기를 따르지 않는다 (<code>markdown_element.cpp:348</code>).</li>
+          </ul>
+        </div>
+
+        <h3 id="config-common">공통 설정 (<code>ui_element</code>)</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>함수</th><th>마크다운에서의 뜻</th></tr></thead>
+            <tbody>
+              <tr><td><code>set_visible(false)</code></td><td>그리지 않고 접근 tree에서도 뺀다</td></tr>
+              <tr><td><code>set_access_name</code></td><td>마크다운은 <code>accessibility()</code>를 재정의해 본문 텍스트만 이름으로 쓰므로 듣지 않는다 (<code>markdown_element.cpp:437-447</code>)</td></tr>
+              <tr><td><code>set_live_region</code></td><td>본문이 바뀌면 보조 기술이 읽게 한다. 접근 tree에 서는 element라 뜻이 있다. 이 조합은 보조 기술에서 직접 들어 보지 않았다</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="sec" id="events" data-tab="이벤트">
+        <header class="sec-head">
+          <h2>링크 누름은 콜백이 지은 메시지가 된다</h2>
+          <p class="lede">마크다운은 상태를 들지 않는다. 이벤트를 내는 것은 링크뿐이고, 앱이 준 <code>activate_link</code>가 지은 <code>input_action</code>을 돌려줄 뿐이다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>이벤트</th><th>나가는 것</th><th>스레드</th></tr></thead>
+            <tbody>
+              <tr><td>링크를 누르고 같은 링크 위에서 뗀다</td><td><code>activate_link(destination)</code>이 돌려준 액션 하나. <code>destination</code>은 엔티티를 푼 href다</td><td>input</td></tr>
+              <tr><td>포커스 선 링크에서 Enter · Space</td><td>같은 액션. 좌표는 링크 상자의 가운데다. 수정자와 함께면 실행하지 않고 앱 단축키로 흐른다</td><td>input</td></tr>
+              <tr><td>보조 기술 Invoke</td><td>같은 액션. <code>activate_link</code>는 그 요청을 받은 platform 쪽에서 불리고(<code>ui_element.cpp:735-741</code>), 만든 액션이 <code>access_click_event</code>로 input thread를 지나 나간다 (<code>window_surface.cpp:266-273</code>)</td><td>platform → input</td></tr>
+              <tr><td>툴팁 안 링크 클릭</td><td>같은 액션. 같은 링크에서 눌렀다 떼야 한다</td><td>input</td></tr>
+              <tr><td>툴팁 안 누름이 취소됨</td><td>없다. 누르는 사이 내용이 바뀌어 링크 목적지가 달라졌거나, 툴팁이 닫혔거나, 입력이 유실된 경우다</td><td>—</td></tr>
+              <tr><td><code>activate_link</code>가 없는 링크를 누른다</td><td>없다. hit 대상이 아니다</td><td>—</td></tr>
+              <tr><td>툴팁이 뜨고 닫힘</td><td>없다. hover와 시계는 input thread가, 그림은 tree가 맡는다</td><td>—</td></tr>
+              <tr><td>원문이 바뀜</td><td>없다. 앱이 새 설정으로 element를 다시 짓는다</td><td>—</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>한 번의 링크 누름이 지나가는 길</h3>
+        <ol class="md-path">
+          <li><span class="who">사용자</span>링크를 누르고 같은 링크에서 뗀다.</li>
+          <li><span class="who">input thread</span>controller가 링크 자식의 <code>left_click</code> 액션을 부르고, 액션이 <code>activate_link(destination)</code>을 부른다.</li>
+          <li><span class="who">input thread</span>돌려받은 <code>input_action</code>(보통 <code>app_message</code>)을 host가 logic thread로 게시한다.</li>
+          <li><span class="who">logic thread</span>앱의 <code>handle</code>이 메시지로 상태를 바꾸거나 <code>open_url</code>을 부른다.</li>
+          <li><span class="who">logic thread</span>다음 frame이 새 상태로 화면을 다시 짓는다.</li>
+        </ol>
+
+        <h3>앱이 할 일</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>받은 메시지</th><th>앱이 할 일 (logic thread)</th></tr></thead>
+            <tbody>
+              <tr><td>앱 안 주소 (<code>app:…</code>)</td><td>화면을 바꾸는 상태를 갱신한다. 다음 frame이 새 tree를 짓는다</td></tr>
+              <tr><td>바깥 주소 (<code>https:…</code>·<code>mailto:…</code>)</td><td>믿어도 되는지 확인하고 <code>open_url</code>로 연다. <code>open_url</code>은 어느 thread에서나 부른다 (<code>platform_services.h:143-146</code>)</td></tr>
+              <tr><td>모르는 목적지</td><td>콜백에서 <code>input_action {}</code>를 돌려주면 아무 일도 없다. Windows host의 배분에는 <code>std::monostate</code>를 받는 갈래가 없다 (<code>win32_window.cpp:1440-1486</code>). 다른 플랫폼은 확인하지 않았다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">콜백은 input thread나 platform에서 불린다</span>콜백 람다는 앱 상태를 참조로 잡지 않는다. build 때의 값을 값으로 캡처하거나 목적지 문자열만으로 메시지를 짓는다 (<a class="xref" href="messaging.html#s9">input_action</a>).</div></div>
+
+        <h3>툴팁의 시간과 닫힘</h3>
+        <div class="prose">
+          <ul>
+            <li>마크다운 툴팁은 포인터가 실제로 움직여 들어왔을 때만 선다. 지연은 <code>tooltip_config::delay</code>(기본 500 ms)다.</li>
+            <li>커스텀 상자는 대상·상자·둘 사이의 다리를 지나는 동안 열려 있다. 내용이 상자보다 길면 세로 휠로 흘린다.</li>
+            <li>Esc, 포인터가 표면을 떠남, 표면이 포커스를 잃음이 툴팁을 닫는다. 테스트가 이 셋과 입력 유실·내용 교체·숨은 대상을 잠근다 (<code>tests/markdown_element_tests.cpp:156-214</code>).</li>
+            <li>툴팁은 클릭·커서·세로 휠만 처리하고 키보드 포커스를 넘기지 않는다. 편집이나 키보드 탐색이 필요한 판은 팝업이다 (<a class="xref" href="c-popup.html">팝업</a>).</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="keyboard" data-tab="키보드·접근성">
+        <header class="sec-head">
+          <h2>링크만 Tab 자리다</h2>
+          <p class="lede">열 수 있는 링크마다 Tab 자리가 하나 선다. 본문은 <code>static_text</code>, 링크는 <code>link</code>로 읽힌다. 툴팁 안으로는 키보드 포커스가 가지 않는다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>키</th><th>어디서</th><th>하는 일</th><th>근거</th></tr></thead>
+            <tbody>
+              <tr><td>Tab · Shift+Tab</td><td>본문의 링크</td><td><code>activate_link</code>가 있는 링크마다 한 자리다. 없으면 자리도 없다</td><td><code>markdown_element.cpp:250</code></td></tr>
+              <tr><td>Enter · Space (Shift 허용)</td><td>포커스 선 링크</td><td>클릭과 같은 길로 액션을 실행한다. 좌표는 링크 상자의 가운데다</td><td><code>ui_interaction.cpp:4319</code></td></tr>
+              <tr><td>Ctrl·Alt·Meta + Enter · Space</td><td>어디든</td><td>실행하지 않고 앱 단축키로 흐른다 (macOS Command도 같다)</td><td><code>ui_events.h:509</code></td></tr>
+              <tr><td>Esc</td><td>떠 있는 마크다운 툴팁</td><td>툴팁을 닫는다</td><td><code>tests/markdown_element_tests.cpp:167-172</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <ul>
+            <li><strong>포커스 테.</strong> 키보드로 옮긴 포커스에만 tree가 링크의 bounds를 테로 두른다 (<code>ui_tree.cpp:711-731</code>). 링크가 두 줄에 걸치면 bounds는 조각 전체를 덮는 사각형이다 (<code>markdown_element.cpp:252-270</code>). 코드에서 읽은 것이고 돌려 보지 않았다.</li>
+            <li><strong>선택·복사.</strong> 없다. 헤더 주석이 "선택·편집 상태가 없는 마크다운 본문"이라고 적는다 (<code>markdown_element.h:47</code>).</li>
+          </ul>
+        </div>
+
+        <h3>보조 기술이 읽는 것</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>대상</th><th>역할</th><th>이름</th><th>그 밖</th></tr></thead>
+            <tbody>
+              <tr><td><code>markdown_element</code></td><td><code>static_text</code></td><td>블록 텍스트를 줄바꿈으로 이은 것. 목록 머리 <code>"• "</code>·<code>"N. "</code>이 들어간다</td><td>제목 수준·굵게 같은 서식은 전해지지 않는다. 링크는 자식이다 (<code>markdown_element.cpp:437-447</code>)</td></tr>
+              <tr><td>링크</td><td><code>link</code></td><td>그 링크에 든 조각 텍스트를 이은 것</td><td><code>activate_link</code>가 있을 때만 Tab 자리와 실행이 있다 (<code>markdown_element.cpp:286-289</code>)</td></tr>
+              <tr><td>툴팁 내용</td><td>접근 tree에 없다</td><td>—</td><td>요약은 대상의 <code>set_tooltip</code> 텍스트가 도움말(UIA HelpText)로 나른다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <ul>
+            <li>서식이 뜻을 나르면(오류 안내, 경고) 텍스트로도 말한다. 보조 기술은 색·굵기를 모른다.</li>
+            <li>툴팁에만 둔 정보는 터치와 키보드 포커스에서 보이지 않는다. 꼭 필요한 정보는 화면의 텍스트로 둔다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="platforms" data-tab="플랫폼">
+        <header class="sec-head">
+          <h2>파싱과 그리기는 같고, 폰트·링크 열기·접근성 다리가 다르다</h2>
+          <p class="lede">문법, 레이아웃 규칙, 링크 처리는 core의 같은 C++다. 다른 것은 폰트가 어디서 오는가, <code>open_url</code>이 여는 길, 접근성 다리다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>항목</th><th>Windows</th><th>macOS</th><th>iOS</th><th>Android</th></tr></thead>
+            <tbody>
+              <tr><td>코드 폰트</td><td colspan="4">앱이 <code>fonts.code_family</code>를 정하지 않으면 기본 UI 폰트(비례폭)다. 어느 플랫폼이나 같다 (<code>font_registry.cpp:511-520</code>)</td></tr>
+              <tr><td>기본 UI 폰트</td><td>Segoe UI</td><td>.AppleSystemUIFont</td><td>.AppleSystemUIFont</td><td>sans-serif</td></tr>
+              <tr><td>시스템 글자 크기</td><td colspan="4">마크다운은 어느 플랫폼에서도 따르지 않는다 (<code>markdown_element.cpp:348</code>)</td></tr>
+              <tr><td>접근 정보 (<code>static_text</code> · <code>link</code>)</td><td>UIA Text · Hyperlink</td><td>AXStaticText · AXLink</td><td>StaticText · Link 특성</td><td>소비하는 코드가 없다</td></tr>
+              <tr><td><code>open_url</code></td><td><code>ShellExecuteEx</code></td><td><code>NSWorkspace openURL</code></td><td><code>UIApplication openURL</code>. 열지 못한 결과는 비동기라 돌려주지 못한다</td><td><code>ACTION_VIEW</code> Intent</td></tr>
+              <tr><td>호버</td><td colspan="4">마우스·펜이면 손 커서와 굵은 밑줄이 선다. 터치에는 호버가 없어 밑줄은 늘 가늘고 마크다운 툴팁도 뜨지 않는다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <ul>
+            <li>표의 값은 코드에서 읽은 것이다(<code>win32_fonts.cpp:63-66</code>, <code>macos_fonts.cpp:49-52</code>, <code>android_fonts.cpp:51-54</code>, <code>uia_provider.cpp:41-42</code>, <code>accessibility_mapping.cpp:105-106</code>, <code>accessibility_ios.mm:276-278</code>, <code>platform_services_win32.cpp:437</code>, <code>platform_services_macos.mm:220-241</code>, <code>platform_services_android.cpp:262</code>). 각 플랫폼에서 직접 돌려 보지 않았다.</li>
+            <li>마크다운이 쓰는 글자 배치는 플랫폼과 상관없이 같은 코드(<code>make_text_layout</code>)다. 폰트 폭이 다르면 줄 수와 높이가 달라진다. 앱은 높이를 <code>preferred_size</code>로 받아 담는다.</li>
+            <li>글자 모양 잡기(HarfBuzz)는 빌드 옵션 <code>LUIL_ENABLE_TEXT_SHAPING</code>이고 기본은 꺼짐이다 (<code>CMakeLists.txt:408</code>). 꺼진 구성에서 마크다운의 글자 배치가 어떻게 달라지는지는 확인하지 않았다.</li>
+            <li>Android에는 접근성 다리가 없다. 코드에서 <code>access_role</code>을 소비하는 곳을 찾지 못했다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="troubleshooting" data-tab="문제 해결">
+        <header class="sec-head">
+          <h2>조용히 틀리는 자리</h2>
+          <p class="lede">오류 없이 링크가 안 눌리거나, 본문이 잘리거나, 코드가 고정폭이 아닌 경우다. 문제 상황 → 원인 → 해결 → 확인 순서로 적었다.</p>
+        </header>
+
+        <h3>링크를 눌러도 아무 일이 없다</h3>
+        <div class="prose"><ul>
+          <li><strong>원인 1.</strong> <code>activate_link</code>가 없다. 링크는 강조색과 밑줄로 보이고 <code>link</code>로 읽히지만 hit도 Tab 자리도 실행도 없다.</li>
+          <li><strong>원인 2.</strong> 목적지가 비었다(<code>[글]()</code>). 링크가 아니라 보통 텍스트다.</li>
+          <li><strong>원인 3.</strong> 콜백이 모르는 목적지에 <code>input_action {}</code>를 돌려줬다. 아무 일도 없는 값이다.</li>
+          <li><strong>원인 4.</strong> 앱의 <code>handle</code>이 그 메시지 형을 받지 않는다.</li>
+          <li><strong>해결.</strong> <code>activate_link</code>를 준다. 목적지를 앱 메시지로 바꾸고 <code>handle</code>에서 처리한다.</li>
+          <li><strong>확인.</strong> <code>markdown.children()</code>이 링크 수만큼 있고 각 자식의 <code>accessibility().role</code>이 <code>access_role::link</code>이며 <code>tab_stop()</code>이 참이다.</li>
+        </ul></div>
+
+        <h3>본문 아래쪽이 잘린다</h3>
+        <div class="prose"><ul>
+          <li><strong>원인.</strong> 고정 길이로 담았는데 내용이 더 길다. 마크다운은 칸에서 자르고 말줄임을 하지 않는다.</li>
+          <li><strong>해결.</strong> 맞춤 칸(<code>add_fit</code>)에 담아 <code>preferred_size</code>의 높이를 따르거나, 스크롤 뷰에 넣는다. 스크롤 내용의 높이를 더해야 하면 레이아웃에서 잰다 (<a class="xref" href="scrolling.html#build-measured">레이아웃에서 재는 높이</a>).</li>
+          <li><strong>확인.</strong> 레이아웃을 마친 뒤 <code>bounds().height</code>가 <code>preferred_size</code>의 높이 이상이다.</li>
+        </ul></div>
+
+        <h3>원문의 줄바꿈이 사라진다</h3>
+        <div class="prose"><ul>
+          <li><strong>원인.</strong> 마크다운에서 문단 안의 줄바꿈 하나는 공백이다. 강제 줄 바꿈은 줄 끝 공백 둘이나 <code>\</code>이다 (<code>markdown_element.cpp:227-230</code>).</li>
+          <li><strong>해결.</strong> 새 문단은 빈 줄로 가른다. 같은 문단 안에서 줄을 바꾸려면 줄 끝에 공백 둘이나 <code>\</code>를 붙인다.</li>
+          <li><strong>확인.</strong> <code>parse_markdown</code>이 돌려준 블록의 <code>text</code>에 <code>\n</code>이 든다.</li>
+        </ul></div>
+
+        <h3>코드 블록이 고정폭이 아니다</h3>
+        <div class="prose"><ul>
+          <li><strong>원인.</strong> 코드 폰트가 정해지지 않았다. <code>fonts.code_family</code>가 비면 코드 폰트는 기본 UI 폰트다. <code>ui_family</code>를 따르지 않는다. 이름을 줘도 설치돼 있지 않으면 오류 없이 기본 UI 폰트로 돌아간다 (<code>font_registry.cpp:475-481</code>).</li>
+          <li><strong>해결.</strong> frame의 <code>fonts.code_family</code>에 고정폭 폰트의 이름을 준다. 어느 PC에나 있는 이름을 고르거나 앱 폰트를 등록한다 (<a class="xref" href="c-font.html#usage">폰트 — 사용 예</a>).</li>
+          <li><strong>확인.</strong> <code>installed_font_families()</code>에 그 이름이 있다.</li>
+        </ul></div>
+
+        <h3><code>block_spacing</code>을 0으로 줬는데 블록 사이가 벌어진다</h3>
+        <div class="prose"><ul>
+          <li><strong>원인.</strong> 0 이하는 기본값 8로 되돌린다. <code>font_size</code>(12)와 <code>line_height</code>(18)도 같다. 줄 높이는 글자 크기의 1.5배보다 작게 줄 수 없다.</li>
+          <li><strong>해결.</strong> 간격을 좁히려면 0보다 큰 값을 준다.</li>
+          <li><strong>확인.</strong> 블록 사이 간격이 준 값만큼이다.</li>
+        </ul></div>
+
+        <h3>표·체크박스·주소가 글자 그대로 나온다</h3>
+        <div class="prose"><ul>
+          <li><strong>원인.</strong> 켠 MD4C 확장은 취소선뿐이다. 표, 작업 목록(<code>- [ ]</code>), 맨 URL·www·이메일 자동 링크가 없고, <code>&lt;https://…&gt;</code> 꼴의 CommonMark 자동 링크만 링크다. HTML은 텍스트로 보인다.</li>
+          <li><strong>해결.</strong> 주소는 <code>[글](주소)</code>나 <code>&lt;주소&gt;</code>로 적는다. 표가 필요하면 마크다운 밖의 컴포넌트로 만든다 (<a class="xref" href="c-table.html">테이블</a>).</li>
+          <li><strong>확인.</strong> <code>parse_markdown</code>의 <code>spans</code>에 <code>link</code>가 채워진 구간이 있다.</li>
+        </ul></div>
+
+        <h3>label과 나란히 두면 마크다운만 글자가 작다</h3>
+        <div class="prose"><ul>
+          <li><strong>원인.</strong> 마크다운은 시스템 글자 크기를 따르지 않는다. 블록 크기는 <code>font_size</code> × 화면 배율이다. 사용자가 글자를 키우면 label은 커지고 마크다운은 그대로다. Windows·Android·iOS에서 그렇다. macOS는 label도 따르지 않는다.</li>
+          <li><strong>해결.</strong> 앱이 <code>scaled_font_size</code>로 구한 값을 <code>font_size</code>에 줄 수 있다. 코드에서 읽은 방법이고 돌려 보지 않았다. 글자 크기 설정이 바뀌면 metrics 메시지가 다시 오므로 그때 새 값으로 짓는다 (<a class="xref" href="c-font.html">폰트</a>).</li>
+          <li><strong>확인.</strong> 시스템 글자 크기를 키운 뒤 frame을 다시 지었을 때 마크다운 글자가 커진다.</li>
+        </ul></div>
+
+        <h3>테스트에서 마크다운이 빈 판으로 그려진다</h3>
+        <div class="prose"><ul>
+          <li><strong>원인.</strong> 레이아웃 문맥에 측정기(<code>arrange_context::measurer</code>)를 실으면 마크다운은 측정기 overload로 글자 배치를 짓는다. 그 결과는 기하만 있고 그림 자료가 없어 그릴 수 없다 (<code>markdown_element.cpp:360</code>, <code>text_layout_skia.cpp:713</code>).</li>
+          <li><strong>해결.</strong> 그리기를 검사하는 테스트는 측정기 없이 레이아웃한다. 줄과 높이만 보는 테스트는 측정기를 실어도 된다 (<code>tests/markdown_element_tests.cpp:109-122</code>).</li>
+          <li><strong>확인.</strong> 측정기 없는 문맥으로 레이아웃한 뒤 그린 비트맵에 잉크가 있다.</li>
+        </ul></div>
+
+        <h3>마크다운 툴팁을 frame마다 짓고 있다</h3>
+        <div class="prose"><ul>
+          <li><strong>원인.</strong> <code>make_markdown_tooltip</code>은 부를 때마다 파싱하고 레이아웃까지 잰다. frame마다 부르면 그만큼 되풀이한다.</li>
+          <li><strong>해결.</strong> 한 번 지어 앱 상태에 두고 여러 element가 같은 값을 쓴다. 결과 tree는 불변이다. 폰트를 바꾸면 다시 짓는다.</li>
+          <li><strong>확인.</strong> frame을 다시 지어도 같은 <code>tooltip_config</code>를 <code>set_tooltip_content</code>에 넘긴다. 실제 비용은 재 보지 않았다.</li>
+        </ul></div>
+
+        <h3 id="faq">자주 묻는 질문</h3>
+        <div class="faq-list">
+          <details class="faq"><summary>마크다운 링크를 누르면 무엇이 오나?</summary><div class="faq-a"><p class="faq-short"><code>activate_link(destination)</code>이 돌려준 <code>input_action</code> 하나다.</p><p>보통 <code>make_app_action</code>으로 싼 앱 메시지이고, 앱의 <code>handle</code>이 logic thread에서 받는다. 라이브러리는 주소를 열지 않는다. 콜백이 없으면 링크는 표시만 한다.</p></div></details>
+          <details class="faq"><summary>http 링크를 브라우저로 열려면?</summary><div class="faq-a"><p class="faq-short"><code>handle</code>에서 <code>luil::open_url(destination)</code>을 부른다.</p><p>기본으로 http·https·mailto만 열고 <code>file:</code>이나 실행 파일 scheme은 막는다 (<a class="xref" href="services.html">플랫폼 서비스</a>). 앱 안 주소는 <code>app:</code> 같은 scheme으로 갈라 앱 메시지로 바꾼다.</p></div></details>
+          <details class="faq"><summary>마크다운에 이미지를 넣을 수 있나?</summary><div class="faq-a"><p class="faq-short">없다. <code>![대체 글](그림)</code>은 대체 텍스트만 남는다.</p><p>외부 자원을 가져오지 않는다. 그림이 필요하면 이미지 컴포넌트를 마크다운 옆에 따로 담는다 (<a class="xref" href="c-image.html">이미지</a>).</p></div></details>
+          <details class="faq"><summary>코드 블록에 구문 강조를 넣으려면?</summary><div class="faq-a"><p class="faq-short">마크다운에는 없다. 코드 블록은 코드 폰트와 바탕만 그린다.</p><p>구문 강조는 코드 에디터의 <code>syntax_highlighter</code>다 (<a class="xref" href="c-code-editor.html">코드 에디터</a>).</p></div></details>
+          <details class="faq"><summary>툴팁에 굵은 제목·코드·링크를 넣고 싶다.</summary><div class="faq-a"><p class="faq-short"><code>set_tooltip_content(luil::make_markdown_tooltip({ .text = … }, 폭))</code>이다.</p><p>요약 문자열은 <code>set_tooltip</code>에 따로 둔다. 화면에는 마크다운이 서고, 문자열은 보조 기술의 이름·도움말로 남는다. 링크는 <code>activate_link</code>를 줄 때만 눌린다 (<a class="xref" href="#usage-tooltip">마크다운 툴팁 달기</a>).</p></div></details>
+          <details class="faq"><summary>툴팁 지연을 바꾸려면?</summary><div class="faq-a"><p class="faq-short"><code>tooltip_config::delay</code>다. <code>make_markdown_tooltip</code>의 셋째 인자 <code>appearance</code>로 준다.</p><p>음수는 0이다. 문자열 툴팁의 지연은 500 ms 고정이다 (<a class="xref" href="c-tooltip.html">툴팁</a>).</p></div></details>
+          <details class="faq"><summary>툴팁이 휴대폰에서, 또는 Tab으로 포커스를 옮겼을 때 안 뜬다.</summary><div class="faq-a"><p class="faq-short">툴팁은 마우스·펜 hover로만 뜬다.</p><p>터치는 hover를 남기지 않고, 키보드 포커스는 툴팁을 세우지 않는다. 꼭 필요한 정보는 화면의 텍스트로 둔다. 보조 기술에는 <code>set_tooltip</code> 텍스트가 도움말로 간다.</p></div></details>
+          <details class="faq"><summary>긴 본문을 스크롤하려면?</summary><div class="faq-a"><p class="faq-short">마크다운을 스크롤 뷰에 담는다. 마크다운 자체는 스크롤하지 않는다.</p><p>마크다운은 칸에서 자르므로 스크롤 내용의 높이를 <code>preferred_size</code>로 받아 준다 (<a class="xref" href="c-scroll-view.html">스크롤 뷰</a>).</p></div></details>
+          <details class="faq"><summary>원문이 frame마다 바뀐다. 매번 파싱하나?</summary><div class="faq-a"><p class="faq-short">element를 새로 지을 때마다 파싱한다.</p><p>생성자가 <code>parse_markdown</code>을 부른다 (<code>markdown_element.cpp:319</code>). frame마다 tree를 다시 짓는 앱은 그때마다 파싱한다. 큰 원문에서 드는 비용은 재 보지 않았다.</p></div></details>
+        </div>
+      </section>
+
+      <section class="sec" id="related" data-tab="관련">
+        <header class="sec-head">
+          <h2>함께 보는 문서</h2>
+          <p class="lede">비슷한 컴포넌트, 마크다운이 나오는 조리법, 기대는 개념 문서다.</p>
+        </header>
+        <h3>관련 컴포넌트</h3>
+        <div class="prose"><ul>
+          <li><a class="xref" href="c-label.html">레이블</a> — <code>label_element</code>. 서식 없는 텍스트 한 덩어리를 그린다.</li>
+          <li><a class="xref" href="c-tooltip.html">툴팁</a> — 마크다운 툴팁이 서는 자리다. <code>tooltip_config</code>와 지연·닫힘 규칙이 있다.</li>
+          <li><a class="xref" href="c-font.html">폰트</a> — 코드 폰트(<code>fonts.code_family</code>), 폰트 파일 읽기, 시스템 글자 크기.</li>
+          <li><a class="xref" href="c-text-area.html">여러 줄 입력</a> — 선택·복사가 되는 읽기 전용 텍스트가 필요할 때다.</li>
+          <li><a class="xref" href="c-rich-text-editor.html">리치 텍스트 에디터</a> · <a class="xref" href="c-code-editor.html">코드 에디터</a> — 서식을 사용자가 넣거나 구문 강조가 필요할 때다.</li>
+          <li><a class="xref" href="c-scroll-view.html">스크롤 뷰</a> — 긴 본문을 흘린다.</li>
+          <li><a class="xref" href="c-image.html">이미지</a> — 마크다운이 가져오지 않는 그림이다.</li>
+        </ul></div>
+        <h3>조리법</h3>
+        <div class="prose"><ul>
+          <li><a class="xref" href="text-display.html#build-markdown">만들기: 마크다운과 툴팁</a> — 이 컴포넌트가 나오는 가족 문서의 절이다.</li>
+          <li><a class="xref" href="popups.html#build-tooltip">만들기: tooltip — 문자열, 마크다운, 임의의 내용</a></li>
+          <li><a class="xref" href="scrolling.html#build-measured">만들기: 레이아웃에서 재는 높이</a></li>
+        </ul></div>
+        <h3>개념</h3>
+        <div class="prose"><ul>
+          <li><a class="xref" href="text-display.html#concepts">텍스트 표시와 폰트 — 개념</a> — 역할·정책·폰트 층·논리 크기.</li>
+          <li><a class="xref" href="messaging.html">스레드 경계 메시징</a> — 콜백이 지은 메시지가 logic thread로 가는 길.</li>
+          <li><a class="xref" href="services.html">플랫폼 서비스</a> — <code>open_url</code>과 허용 scheme.</li>
+          <li><a class="xref" href="text.html#s5">텍스트 처리 — 줄은 어디서 바꿀 수 있나</a> — 블록을 접는 규칙.</li>
+          <li><a class="xref" href="theming.html">테마와 스타일</a> — 팔레트 역할 <code>accent</code>·<code>input_background</code>·<code>tooltip_border</code>.</li>
+        </ul></div>
+      </section>
+
+      <!-- auto:headers — tools/gen_pages.py가 manifest.json에서 채운다. 손으로 고치지 않는다. -->
+      <section class="sec" id="headers" data-toc="관련 헤더">
+        <header class="sec-head">
+          <h2>이 문서가 다루는 헤더</h2>
+          <p class="lede">이 문서의 내용이 기대는 공개 헤더다. 기호를 누르면 API 찾아보기에서 주석과 선언 원문을 본다.</p>
+        </header>
+        <div class="hdr-list">
+          <div class="hdr">
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/markdown_element.h" target="_blank" rel="noopener">include/luil/ui/markdown_element.h</a><span class="n">최상위 기호 6</span></div>
+            <div class="hdr-syms"><a href="api.html#markdown-span" title="구조체"><span class="kb t">S</span>markdown_span</a><a href="api.html#markdown-block" title="구조체"><span class="kb t">S</span>markdown_block</a><a href="api.html#parse-markdown" title="함수"><span class="kb f">f</span>parse_markdown</a><a href="api.html#markdown-config" title="구조체"><span class="kb t">S</span>markdown_config</a><a href="api.html#markdown-element" title="클래스"><span class="kb t">C</span>markdown_element</a><a href="api.html#make-markdown-tooltip" title="함수"><span class="kb f">f</span>make_markdown_tooltip</a></div>
+          </div>
+        </div>
+      </section>
+      <!-- /auto:headers -->
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

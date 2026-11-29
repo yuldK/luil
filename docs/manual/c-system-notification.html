@@ -1,0 +1,768 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>시스템 알림 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — show_notification으로 운영 체제의 알림 센터(Windows·Android·macOS·iOS)에 알림을 올리고 바꾸고 거두는 법, 눌림과 닫힘이 UI thread의 훅으로 오는 길, OS마다 서는 조건과 오는 이벤트가 다른 점을 찾아보는 참조.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+<style>
+  /* OS 알림 하나가 지나가는 길 */
+  .loop { display: grid; gap: 0; counter-reset: loop; border: 1px solid var(--line); border-radius: var(--r-row); overflow: hidden; }
+  .loop > div { display: grid; grid-template-columns: 2.2em 8.4em minmax(0, 1fr); gap: 10px; align-items: baseline; padding: 9px 14px; border-top: 1px solid var(--line); font-size: var(--fs-sm); background: var(--panel); }
+  .loop > div:first-child { border-top: 0; }
+  .loop > div::before { counter-increment: loop; content: counter(loop, decimal-leading-zero); font-family: var(--font-code); font-size: var(--fs-xs); color: var(--accent-ink); }
+  .loop .who { font-size: var(--fs-xs); color: var(--fg-3); }
+  @media (max-width: 560px) { .loop > div { grid-template-columns: 2.2em minmax(0, 1fr); } .loop .who { grid-column: 2; } .loop > div > span:last-child { grid-column: 2; } }
+
+  /* 문제 해결: 원인·해결·확인 */
+  .fix { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; margin: 0 0 6px; font-size: var(--fs-sm); }
+  .fix dt { color: var(--fg-3); font-weight: 600; }
+  .fix dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+  @media (max-width: 480px) { .fix { grid-template-columns: minmax(0, 1fr); gap: 2px; } .fix dd { margin-bottom: 6px; } }
+  /* 다섯 열 표는 좁은 화면에서 줄이지 않고 가로로 넘겨 본다 */
+  .t-wide { min-width: 760px; }
+</style>
+</head>
+<body data-page="c-system-notification">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head c-head">
+      <div class="crumbs" data-auto></div>
+      <div class="c-title">
+        <h1>시스템 알림</h1>
+        <p class="summary">앱 창 밖, 운영 체제의 알림 센터에 알림을 올리고 바꾸고 거두는 플랫폼 서비스다. 사용자가 누르거나 닫은 이벤트를 앱 메시지로 돌려받는다. 화면에 그리는 컴포넌트가 아니라서, OS마다 서는 조건과 오는 이벤트가 다른 점이 핵심이다.</p>
+        <p class="c-types"><code>show_notification</code> <code>notification</code> <code>notification_event</code> <code>notification_status</code> <code>notification_availability</code> <code>win32::app_identity</code></p>
+      </div>
+    </header>
+
+    <div class="doc-body" data-tabs>
+
+      <section class="sec" id="overview" data-tab="개요">
+        <header class="sec-head">
+          <h2>시스템 알림은 앱 창 밖의 알림 센터에 올린다</h2>
+          <p class="lede">고르는 기준은 앱이 뒤에 있거나 꺼져 있어도 알려야 하는가다. 알림은 운영 체제가 들고, 앱은 id로 올리고 바꾸고 거둔다.</p>
+        </header>
+        <div class="prose">
+          <p>내려받기가 끝났을 때, 메시지가 왔을 때처럼 사용자가 앱을 보고 있지 않아도 알려야 하는 일에 쓴다. Windows 알림 센터, Android 알림 창, macOS·iOS 알림 센터에 올라간다. 사용자가 알림을 누르면 앱이 앞으로 서고, 누른 알림의 id가 앱 메시지로 온다.</p>
+          <p>element가 아니라 <code>luil/app/notification.h</code>의 자유 함수다. 어느 thread에서나 부르고, 답(<code>platform_result</code>)은 곧바로 돌아온다. 창 안에 그리는 <a class="xref" href="c-toast.html">토스트</a>와는 다른 기능이다. 알림에는 제목·본문·이미지·소리 여부만 있고, 버튼·인라인 답장·진행률·예약은 없다 (<code>docs/os-notification-design.md</code>의 범위 밖).</p>
+        </div>
+
+        <h3>이 컴포넌트가 맞나</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>하고 싶은 것</th><th>쓰는 것</th><th>문서</th></tr></thead>
+            <tbody>
+              <tr><td>앱이 뒤에 있거나 꺼져 있어도 알릴 일</td><td><code>show_notification</code></td><td><a class="xref" href="#usage">이 문서</a></td></tr>
+              <tr><td>창 안에서 잠깐 보이고 사라질 말 ("저장했습니다")</td><td><code>toast_stack_element</code></td><td><a class="xref" href="c-toast.html">토스트</a></td></tr>
+              <tr><td>창 안에서 사용자가 볼 때까지 남아야 하는 상태</td><td><code>info_bar_element</code></td><td><a class="xref" href="c-info-bar.html">인포 바</a></td></tr>
+              <tr><td>결정을 받아야 하는 일 (진행을 막아도 된다)</td><td><code>make_message_box</code></td><td><a class="xref" href="c-message-box.html">메시지 박스</a></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>상태는 누가 드는가</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>값</th><th>임자</th><th>앱이 만지는 자리</th></tr></thead>
+            <tbody>
+              <tr><td>알림 센터에 올라가 있는 알림</td><td>운영 체제</td><td>앱은 id로 올리고(<code>show_notification</code>) 거둔다(<code>close_notification</code>)</td></tr>
+              <tr><td>알림의 id</td><td>앱</td><td><code>notification::id</code> — 같은 id로 다시 올리면 그 알림을 바꾼다</td></tr>
+              <tr><td>알림을 올릴 수 있는가</td><td>OS와 사용자 (식별, 번들, 권한, 설정)</td><td><code>notification_status()</code>가 읽는다</td></tr>
+              <tr><td>권한 (Android 13+, macOS, iOS)</td><td>사용자</td><td><code>app_host::permission</code> · <code>app_host::request_permission</code></td></tr>
+              <tr><td>눌림·닫힘 이벤트</td><td>라이브러리 대기열이 쥐었다가 UI thread로 넘긴다</td><td><code>app_delegate::make_notification_message</code> 훅</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout key"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">ok는 "OS가 받았다"는 뜻일 뿐이다</span><code>show_notification</code>이 <code>ok</code>여도 배너가 실제로 떴는지는 알 수 없다. Windows 집중 지원이 켜져 있으면 배너 없이 알림 센터로만 간다. 올리기가 실패하거나 <code>unsupported</code>면 까닭은 <code>notification_status()</code>가 말한다.</div></div>
+
+        <h3>OS 알림 하나가 지나가는 길</h3>
+        <div class="loop" role="list">
+          <div role="listitem"><span class="who">logic thread</span><span>앱이 <code>notification</code>을 채워 <code>show_notification</code>을 부른다. <code>platform_result</code>가 곧바로 온다. <code>ok</code>는 OS가 받았다는 뜻일 뿐이다.</span></div>
+          <div role="listitem"><span class="who">운영 체제</span><span>알림 센터에 알림이 선다. 같은 id로 다시 올리면 그 알림을 바꾼다.</span></div>
+          <div role="listitem"><span class="who">OS의 thread</span><span>사용자가 누르면 OS가 이벤트를 낸다. 라이브러리 대기열이 쥐었다가 UI thread로 넘긴다.</span></div>
+          <div role="listitem"><span class="who">UI thread</span><span>delegate의 <code>make_notification_message</code>가 <code>notification_event</code>를 앱 메시지로 싼다. 라이브러리는 보이는 주 창을 앞으로 세운다.</span></div>
+          <div role="listitem"><span class="who">logic thread</span><span>앱의 <code>handle</code>이 id로 화면을 연다.</span></div>
+        </div>
+      </section>
+
+      <section class="sec" id="usage" data-tab="사용 예">
+        <header class="sec-head">
+          <h2>알림 하나를 올리고, 눌림을 받는다</h2>
+          <p class="lede">올리기 한 함수, <code>handle</code> 한 갈래, 훅 하나가 전부다. 저장소에 이만큼 줄인 예가 없어 직접 썼다. Windows에서는 창 설정에 앱 식별을 먼저 싣는다.</p>
+        </header>
+        <div class="code" data-lang="cpp" data-label="내려받기 끝 알림 (직접 작성)" data-compile="pre-os"><script type="text/plain">
+struct download_done_intent
+{
+    std::u8string file {};
+};
+
+// 눌린 알림이다. id만 온다 (사용자 텍스트는 OS로 나가지 않는다).
+struct notification_clicked_intent
+{
+    std::u8string id {};
+    bool launched { false };
+};
+
+struct app_state
+{
+    std::u8string opened {};
+    std::u8string last_error {};
+};
+
+// logic thread에서 부른다 (공개 함수는 어느 thread에서나 부른다).
+void on_download_done(app_state& state, const download_done_intent& done)
+{
+    luil::notification value {};
+    // ASCII 글자·숫자와 . _ - 로 1~64자다. 같은 id로 다시 올리면 바꾼다.
+    value.id = u8"download-1";
+    value.title = u8"내려받기 끝";
+    value.body = done.file;
+    const luil::platform_result result { luil::show_notification(value) };
+    if (result.ok() == false)
+        state.last_error = result.error;
+}
+
+// logic thread의 handle 갈래다.
+bool handle(app_state& state, const luil::app_message& message)
+{
+    if (const auto* const clicked { message.get<notification_clicked_intent>() }; clicked != nullptr)
+    {
+        state.opened = clicked->id;
+        return true;
+    }
+    return false;
+}
+
+// UI thread의 훅이다. 메시지만 짓는다 — 같은 이벤트로 두 번 이상 불릴 수 있다.
+class notify_delegate final : public luil::app_delegate
+{
+public:
+    [[nodiscard]] luil::app_message make_notification_message(const luil::notification_event& event) override
+    {
+        if (event.kind != luil::notification_event_kind::activated)
+            return {};
+        return luil::app_message { notification_clicked_intent { event.id, event.launched } };
+    }
+};
+</script></div>
+        <script type="text/plain" id="pre-os" data-prelude>
+#include "luil/app/app_delegate.h"
+#include "luil/app/notification.h"
+#include <string>
+#include <utility>
+namespace sample {
+/*SAMPLE*/
+}
+</script>
+        <div class="prose">
+          <ul>
+            <li><code>show_notification</code>은 곧바로 돌아온다. <code>ok</code>가 아니면 <code>error</code>에 개발자가 읽을 진단 영문이 있고, 사용자에게 보일 텍스트가 아니다.</li>
+            <li>훅은 UI thread에서 불린다. 메시지만 짓고 다른 일은 하지 않는다. 같은 이벤트로 두 번 이상 불릴 수 있으므로 <code>handle</code>은 같은 id로 두 번 열어도 같은 화면이 되게 쓴다.</li>
+            <li>훅이 빈 메시지를 돌려주면 그 이벤트는 앱에 오지 않는다. 기본 구현이 빈 메시지다. 훅을 재정의하지 않은 앱은 눌림을 받지 못한다.</li>
+            <li>눌림이 오면 라이브러리가 보이는 주 창을 앞으로 세운다. 숨은 주 창은 그대로다 (<code>win32_window.cpp:3845-3846</code>).</li>
+          </ul>
+        </div>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">Windows는 앱 식별이 없으면 unsupported다</span><code>window_config::identity</code>를 싣고 <code>run_application_window</code> 뒤에 부른다. 그 전에는 <code>unsupported</code>이고 <code>notification_status()</code>도 그렇다 (<a class="xref" href="#usage-windows">Windows: 앱 식별 싣기</a>).</div></div>
+
+        <h3 id="usage-windows">Windows: 앱 식별 싣기</h3>
+        <div class="prose"><p>Windows의 알림은 앱 식별(AUMID)로 선다. 창 설정에 식별을 싣는다. <code>run_application_window</code>가 창보다 먼저 프로세스에 AUMID를 걸고 표시 이름·아이콘을 사용자 레지스트리에 쓴다. 설치기 없이 빌드 폴더의 실행 파일이 알림을 올린다. 아이콘은 실행 파일 리소스가 아니라 PNG나 ICO 파일의 절대 경로다.</p></div>
+        <div class="code" data-lang="cpp" data-label="창 설정에 앱 식별을 싣는다" data-src="examples/demo_main.cpp:1765-1769" data-path="examples/demo_main.cpp" data-start="1765"><script type="text/plain">
+    // OS 알림이 쓰는 앱 식별이다. 아이콘은 실행 파일 옆 assets의 PNG다 (IconUri는 실행 파일 리소스를 가리키지 못한다).
+    config.identity.id = std::u8string { demo::demo_app_identity };
+    config.identity.display_name = u8"luil 데모";
+    if (const std::filesystem::path directory { demo::executable_directory() }; directory.empty() == false)
+        config.identity.icon_path = (directory / L"assets" / L"gradient.png").u8string();
+</script></div>
+        <div class="code" data-lang="cpp" data-label="UI thread의 훅 — 눌림과 닫힘을 앱 메시지로 싼다" data-src="examples/demo_main.cpp:1478-1501" data-path="examples/demo_main.cpp" data-start="1478"><script type="text/plain">
+            // 창과 host가 준비된 직후다 (메시지 루프 전).
+            // HTTP client의 배출구가 답을 넣을 곳이 이 host다.
+            void on_started(luil::win32::app_host& host) override
+            {
+                driver_.bind_host(host);
+                // 앱 식별은 창보다 먼저 섰다. 토스트 페이지의 상태 줄이 처음부터 이 값을 보인다.
+                host.post_app_message(luil::app_message { os_notification_status_intent { luil::notification_status() } });
+                // 지역 값은 시작할 때 한 번 읽는다. 데스크톱 데모에는 앞으로 올 때의 lifecycle 메시지가 없어 다시 읽지 않는다.
+                host.post_app_message(luil::app_message { os_locale_intent { luil::user_first_weekday(), luil::user_ui_languages() } });
+            }
+
+            // 물은 권한에 사용자가 답했다. 토스트 페이지의 권한 줄과 상태 줄이 바뀐다.
+            [[nodiscard]] luil::app_message make_permission_message(const luil::app_permission permission, const luil::permission_state state) override
+            {
+                if (permission != luil::app_permission::notifications)
+                    return {};
+                return luil::app_message { os_notification_permission_intent { state, false } };
+            }
+
+            // 사용자가 OS 알림을 누르거나 닫았다. 토스트 페이지가 사건 줄로 보인다.
+            [[nodiscard]] luil::app_message make_notification_message(const luil::notification_event& event) override
+            {
+                return luil::app_message { os_notification_event_intent { event } };
+            }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>make_permission_message</code>는 권한을 물은 답이다. Windows는 묻지 않으므로 답이 오지 않는다. 데모는 알림 센터의 눌림·닫힘을 화면의 한 줄로 보인다.</li>
+            <li>식별이 규칙 밖이면(128 UTF-16 코드 단위 초과, 공백·제어 문자·백슬래시) 창이 시작하지 않는다. 레지스트리 쓰기 같은 OS 실패는 시작을 막지 않고, 그때 <code>notification_status()</code>가 <code>unsupported</code>다 (<code>win32_window.cpp:4124-4145</code>).</li>
+            <li>꺼진 앱의 알림을 누르면 COM이 표식 인자(<code>-luil-notification</code>)를 붙여 앱을 띄운다. 앱은 그 인자를 파일로 읽지 않고 <code>notification_launch</code>로 거른다.</li>
+          </ul>
+        </div>
+        <div class="code" data-lang="cpp" data-label="알림 클릭으로 뜬 실행의 표식을 인자에서 뺀다" data-src="examples/demo_main.cpp:1634-1644" data-path="examples/demo_main.cpp" data-start="1634"><script type="text/plain">
+    // 알림 클릭으로 뜬 실행의 표식(`-luil-notification`·`-Embedding`)을 뺀 인자다. `parse_arguments`는 모르는 인자를 거절한다.
+    [[nodiscard]] std::vector<std::u8string> without_notification_flags(const std::vector<std::u8string>& arguments)
+    {
+        std::vector<std::u8string> kept {};
+        for (const std::u8string& argument : arguments)
+        {
+            if (luil::notification_launch(std::span<const std::u8string> { &argument, 1 }) == false)
+                kept.push_back(argument);
+        }
+        return kept;
+    }
+</script></div>
+        <div class="prose"><p>첫째가 끝나는 중에 COM이 띄운 둘째 인스턴스는 이 표식을 첫째에 넘길 수 있다. 받은 인자를 거를 때도 <code>notification_launch</code>를 쓴다 (<code>examples/demo_main.cpp:1577-1583</code>). 라이브러리는 레지스트리 항목을 스스로 지우지 않는다. 앱이 꺼진 뒤에도 알림 센터의 알림이 앱을 가리켜야 해서다. 제거 길에서 <code>close_all_notifications</code> 뒤 <code>win32::unregister_app_identity</code>를 부른다 (<a class="xref" href="notifications.html#build-os-windows">알림 — Windows</a>).</p></div>
+
+        <h3 id="usage-replace">올리기·바꾸기·거두기와 이미지</h3>
+        <div class="code" data-lang="cpp" data-label="같은 id로 바꾸고, 거두고, 이미지를 싣는다" data-src="examples/demo_main.cpp:383-401" data-path="examples/demo_main.cpp" data-start="383"><script type="text/plain">
+                luil::platform_result result {};
+                if (action == os_notification_action::close)
+                    result = luil::close_notification(os_notification_id);
+                else
+                {
+                    luil::notification value {};
+                    value.id = std::u8string { os_notification_id };
+                    value.title = u8"luil 데모";
+                    value.body = action == os_notification_action::send ? u8"알림 센터에 올린 알림입니다. 누르면 데모가 앞으로 옵니다." : u8"같은 id로 바꾼 알림입니다. 소리 없이 올렸습니다.";
+                    value.silent = action == os_notification_action::replace;
+                    if (action == os_notification_action::send)
+                    {
+                        luil::image_decode_error error {};
+                        value.image = luil::load_image_file((executable_directory() / L"assets" / L"gradient.png").u8string(), error);
+                    }
+                    result = luil::show_notification(value);
+                }
+                static_cast<void>(toasts_.handle(luil::app_message { os_notification_result_intent { std::move(result) } }));
+                static_cast<void>(toasts_.handle(luil::app_message { os_notification_status_intent { luil::notification_status() } }));
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>같은 id로 다시 올리면 알림 센터의 그 알림을 바꾼다. 데모는 바꿀 때 <code>silent</code>를 켜 소리를 끈다.</li>
+            <li><code>close_notification(id)</code>는 그 id의 알림을 거둔다. 없는 알림을 거둬도 <code>ok</code>다. 앱이 올린 알림을 모두 거두는 것은 <code>close_all_notifications()</code>다.</li>
+            <li>이미지는 <code>ui_image</code>다. 긴 변이 256 px를 넘으면 줄여 보낸다. 데모는 올리기에서만 이미지를 싣는다.</li>
+            <li>앱이 거둔 알림은 이벤트가 없다. 결과(<code>platform_result</code>)와 지금 상태(<code>notification_status()</code>)를 데모는 화면에 보인다.</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-mobile">Android·iOS: 권한을 묻고 올리기</h3>
+        <div class="prose"><p>모바일 데모는 화면이 플랫폼을 부르지 않는다. 버튼이 앱 UI 명령을 던지면 UI thread의 delegate가 권한을 묻고 알림을 올린다. Android 13 이상에서 targetSdk 33 이상이면 <code>POST_NOTIFICATIONS</code>를 받아야 하고 매니페스트에도 선언해야 한다 (<code>docs/concepts/consumer-contract.md</code>의 "OS 알림").</p></div>
+        <div class="walk side">
+          <div class="code" data-lang="cpp" data-label="권한 묻기와 올리기 (Android)" data-src="examples/mobile_demo/android_main.cpp:52-82" data-path="examples/mobile_demo/android_main.cpp" data-start="52"><script type="text/plain">
+        // 기기 페이지의 "묻기"와 "알림 보내기", 기본 페이지의 클립보드 그림 붙여넣기다. 묻지 않았으면(필요 없음·이미 받음) 지금
+        // 상태를 그대로 알린다.
+        void execute_app_ui_command(luil::app_host& host, const luil::app_ui_command& command) override
+        {
+            // 답은 `make_clipboard_data_message`로 온다.
+            if (command.command == mobile_demo::command_paste_clipboard_image)
+            {
+                host.post_clipboard_request(luil::clipboard_data_paste_request {});
+                return;
+            }
+            if (command.command == mobile_demo::command_request_local_network)
+            {
+                if (host.request_permission(luil::app_permission::local_network) == false)
+                    host.post_app_message(luil::app_message { mobile_demo::local_network_intent { host.permission(luil::app_permission::local_network) } });
+                return;
+            }
+            if (command.command == mobile_demo::command_request_notifications)
+            {
+                if (host.request_permission(luil::app_permission::notifications) == false)
+                    host.post_app_message(luil::app_message { mobile_demo::notification_permission_intent { host.permission(luil::app_permission::notifications) } });
+                return;
+            }
+            if (command.command == mobile_demo::command_send_notification)
+            {
+                luil::notification value {};
+                value.id = std::u8string { mobile_demo::device_notification_id };
+                value.title = u8"luil 모바일 데모";
+                value.body = u8"알림 창에 올린 알림입니다. 앱을 끈 뒤 누르면 이 id로 앱이 뜹니다.";
+                host.post_app_message(luil::app_message { mobile_demo::notification_send_intent { luil::show_notification(value) } });
+            }
+        }
+</script></div>
+          <ol class="walk-steps-src">
+            <li data-lines="68-73" data-title="권한">묻지 않았으면(필요 없음·이미 받음) 지금 상태를 곧바로 알린다. 물었으면 답이 <code>make_permission_message</code>로 온다.</li>
+            <li data-lines="74-81" data-title="올리기">UI thread에서 올리고 답을 메시지로 logic thread에 보낸다.</li>
+          </ol>
+        </div>
+        <div class="code" data-lang="cpp" data-label="권한 답과 눌림 훅 (Android)" data-src="examples/mobile_demo/android_main.cpp:95-110" data-path="examples/mobile_demo/android_main.cpp" data-start="95"><script type="text/plain">
+        [[nodiscard]] luil::app_message make_permission_message(const luil::app_permission permission, const luil::permission_state state) override
+        {
+            if (permission == luil::app_permission::notifications)
+                return luil::app_message { mobile_demo::notification_permission_intent { state, true } };
+            if (permission != luil::app_permission::local_network)
+                return {};
+            return luil::app_message { mobile_demo::local_network_intent { state, true } };
+        }
+
+        // Android가 알리는 사건은 콜드 스타트의 눌림 하나뿐이다 (os-notification-design.md 결정 5).
+        [[nodiscard]] luil::app_message make_notification_message(const luil::notification_event& event) override
+        {
+            if (event.kind != luil::notification_event_kind::activated)
+                return {};
+            return luil::app_message { mobile_demo::notification_launch_intent { event.id } };
+        }
+</script></div>
+        <div class="prose"><p>Android가 알리는 이벤트는 꺼진 앱을 띄운 눌림 하나뿐이다. 살아 있는 앱의 알림을 누르면 앱이 앞으로 오기만 하고 이벤트는 없다. iOS 진입점의 훅도 같은 꼴이다 (<code>examples/mobile_demo/ios_main.cpp</code>). 화면에 권한 줄을 그리고 알림 보내기 버튼을 두는 쪽은 <a class="xref" href="notifications.html#build-os-mobile">알림 — Android·iOS</a>에 있다.</p></div>
+        <div class="prose"><p>올릴 수 있는 플랫폼인지는 <code>current_ui_platform().capabilities.notifications</code>로 먼저 안다. 모바일 데모는 거짓이면 알림 구역 대신 "이 플랫폼은 OS 알림을 올리지 못한다" 한 줄만 보인다 (<code>examples/mobile_demo/device_page.cpp:445-449</code>). Windows에서는 식별이 서고 알림 개체를 얻었을 때 참이고, 사용자가 알림을 껐는지는 <code>notification_status()</code>가 말한다 (<code>ui_platform.h:33-35</code>).</p></div>
+      </section>
+
+      <section class="sec" id="config" data-tab="설정">
+        <header class="sec-head">
+          <h2>요청 구조체와 옵션</h2>
+          <p class="lede">선언 원문이다. 주석이 곧 설명이고, 표는 자주 찾는 필드만 추렸다. 모든 기호는 <a class="xref" href="api.html#notification">API 찾아보기</a>에 있다.</p>
+        </header>
+
+        <h3 id="config-notification"><code>notification</code></h3>
+        <div class="code" data-lang="cpp" data-src="include/luil/app/notification.h:16-29" data-path="include/luil/app/notification.h" data-start="16"><script type="text/plain">
+    // 올릴 알림 하나다.
+    struct notification
+    {
+        // 앱이 정한 키다. ASCII 글자·숫자와 `.` `_` `-`로 1~64자다. 같은 id로 다시 올리면 그 알림을 바꾼다.
+        //  - OS의 활성화 인자로 나가고 눌림 사건이 이것만 돌려준다. 사용자 글을 담지 않는다.
+        std::u8string id {};
+        // 제목과 본문이다. 제목은 256, 본문은 1024 코드 포인트를 넘으면 그 길이에 맞춰 자르고 끝을 `…`로 바꾼다.
+        std::u8string title {};
+        std::u8string body {}; // 비어도 된다
+        // 알림 옆 그림이다. 비면 없다. 긴 변이 256 px를 넘으면 줄여 보낸다.
+        ui_image image {};
+        // 소리 없이 올린다.
+        bool silent { false };
+    };
+</script></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>필드</th><th>기본값</th><th>뜻·주의</th></tr></thead>
+            <tbody>
+              <tr><td><code>id</code></td><td>빈 텍스트</td><td>ASCII 글자·숫자와 <code>.</code> <code>_</code> <code>-</code>로 1~64자다. 규칙 밖이면 OS를 부르지 않고 <code>failed</code>다. OS의 활성화 인자로 나가고 눌림 이벤트가 이것만 돌려주므로 사용자 텍스트를 담지 않는다</td></tr>
+              <tr><td><code>title</code></td><td>빈 텍스트</td><td>256 코드 포인트를 넘으면 그 길이에 맞춰 자르고 끝을 <code>…</code>로 바꾼다. 잘못된 UTF-8이면 <code>failed</code>다</td></tr>
+              <tr><td><code>body</code></td><td>빈 텍스트</td><td>비어도 된다. 1024 코드 포인트를 넘으면 같은 규칙으로 자른다</td></tr>
+              <tr><td><code>image</code></td><td>없음</td><td>알림 옆 이미지다. 비면 없다. 긴 변이 256 px를 넘으면 줄여 보낸다. 못 붙이면 OS마다 다르다 (<a class="xref" href="#platforms">플랫폼</a>)</td></tr>
+              <tr><td><code>silent</code></td><td>거짓</td><td>소리 없이 올린다. Android는 API 31부터 끌 수 있고 그 아래는 채널의 소리를 따른다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose small"><p>제한 수치는 <code>src/host/notification_queue.h:20-25</code>의 상수다. 라이브러리 기본 문구는 없다. 제목·본문은 앱이, 표시 이름은 앱이나 caption 제목이 준다.</p></div>
+
+        <h3 id="config-functions">함수와 상태</h3>
+        <div class="code" data-lang="cpp" data-src="include/luil/app/notification.h:53-81" data-path="include/luil/app/notification.h" data-start="53"><script type="text/plain">
+    enum class notification_availability
+    {
+        available,
+        // 사용자·정책이 이 앱의 알림을 껐다.
+        blocked,
+        // `app_permission::notifications`를 받아야 한다.
+        permission_needed,
+        // 이 플랫폼·구성에는 길이 없다 (Windows 앱 식별이 없거나 서지 않았다, macOS 앱 번들이 아니다).
+        unsupported,
+    };
+
+    // 모두 어느 thread에서나 부른다.
+    //  - Windows는 앱 식별(`win32::window_config::identity`)이 선 뒤에야 쓸 수 있다. `run_application_window` 전에는 `unsupported`다.
+    //  - macOS는 번들 식별자가 있는 앱 번들(`.app`)에서만 쓸 수 있다. 맨 실행 파일은 `unsupported`다.
+    [[nodiscard]] notification_availability notification_status();
+    // 알림을 올린다. 같은 id가 있으면 바꾼다.
+    //  - id가 규칙 밖이거나 글이 잘못된 UTF-8이면 OS를 부르지 않고 `failed`다.
+    //  - 알림이 꺼졌거나(`blocked`) 권한이 없으면(`permission_needed`) `failed`, 길이 없으면 `unsupported`다. 까닭은 `notification_status`가 말한다.
+    //  - `ok`는 OS가 받았다는 뜻이다. 배너가 실제로 떴는지는 알 수 없다 (Windows 집중 지원은 알림 센터로만 보낸다).
+    [[nodiscard]] platform_result show_notification(const notification& value);
+    // 그 id의 알림을 거둔다. 없는 알림을 거둬도 `ok`다.
+    [[nodiscard]] platform_result close_notification(std::u8string_view id);
+    // 이 앱이 올린 알림을 모두 거둔다.
+    [[nodiscard]] platform_result close_all_notifications();
+    // 이 실행이 알림 클릭으로 뜬 것인가다 (Windows 활성화기의 표식 `-luil-notification`과 COM이 덧붙이는 `-Embedding`).
+    //  - 앱은 이때 인자를 파일로 읽지 않는다. 첫째가 끝나는 중에 COM이 띄운 둘째는 이 표식을 첫째에 넘길 수 있어
+    //    (`single_instance::send_to_primary`) 받은 인자(`instance_arguments`)를 거를 때도 쓴다.
+    //  - Android와 macOS는 늘 거짓이다. 콜드 스타트 눌림은 `notification_event::launched`로 온다.
+    [[nodiscard]] bool notification_launch(std::span<const std::u8string> arguments) noexcept;
+</script></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>함수</th><th>하는 일</th><th>답</th></tr></thead>
+            <tbody>
+              <tr><td><code>notification_status()</code></td><td>지금 올릴 수 있는가</td><td><code>available</code> · <code>blocked</code> · <code>permission_needed</code> · <code>unsupported</code></td></tr>
+              <tr><td><code>show_notification(value)</code></td><td>올린다. 같은 id가 있으면 바꾼다</td><td><code>platform_result</code>. <code>ok</code>는 OS가 받았다는 뜻이다</td></tr>
+              <tr><td><code>close_notification(id)</code></td><td>그 id의 알림을 거둔다</td><td>없는 알림을 거둬도 <code>ok</code></td></tr>
+              <tr><td><code>close_all_notifications()</code></td><td>이 앱이 올린 알림을 모두 거둔다</td><td><code>platform_result</code></td></tr>
+              <tr><td><code>notification_launch(arguments)</code></td><td>이 실행이 알림 클릭으로 뜬 것인가 (Windows 표식)</td><td>Android·macOS는 늘 거짓</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th><code>notification_availability</code></th><th>뜻</th><th>올리기의 답</th></tr></thead>
+            <tbody>
+              <tr><td><code>available</code></td><td>올릴 수 있다</td><td><code>ok</code></td></tr>
+              <tr><td><code>blocked</code></td><td>사용자·정책이 이 앱의 알림을 껐다. Android는 채널만 꺼도 이 값이다</td><td><code>failed</code></td></tr>
+              <tr><td><code>permission_needed</code></td><td><code>app_permission::notifications</code>를 받아야 한다</td><td><code>failed</code></td></tr>
+              <tr><td><code>unsupported</code></td><td>이 플랫폼·구성에는 길이 없다 (Windows 앱 식별 없음, macOS 앱 번들 아님, Android 앱 context 없음)</td><td><code>unsupported</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose small"><p>모든 함수는 어느 thread에서나 부른다. 이 값과 답은 <code>notification.h:64-81</code>의 주석과 플랫폼별 구현(<code>notification_win32.cpp:457-539</code>, <code>notification_macos.mm:249-278</code>, <code>notification_android.cpp:355-393</code>)이 같다.</p></div>
+
+        <h3 id="config-identity">Windows: <code>win32::app_identity</code></h3>
+        <div class="code" data-lang="cpp" data-src="include/luil/win32/win32_window.h:267-293" data-path="include/luil/win32/win32_window.h" data-start="267"><script type="text/plain">
+    // 앱 식별(AUMID)이다 (docs/os-notification-design.md). OS 알림(`show_notification`)이 이것으로 선다.
+    //  - id가 있으면 `run_application_window`가 창보다 먼저 프로세스에 AUMID를 걸고(`SetCurrentProcessExplicitAppUserModelID`)
+    //    `HKCU\Software\Classes\AppUserModelId\<id>`에 표시 이름·아이콘을 쓴다. 바로가기와 설치기가 없어도 빌드 폴더의
+    //    실행 파일이 알림을 올린다.
+    //  - 이 프로세스의 창은 모두 이 id로 작업 표시줄에 묶인다. 식별 없이 고정한 옛 단추와는 갈려 사용자가 다시 고정한다.
+    //  - 라이브러리는 항목을 스스로 지우지 않는다. 앱이 꺼진 뒤에도 알림 센터의 알림이 앱을 가리켜야 해서다.
+    //    지우는 것은 앱의 제거 길이다 (`unregister_app_identity`).
+    struct app_identity
+    {
+        // AUMID다. 비면 앱 식별을 세우지 않는다. 128자(UTF-16) 이하, 공백·제어 문자·백슬래시 없음, `회사.제품` 꼴을 권한다.
+        //  - 규칙 밖이면 창이 시작하지 않는다 (시작 실패로 알린다).
+        std::u8string id {};
+        // 알림에 보이는 앱 이름이다. 비면 `caption.title`이다.
+        std::u8string display_name {};
+        // 앱 아이콘 파일(.png·.ico)의 절대 경로다. 비면 적지 않는다. 실행 파일 리소스는 가리킬 수 없다.
+        std::u8string icon_path {};
+        // 꺼진 앱도 알림 클릭으로 띄운다 (COM 활성화기, 결정 4).
+        //  - 참이면 `CustomActivator`와 `HKCU\Software\Classes\CLSID\{clsid}\LocalServer32`(`"<실행 파일>" -luil-notification`)를
+        //    쓰고, 주 창이 서면 그 CLSID의 클래스 개체를 건다. CLSID는 id에서 이름 기반 UUID(v5)로 짓는다.
+        //  - 꺼진 앱의 알림을 누르면 COM이 그 명령 줄로 앱을 띄운다. 앱은 `notification_launch`로 그 실행을 알아본다.
+        //  - 거짓이면 떠 있는 동안의 눌림만 받고, 창을 거둘 때 이 앱의 알림을 거둔다.
+        bool activator { true };
+    };
+
+    // 앱 식별의 레지스트리 항목을 지운다. 앱의 제거 길에서 부른다. 없으면 `not_found`, id가 규칙 밖이면 `failed`다.
+    //  - 알림 센터에 남은 알림은 거두지 않는다. 먼저 `close_all_notifications`를 부른다.
+    [[nodiscard]] platform_result unregister_app_identity(std::u8string_view id);
+</script></div>
+        <div class="code" data-lang="cpp" data-label="창 설정의 자리" data-src="include/luil/win32/win32_window.h:388-390" data-path="include/luil/win32/win32_window.h" data-start="388"><script type="text/plain">
+        // 앱 식별이다. 비어 있으면 지금처럼 세우지 않고, OS 알림은 `unsupported`다.
+        //  - smoke test(`smoke_test`)는 id를 검사만 하고 적용하지 않는다.
+        app_identity identity {};
+</script></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>필드</th><th>기본값</th><th>뜻·주의</th></tr></thead>
+            <tbody>
+              <tr><td><code>id</code></td><td>빈 텍스트</td><td>AUMID다. 비면 식별을 세우지 않아 알림이 <code>unsupported</code>다. 128자(UTF-16) 이하, 공백·제어 문자·백슬래시 없음. 규칙 밖이면 창이 시작하지 않는다</td></tr>
+              <tr><td><code>display_name</code></td><td>빈 텍스트</td><td>알림에 보이는 앱 이름이다. 비면 <code>caption.title</code>이다</td></tr>
+              <tr><td><code>icon_path</code></td><td>빈 텍스트</td><td>아이콘 파일(.png·.ico)의 절대 경로다. 실행 파일 리소스는 가리킬 수 없다</td></tr>
+              <tr><td><code>activator</code></td><td>참</td><td>꺼진 앱도 알림 클릭으로 띄운다(COM 활성화기). 거짓이면 떠 있는 동안의 눌림만 받고, 창을 거둘 때 이 앱의 알림을 거둔다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose small"><p>식별을 쓰면 이 프로세스의 창은 모두 이 id로 작업 표시줄에 묶인다. 식별 없이 고정한 옛 버튼과는 갈려 사용자가 다시 고정해야 한다. <code>unregister_app_identity(id)</code>는 레지스트리 항목을 지운다. 없으면 <code>not_found</code>, id가 규칙 밖이면 <code>failed</code>다.</p></div>
+
+        <h3 id="config-permission">권한과 훅</h3>
+        <div class="code" data-lang="cpp" data-label="app_permission · permission_state" data-src="include/luil/app/app_host.h:415-436" data-path="include/luil/app/app_host.h" data-start="415"><script type="text/plain">
+    // 앱이 쓰기 전에 사용자에게 물어야 하는 권한이다 (device-request-design.md).
+    enum class app_permission
+    {
+        // 같은 네트워크(LAN)의 기기에 연결한다 — 집 안 NAS의 SMB나 http. Android 17부터 targetSdk 37 이상인
+        // 앱은 이것 없이 로컬 주소로 가는 연결이 막힌다 (`ACCESS_LOCAL_NETWORK`). iOS는 앱이 묻지 않는다 — 처음 로컬
+        // 주소에 붙을 때 시스템이 Info.plist의 `NSLocalNetworkUsageDescription`으로 묻고, 앱은 늘 `not_required`를 받는다.
+        local_network,
+        // OS 알림을 올린다 (os-notification-design.md). Android 13부터 targetSdk 33 이상인 앱은 이것 없이 알림이
+        // 보이지 않는다 (`POST_NOTIFICATIONS`). macOS는 처음 한 번 묻는다 (UserNotifications의 허락).
+        // Windows는 늘 묻지 않는다. 끈 설정은 `notification_status`가 말한다.
+        notifications,
+    };
+
+    // 권한의 지금 상태다.
+    enum class permission_state
+    {
+        // 이 플랫폼·이 앱에서는 묻지 않아도 된다 (Windows, Android 16 이하, targetSdk 36 이하, iOS의 로컬 네트워크).
+        not_required,
+        granted,
+        // 아직 받지 못했다 (묻지 않았거나 거절됐다).
+        denied,
+    };
+</script></div>
+        <div class="code" data-lang="cpp" data-label="app_delegate — 이벤트 훅" data-src="include/luil/app/app_delegate.h:156-165" data-path="include/luil/app/app_delegate.h" data-start="156"><script type="text/plain">
+        // OS 알림에 사건이 있었다 (`show_notification`, os-notification-design.md). 반환 메시지는 app inbox로 간다.
+        // 빈 메시지는 게시하지 않는다.
+        //  - inbox가 차서 게시하지 못하면 라이브러리가 사건을 되돌려 두었다가 다음 frame 게시 때 다시 부른다. 그래서 같은 사건으로
+        //    두 번 이상 불릴 수 있다. 메시지만 짓고 다른 일을 하지 않는다.
+        //  - 눌림 사건 뒤 라이브러리가 보이는 주 창을 앞으로 세운다 (숨은 주 창은 그대로다).
+        [[nodiscard]] virtual app_message make_notification_message(const notification_event& event)
+        {
+            static_cast<void>(event);
+            return {};
+        }
+</script></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>자리</th><th>뜻</th></tr></thead>
+            <tbody>
+              <tr><td><code>app_host::permission(app_permission::notifications)</code></td><td>권한의 지금 상태. 어느 thread에서나 부른다</td></tr>
+              <tr><td><code>app_host::request_permission(app_permission::notifications)</code></td><td>사용자에게 묻는다. 어느 thread에서나 부른다. 참이면 물었고 답이 메시지로 온다. 거짓이면 묻지 않았고(필요 없음·이미 받음·묻는 길 없음) 메시지도 오지 않는다</td></tr>
+              <tr><td><code>app_delegate::make_permission_message</code></td><td>물은 권한에 사용자가 답했다. 거절도 답이다 (<code>denied</code>)</td></tr>
+              <tr><td><code>app_delegate::make_notification_message</code></td><td>눌림·닫힘·실패 이벤트. 빈 메시지면 게시하지 않는다. 기본은 빈 메시지다</td></tr>
+              <tr><td><code>ui_platform_capabilities::notifications</code></td><td>이 플랫폼·구성에서 올릴 수 있는가. 앱이 알림 UI를 감추는 데 쓴다</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="sec" id="events" data-tab="이벤트">
+        <header class="sec-head">
+          <h2>답은 곧바로, 눌림은 UI thread의 훅으로</h2>
+          <p class="lede">올리기의 답은 부른 thread로 곧바로 돌아온다. 사용자가 한 일(눌림·닫힘)과 OS의 거절(실패)은 OS의 thread에서 나서 라이브러리 대기열을 거쳐 UI thread의 훅으로 온다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>이벤트</th><th>나가는 것</th><th>앱이 할 일</th></tr></thead>
+            <tbody>
+              <tr><td><code>show_notification</code> 호출</td><td><code>platform_result</code>를 곧바로 돌려준다 (부른 thread)</td><td>실패면 <code>notification_status()</code>로 까닭을 본다</td></tr>
+              <tr><td>사용자가 눌렀다</td><td><code>notification_event</code> (<code>activated</code>, id, <code>launched</code>) → 훅 → app inbox</td><td>id로 화면을 연다</td></tr>
+              <tr><td>사용자가 닫았다</td><td><code>dismissed</code> — Windows(사용자 취소만)·macOS·iOS. Android는 없다</td><td>—</td></tr>
+              <tr><td>올린 뒤 OS가 거절했다</td><td><code>failed</code> — Windows만. <code>error</code>에 진단 영문</td><td>알린다</td></tr>
+              <tr><td>앱이 거뒀다 · 시간이 지나 알림 센터로 옮겨 갔다</td><td>이벤트 없음</td><td>—</td></tr>
+              <tr><td>앱이 받지 못한 이벤트가 64개를 넘었다</td><td>가장 오래된 것부터 버리고 다음 이벤트의 <code>lost_before</code>에 센다</td><td>필요하면 상태를 다시 읽는다</td></tr>
+              <tr><td>권한을 물은 답</td><td><code>make_permission_message(app_permission::notifications, state)</code></td><td>상태를 다시 읽는다</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>눌림이 오는 길</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>플랫폼</th><th>이벤트가 나는 곳</th><th>UI thread로 넘어오는 법</th></tr></thead>
+            <tbody>
+              <tr><td>Windows</td><td>COM 활성화기(기본) 또는 알림 개체의 이벤트. thread 풀에서 온다</td><td>대기열에 넣고 주 창에 <code>notification_event_message</code>를 게시한다 (<code>notification_win32.cpp:745-750</code>)</td></tr>
+              <tr><td>macOS · iOS</td><td>알림 센터 delegate의 응답. 어느 thread인지 OS 문서가 정하지 않는다</td><td>메인 thread로 옮긴다 (<code>notification_macos.mm:239-241</code>)</td></tr>
+              <tr><td>Android</td><td>알림을 눌러 Activity가 뜰 때의 intent. 첫 포커스 이벤트에서 읽는다</td><td>대기열에 넣고 같은 자리에서 낸다 (<code>android_app.cpp:823-829</code>)</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <ul>
+            <li>어느 쪽이든 앱에는 같은 훅으로, UI thread에서 온다. 훅이 지은 메시지는 app inbox로 게시되어 logic thread의 <code>handle</code>이 받는다.</li>
+            <li>앱 inbox가 차서 게시하지 못하면 라이브러리가 이벤트를 대기열 맨 앞에 되돌려 두었다가 다음 frame 게시 때 다시 부른다. 그래서 같은 이벤트로 두 번 이상 불릴 수 있다 (<code>notification_queue.h:70-85</code>).</li>
+            <li>훅이 던지면 그 이벤트는 버려지고 오류가 기록된다. 훅이 빈 메시지를 돌려주면 게시하지 않고 이벤트를 다 쓴 것으로 본다. 눌림이 하나라도 있었으면 빈 메시지여도 보이는 주 창을 앞으로 세운다 (<code>win32_window.cpp:3833-3846</code>).</li>
+            <li>숨은 주 창(<code>ui_frame::main_hidden</code>)은 앞으로 세우지 않는다. 알림이 앱을 보이게 하지 않는다.</li>
+          </ul>
+        </div>
+
+        <h3>앱이 할 일</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>받은 것</th><th>앱이 할 일</th></tr></thead>
+            <tbody>
+              <tr><td>눌림 이벤트</td><td>훅(UI thread)은 메시지만 짓는다. <code>handle</code>(logic thread)이 id로 화면을 연다. <code>launched</code>가 참이면 이 클릭이 꺼져 있던 앱을 띄운 것이다</td></tr>
+              <tr><td>닫힘 이벤트</td><td>쓰지 않아도 된다. 알림이 센터에서 사라진 사실만 알려 준다</td></tr>
+              <tr><td>실패 이벤트 (Windows)</td><td><code>error</code>를 개발자 진단으로 남기고 필요하면 앱 안의 알림(<a class="xref" href="c-info-bar.html">인포 바</a>)으로 대신 알린다</td></tr>
+              <tr><td><code>lost_before</code>가 0이 아니다</td><td>그 앞에서 이벤트를 버렸다. 앱이 기억해 둔 알림의 상태가 틀렸을 수 있으니 필요하면 다시 읽는다</td></tr>
+              <tr><td>올리기의 <code>unsupported</code>·<code>failed</code></td><td><code>notification_status()</code>를 보고 권한을 묻거나(<code>permission_needed</code>) 사용자에게 설정을 안내한다(<code>blocked</code>)</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout"><i class="ci" aria-hidden="true">&#xEA74;</i><div><span class="ttl">훅은 메시지만 짓는다</span>훅은 UI thread에서 불리고, 같은 이벤트로 두 번 이상 불릴 수 있으며, 던지면 그 이벤트를 버린다. 앱 상태를 바꾸거나 오래 걸리는 일을 하는 곳은 <code>handle</code>이다.</div></div>
+      </section>
+
+      <section class="sec" id="platforms" data-tab="플랫폼">
+        <header class="sec-head">
+          <h2>서는 조건과 오는 이벤트가 OS마다 다르다</h2>
+          <p class="lede">공개 함수는 하나다. 알림이 서는 조건, 권한, 눌림·닫힘·실패 이벤트가 플랫폼마다 다르다. 구현은 Windows·Android·macOS·iOS 네 곳에 있고, 그 밖의 플랫폼의 정의는 저장소에서 찾지 못했다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t t-wide">
+            <thead><tr><th>항목</th><th>Windows</th><th>Android</th><th>macOS</th><th>iOS</th></tr></thead>
+            <tbody>
+              <tr><td>서는 조건</td><td><code>window_config::identity</code>가 섰다 (<code>run_application_window</code> 안, 창보다 먼저)</td><td>앱 context가 있다. 앱이 <code>luil::luil</code>을 링크해 <code>GameActivity_onCreate</code>에서 얻는다</td><td>번들 식별자가 있는 <code>.app</code>. 맨 실행 파일은 <code>unsupported</code></td><td>같은 구현 (UserNotifications)</td></tr>
+              <tr><td>권한</td><td>묻지 않는다 (<code>not_required</code>). 끈 설정은 <code>blocked</code></td><td>API 33 이상이고 앱의 targetSdk도 33 이상이면 <code>POST_NOTIFICATIONS</code>. 그 아래는 <code>not_required</code></td><td>앱이 <code>request_permission</code>으로 먼저 묻는다. 묻지 않고 올리면 <code>failed</code></td><td>같다</td></tr>
+              <tr><td>눌림 이벤트</td><td>떠 있을 때·꺼져 있을 때 모두 (활성화기가 참일 때)</td><td>꺼진 앱을 띄운 눌림만 (<code>launched</code> 참)</td><td>떠 있을 때와 꺼진 앱을 띄운 눌림</td><td>같다</td></tr>
+              <tr><td>닫음 이벤트</td><td>사용자 취소만</td><td>없음</td><td>닫음 동작</td><td>같다</td></tr>
+              <tr><td>실패 이벤트</td><td>있음</td><td>없음</td><td>없음 (거절은 올리기의 답)</td><td>없음</td></tr>
+              <tr><td>이미지를 못 붙이면</td><td>올리기 자체가 <code>failed</code></td><td>이미지 없이 올린다</td><td>이미지 없이 올린다</td><td>같다</td></tr>
+              <tr><td>메인 thread에서 올리기</td><td>—</td><td>—</td><td>답을 기다리지 않고 <code>ok</code></td><td>같다</td></tr>
+              <tr><td>다른 thread에서 올리기</td><td>—</td><td>—</td><td>알림 센터의 답을 최대 5초 기다린다. 늦으면 <code>failed</code>이고 알림이 뜰 수도 있다</td><td>같다</td></tr>
+              <tr><td><code>notification_launch</code></td><td>표식이 있으면 참</td><td>늘 거짓</td><td>늘 거짓</td><td>늘 거짓</td></tr>
+              <tr><td>알림의 소리</td><td><code>silent</code>면 토스트 XML의 소리를 끈다</td><td>API 31 이상에서만 <code>silent</code>가 듣는다. 그 아래는 채널을 따른다</td><td><code>silent</code>가 아니면 소리를 낸다</td><td>같다</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>Windows</h3>
+        <div class="prose">
+          <ul>
+            <li>앱 식별이 먼저다. <code>identity.id</code>가 비었거나 <code>run_application_window</code> 전이면 <code>unsupported</code>다. 식별을 서는 도중 OS가 실패해도 시작은 이어지고, 그때 <code>show_notification</code>이 그 실패 텍스트로 <code>failed</code>다 (<code>notification_win32.cpp:462-482</code>).</li>
+            <li>사용자·정책이 알림을 끈 설정은 <code>blocked</code>다. 설정을 읽지 못하면 끈 줄 모르므로 올려 본다 (<code>notification_win32.cpp:439-452</code>).</li>
+            <li>눌림은 COM 활성화기가 받는다(<code>activator</code> 참). 꺼진 앱의 알림을 누르면 COM이 그 명령 줄로 앱을 띄운다. 활성화기를 끄면 떠 있는 동안의 눌림만 받고, 창을 거둘 때 이 앱의 알림이 모두 사라진다 (<code>notification_win32.cpp:685-726</code>).</li>
+            <li>알림 센터에서 사용자가 알림을 밀어 닫은 것(<code>UserCanceled</code>)만 <code>dismissed</code>다. 앱이 거둔 것이나 시간이 지나 센터로 옮겨 간 것은 이벤트가 없다 (<code>notification_win32.cpp:382-388</code>).</li>
+            <li>Windows 집중 지원이 켜져 있으면 <code>ok</code>인데 배너 없이 알림 센터로만 간다. 앱이 그 상태를 읽을 공개 API는 없다.</li>
+            <li>레지스트리 항목(<code>HKCU\Software\Classes\AppUserModelId\&lt;id&gt;</code>)은 라이브러리가 스스로 지우지 않는다. 앱의 제거 길에서 <code>close_all_notifications</code> 뒤 <code>win32::unregister_app_identity</code>를 부른다.</li>
+          </ul>
+        </div>
+
+        <h3>Android</h3>
+        <div class="prose">
+          <ul>
+            <li>채널 하나(<code>luil.default</code>, 기본 중요도)를 첫 올리기에서 만든다. 이름은 앱 이름이다 (<code>notification_android.cpp:258-271</code>). 사용자가 채널만 꺼도 <code>blocked</code>다.</li>
+            <li>작은 아이콘은 앱 아이콘이다. 앱에 아이콘이 없으면 framework 자원(<code>ic_dialog_info</code>)이고, 둘 다 없으면 <code>failed</code>다 (<code>notification_android.cpp:395-407</code>).</li>
+            <li>알림을 누르면 런처 Activity가 뜬다. 첫 포커스 이벤트에서 intent의 id를 읽어 <code>launched</code> 눌림으로 낸다. 최근 앱 목록에서 다시 연 것은 옛 intent를 다시 받은 것이라 내지 않는다 (<code>android_app.cpp:1131-1186</code>). 살아 있는 앱의 눌림과 닫힘은 이벤트가 없다 (Java가 필요해 범위 밖이다).</li>
+            <li>API 33 이상 기기에서 targetSdk가 33보다 낮은 앱은 시스템이 첫 채널을 만들 때 스스로 권한을 묻는다. 그때 권한은 <code>not_required</code>이고 답 전까지 <code>notification_status</code>가 <code>blocked</code>다 (<code>src/android/device_request.h:39-42</code>).</li>
+          </ul>
+        </div>
+
+        <h3>macOS · iOS</h3>
+        <div class="prose">
+          <ul>
+            <li>macOS는 번들 식별자가 있는 서명된 <code>.app</code>에서만 선다. 번들 없이 알림 센터를 부르면 예외가 나므로 라이브러리가 부르지 않고 <code>unsupported</code>를 돌려준다 (<code>notification_macos.mm:84-88</code>, <code>notification_center.h:9-11</code>).</li>
+            <li>앱이 먼저 <code>request_permission</code>으로 묻는다. 한 번 답한 뒤에는 시스템 설정에서만 바뀐다. 묻지 않은 앱의 올리기는 <code>failed</code>이고 <code>notification_status()</code>가 <code>permission_needed</code>다.</li>
+            <li>앱이 앞에 있어도 배너를 띄우고 알림 센터에 남긴다 (<code>notification_macos.mm:220-221</code>). 소리는 올릴 때 단 것만 낸다.</li>
+            <li>꺼진 앱을 띄운 눌림을 받으려면 앱이 시작을 마치기 전에 받는 자리를 걸어야 한다. host가 그렇게 한다 (<code>notification_center.h:17-25</code>).</li>
+            <li>iOS는 macOS와 같은 구현이다 (<code>ios_app.mm:460</code>, <code>ios_app.mm:542-570</code>).</li>
+          </ul>
+        </div>
+        <div class="prose small"><p>위 표는 코드와 설계 문서에서 읽은 것이다. 실제 기기와 알림 센터에서 돌려 확인하지는 않았다. 앱이 앞에 있을 때 Windows·Android가 배너를 띄우는지는 코드 주석(<code>notification_macos.mm:220</code>)이 적을 뿐 직접 확인하지 않았다.</p></div>
+      </section>
+
+      <section class="sec" id="troubleshooting" data-tab="문제 해결">
+        <header class="sec-head">
+          <h2>조용히 틀리는 자리</h2>
+          <p class="lede">알림이 안 뜨거나, 눌러도 앱이 모르거나, 한 이벤트로 두 번 일하는 경우다. 문제 상황 → 원인 → 해결 → 확인 순서로 적었다.</p>
+        </header>
+
+        <h3>Windows에서 알림이 뜨지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd><code>window_config::identity</code>가 비었거나 서지 않았다(<code>unsupported</code>). 사용자·정책이 알림을 껐다(<code>blocked</code>). <code>ok</code>인데 배너가 없다면 집중 지원이 켜져 알림 센터로만 갔을 수 있다.</dd>
+          <dt>해결</dt><dd>창 설정에 식별을 싣고 <code>run_application_window</code> 뒤에 부른다. <code>notification_status()</code>를 보고 <code>blocked</code>면 사용자에게 설정을 안내한다.</dd>
+          <dt>확인</dt><dd><code>notification_status()</code>가 <code>available</code>이고 <code>current_ui_platform().capabilities.notifications</code>가 참이다.</dd>
+        </dl>
+
+        <h3>올리기가 failed이고 OS를 부르지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>id가 규칙 밖이다. 한글·공백·65자 이상·빈 id가 그렇다. 제목·본문이 잘못된 UTF-8이다.</dd>
+          <dt>해결</dt><dd>id를 ASCII 글자·숫자와 <code>.</code> <code>_</code> <code>-</code> 1~64자로 한다. 사용자 텍스트를 id에 담지 않는다.</dd>
+          <dt>확인</dt><dd><code>platform_result::error</code>가 "The notification id must be 1 to 64 ASCII letters, digits, '.', '_' or '-'."이다 (<code>notification_queue.cpp:64-70</code>).</dd>
+        </dl>
+
+        <h3>눌러도 앱에 이벤트가 오지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd><code>app_delegate::make_notification_message</code>를 재정의하지 않았다. 기본이 빈 메시지라 앱에 게시하지 않는다. Android에서는 살아 있는 앱의 눌림이 이벤트가 없다(앞으로 오기만 한다). Windows에서 <code>activator</code>를 끄면 꺼진 앱의 눌림은 받을 곳이 없다.</dd>
+          <dt>해결</dt><dd>훅을 재정의해 <code>activated</code>를 앱 메시지로 싼다. 살아 있는 앱의 눌림이 필요한 Android 앱은 알림 대신 앱 안 UI로 이어지게 설계한다.</dd>
+          <dt>확인</dt><dd>눌렀을 때 훅이 불리고 <code>handle</code>에 메시지가 온다. 훅이 빈 메시지를 돌려줘도 눌림이면 주 창은 앞으로 선다.</dd>
+        </dl>
+
+        <h3>같은 눌림으로 두 번 일한다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>앱 inbox가 차서 게시하지 못한 이벤트를 라이브러리가 되돌려 두었다가 다시 부른다. 훅은 같은 이벤트로 두 번 이상 불릴 수 있다.</dd>
+          <dt>해결</dt><dd>훅은 메시지만 짓는다. <code>handle</code>이 같은 id의 눌림을 두 번 처리해도 같은 결과가 되게 쓴다.</dd>
+          <dt>확인</dt><dd>같은 메시지를 두 번 처리해도 화면과 상태가 같다.</dd>
+        </dl>
+
+        <h3>꺼진 앱에서 알림을 누르면 시작 인자 때문에 실패한다 (Windows)</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>COM이 앱을 띄울 때 표식 인자(<code>-luil-notification</code>, <code>-Embedding</code>)를 붙인다. 앱이 인자를 파일로 읽거나 모르는 인자를 거절하는 파서에 넘기면 시작이 틀어진다.</dd>
+          <dt>해결</dt><dd><code>notification_launch</code>로 표식 인자를 걸러 낸다. 둘째 인스턴스가 넘긴 인자도 같은 함수로 거른다.</dd>
+          <dt>확인</dt><dd>알림을 눌러 꺼진 앱을 띄웠을 때 앱이 정상으로 시작하고 훅의 <code>launched</code>가 참이다.</dd>
+        </dl>
+
+        <h3>macOS에서 unsupported이거나 failed다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>맨 실행 파일로 돌렸다. 알림 센터는 번들 식별자가 있는 <code>.app</code>에서만 선다(<code>unsupported</code>). 번들인데 권한을 묻지 않았다(<code>permission_needed</code>, 올리기는 <code>failed</code>).</dd>
+          <dt>해결</dt><dd>앱 번들로 만들어 돌린다. <code>app_host::request_permission(app_permission::notifications)</code>를 먼저 부르고 답(<code>make_permission_message</code>)이 <code>granted</code>가 된 뒤에 올린다.</dd>
+          <dt>확인</dt><dd><code>notification_status()</code>가 <code>available</code>이다.</dd>
+        </dl>
+
+        <h3>Android 13에서 알림이 보이지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>매니페스트에 <code>POST_NOTIFICATIONS</code>가 없거나 사용자에게 묻지 않았다. 사용자가 채널만 꺼도 <code>blocked</code>다.</dd>
+          <dt>해결</dt><dd>매니페스트에 권한을 싣고 <code>request_permission</code>으로 묻는다. <code>request_permission</code>이 거짓이면 묻지 않은 것이다. 그때는 메시지가 오지 않으므로 <code>permission</code>으로 지금 상태를 곧바로 읽는다.</dd>
+          <dt>확인</dt><dd>묻는 대화가 뜨고 답이 <code>make_permission_message</code>로 온다. <code>notification_status()</code>가 <code>available</code>이다.</dd>
+        </dl>
+
+        <h3>메인 thread에서 올렸더니 ok인데 알림이 없다 (macOS·iOS)</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>메인 thread에서는 알림 센터의 답을 기다리지 않고 넘긴 것으로 <code>ok</code>를 돌려준다. 알림 센터가 거절하면 그 까닭은 표준 오류에만 남는다.</dd>
+          <dt>해결</dt><dd>올리기를 logic thread 같은 다른 thread에서 부르면 답을 기다려 <code>failed</code>와 까닭을 받는다. 메인 thread에서 부를 때는 <code>notification_status()</code>를 먼저 확인한다.</dd>
+          <dt>확인</dt><dd>다른 thread에서 올린 답의 <code>error</code>에 알림 센터의 거절 까닭이 있다.</dd>
+        </dl>
+
+        <h3>제거한 뒤에도 알림 센터에 알림이 남는다 (Windows)</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>라이브러리는 레지스트리 항목과 알림 센터의 알림을 스스로 지우지 않는다. 앱이 꺼진 뒤에도 알림이 앱을 가리켜야 해서다.</dd>
+          <dt>해결</dt><dd>제거 길에서 <code>close_all_notifications()</code>를 먼저, 그다음 <code>win32::unregister_app_identity(id)</code>를 부른다. 데모는 <code>--unregister-app-identity</code> 인자로 이 길을 보인다.</dd>
+          <dt>확인</dt><dd><code>unregister_app_identity</code>가 <code>ok</code>를 돌려주고, 다시 부르면 <code>not_found</code>다.</dd>
+        </dl>
+
+        <h3 id="faq">자주 묻는 질문</h3>
+        <div class="faq-list">
+          <details class="faq"><summary>알림을 누르면 무엇이 오나?</summary><div class="faq-a"><p class="faq-short">UI thread의 <code>make_notification_message</code>에 <code>activated</code>와 id가 온다.</p><p>꺼진 앱을 띄운 눌림이면 <code>launched</code>가 참이다. 훅이 앱 메시지로 싸서 logic thread에 보낸다.</p></div></details>
+          <details class="faq"><summary>같은 알림을 고치거나 지우려면?</summary><div class="faq-a"><p class="faq-short">같은 id로 다시 <code>show_notification</code>, 지우려면 <code>close_notification(id)</code>다.</p><p>없는 알림을 거둬도 <code>ok</code>다. 이 앱의 알림을 모두 거두려면 <code>close_all_notifications()</code>다.</p></div></details>
+          <details class="faq"><summary>OS 알림 함수는 어느 thread에서 부르나?</summary><div class="faq-a"><p class="faq-short">어느 thread에서나 된다.</p><p>데스크톱 데모는 logic thread에서, 모바일 데모는 UI thread의 <code>execute_app_ui_command</code>에서 부른다. macOS·iOS의 메인 thread에서는 답을 기다리지 않는다.</p></div></details>
+          <details class="faq"><summary>OS 알림에 버튼을 달 수 있나?</summary><div class="faq-a"><p class="faq-short">없다.</p><p>버튼·인라인 답장·진행률·예약·배지 숫자는 범위 밖이다. 눌림 하나와 id로 앱 안의 화면을 연다.</p></div></details>
+          <details class="faq"><summary>사용자 텍스트를 id에 넣어도 되나?</summary><div class="faq-a"><p class="faq-short">넣지 않는다.</p><p>id는 OS의 활성화 인자로 나가고 눌림 이벤트가 이것만 돌려준다. ASCII 1~64자 규칙도 있어 한글이나 공백이 든 id는 <code>failed</code>다. 사용자 텍스트에 이어지는 정보는 앱이 id로 조회한다.</p></div></details>
+          <details class="faq"><summary>Android 13의 알림 권한은?</summary><div class="faq-a"><p class="faq-short"><code>app_host::request_permission(app_permission::notifications)</code>로 묻고 답은 <code>make_permission_message</code>로 온다.</p><p><code>request_permission</code>이 거짓이면 묻지 않은 것이다 — 필요 없거나 이미 받았거나 묻는 길이 없다. 그때는 메시지가 오지 않으므로 <code>permission</code>으로 지금 상태를 곧바로 읽는다.</p></div></details>
+          <details class="faq"><summary>알림이 뜨는지 어떻게 확인하나?</summary><div class="faq-a"><p class="faq-short"><code>notification_status()</code>와 <code>ok</code>를 본다. 배너가 떴는지는 알 수 없다.</p><p><code>ok</code>는 OS가 받았다는 뜻이다. Windows 집중 지원이 켜져 있으면 배너 없이 알림 센터로만 간다.</p></div></details>
+          <details class="faq"><summary>앱이 숨어 있을 때 알림을 누르면?</summary><div class="faq-a"><p class="faq-short">숨은 주 창은 그대로다.</p><p>라이브러리는 눌림을 낸 뒤 보이는 주 창만 앞으로 세운다. 숨은 주 창(<code>ui_frame::main_hidden</code>)을 보이게 하지 않는다.</p></div></details>
+        </div>
+      </section>
+
+      <section class="sec" id="related" data-tab="관련">
+        <header class="sec-head">
+          <h2>함께 보는 문서</h2>
+          <p class="lede">고르는 기준이 맞닿은 알림 컴포넌트, 시스템 알림을 쓰는 조리법, 이 서비스가 기대는 개념 문서다.</p>
+        </header>
+        <h3>관련 컴포넌트</h3>
+        <div class="prose"><ul>
+          <li><a class="xref" href="c-toast.html">토스트</a> — 창 안 한 모서리에 쌓였다 흐려지는 한 줄 알림.</li>
+          <li><a class="xref" href="c-info-bar.html">인포 바</a> — 창 안에서 닫을 때까지 남는 상태 알림.</li>
+          <li><a class="xref" href="c-message-box.html">메시지 박스</a> — 결정을 받아야 하는 확인 다이얼로그.</li>
+          <li><a class="xref" href="c-tray-icon.html">트레이 아이콘</a> — Windows 알림 영역의 아이콘. 알림 센터의 알림과는 다른 서비스다.</li>
+        </ul></div>
+        <h3>조리법</h3>
+        <div class="prose"><ul>
+          <li><a class="xref" href="notifications.html#build-os-windows">OS 알림 — Windows</a> — 앱 식별, 올리기·바꾸기·거두기, 꺼진 앱의 눌림, 제거 길.</li>
+          <li><a class="xref" href="notifications.html#build-os-mobile">OS 알림 — Android·iOS</a> — 권한 묻기와 올리기를 앱 UI 명령으로.</li>
+        </ul></div>
+        <h3>개념</h3>
+        <div class="prose"><ul>
+          <li><a class="xref" href="platforms.html">플랫폼과 host</a> — 플랫폼마다 다른 host와 기능 지원.</li>
+          <li><a class="xref" href="messaging.html">스레드 경계 메시징</a> — 훅이 지은 메시지가 logic thread로 가는 길.</li>
+          <li><a class="xref" href="threads.html">스레드 모델</a> — UI·input·logic thread의 몫.</li>
+        </ul></div>
+      </section>
+
+      <!-- auto:headers — tools/gen_pages.py가 manifest.json에서 채운다. 손으로 고치지 않는다. -->
+      <section class="sec" id="headers" data-toc="관련 헤더">
+        <header class="sec-head">
+          <h2>이 문서가 다루는 헤더</h2>
+          <p class="lede">이 문서의 내용이 기대는 공개 헤더다. 기호를 누르면 API 찾아보기에서 주석과 선언 원문을 본다.</p>
+        </header>
+        <div class="hdr-list">
+          <div class="hdr">
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/app/notification.h" target="_blank" rel="noopener">include/luil/app/notification.h</a><span class="n">최상위 기호 9</span></div>
+            <p class="hdr-desc">앱 창 밖, 운영 체제의 알림 자리(Windows 토스트와 알림 센터, Android 알림 창, macOS 알림 센터)에 알림을 올리고 바꾸고 거둔다 (docs/os-notification-design.md). 창 안에 그리는 `toast_stack_element`와는 다른 기능이다. - 선언은 여기, 정의는 플랫폼 층에 있다 (`platform_services.h`와 같다). - 사용자가 누른 알림은 `app_delegate::make_notification_message`로 UI thread에 온다.</p>
+            <div class="hdr-syms"><a href="api.html#notification" title="구조체"><span class="kb t">S</span>notification</a><a href="api.html#notification-event-kind" title="열거형"><span class="kb e">E</span>notification_event_kind</a><a href="api.html#notification-event" title="구조체"><span class="kb t">S</span>notification_event</a><a href="api.html#notification-availability" title="열거형"><span class="kb e">E</span>notification_availability</a><a href="api.html#notification-status" title="함수"><span class="kb f">f</span>notification_status</a><a href="api.html#show-notification" title="함수"><span class="kb f">f</span>show_notification</a><a href="api.html#close-notification" title="함수"><span class="kb f">f</span>close_notification</a><a href="api.html#close-all-notifications" title="함수"><span class="kb f">f</span>close_all_notifications</a><a href="api.html#notification-launch" title="함수"><span class="kb f">f</span>notification_launch</a></div>
+          </div>
+          <div class="hdr">
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/win32/win32_window.h" target="_blank" rel="noopener">include/luil/win32/win32_window.h</a><span class="n">최상위 기호 29</span></div>
+            <p class="hdr-desc">이 헤더만 include한 소비자가 `luil::win32::app_host` 같은 옛 이름을 그대로 쓰도록 별칭 헤더를 들인다 (luil/win32/app_host.h).</p>
+            <div class="hdr-syms"><a href="api.html#win32--cursor-handle" title="구조체"><span class="kb t">S</span>cursor_handle</a><a href="api.html#win32--system-cursor" title="열거형"><span class="kb e">E</span>system_cursor</a><a href="api.html#win32--load-system-cursor" title="함수"><span class="kb f">f</span>load_system_cursor</a><a href="api.html#win32--load-cursor-resource" title="함수"><span class="kb f">f</span>load_cursor_resource</a><a href="api.html#win32--window-position" title="구조체"><span class="kb t">S</span>window_position</a><a href="api.html#win32--parse-window-position" title="함수"><span class="kb f">f</span>parse_window_position</a><a href="api.html#win32--placement-in-screen-range" title="함수"><span class="kb f">f</span>placement_in_screen_range</a><a href="api.html#win32--startup-error-config" title="구조체"><span class="kb t">S</span>startup_error_config</a><a href="api.html#win32--window-presentation" title="열거형"><span class="kb e">E</span>window_presentation</a><a href="api.html#win32--backdrop-status" title="열거형"><span class="kb e">E</span>backdrop_status</a><a href="api.html#win32--backdrop-report" title="구조체"><span class="kb t">S</span>backdrop_report</a><a href="api.html#win32--taskbar-status" title="열거형"><span class="kb e">E</span>taskbar_status</a><a href="api.html#win32--taskbar-report" title="구조체"><span class="kb t">S</span>taskbar_report</a><a href="api.html#win32--jump-list-status" title="열거형"><span class="kb e">E</span>jump_list_status</a><a href="api.html#win32--jump-list-report" title="구조체"><span class="kb t">S</span>jump_list_report</a><a href="api.html#win32--tray-status" title="열거형"><span class="kb e">E</span>tray_status</a><a href="api.html#win32--tray-report" title="구조체"><span class="kb t">S</span>tray_report</a><a href="api.html#win32--hotkey-status" title="열거형"><span class="kb e">E</span>hotkey_status</a><a href="api.html#win32--hotkey-report" title="구조체"><span class="kb t">S</span>hotkey_report</a><a href="api.html#win32--app-identity" title="구조체"><span class="kb t">S</span>app_identity</a><a href="api.html#win32--unregister-app-identity" title="함수"><span class="kb f">f</span>unregister_app_identity</a><a href="api.html#win32--acrylic-accent-style" title="구조체"><span class="kb t">S</span>acrylic_accent_style</a><a href="api.html#win32--window-config" title="구조체"><span class="kb t">S</span>window_config</a><a href="api.html#win32--window-delegate" title="클래스"><span class="kb t">C</span>window_delegate</a><a href="api.html#win32--window-environment" title="구조체"><span class="kb t">S</span>window_environment</a><a href="api.html#win32--run-application-window" title="함수"><span class="kb f">f</span>run_application_window</a><a href="api.html#win32--enable-per-monitor-dpi-awareness" title="함수"><span class="kb f">f</span>enable_per_monitor_dpi_awareness</a><a href="api.html#win32--com-sta-scope" title="클래스"><span class="kb t">C</span>com_sta_scope</a><a href="api.html#win32--command-line-arguments" title="함수"><span class="kb f">f</span>command_line_arguments</a></div>
+          </div>
+        </div>
+      </section>
+      <!-- /auto:headers -->
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

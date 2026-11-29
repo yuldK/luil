@@ -1,0 +1,862 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>메시지 박스 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — make_message_box로 확인·취소·예·아니요 버튼이 있는 확인 다이얼로그를 한 번에 짓는 법: 버튼 역할이 정하는 Enter·Esc·첫 포커스, 위험한 버튼, 다시 묻지 않기 칸, 휴대폰의 뒤로 가기, 문제 해결.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+<style>
+  /* 실습 공통: 상태판과 기록 — dialogs.html의 실습과 같은 스타일이다 */
+  .dl-grid { display: grid; gap: 14px; }
+  @media (min-width: 1100px) { .dl-grid { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); align-items: start; } }
+  .dl-side, .dl-panel { display: grid; gap: 10px; min-width: 0; align-content: start; }
+  .dl-tools { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; font-size: var(--fs-xs); color: var(--fg-2); }
+  .dl-tools label { display: inline-flex; gap: 5px; align-items: center; white-space: nowrap; cursor: pointer; }
+  .dl-tools select { font-size: var(--fs-xs); min-height: 26px; }
+  .dl-tools .grp { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .dl-tools .grp-name { color: var(--fg-3); font-family: var(--font-code); font-size: 11px; }
+  .dl-btn { appearance: none; border: 1px solid var(--line-2); background: var(--panel); color: var(--fg); border-radius: var(--r-control); padding: 3px 9px; font: inherit; font-size: var(--fs-xs); cursor: pointer; min-height: 26px; }
+  .dl-btn:hover { background: var(--sunk); }
+  .dl-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .dl-state { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 10px; margin: 0; font-size: 12px; border: 1px solid var(--line); border-radius: var(--r-row); padding: 10px 12px; background: var(--bg); }
+  .dl-state dt { color: var(--fg-3); font-family: var(--font-code); font-size: 11px; padding-top: 2px; }
+  .dl-state dd { margin: 0; overflow-wrap: anywhere; }
+  .dl-state code { font-size: 11.5px; background: none; border: 0; padding: 0; }
+  @media (max-width: 560px) { .dl-state { grid-template-columns: minmax(0, 1fr); gap: 0; } .dl-state dd { margin-bottom: 6px; } }
+  .dl-log { border: 1px solid var(--line); border-radius: var(--r-row); background: var(--bg); height: 260px; overflow: auto; padding: 4px 0; font-size: 12px; }
+  .dl-entry { padding: 6px 12px; border-bottom: 1px solid var(--line); display: grid; gap: 2px; }
+  .dl-entry:first-child { background: var(--accent-wash); }
+  .dl-entry .in { font-weight: 600; color: var(--fg); }
+  .dl-entry .msg { font-family: var(--font-code); font-size: 11.5px; color: var(--accent-ink); overflow-wrap: anywhere; }
+  .dl-entry .msg::before { content: "→ "; color: var(--fg-3); }
+  .dl-entry .eff { color: var(--fg-2); overflow-wrap: anywhere; }
+
+  /* 확인 다이얼로그 실습 */
+  .mb-rows { display: grid; gap: 6px; }
+  .mb-row { display: grid; grid-template-columns: 3.6em minmax(0, 1fr) minmax(0, 8.5em); gap: 6px; align-items: center; font-size: var(--fs-xs); color: var(--fg-2); }
+  .mb-row input[type="text"] { min-width: 0; font: inherit; font-size: var(--fs-xs); min-height: 26px; padding: 2px 6px; border: 1px solid var(--line-2); border-radius: var(--r-control); background: var(--panel); color: var(--fg); }
+  .mb-row select { font-size: var(--fs-xs); min-height: 26px; min-width: 0; }
+  .mb-stage { position: relative; min-height: 250px; display: grid; place-items: center; padding: 34px 16px 16px; border: 1px solid var(--line-2); border-radius: 10px; overflow: hidden; background: var(--bg); user-select: none; -webkit-user-select: none; }
+  .mb-stage .behind { position: absolute; left: 12px; top: 9px; right: 12px; font-size: 12px; color: var(--fg-3); }
+  .mb-scrim { position: absolute; inset: 0; background: var(--fg); opacity: 0.45; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .mb-scrim { background: var(--bg); opacity: 0.7; } }
+  :root[data-theme="dark"] .mb-scrim { background: var(--bg); opacity: 0.7; }
+  .mb-box { position: relative; box-sizing: border-box; background: var(--panel); border: 1px solid var(--line-2); border-radius: 8px; padding: 20px; outline: none; }
+  .mb-box:focus-visible { box-shadow: 0 0 0 1px var(--line-3); }
+  .mb-head { display: flex; gap: 12px; align-items: flex-start; }
+  .mb-head .ci { flex: none; width: 24px; height: 24px; font-size: 20px; line-height: 24px; text-align: center; }
+  .mb-head .ci.warning { color: var(--warn); }
+  .mb-head .ci.info { color: var(--fg-2); }
+  .mb-texts { display: grid; gap: 8px; min-width: 0; }
+  .mb-title { font-size: 14px; line-height: 1.35; color: var(--fg); }
+  .mb-body { font-size: 12px; line-height: 1.45; color: var(--fg); }
+  .mb-check { margin-top: 12px; height: 24px; display: inline-flex; gap: 6px; align-items: center; font-size: 12px; color: var(--fg); cursor: default; border-radius: var(--r-control); padding-right: 4px; }
+  .mb-check i { width: 14px; height: 14px; border: 1px solid var(--line-3); border-radius: 3px; display: inline-grid; place-items: center; font-style: normal; font-size: 11px; line-height: 1; }
+  .mb-check.on i { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  .mb-buttons { display: flex; flex-wrap: nowrap; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+  .mb-buttons.stacked { flex-direction: column; align-items: stretch; }
+  .mb-b { flex: none; box-sizing: border-box; height: 28px; display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; border-radius: var(--r-control); border: 1px solid var(--line-2); background: var(--panel-2); color: var(--fg); font-size: 12px; padding: 0 12px; cursor: pointer; }
+  .mb-b.accept { color: var(--accent-ink); border-color: var(--accent); }
+  .mb-b.destructive { color: var(--error); border-color: var(--error); background: var(--error-wash); }
+  .mb-b.default { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+  .mb-ring .cur { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent); }
+  .mb-open.ring:focus { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .mb-keys { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 11.5px; color: var(--fg-3); }
+  .mb-keys kbd { font-family: var(--font-code); font-size: 10.5px; border: 1px solid var(--line-2); border-radius: 3px; padding: 0 4px; color: var(--fg-2); background: var(--panel); }
+
+  /* 문제 해결의 원인·해결·확인 */
+  .fix { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; margin: 0 0 6px; font-size: var(--fs-sm); }
+  .fix dt { color: var(--fg-3); font-weight: 600; }
+  .fix dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+  @media (max-width: 480px) { .fix { grid-template-columns: minmax(0, 1fr); gap: 2px; } .fix dd { margin-bottom: 6px; } }
+</style>
+</head>
+<body data-page="c-message-box">
+<header class="topbar"></header>
+
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head c-head">
+      <div class="crumbs" data-auto></div>
+      <figure class="c-preview"><img data-preview="message-box" alt="luil이 그린 메시지 박스. 회색 scrim 위 가운데 상자에 노란 경고 아이콘과 제목 '카운터를 0으로 되돌릴까요?', 본문 '누른 횟수가 사라진다. 되돌릴 수 없다.'가 있고, 오른쪽 아래에 보통 모양의 '취소' 버튼과 오류색의 '초기화' 버튼이 나란히 있다. 강조색으로 채운 기본 버튼은 없다." width="320" height="180"></figure>
+      <div class="c-title">
+        <h1>메시지 박스</h1>
+        <p class="summary">제목·본문·버튼 행·"다시 묻지 않기" 칸이 있는 확인 다이얼로그를 함수 하나로 짓는다. 버튼마다 준 역할이 모양·Enter·첫 포커스·Esc의 결과를 정하고, 닫는 모든 계기가 결과 함수 하나로 key를 돌려준다.</p>
+        <p class="c-of">따로 있는 요소가 아니라 <a class="xref" href="c-dialog.html">다이얼로그</a>(<code>modal_host_element</code>) 위에 상자를 지어 주는 함수다.</p>
+        <p class="c-types"><code>make_message_box</code> <code>message_box_config</code> <code>message_box_button</code> <code>message_box_role</code> <code>message_box_ok</code> <code>message_box_dismiss_message</code></p>
+      </div>
+    </header>
+
+    <div class="doc-body" data-tabs>
+
+      <section class="sec" id="overview" data-tab="개요">
+        <header class="sec-head">
+          <h2>역할만 주면 키가 따라온다</h2>
+          <p class="lede"><code>make_message_box</code>는 <code>modal_host_element</code>에 표면과 상자 내용을 넣어 돌려준다. scrim·포커스 가둠·Esc는 다이얼로그와 같고, 이 함수가 더하는 것은 버튼 역할에서 나오는 규칙과 내용에서 나오는 크기다.</p>
+        </header>
+        <div class="prose">
+          <p>"지울까요?", "저장하지 않고 닫을까요?"처럼 답이 버튼 두세 개로 끝나는 물음에 쓴다. 앱은 버튼의 key·텍스트·역할과 결과 함수 하나를 준다. 버튼 누름·Esc·바깥 누름·뒤로 가기가 모두 같은 함수에 key를 넘기므로 앱은 메시지 하나를 받아 닫고 key로 가른다. 높이도 창 크기도 넘기지 않는다. host가 레이아웃 때 내용에게 높이를 묻고, 좁으면 폭을 자리 − 32로 줄이며 버튼을 쌓는다.</p>
+          <p>host의 공통 동작(scrim, 가둠, 포커스 복귀, Enter·Esc의 순서)은 <a class="xref" href="c-dialog.html#keyboard">다이얼로그의 키보드·접근성</a>에 있다. 이 문서는 메시지 박스에서 달라지는 것만 적는다.</p>
+        </div>
+
+        <h3>이 컴포넌트가 맞나</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>하고 싶은 것</th><th>쓰는 것</th><th>고르는 기준</th></tr></thead>
+            <tbody>
+              <tr><td>확인·취소, 예·아니요, 위험한 일 확인, "다시 묻지 않기"</td><td><code>make_message_box</code></td><td>이 문서다. 입력 칸·캡션·드래그·본문 스크롤은 없다</td></tr>
+              <tr><td>입력 칸이 든 대화, 옮기는 대화</td><td><code>modal_host_element</code> + 앱이 지은 내용</td><td>무엇이든 담는다 (<a class="xref" href="c-dialog.html">다이얼로그</a>)</td></tr>
+              <tr><td>되돌릴 수 없는 일을 Enter 한 번으로</td><td><code>modal_host_element</code>에서 그 버튼에 <code>default_button</code></td><td>메시지 박스의 <code>destructive</code>는 Enter의 대상이 되지 않는다</td></tr>
+              <tr><td>화면을 막지 않고 잠깐 알리기, 실행 취소 제안</td><td><code>toast_element</code></td><td>떴다 사라진다. 포커스를 가두지 않는다 (<a class="xref" href="c-toast.html">토스트</a>)</td></tr>
+              <tr><td>닫을 때까지 화면에 남는 상태 알림</td><td><code>info_bar_element</code></td><td>레이아웃 안에 선다. 뒤를 막지 않는다 (<a class="xref" href="c-info-bar.html">인포 바</a>)</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>역할이 정하는 것</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>역할</th><th>모양</th><th>기본 버튼 (Enter)</th><th>첫 포커스</th><th>Esc · 바깥 누름 · 뒤로 가기</th></tr></thead>
+            <tbody>
+              <tr><td><code>accept</code></td><td>강조색. 마지막 accept는 강조색 채움</td><td>마지막 accept</td><td>마지막 accept</td><td>—</td></tr>
+              <tr><td><code>reject</code></td><td>보통</td><td>—</td><td>accept가 없으면 마지막 reject</td><td>마지막 reject</td></tr>
+              <tr><td><code>destructive</code></td><td>오류색</td><td>되지 않는다</td><td>되지 않는다. destructive뿐인 상자는 첫 포커스가 없다</td><td>되지 않는다. 버튼이 그것 하나뿐이어도</td></tr>
+              <tr><td><code>normal</code></td><td>보통</td><td>—</td><td>accept·reject가 없으면 destructive가 아닌 첫 버튼</td><td>reject가 없고 버튼이 그것 하나뿐이면 그것</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose small"><p>근거: <code>message_box_default_index</code>·<code>message_box_entry_index</code>·<code>message_box_dismiss_index</code> (<code>message_box_element.cpp</code> 165~206줄), 역할 주석 (<code>message_box.h</code> 28~40줄).</p></div>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">destructive뿐인 상자에는 첫 포커스가 서지 않는다</span>accept도 reject도 없으면 destructive를 건너뛴 첫 버튼에 포커스가 선다. 모든 버튼이 destructive면 그런 버튼이 없어 첫 포커스가 비고, 뜨자마자 친 Enter는 아무것도 누르지 않는다. 키보드 사용자는 Tab을 한 번 쳐야 버튼에 선다 (<code>message_box.h</code> 38줄, <code>message_box_element.cpp</code> 188~190줄). 버튼이 destructive 하나뿐이면 Esc와 바깥 누름도 닫지 않고 Esc는 앱으로 흐른다 (같은 파일 201~204줄). 그래서 destructive 버튼에는 늘 <code>message_box_cancel</code> 같은 reject를 곁들인다. 그래야 Esc로 닫히고 뜨자마자 취소에 선다.</div></div>
+
+        <h3>상태는 누가 드나</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>값</th><th>드는 쪽</th><th>싣는 자리</th></tr></thead>
+            <tbody>
+              <tr><td>상자가 열려 있는가, 어느 물음인가</td><td>앱</td><td><code>make_message_box</code>를 부르는 frame</td></tr>
+              <tr><td>"다시 묻지 않기"가 켜졌는가</td><td>앱 (칸은 <code>toggle</code> 액션만 낸다)</td><td><code>message_box_check::checked</code></td></tr>
+              <tr><td>마지막으로 받은 결과 key</td><td>앱</td><td>— (<code>result</code>가 낸 메시지)</td></tr>
+              <tr><td>포커스, 포커스 테, 호버</td><td>input thread의 <code>interaction_controller</code></td><td>— (첫 포커스는 역할이 정한다)</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>실습: 역할과 키</h3>
+        <div class="prose"><p>버튼 넷의 텍스트와 역할을 바꾸며 기본 버튼·첫 포커스·Esc의 결과가 어떻게 바뀌는지 본다. 상자를 누른 뒤 Tab·Enter·Space·Esc를 치거나 어두운 바깥을 누르면 결과 함수가 낼 key와 앱이 바꾸는 상태가 기록 창에 쌓인다.</p></div>
+        <div class="lw" data-title="확인 다이얼로그: 역할과 키" data-surface="make_message_box · message_box_role" data-reset id="mb-lab">
+          <div class="lw-body dl-grid">
+            <div class="dl-side">
+              <div class="mb-rows" data-mb="rows"></div>
+              <div class="dl-tools">
+                <span class="grp"><span class="grp-name">본보기</span><select data-mb="preset" aria-label="버튼 본보기"></select></span>
+                <label title="message_box_config::check"><input type="checkbox" data-mb="check"> 확인 칸</label>
+                <label title="message_box_config::outside_dismisses"><input type="checkbox" data-mb="outside" checked> outside_dismisses</label>
+                <label title="message_box_config::result"><input type="checkbox" data-mb="result" checked> result 달기</label>
+              </div>
+              <div class="mb-stage" data-mb="stage"></div>
+              <div class="mb-keys"><span>대화를 누른 뒤 <kbd>Tab</kbd> <kbd>Shift</kbd>+<kbd>Tab</kbd> <kbd>Enter</kbd> <kbd>Space</kbd> <kbd>Esc</kbd></span><span>어두운 바깥을 누르면 바깥 누름</span></div>
+            </div>
+            <div class="dl-panel">
+              <dl class="dl-state" data-mb="state" aria-label="역할이 정한 것"></dl>
+              <div class="dl-log" data-mb="log" aria-live="polite" aria-label="메시지 기록"></div>
+            </div>
+          </div>
+          <div class="lw-foot">기본 버튼·첫 포커스·Esc의 버튼은 <code>message_box_default_index</code>·<code>message_box_entry_index</code>·<code>message_box_dismiss_index</code>(<code>message_box_element.cpp</code>)를 옮겨 쓴다. 원본을 컴파일한 대조기와 무작위 2만 건을 견주어 같음을 확인했다. 키 순서(포커스 실행이 먼저, Tab은 가둠 안을 돈다, 첫 Tab이 테를 켠다)는 <code>ui_interaction.cpp</code>를 읽어 옮겼고 <code>message_box_tests.cpp</code>의 테스트와 같은 결과를 낸다. 쌓기 판정은 옮긴 <code>message_box_stacks_buttons</code>이고, 버튼 폭은 88과 <code>text_button_element</code>의 식(텍스트 폭 + 2 × 12, 최소 64) 가운데 큰 값에 브라우저가 잰 텍스트 폭을 넣은 근사다. luil은 플랫폼 폰트로 잰다. 본문 줄 줄이기와 높이 계산은 옮기지 않았다. 화면은 같은 치수로 그린 재현이지 luil의 실제 렌더링이 아니다.</div>
+        </div>
+      </section>
+
+      <section class="sec" id="usage" data-tab="사용 예">
+        <header class="sec-head">
+          <h2>메시지 박스 만들기</h2>
+          <p class="lede">가장 짧은 완성 예는 데모 기본 페이지의 대화 둘이다. 그 뒤에 위험한 일 묻기, 안내와 예·아니요, 휴대폰의 뒤로 가기를 든다.</p>
+        </header>
+
+        <h3>데모의 두 대화: 가장 짧은 완성 예</h3>
+        <div class="prose"><p>앱의 메시지는 셋이다. 열린 대화의 종류, 닫는 모든 계기가 내는 결과, 확인 칸 뒤집기다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/basics_page.h:45-70" data-path="examples/demo/basics_page.h" data-start="45"><script type="text/plain">
+    // 열린 확인 대화 상자다. 열림은 앱 상태이고 하나만 열린다.
+    //  - reset은 카운터 초기화(취소와 위험한 초기화), details는 긴 본문과 단추 셋과 확인 칸을 가진 대화다.
+    enum class dialog_kind
+    {
+        none,
+        reset,
+        details,
+    };
+
+    // 대화를 열거나 닫는다. 값이 절대 값이라 거듭 와도 결과가 같다.
+    struct dialog_intent
+    {
+        dialog_kind open { dialog_kind::none };
+    };
+
+    // 대화 상자를 닫는 모든 계기(단추, Esc, 바깥 누름)가 내는 결과다 (`message_box_config::result`).
+    // 앱은 이 메시지 하나를 받아 닫고 key로 가른다.
+    struct dialog_result_intent
+    {
+        std::u8string key {};
+    };
+
+    // 둘째 대화의 "다시 묻지 않기" 칸을 뒤집는다. 칸은 닫지 않는다.
+    struct dialog_check_intent
+    {
+    };
+</script></div>
+        <div class="walk side">
+          <div class="code" data-lang="cpp" data-src="examples/demo/basics_page.cpp:705-751" data-path="examples/demo/basics_page.cpp" data-start="705"><script type="text/plain">
+    luil::message_box_config basics_page::make_dialog_config() const
+    {
+        luil::message_box_config box {};
+        // 닫는 모든 계기(단추, Esc, 바깥 누름)가 이 함수 하나를 부른다.
+        box.result = [](const std::u8string_view key) { return luil::make_app_action(dialog_result_intent { std::u8string { key } }); };
+        if (dialog_ == dialog_kind::details)
+        {
+            box.owner = u8"details";
+            box.severity = luil::ui_severity::info;
+            box.title = u8"변경 내용을 저장할까요?";
+            box.body = u8"이 문서에는 저장하지 않은 변경이 있다. 저장하면 변경이 파일에 쓰이고, 저장하지 않고 닫으면 변경이 사라진다.\n"
+                       u8"나중에 다시 묻기를 고르면 대화만 닫고 문서는 그대로 둔다. 좁은 화면에서는 단추가 위에서 아래로 쌓이고, 본문이 길어도 높이는 내용에서 나온다.";
+            box.buttons = {
+                luil::message_box_button { .key = u8"later", .text = u8"나중에 다시 묻기", .role = luil::message_box_role::reject },
+                luil::message_box_button { .key = u8"discard", .text = u8"저장하지 않고 닫기", .role = luil::message_box_role::destructive },
+                luil::message_box_ok(u8"저장"),
+            };
+            box.check = luil::message_box_check { .label = u8"다시 묻지 않기", .checked = ask_again_, .toggle = luil::make_message_action(dialog_check_intent {}) };
+            box.focus_return = luil::ui_element_id { kind_dialog_details_open };
+            // 단추 셋이 한 행에 서는 폭이다. 창이 이보다 좁으면 host가 줄이고 단추가 쌓인다.
+            box.width = 480.0f;
+            return box;
+        }
+        if (dialog_ == dialog_kind::reset)
+        {
+            box.owner = u8"reset";
+            box.severity = luil::ui_severity::warning;
+            box.title = u8"카운터를 0으로 되돌릴까요?";
+            box.body = u8"누른 횟수가 사라진다.";
+            // 위험한 단추는 Enter의 대상도 첫 초점도 되지 않는다. 뜨면 취소에 서고 Enter도 취소다.
+            box.buttons = { luil::message_box_cancel(), luil::message_box_button { .key = u8"reset", .text = u8"초기화", .role = luil::message_box_role::destructive } };
+            box.focus_return = luil::ui_element_id { kind_dialog_open };
+        }
+        return box;
+    }
+
+    void basics_page::add_overlay(luil::root_element& root, const float width, const float height, const float scale)
+    {
+        if (dialog_open() == false)
+            return;
+
+        // 크기는 내용에서 나온다. 앱은 높이도 창 크기도 넘기지 않고 배치만 한다.
+        // scrim·초점 가둠·Esc·바깥 누름은 host의 몫이고 앱이 정하는 것은 "무엇을 닫는가"를 받는 결과 메시지 하나뿐이다.
+        auto host { luil::make_message_box(make_dialog_config()) };
+        host->arrange({ { 0.0f, 0.0f, width, height }, scale });
+        root.add(std::move(host));
+    }
+</script></div>
+          <ol class="walk-steps-src">
+            <li data-lines="707-709" data-title="결과 함수 하나">버튼 눌림·Esc·바깥 누름이 모두 이 함수를 부른다. key를 담은 앱 메시지 하나를 짓는다.</li>
+            <li data-lines="710-721" data-title="심각도·텍스트·버튼">심각도가 있으면 제목 앞에 글리프를 그리고 접근 이름 앞에 낱말을 붙인다. 버튼은 왼쪽에서 오른쪽 순서다. <code>message_box_ok</code>는 key <code>ok</code>의 accept 버튼이다.</li>
+            <li data-lines="722-726" data-title="확인 칸·복귀·폭">칸의 켜짐은 앱 상태(<code>ask_again_</code>)다. <code>focus_return</code>은 닫힌 뒤 포커스가 돌아갈 여는 버튼의 id다. 폭은 버튼 셋이 한 행에 서는 값이다.</li>
+            <li data-lines="728-737" data-title="위험한 초기화">취소(reject)와 초기화(destructive)다. accept가 없어 기본 버튼이 없고, 뜨면 취소에 포커스가 서서 Enter도 취소다.</li>
+            <li data-lines="741-751" data-title="열렸을 때만 짓는다">닫혀 있으면 아무것도 짓지 않는다. 자리만 주고 레이아웃을 돌리면 host가 내용에게 높이를 묻는다.</li>
+          </ol>
+        </div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/basics_page.cpp:201-218" data-path="examples/demo/basics_page.cpp" data-start="201"><script type="text/plain">
+        if (const auto* const dialog { message.get<dialog_intent>() }; dialog != nullptr)
+        {
+            open_dialog(dialog->open);
+            return true;
+        }
+        if (const auto* const result { message.get<dialog_result_intent>() }; result != nullptr)
+        {
+            // 단추, Esc, 바깥 누름이 모두 이 메시지 하나로 온다. 받아서 닫고 key로 가른다.
+            dialog_result_ = result->key;
+            if (dialog_ == dialog_kind::reset && result->key == u8"reset")
+                clicks_ = 0;
+            dialog_ = dialog_kind::none;
+            return true;
+        }
+        if (message.get<dialog_check_intent>() != nullptr)
+        {
+            ask_again_ = ask_again_ == false;
+            return true;
+</script></div>
+        <div class="prose"><p>결과를 받으면 key로 가르고 닫는다. 확인 칸은 대화를 닫지 않고 값만 뒤집는다. 다음 frame의 설정이 새 <code>checked</code>로 지어진다. 여는 버튼(<code>examples/demo/basics_page.cpp</code> 402~421줄)의 id가 <code>focus_return</code>의 값이라 대화가 닫히면 포커스가 그 버튼으로 돌아온다.</p></div>
+
+        <h3 id="usage-destructive">위험한 일을 묻는 상자 만들기</h3>
+        <div class="prose"><p>위 예의 "카운터 초기화"가 본보기다. 위험한 버튼은 <code>destructive</code>로, 물러서는 버튼은 <code>message_box_cancel</code>(reject)로 준다. 그러면 기본 버튼이 없고, 첫 포커스와 Esc가 모두 취소다. 한 번의 Enter가 되돌릴 수 없는 일을 하지 않는다. 테스트가 그 규칙을 잠근다.</p></div>
+        <div class="code" data-lang="cpp" data-src="tests/message_box_tests.cpp:710-750" data-path="tests/message_box_tests.cpp" data-start="710"><script type="text/plain">
+TEST_CASE("A destructive button is never the fallback first focus nor the lone button Esc presses", "[ui][message-box][focus]")
+{
+    const luil::message_box_button erase { .key = u8"erase", .text = u8"Erase", .role = luil::message_box_role::destructive };
+    const luil::message_box_button later { .key = u8"later", .text = u8"Later" };
+
+    // 역할로 가를 수 없을 때의 첫 초점은 destructive를 건너뛴다. destructive뿐이면 서지 않는다 (design 결정 9).
+    const std::array mixed { erase, later };
+    REQUIRE(luil::message_box_entry_index(mixed) == std::optional<std::size_t> { 1u });
+    const std::array only { erase, erase };
+    REQUIRE(luil::message_box_entry_index(only).has_value() == false);
+    // 단추 하나뿐인 규칙은 destructive에 응하지 않는다. 보통 단추 하나는 그대로 닫는 길이다.
+    const std::array lone { erase };
+    REQUIRE(luil::message_box_dismiss_index(lone).has_value() == false);
+    const std::array lone_plain { later };
+    REQUIRE(luil::message_box_dismiss_index(lone_plain) == std::optional<std::size_t> { 0u });
+
+    flowing_policy policy {};
+    luil::interaction_controller controller { &policy };
+
+    // 뜨자마자 친 Enter는 위험한 첫 단추가 아니라 보통 단추를 누른다.
+    luil::message_box_config first_destructive { sample() };
+    first_destructive.buttons = { erase, later };
+    controller.set_tree(shown(first_destructive));
+    REQUIRE(controller.snapshot().focused == button(u8"later"));
+    REQUIRE(result_keys(controller.process(key(luil::key_code::enter))) == std::vector<std::u8string> { u8"later" });
+
+    // 하나뿐인 단추가 destructive면 Esc도 바깥 누름도 닫지 않는다. Esc는 앱으로 흐른다. 초점도 서지 않아 Enter가 누르지 않는다.
+    luil::message_box_config single { sample() };
+    single.buttons = { erase };
+    REQUIRE(luil::message_box_dismiss_message(single).has_value() == false);
+    const std::shared_ptr<const luil::ui_tree> tree { shown(single) };
+    REQUIRE(tree->root()->dismiss_action() == nullptr);
+    REQUIRE(must_find(*tree, luil::ui_element_id { luil::ui_element_kind::modal_scrim, u8"reset" }).action(luil::ui_trigger::left_click) == nullptr);
+    controller.set_tree(tree);
+    REQUIRE(controller.snapshot().focused == luil::ui_element_id {});
+    REQUIRE(result_keys(controller.process(key(luil::key_code::enter))).empty());
+    REQUIRE(result_keys(controller.process(key(luil::key_code::escape))).empty());
+    // Tab 한 번이면 그 단추에 선다.
+    static_cast<void>(controller.process(key(luil::key_code::tab)));
+    REQUIRE(controller.snapshot().focused == button(u8"erase"));
+}
+</script></div>
+        <div class="prose"><p>되돌릴 수 없는 일을 굳이 Enter의 대상으로 둬야 하면 메시지 박스로는 할 수 없다. <code>modal_host_element</code>에 그 버튼을 <code>default_button</code>으로 직접 짓는다 (<a class="xref" href="c-dialog.html#usage">다이얼로그 사용 예</a>).</p></div>
+
+        <h3 id="usage-standard">안내 상자와 예·아니요 만들기</h3>
+        <div class="code" data-lang="cpp" data-label="버튼 하나짜리 안내와 예·아니요·취소 (직접 작성)" data-compile="pre-box"><script type="text/plain">
+struct notice_result_intent
+{
+    std::u8string key {};
+};
+
+[[nodiscard]] std::function<luil::input_action(std::u8string_view)> to_result()
+{
+    return [](const std::u8string_view key) { return luil::make_app_action(notice_result_intent { std::u8string { key } }); };
+}
+
+// 안내만 하는 상자다. reject가 없어도 버튼이 하나뿐이라 Esc·바깥 누름이 그 key("ok")로 닫는다.
+[[nodiscard]] luil::message_box_config saved_notice()
+{
+    luil::message_box_config box {};
+    box.owner = u8"saved";
+    box.severity = luil::ui_severity::success;
+    box.title = u8"내보내기를 마쳤다";
+    box.body = u8"report.csv에 1,204줄을 썼다.";
+    box.buttons = { luil::message_box_ok() };
+    box.result = to_result();
+    return box;
+}
+
+// 버튼 셋이다. 기본 버튼과 첫 포커스는 마지막 accept("yes"), Esc는 마지막 reject("cancel")다.
+[[nodiscard]] luil::message_box_config replace_question()
+{
+    luil::message_box_config box {};
+    box.owner = u8"replace";
+    box.severity = luil::ui_severity::warning;
+    box.title = u8"같은 이름의 파일이 있다. 바꿀까요?";
+    box.buttons = { luil::message_box_no(u8"둘 다 두기"), luil::message_box_cancel(), luil::message_box_yes(u8"바꾸기") };
+    box.result = to_result();
+    // 버튼 셋이 한 행에 서는 폭이다. 자리가 이보다 좁으면 host가 줄이고 버튼이 쌓인다.
+    box.width = 420.0f;
+    return box;
+}
+</script></div>
+        <script type="text/plain" id="pre-box" data-prelude>
+#include "luil/ui/message_box.h"
+#include <functional>
+#include <string>
+#include <string_view>
+namespace sample {
+/*SAMPLE*/
+}
+</script>
+        <div class="prose">
+          <ul>
+            <li>표준 버튼 넷의 key는 <code>message_box_ok_key</code>·<code>message_box_cancel_key</code>·<code>message_box_yes_key</code>·<code>message_box_no_key</code>(<code>ok</code>·<code>cancel</code>·<code>yes</code>·<code>no</code>)이고 서로 겹치지 않아 한 상자에 함께 둘 수 있다. 텍스트를 비우면 기본 문구(확인·취소·예·아니요)이고, 준 텍스트는 key와 역할을 바꾸지 않는다.</li>
+            <li>reject가 여럿이면 Esc는 마지막 reject다. 위 예에서 "둘 다 두기"(<code>no</code>)도 reject지만 Esc는 <code>cancel</code>을 낸다.</li>
+            <li>심각도는 제목 앞 글리프와 접근 이름 앞 낱말(정보·성공·경고·오류)을 더한다. 낱말은 <code>severity_name</code>으로 바꾼다.</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-check">"다시 묻지 않기" 칸 달기</h3>
+        <div class="prose">
+          <p><code>check</code>에 <code>message_box_check</code>를 준다. 칸의 켜짐은 앱 상태라 <code>checked</code>에 싣고, 칸은 <code>toggle</code> 액션만 낸다. 칸을 눌러도 상자는 닫히지 않는다. 앱이 값을 뒤집고 다음 frame에 새 값으로 다시 짓는다. 데모의 둘째 대화가 이 꼴이다 (<code>examples/demo/basics_page.cpp</code> 722줄).</p>
+          <p>칸은 Tab 순서에서 버튼보다 먼저다. 칸에 포커스가 있을 때 Enter와 Space는 칸을 켜고 끈다. 결과를 받을 때 칸의 값은 앱 상태에서 읽는다. 결과 메시지에는 칸의 값이 실리지 않는다.</p>
+        </div>
+
+        <h3 id="usage-mobile">휴대폰: 손가락 크기와 뒤로 가기</h3>
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/basics_page.cpp:695-701" data-path="examples/mobile_demo/basics_page.cpp" data-start="695"><script type="text/plain">
+    luil::message_box_config basics_page::make_dialog_config() const
+    {
+        luil::message_box_config box {};
+        // 닫는 모든 계기(단추, Esc, 바깥 누름, 뒤로 가기)가 이 함수 하나를 부른다.
+        box.result = [](const std::u8string_view key) { return luil::make_app_action(dialog_result_intent { std::u8string { key } }); };
+        // 터치 앱은 단추를 손가락 크기로 키운다.
+        box.control_size = touch_height;
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/basics_page.cpp:731-747" data-path="examples/mobile_demo/basics_page.cpp" data-start="731"><script type="text/plain">
+    luil::input_action basics_page::back_action() const
+    {
+        // 뒤로 가기도 Esc와 같은 결과를 낸다. 닫는 길이 없는 설정이면 앱 상태를 바로 닫는다.
+        return luil::message_box_dismiss_message(make_dialog_config()).value_or(luil::make_app_action(dialog_intent {}));
+    }
+
+    void basics_page::add_overlay(luil::root_element& root, const float width, const float height, const float scale, const luil::rect_f& surface)
+    {
+        if (dialog_open() == false)
+            return;
+
+        // 크기는 내용에서 나온다. 앱은 높이도 폭을 줄이는 식도 넘기지 않고 배치만 한다.
+        // 좁은 휴대폰에서는 host가 폭을 자리 - 32로 줄이고 단추가 넘치면 쌓는다.
+        auto host { luil::make_message_box(make_dialog_config()) };
+        host->arrange({ .slot = { 0.0f, 0.0f, width, height }, .scale = scale, .surface = surface });
+        root.add(std::move(host));
+    }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>control_size</code>는 버튼 높이다 (데모 44). 확인 칸 자체는 24로 고정이고 칸이 선 줄만 높아진다.</li>
+            <li>뒤로 가기는 host가 받지 않는다. <code>message_box_dismiss_message</code>가 Esc와 같은 결과를 돌려주므로 앱이 그것을 <code>frame-&gt;back</code>에 싣는다. 닫는 길이 없는 설정이면 <code>nullopt</code>라 데모는 앱 상태를 바로 닫는 메시지로 대신한다.</li>
+            <li>레이아웃에 <code>surface</code>를 주면 scrim이 상태 표시줄·제스처 바 자리까지 칠해진다. 셸이 <code>frame-&gt;back</code>을 싣는 자리는 <a class="xref" href="dialogs.html#build-box-mobile">휴대폰의 확인 다이얼로그</a>에 있다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="config" data-tab="설정">
+        <header class="sec-head">
+          <h2>설정 레퍼런스</h2>
+          <p class="lede">선언 원문이다. host의 설정(<code>modal_host_config</code>)은 <code>make_message_box</code>가 채우므로 앱이 만질 일이 없다. 그 필드들은 <a class="xref" href="c-dialog.html#config">다이얼로그의 설정</a>에 있다.</p>
+        </header>
+        <div class="code tall" data-lang="cpp" data-src="include/luil/ui/message_box.h:15-109" data-path="include/luil/ui/message_box.h" data-start="15"><script type="text/plain">
+    // 확인 대화 상자의 치수다 (논리 픽셀).
+    //  - 상자 폭은 `min(width, 자리 폭 - 2 * message_box_screen_margin)`이다.
+    //  - 단추 폭은 글에 맞추되 `message_box_button_minimum_width`보다 좁지 않다.
+    inline constexpr float message_box_default_width { 360.0f };
+    inline constexpr float message_box_screen_margin { 16.0f };
+    inline constexpr float message_box_button_minimum_width { 88.0f };
+
+    // 표준 단추의 key다 (`message_box_ok` 같은 helper가 채운다). 앱이 `result`에서 가를 때 쓴다.
+    inline constexpr std::u8string_view message_box_ok_key { u8"ok" };
+    inline constexpr std::u8string_view message_box_cancel_key { u8"cancel" };
+    inline constexpr std::u8string_view message_box_yes_key { u8"yes" };
+    inline constexpr std::u8string_view message_box_no_key { u8"no" };
+
+    // 단추의 역할이다. 모양, Enter의 대상, 첫 초점, Esc의 결과를 한꺼번에 정한다.
+    enum class message_box_role
+    {
+        normal,
+        // 긍정이다. 강조색이고, 마지막 accept 단추가 Enter의 대상(강조색 채움)이다.
+        accept,
+        // 거절이다. Esc, 바깥 누름, 뒤로 가기의 결과가 된다 (여럿이면 마지막).
+        reject,
+        // 되돌릴 수 없는 일이다. 오류색이고 Enter의 대상도, 첫 초점도, Esc·바깥 누름의 결과도 되지 않는다.
+        //  - 한 번의 Enter가 되돌릴 수 없는 일을 하지 않게 한다. 그런 대화가 필요하면 앱이 `modal_host`로 직접 짓는다.
+        //  - destructive뿐인 상자는 첫 초점이 없다. Tab을 한 번 쳐야 단추에 선다.
+        destructive,
+    };
+
+    struct message_box_button
+    {
+        // 한 상자 안에서 겹치지 않는다. 눌림이 낼 결과의 이름이자 단추 owner의 한 부분이다.
+        std::u8string key {};
+        std::u8string text {};
+        message_box_role role { message_box_role::normal };
+    };
+
+    // "다시 묻지 않기" 같은 칸이다. 켜졌는지는 앱 상태이고 칸은 바꾸자는 메시지만 낸다.
+    struct message_box_check
+    {
+        std::u8string label {};
+        bool checked { false };
+        ui_action toggle {};
+    };
+
+    struct message_box_config
+    {
+        // host, 내용, 단추의 owner다.
+        std::u8string owner {};
+        // 있으면 제목 앞에 글리프를 그리고 접근 이름에 심각도 낱말을 붙인다.
+        std::optional<ui_severity> severity {};
+        std::u8string title {};
+        std::u8string body {};
+        // 왼쪽에서 오른쪽, 쌓이면 위에서 아래의 순서다. 표준 조합은 거절, 긍정 순이다.
+        std::vector<message_box_button> buttons {};
+        std::optional<message_box_check> check {};
+        // 단추 눌림, Esc, 바깥 누름이 낸 결과를 앱 메시지로 바꾼다. 비면 단추도 Esc도 메시지를 내지 않는다.
+        //  - 닫는 모든 계기가 같은 함수를 부르므로 앱은 메시지 하나를 받아 닫고 key로 가른다.
+        std::function<input_action(std::u8string_view key)> result {};
+        // 거짓이면 바깥 누름은 흡수만 한다.
+        bool outside_dismisses { true };
+        // 닫힌 뒤 초점이 돌아갈 바깥 자리다 (`modal_host_config::focus_return`과 같다).
+        ui_element_id focus_return {};
+        float width { message_box_default_width };
+        // 단추 높이다 (논리 픽셀). 0이면 `text_button_height`다. 터치 앱이 올린다.
+        float control_size { 0.0f };
+        // 접근 이름 앞에 붙는 심각도 낱말이다. 비면 기본 문구(정보·성공·경고·오류)다.
+        std::u8string severity_name {};
+    };
+
+    // 제목, 본문, 단추 행을 담은 확인 대화 상자를 한 번에 짓는다 (scrim, 초점 가둠, Esc까지 host가 맡는다).
+    //
+    // 크기는 내용에서 나온다. host의 `fit_height`와 `edge_margin`이 배치할 때 내용에게 높이를 묻고 자리 안으로 자르므로,
+    // 앱은 높이도 창 크기도 넘기지 않고 `host->arrange`(또는 root에 담기)만 한다.
+    //  - 열림은 앱 상태다. 앱이 이 함수를 부르는 때가 열려 있는 때이고, 닫기는 `result`가 낸 메시지를 받아 다음 frame에 짓지 않는 것이다.
+    //  - 첫 초점은 마지막 accept, 없으면 마지막 reject, 그것도 없으면 destructive가 아닌 첫 단추다. 뜨자마자 친 Enter는
+    //    그 단추를 누른다 (초점이 이긴다). destructive뿐이면 첫 초점이 없다 (Tab을 쳐야 선다).
+    //    마지막 accept만 기본 버튼(강조색 채움)이고 destructive는 되지 않는다.
+    //  - Esc는 마지막 reject의 key를, reject가 없고 단추가 하나면(destructive가 아니면) 그 단추의 key를 `result`에 넘긴다.
+    //    둘 다 없으면 Esc는 앱으로 흐른다.
+    [[nodiscard]] std::unique_ptr<modal_host_element> make_message_box(message_box_config config);
+
+    // Esc가 낼 결과다. 닫는 길이 없으면 `result`가 비었거나 Esc에 응할 단추가 없으면 nullopt다.
+    // 앱이 뒤로 가기(`ui_frame::back`)에 단다. Esc와 바깥 누름은 host가 같은 결과를 낸다.
+    [[nodiscard]] std::optional<input_action> message_box_dismiss_message(const message_box_config& config);
+
+    // 단추의 id다. owner는 상자 owner와 key 사이에 단위 구분자(U+001F)를 둔다 (표의 부품과 같은 꼴이다).
+    [[nodiscard]] ui_element_id message_box_button_id(std::u8string_view owner, std::u8string_view key);
+    // 확인 칸의 id다. 기존 `check` kind에 같은 꼴의 owner다.
+    [[nodiscard]] ui_element_id message_box_check_id(std::u8string_view owner);
+
+    // 표준 단추다. 글이 비면 기본 문구(확인·취소·예·아니요)이고 앱이 준 글은 그대로 쓴다.
+    // key는 `message_box_ok_key`·`message_box_cancel_key`·`message_box_yes_key`·`message_box_no_key`다.
+    [[nodiscard]] message_box_button message_box_ok(std::u8string text = {});  // accept
+    [[nodiscard]] message_box_button message_box_cancel(std::u8string text = {});  // reject
+    [[nodiscard]] message_box_button message_box_yes(std::u8string text = {});  // accept
+    [[nodiscard]] message_box_button message_box_no(std::u8string text = {});  // reject
+</script></div>
+        <h3><code>message_box_config</code></h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>필드</th><th>기본값</th><th>뜻·주의</th></tr></thead>
+            <tbody>
+              <tr><td><code>owner</code></td><td>빈 텍스트</td><td>host·내용·버튼의 owner다. 버튼 id는 <code>message_box_button_id(owner, key)</code> = owner + U+001F + key다. 비우면 같은 화면의 상자를 가르지 못한다</td></tr>
+              <tr><td><code>severity</code></td><td>없음</td><td>있으면 제목 앞에 글리프 칸(24)을 잡고 접근 이름에 낱말을 붙인다</td></tr>
+              <tr><td><code>title</code> · <code>body</code></td><td>빈 텍스트</td><td>제목은 본문보다 2 크다. 자리가 모자라면 본문의 줄 수만 줄이고 끝을 <code>…</code>로 줄인다. 제목·칸·버튼은 줄이지 않는다</td></tr>
+              <tr><td><code>buttons</code></td><td>없음</td><td>왼쪽에서 오른쪽, 쌓이면 위에서 아래 순서다. 표준 조합은 거절, 긍정 순이다. 없으면 첫 포커스도 Esc의 결과도 없다</td></tr>
+              <tr><td><code>check</code></td><td>없음</td><td>"다시 묻지 않기" 칸이다. <code>label</code>·<code>checked</code>·<code>toggle</code></td></tr>
+              <tr><td><code>result</code></td><td>없음</td><td>닫는 모든 계기가 key를 넘기는 함수다. 비면 버튼·Esc·바깥 누름이 <strong>아무 메시지도 내지 않는다</strong></td></tr>
+              <tr><td><code>outside_dismisses</code></td><td>참</td><td>거짓이면 바깥 누름은 흡수만 한다. Esc는 그대로 닫는다</td></tr>
+              <tr><td><code>focus_return</code></td><td>빈 id</td><td>닫힌 뒤 포커스가 돌아갈 자리다. host의 같은 필드로 넘어간다</td></tr>
+              <tr><td><code>width</code></td><td>360 (<code>message_box_default_width</code>)</td><td>유한하지 않거나 0 이하면 360이다. 자리가 좁으면 자리 − 32(<code>message_box_screen_margin</code> 16의 두 배)</td></tr>
+              <tr><td><code>control_size</code></td><td>0</td><td>버튼 높이다. 0이면 <code>text_button_height</code>(28)</td></tr>
+              <tr><td><code>severity_name</code></td><td>빈 텍스트</td><td>접근 이름 앞 낱말이다. 비면 기본 문구(정보·성공·경고·오류)</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <h3><code>make_message_box</code>가 host에 채우는 것</h3>
+        <div class="code" data-lang="cpp" data-src="src/ui/message_box.cpp:45-76" data-path="src/ui/message_box.cpp" data-start="45"><script type="text/plain">
+    std::unique_ptr<modal_host_element> make_message_box(message_box_config config)
+    {
+        modal_host_config host {};
+        host.owner = config.owner;
+        host.name = host_name_of(config);
+        host.focus_return = config.focus_return;
+        // 뜨는 순간 초점이 서는 단추가 Enter의 대상과 같다. 초점이 이기므로 어긋나면 채움이 Enter의 자리를 잘못 말한다.
+        if (const std::optional<std::size_t> entry { message_box_entry_index(config.buttons) }; entry.has_value())
+            host.focus_entry = message_box_button_id(config.owner, config.buttons[*entry].key);
+        if (ui_action dismiss { dismiss_action_of(config) })
+        {
+            host.dismiss = dismiss;
+            if (config.outside_dismisses)
+                host.outside = std::move(dismiss);
+        }
+
+        // 표면은 팔레트 역할뿐이다. 둘레의 1px 테가 고대비에서 경계를 남긴다.
+        panel_config surface {};
+        surface.background = [](const ui_color_palette& palette) { return palette.surface_background; };
+        surface.corner_radius = 8.0f;
+        surface.border = [](const ui_color_palette& palette) { return palette.divider; };
+        host.surface = std::move(surface);
+
+        // 폭은 설정이고 높이는 배치할 때 내용에게 묻는다. 자리 가장자리에서 여백을 남긴다.
+        host.content_width = std::isfinite(config.width) && config.width > 0.0f ? config.width : message_box_default_width;
+        host.fit_height = true;
+        host.edge_margin = message_box_screen_margin;
+
+        auto result { std::make_unique<modal_host_element>(std::move(host)) };
+        result->set_content(std::make_unique<message_box_element>(std::move(config)));
+        return result;
+    }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>host의 <code>name</code>은 심각도 낱말 + 제목이다. 심각도가 없으면 제목만이다.</li>
+            <li><code>focus_entry</code>는 첫 포커스 버튼이고, 그 버튼이 곧 Enter가 먼저 누르는 버튼이다. 기본 버튼이 따로 있으면 그것과 같은 버튼이다.</li>
+            <li><code>dismiss</code>는 Esc의 결과를 내고, <code>outside_dismisses</code>면 같은 액션을 <code>outside</code>에도 단다. 닫는 길이 없으면 둘 다 비어 Esc가 앱으로 흐른다.</li>
+            <li>표면은 <code>surface_background</code> 바탕, 모서리 8, <code>divider</code> 1px 테다. <code>fit_height</code>를 켜고 <code>edge_margin</code>은 16이다.</li>
+          </ul>
+          <p>그리는 치수는 비공개다. 안쪽 여백 20, 글리프 칸 24(크기 20)와 텍스트 사이 12, 제목–본문 8, 칸 앞 12, 버튼 사이 8, 버튼 최소 폭 88(<code>message_box_button_minimum_width</code>)이다 (<code>message_box_element.cpp</code> 20~33줄). 버튼 폭의 합이 안쪽 폭을 넘으면 모두 안쪽 폭으로 쌓인다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="events" data-tab="이벤트">
+        <header class="sec-head">
+          <h2>결과 하나로 오는 메시지</h2>
+          <p class="lede">버튼·Esc·바깥 누름이 모두 <code>result(key)</code>를 부른다. 액션은 input thread에서 불리고, 그 메시지는 logic thread의 <code>handle</code>로 간다. 지나가는 길은 <a class="xref" href="c-dialog.html#events">다이얼로그의 이벤트</a>와 같다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>사용자가 한 것</th><th>나가는 메시지</th><th>앱이 할 일</th></tr></thead>
+            <tbody>
+              <tr><td>버튼 (클릭·탭·Space·Enter)</td><td><code>result(그 버튼의 key)</code> 하나</td><td>닫고 key로 가른다</td></tr>
+              <tr><td>Esc</td><td>마지막 reject의 key. reject가 없고 버튼이 하나뿐이며 destructive가 아니면 그 key. 둘 다 아니면 메시지 없이 Esc가 앱 키 정책으로</td><td>같다</td></tr>
+              <tr><td>바깥 누름</td><td><code>outside_dismisses</code>면 Esc와 같은 결과. 아니면 흡수만</td><td>같다</td></tr>
+              <tr><td>확인 칸 (클릭·Space·포커스가 선 칸의 Enter)</td><td><code>check-&gt;toggle</code> 액션</td><td>값을 뒤집고 다시 짓는다. 상자는 닫지 않는다</td></tr>
+              <tr><td>뒤로 가기 (Android)</td><td>앱이 <code>frame-&gt;back</code>에 실은 동작. <code>message_box_dismiss_message</code>면 Esc와 같다</td><td>같다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/message_box_tests.cpp:237-252" data-path="tests/message_box_tests.cpp" data-start="237"><script type="text/plain">
+TEST_CASE("Every way to close a message box posts the one result function with the key", "[ui][message-box]")
+{
+    const std::shared_ptr<const luil::ui_tree> tree { shown(saving()) };
+    const luil::ui_element& host { *tree->root() };
+    const luil::ui_element& scrim { must_find(*tree, luil::ui_element_id { luil::ui_element_kind::modal_scrim, u8"reset" }) };
+
+    // 단추 눌림은 자기 key를 한 번 낸다.
+    REQUIRE(run_action(must_find(*tree, button(u8"cancel")).action(luil::ui_trigger::left_click)) == std::vector<std::u8string> { u8"cancel" });
+    REQUIRE(run_action(must_find(*tree, button(u8"ok")).action(luil::ui_trigger::left_click)) == std::vector<std::u8string> { u8"ok" });
+    // Esc와 바깥 누름은 거절의 key를 낸다. 뒤로 가기용 helper도 같은 결과다.
+    REQUIRE(run_action(host.dismiss_action()) == std::vector<std::u8string> { u8"cancel" });
+    REQUIRE(run_action(scrim.action(luil::ui_trigger::left_click)) == std::vector<std::u8string> { u8"cancel" });
+    const std::optional<luil::input_action> back { luil::message_box_dismiss_message(saving()) };
+    REQUIRE(back.has_value());
+    REQUIRE(result_keys({ *back }) == std::vector<std::u8string> { u8"cancel" });
+}
+</script></div>
+        <div class="callout"><i class="ci" aria-hidden="true">&#xEA74;</i><div><span class="ttl">key는 앱이 정한 이름이다</span>결과 메시지에는 key만 실린다. 버튼 텍스트로 가르지 않는다. 번역으로 텍스트가 바뀌어도 key는 그대로라 <code>handle</code>을 고칠 일이 없다.</div></div>
+      </section>
+
+      <section class="sec" id="keyboard" data-tab="키보드·접근성">
+        <header class="sec-head">
+          <h2>키보드와 보조 기술</h2>
+          <p class="lede">키의 순서는 다이얼로그와 같다. 메시지 박스에서 달라지는 것은 첫 포커스와 Esc의 결과를 역할이 정한다는 것뿐이다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>키 · 순간</th><th>메시지 박스에서</th><th>근거</th></tr></thead>
+            <tbody>
+              <tr><td>뜨는 순간</td><td>마지막 accept, 없으면 마지막 reject, 없으면 destructive가 아닌 첫 버튼에 포커스(테 없이). destructive뿐이면 서지 않는다</td><td><code>message_box_element.cpp</code> 174~191줄</td></tr>
+              <tr><td>Tab · Shift+Tab</td><td>확인 칸, 그다음 버튼들(준 순서)을 돈다. 첫 Tab이 테를 켠다</td><td><code>tests/message_box_tests.cpp</code> 402줄</td></tr>
+              <tr><td>Enter</td><td>포커스 버튼을 누른다. 칸에 포커스가 있으면 칸을 뒤집는다. 포커스가 없으면 기본 버튼(마지막 accept)</td><td><code>tests/message_box_tests.cpp</code> 337~381줄</td></tr>
+              <tr><td>Space</td><td>포커스 버튼·칸의 클릭</td><td>—</td></tr>
+              <tr><td>Esc</td><td>Esc의 결과 key로 닫는다. 결과가 없거나 응할 버튼이 없으면 앱으로 흐른다</td><td><code>tests/message_box_tests.cpp</code> 383~400줄</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>대상</th><th>역할</th><th>이름</th></tr></thead>
+            <tbody>
+              <tr><td>host</td><td><code>dialog</code></td><td>심각도 낱말 + 제목 (심각도가 없으면 제목)</td></tr>
+              <tr><td>상자 내용</td><td>본문이 있으면 <code>static_text</code>, 없으면 구조(<code>none</code>)</td><td>전체 본문. 화면에서 줄여 그린 것과 무관하다</td></tr>
+              <tr><td>버튼</td><td><code>button</code></td><td>버튼 텍스트</td></tr>
+              <tr><td>확인 칸</td><td><code>check_box</code></td><td>칸 텍스트</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <p>심각도 글리프는 늘 그린다. 고대비 팔레트는 정보·경고·오류의 색을 같게 접으므로 색만으로 뜻을 말하지 않는다. 표면은 <code>divider</code> 1px 테가 있어 고대비에서도 경계가 남는다. 역할이 각 플랫폼의 낱말로 옮겨지는 표는 <a class="xref" href="c-dialog.html#platforms">다이얼로그의 플랫폼</a>에 있다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/message_box_tests.cpp:657-690" data-path="tests/message_box_tests.cpp" data-start="657"><script type="text/plain">
+TEST_CASE("A message box tells the screen reader its host name, body, buttons, and check", "[ui][message-box][access]")
+{
+    luil::message_box_config config { saving() };
+    config.check = ask_again();
+    config.severity = luil::ui_severity::warning;
+    const std::shared_ptr<const luil::ui_tree> tree { shown(config) };
+
+    // host는 dialog이고 이름은 심각도 낱말과 제목이다. 화면 읽기가 뜨는 순간 말하는 이름이다.
+    const luil::access_info host { tree->root()->accessibility() };
+    REQUIRE(host.role == luil::access_role::dialog);
+    REQUIRE(host.name == std::u8string { luil::default_text::severity_name(luil::ui_severity::warning) } + u8" Reset?");
+
+    // 본문은 static_text이고 이름이 전체 본문이다. 단추와 칸이 그 아래 있다.
+    const luil::access_info body { must_find(*tree, box_id()).accessibility() };
+    REQUIRE(body.role == luil::access_role::static_text);
+    REQUIRE(body.name == u8"This clears the count.");
+    const luil::access_info save { must_find(*tree, button(u8"ok")).accessibility() };
+    REQUIRE(save.role == luil::access_role::button);
+    REQUIRE(save.name == u8"Save");
+    const luil::access_info check { must_find(*tree, luil::message_box_check_id(u8"reset")).accessibility() };
+    REQUIRE(check.role == luil::access_role::check_box);
+    REQUIRE(check.name == u8"Do not ask again");
+
+    // 앱이 준 심각도 낱말이 기본 문구를 덮는다.
+    config.severity_name = u8"Warning";
+    REQUIRE(shown(config)->root()->accessibility().name == u8"Warning Reset?");
+    // 심각도가 없으면 제목뿐이다.
+    config.severity.reset();
+    REQUIRE(shown(config)->root()->accessibility().name == u8"Reset?");
+    // 본문이 없으면 내용은 구조다.
+    config.body = {};
+    const std::shared_ptr<const luil::ui_tree> bodiless { shown(config) };
+    REQUIRE(must_find(*bodiless, box_id()).accessibility().role == luil::access_role::none);
+}
+</script></div>
+      </section>
+
+      <section class="sec" id="platforms" data-tab="플랫폼">
+        <header class="sec-head">
+          <h2>플랫폼마다 다른 것</h2>
+          <p class="lede">상자를 짓는 코드에 플랫폼 분기는 없다. 그리기·역할 규칙·메시지는 모든 플랫폼에서 같다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><strong>폰트.</strong> 텍스트와 버튼 폭은 플랫폼 폰트로 잰다. 그래서 같은 설정이라도 플랫폼마다 쌓이는 폭의 경계가 조금 다를 수 있다.</li>
+            <li><strong>터치.</strong> 기본 버튼 높이는 28이다. 플랫폼이 따로 올리지 않으므로 터치 앱이 <code>control_size</code>를 준다.</li>
+            <li><strong>뒤로 가기.</strong> 부르는 host는 Android뿐이다. 앱이 <code>message_box_dismiss_message</code>를 <code>frame-&gt;back</code>에 싣는다.</li>
+            <li><strong>기본 문구.</strong> 확인·취소·예·아니요와 심각도 낱말은 라이브러리의 기본 텍스트다. 플랫폼이 아니라 luil이 정한다.</li>
+          </ul>
+          <p>scrim·Esc·안전 영역·접근성 역할의 차이는 <a class="xref" href="c-dialog.html#platforms">다이얼로그</a>와 같다. 각 플랫폼에서 직접 돌려 확인하지는 않았다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="troubleshooting" data-tab="문제 해결">
+        <header class="sec-head">
+          <h2>메시지 박스가 조용히 틀릴 때</h2>
+          <p class="lede">오류 없이 닫히지 않거나 Enter가 기대와 다른 버튼을 누르는 자리들이다. 문제 상황마다 원인, 해결, 확인 방법을 적었다.</p>
+        </header>
+
+        <h3>어떤 버튼을 눌러도 닫히지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd><code>result</code>가 비었다. 버튼은 서 있지만 눌러도 메시지가 없고, Esc와 바깥 누름도 닫는 길이 아니다. 또는 앱이 결과를 받고도 열림을 끄지 않았다.</dd>
+          <dt>해결</dt><dd><code>result</code>에 key를 담은 메시지를 짓는 함수를 준다. <code>handle</code>에서 열림을 끈다.</dd>
+          <dt>확인</dt><dd>버튼을 누르면 그 key의 결과 메시지가 <code>handle</code>에 온다 (<code>tests/message_box_tests.cpp</code> 254~283줄).</dd>
+        </dl>
+
+        <h3>Esc를 쳐도 닫히지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>Esc에 응할 버튼이 없다. reject가 없고 버튼이 둘 이상이거나, 하나뿐인 버튼이 destructive다. 이때 host의 <code>dismiss</code>가 비어 Esc가 앱 키 정책으로 흐르고, 바깥 누름은 흡수만 된다.</dd>
+          <dt>해결</dt><dd>물러서는 버튼을 <code>reject</code>로 준다 (<code>message_box_cancel</code>, <code>message_box_no</code>).</dd>
+          <dt>확인</dt><dd><code>message_box_dismiss_message(config)</code>가 값을 돌려준다.</dd>
+        </dl>
+
+        <h3>뜨자마자 Enter를 쳐도 아무 일이 없다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>모든 버튼이 destructive다. 첫 포커스가 서지 않고 destructive는 기본 버튼도 아니어서 Enter가 누를 것이 없다.</dd>
+          <dt>해결</dt><dd>reject를 곁들인다. 그러면 첫 포커스와 Esc가 그 버튼이다. 정말 위험한 버튼 하나만 둬야 하면 사용자가 Tab으로 버튼에 서야 한다는 것을 받아들인다.</dd>
+          <dt>확인</dt><dd>뜬 직후 <code>interaction_controller::snapshot().focused</code>가 빈 id가 아니다.</dd>
+        </dl>
+
+        <h3>Enter가 위험한 버튼을 누르지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>설계다. destructive는 기본 버튼도, 대체 첫 포커스도 되지 않는다.</dd>
+          <dt>해결</dt><dd>Enter로 되돌릴 수 없는 일을 하게 하려면 <code>modal_host_element</code>로 직접 짓고 그 버튼에 <code>default_button</code>을 준다 (<a class="xref" href="c-dialog.html#usage">다이얼로그 사용 예</a>).</dd>
+          <dt>확인</dt><dd>직접 지은 대화에서 <code>ui_tree::default_button()</code>이 그 버튼이다.</dd>
+        </dl>
+
+        <h3>Enter가 확인 칸을 켠다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>포커스가 칸에 있다. 포커스가 이기므로 Enter는 포커스 element인 칸을 실행한다.</dd>
+          <dt>해결</dt><dd>바라는 동작이다. 사용자가 Tab으로 칸에 간 경우에만 일어난다. 첫 포커스는 칸이 아니라 버튼에 선다.</dd>
+          <dt>확인</dt><dd>뜬 직후 Enter는 첫 포커스 버튼의 key를 낸다.</dd>
+        </dl>
+
+        <h3>두 상자의 버튼이 서로 엉킨다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>두 상자의 <code>owner</code>가 같아 같은 key의 버튼 id가 겹친다. 버튼 id는 owner + U+001F + key다.</dd>
+          <dt>해결</dt><dd>상자마다 다른 <code>owner</code>를 준다. owner와 key에 U+001F를 쓰지 않는다.</dd>
+          <dt>확인</dt><dd><code>ui_tree::duplicate_ids()</code>가 비어 있다.</dd>
+        </dl>
+
+        <h3>본문 끝이 <code>…</code>로 잘린다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>자리 높이가 모자라 본문의 줄 수를 줄였다. 본문 스크롤은 없다. 한 줄로도 모자라면 아래가 넘쳐 그려진다.</dd>
+          <dt>해결</dt><dd>본문을 줄이거나, 긴 글이면 <code>modal_host_element</code>에 스크롤 뷰를 담아 직접 짓는다. 보조 기술은 줄인 것과 무관하게 전체 본문을 읽는다.</dd>
+          <dt>확인</dt><dd><code>tests/message_box_tests.cpp</code> 606~635줄처럼 낮은 자리에서 제목·칸·버튼이 남고 본문만 줄어든다.</dd>
+        </dl>
+
+        <h3>휴대폰에서 칸을 누르기 어렵다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>확인 칸은 자기 높이(24)로 선다. <code>control_size</code>를 44로 올려도 칸이 선 줄만 44이고 칸은 그 줄의 세로 가운데에 24로 남는다 (<code>message_box_element.cpp</code> 119~123줄, 296~297줄).</dd>
+          <dt>해결</dt><dd>더 높은 누르는 자리가 필요하면 <code>modal_host_element</code>로 직접 짓고 칸을 원하는 높이의 줄에 담는다.</dd>
+          <dt>확인</dt><dd>레이아웃 뒤 <code>message_box_check_id(owner)</code> element의 <code>bounds()</code> 높이가 24다.</dd>
+        </dl>
+
+        <h3 id="faq">자주 묻는 질문</h3>
+        <div class="faq-list">
+          <details class="faq"><summary>어느 버튼을 눌렀는지 어떻게 아나?</summary><div class="faq-a"><p class="faq-short"><code>result(key)</code>의 key로 가른다.</p><p>표준 버튼의 key는 <code>ok</code>·<code>cancel</code>·<code>yes</code>·<code>no</code>다. Esc·바깥 누름도 같은 함수로 Esc의 결과 key를 낸다.</p></div></details>
+          <details class="faq"><summary>Enter는 어느 버튼을 누르나?</summary><div class="faq-a"><p class="faq-short">뜨자마자면 첫 포커스 버튼이다. 마지막 accept, 없으면 마지막 reject, 그것도 없으면 destructive가 아닌 첫 버튼이다.</p><p>destructive뿐이면 첫 포커스가 없어 아무것도 누르지 않는다. 포커스가 옮겨졌으면 포커스 버튼이다.</p></div></details>
+          <details class="faq"><summary>Esc로 닫히지 않는 상자를 만들려면?</summary><div class="faq-a"><p class="faq-short">reject를 두지 않고 버튼을 둘 이상 둔다.</p><p>그러면 Esc는 앱의 키 정책으로 흐르고 바깥 누름은 흡수만 된다. 하나뿐인 버튼이 destructive여도 같다.</p></div></details>
+          <details class="faq"><summary>바깥을 눌러도 닫히지 않게 하려면?</summary><div class="faq-a"><p class="faq-short"><code>outside_dismisses = false</code>다.</p><p>Esc는 그대로 닫는다. 누름은 흡수되어 뒤 화면으로 새지 않는다.</p></div></details>
+          <details class="faq"><summary>"다시 묻지 않기" 칸의 값은 누가 드나?</summary><div class="faq-a"><p class="faq-short">앱이다. 칸은 <code>toggle</code> 액션만 낸다.</p><p>앱이 값을 뒤집고 다음 frame의 <code>message_box_check::checked</code>에 싣는다. 결과 메시지에는 실리지 않는다.</p></div></details>
+          <details class="faq"><summary>상자의 크기는 누가 정하나?</summary><div class="faq-a"><p class="faq-short">폭은 <code>width</code>(자리가 좁으면 자리 − 32), 높이는 내용이다.</p><p>앱은 자리만 주고 <code>arrange</code>한다. 버튼 폭의 합이 안쪽 폭을 넘으면 모두 안쪽 폭으로 쌓인다.</p></div></details>
+          <details class="faq"><summary>버튼 텍스트를 영어로 바꾸려면?</summary><div class="faq-a"><p class="faq-short">표준 버튼 함수에 텍스트를 넘긴다. <code>message_box_ok(u8"Got it")</code>처럼.</p><p>key와 역할은 그대로다. 심각도 낱말은 <code>severity_name</code>으로 바꾼다.</p></div></details>
+          <details class="faq"><summary>입력 칸이 있는 확인 창은?</summary><div class="faq-a"><p class="faq-short">메시지 박스에는 없다. <code>modal_host_element</code>에 앱이 지은 내용을 넣는다 (<a class="xref" href="c-dialog.html">다이얼로그</a>).</p></div></details>
+          <details class="faq"><summary>Android 뒤로 가기로 닫으려면?</summary><div class="faq-a"><p class="faq-short">열린 동안 <code>frame-&gt;back</code>에 <code>message_box_dismiss_message(config)</code>를 싣는다.</p><p>Esc와 같은 결과가 나간다. 닫는 길이 없는 설정이면 <code>nullopt</code>이니 앱이 대신할 메시지를 정한다.</p></div></details>
+        </div>
+      </section>
+
+      <section class="sec" id="related" data-tab="관련">
+        <header class="sec-head">
+          <h2>함께 보는 문서</h2>
+          <p class="lede">바탕이 되는 다이얼로그, 비슷한 알림 컴포넌트, 긴 조리법과 개념이다.</p>
+        </header>
+        <h3>관련 컴포넌트</h3>
+        <ul class="hub-list">
+          <li><a href="c-dialog.html"><span class="hub-t">다이얼로그</span><span class="hub-d">메시지 박스가 서는 <code>modal_host_element</code>. scrim·가둠·Esc의 공통 규칙이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-button.html"><span class="hub-t">버튼</span><span class="hub-d">강조·위험 모양과 Enter가 가는 기본 버튼이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-checkbox.html"><span class="hub-t">체크박스</span><span class="hub-d">"다시 묻지 않기" 칸이 쓰는 컴포넌트다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-toast.html"><span class="hub-t">토스트</span><span class="hub-d">화면을 막지 않는 잠깐 알림과 실행 취소다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-info-bar.html"><span class="hub-t">인포 바</span><span class="hub-d">닫을 때까지 남는 상태 알림이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+        <h3>조리법</h3>
+        <ul class="hub-list">
+          <li><a href="dialogs.html#build-box"><span class="hub-t">확인 다이얼로그</span><span class="hub-d">데모의 두 대화와 여는 버튼까지의 전체 코드다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="dialogs.html#build-box-mobile"><span class="hub-t">휴대폰의 확인 다이얼로그</span><span class="hub-d">손가락 크기 버튼, 뒤로 가기, 안전 영역 밖 scrim이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+        <h3>개념</h3>
+        <ul class="hub-list">
+          <li><a href="input.html#s5"><span class="hub-t">키 라우팅</span><span class="hub-d">포커스 실행이 기본 버튼보다 먼저인 이유다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="input.html#s7"><span class="hub-t">포커스의 규칙: Tab, 그룹, 가둠</span><span class="hub-d">첫 포커스와 복귀의 술어다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="messaging.html"><span class="hub-t">스레드 경계 메시징</span><span class="hub-d">결과 함수가 낸 메시지가 logic thread로 가는 길이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+      </section>
+
+      <!-- auto:headers — tools/gen_pages.py가 manifest.json에서 채운다. 손으로 고치지 않는다. -->
+      <section class="sec" id="headers" data-toc="관련 헤더">
+        <header class="sec-head">
+          <h2>이 문서가 다루는 헤더</h2>
+          <p class="lede">이 문서의 내용이 기대는 공개 헤더다. 기호를 누르면 API 찾아보기에서 주석과 선언 원문을 본다.</p>
+        </header>
+        <div class="hdr-list">
+          <div class="hdr">
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/message_box.h" target="_blank" rel="noopener">include/luil/ui/message_box.h</a><span class="n">최상위 기호 19</span></div>
+            <div class="hdr-syms"><a href="api.html#message-box-default-width" title="상수"><span class="kb ">k</span>message_box_default_width</a><a href="api.html#message-box-screen-margin" title="상수"><span class="kb ">k</span>message_box_screen_margin</a><a href="api.html#message-box-button-minimum-width" title="상수"><span class="kb ">k</span>message_box_button_minimum_width</a><a href="api.html#message-box-ok-key" title="상수"><span class="kb ">k</span>message_box_ok_key</a><a href="api.html#message-box-cancel-key" title="상수"><span class="kb ">k</span>message_box_cancel_key</a><a href="api.html#message-box-yes-key" title="상수"><span class="kb ">k</span>message_box_yes_key</a><a href="api.html#message-box-no-key" title="상수"><span class="kb ">k</span>message_box_no_key</a><a href="api.html#message-box-role" title="열거형"><span class="kb e">E</span>message_box_role</a><a href="api.html#message-box-button" title="구조체"><span class="kb t">S</span>message_box_button</a><a href="api.html#message-box-check" title="구조체"><span class="kb t">S</span>message_box_check</a><a href="api.html#message-box-config" title="구조체"><span class="kb t">S</span>message_box_config</a><a href="api.html#make-message-box" title="함수"><span class="kb f">f</span>make_message_box</a><a href="api.html#message-box-dismiss-message" title="함수"><span class="kb f">f</span>message_box_dismiss_message</a><a href="api.html#message-box-button-id" title="함수"><span class="kb f">f</span>message_box_button_id</a><a href="api.html#message-box-check-id" title="함수"><span class="kb f">f</span>message_box_check_id</a><a href="api.html#message-box-ok" title="함수"><span class="kb f">f</span>message_box_ok</a><a href="api.html#message-box-cancel" title="함수"><span class="kb f">f</span>message_box_cancel</a><a href="api.html#message-box-yes" title="함수"><span class="kb f">f</span>message_box_yes</a><a href="api.html#message-box-no" title="함수"><span class="kb f">f</span>message_box_no</a></div>
+          </div>
+          <div class="hdr">
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/modal_host_element.h" target="_blank" rel="noopener">include/luil/ui/modal_host_element.h</a><span class="n">최상위 기호 2</span></div>
+            <div class="hdr-syms"><a href="api.html#modal-host-config" title="구조체"><span class="kb t">S</span>modal_host_config</a><a href="api.html#modal-host-element" title="클래스"><span class="kb t">C</span>modal_host_element</a></div>
+          </div>
+        </div>
+      </section>
+      <!-- /auto:headers -->
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+<script src="assets/dialogmodel.js"></script>
+<script src="assets/dialogs-lab.js"></script>
+<script>
+  LuilDialogsLab.setupBox(document.getElementById("mb-lab"));
+</script>
+</body>
+</html>

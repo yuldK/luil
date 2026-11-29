@@ -1,0 +1,569 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>테마 피커 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — theme_picker_element로 라이트·시스템·다크를 미리 보기 카드 셋으로 고르게 하는 법: 고른 값을 앱이 들고 frame에 싣는 길, 카드 레이아웃, 기본 문구, 키보드·접근성, 문제 해결을 찾아보는 참조.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+<style>
+  /* 문제 해결의 원인·해결·확인 */
+  .fix { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; margin: 0 0 6px; font-size: var(--fs-sm); }
+  .fix dt { color: var(--fg-3); font-weight: 600; }
+  .fix dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+  @media (max-width: 480px) { .fix { grid-template-columns: minmax(0, 1fr); gap: 2px; } .fix dd { margin-bottom: 6px; } }
+</style>
+</head>
+<body data-page="c-theme-picker">
+<header class="topbar"></header>
+
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head c-head">
+      <div class="crumbs" data-auto></div>
+      <figure class="c-preview"><img data-preview="theme-picker" alt="luil이 그린 테마 피커. 같은 크기의 카드 셋이 한 줄로 서 있다. 왼쪽 카드는 밝은 화면, 오른쪽 카드는 어두운 화면의 미리 보기이고, 가운데 카드는 대각선으로 나뉘어 밝은 쪽과 어두운 쪽이 함께 보인다. 가운데 카드가 고른 카드라 강조색 테와 오른쪽 위의 체크 배지가 붙어 있다. 카드 아래에 이름이 적혀 있다." width="320" height="180"></figure>
+      <div class="c-title">
+        <h1>테마 피커</h1>
+        <p class="summary">라이트·시스템·다크를 미리 보기 카드 셋으로 고르는 배타 선택이다. 고른 값은 앱이 들고, 카드를 누르면 피커는 고르라는 메시지만 낸다.</p>
+        <p class="c-types"><code>theme_picker_element</code> <code>theme_picker_config</code></p>
+      </div>
+    </header>
+
+    <div class="doc-body" data-tabs>
+
+      <section class="sec" id="overview" data-tab="개요">
+        <header class="sec-head">
+          <h2>고른 선호는 앱이 들고 피커는 메시지만 낸다</h2>
+          <p class="lede">카드 셋은 앱이 준 값을 그릴 뿐 아무것도 기억하지 않는다. 앱이 선호를 바꿔 frame에 싣지 않으면 카드의 선택도, 화면의 색도 바뀌지 않는다.</p>
+        </header>
+        <div class="prose">
+          <p>설정 화면에서 사용자가 라이트, 다크, 시스템 따르기 가운데 하나를 고르게 할 때 쓴다. 카드는 그 테마로 칠한 작은 화면 그림이라 이름만 읽지 않고 결과를 보고 고른다. 시스템 카드는 대각선으로 갈라 라이트와 다크를 한 장에 보인다.</p>
+          <p>카드는 셋으로 고정이다. 값은 <code>theme_preference</code> 셋(<code>system</code>·<code>light</code>·<code>dark</code>)과 일대일이고, 고대비는 카드가 없다. 고대비는 사용자가 OS에서 켜는 접근성 설정이라 어떤 선택보다 세다(<a class="xref" href="c-theme.html#overview">테마</a>).</p>
+        </div>
+
+        <h3>이 컴포넌트가 맞나</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>하고 싶은 것</th><th>쓰는 것</th><th>고르는 기준</th></tr></thead>
+            <tbody>
+              <tr><td>테마 선호를 결과가 보이는 카드로 고른다</td><td><code>theme_picker_element</code></td><td>카드 셋 고정, 값은 <code>theme_preference</code></td></tr>
+              <tr><td>키 컬러(강조색)를 색상 견본으로 고른다</td><td><code>accent_picker_element</code></td><td>같은 헤더에 있다. <a class="xref" href="c-accent-picker.html">강조색 피커</a></td></tr>
+              <tr><td>임의의 값 몇 개 가운데 하나를 라벨로 고른다</td><td><code>choice_group_element</code></td><td><a class="xref" href="c-radio-group.html">라디오 그룹</a> · <a class="xref" href="c-segmented-control.html">세그먼트 컨트롤</a></td></tr>
+              <tr><td>사용자가 고르지 않고 OS를 따른다</td><td>아무것도</td><td>기본 선호가 <code>system</code>이다(<a class="xref" href="c-theme.html#usage">테마</a>)</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>상태는 누가 드나</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>값</th><th>드는 쪽</th><th>피커에 싣는 자리</th></tr></thead>
+            <tbody>
+              <tr><td>고른 선호</td><td>앱</td><td><code>theme_picker_config::selected</code>. 실제 팔레트는 frame의 <code>ui_frame::appearance</code>에도 같은 값으로 싣는다</td></tr>
+              <tr><td>카드 미리 보기에 칠할 키 컬러</td><td>앱 (앱의 키 컬러 id)</td><td><code>theme_picker_config::accent_id</code></td></tr>
+              <tr><td>카드 낱말, 그룹 이름</td><td>앱이 주거나 라이브러리의 기본 문구</td><td><code>theme_picker_config::labels</code> · <code>name</code></td></tr>
+              <tr><td>키보드 포커스, hover</td><td>input thread의 <code>interaction_controller</code></td><td>— (<code>interaction_snapshot</code>)</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout key"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">카드를 눌러도 앱이 바꾸지 않으면 그대로다</span>카드의 선택 표시는 <code>selected</code>와 카드 값이 같은지로만 정해진다. 누른 메시지로 앱이 상태를 바꾸고 다음 frame에 새 <code>selected</code>를 실어야 선택이 옮겨 간다. 화면의 색은 그와 별개로 <code>ui_frame::appearance</code>가 정한다.</div></div>
+
+        <h3>카드가 그리는 것</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>부분</th><th>그림</th></tr></thead>
+            <tbody>
+              <tr><td>미리 보기</td><td><code>color_palette_for(테마, accent_id의 키 컬러)</code>로 칠한 작은 화면이다. 바탕, 제목 줄, 탭 줄, 본문 판 둘, 강조 블록이 든다. 라이트 카드는 라이트, 다크 카드는 다크 팔레트다. 시스템 카드는 라이트로 칠한 위에 오른쪽 영역을 대각선으로 갈라 다크로 덮는다</td></tr>
+              <tr><td>이름 줄</td><td>카드 낱말을 가운데 맞춰 본문 글자 크기로 그린다. 높이 26 논리 픽셀이다</td></tr>
+              <tr><td>고른 카드</td><td>테두리를 강조색(<code>accent</code>)으로 2 논리 픽셀, 오른쪽 위에 체크 배지다</td></tr>
+              <tr><td>다른 카드</td><td>테두리는 <code>control_border</code> 1 논리 픽셀이고, 포인터가 올라가면 <code>primary_foreground</code>다. 눌림 그림은 따로 없다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <ul>
+            <li>미리 보기는 내장 스타일로 칠한다. 앱이 실행 중에 바꾼 중립 색(<code>ui_style</code>)과 고대비 팔레트는 카드에 보이지 않는다.</li>
+            <li>근거는 <code>src/ui/theme_picker_element.cpp:154-221</code>이다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="usage" data-tab="사용 예">
+        <header class="sec-head">
+          <h2>카드 셋을 짓고 고른 값을 상태로 되돌린다</h2>
+          <p class="lede"><code>select</code>가 낸 메시지를 앱이 받아 선호를 고치고 다음 frame에 싣는다. 데스크톱 데모의 테마 페이지가 그 꼴이다.</p>
+        </header>
+        <div class="code" data-lang="cpp" data-src="examples/demo/theme_page.cpp:247-257" data-path="examples/demo/theme_page.cpp" data-start="247"><script type="text/plain">
+        page.begin_card(u8"테마");
+        luil::theme_picker_config themes {};
+        themes.owner = u8"theme";
+        themes.selected = appearance_.theme;
+        themes.accent_id = appearance_.accent_id;
+        themes.select = [](const luil::theme_preference value) { return luil::make_app_action(theme_intent { value }); };
+        const float themes_height { luil::theme_picker_element::height_for(themes, content_width) };
+        page.add(std::make_unique<luil::theme_picker_element>(std::move(themes)), themes_height);
+        page.gap(6.0f);
+        page.add(make_label({ kind_text, u8"theme-system-help" }, u8"'시스템'을 고르면 Windows의 앱 모드를 따릅니다.", 11.0f, luil::label_color_role::dim), 18.0f);
+        page.end_card();
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/theme_page.cpp:105-109" data-path="examples/demo/theme_page.cpp" data-start="105"><script type="text/plain">
+        if (const auto* const theme { message.get<theme_intent>() }; theme != nullptr)
+        {
+            appearance_.theme = theme->theme;
+            return true;
+        }
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:925-928" data-path="examples/demo_main.cpp" data-start="925"><script type="text/plain">
+                auto frame { std::make_shared<luil::win32::ui_frame>() };
+                frame->tree = std::make_shared<const luil::ui_tree>(std::move(root));
+                frame->appearance = theme_.appearance();
+                frame->backdrop = theme_.backdrop();
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>select</code>는 카드를 누를 때(클릭·터치·Space·Enter·보조 기술의 Select) 불리는 함수다. 누른 카드의 값(<code>theme_preference</code>)을 받아 앱 메시지(<code>theme_intent</code>)를 싼 액션을 돌려준다.</li>
+            <li><code>handle</code>이 그 메시지로 <code>appearance_.theme</code>를 바꾼다. 다음 frame에서 <code>selected</code>(카드의 선택 표시)와 <code>frame->appearance</code>(실제 팔레트)가 같은 값으로 새로 실린다.</li>
+            <li>높이는 <code>height_for(config, 논리 폭)</code>로 미리 안다. 피커는 <code>preferred_size</code>가 없어 <code>add_fit</code>으로 담으면 높이가 0이다. 고정 길이로 담는다.</li>
+            <li><code>accent_id</code>에는 앱의 키 컬러 id를 그대로 준다. 카드 미리 보기가 지금 키 컬러로 그려진다.</li>
+            <li><code>owner</code>는 카드 id의 앞머리다. 한 화면에 피커를 둘 두면 owner를 다르게 준다.</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-phone">휴대폰 폭에서 카드 셋을 한 줄에</h3>
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/theme_page.cpp:83-97" data-path="examples/mobile_demo/theme_page.cpp" data-start="83"><script type="text/plain">
+        // 테마 선호는 라이브러리의 테마 카드로 그린다. 글을 주지 않아 기기 페이지에서 고른 언어의 기본 문구를 따른다.
+        const float themes_width { width - 2.0f * page_padding };
+        luil::theme_picker_config themes {};
+        themes.owner = u8"theme";
+        themes.selected = appearance_.theme;
+        themes.accent_id = appearance_.accent_id;
+        // 폰 폭에서도 세 장이 한 줄에 들게 줄인다. 다음 줄로 넘기면 왼쪽에 두 장만 서서 화면을 많이 먹는다.
+        themes.card_width = std::min(themes.card_width, (themes_width - 2.0f * themes.gap) / 3.0f);
+        themes.select = [](const luil::theme_preference value) { return luil::make_app_action(theme_intent { value }); };
+        const float themes_height { luil::theme_picker_element::height_for(themes, themes_width) };
+
+        page_column column { u8"theme" };
+        column.note(u8"theme-hint", u8"테마 선호");
+        column.gap(6.0f);
+        column.add(std::make_unique<luil::theme_picker_element>(std::move(themes)), themes_height, themes_width);
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>카드는 <code>card_width</code>로 고정이라 폭이 모자라면 다음 줄로 넘어간다. 폰에서 둘째 줄에 하나만 서면 화면을 많이 먹으므로 <code>card_width</code>를 <code>(폭 − 2 × gap) ÷ 3</code>으로 줄여 한 줄에 넣는다.</li>
+            <li><code>height_for</code>와 요소에 같은 폭을 준다. 위 예는 <code>themes_width</code>를 양쪽에 썼다.</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-labels">카드 이름과 그룹 이름 바꾸기</h3>
+        <div class="prose">
+          <p>기본 낱말은 라이브러리 언어를 따른다. 앱이 직접 정하려면 <code>name</code>과 <code>labels</code>를 준다. 칸마다 따로 판정하므로 하나만 덮어도 된다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/theme_picker_tests.cpp:259-274" data-path="tests/theme_picker_tests.cpp" data-start="259"><script type="text/plain">
+TEST_CASE("The picker fields the app fills are used as given and the others stay default", "[ui][theme-picker][default-text]")
+{
+    auto config { themes() };
+    config.name = u8"Theme";
+    // 칸마다 따로 판정한다. 가운데 하나만 덮어도 나머지는 기본 낱말이다.
+    config.labels[1] = u8"Auto";
+    const luil::ui_tree tree { luil::make_arranged_tree(std::make_unique<luil::theme_picker_element>(config), { 0.0f, 0.0f, 700.0f, 200.0f }, 1.0f) };
+    REQUIRE(tree.root()->accessibility().name == u8"Theme");
+    REQUIRE(tree.find({ luil::ui_element_kind::choice, u8"appearance/light" })->accessibility().name == u8"밝게");
+    REQUIRE(tree.find({ luil::ui_element_kind::choice, u8"appearance/system" })->accessibility().name == u8"Auto");
+    REQUIRE(tree.find({ luil::ui_element_kind::choice, u8"appearance/dark" })->accessibility().name == u8"어둡게");
+
+    // 공백만 있는 글은 앱이 준 글이다. 기본 낱말로 바꾸지 않는다.
+    config.labels[0] = u8" ";
+    const luil::ui_tree spaced { luil::make_arranged_tree(std::make_unique<luil::theme_picker_element>(config), { 0.0f, 0.0f, 700.0f, 200.0f }, 1.0f) };
+    REQUIRE(spaced.find({ luil::ui_element_kind::choice, u8"appearance/light" })->accessibility().name == u8" ");
+</script></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th><code>labels</code> 칸</th><th>카드</th><th>그 카드의 <code>theme_preference</code></th><th>기본 낱말 (ko / en)</th></tr></thead>
+            <tbody>
+              <tr><td><code>labels[0]</code></td><td>첫째 (왼쪽)</td><td><code>light</code></td><td>"밝게" / "Light"</td></tr>
+              <tr><td><code>labels[1]</code></td><td>둘째</td><td><code>system</code></td><td>"시스템" / "System"</td></tr>
+              <tr><td><code>labels[2]</code></td><td>셋째</td><td><code>dark</code></td><td>"어둡게" / "Dark"</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl"><code>labels</code>의 순서는 열거형과 다르다</span><code>theme_preference</code>는 <code>system</code>, <code>light</code>, <code>dark</code> 순서로 선언돼 있지만 <code>labels</code>는 라이트, 시스템, 다크 순서다. 카드도 그 순서로 놓인다(<code>theme_picker_element.cpp:23</code>). 선호 값을 정수로 바꿔 <code>labels</code>의 첨자로 쓰지 않는다. 시스템의 낱말이 라이트 칸에 들어간다.</div></div>
+
+        <h3 id="usage-readonly">누를 수 없는(표시 전용) 피커</h3>
+        <div class="prose">
+          <p><code>select</code>를 비우면 카드가 눌리지 않고 Tab 자리도 없다. 고른 카드는 그대로 표시된다. 흐리게 그리는 비활성과는 다르다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/theme_picker_tests.cpp:123-131" data-path="tests/theme_picker_tests.cpp" data-start="123"><script type="text/plain">
+TEST_CASE("Read-only theme cards do not offer keyboard activation", "[ui][theme-picker]")
+{
+    auto config { themes() };
+    config.select = {};
+    const luil::ui_tree tree { luil::make_arranged_tree(std::make_unique<luil::theme_picker_element>(config), { 0.0f, 0.0f, 700.0f, 200.0f }, 1.0f) };
+    REQUIRE(tree.focus_order().empty());
+    for (const auto& child : tree.root()->children())
+        REQUIRE(child->action(luil::ui_trigger::left_click) == nullptr);
+}
+</script></div>
+      </section>
+
+      <section class="sec" id="config" data-tab="설정">
+        <header class="sec-head">
+          <h2>설정 구조체와 레이아웃 규칙</h2>
+          <p class="lede">설정은 칸 아홉이고, 카드 크기와 줄 수는 설정과 받은 폭에서 산수로 나온다.</p>
+        </header>
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/theme_picker_element.h:14-47" data-path="include/luil/ui/theme_picker_element.h" data-start="14"><script type="text/plain">
+    struct theme_picker_config
+    {
+        std::u8string owner {};
+        theme_preference selected { theme_preference::system };
+        // 묶음의 접근 이름이다. 비면 기본 문구("테마")다.
+        std::u8string name {};
+        // 밝게·시스템·어둡게 순서다. 표시 언어는 앱이 정한다. 칸마다 비면 기본 낱말이라 하나만 덮어도 된다.
+        std::array<std::u8string, 3> labels {};
+        std::function<input_action(theme_preference)> select {};
+        std::u8string accent_id { default_accent_id };
+        // 카드 한 장의 폭과 미리 보기 높이, 카드 사이 간격이다 (논리 픽셀).
+        //  - 카드는 이 크기로 고정이다. 받은 폭이 넓어도 늘어나지 않고 왼쪽부터 놓인다 — 미리 보기의 비율이
+        //    창 폭에 따라 일그러지지 않는다.
+        //  - 세 장이 한 줄에 들지 않으면 다음 줄로 넘어간다. 한 장도 들지 않으면 받은 폭으로 줄인다.
+        float card_width { 112.0f };
+        float preview_height { 70.0f };
+        float gap { 12.0f };
+    };
+
+    // 밝은 화면·시스템(대각선 분할)·어두운 화면을 카드로 고르는 배타 선택이다.
+    // Tab에서는 한 자리이고 방향키로 카드를 오간다. 값은 앱이 소유한다.
+    // 카드는 고정 크기이고 낮은 폭에서는 다음 줄로 넘어간다.
+    class theme_picker_element final : public ui_element
+    {
+    public:
+        explicit theme_picker_element(theme_picker_config config);
+        [[nodiscard]] static float height_for(const theme_picker_config& config, float width) noexcept;
+        void arrange(const arrange_context& context) override;
+        void draw(draw_context& context, const interaction_snapshot& interaction) const override;
+        [[nodiscard]] access_info accessibility() const override;
+
+    private:
+        theme_picker_config config_ {};
+    };
+</script></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>칸</th><th>기본값</th><th>뜻</th><th>주의</th></tr></thead>
+            <tbody>
+              <tr><td><code>owner</code></td><td>빈 문자열</td><td>그룹의 id(<code>{ choice_group, owner }</code>)와 카드 id(<code>owner/light</code>·<code>owner/system</code>·<code>owner/dark</code>)의 앞머리</td><td>같은 owner의 피커 둘은 카드 id가 겹친다</td></tr>
+              <tr><td><code>selected</code></td><td><code>system</code></td><td>고른 카드. 앱 상태다</td><td>Tab으로 들어올 때 서는 카드이기도 하다</td></tr>
+              <tr><td><code>name</code></td><td>빈 문자열 → 기본 문구</td><td>그룹의 접근 이름</td><td>ko "테마", en "Theme"</td></tr>
+              <tr><td><code>labels</code></td><td>빈 칸 셋 → 기본 낱말</td><td>카드 낱말, 라이트·시스템·다크 순서</td><td>칸마다 판정한다. 공백만 있는 글은 앱이 준 글이다</td></tr>
+              <tr><td><code>select</code></td><td>빈 함수 (누를 수 없다)</td><td>누른 카드의 값을 받아 메시지를 짓는 함수</td><td>비면 카드에 액션도 손 커서도 Tab 자리도 없다</td></tr>
+              <tr><td><code>accent_id</code></td><td><code>default_accent_id</code></td><td>카드 미리 보기에 칠할 키 컬러</td><td>목록에 없으면 기본색. 앱의 키 컬러를 바꾸지 않는다</td></tr>
+              <tr><td><code>card_width</code></td><td>112</td><td>카드 한 장의 폭 (논리 픽셀)</td><td>48 아래로는 48이고, 받은 폭보다 넓지 않다</td></tr>
+              <tr><td><code>preview_height</code></td><td>70</td><td>미리 보기 높이 (논리 픽셀)</td><td>32 아래로는 32이고, 이름 줄 26이 더해진다</td></tr>
+              <tr><td><code>gap</code></td><td>12</td><td>카드 사이 간격 (논리 픽셀)</td><td>음수는 0이다</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>레이아웃 (논리 픽셀, 받은 폭 W)</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>값</th><th>식</th></tr></thead>
+            <tbody>
+              <tr><td>카드 폭</td><td><code>min(max(48, card_width), W)</code>. 기본 112이고 W가 넓어도 늘지 않는다</td></tr>
+              <tr><td>카드 높이</td><td><code>max(32, preview_height) + 26</code>. 기본 70 + 26 = 96이다</td></tr>
+              <tr><td>한 줄의 카드 수</td><td><code>floor((W + gap) / (카드 폭 + gap))</code>를 1~3으로 자른다. 카드는 라이트·시스템·다크 순서로 왼쪽부터 놓인다</td></tr>
+              <tr><td>높이 (<code>height_for</code>)</td><td>카드 높이 × 줄 수 + gap × (줄 수 − 1)</td></tr>
+              <tr><td>화살표 축</td><td>한 줄에 한 장이면 세로, 아니면 가로. <strong>2 + 1의 두 줄이어도 가로</strong>라 ↑/↓로 줄을 오가지 못한다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <ul>
+            <li>근거는 <code>theme_picker_element.cpp:36-50</code>(폭과 줄 수), <code>:250-256</code>(높이), <code>:258-274</code>(배치)다. <code>tests/theme_picker_tests.cpp:56</code>과 <code>:76</code>이 높이가 실제 배치와 같고 넓은 폭에서 카드가 늘지 않는 것을 잠근다.</li>
+            <li><code>height_for</code>에는 요소가 실제로 받는 <strong>논리 폭</strong>을 준다. 레이아웃은 <code>slot.width / scale</code>로 줄 수를 정한다. 물리 폭을 주면 줄 수가 틀린다.</li>
+            <li>카드를 세로로 쌓으려면 폭을 카드 하나가 들어갈 만큼(<code>card_width</code> 이상, 두 장이 들기 전)으로 준다. 그때 그룹은 세로 축이 되어 ↑/↓가 쓰인다.</li>
+          </ul>
+        </div>
+
+        <h3>기본 문구</h3>
+        <div class="prose">
+          <p>공개 헤더는 기본 문구를 두지 않는다. 앱이 비워 둔 칸은 요소를 지을 때 라이브러리 언어의 낱말로 채운다(<code>theme_picker_element.cpp:235</code>).</p>
+        </div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>칸</th><th>한국어</th><th>영어</th></tr></thead>
+            <tbody>
+              <tr><td>그룹 이름 (<code>name</code>)</td><td>"테마"</td><td>"Theme"</td></tr>
+              <tr><td>첫째 카드 (<code>labels[0]</code>)</td><td>"밝게"</td><td>"Light"</td></tr>
+              <tr><td>둘째 카드 (<code>labels[1]</code>)</td><td>"시스템"</td><td>"System"</td></tr>
+              <tr><td>셋째 카드 (<code>labels[2]</code>)</td><td>"어둡게"</td><td>"Dark"</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <ul>
+            <li>문구의 출처는 <code>assets/strings/ko.json:59</code>와 <code>en.json:54</code>이고, 테스트(<code>tests/theme_picker_tests.cpp:209</code>)가 두 언어에서 같은 낱말을 잠근다.</li>
+            <li>라이브러리 언어는 프로세스에 하나다. 정한 적이 없으면 한국어이고, OS의 언어를 저절로 따르지 않는다. 따르려는 앱이 <code>set_text_languages(user_ui_languages())</code>를 부른다(<code>include/luil/text/string_table.h:99</code>). 언어를 바꾸면 그 뒤에 짓는 피커부터 새 낱말이다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="events" data-tab="이벤트">
+        <header class="sec-head">
+          <h2>카드를 누르면 select가 낸 메시지가 간다</h2>
+          <p class="lede">피커는 누른 카드의 값으로 <code>select</code>를 부르고 그 액션을 실행할 뿐이다. 선호를 바꾸는 일은 앱의 <code>handle</code>이 한다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>사용자가 하는 것</th><th>나오는 것</th><th>앱이 할 일</th></tr></thead>
+            <tbody>
+              <tr><td>카드를 누름 (마우스·터치)</td><td><code>select(value)</code>가 돌려준 액션이 실행되어 앱 메시지가 logic thread로 간다</td><td><code>handle</code>에서 선호를 바꾼다</td></tr>
+              <tr><td>포커스가 있는 카드에서 Space·Enter</td><td>같다. 클릭과 같은 길로 낸다(<code>ui_interaction.cpp:4319</code>)</td><td>같다</td></tr>
+              <tr><td>보조 기술의 Select</td><td>같다. 선택 요청이 클릭 액션이 된다(<code>accessibility.cpp:78</code>)</td><td>같다. 이미 고른 카드의 Select는 아무 메시지도 내지 않는다</td></tr>
+              <tr><td>이미 고른 카드를 누름</td><td>같은 값으로 <code>select</code>가 불린다</td><td>같은 값을 다시 받아도 상태가 그대로이게 한다</td></tr>
+              <tr><td>방향키로 포커스를 옮김</td><td>메시지 없음. 포커스만 옮긴다</td><td>없다. 선택은 바뀌지 않는다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <h3>선택이 화면에 닿는 길</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>순서</th><th>누가</th><th>하는 일</th></tr></thead>
+            <tbody>
+              <tr><td>1</td><td>input thread</td><td>카드의 액션이 <code>select</code>로 짠 메시지를 낸다. 람다는 값만 캡처하고 메시지만 짓는다.</td></tr>
+              <tr><td>2</td><td>logic thread</td><td><code>handle</code>이 <code>appearance_settings::theme</code>를 새 값으로 바꾼다.</td></tr>
+              <tr><td>3</td><td>logic thread</td><td>다음 <code>make_frame</code>이 새 값을 두 곳에 싣는다. 피커 설정의 <code>selected</code>(카드 선택 표시)와 <code>ui_frame::appearance</code>(실제 팔레트)다.</td></tr>
+              <tr><td>4</td><td>UI thread</td><td>OS 상태와 함께 <code>resolve_color_theme</code>으로 테마를 풀고 새 팔레트로 그린다(<a class="xref" href="c-theme.html#overview">테마</a>).</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <p>두 값이 같은 앱 상태에서 오도록 한다. 하나만 갱신하면 카드의 선택 표시와 화면의 테마가 어긋난다. 메시지가 thread를 건너는 규칙은 <a class="xref" href="messaging.html">스레드 경계 메시징</a>에 있다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="keyboard" data-tab="키보드·접근성">
+        <header class="sec-head">
+          <h2>카드 셋은 포커스 그룹이다</h2>
+          <p class="lede">Tab에서는 한 자리이고 그 안은 화살표로 오간다. 화살표는 포커스만 옮기고 Space·Enter·클릭이 고른다. 보조 기술에는 이름 있는 라디오 그룹으로 읽힌다.</p>
+        </header>
+
+        <h3>키</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>키</th><th>포커스 자리</th><th>하는 일</th><th>근거</th></tr></thead>
+            <tbody>
+              <tr><td>Tab · Shift+Tab</td><td>피커</td><td>그룹 전체가 한 자리다. 들어오면 고른 카드(<code>selected</code>)에 선다. 고른 카드가 포커스를 받을 수 없으면 첫 카드다</td><td><code>theme_picker_element.cpp:245</code>, <code>ui_tree.cpp:476</code></td></tr>
+              <tr><td>Tab</td><td>고르지 않은 카드</td><td>그룹을 떠나 다음 자리로 간다. 그룹의 대표 자리에서 센다</td><td><code>ui_tree.cpp:436</code></td></tr>
+              <tr><td>← · →</td><td>카드 (가로 그룹)</td><td>이전·다음 카드로 포커스. 끝에서 돈다</td><td><code>ui_interaction.cpp:4571</code></td></tr>
+              <tr><td>↑ · ↓</td><td>카드 (세로 그룹)</td><td>한 줄에 카드가 한 장일 때만 그룹의 키다. 두 줄로 접혀도 축은 가로라 ↑/↓는 앱으로 흐른다</td><td><code>theme_picker_element.cpp:263</code></td></tr>
+              <tr><td>Home · End</td><td>카드</td><td>첫 카드와 끝 카드로 간다. 돌지 않고, 이미 끝이어도 키는 그룹이 가진다</td><td><code>ui_interaction.cpp:4602</code></td></tr>
+              <tr><td>Space · Enter (Shift 허용)</td><td>카드</td><td><code>select(value)</code>의 액션을 클릭과 같은 길로 실행한다</td><td><code>ui_interaction.cpp:4319</code></td></tr>
+              <tr><td>Ctrl·Alt·Meta와 함께인 화살표·Space·Enter</td><td>어디든</td><td>그룹이 받지 않는다. 앱 단축키로 흐른다 (macOS의 Command도 같다)</td><td><code>ui_events.h:509</code></td></tr>
+              <tr><td>글자</td><td>카드</td><td>카드 낱말의 앞부분을 대소문자 없이 찾아 포커스를 옮긴다. 첫 글자는 다음 카드부터, 이어 친 글자는 지금 카드부터 찾는다. 1초가 끊기면 새 질의다</td><td><code>ui_interaction.cpp:4425</code>, <code>ui_interaction.h:415</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <ul>
+            <li>화살표로 포커스를 옮겨도 선택은 바뀌지 않는다. "포커스를 따라가는 선택"은 라이브러리에 없다. 선택은 Space·Enter·클릭이다.</li>
+            <li><code>select</code>가 비어 있으면 카드에 클릭 액션이 없어 Tab 자리도 없다(<code>tests/theme_picker_tests.cpp:123</code>).</li>
+            <li>포커스 테는 element가 아니라 tree가 키보드로 옮긴 포커스에만 그린다. 마우스로 누른 포커스에는 테가 서지 않는다(<code>ui_tree.cpp:711</code>).</li>
+          </ul>
+        </div>
+
+        <h3>보조 기술이 읽는 것</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>element</th><th>역할</th><th>이름</th><th>상태</th></tr></thead>
+            <tbody>
+              <tr><td>피커 (그룹)</td><td><code>radio_group</code></td><td><code>name</code>. 기본 "테마" / "Theme"</td><td>—</td></tr>
+              <tr><td>카드</td><td><code>radio_button</code></td><td>카드 낱말</td><td><code>selected</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>OS</th><th>그룹</th><th>카드</th><th>근거</th></tr></thead>
+            <tbody>
+              <tr><td>Windows (UIA)</td><td>Group (+ Selection)</td><td>RadioButton (+ SelectionItem)</td><td><code>uia_provider.cpp:45</code>, <code>:77</code></td></tr>
+              <tr><td>macOS (AX)</td><td><code>AXRadioGroup</code></td><td><code>AXRadioButton</code>, 값 0·1</td><td><code>accessibility_mapping.cpp:109</code>, <code>:148</code>, <code>:215</code></td></tr>
+              <tr><td>iOS</td><td>묶음 컨테이너(semantic group)</td><td>Button 특성, 고르면 Selected 특성</td><td><code>accessibility_ios.mm:261</code>, <code>:307</code>, <code>:326</code></td></tr>
+              <tr><td>Android</td><td colspan="2">접근 역할·상태를 소비하는 코드를 <code>src/android</code> 아래에서 찾지 못했다</td><td>—</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <ul>
+            <li>보조 기술의 Select는 클릭과 같은 액션이 된다. 이미 고른 카드면 아무 일도 하지 않는다. 클릭이 선택을 뒤집는 자리가 있어서다(<code>accessibility.cpp:78</code>). 테스트가 이 흐름을 잠근다(<code>tests/theme_picker_tests.cpp:37</code>).</li>
+            <li>카드는 이름을 카드 낱말에서 얻는다. <code>labels</code>를 비우면 기본 낱말이 이름이다.</li>
+            <li>역할 대응의 전체는 <a class="xref" href="accessibility.html">접근성</a> 문서에 있다. 위 OS 열은 소스를 읽은 결론이고 각 OS의 스크린 리더로 확인하지 않았다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="platforms" data-tab="플랫폼">
+        <header class="sec-head">
+          <h2>피커의 코드는 하나, 다른 것은 입력과 OS 상태다</h2>
+          <p class="lede">이 요소의 소스에는 플랫폼 분기가 없다. 차이는 입력 장치, 화면 폭, "시스템"이 가리키는 OS 상태, 접근성 다리에서 난다. 아래는 소스를 읽은 결론이고 각 OS에서 직접 돌려 보지 않았다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>항목</th><th>내용</th></tr></thead>
+            <tbody>
+              <tr><td>터치</td><td>hover가 없어 카드의 hover 테가 서지 않는다(코드에서 읽은 결론이다). 눌림 그림도 따로 없고, 앱이 선택을 바꾼 다음 frame에 고른 테가 선다</td></tr>
+              <tr><td>휴대폰 폭</td><td>카드 폭을 줄여 세 장을 한 줄에 넣는다. 기본 폭으로는 폰에서 두 줄이 된다. 휴대폰 데모가 그렇게 한다(<a class="xref" href="#usage">사용 예</a>)</td></tr>
+              <tr><td>"시스템"의 뜻</td><td>고대비가 어떤 선호보다 세고, 그다음 OS의 라이트 앱 설정을 따른다. OS의 값을 읽는 길은 OS마다 다르다(<a class="xref" href="c-theme.html#platforms">테마의 플랫폼</a>)</td></tr>
+              <tr><td>카드 미리 보기</td><td>OS와 무관하게 같다. 앱의 키 컬러(<code>accent_id</code>)와 내장 스타일로 칠하고 고대비는 보이지 않는다</td></tr>
+              <tr><td>기본 낱말</td><td>라이브러리 언어를 따른다. OS 언어는 앱이 넣어야 따른다</td></tr>
+              <tr><td>키보드</td><td>Windows·macOS 같은 키보드 입력이 있는 곳에서 위 키 표가 선다. 수식 키는 macOS의 Command까지 앱 단축키로 본다(<code>ui_events.h:509</code>). 터치 전용 기기에는 해당이 없다</td></tr>
+              <tr><td>접근성 다리</td><td>OS마다 역할 대응이 다르다(<a class="xref" href="#keyboard">키보드·접근성</a>). Android는 소비하는 코드를 찾지 못했다</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="sec" id="troubleshooting" data-tab="문제 해결">
+        <header class="sec-head">
+          <h2>피커가 조용히 틀릴 때</h2>
+          <p class="lede">오류 없이 선택이나 색이 기대와 다르게 나오는 자리들이다. 문제 상황마다 원인, 해결, 확인 방법을 적었다.</p>
+        </header>
+
+        <h3>카드를 눌러도 선택 표시가 옮겨 가지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>선택 표시는 <code>selected</code>로만 정해진다. 앱이 메시지를 받아 상태를 바꾸지 않았거나, 바꿨어도 다음 frame의 <code>selected</code>에 새 값을 싣지 않았다. <code>select</code>를 비웠다면 카드는 눌리지도 않는다.</dd>
+          <dt>해결</dt><dd><code>handle</code>에서 선호를 바꾸고 <code>make_frame</code>마다 그 값을 <code>selected</code>에 싣는다. <code>select</code>가 채워져 있는지 본다.</dd>
+          <dt>확인</dt><dd>카드를 누른 뒤 앱 상태의 선호가 누른 값이고, 다음 frame의 설정 <code>selected</code>가 같은 값이다.</dd>
+        </dl>
+
+        <h3>선택 표시는 바뀌는데 화면의 색은 그대로다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>카드 선택과 화면 테마는 다른 자리에서 온다. <code>selected</code>만 갱신하고 <code>ui_frame::appearance</code>에는 싣지 않았다. frame은 매번 새 값이라 싣지 않으면 기본값(<code>system</code>)으로 그려진다.</dd>
+          <dt>해결</dt><dd>같은 앱 상태를 <code>selected</code>와 <code>frame->appearance.theme</code> 둘 다에 싣는다.</dd>
+          <dt>확인</dt><dd>OS가 다크일 때 라이트 카드를 눌러 화면이 라이트로 바뀐다.</dd>
+        </dl>
+
+        <h3>고대비가 켜져 있으면 어떤 카드를 눌러도 같은 화면이다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>고대비는 접근성 설정이라 어떤 선호보다 세다. 카드 미리 보기에도 고대비는 그려지지 않는다.</dd>
+          <dt>해결</dt><dd>그대로 둔다. 필요하면 설정 화면의 안내 문구로 알린다.</dd>
+          <dt>확인</dt><dd><code>resolve_color_theme(light, true, …)</code>가 <code>high_contrast</code>다(<code>tests/ui_theme_tests.cpp:489</code>).</dd>
+        </dl>
+
+        <h3>피커의 높이가 0이다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd><code>theme_picker_element</code>는 <code>preferred_size</code>를 답하지 않는다. <code>add_fit</code>으로 담으면 답하지 않는 자식을 0으로 센다(<code>src/ui/stack_element.cpp:12</code>).</dd>
+          <dt>해결</dt><dd><code>height_for(config, 논리 폭)</code>를 고정 길이로 준다.</dd>
+          <dt>확인</dt><dd>담은 높이가 카드 높이(기본 96)의 줄 수만큼이다.</dd>
+        </dl>
+
+        <h3>줄 수와 높이가 어긋난다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd><code>height_for</code>에 물리 폭이나 다른 폭을 줬다. 요소는 <code>slot.width / scale</code>의 논리 폭으로 줄 수를 정한다.</dd>
+          <dt>해결</dt><dd>요소가 받는 slot의 논리 폭과 같은 값을 준다.</dd>
+          <dt>확인</dt><dd>배치한 tree의 루트 높이가 <code>height_for</code> × 배율이다(<code>tests/theme_picker_tests.cpp:56</code>).</dd>
+        </dl>
+
+        <h3>두 줄로 접힌 카드에서 ↑/↓가 먹지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>한 줄에 두 장 이상이면 그룹의 축은 가로다. 2 + 1의 두 줄이어도 ↑/↓는 그룹의 키가 아니다. 헤더는 "방향키로 카드를 오간다"고만 적는다.</dd>
+          <dt>해결</dt><dd>←/→로 그리기 순서를 따라간다. 세로 그룹이 필요하면 폭을 카드 한 장이 드는 만큼으로 줘 한 줄에 한 장만 서게 한다.</dd>
+          <dt>확인</dt><dd>폭을 줄여 카드가 한 줄에 한 장이 되면 ↑/↓가 포커스를 옮긴다.</dd>
+        </dl>
+
+        <h3>같은 화면의 두 피커가 엉킨다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>두 피커의 <code>owner</code>가 같다. 카드 id가 <code>owner/light</code>처럼 owner에서 나와 겹친다. 겹치면 hover·포커스·Tab 진입이 엉킨다.</dd>
+          <dt>해결</dt><dd>피커마다 owner를 다르게 준다.</dd>
+          <dt>확인</dt><dd><code>ui_tree::duplicate_ids()</code>가 비어 있다.</dd>
+        </dl>
+
+        <h3>카드 이름이 기대한 언어나 순서가 아니다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>비워 둔 칸은 라이브러리 언어의 기본 낱말이다. 언어를 정한 적이 없으면 한국어이고 OS 언어는 따르지 않는다. 이름을 직접 줄 때는 <code>labels</code>가 라이트, 시스템, 다크 순서인 것을 열거형 순서와 혼동하기 쉽다.</dd>
+          <dt>해결</dt><dd>앱의 언어를 <code>set_text_languages</code>로 정하거나 <code>name</code>·<code>labels</code>를 직접 준다. <code>labels[0]</code>은 라이트, <code>labels[1]</code>은 시스템, <code>labels[2]</code>는 다크다.</dd>
+          <dt>확인</dt><dd>배치한 tree의 카드 자식 이름이 왼쪽부터 라이트·시스템·다크 낱말이다(<code>tests/theme_picker_tests.cpp:186</code>).</dd>
+        </dl>
+
+        <h3>카드 미리 보기가 앱의 키 컬러나 스타일을 따르지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>미리 보기는 <code>accent_id</code>의 키 컬러와 내장 스타일로 칠한다. 앱 스타일의 중립 색과 고대비는 카드에 없다. <code>accent_id</code>를 주지 않으면 기본 키 컬러다.</dd>
+          <dt>해결</dt><dd><code>accent_id</code>에 앱의 키 컬러 id를 준다. 앱 스타일은 카드에 반영되지 않는다.</dd>
+          <dt>확인</dt><dd>키 컬러를 바꾸면 카드의 강조 블록 색이 바뀐다.</dd>
+        </dl>
+
+        <h3>휴대폰에서 카드 하나가 둘째 줄로 떨어진다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>카드는 <code>card_width</code>(기본 112)로 고정이라 세 장과 간격이 들지 않으면 다음 줄로 넘어간다.</dd>
+          <dt>해결</dt><dd><code>card_width</code>를 <code>(폭 − 2 × gap) ÷ 3</code> 이하로 줄인다(<a class="xref" href="#usage-phone">휴대폰 폭에서 카드 셋을 한 줄에</a>).</dd>
+          <dt>확인</dt><dd><code>height_for</code>가 카드 높이 하나의 값이다.</dd>
+        </dl>
+
+        <h3 id="faq">자주 묻는 질문</h3>
+        <div class="faq-list">
+          <details class="faq"><summary>테마 피커의 텍스트를 영어로 바꾸려면?</summary><div class="faq-a"><p class="faq-short"><code>name</code>과 <code>labels</code>(라이트·시스템·다크 순서)를 준다.</p><p>비워 두면 라이브러리 언어의 기본 낱말이다. 칸마다 따로 덮을 수 있다.</p></div></details>
+          <details class="faq"><summary>테마를 고른 뒤 무엇을 해야 하나?</summary><div class="faq-a"><p class="faq-short">앱 상태에 저장하고 frame의 <code>appearance</code>에 싣는다.</p><p>데모는 <code>appearance_settings::theme</code>에 넣고 frame마다 <code>ui_frame::appearance</code>로 넘긴다. 실제 팔레트는 UI thread가 OS 상태와 함께 고른다(<a class="xref" href="c-theme.html#overview">테마</a>).</p></div></details>
+          <details class="faq"><summary>카드를 세로로 쌓으려면?</summary><div class="faq-a"><p class="faq-short">받는 폭을 카드 한 장이 드는 만큼으로 준다.</p><p>한 줄에 한 장이면 줄 수가 셋이 되고 그룹의 축은 세로가 되어 ↑/↓가 쓰인다.</p></div></details>
+          <details class="faq"><summary>카드 크기를 바꿀 수 있나?</summary><div class="faq-a"><p class="faq-short"><code>card_width</code>·<code>preview_height</code>·<code>gap</code>이다.</p><p>카드는 그 크기로 고정이고 폭이 넓어도 늘지 않는다. 그래야 미리 보기의 비율이 창 폭에 따라 일그러지지 않는다.</p></div></details>
+          <details class="faq"><summary>"고대비" 카드를 더할 수 있나?</summary><div class="faq-a"><p class="faq-short">없다. 카드는 셋 고정이다.</p><p>고대비는 선호가 아니라 OS 상태이고 어떤 선호보다 세다.</p></div></details>
+          <details class="faq"><summary>"시스템"을 골랐는데 OS가 고대비면?</summary><div class="faq-a"><p class="faq-short">고대비가 이긴다.</p><p>고대비가 꺼져 있을 때만 <code>system</code>이 OS의 라이트 앱 설정을 따른다.</p></div></details>
+          <details class="faq"><summary>누를 수 없게(표시 전용으로) 하려면?</summary><div class="faq-a"><p class="faq-short"><code>select</code>를 비운다.</p><p>카드가 눌리지 않고 Tab 자리도 없다. 흐리게 그리는 설정은 없다(<a class="xref" href="#usage-readonly">표시 전용 피커</a>).</p></div></details>
+          <details class="faq"><summary>선택한 카드의 이름을 어떻게 바꾸나?</summary><div class="faq-a"><p class="faq-short"><code>labels</code>의 해당 칸이다. 라이트는 0, 시스템은 1, 다크는 2다.</p><p>열거형 값(<code>system</code>이 0)과 순서가 다르다.</p></div></details>
+        </div>
+      </section>
+
+      <section class="sec" id="related" data-tab="관련">
+        <header class="sec-head">
+          <h2>함께 보는 문서</h2>
+          <p class="lede">고른 선호가 쓰이는 테마, 짝인 강조색 피커, 비슷한 선택 컴포넌트, 긴 조리법이다.</p>
+        </header>
+        <h3>관련 컴포넌트</h3>
+        <ul class="hub-list">
+          <li><a href="c-theme.html#overview"><span class="hub-t">테마</span><span class="hub-d">고른 선호가 선호·고대비·OS 모드와 합쳐 팔레트가 되는 길이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-accent-picker.html#overview"><span class="hub-t">강조색 피커</span><span class="hub-d">같은 헤더의 짝이다. 카탈로그와 시스템 강조색을 색상 견본으로 고른다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-radio-group.html#overview"><span class="hub-t">라디오 그룹</span><span class="hub-d">임의의 값 몇 개 가운데 하나를 라벨로 고르는 선택 묶음이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-segmented-control.html#overview"><span class="hub-t">세그먼트 컨트롤</span><span class="hub-d">한 줄에 붙은 칸 가운데 하나를 고르는 모양이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+        <h3>조리법</h3>
+        <ul class="hub-list">
+          <li><a href="choices.html#build-theme"><span class="hub-t">테마 카드</span><span class="hub-d">고른 선호와 미리 보기 키 컬러를 주고, 고른 값을 메시지로 받아 frame에 싣는 전체 순서다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="theming.html#build-picker"><span class="hub-t">사용자가 테마와 키 컬러를 고르게</span><span class="hub-d">두 피커를 한 설정 화면에 담는 순서와 키 컬러 이름의 언어다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="choices.html#build-readonly"><span class="hub-t">누를 수 없는(표시 전용) 그룹</span><span class="hub-d"><code>select</code>를 비운 그룹이 눌리지도 Tab 자리도 없는 이유다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+        <h3>개념</h3>
+        <ul class="hub-list">
+          <li><a href="input.html#s7"><span class="hub-t">포커스의 규칙</span><span class="hub-d">Tab 자리, 포커스 그룹, 키가 소비되는 순서다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="accessibility.html"><span class="hub-t">접근성</span><span class="hub-d">역할·이름·상태가 OS의 보조 기술에 닿는 길이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="messaging.html"><span class="hub-t">스레드 경계 메시징</span><span class="hub-d"><code>select</code>가 만든 메시지가 logic thread로 가는 길이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="i18n.html"><span class="hub-t">다국어</span><span class="hub-d">라이브러리 언어와 기본 문구를 고르는 법이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+      </section>
+
+      <!-- auto:headers — tools/gen_pages.py가 manifest.json에서 채운다. 손으로 고치지 않는다. -->
+      <section class="sec" id="headers" data-toc="관련 헤더">
+        <header class="sec-head">
+          <h2>이 문서가 다루는 헤더</h2>
+          <p class="lede">이 문서의 내용이 기대는 공개 헤더다. 기호를 누르면 API 찾아보기에서 주석과 선언 원문을 본다.</p>
+        </header>
+        <div class="hdr-list">
+          <div class="hdr">
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/theme_picker_element.h" target="_blank" rel="noopener">include/luil/ui/theme_picker_element.h</a><span class="n">최상위 기호 4</span></div>
+            <div class="hdr-syms"><a href="api.html#theme-picker-config" title="구조체"><span class="kb t">S</span>theme_picker_config</a><a href="api.html#theme-picker-element" title="클래스"><span class="kb t">C</span>theme_picker_element</a><a href="api.html#accent-picker-config" title="구조체"><span class="kb t">S</span>accent_picker_config</a><a href="api.html#accent-picker-element" title="클래스"><span class="kb t">C</span>accent_picker_element</a></div>
+          </div>
+        </div>
+      </section>
+      <!-- /auto:headers -->
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

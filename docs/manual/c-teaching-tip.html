@@ -1,0 +1,790 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>티칭 팁 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — teaching_tip_element로 화면의 한 요소를 꼬리로 가리키는 안내를 만드는 법: 모달과 비모달, 가리킬 자리, 버튼과 닫기, 포커스와 뒤로 가기, 접근성, 문제 해결.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+<style>
+  /* 버튼 한 번의 누름이 지나가는 길 */
+  .ev-path { margin: 0; padding-left: 1.6em; display: grid; gap: 4px; font-size: var(--fs-sm); }
+  .ev-path li::marker { font-family: var(--font-code); color: var(--accent-ink); }
+  .ev-path .who { font-size: var(--fs-xs); color: var(--fg-3); margin-right: 6px; }
+  /* 문제 해결: 원인·해결·확인 */
+  .fix { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; margin: 0 0 6px; font-size: var(--fs-sm); }
+  .fix dt { color: var(--fg-3); font-weight: 600; }
+  .fix dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+  @media (max-width: 480px) { .fix { grid-template-columns: minmax(0, 1fr); gap: 2px; } .fix dd { margin-bottom: 6px; } }
+  /* 다섯 열 표는 좁은 화면에서 줄이지 않고 가로로 넘겨 본다 */
+  .t-wide { min-width: 760px; }
+</style>
+</head>
+<body data-page="c-teaching-tip">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head c-head">
+      <div class="crumbs" data-auto></div>
+      <figure class="c-preview"><img data-preview="teaching-tip" alt="luil이 그린 티칭 팁. 별 아이콘이 있는 '새 기능' 버튼 아래에 꼬리가 버튼을 가리키는 팁이 떠 있다. 제목 '새 기능'과 닫기(×), 두 줄 본문, 강조색 버튼 '써 보기'와 보통 버튼 '나중에'가 보인다" width="320" height="180"></figure>
+      <div class="c-title">
+        <h1>티칭 팁</h1>
+        <p class="summary">화면의 한 요소를 꼬리로 가리키며 설명하는 안내로, 제목·본문·이미지·버튼 둘과 닫기를 담고 앱이 닫을 때까지 남는다. 팝업이 아니라 주 tree 끝에 담는 요소이고, 열림과 가리킬 자리는 앱 상태다.</p>
+        <p class="c-types"><code>teaching_tip_element</code> <code>teaching_tip_config</code> <code>teaching_tip_dismiss_reason</code> <code>teaching_tip_button</code> <code>teaching_tip_target</code></p>
+      </div>
+    </header>
+
+    <div class="doc-body" data-tabs>
+
+      <section class="sec" id="overview" data-tab="개요">
+        <header class="sec-head">
+          <h2>티칭 팁은 닫을 때까지 남는 안내다</h2>
+          <p class="lede">화면의 한 요소를 꼬리로 짚고 설명한다. 열고 닫는 것도, 어디를 가리킬지도 앱이 정한다. 요소는 받은 값으로 그리기만 한다.</p>
+        </header>
+        <div class="prose">
+          <p>처음 쓰는 기능을 알리거나 다음에 할 일을 짚는 안내(coach mark, 온보딩)에 쓴다. 제목, 본문, 선택적 이미지, 행동 버튼 0~2개, 닫기 버튼을 담은 상자가 대상 가까이에 서고 꼬리가 대상을 가리킨다. 호버에 잠깐 뜨는 툴팁과 달리 버튼을 받고, 터치에서도 서며, 앱이 팁을 짓지 않을 때까지 남는다.</p>
+          <p>팝업(<code>ui_popup</code>)이 아니다. <code>ui_frame::popups</code>에 싣지 않고 주 tree의 root 끝에 창 전체 자리로 담는다. 그래서 창 밖으로 걸치지 않고 팝업의 배경 효과도 없다.</p>
+        </div>
+
+        <h3>이 컴포넌트가 맞나</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>하고 싶은 것</th><th>쓰는 것</th><th>고르는 기준</th></tr></thead>
+            <tbody>
+              <tr><td>처음 쓰는 기능을 짚는 안내, 닫을 때까지 남는다</td><td><code>teaching_tip_element</code></td><td>대상을 꼬리로 가리키고 버튼을 둔다</td></tr>
+              <tr><td>호버에 잠깐 뜨는 설명</td><td>툴팁</td><td>호버로만 서고 버튼을 받지 않는다. 터치에는 서지 않는다 (<a class="xref" href="c-tooltip.html#overview">툴팁</a>)</td></tr>
+              <tr><td>닫기 전까지 화면에 남는 상태 알림</td><td>인포 바</td><td>레이아웃 안의 한 줄이고 대상을 가리키지 않는다 (<a class="xref" href="c-info-bar.html#overview">인포 바</a>)</td></tr>
+              <tr><td>잠깐 떴다 사라지는 알림</td><td>토스트</td><td>시간이 지나면 사라진다 (<a class="xref" href="c-toast.html#overview">토스트</a>)</td></tr>
+              <tr><td>답해야 계속되는 확인, 긴 내용의 모달</td><td>다이얼로그·메시지 박스</td><td>창 가운데에 서고 포커스를 가둔다. 대상을 가리키지 않는다 (<a class="xref" href="c-dialog.html#overview">다이얼로그</a> · <a class="xref" href="c-message-box.html#overview">메시지 박스</a>)</td></tr>
+              <tr><td>화면 가장자리에서 올라오는 판</td><td>시트</td><td><a class="xref" href="c-sheet.html#overview">시트</a></td></tr>
+              <tr><td>필드에서 펼쳐지는 판 (메뉴, 목록)</td><td>팝업·드롭다운</td><td>창 밖으로 나갈 수 있다 (<a class="xref" href="c-popup.html#overview">팝업</a> · <a class="xref" href="c-dropdown.html#overview">드롭다운</a>)</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>모달과 비모달</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th></th><th>모달 (<code>modal = true</code>, 기본)</th><th>비모달 (<code>modal = false</code>)</th></tr></thead>
+            <tbody>
+              <tr><td>뒤 화면</td><td>투명한 오버레이가 누름과 휠을 흡수한다. 대상을 눌러도 눌리지 않는다</td><td>그대로 눌린다. 팁의 빈 자리 누름만 흡수한다</td></tr>
+              <tr><td>포커스</td><td>팁 안에 가둔다. 열리면 primary, 없으면 secondary, 없으면 닫기로 들어간다</td><td>옮기지 않는다. 팁의 버튼은 Tab 순서의 끝이다</td></tr>
+              <tr><td>닫는 길</td><td>닫기 버튼, 오버레이 누름, Esc, 뒤로 가기(앱이 싣는다)</td><td>닫기 버튼. 그 밖의 길은 앱이 둔다</td></tr>
+              <tr><td>Esc</td><td><code>dismiss(escape)</code>를 낸다. 앱 정책으로 가지 않는다</td><td>요소가 받지 않는다. 팁 안이든 밖이든 앱 정책의 <code>on_key</code>로 간다</td></tr>
+              <tr><td>닫힌 뒤 포커스</td><td><code>focus_return</code>으로 돌아간다</td><td>쓰이지 않는다. 앱이 요청을 싣는다</td></tr>
+              <tr><td>보조 기술 역할</td><td><code>dialog</code></td><td><code>pane</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>구성</h3>
+        <div class="prose">
+          <p>root(<code>teaching_tip</code>) 아래에 오버레이(<code>teaching_tip_scrim</code>, 모달일 때만)와 몸(<code>teaching_tip_body</code>)이 있다. 몸이 팁 모양과 꼬리, 제목, 본문을 직접 그리고 자식으로 이미지, 닫기, 행동 버튼을 둔다. 위에서 아래로 이미지, 머리 줄(제목과 닫기), 본문, 버튼 줄이고, 빈 부분은 자리도 간격도 갖지 않는다. Tab 순서는 닫기, primary, secondary다.</p>
+        </div>
+
+        <h3>상태는 누가 드는가</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>값</th><th>임자</th><th>싣는 자리</th></tr></thead>
+            <tbody>
+              <tr><td>팁이 열렸는가</td><td>앱</td><td>build가 팁을 짓는가로 정한다. 요소는 열림을 갖지 않는다</td></tr>
+              <tr><td>가리킬 자리</td><td>앱</td><td><code>teaching_tip_config::target</code>. 매 frame 새로 준다</td></tr>
+              <tr><td>연 시각</td><td>앱</td><td><code>opened_at</code>. 나타남 애니메이션의 기준이다</td></tr>
+              <tr><td>닫자는 계기</td><td>요소가 메시지로 알리고 닫는 것은 앱이다</td><td><code>dismiss(reason)</code>의 메시지를 앱이 <code>handle</code>에서 받는다</td></tr>
+              <tr><td>팁의 자리, 꼬리, 줄바꿈</td><td>요소가 arrange마다 계산한다</td><td>— (<code>teaching_tip_element::place</code>)</td></tr>
+              <tr><td>포커스, 호버, 눌림</td><td>input thread의 <code>interaction_controller</code></td><td>— (<code>interaction_snapshot</code>)</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout key"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">행동 버튼은 팁을 닫지 않는다</span>버튼을 누르면 앱이 준 액션이 나갈 뿐이다. 닫을지는 앱이 그 메시지를 받고 정한다. 요소가 열림을 갖지 않으므로 닫는 것도 "다음 frame에 팁을 짓지 않는 것"이다.</div></div>
+      </section>
+
+      <section class="sec" id="usage" data-tab="사용 예">
+        <header class="sec-head">
+          <h2>'새 기능' 버튼을 가리키는 팁을 열고 닫는다</h2>
+          <p class="lede">앱이 열림을 상태로 들고, build가 열려 있을 때만 팁을 짓는다. 닫는 것도 앱이다. <code>examples/demo</code>의 알림 페이지 코드다.</p>
+        </header>
+        <div class="code" data-lang="cpp" data-src="examples/demo/toasts_page.h:99-127" data-path="examples/demo/toasts_page.h" data-start="99"><script type="text/plain">
+    struct tip_open_intent
+    {
+        bool modal { true };
+        luil::ui_element_id opener {};
+    };
+
+    // 안내 풍선이 닫자고 했다 (닫기 단추·덮개·Esc·뒤로 가기).
+    struct tip_dismiss_intent
+    {
+        luil::teaching_tip_dismiss_reason reason { luil::teaching_tip_dismiss_reason::close_button };
+    };
+
+    // 안내 풍선의 행동 단추를 눌렀다. 이 데모는 어느 쪽이든 풍선을 닫는다.
+    struct tip_action_intent
+    {
+        bool primary { true };
+    };
+
+    // 풍선이 가리키는 "새 기능" 단추를 눌렀다.
+    struct tip_target_intent
+    {
+    };
+
+    // 안내 풍선의 owner와 대상 단추다.
+    inline constexpr std::u8string_view tip_owner { u8"toasts/tip" };
+    [[nodiscard]] inline luil::ui_element_id tip_target_id()
+    {
+        return { kind_toast_trigger, u8"toasts/tip-target" };
+    }
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/toasts_page.cpp:527-553" data-path="examples/demo/toasts_page.cpp" data-start="527"><script type="text/plain">
+    std::unique_ptr<luil::ui_element> toasts_page::make_tip()
+    {
+        // 이번 build의 가지가 있을 때만 대상을 찾는다. 쓴 뒤 잊어 다음 frame에 낡은 가지를 읽지 않는다.
+        const luil::ui_element* const branch { page_root_ };
+        page_root_ = nullptr;
+        if (tip_open_ == false)
+        {
+            tip_relabel_ = false;
+            return nullptr;
+        }
+        luil::teaching_tip_config config {};
+        config.owner = std::u8string { tip_owner };
+        if (branch != nullptr)
+            config.target = luil::teaching_tip_target(*branch, tip_target_id());
+        tip_target_found_ = config.target.has_value();
+        tip_relabel_ = branch != nullptr && tip_target_found_ != tip_label_found_;
+        config.side = luil::field_popup_side::below;
+        config.modal = tip_modal_;
+        config.title = u8"새 기능";
+        config.body = u8"새 기능 단추로 바로 시작할 수 있습니다. 덮개 풍선은 바깥을 누르거나 Esc를 치면 닫힙니다.";
+        config.primary = luil::teaching_tip_button { u8"써 보기", luil::make_message_action(tip_action_intent { true }) };
+        config.secondary = luil::teaching_tip_button { u8"나중에", luil::make_message_action(tip_action_intent { false }) };
+        config.dismiss = [](const luil::teaching_tip_dismiss_reason reason) { return luil::make_app_action(tip_dismiss_intent { reason }); };
+        config.focus_return = tip_opener_;
+        config.opened_at = tip_opened_at_;
+        return std::make_unique<luil::teaching_tip_element>(std::move(config));
+    }
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/toasts_page.cpp:210-231" data-path="examples/demo/toasts_page.cpp" data-start="210"><script type="text/plain">
+        if (const auto* const open { message.get<tip_open_intent>() }; open != nullptr)
+        {
+            tip_open_ = true;
+            tip_modal_ = open->modal;
+            tip_opener_ = open->opener;
+            tip_opened_at_ = std::chrono::steady_clock::now();
+            // 명령으로 연 비modal 풍선은 초점을 primary로 옮긴다. 덮개는 가둠의 진입이 옮긴다.
+            if (tip_modal_ == false)
+                request_focus(luil::teaching_tip_element::primary_id(tip_owner));
+            return true;
+        }
+        if (const auto* const dismiss { message.get<tip_dismiss_intent>() }; dismiss != nullptr)
+        {
+            finish_tip(std::u8string { dismiss_word(dismiss->reason) });
+            return true;
+        }
+        if (const auto* const action { message.get<tip_action_intent>() }; action != nullptr)
+        {
+            // 행동 단추는 풍선을 닫지 않는다. 닫는 것은 이 앱의 선택이다.
+            finish_tip(action->primary ? u8"써 보기" : u8"나중에");
+            return true;
+        }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>메시지는 셋이다. 여는 것(<code>tip_open_intent</code>), 닫자는 계기를 나르는 것(<code>tip_dismiss_intent</code>), 행동 버튼을 눌렀다는 것(<code>tip_action_intent</code>). 여는 버튼의 액션이 자기 id(<code>context.element</code>)를 실어 보내 닫힌 뒤 포커스가 돌아갈 자리를 앱이 안다.</li>
+            <li>가리킬 자리는 <code>teaching_tip_target(가지, 대상 id)</code>로 찾는다. 이번 build에서 먼저 레이아웃을 마친 가지의 보이는 자리다. 숨은 가지는 건너뛰고 자르는 조상과 겹친 부분만 본다. 없거나 다 잘렸으면 <code>std::nullopt</code>이고, 그러면 팁은 자리 가운데에 꼬리 없이 선다.</li>
+            <li><code>dismiss</code>가 닫기 버튼·오버레이 누름·Esc를 모두 <code>tip_dismiss_intent</code>로 바꾼다. 어느 계기로 닫혔는지는 <code>reason</code>에 있다.</li>
+            <li>행동 버튼은 팁을 닫지 않는다. 이 데모는 둘 다 닫기로 정했고, 늦게 온 닫기 메시지가 다시 연 팁의 기록을 덮지 않게 열림부터 본다 (아래 <a class="xref" href="#usage-modeless">비모달로 열기</a>).</li>
+            <li><code>opened_at</code>을 주면 나타나는 140ms 동안 투명도가 오르고 꼬리 반대쪽에서 4 논리 픽셀 다가온다. 주지 않거나 OS의 움직임 줄이기가 켜져 있으면 처음부터 끝 모습이다.</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-mount">root 끝에 담기</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/toasts_page.cpp:511-525" data-path="examples/demo/toasts_page.cpp" data-start="511"><script type="text/plain">
+    std::unique_ptr<luil::ui_element> toasts_page::make_overlay()
+    {
+        prune();
+        std::unique_ptr<luil::ui_element> tip { make_tip() };
+        std::unique_ptr<luil::ui_element> stack { make_toast_stack() };
+        if (tip == nullptr)
+            return stack;
+        if (stack == nullptr)
+            return tip;
+        // 둘 다 창 전체를 받는다. 풍선이 뒤라 위에 그려지고 Tab 순서의 끝이다.
+        auto layer { std::make_unique<luil::layer_element>(luil::ui_element_id { kind_layout, u8"toasts/overlay" }) };
+        layer->add(std::move(stack));
+        layer->add(std::move(tip));
+        return layer;
+    }
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:916-923" data-path="examples/demo_main.cpp" data-start="916"><script type="text/plain">
+                // 오버레이들: dialog는 화면을 덮고 토스트는 오른쪽 아래에 쌓인다.
+                basics_.add_overlay(*root, width, height, scale);
+                if (auto toasts { toasts_.make_overlay() }; toasts != nullptr)
+                {
+                    // 풍선은 배치 때 글을 잰다. frame에 싣는 스타일과 같은 포인터라야 테마 페이지의 글자 크기에서 잰 줄과 그린 글이 맞는다.
+                    toasts->arrange({ .slot = { 0.0f, 0.0f, width, height }, .scale = scale, .style = style });
+                    root->add(std::move(toasts));
+                }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>앱은 팁에 모달 다이얼로그처럼 창 전체 자리를 주고(<code>arrange</code>) root의 끝에 담는다. 뒤에 담은 것이 위에 그려지고 Tab 순서의 끝이다. 토스트 더미와 함께 쓰면 <code>layer_element</code>로 겹쳐 담는다 (<a class="xref" href="c-layer.html#overview">레이어</a>).</li>
+            <li>팁은 <code>arrange</code> 때 텍스트를 잰다. frame에 싣는 스타일과 같은 포인터를 <code>arrange</code>에 넘겨야 잰 줄과 그린 텍스트가 맞는다.</li>
+            <li>팁은 root 자리 밖으로 걸치지 않는다. 자리 가장자리에서 8 논리 픽셀 안쪽에 선다.</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-modeless">비모달로 열기</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/toasts_page.cpp:442-452" data-path="examples/demo/toasts_page.cpp" data-start="442"><script type="text/plain">
+    void toasts_page::finish_tip(std::u8string reason)
+    {
+        // 늦게 온 닫기 메시지가 다시 연 풍선의 기록을 덮지 않는다.
+        if (tip_open_ == false)
+            return;
+        tip_open_ = false;
+        tip_last_close_ = std::move(reason);
+        // 비modal은 가둠이 없어 되돌리기가 없다. 연 단추로 초점 요청을 싣는다.
+        if (tip_modal_ == false && tip_opener_ != luil::ui_element_id {})
+            request_focus(tip_opener_);
+    }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>비모달 팁은 오버레이도 가둠도 없어서 열 때 포커스를 옮기지 않는다. 명령으로 열었다면 앱이 <code>ui_frame::focus</code> 요청으로 primary에 옮기고(위 <code>handle</code>의 <code>request_focus</code>는 그 요청을 싣는 데모의 도우미다), 닫을 때 연 버튼으로 되돌린다.</li>
+            <li><code>focus_return</code>은 모달만 쓴다. 비모달의 되돌리기는 위 코드처럼 앱이 요청을 싣는다.</li>
+            <li>앱이 스스로 띄운 안내(사용자 명령 없이 뜬 것)라면 포커스 요청은 싣지 않는다.</li>
+            <li>비모달 팁은 Esc를 받지 않는다. Esc로도 닫으려면 정책의 <code>on_key</code>가 키를 메시지로 바꾸고 <code>handle</code>이 열림을 보고 닫는다. <code>on_key</code>는 input thread에서 불리므로 정책이 열림 상태를 읽지 않는다 (<a class="xref" href="c-button.html#keyboard">버튼의 키보드</a>에 정책 훅의 순서가 있다).</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-image">이미지가 있는 팁 만들기</h3>
+        <div class="code" data-lang="cpp" data-src="tests/accessibility_tests.cpp:1791-1803" data-path="tests/accessibility_tests.cpp" data-start="1791"><script type="text/plain">
+    [[nodiscard]] luil::teaching_tip_config access_tip_config()
+    {
+        const std::array<std::uint8_t, 8> pixels { 255, 0, 0, 255, 0, 0, 255, 255 };
+        luil::teaching_tip_config config {};
+        config.owner = u8"tip";
+        config.title = u8"New";
+        config.body = u8"Body text";
+        config.image = luil::image_config { .image = luil::make_rgba_image(2, 1, pixels), .description = u8"Picture" };
+        config.primary = luil::teaching_tip_button { u8"Try", luil::make_message_action(access_tip_intent {}) };
+        config.secondary = luil::teaching_tip_button { u8"Later", luil::make_message_action(access_tip_intent {}) };
+        config.dismiss = [](const luil::teaching_tip_dismiss_reason) { return luil::make_app_action(access_tip_intent {}); };
+        return config;
+    }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>팁 맨 위의 <code>image</code>는 폭이 안쪽 폭이고 높이가 이미지 비율이다(최대 160 논리 픽셀). 크기를 모르는 이미지는 자리를 갖지 않는다.</li>
+            <li><code>image_config::description</code>이 있을 때만 보조 기술이 읽는다. 비면 장식이다.</li>
+            <li>제목과 본문은 팁 폭에서 줄을 바꾼다. 위의 코드는 버튼과 <code>dismiss</code>까지 모든 부분을 채운 설정이다.</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-lost">대상이 사라졌을 때 닫기</h3>
+        <div class="code" data-lang="cpp" data-label="대상이 보이지 않으면 팁을 짓지 않는다 (직접 작성)" data-compile="pre-tip-lost"><script type="text/plain">
+// 가리키던 요소가 스크롤로 잘렸거나 tree에서 빠졌으면 teaching_tip_target이 nullopt를 돌려준다.
+// 그때 팁을 가운데에 세울지, 짓지 않을지는 앱이 정한다. 여기서는 짓지 않는다.
+// 열림 상태는 그대로이므로 대상이 돌아오면 팁이 다시 선다. 영영 닫으려면 앱이 열림 상태도 지운다.
+[[nodiscard]] std::unique_ptr<luil::ui_element> make_tip_if_visible(const luil::ui_element& page, const luil::ui_element_id& target, luil::teaching_tip_config config)
+{
+    config.target = luil::teaching_tip_target(page, target);
+    if (config.target.has_value() == false)
+        return nullptr;
+    return std::make_unique<luil::teaching_tip_element>(std::move(config));
+}
+</script></div>
+        <script type="text/plain" id="pre-tip-lost" data-prelude>
+#include "luil/ui/teaching_tip_element.h"
+#include <memory>
+#include <utility>
+namespace sample {
+/*SAMPLE*/
+}
+</script>
+        <div class="prose">
+          <ul>
+            <li>데모는 팁을 가운데에 꼬리 없이 세우고 다음 frame의 상태 줄에 "대상 없음"을 적는다 (<code>tests/demo_gallery_tests.cpp:2157-2184</code>). 대상이 보이는지는 <code>config.target.has_value()</code>로 안다.</li>
+            <li>레이아웃을 한 번에 돌리는 앱(<code>make_arranged_tree</code>)은 게시된 tree에서 앞 frame의 자리를 주므로 한 frame 늦다.</li>
+            <li>페이지를 떠나면 팁도 닫는다. 대상이 그 페이지에만 있기 때문이다. 데모는 떠나는 화면을 짓기 전에 <code>close_tip()</code>을 부른다 (<code>examples/demo_main.cpp:577-585</code>).</li>
+          </ul>
+        </div>
+
+        <h3 id="usage-touch">터치 앱: 뒤로 가기와 버튼 크기</h3>
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/toasts_page.cpp:351-359" data-path="examples/mobile_demo/toasts_page.cpp" data-start="351"><script type="text/plain">
+    bool toasts_page::back_closes_tip() const noexcept
+    {
+        return tip_open_ && tip_modal_;
+    }
+
+    luil::input_action toasts_page::back_action() const
+    {
+        return luil::make_app_action(tip_dismiss_intent { luil::teaching_tip_dismiss_reason::back });
+    }
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/app.cpp:301-311" data-path="examples/mobile_demo/app.cpp" data-start="301"><script type="text/plain">
+        // 뒤로 가기는 열린 dialog·시트·덮개 안내 풍선을 먼저 닫고, 그다음 좁은 화면의 페이지를 닫는다. 맨 앞 화면이면 비워
+        // 두어 플랫폼의 기본 동작(앱을 떠나기)을 받는다. popup은 host가 그보다 먼저 닫는다.
+        //  - 비modal 풍선은 닫기 단추로만 닫아 뒤로 가기를 받지 않는다. 페이지를 떠나면 셸이 닫는다.
+        if (shown == page_basics && basics_.dialog_open())
+            frame->back = [action = basics_.back_action()] { return action; };
+        else if (shown == page_sheets && sheets_.sheet_open())
+            frame->back = [action = sheets_.back_action()] { return action; };
+        else if (shown == page_toasts && toasts_.back_closes_tip())
+            frame->back = [action = toasts_.back_action()] { return action; };
+        else if (nested)
+            frame->back = [] { return luil::make_app_action(back_intent {}); };
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/toasts_page.cpp:402-403" data-path="examples/mobile_demo/toasts_page.cpp" data-start="402"><script type="text/plain">
+        // 손가락으로 누르므로 단추 높이와 닫기 한 변을 터치 영역으로 올린다.
+        config.control_size = touch_height;
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>teaching_tip_dismiss_reason::back</code>은 요소가 내지 않는다. 앱이 모달 팁이 열린 동안 <code>ui_frame::back</code>에 그 메시지를 싣는다. 비모달 팁은 뒤로 가기를 받지 않으므로 싣지 않고, 페이지를 떠날 때 셸이 닫는다.</li>
+            <li>뒤로 가기는 열린 다이얼로그·시트·모달 팁을 먼저 닫고, 그다음 좁은 화면의 페이지를 닫는다. 맨 앞 화면이면 비워 두어 플랫폼의 기본 동작을 받는다.</li>
+            <li><code>control_size</code>를 터치 높이로 올리면 행동 버튼의 높이와 닫기 버튼의 한 변이 커진다. 모바일 데모는 44 논리 픽셀을 준다 (<code>tests/mobile_demo_page_tests.cpp:2897-2933</code>).</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="config" data-tab="설정">
+        <header class="sec-head">
+          <h2>설정은 <code>teaching_tip_config</code> 하나다</h2>
+          <p class="lede">선언 원문이다. 주석이 곧 설명서다. 열림과 연 시각, 가리킬 자리를 포함해 모두 앱이 준 값이고 요소가 따로 기억하는 것은 없다.</p>
+        </header>
+
+        <h3 id="config-tip"><code>teaching_tip_config</code></h3>
+        <div class="code tall" data-lang="cpp" data-src="include/luil/ui/teaching_tip_element.h:14-78,80-89,125-130" data-path="include/luil/ui/teaching_tip_element.h" data-start="14"><script type="text/plain">
+    // 안내 풍선의 치수다 (논리 픽셀).
+    inline constexpr float teaching_tip_default_width { 320.0f };
+    // 꼬리의 밑변과 길이다. 꼬리 끝과 대상 사이는 2를 더 띄운다.
+    inline constexpr float teaching_tip_tail_width { 16.0f };
+    inline constexpr float teaching_tip_tail_length { 8.0f };
+    // 풍선이 root 자리 가장자리에서 띄우는 여백이다.
+    inline constexpr float teaching_tip_screen_margin { 8.0f };
+
+    // 풍선을 닫자는 계기다. 무엇을 닫을지는 앱이 정한다.
+    enum class teaching_tip_dismiss_reason
+    {
+        // 닫기 단추를 눌렀다.
+        close_button,
+        // modal일 때 덮개를 눌렀다.
+        outside,
+        // modal일 때 Esc를 눌렀다.
+        escape,
+        // 요소가 아니라 앱이 `ui_frame::back`에서 이 값으로 부른다 (`sheet_dismiss_reason::back`과 같다).
+        back,
+    };
+
+    // 행동 단추 하나다. 정보 막대의 `action_label`·`action` 쌍과 같은 규칙으로 둘 다 있어야 단추가 선다.
+    struct teaching_tip_button
+    {
+        std::u8string text {};
+        ui_action action {};
+    };
+
+    struct teaching_tip_config
+    {
+        // root·덮개·몸·그림의 owner다. 단추의 owner는 이 값, 단위 구분자(U+001F), `close`·`primary`·`secondary`다.
+        std::u8string owner {};
+        // 가리킬 자리다. 물리 픽셀, tree 좌표(`ui_element::bounds()`와 같다)다.
+        //  - 비거나 root 자리와 겹치지 않으면 대상이 없다. 풍선은 자리 가운데에 꼬리 없이 선다 (설계 문서 결정 2).
+        //  - 같은 frame에 먼저 배치한 가지에서 `teaching_tip_target`으로 보이는 자리를 얻어 넣는다 (결정 1).
+        std::optional<rect_f> target {};
+        // 바라는 방향이다. 모자라면 반대, 남은 두 방향 순으로 뒤집는다 (`place_field_popup_at_side`).
+        field_popup_side side { field_popup_side::below };
+        // 참이면 덮개다. 투명한 덮개가 뒤를 막고 초점을 가두며 덮개 누름·Esc가 `dismiss`를 부른다.
+        // 거짓이면 비modal이다. 뒤 화면을 그대로 쓰고 초점을 옮기지 않으며 Esc를 받지 않는다 (결정 4). 닫기 단추로만 닫힌다.
+        bool modal { true };
+        // 제목과 본문이다. 둘 다 풍선 폭에서 줄을 바꾼다. 자리가 모자라면 본문의 줄 수를 줄이고 마지막 줄을 줄인다.
+        std::u8string title {};
+        std::u8string body {};
+        // 풍선 위쪽의 그림이다. 폭은 안쪽 폭이고 높이는 그림 비율이다 (최대 160). 설명이 있을 때만 읽힌다.
+        std::optional<image_config> image {};
+        // 행동 단추 둘이다 (결정 7). primary는 accent, secondary는 normal이다. 누름은 앱 액션이고 풍선을 닫지 않는다.
+        std::optional<teaching_tip_button> primary {};
+        std::optional<teaching_tip_button> secondary {};
+        // 닫자는 메시지다. 비면 닫기 단추가 없다. 덮개는 누름만 흡수하고 Esc는 앱으로 흐른다
+        // (가둠에 dismiss 액션이 없을 때의 controller 규칙이다).
+        std::function<input_action(teaching_tip_dismiss_reason)> dismiss {};
+        // 접근 이름이다. 비면 `title`, 둘 다 비면 기본 문구(안내)다.
+        std::u8string name {};
+        // 닫기 단추의 툴팁이자 이름이다. 비면 기본 문구(닫기)다.
+        std::u8string close_tooltip {};
+        // modal이 닫힌 뒤 초점이 돌아갈 바깥 자리다 (`modal_host_config::focus_return`과 같다). 비modal에서는 쓰이지 않는다.
+        ui_element_id focus_return {};
+        // 연 시각이다. 비면(시계의 처음) 나타남 움직임이 없다 (결정 5).
+        std::chrono::steady_clock::time_point opened_at {};
+        // 풍선의 폭이다. 자리 폭에서 여백 둘을 뺀 값보다 넓으면 그 값으로 줄인다.
+        float width { teaching_tip_default_width };
+        // 행동 단추의 높이와 닫기 단추의 한 변이다. 0이면 `text_button_height`와 24다. 터치 앱이 올린다.
+        float control_size { 0.0f };
+    };
+⋯@80
+    // 풍선이 설 자리다 (물리 픽셀). 배치·그리기·test가 같은 답을 쓴다.
+    struct teaching_tip_placement
+    {
+        // 꼬리를 뺀 둥근 몸통의 사각형이다.
+        rect_f bubble {};
+        // 꼬리가 선 방향이다. 풍선이 대상의 아래에 서면 `below`이고 꼬리는 풍선의 위 변에 선다. 비면 꼬리가 없다.
+        std::optional<field_popup_side> side {};
+        // 꼬리 밑변 가운데의 다른 축 좌표다 (아래·위면 x, 왼쪽·오른쪽이면 y).
+        float tail_center { 0.0f };
+    };
+⋯@125
+    // 배치가 끝난 가지 `root`에서 `id`의 보이는 자리를 찾는다 (물리 픽셀, tree 좌표). 같은 frame에 대상을 먼저 배치한 앱이
+    // `teaching_tip_config::target`에 넣는다 (결정 1).
+    //  - 숨은 가지(`visible()`이 거짓)는 건너뛴다. `ui_tree::visible_bounds`는 숨김을 보지 않으므로 여기서만 nullopt다.
+    //  - 지나온 자르는 조상(`clip_children`)과 겹친 자리만 남긴다. 규칙은 `ui_tree::visible_bounds`와 같다.
+    //  - 없거나 다 잘렸으면 nullopt다. 앱은 그것을 보고 풍선을 닫을지 정한다.
+    [[nodiscard]] std::optional<rect_f> teaching_tip_target(const ui_element& root, const ui_element_id& id);
+</script></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>필드</th><th>기본값</th><th>뜻 · 주의</th></tr></thead>
+            <tbody>
+              <tr><td><code>owner</code></td><td>빈 텍스트</td><td>root·오버레이·몸·이미지의 owner. 버튼의 owner는 이 값, 단위 구분자(U+001F), <code>close</code>·<code>primary</code>·<code>secondary</code>다</td></tr>
+              <tr><td><code>target</code></td><td>없음</td><td>가리킬 자리 (물리 픽셀, tree 좌표). 비거나 root 자리와 겹치지 않으면 가운데에 꼬리 없이 선다</td></tr>
+              <tr><td><code>side</code></td><td><code>below</code></td><td>바라는 방향(<code>field_popup_side</code>의 <code>below</code>·<code>above</code>·<code>left</code>·<code>right</code>). 왼쪽·오른쪽은 화면 기준이다. 모자라면 반대, 남은 두 방향 순으로 뒤집는다</td></tr>
+              <tr><td><code>modal</code></td><td>참</td><td>참이면 오버레이·포커스 가둠·Esc·진입·복귀를 단다. 거짓이면 뒤 화면을 그대로 쓰고 포커스도 Esc도 받지 않는다</td></tr>
+              <tr><td><code>title</code> · <code>body</code></td><td>빈 텍스트</td><td>둘 다 팁 폭에서 줄을 바꾼다. 자리가 모자라면 본문의 줄 수를 줄이고 마지막 줄을 줄임표로 줄인다. 제목·이미지·버튼은 줄이지 않는다</td></tr>
+              <tr><td><code>image</code></td><td>없음</td><td>팁 위쪽의 이미지. 높이는 비율을 따르고 최대 160. 설명이 있어야 보조 기술이 읽는다</td></tr>
+              <tr><td><code>primary</code> · <code>secondary</code></td><td>없음</td><td><code>text</code>와 <code>action</code>이 둘 다 있어야 버튼이 선다. primary는 강조색, secondary는 보통 모양이다. 누름은 앱 액션이고 팁을 닫지 않는다. 위험(danger) 모양은 없다</td></tr>
+              <tr><td><code>dismiss</code></td><td>없음</td><td>닫자는 메시지의 factory. 비면 닫기 버튼이 없고, 오버레이는 누름만 흡수하며, Esc는 앱으로 흐른다</td></tr>
+              <tr><td><code>name</code></td><td>빈 텍스트</td><td>접근 이름. 비면 <code>title</code>, 둘 다 비면 기본 문구 "안내"</td></tr>
+              <tr><td><code>close_tooltip</code></td><td>빈 텍스트</td><td>닫기 버튼의 툴팁이자 접근 이름. 비면 기본 문구 "닫기"</td></tr>
+              <tr><td><code>focus_return</code></td><td>빈 id</td><td>모달이 닫힌 뒤 포커스가 돌아갈 바깥 자리. 비모달에서는 쓰이지 않는다</td></tr>
+              <tr><td><code>opened_at</code></td><td>시계의 처음</td><td>연 시각. 비면 나타남 애니메이션이 없다</td></tr>
+              <tr><td><code>width</code></td><td>320</td><td>팁 폭. 자리 폭에서 여백 둘(8씩)을 뺀 값보다 넓으면 줄인다</td></tr>
+              <tr><td><code>control_size</code></td><td>0</td><td>0이면 행동 버튼 높이는 <code>text_button_height</code>, 닫기 한 변은 24다. 터치 앱이 올린다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <p>기본 문구 "안내"와 "닫기"는 라이브러리 문자열 표에서 온다 (<code>tests/default_text_tests.cpp:183-185</code>). 앱 언어에 맞게 <code>name</code>과 <code>close_tooltip</code>을 주거나 표를 바꾼다 (<a class="xref" href="i18n.html#build-library">기본 문구 덮기</a>).</p>
+        </div>
+
+        <h3 id="config-parts">부분과 id</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>부분</th><th>id의 kind</th><th>뜻</th></tr></thead>
+            <tbody>
+              <tr><td>root</td><td><code>ui_element_kind::teaching_tip</code> + <code>owner</code></td><td>팁 전체. 앱이 준 자리 전체가 bounds다. 모달이면 포커스 가둠이다</td></tr>
+              <tr><td>오버레이</td><td><code>teaching_tip_scrim</code> + <code>owner</code></td><td>모달일 때만. 투명한 판이 누름과 휠을 흡수하고, 누르면 <code>dismiss(outside)</code>다</td></tr>
+              <tr><td>몸</td><td><code>teaching_tip_body</code> + <code>owner</code></td><td>팁 모양과 꼬리, 제목, 본문을 그린다. 빈 자리의 누름을 흡수한다</td></tr>
+              <tr><td>이미지</td><td><code>teaching_tip_image</code> + <code>owner</code></td><td><code>image</code>가 있을 때만</td></tr>
+              <tr><td>닫기</td><td><code>teaching_tip_close</code> · <code>teaching_tip_element::close_id(owner)</code></td><td><code>dismiss</code>가 있을 때만. 아이콘 버튼이고 툴팁과 이름이 <code>close_tooltip</code>이다</td></tr>
+              <tr><td>행동 버튼</td><td><code>teaching_tip_action</code> · <code>primary_id(owner)</code> · <code>secondary_id(owner)</code></td><td><code>text</code>와 <code>action</code>이 있을 때만. 텍스트 버튼이고 기본 버튼은 세우지 않는다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <p>id를 만드는 함수가 있어 앱이 포커스 요청(<code>ui_frame::focus</code>)이나 테스트에서 부분을 찾을 수 있다 (<code>tests/teaching_tip_element_tests.cpp:276-303</code>).</p>
+        </div>
+
+        <h3 id="config-size">자리와 치수</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>규칙</th><th>값</th><th>근거</th></tr></thead>
+            <tbody>
+              <tr><td>방향을 고르는 순서</td><td>바라는 방향 → 반대 → 남은 두 방향. 주 축이 자리에 들어가는 첫 방향에 놓는다</td><td><code>place_field_popup_at_side</code>, <code>teaching_tip_element.cpp:300-302</code></td></tr>
+              <tr><td>네 방향 모두 모자라면</td><td>바라는 방향에 두고 자리 안으로 민다. 꼬리를 그리지 않는다. 대상을 덮을 수 있다</td><td><code>teaching_tip_element.cpp:303-305</code> · <code>tests/teaching_tip_element_tests.cpp:218-236</code></td></tr>
+              <tr><td>대상이 없거나 자리와 겹치지 않음</td><td>자리 가운데에 꼬리 없이 선다</td><td><code>teaching_tip_element.cpp:287-298</code></td></tr>
+              <tr><td>팁과 대상 사이 간격</td><td>꼬리 길이 8 + 틈 2 = 10</td><td><code>teaching_tip_element.cpp:300</code></td></tr>
+              <tr><td>꼬리 밑변</td><td>밑변 16, 길이 8. 가운데는 대상 가운데를 향하되 모서리 반지름 안쪽(끝에서 16)에 멈춘다</td><td><code>teaching_tip_element.cpp:307-318</code> · <code>tests/teaching_tip_element_tests.cpp:206-216</code></td></tr>
+              <tr><td>자리 가장자리 여백</td><td>8</td><td><code>teaching_tip_screen_margin</code></td></tr>
+              <tr><td>안쪽 여백 · 부분 사이 · 제목과 본문 사이 · 버튼 사이</td><td>12 · 8 · 4 · 8</td><td><code>teaching_tip_element.cpp:30-33</code></td></tr>
+              <tr><td>모서리 반지름 · 이미지 최대 높이 · 닫기 기본 한 변</td><td>8 · 160 · 24</td><td><code>teaching_tip_element.cpp:34-36</code></td></tr>
+              <tr><td>나타남</td><td>140ms 동안 투명도 0→1, 꼬리 반대쪽에서 4 다가옴</td><td><code>teaching_tip_element.cpp:375-381</code> · <code>transition_duration</code></td></tr>
+              <tr><td>버튼 줄</td><td>오른쪽 정렬. 한 줄에 들어가지 않으면 안쪽 폭으로 세로로 쌓는다</td><td><code>tests/teaching_tip_element_tests.cpp:305-328</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <p>단위는 논리 픽셀이고 그릴 때 배율을 곱한다. 같은 설정이면 배율 1, 1.5, 2에서 논리 자리가 같다 (<code>tests/teaching_tip_element_tests.cpp:255-274</code>). 네 방향 자리 계산을 직접 만져 보려면 <a class="xref" href="popups.html#lab">필드 팝업 자리 실습</a>의 "네 방향" 모드가 같은 함수(<code>place_field_popup_at_side</code>)를 옮겼다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="events" data-tab="이벤트">
+        <header class="sec-head">
+          <h2>팁은 닫자고 말할 뿐 닫지 않는다</h2>
+          <p class="lede">누름과 키는 앱이 준 factory가 메시지로 바꿔 logic thread의 <code>handle</code>로 보낸다. 닫는 것도, 행동 버튼 뒤에 닫을지도 앱이 정한다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>사용자가 한 일</th><th>나는 것</th><th>스레드</th></tr></thead>
+            <tbody>
+              <tr><td>닫기 버튼을 누르고 같은 버튼 위에서 뗀다</td><td><code>dismiss(close_button)</code></td><td><span class="thread-chip in">input</span></td></tr>
+              <tr><td>(모달) 팁 밖을 누르고 뗀다. 대상 위여도 같다</td><td><code>dismiss(outside)</code>. 뒤 화면의 요소는 눌리지 않는다</td><td><span class="thread-chip in">input</span></td></tr>
+              <tr><td>(모달) Esc</td><td><code>dismiss(escape)</code>. 앱 정책의 <code>on_key</code>로 가지 않는다. <code>dismiss</code>가 비면 앱으로 간다</td><td><span class="thread-chip in">input</span></td></tr>
+              <tr><td>행동 버튼을 누른다. 또는 포커스된 버튼에서 Enter·Space</td><td>그 버튼의 <code>action</code>. 팁을 닫지 않는다</td><td><span class="thread-chip in">input</span></td></tr>
+              <tr><td>Android 뒤로 가기 (모달 팁이 열려 있다)</td><td>앱이 <code>ui_frame::back</code>에 실어 둔 <code>dismiss(back)</code></td><td><span class="thread-chip ui">UI</span></td></tr>
+              <tr><td>(비모달) Esc</td><td>요소는 아무것도 내지 않는다. 앱 정책의 <code>on_key</code>로 간다</td><td><span class="thread-chip in">input</span></td></tr>
+              <tr><td>(비모달) 팁 밖을 누른다</td><td>팁은 아무 일도 하지 않는다. 뒤 화면의 요소가 그대로 받는다</td><td>—</td></tr>
+              <tr><td>팁 몸의 빈 자리를 누른다</td><td>없음. 흡수만 한다</td><td>—</td></tr>
+              <tr><td>보조 기술 Invoke (버튼)</td><td>같은 액션</td><td><span class="thread-chip ui">UI</span> → <span class="thread-chip in">input</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>닫기 버튼 한 번의 누름이 지나가는 길</h3>
+        <ol class="ev-path">
+          <li><span class="who">사용자</span>닫기 버튼을 누르고 같은 버튼 위에서 뗀다. 또는 포커스가 선 버튼에서 Space·Enter를 친다.</li>
+          <li><span class="who">input thread</span>닫기 버튼의 <code>left_click</code> 액션, 곧 <code>dismiss(close_button)</code>를 부르는 액션이 불린다 (<code>teaching_tip_element.cpp:68-71,409</code>).</li>
+          <li><span class="who">input thread</span>앱의 factory가 메시지를 지어 <code>input_action</code> 목록으로 돌려준다.</li>
+          <li><span class="who">logic thread</span>앱의 <code>handle</code>이 메시지를 받아 열림을 지운다. 비모달이면 포커스를 연 버튼으로 요청한다.</li>
+          <li><span class="who">logic thread</span>다음 frame이 팁을 짓지 않는다. 그제야 화면에서 사라진다.</li>
+        </ol>
+
+        <h3>앱이 할 일</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>받은 메시지</th><th>앱이 할 일 (logic thread)</th></tr></thead>
+            <tbody>
+              <tr><td><code>dismiss(reason)</code>의 메시지</td><td>열림을 지운다. 비모달이면 포커스를 연 자리로 요청한다. <code>reason</code>이 필요하면 기록한다. 이미 닫혔으면 무시한다</td></tr>
+              <tr><td>행동 버튼의 메시지</td><td>그 일을 한다. 팁을 닫을지는 앱이 정한다. 닫으려면 같은 길로 열림을 지운다</td></tr>
+              <tr><td><code>dismiss(back)</code></td><td>앱이 <code>ui_frame::back</code>에 실은 메시지다. 받으면 닫는다</td></tr>
+              <tr><td>(여는 계기)</td><td>열림, 모달 여부, 연 버튼의 id, 연 시각을 상태에 적는다. 비모달이면 포커스를 primary로 요청한다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">액션은 input thread나 UI thread에서 불린다</span><code>dismiss</code>와 버튼 액션 람다는 앱 상태를 참조로 잡지 않는다. build 때의 값을 <strong>값으로 캡처</strong>해 메시지만 짓는다. 상태를 바꾸는 곳은 logic thread의 <code>handle</code> 하나다 (<a class="xref" href="messaging.html#s9">input_action</a>).</div></div>
+      </section>
+
+      <section class="sec" id="keyboard" data-tab="키보드·접근성">
+        <header class="sec-head">
+          <h2>모달은 포커스를 가두고, 비모달은 건드리지 않는다</h2>
+          <p class="lede">모달 팁의 키는 포커스 가둠이 받고, 비모달 팁은 키를 받지 않는다. 보조 기술에는 모달이 대화상자(<code>dialog</code>), 비모달이 영역(<code>pane</code>)으로 읽힌다.</p>
+        </header>
+
+        <h3>키</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>형태</th><th>키·때</th><th>동작</th><th>근거</th></tr></thead>
+            <tbody>
+              <tr><td>모달</td><td>열림</td><td>포커스가 primary로 들어간다. 없으면 secondary, 없으면 닫기. 셋 다 없으면 자동 포커스가 없다</td><td><code>tests/teaching_tip_element_tests.cpp:384-463</code></td></tr>
+              <tr><td>모달</td><td>Tab · Shift+Tab</td><td>팁 안을 돈다. 순서는 닫기, primary, secondary다</td><td><code>tests/teaching_tip_element_tests.cpp:384-425</code></td></tr>
+              <tr><td>모달</td><td>Esc</td><td><code>dismiss(escape)</code>. 앱으로 흐르지 않는다. <code>dismiss</code>가 비면 앱으로 흐른다</td><td><code>tests/teaching_tip_element_tests.cpp:384-442</code></td></tr>
+              <tr><td>모달</td><td>Enter · Space</td><td>포커스된 버튼을 누른다. 기본 버튼은 세우지 않는다</td><td><code>teaching_tip_element.cpp:413</code></td></tr>
+              <tr><td>모달</td><td>닫힘</td><td>가둠이 사라지면 <code>focus_return</code>으로 포커스가 돌아간다</td><td><code>tests/teaching_tip_element_tests.cpp:384-425</code></td></tr>
+              <tr><td>비모달</td><td>열림</td><td>포커스를 옮기지 않는다. 버튼은 Tab 순서의 끝이다 (root 끝에 담겨서)</td><td><code>tests/teaching_tip_element_tests.cpp:465-515</code></td></tr>
+              <tr><td>비모달</td><td>Esc</td><td>팁 안이든 밖이든 앱 정책의 <code>on_key</code>로 흐른다</td><td><code>tests/teaching_tip_element_tests.cpp:465-515</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <ul>
+            <li>키를 받는 것은 팁이 아니라 팁 안의 버튼과 가둠이다. 텍스트 입력 칸이 없어 Esc를 먼저 쓰는 처리기가 팁 안에 없다.</li>
+            <li>모달 팁의 포커스 가둠은 root가 맡는다. 여러 가둠이 겹치면 tree에서 마지막에 보이는 것이 이긴다. 한 번에 하나만 띄우는 것은 앱 몫이다.</li>
+          </ul>
+        </div>
+
+        <h3>보조 기술이 읽는 것</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>부분</th><th>역할</th><th>이름</th></tr></thead>
+            <tbody>
+              <tr><td>root</td><td>모달 <code>dialog</code>, 비모달 <code>pane</code></td><td><code>name</code> → <code>title</code> → 기본 문구 "안내"</td></tr>
+              <tr><td>몸</td><td>본문이 있으면 <code>static_text</code>, 없으면 구조(<code>none</code>)</td><td>전체 본문. 화면에서 줄여도 이름은 전체다</td></tr>
+              <tr><td>이미지</td><td><code>image</code></td><td><code>image_config::description</code>. 비면 읽히지 않는다</td></tr>
+              <tr><td>닫기 버튼</td><td><code>button</code> (Invoke)</td><td><code>close_tooltip</code>, 비면 "닫기". 도움말도 같은 텍스트다</td></tr>
+              <tr><td>행동 버튼</td><td><code>button</code> (Invoke)</td><td><code>primary</code>·<code>secondary</code>의 <code>text</code></td></tr>
+              <tr><td>오버레이</td><td>접근 tree에 서지 않는다</td><td>—</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <ul>
+            <li>접근 tree의 순서는 root, 몸, 이미지, 닫기, primary, secondary다. 이미지와 버튼의 부모는 몸이다 (<code>tests/accessibility_tests.cpp:1806-1835</code>).</li>
+            <li>이름은 <code>teaching_tip_element::accessibility</code>가 만든다 (<code>teaching_tip_element.cpp:636-642</code>). <code>name</code>·<code>title</code>이 모두 비면 기본 문구다 (<code>tests/accessibility_tests.cpp:1838-1862</code>).</li>
+            <li>나타남을 알리는 알림은 없다. 앱이 스스로 띄운 비모달 팁은 보조 기술에 읽히지 않는다. 모달은 진입 포커스가 옮겨 가면서 창 이름이 함께 읽히기를 기대하는 설계이고, 실제 스크린 리더로 들어 보지는 않았다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="platforms" data-tab="플랫폼">
+        <header class="sec-head">
+          <h2>팁 코드는 하나, 다른 것은 뒤로 가기와 접근성 다리다</h2>
+          <p class="lede">티칭 팁은 tree 안의 요소라 플랫폼 코드가 없다 (<code>teaching_tip_element.cpp</code>에 플랫폼 분기가 없다). 차이는 앱이 연결하는 뒤로 가기와 터치 크기, 보조 기술의 번역이다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t t-wide">
+            <thead><tr><th>항목</th><th>Windows</th><th>macOS</th><th>iOS</th><th>Android</th></tr></thead>
+            <tbody>
+              <tr><td>그리기·자리·가둠·애니메이션</td><td colspan="4">같은 코드다. 창 client 안에만 그린다</td></tr>
+              <tr><td>뒤로 가기 (<code>ui_frame::back</code>)</td><td>부르지 않는다. 앱 바의 뒤로 버튼이 같은 일을 한다</td><td colspan="2">읽는 코드를 찾지 못했다</td><td>읽는다. 모달 팁이 열린 동안 앱이 싣는다</td></tr>
+              <tr><td>터치 크기</td><td colspan="2">앱이 정한다 (기본 버튼 28, 닫기 24)</td><td colspan="2">앱이 <code>control_size</code>를 올린다 (모바일 데모는 44)</td></tr>
+              <tr><td>접근성 역할</td><td>모달 <code>dialog</code> → Window, 비모달 <code>pane</code> → Pane</td><td>둘 다 <code>AXGroup</code>. 모달은 <code>AXApplicationDialog</code>를 더한다</td><td>의미 그룹. 모달 안에서 VoiceOver 이스케이프가 Esc 키를 낸다</td><td>소비하는 코드가 없다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <ul>
+            <li><strong>뒤로 가기</strong>: <code>ui_frame::back</code>을 읽는 host는 코드에서 Android뿐이다 (<code>android_app.cpp:1078,1585</code>). Windows 데스크톱 창은 부르지 않는다고 헤더가 적는다 (<code>app_host.h:507-511</code>). 팁을 뒤로 가기로 닫는 길은 앱이 이어야 한다.</li>
+            <li><strong>VoiceOver 이스케이프(iOS)</strong>: <code>dialog</code> 역할 안에서 두 손가락 Z 쓸기가 Esc 키를 낸다. 모달 팁에서는 그것이 <code>dismiss(escape)</code>가 된다 (<code>accessibility_ios.mm:870-897</code>). 코드로 읽은 것이고 실제 기기에서 돌려 보지 않았다.</li>
+            <li><strong>움직임 줄이기</strong>: OS의 설정이 켜져 있으면 나타남 애니메이션이 없고 <code>next_update</code>도 프레임을 청하지 않는다 (<code>tests/teaching_tip_element_tests.cpp:517-529</code>, <a class="xref" href="motion.html">애니메이션</a>).</li>
+            <li><strong>창 밖</strong>: 팁은 root 자리 안에만 선다. 창 밖으로 걸치지 않는다. 창 밖에 떠야 한다면 팝업이다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="troubleshooting" data-tab="문제 해결">
+        <header class="sec-head">
+          <h2>팁이 조용히 틀릴 때</h2>
+          <p class="lede">오류 없이 팁이 안 보이거나, 엉뚱한 데 서거나, 포커스와 Esc가 기대와 다르게 도는 자리들이다. 문제 상황마다 원인, 해결, 확인 방법을 적었다.</p>
+        </header>
+
+        <h3>팁을 열었는데 아무것도 안 보인다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>팁은 앱이 build마다 짓는 요소다. 열림 상태가 거짓이면 짓지 않아 요소가 없다. 짓더라도 root의 끝이 아니라 중간에 담으면 뒤에 담긴 요소가 위에 그려져 가린다. 작은 자리로 <code>arrange</code>하면 팁이 그 자리 안에 갇힌다. root는 앱이 준 자리 전체를 받고 팁은 그 자리 밖으로 걸치지 않는다.</dd>
+          <dt>해결</dt><dd>열림 상태가 참일 때만 짓고, 창 전체 자리를 주어 root의 마지막 자식으로 담는다.</dd>
+          <dt>확인</dt><dd>게시한 tree에서 <code>ui_element_id { ui_element_kind::teaching_tip, owner }</code>가 찾아지고, 몸(<code>teaching_tip_body</code>)의 <code>bounds()</code>가 창 안에 있다.</dd>
+        </dl>
+
+        <h3>꼬리가 대상을 가리키지 않고 팁이 가운데에 선다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd><code>target</code>이 비었거나 root 자리와 겹치지 않는다. 앱이 주지 않았거나, <code>teaching_tip_target</code>이 <code>std::nullopt</code>를 돌려준 것이다. 대상이 숨었거나, 자르는 조상에 다 잘렸거나, 그 id가 이번 가지에 없을 때다.</dd>
+          <dt>해결</dt><dd>대상의 레이아웃을 먼저 마친 가지에서 <code>teaching_tip_target(가지, id)</code>로 찾아 <code>target</code>에 준다. 대상의 id가 가지 안의 요소 id와 같은지 본다.</dd>
+          <dt>확인</dt><dd><code>config.target.has_value()</code>가 참이다. <code>teaching_tip_element::place(config, 측정 문맥, 자리).side</code>에 방향이 있다.</dd>
+        </dl>
+
+        <h3>대상 옆인데 꼬리가 없다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>네 방향 모두 자리가 모자랐다. 바라는 방향에 두고 자리 안으로 밀었으면 꼬리가 대상을 바로 가리킬 수 없어 그리지 않는다. 이때 팁이 대상을 덮을 수 있다.</dd>
+          <dt>해결</dt><dd>창을 키우거나, 팁의 <code>width</code>와 본문을 줄이거나, 대상 쪽에 팁이 들어갈 자리를 둔다.</dd>
+          <dt>확인</dt><dd><code>place(...).side</code>가 비어 있다. 모자란 경우는 <code>tests/teaching_tip_element_tests.cpp:218-236</code>의 테스트가 잠근다.</dd>
+        </dl>
+
+        <h3>대상이 움직이는데 팁이 한 frame 늦게 따라온다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd><code>target</code>은 앱이 매 frame 준다. 레이아웃을 한 번에 돌리는 앱은 게시된 tree에서 앞 frame의 자리를 주므로 한 frame 늦다. 가지 포인터를 frame 밖으로 들고 다니면 다음 build에서 낡은 가지를 읽는다.</dd>
+          <dt>해결</dt><dd>대상의 레이아웃을 먼저 마친 가지가 있는 build 안에서 찾고, 쓴 뒤에는 포인터를 잊는다. 데모의 <code>page_root_</code>가 그렇게 한다. 한 frame 늦음이 거슬리면 대상의 레이아웃을 먼저 마치는 구조로 바꾼다.</dd>
+          <dt>확인</dt><dd>스크롤로 대상을 내보내면 그 frame의 팁은 꼬리 없이 가운데에 서고, 다음 frame의 상태 줄이 "대상 없음"을 적는다. 이 한 frame의 간격을 데모 테스트가 확인한다 (<code>tests/demo_gallery_tests.cpp:2157-2184</code>).</dd>
+        </dl>
+
+        <h3>행동 버튼을 눌러도 팁이 안 닫힌다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>행동 버튼은 팁을 닫지 않는다. 앱 액션만 낸다. 닫는 것은 앱의 선택이다.</dd>
+          <dt>해결</dt><dd>버튼의 메시지를 받은 <code>handle</code>이 열림을 지운다. 비모달이면 포커스를 연 버튼으로 요청한다.</dd>
+          <dt>확인</dt><dd>버튼을 누른 다음 frame에 팁 요소가 tree에 없다.</dd>
+        </dl>
+
+        <h3>비모달 팁이 Esc로 안 닫힌다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>비모달 팁은 Esc를 받지 않는다. 팁 안이든 밖이든 Esc는 앱 정책의 <code>on_key</code>로 흐른다 (<code>tests/teaching_tip_element_tests.cpp:465-515</code>).</dd>
+          <dt>해결</dt><dd>Esc가 필요하면 정책의 <code>on_key</code>가 키를 메시지로 바꾸고 <code>handle</code>이 열림을 보고 닫는다. <code>on_key</code>는 input thread에서 불리므로 정책이 열림 상태를 직접 읽지 않는다.</dd>
+          <dt>확인</dt><dd>Esc를 치면 앱의 메시지가 오고 다음 frame에 팁이 없다.</dd>
+        </dl>
+
+        <h3>모달 팁의 오버레이를 눌러도 안 닫히고 닫기 버튼이 없다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd><code>dismiss</code>가 비어 있다. 닫기 버튼을 짓지 않고, 오버레이는 누름만 흡수하며, Esc는 앱으로 흐른다 (<code>tests/teaching_tip_element_tests.cpp:427-442</code>).</dd>
+          <dt>해결</dt><dd><code>dismiss</code>를 준다. 사용자가 닫을 길이 없는 안내가 필요한 것이 아니라면 닫기 계기를 앱 메시지로 바꾸는 factory를 단다.</dd>
+          <dt>확인</dt><dd><code>ui_tree::find</code>로 찾은 root의 <code>dismiss_action()</code>이 <code>nullptr</code>이 아니다. 닫기 버튼(<code>close_id(owner)</code>)이 tree에 있다.</dd>
+        </dl>
+
+        <h3>모달 팁을 닫았는데 포커스가 엉뚱하다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd><code>focus_return</code>이 비었거나, 닫힌 뒤 그 id가 tree에 없다. 비모달은 <code>focus_return</code>을 쓰지 않아 돌아가는 곳이 없다. 버튼이 하나도 없고 <code>dismiss</code>도 없으면 모달이어도 들어갈 자리가 없어 처음부터 자동 포커스가 없다.</dd>
+          <dt>해결</dt><dd>여는 버튼의 액션이 자기 id를 메시지로 실어 보내고, 앱이 그것을 <code>focus_return</code>에 준다. 비모달은 닫을 때 <code>ui_frame::focus</code>로 요청한다. 버튼이나 닫기 중 하나는 둔다.</dd>
+          <dt>확인</dt><dd>닫은 다음 <code>interaction_snapshot::focused</code>가 여는 버튼의 id다 (<code>tests/teaching_tip_element_tests.cpp:384-425</code>).</dd>
+        </dl>
+
+        <h3>Android 뒤로 가기가 팁 대신 페이지를 닫는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd><code>dismiss(back)</code>은 요소가 내지 않는다. 앱이 <code>ui_frame::back</code>에 싣지 않으면 뒤로 가기는 앱의 다른 동작(페이지 닫기, Activity 끝내기)으로 간다. 비모달 팁은 뒤로 가기를 받지 않는 것이 정해진 동작이다.</dd>
+          <dt>해결</dt><dd>모달 팁이 열린 동안 <code>frame-&gt;back</code>에 <code>teaching_tip_dismiss_reason::back</code> 메시지를 싣는다. 열린 다이얼로그·시트가 있으면 그것이 먼저다.</dd>
+          <dt>확인</dt><dd>모바일 데모의 테스트가 모달이면 닫고 비모달이면 지나치는 것을 확인한다 (<code>tests/mobile_demo_page_tests.cpp:2935-2955</code>).</dd>
+        </dl>
+
+        <h3>닫기 메시지가 늦게 와서 다시 연 팁의 기록을 덮는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>같은 팁에 닫는 계기가 잇달아 온다(오버레이 누름 직후의 행동 버튼, 옛 frame의 tree에서 나온 액션). logic thread는 메시지를 순서대로 받으므로 이미 닫힌 팁이나 다시 열린 팁에 옛 닫기가 닿을 수 있다.</dd>
+          <dt>해결</dt><dd>닫기 메시지를 처리하기 전에 열림부터 본다. 이미 닫혔으면 아무것도 하지 않는다. 데모의 <code>finish_tip</code>이 그렇게 한다.</dd>
+          <dt>확인</dt><dd>바깥 누름으로 닫은 뒤 늦게 온 닫기가 마지막 닫힘 기록을 덮지 않는다 (<code>tests/demo_gallery_tests.cpp:2073-2127</code>).</dd>
+        </dl>
+
+        <h3>본문이 잘리거나 줄임표로 끝난다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>자리가 모자라면 본문의 줄 수를 줄이고 마지막 줄을 줄임표로 줄인다. 제목, 이미지, 버튼은 줄이지 않는다. 자리는 root 높이에서 위아래 여백 8씩을 뺀 값이다.</dd>
+          <dt>해결</dt><dd>본문을 줄이거나 팁 폭을 넓히거나 창을 키운다. 이미지가 높으면 먼저 줄인다.</dd>
+          <dt>확인</dt><dd><code>place(...).bubble.height</code>가 자리의 높이 안이다 (<code>tests/teaching_tip_element_tests.cpp:238-253</code>). 보조 기술이 읽는 이름은 줄이지 않은 전체 본문이다.</dd>
+        </dl>
+
+        <h3 id="faq">자주 묻는 질문</h3>
+        <div class="faq-list">
+          <details class="faq"><summary>티칭 팁을 <code>ui_frame::popups</code>에 넣어야 하나?</summary><div class="faq-a"><p class="faq-short">아니다. 주 tree root 끝에 창 전체 자리로 놓아 담는다.</p><p>그래서 창 밖으로 나가지 않고 팝업의 배경 효과도 없다. 데모는 토스트 더미와 함께 <code>layer_element</code>로 담는다 (<a class="xref" href="#usage-mount">root 끝에 담기</a>).</p></div></details>
+          <details class="faq"><summary>팁이 가리킬 자리는 어떻게 구하나?</summary><div class="faq-a"><p class="faq-short"><code>teaching_tip_target(가지, 대상 id)</code>.</p><p>이번 build에서 먼저 레이아웃을 마친 가지에서 찾는다. 다 잘렸으면 <code>std::nullopt</code>이고, 팁은 가운데에 꼬리 없이 선다. 닫을지는 앱이 정한다 (<a class="xref" href="#usage-lost">대상이 사라졌을 때 닫기</a>).</p></div></details>
+          <details class="faq"><summary>모달과 비모달 중 무엇을 쓰나?</summary><div class="faq-a"><p class="faq-short">사용자가 팁을 읽고 닫기 전에는 뒤 화면을 쓰지 않아도 되면 모달, 일하는 도중에 곁에서 알리려면 비모달이다.</p><p>모달은 오버레이가 뒤를 막고 포커스를 가둬서 Esc·바깥 누름·뒤로 가기로 닫힌다. 비모달은 닫기 버튼으로만 닫히고 Esc는 앱이 정한다 (<a class="xref" href="#overview">모달과 비모달</a>).</p></div></details>
+          <details class="faq"><summary>비모달 팁을 Esc로 닫고 싶다.</summary><div class="faq-a"><p class="faq-short">정책의 <code>on_key</code>가 Esc를 메시지로 바꾸고 <code>handle</code>이 열림을 보고 닫는다.</p><p>비모달 팁은 Esc를 받지 않는다. 오버레이가 있는 모달 팁만 Esc를 <code>dismiss(escape)</code>로 받는다.</p></div></details>
+          <details class="faq"><summary>안드로이드 뒤로 가기로 팁을 닫으려면?</summary><div class="faq-a"><p class="faq-short">모달 팁이 열린 동안 <code>ui_frame::back</code>에 <code>dismiss(back)</code> 메시지를 싣는다.</p><p><code>teaching_tip_dismiss_reason::back</code>은 요소가 내지 않는다. 앱이 <code>ui_frame::back</code>으로 잇는다 (<a class="xref" href="#usage-touch">터치 앱</a>).</p></div></details>
+          <details class="faq"><summary>행동 버튼을 셋 이상, 또는 위험 모양으로 둘 수 있나?</summary><div class="faq-a"><p class="faq-short">없다. 버튼은 primary와 secondary 둘이고, 모양은 강조색과 보통뿐이다.</p><p>되돌릴 수 없는 일을 묻는 자리는 메시지 박스다 (<a class="xref" href="c-message-box.html#overview">메시지 박스</a>).</p></div></details>
+          <details class="faq"><summary>스크린 리더가 팁을 읽나?</summary><div class="faq-a"><p class="faq-short">모달은 대화상자로, 비모달은 영역으로 읽힌다. 나타났다는 알림은 없다.</p><p>앱이 스스로 띄운 비모달 팁은 읽히지 않는다. 실제 스크린 리더로 들어 보지는 않았다 (<a class="xref" href="#keyboard">키보드·접근성</a>).</p></div></details>
+          <details class="faq"><summary>나타나는 애니메이션을 없애려면?</summary><div class="faq-a"><p class="faq-short"><code>opened_at</code>을 주지 않는다.</p><p>비면 나타남이 없다. OS의 움직임 줄이기가 켜져 있으면 <code>opened_at</code>이 있어도 처음부터 끝 모습이다.</p></div></details>
+        </div>
+      </section>
+
+      <section class="sec" id="related" data-tab="관련">
+        <header class="sec-head">
+          <h2>함께 보는 문서</h2>
+          <p class="lede">비슷한 컴포넌트, 팁을 만드는 조리법, 팁이 기대는 개념 문서다.</p>
+        </header>
+        <h3>관련 컴포넌트</h3>
+        <div class="prose"><ul>
+          <li><a class="xref" href="c-tooltip.html#overview">툴팁</a> — 호버로만 서는 설명. 버튼과 포커스를 받지 않는다.</li>
+          <li><a class="xref" href="c-popup.html#overview">팝업</a> — 창 밖으로 나갈 수 있는 표면. 티칭 팁은 팝업이 아니다.</li>
+          <li><a class="xref" href="c-dialog.html#overview">다이얼로그</a> · <a class="xref" href="c-message-box.html#overview">메시지 박스</a> — 같은 포커스 가둠을 쓰는 모달. 대상을 가리키지 않는다.</li>
+          <li><a class="xref" href="c-info-bar.html#overview">인포 바</a> · <a class="xref" href="c-toast.html#overview">토스트</a> — 같은 알림 계열. 닫기와 동작 버튼의 규칙이 비슷하다.</li>
+          <li><a class="xref" href="c-sheet.html#overview">시트</a> — 같은 방식의 닫기 계기(<code>sheet_dismiss_reason::back</code>)를 가진 가장자리 판.</li>
+          <li><a class="xref" href="c-layer.html#overview">레이어</a> — 팁과 토스트 더미를 겹쳐 root 끝에 담는 레이아웃.</li>
+          <li><a class="xref" href="c-image.html#overview">이미지</a> — 팁 위쪽에 싣는 <code>image_config</code>.</li>
+        </ul></div>
+        <h3>조리법</h3>
+        <div class="prose"><ul>
+          <li><a class="xref" href="popups.html#build-tip">티칭 팁 만들기</a> — 같은 데모 코드의 긴 설명. 모달·비모달, 모바일 뒤로 가기까지.</li>
+          <li><a class="xref" href="popups.html#lab">필드 팝업 자리 실습</a> — 팁이 쓰는 네 방향 자리 함수를 만져 본다.</li>
+        </ul></div>
+        <h3>개념</h3>
+        <div class="prose"><ul>
+          <li><a class="xref" href="ui-tree.html">불변 UI tree</a> — frame마다 다시 짓는 tree, id, 그리기 순서와 Tab 순서.</li>
+          <li><a class="xref" href="messaging.html">스레드 경계 메시징</a> — 액션이 돌려준 메시지가 logic thread로 가는 길.</li>
+          <li><a class="xref" href="input.html#s7">입력과 포커스 — 포커스의 규칙</a> — Tab, 그룹, 가둠.</li>
+          <li><a class="xref" href="accessibility.html">접근성</a> — 역할·이름이 보조 기술에 가는 길.</li>
+          <li><a class="xref" href="motion.html">애니메이션</a> — 움직임 줄이기와 전환 시간.</li>
+        </ul></div>
+      </section>
+
+      <!-- auto:headers — tools/gen_pages.py가 manifest.json에서 채운다. 손으로 고치지 않는다. -->
+      <section class="sec" id="headers" data-toc="관련 헤더">
+        <header class="sec-head">
+          <h2>이 문서가 다루는 헤더</h2>
+          <p class="lede">이 문서의 내용이 기대는 공개 헤더다. 기호를 누르면 API 찾아보기에서 주석과 선언 원문을 본다.</p>
+        </header>
+        <div class="hdr-list">
+          <div class="hdr">
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/field_popup.h" target="_blank" rel="noopener">include/luil/ui/field_popup.h</a><span class="n">최상위 기호 8</span></div>
+            <div class="hdr-syms"><a href="api.html#field-popup-alignment" title="열거형"><span class="kb e">E</span>field_popup_alignment</a><a href="api.html#field-popup-anchor" title="구조체"><span class="kb t">S</span>field_popup_anchor</a><a href="api.html#field-popup-position" title="구조체"><span class="kb t">S</span>field_popup_position</a><a href="api.html#place-field-popup" title="함수"><span class="kb f">f</span>place_field_popup</a><a href="api.html#field-popup-key-handler" title="함수"><span class="kb f">f</span>field_popup_key_handler</a><a href="api.html#field-popup-side" title="열거형"><span class="kb e">E</span>field_popup_side</a><a href="api.html#field-popup-side-position" title="구조체"><span class="kb t">S</span>field_popup_side_position</a><a href="api.html#place-field-popup-at-side" title="함수"><span class="kb f">f</span>place_field_popup_at_side</a></div>
+          </div>
+          <div class="hdr">
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/teaching_tip_element.h" target="_blank" rel="noopener">include/luil/ui/teaching_tip_element.h</a><span class="n">최상위 기호 10</span></div>
+            <div class="hdr-syms"><a href="api.html#teaching-tip-default-width" title="상수"><span class="kb ">k</span>teaching_tip_default_width</a><a href="api.html#teaching-tip-tail-width" title="상수"><span class="kb ">k</span>teaching_tip_tail_width</a><a href="api.html#teaching-tip-tail-length" title="상수"><span class="kb ">k</span>teaching_tip_tail_length</a><a href="api.html#teaching-tip-screen-margin" title="상수"><span class="kb ">k</span>teaching_tip_screen_margin</a><a href="api.html#teaching-tip-dismiss-reason" title="열거형"><span class="kb e">E</span>teaching_tip_dismiss_reason</a><a href="api.html#teaching-tip-button" title="구조체"><span class="kb t">S</span>teaching_tip_button</a><a href="api.html#teaching-tip-config" title="구조체"><span class="kb t">S</span>teaching_tip_config</a><a href="api.html#teaching-tip-placement" title="구조체"><span class="kb t">S</span>teaching_tip_placement</a><a href="api.html#teaching-tip-element" title="클래스"><span class="kb t">C</span>teaching_tip_element</a><a href="api.html#teaching-tip-target" title="함수"><span class="kb f">f</span>teaching_tip_target</a></div>
+          </div>
+        </div>
+      </section>
+      <!-- /auto:headers -->
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>
