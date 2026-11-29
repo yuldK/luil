@@ -163,6 +163,14 @@
 // 선언만 담은 헤더라 다른 플랫폼에서 include해도 컴파일된다.
 #include "luil/android/android_app.h"
 
+// macOS platform 조립이다 (AppKit 앱 실행).
+// 선언만 담은 헤더라 다른 플랫폼에서 include해도 컴파일된다. 부르면 macOS에서만 링크된다.
+#include "luil/macos/macos_app.h"
+
+// iOS platform 조립이다 (UIKit 앱 실행).
+// 선언만 담은 헤더라 다른 플랫폼에서 include해도 컴파일된다. 부르면 iOS에서만 링크된다.
+#include "luil/ios/ios_app.h"
+
 // HTTP 요청·답이다 (값과 몸 판정, 그리고 WinHTTP 위의 비동기 client).
 #include "luil/net/http_body.h"
 #include "luil/net/http_client.h"
