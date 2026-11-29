@@ -74,6 +74,9 @@
 준비물(이 맥 기준): Python 3.10 이상, C++20 컴파일러, Node 18 이상과 playwright 1.63.0(저장소 밖에 깔고 `NODE_PATH`로 가리킨다), 미리보기 도구에는 CMake·Ninja·Skia mac-arm64 패키지가 더 든다.
 `gen_api.py`(libclang)와 `subset_icons.py`(fonttools)는 이번에 돌리지 않았다. 헤더와 아이콘 글리프가 바뀌지 않았다.
 
+저장소의 스타일 검사(`pwsh -NoProfile -File scripts/check_source_style.ps1`)는 `.md`·`.json`·`.cpp`·`.h`·`CMakeLists.txt`의 작업 파일이 CRLF인지 본다.
+맥에서 새로 쓴 파일은 LF라서 걸린다. 커밋 전에 CRLF로 바꾼다(저장소에는 정규화되어 들어가므로 내용은 같다). 이 맥에서는 `.gitattributes` 한 줄만 남는데, 이번 작업 전부터 그랬다.
+
 기준 커밋을 옮기는 순서는 예전과 같다: main을 들이고, `remap_excerpts.py` → `fill_excerpts.py` → `gen_api.py`(헤더가 바뀌었으면) → `gen_pages.py` → `gen_search.py` → `gen_catalog.py` → `DOCS.commit` 고치기 → 손으로 쓴 줄 언급 고치기 → 미리보기 다시 뽑기 → 점검 전부.
 
 ## 4. 남은 일
