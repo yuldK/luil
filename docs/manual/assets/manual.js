@@ -72,8 +72,10 @@
         name: "컴포넌트",
         rail: "components",
         pages: [
+          // catalog:pages — tools/gen_catalog.py가 catalog.json과 c-*.html에서 채운다. 손으로 고치지 않는다.
           { id: "c-button", file: "c-button.html", title: "버튼" },
           { id: "c-tree-view", file: "c-tree-view.html", title: "트리 뷰" },
+          // /catalog:pages
         ],
       },
       {
@@ -247,7 +249,13 @@
 
   function currentPage() {
     const id = document.body.dataset.page || "home";
-    return ALL_PAGES.find((p) => p.id === id) || HUB_PAGES.find((p) => p.id === id) || ALL_PAGES[0];
+    const known = ALL_PAGES.find((p) => p.id === id) || HUB_PAGES.find((p) => p.id === id);
+    if (known) return known;
+    // 아직 DOCS에 오르지 않은 컴포넌트 상세(쓰는 중인 c-<카드 id>.html)는 카탈로그의 카드로 알아본다
+    const card = id.startsWith("c-") && window.LUIL_CATALOG ? window.LUIL_CATALOG.cards.find((c) => "c-" + c.id === id) : null;
+    const sec = DOCS.sections.find((x) => x.id === "c");
+    if (card && sec) return { id, file: id + ".html", title: card.name, section: sec };
+    return ALL_PAGES[0];
   }
 
   function currentRail() {
@@ -849,7 +857,7 @@
         const cards = cat.cards.filter((c) => c.category === g.id);
         if (!cards.length) continue;
         const ul = el("ul");
-        for (const c of cards) ul.append(el("li", null, el("a", { href: cardHref(c), "aria-current": c.detail && c.detail.split("#")[0] === page.file ? "page" : null, text: c.name })));
+        for (const c of cards) ul.append(el("li", null, el("a", { href: cardHref(c), "aria-current": "c-" + c.id === page.id || (c.detail && c.detail.split("#")[0] === page.file) ? "page" : null, text: c.name })));
         nav.append(el("div", { class: "nav-sec" }, el("div", { class: "nav-sec-title", text: g.name }), ul));
       }
       return true;

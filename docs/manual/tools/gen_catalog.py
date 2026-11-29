@@ -10,6 +10,9 @@
              다른 카드의 상세가 함께 다루는 카드는 catalog.json에 "detail": "c-button.html#usage-icon"처럼 직접 적는다.
     preview  assets/previews/<id>-light.png와 -dark.png가 둘 다 있으면 true. 없으면 카드는 형식 이름만 보인다.
 
+상세 파일(c-<id>.html)이 있는 카드는 assets/manual.js의 DOCS에 있는 "catalog:pages" 표지 사이에도 한 줄씩 적는다.
+검색 색인(gen_search.py)과 관련 헤더(gen_pages.py)가 그 줄로 상세 문서를 안다.
+
 확인하는 것: id 중복, 없는 분류, 없는 of, 없는 헤더·문서·절, include/에 없는 형식 이름, 카드에도 skipped에도 없는 요소 헤더.
 """
 import json
@@ -89,6 +92,30 @@ def build(cat):
     return "/* tools/gen_catalog.py가 tools/catalog.json에서 만든다. 손으로 고치지 않는다. */\nwindow.LUIL_CATALOG = " + json.dumps(payload, ensure_ascii=False, separators=(",", ":")) + ";\n"
 
 
+def docs_block(cat):
+    """manual.js의 DOCS에 넣을 상세 문서 줄. 카탈로그의 카드 순서를 따른다."""
+    rows = []
+    for c in cat["cards"]:
+        if (MANUAL / f"c-{c['id']}.html").is_file():
+            rows.append(f'          {{ id: "c-{c["id"]}", file: "c-{c["id"]}.html", title: "{c["name"]}" }},')
+    return rows
+
+
+def sync_docs(cat, write):
+    path = MANUAL / "assets" / "manual.js"
+    js = path.read_text(encoding="utf-8")
+    m = re.search(r"(          // catalog:pages[^\n]*\n)(.*?)(          // /catalog:pages)", js, re.S)
+    if not m:
+        return "manual.js에서 catalog:pages 표지를 찾지 못했다"
+    body = "".join(r + "\n" for r in docs_block(cat))
+    if m.group(2) == body:
+        return ""
+    if write:
+        path.write_text(js[: m.start(2)] + body + js[m.end(2) :], encoding="utf-8", newline="\n")
+        return ""
+    return "manual.js의 DOCS에 상세 문서 줄이 어긋났다. gen_catalog.py를 다시 돌린다."
+
+
 def main():
     cat = json.loads((HERE / "catalog.json").read_text(encoding="utf-8"))
     bad = problems(cat)
@@ -100,8 +127,15 @@ def main():
         stale = not out.is_file() or out.read_text(encoding="utf-8") != text
         if stale:
             print("assets/catalog.js가 정본과 다르다. gen_catalog.py를 다시 돌린다.")
-        sys.exit(1 if bad or stale else 0)
+        docs = sync_docs(cat, False)
+        if docs:
+            print(docs)
+        sys.exit(1 if bad or stale or docs else 0)
     out.write_text(text, encoding="utf-8", newline="\n")
+    docs = sync_docs(cat, True)
+    if docs:
+        print("문제:", docs)
+        bad.append(docs)
     n = len(cat["cards"])
     print(f"카드 {n}장, 상세 {sum('\"detail\"' in json.dumps(c) for c in json.loads(text[text.index('{'):text.rindex('}') + 1])['cards'])}장, 미리보기 {text.count('\"preview\":true')}장, 문제 {len(bad)}개")
     sys.exit(1 if bad else 0)

@@ -55,6 +55,14 @@ def main():
     for h, ids in manifest["headers"].items():
         for pid in ids:
             pages_headers.setdefault(pid, []).append(h)
+    # 컴포넌트 상세(c-<카드 id>)가 다루는 헤더는 catalog.json의 카드가 정한다
+    cpath = HERE / "catalog.json"
+    if cpath.exists():
+        for card in json.loads(cpath.read_text(encoding="utf-8"))["cards"]:
+            for h in card.get("headers", []):
+                lst = pages_headers.setdefault("c-" + card["id"], [])
+                if h not in lst:
+                    lst.append(h)
 
     import sys
     only = {Path(a).name for a in sys.argv[1:] if not a.startswith("-")}

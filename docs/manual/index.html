@@ -271,8 +271,11 @@
     api: "헤더 149개, 기호 5,582개를 주석·선언 원문으로",
   };
   for (const sec of DOCS.sections) {
+    // 컴포넌트 상세는 수가 많아 여기에 늘어놓지 않는다. 카탈로그에서 들어간다.
+    if (sec.id === "c") continue;
     const [ic, desc] = SEC_DESC[sec.id] || ["EB20", ""];
     const ul = el("ul");
+    if (sec.id === "ui") ul.append(el("li", null, el("a", { href: "components.html" }, el("span", { class: "t", text: "컴포넌트 카탈로그" }), el("span", { class: "d", text: "미리보기 카드로 이름을 찾아 상세 문서로 들어간다" }))));
     for (const p of sec.pages) {
       if (p.id === "home") continue;
       ul.append(el("li", null, el("a", { href: p.file }, el("span", { class: "t", text: p.title }), PAGE_DESC[p.id] ? el("span", { class: "d", text: PAGE_DESC[p.id] }) : null)));

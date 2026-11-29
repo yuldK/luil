@@ -3519,6 +3519,13 @@ table.t tr.hi th {
   }
 }
 
+@media (min-width: 760px) {
+  /* 미리보기 그림이 없는 카드(OS가 그리는 서비스)는 한 단으로 쓴다 */
+  .doc-head.c-head:not(:has(.c-preview)) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .c-preview {
   margin: 0;
   max-width: 100%;
