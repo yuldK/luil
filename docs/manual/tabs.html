@@ -794,7 +794,7 @@ TEST_CASE("Moving a tab names the side and refuses the spots that keep the order
           <h2>만들기: 키보드로 닫고 옮기기</h2>
           <p class="lede">라이브러리는 Ctrl+Tab·Ctrl+W·Delete를 받지 않는다. 닫기 단추는 보조 기술이 이름으로 누를 수 있지만 Tab 자리가 아니다. 키보드 사용자가 탭을 닫고 옮기는 길은 앱이 명령과 메뉴로 단다.</p>
         </header>
-        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">닫기 단추에는 키보드가 닿지 않는다</span>닫기 단추는 <code>set_tab_stop(false)</code>라 Tab과 묶음 화살표에 없다. 막대의 묶음에는 탭·넘침 단추·꼬리만 든다. 그러니 Ctrl+W 같은 앱 명령이나 컨텍스트 메뉴의 "닫기"가 없으면 키보드만으로는 탭을 닫을 수 없다. 탭에 초점을 두고 Shift+F10을 치면 <code>context_menu</code>가 열린다. 보조 기술에는 라이브러리가 기본 문구 <code>default_text::tab_close_name</code>("문서 닫기", 영어 "Close 문서")으로 툴팁이자 이름을 달아 단추로 서므로 바로 누를 수 있다 (<code>tab_bar_element.cpp:396-411</code>). 탭 이름이 비면 이름이 " 닫기"가 된다.</div></div>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">닫기 단추에는 키보드가 닿지 않는다</span>닫기 단추는 <code>set_tab_stop(false)</code>라 Tab과 묶음 화살표에 없다. 막대의 묶음에는 탭·넘침 단추·꼬리만 든다. 그러니 Ctrl+W 같은 앱 명령이나 컨텍스트 메뉴의 "닫기"가 없으면 키보드만으로는 탭을 닫을 수 없다. 탭에 초점을 두고 Shift+F10을 치면 <code>context_menu</code>가 열린다. 보조 기술에는 라이브러리가 기본 문구 <code>default_text::tab_close_name</code>("문서 닫기", 영어 "Close 문서")으로 툴팁이자 이름을 달아 단추로 서므로 바로 누를 수 있다 (<code>tab_bar_element.cpp:397-409</code>). 탭 이름이 비면 이름이 " 닫기"가 된다.</div></div>
         <div class="prose"><p>데스크톱 데모는 명령표 하나를 단축키와 메뉴가 함께 쓴다.</p></div>
         <div class="code" data-lang="cpp" data-src="examples/demo/tabs_page.cpp:23-32" data-path="examples/demo/tabs_page.cpp" data-start="23"><script type="text/plain">
         [[nodiscard]] std::vector<luil::app_command> tab_commands()
@@ -2208,7 +2208,7 @@ TEST_CASE("A tab bar is one tab stop and its close buttons are not stops", "[ui]
           <p class="lede">오류 없이 조용히 틀리는 자리들이다.</p>
         </header>
         <ol class="recap">
-          <li><strong>닫기 단추는 키보드에 없다.</strong> Tab 자리가 아니고 라이브러리는 닫는 키를 받지 않는다. Ctrl+W 같은 앱 명령과 컨텍스트 메뉴의 "닫기"를 따로 둔다. 보조 기술에는 기본 이름("문서 닫기")의 단추로 서므로 닿는다. 설계 문서(<code>docs/tab-bar-style-design.md</code>)는 숨은 단추도 "키보드가 닿는다"고 적지만 코드는 그렇지 않다 (코드에서 확인한 동작).</li>
+          <li><strong>닫기 단추는 키보드에 없다.</strong> Tab 자리가 아니고 라이브러리는 닫는 키를 받지 않는다. Ctrl+W 같은 앱 명령과 컨텍스트 메뉴의 "닫기"를 따로 둔다. 보조 기술에는 기본 이름("문서 닫기")의 단추로 서므로 닿는다. 설계 문서(<code>docs/tab-bar-style-design.md</code>)는 숨은 단추도 "키보드·보조 기술이 닿는다"고 적는다. 보조 기술 쪽은 이제 맞지만(기본 이름), 키보드는 코드에서 닿지 않는다 (코드에서 확인한 동작).</li>
           <li><strong>라이브러리는 Ctrl+Tab·Ctrl+W·Delete를 받지 않는다.</strong> 탭 막대에 키 처리가 없다. 다음 탭·현재 탭 닫기는 앱 명령이다.</li>
           <li><strong>탭 id에 막대 owner가 붙지 않는다.</strong> 탭은 <code>{ tab, key }</code>라 한 tree의 두 막대가 같은 키를 쓰면 id가 겹친다. 첫 등록이 이기고 뒤의 탭은 보조 기술에서 사라진다. 초점 진입 자리도 첫 막대의 탭을 찾는다. 키는 tree 전체에서 고유하게 짓는다 (코드에서 확인한 동작).</li>
           <li><strong>창이 달라도 owner와 키가 같으면 남의 탭이 "내 탭"이 된다.</strong> 같은 막대인지는 payload의 막대 id와 그 키가 이 막대에 있는지로 본다. 두 창이 같은 owner와 같은 키를 쓰면 다른 창의 탭이 <code>move</code>로 온다 (코드에서 확인한 동작).</li>

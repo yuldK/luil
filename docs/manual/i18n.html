@@ -96,7 +96,7 @@
             <h4><i class="ci" aria-hidden="true">&#xEB17;</i>라이브러리 기본 문구</h4>
             <ul>
               <li>element가 스스로 놓는 글이다 — 닫기, 심각도 낱말, 테마 카드, 달력, 편집 메뉴.</li>
-              <li><code>assets/<wbr>strings</code>의 표(키 123개)다. 기본 언어는 <code>ko</code>다.</li>
+              <li><code>assets/<wbr>strings</code>의 표(키 124개)다. 기본 언어는 <code>ko</code>다.</li>
               <li>언어는 <code>set_<wbr>text_<wbr>languages</code>가 정한다. config 칸에 글을 주면 그 글이다.</li>
             </ul>
           </div>
@@ -175,7 +175,7 @@
               <tr><td>생성</td><td>라이브러리 빌드가 비공개 헤더로 짓는다. 설치하지 않는다</td><td><code>luil_<wbr>add_<wbr>string_<wbr>table(&lt;target&gt; NAME … DIRECTORY … BASE …)</code></td></tr>
               <tr><td>기본 언어</td><td><code>ko</code> 고정</td><td><code>BASE</code></td></tr>
               <tr><td>언어를 고르는 것</td><td><code>set_<wbr>text_<wbr>languages</code> — 프로세스에 하나</td><td>앱이 쥔 <code>string_<wbr>lookup</code> 값 — 앱이 다시 고른다</td></tr>
-              <tr><td>키</td><td>기본 문구 함수의 이름 (123개, 함수 56개)</td><td>앱이 정한다. 라이브러리 키와 겹쳐도 된다</td></tr>
+              <tr><td>키</td><td>기본 문구 함수의 이름 (124개, 함수 57개)</td><td>앱이 정한다. 라이브러리 키와 겹쳐도 된다</td></tr>
             </tbody>
           </table>
         </div>
@@ -1357,7 +1357,7 @@ string(APPEND output_text "}\n")
             <div class="prose"><p>두 함수는 플랫폼을 조립한 <code>luil</code> target에 있다. <code>luil_<wbr>core</code>만 링크하는 test 실행 파일에서는 부를 수 없다. 주석은 Windows와 Android만 적지만 macOS·iOS 구현도 있다 (<a class="xref" href="#platforms">플랫폼 차이</a>).</p></div>
           </section>
           <section data-tab="라이브러리 표 123">
-            <div class="prose"><p>라이브러리 기본 문구의 표다. 키는 기본 문구 함수의 이름이고(enum 값을 받는 함수는 <code class="free">&lt;함수&gt;_&lt;값 이름&gt;</code>), 그 함수는 비공개 <code>src/<wbr>ui/<wbr>default_<wbr>text.<wbr>h</code>에 56개 있다. 설계 문서가 적은 83개·46개는 그 뒤로 늘기 전의 수다. 아래 표는 두 JSON 파일에서 스크립트로 뽑았다.</p></div>
+            <div class="prose"><p>라이브러리 기본 문구의 표다. 키는 기본 문구 함수의 이름이고(enum 값을 받는 함수는 <code class="free">&lt;함수&gt;_&lt;값 이름&gt;</code>), 그 함수는 비공개 <code>src/<wbr>ui/<wbr>default_<wbr>text.<wbr>h</code>에 57개 있다. 설계 문서가 적은 83개·46개는 그 뒤로 늘기 전의 수다. 아래 표는 두 JSON 파일에서 스크립트로 뽑았다.</p></div>
 <div class="table-wrap"><table class="t gen libkeys">
 <thead><tr><th>묶음</th><th class="num">키</th><th>첫 키</th><th>ko</th><th>en</th><th>자리 값</th></tr></thead>
 <tbody>
@@ -1571,7 +1571,7 @@ string(APPEND output_text "}\n")
           <details class="faq"><summary>자리 값을 빠뜨리고 <code>format</code>을 부르면?</summary><div class="faq-a"><p class="faq-short">그 자리는 <code class="free">{이름}</code> 그대로다.</p><p>화면에서 보이게 일부러 남긴다.</p></div></details>
           <details class="faq"><summary>조사(이/가)를 이름에 맞추려면?</summary><div class="faq-a"><p class="faq-short">지원하지 않는다.</p><p>문장을 자리 값 뒤에 조사가 오지 않게 쓴다.</p></div></details>
           <details class="faq"><summary>영어 폰에서 편집 메뉴만 영어다.</summary><div class="faq-a"><p class="faq-short">앱이 언어를 정하지 않았을 때 모바일 편집 메뉴만 OS 언어(끝에 <code>en</code>)를 따른다.</p><p>앱이 정하면 나머지 글과 같은 언어가 된다. iOS는 링크 두 줄만 이 규칙이고 나머지 항목은 시스템 메뉴다 (<a class="xref" href="#platforms">플랫폼 차이</a>).</p></div></details>
-          <details class="faq"><summary>라이브러리 기본 문구는 몇 개인가?</summary><div class="faq-a"><p class="faq-short">라이브러리 표의 키가 123개, 기본 문구 함수가 56개다.</p><p>설계 문서의 83개·46개는 그 뒤로 늘기 전의 수다 (<a class="xref" href="#config">라이브러리 표</a>).</p></div></details>
+          <details class="faq"><summary>라이브러리 기본 문구는 몇 개인가?</summary><div class="faq-a"><p class="faq-short">라이브러리 표의 키가 124개, 기본 문구 함수가 57개다.</p><p>설계 문서의 83개·46개는 그 뒤로 늘기 전의 수다 (<a class="xref" href="#config">라이브러리 표</a>).</p></div></details>
         </div>
       </section>
 

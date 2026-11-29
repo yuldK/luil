@@ -533,7 +533,7 @@ endif()
       <section class="sec" id="include">
         <header class="sec-head">
           <h2>어떤 헤더를 include하나</h2>
-          <p class="lede">경로는 늘 <code>luil/</code>로 시작한다. <code>luil/luil.h</code> 하나로 공개 API 대부분이 들어오지만, macOS·iOS 진입 헤더와 Codicons 상수 헤더는 따로 들인다.</p>
+          <p class="lede">경로는 늘 <code>luil/</code>로 시작한다. <code>luil/luil.h</code> 하나로 공개 API 전체가 들어온다. Codicons 상수 헤더만 따로 들인다 (macOS·iOS 진입 헤더도 2026-11-29부터 우산 헤더에 든다).</p>
         </header>
         <div class="walk side">
           <div class="code" data-lang="cpp" data-src="include/luil/luil.h:1-9,154-164" data-path="include/luil/luil.h" data-start="1"><script type="text/plain">
