@@ -552,6 +552,30 @@ TEST_CASE("The lists of the lists page, their scroll bars and the split handle h
     REQUIRE(handle->accessibility().name == u8"그룹 목록 높이 손잡이");
 }
 
+TEST_CASE("A row dropped on another on the lists page takes that row's place, down to the last row", "[demo][lists]")
+{
+    // 목록은 자기 자신만 빼고 모든 행을 놓을 자리로 받는다 (`accepts_reorder_drop`). 받은 놓기는 늘 순서를 바꾼다.
+    demo::lists_page page {};
+    const auto top_of = [&page](const int number) {
+        const luil::ui_tree tree { arranged(page.build(800.0f, 600.0f, 1.0f)) };
+        const luil::ui_element* const row { tree.find({ luil::ui_element_kind::list_row, u8"항목 " + demo::to_u8(number) }) };
+        REQUIRE(row != nullptr);
+        return row->bounds().y;
+    };
+    // 바로 아래 이웃에 놓으면 둘이 자리를 바꾼다. 대상의 앞에 끼우던 때는 제자리였다.
+    send(page, demo::reorder_intent { u8"항목 1", u8"항목 2" });
+    REQUIRE(top_of(2) < top_of(1));
+    REQUIRE(top_of(1) < top_of(3));
+    // 마지막 행에 놓으면 맨 끝이 된다. 전에는 맨 끝으로 옮길 길이 없었다.
+    send(page, demo::reorder_intent { u8"항목 1", u8"항목 24" });
+    REQUIRE(top_of(23) < top_of(24));
+    REQUIRE(top_of(24) < top_of(1));
+    // 위로 옮기면 대상의 앞이다.
+    send(page, demo::reorder_intent { u8"항목 1", u8"항목 3" });
+    REQUIRE(top_of(2) < top_of(1));
+    REQUIRE(top_of(1) < top_of(3));
+}
+
 TEST_CASE("A page layout names its body after the first heading and leaves it nameless without one", "[demo][scroll]")
 {
     // 기본 페이지는 앱 빌드에만 들어 여기서 짓지 않는다. 같은 `page_layout`을 쓰므로 이 사례가 그 자리를 덮는다.

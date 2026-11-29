@@ -271,11 +271,15 @@ namespace demo {
                 return items_.end();
             };
             const auto moved { find(reorder->moved) };
-            if (moved == items_.end())
+            const auto target { find(reorder->target) };
+            if (moved == items_.end() || target == items_.end())
                 return true;
+            // 대상 행이 있던 자리로 옮긴다 (`list_reorder_message_factory`). 아래로 옮기면 대상의 뒤, 위로 옮기면 앞이 된다.
+            // 지운 뒤 대상의 앞에 끼우면 바로 아래 이웃에 놓은 것이 제자리가 되고 맨 끝으로는 옮길 길이 없다.
+            const auto to { target - items_.begin() };
             const std::u8string value { *moved };
             items_.erase(moved);
-            items_.insert(find(reorder->target), value);
+            items_.insert(items_.begin() + to, value);
             return true;
         }
         return false;
