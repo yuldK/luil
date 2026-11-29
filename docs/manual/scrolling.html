@@ -1995,6 +1995,7 @@ namespace sample {
           <li><strong>macOS·iOS의 트랙패드 핀치는 확대 보기에 오지 않는다.</strong> 플랫폼 계층에 그 이벤트를 받는 코드가 없다 (웹뷰의 확대뿐 — 코드에서 확인한 동작). iOS 트랙패드 휠에는 수식 키가 없어 Ctrl+휠 확대도 없다. 확대 버튼이나 키를 함께 둔다.</li>
           <li><strong>두 번 탭은 두 factory가 다 있어야 서고, 첫 탭을 늦추지 않는다.</strong> 내용에 탭 동작이 있으면 그것도 실행된다. 탭 동작이 있는 내용에는 켜지 않는다.</li>
           <li><strong>회전은 보기가 하지 않는다.</strong> 앱이 <code>rotated_bounds</code>를 <code>content_bounds</code>에 주고 내용 요소가 돌려 그린다. <code>rotate_about</code>은 경계를 다듬지 않으므로 새 각도의 설정으로 <code>zoom_about(…, 1, {})</code>을 다시 부른다.</li>
+          <li><strong><code>content_bounds</code>가 없으면 내용은 창 크기만 한 자리에 선다.</strong> 내용 좌표 (0, 0)에서 시작해 창을 <code>zoom</code>으로 나눈 크기로 놓이므로, 원점이 {0, 0}이면 내용의 왼쪽 위가 창 가운데에 온다 (<code>zoom_view_element.cpp:333-340</code>). 맞춤·두 번 탭의 기준도 서지 않는다.</li>
           <li><strong>확대 보기의 키는 보기 자신에 포커스가 있을 때만 온다.</strong> <code>0</code> 키의 맞춤은 기본 여백·상한(16·1)이다. 마우스·펜은 빈 곳에서만 드래그해 옮긴다.</li>
           <li><strong>확대 보기는 경계에서도 휠을 넘기지 않는다.</strong> 보기는 방벽이라 그 위의 휠은 늘 보기(또는 그 안의 창)의 것이다. 보기 안의 포커스는 자동으로 들여지지 않는다 (코드에서 확인한 동작).</li>
           <li><strong>배율·위치가 바뀔 때마다 tree 전체를 다시 짓는다.</strong> 큰 그래프는 보이는 항목만 짓는다. 경계 쓸기는 마우스 드래그와 핀치가 섞인 접촉에서는 나지 않는다.</li>

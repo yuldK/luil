@@ -2208,7 +2208,9 @@ namespace sample {
             <div class="prose small">
               <ul>
                 <li><strong>Windows UIA</strong>: 날 칸은 SelectionItem, 격자는 Selection, 칸은 ExpandCollapse, 슬라이더는 RangeValue(SmallChange 1, LargeChange 10)다. 판은 범위가 없어 RangeValue가 서지 않는다. 보조 기술이 숫자로 판의 값을 정할 수 없고, 슬라이더와 16진 칸이 그 길이다.</li>
-                <li><strong>macOS·iOS</strong>: 목록은 <code>AXTable</code>, 행은 <code>AXRow</code>, 텍스트를 받지 않는 콤보는 <code>AXPopUpButton</code>, 슬라이더는 <code>AXSlider</code>다. 슬라이더의 올리기·내리기는 <code>step</code>(1)만큼이다. 설계 문서는 "접근성 규칙은 Win32 UIA 기준"이라고 적지만, 지금 macOS·iOS 다리도 이 역할·이름·범위를 읽는다 (코드에서 확인한 동작).</li>
+                <li><strong>macOS</strong>: 달력 격자(<code>list</code>)는 <code>AXTable</code>, 날 칸(<code>list_item</code>)은 <code>AXRow</code>, 텍스트를 받지 않는 콤보는 <code>AXPopUpButton</code>, 슬라이더는 <code>AXSlider</code>다 (<code>accessibility_mapping.cpp:115-137</code>).</li>
+                <li><strong>iOS</strong>: 다리가 AX 역할 이름을 쓰지 않는다. 달력 격자는 <code>UIAccessibilityContainerTypeList</code> 묶음(<code>accessibility_ios.mm:317</code>)이고, 날 칸은 잎 접근 요소다. 텍스트를 받지 않는 콤보는 Button trait, 슬라이더는 Adjustable trait(<code>accessibility_ios.mm:304</code>)다.</li>
+                <li><strong>macOS·iOS 공통</strong>: 슬라이더의 올리기·내리기는 <code>step</code>(1)만큼이다. 설계 문서는 "접근성 규칙은 Win32 UIA 기준"이라고 적지만, 지금 macOS·iOS 다리도 이 역할·이름·범위를 읽는다 (코드에서 확인한 동작).</li>
                 <li>Android에는 접근성 다리가 없다 (<a class="xref" href="accessibility.html">접근성</a>).</li>
               </ul>
             </div>

@@ -1156,7 +1156,7 @@ namespace sample {
             <li><strong>삼각형</strong>은 <code>rows.set_expanded</code>가 있고 행이 가지일 때만 선다. 누르면 <code>set_expanded(행 키, !지금)</code>이다.</li>
             <li><strong>←→</strong>는 본문이 계층 키로 먼저 쓴다 (펼친 가지 접기·부모로 / 접힌 가지 펴기·첫 자식으로). 갈 곳이 없을 때만 테이블의 가로 스크롤이 된다. 셀 탐색(<code>move_column</code>)을 켜면 셀 커서가 트리 열에 있을 때만 계층 키가 먼저다.</li>
             <li><strong>같은 열의 체크</strong>는 삼각형 뒤에 선다. 폴더의 "일부"는 앱이 <code>aggregate_check</code>로 계산해 <code>check_state::mixed</code>로 답한다.</li>
-            <li><strong>보조 기술</strong>에서 펼침 상태는 행(DataItem)이 알린다.</li>
+            <li><strong>보조 기술</strong>에서 펼침 상태는 행(DataItem)이 알린다. macOS는 행이 AXRow라 펼침 상태를 속성으로 내지 않는다.</li>
           </ul>
         </div>
       </section>
@@ -2040,7 +2040,7 @@ TEST_CASE("An editor takes focus, commits on Enter, cancels on Escape and hands 
                   <tr><td>머리글 칸</td><td><code>header_item</code></td><td>이름 = <code>header</code>. 기본 실행 = 정렬 요청</td></tr>
                   <tr><td>경계 핸들</td><td><code>handle</code></td><td>이름 = 열 <code>header</code>. 값이 없다</td></tr>
                   <tr><td>본문</td><td><code>table</code> (선택 container)</td><td>이름은 레이아웃 때 테이블에서 물려받는다. 여러 선택·선택 읽기. 창 밖 행은 모델로 답한다</td></tr>
-                  <tr><td>행</td><td><code>data_item</code></td><td>이름 = 행 <code>label</code>. <code>selected</code>, 가지면 <code>expanded</code>. 펼치기·접기·선택 더하기·빼기</td></tr>
+                  <tr><td>행</td><td><code>data_item</code></td><td>이름 = 행 <code>label</code>. <code>selected</code>, 가지면 <code>expanded</code>(macOS는 행 역할이라 AXExpanded를 싣지 않는다, <code>accessibility_macos.mm:1075-1078</code>). 펼치기·접기·선택 더하기·빼기</td></tr>
                   <tr><td>칸 그룹 · 레인</td><td>구조 (접힌다)</td><td>—</td></tr>
                   <tr><td>체크박스</td><td><code>check_box</code></td><td>이름 = 행 <code>label</code>. <code>checked</code>·<code>mixed</code></td></tr>
                   <tr><td>가로 스크롤바</td><td><code>scroll_bar</code> (가로)</td><td>이름 = 테이블 이름. 범위 <code>{ 0, 내용 − 창, scroll_x }</code>. 값 정하기 → <code>scroll_horizontal_to</code></td></tr>

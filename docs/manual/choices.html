@@ -1175,7 +1175,7 @@ TEST_CASE("A choice group without a select factory builds inert choices", "[ui][
           </table>
         </div>
         <div class="prose">
-          <p>액션 람다는 값만 캡처한다. 그룹의 항목 람다는 그룹 element의 <code>select</code>를 참조로 잡지만, 그 element는 같은 tree 안에 있어 tree가 살아 있는 동안만 불린다. 메뉴와 달리 이 element들은 키 반복을 거르지 않는다 — 누른 채 둔 Space가 체크를 거듭 뒤집는지는 실제 기기에서 돌려 보지 않았다.</p>
+          <p>데모의 선택 람다는 아무것도 캡처하지 않고 받은 값을 의도에 실어 낸다. 어느 그룹의 값인지는 캡처가 아니라 의도의 <code>group</code> 필드로 가른다 (<code>gallery_page.h:70</code>). 그룹의 항목 람다는 값을 복사하고 그룹 element의 <code>select</code>를 참조로 잡지만, 그 element는 같은 tree 안에 있어 tree가 살아 있는 동안만 불린다. 메뉴와 달리 이 element들은 키 반복을 거르지 않는다 — 메뉴는 Enter의 자동 반복을 삼키지만(<code>ui_interaction.cpp:3857</code>) 실행 키 경로(<code>process_activation_key</code>)는 <code>repeat</code>를 보지 않는다. 누른 채 둔 Space가 체크를 거듭 뒤집는지는 실제 기기에서 돌려 보지 않았다.</p>
         </div>
       </section>
 

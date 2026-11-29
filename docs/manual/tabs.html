@@ -1080,7 +1080,7 @@ TEST_CASE("Tab selection reveals an offscreen tab while wheel scrolling remains 
 }
 </script></div>
         <h3>휠과 키보드 포커스를 띠로 보내기</h3>
-        <div class="prose"><p>정책이 있으면 휠과 포커스 되살리기는 정책 몫이다. 기본 <code>on_wheel</code>·<code>on_focus_moved</code>는 빈 목록이라 ←/→로 넘친 탭에 포커스를 옮겨도 띠가 저절로 흐르지 않는다. 모바일 데모의 정책은 페이지마다의 표를 먼저 묻고, 아무도 답하지 않으면 표 없는 <code>route_wheel</code>·<code>route_reveal</code>로 물러선다:</p></div>
+        <div class="prose"><p>정책이 있으면 휠과 포커스 되살리기는 정책 몫이다. 기본 <code>on_wheel</code>·<code>on_focus_moved</code>는 빈 목록이라 ←/→로 넘친 탭에 포커스를 옮겨도 띠가 저절로 흐르지 않는다. 정책이 아예 없으면 <code>on_focus_moved</code>를 부르지도 않아 포커스 드러내기가 서지 않는다(<code>ui_interaction.cpp:511</code>). 모바일 데모의 정책은 페이지마다의 표를 먼저 묻고, 아무도 답하지 않으면 표 없는 <code>route_wheel</code>·<code>route_reveal</code>로 물러선다:</p></div>
         <div class="code" data-lang="cpp" data-src="examples/mobile_demo/app.cpp:431-449" data-path="examples/mobile_demo/app.cpp" data-start="431"><script type="text/plain">
     std::vector<luil::input_action> mobile_policy::on_wheel(const luil::ui_tree& tree, const luil::mouse_wheel_event& event, const float scroll_delta)
     {
@@ -2161,7 +2161,7 @@ TEST_CASE("A tab bar is one tab stop and its close buttons are not stops", "[ui]
             <tbody>
               <tr><td>탭 바</td><td><code>tab_list</code> (선택 container)</td><td><code>set_access_name</code> → <code>set_search_label</code> → tooltip</td><td>—</td></tr>
               <tr><td>탭</td><td><code>tab</code></td><td>이름 + 배지의 말 + 표시의 말</td><td><code>selected</code></td></tr>
-              <tr><td>닫기 버튼</td><td>없다 — 접힌다</td><td>주지 않는다</td><td>—</td></tr>
+              <tr><td>닫기 버튼</td><td><code>button</code></td><td>"{탭 이름} 닫기" (<code>default_text::tab_close_name</code>, <code>tab_bar_element.cpp:407-409</code>). 탭 이름이 비면 " 닫기"</td><td>—</td></tr>
               <tr><td>넘침 버튼</td><td><code>button</code></td><td><code>overflow_tooltip</code> (비면 접힌다)</td><td>넘칠 때만 보인다</td></tr>
               <tr><td>앞·뒤 버튼</td><td><code>button</code></td><td><code>step_back_tooltip</code> · <code>step_forward_tooltip</code> (비면 접힌다)</td><td>끝에 닿은 쪽은 비활성</td></tr>
               <tr><td>견본 탭 바</td><td><code>image</code> (이름이 비면 <code>none</code>)</td><td><code>tab_bar_preview::name</code></td><td>탭은 모두 접힌다</td></tr>
@@ -2218,7 +2218,7 @@ TEST_CASE("A tab bar is one tab stop and its close buttons are not stops", "[ui]
           <li><strong>닫을 때 다음 선택은 앱이 정한다.</strong> element는 고르지 않는다. 비워 두면 <code>selected</code>가 사라진 키를 가리킨다.</li>
           <li><strong><code>receive</code>만으로는 탭을 드래그할 수 없다.</strong> 드래그 출발은 <code>reorder</code>·<code>move</code>·<code>unclaimed_drop</code> 중 하나가 있어야 선다.</li>
           <li><strong>스크롤 값은 앱 상태다.</strong> 넘침 메뉴·새 탭·키 명령으로 고른 탭을 드러내는 것도 앱이다. 레이아웃이 다듬은 값은 <code>scroll_offset()</code>으로 되읽는다.</li>
-          <li><strong>정책이 있으면 휠과 포커스 되살리기는 정책 몫이다.</strong> 기본은 빈 목록이라 넘친 탭으로 화살표를 옮겨도 띠가 흐르지 않는다. 표를 쓰면 띠(<code>tab_strip</code>)를 이름 댄다. 설계 문서는 "되살리기가 띠를 흘린다"고 적지만 정책이 내야 선다.</li>
+          <li><strong>정책이 있으면 휠과 포커스 되살리기는 정책 몫이다.</strong> 기본은 빈 목록이라 넘친 탭으로 화살표를 옮겨도 띠가 흐르지 않는다. 정책이 아예 없으면 포커스 드러내기는 서지 않는다(<code>ui_interaction.cpp:511</code>). 표를 쓰면 띠(<code>tab_strip</code>)를 이름 댄다. 설계 문서는 "되살리기가 띠를 흘린다"고 적지만 정책이 내야 선다.</li>
           <li><strong><code>step</code>·<code>wheel_steps</code>는 <code>scroll</code> factory가 있어야 선다.</strong> 넘치지 않으면 앞·뒤 버튼이 숨는다.</li>
           <li><strong>이름 없는 버튼은 보조 기술이 모른다.</strong> <code>overflow_tooltip</code>·<code>step_back_tooltip</code>·<code>step_forward_tooltip</code>이 비면 그 버튼이 접힌다.</li>
           <li><strong>탭 바에 이름을 주려고 tooltip을 달면 빈 자리에 텍스트 상자가 뜬다.</strong> <code>set_access_name</code>을 쓴다. 두 데모 모두 탭 바에 이름을 주지 않는다.</li>
@@ -2243,7 +2243,7 @@ TEST_CASE("A tab bar is one tab stop and its close buttons are not stops", "[ui]
           <details class="faq"><summary>드래그해서 순서를 바꾸려면 <code>reorder</code>와 <code>move</code> 중 무엇?</summary><div class="faq-a"><p class="faq-short"><code>move</code>다.</p><p>앞·뒤를 싣고 순서가 그대로인 자리를 거른다. 둘 다 주면 <code>move</code>가 선다. <code>reorder</code>로 받으려면 대상의 index에 끼운다(지우고 대상의 앞에 끼우면 오른쪽으로 한 칸 모자라다).</p></div></details>
           <details class="faq"><summary>두 탭 바에 같은 키를 써도 되나?</summary><div class="faq-a"><p class="faq-short">안 된다. 탭 id에 탭 바 owner가 붙지 않는다.</p><p>탭은 <code>{ tab, key }</code>다. 키가 겹치면 뒤 탭 바의 탭이 보조 기술과 포커스에서 앞 탭 바의 탭에 가린다. 키에 탭 바를 가르는 앞붙이를 넣는다.</p></div></details>
           <details class="faq"><summary>탭이 너무 많으면?</summary><div class="faq-a"><p class="faq-short">먼저 <code>min_tab_width</code>까지 줄이고, 그래도 넘치면 흘리기(<code>scroll</code>)나 한 탭씩(<code>step</code>)이다.</p><p>넘침 메뉴 버튼(<code>overflow</code>)로 목록을 띄우고, 고른 탭은 앱이 드러낸다 (<a class="xref" href="#build-overflow">넘침</a>).</p></div></details>
-          <details class="faq"><summary>넘친 탭으로 화살표를 옮겼는데 띠가 흐르지 않는다.</summary><div class="faq-a"><p class="faq-short">정책의 <code>on_focus_moved</code>가 <code>route_reveal</code>을 돌려줘야 한다.</p><p>기본은 빈 목록이다. 표를 쓰면 바깥 탭 바가 아니라 띠(<code>tab_strip</code>)를 이름 댄다.</p></div></details>
+          <details class="faq"><summary>넘친 탭으로 화살표를 옮겼는데 띠가 흐르지 않는다.</summary><div class="faq-a"><p class="faq-short">정책의 <code>on_focus_moved</code>가 <code>route_reveal</code>을 돌려줘야 한다.</p><p>기본은 빈 목록이다. 정책이 아예 없으면 <code>on_focus_moved</code>를 부르지 않아 포커스 드러내기가 서지 않는다(<code>ui_interaction.cpp:511</code>). 표를 쓰면 바깥 탭 바가 아니라 띠(<code>tab_strip</code>)를 이름 댄다.</p></div></details>
           <details class="faq"><summary>가운데 버튼으로 닫히는 것을 끄려면?</summary><div class="faq-a"><p class="faq-short"><code>middle_click_close = false</code>.</p><p>가운데 버튼은 선택을 바꾸지 않고 닫는다. 누른 채 드래그 문턱을 넘으면 거둬진다.</p></div></details>
           <details class="faq"><summary>탭을 창 밖으로 드래그해 새 창으로 떼어 내려면?</summary><div class="faq-a"><p class="faq-short"><code>unclaimed_drop</code>으로 받아 새 <code>ui_window</code>를 세운다. 다시 합치는 쪽은 <code>receive</code>다.</p><p>Android·iOS는 보조 창을 무시한다 (<a class="xref" href="#build-detach">떼어 내기</a>).</p></div></details>
           <details class="faq"><summary>스크린 리더가 탭을 어떻게 읽나?</summary><div class="faq-a"><p class="faq-short">역할 <code>tab</code>, 이름은 탭 이름 뒤에 배지·표시의 말, 그리고 골라짐 상태다.</p><p>탭 바는 <code>tab_list</code>이고 이름은 <code>set_access_name</code>으로 준다. 실제로 읽는 문장과 순서는 스크린 리더가 정한다 — 확인할 수 없다.</p></div></details>

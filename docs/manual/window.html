@@ -233,11 +233,11 @@
               <tr><td><code>app_delegate</code>·<code>window_delegate</code>의 모든 훅</td><td>UI</td></tr>
               <tr><td><code>logic_driver::handle</code> · <code>make_frame</code></td><td>logic</td></tr>
               <tr><td><code>make_close_message</code> · <code>shutdown_completed</code></td><td>UI에서도 불린다 (thread-safe여야 한다)</td></tr>
-              <tr><td>element 액션 (버튼 클릭, caption의 <strong>앱 버튼</strong> 포함)</td><td>input (<code>interaction_controller</code>)</td></tr>
+              <tr><td>element 액션 (버튼 클릭, caption의 <strong>앱 버튼</strong> 포함)</td><td>input (<code>interaction_controller</code>). 단 macOS에서 시스템 타이틀 바로 옮긴 앱 버튼은 UI(메인) thread에서 액션을 부른다 (<code>macos_app.mm:1834-1853</code>)</td></tr>
               <tr><td>caption의 <strong>창 버튼</strong>(최소화·최대화·닫기) 실행</td><td>UI — 비클라이언트 뗌에서 tree의 그 버튼 액션을 부른다</td></tr>
               <tr><td><code>tray_icon::activate</code> · 트레이 메뉴의 <code>select</code> · <code>global_hotkey::pressed</code></td><td>UI</td></tr>
               <tr><td><code>ui_frame::close</code> · <code>ui_window::close</code> · <code>ui_popup::dismiss</code></td><td>UI</td></tr>
-              <tr><td><code>drop_target::on_drop</code></td><td>UI (OS의 드롭 처리 안)</td></tr>
+              <tr><td><code>drop_target::on_drop</code></td><td>앱 안 드래그의 드롭은 input (<code>ui_interaction.cpp:754-770</code>). OS에서 온 파일 드롭은 UI (OS의 드롭 처리 안, <code>window_surface.cpp:497-530</code>)</td></tr>
               <tr><td><code>drop_target::accepts</code></td><td>input과 UI 둘 다</td></tr>
               <tr><td><code>on_instance_arguments</code></td><td>UI. 보낸 프로세스가 답을 기다린다</td></tr>
               <tr><td><code>app_host::post_app_message</code></td><td>어느 thread든</td></tr>
@@ -2840,7 +2840,7 @@ namespace sample {
       <section class="sec" id="messages">
         <header class="sec-head">
           <h2>이벤트와 메시지</h2>
-          <p class="lede">창과 셸의 이벤트는 거의 다 UI thread에서 앱 메시지가 된다. 예외는 caption의 앱 버튼처럼 tree의 element가 내는 것 — 그것은 input thread다.</p>
+          <p class="lede">창과 셸의 이벤트는 거의 다 UI thread에서 앱 메시지가 된다. 예외는 caption의 앱 버튼처럼 tree의 element가 내는 것 — 그것은 input thread다 (macOS 시스템 타이틀 바로 옮긴 앱 버튼은 UI thread).</p>
         </header>
         <div class="table-wrap">
           <table class="t">
@@ -2853,7 +2853,7 @@ namespace sample {
               <tr><td>주 창 닫힘 요청 (caption 닫기·Alt+F4·작업 표시줄)</td><td><code>ui_frame::close()</code>가 있으면 그 동작, 없으면 종료 신호 <code>make_close_message()</code></td><td>UI</td><td>숨길지 끝낼지 정한다 / 종료 저장을 제출한다</td></tr>
               <tr><td>보조 창 닫힘 요청</td><td><code>ui_window::close()</code>의 동작 (frame당 한 번)</td><td>UI</td><td>다음 frame에서 목록에서 뺀다</td></tr>
               <tr><td>caption 창 버튼 클릭</td><td>창 명령 (<code>window_minimize</code>·<code>window_toggle_maximize</code>·<code>window_close</code>)</td><td>UI</td><td>없다 (라이브러리가 실행한다). 닫기는 위의 닫힘 요청이 된다</td></tr>
-              <tr><td>caption 앱 버튼 클릭</td><td>버튼 <code>action</code>의 <code>input_action</code></td><td>input</td><td>메시지를 처리한다</td></tr>
+              <tr><td>caption 앱 버튼 클릭</td><td>버튼 <code>action</code>의 <code>input_action</code></td><td>input (macOS 시스템 타이틀 바의 앱 버튼은 UI)</td><td>메시지를 처리한다</td></tr>
               <tr><td>트레이 왼쪽 클릭 · Enter · Space</td><td><code>tray_icon::activate({ select, keyboard })</code></td><td>UI</td><td>창 되살리기 따위 (앞으로 세우기는 앱이 청한다)</td></tr>
               <tr><td>트레이 두 번 클릭</td><td><code>activate({ double_click })</code></td><td>UI</td><td>헤더는 앞에 <code>select</code> 하나가 먼저 온다고 적는다 (실행해 확인하지 않았다)</td></tr>
               <tr><td>트레이 오른쪽 클릭 · Shift+F10 · 메뉴 키</td><td>메뉴가 있으면 시스템 메뉴 → 그 메뉴의 <code>select(key)</code>, 없으면 <code>activate({ context })</code></td><td>UI</td><td>고른 항목을 처리한다. 메뉴가 없으면 앱이 메뉴를 연다</td></tr>
@@ -2863,7 +2863,7 @@ namespace sample {
               <tr><td>작업 표시줄 버튼 상태 · 점프 목록 반영</td><td><code>make_taskbar_message</code> · <code>make_jump_list_message</code></td><td>UI</td><td>상태를 보인다</td></tr>
               <tr><td>점프 목록의 작업 누름</td><td>셸이 새 프로세스를 띄운다 → 앱이 떠 있으면 그 둘째가 <code>send_to_primary</code></td><td>—</td><td>인자를 해석한다 (아래 줄)</td></tr>
               <tr><td>둘째 인스턴스의 인자</td><td><code>on_instance_arguments(host, arguments)</code></td><td>UI (주 창 프로시저)</td><td>표 붙은 게시 후 곧 돌아온다</td></tr>
-              <tr><td>파일 드롭 (받는 element 있음)</td><td><code>drop_target::on_drop(payload, context)</code></td><td>UI</td><td>원시 객체는 그 안에서만 꺼낸다</td></tr>
+              <tr><td>파일 드롭 (받는 element 있음)</td><td><code>drop_target::on_drop(payload, context)</code></td><td>OS 파일 드롭은 UI. 앱 안 드래그의 드롭은 input</td><td>원시 객체는 그 안에서만 꺼낸다</td></tr>
               <tr><td>파일 드롭 (받는 element 없음)</td><td><code>on_file_dropped(host, path)</code>, 경로마다</td><td>UI</td><td>직접 게시한다. <code>true</code>면 멈춘다</td></tr>
               <tr><td>모니터 배치가 바뀜</td><td><code>ui_frame::displays(list)</code></td><td>UI</td><td>도킹 자리 따위를 다시 고른다</td></tr>
               <tr><td>클립보드 바뀜</td><td><code>make_clipboard_changed_message(clipboard_change)</code></td><td>UI</td><td>잘라 둔 표시를 정리한다</td></tr>

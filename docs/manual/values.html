@@ -937,7 +937,7 @@ namespace sample {
         <div class="prose">
           <ul>
             <li>칸은 <code>control_size</code>로 정한다. 44면 별 다섯이 220이다. 자리 폭을 별 수로 나눈 값보다 크면 그 값으로 줄어든다.</li>
-            <li>칸의 드래그에는 시작 거리(6 물리 픽셀)가 있다. 창 안에서 축에 맞는 빠른 쓸기는 창을 흘리고, 잠깐 눌러 스크롤이 될 수 없게 된 뒤 옮기면 별이 드래그된다. 탭은 클릭이다.</li>
+            <li>칸의 드래그에는 시작 거리가 있다. 마우스·펜은 6 물리 픽셀(<code>rating_drag_start_distance</code>, <code>ui_interaction.cpp:643-655</code>)이고, 터치는 <code>touch_gesture_config::press_move_tolerance</code>(기본 12 논리 픽셀, <code>ui_interaction.h:195-198</code>)다. Android는 이 값을 시스템의 touch slop으로 덮는다. 창 안에서 축에 맞는 빠른 쓸기는 창을 흘리고, 잠깐 눌러 스크롤이 될 수 없게 된 뒤 옮기면 별이 드래그된다. 탭은 클릭이다.</li>
             <li>터치에는 hover 미리 보기가 없다.</li>
           </ul>
         </div>
@@ -1257,7 +1257,7 @@ namespace sample {
                 </tbody>
               </table>
             </div>
-            <div class="prose small"><p>공개 함수는 <code>width_for</code>·<code>height_for</code>·<code>count_of</code>·<code>step_of</code>·<code>clamp_value</code>·<code>minimum_for</code>와 멤버 <code>value_at(x)</code>다. <code>minimum_for</code>는 지울 수 있거나 값이 0이면 0, 아니면 한 걸음이다. 드래그 시작 거리 <code>rating_drag_start_distance</code>는 물리 픽셀이다.</p></div>
+            <div class="prose small"><p>공개 함수는 <code>width_for</code>·<code>height_for</code>·<code>count_of</code>·<code>step_of</code>·<code>clamp_value</code>·<code>minimum_for</code>와 멤버 <code>value_at(x)</code>다. <code>minimum_for</code>는 지울 수 있거나 값이 0이면 0, 아니면 한 걸음이다. 드래그 시작 거리 <code>rating_drag_start_distance</code>는 마우스·펜에 쓰는 물리 픽셀이다. 터치는 <code>press_move_tolerance</code>를 따른다.</p></div>
           </section>
           <section data-tab="진행률·스피너">
             <div class="code" data-lang="cpp" data-src="include/luil/ui/progress_element.h:6-15" data-path="include/luil/ui/progress_element.h" data-start="6"><script type="text/plain">
@@ -1432,10 +1432,10 @@ namespace sample {
             <tbody>
               <tr><td>hover (마우스·펜)</td><td>없다. 그 칸까지 <code>accent_hover</code>로 미리 그린다</td><td>—</td><td>—</td></tr>
               <tr><td>칸을 눌렀다 뗌 (클릭·탭)</td><td><code>change_to(칸 값)</code>. 칸 값이 지금 값과 같고 <code>clearable</code>이면 <code>change_to(0)</code>. 포커스는 root로 간다</td><td>input</td><td>대입하고 [0, 별 수]로 자른다</td></tr>
-              <tr><td>시작 거리(6 물리 px) 안의 떨림</td><td>클릭과 같다</td><td>input</td><td>—</td></tr>
+              <tr><td>시작 거리(마우스·펜 6 물리 px, 터치 12 논리 px) 안의 떨림</td><td>클릭과 같다</td><td>input</td><td>—</td></tr>
               <tr><td>거리를 넘긴 드래그</td><td>넘는 순간 누른 칸의 값, 이어 포인터 칸의 값. 칸이 바뀔 때마다 그 값이다. 왼쪽 밖은 지울 수 있으면 0, 아니면 한 걸음, 오른쪽 밖은 별 수다. 지우기 규칙은 없다</td><td>input</td><td>같다</td></tr>
               <tr><td>드래그 뒤의 뗌</td><td>없다</td><td>—</td><td>—</td></tr>
-              <tr><td>빠른 두 번 누름</td><td>클릭 둘이다. 매기고 바로 지운다</td><td>input</td><td>—</td></tr>
+              <tr><td>빠른 두 번 누름</td><td>클릭 둘이다. 앱이 첫 값을 반영한 frame 뒤에 둘째 클릭이 오면(<code>clearable</code>) 매기고 바로 지운다. 그 전이면 같은 값을 두 번 낸다 (<code>rating_element.cpp:182-188</code>)</td><td>input</td><td>—</td></tr>
               <tr><td>← → PageUp PageDown Home End</td><td><code>change_to(목표)</code> (<a class="xref" href="#keyboard">키 표</a>)</td><td>input</td><td>대입하고 자른다</td></tr>
               <tr><td>끝에 닿은 키</td><td>빈 목록(삼킴)</td><td>input</td><td>—</td></tr>
               <tr><td>비활성</td><td>칸·키·보조 기술 모두 말이 없다</td><td>—</td><td>—</td></tr>
@@ -1615,7 +1615,7 @@ namespace sample {
                 <thead><tr><th></th><th>Windows UIA</th><th>macOS</th><th>iOS</th></tr></thead>
                 <tbody>
                   <tr><td>범위 값</td><td>RangeValue 패턴은 범위가 있을 때만 선다 (스피너에는 없다)</td><td>값은 범위의 수다</td><td>범위가 있고, 진행률이 아니고, 값 정하기가 되는 요소만 Adjustable이다</td></tr>
-                  <tr><td>값 정하기</td><td><code>SetValue</code>는 범위 밖이면 자르지 않고 <code>E_INVALIDARG</code>, 읽기 전용이면 <code>E_ACCESSDENIED</code>다</td><td>올리기·내리기는 <code>step</code>만큼, 0이면 범위의 1/20만큼 값을 청하고 범위로 자른다</td><td>같다. 값 텍스트는 앱 텍스트, 걸음을 알린 이산 값(별점)은 그 수, 그 밖은 백분율이다</td></tr>
+                  <tr><td>값 정하기</td><td><code>SetValue</code>는 범위 밖이면 자르지 않고 <code>E_INVALIDARG</code>, 읽기 전용이면 <code>E_ACCESSDENIED</code>다</td><td>올리기·내리기는 <code>step</code>만큼, 0이면 범위의 1/20만큼 값을 청하고 범위로 자른다</td><td>같다. 값 텍스트가 있으면 그것을 읽는다. 별점은 값 텍스트("3 / 5")가 늘 채워져 이 길이다(<code>accessibility_ios.mm:223-226</code>). 값 텍스트가 없으면 걸음을 알린 이산 값은 그 수, 그 밖(slider)은 백분율이다</td></tr>
                   <tr><td>읽기 전용</td><td><code>IsReadOnly</code> = 값 정하기 계획이 없음 (진행률, <code>change_to</code> 없는 slider, 표시 전용 별점)</td><td>—</td><td>Adjustable이 아니다</td></tr>
                   <tr><td>걸음</td><td><code>SmallChange</code>·<code>LargeChange</code> = <code>step</code>·<code>page</code> (slider·진행률은 0, 별점은 걸음·한 별)</td><td colspan="2"><code>step</code>을 올리기·내리기 걸음으로 쓴다</td></tr>
                   <tr><td>숫자 칸의 오류</td><td><code>IsDataValidForForm</code>·<code>HelpText</code>·<code>FullDescription</code>, 오류 텍스트가 생기거나 바뀌면 알림 이벤트</td><td><code>accessibilityHelp</code>로 읽힌다</td><td><code>accessibilityHint</code>로 읽힌다</td></tr>
@@ -1690,7 +1690,7 @@ namespace sample {
           <li><strong>음수 칸의 소프트 키보드.</strong> 칸은 키보드 종류만 올리고 <code>signed_number</code>는 켜지 않는다. 음수 범위면 앱이 켠다.</li>
           <li><strong>15자리 넘침.</strong> 정수 자릿수와 소수 자릿수의 합이 15를 넘는 텍스트는 범위와 상관없이 범위 밖이다.</li>
           <li><strong>별점 값은 앱이 자른다.</strong> 별점은 그리기용으로만 자른다.</li>
-          <li><strong>두 번 누름은 지우기다.</strong> 같은 칸을 빠르게 두 번 누르면 매기고 바로 지운다. 드래그는 지우지 않는다.</li>
+          <li><strong>두 번 누름은 지우기다.</strong> <code>clearable</code> 별점에서 앱이 첫 값을 반영한 frame 뒤에 같은 칸을 다시 누르면 매기고 바로 지운다. 반영 전에 둘째 클릭이 오면 지우지 않는다. 드래그는 지우지 않는다.</li>
           <li><strong>별점의 비활성은 설정에 없다.</strong> <code>rating_config</code>에 <code>enabled</code>가 없다. root에 <code>set_enabled(false)</code>를 걸면 칸이 따라간다.</li>
           <li><strong>반 별 칸은 좁다.</strong> 기본 28이면 칸 폭이 14다. 터치에서는 <code>control_size</code>를 더 키운다.</li>
           <li><strong>진행률은 숫자가 아닌 값을 거르지 않는다.</strong> <code>clamp_value</code>는 비교만 하므로 <code>std::numeric_limits&lt;float&gt;::quiet_NaN()</code> 같은 값이 그대로 남아 채움 폭과 접근 값이 망가진다. 앱이 <code>std::isnan</code>으로 걸러 넣는다 (코드에서 확인한 동작 — 별점은 그런 값을 0으로 본다).</li>

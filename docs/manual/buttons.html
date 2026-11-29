@@ -1774,7 +1774,7 @@ namespace luil {
               <tr><td><code>shortcut_label</code></td><td>"Ctrl+Shift+Alt+S"</td><td>"⌥⇧⌘S" — 기호를 ⌥⇧⌘ 순서로, '+' 없이</td><td>"Ctrl+…"</td></tr>
               <tr><td>글자 키가 키 이벤트가 되는 조건</td><td>Ctrl이나 Alt가 함께일 때 (Win+글자는 키가 아니다)</td><td>Command나 Control이 함께일 때 — <strong>Option+글자는 키가 아니다</strong></td><td>Ctrl·Alt·Meta 가운데 하나가 함께일 때</td></tr>
               <tr><td>Command+화살표</td><td>—</td><td>Command+←/→는 Home/End(주 단축키 없이), Command+↑/↓는 주 단축키+Home/End로 바뀐다 — 테스트(<code>macos_input_tests.cpp</code>)이 잠근다</td><td>—</td></tr>
-              <tr><td>Esc와 popup</td><td>표면이 popup <code>dismiss(escape_key)</code>를 먼저 부르고 메시지가 나오면 키를 삼킨다</td><td>코드에서 확인하지 않았다</td><td>코드에서 확인하지 않았다</td></tr>
+              <tr><td>Esc와 popup</td><td>표면이 popup <code>dismiss(escape_key)</code>를 먼저 부르고 메시지가 나오면 키를 삼킨다 (<code>window_surface.cpp:735</code>)</td><td>같다. host가 Esc를 controller보다 먼저 popup에 묻는다 (<code>macos_app.mm:959</code>, <code>ios_app.mm:962</code>). macOS는 IME가 조합 중이면 묻지 않는다</td><td>같다 (<code>android_app.cpp:1278</code>). 뒤로 가기 키도 같은 계기로 popup을 먼저 닫고, 닫을 popup이 없을 때만 앱의 뒤로 가기로 간다 (<code>android_app.cpp:1273</code>)</td></tr>
               <tr><td>제목 표시줄 위 버튼</td><td>caption client면 드래그 띠 위에서도 눌린다</td><td>시스템 타이틀 바면 caption이 자리를 차지하지 않는다. 데모는 진입 버튼을 메뉴 바 줄에 둔다</td><td>창 caption이 없다</td></tr>
               <tr><td>hover</td><td>있음</td><td>있음</td><td>없음 — 눌림 강조만</td></tr>
               <tr><td>접근 정보</td><td>UIA</td><td>AX</td><td>소비하는 코드가 없다</td></tr>

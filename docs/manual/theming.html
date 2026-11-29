@@ -179,7 +179,7 @@
           <div role="listitem"><span class="who">logic thread</span><span>앱이 <code>make_<wbr>frame()</code>에서 선호(<code>ui_<wbr>frame::<wbr>appearance</code>)와 스타일 포인터(<code>ui_<wbr>frame::<wbr>style</code>)를 싣는다. 스타일이 비면 내장 스타일이다.</span></div>
           <div role="listitem"><span class="who">UI thread</span><span>host가 캐시해 둔 OS 값으로 <code>resolve_<wbr>color_<wbr>theme(선호, 고대비, 밝은 모드)</code>를 부른다. 고대비가 가장 세고, <code>system</code>만 OS를 따른다.</span></div>
           <div role="listitem"><span class="who">UI thread</span><span><code>frame_<wbr>palette</code>가 팔레트 하나를 짓는다. 고대비면 OS가 준 시스템 색으로, 아니면 스타일의 중립 색 위에 키 컬러를 얹는다(<code>compose_<wbr>palette</code>).</span></div>
-          <div role="listitem"><span class="who">UI thread</span><span>그 팔레트가 <code>draw_<wbr>context::<wbr>palette</code>로 tree 전체에 내려간다. 창 테두리(DWM)와 웹뷰 바닥색도 같은 팔레트를 본다.</span></div>
+          <div role="listitem"><span class="who">UI thread</span><span>그 팔레트가 <code>draw_<wbr>context::<wbr>palette</code>로 tree 전체에 내려간다. Windows는 창 테두리(DWM)와 웹뷰 바닥색도 같은 팔레트로 칠한다 (<code>win32_window.cpp:2356</code>).</span></div>
           <div role="listitem"><span class="who">element</span><span>config의 역할을 팔레트의 칸으로 바꿔 칠한다. <code>label_<wbr>color_<wbr>role::<wbr>dim</code>이면 <code>secondary_<wbr>foreground</code>, 기본 버튼이면 <code>accent</code>와 <code>accent_<wbr>foreground</code>다.</span></div>
           <div role="listitem"><span class="who">다음 frame</span><span>선호·스타일·OS 값 가운데 하나가 바뀌면 다음 그리기부터 새 팔레트다. element는 하나도 손대지 않는다.</span></div>
         </div>
@@ -855,7 +855,7 @@ namespace sample {
           <h2>만들기: 가지 하나만 다른 팔레트</h2>
           <p class="lede"><code>palette_<wbr>scope_<wbr>element</code>가 감싼 가지의 역할을 고쳐 쓴다. 컨트롤마다 색 선택자를 달지 않는다.</p>
         </header>
-        <div class="prose"><p><strong>옅게 그리기 (잠긴 판·미리 보기).</strong> 데스크톱 데모의 갤러리다. 고대비에서는 바꾸지 않는다.</p></div>
+        <div class="prose"><p><strong>옅게 그리기 (잠긴 판·미리 보기).</strong> 데스크톱 데모의 갤러리다. 고대비에서는 바꾸지 않는다. 옅어지는 것은 함수가 고친 칸을 읽는 그리기뿐이다. <code>accent</code>·<code>accent_hover</code>는 채운 기본 버튼과 링크가 읽는다. 이 예의 <code>text_button_visual::accent</code> 버튼은 <code>soft_button_background</code>·<code>accent_emphasis_foreground</code>를 읽어 바뀌지 않고, 눈에 띄게 옅어지는 것은 <code>primary_foreground</code>를 읽는 텍스트다 (<code>dialog_elements.cpp:170-250</code>, 코드로 읽은 결론).</p></div>
         <div class="code" data-lang="cpp" data-src="examples/demo/gallery_page.cpp:589-603" data-path="examples/demo/gallery_page.cpp" data-start="589"><script type="text/plain">
         // 가지 단위 팔레트: 안의 기본 컨트롤을 옅게 그린다 (잠긴 판·미리 보기). 고대비에서는 바꾸지 않는다.
         luil::palette_scope_config faded {};
@@ -2036,7 +2036,7 @@ namespace sample {
             <tbody>
               <tr><td>Win32</td><td><code>WM_<wbr>SETTINGCHANGE</code>·<code>WM_<wbr>SYSCOLORCHANGE</code>·<code>WM_<wbr>DWMCOLORIZATIONCOLORCHANGED</code>·<code>WM_<wbr>THEMECHANGED</code>를 한 갈래에서 받아 모두 다시 읽고 표면 전체를 다시 칠한다</td></tr>
               <tr><td>macOS</td><td><code>NSApp.<wbr>effectiveAppearance</code> 관찰, 접근성 표시 옵션 알림, 시스템 색 알림</td></tr>
-              <tr><td>Android</td><td>구성 변경(다크 모드·회전)과 재개. 대비 설정은 구성 변경으로 오지 않아 설정 앱에서 돌아올 때 읽는다</td></tr>
+              <tr><td>Android</td><td>구성 변경(다크 모드·회전)과 재개. 대비 설정은 구성 변경으로 오지 않아 설정 앱에서 돌아올 때 읽는다. 포커스를 되찾을 때는 움직임 줄이기만 다시 읽는다 (<code>android_app.cpp:754</code>·<code>:800</code>·<code>:813</code>)</td></tr>
               <tr><td>iOS</td><td>trait 바뀜(iOS 17부터 등록, 15·16은 <code>traitCollectionDidChange:</code>)과 앞으로 올 때</td></tr>
             </tbody>
           </table>
@@ -2224,7 +2224,7 @@ namespace sample {
           <details class="faq"><summary>테마를 바꿀 때 전환 효과가 있나?</summary><div class="faq-a"><p class="faq-short">라이브러리에는 없다.</p><p>팔레트는 frame마다 새로 지어 그 frame에 바로 바뀐다 (코드에서 확인).</p></div></details>
           <details class="faq"><summary>보조 창만 라이트 테마로 할 수 있나?</summary><div class="faq-a"><p class="faq-short">창마다 외양 칸이 없다.</p><p>그 창의 tree를 <code>palette_<wbr>scope_<wbr>element</code>로 감싸 역할을 바꿀 수는 있지만, 창 바탕을 칠하는 일은 tree 밖이라 그대로다 (코드에서 확인).</p></div></details>
           <details class="faq"><summary>탭 바 모양을 앱 전체에서 바꾸려면?</summary><div class="faq-a"><p class="faq-short"><code>ui_<wbr>style::<wbr>tab_<wbr>bar</code>다.</p><p>JSON <code>tabBar</code>나 실행 중 값이고, 레이아웃에 그 스타일을 준다. 탭 바 하나만은 <code>tab_<wbr>bar_<wbr>config::<wbr>style</code>이다 (<a class="xref" href="tabs.html">탭</a>).</p></div></details>
-          <details class="faq"><summary>웹뷰가 뜨는 동안 흰 판이 번쩍이지 않나?</summary><div class="faq-a"><p class="faq-short">host가 웹뷰 바닥을 팔레트의 <code>window_<wbr>background</code>로 깐다.</p><p>테마를 따르므로 앱이 할 일은 없다.</p></div></details>
+          <details class="faq"><summary>웹뷰가 뜨는 동안 흰 판이 번쩍이지 않나?</summary><div class="faq-a"><p class="faq-short">Windows host가 웹뷰 바닥을 팔레트의 <code>window_<wbr>background</code>로 깐다.</p><p>테마를 따르므로 앱이 할 일은 없다. 이 호출(<code>set_default_background</code>)은 Windows에만 있다 (<code>win32_window.cpp:2356</code>). macOS·iOS의 웹뷰 host에는 같은 호출이 없다.</p></div></details>
           <details class="faq"><summary>caption 바의 색을 바꾸려면?</summary><div class="faq-a"><p class="faq-short">스타일의 <code>caption</code> 객체 여섯 칸이다.</p><p>닫기 버튼 hover의 붉은색(<code>#c42b1c</code>)도 거기 있다. 고대비에서는 버튼 표면·highlight 짝이다.</p></div></details>
           <details class="faq"><summary><code>palette_<wbr>role</code>에는 왜 글자 색이 없나?</summary><div class="faq-a"><p class="faq-short">바탕으로 칠할 만한 역할만 둔다.</p><p>글자·선 역할은 그 자리의 뜻이 정해져 있어 고를 일이 없다.</p></div></details>
         </div>

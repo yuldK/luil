@@ -179,7 +179,7 @@
 
         <h3>우클릭 한 번이 지나가는 길</h3>
         <div class="loop" role="list">
-          <div role="listitem"><span class="who">사용자</span><span>카드를 우클릭한다. 터치는 600ms 길게 누르기, 키보드는 Shift+F10이다.</span></div>
+          <div role="listitem"><span class="who">사용자</span><span>카드를 우클릭한다. 터치는 길게 누르기(기본 600ms, Android는 시스템 값), 키보드는 Shift+F10이다.</span></div>
           <div role="listitem"><span class="who">input thread</span><span>controller가 카드의 <code>right_click</code> 액션을 실행한다. 액션은 누른 자리(물리 픽셀)를 담은 앱 메시지를 만든다.</span></div>
           <div role="listitem"><span class="who">logic thread</span><span>앱의 <code>handle</code>이 "열림"과 자리를 상태에 적는다.</span></div>
           <div role="listitem"><span class="who">logic thread</span><span><code>make_frame()</code>이 <code>menu_config</code>를 짓고 popup으로 싸서 <code>frame-&gt;popups</code>에 싣는다.</span></div>
@@ -1410,7 +1410,7 @@ namespace demo {
           <ul>
             <li><strong>Shift+F10</strong>: controller가 포커스 요소에서 root 쪽으로 올라가며 <code>right_click</code> 액션을 가진 첫 활성 조상을 찾아, 그 한가운데 좌표로 실행한다. 포커스 가둠 밖으로는 올라가지 않는다. 그래서 포커스가 카드 안의 버튼에 있어도 카드의 메뉴가 열린다.</li>
             <li>키보드의 메뉴 키(Application 키)를 키 이벤트로 옮기는 코드는 저장소에서 찾지 못했다. 확인되는 것은 Shift+F10뿐이다.</li>
-            <li><strong>터치</strong>: 움직이지 않고 <code>long_press_time</code>(기본 600ms) 동안 누르면 손을 떼기 전에 우클릭 액션이 나간다. 우클릭 액션이 없는 대상은 길게 눌러도 탭이다.</li>
+            <li><strong>터치</strong>: 움직이지 않고 <code>long_press_time</code>(기본 600ms) 동안 누르면 손을 떼기 전에 우클릭 액션이 나간다. Android host는 기본으로 시스템의 길게 누르기 시간을 쓴다(<code>android_settings.cpp:116-120</code>, <code>use_system_touch_settings</code>). 우클릭 액션이 없는 대상은 길게 눌러도 탭이다.</li>
             <li>키보드로 연 컨텍스트 메뉴는 강조 없이 선다. 첫 ↓가 첫 활성 항목을, 첫 ↑가 끝 활성 항목을 고른다.</li>
           </ul>
         </div>
@@ -1650,7 +1650,7 @@ namespace demo {
                   <tr><td><code>set_state</code></td><td>없음</td><td>메뉴 바가 눌리지 않고 키도 받지 않는다</td></tr>
                   <tr><td><code>enabled</code> (메뉴 바)</td><td>참</td><td>거짓이면 메뉴 바 전체가 키를 받지 않는다</td></tr>
                   <tr><td><code>f10_activates</code></td><td>참</td><td>거짓이면 F10은 앱 단축키로 흐르고 Alt 단독만 메뉴 바를 세운다</td></tr>
-                  <tr><td><code>access_name</code></td><td>빈 텍스트</td><td>기본 문구 "메뉴 바"</td></tr>
+                  <tr><td><code>access_name</code></td><td>빈 텍스트</td><td>기본 문구 <code>"메뉴 막대"</code> (en은 <code>"Menu bar"</code>, <code>menu_bar_name</code>)</td></tr>
                 </tbody>
               </table>
             </div>
@@ -1928,7 +1928,7 @@ namespace demo {
                 <tbody>
                   <tr><td><code>menu_element</code></td><td><code>menu</code> (Menu). 라디오가 있으면 선택 container</td><td>—</td></tr>
                   <tr><td>메뉴 항목</td><td><code>menu_item</code> (MenuItem), 이름 = <code>label</code></td><td>check: Toggle(<code>checked</code>). radio: SelectionItem(<code>selected</code>). 자식 있음: ExpandCollapse(Invoke 없음). 접근 키: 글자 하나</td></tr>
-                  <tr><td><code>menu_bar_element</code></td><td><code>menu_bar</code> (MenuBar), 이름 = <code>access_name</code> 또는 "메뉴 바"</td><td>—</td></tr>
+                  <tr><td><code>menu_bar_element</code></td><td><code>menu_bar</code> (MenuBar), 이름 = <code>access_name</code> 또는 <code>"메뉴 막대"</code></td><td>—</td></tr>
                   <tr><td>메뉴 바 항목</td><td><code>menu_item</code>, 이름 = <code>label</code> ("(F)" 없이)</td><td>펼침 = <code>current == key &amp;&amp; open</code>. ExpandCollapse만(Invoke 없음). AccessKey "Alt+F"</td></tr>
                 </tbody>
               </table>
@@ -1961,7 +1961,7 @@ namespace demo {
               <tr><td>메뉴 바의 Alt 단독</td><td>된다. Alt를 눌렀다 다른 키 없이 떼면 메뉴 바가 선다</td><td>코드에 없다. Alt 단독(<code>alt_tap</code>)을 내는 곳은 Windows뿐이다. 쉬는 메뉴 바에서 Option+글자는 키 이벤트가 아니라 입력기의 글자가 된다 — 코드에서 확인한 동작</td><td>Alt는 수식 키라 홀로는 키가 아니다. 외장 키보드의 Alt+글자·F10은 같은 controller 길이다</td></tr>
               <tr><td>메뉴 바가 선 동안의 글자</td><td>입력기(TIP)를 건너뛰고 키로 보낸다</td><td><code>menu_keys</code>를 키 잡기처럼 본다</td><td>같다 (키 잡기)</td></tr>
               <tr><td>OS 메뉴 바</td><td>—</td><td>luil 메뉴 바를 화면 위 시스템 메뉴 바로 옮기지 않는다. host는 앱 메뉴(종료)와 편집 메뉴 자리만 세운다</td><td>—</td></tr>
-              <tr><td>컨텍스트 메뉴를 여는 손</td><td>우클릭 · Shift+F10</td><td>같다</td><td>길게 누르기(600ms)가 우클릭이다. Android는 햅틱을 켜고 시작한다</td></tr>
+              <tr><td>컨텍스트 메뉴를 여는 손</td><td>우클릭 · Shift+F10</td><td>같다</td><td>길게 누르기가 우클릭이다. 시간은 iOS가 기본 600ms, Android가 시스템 값이다. 둘 다 햅틱을 켜고 시작한다 (<code>android_app.h:29</code>, <code>ios_app.h:24</code>)</td></tr>
               <tr><td>모양</td><td>Windows 11은 작게 둥근 창(<code>system</code>). 둥근 모서리를 못 쓰면 직각</td><td>layer 모서리로 자른다</td><td>표면이 그린다</td></tr>
               <tr><td>접근성</td><td>UIA (<a class="xref" href="#keyboard">보조 기술</a> 탭)</td><td>판마다 VoiceOver 다리</td><td>Android에는 luil 접근성 계층이 없다</td></tr>
             </tbody>
@@ -1970,7 +1970,7 @@ namespace demo {
         <div class="prose">
           <ul>
             <li>모바일 데모에는 메뉴 바를 두지 않는다. test가 그것을 잠근다.</li>
-            <li>Android host는 우클릭 동작이 없는 텍스트 칸을 길게 누르면 자기 편집 메뉴를 연다. Esc·뒤로 가기는 그 편집 메뉴를 먼저 닫는다.</li>
+            <li>Android·iOS host는 우클릭 동작이 없는 텍스트 칸을 길게 누르면 자기 편집 메뉴를 연다(<code>text_edit_menu</code>, <code>android_app.cpp:637</code>·<code>ios_app.mm:492</code>). Esc(Android는 뒤로 가기도)는 그 편집 메뉴를 먼저 닫는다.</li>
             <li>macOS의 Option 동작과 Alt 단독의 부재는 실기기에서 돌려 보지 않았다. host 코드를 따라가 얻은 결론이다.</li>
           </ul>
         </div>
@@ -2025,7 +2025,7 @@ namespace demo {
           <details class="faq"><summary>한글 라벨에 접근 키를 어떻게 다나?</summary><div class="faq-a"><p class="faq-short"><code>access_key = U'f'</code>. 라벨에 F가 없으면 "파일(F)"로 그린다.</p><p>접근 이름은 "파일" 그대로이고, 보조 기술에는 "Alt+F"로 따로 읽힌다. 맞추기는 키 이름으로 하므로 한국어 입력기가 켜져 있어도 같은 키가 맞는다.</p></div></details>
           <details class="faq"><summary>F10을 내 앱 단축키로 쓰고 싶다.</summary><div class="faq-a"><p class="faq-short"><code>menu_bar_config::f10_activates = false</code>.</p><p>Alt 단독은 그대로 메뉴 바를 세운다. 다만 Alt 단독은 Windows host에만 있고 macOS의 쉬는 메뉴 바는 Option+글자도 받지 못하므로, macOS에서 F10을 끄면 키보드로 메뉴 바를 세울 길이 없어진다 (코드에서 확인한 동작).</p></div></details>
           <details class="faq"><summary>Alt+F로 등록한 앱 명령이 메뉴 바에 먹힌다.</summary><div class="faq-a"><p class="faq-short">메뉴 바가 이긴다. <code>menu_bar_access_conflicts</code>로 겹침을 찾는다.</p><p>메뉴 바의 Alt+접근 키는 키 처리기·앱 정책보다 앞서 받는다. Ctrl·Shift가 함께인 단축키나 꺼진 메뉴 바 항목은 겹침이 아니다.</p></div></details>
-          <details class="faq"><summary>키보드나 터치로 컨텍스트 메뉴를 열려면?</summary><div class="faq-a"><p class="faq-short">우클릭 액션만 달면 된다.</p><p>Shift+F10이 같은 액션을 요소 한가운데 좌표로 실행하고, 터치의 길게 누르기(기본 600ms)도 <code>right_click</code>이다 (<a class="xref" href="#build-open">여는 손</a>).</p></div></details>
+          <details class="faq"><summary>키보드나 터치로 컨텍스트 메뉴를 열려면?</summary><div class="faq-a"><p class="faq-short">우클릭 액션만 달면 된다.</p><p>Shift+F10이 같은 액션을 요소 한가운데 좌표로 실행하고, 터치의 길게 누르기(기본 600ms, Android는 시스템 값)도 <code>right_click</code>이다 (<a class="xref" href="#build-open">여는 손</a>).</p></div></details>
           <details class="faq"><summary>보조 창 안에서 연 메뉴의 좌표 기준은?</summary><div class="faq-a"><p class="faq-short"><code>anchor</code>에 그 창 id를 주면 그 창 client 기준 논리 픽셀이다.</p><p>배율도 그 창의 것이다. 주 창과 다른 모니터에 있을 수 있으니 그 창의 metrics에서 배율을 꺼낸다 (<a class="xref" href="#build-window">보조 창</a>).</p></div></details>
           <details class="faq"><summary>메뉴를 고른 뒤 텍스트 칸의 caret이 사라졌다.</summary><div class="faq-a"><p class="faq-short">마우스로 고르면 포커스가 지워진다. 코드에서 확인한 동작이다.</p><p>메뉴 항목은 Tab 자리가 아니고 누름에 포커스를 지키지 않는다. 키보드로 고르면 포커스가 남는다. 되돌리려면 <code>ui_frame::focus</code>로 텍스트 칸을 다시 요청한다.</p></div></details>
           <details class="faq"><summary>메뉴 바가 macOS 화면 위 시스템 메뉴 바에 들어가나?</summary><div class="faq-a"><p class="faq-short">들어가지 않는다. 창 안에 그린다.</p><p>macOS host는 시스템 메뉴 바에 앱 메뉴와 편집 메뉴 자리만 세운다.</p></div></details>

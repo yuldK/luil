@@ -1898,7 +1898,8 @@ struct pick_file_intent
               <tr><td>Ctrl+Space · Ctrl+A</td><td>—</td><td><code>toggle_at_cursor(커서 키)</code> · <code>select_all()</code> (여러 선택일 때만)</td></tr>
               <tr><td>우클릭 · 길게 누르기 · 배럴 버튼</td><td><code>context_menu(key, context)</code>. 삼각형 위도 그 행</td><td><code>context_menu(key, context)</code></td></tr>
               <tr><td>드래그 앤 드롭</td><td>같은 리스트의 다른 행에 드롭하면 <code>reorder(moved, target)</code></td><td><code>drag</code> → payload. 받는 행에 드롭하면 <code>drop(key, payload, context)</code></td></tr>
-              <tr><td>휠 · 스크롤바</td><td><code>scroll(delta)</code> · <code>scroll_to(offset)</code></td><td><code>scroll(delta)</code> · <code>scroll_to(offset)</code></td></tr>
+              <tr><td>휠 · 스크롤바 드래그 · 트랙 클릭</td><td><code>scroll(delta)</code></td><td><code>scroll(delta)</code></td></tr>
+              <tr><td>보조 기술이 스크롤바 값을 정함 (<code>scrollbar_element.cpp:188-206</code>)</td><td><code>scroll_to(offset)</code></td><td><code>scroll_to(offset)</code></td></tr>
               <tr><td>보조 기술 Expand · Collapse</td><td><code>set_expanded</code>. <code>toggle</code>만 있으면 거절된다</td><td><code>set_expanded</code></td></tr>
               <tr><td>보조 기술 Add · RemoveFromSelection</td><td>—</td><td><code>add_to_selection</code>·<code>remove_from_selection</code>, 없으면 <code>pick(key, { .control = true })</code></td></tr>
               <tr><td>그룹 머리행 클릭 · Space · Enter</td><td colspan="2"><code>grouped_list_element</code>의 일이다: <code>grouped_list_config::activate(그룹 키)</code></td></tr>
@@ -2034,7 +2035,7 @@ struct pick_file_intent
             <li>플랫폼별 기본 행 높이는 없다. 두 리스트 모두 24 논리 픽셀이고, 휴대폰 데모도 데스크톱과 같은 높이를 쓴다. 터치에 더 큰 행이 필요하면 앱이 <code>row_height</code>(가상 리스트는 항목별 <code>height</code>)를 정한다.</li>
             <li>Android host는 길게 누르기·이동 허용치를 시스템 설정으로 덮고, 길게 누르기 햅틱을 켜서 시작한다. iOS도 햅틱을 켜서 시작한다. Windows는 끈 채다.</li>
             <li>Windows는 두 번 누름 시간을 <code>GetDoubleClickTime()</code>으로 받는다.</li>
-            <li>macOS는 Command+←/→를 Home/End로 바꿔 보낸다. 그리고 Command를 주 단축키와 meta 둘 다로 싣는다. 가상 리스트의 key handler는 Alt나 Meta가 함께면 키를 흘리되, <strong>주 단축키를 맡은 Meta(macOS의 Command)의 A만은 받아 <code>select_all</code>을 낸다</strong> — 그래서 Command+A가 Ctrl+A처럼 모두 고른다. Windows 키와 함께 누른 Ctrl+A, Command+화살표는 뜻을 정하지 않아 지금처럼 흘린다 (<code>virtual_list_element.cpp:541-545</code>, <code>key_pressed_event::non_primary_meta_down</code>, 테스트 "Command+A on macOS selects all like Ctrl+A …"). 2026-11-28 전의 판은 Meta가 함께면 모든 키를 흘려 Command+A가 닿지 않았다.</li>
+            <li>macOS는 Command+←/→를 Home/End로 바꿔 보낸다. 그리고 Command를 주 단축키와 meta 둘 다로 싣는다. 가상 리스트의 key handler는 Alt나 Meta가 함께면 키를 흘리되, <strong>주 단축키를 맡은 Meta(macOS의 Command)의 A만은 받아 <code>select_all</code>을 낸다</strong> — 그래서 Command+A가 Ctrl+A처럼 모두 고른다. Windows 키와 함께 누른 Ctrl+A, Command+화살표는 뜻을 정하지 않아 지금처럼 흘린다 (<code>virtual_list_element.cpp:543-545</code>, <code>key_pressed_event::non_primary_meta_down</code>, 테스트 "Command+A on macOS selects all like Ctrl+A …"). 2026-11-28 전의 판은 Meta가 함께면 모든 키를 흘려 Command+A가 닿지 않았다.</li>
           </ul>
         </div>
       </section>

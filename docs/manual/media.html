@@ -2676,14 +2676,14 @@ namespace sample {
                   <tr><td><code>ink_style::width</code></td><td>2 (논리 픽셀)</td><td>가장 센 압력의 폭이다. 음수이거나 유한하지 않으면 폭 0</td></tr>
                   <tr><td><code>ink_style::minimum_ratio</code></td><td>0.25</td><td>압력 0일 때의 폭 비율. 0~1로 자른다</td></tr>
                   <tr><td><code>ink_canvas_config::owner</code></td><td>빈 텍스트</td><td>element id <code>{ ui_element_kind::ink_canvas, owner }</code>의 owner다</td></tr>
-                  <tr><td><code>ink_canvas_config::strokes</code> · <code>wet</code></td><td>빈 묶음 · id 0의 빈 획</td><td>지우개 판정도 이 배치의 <code>strokes</code>로 한다</td></tr>
+                  <tr><td><code>ink_canvas_config::strokes</code> · <code>wet</code></td><td>빈 묶음 · id 0의 빈 획</td><td>지우개 판정도 <code>strokes</code>로 한다. 정확히는 가장 최근에 게시되어 input thread에 넘어간 frame의 <code>strokes</code>다 (앱이 지금 든 값이 아니다)</td></tr>
                   <tr><td><code>ink_canvas_config::tool</code></td><td><code>ink_tool::pen</code></td><td>지우개 끝은 도구와 상관없이 지우개다</td></tr>
                   <tr><td><code>ink_canvas_config::mouse</code> · <code>touch</code></td><td>거짓</td><td>그 장치에는 일반 element다</td></tr>
                   <tr><td><code>ink_canvas_config::eraser_radius</code></td><td>8 (내용 논리 픽셀)</td><td>—</td></tr>
                   <tr><td><code>ink_canvas_config::rotation</code> · <code>content_bounds</code></td><td>0 · 비었다</td><td>확대 보기 안에서만 준다</td></tr>
                   <tr><td><code>ink_canvas_config::on_stroke</code></td><td>빈 함수</td><td>그리지 않는다</td></tr>
                   <tr><td><code>ink_canvas_config::on_erase</code></td><td>빈 함수</td><td>지우지 않는다. 닿은 획이 없으면 부르지 않는다</td></tr>
-                  <tr><td><code>ink_canvas_config::access_name</code> · <code>access_summary</code></td><td>빈 텍스트 · 빈 함수</td><td>"잉크 캔버스" · "획 N개"</td></tr>
+                  <tr><td><code>ink_canvas_config::access_name</code> · <code>access_summary</code></td><td>빈 텍스트 · 빈 함수</td><td>비면 라이브러리 문자열 표의 기본 문구다 (한국어 표 "잉크 캔버스" · "획 N개", 영어 표 "Ink canvas" · "N stroke(s)")</td></tr>
                 </tbody>
               </table>
             </div>
@@ -2829,7 +2829,7 @@ namespace sample {
               <tr><td><code>image_element</code></td><td><code>image</code></td><td>이름 = <code>description</code>. 비면 장식이라 접근 tree에서 접힌다 (HTML의 빈 <code>alt</code>와 같은 관례)</td><td>아니다</td><td>없다. 누르는 이미지는 <code>set_action</code>을 걸면 "누를 수 있으면 자리" 규칙을 탄다</td></tr>
               <tr><td><code>webview_element</code></td><td><code>group</code></td><td>이름 = <code>webview_config::name</code>. 페이지 내용은 흉내 내지 않는다</td><td>그렇다. 눌림을 가로막고, 포커스 가둠은 아니다</td><td>아래 표</td></tr>
               <tr><td><code>video_element</code></td><td><code>pane</code></td><td>이름 = <code>video_config::name</code></td><td>아니다</td><td>없다. 재생·멈춤 버튼은 앱이 overlay에 둔다</td></tr>
-              <tr><td><code>ink_canvas_element</code></td><td><code>image</code></td><td>이름 = <code>access_name</code>, 없으면 "잉크 캔버스". 값 = <code>access_summary(획 수)</code>, 없으면 "획 N개"</td><td>아니다</td><td>없다. 키보드로 그리지 않는다. 도구·지우기·되돌리기는 앱의 버튼과 단축키다</td></tr>
+              <tr><td><code>ink_canvas_element</code></td><td><code>image</code></td><td>이름 = <code>access_name</code>, 없으면 <code>set_access_name</code>, 그것도 없으면 문자열 표의 기본 이름(한국어 표 "잉크 캔버스"). 값 = <code>access_summary(획 수)</code>, 없으면 문자열 표의 기본 요약(한국어 표 "획 N개")</td><td>아니다</td><td>없다. 키보드로 그리지 않는다. 도구·지우기·되돌리기는 앱의 버튼과 단축키다</td></tr>
             </tbody>
           </table>
         </div>
@@ -2854,7 +2854,7 @@ namespace sample {
         <div class="prose">
           <ul>
             <li><strong>macOS</strong>: Tab이 자리표에 닿는 순간 키보드 포커스를 페이지로 넘긴다. 페이지 끝에서 밖으로 나오는 Tab은 아직 없다. macOS·iOS 웹뷰 호스트에는 Tab·Escape를 다루는 코드가 없다.</li>
-            <li><strong>iOS</strong>: 페이지를 누르는 손가락이 닿는 순간 논리 포커스를 자리표로 옮긴다.</li>
+            <li><strong>iOS</strong>: 페이지를 누르는 손가락이 닿는 순간 논리 포커스를 자리표로 옮긴다. 반대로 논리 포커스가 자리표에 새로 닿은 frame에서는 페이지를 첫 응답자로 만든다 (<code>ios_app.mm:2484</code>).</li>
             <li><strong>Windows UIA</strong>: 자리표의 provider가 WebView2의 숨은 접근성 창 자리를 대신한다. 그래서 자리표의 부모·형제는 luil tree대로이고 자식이 페이지다. 그려지지 않는 웹뷰는 대리를 세우지 않아 보조 기술은 <code>placeholder</code>를 읽는다. Chromium은 접근성을 늦게 켜서, 처음 묻는 순간에는 문서가 비어 있을 수 있다.</li>
             <li>macOS·iOS에서 자리표와 WKWebView의 접근성 tree를 잇는 코드는 저장소에서 찾지 못했다.</li>
             <li><strong>비디오</strong>: 조작 버튼은 앱 element다. 예제는 아이콘 버튼에 접근 이름과 tooltip을 단다. 자막·시계 label은 <code>set_hit_opaque(false)</code>로 눌림을 통과시켜, 자막이 버튼을 덮어도 버튼이 눌린다. 컨트롤 바 자동 숨김·시간 슬라이더·볼륨은 설계 문서의 요구 사항이고 라이브러리와 예제에는 없다.</li>

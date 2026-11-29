@@ -469,7 +469,7 @@
       }
       const hit = d.hit;
       if (!hit) {
-        log(`${obj(d.key)} 놓음`, "", "받는 자리가 아니다 — 메시지가 없다");
+        log(`${obj(d.key)} 드롭함`, "", "받는 자리가 아니다 — 메시지가 없다");
         render();
         return;
       }
@@ -480,10 +480,10 @@
         s.keys = r.keys;
         settle();
         if (r.revealed) reveal();
-        log(`${obj(d.key)} ${hit.kind === "end" ? "끝 틈" : name(target) + (hit.side === "before" ? "의 앞 반쪽" : "의 뒤 반쪽")}에 놓음`, `move("${d.key}", "${target}", drop_side::${hit.side})`, `${before} → ${orderText(s.keys)}`);
+        log(`${obj(d.key)} ${hit.kind === "end" ? "끝 틈" : name(target) + (hit.side === "before" ? "의 앞 반쪽" : "의 뒤 반쪽")}에 드롭함`, `move("${d.key}", "${target}", drop_side::${hit.side})`, `${before} → ${orderText(s.keys)}`);
       } else {
         s.keys = mobileReorder(s.keys, d.key, target);
-        log(`${obj(d.key)} ${name(target)} 위에 놓음`, `reorder("${d.key}", "${target}")`, `모바일 데모의 처리: ${before} → ${orderText(s.keys)}` + (orderText(s.keys) === before ? " (그대로다)" : ""));
+        log(`${obj(d.key)} ${name(target)} 위에 드롭함`, `reorder("${d.key}", "${target}")`, `모바일 데모의 처리: ${before} → ${orderText(s.keys)}` + (orderText(s.keys) === before ? " (그대로다)" : ""));
       }
       render();
     }

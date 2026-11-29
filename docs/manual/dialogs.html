@@ -1900,7 +1900,7 @@ namespace sample {
               <tr><td>열기</td><td>있는 파일만</td><td>별칭을 풀어 준다</td><td>앱 임시 폴더로 <strong>복사한</strong> 경로</td><td>—</td></tr>
               <tr><td>폴더</td><td>폴더 선택</td><td>디렉터리만</td><td>원본 경로. 보안 범위 접근을 열어 두고 닫지 않는다</td><td>—</td></tr>
               <tr><td>제목</td><td>창 제목</td><td>제목과 안내 텍스트</td><td>쓰지 않는다</td><td>—</td></tr>
-              <tr><td>소유 창이 사라졌다</td><td><code>failed</code></td><td>주 창으로 연다</td><td>view controller가 없으면 <code>failed</code></td><td>—</td></tr>
+              <tr><td>소유 창이 사라졌다</td><td><code>failed</code></td><td>주 창으로 연다</td><td>host의 view controller가 아직 없으면 열지도 답하지도 않고 기다린다(<code>ios_app.mm:2187</code>). <code>failed</code>는 띄울 controller를 <code>run_file_dialog</code>가 찾지 못했을 때뿐이다</td><td>—</td></tr>
             </tbody>
           </table>
         </div>

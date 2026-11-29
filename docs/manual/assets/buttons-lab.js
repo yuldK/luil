@@ -99,7 +99,7 @@
       { id: "edit.undo", label: "실행 취소", shortcut: ch("key_z", true), from: "make_undo_commands" },
       { id: "edit.redo", label: "다시 실행", shortcut: ch("key_y", true), extra_shortcuts: [ch("key_z", true, true)], from: "make_undo_commands" },
       { id: "format.bold", label: "굵게", shortcut: ch("key_b", true), scope: "focused", checkable: true, from: "make_rich_text_commands" },
-      { id: "dialog.confirm", label: "확인", shortcut: ch("enter", true), scope: "modal", from: "위 범위 예제" },
+      { id: "dialog.confirm", label: "확인", shortcut: ch("enter", true), scope: "modal", from: "범위 예제(직접 작성)" },
       Object.assign(find, { from: "command_palette_tests" }),
     ];
   }
