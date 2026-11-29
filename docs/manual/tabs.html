@@ -320,7 +320,7 @@
     };
 </script></div>
         <div class="walk side">
-          <div class="code" data-lang="cpp" data-src="examples/mobile_demo/tabs_page.cpp:100-160" data-path="examples/mobile_demo/tabs_page.cpp" data-start="100"><script type="text/plain">
+          <div class="code" data-lang="cpp" data-src="examples/mobile_demo/tabs_page.cpp:104-164" data-path="examples/mobile_demo/tabs_page.cpp" data-start="104"><script type="text/plain">
     std::unique_ptr<luil::ui_element> tabs_page::build(const float width, const float height, const float scale)
     {
         static_cast<void>(width);
@@ -384,17 +384,17 @@
     }
 </script></div>
           <ol class="walk-steps-src">
-            <li data-lines="107-117" data-title="탭 항목">키·이름·아이콘·닫을 수 있음. 키가 탭 id의 owner가 되므로 frame을 넘어 같아야 한다.</li>
-            <li data-lines="118-121" data-title="앱 상태">고른 키와 스크롤 값을 넘긴다. 막대는 이 값으로만 그린다.</li>
-            <li data-lines="122-124" data-title="고르기·닫기·순서">factory가 있는 동작만 선다. 닫기 단추는 <code>closable</code>과 <code>close</code>가 모두 있어야 생긴다. 이 데모는 앞·뒤를 싣지 않는 옛 <code>reorder</code>를 쓴다 — 아래 경고를 본다.</li>
-            <li data-lines="125-130" data-title="메뉴·넘침·쓸기">길게 누르기·우클릭은 <code>context_menu</code>다. <code>overflow_tooltip</code>이 넘침 단추의 접근 이름이다. <code>scroll</code>이 있으면 넘칠 때 띠를 손가락으로 쓸어 넘긴다.</li>
-            <li data-lines="131-132" data-title="막대 포인터">넘침 메뉴 popup을 막대 자리에 띄우려고 이번 build의 막대를 쥔다. frame이 게시되기 전까지만 쓴다.</li>
-            <li data-lines="134-142" data-title="배치">막대는 고정 높이 한 줄이다.</li>
-            <li data-lines="144-159" data-title="내용 영역">고른 탭의 내용은 앱이 막대 밖에 짓는다.</li>
+            <li data-lines="111-121" data-title="탭 항목">키·이름·아이콘·닫을 수 있음. 키가 탭 id의 owner가 되므로 frame을 넘어 같아야 한다.</li>
+            <li data-lines="122-125" data-title="앱 상태">고른 키와 스크롤 값을 넘긴다. 막대는 이 값으로만 그린다.</li>
+            <li data-lines="126-128" data-title="고르기·닫기·순서">factory가 있는 동작만 선다. 닫기 단추는 <code>closable</code>과 <code>close</code>가 모두 있어야 생긴다. 이 데모는 앞·뒤를 싣지 않는 옛 <code>reorder</code>를 쓴다 — 아래 경고를 본다.</li>
+            <li data-lines="129-134" data-title="메뉴·넘침·쓸기">길게 누르기·우클릭은 <code>context_menu</code>다. <code>overflow_tooltip</code>이 넘침 단추의 접근 이름이다. <code>scroll</code>이 있으면 넘칠 때 띠를 손가락으로 쓸어 넘긴다.</li>
+            <li data-lines="135-136" data-title="막대 포인터">넘침 메뉴 popup을 막대 자리에 띄우려고 이번 build의 막대를 쥔다. frame이 게시되기 전까지만 쓴다.</li>
+            <li data-lines="138-146" data-title="배치">막대는 고정 높이 한 줄이다.</li>
+            <li data-lines="148-163" data-title="내용 영역">고른 탭의 내용은 앱이 막대 밖에 짓는다.</li>
           </ol>
         </div>
         <div class="prose"><p>메시지 처리다. 고르면 키를 바꾸고, 닫으면 목록에서 빼고, 메뉴를 열면 자리를 적는다. 순서 바꾸기 갈래는 아래에 따로 뗐다.</p></div>
-        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/tabs_page.cpp:26-66,85-98" data-path="examples/mobile_demo/tabs_page.cpp" data-start="26"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/tabs_page.cpp:26-66,89-102" data-path="examples/mobile_demo/tabs_page.cpp" data-start="26"><script type="text/plain">
     bool tabs_page::handle(const luil::app_message& message)
     {
         if (const auto* const select { message.get<tab_select_intent>() }; select != nullptr)
@@ -436,7 +436,7 @@
             menu_key_.clear();
             return true;
         }
-⋯@85
+⋯@89
         if (const auto* const scroll { message.get<tab_scroll_intent>() }; scroll != nullptr)
         {
             scroll_ += scroll->delta;
@@ -453,7 +453,7 @@
     }
 </script></div>
         <div class="prose"><p>닫은 탭이 고른 탭이었으면 다음 선택은 앱이 정한다. element는 고르지 않는다. 이 데모는 오른쪽 이웃, 없으면 마지막 탭이다.</p></div>
-        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/tabs_page.cpp:162-174" data-path="examples/mobile_demo/tabs_page.cpp" data-start="162"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/tabs_page.cpp:166-178" data-path="examples/mobile_demo/tabs_page.cpp" data-start="166"><script type="text/plain">
     void tabs_page::close_tab(const std::u8string& key)
     {
         for (auto position = tabs_.begin(); position != tabs_.end(); ++position)
@@ -469,7 +469,7 @@
     }
 </script></div>
         <div class="prose"><p>컨텍스트 메뉴와 넘침 메뉴는 popup이다. 메뉴 좌표는 물리 픽셀이라 배율로 나눈다.</p></div>
-        <div class="code tall" data-lang="cpp" data-src="examples/mobile_demo/tabs_page.cpp:176-233" data-path="examples/mobile_demo/tabs_page.cpp" data-start="176"><script type="text/plain">
+        <div class="code tall" data-lang="cpp" data-src="examples/mobile_demo/tabs_page.cpp:180-237" data-path="examples/mobile_demo/tabs_page.cpp" data-start="180"><script type="text/plain">
     std::vector<luil::ui_popup> tabs_page::make_popups(const float scale) const
     {
         if (menu_key_.empty() == false)
@@ -530,7 +530,7 @@
     }
 </script></div>
         <h3>따라 하지 말 것: 데모의 순서 바꾸기</h3>
-        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/tabs_page.cpp:67-84" data-path="examples/mobile_demo/tabs_page.cpp" data-start="67"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/tabs_page.cpp:67-88" data-path="examples/mobile_demo/tabs_page.cpp" data-start="67"><script type="text/plain">
         if (const auto* const reorder { message.get<tab_reorder_intent>() }; reorder != nullptr)
         {
             if (reorder->moved == reorder->target)
@@ -542,11 +542,15 @@
                 return tabs_.end();
             };
             const auto moved { find(reorder->moved) };
-            if (moved == tabs_.end())
+            const auto target { find(reorder->target) };
+            if (moved == tabs_.end() || target == tabs_.end())
                 return true;
+            // 대상 탭이 있던 자리로 옮긴다 (`tab_reorder_message_factory`). 오른쪽으로 옮기면 대상의 뒤, 왼쪽으로 옮기면
+            // 앞이 된다. 지운 뒤 대상의 앞에 끼우면 오른쪽으로는 한 칸 모자라고 바로 오른쪽 이웃에 놓으면 제자리다.
+            const auto to { target - tabs_.begin() };
             const tab_entry entry { *moved };
             tabs_.erase(moved);
-            tabs_.insert(find(reorder->target), entry);
+            tabs_.insert(tabs_.begin() + to, entry);
             return true;
         }
 </script></div>
@@ -565,7 +569,7 @@
           <p class="lede"><code>move</code>는 놓은 자리가 대상 탭의 앞인지 뒤인지를 싣고, 순서가 그대로인 자리는 아예 받지 않는다. 데스크톱 데모가 쓰는 꼴이다.</p>
         </header>
         <div class="walk side">
-          <div class="code" data-lang="cpp" data-src="examples/demo/tabs_page.cpp:279-357" data-path="examples/demo/tabs_page.cpp" data-start="279"><script type="text/plain">
+          <div class="code" data-lang="cpp" data-src="examples/demo/tabs_page.cpp:278-358" data-path="examples/demo/tabs_page.cpp" data-start="278"><script type="text/plain">
         luil::tab_bar_config bar_config {};
         bar_config.owner = std::u8string { bar_owner };
         for (std::size_t index = 0; index < tabs_.size(); ++index)
@@ -619,10 +623,12 @@
         bar_config.receive = [](const luil::drag_payload& payload, const std::u8string& target, const luil::drop_side side) {
             return luil::make_app_action(tab_attach_intent { payload.dragged_owner, target, side });
         };
-        bar_config.unclaimed_drop = [](const luil::drag_payload& payload, const luil::drag_release& release) {
+        // 잡은 점(`grab_offset`)은 이 tree의 물리 픽셀이고 닻의 client 점은 새 창의 논리 점이라 이 frame의 배율로 나눈다.
+        //  - 나누지 않으면 배율 100%에서만 탭이 잡은 그 점에 온다. 150%면 잡은 점이 1.5배 멀리 선다.
+        bar_config.unclaimed_drop = [scale = std::max(0.01f, scale)](const luil::drag_payload& payload, const luil::drag_release& release) {
             tab_detach_intent intent { payload.dragged_owner };
             if (release.screen.has_value())
-                intent.anchor = luil::window_screen_anchor { *release.screen, 24.0f + payload.grab_offset_x, 34.0f + payload.grab_offset_y };
+                intent.anchor = luil::window_screen_anchor { *release.screen, 24.0f + payload.grab_offset_x / scale, 34.0f + payload.grab_offset_y / scale };
             return luil::make_app_action(std::move(intent));
         };
         // 막대와 같은 식으로 탭 폭과 레인 폭을 미리 잰다 — 고른 탭을 레인 안으로 들이는 계산이 쓴다.
@@ -647,13 +653,13 @@
         bar_ = bar.get();
 </script></div>
           <ol class="walk-steps-src">
-            <li data-lines="279-307" data-title="탭 항목과 배지">배지와 상태 표시는 설명(<code>description</code>)을 적어야 보조 기술에 읽힌다.</li>
-            <li data-lines="308-314" data-title="폭과 넘침">줄이기(<code>min_tab_width</code>)와 넘침 방식, 칸 휠, 앞·뒤 단추의 이름이다.</li>
-            <li data-lines="315-324" data-title="꼬리">새 탭 단추다. 탭이 적으면 마지막 탭 뒤에, 넘치면 오른쪽 끝에 선다.</li>
-            <li data-lines="325-328" data-title="고르기·닫기·이동">앞·뒤를 싣는 <code>move</code>다. 있으면 <code>reorder</code> 대신 이것이 선다.</li>
-            <li data-lines="329-337" data-title="다른 창">다른 막대의 탭 받기와 받는 곳 없는 놓기다 — <a class="xref" href="#build-detach">떼어 내기</a>.</li>
-            <li data-lines="338-349" data-title="드러낼 준비">고른 탭을 레인 안으로 들이려고 막대와 같은 식으로 폭을 미리 잰다. 스크롤 값은 앱 상태라서다.</li>
-            <li data-lines="350-357" data-title="메뉴·넘침·쓸기">막대에 이름(<code>set_access_name</code>)을 주지 않은 것은 데모의 빈틈이다 — 아래 함정을 본다.</li>
+            <li data-lines="278-306" data-title="탭 항목과 배지">배지와 상태 표시는 설명(<code>description</code>)을 적어야 보조 기술에 읽힌다.</li>
+            <li data-lines="307-313" data-title="폭과 넘침">줄이기(<code>min_tab_width</code>)와 넘침 방식, 칸 휠, 앞·뒤 단추의 이름이다.</li>
+            <li data-lines="314-323" data-title="꼬리">새 탭 단추다. 탭이 적으면 마지막 탭 뒤에, 넘치면 오른쪽 끝에 선다.</li>
+            <li data-lines="324-327" data-title="고르기·닫기·이동">앞·뒤를 싣는 <code>move</code>다. 있으면 <code>reorder</code> 대신 이것이 선다.</li>
+            <li data-lines="328-338" data-title="다른 창">다른 막대의 탭 받기와 받는 곳 없는 놓기다 — <a class="xref" href="#build-detach">떼어 내기</a>.</li>
+            <li data-lines="339-350" data-title="드러낼 준비">고른 탭을 레인 안으로 들이려고 막대와 같은 식으로 폭을 미리 잰다. 스크롤 값은 앱 상태라서다.</li>
+            <li data-lines="351-358" data-title="메뉴·넘침·쓸기">막대에 이름(<code>set_access_name</code>)을 주지 않은 것은 데모의 빈틈이다 — 아래 함정을 본다.</li>
           </ol>
         </div>
         <div class="prose"><p>처리는 옮길 탭을 빼고, 대상의 앞이나 뒤에 다시 끼운다.</p></div>
@@ -708,7 +714,7 @@ TEST_CASE("Tab moves insert before or after targets and stale selections cannot 
             </tbody>
           </table>
         </div>
-        <div class="code tall" data-lang="cpp" data-src="tests/tab_bar_element_tests.cpp:413-482" data-path="tests/tab_bar_element_tests.cpp" data-start="413"><script type="text/plain">
+        <div class="code tall" data-lang="cpp" data-src="tests/tab_bar_element_tests.cpp:445-514" data-path="tests/tab_bar_element_tests.cpp" data-start="445"><script type="text/plain">
 TEST_CASE("Moving a tab names the side and refuses the spots that keep the order", "[ui][tab][drag]")
 {
     // 탭 폭 160: a는 0–160, b는 160–320, c는 320–480이고 그 뒤는 빈 틈이다.
@@ -803,7 +809,7 @@ TEST_CASE("Moving a tab names the side and refuses the spots that keep the order
         }
 </script></div>
         <div class="prose"><p>정책의 <code>interaction_policy::on_key</code>가 이 함수를 부른다. 막대가 tree에 있고 가둠(modal)이 없을 때만 명령으로 바꾼다. 초점 컨트롤이 소비하지 않은 키를 창 범위(<code>command_scope::window</code>) 명령표와 맞춘다.</p></div>
-        <div class="code" data-lang="cpp" data-src="examples/demo/tabs_page.cpp:613-620" data-path="examples/demo/tabs_page.cpp" data-start="613"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo/tabs_page.cpp:614-621" data-path="examples/demo/tabs_page.cpp" data-start="614"><script type="text/plain">
     std::vector<luil::input_action> tabs_page::route_key(const luil::ui_tree* const tree, const luil::key_pressed_event& event)
     {
         if (tree == nullptr || tree->focus_trap() != nullptr || event.surface.empty() == false || tree->find({ luil::ui_element_kind::tab_bar, std::u8string { bar_owner } }) == nullptr)
@@ -814,7 +820,7 @@ TEST_CASE("Moving a tab names the side and refuses the spots that keep the order
     }
 </script></div>
         <div class="prose"><p>명령 처리다. "다음·이전"은 고른 탭을 돌리고, "왼쪽·오른쪽으로 이동"은 이웃과 맞바꾼다. 끝에서 고른 탭을 드러낸다.</p></div>
-        <div class="code" data-lang="cpp" data-src="examples/demo/tabs_page.cpp:527-556" data-path="examples/demo/tabs_page.cpp" data-start="527"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo/tabs_page.cpp:528-557" data-path="examples/demo/tabs_page.cpp" data-start="528"><script type="text/plain">
         else if (command == u8"close" || command == u8"close-current")
             close_tab(key);
         else if (command == u8"detach")
@@ -847,7 +853,7 @@ TEST_CASE("Moving a tab names the side and refuses the spots that keep the order
     }
 </script></div>
         <div class="prose"><p>컨텍스트 메뉴에 같은 명령을 둔다. Shift+F10이 초점 탭의 메뉴를 열므로 보조 기술 사용자도 여기서 닫고 옮긴다. 첫 항목에 Ctrl+W를 적어 단축키를 알린다.</p></div>
-        <div class="code tall" data-lang="cpp" data-src="examples/demo/tabs_page.cpp:425-464" data-path="examples/demo/tabs_page.cpp" data-start="425"><script type="text/plain">
+        <div class="code tall" data-lang="cpp" data-src="examples/demo/tabs_page.cpp:426-465" data-path="examples/demo/tabs_page.cpp" data-start="426"><script type="text/plain">
     std::vector<luil::ui_popup> tabs_page::make_popups(const float scale) const
     {
         if (menu_key_.empty() == false)
@@ -1039,7 +1045,7 @@ TEST_CASE("The wheel moves one tab per notch and gathers fine scrolling", "[ui][
 </script></div>
         <h3>고른 탭 드러내기</h3>
         <div class="prose"><p>넘침 메뉴·새 탭·키 명령으로 고른 탭이 화면 밖이면 앱이 스크롤 값을 고친다. 데스크톱 데모의 식이다. 휠은 사용자가 흘린 그대로 둔다.</p></div>
-        <div class="code" data-lang="cpp" data-src="examples/demo/tabs_page.cpp:496-511" data-path="examples/demo/tabs_page.cpp" data-start="496"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo/tabs_page.cpp:497-512" data-path="examples/demo/tabs_page.cpp" data-start="497"><script type="text/plain">
     void tabs_page::reveal_selected()
     {
         if (lane_width_ <= 0.0f)
@@ -1097,7 +1103,7 @@ TEST_CASE("Tab selection reveals an offscreen tab while wheel scrolling remains 
     }
 </script></div>
         <div class="prose"><p>표(<code>scroll_route</code>)를 쓸 때는 되살리기에 바깥 막대가 아니라 띠(<code>tab_strip</code>)를 이름 댄다. 넘침 단추가 보일 때 막대의 bounds가 레인보다 그 단추 폭만큼 넓어서다.</p></div>
-        <div class="code" data-lang="cpp" data-src="examples/demo/tabs_page.cpp:622-639" data-path="examples/demo/tabs_page.cpp" data-start="622"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo/tabs_page.cpp:623-640" data-path="examples/demo/tabs_page.cpp" data-start="623"><script type="text/plain">
     std::vector<luil::input_action> tabs_page::route_wheel(const luil::ui_tree& tree, const luil::mouse_wheel_event& event, const float delta)
     {
         static const luil::scroll_route routes[] {
@@ -1119,7 +1125,7 @@ TEST_CASE("Tab selection reveals an offscreen tab while wheel scrolling remains 
 </script></div>
         <h3>넘침 메뉴</h3>
         <div class="prose"><p>넘침 단추는 <code>overflow</code> 액션 하나다. 무엇을 띄울지는 앱이 정한다. 데스크톱 데모는 이번 build의 막대 자리 아래에 탭 목록 메뉴를 띄운다:</p></div>
-        <div class="code" data-lang="cpp" data-src="examples/demo/tabs_page.cpp:466-494" data-path="examples/demo/tabs_page.cpp" data-start="466"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo/tabs_page.cpp:467-495" data-path="examples/demo/tabs_page.cpp" data-start="467"><script type="text/plain">
         if (overflow_open_ == false || bar_ == nullptr || tabs_.empty())
             return {};
 
@@ -1157,7 +1163,7 @@ TEST_CASE("Tab selection reveals an offscreen tab while wheel scrolling remains 
           <h2>만들기: 배지와 상태 표시</h2>
           <p class="lede">배지(<code>tab_badge</code>)는 이름 뒤의 개수나 심각도이고, 표시(<code>tab_indicator</code>)는 저장하지 않음 점·진행 호 같은 작은 기호다. 점의 뜻은 앱만 안다 — <code>description</code>을 적어야 보조 기술이 읽는다.</p>
         </header>
-        <div class="code" data-lang="cpp" data-src="tests/tab_bar_element_tests.cpp:366-382" data-path="tests/tab_bar_element_tests.cpp" data-start="366"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="tests/tab_bar_element_tests.cpp:398-414" data-path="tests/tab_bar_element_tests.cpp" data-start="398"><script type="text/plain">
 TEST_CASE("A tab badge speaks after the tab name", "[ui][tab][accessibility]")
 {
     // 개수가 바뀌면 이름이 바뀌어 보조 기술이 그 변화를 듣는다.
@@ -1306,7 +1312,7 @@ TEST_CASE("A preview bar is a picture with one name and no input", "[ui][tab][pr
           <h2>만들기: 다른 창으로 떼어 내기</h2>
           <p class="lede">받는 곳 없는 자리(창 밖)에 놓으면 <code>unclaimed_drop</code>이 키와 놓은 화면 좌표를 준다. 앱이 그 탭을 새 <code>ui_window</code>로 세운다. 다시 합칠 때는 원래 막대의 <code>receive</code>가 받는다.</p>
         </header>
-        <div class="code tall" data-lang="cpp" data-src="examples/demo/tabs_page.cpp:558-611" data-path="examples/demo/tabs_page.cpp" data-start="558"><script type="text/plain">
+        <div class="code tall" data-lang="cpp" data-src="examples/demo/tabs_page.cpp:559-612" data-path="examples/demo/tabs_page.cpp" data-start="559"><script type="text/plain">
     std::vector<luil::ui_window> tabs_page::make_windows() const
     {
         std::vector<luil::ui_window> windows {};
@@ -1362,7 +1368,7 @@ TEST_CASE("A preview bar is a picture with one name and no input", "[ui][tab][pr
         return windows;
     }
 </script></div>
-        <div class="code" data-lang="cpp" data-src="tests/demo_gallery_tests.cpp:173-189" data-path="tests/demo_gallery_tests.cpp" data-start="173"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="tests/demo_gallery_tests.cpp:204-220" data-path="tests/demo_gallery_tests.cpp" data-start="204"><script type="text/plain">
 TEST_CASE("Detached demo tabs publish separate windows and rejoin at the requested gap", "[demo][tabs]")
 {
     demo::tabs_page page {};
@@ -1667,7 +1673,7 @@ namespace sample {
         </header>
         <div class="tabs">
           <section data-tab="tab_bar_config">
-            <div class="code tall" data-lang="cpp" data-src="include/luil/ui/tab_bar_element.h:132-214" data-path="include/luil/ui/tab_bar_element.h" data-start="132"><script type="text/plain">
+            <div class="code tall" data-lang="cpp" data-src="include/luil/ui/tab_bar_element.h:133-217" data-path="include/luil/ui/tab_bar_element.h" data-start="133"><script type="text/plain">
     struct tab_bar_config
     {
         // 같은 화면에 막대가 여럿일 때 구분하는 키다.
@@ -1716,6 +1722,8 @@ namespace sample {
         // 탭을 우클릭하면 낸다. 터치의 길게 누르기도 우클릭이라 이 하나로 함께 선다.
         //  - 탭의 닫기 버튼 위에서 눌러도 그 탭의 메뉴다 — 버튼은 탭의 일부로 보인다.
         //  - 메뉴의 내용과 열림 상태는 앱 몫이다 (통상 menu_element를 popup으로 띄운다).
+        //  - 초점이 선 탭의 Shift+F10도 같은 메시지다. 라이브러리는 탭을 닫는 키를 받지 않으므로, 키보드로 닫게 하려면
+        //    이 메뉴에 닫기를 두거나 앱 명령(Ctrl+W 같은)을 단다.
         tab_context_message_factory context_menu {};
         // 탭이 넘칠 때 오른쪽 끝에 두는 넘침 메뉴 버튼의 액션이다
         // (통상 탭 목록 popup을 열자는 메시지 — 내용은 menu_element로 조립한다).
@@ -1775,7 +1783,7 @@ namespace sample {
             </div>
           </section>
           <section data-tab="tab_item">
-            <div class="code tall" data-lang="cpp" data-src="include/luil/ui/tab_bar_element.h:14-83" data-path="include/luil/ui/tab_bar_element.h" data-start="14"><script type="text/plain">
+            <div class="code tall" data-lang="cpp" data-src="include/luil/ui/tab_bar_element.h:14-84" data-path="include/luil/ui/tab_bar_element.h" data-start="14"><script type="text/plain">
 namespace luil {
     // 탭 이름 뒤에 붙는 작은 표시다.
     //
@@ -1840,6 +1848,7 @@ namespace luil {
         // 0이면 아이콘이 없다.
         char32_t icon { 0 };
         // 닫기 버튼은 이 값과 close factory가 모두 있어야 생긴다.
+        //  - 글리프뿐인 단추라 라이브러리가 기본 문구("이름 닫기")로 툴팁이자 보조 기술이 읽는 이름을 단다.
         bool closable { false };
         // 이름 뒤의 배지다 (개수·상태 점). 없으면 배지가 없다.
         std::optional<tab_badge> badge {};
@@ -1861,7 +1870,7 @@ namespace luil {
             </div>
           </section>
           <section data-tab="넘침·견본">
-            <div class="code" data-lang="cpp" data-src="include/luil/ui/tab_bar_element.h:84-112" data-path="include/luil/ui/tab_bar_element.h" data-start="84"><script type="text/plain">
+            <div class="code" data-lang="cpp" data-src="include/luil/ui/tab_bar_element.h:85-113" data-path="include/luil/ui/tab_bar_element.h" data-start="85"><script type="text/plain">
 
     // 넘칠 때 탭을 어떻게 넘기는가다.
     enum class tab_overflow_mode
@@ -1894,7 +1903,7 @@ namespace luil {
 </script></div>
           </section>
           <section data-tab="factory 형">
-            <div class="code" data-lang="cpp" data-src="include/luil/ui/tab_bar_element.h:114-130" data-path="include/luil/ui/tab_bar_element.h" data-start="114"><script type="text/plain">
+            <div class="code" data-lang="cpp" data-src="include/luil/ui/tab_bar_element.h:115-131" data-path="include/luil/ui/tab_bar_element.h" data-start="115"><script type="text/plain">
     // 탭 키 하나를 담은 메시지다 (선택·닫기).
     using tab_message_factory = std::function<input_action(const std::u8string& key)>;
     // 끌어 놓은 탭을 대상 탭 자리로 옮기자는 메시지다.
@@ -1916,7 +1925,7 @@ namespace luil {
             <div class="prose small"><p><code>drop_side</code>는 <code>before</code>·<code>after</code>다. <code>drag_payload</code>에서 쓰는 칸은 <code>source</code>(탭 id), <code>container</code>(출발 막대 id), <code>dragged_owner</code>(키), <code>label</code>, 잡은 지점이다. <code>drag_release</code>는 표면·좌표·<code>outside</code>·<code>screen</code>·수식 키다.</p></div>
           </section>
           <section data-tab="함수와 element">
-            <div class="code" data-lang="cpp" data-src="include/luil/ui/tab_bar_element.h:216-289" data-path="include/luil/ui/tab_bar_element.h" data-start="216"><script type="text/plain">
+            <div class="code" data-lang="cpp" data-src="include/luil/ui/tab_bar_element.h:219-292" data-path="include/luil/ui/tab_bar_element.h" data-start="219"><script type="text/plain">
     // 넘침 메뉴 버튼의 폭이다 (논리 픽셀). 앞·뒤 단추도 같은 폭이다.
     inline constexpr float tab_overflow_width { 28.0f };
 
@@ -2128,7 +2137,7 @@ namespace luil {
             <li>묶음의 키 규칙 전체는 <a class="xref" href="input.html#s7">입력과 초점 — 초점의 규칙</a>에 있다.</li>
           </ul>
         </div>
-        <div class="code" data-lang="cpp" data-src="tests/tab_bar_element_tests.cpp:303-317" data-path="tests/tab_bar_element_tests.cpp" data-start="303"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="tests/tab_bar_element_tests.cpp:305-319" data-path="tests/tab_bar_element_tests.cpp" data-start="305"><script type="text/plain">
 TEST_CASE("A tab bar is one tab stop and its close buttons are not stops", "[ui][tab][focus]")
 {
     luil::tab_bar_config config { make_config(3) };
@@ -2255,7 +2264,7 @@ TEST_CASE("A tab bar is one tab stop and its close buttons are not stops", "[ui]
         </header>
         <div class="hdr-list">
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/563a8552f11b4b9f3067f01ce2855bd107590ba5/include/luil/ui/tab_bar_element.h" target="_blank" rel="noopener">include/luil/ui/tab_bar_element.h</a><span class="n">최상위 기호 17</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/tab_bar_element.h" target="_blank" rel="noopener">include/luil/ui/tab_bar_element.h</a><span class="n">최상위 기호 17</span></div>
             <div class="hdr-syms"><a href="api.html#tab-badge" title="구조체"><span class="kb t">S</span>tab_badge</a><a href="api.html#tab-indicator-kind" title="열거형"><span class="kb e">E</span>tab_indicator_kind</a><a href="api.html#tab-indicator" title="구조체"><span class="kb t">S</span>tab_indicator</a><a href="api.html#tab-item" title="구조체"><span class="kb t">S</span>tab_item</a><a href="api.html#tab-overflow-mode" title="열거형"><span class="kb e">E</span>tab_overflow_mode</a><a href="api.html#tab-bar-preview" title="구조체"><span class="kb t">S</span>tab_bar_preview</a><a href="api.html#tab-message-factory" title="별칭"><span class="kb t">=</span>tab_message_factory</a><a href="api.html#tab-reorder-message-factory" title="별칭"><span class="kb t">=</span>tab_reorder_message_factory</a><a href="api.html#tab-move-message-factory" title="별칭"><span class="kb t">=</span>tab_move_message_factory</a><a href="api.html#tab-receive-message-factory" title="별칭"><span class="kb t">=</span>tab_receive_message_factory</a><a href="api.html#tab-release-message-factory" title="별칭"><span class="kb t">=</span>tab_release_message_factory</a><a href="api.html#tab-context-message-factory" title="별칭"><span class="kb t">=</span>tab_context_message_factory</a><a href="api.html#tab-bar-config" title="구조체"><span class="kb t">S</span>tab_bar_config</a><a href="api.html#tab-overflow-width" title="상수"><span class="kb ">k</span>tab_overflow_width</a><a href="api.html#tab-step-offset" title="함수"><span class="kb f">f</span>tab_step_offset</a><a href="api.html#fitted-tab-width" title="함수"><span class="kb f">f</span>fitted_tab_width</a><a href="api.html#tab-bar-element" title="클래스"><span class="kb t">C</span>tab_bar_element</a></div>
           </div>
         </div>

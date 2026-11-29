@@ -1088,7 +1088,7 @@ namespace sample {
         </header>
         <div class="tabs">
           <section data-tab="toast_config">
-            <div class="code" data-lang="cpp" data-src="include/luil/ui/toast_element.h:16-63" data-path="include/luil/ui/toast_element.h" data-start="16"><script type="text/plain">
+            <div class="code" data-lang="cpp" data-src="include/luil/ui/toast_element.h:16-66" data-path="include/luil/ui/toast_element.h" data-start="16"><script type="text/plain">
     // 토스트 한 장의 설정이다.
     // 목록 관리와 만료 판정은 앱의 몫이다.
     //  - 라이브러리는 `now`와 표시 시각으로 남은 시간을 계산해 끝날 무렵 흐려지게만 한다.
@@ -1101,6 +1101,9 @@ namespace sample {
         toast_severity severity { toast_severity::info };
         // 라벨과 액션이 모두 있어야 버튼을 만든다.
         //  - 하나만 있으면 "버튼은 있는데 아무 일도 하지 않는" 조합이라 만들지 않는다.
+        //  - duration이 있으면 그 시각이 지난 뒤의 누름은 액션을 부르지 않는다. 다 흐려져 보이지 않는 단추가 눌리지 않게 한다.
+        //    견주는 시각은 누름을 처리하는 순간의 `std::chrono::steady_clock::now()`다 (누름에는 시각이 실리지 않는다).
+        //    그리기 문맥의 `now`를 따로 흘리는 앱(멈춘 시계로 찍는 화면)도 `shown_at`만은 실제 시계의 값이어야 눌린다.
         std::u8string action_label {};
         ui_action action {};
         // 표시를 시작한 시각과 보여 줄 시간이다.
@@ -1538,20 +1541,20 @@ namespace sample {
         </header>
         <div class="hdr-list">
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/563a8552f11b4b9f3067f01ce2855bd107590ba5/include/luil/app/notification.h" target="_blank" rel="noopener">include/luil/app/notification.h</a><span class="n">최상위 기호 9</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/app/notification.h" target="_blank" rel="noopener">include/luil/app/notification.h</a><span class="n">최상위 기호 9</span></div>
             <p class="hdr-desc">앱 창 밖, 운영 체제의 알림 자리(Windows 토스트와 알림 센터, Android 알림 창, macOS 알림 센터)에 알림을 올리고 바꾸고 거둔다 (docs/os-notification-design.md). 창 안에 그리는 `toast_stack_element`와는 다른 기능이다. - 선언은 여기, 정의는 플랫폼 층에 있다 (`platform_services.h`와 같다). - 사용자가 누른 알림은 `app_delegate::make_notification_message`로 UI thread에 온다.</p>
             <div class="hdr-syms"><a href="api.html#notification" title="구조체"><span class="kb t">S</span>notification</a><a href="api.html#notification-event-kind" title="열거형"><span class="kb e">E</span>notification_event_kind</a><a href="api.html#notification-event" title="구조체"><span class="kb t">S</span>notification_event</a><a href="api.html#notification-availability" title="열거형"><span class="kb e">E</span>notification_availability</a><a href="api.html#notification-status" title="함수"><span class="kb f">f</span>notification_status</a><a href="api.html#show-notification" title="함수"><span class="kb f">f</span>show_notification</a><a href="api.html#close-notification" title="함수"><span class="kb f">f</span>close_notification</a><a href="api.html#close-all-notifications" title="함수"><span class="kb f">f</span>close_all_notifications</a><a href="api.html#notification-launch" title="함수"><span class="kb f">f</span>notification_launch</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/563a8552f11b4b9f3067f01ce2855bd107590ba5/include/luil/ui/info_bar_element.h" target="_blank" rel="noopener">include/luil/ui/info_bar_element.h</a><span class="n">최상위 기호 6</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/info_bar_element.h" target="_blank" rel="noopener">include/luil/ui/info_bar_element.h</a><span class="n">최상위 기호 6</span></div>
             <div class="hdr-syms"><a href="api.html#info-bar-minimum-height" title="상수"><span class="kb ">k</span>info_bar_minimum_height</a><a href="api.html#info-bar-close-size" title="상수"><span class="kb ">k</span>info_bar_close_size</a><a href="api.html#info-bar-side-action-minimum-text" title="상수"><span class="kb ">k</span>info_bar_side_action_minimum_text</a><a href="api.html#info-bar-config" title="구조체"><span class="kb t">S</span>info_bar_config</a><a href="api.html#info-bar-size" title="구조체"><span class="kb t">S</span>info_bar_size</a><a href="api.html#info-bar-element" title="클래스"><span class="kb t">C</span>info_bar_element</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/563a8552f11b4b9f3067f01ce2855bd107590ba5/include/luil/ui/severity.h" target="_blank" rel="noopener">include/luil/ui/severity.h</a><span class="n">최상위 기호 1</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/severity.h" target="_blank" rel="noopener">include/luil/ui/severity.h</a><span class="n">최상위 기호 1</span></div>
             <div class="hdr-syms"><a href="api.html#ui-severity" title="열거형"><span class="kb e">E</span>ui_severity</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/563a8552f11b4b9f3067f01ce2855bd107590ba5/include/luil/ui/toast_element.h" target="_blank" rel="noopener">include/luil/ui/toast_element.h</a><span class="n">최상위 기호 9</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/toast_element.h" target="_blank" rel="noopener">include/luil/ui/toast_element.h</a><span class="n">최상위 기호 9</span></div>
             <div class="hdr-syms"><a href="api.html#toast-severity" title="별칭"><span class="kb t">=</span>toast_severity</a><a href="api.html#toast-config" title="구조체"><span class="kb t">S</span>toast_config</a><a href="api.html#toast-corner" title="열거형"><span class="kb e">E</span>toast_corner</a><a href="api.html#toast-stack-config" title="구조체"><span class="kb t">S</span>toast_stack_config</a><a href="api.html#toast-height" title="상수"><span class="kb ">k</span>toast_height</a><a href="api.html#toast-action-width" title="상수"><span class="kb ">k</span>toast_action_width</a><a href="api.html#toast-fade" title="상수"><span class="kb ">k</span>toast_fade</a><a href="api.html#toast-element" title="클래스"><span class="kb t">C</span>toast_element</a><a href="api.html#toast-stack-element" title="클래스"><span class="kb t">C</span>toast_stack_element</a></div>
           </div>
         </div>

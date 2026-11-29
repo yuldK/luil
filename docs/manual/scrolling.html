@@ -630,14 +630,14 @@ namespace sample {
           </ul>
         </div>
         <h3>표로 임자를 가르기</h3>
-        <div class="code" data-lang="cpp" data-src="examples/demo/lists_page.cpp:554-558" data-path="examples/demo/lists_page.cpp" data-start="554"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo/lists_page.cpp:558-562" data-path="examples/demo/lists_page.cpp" data-start="558"><script type="text/plain">
         const float content_height { list->content_height() };
         grouped_scroll_ = luil::clamp_scroll(content_height, viewport_height, grouped_scroll_);
 
         auto view { std::make_unique<luil::scroll_view_element>(luil::ui_element_id { kind_grouped_list }, luil::scroll_view_config { content_height, grouped_scroll_ }) };
         view->set_content(std::move(list));
 </script></div>
-        <div class="code" data-lang="cpp" data-src="examples/demo/lists_page.cpp:568-598" data-path="examples/demo/lists_page.cpp" data-start="568"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo/lists_page.cpp:572-602" data-path="examples/demo/lists_page.cpp" data-start="572"><script type="text/plain">
     std::vector<luil::input_action> lists_page::route_wheel(const luil::ui_tree& tree, const luil::mouse_wheel_event& event, const float delta)
     {
         // 어느 목록을 어떤 메시지로 스크롤할지(표)만 적는다.
@@ -1480,7 +1480,7 @@ namespace sample {
         return target_end > viewport_end ? target_end - viewport_end : 0.0f;
     }
 </script></div>
-            <div class="code" data-lang="cpp" data-src="include/luil/ui/ui_element.h:614-655" data-path="include/luil/ui/ui_element.h" data-start="614"><script type="text/plain">
+            <div class="code" data-lang="cpp" data-src="include/luil/ui/ui_element.h:615-656" data-path="include/luil/ui/ui_element.h" data-start="615"><script type="text/plain">
     struct scroll_source
     {
         // 스크롤 위치를 이만큼 옮기자는 메시지다 (delta는 논리 픽셀).
@@ -2039,19 +2039,19 @@ namespace sample {
         </header>
         <div class="hdr-list">
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/563a8552f11b4b9f3067f01ce2855bd107590ba5/include/luil/ui/scroll_area_element.h" target="_blank" rel="noopener">include/luil/ui/scroll_area_element.h</a><span class="n">최상위 기호 5</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/scroll_area_element.h" target="_blank" rel="noopener">include/luil/ui/scroll_area_element.h</a><span class="n">최상위 기호 5</span></div>
             <div class="hdr-syms"><a href="api.html#scrollbar-visibility" title="열거형"><span class="kb e">E</span>scrollbar_visibility</a><a href="api.html#scroll-metrics" title="구조체"><span class="kb t">S</span>scroll_metrics</a><a href="api.html#scroll-area-config" title="구조체"><span class="kb t">S</span>scroll_area_config</a><a href="api.html#scroll-area-bar-width" title="상수"><span class="kb ">k</span>scroll_area_bar_width</a><a href="api.html#scroll-area-element" title="클래스"><span class="kb t">C</span>scroll_area_element</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/563a8552f11b4b9f3067f01ce2855bd107590ba5/include/luil/ui/scroll_view_element.h" target="_blank" rel="noopener">include/luil/ui/scroll_view_element.h</a><span class="n">최상위 기호 2</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/scroll_view_element.h" target="_blank" rel="noopener">include/luil/ui/scroll_view_element.h</a><span class="n">최상위 기호 2</span></div>
             <div class="hdr-syms"><a href="api.html#scroll-view-config" title="구조체"><span class="kb t">S</span>scroll_view_config</a><a href="api.html#scroll-view-element" title="클래스"><span class="kb t">C</span>scroll_view_element</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/563a8552f11b4b9f3067f01ce2855bd107590ba5/include/luil/ui/scrollbar_element.h" target="_blank" rel="noopener">include/luil/ui/scrollbar_element.h</a><span class="n">최상위 기호 6</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/scrollbar_element.h" target="_blank" rel="noopener">include/luil/ui/scrollbar_element.h</a><span class="n">최상위 기호 6</span></div>
             <div class="hdr-syms"><a href="api.html#scrollbar-visual-width" title="상수"><span class="kb ">k</span>scrollbar_visual_width</a><a href="api.html#scrollbar-minimum-thumb" title="상수"><span class="kb ">k</span>scrollbar_minimum_thumb</a><a href="api.html#scrollbar-key-line-step" title="상수"><span class="kb ">k</span>scrollbar_key_line_step</a><a href="api.html#scrollbar-axis" title="열거형"><span class="kb e">E</span>scrollbar_axis</a><a href="api.html#scrollbar-config" title="구조체"><span class="kb t">S</span>scrollbar_config</a><a href="api.html#scrollbar-element" title="클래스"><span class="kb t">C</span>scrollbar_element</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/563a8552f11b4b9f3067f01ce2855bd107590ba5/include/luil/ui/zoom_view_element.h" target="_blank" rel="noopener">include/luil/ui/zoom_view_element.h</a><span class="n">최상위 기호 18</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/zoom_view_element.h" target="_blank" rel="noopener">include/luil/ui/zoom_view_element.h</a><span class="n">최상위 기호 18</span></div>
             <div class="hdr-syms"><a href="api.html#zoom-view-state" title="구조체"><span class="kb t">S</span>zoom_view_state</a><a href="api.html#zoom-bounds" title="열거형"><span class="kb e">E</span>zoom_bounds</a><a href="api.html#zoom-fit" title="열거형"><span class="kb e">E</span>zoom_fit</a><a href="api.html#zoom-double-tap" title="구조체"><span class="kb t">S</span>zoom_double_tap</a><a href="api.html#zoom-view-config" title="구조체"><span class="kb t">S</span>zoom_view_config</a><a href="api.html#zoom-about" title="함수"><span class="kb f">f</span>zoom_about</a><a href="api.html#pan-by" title="함수"><span class="kb f">f</span>pan_by</a><a href="api.html#zoom-to-fit" title="함수"><span class="kb f">f</span>zoom_to_fit</a><a href="api.html#zoom-fit-actions" title="함수"><span class="kb f">f</span>zoom_fit_actions</a><a href="api.html#rotate-about" title="함수"><span class="kb f">f</span>rotate_about</a><a href="api.html#rotate-point" title="함수"><span class="kb f">f</span>rotate_point</a><a href="api.html#rotated-bounds" title="함수"><span class="kb f">f</span>rotated_bounds</a><a href="api.html#pan-blocked" title="함수"><span class="kb f">f</span>pan_blocked</a><a href="api.html#judge-edge-swipe" title="함수"><span class="kb f">f</span>judge_edge_swipe</a><a href="api.html#double-tap-zoom" title="함수"><span class="kb f">f</span>double_tap_zoom</a><a href="api.html#zoom-view-element" title="클래스"><span class="kb t">C</span>zoom_view_element</a><a href="api.html#zoom-controls-config" title="구조체"><span class="kb t">S</span>zoom_controls_config</a><a href="api.html#zoom-controls-element" title="클래스"><span class="kb t">C</span>zoom_controls_element</a></div>
           </div>
         </div>

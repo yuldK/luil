@@ -298,7 +298,7 @@
         };
 </script></div>
         <div class="walk side">
-          <div class="code" data-lang="cpp" data-src="examples/demo/lists_page.cpp:358-408" data-path="examples/demo/lists_page.cpp" data-start="358"><script type="text/plain">
+          <div class="code" data-lang="cpp" data-src="examples/demo/lists_page.cpp:362-412" data-path="examples/demo/lists_page.cpp" data-start="362"><script type="text/plain">
     std::unique_ptr<luil::ui_element> lists_page::make_tree_panel(const float viewport_height)
     {
         // 펼친 가지만 따라 내려가며 **지금 보이는 줄들**을 편다.
@@ -352,11 +352,11 @@
     }
 </script></div>
           <ol class="walk-steps-src">
-            <li data-lines="362-369,380-381" data-title="숨긴 깊이">펼친 가지만 따라 내려간다. 접힌 가지를 만나면 그 깊이를 적어 두고, 더 깊은 줄은 건너뛴다. 이것이 평탄화의 전부다.</li>
-            <li data-lines="370-379" data-title="줄 하나">키·이름·아이콘·깊이를 넣는다. 가지면 <code>expansion</code>에 펼침 상태를 넣는다. 펼친 폴더는 아이콘도 앱이 바꾼다.</li>
-            <li data-lines="384-387" data-title="스크롤 값 다듬기">tree를 짓기 <strong>전에</strong> <code>clamp_scroll</code>로 앱의 값을 다듬는다. 그래야 창·막대·행 자리가 한 값을 본다.</li>
-            <li data-lines="388-393" data-title="고른 키와 메시지">고른 키를 싣고 메시지 넷을 단다: 고르기, 펼침(절대값), 스크롤 두 가지. <code>set_expanded</code> 하나로 삼각형 클릭과 보조 기술의 펼치기가 함께 선다.</li>
-            <li data-lines="395-407" data-title="조립">목록을 패널에 담는다. 이름(<code>set_access_name</code>)은 보조 기술이 읽는 목록의 이름이다.</li>
+            <li data-lines="366-373,384-385" data-title="숨긴 깊이">펼친 가지만 따라 내려간다. 접힌 가지를 만나면 그 깊이를 적어 두고, 더 깊은 줄은 건너뛴다. 이것이 평탄화의 전부다.</li>
+            <li data-lines="374-383" data-title="줄 하나">키·이름·아이콘·깊이를 넣는다. 가지면 <code>expansion</code>에 펼침 상태를 넣는다. 펼친 폴더는 아이콘도 앱이 바꾼다.</li>
+            <li data-lines="388-391" data-title="스크롤 값 다듬기">tree를 짓기 <strong>전에</strong> <code>clamp_scroll</code>로 앱의 값을 다듬는다. 그래야 창·막대·행 자리가 한 값을 본다.</li>
+            <li data-lines="392-397" data-title="고른 키와 메시지">고른 키를 싣고 메시지 넷을 단다: 고르기, 펼침(절대값), 스크롤 두 가지. <code>set_expanded</code> 하나로 삼각형 클릭과 보조 기술의 펼치기가 함께 선다.</li>
+            <li data-lines="399-411" data-title="조립">목록을 패널에 담는다. 이름(<code>set_access_name</code>)은 보조 기술이 읽는 목록의 이름이다.</li>
           </ol>
         </div>
         <div class="code" data-lang="cpp" data-src="examples/demo/lists_page.cpp:196-211" data-path="examples/demo/lists_page.cpp" data-start="196"><script type="text/plain">
@@ -389,7 +389,7 @@
           <h2>만들기: 트리 뷰 (지연 로딩, ←/→ 키)</h2>
           <p class="lede">앱이 <code>tree_node</code> 계층과 펼친 키 집합을 들고, frame마다 <code>flatten_tree</code> → <code>tree_row_items</code>로 줄을 편다. <code>set_expanded</code>를 달면 ←/→가 계층 키가 된다.</p>
         </header>
-        <div class="code tall" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1141-1196" data-path="examples/demo/workbench_page.cpp" data-start="1141"><script type="text/plain">
+        <div class="code tall" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1145-1200" data-path="examples/demo/workbench_page.cpp" data-start="1145"><script type="text/plain">
     std::unique_ptr<luil::ui_element> workbench_page::make_tree_panel()
     {
         luil::tree_flatten_options options {};
@@ -615,7 +615,7 @@ TEST_CASE("Left and right walk the hierarchy", "[ui][list][tree][keys]")
           <p class="lede">단일 선택은 앱이 키 하나를 든다. 여러 선택은 <code>item_selection</code>을 들고 <code>selection_model.h</code>의 순수 함수로 다음 값을 계산한다.</p>
         </header>
         <h3>커서와 선택을 가른 단일 선택</h3>
-        <div class="code" data-lang="cpp" data-src="examples/demo/lists_page.cpp:467-486" data-path="examples/demo/lists_page.cpp" data-start="467"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo/lists_page.cpp:471-490" data-path="examples/demo/lists_page.cpp" data-start="471"><script type="text/plain">
         luil::virtual_list_config config {};
         config.owner = u8"log";
         // 모델 **전체**를 넘긴다. 창에 걸치지 않는 항목도 담아야 Home/End와 글자
@@ -660,7 +660,7 @@ TEST_CASE("Left and right walk the hierarchy", "[ui][list][tree][keys]")
           <p>화살표·Page·Home/End·글자는 <code>move</code>를 내고, 이 앱은 커서만 옮긴다. 누르면 <code>select</code>와 (그 행이 커서가 아니면) <code>move</code>가 함께 온다 — 위 주석의 "누름에 <code>select</code>만 낸다"는 낡은 말이다. 이 앱이 <code>select</code>에서도 커서를 옮기는 것은 겹칠 뿐 해가 없다. 화살표가 곧 선택인 목록을 원하면 <code>move</code>를 받을 때 선택도 옮기면 된다 — 정하는 것은 앱이다.</p>
         </div>
         <h3>여러 선택: 목록 설정과 handle</h3>
-        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1214-1227" data-path="examples/demo/workbench_page.cpp" data-start="1214"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1218-1231" data-path="examples/demo/workbench_page.cpp" data-start="1218"><script type="text/plain">
         luil::virtual_list_config& rows { table.rows };
         rows.items = change_items();
         rows.row_height = 24.0f;
@@ -812,7 +812,7 @@ namespace sample {
             <li>모델이 바뀌면 <code>selection_reconcile(selection, previous, items)</code>: 없거나 비활성이 된 키는 빠지고, 사라진 커서는 옛 모델에서 <strong>뒤쪽</strong>으로 가장 가까운 남은 항목으로(뒤에 없으면 앞쪽으로) 간다.</li>
           </ul>
         </div>
-        <div class="code" data-lang="cpp" data-src="tests/keyboard_selection_tests.cpp:273-283" data-path="tests/keyboard_selection_tests.cpp" data-start="273"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="tests/keyboard_selection_tests.cpp:306-316" data-path="tests/keyboard_selection_tests.cpp" data-start="306"><script type="text/plain">
 TEST_CASE("The selection helpers turn list messages into the next selection", "[ui][list][selection]")
 {
     // 앱이 하는 일 전체다: 메시지를 받아 도우미로 다음 값을 계산한다.
@@ -832,7 +832,7 @@ TEST_CASE("The selection helpers turn list messages into the next selection", "[
           <h2>만들기: 행의 체크 박스</h2>
           <p class="lede">목록 설정에는 체크 칸이 없다. 행마다 체크 박스를 두는 라이브러리의 길은 표(<code>table_element</code>)의 체크 열이다.</p>
         </header>
-        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1243-1248" data-path="examples/demo/workbench_page.cpp" data-start="1243"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1247-1252" data-path="examples/demo/workbench_page.cpp" data-start="1247"><script type="text/plain">
         table.check_column = u8"path";
         table.check_state_of = [changes](const luil::virtual_list_item& row, std::size_t) {
             const auto found { std::find_if(changes.begin(), changes.end(), [&row](const change& item) { return item.path == row.key; }) };
@@ -926,7 +926,7 @@ namespace sample {
           <p class="lede">평평한 목록은 <code>reorder</code> 하나로, 가상 목록은 <code>drag</code>·<code>accepts_drop</code>·<code>drop</code> 셋으로 선다.</p>
         </header>
         <h3>평평한 목록의 순서 바꾸기</h3>
-        <div class="code" data-lang="cpp" data-src="examples/demo/lists_page.cpp:417-434" data-path="examples/demo/lists_page.cpp" data-start="417"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo/lists_page.cpp:421-438" data-path="examples/demo/lists_page.cpp" data-start="421"><script type="text/plain">
         // 앱이 대는 것은 항목·스크롤 값과 메시지 factory뿐이다.
         // 행 그리기·끌기·막대 조립·창 다듬기는 전부 목록의 몫이 되었다.
         luil::list_config config {};
@@ -946,7 +946,7 @@ namespace sample {
         config.scroll = [](const float delta) { return luil::make_app_action(list_scroll_intent { delta }); };
         config.scroll_to = [](const float offset) { return luil::make_app_action(list_scroll_to_intent { offset }); };
 </script></div>
-        <div class="code" data-lang="cpp" data-src="examples/demo/lists_page.cpp:263-280" data-path="examples/demo/lists_page.cpp" data-start="263"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo/lists_page.cpp:263-284" data-path="examples/demo/lists_page.cpp" data-start="263"><script type="text/plain">
         if (const auto* const reorder { message.get<reorder_intent>() }; reorder != nullptr)
         {
             if (reorder->moved == reorder->target)
@@ -958,11 +958,15 @@ namespace sample {
                 return items_.end();
             };
             const auto moved { find(reorder->moved) };
-            if (moved == items_.end())
+            const auto target { find(reorder->target) };
+            if (moved == items_.end() || target == items_.end())
                 return true;
+            // 대상 행이 있던 자리로 옮긴다 (`list_reorder_message_factory`). 아래로 옮기면 대상의 뒤, 위로 옮기면 앞이 된다.
+            // 지운 뒤 대상의 앞에 끼우면 바로 아래 이웃에 놓은 것이 제자리가 되고 맨 끝으로는 옮길 길이 없다.
+            const auto to { target - items_.begin() };
             const std::u8string value { *moved };
             items_.erase(moved);
-            items_.insert(find(reorder->target), value);
+            items_.insert(items_.begin() + to, value);
             return true;
         }
 </script></div>
@@ -1050,7 +1054,7 @@ namespace sample {
             </tbody>
           </table>
         </div>
-        <div class="code" data-lang="cpp" data-src="examples/demo/lists_page.cpp:480-484" data-path="examples/demo/lists_page.cpp" data-start="480"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo/lists_page.cpp:484-488" data-path="examples/demo/lists_page.cpp" data-start="484"><script type="text/plain">
         config.select = [](const std::u8string& key) { return luil::make_app_action(log_select_intent { key }); };
         config.double_click = [](const std::u8string& key) { return luil::make_app_action(log_open_intent { key }); };
         // `move`가 없으면 목록은 Tab의 자리조차 아니다 — 커서가 앱 상태라
@@ -1238,7 +1242,7 @@ namespace sample {
           <h2>만들기: 그룹 머리행이 있는 목록</h2>
           <p class="lede">그룹마다 <code>list_group { key, title, content_height, content }</code>를 만들어 <code>grouped_list_element</code>에 담고, 그것을 <code>scroll_view_element</code>의 내용으로 둔다.</p>
         </header>
-        <div class="code tall" data-lang="cpp" data-src="examples/demo/lists_page.cpp:522-566" data-path="examples/demo/lists_page.cpp" data-start="522"><script type="text/plain">
+        <div class="code tall" data-lang="cpp" data-src="examples/demo/lists_page.cpp:526-570" data-path="examples/demo/lists_page.cpp" data-start="526"><script type="text/plain">
     std::unique_ptr<luil::ui_element> lists_page::make_grouped_section(const float viewport_height)
     {
         // 머리행을 누르면 어느 그룹인지 토스트로 보여 준다 (activate factory의 예).
@@ -2102,23 +2106,23 @@ struct pick_file_intent
         </header>
         <div class="hdr-list">
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/563a8552f11b4b9f3067f01ce2855bd107590ba5/include/luil/ui/grouped_list_element.h" target="_blank" rel="noopener">include/luil/ui/grouped_list_element.h</a><span class="n">최상위 기호 5</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/grouped_list_element.h" target="_blank" rel="noopener">include/luil/ui/grouped_list_element.h</a><span class="n">최상위 기호 5</span></div>
             <div class="hdr-syms"><a href="api.html#list-group" title="구조체"><span class="kb t">S</span>list_group</a><a href="api.html#list-group-message-factory" title="별칭"><span class="kb t">=</span>list_group_message_factory</a><a href="api.html#grouped-list-config" title="구조체"><span class="kb t">S</span>grouped_list_config</a><a href="api.html#list-header-height" title="상수"><span class="kb ">k</span>list_header_height</a><a href="api.html#grouped-list-element" title="클래스"><span class="kb t">C</span>grouped_list_element</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/563a8552f11b4b9f3067f01ce2855bd107590ba5/include/luil/ui/item_model.h" target="_blank" rel="noopener">include/luil/ui/item_model.h</a><span class="n">최상위 기호 14</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/item_model.h" target="_blank" rel="noopener">include/luil/ui/item_model.h</a><span class="n">최상위 기호 14</span></div>
             <div class="hdr-syms"><a href="api.html#node-load" title="열거형"><span class="kb e">E</span>node_load</a><a href="api.html#tree-node" title="구조체"><span class="kb t">S</span>tree_node</a><a href="api.html#tree-row-kind" title="열거형"><span class="kb e">E</span>tree_row_kind</a><a href="api.html#tree-row" title="구조체"><span class="kb t">S</span>tree_row</a><a href="api.html#tree-loading-suffix" title="상수"><span class="kb ">k</span>tree_loading_suffix</a><a href="api.html#tree-failed-suffix" title="상수"><span class="kb ">k</span>tree_failed_suffix</a><a href="api.html#tree-flatten-options" title="구조체"><span class="kb t">S</span>tree_flatten_options</a><a href="api.html#flatten-tree" title="함수"><span class="kb f">f</span>flatten_tree</a><a href="api.html#tree-row-items" title="함수"><span class="kb f">f</span>tree_row_items</a><a href="api.html#tree-nodes-to-load" title="함수"><span class="kb f">f</span>tree_nodes_to_load</a><a href="api.html#view-order" title="구조체"><span class="kb t">S</span>view_order</a><a href="api.html#sort-filter" title="함수"><span class="kb f">f</span>sort_filter</a><a href="api.html#request-token" title="구조체"><span class="kb t">S</span>request_token</a><a href="api.html#request-ledger" title="클래스"><span class="kb t">C</span>request_ledger</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/563a8552f11b4b9f3067f01ce2855bd107590ba5/include/luil/ui/list_element.h" target="_blank" rel="noopener">include/luil/ui/list_element.h</a><span class="n">최상위 기호 11</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/list_element.h" target="_blank" rel="noopener">include/luil/ui/list_element.h</a><span class="n">최상위 기호 11</span></div>
             <div class="hdr-syms"><a href="api.html#list-expansion" title="열거형"><span class="kb e">E</span>list_expansion</a><a href="api.html#list-item" title="구조체"><span class="kb t">S</span>list_item</a><a href="api.html#list-message-factory" title="별칭"><span class="kb t">=</span>list_message_factory</a><a href="api.html#list-reorder-message-factory" title="별칭"><span class="kb t">=</span>list_reorder_message_factory</a><a href="api.html#list-context-message-factory" title="별칭"><span class="kb t">=</span>list_context_message_factory</a><a href="api.html#list-config" title="구조체"><span class="kb t">S</span>list_config</a><a href="api.html#list-scrollbar-width" title="상수"><span class="kb ">k</span>list_scrollbar_width</a><a href="api.html#list-indent-step" title="상수"><span class="kb ">k</span>list_indent_step</a><a href="api.html#list-expander-width" title="상수"><span class="kb ">k</span>list_expander_width</a><a href="api.html#list-handle-width" title="상수"><span class="kb ">k</span>list_handle_width</a><a href="api.html#list-element" title="클래스"><span class="kb t">C</span>list_element</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/563a8552f11b4b9f3067f01ce2855bd107590ba5/include/luil/ui/selection_model.h" target="_blank" rel="noopener">include/luil/ui/selection_model.h</a><span class="n">최상위 기호 7</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/selection_model.h" target="_blank" rel="noopener">include/luil/ui/selection_model.h</a><span class="n">최상위 기호 7</span></div>
             <div class="hdr-syms"><a href="api.html#item-selection" title="구조체"><span class="kb t">S</span>item_selection</a><a href="api.html#selection-contains" title="함수"><span class="kb f">f</span>selection_contains</a><a href="api.html#selection-pick" title="함수"><span class="kb f">f</span>selection_pick</a><a href="api.html#selection-move" title="함수"><span class="kb f">f</span>selection_move</a><a href="api.html#selection-toggle" title="함수"><span class="kb f">f</span>selection_toggle</a><a href="api.html#selection-select-all" title="함수"><span class="kb f">f</span>selection_select_all</a><a href="api.html#selection-reconcile" title="함수"><span class="kb f">f</span>selection_reconcile</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/563a8552f11b4b9f3067f01ce2855bd107590ba5/include/luil/ui/virtual_list_element.h" target="_blank" rel="noopener">include/luil/ui/virtual_list_element.h</a><span class="n">최상위 기호 23</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/virtual_list_element.h" target="_blank" rel="noopener">include/luil/ui/virtual_list_element.h</a><span class="n">최상위 기호 23</span></div>
             <div class="hdr-syms"><a href="api.html#virtual-list-item" title="구조체"><span class="kb t">S</span>virtual_list_item</a><a href="api.html#virtual-row-builder" title="별칭"><span class="kb t">=</span>virtual_row_builder</a><a href="api.html#virtual-list-message-factory" title="별칭"><span class="kb t">=</span>virtual_list_message_factory</a><a href="api.html#virtual-list-pick-factory" title="별칭"><span class="kb t">=</span>virtual_list_pick_factory</a><a href="api.html#virtual-list-move-context" title="구조체"><span class="kb t">S</span>virtual_list_move_context</a><a href="api.html#virtual-list-move-with-factory" title="별칭"><span class="kb t">=</span>virtual_list_move_with_factory</a><a href="api.html#virtual-list-context-message-factory" title="별칭"><span class="kb t">=</span>virtual_list_context_message_factory</a><a href="api.html#virtual-list-offscreen-selection-limit" title="상수"><span class="kb ">k</span>virtual_list_offscreen_selection_limit</a><a href="api.html#virtual-list-reveal" title="열거형"><span class="kb e">E</span>virtual_list_reveal</a><a href="api.html#virtual-list-config" title="구조체"><span class="kb t">S</span>virtual_list_config</a><a href="api.html#virtual-list-grid-columns" title="함수"><span class="kb f">f</span>virtual_list_grid_columns</a><a href="api.html#virtual-list-grid-offset-keeping" title="함수"><span class="kb f">f</span>virtual_list_grid_offset_keeping</a><a href="api.html#virtual-list-reveal-offset" title="함수"><span class="kb f">f</span>virtual_list_reveal_offset</a><a href="api.html#virtual-list-step-target" title="함수"><span class="kb f">f</span>virtual_list_step_target</a><a href="api.html#virtual-list-search-target" title="함수"><span class="kb f">f</span>virtual_list_search_target</a><a href="api.html#virtual-list-span" title="구조체"><span class="kb t">S</span>virtual_list_span</a><a href="api.html#virtual-list-row-id" title="함수"><span class="kb f">f</span>virtual_list_row_id</a><a href="api.html#virtual-list-expander-id" title="함수"><span class="kb f">f</span>virtual_list_expander_id</a><a href="api.html#virtual-list-row-span" title="함수"><span class="kb f">f</span>virtual_list_row_span</a><a href="api.html#virtual-list-content-height" title="함수"><span class="kb f">f</span>virtual_list_content_height</a><a href="api.html#virtual-list-range" title="구조체"><span class="kb t">S</span>virtual_list_range</a><a href="api.html#virtual-list-visible-range" title="함수"><span class="kb f">f</span>virtual_list_visible_range</a><a href="api.html#virtual-list-element" title="클래스"><span class="kb t">C</span>virtual_list_element</a></div>
           </div>
         </div>

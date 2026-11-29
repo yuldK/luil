@@ -322,7 +322,7 @@
           <h2>만들기: 즉시 적용 스위치</h2>
           <p class="lede">스위치는 켬/끔이 곧바로 반영되는 설정에 쓴다. 동작(메시지)은 체크박스와 같다.</p>
         </header>
-        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1122-1130" data-path="examples/demo/workbench_page.cpp" data-start="1122"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1126-1134" data-path="examples/demo/workbench_page.cpp" data-start="1126"><script type="text/plain">
         // 경로 열 고정이다. 눌러도 실행 취소 걸음은 쌓이지 않는다 (보기 상태). 서 있는지는 창이 넓어야 하므로 UIA로 되읽는다.
         luil::check_config freeze_config {};
         freeze_config.owner = u8"workbench-freeze";
@@ -352,7 +352,7 @@
           <h2>만들기: 일부 상태를 가진 "모두" 체크</h2>
           <p class="lede">자식들의 상태를 <code>aggregate_check</code>로 모아 <code>checked</code>·<code>mixed</code>에 싣는다. 누르면 무엇이 될지는 앱의 <code>handle</code>이 정한다.</p>
         </header>
-        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1056-1067" data-path="examples/demo/workbench_page.cpp" data-start="1056"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1060-1071" data-path="examples/demo/workbench_page.cpp" data-start="1060"><script type="text/plain">
         // 전체 스테이지 체크다. 일부만 스테이지했으면 일부 상태로 그리고 읽힌다.
         std::vector<luil::check_state> states {};
         for (const change& item : changes_)
@@ -1324,15 +1324,15 @@ TEST_CASE("A choice group without a select factory builds inert choices", "[ui][
         </header>
         <div class="hdr-list">
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/563a8552f11b4b9f3067f01ce2855bd107590ba5/include/luil/ui/check_element.h" target="_blank" rel="noopener">include/luil/ui/check_element.h</a><span class="n">최상위 기호 9</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/check_element.h" target="_blank" rel="noopener">include/luil/ui/check_element.h</a><span class="n">최상위 기호 9</span></div>
             <div class="hdr-syms"><a href="api.html#check-style" title="열거형"><span class="kb e">E</span>check_style</a><a href="api.html#check-config" title="구조체"><span class="kb t">S</span>check_config</a><a href="api.html#check-state" title="열거형"><span class="kb e">E</span>check_state</a><a href="api.html#aggregate-check" title="함수"><span class="kb f">f</span>aggregate_check</a><a href="api.html#check-row-height" title="상수"><span class="kb ">k</span>check_row_height</a><a href="api.html#check-box-size" title="상수"><span class="kb ">k</span>check_box_size</a><a href="api.html#check-switch-width" title="상수"><span class="kb ">k</span>check_switch_width</a><a href="api.html#check-switch-height" title="상수"><span class="kb ">k</span>check_switch_height</a><a href="api.html#check-element" title="클래스"><span class="kb t">C</span>check_element</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/563a8552f11b4b9f3067f01ce2855bd107590ba5/include/luil/ui/choice_group_element.h" target="_blank" rel="noopener">include/luil/ui/choice_group_element.h</a><span class="n">최상위 기호 12</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/choice_group_element.h" target="_blank" rel="noopener">include/luil/ui/choice_group_element.h</a><span class="n">최상위 기호 12</span></div>
             <div class="hdr-syms"><a href="api.html#choice-style" title="열거형"><span class="kb e">E</span>choice_style</a><a href="api.html#choice-width" title="열거형"><span class="kb e">E</span>choice_width</a><a href="api.html#choice-item" title="구조체"><span class="kb t">S</span>choice_item</a><a href="api.html#choice-message-factory" title="별칭"><span class="kb t">=</span>choice_message_factory</a><a href="api.html#choice-group-config" title="구조체"><span class="kb t">S</span>choice_group_config</a><a href="api.html#choice-radio-row-height" title="상수"><span class="kb ">k</span>choice_radio_row_height</a><a href="api.html#choice-toggle-height" title="상수"><span class="kb ">k</span>choice_toggle_height</a><a href="api.html#choice-toggle-gap" title="상수"><span class="kb ">k</span>choice_toggle_gap</a><a href="api.html#choice-track-padding" title="상수"><span class="kb ">k</span>choice_track_padding</a><a href="api.html#choice-segment-gap" title="상수"><span class="kb ">k</span>choice_segment_gap</a><a href="api.html#choice-segment-padding" title="상수"><span class="kb ">k</span>choice_segment_padding</a><a href="api.html#choice-group-element" title="클래스"><span class="kb t">C</span>choice_group_element</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/563a8552f11b4b9f3067f01ce2855bd107590ba5/include/luil/ui/theme_picker_element.h" target="_blank" rel="noopener">include/luil/ui/theme_picker_element.h</a><span class="n">최상위 기호 4</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/theme_picker_element.h" target="_blank" rel="noopener">include/luil/ui/theme_picker_element.h</a><span class="n">최상위 기호 4</span></div>
             <div class="hdr-syms"><a href="api.html#theme-picker-config" title="구조체"><span class="kb t">S</span>theme_picker_config</a><a href="api.html#theme-picker-element" title="클래스"><span class="kb t">C</span>theme_picker_element</a><a href="api.html#accent-picker-config" title="구조체"><span class="kb t">S</span>accent_picker_config</a><a href="api.html#accent-picker-element" title="클래스"><span class="kb t">C</span>accent_picker_element</a></div>
           </div>
         </div>

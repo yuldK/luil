@@ -225,7 +225,7 @@
         </header>
         <h3 id="build-skeleton">화면 뼈대: stack 안의 stack</h3>
         <div class="walk side">
-          <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1004-1034" data-path="examples/demo/workbench_page.cpp" data-start="1004"><script type="text/plain">
+          <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1008-1038" data-path="examples/demo/workbench_page.cpp" data-start="1008"><script type="text/plain">
     std::unique_ptr<luil::ui_element> workbench_page::build(const float width, const float height, const float scale)
     {
         static_cast<void>(width);
@@ -259,11 +259,11 @@
     }
 </script></div>
           <ol class="walk-steps-src">
-            <li data-lines="1011-1014" data-title="세로 뿌리">여백 16, 간격 12인 세로 stack이 화면 전체를 받는다.</li>
-            <li data-lines="1015-1017" data-title="맞춤 줄">머리 줄과 이력 줄은 <code>add_fit</code>으로 담는다. 버튼 글과 라벨 폭이 언어·글꼴에 따라 바뀌어도 손으로 고칠 길이가 없다.</li>
-            <li data-lines="1019-1024" data-title="상한 있는 옆 판">가로 stack의 저장소 판은 <code>{ .weight = 1, .minimum = 200, .maximum = 300 }</code>이다. 창이 넓어지면 300에서 멈춘다.</li>
-            <li data-lines="1025-1031" data-title="남는 폭">상한이 남긴 폭은 아직 걸리지 않은 유연 항목(<code>detail</code>, 비율 3)이 갖는다. <code>detail</code> 안의 두 판은 하한 120·160을 지킨다.</li>
-            <li data-lines="1032-1033" data-title="맞춤 양식">양식은 <code>grid_element</code>라서 grid가 원하는 높이를 답한다.</li>
+            <li data-lines="1015-1018" data-title="세로 뿌리">여백 16, 간격 12인 세로 stack이 화면 전체를 받는다.</li>
+            <li data-lines="1019-1021" data-title="맞춤 줄">머리 줄과 이력 줄은 <code>add_fit</code>으로 담는다. 버튼 글과 라벨 폭이 언어·글꼴에 따라 바뀌어도 손으로 고칠 길이가 없다.</li>
+            <li data-lines="1023-1028" data-title="상한 있는 옆 판">가로 stack의 저장소 판은 <code>{ .weight = 1, .minimum = 200, .maximum = 300 }</code>이다. 창이 넓어지면 300에서 멈춘다.</li>
+            <li data-lines="1029-1035" data-title="남는 폭">상한이 남긴 폭은 아직 걸리지 않은 유연 항목(<code>detail</code>, 비율 3)이 갖는다. <code>detail</code> 안의 두 판은 하한 120·160을 지킨다.</li>
+            <li data-lines="1036-1037" data-title="맞춤 양식">양식은 <code>grid_element</code>라서 grid가 원하는 높이를 답한다.</li>
           </ol>
         </div>
         <div class="prose">
@@ -271,7 +271,7 @@
         </div>
 
         <h3 id="build-toolbar">도구 막대: 맞춤 항목·유연 간격·겹친 배지</h3>
-        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1036-1054,1069-1085" data-path="examples/demo/workbench_page.cpp" data-start="1036"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1040-1058,1073-1089" data-path="examples/demo/workbench_page.cpp" data-start="1040"><script type="text/plain">
     std::unique_ptr<luil::ui_element> workbench_page::make_header(const float scale)
     {
         static_cast<void>(scale);
@@ -291,7 +291,7 @@
         import->set_action(luil::ui_trigger::left_click, luil::make_message_action(workbench_import_intent {}));
         import->set_tooltip(u8".patch·.diff 파일을 골라 변경 내용 보기에 띄운다");
         row->add_fit(std::move(import));
-⋯@1069
+⋯@1073
         // 커밋 버튼 모서리에 스테이지한 수를 겹쳐 둔다 (겹침 배치).
         const auto staged { std::count_if(changes_.begin(), changes_.end(), [](const change& item) { return item.staged; }) };
         luil::text_button_config commit_config {};
@@ -597,7 +597,7 @@ namespace sample {
         </header>
         <h3 id="build-form">폼: 라벨 열은 맞춤, 입력 열은 유연</h3>
         <div class="walk side">
-          <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1355-1405" data-path="examples/demo/workbench_page.cpp" data-start="1355"><script type="text/plain">
+          <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1359-1409" data-path="examples/demo/workbench_page.cpp" data-start="1359"><script type="text/plain">
     std::unique_ptr<luil::ui_element> workbench_page::make_form()
     {
         // 라벨 열은 가장 긴 라벨 폭이다 (맞춤 열). 줄 높이는 입력 칸이 서는 28 이상이다.
@@ -651,11 +651,11 @@ namespace sample {
     }
 </script></div>
           <ol class="walk-steps-src">
-            <li data-lines="1357-1359" data-title="열 규칙">열은 <code>{ fit(), flexible() }</code>이다. 라벨 열이 가장 긴 라벨 폭이 되고, 입력 열이 나머지를 갖는다.</li>
-            <li data-lines="1360-1364" data-title="행 규칙">행은 <code>{ fit(28), fixed(author_height), fit(28) }</code>이다. 맞춤 행의 하한 28이 입력 칸이 서는 높이를 지킨다. 작성자 줄은 검증 글이 서면 48로 늘린다.</li>
-            <li data-lines="1371-1374" data-title="칸에 놓기">라벨은 <code>vertical = center</code>로 칸 가운데에 원하는 높이로 선다. 입력은 기본 <code>stretch</code>라 칸을 채운다.</li>
-            <li data-lines="1379-1399" data-title="복잡한 칸">작성자 칸은 편집형 콤보다. grid는 칸이 무엇이든 같은 규칙으로 놓는다.</li>
-            <li data-lines="1401-1404" data-title="마지막 줄">담는 순서가 곧 Tab 순서다. 행 순서대로 담는다.</li>
+            <li data-lines="1361-1363" data-title="열 규칙">열은 <code>{ fit(), flexible() }</code>이다. 라벨 열이 가장 긴 라벨 폭이 되고, 입력 열이 나머지를 갖는다.</li>
+            <li data-lines="1364-1368" data-title="행 규칙">행은 <code>{ fit(28), fixed(author_height), fit(28) }</code>이다. 맞춤 행의 하한 28이 입력 칸이 서는 높이를 지킨다. 작성자 줄은 검증 글이 서면 48로 늘린다.</li>
+            <li data-lines="1375-1378" data-title="칸에 놓기">라벨은 <code>vertical = center</code>로 칸 가운데에 원하는 높이로 선다. 입력은 기본 <code>stretch</code>라 칸을 채운다.</li>
+            <li data-lines="1383-1403" data-title="복잡한 칸">작성자 칸은 편집형 콤보다. grid는 칸이 무엇이든 같은 규칙으로 놓는다.</li>
+            <li data-lines="1405-1408" data-title="마지막 줄">담는 순서가 곧 Tab 순서다. 행 순서대로 담는다.</li>
           </ol>
         </div>
         <div class="prose">
@@ -1070,7 +1070,7 @@ namespace sample {
     };
 </script></div>
         <div class="walk side">
-          <div class="code" data-lang="cpp" data-src="examples/demo/lists_page.cpp:27-33,189-195,284-338" data-path="examples/demo/lists_page.cpp" data-start="27"><script type="text/plain">
+          <div class="code" data-lang="cpp" data-src="examples/demo/lists_page.cpp:27-33,189-195,288-342" data-path="examples/demo/lists_page.cpp" data-start="27"><script type="text/plain">
         // 두 판이 반드시 받는 높이와, 나눈 자리를 잡는 손잡이의 두께다.
         // 손잡이는 두 판 사이의 한 칸을 차지하며, 그 칸의 총량은 배치 계산에 포함된다.
         constexpr float list_panel_minimum { 120.0f };
@@ -1086,7 +1086,7 @@ namespace sample {
             grouped_height_ += split->delta;
             return true;
         }
-⋯@284
+⋯@288
     std::unique_ptr<luil::ui_element> lists_page::build(const float width, const float height, const float scale)
     {
         static_cast<void>(width);
@@ -1146,9 +1146,9 @@ namespace sample {
           <ol class="walk-steps-src">
             <li data-lines="27-33" data-title="한계">두 판이 반드시 받는 높이와 손잡이 두께다. 손잡이는 판 사이의 한 칸(16)을 차지한다.</li>
             <li data-lines="189-195" data-title="handle">다듬지 않고 더하기만 한다. 한계가 담긴 자리에 달려 있어 frame이 다듬는다.</li>
-            <li data-lines="297-315" data-title="frame에서 다듬기">아래 판의 높이를 범위로 다듬고 상태에 되쓴다. 창이 너무 낮아 두 하한이 함께 설 수 없으면 되쓰지 않는다 — 창을 다시 키우면 사용자가 정한 자리가 돌아온다.</li>
-            <li data-lines="317-322" data-title="세 칸">위 판, 손잡이(16), 아래 판을 세로 stack에 차례로 담는다.</li>
-            <li data-lines="326-338" data-title="손잡이">세로로 나눈 자리라 <code>axis = vertical</code>, 길이의 임자가 아래 판이라 <code>grows = toward_start</code>(위로 끌면 아래 판이 넓어진다). 판을 가르는 다른 선이 없어 <code>resting_divider = true</code>다.</li>
+            <li data-lines="301-319" data-title="frame에서 다듬기">아래 판의 높이를 범위로 다듬고 상태에 되쓴다. 창이 너무 낮아 두 하한이 함께 설 수 없으면 되쓰지 않는다 — 창을 다시 키우면 사용자가 정한 자리가 돌아온다.</li>
+            <li data-lines="321-326" data-title="세 칸">위 판, 손잡이(16), 아래 판을 세로 stack에 차례로 담는다.</li>
+            <li data-lines="330-342" data-title="손잡이">세로로 나눈 자리라 <code>axis = vertical</code>, 길이의 임자가 아래 판이라 <code>grows = toward_start</code>(위로 끌면 아래 판이 넓어진다). 판을 가르는 다른 선이 없어 <code>resting_divider = true</code>다.</li>
           </ol>
         </div>
         <div class="prose">
@@ -2481,55 +2481,55 @@ namespace sample {
         </header>
         <div class="hdr-list">
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/563a8552f11b4b9f3067f01ce2855bd107590ba5/include/luil/ui/dock_element.h" target="_blank" rel="noopener">include/luil/ui/dock_element.h</a><span class="n">최상위 기호 11</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/dock_element.h" target="_blank" rel="noopener">include/luil/ui/dock_element.h</a><span class="n">최상위 기호 11</span></div>
             <div class="hdr-syms"><a href="api.html#dock-node" title="구조체"><span class="kb t">S</span>dock_node</a><a href="api.html#floating-dock" title="구조체"><span class="kb t">S</span>floating_dock</a><a href="api.html#dock-layout" title="구조체"><span class="kb t">S</span>dock_layout</a><a href="api.html#dock-placement" title="열거형"><span class="kb e">E</span>dock_placement</a><a href="api.html#dock-operation" title="열거형"><span class="kb e">E</span>dock_operation</a><a href="api.html#dock-command" title="구조체"><span class="kb t">S</span>dock_command</a><a href="api.html#valid-dock-layout" title="함수"><span class="kb f">f</span>valid_dock_layout</a><a href="api.html#apply-dock-command" title="함수"><span class="kb f">f</span>apply_dock_command</a><a href="api.html#dock-panel" title="구조체"><span class="kb t">S</span>dock_panel</a><a href="api.html#dock-config" title="구조체"><span class="kb t">S</span>dock_config</a><a href="api.html#dock-element" title="클래스"><span class="kb t">C</span>dock_element</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/563a8552f11b4b9f3067f01ce2855bd107590ba5/include/luil/ui/grid_element.h" target="_blank" rel="noopener">include/luil/ui/grid_element.h</a><span class="n">최상위 기호 5</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/grid_element.h" target="_blank" rel="noopener">include/luil/ui/grid_element.h</a><span class="n">최상위 기호 5</span></div>
             <div class="hdr-syms"><a href="api.html#grid-track-kind" title="열거형"><span class="kb e">E</span>grid_track_kind</a><a href="api.html#grid-track" title="구조체"><span class="kb t">S</span>grid_track</a><a href="api.html#grid-config" title="구조체"><span class="kb t">S</span>grid_config</a><a href="api.html#grid-cell" title="구조체"><span class="kb t">S</span>grid_cell</a><a href="api.html#grid-element" title="클래스"><span class="kb t">C</span>grid_element</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/563a8552f11b4b9f3067f01ce2855bd107590ba5/include/luil/ui/group_element.h" target="_blank" rel="noopener">include/luil/ui/group_element.h</a><span class="n">최상위 기호 3</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/group_element.h" target="_blank" rel="noopener">include/luil/ui/group_element.h</a><span class="n">최상위 기호 3</span></div>
             <div class="hdr-syms"><a href="api.html#group-config" title="구조체"><span class="kb t">S</span>group_config</a><a href="api.html#group-header-height" title="상수"><span class="kb ">k</span>group_header_height</a><a href="api.html#group-element" title="클래스"><span class="kb t">C</span>group_element</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/563a8552f11b4b9f3067f01ce2855bd107590ba5/include/luil/ui/layer_element.h" target="_blank" rel="noopener">include/luil/ui/layer_element.h</a><span class="n">최상위 기호 2</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/layer_element.h" target="_blank" rel="noopener">include/luil/ui/layer_element.h</a><span class="n">최상위 기호 2</span></div>
             <div class="hdr-syms"><a href="api.html#layer-item" title="구조체"><span class="kb t">S</span>layer_item</a><a href="api.html#layer-element" title="클래스"><span class="kb t">C</span>layer_element</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/563a8552f11b4b9f3067f01ce2855bd107590ba5/include/luil/ui/layout_metrics.h" target="_blank" rel="noopener">include/luil/ui/layout_metrics.h</a><span class="n">최상위 기호 9</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/layout_metrics.h" target="_blank" rel="noopener">include/luil/ui/layout_metrics.h</a><span class="n">최상위 기호 9</span></div>
             <div class="hdr-syms"><a href="api.html#window-width-class" title="열거형"><span class="kb e">E</span>window_width_class</a><a href="api.html#window-width-breakpoints" title="구조체"><span class="kb t">S</span>window_width_breakpoints</a><a href="api.html#classify-window-width" title="함수"><span class="kb f">f</span>classify_window_width</a><a href="api.html#edge-insets" title="구조체"><span class="kb t">S</span>edge_insets</a><a href="api.html#layout-alignment" title="열거형"><span class="kb e">E</span>layout_alignment</a><a href="api.html#align-within" title="함수"><span class="kb f">f</span>align_within</a><a href="api.html#scroll-edges" title="구조체"><span class="kb t">S</span>scroll_edges</a><a href="api.html#clamp-scroll" title="함수"><span class="kb f">f</span>clamp_scroll</a><a href="api.html#scroll-delta-to-reveal" title="함수"><span class="kb f">f</span>scroll_delta_to_reveal</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/563a8552f11b4b9f3067f01ce2855bd107590ba5/include/luil/ui/pager_element.h" target="_blank" rel="noopener">include/luil/ui/pager_element.h</a><span class="n">최상위 기호 6</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/pager_element.h" target="_blank" rel="noopener">include/luil/ui/pager_element.h</a><span class="n">최상위 기호 6</span></div>
             <div class="hdr-syms"><a href="api.html#settled-pager-offset" title="함수"><span class="kb f">f</span>settled_pager_offset</a><a href="api.html#pager-operation" title="열거형"><span class="kb e">E</span>pager_operation</a><a href="api.html#pager-command" title="구조체"><span class="kb t">S</span>pager_command</a><a href="api.html#apply-pager-command" title="함수"><span class="kb f">f</span>apply_pager_command</a><a href="api.html#pager-config" title="구조체"><span class="kb t">S</span>pager_config</a><a href="api.html#pager-element" title="클래스"><span class="kb t">C</span>pager_element</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/563a8552f11b4b9f3067f01ce2855bd107590ba5/include/luil/ui/panel_element.h" target="_blank" rel="noopener">include/luil/ui/panel_element.h</a><span class="n">최상위 기호 3</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/panel_element.h" target="_blank" rel="noopener">include/luil/ui/panel_element.h</a><span class="n">최상위 기호 3</span></div>
             <div class="hdr-syms"><a href="api.html#panel-border-sides" title="구조체"><span class="kb t">S</span>panel_border_sides</a><a href="api.html#panel-config" title="구조체"><span class="kb t">S</span>panel_config</a><a href="api.html#panel-element" title="클래스"><span class="kb t">C</span>panel_element</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/563a8552f11b4b9f3067f01ce2855bd107590ba5/include/luil/ui/root_element.h" target="_blank" rel="noopener">include/luil/ui/root_element.h</a><span class="n">최상위 기호 1</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/root_element.h" target="_blank" rel="noopener">include/luil/ui/root_element.h</a><span class="n">최상위 기호 1</span></div>
             <div class="hdr-syms"><a href="api.html#root-element" title="클래스"><span class="kb t">C</span>root_element</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/563a8552f11b4b9f3067f01ce2855bd107590ba5/include/luil/ui/sidebar_element.h" target="_blank" rel="noopener">include/luil/ui/sidebar_element.h</a><span class="n">최상위 기호 5</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/sidebar_element.h" target="_blank" rel="noopener">include/luil/ui/sidebar_element.h</a><span class="n">최상위 기호 5</span></div>
             <div class="hdr-syms"><a href="api.html#sidebar-side" title="열거형"><span class="kb e">E</span>sidebar_side</a><a href="api.html#sidebar-config" title="구조체"><span class="kb t">S</span>sidebar_config</a><a href="api.html#sidebar-header-height" title="상수"><span class="kb ">k</span>sidebar_header_height</a><a href="api.html#sidebar-handle-width" title="상수"><span class="kb ">k</span>sidebar_handle_width</a><a href="api.html#sidebar-element" title="클래스"><span class="kb t">C</span>sidebar_element</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/563a8552f11b4b9f3067f01ce2855bd107590ba5/include/luil/ui/split_handle_element.h" target="_blank" rel="noopener">include/luil/ui/split_handle_element.h</a><span class="n">최상위 기호 8</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/split_handle_element.h" target="_blank" rel="noopener">include/luil/ui/split_handle_element.h</a><span class="n">최상위 기호 8</span></div>
             <div class="hdr-syms"><a href="api.html#split-axis" title="열거형"><span class="kb e">E</span>split_axis</a><a href="api.html#split-grows" title="열거형"><span class="kb e">E</span>split_grows</a><a href="api.html#split-resize-message-factory" title="별칭"><span class="kb t">=</span>split_resize_message_factory</a><a href="api.html#split-finish-message-factory" title="별칭"><span class="kb t">=</span>split_finish_message_factory</a><a href="api.html#split-handle-key-step" title="상수"><span class="kb ">k</span>split_handle_key_step</a><a href="api.html#split-handle-key-page-step" title="상수"><span class="kb ">k</span>split_handle_key_page_step</a><a href="api.html#split-handle-config" title="구조체"><span class="kb t">S</span>split_handle_config</a><a href="api.html#split-handle-element" title="클래스"><span class="kb t">C</span>split_handle_element</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/563a8552f11b4b9f3067f01ce2855bd107590ba5/include/luil/ui/stack_element.h" target="_blank" rel="noopener">include/luil/ui/stack_element.h</a><span class="n">최상위 기호 6</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/stack_element.h" target="_blank" rel="noopener">include/luil/ui/stack_element.h</a><span class="n">최상위 기호 6</span></div>
             <div class="hdr-syms"><a href="api.html#stack-direction" title="열거형"><span class="kb e">E</span>stack_direction</a><a href="api.html#stack-alignment" title="열거형"><span class="kb e">E</span>stack_alignment</a><a href="api.html#stack-main-alignment" title="열거형"><span class="kb e">E</span>stack_main_alignment</a><a href="api.html#stack-config" title="구조체"><span class="kb t">S</span>stack_config</a><a href="api.html#stack-item" title="구조체"><span class="kb t">S</span>stack_item</a><a href="api.html#stack-element" title="클래스"><span class="kb t">C</span>stack_element</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/563a8552f11b4b9f3067f01ce2855bd107590ba5/include/luil/ui/strip_element.h" target="_blank" rel="noopener">include/luil/ui/strip_element.h</a><span class="n">최상위 기호 2</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/strip_element.h" target="_blank" rel="noopener">include/luil/ui/strip_element.h</a><span class="n">최상위 기호 2</span></div>
             <div class="hdr-syms"><a href="api.html#strip-config" title="구조체"><span class="kb t">S</span>strip_config</a><a href="api.html#strip-element" title="클래스"><span class="kb t">C</span>strip_element</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/563a8552f11b4b9f3067f01ce2855bd107590ba5/include/luil/ui/wrap_element.h" target="_blank" rel="noopener">include/luil/ui/wrap_element.h</a><span class="n">최상위 기호 4</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/wrap_element.h" target="_blank" rel="noopener">include/luil/ui/wrap_element.h</a><span class="n">최상위 기호 4</span></div>
             <div class="hdr-syms"><a href="api.html#wrap-config" title="구조체"><span class="kb t">S</span>wrap_config</a><a href="api.html#wrap-columns-for" title="함수"><span class="kb f">f</span>wrap_columns_for</a><a href="api.html#wrap-height-for" title="함수"><span class="kb f">f</span>wrap_height_for</a><a href="api.html#wrap-element" title="클래스"><span class="kb t">C</span>wrap_element</a></div>
           </div>
         </div>

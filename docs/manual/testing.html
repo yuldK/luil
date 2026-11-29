@@ -103,17 +103,17 @@
         </header>
         <div class="figs" role="list">
           <div role="listitem"><span class="v">264</span><span class="k"><code>tests/</code>의 파일</span></div>
-          <div role="listitem"><span class="v">103,912</span><span class="k">그 줄 수 (C++ 계열만 102,044)</span></div>
-          <div role="listitem"><span class="v">2,852</span><span class="k">Catch2 <code>TEST_CASE</code></span></div>
+          <div role="listitem"><span class="v">104,247</span><span class="k">그 줄 수 (C++ 계열만 102,378)</span></div>
+          <div role="listitem"><span class="v">2,863</span><span class="k">Catch2 <code>TEST_CASE</code></span></div>
           <div role="listitem"><span class="v">615</span><span class="k"><code>SECTION</code></span></div>
-          <div role="listitem"><span class="v">20,056</span><span class="k"><code>REQUIRE</code>·<code>CHECK</code> 계열 매크로</span></div>
+          <div role="listitem"><span class="v">20,147</span><span class="k"><code>REQUIRE</code>·<code>CHECK</code> 계열 매크로</span></div>
           <div role="listitem"><span class="v">318</span><span class="k">서로 다른 태그</span></div>
         </div>
         <div class="callout think">
           <i class="ci" aria-hidden="true">&#xEA61;</i>
           <div>
             <p class="ttl">이 숫자를 세는 법</p>
-            <p>모두 이 설명서의 기준 커밋을 정적으로 센 값이다. 줄 수는 <code>tests/</code>의 모든 파일(CMake·JSON·대본 포함)을 <code>wc -l</code>로 셌다. <code>TEST_CASE</code> 2,852는 모든 플랫폼의 파일을 합친 grep 수다(<code>.cpp</code> 2,843 + <code>.mm</code> 9). 실제 CTest 등록 수는 플랫폼마다 다른 target 구성, ctest가 돌리지 않는 숨김 태그(정적 25개), 조건부 컴파일 때문에 이와 다르다. 이 설명서를 쓰며 시험을 돌려 보지는 않았다. 실행 기록은 12.2의 표처럼 문서에 남은 것을 옮겼다.</p>
+            <p>모두 이 설명서의 기준 커밋을 정적으로 센 값이다. 줄 수는 <code>tests/</code>의 모든 파일(CMake·JSON·대본 포함)을 <code>wc -l</code>로 셌다. <code>TEST_CASE</code> 2,863은 모든 플랫폼의 파일을 합친 grep 수다(<code>.cpp</code> 2,854 + <code>.mm</code> 9). 실제 CTest 등록 수는 플랫폼마다 다른 target 구성, ctest가 돌리지 않는 숨김 태그(정적 25개), 조건부 컴파일 때문에 이와 다르다. 이 설명서를 쓰며 시험을 돌려 보지는 않았다. 실행 기록은 12.2의 표처럼 문서에 남은 것을 옮겼다.</p>
           </div>
         </div>
         <div class="lw" data-title="테스트 지도" data-surface="tests/ · 정적 집계" id="tm-lab">
@@ -319,7 +319,7 @@ TEST_CASE("The default button is painted as a fill and the focus ring as a ring"
           <p class="lede">메시징(<code>channel</code>·<code>latest_slot</code>)은 header-only라 이 실행 파일 하나만 AddressSanitizer로 컴파일해도 component 전체가 검사된다. 그런데 Debug에서는 켤 수 없다.</p>
         </header>
         <div class="walk side">
-          <div class="code" data-lang="cmake" data-src="tests/CMakeLists.txt:831-839,846-852,866-869" data-path="tests/CMakeLists.txt" data-start="831"><script type="text/plain">
+          <div class="code" data-lang="cmake" data-src="tests/CMakeLists.txt:832-840,847-853,867-870" data-path="tests/CMakeLists.txt" data-start="832"><script type="text/plain">
 # messaging의 ASan 검증이다.
 # messaging은 header-only라 이 실행 파일만
 # /fsanitize=address로 컴파일해도 component 전체가 검사된다.
@@ -329,7 +329,7 @@ add_executable(luil_messaging_asan_tests
     asan_guard_tests.cpp
     messaging_channel_tests.cpp
     messaging_latest_slot_tests.cpp)
-⋯@846
+⋯@847
 # ASAN 보고에 기호가 필요해 이 target만 Release에서도 debug 정보를 켠다 (C5072).
 # Catch2는 ASan 없이 빌드되어 STL 주석이 꺼져 있으므로(LNK2038)
 # 이 target도 주석을 끄고 heap 검사만 사용한다.
@@ -337,16 +337,16 @@ add_executable(luil_messaging_asan_tests
 target_compile_options(luil_messaging_asan_tests PRIVATE "$<$<NOT:$<CONFIG:Debug>>:/fsanitize=address;/Zi>")
 target_compile_definitions(luil_messaging_asan_tests PRIVATE "$<$<NOT:$<CONFIG:Debug>>:_DISABLE_STRING_ANNOTATION;_DISABLE_VECTOR_ANNOTATION;_DISABLE_OPTIONAL_ANNOTATION>")
 target_link_options(luil_messaging_asan_tests PRIVATE "$<$<NOT:$<CONFIG:Debug>>:/INCREMENTAL:NO;/DEBUG>")
-⋯@866
+⋯@867
 # Debug는 ASan이 꺼진 채 빌드되므로 같은 이름의 test가 sanitizer 없이 도는
 # 허위 신호가 된다 — Debug 구성에서는 DISABLED로 등록해 아예 돌리지 않는다.
 # (POST_BUILD 발견이 구성별로 실행되어 $<CONFIG:...>가 빌드 시점에 풀린다.)
 catch_discover_tests(luil_messaging_asan_tests TEST_PREFIX "asan: " PROPERTIES TIMEOUT 120 LABELS "asan" DISABLED "$<CONFIG:Debug>")
 </script></div>
           <ol class="walk-steps-src">
-            <li data-lines="831-839" data-title="세 파일만">ASan 관문과 메시징 test 둘. 이 두 파일은 core test에도 컴파일된다. Debug의 <code>/RTC1</code>과 ASan이 충돌하므로 Debug가 아닌 구성에서만 켠다.</li>
-            <li data-lines="846-852" data-title="MSVC ASan의 현실">보고에 기호가 필요해 Release에서도 debug 정보를 켠다. Catch2는 ASan 없이 빌드되어 STL 주석이 꺼져 있으므로 이 target도 주석을 끈다. 그렇지 않으면 링크가 어긋난다(LNK2038).</li>
-            <li data-lines="866-869" data-title="허위 신호 막기">Debug에서는 같은 이름의 test가 sanitizer 없이 도는 허위 신호가 되므로 아예 DISABLED로 등록한다. 이름 앞에 <code>asan: </code>을 붙이고 label <code>asan</code>을 단다.</li>
+            <li data-lines="832-840" data-title="세 파일만">ASan 관문과 메시징 test 둘. 이 두 파일은 core test에도 컴파일된다. Debug의 <code>/RTC1</code>과 ASan이 충돌하므로 Debug가 아닌 구성에서만 켠다.</li>
+            <li data-lines="847-853" data-title="MSVC ASan의 현실">보고에 기호가 필요해 Release에서도 debug 정보를 켠다. Catch2는 ASan 없이 빌드되어 STL 주석이 꺼져 있으므로 이 target도 주석을 끈다. 그렇지 않으면 링크가 어긋난다(LNK2038).</li>
+            <li data-lines="867-870" data-title="허위 신호 막기">Debug에서는 같은 이름의 test가 sanitizer 없이 도는 허위 신호가 되므로 아예 DISABLED로 등록한다. 이름 앞에 <code>asan: </code>을 붙이고 label <code>asan</code>을 단다.</li>
           </ol>
         </div>
         <div class="code" data-lang="cpp" data-src="tests/asan_guard_tests.cpp:1-14" data-path="tests/asan_guard_tests.cpp" data-start="1"><script type="text/plain">
@@ -706,7 +706,7 @@ $json_brace_patterns = @(
         </header>
         <div class="hdr-list">
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/563a8552f11b4b9f3067f01ce2855bd107590ba5/include/luil/ui/ui_inspect.h" target="_blank" rel="noopener">include/luil/ui/ui_inspect.h</a><span class="n">최상위 기호 18</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/ui_inspect.h" target="_blank" rel="noopener">include/luil/ui/ui_inspect.h</a><span class="n">최상위 기호 18</span></div>
             <p class="hdr-desc">실행 중인 화면의 요소를 들여다보는 검사기다 (inspector-design.md). - 이 헤더의 함수들은 모두 순수하다. 게시된 tree는 불변이라 어느 thread에서나 부르고, 앱의 로그와 test가 overlay와 같은 글을 얻는다. - overlay는 그리기만 한다 (`ui_frame::inspector`). 요소가 아니라서 hit test, 입력, 초점, 접근성 tree에 닿지 않는다.</p>
             <div class="hdr-syms"><a href="api.html#inspector-pick" title="열거형"><span class="kb e">E</span>inspector_pick</a><a href="api.html#inspector-kind-name" title="구조체"><span class="kb t">S</span>inspector_kind_name</a><a href="api.html#inspector-config" title="구조체"><span class="kb t">S</span>inspector_config</a><a href="api.html#no-inspect-parent" title="상수"><span class="kb ">k</span>no_inspect_parent</a><a href="api.html#inspect-node" title="구조체"><span class="kb t">S</span>inspect_node</a><a href="api.html#inspect-nodes" title="함수"><span class="kb f">f</span>inspect_nodes</a><a href="api.html#inspect-at" title="함수"><span class="kb f">f</span>inspect_at</a><a href="api.html#pick-inspected" title="함수"><span class="kb f">f</span>pick_inspected</a><a href="api.html#inspect-move" title="열거형"><span class="kb e">E</span>inspect_move</a><a href="api.html#inspect-step" title="함수"><span class="kb f">f</span>inspect_step</a><a href="api.html#library-kind-name" title="함수"><span class="kb f">f</span>library_kind_name</a><a href="api.html#kind-display-name" title="함수"><span class="kb f">f</span>kind_display_name</a><a href="api.html#access-role-name" title="함수"><span class="kb f">f</span>access_role_name</a><a href="api.html#element-class-name" title="함수"><span class="kb f">f</span>element_class_name</a><a href="api.html#describe-element" title="함수"><span class="kb f">f</span>describe_element</a><a href="api.html#dump-tree" title="함수"><span class="kb f">f</span>dump_tree</a><a href="api.html#inspector-swatch" title="구조체"><span class="kb t">S</span>inspector_swatch</a><a href="api.html#inspector-palette-swatches" title="함수"><span class="kb f">f</span>inspector_palette_swatches</a></div>
           </div>

@@ -862,7 +862,7 @@ TEST_CASE("A field popup flips above only when below overflows and above fits", 
 </script></div>
         <h3>콤보를 짓는다</h3>
         <div class="walk side">
-          <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1376-1399" data-path="examples/demo/workbench_page.cpp" data-start="1376"><script type="text/plain">
+          <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1380-1403" data-path="examples/demo/workbench_page.cpp" data-start="1380"><script type="text/plain">
         // 작성자 칸은 편집형 콤보다. 치면 흉내 낸 서버에 후보를 묻고, 답이 오기 전에는 popup에 스피너가 돈다.
         //  - 후보 밖의 글도 확정할 수 있다. 형식이 틀리면 앱이 검증 글을 칸 아래에 둔다.
         //  - 닫힌 칸의 Esc는 마지막으로 확정한 작성자로 되돌린다.
@@ -889,10 +889,10 @@ TEST_CASE("A field popup flips above only when below overflows and above fits", 
         form->add(std::move(author), { .row = 1, .column = 1 });
 </script></div>
           <ol class="walk-steps-src">
-            <li data-lines="1380-1386" data-title="값">안쪽 글 칸 설정(<code>input.placeholder</code>), 후보 상태, 강조 키, 검증 글, 열림, popup 높이를 싣는다. 보이는 후보는 요소가 build마다 이 값으로 다시 거른다.</li>
-            <li data-lines="1387-1394" data-title="메시지">여닫기, 강조 옮기기, 후보 고르기, 후보 밖 글의 확정, 닫힌 칸의 Esc(되돌리기), 스크롤 둘. 모두 앱 메시지다.</li>
-            <li data-lines="1395-1396" data-title="글과 id">글 칸의 보기는 여느 글 칸과 같다. root id의 owner에 <code>:input</code>을 붙인 것이 안쪽 글 칸의 id다 — kind는 같다.</li>
-            <li data-lines="1397-1399" data-title="이름과 포인터"><code>set_access_name</code>은 콤보의 접근 이름이 되지 않는다(코드에서 확인한 동작). 콤보는 안쪽 글 칸의 이름을 쓰는데, 그 칸에는 앱이 이름을 달 수 없어 <code>placeholder</code>("이름 &lt;메일&gt;")가 읽힌다. 포인터는 같은 frame의 popup 자리에만 쓴다.</li>
+            <li data-lines="1384-1390" data-title="값">안쪽 글 칸 설정(<code>input.placeholder</code>), 후보 상태, 강조 키, 검증 글, 열림, popup 높이를 싣는다. 보이는 후보는 요소가 build마다 이 값으로 다시 거른다.</li>
+            <li data-lines="1391-1398" data-title="메시지">여닫기, 강조 옮기기, 후보 고르기, 후보 밖 글의 확정, 닫힌 칸의 Esc(되돌리기), 스크롤 둘. 모두 앱 메시지다.</li>
+            <li data-lines="1399-1400" data-title="글과 id">글 칸의 보기는 여느 글 칸과 같다. root id의 owner에 <code>:input</code>을 붙인 것이 안쪽 글 칸의 id다 — kind는 같다.</li>
+            <li data-lines="1401-1403" data-title="이름과 포인터"><code>set_access_name</code>은 콤보의 접근 이름이 되지 않는다(코드에서 확인한 동작). 콤보는 안쪽 글 칸의 이름을 쓰는데, 그 칸에는 앱이 이름을 달 수 없어 <code>placeholder</code>("이름 &lt;메일&gt;")가 읽힌다. 포인터는 같은 frame의 popup 자리에만 쓴다.</li>
           </ol>
         </div>
         <div class="code" data-lang="cpp" data-src="examples/demo/text_targets.h:48-50" data-path="examples/demo/text_targets.h" data-start="48"><script type="text/plain">
@@ -900,7 +900,7 @@ TEST_CASE("A field popup flips above only when below overflows and above fits", 
         if (kind == kind_workbench_author_input)
             return target_workbench_author;
 </script></div>
-        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1407-1412" data-path="examples/demo/workbench_page.cpp" data-start="1407"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1411-1416" data-path="examples/demo/workbench_page.cpp" data-start="1411"><script type="text/plain">
     std::vector<luil::win32::ui_popup> workbench_page::make_popups(const float scale) const
     {
         std::vector<luil::win32::ui_popup> popups {};
@@ -960,7 +960,7 @@ TEST_CASE("A field popup flips above only when below overflows and above fits", 
           </ul>
         </div>
         <h3><code>handle</code>의 갈래</h3>
-        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:900-943" data-path="examples/demo/workbench_page.cpp" data-start="900"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:904-947" data-path="examples/demo/workbench_page.cpp" data-start="904"><script type="text/plain">
         if (const auto* const open { message.get<workbench_author_open_intent>() }; open != nullptr)
         {
             author_open_ = open->open;
@@ -1006,7 +1006,7 @@ TEST_CASE("A field popup flips above only when below overflows and above fits", 
             return true;
         }
 </script></div>
-        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:945-951,975-1000" data-path="examples/demo/workbench_page.cpp" data-start="945"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:949-955,979-1004" data-path="examples/demo/workbench_page.cpp" data-start="949"><script type="text/plain">
         if (const auto* const edit { message.get<edit_intent>() }; edit != nullptr)
         {
             const luil::text_input_target target { edit->request.target };
@@ -1014,7 +1014,7 @@ TEST_CASE("A field popup flips above only when below overflows and above fits", 
                 luil::apply_text_edit(summary_, edit->request);
             else if (target == target_workbench_author)
                 apply_author_edit(edit->request);
-⋯@975
+⋯@979
         if (const auto* const composition { message.get<composition_intent>() }; composition != nullptr)
         {
             const luil::text_input_target target { composition->event.target };
@@ -1863,7 +1863,7 @@ namespace sample {
             </div>
           </section>
           <section data-tab="tooltip · 머무름">
-            <div class="code" data-lang="cpp" data-src="include/luil/ui/ui_element.h:1060-1077,1265-1268" data-path="include/luil/ui/ui_element.h" data-start="1060"><script type="text/plain">
+            <div class="code" data-lang="cpp" data-src="include/luil/ui/ui_element.h:1061-1078,1266-1269" data-path="include/luil/ui/ui_element.h" data-start="1061"><script type="text/plain">
     inline constexpr std::chrono::milliseconds tooltip_delay { 500 };
     class ui_tree;
 
@@ -1882,13 +1882,13 @@ namespace sample {
         std::function<ui_color(const ui_color_palette&)> background {};
         std::function<ui_color(const ui_color_palette&)> border {};
     };
-⋯@1265
+⋯@1266
         void set_tooltip(std::u8string text);
         // 커스텀 내용이 문자열 대신 표시된다. 빈 content로 지우면 문자열 표시로 돌아간다.
         // 게시 후에는 내용 tree도 불변이다. 화면 밖으로 넘치는 내용은 표면 안에서 잘린다.
         void set_tooltip_content(tooltip_config config);
 </script></div>
-            <div class="code" data-lang="cpp" data-src="include/luil/ui/ui_element.h:715-742" data-path="include/luil/ui/ui_element.h" data-start="715"><script type="text/plain">
+            <div class="code" data-lang="cpp" data-src="include/luil/ui/ui_element.h:716-743" data-path="include/luil/ui/ui_element.h" data-start="716"><script type="text/plain">
     // 포인터가 이 element 위에 `delay` 동안 머무르면 낸다 (미리보기 카드 — hover-dwell-design.md).
     //  - 머무름의 임자는 포인터 아래 element에서 root 쪽으로 처음 만나는 이 역할이다. 안쪽 자식 사이를 옮겨 다녀도
     //    임자가 같으면 시계가 이어진다.
@@ -2197,19 +2197,19 @@ namespace sample {
         </header>
         <div class="hdr-list">
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/563a8552f11b4b9f3067f01ce2855bd107590ba5/include/luil/ui/combo_box_element.h" target="_blank" rel="noopener">include/luil/ui/combo_box_element.h</a><span class="n">최상위 기호 6</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/combo_box_element.h" target="_blank" rel="noopener">include/luil/ui/combo_box_element.h</a><span class="n">최상위 기호 6</span></div>
             <div class="hdr-syms"><a href="api.html#combo-suggestion" title="구조체"><span class="kb t">S</span>combo_suggestion</a><a href="api.html#combo-suggestion-state" title="구조체"><span class="kb t">S</span>combo_suggestion_state</a><a href="api.html#begin-combo-query" title="함수"><span class="kb f">f</span>begin_combo_query</a><a href="api.html#accept-combo-suggestions" title="함수"><span class="kb f">f</span>accept_combo_suggestions</a><a href="api.html#combo-box-config" title="구조체"><span class="kb t">S</span>combo_box_config</a><a href="api.html#combo-box-element" title="클래스"><span class="kb t">C</span>combo_box_element</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/563a8552f11b4b9f3067f01ce2855bd107590ba5/include/luil/ui/dropdown_element.h" target="_blank" rel="noopener">include/luil/ui/dropdown_element.h</a><span class="n">최상위 기호 3</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/dropdown_element.h" target="_blank" rel="noopener">include/luil/ui/dropdown_element.h</a><span class="n">최상위 기호 3</span></div>
             <div class="hdr-syms"><a href="api.html#dropdown-config" title="구조체"><span class="kb t">S</span>dropdown_config</a><a href="api.html#dropdown-height" title="상수"><span class="kb ">k</span>dropdown_height</a><a href="api.html#dropdown-element" title="클래스"><span class="kb t">C</span>dropdown_element</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/563a8552f11b4b9f3067f01ce2855bd107590ba5/include/luil/ui/field_popup.h" target="_blank" rel="noopener">include/luil/ui/field_popup.h</a><span class="n">최상위 기호 8</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/field_popup.h" target="_blank" rel="noopener">include/luil/ui/field_popup.h</a><span class="n">최상위 기호 8</span></div>
             <div class="hdr-syms"><a href="api.html#field-popup-alignment" title="열거형"><span class="kb e">E</span>field_popup_alignment</a><a href="api.html#field-popup-anchor" title="구조체"><span class="kb t">S</span>field_popup_anchor</a><a href="api.html#field-popup-position" title="구조체"><span class="kb t">S</span>field_popup_position</a><a href="api.html#place-field-popup" title="함수"><span class="kb f">f</span>place_field_popup</a><a href="api.html#field-popup-key-handler" title="함수"><span class="kb f">f</span>field_popup_key_handler</a><a href="api.html#field-popup-side" title="열거형"><span class="kb e">E</span>field_popup_side</a><a href="api.html#field-popup-side-position" title="구조체"><span class="kb t">S</span>field_popup_side_position</a><a href="api.html#place-field-popup-at-side" title="함수"><span class="kb f">f</span>place_field_popup_at_side</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/563a8552f11b4b9f3067f01ce2855bd107590ba5/include/luil/ui/teaching_tip_element.h" target="_blank" rel="noopener">include/luil/ui/teaching_tip_element.h</a><span class="n">최상위 기호 10</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/teaching_tip_element.h" target="_blank" rel="noopener">include/luil/ui/teaching_tip_element.h</a><span class="n">최상위 기호 10</span></div>
             <div class="hdr-syms"><a href="api.html#teaching-tip-default-width" title="상수"><span class="kb ">k</span>teaching_tip_default_width</a><a href="api.html#teaching-tip-tail-width" title="상수"><span class="kb ">k</span>teaching_tip_tail_width</a><a href="api.html#teaching-tip-tail-length" title="상수"><span class="kb ">k</span>teaching_tip_tail_length</a><a href="api.html#teaching-tip-screen-margin" title="상수"><span class="kb ">k</span>teaching_tip_screen_margin</a><a href="api.html#teaching-tip-dismiss-reason" title="열거형"><span class="kb e">E</span>teaching_tip_dismiss_reason</a><a href="api.html#teaching-tip-button" title="구조체"><span class="kb t">S</span>teaching_tip_button</a><a href="api.html#teaching-tip-config" title="구조체"><span class="kb t">S</span>teaching_tip_config</a><a href="api.html#teaching-tip-placement" title="구조체"><span class="kb t">S</span>teaching_tip_placement</a><a href="api.html#teaching-tip-element" title="클래스"><span class="kb t">C</span>teaching_tip_element</a><a href="api.html#teaching-tip-target" title="함수"><span class="kb f">f</span>teaching_tip_target</a></div>
           </div>
         </div>

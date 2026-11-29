@@ -1241,11 +1241,11 @@ namespace sample {
             </div>
           </section>
           <section data-tab="ui_element">
-            <div class="code tall" data-lang="cpp" data-src="include/luil/ui/ui_element.h:206-208,1113-1122,1270-1284,1308-1312,1457-1488" data-path="include/luil/ui/ui_element.h" data-start="206"><script type="text/plain">
+            <div class="code tall" data-lang="cpp" data-src="include/luil/ui/ui_element.h:206-208,1114-1123,1271-1285,1309-1313,1458-1489" data-path="include/luil/ui/ui_element.h" data-start="206"><script type="text/plain">
     // 보조 기술이 시킨 실행 하나를 이 요소의 메시지로 옮긴다 (`ui_element::set_access_handler`).
     // 답의 규약은 `ui_element::access_actions`와 같다 — 없으면(nullopt) 기본 실행에 맡기고, 빈 목록이면 할 일이 없다.
     using access_handler = std::function<std::optional<std::vector<input_action>>(const access_request& request)>;
-⋯@1113
+⋯@1114
         // 보조 기술이 읽을 이름이다: `set_access_name` → `search_label` → tooltip 순서.
         //
         // **툴팁으로는 이름을 줄 수 없는 자리가 있다.** 목록·탭 막대·스크롤
@@ -1256,7 +1256,7 @@ namespace sample {
         //  - `accessibility()`를 재정의한 element도 이 술어를 그대로 쓴다. 이름의
         //    원천이 자리마다 갈리면 앱이 어디에 무엇을 적어야 할지 알 수 없다.
         [[nodiscard]] const std::u8string& access_name() const noexcept;
-⋯@1270
+⋯@1271
         // 화면에 뜨지 않는, 보조 기술만 읽는 이름이다 (`access_name`).
         //
         // 글을 세우지 않는 컨테이너(목록·탭 막대·스크롤 막대)에 이름을 주는 자리다.
@@ -1272,13 +1272,13 @@ namespace sample {
         {
             return live_region_;
         }
-⋯@1308
+⋯@1309
         // 보조 기술이 시킨 실행을 앱 메시지로 받는다 (다중 선택 항목의 더하기·빼기·고르기 등).
         // 기본 `access_actions`가 먼저 이것에 묻고, 답이 없으면(nullopt) 지금까지의 기본(클릭)으로 물러선다.
         //  - `access_actions`를 재정의한 element도 처리하지 않는 명령을 기본 구현으로 넘기면 이것이 답한다.
         //  - 할 수 있는지는 여전히 `plan_access_request`가 먼저 거른다 — 이미 그 상태인 명령은 여기 오지 않는다.
         void set_access_handler(access_handler handler);
-⋯@1457
+⋯@1458
         // 보조 기술이 읽는 이 요소의 정보다 (이름·역할·상태).
         // 기본 구현은 **누를 수 있고 이름이 있으면 단추로 읽힌다** — `tab_stop`의
         // "누를 수 있으면 자리다"와 같은 문장이다. 이름은 `access_name()`이 답하고
@@ -1536,7 +1536,7 @@ namespace luil {
         </header>
         <div class="hdr-list">
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/563a8552f11b4b9f3067f01ce2855bd107590ba5/include/luil/ui/accessibility.h" target="_blank" rel="noopener">include/luil/ui/accessibility.h</a><span class="n">최상위 기호 32</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/accessibility.h" target="_blank" rel="noopener">include/luil/ui/accessibility.h</a><span class="n">최상위 기호 32</span></div>
             <div class="hdr-syms"><a href="api.html#access-role" title="열거형"><span class="kb e">E</span>access_role</a><a href="api.html#access-range" title="구조체"><span class="kb t">S</span>access_range</a><a href="api.html#access-orientation" title="열거형"><span class="kb e">E</span>access_orientation</a><a href="api.html#access-live" title="열거형"><span class="kb e">E</span>access_live</a><a href="api.html#access-scroll-state" title="구조체"><span class="kb t">S</span>access_scroll_state</a><a href="api.html#access-no-scroll" title="상수"><span class="kb ">k</span>access_no_scroll</a><a href="api.html#access-info" title="구조체"><span class="kb t">S</span>access_info</a><a href="api.html#access-info-of" title="함수"><span class="kb f">f</span>access_info_of</a><a href="api.html#access-command" title="열거형"><span class="kb e">E</span>access_command</a><a href="api.html#access-request" title="구조체"><span class="kb t">S</span>access_request</a><a href="api.html#plan-access-request" title="함수"><span class="kb f">f</span>plan_access_request</a><a href="api.html#access-children" title="함수"><span class="kb f">f</span>access_children</a><a href="api.html#access-reachable" title="함수"><span class="kb f">f</span>access_reachable</a><a href="api.html#access-parent" title="함수"><span class="kb f">f</span>access_parent</a><a href="api.html#access-sibling" title="함수"><span class="kb f">f</span>access_sibling</a><a href="api.html#access-selection-container" title="함수"><span class="kb f">f</span>access_selection_container</a><a href="api.html#access-scroll-item" title="함수"><span class="kb f">f</span>access_scroll_item</a><a href="api.html#access-selection-container-of" title="함수"><span class="kb f">f</span>access_selection_container_of</a><a href="api.html#access-selected-items" title="함수"><span class="kb f">f</span>access_selected_items</a><a href="api.html#access-multiple-selection" title="함수"><span class="kb f">f</span>access_multiple_selection</a><a href="api.html#access-item-position" title="구조체"><span class="kb t">S</span>access_item_position</a><a href="api.html#access-item-model" title="클래스"><span class="kb t">C</span>access_item_model</a><a href="api.html#access-item-container-of" title="함수"><span class="kb f">f</span>access_item_container_of</a><a href="api.html#access-selected-ids" title="함수"><span class="kb f">f</span>access_selected_ids</a><a href="api.html#access-snapshot-entry" title="구조체"><span class="kb t">S</span>access_snapshot_entry</a><a href="api.html#access-snapshot" title="구조체"><span class="kb t">S</span>access_snapshot</a><a href="api.html#make-access-snapshot" title="함수"><span class="kb f">f</span>make_access_snapshot</a><a href="api.html#access-change-kind" title="열거형"><span class="kb e">E</span>access_change_kind</a><a href="api.html#access-selection-burst" title="상수"><span class="kb ">k</span>access_selection_burst</a><a href="api.html#access-change" title="구조체"><span class="kb t">S</span>access_change</a><a href="api.html#diff-access-snapshots" title="함수"><span class="kb f">f</span>diff_access_snapshots</a><a href="api.html#access-element-at" title="함수"><span class="kb f">f</span>access_element_at</a></div>
           </div>
         </div>

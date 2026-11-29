@@ -357,7 +357,7 @@
         </div>
 
         <h3>좁은 칸에서 줄이기</h3>
-        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1278-1284" data-path="examples/demo/workbench_page.cpp" data-start="1278"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1282-1288" data-path="examples/demo/workbench_page.cpp" data-start="1282"><script type="text/plain">
         std::u8string title { patch_path_.empty() ? diff_source_ : u8"불러온 패치: " + patch_path_ };
         if (title.empty())
             title = u8"표에서 변경을 고르면 차이를 보인다";
@@ -843,7 +843,7 @@ namespace sample {
 }
 </script>
         <div class="prose"><p>단추 모서리에 얹은 개수 배지다. layer는 배지가 원하는 크기로 담는다:</p></div>
-        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1079-1084" data-path="examples/demo/workbench_page.cpp" data-start="1079"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1083-1088" data-path="examples/demo/workbench_page.cpp" data-start="1083"><script type="text/plain">
         auto layer { std::make_unique<luil::layer_element>(workbench_id(u8"commit-layer")) };
         layer->add(std::move(commit));
         if (staged > 0)
@@ -1767,7 +1767,7 @@ TEST_CASE("System font sizes preserve nonlinear scaling and reject corrupt setti
             </div>
           </section>
           <section data-tab="툴팁">
-            <div class="code" data-lang="cpp" data-src="include/luil/ui/ui_element.h:1060-1077" data-path="include/luil/ui/ui_element.h" data-start="1060"><script type="text/plain">
+            <div class="code" data-lang="cpp" data-src="include/luil/ui/ui_element.h:1061-1078" data-path="include/luil/ui/ui_element.h" data-start="1061"><script type="text/plain">
     inline constexpr std::chrono::milliseconds tooltip_delay { 500 };
     class ui_tree;
 
@@ -1787,7 +1787,7 @@ TEST_CASE("System font sizes preserve nonlinear scaling and reject corrupt setti
         std::function<ui_color(const ui_color_palette&)> border {};
     };
 </script></div>
-            <div class="code" data-lang="cpp" data-src="include/luil/ui/ui_element.h:1265-1268" data-path="include/luil/ui/ui_element.h" data-start="1265"><script type="text/plain">
+            <div class="code" data-lang="cpp" data-src="include/luil/ui/ui_element.h:1266-1269" data-path="include/luil/ui/ui_element.h" data-start="1266"><script type="text/plain">
         void set_tooltip(std::u8string text);
         // 커스텀 내용이 문자열 대신 표시된다. 빈 content로 지우면 문자열 표시로 돌아간다.
         // 게시 후에는 내용 tree도 불변이다. 화면 밖으로 넘치는 내용은 표면 안에서 잘린다.
@@ -2142,44 +2142,44 @@ namespace luil {
         </header>
         <div class="hdr-list">
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/563a8552f11b4b9f3067f01ce2855bd107590ba5/include/luil/text/font_style.h" target="_blank" rel="noopener">include/luil/text/font_style.h</a><span class="n">최상위 기호 5</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/text/font_style.h" target="_blank" rel="noopener">include/luil/text/font_style.h</a><span class="n">최상위 기호 5</span></div>
             <div class="hdr-syms"><a href="api.html#font-weight" title="열거형"><span class="kb e">E</span>font_weight</a><a href="api.html#font-slant" title="열거형"><span class="kb e">E</span>font_slant</a><a href="api.html#font-style" title="구조체"><span class="kb t">S</span>font_style</a><a href="api.html#synthetic-bold-threshold" title="상수"><span class="kb ">k</span>synthetic_bold_threshold</a><a href="api.html#font-weight-value" title="함수"><span class="kb f">f</span>font_weight_value</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/563a8552f11b4b9f3067f01ce2855bd107590ba5/include/luil/text/fonts.h" target="_blank" rel="noopener">include/luil/text/fonts.h</a><span class="n">최상위 기호 7</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/text/fonts.h" target="_blank" rel="noopener">include/luil/text/fonts.h</a><span class="n">최상위 기호 7</span></div>
             <div class="hdr-syms"><a href="api.html#load-typeface-bytes" title="함수"><span class="kb f">f</span>load_typeface_bytes</a><a href="api.html#load-typeface-file" title="함수"><span class="kb f">f</span>load_typeface_file</a><a href="api.html#load-codicon-typeface" title="함수"><span class="kb f">f</span>load_codicon_typeface</a><a href="api.html#installed-font-families" title="함수"><span class="kb f">f</span>installed_font_families</a><a href="api.html#set-ui-typeface-families" title="함수"><span class="kb f">f</span>set_ui_typeface_families</a><a href="api.html#register-font-family" title="함수"><span class="kb f">f</span>register_font_family</a><a href="api.html#unregister-font-family" title="함수"><span class="kb f">f</span>unregister_font_family</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/563a8552f11b4b9f3067f01ce2855bd107590ba5/include/luil/ui/badge_element.h" target="_blank" rel="noopener">include/luil/ui/badge_element.h</a><span class="n">최상위 기호 3</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/badge_element.h" target="_blank" rel="noopener">include/luil/ui/badge_element.h</a><span class="n">최상위 기호 3</span></div>
             <div class="hdr-syms"><a href="api.html#badge-tone" title="열거형"><span class="kb e">E</span>badge_tone</a><a href="api.html#badge-config" title="구조체"><span class="kb t">S</span>badge_config</a><a href="api.html#badge-element" title="클래스"><span class="kb t">C</span>badge_element</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/563a8552f11b4b9f3067f01ce2855bd107590ba5/include/luil/ui/breadcrumb_element.h" target="_blank" rel="noopener">include/luil/ui/breadcrumb_element.h</a><span class="n">최상위 기호 6</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/breadcrumb_element.h" target="_blank" rel="noopener">include/luil/ui/breadcrumb_element.h</a><span class="n">최상위 기호 6</span></div>
             <div class="hdr-syms"><a href="api.html#breadcrumb-segment" title="구조체"><span class="kb t">S</span>breadcrumb_segment</a><a href="api.html#breadcrumb-config" title="구조체"><span class="kb t">S</span>breadcrumb_config</a><a href="api.html#breadcrumb-segment-id" title="함수"><span class="kb f">f</span>breadcrumb_segment_id</a><a href="api.html#breadcrumb-chevron-id" title="함수"><span class="kb f">f</span>breadcrumb_chevron_id</a><a href="api.html#breadcrumb-collapsed-id" title="함수"><span class="kb f">f</span>breadcrumb_collapsed_id</a><a href="api.html#breadcrumb-element" title="클래스"><span class="kb t">C</span>breadcrumb_element</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/563a8552f11b4b9f3067f01ce2855bd107590ba5/include/luil/ui/font_scale.h" target="_blank" rel="noopener">include/luil/ui/font_scale.h</a><span class="n">최상위 기호 3</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/font_scale.h" target="_blank" rel="noopener">include/luil/ui/font_scale.h</a><span class="n">최상위 기호 3</span></div>
             <div class="hdr-syms"><a href="api.html#scaled-font-size" title="함수"><span class="kb f">f</span>scaled_font_size</a><a href="api.html#text-line-height" title="함수"><span class="kb f">f</span>text_line_height</a><a href="api.html#set-system-font-sizes" title="함수"><span class="kb f">f</span>set_system_font_sizes</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/563a8552f11b4b9f3067f01ce2855bd107590ba5/include/luil/ui/glyph_element.h" target="_blank" rel="noopener">include/luil/ui/glyph_element.h</a><span class="n">최상위 기호 2</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/glyph_element.h" target="_blank" rel="noopener">include/luil/ui/glyph_element.h</a><span class="n">최상위 기호 2</span></div>
             <div class="hdr-syms"><a href="api.html#glyph-config" title="구조체"><span class="kb t">S</span>glyph_config</a><a href="api.html#glyph-element" title="클래스"><span class="kb t">C</span>glyph_element</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/563a8552f11b4b9f3067f01ce2855bd107590ba5/include/luil/ui/label_element.h" target="_blank" rel="noopener">include/luil/ui/label_element.h</a><span class="n">최상위 기호 5</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/label_element.h" target="_blank" rel="noopener">include/luil/ui/label_element.h</a><span class="n">최상위 기호 5</span></div>
             <div class="hdr-syms"><a href="api.html#label-color-role" title="열거형"><span class="kb e">E</span>label_color_role</a><a href="api.html#label-background-role" title="열거형"><span class="kb e">E</span>label_background_role</a><a href="api.html#label-config" title="구조체"><span class="kb t">S</span>label_config</a><a href="api.html#label-wrap" title="별칭"><span class="kb t">=</span>label_wrap</a><a href="api.html#label-element" title="클래스"><span class="kb t">C</span>label_element</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/563a8552f11b4b9f3067f01ce2855bd107590ba5/include/luil/ui/markdown_element.h" target="_blank" rel="noopener">include/luil/ui/markdown_element.h</a><span class="n">최상위 기호 6</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/markdown_element.h" target="_blank" rel="noopener">include/luil/ui/markdown_element.h</a><span class="n">최상위 기호 6</span></div>
             <div class="hdr-syms"><a href="api.html#markdown-span" title="구조체"><span class="kb t">S</span>markdown_span</a><a href="api.html#markdown-block" title="구조체"><span class="kb t">S</span>markdown_block</a><a href="api.html#parse-markdown" title="함수"><span class="kb f">f</span>parse_markdown</a><a href="api.html#markdown-config" title="구조체"><span class="kb t">S</span>markdown_config</a><a href="api.html#markdown-element" title="클래스"><span class="kb t">C</span>markdown_element</a><a href="api.html#make-markdown-tooltip" title="함수"><span class="kb f">f</span>make_markdown_tooltip</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/563a8552f11b4b9f3067f01ce2855bd107590ba5/include/luil/ui/text_block.h" target="_blank" rel="noopener">include/luil/ui/text_block.h</a><span class="n">최상위 기호 10</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/text_block.h" target="_blank" rel="noopener">include/luil/ui/text_block.h</a><span class="n">최상위 기호 10</span></div>
             <p class="hdr-desc">앱 typeface를 소유권과 함께 값으로 담는다. 설정을 지우는 모든 자리가 `SkTypeface`의 정의를 봐야 한다.</p>
             <div class="hdr-syms"><a href="api.html#text-align" title="열거형"><span class="kb e">E</span>text_align</a><a href="api.html#text-elide" title="열거형"><span class="kb e">E</span>text_elide</a><a href="api.html#text-vertical-align" title="열거형"><span class="kb e">E</span>text_vertical_align</a><a href="api.html#text-font" title="구조체"><span class="kb t">S</span>text_font</a><a href="api.html#make-text-font" title="함수"><span class="kb f">f</span>make_text_font</a><a href="api.html#text-block-style" title="구조체"><span class="kb t">S</span>text_block_style</a><a href="api.html#text-block-layout" title="구조체"><span class="kb t">S</span>text_block_layout</a><a href="api.html#text-block-line-height" title="함수"><span class="kb f">f</span>text_block_line_height</a><a href="api.html#measure-text-block" title="함수"><span class="kb f">f</span>measure_text_block</a><a href="api.html#draw-text-block" title="함수"><span class="kb f">f</span>draw_text_block</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/563a8552f11b4b9f3067f01ce2855bd107590ba5/include/luil/ui/text_layout.h" target="_blank" rel="noopener">include/luil/ui/text_layout.h</a><span class="n">최상위 기호 18</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/text_layout.h" target="_blank" rel="noopener">include/luil/ui/text_layout.h</a><span class="n">최상위 기호 18</span></div>
             <div class="hdr-syms"><a href="api.html#text-layout-face" title="열거형"><span class="kb e">E</span>text_layout_face</a><a href="api.html#text-layout-backend" title="열거형"><span class="kb e">E</span>text_layout_backend</a><a href="api.html#text-layout-style" title="구조체"><span class="kb t">S</span>text_layout_style</a><a href="api.html#text-layout-request" title="구조체"><span class="kb t">S</span>text_layout_request</a><a href="api.html#text-layout-size" title="구조체"><span class="kb t">S</span>text_layout_size</a><a href="api.html#text-layout-cluster" title="구조체"><span class="kb t">S</span>text_layout_cluster</a><a href="api.html#text-layout-run" title="구조체"><span class="kb t">S</span>text_layout_run</a><a href="api.html#text-layout-stop" title="구조체"><span class="kb t">S</span>text_layout_stop</a><a href="api.html#text-layout-line" title="구조체"><span class="kb t">S</span>text_layout_line</a><a href="api.html#text-layout" title="클래스"><span class="kb t">C</span>text_layout</a><a href="api.html#make-text-layout" title="함수"><span class="kb f">f</span>make_text_layout</a><a href="api.html#ui-text-shaping-enabled" title="함수"><span class="kb f">f</span>ui_text_shaping_enabled</a><a href="api.html#invalidate-text-layouts" title="함수"><span class="kb f">f</span>invalidate_text_layouts</a><a href="api.html#text-layout-revision" title="함수"><span class="kb f">f</span>text_layout_revision</a><a href="api.html#text-layout-cache-statistics" title="구조체"><span class="kb t">S</span>text_layout_cache_statistics</a><a href="api.html#text-layout-cache-usage" title="함수"><span class="kb f">f</span>text_layout_cache_usage</a><a href="api.html#clear-text-layout-cache" title="함수"><span class="kb f">f</span>clear_text_layout_cache</a><a href="api.html#draw-text-layout" title="함수"><span class="kb f">f</span>draw_text_layout</a></div>
           </div>
         </div>

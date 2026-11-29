@@ -381,7 +381,7 @@ namespace sample {
         bool freeze_path_ { false };
 </script></div>
         <div class="walk side">
-          <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1206-1268" data-path="examples/demo/workbench_page.cpp" data-start="1206"><script type="text/plain">
+          <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1210-1272" data-path="examples/demo/workbench_page.cpp" data-start="1210"><script type="text/plain">
     std::unique_ptr<luil::ui_element> workbench_page::make_changes_table()
     {
         luil::table_config table {};
@@ -447,13 +447,13 @@ namespace sample {
     }
 </script></div>
           <ol class="walk-steps-src">
-            <li data-lines="1208-1212" data-title="열과 정렬 표시">열은 앱이 든 <code>columns_</code>의 사본이다. 정렬 화살표는 frame마다 앱이 칠한다 — 정렬 열이면 지금 방향, 아니면 <code>sort_direction::none</code>.</li>
-            <li data-lines="1214-1227" data-title="본문은 가상 목록">여러 선택·커서·세로 스크롤·수식 키 누름·키 걸음·Ctrl+Space·Ctrl+A·두 번 누름·행 우클릭이 모두 <code>virtual_list_config</code>의 칸이다. 계산은 <code>selection_model.h</code>가 한다 (<a class="xref" href="lists.html#build-select">목록: 선택</a>).</li>
-            <li data-lines="1229-1242" data-title="칸 글">변경 목록을 <strong>값으로</strong> 담아 행 키로 찾는다. 이 함수가 돌아간 뒤 셸이 배치할 때 불리므로 참조로 잡으면 안 된다.</li>
-            <li data-lines="1243-1248" data-title="체크 열">경로 열 앞에 체크박스가 선다. 상태는 앱이 답하고, 누르면 <code>toggle_check(행 키)</code>가 온다. 다음 상태도 앱이 정한다.</li>
-            <li data-lines="1249-1252" data-title="가로와 고정">가로 위치와 고정 열 수도 앱 상태다. 변화량(<code>scroll_horizontal</code>)과 보조 기술의 절대 자리(<code>scroll_horizontal_to</code>)를 따로 준다.</li>
-            <li data-lines="1253-1257" data-title="머리글 메시지">끌어 순서 바꾸기, 누름 정렬, 경계 끌기와 끝. 표는 이 넷을 메시지로만 알린다.</li>
-            <li data-lines="1259-1267" data-title="이름">표를 판에 담고 이름을 단다. 머리글과 두 막대가 표의 이름을 물려받는다.</li>
+            <li data-lines="1212-1216" data-title="열과 정렬 표시">열은 앱이 든 <code>columns_</code>의 사본이다. 정렬 화살표는 frame마다 앱이 칠한다 — 정렬 열이면 지금 방향, 아니면 <code>sort_direction::none</code>.</li>
+            <li data-lines="1218-1231" data-title="본문은 가상 목록">여러 선택·커서·세로 스크롤·수식 키 누름·키 걸음·Ctrl+Space·Ctrl+A·두 번 누름·행 우클릭이 모두 <code>virtual_list_config</code>의 칸이다. 계산은 <code>selection_model.h</code>가 한다 (<a class="xref" href="lists.html#build-select">목록: 선택</a>).</li>
+            <li data-lines="1233-1246" data-title="칸 글">변경 목록을 <strong>값으로</strong> 담아 행 키로 찾는다. 이 함수가 돌아간 뒤 셸이 배치할 때 불리므로 참조로 잡으면 안 된다.</li>
+            <li data-lines="1247-1252" data-title="체크 열">경로 열 앞에 체크박스가 선다. 상태는 앱이 답하고, 누르면 <code>toggle_check(행 키)</code>가 온다. 다음 상태도 앱이 정한다.</li>
+            <li data-lines="1253-1256" data-title="가로와 고정">가로 위치와 고정 열 수도 앱 상태다. 변화량(<code>scroll_horizontal</code>)과 보조 기술의 절대 자리(<code>scroll_horizontal_to</code>)를 따로 준다.</li>
+            <li data-lines="1257-1261" data-title="머리글 메시지">끌어 순서 바꾸기, 누름 정렬, 경계 끌기와 끝. 표는 이 넷을 메시지로만 알린다.</li>
+            <li data-lines="1263-1271" data-title="이름">표를 판에 담고 이름을 단다. 머리글과 두 막대가 표의 이름을 물려받는다.</li>
           </ol>
         </div>
         <div class="prose">
@@ -568,7 +568,7 @@ namespace sample {
             <li>걸음이 재생하는 메시지는 절대 폭이다. 몇 번을 받아도 결과가 같다.</li>
           </ul>
         </div>
-        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:849-855" data-path="examples/demo/workbench_page.cpp" data-start="849"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:853-859" data-path="examples/demo/workbench_page.cpp" data-start="853"><script type="text/plain">
         if (const auto* const width { message.get<workbench_set_width_intent>() }; width != nullptr)
         {
             for (luil::table_column& column : columns_)
@@ -799,7 +799,7 @@ namespace sample {
           <h2>만들기: 머리글을 끌어 열 순서 바꾸기</h2>
           <p class="lede">머리글 칸을 끌어 다른 머리글 칸에 놓으면 <code>reorder_column(옮긴 열, 대상 열)</code>이 온다. 열 목록을 바꾸는 것은 앱이다.</p>
         </header>
-        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:812-825" data-path="examples/demo/workbench_page.cpp" data-start="812"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:812-829" data-path="examples/demo/workbench_page.cpp" data-start="812"><script type="text/plain">
         // 고정 구역을 넘는 놓기는 표가 받지 않으므로 경로 열은 고정된 동안 맨 앞에 남는다.
         if (const auto* const reorder { message.get<workbench_reorder_column_intent>() }; reorder != nullptr)
         {
@@ -807,11 +807,15 @@ namespace sample {
                 return [key](const luil::table_column& column) { return column.key == key; };
             };
             const auto moved { std::find_if(columns_.begin(), columns_.end(), key_is(reorder->moved)) };
-            if (reorder->moved == reorder->target || moved == columns_.end())
+            const auto target { std::find_if(columns_.begin(), columns_.end(), key_is(reorder->target)) };
+            if (reorder->moved == reorder->target || moved == columns_.end() || target == columns_.end())
                 return true;
+            // 대상 열이 있던 자리로 옮긴다 (탭·목록 행과 같은 재배치 규칙). 오른쪽으로 옮기면 대상의 뒤, 왼쪽으로 옮기면
+            // 앞이 된다. 지운 뒤 대상의 앞에 끼우면 바로 오른쪽 이웃에 놓은 것이 제자리가 되고 맨 끝으로는 옮길 길이 없다.
+            const auto to { target - columns_.begin() };
             const luil::table_column value { *moved };
             columns_.erase(moved);
-            columns_.insert(std::find_if(columns_.begin(), columns_.end(), key_is(reorder->target)), value);
+            columns_.insert(columns_.begin() + to, value);
             return true;
         }
 </script></div>
@@ -830,7 +834,7 @@ namespace sample {
           <h2>만들기: 앞 열 고정</h2>
           <p class="lede"><code>frozen_columns = N</code>이면 앞 N열이 가로로 흘러도 제자리에 선다. 흐르는 열은 고정 경계 밑으로 지나가지 않고 옆으로 흐른다.</p>
         </header>
-        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1122-1131" data-path="examples/demo/workbench_page.cpp" data-start="1122"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1126-1135" data-path="examples/demo/workbench_page.cpp" data-start="1126"><script type="text/plain">
         // 경로 열 고정이다. 눌러도 실행 취소 걸음은 쌓이지 않는다 (보기 상태). 서 있는지는 창이 넓어야 하므로 UIA로 되읽는다.
         luil::check_config freeze_config {};
         freeze_config.owner = u8"workbench-freeze";
@@ -2163,7 +2167,7 @@ TEST_CASE("An editor takes focus, commits on Enter, cancels on Escape and hands 
         </header>
         <div class="hdr-list">
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/563a8552f11b4b9f3067f01ce2855bd107590ba5/include/luil/ui/table_element.h" target="_blank" rel="noopener">include/luil/ui/table_element.h</a><span class="n">최상위 기호 24</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/table_element.h" target="_blank" rel="noopener">include/luil/ui/table_element.h</a><span class="n">최상위 기호 24</span></div>
             <div class="hdr-syms"><a href="api.html#sort-direction" title="열거형"><span class="kb e">E</span>sort_direction</a><a href="api.html#column-align" title="열거형"><span class="kb e">E</span>column_align</a><a href="api.html#table-column" title="구조체"><span class="kb t">S</span>table_column</a><a href="api.html#table-cell-ref" title="구조체"><span class="kb t">S</span>table_cell_ref</a><a href="api.html#table-cell-text-factory" title="별칭"><span class="kb t">=</span>table_cell_text_factory</a><a href="api.html#table-cell-builder" title="별칭"><span class="kb t">=</span>table_cell_builder</a><a href="api.html#table-column-message-factory" title="별칭"><span class="kb t">=</span>table_column_message_factory</a><a href="api.html#table-cell-message-factory" title="별칭"><span class="kb t">=</span>table_cell_message_factory</a><a href="api.html#table-editor-builder" title="별칭"><span class="kb t">=</span>table_editor_builder</a><a href="api.html#table-resize-message-factory" title="별칭"><span class="kb t">=</span>table_resize_message_factory</a><a href="api.html#table-header-height" title="상수"><span class="kb ">k</span>table_header_height</a><a href="api.html#table-cell-padding" title="상수"><span class="kb ">k</span>table_cell_padding</a><a href="api.html#table-grip-width" title="상수"><span class="kb ">k</span>table_grip_width</a><a href="api.html#table-key-scroll-step" title="상수"><span class="kb ">k</span>table_key_scroll_step</a><a href="api.html#table-config" title="구조체"><span class="kb t">S</span>table_config</a><a href="api.html#table-column-span" title="구조체"><span class="kb t">S</span>table_column_span</a><a href="api.html#table-column-spans" title="함수"><span class="kb f">f</span>table_column_spans</a><a href="api.html#table-content-width" title="함수"><span class="kb f">f</span>table_content_width</a><a href="api.html#table-resize-delta" title="함수"><span class="kb f">f</span>table_resize_delta</a><a href="api.html#table-clamp-scroll" title="함수"><span class="kb f">f</span>table_clamp_scroll</a><a href="api.html#table-frozen-width" title="함수"><span class="kb f">f</span>table_frozen_width</a><a href="api.html#table-frozen-fits" title="함수"><span class="kb f">f</span>table_frozen_fits</a><a href="api.html#table-reveal-delta" title="함수"><span class="kb f">f</span>table_reveal_delta</a><a href="api.html#table-element" title="클래스"><span class="kb t">C</span>table_element</a></div>
           </div>
         </div>

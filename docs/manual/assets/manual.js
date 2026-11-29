@@ -11,9 +11,9 @@
   const DOCS = {
     title: "luil 설명서",
     repo: "https://github.com/yuldK/luil",
-    commit: "563a8552f11b4b9f3067f01ce2855bd107590ba5",
-    commitShort: "563a855",
-    commitDate: "2026-11-25",
+    commit: "103a58da35804b41c86f4942775a71ada8540992",
+    commitShort: "103a58d",
+    commitDate: "2026-11-29",
     sections: [
       {
         id: "start",
