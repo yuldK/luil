@@ -146,7 +146,8 @@
    "text-display"
   ],
   "include/luil/ui/button_element.h": [
-   "buttons"
+   "buttons",
+   "c-button"
   ],
   "include/luil/ui/calendar_date.h": [
    "pickers"
@@ -186,7 +187,8 @@
   ],
   "include/luil/ui/dialog_elements.h": [
    "buttons",
-   "text-input"
+   "text-input",
+   "c-button"
   ],
   "include/luil/ui/dock_element.h": [
    "containers"
@@ -234,7 +236,8 @@
    "media"
   ],
   "include/luil/ui/item_model.h": [
-   "lists"
+   "lists",
+   "c-tree-view"
   ],
   "include/luil/ui/label_element.h": [
    "text-display"
@@ -247,7 +250,8 @@
    "containers"
   ],
   "include/luil/ui/list_element.h": [
-   "lists"
+   "lists",
+   "c-tree-view"
   ],
   "include/luil/ui/markdown_element.h": [
    "text-display"
@@ -419,7 +423,8 @@
    "media"
   ],
   "include/luil/ui/virtual_list_element.h": [
-   "lists"
+   "lists",
+   "c-tree-view"
   ],
   "include/luil/ui/webview_element.h": [
    "media"

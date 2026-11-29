@@ -36,7 +36,10 @@ for p in sorted(glob.glob(ROOT + '/*.html')):
 for p in sorted(glob.glob(ROOT + '/assets/*')):
     if p.endswith(('.js', '.css')):
         files['assets/' + os.path.basename(p)] = p
-bad = [k for k, v in files.items() if '\ufffd' in open(v, encoding='utf-8').read()]
+# 미리보기 그림(luil이 그린 PNG). 카탈로그 카드와 컴포넌트 상세가 쓴다.
+for p in sorted(glob.glob(ROOT + '/assets/previews/*.png')):
+    files['assets/previews/' + os.path.basename(p)] = p
+bad = [k for k, v in files.items() if not v.endswith('.png') and '\ufffd' in open(v, encoding='utf-8').read()]
 if bad:
     sys.exit(f'U+FFFD 문자가 들어 있는 파일: {bad}')
 json.dump(files, open(os.path.join(SP, 'publish_files.json'), 'w'), ensure_ascii=False, indent=1)

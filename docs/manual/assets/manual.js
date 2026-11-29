@@ -1,7 +1,7 @@
 /* luil 설명서 — 공용 스크립트
  *
- * 모든 문서가 쓰는 것만 둔다: caption 막대와 검색, 왼쪽 설명서 목차(지금 문서의 차례 포함),
- * 코드 강조와 줄 단위 해설(코드 읽기), 탭, 용어 풍선, 실습 창 틀, 앞뒤 문서.
+ * 모든 문서가 쓰는 것만 둔다: 앱 껍데기(내비게이션 레일·앱 바·검색 팔레트·목록 창), 컴포넌트 카탈로그와 상세 탭,
+ * 코드 강조와 줄 단위 해설(코드 읽기), 탭, 용어 툴팁, 실습 창 틀, 앞뒤 문서.
  * 문서마다의 실습은 그 페이지의 스크립트가 아래 LU 도우미를 써서 만든다.
  */
 (function () {
@@ -18,6 +18,7 @@
       {
         id: "start",
         name: "시작하기",
+        rail: "home",
         pages: [
           { id: "home", file: "index.html", title: "설명서 홈" },
           { id: "overview", file: "overview.html", title: "luil 개요" },
@@ -27,45 +28,58 @@
       {
         id: "concepts",
         name: "핵심 개념",
+        rail: "concepts",
         pages: [
           { id: "threads", file: "threads.html", title: "스레드 모델" },
           { id: "messaging", file: "messaging.html", title: "스레드 경계 메시징" },
           { id: "ui-tree", file: "ui-tree.html", title: "불변 UI tree" },
-          { id: "layout", file: "layout.html", title: "배치" },
-          { id: "input", file: "input.html", title: "입력과 초점" },
+          { id: "layout", file: "layout.html", title: "레이아웃" },
+          { id: "input", file: "input.html", title: "입력과 포커스" },
           { id: "rendering", file: "rendering.html", title: "그리기와 렌더러" },
           { id: "text", file: "text.html", title: "텍스트 처리" },
           { id: "motion", file: "motion.html", title: "애니메이션" },
           { id: "undo", file: "undo.html", title: "앱 수준 실행 취소" },
           { id: "platforms", file: "platforms.html", title: "플랫폼과 host" },
-          { id: "testing", file: "testing.html", title: "시험과 빌드" },
+          { id: "testing", file: "testing.html", title: "테스트와 빌드" },
         ],
       },
       {
         id: "ui",
-        name: "컴포넌트",
+        name: "컴포넌트 문서",
+        rail: "components",
         pages: [
-          { id: "containers", file: "containers.html", title: "배치 요소" },
+          { id: "containers", file: "containers.html", title: "레이아웃 컨테이너" },
           { id: "scrolling", file: "scrolling.html", title: "스크롤과 확대" },
-          { id: "buttons", file: "buttons.html", title: "단추와 명령" },
-          { id: "choices", file: "choices.html", title: "체크·라디오·선택 묶음" },
+          { id: "buttons", file: "buttons.html", title: "버튼과 명령" },
+          { id: "choices", file: "choices.html", title: "체크박스·라디오·선택 그룹" },
           { id: "values", file: "values.html", title: "슬라이더·숫자·별점·진행" },
-          { id: "pickers", file: "pickers.html", title: "날짜·시간·색 고르기" },
-          { id: "text-display", file: "text-display.html", title: "글 표시와 글꼴" },
-          { id: "text-input", file: "text-input.html", title: "텍스트 입력과 서식 글" },
-          { id: "lists", file: "lists.html", title: "목록과 트리 뷰" },
-          { id: "table", file: "table.html", title: "표" },
+          { id: "pickers", file: "pickers.html", title: "데이트·타임·컬러 피커" },
+          { id: "text-display", file: "text-display.html", title: "텍스트 표시와 폰트" },
+          { id: "text-input", file: "text-input.html", title: "텍스트 입력과 리치 텍스트" },
+          { id: "lists", file: "lists.html", title: "리스트와 트리 뷰" },
+          { id: "table", file: "table.html", title: "테이블" },
           { id: "tabs", file: "tabs.html", title: "탭" },
-          { id: "menus", file: "menus.html", title: "메뉴와 메뉴 막대" },
-          { id: "popups", file: "popups.html", title: "드롭다운·콤보·팝업" },
-          { id: "dialogs", file: "dialogs.html", title: "대화 상자와 시트" },
+          { id: "menus", file: "menus.html", title: "메뉴와 메뉴 바" },
+          { id: "popups", file: "popups.html", title: "드롭다운·콤보 박스·팝업" },
+          { id: "dialogs", file: "dialogs.html", title: "다이얼로그와 시트" },
           { id: "notifications", file: "notifications.html", title: "알림" },
-          { id: "media", file: "media.html", title: "이미지·영상·웹·잉크" },
+          { id: "media", file: "media.html", title: "이미지·비디오·웹뷰·잉크" },
+        ],
+      },
+      {
+        // 컴포넌트 상세. 카탈로그(components.html)의 카드에서 들어온다. 앞뒤 문서에는 넣지 않는다.
+        id: "c",
+        name: "컴포넌트",
+        rail: "components",
+        pages: [
+          { id: "c-button", file: "c-button.html", title: "버튼" },
+          { id: "c-tree-view", file: "c-tree-view.html", title: "트리 뷰" },
         ],
       },
       {
         id: "app",
         name: "앱과 플랫폼",
+        rail: "app",
         pages: [
           { id: "window", file: "window.html", title: "창과 셸 통합" },
           { id: "services", file: "services.html", title: "플랫폼 서비스와 네트워크" },
@@ -77,13 +91,30 @@
       {
         id: "ref",
         name: "레퍼런스",
+        rail: "api",
         pages: [{ id: "api", file: "api.html", title: "API 찾아보기" }],
       },
+    ],
+    // 목록 화면. 레일의 한 자리가 여는 첫 화면이고, 그 자리에 속한 문서의 "뒤로"가 돌아오는 곳이다.
+    hubs: [
+      { id: "components", file: "components.html", title: "컴포넌트" },
+      { id: "concepts", file: "concepts.html", title: "핵심 개념" },
+      { id: "app", file: "app.html", title: "앱과 플랫폼" },
     ],
   };
   // 이전 이름. 실습 스크립트가 LU.COURSE.repo 따위를 읽어도 그대로 돈다.
   const COURSE = DOCS;
   const ALL_PAGES = DOCS.sections.flatMap((s) => s.pages.map((p) => Object.assign({ section: s }, p)));
+  const HUB_PAGES = DOCS.hubs.map((h) => Object.assign({ hub: true }, h));
+
+  // 내비게이션 레일(넓은 화면)과 아래 탭 바(좁은 화면)의 다섯 자리. 그림은 24×24 선 그림의 path다.
+  const RAIL = [
+    { id: "home", title: "홈", file: "index.html", d: "M4 11.5 12 4l8 7.5M6.5 10v9.5h4v-5h3v5h4V10" },
+    { id: "components", title: "컴포넌트", file: "components.html", d: "M4.5 4.5h6v6h-6zM13.5 4.5h6v6h-6zM4.5 13.5h6v6h-6zM13.5 13.5h6v6h-6z" },
+    { id: "concepts", title: "개념", file: "concepts.html", d: "M12 6.5c-2-1.3-4.6-1.8-7.5-1.5v13c2.9-.3 5.5.2 7.5 1.5 2-1.3 4.6-1.8 7.5-1.5V5c-2.9-.3-5.5.2-7.5 1.5zM12 6.5v13" },
+    { id: "app", title: "플랫폼", file: "app.html", d: "M3.5 5.5h12v9h-12zM6.5 18.5h6M9.5 14.5v4M17.5 9.5h3v10h-3z" },
+    { id: "api", title: "API", file: "api.html", d: "M9 4.5c-2 0-2.5 1-2.5 2.5v2.5c0 1.2-.8 2.3-2 2.5 1.2.2 2 1.3 2 2.5V17c0 1.5.5 2.5 2.5 2.5M15 4.5c2 0 2.5 1 2.5 2.5v2.5c0 1.2.8 2.3 2 2.5-1.2.2-2 1.3-2 2.5V17c0 1.5-.5 2.5-2.5 2.5" },
+  ];
 
   const pad2 = (n) => String(n).padStart(2, "0");
 
@@ -173,11 +204,18 @@
   /* ---------- 테마 ---------- */
 
   const THEMES = ["system", "light", "dark"];
-  const THEME_LABEL = { system: "시스템", light: "밝게", dark: "어둡게" };
+  const THEME_LABEL = { system: "시스템", light: "라이트", dark: "다크" };
 
   function currentTheme() {
     const t = document.documentElement.getAttribute("data-theme");
     return t === "light" || t === "dark" ? t : "system";
+  }
+
+  // 지금 실제로 보이는 테마. 미리보기 그림처럼 테마마다 파일이 다른 것이 쓴다.
+  function effectiveTheme() {
+    const t = currentTheme();
+    if (t !== "system") return t;
+    return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
   }
 
   function setTheme(t) {
@@ -205,27 +243,41 @@
     else if (mq.addListener) mq.addListener(handler);
   }
 
-  /* ---------- caption 막대 ---------- */
+  /* ---------- 앱 껍데기: 앱 바와 내비게이션 레일 ---------- */
 
   function currentPage() {
     const id = document.body.dataset.page || "home";
-    return ALL_PAGES.find((p) => p.id === id) || ALL_PAGES[0];
+    return ALL_PAGES.find((p) => p.id === id) || HUB_PAGES.find((p) => p.id === id) || ALL_PAGES[0];
+  }
+
+  function currentRail() {
+    const page = currentPage();
+    return page.hub ? page.id : page.section.rail;
+  }
+
+  // "뒤로"가 가는 곳. 목록 화면과 홈·API에는 없다.
+  function parentPage(page) {
+    if (page.hub || page.id === "home" || page.id === "api") return null;
+    return HUB_PAGES.find((h) => h.id === page.section.rail) || ALL_PAGES[0];
   }
 
   function buildTopbar() {
     const bar = document.querySelector("header.topbar");
     if (!bar) return;
     const page = currentPage();
+    const up = parentPage(page);
     bar.textContent = "";
     // DOM append는 null을 글 "null"로 넣으므로 빈 자리를 걸러 낸다
     const parts = [
-      el("button", { class: "cap-btn only-narrow", type: "button", "data-act": "nav", title: "설명서 목차", "aria-label": "설명서 목차" }, icon("EB94")),
-      el("a", { class: "brand", href: "index.html", title: "설명서 홈" }, icon("EAA4"), el("span", { class: "brand-name", text: DOCS.title })),
-      page.id !== "home" ? el("span", { class: "crumb", text: page.title }) : null,
+      up ? el("a", { class: "cap-btn back", href: up.file, title: up.title + "(으)로", "aria-label": up.title + "(으)로 돌아가기" }, icon("EA9B")) : null,
+      up
+        ? el("span", { class: "bar-title", text: page.title })
+        : el("a", { class: "brand", href: "index.html", title: "설명서 홈" }, icon("EAA4"), el("span", { class: "brand-name", text: page.hub ? page.title : DOCS.title })),
       el("span", { class: "spacer" }),
-      buildSearch(),
+      el("button", { class: "search-trigger", type: "button", "data-act": "search", "aria-label": "설명서 검색", "aria-haspopup": "dialog" }, icon("EA6D"), el("span", { class: "label", text: "검색" }), el("kbd", { text: "/" })),
+      el("button", { class: "cap-btn only-narrow", type: "button", "data-act": "nav", title: "이 문서의 목차", "aria-label": "이 문서의 목차", hidden: true }, icon("EB94")),
       el("button", { class: "cap-btn", type: "button", "data-act": "theme" }, icon("EAC6"), el("span", { class: "label", text: "시스템" })),
-      el("a", { class: "cap-btn", href: DOCS.repo, target: "_blank", rel: "noopener", title: "GitHub 저장소", "aria-label": "GitHub 저장소" }, icon("EA84")),
+      el("a", { class: "cap-btn only-wide", href: DOCS.repo, target: "_blank", rel: "noopener", title: "GitHub 저장소", "aria-label": "GitHub 저장소" }, icon("EA84")),
     ];
     bar.append(...parts.filter(Boolean));
     updateThemeButton();
@@ -236,7 +288,19 @@
       const act = btn.dataset.act;
       if (act === "theme") setTheme(THEMES[(THEMES.indexOf(currentTheme()) + 1) % THEMES.length]);
       else if (act === "nav") openNavDrawer();
+      else if (act === "search") openPalette();
     });
+  }
+
+  function buildRail() {
+    if (document.querySelector("nav.rail")) return;
+    const cur = currentRail();
+    const nav = el("nav", { class: "rail", "aria-label": "설명서의 큰 갈래" });
+    for (const r of RAIL) {
+      const pic = svg("svg", { viewBox: "0 0 24 24", width: 24, height: 24, fill: "none", stroke: "currentColor", "stroke-width": 1.6, "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true" }, svg("path", { d: r.d }));
+      nav.append(el("a", { href: r.file, "aria-current": r.id === cur ? "page" : null }, el("span", { class: "ind" }, pic), el("span", { class: "lbl", text: r.title })));
+    }
+    document.body.prepend(nav);
   }
 
   /* ---------- 검색 ---------- */
@@ -295,7 +359,7 @@
   }
 
   // 사람들이 흔히 치는 말(외래어·영어)과 설명서가 쓰는 말을 잇는다. 묶음 안의 어느 말로 찾아도 묶음의 다른 말로도 찾는다.
-  // 설명서는 "단추·끌기·초점·글꼴"처럼 우리말을 쓰므로 "버튼·드래그·포커스·폰트"로 찾으면 이 표가 다리를 놓는다.
+  // 설명서는 "버튼·드래그·포커스·폰트"처럼 우리말을 쓰므로 "버튼·드래그·포커스·폰트"로 찾으면 이 표가 다리를 놓는다.
   const SEARCH_ALIASES = [
     ["만들", "만드", "만들기", "짓기", "짓는", "make", "create", "생성", "구현", "implement"],
     ["드래그", "drag", "끌기", "끌어", "끄는", "끌면", "끌고", "드래그앤드롭", "드래그 앤 드롭", "drag-and-drop", "drag&drop", "dnd"],
@@ -481,7 +545,7 @@
       .filter(Boolean);
     let toks = raw.filter((w) => !SEARCH_STOP.has(w));
     if (!toks.length) toks = raw;
-    // 두세 낱말이 묶음의 한 말이면("대화 상자", "context menu") 한 낱말로 본다
+    // 두세 낱말이 묶음의 한 말이면("다이얼로그", "context menu") 한 낱말로 본다
     const merged = [];
     for (let i = 0; i < toks.length; ) {
       let n = 1;
@@ -593,28 +657,48 @@
 
   const KIND_LABEL = { page: "문서", sec: "문서", faq: "질문", case: "사례", api: "API" };
 
+  const SEARCH_HINTS = ["트리 뷰 만들기", "버튼 단축키", "드래그 앤 드롭", "list_config", "포커스 이동", "다크 테마"];
+  let palette = null;
+
   function buildSearch() {
     const wrap = el("div", { class: "search", role: "search" });
-    const input = el("input", { type: "search", placeholder: "검색 (예: 트리 뷰 만들기, list_config)", "aria-label": "설명서 검색", autocomplete: "off", spellcheck: "false" });
-    const pop = el("div", { class: "search-pop", role: "listbox", hidden: true });
-    wrap.append(icon("EA6D", "s-ico"), input, el("kbd", { class: "s-key", text: "/" }), pop);
+    const input = el("input", { type: "search", id: "manual-search", placeholder: "무엇을 찾나요? 예: 트리 뷰 만들기, list_config", "aria-label": "설명서 검색", autocomplete: "off", spellcheck: "false" });
+    const pop = el("div", { class: "search-pop", role: "listbox", "aria-label": "검색 결과" });
+    wrap.append(el("div", { class: "search-field" }, icon("EA6D", "s-ico"), input, el("button", { class: "cap-btn", type: "button", "data-act": "close", title: "닫기 (Esc)", "aria-label": "검색 닫기" }, icon("EA76"))), pop);
     let results = [];
     let sel = -1;
     let timer = 0;
 
-    const close = () => {
-      pop.hidden = true;
-      sel = -1;
-    };
     const mark = () => {
       pop.querySelectorAll("a").forEach((a, i) => a.setAttribute("aria-selected", i === sel ? "true" : "false"));
       const a = pop.querySelectorAll("a")[sel];
       if (a) a.scrollIntoView({ block: "nearest" });
     };
+    const hints = () => {
+      results = [];
+      sel = -1;
+      pop.textContent = "";
+      const box = el("div", { class: "s-hints" }, el("span", { class: "s-hints-title", text: "이렇게 찾아 보세요" }));
+      for (const h of SEARCH_HINTS) {
+        box.append(
+          el("button", {
+            type: "button",
+            class: "chip",
+            text: h,
+            onclick: () => {
+              input.value = h;
+              input.focus();
+              render();
+            },
+          })
+        );
+      }
+      pop.append(box);
+    };
     const render = async () => {
       const q = input.value;
       if (!q.trim()) {
-        close();
+        hints();
         return;
       }
       const data = await loadSearch();
@@ -636,14 +720,9 @@
         pop.append(a);
       }
       sel = results.length ? 0 : -1;
-      pop.hidden = false;
       mark();
     };
 
-    input.addEventListener("focus", () => {
-      loadSearch();
-      if (input.value.trim()) render();
-    });
     input.addEventListener("input", () => {
       clearTimeout(timer);
       timer = setTimeout(render, 80);
@@ -661,35 +740,82 @@
       } else if (e.key === "Enter" && sel >= 0 && links[sel]) {
         e.preventDefault();
         const href = links[sel].getAttribute("href");
-        close();
-        input.blur();
+        closePalette();
         location.href = href;
-      } else if (e.key === "Escape") {
-        if (!pop.hidden) {
-          e.stopPropagation();
-          close();
-        } else input.blur();
       }
     });
+    // 같은 문서 안의 자리로 가는 결과는 문서를 다시 싣지 않으므로 팔레트를 직접 닫는다
     pop.addEventListener("click", (e) => {
-      if (e.target.closest("a")) close();
+      if (e.target.closest("a")) closePalette();
     });
-    document.addEventListener("click", (e) => {
-      if (!wrap.contains(e.target)) close();
+    wrap.addEventListener("click", (e) => {
+      if (e.target.closest('[data-act="close"]')) closePalette();
     });
+    hints();
+    return { wrap, input, render };
+  }
+
+  // 검색은 앱의 검색 화면처럼 뜬다: 좁은 화면에서는 화면 전체, 넓은 화면에서는 가운데 팔레트.
+  function openPalette(query) {
+    if (!palette) {
+      const s = buildSearch();
+      const overlay = el("div", { class: "palette", role: "dialog", "aria-modal": "true", "aria-label": "설명서 검색", hidden: true }, el("div", { class: "palette-box" }, s.wrap));
+      overlay.addEventListener("mousedown", (e) => {
+        if (e.target === overlay) closePalette();
+      });
+      overlay.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") {
+          e.stopPropagation();
+          closePalette();
+        } else if (e.key === "Tab") {
+          // 포커스를 팔레트 안에 가둔다
+          const items = Array.from(overlay.querySelectorAll("input, button, a[href]"));
+          const first = items[0];
+          const last = items[items.length - 1];
+          if (e.shiftKey && document.activeElement === first) {
+            e.preventDefault();
+            last.focus();
+          } else if (!e.shiftKey && document.activeElement === last) {
+            e.preventDefault();
+            first.focus();
+          }
+        }
+      });
+      document.body.append(overlay);
+      palette = Object.assign(s, { overlay, opener: null });
+    }
+    if (palette.overlay.hidden) palette.opener = document.activeElement;
+    palette.overlay.hidden = false;
+    document.documentElement.classList.add("palette-open");
+    loadSearch();
+    if (typeof query === "string") {
+      palette.input.value = query;
+      palette.render();
+    }
+    palette.input.focus();
+    palette.input.select();
+  }
+
+  function closePalette() {
+    if (!palette || palette.overlay.hidden) return;
+    palette.overlay.hidden = true;
+    document.documentElement.classList.remove("palette-open");
+    const o = palette.opener;
+    if (o && o.focus && document.contains(o)) o.focus();
+  }
+
+  function setupSearchKeys() {
     document.addEventListener("keydown", (e) => {
       const t = e.target;
       const typing = t && t.closest && t.closest("input, textarea, select, [contenteditable]");
       if ((e.key === "/" && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) || ((e.ctrlKey || e.metaKey) && (e.key === "k" || e.key === "K"))) {
         e.preventDefault();
-        input.focus();
-        input.select();
+        openPalette();
       }
     });
-    return wrap;
   }
 
-  /* ---------- 설명서 목차 (왼쪽) ---------- */
+  /* ---------- 목록 창: 지금 갈래의 문서 목록과 이 문서의 목차 ---------- */
 
   function sectionList() {
     return Array.from(document.querySelectorAll(".doc-body > section.sec[id]"));
@@ -697,31 +823,56 @@
 
   function sectionTitle(s) {
     const h = s.querySelector(".sec-head h2, h2");
-    return s.dataset.toc || (h ? h.textContent.trim() : s.id);
+    return s.dataset.tab || s.dataset.toc || (h ? h.textContent.trim() : s.id);
   }
 
+  function hasTabs() {
+    return !!document.querySelector(".doc-body[data-tabs]");
+  }
+
+  function cardHref(c) {
+    return c.detail || c.page + (c.anchor ? "#" + c.anchor : "");
+  }
+
+  // 목록 창을 채운다. 채울 것이 없으면(홈, 목록 화면, 문서가 하나뿐인 갈래) false를 돌려준다.
   function fillNav(nav) {
     const page = currentPage();
     nav.textContent = "";
-    for (const sec of DOCS.sections) {
-      const box = el("div", { class: "nav-sec" }, el("div", { class: "nav-sec-title", text: sec.name }));
-      const ul = el("ul");
-      for (const p of sec.pages) {
-        const cur = p.id === page.id;
-        const li = el("li", null, el("a", { href: p.file, "aria-current": cur ? "page" : null, text: p.title }));
-        if (cur) {
-          const secs = sectionList();
-          if (secs.length) {
-            const sub = el("ul", { class: "page-toc", "aria-label": "이 문서의 차례" });
-            for (const s of secs) sub.append(el("li", null, el("a", { href: "#" + s.id, "data-sec": s.id, text: sectionTitle(s) })));
-            li.append(sub);
-          }
-        }
-        ul.append(li);
+    if (page.hub || page.id === "home" || page.section.pages.length < 2) return false;
+    const sec = page.section;
+    const hub = parentPage(page);
+    const cat = window.LUIL_CATALOG;
+    if (sec.id === "c" && cat) {
+      // 컴포넌트 상세: 카탈로그의 카드 이름을 분류별로 늘어놓는다
+      nav.append(el("a", { class: "nav-up", href: hub.file }, icon("EA9B"), "컴포넌트 카탈로그"));
+      for (const g of cat.categories) {
+        const cards = cat.cards.filter((c) => c.category === g.id);
+        if (!cards.length) continue;
+        const ul = el("ul");
+        for (const c of cards) ul.append(el("li", null, el("a", { href: cardHref(c), "aria-current": c.detail && c.detail.split("#")[0] === page.file ? "page" : null, text: c.name })));
+        nav.append(el("div", { class: "nav-sec" }, el("div", { class: "nav-sec-title", text: g.name }), ul));
       }
-      box.append(ul);
-      nav.append(box);
+      return true;
     }
+    const box = el("div", { class: "nav-sec" }, el("div", { class: "nav-sec-title", text: sec.name }));
+    if (hub && hub.hub) nav.append(el("a", { class: "nav-up", href: hub.file }, icon("EA9B"), hub.title));
+    const ul = el("ul");
+    for (const p of sec.pages) {
+      const cur = p.id === page.id;
+      const li = el("li", null, el("a", { href: p.file, "aria-current": cur ? "page" : null, text: p.title }));
+      if (cur && !hasTabs()) {
+        const secs = sectionList();
+        if (secs.length) {
+          const sub = el("ul", { class: "page-toc", "aria-label": "이 문서의 목차" });
+          for (const s of secs) sub.append(el("li", null, el("a", { href: "#" + s.id, "data-sec": s.id, text: sectionTitle(s) })));
+          li.append(sub);
+        }
+      }
+      ul.append(li);
+    }
+    box.append(ul);
+    nav.append(box);
+    return true;
   }
 
   let currentSection = null;
@@ -739,9 +890,18 @@
 
   function setupSitenav() {
     const nav = document.querySelector("nav.sitenav");
-    if (nav) fillNav(nav);
+    const shell = document.querySelector(".doc-shell");
+    const filled = nav ? fillNav(nav) : false;
+    if (shell) shell.classList.toggle("solo", !filled);
+    const btn = document.querySelector('.topbar [data-act="nav"]');
+    if (btn) btn.hidden = !filled;
+    if (filled) {
+      const cur = nav.querySelector('a[aria-current="page"]');
+      // 지금 문서가 처음부터 보이면 그대로 둔다. 아래에 가려 있을 때만 끌어올린다.
+      if (cur && cur.offsetTop + cur.offsetHeight > nav.clientHeight - 24) nav.scrollTop = cur.offsetTop - nav.clientHeight / 3;
+    }
     const secs = sectionList();
-    if (!secs.length || !("IntersectionObserver" in window)) return;
+    if (hasTabs() || !secs.length || !("IntersectionObserver" in window)) return;
     const visible = new Map();
     const io = new IntersectionObserver(
       (entries) => {
@@ -754,17 +914,21 @@
     secs.forEach((s) => io.observe(s));
   }
 
+  // 좁은 화면에서는 목록 창이 시트로 뜬다 (휴대폰에서는 아래에서, 그보다 넓으면 옆에서).
   function openNavDrawer() {
-    const drawer = el("div", { class: "nav-drawer", role: "dialog", "aria-modal": "true", "aria-label": "설명서 목차" });
+    const page = currentPage();
+    const drawer = el("div", { class: "nav-drawer", role: "dialog", "aria-modal": "true", "aria-label": "이 문서의 목차" });
     const close = el("button", { class: "cap-btn", type: "button", title: "닫기", "aria-label": "닫기" }, icon("EA76"));
-    const nav = el("nav", { class: "sitenav in-drawer", "aria-label": "설명서 목차" });
+    const nav = el("nav", { class: "sitenav in-drawer", "aria-label": "이 문서의 목차" });
     fillNav(nav);
     if (currentSection) nav.querySelectorAll("a[data-sec]").forEach((a) => a.classList.toggle("current", a.dataset.sec === currentSection));
-    const sheet = el("div", { class: "sheet" }, el("div", { class: "sheet-head" }, el("span", { text: DOCS.title }), close), nav);
+    const sheet = el("div", { class: "sheet" }, el("div", { class: "sheet-head" }, el("span", { text: "목차" }), close), nav);
     drawer.append(sheet);
+    const opener = document.activeElement;
     const done = () => {
       drawer.remove();
       document.removeEventListener("keydown", onKey, true);
+      if (opener && opener.focus && document.contains(opener)) opener.focus();
     };
     const onKey = (e) => {
       if (e.key === "Escape") {
@@ -786,9 +950,169 @@
     const c = document.querySelector(".crumbs[data-auto]");
     if (!c) return;
     const page = currentPage();
+    const hub = parentPage(page);
     c.textContent = "";
-    c.append(el("a", { href: "index.html", text: DOCS.title }), el("span", { class: "sep", text: "/" }), el("span", { text: page.section.name }));
+    c.append(el("a", { href: "index.html", text: DOCS.title }), el("span", { class: "sep", text: "/" }), hub && hub.hub ? el("a", { href: hub.file, text: hub.title }) : el("span", { text: page.section.name }));
   }
+
+  /* ---------- 미리보기 그림: luil이 실제로 그린 PNG, 테마마다 한 장 ---------- */
+
+  function previewSrc(id) {
+    return "assets/previews/" + id + "-" + effectiveTheme() + ".png";
+  }
+
+  function setupPreviews(root) {
+    (root || document).querySelectorAll("img[data-preview]").forEach((img) => {
+      const src = previewSrc(img.dataset.preview);
+      if (img.getAttribute("src") !== src) img.setAttribute("src", src);
+    });
+  }
+
+  /* ---------- 컴포넌트 카탈로그 (components.html) ---------- */
+
+  const CARD_KIND = { mode: "의 모드", property: "의 속성" };
+
+  function catalogCard(c, cat) {
+    const pv = el("span", { class: "ccard-pv" });
+    if (c.preview) pv.append(el("img", { "data-preview": c.id, alt: "", loading: "lazy", decoding: "async", width: 320, height: 180 }));
+    else pv.append(el("span", { class: "ccard-none", text: c.types && c.types[0] ? c.types[0] : c.name }));
+    const of = c.of && CARD_KIND[c.kind] ? cat.cards.find((x) => x.id === c.of) : null;
+    const body = el(
+      "span",
+      { class: "ccard-body" },
+      el("span", { class: "ccard-name" }, c.name, of ? el("span", { class: "ccard-of", text: of.name + CARD_KIND[c.kind] }) : null),
+      el("span", { class: "ccard-sum", text: c.summary }),
+      c.types && c.types.length ? el("span", { class: "ccard-types" }, c.types.slice(0, 1).map((t) => el("code", { text: t }))) : null
+    );
+    return el("a", { class: "ccard", href: cardHref(c), "data-id": c.id }, pv, body);
+  }
+
+  function setupCatalog() {
+    const root = document.querySelector("[data-catalog]");
+    const cat = window.LUIL_CATALOG;
+    if (!root || !cat) return;
+    const input = el("input", { type: "search", id: "catalog-filter", placeholder: "이름이나 형식으로 거르기 (예: 트리, slider)", "aria-label": "컴포넌트 거르기", autocomplete: "off", spellcheck: "false" });
+    const count = el("span", { class: "catalog-count", role: "status" });
+    const chips = el("div", { class: "chips catalog-chips", role: "group", "aria-label": "분류" });
+    const groups = el("div", { class: "catalog-groups", id: "cat-all" });
+    const empty = el("p", { class: "catalog-empty", hidden: true }, "맞는 컴포넌트가 없다. 다른 낱말로 거르거나 ", el("button", { type: "button", class: "linklike", text: "설명서 전체에서 찾는다", onclick: () => openPalette(input.value) }), ".");
+    root.append(el("div", { class: "catalog-tools" }, el("label", { class: "catalog-filter" }, icon("EA6D"), input), count), chips, groups, empty);
+
+    const text = (c) => norm([c.name, c.summary, (c.types || []).join(" "), (c.aliases || []).join(" ")].join(" "));
+    const hay = new Map(cat.cards.map((c) => [c.id, text(c)]));
+    const sections = cat.categories
+      .map((g) => {
+        const cards = cat.cards.filter((c) => c.category === g.id);
+        if (!cards.length) return null;
+        const grid = el("div", { class: "ccards" }, cards.map((c) => catalogCard(c, cat)));
+        const sec = el("section", { class: "catalog-group", id: "cat-" + g.id, "aria-labelledby": "cat-h-" + g.id }, el("h2", { id: "cat-h-" + g.id }, g.name, el("span", { class: "n", text: String(cards.length) })), grid);
+        groups.append(sec);
+        return { g, cards, sec };
+      })
+      .filter(Boolean);
+
+    const chipFor = (id, name) => el("a", { class: "chip", href: "#cat-" + (id || "all"), "data-cat": id, text: name });
+    chips.append(chipFor("", "전체"), ...sections.map((x) => chipFor(x.g.id, x.g.name)));
+
+    const apply = () => {
+      const h = decodeURIComponent(location.hash.slice(1));
+      const active = h.startsWith("cat-") && sections.some((x) => "cat-" + x.g.id === h) ? h.slice(4) : "";
+      const words = norm(input.value).split(/\s+/).filter(Boolean);
+      let shown = 0;
+      for (const x of sections) {
+        let n = 0;
+        for (const a of x.sec.querySelectorAll(".ccard")) {
+          const ok = words.every((w) => hay.get(a.dataset.id).includes(w));
+          a.hidden = !ok;
+          if (ok) n++;
+        }
+        const on = n > 0 && (!active || active === x.g.id);
+        x.sec.hidden = !on;
+        if (on) shown += n;
+      }
+      chips.querySelectorAll(".chip").forEach((c) => c.setAttribute("aria-current", c.dataset.cat === active ? "true" : "false"));
+      count.textContent = shown === cat.cards.length ? "컴포넌트 " + shown + "개" : cat.cards.length + "개 중 " + shown + "개";
+      empty.hidden = shown > 0;
+    };
+    // 분류 칩은 주소의 #을 바꾼다. 뒤로 가기가 카탈로그를 떠나도록 기록은 쌓지 않는다.
+    chips.addEventListener("click", (e) => {
+      const chip = e.target.closest(".chip");
+      if (!chip) return;
+      e.preventDefault();
+      history.replaceState(null, "", chip.dataset.cat ? chip.getAttribute("href") : location.pathname + location.search);
+      apply();
+    });
+    input.addEventListener("input", apply);
+    window.addEventListener("hashchange", apply);
+    apply();
+    setupPreviews(root);
+  }
+
+  /* ---------- 컴포넌트 상세의 탭 (.doc-body[data-tabs]) ----------
+   * 절(section.sec) 하나가 탭 한 칸이다. 탭마다 주소(#id)가 있어 링크와 검색 결과가 그 칸을 바로 연다.
+   * 스크립트가 돌지 않으면 모든 절이 차례로 보인다.
+   */
+
+  function setupDetailTabs() {
+    const body = document.querySelector(".doc-body[data-tabs]");
+    if (!body) return;
+    const panes = sectionList();
+    if (!panes.length) return;
+    const bar = el("div", { class: "dtabs", role: "tablist", "aria-label": "이 컴포넌트의 문서" });
+    const tabs = panes.map((s) => {
+      const a = el("a", { href: "#" + s.id, role: "tab", id: "dtab-" + s.id, "aria-controls": s.id, text: sectionTitle(s) });
+      s.setAttribute("role", "tabpanel");
+      s.setAttribute("aria-labelledby", a.id);
+      s.classList.add("pane");
+      return a;
+    });
+    bar.append(...tabs);
+    body.before(bar);
+    body.classList.add("tabbed");
+
+    const route = (initial) => {
+      const id = decodeURIComponent(location.hash.slice(1));
+      let target = id ? document.getElementById(id) : null;
+      let pane = target ? target.closest("section.sec.pane") : null;
+      if (!pane) {
+        pane = panes[0];
+        target = null;
+      }
+      panes.forEach((p) => p.classList.toggle("on", p === pane));
+      tabs.forEach((a, i) => {
+        const on = panes[i] === pane;
+        a.setAttribute("aria-selected", on ? "true" : "false");
+        a.tabIndex = on ? 0 : -1;
+        if (on && bar.scrollWidth > bar.clientWidth) bar.scrollLeft = a.offsetLeft - (bar.clientWidth - a.offsetWidth) / 2;
+      });
+      if (target && target !== pane) target.scrollIntoView();
+      else if (!initial) {
+        // 탭 바가 위에 붙어 있을 만큼 내려와 있었으면 새 칸의 처음으로 올린다
+        const stuck = parseFloat(getComputedStyle(bar).top) || 0;
+        if (bar.getBoundingClientRect().top <= stuck + 1) window.scrollTo(0, window.scrollY + body.getBoundingClientRect().top - stuck - bar.offsetHeight);
+      }
+    };
+    const go = (i) => {
+      history.replaceState(null, "", "#" + panes[i].id);
+      route(false);
+    };
+    tabs.forEach((a, i) => {
+      a.addEventListener("click", (e) => {
+        e.preventDefault();
+        go(i);
+      });
+      a.addEventListener("keydown", (e) => {
+        const k = e.key === "ArrowRight" ? i + 1 : e.key === "ArrowLeft" ? i - 1 : e.key === "Home" ? 0 : e.key === "End" ? tabs.length - 1 : -1;
+        if (k < 0 || k >= tabs.length || k === i) return;
+        e.preventDefault();
+        go(k);
+        tabs[k].focus();
+      });
+    });
+    window.addEventListener("hashchange", () => route(false));
+    route(true);
+  }
+
   /* ---------- 코드 ---------- */
 
   const GAP = /^\s*⋯(?:@(\d+))?\s*$/;
@@ -1080,7 +1404,7 @@
     });
   }
 
-  /* ---------- 용어 풍선 ---------- */
+  /* ---------- 용어 툴팁 ---------- */
 
   let termPop = null;
   function showTerm(t) {
@@ -1156,9 +1480,12 @@
     const pager = document.querySelector(".pager[data-auto]");
     if (!pager) return;
     const page = currentPage();
-    const i = ALL_PAGES.findIndex((p) => p.id === page.id);
-    const prev = ALL_PAGES[i - 1];
-    const next = ALL_PAGES[i + 1];
+    // 컴포넌트 상세는 카탈로그에서 들어오는 화면이라 읽는 차례에 넣지 않는다
+    const order = ALL_PAGES.filter((p) => p.section.id !== "c");
+    const i = order.findIndex((p) => p.id === page.id);
+    if (i < 0) return;
+    const prev = order[i - 1];
+    const next = order[i + 1];
     pager.textContent = "";
     pager.append(
       prev ? el("a", { class: "prev", href: prev.file }, el("span", { class: "dir" }, icon("EA9B"), "이전 문서"), el("span", { class: "ttl", text: prev.title })) : el("span"),
@@ -1183,7 +1510,7 @@
     );
     foot.append(inner);
   }
-  /* ---------- 흐름도: 세 스레드를 가로지르는 사건 ----------
+  /* ---------- 흐름도: 세 스레드를 가로지르는 이벤트 ----------
    *
    * 넓은 화면에서는 스레드가 가로 띠(시간은 왼쪽 → 오른쪽), 좁은 화면에서는 세로 칸
    * (시간은 위 → 아래)이다. viewBox를 그릇의 실제 폭으로 잡아 글자가 줄지 않는다.
@@ -1413,9 +1740,15 @@
   /* ---------- 시작 ---------- */
 
   function boot() {
+    buildRail();
     buildTopbar();
+    setupSearchKeys();
     setupCrumbs();
+    setupDetailTabs();
     setupSitenav();
+    setupCatalog();
+    setupPreviews();
+    onTheme(() => setupPreviews());
     document.querySelectorAll(".walk").forEach(setupWalk);
     document.querySelectorAll(".code").forEach(renderCode);
     setupTabs();
@@ -1428,7 +1761,7 @@
     });
   }
 
-  window.LU = { DOCS, COURSE, PAGES: ALL_PAGES, apiSlugs, el, svg, icon, cssVar, onTheme, reduced, store, sourceUrl, highlightLines, renderCode, escapeHtml, pad2, flow };
+  window.LU = { DOCS, COURSE, PAGES: ALL_PAGES, openSearch: openPalette, effectiveTheme, apiSlugs, el, svg, icon, cssVar, onTheme, reduced, store, sourceUrl, highlightLines, renderCode, escapeHtml, pad2, flow };
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
   else boot();

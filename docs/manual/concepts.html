@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>핵심 개념 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — 스레드, 메시징, 불변 UI tree, 레이아웃, 입력, 그리기처럼 luil 앱의 뼈대가 되는 개념 문서 목록.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="concepts">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <h1>핵심 개념</h1>
+      <p class="summary">luil 앱이 어떻게 도는지 설명하는 문서 11편이다. 위에서부터 읽으면 앞 문서가 뒤 문서의 바탕이 된다. 컴포넌트를 쓰다가 막히면 여기로 돌아와 원리를 확인한다.</p>
+    </header>
+      <section class="hub-group" id="hub-threads" aria-labelledby="hub-threads-h">
+        <h2 id="hub-threads-h">스레드와 메시지</h2>
+        <ul class="hub-list">
+          <li><a href="threads.html"><span class="hub-t">스레드 모델</span><span class="hub-d">UI·input·logic 세 스레드가 무엇을 소유하고 어떤 순서로 게시하고 끝나는지 설명한다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="messaging.html"><span class="hub-t">스레드 경계 메시징</span><span class="hub-d">이벤트를 나르는 channel과 최신 상태를 나르는 latest_slot, 넘칠 때의 정책을 설명한다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+      </section>
+      <section class="hub-group" id="hub-tree" aria-labelledby="hub-tree-h">
+        <h2 id="hub-tree-h">화면을 짓고 그리기</h2>
+        <ul class="hub-list">
+          <li><a href="ui-tree.html"><span class="hub-t">불변 UI tree</span><span class="hub-d">frame마다 새로 짓는 element tree, 값으로 된 id, hit test와 Tab 순서를 설명한다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="layout.html"><span class="hub-t">레이아웃</span><span class="hub-d">논리 픽셀, 부모가 slot을 주는 arrange 계약, stack의 길이 풀기, 가상 리스트를 설명한다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="rendering.html"><span class="hub-t">그리기와 렌더러</span><span class="hub-d">하나뿐인 draw_frame, 층 순서, GPU가 실패하면 CPU로 물러서는 renderer_host를 설명한다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="motion.html"><span class="hub-t">애니메이션</span><span class="hub-d">시각만의 함수인 움직임, 스프링, 화면 전환, 움직임 줄이기를 설명한다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+      </section>
+      <section class="hub-group" id="hub-input" aria-labelledby="hub-input-h">
+        <h2 id="hub-input-h">입력과 텍스트</h2>
+        <ul class="hub-list">
+          <li><a href="input.html"><span class="hub-t">입력과 포커스</span><span class="hub-d">OS 입력이 클릭·드래그·포커스 이동·키 라우팅·터치 제스처로 바뀌는 과정을 설명한다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="text.html"><span class="hub-t">텍스트 처리</span><span class="hub-d">UTF-8 좌표와 글자소 단위 caret, 줄바꿈 규칙, IME 조합을 설명한다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="undo.html"><span class="hub-t">앱 수준 실행 취소</span><span class="hub-d">앱 메시지 쌍으로 만드는 실행 취소 stack과 병합, 묶음, 저장 지점을 설명한다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+      </section>
+      <section class="hub-group" id="hub-build" aria-labelledby="hub-build-h">
+        <h2 id="hub-build-h">플랫폼과 검증</h2>
+        <ul class="hub-list">
+          <li><a href="platforms.html"><span class="hub-t">플랫폼과 host</span><span class="hub-d">플랫폼을 모르는 luil_core와 얇은 host, 기능별 플랫폼 지원 표를 설명한다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="testing.html"><span class="hub-t">테스트와 빌드</span><span class="hub-d">창 없이 도는 테스트, raster test, 고정한 의존성, 소비자 계약을 설명한다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+      </section>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="assets/manual.js"></script>
+</body>
+</html>

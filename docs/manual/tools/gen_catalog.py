@@ -1,0 +1,111 @@
+#!/usr/bin/env python3
+"""컴포넌트 카탈로그의 데이터 파일을 만든다.
+
+    python3 docs/manual/tools/gen_catalog.py            # assets/catalog.js를 쓴다
+    python3 docs/manual/tools/gen_catalog.py --check    # 쓰지 않고, 정본과 어긋난 것이 있으면 실패한다
+
+정본은 tools/catalog.json이다(카드 한 장 = 사용자가 부르는 이름 하나). 여기에 파일 상태에서 알 수 있는 두 가지를 붙인다.
+
+    detail   c-<id>.html이 있으면 그 파일. 카드는 상세로 가고, 없으면 지금 문서의 절(page#anchor)로 간다.
+             다른 카드의 상세가 함께 다루는 카드는 catalog.json에 "detail": "c-button.html#usage-icon"처럼 직접 적는다.
+    preview  assets/previews/<id>-light.png와 -dark.png가 둘 다 있으면 true. 없으면 카드는 형식 이름만 보인다.
+
+확인하는 것: id 중복, 없는 분류, 없는 of, 없는 헤더·문서·절, include/에 없는 형식 이름, 카드에도 skipped에도 없는 요소 헤더.
+"""
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+MANUAL = HERE.parent
+ROOT = MANUAL.parent.parent
+KEEP = ("id", "name", "category", "types", "summary", "kind", "of", "page", "anchor", "aliases")
+
+
+def problems(cat):
+    out = []
+    cats = {c["id"] for c in cat["categories"]}
+    ids = [c["id"] for c in cat["cards"]]
+    for i in sorted({i for i in ids if ids.count(i) > 1}):
+        out.append(f"id가 겹친다: {i}")
+    anchors = {}
+    for c in cat["cards"]:
+        cid = c["id"]
+        if not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", cid):
+            out.append(f"{cid}: id는 영문 소문자·숫자·하이픈만 쓴다")
+        if c["category"] not in cats:
+            out.append(f"{cid}: 없는 분류 {c['category']}")
+        if c.get("of") and c["of"] not in ids:
+            out.append(f"{cid}: of가 가리키는 카드가 없다 ({c['of']})")
+        for h in c.get("headers", []):
+            if not (ROOT / h).is_file():
+                out.append(f"{cid}: 없는 헤더 {h}")
+        page = MANUAL / c["page"]
+        if not page.is_file():
+            out.append(f"{cid}: 없는 문서 {c['page']}")
+        elif c.get("anchor"):
+            if c["page"] not in anchors:
+                anchors[c["page"]] = set(re.findall(r'\bid="([^"]+)"', page.read_text(encoding="utf-8")))
+            if c["anchor"] not in anchors[c["page"]]:
+                out.append(f"{cid}: {c['page']}에 #{c['anchor']} 절이 없다")
+    # 형식 이름은 include/ 아래에 낱말로 있어야 한다 (git grep 한 번으로 모아 본다)
+    names = sorted({t for c in cat["cards"] for t in c.get("types", [])})
+    if names:
+        found = set()
+        text = subprocess.run(["git", "-C", str(ROOT), "grep", "-ohwE", "|".join(map(re.escape, names)), "--", "include"], capture_output=True, text=True).stdout
+        found.update(text.split())
+        for c in cat["cards"]:
+            for t in c.get("types", []):
+                if t not in found:
+                    out.append(f"{c['id']}: include/에 없는 이름 {t}")
+    for c in cat["cards"]:
+        if c.get("detail"):
+            f, _, h = c["detail"].partition("#")
+            if not (MANUAL / f).is_file():
+                out.append(f"{c['id']}: 없는 상세 {f}")
+            elif h and h not in set(re.findall(r'\bid="([^"]+)"', (MANUAL / f).read_text(encoding="utf-8"))):
+                out.append(f"{c['id']}: {f}에 #{h} 자리가 없다")
+    covered = {h for c in cat["cards"] for h in c.get("headers", [])} | {s["header"] for s in cat.get("skipped", [])}
+    for h in sorted(p.relative_to(ROOT).as_posix() for p in (ROOT / "include" / "luil" / "ui").glob("*_element.h")):
+        if h not in covered:
+            out.append(f"카드에도 skipped에도 없는 요소 헤더: {h}")
+    return out
+
+
+def build(cat):
+    cards = []
+    for c in cat["cards"]:
+        row = {k: c[k] for k in KEEP if c.get(k) not in (None, "", [])}
+        if c.get("detail"):
+            row["detail"] = c["detail"]
+        elif (MANUAL / f"c-{c['id']}.html").is_file():
+            row["detail"] = f"c-{c['id']}.html"
+        if all((MANUAL / "assets" / "previews" / f"{c['id']}-{t}.png").is_file() for t in ("light", "dark")):
+            row["preview"] = True
+        cards.append(row)
+    payload = {"categories": cat["categories"], "cards": cards}
+    return "/* tools/gen_catalog.py가 tools/catalog.json에서 만든다. 손으로 고치지 않는다. */\nwindow.LUIL_CATALOG = " + json.dumps(payload, ensure_ascii=False, separators=(",", ":")) + ";\n"
+
+
+def main():
+    cat = json.loads((HERE / "catalog.json").read_text(encoding="utf-8"))
+    bad = problems(cat)
+    for b in bad:
+        print("문제:", b)
+    text = build(cat)
+    out = MANUAL / "assets" / "catalog.js"
+    if "--check" in sys.argv:
+        stale = not out.is_file() or out.read_text(encoding="utf-8") != text
+        if stale:
+            print("assets/catalog.js가 정본과 다르다. gen_catalog.py를 다시 돌린다.")
+        sys.exit(1 if bad or stale else 0)
+    out.write_text(text, encoding="utf-8", newline="\n")
+    n = len(cat["cards"])
+    print(f"카드 {n}장, 상세 {sum('\"detail\"' in json.dumps(c) for c in json.loads(text[text.index('{'):text.rindex('}') + 1])['cards'])}장, 미리보기 {text.count('\"preview\":true')}장, 문제 {len(bad)}개")
+    sys.exit(1 if bad else 0)
+
+
+if __name__ == "__main__":
+    main()

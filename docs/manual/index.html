@@ -59,6 +59,7 @@
         <button type="button" class="find-btn" id="find"><i class="ci" aria-hidden="true">&#xEA6D;</i><span>무엇을 찾나요? 예: 트리 뷰는 어떻게 만드나, 드래그, list_config</span><kbd>/</kbd></button>
         <div class="hero-actions">
           <a class="btn primary" href="overview.html">개요부터 읽기</a>
+          <a class="btn" href="components.html">컴포넌트 카탈로그</a>
           <a class="btn" href="#guide">설명서 구성</a>
           <a class="btn ghost" href="api.html">API 찾아보기</a>
         </div>
@@ -94,23 +95,23 @@
     <div class="inner">
       <div class="sec-head">
         <h2>읽는 법</h2>
-        <p>문서는 개념 → 만드는 법 → 설정과 메시지 → 키보드·접근성 → 플랫폼 차이 → 함정 → 자주 묻는 질문 차례로 쓴다. 필요한 칸만 골라 읽어도 되도록 칸마다 홀로 선다.</p>
-        <p>궁금한 것이 있으면 검색 칸(<kbd>/</kbd>)에 질문으로 쳐도 된다. "트리 뷰는 어떻게 만드나?", "드래그 앤 드롭", "다크 모드"처럼 흔히 쓰는 말이나 영어도 설명서가 쓰는 말(끌어 놓기·테마 …)로 이어 찾고, 절·자주 묻는 질문·API를 함께 보인다.</p>
+        <p>문서는 개념 → 만드는 법 → 설정과 메시지 → 키보드·접근성 → 플랫폼 차이 → 함정 → 자주 묻는 질문 순서로 쓴다. 필요한 칸만 골라 읽어도 되도록 칸마다 홀로 선다.</p>
+        <p>궁금한 것이 있으면 검색 칸(<kbd>/</kbd>)에 질문으로 쳐도 된다. "트리 뷰는 어떻게 만드나?", "드래그 앤 드롭", "다크 모드"처럼 흔히 쓰는 말이나 영어도 설명서가 쓰는 말(드래그 앤 드롭·테마 …)로 이어 찾고, 절·자주 묻는 질문·API를 함께 보인다.</p>
       </div>
       <div class="how">
         <div class="panel">
           <h4><i class="ci" aria-hidden="true">&#xEA67;</i>누구를 위한가</h4>
           <ul>
             <li>luil로 앱을 만들려는 C++ 개발자 — 화면을 짓고, 입력을 받고, 상태를 바꾸는 법</li>
-            <li>특정 컴포넌트를 쓰다 막힌 사람 — 트리 뷰의 펼침 상태, 여러 개 선택, 끌어 옮기기</li>
+            <li>특정 컴포넌트를 쓰다 막힌 사람 — 트리 뷰의 펼침 상태, 여러 개 선택, 드래그해 옮기기</li>
             <li>불변 tree, 스레드 경계 메시징, UAX #14, 닫힌 해 스프링 같은 기술이 궁금한 사람</li>
           </ul>
         </div>
         <div class="panel">
           <h4><i class="ci" aria-hidden="true">&#xEB20;</i>무엇이 들어 있나</h4>
           <ul>
-            <li><b>코드 읽기</b>: 오른쪽 해설의 차례를 넘기면 왼쪽 원문에서 그 줄이 밝아진다</li>
-            <li><b>실습 창</b>: luil의 규칙을 브라우저로 옮겨 직접 눌러 본다. 왼쪽 위 단추로 처음 상태로 돌린다</li>
+            <li><b>코드 읽기</b>: 오른쪽 해설의 단계를 넘기면 왼쪽 원문에서 그 줄이 밝아진다</li>
+            <li><b>실습 창</b>: luil의 규칙을 브라우저로 옮겨 직접 눌러 본다. 왼쪽 위 버튼으로 처음 상태로 돌린다</li>
             <li><b>API 찾아보기</b>: 공개 헤더의 기호 5,582개를 주석과 선언 원문 그대로 보인다</li>
           </ul>
         </div>
@@ -176,8 +177,7 @@
   const $ = (id) => document.getElementById(id);
   $("hero-commit").href = DOCS.repo + "/tree/" + DOCS.commit;
   $("find").addEventListener("click", () => {
-    const q = document.querySelector(".topbar .search input");
-    if (q) { q.focus(); q.select(); }
+    window.LU.openSearch();
   });
   /* ---------- 한 번의 클릭 ---------- */
   const f = flow($("demo-flow"), {
@@ -227,7 +227,7 @@
   /* ---------- 설명서 구성 ---------- */
   const SEC_DESC = {
     start: ["EAA4", "luil이 무엇이고 앱이 어떻게 짜이는지. hello 앱 하나로 전체를 훑는다."],
-    concepts: ["EB20", "모든 컴포넌트가 기대는 뼈대: 스레드, 메시지, 불변 tree, 배치, 입력, 그리기, 글자, 움직임."],
+    concepts: ["EB20", "모든 컴포넌트가 기대는 뼈대: 스레드, 메시지, 불변 tree, 레이아웃, 입력, 그리기, 글자, 애니메이션."],
     ui: ["EB86", "화면을 짓는 요소들. 만드는 법, 설정, 메시지, 키보드, 접근성, 플랫폼 차이를 한 문서에."],
     app: ["EB7F", "창과 OS 통합, 파일·네트워크 서비스, 테마, 접근성, 다국어 — 앱 전체에 걸친 것들."],
     ref: ["EAE9", "공개 헤더의 모든 기호를 주석과 선언 원문으로."],
@@ -239,8 +239,8 @@
     threads: "UI·input·logic 세 스레드, 조립 순서, 종료와 시간 예산",
     messaging: "channel·latest_slot·app_message, 넘침 정책, 신호 병합",
     "ui-tree": "frame마다 새로 짓는 tree, id로 잇는 정체성, hit test, Tab 순서",
-    layout: "논리·물리 픽셀, arrange 계약, stack·비율 분배, 가상 목록",
-    input: "입력 pump, 클릭·더블 클릭·끌기 판정, 키 라우팅, 초점, 터치",
+    layout: "논리·물리 픽셀, arrange 계약, stack·비율 분배, 가상 리스트",
+    input: "입력 pump, 클릭·더블 클릭·드래그 판정, 키 라우팅, 포커스, 터치",
     rendering: "draw_frame, 층 순서와 웹뷰, GPU→CPU 물러섬, timer, 색 역할",
     text: "UTF-8 좌표, 글자소, UAX #14 줄 나눔, 대소문자 접기, IME",
     motion: "길이 곡선과 스프링, 두 시계, 화면 전환, 움직임 줄이기",
@@ -248,24 +248,24 @@
     platforms: "core와 네 host, 깨우기, 플랫폼 매트릭스, 접근성 번역",
     testing: "창 없는 core test, raster test, ASan, 고정된 의존성",
     containers: "stack·wrap·grid·layer·strip·panel·group·sidebar·분할·도킹·페이지",
-    scrolling: "스크롤 영역과 막대, 초점 따라가기, 확대·축소 보기",
-    buttons: "아이콘 단추·글자 단추·분할 단추, 기본 단추, 명령표와 단축키, 명령 팔레트",
-    choices: "체크(세 상태)·라디오·스위치·토글, 선택 묶음과 segmented, 테마 고르기",
+    scrolling: "스크롤 영역과 스크롤바, 포커스 따라가기, 확대·축소 보기",
+    buttons: "아이콘 버튼·글자 버튼·분할 버튼, 기본 버튼, 명령표와 단축키, 명령 팔레트",
+    choices: "체크(세 상태)·라디오·스위치·토글, 선택 그룹과 segmented, 테마 피커",
     values: "슬라이더와 자석, 숫자 칸, 별점, 진행률과 스피너",
-    pickers: "달력과 날짜 칸, 시·분, 색 판·막대·16진 칸과 popup",
-    "text-display": "라벨·마크다운·글리프·배지·경로 막대, 직접 그리는 글, 글꼴",
-    "text-input": "한 줄·여러 줄 칸, 거르기와 검증, 링크, 구문 강조, 서식 글",
-    lists: "평평한 목록과 트리 뷰, 선택·펼침·지연 로딩·끌어 놓기, 가상 목록",
+    pickers: "달력과 날짜 칸, 시·분, 색 판·슬라이더·16진 칸과 popup",
+    "text-display": "라벨·마크다운·글리프·배지·브레드크럼, 직접 그리는 텍스트, 폰트",
+    "text-input": "한 줄·여러 줄 칸, 거르기와 검증, 링크, 구문 강조, 리치 텍스트",
+    lists: "평평한 리스트와 트리 뷰, 선택·펼침·지연 로딩·드래그 앤 드롭, 가상 리스트",
     table: "열 머리글·정렬·고정 열, 셀 편집, 트리 열과 체크 열",
     tabs: "탭 고르기·닫기·순서 바꾸기, 표시와 넘치는 탭",
-    menus: "컨텍스트 메뉴, 하위 메뉴, 메뉴 막대와 접근 키",
-    popups: "드롭다운·편집형 콤보, 필드 아래 popup, 툴팁과 안내 꼬리표",
-    dialogs: "모달과 확인 대화 상자, 아래·옆 시트, 파일 대화 상자",
-    notifications: "토스트와 정보 막대, 심각도, OS 알림",
-    media: "이미지 디코딩·애니메이션, 영상과 자막, 웹뷰, 펜 잉크",
-    window: "창 설정과 여러 창, 캡션, 작업 표시줄·트레이·전역 단축키, 파일 끌어 놓기",
+    menus: "컨텍스트 메뉴, 하위 메뉴, 메뉴 바와 접근 키",
+    popups: "드롭다운·편집형 콤보 박스, 필드 아래 popup, 툴팁과 티칭 팁",
+    dialogs: "모달과 확인 다이얼로그, 아래·옆 시트, 파일 다이얼로그",
+    notifications: "토스트와 인포 바, 심각도, OS 알림",
+    media: "이미지 디코딩·애니메이션, 비디오와 자막, 웹뷰, 펜 잉크",
+    window: "창 설정과 여러 창, 캡션, 작업 표시줄·트레이·전역 단축키, 파일 드래그 앤 드롭",
     services: "HTTP·WebSocket·SMB, 파일 감시, 비밀 저장소, 원자적 저장",
-    theming: "밝게·어둡게·고대비, 강조색, 색 역할과 팔레트, 스타일 JSON",
+    theming: "라이트·다크·고대비, 강조색, 색 역할과 팔레트, 스타일 JSON",
     accessibility: "역할·상태·동작, 사용자 정의 요소의 접근성, 플랫폼 번역",
     i18n: "문자열 표, 복수형 규칙, 언어 바꾸기",
     api: "헤더 149개, 기호 5,582개를 주석·선언 원문으로",
