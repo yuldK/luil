@@ -63,4 +63,4 @@ for (const file of files) {
   }
 }
 await browser.close();
-process.exit(bad ? 1 : 0);
+process.exitCode = bad ? 1 : 0;

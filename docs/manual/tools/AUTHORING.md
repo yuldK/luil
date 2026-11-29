@@ -3,6 +3,10 @@
 luil 설명서(`docs/manual/`)의 문서를 더하거나 고칠 때 지키는 규칙이다. 대상 독자는 luil로 앱을 만드는 C++ 개발자다.
 독자가 "트리 뷰를 어떻게 만드나", "펼침 상태는 누가 들고 있나" 같은 구체적인 물음의 답을 찾을 수 있어야 한다.
 
+> **개편 중 (2026-11-29).** 사용자가 새 방향을 정했다. 토스 테크니컬 라이팅 가이드를 따르고, 컴포넌트는 미리보기 카드에서
+> 상세로 들어가며, 앱에 가까운 UX로 간다. 자세한 것은 `docs/manual/HANDOFF.md`에 있다. 구체안이 정해질 때까지 그 방향이
+> 이 문서의 §2.2(조각 차례)와 §5(글)보다 앞선다. §1(정확성 규칙)과 §6(점검)은 그대로 지킨다. 정해지면 이 문서를 고친다.
+
 ## 1. 정확성 규칙 (가장 먼저)
 
 - **헤더와 소스가 정본이다.** 설계 문서(`docs/*.md`)와 코드가 다르면 코드를 따르고, 다른 점을 문서의 "함정"이나 주석에 적는다.
@@ -178,6 +182,18 @@ python3 docs/manual/tools/gen_pages.py      # 모든 문서의 관련 헤더 영
 python3 docs/manual/tools/gen_search.py     # 검색 색인·문서 지도
 python3 docs/manual/tools/check_coverage.py # 헤더마다 문서
 ```
+
+설명서 전체를 한 번에 점검하거나, 기준 커밋을 옮기거나, 아티팩트로 올릴 때:
+
+```bash
+node docs/manual/tools/check_site.mjs                    # 모든 문서 × 네 가지 + 내부 링크와 #자리 전부 (HLJS_DIR는 선택)
+python3 docs/manual/tools/remap_excerpts.py OLD NEW      # 발췌 줄 범위를 옛 커밋에서 새 커밋으로 (보고만; --apply로 적용)
+python3 docs/manual/tools/repo_stats.py COMMIT           # 그 커밋의 소스 줄 수 같은 수치 (본문 수치를 고칠 때)
+python3 docs/manual/tools/subset_icons.py                # 새 Codicon 글리프를 쓴 뒤: manual.css의 부분 집합 글꼴을 다시 짓는다
+python3 docs/manual/tools/make_publish.py OUT_DIR        # 아티팩트로 올릴 index.html과 files 지도(publish_files.json)
+```
+
+기준 커밋을 옮기는 순서와 아티팩트를 올리는 순서는 `docs/manual/HANDOFF.md` §3.4·§3.5에 있다.
 
 ## 7. 본보기
 

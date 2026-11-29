@@ -14,6 +14,7 @@
 import argparse
 import json
 import re
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -321,12 +322,9 @@ def main():
         "headers": [{"p": p, "n": sources[p].count(b"\n") + 1, "d": header_desc[i]} for i, p in enumerate(paths)],
         "symbols": symbols,
     }
-    head = (ROOT / ".git" / "HEAD").read_text().strip()
-    if head.startswith("ref:"):
-        ref = ROOT / ".git" / head[5:]
-        api["commit"] = ref.read_text().strip() if ref.exists() else None
-    else:
-        api["commit"] = head
+    # .git을 직접 읽지 않는다 — worktree에서는 .git이 파일이고, 묶인 ref(packed-refs)는 파일로 없다
+    rev = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "HEAD"], capture_output=True, text=True)
+    api["commit"] = rev.stdout.strip() if rev.returncode == 0 else None
 
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     (OUT_DIR / "api-index.js").write_text(
