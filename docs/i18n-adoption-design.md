@@ -60,6 +60,7 @@ std::u8string_view info_bar_close() noexcept
 | `theme_picker_label(preference)` | `theme_picker_label_light`·`_system`·`_dark` | 없음 |
 | `calendar_weekday_short(day)` | `calendar_weekday_short_sunday` … `_saturday` | 없음 |
 | `split_button_arrow_name(body)` | 같은 이름 | `{label}` |
+| `tab_close_name(tab_label)` | 같은 이름 | `{label}` |
 | `rating_value_name(value, count)` | 같은 이름 | `{value}`(지은 글 "3.5")·`{maximum}` |
 | `ink_canvas_summary(strokes)` | 같은 이름, 범주 객체 | `{count}` |
 | `color_picker_plane_value(s, v)` | 같은 이름 | `{saturation}`·`{value}` |

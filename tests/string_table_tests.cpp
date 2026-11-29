@@ -440,6 +440,7 @@ TEST_CASE("The Korean library table is byte for byte the text the default text f
     CHECK(luil::library_text::format(korean, key::split_button_arrow_name, label) == default_text::split_button_arrow_name(u8"저장"));
     const std::array<luil::string_argument, 1> no_label { { { u8"label", std::u8string_view {} } } };
     CHECK(luil::library_text::format(korean, key::split_button_arrow_name, no_label) == default_text::split_button_arrow_name({}));
+    CHECK(luil::library_text::format(korean, key::tab_close_name, label) == default_text::tab_close_name(u8"저장"));
 
     const std::array<luil::string_argument, 2> rating { { { u8"value", std::u8string_view { u8"3.5" } }, { u8"maximum", std::int64_t { 5 } } } };
     CHECK(luil::library_text::format(korean, key::rating_value_name, rating) == default_text::rating_value_name(3.5f, 5u));
@@ -474,6 +475,7 @@ TEST_CASE("The English library table has the sentences the adoption promised", "
 
     const std::array<luil::string_argument, 1> label { { { u8"label", std::u8string_view { u8"Save" } } } };
     CHECK(luil::library_text::format(english, key::split_button_arrow_name, label) == u8"Save options");
+    CHECK(luil::library_text::format(english, key::tab_close_name, label) == u8"Close Save");
 
     const std::array<luil::string_argument, 2> rating { { { u8"value", std::u8string_view { u8"3.5" } }, { u8"maximum", std::int64_t { 5 } } } };
     CHECK(luil::library_text::format(english, key::rating_value_name, rating) == u8"3.5 / 5");
