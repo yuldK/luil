@@ -7,6 +7,7 @@
 import { createRequire } from "module";
 import path from "path";
 import fs from "fs";
+import { pathToFileURL } from "url";  // Windows 경로(C:\…)도 file:///C:/… 로 바르게 바꾼다
 
 const require = createRequire(import.meta.url);
 const { chromium } = require("playwright");
@@ -33,7 +34,7 @@ for (const file of files) {
     p.on("console", (m) => {
       if (m.type() === "error" && !/ERR_FAILED|ERR_TUNNEL|ERR_NAME|net::/.test(m.text())) errs.push("console: " + m.text());
     });
-    await p.goto("file://" + abs, { waitUntil: "load" }).catch((e) => errs.push("goto: " + e.message));
+    await p.goto(pathToFileURL(abs).href, { waitUntil: "load" }).catch((e) => errs.push("goto: " + e.message));
     await p.waitForTimeout(700);
     const info = await p.evaluate(() => {
       const body = document.body.innerText;

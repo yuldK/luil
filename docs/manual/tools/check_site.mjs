@@ -8,7 +8,7 @@
 import { createRequire } from "module";
 import path from "path";
 import fs from "fs";
-import { fileURLToPath } from "url";
+import { fileURLToPath, pathToFileURL } from "url";  // pathToFileURL: Windows 경로도 file:///C:/… 로 바르게 바꾼다
 const require = createRequire(import.meta.url);
 const { chromium } = require("playwright");
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -30,7 +30,7 @@ const pages = fs.readdirSync(ROOT).filter((f) => f.endsWith('.html')).sort();
       p.on('console', (m) => { if (m.type() === 'error' && !(/^Failed to load resource/.test(m.text()) && optional.test(m.location().url || ''))) errs.push('console: ' + m.text() + ' ' + (m.location().url || '').slice(0, 90)); });
       p.on('pageerror', (e) => errs.push('pageerror: ' + e.message));
       p.on('requestfailed', (r) => { if (!optional.test(r.url())) errs.push('requestfailed: ' + r.url().slice(0, 90)); });
-      await p.goto('file://' + path.join(ROOT, f), { waitUntil: 'load' }).catch((e) => errs.push('goto ' + e.message));
+      await p.goto(pathToFileURL(path.join(ROOT, f)).href, { waitUntil: 'load' }).catch((e) => errs.push('goto ' + e.message));
       await p.waitForTimeout(700);
       const info = await p.evaluate(() => ({
         sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth,
