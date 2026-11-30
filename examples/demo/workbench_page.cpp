@@ -1098,7 +1098,8 @@ namespace demo {
         auto row { std::make_unique<luil::stack_element>(workbench_id(u8"history-bar"), config) };
 
         // 툴팁(글과 단축키)과 켜짐은 팔레트와 같은 명령표에서 읽는다.
-        //  - 읽기 전용 차이 보기에 초점이 있으면 Ctrl+Z가 앱에 닿지 않으므로 같은 요청을 단추가 낸다.
+        //  - 단추는 키와 같은 요청을 포인터·보조 기술로 낸다. 읽기 전용 차이 보기는 Ctrl+Z·Ctrl+Y를 삼키지 않고 칸 밖으로
+        //    넘기므로 초점이 거기 있어도 키가 앱에 닿는다.
         //  - 할 일이 없으면 끈다. 켜 둔 채 빈 동작을 내면 보조 기술의 Invoke가 오류로 끝난다.
         const std::array<luil::app_command, 2> commands { luil::make_undo_commands(undo_state()) };
         const auto history_button = [&row](std::u8string owner, std::u8string text, const char32_t glyph, const luil::app_command& command, luil::ui_action action) {
@@ -1408,9 +1409,9 @@ namespace demo {
         return form;
     }
 
-    std::vector<luil::win32::ui_popup> workbench_page::make_popups(const float scale) const
+    std::vector<luil::ui_popup> workbench_page::make_popups(const float scale) const
     {
-        std::vector<luil::win32::ui_popup> popups {};
+        std::vector<luil::ui_popup> popups {};
         // 작성자 후보 popup은 이번 frame에 배치한 콤보의 자리를 따라 선다.
         if (author_open_ && author_combo_ != nullptr)
             popups.push_back(author_combo_->suggestion_popup());
@@ -1449,7 +1450,14 @@ namespace demo {
             submenu_y += luil::menu_row_height();
         }
 
-        const auto dismiss = [](luil::win32::popup_dismiss_reason) { return luil::make_app_action(workbench_menu_close_intent {}); };
+        const auto dismiss = [](luil::popup_dismiss_reason) { return luil::make_app_action(workbench_menu_close_intent {}); };
+        // 하위 메뉴의 Esc는 그 한 단계만 닫는다. host는 Esc를 맨 위 자식 popup의 닫힘으로 먼저 보내므로, 여기서 전체 닫기를
+        // 내면 메뉴가 통째로 닫힌다. 그 밖의 계기(밖 누름·창 이동)는 메뉴 전체를 닫는다.
+        const auto child_dismiss = [](const luil::popup_dismiss_reason reason) {
+            if (reason == luil::popup_dismiss_reason::escape_key)
+                return luil::make_app_action(workbench_submenu_intent {});
+            return luil::make_app_action(workbench_menu_close_intent {});
+        };
         popups.push_back(luil::make_menu_popup(
             std::move(menu), { .id = u8"workbench-menu", .x = menu_x_ / scale, .y = menu_y_ / scale, .width = workbench_menu_width, .scale = scale, .dismiss = dismiss }));
         if (submenu_ == sort_submenu)
@@ -1463,7 +1471,7 @@ namespace demo {
             child.parent_surface = u8"workbench-menu";
             child.anchor_key = std::u8string { sort_submenu };
             popups.push_back(luil::make_menu_popup(std::move(child),
-                { .id = u8"workbench-sort-menu", .anchor = u8"workbench-menu", .x = workbench_menu_width, .y = submenu_y - luil::menu_padding, .scale = scale, .dismiss = dismiss }));
+                { .id = u8"workbench-sort-menu", .anchor = u8"workbench-menu", .x = workbench_menu_width, .y = submenu_y - luil::menu_padding, .scale = scale, .dismiss = child_dismiss }));
         }
         return popups;
     }

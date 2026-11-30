@@ -85,9 +85,10 @@ namespace luil {
                 delta = config_.maximum - current;
                 break;
             }
-            // 이미 끝에 닿았거나 범위가 없으면 **삼킨다.** 흘려보내면 최소인
-            // 막대의 Home이 앱 단축키로 새어 화면이 함께 맨 위로 뛴다
+            // 옮길 양이 0이거나(이미 그 끝에 선 Home·End) 범위가 없으면 메시지 없이 **삼킨다.**
+            // 흘려보내면 최소인 막대의 Home이 앱 단축키로 새어 화면이 함께 맨 위로 뛴다
             // (묶음의 Home/End가 같은 이유로 그렇게 한다).
+            //  - 끝에 선 막대의 ←→·Page는 변화량을 그대로 낸다. 범위로 다듬는 것은 앱의 몫이다.
             if (range <= 0.0f || delta == 0.0f)
                 return std::vector<input_action> {};
             return std::vector<input_action> { config_.change(delta) };

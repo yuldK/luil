@@ -132,6 +132,12 @@ TEST_CASE("Tab moves insert before or after targets and stale selections cannot 
     REQUIRE(order[0].owner == u8"tab-2");
     REQUIRE(order[1].owner == u8"tab-3");
     REQUIRE(order[2].owner == u8"tab-1");
+    // 대상이 없는 옮기기(그 사이 닫힌 탭)는 순서를 바꾸지 않는다. 옮길 탭이 목록 끝으로 끼지 않는다.
+    send(page, demo::tab_reorder_intent { u8"tab-2", u8"tab-99", luil::drop_side::after });
+    order = tabs(page);
+    REQUIRE(order[0].owner == u8"tab-2");
+    REQUIRE(order[1].owner == u8"tab-3");
+    REQUIRE(order[2].owner == u8"tab-1");
     send(page, demo::tab_close_intent { u8"tab-1" });
     send(page, demo::tab_select_intent { u8"tab-1" });
     REQUIRE(selected(page, u8"tab-4"));

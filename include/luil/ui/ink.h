@@ -34,7 +34,8 @@ namespace luil {
         [[nodiscard]] bool operator==(const ink_style&) const noexcept = default;
     };
 
-    // 압력 하나의 폭이다 (`ink_style`의 식). 압력은 0~1로 접고, 폭과 비율이 유한하지 않거나 음수면 0이다.
+    // 압력 하나의 폭이다 (`ink_style`의 식). 압력은 0~1로 접는다. 폭이 유한하지 않거나 음수이거나 비율이
+    // 유한하지 않으면 0이다. 유한한 비율은 0~1로 자른다.
     [[nodiscard]] float ink_width_at(const ink_style& style, float pressure) noexcept;
 
     struct ink_stroke_backing;

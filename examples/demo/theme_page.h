@@ -96,7 +96,7 @@ namespace demo {
         // 효과를 건 견본 보조 창이다. 셸이 frame의 windows 목록에 싣는다.
         [[nodiscard]] std::vector<luil::win32::ui_window> make_windows() const;
         // 효과를 건 견본 메뉴다. 이 페이지의 tree를 만든 뒤에 단다 — 메뉴 단추의 자리를 쓴다.
-        [[nodiscard]] std::vector<luil::win32::ui_popup> make_popups(float scale) const;
+        [[nodiscard]] std::vector<luil::ui_popup> make_popups(float scale) const;
         // 페이지를 떠날 때 견본 메뉴를 닫는다.
         void close_popups() noexcept
         {

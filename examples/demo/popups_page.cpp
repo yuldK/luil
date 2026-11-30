@@ -88,7 +88,7 @@ namespace demo {
         }
 
         // 필드 아래에 놓는 메뉴 popup이다. 자리는 `below`가 메뉴 크기를 잰 뒤에 정하고, 아래가 창 밖으로 넘치면 위로 뒤집힌다.
-        [[nodiscard]] luil::win32::ui_popup make_field_menu(
+        [[nodiscard]] luil::ui_popup make_field_menu(
             std::u8string owner, std::vector<luil::menu_item_config> items, const luil::rect_f& field, const luil::rect_f& surface, const float scale, const luil::popup_corner corner, const bool border)
         {
             luil::menu_config menu {};
@@ -667,9 +667,9 @@ namespace demo {
         page.add(make_label({ kind_text, u8"popup-shape-radius" }, u8"이 OS에서 고른 모서리의 반지름: " + radius + u8" 논리 픽셀", 12.0f, luil::label_color_role::dim), 24.0f);
         return page.finish(scroll_, [](const float delta) { return luil::make_app_action(popups_scroll_intent { delta }); });
     }
-    std::vector<luil::win32::ui_popup> popups_page::make_popups(const float scale, const luil::rect_f& surface) const
+    std::vector<luil::ui_popup> popups_page::make_popups(const float scale, const luil::rect_f& surface) const
     {
-        std::vector<luil::win32::ui_popup> popups {};
+        std::vector<luil::ui_popup> popups {};
 
         if (open_popup_ == u8"presentation" && dropdown_ != nullptr)
         {
@@ -695,7 +695,7 @@ namespace demo {
 
             // 칸 바로 아래에 붙인다.
             const luil::rect_f field { dropdown_->bounds() };
-            luil::win32::ui_popup popup {};
+            luil::ui_popup popup {};
             popup.id = u8"dropdown";
             popup.width = dropdown_width;
             popup.height = search_menu_height(menu);
@@ -704,7 +704,7 @@ namespace demo {
             popup.tree = make_search_menu_tree(std::move(menu), kind_dropdown_search_input, search, u8"검색", popup.width, scale);
             popup.corner = corner_;
             popup.border = popup_border_;
-            popup.dismiss = [](const luil::win32::popup_dismiss_reason reason) {
+            popup.dismiss = [](const luil::popup_dismiss_reason reason) {
                 // 검색 중이던 목록이다 — 계기를 가려서 남는다.
                 if (search_popup_stays(reason))
                     return luil::input_action {};

@@ -328,7 +328,7 @@ namespace demo {
         // 도구 창 안에 떠 있는 메뉴를 popup으로 만든다.
         // 앵커가 도구 창이라 자리·소유자·배율이 전부 그 창을 따른다.
         // 같은 frame에서 make_windows가 만든 메뉴 버튼의 자리를 쓰므로 그 뒤에 불러야 한다.
-        [[nodiscard]] std::vector<luil::win32::ui_popup> make_popups() const;
+        [[nodiscard]] std::vector<luil::ui_popup> make_popups() const;
 
         // 주 창 단추에 바라는 진행률과 오버레이, 점프 목록이다. 셸이 매 frame `ui_frame::taskbar`에 그대로 싣는다.
         [[nodiscard]] luil::taskbar_request make_taskbar_request() const;

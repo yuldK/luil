@@ -178,7 +178,7 @@ namespace demo {
         // 떠 있는 드롭다운·컨텍스트 메뉴·필드 메뉴를 popup으로 만든다.
         // 같은 frame에서 build가 만든 element의 자리(bounds)를 쓰므로 build 뒤에 불러야 한다.
         // `surface`는 앵커 창의 client 사각형이다 (물리 픽셀). 필드 메뉴가 이 안에서 위아래를 고른다.
-        [[nodiscard]] std::vector<luil::win32::ui_popup> make_popups(float scale, const luil::rect_f& surface) const;
+        [[nodiscard]] std::vector<luil::ui_popup> make_popups(float scale, const luil::rect_f& surface) const;
 
         // 떠 있는 popup을 닫는다 (페이지 이동·Esc·바깥 클릭). 색 칸 popup이면 16진 초안을 먼저 확정한다.
         void close_popups();

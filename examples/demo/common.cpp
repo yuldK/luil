@@ -219,9 +219,9 @@ namespace demo {
         return std::u8string { reinterpret_cast<const char8_t*>(digits.c_str()) };
     }
 
-    bool search_popup_stays(const luil::win32::popup_dismiss_reason reason) noexcept
+    bool search_popup_stays(const luil::popup_dismiss_reason reason) noexcept
     {
-        return reason == luil::win32::popup_dismiss_reason::surface_moved || reason == luil::win32::popup_dismiss_reason::activation_changed;
+        return reason == luil::popup_dismiss_reason::surface_moved || reason == luil::popup_dismiss_reason::activation_changed;
     }
 
     std::unique_ptr<luil::label_element> make_label(luil::ui_element_id id, std::u8string text, const float font_size, const luil::label_color_role color)

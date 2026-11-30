@@ -105,9 +105,9 @@ namespace demo {
         return luil::focus_request { .id = focus_revision_, .surface = u8"palette", .target = luil::ui_element_id { luil::ui_element_kind::command_palette_search, u8"palette" } };
     }
 
-    std::vector<luil::win32::ui_popup> command_palette_host::make_popups(const float window_width, const float top, const float scale, const luil::undo_command_state& undo) const
+    std::vector<luil::ui_popup> command_palette_host::make_popups(const float window_width, const float top, const float scale, const luil::undo_command_state& undo) const
     {
-        std::vector<luil::win32::ui_popup> popups {};
+        std::vector<luil::ui_popup> popups {};
         if (open_ == false)
             return popups;
 
@@ -120,14 +120,14 @@ namespace demo {
         config.run = [](const std::u8string& id) { return luil::make_app_action(palette_run_intent { id }); };
         config.close = luil::make_message_action(palette_close_intent {});
 
-        luil::win32::ui_popup popup {};
+        luil::ui_popup popup {};
         popup.id = u8"palette";
         popup.width = palette_width;
         popup.height = luil::command_palette_height(config);
         popup.x = (window_width - palette_width) / 2.0f;
         popup.y = top;
         popup.tree = std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(luil::make_command_palette(std::move(config)), { 0.0f, 0.0f, popup.width * scale, popup.height * scale }, scale));
-        popup.dismiss = [](const luil::win32::popup_dismiss_reason reason) {
+        popup.dismiss = [](const luil::popup_dismiss_reason reason) {
             // 검색 중이던 팔레트다 — 창을 옮기거나 잠깐 다른 창을 봐도 남는다.
             if (search_popup_stays(reason))
                 return luil::input_action {};

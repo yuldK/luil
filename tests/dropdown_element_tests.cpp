@@ -22,6 +22,24 @@ namespace {
     };
 }
 
+TEST_CASE("A dropdown without a placeholder is named by the name the app gives it", "[ui][dropdown][accessibility]")
+{
+    luil::dropdown_config config {};
+    config.owner = u8"presentation";
+    config.text = u8"목록";
+    luil::dropdown_element dropdown { config };
+    dropdown.set_access_name(u8"문서 표시 방식");
+    // placeholder가 비면 이름 없는 콤보가 아니라 앱이 단 이름으로 읽힌다. 값은 고른 라벨 그대로다.
+    REQUIRE(dropdown.accessibility().name == u8"문서 표시 방식");
+    REQUIRE(dropdown.accessibility().value == u8"목록");
+
+    // placeholder가 있으면 그것이 이름이다 (전과 같다).
+    config.placeholder = u8"표시 방식 고르기";
+    luil::dropdown_element named { config };
+    named.set_access_name(u8"문서 표시 방식");
+    REQUIRE(named.accessibility().name == u8"표시 방식 고르기");
+}
+
 TEST_CASE("A dropdown toggles only when the config gives an action", "[ui][dropdown]")
 {
     const luil::dropdown_element inert { luil::dropdown_config {} };

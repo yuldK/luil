@@ -127,7 +127,8 @@ namespace luil {
             alpha,
         };
 
-        // 절대 메시지 하나다. 비활성이거나 `change_to`가 없거나 지금 값과 같으면 비어 있다.
+        // 절대 메시지 하나다. 비활성이거나 `change_to`가 없으면 비어 있다.
+        //  - 지금 값과 같아도 거르지 않는다. 누름·끌기는 같은 값도 내고, 키 걸음과 보조 기술의 값 정하기는 부르기 전에 거른다.
         [[nodiscard]] std::vector<input_action> emit(const hsv_color& target) const;
         // 포인터 자리의 값이다.
         [[nodiscard]] hsv_color value_at(channel part, float x, float y) const noexcept;

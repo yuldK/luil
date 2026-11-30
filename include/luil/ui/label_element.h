@@ -33,7 +33,7 @@ namespace luil {
         font_slant slant { font_slant::upright };
         label_color_role color { label_color_role::dim };
         label_background_role background { label_background_role::none };
-        // 바탕이 있을 때 글자를 좌우로 들여쓰는 여백이다 (논리 픽셀).
+        // 글자를 좌우로 들여쓰는 여백이다 (논리 픽셀). 바탕이 없어도 들인다.
         float padding { 0.0f };
         text_align align { text_align::start };
         text_elide elide { text_elide::end };

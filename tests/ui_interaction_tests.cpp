@@ -2012,20 +2012,19 @@ TEST_CASE("Enter that the focus did not take goes to the default button", "[ui][
     luil::interaction_controller controller { &policy };
 
     int confirms { 0 };
+    const auto make_button = [&confirms](const std::u8string_view name, const bool is_default, const bool button_enabled) {
+        auto button { std::make_unique<test_panel>(luil::ui_element_id { kind_button, std::u8string { name } }) };
+        button->arrange({ { 0.0f, 0.0f, 100.0f, 20.0f }, 1.0f });
+        button->set_enabled(button_enabled);
+        button->set_default_button(is_default);
+        button->set_action(luil::ui_trigger::left_click, [&confirms, name](const luil::ui_action_context&) -> std::vector<luil::input_action> {
+            ++confirms;
+            return { luil::input_action { luil::app_message { fake_intent { std::u8string { name } } } } };
+        });
+        return button;
+    };
     // 바깥에 기본 버튼이 하나, 가둠 안에 또 하나를 둘 수 있는 조립이다.
-    const auto build = [&confirms](const bool modal, const bool inner_default, const bool enabled) {
-        const auto make_button = [&confirms](const std::u8string_view name, const bool is_default, const bool button_enabled) {
-            auto button { std::make_unique<test_panel>(luil::ui_element_id { kind_button, std::u8string { name } }) };
-            button->arrange({ { 0.0f, 0.0f, 100.0f, 20.0f }, 1.0f });
-            button->set_enabled(button_enabled);
-            button->set_default_button(is_default);
-            button->set_action(luil::ui_trigger::left_click, [&confirms, name](const luil::ui_action_context&) -> std::vector<luil::input_action> {
-                ++confirms;
-                return { luil::input_action { luil::app_message { fake_intent { std::u8string { name } } } } };
-            });
-            return button;
-        };
-
+    const auto build = [&make_button](const bool modal, const bool inner_default, const bool enabled) {
         auto root { std::make_unique<test_panel>(luil::ui_element_id { luil::ui_element_kind::root }) };
         root->arrange({ { 0.0f, 0.0f, 200.0f, 200.0f }, 1.0f });
         root->add(make_button(u8"outside", true, true));
@@ -2086,6 +2085,23 @@ TEST_CASE("Enter that the focus did not take goes to the default button", "[ui][
         // 여기서는 초점과 기본 버튼이 같은 자리라 실행은 한 번뿐이다.
         static_cast<void>(controller.process(enter()));
         REQUIRE(confirms == 1);
+    }
+
+    SECTION("초점이 이긴다 — 다른 버튼에 초점이 있으면 기본 버튼은 받지 않는다")
+    {
+        // 기본 버튼과 초점 버튼이 다른 자리라야 우선순위가 갈린다.
+        auto root { std::make_unique<test_panel>(luil::ui_element_id { luil::ui_element_kind::root }) };
+        root->arrange({ { 0.0f, 0.0f, 200.0f, 200.0f }, 1.0f });
+        root->add(make_button(u8"outside", true, true));
+        root->add(make_button(u8"other", false, true));
+        controller.set_tree(std::make_shared<const luil::ui_tree>(std::move(root)));
+        static_cast<void>(controller.process(luil::key_pressed_event { luil::key_code::tab, false, false, false, false, at(10) }));
+        static_cast<void>(controller.process(luil::key_pressed_event { luil::key_code::tab, false, false, false, false, at(20) }));
+        REQUIRE(controller.snapshot().focused == luil::ui_element_id { kind_button, u8"other" });
+        const auto actions { controller.process(enter()) };
+        REQUIRE(confirms == 1);
+        REQUIRE(actions.empty() == false);
+        REQUIRE(intent_of(actions[0])->name == u8"other");
     }
 
     SECTION("Ctrl+Enter는 앱의 것이다")

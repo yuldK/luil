@@ -110,6 +110,27 @@ TEST_CASE("A stack gap takes room without adding an element", "[ui][stack]")
     REQUIRE(last_probe->bounds().x == 250.0f);
 }
 
+TEST_CASE("A stack ignores a null child instead of keeping it", "[ui][stack]")
+{
+    luil::stack_config config {};
+    config.direction = luil::stack_direction::row;
+    luil::stack_element stack { luil::ui_element_id { luil::application_element_kind(33) }, config };
+
+    auto first { make_probe(u8"first") };
+    const luil::ui_element* const first_probe { first.get() };
+    stack.add(nullptr, 40.0f);
+    stack.add_flexible(nullptr);
+    stack.add_fit(nullptr);
+    stack.add(std::move(first), 50.0f);
+
+    stack.arrange({ { 0.0f, 0.0f, 300.0f, 40.0f }, 1.0f });
+
+    // 빈 자식은 자식도 자리도 남기지 않는다. 그리기가 자식을 역참조하므로 남으면 무너진다.
+    REQUIRE(stack.children().size() == 1u);
+    REQUIRE(first_probe->bounds().x == 0.0f);
+    REQUIRE(first_probe->bounds().width == 50.0f);
+}
+
 TEST_CASE("Stack lengths are logical pixels scaled at arrange time", "[ui][stack]")
 {
     luil::stack_config config {};

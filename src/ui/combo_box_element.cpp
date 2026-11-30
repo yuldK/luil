@@ -55,7 +55,9 @@ namespace luil {
         // 초점이 콤보를 떠나면 열린 후보를 닫는다 (Tab·Shift+Tab·보조 기술의 초점 이동). 남겨 두면 행은 여전히 눌리는데
         // ↑↓·Enter는 새 칸으로 가 popup이 키를 받지 않는 채 떠 있다. 밖 누름은 플랫폼의 popup 닫힘도 받으므로 그때는
         // `set_open(false)`가 두 번 올 수 있다 — 목표 상태를 나르는 메시지라 거듭 와도 같다.
-        //  - 창의 비활성화는 떠남이 아니라 Alt+Tab으로는 닫히지 않는다 (`ui_element::focus_leave_action`).
+        //  - 창의 비활성화는 초점의 떠남이 아니라 이 액션은 Alt+Tab에 서지 않는다 (`ui_element::focus_leave_action`).
+        //    그래도 후보는 닫힌다 — 활성 바뀜은 플랫폼 popup 닫힘(`popup_dismiss_reason::activation_changed`)으로 오고
+        //    `suggestion_popup`의 닫힘은 계기를 가리지 않는다.
         if (config_.open && config_.set_open)
             set_focus_leave_action([close = config_.set_open](const ui_action_context&) { return std::vector<input_action> { close(false) }; });
     }
@@ -197,6 +199,9 @@ namespace luil {
     {
         auto info { input_->accessibility() };
         info.role = access_role::combo_box;
+        // 이름은 안쪽 칸의 것(placeholder)이다. 비었으면 콤보에 단 이름(`set_access_name` 등)으로 물러선다.
+        if (info.name.empty())
+            info.name = access_name();
         info.expanded = config_.open;
         return info;
     }

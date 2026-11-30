@@ -60,7 +60,8 @@ namespace luil {
         // 커서를 이 날로 하라는 절대 메시지다. 키와 커서가 아닌 날의 클릭이 낸다 (클릭은 이것 다음에 `select`).
         //  - 앱은 커서를 옮기고 달력이 선 표면의 `day_id(owner, 새 커서)`로 초점 요청을 싣는다 (결정 2).
         //  - 목표가 build 때의 커서와 같으면(범위 끝) 빈 목록으로 삼킨다. 한 frame 안에 키 둘이 오면 둘째가 같은 목표를 낸다.
-        //  - `move_to`와 `turn_month`가 모두 없으면 키 처리기와 이전·다음 단추가 없다.
+        //  - 이전·다음 단추는 `turn_month`나 `move_to`가 있을 때 선다. 격자의 키 처리기는 `select`나 `move_to`가
+        //    있을 때 선다 (`move_to`가 없으면 화살표 키가 낼 메시지가 없다).
         std::function<input_action(std::chrono::year_month_day)> move_to {};
         // 날 칸과 머리 줄 단추의 한 변이다 (논리 픽셀). 0이면 `calendar_cell_size`다. 터치 앱은 44 안팎으로 올린다.
         float cell_size { 0.0f };

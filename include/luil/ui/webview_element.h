@@ -8,8 +8,9 @@ namespace luil {
     // 웹뷰 자리표의 설정이다.
     struct webview_config
     {
-        // 이 자리가 가리키는 웹뷰다 (`ui_webview::id`).
-        // 비어 있으면 자리만 차지하고 아무 웹뷰도 붙지 않는다.
+        // 이 자리가 가리키는 웹뷰다 (`ui_webview::id`). 읽는 사람을 위한 기록이다.
+        //  - **host는 이 값을 읽지 않는다.** 웹뷰는 element id(`ui_element_kind::webview`, owner = `ui_webview::id`)로
+        //    자리를 찾는다. 웹뷰를 붙이려면 id의 owner를 맞춘다.
         std::u8string webview {};
         // 보조 기술이 읽을 이 영역의 이름이다.
         //  - **페이지 내용은 여기 없다.** 이 이름은 그 영역이 무엇인지를 말할 뿐이다.

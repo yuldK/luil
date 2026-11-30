@@ -56,6 +56,25 @@ TEST_CASE("A strip that is not overflowed keeps its origin and fills the slot", 
     REQUIRE(probe->seen_scroll_offset == 0.0f);
 }
 
+TEST_CASE("Setting a strip's content again replaces the earlier content", "[ui][strip]")
+{
+    luil::strip_config config {};
+    config.content_width = 200.0f;
+    luil::strip_element strip { luil::ui_element_id { kind_strip }, config };
+
+    auto first { std::make_unique<content_probe>(luil::ui_element_id { kind_content, u8"first" }) };
+    auto second { std::make_unique<content_probe>(luil::ui_element_id { kind_content, u8"second" }) };
+    const content_probe* const probe { second.get() };
+    strip.set_content(std::move(first));
+    strip.set_content(std::move(second));
+    strip.arrange({ { 10.0f, 20.0f, 400.0f, 40.0f }, 1.0f });
+
+    // 앞의 내용이 배치되지 않은 자식으로 남으면 그려지고 눌린다.
+    REQUIRE(strip.children().size() == 1u);
+    REQUIRE(strip.children().front().get() == probe);
+    REQUIRE(probe->bounds().width == 400.0f);
+}
+
 TEST_CASE("An overflowed strip pushes its content left by the clamped offset", "[ui][strip]")
 {
     const auto place = [](const float scale, const float offset) {

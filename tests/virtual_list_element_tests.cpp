@@ -817,7 +817,7 @@ TEST_CASE("A custom row is the content while the library keeps the row itself", 
     REQUIRE(message_at<select_intent>(selected, 0) != nullptr);
     REQUIRE(message_at<select_intent>(selected, 0)->key == item_key(2));
 
-    // nullptr을 돌려주면 그 행은 내용 없이 배경과 선택 표시만 선다.
+    // nullptr을 돌려주면 그 행은 자식이 없다 (그리기는 기본 행처럼 이름 한 줄이다).
     luil::virtual_list_config bare_config { make_config(3) };
     bare_config.overscan = 0;
     bare_config.build_row = [](const luil::virtual_list_item&, const std::size_t, const bool) -> std::unique_ptr<luil::ui_element> { return nullptr; };

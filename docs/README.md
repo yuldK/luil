@@ -122,10 +122,10 @@
 - [창 배경 효과](backdrop-design.md)
 - [여러 top-level window](multi-window-design.md)
 - [둘째 인스턴스의 인자 넘기기](single-instance-args-design.md): 같은 이름의 두 번째 실행이 첫 실행에 명령 줄 인자와 작업 폴더를 넘긴다
-- [작업 표시줄 진행률과 오버레이](taskbar-design.md): Win32 전용, 작업 표시줄 단추의 진행률과 오버레이 아이콘
-- [작업 표시줄 점프 목록](jump-list-design.md): Win32 전용, 단추의 점프 목록에 앱이 작업을 싣는다
-- [알림 영역 아이콘](tray-icon-design.md): Win32 전용, 트레이에 아이콘을 세우고 누름과 시스템 메뉴를 받는다
-- [전역 단축키](global-hotkey-design.md): Win32 전용, 앱이 뒤에 있어도 받는 단축키를 걸고 걸린 결과를 알린다
+- [작업 표시줄 진행률과 오버레이](taskbar-design.md): Win32·macOS, 작업 표시줄 단추의 진행률과 오버레이 아이콘
+- [작업 표시줄 점프 목록](jump-list-design.md): Win32·macOS, 단추의 점프 목록에 앱이 작업을 싣는다
+- [알림 영역 아이콘](tray-icon-design.md): Win32·macOS, 트레이에 아이콘을 세우고 누름과 시스템 메뉴를 받는다
+- [전역 단축키](global-hotkey-design.md): Win32·macOS, 앱이 뒤에 있어도 받는 단축키를 걸고 걸린 결과를 알린다
 - [OS 알림](os-notification-design.md): 앱 창 밖 알림을 올리고 바꾸고 거두며, 꺼진 앱도 눌림을 받는다
 - [Popup overlay 표면](popup-overlay-design.md)
 - [Popup 앵커 표면](popup-anchor-design.md)
