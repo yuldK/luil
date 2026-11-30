@@ -1098,7 +1098,8 @@ namespace demo {
         auto row { std::make_unique<luil::stack_element>(workbench_id(u8"history-bar"), config) };
 
         // 툴팁(글과 단축키)과 켜짐은 팔레트와 같은 명령표에서 읽는다.
-        //  - 읽기 전용 차이 보기에 초점이 있으면 Ctrl+Z가 앱에 닿지 않으므로 같은 요청을 단추가 낸다.
+        //  - 단추는 키와 같은 요청을 포인터·보조 기술로 낸다. 읽기 전용 차이 보기는 Ctrl+Z·Ctrl+Y를 삼키지 않고 칸 밖으로
+        //    넘기므로 초점이 거기 있어도 키가 앱에 닿는다.
         //  - 할 일이 없으면 끈다. 켜 둔 채 빈 동작을 내면 보조 기술의 Invoke가 오류로 끝난다.
         const std::array<luil::app_command, 2> commands { luil::make_undo_commands(undo_state()) };
         const auto history_button = [&row](std::u8string owner, std::u8string text, const char32_t glyph, const luil::app_command& command, luil::ui_action action) {

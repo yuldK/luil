@@ -39,7 +39,7 @@ namespace demo {
         std::u8string target {};
     };
 
-    // tree view의 세 가지 앱 상태 변화다.
+    // tree view의 네 가지 앱 상태 변화다 (고르기·펼치기·스크롤·스크롤 위치).
     // 무엇을 고르고 무엇을 펼칠지가 앱의 것이라 element는 키만 실어 보낸다.
     struct tree_select_intent
     {

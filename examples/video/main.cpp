@@ -410,7 +410,8 @@ int WINAPI wWinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPWSTR, _In_ int)
 #elif defined(__APPLE__)
 // macOS 진입점이다. driver·delegate·화면은 Windows와 같고 창은 AppKit host가 세운다.
 //  - 견본은 앱 번들의 `Contents/Resources/video`에 있다 (examples/macos.cmake).
-//  - 재생기는 AVFoundation이다. AVI·MPEG-TS 견본은 열지 못해 실패 상태와 오류 문구를 보인다.
+//  - 재생기는 AVFoundation이다. MP4(H.264/AAC)와 AVI(MJPEG/PCM) 견본은 장과 소리를 낸다. MPEG-TS 견본은 열리고 시계도
+//    가지만 장이 오지 않아 포스터를 보인다 (docs/video-playback-design.md의 macOS 절).
 //  - `--frame-log=`는 Windows의 QPC 기록이라 받지 않는다.
 int main(const int argc, const char* const* const argv)
 {

@@ -38,7 +38,8 @@
 ```cpp
 const std::array routes {
     luil::scroll_route {
-        .id = { luil::ui_element_kind::scroll_view, u8"files" },
+        // kind_files는 앱이 scroll_view_element에 준 kind다 (application_element_kind).
+        .id = { kind_files, u8"files" },
         .scroll = [](float delta) {
             return luil::make_app_action(scroll_files { delta });
         },

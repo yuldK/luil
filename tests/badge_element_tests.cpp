@@ -39,7 +39,7 @@ TEST_CASE("A badge is not interactive", "[ui][badge]")
 
 TEST_CASE("A badge takes the width it is given", "[ui][badge]")
 {
-    // 내용에 맞춰 줄지 않는다 — 배치 시점에 글자 폭을 잴 수 없기 때문이다.
+    // 배치는 받은 자리를 그대로 쓴다. 글에 맞춘 폭은 `preferred_size`가 따로 답한다 (담는 쪽이 `add_fit`으로 쓴다).
     luil::badge_element badge { luil::ui_element_id { kind_badge }, luil::badge_config { .text = u8"아주 긴 배지 글" } };
     badge.arrange({ { 40.0f, 10.0f, 60.0f, 18.0f }, 1.0f });
     REQUIRE(badge.bounds().x == 40.0f);
