@@ -8,8 +8,8 @@
 - **push하지 않는다. PR도 만들지 않고 제안하지도 않는다.** 사용자의 전역 지침이다. 로컬 커밋까지가 작업의 끝이다.
 - 작업 가지는 `claude/inspiring-heisenberg-i62hv9`다. 로컬에서는 worktree `.claude/worktrees/manual`에 꺼내 쓴다. 사용자의 주 체크아웃(`main`)은 건드리지 않는다.
 - 글과 구조의 규칙은 `tools/AUTHORING.md`가 정본이다. 이 문서는 상태와 남은 일을 적는다.
-- 시제품(앱 껍데기, 카탈로그, 상세 두 쪽)을 사용자에게 보였고 "네, 진행"이라는 답을 받았다. 그래서 카드 84장의 상세를 모두 썼다. 이어서 조리법을 가이드 160쪽으로 떼고 가족 문서 16개를 없앴다(이것도 "네, 진행"). 남은 일은 §4에 있다.
-- 쓰다가 찾은 라이브러리 쪽 문제는 `docs/manual/FINDINGS.md`에 모았다. 사용자에게 알릴 것이다.
+- 시제품(앱 껍데기, 카탈로그, 상세 두 쪽)을 사용자에게 보였고 "네, 진행"이라는 답을 받았다. 그래서 카드 84장의 상세를 모두 썼다. 이어서 조리법을 가이드 160쪽으로 떼고 가족 문서 16개를 없앴다(이것도 "네, 진행"). 그 뒤 발견 목록을 다른 세션이 `main`에서 고쳤고, 설명서를 고쳐진 `main`에 맞췄다. 남은 일은 §4에 있다.
+- 쓰다가 찾은 라이브러리 쪽 문제는 `docs/manual/FINDINGS.md`에 있다. 고친 것, 사용자가 정할 것(21건), 확인하지 못한 것으로 나눠 적었다.
 
 ## 1. 사용자의 말 (원문 그대로, 시간 순서)
 
@@ -27,14 +27,17 @@
 12. (상세를 다 쓴 뒤 "조리법을 가이드 문서로 떼고 가족 문서를 없애는 일을 이어서 할까요?"에) "네, 진행"
 13. (에이전트 일곱이 사용 한도에 걸려 멈춘 뒤) "한도가 초기화되었어. 중단되었던 부분부터 이어서 진행해 줘."
 14. ("새 구조의 설명서를 아티팩트에 어떻게 올릴까요?"에) "기존 주소에 덮기"
+15. "하위 에이전트는 일 끝났으면 종료시켜."
+16. "@docs/manual/FINDINGS.md 파일을 main 저장소에서 작업 진행해. main이 마무리되면 너도 고치는 게 맞을 것 같아. 새 세션으로 작업시키고, 해당 세션은 opus 5.5 high로 작업시켜."
 
 ## 2. 지금 상태
 
 ### 2.1 저장소와 가지
 
-- 기준 커밋은 그대로 `DOCS.commit = 103a58d`(2026-11-29)다. 발췌 줄 번호와 GitHub 링크가 이 커밋을 가리킨다.
-- 가지가 바꾼 것은 `docs/manual/` 아래뿐이다. `include/`, `src/`, `tests/`는 `103a58d`와 같다.
-- 사용자의 로컬 `main`은 `563a855`이고 `origin/main`(`103a58d`)보다 13커밋 뒤에 있다. 이 가지와는 상관없지만, 미리보기 도구가 빌려 쓰는 Skia와 nlohmann_json은 그 체크아웃의 `third_party/`에 있다.
+- 기준 커밋은 `DOCS.commit = c7fce9d`(2026-11-30)다. 발췌 줄 번호와 GitHub 링크가 이 커밋을 가리킨다.
+- **`c7fce9d`는 로컬 `main`에만 있다.** 발견 목록을 고친 세션이 `103a58d` 위에 커밋 9개를 올렸고 push하지 않았다. 그래서 설명서의 "원문 보기" 링크는 사용자가 `main`을 올리기 전에는 열리지 않는다. 올릴 때 해시가 달라지면 `assets/manual.js`의 `DOCS.commit`·`commitShort`와 홈의 기준 커밋 표기만 고친다(내용이 같으면 줄 번호는 그대로다).
+- 이 가지는 `main`(`c7fce9d`)을 합쳤다. 가지가 `main` 위에 더한 것은 `docs/manual/` 아래뿐이다.
+- 미리보기 도구가 빌려 쓰는 Skia와 nlohmann_json은 주 체크아웃(`/Users/lusain/work/luil`)의 `third_party/`에 있다.
 
 ### 2.2 이번에 한 일
 
@@ -54,9 +57,13 @@
   - `manifest.json`의 헤더 배정과 기능 지도(`assets/atlas.js`)의 문서 id도 상세(`c-<id>`)로 옮겼다. `catalog.json` 카드의 `page`·`anchor`는 가족 문서를 가리키던 74장에서 뗐다.
   - 앱·플랫폼 문서 다섯(`window`, `services`, `theming`, `accessibility`, `i18n`)과 개념 문서는 그대로다. 이 문서들은 아직 "만들기" 절을 안에 품고 있다.
 - **용어:** 설명서 전체를 AUTHORING §5.3의 표로 옮겼다. `tools/check_terms.py`가 기계로 가를 수 있는 옛말이 0곳임을 확인한다. 문맥을 봐야 하는 낱말은 묶음별로 사람이(에이전트가) 읽고 옮겼다.
+- **main의 고침에 맞추기(2026-11-30~12-01):** 발견 목록 86항목을 다른 세션이 `main`에서 고쳤다(`103a58d..c7fce9d`). 그 `main`을 합치고 설명서를 맞췄다.
+  - 기계로 옮긴 것: 발췌 줄 범위(`remap_excerpts.py`), 글 속 "파일:줄" 참조 156곳(`remap_prose.py`), API 색인(기호 5,583개), 검색 색인, 저장소 수치. 미리보기 그림은 다시 뽑았고 달라진 것이 없었다.
+  - 손으로 고친 것: 바뀐 줄과 겹친 발췌 108곳의 둘레 글, "주석은 X라고 적지만 코드는 Y다" 같은 서술, 바뀐 동작과 고쳐진 예제를 따라가는 글. 후보 문서 203개를 에이전트 여덟이 나눠 보고 101개를 고쳤다.
+  - 파일 이름 없이 적은 줄 번호(":1480-1482", "522행")는 도구가 옮기지 못한다. 에이전트가 맡은 문서에서 고쳤고, 남은 세 곳은 관리자가 따로 훑어 고쳤다.
 - **작성 규칙:** `tools/AUTHORING.md`에 문서 유형(§2.2), 상세의 틀(§2.3), 가이드의 틀(§2.4), 카탈로그와 미리보기(§4.1), 글의 구조·문장·용어(§5)를 적었다.
 
-### 2.3 점검 결과 (2026-11-30, macOS)
+### 2.3 점검 결과 (2026-12-01, macOS, 기준 `c7fce9d`)
 
 | 점검 | 결과 |
 |---|---|
@@ -66,14 +73,14 @@
 | `check_coverage.py --strict` | 헤더 149개 모두 배정 |
 | `check_terms.py` | 문서 267개, 옛말 0곳 |
 | `gen_catalog.py --check` | 카드 84장, 상세 84장, 가이드 160개, 문제 0, 생성물이 정본과 같음 |
-| `check_site.mjs` | 267쪽 × 4가지 = 1,068건 모두 ok, 내부 링크 26,404개 중 깨진 것 0 |
+| `check_site.mjs` | @@SITE@@ |
 
 `check_site.mjs`는 highlight.js를 받지 못하는 상태(CDN 없이)로 돌렸다. 전체를 도는 데 30분쯤 걸린다.
 
 ### 2.4 아티팩트
 
-- https://claude.ai/artifact/BFPma9o77TFAwHJh5bTZyc 에 새 구조를 덮어 올렸다(2026-11-30, 9판). 사용자가 "기존 주소에 덮기"를 골랐다. 비공개이고 공유는 사용자가 정한다.
-- 올린 것은 홈과 파일 470개, 24.4 MB다. 옛 가족 문서 16개는 올린 파일에서 지웠다.
+- https://claude.ai/artifact/BFPma9o77TFAwHJh5bTZyc 에 가이드 구조를 덮어 올렸다(2026-11-30, 9판). 사용자가 "기존 주소에 덮기"를 골랐다. 비공개이고 공유는 사용자가 정한다.
+- **올라가 있는 9판은 `103a58d` 기준이다.** `c7fce9d`에 맞춘 뒤의 설명서는 올리지 않았다. `main`이 GitHub에 없어 원문 링크가 열리지 않기 때문이다. 사용자가 `main`을 올린 뒤에 다시 올린다.
 - 올리는 법: `make_publish.py`가 `index.html`과 `publish_files_1.json`·`publish_files_2.json`(한 번에 255개까지라 나눈다)을 낸다. 첫 묶음을 홈과 함께 올리고, 둘째 묶음은 같은 주소에 files만 더해 올린다. 문서를 지웠으면 그 경로를 `null`로 넘겨 지운다. 다른 대화에서 올릴 때는 먼저 그 아티팩트를 읽어야 한다.
 - 파일이 많아 자동 미리보기 그림은 생기지 않는다. 필요하면 Share 메뉴에서 정한다.
 
@@ -85,16 +92,26 @@
 |---|---|
 | `tools/gen_catalog.py` | `catalog.json`과 `guides.json` 검증(없는 헤더·문서·절·형식 이름·카드·파일)과 `assets/catalog.js` 생성. `manual.js`의 차례(`catalog:pages`, `guides:pages`)도 맞춘다. `--check`는 쓰지 않고 어긋남만 본다. |
 | `tools/gen_pages.py` | "관련 헤더" 칸에 더해, 상세의 "관련" 탭에 그 카드를 쓰는 가이드 목록(`auto:guides`)을 채운다. |
+| `tools/remap_prose.py` | 글로 적은 "파일:줄" 참조를 새 커밋으로 옮긴다. `remap_excerpts.py` 다음에 돌린다. |
 | `tools/check_terms.py` | 쓰지 않기로 한 옛말이 본문에 남았는지 본다. 발췌와 `<code>`는 보지 않는다. |
 | `tools/preview/` | 미리보기 그림을 뽑는 C++ 실행 파일. 빌드와 실행은 그 폴더의 `README.md`에 있다. |
 
 준비물(이 맥 기준): Python 3.10 이상, C++20 컴파일러, Node 18 이상과 playwright 1.63.0(저장소 밖에 깔고 `NODE_PATH`로 가리킨다), 미리보기 도구에는 CMake·Ninja·Skia mac-arm64 패키지가 더 든다.
-`gen_api.py`(libclang)와 `subset_icons.py`(fonttools)는 이번에 돌리지 않았다. 헤더와 아이콘 글리프가 바뀌지 않았다.
+`gen_api.py`는 이 맥에서 Homebrew의 `llvm@22`로 돌렸다. 파이썬 바인딩과 libclang이 그 안에 있고, 표준 헤더를 찾게 인자를 더 준다.
+
+```
+PYTHONPATH=/opt/homebrew/opt/llvm@22/lib/python3.15/site-packages python3 docs/manual/tools/gen_api.py \
+  --libclang /opt/homebrew/opt/llvm@22/lib/libclang.dylib \
+  --clang-arg=-isysroot --clang-arg=$(xcrun --show-sdk-path) \
+  --clang-arg=-resource-dir --clang-arg=/opt/homebrew/opt/llvm@22/lib/clang/22
+```
+
+clang 18(리눅스)로 만들던 때와 견주면 기호 수는 같고, 선언 문자열에 `[[nodiscard]]`가 함께 실리는 것만 다르다(692곳). `subset_icons.py`(fonttools)는 돌리지 않았다. 아이콘 글리프가 바뀌지 않았다.
 
 저장소의 스타일 검사(`pwsh -NoProfile -File scripts/check_source_style.ps1`)는 `.md`·`.json`·`.cpp`·`.h`·`CMakeLists.txt`의 작업 파일이 CRLF인지 본다.
 맥에서 새로 쓴 파일은 LF라서 걸린다. 커밋 전에 CRLF로 바꾼다(저장소에는 정규화되어 들어가므로 내용은 같다). 이 맥에서는 `.gitattributes` 한 줄만 남는데, 이번 작업 전부터 그랬다.
 
-기준 커밋을 옮기는 순서는 예전과 같다: main을 들이고, `remap_excerpts.py` → `fill_excerpts.py` → `gen_api.py`(헤더가 바뀌었으면) → `gen_pages.py` → `gen_search.py` → `gen_catalog.py` → `DOCS.commit` 고치기 → 손으로 쓴 줄 언급 고치기 → 미리보기 다시 뽑기 → 점검 전부.
+기준 커밋을 옮기는 순서: main을 들이고, `remap_excerpts.py OLD NEW --apply` → `fill_excerpts.py` → `remap_prose.py OLD NEW --apply` → `DOCS.commit`·`commitShort`·`commitDate`와 홈의 표기 고치기 → `repo_stats.py NEW`로 본문 수치(홈, 개요, 테스트, 플랫폼 문서) 고치기 → `gen_api.py`(헤더가 바뀌었으면) → `gen_catalog.py` → `gen_pages.py` → `gen_search.py` → 미리보기 다시 뽑기 → 두 remap 도구가 "검토"로 보고한 발췌와 참조, 파일 이름 없이 적은 줄 번호, 낡은 서술을 손으로 고치기 → 점검 전부.
 
 ## 4. 남은 일
 
@@ -114,7 +131,8 @@
 
 ### 5.1 물을 것
 
-- `FINDINGS.md`의 라이브러리 쪽 항목을 고칠지.
+- `FINDINGS.md` §1의 21건을 어떻게 할지(선택지와 권하는 쪽이 적혀 있다). §1.1의 새로 보인 것도 본다.
+- `main`을 GitHub에 올렸는지. 올렸으면 기준 커밋 해시를 확인하고 아티팩트를 다시 올린다.
 - 용어표(AUTHORING §5.3)에서 뒤집을 줄이 있는가. 사용자가 고른 것은 "업계 표기"라는 원칙과 본보기 넷(버튼·폰트·드래그·포커스)이고, 리스트·테이블·레이아웃·텍스트·이미지·라이트/다크·그룹·레이어 같은 줄은 그 원칙을 넓혀 적용한 것이다.
 
 ### 5.2 판단해서 정한 것 (뒤집을 수 있다)
@@ -129,7 +147,7 @@
 
 ### 5.3 쓰다가 찾은 것
 
-`docs/manual/FINDINGS.md`에 모았다(동작 19건, 주석·설계 문서가 코드와 다른 곳 38건, 예제·테스트 16건, 돌려 확인이 필요한 것 8건). 설명서는 모두 코드대로 썼고 라이브러리는 고치지 않았다. 고칠지는 사용자가 정한다.
+`docs/manual/FINDINGS.md`에 있다. 86항목 가운데 고칠 수 있는 것은 `main`에서 고쳐졌고, 사용자가 정할 21건과 고친 뒤 새로 보인 몇 건, 확인하지 못한 것이 남았다.
 
 ## 6. 일하면서 배운 것
 

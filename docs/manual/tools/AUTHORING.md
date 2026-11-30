@@ -337,6 +337,7 @@ python3 docs/manual/tools/check_coverage.py # 헤더마다 문서
 ```bash
 node docs/manual/tools/check_site.mjs                    # 모든 문서 × 네 가지 + 내부 링크와 #자리 전부 (HLJS_DIR는 선택)
 python3 docs/manual/tools/remap_excerpts.py OLD NEW      # 발췌 줄 범위를 옛 커밋에서 새 커밋으로 (보고만; --apply로 적용)
+python3 docs/manual/tools/remap_prose.py OLD NEW         # 글로 적은 "파일:줄" 참조를 새 커밋으로 (보고만; --apply로 적용)
 python3 docs/manual/tools/repo_stats.py COMMIT           # 그 커밋의 소스 줄 수 같은 수치 (본문 수치를 고칠 때)
 python3 docs/manual/tools/subset_icons.py                # 새 Codicon 글리프를 쓴 뒤: manual.css의 부분 집합 글꼴을 다시 짓는다
 python3 docs/manual/tools/make_publish.py OUT_DIR        # 아티팩트로 올릴 index.html과 files 지도(publish_files.json)
