@@ -176,3 +176,16 @@ TEST_CASE("A panel shadow falls outside the box and deeper below it", "[ui][pane
         REQUIRE(frame.pixel_at(200, 100) == palette.surface_background);
     }
 }
+
+TEST_CASE("Setting a panel's content again replaces the earlier content", "[ui][panel]")
+{
+    luil::panel_element panel { luil::ui_element_id { luil::application_element_kind(0) }, luil::panel_config {} };
+    panel.set_content(std::make_unique<fill_element>(luil::ui_element_id { luil::application_element_kind(1), u8"first" }, red));
+    auto second { std::make_unique<fill_element>(luil::ui_element_id { luil::application_element_kind(1), u8"second" }, red) };
+    const luil::ui_element* const kept { second.get() };
+    panel.set_content(std::move(second));
+
+    // 앞의 내용이 배치되지 않은 자식으로 남지 않는다.
+    REQUIRE(panel.children().size() == 1u);
+    REQUIRE(panel.children().front().get() == kept);
+}
