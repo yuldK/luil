@@ -180,7 +180,7 @@ G6은 설명 글의 기본값을 정하는 결정이다. 이 노드의 `descript
 
 ### macOS
 
-- [dock_macos.h](../src/macos/dock_macos.h)의 `dock_host`가 앱의 Dock 타일(`NSApp.dockTile`) 하나에 옮긴다. 어떤 호출을 할지는 같은 `taskbar_sync`가 고르고, 타일은 늘 있으므로 만들 때 `button_created`를 한 번 부르고 `waiting`이 없다. host가 아직 잇지 않았다(주 창 frame마다 `update`를 부를 자리).
+- [dock_macos.h](../src/macos/dock_macos.h)의 `dock_host`가 앱의 Dock 타일(`NSApp.dockTile`) 하나에 옮긴다. 어떤 호출을 할지는 같은 `taskbar_sync`가 고르고, 타일은 늘 있으므로 만들 때 `button_created`를 한 번 부르고 `waiting`이 없다. host(`macos_app.mm`)가 앱을 세울 때 만들고 주 창 frame마다 `update`에 `ui_frame::taskbar`를 넘긴다.
 - 요청이 있으면 content view를 건다. 앱 아이콘(`applicationIconImage`) 위 아래쪽에 막대(정상은 강조색, 오류는 빨강, 일시정지는 노랑, 불확정은 빗금 친 꽉 찬 막대)와, 그 위 오른쪽 아래에 오버레이 그림이다. 기본값이 되면 view를 떼어 평소 아이콘으로 돌린다. 자리와 색 갈래는 AppKit을 모르는 [dock_plan.h](../src/macos/dock_plan.h)가 정하고 core test가 본다.
 - 오버레이 설명은 view의 접근성 이름으로만 싣는다. Dock이 읽지는 않는다. 배지 글(`badgeLabel`)은 쓰지 않는다.
 - 타일은 앱마다 하나라 주 창의 요청만 옮긴다. 독립 창의 `ui_window::taskbar`는 받고 무시한다. 보고는 Win32의 `taskbar_report`를 그대로 쓰고 표면은 늘 주 창이다(`off`·`applied`, 그림 변환이 실패하면 `failed`).

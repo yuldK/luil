@@ -10,6 +10,9 @@ namespace luil {
 
     void root_element::add(std::unique_ptr<ui_element> child)
     {
+        // stack·wrap·grid·layer와 같이 빈 자식은 담지 않는다. 그리기와 hit test가 자식을 역참조한다.
+        if (child == nullptr)
+            return;
         add_child(std::move(child));
     }
 

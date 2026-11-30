@@ -198,7 +198,7 @@ frame->taskbar.jump_list = list;
 
 ### macOS
 
-- 점프 목록은 Dock 메뉴다. [dock_macos.h](../src/macos/dock_macos.h)의 `dock_host`가 같은 `jump_list_sync`로 목록이 바뀌었을 때만 `NSMenu`를 새로 짓고, host의 `applicationDockMenu:`가 `dock_menu()`를 돌려준다(host가 아직 잇지 않았다). 작업마다 항목 하나이고 설명은 툴팁이다. 아이콘 칸은 읽지 않는다.
+- 점프 목록은 Dock 메뉴다. [dock_macos.h](../src/macos/dock_macos.h)의 `dock_host`가 같은 `jump_list_sync`로 목록이 바뀌었을 때만 `NSMenu`를 새로 짓고, host(`macos_app.mm`)의 `applicationDockMenu:`가 `dock_menu()`를 돌려준다. 작업마다 항목 하나이고 설명은 툴팁이다. 아이콘 칸은 읽지 않는다.
 - 항목을 고르면 이 실행 파일을 작업의 인자로 새로 띄운다. 번들(.app)이면 `NSWorkspace`에 새 인스턴스(`createsNewApplicationInstance`)를, 맨 실행 파일이면 `NSTask`다. 떠 있는 첫째에 넘기는 일은 Windows와 같이 앱의 `single_instance`가 한다(macOS의 `single_instance`는 아직 없어 지금은 둘째가 그대로 뜬다).
 - 메뉴는 앱이 떠 있는 동안만 있다. Windows처럼 앱이 끝난 뒤에 남지 않는다. 보고는 `jump_list_report`의 `applied`·`removed`·`failed`이고 `unavailable`은 없다. 제목이 비었거나 NUL·잘못된 UTF-8이 든 목록은 `failed`이고 앞서 지은 메뉴가 남는다.
 
