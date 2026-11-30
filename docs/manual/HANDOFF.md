@@ -97,8 +97,10 @@
 ### 2.6 GitHub Pages
 
 - 사용자의 말: ("GitHub wiki 같은 걸로 올릴 수 있을까?"에 Wiki는 스크립트가 빠져 맞지 않고 Pages가 맞다고 답한 뒤) "응, 만들어"
-- `.github/workflows/manual-pages.yml`이 `main`에 `docs/manual/**`가 바뀌어 push되면(또는 손으로 돌리면) `docs/manual/`에서 `tools/`와 `*.md`를 뺀 471개(24MB)를 그대로 Pages에 올린다. 빌드는 없다. 주소는 https://yuldk.github.io/luil/ 이 된다.
-- 사용자가 할 일: 이 가지를 `main`에 합쳐 push하고, Settings → Pages의 Source를 "GitHub Actions"로 둔다. github-pages 환경은 기본으로 `main`만 배포를 받는다.
+- 사용자의 말: "꼭 main이어야 해? 설명서 브랜치는 아예 따로 가고 싶은데" — 그래서 설명서 가지에서 올린다. `main`에 합치지 않는다.
+- `.github/workflows/manual-pages.yml`이 설명서 가지(`claude/inspiring-heisenberg-i62hv9`)에 `docs/manual/**`나 이 파일이 바뀌어 push되면 `docs/manual/`에서 `tools/`와 `*.md`를 뺀 471개(24MB)를 그대로 Pages에 올린다. 빌드는 없다. 주소는 https://yuldk.github.io/luil/ 이 된다.
+- 사용자가 할 일: 이 가지를 push하고, Settings → Pages의 Source를 "GitHub Actions"로 두고, Settings → Environments → github-pages의 Deployment branches에 이 가지를 더한다(기본으로 기본 가지만 받는다). 손으로 돌리기(workflow_dispatch)는 기본 가지에 없는 워크플로라 단추가 생기지 않으므로 넣지 않았다.
+- 가지 이름을 바꾸면 워크플로의 `branches`도 같이 고친다.
 - 액션 판은 2026-12-01에 확인한 최신 메이저다(checkout v7, configure-pages v6, upload-pages-artifact v5, deploy-pages v5). 워크플로는 아직 GitHub에서 돌려 보지 않았다. YAML 구문과 올릴 파일 목록(절대 경로 링크 없음)만 로컬에서 확인했다.
 
 ## 3. 도구

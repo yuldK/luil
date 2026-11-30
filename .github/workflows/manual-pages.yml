@@ -1,18 +1,21 @@
 # luil 설명서(docs/manual)를 GitHub Pages에 올린다. 주소는 https://yuldk.github.io/luil/ 이다.
 #
-# 처음 한 번: 저장소 Settings → Pages → Build and deployment의 Source를 "GitHub Actions"로 둔다.
+# 설명서는 main과 따로 가는 설명서 가지에서 올린다. push 트리거는 이 파일이 있는 가지에서 돌므로 main에 합칠 필요가 없다.
+# 처음 한 번:
+#   1. Settings → Pages → Build and deployment의 Source를 "GitHub Actions"로 둔다.
+#   2. Settings → Environments → github-pages의 Deployment branches에 설명서 가지를 더한다
+#      (이 환경은 기본으로 기본 가지만 배포를 받는다).
 # 설명서는 상대 경로만 쓰는 정적 HTML이라 빌드 없이 그대로 올린다. 작성 도구(tools/)와 인계·발견 문서(*.md)는 뺀다.
-# github-pages 환경은 기본으로 기본 가지(main)에서만 배포를 받는다. 다른 가지에서 손으로 돌리려면
-# Settings → Environments → github-pages에서 그 가지를 허용한다.
+# workflow_dispatch(손으로 돌리기)는 GitHub가 기본 가지에 있는 워크플로에만 단추를 보이므로 여기서는 쓰지 않는다.
+# 다시 올리려면 설명서 가지에 docs/manual이나 이 파일을 바꾼 커밋을 push한다.
 name: manual-pages
 
 on:
   push:
-    branches: [main]
+    branches: [claude/inspiring-heisenberg-i62hv9]
     paths:
       - "docs/manual/**"
       - ".github/workflows/manual-pages.yml"
-  workflow_dispatch:
 
 permissions:
   contents: read
