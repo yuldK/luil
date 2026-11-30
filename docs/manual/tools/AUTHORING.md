@@ -9,7 +9,7 @@ luil 설명서(`docs/manual/`)의 문서를 더하거나 고칠 때 지키는 �
 - **컴포넌트:** 카탈로그(`components.html`)의 미리보기 카드에서 상세(`c-<id>.html`)로 들어간다(§2.3, §4.1).
 - **UX:** 웹 문서보다 앱에 가깝다. 내비게이션 레일(좁은 화면은 아래 탭 바), 앱 바와 "뒤로", 검색 팔레트, 목록 화면에서 상세로 들어가는 짜임이다. 껍데기는 `assets/manual.js`가 모든 문서에 똑같이 세운다.
 
-카드 84장에는 모두 상세가 있다. 가족 문서(`lists.html` 등 컴포넌트 여럿을 한 문서에 담은 옛 문서)는 조리법("만들기" 절)을 품고 있어 아직 남아 있고, 상세가 그 절로 링크한다. 가족 문서는 §2.4의 옛 차례를 따른다. 조리법을 학습 유형 문서로 떼어 내면 가족 문서를 없앤다.
+카드 84장에는 모두 상세가 있다. 만들 것 하나를 따라 하는 조리법은 가이드(`g-<묶음>-<이름>.html`)이고, 가이드 목록(`guides.html`)과 상세의 "관련" 탭에서 들어간다(§2.4). 컴포넌트 여럿을 한 문서에 담던 옛 가족 문서(`lists.html` 등)는 없앴다. 참조 내용은 상세로, 조리법은 가이드로 갔다.
 
 ## 1. 정확성 규칙 (가장 먼저)
 
@@ -90,11 +90,12 @@ luil 설명서(`docs/manual/`)의 문서를 더하거나 고칠 때 지키는 �
 | 유형 | 독자가 하려는 일 | 빠뜨리면 안 되는 것 | 설명서에서 |
 |---|---|---|---|
 | 참조 | 쓰는 중에 정확한 사실을 찾는다 | 개요, 설정(속성과 옵션), 선언 원문, 사용 예 | 컴포넌트 상세 `c-*.html`(§2.3), API 찾아보기 |
-| 학습 | 처음부터 따라 해서 하나를 만든다 | 목표, 준비할 것, 단계, 결과 확인 | 설치와 첫 앱, "○○ 만들기" 조리법 |
+| 학습 | 처음부터 따라 해서 하나를 만든다 | 목표, 준비할 것, 단계, 결과 확인 | 가이드 `g-*.html`(§2.4), 설치와 첫 앱 |
 | 문제 해결 | 막힌 것을 푼다 | 문제 상황, 원인, 해결 방법, 확인 방법 | 상세의 "문제 해결" 탭, 자주 묻는 질문 |
 | 설명 | 왜 이렇게 생겼는지 이해한다 | 개념, 생겨난 배경, 활용 | 핵심 개념 문서, luil 개요 |
 
-조리법은 지금 가족 문서의 "만들기" 절(`lists.html#build-tree` 등)에 있다. 상세는 조리법을 길게 품지 않고 링크한다.
+조리법은 가이드 한 쪽이다(`g-lists-tree.html` 등). 상세는 조리법을 길게 품지 않고 가이드로 링크한다.
+앱 전체에 걸친 문서(`window.html`, `services.html`, `theming.html`, `accessibility.html`, `i18n.html`)와 개념 문서는 아직 "만들기" 절(`#build-…`)을 문서 안에 품고 있다.
 
 ### 2.3 컴포넌트 상세 (`c-<id>.html`)
 
@@ -121,46 +122,67 @@ luil 설명서(`docs/manual/`)의 문서를 더하거나 고칠 때 지키는 �
 | 탭 | id | 담는 것 |
 |---|---|---|
 | 개요 | `overview` | 언제 쓰나. 비슷한 컴포넌트와 고르는 기준(표). 상태는 누가 드는가. 실습이 있으면 여기에 둔다. |
-| 사용 예 | `usage` | 가장 짧은 완성 예 하나를 먼저. 그다음 흔한 변형을 `<h3>`으로 서너 개. 조리법은 링크한다. |
+| 사용 예 | `usage` | 가장 짧은 완성 예 하나를 먼저. 그다음 흔한 변형을 `<h3>`으로 서너 개. 긴 조리법은 가이드로 링크한다. |
 | 설정 | `config` | 설정 구조체 원문 발췌와 필드 표(이름·기본값·뜻·주의). |
 | 이벤트 | `events` | 무엇을 하면 어떤 메시지가 어느 스레드로 가나. 앱이 할 일. |
 | 키보드·접근성 | `keyboard` | 키 표(소스 줄 근거), 포커스, 보조 기술이 읽는 역할·상태. |
 | 플랫폼 | `platforms` | 터치·모바일·OS별로 다른 것. 같으면 "같다"고 적는다. |
 | 문제 해결 | `troubleshooting` | 조용히 틀리는 자리를 "문제 상황 → 해결 → 확인"으로. 그 뒤에 자주 묻는 질문(`details.faq`). |
-| 관련 | `related` | 관련 컴포넌트, 조리법, 개념 문서. |
+| 관련 | `related` | 관련 컴포넌트, 가이드(자동 목록), 함께 볼 것, 개념 문서. |
 | 관련 헤더 | `headers` | `tools/gen_pages.py`가 자동으로 넣는다. 손으로 쓰지 않는다. |
 
 - `id`에 `settings`, `sidebar`, `downloads`, `customize`, `upgrade`, `comment-…`는 쓰지 않는다(아티팩트 예약어). 그래서 설정 탭이 `config`다.
 - 접힌 칸은 높이만 접히고 폭은 살아 있다. 실습은 평소처럼 폭을 재면 된다.
 - 상세에는 앞뒤 문서(`nav.pager`)를 두지 않는다. 카탈로그에서 들어오는 화면이라 읽는 순서가 없다.
 - `doc-body`의 끝에 빈 표지 `<!-- auto:headers --><!-- /auto:headers -->`를 둔다. `gen_pages.py`가 그 자리에 "관련 헤더" 칸을 넣는다.
+- "관련" 탭에는 빈 표지 `<!-- auto:guides --><!-- /auto:guides -->`를 둔다. `gen_pages.py`가 이 카드를 `cards`에 적은 가이드(`tools/guides.json`)를 "가이드" 목록으로 넣는다. 손으로 쓰지 않는다. 목록에 들지 않는 링크(다른 문서의 만들기 절 등)는 그 아래 `<h3>함께 볼 것</h3>`에 적는다.
 - 한 상세가 카드 둘을 다루면(버튼과 아이콘 버튼) 다른 카드는 `catalog.json`에 `"detail": "c-button.html#usage-icon"`처럼 적어 그 자리로 잇는다.
 - 상세를 새로 만들면 `gen_catalog.py` → `gen_pages.py` → `gen_search.py`를 돌린다. `gen_catalog.py`가 카드를 상세로 잇고 `manual.js`의 `DOCS`(`catalog:pages` 표지 사이)에 한 줄을 적는다. `gen_pages.py`는 카드의 `headers`로 "관련 헤더" 칸을 채운다. 손으로 등록할 것은 없다.
 - 바탕 카드와 모드 카드(체크박스와 토글 스위치, 리스트와 트리 뷰)는 같은 내용을 되풀이하지 않는다. 모드의 상세는 그 모드에서 달라지는 것만 쓰고, 머리에 `<p class="c-of">`로 바탕을 가리키고, 공통 설정은 바탕의 `#config`로 링크한다.
 - 다른 상세의 문서 안 자리로 링크할 때는 탭 id(`#usage`, `#config` 등)만 쓴다. 그 밖의 자리는 그 문서가 고치면 깨진다.
-- 실습은 가족 문서의 것을 다시 쓸 수 있다. 마크업과 한 줄 초기화만 가져오고 자산 js는 `<script src>`로 같이 쓴다. 자산을 고칠 때는 그것을 쓰는 문서를 모두 본다(`grep -l '자산이름' docs/manual/*.html`).
+- 실습 하나를 상세와 가이드가 함께 실을 수 있다. 마크업과 한 줄 초기화만 두고 자산 js는 `<script src>`로 같이 쓴다. 자산을 고칠 때는 그것을 쓰는 문서를 모두 본다(`grep -l '자산이름' docs/manual/*.html`).
 
-### 2.4 가족 문서의 조각 차례 (옮기는 중)
+### 2.4 가이드 (`g-<묶음>-<이름>.html`)
 
-가족 문서(`buttons.html`, `lists.html` 등 컴포넌트 여럿을 한 문서에 담은 것)는 아래 차례를 따른다. 상세로 다 옮기면 이 절은 없앤다.
+가이드 한 쪽은 만들 것 하나를 처음부터 끝까지 따라 하는 문서다(학습 유형). 가이드 목록(`guides.html`)과 상세의 "관련" 탭에서 들어온다.
+파일 이름의 `<묶음>`은 주로 쓰는 컴포넌트 무리(`lists`, `buttons`, `text-input` …)이고 `<이름>`은 만들 것이다. 정본 목록은 `tools/guides.json`이다.
 
-조각마다 `<section class="sec" id="영문-이름">`이고 머리는 `<header class="sec-head"><h2>…</h2><p class="lede">한 문장</p></header>`다.
+```html
+<body data-page="g-{묶음}-{이름}">
+…
+<header class="doc-head">
+  <div class="crumbs" data-auto></div>
+  <h1>{가이드 제목}</h1>
+  <p class="summary">{무엇을 만들고, 다 하면 무엇이 되나. 두 문장}</p>
+  <dl class="meta">
+    <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-{카드 id}.html">{카드 이름}</a> · …</dd></div>
+    <div><dt>예제 소스</dt><dd><code>examples/…</code></dd></div>
+    <div><dt>먼저 읽기</dt><dd><a class="xref" href="…">…</a></dd></div>
+  </dl>
+</header>
+<div class="doc-body">
+  <section class="sec" id="goal">…<h2>만들 것</h2>…</section>
+  <section class="sec" id="before">…<h2>준비할 것</h2>…</section>
+  <section class="sec" id="steps">…<h2>단계</h2>… <h3>1. {동사로 끝나는 단계 이름}</h3> …</section>
+  <section class="sec" id="check">…<h2>결과 확인</h2>…</section>
+  <section class="sec" id="next">…<h2>다음에 볼 것</h2>…</section>
+</div>
+```
+
+- 절의 차례와 id(`goal`, `before`, `steps`, `check`, `next`)를 지킨다. 앞뒤 문서(`nav.pager`)와 `auto:headers` 표지는 두지 않는다. 스크립트는 `highlight.js` → `assets/catalog.js` → `assets/manual.js` 차례로 싣는다.
+- **제목**은 독자가 하려는 일을 "○○ 만들기", "○○ 하기"로 쓴다. 30자 안이고 컴포넌트 이름을 담는다. 목록에서 다른 가이드와 섞이지 않게 쓴다("가로 스크롤 달기"가 아니라 "테이블 가로 스크롤 달기"). `<title>`, `<h1>`, `guides.json`의 `title`이 같아야 한다.
+- **만들 것**은 결과부터 보인다. 결과가 카드의 미리보기 그림과 같을 때만 `<figure class="c-preview g-preview"><img data-preview="{카드 id}" …></figure>`를 둔다.
+- **준비할 것**에 비용을 모은다. 앱 상태에 둘 것, 필요한 헤더, 먼저 끝낼 가이드. 없으면 한 문장으로 없다고 쓴다.
+- **단계**는 단계마다 한 가지 일이다. 코드가 먼저고 설명이 뒤다. 앱 상태 구조체, frame을 짓는 함수, `handle`의 갈래를 모두 보인다. 손 예제를 단계로 쪼개면 앞 단계의 정의를 숨은 머리말(prelude)에 넣어 조각마다 컴파일되게 한다.
+- **결과 확인**은 지어내지 않는다. 코드와 테스트에서 확인되는 것(눌렀을 때 오는 메시지, 테스트가 잠근 값)으로 쓰고 근거를 가리킨다. 돌려 보지 않은 것은 그렇다고 쓴다. 안 될 때 볼 곳은 상세의 "문제 해결" 탭으로 링크한다.
+- **다음에 볼 것**은 링크 목록이다. 상세는 `c-<카드 id>.html`과 탭 id로, 다른 가이드는 파일로 건다. 다른 가이드를 가리키는 링크 글자는 그 가이드의 제목으로 쓴다.
+- 참조 내용(설정 표, 키 표)은 옮겨 적지 않고 상세의 탭으로 링크한다. 가이드와 상세가 같은 표를 따로 들면 한쪽만 고쳐진다.
+- `guides.json`의 한 줄: `id`(파일 이름에서 `g-`와 `.html`을 뗀 것), `title`, `summary`(해라체 한두 문장, 독자가 얻는 것 먼저), `category`(`catalog.json`의 분류 id), `cards`(쓰는 카드 id, 주된 것이 먼저). `cards`에 적은 카드의 상세가 이 가이드를 "관련" 탭에 싣는다.
+- 가이드를 새로 쓰면 `guides.json`에 한 줄을 더하고 `gen_catalog.py` → `gen_pages.py` → `gen_search.py`를 돌린다. `gen_catalog.py`가 `manual.js`의 `DOCS`(`guides:pages` 표지 사이)에 등록한다.
+
+개념 문서와 앱·플랫폼 문서는 조각(`<section class="sec" id="…">`, 머리는 `<header class="sec-head"><h2>…</h2><p class="lede">한 문장</p></header>`)을 자유롭게 세우되 끝에 **자주 묻는 질문**(`faq`, `data-toc="자주 묻는 질문"`)과 자동 영역 "이 문서가 다루는 헤더"를 둔다.
+질문 뒤에 **사례로 확인하기**(`data-toc="사례로 확인하기" data-kind="case"`)를 둘 수 있다. 입력과 상태를 하나 정해 두고 luil이 무엇을 하는지 따라간 결과다. 질문이 아니므로 `gen_search.py`는 이 절의 `details.faq`를 "사례"로 색인하고 검색에서 질문보다 낮게 친다.
 id는 영문 소문자·숫자·하이픈만 쓴다. `sidebar`, `settings`, `downloads`, `comment-…`는 쓰지 않는다(아티팩트 예약어).
-
-1. **개요** (`overview`) — 무엇이고 언제 쓰나. 비슷한 요소와 고르는 기준(표).
-2. **개념** (`concepts`) — 상태는 누가 들고 무엇이 메시지로 오가나. 그림(SVG)이나 흐름도가 잘 맞는다.
-3. **만들기** (`build-…` 여럿) — 단계별 조리법. 조각마다 한 가지 일: "평평한 목록", "트리 뷰", "여러 개 선택"….
-   코드 → 설명 → 결과. 앱 상태 구조체, frame을 짓는 함수, `handle`의 갈래를 모두 보인다.
-4. **설정 레퍼런스** (`config`) — 구조체 원문 발췌(`data-src`)와 필드 표(이름·기본값·뜻·주의).
-5. **사건과 메시지** (`messages`) — 무엇을 누르면 어떤 메시지가 어느 스레드로 가나. 앱이 할 일.
-6. **키보드와 접근성** (`keyboard`) — 키 표(소스 줄 근거), 보조 기술이 읽는 역할·상태.
-7. **플랫폼 차이** (`platforms`) — 터치·모바일·OS별로 다른 것. 같은 것도 "같다"고 적는다.
-8. **함정** (`pitfalls`) — 조용히 틀리는 자리. 코드·문서의 경고를 근거로.
-9. **자주 묻는 질문** (`faq`, `data-toc="자주 묻는 질문"`) — 개발자가 실제로 물을 법한 질문 10개 이상.
-   개념 문서는 이 뒤에 **사례로 확인하기**(`data-toc="사례로 확인하기" data-kind="case"`)를 둘 수 있다. 입력과 상태를 하나 정해 두고 luil이 무엇을 하는지 따라간 결과다. 질문이 아니므로 `gen_search.py`는 이 절의 `details.faq`를 "사례"로 색인하고 검색에서 질문보다 낮게 친다.
-10. **이 문서가 다루는 헤더** — `tools/gen_pages.py`가 자동으로 넣는다. 손으로 쓰지 않는다.
-
-개념 문서(스레드, tree…)는 이 차례를 따르지 않아도 되지만 끝의 질문과 헤더 영역은 같다.
 
 ## 3. 부품
 
@@ -291,13 +313,13 @@ namespace sample { /*SAMPLE*/ }
 문서 하나를 쓸 때는 그 문서만 넘긴다 (여럿이 함께 쓸 때 서로의 파일을 덮지 않는다).
 
 ```bash
-python3 docs/manual/tools/fill_excerpts.py docs/manual/lists.html          # 발췌 채우기
-python3 docs/manual/tools/gen_pages.py docs/manual/lists.html              # 관련 헤더 영역
-python3 docs/manual/tools/fill_excerpts.py --check docs/manual/lists.html  # 발췌 = 원문
-python3 docs/manual/tools/check_ids.py docs/manual/lists.html              # 지어낸 이름 없음
-python3 docs/manual/tools/check_samples.py docs/manual/lists.html          # 손으로 쓴 예제가 컴파일됨
-python3 docs/manual/tools/check_terms.py docs/manual/lists.html            # 쓰지 않기로 한 옛말이 없음 (§5.3)
-node docs/manual/tools/check_page.mjs docs/manual/lists.html               # 브라우저 네 가지: 오류·넘침·빈 코드
+python3 docs/manual/tools/fill_excerpts.py docs/manual/c-list.html          # 발췌 채우기
+python3 docs/manual/tools/gen_pages.py docs/manual/c-list.html              # 관련 헤더 영역
+python3 docs/manual/tools/fill_excerpts.py --check docs/manual/c-list.html  # 발췌 = 원문
+python3 docs/manual/tools/check_ids.py docs/manual/c-list.html              # 지어낸 이름 없음
+python3 docs/manual/tools/check_samples.py docs/manual/c-list.html          # 손으로 쓴 예제가 컴파일됨
+python3 docs/manual/tools/check_terms.py docs/manual/c-list.html            # 쓰지 않기로 한 옛말이 없음 (§5.3)
+node docs/manual/tools/check_page.mjs docs/manual/c-list.html               # 브라우저 네 가지: 오류·넘침·빈 코드
 ```
 
 설명서 전체를 손볼 때(관리자):
@@ -326,9 +348,10 @@ python3 docs/manual/tools/make_publish.py OUT_DIR        # 아티팩트로 올�
 
 컴포넌트 상세의 본보기는 `c-button.html`(독립 요소), `c-tree-view.html`(다른 요소의 모드, 실습 포함), `c-file-dialog.html`(플랫폼 서비스)이다. 탭 차례, 칸마다의 길이, 사용 예의 꼴을 그대로 따른다.
 
-`lists.html`(목록과 트리 뷰)이 가족 문서의 본보기다. 조각 차례, 발췌와 손 예제의 비율, 표의 모양,
-함정(`ol.recap`)과 질문(`details.faq`)의 글투를 그대로 따른다. 실습은 `assets/lists-lab.js`처럼 문서 이름의
-`assets/<문서>-lab.js` 하나에 두고, 원본 함수를 옮겼으면 `assets/treemodel.js`처럼 따로 떼어 원본과 대조할 수 있게 한다.
+가이드의 본보기는 `g-lists-tree.html`(예제 소스 발췌 중심), `g-table-minimal.html`(손 예제를 단계로 쪼갠 것), `g-containers-width.html`(실습 포함)이다.
+
+개념 문서는 발췌와 손 예제의 비율, 표의 모양, 함정(`ol.recap`)과 질문(`details.faq`)의 글투를 `layout.html`에 맞춘다. 실습은 `assets/lists-lab.js`처럼
+`assets/<이름>-lab.js` 하나에 두고, 원본 함수를 옮겼으면 `assets/treemodel.js`처럼 따로 떼어 원본과 대조할 수 있게 한다.
 
 여럿이 나눠 쓸 때 공용 파일(`assets/manual.css`, `assets/manual.js`, `tools/*`, `manifest.json`, 다른 문서)은
 고치지 않는다. 문서만의 스타일은 그 문서의 `<style>`에 둔다. 차례(`DOCS`)와 manifest는 관리자가 맞춘다.
