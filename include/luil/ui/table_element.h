@@ -95,7 +95,7 @@ namespace luil {
         // 보이는 열이다. 그리는 순서가 곧 이 순서다.
         std::vector<table_column> columns {};
         // 본문이다. 행 모델·선택·커서·세로 스크롤·키보드·행 메시지가 전부 가상 목록의 값 그대로다.
-        //  - `owner`·`build_row`·`role`·`row_role`은 표가 정한다 (넣어도 덮어쓴다).
+        //  - `owner`·`build_row`·`role`·`row_role`·`tree_gutter`·`tree_keys`는 표가 정한다 (넣어도 덮어쓴다).
         //  - 키보드 범위 선택은 `move_with`로 선다 (keyboard-selection-design.md).
         virtual_list_config rows {};
         table_cell_text_factory cell_text {};

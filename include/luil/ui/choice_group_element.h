@@ -40,7 +40,9 @@ namespace luil {
 
     struct choice_group_config
     {
-        // 같은 화면에 그룹이 여럿일 때 구분하는 키다.
+        // 그룹 root의 id(`choice_group`, owner)다. 같은 화면에 그룹이 여럿이면 다르게 준다.
+        //  - 항목의 id는 `{ choice, value }`라 이 값을 담지 않는다. 그룹이 여럿이면 항목 값(`choice_item::value`)도
+        //    겹치지 않게 짓는다 — 겹치면 초점·접근 tree에서 항목 id가 같아진다.
         std::u8string owner {};
         choice_style style { choice_style::radio };
         std::vector<choice_item> items {};
@@ -87,7 +89,7 @@ namespace luil {
         // 그리는 모양만 갈릴 뿐 하는 일이 같아, 선택 묶음의 칸도 라디오처럼 자기 선택을 말한다
         // (accessibility-design.md).
         [[nodiscard]] access_info accessibility() const override;
-        // 선택 묶음은 `choice_width::fit`의 트랙 폭과 `height_for` 높이다. 라디오는 답하지 않는다.
+        // 선택 묶음은 `height_for` 높이와, `choice_width::fit`이면 트랙 폭, `fill`이면 받은 폭이다. 라디오는 답하지 않는다.
         //  - 칸 글은 스타일의 본문 글자로 잰다 (`measure_context::style_metrics`). 그리기와 같은 글꼴이다.
         [[nodiscard]] std::optional<size_f> preferred_size(const measure_context& context, float available_width) const override;
 

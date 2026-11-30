@@ -990,7 +990,9 @@ namespace luil {
         //  - hover가 시작될 때 세우고 지연이 끝나기 전까지 같은 element 안의 이동을 따른다. 그 뒤로는 멈춘다 —
         //    OS tooltip처럼 한 번 뜬 상자는 포인터를 따라다니지 않는다.
         //  - tooltip이 있는 element 위에서만 기록한다. 그 밖의 hover까지 세우면 이동마다 발행본이 바뀐다.
-        //  - 비어 있으면(키보드·보조 기술·터치·캡션 버튼) 대상의 보이는 영역에 놓는다.
+        //  - 비어 있으면(Windows 창 버튼 hover처럼 자리를 싣지 않은 hover) 대상의 보이는 영역에 놓는다.
+        //  - tooltip을 세우는 hover는 마우스·펜 이동과 Windows 창 버튼 hover뿐이다. 키보드 초점·보조 기술·터치는
+        //    hover 시계를 세우지 않으므로 tooltip이 서지 않는다.
         std::optional<point_f> hover_point {};
         std::optional<drag_visual> drag {};
         // 키보드 초점이다 (element라면 무엇이든).

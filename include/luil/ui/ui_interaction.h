@@ -108,7 +108,7 @@ namespace luil {
     // 표 없는 짝이다 — 임자를 `ui_element::scroll()`에서 찾는다.
     //
     // 앱이 표를 짓지 않는다. 흘리는 컨테이너가 자기 메시지를 들고 있으므로
-    // (`scroll_source`), policy의 몸통이 `return route_wheel(tree, event.x, event.y, delta);`
+    // (`scroll_source`), policy의 몸통이 `return route_wheel(tree, event, delta);`(아래 이벤트 짝)
     // 한 줄이 된다 — 화면에 창이 몇이든, 어느 페이지가 떠 있든 같은 줄이다.
     //  - **표를 지우지 않는다.** 위의 표 있는 짝은 그대로 남는다. `scroll_source`를
     //    세우지 않은 컨테이너(앱이 만든 것, 넘침 버튼이 있는 탭 막대처럼 휠과
@@ -262,7 +262,9 @@ namespace luil {
     // 휠·키 라우팅, 텍스트 입력 대상 판정, 편집 명령의 앱 메시지 변환을 앱이 구현한다.
     // 모든 기본 구현은 "아무 일도 하지 않음"이라 필요한 것만 재정의한다.
     //
-    // 구현은 input thread에서 불린다.
+    // 구현은 대부분 input thread에서 불린다.
+    //  - `text_target_of`·`make_text_edit_action`·`make_text_composition_action`은 host가 UI thread에서도 부른다
+    //    (IME·편집 메뉴·키보드 확정). 이 셋은 어느 thread에서 불려도 되게 짓는다.
     // tree는 게시된 불변 tree다.
     class interaction_policy
     {
@@ -408,7 +410,8 @@ namespace luil {
         // test는 고정값을 쓴다.
         std::chrono::milliseconds double_click_time { 500 };
         float double_click_distance { 4.0f };
-        // 이 거리(논리 픽셀 × scale 없이 창 좌표)만큼 끌면 클릭 대신 drag다.
+        // 이 거리만큼 끌면 클릭 대신 drag다. 창 좌표(물리 픽셀)로 견주고 배율을 곱하지 않는다 —
+        // 배율이 2인 화면에서 6은 논리 3픽셀이다.
         float drag_start_distance { 6.0f };
         // 연달아 친 글자를 한 질의로 묶는 한계다 (묶음 안 글자 탐색).
         // 이 시간이 지나 다시 치면 앞의 글자는 잊고 새 질의가 시작된다.
@@ -419,7 +422,7 @@ namespace luil {
         text_measurer measure_text {};
         // 터치 몸짓이다. 실행 중 변경은 `interaction_controller::set_touch_config`가 받는다.
         touch_gesture_config touch {};
-        // 우클릭 동작이 없는 텍스트 칸의 길게 누름에 편집 메뉴를 연다. Android host만 켠다.
+        // 우클릭 동작이 없는 텍스트 칸의 길게 누름에 편집 메뉴를 연다. Android·iOS host가 켠다.
         bool text_edit_menu { false };
         // 끄는 동안의 가장자리 자동 스크롤이다.
         drag_auto_scroll_config auto_scroll {};

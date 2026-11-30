@@ -41,7 +41,8 @@ namespace luil {
         badge_element(ui_element_id id, badge_config config);
 
         // 이 설정으로 배지가 차지할 높이다 (논리 픽셀).
-        // 라벨 한 줄과 같은 식이라 같은 줄에 나란히 서면 높이가 맞는다.
+        // 글자 크기 + 7이다. 라벨 한 줄의 기본 높이와 같은 식이라 같은 줄에 나란히 서면 높이가 맞는다.
+        //  - 시스템 글자 크기 표(`set_system_font_sizes`)가 서면 라벨 줄은 커진 글자를 따르고 배지는 그대로라 어긋난다.
         [[nodiscard]] static constexpr float height_for(const badge_config& config) noexcept
         {
             return config.font_size + 7.0f;

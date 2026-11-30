@@ -7,7 +7,7 @@
 
 namespace luil {
     // 낱개 컨트롤이 그려지는 모양이다.
-    // 넷은 **그리는 모양만 다르고 계약이 같다** — 상태를 설정으로 받아 그리고,
+    // 다섯은 **그리는 모양만 다르고 계약이 같다** — 상태를 설정으로 받아 그리고,
     // 바꾸자는 메시지만 낸다. 무엇이 바뀌는지(뒤집기·고르기)는 앱이 액션으로 정한다.
     enum class check_style
     {
@@ -67,7 +67,7 @@ namespace luil {
     inline constexpr float check_switch_width { 30.0f };
     inline constexpr float check_switch_height { 16.0f };
 
-    // 체크박스·라디오·스위치 한 개다.
+    // 체크박스·라디오·스위치·토글 버튼·토글 칩 한 개다.
     // 상태는 앱이 갖고 element는 그것을 그린 뒤 바꾸자는 메시지만 낸다.
     // 라벨까지 포함한 줄 전체가 눌린다 — 작은 네모만 겨냥하게 하지 않는다.
     class check_element final : public ui_element
