@@ -119,6 +119,19 @@ TEST_CASE("A wrap uses the same column count that its sizer reports", "[ui][wrap
     }
 }
 
+TEST_CASE("A wrap ignores a null child instead of keeping it", "[ui][wrap]")
+{
+    luil::wrap_element wrap { luil::ui_element_id { kind_wrap }, sample };
+    wrap.add(nullptr);
+    const auto probes { fill(wrap, 2) };
+    wrap.arrange({ { 0.0f, 0.0f, 100.0f, 100.0f }, 1.0f });
+
+    // 빈 자식은 칸을 차지하지 않으므로 첫 항목이 첫 칸에 선다.
+    REQUIRE(wrap.children().size() == 2u);
+    REQUIRE(probes[0]->bounds().x == 0.0f);
+    REQUIRE(probes[1]->bounds().x == 24.0f);
+}
+
 TEST_CASE("A hidden child keeps its place in the wrap", "[ui][wrap]")
 {
     luil::wrap_element wrap { luil::ui_element_id { kind_wrap }, sample };

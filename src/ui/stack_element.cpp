@@ -26,6 +26,9 @@ namespace luil {
 
     void stack_element::add(std::unique_ptr<ui_element> child, const stack_item item)
     {
+        // grid·layer와 같이 빈 자식은 담지 않는다. 자리만 비우는 것은 `add_gap`의 일이다.
+        if (child == nullptr)
+            return;
         entries_.push_back(entry { child.get(), item });
         add_child(std::move(child));
     }
