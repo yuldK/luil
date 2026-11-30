@@ -20,7 +20,7 @@
 
   const PRESETS = [
     { name: "어절", text: "설정을 저장했습니다. 다시 시도하려면 아래 버튼을 누르세요.", width: 130, height: 60, wrap: true, max: 0, align: "start", elide: "end", policy: "" },
-    { name: "경로", text: "C:/Users/yul/Documents/luil/src/ui/text_block.cpp", width: 150, height: 17, wrap: false, max: 0, align: "start", elide: "start", policy: "" },
+    { name: "경로", text: "C:/Users/dev/Documents/luil/src/ui/text_block.cpp", width: 150, height: 17, wrap: false, max: 0, align: "start", elide: "start", policy: "" },
     { name: "끝 정렬", text: "Save your changes before closing the window", width: 110, height: 60, wrap: true, max: 0, align: "end", elide: "end", policy: "" },
     { name: "두 줄까지", text: "긴 설명은 두 줄까지만 보이고 나머지는 마지막 줄 끝에서 줄인다.", width: 120, height: 34, wrap: true, max: 2, align: "start", elide: "end", policy: "" },
     { name: "줄바꿈", text: "첫 줄\n둘째 줄\n\n넷째 줄", width: 160, height: 17, wrap: false, max: 0, align: "start", elide: "end", policy: "" },
