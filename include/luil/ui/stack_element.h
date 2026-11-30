@@ -112,6 +112,8 @@ namespace luil {
         //    고정 항목이라 `length`를 쓴다. 유연 항목을 만드는 것은 `add_flexible`의
         //    계약이고 그쪽이 0 이하를 1.0으로 다듬는다 — 진입점 둘이 같은 값을 다르게
         //    다듬으면 어느 쪽이 정본인지 사라진다.
+        //  - `child`가 nullptr이면 아무것도 담지 않는다 (grid·layer와 같다). 자리만
+        //    비우려면 `add_gap`을 쓴다.
         void add(std::unique_ptr<ui_element> child, stack_item item);
         // 주축 길이만 정해 담는다 (논리 픽셀).
         //  - 위 함수의 얇은 편의 함수다. 담는 호출 대부분이 "길이 하나"뿐이라 그

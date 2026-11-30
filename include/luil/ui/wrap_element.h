@@ -76,6 +76,7 @@ namespace luil {
         wrap_element(ui_element_id id, wrap_config config);
 
         // 크기는 설정이 정하므로 자식만 담는다.
+        //  - `child`가 nullptr이면 아무것도 담지 않는다 (grid·layer와 같다).
         void add(std::unique_ptr<ui_element> child);
 
         void arrange(const arrange_context& context) override;
