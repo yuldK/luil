@@ -317,7 +317,7 @@ namespace demo {
     // 치던 글이 그것으로 사라지면 안 된다. 남는 popup은 앵커 표면을 따라 함께
     // 옮겨지므로 자리도 어긋나지 않는다.
     // 밖 클릭·Esc·휠에는 그대로 닫는다 (휠은 popup이 붙어 있던 자리를 움직인다).
-    [[nodiscard]] bool search_popup_stays(luil::win32::popup_dismiss_reason reason) noexcept;
+    [[nodiscard]] bool search_popup_stays(luil::popup_dismiss_reason reason) noexcept;
 
     // 검색 칸 + 메뉴로 된 popup tree다.
     // 배경 panel이 popup 창 전체를 칠하고 클릭을 흡수한다 — popup 여백을 눌러도

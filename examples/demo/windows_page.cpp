@@ -1376,9 +1376,9 @@ namespace demo {
         return windows;
     }
 
-    std::vector<luil::win32::ui_popup> windows_page::make_popups() const
+    std::vector<luil::ui_popup> windows_page::make_popups() const
     {
-        std::vector<luil::win32::ui_popup> popups {};
+        std::vector<luil::ui_popup> popups {};
         if (tool_menu_open_ == false || tool_menu_button_ == nullptr)
             return popups;
 
@@ -1395,7 +1395,7 @@ namespace demo {
         // 메뉴 버튼 바로 아래에 붙인다.
         // 자리는 **도구 창 client** 기준 논리 픽셀이다 — 앵커가 그 창이기 때문이다.
         const luil::rect_f button { tool_menu_button_->bounds() };
-        luil::win32::ui_popup popup {};
+        luil::ui_popup popup {};
         popup.id = u8"tool-menu";
         popup.anchor = u8"tool";
         popup.width = tool_menu_width;
@@ -1404,7 +1404,7 @@ namespace demo {
         popup.y = (button.y + button.height) / scale + 2.0f;
         // 검색 칸의 조합은 **도구 창**의 IME session이 본다 — 앵커가 그 창이다.
         popup.tree = make_search_menu_tree(std::move(menu), kind_tool_menu_search_input, search, u8"검색", popup.width, scale);
-        popup.dismiss = [](const luil::win32::popup_dismiss_reason reason) {
+        popup.dismiss = [](const luil::popup_dismiss_reason reason) {
             // 도구 창을 끌고 다녀도, 주 창을 잠깐 봐도 검색은 남는다.
             if (search_popup_stays(reason))
                 return luil::input_action {};

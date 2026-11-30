@@ -1408,9 +1408,9 @@ namespace demo {
         return form;
     }
 
-    std::vector<luil::win32::ui_popup> workbench_page::make_popups(const float scale) const
+    std::vector<luil::ui_popup> workbench_page::make_popups(const float scale) const
     {
-        std::vector<luil::win32::ui_popup> popups {};
+        std::vector<luil::ui_popup> popups {};
         // 작성자 후보 popup은 이번 frame에 배치한 콤보의 자리를 따라 선다.
         if (author_open_ && author_combo_ != nullptr)
             popups.push_back(author_combo_->suggestion_popup());
