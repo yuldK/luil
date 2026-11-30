@@ -589,15 +589,21 @@ namespace demo {
         // 가지 단위 팔레트: 안의 기본 컨트롤을 옅게 그린다 (잠긴 판·미리 보기). 고대비에서는 바꾸지 않는다.
         //  - 강조 단추(`text_button_visual::accent`)는 옅은 강조 바탕(`soft_button_*`)과 강조 글자색
         //    (`accent_emphasis_foreground`)을 읽고, 채운 기본 단추는 `accent`·`accent_hover`를 읽는다. 둘 다 옅게 한다.
+        //  - `with_alpha`는 알파를 곱하지 않고 **바꾼다.** 옅은 강조 바탕은 이미 반투명(기본 0.25, hover 0.35,
+        //    `accent_tones`)이라 0.45로 바꾸면 오히려 짙어진다. 그래서 지금 알파에 비율을 곱한다 — 불투명한 글자·강조색은
+        //    0.55·0.45가 되고(전과 같다) 옅은 바탕은 약 0.11·0.16이 된다.
         luil::palette_scope_config faded {};
         faded.palette = [](luil::ui_color_palette colors, luil::color_theme) {
-            colors.primary_foreground = luil::with_alpha(colors.primary_foreground, 0.55f);
-            colors.secondary_foreground = luil::with_alpha(colors.secondary_foreground, 0.55f);
-            colors.accent = luil::with_alpha(colors.accent, 0.45f);
-            colors.accent_hover = luil::with_alpha(colors.accent_hover, 0.45f);
-            colors.soft_button_background = luil::with_alpha(colors.soft_button_background, 0.45f);
-            colors.soft_button_hover_background = luil::with_alpha(colors.soft_button_hover_background, 0.45f);
-            colors.accent_emphasis_foreground = luil::with_alpha(colors.accent_emphasis_foreground, 0.55f);
+            const auto fade = [](const luil::ui_color color, const float ratio) {
+                return luil::with_alpha(color, static_cast<float>((color >> 24U) & 0xFFU) / 255.0f * ratio);
+            };
+            colors.primary_foreground = fade(colors.primary_foreground, 0.55f);
+            colors.secondary_foreground = fade(colors.secondary_foreground, 0.55f);
+            colors.accent = fade(colors.accent, 0.45f);
+            colors.accent_hover = fade(colors.accent_hover, 0.45f);
+            colors.soft_button_background = fade(colors.soft_button_background, 0.45f);
+            colors.soft_button_hover_background = fade(colors.soft_button_hover_background, 0.45f);
+            colors.accent_emphasis_foreground = fade(colors.accent_emphasis_foreground, 0.55f);
             return colors;
         };
         auto faded_scope { std::make_unique<luil::palette_scope_element>(luil::ui_element_id { kind_layout, u8"gallery/faded" }, std::move(faded)) };
