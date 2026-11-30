@@ -3,7 +3,8 @@
 namespace luil {
     bool appearance_overrides::empty() const noexcept
     {
-        return theme.has_value() == false && accent_id.has_value() == false;
+        // 빈 색 id는 정의로 보지 않는다 (헤더의 약속).
+        return theme.has_value() == false && (accent_id.has_value() == false || accent_id->empty());
     }
 
     appearance_settings apply_overrides(const appearance_settings& base, const appearance_overrides& overrides)
@@ -11,7 +12,7 @@ namespace luil {
         appearance_settings effective { base };
         if (overrides.theme.has_value())
             effective.theme = *overrides.theme;
-        if (overrides.accent_id.has_value())
+        if (overrides.accent_id.has_value() && overrides.accent_id->empty() == false)
             effective.accent_id = *overrides.accent_id;
         return effective;
     }
