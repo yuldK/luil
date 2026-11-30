@@ -102,6 +102,14 @@ TEST_CASE("Focus that stays in the combo or a closed combo closes nothing", "[ui
     REQUIRE(closed.snapshot().focused == luil::ui_element_id { luil::application_element_kind(1), u8"next" });
 }
 
+TEST_CASE("A combo without a placeholder is named by the name the app gives it", "[ui][combo][accessibility]")
+{
+    luil::combo_box_element combo { { luil::application_element_kind(0), u8"repo" }, {}, luil::combo_box_config {} };
+    combo.set_access_name(u8"저장소");
+    REQUIRE(combo.accessibility().role == luil::access_role::combo_box);
+    REQUIRE(combo.accessibility().name == u8"저장소");
+}
+
 TEST_CASE("Combo navigation and Escape use the candidate and editing state", "[ui][combo]")
 {
     luil::combo_box_config config {};

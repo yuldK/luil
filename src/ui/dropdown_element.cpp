@@ -98,6 +98,8 @@ namespace luil {
     access_info dropdown_element::accessibility() const
     {
         // 이름은 "무엇을 고르는 칸인가"(placeholder), 값은 지금 고른 라벨이다.
-        return { .role = access_role::combo_box, .name = config_.placeholder, .expanded = config_.open, .value = config_.text };
+        //  - placeholder가 비었으면 앱이 단 이름(`set_access_name` → `search_label` → tooltip)이다. 늘 값이 차 있어
+        //    placeholder를 두지 않는 칸도 이름 없는 콤보로 읽히지 않는다.
+        return { .role = access_role::combo_box, .name = config_.placeholder.empty() ? access_name() : config_.placeholder, .expanded = config_.open, .value = config_.text };
     }
 }
