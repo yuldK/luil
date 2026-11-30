@@ -214,7 +214,7 @@ set(platform_header_pattern
           <div class="lw-foot">깨우기는 내용을 싣지 않고 신호만 나른다. 내용은 core의 큐와 slot이 나른다. 그래서 신호 하나를 잃어도 명령은 큐에 남아 다음 신호에 실행된다. 빈 갈래는 그 기능이 꺼졌다는 뜻이다. Android에서 <code>capture</code>가 비어 있으니 <code>app_host</code>가 화면 남기기 실행 함수를 만들지 않고, input pump도 그 요청을 내지 않는다.</div>
         </div>
         <div class="walk side">
-          <div class="code" data-lang="cpp" data-src="include/luil/app/app_host.h:709-734,777-779,851-858" data-path="include/luil/app/app_host.h" data-start="709"><script type="text/plain">
+          <div class="code" data-lang="cpp" data-src="include/luil/app/app_host.h:710-735,778-780,852-859" data-path="include/luil/app/app_host.h" data-start="710"><script type="text/plain">
         // UI thread를 깨우는 신호들이다.
         // platform 창이 자기 메시지 루프에 맞는 구현을 꽂는다
         // (Win32 창은 PostMessage — 공개 API는 그 타입을 드러내지 않는다).
@@ -241,11 +241,11 @@ set(platform_header_pattern
             // 화면 남기기·녹화 요청이 큐에 들어갔다.
             std::function<void()> capture {};
         };
-⋯@777
+⋯@778
         // UI thread 전용 진입점이다 (창 프로시저가 받은 입력을 그대로 넣는다).
         // 입력 inbox는 drop_oldest라 밀리면 오래된 것부터 버려진다.
         void post_raw_input(raw_input_event event) noexcept;
-⋯@851
+⋯@852
         // input thread가 큐에 넣은 창 명령을 모두 꺼낸다 (UI thread 전용).
         [[nodiscard]] std::vector<ui_command> take_ui_commands();
         // 명령과 그 출처를 함께 꺼낸다. 닫힘 훅의 중복 방지를 구분하는 플랫폼은 이 짝을 쓴다.
@@ -256,11 +256,11 @@ set(platform_header_pattern
         [[nodiscard]] std::vector<clipboard_request> take_clipboard_requests();
 </script></div>
           <ol class="walk-steps-src">
-            <li data-lines="709-713" data-title="신호만 나른다">logic·input thread에서 불리므로 구현은 thread-safe해야 한다. 공개 API는 Win32의 타입을 드러내지 않는다.</li>
-            <li data-lines="714-719" data-title="snapshot: 성공을 돌려준다">창 메시지 큐 포화처럼 전달에 실패하면 거짓을 돌려준다. 그러면 slot이 다음 게시에서 다시 신호한다. 한 번의 실패가 영구적인 미갱신으로 굳지 않는다.</li>
-            <li data-lines="720-734" data-title="큐가 나르는 넷, 신호가 나르는 하나">창 명령, 앱 UI 명령, 클립보드, 화면 남기기는 큐가 내용을 나른다. 키 보고(<code>key_report</code>)만 내용이 표와 참거짓 하나라 신호가 직접 나른다.</li>
-            <li data-lines="777-779" data-title="입력은 그대로 넣는다">UI thread 전용 진입점이다. 입력 inbox는 drop_oldest라 밀리면 오래된 것부터 버린다(<a class="xref" href="messaging.html">스레드 경계 메시징</a>).</li>
-            <li data-lines="851-858" data-title="UI thread가 꺼낸다">깨어난 UI thread가 큐를 통째로 꺼내 실행한다. 이 넷을 실행하는 것이 host의 네 번째 일이다.</li>
+            <li data-lines="710-714" data-title="신호만 나른다">logic·input thread에서 불리므로 구현은 thread-safe해야 한다. 공개 API는 Win32의 타입을 드러내지 않는다.</li>
+            <li data-lines="715-720" data-title="snapshot: 성공을 돌려준다">창 메시지 큐 포화처럼 전달에 실패하면 거짓을 돌려준다. 그러면 slot이 다음 게시에서 다시 신호한다. 한 번의 실패가 영구적인 미갱신으로 굳지 않는다.</li>
+            <li data-lines="721-735" data-title="큐가 나르는 넷, 신호가 나르는 하나">창 명령, 앱 UI 명령, 클립보드, 화면 남기기는 큐가 내용을 나른다. 키 보고(<code>key_report</code>)만 내용이 표와 참거짓 하나라 신호가 직접 나른다.</li>
+            <li data-lines="778-780" data-title="입력은 그대로 넣는다">UI thread 전용 진입점이다. 입력 inbox는 drop_oldest라 밀리면 오래된 것부터 버린다(<a class="xref" href="messaging.html">스레드 경계 메시징</a>).</li>
+            <li data-lines="852-859" data-title="UI thread가 꺼낸다">깨어난 UI thread가 큐를 통째로 꺼내 실행한다. 이 넷을 실행하는 것이 host의 네 번째 일이다.</li>
           </ol>
         </div>
         <div class="walk side">
@@ -851,24 +851,24 @@ int main(const int argc, char** const argv)
         </header>
         <div class="hdr-list">
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/android/android_app.h" target="_blank" rel="noopener">include/luil/android/android_app.h</a><span class="n">최상위 기호 4</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/android/android_app.h" target="_blank" rel="noopener">include/luil/android/android_app.h</a><span class="n">최상위 기호 4</span></div>
             <p class="hdr-desc">GameActivity의 native_app_glue가 정의하는 앱 상태다 (game-activity/native_app_glue). 앱의 `android_main`이 받은 것을 그대로 넘긴다.</p>
             <div class="hdr-syms"><a href="api.html#android--application-config" title="구조체"><span class="kb t">S</span>application_config</a><a href="api.html#android--application-environment" title="구조체"><span class="kb t">S</span>application_environment</a><a href="api.html#android--apply-debug-properties" title="함수"><span class="kb f">f</span>apply_debug_properties</a><a href="api.html#android--run-application" title="함수"><span class="kb f">f</span>run_application</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ios/ios_app.h" target="_blank" rel="noopener">include/luil/ios/ios_app.h</a><span class="n">최상위 기호 5</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/ios/ios_app.h" target="_blank" rel="noopener">include/luil/ios/ios_app.h</a><span class="n">최상위 기호 5</span></div>
             <div class="hdr-syms"><a href="api.html#ios--application-config" title="구조체"><span class="kb t">S</span>application_config</a><a href="api.html#ios--application-environment" title="구조체"><span class="kb t">S</span>application_environment</a><a href="api.html#ios--apply-debug-arguments" title="함수"><span class="kb f">f</span>apply_debug_arguments</a><a href="api.html#ios--run-application" title="함수"><span class="kb f">f</span>run_application</a><a href="api.html#ios--command-line-arguments" title="함수"><span class="kb f">f</span>command_line_arguments</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/macos/macos_app.h" target="_blank" rel="noopener">include/luil/macos/macos_app.h</a><span class="n">최상위 기호 6</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/macos/macos_app.h" target="_blank" rel="noopener">include/luil/macos/macos_app.h</a><span class="n">최상위 기호 6</span></div>
             <div class="hdr-syms"><a href="api.html#macos--activation-policy" title="열거형"><span class="kb e">E</span>activation_policy</a><a href="api.html#macos--application-config" title="구조체"><span class="kb t">S</span>application_config</a><a href="api.html#macos--application-environment" title="구조체"><span class="kb t">S</span>application_environment</a><a href="api.html#macos--run-application" title="함수"><span class="kb f">f</span>run_application</a><a href="api.html#macos--system-cursor" title="함수"><span class="kb f">f</span>system_cursor</a><a href="api.html#macos--command-line-arguments" title="함수"><span class="kb f">f</span>command_line_arguments</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/ui_platform.h" target="_blank" rel="noopener">include/luil/ui/ui_platform.h</a><span class="n">최상위 기호 5</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/ui/ui_platform.h" target="_blank" rel="noopener">include/luil/ui/ui_platform.h</a><span class="n">최상위 기호 5</span></div>
             <div class="hdr-syms"><a href="api.html#ui-form-factor" title="열거형"><span class="kb e">E</span>ui_form_factor</a><a href="api.html#ui-platform-capabilities" title="구조체"><span class="kb t">S</span>ui_platform_capabilities</a><a href="api.html#ui-platform" title="구조체"><span class="kb t">S</span>ui_platform</a><a href="api.html#set-ui-platform" title="함수"><span class="kb f">f</span>set_ui_platform</a><a href="api.html#current-ui-platform" title="함수"><span class="kb f">f</span>current_ui_platform</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/win32/win32_window.h" target="_blank" rel="noopener">include/luil/win32/win32_window.h</a><span class="n">최상위 기호 29</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/win32/win32_window.h" target="_blank" rel="noopener">include/luil/win32/win32_window.h</a><span class="n">최상위 기호 29</span></div>
             <p class="hdr-desc">이 헤더만 include한 소비자가 `luil::win32::app_host` 같은 옛 이름을 그대로 쓰도록 별칭 헤더를 들인다 (luil/win32/app_host.h).</p>
             <div class="hdr-syms"><a href="api.html#win32--cursor-handle" title="구조체"><span class="kb t">S</span>cursor_handle</a><a href="api.html#win32--system-cursor" title="열거형"><span class="kb e">E</span>system_cursor</a><a href="api.html#win32--load-system-cursor" title="함수"><span class="kb f">f</span>load_system_cursor</a><a href="api.html#win32--load-cursor-resource" title="함수"><span class="kb f">f</span>load_cursor_resource</a><a href="api.html#win32--window-position" title="구조체"><span class="kb t">S</span>window_position</a><a href="api.html#win32--parse-window-position" title="함수"><span class="kb f">f</span>parse_window_position</a><a href="api.html#win32--placement-in-screen-range" title="함수"><span class="kb f">f</span>placement_in_screen_range</a><a href="api.html#win32--startup-error-config" title="구조체"><span class="kb t">S</span>startup_error_config</a><a href="api.html#win32--window-presentation" title="열거형"><span class="kb e">E</span>window_presentation</a><a href="api.html#win32--backdrop-status" title="열거형"><span class="kb e">E</span>backdrop_status</a><a href="api.html#win32--backdrop-report" title="구조체"><span class="kb t">S</span>backdrop_report</a><a href="api.html#win32--taskbar-status" title="열거형"><span class="kb e">E</span>taskbar_status</a><a href="api.html#win32--taskbar-report" title="구조체"><span class="kb t">S</span>taskbar_report</a><a href="api.html#win32--jump-list-status" title="열거형"><span class="kb e">E</span>jump_list_status</a><a href="api.html#win32--jump-list-report" title="구조체"><span class="kb t">S</span>jump_list_report</a><a href="api.html#win32--tray-status" title="열거형"><span class="kb e">E</span>tray_status</a><a href="api.html#win32--tray-report" title="구조체"><span class="kb t">S</span>tray_report</a><a href="api.html#win32--hotkey-status" title="열거형"><span class="kb e">E</span>hotkey_status</a><a href="api.html#win32--hotkey-report" title="구조체"><span class="kb t">S</span>hotkey_report</a><a href="api.html#win32--app-identity" title="구조체"><span class="kb t">S</span>app_identity</a><a href="api.html#win32--unregister-app-identity" title="함수"><span class="kb f">f</span>unregister_app_identity</a><a href="api.html#win32--acrylic-accent-style" title="구조체"><span class="kb t">S</span>acrylic_accent_style</a><a href="api.html#win32--window-config" title="구조체"><span class="kb t">S</span>window_config</a><a href="api.html#win32--window-delegate" title="클래스"><span class="kb t">C</span>window_delegate</a><a href="api.html#win32--window-environment" title="구조체"><span class="kb t">S</span>window_environment</a><a href="api.html#win32--run-application-window" title="함수"><span class="kb f">f</span>run_application_window</a><a href="api.html#win32--enable-per-monitor-dpi-awareness" title="함수"><span class="kb f">f</span>enable_per_monitor_dpi_awareness</a><a href="api.html#win32--com-sta-scope" title="클래스"><span class="kb t">C</span>com_sta_scope</a><a href="api.html#win32--command-line-arguments" title="함수"><span class="kb f">f</span>command_line_arguments</a></div>
           </div>

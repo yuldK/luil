@@ -282,7 +282,7 @@ namespace sample {
         </div>
 
         <h3 id="usage-policy">앱 정책이 있을 때 휠과 포커스 되살리기 잇기</h3>
-        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/app.cpp:431-449" data-path="examples/mobile_demo/app.cpp" data-start="431"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/app.cpp:438-456" data-path="examples/mobile_demo/app.cpp" data-start="438"><script type="text/plain">
     std::vector<luil::input_action> mobile_policy::on_wheel(const luil::ui_tree& tree, const luil::mouse_wheel_event& event, const float scroll_delta)
     {
         // 표를 든 페이지가 먼저다. 표 없는 짝은 좌표를 덮는 아무 흘리는 창이나 답해, 순서를 뒤집으면
@@ -408,7 +408,7 @@ namespace sample {
         <div class="prose">
           <p>띠의 arrange가 같은 함수로 다듬는다. 앱이 handle과 frame에서 이 함수를 쓰면 화면과 앱 상태가 같은 값을 본다. 세로 스크롤 뷰도 같은 함수를 쓴다.</p>
         </div>
-        <div class="code" data-lang="cpp" data-src="tests/strip_element_tests.cpp:59-100" data-path="tests/strip_element_tests.cpp" data-start="59"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="tests/strip_element_tests.cpp:78-119" data-path="tests/strip_element_tests.cpp" data-start="78"><script type="text/plain">
 TEST_CASE("An overflowed strip pushes its content left by the clamped offset", "[ui][strip]")
 {
     const auto place = [](const float scale, const float offset) {
@@ -519,7 +519,7 @@ TEST_CASE("A strip clamps a scroll offset that is out of range", "[ui][strip]")
             </tbody>
           </table>
         </div>
-        <div class="code" data-lang="cpp" data-src="tests/strip_element_tests.cpp:144-165" data-path="tests/strip_element_tests.cpp" data-start="144"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="tests/strip_element_tests.cpp:163-184" data-path="tests/strip_element_tests.cpp" data-start="163"><script type="text/plain">
 TEST_CASE("A strip answers the offset change that brings a tab into view", "[ui][strip][focus]")
 {
     // 세로 창과 같은 식이고 축만 다르다.
@@ -707,7 +707,7 @@ TEST_CASE("A strip answers the offset change that brings a tab into view", "[ui]
         </header>
         <div class="hdr-list">
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/strip_element.h" target="_blank" rel="noopener">include/luil/ui/strip_element.h</a><span class="n">최상위 기호 2</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/ui/strip_element.h" target="_blank" rel="noopener">include/luil/ui/strip_element.h</a><span class="n">최상위 기호 2</span></div>
             <div class="hdr-syms"><a href="api.html#strip-config" title="구조체"><span class="kb t">S</span>strip_config</a><a href="api.html#strip-element" title="클래스"><span class="kb t">C</span>strip_element</a></div>
           </div>
         </div>

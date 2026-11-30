@@ -86,7 +86,7 @@
 </script></div>
         <div class="prose">
           <p><code>add_flexible_gap()</code>은 자식 없이 유연한 빈 자리 하나를 담는다. 고정·맞춤 길이와 간격을 뺀 남는 폭을 이 빈 자리가 모두 가져가므로, 뒤에 담는 버튼들이 줄의 오른쪽 끝으로 밀린다. 빈 자리는 tree에 element를 늘리지 않는다.</p>
-          <p>바깥에 남는 자리를 두는 것은 <code>main_alignment</code>이고, 항목 <strong>사이</strong>를 벌리는 것은 빈 자리다. 정렬이 몰래 자리를 끼우면 그 자리를 만든 것이 정렬인지 빈 자리인지 코드에서 사라진다. 그래서 <code>stack_main_alignment</code>에는 <code>space_between</code>이 없다 (<code>include/luil/ui/stack_element.h:34-36</code>). 앞에 유연한 빈 자리를 두는 것과 <code>main_alignment</code>를 <code>end</code>로 주는 것은 같은 자리를 준다는 것을 <code>tests/stack_element_tests.cpp:372-399</code>가 잠근다.</p>
+          <p>바깥에 남는 자리를 두는 것은 <code>main_alignment</code>이고, 항목 <strong>사이</strong>를 벌리는 것은 빈 자리다. 정렬이 몰래 자리를 끼우면 그 자리를 만든 것이 정렬인지 빈 자리인지 코드에서 사라진다. 그래서 <code>stack_main_alignment</code>에는 <code>space_between</code>이 없다 (<code>include/luil/ui/stack_element.h:35-37</code>). 앞에 유연한 빈 자리를 두는 것과 <code>main_alignment</code>를 <code>end</code>로 주는 것은 같은 자리를 준다는 것을 <code>tests/stack_element_tests.cpp:393-420</code>가 잠근다.</p>
         </div>
 
         <h3>4. 버튼을 맞춤으로 담는다</h3>

@@ -74,7 +74,7 @@
 
         <h3>1. 재생기를 만들고 원본을 연다</h3>
         <div class="prose"><p>Windows의 실기 테스트가 쓰는 꼴이다. 부모 창과 <code>deliver</code> 콜백을 주고 <code>create</code>하면 부모 창에 자식 표면이 생긴다. 처음에는 보이지 않는다. 원본을 열고 <code>ready</code>가 오면 <code>set_video_bounds</code>로 자리를 준다.</p></div>
-        <div class="code" data-lang="cpp" data-src="tests/selected_nodes_tests.cpp:1447-1456" data-path="tests/selected_nodes_tests.cpp" data-start="1447"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="tests/selected_nodes_tests.cpp:1456-1465" data-path="tests/selected_nodes_tests.cpp" data-start="1456"><script type="text/plain">
     auto player { luil::win32::media_player::create({ .parent_window = parent, .deliver = [&](luil::win32::media_event event) { log.push(std::move(event)); } }, error) };
     REQUIRE(player != nullptr);
     const HWND surface { FindWindowExW(parent, nullptr, L"Luil.Media.Surface", nullptr) };
@@ -98,7 +98,7 @@
 
         <h3>2. 재생과 탐색을 부른다</h3>
         <div class="prose"><p>조작은 <code>play</code>·<code>pause</code>·<code>rewind</code>·<code>seek</code>·<code>volume</code>이고, 모두 성공 여부(<code>bool</code>)와 오류 텍스트를 돌려준다. 소리를 내지 않으려는 테스트는 볼륨을 0으로 두고 음소거한다.</p></div>
-        <div class="code" data-lang="cpp" data-src="tests/selected_nodes_tests.cpp:1364-1370" data-path="tests/selected_nodes_tests.cpp" data-start="1364"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="tests/selected_nodes_tests.cpp:1373-1379" data-path="tests/selected_nodes_tests.cpp" data-start="1373"><script type="text/plain">
     REQUIRE(player->volume(0.0f, true, error));
     REQUIRE(player->play(error));
     REQUIRE(pump_until([&] { return log.saw(luil::win32::media_state::playing); }));
@@ -250,7 +250,7 @@ const luil::ui_element_id video_id { kind_clip, u8"clip" };
           <p class="lede">이 설명서를 쓰면서 앱을 돌려 보지는 않았다. 아래는 저장소의 실기 테스트가 잠근 값이다. Windows 쪽은 기본 실행에서 빠지는 숨김 테스트다.</p>
         </header>
         <div class="prose"><p>Windows의 테스트 하나가 표면의 자리와 수명을 잠근다. 표면은 처음에 보이지 않고, <code>set_video_bounds</code>로 준 사각형에 서며, <code>false</code>를 주면 숨고, 무한 값은 무시되고, <code>stop</code>하면 창이 없어진다.</p></div>
-        <div class="code" data-lang="cpp" data-src="tests/selected_nodes_tests.cpp:1456-1471,1473-1477" data-path="tests/selected_nodes_tests.cpp" data-start="1456"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="tests/selected_nodes_tests.cpp:1465-1480,1482-1486" data-path="tests/selected_nodes_tests.cpp" data-start="1465"><script type="text/plain">
     player->set_video_bounds({ 10.0f, 20.0f, 320.0f, 180.0f }, true);
     RECT rect {};
     GetWindowRect(surface, &rect);
@@ -267,7 +267,7 @@ const luil::ui_element_id video_id { kind_clip, u8"clip" };
     REQUIRE(pump_until([&] { return player->snapshot().position.count() > 300; }, 5000ms));
     player->set_video_bounds({ 0.0f, 0.0f, 0.0f, 0.0f }, false);
     CHECK((GetWindowLongW(surface, GWL_STYLE) & WS_VISIBLE) == 0);
-⋯@1473
+⋯@1482
     player->set_video_bounds({ std::numeric_limits<float>::infinity(), 0.0f, 10.0f, 10.0f }, true);
     CHECK((GetWindowLongW(surface, GWL_STYLE) & WS_VISIBLE) == 0);
     player->stop();
@@ -277,7 +277,7 @@ const luil::ui_element_id video_id { kind_clip, u8"clip" };
         <div class="prose">
           <ul>
             <li><strong>숨김 표지</strong>: Windows의 미디어 테스트는 <code>[selected][media][.live]</code> 표지라 Catch2의 숨김 테스트다. 기본 실행에는 들어가지 않고 실제 미디어 파일과 Windows 세션이 있어야 돈다. 이 문서를 쓰며 돌려 보지는 않았다.</li>
-            <li><strong>소리 전용 한 바퀴</strong>(<code>tests/selected_nodes_tests.cpp:1348-1387</code>): 열기, 음소거 재생, 일시정지, 탐색, 끝까지 재생, 되감기, <code>stop</code>까지 한 바퀴를 돈다. <code>stop</code> 뒤에는 콜백이 더 오지 않고, <code>stop</code>은 두 번 불러도 되고, 그 뒤의 <code>play</code>·<code>open</code>은 거절된다. 콜백은 테스트 thread가 아닌 곳에서 온다.</li>
+            <li><strong>소리 전용 한 바퀴</strong>(<code>tests/selected_nodes_tests.cpp:1357-1396</code>): 열기, 음소거 재생, 일시정지, 탐색, 끝까지 재생, 되감기, <code>stop</code>까지 한 바퀴를 돈다. <code>stop</code> 뒤에는 콜백이 더 오지 않고, <code>stop</code>은 두 번 불러도 되고, 그 뒤의 <code>play</code>·<code>open</code>은 거절된다. 콜백은 테스트 thread가 아닌 곳에서 온다.</li>
             <li><strong>열지 못할 때</strong>(<code>:1389-1410</code>): 없는 파일이나 미디어가 아닌 파일을 열고 <code>open</code>이 참을 돌려줬다면, 이어서 <code>failed</code>가 비지 않은 오류 텍스트와 0이 아닌 <code>native_error</code>와 함께 온다.</li>
             <li><strong>연달아 열기</strong>(<code>:1412-1432</code>): 둘을 연달아 열면 <code>ready</code>가 한 번만 오고 마지막 원본이 남는다.</li>
             <li><strong>macOS</strong>(<code>tests/macos_media_tests.mm:369-538</code>): 같은 네 가지가 <code>[macos][media]</code> 표지의 테스트로 있고, 숨김 표지(<code>.</code>)가 붙지 않았다. 표면은 내용 view에 <code>AVPlayerLayer</code>로 처음 숨겨져 서고, <code>set_video_bounds</code>가 사각형을 배율로 나눈 점으로 주고 형제 view보다 다시 위로 올리며(<code>:483-538</code>), 눌림은 받지 않고, 무한이나 숫자가 아닌 값은 무시하고, <code>stop</code>이 표면을 뗀다.</li>

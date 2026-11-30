@@ -180,7 +180,7 @@
         return std::nullopt;
     }
 </script></div>
-        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1451-1455" data-path="examples/demo_main.cpp" data-start="1451"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1455-1459" data-path="examples/demo_main.cpp" data-start="1455"><script type="text/plain">
             [[nodiscard]] std::vector<luil::input_action> on_key(const luil::ui_tree* tree, const luil::key_pressed_event& event, const luil::interaction_snapshot& snapshot) override
             {
                 // 읽기 전용 안내 칸에 초점이 있는 채 닿은 Ctrl+Z·Ctrl+Y다. 칸이 삼키지 않고 넘긴 키를 기본 페이지가 센다.
@@ -273,7 +273,7 @@
 
         <h3>9. 차이 보기 칸을 설정한다</h3>
         <div class="prose"><p>코드 폰트로 접지 않고 가로로 흘린다. 줄 번호 기둥, 줄 장식, 구간, 찾은 곳을 같은 칸에 얹는다.</p></div>
-        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1320-1339" data-path="examples/demo/workbench_page.cpp" data-start="1320"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1321-1340" data-path="examples/demo/workbench_page.cpp" data-start="1321"><script type="text/plain">
         // 읽기 전용 문서 칸이다. 줄 번호와 +/- 표시, 줄 바탕, 머리 줄의 굵은 색 구간, 찾은 곳을 같은 배치 값 위에 칠한다.
         //  - 코드 글꼴로 접지 않고 가로로 흘린다. 선택과 복사는 읽기 전용에서도 된다.
         luil::text_area_config view {};
@@ -346,7 +346,7 @@
             <li>읽기 전용 칸은 글자·Backspace·Delete·Enter·잘라내기·붙여넣기를 삼키고, 복사·모두 고르기·Ctrl+Insert는 남긴다. Ctrl+Z·Ctrl+Y(Shift 포함)는 칸이 내지 않고 앱의 <code>on_key</code>로 넘긴다("Read only documents keep selection and copy while suppressing edits").</li>
           </ul>
         </div>
-        <div class="code" data-lang="cpp" data-src="tests/demo_gallery_tests.cpp:1295-1308" data-path="tests/demo_gallery_tests.cpp" data-start="1295"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="tests/demo_gallery_tests.cpp:1301-1314" data-path="tests/demo_gallery_tests.cpp" data-start="1301"><script type="text/plain">
 TEST_CASE("A read-only demo field hands Ctrl+Z and Ctrl+Y to the app and the label counts them", "[demo][read-only]")
 {
     // Ctrl+Z 하나, Ctrl+Y 하나, Ctrl+Shift+Z 하나(다시 실행)가 앱 on_key에 닿는다.

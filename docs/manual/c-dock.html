@@ -53,7 +53,7 @@
         <div class="prose">
           <p>편집기·속성·콘솔처럼 여러 패널을 한 화면에 두고, 사용자가 패널의 자리를 바꾸게 할 때 쓴다. 패널 하나는 key 문자열 하나이고, 패널은 언제나 어느 한 탭 그룹에 든다. 사용자는 탭을 다른 탭 바에 드롭해 그룹을 합치고, 그룹 본문의 가장자리에 드롭해 그 방향으로 나누고, 받는 곳 없는 자리에 드롭해 같은 표면 위에 띄운다.</p>
           <p>레이아웃은 tree다. 자식이 없는 node는 탭 그룹이고, 자식이 둘인 node는 비율(<code>ratio</code>)로 나눈 분할이다. 떠 있는 그룹은 tree 밖의 목록(<code>floating</code>)에 자리(<code>bounds</code>)와 함께 든다.</p>
-          <p>dock은 자식을 자기 bounds 안으로 자른다. 그룹 하나하나도 같다 (<code>dock_element.cpp:154</code>, <code>dock_element.cpp:105</code>). 자르기는 그리기와 hit test, 드롭할 대상 찾기에 함께 걸린다. 그래서 bounds 밖으로 넘친 자식은 보이지도 눌리지도 않고 드롭을 받지도 않는다 (<code>ui_element.cpp:830</code>, <code>ui_element.cpp:577</code>, <code>ui_element.cpp:633</code>). 패널 내용을 그룹보다 크게 지으면 넘친 부분이 잘리므로, 흘려 보이려면 내용을 <a class="xref" href="c-scroll-view.html#overview">스크롤 뷰</a>에 담는다.</p>
+          <p>dock은 자식을 자기 bounds 안으로 자른다. 그룹 하나하나도 같다 (<code>dock_element.cpp:154</code>, <code>dock_element.cpp:105</code>). 자르기는 그리기와 hit test, 드롭할 대상 찾기에 함께 걸린다. 그래서 bounds 밖으로 넘친 자식은 보이지도 눌리지도 않고 드롭을 받지도 않는다 (<code>ui_element.cpp:838</code>, <code>ui_element.cpp:577</code>, <code>ui_element.cpp:633</code>). 패널 내용을 그룹보다 크게 지으면 넘친 부분이 잘리므로, 흘려 보이려면 내용을 <a class="xref" href="c-scroll-view.html#overview">스크롤 뷰</a>에 담는다.</p>
         </div>
 
         <h3>이 컴포넌트가 맞나</h3>
@@ -135,7 +135,7 @@
     {
         luil::dock_layout dock { initial_layout() };
 </script></div>
-        <div class="code" data-lang="cpp" data-src="examples/selected_nodes/scene.cpp:15-29" data-path="examples/selected_nodes/scene.cpp" data-start="15"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/selected_nodes/scene.cpp:19-33" data-path="examples/selected_nodes/scene.cpp" data-start="19"><script type="text/plain">
         luil::dock_config dock {};
         dock.owner = u8"selected";
         dock.layout = state.dock;
@@ -145,10 +145,10 @@
             if (panel == u8"editor")
                 return std::make_unique<luil::text_input_element>(luil::ui_element_id { kind_sample }, luil::make_text_input_view(state.sample, state.composition, target_sample), luil::text_input_config {});
             if (panel == u8"inspector")
-                return label(u8"탭을 끌어 합치거나 패널 가장자리에 놓아 분할합니다.");
+                return label(u8"dock/inspector", u8"탭을 끌어 합치거나 패널 가장자리에 놓아 분할합니다.");
             if (panel == u8"notes")
-                return label(u8"떠 있는 패널입니다. 탭을 다른 그룹에 놓으면 다시 붙습니다.");
-            return label(u8"합자 caret: LUIL_ENABLE_TEXT_SHAPING을 켠 글꼴의 GDEF 좌표를 사용합니다.");
+                return label(u8"dock/notes", u8"떠 있는 패널입니다. 탭을 다른 그룹에 놓으면 다시 붙습니다.");
+            return label(u8"dock/" + panel, u8"합자 caret: LUIL_ENABLE_TEXT_SHAPING을 켠 글꼴의 GDEF 좌표를 사용합니다.");
         };
         column->add_flexible(std::make_unique<luil::dock_element>(std::move(dock)));
 </script></div>
@@ -444,13 +444,22 @@ namespace sample {
             <li>떼어 낸 자리는 드롭한 좌표에서 탭을 잡은 지점만큼 뺀 dock 안 좌표다. 크기는 늘 360×240 논리 픽셀이다.</li>
           </ul>
         </div>
-        <div class="code" data-lang="cpp" data-src="tests/selected_nodes_tests.cpp:491-507" data-path="tests/selected_nodes_tests.cpp" data-start="491"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="tests/selected_nodes_tests.cpp:491-516" data-path="tests/selected_nodes_tests.cpp" data-start="491"><script type="text/plain">
         const probe probes[] {
             { 0.05f, 0.5f, luil::dock_placement::left }
             , { 0.95f, 0.5f, luil::dock_placement::right }
             , { 0.5f, 0.05f, luil::dock_placement::top }
             , { 0.5f, 0.95f, luil::dock_placement::bottom }
             , { 0.5f, 0.5f, luil::dock_placement::center }
+            // 경계는 가장 가까운 가장자리에서 25%다. 그 안쪽 바로 앞뒤로 판정이 갈린다.
+            , { 0.2f, 0.5f, luil::dock_placement::left }
+            , { 0.3f, 0.5f, luil::dock_placement::center }
+            , { 0.8f, 0.5f, luil::dock_placement::right }
+            , { 0.7f, 0.5f, luil::dock_placement::center }
+            , { 0.5f, 0.2f, luil::dock_placement::top }
+            , { 0.5f, 0.3f, luil::dock_placement::center }
+            , { 0.5f, 0.8f, luil::dock_placement::bottom }
+            , { 0.5f, 0.7f, luil::dock_placement::center }
         };
         for (const auto& p : probes)
         {
@@ -532,7 +541,7 @@ namespace sample {
         </div>
         <div class="prose">
           <ul>
-            <li>이름이 비면 화면 읽기 프로그램이 탭 바와 핸들을 "탭", "엄지"로만 읽던 것을 고치려고 기본 문구를 넣었다고 테스트 주석이 적는다 (<code>selected_nodes_tests.cpp:616</code>).</li>
+            <li>이름이 비면 화면 읽기 프로그램이 탭 바와 핸들을 "탭", "엄지"로만 읽던 것을 고치려고 기본 문구를 넣었다고 테스트 주석이 적는다 (<code>selected_nodes_tests.cpp:625</code>).</li>
             <li>분할 핸들은 범위 값(UIA RangeValue)을 내걸지 않는다. 보조 기술로 판 크기를 바꾸는 길은 없다. 키보드로는 바꾼다.</li>
             <li>보조 기술로 패널을 다른 그룹에 옮기거나 띄우는 명령은 없다. 탭의 고르기만 된다.</li>
           </ul>
@@ -580,7 +589,7 @@ namespace sample {
 
         <h3>dock 자리의 길이가 0이다</h3>
         <dl class="fix">
-          <dt>원인</dt><dd>맞춤(<code>add_fit</code>)으로 담았다. dock은 원하는 크기에 답하지 않아 맞춤 자리에서 길이가 0이다 (<code>ui_element.h:1390</code>). 그룹과 분할은 받은 자리 안에만 서므로 아무것도 보이지 않는다.</dd>
+          <dt>원인</dt><dd>맞춤(<code>add_fit</code>)으로 담았다. dock은 원하는 크기에 답하지 않아 맞춤 자리에서 길이가 0이다 (<code>ui_element.h:1392</code>). 그룹과 분할은 받은 자리 안에만 서므로 아무것도 보이지 않는다.</dd>
           <dt>해결</dt><dd><code>add_flexible</code>이나 고정 길이로 담는다.</dd>
           <dt>확인</dt><dd>arrange 뒤 dock의 <code>bounds()</code> 폭과 높이가 0보다 크다.</dd>
         </dl>
@@ -701,7 +710,7 @@ namespace sample {
         </header>
         <div class="hdr-list">
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/dock_element.h" target="_blank" rel="noopener">include/luil/ui/dock_element.h</a><span class="n">최상위 기호 11</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/ui/dock_element.h" target="_blank" rel="noopener">include/luil/ui/dock_element.h</a><span class="n">최상위 기호 11</span></div>
             <div class="hdr-syms"><a href="api.html#dock-node" title="구조체"><span class="kb t">S</span>dock_node</a><a href="api.html#floating-dock" title="구조체"><span class="kb t">S</span>floating_dock</a><a href="api.html#dock-layout" title="구조체"><span class="kb t">S</span>dock_layout</a><a href="api.html#dock-placement" title="열거형"><span class="kb e">E</span>dock_placement</a><a href="api.html#dock-operation" title="열거형"><span class="kb e">E</span>dock_operation</a><a href="api.html#dock-command" title="구조체"><span class="kb t">S</span>dock_command</a><a href="api.html#valid-dock-layout" title="함수"><span class="kb f">f</span>valid_dock_layout</a><a href="api.html#apply-dock-command" title="함수"><span class="kb f">f</span>apply_dock_command</a><a href="api.html#dock-panel" title="구조체"><span class="kb t">S</span>dock_panel</a><a href="api.html#dock-config" title="구조체"><span class="kb t">S</span>dock_config</a><a href="api.html#dock-element" title="클래스"><span class="kb t">C</span>dock_element</a></div>
           </div>
         </div>

@@ -211,7 +211,7 @@ TEST_CASE("A layer puts children in one place and the last one on top", "[ui][la
             <li>뒤에 담은 것이 먼저 눌린다. 위층 자리를 누르면 위층이, 위층이 없는 자리를 누르면 첫 자식이 hit된다.</li>
           </ul>
         </div>
-        <div class="code" data-lang="cpp" data-src="tests/demo_gallery_tests.cpp:2050-2057" data-path="tests/demo_gallery_tests.cpp" data-start="2050"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="tests/demo_gallery_tests.cpp:2056-2063" data-path="tests/demo_gallery_tests.cpp" data-start="2056"><script type="text/plain">
     // 이번 build의 가지를 살려 둔 채 오버레이를 짓고 창 전체로 배치한 tree다. 풍선이 없으면 빈 root다.
     [[nodiscard]] luil::ui_tree tip_overlay(demo::toasts_page& page, const float height = 2000.0f)
     {
@@ -222,7 +222,7 @@ TEST_CASE("A layer puts children in one place and the last one on top", "[ui][la
     }
 </script></div>
         <div class="prose">
-          <p>알림 데모의 테스트는 이 오버레이를 창 전체 slot으로 <code>arrange</code>한 tree를 만든다. 팁이 열려 있으면 그 tree에서 티칭 팁 root를 찾을 수 있고, 팁은 대상 요소 아래에 서며(<code>body.y</code>가 대상의 아래끝 이상), 포커스를 가두는 요소(<code>focus_trap</code>)가 팁이다 (<code>tests/demo_gallery_tests.cpp:2073-2096</code>). 팁이 닫히고 토스트도 없으면 <code>make_overlay()</code>는 <code>nullptr</code>다 (<code>:2079</code>).</p>
+          <p>알림 데모의 테스트는 이 오버레이를 창 전체 slot으로 <code>arrange</code>한 tree를 만든다. 팁이 열려 있으면 그 tree에서 티칭 팁 root를 찾을 수 있고, 팁은 대상 요소 아래에 서며(<code>body.y</code>가 대상의 아래끝 이상), 포커스를 가두는 요소(<code>focus_trap</code>)가 팁이다 (<code>tests/demo_gallery_tests.cpp:2079-2102</code>). 팁이 닫히고 토스트도 없으면 <code>make_overlay()</code>는 <code>nullptr</code>다 (<code>:2079</code>).</p>
         </div>
         <div class="prose">
           <p>떠 있는 판 자체를 잠근 테스트는 저장소에 없고, 이 데모들을 창에서 돌려 본 것도 아니다. 판이 모서리에 붙지 않고 전체를 덮거나, 음수 여백이 엉뚱한 변으로 가거나, 아래 버튼이 눌리지 않으면 <a class="xref" href="c-layer.html#troubleshooting">레이어의 문제 해결</a>에서 원인과 확인 방법을 찾는다. 그림자가 보이지 않거나 잘리는 증상은 <a class="xref" href="c-panel.html#troubleshooting">패널의 문제 해결</a>에 있다.</p>

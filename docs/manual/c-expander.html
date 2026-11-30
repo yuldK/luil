@@ -158,9 +158,9 @@
         </div>
 
         <h3 id="usage-toggle"><code>toggle</code>만 주는 길</h3>
-        <div class="code" data-lang="cpp" data-src="examples/widgets/choices_section.cpp:39-48" data-path="examples/widgets/choices_section.cpp" data-start="39"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/widgets/choices_section.cpp:38-47" data-path="examples/widgets/choices_section.cpp" data-start="38"><script type="text/plain">
         // 접이식 그룹: 접힘 상태와 내용 높이를 설정으로 받는다.
-        // 접혀 있으면 내용이 tree에 들어가지 않아 보이지도 눌리지도 않는다.
+        // 접혀 있으면 내용이 tree에 들어가지 않아 보이지도 눌리지도 않는다. 그때는 내용을 짓지도 않는다.
         luil::group_config advanced {};
         advanced.owner = u8"choices";
         advanced.title = state.choices_collapsed ? u8"과일 고르기 (접힘 — 눌러서 펼친다)" : u8"과일 고르기";
@@ -168,7 +168,7 @@
         advanced.toggle = luil::make_message_action(collapse_intent {});
         advanced.content_height = fruit_height;
         const float group_height { luil::group_element::height_for(advanced) };
-        auto group { std::make_unique<luil::group_element>(advanced, state.choices_collapsed ? nullptr : std::move(fruit_group)) };
+        auto group { std::make_unique<luil::group_element>(advanced, state.choices_collapsed ? nullptr : std::make_unique<luil::choice_group_element>(fruit)) };
 </script></div>
         <div class="prose">
           <p><code>toggle</code>에 "뒤집어라"라는 메시지(<code>collapse_intent</code>)를 주는 쪽이다. 제목 줄의 클릭은 서지만 보조 기술의 Expand·Collapse는 거절된다. 이 예제는 접힌 동안 내용을 생성자에 <code>nullptr</code>로 넘긴다. 다만 내용 그룹을 앞에서 이미 지어 둔 뒤라 짓는 비용은 줄지 않는다. 접힌 동안 아예 짓지 않으려면 아래 여러 섹션 예제처럼 접힘을 보고 내용을 짓는다.</p>
@@ -547,7 +547,7 @@ namespace sample {
 
         <h3>맞춤으로 담은 섹션이 보이지 않는다</h3>
         <dl class="fix">
-          <dt>원인</dt><dd><code>group_element</code>는 <code>preferred_size</code>를 재정의하지 않아 원하는 크기에 답하지 않는다. 스택에 <code>add_fit</code>으로 담으면 답하지 않는 자식이라 길이가 0이다 (<code>group_element.h:39-63</code>, <code>ui_element.cpp:744-749</code>, <code>stack_element.h:91</code>). 답하는 레이아웃 컨테이너는 스택·그리드·레이어뿐이다 (<a class="xref" href="c-stack.html#overview">스택</a>).</dd>
+          <dt>원인</dt><dd><code>group_element</code>는 <code>preferred_size</code>를 재정의하지 않아 원하는 크기에 답하지 않는다. 스택에 <code>add_fit</code>으로 담으면 답하지 않는 자식이라 길이가 0이다 (<code>group_element.h:39-63</code>, <code>ui_element.cpp:744-749</code>, <code>stack_element.h:92</code>). 답하는 레이아웃 컨테이너는 스택·그리드·레이어뿐이다 (<a class="xref" href="c-stack.html#overview">스택</a>).</dd>
           <dt>해결</dt><dd>칸 길이를 <code>group_element::height_for(config)</code>로 준다. 접힌 높이와 펼친 높이가 그 함수 하나에서 나온다.</dd>
           <dt>확인</dt><dd>arrange 뒤 섹션의 <code>bounds()</code> 높이가 0보다 크고 <code>height_for(config)</code> × 배율과 같다.</dd>
         </dl>
@@ -643,7 +643,7 @@ namespace sample {
         </header>
         <div class="hdr-list">
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/group_element.h" target="_blank" rel="noopener">include/luil/ui/group_element.h</a><span class="n">최상위 기호 3</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/ui/group_element.h" target="_blank" rel="noopener">include/luil/ui/group_element.h</a><span class="n">최상위 기호 3</span></div>
             <div class="hdr-syms"><a href="api.html#group-config" title="구조체"><span class="kb t">S</span>group_config</a><a href="api.html#group-header-height" title="상수"><span class="kb ">k</span>group_header_height</a><a href="api.html#group-element" title="클래스"><span class="kb t">C</span>group_element</a></div>
           </div>
         </div>

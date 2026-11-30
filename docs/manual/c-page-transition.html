@@ -128,7 +128,7 @@
                     }
                     page_ = navigate->page;
 </script></div>
-        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1213-1225" data-path="examples/demo_main.cpp" data-start="1213"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1217-1229" data-path="examples/demo_main.cpp" data-start="1217"><script type="text/plain">
             // 지금 페이지(`page_`)에서 `next`로 가는 전환이다. 떠나는 화면을 지난 frame의 본문 자리와 배율로 따로 짓는다.
             //  - 꺼져 있거나 움직임 줄이기면 짓지도 않는다. 웹뷰는 창 위의 자식 창이라 함께 움직이지 않아 오가는 바꿈은 전환하지 않는다.
             [[nodiscard]] luil::page_transition make_page_motion(const std::u8string& next)
@@ -143,7 +143,7 @@
                 return luil::start_page_transition(std::move(tree), page_style_for(next), std::chrono::steady_clock::now(), metrics_.reduce_motion);
             }
 </script></div>
-        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1049-1069" data-path="examples/demo_main.cpp" data-start="1049"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1053-1073" data-path="examples/demo_main.cpp" data-start="1053"><script type="text/plain">
             [[nodiscard]] std::optional<std::chrono::steady_clock::time_point> next_tick() override
             {
                 std::optional<std::chrono::steady_clock::time_point> next { toasts_.next_expiry() };
@@ -177,7 +177,7 @@
         </div>
 
         <h3 id="usage-style">효과·축·방향·곡선 고르기</h3>
-        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1227-1246" data-path="examples/demo_main.cpp" data-start="1227"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1231-1250" data-path="examples/demo_main.cpp" data-start="1231"><script type="text/plain">
             // 고른 전환의 모양이다. 사이드바 목록이 세로라 밀기는 세로 축이다.
             [[nodiscard]] luil::page_transition_style page_style_for(const std::u8string& next) const
             {
@@ -734,11 +734,11 @@ TEST_CASE("The prior tree is not part of the new tree's index, focus or access t
         </header>
         <div class="hdr-list">
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/page_transition.h" target="_blank" rel="noopener">include/luil/ui/page_transition.h</a><span class="n">최상위 기호 15</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/ui/page_transition.h" target="_blank" rel="noopener">include/luil/ui/page_transition.h</a><span class="n">최상위 기호 15</span></div>
             <div class="hdr-syms"><a href="api.html#page-transition-effect" title="열거형"><span class="kb e">E</span>page_transition_effect</a><a href="api.html#page-transition-axis" title="열거형"><span class="kb e">E</span>page_transition_axis</a><a href="api.html#page-transition-direction" title="열거형"><span class="kb e">E</span>page_transition_direction</a><a href="api.html#page-transition-duration" title="상수"><span class="kb ">k</span>page_transition_duration</a><a href="api.html#page-transition-easing" title="별칭"><span class="kb t">=</span>page_transition_easing</a><a href="api.html#page-transition-timing" title="구조체"><span class="kb t">S</span>page_transition_timing</a><a href="api.html#page-transition-spring" title="구조체"><span class="kb t">S</span>page_transition_spring</a><a href="api.html#page-transition-curve" title="별칭"><span class="kb t">=</span>page_transition_curve</a><a href="api.html#page-transition-style" title="구조체"><span class="kb t">S</span>page_transition_style</a><a href="api.html#page-transition" title="구조체"><span class="kb t">S</span>page_transition</a><a href="api.html#start-page-transition" title="함수"><span class="kb f">f</span>start_page_transition</a><a href="api.html#page-transition-progress" title="함수"><span class="kb f">f</span>page_transition_progress</a><a href="api.html#page-transition-finished" title="함수"><span class="kb f">f</span>page_transition_finished</a><a href="api.html#page-transition-end" title="함수"><span class="kb f">f</span>page_transition_end</a><a href="api.html#page-transition-next-update" title="함수"><span class="kb f">f</span>page_transition_next_update</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/page_transition_element.h" target="_blank" rel="noopener">include/luil/ui/page_transition_element.h</a><span class="n">최상위 기호 2</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/ui/page_transition_element.h" target="_blank" rel="noopener">include/luil/ui/page_transition_element.h</a><span class="n">최상위 기호 2</span></div>
             <div class="hdr-syms"><a href="api.html#page-transition-config" title="구조체"><span class="kb t">S</span>page_transition_config</a><a href="api.html#page-transition-element" title="클래스"><span class="kb t">C</span>page_transition_element</a></div>
           </div>
         </div>

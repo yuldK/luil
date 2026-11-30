@@ -142,13 +142,13 @@
         <div class="prose"><p>후보는 <code>combo_suggestion_state</code>가 든다. 받은 질의의 <code>token</code>, 그 질의, 항목(<code>shared_ptr&lt;const vector&lt;combo_suggestion&gt;&gt;</code>), 받는 중(<code>loading</code>)이다. 아직 도착하지 않은 질의는 <code class="free">pending_authors</code>로 따로 들어 답이 올 시각을 적는다. 이번 frame에 배치한 콤보의 포인터(<code class="free">author_combo_</code>)는 후보 popup의 자리를 재는 데만 쓴다.</p></div>
 
         <h3>2. 콤보를 짓는다</h3>
-        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1364-1366" data-path="examples/demo/workbench_page.cpp" data-start="1364"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1365-1367" data-path="examples/demo/workbench_page.cpp" data-start="1365"><script type="text/plain">
         // 작성자 줄은 콤보가 검증 글을 칸 아래에 둘 자리만큼 높아진다.
         const float author_height { author_error_.empty() ? 28.0f : 48.0f };
         config.rows = { luil::grid_track::fit(28.0f), luil::grid_track::fixed(author_height), luil::grid_track::fit(28.0f) };
 </script></div>
         <div class="walk side">
-          <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1380-1403" data-path="examples/demo/workbench_page.cpp" data-start="1380"><script type="text/plain">
+          <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1381-1404" data-path="examples/demo/workbench_page.cpp" data-start="1381"><script type="text/plain">
         // 작성자 칸은 편집형 콤보다. 치면 흉내 낸 서버에 후보를 묻고, 답이 오기 전에는 popup에 스피너가 돈다.
         //  - 후보 밖의 글도 확정할 수 있다. 형식이 틀리면 앱이 검증 글을 칸 아래에 둔다.
         //  - 닫힌 칸의 Esc는 마지막으로 확정한 작성자로 되돌린다.
@@ -175,10 +175,10 @@
         form->add(std::move(author), { .row = 1, .column = 1 });
 </script></div>
           <ol class="walk-steps-src">
-            <li data-lines="1384-1390" data-title="값">안쪽 텍스트 칸 설정(<code>input.placeholder</code>), 후보 상태, 강조 키, 검증 텍스트, 열림, popup 높이를 싣는다. 보이는 후보는 요소가 build마다 이 값으로 다시 거른다.</li>
-            <li data-lines="1391-1398" data-title="메시지">여닫기, 강조 옮기기, 후보 고르기, 후보 밖 텍스트의 확정, 닫힌 칸의 Esc(되돌리기), 스크롤 둘. 모두 앱 메시지다.</li>
-            <li data-lines="1399-1400" data-title="텍스트와 id">텍스트 칸의 보기는 여느 텍스트 칸과 같다. root id의 owner에 <code>:input</code>을 붙인 것이 안쪽 텍스트 칸의 id다. kind는 같다.</li>
-            <li data-lines="1401-1403" data-title="이름과 포인터"><code>set_access_name</code>은 콤보의 접근 이름이 되지 않는다(코드에서 확인한 동작). 콤보는 안쪽 텍스트 칸의 이름을 쓰는데, 그 칸에는 앱이 이름을 달 수 없어 <code>placeholder</code>("이름 &lt;메일&gt;")가 읽힌다. 포인터는 같은 frame의 popup 자리에만 쓴다.</li>
+            <li data-lines="1385-1391" data-title="값">안쪽 텍스트 칸 설정(<code>input.placeholder</code>), 후보 상태, 강조 키, 검증 텍스트, 열림, popup 높이를 싣는다. 보이는 후보는 요소가 build마다 이 값으로 다시 거른다.</li>
+            <li data-lines="1392-1399" data-title="메시지">여닫기, 강조 옮기기, 후보 고르기, 후보 밖 텍스트의 확정, 닫힌 칸의 Esc(되돌리기), 스크롤 둘. 모두 앱 메시지다.</li>
+            <li data-lines="1400-1401" data-title="텍스트와 id">텍스트 칸의 보기는 여느 텍스트 칸과 같다. root id의 owner에 <code>:input</code>을 붙인 것이 안쪽 텍스트 칸의 id다. kind는 같다.</li>
+            <li data-lines="1402-1404" data-title="이름과 포인터"><code>set_access_name</code>은 콤보의 접근 이름이 되지 않는다(코드에서 확인한 동작). 콤보는 안쪽 텍스트 칸의 이름을 쓰는데, 그 칸에는 앱이 이름을 달 수 없어 <code>placeholder</code>("이름 &lt;메일&gt;")가 읽힌다. 포인터는 같은 frame의 popup 자리에만 쓴다.</li>
           </ol>
         </div>
         <div class="prose">
@@ -197,10 +197,10 @@
         <div class="prose"><p>정책의 <code>text_target_of</code>는 root와 안쪽 텍스트 칸 둘 다를 같은 편집 대상으로 돌려준다. 둘이 같은 kind라서 한 줄이면 된다. 이 등록이 있어야 칸에 친 글이 편집 메시지로 앱에 온다.</p></div>
 
         <h3>4. 후보 popup을 frame에 싣는다</h3>
-        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1411-1416" data-path="examples/demo/workbench_page.cpp" data-start="1411"><script type="text/plain">
-    std::vector<luil::win32::ui_popup> workbench_page::make_popups(const float scale) const
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1412-1417" data-path="examples/demo/workbench_page.cpp" data-start="1412"><script type="text/plain">
+    std::vector<luil::ui_popup> workbench_page::make_popups(const float scale) const
     {
-        std::vector<luil::win32::ui_popup> popups {};
+        std::vector<luil::ui_popup> popups {};
         // 작성자 후보 popup은 이번 frame에 배치한 콤보의 자리를 따라 선다.
         if (author_open_ && author_combo_ != nullptr)
             popups.push_back(author_combo_->suggestion_popup());
@@ -403,7 +403,7 @@ TEST_CASE("Combo suggestions reject stale and duplicate responses", "[ui][combo]
 }
 </script></div>
         <div class="prose"><p>첫 질의의 답(<code>first</code>)은 더 새 질의가 나간 뒤라 버려지고(<code>loading</code>이 선 채), 둘째 질의의 답만 들어가며, 같은 답이 두 번 와도 둘째는 거짓이다. 새 질의를 받는 동안에도 앞 후보는 남는다.</p></div>
-        <div class="code" data-lang="cpp" data-src="tests/combo_box_element_tests.cpp:141-160" data-path="tests/combo_box_element_tests.cpp" data-start="141"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="tests/combo_box_element_tests.cpp:149-168" data-path="tests/combo_box_element_tests.cpp" data-start="149"><script type="text/plain">
 TEST_CASE("Combo trusts the answered query and filters only stale candidates", "[ui][combo][async]")
 {
     luil::combo_box_config config {};

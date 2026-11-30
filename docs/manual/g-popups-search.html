@@ -306,7 +306,7 @@
 
             // 칸 바로 아래에 붙인다.
             const luil::rect_f field { dropdown_->bounds() };
-            luil::win32::ui_popup popup {};
+            luil::ui_popup popup {};
             popup.id = u8"dropdown";
             popup.width = dropdown_width;
             popup.height = search_menu_height(menu);
@@ -315,7 +315,7 @@
             popup.tree = make_search_menu_tree(std::move(menu), kind_dropdown_search_input, search, u8"검색", popup.width, scale);
             popup.corner = corner_;
             popup.border = popup_border_;
-            popup.dismiss = [](const luil::win32::popup_dismiss_reason reason) {
+            popup.dismiss = [](const luil::popup_dismiss_reason reason) {
                 // 검색 중이던 목록이다 — 계기를 가려서 남는다.
                 if (search_popup_stays(reason))
                     return luil::input_action {};
@@ -334,9 +334,9 @@
           </ol>
         </div>
         <div class="code" data-lang="cpp" data-src="examples/demo/common.cpp:222-225" data-path="examples/demo/common.cpp" data-start="222"><script type="text/plain">
-    bool search_popup_stays(const luil::win32::popup_dismiss_reason reason) noexcept
+    bool search_popup_stays(const luil::popup_dismiss_reason reason) noexcept
     {
-        return reason == luil::win32::popup_dismiss_reason::surface_moved || reason == luil::win32::popup_dismiss_reason::activation_changed;
+        return reason == luil::popup_dismiss_reason::surface_moved || reason == luil::popup_dismiss_reason::activation_changed;
     }
 </script></div>
         <div class="prose">

@@ -170,7 +170,7 @@
         <div class="prose">
           <p>다음은 그룹을 짓는 코드다. 칸, 고른 값, 팩토리, 이름을 주고 <code>height_for</code>로 높이를 구해 stack에 담는다.</p>
         </div>
-        <div class="code" data-lang="cpp" data-src="examples/widgets/choices_section.cpp:50-62,83-85,87" data-path="examples/widgets/choices_section.cpp" data-start="50"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/widgets/choices_section.cpp:49-61,82-84,86" data-path="examples/widgets/choices_section.cpp" data-start="49"><script type="text/plain">
         // 토글 묶음: 같은 choice_group을 모양만 바꿔 쓴다.
         luil::choice_group_config view {};
         view.owner = u8"view";
@@ -184,11 +184,11 @@
         view.select = [](const std::u8string& value) { return luil::make_app_action(choose_view_intent { value }); };
         view.name = u8"보기 방식";
         const float view_height { luil::choice_group_element::height_for(view) };
-⋯@83
+⋯@82
         luil::stack_config column_config {};
         column_config.spacing = 12.0f;
         auto column { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"choices" }, column_config) };
-⋯@87
+⋯@86
         column->add(std::make_unique<luil::choice_group_element>(view), view_height);
 </script></div>
         <div class="prose">
@@ -285,7 +285,7 @@
         <div class="prose">
           <ul>
             <li>줄 사이 간격으로 <code>choice_toggle_gap</code>(4)을 쓴다. 헤더가 "선택 그룹을 여러 줄 쌓을 때 줄 사이에 두는 간격"이라 적는 상수다 (<code>tabs_page.cpp:230</code>).</li>
-            <li><code>add_fit</code>이 맞춤 항목에 원하는 폭을 묻는 방식은 가로 stack에서 제한이 없다. 채움 그룹은 그 물음에 받은 폭을 그대로 답하므로 무한대가 된다. 코드로 읽은 결론이고 이 경우를 다룬 테스트는 없다 (<code>stack_element.cpp:77</code>, <code>choice_group_element.cpp:275</code>).</li>
+            <li><code>add_fit</code>이 맞춤 항목에 원하는 폭을 묻는 방식은 가로 stack에서 제한이 없다. 채움 그룹은 그 물음에 받은 폭을 그대로 답하므로 무한대가 된다. 코드로 읽은 결론이고 이 경우를 다룬 테스트는 없다 (<code>stack_element.cpp:80</code>, <code>choice_group_element.cpp:275</code>).</li>
             <li>가운데나 오른쪽에 두는 정렬은 그룹이 하지 않는다. 담는 쪽 레이아웃이 한다.</li>
           </ul>
         </div>
@@ -308,7 +308,7 @@
         </header>
 
         <h3 id="config-style"><code>choice_style::toggle</code>과 <code>choice_width</code></h3>
-        <div class="code" data-lang="cpp" data-src="include/luil/ui/choice_group_element.h:11-29,62-70" data-path="include/luil/ui/choice_group_element.h" data-start="11"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/choice_group_element.h:11-29,64-72" data-path="include/luil/ui/choice_group_element.h" data-start="11"><script type="text/plain">
     // 선택지를 그리는 방식이다.
     enum class choice_style
     {
@@ -328,7 +328,7 @@
         // 받은 폭을 칸들이 같은 크기로 나눠 갖는다. 설정 화면에서 여러 줄의 묶음을 같은 폭으로 맞출 때 쓴다.
         fill,
     };
-⋯@62
+⋯@64
     // 라디오 행 하나의 높이, 선택 묶음 전체(트랙)의 높이다 (논리 픽셀).
     inline constexpr float choice_radio_row_height { 24.0f };
     inline constexpr float choice_toggle_height { 26.0f };
@@ -362,7 +362,7 @@
               <tr><td><code>fit</code>의 자리</td><td><code>min(받은 폭, 트랙 폭)</code>. 왼쪽에 붙고, 모자라면 칸이 같은 비율로 준다</td><td><code>choice_group_element.cpp:236</code></td></tr>
               <tr><td><code>fill</code>의 자리</td><td>받은 폭 전부</td><td><code>choice_group_element.cpp:235</code></td></tr>
               <tr><td>칸 하나</td><td>트랙 안쪽을 같은 폭으로 나눈다. 높이는 26 − 2 × 2 = 22. 칸 사이 2의 틈은 아무것도 hit하지 않는다</td><td><code>choice_group_element.cpp:243</code></td></tr>
-              <tr><td>그룹의 높이</td><td>26 (<code>choice_toggle_height</code>). 바꿀 설정이 없다</td><td><code>choice_group_element.h:64</code>, <code>choice_group_element.cpp:211</code></td></tr>
+              <tr><td>그룹의 높이</td><td>26 (<code>choice_toggle_height</code>). 바꿀 설정이 없다</td><td><code>choice_group_element.h:66</code>, <code>choice_group_element.cpp:211</code></td></tr>
               <tr><td><code>preferred_size</code></td><td><code>fit</code>은 트랙 폭 × 26, <code>fill</code>은 <strong>받은 폭(<code>available_width</code>) 그대로</strong> × 26</td><td><code>choice_group_element.cpp:271</code></td></tr>
               <tr><td>칸 안의 텍스트</td><td>양옆 14를 뺀 자리의 가운데에 둔다. 넘으면 뒤를 잘라 <code>…</code>를 붙인다</td><td><code>choice_group_element.cpp:152</code></td></tr>
             </tbody>
@@ -475,7 +475,7 @@ TEST_CASE("A filled toggle choice group splits the slot width evenly inside its 
         </div>
         <div class="prose">
           <ul>
-            <li>모양이 갈릴 뿐 하는 일이 같아 두 모양이 같은 역할로 읽힌다. 탭이나 버튼으로 읽히지 않는다 (<code>choice_group_element.h:85</code>).</li>
+            <li>모양이 갈릴 뿐 하는 일이 같아 두 모양이 같은 역할로 읽힌다. 탭이나 버튼으로 읽히지 않는다 (<code>choice_group_element.h:87</code>).</li>
             <li>OS별로 읽히는 길은 <a class="xref" href="c-radio-group.html#platforms">라디오 그룹의 플랫폼</a>에 있다.</li>
           </ul>
         </div>
@@ -549,7 +549,7 @@ TEST_CASE("A filled toggle choice group splits the slot width evenly inside its 
         <dl class="fix">
           <dt>원인</dt><dd>세그먼트의 축은 가로다. ↑/↓는 그룹의 키가 아니라 정책 <code>on_key</code>나 <code>key_handler</code>로 흐른다.</dd>
           <dt>해결</dt><dd>←/→를 쓴다. 세로로 돌리고 싶으면 <code>choice_style::radio</code>다.</dd>
-          <dt>확인</dt><dd>가로 그룹에서 ↓가 정책으로 흐른다 (<code>ui_interaction_tests.cpp:2136</code>).</dd>
+          <dt>확인</dt><dd>가로 그룹에서 ↓가 정책으로 흐른다 (<code>ui_interaction_tests.cpp:2152</code>).</dd>
         </dl>
 
         <h3>칸을 흐리게 끄는 길이 없다</h3>
@@ -622,7 +622,7 @@ TEST_CASE("A filled toggle choice group splits the slot width evenly inside its 
         </header>
         <div class="hdr-list">
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/choice_group_element.h" target="_blank" rel="noopener">include/luil/ui/choice_group_element.h</a><span class="n">최상위 기호 12</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/ui/choice_group_element.h" target="_blank" rel="noopener">include/luil/ui/choice_group_element.h</a><span class="n">최상위 기호 12</span></div>
             <div class="hdr-syms"><a href="api.html#choice-style" title="열거형"><span class="kb e">E</span>choice_style</a><a href="api.html#choice-width" title="열거형"><span class="kb e">E</span>choice_width</a><a href="api.html#choice-item" title="구조체"><span class="kb t">S</span>choice_item</a><a href="api.html#choice-message-factory" title="별칭"><span class="kb t">=</span>choice_message_factory</a><a href="api.html#choice-group-config" title="구조체"><span class="kb t">S</span>choice_group_config</a><a href="api.html#choice-radio-row-height" title="상수"><span class="kb ">k</span>choice_radio_row_height</a><a href="api.html#choice-toggle-height" title="상수"><span class="kb ">k</span>choice_toggle_height</a><a href="api.html#choice-toggle-gap" title="상수"><span class="kb ">k</span>choice_toggle_gap</a><a href="api.html#choice-track-padding" title="상수"><span class="kb ">k</span>choice_track_padding</a><a href="api.html#choice-segment-gap" title="상수"><span class="kb ">k</span>choice_segment_gap</a><a href="api.html#choice-segment-padding" title="상수"><span class="kb ">k</span>choice_segment_padding</a><a href="api.html#choice-group-element" title="클래스"><span class="kb t">C</span>choice_group_element</a></div>
           </div>
         </div>

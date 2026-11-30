@@ -95,9 +95,9 @@
 
         <h3>2. 테이블에 가로 factory를 단다</h3>
         <div class="prose"><p>앱이 든 위치를 <code>scroll_x</code>에 싣고, 변화량 factory와 절대 자리 factory를 단다. 가운데의 <code>frozen_columns</code>는 앞 열 고정이라 이 가이드에서는 다루지 않는다.</p></div>
-        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1253,1255-1256" data-path="examples/demo/workbench_page.cpp" data-start="1253"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1254,1256-1257" data-path="examples/demo/workbench_page.cpp" data-start="1254"><script type="text/plain">
         table.scroll_x = changes_scroll_x_;
-⋯@1255
+⋯@1256
         table.scroll_horizontal = [](const float delta) { return luil::make_app_action(workbench_change_scroll_x_intent { delta }); };
         table.scroll_horizontal_to = [](const float offset) { return luil::make_app_action(workbench_change_scroll_x_to_intent { offset }); };
 </script></div>

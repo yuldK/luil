@@ -118,10 +118,9 @@
         </div>
 
         <h3>4. 높이를 구해 stack에 담는다</h3>
-        <div class="code" data-lang="cpp" data-src="examples/widgets/choices_section.cpp:35-37" data-path="examples/widgets/choices_section.cpp" data-start="35"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/widgets/choices_section.cpp:35-36" data-path="examples/widgets/choices_section.cpp" data-start="35"><script type="text/plain">
         // 높이는 정적 사이저가 알려 준다 (논리 픽셀). 배치 길이에 같은 값을 쓴다.
         const float fruit_height { luil::choice_group_element::height_for(fruit) };
-        auto fruit_group { std::make_unique<luil::choice_group_element>(fruit) };
 </script></div>
         <div class="prose">
           <p><code>height_for</code>는 정적 함수라 element를 짓기 전에 높이를 답한다. 라디오 그룹의 높이는 항목 수 × 24 논리 픽셀이다. 과일 셋이면 72다. 라디오 그룹에는 <code>preferred_size</code>가 없어서 <code>add_fit</code>으로 담으면 stack이 높이를 0으로 센다. 그래서 <code>height_for</code>의 값을 길이로 줘서 <code>add</code>로 담는다. 데모의 그룹 페이지가 같은 호출을 이렇게 담는다.</p>

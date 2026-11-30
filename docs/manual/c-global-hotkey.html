@@ -146,7 +146,7 @@
             <li data-lines="1187-1190" data-title="같은 조합의 둘째 id">같은 조합이 목록에 둘이면 앞 항목만 OS에 걸고 뒤 항목은 OS를 부르지 않고 <code>conflict</code>로 알린다. 데모는 이것을 보이려고 일부러 겹친다.</li>
           </ol>
         </div>
-        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:991-997" data-path="examples/demo_main.cpp" data-start="991"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:995-1001" data-path="examples/demo_main.cpp" data-start="995"><script type="text/plain">
                 // 주 창 작업 표시줄 단추의 진행률과 오버레이다. 독립 창의 것은 그 창(`ui_window::taskbar`)에 실린다.
                 frame->taskbar = windows_.make_taskbar_request();
                 // 알림 영역 아이콘과, 그 메뉴로 숨긴 주 창이다. 숨기는 것은 앱 상태라 페이지가 쥔다.
@@ -185,7 +185,7 @@
             return true;
         }
 </script></div>
-        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1536-1540" data-path="examples/demo_main.cpp" data-start="1536"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1548-1552" data-path="examples/demo_main.cpp" data-start="1548"><script type="text/plain">
             // 전역 단축키를 걸어 본 결과도 창 페이지의 반영 줄이 읽는다.
             [[nodiscard]] luil::app_message make_hotkey_message(const luil::win32::hotkey_report& report) override
             {
@@ -426,10 +426,10 @@ namespace sample {
         <p class="small muted">이 표는 Windows의 가상 키 기준이다. macOS도 같은 표로 거르므로, macOS가 예약하지 않는 Option+Tab 같은 조합도 <code>reserved</code>로 알린다.</p>
 
         <h3 id="config-hooks">frame의 자리와 UI thread의 훅</h3>
-        <div class="code" data-lang="cpp" data-src="include/luil/app/app_host.h:548-552" data-path="include/luil/app/app_host.h" data-start="548"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="include/luil/app/app_host.h:549-553" data-path="include/luil/app/app_host.h" data-start="549"><script type="text/plain">
         // 앱이 뒤에 있어도 받는 전역 단축키 목록이다 (global-hotkey-design.md). 비면 건 것이 없다 (기본).
         //  - 주 창이 숨거나 최소화돼도 받는다. 눌림은 항목의 `pressed`로 온다.
-        //  - 건 결과는 Win32의 `hotkey_report`가 항목마다 알린다. 하지 못하는 플랫폼(Android)은 받고 무시한다
+        //  - 건 결과는 `hotkey_report`가 항목마다 알린다 (Win32·macOS). 하지 못하는 플랫폼(Android·iOS)은 받고 무시한다
         //    (`ui_platform::capabilities::global_hotkeys`).
         std::vector<global_hotkey> hotkeys {};
 </script></div>
@@ -635,11 +635,11 @@ namespace sample {
         </header>
         <div class="hdr-list">
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/app/global_hotkey.h" target="_blank" rel="noopener">include/luil/app/global_hotkey.h</a><span class="n">최상위 기호 1</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/app/global_hotkey.h" target="_blank" rel="noopener">include/luil/app/global_hotkey.h</a><span class="n">최상위 기호 1</span></div>
             <div class="hdr-syms"><a href="api.html#global-hotkey" title="구조체"><span class="kb t">S</span>global_hotkey</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/win32/win32_window.h" target="_blank" rel="noopener">include/luil/win32/win32_window.h</a><span class="n">최상위 기호 29</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/win32/win32_window.h" target="_blank" rel="noopener">include/luil/win32/win32_window.h</a><span class="n">최상위 기호 29</span></div>
             <p class="hdr-desc">이 헤더만 include한 소비자가 `luil::win32::app_host` 같은 옛 이름을 그대로 쓰도록 별칭 헤더를 들인다 (luil/win32/app_host.h).</p>
             <div class="hdr-syms"><a href="api.html#win32--cursor-handle" title="구조체"><span class="kb t">S</span>cursor_handle</a><a href="api.html#win32--system-cursor" title="열거형"><span class="kb e">E</span>system_cursor</a><a href="api.html#win32--load-system-cursor" title="함수"><span class="kb f">f</span>load_system_cursor</a><a href="api.html#win32--load-cursor-resource" title="함수"><span class="kb f">f</span>load_cursor_resource</a><a href="api.html#win32--window-position" title="구조체"><span class="kb t">S</span>window_position</a><a href="api.html#win32--parse-window-position" title="함수"><span class="kb f">f</span>parse_window_position</a><a href="api.html#win32--placement-in-screen-range" title="함수"><span class="kb f">f</span>placement_in_screen_range</a><a href="api.html#win32--startup-error-config" title="구조체"><span class="kb t">S</span>startup_error_config</a><a href="api.html#win32--window-presentation" title="열거형"><span class="kb e">E</span>window_presentation</a><a href="api.html#win32--backdrop-status" title="열거형"><span class="kb e">E</span>backdrop_status</a><a href="api.html#win32--backdrop-report" title="구조체"><span class="kb t">S</span>backdrop_report</a><a href="api.html#win32--taskbar-status" title="열거형"><span class="kb e">E</span>taskbar_status</a><a href="api.html#win32--taskbar-report" title="구조체"><span class="kb t">S</span>taskbar_report</a><a href="api.html#win32--jump-list-status" title="열거형"><span class="kb e">E</span>jump_list_status</a><a href="api.html#win32--jump-list-report" title="구조체"><span class="kb t">S</span>jump_list_report</a><a href="api.html#win32--tray-status" title="열거형"><span class="kb e">E</span>tray_status</a><a href="api.html#win32--tray-report" title="구조체"><span class="kb t">S</span>tray_report</a><a href="api.html#win32--hotkey-status" title="열거형"><span class="kb e">E</span>hotkey_status</a><a href="api.html#win32--hotkey-report" title="구조체"><span class="kb t">S</span>hotkey_report</a><a href="api.html#win32--app-identity" title="구조체"><span class="kb t">S</span>app_identity</a><a href="api.html#win32--unregister-app-identity" title="함수"><span class="kb f">f</span>unregister_app_identity</a><a href="api.html#win32--acrylic-accent-style" title="구조체"><span class="kb t">S</span>acrylic_accent_style</a><a href="api.html#win32--window-config" title="구조체"><span class="kb t">S</span>window_config</a><a href="api.html#win32--window-delegate" title="클래스"><span class="kb t">C</span>window_delegate</a><a href="api.html#win32--window-environment" title="구조체"><span class="kb t">S</span>window_environment</a><a href="api.html#win32--run-application-window" title="함수"><span class="kb f">f</span>run_application_window</a><a href="api.html#win32--enable-per-monitor-dpi-awareness" title="함수"><span class="kb f">f</span>enable_per_monitor_dpi_awareness</a><a href="api.html#win32--com-sta-scope" title="클래스"><span class="kb t">C</span>com_sta_scope</a><a href="api.html#win32--command-line-arguments" title="함수"><span class="kb f">f</span>command_line_arguments</a></div>
           </div>

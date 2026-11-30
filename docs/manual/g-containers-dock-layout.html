@@ -112,7 +112,7 @@
         <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl"><code>layout.root.key</code>는 "root"로 남지 않는다</span>가장자리 놓기가 일어나면 원래 그룹이 자식으로 내려가고 분할이 그 자리를 이어받는다. 위 tree에서 <code>layout.root.key</code>는 <code>dock-2</code>다. 예제의 두 번째 명령이 <code>"root"</code>를 쓸 수 있는 것은 첫 분할이 원래 그룹을 자식으로 내리면서 key를 그대로 두기 때문이다. 그룹이 비면 그 key도 사라진다. 앱은 <code>"root"</code>를 박아 두지 말고 그때의 <code>layout.root.key</code>나, 패널이 든 그룹의 key를 읽는다.</div></div>
 
         <h3>2. dock element를 짓는다</h3>
-        <div class="code" data-lang="cpp" data-src="examples/selected_nodes/scene.cpp:15-29" data-path="examples/selected_nodes/scene.cpp" data-start="15"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/selected_nodes/scene.cpp:19-33" data-path="examples/selected_nodes/scene.cpp" data-start="19"><script type="text/plain">
         luil::dock_config dock {};
         dock.owner = u8"selected";
         dock.layout = state.dock;
@@ -122,10 +122,10 @@
             if (panel == u8"editor")
                 return std::make_unique<luil::text_input_element>(luil::ui_element_id { kind_sample }, luil::make_text_input_view(state.sample, state.composition, target_sample), luil::text_input_config {});
             if (panel == u8"inspector")
-                return label(u8"탭을 끌어 합치거나 패널 가장자리에 놓아 분할합니다.");
+                return label(u8"dock/inspector", u8"탭을 끌어 합치거나 패널 가장자리에 놓아 분할합니다.");
             if (panel == u8"notes")
-                return label(u8"떠 있는 패널입니다. 탭을 다른 그룹에 놓으면 다시 붙습니다.");
-            return label(u8"합자 caret: LUIL_ENABLE_TEXT_SHAPING을 켠 글꼴의 GDEF 좌표를 사용합니다.");
+                return label(u8"dock/notes", u8"떠 있는 패널입니다. 탭을 다른 그룹에 놓으면 다시 붙습니다.");
+            return label(u8"dock/" + panel, u8"합자 caret: LUIL_ENABLE_TEXT_SHAPING을 켠 글꼴의 GDEF 좌표를 사용합니다.");
         };
         column->add_flexible(std::make_unique<luil::dock_element>(std::move(dock)));
 </script></div>

@@ -125,7 +125,7 @@
           <ul>
             <li><code>row->add(std::move(icon_button), 30.0f)</code>의 30은 줄 방향(가로)의 길이이고 논리 픽셀이다.</li>
             <li>줄의 교차축 정렬은 기본인 <code>stretch</code>다. 예제는 이 줄을 높이 30으로 담으므로(<code>column->add(std::move(row), 30.0f)</code>) 버튼은 30×30 칸이 되고, 글리프는 칸 한가운데에 그려진다.</li>
-            <li>왜 <code>add_fit</code>이 아닌가. <code>add_fit</code>은 자식에게 <code>preferred_size</code>를 묻는데, <code>button_element</code>는 그 답을 재정의하지 않아 "크기를 말하지 않는다"가 된다. 답이 없는 자식은 맞춤 항목에서 0이다 (<code>ui_element.h:1384-1391</code>).</li>
+            <li>왜 <code>add_fit</code>이 아닌가. <code>add_fit</code>은 자식에게 <code>preferred_size</code>를 묻는데, <code>button_element</code>는 그 답을 재정의하지 않아 "크기를 말하지 않는다"가 된다. 답이 없는 자식은 맞춤 항목에서 0이다 (<code>ui_element.h:1386-1393</code>).</li>
           </ul>
         </div>
 

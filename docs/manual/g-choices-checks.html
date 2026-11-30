@@ -97,7 +97,7 @@
 
         <h3>3. 체크를 짓는 도우미를 만들어 담는다</h3>
         <div class="walk side">
-          <div class="code" data-lang="cpp" data-src="examples/widgets/choices_section.cpp:64-81" data-path="examples/widgets/choices_section.cpp" data-start="64"><script type="text/plain">
+          <div class="code" data-lang="cpp" data-src="examples/widgets/choices_section.cpp:63-80" data-path="examples/widgets/choices_section.cpp" data-start="63"><script type="text/plain">
         // 낱개 컨트롤 셋: 같은 element를 style만 바꿔 쓴다.
         // 상태는 앱 것이고 element는 "뒤집자"는 메시지만 낸다 — 스스로 바뀌지 않는다.
         const auto make_check = [](std::u8string owner, const luil::check_style style, std::u8string label, const bool checked) {
@@ -118,11 +118,11 @@
         const float checks_height { 3.0f * luil::check_row_height };
 </script></div>
           <ol class="walk-steps-src">
-            <li data-lines="66-74" data-title="체크 하나를 짓는 람다">owner, <code>style</code>, 라벨, 켜짐을 받아 <code>check_config</code>를 채우고 <code>check_element</code>를 만든다. <code>style</code>이 인자라서 모양마다 도우미를 따로 쓰지 않는다.</li>
-            <li data-lines="71-72" data-title="켜짐과 누름">켜짐은 앱 상태에서 받은 <code>checked</code>다. 누름은 <code>make_message_action</code>이 만든 <code>toggle</code> 액션이고, 눌리면 <code>check_intent { owner }</code>를 낸다. owner를 설정에 한 번 복사하고 메시지에 한 번 옮겨 싣는다(68행, 72행).</li>
-            <li data-lines="76-77" data-title="담을 stack">체크 셋을 세로로 담을 stack이다. 체크마다 줄을 나눠 담는다.</li>
-            <li data-lines="78-80" data-title="세 줄">owner, <code>style</code>, 라벨, 앱 상태만 다르다. 셋 모두 <code>check_row_height</code>(24)로 담는다.</li>
-            <li data-lines="81" data-title="섹션의 높이">stack은 측정 단계가 없어 섹션이 자기 높이를 돌려준다 (<code>app.cpp:194</code>). 세 줄이므로 <code>3.0f * check_row_height</code>다.</li>
+            <li data-lines="65-73" data-title="체크 하나를 짓는 람다">owner, <code>style</code>, 라벨, 켜짐을 받아 <code>check_config</code>를 채우고 <code>check_element</code>를 만든다. <code>style</code>이 인자라서 모양마다 도우미를 따로 쓰지 않는다.</li>
+            <li data-lines="70-71" data-title="켜짐과 누름">켜짐은 앱 상태에서 받은 <code>checked</code>다. 누름은 <code>make_message_action</code>이 만든 <code>toggle</code> 액션이고, 눌리면 <code>check_intent { owner }</code>를 낸다. owner를 설정에 한 번 복사하고 메시지에 한 번 옮겨 싣는다(68행, 72행).</li>
+            <li data-lines="75-76" data-title="담을 stack">체크 셋을 세로로 담을 stack이다. 체크마다 줄을 나눠 담는다.</li>
+            <li data-lines="77-79" data-title="세 줄">owner, <code>style</code>, 라벨, 앱 상태만 다르다. 셋 모두 <code>check_row_height</code>(24)로 담는다.</li>
+            <li data-lines="80" data-title="섹션의 높이">stack은 측정 단계가 없어 섹션이 자기 높이를 돌려준다 (<code>app.cpp:194</code>). 세 줄이므로 <code>3.0f * check_row_height</code>다.</li>
           </ol>
         </div>
         <div class="prose">

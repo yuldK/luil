@@ -102,7 +102,7 @@
         <h3>2. 슬라이더를 짓는다</h3>
         <div class="prose"><p>값을 <code>value</code>에 싣고 메시지를 짓는 factory 둘을 단다. <code>slider_element</code>에 툴팁을 달고, 높이는 <code>height_for</code>로, 폭은 담는 쪽에서 준다.</p></div>
         <div class="walk side">
-          <div class="code" data-lang="cpp" data-src="examples/widgets/status_section.cpp:38-48" data-path="examples/widgets/status_section.cpp" data-start="38"><script type="text/plain">
+          <div class="code" data-lang="cpp" data-src="examples/widgets/status_section.cpp:39-49" data-path="examples/widgets/status_section.cpp" data-start="39"><script type="text/plain">
         // slider가 정하고 progress가 보여 주는 **하나의 값**이다.
         // 컨트롤과 표시가 같은 앱 상태를 나눠 보는 것이 이 줄의 전부다.
         luil::slider_config slider {};
@@ -116,9 +116,9 @@
         column->add(std::move(slider_element), { .length = slider_height, .cross_length = 220.0f });
 </script></div>
           <ol class="walk-steps-src">
-            <li data-lines="40-42" data-title="값과 델타">앱 상태를 <code>value</code>에 싣고, <code>change</code>가 델타를 앱 메시지로 싼다. 범위는 기본인 0..1이다.</li>
-            <li data-lines="43-44" data-title="절대 메시지">보조 기술의 값 정하기는 목표 값을 <code>change_to</code>로 나른다. 없으면 Windows UIA에서 읽기 전용이다.</li>
-            <li data-lines="45-48" data-title="이름과 자리">툴팁이 곧 접근 이름이 된다. 높이는 <code>height_for</code>가 늘 20 논리 픽셀(<code>slider_row_height</code>)로 답하고, 폭 220은 담는 쪽이 준다.</li>
+            <li data-lines="41-43" data-title="값과 델타">앱 상태를 <code>value</code>에 싣고, <code>change</code>가 델타를 앱 메시지로 싼다. 범위는 기본인 0..1이다.</li>
+            <li data-lines="44-45" data-title="절대 메시지">보조 기술의 값 정하기는 목표 값을 <code>change_to</code>로 나른다. 없으면 Windows UIA에서 읽기 전용이다.</li>
+            <li data-lines="46-49" data-title="이름과 자리">툴팁이 곧 접근 이름이 된다. 높이는 <code>height_for</code>가 늘 20 논리 픽셀(<code>slider_row_height</code>)로 답하고, 폭 220은 담는 쪽이 준다.</li>
           </ol>
         </div>
         <div class="prose">
@@ -132,7 +132,7 @@
         <h3>3. 같은 값을 프로그레스 바와 퍼센트로 보인다</h3>
         <div class="prose"><p>프로그레스 바는 받은 값을 그리기만 한다. 가로 stack 한 줄에 바와 퍼센트 레이블을 두면, 바가 남는 폭을 갖고 레이블은 고정 폭 40을 받는다.</p></div>
         <div class="walk side">
-          <div class="code" data-lang="cpp" data-src="examples/widgets/status_section.cpp:50-72" data-path="examples/widgets/status_section.cpp" data-start="50"><script type="text/plain">
+          <div class="code" data-lang="cpp" data-src="examples/widgets/status_section.cpp:51-73" data-path="examples/widgets/status_section.cpp" data-start="51"><script type="text/plain">
         // 진행률 줄: 막대가 남는 폭을 갖고 오른쪽에 백분율 라벨을 둔다.
         const int steps { static_cast<int>(state.progress * 100.0f + 0.5f) };
         luil::progress_config progress {};
@@ -158,9 +158,9 @@
         column->add(std::move(row), row_height);
 </script></div>
           <ol class="walk-steps-src">
-            <li data-lines="50-54" data-title="같은 값">슬라이더가 쓰는 <code class="free">state.progress</code>를 그대로 싣는다. 반올림한 퍼센트(<code class="free">steps</code>)는 레이블에만 쓴다. 바의 두께는 6 논리 픽셀이다.</li>
-            <li data-lines="56-61" data-title="남는 폭">가로 stack 한 줄을 지어 바를 <code>add_flexible</code>로 넣는다. 바가 남는 폭을 갖고, 레이블은 오른쪽에 선다.</li>
-            <li data-lines="63-72" data-title="퍼센트 레이블">텍스트는 앱이 짓는다. 줄 높이는 레이블의 <code>height_for</code>가 정하고, 바는 그 줄의 가운데에 눕는다.</li>
+            <li data-lines="51-55" data-title="같은 값">슬라이더가 쓰는 <code class="free">state.progress</code>를 그대로 싣는다. 반올림한 퍼센트(<code class="free">steps</code>)는 레이블에만 쓴다. 바의 두께는 6 논리 픽셀이다.</li>
+            <li data-lines="57-62" data-title="남는 폭">가로 stack 한 줄을 지어 바를 <code>add_flexible</code>로 넣는다. 바가 남는 폭을 갖고, 레이블은 오른쪽에 선다.</li>
+            <li data-lines="64-73" data-title="퍼센트 레이블">텍스트는 앱이 짓는다. 줄 높이는 레이블의 <code>height_for</code>가 정하고, 바는 그 줄의 가운데에 눕는다.</li>
           </ol>
         </div>
 

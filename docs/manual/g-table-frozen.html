@@ -82,7 +82,7 @@
           <p>메시지는 실을 값이 없는 빈 구조체이고, 앱이 받으면 <code>freeze_path_</code>를 뒤집는다. 주석대로 보기 상태라 실행 취소 기록에 들지 않는다.</p>
         </div>
         <h3>2. 스위치를 단다</h3>
-<div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1126-1135" data-path="examples/demo/workbench_page.cpp" data-start="1126"><script type="text/plain">
+<div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1127-1136" data-path="examples/demo/workbench_page.cpp" data-start="1127"><script type="text/plain">
         // 경로 열 고정이다. 눌러도 실행 취소 걸음은 쌓이지 않는다 (보기 상태). 서 있는지는 창이 넓어야 하므로 UIA로 되읽는다.
         luil::check_config freeze_config {};
         freeze_config.owner = u8"workbench-freeze";
@@ -112,7 +112,7 @@
           <p>메시지를 받으면 <code>freeze_path_</code>를 뒤집고 처리했다고 <code>true</code>를 돌려준다. 다음 frame의 테이블이 새 값을 싣는다. 실행 취소 걸음을 만드는 <code>commit_step</code>을 부르지 않으므로 스위치를 눌러도 걸음이 쌓이지 않는다.</p>
         </div>
         <h3>4. 테이블에 싣는다</h3>
-<div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1253-1256" data-path="examples/demo/workbench_page.cpp" data-start="1253"><script type="text/plain">
+<div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1254-1257" data-path="examples/demo/workbench_page.cpp" data-start="1254"><script type="text/plain">
         table.scroll_x = changes_scroll_x_;
         table.frozen_columns = freeze_path_ ? 1u : 0u;
         table.scroll_horizontal = [](const float delta) { return luil::make_app_action(workbench_change_scroll_x_intent { delta }); };

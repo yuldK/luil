@@ -115,7 +115,7 @@
 
         <h3>2. 부모 메뉴와 자식 popup을 짓는다</h3>
         <div class="walk side">
-          <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1420-1469" data-path="examples/demo/workbench_page.cpp" data-start="1420"><script type="text/plain">
+          <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1421-1477" data-path="examples/demo/workbench_page.cpp" data-start="1421"><script type="text/plain">
         // 정렬 하위 메뉴다. 라디오 항목이 지금 정렬 열을, 체크 항목이 방향을 보인다.
         std::vector<luil::menu_item_config> sort_items {
             { .key = u8"sort:path", .label = u8"경로", .kind = luil::menu_item_kind::radio, .checked = sort_column_ == u8"path" },
@@ -148,7 +148,14 @@
             submenu_y += luil::menu_row_height();
         }
 
-        const auto dismiss = [](luil::win32::popup_dismiss_reason) { return luil::make_app_action(workbench_menu_close_intent {}); };
+        const auto dismiss = [](luil::popup_dismiss_reason) { return luil::make_app_action(workbench_menu_close_intent {}); };
+        // 하위 메뉴의 Esc는 그 한 단계만 닫는다. host는 Esc를 맨 위 자식 popup의 닫힘으로 먼저 보내므로, 여기서 전체 닫기를
+        // 내면 메뉴가 통째로 닫힌다. 그 밖의 계기(밖 누름·창 이동)는 메뉴 전체를 닫는다.
+        const auto child_dismiss = [](const luil::popup_dismiss_reason reason) {
+            if (reason == luil::popup_dismiss_reason::escape_key)
+                return luil::make_app_action(workbench_submenu_intent {});
+            return luil::make_app_action(workbench_menu_close_intent {});
+        };
         popups.push_back(luil::make_menu_popup(
             std::move(menu), { .id = u8"workbench-menu", .x = menu_x_ / scale, .y = menu_y_ / scale, .width = workbench_menu_width, .scale = scale, .dismiss = dismiss }));
         if (submenu_ == sort_submenu)
@@ -162,17 +169,17 @@
             child.parent_surface = u8"workbench-menu";
             child.anchor_key = std::u8string { sort_submenu };
             popups.push_back(luil::make_menu_popup(std::move(child),
-                { .id = u8"workbench-sort-menu", .anchor = u8"workbench-menu", .x = workbench_menu_width, .y = submenu_y - luil::menu_padding, .scale = scale, .dismiss = dismiss }));
+                { .id = u8"workbench-sort-menu", .anchor = u8"workbench-menu", .x = workbench_menu_width, .y = submenu_y - luil::menu_padding, .scale = scale, .dismiss = child_dismiss }));
         }
         return popups;
     }
 </script></div>
           <ol class="walk-steps-src">
-            <li data-lines="1420-1427" data-title="하위 항목">라디오 셋과 체크 하나다. <code>checked</code>는 앱 상태에서 바로 계산한다. 체크 항목은 <code>separator_above</code>로 라디오 그룹과 가른다.</li>
-            <li data-lines="1429-1439" data-title="부모 메뉴">"정렬" 항목에 <code>children</code>을 준다. 그러면 오른쪽에 ›를 그리고 클릭·Enter·→·hover가 <code>select</code> 대신 <code>open_submenu(key)</code>를 낸다. <code>opened_key</code>는 앱이 든 열림 경로다. 그 항목은 강조로 그려지고 보조 기술에 펼침으로 읽힌다.</li>
-            <li data-lines="1441-1450" data-title="자식의 y">붙을 항목 줄의 위 끝을 센다. <code>menu_padding</code>에서 시작해 구분선마다 <code>menu_separator_height</code>, 앞 항목마다 <code>menu_row_height()</code>를 더한다. 상수 <code>menu_item_height</code>가 아니라 함수를 써야 큰 글자에서 어긋나지 않는다.</li>
-            <li data-lines="1452-1454" data-title="부모 popup">컨텍스트 메뉴답게 자리는 우클릭 좌표 ÷ 배율이다. <code>dismiss</code> 하나를 부모와 자식이 함께 쓴다. 어느 계기든 메뉴 전체를 닫는다.</li>
-            <li data-lines="1455-1467" data-title="자식 popup">자식 메뉴에는 <code>depth = 1</code>, <code>parent_surface</code>(부모 popup id), <code>anchor_key</code>(연 항목 키), <code>close_submenu</code>를 준다. popup의 <code>anchor</code>는 부모 popup id이고, <code>x</code>는 부모 폭, <code>y</code>는 줄의 위 끝에서 <code>menu_padding</code>을 뺀 값이다. 그래야 자식의 첫 줄이 부모의 그 줄과 나란하다.</li>
+            <li data-lines="1421-1428" data-title="하위 항목">라디오 셋과 체크 하나다. <code>checked</code>는 앱 상태에서 바로 계산한다. 체크 항목은 <code>separator_above</code>로 라디오 그룹과 가른다.</li>
+            <li data-lines="1430-1440" data-title="부모 메뉴">"정렬" 항목에 <code>children</code>을 준다. 그러면 오른쪽에 ›를 그리고 클릭·Enter·→·hover가 <code>select</code> 대신 <code>open_submenu(key)</code>를 낸다. <code>opened_key</code>는 앱이 든 열림 경로다. 그 항목은 강조로 그려지고 보조 기술에 펼침으로 읽힌다.</li>
+            <li data-lines="1442-1451" data-title="자식의 y">붙을 항목 줄의 위 끝을 센다. <code>menu_padding</code>에서 시작해 구분선마다 <code>menu_separator_height</code>, 앞 항목마다 <code>menu_row_height()</code>를 더한다. 상수 <code>menu_item_height</code>가 아니라 함수를 써야 큰 글자에서 어긋나지 않는다.</li>
+            <li data-lines="1453-1462" data-title="부모 popup">컨텍스트 메뉴답게 자리는 우클릭 좌표 ÷ 배율이다. <code>dismiss</code> 하나를 부모와 자식이 함께 쓴다. 어느 계기든 메뉴 전체를 닫는다.</li>
+            <li data-lines="1463-1475" data-title="자식 popup">자식 메뉴에는 <code>depth = 1</code>, <code>parent_surface</code>(부모 popup id), <code>anchor_key</code>(연 항목 키), <code>close_submenu</code>를 준다. popup의 <code>anchor</code>는 부모 popup id이고, <code>x</code>는 부모 폭, <code>y</code>는 줄의 위 끝에서 <code>menu_padding</code>을 뺀 값이다. 그래야 자식의 첫 줄이 부모의 그 줄과 나란하다.</li>
           </ol>
         </div>
         <div class="prose">

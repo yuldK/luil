@@ -351,7 +351,7 @@ namespace sample {
 </script>
         <div class="prose">
           <ul>
-            <li>예제 앱 가운데 <code>media_player</code>를 쓰는 것은 없다. 위 조각은 설계 문서의 꼴을 공개 헤더에 맞춰 컴파일되게 옮긴 것이고, 저장소의 실기 테스트(<code>selected_nodes_tests.cpp:1434</code>)가 같은 순서로 <code>create</code> → <code>open</code> → <code>set_video_bounds</code>를 부른다.</li>
+            <li>예제 앱 가운데 <code>media_player</code>를 쓰는 것은 없다. 위 조각은 설계 문서의 꼴을 공개 헤더에 맞춰 컴파일되게 옮긴 것이고, 저장소의 실기 테스트(<code>selected_nodes_tests.cpp:1443</code>)가 같은 순서로 <code>create</code> → <code>open</code> → <code>set_video_bounds</code>를 부른다.</li>
             <li><strong>라이브러리는 <code>set_video_bounds</code>를 부르지 않는다.</strong> <code>video_element</code>의 헤더 주석은 UI thread가 부르는 것처럼 읽히지만 호출처는 테스트뿐이다. 앱의 <code>on_native_frame</code>이 부른다.</li>
             <li>재생 버튼을 UI thread에서 바로 처리하려면 <code>app_ui_command</code>와 <code>execute_app_ui_command</code>를 쓴다. 전체 조각은 <a class="xref" href="g-media-native-video.html">네이티브 비디오 표면 붙이기</a>에 있다.</li>
             <li>표면은 네이티브 자식이라 luil이 그 위에 그리지 못한다. popup·modal에 가려야 하면 앱이 <code>set_video_bounds(…, false)</code>로 감춘다.</li>
@@ -366,7 +366,7 @@ namespace sample {
         </header>
 
         <h3 id="config-video"><code>video_config</code>와 <code>video_element</code></h3>
-        <div class="code" data-lang="cpp" data-src="include/luil/ui/video_element.h:7-28" data-path="include/luil/ui/video_element.h" data-start="7"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/video_element.h:7-29" data-path="include/luil/ui/video_element.h" data-start="7"><script type="text/plain">
     struct video_config
     {
         std::u8string name {};
@@ -376,7 +376,8 @@ namespace sample {
     };
 
     // frame이 있으면 원본 비율로 그리고 같은 영역에 overlay를 배치한다.
-    // 네이티브 표면만 쓸 때는 빈 frame을 넘긴다. UI thread(Windows·macOS)가 이 bounds로 media_player::set_video_bounds를 부른다.
+    // 네이티브 표면만 쓸 때는 빈 frame을 넘긴다. 그때는 **앱이** UI thread(Windows·macOS)에서 배치 뒤 이 element의 bounds로
+    // media_player::set_video_bounds를 부른다. 라이브러리는 대신 부르지 않는다.
     // HWND는 tree에 담지 않는다. 플랫폼·재생기 수명은 앱의 UI thread가 소유한다.
     class video_element final : public ui_element
     {
@@ -796,19 +797,19 @@ namespace sample {
         </header>
         <div class="hdr-list">
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/text/srt.h" target="_blank" rel="noopener">include/luil/text/srt.h</a><span class="n">최상위 기호 3</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/text/srt.h" target="_blank" rel="noopener">include/luil/text/srt.h</a><span class="n">최상위 기호 3</span></div>
             <div class="hdr-syms"><a href="api.html#subtitle-cue" title="구조체"><span class="kb t">S</span>subtitle_cue</a><a href="api.html#read-srt" title="함수"><span class="kb f">f</span>read_srt</a><a href="api.html#subtitle-at" title="함수"><span class="kb f">f</span>subtitle_at</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/video_element.h" target="_blank" rel="noopener">include/luil/ui/video_element.h</a><span class="n">최상위 기호 2</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/ui/video_element.h" target="_blank" rel="noopener">include/luil/ui/video_element.h</a><span class="n">최상위 기호 2</span></div>
             <div class="hdr-syms"><a href="api.html#video-config" title="구조체"><span class="kb t">S</span>video_config</a><a href="api.html#video-element" title="클래스"><span class="kb t">C</span>video_element</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/win32/media_player.h" target="_blank" rel="noopener">include/luil/win32/media_player.h</a><span class="n">최상위 기호 4</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/win32/media_player.h" target="_blank" rel="noopener">include/luil/win32/media_player.h</a><span class="n">최상위 기호 4</span></div>
             <div class="hdr-syms"><a href="api.html#win32--media-state" title="열거형"><span class="kb e">E</span>media_state</a><a href="api.html#win32--media-event" title="구조체"><span class="kb t">S</span>media_event</a><a href="api.html#win32--media-player-config" title="구조체"><span class="kb t">S</span>media_player_config</a><a href="api.html#win32--media-player" title="클래스"><span class="kb t">C</span>media_player</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/win32/video_frame_player.h" target="_blank" rel="noopener">include/luil/win32/video_frame_player.h</a><span class="n">최상위 기호 2</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/win32/video_frame_player.h" target="_blank" rel="noopener">include/luil/win32/video_frame_player.h</a><span class="n">최상위 기호 2</span></div>
             <div class="hdr-syms"><a href="api.html#win32--video-frame-statistics" title="구조체"><span class="kb t">S</span>video_frame_statistics</a><a href="api.html#win32--video-frame-player" title="클래스"><span class="kb t">C</span>video_frame_player</a></div>
           </div>
         </div>

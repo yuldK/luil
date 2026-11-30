@@ -44,7 +44,7 @@
           </table>
         </div>
         <div class="prose">
-          <p>누른 채 둔 키가 자동 반복으로 거듭 와도 명령은 한 번만 실행한다. 저장소의 데모는 범위를 <code>window</code>로만 쓴다 (<code>examples/demo_main.cpp:1462</code>). 이 가이드의 코드는 저장소 예제가 아니라 직접 쓴 것이다.</p>
+          <p>누른 채 둔 키가 자동 반복으로 거듭 와도 명령은 한 번만 실행한다. 저장소의 데모는 범위를 <code>window</code>로만 쓴다 (<code>examples/demo_main.cpp:1474</code>). 이 가이드의 코드는 저장소 예제가 아니라 직접 쓴 것이다.</p>
         </div>
       </section>
 
@@ -156,7 +156,7 @@ namespace sample {
             <li>가둠은 <code>ui_tree::focus_trap()</code>으로 안다. 키보드 포커스는 <code>interaction_snapshot::focused</code>의 kind로 안다.</li>
             <li><code>key_pressed_event::repeat</code>는 누르고 있는 동안의 자동 반복이다. <code>match_command</code>는 <code>repeat</code>를 보지 않고 controller도 거르지 않는다(열린 메뉴의 Enter만 예외다). 헤더 주석이 한 번만 반응할 단축키가 거른다고 앱 몫으로 둔 칸이다.</li>
             <li>위 코드는 반복으로 온 키를 모두 버린다. "확대"처럼 반복이 뜻이 있는 명령이 있으면 이 줄을 빼거나, 판정 뒤에서 명령마다 거른다.</li>
-            <li>다이얼로그 뒤의 문서가 Ctrl+Z로 되돌아가지 않게 하는 길은 둘이다. <code>modal</code>을 넘겨 <code>window</code> 명령이 맞지 않게 하거나, 데모의 탭 페이지(<code>tabs_page::route_key</code>)처럼 가둠이 서면 아예 맞추지 않는다 (<code>examples/demo/tabs_page.cpp:616</code>, <a class="xref" href="undo.html#s8">앱 수준 실행 취소의 명령표와 키 경로</a>).</li>
+            <li>다이얼로그 뒤의 문서가 Ctrl+Z로 되돌아가지 않게 하는 길은 둘이다. <code>modal</code>을 넘겨 <code>window</code> 명령이 맞지 않게 하거나, 데모의 탭 페이지(<code>tabs_page::route_key</code>)처럼 가둠이 서면 아예 맞추지 않는다 (<code>examples/demo/tabs_page.cpp:619</code>, <a class="xref" href="undo.html#s8">앱 수준 실행 취소의 명령표와 키 경로</a>).</li>
           </ul>
         </div>
       </section>

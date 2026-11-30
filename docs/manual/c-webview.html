@@ -170,7 +170,7 @@
             return std::make_unique<luil::webview_element>(luil::ui_element_id { luil::ui_element_kind::webview, webview_id() }, std::move(placeholder));
         };
 </script></div>
-        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:978-982" data-path="examples/demo_main.cpp" data-start="978"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:982-986" data-path="examples/demo_main.cpp" data-start="982"><script type="text/plain">
                 // 웹뷰도 어느 페이지에서든 실려 있다. 페이지를 떠났다고 목록에서
                 // 빼면 웹뷰가 사라지고 읽던 문서도 함께 사라진다 — 자리표가 없는
                 // frame에서는 그 자리가 없어 저절로 감춰질 뿐이다.
@@ -377,11 +377,12 @@ if (hub) {
         </header>
 
         <h3 id="config-slot"><code>webview_config</code></h3>
-        <div class="code" data-lang="cpp" data-src="include/luil/ui/webview_element.h:9-29" data-path="include/luil/ui/webview_element.h" data-start="9"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/webview_element.h:9-30" data-path="include/luil/ui/webview_element.h" data-start="9"><script type="text/plain">
     struct webview_config
     {
-        // 이 자리가 가리키는 웹뷰다 (`ui_webview::id`).
-        // 비어 있으면 자리만 차지하고 아무 웹뷰도 붙지 않는다.
+        // 이 자리가 가리키는 웹뷰다 (`ui_webview::id`). 읽는 사람을 위한 기록이다.
+        //  - **host는 이 값을 읽지 않는다.** 웹뷰는 element id(`ui_element_kind::webview`, owner = `ui_webview::id`)로
+        //    자리를 찾는다. 웹뷰를 붙이려면 id의 owner를 맞춘다.
         std::u8string webview {};
         // 보조 기술이 읽을 이 영역의 이름이다.
         //  - **페이지 내용은 여기 없다.** 이 이름은 그 영역이 무엇인지를 말할 뿐이다.
@@ -927,15 +928,15 @@ if (hub) {
         </header>
         <div class="hdr-list">
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/app/webview.h" target="_blank" rel="noopener">include/luil/app/webview.h</a><span class="n">최상위 기호 6</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/app/webview.h" target="_blank" rel="noopener">include/luil/app/webview.h</a><span class="n">최상위 기호 6</span></div>
             <div class="hdr-syms"><a href="api.html#webview-event-kind" title="열거형"><span class="kb e">E</span>webview_event_kind</a><a href="api.html#webview-creation-failure" title="열거형"><span class="kb e">E</span>webview_creation_failure</a><a href="api.html#webview-event" title="구조체"><span class="kb t">S</span>webview_event</a><a href="api.html#webview-policy" title="구조체"><span class="kb t">S</span>webview_policy</a><a href="api.html#webview-layer" title="열거형"><span class="kb e">E</span>webview_layer</a><a href="api.html#ui-webview" title="구조체"><span class="kb t">S</span>ui_webview</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/webview_element.h" target="_blank" rel="noopener">include/luil/ui/webview_element.h</a><span class="n">최상위 기호 2</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/ui/webview_element.h" target="_blank" rel="noopener">include/luil/ui/webview_element.h</a><span class="n">최상위 기호 2</span></div>
             <div class="hdr-syms"><a href="api.html#webview-config" title="구조체"><span class="kb t">S</span>webview_config</a><a href="api.html#webview-element" title="클래스"><span class="kb t">C</span>webview_element</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/win32/webview.h" target="_blank" rel="noopener">include/luil/win32/webview.h</a><span class="n">최상위 기호 0</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/win32/webview.h" target="_blank" rel="noopener">include/luil/win32/webview.h</a><span class="n">최상위 기호 0</span></div>
             <p class="hdr-desc">옛 경로다. 웹뷰를 frame에 싣는 값은 플랫폼을 가리지 않으므로 `luil/app/webview.h`와 네임스페이스 `luil`로 옮겼다. 별칭의 뜻과 한계는 `luil/win32/app_host.h`와 같다.</p>
           </div>
         </div>

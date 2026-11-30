@@ -163,7 +163,7 @@
         const luil::combo_box_element* author_combo_ { nullptr };
 </script></div>
         <div class="walk side">
-          <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1380-1403" data-path="examples/demo/workbench_page.cpp" data-start="1380"><script type="text/plain">
+          <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1381-1404" data-path="examples/demo/workbench_page.cpp" data-start="1381"><script type="text/plain">
         // 작성자 칸은 편집형 콤보다. 치면 흉내 낸 서버에 후보를 묻고, 답이 오기 전에는 popup에 스피너가 돈다.
         //  - 후보 밖의 글도 확정할 수 있다. 형식이 틀리면 앱이 검증 글을 칸 아래에 둔다.
         //  - 닫힌 칸의 Esc는 마지막으로 확정한 작성자로 되돌린다.
@@ -190,10 +190,10 @@
         form->add(std::move(author), { .row = 1, .column = 1 });
 </script></div>
           <ol class="walk-steps-src">
-            <li data-lines="1384-1390" data-title="값">안쪽 텍스트 칸 설정(<code>input.placeholder</code>), 후보 상태, 강조 키, 검증 텍스트, 열림, popup 높이를 싣는다. 보이는 후보는 요소가 build마다 이 값으로 다시 거른다.</li>
-            <li data-lines="1391-1398" data-title="메시지">여닫기, 강조, 고르기, 확정, 되돌리기, 스크롤 둘. 모두 앱 메시지다.</li>
-            <li data-lines="1399-1400" data-title="텍스트와 id">텍스트 칸의 보기는 여느 텍스트 칸과 같다. root id의 owner에 <code>:input</code>을 붙인 것이 안쪽 텍스트 칸의 id다. kind는 같다.</li>
-            <li data-lines="1401-1403" data-title="이름과 포인터"><code>set_access_name</code>은 콤보의 접근 이름이 되지 않는다. 읽히는 것은 <code>input.placeholder</code>다. 포인터는 같은 frame의 popup 자리에만 쓴다.</li>
+            <li data-lines="1385-1391" data-title="값">안쪽 텍스트 칸 설정(<code>input.placeholder</code>), 후보 상태, 강조 키, 검증 텍스트, 열림, popup 높이를 싣는다. 보이는 후보는 요소가 build마다 이 값으로 다시 거른다.</li>
+            <li data-lines="1392-1399" data-title="메시지">여닫기, 강조, 고르기, 확정, 되돌리기, 스크롤 둘. 모두 앱 메시지다.</li>
+            <li data-lines="1400-1401" data-title="텍스트와 id">텍스트 칸의 보기는 여느 텍스트 칸과 같다. root id의 owner에 <code>:input</code>을 붙인 것이 안쪽 텍스트 칸의 id다. kind는 같다.</li>
+            <li data-lines="1402-1404" data-title="이름과 포인터"><code>set_access_name</code>은 콤보의 접근 이름이 되지 않는다. 읽히는 것은 <code>input.placeholder</code>다. 포인터는 같은 frame의 popup 자리에만 쓴다.</li>
           </ol>
         </div>
         <div class="prose">
@@ -204,10 +204,10 @@
         if (kind == kind_workbench_author_input)
             return target_workbench_author;
 </script></div>
-        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1411-1416" data-path="examples/demo/workbench_page.cpp" data-start="1411"><script type="text/plain">
-    std::vector<luil::win32::ui_popup> workbench_page::make_popups(const float scale) const
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1412-1417" data-path="examples/demo/workbench_page.cpp" data-start="1412"><script type="text/plain">
+    std::vector<luil::ui_popup> workbench_page::make_popups(const float scale) const
     {
-        std::vector<luil::win32::ui_popup> popups {};
+        std::vector<luil::ui_popup> popups {};
         // 작성자 후보 popup은 이번 frame에 배치한 콤보의 자리를 따라 선다.
         if (author_open_ && author_combo_ != nullptr)
             popups.push_back(author_combo_->suggestion_popup());
@@ -463,7 +463,7 @@ namespace sample {
         <div class="prose">
           <p>원천을 다른 thread의 작업으로 돌리는 앱은 <code>request_suggestions</code>를 주고, 편집을 반영한 뒤 <code>suggestion_request(token)</code>으로 요청 메시지를 만든다. 질의는 그 token에 <code>begin_combo_query</code>가 남긴 텍스트다. 칸의 텍스트는 앞 frame의 것일 수 있어서다.</p>
         </div>
-        <div class="code" data-lang="cpp" data-src="tests/combo_box_element_tests.cpp:162-176" data-path="tests/combo_box_element_tests.cpp" data-start="162"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="tests/combo_box_element_tests.cpp:170-184" data-path="tests/combo_box_element_tests.cpp" data-start="170"><script type="text/plain">
 TEST_CASE("Combo requests suggestions with the query stored for the token", "[ui][combo][async]")
 {
     luil::combo_box_config config {};
@@ -685,7 +685,7 @@ TEST_CASE("Combo suggestions reject stale and duplicate responses", "[ui][combo]
           </table>
         </div>
         <div class="prose small"><p>근거: <code>src/ui/combo_box_element.cpp</code>의 <code>on_key</code>(77–149줄). 열린 동안 텍스트 칸은 ↑↓·Page·Enter를 부모로 넘긴다(<code>navigation_keys_to_parent</code>, <code>src/ui/ui_interaction.cpp</code>의 <code>process_text_input_key</code>). 글자 찾기(typeahead)는 없다. 후보를 좁히는 것은 칸의 텍스트와 앱의 질의다.</p></div>
-        <div class="code" data-lang="cpp" data-src="tests/combo_box_element_tests.cpp:105-139" data-path="tests/combo_box_element_tests.cpp" data-start="105"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="tests/combo_box_element_tests.cpp:113-147" data-path="tests/combo_box_element_tests.cpp" data-start="113"><script type="text/plain">
 TEST_CASE("Combo navigation and Escape use the candidate and editing state", "[ui][combo]")
 {
     luil::combo_box_config config {};
@@ -906,11 +906,11 @@ TEST_CASE("Combo navigation and Escape use the candidate and editing state", "[u
         </header>
         <div class="hdr-list">
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/combo_box_element.h" target="_blank" rel="noopener">include/luil/ui/combo_box_element.h</a><span class="n">최상위 기호 6</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/ui/combo_box_element.h" target="_blank" rel="noopener">include/luil/ui/combo_box_element.h</a><span class="n">최상위 기호 6</span></div>
             <div class="hdr-syms"><a href="api.html#combo-suggestion" title="구조체"><span class="kb t">S</span>combo_suggestion</a><a href="api.html#combo-suggestion-state" title="구조체"><span class="kb t">S</span>combo_suggestion_state</a><a href="api.html#begin-combo-query" title="함수"><span class="kb f">f</span>begin_combo_query</a><a href="api.html#accept-combo-suggestions" title="함수"><span class="kb f">f</span>accept_combo_suggestions</a><a href="api.html#combo-box-config" title="구조체"><span class="kb t">S</span>combo_box_config</a><a href="api.html#combo-box-element" title="클래스"><span class="kb t">C</span>combo_box_element</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/field_popup.h" target="_blank" rel="noopener">include/luil/ui/field_popup.h</a><span class="n">최상위 기호 8</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/ui/field_popup.h" target="_blank" rel="noopener">include/luil/ui/field_popup.h</a><span class="n">최상위 기호 8</span></div>
             <div class="hdr-syms"><a href="api.html#field-popup-alignment" title="열거형"><span class="kb e">E</span>field_popup_alignment</a><a href="api.html#field-popup-anchor" title="구조체"><span class="kb t">S</span>field_popup_anchor</a><a href="api.html#field-popup-position" title="구조체"><span class="kb t">S</span>field_popup_position</a><a href="api.html#place-field-popup" title="함수"><span class="kb f">f</span>place_field_popup</a><a href="api.html#field-popup-key-handler" title="함수"><span class="kb f">f</span>field_popup_key_handler</a><a href="api.html#field-popup-side" title="열거형"><span class="kb e">E</span>field_popup_side</a><a href="api.html#field-popup-side-position" title="구조체"><span class="kb t">S</span>field_popup_side_position</a><a href="api.html#place-field-popup-at-side" title="함수"><span class="kb f">f</span>place_field_popup_at_side</a></div>
           </div>
         </div>

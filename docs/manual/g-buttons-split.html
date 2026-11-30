@@ -132,7 +132,7 @@
         <h3>3. 메뉴 popup을 짓는다</h3>
         <div class="code" data-lang="cpp" data-src="examples/demo/popups_page.cpp:90-109" data-path="examples/demo/popups_page.cpp" data-start="90"><script type="text/plain">
         // 필드 아래에 놓는 메뉴 popup이다. 자리는 `below`가 메뉴 크기를 잰 뒤에 정하고, 아래가 창 밖으로 넘치면 위로 뒤집힌다.
-        [[nodiscard]] luil::win32::ui_popup make_field_menu(
+        [[nodiscard]] luil::ui_popup make_field_menu(
             std::u8string owner, std::vector<luil::menu_item_config> items, const luil::rect_f& field, const luil::rect_f& surface, const float scale, const luil::popup_corner corner, const bool border)
         {
             luil::menu_config menu {};

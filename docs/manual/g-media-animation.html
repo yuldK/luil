@@ -108,7 +108,7 @@
         <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">frame마다 지금 시각을 넣지 않는다</span><code>playback.started</code>는 앱이 한 번 정해 드는 상태다. frame마다 새 시각을 넣으면 그릴 때의 시각과 거의 같아 경과가 늘 0에 가깝고, 이미지가 첫 장에 멈춘다. 채우지 않아도 시작 전이라 움직이지 않는다.</div></div>
 
         <h3>3. 이미지와 시계를 함께 싣는다</h3>
-        <div class="code" data-lang="cpp" data-src="examples/demo/images_page.cpp:463-465" data-path="examples/demo/images_page.cpp" data-start="463"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo/images_page.cpp:466-468" data-path="examples/demo/images_page.cpp" data-start="466"><script type="text/plain">
         auto picture { std::make_unique<luil::layer_element>(luil::ui_element_id { kind_layout, u8"images-picture" }) };
         picture->add(std::make_unique<luil::image_element>(luil::ui_element_id { kind_image_preview, u8"image" },
             luil::image_config { .fit = luil::image_fit::contain, .description = picture_name_, .animation = animation_, .playback = playback_ }));

@@ -133,7 +133,7 @@
           </ol>
         </div>
         <div class="prose">
-          <p>id는 앱 수명 동안 겹치지 않는 0 아닌 값이다. 데모는 카운터 하나를 요청마다 올린다. 같은 id는 한 번만 열리므로 같은 다이얼로그를 다시 열려면 새 id를 준다. 용도를 적는 자리는 앱 마음이다. 데모는 <code>file_dialog_purpose</code> 열거형(이미지·패치·파일 페이지)을 쓴다 (<code>demo_main.cpp:1302-1305</code>). 폴더·여러 파일·저장 버튼은 파일 페이지가 <code>dialog_pick_intent { kind }</code>를 내게 단 것이다 (<code>examples/demo/files_page.cpp:247-254</code>).</p>
+          <p>id는 앱 수명 동안 겹치지 않는 0 아닌 값이다. 데모는 카운터 하나를 요청마다 올린다. 같은 id는 한 번만 열리므로 같은 다이얼로그를 다시 열려면 새 id를 준다. 용도를 적는 자리는 앱 마음이다. 데모는 <code>file_dialog_purpose</code> 열거형(이미지·패치·파일 페이지)을 쓴다 (<code>demo_main.cpp:1306-1309</code>). 폴더·여러 파일·저장 버튼은 파일 페이지가 <code>dialog_pick_intent { kind }</code>를 내게 단 것이다 (<code>examples/demo/files_page.cpp:247-254</code>).</p>
         </div>
 
         <h3>2. 거르개에 "모든 파일"을 넣는다</h3>
@@ -203,10 +203,10 @@
         </div>
 
         <h3>4. 요청을 frame에 싣고 훅을 단다</h3>
-        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:990" data-path="examples/demo_main.cpp" data-start="990"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:994" data-path="examples/demo_main.cpp" data-start="994"><script type="text/plain">
                 frame->file_dialog = file_dialog_;
 </script></div>
-        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1503-1506" data-path="examples/demo_main.cpp" data-start="1503"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1515-1518" data-path="examples/demo_main.cpp" data-start="1515"><script type="text/plain">
             [[nodiscard]] luil::app_message make_file_dialog_message(const luil::file_dialog_result& result) override
             {
                 return luil::app_message { result };

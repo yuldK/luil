@@ -188,7 +188,7 @@
         <div class="prose">
           <ul>
             <li><code>change_to</code>의 인자는 목표 값이다. 앱은 그것을 그대로 상태에 넣는다. 델타를 더하지 않으므로 같은 메시지가 겹쳐도 결과가 같다.</li>
-            <li>폭과 높이를 <code>width_for</code>·<code>height_for</code>로 정해 담는다. <code>rating_element</code>는 <code>preferred_size</code>를 답하지 않으므로 <code>add_fit</code>으로 담으면 폭이 0이다(<code>ui_element.h:1390</code>).</li>
+            <li>폭과 높이를 <code>width_for</code>·<code>height_for</code>로 정해 담는다. <code>rating_element</code>는 <code>preferred_size</code>를 답하지 않으므로 <code>add_fit</code>으로 담으면 폭이 0이다(<code>ui_element.h:1392</code>).</li>
             <li>지금 값의 별을 다시 누르면 0으로 지운다(<code>clearable</code>, 기본 참). 드래그는 지우지 않는다.</li>
             <li>반 별(<code>rating_precision::half</code>)은 칸이 별의 절반 폭이고 칸 수가 2배다. 화살표 한 번이 0.5, Page가 한 별이다.</li>
             <li>값은 앱이 자른다. 별점은 그리기용으로만 [0, 별 수]로 자른다.</li>
@@ -783,7 +783,7 @@ TEST_CASE("Pressing a cell then walks the value with the arrow, page and end key
         </header>
         <div class="hdr-list">
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/rating_element.h" target="_blank" rel="noopener">include/luil/ui/rating_element.h</a><span class="n">최상위 기호 8</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/ui/rating_element.h" target="_blank" rel="noopener">include/luil/ui/rating_element.h</a><span class="n">최상위 기호 8</span></div>
             <div class="hdr-syms"><a href="api.html#rating-default-count" title="상수"><span class="kb ">k</span>rating_default_count</a><a href="api.html#rating-max-count" title="상수"><span class="kb ">k</span>rating_max_count</a><a href="api.html#rating-default-cell-size" title="상수"><span class="kb ">k</span>rating_default_cell_size</a><a href="api.html#rating-star-inset" title="상수"><span class="kb ">k</span>rating_star_inset</a><a href="api.html#rating-drag-start-distance" title="상수"><span class="kb ">k</span>rating_drag_start_distance</a><a href="api.html#rating-precision" title="열거형"><span class="kb e">E</span>rating_precision</a><a href="api.html#rating-config" title="구조체"><span class="kb t">S</span>rating_config</a><a href="api.html#rating-element" title="클래스"><span class="kb t">C</span>rating_element</a></div>
           </div>
         </div>

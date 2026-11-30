@@ -162,11 +162,11 @@
           </ol>
         </div>
         <div class="prose"><p>데모의 셸이 이 둘을 <code>logic_driver</code>의 <code>next_tick</code>과 <code>tick</code>에 잇는다. 셸은 다른 예고(사이드바 접힘, 페이지 전환 등)도 함께 다뤄 그중 가장 이른 것을 답한다.</p></div>
-        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1049-1051,1062-1064" data-path="examples/demo_main.cpp" data-start="1049"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1053-1055,1066-1068" data-path="examples/demo_main.cpp" data-start="1053"><script type="text/plain">
             [[nodiscard]] std::optional<std::chrono::steady_clock::time_point> next_tick() override
             {
                 std::optional<std::chrono::steady_clock::time_point> next { toasts_.next_expiry() };
-⋯@1062
+⋯@1066
             void tick(const std::chrono::steady_clock::time_point now) override
             {
                 toasts_.prune();

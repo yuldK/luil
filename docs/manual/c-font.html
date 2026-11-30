@@ -254,9 +254,12 @@ private:
         </div>
 
         <h3 id="usage-select">창의 UI·코드 폰트를 이름으로 고르기</h3>
-        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:933-935" data-path="examples/demo_main.cpp" data-start="933"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:933-938" data-path="examples/demo_main.cpp" data-start="933"><script type="text/plain">
                 // 코드 글꼴은 이름을 줘야 고정폭이 된다. 비워 두면 내장 UI 글꼴이다 (appearance.h).
-                // 변경 작업대의 차이 보기가 이 글꼴로 열을 맞춘다. Windows에 늘 있는 Consolas다.
+                // 변경 작업대의 차이 보기가 이 글꼴로 열을 맞춘다. 플랫폼마다 늘 있는 고정폭 가족이다.
+#if defined(__APPLE__)
+                frame->fonts.code_family = u8"Menlo";
+#else
                 frame->fonts.code_family = u8"Consolas";
 </script></div>
         <div class="prose">
@@ -314,7 +317,7 @@ TEST_CASE("System font sizes preserve nonlinear scaling and reject corrupt setti
         </header>
 
         <h3 id="config-fonts">읽기·찾기·등록 — <code>fonts.h</code></h3>
-        <div class="code tall" data-lang="cpp" data-src="include/luil/text/fonts.h:12-39" data-path="include/luil/text/fonts.h" data-start="12"><script type="text/plain">
+        <div class="code tall" data-lang="cpp" data-src="include/luil/text/fonts.h:12-41" data-path="include/luil/text/fonts.h" data-start="12"><script type="text/plain">
 namespace luil {
     // OS에 설치하지 않고 글꼴을 읽는다. 실패하거나 face_index가 잘못되면 nullptr다.
     // 반환값이 데이터를 소유하므로 원본 바이트·파일은 이후 유지할 필요가 없다.
@@ -328,9 +331,11 @@ namespace luil {
     // 설치된 글꼴 가족을 UTF-8 이름 순으로 돌려준다. 중복은 없고 조회 실패 시 빈 목록이다.
     [[nodiscard]] std::vector<std::u8string> installed_font_families();
 
-    // 기본 UI 글꼴을 앞에서부터 찾는다. 빈 목록이나 모두 없는 이름이면 Segoe UI다.
+    // 기본 UI 글꼴을 앞에서부터 찾는다. 빈 목록이나 모두 없는 이름이면 플랫폼의 기본 UI 가족이다
+    // (Windows는 Segoe UI).
     // 등록한 앱 가족(`register_font_family`)도 이름으로 찾으며 설치된 같은 이름보다 앞선다.
-    // 앱 시작 전에 지정한다. 이미 생성된 화면과 글꼴 객체는 자동으로 갱신하지 않는다.
+    // 앱 시작 전에 지정하는 것이 좋다. 글꼴 cache와 글 배치 cache는 비우므로 다음 배치부터 새 글꼴로 그리지만,
+    // 앱이 이미 쥔 SkTypeface·SkFont 객체는 바뀌지 않는다.
     void set_ui_typeface_families(std::vector<std::u8string> families);
 
     // 파일·바이트로 읽은 face 여럿을 OS에 설치하지 않고 한 가족 이름으로 등록한다.
@@ -437,9 +442,10 @@ namespace luil {
         </div>
 
         <h3 id="config-scale">글자 크기 — <code>font_scale.h</code></h3>
-        <div class="code" data-lang="cpp" data-src="include/luil/ui/font_scale.h:6-15" data-path="include/luil/ui/font_scale.h" data-start="6"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/font_scale.h:6-16" data-path="include/luil/ui/font_scale.h" data-start="6"><script type="text/plain">
     // 논리 글자 크기를 시스템 글자 크기로 바꾸고 화면 배율을 곱한다.
-    // Windows의 기본은 logical_size * display_scale다. 아이콘·여백에는 쓰지 않는다.
+    // 글자 크기 표(`set_system_font_sizes`)가 비어 있으면 logical_size * display_scale다. Windows host는 기본으로
+    // OS 텍스트 크기를 따라 표를 세운다 (`follow_text_scale`). 아이콘·여백에는 쓰지 않는다.
     [[nodiscard]] float scaled_font_size(float logical_size, float display_scale = 1.0f) noexcept;
 
     // 글과 고정 여백을 함께 담을 논리 높이다. 앱의 고정 높이 행을 만들 때 쓴다.
@@ -712,15 +718,15 @@ namespace luil {
         </header>
         <div class="hdr-list">
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/text/font_style.h" target="_blank" rel="noopener">include/luil/text/font_style.h</a><span class="n">최상위 기호 5</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/text/font_style.h" target="_blank" rel="noopener">include/luil/text/font_style.h</a><span class="n">최상위 기호 5</span></div>
             <div class="hdr-syms"><a href="api.html#font-weight" title="열거형"><span class="kb e">E</span>font_weight</a><a href="api.html#font-slant" title="열거형"><span class="kb e">E</span>font_slant</a><a href="api.html#font-style" title="구조체"><span class="kb t">S</span>font_style</a><a href="api.html#synthetic-bold-threshold" title="상수"><span class="kb ">k</span>synthetic_bold_threshold</a><a href="api.html#font-weight-value" title="함수"><span class="kb f">f</span>font_weight_value</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/text/fonts.h" target="_blank" rel="noopener">include/luil/text/fonts.h</a><span class="n">최상위 기호 7</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/text/fonts.h" target="_blank" rel="noopener">include/luil/text/fonts.h</a><span class="n">최상위 기호 7</span></div>
             <div class="hdr-syms"><a href="api.html#load-typeface-bytes" title="함수"><span class="kb f">f</span>load_typeface_bytes</a><a href="api.html#load-typeface-file" title="함수"><span class="kb f">f</span>load_typeface_file</a><a href="api.html#load-codicon-typeface" title="함수"><span class="kb f">f</span>load_codicon_typeface</a><a href="api.html#installed-font-families" title="함수"><span class="kb f">f</span>installed_font_families</a><a href="api.html#set-ui-typeface-families" title="함수"><span class="kb f">f</span>set_ui_typeface_families</a><a href="api.html#register-font-family" title="함수"><span class="kb f">f</span>register_font_family</a><a href="api.html#unregister-font-family" title="함수"><span class="kb f">f</span>unregister_font_family</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/font_scale.h" target="_blank" rel="noopener">include/luil/ui/font_scale.h</a><span class="n">최상위 기호 3</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/ui/font_scale.h" target="_blank" rel="noopener">include/luil/ui/font_scale.h</a><span class="n">최상위 기호 3</span></div>
             <div class="hdr-syms"><a href="api.html#scaled-font-size" title="함수"><span class="kb f">f</span>scaled_font_size</a><a href="api.html#text-line-height" title="함수"><span class="kb f">f</span>text_line_height</a><a href="api.html#set-system-font-sizes" title="함수"><span class="kb f">f</span>set_system_font_sizes</a></div>
           </div>
         </div>

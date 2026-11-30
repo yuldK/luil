@@ -87,13 +87,13 @@
 
         <h3>2. 테이블에 sort_request를 달고 방향을 칠한다</h3>
         <div class="prose"><p>테이블을 지을 때마다 정렬 열에는 지금 방향을, 나머지 열에는 <code>sort_direction::none</code>을 칠한다. <code>sort_request</code>는 열 키를 받아 앱 메시지를 만든다.</p></div>
-        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1212-1216,1259" data-path="examples/demo/workbench_page.cpp" data-start="1212"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1213-1217,1260" data-path="examples/demo/workbench_page.cpp" data-start="1213"><script type="text/plain">
         luil::table_config table {};
         table.owner = u8"workbench-changes";
         table.columns = columns_;
         for (luil::table_column& column : table.columns)
             column.sort = column.key == sort_column_ ? sort_direction_ : luil::sort_direction::none;
-⋯@1259
+⋯@1260
         table.sort_request = [](const std::u8string& column) { return luil::make_app_action(workbench_sort_intent { column }); };
 </script></div>
         <div class="prose">

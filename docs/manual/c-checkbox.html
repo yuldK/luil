@@ -171,7 +171,7 @@
         <div class="prose">
           <p>체크는 <code>make_check</code> 람다 하나로 짓는다. <code>style</code>만 바꿔 체크박스·라디오·스위치를 만든다. 아래 셋 가운데 첫 줄이 체크박스다.</p>
         </div>
-        <div class="code" data-lang="cpp" data-src="examples/widgets/choices_section.cpp:64-81" data-path="examples/widgets/choices_section.cpp" data-start="64"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/widgets/choices_section.cpp:63-80" data-path="examples/widgets/choices_section.cpp" data-start="63"><script type="text/plain">
         // 낱개 컨트롤 셋: 같은 element를 style만 바꿔 쓴다.
         // 상태는 앱 것이고 element는 "뒤집자"는 메시지만 낸다 — 스스로 바뀌지 않는다.
         const auto make_check = [](std::u8string owner, const luil::check_style style, std::u8string label, const bool checked) {
@@ -456,7 +456,7 @@ TEST_CASE("A check control without a toggle action is not interactive", "[ui][ch
           <table class="t">
             <thead><tr><th>담는 법</th><th>폭</th><th>높이</th></tr></thead>
             <tbody>
-              <tr><td>세로 stack에 <code>add(체크, check_row_height)</code></td><td>stack이 준 폭 전부. 라벨까지 줄 전체가 눌린다. <code>.cross_length</code>를 주면 그 폭이다 (<code>stack_element.h:73</code>)</td><td><code>height_for</code> × 배율. 칸을 더 키워도 위쪽만 체크다</td></tr>
+              <tr><td>세로 stack에 <code>add(체크, check_row_height)</code></td><td>stack이 준 폭 전부. 라벨까지 줄 전체가 눌린다. <code>.cross_length</code>를 주면 그 폭이다 (<code>stack_element.h:74</code>)</td><td><code>height_for</code> × 배율. 칸을 더 키워도 위쪽만 체크다</td></tr>
               <tr><td>가로 stack에 <code>add_fit(체크)</code></td><td><code>preferred_size</code>: 안쪽 여백 4 + 표시 폭 + 4. 라벨이 있으면 간격 8 + 라벨 폭(올림)을 더한다</td><td><code>height_for</code></td></tr>
               <tr><td>라벨 없는 체크 여럿의 줄 맞춤</td><td>담는 쪽이 <code>indicator_width_for</code>로 정한다</td><td><code>height_for</code></td></tr>
             </tbody>
@@ -480,7 +480,7 @@ TEST_CASE("A check control without a toggle action is not interactive", "[ui][ch
         <h3 id="config-style"><code>check_style</code></h3>
         <div class="code" data-lang="cpp" data-src="include/luil/ui/check_element.h:9-28" data-path="include/luil/ui/check_element.h" data-start="9"><script type="text/plain">
     // 낱개 컨트롤이 그려지는 모양이다.
-    // 넷은 **그리는 모양만 다르고 계약이 같다** — 상태를 설정으로 받아 그리고,
+    // 다섯은 **그리는 모양만 다르고 계약이 같다** — 상태를 설정으로 받아 그리고,
     // 바꾸자는 메시지만 낸다. 무엇이 바뀌는지(뒤집기·고르기)는 앱이 액션으로 정한다.
     enum class check_style
     {
@@ -581,7 +581,7 @@ TEST_CASE("A check control without a toggle action is not interactive", "[ui][ch
     inline constexpr float check_switch_width { 30.0f };
     inline constexpr float check_switch_height { 16.0f };
 
-    // 체크박스·라디오·스위치 한 개다.
+    // 체크박스·라디오·스위치·토글 버튼·토글 칩 한 개다.
     // 상태는 앱이 갖고 element는 그것을 그린 뒤 바꾸자는 메시지만 낸다.
     // 라벨까지 포함한 줄 전체가 눌린다 — 작은 네모만 겨냥하게 하지 않는다.
     class check_element final : public ui_element
@@ -846,7 +846,7 @@ TEST_CASE("A check control without a toggle action is not interactive", "[ui][ch
 
         <h3>라벨에서 먼 빈 곳도 눌린다</h3>
         <div class="prose"><ul>
-          <li><strong>원인.</strong> 체크 줄은 칸 폭 전부가 bounds다. 세로 stack은 교차축 길이를 정하지 않은 자식에게 남는 폭을 다 주므로, 넓은 stack에 담으면 라벨 오른쪽의 빈 곳도 체크다 (<code>check_element.cpp:125</code>, <code>stack_element.h:73</code>).</li>
+          <li><strong>원인.</strong> 체크 줄은 칸 폭 전부가 bounds다. 세로 stack은 교차축 길이를 정하지 않은 자식에게 남는 폭을 다 주므로, 넓은 stack에 담으면 라벨 오른쪽의 빈 곳도 체크다 (<code>check_element.cpp:125</code>, <code>stack_element.h:74</code>).</li>
           <li><strong>해결.</strong> 폭을 정해 담는다. 가로 stack이면 <code>add_fit</code>이다. 세로 stack이면 <code>.cross_length</code>를 준다. 데모의 줄 나눔 스위치가 <code>{ .length = policy_height, .cross_length = … }</code>로 담는다 (<code>basics_page.cpp:637</code>).</li>
           <li><strong>확인.</strong> 라벨 끝에서 멀리 떨어진 곳을 눌러도 상태가 바뀌지 않는다.</li>
         </ul></div>
@@ -920,7 +920,7 @@ TEST_CASE("A check control without a toggle action is not interactive", "[ui][ch
         </header>
         <div class="hdr-list">
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/check_element.h" target="_blank" rel="noopener">include/luil/ui/check_element.h</a><span class="n">최상위 기호 9</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/ui/check_element.h" target="_blank" rel="noopener">include/luil/ui/check_element.h</a><span class="n">최상위 기호 9</span></div>
             <div class="hdr-syms"><a href="api.html#check-style" title="열거형"><span class="kb e">E</span>check_style</a><a href="api.html#check-config" title="구조체"><span class="kb t">S</span>check_config</a><a href="api.html#check-state" title="열거형"><span class="kb e">E</span>check_state</a><a href="api.html#aggregate-check" title="함수"><span class="kb f">f</span>aggregate_check</a><a href="api.html#check-row-height" title="상수"><span class="kb ">k</span>check_row_height</a><a href="api.html#check-box-size" title="상수"><span class="kb ">k</span>check_box_size</a><a href="api.html#check-switch-width" title="상수"><span class="kb ">k</span>check_switch_width</a><a href="api.html#check-switch-height" title="상수"><span class="kb ">k</span>check_switch_height</a><a href="api.html#check-element" title="클래스"><span class="kb t">C</span>check_element</a></div>
           </div>
         </div>

@@ -141,7 +141,7 @@
             <li data-lines="1140-1142" data-title="그 밖의 이벤트">왼쪽 클릭·두 번 클릭·키보드 고름은 <code>activate</code>가 메시지로 바꾼다. 이 함수가 비어 있으면 이벤트를 버린다.</li>
           </ol>
         </div>
-        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:991-997" data-path="examples/demo_main.cpp" data-start="991"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:995-1001" data-path="examples/demo_main.cpp" data-start="995"><script type="text/plain">
                 // 주 창 작업 표시줄 단추의 진행률과 오버레이다. 독립 창의 것은 그 창(`ui_window::taskbar`)에 실린다.
                 frame->taskbar = windows_.make_taskbar_request();
                 // 알림 영역 아이콘과, 그 메뉴로 숨긴 주 창이다. 숨기는 것은 앱 상태라 페이지가 쥔다.
@@ -153,7 +153,7 @@
         <div class="prose"><p>frame에 싣는 줄은 한 줄이다. 데모는 주 창을 숨기는 상태(<code>main_hidden</code>)도 같은 자리에서 싣는다. 아이콘을 빼려면 <code>std::nullopt</code>를 싣는다.</p></div>
 
         <h3>셸에 섰는지 보고 받기</h3>
-        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1530-1534" data-path="examples/demo_main.cpp" data-start="1530"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1542-1546" data-path="examples/demo_main.cpp" data-start="1542"><script type="text/plain">
             // 알림 영역 아이콘이 셸에 닿은 정도도 창 페이지의 반영 줄이 읽는다.
             [[nodiscard]] luil::app_message make_tray_message(const luil::win32::tray_report& report) override
             {
@@ -435,10 +435,11 @@ namespace sample {
         <p class="small muted">보고는 상태가 바뀔 때 한 번 온다. 요청이 처음부터 없던 앱은 <code>off</code> 보고도 받지 않는다.</p>
 
         <h3 id="config-hooks">frame의 자리와 UI thread의 훅</h3>
-        <div class="code" data-lang="cpp" data-src="include/luil/app/app_host.h:544-547" data-path="include/luil/app/app_host.h" data-start="544"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="include/luil/app/app_host.h:544-548" data-path="include/luil/app/app_host.h" data-start="544"><script type="text/plain">
         // 알림 영역(트레이) 아이콘이다 (tray-icon-design.md). 비면 아이콘이 없다 (기본).
         //  - 주 창이 숨은 동안(`main_hidden`)에도 선다. 주 창을 숨기고 트레이에서 되살리는 앱이 쓴다.
-        //  - 하지 못하는 플랫폼(Android)은 받고 무시한다 (`ui_platform::capabilities::tray`).
+        //  - Win32와 macOS(메뉴 막대 상태 항목)가 한다. 하지 못하는 플랫폼(Android·iOS)은 받고 무시한다
+        //    (`ui_platform::capabilities::tray`).
         std::optional<tray_icon> tray {};
 </script></div>
         <div class="code" data-lang="cpp" data-src="include/luil/win32/win32_window.h:492-498" data-path="include/luil/win32/win32_window.h" data-start="492"><script type="text/plain">
@@ -661,11 +662,11 @@ namespace sample {
         </header>
         <div class="hdr-list">
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/app/tray_icon.h" target="_blank" rel="noopener">include/luil/app/tray_icon.h</a><span class="n">최상위 기호 3</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/app/tray_icon.h" target="_blank" rel="noopener">include/luil/app/tray_icon.h</a><span class="n">최상위 기호 3</span></div>
             <div class="hdr-syms"><a href="api.html#tray-icon-action" title="열거형"><span class="kb e">E</span>tray_icon_action</a><a href="api.html#tray-icon-event" title="구조체"><span class="kb t">S</span>tray_icon_event</a><a href="api.html#tray-icon" title="구조체"><span class="kb t">S</span>tray_icon</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/win32/win32_window.h" target="_blank" rel="noopener">include/luil/win32/win32_window.h</a><span class="n">최상위 기호 29</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/win32/win32_window.h" target="_blank" rel="noopener">include/luil/win32/win32_window.h</a><span class="n">최상위 기호 29</span></div>
             <p class="hdr-desc">이 헤더만 include한 소비자가 `luil::win32::app_host` 같은 옛 이름을 그대로 쓰도록 별칭 헤더를 들인다 (luil/win32/app_host.h).</p>
             <div class="hdr-syms"><a href="api.html#win32--cursor-handle" title="구조체"><span class="kb t">S</span>cursor_handle</a><a href="api.html#win32--system-cursor" title="열거형"><span class="kb e">E</span>system_cursor</a><a href="api.html#win32--load-system-cursor" title="함수"><span class="kb f">f</span>load_system_cursor</a><a href="api.html#win32--load-cursor-resource" title="함수"><span class="kb f">f</span>load_cursor_resource</a><a href="api.html#win32--window-position" title="구조체"><span class="kb t">S</span>window_position</a><a href="api.html#win32--parse-window-position" title="함수"><span class="kb f">f</span>parse_window_position</a><a href="api.html#win32--placement-in-screen-range" title="함수"><span class="kb f">f</span>placement_in_screen_range</a><a href="api.html#win32--startup-error-config" title="구조체"><span class="kb t">S</span>startup_error_config</a><a href="api.html#win32--window-presentation" title="열거형"><span class="kb e">E</span>window_presentation</a><a href="api.html#win32--backdrop-status" title="열거형"><span class="kb e">E</span>backdrop_status</a><a href="api.html#win32--backdrop-report" title="구조체"><span class="kb t">S</span>backdrop_report</a><a href="api.html#win32--taskbar-status" title="열거형"><span class="kb e">E</span>taskbar_status</a><a href="api.html#win32--taskbar-report" title="구조체"><span class="kb t">S</span>taskbar_report</a><a href="api.html#win32--jump-list-status" title="열거형"><span class="kb e">E</span>jump_list_status</a><a href="api.html#win32--jump-list-report" title="구조체"><span class="kb t">S</span>jump_list_report</a><a href="api.html#win32--tray-status" title="열거형"><span class="kb e">E</span>tray_status</a><a href="api.html#win32--tray-report" title="구조체"><span class="kb t">S</span>tray_report</a><a href="api.html#win32--hotkey-status" title="열거형"><span class="kb e">E</span>hotkey_status</a><a href="api.html#win32--hotkey-report" title="구조체"><span class="kb t">S</span>hotkey_report</a><a href="api.html#win32--app-identity" title="구조체"><span class="kb t">S</span>app_identity</a><a href="api.html#win32--unregister-app-identity" title="함수"><span class="kb f">f</span>unregister_app_identity</a><a href="api.html#win32--acrylic-accent-style" title="구조체"><span class="kb t">S</span>acrylic_accent_style</a><a href="api.html#win32--window-config" title="구조체"><span class="kb t">S</span>window_config</a><a href="api.html#win32--window-delegate" title="클래스"><span class="kb t">C</span>window_delegate</a><a href="api.html#win32--window-environment" title="구조체"><span class="kb t">S</span>window_environment</a><a href="api.html#win32--run-application-window" title="함수"><span class="kb f">f</span>run_application_window</a><a href="api.html#win32--enable-per-monitor-dpi-awareness" title="함수"><span class="kb f">f</span>enable_per_monitor_dpi_awareness</a><a href="api.html#win32--com-sta-scope" title="클래스"><span class="kb t">C</span>com_sta_scope</a><a href="api.html#win32--command-line-arguments" title="함수"><span class="kb f">f</span>command_line_arguments</a></div>
           </div>

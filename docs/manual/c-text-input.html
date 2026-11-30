@@ -526,7 +526,7 @@ namespace sample {
         bool reveal { false };
         // 기본은 기존의 일반/암호 키보드와 완료(Enter)다.
         text_input_options input {};
-        // Android 소프트 키보드의 확정 단추를 눌렀다. 비어 있으면 done/search/go/send는
+        // Android·iOS 소프트 키보드의 확정 단추를 눌렀다. 비어 있으면 done/search/go/send는
         // Enter, next/previous는 초점 이동이다. Windows의 Enter는 종전 경로를 유지한다.
         ui_action submit {};
         // 콤보의 열린 후보 탐색은 입력 칸 바깥의 키 handler가 맡는다.
@@ -713,7 +713,7 @@ namespace sample {
 
         <h3 id="config-policy">정책과 편집 도우미</h3>
         <div class="prose"><p>칸을 살리는 쪽은 정책이다. <code>text_target_of</code>가 kind를 target으로 옮기고, <code>make_text_edit_action</code>·<code>make_text_composition_action</code>이 요청을 앱 메시지로 싼다. 셋 다 기본 구현은 "무시"다.</p></div>
-        <div class="code tall" data-lang="cpp" data-src="include/luil/ui/ui_interaction.h:23-78,265-300" data-path="include/luil/ui/ui_interaction.h" data-start="23"><script type="text/plain">
+        <div class="code tall" data-lang="cpp" data-src="include/luil/ui/ui_interaction.h:23-78,265-302" data-path="include/luil/ui/ui_interaction.h" data-start="23"><script type="text/plain">
     // 텍스트 편집 한 동작이다.
     // controller가 만들고 policy가 앱 메시지로 바꾼다.
     struct text_edit_request
@@ -771,7 +771,9 @@ namespace sample {
     //    `any_match`는 그 질의로 맞는 것이 하나라도 있는지만 답한다.
     [[nodiscard]] std::u8string_view search_query(const text_input_view& value, const std::function<bool(std::u8string_view)>& any_match);
 ⋯@265
-    // 구현은 input thread에서 불린다.
+    // 구현은 대부분 input thread에서 불린다.
+    //  - `text_target_of`·`make_text_edit_action`·`make_text_composition_action`은 host가 UI thread에서도 부른다
+    //    (IME·편집 메뉴·키보드 확정). 이 셋은 어느 thread에서 불려도 되게 짓는다.
     // tree는 게시된 불변 tree다.
     class interaction_policy
     {
@@ -810,26 +812,26 @@ namespace sample {
 </script></div>
 
         <h3 id="config-common">칸에 거는 공통 설정 (<code>ui_element</code>)</h3>
-        <div class="code" data-lang="cpp" data-src="include/luil/ui/ui_element.h:1257-1261,1271-1275,1289,1314-1317,1353-1356" data-path="include/luil/ui/ui_element.h" data-start="1257"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/ui_element.h:1259-1263,1273-1277,1291,1316-1319,1355-1358" data-path="include/luil/ui/ui_element.h" data-start="1259"><script type="text/plain">
         // 후보 popup처럼 입력 칸의 논리 초점을 유지하는 표면에 쓴다.
         void set_preserve_pointer_focus(bool preserve) noexcept
         {
             preserve_pointer_focus_ = preserve;
         }
-⋯@1271
+⋯@1273
         // 화면에 뜨지 않는, 보조 기술만 읽는 이름이다 (`access_name`).
         //
         // 글을 세우지 않는 컨테이너(목록·탭 막대·스크롤 막대)에 이름을 주는 자리다.
         // 그리기에도 글자 탐색에도 쓰이지 않으므로 화면은 그대로다.
         void set_access_name(std::u8string text);
-⋯@1289
+⋯@1291
         void set_drop_target(std::optional<drop_target> target);
-⋯@1314
+⋯@1316
         // 초점이 이 element이거나 그 자손일 때, 더 안쪽이 소비하지 않은 키를 받는다 (`key_handler`).
         //  - 목록의 Ctrl+A처럼 **초점이 행 안의 부품에 있어도** 그 부품이 쓰지 않는 키를 목록이 받는 자리다.
         //  - hit 대상을 넓히지 않는다 (`set_key_step_target`과 같은 이유). 키는 포인터가 아니라 초점을 따른다.
         void set_key_handler(key_handler handler);
-⋯@1353
+⋯@1355
         // 키보드 초점이 이 가지를 떠날 때의 액션이다 (`focus_leave_action`).
         // 초점을 따라 사는 표면(편집형 콤보의 후보 popup)을 닫는 자리다 — 밖 누름은 플랫폼의 popup 닫힘이 이미 받지만
         // Tab·보조 기술로 옮긴 초점은 거기 오지 않는다.
@@ -1246,19 +1248,19 @@ namespace sample {
         </header>
         <div class="hdr-list">
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/dialog_elements.h" target="_blank" rel="noopener">include/luil/ui/dialog_elements.h</a><span class="n">최상위 기호 21</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/ui/dialog_elements.h" target="_blank" rel="noopener">include/luil/ui/dialog_elements.h</a><span class="n">최상위 기호 21</span></div>
             <div class="hdr-syms"><a href="api.html#dialog-move-message-factory" title="별칭"><span class="kb t">=</span>dialog_move_message_factory</a><a href="api.html#dialog-caption-config" title="구조체"><span class="kb t">S</span>dialog_caption_config</a><a href="api.html#dialog-caption-element" title="클래스"><span class="kb t">C</span>dialog_caption_element</a><a href="api.html#text-button-visual" title="열거형"><span class="kb e">E</span>text_button_visual</a><a href="api.html#text-button-config" title="구조체"><span class="kb t">S</span>text_button_config</a><a href="api.html#text-button-fill" title="열거형"><span class="kb e">E</span>text_button_fill</a><a href="api.html#text-button-fill-for" title="함수"><span class="kb f">f</span>text_button_fill_for</a><a href="api.html#text-button-icon-size" title="상수"><span class="kb ">k</span>text_button_icon_size</a><a href="api.html#text-button-icon-gap" title="상수"><span class="kb ">k</span>text_button_icon_gap</a><a href="api.html#text-button-padding" title="상수"><span class="kb ">k</span>text_button_padding</a><a href="api.html#text-button-minimum-width" title="상수"><span class="kb ">k</span>text_button_minimum_width</a><a href="api.html#text-button-height" title="상수"><span class="kb ">k</span>text_button_height</a><a href="api.html#text-button-element" title="클래스"><span class="kb t">C</span>text_button_element</a><a href="api.html#text-input-number" title="구조체"><span class="kb t">S</span>text_input_number</a><a href="api.html#text-input-config" title="구조체"><span class="kb t">S</span>text_input_config</a><a href="api.html#text-input-glyph-size" title="상수"><span class="kb ">k</span>text_input_glyph_size</a><a href="api.html#text-input-clear-size" title="상수"><span class="kb ">k</span>text_input_clear_size</a><a href="api.html#text-input-icon-gap" title="상수"><span class="kb ">k</span>text_input_icon_gap</a><a href="api.html#text-input-spin-width" title="상수"><span class="kb ">k</span>text_input_spin_width</a><a href="api.html#text-input-error-height" title="상수"><span class="kb ">k</span>text_input_error_height</a><a href="api.html#text-input-element" title="클래스"><span class="kb t">C</span>text_input_element</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/text_input_options.h" target="_blank" rel="noopener">include/luil/ui/text_input_options.h</a><span class="n">최상위 기호 3</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/ui/text_input_options.h" target="_blank" rel="noopener">include/luil/ui/text_input_options.h</a><span class="n">최상위 기호 3</span></div>
             <div class="hdr-syms"><a href="api.html#text-input-kind" title="열거형"><span class="kb e">E</span>text_input_kind</a><a href="api.html#text-input-action" title="열거형"><span class="kb e">E</span>text_input_action</a><a href="api.html#text-input-options" title="구조체"><span class="kb t">S</span>text_input_options</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/text_input_state.h" target="_blank" rel="noopener">include/luil/ui/text_input_state.h</a><span class="n">최상위 기호 1</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/ui/text_input_state.h" target="_blank" rel="noopener">include/luil/ui/text_input_state.h</a><span class="n">최상위 기호 1</span></div>
             <div class="hdr-syms"><a href="api.html#text-input-view" title="구조체"><span class="kb t">S</span>text_input_view</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/ui_interaction.h" target="_blank" rel="noopener">include/luil/ui/ui_interaction.h</a><span class="n">최상위 기호 25</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/ui/ui_interaction.h" target="_blank" rel="noopener">include/luil/ui/ui_interaction.h</a><span class="n">최상위 기호 25</span></div>
             <div class="hdr-syms"><a href="api.html#text-edit-request" title="구조체"><span class="kb t">S</span>text_edit_request</a><a href="api.html#text-composition-event" title="구조체"><span class="kb t">S</span>text_composition_event</a><a href="api.html#text-insert-filter" title="별칭"><span class="kb t">=</span>text_insert_filter</a><a href="api.html#apply-text-edit" title="함수"><span class="kb f">f</span>apply_text_edit</a><a href="api.html#make-text-input-view" title="함수"><span class="kb f">f</span>make_text_input_view</a><a href="api.html#search-query" title="함수"><span class="kb f">f</span>search_query</a><a href="api.html#scroll-route" title="구조체"><span class="kb t">S</span>scroll_route</a><a href="api.html#route-wheel" title="함수"><span class="kb f">f</span>route_wheel</a><a href="api.html#route-reveal" title="함수"><span class="kb f">f</span>route_reveal</a><a href="api.html#zoom-owner-at" title="함수"><span class="kb f">f</span>zoom_owner_at</a><a href="api.html#wheel-taken-inside" title="함수"><span class="kb f">f</span>wheel_taken_inside</a><a href="api.html#pan-target" title="구조체"><span class="kb t">S</span>pan_target</a><a href="api.html#pan-route" title="구조체"><span class="kb t">S</span>pan_route</a><a href="api.html#route-pan" title="함수"><span class="kb f">f</span>route_pan</a><a href="api.html#pan-handoff-owner-at" title="함수"><span class="kb f">f</span>pan_handoff_owner_at</a><a href="api.html#touch-gesture-config" title="구조체"><span class="kb t">S</span>touch_gesture_config</a><a href="api.html#valid-touch-gesture-config" title="함수"><span class="kb f">f</span>valid_touch_gesture_config</a><a href="api.html#drag-auto-scroll-config" title="구조체"><span class="kb t">S</span>drag_auto_scroll_config</a><a href="api.html#drag-auto-scroll-speed" title="함수"><span class="kb f">f</span>drag_auto_scroll_speed</a><a href="api.html#menu-kinds" title="구조체"><span class="kb t">S</span>menu_kinds</a><a href="api.html#interaction-policy" title="클래스"><span class="kb t">C</span>interaction_policy</a><a href="api.html#interaction-config" title="구조체"><span class="kb t">S</span>interaction_config</a><a href="api.html#surface-tree-list" title="별칭"><span class="kb t">=</span>surface_tree_list</a><a href="api.html#interaction-controller" title="클래스"><span class="kb t">C</span>interaction_controller</a><a href="api.html#run-ui-input-pump" title="함수"><span class="kb f">f</span>run_ui_input_pump</a></div>
           </div>
         </div>

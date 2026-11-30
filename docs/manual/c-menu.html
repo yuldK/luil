@@ -229,7 +229,7 @@
             return true;
         }
 </script></div>
-        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1402-1412" data-path="examples/demo_main.cpp" data-start="1402"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1406-1416" data-path="examples/demo_main.cpp" data-start="1406"><script type="text/plain">
             // popup의 메뉴가 이 kind 짝을 쓴다.
             // 열려 있으면 ↑/↓/Enter/Esc가 메뉴 탐색이 된다.
             [[nodiscard]] std::optional<luil::menu_kinds> menu() const override
@@ -253,7 +253,7 @@
         </div>
 
         <h3 id="usage-check">체크·라디오 항목 만들기</h3>
-        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1420-1427" data-path="examples/demo/workbench_page.cpp" data-start="1420"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1421-1428" data-path="examples/demo/workbench_page.cpp" data-start="1421"><script type="text/plain">
         // 정렬 하위 메뉴다. 라디오 항목이 지금 정렬 열을, 체크 항목이 방향을 보인다.
         std::vector<luil::menu_item_config> sort_items {
             { .key = u8"sort:path", .label = u8"경로", .kind = luil::menu_item_kind::radio, .checked = sort_column_ == u8"path" },
@@ -273,7 +273,7 @@
         </div>
 
         <h3 id="usage-shortcut">명령표에서 항목과 단축키 열 만들기</h3>
-        <div class="code" data-lang="cpp" data-src="examples/demo/tabs_page.cpp:446-456" data-path="examples/demo/tabs_page.cpp" data-start="446"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo/tabs_page.cpp:449-459" data-path="examples/demo/tabs_page.cpp" data-start="449"><script type="text/plain">
             for (const luil::app_command& command : tab_commands())
             {
                 if (command.id != u8"new" && command.id != u8"reopen")
@@ -330,7 +330,7 @@ TEST_CASE("A menu sends its after-select message only for leaf items", "[ui][men
           <p>하위 메뉴는 라이브러리가 띄우지 않는다. 부모 메뉴가 <code>open_submenu(key)</code>를 내면 앱이 열림 경로를 적고, 자식 메뉴를 실은 두 번째 popup을 부모 popup에 앵커해 짓는다. 데모 변경 작업대의 "정렬" 하위 메뉴다.</p>
         </div>
         <div class="walk side">
-          <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1429-1469" data-path="examples/demo/workbench_page.cpp" data-start="1429"><script type="text/plain">
+          <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1430-1477" data-path="examples/demo/workbench_page.cpp" data-start="1430"><script type="text/plain">
         luil::menu_config menu {};
         menu.owner = u8"workbench-menu";
         menu.items.push_back({ u8"stage", u8"스테이지", luil::codicons::icon_add });
@@ -354,7 +354,14 @@ TEST_CASE("A menu sends its after-select message only for leaf items", "[ui][men
             submenu_y += luil::menu_row_height();
         }
 
-        const auto dismiss = [](luil::win32::popup_dismiss_reason) { return luil::make_app_action(workbench_menu_close_intent {}); };
+        const auto dismiss = [](luil::popup_dismiss_reason) { return luil::make_app_action(workbench_menu_close_intent {}); };
+        // 하위 메뉴의 Esc는 그 한 단계만 닫는다. host는 Esc를 맨 위 자식 popup의 닫힘으로 먼저 보내므로, 여기서 전체 닫기를
+        // 내면 메뉴가 통째로 닫힌다. 그 밖의 계기(밖 누름·창 이동)는 메뉴 전체를 닫는다.
+        const auto child_dismiss = [](const luil::popup_dismiss_reason reason) {
+            if (reason == luil::popup_dismiss_reason::escape_key)
+                return luil::make_app_action(workbench_submenu_intent {});
+            return luil::make_app_action(workbench_menu_close_intent {});
+        };
         popups.push_back(luil::make_menu_popup(
             std::move(menu), { .id = u8"workbench-menu", .x = menu_x_ / scale, .y = menu_y_ / scale, .width = workbench_menu_width, .scale = scale, .dismiss = dismiss }));
         if (submenu_ == sort_submenu)
@@ -368,16 +375,16 @@ TEST_CASE("A menu sends its after-select message only for leaf items", "[ui][men
             child.parent_surface = u8"workbench-menu";
             child.anchor_key = std::u8string { sort_submenu };
             popups.push_back(luil::make_menu_popup(std::move(child),
-                { .id = u8"workbench-sort-menu", .anchor = u8"workbench-menu", .x = workbench_menu_width, .y = submenu_y - luil::menu_padding, .scale = scale, .dismiss = dismiss }));
+                { .id = u8"workbench-sort-menu", .anchor = u8"workbench-menu", .x = workbench_menu_width, .y = submenu_y - luil::menu_padding, .scale = scale, .dismiss = child_dismiss }));
         }
         return popups;
     }
 </script></div>
           <ol class="walk-steps-src">
-            <li data-lines="1429-1439" data-title="부모 메뉴">"정렬" 항목에 <code>children</code>을 준다. 그러면 오른쪽에 ›를 그리고, 클릭·Enter·→·hover가 <code>select</code> 대신 <code>open_submenu(key)</code>를 낸다. <code>opened_key</code>는 앱이 든 열림 경로다.</li>
-            <li data-lines="1441-1450" data-title="자식의 y">붙을 항목 줄의 위 끝을 센다. <code>menu_padding</code>에서 시작해 구분선마다 <code>menu_separator_height</code>, 앞 항목마다 <code>menu_row_height()</code>를 더한다.</li>
-            <li data-lines="1452-1454" data-title="부모 popup">부모와 자식이 <code>dismiss</code> 하나를 함께 쓴다. 어느 계기든 메뉴 전체를 닫는다.</li>
-            <li data-lines="1455-1467" data-title="자식 popup">자식 메뉴에는 <code>depth = 1</code>, <code>parent_surface</code>(부모 popup id), <code>anchor_key</code>(연 항목 키), <code>close_submenu</code>를 준다. popup의 <code>anchor</code>는 부모 popup id, <code>x</code>는 부모 폭, <code>y</code>는 줄 위 끝에서 <code>menu_padding</code>을 뺀 값이다.</li>
+            <li data-lines="1430-1440" data-title="부모 메뉴">"정렬" 항목에 <code>children</code>을 준다. 그러면 오른쪽에 ›를 그리고, 클릭·Enter·→·hover가 <code>select</code> 대신 <code>open_submenu(key)</code>를 낸다. <code>opened_key</code>는 앱이 든 열림 경로다.</li>
+            <li data-lines="1442-1451" data-title="자식의 y">붙을 항목 줄의 위 끝을 센다. <code>menu_padding</code>에서 시작해 구분선마다 <code>menu_separator_height</code>, 앞 항목마다 <code>menu_row_height()</code>를 더한다.</li>
+            <li data-lines="1453-1462" data-title="부모 popup">부모와 자식이 <code>dismiss</code> 하나를 함께 쓴다. 어느 계기든 메뉴 전체를 닫는다.</li>
+            <li data-lines="1463-1475" data-title="자식 popup">자식 메뉴에는 <code>depth = 1</code>, <code>parent_surface</code>(부모 popup id), <code>anchor_key</code>(연 항목 키), <code>close_submenu</code>를 준다. popup의 <code>anchor</code>는 부모 popup id, <code>x</code>는 부모 폭, <code>y</code>는 줄 위 끝에서 <code>menu_padding</code>을 뺀 값이다.</li>
           </ol>
         </div>
         <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:739-743" data-path="examples/demo/workbench_page.cpp" data-start="739"><script type="text/plain">
@@ -589,7 +596,7 @@ TEST_CASE("A menu sends its after-select message only for leaf items", "[ui][men
         <div class="prose small"><p>이 함수는 <code>ui_popup::placed</code>와 <code>transparent</code>를 채우지 않는다 (<code>src/host/menu_popup.cpp:13-45</code>). host가 작업 영역 안으로 다듬은 최종 자리(앵커 기준 논리 픽셀, 처음 서거나 바뀔 때만 온다)가 필요하면 돌려받은 popup에 <code>placed</code>를 직접 단다.</p></div>
 
         <h3 id="config-policy">키보드 탐색을 켜는 정책</h3>
-        <div class="code" data-lang="cpp" data-src="include/luil/ui/ui_interaction.h:252-259,302-314" data-path="include/luil/ui/ui_interaction.h" data-start="252"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/ui_interaction.h:252-259,304-316" data-path="include/luil/ui/ui_interaction.h" data-start="252"><script type="text/plain">
     // 컨텍스트 메뉴의 키보드 탐색에 필요한 kind 짝이다.
     // container가 tree에 있으면 메뉴가 열린 것으로 보고 ↑/↓/Enter/Esc를 메뉴가 가져간다.
     //  - owner는 보지 않는다. `menu_config::owner`로 구분한 메뉴도 같은 kind면 찾는다.
@@ -598,7 +605,7 @@ TEST_CASE("A menu sends its after-select message only for leaf items", "[ui][men
         ui_element_kind container { ui_element_kind::none };
         ui_element_kind item { ui_element_kind::none };
     };
-⋯@302
+⋯@304
         // 컨텍스트 메뉴 kind다.
         // 값이 있어야 메뉴 키보드 탐색이 켜진다.
         [[nodiscard]] virtual std::optional<menu_kinds> menu() const
@@ -613,7 +620,7 @@ TEST_CASE("A menu sends its after-select message only for leaf items", "[ui][men
             return {};
         }
 </script></div>
-        <div class="code" data-lang="cpp" data-src="include/luil/ui/ui_element.h:1017-1026,1037-1041" data-path="include/luil/ui/ui_element.h" data-start="1017"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/ui_element.h:1019-1028,1039-1043" data-path="include/luil/ui/ui_element.h" data-start="1019"><script type="text/plain">
         // 컨텍스트 메뉴의 키보드(↑/↓) 강조 항목이다.
         // 마우스 hover와 별개로 그려지고 Enter가 이 항목을 실행한다.
         ui_element_id menu_highlight {};
@@ -624,7 +631,7 @@ TEST_CASE("A menu sends its after-select message only for leaf items", "[ui][men
         //    강조가 그냥 사라진다 — 그래서 강조는 자기 표식을 따로 든다
         //    (multi-window-design.md).
         std::u8string menu_surface {};
-⋯@1037
+⋯@1039
         // 메뉴 막대가 서 있거나 열려 있다 (`menu_bar_state::current`가 비지 않았다, docs/menu-bar-design.md).
         //  - 플랫폼이 읽는다. 키 잡기처럼 수식 키 없는 글자 키도 키로 보내고 입력기(TIP)에 먼저 주지 않는다. 같은 글자의
         //    문자 입력은 controller가 버린다.
@@ -842,7 +849,7 @@ TEST_CASE("A menu sends its after-select message only for leaf items", "[ui][men
 
         <h3>"남기기"로 돌려준 계기에서도 Esc가 삼켜진다</h3>
         <dl class="fix">
-          <dt>원인</dt><dd><code>luil::app_message {}</code>를 돌려줬다. 그것은 빈 액션이 아니라 메시지 하나로 나간다. 그 popup은 그 frame에 "닫자고 했다"로 표시되고, Esc라면 키가 삼켜진다. <code>examples/tool_window/main.cpp:221-226</code>의 세부 정보 카드가 남길 계기에 <code>luil::app_message {}</code>를 돌려주는데, 이 계약에서는 빈 액션이 아니다.</dd>
+          <dt>원인</dt><dd><code>luil::app_message {}</code>를 돌려줬다. 그것은 빈 액션이 아니라 메시지 하나로 나간다. 그 popup은 그 frame에 "닫자고 했다"로 표시되고, Esc라면 키가 삼켜진다. <code>examples/tool_window/main.cpp:225-230</code>의 세부 정보 카드가 남길 계기에 <code>luil::app_message {}</code>를 돌려주는데, 이 계약에서는 빈 액션이 아니다.</dd>
           <dt>해결</dt><dd>남길 계기에는 <code>luil::input_action {}</code>을 돌려준다.</dd>
           <dt>확인</dt><dd>그 계기에서 앱의 <code>handle</code>에 메시지가 오지 않는다.</dd>
         </dl>
@@ -954,11 +961,11 @@ TEST_CASE("A menu sends its after-select message only for leaf items", "[ui][men
         </header>
         <div class="hdr-list">
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/app/menu_popup.h" target="_blank" rel="noopener">include/luil/app/menu_popup.h</a><span class="n">최상위 기호 3</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/app/menu_popup.h" target="_blank" rel="noopener">include/luil/app/menu_popup.h</a><span class="n">최상위 기호 3</span></div>
             <div class="hdr-syms"><a href="api.html#menu-popup-config" title="구조체"><span class="kb t">S</span>menu_popup_config</a><a href="api.html#make-menu-popup" title="함수"><span class="kb f">f</span>make_menu_popup</a><a href="api.html#make-menu-bar-popup" title="함수"><span class="kb f">f</span>make_menu_bar_popup</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/menu_element.h" target="_blank" rel="noopener">include/luil/ui/menu_element.h</a><span class="n">최상위 기호 9</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/ui/menu_element.h" target="_blank" rel="noopener">include/luil/ui/menu_element.h</a><span class="n">최상위 기호 9</span></div>
             <div class="hdr-syms"><a href="api.html#menu-item-kind" title="열거형"><span class="kb e">E</span>menu_item_kind</a><a href="api.html#menu-item-config" title="구조체"><span class="kb t">S</span>menu_item_config</a><a href="api.html#menu-message-factory" title="별칭"><span class="kb t">=</span>menu_message_factory</a><a href="api.html#menu-config" title="구조체"><span class="kb t">S</span>menu_config</a><a href="api.html#menu-item-height" title="상수"><span class="kb ">k</span>menu_item_height</a><a href="api.html#menu-separator-height" title="상수"><span class="kb ">k</span>menu_separator_height</a><a href="api.html#menu-padding" title="상수"><span class="kb ">k</span>menu_padding</a><a href="api.html#menu-row-height" title="함수"><span class="kb f">f</span>menu_row_height</a><a href="api.html#menu-element" title="클래스"><span class="kb t">C</span>menu_element</a></div>
           </div>
         </div>

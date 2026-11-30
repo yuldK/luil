@@ -446,7 +446,7 @@ TEST_CASE("A layer puts children in one place and the last one on top", "[ui][la
 
         <h3>바깥으로 뺀 배지가 잘린다</h3>
         <dl class="fix">
-          <dt>원인</dt><dd>레이어는 자르지 않지만 감싼 컨테이너가 자를 수 있다. 자르는 컨테이너(스크롤 뷰, 가로 스크롤 뷰, 페이저, 도킹 레이아웃)는 bounds 밖의 자식을 그리지도 누르지도 않는다 (<code>ui_element.cpp:576-578</code>, <code>ui_element.cpp:827-839</code>).</dd>
+          <dt>원인</dt><dd>레이어는 자르지 않지만 감싼 컨테이너가 자를 수 있다. 자르는 컨테이너(스크롤 뷰, 가로 스크롤 뷰, 페이저, 도킹 레이아웃)는 bounds 밖의 자식을 그리지도 누르지도 않는다 (<code>ui_element.cpp:576-578</code>, <code>ui_element.cpp:835-847</code>).</dd>
           <dt>해결</dt><dd>배지가 나가는 만큼 레이어 바깥에 여백을 두거나, 배지를 안쪽 영역 안에 둔다.</dd>
           <dt>확인</dt><dd>배지 전체가 감싼 컨테이너의 <code>bounds()</code> 안에 든다.</dd>
         </dl>
@@ -519,7 +519,7 @@ TEST_CASE("A layer puts children in one place and the last one on top", "[ui][la
         </header>
         <div class="hdr-list">
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/layer_element.h" target="_blank" rel="noopener">include/luil/ui/layer_element.h</a><span class="n">최상위 기호 2</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/ui/layer_element.h" target="_blank" rel="noopener">include/luil/ui/layer_element.h</a><span class="n">최상위 기호 2</span></div>
             <div class="hdr-syms"><a href="api.html#layer-item" title="구조체"><span class="kb t">S</span>layer_item</a><a href="api.html#layer-element" title="클래스"><span class="kb t">C</span>layer_element</a></div>
           </div>
         </div>

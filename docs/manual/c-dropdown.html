@@ -417,7 +417,7 @@ namespace sample {
         <div class="prose">
           <p>열린 칸을 다시 누르면 바깥 누름 닫힘과 클릭이 함께 온다. controller는 누를 때 펼쳐 있던 칸의 클릭을 <strong>누를 때의 tree</strong>에서 꺼내므로, 닫힌 frame이 그사이 게시되어도 다시 열리지 않는다. 마우스와 터치 모두 같다.</p>
         </div>
-        <div class="code" data-lang="cpp" data-src="tests/dropdown_element_tests.cpp:109-130" data-path="tests/dropdown_element_tests.cpp" data-start="109"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="tests/dropdown_element_tests.cpp:127-148" data-path="tests/dropdown_element_tests.cpp" data-start="127"><script type="text/plain">
 TEST_CASE("Re-pressing an open dropdown closes it even once the closed frame is published", "[ui][dropdown][reopen]")
 {
     // 바깥 누름의 닫힘이 누름과 뗌 사이에 게시되어도 펼쳐 있던 칸의 클릭은 누를 때의 액션이다 (menu-focus-fixes-design.md의 X-4).
@@ -487,7 +487,7 @@ TEST_CASE("Re-pressing an open dropdown closes it even once the closed frame is 
             </tbody>
           </table>
         </div>
-        <div class="code" data-lang="cpp" data-src="src/ui/dropdown_element.cpp:37-47,98-102" data-path="src/ui/dropdown_element.cpp" data-start="37"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="src/ui/dropdown_element.cpp:37-47,98-104" data-path="src/ui/dropdown_element.cpp" data-start="37"><script type="text/plain">
     std::optional<std::vector<input_action>> dropdown_element::access_actions(const access_request& request) const
     {
         if (request.command != access_command::expand && request.command != access_command::collapse)
@@ -503,7 +503,9 @@ TEST_CASE("Re-pressing an open dropdown closes it even once the closed frame is 
     access_info dropdown_element::accessibility() const
     {
         // 이름은 "무엇을 고르는 칸인가"(placeholder), 값은 지금 고른 라벨이다.
-        return { .role = access_role::combo_box, .name = config_.placeholder, .expanded = config_.open, .value = config_.text };
+        //  - placeholder가 비었으면 앱이 단 이름(`set_access_name` → `search_label` → tooltip)이다. 늘 값이 차 있어
+        //    placeholder를 두지 않는 칸도 이름 없는 콤보로 읽히지 않는다.
+        return { .role = access_role::combo_box, .name = config_.placeholder.empty() ? access_name() : config_.placeholder, .expanded = config_.open, .value = config_.text };
     }
 </script></div>
         <div class="prose small"><p><code>accessibility()</code>가 이름을 <code>placeholder</code>로만 채우므로, 요소에 건 <code>set_access_name</code>은 드롭다운의 이름이 되지 않는다. 이름 규칙은 코드에서 확인했고, 실제 화면 읽기 프로그램으로 들어 보지는 않았다.</p></div>
@@ -672,15 +674,15 @@ TEST_CASE("Re-pressing an open dropdown closes it even once the closed frame is 
         </header>
         <div class="hdr-list">
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/app/menu_popup.h" target="_blank" rel="noopener">include/luil/app/menu_popup.h</a><span class="n">최상위 기호 3</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/app/menu_popup.h" target="_blank" rel="noopener">include/luil/app/menu_popup.h</a><span class="n">최상위 기호 3</span></div>
             <div class="hdr-syms"><a href="api.html#menu-popup-config" title="구조체"><span class="kb t">S</span>menu_popup_config</a><a href="api.html#make-menu-popup" title="함수"><span class="kb f">f</span>make_menu_popup</a><a href="api.html#make-menu-bar-popup" title="함수"><span class="kb f">f</span>make_menu_bar_popup</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/dropdown_element.h" target="_blank" rel="noopener">include/luil/ui/dropdown_element.h</a><span class="n">최상위 기호 3</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/ui/dropdown_element.h" target="_blank" rel="noopener">include/luil/ui/dropdown_element.h</a><span class="n">최상위 기호 3</span></div>
             <div class="hdr-syms"><a href="api.html#dropdown-config" title="구조체"><span class="kb t">S</span>dropdown_config</a><a href="api.html#dropdown-height" title="상수"><span class="kb ">k</span>dropdown_height</a><a href="api.html#dropdown-element" title="클래스"><span class="kb t">C</span>dropdown_element</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/field_popup.h" target="_blank" rel="noopener">include/luil/ui/field_popup.h</a><span class="n">최상위 기호 8</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/ui/field_popup.h" target="_blank" rel="noopener">include/luil/ui/field_popup.h</a><span class="n">최상위 기호 8</span></div>
             <div class="hdr-syms"><a href="api.html#field-popup-alignment" title="열거형"><span class="kb e">E</span>field_popup_alignment</a><a href="api.html#field-popup-anchor" title="구조체"><span class="kb t">S</span>field_popup_anchor</a><a href="api.html#field-popup-position" title="구조체"><span class="kb t">S</span>field_popup_position</a><a href="api.html#place-field-popup" title="함수"><span class="kb f">f</span>place_field_popup</a><a href="api.html#field-popup-key-handler" title="함수"><span class="kb f">f</span>field_popup_key_handler</a><a href="api.html#field-popup-side" title="열거형"><span class="kb e">E</span>field_popup_side</a><a href="api.html#field-popup-side-position" title="구조체"><span class="kb t">S</span>field_popup_side_position</a><a href="api.html#place-field-popup-at-side" title="함수"><span class="kb f">f</span>place_field_popup_at_side</a></div>
           </div>
         </div>

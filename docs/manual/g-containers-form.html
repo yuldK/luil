@@ -61,7 +61,7 @@
         </header>
 
         <h3>1. 열 규칙을 적는다</h3>
-        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1361-1363" data-path="examples/demo/workbench_page.cpp" data-start="1361"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1362-1364" data-path="examples/demo/workbench_page.cpp" data-start="1362"><script type="text/plain">
         // 라벨 열은 가장 긴 라벨 폭이다 (맞춤 열). 줄 높이는 입력 칸이 서는 28 이상이다.
         luil::grid_config config {};
         config.columns = { luil::grid_track::fit(), luil::grid_track::flexible() };
@@ -71,7 +71,7 @@
         </div>
 
         <h3>2. 행 규칙과 간격을 적고 그리드를 만든다</h3>
-        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1364-1369" data-path="examples/demo/workbench_page.cpp" data-start="1364"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1365-1370" data-path="examples/demo/workbench_page.cpp" data-start="1365"><script type="text/plain">
         // 작성자 줄은 콤보가 검증 글을 칸 아래에 둘 자리만큼 높아진다.
         const float author_height { author_error_.empty() ? 28.0f : 48.0f };
         config.rows = { luil::grid_track::fit(28.0f), luil::grid_track::fixed(author_height), luil::grid_track::fit(28.0f) };
@@ -88,7 +88,7 @@
         </div>
 
         <h3>3. 라벨을 만드는 함수를 둔다</h3>
-        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1371-1373" data-path="examples/demo/workbench_page.cpp" data-start="1371"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1372-1374" data-path="examples/demo/workbench_page.cpp" data-start="1372"><script type="text/plain">
         const auto caption = [](std::u8string owner, std::u8string text) {
             return std::make_unique<luil::label_element>(workbench_id(std::move(owner)), luil::label_config { .text = std::move(text), .color = luil::label_color_role::primary });
         };
@@ -98,7 +98,7 @@
         </div>
 
         <h3>4. 첫 줄: 라벨과 입력을 칸에 놓는다</h3>
-        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1375-1378" data-path="examples/demo/workbench_page.cpp" data-start="1375"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1376-1379" data-path="examples/demo/workbench_page.cpp" data-start="1376"><script type="text/plain">
         form->add(caption(u8"summary-label", u8"요약"), { .row = 0, .column = 0, .vertical = luil::layout_alignment::center });
         form->add(std::make_unique<luil::text_input_element>(luil::ui_element_id { kind_workbench_summary_input }, luil::make_text_input_view(summary_, composition_, target_workbench_summary),
                       luil::text_input_config { .placeholder = u8"무엇을 바꿨는지 한 줄로" }),
@@ -109,12 +109,12 @@
         </div>
 
         <h3>5. 복잡한 칸도 같은 규칙으로 놓는다</h3>
-        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1380-1383,1399-1403" data-path="examples/demo/workbench_page.cpp" data-start="1380"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1381-1384,1400-1404" data-path="examples/demo/workbench_page.cpp" data-start="1381"><script type="text/plain">
         // 작성자 칸은 편집형 콤보다. 치면 흉내 낸 서버에 후보를 묻고, 답이 오기 전에는 popup에 스피너가 돈다.
         //  - 후보 밖의 글도 확정할 수 있다. 형식이 틀리면 앱이 검증 글을 칸 아래에 둔다.
         //  - 닫힌 칸의 Esc는 마지막으로 확정한 작성자로 되돌린다.
         form->add(caption(u8"author-label", u8"작성자"), { .row = 1, .column = 0, .vertical = author_error_.empty() ? luil::layout_alignment::center : luil::layout_alignment::start });
-⋯@1399
+⋯@1400
         const luil::text_input_view author_view { luil::make_text_input_view(author_, author_composition_, target_workbench_author) };
         auto author { std::make_unique<luil::combo_box_element>(luil::ui_element_id { kind_workbench_author_input, u8"workbench-author" }, author_view, std::move(combo)) };
         author->set_access_name(u8"작성자");
@@ -126,7 +126,7 @@
         </div>
 
         <h3>6. 마지막 줄을 놓고 폼을 돌려준다</h3>
-        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1405-1408" data-path="examples/demo/workbench_page.cpp" data-start="1405"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1406-1409" data-path="examples/demo/workbench_page.cpp" data-start="1406"><script type="text/plain">
         form->add(caption(u8"last-label", u8"마지막 커밋"), { .row = 2, .column = 0, .vertical = luil::layout_alignment::center });
         form->add(std::make_unique<luil::label_element>(workbench_id(u8"last"), luil::label_config { .text = last_commit_.empty() ? std::u8string { u8"아직 없음" } : last_commit_ }),
             { .row = 2, .column = 1, .vertical = luil::layout_alignment::center });

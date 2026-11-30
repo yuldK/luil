@@ -227,7 +227,7 @@ namespace sample {
 
         <h3>5. HTTP로 받은 이미지를 그린다</h3>
         <div class="prose"><p>HTTP 이미지는 <code>http_client</code>가 자기 thread에서 이미 풀어 준다. 앱은 요청에 상한을 걸고(첫째 코드), 답의 갈래가 이미지일 때 상태를 갱신하고(둘째 코드), 그린다(셋째 코드). 받은 <code>body.image</code>는 파일을 <code>load_animated_image_file</code>로 연 것과 같은 애니메이션 이미지 값이라 <code>animation</code> 자리에 그대로 싣는다. 값이 유효하면 앱이 재생 시계(<code>playback</code>)를 한 번 채운다. 풀지 못했으면 앱이 텍스트로 알린다.</p></div>
-        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1102-1104" data-path="examples/demo_main.cpp" data-start="1102"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1106-1108" data-path="examples/demo_main.cpp" data-start="1106"><script type="text/plain">
                 // **밖에서 오는 그림에는 상한을 건다** (http_body.h의 그 문단).
                 // 미리 보기 칸이 커질 수 있는 만큼만 잡으면 장 수가 곱해져도 안전하다.
                 outgoing.parse.image.decode = { .max_width = 1600, .max_height = 1600 };

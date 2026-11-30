@@ -92,7 +92,7 @@
         </div>
         <h3>2. 체크 열을 단다</h3>
         <div class="walk side">
-          <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1247-1252" data-path="examples/demo/workbench_page.cpp" data-start="1247"><script type="text/plain">
+          <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1248-1253" data-path="examples/demo/workbench_page.cpp" data-start="1248"><script type="text/plain">
         table.check_column = u8"path";
         table.check_state_of = [changes](const luil::virtual_list_item& row, std::size_t) {
             const auto found { std::find_if(changes.begin(), changes.end(), [&row](const change& item) { return item.path == row.key; }) };
@@ -101,9 +101,9 @@
         table.toggle_check = [](const std::u8string& key) { return luil::make_app_action(workbench_change_check_intent { key }); };
 </script></div>
           <ol class="walk-steps-src">
-            <li data-lines="1247" data-title="체크를 둘 열">열 키다. 비면 체크 칸이 없다. 이 예는 경로 열이다.</li>
-            <li data-lines="1248-1251" data-title="상태는 앱이 답한다">행 키로 앱 모델의 변경을 찾아 스테이지됐으면 <code>checked</code>, 아니면 <code>unchecked</code>를 돌려준다. 둘째 인자는 모델 색인이다. 이 예는 <code>mixed</code>를 쓰지 않는다. 변경 목록은 값으로 담는다(<code>[changes]</code>).</li>
-            <li data-lines="1252" data-title="누름의 메시지">누르면 나가는 메시지를 짓는다. 행 키만 싣는다. 다음 상태는 앱이 정한다.</li>
+            <li data-lines="1248" data-title="체크를 둘 열">열 키다. 비면 체크 칸이 없다. 이 예는 경로 열이다.</li>
+            <li data-lines="1249-1252" data-title="상태는 앱이 답한다">행 키로 앱 모델의 변경을 찾아 스테이지됐으면 <code>checked</code>, 아니면 <code>unchecked</code>를 돌려준다. 둘째 인자는 모델 색인이다. 이 예는 <code>mixed</code>를 쓰지 않는다. 변경 목록은 값으로 담는다(<code>[changes]</code>).</li>
+            <li data-lines="1253" data-title="누름의 메시지">누르면 나가는 메시지를 짓는다. 행 키만 싣는다. 다음 상태는 앱이 정한다.</li>
           </ol>
         </div>
         <div class="prose">
@@ -126,7 +126,7 @@
           <p>메시지의 행 키로 변경을 찾아, 지금 값(<code>found->staged</code>)의 반대로 스테이지한다. 작업대는 이것을 실행 취소 걸음 하나("스테이지 바꿈")로 쌓는다. 그 길은 <code>workbench_page_tests.cpp</code>의 "Undoing and redoing check, stage, stage all, discard and column width…"가 잠근다.</p>
         </div>
         <h3>4. 두 번 누름도 같은 메시지로 잇는다</h3>
-<div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1230" data-path="examples/demo/workbench_page.cpp" data-start="1230"><script type="text/plain">
+<div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1231" data-path="examples/demo/workbench_page.cpp" data-start="1231"><script type="text/plain">
         rows.double_click = [](const std::u8string& key) { return luil::make_app_action(workbench_change_check_intent { key }); };
 </script></div>
         <div class="prose">

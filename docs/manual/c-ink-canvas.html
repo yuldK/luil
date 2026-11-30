@@ -452,7 +452,7 @@ namespace sample {
         </div>
 
         <h3 id="config-style"><code>ink_style</code>과 획</h3>
-        <div class="code" data-lang="cpp" data-src="include/luil/ui/ink.h:14-38" data-path="include/luil/ui/ink.h" data-start="14"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/ink.h:14-39" data-path="include/luil/ui/ink.h" data-start="14"><script type="text/plain">
     // 잉크의 점 하나다 (ink-design.md). 좌표는 내용 논리 픽셀이고 압력은 0~1이다.
     struct ink_point
     {
@@ -476,7 +476,8 @@ namespace sample {
         [[nodiscard]] bool operator==(const ink_style&) const noexcept = default;
     };
 
-    // 압력 하나의 폭이다 (`ink_style`의 식). 압력은 0~1로 접고, 폭과 비율이 유한하지 않거나 음수면 0이다.
+    // 압력 하나의 폭이다 (`ink_style`의 식). 압력은 0~1로 접는다. 폭이 유한하지 않거나 음수이거나 비율이
+    // 유한하지 않으면 0이다. 유한한 비율은 0~1로 자른다.
     [[nodiscard]] float ink_width_at(const ink_style& style, float pressure) noexcept;
 </script></div>
         <div class="table-wrap">
@@ -490,7 +491,7 @@ namespace sample {
             </tbody>
           </table>
         </div>
-        <div class="code" data-lang="cpp" data-src="include/luil/ui/ink.h:66-107" data-path="include/luil/ui/ink.h" data-start="66"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/ink.h:67-108" data-path="include/luil/ui/ink.h" data-start="67"><script type="text/plain">
     // 획 하나를 짓는다. 유한하지 않은 점은 버리고 압력은 0~1로 접는다. 점이 없으면 빈 획이다. 점 하나는 둥근 점이다.
     //  - 그리는 모양은 점마다 반지름이 폭의 절반인 원과 이웃 원을 잇는 사다리꼴을 한 path에 모아 nonzero로 채운 것이다.
     //    겹친 곳이 두 번 칠해지지 않아 반투명 색도 고르다. 선분 사이는 Catmull-Rom으로 보간해 그린다 (저장한 점은 그대로다).
@@ -839,11 +840,11 @@ namespace sample {
         </header>
         <div class="hdr-list">
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/ink.h" target="_blank" rel="noopener">include/luil/ui/ink.h</a><span class="n">최상위 기호 9</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/ui/ink.h" target="_blank" rel="noopener">include/luil/ui/ink.h</a><span class="n">최상위 기호 9</span></div>
             <div class="hdr-syms"><a href="api.html#ink-point" title="구조체"><span class="kb t">S</span>ink_point</a><a href="api.html#ink-style" title="구조체"><span class="kb t">S</span>ink_style</a><a href="api.html#ink-width-at" title="함수"><span class="kb f">f</span>ink_width_at</a><a href="api.html#ink-stroke" title="클래스"><span class="kb t">C</span>ink_stroke</a><a href="api.html#make-ink-stroke" title="함수"><span class="kb f">f</span>make_ink_stroke</a><a href="api.html#simplify-ink-points" title="함수"><span class="kb f">f</span>simplify_ink_points</a><a href="api.html#ink-layer" title="클래스"><span class="kb t">C</span>ink_layer</a><a href="api.html#ink-strokes-hit" title="함수"><span class="kb f">f</span>ink_strokes_hit</a><a href="api.html#render-ink-image" title="함수"><span class="kb f">f</span>render_ink_image</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/ink_canvas_element.h" target="_blank" rel="noopener">include/luil/ui/ink_canvas_element.h</a><span class="n">최상위 기호 5</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/ui/ink_canvas_element.h" target="_blank" rel="noopener">include/luil/ui/ink_canvas_element.h</a><span class="n">최상위 기호 5</span></div>
             <div class="hdr-syms"><a href="api.html#ink-tool" title="열거형"><span class="kb e">E</span>ink_tool</a><a href="api.html#ink-stroke-input" title="구조체"><span class="kb t">S</span>ink_stroke_input</a><a href="api.html#ink-canvas-config" title="구조체"><span class="kb t">S</span>ink_canvas_config</a><a href="api.html#ink-content-point" title="함수"><span class="kb f">f</span>ink_content_point</a><a href="api.html#ink-canvas-element" title="클래스"><span class="kb t">C</span>ink_canvas_element</a></div>
           </div>
         </div>

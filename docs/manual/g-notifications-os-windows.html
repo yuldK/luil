@@ -72,7 +72,7 @@
 
         <h3>1. 창 설정에 앱 식별을 싣는다</h3>
         <div class="prose"><p>Windows의 알림은 앱 식별로 선다. 창 설정의 <code>identity</code>에 id·표시 이름·아이콘 경로를 싣는다. 표시 이름이 비면 <code>caption.title</code>이 쓰인다.</p></div>
-        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1765-1769" data-path="examples/demo_main.cpp" data-start="1765"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1777-1781" data-path="examples/demo_main.cpp" data-start="1777"><script type="text/plain">
     // OS 알림이 쓰는 앱 식별이다. 아이콘은 실행 파일 옆 assets의 PNG다 (IconUri는 실행 파일 리소스를 가리키지 못한다).
     config.identity.id = std::u8string { demo::demo_app_identity };
     config.identity.display_name = u8"luil 데모";
@@ -221,7 +221,7 @@
 
         <h3>4. 눌림을 delegate 훅으로 받는다</h3>
         <div class="prose"><p>사용자가 알림을 누르거나 닫으면 OS가 이벤트를 낸다. 라이브러리의 대기열이 그것을 쥐었다가 UI thread로 넘기고, delegate의 <code>make_notification_message</code>가 <code>notification_event</code>를 앱 메시지로 싼다. 시작할 때 상태를 한 번 알리는 일과 권한 답을 받는 훅도 같은 delegate에 있다.</p></div>
-        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1478-1501" data-path="examples/demo_main.cpp" data-start="1478"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1490-1513" data-path="examples/demo_main.cpp" data-start="1490"><script type="text/plain">
             // 창과 host가 준비된 직후다 (메시지 루프 전).
             // HTTP client의 배출구가 답을 넣을 곳이 이 host다.
             void on_started(luil::win32::app_host& host) override
@@ -258,7 +258,7 @@
 
         <h3>5. 꺼진 앱의 시작 인자를 거른다</h3>
         <div class="prose"><p>꺼진 앱의 알림을 누르면 COM이 표식 인자(<code>-luil-notification</code>)를 붙여 앱을 띄운다. 앱은 이 인자를 파일로 읽지 않고 <code>notification_launch</code>로 거른다. 데모의 인자 해석기는 모르는 인자를 거절하므로, 해석 전에 표식을 뺀다.</p></div>
-        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1634-1644" data-path="examples/demo_main.cpp" data-start="1634"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1646-1656" data-path="examples/demo_main.cpp" data-start="1646"><script type="text/plain">
     // 알림 클릭으로 뜬 실행의 표식(`-luil-notification`·`-Embedding`)을 뺀 인자다. `parse_arguments`는 모르는 인자를 거절한다.
     [[nodiscard]] std::vector<std::u8string> without_notification_flags(const std::vector<std::u8string>& arguments)
     {
@@ -272,7 +272,7 @@
     }
 </script></div>
         <div class="prose"><p>같은 이름의 둘째 인스턴스가 첫째에 인자를 넘길 때도 표식이 낄 수 있다. 첫째가 끝나는 중에 COM이 띄운 둘째가 그렇다. 받은 인자를 거를 때도 <code>notification_launch</code>를 쓴다. 이 함수는 Windows에서 표식이 있으면 참이고, Android와 macOS에서는 늘 거짓이다.</p></div>
-        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1577-1583" data-path="examples/demo_main.cpp" data-start="1577"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1589-1595" data-path="examples/demo_main.cpp" data-start="1589"><script type="text/plain">
             [[nodiscard]] bool on_instance_arguments(luil::win32::app_host& host, const luil::instance_arguments& arguments) override
             {
                 // 이 데모가 끝나는 중에 COM이 띄운 둘째가 알림 표식을 넘길 수 있다. 파일 인자가 아니라 받기만 하고 보이지 않는다.
@@ -284,7 +284,7 @@
 
         <h3>6. 제거 길에서 앱 식별을 지운다</h3>
         <div class="prose"><p>라이브러리는 레지스트리 항목을 스스로 지우지 않는다. 앱이 꺼진 뒤에도 알림 센터의 알림이 앱을 가리켜야 해서다. 지우는 것은 앱의 제거 길이다. 제거 길은 <code>close_all_notifications()</code>를 먼저, 그다음 <code>win32::unregister_app_identity(id)</code>를 부른다. 없으면 <code>not_found</code>, id가 규칙 밖이면 <code>failed</code>다. <code>unregister_app_identity</code>는 알림 센터에 남은 알림을 거두지 않으므로 순서가 중요하다.</p></div>
-        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1614-1632" data-path="examples/demo_main.cpp" data-start="1614"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1626-1644" data-path="examples/demo_main.cpp" data-start="1626"><script type="text/plain">
     // `--unregister-app-identity`가 있으면 데모의 앱 식별을 지우고 종료 코드를 돌려준다. 없으면 빈 값이다.
     //  - 종료 코드: 지웠으면 0, 지울 항목이 없으면 3, 그 밖의 실패는 4다. 알림 센터에 남은 데모 알림은 거두지 않는다.
     [[nodiscard]] std::optional<int> unregister_identity(const std::vector<std::u8string>& arguments)
@@ -326,7 +326,7 @@
           </ul>
           <p>실제 Windows에서 알림이 서는 경로는 기본 실행에서 빠지는 테스트 둘이 직접 확인한다(<code>[.notification-live]</code>와 정리용 <code>[.notification-live-cleanup]</code>, <code>tests/app_identity_tests.cpp</code>). 이 테스트들도 실행하지 않았다. 정리용 테스트는 <code>close_all_notifications</code> 뒤 <code>unregister_app_identity</code>를 부르는 제거 길의 순서를 그대로 보인다.</p>
         </div>
-        <div class="code" data-lang="cpp" data-src="tests/demo_gallery_tests.cpp:1310-1339" data-path="tests/demo_gallery_tests.cpp" data-start="1310"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="tests/demo_gallery_tests.cpp:1316-1345" data-path="tests/demo_gallery_tests.cpp" data-start="1316"><script type="text/plain">
 TEST_CASE("The OS notification card reads the state, the result and the event the shell hands it", "[demo][toasts][notification]")
 {
     demo::toasts_page page {};

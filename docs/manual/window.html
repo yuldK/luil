@@ -769,7 +769,7 @@ namespace sample {
                     return;
                 }
 </script></div>
-        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1771-1781" data-path="examples/demo_main.cpp" data-start="1771"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1783-1793" data-path="examples/demo_main.cpp" data-start="1783"><script type="text/plain">
     // 지난 실행이 갈무리한 배치를 되돌린다.
     // --position이 있으면 그쪽이 이긴다 — 명시한 자리를 저장된 자리가 덮지 않는다.
     // 자리는 창을 만들 때 잡고(물리 픽셀 그대로), 크기·최대화는 첫 frame의
@@ -802,7 +802,7 @@ namespace sample {
             return true;
         }
 </script></div>
-        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:936-947" data-path="examples/demo_main.cpp" data-start="936"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:940-951" data-path="examples/demo_main.cpp" data-start="940"><script type="text/plain">
                 // 크기·최대화의 복원과 창 페이지의 끝 옮기기다. 복원의 자리는 창을 만들 때 이미 잡았다 (wWinMain).
                 // 요청은 revision이 바뀔 때만 적용되므로 매 frame 같은 값을 실어도
                 // 창은 한 번만 움직인다.
@@ -822,7 +822,7 @@ namespace sample {
         </div>
 
         <h3>탭을 떼어 화면 한 점에 새 창 세우기</h3>
-        <div class="code" data-lang="cpp" data-src="examples/demo/tabs_page.cpp:331-338" data-path="examples/demo/tabs_page.cpp" data-start="331"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo/tabs_page.cpp:332-339" data-path="examples/demo/tabs_page.cpp" data-start="332"><script type="text/plain">
         // 잡은 점(`grab_offset`)은 이 tree의 물리 픽셀이고 닻의 client 점은 새 창의 논리 점이라 이 frame의 배율로 나눈다.
         //  - 나누지 않으면 배율 100%에서만 탭이 잡은 그 점에 온다. 150%면 잡은 점이 1.5배 멀리 선다.
         bar_config.unclaimed_drop = [scale = std::max(0.01f, scale)](const luil::drag_payload& payload, const luil::drag_release& release) {
@@ -832,7 +832,7 @@ namespace sample {
             return luil::make_app_action(std::move(intent));
         };
 </script></div>
-        <div class="code" data-lang="cpp" data-src="examples/demo/tabs_page.cpp:561-580,608-612" data-path="examples/demo/tabs_page.cpp" data-start="561"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo/tabs_page.cpp:564-583,611-615" data-path="examples/demo/tabs_page.cpp" data-start="564"><script type="text/plain">
         std::vector<luil::ui_window> windows {};
         for (const detached_tab& item : detached_)
         {
@@ -853,7 +853,7 @@ namespace sample {
             window.screen_anchor = item.anchor;
             window.close = [key] { return luil::make_app_action(tab_attach_intent { key }); };
             window.metrics = [key](const float width, const float height, const float scale) { return luil::app_message { tab_window_metrics_intent { key, width, height, scale } }; };
-⋯@608
+⋯@611
             window.tree = std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::move(root), { 0.0f, 0.0f, item.width * scale, item.height * scale }, scale, {}, nullptr, &style_));
             windows.push_back(std::move(window));
         }
@@ -867,9 +867,9 @@ namespace sample {
 
         <h3>보조 창에 붙인 popup</h3>
         <div class="code" data-lang="cpp" data-src="examples/demo/windows_page.cpp:1379-1415" data-path="examples/demo/windows_page.cpp" data-start="1379"><script type="text/plain">
-    std::vector<luil::win32::ui_popup> windows_page::make_popups() const
+    std::vector<luil::ui_popup> windows_page::make_popups() const
     {
-        std::vector<luil::win32::ui_popup> popups {};
+        std::vector<luil::ui_popup> popups {};
         if (tool_menu_open_ == false || tool_menu_button_ == nullptr)
             return popups;
 
@@ -886,7 +886,7 @@ namespace sample {
         // 메뉴 버튼 바로 아래에 붙인다.
         // 자리는 **도구 창 client** 기준 논리 픽셀이다 — 앵커가 그 창이기 때문이다.
         const luil::rect_f button { tool_menu_button_->bounds() };
-        luil::win32::ui_popup popup {};
+        luil::ui_popup popup {};
         popup.id = u8"tool-menu";
         popup.anchor = u8"tool";
         popup.width = tool_menu_width;
@@ -895,7 +895,7 @@ namespace sample {
         popup.y = (button.y + button.height) / scale + 2.0f;
         // 검색 칸의 조합은 **도구 창**의 IME session이 본다 — 앵커가 그 창이다.
         popup.tree = make_search_menu_tree(std::move(menu), kind_tool_menu_search_input, search, u8"검색", popup.width, scale);
-        popup.dismiss = [](const luil::win32::popup_dismiss_reason reason) {
+        popup.dismiss = [](const luil::popup_dismiss_reason reason) {
             // 도구 창을 끌고 다녀도, 주 창을 잠깐 봐도 검색은 남는다.
             if (search_popup_stays(reason))
                 return luil::input_action {};
@@ -975,7 +975,7 @@ namespace sample {
           </ul>
           <p>데모는 이 함수를 창 설정과 frame 양쪽에서 부른다. macOS에서 시스템 타이틀 바를 쓰는 창이면 같은 앱 버튼이 타이틀 바 오른쪽 끝의 부속 view로 옮겨 선다 — 글리프·tooltip·켬 상태가 같다. 아래는 macOS 도구 창 예제의 "늘 위 고정" 버튼이다. 버튼이 바꾼 <code class="free">pinned_</code>를 frame이 <code>topmost</code>로 싣는다.</p>
         </div>
-        <div class="code" data-lang="cpp" data-src="examples/tool_window/main.cpp:166-181" data-path="examples/tool_window/main.cpp" data-start="166"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/tool_window/main.cpp:168-183" data-path="examples/tool_window/main.cpp" data-start="168"><script type="text/plain">
             // 머릿줄이다. 제목 막대가 있는 창에서는 자리를 차지하지 않고, 앱 단추는 시스템 제목 막대에 선다.
             luil::caption_config caption_config {};
             caption_config.title = u8"tool";
@@ -986,7 +986,7 @@ namespace sample {
                 .key = u8"pin",
                 .glyph = pinned_ ? luil::codicons::icon_pinned : luil::codicons::icon_pin,
                 .tooltip = pinned_ ? u8"Unpin" : u8"Keep on top",
-                .action = luil::make_message_action(pin_intent {}),
+                .action = luil::make_message_action(pin_intent { pinned_ == false }),
             });
             const float caption_height { luil::caption_element::height_for(caption_config) * scale };
             auto caption { std::make_unique<luil::caption_element>(caption_config) };
@@ -1080,7 +1080,7 @@ namespace sample {
             <li>caption과 앱 바는 둘 다 보조 기술에 <code>title_bar</code> 역할이고 이름은 제목이다.</li>
           </ul>
         </div>
-        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/app.cpp:461-464" data-path="examples/mobile_demo/app.cpp" data-start="461"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/app.cpp:468-471" data-path="examples/mobile_demo/app.cpp" data-start="468"><script type="text/plain">
     luil::app_message make_metrics_message(const luil::window_metrics& metrics)
     {
         return luil::app_message { window_metrics_intent { metrics.width, metrics.height, metrics.scale, metrics.width_class, luil::window_surface(metrics), metrics.reduce_motion } };
@@ -1104,7 +1104,7 @@ namespace sample {
         </div>
 
         <h3>macOS 테두리 없는 도구 창</h3>
-        <div class="code" data-lang="cpp" data-src="examples/tool_window/main.cpp:340-388" data-path="examples/tool_window/main.cpp" data-start="340"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/tool_window/main.cpp:344-392" data-path="examples/tool_window/main.cpp" data-start="344"><script type="text/plain">
 int main(const int argc, const char* const* const argv)
 {
     luil::macos::application_config config {};
@@ -1158,7 +1158,7 @@ int main(const int argc, const char* const* const argv)
         <div class="prose">
           <p><code>borderless</code>면 macOS에서도 <code>window_caption</code>이 참이 되어 앱이 caption 전체를 그리고, host가 같은 계산으로 판정한다. 다만 창 버튼 집합·치수는 <strong>tree의 caption 설정</strong>에서 읽고, 시스템 메뉴 칸과 크기 조절 가장자리는 판정에 없다(가장자리는 시스템이 한다). Windows에는 같은 이름의 설정이 없다 — Windows 주 창은 늘 시스템 caption을 떼고 앱이 그린다. <code>topmost</code>·<code>all_spaces</code>·<code>activation</code>·<code>corner_radius</code>는 macOS 설정에만 있다.</p>
         </div>
-        <div class="code" data-lang="cpp" data-src="examples/tool_window/main.cpp:295-305" data-path="examples/tool_window/main.cpp" data-start="295"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/tool_window/main.cpp:299-309" data-path="examples/tool_window/main.cpp" data-start="299"><script type="text/plain">
         void on_window_moving(luil::app_host& host, luil::screen_rect& bounds) override
         {
             static_cast<void>(host);
@@ -1239,7 +1239,7 @@ int main(const int argc, const char* const* const argv)
             return true;
         }
 </script></div>
-        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1518-1528" data-path="examples/demo_main.cpp" data-start="1518"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1530-1540" data-path="examples/demo_main.cpp" data-start="1530"><script type="text/plain">
             // 작업 표시줄 단추에 요청이 닿은 정도다. 창 페이지가 받아 글로 보인다.
             [[nodiscard]] luil::app_message make_taskbar_message(const luil::win32::taskbar_report& report) override
             {
@@ -1372,7 +1372,7 @@ int main(const int argc, const char* const* const argv)
         <div class="prose">
           <p>"창 보이기"는 숨김을 풀고 <strong>새 번호의 활성화 요청</strong>을 싣는다. 라이브러리는 트레이 이벤트에서 창을 앞으로 세우지 않는다. 숨기기는 보고가 <code>shown</code>일 때만 하고, 아이콘이 내려가면(<code>waiting</code>·<code>failed</code>·<code>off</code>) 숨은 창을 되살린다 — 아이콘 없이 숨은 창은 되살릴 길이 없다. 탐색기가 다시 뜨면 라이브러리가 아이콘을 다시 더한다. 셸이 frame에 싣는 자리는 아래와 같다.</p>
         </div>
-        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:991-997" data-path="examples/demo_main.cpp" data-start="991"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:995-1001" data-path="examples/demo_main.cpp" data-start="995"><script type="text/plain">
                 // 주 창 작업 표시줄 단추의 진행률과 오버레이다. 독립 창의 것은 그 창(`ui_window::taskbar`)에 실린다.
                 frame->taskbar = windows_.make_taskbar_request();
                 // 알림 영역 아이콘과, 그 메뉴로 숨긴 주 창이다. 숨기는 것은 앱 상태라 페이지가 쥔다.
@@ -1638,7 +1638,7 @@ namespace sample {
             return true;
         }
 </script></div>
-        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1536-1540" data-path="examples/demo_main.cpp" data-start="1536"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1548-1552" data-path="examples/demo_main.cpp" data-start="1548"><script type="text/plain">
             // 전역 단축키를 걸어 본 결과도 창 페이지의 반영 줄이 읽는다.
             [[nodiscard]] luil::app_message make_hotkey_message(const luil::win32::hotkey_report& report) override
             {
@@ -1656,7 +1656,7 @@ namespace sample {
           <h2>만들기: 파일 드래그 앤 드롭</h2>
           <p class="lede">창 설정 하나로 받기를 켜고, 자리가 뜻을 갖는 드롭은 element의 <code>drop_target</code>이, 나머지 파일은 delegate의 물러섬이 받는다.</p>
         </header>
-        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1749-1750" data-path="examples/demo_main.cpp" data-start="1749"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1761-1762" data-path="examples/demo_main.cpp" data-start="1761"><script type="text/plain">
     // 파일을 받는다 — 노트 칸(기본 페이지·도구 창)이 대상이고 나머지는 토스트다.
     config.accept_file_drop = true;
 </script></div>
@@ -1683,7 +1683,7 @@ namespace sample {
         </div>
 
         <h3>받는 자리가 없는 파일: <code>on_file_dropped</code></h3>
-        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1566-1572" data-path="examples/demo_main.cpp" data-start="1566"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1578-1584" data-path="examples/demo_main.cpp" data-start="1578"><script type="text/plain">
             // 받는 칸이 아닌 곳에 놓인 파일의 물러섬이다.
             // 데모는 토스트로 알린다 — 참을 돌려주므로 여러 개를 놓아도 하나다.
             [[nodiscard]] bool on_file_dropped(luil::win32::app_host& host, const std::u8string& path) override
@@ -1727,13 +1727,13 @@ namespace sample {
         </header>
 
         <h3>둘째의 길: 넘기고 끝낸다</h3>
-        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1739-1742" data-path="examples/demo_main.cpp" data-start="1739"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1751-1754" data-path="examples/demo_main.cpp" data-start="1751"><script type="text/plain">
     const luil::single_instance instance { u8"luil-demo" };
     // 인자를 첫째에 넘기는 일만 하는 둘째는 창을 띄우지 않고 끝낸다.
     if (const std::optional<int> sent { send_to_first_instance(instance, *arguments) }; sent.has_value())
         return *sent;
 </script></div>
-        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1595-1612" data-path="examples/demo_main.cpp" data-start="1595"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1607-1624" data-path="examples/demo_main.cpp" data-start="1607"><script type="text/plain">
     [[nodiscard]] std::optional<int> send_to_first_instance(const luil::single_instance& instance, const std::vector<std::u8string>& arguments)
     {
         std::vector<std::u8string> forwarded {};
@@ -1762,7 +1762,7 @@ namespace sample {
         </div>
 
         <h3>첫째의 길: 받을 준비와 받기</h3>
-        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1789-1797" data-path="examples/demo_main.cpp" data-start="1789"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1801-1809" data-path="examples/demo_main.cpp" data-start="1801"><script type="text/plain">
     luil::win32::window_environment environment {};
     if (config.smoke_test == false)
     {
@@ -1773,7 +1773,7 @@ namespace sample {
         environment.instance = &instance;
     }
 </script></div>
-        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1574-1583" data-path="examples/demo_main.cpp" data-start="1574"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1586-1595" data-path="examples/demo_main.cpp" data-start="1586"><script type="text/plain">
             // 같은 이름의 둘째 인스턴스가 보낸 인자와 작업 폴더다. 창 페이지가 받아 한 줄로 보인다.
             //  - 보낸 쪽이 끝나기를 기다리므로 게시만 하고, 표가 0이 아닌지를 답한다 (file-watch-design.md의 `deliver`와 같다).
             //    앞으로 세우기는 라이브러리가 콜백 뒤에 한다.
@@ -1849,7 +1849,7 @@ namespace sample {
         <div class="callout think"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">헤더 주석과 다른 점</span><code>app_delegate.h</code>는 이 훅의 뜻을 Android의 <code>onStart</code>·<code>onStop</code>으로 적고 "Win32는 부르지 않는다"고만 한다. macOS host는 데스크톱인데도 앱 활성 전환마다 부른다 — 사용자가 다른 앱을 잠깐 눌러도 <code>background</code>가 온다. 데스크톱에서 이 훅으로 무거운 정리를 하면 macOS에서만 잦게 돈다.</div></div>
 
         <h3>뒤로 가기 (Android)</h3>
-        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/app.cpp:301-312" data-path="examples/mobile_demo/app.cpp" data-start="301"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/app.cpp:308-319" data-path="examples/mobile_demo/app.cpp" data-start="308"><script type="text/plain">
         // 뒤로 가기는 열린 dialog·시트·덮개 안내 풍선을 먼저 닫고, 그다음 좁은 화면의 페이지를 닫는다. 맨 앞 화면이면 비워
         // 두어 플랫폼의 기본 동작(앱을 떠나기)을 받는다. popup은 host가 그보다 먼저 닫는다.
         //  - 비modal 풍선은 닫기 단추로만 닫아 뒤로 가기를 받지 않는다. 페이지를 떠나면 셸이 닫는다.
@@ -2341,7 +2341,7 @@ namespace sample {
             </div>
           </section>
           <section data-tab="ui_frame">
-            <div class="code tall" data-lang="cpp" data-src="include/luil/app/app_host.h:471-574" data-path="include/luil/app/app_host.h" data-start="471"><script type="text/plain">
+            <div class="code tall" data-lang="cpp" data-src="include/luil/app/app_host.h:471-575" data-path="include/luil/app/app_host.h" data-start="471"><script type="text/plain">
     struct ui_frame
     {
         std::shared_ptr<const ui_tree> tree {};
@@ -2408,7 +2408,7 @@ namespace sample {
         std::function<app_message(std::uint64_t id, focus_request_outcome outcome)> focus_report {};
         // 주 창의 작업 표시줄 단추에 바라는 진행률과 오버레이다 (taskbar-design.md). 기본값이면 셸을 만지지 않는다.
         //  - 주 창이 숨은 동안(`main_hidden`)은 단추가 없어 요청을 쥐기만 한다. 보이면 단추가 새로 서고 그때 한 번에 낸다.
-        //  - 하지 못하는 플랫폼(Android)은 받고 무시한다. 독립 창은 `ui_window::taskbar`다.
+        //  - Win32와 macOS(Dock 타일)가 한다. 하지 못하는 플랫폼(Android·iOS)은 받고 무시한다. 독립 창은 `ui_window::taskbar`다.
         //  - 점프 목록(`taskbar_request::jump_list`)은 이 칸의 것만 읽는다 (docs/jump-list-design.md).
         taskbar_request taskbar {};
         // 실행 중인 화면에 요소의 윤곽과 정보를 얹는 검사기다 (inspector-design.md). 기본값이면 아무것도 그리지 않는다.
@@ -2417,11 +2417,12 @@ namespace sample {
         inspector_config inspector {};
         // 알림 영역(트레이) 아이콘이다 (tray-icon-design.md). 비면 아이콘이 없다 (기본).
         //  - 주 창이 숨은 동안(`main_hidden`)에도 선다. 주 창을 숨기고 트레이에서 되살리는 앱이 쓴다.
-        //  - 하지 못하는 플랫폼(Android)은 받고 무시한다 (`ui_platform::capabilities::tray`).
+        //  - Win32와 macOS(메뉴 막대 상태 항목)가 한다. 하지 못하는 플랫폼(Android·iOS)은 받고 무시한다
+        //    (`ui_platform::capabilities::tray`).
         std::optional<tray_icon> tray {};
         // 앱이 뒤에 있어도 받는 전역 단축키 목록이다 (global-hotkey-design.md). 비면 건 것이 없다 (기본).
         //  - 주 창이 숨거나 최소화돼도 받는다. 눌림은 항목의 `pressed`로 온다.
-        //  - 건 결과는 Win32의 `hotkey_report`가 항목마다 알린다. 하지 못하는 플랫폼(Android)은 받고 무시한다
+        //  - 건 결과는 `hotkey_report`가 항목마다 알린다 (Win32·macOS). 하지 못하는 플랫폼(Android·iOS)은 받고 무시한다
         //    (`ui_platform::capabilities::global_hotkeys`).
         std::vector<global_hotkey> hotkeys {};
         // 시간에 따라 변하는 내용(경과 시간 표시 등)의 다시 그리기는 frame이 아니라
@@ -3036,39 +3037,39 @@ namespace sample {
         </header>
         <div class="hdr-list">
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/app/app_delegate.h" target="_blank" rel="noopener">include/luil/app/app_delegate.h</a><span class="n">최상위 기호 5</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/app/app_delegate.h" target="_blank" rel="noopener">include/luil/app/app_delegate.h</a><span class="n">최상위 기호 5</span></div>
             <div class="hdr-syms"><a href="api.html#app-lifecycle" title="열거형"><span class="kb e">E</span>app_lifecycle</a><a href="api.html#window-metrics" title="구조체"><span class="kb t">S</span>window_metrics</a><a href="api.html#make-window-metrics" title="함수"><span class="kb f">f</span>make_window_metrics</a><a href="api.html#window-surface" title="함수"><span class="kb f">f</span>window_surface</a><a href="api.html#app-delegate" title="클래스"><span class="kb t">C</span>app_delegate</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/app/global_hotkey.h" target="_blank" rel="noopener">include/luil/app/global_hotkey.h</a><span class="n">최상위 기호 1</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/app/global_hotkey.h" target="_blank" rel="noopener">include/luil/app/global_hotkey.h</a><span class="n">최상위 기호 1</span></div>
             <div class="hdr-syms"><a href="api.html#global-hotkey" title="구조체"><span class="kb t">S</span>global_hotkey</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/app/taskbar.h" target="_blank" rel="noopener">include/luil/app/taskbar.h</a><span class="n">최상위 기호 6</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/app/taskbar.h" target="_blank" rel="noopener">include/luil/app/taskbar.h</a><span class="n">최상위 기호 6</span></div>
             <div class="hdr-syms"><a href="api.html#taskbar-progress-state" title="열거형"><span class="kb e">E</span>taskbar_progress_state</a><a href="api.html#taskbar-progress" title="구조체"><span class="kb t">S</span>taskbar_progress</a><a href="api.html#taskbar-overlay" title="구조체"><span class="kb t">S</span>taskbar_overlay</a><a href="api.html#taskbar-jump-task" title="구조체"><span class="kb t">S</span>taskbar_jump_task</a><a href="api.html#taskbar-jump-list" title="구조체"><span class="kb t">S</span>taskbar_jump_list</a><a href="api.html#taskbar-request" title="구조체"><span class="kb t">S</span>taskbar_request</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/app/tray_icon.h" target="_blank" rel="noopener">include/luil/app/tray_icon.h</a><span class="n">최상위 기호 3</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/app/tray_icon.h" target="_blank" rel="noopener">include/luil/app/tray_icon.h</a><span class="n">최상위 기호 3</span></div>
             <div class="hdr-syms"><a href="api.html#tray-icon-action" title="열거형"><span class="kb e">E</span>tray_icon_action</a><a href="api.html#tray-icon-event" title="구조체"><span class="kb t">S</span>tray_icon_event</a><a href="api.html#tray-icon" title="구조체"><span class="kb t">S</span>tray_icon</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/app_bar_element.h" target="_blank" rel="noopener">include/luil/ui/app_bar_element.h</a><span class="n">최상위 기호 5</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/ui/app_bar_element.h" target="_blank" rel="noopener">include/luil/ui/app_bar_element.h</a><span class="n">최상위 기호 5</span></div>
             <div class="hdr-syms"><a href="api.html#app-bar-metrics" title="구조체"><span class="kb t">S</span>app_bar_metrics</a><a href="api.html#default-app-bar-metrics" title="상수"><span class="kb ">k</span>default_app_bar_metrics</a><a href="api.html#app-bar-button" title="구조체"><span class="kb t">S</span>app_bar_button</a><a href="api.html#app-bar-config" title="구조체"><span class="kb t">S</span>app_bar_config</a><a href="api.html#app-bar-element" title="클래스"><span class="kb t">C</span>app_bar_element</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/caption_element.h" target="_blank" rel="noopener">include/luil/ui/caption_element.h</a><span class="n">최상위 기호 5</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/ui/caption_element.h" target="_blank" rel="noopener">include/luil/ui/caption_element.h</a><span class="n">최상위 기호 5</span></div>
             <div class="hdr-syms"><a href="api.html#caption-button-element-id" title="함수"><span class="kb f">f</span>caption_button_element_id</a><a href="api.html#caption-app-button" title="구조체"><span class="kb t">S</span>caption_app_button</a><a href="api.html#caption-config" title="구조체"><span class="kb t">S</span>caption_config</a><a href="api.html#caption-element" title="클래스"><span class="kb t">C</span>caption_element</a><a href="api.html#make-caption-tree" title="함수"><span class="kb f">f</span>make_caption_tree</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/caption_metrics.h" target="_blank" rel="noopener">include/luil/ui/caption_metrics.h</a><span class="n">최상위 기호 5</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/ui/caption_metrics.h" target="_blank" rel="noopener">include/luil/ui/caption_metrics.h</a><span class="n">최상위 기호 5</span></div>
             <div class="hdr-syms"><a href="api.html#caption-ui-metrics" title="구조체"><span class="kb t">S</span>caption_ui_metrics</a><a href="api.html#default-caption-ui-metrics" title="상수"><span class="kb ">k</span>default_caption_ui_metrics</a><a href="api.html#caption-buttons" title="구조체"><span class="kb t">S</span>caption_buttons</a><a href="api.html#default-caption-buttons" title="상수"><span class="kb ">k</span>default_caption_buttons</a><a href="api.html#caption-button-hover" title="열거형"><span class="kb e">E</span>caption_button_hover</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/win32/drop_data.h" target="_blank" rel="noopener">include/luil/win32/drop_data.h</a><span class="n">최상위 기호 5</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/win32/drop_data.h" target="_blank" rel="noopener">include/luil/win32/drop_data.h</a><span class="n">최상위 기호 5</span></div>
             <div class="hdr-syms"><a href="api.html#win32--dropped-virtual-file" title="구조체"><span class="kb t">S</span>dropped_virtual_file</a><a href="api.html#win32--default-drop-data-limit" title="상수"><span class="kb ">k</span>default_drop_data_limit</a><a href="api.html#win32--drop-virtual-files" title="함수"><span class="kb f">f</span>drop_virtual_files</a><a href="api.html#win32--drop-data-bytes" title="함수"><span class="kb f">f</span>drop_data_bytes</a><a href="api.html#win32--drop-data-text" title="함수"><span class="kb f">f</span>drop_data_text</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/win32/win32_window.h" target="_blank" rel="noopener">include/luil/win32/win32_window.h</a><span class="n">최상위 기호 29</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/win32/win32_window.h" target="_blank" rel="noopener">include/luil/win32/win32_window.h</a><span class="n">최상위 기호 29</span></div>
             <p class="hdr-desc">이 헤더만 include한 소비자가 `luil::win32::app_host` 같은 옛 이름을 그대로 쓰도록 별칭 헤더를 들인다 (luil/win32/app_host.h).</p>
             <div class="hdr-syms"><a href="api.html#win32--cursor-handle" title="구조체"><span class="kb t">S</span>cursor_handle</a><a href="api.html#win32--system-cursor" title="열거형"><span class="kb e">E</span>system_cursor</a><a href="api.html#win32--load-system-cursor" title="함수"><span class="kb f">f</span>load_system_cursor</a><a href="api.html#win32--load-cursor-resource" title="함수"><span class="kb f">f</span>load_cursor_resource</a><a href="api.html#win32--window-position" title="구조체"><span class="kb t">S</span>window_position</a><a href="api.html#win32--parse-window-position" title="함수"><span class="kb f">f</span>parse_window_position</a><a href="api.html#win32--placement-in-screen-range" title="함수"><span class="kb f">f</span>placement_in_screen_range</a><a href="api.html#win32--startup-error-config" title="구조체"><span class="kb t">S</span>startup_error_config</a><a href="api.html#win32--window-presentation" title="열거형"><span class="kb e">E</span>window_presentation</a><a href="api.html#win32--backdrop-status" title="열거형"><span class="kb e">E</span>backdrop_status</a><a href="api.html#win32--backdrop-report" title="구조체"><span class="kb t">S</span>backdrop_report</a><a href="api.html#win32--taskbar-status" title="열거형"><span class="kb e">E</span>taskbar_status</a><a href="api.html#win32--taskbar-report" title="구조체"><span class="kb t">S</span>taskbar_report</a><a href="api.html#win32--jump-list-status" title="열거형"><span class="kb e">E</span>jump_list_status</a><a href="api.html#win32--jump-list-report" title="구조체"><span class="kb t">S</span>jump_list_report</a><a href="api.html#win32--tray-status" title="열거형"><span class="kb e">E</span>tray_status</a><a href="api.html#win32--tray-report" title="구조체"><span class="kb t">S</span>tray_report</a><a href="api.html#win32--hotkey-status" title="열거형"><span class="kb e">E</span>hotkey_status</a><a href="api.html#win32--hotkey-report" title="구조체"><span class="kb t">S</span>hotkey_report</a><a href="api.html#win32--app-identity" title="구조체"><span class="kb t">S</span>app_identity</a><a href="api.html#win32--unregister-app-identity" title="함수"><span class="kb f">f</span>unregister_app_identity</a><a href="api.html#win32--acrylic-accent-style" title="구조체"><span class="kb t">S</span>acrylic_accent_style</a><a href="api.html#win32--window-config" title="구조체"><span class="kb t">S</span>window_config</a><a href="api.html#win32--window-delegate" title="클래스"><span class="kb t">C</span>window_delegate</a><a href="api.html#win32--window-environment" title="구조체"><span class="kb t">S</span>window_environment</a><a href="api.html#win32--run-application-window" title="함수"><span class="kb f">f</span>run_application_window</a><a href="api.html#win32--enable-per-monitor-dpi-awareness" title="함수"><span class="kb f">f</span>enable_per_monitor_dpi_awareness</a><a href="api.html#win32--com-sta-scope" title="클래스"><span class="kb t">C</span>com_sta_scope</a><a href="api.html#win32--command-line-arguments" title="함수"><span class="kb f">f</span>command_line_arguments</a></div>
           </div>

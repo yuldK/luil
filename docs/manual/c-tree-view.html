@@ -183,7 +183,7 @@
           <p><code>examples/demo/lists_page.cpp</code>의 접는 트리다. 순서는 앱 상태 → 보이는 노드를 펴는 함수 → 리스트에 넘기기 → 펼침 메시지 처리다. 먼저 메시지와 앱 상태다. 고른 키, 펼친 키, 스크롤 값 셋을 앱이 든다.</p>
         </div>
         <div class="code" data-lang="cpp" data-src="examples/demo/lists_page.h:42-65,141-145" data-path="examples/demo/lists_page.h" data-start="42"><script type="text/plain">
-    // tree view의 세 가지 앱 상태 변화다.
+    // tree view의 네 가지 앱 상태 변화다 (고르기·펼치기·스크롤·스크롤 위치).
     // 무엇을 고르고 무엇을 펼칠지가 앱의 것이라 element는 키만 실어 보낸다.
     struct tree_select_intent
     {
@@ -338,7 +338,7 @@
         float tree_scroll_ { 0.0f };
         luil::request_ledger loads_ {};
 </script></div>
-        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1145-1163" data-path="examples/demo/workbench_page.cpp" data-start="1145"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1146-1164" data-path="examples/demo/workbench_page.cpp" data-start="1146"><script type="text/plain">
     std::unique_ptr<luil::ui_element> workbench_page::make_tree_panel()
     {
         luil::tree_flatten_options options {};
@@ -649,10 +649,10 @@ namespace sample {
         list_expansion expansion { list_expansion::none };
     };
 </script></div>
-            <div class="code" data-lang="cpp" data-src="include/luil/ui/virtual_list_element.h:99-100,123-131,231-252" data-path="include/luil/ui/virtual_list_element.h" data-start="99"><script type="text/plain">
+            <div class="code" data-lang="cpp" data-src="include/luil/ui/virtual_list_element.h:100-101,124-132,232-253" data-path="include/luil/ui/virtual_list_element.h" data-start="100"><script type="text/plain">
     struct virtual_list_config
     {
-⋯@123
+⋯@124
         // 키보드 커서가 선 항목의 키다 (앱 상태).
         //
         // **선택과 갈라 둔다.** 화살표로 훑다가 Enter로 고르는 것과, 화살표가
@@ -662,7 +662,7 @@ namespace sample {
         //  - 커서가 선 행은 창에 걸치지 않아도 **반드시 짓는다.** 그러지 않으면
         //    초점 테를 그릴 자리가 없고, 커스텀 행 안의 컨트롤이 사라진다.
         std::u8string cursor {};
-⋯@231
+⋯@232
         // 보조 기술이 이 목록과 그 행을 읽는 역할이다.
         //  - 목록 위에 다른 뜻을 얹는 컴포넌트가 바꾼다. 표(`table_element`)의 본문은 표(DataGrid)와 행(DataItem)이다.
         //  - 선택 container 규칙(`access_selection_container`)은 역할을 따르므로, 바꾼 역할도 선택 container여야
@@ -1183,15 +1183,15 @@ TEST_CASE("Rows report their expansion and expand through assistive technology",
         </header>
         <div class="hdr-list">
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/item_model.h" target="_blank" rel="noopener">include/luil/ui/item_model.h</a><span class="n">최상위 기호 14</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/ui/item_model.h" target="_blank" rel="noopener">include/luil/ui/item_model.h</a><span class="n">최상위 기호 14</span></div>
             <div class="hdr-syms"><a href="api.html#node-load" title="열거형"><span class="kb e">E</span>node_load</a><a href="api.html#tree-node" title="구조체"><span class="kb t">S</span>tree_node</a><a href="api.html#tree-row-kind" title="열거형"><span class="kb e">E</span>tree_row_kind</a><a href="api.html#tree-row" title="구조체"><span class="kb t">S</span>tree_row</a><a href="api.html#tree-loading-suffix" title="상수"><span class="kb ">k</span>tree_loading_suffix</a><a href="api.html#tree-failed-suffix" title="상수"><span class="kb ">k</span>tree_failed_suffix</a><a href="api.html#tree-flatten-options" title="구조체"><span class="kb t">S</span>tree_flatten_options</a><a href="api.html#flatten-tree" title="함수"><span class="kb f">f</span>flatten_tree</a><a href="api.html#tree-row-items" title="함수"><span class="kb f">f</span>tree_row_items</a><a href="api.html#tree-nodes-to-load" title="함수"><span class="kb f">f</span>tree_nodes_to_load</a><a href="api.html#view-order" title="구조체"><span class="kb t">S</span>view_order</a><a href="api.html#sort-filter" title="함수"><span class="kb f">f</span>sort_filter</a><a href="api.html#request-token" title="구조체"><span class="kb t">S</span>request_token</a><a href="api.html#request-ledger" title="클래스"><span class="kb t">C</span>request_ledger</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/list_element.h" target="_blank" rel="noopener">include/luil/ui/list_element.h</a><span class="n">최상위 기호 11</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/ui/list_element.h" target="_blank" rel="noopener">include/luil/ui/list_element.h</a><span class="n">최상위 기호 11</span></div>
             <div class="hdr-syms"><a href="api.html#list-expansion" title="열거형"><span class="kb e">E</span>list_expansion</a><a href="api.html#list-item" title="구조체"><span class="kb t">S</span>list_item</a><a href="api.html#list-message-factory" title="별칭"><span class="kb t">=</span>list_message_factory</a><a href="api.html#list-reorder-message-factory" title="별칭"><span class="kb t">=</span>list_reorder_message_factory</a><a href="api.html#list-context-message-factory" title="별칭"><span class="kb t">=</span>list_context_message_factory</a><a href="api.html#list-config" title="구조체"><span class="kb t">S</span>list_config</a><a href="api.html#list-scrollbar-width" title="상수"><span class="kb ">k</span>list_scrollbar_width</a><a href="api.html#list-indent-step" title="상수"><span class="kb ">k</span>list_indent_step</a><a href="api.html#list-expander-width" title="상수"><span class="kb ">k</span>list_expander_width</a><a href="api.html#list-handle-width" title="상수"><span class="kb ">k</span>list_handle_width</a><a href="api.html#list-element" title="클래스"><span class="kb t">C</span>list_element</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/virtual_list_element.h" target="_blank" rel="noopener">include/luil/ui/virtual_list_element.h</a><span class="n">최상위 기호 23</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/ui/virtual_list_element.h" target="_blank" rel="noopener">include/luil/ui/virtual_list_element.h</a><span class="n">최상위 기호 23</span></div>
             <div class="hdr-syms"><a href="api.html#virtual-list-item" title="구조체"><span class="kb t">S</span>virtual_list_item</a><a href="api.html#virtual-row-builder" title="별칭"><span class="kb t">=</span>virtual_row_builder</a><a href="api.html#virtual-list-message-factory" title="별칭"><span class="kb t">=</span>virtual_list_message_factory</a><a href="api.html#virtual-list-pick-factory" title="별칭"><span class="kb t">=</span>virtual_list_pick_factory</a><a href="api.html#virtual-list-move-context" title="구조체"><span class="kb t">S</span>virtual_list_move_context</a><a href="api.html#virtual-list-move-with-factory" title="별칭"><span class="kb t">=</span>virtual_list_move_with_factory</a><a href="api.html#virtual-list-context-message-factory" title="별칭"><span class="kb t">=</span>virtual_list_context_message_factory</a><a href="api.html#virtual-list-offscreen-selection-limit" title="상수"><span class="kb ">k</span>virtual_list_offscreen_selection_limit</a><a href="api.html#virtual-list-reveal" title="열거형"><span class="kb e">E</span>virtual_list_reveal</a><a href="api.html#virtual-list-config" title="구조체"><span class="kb t">S</span>virtual_list_config</a><a href="api.html#virtual-list-grid-columns" title="함수"><span class="kb f">f</span>virtual_list_grid_columns</a><a href="api.html#virtual-list-grid-offset-keeping" title="함수"><span class="kb f">f</span>virtual_list_grid_offset_keeping</a><a href="api.html#virtual-list-reveal-offset" title="함수"><span class="kb f">f</span>virtual_list_reveal_offset</a><a href="api.html#virtual-list-step-target" title="함수"><span class="kb f">f</span>virtual_list_step_target</a><a href="api.html#virtual-list-search-target" title="함수"><span class="kb f">f</span>virtual_list_search_target</a><a href="api.html#virtual-list-span" title="구조체"><span class="kb t">S</span>virtual_list_span</a><a href="api.html#virtual-list-row-id" title="함수"><span class="kb f">f</span>virtual_list_row_id</a><a href="api.html#virtual-list-expander-id" title="함수"><span class="kb f">f</span>virtual_list_expander_id</a><a href="api.html#virtual-list-row-span" title="함수"><span class="kb f">f</span>virtual_list_row_span</a><a href="api.html#virtual-list-content-height" title="함수"><span class="kb f">f</span>virtual_list_content_height</a><a href="api.html#virtual-list-range" title="구조체"><span class="kb t">S</span>virtual_list_range</a><a href="api.html#virtual-list-visible-range" title="함수"><span class="kb f">f</span>virtual_list_visible_range</a><a href="api.html#virtual-list-element" title="클래스"><span class="kb t">C</span>virtual_list_element</a></div>
           </div>
         </div>

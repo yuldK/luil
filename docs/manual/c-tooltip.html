@@ -63,7 +63,7 @@
           </table>
         </div>
         <div class="prose">
-          <p>둘을 함께 달면 내용이 그려지고 문자열은 보조 기술의 도움말로 남는다. 내용을 지우면 문자열 표시로 돌아간다 (<code>ui_element.h:1266-1269</code>).</p>
+          <p>둘을 함께 달면 내용이 그려지고 문자열은 보조 기술의 도움말로 남는다. 내용을 지우면 문자열 표시로 돌아간다 (<code>ui_element.h:1268-1271</code>).</p>
         </div>
 
         <h3>이 컴포넌트가 맞나</h3>
@@ -126,7 +126,7 @@
         </div>
 
         <h3 id="usage-shortcut">단축키를 함께 보이기</h3>
-        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1103-1113" data-path="examples/demo/workbench_page.cpp" data-start="1103"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1104-1114" data-path="examples/demo/workbench_page.cpp" data-start="1104"><script type="text/plain">
         const std::array<luil::app_command, 2> commands { luil::make_undo_commands(undo_state()) };
         const auto history_button = [&row](std::u8string owner, std::u8string text, const char32_t glyph, const luil::app_command& command, luil::ui_action action) {
             luil::text_button_config button_config {};
@@ -280,7 +280,7 @@ namespace sample {
         </div>
 
         <h3 id="usage-dwell">머무르면 미리보기를 연다</h3>
-        <div class="code" data-lang="cpp" data-src="examples/demo/gallery_page.cpp:622-626" data-path="examples/demo/gallery_page.cpp" data-start="622"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo/gallery_page.cpp:627-631" data-path="examples/demo/gallery_page.cpp" data-start="627"><script type="text/plain">
         dwell_card->set_hover_dwell(luil::hover_dwell_target {
             .delay = std::chrono::milliseconds { 350 },
             .on_dwell = luil::make_message_action(gallery_preview_intent { true }),
@@ -304,7 +304,7 @@ namespace sample {
         </div>
 
         <h3 id="usage-region">숨은 툴바를 호버 영역으로 드러낸다</h3>
-        <div class="code" data-lang="cpp" data-src="examples/demo/gallery_page.cpp:633-650" data-path="examples/demo/gallery_page.cpp" data-start="633"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo/gallery_page.cpp:638-655" data-path="examples/demo/gallery_page.cpp" data-start="638"><script type="text/plain">
         // hover 영역: hit를 받지 않는 띠에 포인터가 들면 도구 막대가 드러난다. 띠 아래의 글은 그대로 고를 수 있다.
         auto reveal_layer { std::make_unique<luil::layer_element>(luil::ui_element_id { kind_layout, u8"gallery/reveal-layer" }) };
         auto reveal_row { row(u8"gallery/reveal-row") };
@@ -348,7 +348,7 @@ namespace sample {
         </header>
 
         <h3 id="config-tooltip"><code>tooltip_config</code>와 setter</h3>
-        <div class="code" data-lang="cpp" data-src="include/luil/ui/ui_element.h:1061-1078,1266-1269" data-path="include/luil/ui/ui_element.h" data-start="1061"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/ui_element.h:1063-1080,1268-1271" data-path="include/luil/ui/ui_element.h" data-start="1063"><script type="text/plain">
     inline constexpr std::chrono::milliseconds tooltip_delay { 500 };
     class ui_tree;
 
@@ -367,7 +367,7 @@ namespace sample {
         std::function<ui_color(const ui_color_palette&)> background {};
         std::function<ui_color(const ui_color_palette&)> border {};
     };
-⋯@1266
+⋯@1268
         void set_tooltip(std::u8string text);
         // 커스텀 내용이 문자열 대신 표시된다. 빈 content로 지우면 문자열 표시로 돌아간다.
         // 게시 후에는 내용 tree도 불변이다. 화면 밖으로 넘치는 내용은 표면 안에서 잘린다.
@@ -428,7 +428,7 @@ namespace sample {
         </div>
 
         <h3 id="config-dwell"><code>hover_dwell_target</code></h3>
-        <div class="code" data-lang="cpp" data-src="include/luil/ui/ui_element.h:716-728,1306-1306" data-path="include/luil/ui/ui_element.h" data-start="716"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/ui_element.h:716-728,1308-1308" data-path="include/luil/ui/ui_element.h" data-start="716"><script type="text/plain">
     // 포인터가 이 element 위에 `delay` 동안 머무르면 낸다 (미리보기 카드 — hover-dwell-design.md).
     //  - 머무름의 임자는 포인터 아래 element에서 root 쪽으로 처음 만나는 이 역할이다. 안쪽 자식 사이를 옮겨 다녀도
     //    임자가 같으면 시계가 이어진다.
@@ -442,7 +442,7 @@ namespace sample {
         ui_action on_dwell {};
         ui_action on_end {};
     };
-⋯@1306
+⋯@1308
         void set_hover_dwell(std::optional<hover_dwell_target> target);
 </script></div>
         <div class="table-wrap">
@@ -458,7 +458,7 @@ namespace sample {
         </div>
 
         <h3 id="config-region"><code>hover_region_target</code></h3>
-        <div class="code" data-lang="cpp" data-src="include/luil/ui/ui_element.h:730-743,1308-1308" data-path="include/luil/ui/ui_element.h" data-start="730"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/ui_element.h:730-743,1310-1310" data-path="include/luil/ui/ui_element.h" data-start="730"><script type="text/plain">
     // hit를 받지 않고 자리만으로 포인터의 들어옴·나감을 알리는 역할이다 (자동으로 숨는 도구 막대 — hover-dwell-design.md).
     //  - 판정은 hit test가 아니라 보이는 자리(`ui_tree::visible_bounds`)다. 그 자리의 누름·hover는 아래 element가
     //    그대로 받는다. 비활성이어도 알린다.
@@ -473,7 +473,7 @@ namespace sample {
         ui_action on_move {};
         std::chrono::milliseconds move_interval { 16 };
     };
-⋯@1308
+⋯@1310
         void set_hover_region(std::optional<hover_region_target> target);
 </script></div>
         <div class="table-wrap">
@@ -481,7 +481,7 @@ namespace sample {
             <thead><tr><th>이름</th><th>기본값</th><th>뜻 · 주의</th></tr></thead>
             <tbody>
               <tr><td><code>on_enter</code></td><td>없음</td><td>포인터가 영역에 들어올 때 한 번 낼 메시지의 factory다. 인자가 없다. 영역 안을 움직여도 다시 내지 않는다</td></tr>
-              <tr><td><code>on_leave</code></td><td>없음</td><td>영역을 떠날 때 한 번. 영역 밖으로 나가거나 포인터가 표면을 떠나면 나간다. 들어올 때 받은 사본으로 부르므로 새 tree에서 영역이 사라져도 나간다 (<code>ui_interaction.h:1180-1191</code>)</td></tr>
+              <tr><td><code>on_leave</code></td><td>없음</td><td>영역을 떠날 때 한 번. 영역 밖으로 나가거나 포인터가 표면을 떠나면 나간다. 들어올 때 받은 사본으로 부르므로 새 tree에서 영역이 사라져도 나간다 (<code>ui_interaction.h:1183-1194</code>)</td></tr>
               <tr><td><code>hold_while_captured</code></td><td>참</td><td>참이면 버튼을 누른 채나 드래그하는 동안은 영역을 벗어나도 나감을 뗄 때까지 미룬다. 드러난 툴바의 버튼을 끄는 도중에 숨기지 않으려는 규칙이다</td></tr>
               <tr><td><code>on_move</code></td><td>없음</td><td>영역 안의 이동을 받는 액션. 없으면 이동은 알리지 않는다. 포인터 자리는 액션 문맥의 <code>x</code>·<code>y</code>(표면의 물리 픽셀)로 온다</td></tr>
               <tr><td><code>move_interval</code></td><td>16ms</td><td><code>on_move</code>를 내는 가장 짧은 간격. 첫 이동은 바로 내고, 간격 안의 이동은 마지막 자리 하나로 합쳐 기한에 낸다. 0이면 이동마다 낸다(코드를 읽은 결론이다). 영역 밖 이동·표면 떠남·포커스 잃음은 기다리던 보고를 지운다 (<code>tests/hover_dwell_tests.cpp:227-269</code>)</td></tr>
@@ -587,7 +587,7 @@ namespace sample {
         </div>
         <div class="prose">
           <ul>
-            <li>커스텀 상자 안의 요소는 Tab 순서에도 접근 tree에도 들지 않는다. 내용 tree는 주 tree와 분리돼 있고, 포인터가 먼저 내용에 전달된다 (<code>ui_element.h:1064-1066</code>, <code>tests/tooltip_tests.cpp:189-192</code>).</li>
+            <li>커스텀 상자 안의 요소는 Tab 순서에도 접근 tree에도 들지 않는다. 내용 tree는 주 tree와 분리돼 있고, 포인터가 먼저 내용에 전달된다 (<code>ui_element.h:1066-1068</code>, <code>tests/tooltip_tests.cpp:189-192</code>).</li>
             <li>키보드 사용자에게 필요한 설명은 툴팁에만 두지 않는다. 접근 이름이나 화면의 텍스트로도 둔다.</li>
           </ul>
         </div>
@@ -608,7 +608,7 @@ namespace sample {
           <ul>
             <li>글리프뿐인 아이콘 버튼은 툴팁이 이름이 되고, 같은 문자열이 도움말로도 간다. 그래서 이름과 도움말이 같은 텍스트다. 티칭 팁의 닫기 버튼이 그렇다 (<code>tests/accessibility_tests.cpp:1830</code>). 스크린 리더가 이것을 어떻게 읽는지는 들어 보지 않았다.</li>
             <li>툴팁 문자열을 상태에 따라 바꾸면("맨 위에 고정" / "고정 풀기") 이름도 따라 바뀐다.</li>
-            <li>리스트·탭 바·스크롤바처럼 자기 텍스트를 세우지 않는 컨테이너에는 툴팁으로 이름을 주지 않는다. 화면에 상자가 뜬다. 화면에 나오지 않는 이름은 <code>set_access_name</code>이다 (<code>ui_element.h:1114-1122</code>). 이름 붙이는 법은 <a class="xref" href="accessibility.html#build-name">접근성</a>에 있다.</li>
+            <li>리스트·탭 바·스크롤바처럼 자기 텍스트를 세우지 않는 컨테이너에는 툴팁으로 이름을 주지 않는다. 화면에 상자가 뜬다. 화면에 나오지 않는 이름은 <code>set_access_name</code>이다 (<code>ui_element.h:1116-1124</code>). 이름 붙이는 법은 <a class="xref" href="accessibility.html#build-name">접근성</a>에 있다.</li>
             <li>커스텀 내용을 줄 때도 읽혀야 할 요약은 <code>set_tooltip</code>에 둔다.</li>
           </ul>
         </div>
@@ -687,7 +687,7 @@ namespace sample {
         <dl class="fix">
           <dt>원인</dt><dd>시계는 포인터가 <strong>움직여 들어왔을 때만</strong> 선다. 포인터가 머문 채 화면이 다시 지어져 밑의 요소가 바뀐 것은 호버 강조만 옮긴다. 옛 이동 시각으로 시계를 세우면 지연이 이미 지나 있어, 가리키지도 않은 요소의 툴팁이 곧바로 뜨기 때문이다 (<code>ui_interaction.cpp:4294-4301</code>).</dd>
           <dt>해결</dt><dd>고칠 것이 없다. 포인터를 조금 움직이면 그때부터 잰다.</dd>
-          <dt>확인</dt><dd><code>tests/ui_interaction_tests.cpp:3802-3853</code>의 테스트가 이 규칙을 잠근다.</dd>
+          <dt>확인</dt><dd><code>tests/ui_interaction_tests.cpp:3818-3869</code>의 테스트가 이 규칙을 잠근다.</dd>
         </dl>
 
         <h3>커스텀 툴팁이 있는 요소 위에서 첫 Esc가 앱에 닿지 않는다</h3>
@@ -768,11 +768,11 @@ namespace sample {
         </header>
         <div class="hdr-list">
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/markdown_element.h" target="_blank" rel="noopener">include/luil/ui/markdown_element.h</a><span class="n">최상위 기호 6</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/ui/markdown_element.h" target="_blank" rel="noopener">include/luil/ui/markdown_element.h</a><span class="n">최상위 기호 6</span></div>
             <div class="hdr-syms"><a href="api.html#markdown-span" title="구조체"><span class="kb t">S</span>markdown_span</a><a href="api.html#markdown-block" title="구조체"><span class="kb t">S</span>markdown_block</a><a href="api.html#parse-markdown" title="함수"><span class="kb f">f</span>parse_markdown</a><a href="api.html#markdown-config" title="구조체"><span class="kb t">S</span>markdown_config</a><a href="api.html#markdown-element" title="클래스"><span class="kb t">C</span>markdown_element</a><a href="api.html#make-markdown-tooltip" title="함수"><span class="kb f">f</span>make_markdown_tooltip</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/ui_element.h" target="_blank" rel="noopener">include/luil/ui/ui_element.h</a><span class="n">최상위 기호 60</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/ui/ui_element.h" target="_blank" rel="noopener">include/luil/ui/ui_element.h</a><span class="n">최상위 기호 60</span></div>
             <div class="hdr-syms"><a href="api.html#rect-f" title="구조체"><span class="kb t">S</span>rect_f</a><a href="api.html#point-f" title="구조체"><span class="kb t">S</span>point_f</a><a href="api.html#size-f" title="구조체"><span class="kb t">S</span>size_f</a><a href="api.html#bands-outside" title="함수"><span class="kb f">f</span>bands_outside</a><a href="api.html#focus-axis" title="열거형"><span class="kb e">E</span>focus_axis</a><a href="api.html#ui-trigger" title="열거형"><span class="kb e">E</span>ui_trigger</a><a href="api.html#ui-trigger-count" title="상수"><span class="kb ">k</span>ui_trigger_count</a><a href="api.html#ui-action-context" title="구조체"><span class="kb t">S</span>ui_action_context</a><a href="api.html#text-measurer" title="별칭"><span class="kb t">=</span>text_measurer</a><a href="api.html#default-text-measurer" title="함수"><span class="kb f">f</span>default_text_measurer</a><a href="api.html#default-code-text-measurer" title="함수"><span class="kb f">f</span>default_code_text_measurer</a><a href="api.html#styled-text-measurer" title="함수"><span class="kb f">f</span>styled_text_measurer</a><a href="api.html#text-span-query" title="구조체"><span class="kb t">S</span>text_span_query</a><a href="api.html#text-input-snapshot" title="구조체"><span class="kb t">S</span>text_input_snapshot</a><a href="api.html#text-caret-position" title="구조체"><span class="kb t">S</span>text_caret_position</a><a href="api.html#ui-action" title="별칭"><span class="kb t">=</span>ui_action</a><a href="api.html#make-message-action" title="함수"><span class="kb f">f</span>make_message_action</a><a href="api.html#access-handler" title="별칭"><span class="kb t">=</span>access_handler</a><a href="api.html#key-handler" title="별칭"><span class="kb t">=</span>key_handler</a><a href="api.html#drag-payload" title="구조체"><span class="kb t">S</span>drag_payload</a><a href="api.html#drag-release" title="구조체"><span class="kb t">S</span>drag_release</a><a href="api.html#drag-source" title="구조체"><span class="kb t">S</span>drag_source</a><a href="api.html#drop-side" title="열거형"><span class="kb e">E</span>drop_side</a><a href="api.html#drop-target" title="구조체"><span class="kb t">S</span>drop_target</a><a href="api.html#drop-hit-result" title="구조체"><span class="kb t">S</span>drop_hit_result</a><a href="api.html#drag-velocity" title="구조체"><span class="kb t">S</span>drag_velocity</a><a href="api.html#pointer-drag-target" title="구조체"><span class="kb t">S</span>pointer_drag_target</a><a href="api.html#value-step" title="열거형"><span class="kb e">E</span>value_step</a><a href="api.html#key-step-context" title="구조체"><span class="kb t">S</span>key_step_context</a><a href="api.html#key-step-target" title="구조체"><span class="kb t">S</span>key_step_target</a><a href="api.html#scroll-axis" title="열거형"><span class="kb e">E</span>scroll_axis</a><a href="api.html#zoom-point" title="구조체"><span class="kb t">S</span>zoom_point</a><a href="api.html#zoom-wheel-mode" title="열거형"><span class="kb e">E</span>zoom_wheel_mode</a><a href="api.html#zoom-edge-swipe" title="구조체"><span class="kb t">S</span>zoom_edge_swipe</a><a href="api.html#zoom-edge-swipe-config" title="구조체"><span class="kb t">S</span>zoom_edge_swipe_config</a><a href="api.html#zoom-source" title="구조체"><span class="kb t">S</span>zoom_source</a><a href="api.html#ink-phase" title="열거형"><span class="kb e">E</span>ink_phase</a><a href="api.html#ink-sample" title="구조체"><span class="kb t">S</span>ink_sample</a><a href="api.html#ink-input" title="구조체"><span class="kb t">S</span>ink_input</a><a href="api.html#ink-source" title="구조체"><span class="kb t">S</span>ink_source</a><span class="more">외 20개</span></div>
           </div>
         </div>

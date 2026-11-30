@@ -195,7 +195,7 @@
             <li>"A star click, a value set from assistive technology and the reset button change the rating lines" — 지금 값(3)의 별을 누르면 0이 오고, 별 넷을 누르면 4가 온다. 보조 기술이 반 별 줄에 1.3을 정하면 1.5로 반올림한 메시지가 온다. 9를 보내면 앱이 5로 자르고, 초기화 버튼은 두 줄을 0으로 돌리되 평균은 그대로다.</li>
           </ul>
         </div>
-        <div class="code" data-lang="cpp" data-src="tests/demo_gallery_tests.cpp:762-791" data-path="tests/demo_gallery_tests.cpp" data-start="762"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="tests/demo_gallery_tests.cpp:768-797" data-path="tests/demo_gallery_tests.cpp" data-start="768"><script type="text/plain">
 TEST_CASE("The gallery rating card draws whole, half and average lines and reads each value back", "[demo][gallery][rating]")
 {
     demo::gallery_page page {};
@@ -227,12 +227,12 @@ TEST_CASE("The gallery rating card draws whole, half and average lines and reads
     REQUIRE(luil::plan_access_request(rating_of(tree, u8"average"), { luil::access_command::set_value, 4.0f }).has_value() == false);
 }
 </script></div>
-        <div class="code" data-lang="cpp" data-src="tests/demo_gallery_tests.cpp:793-796,798-839" data-path="tests/demo_gallery_tests.cpp" data-start="793"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="tests/demo_gallery_tests.cpp:799-802,804-845" data-path="tests/demo_gallery_tests.cpp" data-start="799"><script type="text/plain">
 TEST_CASE("A star click, a value set from assistive technology and the reset button change the rating lines", "[demo][gallery][rating]")
 {
     demo::gallery_page page {};
     auto tree { arranged(page.build_controls()) };
-⋯@798
+⋯@804
     // 별 3은 지금 값이라 다시 누르면 지운다. 별 4는 4를 매긴다.
     const luil::ui_element& whole { rating_of(tree, u8"whole") };
     const luil::ui_action* const clear { whole.children()[2]->action(luil::ui_trigger::left_click) };

@@ -164,11 +164,11 @@
         </header>
         <div class="prose">
           <ul>
-            <li><strong>토글과 켜짐.</strong> <code>tests/demo_gallery_tests.cpp:1402-1431</code>가 서식 있는 글 페이지를 짓고 눌러 본다. 처음에는 견본 글의 caret 위치 때문에 "굵게"가 켜져 있다. 고른 곳 없이 누르면 다음 글자의 서식만 바뀌어 굵게가 꺼지고 실행 취소 걸음은 쌓이지 않는다. 모두 고르고 누르면 굵게가 켜지고 걸음이 하나 쌓이며, 실행 취소하면 서식이 되돌아온다. 링크 토글은 켜진 곳에서 누르면 링크를 걷는다.</li>
-            <li><strong>포커스.</strong> 같은 테스트의 도우미가 툴바 버튼마다 <code>preserves_pointer_focus()</code>가 참인 것을 확인한다 (<code>tests/demo_gallery_tests.cpp:1379-1391</code>).</li>
-            <li><strong>단축키.</strong> 편집 칸에서 Ctrl+B를 누르면 페이지에 굵게 명령이 같은 메시지로 온다 (<code>tests/demo_gallery_tests.cpp:1433-1447</code>).</li>
+            <li><strong>토글과 켜짐.</strong> <code>tests/demo_gallery_tests.cpp:1408-1437</code>가 서식 있는 글 페이지를 짓고 눌러 본다. 처음에는 견본 글의 caret 위치 때문에 "굵게"가 켜져 있다. 고른 곳 없이 누르면 다음 글자의 서식만 바뀌어 굵게가 꺼지고 실행 취소 걸음은 쌓이지 않는다. 모두 고르고 누르면 굵게가 켜지고 걸음이 하나 쌓이며, 실행 취소하면 서식이 되돌아온다. 링크 토글은 켜진 곳에서 누르면 링크를 걷는다.</li>
+            <li><strong>포커스.</strong> 같은 테스트의 도우미가 툴바 버튼마다 <code>preserves_pointer_focus()</code>가 참인 것을 확인한다 (<code>tests/demo_gallery_tests.cpp:1385-1397</code>).</li>
+            <li><strong>단축키.</strong> 편집 칸에서 Ctrl+B를 누르면 페이지에 굵게 명령이 같은 메시지로 온다 (<code>tests/demo_gallery_tests.cpp:1439-1453</code>).</li>
             <li><strong>토글 버튼의 계약.</strong> 역할은 <code>button</code>이고 <code>checked</code>가 실리며 <code>selected</code>는 없다. <code>mixed</code>를 줘도 무시한다. 높이는 28이다. 비활성이면 포커스를 받지 않는다 (<code>tests/check_element_tests.cpp:150-171</code>).</li>
-            <li><strong>휴대폰 데모.</strong> 같은 툴바가 휴대폰 데모에도 선다 (<code>examples/mobile_demo/basics_page.cpp:397</code>). 서식 토글의 이름과 켜짐을 읽는 테스트가 있다 (<code>tests/mobile_demo_page_tests.cpp:2741-2760</code>).</li>
+            <li><strong>휴대폰 데모.</strong> 같은 툴바가 휴대폰 데모에도 선다 (<code>examples/mobile_demo/basics_page.cpp:397</code>). 서식 토글의 이름과 켜짐을 읽는 테스트가 있다 (<code>tests/mobile_demo_page_tests.cpp:2753-2772</code>).</li>
           </ul>
           <p>누르면 편집 칸의 조합이 끊기거나, 켜짐이 스크린 리더에 읽히지 않거나, 버튼이 칸 아래로 삐져나오면 <a class="xref" href="c-toggle-button.html#troubleshooting">토글 버튼의 문제 해결</a>을 본다. 데모 앱을 직접 띄워 눌러 본 것은 아니다. 위는 코드와 테스트에서 확인한 것이다.</p>
         </div>

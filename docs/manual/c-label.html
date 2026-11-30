@@ -237,7 +237,7 @@
         </div>
 
         <h3 id="usage-elide">좁은 칸에서 줄이기</h3>
-        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1282-1288" data-path="examples/demo/workbench_page.cpp" data-start="1282"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1283-1289" data-path="examples/demo/workbench_page.cpp" data-start="1283"><script type="text/plain">
         std::u8string title { patch_path_.empty() ? diff_source_ : u8"불러온 패치: " + patch_path_ };
         if (title.empty())
             title = u8"표에서 변경을 고르면 차이를 보인다";
@@ -485,7 +485,7 @@ TEST_CASE("A text block wraps like a label and keeps its sizes in logical pixels
         font_slant slant { font_slant::upright };
         label_color_role color { label_color_role::dim };
         label_background_role background { label_background_role::none };
-        // 바탕이 있을 때 글자를 좌우로 들여쓰는 여백이다 (논리 픽셀).
+        // 글자를 좌우로 들여쓰는 여백이다 (논리 픽셀). 바탕이 없어도 들인다.
         float padding { 0.0f };
         text_align align { text_align::start };
         text_elide elide { text_elide::end };
@@ -753,7 +753,7 @@ TEST_CASE("A text block wraps like a label and keeps its sizes in logical pixels
         [[nodiscard]] bool operator==(const text_layout_request&) const noexcept = default;
     };
 </script></div>
-        <div class="code tall" data-lang="cpp" data-src="include/luil/ui/text_layout.h:99-131" data-path="include/luil/ui/text_layout.h" data-start="99"><script type="text/plain">
+        <div class="code tall" data-lang="cpp" data-src="include/luil/ui/text_layout.h:99-133" data-path="include/luil/ui/text_layout.h" data-start="99"><script type="text/plain">
     // Glyph·글꼴·원문을 소유하는 불변 값이다. 복사는 같은 발행본을 공유한다.
     class text_layout
     {
@@ -773,6 +773,8 @@ TEST_CASE("A text block wraps like a label and keeps its sizes in logical pixels
         [[nodiscard]] std::size_t line_at(std::size_t offset, bool upstream = false) const noexcept;
         [[nodiscard]] rect_f caret_rect(std::size_t offset, bool upstream = false) const noexcept;
         [[nodiscard]] text_caret_position hit_test(zoom_point point) const noexcept;
+        // 줄마다 사각형 하나다. 선택이 줄 바꿈 문자(\n)로 끝난 줄을 넘어가면 그 줄 끝에 글자 크기의 1/3을 더해
+        // 줄 바꿈을 골랐음을 보인다. 폭이 모자라 자동으로 바뀐 줄에는 더하지 않는다.
         [[nodiscard]] std::vector<rect_f> selection_rects(std::size_t begin, std::size_t end) const;
 
     private:
@@ -814,10 +816,10 @@ TEST_CASE("A text block wraps like a label and keeps its sizes in logical pixels
         </div>
 
         <h3 id="config-common">공통 설정 (<code>ui_element</code>)</h3>
-        <div class="code" data-lang="cpp" data-src="include/luil/ui/ui_element.h:1255-1256,1266-1281" data-path="include/luil/ui/ui_element.h" data-start="1255"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/ui_element.h:1257-1258,1268-1283" data-path="include/luil/ui/ui_element.h" data-start="1257"><script type="text/plain">
         void set_enabled(bool value) noexcept;
         void set_visible(bool value) noexcept;
-⋯@1266
+⋯@1268
         void set_tooltip(std::u8string text);
         // 커스텀 내용이 문자열 대신 표시된다. 빈 content로 지우면 문자열 표시로 돌아간다.
         // 게시 후에는 내용 tree도 불변이다. 화면 밖으로 넘치는 내용은 표면 안에서 잘린다.
@@ -1073,16 +1075,16 @@ TEST_CASE("A text block wraps like a label and keeps its sizes in logical pixels
         </header>
         <div class="hdr-list">
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/label_element.h" target="_blank" rel="noopener">include/luil/ui/label_element.h</a><span class="n">최상위 기호 5</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/ui/label_element.h" target="_blank" rel="noopener">include/luil/ui/label_element.h</a><span class="n">최상위 기호 5</span></div>
             <div class="hdr-syms"><a href="api.html#label-color-role" title="열거형"><span class="kb e">E</span>label_color_role</a><a href="api.html#label-background-role" title="열거형"><span class="kb e">E</span>label_background_role</a><a href="api.html#label-config" title="구조체"><span class="kb t">S</span>label_config</a><a href="api.html#label-wrap" title="별칭"><span class="kb t">=</span>label_wrap</a><a href="api.html#label-element" title="클래스"><span class="kb t">C</span>label_element</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/text_block.h" target="_blank" rel="noopener">include/luil/ui/text_block.h</a><span class="n">최상위 기호 10</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/ui/text_block.h" target="_blank" rel="noopener">include/luil/ui/text_block.h</a><span class="n">최상위 기호 10</span></div>
             <p class="hdr-desc">앱 typeface를 소유권과 함께 값으로 담는다. 설정을 지우는 모든 자리가 `SkTypeface`의 정의를 봐야 한다.</p>
             <div class="hdr-syms"><a href="api.html#text-align" title="열거형"><span class="kb e">E</span>text_align</a><a href="api.html#text-elide" title="열거형"><span class="kb e">E</span>text_elide</a><a href="api.html#text-vertical-align" title="열거형"><span class="kb e">E</span>text_vertical_align</a><a href="api.html#text-font" title="구조체"><span class="kb t">S</span>text_font</a><a href="api.html#make-text-font" title="함수"><span class="kb f">f</span>make_text_font</a><a href="api.html#text-block-style" title="구조체"><span class="kb t">S</span>text_block_style</a><a href="api.html#text-block-layout" title="구조체"><span class="kb t">S</span>text_block_layout</a><a href="api.html#text-block-line-height" title="함수"><span class="kb f">f</span>text_block_line_height</a><a href="api.html#measure-text-block" title="함수"><span class="kb f">f</span>measure_text_block</a><a href="api.html#draw-text-block" title="함수"><span class="kb f">f</span>draw_text_block</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/text_layout.h" target="_blank" rel="noopener">include/luil/ui/text_layout.h</a><span class="n">최상위 기호 18</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/ui/text_layout.h" target="_blank" rel="noopener">include/luil/ui/text_layout.h</a><span class="n">최상위 기호 18</span></div>
             <div class="hdr-syms"><a href="api.html#text-layout-face" title="열거형"><span class="kb e">E</span>text_layout_face</a><a href="api.html#text-layout-backend" title="열거형"><span class="kb e">E</span>text_layout_backend</a><a href="api.html#text-layout-style" title="구조체"><span class="kb t">S</span>text_layout_style</a><a href="api.html#text-layout-request" title="구조체"><span class="kb t">S</span>text_layout_request</a><a href="api.html#text-layout-size" title="구조체"><span class="kb t">S</span>text_layout_size</a><a href="api.html#text-layout-cluster" title="구조체"><span class="kb t">S</span>text_layout_cluster</a><a href="api.html#text-layout-run" title="구조체"><span class="kb t">S</span>text_layout_run</a><a href="api.html#text-layout-stop" title="구조체"><span class="kb t">S</span>text_layout_stop</a><a href="api.html#text-layout-line" title="구조체"><span class="kb t">S</span>text_layout_line</a><a href="api.html#text-layout" title="클래스"><span class="kb t">C</span>text_layout</a><a href="api.html#make-text-layout" title="함수"><span class="kb f">f</span>make_text_layout</a><a href="api.html#ui-text-shaping-enabled" title="함수"><span class="kb f">f</span>ui_text_shaping_enabled</a><a href="api.html#invalidate-text-layouts" title="함수"><span class="kb f">f</span>invalidate_text_layouts</a><a href="api.html#text-layout-revision" title="함수"><span class="kb f">f</span>text_layout_revision</a><a href="api.html#text-layout-cache-statistics" title="구조체"><span class="kb t">S</span>text_layout_cache_statistics</a><a href="api.html#text-layout-cache-usage" title="함수"><span class="kb f">f</span>text_layout_cache_usage</a><a href="api.html#clear-text-layout-cache" title="함수"><span class="kb f">f</span>clear_text_layout_cache</a><a href="api.html#draw-text-layout" title="함수"><span class="kb f">f</span>draw_text_layout</a></div>
           </div>
         </div>

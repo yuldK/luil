@@ -604,7 +604,7 @@ TEST_CASE("A non modal sheet leaves the screen behind usable", "[ui][sheet]")
         // 아래 시트를 끄는 중인 이동량이다 (앱 상태, 논리 픽셀, 아래가 양수). `drag` 메시지를 쌓은 값이고, 놓으면
         // 앱이 0으로 되돌린다.
         float drag_offset { 0.0f };
-        // 옆 시트·서랍의 폭이다. 자리가 좁으면 오른쪽(서랍은 왼쪽)에 56을 남기고 줄인다.
+        // 옆 시트·서랍의 폭이다. 자리가 좁으면 반대쪽 가장자리에 56을 남기고 줄인다 (옆 시트는 왼쪽, 서랍은 오른쪽).
         float side_width { 360.0f };
         // 전체 높이에서 위에 남기는 자리다. modal이면 그 자리로 뒤가 보여 시트임을 말한다.
         float full_top_margin { 24.0f };
@@ -924,7 +924,7 @@ TEST_CASE("A modal sheet traps the focus and reports the scrim and Esc", "[ui][s
         </header>
         <div class="hdr-list">
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/sheet_host_element.h" target="_blank" rel="noopener">include/luil/ui/sheet_host_element.h</a><span class="n">최상위 기호 13</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/ui/sheet_host_element.h" target="_blank" rel="noopener">include/luil/ui/sheet_host_element.h</a><span class="n">최상위 기호 13</span></div>
             <div class="hdr-syms"><a href="api.html#sheet-kind" title="열거형"><span class="kb e">E</span>sheet_kind</a><a href="api.html#sheet-detent" title="열거형"><span class="kb e">E</span>sheet_detent</a><a href="api.html#sheet-dismiss-reason" title="열거형"><span class="kb e">E</span>sheet_dismiss_reason</a><a href="api.html#sheet-settle" title="구조체"><span class="kb t">S</span>sheet_settle</a><a href="api.html#sheet-release" title="구조체"><span class="kb t">S</span>sheet_release</a><a href="api.html#sheet-host-config" title="구조체"><span class="kb t">S</span>sheet_host_config</a><a href="api.html#resolve-sheet-kind" title="함수"><span class="kb f">f</span>resolve_sheet_kind</a><a href="api.html#sheet-detent-height" title="함수"><span class="kb f">f</span>sheet_detent_height</a><a href="api.html#sheet-visible-height" title="함수"><span class="kb f">f</span>sheet_visible_height</a><a href="api.html#settle-sheet" title="함수"><span class="kb f">f</span>settle_sheet</a><a href="api.html#sheet-surface-bounds" title="함수"><span class="kb f">f</span>sheet_surface_bounds</a><a href="api.html#sheet-background-bounds" title="함수"><span class="kb f">f</span>sheet_background_bounds</a><a href="api.html#sheet-host-element" title="클래스"><span class="kb t">C</span>sheet_host_element</a></div>
           </div>
         </div>

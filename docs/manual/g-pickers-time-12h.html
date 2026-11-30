@@ -197,7 +197,7 @@
           </ol>
           <p>읽는 규칙은 <code>tests/selected_nodes_tests.cpp</code>의 한 테스트가 잠근다. 12시간제에서 12 오전이 0시, 12 오후가 12시, 1시 30분 오후가 13시 30분이고, 11시 59분 오전이 11시 59분이다. "0"(오전)과 "13"(오후)은 읽히지 않는다. 같은 테스트가 <code>format_time_part</code>의 두 자리 텍스트도 본다.</p>
         </div>
-        <div class="code" data-lang="cpp" data-src="tests/selected_nodes_tests.cpp:817-825" data-path="tests/selected_nodes_tests.cpp" data-start="817"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="tests/selected_nodes_tests.cpp:826-834" data-path="tests/selected_nodes_tests.cpp" data-start="826"><script type="text/plain">
     CHECK(luil::read_time_picker(u8"12", u8"00", true, false) == time_of_day { 0, 0 });
     CHECK(luil::read_time_picker(u8"12", u8"00", true, true) == time_of_day { 12, 0 });
     CHECK(luil::read_time_picker(u8"1", u8"30", true, true) == time_of_day { 13, 30 });
@@ -209,7 +209,7 @@
     CHECK(luil::format_time_part(60).empty());
 </script></div>
         <div class="prose">
-          <p>같은 파일의 다른 테스트가 12시간제와 24시간제 모두에서 칸 안 스핀 버튼의 id가 겹치지 않는지 본다 (<code>selected_nodes_tests.cpp:843</code>). 안 될 때 먼저 볼 곳이다.</p>
+          <p>같은 파일의 다른 테스트가 12시간제와 24시간제 모두에서 칸 안 스핀 버튼의 id가 겹치지 않는지 본다 (<code>selected_nodes_tests.cpp:852</code>). 안 될 때 먼저 볼 곳이다.</p>
           <ul>
             <li>저장한 시각이 12시간 어긋난다: <code>read_time_picker</code>에 <code>twelve_hour</code>·<code>pm</code>을 넘기지 않았다.</li>
             <li>오전·오후 버튼이 눌리지 않는다: <code>toggle_period</code>를 비웠거나, 메시지를 받고도 <code>pm</code>을 뒤집지 않았다.</li>

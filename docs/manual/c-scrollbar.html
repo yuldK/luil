@@ -323,7 +323,7 @@ TEST_CASE("A scrollbar without a factory builds no drag handling at all", "[ui][
         scrollbar_axis axis { scrollbar_axis::vertical };
     };
 
-    // 세로 스크롤 막대다.
+    // 스크롤 막대다. 기본은 세로이고 `axis`로 가로 막대도 된다.
     // 표시뿐 아니라 클릭·끌기로 스크롤 위치를 바꾼다.
     // 좌표 변화량만 메시지로 바꾸므로(상대 이동) tree가 다시 빌드되어도 끌기가 이어진다.
     // 어느 대상을 스크롤할지는 id와 config.scroll이 정한다.
@@ -642,7 +642,7 @@ TEST_CASE("Pressing outside the thumb jumps toward that spot, inside only grabs"
         </header>
         <div class="hdr-list">
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/scrollbar_element.h" target="_blank" rel="noopener">include/luil/ui/scrollbar_element.h</a><span class="n">최상위 기호 6</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/ui/scrollbar_element.h" target="_blank" rel="noopener">include/luil/ui/scrollbar_element.h</a><span class="n">최상위 기호 6</span></div>
             <div class="hdr-syms"><a href="api.html#scrollbar-visual-width" title="상수"><span class="kb ">k</span>scrollbar_visual_width</a><a href="api.html#scrollbar-minimum-thumb" title="상수"><span class="kb ">k</span>scrollbar_minimum_thumb</a><a href="api.html#scrollbar-key-line-step" title="상수"><span class="kb ">k</span>scrollbar_key_line_step</a><a href="api.html#scrollbar-axis" title="열거형"><span class="kb e">E</span>scrollbar_axis</a><a href="api.html#scrollbar-config" title="구조체"><span class="kb t">S</span>scrollbar_config</a><a href="api.html#scrollbar-element" title="클래스"><span class="kb t">C</span>scrollbar_element</a></div>
           </div>
         </div>

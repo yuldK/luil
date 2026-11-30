@@ -91,8 +91,8 @@
         luil::dock_layout dock { initial_layout() };
         float page { 0.0f };
 </script></div>
-        <div class="code" data-lang="cpp" data-src="examples/selected_nodes/scene.cpp:42-60" data-path="examples/selected_nodes/scene.cpp" data-start="42"><script type="text/plain">
-        auto pages { std::make_unique<luil::stack_element>(luil::ui_element_id {}, luil::stack_config { .direction = luil::stack_direction::row, .spacing = 8.0f }) };
+        <div class="code" data-lang="cpp" data-src="examples/selected_nodes/scene.cpp:46-65" data-path="examples/selected_nodes/scene.cpp" data-start="46"><script type="text/plain">
+        auto pages { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"pages" }, luil::stack_config { .direction = luil::stack_direction::row, .spacing = 8.0f }) };
         for (const int direction : { -1, 1 })
         {
             if (direction == 1)
@@ -102,8 +102,9 @@
                 config.change = [](luil::pager_command command) { return luil::make_app_action(command); };
                 config.name = u8"넘기는 페이지";
                 auto pager { std::make_unique<luil::pager_element>(luil::ui_element_id { luil::ui_element_kind::pager, u8"pages" }, std::move(config)) };
+                int page { 0 };
                 for (const auto* text : { u8"첫 번째 장 — 터치로 넘기세요", u8"두 번째 장 — ← / → 키로도 넘깁니다", u8"세 번째 장 — 손을 떼면 페이지에 정착합니다" })
-                    pager->add_page(label(text));
+                    pager->add_page(label(u8"page-" + std::u8string(1, static_cast<char8_t>(u8'1' + page++)), text));
                 pages->add_flexible(std::move(pager));
             }
             auto button { std::make_unique<luil::text_button_element>(luil::ui_element_id { luil::application_element_kind(501), direction < 0 ? u8"previous" : u8"next" }, luil::text_button_config { .text = direction < 0 ? u8"이전" : u8"다음" }) };
@@ -280,7 +281,7 @@ namespace sample {
         </div>
 
         <h3 id="config-settle">정착 규칙의 예</h3>
-        <div class="code" data-lang="cpp" data-src="tests/selected_nodes_tests.cpp:644-653" data-path="tests/selected_nodes_tests.cpp" data-start="644"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="tests/selected_nodes_tests.cpp:653-662" data-path="tests/selected_nodes_tests.cpp" data-start="653"><script type="text/plain">
     // 느린 놓기: 가까운 쪽
     CHECK(luil::apply_pager_command(0.4f, 3, { .operation = luil::pager_operation::settle }) == 0.0f);
     CHECK(luil::apply_pager_command(0.6f, 3, { .operation = luil::pager_operation::settle }) == 1.0f);
@@ -371,7 +372,7 @@ namespace sample {
             </tbody>
           </table>
         </div>
-        <div class="code" data-lang="cpp" data-src="tests/selected_nodes_tests.cpp:753-778" data-path="tests/selected_nodes_tests.cpp" data-start="753"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="tests/selected_nodes_tests.cpp:762-787" data-path="tests/selected_nodes_tests.cpp" data-start="762"><script type="text/plain">
 TEST_CASE("pager: keyboard arrows step and Home/End jump while focused", "[selected][pager][interaction][keyboard]")
 {
     pager_state state {};
@@ -568,7 +569,7 @@ TEST_CASE("pager: keyboard arrows step and Home/End jump while focused", "[selec
         </header>
         <div class="hdr-list">
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/pager_element.h" target="_blank" rel="noopener">include/luil/ui/pager_element.h</a><span class="n">최상위 기호 6</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/ui/pager_element.h" target="_blank" rel="noopener">include/luil/ui/pager_element.h</a><span class="n">최상위 기호 6</span></div>
             <div class="hdr-syms"><a href="api.html#settled-pager-offset" title="함수"><span class="kb f">f</span>settled_pager_offset</a><a href="api.html#pager-operation" title="열거형"><span class="kb e">E</span>pager_operation</a><a href="api.html#pager-command" title="구조체"><span class="kb t">S</span>pager_command</a><a href="api.html#apply-pager-command" title="함수"><span class="kb f">f</span>apply_pager_command</a><a href="api.html#pager-config" title="구조체"><span class="kb t">S</span>pager_config</a><a href="api.html#pager-element" title="클래스"><span class="kb t">C</span>pager_element</a></div>
           </div>
         </div>

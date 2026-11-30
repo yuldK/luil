@@ -800,7 +800,7 @@ private:
           </table>
         </div>
         <div class="prose"><p><strong>데스크톱 데모.</strong> 갤러리의 언어 그룹(시스템·한국어·English)을 셸이 라이브러리 언어에 잇는다. OS 값은 페이지가 아니라 셸이 읽는다 — 페이지는 core test에 함께 컴파일되어 플랫폼 함수를 부르면 링크가 깨진다.</p></div>
-        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1072-1082" data-path="examples/demo_main.cpp" data-start="1072"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1076-1086" data-path="examples/demo_main.cpp" data-start="1076"><script type="text/plain">
             // 갤러리의 언어 칸을 라이브러리 언어로 잇는다. 시스템은 OS가 준 표시 언어다.
             void apply_text_language(const std::u8string_view choice)
             {
@@ -829,7 +829,7 @@ private:
                 if (message.get<gallery_reset_intent>() != nullptr)
                     apply_text_language(u8"system");
 </script></div>
-        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1478-1487" data-path="examples/demo_main.cpp" data-start="1478"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1490-1499" data-path="examples/demo_main.cpp" data-start="1490"><script type="text/plain">
             // 창과 host가 준비된 직후다 (메시지 루프 전).
             // HTTP client의 배출구가 답을 넣을 곳이 이 host다.
             void on_started(luil::win32::app_host& host) override
@@ -1584,7 +1584,7 @@ string(APPEND output_text "}\n")
         </header>
         <div class="hdr-list">
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/text/string_table.h" target="_blank" rel="noopener">include/luil/text/string_table.h</a><span class="n">최상위 기호 11</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/text/string_table.h" target="_blank" rel="noopener">include/luil/text/string_table.h</a><span class="n">최상위 기호 11</span></div>
             <div class="hdr-syms"><a href="api.html#plural-category" title="열거형"><span class="kb e">E</span>plural_category</a><a href="api.html#plural-rule" title="열거형"><span class="kb e">E</span>plural_rule</a><a href="api.html#plural-category-for" title="함수"><span class="kb f">f</span>plural_category_for</a><a href="api.html#string-message" title="구조체"><span class="kb t">S</span>string_message</a><a href="api.html#string-table-language" title="구조체"><span class="kb t">S</span>string_table_language</a><a href="api.html#string-table" title="구조체"><span class="kb t">S</span>string_table</a><a href="api.html#string-argument" title="구조체"><span class="kb t">S</span>string_argument</a><a href="api.html#string-lookup" title="클래스"><span class="kb t">C</span>string_lookup</a><a href="api.html#select-strings" title="함수"><span class="kb f">f</span>select_strings</a><a href="api.html#set-text-languages" title="함수"><span class="kb f">f</span>set_text_languages</a><a href="api.html#text-languages" title="함수"><span class="kb f">f</span>text_languages</a></div>
           </div>
         </div>

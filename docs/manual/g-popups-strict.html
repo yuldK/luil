@@ -325,7 +325,7 @@ public:
             <li>"Korea"를 끝까지 치고 Enter를 쳐도 같은 확정이 된다. 대소문자까지 같아야 한다.</li>
           </ul>
         </div>
-        <div class="code" data-lang="cpp" data-src="tests/combo_box_element_tests.cpp:178-203" data-path="tests/combo_box_element_tests.cpp" data-start="178"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="tests/combo_box_element_tests.cpp:186-211" data-path="tests/combo_box_element_tests.cpp" data-start="186"><script type="text/plain">
 TEST_CASE("Combo keeps previous candidates for Enter while suggestions load", "[ui][combo][async]")
 {
     luil::combo_box_config config {};
@@ -354,7 +354,7 @@ TEST_CASE("Combo keeps previous candidates for Enter while suggestions load", "[
 }
 </script></div>
         <div class="prose">
-          <p>이 테스트는 <code>allow_custom = false</code>에서 받는 중이어도 라벨이 칸의 텍스트와 같은 후보가 앞 질의의 후보에 있으면 그것을 고르고, 앞 후보에도 없는 글은 틀렸다고 보내지 않고 Enter만 삼키는 것을 잠근다. 같은 파일의 <code>tests/combo_box_element_tests.cpp:105-139</code>는 비활성 후보(<code>enabled = false</code>)를 PageDown이 건너뛰는 것을 잠근다. 메시지가 안 나가거나 Enter가 아무 일도 하지 않으면 <a class="xref" href="c-combo-box.html#troubleshooting">콤보 박스의 문제 해결 탭</a>을 본다.</p>
+          <p>이 테스트는 <code>allow_custom = false</code>에서 받는 중이어도 라벨이 칸의 텍스트와 같은 후보가 앞 질의의 후보에 있으면 그것을 고르고, 앞 후보에도 없는 글은 틀렸다고 보내지 않고 Enter만 삼키는 것을 잠근다. 같은 파일의 <code>tests/combo_box_element_tests.cpp:113-147</code>는 비활성 후보(<code>enabled = false</code>)를 PageDown이 건너뛰는 것을 잠근다. 메시지가 안 나가거나 Enter가 아무 일도 하지 않으면 <a class="xref" href="c-combo-box.html#troubleshooting">콤보 박스의 문제 해결 탭</a>을 본다.</p>
         </div>
       </section>
 

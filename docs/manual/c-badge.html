@@ -91,7 +91,7 @@
           <h2>tone 넷의 배지 줄을 만든다</h2>
           <p class="lede">tone마다 배지를 하나씩 만들어 가로 stack에 담는다. <code>examples/widgets</code>의 코드다.</p>
         </header>
-        <div class="code" data-lang="cpp" data-src="examples/widgets/status_section.cpp:76-100" data-path="examples/widgets/status_section.cpp" data-start="76"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/widgets/status_section.cpp:77-101" data-path="examples/widgets/status_section.cpp" data-start="77"><script type="text/plain">
         luil::stack_config badges_config {};
         badges_config.direction = luil::stack_direction::row;
         badges_config.spacing = 8.0f;
@@ -227,7 +227,7 @@ namespace sample {
         </header>
 
         <h3 id="config-badge"><code>badge_config</code>와 <code>badge_tone</code></h3>
-        <div class="code tall" data-lang="cpp" data-src="include/luil/ui/badge_element.h:8-65" data-path="include/luil/ui/badge_element.h" data-start="8"><script type="text/plain">
+        <div class="code tall" data-lang="cpp" data-src="include/luil/ui/badge_element.h:8-66" data-path="include/luil/ui/badge_element.h" data-start="8"><script type="text/plain">
     // 배지가 말하는 뜻이다. 구체 색은 theme이 그리기 시점에 정한다.
     enum class badge_tone
     {
@@ -264,7 +264,8 @@ namespace sample {
         badge_element(ui_element_id id, badge_config config);
 
         // 이 설정으로 배지가 차지할 높이다 (논리 픽셀).
-        // 라벨 한 줄과 같은 식이라 같은 줄에 나란히 서면 높이가 맞는다.
+        // 글자 크기 + 7이다. 라벨 한 줄의 기본 높이와 같은 식이라 같은 줄에 나란히 서면 높이가 맞는다.
+        //  - 시스템 글자 크기 표(`set_system_font_sizes`)가 서면 라벨 줄은 커진 글자를 따르고 배지는 그대로라 어긋난다.
         [[nodiscard]] static constexpr float height_for(const badge_config& config) noexcept
         {
             return config.font_size + 7.0f;
@@ -311,7 +312,7 @@ namespace sample {
           <table class="t">
             <thead><tr><th>값</th><th>식 (논리 픽셀)</th><th>근거</th></tr></thead>
             <tbody>
-              <tr><td>높이 <code>height_for</code></td><td><code>font_size + 7</code>. 기본은 18</td><td><code>badge_element.h:45-48</code>, <code>tests/badge_element_tests.cpp:15-16</code></td></tr>
+              <tr><td>높이 <code>height_for</code></td><td><code>font_size + 7</code>. 기본은 18</td><td><code>badge_element.h:46-49</code>, <code>tests/badge_element_tests.cpp:15-16</code></td></tr>
               <tr><td>맞춤 폭 <code>preferred_size</code></td><td>양옆 여백 6씩 12 + 텍스트 폭(올림) + (심각도면 글리프 <code>font_size</code>, 텍스트가 함께 있으면 간격 4 더). 원(높이)보다 좁지 않다</td><td><code>badge_paint.cpp:82-96</code>, <code>badge_element.cpp:31-36</code></td></tr>
               <tr><td>테</td><td>1</td><td><code>badge_paint.cpp:125-130</code></td></tr>
               <tr><td>모서리 반지름</td><td>높이의 절반</td><td><code>badge_paint.cpp:118</code></td></tr>
@@ -324,10 +325,10 @@ namespace sample {
         </div>
 
         <h3 id="config-common">공통 설정 (<code>ui_element</code>)</h3>
-        <div class="code" data-lang="cpp" data-src="include/luil/ui/ui_element.h:1255-1256,1266-1281" data-path="include/luil/ui/ui_element.h" data-start="1255"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/ui_element.h:1257-1258,1268-1283" data-path="include/luil/ui/ui_element.h" data-start="1257"><script type="text/plain">
         void set_enabled(bool value) noexcept;
         void set_visible(bool value) noexcept;
-⋯@1266
+⋯@1268
         void set_tooltip(std::u8string text);
         // 커스텀 내용이 문자열 대신 표시된다. 빈 content로 지우면 문자열 표시로 돌아간다.
         // 게시 후에는 내용 tree도 불변이다. 화면 밖으로 넘치는 내용은 표면 안에서 잘린다.
@@ -381,8 +382,8 @@ namespace sample {
         <div class="prose">
           <ul>
             <li><strong>뜻은 텍스트로 전한다.</strong> 심각도는 글리프와 색이 눈에 말하지만 귀에는 텍스트만 간다. "경고 3"처럼 텍스트에 담거나 감싸는 요소의 접근 이름에 적는다 (<a class="xref" href="#usage-severity">사용 예</a>).</li>
-            <li><strong>바뀌는 개수는 <code>set_live_region(access_live::polite)</code>로 알린다.</strong> 그 요소의 텍스트가 바뀌면 platform이 읽게 한다. 이 조합은 코드(<code>ui_element.h:1276-1281</code>의 주석)로 읽었고 보조 기술에서 직접 들어 보지 않았다.</li>
-            <li><strong>색만으로 뜻을 말하지 않는다.</strong> 고대비에서 경고색과 오류색이 같아져도 글리프의 모양이 둘을 가른다 (<code>badge_element.h:50-55</code>의 <code>shows_glyph</code>가 그 약속을 잠근다).</li>
+            <li><strong>바뀌는 개수는 <code>set_live_region(access_live::polite)</code>로 알린다.</strong> 그 요소의 텍스트가 바뀌면 platform이 읽게 한다. 이 조합은 코드(<code>ui_element.h:1278-1283</code>의 주석)로 읽었고 보조 기술에서 직접 들어 보지 않았다.</li>
+            <li><strong>색만으로 뜻을 말하지 않는다.</strong> 고대비에서 경고색과 오류색이 같아져도 글리프의 모양이 둘을 가른다 (<code>badge_element.h:51-56</code>의 <code>shows_glyph</code>가 그 약속을 잠근다).</li>
           </ul>
         </div>
       </section>
@@ -516,7 +517,7 @@ namespace sample {
         </header>
         <div class="hdr-list">
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/badge_element.h" target="_blank" rel="noopener">include/luil/ui/badge_element.h</a><span class="n">최상위 기호 3</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/ui/badge_element.h" target="_blank" rel="noopener">include/luil/ui/badge_element.h</a><span class="n">최상위 기호 3</span></div>
             <div class="hdr-syms"><a href="api.html#badge-tone" title="열거형"><span class="kb e">E</span>badge_tone</a><a href="api.html#badge-config" title="구조체"><span class="kb t">S</span>badge_config</a><a href="api.html#badge-element" title="클래스"><span class="kb t">C</span>badge_element</a></div>
           </div>
         </div>

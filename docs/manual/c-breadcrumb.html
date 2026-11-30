@@ -296,7 +296,7 @@ TEST_CASE("A breadcrumb folds leading segments as the width shrinks", "[ui][brea
           </table>
         </div>
         <div class="prose">
-          <p>높이는 설정과 상관없이 24 논리 픽셀이다 (<code>height_for</code>). 가로 stack의 <code>add_fit</code>은 자식의 <code>preferred_size</code> 폭을 그대로 주므로 (<code>stack_element.cpp:135-136</code>) 줄 안에서 접히게 하려면 남는 폭을 받는 칸에 담는다. 접힌 수는 <code>arrange</code> 뒤 <code>collapsed()</code>로 읽는다.</p>
+          <p>높이는 설정과 상관없이 24 논리 픽셀이다 (<code>height_for</code>). 가로 stack의 <code>add_fit</code>은 자식의 <code>preferred_size</code> 폭을 그대로 주므로 (<code>stack_element.cpp:138-139</code>) 줄 안에서 접히게 하려면 남는 폭을 받는 칸에 담는다. 접힌 수는 <code>arrange</code> 뒤 <code>collapsed()</code>로 읽는다.</p>
         </div>
       </section>
 
@@ -423,10 +423,10 @@ TEST_CASE("A breadcrumb folds leading segments as the width shrinks", "[ui][brea
         </div>
 
         <h3 id="config-common">공통 설정 (<code>ui_element</code>)</h3>
-        <div class="code" data-lang="cpp" data-src="include/luil/ui/ui_element.h:1255-1256,1266-1281" data-path="include/luil/ui/ui_element.h" data-start="1255"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/ui_element.h:1257-1258,1268-1283" data-path="include/luil/ui/ui_element.h" data-start="1257"><script type="text/plain">
         void set_enabled(bool value) noexcept;
         void set_visible(bool value) noexcept;
-⋯@1266
+⋯@1268
         void set_tooltip(std::u8string text);
         // 커스텀 내용이 문자열 대신 표시된다. 빈 content로 지우면 문자열 표시로 돌아간다.
         // 게시 후에는 내용 tree도 불변이다. 화면 밖으로 넘치는 내용은 표면 안에서 잘린다.
@@ -614,7 +614,7 @@ TEST_CASE("A breadcrumb folds leading segments as the width shrinks", "[ui][brea
 
         <h3>폭이 모자란데도 접히지 않는다</h3>
         <div class="prose"><ul>
-          <li><strong>원인.</strong> 가로 stack에 <code>add_fit</code>으로 담았다. 맞춤 칸은 접지 않은 폭(<code>preferred_size</code>)을 그대로 주므로 줄이 좁아도 접을 일이 없다 (<code>stack_element.cpp:135-136</code>).</li>
+          <li><strong>원인.</strong> 가로 stack에 <code>add_fit</code>으로 담았다. 맞춤 칸은 접지 않은 폭(<code>preferred_size</code>)을 그대로 주므로 줄이 좁아도 접을 일이 없다 (<code>stack_element.cpp:138-139</code>).</li>
           <li><strong>해결.</strong> 남는 폭을 받는 <code>add_flexible</code>이나 고정 길이, 세로 stack에 담는다.</li>
           <li><strong>확인.</strong> 좁은 폭으로 <code>arrange</code>한 뒤 <code>collapsed()</code>가 0보다 크고 "…" 버튼이 보인다.</li>
         </ul></div>
@@ -729,7 +729,7 @@ TEST_CASE("A breadcrumb folds leading segments as the width shrinks", "[ui][brea
         </header>
         <div class="hdr-list">
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/breadcrumb_element.h" target="_blank" rel="noopener">include/luil/ui/breadcrumb_element.h</a><span class="n">최상위 기호 6</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/ui/breadcrumb_element.h" target="_blank" rel="noopener">include/luil/ui/breadcrumb_element.h</a><span class="n">최상위 기호 6</span></div>
             <div class="hdr-syms"><a href="api.html#breadcrumb-segment" title="구조체"><span class="kb t">S</span>breadcrumb_segment</a><a href="api.html#breadcrumb-config" title="구조체"><span class="kb t">S</span>breadcrumb_config</a><a href="api.html#breadcrumb-segment-id" title="함수"><span class="kb f">f</span>breadcrumb_segment_id</a><a href="api.html#breadcrumb-chevron-id" title="함수"><span class="kb f">f</span>breadcrumb_chevron_id</a><a href="api.html#breadcrumb-collapsed-id" title="함수"><span class="kb f">f</span>breadcrumb_collapsed_id</a><a href="api.html#breadcrumb-element" title="클래스"><span class="kb t">C</span>breadcrumb_element</a></div>
           </div>
         </div>

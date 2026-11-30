@@ -91,7 +91,7 @@
 
         <h3>2. 열을 정하고 정렬 표시를 칠한다</h3>
         <div class="prose"><p>열은 앱이 든 <code class="free">columns_</code>의 사본이다. 테이블을 지을 때마다 정렬 화살표를 앱이 칠한다. 정렬 열이면 지금 방향, 아니면 <code>sort_direction::none</code>이다.</p></div>
-        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:273-280,1212-1216" data-path="examples/demo/workbench_page.cpp" data-start="273"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:273-280,1213-1217" data-path="examples/demo/workbench_page.cpp" data-start="273"><script type="text/plain">
         // 경로 열은 가운데를 줄인다. 좁혀도 폴더의 시작과 파일 이름이 함께 남는다.
         // 폴더 열은 가로로 흘릴 거리를 만든다. 경로 열을 고정하면 이 열이 경로 열 밑으로 지나가지 않고 옆으로 흐른다.
         columns_ = {
@@ -100,7 +100,7 @@
             { .key = u8"size", .header = u8"크기", .width = 100.0f, .align = luil::column_align::end },
             { .key = u8"folder", .header = u8"폴더", .width = 300.0f, .min_width = 80.0f, .elide = luil::text_elide::middle, .sortable = false },
         };
-⋯@1212
+⋯@1213
         luil::table_config table {};
         table.owner = u8"workbench-changes";
         table.columns = columns_;
@@ -117,7 +117,7 @@
 
         <h3>3. 본문 rows를 채운다</h3>
         <div class="prose"><p>본문은 가상 리스트라 <code>table_config::rows</code>가 곧 <code>virtual_list_config</code>다. 행 모델·여러 선택·커서·세로 스크롤·수식 키·두 번 누름·우클릭이 모두 이 칸들이다.</p></div>
-        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1218-1231" data-path="examples/demo/workbench_page.cpp" data-start="1218"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1219-1232" data-path="examples/demo/workbench_page.cpp" data-start="1219"><script type="text/plain">
         luil::virtual_list_config& rows { table.rows };
         rows.items = change_items();
         rows.row_height = 24.0f;
@@ -145,7 +145,7 @@
 
         <h3>4. 칸 텍스트와 체크 열을 단다</h3>
         <div class="prose"><p>칸 텍스트와 체크 상태는 앱이 답한다. 두 콜백이 보기 순서의 행을 받으므로, 인덱스가 아니라 행 키로 변경을 찾는다.</p></div>
-        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1233-1252" data-path="examples/demo/workbench_page.cpp" data-start="1233"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1234-1253" data-path="examples/demo/workbench_page.cpp" data-start="1234"><script type="text/plain">
         // 칸 글은 행 키로 변경을 찾아 낸다. 표가 짓는 동안만 불리고 모델을 바꾸지 않는다.
         const std::vector<change> changes { changes_ };
         table.cell_text = [changes](const luil::virtual_list_item& row, std::size_t, const luil::table_column& column) -> std::u8string {
@@ -177,7 +177,7 @@
 
         <h3>5. 가로 스크롤·앞 열 고정·머리글 메시지를 단다</h3>
         <div class="prose"><p>가로 위치와 고정 열 수도 앱 상태다. 변화량(<code>scroll_horizontal</code>)과 보조 기술의 절대 자리(<code>scroll_horizontal_to</code>)를 따로 준다. 머리글의 네 가지 제스처는 메시지로만 알려진다.</p></div>
-        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1253-1261" data-path="examples/demo/workbench_page.cpp" data-start="1253"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1254-1262" data-path="examples/demo/workbench_page.cpp" data-start="1254"><script type="text/plain">
         table.scroll_x = changes_scroll_x_;
         table.frozen_columns = freeze_path_ ? 1u : 0u;
         table.scroll_horizontal = [](const float delta) { return luil::make_app_action(workbench_change_scroll_x_intent { delta }); };
@@ -199,7 +199,7 @@
 
         <h3>6. 패널에 담고 이름을 단다</h3>
         <div class="prose"><p>테이블을 패널에 담아 모서리와 테두리를 주고, 테이블에 접근 이름을 단다.</p></div>
-        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1263-1271" data-path="examples/demo/workbench_page.cpp" data-start="1263"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1264-1272" data-path="examples/demo/workbench_page.cpp" data-start="1264"><script type="text/plain">
         luil::panel_config panel {};
         panel.corner_radius = 6.0f;
         panel.border = [](const luil::ui_color_palette& palette) { return palette.control_border; };

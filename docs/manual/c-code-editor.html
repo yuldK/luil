@@ -150,9 +150,12 @@
         column->add(std::make_unique<luil::text_area_element>(luil::ui_element_id { kind_code_input }, make_input_view(code_, target_code), std::move(code)), 160.0f);
 </script></div>
         <div class="prose"><p>코드 폰트 이름은 frame에 싣는다. 데모는 Windows에 늘 있는 Consolas를 준다.</p></div>
-        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:933-935" data-path="examples/demo_main.cpp" data-start="933"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:933-938" data-path="examples/demo_main.cpp" data-start="933"><script type="text/plain">
                 // 코드 글꼴은 이름을 줘야 고정폭이 된다. 비워 두면 내장 UI 글꼴이다 (appearance.h).
-                // 변경 작업대의 차이 보기가 이 글꼴로 열을 맞춘다. Windows에 늘 있는 Consolas다.
+                // 변경 작업대의 차이 보기가 이 글꼴로 열을 맞춘다. 플랫폼마다 늘 있는 고정폭 가족이다.
+#if defined(__APPLE__)
+                frame->fonts.code_family = u8"Menlo";
+#else
                 frame->fonts.code_family = u8"Consolas";
 </script></div>
         <div class="prose">
@@ -218,7 +221,7 @@
 
         <h3 id="usage-gutters">줄 번호와 가로 스크롤</h3>
         <div class="prose"><p>데모 작업대의 변경 보기다. 읽기 전용 코드 칸에 줄 번호 기둥을 달고, 접지 않고 가로로 흘린다. 편집하는 코드 칸도 같은 필드를 쓴다.</p></div>
-        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1320-1336" data-path="examples/demo/workbench_page.cpp" data-start="1320"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1321-1337" data-path="examples/demo/workbench_page.cpp" data-start="1321"><script type="text/plain">
         // 읽기 전용 문서 칸이다. 줄 번호와 +/- 표시, 줄 바탕, 머리 줄의 굵은 색 구간, 찾은 곳을 같은 배치 값 위에 칠한다.
         //  - 코드 글꼴로 접지 않고 가로로 흘린다. 선택과 복사는 읽기 전용에서도 된다.
         luil::text_area_config view {};
@@ -709,7 +712,7 @@ namespace luil {
           <table class="t">
             <thead><tr><th></th><th>Windows</th><th>macOS · iOS · Android</th></tr></thead>
             <tbody>
-              <tr><td>코드 폰트 이름</td><td>데모가 <code class="free">Consolas</code>를 준다 (<code>demo_main.cpp:935</code>)</td><td>저장소 예제가 정하는 이름이 없다. 모바일 데모(<code>examples/mobile_demo</code>)는 <code>code_family</code>를 주지 않아 코드 칸이 UI 폰트로 그려진다</td></tr>
+              <tr><td>코드 폰트 이름</td><td>데모가 <code class="free">Consolas</code>를 준다 (<code>demo_main.cpp:938</code>)</td><td>저장소 예제가 정하는 이름이 없다. 모바일 데모(<code>examples/mobile_demo</code>)는 <code>code_family</code>를 주지 않아 코드 칸이 UI 폰트로 그려진다</td></tr>
               <tr><td>없는 이름</td><td colspan="2">오류 없이 내장 UI 폰트로 돌아간다. 설정 값은 그대로 둔다</td></tr>
               <tr><td>폰트를 거는 곳</td><td colspan="2">host가 frame마다 <code>ui_frame::fonts</code>를 폰트 등록부에 건다 (<code>win32_window.cpp:2361</code>, <code>macos_app.mm:3703</code>, <code>ios_app.mm:2562</code>, <code>android_app.cpp:1979</code>). 이름이 그대로면 아무 일도 하지 않는다</td></tr>
             </tbody>
@@ -858,15 +861,15 @@ namespace luil {
         </header>
         <div class="hdr-list">
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/syntax_highlighter.h" target="_blank" rel="noopener">include/luil/ui/syntax_highlighter.h</a><span class="n">최상위 기호 5</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/ui/syntax_highlighter.h" target="_blank" rel="noopener">include/luil/ui/syntax_highlighter.h</a><span class="n">최상위 기호 5</span></div>
             <div class="hdr-syms"><a href="api.html#syntax-line-lexer" title="별칭"><span class="kb t">=</span>syntax_line_lexer</a><a href="api.html#syntax-unlimited-budget" title="상수"><span class="kb ">k</span>syntax_unlimited_budget</a><a href="api.html#syntax-highlighter-config" title="구조체"><span class="kb t">S</span>syntax_highlighter_config</a><a href="api.html#syntax-highlight-stats" title="구조체"><span class="kb t">S</span>syntax_highlight_stats</a><a href="api.html#syntax-highlighter" title="클래스"><span class="kb t">C</span>syntax_highlighter</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/text_area_element.h" target="_blank" rel="noopener">include/luil/ui/text_area_element.h</a><span class="n">최상위 기호 8</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/ui/text_area_element.h" target="_blank" rel="noopener">include/luil/ui/text_area_element.h</a><span class="n">최상위 기호 8</span></div>
             <div class="hdr-syms"><a href="api.html#text-area-wrap-cache" title="클래스"><span class="kb t">C</span>text_area_wrap_cache</a><a href="api.html#text-face" title="열거형"><span class="kb e">E</span>text_face</a><a href="api.html#text-area-config" title="구조체"><span class="kb t">S</span>text_area_config</a><a href="api.html#text-area-font-size" title="상수"><span class="kb ">k</span>text_area_font_size</a><a href="api.html#text-area-line-height" title="상수"><span class="kb ">k</span>text_area_line_height</a><a href="api.html#text-area-padding-x" title="상수"><span class="kb ">k</span>text_area_padding_x</a><a href="api.html#text-area-padding-y" title="상수"><span class="kb ">k</span>text_area_padding_y</a><a href="api.html#text-area-element" title="클래스"><span class="kb t">C</span>text_area_element</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/text_document.h" target="_blank" rel="noopener">include/luil/ui/text_document.h</a><span class="n">최상위 기호 14</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/ui/text_document.h" target="_blank" rel="noopener">include/luil/ui/text_document.h</a><span class="n">최상위 기호 14</span></div>
             <div class="hdr-syms"><a href="api.html#text-color-role" title="열거형"><span class="kb e">E</span>text_color_role</a><a href="api.html#text-background-role" title="열거형"><span class="kb e">E</span>text_background_role</a><a href="api.html#line-background-role" title="열거형"><span class="kb e">E</span>line_background_role</a><a href="api.html#gutter-kind" title="열거형"><span class="kb e">E</span>gutter_kind</a><a href="api.html#text-span" title="구조체"><span class="kb t">S</span>text_span</a><a href="api.html#line-decoration" title="구조체"><span class="kb t">S</span>line_decoration</a><a href="api.html#gutter-column" title="구조체"><span class="kb t">S</span>gutter_column</a><a href="api.html#text-highlight" title="구조체"><span class="kb t">S</span>text_highlight</a><a href="api.html#text-link" title="구조체"><span class="kb t">S</span>text_link</a><a href="api.html#text-spans-in-range" title="함수"><span class="kb f">f</span>text_spans_in_range</a><a href="api.html#text-highlights-in-range" title="함수"><span class="kb f">f</span>text_highlights_in_range</a><a href="api.html#text-links-in-range" title="함수"><span class="kb f">f</span>text_links_in_range</a><a href="api.html#text-link-at" title="함수"><span class="kb f">f</span>text_link_at</a><a href="api.html#detect-text-links" title="함수"><span class="kb f">f</span>detect_text_links</a></div>
           </div>
         </div>

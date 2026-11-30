@@ -63,7 +63,7 @@
 
         <h3>1. 받는 곳 없는 드롭과 다른 탭 바의 탭을 받는다</h3>
         <div class="prose"><p>탭 바 설정에 factory를 둘 단다. <code>unclaimed_drop</code>은 받는 대상이 없는 자리(창 밖)에 놓았을 때, <code>receive</code>는 다른 탭 바(다른 창)에서 끌어 온 탭을 받았을 때 부른다.</p></div>
-        <div class="code" data-lang="cpp" data-src="examples/demo/tabs_page.cpp:328-338" data-path="examples/demo/tabs_page.cpp" data-start="328"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo/tabs_page.cpp:329-339" data-path="examples/demo/tabs_page.cpp" data-start="329"><script type="text/plain">
         bar_config.receive = [](const luil::drag_payload& payload, const std::u8string& target, const luil::drop_side side) {
             return luil::make_app_action(tab_attach_intent { payload.dragged_owner, target, side });
         };
@@ -143,7 +143,7 @@
 
         <h3>3. 새 창을 frame에 싣는다</h3>
         <div class="prose"><p>창의 열림은 popup처럼 앱 상태다. frame의 <code>windows</code>에 싣으면 창이 생기고 빼면 사라진다. 앱은 떼어 낸 탭마다 <code>ui_window</code>를 하나씩 짓는다. 창마다 caption, 탭 바, 본문을 앱이 짓는다.</p></div>
-        <div class="code tall" data-lang="cpp" data-src="examples/demo/tabs_page.cpp:559-612" data-path="examples/demo/tabs_page.cpp" data-start="559"><script type="text/plain">
+        <div class="code tall" data-lang="cpp" data-src="examples/demo/tabs_page.cpp:562-615" data-path="examples/demo/tabs_page.cpp" data-start="562"><script type="text/plain">
     std::vector<luil::ui_window> tabs_page::make_windows() const
     {
         std::vector<luil::ui_window> windows {};
@@ -199,7 +199,7 @@
         return windows;
     }
 </script></div>
-        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:964-965" data-path="examples/demo_main.cpp" data-start="964"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:968-969" data-path="examples/demo_main.cpp" data-start="968"><script type="text/plain">
                 for (luil::ui_window& window : tabs_.make_windows())
                     frame->windows.push_back(std::move(window));
 </script></div>
@@ -245,7 +245,7 @@
         <div class="prose">
           <p>이 문서를 쓰면서 데스크톱 데모 앱을 띄워 창을 떼어 내 보지는 않았다. 아래는 코드와 테스트에서 확인한 것이다.</p>
         </div>
-        <div class="code" data-lang="cpp" data-src="tests/demo_gallery_tests.cpp:173-202" data-path="tests/demo_gallery_tests.cpp" data-start="173"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="tests/demo_gallery_tests.cpp:179-208" data-path="tests/demo_gallery_tests.cpp" data-start="179"><script type="text/plain">
 TEST_CASE("A demo tab dropped outside anchors its new window at the grabbed logical point at any scale", "[demo][tabs]")
 {
     // 잡은 점은 tree의 물리 픽셀이고 닻의 client 점은 논리 점이다. 배율 2에서 20×10 물리 픽셀을 잡으면 10×5 논리 점이다.
@@ -280,7 +280,7 @@ TEST_CASE("A demo tab dropped outside anchors its new window at the grabbed logi
         <div class="prose">
           <p>배율 1과 2에서 탭의 왼쪽 위로부터 논리 픽셀로 10×5 안쪽 지점을 잡아 창 밖에 놓는다. 물리 픽셀로는 배율 1에서 10×5, 배율 2에서 20×10이다. 닻의 client 점은 두 배율 모두 (24 + 10, 34 + 5)다. 물리 픽셀로 잡은 점을 배율로 나눈 결과다. 메시지에는 탭 키(<code>tab-3</code>)와 닻이 담긴다.</p>
         </div>
-        <div class="code" data-lang="cpp" data-src="tests/demo_gallery_tests.cpp:204-220" data-path="tests/demo_gallery_tests.cpp" data-start="204"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="tests/demo_gallery_tests.cpp:210-226" data-path="tests/demo_gallery_tests.cpp" data-start="210"><script type="text/plain">
 TEST_CASE("Detached demo tabs publish separate windows and rejoin at the requested gap", "[demo][tabs]")
 {
     demo::tabs_page page {};

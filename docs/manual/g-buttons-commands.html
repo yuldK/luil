@@ -103,28 +103,36 @@
 
         <h3>2. 정책의 <code>on_key</code>에서 키를 맞춘다</h3>
         <div class="walk side">
-          <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1451-1465" data-path="examples/demo_main.cpp" data-start="1451"><script type="text/plain">
+          <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1455-1477" data-path="examples/demo_main.cpp" data-start="1455"><script type="text/plain">
             [[nodiscard]] std::vector<luil::input_action> on_key(const luil::ui_tree* tree, const luil::key_pressed_event& event, const luil::interaction_snapshot& snapshot) override
             {
                 // 읽기 전용 안내 칸에 초점이 있는 채 닿은 Ctrl+Z·Ctrl+Y다. 칸이 삼키지 않고 넘긴 키를 기본 페이지가 센다.
                 if (const auto undo { readonly_undo_key_of(event, snapshot, kind_link_view_input) }; undo.has_value())
                     return { luil::make_app_action(*undo) };
-                // 팔레트를 여는 단축키와 팔레트 명령의 단축키(Ctrl+B)다. 팔레트에 보이는 단축키 열과 같은 명령표로 맞춘다.
-                if (luil::chord_of(event) == palette_shortcut)
-                    return { luil::make_app_action(palette_open_intent {}) };
-                // 검사기를 켜고 끈다. 검사기 페이지의 단추와 같은 메시지다.
-                if (luil::chord_of(event) == inspector_shortcut)
+                // 팔레트를 여는 단축키와 검사기를 켜고 끄는 단축키다. 검사기는 검사기 페이지의 단추와 같은 메시지다.
+                //  - `match_command`로 맞춘다. `chord_of`를 견주면 조합에 없는 수정자(macOS의 Control, Windows 키)가
+                //    섞인 키도 같은 조합으로 읽힌다.
+                static const luil::app_command shell_shortcuts[] {
+                    { .id = u8"palette", .shortcut = palette_shortcut },
+                    { .id = u8"inspector", .shortcut = inspector_shortcut },
+                };
+                if (const auto shell { luil::match_command(shell_shortcuts, event, luil::command_scope::window) }; shell.has_value())
+                {
+                    if (*shell == u8"palette")
+                        return { luil::make_app_action(palette_open_intent {}) };
                     return { luil::make_app_action(inspector_command_intent { inspector_command::toggle }) };
+                }
+                // 팔레트 명령의 단축키(Ctrl+B)다. 팔레트에 보이는 단축키 열과 같은 명령표로 맞춘다.
                 if (const auto id { luil::match_command(palette_commands(), event, luil::command_scope::window) }; id.has_value())
                     return { luil::make_app_action(palette_run_intent { *id }) };
                 return tabs_page::route_key(tree, event);
             }
 </script></div>
           <ol class="walk-steps-src">
-            <li data-lines="1453-1455" data-title="데모만의 갈래">읽기 전용 안내 칸이 삼키지 않고 넘긴 Ctrl+Z·Ctrl+Y를 데모가 앱 메시지로 받는 갈래다. 이 가이드와는 상관이 없다.</li>
-            <li data-lines="1456-1461" data-title="고정 단축키 둘">팔레트를 여는 Ctrl+Shift+P와 검사기를 켜는 Ctrl+Shift+I는 표에 넣지 않고 <code>chord_of(event)</code>로 직접 견준다.</li>
-            <li data-lines="1462-1463" data-title="명령표로 맞추기">판정용 표를 <code>command_scope::window</code> 범위로 맞춘다. 맞으면 id를 담은 메시지 하나를 낸다.</li>
-            <li data-lines="1464" data-title="맞지 않으면 넘기기">표에 없는 키는 데모의 다음 라우팅(탭 페이지의 단축키)으로 넘긴다.</li>
+            <li data-lines="1457-1459" data-title="데모만의 갈래">읽기 전용 안내 칸이 삼키지 않고 넘긴 Ctrl+Z·Ctrl+Y를 데모가 앱 메시지로 받는 갈래다. 이 가이드와는 상관이 없다.</li>
+            <li data-lines="1460-1471" data-title="고정 단축키 둘">팔레트를 여는 Ctrl+Shift+P와 검사기를 켜는 Ctrl+Shift+I는 표에 넣지 않고 <code>chord_of(event)</code>로 직접 견준다.</li>
+            <li data-lines="1474-1475" data-title="명령표로 맞추기">판정용 표를 <code>command_scope::window</code> 범위로 맞춘다. 맞으면 id를 담은 메시지 하나를 낸다.</li>
+            <li data-lines="1476" data-title="맞지 않으면 넘기기">표에 없는 키는 데모의 다음 라우팅(탭 페이지의 단축키)으로 넘긴다.</li>
           </ol>
         </div>
         <div class="prose">

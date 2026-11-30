@@ -91,7 +91,7 @@
     };
 </script></div>
         <div class="prose"><p>테이블 설정에서 체크를 둘 열의 키를 <code>check_column</code>에 준다. 상태는 <code>check_state_of</code>가 행마다 답하고, 눌렀을 때의 메시지는 <code>toggle_check</code>가 짓는다. 이 예의 체크 열은 경로 열이고, 행의 키가 곧 경로다.</p></div>
-        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1247-1252" data-path="examples/demo/workbench_page.cpp" data-start="1247"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1248-1253" data-path="examples/demo/workbench_page.cpp" data-start="1248"><script type="text/plain">
         table.check_column = u8"path";
         table.check_state_of = [changes](const luil::virtual_list_item& row, std::size_t) {
             const auto found { std::find_if(changes.begin(), changes.end(), [&row](const change& item) { return item.path == row.key; }) };

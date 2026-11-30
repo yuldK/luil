@@ -128,7 +128,7 @@
         <div class="walk side">
           <div class="code" data-lang="cpp" data-src="examples/demo/popups_page.cpp:90-109" data-path="examples/demo/popups_page.cpp" data-start="90"><script type="text/plain">
         // 필드 아래에 놓는 메뉴 popup이다. 자리는 `below`가 메뉴 크기를 잰 뒤에 정하고, 아래가 창 밖으로 넘치면 위로 뒤집힌다.
-        [[nodiscard]] luil::win32::ui_popup make_field_menu(
+        [[nodiscard]] luil::ui_popup make_field_menu(
             std::u8string owner, std::vector<luil::menu_item_config> items, const luil::rect_f& field, const luil::rect_f& surface, const float scale, const luil::popup_corner corner, const bool border)
         {
             luil::menu_config menu {};
@@ -201,7 +201,7 @@
             <li>자리 함수 <code>place_field_popup</code>은 <code>tests/field_popup_tests.cpp</code>가 잠근다. 아래 기본, 위로 뒤집기, 끝 맞춤과 밀기, 물리 픽셀 입력에 논리 픽셀 답이다.</li>
           </ul>
         </div>
-        <div class="code" data-lang="cpp" data-src="tests/demo_gallery_tests.cpp:330-352" data-path="tests/demo_gallery_tests.cpp" data-start="330"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="tests/demo_gallery_tests.cpp:336-358" data-path="tests/demo_gallery_tests.cpp" data-start="336"><script type="text/plain">
 TEST_CASE("A field menu sits under its button and flips above when the window has no room below", "[demo][popups][split-button]")
 {
     demo::popups_page page {};

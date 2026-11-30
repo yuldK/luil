@@ -70,8 +70,8 @@
 
         <h3>2. 페이저와 이전·다음 버튼을 짓는다</h3>
         <div class="walk side">
-          <div class="code" data-lang="cpp" data-src="examples/selected_nodes/scene.cpp:42-60" data-path="examples/selected_nodes/scene.cpp" data-start="42"><script type="text/plain">
-        auto pages { std::make_unique<luil::stack_element>(luil::ui_element_id {}, luil::stack_config { .direction = luil::stack_direction::row, .spacing = 8.0f }) };
+          <div class="code" data-lang="cpp" data-src="examples/selected_nodes/scene.cpp:46-65" data-path="examples/selected_nodes/scene.cpp" data-start="46"><script type="text/plain">
+        auto pages { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"pages" }, luil::stack_config { .direction = luil::stack_direction::row, .spacing = 8.0f }) };
         for (const int direction : { -1, 1 })
         {
             if (direction == 1)
@@ -81,8 +81,9 @@
                 config.change = [](luil::pager_command command) { return luil::make_app_action(command); };
                 config.name = u8"넘기는 페이지";
                 auto pager { std::make_unique<luil::pager_element>(luil::ui_element_id { luil::ui_element_kind::pager, u8"pages" }, std::move(config)) };
+                int page { 0 };
                 for (const auto* text : { u8"첫 번째 장 — 터치로 넘기세요", u8"두 번째 장 — ← / → 키로도 넘깁니다", u8"세 번째 장 — 손을 떼면 페이지에 정착합니다" })
-                    pager->add_page(label(text));
+                    pager->add_page(label(u8"page-" + std::u8string(1, static_cast<char8_t>(u8'1' + page++)), text));
                 pages->add_flexible(std::move(pager));
             }
             auto button { std::make_unique<luil::text_button_element>(luil::ui_element_id { luil::application_element_kind(501), direction < 0 ? u8"previous" : u8"next" }, luil::text_button_config { .text = direction < 0 ? u8"이전" : u8"다음" }) };
@@ -92,11 +93,11 @@
         column->add(std::move(pages), 68.0f);
 </script></div>
           <ol class="walk-steps-src">
-            <li data-lines="42-43" data-title="한 줄 stack">가로 stack 하나에 간격 8로 세 칸을 담는다. 반복이 <code>-1</code>, <code>1</code> 순이라 이전 버튼, 페이저, 다음 버튼이 차례로 선다.</li>
-            <li data-lines="45-51" data-title="페이저">앱 상태의 <code>offset</code>과 명령 factory <code>change</code>, 접근 이름 <code>name</code>을 준다. <code>change</code>는 명령을 그대로 앱 메시지로 싼다. factory는 input thread나 UI thread에서 불리므로 앱 상태를 참조로 잡지 않는다.</li>
-            <li data-lines="52-54" data-title="장 담기">장마다 element를 <code>add_page</code>로 담는다. 페이저는 원하는 크기에 답하지 않으므로 stack에는 <code>add_flexible</code>로 담는다.</li>
-            <li data-lines="56-58" data-title="버튼">이전·다음 버튼은 <code>pager_command { .operation = step, .delta = ±1 }</code>을 메시지 액션으로 보낸다. 페이저의 입력과 같은 메시지 길이다. 버튼은 고정 폭 72로 담는다.</li>
-            <li data-lines="60" data-title="줄 담기">한 줄의 높이 68로 열 stack에 담는다.</li>
+            <li data-lines="46-47" data-title="한 줄 stack">가로 stack 하나에 간격 8로 세 칸을 담는다. 반복이 <code>-1</code>, <code>1</code> 순이라 이전 버튼, 페이저, 다음 버튼이 차례로 선다.</li>
+            <li data-lines="49-55" data-title="페이저">앱 상태의 <code>offset</code>과 명령 factory <code>change</code>, 접근 이름 <code>name</code>을 준다. <code>change</code>는 명령을 그대로 앱 메시지로 싼다. factory는 input thread나 UI thread에서 불리므로 앱 상태를 참조로 잡지 않는다.</li>
+            <li data-lines="57-59" data-title="장 담기">장마다 element를 <code>add_page</code>로 담는다. 페이저는 원하는 크기에 답하지 않으므로 stack에는 <code>add_flexible</code>로 담는다.</li>
+            <li data-lines="61-63" data-title="버튼">이전·다음 버튼은 <code>pager_command { .operation = step, .delta = ±1 }</code>을 메시지 액션으로 보낸다. 페이저의 입력과 같은 메시지 길이다. 버튼은 고정 폭 72로 담는다.</li>
+            <li data-lines="65" data-title="줄 담기">한 줄의 높이 68로 열 stack에 담는다.</li>
           </ol>
         </div>
         <div class="prose">

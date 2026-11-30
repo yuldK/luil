@@ -105,7 +105,7 @@
         luil::clipboard_data data {};
     };
 </script></div>
-        <div class="code" data-lang="cpp" data-src="examples/demo/images_page.cpp:364-372" data-path="examples/demo/images_page.cpp" data-start="364"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo/images_page.cpp:364-375" data-path="examples/demo/images_page.cpp" data-start="364"><script type="text/plain">
         // 그림을 넣지 못하는 플랫폼이면 단추를 끈다 (`clipboard_image_copy`). 연 그림이 없어도 끈다.
         const bool can_copy { animation_.valid() && luil::current_ui_platform().capabilities.clipboard_image_copy };
         auto copy { std::make_unique<luil::text_button_element>(luil::ui_element_id { kind_image_preview, u8"clipboard-copy" }, luil::text_button_config { .text = u8"그림 복사" }) };
@@ -114,6 +114,9 @@
         row->add(std::move(copy), clipboard_button_width);
         auto paste_button { std::make_unique<luil::text_button_element>(luil::ui_element_id { kind_image_preview, u8"clipboard-paste" }, luil::text_button_config { .text = u8"그림 붙여넣기" }) };
         paste_button->set_action(luil::ui_trigger::left_click, luil::make_message_action(image_clipboard_paste_intent {}));
+        // 클립보드에 그림이 없다고 알려 왔으면 끈다 (`clipboard_change::has_image`). 알림이 아직 없거나 알리지 않는
+        // 플랫폼이면 켜 둔다 — 눌러 보기 전에는 모른다.
+        paste_button->set_enabled(clipboard_has_image_.value_or(true));
         row->add(std::move(paste_button), clipboard_button_width);
 </script></div>
         <div class="prose">
@@ -196,7 +199,7 @@
 </script></div>
 
         <h3>5. 답을 앱 메시지로 싸서 넘긴다</h3>
-        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1558-1564" data-path="examples/demo_main.cpp" data-start="1558"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1570-1576" data-path="examples/demo_main.cpp" data-start="1570"><script type="text/plain">
             // 클립보드의 글과 그림이다. 이미지 페이지가 받아 logic thread에서 푼다. 서식 글 페이지가 청한 답은 표식으로 가른다.
             [[nodiscard]] luil::app_message make_clipboard_data_message(const luil::clipboard_data& data) override
             {
@@ -268,7 +271,7 @@
 
         <h3>7. 붙여넣기 버튼의 근거를 받는다 (선택)</h3>
         <div class="prose"><p>클립보드에 이미지가 있는지는 <code>clipboard_change::has_image</code>가 알려 준다. 헤더 주석은 이 값을 붙여넣기 버튼을 켜고 끄는 근거로 든다. 바뀜 알림은 <code>make_clipboard_changed_message</code>가 앱 메시지로 싼다(이 앱이 넣은 것도 포함).</p></div>
-        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1553-1556" data-path="examples/demo_main.cpp" data-start="1553"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1565-1568" data-path="examples/demo_main.cpp" data-start="1565"><script type="text/plain">
             [[nodiscard]] luil::app_message make_clipboard_changed_message(const luil::clipboard_change& change) override
             {
                 return luil::app_message { files_clipboard_changed_intent { change } };
@@ -279,7 +282,7 @@
                 if (const auto* const changed { message.get<files_clipboard_changed_intent>() }; changed != nullptr)
                     images_.set_clipboard_has_image(changed->change.has_image);
 </script></div>
-        <div class="code" data-lang="cpp" data-src="examples/demo/images_page.cpp:374-377" data-path="examples/demo/images_page.cpp" data-start="374"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo/images_page.cpp:377-380" data-path="examples/demo/images_page.cpp" data-start="377"><script type="text/plain">
         std::u8string has_image { u8"클립보드 그림: 알림 전" };
         if (clipboard_has_image_.has_value())
             has_image = *clipboard_has_image_ ? u8"클립보드 그림: 있음" : u8"클립보드 그림: 없음";

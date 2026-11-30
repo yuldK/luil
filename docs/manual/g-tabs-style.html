@@ -74,7 +74,7 @@
         // 본 막대와 분리된 창의 막대가 한 번 고른 모양으로 함께 바뀐다 (공용 스타일).
         luil::ui_style style_ { luil::default_ui_style() };
 </script></div>
-        <div class="code" data-lang="cpp" data-src="examples/demo/tabs_page.cpp:208-222" data-path="examples/demo/tabs_page.cpp" data-start="208"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo/tabs_page.cpp:209-223" data-path="examples/demo/tabs_page.cpp" data-start="209"><script type="text/plain">
         if (const auto* const setting { message.get<tab_setting_intent>() }; setting != nullptr)
         {
             luil::tab_bar_style& style { style_.tab_bar };
@@ -134,10 +134,10 @@
             luil::ui_element* content_ { nullptr };
         };
 </script></div>
-        <div class="code" data-lang="cpp" data-src="examples/demo/tabs_page.cpp:405-405" data-path="examples/demo/tabs_page.cpp" data-start="405"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo/tabs_page.cpp:408-408" data-path="examples/demo/tabs_page.cpp" data-start="408"><script type="text/plain">
         return std::make_unique<style_scope>(&style_, std::move(column));
 </script></div>
-        <div class="code" data-lang="cpp" data-src="examples/demo/tabs_page.cpp:608-608" data-path="examples/demo/tabs_page.cpp" data-start="608"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo/tabs_page.cpp:611-611" data-path="examples/demo/tabs_page.cpp" data-start="611"><script type="text/plain">
             window.tree = std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::move(root), { 0.0f, 0.0f, item.width * scale, item.height * scale }, scale, {}, nullptr, &style_));
 </script></div>
         <div class="prose">
@@ -150,7 +150,7 @@
 
         <h3>3. 이어지는 모양에 내용 판을 맞춘다</h3>
         <div class="prose"><p><code>connected</code>와 <code>flat</code>은 선택된 탭이 아래 내용 영역과 한 판으로 이어 보여야 한다. 그러려면 선택된 탭 바탕(<code>selected_background</code>)이 내용 영역의 바탕과 같은 팔레트 역할이어야 한다. 기본값은 <code>surface_background</code>이고, 데모의 내용 판이 같은 역할을 쓴다. 탭 바와 판 사이도 띄우지 않는다.</p></div>
-        <div class="code" data-lang="cpp" data-src="examples/demo/tabs_page.cpp:384-395" data-path="examples/demo/tabs_page.cpp" data-start="384"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo/tabs_page.cpp:387-398" data-path="examples/demo/tabs_page.cpp" data-start="387"><script type="text/plain">
         // 이어지는 모양은 선택된 탭이 내용 판과 한 판이라 사이를 띄우지 않는다. 판의 바탕이 선택된 탭 바탕(표면)과 같다.
         const bool joined { style_.tab_bar.variant != luil::tab_bar_variant::underline };
         column->add_gap(joined ? 0.0f : 16.0f);
@@ -174,7 +174,7 @@
 
         <h3>4. 설정 화면에 견본 탭 바를 둔다</h3>
         <div class="prose"><p>설정 화면에서 모양을 고르게 할 때는 눌리지 않는 견본 탭 바를 둔다. <code>tab_bar_config::preview</code>에 값을 주면 그림만 남고 동작은 하나도 서지 않는다. 데모는 모양마다 막대 하나를 지어 그 모양의 스타일을 <code>style</code>에 적고, 둘째 탭을 포인터가 올라간 상태(<code>hovered</code>)로 고정해 hover 그림도 함께 보인다.</p></div>
-        <div class="code" data-lang="cpp" data-src="examples/demo/tabs_page.cpp:246-268" data-path="examples/demo/tabs_page.cpp" data-start="246"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo/tabs_page.cpp:247-269" data-path="examples/demo/tabs_page.cpp" data-start="247"><script type="text/plain">
         // 견본이다. 모양마다 막대 하나를 그림으로만 둔다 — 누르거나 초점이 가지 않고 보조 기술에는 이름 하나로 읽힌다.
         // 둘째 탭은 포인터가 올라간 상태로 고정해 hover의 그림도 함께 보인다.
         auto samples { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"tabs-samples" }, luil::stack_config { .direction = luil::stack_direction::row, .spacing = 16.0f }) };

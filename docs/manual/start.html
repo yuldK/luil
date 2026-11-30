@@ -631,7 +631,7 @@ target_link_libraries(luil_hello PRIVATE luil::luil luil_options)
         </div>
         <h3>꽂는 자리의 원문: logic_driver</h3>
         <div class="walk side">
-          <div class="code tall" data-lang="cpp" data-src="include/luil/app/app_host.h:621-689" data-path="include/luil/app/app_host.h" data-start="621"><script type="text/plain">
+          <div class="code tall" data-lang="cpp" data-src="include/luil/app/app_host.h:622-690" data-path="include/luil/app/app_host.h" data-start="622"><script type="text/plain">
     // 앱이 logic thread에 꽂는 구동기다.
     // 모든 메서드는 app_host의 logic thread에서 불린다 (shutdown_completed·
     // make_close_message·cancel은 UI thread에서도 불리므로 thread-safe해야 한다).
@@ -703,12 +703,12 @@ target_link_libraries(luil_hello PRIVATE luil::luil luil_options)
     };
 </script></div>
           <ol class="walk-steps-src">
-            <li data-lines="621-627" data-title="부르는 스레드와 예외">모든 함수는 logic thread에서 불린다. <code>cancel</code>·<code>make_close_message</code>·<code>shutdown_completed</code>는 UI thread에서도 불려 스레드 안전해야 한다. 콜백이 던지면 logic thread가 삼키고 멈춘다(<code>app_host::faulted()</code>) — 오류는 메시지나 frame의 상태 값으로 나른다(<a class="xref" href="threads.html#s9">스레드 모델</a>).</li>
-            <li data-lines="631-636" data-title="복사·이동 금지">driver는 한 객체로 산다. 진입 함수는 그 주소를 빌려 쓸 뿐 소유하지 않는다.</li>
-            <li data-lines="638-642" data-title="start">logic thread가 선 직후 한 번 불린다. 처음 상태를 읽는 일을 여기서 제출한다.</li>
-            <li data-lines="644-649" data-title="꼭 쓰는 둘 ①"><code>handle</code>과 <code>make_frame</code>은 순수 가상이다. 메시지 1건을 처리하고, 처리 뒤 게시할 frame을 불변 값으로 만든다.</li>
-            <li data-lines="651-664" data-title="꼭 쓰는 둘 ②"><code>make_close_message</code>와 <code>shutdown_completed</code>도 순수 가상이다. 창이 닫히면 라이브러리가 종료 메시지를 inbox에 넣고, <code>shutdown_completed</code>가 참이 되기를 기다린다(<a class="xref" href="threads.html#s8">종료 절차와 시간 예산</a>).</li>
-            <li data-lines="666-689" data-title="필요할 때만"><code>stop_workers</code>는 worker를 둔 앱이, <code>next_tick</code>·<code>tick</code>은 시간이 흘러야 바뀌는 상태(토스트 만료 등)를 가진 앱이 쓴다. hello는 쓰지 않는다.</li>
+            <li data-lines="622-628" data-title="부르는 스레드와 예외">모든 함수는 logic thread에서 불린다. <code>cancel</code>·<code>make_close_message</code>·<code>shutdown_completed</code>는 UI thread에서도 불려 스레드 안전해야 한다. 콜백이 던지면 logic thread가 삼키고 멈춘다(<code>app_host::faulted()</code>) — 오류는 메시지나 frame의 상태 값으로 나른다(<a class="xref" href="threads.html#s9">스레드 모델</a>).</li>
+            <li data-lines="632-637" data-title="복사·이동 금지">driver는 한 객체로 산다. 진입 함수는 그 주소를 빌려 쓸 뿐 소유하지 않는다.</li>
+            <li data-lines="639-643" data-title="start">logic thread가 선 직후 한 번 불린다. 처음 상태를 읽는 일을 여기서 제출한다.</li>
+            <li data-lines="645-650" data-title="꼭 쓰는 둘 ①"><code>handle</code>과 <code>make_frame</code>은 순수 가상이다. 메시지 1건을 처리하고, 처리 뒤 게시할 frame을 불변 값으로 만든다.</li>
+            <li data-lines="652-665" data-title="꼭 쓰는 둘 ②"><code>make_close_message</code>와 <code>shutdown_completed</code>도 순수 가상이다. 창이 닫히면 라이브러리가 종료 메시지를 inbox에 넣고, <code>shutdown_completed</code>가 참이 되기를 기다린다(<a class="xref" href="threads.html#s8">종료 절차와 시간 예산</a>).</li>
+            <li data-lines="667-690" data-title="필요할 때만"><code>stop_workers</code>는 worker를 둔 앱이, <code>next_tick</code>·<code>tick</code>은 시간이 흘러야 바뀌는 상태(토스트 만료 등)를 가진 앱이 쓴다. hello는 쓰지 않는다.</li>
           </ol>
         </div>
       </section>
@@ -1418,7 +1418,7 @@ namespace sample {
                   <tr><td>창에 caption만 있고 앱 화면이 없다</td><td><code>environment.driver</code>가 비었다 — host 없이 caption만 그린다</td><td>driver를 꽂는다</td><td><a class="src" data-gh="include/luil/win32/win32_window.h:509-513"><code>win32_window.h:510</code></a></td></tr>
                   <tr><td>창 크기를 바꿔도 레이아웃이 그대로다</td><td>delegate를 꽂지 않았거나 크기 메시지를 <code>handle</code>에서 처리하지 않는다. delegate가 없으면 크기 메시지가 없다</td><td><code>make_window_metrics_message</code>를 넓히고 <code>handle</code>에 갈래를 둔다</td><td><a class="src" data-gh="src/win32/win32_window.cpp:1835-1838"><code>win32_window.cpp:1837</code></a></td></tr>
                   <tr><td>창을 닫으면 몇 초 멈췄다가 끝난다</td><td><code>shutdown_completed</code>가 참이 되지 않는다. 종료가 시간 예산(3초)을 다 쓴다</td><td>종료 메시지를 처리할 때 참으로 세운다</td><td><a class="src" data-gh="src/host/app_host.cpp:398-409"><code>app_host.cpp:403</code></a></td></tr>
-                  <tr><td>앱 상태가 더 바뀌지 않는다 — 화면은 마지막 frame 그대로다</td><td>driver의 콜백이 예외를 던졌다. logic thread가 삼키고 멈춘다(<code>app_host::faulted()</code>)</td><td>오류를 예외가 아니라 값으로 나른다</td><td><a class="src" data-gh="include/luil/app/app_host.h:625-627"><code>app_host.h:625</code></a></td></tr>
+                  <tr><td>앱 상태가 더 바뀌지 않는다 — 화면은 마지막 frame 그대로다</td><td>driver의 콜백이 예외를 던졌다. logic thread가 삼키고 멈춘다(<code>app_host::faulted()</code>)</td><td>오류를 예외가 아니라 값으로 나른다</td><td><a class="src" data-gh="include/luil/app/app_host.h:626-628"><code>app_host.h:625</code></a></td></tr>
                   <tr><td><code>run_application needs a logic driver.</code> (macOS·iOS·Android 로그)</td><td>driver가 비었다</td><td>driver를 꽂는다</td><td><a class="src" data-gh="src/macos/macos_app.mm:1393-1396"><code>macos_app.mm:1395</code></a></td></tr>
                   <tr><td><code>run_application must be called on the main thread.</code> (iOS 로그)</td><td>main thread 밖에서 불렀다</td><td><code>main</code>에서 부른다</td><td><a class="src" data-gh="src/ios/ios_app.mm:2715-2719"><code>ios_app.mm:2717</code></a></td></tr>
                   <tr><td>iOS 앱이 뜨자마자 dyld가 멈춘다 (SMB를 켠 구성)</td><td><code>libsmb2.framework</code>를 번들에 싣지 않았다</td><td>앱 대상마다 <code>luil_ios_embed_smb</code>를 서명보다 먼저 부른다</td><td><a class="src" data-gh="docs/concepts/consumer-contract.md:51-52"><code>consumer-contract.md:51</code></a></td></tr>
@@ -1499,15 +1499,15 @@ namespace sample {
         </header>
         <div class="hdr-list">
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/app/app_host.h" target="_blank" rel="noopener">include/luil/app/app_host.h</a><span class="n">최상위 기호 24</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/app/app_host.h" target="_blank" rel="noopener">include/luil/app/app_host.h</a><span class="n">최상위 기호 24</span></div>
             <div class="hdr-syms"><a href="api.html#window-placement" title="구조체"><span class="kb t">S</span>window_placement</a><a href="api.html#popup-dismiss-reason" title="열거형"><span class="kb e">E</span>popup_dismiss_reason</a><a href="api.html#window-backdrop" title="열거형"><span class="kb e">E</span>window_backdrop</a><a href="api.html#ui-popup" title="구조체"><span class="kb t">S</span>ui_popup</a><a href="api.html#popup-corner-radius" title="함수"><span class="kb f">f</span>popup_corner_radius</a><a href="api.html#window-screen-anchor" title="구조체"><span class="kb t">S</span>window_screen_anchor</a><a href="api.html#ui-window" title="구조체"><span class="kb t">S</span>ui_window</a><a href="api.html#screen-rect" title="구조체"><span class="kb t">S</span>screen_rect</a><a href="api.html#display-info" title="구조체"><span class="kb t">S</span>display_info</a><a href="api.html#screen-edge" title="열거형"><span class="kb e">E</span>screen_edge</a><a href="api.html#edge-alignment" title="열거형"><span class="kb e">E</span>edge_alignment</a><a href="api.html#docked-edge-placement" title="구조체"><span class="kb t">S</span>docked_edge_placement</a><a href="api.html#ui-docked-surface" title="구조체"><span class="kb t">S</span>ui_docked_surface</a><a href="api.html#screen-orientation" title="열거형"><span class="kb e">E</span>screen_orientation</a><a href="api.html#system-bars-mode" title="열거형"><span class="kb e">E</span>system_bars_mode</a><a href="api.html#device-request" title="구조체"><span class="kb t">S</span>device_request</a><a href="api.html#app-permission" title="열거형"><span class="kb e">E</span>app_permission</a><a href="api.html#permission-state" title="열거형"><span class="kb e">E</span>permission_state</a><a href="api.html#focus-request" title="구조체"><span class="kb t">S</span>focus_request</a><a href="api.html#focus-request-outcome" title="열거형"><span class="kb e">E</span>focus_request_outcome</a><a href="api.html#ui-frame" title="구조체"><span class="kb t">S</span>ui_frame</a><a href="api.html#background-work" title="클래스"><span class="kb t">C</span>background_work</a><a href="api.html#logic-driver" title="클래스"><span class="kb t">C</span>logic_driver</a><a href="api.html#app-host" title="클래스"><span class="kb t">C</span>app_host</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/luil.h" target="_blank" rel="noopener">include/luil/luil.h</a><span class="n">최상위 기호 0</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/luil.h" target="_blank" rel="noopener">include/luil/luil.h</a><span class="n">최상위 기호 0</span></div>
             <p class="hdr-desc">라이브러리 공개 API 전체를 한 번에 들이는 umbrella header다. 빌드 시간을 아끼려면 필요한 header만 골라 include해도 된다 — 어느 쪽이든 경로는 항상 `luil/` 접두로 시작한다.</p>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/version.h" target="_blank" rel="noopener">include/luil/version.h</a><span class="n">최상위 기호 1</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/version.h" target="_blank" rel="noopener">include/luil/version.h</a><span class="n">최상위 기호 1</span></div>
             <p class="hdr-desc">판번 매크로(LUIL_VERSION_MAJOR 등)다. 근원은 CMake의 project VERSION 하나이고 configure가 생성한다. 소비자는 매크로로 `#if` 분기를 하고, 런타임 표시는 아래 함수를 쓴다.</p>
             <div class="hdr-syms"><a href="api.html#library-version" title="함수"><span class="kb f">f</span>library_version</a></div>
           </div>

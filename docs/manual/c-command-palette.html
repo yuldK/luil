@@ -140,9 +140,9 @@
           <p class="lede">명령표·검색 칸 텍스트·실행 factory·닫기 메시지를 설정에 담아 element를 짓고, popup 하나에 실어 창 위쪽 가운데에 띄운다. <code>examples/demo</code>의 셸 코드다.</p>
         </header>
         <div class="code" data-lang="cpp" data-src="examples/demo/palette.cpp:108-138" data-path="examples/demo/palette.cpp" data-start="108"><script type="text/plain">
-    std::vector<luil::win32::ui_popup> command_palette_host::make_popups(const float window_width, const float top, const float scale, const luil::undo_command_state& undo) const
+    std::vector<luil::ui_popup> command_palette_host::make_popups(const float window_width, const float top, const float scale, const luil::undo_command_state& undo) const
     {
-        std::vector<luil::win32::ui_popup> popups {};
+        std::vector<luil::ui_popup> popups {};
         if (open_ == false)
             return popups;
 
@@ -155,14 +155,14 @@
         config.run = [](const std::u8string& id) { return luil::make_app_action(palette_run_intent { id }); };
         config.close = luil::make_message_action(palette_close_intent {});
 
-        luil::win32::ui_popup popup {};
+        luil::ui_popup popup {};
         popup.id = u8"palette";
         popup.width = palette_width;
         popup.height = luil::command_palette_height(config);
         popup.x = (window_width - palette_width) / 2.0f;
         popup.y = top;
         popup.tree = std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(luil::make_command_palette(std::move(config)), { 0.0f, 0.0f, popup.width * scale, popup.height * scale }, scale));
-        popup.dismiss = [](const luil::win32::popup_dismiss_reason reason) {
+        popup.dismiss = [](const luil::popup_dismiss_reason reason) {
             // 검색 중이던 팔레트다 — 창을 옮기거나 잠깐 다른 창을 봐도 남는다.
             if (search_popup_stays(reason))
                 return luil::input_action {};
@@ -275,18 +275,26 @@
         </div>
 
         <h3 id="usage-run">단축키로 열고 고른 명령 실행하기</h3>
-        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1451-1465" data-path="examples/demo_main.cpp" data-start="1451"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1455-1477" data-path="examples/demo_main.cpp" data-start="1455"><script type="text/plain">
             [[nodiscard]] std::vector<luil::input_action> on_key(const luil::ui_tree* tree, const luil::key_pressed_event& event, const luil::interaction_snapshot& snapshot) override
             {
                 // 읽기 전용 안내 칸에 초점이 있는 채 닿은 Ctrl+Z·Ctrl+Y다. 칸이 삼키지 않고 넘긴 키를 기본 페이지가 센다.
                 if (const auto undo { readonly_undo_key_of(event, snapshot, kind_link_view_input) }; undo.has_value())
                     return { luil::make_app_action(*undo) };
-                // 팔레트를 여는 단축키와 팔레트 명령의 단축키(Ctrl+B)다. 팔레트에 보이는 단축키 열과 같은 명령표로 맞춘다.
-                if (luil::chord_of(event) == palette_shortcut)
-                    return { luil::make_app_action(palette_open_intent {}) };
-                // 검사기를 켜고 끈다. 검사기 페이지의 단추와 같은 메시지다.
-                if (luil::chord_of(event) == inspector_shortcut)
+                // 팔레트를 여는 단축키와 검사기를 켜고 끄는 단축키다. 검사기는 검사기 페이지의 단추와 같은 메시지다.
+                //  - `match_command`로 맞춘다. `chord_of`를 견주면 조합에 없는 수정자(macOS의 Control, Windows 키)가
+                //    섞인 키도 같은 조합으로 읽힌다.
+                static const luil::app_command shell_shortcuts[] {
+                    { .id = u8"palette", .shortcut = palette_shortcut },
+                    { .id = u8"inspector", .shortcut = inspector_shortcut },
+                };
+                if (const auto shell { luil::match_command(shell_shortcuts, event, luil::command_scope::window) }; shell.has_value())
+                {
+                    if (*shell == u8"palette")
+                        return { luil::make_app_action(palette_open_intent {}) };
                     return { luil::make_app_action(inspector_command_intent { inspector_command::toggle }) };
+                }
+                // 팔레트 명령의 단축키(Ctrl+B)다. 팔레트에 보이는 단축키 열과 같은 명령표로 맞춘다.
                 if (const auto id { luil::match_command(palette_commands(), event, luil::command_scope::window) }; id.has_value())
                     return { luil::make_app_action(palette_run_intent { *id }) };
                 return tabs_page::route_key(tree, event);
@@ -748,11 +756,11 @@ TEST_CASE("Commands are filtered by label start, word start, contained text and 
         </header>
         <div class="hdr-list">
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/command_palette.h" target="_blank" rel="noopener">include/luil/ui/command_palette.h</a><span class="n">최상위 기호 9</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/ui/command_palette.h" target="_blank" rel="noopener">include/luil/ui/command_palette.h</a><span class="n">최상위 기호 9</span></div>
             <div class="hdr-syms"><a href="api.html#filter-commands" title="함수"><span class="kb f">f</span>filter_commands</a><a href="api.html#command-palette-config" title="구조체"><span class="kb t">S</span>command_palette_config</a><a href="api.html#command-palette-field-height" title="상수"><span class="kb ">k</span>command_palette_field_height</a><a href="api.html#command-palette-padding" title="상수"><span class="kb ">k</span>command_palette_padding</a><a href="api.html#command-palette-items" title="함수"><span class="kb f">f</span>command_palette_items</a><a href="api.html#command-palette-height" title="함수"><span class="kb f">f</span>command_palette_height</a><a href="api.html#make-command-palette" title="함수"><span class="kb f">f</span>make_command_palette</a><a href="api.html#command-palette-entry-config" title="구조체"><span class="kb t">S</span>command_palette_entry_config</a><a href="api.html#make-command-palette-entry" title="함수"><span class="kb f">f</span>make_command_palette_entry</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/commands.h" target="_blank" rel="noopener">include/luil/ui/commands.h</a><span class="n">최상위 기호 14</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/ui/commands.h" target="_blank" rel="noopener">include/luil/ui/commands.h</a><span class="n">최상위 기호 14</span></div>
             <div class="hdr-syms"><a href="api.html#key-chord" title="구조체"><span class="kb t">S</span>key_chord</a><a href="api.html#command-scope" title="열거형"><span class="kb e">E</span>command_scope</a><a href="api.html#app-command" title="구조체"><span class="kb t">S</span>app_command</a><a href="api.html#chord-conflict" title="구조체"><span class="kb t">S</span>chord_conflict</a><a href="api.html#effective-shortcuts" title="함수"><span class="kb f">f</span>effective_shortcuts</a><a href="api.html#match-command" title="함수"><span class="kb f">f</span>match_command</a><a href="api.html#menu-item-from" title="함수"><span class="kb f">f</span>menu_item_from</a><a href="api.html#find-conflicts" title="함수"><span class="kb f">f</span>find_conflicts</a><a href="api.html#shortcut-label" title="함수"><span class="kb f">f</span>shortcut_label</a><a href="api.html#parse-shortcut" title="함수"><span class="kb f">f</span>parse_shortcut</a><a href="api.html#label-with-shortcut" title="함수"><span class="kb f">f</span>label_with_shortcut</a><a href="api.html#command-tooltip" title="함수"><span class="kb f">f</span>command_tooltip</a><a href="api.html#system-reserved-chord" title="함수"><span class="kb f">f</span>system_reserved_chord</a><a href="api.html#chord-of" title="함수"><span class="kb f">f</span>chord_of</a></div>
           </div>
         </div>

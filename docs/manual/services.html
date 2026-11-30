@@ -426,7 +426,7 @@
 
         <h3>GET으로 JSON 받기 — 보내기</h3>
         <div class="walk side">
-          <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1084-1110" data-path="examples/demo_main.cpp" data-start="1084"><script type="text/plain">
+          <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1088-1114" data-path="examples/demo_main.cpp" data-start="1088"><script type="text/plain">
             // 주소 하나를 보낸다. 표를 페이지에게 되돌려 주는 것까지가 이 함수다 —
             // 페이지는 그 표로 자기 흐름을 알아본다 (http-client-design.md).
             void send_network_request(const network_send_intent& request)
@@ -456,10 +456,10 @@
             }
 </script></div>
           <ol class="walk-steps-src">
-            <li data-lines="1088-1092" data-title="client가 없을 때">세우기가 실패했으면 보내지 않고 그 이유를 화면에 넘긴다.</li>
-            <li data-lines="1094-1101" data-title="요청 짓기"><code>http_request</code>는 값이다. 주소와 동사를 넣고, POST면 몸과 Content-Type을 싣는다.</li>
-            <li data-lines="1102-1104" data-title="이미지 상한">요청마다 몸을 푸는 규칙(<code>parse</code>)을 준다. 밖에서 오는 이미지에는 디코드 상한을 건다.</li>
-            <li data-lines="1106-1109" data-title="표를 쥔다"><code>send</code>가 돌려준 표를 상태에 적는다. 0이면 거절이고 <code>error</code>에 이유가 있다 — 그때는 답이 오지 않는다.</li>
+            <li data-lines="1092-1096" data-title="client가 없을 때">세우기가 실패했으면 보내지 않고 그 이유를 화면에 넘긴다.</li>
+            <li data-lines="1098-1105" data-title="요청 짓기"><code>http_request</code>는 값이다. 주소와 동사를 넣고, POST면 몸과 Content-Type을 싣는다.</li>
+            <li data-lines="1106-1108" data-title="이미지 상한">요청마다 몸을 푸는 규칙(<code>parse</code>)을 준다. 밖에서 오는 이미지에는 디코드 상한을 건다.</li>
+            <li data-lines="1110-1113" data-title="표를 쥔다"><code>send</code>가 돌려준 표를 상태에 적는다. 0이면 거절이고 <code>error</code>에 이유가 있다 — 그때는 답이 오지 않는다.</li>
           </ol>
         </div>
 
@@ -684,7 +684,7 @@ TEST_CASE("http client sends a post body and its content type", "[net][client]")
         <div class="prose">
           <p>밖에서 오는 4000×3000 사진 하나가 48 MB이고, 애니메이션 이미지면 장 수가 곱해진다. 그래서 상한은 거의 언제나 채운다. 데모는 보낼 때 건다.</p>
         </div>
-        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1102-1104" data-path="examples/demo_main.cpp" data-start="1102"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1106-1108" data-path="examples/demo_main.cpp" data-start="1106"><script type="text/plain">
                 // **밖에서 오는 그림에는 상한을 건다** (http_body.h의 그 문단).
                 // 미리 보기 칸이 커질 수 있는 만큼만 잡으면 장 수가 곱해져도 안전하다.
                 outgoing.parse.image.decode = { .max_width = 1600, .max_height = 1600 };
@@ -743,7 +743,7 @@ TEST_CASE("http client sends a post body and its content type", "[net][client]")
         cancel->set_action(luil::ui_trigger::left_click, luil::make_message_action(network_cancel_intent {}));
         row->add(std::move(cancel), 88.0f);
 </script></div>
-        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1112-1121" data-path="examples/demo_main.cpp" data-start="1112"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1116-1125" data-path="examples/demo_main.cpp" data-start="1116"><script type="text/plain">
             void cancel_network_request()
             {
                 if (client_ == nullptr)
@@ -793,7 +793,7 @@ TEST_CASE("http client answers a cancelled request exactly once", "[net][client]
         </div>
 
         <h3>되풀이 요청 (맥박)</h3>
-        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1123-1149" data-path="examples/demo_main.cpp" data-start="1123"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1127-1153" data-path="examples/demo_main.cpp" data-start="1127"><script type="text/plain">
             void toggle_network_heartbeat(const bool on)
             {
                 if (on == false)
@@ -976,7 +976,7 @@ namespace sample {
     }
 </script></div>
         <div class="walk side">
-          <div class="code" data-lang="cpp" data-src="tests/selected_nodes_tests.cpp:1066-1113" data-path="tests/selected_nodes_tests.cpp" data-start="1066"><script type="text/plain">
+          <div class="code" data-lang="cpp" data-src="tests/selected_nodes_tests.cpp:1075-1122" data-path="tests/selected_nodes_tests.cpp" data-start="1075"><script type="text/plain">
 TEST_CASE("websocket: echo of text, binary, empty, Korean, and large messages", "[selected][websocket][.live]")
 {
     if (env("LUIL_WS_PORT").has_value() == false)
@@ -1027,12 +1027,12 @@ TEST_CASE("websocket: echo of text, binary, empty, Korean, and large messages", 
 }
 </script></div>
           <ol class="walk-steps-src">
-            <li data-lines="1070-1073" data-title="열림을 기다린다"><code>create</code>가 돌아온 순간은 아직 열리지 않았을 수 있다. <code>opened</code>나 <code>closed</code> 가운데 먼저 오는 것을 기다린다.</li>
-            <li data-lines="1074-1083" data-title="보내기">텍스트는 <code>send_text</code>, 바이트는 <code>send_binary</code>다. 빈 메시지도 메시지다. 큐에 넣고 곧 돌아오며, 거짓이면 넣지 못한 것이다.</li>
-            <li data-lines="1084-1099" data-title="받기">조각난 메시지는 다시 이어 한 이벤트로 온다. <code>data</code>는 공유 불변 바이트라 앱 메시지로 옮겨도 싸다.</li>
-            <li data-lines="1100-1102" data-title="순번"><code>sequence</code>는 client마다 1부터 하나씩 는다.</li>
-            <li data-lines="1103-1110" data-title="닫기"><code>close(1000, …)</code> 뒤로 보내기는 거짓이다. 상대가 답하면 <code>closed</code>가 코드 1000과 빈 오류로 온다.</li>
-            <li data-lines="1111-1112" data-title="멈추기"><code>stop()</code>은 멱등이다. 돌아온 뒤로 <code>deliver</code>가 없다.</li>
+            <li data-lines="1079-1082" data-title="열림을 기다린다"><code>create</code>가 돌아온 순간은 아직 열리지 않았을 수 있다. <code>opened</code>나 <code>closed</code> 가운데 먼저 오는 것을 기다린다.</li>
+            <li data-lines="1083-1092" data-title="보내기">텍스트는 <code>send_text</code>, 바이트는 <code>send_binary</code>다. 빈 메시지도 메시지다. 큐에 넣고 곧 돌아오며, 거짓이면 넣지 못한 것이다.</li>
+            <li data-lines="1093-1108" data-title="받기">조각난 메시지는 다시 이어 한 이벤트로 온다. <code>data</code>는 공유 불변 바이트라 앱 메시지로 옮겨도 싸다.</li>
+            <li data-lines="1109-1111" data-title="순번"><code>sequence</code>는 client마다 1부터 하나씩 는다.</li>
+            <li data-lines="1112-1119" data-title="닫기"><code>close(1000, …)</code> 뒤로 보내기는 거짓이다. 상대가 답하면 <code>closed</code>가 코드 1000과 빈 오류로 온다.</li>
+            <li data-lines="1120-1121" data-title="멈추기"><code>stop()</code>은 멱등이다. 돌아온 뒤로 <code>deliver</code>가 없다.</li>
           </ol>
         </div>
         <h3>앱 상태와 <code>handle</code></h3>
@@ -1770,7 +1770,7 @@ TEST_CASE("Only URLs whose scheme is on the allow list may be opened", "[platfor
         <div class="prose">
           <p>파일을 더블 클릭해 앱을 또 띄우면, 둘째가 인자를 첫째에 넘기고 끝나는 꼴이다. <code>single_instance</code>를 이름 하나로 세우면 첫째인지 알 수 있다. 데모의 둘째 쪽은 <code>--send-to-first</code>가 있을 때만 보내고 끝낸다. 실행 파일 경로(argv[0])는 빼고 보낸다.</p>
         </div>
-        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1592-1612" data-path="examples/demo_main.cpp" data-start="1592"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1604-1624" data-path="examples/demo_main.cpp" data-start="1604"><script type="text/plain">
     // `--send-to-first`가 있으면 그 플래그를 뺀 나머지 인자를 첫째 인스턴스에 보내고 종료 코드를 돌려준다. 없으면 빈 값이다.
     //  - 종료 코드: 첫째가 받았으면 0, 첫째의 주 창이 시한 안에 없거나 이 프로세스가 첫째면 3, 그 밖의 실패는 4다.
     //  - `parse_arguments`가 모르는 인자를 거절하므로 이 분기가 그 앞에 선다. 플래그가 없으면 둘째도 평소처럼 뜬다.
@@ -1793,7 +1793,7 @@ TEST_CASE("Only URLs whose scheme is on the allow list may be opened", "[platfor
         return result.status == luil::platform_status::not_found ? 3 : 4;
     }
 </script></div>
-        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1736-1742" data-path="examples/demo_main.cpp" data-start="1736"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1748-1754" data-path="examples/demo_main.cpp" data-start="1748"><script type="text/plain">
 
     // 같은 세션에서 둘째로 뜬 데모도 막지 않고 띄운다 — 데모는 창을 여럿 띄워 보는 자리이기도 하다. 제목만 다르다.
     //  - 프로세스가 끝날 때까지 쥔다. wWinMain의 지역이라 메시지 루프가 끝난 뒤에 놓인다.
@@ -1805,7 +1805,7 @@ TEST_CASE("Only URLs whose scheme is on the allow list may be opened", "[platfor
         <div class="prose">
           <p>첫째 쪽은 <code>window_environment::instance</code>를 단다. instance는 창보다 오래 산다. 창을 세우는 환경과 창 delegate는 <a class="xref" href="window.html">창과 셸 통합</a>에 있다.</p>
         </div>
-        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1789-1798" data-path="examples/demo_main.cpp" data-start="1789"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1801-1810" data-path="examples/demo_main.cpp" data-start="1801"><script type="text/plain">
     luil::win32::window_environment environment {};
     if (config.smoke_test == false)
     {
@@ -1820,7 +1820,7 @@ TEST_CASE("Only URLs whose scheme is on the allow list may be opened", "[platfor
         <div class="prose">
           <p>받는 훅은 UI thread의 창 프로시저 안에서 불린다. 보낸 쪽이 답을 기다리므로 게시만 하고, 표가 0이 아닌지를 답한다.</p>
         </div>
-        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1574-1583" data-path="examples/demo_main.cpp" data-start="1574"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1586-1595" data-path="examples/demo_main.cpp" data-start="1586"><script type="text/plain">
             // 같은 이름의 둘째 인스턴스가 보낸 인자와 작업 폴더다. 창 페이지가 받아 한 줄로 보인다.
             //  - 보낸 쪽이 끝나기를 기다리므로 게시만 하고, 표가 0이 아닌지를 답한다 (file-watch-design.md의 `deliver`와 같다).
             //    앞으로 세우기는 라이브러리가 콜백 뒤에 한다.
@@ -1941,7 +1941,7 @@ TEST_CASE("Only URLs whose scheme is on the allow list may be opened", "[platfor
           </ul>
         </div>
         <h3>답과 바뀜은 delegate 훅이 짓는다</h3>
-        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1547-1556" data-path="examples/demo_main.cpp" data-start="1547"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1559-1568" data-path="examples/demo_main.cpp" data-start="1559"><script type="text/plain">
             // 파일 클립보드의 답과 변화다. 파일 페이지가 받는다.
             [[nodiscard]] luil::app_message make_file_clipboard_message(const luil::file_clipboard_content& content) override
             {
@@ -3116,40 +3116,40 @@ namespace luil {
         </header>
         <div class="hdr-list">
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/app/file_watcher.h" target="_blank" rel="noopener">include/luil/app/file_watcher.h</a><span class="n">최상위 기호 8</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/app/file_watcher.h" target="_blank" rel="noopener">include/luil/app/file_watcher.h</a><span class="n">최상위 기호 8</span></div>
             <div class="hdr-syms"><a href="api.html#file-watch-ticket" title="구조체"><span class="kb t">S</span>file_watch_ticket</a><a href="api.html#file-watch-scope" title="열거형"><span class="kb e">E</span>file_watch_scope</a><a href="api.html#file-change-kind" title="열거형"><span class="kb e">E</span>file_change_kind</a><a href="api.html#file-change" title="구조체"><span class="kb t">S</span>file_change</a><a href="api.html#file-watch-end" title="열거형"><span class="kb e">E</span>file_watch_end</a><a href="api.html#file-change-batch" title="구조체"><span class="kb t">S</span>file_change_batch</a><a href="api.html#file-watcher-config" title="구조체"><span class="kb t">S</span>file_watcher_config</a><a href="api.html#file-watcher" title="클래스"><span class="kb t">C</span>file_watcher</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/app/platform_services.h" target="_blank" rel="noopener">include/luil/app/platform_services.h</a><span class="n">최상위 기호 17</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/app/platform_services.h" target="_blank" rel="noopener">include/luil/app/platform_services.h</a><span class="n">최상위 기호 17</span></div>
             <div class="hdr-syms"><a href="api.html#platform-status" title="열거형"><span class="kb e">E</span>platform_status</a><a href="api.html#platform-result" title="구조체"><span class="kb t">S</span>platform_result</a><a href="api.html#replace-file-atomically" title="함수"><span class="kb f">f</span>replace_file_atomically</a><a href="api.html#instance-arguments" title="구조체"><span class="kb t">S</span>instance_arguments</a><a href="api.html#instance-send-options" title="구조체"><span class="kb t">S</span>instance_send_options</a><a href="api.html#single-instance" title="클래스"><span class="kb t">C</span>single_instance</a><a href="api.html#file-lock" title="클래스"><span class="kb t">C</span>file_lock</a><a href="api.html#reveal-in-file-manager" title="함수"><span class="kb f">f</span>reveal_in_file_manager</a><a href="api.html#launch-options" title="구조체"><span class="kb t">S</span>launch_options</a><a href="api.html#launch-program" title="함수"><span class="kb f">f</span>launch_program</a><a href="api.html#open-url-options" title="구조체"><span class="kb t">S</span>open_url_options</a><a href="api.html#url-scheme-allowed" title="함수"><span class="kb f">f</span>url_scheme_allowed</a><a href="api.html#open-url" title="함수"><span class="kb f">f</span>open_url</a><a href="api.html#set-background-priority" title="함수"><span class="kb f">f</span>set_background_priority</a><a href="api.html#blocking-io-canceller" title="클래스"><span class="kb t">C</span>blocking_io_canceller</a><a href="api.html#user-first-weekday" title="함수"><span class="kb f">f</span>user_first_weekday</a><a href="api.html#user-ui-languages" title="함수"><span class="kb f">f</span>user_ui_languages</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/app/secret_store.h" target="_blank" rel="noopener">include/luil/app/secret_store.h</a><span class="n">최상위 기호 7</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/app/secret_store.h" target="_blank" rel="noopener">include/luil/app/secret_store.h</a><span class="n">최상위 기호 7</span></div>
             <div class="hdr-syms"><a href="api.html#secret-store-status" title="열거형"><span class="kb e">E</span>secret_store_status</a><a href="api.html#secret-store-result" title="구조체"><span class="kb t">S</span>secret_store_result</a><a href="api.html#secret-store-maximum-bytes" title="상수"><span class="kb ">k</span>secret_store_maximum_bytes</a><a href="api.html#store-secret" title="함수"><span class="kb f">f</span>store_secret</a><a href="api.html#load-secret" title="함수"><span class="kb f">f</span>load_secret</a><a href="api.html#erase-secret" title="함수"><span class="kb f">f</span>erase_secret</a><a href="api.html#migrate-legacy-win32-secret" title="함수"><span class="kb f">f</span>migrate_legacy_win32_secret</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/net/http_body.h" target="_blank" rel="noopener">include/luil/net/http_body.h</a><span class="n">최상위 기호 6</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/net/http_body.h" target="_blank" rel="noopener">include/luil/net/http_body.h</a><span class="n">최상위 기호 6</span></div>
             <div class="hdr-syms"><a href="api.html#net--http-text-transcoder" title="별칭"><span class="kb t">=</span>http_text_transcoder</a><a href="api.html#net--codepage-text-transcoder" title="함수"><span class="kb f">f</span>codepage_text_transcoder</a><a href="api.html#net--http-image-options" title="구조체"><span class="kb t">S</span>http_image_options</a><a href="api.html#net--http-body-parse-options" title="구조체"><span class="kb t">S</span>http_body_parse_options</a><a href="api.html#net--http-body" title="구조체"><span class="kb t">S</span>http_body</a><a href="api.html#net--decode-http-body" title="함수"><span class="kb f">f</span>decode_http_body</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/net/http_client.h" target="_blank" rel="noopener">include/luil/net/http_client.h</a><span class="n">최상위 기호 2</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/net/http_client.h" target="_blank" rel="noopener">include/luil/net/http_client.h</a><span class="n">최상위 기호 2</span></div>
             <div class="hdr-syms"><a href="api.html#net--http-client-config" title="구조체"><span class="kb t">S</span>http_client_config</a><a href="api.html#net--http-client" title="클래스"><span class="kb t">C</span>http_client</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/net/http_media_type.h" target="_blank" rel="noopener">include/luil/net/http_media_type.h</a><span class="n">최상위 기호 8</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/net/http_media_type.h" target="_blank" rel="noopener">include/luil/net/http_media_type.h</a><span class="n">최상위 기호 8</span></div>
             <div class="hdr-syms"><a href="api.html#net--http-body-kind" title="열거형"><span class="kb e">E</span>http_body_kind</a><a href="api.html#net--http-body-is-parsed" title="함수"><span class="kb f">f</span>http_body_is_parsed</a><a href="api.html#net--http-body-kind-source" title="열거형"><span class="kb e">E</span>http_body_kind_source</a><a href="api.html#net--http-media-type" title="구조체"><span class="kb t">S</span>http_media_type</a><a href="api.html#net--parse-media-type" title="함수"><span class="kb f">f</span>parse_media_type</a><a href="api.html#net--classify-media-type" title="함수"><span class="kb f">f</span>classify_media_type</a><a href="api.html#net--media-type-invites-sniffing" title="함수"><span class="kb f">f</span>media_type_invites_sniffing</a><a href="api.html#net--sniff-body-kind" title="함수"><span class="kb f">f</span>sniff_body_kind</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/net/http_message.h" target="_blank" rel="noopener">include/luil/net/http_message.h</a><span class="n">최상위 기호 17</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/net/http_message.h" target="_blank" rel="noopener">include/luil/net/http_message.h</a><span class="n">최상위 기호 17</span></div>
             <div class="hdr-syms"><a href="api.html#net--http-method" title="열거형"><span class="kb e">E</span>http_method</a><a href="api.html#net--http-method-name" title="함수"><span class="kb f">f</span>http_method_name</a><a href="api.html#net--is-http-token" title="함수"><span class="kb f">f</span>is_http_token</a><a href="api.html#net--http-header" title="구조체"><span class="kb t">S</span>http_header</a><a href="api.html#net--find-header" title="함수"><span class="kb f">f</span>find_header</a><a href="api.html#net--http-header-crosses-origins" title="함수"><span class="kb f">f</span>http_header_crosses_origins</a><a href="api.html#net--http-text-body" title="함수"><span class="kb f">f</span>http_text_body</a><a href="api.html#net--http-redirect-policy" title="열거형"><span class="kb e">E</span>http_redirect_policy</a><a href="api.html#net--default-http-body-limit" title="상수"><span class="kb ">k</span>default_http_body_limit</a><a href="api.html#net--http-request" title="구조체"><span class="kb t">S</span>http_request</a><a href="api.html#net--http-error-kind" title="열거형"><span class="kb e">E</span>http_error_kind</a><a href="api.html#net--http-error" title="구조체"><span class="kb t">S</span>http_error</a><a href="api.html#net--http-ticket" title="구조체"><span class="kb t">S</span>http_ticket</a><a href="api.html#net--http-minimum-heartbeat-interval" title="상수"><span class="kb ">k</span>http_minimum_heartbeat_interval</a><a href="api.html#net--http-heartbeat" title="구조체"><span class="kb t">S</span>http_heartbeat</a><a href="api.html#net--http-response" title="구조체"><span class="kb t">S</span>http_response</a><a href="api.html#net--http-status-is-success" title="함수"><span class="kb f">f</span>http_status_is_success</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/net/smb_client.h" target="_blank" rel="noopener">include/luil/net/smb_client.h</a><span class="n">최상위 기호 15</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/net/smb_client.h" target="_blank" rel="noopener">include/luil/net/smb_client.h</a><span class="n">최상위 기호 15</span></div>
             <p class="hdr-desc">SMB 공유를 읽는 client다 (docs/smb-client-design.md).  **Android 전용이고 `LUIL_ENABLE_SMB`를 켠 구성에서만 선다.** libsmb2(LGPL-2.1, 따로 싼 `libsmb2.so`) 위에 선다. 그 밖의 구성(Windows, 끈 Android)에서는 `create`가 nullptr로 답한다 — Windows는 운영체제의 SMB가 있다.  계약은 `http_client`와 같은 모양이다: 받은 요청마다 표 하나와 답 하나, 답은 client의 thread 하나에서 차례로 배달, 취소, `stop`. 같은 서버·공유·계정의 연결은 잠시 쉬게 두었다 다시 쓴다 (`smb_client_config::idle_timeout`). 같은 네트워크의 NAS에 붙는 Android 17 앱은 먼저 로컬 네트워크 권한을 받아야 한다 (`app_host::request_permission(app_permission::local_network)`). 없으면 연결이 시간 상한까지 기다리다 실패한다.</p>
             <div class="hdr-syms"><a href="api.html#net--smb-location" title="구조체"><span class="kb t">S</span>smb_location</a><a href="api.html#net--smb-operation" title="열거형"><span class="kb e">E</span>smb_operation</a><a href="api.html#net--smb-request" title="구조체"><span class="kb t">S</span>smb_request</a><a href="api.html#net--smb-entry" title="구조체"><span class="kb t">S</span>smb_entry</a><a href="api.html#net--smb-share-kind" title="열거형"><span class="kb e">E</span>smb_share_kind</a><a href="api.html#net--smb-share" title="구조체"><span class="kb t">S</span>smb_share</a><a href="api.html#net--smb-server-found" title="구조체"><span class="kb t">S</span>smb_server_found</a><a href="api.html#net--smb-discovery-request" title="구조체"><span class="kb t">S</span>smb_discovery_request</a><a href="api.html#net--smb-error-kind" title="열거형"><span class="kb e">E</span>smb_error_kind</a><a href="api.html#net--smb-error" title="구조체"><span class="kb t">S</span>smb_error</a><a href="api.html#net--smb-ticket" title="구조체"><span class="kb t">S</span>smb_ticket</a><a href="api.html#net--smb-connection-use" title="열거형"><span class="kb e">E</span>smb_connection_use</a><a href="api.html#net--smb-response" title="구조체"><span class="kb t">S</span>smb_response</a><a href="api.html#net--smb-client-config" title="구조체"><span class="kb t">S</span>smb_client_config</a><a href="api.html#net--smb-client" title="클래스"><span class="kb t">C</span>smb_client</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/net/websocket_client.h" target="_blank" rel="noopener">include/luil/net/websocket_client.h</a><span class="n">최상위 기호 5</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/net/websocket_client.h" target="_blank" rel="noopener">include/luil/net/websocket_client.h</a><span class="n">최상위 기호 5</span></div>
             <div class="hdr-syms"><a href="api.html#net--websocket-event-kind" title="열거형"><span class="kb e">E</span>websocket_event_kind</a><a href="api.html#net--websocket-event" title="구조체"><span class="kb t">S</span>websocket_event</a><a href="api.html#net--websocket-request" title="구조체"><span class="kb t">S</span>websocket_request</a><a href="api.html#net--websocket-client-config" title="구조체"><span class="kb t">S</span>websocket_client_config</a><a href="api.html#net--websocket-client" title="클래스"><span class="kb t">C</span>websocket_client</a></div>
           </div>
         </div>

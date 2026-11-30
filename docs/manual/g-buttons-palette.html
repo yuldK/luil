@@ -142,9 +142,9 @@
         <h3>3. 열린 동안만 팔레트를 popup으로 싣는다</h3>
         <div class="walk side">
           <div class="code" data-lang="cpp" data-src="examples/demo/palette.cpp:108-138" data-path="examples/demo/palette.cpp" data-start="108"><script type="text/plain">
-    std::vector<luil::win32::ui_popup> command_palette_host::make_popups(const float window_width, const float top, const float scale, const luil::undo_command_state& undo) const
+    std::vector<luil::ui_popup> command_palette_host::make_popups(const float window_width, const float top, const float scale, const luil::undo_command_state& undo) const
     {
-        std::vector<luil::win32::ui_popup> popups {};
+        std::vector<luil::ui_popup> popups {};
         if (open_ == false)
             return popups;
 
@@ -157,14 +157,14 @@
         config.run = [](const std::u8string& id) { return luil::make_app_action(palette_run_intent { id }); };
         config.close = luil::make_message_action(palette_close_intent {});
 
-        luil::win32::ui_popup popup {};
+        luil::ui_popup popup {};
         popup.id = u8"palette";
         popup.width = palette_width;
         popup.height = luil::command_palette_height(config);
         popup.x = (window_width - palette_width) / 2.0f;
         popup.y = top;
         popup.tree = std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(luil::make_command_palette(std::move(config)), { 0.0f, 0.0f, popup.width * scale, popup.height * scale }, scale));
-        popup.dismiss = [](const luil::win32::popup_dismiss_reason reason) {
+        popup.dismiss = [](const luil::popup_dismiss_reason reason) {
             // 검색 중이던 팔레트다 — 창을 옮기거나 잠깐 다른 창을 봐도 남는다.
             if (search_popup_stays(reason))
                 return luil::input_action {};
@@ -181,9 +181,9 @@
             <li data-lines="130-135" data-title="닫힘">창 이동과 활성 바뀜에는 남고 그 밖의 이유에는 닫는다. Win32는 Esc를 이 <code>dismiss</code>가 먼저 받는다.</li>
           </ol>
         </div>
-        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:987-989" data-path="examples/demo_main.cpp" data-start="987"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:991-993" data-path="examples/demo_main.cpp" data-start="991"><script type="text/plain">
                 // 명령 팔레트는 어느 페이지에서든 내용 영역 맨 위 가운데에 뜬다 (캡션이 위면 제목 표시줄 바로 아래).
-                for (luil::win32::ui_popup& popup : palette_.make_popups(width / scale, content_top / scale + 8.0f, scale, page_ == page_workbench ? workbench_.undo_state() : luil::undo_command_state { u8"실행 취소", u8"다시 실행", false, false }))
+                for (luil::ui_popup& popup : palette_.make_popups(width / scale, content_top / scale + 8.0f, scale, page_ == page_workbench ? workbench_.undo_state() : luil::undo_command_state { u8"실행 취소", u8"다시 실행", false, false }))
                     frame->popups.push_back(std::move(popup));
 </script></div>
         <div class="prose">
@@ -213,13 +213,13 @@
             <li>대상 id는 <code>{ command_palette_search, owner }</code>다. owner는 팔레트 설정의 <code>owner</code>와 같고, 표면은 popup의 id다.</li>
             <li>popup은 활성화를 받지 않는 표면이라 포커스만 옮긴다. 대상이 서는 frame을 기다리고, 기본 2000ms 안에 서지 않으면 요청을 버린다 (<code>focus_request::timeout</code>).</li>
             <li>번호는 열 때만 바뀐다. 번호가 바뀔 때만 새 요청이라, 같은 요청을 frame마다 실어도 한 번만 이행한다.</li>
-            <li>요청은 frame의 <code>focus</code>에 싣는다. 데모는 요청을 내는 곳이 네 군데라 셸이 번호를 다시 매겨 싣는다 (<code>examples/demo_main.cpp:1009-1031</code>).</li>
+            <li>요청은 frame의 <code>focus</code>에 싣는다. 데모는 요청을 내는 곳이 네 군데라 셸이 번호를 다시 매겨 싣는다 (<code>examples/demo_main.cpp:1013-1035</code>).</li>
           </ul>
         </div>
 
         <h3>5. 정책에 텍스트 대상과 메뉴 kind를 준다</h3>
         <div class="walk side">
-          <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1386-1407" data-path="examples/demo_main.cpp" data-start="1386"><script type="text/plain">
+          <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1390-1411" data-path="examples/demo_main.cpp" data-start="1390"><script type="text/plain">
             // 표는 page test가 함께 보도록 `text_targets.h`에 둔다.
             [[nodiscard]] std::optional<luil::text_input_target> text_target_of(const luil::ui_element_kind kind) const override
             {
@@ -244,9 +244,9 @@
             }
 </script></div>
           <ol class="walk-steps-src">
-            <li data-lines="1386-1390" data-title="텍스트 칸 판정"><code>text_target_of</code>가 element kind로 텍스트 대상을 답한다. 데모는 표(<code>text_targets.h</code>)에 맡긴다. 아래 발췌가 검색 칸의 줄이다.</li>
-            <li data-lines="1392-1400" data-title="편집과 조합">글자 입력과 IME 조합을 앱 메시지로 바꾼다. 2단계의 <code>handle</code>이 받는 그 메시지다.</li>
-            <li data-lines="1402-1407" data-title="메뉴 kind 짝"><code>menu()</code>가 <code>{ menu, menu_item }</code>을 답해야 ↑/↓·Enter가 메뉴의 것이 된다. 팔레트의 메뉴가 이 kind 짝을 쓴다.</li>
+            <li data-lines="1390-1394" data-title="텍스트 칸 판정"><code>text_target_of</code>가 element kind로 텍스트 대상을 답한다. 데모는 표(<code>text_targets.h</code>)에 맡긴다. 아래 발췌가 검색 칸의 줄이다.</li>
+            <li data-lines="1396-1404" data-title="편집과 조합">글자 입력과 IME 조합을 앱 메시지로 바꾼다. 2단계의 <code>handle</code>이 받는 그 메시지다.</li>
+            <li data-lines="1406-1411" data-title="메뉴 kind 짝"><code>menu()</code>가 <code>{ menu, menu_item }</code>을 답해야 ↑/↓·Enter가 메뉴의 것이 된다. 팔레트의 메뉴가 이 kind 짝을 쓴다.</li>
           </ol>
         </div>
         <div class="code" data-lang="cpp" data-src="examples/demo/text_targets.h:55-56" data-path="examples/demo/text_targets.h" data-start="55"><script type="text/plain">
@@ -266,10 +266,18 @@
     // 팔레트를 여는 단축키다.
     inline constexpr luil::key_chord palette_shortcut { luil::key_code::key_p, true, true };
 </script></div>
-        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1456-1458" data-path="examples/demo_main.cpp" data-start="1456"><script type="text/plain">
-                // 팔레트를 여는 단축키와 팔레트 명령의 단축키(Ctrl+B)다. 팔레트에 보이는 단축키 열과 같은 명령표로 맞춘다.
-                if (luil::chord_of(event) == palette_shortcut)
-                    return { luil::make_app_action(palette_open_intent {}) };
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1460-1470" data-path="examples/demo_main.cpp" data-start="1460"><script type="text/plain">
+                // 팔레트를 여는 단축키와 검사기를 켜고 끄는 단축키다. 검사기는 검사기 페이지의 단추와 같은 메시지다.
+                //  - `match_command`로 맞춘다. `chord_of`를 견주면 조합에 없는 수정자(macOS의 Control, Windows 키)가
+                //    섞인 키도 같은 조합으로 읽힌다.
+                static const luil::app_command shell_shortcuts[] {
+                    { .id = u8"palette", .shortcut = palette_shortcut },
+                    { .id = u8"inspector", .shortcut = inspector_shortcut },
+                };
+                if (const auto shell { luil::match_command(shell_shortcuts, event, luil::command_scope::window) }; shell.has_value())
+                {
+                    if (*shell == u8"palette")
+                        return { luil::make_app_action(palette_open_intent {}) };
 </script></div>
         <div class="prose">
           <ul>

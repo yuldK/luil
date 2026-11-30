@@ -104,9 +104,12 @@ namespace sample {
         <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">읽은 face를 확인하고 등록한다</span>읽지 못한 face만 넘기면 같은 이름의 이전 등록까지 지워진다 (<code>font_registry.cpp:405-411</code>). <code>load_typeface_file</code>이 <code>nullptr</code>를 돌려주는 경우와 원인은 <a class="xref" href="c-font.html#troubleshooting">폰트 — 문제 해결</a>에 있다.</div></div>
 
         <h3>2. 창의 UI·코드 폰트를 이름으로 고른다</h3>
-        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:933-935" data-path="examples/demo_main.cpp" data-start="933"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:933-938" data-path="examples/demo_main.cpp" data-start="933"><script type="text/plain">
                 // 코드 글꼴은 이름을 줘야 고정폭이 된다. 비워 두면 내장 UI 글꼴이다 (appearance.h).
-                // 변경 작업대의 차이 보기가 이 글꼴로 열을 맞춘다. Windows에 늘 있는 Consolas다.
+                // 변경 작업대의 차이 보기가 이 글꼴로 열을 맞춘다. 플랫폼마다 늘 있는 고정폭 가족이다.
+#if defined(__APPLE__)
+                frame->fonts.code_family = u8"Menlo";
+#else
                 frame->fonts.code_family = u8"Consolas";
 </script></div>
         <div class="prose">

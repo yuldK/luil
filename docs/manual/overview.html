@@ -72,9 +72,9 @@
           <p>처음에는 Windows용으로 시작했고, 지금은 같은 앱 코드가 <strong>Windows·Android·macOS·iOS</strong> 네 플랫폼에서 돈다. 버튼·리스트·테이블·텍스트 칸 같은 컨트롤을 OS에서 빌려 쓰지 않고, 모두 <span class="term" data-term="Skia" data-tip="Google이 만든 2D 그래픽 라이브러리. Chrome·Android·Flutter가 화면을 그릴 때 쓴다. CPU(raster)와 GPU(Ganesh) 경로를 모두 가진다.">Skia</span>로 직접 그린다. 그래서 플랫폼마다 다른 것은 창을 여는 일, 입력을 받는 일, 그린 픽셀을 화면에 내는 일, 그리고 OS 기능(클립보드·알림·접근성)을 잇는 일로 좁혀진다.</p>
         </div>
         <div class="figures" role="list" aria-label="저장소 규모">
-          <div role="listitem"><span class="v">120,844</span><span class="k">구현 소스 줄 수 (src/)</span></div>
+          <div role="listitem"><span class="v">120,875</span><span class="k">구현 소스 줄 수 (src/)</span></div>
           <div role="listitem"><span class="v">149</span><span class="k">공개 헤더 (include/luil/)</span></div>
-          <div role="listitem"><span class="v">2,863</span><span class="k">테스트 케이스 (tests/ 264개 파일, 104,247줄)</span></div>
+          <div role="listitem"><span class="v">2,871</span><span class="k">테스트 케이스 (tests/ 264개 파일, 104,400줄)</span></div>
           <div role="listitem"><span class="v">4</span><span class="k">플랫폼 host — Win32·Android·macOS·iOS</span></div>
           <div role="listitem"><span class="v">138</span><span class="k">설계·사용 문서 (docs/)</span></div>
         </div>
@@ -644,11 +644,11 @@ target_link_libraries(my_app PRIVATE luil::luil)
         </header>
         <div class="hdr-list">
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/luil.h" target="_blank" rel="noopener">include/luil/luil.h</a><span class="n">최상위 기호 0</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/luil.h" target="_blank" rel="noopener">include/luil/luil.h</a><span class="n">최상위 기호 0</span></div>
             <p class="hdr-desc">라이브러리 공개 API 전체를 한 번에 들이는 umbrella header다. 빌드 시간을 아끼려면 필요한 header만 골라 include해도 된다 — 어느 쪽이든 경로는 항상 `luil/` 접두로 시작한다.</p>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/version.h" target="_blank" rel="noopener">include/luil/version.h</a><span class="n">최상위 기호 1</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/version.h" target="_blank" rel="noopener">include/luil/version.h</a><span class="n">최상위 기호 1</span></div>
             <p class="hdr-desc">판번 매크로(LUIL_VERSION_MAJOR 등)다. 근원은 CMake의 project VERSION 하나이고 configure가 생성한다. 소비자는 매크로로 `#if` 분기를 하고, 런타임 표시는 아래 함수를 쓴다.</p>
             <div class="hdr-syms"><a href="api.html#library-version" title="함수"><span class="kb f">f</span>library_version</a></div>
           </div>
@@ -807,7 +807,7 @@ target_link_libraries(my_app PRIVATE luil::luil)
 
   /* ---------- 1.9 저장소 지도 ---------- */
   const rows = [
-    { dir: "src/ui", lines: 37483, files: 142, kind: "core", role: "element·tree·상호작용·텍스트 레이아웃 — 화면의 거의 전부" },
+    { dir: "src/ui", lines: 37513, files: 142, kind: "core", role: "element·tree·상호작용·텍스트 레이아웃 — 화면의 거의 전부" },
     { dir: "src/win32", lines: 26137, files: 90, kind: "host", role: "Windows host — HWND, Direct3D 12, UI Automation, TSF" },
     { dir: "src/macos", lines: 15326, files: 53, kind: "host", role: "macOS host — AppKit, Metal, VoiceOver" },
     { dir: "src/net", lines: 11082, files: 37, kind: "mixed", role: "HTTP·WebSocket·SMB·DNS — 공통 규칙과 플랫폼별 전송" },
@@ -815,10 +815,10 @@ target_link_libraries(my_app PRIVATE luil::luil)
     { dir: "src/ios", lines: 7795, files: 13, kind: "host", role: "iOS host — UIKit, Metal" },
     { dir: "src/host", lines: 7094, files: 57, kind: "core", role: "app_host·렌더러 물러섬·폰트 — host들이 함께 쓰는 층" },
     { dir: "src/text", lines: 5269, files: 15, kind: "core", role: "UTF-8·자소 묶음·줄 나눔·텍스트 편집" },
-    { dir: "src/theme", lines: 573, files: 3, kind: "core", role: "테마·팔레트·앱 스타일" },
-    { dir: "include/luil", lines: 21409, files: 149, kind: "other", role: "공개 헤더 — 주석이 곧 계약서다" },
-    { dir: "tests", lines: 104247, files: 264, kind: "other", role: "Catch2 TEST_CASE 2,863개 — 테스트와 빌드" },
-    { dir: "examples", lines: 28684, files: null, kind: "other", role: "hello·widgets·demo·mobile_demo 등 (C++ 소스만 셈)" },
+    { dir: "src/theme", lines: 574, files: 3, kind: "core", role: "테마·팔레트·앱 스타일" },
+    { dir: "include/luil", lines: 21443, files: 149, kind: "other", role: "공개 헤더 — 주석이 곧 계약서다" },
+    { dir: "tests", lines: 104400, files: 264, kind: "other", role: "Catch2 TEST_CASE 2,871개 — 테스트와 빌드" },
+    { dir: "examples", lines: 28735, files: null, kind: "other", role: "hello·widgets·demo·mobile_demo 등 (C++ 소스만 셈)" },
   ];
   const max = Math.max(...rows.map((r) => r.lines));
   const box = document.getElementById("repo-bars");

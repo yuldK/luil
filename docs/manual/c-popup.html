@@ -365,7 +365,7 @@
         </div>
         <div class="code" data-lang="cpp" data-src="examples/demo/popups_page.cpp:90-109" data-path="examples/demo/popups_page.cpp" data-start="90"><script type="text/plain">
         // 필드 아래에 놓는 메뉴 popup이다. 자리는 `below`가 메뉴 크기를 잰 뒤에 정하고, 아래가 창 밖으로 넘치면 위로 뒤집힌다.
-        [[nodiscard]] luil::win32::ui_popup make_field_menu(
+        [[nodiscard]] luil::ui_popup make_field_menu(
             std::u8string owner, std::vector<luil::menu_item_config> items, const luil::rect_f& field, const luil::rect_f& surface, const float scale, const luil::popup_corner corner, const bool border)
         {
             luil::menu_config menu {};
@@ -432,7 +432,7 @@ namespace sample {
           <p>검색 칸이 있는 popup은 다른 창을 잠깐 보거나 창을 옮겨도 남아야 한다. <code>dismiss</code>가 그 계기에 빈 액션을 돌려준다. 데모의 도구 창 메뉴다.</p>
         </div>
         <div class="code" data-lang="cpp" data-src="examples/demo/windows_page.cpp:1407-1412" data-path="examples/demo/windows_page.cpp" data-start="1407"><script type="text/plain">
-        popup.dismiss = [](const luil::win32::popup_dismiss_reason reason) {
+        popup.dismiss = [](const luil::popup_dismiss_reason reason) {
             // 도구 창을 끌고 다녀도, 주 창을 잠깐 봐도 검색은 남는다.
             if (search_popup_stays(reason))
                 return luil::input_action {};
@@ -440,9 +440,9 @@ namespace sample {
         };
 </script></div>
         <div class="code" data-lang="cpp" data-src="examples/demo/common.cpp:222-225" data-path="examples/demo/common.cpp" data-start="222"><script type="text/plain">
-    bool search_popup_stays(const luil::win32::popup_dismiss_reason reason) noexcept
+    bool search_popup_stays(const luil::popup_dismiss_reason reason) noexcept
     {
-        return reason == luil::win32::popup_dismiss_reason::surface_moved || reason == luil::win32::popup_dismiss_reason::activation_changed;
+        return reason == luil::popup_dismiss_reason::surface_moved || reason == luil::popup_dismiss_reason::activation_changed;
     }
 </script></div>
         <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">빈 액션은 <code>luil::input_action {}</code>이다</span><code>luil::app_message {}</code>는 빈 액션이 아니라 메시지 하나로 나간다. 그 popup은 그 frame에 "닫자고 했다"로 표시되어 같은 frame의 다음 계기에 다시 묻지 않고, Esc라면 키가 삼켜진다 (<code>src/host/popup_dismiss.cpp</code>의 <code>take_popup_dismiss_action</code>).</div></div>
@@ -455,7 +455,7 @@ namespace sample {
         // 메뉴 버튼 바로 아래에 붙인다.
         // 자리는 **도구 창 client** 기준 논리 픽셀이다 — 앵커가 그 창이기 때문이다.
         const luil::rect_f button { tool_menu_button_->bounds() };
-        luil::win32::ui_popup popup {};
+        luil::ui_popup popup {};
         popup.id = u8"tool-menu";
         popup.anchor = u8"tool";
         popup.width = tool_menu_width;
@@ -473,7 +473,7 @@ namespace sample {
         <div class="prose">
           <p>popup은 창 경계를 넘을 수 있다. 아래는 작은 도구 창의 오른쪽 곁(<code>x = 창 폭 + 8</code>)에 세우는 카드다. host가 모니터 작업 영역 안으로 밀었으면 그 최종 자리를 <code>placed</code>로 받는다.</p>
         </div>
-        <div class="code" data-lang="cpp" data-src="examples/tool_window/main.cpp:207-229" data-path="examples/tool_window/main.cpp" data-start="207"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/tool_window/main.cpp:209-233" data-path="examples/tool_window/main.cpp" data-start="209"><script type="text/plain">
             // 창 오른쪽 곁의 세부 정보 카드다. 머무름으로도 선다.
             if (detail_ || dwell_)
             {
@@ -488,11 +488,13 @@ namespace sample {
                 lines->add(make_label(u8"detail-body", u8"This card stands beside the window."), 18.0f);
                 popup.tree = make_popup_tree(popup.width, popup.height, scale, std::move(lines));
                 const bool from_dwell { dwell_ && detail_ == false };
+                // 남기려면 빈 액션(std::monostate)을 돌려준다. 빈 `app_message`는 메시지 하나로 나가 그 frame에 "닫자고 했다"로
+                // 남고 Esc를 삼킨다 (`take_popup_dismiss_action`).
                 popup.dismiss = [from_dwell](const luil::popup_dismiss_reason reason) -> luil::input_action {
                     if (from_dwell)
-                        return luil::app_message {};
+                        return {};
                     if (reason == luil::popup_dismiss_reason::surface_moved || reason == luil::popup_dismiss_reason::surface_resized)
-                        return luil::app_message {};
+                        return {};
                     return luil::app_message { detail_intent { false } };
                 };
                 popup.placed = [](const luil::rect_f& bounds) { return luil::app_message { placed_intent { u8"detail", bounds } }; };
@@ -516,7 +518,7 @@ namespace sample {
         <div class="tabs">
           <section data-tab="ui_popup">
             <div class="code tall" data-lang="cpp" data-src="include/luil/app/app_host.h:103-161" data-path="include/luil/app/app_host.h" data-start="103"><script type="text/plain">
-    // 주 창 위에 띄우는 가벼운 popup 하나다 (메뉴·드롭다운·긴 tooltip).
+    // 주 창 위에 띄우는 가벼운 popup 하나다 (메뉴·드롭다운·앱이 짓는 판). tooltip은 표면 tree가 그린다.
     // 열림·닫힘은 앱 상태다: frame에 실으면 창이 생기고 빼면 사라진다.
     // 자리는 앵커 표면 client 좌표의 논리 픽셀이며, 화면 좌표 변환과 모니터 경계
     // 다듬기는 UI thread가 한다 (앱은 모니터 배치를 모른다).
@@ -1075,11 +1077,11 @@ TEST_CASE("A popup asks to close once until the next frame keeps it", "[win32][p
         </header>
         <div class="hdr-list">
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/app/app_host.h" target="_blank" rel="noopener">include/luil/app/app_host.h</a><span class="n">최상위 기호 24</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/app/app_host.h" target="_blank" rel="noopener">include/luil/app/app_host.h</a><span class="n">최상위 기호 24</span></div>
             <div class="hdr-syms"><a href="api.html#window-placement" title="구조체"><span class="kb t">S</span>window_placement</a><a href="api.html#popup-dismiss-reason" title="열거형"><span class="kb e">E</span>popup_dismiss_reason</a><a href="api.html#window-backdrop" title="열거형"><span class="kb e">E</span>window_backdrop</a><a href="api.html#ui-popup" title="구조체"><span class="kb t">S</span>ui_popup</a><a href="api.html#popup-corner-radius" title="함수"><span class="kb f">f</span>popup_corner_radius</a><a href="api.html#window-screen-anchor" title="구조체"><span class="kb t">S</span>window_screen_anchor</a><a href="api.html#ui-window" title="구조체"><span class="kb t">S</span>ui_window</a><a href="api.html#screen-rect" title="구조체"><span class="kb t">S</span>screen_rect</a><a href="api.html#display-info" title="구조체"><span class="kb t">S</span>display_info</a><a href="api.html#screen-edge" title="열거형"><span class="kb e">E</span>screen_edge</a><a href="api.html#edge-alignment" title="열거형"><span class="kb e">E</span>edge_alignment</a><a href="api.html#docked-edge-placement" title="구조체"><span class="kb t">S</span>docked_edge_placement</a><a href="api.html#ui-docked-surface" title="구조체"><span class="kb t">S</span>ui_docked_surface</a><a href="api.html#screen-orientation" title="열거형"><span class="kb e">E</span>screen_orientation</a><a href="api.html#system-bars-mode" title="열거형"><span class="kb e">E</span>system_bars_mode</a><a href="api.html#device-request" title="구조체"><span class="kb t">S</span>device_request</a><a href="api.html#app-permission" title="열거형"><span class="kb e">E</span>app_permission</a><a href="api.html#permission-state" title="열거형"><span class="kb e">E</span>permission_state</a><a href="api.html#focus-request" title="구조체"><span class="kb t">S</span>focus_request</a><a href="api.html#focus-request-outcome" title="열거형"><span class="kb e">E</span>focus_request_outcome</a><a href="api.html#ui-frame" title="구조체"><span class="kb t">S</span>ui_frame</a><a href="api.html#background-work" title="클래스"><span class="kb t">C</span>background_work</a><a href="api.html#logic-driver" title="클래스"><span class="kb t">C</span>logic_driver</a><a href="api.html#app-host" title="클래스"><span class="kb t">C</span>app_host</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/field_popup.h" target="_blank" rel="noopener">include/luil/ui/field_popup.h</a><span class="n">최상위 기호 8</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/ui/field_popup.h" target="_blank" rel="noopener">include/luil/ui/field_popup.h</a><span class="n">최상위 기호 8</span></div>
             <div class="hdr-syms"><a href="api.html#field-popup-alignment" title="열거형"><span class="kb e">E</span>field_popup_alignment</a><a href="api.html#field-popup-anchor" title="구조체"><span class="kb t">S</span>field_popup_anchor</a><a href="api.html#field-popup-position" title="구조체"><span class="kb t">S</span>field_popup_position</a><a href="api.html#place-field-popup" title="함수"><span class="kb f">f</span>place_field_popup</a><a href="api.html#field-popup-key-handler" title="함수"><span class="kb f">f</span>field_popup_key_handler</a><a href="api.html#field-popup-side" title="열거형"><span class="kb e">E</span>field_popup_side</a><a href="api.html#field-popup-side-position" title="구조체"><span class="kb t">S</span>field_popup_side_position</a><a href="api.html#place-field-popup-at-side" title="함수"><span class="kb f">f</span>place_field_popup_at_side</a></div>
           </div>
         </div>

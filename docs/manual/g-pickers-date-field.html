@@ -266,12 +266,12 @@
             <li data-lines="773-774" data-title="싣기">모서리 스타일을 주고 frame의 popup 목록에 넣는다.</li>
           </ol>
         </div>
-        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:948-949,952-954" data-path="examples/demo_main.cpp" data-start="948"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:952-953,956-958" data-path="examples/demo_main.cpp" data-start="952"><script type="text/plain">
                 // popup은 이번 frame에서 배치된 element의 자리를 쓰므로 tree를 만든 뒤 단다.
                 // 현재 페이지의 것만 뜬다 (다른 페이지의 열림 상태는 이동 때 닫았다).
-⋯@952
+⋯@956
                 // 필드 메뉴는 창 client 안에서 아래가 모자라면 위로 뒤집힌다.
-                for (luil::win32::ui_popup& popup : popups_.make_popups(scale, { 0.0f, 0.0f, width, height }))
+                for (luil::ui_popup& popup : popups_.make_popups(scale, { 0.0f, 0.0f, width, height }))
                     frame->popups.push_back(std::move(popup));
 </script></div>
         <div class="prose">
@@ -301,20 +301,20 @@
           </ol>
           <p>데모의 이 흐름은 코어 테스트가 잠근다. 아래는 칸이 열릴 때 popup이 칸 바로 아래에 서고 커서 날로 포커스 요청이 가는 것, Esc가 칸으로 돌아오는 요청을 한 번 더 싣는 것, 날을 고르면 값이 바뀌고 popup이 닫히고 칸으로 포커스가 돌아오는 것을 본다. <code>date_popup_of</code>는 페이지의 <code>make_popups</code>가 돌려준 목록에서 popup id가 <code>date-popup</code>인 것을 고르는 테스트 도우미다.</p>
         </div>
-        <div class="code" data-lang="cpp" data-src="tests/demo_gallery_tests.cpp:1849-1854,1858-1862,1875-1884,1917-1927" data-path="tests/demo_gallery_tests.cpp" data-start="1849"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="tests/demo_gallery_tests.cpp:1855-1860,1864-1868,1881-1890,1923-1933" data-path="tests/demo_gallery_tests.cpp" data-start="1855"><script type="text/plain">
     // 누르면 여는 메시지이고, 열면 popup 표면의 커서 날(고른 날)로 초점을 옮기는 요청이 실린다.
     deliver_action(page, first_action((*field->action(luil::ui_trigger::left_click))({ field->id() })));
     const std::optional<luil::focus_request> focus { page.make_focus_request() };
     REQUIRE(focus.has_value());
     REQUIRE(focus->surface == u8"date-popup");
     REQUIRE(focus->target == luil::calendar_element::day_id(u8"popups/date", demo_date(2026, 11, 3)));
-⋯@1858
+⋯@1864
     const luil::rect_f bounds { tree.find(date_field_id)->bounds() };
     const std::optional<luil::ui_popup> popup { date_popup_of(page) };
     REQUIRE(popup.has_value());
     REQUIRE(popup->x == bounds.x);
     REQUIRE(popup->y == bounds.y + bounds.height + 2.0f);
-⋯@1875
+⋯@1881
     // 다시 열고 Esc로 닫으면 칸으로 돌아오는 초점 요청을 한 번 더 싣는다. 값은 그대로다.
     send(page, demo::date_field_intent { true });
     tree = arranged(page.build(800.0f, 2000.0f, 1.0f), 800.0f, 2000.0f);
@@ -325,7 +325,7 @@
     REQUIRE(back->id == reopened + 1u);
     REQUIRE(back->surface.empty());
     REQUIRE(back->target == date_field_id);
-⋯@1917
+⋯@1923
     // 커서가 아닌 날을 누르면 커서를 옮긴 뒤 고른다. 고르면 값이 바뀌고 닫히고 칸으로 초점이 돌아온다.
     const luil::ui_element* const day { popup->tree->find(luil::calendar_element::day_id(u8"popups/date", demo_date(2026, 12, 18))) };
     REQUIRE(day != nullptr);

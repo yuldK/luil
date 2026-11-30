@@ -46,7 +46,7 @@
         </header>
         <div class="prose">
           <p>"색 있는 바탕 위의 내용"이 필요한 곳에 쓴다. 정보 카드, 목록을 얹는 판, 다이얼로그 본문이 그렇다. 앱은 <code>panel_config</code>에 바탕·테두리·모서리를 주고, <code>set_content</code>로 내용 하나를 담는다. 내용이 여럿이면 <a class="xref" href="c-stack.html">스택</a> 같은 레이아웃 컨테이너를 내용으로 담는다.</p>
-          <p>패널은 아래 순서로 그린다 (<code>panel_element.h</code>의 주석, <code>panel_element.cpp:38</code>).</p>
+          <p>패널은 아래 순서로 그린다 (<code>panel_element.h</code>의 주석, <code>panel_element.cpp:40</code>).</p>
         </div>
         <ol class="pn-order">
           <li><strong>그림자.</strong> <code>shadow</code>가 0보다 클 때만, 상자 바깥에 드리운다.</li>
@@ -174,7 +174,7 @@
         </div>
 
         <h3 id="usage-sides">위·아래 변에만 테두리 긋기</h3>
-        <div class="code" data-lang="cpp" data-src="examples/demo/gallery_page.cpp:606-614" data-path="examples/demo/gallery_page.cpp" data-start="606"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo/gallery_page.cpp:611-619" data-path="examples/demo/gallery_page.cpp" data-start="611"><script type="text/plain">
         // 변을 고른 테두리: 위·아래만 그어 목록 띠처럼 앞뒤 내용과 가른다.
         luil::panel_config strip {};
         strip.background = [](const luil::ui_color_palette& palette) { return palette.window_background; };
@@ -285,11 +285,11 @@
           <table class="t">
             <thead><tr><th>필드</th><th>기본값</th><th>뜻·주의</th></tr></thead>
             <tbody>
-              <tr><td><code>background</code></td><td>비어 있음 → <code>surface_background</code></td><td>팔레트에서 바탕색을 고르는 함수. 그릴 때마다 지금의 팔레트로 부른다 (<code>panel_element.cpp:37</code>). 바탕을 거의 보이지 않게 하려면 알파를 낮춘 색을 돌려준다 (<code>examples/demo/common.cpp:182</code>는 전경색에 알파 0.035를 준다)</td></tr>
+              <tr><td><code>background</code></td><td>비어 있음 → <code>surface_background</code></td><td>팔레트에서 바탕색을 고르는 함수. 그릴 때마다 지금의 팔레트로 부른다 (<code>panel_element.cpp:39</code>). 바탕을 거의 보이지 않게 하려면 알파를 낮춘 색을 돌려준다 (<code>examples/demo/common.cpp:182</code>는 전경색에 알파 0.035를 준다)</td></tr>
               <tr><td><code>corner_radius</code></td><td>0</td><td>모서리 반지름(논리 픽셀). 0이면 직각이다. <strong>내용을 자르지 않는다</strong></td></tr>
               <tr><td><code>border</code></td><td>비어 있음</td><td>둘레 1 논리 픽셀 테두리의 색을 고르는 함수. 비면 긋지 않는다. 내용 뒤에 긋고, 네 변이면 획 전체가 상자 안에 든다 (<code>panel_element_tests.cpp:118</code>)</td></tr>
               <tr><td><code>border_sides</code></td><td>네 변 전부</td><td>긋는 변. 일부만이면 변마다 곧은 선이고 둥근 모서리 자리는 비운다. <code>border</code>가 없으면 뜻이 없다</td></tr>
-              <tr><td><code>shadow</code></td><td>0</td><td>바깥에 드리우는 그림자의 진하기(0~1). 0이면 없다. 색은 팔레트의 <code>content_shadow</code>다. 패널은 값을 다듬지 않는다 (<code>panel_element.cpp:39</code>)</td></tr>
+              <tr><td><code>shadow</code></td><td>0</td><td>바깥에 드리우는 그림자의 진하기(0~1). 0이면 없다. 색은 팔레트의 <code>content_shadow</code>다. 패널은 값을 다듬지 않는다 (<code>panel_element.cpp:41</code>)</td></tr>
             </tbody>
           </table>
         </div>
@@ -337,7 +337,7 @@
               <tr><td><code>set_access_name</code> · <code>set_search_label</code></td><td>접근 이름과 글자 탐색의 레이블. 눌리는 패널에만 쓸모가 있다</td></tr>
               <tr><td><code>set_hover_dwell</code></td><td>포인터가 머무른 뒤 메시지를 낸다. 마우스·펜의 hover만 잰다 (<code>ui_element.h:723</code>)</td></tr>
               <tr><td><code>set_hit_opaque(true)</code></td><td>액션이 없어도 hit를 흡수해, 클릭이 패널 뒤로 새지 않게 한다 (<code>ui_element.cpp:589</code>)</td></tr>
-              <tr><td><code>set_clip_children(true)</code></td><td>자식을 패널의 bounds <strong>사각형</strong> 안으로 자른다 (<code>ui_element.cpp:833</code>). 둥근 모서리를 따라 자르지 않는다</td></tr>
+              <tr><td><code>set_clip_children(true)</code></td><td>자식을 패널의 bounds <strong>사각형</strong> 안으로 자른다 (<code>ui_element.cpp:841</code>). 둥근 모서리를 따라 자르지 않는다</td></tr>
               <tr><td><code>set_enabled(false)</code></td><td>이 패널의 액션만 끈다. 부모에서 자식으로 이어지지 않으므로 안의 요소는 따로 끈다</td></tr>
             </tbody>
           </table>
@@ -386,7 +386,7 @@
             <thead><tr><th>받은 메시지</th><th>앱이 할 일 (logic thread)</th></tr></thead>
             <tbody>
               <tr><td>카드의 intent (예: 열기·이동)</td><td>상태를 바꾼다. 다음 frame이 새 tree를 짓고, 고른 항목을 표시하는 패널은 그 상태로 <code>background</code>를 다시 고른다</td></tr>
-              <tr><td>머무름의 시작·끝 intent</td><td>미리보기를 열고 닫는 상태를 켜고 끈다 (<code>examples/demo/gallery_page.cpp:617</code>)</td></tr>
+              <tr><td>머무름의 시작·끝 intent</td><td>미리보기를 열고 닫는 상태를 켜고 끈다 (<code>examples/demo/gallery_page.cpp:622</code>)</td></tr>
             </tbody>
           </table>
         </div>
@@ -477,7 +477,7 @@
 
         <h3>내용이 둥근 모서리 밖으로 삐져나온다</h3>
         <dl class="fix">
-          <dt>원인</dt><dd>패널의 둥근 모서리는 바탕과 테두리를 그릴 뿐 내용을 자르지 않는다. 가장자리까지 칠하는 내용(리스트, 이미지)은 모서리 밖을 덮는다. <code>set_clip_children(true)</code>도 사각형으로 자르므로 모서리는 그대로다 (<code>ui_element.cpp:833</code>).</dd>
+          <dt>원인</dt><dd>패널의 둥근 모서리는 바탕과 테두리를 그릴 뿐 내용을 자르지 않는다. 가장자리까지 칠하는 내용(리스트, 이미지)은 모서리 밖을 덮는다. <code>set_clip_children(true)</code>도 사각형으로 자르므로 모서리는 그대로다 (<code>ui_element.cpp:841</code>).</dd>
           <dt>해결</dt><dd>내용을 모서리 반지름 이상 안쪽으로 들인다(스택 <code>padding</code>). 테두리는 내용 뒤에 그어지므로 가장자리까지 채운 내용에서도 카드 경계는 남는다.</dd>
           <dt>확인</dt><dd>둥근 모서리 한 귀퉁이를 확대해 내용의 색이 모서리 밖에 번지지 않는다.</dd>
         </dl>
@@ -491,14 +491,14 @@
 
         <h3>카드를 눌러도 hover나 눌림 색이 변하지 않는다</h3>
         <dl class="fix">
-          <dt>원인</dt><dd>패널은 <code>draw</code>에서 hover·눌림 상태를 보지 않는다. 받은 <code>interaction_snapshot</code>을 자식에게만 넘긴다 (<code>panel_element.cpp:42</code>).</dd>
+          <dt>원인</dt><dd>패널은 <code>draw</code>에서 hover·눌림 상태를 보지 않는다. 받은 <code>interaction_snapshot</code>을 자식에게만 넘긴다 (<code>panel_element.cpp:44</code>).</dd>
           <dt>해결</dt><dd><code>set_cursor(ui_cursor::hand)</code>로 눌린다는 것을 알리고 툴팁을 단다. 고른 항목을 보여야 하면 앱 상태로 <code>background</code>를 바꾼다. hover 색을 칠하는 일은 패널에 없다.</dd>
           <dt>확인</dt><dd>마우스를 올리면 손 커서가 서고, 고른 항목의 <code>background</code>가 앱 상태를 따라 바뀐다.</dd>
         </dl>
 
         <h3>위·아래 변만 그었더니 모서리 쪽에서 선이 끊긴다</h3>
         <dl class="fix">
-          <dt>원인</dt><dd>일부 변만 그을 때 패널은 변마다 곧은 선을 모서리 반지름만큼 줄여 긋는다. 둥근 모서리가 있으면 그 자리는 비어 있다 (<code>panel_element.cpp:49</code>).</dd>
+          <dt>원인</dt><dd>일부 변만 그을 때 패널은 변마다 곧은 선을 모서리 반지름만큼 줄여 긋는다. 둥근 모서리가 있으면 그 자리는 비어 있다 (<code>panel_element.cpp:51</code>).</dd>
           <dt>해결</dt><dd>변을 고르는 판은 <code>corner_radius</code>를 0으로 둔다. 예제의 띠 판이 그렇다.</dd>
           <dt>확인</dt><dd>위 변의 선이 상자의 왼쪽 끝에서 오른쪽 끝까지 이어진다.</dd>
         </dl>
@@ -526,14 +526,14 @@
 
         <h3><code>set_content(nullptr)</code>로 비웠더니 그리다가 죽는다</h3>
         <dl class="fix">
-          <dt>원인</dt><dd>패널은 <code>nullptr</code> 내용을 거르지 않는다. <code>set_content</code>가 받은 포인터를 그대로 자식 목록에 넣고 (<code>panel_element.cpp:18-22</code>, <code>ui_element.cpp:800-803</code>), 그리기가 자식을 역참조한다 (<code>ui_element.cpp:827-839</code>). 배치는 <code>content_</code>가 비었는지 먼저 보므로 그리기 전까지는 오류가 없다 (<code>panel_element.cpp:27-28</code>). 코드로 읽은 결론이고 테스트로 잠긴 것은 아니다.</dd>
+          <dt>원인</dt><dd>패널은 <code>nullptr</code> 내용을 거르지 않는다. <code>set_content</code>가 받은 포인터를 그대로 자식 목록에 넣고 (<code>panel_element.cpp:18-24</code>, <code>ui_element.cpp:800-803</code>), 그리기가 자식을 역참조한다 (<code>ui_element.cpp:835-847</code>). 배치는 <code>content_</code>가 비었는지 먼저 보므로 그리기 전까지는 오류가 없다 (<code>panel_element.cpp:29-30</code>). 코드로 읽은 결론이고 테스트로 잠긴 것은 아니다.</dd>
           <dt>해결</dt><dd>내용이 없으면 <code>set_content</code>를 부르지 않는다. 내용이 없는 칸은 패널을 담지 않거나 자리만 비운다. 스택·랩·루트·띠도 같고 그리드·레이어는 <code>nullptr</code>를 거른다.</dd>
           <dt>확인</dt><dd>패널의 <code>children()</code>에 빈 칸이 없다.</dd>
         </dl>
 
         <h3>패널보다 큰 내용이 이웃 위에서 눌린다</h3>
         <dl class="fix">
-          <dt>원인</dt><dd>패널은 내용을 자르지 않는다. 그리기는 자식을 그대로 그리고 (<code>panel_element.cpp:42</code>), hit test는 자식 탐색을 패널의 bounds로 막지 않는다 (<code>ui_element.cpp:571-590</code>). 내용이 slot보다 크면 넘친 부분이 이웃 위에 그려지고 거기서 눌린다.</dd>
+          <dt>원인</dt><dd>패널은 내용을 자르지 않는다. 그리기는 자식을 그대로 그리고 (<code>panel_element.cpp:44</code>), hit test는 자식 탐색을 패널의 bounds로 막지 않는다 (<code>ui_element.cpp:571-590</code>). 내용이 slot보다 크면 넘친 부분이 이웃 위에 그려지고 거기서 눌린다.</dd>
           <dt>해결</dt><dd>내용을 slot 안에 들게 줄인다. 사각형으로 자르려면 <code>set_clip_children(true)</code>를 준다. 자르면 bounds 밖은 그려지지도 눌리지도 않지만 둥근 모서리는 따라가지 않는다 (위의 "둥근 모서리 밖으로 삐져나온다"). 흘려야 하는 내용은 <a class="xref" href="c-scroll-view.html#overview">스크롤 뷰</a>에 담는다.</dd>
           <dt>확인</dt><dd>내용의 <code>bounds()</code>가 패널 <code>bounds()</code> 안이거나, 자르는 경우 밖을 눌러도 이웃이 hit된다.</dd>
         </dl>
@@ -602,7 +602,7 @@
         </header>
         <div class="hdr-list">
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/panel_element.h" target="_blank" rel="noopener">include/luil/ui/panel_element.h</a><span class="n">최상위 기호 3</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/ui/panel_element.h" target="_blank" rel="noopener">include/luil/ui/panel_element.h</a><span class="n">최상위 기호 3</span></div>
             <div class="hdr-syms"><a href="api.html#panel-border-sides" title="구조체"><span class="kb t">S</span>panel_border_sides</a><a href="api.html#panel-config" title="구조체"><span class="kb t">S</span>panel_config</a><a href="api.html#panel-element" title="클래스"><span class="kb t">C</span>panel_element</a></div>
           </div>
         </div>

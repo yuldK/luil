@@ -194,7 +194,7 @@ namespace sample {
             <li data-lines="1020-1026" data-title="독립 창">독립 창의 요청은 그 창의 <code>taskbar</code>에 따로 싣는다. 모양은 같고, 점프 목록 칸만 읽지 않는다.</li>
           </ol>
         </div>
-        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:991-992" data-path="examples/demo_main.cpp" data-start="991"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:995-996" data-path="examples/demo_main.cpp" data-start="995"><script type="text/plain">
                 // 주 창 작업 표시줄 단추의 진행률과 오버레이다. 독립 창의 것은 그 창(`ui_window::taskbar`)에 실린다.
                 frame->taskbar = windows_.make_taskbar_request();
 </script></div>
@@ -253,7 +253,7 @@ namespace sample {
             return true;
         }
 </script></div>
-        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1518-1528" data-path="examples/demo_main.cpp" data-start="1518"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1530-1540" data-path="examples/demo_main.cpp" data-start="1530"><script type="text/plain">
             // 작업 표시줄 단추에 요청이 닿은 정도다. 창 페이지가 받아 글로 보인다.
             [[nodiscard]] luil::app_message make_taskbar_message(const luil::win32::taskbar_report& report) override
             {
@@ -474,7 +474,7 @@ namespace sample {
         <div class="code" data-lang="cpp" data-src="include/luil/app/app_host.h:535-539" data-path="include/luil/app/app_host.h" data-start="535"><script type="text/plain">
         // 주 창의 작업 표시줄 단추에 바라는 진행률과 오버레이다 (taskbar-design.md). 기본값이면 셸을 만지지 않는다.
         //  - 주 창이 숨은 동안(`main_hidden`)은 단추가 없어 요청을 쥐기만 한다. 보이면 단추가 새로 서고 그때 한 번에 낸다.
-        //  - 하지 못하는 플랫폼(Android)은 받고 무시한다. 독립 창은 `ui_window::taskbar`다.
+        //  - Win32와 macOS(Dock 타일)가 한다. 하지 못하는 플랫폼(Android·iOS)은 받고 무시한다. 독립 창은 `ui_window::taskbar`다.
         //  - 점프 목록(`taskbar_request::jump_list`)은 이 칸의 것만 읽는다 (docs/jump-list-design.md).
         taskbar_request taskbar {};
 </script></div>
@@ -707,11 +707,11 @@ namespace sample {
         </header>
         <div class="hdr-list">
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/app/taskbar.h" target="_blank" rel="noopener">include/luil/app/taskbar.h</a><span class="n">최상위 기호 6</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/app/taskbar.h" target="_blank" rel="noopener">include/luil/app/taskbar.h</a><span class="n">최상위 기호 6</span></div>
             <div class="hdr-syms"><a href="api.html#taskbar-progress-state" title="열거형"><span class="kb e">E</span>taskbar_progress_state</a><a href="api.html#taskbar-progress" title="구조체"><span class="kb t">S</span>taskbar_progress</a><a href="api.html#taskbar-overlay" title="구조체"><span class="kb t">S</span>taskbar_overlay</a><a href="api.html#taskbar-jump-task" title="구조체"><span class="kb t">S</span>taskbar_jump_task</a><a href="api.html#taskbar-jump-list" title="구조체"><span class="kb t">S</span>taskbar_jump_list</a><a href="api.html#taskbar-request" title="구조체"><span class="kb t">S</span>taskbar_request</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/win32/win32_window.h" target="_blank" rel="noopener">include/luil/win32/win32_window.h</a><span class="n">최상위 기호 29</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/win32/win32_window.h" target="_blank" rel="noopener">include/luil/win32/win32_window.h</a><span class="n">최상위 기호 29</span></div>
             <p class="hdr-desc">이 헤더만 include한 소비자가 `luil::win32::app_host` 같은 옛 이름을 그대로 쓰도록 별칭 헤더를 들인다 (luil/win32/app_host.h).</p>
             <div class="hdr-syms"><a href="api.html#win32--cursor-handle" title="구조체"><span class="kb t">S</span>cursor_handle</a><a href="api.html#win32--system-cursor" title="열거형"><span class="kb e">E</span>system_cursor</a><a href="api.html#win32--load-system-cursor" title="함수"><span class="kb f">f</span>load_system_cursor</a><a href="api.html#win32--load-cursor-resource" title="함수"><span class="kb f">f</span>load_cursor_resource</a><a href="api.html#win32--window-position" title="구조체"><span class="kb t">S</span>window_position</a><a href="api.html#win32--parse-window-position" title="함수"><span class="kb f">f</span>parse_window_position</a><a href="api.html#win32--placement-in-screen-range" title="함수"><span class="kb f">f</span>placement_in_screen_range</a><a href="api.html#win32--startup-error-config" title="구조체"><span class="kb t">S</span>startup_error_config</a><a href="api.html#win32--window-presentation" title="열거형"><span class="kb e">E</span>window_presentation</a><a href="api.html#win32--backdrop-status" title="열거형"><span class="kb e">E</span>backdrop_status</a><a href="api.html#win32--backdrop-report" title="구조체"><span class="kb t">S</span>backdrop_report</a><a href="api.html#win32--taskbar-status" title="열거형"><span class="kb e">E</span>taskbar_status</a><a href="api.html#win32--taskbar-report" title="구조체"><span class="kb t">S</span>taskbar_report</a><a href="api.html#win32--jump-list-status" title="열거형"><span class="kb e">E</span>jump_list_status</a><a href="api.html#win32--jump-list-report" title="구조체"><span class="kb t">S</span>jump_list_report</a><a href="api.html#win32--tray-status" title="열거형"><span class="kb e">E</span>tray_status</a><a href="api.html#win32--tray-report" title="구조체"><span class="kb t">S</span>tray_report</a><a href="api.html#win32--hotkey-status" title="열거형"><span class="kb e">E</span>hotkey_status</a><a href="api.html#win32--hotkey-report" title="구조체"><span class="kb t">S</span>hotkey_report</a><a href="api.html#win32--app-identity" title="구조체"><span class="kb t">S</span>app_identity</a><a href="api.html#win32--unregister-app-identity" title="함수"><span class="kb f">f</span>unregister_app_identity</a><a href="api.html#win32--acrylic-accent-style" title="구조체"><span class="kb t">S</span>acrylic_accent_style</a><a href="api.html#win32--window-config" title="구조체"><span class="kb t">S</span>window_config</a><a href="api.html#win32--window-delegate" title="클래스"><span class="kb t">C</span>window_delegate</a><a href="api.html#win32--window-environment" title="구조체"><span class="kb t">S</span>window_environment</a><a href="api.html#win32--run-application-window" title="함수"><span class="kb f">f</span>run_application_window</a><a href="api.html#win32--enable-per-monitor-dpi-awareness" title="함수"><span class="kb f">f</span>enable_per_monitor_dpi_awareness</a><a href="api.html#win32--com-sta-scope" title="클래스"><span class="kb t">C</span>com_sta_scope</a><a href="api.html#win32--command-line-arguments" title="함수"><span class="kb f">f</span>command_line_arguments</a></div>
           </div>

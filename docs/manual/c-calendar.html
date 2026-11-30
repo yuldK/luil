@@ -440,7 +440,7 @@ namespace sample {
           <p class="lede">선언 원문이다. 표는 필드마다 비었을 때 무엇이 되는지를 추렸다. 모든 기호는 <a class="xref" href="api.html#calendar-config">API 찾아보기</a>에 있다.</p>
         </header>
         <h3 id="config-calendar"><code>calendar_config</code>와 <code>calendar_text</code></h3>
-        <div class="code tall" data-lang="cpp" data-src="include/luil/ui/calendar_element.h:15-71" data-path="include/luil/ui/calendar_element.h" data-start="15"><script type="text/plain">
+        <div class="code tall" data-lang="cpp" data-src="include/luil/ui/calendar_element.h:15-72" data-path="include/luil/ui/calendar_element.h" data-start="15"><script type="text/plain">
     // 달력의 치수다 (논리 픽셀). 그릴 때 배율을 곱한다.
     // 날 칸과 머리 줄 단추의 한 변이다. 터치 앱은 `calendar_config::cell_size`로 올린다.
     inline constexpr float calendar_cell_size { 32.0f };
@@ -489,7 +489,8 @@ namespace sample {
         // 커서를 이 날로 하라는 절대 메시지다. 키와 커서가 아닌 날의 클릭이 낸다 (클릭은 이것 다음에 `select`).
         //  - 앱은 커서를 옮기고 달력이 선 표면의 `day_id(owner, 새 커서)`로 초점 요청을 싣는다 (결정 2).
         //  - 목표가 build 때의 커서와 같으면(범위 끝) 빈 목록으로 삼킨다. 한 frame 안에 키 둘이 오면 둘째가 같은 목표를 낸다.
-        //  - `move_to`와 `turn_month`가 모두 없으면 키 처리기와 이전·다음 단추가 없다.
+        //  - 이전·다음 단추는 `turn_month`나 `move_to`가 있을 때 선다. 격자의 키 처리기는 `select`나 `move_to`가
+        //    있을 때 선다 (`move_to`가 없으면 화살표 키가 낼 메시지가 없다).
         std::function<input_action(std::chrono::year_month_day)> move_to {};
         // 날 칸과 머리 줄 단추의 한 변이다 (논리 픽셀). 0이면 `calendar_cell_size`다. 터치 앱은 44 안팎으로 올린다.
         float cell_size { 0.0f };
@@ -521,7 +522,7 @@ namespace sample {
         <div class="callout"><i class="ci" aria-hidden="true">&#xEA74;</i><div><span class="ttl">키 처리기와 버튼이 서는 조건</span>헤더 주석은 "<code>move_to</code>와 <code>turn_month</code>가 모두 없으면 키 처리기와 이전·다음 버튼이 없다"고 적는다. 코드는 버튼을 <code>turn_month</code>나 <code>move_to</code>가 있을 때(<code>calendar_element.cpp:262</code>), 키 처리기를 <code>select</code>나 <code>move_to</code>가 있을 때(<code>calendar_element.cpp:258</code>) 세운다. 그래서 <code>select</code>만 준 달력은 처리기가 서서 Enter·Space를 삼키고 커서 키는 흐른다. <code>turn_month</code>만 준 달력은 버튼만 서고 키 처리기가 없다.</div></div>
 
         <h3 id="config-element">크기와 날 칸 id</h3>
-        <div class="code" data-lang="cpp" data-src="include/luil/ui/calendar_element.h:89-101" data-path="include/luil/ui/calendar_element.h" data-start="89"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/calendar_element.h:90-102" data-path="include/luil/ui/calendar_element.h" data-start="90"><script type="text/plain">
         explicit calendar_element(calendar_config config);
 
         // 본체의 논리 크기다. 폭은 7칸이고 높이는 머리 줄(한 칸), 요일 줄, 6주다.
@@ -874,15 +875,15 @@ namespace sample {
         </header>
         <div class="hdr-list">
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/app/platform_services.h" target="_blank" rel="noopener">include/luil/app/platform_services.h</a><span class="n">최상위 기호 17</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/app/platform_services.h" target="_blank" rel="noopener">include/luil/app/platform_services.h</a><span class="n">최상위 기호 17</span></div>
             <div class="hdr-syms"><a href="api.html#platform-status" title="열거형"><span class="kb e">E</span>platform_status</a><a href="api.html#platform-result" title="구조체"><span class="kb t">S</span>platform_result</a><a href="api.html#replace-file-atomically" title="함수"><span class="kb f">f</span>replace_file_atomically</a><a href="api.html#instance-arguments" title="구조체"><span class="kb t">S</span>instance_arguments</a><a href="api.html#instance-send-options" title="구조체"><span class="kb t">S</span>instance_send_options</a><a href="api.html#single-instance" title="클래스"><span class="kb t">C</span>single_instance</a><a href="api.html#file-lock" title="클래스"><span class="kb t">C</span>file_lock</a><a href="api.html#reveal-in-file-manager" title="함수"><span class="kb f">f</span>reveal_in_file_manager</a><a href="api.html#launch-options" title="구조체"><span class="kb t">S</span>launch_options</a><a href="api.html#launch-program" title="함수"><span class="kb f">f</span>launch_program</a><a href="api.html#open-url-options" title="구조체"><span class="kb t">S</span>open_url_options</a><a href="api.html#url-scheme-allowed" title="함수"><span class="kb f">f</span>url_scheme_allowed</a><a href="api.html#open-url" title="함수"><span class="kb f">f</span>open_url</a><a href="api.html#set-background-priority" title="함수"><span class="kb f">f</span>set_background_priority</a><a href="api.html#blocking-io-canceller" title="클래스"><span class="kb t">C</span>blocking_io_canceller</a><a href="api.html#user-first-weekday" title="함수"><span class="kb f">f</span>user_first_weekday</a><a href="api.html#user-ui-languages" title="함수"><span class="kb f">f</span>user_ui_languages</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/calendar_date.h" target="_blank" rel="noopener">include/luil/ui/calendar_date.h</a><span class="n">최상위 기호 10</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/ui/calendar_date.h" target="_blank" rel="noopener">include/luil/ui/calendar_date.h</a><span class="n">최상위 기호 10</span></div>
             <div class="hdr-syms"><a href="api.html#calendar-bounds" title="구조체"><span class="kb t">S</span>calendar_bounds</a><a href="api.html#calendar-move" title="열거형"><span class="kb e">E</span>calendar_move</a><a href="api.html#calendar-month-grid" title="함수"><span class="kb f">f</span>calendar_month_grid</a><a href="api.html#add-months-clamped" title="함수"><span class="kb f">f</span>add_months_clamped</a><a href="api.html#clamp-date" title="함수"><span class="kb f">f</span>clamp_date</a><a href="api.html#calendar-contains" title="함수"><span class="kb f">f</span>calendar_contains</a><a href="api.html#calendar-start-cursor" title="함수"><span class="kb f">f</span>calendar_start_cursor</a><a href="api.html#calendar-moved" title="함수"><span class="kb f">f</span>calendar_moved</a><a href="api.html#format-iso-date" title="함수"><span class="kb f">f</span>format_iso_date</a><a href="api.html#parse-iso-date" title="함수"><span class="kb f">f</span>parse_iso_date</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/calendar_element.h" target="_blank" rel="noopener">include/luil/ui/calendar_element.h</a><span class="n">최상위 기호 7</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/ui/calendar_element.h" target="_blank" rel="noopener">include/luil/ui/calendar_element.h</a><span class="n">최상위 기호 7</span></div>
             <div class="hdr-syms"><a href="api.html#calendar-cell-size" title="상수"><span class="kb ">k</span>calendar_cell_size</a><a href="api.html#calendar-weekday-height" title="상수"><span class="kb ">k</span>calendar_weekday_height</a><a href="api.html#calendar-text" title="구조체"><span class="kb t">S</span>calendar_text</a><a href="api.html#calendar-config" title="구조체"><span class="kb t">S</span>calendar_config</a><a href="api.html#calendar-element" title="클래스"><span class="kb t">C</span>calendar_element</a><a href="api.html#date-field-config" title="구조체"><span class="kb t">S</span>date_field_config</a><a href="api.html#date-field-element" title="클래스"><span class="kb t">C</span>date_field_element</a></div>
           </div>
         </div>

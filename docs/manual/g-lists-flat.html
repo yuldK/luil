@@ -86,9 +86,9 @@
         float delta { 0.0f };
     };
 </script></div>
-        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1357,1359" data-path="examples/demo_main.cpp" data-start="1357"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1361,1363" data-path="examples/demo_main.cpp" data-start="1361"><script type="text/plain">
             std::u8string page_ {};
-⋯@1359
+⋯@1363
             float navigation_scroll_ { 0.0f };
 </script></div>
         <div class="prose"><p>키는 앱이 정한 문자열이다. 이 예에서는 페이지의 이름이 그대로 키다. 어떤 항목을 골랐는지는 <code>page_</code> 하나에만 있고, 리스트에는 어디에도 쌓이지 않는다.</p></div>
@@ -96,7 +96,7 @@
         <h3>2. 리스트를 짓는다</h3>
         <div class="prose"><p>frame마다 <code>list_config</code>를 새로 채워 <code>list_element</code>를 짓는다. 항목, 고른 키, 스크롤 값을 싣고 메시지를 짓는 factory 둘을 단다.</p></div>
         <div class="walk side">
-          <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1174-1196" data-path="examples/demo_main.cpp" data-start="1174"><script type="text/plain">
+          <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1178-1200" data-path="examples/demo_main.cpp" data-start="1178"><script type="text/plain">
             // 사이드바 내용: 페이지를 오가는 배타 선택이다.
             [[nodiscard]] std::unique_ptr<luil::ui_element> make_navigation() const
             {
@@ -122,11 +122,11 @@
                 column->add_flexible(std::move(pages));
 </script></div>
           <ol class="walk-steps-src">
-            <li data-lines="1177-1179" data-title="이름과 행 높이"><code>owner</code>는 같은 화면에 리스트가 여럿일 때 구분하는 키다. 행 높이는 논리 픽셀이고 기본은 24다. 이 사이드바는 32로 키운다.</li>
-            <li data-lines="1180-1181" data-title="스크롤">앱의 스크롤 값을 싣고, 휠과 스크롤바가 낼 메시지를 단다. <code>scroll</code>이 있어야 스크롤바가 선다.</li>
-            <li data-lines="1182-1187" data-title="항목">항목마다 키·이름·아이콘을 넣는다. 아이콘이 0이면 앞 글리프가 없다. 이 예는 페이지 표에서 항목을 하나씩 더한다.</li>
-            <li data-lines="1188-1189" data-title="고른 키와 select">앱이 든 고른 키를 <code>selected</code>에 싣고, 행을 눌렀을 때 낼 메시지를 <code>select</code>에 단다. 키를 인자로 받아 메시지를 짓는 factory다.</li>
-            <li data-lines="1191-1196" data-title="담기">스택에 패딩을 주고 리스트를 남는 자리로 넣는다. <code>set_access_name</code>은 보조 기술이 읽는 리스트의 이름이다.</li>
+            <li data-lines="1181-1183" data-title="이름과 행 높이"><code>owner</code>는 같은 화면에 리스트가 여럿일 때 구분하는 키다. 행 높이는 논리 픽셀이고 기본은 24다. 이 사이드바는 32로 키운다.</li>
+            <li data-lines="1184-1185" data-title="스크롤">앱의 스크롤 값을 싣고, 휠과 스크롤바가 낼 메시지를 단다. <code>scroll</code>이 있어야 스크롤바가 선다.</li>
+            <li data-lines="1186-1191" data-title="항목">항목마다 키·이름·아이콘을 넣는다. 아이콘이 0이면 앞 글리프가 없다. 이 예는 페이지 표에서 항목을 하나씩 더한다.</li>
+            <li data-lines="1192-1193" data-title="고른 키와 select">앱이 든 고른 키를 <code>selected</code>에 싣고, 행을 눌렀을 때 낼 메시지를 <code>select</code>에 단다. 키를 인자로 받아 메시지를 짓는 factory다.</li>
+            <li data-lines="1195-1200" data-title="담기">스택에 패딩을 주고 리스트를 남는 자리로 넣는다. <code>set_access_name</code>은 보조 기술이 읽는 리스트의 이름이다.</li>
           </ol>
         </div>
         <div class="prose">

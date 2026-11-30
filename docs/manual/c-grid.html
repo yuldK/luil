@@ -157,7 +157,7 @@
           <h2>폼: 라벨 열은 맞춤, 입력 열은 유연</h2>
           <p class="lede">변경 작업대 데모의 폼이다. 라벨 열이 가장 긴 라벨 폭이 되고 입력 열이 나머지를 갖는다. 편집형 콤보가 든 둘째 줄은 같은 규칙으로 놓으므로 뺐다.</p>
         </header>
-        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1359-1378,1405-1409" data-path="examples/demo/workbench_page.cpp" data-start="1359"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1360-1379,1406-1410" data-path="examples/demo/workbench_page.cpp" data-start="1360"><script type="text/plain">
     std::unique_ptr<luil::ui_element> workbench_page::make_form()
     {
         // 라벨 열은 가장 긴 라벨 폭이다 (맞춤 열). 줄 높이는 입력 칸이 서는 28 이상이다.
@@ -178,7 +178,7 @@
         form->add(std::make_unique<luil::text_input_element>(luil::ui_element_id { kind_workbench_summary_input }, luil::make_text_input_view(summary_, composition_, target_workbench_summary),
                       luil::text_input_config { .placeholder = u8"무엇을 바꿨는지 한 줄로" }),
             { .row = 0, .column = 1 });
-⋯@1405
+⋯@1406
         form->add(caption(u8"last-label", u8"마지막 커밋"), { .row = 2, .column = 0, .vertical = luil::layout_alignment::center });
         form->add(std::make_unique<luil::label_element>(workbench_id(u8"last"), luil::label_config { .text = last_commit_.empty() ? std::u8string { u8"아직 없음" } : last_commit_ }),
             { .row = 2, .column = 1, .vertical = luil::layout_alignment::center });
@@ -504,7 +504,7 @@ TEST_CASE("A grid flexible column at its minimum takes room from the other flexi
           </table>
         </div>
         <div class="prose">
-          <p>열 수를 폭으로 고르는 앱은 논리 폭을 쓴다. 갤러리는 페이지를 지을 때 물리 폭을 배율로 나눈 값을 넘긴다 (<code>demo_main.cpp:1221</code>). 창 폭 등급(<code>window_width_class</code>)으로 가르면 휴대폰·태블릿·데스크톱 창이 한 규칙이다 (<a class="xref" href="g-containers-width.html">창 폭 등급으로 한 판·두 판 고르기</a>).</p>
+          <p>열 수를 폭으로 고르는 앱은 논리 폭을 쓴다. 갤러리는 페이지를 지을 때 물리 폭을 배율로 나눈 값을 넘긴다 (<code>demo_main.cpp:1225</code>). 창 폭 등급(<code>window_width_class</code>)으로 가르면 휴대폰·태블릿·데스크톱 창이 한 규칙이다 (<a class="xref" href="g-containers-width.html">창 폭 등급으로 한 판·두 판 고르기</a>).</p>
         </div>
       </section>
 
@@ -621,7 +621,7 @@ TEST_CASE("A grid flexible column at its minimum takes room from the other flexi
         </header>
         <div class="hdr-list">
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/grid_element.h" target="_blank" rel="noopener">include/luil/ui/grid_element.h</a><span class="n">최상위 기호 5</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/ui/grid_element.h" target="_blank" rel="noopener">include/luil/ui/grid_element.h</a><span class="n">최상위 기호 5</span></div>
             <div class="hdr-syms"><a href="api.html#grid-track-kind" title="열거형"><span class="kb e">E</span>grid_track_kind</a><a href="api.html#grid-track" title="구조체"><span class="kb t">S</span>grid_track</a><a href="api.html#grid-config" title="구조체"><span class="kb t">S</span>grid_config</a><a href="api.html#grid-cell" title="구조체"><span class="kb t">S</span>grid_cell</a><a href="api.html#grid-element" title="클래스"><span class="kb t">C</span>grid_element</a></div>
           </div>
         </div>

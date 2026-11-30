@@ -111,7 +111,7 @@
     };
 </script></div>
         <div class="walk side">
-          <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1151-1172,599-626,847-867" data-path="examples/demo_main.cpp" data-start="1151"><script type="text/plain">
+          <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1155-1176,599-626,847-867" data-path="examples/demo_main.cpp" data-start="1155"><script type="text/plain">
             // 접힘이 끝났을 때의 폭이다 (전환의 목표).
             [[nodiscard]] float target_sidebar_width() const
             {
@@ -187,8 +187,8 @@
                 root->add(std::move(shell));
 </script></div>
           <ol class="walk-steps-src">
-            <li data-lines="1151-1155" data-title="목표 폭">접힘이 끝났을 때의 폭이다. 접히면 접힌 폭, 펴면 앱이 든 폭이다.</li>
-            <li data-lines="1157-1172" data-title="config">목표 <code>collapsed</code>와 지금 폭 <code>width</code>(스프링의 지금 값)를 따로 싣는다. 토글·폭 핸들·끝 알림 세 메시지를 단다. 핸들의 접근 이름은 config가 유일한 자리다.</li>
+            <li data-lines="1155-1159" data-title="목표 폭">접힘이 끝났을 때의 폭이다. 접히면 접힌 폭, 펴면 앱이 든 폭이다.</li>
+            <li data-lines="1161-1176" data-title="config">목표 <code>collapsed</code>와 지금 폭 <code>width</code>(스프링의 지금 값)를 따로 싣는다. 토글·폭 핸들·끝 알림 세 메시지를 단다. 핸들의 접근 이름은 config가 유일한 자리다.</li>
             <li data-lines="599-607" data-title="토글">목표를 뒤집고 스프링을 지금 폭·속도에서 새 목표로 출발시킨다. 반쯤 접힌 채 다시 눌러도 튀지 않는다.</li>
             <li data-lines="608-619" data-title="폭 드래그">변화량을 더하고 150–360으로 자른다. 손으로 드래그하는 동안은 전환하지 않는다.</li>
             <li data-lines="620-626" data-title="끝 알림">드래그하는 동안이 아니라 끝났을 때 한 번 저장한다.</li>
@@ -572,7 +572,7 @@ namespace sample {
 
         <h3>사이드바가 이웃 판을 덮거나 틈이 생긴다</h3>
         <dl class="fix">
-          <dt>원인</dt><dd>stack 칸 길이가 <code>width_for(config)</code>와 다르다. 사이드바는 자기 폭으로 서고 그 폭을 칸 길이에서 읽지 않는다. 칸이 더 좁으면 이웃 위에 그려진다. 맞춤(<code>add_fit</code>)으로 담았다면 칸이 0이다. 사이드바는 원하는 크기에 답하지 않아 맞춤 자리에서 길이가 0이 된다 (<code>ui_element.h:1390</code>).</dd>
+          <dt>원인</dt><dd>stack 칸 길이가 <code>width_for(config)</code>와 다르다. 사이드바는 자기 폭으로 서고 그 폭을 칸 길이에서 읽지 않는다. 칸이 더 좁으면 이웃 위에 그려진다. 맞춤(<code>add_fit</code>)으로 담았다면 칸이 0이다. 사이드바는 원하는 크기에 답하지 않아 맞춤 자리에서 길이가 0이 된다 (<code>ui_element.h:1392</code>).</dd>
           <dt>해결</dt><dd>같은 <code>config</code>로 <code>width_for</code>를 부르고 그 값을 칸 길이로 쓴다. <code>config</code>를 바꾼 뒤에는 다시 부른다. 맞춤으로 담지 않는다.</dd>
           <dt>확인</dt><dd>arrange 뒤 사이드바의 <code>bounds()</code> 폭이 칸 길이 × 배율과 같다.</dd>
         </dl>
@@ -628,7 +628,7 @@ namespace sample {
 
         <h3>내용이 사이드바 밖으로 넘쳐 이웃 판 위에서 눌린다</h3>
         <dl class="fix">
-          <dt>원인</dt><dd>사이드바는 자식을 자르지 않는다. <code>sidebar_element.cpp</code>에 <code>set_clip_children</code> 호출이 없고 기본값이 거짓이다 (<code>ui_element.h:1533</code>). 내용은 지금 폭 전체를 slot으로 받지만, 내용 안의 자식이 그보다 넓으면 사이드바 bounds 밖에 그려지고 거기서 눌린다. 같은 stack에서 뒤에 담은 이웃 판이 그 자리를 덮으면 이웃이 위에 서서 먼저 가리고 먼저 눌린다 (<code>ui_element.cpp:580</code>).</dd>
+          <dt>원인</dt><dd>사이드바는 자식을 자르지 않는다. <code>sidebar_element.cpp</code>에 <code>set_clip_children</code> 호출이 없고 기본값이 거짓이다 (<code>ui_element.h:1539</code>). 내용은 지금 폭 전체를 slot으로 받지만, 내용 안의 자식이 그보다 넓으면 사이드바 bounds 밖에 그려지고 거기서 눌린다. 같은 stack에서 뒤에 담은 이웃 판이 그 자리를 덮으면 이웃이 위에 서서 먼저 가리고 먼저 눌린다 (<code>ui_element.cpp:580</code>).</dd>
           <dt>해결</dt><dd>내용 안의 길이를 사이드바 폭 안에 맞춘다. 폭에 맞출 수 없는 내용은 자르는 컨테이너에 담는다. 가로로 넘치면 <a class="xref" href="c-horizontal-scroll.html#overview">가로 스크롤 뷰</a>, 세로로 넘치면 <a class="xref" href="c-scroll-view.html#overview">스크롤 뷰</a>다.</dd>
           <dt>확인</dt><dd>내용 자식들의 <code>bounds()</code>가 사이드바의 <code>bounds()</code> 안에 든다.</dd>
         </dl>
@@ -700,7 +700,7 @@ namespace sample {
         </header>
         <div class="hdr-list">
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/sidebar_element.h" target="_blank" rel="noopener">include/luil/ui/sidebar_element.h</a><span class="n">최상위 기호 5</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/ui/sidebar_element.h" target="_blank" rel="noopener">include/luil/ui/sidebar_element.h</a><span class="n">최상위 기호 5</span></div>
             <div class="hdr-syms"><a href="api.html#sidebar-side" title="열거형"><span class="kb e">E</span>sidebar_side</a><a href="api.html#sidebar-config" title="구조체"><span class="kb t">S</span>sidebar_config</a><a href="api.html#sidebar-header-height" title="상수"><span class="kb ">k</span>sidebar_header_height</a><a href="api.html#sidebar-handle-width" title="상수"><span class="kb ">k</span>sidebar_handle_width</a><a href="api.html#sidebar-element" title="클래스"><span class="kb t">C</span>sidebar_element</a></div>
           </div>
         </div>

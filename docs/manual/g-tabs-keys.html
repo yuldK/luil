@@ -84,14 +84,14 @@
 
         <h3>2. 키를 명령으로 바꾼다</h3>
         <div class="prose"><p>앱 정책의 <code>interaction_policy::on_key</code>가 이 함수를 부른다. 탭 바가 tree에 있고 가둠(modal)이 없을 때만 키를 명령표와 맞추고, 맞은 명령은 메시지로 싼다. 먼저 정책 쪽이다.</p></div>
-        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1451-1452,1464-1465" data-path="examples/demo_main.cpp" data-start="1451"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1455-1456,1476-1477" data-path="examples/demo_main.cpp" data-start="1455"><script type="text/plain">
             [[nodiscard]] std::vector<luil::input_action> on_key(const luil::ui_tree* tree, const luil::key_pressed_event& event, const luil::interaction_snapshot& snapshot) override
             {
-⋯@1464
+⋯@1476
                 return tabs_page::route_key(tree, event);
             }
 </script></div>
-        <div class="code" data-lang="cpp" data-src="examples/demo/tabs_page.cpp:614-621" data-path="examples/demo/tabs_page.cpp" data-start="614"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo/tabs_page.cpp:617-624" data-path="examples/demo/tabs_page.cpp" data-start="617"><script type="text/plain">
     std::vector<luil::input_action> tabs_page::route_key(const luil::ui_tree* const tree, const luil::key_pressed_event& event)
     {
         if (tree == nullptr || tree->focus_trap() != nullptr || event.surface.empty() == false || tree->find({ luil::ui_element_kind::tab_bar, std::u8string { bar_owner } }) == nullptr)
@@ -112,7 +112,7 @@
 
         <h3>3. 명령을 처리한다</h3>
         <div class="prose"><p>"다음·이전"은 고른 탭을 돌리고, "왼쪽·오른쪽으로 이동"은 이웃과 맞바꾼다. "다른 탭·오른쪽 탭·모든 탭 닫기"는 닫을 키를 먼저 모은 뒤 하나씩 닫는다. 끝에서 고른 탭을 드러낸다. 이 발췌는 <code>run_command</code>의 뒷부분이다. 앞부분은 "새 탭", "닫은 탭 다시 열기"를 처리한다.</p></div>
-        <div class="code" data-lang="cpp" data-src="examples/demo/tabs_page.cpp:528-557" data-path="examples/demo/tabs_page.cpp" data-start="528"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo/tabs_page.cpp:531-560" data-path="examples/demo/tabs_page.cpp" data-start="531"><script type="text/plain">
         else if (command == u8"close" || command == u8"close-current")
             close_tab(key);
         else if (command == u8"detach")
@@ -156,7 +156,7 @@
 
         <h3>4. 컨텍스트 메뉴에 같은 명령을 둔다</h3>
         <div class="prose"><p>Shift+F10이 포커스 탭의 <code>context_menu</code>를 열므로 키보드 사용자와 보조 기술 사용자가 이 메뉴에서 닫고 옮긴다. 메뉴 항목의 <code>key</code>가 곧 명령 <code>id</code>다. 첫 항목에 Ctrl+W를 적어 단축키를 알린다. 이 데모는 <code>ui_popup</code>의 tree를 직접 짓지 않고 <code>make_menu_popup</code>이 짓는 popup을 돌려준다.</p></div>
-        <div class="code tall" data-lang="cpp" data-src="examples/demo/tabs_page.cpp:426-465" data-path="examples/demo/tabs_page.cpp" data-start="426"><script type="text/plain">
+        <div class="code tall" data-lang="cpp" data-src="examples/demo/tabs_page.cpp:429-468" data-path="examples/demo/tabs_page.cpp" data-start="429"><script type="text/plain">
     std::vector<luil::ui_popup> tabs_page::make_popups(const float scale) const
     {
         if (menu_key_.empty() == false)
@@ -216,7 +216,7 @@
         <div class="prose">
           <p>이 문서를 쓰면서 데스크톱 데모 앱을 띄워 Ctrl+W를 눌러 보지는 않았다. 아래는 코드와 테스트에서 확인한 것이다.</p>
         </div>
-        <div class="code" data-lang="cpp" data-src="tests/demo_gallery_tests.cpp:142-156" data-path="tests/demo_gallery_tests.cpp" data-start="142"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="tests/demo_gallery_tests.cpp:148-162" data-path="tests/demo_gallery_tests.cpp" data-start="148"><script type="text/plain">
 TEST_CASE("Tab keyboard commands wrap selection and preserve usable empty and reopened states", "[demo][tabs]")
 {
     demo::tabs_page page {};

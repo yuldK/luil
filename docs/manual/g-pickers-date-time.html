@@ -294,8 +294,8 @@ namespace sample {
             <tbody>
               <tr><td>시작한다</td><td>날짜 칸에 "날짜 선택"(고른 날이 없다), 시 칸 "14", 분 칸 "00"이 보인다.</td><td>1단계의 처음 값. 날짜 칸의 기본 문구는 <code>src/ui/default_text.h:86</code></td></tr>
               <tr><td>날짜 칸을 누른다</td><td>앱이 <code class="free">meeting_date_open_intent</code>의 <code>open</code> 참을 받는다. popup이 떠 있을 때 누르면 거짓을 받는다. Alt+↓·F4·↓도 참이다.</td><td><code>tests/date_field_element_tests.cpp:116</code></td></tr>
-              <tr><td>분 칸의 위 스핀 버튼을 누른다</td><td>분 칸이 "30"에서 "31"이 되고 시 칸은 그대로다. 앱이 편집 요청을 초안에 적용해야 화면에 반영된다.</td><td><code>tests/selected_nodes_tests.cpp:873</code></td></tr>
-              <tr><td>시 칸에 "24"를 넣는다</td><td><code>read_time_picker</code>가 값을 읽지 못해 <code class="free">invalid</code>가 참이 되고, 두 칸이 함께 붉어진다.</td><td><code>tests/selected_nodes_tests.cpp:811</code>, <code>src/ui/time_picker_element.cpp:39</code></td></tr>
+              <tr><td>분 칸의 위 스핀 버튼을 누른다</td><td>분 칸이 "30"에서 "31"이 되고 시 칸은 그대로다. 앱이 편집 요청을 초안에 적용해야 화면에 반영된다.</td><td><code>tests/selected_nodes_tests.cpp:882</code></td></tr>
+              <tr><td>시 칸에 "24"를 넣는다</td><td><code>read_time_picker</code>가 값을 읽지 못해 <code class="free">invalid</code>가 참이 되고, 두 칸이 함께 붉어진다.</td><td><code>tests/selected_nodes_tests.cpp:820</code>, <code>src/ui/time_picker_element.cpp:39</code></td></tr>
             </tbody>
           </table>
         </div>

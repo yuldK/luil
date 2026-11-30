@@ -96,9 +96,9 @@
 
         <h3>2. 행에 context_menu를 단다</h3>
         <div class="prose"><p>factory가 행의 키와 문맥을 받아 앞의 메시지로 싼다. 테이블 본문은 <code>table.rows</code>가 가상 리스트의 설정이다.</p></div>
-        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1218,1231" data-path="examples/demo/workbench_page.cpp" data-start="1218"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1219,1232" data-path="examples/demo/workbench_page.cpp" data-start="1219"><script type="text/plain">
         luil::virtual_list_config& rows { table.rows };
-⋯@1231
+⋯@1232
         rows.context_menu = [](const std::u8string& key, const luil::ui_action_context& context) { return luil::make_app_action(workbench_menu_intent { key, context.x, context.y }); };
 </script></div>
         <div class="prose">
@@ -136,10 +136,10 @@
 
         <h3>4. frame에 메뉴 popup을 싣는다</h3>
         <div class="prose"><p>열려 있는 동안 frame이 popup을 싣는다. popup의 자리는 논리 픽셀이라 물리 픽셀로 적어 둔 x·y를 배율로 나눈다.</p></div>
-        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1417-1418,1453-1454" data-path="examples/demo/workbench_page.cpp" data-start="1417"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1418-1419,1461-1462" data-path="examples/demo/workbench_page.cpp" data-start="1418"><script type="text/plain">
         if (menu_open_ == false)
             return popups;
-⋯@1453
+⋯@1461
         popups.push_back(luil::make_menu_popup(
             std::move(menu), { .id = u8"workbench-menu", .x = menu_x_ / scale, .y = menu_y_ / scale, .width = workbench_menu_width, .scale = scale, .dismiss = dismiss }));
 </script></div>

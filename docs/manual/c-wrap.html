@@ -79,7 +79,7 @@
             <thead><tr><th>값</th><th>식 (논리 픽셀)</th><th>근거</th></tr></thead>
             <tbody>
               <tr><td>한 줄의 칸 수</td><td><code>wrap_columns_for</code> = ⌊(폭 + <code>spacing</code>) ÷ (<code>item_width</code> + <code>spacing</code>)⌋, 적어도 1. 마지막 항목 뒤에는 간격이 붙지 않아 폭에 간격 한 칸을 더해 나눈다</td><td><code>wrap_element.h:39-49</code></td></tr>
-              <tr><td>i번째 항목의 자리</td><td>x = (i mod 칸 수) × (<code>item_width</code> + <code>spacing</code>), y = (i ÷ 칸 수) × (<code>item_height</code> + <code>line_spacing</code>). 크기는 <code>item_width</code> × <code>item_height</code></td><td><code>wrap_element.cpp:17-42</code></td></tr>
+              <tr><td>i번째 항목의 자리</td><td>x = (i mod 칸 수) × (<code>item_width</code> + <code>spacing</code>), y = (i ÷ 칸 수) × (<code>item_height</code> + <code>line_spacing</code>). 크기는 <code>item_width</code> × <code>item_height</code></td><td><code>wrap_element.cpp:20-45</code></td></tr>
               <tr><td>높이</td><td><code>wrap_height_for</code> = 줄 수 × <code>item_height</code> + (줄 수 − 1) × <code>line_spacing</code>. 개수가 0이면 0이다</td><td><code>wrap_element.h:55-62</code></td></tr>
             </tbody>
           </table>
@@ -299,7 +299,7 @@ TEST_CASE("Wrap sizers count the columns and rows that fit", "[ui][wrap]")
         </div>
 
         <h3 id="config-element"><code>wrap_element</code></h3>
-        <div class="code" data-lang="cpp" data-src="include/luil/ui/wrap_element.h:64-87" data-path="include/luil/ui/wrap_element.h" data-start="64"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/wrap_element.h:64-88" data-path="include/luil/ui/wrap_element.h" data-start="64"><script type="text/plain">
     // 자식을 왼쪽에서 오른쪽으로 채우다가 폭이 모자라면 다음 줄로 넘긴다.
     //
     // `stack_element`와 갈린 자리는 하나다: **줄이 여럿이다.** 그래서 간격이 두
@@ -315,6 +315,7 @@ TEST_CASE("Wrap sizers count the columns and rows that fit", "[ui][wrap]")
         wrap_element(ui_element_id id, wrap_config config);
 
         // 크기는 설정이 정하므로 자식만 담는다.
+        //  - `child`가 nullptr이면 아무것도 담지 않는다 (grid·layer와 같다).
         void add(std::unique_ptr<ui_element> child);
 
         void arrange(const arrange_context& context) override;
@@ -347,7 +348,7 @@ TEST_CASE("Wrap sizers count the columns and rows that fit", "[ui][wrap]")
             <thead><tr><th>항목</th><th>동작</th><th>근거</th></tr></thead>
             <tbody>
               <tr><td>랩 자신의 키</td><td>없다. 누를 수 있는 액션이 없으면 Tab의 자리가 아니다</td><td><code>ui_element.cpp:420</code></td></tr>
-              <tr><td>Tab 순서</td><td>담은 순서다. 항목은 왼쪽에서 오른쪽, 줄은 위에서 아래로 채우므로 화면의 읽는 순서와 같다. 보이지 않는 항목은 건너뛴다</td><td><code>ui_tree.cpp:403</code>, <code>wrap_element.cpp:31-41</code></td></tr>
+              <tr><td>Tab 순서</td><td>담은 순서다. 항목은 왼쪽에서 오른쪽, 줄은 위에서 아래로 채우므로 화면의 읽는 순서와 같다. 보이지 않는 항목은 건너뛴다</td><td><code>ui_tree.cpp:403</code>, <code>wrap_element.cpp:34-44</code></td></tr>
               <tr><td>보조 기술의 역할</td><td>랩은 역할이 <code>none</code>이라 접근 tree에서 접히고 항목이 올라온다. 항목마다 누를 수 있고 이름이 있어야 버튼 따위로 읽힌다</td><td><code>accessibility.cpp:18</code></td></tr>
             </tbody>
           </table>
@@ -414,7 +415,7 @@ TEST_CASE("Wrap sizers count the columns and rows that fit", "[ui][wrap]")
 
         <h3>숨긴 항목 자리가 비어 있다</h3>
         <dl class="fix">
-          <dt>원인</dt><dd><code>set_visible(false)</code>는 그리기와 누름만 끈다. 자리는 그대로라 뒤 항목이 당겨지지 않는다 (<code>wrap_element_tests.cpp:122-132</code>).</dd>
+          <dt>원인</dt><dd><code>set_visible(false)</code>는 그리기와 누름만 끈다. 자리는 그대로라 뒤 항목이 당겨지지 않는다 (<code>wrap_element_tests.cpp:135-145</code>).</dd>
           <dt>해결</dt><dd>자리까지 빼려면 그 frame에서 항목을 담지 않는다. 높이를 세는 개수도 담은 개수에 맞춘다.</dd>
           <dt>확인</dt><dd>뒤 항목의 <code>bounds()</code>가 앞으로 당겨진다.</dd>
         </dl>
@@ -428,7 +429,7 @@ TEST_CASE("Wrap sizers count the columns and rows that fit", "[ui][wrap]")
 
         <h3><code>nullptr</code>를 담았더니 그리다가 죽는다</h3>
         <dl class="fix">
-          <dt>원인</dt><dd><code>wrap_element::add</code>는 <code>nullptr</code>를 거르지 않는다. arrange와 그리기가 자식을 역참조한다 (<code>wrap_element.cpp:31-41</code>).</dd>
+          <dt>원인</dt><dd><code>wrap_element::add</code>는 <code>nullptr</code>를 거르지 않는다. arrange와 그리기가 자식을 역참조한다 (<code>wrap_element.cpp:34-44</code>).</dd>
           <dt>해결</dt><dd>담기 전에 자식이 있는지 보고, 없으면 담지 않는다.</dd>
           <dt>확인</dt><dd>랩의 <code>children()</code>에 빈 칸이 없다.</dd>
         </dl>
@@ -485,7 +486,7 @@ TEST_CASE("Wrap sizers count the columns and rows that fit", "[ui][wrap]")
         </header>
         <div class="hdr-list">
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/wrap_element.h" target="_blank" rel="noopener">include/luil/ui/wrap_element.h</a><span class="n">최상위 기호 4</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/ui/wrap_element.h" target="_blank" rel="noopener">include/luil/ui/wrap_element.h</a><span class="n">최상위 기호 4</span></div>
             <div class="hdr-syms"><a href="api.html#wrap-config" title="구조체"><span class="kb t">S</span>wrap_config</a><a href="api.html#wrap-columns-for" title="함수"><span class="kb f">f</span>wrap_columns_for</a><a href="api.html#wrap-height-for" title="함수"><span class="kb f">f</span>wrap_height_for</a><a href="api.html#wrap-element" title="클래스"><span class="kb t">C</span>wrap_element</a></div>
           </div>
         </div>

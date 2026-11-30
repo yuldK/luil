@@ -155,9 +155,9 @@
         </div>
 
         <h3>6. 접혀 있으면 내용으로 nullptr를 넘긴다</h3>
-        <div class="code" data-lang="cpp" data-src="examples/widgets/choices_section.cpp:39-48" data-path="examples/widgets/choices_section.cpp" data-start="39"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/widgets/choices_section.cpp:38-47" data-path="examples/widgets/choices_section.cpp" data-start="38"><script type="text/plain">
         // 접이식 그룹: 접힘 상태와 내용 높이를 설정으로 받는다.
-        // 접혀 있으면 내용이 tree에 들어가지 않아 보이지도 눌리지도 않는다.
+        // 접혀 있으면 내용이 tree에 들어가지 않아 보이지도 눌리지도 않는다. 그때는 내용을 짓지도 않는다.
         luil::group_config advanced {};
         advanced.owner = u8"choices";
         advanced.title = state.choices_collapsed ? u8"과일 고르기 (접힘 — 눌러서 펼친다)" : u8"과일 고르기";
@@ -165,7 +165,7 @@
         advanced.toggle = luil::make_message_action(collapse_intent {});
         advanced.content_height = fruit_height;
         const float group_height { luil::group_element::height_for(advanced) };
-        auto group { std::make_unique<luil::group_element>(advanced, state.choices_collapsed ? nullptr : std::move(fruit_group)) };
+        auto group { std::make_unique<luil::group_element>(advanced, state.choices_collapsed ? nullptr : std::make_unique<luil::choice_group_element>(fruit)) };
 </script></div>
         <div class="prose">
           <p>접힌 섹션은 어차피 내용을 버리므로 접혀 있을 때는 <code>nullptr</code>를 넘겨도 된다. 이 위젯 예제는 접히면 <code>nullptr</code>를 넘기지만 내용 그룹(<code>fruit_group</code>)을 앞에서 이미 지어 두었다. 그래서 짓는 비용은 줄지 않는다. 비용까지 아끼려면 접히지 않았을 때만 내용을 짓는다. <a class="xref" href="c-expander.html#usage">익스팬더의 아코디언 예</a>가 그 꼴이다.</p>

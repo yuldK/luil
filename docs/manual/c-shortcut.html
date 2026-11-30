@@ -160,18 +160,26 @@
         return commands_with({});
     }
 </script></div>
-        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1451-1465" data-path="examples/demo_main.cpp" data-start="1451"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1455-1477" data-path="examples/demo_main.cpp" data-start="1455"><script type="text/plain">
             [[nodiscard]] std::vector<luil::input_action> on_key(const luil::ui_tree* tree, const luil::key_pressed_event& event, const luil::interaction_snapshot& snapshot) override
             {
                 // 읽기 전용 안내 칸에 초점이 있는 채 닿은 Ctrl+Z·Ctrl+Y다. 칸이 삼키지 않고 넘긴 키를 기본 페이지가 센다.
                 if (const auto undo { readonly_undo_key_of(event, snapshot, kind_link_view_input) }; undo.has_value())
                     return { luil::make_app_action(*undo) };
-                // 팔레트를 여는 단축키와 팔레트 명령의 단축키(Ctrl+B)다. 팔레트에 보이는 단축키 열과 같은 명령표로 맞춘다.
-                if (luil::chord_of(event) == palette_shortcut)
-                    return { luil::make_app_action(palette_open_intent {}) };
-                // 검사기를 켜고 끈다. 검사기 페이지의 단추와 같은 메시지다.
-                if (luil::chord_of(event) == inspector_shortcut)
+                // 팔레트를 여는 단축키와 검사기를 켜고 끄는 단축키다. 검사기는 검사기 페이지의 단추와 같은 메시지다.
+                //  - `match_command`로 맞춘다. `chord_of`를 견주면 조합에 없는 수정자(macOS의 Control, Windows 키)가
+                //    섞인 키도 같은 조합으로 읽힌다.
+                static const luil::app_command shell_shortcuts[] {
+                    { .id = u8"palette", .shortcut = palette_shortcut },
+                    { .id = u8"inspector", .shortcut = inspector_shortcut },
+                };
+                if (const auto shell { luil::match_command(shell_shortcuts, event, luil::command_scope::window) }; shell.has_value())
+                {
+                    if (*shell == u8"palette")
+                        return { luil::make_app_action(palette_open_intent {}) };
                     return { luil::make_app_action(inspector_command_intent { inspector_command::toggle }) };
+                }
+                // 팔레트 명령의 단축키(Ctrl+B)다. 팔레트에 보이는 단축키 열과 같은 명령표로 맞춘다.
                 if (const auto id { luil::match_command(palette_commands(), event, luil::command_scope::window) }; id.has_value())
                     return { luil::make_app_action(palette_run_intent { *id }) };
                 return tabs_page::route_key(tree, event);
@@ -292,9 +300,10 @@ TEST_CASE("Command matching respects focused overrides modal isolation and disab
         </div>
 
         <h3 id="usage-tooltip">툴팁과 메뉴 줄을 명령표에서 짓기</h3>
-        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1100-1115" data-path="examples/demo/workbench_page.cpp" data-start="1100"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1100-1116" data-path="examples/demo/workbench_page.cpp" data-start="1100"><script type="text/plain">
         // 툴팁(글과 단축키)과 켜짐은 팔레트와 같은 명령표에서 읽는다.
-        //  - 읽기 전용 차이 보기에 초점이 있으면 Ctrl+Z가 앱에 닿지 않으므로 같은 요청을 단추가 낸다.
+        //  - 단추는 키와 같은 요청을 포인터·보조 기술로 낸다. 읽기 전용 차이 보기는 Ctrl+Z·Ctrl+Y를 삼키지 않고 칸 밖으로
+        //    넘기므로 초점이 거기 있어도 키가 앱에 닿는다.
         //  - 할 일이 없으면 끈다. 켜 둔 채 빈 동작을 내면 보조 기술의 Invoke가 오류로 끝난다.
         const std::array<luil::app_command, 2> commands { luil::make_undo_commands(undo_state()) };
         const auto history_button = [&row](std::u8string owner, std::u8string text, const char32_t glyph, const luil::app_command& command, luil::ui_action action) {
@@ -857,11 +866,11 @@ TEST_CASE("Conflicts name the shared chord across extra and user shortcuts", "[s
         </header>
         <div class="hdr-list">
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/commands.h" target="_blank" rel="noopener">include/luil/ui/commands.h</a><span class="n">최상위 기호 14</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/ui/commands.h" target="_blank" rel="noopener">include/luil/ui/commands.h</a><span class="n">최상위 기호 14</span></div>
             <div class="hdr-syms"><a href="api.html#key-chord" title="구조체"><span class="kb t">S</span>key_chord</a><a href="api.html#command-scope" title="열거형"><span class="kb e">E</span>command_scope</a><a href="api.html#app-command" title="구조체"><span class="kb t">S</span>app_command</a><a href="api.html#chord-conflict" title="구조체"><span class="kb t">S</span>chord_conflict</a><a href="api.html#effective-shortcuts" title="함수"><span class="kb f">f</span>effective_shortcuts</a><a href="api.html#match-command" title="함수"><span class="kb f">f</span>match_command</a><a href="api.html#menu-item-from" title="함수"><span class="kb f">f</span>menu_item_from</a><a href="api.html#find-conflicts" title="함수"><span class="kb f">f</span>find_conflicts</a><a href="api.html#shortcut-label" title="함수"><span class="kb f">f</span>shortcut_label</a><a href="api.html#parse-shortcut" title="함수"><span class="kb f">f</span>parse_shortcut</a><a href="api.html#label-with-shortcut" title="함수"><span class="kb f">f</span>label_with_shortcut</a><a href="api.html#command-tooltip" title="함수"><span class="kb f">f</span>command_tooltip</a><a href="api.html#system-reserved-chord" title="함수"><span class="kb f">f</span>system_reserved_chord</a><a href="api.html#chord-of" title="함수"><span class="kb f">f</span>chord_of</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/undo_commands.h" target="_blank" rel="noopener">include/luil/ui/undo_commands.h</a><span class="n">최상위 기호 4</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/ui/undo_commands.h" target="_blank" rel="noopener">include/luil/ui/undo_commands.h</a><span class="n">최상위 기호 4</span></div>
             <div class="hdr-syms"><a href="api.html#undo-command-id" title="상수"><span class="kb ">k</span>undo_command_id</a><a href="api.html#redo-command-id" title="상수"><span class="kb ">k</span>redo_command_id</a><a href="api.html#undo-command-state" title="구조체"><span class="kb t">S</span>undo_command_state</a><a href="api.html#make-undo-commands" title="함수"><span class="kb f">f</span>make_undo_commands</a></div>
           </div>
         </div>

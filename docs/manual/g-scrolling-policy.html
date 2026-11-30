@@ -38,7 +38,7 @@
             <li><strong>포커스 되살리기.</strong> Tab·화살표로 옮긴 포커스가 흘리는 창 밖이면, 그 포커스를 품은 흘리는 컨테이너가 안쪽부터 바깥으로 필요한 만큼 <code>scroll(Δ)</code>를 낸다. 이미 보이면 아무것도 내지 않는다.</li>
           </ul>
         </div>
-        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">정책이 없을 때와 있을 때가 다르다</span>정책이 없으면 controller가 휠을 직접 <code>route_wheel</code>로 보내므로 휠은 되지만, 포커스 되살리기는 정책이 있어야만 일어난다. Tab으로 창 밖의 컨트롤에 가도 화면이 따라오지 않는다. 정책이 있으면 휠도 <code>on_wheel</code>로만 가므로 두 함수를 모두 재정의해야 한다. <code>include/luil/ui/ui_interaction.h:436</code>의 주석은 정책이 없으면 휠 라우팅이 꺼진다고 적었지만, 코드는 그렇지 않다 (<code>src/ui/ui_interaction.cpp:408</code>). 코드를 따른다.</div></div>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">정책이 없을 때와 있을 때가 다르다</span>정책이 없으면 controller가 휠을 직접 <code>route_wheel</code>로 보내므로 휠은 되지만, 포커스 되살리기는 정책이 있어야만 일어난다. Tab으로 창 밖의 컨트롤에 가도 화면이 따라오지 않는다. 정책이 있으면 휠도 <code>on_wheel</code>로만 가므로 두 함수를 모두 재정의해야 한다. <code>include/luil/ui/ui_interaction.h:439</code>의 주석은 정책이 없으면 휠 라우팅이 꺼진다고 적었지만, 코드는 그렇지 않다 (<code>src/ui/ui_interaction.cpp:408</code>). 코드를 따른다.</div></div>
       </section>
 
       <section class="sec" id="before">
@@ -120,7 +120,7 @@
           <p>표 있는 짝(<code>route_wheel(tree, x, y, delta, routes)</code>·<code>route_reveal(tree, target, routes)</code>)은 표에서 처음 맞는 한 줄에서 끝난다. 휠은 좌표를 덮는 것을, 되살리기는 포커스를 품은 것을 묻는다. 표를 짓는 법은 <a class="xref" href="g-scrolling-view.html">원시 창으로 흘리기</a>의 "표로 임자를 가른다" 단계에 있다. 표와 표 없는 짝을 함께 쓰는 정책의 몸통은 이렇다.</p>
         </div>
         <div class="walk side">
-          <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1414-1449" data-path="examples/demo_main.cpp" data-start="1414"><script type="text/plain">
+          <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1418-1453" data-path="examples/demo_main.cpp" data-start="1418"><script type="text/plain">
             [[nodiscard]] std::vector<luil::input_action> on_wheel(const luil::ui_tree& tree, const luil::mouse_wheel_event& event, const float scroll_delta) override
             {
                 // **표를 든 페이지가 먼저다.**
@@ -159,9 +159,9 @@
             }
 </script></div>
           <ol class="walk-steps-src">
-            <li data-lines="1416-1429" data-title="표 있는 짝이 먼저">표는 특정 id를 이름 대므로 그 자리에서만 답한다. 표 없는 짝은 좌표를 덮는 아무 흘리는 컨테이너나 답하므로, 순서를 뒤집으면 표가 이름 댄 것을 감싼 영역이 휠을 먼저 삼킨다.</li>
-            <li data-lines="1430-1433" data-title="표 없는 짝이 나중">표에 없는 것은 자기 메시지를 든 컨테이너다. 페이지가 늘어도 이 줄은 그대로다.</li>
-            <li data-lines="1436-1449" data-title="되살리기도 같은 순서">이름 댄 표가 먼저, 표 없는 짝이 나중이다. 결과 칸을 <code>scroll_area_element</code>로 바꾼 것만으로 그 페이지의 되살리기가 선다.</li>
+            <li data-lines="1420-1433" data-title="표 있는 짝이 먼저">표는 특정 id를 이름 대므로 그 자리에서만 답한다. 표 없는 짝은 좌표를 덮는 아무 흘리는 컨테이너나 답하므로, 순서를 뒤집으면 표가 이름 댄 것을 감싼 영역이 휠을 먼저 삼킨다.</li>
+            <li data-lines="1434-1437" data-title="표 없는 짝이 나중">표에 없는 것은 자기 메시지를 든 컨테이너다. 페이지가 늘어도 이 줄은 그대로다.</li>
+            <li data-lines="1440-1453" data-title="되살리기도 같은 순서">이름 댄 표가 먼저, 표 없는 짝이 나중이다. 결과 칸을 <code>scroll_area_element</code>로 바꾼 것만으로 그 페이지의 되살리기가 선다.</li>
           </ol>
         </div>
 

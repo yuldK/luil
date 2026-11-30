@@ -93,7 +93,7 @@
 
         <h3>2. 테이블에 두 factory를 단다</h3>
         <div class="prose"><p>열 키와 변화량을 받아 앱 메시지를 만드는 factory가 <code>resize_column</code>이고, 열 키만 받는 것이 <code>resize_column_end</code>다.</p></div>
-        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1260-1261" data-path="examples/demo/workbench_page.cpp" data-start="1260"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1261-1262" data-path="examples/demo/workbench_page.cpp" data-start="1261"><script type="text/plain">
         table.resize_column = [](const std::u8string& column, const float delta) { return luil::make_app_action(workbench_resize_intent { column, delta }); };
         table.resize_column_end = [](const std::u8string& column) { return luil::make_app_action(workbench_resize_end_intent { column }); };
 </script></div>

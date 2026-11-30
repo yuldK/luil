@@ -310,7 +310,7 @@ namespace sample {
 </script>
         <div class="prose">
           <ul>
-            <li>데모는 팁을 가운데에 꼬리 없이 세우고 다음 frame의 상태 줄에 "대상 없음"을 적는다 (<code>tests/demo_gallery_tests.cpp:2157-2184</code>). 대상이 보이는지는 <code>config.target.has_value()</code>로 안다.</li>
+            <li>데모는 팁을 가운데에 꼬리 없이 세우고 다음 frame의 상태 줄에 "대상 없음"을 적는다 (<code>tests/demo_gallery_tests.cpp:2163-2190</code>). 대상이 보이는지는 <code>config.target.has_value()</code>로 안다.</li>
             <li>레이아웃을 한 번에 돌리는 앱(<code>make_arranged_tree</code>)은 게시된 tree에서 앞 frame의 자리를 주므로 한 frame 늦다.</li>
             <li>페이지를 떠나면 팁도 닫는다. 대상이 그 페이지에만 있기 때문이다. 데모는 떠나는 화면을 짓기 전에 <code>close_tip()</code>을 부른다 (<code>examples/demo_main.cpp:577-585</code>).</li>
           </ul>
@@ -328,7 +328,7 @@ namespace sample {
         return luil::make_app_action(tip_dismiss_intent { luil::teaching_tip_dismiss_reason::back });
     }
 </script></div>
-        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/app.cpp:301-311" data-path="examples/mobile_demo/app.cpp" data-start="301"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/app.cpp:308-318" data-path="examples/mobile_demo/app.cpp" data-start="308"><script type="text/plain">
         // 뒤로 가기는 열린 dialog·시트·덮개 안내 풍선을 먼저 닫고, 그다음 좁은 화면의 페이지를 닫는다. 맨 앞 화면이면 비워
         // 두어 플랫폼의 기본 동작(앱을 떠나기)을 받는다. popup은 host가 그보다 먼저 닫는다.
         //  - 비modal 풍선은 닫기 단추로만 닫아 뒤로 가기를 받지 않는다. 페이지를 떠나면 셸이 닫는다.
@@ -349,7 +349,7 @@ namespace sample {
           <ul>
             <li><code>teaching_tip_dismiss_reason::back</code>은 요소가 내지 않는다. 앱이 모달 팁이 열린 동안 <code>ui_frame::back</code>에 그 메시지를 싣는다. 비모달 팁은 뒤로 가기를 받지 않으므로 싣지 않고, 페이지를 떠날 때 셸이 닫는다.</li>
             <li>뒤로 가기는 열린 다이얼로그·시트·모달 팁을 먼저 닫고, 그다음 좁은 화면의 페이지를 닫는다. 맨 앞 화면이면 비워 두어 플랫폼의 기본 동작을 받는다.</li>
-            <li><code>control_size</code>를 터치 높이로 올리면 행동 버튼의 높이와 닫기 버튼의 한 변이 커진다. 모바일 데모는 44 논리 픽셀을 준다 (<code>tests/mobile_demo_page_tests.cpp:2897-2933</code>).</li>
+            <li><code>control_size</code>를 터치 높이로 올리면 행동 버튼의 높이와 닫기 버튼의 한 변이 커진다. 모바일 데모는 44 논리 픽셀을 준다 (<code>tests/mobile_demo_page_tests.cpp:2909-2945</code>).</li>
           </ul>
         </div>
       </section>
@@ -666,7 +666,7 @@ namespace sample {
         <dl class="fix">
           <dt>원인</dt><dd><code>target</code>은 앱이 매 frame 준다. 레이아웃을 한 번에 돌리는 앱은 게시된 tree에서 앞 frame의 자리를 주므로 한 frame 늦다. 가지 포인터를 frame 밖으로 들고 다니면 다음 build에서 낡은 가지를 읽는다.</dd>
           <dt>해결</dt><dd>대상의 레이아웃을 먼저 마친 가지가 있는 build 안에서 찾고, 쓴 뒤에는 포인터를 잊는다. 데모의 <code>page_root_</code>가 그렇게 한다. 한 frame 늦음이 거슬리면 대상의 레이아웃을 먼저 마치는 구조로 바꾼다.</dd>
-          <dt>확인</dt><dd>스크롤로 대상을 내보내면 그 frame의 팁은 꼬리 없이 가운데에 서고, 다음 frame의 상태 줄이 "대상 없음"을 적는다. 이 한 frame의 간격을 데모 테스트가 확인한다 (<code>tests/demo_gallery_tests.cpp:2157-2184</code>).</dd>
+          <dt>확인</dt><dd>스크롤로 대상을 내보내면 그 frame의 팁은 꼬리 없이 가운데에 서고, 다음 frame의 상태 줄이 "대상 없음"을 적는다. 이 한 frame의 간격을 데모 테스트가 확인한다 (<code>tests/demo_gallery_tests.cpp:2163-2190</code>).</dd>
         </dl>
 
         <h3>행동 버튼을 눌러도 팁이 안 닫힌다</h3>
@@ -701,14 +701,14 @@ namespace sample {
         <dl class="fix">
           <dt>원인</dt><dd><code>dismiss(back)</code>은 요소가 내지 않는다. 앱이 <code>ui_frame::back</code>에 싣지 않으면 뒤로 가기는 앱의 다른 동작(페이지 닫기, Activity 끝내기)으로 간다. 비모달 팁은 뒤로 가기를 받지 않는 것이 정해진 동작이다.</dd>
           <dt>해결</dt><dd>모달 팁이 열린 동안 <code>frame-&gt;back</code>에 <code>teaching_tip_dismiss_reason::back</code> 메시지를 싣는다. 열린 다이얼로그·시트가 있으면 그것이 먼저다.</dd>
-          <dt>확인</dt><dd>모바일 데모의 테스트가 모달이면 닫고 비모달이면 지나치는 것을 확인한다 (<code>tests/mobile_demo_page_tests.cpp:2935-2955</code>).</dd>
+          <dt>확인</dt><dd>모바일 데모의 테스트가 모달이면 닫고 비모달이면 지나치는 것을 확인한다 (<code>tests/mobile_demo_page_tests.cpp:2947-2967</code>).</dd>
         </dl>
 
         <h3>닫기 메시지가 늦게 와서 다시 연 팁의 기록을 덮는다</h3>
         <dl class="fix">
           <dt>원인</dt><dd>같은 팁에 닫는 계기가 잇달아 온다(오버레이 누름 직후의 행동 버튼, 옛 frame의 tree에서 나온 액션). logic thread는 메시지를 순서대로 받으므로 이미 닫힌 팁이나 다시 열린 팁에 옛 닫기가 닿을 수 있다.</dd>
           <dt>해결</dt><dd>닫기 메시지를 처리하기 전에 열림부터 본다. 이미 닫혔으면 아무것도 하지 않는다. 데모의 <code>finish_tip</code>이 그렇게 한다.</dd>
-          <dt>확인</dt><dd>바깥 누름으로 닫은 뒤 늦게 온 닫기가 마지막 닫힘 기록을 덮지 않는다 (<code>tests/demo_gallery_tests.cpp:2073-2127</code>).</dd>
+          <dt>확인</dt><dd>바깥 누름으로 닫은 뒤 늦게 온 닫기가 마지막 닫힘 기록을 덮지 않는다 (<code>tests/demo_gallery_tests.cpp:2079-2133</code>).</dd>
         </dl>
 
         <h3>본문이 잘리거나 줄임표로 끝난다</h3>
@@ -776,11 +776,11 @@ namespace sample {
         </header>
         <div class="hdr-list">
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/field_popup.h" target="_blank" rel="noopener">include/luil/ui/field_popup.h</a><span class="n">최상위 기호 8</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/ui/field_popup.h" target="_blank" rel="noopener">include/luil/ui/field_popup.h</a><span class="n">최상위 기호 8</span></div>
             <div class="hdr-syms"><a href="api.html#field-popup-alignment" title="열거형"><span class="kb e">E</span>field_popup_alignment</a><a href="api.html#field-popup-anchor" title="구조체"><span class="kb t">S</span>field_popup_anchor</a><a href="api.html#field-popup-position" title="구조체"><span class="kb t">S</span>field_popup_position</a><a href="api.html#place-field-popup" title="함수"><span class="kb f">f</span>place_field_popup</a><a href="api.html#field-popup-key-handler" title="함수"><span class="kb f">f</span>field_popup_key_handler</a><a href="api.html#field-popup-side" title="열거형"><span class="kb e">E</span>field_popup_side</a><a href="api.html#field-popup-side-position" title="구조체"><span class="kb t">S</span>field_popup_side_position</a><a href="api.html#place-field-popup-at-side" title="함수"><span class="kb f">f</span>place_field_popup_at_side</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/teaching_tip_element.h" target="_blank" rel="noopener">include/luil/ui/teaching_tip_element.h</a><span class="n">최상위 기호 10</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/ui/teaching_tip_element.h" target="_blank" rel="noopener">include/luil/ui/teaching_tip_element.h</a><span class="n">최상위 기호 10</span></div>
             <div class="hdr-syms"><a href="api.html#teaching-tip-default-width" title="상수"><span class="kb ">k</span>teaching_tip_default_width</a><a href="api.html#teaching-tip-tail-width" title="상수"><span class="kb ">k</span>teaching_tip_tail_width</a><a href="api.html#teaching-tip-tail-length" title="상수"><span class="kb ">k</span>teaching_tip_tail_length</a><a href="api.html#teaching-tip-screen-margin" title="상수"><span class="kb ">k</span>teaching_tip_screen_margin</a><a href="api.html#teaching-tip-dismiss-reason" title="열거형"><span class="kb e">E</span>teaching_tip_dismiss_reason</a><a href="api.html#teaching-tip-button" title="구조체"><span class="kb t">S</span>teaching_tip_button</a><a href="api.html#teaching-tip-config" title="구조체"><span class="kb t">S</span>teaching_tip_config</a><a href="api.html#teaching-tip-placement" title="구조체"><span class="kb t">S</span>teaching_tip_placement</a><a href="api.html#teaching-tip-element" title="클래스"><span class="kb t">C</span>teaching_tip_element</a><a href="api.html#teaching-tip-target" title="함수"><span class="kb f">f</span>teaching_tip_target</a></div>
           </div>
         </div>

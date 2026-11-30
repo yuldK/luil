@@ -99,7 +99,7 @@
 
         <h3 id="step-build">3. 시·분 칸을 짓기</h3>
         <div class="walk side">
-          <div class="code" data-lang="cpp" data-src="examples/selected_nodes/scene.cpp:30-41" data-path="examples/selected_nodes/scene.cpp" data-start="30"><script type="text/plain">
+          <div class="code" data-lang="cpp" data-src="examples/selected_nodes/scene.cpp:34-45" data-path="examples/selected_nodes/scene.cpp" data-start="34"><script type="text/plain">
         luil::time_picker_config time {};
         time.owner = u8"time";
         time.hour = luil::make_text_input_view(state.hour, state.composition, target_hour);
@@ -114,10 +114,10 @@
         column->add(std::make_unique<luil::time_picker_element>(std::move(time)), { .length = 28.0f, .cross_length = 148.0f });
 </script></div>
           <ol class="walk-steps-src">
-            <li data-lines="30-33" data-title="두 칸">owner와 두 칸의 view다. 칸마다 편집 대상이 다르다.</li>
-            <li data-lines="34" data-title="오류">두 칸이 함께 붉어진다. 판정은 앱이 같은 함수로 한다.</li>
-            <li data-lines="35-40" data-title="다음 텍스트">스핀·↑↓가 지은 텍스트로 초안 전체를 바꾸는 편집 메시지를 짓는다.</li>
-            <li data-lines="41" data-title="자리">24시간제는 148 × 28이다. 12시간제는 버튼이 붙어 216 × 28이다.</li>
+            <li data-lines="34-37" data-title="두 칸">owner와 두 칸의 view다. 칸마다 편집 대상이 다르다.</li>
+            <li data-lines="38" data-title="오류">두 칸이 함께 붉어진다. 판정은 앱이 같은 함수로 한다.</li>
+            <li data-lines="39-44" data-title="다음 텍스트">스핀·↑↓가 지은 텍스트로 초안 전체를 바꾸는 편집 메시지를 짓는다.</li>
+            <li data-lines="45" data-title="자리">24시간제는 148 × 28이다. 12시간제는 버튼이 붙어 216 × 28이다.</li>
           </ol>
         </div>
         <div class="prose">
@@ -192,7 +192,7 @@
           </ol>
           <p>값을 읽는 함수의 동작은 <code>tests/selected_nodes_tests.cpp</code>의 한 테스트가 잠근다. 24시간제에서 "0"·"00", "23"·"59", "07"·"05"가 읽히고, "24", 분 "60", 빈 칸, "1.5", "-1", "ab"는 읽히지 않는다.</p>
         </div>
-        <div class="code" data-lang="cpp" data-src="tests/selected_nodes_tests.cpp:808-816" data-path="tests/selected_nodes_tests.cpp" data-start="808"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="tests/selected_nodes_tests.cpp:817-825" data-path="tests/selected_nodes_tests.cpp" data-start="817"><script type="text/plain">
     CHECK(luil::read_time_picker(u8"0", u8"0") == time_of_day { 0, 0 });
     CHECK(luil::read_time_picker(u8"23", u8"59") == time_of_day { 23, 59 });
     CHECK(luil::read_time_picker(u8"07", u8"05") == time_of_day { 7, 5 });
@@ -206,7 +206,7 @@
         <div class="prose">
           <p>분 칸의 위 스핀 버튼은 시가 아니라 분의 메시지를 낸다. 같은 파일의 다른 테스트가 칸 둘의 초안을 "09"와 "30"으로 두고 분의 위 버튼을 눌러, 분 쪽(<code>first == 1</code>) 메시지가 "31"을 담는 것을 본다.</p>
         </div>
-        <div class="code" data-lang="cpp" data-src="tests/selected_nodes_tests.cpp:902-905" data-path="tests/selected_nodes_tests.cpp" data-start="902"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="tests/selected_nodes_tests.cpp:911-914" data-path="tests/selected_nodes_tests.cpp" data-start="911"><script type="text/plain">
     const auto changes { messages_of<std::pair<int, std::u8string>>(all) };
     REQUIRE(changes.empty() == false);
     CHECK(changes.back().first == 1);

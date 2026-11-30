@@ -325,7 +325,7 @@ TEST_CASE("Accent swatches split evenly across the rows they need", "[ui][theme-
               <tr><td>Home · End</td><td>견본</td><td>첫 견본과 끝 견본으로 간다. 돌지 않고, 이미 끝이어도 키는 그룹이 가진다</td><td><code>ui_interaction.cpp:4602</code></td></tr>
               <tr><td>Space · Enter (Shift 허용)</td><td>견본</td><td><code>select(id)</code>의 액션을 클릭과 같은 길로 실행한다</td><td><code>ui_interaction.cpp:4319</code></td></tr>
               <tr><td>Ctrl·Alt·Meta와 함께인 화살표·Space·Enter</td><td>어디든</td><td>그룹이 받지 않는다. 앱 단축키로 흐른다 (macOS의 Command도 같다)</td><td><code>ui_events.h:509</code></td></tr>
-              <tr><td>글자</td><td>견본</td><td>견본 이름(<code>accent_label</code>)의 앞부분을 대소문자 없이 찾아 포커스를 옮긴다. 첫 글자는 다음 견본부터, 이어 친 글자는 지금 견본부터 찾는다. 1초가 끊기면 새 질의다</td><td><code>ui_interaction.cpp:4425</code>, <code>ui_interaction.h:415</code></td></tr>
+              <tr><td>글자</td><td>견본</td><td>견본 이름(<code>accent_label</code>)의 앞부분을 대소문자 없이 찾아 포커스를 옮긴다. 첫 글자는 다음 견본부터, 이어 친 글자는 지금 견본부터 찾는다. 1초가 끊기면 새 질의다</td><td><code>ui_interaction.cpp:4425</code>, <code>ui_interaction.h:418</code></td></tr>
             </tbody>
           </table>
         </div>
@@ -432,7 +432,7 @@ TEST_CASE("Accent swatches split evenly across the rows they need", "[ui][theme-
         <dl class="fix">
           <dt>원인</dt><dd>앱이 저장한 id가 지금 서 있는 견본과 다르다. 카탈로그에 없는 id이거나, OS가 키 컬러를 주지 않는데 <code>system</code>을 저장했다. 이때 화면의 키 컬러는 기본색으로 물러서지만(<code>accent_for</code>) 견본에는 고리가 없다.</dd>
           <dt>해결</dt><dd>설정을 읽을 때 <code>accent_exists(id)</code>로 확인해 경고를 남기거나 설정 화면에서 기본 id를 보인다. 저장된 값은 지우지 않는다. 다른 PC로 옮겼다 돌아오면 되살아난다.</dd>
-          <dt>확인</dt><dd><code>accent_exists(id)</code>가 거짓이고 <code>accent_for(id).id</code>가 기본 id다(<code>tests/ui_theme_tests.cpp:148</code>).</dd>
+          <dt>확인</dt><dd><code>accent_exists(id)</code>가 거짓이고 <code>accent_for(id).id</code>가 기본 id다(<code>tests/ui_theme_tests.cpp:150</code>).</dd>
         </dl>
 
         <h3>피커의 높이가 0이다</h3>
@@ -531,7 +531,7 @@ TEST_CASE("Accent swatches split evenly across the rows they need", "[ui][theme-
         </header>
         <div class="hdr-list">
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/theme_picker_element.h" target="_blank" rel="noopener">include/luil/ui/theme_picker_element.h</a><span class="n">최상위 기호 4</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/ui/theme_picker_element.h" target="_blank" rel="noopener">include/luil/ui/theme_picker_element.h</a><span class="n">최상위 기호 4</span></div>
             <div class="hdr-syms"><a href="api.html#theme-picker-config" title="구조체"><span class="kb t">S</span>theme_picker_config</a><a href="api.html#theme-picker-element" title="클래스"><span class="kb t">C</span>theme_picker_element</a><a href="api.html#accent-picker-config" title="구조체"><span class="kb t">S</span>accent_picker_config</a><a href="api.html#accent-picker-element" title="클래스"><span class="kb t">C</span>accent_picker_element</a></div>
           </div>
         </div>

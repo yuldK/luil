@@ -83,9 +83,10 @@
         </div>
 
         <h3>2. 버튼에 툴팁과 켜짐을 단다</h3>
-        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1100-1115" data-path="examples/demo/workbench_page.cpp" data-start="1100"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1100-1116" data-path="examples/demo/workbench_page.cpp" data-start="1100"><script type="text/plain">
         // 툴팁(글과 단축키)과 켜짐은 팔레트와 같은 명령표에서 읽는다.
-        //  - 읽기 전용 차이 보기에 초점이 있으면 Ctrl+Z가 앱에 닿지 않으므로 같은 요청을 단추가 낸다.
+        //  - 단추는 키와 같은 요청을 포인터·보조 기술로 낸다. 읽기 전용 차이 보기는 Ctrl+Z·Ctrl+Y를 삼키지 않고 칸 밖으로
+        //    넘기므로 초점이 거기 있어도 키가 앱에 닿는다.
         //  - 할 일이 없으면 끈다. 켜 둔 채 빈 동작을 내면 보조 기술의 Invoke가 오류로 끝난다.
         const std::array<luil::app_command, 2> commands { luil::make_undo_commands(undo_state()) };
         const auto history_button = [&row](std::u8string owner, std::u8string text, const char32_t glyph, const luil::app_command& command, luil::ui_action action) {
@@ -166,7 +167,7 @@ TEST_CASE("Tooltips carry the shortcut in parentheses", "[shortcut][commands]")
           <table class="t">
             <thead><tr><th>해 볼 것</th><th>보여야 하는 것</th><th>근거</th></tr></thead>
             <tbody>
-              <tr><td>실행 취소할 걸음이 있다</td><td>버튼이 켜져 있고 툴팁이 "실행 취소: 걸음 이름 (Ctrl+Z)" 꼴이다. macOS는 "(⌘Z)"다.</td><td><code>workbench_page.cpp:568-581, 1100-1115</code>. 데모를 돌려 본 것은 아니다.</td></tr>
+              <tr><td>실행 취소할 걸음이 있다</td><td>버튼이 켜져 있고 툴팁이 "실행 취소: 걸음 이름 (Ctrl+Z)" 꼴이다. macOS는 "(⌘Z)"다.</td><td><code>workbench_page.cpp:568-581, 1100-1116</code>. 데모를 돌려 본 것은 아니다.</td></tr>
               <tr><td>걸음이 없다</td><td>버튼이 꺼진다. 툴팁은 "실행 취소 (Ctrl+Z)"로 남는다.</td><td>같은 줄. <code>enabled</code>가 <code>can_undo</code>를 따른다 (<code>undo_commands.cpp</code>).</td></tr>
               <tr><td>단축키 없는 명령</td><td>툴팁이 이름 그대로다. "닫기"는 "닫기 (Ctrl+W)"가 된다.</td><td><code>keyboard_shortcut_tests.cpp:279-280</code></td></tr>
               <tr><td>메뉴 줄</td><td>체크 가능 명령은 체크 항목이고 단축키 열이 "Ctrl+Shift+F5"다.</td><td><code>command_tests.cpp:26-41</code></td></tr>

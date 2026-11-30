@@ -576,9 +576,9 @@ namespace sample {
         </div>
 
         <h3 id="config-common">두 버튼에 공통인 설정 (<code>ui_element</code>)</h3>
-        <div class="code" data-lang="cpp" data-src="include/luil/ui/ui_element.h:1255-1255,1266-1275,1286-1286,1357-1370" data-path="include/luil/ui/ui_element.h" data-start="1255"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/ui_element.h:1257-1257,1268-1277,1288-1288,1359-1372" data-path="include/luil/ui/ui_element.h" data-start="1257"><script type="text/plain">
         void set_enabled(bool value) noexcept;
-⋯@1266
+⋯@1268
         void set_tooltip(std::u8string text);
         // 커스텀 내용이 문자열 대신 표시된다. 빈 content로 지우면 문자열 표시로 돌아간다.
         // 게시 후에는 내용 tree도 불변이다. 화면 밖으로 넘치는 내용은 표면 안에서 잘린다.
@@ -589,9 +589,9 @@ namespace sample {
         // 글을 세우지 않는 컨테이너(목록·탭 막대·스크롤 막대)에 이름을 주는 자리다.
         // 그리기에도 글자 탐색에도 쓰이지 않으므로 화면은 그대로다.
         void set_access_name(std::u8string text);
-⋯@1286
+⋯@1288
         void set_action(ui_trigger trigger, ui_action action);
-⋯@1357
+⋯@1359
         // 초점이 받지 못한 Enter를 이 자리로 데려온다 (기본 버튼).
         // 강조색 채움으로 그것을 알리는 것은 그리는 쪽의 몫이다 —
         // `text_button_config`가 한 값으로 둘을 함께 낸다.
@@ -944,11 +944,11 @@ namespace sample {
         </header>
         <div class="hdr-list">
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/button_element.h" target="_blank" rel="noopener">include/luil/ui/button_element.h</a><span class="n">최상위 기호 5</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/ui/button_element.h" target="_blank" rel="noopener">include/luil/ui/button_element.h</a><span class="n">최상위 기호 5</span></div>
             <div class="hdr-syms"><a href="api.html#button-visual-role" title="열거형"><span class="kb e">E</span>button_visual_role</a><a href="api.html#button-config" title="구조체"><span class="kb t">S</span>button_config</a><a href="api.html#button-colors" title="구조체"><span class="kb t">S</span>button_colors</a><a href="api.html#button-colors-for" title="함수"><span class="kb f">f</span>button_colors_for</a><a href="api.html#button-element" title="클래스"><span class="kb t">C</span>button_element</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/dialog_elements.h" target="_blank" rel="noopener">include/luil/ui/dialog_elements.h</a><span class="n">최상위 기호 21</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/ui/dialog_elements.h" target="_blank" rel="noopener">include/luil/ui/dialog_elements.h</a><span class="n">최상위 기호 21</span></div>
             <div class="hdr-syms"><a href="api.html#dialog-move-message-factory" title="별칭"><span class="kb t">=</span>dialog_move_message_factory</a><a href="api.html#dialog-caption-config" title="구조체"><span class="kb t">S</span>dialog_caption_config</a><a href="api.html#dialog-caption-element" title="클래스"><span class="kb t">C</span>dialog_caption_element</a><a href="api.html#text-button-visual" title="열거형"><span class="kb e">E</span>text_button_visual</a><a href="api.html#text-button-config" title="구조체"><span class="kb t">S</span>text_button_config</a><a href="api.html#text-button-fill" title="열거형"><span class="kb e">E</span>text_button_fill</a><a href="api.html#text-button-fill-for" title="함수"><span class="kb f">f</span>text_button_fill_for</a><a href="api.html#text-button-icon-size" title="상수"><span class="kb ">k</span>text_button_icon_size</a><a href="api.html#text-button-icon-gap" title="상수"><span class="kb ">k</span>text_button_icon_gap</a><a href="api.html#text-button-padding" title="상수"><span class="kb ">k</span>text_button_padding</a><a href="api.html#text-button-minimum-width" title="상수"><span class="kb ">k</span>text_button_minimum_width</a><a href="api.html#text-button-height" title="상수"><span class="kb ">k</span>text_button_height</a><a href="api.html#text-button-element" title="클래스"><span class="kb t">C</span>text_button_element</a><a href="api.html#text-input-number" title="구조체"><span class="kb t">S</span>text_input_number</a><a href="api.html#text-input-config" title="구조체"><span class="kb t">S</span>text_input_config</a><a href="api.html#text-input-glyph-size" title="상수"><span class="kb ">k</span>text_input_glyph_size</a><a href="api.html#text-input-clear-size" title="상수"><span class="kb ">k</span>text_input_clear_size</a><a href="api.html#text-input-icon-gap" title="상수"><span class="kb ">k</span>text_input_icon_gap</a><a href="api.html#text-input-spin-width" title="상수"><span class="kb ">k</span>text_input_spin_width</a><a href="api.html#text-input-error-height" title="상수"><span class="kb ">k</span>text_input_error_height</a><a href="api.html#text-input-element" title="클래스"><span class="kb t">C</span>text_input_element</a></div>
           </div>
         </div>

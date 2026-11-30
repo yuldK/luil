@@ -196,7 +196,7 @@
         <div class="prose">
           <p>앱이 <code>interaction_policy</code>를 주면 휠은 정책의 <code>on_wheel</code>을, 키보드로 옮겨진 포커스는 <code>on_focus_moved</code>를 거친다. 두 훅의 기본 몸통은 빈 목록이라 그대로 두면 띠가 흐르지 않는다. 몸통에서 표 없는 짝 <code>route_wheel(tree, event, scroll_delta)</code>과 <code>route_reveal(tree, focused)</code>를 불러야 한다. 휴대폰 데모의 정책이 그 꼴이다. 표를 든 페이지를 먼저 묻고 마지막에 표 없는 짝을 부른다.</p>
         </div>
-        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/app.cpp:431-449" data-path="examples/mobile_demo/app.cpp" data-start="431"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/app.cpp:438-456" data-path="examples/mobile_demo/app.cpp" data-start="438"><script type="text/plain">
     std::vector<luil::input_action> mobile_policy::on_wheel(const luil::ui_tree& tree, const luil::mouse_wheel_event& event, const float scroll_delta)
     {
         // 표를 든 페이지가 먼저다. 표 없는 짝은 좌표를 덮는 아무 흘리는 창이나 답해, 순서를 뒤집으면

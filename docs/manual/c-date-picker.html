@@ -251,7 +251,7 @@
         return luil::focus_request { .id = focus_revision_, .surface = focus_surface_, .target = focus_target_ };
     }
 </script></div>
-        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1016-1022,1031-1031" data-path="examples/demo_main.cpp" data-start="1016"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1020-1026,1035-1035" data-path="examples/demo_main.cpp" data-start="1020"><script type="text/plain">
                 if (const auto request { popups_.make_focus_request() }; request.has_value() && request->id != seen_popups_focus_)
                 {
                     seen_popups_focus_ = request->id;
@@ -259,7 +259,7 @@
                     focus_->id = ++focus_revision_;
                     popups_focus_id_ = focus_->id;
                 }
-⋯@1031
+⋯@1035
                 frame->focus = focus_;
 </script></div>
         <div class="prose">
@@ -392,7 +392,7 @@ namespace sample {
           <p class="lede">선언 원문이다. popup 안 달력의 <code>calendar_config</code>는 <a class="xref" href="c-calendar.html#config">캘린더의 설정</a>에 있다.</p>
         </header>
         <h3 id="config-field"><code>date_field_config</code></h3>
-        <div class="code" data-lang="cpp" data-src="include/luil/ui/calendar_element.h:130-152" data-path="include/luil/ui/calendar_element.h" data-start="130"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/calendar_element.h:131-153" data-path="include/luil/ui/calendar_element.h" data-start="131"><script type="text/plain">
     struct date_field_config
     {
         std::u8string owner {};
@@ -759,19 +759,19 @@ namespace sample {
         </header>
         <div class="hdr-list">
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/app/date_picker_popup.h" target="_blank" rel="noopener">include/luil/app/date_picker_popup.h</a><span class="n">최상위 기호 3</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/app/date_picker_popup.h" target="_blank" rel="noopener">include/luil/app/date_picker_popup.h</a><span class="n">최상위 기호 3</span></div>
             <div class="hdr-syms"><a href="api.html#date-picker-popup-padding" title="상수"><span class="kb ">k</span>date_picker_popup_padding</a><a href="api.html#date-picker-popup-config" title="구조체"><span class="kb t">S</span>date_picker_popup_config</a><a href="api.html#make-date-picker-popup" title="함수"><span class="kb f">f</span>make_date_picker_popup</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/calendar_date.h" target="_blank" rel="noopener">include/luil/ui/calendar_date.h</a><span class="n">최상위 기호 10</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/ui/calendar_date.h" target="_blank" rel="noopener">include/luil/ui/calendar_date.h</a><span class="n">최상위 기호 10</span></div>
             <div class="hdr-syms"><a href="api.html#calendar-bounds" title="구조체"><span class="kb t">S</span>calendar_bounds</a><a href="api.html#calendar-move" title="열거형"><span class="kb e">E</span>calendar_move</a><a href="api.html#calendar-month-grid" title="함수"><span class="kb f">f</span>calendar_month_grid</a><a href="api.html#add-months-clamped" title="함수"><span class="kb f">f</span>add_months_clamped</a><a href="api.html#clamp-date" title="함수"><span class="kb f">f</span>clamp_date</a><a href="api.html#calendar-contains" title="함수"><span class="kb f">f</span>calendar_contains</a><a href="api.html#calendar-start-cursor" title="함수"><span class="kb f">f</span>calendar_start_cursor</a><a href="api.html#calendar-moved" title="함수"><span class="kb f">f</span>calendar_moved</a><a href="api.html#format-iso-date" title="함수"><span class="kb f">f</span>format_iso_date</a><a href="api.html#parse-iso-date" title="함수"><span class="kb f">f</span>parse_iso_date</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/calendar_element.h" target="_blank" rel="noopener">include/luil/ui/calendar_element.h</a><span class="n">최상위 기호 7</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/ui/calendar_element.h" target="_blank" rel="noopener">include/luil/ui/calendar_element.h</a><span class="n">최상위 기호 7</span></div>
             <div class="hdr-syms"><a href="api.html#calendar-cell-size" title="상수"><span class="kb ">k</span>calendar_cell_size</a><a href="api.html#calendar-weekday-height" title="상수"><span class="kb ">k</span>calendar_weekday_height</a><a href="api.html#calendar-text" title="구조체"><span class="kb t">S</span>calendar_text</a><a href="api.html#calendar-config" title="구조체"><span class="kb t">S</span>calendar_config</a><a href="api.html#calendar-element" title="클래스"><span class="kb t">C</span>calendar_element</a><a href="api.html#date-field-config" title="구조체"><span class="kb t">S</span>date_field_config</a><a href="api.html#date-field-element" title="클래스"><span class="kb t">C</span>date_field_element</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/field_popup.h" target="_blank" rel="noopener">include/luil/ui/field_popup.h</a><span class="n">최상위 기호 8</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/ui/field_popup.h" target="_blank" rel="noopener">include/luil/ui/field_popup.h</a><span class="n">최상위 기호 8</span></div>
             <div class="hdr-syms"><a href="api.html#field-popup-alignment" title="열거형"><span class="kb e">E</span>field_popup_alignment</a><a href="api.html#field-popup-anchor" title="구조체"><span class="kb t">S</span>field_popup_anchor</a><a href="api.html#field-popup-position" title="구조체"><span class="kb t">S</span>field_popup_position</a><a href="api.html#place-field-popup" title="함수"><span class="kb f">f</span>place_field_popup</a><a href="api.html#field-popup-key-handler" title="함수"><span class="kb f">f</span>field_popup_key_handler</a><a href="api.html#field-popup-side" title="열거형"><span class="kb e">E</span>field_popup_side</a><a href="api.html#field-popup-side-position" title="구조체"><span class="kb t">S</span>field_popup_side_position</a><a href="api.html#place-field-popup-at-side" title="함수"><span class="kb f">f</span>place_field_popup_at_side</a></div>
           </div>
         </div>

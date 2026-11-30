@@ -111,11 +111,11 @@
             <thead><tr><th>부분</th><th>치수</th><th>색</th><th>근거</th></tr></thead>
             <tbody>
               <tr><td>한 줄</td><td>높이 20(<code>height_for</code>), 폭은 담는 쪽이 준다</td><td>—</td><td><code>slider_element.h:102</code></td></tr>
-              <tr><td>트랙</td><td>두께 4, 양 끝이 둥글다</td><td><code>input_background</code></td><td><code>slider_element.cpp:187</code></td></tr>
-              <tr><td>채움</td><td>트랙 왼쪽 끝에서 핸들 중심까지</td><td><code>accent</code>. 호버·눌림은 <code>accent_hover</code>, 꺼지면 <code>disabled_foreground</code></td><td><code>slider_element.cpp:190</code></td></tr>
-              <tr><td>핸들</td><td>지름 12</td><td>채움과 같다</td><td><code>slider_element.cpp:234</code></td></tr>
-              <tr><td>지점 표식</td><td>2 × 10</td><td>채운 쪽은 <code>surface_background</code>, 빈 쪽은 <code>control_border</code></td><td><code>slider_element.cpp:201</code></td></tr>
-              <tr><td>고리</td><td>지름 22. 누르는 동안 값이 지점 위일 때만</td><td><code>soft_button_background</code></td><td><code>slider_element.cpp:226</code></td></tr>
+              <tr><td>트랙</td><td>두께 4, 양 끝이 둥글다</td><td><code>input_background</code></td><td><code>slider_element.cpp:188</code></td></tr>
+              <tr><td>채움</td><td>트랙 왼쪽 끝에서 핸들 중심까지</td><td><code>accent</code>. 호버·눌림은 <code>accent_hover</code>, 꺼지면 <code>disabled_foreground</code></td><td><code>slider_element.cpp:191</code></td></tr>
+              <tr><td>핸들</td><td>지름 12</td><td>채움과 같다</td><td><code>slider_element.cpp:235</code></td></tr>
+              <tr><td>지점 표식</td><td>2 × 10</td><td>채운 쪽은 <code>surface_background</code>, 빈 쪽은 <code>control_border</code></td><td><code>slider_element.cpp:202</code></td></tr>
+              <tr><td>고리</td><td>지름 22. 누르는 동안 값이 지점 위일 때만</td><td><code>soft_button_background</code></td><td><code>slider_element.cpp:227</code></td></tr>
             </tbody>
           </table>
         </div>
@@ -230,7 +230,7 @@
         float progress { 0.3f };
 </script></div>
         <div class="walk side">
-          <div class="code" data-lang="cpp" data-src="examples/widgets/status_section.cpp:38-48" data-path="examples/widgets/status_section.cpp" data-start="38"><script type="text/plain">
+          <div class="code" data-lang="cpp" data-src="examples/widgets/status_section.cpp:39-49" data-path="examples/widgets/status_section.cpp" data-start="39"><script type="text/plain">
         // slider가 정하고 progress가 보여 주는 **하나의 값**이다.
         // 컨트롤과 표시가 같은 앱 상태를 나눠 보는 것이 이 줄의 전부다.
         luil::slider_config slider {};
@@ -244,9 +244,9 @@
         column->add(std::move(slider_element), { .length = slider_height, .cross_length = 220.0f });
 </script></div>
           <ol class="walk-steps-src">
-            <li data-lines="40-42" data-title="값과 델타">앱 상태를 <code>value</code>에 싣고, <code>change</code>가 델타를 앱 메시지로 싼다. 범위는 기본인 0..1이다.</li>
-            <li data-lines="43-44" data-title="절대 메시지">보조 기술의 값 정하기는 목표 값을 <code>change_to</code>로 나른다. 없으면 보조 기술에 읽기 전용이다.</li>
-            <li data-lines="45-48" data-title="이름과 자리">툴팁이 곧 접근 이름이 된다. 높이는 <code>height_for</code>가 늘 20 논리 픽셀로 답하고, 폭(220)은 담는 쪽이 준다.</li>
+            <li data-lines="41-43" data-title="값과 델타">앱 상태를 <code>value</code>에 싣고, <code>change</code>가 델타를 앱 메시지로 싼다. 범위는 기본인 0..1이다.</li>
+            <li data-lines="44-45" data-title="절대 메시지">보조 기술의 값 정하기는 목표 값을 <code>change_to</code>로 나른다. 없으면 보조 기술에 읽기 전용이다.</li>
+            <li data-lines="46-49" data-title="이름과 자리">툴팁이 곧 접근 이름이 된다. 높이는 <code>height_for</code>가 늘 20 논리 픽셀로 답하고, 폭(220)은 담는 쪽이 준다.</li>
           </ol>
         </div>
         <div class="code" data-lang="cpp" data-src="examples/widgets/app.cpp:93-113" data-path="examples/widgets/app.cpp" data-start="93"><script type="text/plain">
@@ -276,7 +276,7 @@
           <ul>
             <li><code>change</code>와 <code>change_to</code>는 메시지를 짓는 factory다. 슬라이더가 필요할 때 부르고, 앱은 그 결과(<code>input_action</code>)를 <code>handle</code>에서 받는다.</li>
             <li>자르는 것은 앱이다. 델타와 절대 값 모두 같은 자리에서 자른다. 슬라이더는 그리기에만 자른 값을 쓴다.</li>
-            <li>폭은 담는 쪽이 정한다. <code>slider_element</code>는 <code>preferred_size</code>를 답하지 않으므로 <code>add_fit</code>으로 담으면 폭이 0이다(<code>ui_element.h:1390</code>). 고정 길이로 담거나 <code>cross_length</code>를 준다.</li>
+            <li>폭은 담는 쪽이 정한다. <code>slider_element</code>는 <code>preferred_size</code>를 답하지 않으므로 <code>add_fit</code>으로 담으면 폭이 0이다(<code>ui_element.h:1392</code>). 고정 길이로 담거나 <code>cross_length</code>를 준다.</li>
             <li>이 예의 앱 상태 <code class="free">progress</code>는 같은 값을 프로그레스 바도 본다. 컨트롤과 표시가 앱 상태 하나를 나눠 보는 짜임이다(<a class="xref" href="c-progress-bar.html">프로그레스 바</a>).</li>
           </ul>
         </div>
@@ -365,7 +365,7 @@
         <div class="prose">
           <ul>
             <li>지점은 값 단위 목록이다. 범위 밖이나 겹친 값은 생성자가 버리고 정렬한다. 범위가 뒤집힌 슬라이더는 지점을 모두 버린다(<code>slider_element.cpp:23</code>).</li>
-            <li><strong>붙는 거리 6, 풀리는 거리 12</strong>(논리 픽셀, 배율을 곱한다)다. 핸들 반지름과 지름이다. 6과 12 사이는 핸들이 지점에서 포인터로 따라잡는 직선 구간이라 튀지 않는다. 이웃 지점이 가까우면 두 거리 모두 이웃 간격의 절반으로 줄어든다(<code>slider_element.cpp:147</code>).</li>
+            <li><strong>붙는 거리 6, 풀리는 거리 12</strong>(논리 픽셀, 배율을 곱한다)다. 핸들 반지름과 지름이다. 6과 12 사이는 핸들이 지점에서 포인터로 따라잡는 직선 구간이라 튀지 않는다. 이웃 지점이 가까우면 두 거리 모두 이웃 간격의 절반으로 줄어든다(<code>slider_element.cpp:148</code>).</li>
             <li>붙는 순간은 <code>change_to(지점 값)</code>다. 델타를 이어 더한 값은 부동소수 오차로 지점에서 조금 비켜 서기 때문이다. <code>change_to</code>가 없으면 붙기도 델타로 온다.</li>
             <li>키(1%·10%·Home·End)와 보조 기술은 자석을 보지 않는다. 정확한 값을 고르는 길이기 때문이다.</li>
             <li>누르고 있는 동안 값이 지점 위에 있으면 핸들 뒤에 지름 22의 고리를 그린다. 지점 표식은 2×10이다.</li>
@@ -652,7 +652,7 @@ namespace sample {
             <tbody>
               <tr><td><code>key_step_target::axis</code> · <code>up_increases</code></td><td>슬라이더·별점은 가로 축이고, 숫자 입력은 세로 축에 <code>up_increases</code>를 켠다. 축과 <code>up_increases</code>가 키를 걸음으로 바꾸는 규칙을 정한다(<a class="xref" href="#keyboard-path">키가 걸음이 되는 길</a>)</td><td><code>slider_element.cpp:62</code>, <code>rating_element.cpp:128</code>, <code>dialog_elements.cpp:355</code></td></tr>
               <tr><td><code>on_step</code> · <code>on_step_with</code></td><td>슬라이더·숫자 입력·별점은 <code>on_step</code>만 든다. 수식 키의 뜻(<code>key_step_context</code>)까지 받는 <code>on_step_with</code>는 리스트가 <code>move_with</code>를 받았을 때(키보드 범위 선택) 쓴다</td><td><code>slider_element.cpp:63</code>, <code>virtual_list_element.cpp:588</code></td></tr>
-              <tr><td><code>access_range::step</code> · <code>page</code></td><td>슬라이더와 프로그레스 바는 채우지 않아 0이다. 별점은 걸음(1 또는 0.5)과 한 별(1)을 채운다. 컬러 피커의 채널도 채운다</td><td><code>slider_element.cpp:239</code>, <code>progress_element.cpp:48</code>, <code>rating_element.cpp:333</code>, <code>color_picker_element.cpp:544</code></td></tr>
+              <tr><td><code>access_range::step</code> · <code>page</code></td><td>슬라이더와 프로그레스 바는 채우지 않아 0이다. 별점은 걸음(1 또는 0.5)과 한 별(1)을 채운다. 컬러 피커의 채널도 채운다</td><td><code>slider_element.cpp:240</code>, <code>progress_element.cpp:48</code>, <code>rating_element.cpp:333</code>, <code>color_picker_element.cpp:544</code></td></tr>
             </tbody>
           </table>
         </div>
@@ -732,7 +732,7 @@ namespace sample {
         </div>
         <div class="prose">
           <ul>
-            <li>끝에서 ← → Page는 삼키지 않는다. 0이 아닌 델타가 그대로 나간다. 삼키는 것은 델타가 0인 Home·End와 범위가 없는 슬라이더뿐이다(<code>slider_element.cpp:91</code>). 소스의 주석은 "끝에 닿으면 삼킨다"고 읽히지만 코드는 그렇지 않다. 테스트도 Home만 본다(<code>tests/slider_element_tests.cpp:174</code>).</li>
+            <li>끝에서 ← → Page는 삼키지 않는다. 0이 아닌 델타가 그대로 나간다. 삼키는 것은 델타가 0인 Home·End와 범위가 없는 슬라이더뿐이다(<code>slider_element.cpp:92</code>). 소스의 주석은 "끝에 닿으면 삼킨다"고 읽히지만 코드는 그렇지 않다. 테스트도 Home만 본다(<code>tests/slider_element_tests.cpp:174</code>).</li>
             <li>키는 텍스트 칸 다음, 그룹 앞에서 값 걸음으로 처리된다(<code>ui_interaction.cpp:3676</code>). 그래서 그룹 안의 슬라이더에서 ←→는 포커스 이동이 아니라 값이다.</li>
             <li>꺼진 슬라이더는 키를 받지 않고 다음 처리로 흘린다(<code>ui_interaction.cpp:4506</code>).</li>
           </ul>
@@ -835,11 +835,11 @@ namespace sample {
           <table class="t">
             <thead><tr><th>항목</th><th>값</th><th>근거</th></tr></thead>
             <tbody>
-              <tr><td>역할</td><td><code>slider</code></td><td><code>slider_element.cpp:239</code></td></tr>
-              <tr><td>이름</td><td><code>access_name()</code> — <code>set_access_name</code> → <code>set_search_label</code> → 툴팁. 곁에 둔 레이블과 이어 주는 어휘가 없다</td><td><code>slider_element.cpp:238</code>, <code>ui_element.cpp:180</code></td></tr>
+              <tr><td>역할</td><td><code>slider</code></td><td><code>slider_element.cpp:240</code></td></tr>
+              <tr><td>이름</td><td><code>access_name()</code> — <code>set_access_name</code> → <code>set_search_label</code> → 툴팁. 곁에 둔 레이블과 이어 주는 어휘가 없다</td><td><code>slider_element.cpp:239</code>, <code>ui_element.cpp:180</code></td></tr>
               <tr><td>범위와 값</td><td><code>access_range</code> { 최소, 최대, 자른 값 }. 알리는 걸음(<code>step</code>)과 Page(<code>page</code>)는 0이다</td><td><code>tests/accessibility_tests.cpp:262</code></td></tr>
-              <tr><td>값 정하기</td><td>절대 <code>change_to(값)</code>. <code>change_to</code>가 없거나 범위가 없으면 읽기 전용</td><td><code>slider_element.cpp:242</code></td></tr>
-              <tr><td>값 텍스트</td><td>채우지 않는다. 앱이 곁에 두는 "72%" 같은 레이블은 슬라이더와 이어지지 않는다</td><td><code>slider_element.cpp:239</code></td></tr>
+              <tr><td>값 정하기</td><td>절대 <code>change_to(값)</code>. <code>change_to</code>가 없거나 범위가 없으면 읽기 전용</td><td><code>slider_element.cpp:243</code></td></tr>
+              <tr><td>값 텍스트</td><td>채우지 않는다. 앱이 곁에 두는 "72%" 같은 레이블은 슬라이더와 이어지지 않는다</td><td><code>slider_element.cpp:240</code></td></tr>
             </tbody>
           </table>
         </div>
@@ -882,7 +882,7 @@ namespace sample {
         <div class="prose">
           <ul>
             <li>키 표는 공용 controller의 것이라 플랫폼이 같은 키 이벤트를 내면 결과가 같다.</li>
-            <li>그리기와 레이아웃은 논리 픽셀 × 배율이다. 플랫폼마다 다른 치수가 없다. 터치 앱에서 누를 자리를 넓히려면 앱이 슬롯 높이를 키운다. 핸들과 트랙의 그림은 그대로 가운데에 남고 누르는 자리만 넓어진다(<code>slider_element.cpp:187</code>).</li>
+            <li>그리기와 레이아웃은 논리 픽셀 × 배율이다. 플랫폼마다 다른 치수가 없다. 터치 앱에서 누를 자리를 넓히려면 앱이 슬롯 높이를 키운다. 핸들과 트랙의 그림은 그대로 가운데에 남고 누르는 자리만 넓어진다(<code>slider_element.cpp:188</code>).</li>
             <li>오른쪽에서 왼쪽으로 쓰는 레이아웃에서도 반전이 없다. 방향을 뒤집는 코드가 <code>slider_element.cpp</code>에 없고, 왼쪽이 늘 작은 값이다.</li>
             <li>이 표는 모두 코드를 읽어 정리한 것이다. 실기기에서 재어 본 결과가 아니다.</li>
           </ul>
@@ -1037,7 +1037,7 @@ namespace sample {
         </header>
         <div class="hdr-list">
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/slider_element.h" target="_blank" rel="noopener">include/luil/ui/slider_element.h</a><span class="n">최상위 기호 13</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/ui/slider_element.h" target="_blank" rel="noopener">include/luil/ui/slider_element.h</a><span class="n">최상위 기호 13</span></div>
             <div class="hdr-syms"><a href="api.html#slider-change-message-factory" title="별칭"><span class="kb t">=</span>slider_change_message_factory</a><a href="api.html#slider-config" title="구조체"><span class="kb t">S</span>slider_config</a><a href="api.html#slider-magnet-stick-distance" title="상수"><span class="kb ">k</span>slider_magnet_stick_distance</a><a href="api.html#slider-magnet-release-distance" title="상수"><span class="kb ">k</span>slider_magnet_release_distance</a><a href="api.html#slider-magnet-mark-width" title="상수"><span class="kb ">k</span>slider_magnet_mark_width</a><a href="api.html#slider-magnet-mark-height" title="상수"><span class="kb ">k</span>slider_magnet_mark_height</a><a href="api.html#slider-magnet-ring-size" title="상수"><span class="kb ">k</span>slider_magnet_ring_size</a><a href="api.html#slider-key-step-ratio" title="상수"><span class="kb ">k</span>slider_key_step_ratio</a><a href="api.html#slider-key-page-ratio" title="상수"><span class="kb ">k</span>slider_key_page_ratio</a><a href="api.html#slider-row-height" title="상수"><span class="kb ">k</span>slider_row_height</a><a href="api.html#slider-knob-size" title="상수"><span class="kb ">k</span>slider_knob_size</a><a href="api.html#slider-track-thickness" title="상수"><span class="kb ">k</span>slider_track_thickness</a><a href="api.html#slider-element" title="클래스"><span class="kb t">C</span>slider_element</a></div>
           </div>
         </div>

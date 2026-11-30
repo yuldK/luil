@@ -278,7 +278,7 @@
         }
 </script></div>
         <div class="prose"><p>셸의 쪽이다. 위는 logic thread의 <code>handle</code>로, 서식 칸 페이지가 메시지를 받으면 쥐어 둔 요청을 가져가 host에 넣는다. 아래는 창의 delegate가 클립보드 답을 앱 메시지로 짓는 함수로, 표식으로 서식 칸의 답을 가른다.</p></div>
-        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:729-737,1558-1564" data-path="examples/demo_main.cpp" data-start="729"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:729-737,1570-1576" data-path="examples/demo_main.cpp" data-start="729"><script type="text/plain">
                 // 서식 있는 글 페이지다 (rich-edit-exchange-design.md). 복사·붙여넣기는 페이지가 클립보드 요청을 지어 쥐고, 셸이
                 // 여기(logic thread)서 가져가 host에 넣는다. 편집 메시지는 target이 다르면 거짓이라 다음 페이지가 받는다.
                 if (rich_text_.handle(message))
@@ -288,7 +288,7 @@
                             host->post_clipboard_request(std::move(*request));
                     return;
                 }
-⋯@1558
+⋯@1570
             // 클립보드의 글과 그림이다. 이미지 페이지가 받아 logic thread에서 푼다. 서식 글 페이지가 청한 답은 표식으로 가른다.
             [[nodiscard]] luil::app_message make_clipboard_data_message(const luil::clipboard_data& data) override
             {

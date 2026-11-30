@@ -83,7 +83,7 @@
 
         <h3>2. <code>move</code> factory를 단다</h3>
         <div class="prose"><p>탭 바 설정에 한 줄이다. 드롭한 탭의 키(<code>moved</code>), 대상 탭의 키(<code>target</code>), 앞·뒤(<code>side</code>)를 받아 메시지로 싼다.</p></div>
-        <div class="code" data-lang="cpp" data-src="examples/demo/tabs_page.cpp:327-327" data-path="examples/demo/tabs_page.cpp" data-start="327"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo/tabs_page.cpp:328-328" data-path="examples/demo/tabs_page.cpp" data-start="328"><script type="text/plain">
         bar_config.move = [](const std::u8string& moved, const std::u8string& target, const luil::drop_side side) { return luil::make_app_action(tab_reorder_intent { moved, target, side }); };
 </script></div>
         <div class="prose">
@@ -97,7 +97,7 @@
 
         <h3>3. 메시지를 받아 순서를 바꾼다</h3>
         <div class="prose"><p>처리는 옮길 탭을 목록에서 빼고, 대상을 다시 찾아, 뒤(<code>after</code>)면 한 칸 뒤에 끼운다. 마지막에 고른 탭을 드러낸다. 순서가 바뀌면 고른 탭이 화면 밖으로 밀렸을 수 있어서다. 드러내는 식은 <a class="xref" href="g-tabs-overflow.html">넘치는 탭 다루기</a>에 있다.</p></div>
-        <div class="code" data-lang="cpp" data-src="examples/demo/tabs_page.cpp:174-195" data-path="examples/demo/tabs_page.cpp" data-start="174"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo/tabs_page.cpp:174-196" data-path="examples/demo/tabs_page.cpp" data-start="174"><script type="text/plain">
         if (const auto* const reorder { message.get<tab_reorder_intent>() }; reorder != nullptr)
         {
             if (reorder->moved == reorder->target)
@@ -109,7 +109,8 @@
                 return tabs_.end();
             };
             const auto moved { find(reorder->moved) };
-            if (moved == tabs_.end())
+            // 대상 탭이 그 사이 닫혔으면 옮기지 않는다. 지운 뒤에 찾으면 못 찾은 `end()`에 끼워 목록 끝으로 간다.
+            if (moved == tabs_.end() || find(reorder->target) == tabs_.end())
                 return true;
             const tab_entry entry { *moved };
             tabs_.erase(moved);
@@ -229,12 +230,18 @@ TEST_CASE("Moving a tab names the side and refuses the spots that keep the order
             <li>받는 자리는 테두리 대신 틈으로 보인다(<code>custom_highlight</code>). 다른 탭 바의 탭은 <code>move</code>로 받지 않는다.</li>
           </ul>
         </div>
-        <div class="code" data-lang="cpp" data-src="tests/demo_gallery_tests.cpp:127-140" data-path="tests/demo_gallery_tests.cpp" data-start="127"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="tests/demo_gallery_tests.cpp:127-146" data-path="tests/demo_gallery_tests.cpp" data-start="127"><script type="text/plain">
 TEST_CASE("Tab moves insert before or after targets and stale selections cannot select a closed tab", "[demo][tabs]")
 {
     demo::tabs_page page {};
     send(page, demo::tab_reorder_intent { u8"tab-1", u8"tab-3", luil::drop_side::after });
     auto order { tabs(page) };
+    REQUIRE(order[0].owner == u8"tab-2");
+    REQUIRE(order[1].owner == u8"tab-3");
+    REQUIRE(order[2].owner == u8"tab-1");
+    // 대상이 없는 옮기기(그 사이 닫힌 탭)는 순서를 바꾸지 않는다. 옮길 탭이 목록 끝으로 끼지 않는다.
+    send(page, demo::tab_reorder_intent { u8"tab-2", u8"tab-99", luil::drop_side::after });
+    order = tabs(page);
     REQUIRE(order[0].owner == u8"tab-2");
     REQUIRE(order[1].owner == u8"tab-3");
     REQUIRE(order[2].owner == u8"tab-1");

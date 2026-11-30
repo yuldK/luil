@@ -111,7 +111,7 @@
           <ol>
             <li><strong>사용자</strong>가 행을 누르고 같은 자리에서 뗀다.</li>
             <li><strong>input thread</strong>의 controller가 게시된 tree로 hit test해 그 행의 <code>left_click</code> 액션을 실행한다. 행은 <code>select</code>가 있을 때만 이 액션을 가진다 (<code>list_element.cpp:158-162</code>).</li>
-            <li>액션이 앱이 준 factory(<code>select</code>)를 불러 <code>input_action</code>을 만든다. 보통 <code>make_app_action(intent)</code>로 싼 앱 메시지다 (<code>demo_main.cpp:1189</code>).</li>
+            <li>액션이 앱이 준 factory(<code>select</code>)를 불러 <code>input_action</code>을 만든다. 보통 <code>make_app_action(intent)</code>로 싼 앱 메시지다 (<code>demo_main.cpp:1193</code>).</li>
             <li><strong>logic thread</strong>의 <code>handle</code>이 메시지를 받아 고른 키를 고친다.</li>
             <li>다음 <code>make_frame()</code>이 새 값으로 리스트를 <strong>처음부터 다시 짓는다</strong>. 무엇이 바뀌었는지는 항목 키가 말한다. 그래서 키는 frame 사이에 안정해야 한다.</li>
             <li>controller가 새 tree를 받으면 사라진 element에 있던 포커스를 거두고, 마지막 포인터 자리로 호버를 다시 찾는다 (<code>ui_interaction.cpp:174-183</code>). <strong>UI thread</strong>가 그린다.</li>
@@ -144,7 +144,7 @@
         <div class="prose">
           <p>frame마다 앱 상태(<code>page_</code>, <code>navigation_scroll_</code>)로 <code>list_config</code>를 채워 리스트를 짓는다.</p>
         </div>
-        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1174-1196" data-path="examples/demo_main.cpp" data-start="1174"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1178-1200" data-path="examples/demo_main.cpp" data-start="1178"><script type="text/plain">
             // 사이드바 내용: 페이지를 오가는 배타 선택이다.
             [[nodiscard]] std::unique_ptr<luil::ui_element> make_navigation() const
             {
@@ -775,7 +775,7 @@ TEST_CASE("A list is one Tab stop that enters at the selected row", "[ui][list]"
         </header>
         <div class="hdr-list">
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/list_element.h" target="_blank" rel="noopener">include/luil/ui/list_element.h</a><span class="n">최상위 기호 11</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/ui/list_element.h" target="_blank" rel="noopener">include/luil/ui/list_element.h</a><span class="n">최상위 기호 11</span></div>
             <div class="hdr-syms"><a href="api.html#list-expansion" title="열거형"><span class="kb e">E</span>list_expansion</a><a href="api.html#list-item" title="구조체"><span class="kb t">S</span>list_item</a><a href="api.html#list-message-factory" title="별칭"><span class="kb t">=</span>list_message_factory</a><a href="api.html#list-reorder-message-factory" title="별칭"><span class="kb t">=</span>list_reorder_message_factory</a><a href="api.html#list-context-message-factory" title="별칭"><span class="kb t">=</span>list_context_message_factory</a><a href="api.html#list-config" title="구조체"><span class="kb t">S</span>list_config</a><a href="api.html#list-scrollbar-width" title="상수"><span class="kb ">k</span>list_scrollbar_width</a><a href="api.html#list-indent-step" title="상수"><span class="kb ">k</span>list_indent_step</a><a href="api.html#list-expander-width" title="상수"><span class="kb ">k</span>list_expander_width</a><a href="api.html#list-handle-width" title="상수"><span class="kb ">k</span>list_handle_width</a><a href="api.html#list-element" title="클래스"><span class="kb t">C</span>list_element</a></div>
           </div>
         </div>

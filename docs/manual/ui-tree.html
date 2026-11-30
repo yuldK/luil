@@ -92,7 +92,7 @@
           <h2>게시하면 고치지 않는다</h2>
           <p class="lede">element는 짓는 동안만 바뀔 수 있다. tree로 게시되는 순간부터는 읽기 전용이다.</p>
         </header>
-        <div class="code" data-lang="cpp" data-src="include/luil/ui/ui_element.h:1084-1096" data-path="include/luil/ui/ui_element.h" data-start="1084"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/ui_element.h:1086-1098" data-path="include/luil/ui/ui_element.h" data-start="1086"><script type="text/plain">
     // 모든 화면 요소의 최상위 추상 클래스다.
     // 빌드 중에만 mutable이고 tree로 게시된 뒤에는 불변으로
     // 취급하므로 여러 스레드가 동시에 읽어도 안전하다.
@@ -201,7 +201,7 @@
           <p class="lede">자리를 정하고, 그리고, 맞는지 답하고, 다음에 언제 달라지는지 예고한다. 모두 const이거나 게시 전에만 불린다.</p>
         </header>
         <div class="walk side">
-          <div class="code tall" data-lang="cpp" data-src="include/luil/ui/ui_element.h:1381-1413" data-path="include/luil/ui/ui_element.h" data-start="1381"><script type="text/plain">
+          <div class="code tall" data-lang="cpp" data-src="include/luil/ui/ui_element.h:1383-1415" data-path="include/luil/ui/ui_element.h" data-start="1383"><script type="text/plain">
 
         // 부모가 준 slot 안에서 자기 bounds와 자식 배치를 확정한다.
         virtual void arrange(const arrange_context& context) = 0;
@@ -237,11 +237,11 @@
         [[nodiscard]] virtual std::optional<std::chrono::steady_clock::time_point> next_update(const update_context& context, const interaction_snapshot& interaction) const;
 </script></div>
           <ol class="walk-steps-src">
-            <li data-lines="1381-1383" data-title="arrange — 부모가 자리를 준다">부모가 준 slot(물리 픽셀) 안에서 자기 bounds와 자식의 레이아웃을 확정한다. 게시 전, logic thread의 <code>make_frame</code> 안에서 불린다(<a class="xref" href="layout.html">레이아웃</a>).</li>
-            <li data-lines="1384-1393" data-title="preferred_size — 묻는 컨테이너만">내용이 원하는 크기다. 레이아웃은 여전히 부모가 정하고, 맞춤 열처럼 묻는 컨테이너만 부르는 선택적 질문이다. config만 보고 답한다.</li>
-            <li data-lines="1394-1396" data-title="draw — 상호작용은 인자로">자신과 자식을 그린다. hover·눌림은 element가 갖지 않고 <code>interaction_snapshot</code>으로 받아 자기 id와 비교한다. 그래서 같은 tree를 다른 상호작용으로 다시 그릴 수 있다.</li>
-            <li data-lines="1397-1399" data-title="hit_test — 위에 그린 것부터">좌표를 포함하는 가장 안쪽의 상호작용 대상을 돌려준다. 기본 구현은 자식을 역순으로 찾는다(4.6).</li>
-            <li data-lines="1407-1413" data-title="next_update — 시간 계약">시간이 흘러야 그림이 바뀌는 element(spinner, caret, 토스트의 흐려짐)만 재정의한다. 기본값 nullopt는 "시간이 흘러도 그대로"다. 플랫폼은 tree 전체의 가장 이른 시각에 timer 하나만 건다.</li>
+            <li data-lines="1383-1385" data-title="arrange — 부모가 자리를 준다">부모가 준 slot(물리 픽셀) 안에서 자기 bounds와 자식의 레이아웃을 확정한다. 게시 전, logic thread의 <code>make_frame</code> 안에서 불린다(<a class="xref" href="layout.html">레이아웃</a>).</li>
+            <li data-lines="1386-1395" data-title="preferred_size — 묻는 컨테이너만">내용이 원하는 크기다. 레이아웃은 여전히 부모가 정하고, 맞춤 열처럼 묻는 컨테이너만 부르는 선택적 질문이다. config만 보고 답한다.</li>
+            <li data-lines="1396-1398" data-title="draw — 상호작용은 인자로">자신과 자식을 그린다. hover·눌림은 element가 갖지 않고 <code>interaction_snapshot</code>으로 받아 자기 id와 비교한다. 그래서 같은 tree를 다른 상호작용으로 다시 그릴 수 있다.</li>
+            <li data-lines="1399-1401" data-title="hit_test — 위에 그린 것부터">좌표를 포함하는 가장 안쪽의 상호작용 대상을 돌려준다. 기본 구현은 자식을 역순으로 찾는다(4.6).</li>
+            <li data-lines="1409-1415" data-title="next_update — 시간 계약">시간이 흘러야 그림이 바뀌는 element(spinner, caret, 토스트의 흐려짐)만 재정의한다. 기본값 nullopt는 "시간이 흘러도 그대로"다. 플랫폼은 tree 전체의 가장 이른 시각에 timer 하나만 건다.</li>
           </ol>
         </div>
       </section>
@@ -567,15 +567,15 @@ REQUIRE(tree.unarranged().empty());
         </header>
         <div class="hdr-list">
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/ui_element.h" target="_blank" rel="noopener">include/luil/ui/ui_element.h</a><span class="n">최상위 기호 60</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/ui/ui_element.h" target="_blank" rel="noopener">include/luil/ui/ui_element.h</a><span class="n">최상위 기호 60</span></div>
             <div class="hdr-syms"><a href="api.html#rect-f" title="구조체"><span class="kb t">S</span>rect_f</a><a href="api.html#point-f" title="구조체"><span class="kb t">S</span>point_f</a><a href="api.html#size-f" title="구조체"><span class="kb t">S</span>size_f</a><a href="api.html#bands-outside" title="함수"><span class="kb f">f</span>bands_outside</a><a href="api.html#focus-axis" title="열거형"><span class="kb e">E</span>focus_axis</a><a href="api.html#ui-trigger" title="열거형"><span class="kb e">E</span>ui_trigger</a><a href="api.html#ui-trigger-count" title="상수"><span class="kb ">k</span>ui_trigger_count</a><a href="api.html#ui-action-context" title="구조체"><span class="kb t">S</span>ui_action_context</a><a href="api.html#text-measurer" title="별칭"><span class="kb t">=</span>text_measurer</a><a href="api.html#default-text-measurer" title="함수"><span class="kb f">f</span>default_text_measurer</a><a href="api.html#default-code-text-measurer" title="함수"><span class="kb f">f</span>default_code_text_measurer</a><a href="api.html#styled-text-measurer" title="함수"><span class="kb f">f</span>styled_text_measurer</a><a href="api.html#text-span-query" title="구조체"><span class="kb t">S</span>text_span_query</a><a href="api.html#text-input-snapshot" title="구조체"><span class="kb t">S</span>text_input_snapshot</a><a href="api.html#text-caret-position" title="구조체"><span class="kb t">S</span>text_caret_position</a><a href="api.html#ui-action" title="별칭"><span class="kb t">=</span>ui_action</a><a href="api.html#make-message-action" title="함수"><span class="kb f">f</span>make_message_action</a><a href="api.html#access-handler" title="별칭"><span class="kb t">=</span>access_handler</a><a href="api.html#key-handler" title="별칭"><span class="kb t">=</span>key_handler</a><a href="api.html#drag-payload" title="구조체"><span class="kb t">S</span>drag_payload</a><a href="api.html#drag-release" title="구조체"><span class="kb t">S</span>drag_release</a><a href="api.html#drag-source" title="구조체"><span class="kb t">S</span>drag_source</a><a href="api.html#drop-side" title="열거형"><span class="kb e">E</span>drop_side</a><a href="api.html#drop-target" title="구조체"><span class="kb t">S</span>drop_target</a><a href="api.html#drop-hit-result" title="구조체"><span class="kb t">S</span>drop_hit_result</a><a href="api.html#drag-velocity" title="구조체"><span class="kb t">S</span>drag_velocity</a><a href="api.html#pointer-drag-target" title="구조체"><span class="kb t">S</span>pointer_drag_target</a><a href="api.html#value-step" title="열거형"><span class="kb e">E</span>value_step</a><a href="api.html#key-step-context" title="구조체"><span class="kb t">S</span>key_step_context</a><a href="api.html#key-step-target" title="구조체"><span class="kb t">S</span>key_step_target</a><a href="api.html#scroll-axis" title="열거형"><span class="kb e">E</span>scroll_axis</a><a href="api.html#zoom-point" title="구조체"><span class="kb t">S</span>zoom_point</a><a href="api.html#zoom-wheel-mode" title="열거형"><span class="kb e">E</span>zoom_wheel_mode</a><a href="api.html#zoom-edge-swipe" title="구조체"><span class="kb t">S</span>zoom_edge_swipe</a><a href="api.html#zoom-edge-swipe-config" title="구조체"><span class="kb t">S</span>zoom_edge_swipe_config</a><a href="api.html#zoom-source" title="구조체"><span class="kb t">S</span>zoom_source</a><a href="api.html#ink-phase" title="열거형"><span class="kb e">E</span>ink_phase</a><a href="api.html#ink-sample" title="구조체"><span class="kb t">S</span>ink_sample</a><a href="api.html#ink-input" title="구조체"><span class="kb t">S</span>ink_input</a><a href="api.html#ink-source" title="구조체"><span class="kb t">S</span>ink_source</a><span class="more">외 20개</span></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/ui_element_id.h" target="_blank" rel="noopener">include/luil/ui/ui_element_id.h</a><span class="n">최상위 기호 4</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/ui/ui_element_id.h" target="_blank" rel="noopener">include/luil/ui/ui_element_id.h</a><span class="n">최상위 기호 4</span></div>
             <div class="hdr-syms"><a href="api.html#ui-element-kind" title="열거형"><span class="kb e">E</span>ui_element_kind</a><a href="api.html#application-element-kind" title="함수"><span class="kb f">f</span>application_element_kind</a><a href="api.html#is-application-element-kind" title="함수"><span class="kb f">f</span>is_application_element_kind</a><a href="api.html#ui-element-id" title="구조체"><span class="kb t">S</span>ui_element_id</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/ui_tree.h" target="_blank" rel="noopener">include/luil/ui/ui_tree.h</a><span class="n">최상위 기호 11</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/ui/ui_tree.h" target="_blank" rel="noopener">include/luil/ui/ui_tree.h</a><span class="n">최상위 기호 11</span></div>
             <div class="hdr-syms"><a href="api.html#focus-group-scope" title="구조체"><span class="kb t">S</span>focus_group_scope</a><a href="api.html#drag-overlay-plan" title="구조체"><span class="kb t">S</span>drag_overlay_plan</a><a href="api.html#plan-drag-overlay" title="함수"><span class="kb f">f</span>plan_drag_overlay</a><a href="api.html#drag-ghost-label" title="구조체"><span class="kb t">S</span>drag_ghost_label</a><a href="api.html#drag-ghost-label-of" title="함수"><span class="kb f">f</span>drag_ghost_label_of</a><a href="api.html#detached-drag-ghost-width" title="상수"><span class="kb ">k</span>detached_drag_ghost_width</a><a href="api.html#detached-drag-ghost-height" title="상수"><span class="kb ">k</span>detached_drag_ghost_height</a><a href="api.html#draw-detached-drag-ghost" title="함수"><span class="kb f">f</span>draw_detached_drag_ghost</a><a href="api.html#tooltip-placement" title="구조체"><span class="kb t">S</span>tooltip_placement</a><a href="api.html#ui-tree" title="클래스"><span class="kb t">C</span>ui_tree</a><a href="api.html#make-arranged-tree" title="함수"><span class="kb f">f</span>make_arranged_tree</a></div>
           </div>
         </div>

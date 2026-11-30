@@ -271,7 +271,7 @@
           <p class="lede">105줄 안에 맞춤 측정, 고정 합, 유연 분배, 주축 정렬, 교차축 정렬이 차례로 들어 있다.</p>
         </header>
         <div class="walk side">
-          <div class="code tall" data-lang="cpp" data-src="src/ui/stack_element.cpp:58-162" data-path="src/ui/stack_element.cpp" data-start="58"><script type="text/plain">
+          <div class="code tall" data-lang="cpp" data-src="src/ui/stack_element.cpp:61-165" data-path="src/ui/stack_element.cpp" data-start="61"><script type="text/plain">
     void stack_element::arrange(const arrange_context& context)
     {
         set_bounds(context.slot);
@@ -379,14 +379,14 @@
     }
 </script></div>
           <ol class="walk-steps-src">
-            <li data-lines="58-62" data-title="자기 bounds부터">계약의 첫걸음이다. 빈 stack은 자기 bounds만 잡고 끝난다.</li>
-            <li data-lines="64-71" data-title="padding을 빼고 두 축을 정한다">padding에 scale을 곱해 안쪽 영역을 구한다. padding이 slot보다 커서 음수가 되어도 다듬지 않는다. 주축은 쌓는 방향, 교차축은 그와 직각이다.</li>
-            <li data-lines="73-80" data-title="맞춤 항목만 묻는다">맞춤(<code>fit</code>) 항목에게만 원하는 크기를 묻는다. 가로 stack은 폭 제한 없이, 세로 stack은 교차 폭에서 묻는다. 여러 줄 텍스트가 그 폭에서 접히기 때문이다.</li>
-            <li data-lines="83-96" data-title="고정 합과 남은 자리">간격은 항목 수 − 1번 들어가고, gap도 항목으로 센다. 고정·맞춤 길이를 더해 빼고 남은 자리를 구한다. 음수면 0이다.</li>
-            <li data-lines="98-119" data-title="유연 항목의 분배">하한·상한도 물리로 바꿔 <code>distribute_flexible</code>에 넘긴다(<a class="xref" href="#s6">비율 분배</a>). 하한에 걸린 항목의 부족분은 다른 유연 항목의 몫에서 나온다.</li>
-            <li data-lines="121-129" data-title="정렬은 남는 자리가 있을 때만">유연 항목이 남는 자리를 다 가져가므로 정렬은 유연 항목이 없거나 모두 상한에 섰을 때만 뜻이 있다. free는 음수로 내려가지 않아, 넘칠 때 가운데 정렬이 여백 밖으로 새지 않는다.</li>
-            <li data-lines="131-151" data-title="교차축 길이와 자리">교차 길이를 주면 그 길이, 아니면 남는 폭을 다 채운다. <code>stretch</code>는 지정한 교차 길이를 늘리지 않는다. 그때는 start와 같다.</li>
-            <li data-lines="152-161" data-title="자식에게 slot을 내려 준다">slot을 만들어 <code>for_child</code>로 자식의 <code>arrange</code>를 부르고 offset을 늘린다. gap 항목은 자식이 없어 offset만 늘린다.</li>
+            <li data-lines="61-65" data-title="자기 bounds부터">계약의 첫걸음이다. 빈 stack은 자기 bounds만 잡고 끝난다.</li>
+            <li data-lines="67-74" data-title="padding을 빼고 두 축을 정한다">padding에 scale을 곱해 안쪽 영역을 구한다. padding이 slot보다 커서 음수가 되어도 다듬지 않는다. 주축은 쌓는 방향, 교차축은 그와 직각이다.</li>
+            <li data-lines="76-83" data-title="맞춤 항목만 묻는다">맞춤(<code>fit</code>) 항목에게만 원하는 크기를 묻는다. 가로 stack은 폭 제한 없이, 세로 stack은 교차 폭에서 묻는다. 여러 줄 텍스트가 그 폭에서 접히기 때문이다.</li>
+            <li data-lines="86-99" data-title="고정 합과 남은 자리">간격은 항목 수 − 1번 들어가고, gap도 항목으로 센다. 고정·맞춤 길이를 더해 빼고 남은 자리를 구한다. 음수면 0이다.</li>
+            <li data-lines="101-122" data-title="유연 항목의 분배">하한·상한도 물리로 바꿔 <code>distribute_flexible</code>에 넘긴다(<a class="xref" href="#s6">비율 분배</a>). 하한에 걸린 항목의 부족분은 다른 유연 항목의 몫에서 나온다.</li>
+            <li data-lines="124-132" data-title="정렬은 남는 자리가 있을 때만">유연 항목이 남는 자리를 다 가져가므로 정렬은 유연 항목이 없거나 모두 상한에 섰을 때만 뜻이 있다. free는 음수로 내려가지 않아, 넘칠 때 가운데 정렬이 여백 밖으로 새지 않는다.</li>
+            <li data-lines="134-154" data-title="교차축 길이와 자리">교차 길이를 주면 그 길이, 아니면 남는 폭을 다 채운다. <code>stretch</code>는 지정한 교차 길이를 늘리지 않는다. 그때는 start와 같다.</li>
+            <li data-lines="155-164" data-title="자식에게 slot을 내려 준다">slot을 만들어 <code>for_child</code>로 자식의 <code>arrange</code>를 부르고 offset을 늘린다. gap 항목은 자식이 없어 offset만 늘린다.</li>
           </ol>
         </div>
       </section>
@@ -477,7 +477,7 @@
           <p class="lede">항목의 길이를 이름 없는 float 세 개로 받던 시절, 가로 stack의 버튼들이 60px 넘게 줄 밖으로 삐져나가도 아무도 알아채지 못했다.</p>
         </header>
         <div class="walk side">
-          <div class="code tall" data-lang="cpp" data-src="include/luil/ui/stack_element.h:57-94" data-path="include/luil/ui/stack_element.h" data-start="57"><script type="text/plain">
+          <div class="code tall" data-lang="cpp" data-src="include/luil/ui/stack_element.h:58-95" data-path="include/luil/ui/stack_element.h" data-start="58"><script type="text/plain">
     // 한 항목의 배치 설정이다 (길이는 전부 논리 픽셀).
     //
     // 항목 쪽 값을 여기 모으는 이유는 **이름 없는 float가 늘면 부르는 쪽에서 무슨
@@ -518,11 +518,11 @@
     };
 </script></div>
           <ol class="walk-steps-src">
-            <li data-lines="57-63" data-title="지정 초기화가 오류를 쓸 수 없게 한다">세 번째 인자였던 <code>cross_length</code>가 세로 stack의 습관인 (높이, 폭) 순서로 가로 stack에 적혀 있었다. <code>{ .length = 96.0f, .cross_length = 30.0f }</code>처럼 이름을 쓰게 하면 그 실수는 애초에 쓸 수 없다. <a class="xref" href="overview.html">luil 개요</a> 문서의 hello 버튼도 이 꼴로 담는다.</li>
-            <li data-lines="65-66" data-title="없음은 언제나 0">한 구조체 안에서 "없음"을 말하는 법이 둘(<code>0</code>과 <code>std::optional</code>)이 되면 안 된다.</li>
-            <li data-lines="69-74" data-title="length·weight·cross_length"><code>weight &gt; 0</code>이면 유연 항목이고 <code>length</code>는 쓰지 않는다. 교차 길이가 0이면 남는 폭을 다 채운다.</li>
-            <li data-lines="75-88" data-title="하한과 상한은 유연 항목만">고정 항목은 <code>length</code>가 이미 하한이자 상한이다. 레이아웃이 그것을 다시 흥정하면 "길이는 담을 때 정한다"가 거짓이 된다.</li>
-            <li data-lines="89-93" data-title="fit — 묻는 항목">주축 길이를 자식의 원하는 크기로 잰다. 답하지 않는 자식은 0이다.</li>
+            <li data-lines="58-64" data-title="지정 초기화가 오류를 쓸 수 없게 한다">세 번째 인자였던 <code>cross_length</code>가 세로 stack의 습관인 (높이, 폭) 순서로 가로 stack에 적혀 있었다. <code>{ .length = 96.0f, .cross_length = 30.0f }</code>처럼 이름을 쓰게 하면 그 실수는 애초에 쓸 수 없다. <a class="xref" href="overview.html">luil 개요</a> 문서의 hello 버튼도 이 꼴로 담는다.</li>
+            <li data-lines="66-67" data-title="없음은 언제나 0">한 구조체 안에서 "없음"을 말하는 법이 둘(<code>0</code>과 <code>std::optional</code>)이 되면 안 된다.</li>
+            <li data-lines="70-75" data-title="length·weight·cross_length"><code>weight &gt; 0</code>이면 유연 항목이고 <code>length</code>는 쓰지 않는다. 교차 길이가 0이면 남는 폭을 다 채운다.</li>
+            <li data-lines="76-89" data-title="하한과 상한은 유연 항목만">고정 항목은 <code>length</code>가 이미 하한이자 상한이다. 레이아웃이 그것을 다시 흥정하면 "길이는 담을 때 정한다"가 거짓이 된다.</li>
+            <li data-lines="90-94" data-title="fit — 묻는 항목">주축 길이를 자식의 원하는 크기로 잰다. 답하지 않는 자식은 0이다.</li>
           </ol>
         </div>
       </section>
@@ -548,7 +548,7 @@
           </table>
         </div>
         <div class="walk side">
-          <div class="code" data-lang="cpp" data-src="src/ui/scroll_view_element.cpp:50-80" data-path="src/ui/scroll_view_element.cpp" data-start="50"><script type="text/plain">
+          <div class="code" data-lang="cpp" data-src="src/ui/scroll_view_element.cpp:52-82" data-path="src/ui/scroll_view_element.cpp" data-start="52"><script type="text/plain">
     void scroll_view_element::arrange(const arrange_context& context)
     {
         const float scale { context.scale > 0.0f ? context.scale : 1.0f };
@@ -582,10 +582,10 @@
     }
 </script></div>
           <ol class="walk-steps-src">
-            <li data-lines="52-55" data-title="창은 받은 slot 그대로">viewport는 받은 slot(물리)이다.</li>
-            <li data-lines="57-63" data-title="다듬는 식은 앱과 한 벌">넘치는 만큼만 흘릴 수 있다. 앱이 tree를 짓기 전에 쓰는 공개 함수 <code>clamp_scroll</code>과 같은 식이라 스크롤바와 내용이 어긋나지 않는다. 식이 두 벌이 되면 반드시 어긋난다.</li>
-            <li data-lines="68-75" data-title="내용을 흘러간 만큼 위로">내용은 offset × scale만큼 위로 올린 자리에 통째로 놓인다. 내용이 받은 slot으로 보이는 범위를 알 수 있어 가상화가 여기서 가능해진다.</li>
-            <li data-lines="76-79" data-title="문맥을 새로 짓는 유일한 자리">다른 컨테이너는 모두 <code>for_child</code>로 잇는다. 세로 스크롤 창만 scroll_offset을 자기 값으로 바꾸고 surface를 비운다. 아래의 sticky 머리행이 가장 가까운 스크롤 창의 값을 봐야 하기 때문이다.</li>
+            <li data-lines="54-57" data-title="창은 받은 slot 그대로">viewport는 받은 slot(물리)이다.</li>
+            <li data-lines="59-65" data-title="다듬는 식은 앱과 한 벌">넘치는 만큼만 흘릴 수 있다. 앱이 tree를 짓기 전에 쓰는 공개 함수 <code>clamp_scroll</code>과 같은 식이라 스크롤바와 내용이 어긋나지 않는다. 식이 두 벌이 되면 반드시 어긋난다.</li>
+            <li data-lines="70-77" data-title="내용을 흘러간 만큼 위로">내용은 offset × scale만큼 위로 올린 자리에 통째로 놓인다. 내용이 받은 slot으로 보이는 범위를 알 수 있어 가상화가 여기서 가능해진다.</li>
+            <li data-lines="78-81" data-title="문맥을 새로 짓는 유일한 자리">다른 컨테이너는 모두 <code>for_child</code>로 잇는다. 세로 스크롤 창만 scroll_offset을 자기 값으로 바꾸고 surface를 비운다. 아래의 sticky 머리행이 가장 가까운 스크롤 창의 값을 봐야 하기 때문이다.</li>
           </ol>
         </div>
       </section>
@@ -784,7 +784,7 @@
         </header>
         <div class="hdr-list">
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/layout_metrics.h" target="_blank" rel="noopener">include/luil/ui/layout_metrics.h</a><span class="n">최상위 기호 9</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/ui/layout_metrics.h" target="_blank" rel="noopener">include/luil/ui/layout_metrics.h</a><span class="n">최상위 기호 9</span></div>
             <div class="hdr-syms"><a href="api.html#window-width-class" title="열거형"><span class="kb e">E</span>window_width_class</a><a href="api.html#window-width-breakpoints" title="구조체"><span class="kb t">S</span>window_width_breakpoints</a><a href="api.html#classify-window-width" title="함수"><span class="kb f">f</span>classify_window_width</a><a href="api.html#edge-insets" title="구조체"><span class="kb t">S</span>edge_insets</a><a href="api.html#layout-alignment" title="열거형"><span class="kb e">E</span>layout_alignment</a><a href="api.html#align-within" title="함수"><span class="kb f">f</span>align_within</a><a href="api.html#scroll-edges" title="구조체"><span class="kb t">S</span>scroll_edges</a><a href="api.html#clamp-scroll" title="함수"><span class="kb f">f</span>clamp_scroll</a><a href="api.html#scroll-delta-to-reveal" title="함수"><span class="kb f">f</span>scroll_delta_to_reveal</a></div>
           </div>
         </div>

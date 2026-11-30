@@ -267,7 +267,7 @@
         return luil::focus_request { .id = focus_revision_, .surface = focus_surface_, .target = focus_target_ };
     }
 </script></div>
-        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1016-1022,1031" data-path="examples/demo_main.cpp" data-start="1016"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1020-1026,1035" data-path="examples/demo_main.cpp" data-start="1020"><script type="text/plain">
                 if (const auto request { popups_.make_focus_request() }; request.has_value() && request->id != seen_popups_focus_)
                 {
                     seen_popups_focus_ = request->id;
@@ -275,7 +275,7 @@
                     focus_->id = ++focus_revision_;
                     popups_focus_id_ = focus_->id;
                 }
-⋯@1031
+⋯@1035
                 frame->focus = focus_;
 </script></div>
         <div class="prose">
@@ -304,18 +304,18 @@
           </ol>
           <p>데모의 이 흐름은 코어 테스트가 잠근다. <code>tests/demo_gallery_tests.cpp</code>의 테스트 하나가 상태 줄, 날 이름, 키가 싣는 포커스 요청, 클릭, 범위 끝에서 멈추는 것을 차례로 본다. 발췌의 <code>deliver_all</code>은 달력이 낸 액션을 페이지의 <code>handle</code>에 전하고, <code>grid_key</code>는 격자의 키 처리기에 키를 넣고, <code>send</code>는 메시지를 페이지에 바로 넣는다.</p>
         </div>
-        <div class="code" data-lang="cpp" data-src="tests/demo_gallery_tests.cpp:2008-2012,2021-2024,2026-2033,2035-2042" data-path="tests/demo_gallery_tests.cpp" data-start="2008"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="tests/demo_gallery_tests.cpp:2014-2018,2027-2030,2032-2039,2041-2048" data-path="tests/demo_gallery_tests.cpp" data-start="2014"><script type="text/plain">
 TEST_CASE("The inline calendar reads its chosen day and cursor back and blocks the weekend", "[demo][popups][date-picker]")
 {
     demo::popups_page page {};
     auto tree { arranged(page.build(800.0f, 2000.0f, 1.0f), 800.0f, 2000.0f) };
     REQUIRE(label_text(tree, u8"popups/calendar-state") == u8"고른 날: 2026-11-03 · 커서: 2026-11-10");
-⋯@2021
+⋯@2027
     REQUIRE(inline_day(11, 3)->accessibility().name == u8"2026년 11월 3일 화요일, 오늘");
     REQUIRE(inline_day(11, 7)->accessibility().name == u8"2026년 11월 7일 토요일, 고를 수 없음");
     REQUIRE(inline_day(11, 7)->action(luil::ui_trigger::left_click) == nullptr);
     REQUIRE(inline_day(11, 10)->tab_stop());
-⋯@2026
+⋯@2032
     // 키는 인라인 달력의 커서를 옮기고 주 창의 그 날로 초점을 옮긴다.
     deliver_all(page, grid_key(tree, u8"popups/calendar", luil::key_code::arrow_down));
     const std::optional<luil::focus_request> focus { page.make_focus_request() };
@@ -324,7 +324,7 @@ TEST_CASE("The inline calendar reads its chosen day and cursor back and blocks t
     REQUIRE(focus->target == luil::calendar_element::day_id(u8"popups/calendar", demo_date(2026, 11, 17)));
     tree = arranged(page.build(800.0f, 2000.0f, 1.0f), 800.0f, 2000.0f);
     REQUIRE(label_text(tree, u8"popups/calendar-state") == u8"고른 날: 2026-11-03 · 커서: 2026-11-17");
-⋯@2035
+⋯@2041
     // 평일을 누르면 커서와 고른 날이 그 날이다. 범위(오늘 뒤 60일) 끝에서는 멈춘다.
     deliver_all(page, click_of(*inline_day(11, 12)));
     tree = arranged(page.build(800.0f, 2000.0f, 1.0f), 800.0f, 2000.0f);

@@ -95,7 +95,7 @@
         <div class="prose"><p>머무름 메시지는 열림 여부를, 영역 메시지는 표시 여부를 싣는다. 둘 다 "이 상태로 하라"는 절대 값이라 같은 메시지가 거듭 와도 결과가 같다.</p></div>
 
         <h3>2. 카드에 머무름을 단다</h3>
-        <div class="code" data-lang="cpp" data-src="examples/demo/gallery_page.cpp:616-630" data-path="examples/demo/gallery_page.cpp" data-start="616"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo/gallery_page.cpp:621-635" data-path="examples/demo/gallery_page.cpp" data-start="621"><script type="text/plain">
         // 머무름: 카드 위에 0.35초 머무르면 미리보기가 열리고, 떠나거나 누르면 닫힌다.
         luil::panel_config card_config {};
         card_config.corner_radius = 6.0f;
@@ -122,7 +122,7 @@
         </div>
 
         <h3>3. 띠에 호버 영역을 단다</h3>
-        <div class="code" data-lang="cpp" data-src="examples/demo/gallery_page.cpp:645-649" data-path="examples/demo/gallery_page.cpp" data-start="645"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo/gallery_page.cpp:650-654" data-path="examples/demo/gallery_page.cpp" data-start="650"><script type="text/plain">
         reveal_region->set_hover_region(luil::hover_region_target {
             .on_enter = [] { return luil::make_app_action(gallery_toolbar_intent { true }); },
             .on_leave = [] { return luil::make_app_action(gallery_toolbar_intent { false }); },
@@ -156,7 +156,7 @@
         </div>
 
         <h3>5. 미리보기 판을 popup으로 띄운다면</h3>
-        <div class="code" data-lang="cpp" data-src="examples/tool_window/main.cpp:207-230" data-path="examples/tool_window/main.cpp" data-start="207"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/tool_window/main.cpp:209-234" data-path="examples/tool_window/main.cpp" data-start="209"><script type="text/plain">
             // 창 오른쪽 곁의 세부 정보 카드다. 머무름으로도 선다.
             if (detail_ || dwell_)
             {
@@ -171,11 +171,13 @@
                 lines->add(make_label(u8"detail-body", u8"This card stands beside the window."), 18.0f);
                 popup.tree = make_popup_tree(popup.width, popup.height, scale, std::move(lines));
                 const bool from_dwell { dwell_ && detail_ == false };
+                // 남기려면 빈 액션(std::monostate)을 돌려준다. 빈 `app_message`는 메시지 하나로 나가 그 frame에 "닫자고 했다"로
+                // 남고 Esc를 삼킨다 (`take_popup_dismiss_action`).
                 popup.dismiss = [from_dwell](const luil::popup_dismiss_reason reason) -> luil::input_action {
                     if (from_dwell)
-                        return luil::app_message {};
+                        return {};
                     if (reason == luil::popup_dismiss_reason::surface_moved || reason == luil::popup_dismiss_reason::surface_resized)
-                        return luil::app_message {};
+                        return {};
                     return luil::app_message { detail_intent { false } };
                 };
                 popup.placed = [](const luil::rect_f& bounds) { return luil::app_message { placed_intent { u8"detail", bounds } }; };

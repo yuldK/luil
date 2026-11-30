@@ -157,7 +157,7 @@
         animation_ = luil::load_animated_image_file(open->path, options, picture_error_);
         playback_ = animation_.valid() ? luil::image_playback { .started = std::chrono::steady_clock::now() } : luil::image_playback {};
 </script></div>
-        <div class="code" data-lang="cpp" data-src="examples/demo/images_page.cpp:463-465" data-path="examples/demo/images_page.cpp" data-start="463"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo/images_page.cpp:466-468" data-path="examples/demo/images_page.cpp" data-start="466"><script type="text/plain">
         auto picture { std::make_unique<luil::layer_element>(luil::ui_element_id { kind_layout, u8"images-picture" }) };
         picture->add(std::make_unique<luil::image_element>(luil::ui_element_id { kind_image_preview, u8"image" },
             luil::image_config { .fit = luil::image_fit::contain, .description = picture_name_, .animation = animation_, .playback = playback_ }));
@@ -196,7 +196,7 @@
         </div>
 
         <h3 id="usage-network">HTTP로 받은 이미지 그리기</h3>
-        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1102-1104" data-path="examples/demo_main.cpp" data-start="1102"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1106-1108" data-path="examples/demo_main.cpp" data-start="1106"><script type="text/plain">
                 // **밖에서 오는 그림에는 상한을 건다** (http_body.h의 그 문단).
                 // 미리 보기 칸이 커질 수 있는 만큼만 잡으면 장 수가 곱해져도 안전하다.
                 outgoing.parse.image.decode = { .max_width = 1600, .max_height = 1600 };
@@ -297,7 +297,7 @@ namespace sample {
         </header>
 
         <h3 id="config-image"><code>image_config</code></h3>
-        <div class="code tall" data-lang="cpp" data-src="include/luil/ui/image_element.h:304-380" data-path="include/luil/ui/image_element.h" data-start="304"><script type="text/plain">
+        <div class="code tall" data-lang="cpp" data-src="include/luil/ui/image_element.h:305-381" data-path="include/luil/ui/image_element.h" data-start="305"><script type="text/plain">
     struct image_config
     {
         ui_image image {};
@@ -394,7 +394,7 @@ namespace sample {
         <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">지정 초기화는 선언 순서를 따른다</span><code>animation</code>·<code>playback</code>·<code>source</code>·<code>sampling</code>·<code>lottie</code>는 꼬리에 있다. <code class="free">{ .fit = …, .description = …, .animation = …, .playback = … }</code>처럼 선언 순서대로 적어야 컴파일된다.</div></div>
 
         <h3 id="config-fit"><code>image_fit</code>과 <code>image_sampling</code></h3>
-        <div class="code" data-lang="cpp" data-src="include/luil/ui/image_element.h:273-302" data-path="include/luil/ui/image_element.h" data-start="273"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/image_element.h:274-303" data-path="include/luil/ui/image_element.h" data-start="274"><script type="text/plain">
     // 이미지를 칸에 맞추는 방식이다.
     enum class image_fit
     {
@@ -428,7 +428,7 @@ namespace sample {
 </script></div>
 
         <h3 id="config-playback"><code>image_playback</code></h3>
-        <div class="code tall" data-lang="cpp" data-src="include/luil/ui/image_element.h:166-208" data-path="include/luil/ui/image_element.h" data-start="166"><script type="text/plain">
+        <div class="code tall" data-lang="cpp" data-src="include/luil/ui/image_element.h:167-209" data-path="include/luil/ui/image_element.h" data-start="167"><script type="text/plain">
     struct image_playback
     {
         // 재생이 시작한 시각이다.
@@ -937,7 +937,7 @@ namespace sample {
             <thead><tr><th>항목</th><th>값</th><th>근거</th></tr></thead>
             <tbody>
               <tr><td>Tab 자리</td><td>아니다. <code>interactive()</code>·<code>tab_stop()</code>이 거짓이고 커서는 <code>inherit</code>다</td><td><code>image_element_tests.cpp:290</code></td></tr>
-              <tr><td>누르는 이미지</td><td>앱이 <code>set_action</code>으로 <code>left_click</code> 액션을 걸면 "누를 수 있으면 Tab 자리" 규칙을 탄다. Space·Enter도 버튼과 같은 길로 실행된다</td><td><code>image_element.h:410</code></td></tr>
+              <tr><td>누르는 이미지</td><td>앱이 <code>set_action</code>으로 <code>left_click</code> 액션을 걸면 "누를 수 있으면 Tab 자리" 규칙을 탄다. Space·Enter도 버튼과 같은 길로 실행된다</td><td><code>image_element.h:411</code></td></tr>
               <tr><td>역할 · 이름</td><td><code>description</code>이 있으면 <code>image</code>와 그 텍스트. 비면 역할 <code>none</code>으로 접힌다 (HTML의 빈 <code>alt</code>와 같은 관례)</td><td><code>image_element.cpp:638</code>, <code>accessibility_tests.cpp:466</code></td></tr>
               <tr><td>상태 · 값</td><td>싣지 않는다. 움직이는지, 몇 번째 장인지는 읽히지 않는다</td><td><code>image_element.cpp:638</code></td></tr>
             </tbody>
@@ -997,7 +997,7 @@ namespace sample {
 
         <h3>이미지가 보이지 않는다</h3>
         <dl class="fix">
-          <dt>원인</dt><dd>빈 이미지는 아무것도 그리지 않는다 — 자리 표시도 오류 아이콘도 없다. 디코딩이 실패했거나, <code>add_fit</code>으로 담아 칸이 0이 되었다. <code>image_element</code>는 원하는 크기를 답하지 않아 맞춤 컨테이너에서 0이다 (<code>ui_element.h:1390</code>).</dd>
+          <dt>원인</dt><dd>빈 이미지는 아무것도 그리지 않는다 — 자리 표시도 오류 아이콘도 없다. 디코딩이 실패했거나, <code>add_fit</code>으로 담아 칸이 0이 되었다. <code>image_element</code>는 원하는 크기를 답하지 않아 맞춤 컨테이너에서 0이다 (<code>ui_element.h:1392</code>).</dd>
           <dt>해결</dt><dd>실패면 <code>image_decode_error</code>의 까닭을 텍스트로 보인다. 담을 때는 고정 길이나 <code>add_flexible</code>로 칸을 준다.</dd>
           <dt>확인</dt><dd>이미지의 <code>valid()</code>가 참이고, arrange 뒤 element의 <code>bounds()</code> 폭과 높이가 0보다 크다.</dd>
         </dl>
@@ -1138,23 +1138,23 @@ namespace sample {
         </header>
         <div class="hdr-list">
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/clipboard_image.h" target="_blank" rel="noopener">include/luil/ui/clipboard_image.h</a><span class="n">최상위 기호 2</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/ui/clipboard_image.h" target="_blank" rel="noopener">include/luil/ui/clipboard_image.h</a><span class="n">최상위 기호 2</span></div>
             <div class="hdr-syms"><a href="api.html#max-clipboard-image-bytes" title="상수"><span class="kb ">k</span>max_clipboard_image_bytes</a><a href="api.html#decode-clipboard-image" title="함수"><span class="kb f">f</span>decode_clipboard_image</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/image_decode.h" target="_blank" rel="noopener">include/luil/ui/image_decode.h</a><span class="n">최상위 기호 22</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/ui/image_decode.h" target="_blank" rel="noopener">include/luil/ui/image_decode.h</a><span class="n">최상위 기호 22</span></div>
             <div class="hdr-syms"><a href="api.html#image-incomplete-policy" title="열거형"><span class="kb e">E</span>image_incomplete_policy</a><a href="api.html#image-downscale" title="열거형"><span class="kb e">E</span>image_downscale</a><a href="api.html#image-downscale-cancel-rows" title="상수"><span class="kb ">k</span>image_downscale_cancel_rows</a><a href="api.html#image-decode-options" title="구조체"><span class="kb t">S</span>image_decode_options</a><a href="api.html#image-pixel-size" title="구조체"><span class="kb t">S</span>image_pixel_size</a><a href="api.html#decoded-image-size" title="함수"><span class="kb f">f</span>decoded_image_size</a><a href="api.html#image-decode-error-kind" title="열거형"><span class="kb e">E</span>image_decode_error_kind</a><a href="api.html#image-decode-error" title="구조체"><span class="kb t">S</span>image_decode_error</a><a href="api.html#load-image-file" title="함수"><span class="kb f">f</span>load_image_file</a><a href="api.html#decode-image-bytes" title="함수"><span class="kb f">f</span>decode_image_bytes</a><a href="api.html#load-animated-image-file" title="함수"><span class="kb f">f</span>load_animated_image_file</a><a href="api.html#decode-animated-image-bytes" title="함수"><span class="kb f">f</span>decode_animated_image_bytes</a><a href="api.html#downscale-image" title="함수"><span class="kb f">f</span>downscale_image</a><a href="api.html#image-frame-table" title="구조체"><span class="kb t">S</span>image_frame_table</a><a href="api.html#read-image-frames-file" title="함수"><span class="kb f">f</span>read_image_frames_file</a><a href="api.html#read-image-frames-bytes" title="함수"><span class="kb f">f</span>read_image_frames_bytes</a><a href="api.html#load-image-frame-file" title="함수"><span class="kb f">f</span>load_image_frame_file</a><a href="api.html#decode-image-frame-bytes" title="함수"><span class="kb f">f</span>decode_image_frame_bytes</a><a href="api.html#load-svg-file" title="함수"><span class="kb f">f</span>load_svg_file</a><a href="api.html#decode-svg-bytes" title="함수"><span class="kb f">f</span>decode_svg_bytes</a><a href="api.html#load-lottie-file" title="함수"><span class="kb f">f</span>load_lottie_file</a><a href="api.html#decode-lottie-bytes" title="함수"><span class="kb f">f</span>decode_lottie_bytes</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/image_element.h" target="_blank" rel="noopener">include/luil/ui/image_element.h</a><span class="n">최상위 기호 19</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/ui/image_element.h" target="_blank" rel="noopener">include/luil/ui/image_element.h</a><span class="n">최상위 기호 19</span></div>
             <div class="hdr-syms"><a href="api.html#image-plays-forever" title="상수"><span class="kb ">k</span>image_plays_forever</a><a href="api.html#animation-frame-too-fast" title="상수"><span class="kb ">k</span>animation_frame_too_fast</a><a href="api.html#animation-frame-minimum" title="상수"><span class="kb ">k</span>animation_frame_minimum</a><a href="api.html#make-animated-image" title="함수"><span class="kb f">f</span>make_animated_image</a><a href="api.html#ui-animated-image" title="클래스"><span class="kb t">C</span>ui_animated_image</a><a href="api.html#ui-lottie" title="클래스"><span class="kb t">C</span>ui_lottie</a><a href="api.html#image-playback" title="구조체"><span class="kb t">S</span>image_playback</a><a href="api.html#playback-elapsed" title="함수"><span class="kb f">f</span>playback_elapsed</a><a href="api.html#playback-resumed" title="함수"><span class="kb f">f</span>playback_resumed</a><a href="api.html#animation-frame" title="구조체"><span class="kb t">S</span>animation_frame</a><a href="api.html#animation-frame-at" title="함수"><span class="kb f">f</span>animation_frame_at</a><a href="api.html#lottie-frame" title="구조체"><span class="kb t">S</span>lottie_frame</a><a href="api.html#lottie-frame-at" title="함수"><span class="kb f">f</span>lottie_frame_at</a><a href="api.html#image-fit" title="열거형"><span class="kb e">E</span>image_fit</a><a href="api.html#image-sampling" title="열거형"><span class="kb e">E</span>image_sampling</a><a href="api.html#image-config" title="구조체"><span class="kb t">S</span>image_config</a><a href="api.html#image-destination" title="함수"><span class="kb f">f</span>image_destination</a><a href="api.html#image-source-rect" title="함수"><span class="kb f">f</span>image_source_rect</a><a href="api.html#image-element" title="클래스"><span class="kb t">C</span>image_element</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/image_encode.h" target="_blank" rel="noopener">include/luil/ui/image_encode.h</a><span class="n">최상위 기호 7</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/ui/image_encode.h" target="_blank" rel="noopener">include/luil/ui/image_encode.h</a><span class="n">최상위 기호 7</span></div>
             <div class="hdr-syms"><a href="api.html#encode-png" title="함수"><span class="kb f">f</span>encode_png</a><a href="api.html#encode-jpeg" title="함수"><span class="kb f">f</span>encode_jpeg</a><a href="api.html#encode-webp" title="함수"><span class="kb f">f</span>encode_webp</a><a href="api.html#encode-webp-lossless" title="함수"><span class="kb f">f</span>encode_webp_lossless</a><a href="api.html#webp-size-limit-options" title="구조체"><span class="kb t">S</span>webp_size_limit_options</a><a href="api.html#webp-size-limit-result" title="구조체"><span class="kb t">S</span>webp_size_limit_result</a><a href="api.html#encode-webp-within" title="함수"><span class="kb f">f</span>encode_webp_within</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/ui_image.h" target="_blank" rel="noopener">include/luil/ui/ui_image.h</a><span class="n">최상위 기호 3</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/ui/ui_image.h" target="_blank" rel="noopener">include/luil/ui/ui_image.h</a><span class="n">최상위 기호 3</span></div>
             <p class="hdr-desc">불변 픽셀 그림 값이다. element를 모르는 잎 헤더라 `ui_events.h`의 요청 구조체가 값으로 든다 (image-clipboard-design.md). 그림을 그리는 element와 움직이는 그림은 `image_element.h`에 있다.</p>
             <div class="hdr-syms"><a href="api.html#make-rgba-image" title="함수"><span class="kb f">f</span>make_rgba_image</a><a href="api.html#make-bgrx-image" title="함수"><span class="kb f">f</span>make_bgrx_image</a><a href="api.html#ui-image" title="클래스"><span class="kb t">C</span>ui_image</a></div>
           </div>

@@ -223,10 +223,10 @@
                     root->add(std::move(last));
                 }
 </script></div>
-        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:959-962" data-path="examples/demo_main.cpp" data-start="959"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:963-966" data-path="examples/demo_main.cpp" data-start="963"><script type="text/plain">
                 // 메뉴 막대의 메뉴는 이번 frame에 배치한 항목 아래에 선다. 보기 메뉴는 사이드바와 테마의 지금 상태를 그린다.
                 if (menu_bar != nullptr)
-                    for (luil::win32::ui_popup& popup : shell_menu_.make_popups(*menu_bar, scale, { 0.0f, 0.0f, width, height }, sidebar_collapsed_ == false, theme_.appearance().theme, page_transition_mode_))
+                    for (luil::ui_popup& popup : shell_menu_.make_popups(*menu_bar, scale, { 0.0f, 0.0f, width, height }, sidebar_collapsed_ == false, theme_.appearance().theme, page_transition_mode_))
                         frame->popups.push_back(std::move(popup));
 </script></div>
         <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:688-708" data-path="examples/demo_main.cpp" data-start="688"><script type="text/plain">
@@ -704,7 +704,7 @@ TEST_CASE("A selected menu bar moves, opens and steps back with the keyboard and
         </div>
 
         <h3 id="platforms-mobile">모바일</h3>
-        <div class="code" data-lang="cpp" data-src="tests/mobile_demo_page_tests.cpp:2794-2803" data-path="tests/mobile_demo_page_tests.cpp" data-start="2794"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="tests/mobile_demo_page_tests.cpp:2806-2815" data-path="tests/mobile_demo_page_tests.cpp" data-start="2806"><script type="text/plain">
 TEST_CASE("The mobile first screen stands no menu bar", "[mobile-demo][menu-bar]")
 {
     // 메뉴 막대는 데스크톱 chrome이다. 휴대폰 화면에는 서지 않는다 (docs/menu-bar-design.md의 결정 7).
@@ -839,11 +839,11 @@ TEST_CASE("The mobile first screen stands no menu bar", "[mobile-demo][menu-bar]
         </header>
         <div class="hdr-list">
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/app/menu_popup.h" target="_blank" rel="noopener">include/luil/app/menu_popup.h</a><span class="n">최상위 기호 3</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/app/menu_popup.h" target="_blank" rel="noopener">include/luil/app/menu_popup.h</a><span class="n">최상위 기호 3</span></div>
             <div class="hdr-syms"><a href="api.html#menu-popup-config" title="구조체"><span class="kb t">S</span>menu_popup_config</a><a href="api.html#make-menu-popup" title="함수"><span class="kb f">f</span>make_menu_popup</a><a href="api.html#make-menu-bar-popup" title="함수"><span class="kb f">f</span>make_menu_bar_popup</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/menu_bar_element.h" target="_blank" rel="noopener">include/luil/ui/menu_bar_element.h</a><span class="n">최상위 기호 8</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/ui/menu_bar_element.h" target="_blank" rel="noopener">include/luil/ui/menu_bar_element.h</a><span class="n">최상위 기호 8</span></div>
             <div class="hdr-syms"><a href="api.html#menu-bar-height" title="상수"><span class="kb ">k</span>menu_bar_height</a><a href="api.html#menu-bar-item-padding" title="상수"><span class="kb ">k</span>menu_bar_item_padding</a><a href="api.html#menu-bar-item-config" title="구조체"><span class="kb t">S</span>menu_bar_item_config</a><a href="api.html#menu-bar-state" title="구조체"><span class="kb t">S</span>menu_bar_state</a><a href="api.html#menu-bar-config" title="구조체"><span class="kb t">S</span>menu_bar_config</a><a href="api.html#menu-bar-element" title="클래스"><span class="kb t">C</span>menu_bar_element</a><a href="api.html#active-menu-bar" title="함수"><span class="kb f">f</span>active_menu_bar</a><a href="api.html#menu-bar-access-conflicts" title="함수"><span class="kb f">f</span>menu_bar_access_conflicts</a></div>
           </div>
         </div>

@@ -145,9 +145,9 @@
         <div class="code" data-lang="cpp" data-src="examples/demo/lists_page.cpp:217-233" data-path="examples/demo/lists_page.cpp" data-start="217"><script type="text/plain">
         if (const auto* const select { message.get<log_select_intent>() }; select != nullptr)
         {
-            // 고르는 것이 커서도 함께 옮긴다. 목록은 누름에 `select`만 내므로,
-            // 여기서 커서를 두고 오면 다음 화살표가 아까 서 있던 자리에서 이어져
-            // 방금 누른 줄에서 달아난다.
+            // 고르는 것이 커서도 함께 옮긴다. 누름은 `select`와 커서 메시지(`move`)를 함께 내지만,
+            // 고르기만 오는 길에서도 커서를 두고 오지 않게 여기서도 맞춘다 — 두고 오면 다음 화살표가
+            // 아까 서 있던 자리에서 이어져 방금 고른 줄에서 달아난다.
             log_selected_ = select->key;
             log_cursor_ = select->key;
             return true;
@@ -168,7 +168,7 @@
 
         <h3>4. 여러 선택을 켜고 메시지 넷을 단다</h3>
         <div class="prose"><p>데모 작업대의 변경 테이블이다. 테이블 본문(<code>table_config::rows</code>)이 바로 <code>virtual_list_config</code>라서, 테이블의 행 설정이 그대로 리스트의 여러 선택 설정이다. 테이블이 아닌 리스트에 같은 설정을 단 예는 6단계에 있다.</p></div>
-        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1218-1231" data-path="examples/demo/workbench_page.cpp" data-start="1218"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1219-1232" data-path="examples/demo/workbench_page.cpp" data-start="1219"><script type="text/plain">
         luil::virtual_list_config& rows { table.rows };
         rows.items = change_items();
         rows.row_height = 24.0f;
