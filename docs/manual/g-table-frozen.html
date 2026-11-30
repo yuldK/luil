@@ -69,12 +69,12 @@
           <p class="lede">상태와 메시지를 정하고, 스위치를 달고, <code>handle</code>에서 뒤집고, 테이블에 싣는다.</p>
         </header>
         <h3>1. 고정 여부를 앱 상태로 둔다</h3>
-        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.h:267-270,401-402" data-path="examples/demo/workbench_page.h" data-start="267"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.h:268-271,402-403" data-path="examples/demo/workbench_page.h" data-start="268"><script type="text/plain">
     // 경로 열 고정을 뒤집는다. 보기 상태라 실행 취소 걸음을 만들지 않는다.
     struct workbench_freeze_intent
     {
     };
-⋯@401
+⋯@402
         // 경로 열을 가로 스크롤에서 고정하는가. 보기 상태라 실행 취소 기록에 들지 않는다.
         bool freeze_path_ { false };
 </script></div>

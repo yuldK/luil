@@ -132,19 +132,25 @@
           <h2>가지를 감싸고 함수 하나를 준다</h2>
           <p class="lede"><code>palette_scope_config::palette</code>에 바깥 팔레트와 테마를 받아 가지의 팔레트를 돌려주는 함수를 주고, <code>set_content</code>로 내용을 하나 건다. 데스크톱 데모의 갤러리가 그 꼴이다.</p>
         </header>
-        <div class="code" data-lang="cpp" data-src="examples/demo/gallery_page.cpp:589-608" data-path="examples/demo/gallery_page.cpp" data-start="589"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo/gallery_page.cpp:589-614" data-path="examples/demo/gallery_page.cpp" data-start="589"><script type="text/plain">
         // 가지 단위 팔레트: 안의 기본 컨트롤을 옅게 그린다 (잠긴 판·미리 보기). 고대비에서는 바꾸지 않는다.
         //  - 강조 단추(`text_button_visual::accent`)는 옅은 강조 바탕(`soft_button_*`)과 강조 글자색
         //    (`accent_emphasis_foreground`)을 읽고, 채운 기본 단추는 `accent`·`accent_hover`를 읽는다. 둘 다 옅게 한다.
+        //  - `with_alpha`는 알파를 곱하지 않고 **바꾼다.** 옅은 강조 바탕은 이미 반투명(기본 0.25, hover 0.35,
+        //    `accent_tones`)이라 0.45로 바꾸면 오히려 짙어진다. 그래서 지금 알파에 비율을 곱한다 — 불투명한 글자·강조색은
+        //    0.55·0.45가 되고(전과 같다) 옅은 바탕은 약 0.11·0.16이 된다.
         luil::palette_scope_config faded {};
         faded.palette = [](luil::ui_color_palette colors, luil::color_theme) {
-            colors.primary_foreground = luil::with_alpha(colors.primary_foreground, 0.55f);
-            colors.secondary_foreground = luil::with_alpha(colors.secondary_foreground, 0.55f);
-            colors.accent = luil::with_alpha(colors.accent, 0.45f);
-            colors.accent_hover = luil::with_alpha(colors.accent_hover, 0.45f);
-            colors.soft_button_background = luil::with_alpha(colors.soft_button_background, 0.45f);
-            colors.soft_button_hover_background = luil::with_alpha(colors.soft_button_hover_background, 0.45f);
-            colors.accent_emphasis_foreground = luil::with_alpha(colors.accent_emphasis_foreground, 0.55f);
+            const auto fade = [](const luil::ui_color color, const float ratio) {
+                return luil::with_alpha(color, static_cast<float>((color >> 24U) & 0xFFU) / 255.0f * ratio);
+            };
+            colors.primary_foreground = fade(colors.primary_foreground, 0.55f);
+            colors.secondary_foreground = fade(colors.secondary_foreground, 0.55f);
+            colors.accent = fade(colors.accent, 0.45f);
+            colors.accent_hover = fade(colors.accent_hover, 0.45f);
+            colors.soft_button_background = fade(colors.soft_button_background, 0.45f);
+            colors.soft_button_hover_background = fade(colors.soft_button_hover_background, 0.45f);
+            colors.accent_emphasis_foreground = fade(colors.accent_emphasis_foreground, 0.55f);
             return colors;
         };
         auto faded_scope { std::make_unique<luil::palette_scope_element>(luil::ui_element_id { kind_layout, u8"gallery/faded" }, std::move(faded)) };
@@ -157,13 +163,14 @@
         <div class="prose">
           <ul>
             <li>함수는 바깥 팔레트를 값으로 받아 고친 사본을 돌려준다. 바깥 팔레트는 바뀌지 않는다.</li>
-            <li>글자 역할 둘, 채운 기본 버튼이 읽는 강조 역할 둘(<code>accent</code>·<code>accent_hover</code>), 옅은 강조 버튼이 읽는 역할 셋(<code>soft_button_background</code>·<code>soft_button_hover_background</code>·<code>accent_emphasis_foreground</code>)에 <code>with_alpha</code>로 알파를 얹었다. 이 가지의 컨트롤은 그 역할을 읽는 만큼만 바뀐다.</li>
+            <li>글자 역할 둘, 채운 기본 버튼이 읽는 강조 역할 둘(<code>accent</code>·<code>accent_hover</code>), 옅은 강조 버튼이 읽는 역할 셋(<code>soft_button_background</code>·<code>soft_button_hover_background</code>·<code>accent_emphasis_foreground</code>)의 알파를 줄였다. 이 가지의 컨트롤은 그 역할을 읽는 만큼만 바뀐다.</li>
+            <li>알파는 <code>with_alpha</code>에 값을 바로 주지 않고, 지금 알파에 비율을 곱해 준다(예의 <code class="free">fade</code>). <code>with_alpha</code>는 알파를 곱하지 않고 바꿔 끼우기 때문이다. 옅은 강조 바탕은 이미 반투명(기본 0.25, hover 0.35)이라 0.45로 바꾸면 오히려 짙어진다. 비율 0.45를 곱하면 약 0.11과 0.16이 된다.</li>
             <li><code>set_content</code>는 내용 하나를 받는다. 여러 element를 넣으려면 컨테이너(여기서는 줄)에 담아 건다.</li>
             <li>크기는 내용이 정한다. 위 예는 담는 쪽(<code>page.add</code>)이 높이를 고정 길이로 줬다.</li>
             <li>고대비에서는 바꾸지 않는다. <code>in_high_contrast</code>의 기본값이 거짓이기 때문이다.</li>
           </ul>
         </div>
-        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">무엇이 옅어지는지는 컨트롤이 읽는 역할이 정한다</span>위 예의 버튼은 옅은 강조(<code>text_button_visual::accent</code>)라 바탕을 <code>soft_button_background</code>·<code>soft_button_hover_background</code>로, 글자를 <code>accent_emphasis_foreground</code>로 칠한다. 함수가 이 셋을 고쳐야 그 버튼이 바뀐다. <code>accent</code>·<code>accent_hover</code>는 채운 기본 버튼(<code>default_button</code>)이 읽는 역할이라, 그것만 고치면 옅은 강조 버튼은 그대로다. 이 문서 위의 그림은 채운 기본 버튼이 옅어지는 경우다. 옅은 강조 바탕의 기본 알파는 0.25(hover 0.35)인데(<code>accent_tones</code>, <code>include/luil/theme/ui_theme.h:201-202</code>) 예는 0.45를 얹으므로, 기본 스타일에서 코드를 읽으면 글자는 옅어져도 바탕은 오히려 짙어진다. 화면으로 확인하지는 않았다. 아래 표에서 컨트롤이 읽는 역할을 고른다.</div></div>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">무엇이 옅어지는지는 컨트롤이 읽는 역할이 정한다</span>위 예의 버튼은 옅은 강조(<code>text_button_visual::accent</code>)라 바탕을 <code>soft_button_background</code>·<code>soft_button_hover_background</code>로, 글자를 <code>accent_emphasis_foreground</code>로 칠한다. 함수가 이 셋을 고쳐야 그 버튼이 바뀐다. <code>accent</code>·<code>accent_hover</code>는 채운 기본 버튼(<code>default_button</code>)이 읽는 역할이라, 그것만 고치면 옅은 강조 버튼은 그대로다. 이 문서 위의 그림은 채운 기본 버튼이 옅어지는 경우다. 옅은 강조 바탕의 기본 알파는 0.25(hover 0.35)다(<code>accent_tones</code>, <code>include/luil/theme/ui_theme.h:201-202</code>). 이미 반투명한 역할은 예처럼 지금 알파에 비율을 곱해 옅게 한다. 이 예의 색은 코드로 읽은 것이고 화면으로 확인하지는 않았다. 아래 표에서 컨트롤이 읽는 역할을 고른다.</div></div>
 
         <h3 id="usage-roles">고칠 역할은 컨트롤이 읽는 역할이다</h3>
         <div class="prose">
@@ -440,7 +447,7 @@ TEST_CASE("A palette scope redraws its branch with the adjusted palette", "[ui][
 
         <h3>옅게 했는데 버튼이 그대로다</h3>
         <dl class="fix">
-          <dt>원인</dt><dd>함수가 고친 역할을 그 버튼이 읽지 않는다. 옅은 강조 버튼은 <code>soft_button_background</code>·<code>soft_button_hover_background</code>와 <code>accent_emphasis_foreground</code>를 읽는데 함수가 <code>accent</code>·<code>accent_hover</code>만 고치면 그 버튼은 그대로다. <code>accent</code>·<code>accent_hover</code>는 채운 기본 버튼이 읽는 역할이다. 갤러리 예제(<code>examples/demo/gallery_page.cpp:589-602</code>)는 두 버튼의 역할을 모두 고친다. 코드를 읽은 결론이고 화면으로 확인하지 않았다.</dd>
+          <dt>원인</dt><dd>함수가 고친 역할을 그 버튼이 읽지 않는다. 옅은 강조 버튼은 <code>soft_button_background</code>·<code>soft_button_hover_background</code>와 <code>accent_emphasis_foreground</code>를 읽는데 함수가 <code>accent</code>·<code>accent_hover</code>만 고치면 그 버튼은 그대로다. <code>accent</code>·<code>accent_hover</code>는 채운 기본 버튼이 읽는 역할이다. 갤러리 예제(<code>examples/demo/gallery_page.cpp:589-608</code>)는 두 버튼의 역할을 모두 고친다. 코드를 읽은 결론이고 화면으로 확인하지 않았다.</dd>
           <dt>해결</dt><dd>그 버튼이 읽는 역할을 고친다(<a class="xref" href="#usage-roles">고칠 역할</a>). <code>with_alpha</code>가 알파를 바꿔 끼우는 점도 본다. 이미 알파가 있는 <code>soft_button_background</code>에 쓰면 더 진해질 수 있다.</dd>
           <dt>확인</dt><dd>가지 안의 버튼 종류(기본·옅은 강조·위험·보통)별로 쉬는 색, hover, 눌림이 바뀌는지 본다.</dd>
         </dl>
@@ -532,7 +539,7 @@ TEST_CASE("A palette scope redraws its branch with the adjusted palette", "[ui][
         </header>
         <div class="hdr-list">
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/ui/palette_scope_element.h" target="_blank" rel="noopener">include/luil/ui/palette_scope_element.h</a><span class="n">최상위 기호 2</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/13f3b0c83b4e246dc8caea3c0b94df83953bd5fa/include/luil/ui/palette_scope_element.h" target="_blank" rel="noopener">include/luil/ui/palette_scope_element.h</a><span class="n">최상위 기호 2</span></div>
             <div class="hdr-syms"><a href="api.html#palette-scope-config" title="구조체"><span class="kb t">S</span>palette_scope_config</a><a href="api.html#palette-scope-element" title="클래스"><span class="kb t">C</span>palette_scope_element</a></div>
           </div>
         </div>

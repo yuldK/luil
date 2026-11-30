@@ -95,7 +95,7 @@
         <div class="prose"><p>머무름 메시지는 열림 여부를, 영역 메시지는 표시 여부를 싣는다. 둘 다 "이 상태로 하라"는 절대 값이라 같은 메시지가 거듭 와도 결과가 같다.</p></div>
 
         <h3>2. 카드에 머무름을 단다</h3>
-        <div class="code" data-lang="cpp" data-src="examples/demo/gallery_page.cpp:621-635" data-path="examples/demo/gallery_page.cpp" data-start="621"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo/gallery_page.cpp:627-641" data-path="examples/demo/gallery_page.cpp" data-start="627"><script type="text/plain">
         // 머무름: 카드 위에 0.35초 머무르면 미리보기가 열리고, 떠나거나 누르면 닫힌다.
         luil::panel_config card_config {};
         card_config.corner_radius = 6.0f;
@@ -122,7 +122,7 @@
         </div>
 
         <h3>3. 띠에 호버 영역을 단다</h3>
-        <div class="code" data-lang="cpp" data-src="examples/demo/gallery_page.cpp:650-654" data-path="examples/demo/gallery_page.cpp" data-start="650"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo/gallery_page.cpp:656-660" data-path="examples/demo/gallery_page.cpp" data-start="656"><script type="text/plain">
         reveal_region->set_hover_region(luil::hover_region_target {
             .on_enter = [] { return luil::make_app_action(gallery_toolbar_intent { true }); },
             .on_leave = [] { return luil::make_app_action(gallery_toolbar_intent { false }); },

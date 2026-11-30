@@ -71,14 +71,14 @@
 
         <h3>1. 메시지를 정한다</h3>
         <div class="prose"><p>옮긴 열의 키와 놓은 자리(대상 열)의 키를 나르는 메시지 하나다. 열 순서는 앱 상태의 열 목록이다.</p></div>
-        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.h:140-145,395" data-path="examples/demo/workbench_page.h" data-start="140"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.h:140-145,396" data-path="examples/demo/workbench_page.h" data-start="140"><script type="text/plain">
     // 머리글 칸을 끌어 다른 머리글 칸에 놓았다. 옮긴 열이 대상 열의 자리로 간다 (보기 상태라 걸음이 쌓이지 않는다).
     struct workbench_reorder_column_intent
     {
         std::u8string moved {};
         std::u8string target {};
     };
-⋯@395
+⋯@396
         std::vector<luil::table_column> columns_ {};
 </script></div>
         <div class="prose">

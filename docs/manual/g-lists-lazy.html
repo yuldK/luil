@@ -99,7 +99,7 @@
     };
 </script></div>
         <div class="prose"><p>앱 상태는 모델, 펼친 집합, 커서, 스크롤, 요청 장부, 묻는 중인 요청이다. 묻는 중인 요청 한 건은 키와 표(<code>request_token</code>)와 끝나는 시각을 든다.</p></div>
-        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.h:335-341,381-389" data-path="examples/demo/workbench_page.h" data-start="335"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.h:336-342,382-390" data-path="examples/demo/workbench_page.h" data-start="336"><script type="text/plain">
         // 묻는 중인 폴더 하나다. 끝나는 시각에 결과가 온 것처럼 들인다.
         struct pending_load
         {
@@ -107,7 +107,7 @@
             luil::request_token token {};
             std::chrono::steady_clock::time_point due {};
         };
-⋯@381
+⋯@382
         // 저장소 계층의 앱 상태다.
         std::vector<luil::tree_node> repository_ {};
         std::unordered_set<std::u8string> expanded_ {};

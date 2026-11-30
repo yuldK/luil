@@ -103,17 +103,17 @@
         </header>
         <div class="figs" role="list">
           <div role="listitem"><span class="v">264</span><span class="k"><code>tests/</code>의 파일</span></div>
-          <div role="listitem"><span class="v">104,400</span><span class="k">그 줄 수 (C++ 계열만 102,531)</span></div>
-          <div role="listitem"><span class="v">2,871</span><span class="k">Catch2 <code>TEST_CASE</code></span></div>
+          <div role="listitem"><span class="v">104,410</span><span class="k">그 줄 수 (C++ 계열만 102,541)</span></div>
+          <div role="listitem"><span class="v">2,872</span><span class="k">Catch2 <code>TEST_CASE</code></span></div>
           <div role="listitem"><span class="v">616</span><span class="k"><code>SECTION</code></span></div>
-          <div role="listitem"><span class="v">20,177</span><span class="k"><code>REQUIRE</code>·<code>CHECK</code> 계열 매크로</span></div>
-          <div role="listitem"><span class="v">318</span><span class="k">서로 다른 태그</span></div>
+          <div role="listitem"><span class="v">20,179</span><span class="k"><code>REQUIRE</code>·<code>CHECK</code> 계열 매크로</span></div>
+          <div role="listitem"><span class="v">319</span><span class="k">서로 다른 태그</span></div>
         </div>
         <div class="callout think">
           <i class="ci" aria-hidden="true">&#xEA61;</i>
           <div>
             <p class="ttl">이 숫자를 세는 법</p>
-            <p>모두 이 설명서의 기준 커밋을 정적으로 센 값이다. 줄 수는 <code>tests/</code>의 모든 파일(CMake·JSON·대본 포함)을 <code>wc -l</code>로 셌다. <code>TEST_CASE</code> 2,871은 모든 플랫폼의 파일을 합친 grep 수다(<code>.cpp</code> 2,862 + <code>.mm</code> 9). 실제 CTest 등록 수는 플랫폼마다 다른 target 구성, ctest가 돌리지 않는 숨김 태그(정적 25개), 조건부 컴파일 때문에 이와 다르다. 이 설명서를 쓰며 테스트를 돌려 보지는 않았다. 실행 기록은 12.2의 표처럼 문서에 남은 것을 옮겼다.</p>
+            <p>모두 이 설명서의 기준 커밋을 정적으로 센 값이다. 줄 수는 <code>tests/</code>의 모든 파일(CMake·JSON·대본 포함)을 <code>wc -l</code>로 셌다. <code>TEST_CASE</code> 2,872는 모든 플랫폼의 파일을 합친 grep 수다(<code>.cpp</code> 2,863 + <code>.mm</code> 9). 실제 CTest 등록 수는 플랫폼마다 다른 target 구성, ctest가 돌리지 않는 숨김 태그(정적 25개), 조건부 컴파일 때문에 이와 다르다. 이 설명서를 쓰며 테스트를 돌려 보지는 않았다. 실행 기록은 12.2의 표처럼 문서에 남은 것을 옮겼다.</p>
           </div>
         </div>
         <div class="lw" data-title="테스트 지도" data-surface="tests/ · 정적 집계" id="tm-lab">
@@ -706,7 +706,7 @@ $json_brace_patterns = @(
         </header>
         <div class="hdr-list">
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/ui/ui_inspect.h" target="_blank" rel="noopener">include/luil/ui/ui_inspect.h</a><span class="n">최상위 기호 18</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/13f3b0c83b4e246dc8caea3c0b94df83953bd5fa/include/luil/ui/ui_inspect.h" target="_blank" rel="noopener">include/luil/ui/ui_inspect.h</a><span class="n">최상위 기호 18</span></div>
             <p class="hdr-desc">실행 중인 화면의 요소를 들여다보는 검사기다 (inspector-design.md). - 이 헤더의 함수들은 모두 순수하다. 게시된 tree는 불변이라 어느 thread에서나 부르고, 앱의 로그와 test가 overlay와 같은 글을 얻는다. - overlay는 그리기만 한다 (`ui_frame::inspector`). 요소가 아니라서 hit test, 입력, 초점, 접근성 tree에 닿지 않는다.</p>
             <div class="hdr-syms"><a href="api.html#inspector-pick" title="열거형"><span class="kb e">E</span>inspector_pick</a><a href="api.html#inspector-kind-name" title="구조체"><span class="kb t">S</span>inspector_kind_name</a><a href="api.html#inspector-config" title="구조체"><span class="kb t">S</span>inspector_config</a><a href="api.html#no-inspect-parent" title="상수"><span class="kb ">k</span>no_inspect_parent</a><a href="api.html#inspect-node" title="구조체"><span class="kb t">S</span>inspect_node</a><a href="api.html#inspect-nodes" title="함수"><span class="kb f">f</span>inspect_nodes</a><a href="api.html#inspect-at" title="함수"><span class="kb f">f</span>inspect_at</a><a href="api.html#pick-inspected" title="함수"><span class="kb f">f</span>pick_inspected</a><a href="api.html#inspect-move" title="열거형"><span class="kb e">E</span>inspect_move</a><a href="api.html#inspect-step" title="함수"><span class="kb f">f</span>inspect_step</a><a href="api.html#library-kind-name" title="함수"><span class="kb f">f</span>library_kind_name</a><a href="api.html#kind-display-name" title="함수"><span class="kb f">f</span>kind_display_name</a><a href="api.html#access-role-name" title="함수"><span class="kb f">f</span>access_role_name</a><a href="api.html#element-class-name" title="함수"><span class="kb f">f</span>element_class_name</a><a href="api.html#describe-element" title="함수"><span class="kb f">f</span>describe_element</a><a href="api.html#dump-tree" title="함수"><span class="kb f">f</span>dump_tree</a><a href="api.html#inspector-swatch" title="구조체"><span class="kb t">S</span>inspector_swatch</a><a href="api.html#inspector-palette-swatches" title="함수"><span class="kb f">f</span>inspector_palette_swatches</a></div>
           </div>
@@ -748,7 +748,7 @@ $json_brace_patterns = @(
   const BIG = [["ui_interaction_tests.cpp", 4417], ["uia_provider_tests.cpp", 3878], ["mobile_demo_page_tests.cpp", 3049], ["raster_draw_tests.cpp", 2418], ["demo_gallery_tests.cpp", 2210],
     ["http_client_tests.cpp", 2110], ["accessibility_tests.cpp", 1999], ["image_decode_tests.cpp", 1711], ["touch_input_tests.cpp", 1625], ["win32_window_tests.cpp", 1495],
     ["selected_nodes_tests.cpp", 1487], ["table_element_tests.cpp", 1430], ["android_jni_order_tests.cpp", 1370], ["zoom_view_tests.cpp", 1363], ["virtual_list_element_tests.cpp", 1244]];
-  const TAGS = [["[ui]", 1371], ["[win32]", 383], ["[interaction]", 232], ["[net]", 188], ["[raster]", 134], ["[android]", 120], ["[image]", 117], ["[focus]", 91],
+  const TAGS = [["[ui]", 1372], ["[win32]", 383], ["[interaction]", 232], ["[net]", 188], ["[raster]", 134], ["[android]", 120], ["[image]", 117], ["[focus]", 91],
     ["[demo]", 89], ["[mobile-demo]", 82], ["[uia]", 78], ["[access]", 75], ["[list]", 75], ["[zoom]", 70], ["[touch]", 69]];
   let tmMetric = "test_cases", tmView = "scope";
   function tmRender() {

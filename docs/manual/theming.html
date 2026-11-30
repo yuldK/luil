@@ -855,20 +855,26 @@ namespace sample {
           <h2>만들기: 가지 하나만 다른 팔레트</h2>
           <p class="lede"><code>palette_<wbr>scope_<wbr>element</code>가 감싼 가지의 역할을 고쳐 쓴다. 컨트롤마다 색 선택자를 달지 않는다.</p>
         </header>
-        <div class="prose"><p><strong>옅게 그리기 (잠긴 판·미리 보기).</strong> 데스크톱 데모의 갤러리다. 고대비에서는 바꾸지 않는다. 옅어지는 것은 함수가 고친 칸을 읽는 그리기뿐이다. <code>accent</code>·<code>accent_hover</code>는 채운 기본 버튼과 링크가 읽고, <code>soft_button_background</code>·<code>soft_button_hover_background</code>·<code>accent_emphasis_foreground</code>는 <code>text_button_visual::accent</code> 버튼이 읽는다. 이 예는 그 칸들과 텍스트가 읽는 <code>primary_foreground</code>·<code>secondary_foreground</code>를 모두 옅게 한다 (<code>dialog_elements.cpp:170-250</code>, 코드로 읽은 결론. 화면으로는 확인하지 못했다).</p></div>
-        <div class="code" data-lang="cpp" data-src="examples/demo/gallery_page.cpp:589-608" data-path="examples/demo/gallery_page.cpp" data-start="589"><script type="text/plain">
+        <div class="prose"><p><strong>옅게 그리기 (잠긴 판·미리 보기).</strong> 데스크톱 데모의 갤러리다. 고대비에서는 바꾸지 않는다. 옅어지는 것은 함수가 고친 칸을 읽는 그리기뿐이다. <code>accent</code>·<code>accent_hover</code>는 채운 기본 버튼과 링크가 읽고, <code>soft_button_background</code>·<code>soft_button_hover_background</code>·<code>accent_emphasis_foreground</code>는 <code>text_button_visual::accent</code> 버튼이 읽는다. 이 예는 그 칸들과 텍스트가 읽는 <code>primary_foreground</code>·<code>secondary_foreground</code>를 모두 옅게 한다. <code>with_alpha</code>는 알파를 곱하지 않고 바꿔 끼우므로, 예는 지금 알파에 비율을 곱하는 <code class="free">fade</code>를 따로 둔다. 이미 반투명한 옅은 강조 바탕(0.25·0.35)에 0.45를 바로 주면 오히려 짙어지기 때문이다 (<code>dialog_elements.cpp:170-250</code>, 코드로 읽은 결론. 화면으로는 확인하지 못했다).</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/gallery_page.cpp:589-614" data-path="examples/demo/gallery_page.cpp" data-start="589"><script type="text/plain">
         // 가지 단위 팔레트: 안의 기본 컨트롤을 옅게 그린다 (잠긴 판·미리 보기). 고대비에서는 바꾸지 않는다.
         //  - 강조 단추(`text_button_visual::accent`)는 옅은 강조 바탕(`soft_button_*`)과 강조 글자색
         //    (`accent_emphasis_foreground`)을 읽고, 채운 기본 단추는 `accent`·`accent_hover`를 읽는다. 둘 다 옅게 한다.
+        //  - `with_alpha`는 알파를 곱하지 않고 **바꾼다.** 옅은 강조 바탕은 이미 반투명(기본 0.25, hover 0.35,
+        //    `accent_tones`)이라 0.45로 바꾸면 오히려 짙어진다. 그래서 지금 알파에 비율을 곱한다 — 불투명한 글자·강조색은
+        //    0.55·0.45가 되고(전과 같다) 옅은 바탕은 약 0.11·0.16이 된다.
         luil::palette_scope_config faded {};
         faded.palette = [](luil::ui_color_palette colors, luil::color_theme) {
-            colors.primary_foreground = luil::with_alpha(colors.primary_foreground, 0.55f);
-            colors.secondary_foreground = luil::with_alpha(colors.secondary_foreground, 0.55f);
-            colors.accent = luil::with_alpha(colors.accent, 0.45f);
-            colors.accent_hover = luil::with_alpha(colors.accent_hover, 0.45f);
-            colors.soft_button_background = luil::with_alpha(colors.soft_button_background, 0.45f);
-            colors.soft_button_hover_background = luil::with_alpha(colors.soft_button_hover_background, 0.45f);
-            colors.accent_emphasis_foreground = luil::with_alpha(colors.accent_emphasis_foreground, 0.55f);
+            const auto fade = [](const luil::ui_color color, const float ratio) {
+                return luil::with_alpha(color, static_cast<float>((color >> 24U) & 0xFFU) / 255.0f * ratio);
+            };
+            colors.primary_foreground = fade(colors.primary_foreground, 0.55f);
+            colors.secondary_foreground = fade(colors.secondary_foreground, 0.55f);
+            colors.accent = fade(colors.accent, 0.45f);
+            colors.accent_hover = fade(colors.accent_hover, 0.45f);
+            colors.soft_button_background = fade(colors.soft_button_background, 0.45f);
+            colors.soft_button_hover_background = fade(colors.soft_button_hover_background, 0.45f);
+            colors.accent_emphasis_foreground = fade(colors.accent_emphasis_foreground, 0.55f);
             return colors;
         };
         auto faded_scope { std::make_unique<luil::palette_scope_element>(luil::ui_element_id { kind_layout, u8"gallery/faded" }, std::move(faded)) };
@@ -1086,7 +1092,7 @@ namespace sample {
             <li>element를 짓지 않고 판·버튼의 색만 바꾸려면 선택자를 쓴다. 갤러리의 위·아래 변 판이다.</li>
           </ul>
         </div>
-        <div class="code" data-lang="cpp" data-src="examples/demo/gallery_page.cpp:611-618" data-path="examples/demo/gallery_page.cpp" data-start="611"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo/gallery_page.cpp:617-624" data-path="examples/demo/gallery_page.cpp" data-start="617"><script type="text/plain">
         // 변을 고른 테두리: 위·아래만 그어 목록 띠처럼 앞뒤 내용과 가른다.
         luil::panel_config strip {};
         strip.background = [](const luil::ui_color_palette& palette) { return palette.window_background; };
@@ -2244,19 +2250,19 @@ namespace sample {
         </header>
         <div class="hdr-list">
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/theme/appearance.h" target="_blank" rel="noopener">include/luil/theme/appearance.h</a><span class="n">최상위 기호 8</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/13f3b0c83b4e246dc8caea3c0b94df83953bd5fa/include/luil/theme/appearance.h" target="_blank" rel="noopener">include/luil/theme/appearance.h</a><span class="n">최상위 기호 8</span></div>
             <div class="hdr-syms"><a href="api.html#theme-preference" title="열거형"><span class="kb e">E</span>theme_preference</a><a href="api.html#appearance-settings" title="구조체"><span class="kb t">S</span>appearance_settings</a><a href="api.html#appearance-overrides" title="구조체"><span class="kb t">S</span>appearance_overrides</a><a href="api.html#apply-overrides" title="함수"><span class="kb f">f</span>apply_overrides</a><a href="api.html#font-settings" title="구조체"><span class="kb t">S</span>font_settings</a><a href="api.html#font-overrides" title="구조체"><span class="kb t">S</span>font_overrides</a><a href="api.html#theme-preference-name" title="함수"><span class="kb f">f</span>theme_preference_name</a><a href="api.html#parse-theme-preference" title="함수"><span class="kb f">f</span>parse_theme_preference</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/theme/ui_style.h" target="_blank" rel="noopener">include/luil/theme/ui_style.h</a><span class="n">최상위 기호 15</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/13f3b0c83b4e246dc8caea3c0b94df83953bd5fa/include/luil/theme/ui_style.h" target="_blank" rel="noopener">include/luil/theme/ui_style.h</a><span class="n">최상위 기호 15</span></div>
             <div class="hdr-syms"><a href="api.html#line-break-policy" title="별칭"><span class="kb t">=</span>line_break_policy</a><a href="api.html#ui-font-weights" title="구조체"><span class="kb t">S</span>ui_font_weights</a><a href="api.html#ui-metrics" title="구조체"><span class="kb t">S</span>ui_metrics</a><a href="api.html#palette-role" title="열거형"><span class="kb e">E</span>palette_role</a><a href="api.html#palette-color" title="함수"><span class="kb f">f</span>palette_color</a><a href="api.html#tab-bar-variant" title="열거형"><span class="kb e">E</span>tab_bar_variant</a><a href="api.html#tab-close-visibility" title="열거형"><span class="kb e">E</span>tab_close_visibility</a><a href="api.html#tab-indicator-placement" title="열거형"><span class="kb e">E</span>tab_indicator_placement</a><a href="api.html#popup-corner" title="열거형"><span class="kb e">E</span>popup_corner</a><a href="api.html#popup-style" title="구조체"><span class="kb t">S</span>popup_style</a><a href="api.html#tab-bar-style" title="구조체"><span class="kb t">S</span>tab_bar_style</a><a href="api.html#single-line-break" title="열거형"><span class="kb e">E</span>single_line_break</a><a href="api.html#text-style" title="구조체"><span class="kb t">S</span>text_style</a><a href="api.html#ui-style" title="구조체"><span class="kb t">S</span>ui_style</a><a href="api.html#default-ui-style" title="함수"><span class="kb f">f</span>default_ui_style</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/theme/ui_theme.h" target="_blank" rel="noopener">include/luil/theme/ui_theme.h</a><span class="n">최상위 기호 28</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/13f3b0c83b4e246dc8caea3c0b94df83953bd5fa/include/luil/theme/ui_theme.h" target="_blank" rel="noopener">include/luil/theme/ui_theme.h</a><span class="n">최상위 기호 28</span></div>
             <div class="hdr-syms"><a href="api.html#ui-color" title="별칭"><span class="kb t">=</span>ui_color</a><a href="api.html#color-theme" title="열거형"><span class="kb e">E</span>color_theme</a><a href="api.html#make-ui-color" title="함수"><span class="kb f">f</span>make_ui_color</a><a href="api.html#with-alpha" title="함수"><span class="kb f">f</span>with_alpha</a><a href="api.html#relative-luminance" title="함수"><span class="kb f">f</span>relative_luminance</a><a href="api.html#is-dark-background" title="함수"><span class="kb f">f</span>is_dark_background</a><a href="api.html#caption-color-palette" title="구조체"><span class="kb t">S</span>caption_color_palette</a><a href="api.html#accent-color-set" title="구조체"><span class="kb t">S</span>accent_color_set</a><a href="api.html#accent-definition" title="구조체"><span class="kb t">S</span>accent_definition</a><a href="api.html#accent-catalog" title="함수"><span class="kb f">f</span>accent_catalog</a><a href="api.html#accent-for" title="함수"><span class="kb f">f</span>accent_for</a><a href="api.html#accent-exists" title="함수"><span class="kb f">f</span>accent_exists</a><a href="api.html#accent-label" title="함수"><span class="kb f">f</span>accent_label</a><a href="api.html#system-accent-id" title="상수"><span class="kb ">k</span>system_accent_id</a><a href="api.html#make-system-accent" title="함수"><span class="kb f">f</span>make_system_accent</a><a href="api.html#set-system-accent" title="함수"><span class="kb f">f</span>set_system_accent</a><a href="api.html#system-accent" title="함수"><span class="kb f">f</span>system_accent</a><a href="api.html#neutral-color-palette" title="구조체"><span class="kb t">S</span>neutral_color_palette</a><a href="api.html#accent-tones" title="구조체"><span class="kb t">S</span>accent_tones</a><a href="api.html#ui-color-palette" title="구조체"><span class="kb t">S</span>ui_color_palette</a><a href="api.html#high-contrast-colors" title="구조체"><span class="kb t">S</span>high_contrast_colors</a><a href="api.html#system-appearance" title="구조체"><span class="kb t">S</span>system_appearance</a><a href="api.html#current-system-appearance" title="함수"><span class="kb f">f</span>current_system_appearance</a><a href="api.html#high-contrast-palette-for" title="함수"><span class="kb f">f</span>high_contrast_palette_for</a><a href="api.html#foreground-on" title="함수"><span class="kb f">f</span>foreground_on</a><a href="api.html#compose-palette" title="함수"><span class="kb f">f</span>compose_palette</a><a href="api.html#color-palette-for" title="함수"><span class="kb f">f</span>color_palette_for</a><a href="api.html#resolve-color-theme" title="함수"><span class="kb f">f</span>resolve_color_theme</a></div>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/ui/palette_scope_element.h" target="_blank" rel="noopener">include/luil/ui/palette_scope_element.h</a><span class="n">최상위 기호 2</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/13f3b0c83b4e246dc8caea3c0b94df83953bd5fa/include/luil/ui/palette_scope_element.h" target="_blank" rel="noopener">include/luil/ui/palette_scope_element.h</a><span class="n">최상위 기호 2</span></div>
             <div class="hdr-syms"><a href="api.html#palette-scope-config" title="구조체"><span class="kb t">S</span>palette_scope_config</a><a href="api.html#palette-scope-element" title="클래스"><span class="kb t">C</span>palette_scope_element</a></div>
           </div>
         </div>

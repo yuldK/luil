@@ -1,11 +1,11 @@
 # 설명서를 쓰며 찾은 것
 
 컴포넌트 상세 83쪽과 가이드 160쪽을 쓰면서 헤더, 예제, 설계 문서를 코드와 대조했다. 그때 드러난 **라이브러리 쪽에서 볼 것** 86항목을 모았었다.
-2026-11-30에 다른 세션이 `main`에서 항목을 하나씩 다시 확인하고 고쳤다(`103a58d..c7fce9d`, 커밋 9개). 이 문서는 그 뒤의 상태다.
+2026-11-30과 12-01에 다른 세션이 `main`에서 항목을 하나씩 다시 확인하고 고쳤다(`103a58d..13f3b0c`, 커밋 12개). 이 문서는 그 뒤의 상태다.
 
 - **고친 것**은 §3에 한 줄씩 남겼다. 설명서도 고쳐진 코드에 맞췄다.
 - **남은 것**은 §1(저장소 주인이 정할 것)과 §2(기기나 다른 OS에서 확인할 것)다.
-- 줄 번호는 `c7fce9d` 기준이다. 거의 모두 코드를 읽어서 내린 결론이고, 기기나 OS에서 돌려 확인한 것이 아니다.
+- 줄 번호는 `13f3b0c` 기준이다. 거의 모두 코드를 읽어서 내린 결론이고, 기기나 OS에서 돌려 확인한 것이 아니다.
 
 ## 1. 정할 것 (고치지 않고 남겼다)
 
@@ -33,28 +33,17 @@
 20. **색 값.** 라이트 팔레트의 `accent_soft`가 `accent`보다 어둡다(`assets/accents.json`). 보통 텍스트 버튼의 hover 바탕 차이가 아주 작다. 디자인 판단이다.
 21. **흐려지는 중인 토스트도 본문이 누름을 받는다.** (a) 흐려지기 시작한 토스트는 누름을 받지 않는다 (b) 그대로. **권함 (a)**. 탭을 닫는 키는 앱 명령표의 몫으로 그대로 둔다.
 
-## 1.1 고친 뒤에 새로 보인 것
-
-설명서를 `c7fce9d`에 맞추면서 찾았다. 아직 아무도 손대지 않았다. 모두 코드를 읽은 결론이다.
-
-- **데모의 옅은 판에서 강조 버튼의 바탕이 오히려 짙어진다.** `23ab0a7`이 `soft_button_background`·`soft_button_hover_background`에 `with_alpha(…, 0.45f)`를 건다(`examples/demo/gallery_page.cpp:598-599`). `with_alpha`는 알파를 곱하지 않고 그 값으로 바꾼다(`include/luil/theme/ui_theme.h:30-35`). 옅은 강조 바탕의 기본 알파는 0.25, hover는 0.35다(`ui_theme.h:201-202`). 그래서 0.45는 기본보다 불투명하다. 글자색 쪽(`accent_emphasis_foreground`, 0.55)은 뜻대로 옅어진다. 화면으로는 보지 않았다.
-- **`root_element::add`는 nullptr를 거르지 않는다**(`src/ui/root_element.cpp:11-14`). stack·wrap·grid·layer는 이제 모두 거른다.
-- **`include/luil/ui/ui_interaction.h:439`의 주석 "policy는 nullptr일 수 있고, 그 경우 텍스트 입력·휠·키 라우팅이 전부 꺼진다"가 휠에 대해서는 코드와 다르다.** 정책이 없으면 휠은 표 없는 `route_wheel`이 맡는다(`src/ui/ui_interaction.cpp:408`). 처음 목록이 이 문장의 자리를 `table_element.h`로 잘못 적어서 고친 세션이 찾지 못했다.
-- **`docs/combo-box-design.md:25`는 창의 비활성화(Alt+Tab)에 popup이 남는다고 적는다.** 코드는 후보 popup의 `dismiss`가 계기를 가리지 않아 닫는다. `combo_box_element.cpp`의 주석은 고쳐졌고 설계 문서는 그대로다.
-- **`examples/demo/workbench_page.h:253`의 주석 "읽기 전용 차이 보기가 이 키를 삼키므로 단추가 따로 있다"가 낡았다.** 같은 말을 하던 `.cpp` 쪽 주석은 고쳐졌다.
-- **`docs/taskbar-design.md:183`과 `docs/jump-list-design.md:201`의 macOS 절은 "host가 아직 잇지 않았다"고 적는다.** 같은 문서의 머리와 `ui_platform.h`는 macOS가 한다고 적는다. 어느 쪽이 지금 상태인지 확인이 필요하다.
-- `appearance_overrides`와 `apply_overrides`는 이제 새 테스트(`tests/ui_theme_tests.cpp`)가 쓴다. 라이브러리와 예제는 여전히 쓰지 않고, `font_overrides`는 어디서도 쓰지 않는다.
-
 ## 2. 확인하지 못한 것
 
 - macOS에서 트리 테이블 행은 펼침 상태를 속성으로 내지 않는다(`src/macos/accessibility_macos.mm`: 행이 data_item이라 expanded도 disclosed도 내지 않는다). 고치려면 VoiceOver 확인과 함께 해야 한다.
 - `panel_config::shadow`를 주면 창 없이 그릴 때 짙은 검은 테로 나온다. 실제 화면에서도 그런지 보지 못했다. 기존 raster 테스트는 통과한다.
 - 고친 것 가운데 맥에서 돌리지 못한 것: Windows·Android·iOS 빌드와 테스트, Windows 전용 `tests/selected_nodes_tests.cpp`(dock 경계 탐침), 맥 빌드에 들지 않는 예제(`selected_nodes`, `tool_window`, `widgets`는 `-fsyntax-only`로만 확인), 휴대폰 데모의 Android 갈래, 데모 화면의 눈 확인(옅은 판 팔레트, 하위 메뉴의 Esc, 붙여넣기 버튼).
+- `appearance_overrides`와 `apply_overrides`는 새 테스트(`tests/ui_theme_tests.cpp`)만 쓴다. 라이브러리와 예제는 쓰지 않고, `font_overrides`는 어디서도 쓰지 않는다.
 - 알고 쓸 것(고칠 것이 아니라고 본 것): `tree_column`이 `columns`에 없는 키여도 오류가 없다. macOS의 보고 훅과 파일 드롭 물러섬은 앱 delegate가 `win32::window_delegate`를 구현했을 때만 불린다. 창 밖 ghost(`drag_ghost_window`)는 `src/win32`에만 있다. `dialog_caption_element`와 `find_conflicts`를 쓰는 예제가 없다. 예제에 `user_shortcuts`를 정책에 넘기는 길이 없다.
 
-## 3. 고친 것 (`103a58d..c7fce9d`)
+## 3. 고친 것 (`103a58d..13f3b0c`)
 
-동작이 바뀐 것만 풀어 적는다. macOS에서 테스트 2,254개가 통과했다(고치기 전 2,246개, 새 테스트 8개).
+동작이 바뀐 것만 풀어 적는다. macOS에서 테스트 2,255개가 통과했다(고치기 전 2,246개, 새 테스트 9개).
 
 - `3ffe921` **`stack_element::add`와 `wrap_element::add`가 nullptr 자식을 담지 않는다.** 전에는 자식으로 남아 그리기에서 역참조했다. stack은 자리도 남기지 않는다(자리만 비우려면 `add_gap`).
 - `75f909c` **내용을 하나 담는 element의 `set_content`가 앞의 내용을 갈아 끼운다.** `strip_element`, `panel_element`, `scroll_view_element`, `palette_scope_element`다. 전에는 두 번 부르면 앞의 내용이 arrange되지 않은 자식으로 남았다. `zoom_view_element`는 전처럼 두 번째에 예외를 던진다.
@@ -64,10 +53,16 @@
 - `976405b` **테스트.** 포커스와 기본 버튼의 우선순위를 가르는 SECTION, dock 가장자리 25% 경계의 탐침을 더했다.
 - `96de52b`, `c7fce9d` **주석과 설계 문서 38곳을 코드에 맞췄다.** 동작은 바뀌지 않았다. stack 정렬, 폭 등급의 +∞, 시트 `side_width`의 방향, 선택 그룹의 fill 폭과 owner, 스크롤바의 가로 축, 테이블이 덮는 `rows` 칸, 편집 메뉴와 submit의 iOS, 정책 함수가 불리는 스레드, `route_wheel`의 이벤트 짝, `drag_start_distance`의 단위, 툴팁을 세우는 hover, 콤보 후보가 Alt+Tab에 닫히는 길, 달력 처리기의 조건, 컬러 피커의 `emit`, 슬라이더가 삼키는 키, 트레이·전역 단축키·작업 표시줄·클립보드의 macOS·iOS, macOS 창 제목과 다시 그리기 간격, 웹뷰 자리를 찾는 id, 비디오 bounds를 부르는 쪽, 체크 모양 다섯, 바퀴 수의 음수, 잉크 비율, 배지 높이, 라벨 padding, 글자 크기 표, 기본 UI 폰트와 cache, 선택 사각형의 줄 바꿈 표시, 가상 리스트의 nullptr 행, 예제와 테스트의 낡은 주석.
 
-목록이 틀렸던 것도 있다: `sidebar_element.h`가 쓰는 `transition`은 있는 이름이다(`include/luil/ui/transition.h`). `table_element.h`에 "정책이 없으면 휠 라우팅이 꺼진다"는 문장은 없다. `selection_rects`의 1/3 문장은 헤더가 아니라 옛 설명서의 서술이었다(헤더에는 실제 규칙을 적었다).
+설명서를 `c7fce9d`에 맞추다가 새로 보인 여섯 건도 고쳤다(`3799815`, `040820b`, `13f3b0c`).
+
+- `3799815` **`root_element::add`도 nullptr 자식을 담지 않는다.** stack·wrap·grid·layer와 같아졌다.
+- `040820b` **데모 갤러리의 옅은 판이 옅은 강조 바탕을 짙게 하지 않는다.** 먼저 고친 판(`23ab0a7`)은 이미 반투명한 바탕(0.25·0.35)에 `with_alpha(…, 0.45f)`를 걸어 오히려 짙게 했다. `with_alpha`는 알파를 곱하지 않고 바꾼다. 이제 지금 알파에 비율을 곱한다(약 0.11·0.16). 화면으로는 보지 않았다.
+- `13f3b0c` **주석과 설계 문서 넷.** 정책이 없을 때 휠은 꺼지지 않고 표 없는 `route_wheel`이 맡는다(`ui_interaction.h`). 콤보 박스의 후보는 Alt+Tab에 닫힌다(`combo-box-design.md`). 작업대의 실행 취소 버튼 주석(`workbench_page.h`). macOS host는 Dock 타일과 Dock 메뉴를 이미 잇고 있다(`taskbar-design.md`, `jump-list-design.md`).
+
+목록이 틀렸던 것도 있다: `sidebar_element.h`가 쓰는 `transition`은 있는 이름이다(`include/luil/ui/transition.h`). "정책이 없으면 휠 라우팅이 꺼진다"는 문장은 `table_element.h`가 아니라 `ui_interaction.h`에 있었다(위에서 고쳤다). `selection_rects`의 1/3 문장은 헤더가 아니라 옛 설명서의 서술이었다(헤더에는 실제 규칙을 적었다).
 
 ## 4. 설명서 쪽에 남은 것
 
-- 홈의 기능 지도(`assets/atlas.js`)가 스스로 적은 기준 커밋이 `563a855`다. 설명서의 기준(`c7fce9d`)과 다르다. 항목 157개를 새 커밋에서 다시 조사하지는 않았다.
+- 홈의 기능 지도(`assets/atlas.js`)가 스스로 적은 기준 커밋이 `563a855`다. 설명서의 기준(`13f3b0c`)과 다르다. 항목 157개를 새 커밋에서 다시 조사하지는 않았다.
 - 플랫폼 매트릭스(`assets/platforms.js`)의 `source_commit`도 `563a855`다. `testing.html`의 "테스트 지도" 가운데 범위별 표(`SCOPE`)도 그 커밋의 값이다. 셈법을 다시 세울 수 없어 그대로 뒀다(같은 그림의 큰 파일·태그 값은 새로 셌다).
-- `main`의 새 커밋은 아직 GitHub에 없다. 설명서의 "원문 보기" 링크는 `c7fce9d`를 가리키므로 `main`을 올리기 전에는 열리지 않는다. 올릴 때 커밋 해시가 달라지면 `assets/manual.js`의 `DOCS.commit`·`commitShort`와 홈(`index.html`)의 기준 커밋 표기만 고치면 된다. 줄 번호는 내용이 같으면 그대로다.
+- `main`의 새 커밋은 아직 GitHub에 없다. 설명서의 "원문 보기" 링크는 `13f3b0c`를 가리키므로 `main`을 올리기 전에는 열리지 않는다. 올릴 때 커밋 해시가 달라지면 `assets/manual.js`의 `DOCS.commit`·`commitShort`와 홈(`index.html`)의 기준 커밋 표기만 고치면 된다. 줄 번호는 내용이 같으면 그대로다.

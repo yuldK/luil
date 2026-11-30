@@ -72,13 +72,13 @@
           <p>처음에는 Windows용으로 시작했고, 지금은 같은 앱 코드가 <strong>Windows·Android·macOS·iOS</strong> 네 플랫폼에서 돈다. 버튼·리스트·테이블·텍스트 칸 같은 컨트롤을 OS에서 빌려 쓰지 않고, 모두 <span class="term" data-term="Skia" data-tip="Google이 만든 2D 그래픽 라이브러리. Chrome·Android·Flutter가 화면을 그릴 때 쓴다. CPU(raster)와 GPU(Ganesh) 경로를 모두 가진다.">Skia</span>로 직접 그린다. 그래서 플랫폼마다 다른 것은 창을 여는 일, 입력을 받는 일, 그린 픽셀을 화면에 내는 일, 그리고 OS 기능(클립보드·알림·접근성)을 잇는 일로 좁혀진다.</p>
         </div>
         <div class="figures" role="list" aria-label="저장소 규모">
-          <div role="listitem"><span class="v">120,875</span><span class="k">구현 소스 줄 수 (src/)</span></div>
+          <div role="listitem"><span class="v">120,878</span><span class="k">구현 소스 줄 수 (src/)</span></div>
           <div role="listitem"><span class="v">149</span><span class="k">공개 헤더 (include/luil/)</span></div>
-          <div role="listitem"><span class="v">2,871</span><span class="k">테스트 케이스 (tests/ 264개 파일, 104,400줄)</span></div>
+          <div role="listitem"><span class="v">2,872</span><span class="k">테스트 케이스 (tests/ 264개 파일, 104,410줄)</span></div>
           <div role="listitem"><span class="v">4</span><span class="k">플랫폼 host — Win32·Android·macOS·iOS</span></div>
           <div role="listitem"><span class="v">138</span><span class="k">설계·사용 문서 (docs/)</span></div>
         </div>
-        <p class="small muted">수치는 이 설명서가 기준으로 삼은 main <code>c7fce9d</code>(2026-11-30)에서 센 값이다. 테스트 케이스는 <code>TEST_CASE</code> 선언의 수다.</p>
+        <p class="small muted">수치는 이 설명서가 기준으로 삼은 main <code>13f3b0c</code>(2026-12-01)에서 센 값이다. 테스트 케이스는 <code>TEST_CASE</code> 선언의 수다.</p>
       </section>
 
       <section class="sec" id="s2">
@@ -585,7 +585,7 @@ target_link_libraries(my_app PRIVATE luil::luil)
         </header>
         <div class="faq-list">
           <details class="faq"><summary>luil로 앱을 만들려면 무엇을 구현하나?</summary><div class="faq-a"><p class="faq-short"><a class="xref" href="api.html#logic-driver"><code>logic_driver</code></a> 하나는 꼭 구현한다. 순수 가상 함수는 <code>handle</code>·<code>make_frame</code>·<code>make_close_message</code>·<code>shutdown_completed</code> 넷이다.</p><p>입력 정책(<code>interaction_policy</code>)과 창 이벤트를 메시지로 바꾸는 delegate는 필요할 때 더한다. 다만 delegate가 없으면 창 크기 메시지도 오지 않는다. 진입점은 이것들을 환경(<code>window_environment</code> 등)에 꽂고 플랫폼의 실행 함수(Windows는 <code>run_application_window</code>)를 부르는 몇 줄이다 (<a class="xref" href="#s5">앱과 라이브러리의 경계</a>, <a class="xref" href="start.html#first-app">첫 앱 ① 파일과 꽂는 자리</a>).</p></div></details>
-          <details class="faq"><summary><code>interaction_policy</code>를 꼭 꽂아야 하나? 없으면 무엇이 빠지나?</summary><div class="faq-a"><p class="faq-short">꽂지 않아도 된다(<code>nullptr</code>). 빠지는 것은 정책의 훅이 하던 일이다. 텍스트 칸의 입력·편집, 컨텍스트 메뉴의 키보드 탐색, 앱이 받는 키(<code>on_key</code>), 키보드로 옮긴 포커스를 흘리는 창 안으로 들이기(<code>on_focus_moved</code>)가 대표적이다.</p><p>Tab 이동, 포커스 둔 컨트롤의 Space·Enter, 기본 버튼, modal의 Esc처럼 라이브러리가 직접 하는 키 처리는 정책 없이 돈다. 휠도 정책이 없으면 공통 라우팅(<code>route_wheel</code>)으로 포인터 아래의 흘리는 창에 간다. 거꾸로 정책을 두면 휠은 <code>on_wheel</code>로만 가고, 기본 구현은 아무것도 하지 않는다. <code>interaction_controller</code>의 헤더 주석은 정책이 없으면 휠 라우팅도 꺼진다고 적었지만 코드는 이와 같다 (코드에서 확인한 동작) (<a class="xref" href="input.html#s5">키 라우팅</a>, <a class="xref" href="g-scrolling-policy.html">정책에 휠과 포커스 되살리기 잇기</a>).</p></div></details>
+          <details class="faq"><summary><code>interaction_policy</code>를 꼭 꽂아야 하나? 없으면 무엇이 빠지나?</summary><div class="faq-a"><p class="faq-short">꽂지 않아도 된다(<code>nullptr</code>). 빠지는 것은 정책의 훅이 하던 일이다. 텍스트 칸의 입력·편집, 컨텍스트 메뉴의 키보드 탐색, 앱이 받는 키(<code>on_key</code>), 키보드로 옮긴 포커스를 흘리는 창 안으로 들이기(<code>on_focus_moved</code>)가 대표적이다.</p><p>Tab 이동, 포커스 둔 컨트롤의 Space·Enter, 기본 버튼, modal의 Esc처럼 라이브러리가 직접 하는 키 처리는 정책 없이 돈다. 휠도 정책이 없으면 공통 라우팅(<code>route_wheel</code>)으로 포인터 아래의 흘리는 창에 간다. 거꾸로 정책을 두면 휠은 <code>on_wheel</code>로만 가고, 기본 구현은 아무것도 하지 않는다. <code>interaction_controller</code>의 헤더 주석도 그렇게 적는다 (코드에서 확인한 동작) (<a class="xref" href="input.html#s5">키 라우팅</a>, <a class="xref" href="g-scrolling-policy.html">정책에 휠과 포커스 되살리기 잇기</a>).</p></div></details>
           <details class="faq"><summary>luil의 버튼·리스트는 OS 컨트롤인가?</summary><div class="faq-a"><p class="faq-short">아니다. 모든 컨트롤을 Skia로 직접 그린다. 그래서 네 플랫폼에서 모양이 같다.</p><p>OS 컨트롤이 공짜로 주던 것, 곧 보조 기술(UIA·VoiceOver), IME 조합 입력, 클립보드는 플랫폼마다 다리로 잇는다. 플랫폼마다 다른 일은 창을 열고, 입력을 받고, 그린 픽셀을 화면에 내고, OS 기능을 잇는 것으로 좁혀진다 (<a class="xref" href="#s1">luil은 무엇인가</a>, <a class="xref" href="#s3">세 가지 큰 결정</a>).</p></div></details>
           <details class="faq"><summary>같은 코드로 네 플랫폼을 돌리려면 무엇을 갈라야 하나?</summary><div class="faq-a"><p class="faq-short">진입점 몇 줄뿐이다. hello의 앱 쪽 절반(<code>hello_app</code>)은 네 플랫폼이 같은 파일이다.</p><p>화면 모양이 갈리는 자리는 <a class="xref" href="api.html#current-ui-platform"><code>current_ui_platform()</code></a>으로 묻는다. hello는 <code>window_caption</code>이 참이면 caption을, 아니면 앱 바를 얹는다. frame에 실은 요청(화면 방향·트레이·전역 단축키 등)을 하지 못하는 플랫폼은 받고 무시하고, 무엇을 하는지는 <code>ui_platform::capabilities</code>가 말한다. 렌더러는 네 플랫폼 모두 GPU를 먼저 세우고 실패하면 CPU로 물러선다 (<a class="xref" href="#s8">같은 앱, 네 진입점</a>, <a class="xref" href="platforms.html#s5">플랫폼 매트릭스</a>).</p></div></details>
           <details class="faq"><summary>앱 상태에는 무엇을 넣고 무엇을 넣지 않나?</summary><div class="faq-a"><p class="faq-short">hover·눌림·포커스·tooltip·드래그 표시는 넣지 않는다. input thread가 <code>interaction_snapshot</code>으로 따로 쥐고 게시한다.</p><p>앱 상태에 두는 것은 앱이 정하는 값이다. 입력 중인 텍스트, 고른 행과 펼침, 스크롤 위치, 열린 popup과 보조 창이 그렇다. 라이브러리의 컨트롤은 그런 값을 바꾸고 싶을 때 메시지를 낼 뿐이다 (<a class="xref" href="#s4">익숙한 프레임워크와 견주기</a>, <a class="xref" href="c-popup.html#overview">열림은 앱이, 자리와 수명은 규약이</a>).</p></div></details>
@@ -644,11 +644,11 @@ target_link_libraries(my_app PRIVATE luil::luil)
         </header>
         <div class="hdr-list">
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/luil.h" target="_blank" rel="noopener">include/luil/luil.h</a><span class="n">최상위 기호 0</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/13f3b0c83b4e246dc8caea3c0b94df83953bd5fa/include/luil/luil.h" target="_blank" rel="noopener">include/luil/luil.h</a><span class="n">최상위 기호 0</span></div>
             <p class="hdr-desc">라이브러리 공개 API 전체를 한 번에 들이는 umbrella header다. 빌드 시간을 아끼려면 필요한 header만 골라 include해도 된다 — 어느 쪽이든 경로는 항상 `luil/` 접두로 시작한다.</p>
           </div>
           <div class="hdr">
-            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/c7fce9dc1bbb260af0a12d8f1d96f6a66324d4f6/include/luil/version.h" target="_blank" rel="noopener">include/luil/version.h</a><span class="n">최상위 기호 1</span></div>
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/13f3b0c83b4e246dc8caea3c0b94df83953bd5fa/include/luil/version.h" target="_blank" rel="noopener">include/luil/version.h</a><span class="n">최상위 기호 1</span></div>
             <p class="hdr-desc">판번 매크로(LUIL_VERSION_MAJOR 등)다. 근원은 CMake의 project VERSION 하나이고 configure가 생성한다. 소비자는 매크로로 `#if` 분기를 하고, 런타임 표시는 아래 함수를 쓴다.</p>
             <div class="hdr-syms"><a href="api.html#library-version" title="함수"><span class="kb f">f</span>library_version</a></div>
           </div>
@@ -807,7 +807,7 @@ target_link_libraries(my_app PRIVATE luil::luil)
 
   /* ---------- 1.9 저장소 지도 ---------- */
   const rows = [
-    { dir: "src/ui", lines: 37513, files: 142, kind: "core", role: "element·tree·상호작용·텍스트 레이아웃 — 화면의 거의 전부" },
+    { dir: "src/ui", lines: 37516, files: 142, kind: "core", role: "element·tree·상호작용·텍스트 레이아웃 — 화면의 거의 전부" },
     { dir: "src/win32", lines: 26137, files: 90, kind: "host", role: "Windows host — HWND, Direct3D 12, UI Automation, TSF" },
     { dir: "src/macos", lines: 15326, files: 53, kind: "host", role: "macOS host — AppKit, Metal, VoiceOver" },
     { dir: "src/net", lines: 11082, files: 37, kind: "mixed", role: "HTTP·WebSocket·SMB·DNS — 공통 규칙과 플랫폼별 전송" },
@@ -816,9 +816,9 @@ target_link_libraries(my_app PRIVATE luil::luil)
     { dir: "src/host", lines: 7094, files: 57, kind: "core", role: "app_host·렌더러 물러섬·폰트 — host들이 함께 쓰는 층" },
     { dir: "src/text", lines: 5269, files: 15, kind: "core", role: "UTF-8·자소 묶음·줄 나눔·텍스트 편집" },
     { dir: "src/theme", lines: 574, files: 3, kind: "core", role: "테마·팔레트·앱 스타일" },
-    { dir: "include/luil", lines: 21443, files: 149, kind: "other", role: "공개 헤더 — 주석이 곧 계약서다" },
-    { dir: "tests", lines: 104400, files: 264, kind: "other", role: "Catch2 TEST_CASE 2,871개 — 테스트와 빌드" },
-    { dir: "examples", lines: 28735, files: null, kind: "other", role: "hello·widgets·demo·mobile_demo 등 (C++ 소스만 셈)" },
+    { dir: "include/luil", lines: 21444, files: 149, kind: "other", role: "공개 헤더 — 주석이 곧 계약서다" },
+    { dir: "tests", lines: 104410, files: 264, kind: "other", role: "Catch2 TEST_CASE 2,872개 — 테스트와 빌드" },
+    { dir: "examples", lines: 28742, files: null, kind: "other", role: "hello·widgets·demo·mobile_demo 등 (C++ 소스만 셈)" },
   ];
   const max = Math.max(...rows.map((r) => r.lines));
   const box = document.getElementById("repo-bars");

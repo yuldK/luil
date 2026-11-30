@@ -402,7 +402,7 @@ TEST_CASE("A strip clamps a scroll offset that is out of range", "[ui][strip]")
 }
 </script></div>
         <div class="prose">
-          <p>고정 폭 하나와 유연 하나를 가로 스택에 담으면 유연 칸이 전체 폭에서 고정 길이와 간격을 뺀 나머지를 갖는다는 것도 테스트가 잠근다. 폭 400이면 고정 160, 간격 24일 때 유연 칸이 216이다 (<code>tests/stack_element_tests.cpp:529-550</code>). 띠와 넘침 버튼의 관계가 이 꼴이다.</p>
+          <p>고정 폭 하나와 유연 하나를 가로 스택에 담으면 유연 칸이 전체 폭에서 고정 길이와 간격을 뺀 나머지를 갖는다는 것도 테스트가 잠근다. 폭 400이면 고정 160, 간격 24일 때 유연 칸이 216이다 (<code>tests/stack_element_tests.cpp:539-560</code>). 띠와 넘침 버튼의 관계가 이 꼴이다.</p>
         </div>
         <div class="prose">
           <p>끝 도구가 잘리거나 끝에 빈 자리가 남는 증상은 내용 폭을 센 식과 스택에 준 간격이 어긋난 경우다. 끝까지 흘린 뒤 되돌리면 한동안 움직이지 않는 증상은 handle이 한쪽 한계만 다듬은 경우다. 둘 다 <a class="xref" href="c-horizontal-scroll.html#troubleshooting">가로 스크롤 뷰의 문제 해결</a>에서 원인과 확인 방법을 찾는다.</p>

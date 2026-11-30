@@ -38,7 +38,7 @@
             <li><strong>포커스 되살리기.</strong> Tab·화살표로 옮긴 포커스가 흘리는 창 밖이면, 그 포커스를 품은 흘리는 컨테이너가 안쪽부터 바깥으로 필요한 만큼 <code>scroll(Δ)</code>를 낸다. 이미 보이면 아무것도 내지 않는다.</li>
           </ul>
         </div>
-        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">정책이 없을 때와 있을 때가 다르다</span>정책이 없으면 controller가 휠을 직접 <code>route_wheel</code>로 보내므로 휠은 되지만, 포커스 되살리기는 정책이 있어야만 일어난다. Tab으로 창 밖의 컨트롤에 가도 화면이 따라오지 않는다. 정책이 있으면 휠도 <code>on_wheel</code>로만 가므로 두 함수를 모두 재정의해야 한다. <code>include/luil/ui/ui_interaction.h:439</code>의 주석은 정책이 없으면 휠 라우팅이 꺼진다고 적었지만, 코드는 그렇지 않다 (<code>src/ui/ui_interaction.cpp:408</code>). 코드를 따른다.</div></div>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">정책이 없을 때와 있을 때가 다르다</span>정책이 없으면 controller가 휠을 직접 <code>route_wheel</code>로 보내므로 휠은 되지만, 포커스 되살리기는 정책이 있어야만 일어난다. Tab으로 창 밖의 컨트롤에 가도 화면이 따라오지 않는다. 정책이 있으면 휠도 <code>on_wheel</code>로만 가므로 두 함수를 모두 재정의해야 한다. 근거는 <code>include/luil/ui/ui_interaction.h:439</code>의 주석과 <code>src/ui/ui_interaction.cpp:408</code>이다.</div></div>
       </section>
 
       <section class="sec" id="before">
