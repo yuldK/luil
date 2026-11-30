@@ -197,6 +197,9 @@ namespace luil {
     {
         auto info { input_->accessibility() };
         info.role = access_role::combo_box;
+        // 이름은 안쪽 칸의 것(placeholder)이다. 비었으면 콤보에 단 이름(`set_access_name` 등)으로 물러선다.
+        if (info.name.empty())
+            info.name = access_name();
         info.expanded = config_.open;
         return info;
     }
