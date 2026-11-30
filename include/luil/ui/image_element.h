@@ -57,8 +57,9 @@ namespace luil {
     //    `animation_frame_minimum`으로 올린다. **판정이 아니라 값이 이 규칙을
     //    진다** — 관문이 여기 하나뿐이라야 재생 판정이 그 규칙을 다시 알 필요가
     //    없고, test가 코덱 없이 그 자리를 잠근다.
-    //  - `play_count`가 1보다 작으면 (`image_plays_forever`가 아닌 한) 1로 본다 —
+    //  - `play_count`가 음수면 모두 `image_plays_forever`(끝없이)로 모은다. 0이면 1로 본다 —
     //    "0바퀴"는 그릴 것이 없다는 뜻이 되어 빈 값과 구별되지 않는다.
+    //    (`ui_lottie::with_play_count`는 −1만 끝없음이고 다른 음수는 1이다.)
     [[nodiscard]] ui_animated_image make_animated_image(std::span<const ui_image> frames, std::span<const std::chrono::milliseconds> durations, int play_count);
 
     // 장을 이어 붙인 불변 그림이다 (움직이는 gif·webp·APNG).

@@ -109,7 +109,7 @@ namespace luil::macos {
 
 namespace luil::macos {
     namespace {
-        // 시간이 흘러야 바뀌는 그림을 이 간격보다 촘촘히 그리지 않는다 (Win32·Android와 같다).
+        // 시간이 흘러야 바뀌는 그림을 이 간격보다 촘촘히 그리지 않는다 (iOS와 같은 60fps다. Win32·Android는 33ms다).
         constexpr std::chrono::milliseconds continuous_repaint_interval { 16 };
 
         void log_error(const std::u8string& message)

@@ -50,7 +50,8 @@ namespace luil {
     // 탐색 이름)은 목록이 만들어 그 안에 담는다 — 그러지 않으면 앱마다 선택과
     // 키보드를 다시 짜고 그중 하나를 반드시 틀린다.
     //  - 비어 있으면(nullptr) 라이브러리가 기본 행을 짓는다 (`label` 한 줄).
-    //  - nullptr을 돌려줘도 된다. 그 행은 내용 없이 배경과 선택 표시만 선다.
+    //  - nullptr을 돌려줘도 된다. 그 행은 자식 없이 기본 행처럼 이름(`label`) 한 줄을 그린다.
+    //    배경과 선택 표시만 남기려면 빈 `label`을 준다.
     //  - **tree를 짓는 동안 불린다.** 게시된 뒤에는 불리지 않으므로 앱 상태를
     //    바꾸지 않는 순수한 함수여야 한다 (게시된 tree는 여러 thread가 읽는다).
     using virtual_row_builder = std::function<std::unique_ptr<ui_element>(const virtual_list_item& item, std::size_t index, bool selected)>;

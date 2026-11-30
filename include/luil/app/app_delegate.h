@@ -137,7 +137,8 @@ namespace luil {
         }
 
         // 클립보드의 내용이 바뀌었다 (이 앱이 넣은 것도 포함). 반환 메시지는 app inbox로 간다.
-        // 빈 메시지는 게시하지 않는다. 지금은 Win32만 알린다 (`WM_CLIPBOARDUPDATE`).
+        // 빈 메시지는 게시하지 않는다. Win32(`WM_CLIPBOARDUPDATE`), macOS(`changeCount`를 견줌), iOS
+        // (`UIPasteboardChangedNotification`)가 알린다. Android는 아직 알리지 않는다.
         [[nodiscard]] virtual app_message make_clipboard_changed_message(const clipboard_change& change)
         {
             static_cast<void>(change);

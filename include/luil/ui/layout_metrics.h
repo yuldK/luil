@@ -29,7 +29,7 @@ namespace luil {
     };
 
     // 논리 폭을 등급으로 옮긴다.
-    //  - 폭이 유한하지 않으면 compact다.
+    //  - NaN과 −∞는 compact다. +∞는 어느 경계보다 넓으므로 expanded다 (경계가 뒤집혔으면 medium).
     //  - `expanded`가 `medium`보다 작으면 expanded는 서지 않는다 (경계가 뒤집힌 설정을 추측해 고치지 않는다).
     [[nodiscard]] constexpr window_width_class classify_window_width(const float width, const window_width_breakpoints breakpoints = {}) noexcept
     {

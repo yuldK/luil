@@ -114,7 +114,8 @@ namespace luil::macos {
     // 부른 thread는 프로세스의 메인 thread여야 하고, 그것이 luil의 UI thread다 (AppKit은 메인 thread에서만 불린다).
     // input과 logic thread는 `app_host`가 세운다 (docs/concepts/threading-model.md).
     //  - 제목 막대와 창 단추는 시스템의 것이라 `caption_element`는 자리를 차지하지 않는다
-    //    (`ui_platform::window_caption`이 거짓이다). 창 제목은 `caption.title`이다. 앱 메뉴(종료)는 host가 세운다.
+    //    (`ui_platform::window_caption`이 거짓이다). 주 창 제목은 `application_config::title`이고
+    //    보조 창 제목은 `ui_window::caption.title`이다. 앱 메뉴(종료)는 host가 세운다.
     //    `caption_element`의 앱 단추(`caption_config::app_buttons`)는 그 창 제목 막대의 오른쪽 끝에 같은 글리프·tooltip·접근성
     //    이름·동작·켬 상태의 단추로 선다 (`NSTitlebarAccessoryViewController`). `borderless`면 앱이 caption 전체를 그린다.
     //  - 크기와 배율은 창 내용 영역의 것을 `app_delegate::make_metrics_message`로 알린다. 배율은 창이 놓인 화면의

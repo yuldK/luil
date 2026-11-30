@@ -115,6 +115,8 @@ namespace luil {
         [[nodiscard]] std::size_t line_at(std::size_t offset, bool upstream = false) const noexcept;
         [[nodiscard]] rect_f caret_rect(std::size_t offset, bool upstream = false) const noexcept;
         [[nodiscard]] text_caret_position hit_test(zoom_point point) const noexcept;
+        // 줄마다 사각형 하나다. 선택이 줄 바꿈 문자(\n)로 끝난 줄을 넘어가면 그 줄 끝에 글자 크기의 1/3을 더해
+        // 줄 바꿈을 골랐음을 보인다. 폭이 모자라 자동으로 바뀐 줄에는 더하지 않는다.
         [[nodiscard]] std::vector<rect_f> selection_rects(std::size_t begin, std::size_t end) const;
 
     private:

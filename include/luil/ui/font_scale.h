@@ -4,7 +4,8 @@
 
 namespace luil {
     // 논리 글자 크기를 시스템 글자 크기로 바꾸고 화면 배율을 곱한다.
-    // Windows의 기본은 logical_size * display_scale다. 아이콘·여백에는 쓰지 않는다.
+    // 글자 크기 표(`set_system_font_sizes`)가 비어 있으면 logical_size * display_scale다. Windows host는 기본으로
+    // OS 텍스트 크기를 따라 표를 세운다 (`follow_text_scale`). 아이콘·여백에는 쓰지 않는다.
     [[nodiscard]] float scaled_font_size(float logical_size, float display_scale = 1.0f) noexcept;
 
     // 글과 고정 여백을 함께 담을 논리 높이다. 앱의 고정 높이 행을 만들 때 쓴다.

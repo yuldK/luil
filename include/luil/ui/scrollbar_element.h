@@ -39,7 +39,7 @@ namespace luil {
         scrollbar_axis axis { scrollbar_axis::vertical };
     };
 
-    // 세로 스크롤 막대다.
+    // 스크롤 막대다. 기본은 세로이고 `axis`로 가로 막대도 된다.
     // 표시뿐 아니라 클릭·끌기로 스크롤 위치를 바꾼다.
     // 좌표 변화량만 메시지로 바꾸므로(상대 이동) tree가 다시 빌드되어도 끌기가 이어진다.
     // 어느 대상을 스크롤할지는 id와 config.scroll이 정한다.
