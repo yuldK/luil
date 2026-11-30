@@ -102,6 +102,8 @@ def leading_comment(path, line, end_line):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--libclang", default="/usr/lib/x86_64-linux-gnu/libclang-18.so.1")
+    # macOS처럼 표준 헤더를 스스로 찾지 못하는 곳에서 더 줄 인자다. 예: --clang-arg=-isysroot --clang-arg=$(xcrun --show-sdk-path)
+    ap.add_argument("--clang-arg", action="append", default=[])
     args = ap.parse_args()
 
     import clang.cindex as ci
@@ -123,7 +125,7 @@ def main():
         index = ci.Index.create()
         tu = index.parse(
             "all_headers.cpp",
-            args=["-x", "c++", "-std=c++20", "-fparse-all-comments", "-I", str(INCLUDE), "-I", str(tmp), "-Wno-everything"],
+            args=["-x", "c++", "-std=c++20", "-fparse-all-comments", "-I", str(INCLUDE), "-I", str(tmp), "-Wno-everything", *args.clang_arg],
             unsaved_files=[("all_headers.cpp", tu_src)],
             options=ci.TranslationUnit.PARSE_SKIP_FUNCTION_BODIES | ci.TranslationUnit.PARSE_INCOMPLETE,
         )
