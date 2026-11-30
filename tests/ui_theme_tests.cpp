@@ -1,5 +1,7 @@
 #include "luil/theme/ui_theme.h"
 
+#include "luil/theme/appearance.h"
+
 #include "luil/theme/ui_style.h"
 
 #include "text_languages_guard.h"
@@ -531,4 +533,20 @@ TEST_CASE("Theme preference names round trip", "[theme]")
     luil::theme_preference untouched { luil::theme_preference::dark };
     REQUIRE(luil::parse_theme_preference(u8"neon", untouched) == false);
     REQUIRE(untouched == luil::theme_preference::dark);
+}
+
+TEST_CASE("An empty accent override follows the app setting", "[theme]")
+{
+    luil::appearance_settings base {};
+    base.accent_id = u8"green";
+    luil::appearance_overrides overrides {};
+    overrides.accent_id = std::u8string {};
+
+    // 빈 색 id는 정의가 아니다. 앱 설정을 그대로 따르고, 저장 측이 생략할 수 있다.
+    REQUIRE(overrides.empty());
+    REQUIRE(luil::apply_overrides(base, overrides).accent_id == u8"green");
+
+    overrides.accent_id = u8"blue";
+    REQUIRE(overrides.empty() == false);
+    REQUIRE(luil::apply_overrides(base, overrides).accent_id == u8"blue");
 }
