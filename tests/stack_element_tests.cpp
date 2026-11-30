@@ -1,5 +1,6 @@
 #include "luil/ui/stack_element.h"
 
+#include "luil/ui/root_element.h"
 #include "luil/ui/ui_element.h"
 
 #include <catch2/catch_approx.hpp>
@@ -129,6 +130,15 @@ TEST_CASE("A stack ignores a null child instead of keeping it", "[ui][stack]")
     REQUIRE(stack.children().size() == 1u);
     REQUIRE(first_probe->bounds().x == 0.0f);
     REQUIRE(first_probe->bounds().width == 50.0f);
+}
+
+TEST_CASE("A root ignores a null child like the layout containers", "[ui][root]")
+{
+    luil::root_element root {};
+    root.add(nullptr);
+    root.add(make_probe(u8"only"));
+    REQUIRE(root.children().size() == 1u);
+    REQUIRE(root.children().front()->id().owner == u8"only");
 }
 
 TEST_CASE("Stack lengths are logical pixels scaled at arrange time", "[ui][stack]")
