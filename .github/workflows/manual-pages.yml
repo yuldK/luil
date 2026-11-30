@@ -12,7 +12,7 @@ name: manual-pages
 
 on:
   push:
-    branches: [claude/inspiring-heisenberg-i62hv9]
+    branches: [manual]
     paths:
       - "docs/manual/**"
       - ".github/workflows/manual-pages.yml"
