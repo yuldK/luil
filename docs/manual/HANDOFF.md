@@ -35,7 +35,7 @@
 ### 2.1 저장소와 가지
 
 - 기준 커밋은 `DOCS.commit = 13f3b0c`(2026-12-01)다. 발췌 줄 번호와 GitHub 링크가 이 커밋을 가리킨다.
-- **`13f3b0c`는 로컬 `main`에만 있다.** 발견 목록을 고친 세션이 `103a58d` 위에 커밋 12개를 올렸고 push하지 않았다. 그래서 설명서의 "원문 보기" 링크는 사용자가 `main`을 올리기 전에는 열리지 않는다. 올릴 때 해시가 달라지면 `assets/manual.js`의 `DOCS.commit`·`commitShort`와 홈의 기준 커밋 표기만 고친다(내용이 같으면 줄 번호는 그대로다).
+- `13f3b0c`는 사용자가 GitHub `main`에 올렸다(2026-12-01 `git ls-remote`로 확인, 해시 그대로). 설명서의 "원문 보기" 링크가 열린다.
 - 이 가지는 `main`(`13f3b0c`)을 합쳤다. 가지가 `main` 위에 더한 것은 `docs/manual/` 아래뿐이다.
 - 미리보기 도구가 빌려 쓰는 Skia와 nlohmann_json은 주 체크아웃(`/Users/lusain/work/luil`)의 `third_party/`에 있다.
 
@@ -80,9 +80,18 @@
 ### 2.4 아티팩트
 
 - https://claude.ai/artifact/BFPma9o77TFAwHJh5bTZyc 에 가이드 구조를 덮어 올렸다(2026-11-30, 9판). 사용자가 "기존 주소에 덮기"를 골랐다. 비공개이고 공유는 사용자가 정한다.
-- **올라가 있는 9판은 `103a58d` 기준이다.** `13f3b0c`에 맞춘 뒤의 설명서는 올리지 않았다. `main`이 GitHub에 없어 원문 링크가 열리지 않기 때문이다. 사용자가 `main`을 올린 뒤에 다시 올린다.
+- **올라가 있는 9판은 `103a58d` 기준이다.** `13f3b0c`에 맞춘 뒤의 설명서는 아직 올리지 않았다. `main`이 GitHub에 올라갔으므로 이제 다시 올릴 수 있다(사용자에게 묻는다).
 - 올리는 법: `make_publish.py`가 `index.html`과 `publish_files_1.json`·`publish_files_2.json`(한 번에 255개까지라 나눈다)을 낸다. 첫 묶음을 홈과 함께 올리고, 둘째 묶음은 같은 주소에 files만 더해 올린다. 문서를 지웠으면 그 경로를 `null`로 넘겨 지운다. 다른 대화에서 올릴 때는 먼저 그 아티팩트를 읽어야 한다.
 - 파일이 많아 자동 미리보기 그림은 생기지 않는다. 필요하면 Share 메뉴에서 정한다.
+
+### 2.5 홈페이지 임베드
+
+- 사용자의 말: "작업이 마무리되면 홈페이지에 luil 설명서를 임배드 해 줘." (2026-12-01)
+- Lusain 홈페이지(`homepage-post` 스킬)에 글 `luil-manual`을 **초안**으로 올렸다(프로젝트 `luil`, 공개 범위 "링크가 있는 사람"). 발행은 사용자가 검토 화면에서 한다. 글 원본은 `~/.lusain-homepage/posts/2026/2026-12-01-luil-manual/`(저장소 밖)이다.
+- 홈페이지의 임베드는 `sandbox="allow-scripts"` iframe이고, 글 하나에 파일 200개·요청 40MB까지이며, 다른 사이트의 파일(CDN·웹 폰트)을 막는다. 설명서는 파일이 473개라 `tools/make_embed.py`가 묶는다: 문서 267개를 `p/NN.js` 32개에, 미리보기 154장을 data URI로 `p/pvN.js` 8개에 담고, `index.html` 껍데기가 history.state의 문서 id로 그 HTML을 `document.write`한다. 결과는 파일 94개, 25.8MB다.
+- 구문 강조는 `--hljs`로 준 highlight.js 묶음을 함께 싣는다. 이번에는 `~/work/cyella/assets/diff-viewer/vendor/highlight.min.js`(11.11.1, cpp·cmake·powershell 포함)를 썼다. Google Fonts는 빼서 대체 폰트로 보인다. kotlin 예제 하나는 강조 없이 보인다.
+- 다시 올리는 법: `python3 docs/manual/tools/make_embed.py ~/.lusain-homepage/posts/2026/2026-12-01-luil-manual/manual --hljs <highlight.min.js>` 다음 `node <homepage-post>/scripts/homepage-post.mjs post <그 글의 index.md> --json`. 같은 slug라 같은 글을 고친다.
+- 확인한 것: 로컬 정적 서버에서(최상위 창, sandbox 아님) 홈·카탈로그·상세가 그려지고, 링크 이동, `#자리`(탭 선택과 스크롤), 뒤로·앞으로, 주소의 쿼리 유지, 미리보기, 구문 강조가 된다. **확인하지 못한 것:** 출처 없는 sandbox에서의 동작(localStorage 대체물, pushState·reload). 앱의 브라우저 창이 sandbox 문서를 열지 않았고, 홈페이지 검토 화면은 로그인이 필요했다.
 
 ## 3. 도구
 
@@ -93,6 +102,7 @@
 | `tools/gen_catalog.py` | `catalog.json`과 `guides.json` 검증(없는 헤더·문서·절·형식 이름·카드·파일)과 `assets/catalog.js` 생성. `manual.js`의 차례(`catalog:pages`, `guides:pages`)도 맞춘다. `--check`는 쓰지 않고 어긋남만 본다. |
 | `tools/gen_pages.py` | "관련 헤더" 칸에 더해, 상세의 "관련" 탭에 그 카드를 쓰는 가이드 목록(`auto:guides`)을 채운다. |
 | `tools/remap_prose.py` | 글로 적은 "파일:줄" 참조를 새 커밋으로 옮긴다. `remap_excerpts.py` 다음에 돌린다. |
+| `tools/make_embed.py` | 설명서를 홈페이지 글의 목업 임베드로 넣을 묶음으로 만든다(§2.5). 원본은 건드리지 않는다. |
 | `tools/check_terms.py` | 쓰지 않기로 한 옛말이 본문에 남았는지 본다. 발췌와 `<code>`는 보지 않는다. |
 | `tools/preview/` | 미리보기 그림을 뽑는 C++ 실행 파일. 빌드와 실행은 그 폴더의 `README.md`에 있다. |
 
