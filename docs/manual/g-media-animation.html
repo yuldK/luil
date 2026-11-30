@@ -200,12 +200,12 @@ namespace sample {
         <div class="prose">
           <ul>
             <li>바퀴 수는 파일이 적은 값이다. 바꾸려면 같은 장에 새 바퀴 수를 붙여 <code>make_animated_image</code>로 새 값을 짓는다.</li>
-            <li>바퀴 수 0은 한 번이다. 그릴 것이 없다는 뜻이 되어 빈 값과 구별되지 않기 때문이다. <code>make_animated_image</code>는 <strong>음수를 모두</strong> 끝없음으로 받는다. 이 점이 헤더 문장과 다르다(아래 알림).</li>
+            <li>바퀴 수 0은 한 번이다. 그릴 것이 없다는 뜻이 되어 빈 값과 구별되지 않기 때문이다. <code>make_animated_image</code>는 <strong>음수를 모두</strong> 끝없음으로 받는다(아래 알림).</li>
             <li>Lottie의 바퀴 수는 <code>ui_lottie::with_play_count</code>로 새 값을 짓는다. 파일은 바퀴 수를 나르지 않아 기본은 끝없이 돈다. 이 함수는 −1만 끝없음이고 다른 음수는 1이다.</li>
             <li>장 시간은 이미 다듬어 있다. 10 ms 이하로 적힌 장은 100 ms로 올려 담기므로(<code>animation_frame_too_fast</code>·<code>animation_frame_minimum</code>), 위 코드처럼 <code>frame_durations()</code>를 그대로 다시 넘겨도 같은 시간표가 된다. 장이 없거나, 두 목록의 길이가 다르거나, 빈 이미지나 크기가 다른 장이 섞이면 빈 값이다.</li>
           </ul>
         </div>
-        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">음수 바퀴 수는 함수마다 다르다</span>헤더 주석(<code>include/luil/ui/image_element.h:60</code>)은 <code>image_plays_forever</code>(−1)만 끝없음이고 그 밖의 1 미만은 1이라 적는다. 코드의 <code>make_animated_image</code>는 음수를 모두 끝없음으로 받고(<code>src/ui/image_element.cpp:196</code>) 테스트도 −7을 끝없음으로 잠근다(<code>tests/image_animation_tests.cpp:400</code>). <code>ui_lottie::with_play_count</code>는 −1만 끝없음이다(<code>src/ui/image_element.cpp:371</code>). 끝없이 돌리려면 늘 <code>image_plays_forever</code>를 쓰고, 한 번만 돌리려면 1을 준다.</div></div>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">음수 바퀴 수는 함수마다 다르다</span><code>make_animated_image</code>는 음수를 모두 끝없음으로 받고(<code>src/ui/image_element.cpp:196</code>) 테스트도 −7을 끝없음으로 잠근다(<code>tests/image_animation_tests.cpp:400</code>). <code>ui_lottie::with_play_count</code>는 −1만 끝없음이고 다른 음수는 1이다(<code>src/ui/image_element.cpp:371</code>). 헤더 주석(<code>include/luil/ui/image_element.h:60-62</code>)이 두 규칙을 함께 적는다. 끝없이 돌리려면 늘 <code>image_plays_forever</code>를 쓰고, 한 번만 돌리려면 1을 준다.</div></div>
 
         <h3>6. 장 목록과 장 하나만 읽는다</h3>
         <div class="prose"><p>썸네일이나 장 수만 필요한 화면은 모든 장을 펴지 않는다. 장 목록(<code>read_image_frames_file</code>)은 픽셀 없이 시간표만 읽고, 장 하나(<code>load_image_frame_file</code>)는 그 장만 푼다.</p></div>

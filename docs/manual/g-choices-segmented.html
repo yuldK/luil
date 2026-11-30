@@ -142,7 +142,7 @@
         <div class="prose">
           <p>채움 그룹의 <code>preferred_size</code>는 받은 폭을 그대로 답한다. 가로 stack은 맞춤 항목(<code>add_fit</code>)에게 원하는 폭을 제한 없이 묻는다. 채움 그룹은 그 물음에 무한대를 그대로 답하므로 자리의 폭이 무한대가 된다. 가로 줄에서는 고정 길이나 <code>add_flexible</code>로 담는다. 맞춤 그룹은 받은 폭이 넉넉하면 트랙 폭만 차지하고 왼쪽에 붙으므로 <code>add_fit</code>도 된다.</p>
         </div>
-        <div class="callout"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">코드를 읽고 얻은 결론이다</span><code>src/ui/stack_element.cpp</code>가 가로 stack의 맞춤 항목에 무한대 폭을 묻는 것과 <code>choice_group_element::preferred_size</code>가 채움에서 받은 폭을 답하는 것을 읽고 낸 결론이고, 이 경우를 다루는 테스트는 없다. 헤더 주석은 <code>preferred_size</code>를 "<code>fit</code>의 트랙 폭"이라고만 적는다. 코드는 채움에서 받은 폭을 그대로 답하므로 코드를 따랐다.</div></div>
+        <div class="callout"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">코드를 읽고 얻은 결론이다</span><code>src/ui/stack_element.cpp</code>가 가로 stack의 맞춤 항목에 무한대 폭을 묻는 것과 <code>choice_group_element::preferred_size</code>가 채움에서 받은 폭을 답하는 것을 읽고 낸 결론이고, 이 경우를 다루는 테스트는 없다. <code>choice_group_element.h</code>의 주석도 <code>preferred_size</code>가 <code>fit</code>이면 트랙 폭, <code>fill</code>이면 받은 폭이라고 적는다.</div></div>
         <div class="prose">
           <p>담는 곳마다 그룹이 받는 폭은 <a class="xref" href="c-segmented-control.html#usage">세그먼트의 사용 예</a>의 표에 있다. 설정 한 줄(왼쪽에 이름, 오른쪽에 배타 선택)을 만드는 예제도 거기 있다.</p>
         </div>

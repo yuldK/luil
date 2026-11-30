@@ -487,7 +487,7 @@ namespace sample {
               <tr><td><code>ink_point::pressure</code></td><td>1</td><td>0~1. <code>make_ink_stroke</code>가 접는다</td></tr>
               <tr><td><code>ink_style::color</code></td><td>비었다</td><td>그리는 시점 팔레트의 <code>primary_foreground</code>. 테마를 따른다</td></tr>
               <tr><td><code>ink_style::width</code></td><td>2 (내용 논리 픽셀)</td><td>가장 센 압력의 폭. 음수이거나 유한하지 않으면 폭 0</td></tr>
-              <tr><td><code>ink_style::minimum_ratio</code></td><td>0.25</td><td>압력 0일 때의 폭 비율. <strong>0~1로 자른다.</strong> 유한하지 않으면 폭 0. 헤더는 "음수면 0"이라 적지만 코드는 음수 비율을 0으로 잘라 폭 × 압력을 낸다</td></tr>
+              <tr><td><code>ink_style::minimum_ratio</code></td><td>0.25</td><td>압력 0일 때의 폭 비율. <strong>0~1로 자른다.</strong> 유한하지 않으면 폭 0. 음수 비율은 0으로 잘라 폭 × 압력을 낸다</td></tr>
             </tbody>
           </table>
         </div>

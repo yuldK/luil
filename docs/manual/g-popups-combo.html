@@ -178,7 +178,7 @@
             <li data-lines="1385-1391" data-title="값">안쪽 텍스트 칸 설정(<code>input.placeholder</code>), 후보 상태, 강조 키, 검증 텍스트, 열림, popup 높이를 싣는다. 보이는 후보는 요소가 build마다 이 값으로 다시 거른다.</li>
             <li data-lines="1392-1399" data-title="메시지">여닫기, 강조 옮기기, 후보 고르기, 후보 밖 텍스트의 확정, 닫힌 칸의 Esc(되돌리기), 스크롤 둘. 모두 앱 메시지다.</li>
             <li data-lines="1400-1401" data-title="텍스트와 id">텍스트 칸의 보기는 여느 텍스트 칸과 같다. root id의 owner에 <code>:input</code>을 붙인 것이 안쪽 텍스트 칸의 id다. kind는 같다.</li>
-            <li data-lines="1402-1404" data-title="이름과 포인터"><code>set_access_name</code>은 콤보의 접근 이름이 되지 않는다(코드에서 확인한 동작). 콤보는 안쪽 텍스트 칸의 이름을 쓰는데, 그 칸에는 앱이 이름을 달 수 없어 <code>placeholder</code>("이름 &lt;메일&gt;")가 읽힌다. 포인터는 같은 frame의 popup 자리에만 쓴다.</li>
+            <li data-lines="1402-1404" data-title="이름과 포인터">콤보의 접근 이름은 안쪽 텍스트 칸의 이름, 곧 <code>placeholder</code>("이름 &lt;메일&gt;")다. placeholder가 비면 <code>set_access_name</code>으로 단 이름("작성자")으로 물러선다. 이 예는 둘 다 주므로 placeholder가 읽힌다. 포인터는 같은 frame의 popup 자리에만 쓴다.</li>
           </ol>
         </div>
         <div class="prose">
@@ -445,7 +445,7 @@ TEST_CASE("Focus leaving an open combo closes its suggestions once", "[ui][combo
 }
 </script></div>
         <div class="prose">
-          <p>둘째 테스트는 다 받은 답이면 대소문자가 달라도 원천의 답을 그대로 보이고, 받는 중이면 칸의 텍스트로 다시 거른다는 것을 잠근다. 셋째는 포커스가 열린 콤보를 떠나면 후보를 한 번 닫고, 창의 비활성화는 떠남이 아니라 이 훅이 닫지 않는다는 것을 잠근다. 후보 popup의 <code>dismiss</code>는 이 훅과 별개이므로 위 4단계의 주의가 그대로다. 텍스트를 쳐도 후보가 뜨지 않거나 옛 답이 새 후보를 덮거나 스크린 리더가 이름을 읽지 못하면 <a class="xref" href="c-combo-box.html#troubleshooting">콤보 박스의 문제 해결 탭</a>을 본다.</p>
+          <p>둘째 테스트는 다 받은 답이면 대소문자가 달라도 원천의 답을 그대로 보이고, 받는 중이면 칸의 텍스트로 다시 거른다는 것을 잠근다. 셋째는 포커스가 열린 콤보를 떠나면 후보를 한 번 닫고, 창의 비활성화는 떠남이 아니라 이 훅이 닫지 않는다는 것을 잠근다. 후보 popup의 <code>dismiss</code>는 이 훅과 별개이므로 위 4단계의 주의가 그대로다. 접근 이름은 <code>tests/combo_box_element_tests.cpp</code>의 "A combo without a placeholder is named by the name the app gives it"가 잠근다. placeholder가 없는 콤보는 <code>set_access_name</code>의 이름으로 읽힌다. 텍스트를 쳐도 후보가 뜨지 않거나 옛 답이 새 후보를 덮거나 스크린 리더가 이름을 읽지 못하면 <a class="xref" href="c-combo-box.html#troubleshooting">콤보 박스의 문제 해결 탭</a>을 본다.</p>
         </div>
       </section>
 

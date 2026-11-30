@@ -157,13 +157,13 @@
         <div class="prose">
           <ul>
             <li>함수는 바깥 팔레트를 값으로 받아 고친 사본을 돌려준다. 바깥 팔레트는 바뀌지 않는다.</li>
-            <li>글자 역할 둘과 강조 역할 둘에 <code>with_alpha</code>로 알파를 얹었다. 이 가지의 컨트롤이 그 역할을 읽는 만큼 옅어진다.</li>
+            <li>글자 역할 둘, 채운 기본 버튼이 읽는 강조 역할 둘(<code>accent</code>·<code>accent_hover</code>), 옅은 강조 버튼이 읽는 역할 셋(<code>soft_button_background</code>·<code>soft_button_hover_background</code>·<code>accent_emphasis_foreground</code>)에 <code>with_alpha</code>로 알파를 얹었다. 이 가지의 컨트롤은 그 역할을 읽는 만큼만 바뀐다.</li>
             <li><code>set_content</code>는 내용 하나를 받는다. 여러 element를 넣으려면 컨테이너(여기서는 줄)에 담아 건다.</li>
             <li>크기는 내용이 정한다. 위 예는 담는 쪽(<code>page.add</code>)이 높이를 고정 길이로 줬다.</li>
             <li>고대비에서는 바꾸지 않는다. <code>in_high_contrast</code>의 기본값이 거짓이기 때문이다.</li>
           </ul>
         </div>
-        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">무엇이 옅어지는지는 컨트롤이 읽는 역할이 정한다</span>위 예의 버튼은 옅은 강조(<code>text_button_visual::accent</code>)라 바탕을 <code>soft_button_background</code>로, 글자를 <code>accent_emphasis_foreground</code>로 칠한다. 이 함수가 고치는 <code>accent</code>·<code>accent_hover</code>는 읽지 않으므로, 코드를 읽으면 옅어지는 것은 <code>primary_foreground</code>로 칠하는 옆의 텍스트뿐이다. 채운 기본 버튼(<code>default_button</code>)은 <code>accent</code>·<code>accent_hover</code>로 칠하므로 이 함수가 그대로 옅게 한다. 이 문서 위의 그림이 그 경우다. 화면으로 확인하지는 않았다. 아래 표에서 컨트롤이 읽는 역할을 고른다.</div></div>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">무엇이 옅어지는지는 컨트롤이 읽는 역할이 정한다</span>위 예의 버튼은 옅은 강조(<code>text_button_visual::accent</code>)라 바탕을 <code>soft_button_background</code>·<code>soft_button_hover_background</code>로, 글자를 <code>accent_emphasis_foreground</code>로 칠한다. 함수가 이 셋을 고쳐야 그 버튼이 바뀐다. <code>accent</code>·<code>accent_hover</code>는 채운 기본 버튼(<code>default_button</code>)이 읽는 역할이라, 그것만 고치면 옅은 강조 버튼은 그대로다. 이 문서 위의 그림은 채운 기본 버튼이 옅어지는 경우다. 옅은 강조 바탕의 기본 알파는 0.25(hover 0.35)인데(<code>accent_tones</code>, <code>include/luil/theme/ui_theme.h:201-202</code>) 예는 0.45를 얹으므로, 기본 스타일에서 코드를 읽으면 글자는 옅어져도 바탕은 오히려 짙어진다. 화면으로 확인하지는 않았다. 아래 표에서 컨트롤이 읽는 역할을 고른다.</div></div>
 
         <h3 id="usage-roles">고칠 역할은 컨트롤이 읽는 역할이다</h3>
         <div class="prose">
@@ -356,7 +356,7 @@ TEST_CASE("A palette scope redraws its branch with the adjusted palette", "[ui][
               <tr><td><code>palette_scope_config::palette</code></td><td>빈 함수 (바깥 팔레트 그대로)</td><td>바깥 팔레트와 그 테마를 받아 가지의 팔레트를 돌려준다. 그리기마다 UI thread에서 불린다. 값으로 받은 사본을 고쳐 돌려준다</td></tr>
               <tr><td><code>palette_scope_config::in_high_contrast</code></td><td><code>false</code></td><td>고대비에서도 바꾸는가. 거짓이면 고대비에서 함수를 부르지 않고 바깥 팔레트로 그린다</td></tr>
               <tr><td><code>palette_scope_element(id, config)</code></td><td>—</td><td>요소의 id와 설정. 내용은 <code>set_content</code>로 따로 건다</td></tr>
-              <tr><td><code>set_content(content)</code></td><td>—</td><td>가지의 내용 하나. 한 번만 부른다(<a class="xref" href="#troubleshooting">문제 해결</a>)</td></tr>
+              <tr><td><code>set_content(content)</code></td><td>—</td><td>가지의 내용 하나. 다시 부르면 앞의 내용을 빼고 새 내용으로 갈아 끼운다. <code>nullptr</code>를 주면 내용이 빈다 (<code>src/ui/palette_scope_element.cpp:12-17</code>)</td></tr>
             </tbody>
           </table>
         </div>
@@ -440,7 +440,7 @@ TEST_CASE("A palette scope redraws its branch with the adjusted palette", "[ui][
 
         <h3>옅게 했는데 버튼이 그대로다</h3>
         <dl class="fix">
-          <dt>원인</dt><dd>함수가 고친 역할을 그 버튼이 읽지 않는다. 갤러리 예제(<code>examples/demo/gallery_page.cpp:589</code>)의 버튼은 옅은 강조라 <code>soft_button_background</code>와 <code>accent_emphasis_foreground</code>를 읽는데, 함수는 <code>accent</code>·<code>accent_hover</code>를 고친다. 채운 기본 버튼이 <code>accent</code>를 읽는다. 코드를 읽은 결론이고 화면으로 확인하지 않았다.</dd>
+          <dt>원인</dt><dd>함수가 고친 역할을 그 버튼이 읽지 않는다. 옅은 강조 버튼은 <code>soft_button_background</code>·<code>soft_button_hover_background</code>와 <code>accent_emphasis_foreground</code>를 읽는데 함수가 <code>accent</code>·<code>accent_hover</code>만 고치면 그 버튼은 그대로다. <code>accent</code>·<code>accent_hover</code>는 채운 기본 버튼이 읽는 역할이다. 갤러리 예제(<code>examples/demo/gallery_page.cpp:589-602</code>)는 두 버튼의 역할을 모두 고친다. 코드를 읽은 결론이고 화면으로 확인하지 않았다.</dd>
           <dt>해결</dt><dd>그 버튼이 읽는 역할을 고친다(<a class="xref" href="#usage-roles">고칠 역할</a>). <code>with_alpha</code>가 알파를 바꿔 끼우는 점도 본다. 이미 알파가 있는 <code>soft_button_background</code>에 쓰면 더 진해질 수 있다.</dd>
           <dt>확인</dt><dd>가지 안의 버튼 종류(기본·옅은 강조·위험·보통)별로 쉬는 색, hover, 눌림이 바뀌는지 본다.</dd>
         </dl>
@@ -473,13 +473,6 @@ TEST_CASE("A palette scope redraws its branch with the adjusted palette", "[ui][
           <dt>확인</dt><dd>가지 밖과 안에서 Tab으로 옮긴 포커스 테가 같은 색이다.</dd>
         </dl>
 
-        <h3>내용을 두 번 걸었더니 앞의 내용이 이상하다</h3>
-        <dl class="fix">
-          <dt>원인</dt><dd><code>set_content</code>는 새 내용을 자식에 더하고 배치 대상만 바꾼다. 앞의 내용은 지워지지 않고 배치도 받지 않는다. 빈 포인터를 넘기면 <code>add_child</code>가 거르지 않아 자식 목록에 그대로 들어간다(<code>src/ui/palette_scope_element.cpp:12</code>, <code>src/ui/ui_element.cpp:800</code>). 코드를 읽은 결론이고 돌려 보지 않았다.</dd>
-          <dt>해결</dt><dd>내용을 컨테이너 하나에 모아 <code>set_content</code>를 한 번만 부른다. 빈 포인터를 넘기지 않는다.</dd>
-          <dt>확인</dt><dd>가지를 짓는 함수 한 곳에서 <code>set_content</code> 호출이 한 번이다.</dd>
-        </dl>
-
         <h3>가지를 <code>add_fit</code>으로 담았더니 높이가 0이다</h3>
         <dl class="fix">
           <dt>원인</dt><dd>가지는 원하는 크기를 내용이 답하는 대로 돌려준다. 내용이 <code>preferred_size</code>를 답하지 않으면 가지도 답하지 못해 담는 쪽이 0으로 센다.</dd>
@@ -495,6 +488,7 @@ TEST_CASE("A palette scope redraws its branch with the adjusted palette", "[ui][
           <details class="faq"><summary>가지를 겹쳐도 되나?</summary><div class="faq-a"><p class="faq-short">된다. 안쪽 함수가 바깥 함수가 바꾼 팔레트를 받는다.</p><p>바깥의 원래 팔레트가 필요한 함수는 둘을 한 함수로 합쳐야 한다.</p></div></details>
           <details class="faq"><summary>위험 구역처럼 고대비에서도 바꾸려면?</summary><div class="faq-a"><p class="faq-short"><code>palette_scope_config::in_high_contrast</code>를 참으로 한다.</p><p>그 가지의 함수는 고대비 팔레트를 받는다. 뜻이 있는 바꿈에만 켠다(<a class="xref" href="#usage-danger">위험 구역</a>).</p></div></details>
           <details class="faq"><summary>보조 창 하나만 라이트 테마로 할 수 있나?</summary><div class="faq-a"><p class="faq-short">창마다 외양 칸이 없다.</p><p>그 창의 tree를 팔레트 범위로 감싸 역할을 바꿀 수는 있지만, 창 바탕을 칠하는 일은 tree 밖이라 그대로다(<a class="xref" href="c-theme.html#troubleshooting">테마의 문제 해결</a>).</p></div></details>
+          <details class="faq"><summary><code>set_content</code>를 다시 부르면?</summary><div class="faq-a"><p class="faq-short">앞의 내용을 빼고 새 내용으로 갈아 끼운다.</p><p>앞의 내용은 자식 목록에서 빠지므로 배치되지 않은 채 그려지거나 눌리는 일이 없다. 가지 안에는 마지막에 준 내용 하나만 남는다. 이 요소에는 이를 잠그는 테스트가 없고, 같은 길을 쓰는 패널·스트립의 테스트가 잠근다(<code>tests/panel_element_tests.cpp:180-191</code>). 코드를 읽은 결론이다.</p></div></details>
           <details class="faq"><summary>테마가 바뀔 때 가지에 전환 효과가 있나?</summary><div class="faq-a"><p class="faq-short">라이브러리에는 없다.</p><p>팔레트는 frame마다 새로 짓고 함수도 그리기마다 불러 그 frame에 바로 바뀐다(코드에서 읽은 결론이다).</p></div></details>
         </div>
       </section>

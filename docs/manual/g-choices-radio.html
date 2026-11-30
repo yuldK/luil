@@ -134,7 +134,7 @@
         inner->add(std::make_unique<luil::choice_group_element>(std::move(coffee)), coffee_height);
 </script></div>
         <div class="prose">
-          <p>widgets 예제는 이 그룹을 접이식 섹션(<code>group_element</code>)의 내용으로 넣고, 그 <code>content_height</code>에도 같은 <code>fruit_height</code>를 준다 (<a class="xref" href="c-expander.html">익스팬더</a>). 섹션이 접히면 그룹은 tree에 없어 보이지도 눌리지도 않고 Tab 자리도 사라진다. 고른 값은 앱 상태라 접었다 펴도 남는다.</p>
+          <p>widgets 예제는 이 그룹을 접이식 섹션(<code>group_element</code>)의 내용으로 넣고, 그 <code>content_height</code>에도 같은 <code>fruit_height</code>를 준다 (<a class="xref" href="c-expander.html">익스팬더</a>). 섹션이 접히면 예제는 그룹을 짓지도 않고 <code>group_element</code>에 <code>nullptr</code>를 준다. 그룹은 tree에 없어 보이지도 눌리지도 않고 Tab 자리도 사라진다. 고른 값은 앱 상태라 접었다 펴도 남는다.</p>
         </div>
 
         <h3>5. <code>handle</code>에서 고른 값을 바꾼다</h3>

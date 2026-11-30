@@ -508,8 +508,8 @@ TEST_CASE("pager: keyboard arrows step and Home/End jump while focused", "[selec
 
         <h3>장 안의 레이블들이 hover·접근 tree에서 엉뚱하게 잡힌다</h3>
         <dl class="fix">
-          <dt>원인</dt><dd>장의 내용에 빈 id <code>ui_element_id {}</code>를 여럿 썼다. 예제가 그렇다. 빈 id도 중복으로 세어 첫 것만 임자가 된다.</dd>
-          <dt>해결</dt><dd>장 번호나 장 key로 id를 짓는다.</dd>
+          <dt>원인</dt><dd>장의 내용에 빈 id <code>ui_element_id {}</code>를 여럿 썼다. 빈 id도 중복으로 세어 첫 것만 임자가 된다.</dd>
+          <dt>해결</dt><dd>장 번호나 장 key로 id를 짓는다. 위 예제가 장마다 <code>page-1</code>·<code>page-2</code>·<code>page-3</code>을 owner로 주는 길이다.</dd>
           <dt>확인</dt><dd><code>ui_tree::duplicate_ids()</code>가 비어 있다.</dd>
         </dl>
 

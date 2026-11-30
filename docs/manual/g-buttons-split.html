@@ -158,7 +158,7 @@
             <li><code>popup.below</code>에 <code>field_popup_anchor { .field, .limit }</code>를 주면 메뉴 크기를 잰 뒤에 자리를 정한다. 기본은 필드 아래이고, 아래가 <code>limit</code>(보통 표면의 client 사각형)을 넘고 위가 들어가면 위로 뒤집는다 (<code>field_popup.h</code>의 <code>place_field_popup</code>).</li>
             <li><code>popup.dismiss</code>는 바깥 누름·Esc·창 이동 같은 계기로 popup이 닫힐 때의 메시지를 짓는다. 계기는 <code>popup_dismiss_reason</code>으로 함께 온다. 여기서는 이유와 상관없이 같은 닫기를 낸다.</li>
             <li>항목 고르기, 바깥 누름, 버튼 클릭이 모두 같은 절대 메시지(<code class="free">open = false</code>)라 겹쳐 와도 결과가 같다.</li>
-            <li><code>popup.scale</code>은 앵커의 물리 픽셀을 논리 좌표로 옮기는 배율이다. <code>corner</code>와 <code>border</code>는 데모가 고르는 popup의 모양이다. <code>luil::win32::ui_popup</code>은 <code>luil::ui_popup</code>의 별칭이다 (<code>include/luil/win32/app_host.h:20</code>).</li>
+            <li><code>popup.scale</code>은 앵커의 물리 픽셀을 논리 좌표로 옮기는 배율이다. <code>corner</code>와 <code>border</code>는 데모가 고르는 popup의 모양이다. 이 함수가 돌려주는 <code>luil::ui_popup</code>은 frame의 <code>popups</code>에 담는 타입이다. Win32 이름 <code>luil::win32::ui_popup</code>은 그 별칭이다 (<code>include/luil/win32/app_host.h:20</code>).</li>
           </ul>
         </div>
         <div class="prose">

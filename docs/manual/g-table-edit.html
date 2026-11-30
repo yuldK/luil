@@ -260,7 +260,8 @@ bool handle(contacts_state& state, const luil::app_message& message)
         </div>
         <h3>4. 편집기를 텍스트 대상으로 등록한다</h3>
 <div class="code" data-lang="cpp" data-label="정책: 편집기를 텍스트 대상으로 등록 (직접 작성)" data-compile="pre-edit-policy"><script type="text/plain">
-// input thread의 정책이다. 편집기 kind를 텍스트 대상으로 등록해야 포커스·caret·IME가 이어진다.
+// 정책이다. 편집기 kind를 텍스트 대상으로 등록해야 포커스·caret·IME가 이어진다.
+// `text_target_of`와 `make_text_edit_action`은 input thread와 UI thread에서 불리므로 앱 상태를 읽지 않는다.
 class contacts_policy final : public luil::interaction_policy
 {
 public:
@@ -288,7 +289,7 @@ public:
         <div class="prose">
           <ul>
             <li><code>text_target_of</code>가 편집기 kind를 텍스트 대상으로 알려야 포커스·caret·IME·편집 메시지가 이어진다. 알리지 않으면 편집기에 글자가 들어가지 않는다.</li>
-            <li><code>make_text_edit_action</code>은 편집 요청을 앱 메시지로 싼다. 3단계가 그 메시지를 받아 초안에 적용한다.</li>
+            <li><code>make_text_edit_action</code>은 편집 요청을 앱 메시지로 싼다. 3단계가 그 메시지를 받아 초안에 적용한다. 이 함수와 <code>text_target_of</code>는 host가 input thread뿐 아니라 UI thread에서도 부르므로 앱 상태를 읽지 않는다.</li>
             <li>정책이 있으면 휠은 <code>on_wheel</code>로, 키보드로 옮긴 포커스는 <code>on_focus_moved</code>로만 간다. 기본 구현은 빈 목록이라 몸통에서 <code>route_wheel</code>과 <code>route_reveal</code>을 돌려준다. 그래야 휠과 가로 들이기가 계속 산다.</li>
           </ul>
         </div>

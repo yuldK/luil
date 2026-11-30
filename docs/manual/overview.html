@@ -78,7 +78,7 @@
           <div role="listitem"><span class="v">4</span><span class="k">플랫폼 host — Win32·Android·macOS·iOS</span></div>
           <div role="listitem"><span class="v">138</span><span class="k">설계·사용 문서 (docs/)</span></div>
         </div>
-        <p class="small muted">수치는 이 설명서가 기준으로 삼은 main <code>103a58d</code>(2026-11-29)에서 센 값이다. 테스트 케이스는 <code>TEST_CASE</code> 선언의 수다.</p>
+        <p class="small muted">수치는 이 설명서가 기준으로 삼은 main <code>c7fce9d</code>(2026-11-30)에서 센 값이다. 테스트 케이스는 <code>TEST_CASE</code> 선언의 수다.</p>
       </section>
 
       <section class="sec" id="s2">
@@ -182,7 +182,7 @@
             <thead><tr><th>앱이 구현하는 것</th><th>도는 스레드</th><th>책임</th></tr></thead>
             <tbody>
               <tr><td><code>luil::logic_driver</code></td><td><span class="thread-chip lg">logic</span></td><td>앱 상태를 소유한다. 메시지를 처리하고(<code>handle</code>), 불변 tree를 담은 frame을 만든다(<code>make_frame</code>). 시간 갱신과 종료 처리도 여기다.</td></tr>
-              <tr><td><code>luil::interaction_policy</code></td><td><span class="thread-chip in">input</span></td><td>앱 element 종류와 텍스트 대상을 잇고, 휠·키·편집 요청을 해석한다. 텍스트 입력이 없는 hello는 꽂지 않는다(<code>nullptr</code>).</td></tr>
+              <tr><td><code>luil::interaction_policy</code></td><td><span class="thread-chip in">input</span></td><td>앱 element 종류와 텍스트 대상을 잇고, 휠·키·편집 요청을 해석한다. 텍스트 훅 셋(<code>text_target_of</code>·<code>make_text_edit_action</code>·<code>make_text_composition_action</code>)은 host가 UI thread에서도 부른다. 텍스트 입력이 없는 hello는 꽂지 않는다(<code>nullptr</code>).</td></tr>
               <tr><td><code>luil::win32::window_delegate</code></td><td><span class="thread-chip ui">UI</span></td><td>창 크기·DPI 변화, 파일 드롭 같은 UI thread의 이벤트를 앱 메시지로 바꾼다.</td></tr>
             </tbody>
           </table>

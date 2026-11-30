@@ -104,13 +104,14 @@ namespace sample {
         <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">읽은 face를 확인하고 등록한다</span>읽지 못한 face만 넘기면 같은 이름의 이전 등록까지 지워진다 (<code>font_registry.cpp:405-411</code>). <code>load_typeface_file</code>이 <code>nullptr</code>를 돌려주는 경우와 원인은 <a class="xref" href="c-font.html#troubleshooting">폰트 — 문제 해결</a>에 있다.</div></div>
 
         <h3>2. 창의 UI·코드 폰트를 이름으로 고른다</h3>
-        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:933-938" data-path="examples/demo_main.cpp" data-start="933"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:933-939" data-path="examples/demo_main.cpp" data-start="933"><script type="text/plain">
                 // 코드 글꼴은 이름을 줘야 고정폭이 된다. 비워 두면 내장 UI 글꼴이다 (appearance.h).
                 // 변경 작업대의 차이 보기가 이 글꼴로 열을 맞춘다. 플랫폼마다 늘 있는 고정폭 가족이다.
 #if defined(__APPLE__)
                 frame->fonts.code_family = u8"Menlo";
 #else
                 frame->fonts.code_family = u8"Consolas";
+#endif
 </script></div>
         <div class="prose">
           <ul>
@@ -118,6 +119,7 @@ namespace sample {
             <li>빈 이름은 내장 UI 폰트다. 1단계의 <code>set_ui_typeface_families</code> 목록이 이 내장 UI 폰트를 정한다.</li>
             <li>설치되지 않은 이름도 화면만 내장 폰트로 되돌아가고, 설정 값은 그대로다. 다른 PC에 갔다 돌아와도 고른 이름이 남는다. 오류는 없다. 이름이 있는지 확인하려면 <code>installed_font_families()</code>에서 찾는다.</li>
             <li><code>code_family</code>가 비면 코드 폰트는 <code>ui_family</code>로 고른 폰트가 아니라 기본 UI 폰트다. <code>ui_family</code>만 고르면 둘이 다른 폰트일 수 있다 (<code>font_registry.cpp:320-346, 475-481, 511-520</code>). 그래서 마크다운의 코드 블록·인라인 코드가 고정폭이 되려면 이 예처럼 코드 폰트 이름을 준다.</li>
+            <li>고정폭 가족의 이름은 플랫폼마다 다르다. 이 예는 macOS에서 <code>Menlo</code>, 그 밖에서 <code>Consolas</code>를 준다. 모바일 데모는 iOS에서 <code>Menlo</code>, Android에서 <code>monospace</code>를 준다 (<code>examples/mobile_demo/app.cpp</code>).</li>
           </ul>
         </div>
 

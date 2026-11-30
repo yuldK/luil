@@ -732,7 +732,7 @@ namespace sample {
         </div>
         <div class="prose">
           <ul>
-            <li>끝에서 ← → Page는 삼키지 않는다. 0이 아닌 델타가 그대로 나간다. 삼키는 것은 델타가 0인 Home·End와 범위가 없는 슬라이더뿐이다(<code>slider_element.cpp:92</code>). 소스의 주석은 "끝에 닿으면 삼킨다"고 읽히지만 코드는 그렇지 않다. 테스트도 Home만 본다(<code>tests/slider_element_tests.cpp:174</code>).</li>
+            <li>끝에서 ← → Page는 삼키지 않는다. 0이 아닌 델타가 그대로 나간다. 삼키는 것은 델타가 0인 Home·End와 범위가 없는 슬라이더뿐이다(<code>slider_element.cpp:92</code>). 소스의 주석도 같은 말이다(<code>slider_element.cpp:88-91</code>). 테스트는 Home만 본다(<code>tests/slider_element_tests.cpp:174</code>).</li>
             <li>키는 텍스트 칸 다음, 그룹 앞에서 값 걸음으로 처리된다(<code>ui_interaction.cpp:3676</code>). 그래서 그룹 안의 슬라이더에서 ←→는 포커스 이동이 아니라 값이다.</li>
             <li>꺼진 슬라이더는 키를 받지 않고 다음 처리로 흘린다(<code>ui_interaction.cpp:4506</code>).</li>
           </ul>

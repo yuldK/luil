@@ -321,7 +321,7 @@ struct archive_dialog_intent
             <li><strong>높이는 내용이 정한다.</strong> <code>fit_height</code>면 host가 내용에게 높이를 묻는다. 폭은 <code>edge_margin</code>으로 자른 <code>content_width</code>다. 내용이 답하지 않으면 <code>content_height</code>다. 표면이 있어도 표면이 아니라 안쪽 내용에게 묻는다 (<code>:356-460</code>).</li>
             <li><strong>표면을 켜도 자리와 흡수는 그대로다.</strong> 표면은 host와 내용 사이에 서고 같은 자리를 받는다 (<code>:234-294</code>).</li>
             <li><strong>드래그한 자리는 앱 상태다.</strong> <code>offset_x</code>·<code>offset_y</code>를 주면 가운데에서 그만큼 밀려 선다 (<code>:92-127</code>).</li>
-            <li><strong>뜨는 순간 포커스가 서고, 닫으면 돌아온다.</strong> 이름 지은 <code>focus_entry</code>에 포커스가 서되 포커스 테두리는 그리지 않고 액션도 실행하지 않는다. 사용자가 먼저 누른 자리가 이긴다 (<code>ui_interaction_tests.cpp:2514-2606</code>). 가둠이 사라지면 <code>focus_return</code>에 이름 지은 바깥 자리로 돌아가고 이때는 테두리를 켠다. 이름을 주지 않으면 포커스는 사라진 채로 남는다 (<code>:2592-2668</code>).</li>
+            <li><strong>뜨는 순간 포커스가 서고, 닫으면 돌아온다.</strong> 이름 지은 <code>focus_entry</code>에 포커스가 서되 포커스 테두리는 그리지 않고 액션도 실행하지 않는다. 사용자가 먼저 누른 자리가 이긴다 (<code>ui_interaction_tests.cpp:2514-2606</code>). 가둠이 사라지면 <code>focus_return</code>에 이름 지은 바깥 자리로 돌아가고 이때는 테두리를 켠다. 이름을 주지 않으면 포커스는 사라진 채로 남는다 (<code>:2608-2684</code>).</li>
           </ol>
           <p>Enter가 "옮기기"를 누르는 것은 확인 다이얼로그에서 같은 host와 기본 버튼 규칙으로 확인한 것을 따른다 (<code>tests/basics_page_tests.cpp:204-213</code>). 이 가이드의 코드로 직접 확인한 것은 아니다. 안 되면 <a class="xref" href="c-dialog.html#troubleshooting">다이얼로그의 문제 해결</a>을 본다.</p>
         </div>

@@ -195,7 +195,7 @@
         <div class="prose">
           <p>위 실습에서 예시를 골라 보면 등급이 바뀐다. 휴대폰 세로(물리 1080, 배율 2.8125)는 compact, 휴대폰 가로(2316)는 medium, 데스크톱(1920, 배율 1.5)은 expanded다. 같은 값을 테스트가 잠근다 (<code>tests/window_metrics_tests.cpp</code>).</p>
           <ul>
-            <li>논리 폭 600 미만은 compact, 600에서 840 미만은 medium, 840부터 expanded다. 숫자가 아닌 폭은 compact, 무한대는 expanded다 (37–55줄).</li>
+            <li>논리 폭 600 미만은 compact, 600에서 840 미만은 medium, 840부터 expanded다. 숫자가 아닌 폭은 compact, 양의 무한대는 expanded다 (37–55줄). 음의 무한대는 어느 경계에도 못 미쳐 compact다.</li>
             <li><code>make_window_metrics</code>는 물리 폭을 배율로 나눈 논리 폭의 등급을 싣는다. 1080÷2.8125는 compact, 2316÷2.8125는 medium, 1920÷1.5는 expanded이고, 배율을 모르면(0) 1로 본다 (72–82줄).</li>
             <li>세 값짜리 훅만 재정의한 앱은 호스트가 부르는 새 훅이 그대로 이어 주고, 새 훅을 재정의한 앱은 등급까지 받는다. 아무것도 재정의하지 않으면 메시지가 없다 (84–103줄).</li>
             <li>새 훅은 움직임 줄이기 값도 싣는다. 참인 값을 그대로 받고, 세 값짜리만 재정의한 앱은 이 칸을 받지 못한다 (117–135줄).</li>

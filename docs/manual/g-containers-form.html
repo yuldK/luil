@@ -122,7 +122,7 @@
         form->add(std::move(author), { .row = 1, .column = 1 });
 </script></div>
         <div class="prose">
-          <p>둘째 줄의 입력 칸은 편집형 콤보다. 콤보의 설정(소스의 1384–1398행: 후보, 열림, 메시지 factory)은 위 발췌에서 생략했다. 그리드는 칸에 무엇이 있든 같은 규칙으로 놓는다. 눈여겨볼 곳은 라벨의 세로 정렬이다. 검증 글이 없으면 <code>center</code>, 있으면 <code>start</code>라서 칸이 48로 늘어도 라벨이 입력 칸과 같은 높이에 붙는다. 콤보에 <code>set_access_name</code>으로 접근 이름을 준 것도 눈에 띈다. 보조 기술이 이 칸을 "작성자"로 읽게 한다.</p>
+          <p>둘째 줄의 입력 칸은 편집형 콤보다. 콤보의 설정(소스의 1385–1399행: 후보, 열림, 메시지 factory)은 위 발췌에서 생략했다. 그리드는 칸에 무엇이 있든 같은 규칙으로 놓는다. 눈여겨볼 곳은 라벨의 세로 정렬이다. 검증 글이 없으면 <code>center</code>, 있으면 <code>start</code>라서 칸이 48로 늘어도 라벨이 입력 칸과 같은 높이에 붙는다. 콤보에 <code>set_access_name</code>으로 접근 이름을 준 것도 눈에 띈다. 다만 안쪽 입력 칸에 <code>placeholder</code>가 있으면 그것이 콤보의 접근 이름이고, <code>set_access_name</code>은 <code>placeholder</code>가 비었을 때 대신 읽힌다. 이 칸은 <code>placeholder</code>("이름 &lt;메일&gt;")가 있어서 보조 기술이 그 글로 읽는다.</p>
         </div>
 
         <h3>6. 마지막 줄을 놓고 폼을 돌려준다</h3>

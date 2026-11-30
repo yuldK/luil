@@ -237,7 +237,7 @@ namespace sample {
         <div class="prose">
           <ul>
             <li>카드를 누르면 앱 상태의 선호가 누른 카드의 값이 되고, 다음 frame에 <code>selected</code>(카드의 테두리와 체크 배지)와 <code>ui_frame::appearance</code>(화면)가 같은 값으로 실려야 한다. OS가 다크일 때 라이트 카드를 눌러 화면이 라이트로 바뀌는지 본다. 이 문서를 쓰면서 데모를 실행해 보지는 않았다.</li>
-            <li>고대비가 켜져 있으면 어떤 카드를 눌러도 같은 화면이다. 이 우선순위는 <code>resolve_color_theme</code>의 테스트(<code>tests/ui_theme_tests.cpp</code> 483~489줄)가 잠근다.</li>
+            <li>고대비가 켜져 있으면 어떤 카드를 눌러도 같은 화면이다. 이 우선순위는 <code>resolve_color_theme</code>의 테스트(<code>tests/ui_theme_tests.cpp</code> 485~492줄)가 잠근다.</li>
           </ul>
           <p>카드는 이름 있는 선택 그룹이고 값은 앱이 든다. 선택 요청이 클릭과 같은 메시지로 계획되고 요청 뒤에도 카드의 <code>selected</code>가 바뀌지 않는 것을 테스트가 잠근다.</p>
         </div>

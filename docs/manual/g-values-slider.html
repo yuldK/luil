@@ -192,7 +192,7 @@
         <div class="prose">
           <p>자르는 것은 앱이다. 슬라이더는 변화량만 나르므로, 슬라이더 밖으로 계속 드래그하거나 끝에서 키를 누른 만큼 값이 범위 밖에 쌓인다. 그러면 되돌아올 때 그 넘친 만큼 핸들이 움직이지 않는다. 슬라이더는 그리기에만 자른 값(<code>clamp_value</code>)을 쓰기 때문에 화면은 멀쩡해 보인다.</p>
         </div>
-        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">끝에서도 ←→·Page는 델타를 낸다</span>슬라이더가 최대에 있어도 →와 PageDown은 0이 아닌 델타를 낸다. 최소에서의 ←·PageUp도 같다. 끝에서 삼키는 것은 Home·End(델타가 0)와 범위가 없는 슬라이더뿐이다. 앱이 자르지 않으면 값이 범위 밖으로 간다. 소스의 주석은 "끝에 닿으면 삼킨다"고 읽히지만 코드는 그렇지 않다(코드에서 확인한 동작이고, 테스트는 Home만 본다).</div></div>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">끝에서도 ←→·Page는 델타를 낸다</span>슬라이더가 최대에 있어도 →와 PageDown은 0이 아닌 델타를 낸다. 최소에서의 ←·PageUp도 같다. 끝에서 삼키는 것은 Home·End(델타가 0)와 범위가 없는 슬라이더뿐이다. 앱이 자르지 않으면 값이 범위 밖으로 간다. 코드에서 확인한 동작이고, 테스트는 Home만 본다.</div></div>
       </section>
 
       <section class="sec" id="check">

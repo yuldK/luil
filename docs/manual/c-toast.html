@@ -318,7 +318,7 @@
             <li>요청 메시지에는 시각이 없다. <code>handle</code>이 logic thread에서 <code>steady_clock::now()</code>를 <code>shown_at</code>으로 적는다. id(<code>toast-1</code>, <code>toast-2</code>…)는 앱이 정한다.</li>
             <li>쌓음은 받은 자리의 한 모서리에서 <code>margin</code>(16)만큼 떨어져 선다. 그래서 창 전체의 자리를 받아 <code>arrange</code>하고 root의 자식으로 얹는다. <code>arrange</code>를 빼면 bounds가 0이라 화면에서 조용히 사라진다.</li>
             <li>쌓음 자체는 누름을 흡수하지 않는다. 토스트 한 장의 몸만 흡수한다. 토스트 아닌 자리는 뒤 화면이 받는다.</li>
-            <li><code>next_tick</code>은 목록에서 가장 이른 만료 시각을 답하고, 그 시각이 지나면 메시지가 없어도 <code>tick(now)</code>이 logic thread에서 불리고 frame이 다시 게시된다 (<code>app_host.h:672-688</code>). 답이 없으면 시간 경로는 잠잔다.</li>
+            <li><code>next_tick</code>은 목록에서 가장 이른 만료 시각을 답하고, 그 시각이 지나면 메시지가 없어도 <code>tick(now)</code>이 logic thread에서 불리고 frame이 다시 게시된다 (<code>app_host.h:673-689</code>). 답이 없으면 시간 경로는 잠잔다.</li>
           </ul>
         </div>
         <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">같은 시간을 두 곳에 적는다</span>흐려짐은 <code>toast_config::duration</code>, 지우기는 앱의 만료 판정이다. 위젯 예제는 3초를 <code>app.cpp</code>와 <code>toasts_section.cpp</code>에 따로 적는다. 둘이 어긋나면 토스트가 흐려진 뒤에도 남거나 흐려지기 전에 사라진다. 데모처럼 항목마다 <code>duration</code>을 들고 두 쪽이 같은 값을 쓰게 한다.</div></div>
@@ -719,7 +719,7 @@ namespace sample {
           <ul>
             <li>휴대폰 데모도 오른쪽 아래에 쌓는다. 쌓음의 폭은 자리로 줄지 않으므로 아주 좁은 화면에서는 앱이 <code>width</code>를 줄인다.</li>
             <li>터치에서 동작 버튼은 작다(높이 24). 손가락으로 누를 일이 중요한 동작이면 인포 바(<code>control_size</code>로 키운다)나 다이얼로그에 둔다.</li>
-            <li>다시 그리기 간격 상수는 코드에서 읽은 것이다. 소스의 주석은 macOS가 "Win32·Android와 같다"고 적지만 상수는 16과 33으로 다르다. 어느 쪽이든 흐려짐의 불투명도는 시각만의 함수라 결과는 같고, 부드러움만 달라질 수 있다. 직접 돌려 비교하지는 않았다.</li>
+            <li>다시 그리기 간격 상수는 코드에서 읽은 것이다. macOS와 iOS는 16ms, Win32와 Android는 33ms다. 어느 쪽이든 흐려짐의 불투명도는 시각만의 함수라 결과는 같고, 부드러움만 달라질 수 있다. 직접 돌려 비교하지는 않았다.</li>
             <li>Android host에는 접근성 다리가 없다 (<a class="xref" href="platforms.html">플랫폼과 host</a>). iOS의 VoiceOver 동작은 코드(<code>accessibility_ios.mm</code>)로 읽은 것이고 실제 기기에서 돌려 보지 않았다.</li>
           </ul>
         </div>

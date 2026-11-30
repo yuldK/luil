@@ -100,7 +100,7 @@
           <ul>
             <li><code>menu_item_from</code>은 명령 하나를 항목으로 옮긴다. 키는 명령 <code>id</code>, 라벨·활성·체크는 명령의 값 그대로다. 체크 항목이 되는 것은 명령이 <code>checkable</code>이거나 <code>checked</code>일 때다. 단축키 텍스트는 실제로 쓰는 첫 단축키의 <code>shortcut_label</code>이다. 단축키가 없으면 비어 있다.</li>
             <li>이 메뉴는 두 명령만 가져온다. 구분선은 "새 탭" 줄의 <code>separator_above</code>로 넣는다. 구분선과 활성은 메뉴 쪽 사정이라 <code>menu_item_from</code>이 채우지 않는다.</li>
-            <li>"닫은 탭 다시 열기"의 활성은 앱 상태(<code>closed_</code>가 비었는지)에서 메뉴 줄마다 다시 계산한다. 명령표의 <code>enabled</code>는 켜 둔 채라서 닫은 탭이 없어도 Ctrl+Shift+T는 메시지를 낸다. 그래서 <code>handle</code>도 <code>closed_</code>가 비지 않았을 때만 되살린다 (<code>examples/demo/tabs_page.cpp</code> 522행). 키가 맞는 것을 꺼 두려면 명령의 <code>enabled</code>를 끈다. <code>match_command</code>는 꺼진 명령을 맞추지 않는다.</li>
+            <li>"닫은 탭 다시 열기"의 활성은 앱 상태(<code>closed_</code>가 비었는지)에서 메뉴 줄마다 다시 계산한다. 명령표의 <code>enabled</code>는 켜 둔 채라서 닫은 탭이 없어도 Ctrl+Shift+T는 메시지를 낸다. 그래서 <code>handle</code>도 <code>closed_</code>가 비지 않았을 때만 되살린다 (<code>examples/demo/tabs_page.cpp</code> 525행). 키가 맞는 것을 꺼 두려면 명령의 <code>enabled</code>를 끈다. <code>match_command</code>는 꺼진 명령을 맞추지 않는다.</li>
             <li>메뉴의 첫 줄 "닫기"는 키가 <code>close</code>라서 명령표의 <code>close-current</code>와 짝이 없다. 그래서 <code>menu_item_from</code>을 못 쓰고, 같은 단축키의 텍스트를 <code>shortcut_label</code>로 직접 달았다. <code>shortcut_label</code>은 플랫폼에 맞게 쓴다. Windows는 "Ctrl+W", macOS는 "⌘W"다.</li>
           </ul>
         </div>

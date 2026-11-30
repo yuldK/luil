@@ -194,7 +194,7 @@ TEST_CASE("Public font loaders own bytes and read Unicode file paths", "[fonts][
         <div class="prose">
           <ul>
             <li>배지는 <code>text</code>와 <code>tone</code>을 받는다. tone은 <code>neutral</code>·<code>accent</code>·<code>warning</code>·<code>error</code> 넷이고, 색은 그리는 순간 팔레트가 고른다. <code>warning</code>과 <code>error</code>는 글리프가 함께 붙는다. 고대비 테마가 두 색을 같은 전경색으로 접어도 뜻이 남게 하려는 것이다.</li>
-            <li>높이는 <code>height_for(config)</code>이고 <code>font_size + 7</code>이다.</li>
+            <li>높이는 <code>height_for(config)</code>이고 <code>font_size + 7</code>이다. 레이블 한 줄의 기본 높이와 같은 식이라 같은 줄에 나란히 서면 높이가 맞는다. 다만 시스템 글자 크기 표(<code>set_system_font_sizes</code>)가 서면 레이블 줄은 커진 글자를 따르고 배지는 그대로라 어긋난다 (<a class="xref" href="c-badge.html#troubleshooting">배지 — 문제 해결</a>).</li>
             <li>이 예는 칸마다 폭을 손으로 준다. 준 폭이 좁으면 텍스트 끝을 <code>…</code>로 줄여 옆 UI를 침범하지 않는다.</li>
           </ul>
         </div>

@@ -320,7 +320,7 @@
           <ul>
             <li>여는 키(Ctrl+Shift+P)와 명령의 단축키는 정책 <code>on_key</code>가 맞춘다. 팔레트에서 고른 명령도, 단축키로 맞춘 명령도 같은 <code class="free">palette_run_intent</code>를 낸다.</li>
             <li>앱은 그 메시지 하나를 받아 id로 갈라 실행한다. 단축키의 규칙은 <a class="xref" href="c-shortcut.html">단축키</a>에 있다.</li>
-            <li>데모는 여는 키를 <code>chord_of(event) == palette_shortcut</code>로 견준다. <code>match_command</code>보다 느슨하다 (<a class="xref" href="#troubleshooting">문제 해결</a>).</li>
+            <li>데모는 여는 키(<code>palette_shortcut</code>)와 검사기 키를 작은 명령표(<code>shell_shortcuts</code>)에 넣어 <code>match_command</code>로 맞춘다. <code>chord_of</code>를 견주면 조합에 없는 수정자가 섞인 키도 같은 조합으로 읽히기 때문이다 (<a class="xref" href="#troubleshooting">문제 해결</a>).</li>
           </ul>
         </div>
 
@@ -687,7 +687,7 @@ TEST_CASE("Commands are filtered by label start, word start, contained text and 
 
         <h3>macOS에서 Control+Command+Shift+P도 팔레트를 연다</h3>
         <dl class="fix">
-          <dt>원인</dt><dd>여는 키를 <code>chord_of(event) == chord</code>로 견줬다. <code>chord_of</code>는 주 단축키를 맡지 않은 수정자(macOS의 Control, Windows 키)를 담지 않아 <code>match_command</code>보다 느슨하다. 코드로 읽은 결론이다.</dd>
+          <dt>원인</dt><dd>여는 키를 <code>chord_of(event) == chord</code>로 견줬다. <code>chord_of</code>는 주 단축키를 맡지 않은 수정자(macOS의 Control, Windows 키)를 담지 않아 <code>match_command</code>보다 느슨하다. 코드로 읽은 결론이다. 데모는 <code>match_command</code>로 맞춘다 (<code>examples/demo_main.cpp:1463-1472</code>).</dd>
           <dt>해결</dt><dd>여는 명령도 명령표에 넣어 <code>match_command</code>로 맞춘다. 그러면 팔레트 줄에도 그 단축키가 보인다.</dd>
           <dt>확인</dt><dd>Control을 더 누른 조합이 <code>match_command</code>에서 맞지 않는다 (<code>command_tests.cpp:43</code>가 같은 규칙을 잠근다).</dd>
         </dl>

@@ -975,7 +975,7 @@ namespace sample {
         </div>
         <div class="prose">
           <ul>
-            <li>헤더 주석과 클립보드 설계 문서는 <code>clipboard_image_copy</code>가 "Win32만 참"이라 적는다. 코드는 macOS·iOS에서도 참으로 세운다. 버튼은 이 값으로 켜고 끈다.</li>
+            <li><code>clipboard_image_copy</code>는 Win32·macOS·iOS가 참이고 Android는 거짓이다 (<code>ui_platform.h:37-39</code>). 클립보드 설계 문서의 공개 형식 절은 처음 정한 대로 Win32만 적고 macOS 절이 따로 있다. 버튼은 이 값으로 켜고 끈다.</li>
             <li>코덱 표는 <code>image_decode.h</code>의 주석과 빌드 옵션으로 읽은 것이다. 클립보드 행은 각 플랫폼 호스트 코드를 읽어 옮겼고, 실제 기기에서 모두 돌려 보지는 않았다.</li>
             <li>플랫폼마다의 호스트 구조는 <a class="xref" href="platforms.html#s5">플랫폼 매트릭스</a>에 있다.</li>
           </ul>
@@ -1036,7 +1036,7 @@ namespace sample {
 
         <h3>끝없이 돌라고 했는데 한 번만 돈다 (또는 그 반대)</h3>
         <dl class="fix">
-          <dt>원인</dt><dd>음수 바퀴 수를 함수마다 다르게 받는다. 헤더 주석(<code>image_element.h:60</code>)은 <code>image_plays_forever</code>(−1)만 끝없음이고 그 밖의 1 미만은 1이라 적는다. 코드의 <code>make_animated_image</code>는 음수를 <strong>모두</strong> 끝없음으로 받고(<code>image_element.cpp:196</code>), <code>ui_lottie::with_play_count</code>는 −1만 끝없음이고 다른 음수는 1이다(<code>image_element.cpp:371</code>). 0은 둘 다 1이다.</dd>
+          <dt>원인</dt><dd>음수 바퀴 수를 함수마다 다르게 받는다. <code>make_animated_image</code>는 음수를 <strong>모두</strong> <code>image_plays_forever</code>(끝없음)로 모은다(<code>image_element.h:60-62</code>, <code>image_element.cpp:196</code>). <code>ui_lottie::with_play_count</code>는 −1만 끝없음이고 다른 음수는 1이다(<code>image_element.cpp:371</code>). 0은 둘 다 1이다.</dd>
           <dt>해결</dt><dd>끝없이 돌리려면 늘 <code>image_plays_forever</code>를 쓴다. 한 번만 돌리려면 1을 준다.</dd>
           <dt>확인</dt><dd>지은 값의 <code>play_count()</code>가 청한 값과 같다.</dd>
         </dl>

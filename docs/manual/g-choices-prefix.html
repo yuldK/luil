@@ -84,7 +84,7 @@
           <p>방향 그룹의 항목 값은 위처럼 <code>system</code>·<code>portrait</code>·<code>landscape</code>·<code>current</code>다. 언어 그룹의 항목도 <code>system</code>을 쓰면 두 항목의 id가 모두 <code>{ choice, system }</code>이 된다.</p>
           <p>id가 겹치면 <code>ui_tree::find</code>는 그리기 순서의 첫 element를 임자로 삼고, 겹친 뒤쪽은 <code>ui_tree::duplicate_ids()</code>에 남는다. hover, 포커스, Tab 진입이 모두 id로 상태를 잇기 때문에 첫 항목 쪽으로 쏠려 오류 없이 조용히 엉킨다.</p>
         </div>
-        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl"><code>owner</code>는 항목 id를 가르지 않는다</span><code>choice_group_config::owner</code>의 헤더 주석은 "같은 화면에 그룹이 여럿일 때 구분하는 키"라고 적는다. 코드에서 <code>owner</code>는 그룹 root의 id에만 들어가고 항목 id에는 들어가지 않는다. 항목을 가르는 것은 <code>value</code>뿐이다. 코드를 따랐다.</div></div>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl"><code>owner</code>는 항목 id를 가르지 않는다</span><code>choice_group_config::owner</code>는 그룹 root의 id(<code>{ choice_group, owner }</code>)에만 들어가고 항목 id(<code>{ choice, value }</code>)에는 들어가지 않는다. 항목을 가르는 것은 <code>value</code>뿐이라서, 그룹이 여럿이면 항목 값도 겹치지 않게 짓는다.</div></div>
 
         <h3>2. 접두를 붙이는 함수를 한 곳에 둔다</h3>
         <div class="code" data-lang="cpp" data-src="examples/mobile_demo/device_page.cpp:103-110" data-path="examples/mobile_demo/device_page.cpp" data-start="103"><script type="text/plain">

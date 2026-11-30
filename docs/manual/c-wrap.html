@@ -331,7 +331,7 @@ TEST_CASE("Wrap sizers count the columns and rows that fit", "[ui][wrap]")
             <thead><tr><th>함수</th><th>뜻·주의</th></tr></thead>
             <tbody>
               <tr><td><code>wrap_element(id, config)</code></td><td>id를 생성자에서 받는다. 설정은 만든 뒤 바꾸지 않는다</td></tr>
-              <tr><td><code>add(child)</code></td><td>자식만 담는다. 크기는 설정이 정하므로 길이 인자가 없다. <code>nullptr</code>를 거르지 않는다</td></tr>
+              <tr><td><code>add(child)</code></td><td>자식만 담는다. 크기는 설정이 정하므로 길이 인자가 없다. <code>child</code>가 <code>nullptr</code>이면 아무것도 담지 않는다 (그리드·레이어와 같다)</td></tr>
               <tr><td><code>preferred_size</code></td><td>재정의하지 않는다. 맞춤으로 담으면 길이 0이다. 높이는 <code>wrap_height_for</code>가 알려 준다</td></tr>
             </tbody>
           </table>
@@ -427,11 +427,11 @@ TEST_CASE("Wrap sizers count the columns and rows that fit", "[ui][wrap]")
           <dt>확인</dt><dd>첫 항목이 감싼 스택의 안쪽 여백만큼 안쪽에 선다.</dd>
         </dl>
 
-        <h3><code>nullptr</code>를 담았더니 그리다가 죽는다</h3>
+        <h3><code>nullptr</code>를 담았는데 빈 칸이 생기지 않는다</h3>
         <dl class="fix">
-          <dt>원인</dt><dd><code>wrap_element::add</code>는 <code>nullptr</code>를 거르지 않는다. arrange와 그리기가 자식을 역참조한다 (<code>wrap_element.cpp:34-44</code>).</dd>
-          <dt>해결</dt><dd>담기 전에 자식이 있는지 보고, 없으면 담지 않는다.</dd>
-          <dt>확인</dt><dd>랩의 <code>children()</code>에 빈 칸이 없다.</dd>
+          <dt>원인</dt><dd><code>wrap_element::add</code>는 <code>nullptr</code> 자식을 담지 않고 돌아선다. 칸은 담은 순서대로 채워지므로 담지 않은 자리는 남지 않고 뒤 항목이 앞 칸으로 당겨진다 (<code>wrap_element.cpp:12-18</code>, <code>wrap_element.cpp:34-44</code>, <code>wrap_element_tests.cpp:122-134</code>).</dd>
+          <dt>해결</dt><dd>칸을 비워야 하면 <code>set_visible(false)</code>를 준 element를 담는다. arrange는 보이지 않는 자식에게도 칸을 준다.</dd>
+          <dt>확인</dt><dd>랩의 <code>children()</code> 수가 담은 element 수와 같다.</dd>
         </dl>
 
         <h3 id="faq">자주 묻는 질문</h3>

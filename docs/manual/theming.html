@@ -855,7 +855,7 @@ namespace sample {
           <h2>만들기: 가지 하나만 다른 팔레트</h2>
           <p class="lede"><code>palette_<wbr>scope_<wbr>element</code>가 감싼 가지의 역할을 고쳐 쓴다. 컨트롤마다 색 선택자를 달지 않는다.</p>
         </header>
-        <div class="prose"><p><strong>옅게 그리기 (잠긴 판·미리 보기).</strong> 데스크톱 데모의 갤러리다. 고대비에서는 바꾸지 않는다. 옅어지는 것은 함수가 고친 칸을 읽는 그리기뿐이다. <code>accent</code>·<code>accent_hover</code>는 채운 기본 버튼과 링크가 읽는다. 이 예의 <code>text_button_visual::accent</code> 버튼은 <code>soft_button_background</code>·<code>accent_emphasis_foreground</code>를 읽어 바뀌지 않고, 눈에 띄게 옅어지는 것은 <code>primary_foreground</code>를 읽는 텍스트다 (<code>dialog_elements.cpp:170-250</code>, 코드로 읽은 결론).</p></div>
+        <div class="prose"><p><strong>옅게 그리기 (잠긴 판·미리 보기).</strong> 데스크톱 데모의 갤러리다. 고대비에서는 바꾸지 않는다. 옅어지는 것은 함수가 고친 칸을 읽는 그리기뿐이다. <code>accent</code>·<code>accent_hover</code>는 채운 기본 버튼과 링크가 읽고, <code>soft_button_background</code>·<code>soft_button_hover_background</code>·<code>accent_emphasis_foreground</code>는 <code>text_button_visual::accent</code> 버튼이 읽는다. 이 예는 그 칸들과 텍스트가 읽는 <code>primary_foreground</code>·<code>secondary_foreground</code>를 모두 옅게 한다 (<code>dialog_elements.cpp:170-250</code>, 코드로 읽은 결론. 화면으로는 확인하지 못했다).</p></div>
         <div class="code" data-lang="cpp" data-src="examples/demo/gallery_page.cpp:589-608" data-path="examples/demo/gallery_page.cpp" data-start="589"><script type="text/plain">
         // 가지 단위 팔레트: 안의 기본 컨트롤을 옅게 그린다 (잠긴 판·미리 보기). 고대비에서는 바꾸지 않는다.
         //  - 강조 단추(`text_button_visual::accent`)는 옅은 강조 바탕(`soft_button_*`)과 강조 글자색
@@ -1192,14 +1192,14 @@ namespace sample {
                 <tbody>
                   <tr><td><code>appearance_<wbr>settings::<wbr>theme</code></td><td><code>theme_<wbr>preference</code></td><td><code>system</code></td><td>테마 선호. 고대비는 선호가 아니라 OS 상태다</td></tr>
                   <tr><td><code>appearance_<wbr>settings::<wbr>accent_<wbr>id</code></td><td><code>std::<wbr>u8string</code></td><td><code>default_<wbr>accent_<wbr>id</code> (빌드 기본 <code>mint</code>)</td><td>키 컬러 id. 목록에 없으면 그리기만 기본색이고 값은 그대로</td></tr>
-                  <tr><td><code>appearance_<wbr>overrides::<wbr>theme</code> · <code>accent_<wbr>id</code></td><td><code>std::<wbr>optional</code></td><td>빈 값</td><td>좁은 범위의 덮어쓰기. 값 있는 칸만 <code>apply_<wbr>overrides</code>가 바꾼다. 빈 문자열의 <code>accent_<wbr>id</code>도 덮어쓴다(아래 함정)</td></tr>
+                  <tr><td><code>appearance_<wbr>overrides::<wbr>theme</code> · <code>accent_<wbr>id</code></td><td><code>std::<wbr>optional</code></td><td>빈 값</td><td>좁은 범위의 덮어쓰기. 값 있는 칸만 <code>apply_<wbr>overrides</code>가 바꾼다. 빈 문자열의 <code>accent_<wbr>id</code>는 정의가 아니라서 <code>empty()</code>가 참이고 앱 설정의 색을 그대로 둔다</td></tr>
                   <tr><td><code>font_<wbr>settings::<wbr>ui_<wbr>family</code> · <code>code_<wbr>family</code></td><td><code>std::<wbr>u8string</code></td><td>빈 문자열 (= 내장 폰트)</td><td>UI·고정폭 폰트 가족. 설치되지 않은 이름도 값은 그대로 두고 표시만 내장 폰트</td></tr>
                   <tr><td><code>font_<wbr>overrides</code></td><td><code>std::<wbr>optional</code> 둘</td><td>빈 값</td><td>빈 문자열도 정의다("여기서는 내장 폰트")</td></tr>
                   <tr><td><code>theme_<wbr>preference_<wbr>name</code> · <code>parse_<wbr>theme_<wbr>preference</code></td><td>함수</td><td>—</td><td>JSON에 적는 이름 <code>"system"</code>·<code>"light"</code>·<code>"dark"</code>의 왕복. 모르는 이름이면 거짓이고 대상은 그대로</td></tr>
                 </tbody>
               </table>
             </div>
-            <div class="prose"><p><code>appearance_<wbr>overrides</code>·<code>font_<wbr>overrides</code>·<code>apply_<wbr>overrides</code>는 저장소의 라이브러리·예제·test 어디에서도 쓰지 않는다. <code>ui_<wbr>frame</code>에도 보조 창 <code>ui_<wbr>window</code>에도 덮어쓰기 칸이 없다 — 앱이 합친 결과를 <code>ui_<wbr>frame::<wbr>appearance</code>에 싣는 데 쓴다.</p></div>
+            <div class="prose"><p><code>appearance_<wbr>overrides</code>·<code>font_<wbr>overrides</code>·<code>apply_<wbr>overrides</code>는 저장소의 라이브러리와 예제가 쓰지 않는다. 빈 accent id를 잠그는 <code>ui_theme_tests.cpp</code>의 test 하나만 <code>appearance_<wbr>overrides</code>와 <code>apply_<wbr>overrides</code>를 부른다. <code>ui_<wbr>frame</code>에도 보조 창 <code>ui_<wbr>window</code>에도 덮어쓰기 칸이 없다 — 앱이 합친 결과를 <code>ui_<wbr>frame::<wbr>appearance</code>에 싣는 데 쓴다.</p></div>
           </section>
           <section data-tab="ui_theme.h">
             <div class="code" data-lang="cpp" data-src="include/luil/theme/ui_theme.h:11-42" data-path="include/luil/theme/ui_theme.h" data-start="11"><script type="text/plain">
@@ -2187,7 +2187,7 @@ namespace sample {
           <li><strong>스타일 JSON에 <code>text.<wbr>wrapPolicy</code>를 적지 않는다.</strong> 빌드가 <code>Unknown key in text: wrapPolicy</code>로 선다. <code>text_<wbr>style::<wbr>wrap_<wbr>policy</code>는 코드로만 정한다.</li>
           <li><strong><code>ui_<wbr>frame::<wbr>style</code>만 바꾸고 레이아웃에는 주지 않으면</strong> 팔레트·그리기 치수는 바뀌지만 탭 바 모양·줄 나눔 정책·잰 텍스트 폭은 내장 스타일이다. 텍스트 크기를 바꾸면 잰 폭과 그린 텍스트가 어긋난다. <code>make_<wbr>arranged_<wbr>tree</code>에도 같은 포인터를 준다.</li>
           <li><strong><code>ui_<wbr>style {}</code>로 시작하지 않는다.</strong> 중립 색이 모두 0(투명 검정)이다. <code>default_<wbr>ui_<wbr>style()</code>을 복사해 시작한다.</li>
-          <li><strong>빈 accent override는 "앱 설정 따름"이 아니다.</strong> 헤더 주석은 빈 문자열을 정의로 보지 않는다고 하지만 <code>apply_<wbr>overrides</code>와 <code>empty()</code>는 값이 있는지만 본다. <code>accent_<wbr>id = u8""</code>인 override는 유효 id를 빈 문자열로 바꾸고, 그리기는 기본색 <code>mint</code>로 물러선다 (실행해 확인했다).</li>
+          <li><strong>폰트 override와 달리 빈 accent override는 정의가 아니다.</strong> <code>appearance_<wbr>overrides::<wbr>accent_<wbr>id = u8""</code>이면 <code>empty()</code>가 참이고 <code>apply_<wbr>overrides</code>가 앱 설정의 색을 그대로 둔다 (test가 잠근다). 반대로 <code>font_<wbr>overrides</code>는 빈 문자열도 정의다("여기서는 내장 폰트").</li>
           <li><strong><code>accent_<wbr>definition::<wbr>label</code>을 화면에 쓰면 늘 한국어다.</strong> 두 데모의 테마 페이지가 그렇다. <code>accent_<wbr>label</code>을 쓴다.</li>
           <li><strong>카탈로그 이름에 언어를 더해도 라이브러리 표에 그 언어가 없으면 고르지 않는다.</strong> <code>accent_<wbr>label</code>은 라이브러리 표에서 고른 언어로만 찾는다.</li>
           <li><strong>앱이 공개 <code>color_<wbr>palette_<wbr>for</code>로 팔레트를 쥐면 고대비가 검정 fallback이다.</strong> 사용자의 고대비 색이 아니다. <code>current_<wbr>system_<wbr>appearance().<wbr>contrast_<wbr>colors</code>로 <code>high_<wbr>contrast_<wbr>palette_<wbr>for</code>를 부른다.</li>

@@ -73,14 +73,14 @@
 </script></div>
           <ol class="walk-steps-src">
             <li data-lines="212-215" data-title="창 높이와 위치 다듬기">창 높이를 레이아웃 상수에서 구하고(캡션이나 앱 바의 높이를 뺀 높이를 배율로 나눈 논리 픽셀) <code>clamp_scroll</code>로 상태를 다듬는다. 창이 낮아져 흘릴 것이 줄었으면 쌓인 위치가 되돌아온다.</li>
-            <li data-lines="216-217" data-title="창과 내용">id는 앱이 정한다. 설정은 내용 높이와 위치 둘이다. 내용은 하나다.</li>
+            <li data-lines="216-217" data-title="창과 내용">id는 앱이 정한다. 설정은 내용 높이와 위치 둘이다. 내용은 하나이고, <code>set_content</code>를 다시 부르면 앞의 내용을 갈아 끼운다.</li>
             <li data-lines="218" data-title="원천을 단다"><code>set_scroll_source</code>에 변화량 factory와 배율을 준다. 이 창이 휠과 터치 쓸기의 임자가 된다.</li>
             <li data-lines="219-220" data-title="arrange와 붙이기">이 예는 tree의 가지를 직접 arrange해 루트에 더한다.</li>
           </ol>
         </div>
         <div class="prose">
           <ul>
-            <li><strong>id는 앱이 정한다.</strong> 위 예는 앱 kind <code>kind_layout</code>과 문자열 <code>shell-view</code>를 쓴다. 설계 문서(<code>docs/focus-reveal-design.md</code>)의 예가 쓰는 <code class="free">ui_element_kind::scroll_view</code>는 없는 이름이다. 컴파일되지 않는다.</li>
+            <li><strong>id는 앱이 정한다.</strong> 위 예는 앱 kind <code>kind_layout</code>과 문자열 <code>shell-view</code>를 쓴다. <code>scroll_view_element</code>에 맞는 <code>ui_element_kind</code> 값은 없으므로, 앱이 <code>application_element_kind</code>로 만든 kind를 준다 (<code>docs/focus-reveal-design.md</code>의 예도 앱 kind를 쓴다).</li>
             <li><strong>짓기 전에 다듬는다.</strong> 같은 식으로 다듬은 값을 창·앱이 함께 본다.</li>
             <li><strong>원천을 단다.</strong> 원천이 없으면 휠도 터치 쓸기도 이 창으로 오지 않는다. 배율은 논리 변화량을 물리 좌표로 옮기는 값이고, 겹친 창의 되살리기가 이동 뒤 위치를 계산할 때 쓴다.</li>
             <li><strong>끝 표시는 선택이다.</strong> 원천의 <code>at_start</code>·<code>at_end</code>는 기본 거짓이고, 영역은 스스로 채우지만 원시 창은 앱이 싣는다. 터치 관성은 <code>at_end</code>가 참인 방향에서 멈춘다. 이 값을 읽는 것은 관성 멈춤, 드래그 자동 스크롤 멈춤, 시트의 드래그 넘겨받기다. widgets 셸은 싣지 않았다. 싣는 예는 <a class="xref" href="g-scrolling-pair.html">스크롤바를 왼쪽에 둔 창 만들기</a>에 있다.</li>

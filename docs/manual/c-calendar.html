@@ -519,7 +519,7 @@ namespace sample {
             </tbody>
           </table>
         </div>
-        <div class="callout"><i class="ci" aria-hidden="true">&#xEA74;</i><div><span class="ttl">키 처리기와 버튼이 서는 조건</span>헤더 주석은 "<code>move_to</code>와 <code>turn_month</code>가 모두 없으면 키 처리기와 이전·다음 버튼이 없다"고 적는다. 코드는 버튼을 <code>turn_month</code>나 <code>move_to</code>가 있을 때(<code>calendar_element.cpp:262</code>), 키 처리기를 <code>select</code>나 <code>move_to</code>가 있을 때(<code>calendar_element.cpp:258</code>) 세운다. 그래서 <code>select</code>만 준 달력은 처리기가 서서 Enter·Space를 삼키고 커서 키는 흐른다. <code>turn_month</code>만 준 달력은 버튼만 서고 키 처리기가 없다.</div></div>
+        <div class="callout"><i class="ci" aria-hidden="true">&#xEA74;</i><div><span class="ttl">키 처리기와 버튼이 서는 조건</span>이전·다음 버튼은 <code>turn_month</code>나 <code>move_to</code>가 있을 때(<code>calendar_element.cpp:262</code>), 격자의 키 처리기는 <code>select</code>나 <code>move_to</code>가 있을 때(<code>calendar_element.cpp:258</code>) 선다. <code>move_to</code>가 없으면 화살표 키가 낼 메시지가 없다. 그래서 <code>select</code>만 준 달력은 처리기가 서서 Enter·Space를 삼키고 커서 키는 흐른다. <code>turn_month</code>만 준 달력은 버튼만 서고 키 처리기가 없다.</div></div>
 
         <h3 id="config-element">크기와 날 칸 id</h3>
         <div class="code" data-lang="cpp" data-src="include/luil/ui/calendar_element.h:90-102" data-path="include/luil/ui/calendar_element.h" data-start="90"><script type="text/plain">
@@ -811,7 +811,7 @@ namespace sample {
 
         <h3>키가 일부만 먹는다</h3>
         <dl class="fix">
-          <dt>원인</dt><dd>메시지를 일부만 줬다. <code>select</code>만 주면 처리기가 서서 Enter·Space는 삼키지만 커서 키는 흐른다. <code>turn_month</code>만 주면 버튼은 서지만 키 처리기가 없다. 헤더 주석과 달리 코드는 그렇게 갈린다.</dd>
+          <dt>원인</dt><dd>메시지를 일부만 줬다. <code>select</code>만 주면 처리기가 서서 Enter·Space는 삼키지만 커서 키는 흐른다. <code>turn_month</code>만 주면 버튼은 서지만 키 처리기가 없다.</dd>
           <dt>해결</dt><dd>고르는 달력이면 <code>select</code>·<code>move_to</code>·<code>turn_month</code>를 모두 준다.</dd>
           <dt>확인</dt><dd>격자(<code>calendar_grid</code>)에 키 처리기가 있고, 화살표마다 <code>move_to</code>가 나간다.</dd>
         </dl>

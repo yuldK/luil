@@ -373,7 +373,7 @@ namespace sample {
 
         <h3>시스템 글자 크기를 키워도 아이콘이 그대로다</h3>
         <div class="prose"><ul>
-          <li><strong>원인.</strong> 의도된 동작이다. <code>font_size</code>에는 화면 배율만 곱하고 시스템 글자 크기는 곱하지 않는다. <code>font_scale.h</code>의 주석도 아이콘과 여백에는 쓰지 않는다고 적는다 (<code>font_scale.h:7</code>).</li>
+          <li><strong>원인.</strong> 의도된 동작이다. <code>font_size</code>에는 화면 배율만 곱하고 시스템 글자 크기는 곱하지 않는다. <code>font_scale.h</code>의 주석도 아이콘과 여백에는 쓰지 않는다고 적는다 (<code>font_scale.h:7-8</code>).</li>
           <li><strong>해결.</strong> 텍스트와 함께 키우고 싶으면 앱이 <code>scaled_font_size</code>로 구한 값을 <code>font_size</code>에 주고 칸도 함께 키운다. 코드에서 읽은 방법이고 직접 돌려 보지 않았다.</li>
           <li><strong>확인.</strong> 시스템 글자 크기를 바꾼 뒤 frame을 다시 지었을 때 아이콘 크기가 달라진다.</li>
         </ul></div>

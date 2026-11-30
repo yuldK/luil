@@ -210,7 +210,7 @@ TEST_CASE("Inline emphasis keeps one anchor across all of its styled fragments",
             <li>툴팁 상자는 대상·상자·둘 사이의 좁은 간격을 지나는 동안 열려 있다. 포인터를 상자로 옮겨 링크를 누를 수 있다.</li>
             <li>폭은 둘째 인자다(기본 320, 예: <code>make_markdown_tooltip(std::move(markdown), 340.0f)</code>). 셋째 인자 <code>tooltip_config</code>로 지연·여백·색을 바꾼다 (<a class="xref" href="c-tooltip.html#config">툴팁 — 설정</a>).</li>
             <li><code>make_markdown_tooltip</code>은 부를 때마다 파싱하고 잰다. 배율 1, 빈 측정 문맥이라 줄 나눔 정책은 앱 스타일이 아니라 내장 스타일이다(칸에 적으면 그것이다). 결과 tree는 불변이고 여러 element·창·배율에서 함께 쓸 수 있으니, frame마다 짓지 말고 한 번 지어 들고 있는다. 폰트를 바꾸면 다시 짓는다.</li>
-            <li>툴팁은 마우스·펜 hover로만 뜬다. 지연·자리·닫힘은 tree와 input thread가 맡고, 앱이 열림 상태를 들지 않는다 (<a class="xref" href="c-tooltip.html#platforms">툴팁 — 플랫폼</a>).</li>
+            <li>툴팁은 마우스·펜 hover로만 뜬다. 키보드 포커스·보조 기술·터치는 hover 시계를 세우지 않아 툴팁이 서지 않는다. 지연·자리·닫힘은 tree와 input thread가 맡고, 앱이 열림 상태를 들지 않는다 (<a class="xref" href="c-tooltip.html#platforms">툴팁 — 플랫폼</a>).</li>
           </ul>
         </div>
 

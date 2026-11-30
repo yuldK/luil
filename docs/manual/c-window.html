@@ -795,7 +795,7 @@ namespace sample {
           <ul>
             <li><strong>macOS의 <code>background</code>는 앱을 바꿀 때마다 온다.</strong> <code>app_delegate.h</code>는 이 훅을 Android의 <code>onStart</code>·<code>onStop</code>으로 적고 "Win32는 부르지 않는다"고만 하지만, macOS host는 데스크톱인데도 앱 활성 전환마다 부른다. 무거운 정리를 걸면 macOS에서만 잦게 돈다.</li>
             <li>iOS는 뒤로 갈 때 배경 작업 시간을 쥔 채 게시하고, 시간이 다 되면 <code>make_background_expired_message</code>를 한 번 부른다.</li>
-            <li>macOS 주 창의 제목은 <code>macos::application_config::title</code>이다. <code>macos_app.h</code>의 <code>run_application</code> 주석은 "창 제목은 <code>caption.title</code>"이라 적지만 <code>application_config</code>에는 <code>caption</code> 칸이 없고, host는 <code>title</code>로 창을 만든다. 보조 창은 <code>ui_window::caption</code>의 <code>title</code>을 쓴다.</li>
+            <li>macOS 주 창의 제목은 <code>macos::application_config::title</code>이고, 보조 창의 제목은 <code>ui_window::caption</code>의 <code>title</code>이다 (<code>macos_app.h</code>의 <code>run_application</code> 주석). <code>application_config</code>에는 <code>caption</code> 칸이 없다.</li>
             <li>이 표는 코드(<code>win32_window.cpp</code>, <code>macos_app.mm</code>, <code>android_app.cpp</code>, <code>ios_app.mm</code>)를 읽어 모은 것이다. 네 플랫폼 어느 것에서도 이 문서를 쓰며 실행해 보지 않았다.</li>
           </ul>
         </div>

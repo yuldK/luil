@@ -284,7 +284,7 @@
 </script></div>
         <div class="prose">
           <ul>
-            <li>줄 사이 간격으로 <code>choice_toggle_gap</code>(4)을 쓴다. 헤더가 "선택 그룹을 여러 줄 쌓을 때 줄 사이에 두는 간격"이라 적는 상수다 (<code>tabs_page.cpp:230</code>).</li>
+            <li>줄 사이 간격으로 <code>choice_toggle_gap</code>(4)을 쓴다. 헤더가 "선택 그룹을 여러 줄 쌓을 때 줄 사이에 두는 간격"이라 적는 상수다 (<code>tabs_page.cpp:231</code>).</li>
             <li><code>add_fit</code>이 맞춤 항목에 원하는 폭을 묻는 방식은 가로 stack에서 제한이 없다. 채움 그룹은 그 물음에 받은 폭을 그대로 답하므로 무한대가 된다. 코드로 읽은 결론이고 이 경우를 다룬 테스트는 없다 (<code>stack_element.cpp:80</code>, <code>choice_group_element.cpp:275</code>).</li>
             <li>가운데나 오른쪽에 두는 정렬은 그룹이 하지 않는다. 담는 쪽 레이아웃이 한다.</li>
           </ul>
@@ -369,7 +369,7 @@
           </table>
         </div>
         <div class="prose">
-          <p>헤더 주석은 <code>preferred_size</code>를 "<code>fit</code>의 트랙 폭과 <code>height_for</code> 높이"라고만 적는다. 코드는 <code>fill</code>일 때 받은 폭을 그대로 답한다 (<code>choice_group_element.cpp:275</code>). 문서와 코드가 달라 코드를 따랐다.</p>
+          <p><code>fill</code>이면 <code>preferred_size</code>는 받은 폭을 그대로 답한다 (<code>choice_group_element.cpp:275</code>, 헤더의 주석 <code>choice_group_element.h:92</code>).</p>
         </div>
         <div class="code" data-lang="cpp" data-src="tests/choice_group_element_tests.cpp:54-74" data-path="tests/choice_group_element_tests.cpp" data-start="54"><script type="text/plain">
 TEST_CASE("A filled toggle choice group splits the slot width evenly inside its track", "[ui][choice]")

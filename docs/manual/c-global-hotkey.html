@@ -520,7 +520,7 @@ namespace sample {
         <div class="prose">
           <ul>
             <li>근거는 <code>src/win32/hotkey_win32.cpp</code>, <code>src/host/hotkey_sync.cpp</code>, <code>src/macos/hotkey_macos.mm</code>, <code>src/macos/macos_input.cpp</code> 395~428줄, <code>src/macos/macos_app.mm</code> 1407~1411줄이다. Android와 iOS의 host 소스에는 <code>ui_frame::hotkeys</code>를 읽는 코드가 없다.</li>
-            <li><code>include/luil/ui/ui_platform.h</code>와 설계 문서는 전역 단축키를 "Win32에서 주 창이 섰으면 참"이라 적는다. macOS host는 <code>global_hotkeys</code>를 참으로 적고 Carbon 단축키로 구현한다. 코드가 정본이다.</li>
+            <li><code>include/luil/ui/ui_platform.h</code>는 전역 단축키를 "Win32에서 주 창이 섰으면 참"이라 적고, macOS도 참이라고 덧붙인다(<code>RegisterEventHotKey</code>). 설계 문서도 macOS 절에 같은 호출을 적는다. macOS host는 <code>global_hotkeys</code>를 참으로 적고 Carbon 단축키로 구현한다.</li>
             <li>이 표는 소스를 읽어 모은 것이다. 설계 문서는 Windows에서 같은 조합의 둘째 등록이 <code>conflict</code>가 되고 풀면 다시 걸리는 것을 개발 PC에서 실측했다고 적는다. 직접 돌려 확인하지 않았다. 진짜 키를 눌러 눌림이 오는 길은 설계 문서도 사람 확인 몫으로 남겼다.</li>
           </ul>
         </div>

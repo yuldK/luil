@@ -537,7 +537,7 @@ namespace sample {
         <div class="prose">
           <ul>
             <li>근거는 <code>src/win32/tray_icon_win32.cpp</code>, <code>src/host/tray_sync.cpp</code>, <code>src/macos/tray_icon_macos.mm</code>, <code>src/macos/macos_app.mm</code> 1407~1411줄(<code>capabilities</code>)이다. Android와 iOS의 host 소스에는 <code>ui_frame::tray</code>를 읽는 코드가 없다.</li>
-            <li><code>include/luil/ui/ui_platform.h</code>와 설계 문서는 트레이를 "Win32에서 주 창이 섰으면 참"이라 적는다. macOS host는 <code>tray</code>를 참으로 적고 메뉴 바 상태 항목으로 구현한다. 코드가 정본이다.</li>
+            <li><code>include/luil/ui/ui_platform.h</code>는 능력 <code>tray</code>를 Win32에서 주 창이 섰으면 참, macOS도 참(메뉴 바의 상태 항목), Android·iOS는 거짓이라 적는다.</li>
             <li>플랫폼 능력은 설정 화면에 "트레이 아이콘" 항목을 둘지 고를 때 읽는다 (<code>current_ui_platform().capabilities.tray</code>). frame은 플랫폼마다 다르게 짓지 않는다.</li>
             <li>이 표는 소스를 읽어 모은 것이다. 네 플랫폼 어느 것에서도 이 문서를 쓰며 아이콘을 세워 보지 않았다.</li>
           </ul>
@@ -618,7 +618,7 @@ namespace sample {
           <details class="faq"><summary>트레이 이벤트는 어느 thread로 오나?</summary><div class="faq-a"><p class="faq-short"><code>activate</code>와 <code>menu</code>의 <code>select</code>는 UI thread에서 불리고, 그 함수가 돌려준 메시지는 logic thread의 <code>handle</code>로 간다.</p><p>함수는 메시지만 짓는다. 앱 상태를 바꾸는 일은 <code>handle</code>에서 한다.</p></div></details>
           <details class="faq"><summary>두 번 클릭만 받으려면?</summary><div class="faq-a"><p class="faq-short"><code>double_click</code>만 보면 된다. 앞에 <code>select</code>가 하나 먼저 오므로 그쪽에서 하는 일이 겹치지 않게 한다.</p><p>첫 클릭에서 창을 되살리는 앱이면 두 번 클릭에서 할 일이 없다. 두 번 클릭만으로 되살리게 하려면 <code>select</code>를 무시한다.</p></div></details>
           <details class="faq"><summary>아이콘을 여러 개 세울 수 있나?</summary><div class="faq-a"><p class="faq-short">없다. <code>ui_frame::tray</code>는 값 하나이고 Windows는 아이콘 번호를 1로 고정한다.</p><p>상태마다 이미지를 바꾸려면 같은 요청의 <code>icon</code>을 바꾼다.</p></div></details>
-          <details class="faq"><summary>macOS에서도 되나?</summary><div class="faq-a"><p class="faq-short">된다. 메뉴 바의 상태 항목으로 선다.</p><p>헤더 주석과 설계 문서는 "Win32 전용"으로 적지만 macOS host가 구현하고 능력 플래그도 참으로 적는다. 보고에 <code>waiting</code>이 없고 두 번 클릭 규칙이 조금 다른 점은 플랫폼 탭에 있다.</p></div></details>
+          <details class="faq"><summary>macOS에서도 되나?</summary><div class="faq-a"><p class="faq-short">된다. 메뉴 바의 상태 항목으로 선다.</p><p>macOS host가 구현하고 능력 플래그도 참으로 적는다. 보고에 <code>waiting</code>이 없고 두 번 클릭 규칙이 조금 다른 점은 플랫폼 탭에 있다.</p></div></details>
           <details class="faq"><summary>Windows 11에서 아이콘을 항상 보이게 하려면?</summary><div class="faq-a"><p class="faq-short">앱이 할 수 있는 길이 없다. 사용자가 OS 설정에서 정한다.</p><p>그래서 숨은 창을 되살리는 길을 아이콘 하나에만 의존하지 않는다면 <a class="xref" href="c-global-hotkey.html">전역 단축키</a>를 함께 두는 방법이 있다.</p></div></details>
           <details class="faq"><summary>설정 화면에 "트레이 아이콘 쓰기" 항목을 둘지 어떻게 가르나?</summary><div class="faq-a"><p class="faq-short"><code>current_ui_platform().capabilities.tray</code>를 읽는다.</p><p>거짓이면 항목을 감춘다. 참은 "요청을 셸에 낼 수 있다"는 뜻이고, 아이콘이 섰는지는 보고가 말한다.</p></div></details>
           <details class="faq"><summary>아이콘 이미지의 크기는 어떻게 정하나?</summary><div class="faq-a"><p class="faq-short">앱이 크기를 정하지 않는다. 플랫폼이 이미지를 정사각형 안에 비율을 지켜 맞춘다.</p><p>Windows는 주 모니터 배율의 작은 아이콘 크기에, macOS는 18점에 가장 큰 화면 배율을 곱한 픽셀에 맞춘다. 그래서 큰 이미지를 한 번 지어 두면 된다.</p></div></details>

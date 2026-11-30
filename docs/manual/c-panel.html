@@ -321,7 +321,7 @@
             <thead><tr><th>멤버</th><th>뜻·주의</th></tr></thead>
             <tbody>
               <tr><td>생성자 <code>(ui_element_id, panel_config)</code></td><td>id는 담는 쪽이 준다. 카드를 반복해 지으면 항목마다 다르게 한다</td></tr>
-              <tr><td><code>set_content</code></td><td>내용 하나. 패널의 slot 전체를 받는다. 안쪽 여백은 내용 스택의 <code>padding</code>으로 준다. 두 번 부르면 앞의 내용은 arrange되지 않은 채 자식으로 남는다 (<a class="xref" href="#troubleshooting">문제 해결</a>)</td></tr>
+              <tr><td><code>set_content</code></td><td>내용 하나. 패널의 slot 전체를 받는다. 안쪽 여백은 내용 스택의 <code>padding</code>으로 준다. 다시 부르면 앞의 내용을 빼고 새 내용으로 갈아 끼운다. <code>nullptr</code>를 주면 내용이 빈다 (<code>panel_element.cpp:18-24</code>)</td></tr>
               <tr><td><code>arrange</code></td><td>자기 bounds를 slot으로 정하고 내용을 같은 문맥으로 arrange한다. 원하는 크기에는 답하지 않으므로 <code>add_fit</code> 자리에서는 길이가 0이다</td></tr>
             </tbody>
           </table>
@@ -517,20 +517,6 @@
           <dt>확인</dt><dd>게시한 tree의 <code>ui_tree::duplicate_ids()</code>가 비어 있다.</dd>
         </dl>
 
-        <h3><code>set_content</code>를 두 번 불렀더니 앞 내용이 사라진다</h3>
-        <dl class="fix">
-          <dt>원인</dt><dd>패널은 내용 하나만 arrange한다. <code>set_content</code>는 새 내용을 자식으로 더하고 가리키는 곳을 바꾸므로 (<code>panel_element.cpp:18</code>) 앞의 내용은 arrange되지 않은 채 남는다. 코드로 읽은 결론이고 테스트로 잠긴 것은 아니다.</dd>
-          <dt>해결</dt><dd>내용을 하나로 모아 한 번만 담는다. 여럿이면 스택에 담아 그 스택을 내용으로 준다.</dd>
-          <dt>확인</dt><dd>게시한 tree의 <code>ui_tree::unarranged()</code>가 비어 있다.</dd>
-        </dl>
-
-        <h3><code>set_content(nullptr)</code>로 비웠더니 그리다가 죽는다</h3>
-        <dl class="fix">
-          <dt>원인</dt><dd>패널은 <code>nullptr</code> 내용을 거르지 않는다. <code>set_content</code>가 받은 포인터를 그대로 자식 목록에 넣고 (<code>panel_element.cpp:18-24</code>, <code>ui_element.cpp:800-803</code>), 그리기가 자식을 역참조한다 (<code>ui_element.cpp:835-847</code>). 배치는 <code>content_</code>가 비었는지 먼저 보므로 그리기 전까지는 오류가 없다 (<code>panel_element.cpp:29-30</code>). 코드로 읽은 결론이고 테스트로 잠긴 것은 아니다.</dd>
-          <dt>해결</dt><dd>내용이 없으면 <code>set_content</code>를 부르지 않는다. 내용이 없는 칸은 패널을 담지 않거나 자리만 비운다. 스택·랩·루트·띠도 같고 그리드·레이어는 <code>nullptr</code>를 거른다.</dd>
-          <dt>확인</dt><dd>패널의 <code>children()</code>에 빈 칸이 없다.</dd>
-        </dl>
-
         <h3>패널보다 큰 내용이 이웃 위에서 눌린다</h3>
         <dl class="fix">
           <dt>원인</dt><dd>패널은 내용을 자르지 않는다. 그리기는 자식을 그대로 그리고 (<code>panel_element.cpp:44</code>), hit test는 자식 탐색을 패널의 bounds로 막지 않는다 (<code>ui_element.cpp:571-590</code>). 내용이 slot보다 크면 넘친 부분이 이웃 위에 그려지고 거기서 눌린다.</dd>
@@ -541,6 +527,7 @@
         <h3 id="faq">자주 묻는 질문</h3>
         <div class="faq-list">
           <details class="faq"><summary>패널 안에 자식을 여럿 넣으려면?</summary><div class="faq-a"><p class="faq-short">스택에 담아 그 스택을 내용으로 준다.</p><p>패널은 내용 하나만 받는다. 가로·세로로 쌓을 자식이면 <a class="xref" href="c-stack.html">스택</a>, 겹칠 자식이면 <a class="xref" href="c-layer.html">레이어</a>를 내용으로 둔다.</p></div></details>
+          <details class="faq"><summary><code>set_content</code>를 다시 부르면? <code>nullptr</code>를 주면?</summary><div class="faq-a"><p class="faq-short">앞의 내용을 빼고 새 내용으로 갈아 끼운다. <code>nullptr</code>면 내용이 빈다.</p><p>앞의 내용이 배치되지 않은 자식으로 남아 그려지거나 눌리는 일은 없다. 패널에는 마지막에 준 내용 하나만 남고, <code>nullptr</code>는 자식 목록에 들어가지 않는다 (<code>panel_element.cpp:18-24</code>, <code>ui_element.cpp:805-811</code>). 테스트는 두 번 부르는 경우를 잠근다(<code>tests/panel_element_tests.cpp:180-191</code>). <code>nullptr</code>를 주는 경우는 코드를 읽은 결론이다.</p></div></details>
           <details class="faq"><summary>패널의 크기는 누가 정하나?</summary><div class="faq-a"><p class="faq-short">담는 쪽이다. 패널은 원하는 크기를 답하지 않는다.</p><p>앱이 내용 높이에 안쪽 여백을 더해 칸 길이로 준다. 예제는 레이블 높이에 위아래 여백 24를 더했다.</p></div></details>
           <details class="faq"><summary>테마를 바꾸면 패널을 다시 지어야 하나?</summary><div class="faq-a"><p class="faq-short">패널의 색은 그릴 때마다 지금의 팔레트로 고른다.</p><p><code>background</code>와 <code>border</code>가 팔레트의 역할을 고르는 함수이므로 테마와 고대비가 바뀌어도 앱 코드는 그대로다. 앱 상태가 바뀌면 다음 frame에서 다시 짓는다.</p></div></details>
           <details class="faq"><summary>바탕 없이 테두리만 그리려면?</summary><div class="faq-a"><p class="faq-short">바탕을 비울 수는 없다. 비우면 <code>surface_background</code>로 칠한다.</p><p>창과 같은 색을 고르거나, 알파를 낮춘 색을 돌려준다. 알파를 0으로 둔 색이 어떻게 보이는지는 확인하지 않았다.</p></div></details>

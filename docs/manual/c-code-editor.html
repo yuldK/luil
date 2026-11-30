@@ -149,14 +149,15 @@
         code.spans = code_spans_;
         column->add(std::make_unique<luil::text_area_element>(luil::ui_element_id { kind_code_input }, make_input_view(code_, target_code), std::move(code)), 160.0f);
 </script></div>
-        <div class="prose"><p>코드 폰트 이름은 frame에 싣는다. 데모는 Windows에 늘 있는 Consolas를 준다.</p></div>
-        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:933-938" data-path="examples/demo_main.cpp" data-start="933"><script type="text/plain">
+        <div class="prose"><p>코드 폰트 이름은 frame에 싣는다. 데스크톱 데모는 Windows에 늘 있는 Consolas를, macOS에는 Menlo를 준다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:933-939" data-path="examples/demo_main.cpp" data-start="933"><script type="text/plain">
                 // 코드 글꼴은 이름을 줘야 고정폭이 된다. 비워 두면 내장 UI 글꼴이다 (appearance.h).
                 // 변경 작업대의 차이 보기가 이 글꼴로 열을 맞춘다. 플랫폼마다 늘 있는 고정폭 가족이다.
 #if defined(__APPLE__)
                 frame->fonts.code_family = u8"Menlo";
 #else
                 frame->fonts.code_family = u8"Consolas";
+#endif
 </script></div>
         <div class="prose">
           <ul>
@@ -712,7 +713,7 @@ namespace luil {
           <table class="t">
             <thead><tr><th></th><th>Windows</th><th>macOS · iOS · Android</th></tr></thead>
             <tbody>
-              <tr><td>코드 폰트 이름</td><td>데모가 <code class="free">Consolas</code>를 준다 (<code>demo_main.cpp:938</code>)</td><td>저장소 예제가 정하는 이름이 없다. 모바일 데모(<code>examples/mobile_demo</code>)는 <code>code_family</code>를 주지 않아 코드 칸이 UI 폰트로 그려진다</td></tr>
+              <tr><td>코드 폰트 이름</td><td>데스크톱 데모가 <code class="free">Consolas</code>를 준다 (<code>demo_main.cpp:938</code>)</td><td>데스크톱 데모는 macOS에서 <code class="free">Menlo</code>를 준다 (<code>demo_main.cpp:936</code>). 모바일 데모는 iOS에 <code class="free">Menlo</code>를, Android에 시스템 폰트 목록의 고정폭 가족 <code class="free">monospace</code>를 준다 (<code>examples/mobile_demo/app.cpp:293-299</code>)</td></tr>
               <tr><td>없는 이름</td><td colspan="2">오류 없이 내장 UI 폰트로 돌아간다. 설정 값은 그대로 둔다</td></tr>
               <tr><td>폰트를 거는 곳</td><td colspan="2">host가 frame마다 <code>ui_frame::fonts</code>를 폰트 등록부에 건다 (<code>win32_window.cpp:2361</code>, <code>macos_app.mm:3703</code>, <code>ios_app.mm:2562</code>, <code>android_app.cpp:1979</code>). 이름이 그대로면 아무 일도 하지 않는다</td></tr>
             </tbody>

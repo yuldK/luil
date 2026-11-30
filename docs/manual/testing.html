@@ -113,7 +113,7 @@
           <i class="ci" aria-hidden="true">&#xEA61;</i>
           <div>
             <p class="ttl">이 숫자를 세는 법</p>
-            <p>모두 이 설명서의 기준 커밋을 정적으로 센 값이다. 줄 수는 <code>tests/</code>의 모든 파일(CMake·JSON·대본 포함)을 <code>wc -l</code>로 셌다. <code>TEST_CASE</code> 2,863은 모든 플랫폼의 파일을 합친 grep 수다(<code>.cpp</code> 2,854 + <code>.mm</code> 9). 실제 CTest 등록 수는 플랫폼마다 다른 target 구성, ctest가 돌리지 않는 숨김 태그(정적 25개), 조건부 컴파일 때문에 이와 다르다. 이 설명서를 쓰며 테스트를 돌려 보지는 않았다. 실행 기록은 12.2의 표처럼 문서에 남은 것을 옮겼다.</p>
+            <p>모두 이 설명서의 기준 커밋을 정적으로 센 값이다. 줄 수는 <code>tests/</code>의 모든 파일(CMake·JSON·대본 포함)을 <code>wc -l</code>로 셌다. <code>TEST_CASE</code> 2,871은 모든 플랫폼의 파일을 합친 grep 수다(<code>.cpp</code> 2,862 + <code>.mm</code> 9). 실제 CTest 등록 수는 플랫폼마다 다른 target 구성, ctest가 돌리지 않는 숨김 태그(정적 25개), 조건부 컴파일 때문에 이와 다르다. 이 설명서를 쓰며 테스트를 돌려 보지는 않았다. 실행 기록은 12.2의 표처럼 문서에 남은 것을 옮겼다.</p>
           </div>
         </div>
         <div class="lw" data-title="테스트 지도" data-surface="tests/ · 정적 집계" id="tm-lab">
@@ -745,11 +745,11 @@ $json_brace_patterns = @(
     ["macOS·iOS 전용", 20, 3381, 90], ["Android 전용", 8, 2711, 67], ["SMB (Android·iOS)", 3, 1119, 26], ["텍스트 모양 잡기", 1, 58, 1], ["ASan 관문", 1, 14, 1],
     ["화면·대화형 (opt-in)", 4, 2886, 0], ["빌드·패키지 계약", 8, 738, 0], ["공용 헤더", 7, 658, 0], ["tests/CMakeLists.txt", 1, 998, 0],
   ];
-  const BIG = [["ui_interaction_tests.cpp", 4401], ["uia_provider_tests.cpp", 3878], ["mobile_demo_page_tests.cpp", 2981], ["raster_draw_tests.cpp", 2418], ["demo_gallery_tests.cpp", 2149],
+  const BIG = [["ui_interaction_tests.cpp", 4417], ["uia_provider_tests.cpp", 3878], ["mobile_demo_page_tests.cpp", 3049], ["raster_draw_tests.cpp", 2418], ["demo_gallery_tests.cpp", 2210],
     ["http_client_tests.cpp", 2110], ["accessibility_tests.cpp", 1999], ["image_decode_tests.cpp", 1711], ["touch_input_tests.cpp", 1625], ["win32_window_tests.cpp", 1495],
-    ["selected_nodes_tests.cpp", 1478], ["table_element_tests.cpp", 1430], ["android_jni_order_tests.cpp", 1370], ["zoom_view_tests.cpp", 1363], ["virtual_list_element_tests.cpp", 1244]];
-  const TAGS = [["[ui]", 1359], ["[win32]", 383], ["[interaction]", 232], ["[net]", 188], ["[raster]", 134], ["[android]", 120], ["[image]", 117], ["[focus]", 90],
-    ["[demo]", 86], ["[mobile-demo]", 79], ["[uia]", 78], ["[access]", 75], ["[list]", 74], ["[zoom]", 70], ["[touch]", 69]];
+    ["selected_nodes_tests.cpp", 1487], ["table_element_tests.cpp", 1430], ["android_jni_order_tests.cpp", 1370], ["zoom_view_tests.cpp", 1363], ["virtual_list_element_tests.cpp", 1244]];
+  const TAGS = [["[ui]", 1371], ["[win32]", 383], ["[interaction]", 232], ["[net]", 188], ["[raster]", 134], ["[android]", 120], ["[image]", 117], ["[focus]", 91],
+    ["[demo]", 89], ["[mobile-demo]", 82], ["[uia]", 78], ["[access]", 75], ["[list]", 75], ["[zoom]", 70], ["[touch]", 69]];
   let tmMetric = "test_cases", tmView = "scope";
   function tmRender() {
     let rows, unit, note;

@@ -362,7 +362,7 @@ namespace sample {
             <li>끝 시각(<code>page_transition_end</code>)을 앱의 <code>next_tick</code>에 싣는다. 도는 동안의 frame은 요소의 <code>next_update</code>가 다시 그린다. 요소는 도는 동안만 frame을 청하고, 끝났거나 움직임 줄이기이면 청하지 않는다.</li>
             <li><code>tick</code>에서 <code>page_transition_finished</code>이면 전환을 놓는다(<code class="free">motion_ = {}</code>). 진행이 1이 되어도 떠나는 화면이 남아 있으면 오버레이가 포인터를 막는다. 앱이 끝 시각에 깨어 놓은 다음 tree에서 오버레이가 걷히고 포인터가 풀린다.</li>
             <li>떠나는 화면이 있는 동안 오버레이가 포인터와 드롭을 막는다. 키는 막지 않는다. 포커스는 새 화면에만 서고, 떠나는 화면은 접근 tree에 없다. 자세한 규칙은 <a class="xref" href="motion.html#s7">애니메이션 — 화면 전환</a>에 있다.</li>
-            <li>저장소에서 화면 전환을 쓰는 실제 코드는 모바일 데모의 페이지 이동이다. 떠나는 화면을 짓는 <code>examples/mobile_demo/app.cpp:146-171</code>, 요소로 감싸는 237-244행, 끝 시각을 싣는 390-392행, 끝난 전환을 놓는 396-403행이 이 예제와 같은 길이다. 그쪽은 시작 시각을 본문을 다 지은 뒤 다시 적는 방편(<code>page_motion_pending_</code>)이 더해 있다. 그 까닭은 <a class="xref" href="c-page-transition.html#usage">페이지 전환의 사용 예</a>에 있다.</li>
+            <li>저장소에서 화면 전환을 쓰는 실제 코드는 모바일 데모의 페이지 이동이다. 떠나는 화면을 짓는 <code>examples/mobile_demo/app.cpp:146-171</code>, 요소로 감싸는 237-244행, 끝 시각을 싣는 397-399행, 끝난 전환을 놓는 403-410행이 이 예제와 같은 길이다. 그쪽은 시작 시각을 본문을 다 지은 뒤 다시 적는 방편(<code>page_motion_pending_</code>)이 더해 있다. 그 까닭은 <a class="xref" href="c-page-transition.html#usage">페이지 전환의 사용 예</a>에 있다.</li>
           </ul>
         </div>
 

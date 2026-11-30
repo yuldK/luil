@@ -575,7 +575,7 @@ namespace sample {
         <div class="prose">
           <ul>
             <li>근거는 <code>src/win32/taskbar_button.cpp</code>, <code>src/win32/jump_list.cpp</code>, <code>src/macos/dock_macos.mm</code>, <code>src/macos/dock_plan.cpp</code>, <code>src/host/taskbar_sync.cpp</code>, <code>src/macos/macos_app.mm</code> 1407~1411줄(능력)이다. Android와 iOS의 host 소스에는 <code>ui_frame::taskbar</code>를 읽는 코드가 없다.</li>
-            <li>헤더 주석과 설계 문서는 작업 표시줄을 "Win32 전용"이고 macOS의 Dock 연결이 아직 없다고 적지만, macOS host가 구현하고 능력 플래그도 참으로 적는다. 코드가 정본이다.</li>
+            <li>macOS host가 Dock 타일로 구현하고 능력 플래그(<code>capabilities.taskbar</code>)도 참으로 적는다. Android와 iOS는 능력 플래그가 거짓이고 요청을 받고 무시한다.</li>
             <li>점프 목록의 규칙 밖 요청(빈 제목, NUL, 잘못된 UTF-8, Windows의 길이 한계)은 두 플랫폼 모두 셸을 만지기 전에 걸러 <code>failed</code>로 알리고 앞서 지은 목록을 그대로 둔다. 한계 수치(1023, <code>MAX_PATH</code>)는 Windows만의 것이다.</li>
             <li>셸이 화면에 맞는 수만 목록에 보이고 나머지는 자른다고 알려져 있다. 라이브러리는 작업 수를 묶지 않는다. 설계 문서가 실측 전이라고 적었다.</li>
             <li>이 표는 소스를 읽어 모은 것이다. 네 플랫폼 어느 것에서도 이 문서를 쓰며 막대·오버레이·목록을 눈으로 확인하지 않았다.</li>
@@ -667,7 +667,7 @@ namespace sample {
           <details class="faq"><summary>오버레이에 숫자를 쓰려면?</summary><div class="faq-a"><p class="faq-short">텍스트 칸이 없다. 앱이 숫자를 그린 이미지를 짓는다.</p><p>숫자가 바뀔 때만 새 이미지를 지어 싣는다. 같은 이미지를 frame마다 새로 지으면 셸을 매번 다시 부른다.</p></div></details>
           <details class="faq"><summary>점프 목록의 작업은 몇 개까지 되나?</summary><div class="faq-a"><p class="faq-short">라이브러리는 수를 묶지 않는다.</p><p>셸이 화면 높이와 설정에 맞는 수만 보이고 나머지를 자른다고 알려져 있다. 설계 문서가 실측 전이라고 적었고 직접 확인하지 않았다.</p></div></details>
           <details class="faq"><summary>점프 목록에 최근 파일 같은 항목도 둘 수 있나?</summary><div class="faq-a"><p class="faq-short">"작업"만 있다. 최근·자주 쓰는 범주는 라이브러리에 없다.</p><p><code>taskbar_jump_list</code>에는 <code>tasks</code>뿐이다.</p></div></details>
-          <details class="faq"><summary>macOS에서도 되나?</summary><div class="faq-a"><p class="faq-short">된다. Dock 타일의 막대와 이미지, Dock 메뉴로 선다.</p><p>설계 문서 일부는 Win32 전용이라 적지만 코드가 정본이다. 타일이 하나라 독립 창의 요청이 무시된다는 점이 다르다.</p></div></details>
+          <details class="faq"><summary>macOS에서도 되나?</summary><div class="faq-a"><p class="faq-short">된다. Dock 타일의 막대와 이미지, Dock 메뉴로 선다.</p><p>타일이 하나라 독립 창의 요청이 무시된다는 점이 Windows와 다르다.</p></div></details>
         </div>
       </section>
 

@@ -254,19 +254,20 @@ private:
         </div>
 
         <h3 id="usage-select">창의 UI·코드 폰트를 이름으로 고르기</h3>
-        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:933-938" data-path="examples/demo_main.cpp" data-start="933"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:933-939" data-path="examples/demo_main.cpp" data-start="933"><script type="text/plain">
                 // 코드 글꼴은 이름을 줘야 고정폭이 된다. 비워 두면 내장 UI 글꼴이다 (appearance.h).
                 // 변경 작업대의 차이 보기가 이 글꼴로 열을 맞춘다. 플랫폼마다 늘 있는 고정폭 가족이다.
 #if defined(__APPLE__)
                 frame->fonts.code_family = u8"Menlo";
 #else
                 frame->fonts.code_family = u8"Consolas";
+#endif
 </script></div>
         <div class="prose">
           <ul>
             <li><code>ui_frame::fonts</code>는 <code>font_settings { ui_family, code_family }</code>다. host가 frame마다 폰트 등록부에 걸고, 이름이 그대로면 아무 일도 하지 않는다. 사용자 설정에서 고른 이름을 그대로 실으면 된다.</li>
             <li>빈 이름은 기본 UI 폰트다. 설치되지 않은 이름도 화면만 기본 UI 폰트로 되돌아가고, 설정 값은 그대로다. 다른 PC에 갔다 돌아와도 고른 이름이 남는다. 오류는 없다.</li>
-            <li><code>code_family</code>가 비면 코드 폰트는 기본 UI 폰트다. <code>ui_family</code>를 따르지 않는다. 그래서 마크다운 코드 블록·인라인 코드가 고정폭이 되려면 이 예처럼 이름을 준다. 이 데모는 Windows에 늘 있는 Consolas를 준다.</li>
+            <li><code>code_family</code>가 비면 코드 폰트는 기본 UI 폰트다. <code>ui_family</code>를 따르지 않는다. 그래서 마크다운 코드 블록·인라인 코드가 고정폭이 되려면 이 예처럼 이름을 준다. 이 데모는 Windows에 늘 있는 Consolas를, macOS에는 Menlo를 준다.</li>
             <li>플랫폼마다 늘 있는 고정폭 폰트가 다르다. 사용자가 고르게 하거나, 앱 폰트를 등록해 이름을 정한다.</li>
           </ul>
         </div>
@@ -357,13 +358,12 @@ namespace luil {
               <tr><td><code>load_typeface_file(path, face_index = 0)</code></td><td><code>nullptr</code> — 빈 경로, NUL이 든 경로, 일반 파일이 아님, 크기 0, 읽기 실패, 읽을 수 없는 데이터</td><td>파일을 통째로 읽는다. 경로는 <code>std::filesystem::path</code>라 한글 경로도 된다 (<code>typeface_loading.cpp:31-47</code>)</td></tr>
               <tr><td><code>load_codicon_typeface()</code></td><td><code>nullptr</code> — 리소스가 없다 (Windows)</td><td>플랫폼마다 부를 때마다 새로 짓는지가 다르다 (<a class="xref" href="#platforms">플랫폼</a>)</td></tr>
               <tr><td><code>installed_font_families()</code></td><td>빈 목록 — 시스템 가족과 앱 가족이 모두 없다</td><td>앱 가족 + 시스템 가족. UTF-8 바이트 순, 중복 없음. 첫 호출이 오래 걸릴 수 있다 (<a class="xref" href="#events">이벤트</a>)</td></tr>
-              <tr><td><code>set_ui_typeface_families(list)</code></td><td>—</td><td>앞에서부터 찾는다. 빈 이름·NUL 이름은 건너뛴다. 모두 없으면 플랫폼의 기본 가족이다. 앱 시작 전에 지정한다. 폰트 cache를 비운다 (<code>font_registry.cpp:283-309</code>, <code>font_registry.cpp:391-399</code>)</td></tr>
+              <tr><td><code>set_ui_typeface_families(list)</code></td><td>—</td><td>앞에서부터 찾는다. 빈 이름·NUL 이름은 건너뛴다. 모두 없으면 플랫폼의 기본 가족이다(Windows는 Segoe UI). 앱 시작 전에 지정하는 것이 좋다. 폰트 cache와 레이아웃 cache를 비워 다음 배치부터 새 폰트로 그리지만, 앱이 이미 쥔 <code>SkTypeface</code>·<code>SkFont</code>는 바뀌지 않는다 (<code>font_registry.cpp:283-309</code>, <code>font_registry.cpp:391-399</code>)</td></tr>
               <tr><td><code>register_font_family(name, faces)</code></td><td>아무 일도 하지 않는다 — 빈 이름, NUL이 든 이름, 깨진 UTF-8 이름</td><td><code>nullptr</code> face는 버린다. 남은 face가 없으면 등록을 지운다. 같은 이름을 다시 부르면 목록을 바꾼다. 폰트 cache를 비운다 (<code>font_registry.cpp:401-416</code>)</td></tr>
               <tr><td><code>unregister_font_family(name)</code></td><td>없는 이름이면 아무 일도 하지 않는다</td><td>등록을 지우고 폰트 cache를 비운다 (<code>font_registry.cpp:418-429</code>)</td></tr>
             </tbody>
           </table>
         </div>
-        <div class="callout"><i class="ci" aria-hidden="true">&#xEA74;</i><div><span class="ttl">헤더 주석과 코드가 다른 곳</span><code>set_ui_typeface_families</code>의 주석은 "빈 목록이나 모두 없는 이름이면 Segoe UI"라고 적지만, 코드는 플랫폼의 기본 가족을 쓴다 (<code>font_registry.cpp:305-308</code>). 같은 주석이 이미 만든 화면과 폰트 객체는 자동으로 갱신하지 않는다고 적는 것도 절반만 맞다. 코드는 폰트 cache와 레이아웃 cache를 비워 다음 해석부터 새 목록을 쓴다 (<code>font_registry.cpp:522-542</code>). 갱신되지 않는 것은 이미 레이아웃을 마친 tree의 폭과 이미 만든 <code>SkFont</code>다.</div></div>
 
         <h3 id="config-style">굵기와 기울임 — <code>font_style.h</code></h3>
         <div class="code tall" data-lang="cpp" data-src="include/luil/text/font_style.h:4-48" data-path="include/luil/text/font_style.h" data-start="4"><script type="text/plain">
@@ -471,7 +471,7 @@ namespace luil {
         <div class="prose">
           <ul>
             <li><code>set_system_font_sizes</code>는 플랫폼 host가 부른다. 앱이 부르는 함수가 아니다. 어느 thread에서나 읽을 수 있다 (mutex와 atomic으로 지킨다).</li>
-            <li>헤더의 "Windows의 기본은 <code>logical_size * display_scale</code>"는 낡았다. <code>follow_text_scale</code>이 기본 참이라 OS의 텍스트 크기가 100%보다 크면 Windows도 표를 싣는다 (<code>win32_window.cpp:1875-1882</code>).</li>
+            <li>표가 비어 있으면 <code>logical_size * display_scale</code>다. Windows host는 <code>follow_text_scale</code>이 기본 참이라 OS의 텍스트 크기가 100%보다 크면 표를 싣는다 (<code>win32_window.cpp:1875-1882</code>).</li>
           </ul>
         </div>
         <div class="code" data-lang="cpp" data-src="include/luil/win32/win32_window.h:345-349" data-path="include/luil/win32/win32_window.h" data-start="345"><script type="text/plain">

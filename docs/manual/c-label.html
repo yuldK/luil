@@ -511,7 +511,7 @@ TEST_CASE("A text block wraps like a label and keeps its sizes in logical pixels
               <tr><td><code>weight</code> · <code>slant</code></td><td><code>regular</code> · <code>upright</code></td><td>굵기·기울임</td><td>그 굵기의 face를 찾는다. 없으면 semibold 이상만 덧칠하고 기울임은 눕힌다</td></tr>
               <tr><td><code>color</code></td><td><strong><code>dim</code></strong></td><td>글자색 역할</td><td>기본이 흐린 보조색이다. 제목·값은 <code>primary</code>를 적는다</td></tr>
               <tr><td><code>background</code></td><td><code>none</code></td><td>바탕 역할</td><td>칸 전체를 칠한다. <code>notice</code>는 직각, <code>raised</code>는 둥근 모서리</td></tr>
-              <tr><td><code>padding</code></td><td>0</td><td>텍스트를 좌우로 들이는 여백 (논리 픽셀)</td><td>주석은 "바탕이 있을 때"지만 바탕이 없어도 들인다. 위아래는 들이지 않는다 (<code>label_element.cpp:89-90</code>)</td></tr>
+              <tr><td><code>padding</code></td><td>0</td><td>텍스트를 좌우로 들이는 여백 (논리 픽셀)</td><td>바탕이 없어도 들인다. 위아래는 들이지 않는다 (<code>label_element.cpp:89-90</code>)</td></tr>
               <tr><td><code>align</code></td><td><code>start</code></td><td>가로 정렬</td><td>줄마다 따로, 줄인 텍스트의 폭으로 맞춘다 (<code>text_block.cpp:188-192</code>)</td></tr>
               <tr><td><code>elide</code></td><td><code>end</code></td><td>한 줄이 넘칠 때 줄이는 자리</td><td>한 줄일 때만 쓴다. <code>wrap</code>이면 넘친 마지막 줄은 늘 끝을 줄인다</td></tr>
               <tr><td><code>wrap</code></td><td>거짓</td><td>받은 폭에서 줄 바꿈</td><td>참이면 한 줄로 끝나도 위에서부터 쌓는다. 칸을 자르지 않는다</td></tr>
@@ -949,7 +949,7 @@ TEST_CASE("A text block wraps like a label and keeps its sizes in logical pixels
 
         <h3>바탕이 없는데도 텍스트가 안쪽으로 들어가 있다</h3>
         <div class="prose"><ul>
-          <li><strong>원인.</strong> <code>padding</code>은 바탕이 없어도 텍스트를 좌우로 들인다. 헤더의 주석은 "바탕이 있을 때"라고 적지만 코드는 늘 들인다.</li>
+          <li><strong>원인.</strong> <code>padding</code>은 바탕 역할을 보지 않고 늘 텍스트를 좌우로 들인다 (<code>label_element.cpp:89-90</code>).</li>
           <li><strong>해결.</strong> 들일 필요가 없으면 <code>padding</code>을 0으로 둔다. 위아래 여백은 이 값이 아니라 줄 높이(<code>height_for</code>)가 준다.</li>
           <li><strong>확인.</strong> 맞춤 칸의 폭이 텍스트 폭 + <code>padding × 2</code>다.</li>
         </ul></div>

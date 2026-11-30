@@ -408,6 +408,7 @@
         <div class="prose">
           <ul>
             <li>macOS는 기본으로 시스템 타이틀 바를 쓴다. 그때 <code>caption_element</code>는 자리를 차지하지 않고, 앱 버튼만 타이틀 바 오른쪽 끝의 부속 view(<code>NSTitlebarAccessoryViewController</code>)로 옮겨 선다. 글리프·툴팁·접근 이름·켜짐이 같다.</li>
+            <li>고정 버튼의 액션은 뒤집자는 메시지가 아니라 바라는 값(<code>pin_intent { pinned_ == false }</code>)을 나른다. 한 frame에 두 번 와도 같은 상태가 된다 (<code>examples/tool_window/main.cpp:42-46</code>, <code>:127-131</code>).</li>
             <li><code>macos::application_config::borderless</code>를 켜면 <code>window_caption</code>이 참이 되어 앱이 타이틀 바 전체를 그리고 host가 같은 계산으로 판정한다. 버튼 집합·치수는 tree의 설정에서 읽는다. 시스템 메뉴 칸과 크기 조절 가장자리는 판정에 없다.</li>
           </ul>
           <p>테두리 없는 도구 창의 진입점과 드래그 중 자리 고치기(<code>on_window_moving</code>)는 <a class="xref" href="window.html#build-caption">만들기: 캡션과 앱 바</a>에 있다.</p>

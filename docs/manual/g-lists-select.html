@@ -162,9 +162,9 @@
         }
 </script></div>
         <div class="prose">
-          <p>화살표·Page·Home/End·글자는 <code>move</code>를 내고, 이 앱은 커서만 옮긴다. 누르면 고르면서 커서도 옮긴다. 이 앱이 <code>select</code>에서도 커서를 옮기는 것은 겹칠 뿐 해가 없다. 화살표가 곧 선택인 리스트를 원하면 <code>move</code>를 받을 때 고른 키도 옮기면 된다. 정하는 것은 앱이다.</p>
+          <p>화살표·Page·Home/End·글자는 <code>move</code>를 내고, 이 앱은 커서만 옮긴다. 누르면 고르면서 커서도 옮긴다. 화살표가 곧 선택인 리스트를 원하면 <code>move</code>를 받을 때 고른 키도 옮기면 된다. 정하는 것은 앱이다.</p>
         </div>
-        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">소스의 주석은 낡았다</span>위 코드의 주석은 "목록은 누름에 <code>select</code>만 내므로"라고 적는다. 코드는 다르다. 행을 누르면 <code>select</code>에 이어, 그 행이 커서가 아닐 때 <code>move</code>도 함께 온다(<code>src/ui/virtual_list_element.cpp:909-936</code>). 이미 커서가 선 행을 누르면 <code>select</code>만 온다. 테스트가 이 두 경우를 잠근다. 그래서 <code>select</code>를 받는 앱이 커서를 따로 맞추지 않아도 된다.</div></div>
+        <div class="callout"><i class="ci" aria-hidden="true">&#xEA74;</i><div><span class="ttl">누름은 커서도 옮긴다</span>행을 누르면 <code>select</code>에 이어, 그 행이 커서가 아닐 때 <code>move</code>도 함께 온다(<code>src/ui/virtual_list_element.cpp:909-936</code>). 이미 커서가 선 행을 누르면 <code>select</code>만 온다. 테스트가 이 두 경우를 잠근다. 그래서 <code>select</code>를 받는 앱이 커서를 따로 맞추지 않아도 된다. 위 코드가 <code>select</code>에서도 커서를 옮기는 것은 고르기만 오는 길에서도 커서를 두고 오지 않으려는 것이다.</div></div>
 
         <h3>4. 여러 선택을 켜고 메시지 넷을 단다</h3>
         <div class="prose"><p>데모 작업대의 변경 테이블이다. 테이블 본문(<code>table_config::rows</code>)이 바로 <code>virtual_list_config</code>라서, 테이블의 행 설정이 그대로 리스트의 여러 선택 설정이다. 테이블이 아닌 리스트에 같은 설정을 단 예는 6단계에 있다.</p></div>

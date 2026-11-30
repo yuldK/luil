@@ -956,7 +956,7 @@ int WINAPI wWinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPWSTR, _In_ int)
     environment.delegate = &delegate;
 </script></div>
         <div class="prose">
-          <p>텍스트 칸·휠·단축키가 생기면 <a class="xref" href="api.html#interaction-policy"><code>interaction_policy</code></a>를 구현해 <code>environment.policy</code>에 꽂는다. 정책은 input thread에서 불리고, 어떤 element 종류가 텍스트 칸인지(<code>text_target_of</code>)와 편집 요청을 앱 메시지로 바꾸는 일(<code>make_text_edit_action</code>)을 맡는다. widgets 예제의 정책이 텍스트 대상·편집·휠·포커스 이동을 모두 보인다(<a class="xref" href="input.html">입력과 포커스</a>).</p>
+          <p>텍스트 칸·휠·단축키가 생기면 <a class="xref" href="api.html#interaction-policy"><code>interaction_policy</code></a>를 구현해 <code>environment.policy</code>에 꽂는다. 정책은 대부분 input thread에서 불리고, 어떤 element 종류가 텍스트 칸인지(<code>text_target_of</code>)와 편집 요청을 앱 메시지로 바꾸는 일(<code>make_text_edit_action</code>)을 맡는다. 이 둘과 <code>make_text_composition_action</code>은 host가 UI thread에서도 부르므로 어느 thread에서 불려도 되게 짓는다. widgets 예제의 정책이 텍스트 대상·편집·휠·포커스 이동을 모두 보인다(<a class="xref" href="input.html">입력과 포커스</a>).</p>
         </div>
         <h3>옛 이름과 새 이름</h3>
         <div class="code" data-lang="cpp" data-src="include/luil/win32/app_host.h:3-11,15-23" data-path="include/luil/win32/app_host.h" data-start="3"><script type="text/plain">
@@ -1268,7 +1268,7 @@ if(LUIL_PLATFORM STREQUAL "android")
         </div>
         <h3>앱 폰트를 함께 배포할 때</h3>
         <div class="prose">
-          <p>저장소의 예제에는 앱 폰트를 등록하는 코드가 없어 아래에 썼다. 폰트 이름과 파일 이름은 예시다. 기본 UI 폰트는 앱이 시작하기 전에 정한다 — 이미 만든 화면과 폰트 객체는 저절로 바뀌지 않는다(<code>luil/text/fonts.h</code>).</p>
+          <p>저장소의 예제에는 앱 폰트를 등록하는 코드가 없어 아래에 썼다. 폰트 이름과 파일 이름은 예시다. 기본 UI 폰트는 앱이 시작하기 전에 정하는 것이 좋다. 목록을 바꾸면 폰트 cache와 텍스트 레이아웃 cache를 비우므로 다음 레이아웃부터 새 폰트로 그리지만, 앱이 이미 쥔 <code>SkTypeface</code>·<code>SkFont</code> 객체는 바뀌지 않는다. 목록이 비었거나 이름이 모두 없으면 플랫폼의 기본 UI 가족이다(Windows는 Segoe UI) (<code>luil/text/fonts.h</code>).</p>
         </div>
         <div class="code" data-lang="cpp" data-label="앱 폰트 등록 (직접 작성)" data-compile="pre-fonts"><script type="text/plain">
 // 실행 파일과 함께 배포한 폰트 파일을 한 가족으로 묶어 기본 UI 폰트로 앞세운다.
@@ -1418,7 +1418,7 @@ namespace sample {
                   <tr><td>창에 caption만 있고 앱 화면이 없다</td><td><code>environment.driver</code>가 비었다 — host 없이 caption만 그린다</td><td>driver를 꽂는다</td><td><a class="src" data-gh="include/luil/win32/win32_window.h:509-513"><code>win32_window.h:510</code></a></td></tr>
                   <tr><td>창 크기를 바꿔도 레이아웃이 그대로다</td><td>delegate를 꽂지 않았거나 크기 메시지를 <code>handle</code>에서 처리하지 않는다. delegate가 없으면 크기 메시지가 없다</td><td><code>make_window_metrics_message</code>를 넓히고 <code>handle</code>에 갈래를 둔다</td><td><a class="src" data-gh="src/win32/win32_window.cpp:1835-1838"><code>win32_window.cpp:1837</code></a></td></tr>
                   <tr><td>창을 닫으면 몇 초 멈췄다가 끝난다</td><td><code>shutdown_completed</code>가 참이 되지 않는다. 종료가 시간 예산(3초)을 다 쓴다</td><td>종료 메시지를 처리할 때 참으로 세운다</td><td><a class="src" data-gh="src/host/app_host.cpp:398-409"><code>app_host.cpp:403</code></a></td></tr>
-                  <tr><td>앱 상태가 더 바뀌지 않는다 — 화면은 마지막 frame 그대로다</td><td>driver의 콜백이 예외를 던졌다. logic thread가 삼키고 멈춘다(<code>app_host::faulted()</code>)</td><td>오류를 예외가 아니라 값으로 나른다</td><td><a class="src" data-gh="include/luil/app/app_host.h:626-628"><code>app_host.h:625</code></a></td></tr>
+                  <tr><td>앱 상태가 더 바뀌지 않는다 — 화면은 마지막 frame 그대로다</td><td>driver의 콜백이 예외를 던졌다. logic thread가 삼키고 멈춘다(<code>app_host::faulted()</code>)</td><td>오류를 예외가 아니라 값으로 나른다</td><td><a class="src" data-gh="include/luil/app/app_host.h:626-628"><code>app_host.h:626</code></a></td></tr>
                   <tr><td><code>run_application needs a logic driver.</code> (macOS·iOS·Android 로그)</td><td>driver가 비었다</td><td>driver를 꽂는다</td><td><a class="src" data-gh="src/macos/macos_app.mm:1393-1396"><code>macos_app.mm:1395</code></a></td></tr>
                   <tr><td><code>run_application must be called on the main thread.</code> (iOS 로그)</td><td>main thread 밖에서 불렀다</td><td><code>main</code>에서 부른다</td><td><a class="src" data-gh="src/ios/ios_app.mm:2715-2719"><code>ios_app.mm:2717</code></a></td></tr>
                   <tr><td>iOS 앱이 뜨자마자 dyld가 멈춘다 (SMB를 켠 구성)</td><td><code>libsmb2.framework</code>를 번들에 싣지 않았다</td><td>앱 대상마다 <code>luil_ios_embed_smb</code>를 서명보다 먼저 부른다</td><td><a class="src" data-gh="docs/concepts/consumer-contract.md:51-52"><code>consumer-contract.md:51</code></a></td></tr>

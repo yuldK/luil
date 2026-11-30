@@ -245,7 +245,7 @@
         <div class="prose">
           <ul>
             <li><code>add_fit</code>이 아니라 <code>add(child, height)</code>다. 그룹에는 <code>preferred_size</code>가 없어 <code>add_fit</code>은 높이를 0으로 센다 (<code>stack_element.cpp:14</code>).</li>
-            <li>섹션이 접히면 안쪽 그룹이 tree에 없어 보이지도 눌리지도 않고 Tab 자리도 사라진다. 고른 값은 앱 상태라 접었다 펴도 남는다 (<code>examples/widgets/choices_section.cpp:38</code>의 주석).</li>
+            <li>섹션이 접히면 안쪽 그룹이 tree에 없어 보이지도 눌리지도 않고 Tab 자리도 사라진다. 예제는 접힌 동안 그룹을 짓지도 않는다. 고른 값은 앱 상태라 접었다 펴도 남는다 (<code>examples/widgets/choices_section.cpp:38-39</code>의 주석, <code>:47</code>).</li>
           </ul>
         </div>
 
@@ -279,7 +279,7 @@
           <ul>
             <li>접두는 <code>selected</code>에도 붙여 넘긴다. 붙이지 않으면 아무 항목도 고른 것으로 그려지지 않는다.</li>
             <li>발췌 마지막 줄의 <code>choice_width</code>는 열거형이 아니라 그 페이지가 정한 폭(<code>float</code>) 변수다 (<code>device_page.cpp:241</code>).</li>
-            <li>그룹의 <code>owner</code>는 그룹 root의 id에만 들어간다. 헤더 주석은 "같은 화면에 그룹이 여럿일 때 구분하는 키"라고 적지만 항목 id까지 구분하지는 않는다.</li>
+            <li>그룹의 <code>owner</code>는 그룹 root의 id에만 들어간다. 항목 id는 <code>{ choice, value }</code>라 owner를 담지 않으므로, 그룹이 여럿이면 항목 값(<code>choice_item::value</code>)도 서로 겹치지 않게 짓는다.</li>
             <li>메시지에는 어느 그룹의 값인지도 싣는다. 데모 갤러리는 메시지의 <code>group</code> 필드에 그룹 이름을 담고 (<code>gallery_page.h:70</code>), 탭 설정 화면은 한 함수로 그룹을 지으며 <code>select</code> 람다가 설정 이름을 값으로 캡처한다 (<code>tabs_page.cpp:83</code>).</li>
           </ul>
         </div>

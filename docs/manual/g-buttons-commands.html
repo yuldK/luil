@@ -130,7 +130,7 @@
 </script></div>
           <ol class="walk-steps-src">
             <li data-lines="1457-1459" data-title="데모만의 갈래">읽기 전용 안내 칸이 삼키지 않고 넘긴 Ctrl+Z·Ctrl+Y를 데모가 앱 메시지로 받는 갈래다. 이 가이드와는 상관이 없다.</li>
-            <li data-lines="1460-1471" data-title="고정 단축키 둘">팔레트를 여는 Ctrl+Shift+P와 검사기를 켜는 Ctrl+Shift+I는 표에 넣지 않고 <code>chord_of(event)</code>로 직접 견준다.</li>
+            <li data-lines="1460-1471" data-title="고정 단축키 둘">팔레트를 여는 Ctrl+Shift+P와 검사기를 켜는 Ctrl+Shift+I는 <code>palette_commands()</code>에 넣지 않고 둘만 담은 정적 표(<code>shell_shortcuts</code>)에 둔다. 이 둘도 <code>match_command</code>로 맞추고, 맞은 id가 <code>palette</code>면 팔레트를 열고 아니면 검사기를 켜고 끈다.</li>
             <li data-lines="1474-1475" data-title="명령표로 맞추기">판정용 표를 <code>command_scope::window</code> 범위로 맞춘다. 맞으면 id를 담은 메시지 하나를 낸다.</li>
             <li data-lines="1476" data-title="맞지 않으면 넘기기">표에 없는 키는 데모의 다음 라우팅(탭 페이지의 단축키)으로 넘긴다.</li>
           </ol>
@@ -141,7 +141,7 @@
             <li>수식 키는 <strong>정확히</strong> 견준다. Ctrl+Z와 Ctrl+Shift+Z는 서로 맞지 않는다. 주 단축키를 맡지 않은 물리 수정자(macOS의 Control, Windows의 Win 키)가 섞여도 다른 조합이다.</li>
           </ul>
         </div>
-        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl"><code>chord_of(event) == chord</code>는 <code>match_command</code>보다 느슨하다</span><code>chord_of</code>는 meta와 여분 수정자를 담지 않는다. 데모의 팔레트 단축키 비교가 이 꼴이라 macOS에서 Control+Command+Shift+P도 팔레트를 연다. 코드로 읽은 결론이고 Mac에서 돌려 보지는 않았다. 정확히 맞추려면 그 조합도 명령표에 넣어 <code>match_command</code>로 맞춘다.</div></div>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">단축키는 <code>chord_of(event) == chord</code>로 견주지 않는다</span><code>chord_of</code>는 meta와 여분 수정자를 담지 않는다. 그래서 이 비교는 <code>match_command</code>보다 느슨해서, macOS의 Control+Command+Shift+P도 Command+Shift+P와 같은 조합이 된다. 코드로 읽은 결론이고 Mac에서 돌려 보지는 않았다. 데모는 팔레트·검사기 단축키도 표에 넣고 <code>match_command</code>로 맞추므로, 조합에 없는 수정자가 섞인 키는 팔레트를 열지 않는다.</div></div>
 
         <h3>3. logic thread에서 id로 갈라 실행한다</h3>
         <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:671-684" data-path="examples/demo_main.cpp" data-start="671"><script type="text/plain">

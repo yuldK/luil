@@ -291,7 +291,7 @@
             <li><code>key</code>는 탭 id의 owner가 된다. frame을 넘어 같아야 하고, 한 tree 안에서 고유해야 한다.</li>
             <li>닫기 버튼은 <code>closable</code>과 <code>close</code> factory가 <strong>모두</strong> 있어야 생긴다. 같은 조건에서 가운데 버튼 클릭도 닫기다 (<code>middle_click_close</code>, 기본 켬).</li>
             <li>탭 바는 고정 높이 한 줄로 담는다. 데모는 36 논리 픽셀이다. 고른 탭의 내용은 그 아래에 앱이 따로 짓는다.</li>
-            <li>닫은 탭이 고른 탭이었으면 다음 선택은 앱이 정한다. 이 데모는 오른쪽 이웃, 없으면 마지막 탭이다. 마지막 탭까지 닫으면 <code>selected_</code>가 옛 키로 남는데, 데스크톱 데모(<code>examples/demo/tabs_page.cpp:422</code>)는 이때 비운다.</li>
+            <li>닫은 탭이 고른 탭이었으면 다음 선택은 앱이 정한다. 이 데모는 오른쪽 이웃, 없으면 마지막 탭이다. 마지막 탭까지 닫으면 <code>selected_</code>를 비운다. 닫힌 탭의 키를 고른 채로 남기지 않는다. 데스크톱 데모(<code>examples/demo/tabs_page.cpp:422</code>)도 같다.</li>
           </ul>
         </div>
 
@@ -328,9 +328,9 @@
           <ul>
             <li><code>move</code>는 드롭한 자리가 대상 탭의 앞(<code>drop_side::before</code>)인지 뒤(<code>drop_side::after</code>)인지를 싣는다. 탭 상자의 가운데 x로 가르고, 마지막 탭 뒤의 빈 곳은 마지막 탭의 뒤다.</li>
             <li>순서가 그대로인 자리(자기 자신, 바로 앞 탭의 뒤 반쪽, 바로 뒤 탭의 앞 반쪽)는 받지 않는다. 강조도 메시지도 없다. 받는 자리는 탭 테두리 대신 그 틈에 2 논리 픽셀의 accent 세로 바가 선다.</li>
-            <li>처리는 옮길 탭을 빼고, 대상을 다시 찾아 뒤면 한 칸 뒤에 끼운다. 메시지는 지난 frame의 tree에서 왔으므로 둘 중 하나가 그 사이 닫혔을 수 있다. 옮길 탭을 찾지 못하면 아무것도 하지 않는다. 대상 탭을 찾지 못하면 데모는 옮길 탭을 탭 줄의 끝에 끼운다 (<code>examples/demo/tabs_page.cpp:184-193</code>, 코드에서 확인한 동작). 대상까지 확인해 그대로 두는 처리는 <a class="xref" href="g-tabs-move.html">드래그해서 탭 옮기기</a>가 견준다.</li>
+            <li>처리는 옮길 탭을 빼고, 대상을 다시 찾아 뒤면 한 칸 뒤에 끼운다. 메시지는 지난 frame의 tree에서 왔으므로 둘 중 하나가 그 사이 닫혔을 수 있다. 옮길 탭이나 대상 탭을 찾지 못하면 아무것도 하지 않는다. 데모는 옮길 탭을 빼기 전에 대상을 확인한다. 뺀 뒤에 찾으면 못 찾은 대상이 <code>end()</code>라 탭이 목록 끝에 끼기 때문이다 (<code>examples/demo/tabs_page.cpp:184-193</code>, <code>tests/demo_gallery_tests.cpp:135-140</code>).</li>
             <li>옛 <code>reorder</code>(앞·뒤 없이 대상 키만)는 둘 다 주면 <code>move</code>에 밀린다. <code>reorder</code>로 받으면 "대상 자리"를 앱이 풀어야 하고, 지운 뒤 대상의 앞에 끼우면 오른쪽으로 한 칸 모자란다. 새 앱은 <code>move</code>를 쓴다 (<a class="xref" href="g-tabs-basic.html">탭 바 만들기</a>).</li>
-            <li>드래그는 드래그 문턱(<code>interaction_config::drag_start_distance</code>, 6)을 넘어야 서고, 드래그하는 동안 Esc는 드래그를 거둔다. 드롭 자리 규칙 전체와 테스트는 <a class="xref" href="g-tabs-move.html">드래그해서 탭 옮기기</a>에 있다.</li>
+            <li>드래그는 드래그 문턱(<code>interaction_config::drag_start_distance</code>, 6)을 넘어야 선다. 문턱은 창 좌표(물리 픽셀)로 견주고 배율을 곱하지 않으므로 배율 2에서는 논리 3픽셀이다. 드래그하는 동안 Esc는 드래그를 거둔다. 드롭 자리 규칙 전체와 테스트는 <a class="xref" href="g-tabs-move.html">드래그해서 탭 옮기기</a>에 있다.</li>
           </ul>
         </div>
 
@@ -1113,8 +1113,8 @@ TEST_CASE("A tab bar is one tab stop and its close buttons are not stops", "[ui]
 
         <h3>스크린 리더가 넘침·앞·뒤 버튼이나 탭 바를 모른다</h3>
         <dl class="fix">
-          <dt>원인</dt><dd>글리프뿐인 버튼이라 이름의 원천이 <code>overflow_tooltip</code>·<code>step_back_tooltip</code>·<code>step_forward_tooltip</code>뿐이고, 비면 그 버튼이 접근 tree에서 빠진다. 탭 바는 자기 텍스트가 없어 이름을 주지 않으면 빈 이름이다. 두 데모 모두 탭 바에 이름을 주지 않는다.</dd>
-          <dt>해결</dt><dd>세 툴팁을 채우고, 탭 바에는 <code>set_access_name</code>으로 이름("열린 문서")을 준다. 툴팁으로 이름을 주면 빈 자리에 툴팁이 뜬다.</dd>
+          <dt>원인</dt><dd>글리프뿐인 버튼이라 이름의 원천이 <code>overflow_tooltip</code>·<code>step_back_tooltip</code>·<code>step_forward_tooltip</code>뿐이고, 비면 그 버튼이 접근 tree에서 빠진다. 탭 바는 자기 텍스트가 없어 이름을 주지 않으면 빈 이름이다.</dd>
+          <dt>해결</dt><dd>세 툴팁을 채우고, 탭 바에는 <code>set_access_name</code>으로 이름을 준다. 두 데모는 "문서 탭"을 준다 (<code>examples/demo/tabs_page.cpp:359-360</code>, <code>examples/mobile_demo/tabs_page.cpp:136-137</code>). 툴팁으로 이름을 주면 빈 자리에 툴팁이 뜬다.</dd>
           <dt>확인</dt><dd><code>access_info_of</code>로 탭 바의 <code>name</code>이 비어 있지 않고, 버튼의 역할이 <code>access_role::button</code>이다.</dd>
         </dl>
 

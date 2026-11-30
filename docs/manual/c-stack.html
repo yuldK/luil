@@ -355,7 +355,7 @@ TEST_CASE("Main alignment moves the free room to the middle or the end", "[ui][s
         <div class="prose">
           <ul>
             <li><code>start</code>는 항목을 처음에 붙이고 남는 자리를 뒤에 둔다. <code>end</code>는 항목을 끝에 붙이고 남는 자리를 앞에 둔다. <code>center</code>는 양쪽에 반씩 둔다. 기본은 <code>start</code>다.</li>
-            <li>유연 항목이 하나라도 있으면 그 항목이 남는 자리를 가져가 정렬이 아무 일도 하지 않는다 (<code>stack_element_tests.cpp:353-372</code>). 오른쪽 끝에 붙이려면 앞에 <code>add_flexible_gap()</code>을 담는다. 이 둘이 같은 결과를 낸다는 것도 테스트가 잠근다 (<code>stack_element_tests.cpp:393</code>).</li>
+            <li>유연 항목이 있으면 그 항목이 남는 자리를 가져가 정렬이 아무 일도 하지 않는다 (<code>stack_element_tests.cpp:353-372</code>). 유연 항목이 모두 상한에 서서 자리가 남으면 그 나머지를 정렬대로 둔다. 오른쪽 끝에 붙이려면 앞에 <code>add_flexible_gap()</code>을 담는다. 이 둘이 같은 결과를 낸다는 것도 테스트가 잠근다 (<code>stack_element_tests.cpp:393</code>).</li>
           </ul>
         </div>
       </section>
@@ -423,7 +423,7 @@ TEST_CASE("Main alignment moves the free room to the middle or the end", "[ui][s
               <tr><td><code>spacing</code></td><td>0</td><td>자식 사이의 간격이다. 항목 수 − 1번 들어가고, 빈 자리(<code>add_gap</code>·<code>add_flexible_gap</code>)도 항목으로 센다. 그래서 빈 자리의 앞뒤에도 간격이 붙는다</td></tr>
               <tr><td><code>padding</code></td><td>없음</td><td>안쪽 여백(<code>edge_insets</code>)이다. slot보다 커서 안쪽이 음수가 되어도 다듬지 않는다 (코드에서 확인한 동작)</td></tr>
               <tr><td><code>cross_alignment</code></td><td><code>stretch</code></td><td>교차축에서 자식이 서는 자리다. <code>stretch</code>면 <code>cross_length</code>가 없는 자식이 안쪽 폭 전체를 채운다. <code>cross_length</code>를 준 자식은 늘리지 않고 <code>start</code>처럼 선다</td></tr>
-              <tr><td><code>main_alignment</code></td><td><code>start</code></td><td>남는 자리를 주축의 어디에 둘지다. 유연 항목이 없거나 모두 상한에 섰을 때만 남는 자리가 생긴다. 헤더 주석은 "유연 항목이 하나라도 있으면 뜻이 없다"고 쓰지만, 코드는 모두 상한에 섰을 때 남는 자리를 이 값대로 둔다 (<code>stack_element.cpp:124-132</code>)</td></tr>
+              <tr><td><code>main_alignment</code></td><td><code>start</code></td><td>남는 자리를 주축의 어디에 둘지다. 유연 항목이 없거나 모두 상한에 섰을 때만 남는 자리가 생기고, 그 자리를 이 값대로 둔다. 유연 항목이 하나라도 상한에 걸리지 않았으면 그 항목들이 남는 자리를 가져가 정렬이 뜻을 갖지 않는다 (<code>stack_element.cpp:124-132</code>)</td></tr>
             </tbody>
           </table>
         </div>
@@ -527,7 +527,7 @@ TEST_CASE("Main alignment moves the free room to the middle or the end", "[ui][s
           <table class="t">
             <thead><tr><th>함수</th><th>뜻·주의</th></tr></thead>
             <tbody>
-              <tr><td><code>add(child, stack_item)</code></td><td>항목 설정을 그대로 주고 담는다. 값을 다듬지 않는다</td></tr>
+              <tr><td><code>add(child, stack_item)</code></td><td>항목 설정을 그대로 주고 담는다. 값을 다듬지 않는다. <code>child</code>가 <code>nullptr</code>이면 아무것도 담지 않는다 (아래 담는 함수 모두 같다). 자리만 비우려면 <code>add_gap</code>을 쓴다</td></tr>
               <tr><td><code>add(child, length)</code></td><td>주축 길이만 정해 담는다. 교차축 길이는 <code>.cross_length =</code>로만 준다</td></tr>
               <tr><td><code>add_flexible(child, weight)</code></td><td><code>weight</code>가 0 이하면 1로 본다. 하한과 상한이 필요하면 <code>stack_item</code>으로 담는다</td></tr>
               <tr><td><code>add_fit(child)</code></td><td>원하는 크기로 담는다. 자식이 답하지 않으면 길이 0이다</td></tr>
@@ -648,7 +648,7 @@ TEST_CASE("Main alignment moves the free room to the middle or the end", "[ui][s
             <thead><tr><th>이름</th><th>값</th><th>뜻·주의</th></tr></thead>
             <tbody>
               <tr><td><code>window_width_breakpoints</code></td><td>600 · 840</td><td>이 폭부터 그 등급이다. 논리 픽셀(Android의 dp)이다</td></tr>
-              <tr><td><code>classify_window_width(width, breakpoints)</code></td><td>—</td><td>숫자가 아닌 값과 −∞는 <code>compact</code>이고 <strong>+∞는 <code>expanded</code></strong>다. 헤더 주석은 "폭이 유한하지 않으면 compact"라 쓰지만 코드는 그렇게 가르지 않는다 (<code>layout_metrics.h:32</code>, <code>layout_metrics.h:36</code>, <code>window_metrics_tests.cpp:47-48</code>). <code>expanded</code>가 <code>medium</code>보다 작으면 <code>expanded</code>는 서지 않는다 (<code>window_metrics_tests.cpp:67-69</code>)</td></tr>
+              <tr><td><code>classify_window_width(width, breakpoints)</code></td><td>—</td><td>숫자가 아닌 값과 −∞는 <code>compact</code>이고 <strong>+∞는 <code>expanded</code></strong>다. +∞는 어느 경계보다 넓기 때문이다 (<code>layout_metrics.h:32</code>, <code>layout_metrics.h:36</code>, <code>window_metrics_tests.cpp:47-48</code>). <code>expanded</code>가 <code>medium</code>보다 작으면 <code>expanded</code>는 서지 않는다 (<code>window_metrics_tests.cpp:67-69</code>)</td></tr>
               <tr><td><code>window_metrics::width_class</code></td><td><code>compact</code></td><td>host가 논리 폭(물리 폭 ÷ 배율)을 기본 경계로 매겨 보낸다. 배율이 유한하지 않거나 0 이하면 1로 센다 (<code>app_delegate.h:30-31</code>, <code>app_delegate.cpp:35-39</code>). 다른 경계를 쓰려면 앱이 <code>classify_window_width(폭 ÷ 배율, { .medium = …, .expanded = … })</code>로 다시 매긴다 (<code>window_metrics_tests.cpp:57-70</code>)</td></tr>
               <tr><td><code>app_delegate::make_metrics_message</code></td><td>세 값짜리로 넘김</td><td>host가 부르는 것은 이 넓은 쪽이다. 기본 구현은 <code>make_window_metrics_message(width, height, scale)</code>로 넘기므로 폭 등급이 버려진다. 등급이 필요한 앱은 이것을 재정의한다 (<code>app_delegate.h:97-103</code>)</td></tr>
             </tbody>
@@ -767,11 +767,11 @@ TEST_CASE("Main alignment moves the free room to the middle or the end", "[ui][s
           <dt>확인</dt><dd>안쪽 스택의 <code>preferred_size</code>가 값을 가진다.</dd>
         </dl>
 
-        <h3><code>nullptr</code>를 담았더니 그리다가 죽는다</h3>
+        <h3><code>nullptr</code>를 담았는데 자리가 남지 않는다</h3>
         <dl class="fix">
-          <dt>원인</dt><dd>스택은 <code>nullptr</code> 자식을 거르지 않는다. 그리기가 자식을 역참조한다 (<code>ui_element.cpp:835-847</code>). 랩, 루트, 패널의 <code>set_content</code>, 띠의 <code>set_content</code>도 같다 (<code>wrap_element.cpp:12-18</code>, <code>root_element.cpp:11-14</code>, <code>panel_element.cpp:18-24</code>, <code>strip_element.cpp:15-21</code>). 그리드와 레이어는 거른다.</dd>
-          <dt>해결</dt><dd>담기 전에 자식이 있는지 보고, 없으면 담지 않는다. 자리만 비우려면 <code>add_gap</code>을 쓴다.</dd>
-          <dt>확인</dt><dd>스택의 <code>children()</code>에 빈 칸이 없다.</dd>
+          <dt>원인</dt><dd>스택과 랩은 <code>nullptr</code> 자식을 담지 않고 돌아선다 (그리드·레이어와 같다). 자리도 남기지 않아 뒤 항목이 앞으로 당겨진다 (<code>stack_element.cpp:27-34</code>, <code>wrap_element.cpp:12-18</code>, <code>stack_element_tests.cpp:113-133</code>). 루트의 <code>add</code>는 거르지 않는다. 루트에 <code>nullptr</code>를 담으면 그리기가 자식을 역참조한다 (<code>root_element.cpp:11-14</code>, <code>ui_element.cpp:842-844</code>).</dd>
+          <dt>해결</dt><dd>자리만 비우려면 <code>add_gap</code>이나 <code>add_flexible_gap</code>을 쓴다. 루트에는 담기 전에 자식이 있는지 보고, 없으면 담지 않는다.</dd>
+          <dt>확인</dt><dd>스택의 <code>children()</code>에 빈 칸이 없고, 비워 둔 자리에는 <code>add_gap</code>의 길이가 들어 있다.</dd>
         </dl>
 
         <h3>루트 요소에 담았더니 자식이 사라진다</h3>
@@ -788,10 +788,10 @@ TEST_CASE("Main alignment moves the free room to the middle or the end", "[ui][s
           <dt>확인</dt><dd>그 메시지를 받은 <code>handle</code>이 창 폭을 바꿀 때 등급이 바뀐 값을 본다.</dd>
         </dl>
 
-        <h3>폭이 무한대일 때 등급이 헤더 주석과 다르다</h3>
+        <h3>폭이 무한대일 때 등급이 <code>expanded</code>로 선다</h3>
         <dl class="fix">
-          <dt>원인</dt><dd><code>classify_window_width</code>의 헤더 주석은 "폭이 유한하지 않으면 compact"라 쓴다. 코드는 <code>width &gt;= expanded</code>를 먼저 본다. 그래서 +∞는 <code>expanded</code>이고, 숫자가 아닌 값과 −∞만 <code>compact</code>다 (<code>layout_metrics.h:32</code>, <code>layout_metrics.h:36</code>).</dd>
-          <dt>해결</dt><dd>코드와 테스트가 정본이다 (<code>window_metrics_tests.cpp:47-48</code>). 앱이 경계를 바꿔 직접 매길 때 배율이 0이면 폭 ÷ 배율이 +∞가 되어 expanded가 선다. <code>make_window_metrics</code>처럼 배율이 유한하지 않거나 0 이하면 1로 센다 (<code>app_delegate.cpp:37</code>).</dd>
+          <dt>원인</dt><dd><code>classify_window_width</code>는 <code>width &gt;= expanded</code>를 먼저 본다. 그래서 +∞는 <code>expanded</code>이고, 숫자가 아닌 값과 −∞만 <code>compact</code>다 (<code>layout_metrics.h:32</code>, <code>layout_metrics.h:36</code>).</dd>
+          <dt>해결</dt><dd>앱이 경계를 바꿔 직접 매길 때 배율이 0이면 폭 ÷ 배율이 +∞가 되어 expanded가 선다. <code>make_window_metrics</code>처럼 배율이 유한하지 않거나 0 이하면 1로 센다 (<code>app_delegate.cpp:37</code>).</dd>
           <dt>확인</dt><dd><code>classify_window_width</code>에 넘기는 폭이 유한한 값이다.</dd>
         </dl>
 

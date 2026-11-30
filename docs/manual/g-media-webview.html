@@ -139,7 +139,7 @@
             return std::make_unique<luil::webview_element>(luil::ui_element_id { luil::ui_element_kind::webview, webview_id() }, std::move(placeholder));
         };
 </script></div>
-        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">열쇠는 element id다</span>호스트는 자리표를 element id <code>{ ui_element_kind::webview, ui_webview::id }</code>로 찾는다. 헤더는 <code>webview_config::webview</code>가 가리키는 웹뷰를 정한다고 적지만, 세 호스트 모두 이 칸을 읽지 않는다(<code>src/win32/win32_window.cpp:569</code>, <code>src/macos/macos_app.mm:3611</code>, <code>src/ios/ios_app.mm:2468</code>). 칸만 맞고 id가 다르면 웹뷰가 자리를 찾지 못하고, 칸이 비어도 id가 맞으면 붙는다. 데모처럼 둘을 같은 값으로 둔다.</div></div>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">열쇠는 element id다</span>호스트는 자리표를 element id <code>{ ui_element_kind::webview, ui_webview::id }</code>로 찾는다. <code>webview_config::webview</code> 칸은 읽는 사람을 위한 기록이다. 세 호스트 모두 이 칸을 읽지 않는다(<code>src/win32/win32_window.cpp:569</code>, <code>src/macos/macos_app.mm:3611</code>, <code>src/ios/ios_app.mm:2468</code>). 칸만 맞고 id가 다르면 웹뷰가 자리를 찾지 못하고, 칸이 비어도 id가 맞으면 붙는다. 데모처럼 둘을 같은 값으로 둔다.</div></div>
         <div class="prose">
           <ul>
             <li>자리표는 본문에 서든 떠 있는 판 안에 서든 같은 element다. 웹뷰는 자리표가 놓인 자리를 따라간다.</li>

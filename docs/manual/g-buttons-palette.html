@@ -50,7 +50,7 @@
           <li>앱 상태 넷: 열림(<code class="free">open_</code>), 검색 칸의 편집 초안(<code class="free">query_</code>), IME 조합(<code class="free">composition_</code>), 포커스 요청 번호(<code class="free">focus_revision_</code>).</li>
           <li>메시지 셋: 열기, 닫기, 고른 명령. 데모의 이름은 <code>palette_open_intent</code>·<code>palette_close_intent</code>·<code>palette_run_intent</code>다.</li>
           <li>텍스트 대상(<code>text_input_target</code>) 하나. 편집 메시지는 다른 텍스트 칸도 쓰므로 칸마다 대상이 달라야 한다. 데모는 <code>target_palette</code>다.</li>
-          <li>헤더: <code>luil/ui/command_palette.h</code>. 팔레트는 popup에 담아 띄운다. 데모의 popup 코드는 Win32의 <code>luil::win32::ui_popup</code>이다. 다른 플랫폼과의 차이는 <a class="xref" href="c-command-palette.html#platforms">명령 팔레트 플랫폼</a>에 있다.</li>
+          <li>헤더: <code>luil/ui/command_palette.h</code>. 팔레트는 popup에 담아 띄운다. popup 타입은 <code>luil::ui_popup</code>이다 (<code>luil::win32::ui_popup</code>은 그 별칭이다). 다른 플랫폼과의 차이는 <a class="xref" href="c-command-palette.html#platforms">명령 팔레트 플랫폼</a>에 있다.</li>
         </ul>
       </section>
 
@@ -266,7 +266,7 @@
     // 팔레트를 여는 단축키다.
     inline constexpr luil::key_chord palette_shortcut { luil::key_code::key_p, true, true };
 </script></div>
-        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1460-1470" data-path="examples/demo_main.cpp" data-start="1460"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1460-1472" data-path="examples/demo_main.cpp" data-start="1460"><script type="text/plain">
                 // 팔레트를 여는 단축키와 검사기를 켜고 끄는 단축키다. 검사기는 검사기 페이지의 단추와 같은 메시지다.
                 //  - `match_command`로 맞춘다. `chord_of`를 견주면 조합에 없는 수정자(macOS의 Control, Windows 키)가
                 //    섞인 키도 같은 조합으로 읽힌다.
@@ -278,10 +278,12 @@
                 {
                     if (*shell == u8"palette")
                         return { luil::make_app_action(palette_open_intent {}) };
+                    return { luil::make_app_action(inspector_command_intent { inspector_command::toggle }) };
+                }
 </script></div>
         <div class="prose">
           <ul>
-            <li>여는 키는 정책의 <code>on_key</code>가 맞춘다. 데모는 명령표에 넣지 않고 <code>chord_of(event) == palette_shortcut</code>로 직접 견준다. <code>match_command</code>보다 느슨한 비교다 (<a class="xref" href="g-buttons-commands.html">명령표 하나로 단축키 맞추기</a> 2단계의 주의).</li>
+            <li>여는 키는 정책의 <code>on_key</code>가 맞춘다. 데모는 팔레트와 검사기의 단축키 둘만 담은 정적 표(<code>shell_shortcuts</code>)로 <code>match_command</code>를 부른다. <code>chord_of(event)</code>를 <code>palette_shortcut</code>과 견주면 조합에 없는 수정자가 섞인 키도 같은 조합으로 읽히기 때문이다 (<a class="xref" href="g-buttons-commands.html">명령표 하나로 단축키 맞추기</a> 2단계의 주의).</li>
             <li>맞으면 여는 메시지 하나를 낸다. 2단계의 <code>handle</code>이 받아 열림을 참으로 둔다.</li>
             <li>팔레트가 열린 동안 키는 메뉴와 검색 칸의 것이다. 메뉴가 갖지 않은 키는 검색 칸까지만 가고 나머지는 삼켜진다. 그래서 열린 동안에는 이 키를 비롯한 앱 단축키가 서지 않는다.</li>
             <li>고른 명령의 실행은 <a class="xref" href="g-buttons-commands.html">명령표 하나로 단축키 맞추기</a> 3단계의 갈래가 맡는다.</li>

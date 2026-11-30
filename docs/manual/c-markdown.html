@@ -274,17 +274,19 @@ TEST_CASE("Inline emphasis keeps one anchor across all of its styled fragments",
         </div>
 
         <h3 id="usage-code">코드 블록을 고정폭으로 그리기</h3>
-        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:933-938" data-path="examples/demo_main.cpp" data-start="933"><script type="text/plain">
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:933-939" data-path="examples/demo_main.cpp" data-start="933"><script type="text/plain">
                 // 코드 글꼴은 이름을 줘야 고정폭이 된다. 비워 두면 내장 UI 글꼴이다 (appearance.h).
                 // 변경 작업대의 차이 보기가 이 글꼴로 열을 맞춘다. 플랫폼마다 늘 있는 고정폭 가족이다.
 #if defined(__APPLE__)
                 frame->fonts.code_family = u8"Menlo";
 #else
                 frame->fonts.code_family = u8"Consolas";
+#endif
 </script></div>
         <div class="prose">
           <ul>
             <li>코드 블록과 인라인 코드는 코드 폰트로 그린다. 앱이 <code>fonts.code_family</code>를 정하지 않으면 코드 폰트는 기본 UI 폰트(비례폭)라 <strong>고정폭이 아니다</strong>. 이때 코드 폰트는 <code>ui_family</code>가 아니라 기본 UI 폰트를 따른다 (<a class="xref" href="c-font.html#config">폰트 — 설정</a>).</li>
+            <li>고정폭 가족의 이름은 플랫폼마다 다르다. 데모는 macOS에서 <code class="free">Menlo</code>를, 그 밖에서는 <code class="free">Consolas</code>를 준다.</li>
             <li>이름이 없는 폰트를 적어도 오류 없이 UI 폰트로 돌아간다. 이름이 설치돼 있는지는 <code>installed_font_families()</code>에서 확인한다 (<a class="xref" href="c-font.html">폰트</a>).</li>
           </ul>
         </div>

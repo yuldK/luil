@@ -643,7 +643,7 @@ TEST_CASE("A non modal sheet leaves the screen behind usable", "[ui][sheet]")
               <tr><td><code>modal</code></td><td>참</td><td>거짓이면 scrim·가둠·Esc가 없고 역할이 <code>pane</code>이다</td></tr>
               <tr><td><code>detent</code></td><td><code>half</code></td><td>아래 시트의 지금 멈춤점(앱 상태)</td></tr>
               <tr><td><code>drag_offset</code></td><td>0</td><td>드래그하는 중인 양(앱 상태, 논리 픽셀, 아래가 양수). 놓으면 앱이 0으로 되돌린다</td></tr>
-              <tr><td><code>side_width</code></td><td>360</td><td>옆 시트·서랍의 폭이다. 자리가 좁으면 자리 − 56까지 준다. 옆 시트는 왼쪽에, 서랍은 오른쪽에 56을 남긴다. 헤더 주석은 방향을 반대로 적었다. 코드(<code>sheet_host_element.cpp</code> 261~264줄)와 테스트(<code>tests/sheet_host_element_tests.cpp</code> 623~624줄)가 정본이다</td></tr>
+              <tr><td><code>side_width</code></td><td>360</td><td>옆 시트·서랍의 폭이다. 자리가 좁으면 자리 − 56까지 준다. 옆 시트는 왼쪽에, 서랍은 오른쪽에 56을 남긴다 (<code>sheet_host_element.cpp</code> 261~264줄, 테스트 <code>tests/sheet_host_element_tests.cpp</code> 623~624줄)</td></tr>
               <tr><td><code>full_top_margin</code></td><td>24</td><td>전체 높이에서 위에 남기는 자리다. modal이면 그 자리로 뒤가 보인다</td></tr>
               <tr><td><code>bottom_max_width</code></td><td>640</td><td>아래 시트의 최대 폭. 넓으면 가운데에 선다</td></tr>
               <tr><td><code>scrim_opacity</code></td><td>0.32</td><td>modal일 때만 그린다. 다이얼로그(0.45)보다 옅다</td></tr>
@@ -862,7 +862,7 @@ TEST_CASE("A modal sheet traps the focus and reports the scrim and Esc", "[ui][s
 
         <h3>좁은 화면에서 옆 시트가 화면을 다 덮지 않는다</h3>
         <dl class="fix">
-          <dt>원인</dt><dd>설계다. 자리가 좁으면 폭을 자리 − 56까지 줄여 뒤 화면을 보인다. 옆 시트는 왼쪽에, 서랍은 오른쪽에 56이 남는다. 헤더 주석의 방향은 반대로 적혀 있다.</dd>
+          <dt>원인</dt><dd>설계다. 자리가 좁으면 폭을 자리 − 56까지 줄여 뒤 화면을 보인다. 옆 시트는 왼쪽에, 서랍은 오른쪽에 56이 남는다.</dd>
           <dt>해결</dt><dd>꽉 채운 화면이 필요하면 시트가 아니라 페이지 전환을 쓴다.</dd>
           <dt>확인</dt><dd>300 폭에서 옆 시트의 <code>surface_bounds()</code>가 x 56, 폭 244다.</dd>
         </dl>

@@ -654,7 +654,7 @@ namespace sample {
                 <tbody>
                   <tr><td><code>content_height</code> · <code>scroll_offset</code></td><td>내용 높이(논리)와 흘러간 양. 범위 밖 offset은 <code>arrange</code>가 다듬는다</td></tr>
                   <tr><td>생성자의 id</td><td>앱이 준다. 원시 창의 라이브러리 kind는 없다</td></tr>
-                  <tr><td><code>set_content</code></td><td>내용 하나. 내용 slot 높이는 <code>max(내용, 창)</code>이다. 둘째로 부르면 앞의 것이 자식으로 남은 채 arrange되지 않는다 (코드에서 확인한 동작)</td></tr>
+                  <tr><td><code>set_content</code></td><td>내용 하나. 내용 slot 높이는 <code>max(내용, 창)</code>이다. 다시 부르면 앞의 내용을 빼고 새 내용으로 갈아 끼운다 (<code>scroll_view_element.cpp:15-21</code>)</td></tr>
                   <tr><td><code>set_content_height</code></td><td>레이아웃에서 높이가 정해지는 내용이 창을 arrange하기 전에 부른다</td></tr>
                   <tr><td><code>viewport()</code> · <code>maximum_scroll()</code> · <code>scroll_offset()</code></td><td>창(물리)·최대치(논리)·다듬은 위치(논리). <code>arrange</code> 뒤</td></tr>
                   <tr><td><code>scroll_delta_to_reveal</code></td><td>세로만 본다. 물리 차이를 배율로 나눈 논리 변화량</td></tr>

@@ -301,7 +301,7 @@ TEST_CASE("An overflowing strip with a scroll factory flows horizontally", "[ui]
 }
 </script></div>
         <div class="prose">
-          <p>내용이 넘칠 때만 띠가 흘림의 임자가 되고(<code>scroll()</code>이 값을 가진다), 넘치지 않으면 <code>nullptr</code>다. 띠 자체의 규칙은 <code>tests/strip_element_tests.cpp</code>가 잠근다. 내용 폭 1000, 띠 폭 400이면 최대치가 600이고(<code>:59-83</code>), 범위 밖 흘린 양은 −30이 0으로, 900이 600으로 다듬어진다(<code>:85-100</code>). 이 숫자는 앞 단계의 <code>clamp_scroll</code> 식과 같다.</p>
+          <p>내용이 넘칠 때만 띠가 흘림의 임자가 되고(<code>scroll()</code>이 값을 가진다), 넘치지 않으면 <code>nullptr</code>다. 띠 자체의 규칙은 <code>tests/strip_element_tests.cpp</code>가 잠근다. 내용 폭 1000, 띠 폭 400이면 최대치가 600이고(<code>:78-102</code>), 범위 밖 흘린 양은 −30이 0으로, 900이 600으로 다듬어진다(<code>:104-119</code>). 이 숫자는 앞 단계의 <code>clamp_scroll</code> 식과 같다.</p>
         </div>
         <div class="prose">
           <p>버튼 줄 예제(5단계)를 직접 잠근 테스트는 저장소에 없다. 손으로 쓸어도 흐르지 않거나 휠이 듣지 않거나 끝에서 되돌릴 때 한동안 멈추는 증상은 <a class="xref" href="c-horizontal-scroll.html#troubleshooting">가로 스크롤 뷰의 문제 해결</a>에서 찾는다. 이 예제를 휴대폰이나 시뮬레이터에서 돌려 본 것은 아니다.</p>

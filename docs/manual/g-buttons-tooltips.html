@@ -107,10 +107,10 @@
             <li><code>command_tooltip(command)</code>은 이름 뒤에 <strong>실제로 쓰는 첫 단축키</strong>를 괄호로 붙인다. 사용자가 다시 정했으면 그 단축키다. 단축키가 없으면 이름 그대로다.</li>
             <li><code>set_enabled(command.enabled)</code>로 할 일이 없는 버튼을 끈다. 켜 둔 채 빈 동작을 내면 보조 기술의 Invoke가 오류로 끝난다 (발췌 주석의 둘째 항목).</li>
             <li>버튼의 액션(<code>workbench_undo_intent</code>)은 단축키 쪽도 끝에 닿는 메시지와 같다 (<a class="xref" href="g-buttons-commands.html">명령표 하나로 단축키 맞추기</a> 3단계). 키와 마우스 두 길이 한 갈래로 모인다.</li>
+            <li>버튼은 키와 같은 요청을 포인터와 보조 기술로 낸다. 읽기 전용 차이 보기는 Ctrl+Z·Ctrl+Y를 삼키지 않고 칸 밖으로 넘겨 앱의 <code>on_key</code>가 받게 하므로, 포커스가 거기 있어도 키가 앱에 닿는다 (<code>src/ui/ui_interaction.cpp:3447-3452</code>).</li>
             <li>툴팁은 마우스·펜의 호버로만 뜨고 키보드 포커스와 터치로는 뜨지 않는다. 꺼진 버튼도 툴팁을 위해 호버는 받는다 (<a class="xref" href="c-tooltip.html#usage">툴팁 사용 예</a>).</li>
           </ul>
         </div>
-        <div class="callout"><i class="ci" aria-hidden="true">&#xEA74;</i><div><span class="ttl">발췌 주석의 첫째 항목은 지금 코드와 맞지 않는다</span>발췌 주석의 첫째 항목은 읽기 전용 차이 보기에서 Ctrl+Z가 앱에 닿지 않는다고 적는다. 지금 읽기 전용 칸은 Ctrl+Z·Ctrl+Y를 삼키지 않고 칸 밖으로 넘겨 앱의 <code>on_key</code>가 받게 한다 (<code>src/ui/ui_interaction.cpp:3446</code>). 이 가이드는 그 이유에 기대지 않는다. 버튼은 키 없이 같은 요청을 내는 길로 남는다.</div></div>
 
         <h3>3. 메뉴 줄을 같은 표에서 짓는다</h3>
         <div class="code" data-lang="cpp" data-src="tests/command_tests.cpp:26-41" data-path="tests/command_tests.cpp" data-start="26"><script type="text/plain">

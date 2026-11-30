@@ -906,7 +906,7 @@ namespace sample {
     }
 </script></div>
         <div class="prose">
-          <p><code>anchor</code>가 popup의 자리·소유자·배율을 정한다. 자리(<code>x</code>·<code>y</code>)는 <strong>앵커 창 client</strong> 기준 논리 픽셀이고, 앵커 창이 없는 frame에서는 popup을 만들지 않는다. <code>dismiss</code>의 빈 동작은 "이 계기에는 닫지 않는다"이다. 닫힘 계기와 메뉴는 <a class="xref" href="components.html#cat-popup">드롭다운·콤보 박스·팝업</a>과 <a class="xref" href="components.html#cat-nav">메뉴와 메뉴 바</a>에 있다.</p>
+          <p><code>anchor</code>가 popup의 자리·소유자·배율을 정한다. 자리(<code>x</code>·<code>y</code>)는 <strong>앵커 창 client</strong> 기준 논리 픽셀이고, 앵커 창이 없는 frame에서는 popup을 만들지 않는다. <code>dismiss</code>의 빈 동작(<code>luil::input_action {}</code>)은 "이 계기에는 닫지 않는다"이다. 빈 <code>app_message {}</code>는 빈 동작이 아니다. 메시지 하나로 나가 그 frame에 "닫자고 했다"로 남으므로, 닫지 않을 계기에는 빈 동작을 돌려준다. 닫힘 계기와 메뉴는 <a class="xref" href="components.html#cat-popup">드롭다운·콤보 박스·팝업</a>과 <a class="xref" href="components.html#cat-nav">메뉴와 메뉴 바</a>에 있다.</p>
         </div>
 
         <h3>도킹 표면 (작업 표시줄 곁의 작은 판)</h3>
@@ -973,7 +973,7 @@ namespace sample {
             <li>앱 버튼은 스스로 client 표시(<code>set_caption_client(true)</code>)를 단다. 드래그 띠 위에 있어도 누르면 창이 드래그되지 않고 버튼이 눌린다. 비활성 버튼 위도 드래그 자리가 아니다.</li>
             <li>누르면 버튼의 <code>action</code>이 낸 <code>input_action</code>이 여느 버튼처럼 input thread에서 나간다. 창 버튼(최소화·최대화·닫기)은 다르다 — 비클라이언트 판정을 지나 UI thread가 창 명령으로 실행한다.</li>
           </ul>
-          <p>데모는 이 함수를 창 설정과 frame 양쪽에서 부른다. macOS에서 시스템 타이틀 바를 쓰는 창이면 같은 앱 버튼이 타이틀 바 오른쪽 끝의 부속 view로 옮겨 선다 — 글리프·tooltip·켬 상태가 같다. 아래는 macOS 도구 창 예제의 "늘 위 고정" 버튼이다. 버튼이 바꾼 <code class="free">pinned_</code>를 frame이 <code>topmost</code>로 싣는다.</p>
+          <p>데모는 이 함수를 창 설정과 frame 양쪽에서 부른다. macOS에서 시스템 타이틀 바를 쓰는 창이면 같은 앱 버튼이 타이틀 바 오른쪽 끝의 부속 view로 옮겨 선다 — 글리프·tooltip·켬 상태가 같다. 아래는 macOS 도구 창 예제의 "늘 위 고정" 버튼이다. 버튼은 뒤집자는 메시지가 아니라 바라는 고정 상태(<code class="free">pin_intent::pinned</code>)를 나른다. 한 frame에 두 번 와도 같은 상태가 되기 때문이다. 처리가 그 값으로 정한 <code class="free">pinned_</code>를 frame이 <code>topmost</code>로 싣는다.</p>
         </div>
         <div class="code" data-lang="cpp" data-src="examples/tool_window/main.cpp:168-183" data-path="examples/tool_window/main.cpp" data-start="168"><script type="text/plain">
             // 머릿줄이다. 제목 막대가 있는 창에서는 자리를 차지하지 않고, 앱 단추는 시스템 제목 막대에 선다.
@@ -2940,7 +2940,7 @@ namespace sample {
           <table class="t">
             <thead><tr><th>기능</th><th>Windows</th><th>macOS</th></tr></thead>
             <tbody>
-              <tr><td>caption</td><td>주 창은 만들자마자 시스템 caption을 떼고 비클라이언트를 0으로 만든다. 판정은 OS의 물음(<code>WM_NCHITTEST</code>)에 host가 직접 답한다</td><td>기본은 시스템 타이틀 바이고 <code>caption_element</code>는 자리를 차지하지 않는다. 앱 버튼은 타이틀 바 끝 부속 view로 선다. <code>borderless</code>면 앱이 그리고 같은 계산으로 판정하되, 버튼 집합은 tree의 설정을 읽고 시스템 메뉴 칸·가장자리 판정이 없다. 두 번 누르기는 시스템 설정을 따른다</td></tr>
+              <tr><td>caption</td><td>주 창은 만들자마자 시스템 caption을 떼고 비클라이언트를 0으로 만든다. 판정은 OS의 물음(<code>WM_NCHITTEST</code>)에 host가 직접 답한다</td><td>기본은 시스템 타이틀 바이고 <code>caption_element</code>는 자리를 차지하지 않는다. 창 제목은 주 창이 <code>application_config::title</code>, 보조 창이 <code>ui_window::caption.title</code>이다. 앱 버튼은 타이틀 바 끝 부속 view로 선다. <code>borderless</code>면 앱이 그리고 같은 계산으로 판정하되, 버튼 집합은 tree의 설정을 읽고 시스템 메뉴 칸·가장자리 판정이 없다. 두 번 누르기는 시스템 설정을 따른다</td></tr>
               <tr><td>보조 창</td><td>소유된 창은 주 창이 owner인 창, 독립 창은 owner 없이 작업 표시줄에 서는 창이다. 도킹 표면은 owner가 없어 주 창이 파괴될 때 따로 거둔다</td><td>소유된 창은 주 창 위의 패널(앱이 뒤로 가면 함께 숨는다), 독립 창은 보통 창이다. <code>main_hidden</code>은 주 창과 소유된 창을 숨긴다</td></tr>
               <tr><td>배치</td><td>보고의 x·y는 작업 영역 좌표, 크기는 물리 픽셀</td><td>화면 좌표는 주 화면 왼쪽 위가 원점이고 아래로 는다(점 × 주 화면 배율). 보고의 x·y는 창 <strong>내용</strong>의 왼쪽 위, 크기는 내용 픽셀이다</td></tr>
               <tr><td>전체 화면 · 늘 위</td><td>전체 화면은 테두리 없는 창으로 모니터를 덮는다(합성 swap chain이라 독점 전체 화면은 없다). <code>topmost</code>는 읽지 않는다</td><td>전체 화면은 시스템 전체 화면 전환이다. <code>topmost</code>는 떠 있는 창 층이고 실행 중에는 <code>ui_frame::topmost</code>로 바꾼다</td></tr>
@@ -2958,7 +2958,8 @@ namespace sample {
         <div class="prose">
           <ul>
             <li><strong>Android·iOS</strong>는 창 caption이 없어 caption이 숨고 맨 위가 앱 바의 자리다. <code>ui_frame::windows</code>·<code>docked_surfaces</code>는 받고 한 번 경고하며, popup은 주 표면 위 overlay다. 트레이·단축키·작업 표시줄·점프 목록은 받고 무시한다. 안전 영역(<code>window_metrics::outside</code>)은 둘만 채운다. 뒤로 가기는 Android만 부른다. iOS는 클립보드 바뀜에서 <code>has_files</code>를 늘 거짓으로 싣는다.</li>
-            <li><strong>헤더·설계 문서와 다른 점 (코드가 정본).</strong> 트레이·전역 단축키·작업 표시줄·점프 목록의 설계 문서와 <code>ui_platform_capabilities</code> 주석은 "Win32 전용"·"Win32에서 주 창이 섰으면 참"이라 적지만, macOS host는 <code>taskbar</code>·<code>tray</code>·<code>global_hotkeys</code>를 모두 참으로 적고 위 표처럼 구현한다. 작업 표시줄·점프 목록 문서가 "macOS host가 아직 잇지 않았다"고 한 Dock 연결도 코드는 잇는다. <code>make_clipboard_changed_message</code>의 "지금은 Win32만 알린다"와 달리 macOS·iOS도 부른다.</li>
+            <li><strong>macOS의 능력 플래그와 보고.</strong> macOS host는 <code>taskbar</code>·<code>tray</code>·<code>global_hotkeys</code>를 모두 참으로 적고 위 표처럼 구현한다. 보고 훅(<code>make_tray_message</code>·<code>make_hotkey_message</code> 등)은 앱 delegate가 <code>win32::window_delegate</code>를 구현했을 때만 닿는다. 클립보드 바뀜은 Win32·macOS·iOS가 알리고 Android는 아직 알리지 않는다.</li>
+            <li><strong>설계 문서와 다른 점 (코드가 정본).</strong> 작업 표시줄·점프 목록 설계 문서의 macOS 절은 Dock 연결을 "host가 아직 잇지 않았다"고 적지만, 코드는 잇는다(<code>dock_host</code>를 세우고 <code>applicationDockMenu:</code>가 Dock 메뉴를 돌려준다).</li>
             <li>Windows의 능력 플래그는 주 창이 서면 <code>tray</code>·<code>global_hotkeys</code>를 참으로, <code>taskbar</code>는 셸의 작업 표시줄 객체를 만들었을 때 참으로 적는다.</li>
           </ul>
           <p>이 절은 코드를 읽어 모은 것이다. 네 플랫폼 어느 것에서도 이 문서를 쓰며 실행해 보지 않았다. 설계 문서가 "실측"이라 적은 macOS 동작(Command+Tab·Command+Space가 <code>conflict</code>)도 옮겨 적기만 했다.</p>
@@ -2995,7 +2996,7 @@ namespace sample {
           <li><strong>탭을 떼어 세울 때 잡은 지점을 출발 창 배율로 나눈다.</strong> <code>grab_offset_x</code>·<code>grab_offset_y</code>는 출발 창의 물리 픽셀(tree 좌표)이고, <code>window_screen_anchor</code>의 <code>client_x</code>·<code>client_y</code>는 새 창의 논리 점이다. 나누지 않으면 100%에서만 잡은 자리가 맞는다 — 데모도 그랬다가 2026-11-28에 고쳤다.</li>
           <li><strong>보조 창의 <code>width</code>·<code>height</code>가 0 이하면 창이 없다.</strong> 오류도 없다. 만들기에 실패한 id는 계속 실리는 동안 다시 시도하지 않는다 — 빼고 다시 싣는다.</li>
           <li><strong>모바일에서 caption을 넣어도 보이지 않는다.</strong> 창 caption이 없는 플랫폼에서 caption은 숨고 높이 0이다. 맨 위에는 앱이 앱 바를 놓는다.</li>
-          <li><strong>"Win32 전용"이라는 문서를 믿고 플랫폼으로 가르지 않는다.</strong> macOS host는 트레이(메뉴 바 상태 항목)·전역 단축키·Dock의 진행률과 메뉴를 구현하고 능력 플래그도 참으로 적는다. 클립보드 바뀜도 macOS·iOS에서 온다. 기능을 둘지는 <code>ui_platform_capabilities</code>로 고른다.</li>
+          <li><strong>플랫폼 이름이 아니라 능력 플래그로 가른다.</strong> macOS host는 트레이(메뉴 바 상태 항목)·전역 단축키·Dock의 진행률과 메뉴를 구현하고 능력 플래그도 참으로 적는다. 클립보드 바뀜도 Win32·macOS·iOS에서 온다. 기능을 둘지는 <code>ui_platform_capabilities</code>로 고른다.</li>
           <li><strong>macOS의 <code>background</code>는 앱을 바꿀 때마다 온다.</strong> 같은 <code>make_lifecycle_message</code>가 Android에서는 Activity가 사라질 때, macOS에서는 다른 앱을 잠깐 누를 때도 불린다. 무거운 정리를 걸면 macOS에서만 잦게 돈다. Windows는 부르지 않는다.</li>
           <li><strong>레이어드 표시(<code>window_presentation::layered</code>)는 조건이 많다.</strong> CPU 렌더러만(<code>direct3d</code>·<code>gpu</code>와 함께면 시작 실패), 주 창만, 웹뷰 자리 없음, 배경 효과는 acrylic만이고, 크기 변경이 한두 frame 늦게 따라온다.</li>
         </ol>
@@ -3024,7 +3025,7 @@ namespace sample {
           <details class="faq"><summary>둘째 실행을 막고 첫째에 파일 경로를 넘기려면?</summary><div class="faq-a"><p class="faq-short"><code>single_instance</code>를 만들고 <code>primary()</code>가 거짓이면 <code>send_to_primary</code>로 인자를 보낸 뒤 끝낸다. 첫째는 <code>environment.instance</code>와 <code>on_instance_arguments</code>를 단다.</p><p>관리자 권한 첫째가 탐색기에서 연 파일을 받으려면 <code>instance_from_lower_integrity</code>를 켠다 (<a class="xref" href="#build-instance">둘째 인스턴스</a>).</p></div></details>
           <details class="faq"><summary>파일을 창 아무 데나 드롭해도 받으려면?</summary><div class="faq-a"><p class="faq-short"><code>accept_file_drop = true</code>와 <code>window_delegate::on_file_dropped</code>다. 자리가 뜻을 가지면 element의 <code>drop_target</code>이다.</p><p>브라우저가 드래그하는 이미지처럼 경로가 없는 드래그는 <code>on_drop</code> 안에서 <code>drop_virtual_files</code>·<code>drop_data_bytes</code>로 꺼낸다 (<a class="xref" href="#build-drop">파일 드래그 앤 드롭</a>).</p></div></details>
           <details class="faq"><summary>늘 위에 뜨는 창은?</summary><div class="faq-a"><p class="faq-short">macOS는 <code>ui_frame::topmost</code>(시작은 <code>application_config::topmost</code>)다. Windows는 이 칸을 읽지 않는다.</p><p>Windows에서 늘 위의 작은 판이 필요하면 <code>ui_frame::docked_surfaces</code>의 도킹 표면을 쓴다. 눌러도 활성화되지 않는 판이다.</p></div></details>
-          <details class="faq"><summary>macOS에서도 트레이·전역 단축키·작업 표시줄이 되나?</summary><div class="faq-a"><p class="faq-short">된다. 메뉴 바 상태 항목, Carbon 단축키, Dock 타일과 Dock 메뉴로 선다.</p><p>설계 문서 몇은 "Win32 전용"이라 적지만 코드가 정본이다. 같은 frame을 그대로 싣고, 보이는 차이(<code>waiting</code> 없음, Dock은 주 창 것만)는 <a class="xref" href="#platforms">플랫폼 차이</a>에 있다.</p></div></details>
+          <details class="faq"><summary>macOS에서도 트레이·전역 단축키·작업 표시줄이 되나?</summary><div class="faq-a"><p class="faq-short">된다. 메뉴 바 상태 항목, Carbon 단축키, Dock 타일과 Dock 메뉴로 선다.</p><p>같은 frame을 그대로 싣고, 보이는 차이(<code>waiting</code> 없음, Dock은 주 창 것만)는 <a class="xref" href="#platforms">플랫폼 차이</a>에 있다. 보고 훅은 앱 delegate가 <code>win32::window_delegate</code>를 구현했을 때만 닿는다.</p></div></details>
           <details class="faq"><summary>모바일에서 caption 대신 무엇을 쓰나?</summary><div class="faq-a"><p class="faq-short"><code>current_ui_platform().window_caption</code>이 거짓이면 <code>app_bar_element</code>를 맨 위에 둔다.</p><p>데스크톱 tree를 그대로 써도 caption은 높이 0으로 숨는다. 안전 영역 밖까지 칠할 것은 <code>window_surface(metrics)</code>를 레이아웃 문맥에 넘긴다.</p></div></details>
         </div>
       </section>

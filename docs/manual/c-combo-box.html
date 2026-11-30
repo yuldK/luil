@@ -193,7 +193,7 @@
             <li data-lines="1385-1391" data-title="값">안쪽 텍스트 칸 설정(<code>input.placeholder</code>), 후보 상태, 강조 키, 검증 텍스트, 열림, popup 높이를 싣는다. 보이는 후보는 요소가 build마다 이 값으로 다시 거른다.</li>
             <li data-lines="1392-1399" data-title="메시지">여닫기, 강조, 고르기, 확정, 되돌리기, 스크롤 둘. 모두 앱 메시지다.</li>
             <li data-lines="1400-1401" data-title="텍스트와 id">텍스트 칸의 보기는 여느 텍스트 칸과 같다. root id의 owner에 <code>:input</code>을 붙인 것이 안쪽 텍스트 칸의 id다. kind는 같다.</li>
-            <li data-lines="1402-1404" data-title="이름과 포인터"><code>set_access_name</code>은 콤보의 접근 이름이 되지 않는다. 읽히는 것은 <code>input.placeholder</code>다. 포인터는 같은 frame의 popup 자리에만 쓴다.</li>
+            <li data-lines="1402-1404" data-title="이름과 포인터">이 예는 <code>input.placeholder</code>를 주었으므로 읽히는 이름은 그것이다. <code>set_access_name</code>은 placeholder가 비었을 때 콤보의 이름이 된다. 포인터는 같은 frame의 popup 자리에만 쓴다.</li>
           </ol>
         </div>
         <div class="prose">
@@ -561,7 +561,7 @@ TEST_CASE("Combo requests suggestions with the query stored for the token", "[ui
           <table class="t">
             <thead><tr><th>필드</th><th>기본값</th><th>뜻</th><th>없거나 비면 · 주의</th></tr></thead>
             <tbody>
-              <tr><td><code>input</code></td><td><code>{}</code></td><td>안쪽 텍스트 칸 설정</td><td><code>placeholder</code>가 콤보의 접근 이름이 된다. <code>clear</code>가 비고 <code>set_open</code>이 있으면 지우기 자리에 ▾ 펼침 버튼이 선다</td></tr>
+              <tr><td><code>input</code></td><td><code>{}</code></td><td>안쪽 텍스트 칸 설정</td><td><code>placeholder</code>가 콤보의 접근 이름이다. 비어 있으면 root에 건 <code>set_access_name</code>이 이름이 된다. <code>clear</code>가 비고 <code>set_open</code>이 있으면 지우기 자리에 ▾ 펼침 버튼이 선다</td></tr>
               <tr><td><code>suggestions</code></td><td><code>{}</code></td><td>앱의 후보 상태 (token·질의·항목·받는 중)</td><td>그대로 싣는다. <code>items</code>가 없으면 보이는 후보도 없다</td></tr>
               <tr><td><code>highlighted</code></td><td>빈 텍스트</td><td>강조 후보 키</td><td>목록의 고른 행으로 그린다</td></tr>
               <tr><td><code>validation_message</code></td><td>빈 텍스트</td><td>칸 아래 오류색 텍스트</td><td>비지 않으면 20 논리 픽셀 줄을 칸 아래에 더 쓴다</td></tr>
@@ -684,7 +684,7 @@ TEST_CASE("Combo suggestions reject stale and duplicate responses", "[ui][combo]
             </tbody>
           </table>
         </div>
-        <div class="prose small"><p>근거: <code>src/ui/combo_box_element.cpp</code>의 <code>on_key</code>(77–149줄). 열린 동안 텍스트 칸은 ↑↓·Page·Enter를 부모로 넘긴다(<code>navigation_keys_to_parent</code>, <code>src/ui/ui_interaction.cpp</code>의 <code>process_text_input_key</code>). 글자 찾기(typeahead)는 없다. 후보를 좁히는 것은 칸의 텍스트와 앱의 질의다.</p></div>
+        <div class="prose small"><p>근거: <code>src/ui/combo_box_element.cpp</code>의 <code>on_key</code>(79–151줄). 열린 동안 텍스트 칸은 ↑↓·Page·Enter를 부모로 넘긴다(<code>navigation_keys_to_parent</code>, <code>src/ui/ui_interaction.cpp</code>의 <code>process_text_input_key</code>). 글자 찾기(typeahead)는 없다. 후보를 좁히는 것은 칸의 텍스트와 앱의 질의다.</p></div>
         <div class="code" data-lang="cpp" data-src="tests/combo_box_element_tests.cpp:113-147" data-path="tests/combo_box_element_tests.cpp" data-start="113"><script type="text/plain">
 TEST_CASE("Combo navigation and Escape use the candidate and editing state", "[ui][combo]")
 {
@@ -737,13 +737,13 @@ TEST_CASE("Combo navigation and Escape use the candidate and editing state", "[u
           <table class="t">
             <thead><tr><th>대상</th><th>역할</th><th>이름 · 값 · 상태</th></tr></thead>
             <tbody>
-              <tr><td><code>combo_box_element</code></td><td><code>combo_box</code></td><td>안쪽 텍스트 칸의 이름(<code>input.placeholder</code>)과 값, 펼침 = <code>open</code>. 펼치기·접기는 <code>set_open</code>. root의 <code>set_access_name</code>은 쓰이지 않는다</td></tr>
+              <tr><td><code>combo_box_element</code></td><td><code>combo_box</code></td><td>안쪽 텍스트 칸의 이름(<code>input.placeholder</code>)과 값, 펼침 = <code>open</code>. 펼치기·접기는 <code>set_open</code>. placeholder가 비면 root의 <code>set_access_name</code>이 이름이다</td></tr>
               <tr><td>받는 중 표시</td><td><code>progress</code></td><td>이름 = <code>loading_name</code> 또는 기본 문구. 받는 중이고 열려 있을 때만 선다</td></tr>
               <tr><td>후보 목록</td><td>가상 리스트</td><td>고른 행 = <code>highlighted</code></td></tr>
             </tbody>
           </table>
         </div>
-        <div class="prose small"><p>근거: <code>combo_box_element::accessibility</code>는 안쪽 칸의 접근 정보에 역할과 펼침만 덧씌운다. 안쪽 칸의 이름은 그 칸의 접근 이름이 비면 <code>placeholder</code>인데, 그 칸에는 앱이 이름을 달 수 없다. 실제 화면 읽기 프로그램으로 들어 보지는 않았다.</p></div>
+        <div class="prose small"><p>근거: <code>combo_box_element::accessibility</code>는 안쪽 칸의 접근 정보에 역할과 펼침만 덧씌운다. 안쪽 칸의 이름은 그 칸의 접근 이름이 비면 <code>placeholder</code>인데, 그 칸에는 앱이 이름을 달 수 없다. 그 이름이 비면 콤보 root에 단 이름(<code>access_name()</code>: <code>set_access_name</code> → <code>search_label</code> → 툴팁)으로 물러선다 (<code>combo_box_element.cpp:198-207</code>, <code>tests/combo_box_element_tests.cpp:105-111</code>). 실제 화면 읽기 프로그램으로 들어 보지는 않았다.</p></div>
       </section>
 
       <section class="sec" id="platforms" data-tab="플랫폼">
@@ -808,7 +808,7 @@ TEST_CASE("Combo navigation and Escape use the candidate and editing state", "[u
 
         <h3>Alt+Tab만 해도 후보가 닫힌다</h3>
         <dl class="fix">
-          <dt>원인</dt><dd><code>suggestion_popup()</code>의 <code>dismiss</code>가 계기를 가리지 않고 <code>set_open(false)</code>를 낸다. 그래서 다른 창을 잠깐 보는 것(<code>activation_changed</code>)이나 창 이동에도 닫힌다 — 코드에서 확인한 동작이다. 소스 주석의 "Alt+Tab으로는 닫히지 않는다"는 포커스 떠남 훅의 이야기다.</dd>
+          <dt>원인</dt><dd><code>suggestion_popup()</code>의 <code>dismiss</code>가 계기를 가리지 않고 <code>set_open(false)</code>를 낸다. 그래서 다른 창을 잠깐 보는 것(<code>activation_changed</code>)이나 창 이동에도 닫힌다 — 코드에서 확인한 동작이다. 콤보의 포커스 떠남 액션은 창이 비활성화될 때는 서지 않는다(<code>ui_element::focus_leave_action</code>). 활성 바뀜은 플랫폼의 popup 닫힘으로 오고, <code>suggestion_popup</code>의 닫힘이 계기를 가리지 않아 후보가 닫힌다 (<code>combo_box_element.cpp:55-62</code>).</dd>
           <dt>해결</dt><dd>돌려받은 <code>ui_popup</code>의 <code>dismiss</code>를 앱이 바꿔 싣는다. 남길 계기(<code>activation_changed</code>·<code>surface_moved</code>)에 <code>luil::input_action {}</code>을 돌려주고 나머지에 <code>set_open(false)</code> 메시지를 낸다. 이 길은 직접 돌려 보지 않았다.</dd>
           <dt>확인</dt><dd>후보를 연 채 Alt+Tab으로 다른 창을 봤다 돌아오면 후보가 그대로다.</dd>
         </dl>
@@ -836,9 +836,9 @@ TEST_CASE("Combo navigation and Escape use the candidate and editing state", "[u
 
         <h3>스크린 리더가 콤보의 이름을 읽지 않는다</h3>
         <dl class="fix">
-          <dt>원인</dt><dd>콤보는 안쪽 텍스트 칸의 이름을 쓴다. root에 건 <code>set_access_name</code>은 쓰이지 않고, 안쪽 칸에는 앱이 이름을 달 수 없다 (코드에서 확인한 동작).</dd>
-          <dt>해결</dt><dd><code>input.placeholder</code>에 이름이 될 텍스트를 둔다.</dd>
-          <dt>확인</dt><dd>콤보의 <code>accessibility().name</code>이 <code>placeholder</code>와 같다.</dd>
+          <dt>원인</dt><dd>콤보는 안쪽 텍스트 칸의 이름(<code>input.placeholder</code>)을 쓰고, 그것이 비어 있으면 root에 단 이름으로 물러선다. placeholder도 비고 root에 단 이름도 없으면 이름이 비어 읽을 것이 없다. 안쪽 칸에는 앱이 이름을 달 수 없다 (코드에서 확인한 동작).</dd>
+          <dt>해결</dt><dd><code>input.placeholder</code>에 이름이 될 텍스트를 두거나, 값이 늘 차 있어 placeholder를 두지 않는 칸이면 콤보에 <code>set_access_name</code>을 건다. placeholder가 있으면 그것이 이름이다.</dd>
+          <dt>확인</dt><dd>콤보의 <code>accessibility().name</code>이 <code>placeholder</code>(없으면 <code>set_access_name</code>의 텍스트)와 같다.</dd>
         </dl>
 
         <h3>강조가 사라진 후보를 가리킨다</h3>

@@ -282,7 +282,7 @@ namespace sample {
             <li><code>field_popup_key_handler(open, set_open, true)</code>: 닫혀 있으면 Alt만 눌린 ↓, 수식 키 없는 F4, 수식 키 없는 ↓가 <code>set_open(true)</code>다. 열려 있으면 그 키들을 삼킨다. 키 표는 <a class="xref" href="#keyboard">키보드·접근성</a>에 있다.</li>
             <li>포커스 떠남 액션은 열린 동안만 단다. 바깥 누름은 popup의 닫힘도 함께 내므로 <code>set_open(false)</code>가 두 번 올 수 있다. 절대 메시지라 결과가 같다.</li>
             <li>목록 폭은 칸 폭에 맞춘다(<code>bounds().width / scale</code>). 라디오 항목이라 고른 값에 점이 선다. <code>after_select</code>가 고른 뒤 닫기를 함께 낸다.</li>
-            <li><code>placeholder</code>가 보조 기술이 읽는 이름이 된다. <code>set_access_name</code>은 드롭다운에 쓰이지 않는다.</li>
+            <li><code>placeholder</code>가 보조 기술이 읽는 이름이다. <code>placeholder</code>가 비어 있으면 요소에 건 <code>set_access_name</code>이 이름이 된다.</li>
             <li>이 예는 컴파일만 확인했다 (<code>-fsyntax-only</code>). 앱의 <code>make_frame</code>은 칸의 레이아웃이 끝난 뒤 같은 frame에서 <code class="free">make_font_list(state_, *field, client, scale)</code>를 <code>frame-&gt;popups</code>에 싣는다.</li>
           </ul>
         </div>
@@ -308,7 +308,7 @@ namespace sample {
             <li>popup tree는 검색 칸과 메뉴를 쌓은 판이다. 검색어로 좁힌 메뉴는 <code>search_query</code>가 조합 중인 글자를 어떻게 다룰지 정한다.</li>
             <li>검색 칸의 kind를 정책의 <code>text_target_of</code>에 등록하면 편집·조합 메시지가 여느 텍스트 칸처럼 온다. IME는 앵커 창의 session이 맡는다.</li>
             <li>다른 창을 잠깐 보거나 창을 옮겨도 검색이 사라지지 않게, 목록 popup의 <code>dismiss</code>가 <code>surface_moved</code>·<code>activation_changed</code>에 빈 액션을 돌려준다.</li>
-            <li>이 데모는 <code>set_access_name</code>만 부르고 <code>placeholder</code>를 비워 이름 없는 콤보 상자로 읽힌다 (<a class="xref" href="#troubleshooting">문제 해결</a>).</li>
+            <li>이 칸은 값이 늘 차 있어 <code>placeholder</code>를 두지 않고 <code>set_access_name</code>만 건다. <code>placeholder</code>가 비었으므로 칸이 그 이름("문서 표시 방식")으로 읽힌다 (<a class="xref" href="#troubleshooting">문제 해결</a>).</li>
           </ul>
           <p>popup 쪽 전체 코드(<code>narrow_menu_items</code>, <code>make_search_menu_tree</code>)와 설명은 <a class="xref" href="g-popups-search.html">검색 칸이 있는 드롭다운 만들기</a>에 있다.</p>
         </div>
@@ -367,7 +367,7 @@ namespace sample {
             <tbody>
               <tr><td><code>owner</code></td><td>빈 텍스트</td><td>칸 id <code>{ dropdown, owner }</code>의 owner</td><td>같은 화면의 드롭다운끼리 달라야 한다</td></tr>
               <tr><td><code>text</code></td><td>빈 텍스트</td><td>고른 값의 라벨이자 접근 값</td><td>비면 <code>placeholder</code>를 흐리게 그린다. 화살표 자리를 뺀 폭을 넘는 부분은 잘린다(<code>draw_text_within</code>)</td></tr>
-              <tr><td><code>placeholder</code></td><td>빈 텍스트</td><td>빈 칸의 안내 텍스트이자 <strong>접근 이름</strong></td><td><code>set_access_name</code>은 쓰이지 않는다. 값이 있어도 이름으로 읽히니 비우지 않는다</td></tr>
+              <tr><td><code>placeholder</code></td><td>빈 텍스트</td><td>빈 칸의 안내 텍스트이자 <strong>접근 이름</strong></td><td>값이 있어도 이름으로 읽힌다. 비우면 <code>set_access_name</code>(없으면 검색 라벨, 툴팁)이 이름이 된다</td></tr>
               <tr><td><code>open</code></td><td>거짓</td><td>목록이 떠 있는가 (앱 상태)</td><td>참이면 테두리를 강조색으로, 화살표를 위로 그리고 펼침으로 알린다. popup을 싣는 것과 같이 간다</td></tr>
               <tr><td><code>toggle</code></td><td>없음</td><td>클릭의 액션</td><td>있으면 <code>set_open</code>보다 먼저다. 보조 기술의 펼치기·접기에는 쓰지 않는다</td></tr>
               <tr><td><code>set_open</code></td><td>없음</td><td>"이 상태로" 여닫으라는 절대 메시지</td><td><code>toggle</code>이 없으면 클릭이 <code>set_open(!open)</code>. 없으면 보조 기술이 열고 닫을 수 없다. 둘 다 없으면 눌리지 않고 손 커서도 없다</td></tr>
@@ -482,7 +482,7 @@ TEST_CASE("Re-pressing an open dropdown closes it even once the closed frame is 
           <table class="t">
             <thead><tr><th>대상</th><th>역할</th><th>이름 · 값 · 상태</th></tr></thead>
             <tbody>
-              <tr><td>닫힌 칸</td><td><code>combo_box</code> (Windows UIA ComboBox)</td><td>이름 = <code>placeholder</code>, 값 = <code>text</code>, 펼침 = <code>open</code>. 펼치기·접기는 <code>set_open</code></td></tr>
+              <tr><td>닫힌 칸</td><td><code>combo_box</code> (Windows UIA ComboBox)</td><td>이름 = <code>placeholder</code>(비면 <code>set_access_name</code>), 값 = <code>text</code>, 펼침 = <code>open</code>. 펼치기·접기는 <code>set_open</code></td></tr>
               <tr><td>목록</td><td><code>menu</code> · <code>menu_item</code></td><td><a class="xref" href="c-menu.html#keyboard">메뉴</a>와 같다. 라디오 항목이면 선택 상태를 알린다</td></tr>
             </tbody>
           </table>
@@ -508,7 +508,7 @@ TEST_CASE("Re-pressing an open dropdown closes it even once the closed frame is 
         return { .role = access_role::combo_box, .name = config_.placeholder.empty() ? access_name() : config_.placeholder, .expanded = config_.open, .value = config_.text };
     }
 </script></div>
-        <div class="prose small"><p><code>accessibility()</code>가 이름을 <code>placeholder</code>로만 채우므로, 요소에 건 <code>set_access_name</code>은 드롭다운의 이름이 되지 않는다. 이름 규칙은 코드에서 확인했고, 실제 화면 읽기 프로그램으로 들어 보지는 않았다.</p></div>
+        <div class="prose small"><p><code>accessibility()</code>는 이름을 <code>placeholder</code>로 채우고, 비어 있으면 요소의 <code>access_name()</code>(<code>set_access_name</code> → 검색 라벨 → 툴팁)으로 물러선다. 값은 어느 쪽이든 고른 라벨이다. 이름 규칙은 코드와 테스트(<code>tests/dropdown_element_tests.cpp:25-41</code>)에서 확인했고, 실제 화면 읽기 프로그램으로 들어 보지는 않았다.</p></div>
       </section>
 
       <section class="sec" id="platforms" data-tab="플랫폼">
@@ -567,8 +567,8 @@ TEST_CASE("Re-pressing an open dropdown closes it even once the closed frame is 
 
         <h3>스크린 리더가 칸의 이름을 읽지 않는다</h3>
         <dl class="fix">
-          <dt>원인</dt><dd>이름은 <code>placeholder</code>에서만 온다. <code>set_access_name</code>을 불러도 드롭다운의 접근 정보에 들지 않는다 (코드에서 확인한 동작). 데모의 "문서 표시 방식" 칸도 이렇게 이름 없는 콤보 상자로 읽힌다.</dd>
-          <dt>해결</dt><dd><code>placeholder</code>에 "무엇을 고르는 칸인가"를 둔다. 값이 있으면 화면에는 값이 그려지고 이름은 그대로 읽힌다.</dd>
+          <dt>원인</dt><dd>이름은 <code>placeholder</code>에서 오고, 비어 있으면 <code>set_access_name</code>에서 온다. 둘 다 비면 이름 없는 콤보 상자로 읽힌다 (코드에서 확인한 동작).</dd>
+          <dt>해결</dt><dd><code>placeholder</code>에 "무엇을 고르는 칸인가"를 두거나, 값이 늘 차 있어 placeholder를 두지 않는 칸이면 <code>set_access_name</code>을 건다(데모의 "문서 표시 방식" 칸이 그렇다). <code>placeholder</code>가 있으면 그것이 이름이다. 값이 있으면 화면에는 값이 그려지고 이름은 그대로 읽힌다.</dd>
           <dt>확인</dt><dd>칸의 <code>accessibility().name</code>이 비어 있지 않다. Windows에서는 Inspect 같은 UIA 도구로 ComboBox의 Name을 본다.</dd>
         </dl>
 

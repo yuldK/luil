@@ -352,7 +352,7 @@ namespace sample {
         <div class="prose">
           <ul>
             <li>예제 앱 가운데 <code>media_player</code>를 쓰는 것은 없다. 위 조각은 설계 문서의 꼴을 공개 헤더에 맞춰 컴파일되게 옮긴 것이고, 저장소의 실기 테스트(<code>selected_nodes_tests.cpp:1443</code>)가 같은 순서로 <code>create</code> → <code>open</code> → <code>set_video_bounds</code>를 부른다.</li>
-            <li><strong>라이브러리는 <code>set_video_bounds</code>를 부르지 않는다.</strong> <code>video_element</code>의 헤더 주석은 UI thread가 부르는 것처럼 읽히지만 호출처는 테스트뿐이다. 앱의 <code>on_native_frame</code>이 부른다.</li>
+            <li><strong>라이브러리는 <code>set_video_bounds</code>를 부르지 않는다.</strong> 네이티브 표면만 쓸 때는 앱이 UI thread에서 배치 뒤 <code>video_element</code>의 bounds로 부른다. 저장소에서 부르는 곳은 테스트뿐이고, 앱에서는 <code>on_native_frame</code>이 부른다 (<code>video_element.h:16-17</code>).</li>
             <li>재생 버튼을 UI thread에서 바로 처리하려면 <code>app_ui_command</code>와 <code>execute_app_ui_command</code>를 쓴다. 전체 조각은 <a class="xref" href="g-media-native-video.html">네이티브 비디오 표면 붙이기</a>에 있다.</li>
             <li>표면은 네이티브 자식이라 luil이 그 위에 그리지 못한다. popup·modal에 가려야 하면 앱이 <code>set_video_bounds(…, false)</code>로 감춘다.</li>
           </ul>
@@ -669,7 +669,7 @@ namespace sample {
               <tr><td>그 재생기를 쥐는 thread</td><td>MTA logic thread</td><td>아무 thread 하나</td><td>macOS와 같다</td><td>—</td></tr>
               <tr><td><code>media_player</code></td><td>MFPlay, 자식 HWND</td><td>AVPlayer, 내용 view 맨 위의 AVPlayerLayer view. 눌림을 받지 않는다</td><td><strong>없다</strong></td><td>없다</td></tr>
               <tr><td><code>set_video_bounds</code> 단위</td><td>물리 픽셀</td><td>점 (물리 픽셀 ÷ <code>backingScaleFactor</code>). 형제 view(웹뷰 포함)보다 다시 위로 선다</td><td>—</td><td>—</td></tr>
-              <tr><td>코덱</td><td>OS 코덱. 앱이 싣는 미디어 DLL은 없다. PC마다 다를 수 있다</td><td>AVFoundation. 예제 주석은 AVI·MPEG-TS 견본을 열지 못한다고 적는다</td><td>코드에서 확인하지 않았다</td><td>—</td></tr>
+              <tr><td>코덱</td><td>OS 코덱. 앱이 싣는 미디어 DLL은 없다. PC마다 다를 수 있다</td><td>AVFoundation. 견본을 열어 본 결과 MP4(H.264/AAC)와 AVI(MJPEG/PCM)는 장과 소리를 냈고, MPEG-TS는 열리고 시계가 가지만 장이 오지 않아 예제가 포스터를 보인다 (<code>examples/video/main.cpp:413-414</code>)</td><td>코드에서 확인하지 않았다</td><td>—</td></tr>
               <tr><td>장 크기</td><td colspan="2">긴 변 1920 픽셀로 비율을 지켜 줄여 복사한다 (두 플랫폼 같은 규칙)</td><td>macOS와 같은 구현</td><td>—</td></tr>
               <tr><td>예제 <code>examples/video</code></td><td>빌드된다</td><td>앱 번들로 빌드된다</td><td>없다</td><td>없다</td></tr>
             </tbody>
@@ -679,7 +679,7 @@ namespace sample {
           <ul>
             <li><strong>Android에서는 컴파일은 되고 링크가 안 된다.</strong> 공개 헤더는 있지만 두 재생기의 구현이 Android 빌드에 들어가지 않는다 (<code>src/CMakeLists.txt</code>를 읽은 결과). <code>video_element</code> 자체는 모든 플랫폼에 있어, 장을 다른 길로 구한 앱은 그릴 수 있다.</li>
             <li><strong>코덱은 같은 파일도 기계마다 다르게 열릴 수 있다.</strong> 이미지와 달리 비디오는 OS 코덱만 본다. 설계 문서가 제안한 FFmpeg 모듈(<code class="free">luil::media</code>, <code>LUIL_ENABLE_MEDIA</code>)은 빌드에 없고, MP4 내장 자막도 구현되지 않았다.</li>
-            <li>macOS의 AVI·MPEG-TS는 설계 문서와 예제 주석이 다르게 적는다. 예제 주석(<code>examples/video/main.cpp:413</code>)은 열지 못해 실패 상태를 보인다고 적는다. 실제 기기로 확인한다.</li>
+            <li>macOS의 MPEG-TS 견본은 열리고 시계도 가지만 <code>AVPlayerItemVideoOutput</code>이 장을 주지 않는다. 예제는 포스터를 보인다 (<code>examples/video/main.cpp:413-414</code>, <code>docs/video-playback-design.md:70</code>). macOS 27.2에서 AVFoundation으로 견본을 직접 열어 본 결과이고, luil 재생기를 돌려 확인한 것은 아니다.</li>
             <li>위 표는 헤더·구현·빌드 파일을 읽어 옮긴 것이다. 각 플랫폼에서 직접 돌려 보지 않았고, 특히 iOS의 지원 형식과 오디오 세션 동작은 확인하지 않았다.</li>
           </ul>
           <p>플랫폼마다의 호스트 구조는 <a class="xref" href="platforms.html#s5">플랫폼 매트릭스</a>에 있다.</p>

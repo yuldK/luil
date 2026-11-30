@@ -892,7 +892,7 @@ namespace sample {
             </tbody>
           </table>
         </div>
-        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">정책과 액션은 UI thread에서도 불린다</span>헤더는 정책 구현이 input thread에서 불린다고 적고, UI thread 이야기는 <code>make_text_composition_action</code>에만 적었다. 코드에서는 <code>make_text_edit_action</code>도 붙여넣기·IME 확정·<code>SetValue</code> 때 UI thread에서 불린다. Android·iOS의 <code>submit</code>과 길게 누름 편집 메뉴의 "링크 열기"(<code>activate_link</code>)도 UI thread에서 실행된다 (<code>android_app.cpp:1408</code>, <code>ios_app.mm:2164</code>). 정책과 칸 설정의 함수는 메시지만 짓고 앱 상태를 읽거나 쓰지 않는다 (<a class="xref" href="messaging.html#s9">input_action</a>).</div></div>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">정책과 액션은 UI thread에서도 불린다</span>정책 구현은 대부분 input thread에서 불리지만, <code>text_target_of</code>·<code>make_text_edit_action</code>·<code>make_text_composition_action</code> 셋은 host가 UI thread에서도 부른다고 헤더가 적는다 (IME·편집 메뉴·키보드 확정). 붙여넣기·IME 확정·<code>SetValue</code> 때 <code>make_text_edit_action</code>이 UI thread에서 불린다. 그래서 이 셋은 어느 thread에서 불려도 되게 짓는다. Android·iOS의 <code>submit</code>과 길게 누름 편집 메뉴의 "링크 열기"(<code>activate_link</code>)도 UI thread에서 실행된다 (<code>android_app.cpp:1408</code>, <code>ios_app.mm:2164</code>). 정책과 칸 설정의 함수는 메시지만 짓고 앱 상태를 읽거나 쓰지 않는다 (<a class="xref" href="messaging.html#s9">input_action</a>).</div></div>
         <div class="prose small"><p>조합 중에 칸을 누르면 host가 먼저 조합을 확정한 뒤 누름을 넘긴다. 확정의 <code>replace_all</code>이 먼저 inbox에 들어가고 caret 이동이 뒤에 적용된다 (<code>dialog_elements_tests.cpp:217</code>).</p></div>
       </section>
 

@@ -373,7 +373,7 @@ namespace sample {
               <tr><td><code>scroll_offset</code></td><td>0</td><td>흘린 양. 내용이 이만큼 왼쪽으로 밀린다</td><td>arrange는 자기 사본만 <code>[0, 최대치]</code>로 다듬는다</td></tr>
               <tr><td><code>scroll</code></td><td>없음</td><td>"이만큼 흘리자"는 변화량 메시지 (양수 = 내용이 왼쪽으로)</td><td>없거나 넘치지 않으면 띠를 흘리는 임자가 없다 (터치·휠·포커스 되살리기 모두)</td></tr>
               <tr><td><code>step</code></td><td>없음</td><td>휠 한 눈금(120)을 한 칸으로 넘기는 메시지 (칸 수)</td><td><code>scroll</code>이 있을 때만 쓴다. 비면 휠은 양만큼 흘린다. 칸을 항목 경계에 맞춘 변화량으로 바꾸는 것은 앱의 몫이다</td></tr>
-              <tr><td><code>set_content</code></td><td>—</td><td>내용 하나를 담는다</td><td>한 번만 부른다. <code>nullptr</code>를 거르지 않는다</td></tr>
+              <tr><td><code>set_content</code></td><td>—</td><td>내용 하나를 담는다</td><td>다시 부르면 앞의 내용을 빼고 새 내용으로 갈아 끼운다. <code>nullptr</code>를 주면 앞의 내용만 빼고 아무것도 담지 않는다 (<code>tests/strip_element_tests.cpp:59-76</code>)</td></tr>
               <tr><td><code>set_content_width</code></td><td>—</td><td>arrange 직전에 내용 폭을 다시 정한다</td><td>내용 폭이 자리에 달린 담는 쪽(자리가 모자라면 탭을 줄이는 탭 바)이 쓴다</td></tr>
               <tr><td><code>maximum_scroll()</code></td><td>—</td><td>흘릴 수 있는 최대치</td><td>arrange 뒤에 유효하다. 내용이 없어도 <code>content_width</code>로 센다</td></tr>
               <tr><td><code>scroll_offset()</code></td><td>—</td><td>arrange가 다듬은 흘린 양</td><td>arrange 뒤에 유효하다</td></tr>
@@ -630,13 +630,6 @@ TEST_CASE("A strip answers the offset change that brings a tab into view", "[ui]
           <dt>원인</dt><dd><code>content_width</code>가 내용 스택의 실제 폭과 다르다. 간격을 항목 수만큼 더했거나(하나가 많다), 스택의 여백을 빠뜨렸거나, 폭을 물리 픽셀로 셌다.</dd>
           <dt>해결</dt><dd>스택에 준 길이·간격·여백을 그대로 논리 픽셀로 더한다. 간격은 항목 수 − 1번이다.</dd>
           <dt>확인</dt><dd>끝까지 흘렸을 때 마지막 항목의 오른쪽 끝이 띠의 오른쪽 끝과 맞는다.</dd>
-        </dl>
-
-        <h3>그리다가 죽거나 <code>unarranged()</code>에 내용이 잡힌다</h3>
-        <dl class="fix">
-          <dt>원인</dt><dd><code>set_content</code>에 <code>nullptr</code>를 넘겼다(띠는 거르지 않는다). 또는 <code>set_content</code>를 두 번 불렀다. 띠는 마지막 것만 arrange하고 앞의 것은 자식으로 남는다.</dd>
-          <dt>해결</dt><dd>내용이 없으면 <code>set_content</code>를 부르지 않는다. 한 번만 부른다.</dd>
-          <dt>확인</dt><dd>게시한 tree의 <code>unarranged()</code>가 비어 있다.</dd>
         </dl>
 
         <h3>띠 자리가 비어 있다</h3>

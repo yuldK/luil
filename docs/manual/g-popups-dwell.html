@@ -187,7 +187,7 @@
         <div class="prose">
           <ul>
             <li>판은 tree에 담아도, popup으로 띄워도 된다. 이 예는 창 오른쪽 곁의 카드를 머무름으로도 연다(<code class="free">dwell_</code>).</li>
-            <li>머무름으로 연 카드는 닫힘 계기를 가려서 남긴다. 그 <code>dismiss</code>는 "남기기"에 <code>luil::app_message {}</code>를 돌려준다. 이것은 빈 액션이 아니다. 빈 액션은 <code>luil::input_action {}</code>이고, <code>luil::app_message {}</code>는 메시지 하나로 나가 그 popup을 그 frame에 "닫자고 했다"로 표시하고 Esc라면 키를 삼킨다(코드에서 확인한 동작). 남기려면 <code>luil::input_action {}</code>을 돌려준다 (<a class="xref" href="c-popup.html#troubleshooting">팝업의 문제 해결 탭</a>).</li>
+            <li>머무름으로 연 카드는 닫힘 계기를 가려서 남긴다. 그 <code>dismiss</code>는 "남기기"에 빈 액션(<code>return {};</code>)을 돌려준다. 빈 액션은 <code>luil::input_action {}</code>(<code>std::monostate</code>)이다. <code>luil::app_message {}</code>를 돌려주면 빈 액션이 아니라 메시지 하나로 나가 그 popup을 그 frame에 "닫자고 했다"로 표시하고 Esc라면 키를 삼킨다(코드에서 확인한 동작). 그래서 남기려면 <code>luil::input_action {}</code>을 돌려준다 (<a class="xref" href="c-popup.html#troubleshooting">팝업의 문제 해결 탭</a>).</li>
           </ul>
         </div>
       </section>

@@ -136,10 +136,9 @@
             <li><strong><code>owner</code>는 표면 안에서 유일해야 한다.</strong> 영역의 창(<code>scroll_area_view</code>)과 스크롤바(<code>scroll_area_bar</code>)가 같은 owner를 쓰므로, 겹치면 셋의 id가 한꺼번에 겹친다.</li>
             <li><strong>스크롤바 칸은 <code>bar</code>가 정한다.</strong> 기본값 <code>automatic</code>은 흘릴 것이 있을 때만 칸을 차지한다. <code>always</code>는 칸을 늘 지키고, <code>never</code>는 스크롤바를 짓지 않는다. <code>never</code>여도 휠과 되살리기는 흘릴 것이 있으면 산다. 필드 표는 <a class="xref" href="c-scroll-view.html#config">스크롤 뷰: 설정</a>에 있다.</li>
             <li><strong>이름을 준다.</strong> 스크롤바는 영역이 세우는 부품이라 앱이 손댈 수 없다. 영역의 이름을 물려받으므로 영역에 이름이 없으면 스크롤바가 이름 없이 읽힌다.</li>
-            <li><strong>휠과 되살리기의 임자는 영역 자신이다.</strong> 영역은 <code>arrange</code>에서 흘릴 것이 있을 때만 <code>scroll_source</code>를 스스로 세운다. 흘릴 수 없는 창이 휠을 삼키면 그 위에서 바깥 판이 굴러가지 않기 때문이다. 그래서 앱은 휠 표를 짓지 않는다.</li>
+            <li><strong>휠과 되살리기의 임자는 영역 자신이다.</strong> 영역은 <code>arrange</code>에서 흘릴 것이 있을 때만 <code>scroll_source</code>를 스스로 세운다 (<code>src/ui/scroll_area_element.cpp</code>). 흘릴 수 없는 창이 휠을 삼키면 그 위에서 바깥 판이 굴러가지 않기 때문이다. 그래서 앱은 휠 표를 짓지 않는다.</li>
           </ul>
         </div>
-        <div class="callout"><i class="ci" aria-hidden="true">&#xEA74;</i><div><span class="ttl">설계 문서와 코드가 다른 곳</span><code>docs/scroll-area-design.md</code>는 영역이 "생성 시점에" <code>scroll_source</code>를 세운다고 적었다. 코드는 레이아웃 때, 흘릴 것이 있을 때만 세운다 (<code>src/ui/scroll_area_element.cpp</code>의 <code>arrange</code>). 코드를 따른다.</div></div>
 
         <h3>4. 받은 메시지로 위치를 바꾼다</h3>
         <div class="code" data-lang="cpp" data-src="examples/demo/windows_page.cpp:495-506" data-path="examples/demo/windows_page.cpp" data-start="495"><script type="text/plain">
@@ -186,7 +185,7 @@
     }
 </script></div>
         <div class="prose">
-          <p>데모 페이지 공용 틀이다. 첫 제목을 영역의 이름으로 준다. 스크롤바는 영역이 세우는 부품이라 앱이 손댈 수 없고 영역의 이름을 물려받는다. 이름이 없으면 스크롤바가 빈 이름으로 읽힌다. <code>owner</code>는 표면 안에서 유일해야 한다.</p>
+          <p>데모 페이지 공용 틀이다. 본문 칸은 유연 항목에 상한(<code>maximum</code>)을 준 것이다. 창이 상한보다 넓으면 유연 항목이 모두 상한에 서서 남는 자리가 생기고, 스택이 그 자리를 <code>main_alignment</code>대로 둔다. 기본값 <code>start</code>라서 빈 자리는 오른쪽에 남고 본문은 왼쪽에 선다. 첫 제목을 영역의 이름으로 준다. 스크롤바는 영역이 세우는 부품이라 앱이 손댈 수 없고 영역의 이름을 물려받는다. 이름이 없으면 스크롤바가 빈 이름으로 읽힌다. <code>owner</code>는 표면 안에서 유일해야 한다.</p>
           <p>이 틀은 <code>scroll</code>만 받고 <code>scroll_to</code>는 주지 않는다. 헤더 주석대로라면 이 틀로 지은 페이지의 스크롤바는 보조 기술이 값을 정할 수 없는 읽기 전용이다. 실제 보조 기술로 확인하지는 않았다.</p>
         </div>
       </section>

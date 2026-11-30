@@ -236,6 +236,7 @@ TEST_CASE("A container takes its name from the access name, not a visible toolti
             <tbody>
               <tr><td>자기 텍스트를 그리는 요소 — <code>text_button_element</code>, <code>label_element</code>, 리스트 행, 탭</td><td>그 텍스트</td></tr>
               <tr><td>텍스트를 세우지 않는 요소 — <code>list_element</code>, <code>grouped_list_element</code>, <code>menu_element</code>, <code>tab_bar_element</code>, <code>scrollbar_element</code>, <code>slider_element</code>, <code>progress_element</code>, <code>split_handle_element</code>, 라벨 없는 체크</td><td><code>access_name()</code> — <code>set_access_name</code> → <code>set_search_label</code> → tooltip</td></tr>
+              <tr><td>드롭다운·콤보 박스 — <code>dropdown_element</code>, <code>combo_box_element</code></td><td>placeholder가 먼저다. 비어 있으면 <code>access_name()</code>이다. 칸에 든 텍스트는 이름이 아니라 값(<code>value</code>)으로 읽힌다</td></tr>
               <tr><td>컨테이너가 세우는 부품 — 리스트·스크롤 영역·테이블의 스크롤바, 테이블의 머리글·본문</td><td>컨테이너의 이름을 물려받는다</td></tr>
               <tr><td>modal 다이얼로그, 선택 그룹</td><td><code>modal_host_config::name</code>, <code>choice_group_config::name</code> — 비면 이름 없이 선다</td></tr>
               <tr><td>사이드바의 폭 핸들</td><td><code>sidebar_config::handle_access_name</code> — 기본 문구가 없다</td></tr>
@@ -689,7 +690,8 @@ TEST_CASE("Snapshot diff reports enabled, help, and live region changes", "[ui][
     // 검사기를 켜는 단축키다 (palette_shortcut의 Ctrl+Shift+P와 겹치지 않는다).
     inline constexpr luil::key_chord inspector_shortcut { luil::key_code::key_i, true, true };
 </script></div>
-        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1460-1471" data-path="examples/demo_main.cpp" data-start="1460"><script type="text/plain">
+        <div class="prose"><p>키는 입력 정책의 <code>on_key</code>에서 맞춘다. 데모는 <code>chord_of(event)</code>를 단축키와 견주지 않고 명령표(<code>match_command</code>)로 맞춘다. 그래서 조합에 없는 수정자(macOS의 Control 등)가 섞인 키는 팔레트도 검사기도 열지 않는다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1460-1472" data-path="examples/demo_main.cpp" data-start="1460"><script type="text/plain">
                 // 팔레트를 여는 단축키와 검사기를 켜고 끄는 단축키다. 검사기는 검사기 페이지의 단추와 같은 메시지다.
                 //  - `match_command`로 맞춘다. `chord_of`를 견주면 조합에 없는 수정자(macOS의 Control, Windows 키)가
                 //    섞인 키도 같은 조합으로 읽힌다.
@@ -702,6 +704,7 @@ TEST_CASE("Snapshot diff reports enabled, help, and live region changes", "[ui][
                     if (*shell == u8"palette")
                         return { luil::make_app_action(palette_open_intent {}) };
                     return { luil::make_app_action(inspector_command_intent { inspector_command::toggle }) };
+                }
 </script></div>
         <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:931-932" data-path="examples/demo_main.cpp" data-start="931"><script type="text/plain">
                 // 검사기는 페이지의 상태 하나로 켠다. 어느 페이지를 보든 켠 채 다른 페이지를 들여다볼 수 있다.

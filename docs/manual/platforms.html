@@ -132,7 +132,7 @@
         <div class="cols two">
           <figure class="fig" style="margin:0">
             <div class="hb" id="size-bars" role="img" aria-label="디렉터리별 소스 줄 수"></div>
-            <figcaption>디렉터리별 줄 수 (<code>git ls-files … | xargs cat | wc -l</code>, 빈 줄·주석 포함). 초록은 플랫폼을 모르는 층, 파랑은 플랫폼 층이다. 접근성만 보면 Windows UIA 3,500줄, macOS 1,390줄, iOS 1,345줄, Android 0줄이다.</figcaption>
+            <figcaption>디렉터리별 줄 수 (<code>git ls-files … | xargs cat | wc -l</code>, 빈 줄·주석 포함). "include/luil 중립 헤더"는 <code>include/luil</code>의 <code>app</code>·<code>messaging</code>·<code>text</code>·<code>theme</code>·<code>ui</code> 폴더만 센 값이다. 초록은 플랫폼을 모르는 층, 파랑은 플랫폼 층이다. 접근성만 보면 Windows UIA 3,500줄, macOS 1,390줄, iOS 1,345줄, Android 0줄이다.</figcaption>
           </figure>
           <div class="walk">
             <div class="code" data-lang="cmake" data-src="cmake/verify_core_portability.cmake:1-8,33-46" data-path="cmake/verify_core_portability.cmake" data-start="1"><script type="text/plain">
@@ -751,7 +751,7 @@ int main(const int argc, char** const argv)
           <i class="ci" aria-hidden="true">&#xEA6C;</i>
           <div>
             <p class="ttl">주석이 코드보다 늦은 곳</p>
-            <p><code>ui_platform.h</code>는 <code>clipboard_image_copy</code>를 "Win32만 참", <code>desktop</code>을 "(Windows)"라 적는다. <code>accessibility.h</code>는 "platform 번역은 win32 계층의 표 하나"라 적는다. 지금은 macOS·iOS도 참이고 번역 표도 셋이다. 주석을 인용할 때 코드와 맞춰 봐야 하는 자리다.</p>
+            <p><code>ui_platform.h</code>는 <code>desktop</code>을 "(Windows)", <code>mobile</code>을 "(Android)"라 적는다. <code>accessibility.h</code>는 "platform 번역은 win32 계층의 표 하나"라 적는다. 지금은 macOS도 desktop이고 iOS도 mobile이며, 번역 표는 셋이다. 주석을 인용할 때 코드와 맞춰 봐야 하는 자리다.</p>
           </div>
         </div>
       </section>
@@ -905,7 +905,7 @@ int main(const int argc, char** const argv)
   /* ---------- 11.1 소스 규모 ---------- */
   (function sizes() {
     const ROWS = [
-      ["src/ui", 37415, true], ["include/luil 중립 헤더", 19014, true], ["src/host", 7094, true], ["src/text", 5269, true], ["src/theme", 573, true],
+      ["src/ui", 37513, true], ["include/luil 중립 헤더", 19065, true], ["src/host", 7094, true], ["src/text", 5269, true], ["src/theme", 574, true],
       ["src/win32", 26137, false], ["src/macos", 15326, false], ["src/android", 8785, false], ["src/ios", 7795, false],
     ];
     const max = Math.max(...ROWS.map((r) => r[1]));

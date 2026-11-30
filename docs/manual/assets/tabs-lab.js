@@ -175,12 +175,12 @@
   function demoMove(keys, moved, target, side) {
     if (moved === target) return { keys: keys.slice(), revealed: false };
     const from = keys.indexOf(moved);
-    if (from < 0) return { keys: keys.slice(), revealed: false };
+    // 옮길 탭이나 대상 탭이 그 사이 닫혔으면 옮기지 않는다 (examples/demo/tabs_page.cpp의 tab_reorder_intent 갈래)
+    if (from < 0 || keys.indexOf(target) < 0) return { keys: keys.slice(), revealed: false };
     const next = keys.slice();
     next.splice(from, 1);
     let at = next.indexOf(target);
-    if (at < 0) at = next.length;
-    else if (side === "after") at += 1;
+    if (side === "after") at += 1;
     next.splice(at, 0, moved);
     return { keys: next, revealed: true };
   }

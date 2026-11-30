@@ -176,8 +176,8 @@ constexpr std::u8string_view fonts[] { u8"Noto Sans", u8"Noto Serif", u8"D2Codin
             <li><code>down_opens</code>는 ↓가 달리 쓰이지 않는 자리에만 참으로 준다. 이 예는 ↓로도 열기로 했다.</li>
             <li>처리기는 포커스 요소에서 root 쪽으로 묻는 키 처리기 단계에서 돈다. 텍스트 칸·값·그룹의 키 다음이다. 목록이 열려 메뉴가 서 있는 동안에는 메뉴 경로가 먼저 키를 가져가므로 처리기에 오지 않는다. "열려 있으면 삼킨다"는 메뉴가 아닌 popup을 위한 갈래다.</li>
             <li>포커스 떠남 액션은 열린 동안만 단다. 밖 누름은 플랫폼의 popup 닫힘이 이미 받지만, Tab·보조 기술로 옮긴 포커스는 거기 오지 않기 때문이다. 밖 누름이 popup의 닫힘과 겹쳐 <code>set_open(false)</code>가 두 번 올 수 있다. 목표 상태를 나르는 메시지라 결과가 같다.</li>
-            <li>창의 비활성화(Alt+Tab)는 포커스 떠남이 아니다. 이 액션은 Alt+Tab에 닫지 않는다.</li>
-            <li><code>placeholder</code>가 보조 기술이 읽는 이름이 된다. <code>set_access_name</code>은 드롭다운에 쓰이지 않는다.</li>
+            <li>창의 비활성화(Alt+Tab)는 포커스 떠남이 아니다. 이 액션은 Alt+Tab에 서지 않는다. 목록 popup의 닫힘은 별개라 3단계의 <code>dismiss</code>가 받는다.</li>
+            <li><code>placeholder</code>가 보조 기술이 읽는 이름이 된다. placeholder를 비우면 <code>set_access_name</code>으로 단 이름이 읽힌다. 이 예는 placeholder를 주므로 그것이 이름이다.</li>
           </ul>
         </div>
 
@@ -224,7 +224,7 @@ constexpr std::u8string_view fonts[] { u8"Noto Sans", u8"Noto Serif", u8"D2Codin
           <ul>
             <li>포커스가 닫힌 칸에 있을 때 Alt+↓·F4·↓가 목록을 연다. Shift·Ctrl·Meta가 함께 눌린 키와 Alt+F4는 열지 않는다.</li>
             <li>열린 동안 같은 키를 눌러도 앱의 단축키로 새지 않는다.</li>
-            <li>목록이 열린 채 Tab을 누르면 목록이 닫힌다. Alt+Tab으로 다른 창을 잠깐 보면 닫히지 않는다.</li>
+            <li>목록이 열린 채 Tab을 누르면 목록이 닫힌다. Alt+Tab으로 다른 창을 잠깐 보면 포커스 떠남 액션은 서지 않지만, 3단계의 <code>dismiss</code>가 계기를 가리지 않아(<code>activation_changed</code>) 목록은 닫힌다.</li>
             <li>칸을 창 아래쪽에 두고 열면 목록이 칸 위로 뒤집힌다.</li>
           </ul>
         </div>

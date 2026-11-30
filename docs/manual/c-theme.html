@@ -479,13 +479,13 @@ namespace sample {
                 <tbody>
                   <tr><td><code>appearance_settings::theme</code></td><td><code>system</code></td><td>테마 선호. 고대비는 선호가 아니라 OS 상태다</td></tr>
                   <tr><td><code>appearance_settings::accent_id</code></td><td><code>default_accent_id</code> (빌드 기본 <code>mint</code>)</td><td>키 컬러 id. 목록에 없으면 그리기만 기본색이고 저장된 값은 그대로다</td></tr>
-                  <tr><td><code>appearance_overrides::theme</code> · <code>accent_id</code></td><td>빈 값 (<code>std::optional</code>)</td><td>좁은 범위의 덮어쓰기. 값이 있는 칸만 <code>apply_overrides</code>가 바꾼다</td></tr>
+                  <tr><td><code>appearance_overrides::theme</code> · <code>accent_id</code></td><td>빈 값 (<code>std::optional</code>)</td><td>좁은 범위의 덮어쓰기. 값이 있는 칸만 <code>apply_overrides</code>가 바꾼다. 빈 키 컬러 id는 값으로 치지 않는다</td></tr>
                   <tr><td><code>font_settings::ui_family</code> · <code>code_family</code></td><td>빈 문자열 (내장 폰트)</td><td>UI·고정폭 폰트 가족. 설치되지 않은 이름도 값은 그대로 두고 표시만 내장 폰트다. 스타일이 아니라 사용자 설정이다(<code>ui_frame::fonts</code>)</td></tr>
                   <tr><td><code>theme_preference_name</code> · <code>parse_theme_preference</code></td><td>—</td><td>JSON에 적는 이름 <code>"system"</code>·<code>"light"</code>·<code>"dark"</code>의 왕복. 모르는 이름이면 거짓이고 대상은 그대로다(<code>tests/ui_theme_tests.cpp:524</code>)</td></tr>
                 </tbody>
               </table>
             </div>
-            <div class="prose"><p><code>appearance_overrides</code>·<code>font_overrides</code>·<code>apply_overrides</code>는 저장소의 라이브러리·예제·test 어디에서도 쓰지 않는다. <code>ui_frame</code>에도 보조 창 <code>ui_window</code>에도 덮어쓰기 칸이 없다. 앱이 합친 결과를 <code>ui_frame::appearance</code>에 싣는 데 쓰는 도구다.</p></div>
+            <div class="prose"><p><code>appearance_overrides</code>·<code>font_overrides</code>·<code>apply_overrides</code>는 저장소의 라이브러리와 예제 어디에서도 쓰지 않는다. test도 <code>appearance_overrides</code>의 빈 키 컬러 id 한 곳(<code>tests/ui_theme_tests.cpp:538-552</code>)뿐이고, <code>font_overrides</code>는 어디에서도 쓰이지 않는다. <code>ui_frame</code>에도 보조 창 <code>ui_window</code>에도 덮어쓰기 칸이 없다. 앱이 합친 결과를 <code>ui_frame::appearance</code>에 싣는 데 쓰는 도구다.</p></div>
           </section>
           <section data-tab="OS 상태">
             <div class="code" data-lang="cpp" data-src="include/luil/theme/ui_theme.h:11-20,340-353" data-path="include/luil/theme/ui_theme.h" data-start="11"><script type="text/plain">
@@ -1014,11 +1014,11 @@ namespace sample {
           <dt>확인</dt><dd>고대비에서 그 자리가 알파 없이 온전한 시스템 색으로 그려진다.</dd>
         </dl>
 
-        <h3>빈 문자열의 키 컬러 덮어쓰기가 기본색이 된다</h3>
+        <h3>빈 문자열로 덮어써도 키 컬러가 바뀌지 않는다</h3>
         <dl class="fix">
-          <dt>원인</dt><dd>헤더 주석은 빈 문자열을 정의로 보지 않는다고 한다. 코드의 <code>apply_overrides</code>와 <code>empty()</code>는 값이 있는지만 본다(<code>src/theme/appearance.cpp:6</code>, <code>:14</code>). <code>accent_id = u8""</code>인 덮어쓰기는 유효 id를 빈 문자열로 바꾸고, 그리기는 기본색으로 물러선다. 코드를 읽은 결론이고 이 덮어쓰기 도구는 저장소 어디서도 쓰지 않는다.</dd>
-          <dt>해결</dt><dd>덮어쓰지 않으려면 <code>std::optional</code>을 비워 둔다.</dd>
-          <dt>확인</dt><dd><code>apply_overrides(base, { .accent_id = u8"" }).accent_id</code>가 빈 문자열이다.</dd>
+          <dt>원인</dt><dd>덮어쓰기의 빈 색 id는 정의로 보지 않는다. <code>appearance_overrides::accent_id</code>가 빈 문자열이면 <code>empty()</code>가 참이고, <code>apply_overrides</code>는 앱 설정의 키 컬러를 그대로 둔다 (<code>src/theme/appearance.cpp:7</code>, <code>:15</code>, <code>tests/ui_theme_tests.cpp:538-552</code>).</dd>
+          <dt>해결</dt><dd>덮어쓸 키 컬러는 카탈로그의 id나 <code>system</code>으로 준다. 덮어쓰지 않으려면 <code>std::optional</code>을 비워 두거나 빈 문자열을 준다. 기본 키 컬러로 돌리려면 <code>default_accent_id</code>를 명시한다.</dd>
+          <dt>확인</dt><dd><code>apply_overrides(base, { .accent_id = u8"" }).accent_id</code>가 <code>base.accent_id</code>와 같다.</dd>
         </dl>
 
         <h3 id="faq">자주 묻는 질문</h3>

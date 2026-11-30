@@ -92,7 +92,7 @@
 </script></div>
         <div class="prose">
           <ul>
-            <li><code>wrap_element</code>의 <code>add</code>는 자식만 받는다. 크기는 설정이 정하므로 길이를 넘기는 자리가 없다. 담은 순서가 줄을 채우는 순서다.</li>
+            <li><code>wrap_element</code>의 <code>add</code>는 자식만 받는다. 크기는 설정이 정하므로 길이를 넘기는 자리가 없다. 담은 순서가 줄을 채우는 순서다. <code>nullptr</code>를 넘기면 아무것도 담지 않고(grid·layer와 같다) 칸도 차지하지 않는다.</li>
             <li>견본의 id에 그 색의 키를 넣어 서로 다르게 한다. 눌림 액션을 다는 <code>set_action</code>의 factory는 input thread에서 돌므로, 앱 상태를 참조로 잡지 않고 필요한 값(<code>id</code>)을 복사해 잡는다 (<a class="xref" href="threads.html">스레드 모델</a>).</li>
             <li>견본에는 툴팁과 손 모양 커서를 단다. 데스크톱에서는 툴팁으로 이름이 보이지만 손가락에는 호버가 없어서, 이 페이지는 고른 색의 이름을 따로 글로 적어 둔다.</li>
             <li>숨긴 항목도 자리를 그대로 차지한다. 자리까지 빼려면 그 frame에서 담지 않는다.</li>

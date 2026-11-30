@@ -578,7 +578,7 @@ TEST_CASE("A grid flexible column at its minimum takes room from the other flexi
           <details class="faq"><summary>두 열에 걸쳐 놓으려면?</summary><div class="faq-a"><p class="faq-short"><code>.column_span = 2</code>를 준다.</p><p>걸친 자식은 맞춤 열을 넓히지 않는다. 0을 주면 1로 본다.</p></div></details>
           <details class="faq"><summary>칸 안에서 자식을 가운데나 끝에 두려면?</summary><div class="faq-a"><p class="faq-short"><code>.horizontal</code>과 <code>.vertical</code>에 정렬을 준다.</p><p><code>stretch</code>가 아니면 자식이 원하는 크기에 서고, 그 크기는 칸보다 크지 않다.</p></div></details>
           <details class="faq"><summary>열과 행의 간격을 따로 줄 수 있나?</summary><div class="faq-a"><p class="faq-short">있다. <code>column_spacing</code>과 <code>row_spacing</code>다.</p></div></details>
-          <details class="faq"><summary><code>nullptr</code>를 담아도 되나?</summary><div class="faq-a"><p class="faq-short">그리드는 거른다.</p><p><code>add</code>가 <code>nullptr</code>를 무시한다. 같은 일을 스택과 랩에 하면 그리다가 죽는다.</p></div></details>
+          <details class="faq"><summary><code>nullptr</code>를 담아도 되나?</summary><div class="faq-a"><p class="faq-short">그리드는 거른다.</p><p><code>add</code>가 <code>nullptr</code>를 무시한다. 스택과 랩의 <code>add</code>도 같다. 아무것도 담지 않고, 스택은 자리도 남기지 않는다. 자리만 비우려면 스택의 <code>add_gap</code>을 쓴다.</p></div></details>
           <details class="faq"><summary>스크롤되는 큰 격자는?</summary><div class="faq-a"><p class="faq-short">그리드는 흘리지 않고 가상화하지도 않는다.</p><p>항목이 많으면 <a class="xref" href="c-virtual-list.html#overview">가상 리스트</a>의 격자 모드를 쓴다. 적은 수라면 그리드를 <a class="xref" href="c-scroll-view.html#overview">스크롤 뷰</a>의 내용으로 담을 수 있다. 내용 높이는 앱이 센다.</p></div></details>
         </div>
       </section>
