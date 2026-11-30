@@ -59,7 +59,7 @@ namespace demo {
         // 막대(슬라이더·진행률)가 차지하는 폭이다 (논리 픽셀).
         // 카드 폭을 다 채우지 않는다 — 막대가 길수록 한 칸의 값이 흐려지고 손잡이까지 멀어진다.
         constexpr float bar_width { 360.0f };
-        // 기능 색인은 카드를 세 줄로 놓아야 하므로 다른 페이지보다 넓게 둔다.
+        // 기능 색인은 카드를 세 열로 놓아야 하므로 다른 페이지보다 넓게 둔다.
         constexpr float overview_max_width { 960.0f };
 
         // 별점 줄의 평균이다. 표시 전용이라 앱 상태가 아니라 정해진 값이다.
@@ -587,12 +587,17 @@ namespace demo {
         page.gap(24.0f);
 
         // 가지 단위 팔레트: 안의 기본 컨트롤을 옅게 그린다 (잠긴 판·미리 보기). 고대비에서는 바꾸지 않는다.
+        //  - 강조 단추(`text_button_visual::accent`)는 옅은 강조 바탕(`soft_button_*`)과 강조 글자색
+        //    (`accent_emphasis_foreground`)을 읽고, 채운 기본 단추는 `accent`·`accent_hover`를 읽는다. 둘 다 옅게 한다.
         luil::palette_scope_config faded {};
         faded.palette = [](luil::ui_color_palette colors, luil::color_theme) {
             colors.primary_foreground = luil::with_alpha(colors.primary_foreground, 0.55f);
             colors.secondary_foreground = luil::with_alpha(colors.secondary_foreground, 0.55f);
             colors.accent = luil::with_alpha(colors.accent, 0.45f);
             colors.accent_hover = luil::with_alpha(colors.accent_hover, 0.45f);
+            colors.soft_button_background = luil::with_alpha(colors.soft_button_background, 0.45f);
+            colors.soft_button_hover_background = luil::with_alpha(colors.soft_button_hover_background, 0.45f);
+            colors.accent_emphasis_foreground = luil::with_alpha(colors.accent_emphasis_foreground, 0.55f);
             return colors;
         };
         auto faded_scope { std::make_unique<luil::palette_scope_element>(luil::ui_element_id { kind_layout, u8"gallery/faded" }, std::move(faded)) };

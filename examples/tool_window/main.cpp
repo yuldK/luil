@@ -39,8 +39,10 @@ namespace tool {
     {
     };
 
+    // 바라는 고정 상태다. 뒤집자는 메시지가 아니라 목표 값을 나른다 — 한 frame에 두 번 와도 같은 상태가 된다.
     struct pin_intent
     {
+        bool pinned { false };
     };
 
     struct detail_intent
@@ -122,9 +124,9 @@ namespace tool {
             }
             if (const auto* const metrics { message.get<metrics_intent>() }; metrics != nullptr)
                 metrics_ = *metrics;
-            else if (message.get<pin_intent>() != nullptr)
+            else if (const auto* const pin { message.get<pin_intent>() }; pin != nullptr)
             {
-                pinned_ = pinned_ == false;
+                pinned_ = pin->pinned;
                 log(std::string { "pinned " } + (pinned_ ? "1" : "0"));
             }
             else if (const auto* const detail { message.get<detail_intent>() }; detail != nullptr)
@@ -173,7 +175,7 @@ namespace tool {
                 .key = u8"pin",
                 .glyph = pinned_ ? luil::codicons::icon_pinned : luil::codicons::icon_pin,
                 .tooltip = pinned_ ? u8"Unpin" : u8"Keep on top",
-                .action = luil::make_message_action(pin_intent {}),
+                .action = luil::make_message_action(pin_intent { pinned_ == false }),
             });
             const float caption_height { luil::caption_element::height_for(caption_config) * scale };
             auto caption { std::make_unique<luil::caption_element>(caption_config) };
@@ -218,11 +220,13 @@ namespace tool {
                 lines->add(make_label(u8"detail-body", u8"This card stands beside the window."), 18.0f);
                 popup.tree = make_popup_tree(popup.width, popup.height, scale, std::move(lines));
                 const bool from_dwell { dwell_ && detail_ == false };
+                // 남기려면 빈 액션(std::monostate)을 돌려준다. 빈 `app_message`는 메시지 하나로 나가 그 frame에 "닫자고 했다"로
+                // 남고 Esc를 삼킨다 (`take_popup_dismiss_action`).
                 popup.dismiss = [from_dwell](const luil::popup_dismiss_reason reason) -> luil::input_action {
                     if (from_dwell)
-                        return luil::app_message {};
+                        return {};
                     if (reason == luil::popup_dismiss_reason::surface_moved || reason == luil::popup_dismiss_reason::surface_resized)
-                        return luil::app_message {};
+                        return {};
                     return luil::app_message { detail_intent { false } };
                 };
                 popup.placed = [](const luil::rect_f& bounds) { return luil::app_message { placed_intent { u8"detail", bounds } }; };

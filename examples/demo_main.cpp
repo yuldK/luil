@@ -931,8 +931,12 @@ namespace demo {
                 // 검사기는 페이지의 상태 하나로 켠다. 어느 페이지를 보든 켠 채 다른 페이지를 들여다볼 수 있다.
                 frame->inspector = inspector_.config();
                 // 코드 글꼴은 이름을 줘야 고정폭이 된다. 비워 두면 내장 UI 글꼴이다 (appearance.h).
-                // 변경 작업대의 차이 보기가 이 글꼴로 열을 맞춘다. Windows에 늘 있는 Consolas다.
+                // 변경 작업대의 차이 보기가 이 글꼴로 열을 맞춘다. 플랫폼마다 늘 있는 고정폭 가족이다.
+#if defined(__APPLE__)
+                frame->fonts.code_family = u8"Menlo";
+#else
                 frame->fonts.code_family = u8"Consolas";
+#endif
                 // 크기·최대화의 복원과 창 페이지의 끝 옮기기다. 복원의 자리는 창을 만들 때 이미 잡았다 (wWinMain).
                 // 요청은 revision이 바뀔 때만 적용되므로 매 frame 같은 값을 실어도
                 // 창은 한 번만 움직인다.
@@ -1453,12 +1457,20 @@ namespace demo {
                 // 읽기 전용 안내 칸에 초점이 있는 채 닿은 Ctrl+Z·Ctrl+Y다. 칸이 삼키지 않고 넘긴 키를 기본 페이지가 센다.
                 if (const auto undo { readonly_undo_key_of(event, snapshot, kind_link_view_input) }; undo.has_value())
                     return { luil::make_app_action(*undo) };
-                // 팔레트를 여는 단축키와 팔레트 명령의 단축키(Ctrl+B)다. 팔레트에 보이는 단축키 열과 같은 명령표로 맞춘다.
-                if (luil::chord_of(event) == palette_shortcut)
-                    return { luil::make_app_action(palette_open_intent {}) };
-                // 검사기를 켜고 끈다. 검사기 페이지의 단추와 같은 메시지다.
-                if (luil::chord_of(event) == inspector_shortcut)
+                // 팔레트를 여는 단축키와 검사기를 켜고 끄는 단축키다. 검사기는 검사기 페이지의 단추와 같은 메시지다.
+                //  - `match_command`로 맞춘다. `chord_of`를 견주면 조합에 없는 수정자(macOS의 Control, Windows 키)가
+                //    섞인 키도 같은 조합으로 읽힌다.
+                static const luil::app_command shell_shortcuts[] {
+                    { .id = u8"palette", .shortcut = palette_shortcut },
+                    { .id = u8"inspector", .shortcut = inspector_shortcut },
+                };
+                if (const auto shell { luil::match_command(shell_shortcuts, event, luil::command_scope::window) }; shell.has_value())
+                {
+                    if (*shell == u8"palette")
+                        return { luil::make_app_action(palette_open_intent {}) };
                     return { luil::make_app_action(inspector_command_intent { inspector_command::toggle }) };
+                }
+                // 팔레트 명령의 단축키(Ctrl+B)다. 팔레트에 보이는 단축키 열과 같은 명령표로 맞춘다.
                 if (const auto id { luil::match_command(palette_commands(), event, luil::command_scope::window) }; id.has_value())
                     return { luil::make_app_action(palette_run_intent { *id }) };
                 return tabs_page::route_key(tree, event);
