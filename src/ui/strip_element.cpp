@@ -14,8 +14,10 @@ namespace luil {
 
     void strip_element::set_content(std::unique_ptr<ui_element> content)
     {
+        // 다시 부르면 앞의 내용을 갈아 끼운다.
+        const ui_element* const previous { content_ };
         content_ = content.get();
-        add_child(std::move(content));
+        replace_child(previous, std::move(content));
     }
 
     void strip_element::set_content_width(const float width) noexcept

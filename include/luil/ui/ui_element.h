@@ -1499,6 +1499,10 @@ namespace luil {
 
     protected:
         void add_child(std::unique_ptr<ui_element> child);
+        // 내용을 하나만 담는 element의 `set_content`가 앞의 내용을 갈아 끼운다.
+        //  - `previous`가 자식이면 빼고, `child`가 nullptr이 아니면 담는다.
+        //  - 앞의 내용을 남겨 두면 배치되지 않은 채 그려지고 눌린다.
+        void replace_child(const ui_element* previous, std::unique_ptr<ui_element> child);
         void draw_children(draw_context& context, const interaction_snapshot& interaction) const;
 
     private:

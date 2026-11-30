@@ -802,6 +802,14 @@ namespace luil {
         children_.push_back(std::move(child));
     }
 
+    void ui_element::replace_child(const ui_element* const previous, std::unique_ptr<ui_element> child)
+    {
+        if (previous != nullptr)
+            std::erase_if(children_, [previous](const std::unique_ptr<ui_element>& current) { return current.get() == previous; });
+        if (child != nullptr)
+            children_.push_back(std::move(child));
+    }
+
     draw_context derive_draw_context(const draw_context& context, const ui_color_palette& palette, const float scale) noexcept
     {
         // 새 필드를 더하면 여기에도 더한다. 문맥을 필드마다 짓는 라이브러리 안의 자리는 이것뿐이다.
