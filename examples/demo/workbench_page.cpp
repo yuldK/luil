@@ -1449,7 +1449,14 @@ namespace demo {
             submenu_y += luil::menu_row_height();
         }
 
-        const auto dismiss = [](luil::win32::popup_dismiss_reason) { return luil::make_app_action(workbench_menu_close_intent {}); };
+        const auto dismiss = [](luil::popup_dismiss_reason) { return luil::make_app_action(workbench_menu_close_intent {}); };
+        // 하위 메뉴의 Esc는 그 한 단계만 닫는다. host는 Esc를 맨 위 자식 popup의 닫힘으로 먼저 보내므로, 여기서 전체 닫기를
+        // 내면 메뉴가 통째로 닫힌다. 그 밖의 계기(밖 누름·창 이동)는 메뉴 전체를 닫는다.
+        const auto child_dismiss = [](const luil::popup_dismiss_reason reason) {
+            if (reason == luil::popup_dismiss_reason::escape_key)
+                return luil::make_app_action(workbench_submenu_intent {});
+            return luil::make_app_action(workbench_menu_close_intent {});
+        };
         popups.push_back(luil::make_menu_popup(
             std::move(menu), { .id = u8"workbench-menu", .x = menu_x_ / scale, .y = menu_y_ / scale, .width = workbench_menu_width, .scale = scale, .dismiss = dismiss }));
         if (submenu_ == sort_submenu)
@@ -1463,7 +1470,7 @@ namespace demo {
             child.parent_surface = u8"workbench-menu";
             child.anchor_key = std::u8string { sort_submenu };
             popups.push_back(luil::make_menu_popup(std::move(child),
-                { .id = u8"workbench-sort-menu", .anchor = u8"workbench-menu", .x = workbench_menu_width, .y = submenu_y - luil::menu_padding, .scale = scale, .dismiss = dismiss }));
+                { .id = u8"workbench-sort-menu", .anchor = u8"workbench-menu", .x = workbench_menu_width, .y = submenu_y - luil::menu_padding, .scale = scale, .dismiss = child_dismiss }));
         }
         return popups;
     }

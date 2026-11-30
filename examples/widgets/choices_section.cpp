@@ -34,10 +34,9 @@ namespace widgets {
         fruit.name = u8"과일";
         // 높이는 정적 사이저가 알려 준다 (논리 픽셀). 배치 길이에 같은 값을 쓴다.
         const float fruit_height { luil::choice_group_element::height_for(fruit) };
-        auto fruit_group { std::make_unique<luil::choice_group_element>(fruit) };
 
         // 접이식 그룹: 접힘 상태와 내용 높이를 설정으로 받는다.
-        // 접혀 있으면 내용이 tree에 들어가지 않아 보이지도 눌리지도 않는다.
+        // 접혀 있으면 내용이 tree에 들어가지 않아 보이지도 눌리지도 않는다. 그때는 내용을 짓지도 않는다.
         luil::group_config advanced {};
         advanced.owner = u8"choices";
         advanced.title = state.choices_collapsed ? u8"과일 고르기 (접힘 — 눌러서 펼친다)" : u8"과일 고르기";
@@ -45,7 +44,7 @@ namespace widgets {
         advanced.toggle = luil::make_message_action(collapse_intent {});
         advanced.content_height = fruit_height;
         const float group_height { luil::group_element::height_for(advanced) };
-        auto group { std::make_unique<luil::group_element>(advanced, state.choices_collapsed ? nullptr : std::move(fruit_group)) };
+        auto group { std::make_unique<luil::group_element>(advanced, state.choices_collapsed ? nullptr : std::make_unique<luil::choice_group_element>(fruit)) };
 
         // 토글 묶음: 같은 choice_group을 모양만 바꿔 쓴다.
         luil::choice_group_config view {};

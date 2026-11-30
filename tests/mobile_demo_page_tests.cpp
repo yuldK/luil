@@ -2120,6 +2120,18 @@ TEST_CASE("A tab dropped on another on the mobile tab page takes that tab's plac
     REQUIRE(left_of(1) < left_of(3));
 }
 
+TEST_CASE("The mobile tab bar has a name and closing every tab leaves no tab selected", "[mobile-demo][tabs]")
+{
+    mobile_demo::tabs_page page {};
+    for (int number = 1; number <= 8; ++number)
+        deliver(page, mobile_demo::tab_close_intent { u8"tab-" + mobile_demo::to_u8(number) });
+    const luil::ui_tree tree { luil::make_arranged_tree(page.build(400.0f, 800.0f, 1.0f), { 0.0f, 0.0f, 400.0f, 800.0f }, 1.0f) };
+    const auto bars { tree.ids_of_kind(luil::ui_element_kind::tab_bar) };
+    REQUIRE(bars.size() == 1u);
+    REQUIRE(tree.find(bars.front())->accessibility().name == u8"문서 탭");
+    REQUIRE(tree.find({ luil::ui_element_kind::tab, u8"tab-1" }) == nullptr);
+}
+
 TEST_CASE("A new reorder after an undo clears the redo side and a reorder that moves nothing is not a step", "[mobile-demo][lists][undo]")
 {
     mobile_demo::lists_page page {};

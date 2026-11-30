@@ -133,6 +133,8 @@ namespace mobile_demo {
         // 넘친 레인을 손가락으로 옆으로 쓸어 넘긴다. 휠과 같은 메시지다.
         bar_config.scroll = [](const float value) { return luil::make_app_action(tab_scroll_intent { value }); };
         auto bar { std::make_unique<luil::tab_bar_element>(std::move(bar_config)) };
+        // 보조 기술이 탭 목록을 이름으로 읽는다. 이름이 없으면 "탭 목록"만 들린다.
+        bar->set_access_name(u8"문서 탭");
         bar_ = bar.get();
 
         luil::stack_config config {};
@@ -171,8 +173,9 @@ namespace mobile_demo {
                 continue;
             const bool was_selected { selected_ == position->key };
             position = tabs_.erase(position);
-            if (was_selected && tabs_.empty() == false)
-                selected_ = (position != tabs_.end() ? position : tabs_.end() - 1)->key;
+            // 마지막 탭까지 닫으면 고른 것도 비운다 (데스크톱 데모와 같다). 닫힌 탭의 키를 고른 채로 남기지 않는다.
+            if (was_selected)
+                selected_ = tabs_.empty() ? std::u8string {} : (position != tabs_.end() ? position : tabs_.end() - 1)->key;
             break;
         }
     }

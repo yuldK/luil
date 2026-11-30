@@ -290,6 +290,13 @@ namespace mobile_demo {
         frame->device = device_.request();
         // 검사기도 앱 상태 하나로 켠다. 켠 채 다른 페이지를 들여다볼 수 있다.
         frame->inspector = inspector_.config();
+        // 코드 글꼴은 이름을 줘야 고정폭이 된다. 비워 두면 UI 글꼴(비례폭)로 그려 코드 칸의 열이 맞지 않는다.
+        //  - iOS는 늘 있는 Menlo, Android는 시스템 글꼴 목록(fonts.xml)의 monospace 가족이다.
+#if defined(__APPLE__)
+        frame->fonts.code_family = u8"Menlo";
+#else
+        frame->fonts.code_family = u8"monospace";
+#endif
         // popup은 이번 frame에서 배치된 element의 자리를 쓴다. 보이는 페이지의 것만 단다.
         if (shown == page_tabs)
             frame->popups = tabs_.make_popups(scale);

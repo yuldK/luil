@@ -182,7 +182,8 @@ namespace demo {
                 return tabs_.end();
             };
             const auto moved { find(reorder->moved) };
-            if (moved == tabs_.end())
+            // 대상 탭이 그 사이 닫혔으면 옮기지 않는다. 지운 뒤에 찾으면 못 찾은 `end()`에 끼워 목록 끝으로 간다.
+            if (moved == tabs_.end() || find(reorder->target) == tabs_.end())
                 return true;
             const tab_entry entry { *moved };
             tabs_.erase(moved);
@@ -355,6 +356,8 @@ namespace demo {
         // 넘친 레인을 손가락으로 옆으로 쓸어 넘긴다. 휠과 같은 메시지다.
         bar_config.scroll = [](const float value) { return luil::make_app_action(tab_scroll_intent { value }); };
         auto bar { std::make_unique<luil::tab_bar_element>(std::move(bar_config)) };
+        // 보조 기술이 탭 목록을 이름으로 읽는다. 이름이 없으면 "탭 목록"만 들린다.
+        bar->set_access_name(u8"문서 탭");
         bar_ = bar.get();
 
         luil::stack_config config {};

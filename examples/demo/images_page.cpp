@@ -369,6 +369,9 @@ namespace demo {
         row->add(std::move(copy), clipboard_button_width);
         auto paste_button { std::make_unique<luil::text_button_element>(luil::ui_element_id { kind_image_preview, u8"clipboard-paste" }, luil::text_button_config { .text = u8"그림 붙여넣기" }) };
         paste_button->set_action(luil::ui_trigger::left_click, luil::make_message_action(image_clipboard_paste_intent {}));
+        // 클립보드에 그림이 없다고 알려 왔으면 끈다 (`clipboard_change::has_image`). 알림이 아직 없거나 알리지 않는
+        // 플랫폼이면 켜 둔다 — 눌러 보기 전에는 모른다.
+        paste_button->set_enabled(clipboard_has_image_.value_or(true));
         row->add(std::move(paste_button), clipboard_button_width);
 
         std::u8string has_image { u8"클립보드 그림: 알림 전" };
