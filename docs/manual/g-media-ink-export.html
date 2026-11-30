@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>잉크를 PNG로 내보내기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — render_ink_image가 획 묶음을 투명 바탕의 이미지 한 장으로 펴고, encode_png가 PNG 바이트로 바꾸고, 같은 이미지를 클립보드에 넣는 요청에도 싣는다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-media-ink-export">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>잉크를 PNG로 내보내기</h1>
+      <p class="summary"><code>render_ink_image</code>가 획 묶음을 투명 바탕의 이미지 한 장으로 펴고, <code>encode_png</code>가 그 이미지를 PNG 바이트로 바꾼다. 같은 이미지를 클립보드에 넣는 요청에도 싣는다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-ink-canvas.html">잉크 캔버스</a> · <a class="xref" href="c-image.html">이미지</a></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="g-media-ink.html">잉크 캔버스 만들기</a></dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head">
+          <h2>만들 것</h2>
+          <p class="lede">600 × 400 논리 픽셀의 판에 그린 획을 배율 2로 1200 × 800 픽셀 이미지로 펴서, PNG 바이트와 클립보드 요청을 만든다.</p>
+        </header>
+        <div class="prose">
+          <p>획 묶음(<code>ink_layer</code>)은 앱 상태에 있으므로 내보내기는 앱이 한다. <code>render_ink_image</code>가 묶음을 바탕이 투명한 <code>ui_image</code> 한 장으로 만들고, 나머지는 이미지 저장·복사와 같다. 이 가이드는 두 갈래를 만든다. 하나는 PNG 바이트(파일에 쓰거나 업로드한다), 하나는 그 이미지를 클립보드에 넣는 요청이다.</p>
+          <p>저장 형식(점 목록)은 앱이 고른다. 획을 ISF나 SVG로 내보내는 일은 범위 밖이다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head">
+          <h2>준비할 것</h2>
+          <p class="lede">앱 상태의 획 묶음과 네 헤더, 그리고 부를 thread가 필요하다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li>앱 상태에 <code>ink_layer</code>가 있어야 한다. 캔버스를 만들어 획을 쌓는 일은 <a class="xref" href="g-media-ink.html">잉크 캔버스 만들기</a>에서 끝낸다.</li>
+            <li>헤더는 <code>luil/ui/ink.h</code>(<code>render_ink_image</code>), <code>luil/ui/image_encode.h</code>(<code>encode_png</code>), <code>luil/ui/ui_events.h</code>(<code>clipboard_data_copy_request</code>), <code>luil/theme/ui_theme.h</code>(팔레트)다.</li>
+            <li>logic thread나 worker에서 부른다. 인코딩은 동기 CPU 작업이라 큰 이미지는 수십 ms가 걸린다. 창·GPU·COM은 필요 없다. 진행 이벤트는 없고, 결과는 반환값과 오류 값이다. 예외를 던지지 않는다.</li>
+            <li>내보낼 판의 크기(내용 논리 픽셀)와 배율을 앱이 정한다. 캔버스의 크기와 같을 필요는 없다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head">
+          <h2>단계</h2>
+          <p class="lede">크기와 배율을 정하고, 묶음을 이미지로 펴고, PNG로 바꾸고, 클립보드 요청을 짓는다.</p>
+        </header>
+
+        <h3>1. 내보낼 크기와 배율을 정한다</h3>
+        <div class="prose"><p>판의 크기는 내용 논리 픽셀이고, 배율이 그것을 이미지의 픽셀로 바꾼다. 배율 2면 600 × 400이 1200 × 800 픽셀이 된다.</p></div>
+        <div class="code" data-lang="cpp" data-label="내보낼 크기와 배율 (직접 작성)" data-compile="pre-export-size"><script type="text/plain">
+// 내보낼 판의 크기다 (내용 논리 픽셀). 배율 2면 1200×800 픽셀 이미지다.
+constexpr luil::size_f board { 600.0f, 400.0f };
+constexpr float export_scale { 2.0f };
+</script></div>
+        <script type="text/plain" id="pre-export-size" data-prelude>
+#include "luil/theme/ui_theme.h"
+#include "luil/ui/image_encode.h"
+#include "luil/ui/ink.h"
+#include "luil/ui/ui_events.h"
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <vector>
+namespace sample {
+/*SAMPLE*/
+}
+</script>
+
+        <h3>2. 획 묶음을 이미지로 편다</h3>
+        <div class="prose"><p>저장소의 테스트가 이 함수의 꼴을 보인다. 묶음과 크기, 배율, 팔레트를 주면 <code>ui_image</code>가 나온다. 단계 3과 4가 이 호출을 한다.</p></div>
+        <div class="code" data-lang="cpp" data-src="tests/ink_stroke_tests.cpp:275-285" data-path="tests/ink_stroke_tests.cpp" data-start="275"><script type="text/plain">
+TEST_CASE("Rendering an ink layer gives a transparent image of the asked size", "[ink][draw]")
+{
+    const luil::ui_color_palette palette { luil::color_palette_for(luil::color_theme::light) };
+    const luil::ink_layer layer { luil::ink_layer {}.with(luil::make_ink_stroke(1, { { 5.0f, 5.0f, 1.0f }, { 35.0f, 5.0f, 1.0f } }, { .width = 4.0f })) };
+    const luil::ui_image image { luil::render_ink_image(layer, { 40.0f, 10.0f }, 2.0f, palette) };
+    REQUIRE(image.valid());
+    REQUIRE(image.width() == 80);
+    REQUIRE(image.height() == 20);
+    REQUIRE(luil::render_ink_image(layer, { 0.0f, 10.0f }, 2.0f, palette).valid() == false);
+    REQUIRE(luil::render_ink_image(layer, { 40.0f, 10.0f }, std::numeric_limits<float>::quiet_NaN(), palette).valid() == false);
+}
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>이미지의 픽셀 크기는 <code>size × scale</code>을 올림한 값이다(<code>src/ui/ink.cpp:364-365</code>). 폭이나 높이가 0 이하이거나 배율이 유한한 양수가 아니면 빈 이미지다. 표면을 짓지 못해도 빈 이미지다. 성공은 <code>valid()</code>로 묻는다.</li>
+            <li>바탕은 투명하다. 색 없는 획은 넘긴 팔레트의 <code>primary_foreground</code>로 칠한다. 다크 테마에서 그렸어도 라이트 팔레트를 넘기면 밝은 바탕용 색으로 나온다. 색을 가진 획은 그 색 그대로다.</li>
+            <li>배율은 그릴 때 한 번 곱한다. 점은 내용 논리 픽셀로 남는다.</li>
+          </ul>
+        </div>
+
+        <h3>3. PNG 바이트로 바꾼다</h3>
+        <div class="prose"><p>이미지를 펴고 <code>encode_png</code>에 넘긴다. 빈 이미지가 나오면 PNG를 짓지 않고 앱이 오류를 적는다.</p></div>
+        <div class="code" data-lang="cpp" data-label="PNG로 (직접 작성)" data-compile="pre-export-png"><script type="text/plain">
+// logic thread(또는 worker)에서 부른다. 바탕은 투명하고, 색 없는 획은 이 팔레트의 primary_foreground다.
+[[nodiscard]] inline std::vector<std::uint8_t> export_png(const luil::ink_layer& strokes, std::u8string& error)
+{
+    const luil::ui_color_palette palette { luil::color_palette_for(luil::color_theme::light) };
+    const luil::ui_image picture { luil::render_ink_image(strokes, board, export_scale, palette) };
+    if (picture.valid() == false)
+    {
+        error = u8"bad export size or scale";
+        return {};
+    }
+    return luil::encode_png(picture, error);
+}
+</script></div>
+        <script type="text/plain" id="pre-export-png" data-prelude>
+#include "luil/theme/ui_theme.h"
+#include "luil/ui/image_encode.h"
+#include "luil/ui/ink.h"
+#include "luil/ui/ui_events.h"
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <vector>
+namespace sample {
+constexpr luil::size_f board { 600.0f, 400.0f };
+constexpr float export_scale { 2.0f };
+
+/*SAMPLE*/
+}
+</script>
+        <div class="prose">
+          <ul>
+            <li>팔레트는 앱이 고른다. 이 예는 라이트 팔레트로 고정해 어느 테마에서 그렸든 밝은 바탕용 색으로 내보낸다.</li>
+            <li><code>encode_png</code>는 실패를 예외가 아니라 값으로 알린다. 실패하면 빈 바이트와 <code>error</code>를 돌려주고, 성공하면 <code>error</code>를 건드리지 않는다.</li>
+            <li>PNG는 알파를 그대로 담으므로 바탕이 투명한 채 저장된다. JPEG는 알파가 없어 투명한 자리가 검정 위에 합성된다. 잉크를 JPEG로 저장하려면 흰 바탕에 그린 이미지를 넘긴다. 형식별 함수는 <a class="xref" href="g-media-encode.html">PNG·JPEG·WebP로 저장하기</a>에 있다.</li>
+          </ul>
+        </div>
+
+        <h3>4. 클립보드에 넣는 요청을 짓는다</h3>
+        <div class="prose"><p>같은 이미지를 <code>clipboard_data_copy_request</code>에 싣는다. 이미지는 <code>image</code>에, 미리 지은 PNG는 <code>png</code>에 둔다.</p></div>
+        <div class="code" data-lang="cpp" data-label="클립보드로 (직접 작성)" data-compile="pre-export-clip"><script type="text/plain">
+// 같은 이미지를 클립보드에 넣는 요청이다. 넣기는 `app_host::post_clipboard_request`가 UI thread로 나른다.
+[[nodiscard]] inline std::optional<luil::clipboard_data_copy_request> copy_request(const luil::ink_layer& strokes)
+{
+    const luil::ui_color_palette palette { luil::color_palette_for(luil::color_theme::light) };
+    luil::clipboard_data_copy_request request {};
+    request.image = luil::render_ink_image(strokes, board, export_scale, palette);
+    if (request.image.valid() == false)
+        return std::nullopt;
+    std::u8string error {};
+    request.png = luil::encode_png(request.image, error);
+    return request;
+}
+</script></div>
+        <script type="text/plain" id="pre-export-clip" data-prelude>
+#include "luil/theme/ui_theme.h"
+#include "luil/ui/image_encode.h"
+#include "luil/ui/ink.h"
+#include "luil/ui/ui_events.h"
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <vector>
+namespace sample {
+constexpr luil::size_f board { 600.0f, 400.0f };
+constexpr float export_scale { 2.0f };
+
+/*SAMPLE*/
+}
+</script>
+        <div class="prose">
+          <ul>
+            <li>클립보드 접근은 UI thread의 몫이다. 앱은 logic thread에서 이 요청을 <code>app_host::post_clipboard_request</code>로 넣는다. 넣은 결과는 돌아오지 않는다.</li>
+            <li><code>png</code>는 <code>image</code>가 있을 때만 Windows의 "PNG" 형식으로 그대로 들어간다. 앞 8바이트가 PNG 서명이 아니면 버려진다. <code>image</code>는 <code>CF_DIBV5</code>로 들어간다.</li>
+            <li>이미지를 넣지 못하는 플랫폼(Android)은 글과 HTML 칸만 넣는다. 버튼은 <code>ui_platform_capabilities::clipboard_image_copy</code>로 켜고 끈다. 클립보드 쪽의 전체 길은 <a class="xref" href="g-media-clipboard.html">클립보드로 이미지 복사하고 붙이기</a>에 있다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head">
+          <h2>결과 확인</h2>
+          <p class="lede">이 설명서를 쓰면서 앱을 돌려 보지는 않았다. 위의 조각은 공개 헤더에 대고 컴파일만 확인했다. 펴는 함수의 크기 규칙은 테스트가 잠근다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><strong>펴기</strong>(<code>tests/ink_stroke_tests.cpp:275-285</code>): 40 × 10 논리 픽셀을 배율 2로 펴면 유효한 이미지이고 폭 80, 높이 20이다. 폭이 0이거나 배율이 숫자가 아니면 이미지가 유효하지 않다. 단계 1의 값이면 1200 × 800이다.</li>
+            <li><strong>색</strong>: 색 없는 획이 넘긴 팔레트의 <code>primary_foreground</code>로 칠해지는 것은 코드에서 읽었다(<code>src/ui/ink.cpp:373</code>). 같은 규칙을 캔버스가 그릴 때 따르는 것은 테스트가 잠근다. 다크와 라이트 팔레트에서 각각 그 팔레트의 색이 나오고 둘은 다르다(<code>tests/ink_stroke_tests.cpp:223-273</code>의 끝부분).</li>
+            <li><strong>PNG</strong>: <code>encode_png</code>가 모든 픽셀과 알파를 그대로 담고, 앞 8바이트가 PNG 서명이며, 성공하면 <code>error</code>를 건드리지 않는 것은 <code>tests/image_encode_tests.cpp:92-107</code>이 잠근다. 잉크 이미지를 직접 인코딩해 푼 값을 견준 테스트는 저장소에 없다.</li>
+            <li><strong>클립보드</strong>: 이 가이드의 <code class="free">copy_request</code>를 돌린 테스트는 저장소에 없다. 요청 구조의 규칙은 <code>include/luil/ui/ui_events.h:719-740</code>의 주석에 있다.</li>
+          </ul>
+        </div>
+        <div class="prose">
+          <p>앱에서 확인하려면 내보낸 PNG를 이미지 뷰어에서 열어 크기가 1200 × 800이고 바탕이 투명한지 본다. 획이 없는 이미지가 나오면 묶음이 비었는지 먼저 본다. 이미지가 유효하지 않으면 크기와 배율이 양수이고 유한한지 본다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head">
+          <h2>다음에 볼 것</h2>
+          <p class="lede">이미지 저장·복사의 일반 길과 캔버스 상세가 이어진다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="g-media-encode.html">PNG·JPEG·WebP로 저장하기</a> — 형식별 인코더와 업로드 한도에 맞추는 법.</li>
+            <li><a class="xref" href="g-media-clipboard.html">클립보드로 이미지 복사하고 붙이기</a> — 복사 요청을 넣고 붙여넣은 이미지를 푸는 길.</li>
+            <li><a class="xref" href="g-media-ink.html">잉크 캔버스 만들기</a> — 이 가이드가 내보내는 획 묶음을 쌓는 쪽.</li>
+            <li><a class="xref" href="c-ink-canvas.html#usage">잉크 캔버스 — 사용 예</a> · <a class="xref" href="c-ink-canvas.html#config">설정</a> — <code>ink_style</code>의 칸과 내보내기 예.</li>
+            <li><a class="xref" href="c-image.html#config">이미지 — 설정</a> — <code>ui_image</code>와 인코딩의 상한.</li>
+          </ul>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

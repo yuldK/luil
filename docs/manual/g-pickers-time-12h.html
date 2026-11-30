@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>12시간제 타임 피커 만들기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — time_picker_element를 12시간제로 만든다. 시 칸이 1..12가 되고 오전·오후 버튼이 서며, 저장은 read_time_picker가 돌려주는 24시간제 값이다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-pickers-time-12h">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>12시간제 타임 피커 만들기</h1>
+      <p class="summary">시 칸이 1..12가 되고 오른쪽에 오전·오후 버튼이 서는 알람 시각 칸을 만든다. 오전·오후는 앱이 뒤집고, 저장하는 값은 <code>read_time_picker</code>가 돌려주는 24시간제 값이다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-time-picker.html">타임 피커</a> · <a class="xref" href="c-number-input.html">숫자 입력</a></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="g-pickers-time.html">시·분 타임 피커 만들기</a></dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head">
+          <h2>만들 것</h2>
+          <p class="lede">시·분 칸 곁에 오전·오후 버튼이 있는 알람 시각 칸이다. 화면은 12시간제이고 저장은 24시간제다.</p>
+        </header>
+        <figure class="c-preview g-preview"><img data-preview="time-picker" alt="시 칸 09, 쌍점, 분 칸 30이 한 줄에 있고, 각 칸 오른쪽 안에 위·아래 스핀 버튼이 있다. 그 오른쪽에 오전 버튼이 있다." width="320" height="180"></figure>
+        <div class="prose">
+          <p>시 칸은 1..12, 분 칸은 0..59다. 오른쪽에 폭 64의 오전·오후 버튼이 서고, 누를 때마다 글자가 "오전"과 "오후"로 바뀐다. 크기는 216 × 28(논리 px)이다. 처음 값은 07 : 30 오전이다.</p>
+          <p>저장하는 값은 24시간제다. 07 : 30 오전은 7시 30분, 오후면 19시 30분이다. 12 오전은 0시, 12 오후는 12시다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head">
+          <h2>준비할 것</h2>
+          <p class="lede">24시간제 타임 피커를 만든 앱에서 다른 점만 더한다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><strong>24시간제 가이드.</strong> 정책과 초안, <code>handle</code>의 뼈대는 <a class="xref" href="g-pickers-time.html">시·분 타임 피커 만들기</a>와 같다. 정책의 <code>text_target_of</code>가 <code>time_picker_hour</code>·<code>time_picker_minute</code> kind를 아래 1단계의 대상 번호 둘로 답하게 한다.</li>
+            <li><strong>한 화면에 하나.</strong> 타자를 받는 타임 피커는 한 화면에 하나만 둔다 (<a class="xref" href="g-pickers-time.html#before">24시간제 가이드의 준비할 것</a>).</li>
+            <li><strong>헤더.</strong> 아래 넷이다. 이 가이드의 코드는 모두 이 헤더와 표준 헤더만으로 컴파일된다.</li>
+          </ul>
+        </div>
+        <div class="code" data-lang="cpp" data-label="필요한 헤더 (직접 작성)" data-compile="pre-12h-inc"><script type="text/plain">
+#include "luil/ui/app_message.h"
+#include "luil/ui/number_input.h"
+#include "luil/ui/time_picker_element.h"
+#include "luil/ui/ui_interaction.h"
+
+#include <memory>
+#include <optional>
+#include <string>
+#include <utility>
+</script></div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head">
+          <h2>단계</h2>
+          <p class="lede">대상과 상태, 칸, <code>handle</code>, 저장 순서다. 저장소에 12시간제 예가 없어 직접 썼다.</p>
+        </header>
+
+        <h3 id="step-state">1. 편집 대상과 오전·오후 상태를 정하기</h3>
+        <div class="code" data-lang="cpp" data-label="알람의 편집 대상과 상태 (직접 작성)" data-compile="pre-12h-0"><script type="text/plain">
+    // 두 칸의 편집 대상이다. 앱 정책의 text_target_of가 time_picker_hour·time_picker_minute kind를 이 둘로 답한다.
+    constexpr luil::text_input_target target_alarm_hour { static_cast<luil::text_input_target>(60) };
+    constexpr luil::text_input_target target_alarm_minute { static_cast<luil::text_input_target>(61) };
+
+    // 오전·오후 버튼의 메시지다. 뒤집으라는 신호이고 담을 값이 없다.
+    struct alarm_period_intent
+    {
+    };
+
+    struct alarm_state
+    {
+        luil::text::text_edit_state hour { .text = u8"07" };
+        luil::text::text_edit_state minute { .text = u8"30" };
+        bool pm { false };
+        std::optional<luil::text_composition_event> composition {};
+    };
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>대상 번호 둘은 24시간제 가이드와 같은 방식으로 정한다. 앱 정책이 시·분 kind를 이 둘로 옮긴다.</li>
+            <li><code class="free">alarm_period_intent</code>는 오전·오후 버튼의 메시지다. <code>toggle_period</code>는 값을 받지 않는 액션(<code>ui_action</code>)이라서 이 메시지는 값을 담지 않고 뒤집으라는 신호다.</li>
+            <li><code class="free">alarm_state</code>는 초안 둘, 오전·오후(<code>pm</code>), IME 조합이다. 처음 값은 "07"과 "30", 오전이다.</li>
+          </ul>
+        </div>
+
+        <h3 id="step-build">2. 칸을 12시간제로 짓기</h3>
+        <div class="code" data-lang="cpp" data-label="12시간제 칸 짓기 (직접 작성)" data-compile="pre-12h-1"><script type="text/plain">
+    // 칸이 지은 텍스트(스핀·↑↓)로 초안 전체를 바꾸는 메시지다 (selected_nodes 예제와 같은 꼴).
+    [[nodiscard]] luil::input_action replace_with(const luil::text_input_target target, std::u8string text)
+    {
+        const std::size_t end { text.size() };
+        return luil::make_app_action(luil::text_edit_request { .target = target, .command = luil::text::text_edit_command::replace_all, .offset = end, .text = std::move(text) });
+    }
+
+    [[nodiscard]] std::unique_ptr<luil::time_picker_element> build_alarm(const alarm_state& state)
+    {
+        luil::time_picker_config time {};
+        time.owner = u8"alarm";
+        time.hour = luil::make_text_input_view(state.hour, state.composition, target_alarm_hour);
+        time.minute = luil::make_text_input_view(state.minute, state.composition, target_alarm_minute);
+        time.twelve_hour = true;
+        time.pm = state.pm;
+        // 두 칸이 함께 붉어진다. 판단은 앱이 같은 함수로 한다.
+        time.invalid = luil::read_time_picker(state.hour.text, state.minute.text, true, state.pm).has_value() == false;
+        time.hour_to = [](std::u8string text) { return replace_with(target_alarm_hour, std::move(text)); };
+        time.minute_to = [](std::u8string text) { return replace_with(target_alarm_minute, std::move(text)); };
+        // 비워 두면 오전·오후 버튼이 눌리지 않는다.
+        time.toggle_period = luil::make_message_action(alarm_period_intent {});
+        return std::make_unique<luil::time_picker_element>(std::move(time));
+    }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>twelve_hour = true</code>면 시 칸이 1..12가 되고 오른쪽에 오전·오후 버튼이 선다. 원하는 크기는 216 × 28이다.</li>
+            <li><code>pm</code>은 앱의 값이다. 버튼의 텍스트는 <code>pm</code>에 따라 "오전"·"오후"다. 문구는 <code>am_label</code>·<code>pm_label</code>로 바꾼다 (<a class="xref" href="c-time-picker.html#config">타임 피커의 설정</a>).</li>
+            <li><code>invalid</code>를 정하는 <code>read_time_picker</code>에도 <code>twelve_hour</code>와 <code>pm</code>을 넘긴다. 넘기지 않으면 12시간제 칸의 텍스트를 24시간제로 읽는다.</li>
+            <li><code>toggle_period</code>를 비워 두면 오전·오후 버튼이 눌리지 않는다.</li>
+            <li><code class="free">replace_with</code>는 칸이 지은 텍스트(스핀·↑↓)로 초안 전체를 바꾸는 메시지를 만든다. 24시간제 가이드의 3단계와 같은 꼴이다. 12시간제에서는 읽히지 않는 텍스트의 ↑↓가 "01"이 된다. 0을 범위(1..12)로 접은 값이다.</li>
+          </ul>
+        </div>
+
+        <h3 id="step-handle">3. handle에서 텍스트와 오전·오후를 받기</h3>
+        <div class="code" data-lang="cpp" data-label="handle의 한 갈래 (직접 작성)" data-compile="pre-12h-1"><script type="text/plain">
+    // logic thread의 handle 한 갈래다.
+    void handle(alarm_state& state, const luil::app_message& message)
+    {
+        if (const auto* const edit { message.get<luil::text_edit_request>() }; edit != nullptr)
+        {
+            if (edit->target == target_alarm_hour)
+                luil::apply_text_edit(state.hour, *edit, luil::number_input_filter({ .minimum = 1.0, .maximum = 12.0 }));
+            else if (edit->target == target_alarm_minute)
+                luil::apply_text_edit(state.minute, *edit, luil::number_input_filter({ .minimum = 0.0, .maximum = 59.0 }));
+        }
+        if (const auto* const composition { message.get<luil::text_composition_event>() }; composition != nullptr)
+        {
+            if (composition->composing)
+                state.composition = *composition;
+            else
+                state.composition.reset();
+        }
+        if (message.get<alarm_period_intent>() != nullptr)
+            state.pm = state.pm == false;
+    }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>시 칸의 거르기 범위는 1..12, 분 칸은 0..59다. 거르기는 숫자 글자만 남기고 값의 범위는 막지 않는다. "13"은 들어가고 <code>read_time_picker</code>가 읽지 못해 두 칸이 붉어진다.</li>
+            <li>조합 이벤트는 조합 중일 때만 담고, 조합이 끝나면(<code>composing</code>이 거짓) 비운다.</li>
+            <li><code class="free">alarm_period_intent</code>를 받으면 <code>pm</code>을 뒤집는다. 다음 frame에 새 <code>pm</code>이 실려 버튼 텍스트가 바뀐다.</li>
+            <li>친 텍스트는 두 자리로 고쳐지지 않는다. "7"은 "7"로 남는다. 스핀·↑↓의 결과만 "08"처럼 두 자리다. 값은 <code>read_time_picker</code>가 읽으므로 "7"도 7시다.</li>
+          </ul>
+        </div>
+
+        <h3 id="step-save">4. 저장할 때 24시간제로 읽기</h3>
+        <div class="code" data-lang="cpp" data-label="저장할 24시간제 값 (직접 작성)" data-compile="pre-12h-1"><script type="text/plain">
+    // 저장할 때 쓰는 24시간제 값이다. 읽히지 않으면 nullopt다.
+    [[nodiscard]] std::optional<luil::time_of_day> alarm_time(const alarm_state& state)
+    {
+        return luil::read_time_picker(state.hour.text, state.minute.text, true, state.pm);
+    }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>저장하는 값은 <code>read_time_picker</code>가 돌려주는 <code>time_of_day</code>(24시간제 <code>hour</code>·<code>minute</code>)다. 화면이 12시간제여도 저장은 24시간제로 한다. 읽히지 않으면 <code>std::nullopt</code>다.</li>
+            <li><code>read_time_picker("12", "00", true, false)</code>는 0시, <code>("12", "00", true, true)</code>는 12시, <code>("1", "30", true, true)</code>는 13시 30분이다. 12시간제의 "0"은 틀린 값이다.</li>
+            <li>저장한 값으로 칸을 다시 채울 때는 <code>format_time_part</code>로 두 자리 텍스트를 짓고, 앱이 시를 1..12와 <code>pm</code>으로 나눈다 (<a class="xref" href="c-time-picker.html#usage">타임 피커의 사용 예</a>).</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head">
+          <h2>결과 확인</h2>
+          <p class="lede">이 예제는 공개 헤더에 대고 컴파일되는 것만 확인했다. 돌려 보지 않았다. 아래 동작은 코드와 테스트에서 확인한 것이다.</p>
+        </header>
+        <div class="prose">
+          <p>해 볼 것과 보여야 할 것이다.</p>
+          <ol>
+            <li>오전·오후 버튼을 누른다. 다음 frame에 버튼 텍스트가 "오후"다.</li>
+            <li>시 칸 "12", 분 칸 "00", 오전이면 <code class="free">alarm_time</code>이 0시 0분이다. 오후로 바꾸면 12시 0분이다.</li>
+            <li>시 칸에 "0"이나 "13"을 둔다. 12시간제에서는 읽히지 않아 두 칸이 붉어진다.</li>
+          </ol>
+          <p>읽는 규칙은 <code>tests/selected_nodes_tests.cpp</code>의 한 테스트가 잠근다. 12시간제에서 12 오전이 0시, 12 오후가 12시, 1시 30분 오후가 13시 30분이고, 11시 59분 오전이 11시 59분이다. "0"(오전)과 "13"(오후)은 읽히지 않는다. 같은 테스트가 <code>format_time_part</code>의 두 자리 텍스트도 본다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/selected_nodes_tests.cpp:817-825" data-path="tests/selected_nodes_tests.cpp" data-start="817"><script type="text/plain">
+    CHECK(luil::read_time_picker(u8"12", u8"00", true, false) == time_of_day { 0, 0 });
+    CHECK(luil::read_time_picker(u8"12", u8"00", true, true) == time_of_day { 12, 0 });
+    CHECK(luil::read_time_picker(u8"1", u8"30", true, true) == time_of_day { 13, 30 });
+    CHECK(luil::read_time_picker(u8"11", u8"59", true, false) == time_of_day { 11, 59 });
+    CHECK_FALSE(luil::read_time_picker(u8"0", u8"00", true, false).has_value());
+    CHECK_FALSE(luil::read_time_picker(u8"13", u8"00", true, true).has_value());
+    CHECK(luil::format_time_part(5) == u8"05");
+    CHECK(luil::format_time_part(59) == u8"59");
+    CHECK(luil::format_time_part(60).empty());
+</script></div>
+        <div class="prose">
+          <p>같은 파일의 다른 테스트가 12시간제와 24시간제 모두에서 칸 안 스핀 버튼의 id가 겹치지 않는지 본다 (<code>selected_nodes_tests.cpp:843</code>). 안 될 때 먼저 볼 곳이다.</p>
+          <ul>
+            <li>저장한 시각이 12시간 어긋난다: <code>read_time_picker</code>에 <code>twelve_hour</code>·<code>pm</code>을 넘기지 않았다.</li>
+            <li>오전·오후 버튼이 눌리지 않는다: <code>toggle_period</code>를 비웠거나, 메시지를 받고도 <code>pm</code>을 뒤집지 않았다.</li>
+            <li>스핀 버튼이 없다: <code>hour_to</code>·<code>minute_to</code>를 비웠다.</li>
+          </ul>
+          <p>이 밖의 경우는 <a class="xref" href="c-time-picker.html#troubleshooting">타임 피커의 문제 해결</a> 탭에 원인과 확인 방법이 있다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head">
+          <h2>다음에 볼 것</h2>
+          <p class="lede">날짜와 함께 받거나, 문구를 바꾸거나, 설정 표를 찾아볼 때 이어서 본다.</p>
+        </header>
+        <ul class="hub-list">
+          <li><a href="g-pickers-date-time.html"><span class="hub-t">날짜 칸과 타임 피커를 한 줄에 놓기</span><span class="hub-d">날짜 칸 곁에 타임 피커를 둔다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-pickers-time.html"><span class="hub-t">시·분 타임 피커 만들기</span><span class="hub-d">24시간제 칸과 정책·<code>handle</code>의 뼈대다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-time-picker.html#usage"><span class="hub-t">타임 피커 · 사용 예</span><span class="hub-d">저장과 처음 값, 12시간제의 시 나누기다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-time-picker.html#config"><span class="hub-t">타임 피커 · 설정</span><span class="hub-d"><code>am_label</code>·<code>pm_label</code>을 포함한 설정 원문이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-time-picker.html#events"><span class="hub-t">타임 피커 · 이벤트</span><span class="hub-d"><code>toggle_period</code>를 포함한 메시지 표다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script type="text/plain" id="pre-12h-inc" data-prelude>
+/*SAMPLE*/
+</script>
+<script type="text/plain" id="pre-12h-0" data-prelude>
+#include "luil/ui/app_message.h"
+#include "luil/ui/number_input.h"
+#include "luil/ui/time_picker_element.h"
+#include "luil/ui/ui_interaction.h"
+
+#include <memory>
+#include <optional>
+#include <string>
+#include <utility>
+
+namespace sample {
+/*SAMPLE*/
+}
+</script>
+<script type="text/plain" id="pre-12h-1" data-prelude>
+#include "luil/ui/app_message.h"
+#include "luil/ui/number_input.h"
+#include "luil/ui/time_picker_element.h"
+#include "luil/ui/ui_interaction.h"
+
+#include <memory>
+#include <optional>
+#include <string>
+#include <utility>
+
+namespace sample {
+    // 두 칸의 편집 대상이다. 앱 정책의 text_target_of가 time_picker_hour·time_picker_minute kind를 이 둘로 답한다.
+    constexpr luil::text_input_target target_alarm_hour { static_cast<luil::text_input_target>(60) };
+    constexpr luil::text_input_target target_alarm_minute { static_cast<luil::text_input_target>(61) };
+
+    // 오전·오후 버튼의 메시지다. 뒤집으라는 신호이고 담을 값이 없다.
+    struct alarm_period_intent
+    {
+    };
+
+    struct alarm_state
+    {
+        luil::text::text_edit_state hour { .text = u8"07" };
+        luil::text::text_edit_state minute { .text = u8"30" };
+        bool pm { false };
+        std::optional<luil::text_composition_event> composition {};
+    };
+/*SAMPLE*/
+}
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>popup 모양 정하기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — 메뉴 popup의 모서리·경계·배경 효과를 앱 상태로 들고 menu_popup_config에 넘긴다. 값은 ui_popup으로 그대로 옮겨지고, 둥근 창이면 메뉴 자신의 사각 선은 꺼진다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-menus-look">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>popup 모양 정하기</h1>
+      <p class="summary">메뉴 popup의 모서리를 둥글게 하거나 직각으로 하고, 경계를 켜고 끄고, 뒤에 아크릴 배경 효과를 깐다. 세 값은 앱 상태이고 <code>menu_popup_config</code>에 넘기면 <code>ui_popup</code>으로 그대로 옮겨진다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-popup.html">팝업</a> · <a class="xref" href="c-menu.html">메뉴</a> · <a class="xref" href="c-theme.html">테마</a></dd></div>
+        <div><dt>예제 소스</dt><dd><code>examples/demo/popups_page.cpp</code> · <code>examples/demo/theme_page.cpp</code> · <code>src/host/menu_popup.cpp</code></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="g-menus-menu-popup.html">make_menu_popup으로 메뉴 만들기</a></dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head">
+          <h2>만들 것</h2>
+          <p class="lede">모서리·경계를 고르는 칸과, 그 값으로 짓는 메뉴 popup, 그리고 배경 효과를 건 견본 메뉴다.</p>
+        </header>
+        <div class="prose">
+          <p>데모의 "메뉴와 팝업" 페이지는 "popup 모서리"(OS 기본, 둥글게, 작게 둥글게, 직각)와 "popup 경계"(경계 있음, 경계 없음)를 고르는 칸을 둔다. 고른 모서리는 그 페이지의 popup(드롭다운 목록, 문서 작업 메뉴, 분할 버튼 메뉴, 색 고르기와 날짜 popup)에 가고, 고른 경계는 그 가운데 메뉴 popup에 간다. 칸 아래에는 이 OS에서 고른 모서리의 반지름이 논리 픽셀로 적힌다.</p>
+          <p>데모의 테마 페이지는 "popup 배경 효과"를 고르고 "견본 메뉴 열기" 버튼을 누르면, 효과를 건 견본 메뉴가 버튼 아래에 뜬다. 메뉴 몸통이 효과를 비춘다.</p>
+          <ul>
+            <li>세 값(모서리, 경계, 배경 효과)은 앱 상태다. 칸이 고른 값을 메시지로 보내고, <code>handle</code>이 상태에 쓴다.</li>
+            <li>popup을 지을 때 그 값을 <code>menu_popup_config</code>에 넘긴다. <code>make_menu_popup</code>이 <code>ui_popup</code>의 <code>corner</code>·<code>border</code>·<code>backdrop</code>으로 그대로 옮긴다.</li>
+            <li>둥근 창이면 메뉴 자신의 사각 선은 꺼진다. 경계는 OS 테두리가 긋는다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head">
+          <h2>준비할 것</h2>
+          <p class="lede">세 값을 담을 앱 상태와, 메뉴 popup을 짓는 코드가 필요하다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li>메뉴 popup을 <code>make_menu_popup</code>으로 짓는 코드는 <a class="xref" href="g-menus-menu-popup.html">make_menu_popup으로 메뉴 만들기</a>에서 만든 것을 쓴다.</li>
+            <li>앱 상태는 모서리(<code>popup_corner</code>), 경계(<code>bool</code>), 배경 효과(<code>window_backdrop</code>)다. 데모는 <code>corner_</code>, <code>popup_border_</code>, <code>sample_popup_backdrop_</code>다.</li>
+            <li>모서리·배경 효과의 열거형은 <code>luil/theme/ui_style.h</code>와 <code>luil/app/app_host.h</code>에 있다. <code>luil/luil.h</code> 하나로 받는다.</li>
+            <li>실행 중에 앱 스타일(<code>ui_frame::style</code>)을 바꾸는 앱은 단계 2의 값 넘기기를 꼭 본다.</li>
+            <li>배경 효과는 OS가 지원할 때만 선다. 서지 않으면 popup은 불투명한 채로 남고, popup은 그 상태를 알리지 않는다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head">
+          <h2>단계</h2>
+          <p class="lede">모서리·경계를 상태로 들고, popup에 넘기고, 손으로 지은 popup이면 메뉴의 선을 직접 정하고, 배경 효과를 단다.</p>
+        </header>
+
+        <h3>1. 모서리와 경계를 앱 상태로 든다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/popups_page.cpp:227-237" data-path="examples/demo/popups_page.cpp" data-start="227"><script type="text/plain">
+        if (const auto* const shape { message.get<popup_shape_intent>() }; shape != nullptr)
+        {
+            if (shape->setting == u8"corner")
+                corner_ = shape->value == u8"round" ? luil::popup_corner::round
+                    : shape->value == u8"small"     ? luil::popup_corner::round_small
+                    : shape->value == u8"square"    ? luil::popup_corner::square
+                                                    : luil::popup_corner::system;
+            else if (shape->setting == u8"border")
+                popup_border_ = shape->value == u8"on";
+            return true;
+        }
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/popups_page.cpp:661-667" data-path="examples/demo/popups_page.cpp" data-start="661"><script type="text/plain">
+        page.add(make_label({ kind_text, u8"popup-shape-title" }, u8"popup 모양 (드롭다운·문서 작업 메뉴)", 15.0f, luil::label_color_role::primary), 28.0f);
+        page.add(shape_choice(u8"corner", u8"popup 모서리", { { u8"system", u8"OS 기본" }, { u8"round", u8"둥글게" }, { u8"small", u8"작게 둥글게" }, { u8"square", u8"직각" } }, corner_value),
+            luil::choice_toggle_height);
+        page.gap(4.0f);
+        page.add(shape_choice(u8"border", u8"popup 경계", { { u8"on", u8"경계 있음" }, { u8"off", u8"경계 없음" } }, popup_border_ ? u8"on" : u8"off"), luil::choice_toggle_height);
+        const std::u8string radius { to_u8(static_cast<int>(luil::popup_corner_radius(corner_))) };
+        page.add(make_label({ kind_text, u8"popup-shape-radius" }, u8"이 OS에서 고른 모서리의 반지름: " + radius + u8" 논리 픽셀", 12.0f, luil::label_color_role::dim), 24.0f);
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>칸은 <code>choice_group</code> 둘이고, 고른 값이 설정 이름과 값을 담은 메시지로 온다. <code>handle</code>은 모서리 열거형과 경계 <code>bool</code>에 쓴다.</li>
+            <li>고르지 않으면 앱 스타일의 값이다. 데모는 <code>popup_corner::system</code>(OS 기본)에서 시작한다.</li>
+            <li>고른 모서리의 실제 반지름은 <code>popup_corner_radius</code>가 답한다. 둥근 모서리를 못 쓰면 0이다. 그래서 칸 아래에 이 OS의 반지름을 적을 수 있다.</li>
+          </ul>
+        </div>
+
+        <h3>2. popup을 지을 때 값을 넘긴다</h3>
+        <div class="code" data-lang="cpp" data-src="src/host/menu_popup.cpp:35-44" data-path="src/host/menu_popup.cpp" data-start="35"><script type="text/plain">
+        popup.dismiss = std::move(config.dismiss);
+        const popup_corner corner { config.corner.value_or(default_ui_style().popup.corner) };
+        popup.corner = corner;
+        popup.border = config.border;
+        popup.backdrop = config.backdrop;
+        // 둥근 창이면 메뉴의 사각 선이 모서리에서 튀어나온다. 경계는 OS 테두리가 긋는다.
+        menu.border = config.border && popup_corner_radius(corner) <= 0.0f;
+        auto root { std::make_unique<menu_element>(std::move(menu)) };
+        popup.tree = std::make_shared<const ui_tree>(make_arranged_tree(std::move(root), { 0.0f, 0.0f, popup.width * scale, popup.height * scale }, scale));
+        return popup;
+</script></div>
+        <div class="prose">
+          <p>위는 <code>make_menu_popup</code>이 모양을 옮기는 자리다. 앱은 <code>menu_popup_config</code>의 <code>corner</code>, <code>border</code>, <code>backdrop</code>을 채워 넘기기만 한다 (<code>examples/demo/popups_page.cpp</code> 802–804행의 <code>popup.corner = corner_;</code> 같은 줄이 이것이다).</p>
+          <ul>
+            <li><code>corner</code>는 <code>std::optional</code>이다. 비우면 <strong>내장 스타일</strong>의 <code>popup.corner</code>(기본 <code>popup_corner::system</code>)다. 실행 중에 스타일을 바꾼 앱(<code>ui_frame::style</code>)은 그 값을 넘긴다. 둥근 모서리를 쓸 수 없는 환경이면 무엇을 주든 직각이다.</li>
+            <li>폭을 재는 <code>font_size</code>·<code>weight</code>도 비우면 내장 스타일 값이다. 큰 본문 글자로 바꾼 앱이 넘기지 않으면 텍스트가 잘린다.</li>
+            <li><code>border</code>를 끄면 메뉴 자신의 선도 긋지 않고, 둥근 창에서는 OS 테두리도 없앤다.</li>
+            <li>메뉴 자신의 사각 선(<code>menu_config::border</code>)은 <code>make_menu_popup</code>이 정한다. 경계가 켜져 있고 고른 모서리의 반지름이 0 이하일 때만 긋는다. 둥근 창이면 사각 선이 모서리에서 튀어나오기 때문이다.</li>
+            <li>Windows 11의 <code>system</code>은 작게 둥근 창(반지름 4)이다. <code>round</code>는 반지름 8, <code>round_small</code>은 4, <code>square</code>는 0이다. 원격 세션처럼 둥근 모서리를 못 쓰면 모두 직각이고 창 그림자와 1 픽셀 선이 처음부터의 모양으로 남는다.</li>
+          </ul>
+        </div>
+
+        <h3>3. 손으로 지은 popup은 메뉴의 선을 직접 정한다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/popups_page.cpp:693-706" data-path="examples/demo/popups_page.cpp" data-start="693"><script type="text/plain">
+            // 둥근 창에서는 메뉴의 사각 선이 모서리에서 튀어나온다. 경계는 OS 테두리가 긋는다.
+            menu.border = popup_border_ && luil::popup_corner_radius(corner_) <= 0.0f;
+
+            // 칸 바로 아래에 붙인다.
+            const luil::rect_f field { dropdown_->bounds() };
+            luil::win32::ui_popup popup {};
+            popup.id = u8"dropdown";
+            popup.width = dropdown_width;
+            popup.height = search_menu_height(menu);
+            popup.x = field.x / scale;
+            popup.y = (field.y + field.height) / scale + 2.0f;
+            popup.tree = make_search_menu_tree(std::move(menu), kind_dropdown_search_input, search, u8"검색", popup.width, scale);
+            popup.corner = corner_;
+            popup.border = popup_border_;
+</script></div>
+        <div class="prose">
+          <p><code>make_menu_popup</code> 없이 <code>ui_popup</code>을 손으로 지으면 위 계산을 앱이 한다. 데모의 드롭다운 목록은 검색 칸을 같은 tree에 담느라 손으로 짓는다. <code>menu.border</code>를 경계 설정과 "반지름이 0 이하인가"로 정하고, popup의 <code>corner</code>·<code>border</code>는 같은 값을 그대로 건다. 이 한 줄을 빠뜨리면 둥근 창에서 사각 선이 튀어나온다.</p>
+        </div>
+
+        <h3>4. 배경 효과를 단다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/theme_page.cpp:211-235" data-path="examples/demo/theme_page.cpp" data-start="211"><script type="text/plain">
+    std::vector<luil::win32::ui_popup> theme_page::make_popups(const float scale) const
+    {
+        std::vector<luil::win32::ui_popup> popups {};
+        if (sample_menu_open_ == false || sample_menu_button_ == nullptr)
+            return popups;
+        luil::menu_config menu {};
+        menu.owner = u8"backdrop-menu";
+        menu.items = {
+            { u8"first", u8"메뉴 몸통이 효과를 비춥니다", luil::codicons::icon_color_mode },
+            { u8"second", u8"항목은 그대로 고를 수 있습니다", luil::codicons::icon_check },
+            { u8"close", u8"닫기", luil::codicons::icon_close },
+        };
+        menu.select = [](const std::u8string&) { return luil::make_app_action(sample_menu_toggle_intent { false }); };
+        const luil::rect_f button { sample_menu_button_->bounds() };
+        luil::menu_popup_config config {};
+        config.id = u8"backdrop-menu";
+        config.x = button.x / scale;
+        config.y = (button.y + button.height) / scale + 2.0f;
+        config.width = sample_menu_width;
+        config.scale = scale;
+        config.dismiss = [](const luil::win32::popup_dismiss_reason) { return luil::make_app_action(sample_menu_toggle_intent { false }); };
+        config.backdrop = sample_popup_backdrop_;
+        popups.push_back(luil::make_menu_popup(std::move(menu), std::move(config)));
+        return popups;
+    }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>효과는 <code>menu_popup_config::backdrop</code>에 준다. 데모는 고른 값(<code>sample_popup_backdrop_</code>)을 그대로 넘긴다.</li>
+            <li>배경 효과는 popup에서 <code>window_backdrop::acrylic</code>만 선다. popup은 활성화되지 않는 표면이라 <code>mica</code>·<code>mica_alt</code>는 서지 않고 불투명하다.</li>
+            <li>효과가 선 표면에서는 메뉴가 몸통을 칠하지 않아 효과가 비친다. 메뉴 항목의 글과 선택 바탕은 그대로 그려진다.</li>
+            <li>같은 id의 popup에서 <code>backdrop</code>만 바뀌면 창을 다시 만들지 않고 효과만 다시 건다.</li>
+          </ul>
+        </div>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">같은 id로 둥근 창과 직각 창을 오가면 창이 다시 만들어진다</span>그림자가 창 클래스의 것이라 만든 뒤에는 바꿀 수 없다. 그래서 같은 id의 popup이 둥근 창과 직각 창 사이를 오가면 host가 창을 없애고 다시 만든다. 둥근 정도만 바뀌는 것은 같은 창이다. 이 규칙은 <code>tests/popup_reconcile_tests.cpp</code>의 "A popup that turns rounded or square is rebuilt with its new window class"가 잠근다.</div></div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head">
+          <h2>결과 확인</h2>
+          <p class="lede">모양을 정하는 규칙은 호스트 테스트가 잠근다. 화면에 어떻게 보이는지는 직접 돌려 보아야 한다.</p>
+        </header>
+        <div class="prose">
+          <p>이 문서를 쓰면서 데모를 실행해 보지는 않았다. 아래는 코드와 테스트에서 확인한 것이다.</p>
+          <ul>
+            <li>모서리·경계·OS 지원에서 popup의 모양이 정해지는 표가 <code>tests/popup_reconcile_tests.cpp</code>의 "A popup shape follows the corner, the border and what the OS supports"에 있다. OS가 둥근 모서리를 지원하면 <code>round</code>·<code>system</code>은 클래스 그림자도 사각 선도 쓰지 않고 OS 테두리를 긋는다. 경계를 끄면 OS 테두리도 없앤다. 직각은 처음부터의 모양이다. 둥근 모서리를 못 쓰는 OS는 무엇을 골라도 직각, 클래스 그림자, 1px 선이다.</li>
+            <li>고른 모서리의 반지름은 <code>round</code> 8, <code>round_small</code> 4, <code>system</code> 4, <code>square</code> 0이고, 둥근 모서리를 못 쓰면 모두 0이다 ("The popup corner radius is what the OS actually cuts").</li>
+            <li>메뉴 자신의 선은 둥근 창에서 꺼지고, 직각 창에서 처음처럼 긋고, 경계를 끄면 긋지 않는다. 둥근 모서리를 못 쓰는 플랫폼은 무엇을 골라도 선을 긋는다 ("A menu popup drops its own line inside a rounded window and when the border is off").</li>
+            <li>같은 id에서 <code>backdrop</code>만 바뀌면 창을 만들거나 옮기거나 없애지 않는다. 같은 id가 둥근 창과 직각 창 사이를 오가면 없앴다가 다시 만든다 ("A popup or window that only changes its backdrop keeps its window", "A popup that turns rounded or square is rebuilt with its new window class").</li>
+            <li>폭을 재는 글자 크기를 넘기면 그 크기로 잰다. 비우면 내장 스타일의 본문 글자다 ("A menu popup measures its width at the font size its items are drawn with").</li>
+            <li>배경 효과가 합성된 화면에서 실제로 서는지는 <code>tests/backdrop_screen_check.cpp</code>가 재는 별도 점검 프로그램이다. 이 문서를 쓰면서 돌려 보지 않았다.</li>
+          </ul>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/popup_reconcile_tests.cpp:175-188" data-path="tests/popup_reconcile_tests.cpp" data-start="175"><script type="text/plain">
+TEST_CASE("The popup corner radius is what the OS actually cuts", "[win32][popup]")
+{
+    using luil::popup_corner;
+    luil::ui_platform rounded {};
+    rounded.rounded_popup_corners = true;
+    REQUIRE(luil::popup_corner_radius(popup_corner::round, rounded) == 8.0f);
+    REQUIRE(luil::popup_corner_radius(popup_corner::round_small, rounded) == 4.0f);
+    REQUIRE(luil::popup_corner_radius(popup_corner::system, rounded) == 4.0f);
+    REQUIRE(luil::popup_corner_radius(popup_corner::square, rounded) == 0.0f);
+    // 둥근 모서리를 못 쓰면 tree도 직각으로 그린다.
+    const luil::ui_platform square {};
+    REQUIRE(luil::popup_corner_radius(popup_corner::round, square) == 0.0f);
+    REQUIRE(luil::popup_corner_radius(popup_corner::system, square) == 0.0f);
+}
+</script></div>
+        <div class="prose">
+          <p>popup의 모양이 의도와 다르면 <a class="xref" href="c-menu.html#troubleshooting">메뉴의 문제 해결 탭</a>과 <a class="xref" href="c-popup.html#platforms">팝업의 플랫폼 탭</a>을 본다. OS별 모양 차이는 <a class="xref" href="c-menu.html#platforms">메뉴의 플랫폼 탭</a>에 있다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head">
+          <h2>다음에 볼 것</h2>
+          <p class="lede">설정 필드의 표, 앱 스타일, 배경 효과 일반으로 이어진다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="c-menu.html#usage">메뉴의 사용 예</a> · <a class="xref" href="c-menu.html#config">설정</a> — 모서리·경계·배경 효과를 바꾸는 법과 <code>menu_popup_config</code>의 필드 표다.</li>
+            <li><a class="xref" href="c-popup.html#config">팝업의 설정</a> — <code>ui_popup</code>의 <code>corner</code>·<code>border</code>·<code>backdrop</code> 선언 원문이다.</li>
+            <li><a class="xref" href="theming.html">테마</a> — 앱 스타일과 배경 효과를 앱 전체에서 고르는 법이다.</li>
+            <li><a class="xref" href="g-menus-menu-popup.html">make_menu_popup으로 메뉴 만들기</a> — 이 값을 넘기는 popup을 짓는 법이다.</li>
+          </ul>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

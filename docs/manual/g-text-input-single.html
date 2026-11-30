@@ -1,0 +1,555 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>한 줄 입력 칸과 폼 만들기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — text_input_element 하나를 앱 초안에 이어 검색 칸을 세우고, Enter로 확정하고 Esc로 되돌리는 폼 칸과 암호 칸, 휴대폰 키보드 힌트를 얹는다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-text-input-single">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>한 줄 입력 칸과 폼 만들기</h1>
+      <p class="summary">앱 초안 하나에 한 줄 입력 칸을 이어 돋보기와 지우기 버튼이 든 검색 칸을 세운다. 그 위에 Enter로 확정하고 Esc로 되돌리는 폼 칸, 암호 칸, 휴대폰 키보드 힌트를 얹는다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-text-input.html">한 줄 입력</a> · <a class="xref" href="c-password-input.html">비밀번호 입력</a></dd></div>
+        <div><dt>예제 소스</dt><dd><code>examples/widgets/app.h</code> · <code>examples/widgets/app.cpp</code> · <code>examples/widgets/inputs_section.cpp</code> · <code>examples/demo/basics_page.cpp</code> · <code>examples/mobile_demo/basics_page.cpp</code></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="messaging.html">스레드 경계 메시징</a> · <a class="xref" href="c-text-input.html#overview">한 줄 입력의 개요</a></dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head">
+          <h2>만들 것</h2>
+          <p class="lede">돋보기와 지우기 버튼이 든 검색 꼴 칸 하나가 앱 초안에 이어지고, 그 위에 확정하는 칸과 암호 칸을 얹는다.</p>
+        </header>
+        <figure class="c-preview g-preview"><img data-preview="text-input" alt="위에는 돋보기와 안내 텍스트가 든 빈 검색 칸, 아래에는 'luil 설명서'를 친 칸이 있다. 아래 칸은 포커스를 받아 테두리가 강조색이고 오른쪽에 지우기 버튼(×)이 보인다." width="320" height="180"></figure>
+        <div class="prose">
+          <p>칸을 누르면 포커스가 서고 caret이 깜빡인다. 글자를 치면 앱의 <code>handle</code>이 <code>apply_text_edit</code>로 앱 초안을 고치고, 다음 frame이 고친 초안으로 칸을 다시 짓는다. 지우기 버튼을 누르면 초안이 비고, 포커스는 칸에 남는다. 칸 아래의 레이블은 초안을 그대로 보인다(<code>examples/widgets</code>).</p>
+          <p>칸 자체는 아무것도 기억하지 않는다. 텍스트·caret·선택·칸의 실행 취소 기록은 앱의 <code>text_edit_state</code>가 들고, IME 조합 표시는 앱이 따로 쥔다. 칸은 그 사본을 그리고, 키·IME·붙여넣기를 편집 요청으로 바꿔 돌려줄 뿐이다.</p>
+          <p>1~4단계가 칸을 세운다. 5~9단계는 그 위에 얹는 것이라 필요한 것만 골라 읽어도 된다.</p>
+        </div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>단계</th><th>얹는 것</th><th>결과</th></tr></thead>
+            <tbody>
+              <tr><td>5</td><td>검색어로 목록 좁히기</td><td>조합 중인 한글도 목록을 비우지 않는다</td></tr>
+              <tr><td>6</td><td>Enter·칸 떠남·확정 버튼으로 확정, Esc로 되돌리기</td><td>확정 값과 초안을 따로 든다</td></tr>
+              <tr><td>7</td><td>암호 칸</td><td>점으로 그리고, 눈 버튼으로 보인다</td></tr>
+              <tr><td>8</td><td>휴대폰 키보드 종류와 확정 버튼</td><td>숫자 키보드, "다음" 버튼</td></tr>
+              <tr><td>9</td><td>앱이 칸의 텍스트를 바꾸기</td><td>드롭한 파일 경로를 넣고 Ctrl+Z로 되돌린다</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head">
+          <h2>준비할 것</h2>
+          <p class="lede">앱 상태 둘, 정책의 함수 셋, 칸이 담길 높이가 필요하다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li>헤더는 <code>luil/luil.h</code> 하나로 받는다. 이 가이드가 쓰는 요소의 헤더는 <code>luil/ui/dialog_elements.h</code>(<code>text_input_element</code>·<code>text_input_config</code>)이고, 초안은 <code>luil/text/text_edit.h</code>, 메시지는 <code>luil/ui/app_message.h</code>, 정책은 <code>luil/ui/ui_interaction.h</code>다.</li>
+            <li>앱 상태에 칸 하나당 <code>text_edit_state</code> 하나와, 앱 전체에 <code>std::optional&lt;text_composition_event&gt;</code> 하나(보통 화면에 하나)를 둔다.</li>
+            <li>앱이 <code>interaction_policy</code>를 구현하고 있어야 한다. 이 가이드는 정책의 <code>text_target_of</code>·<code>make_text_edit_action</code>·<code>make_text_composition_action</code> 세 함수를 채운다.</li>
+            <li>logic thread의 <code>handle</code>이 앱 메시지를 받는다. 칸이 낸 편집 요청이 거기서 초안을 고친다. 이 길은 <a class="xref" href="messaging.html">스레드 경계 메시징</a>에 있다.</li>
+            <li>칸은 원하는 크기를 답하지 않는다. 담는 쪽이 높이를 준다.</li>
+          </ul>
+        </div>
+        <div class="callout key"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">칸은 frame마다 새로 지어진다</span>frame 사이에 남아야 하는 것은 앱이 쥐고 설정으로 넘긴다. 글자 하나가 칸을 지나 초안에 닿는 길은 <a class="xref" href="c-text-input.html#overview">한 줄 입력의 개요</a>에 있다.</div></div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head">
+          <h2>단계</h2>
+          <p class="lede">kind와 target, 편집·조합 메시지, 초안, 정책, <code>handle</code>, view. 이 여섯 조각이면 칸이 선다. 그 뒤에 검색·확정·암호·휴대폰 키보드를 얹는다.</p>
+        </header>
+
+        <h3>1. kind와 target, 메시지, 앱 상태를 정한다</h3>
+        <div class="prose"><p><code>examples/widgets</code>의 메모 칸이다. 칸의 kind는 앱 kind(<code>application_element_kind(n)</code>)다. 라이브러리에 "텍스트 칸" kind가 따로 없다. target은 편집 요청이 어느 초안의 것인지 가르는 앱의 값이다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/widgets/app.h:34,46-49,74-83,172-175" data-path="examples/widgets/app.h" data-start="34"><script type="text/plain">
+    constexpr luil::ui_element_kind kind_note_input { luil::application_element_kind(4) };
+⋯@46
+    // --- 텍스트 입력 대상 ---
+    // 텍스트 박스마다 대상 id를 하나 정한다.
+    // policy가 "이 kind는 이 대상"이라고 등록해야 초점·IME·클립보드가 이어진다.
+    constexpr luil::text_input_target target_note { static_cast<luil::text_input_target>(1) };
+⋯@74
+    // inputs: 편집·조합 메시지. policy가 라이브러리 요청을 이 봉투에 담는다.
+    struct edit_intent
+    {
+        luil::text_edit_request request {};
+    };
+
+    struct composition_intent
+    {
+        luil::text_composition_event event {};
+    };
+⋯@172
+        // 텍스트 초안과 IME 조합 표시 상태다.
+        // 확정 글의 진실은 언제나 이 초안이고, 조합 글은 표시 상태일 뿐이다.
+        luil::text::text_edit_state note {};
+        std::optional<luil::text_composition_event> composition {};
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>메시지는 둘이다. 편집 요청(<code>text_edit_request</code>)을 나르는 <code>edit_intent</code>와 조합 표시(<code>text_composition_event</code>)를 나르는 <code>composition_intent</code>.</li>
+            <li>편집 메시지는 칸마다 둘 필요가 없다. 데모는 모든 칸의 요청을 <code>edit_intent</code> 한 타입으로 나르고 요청의 <code>target</code>으로 가른다.</li>
+            <li>앱 상태는 초안 <code>note</code>와 조합 표시 <code>composition</code>이다. 확정 텍스트의 진실은 언제나 초안이고, 조합 텍스트는 표시 상태일 뿐이다.</li>
+          </ul>
+        </div>
+
+        <h3>2. 정책에 kind를 등록하고 요청을 봉투에 싼다</h3>
+        <div class="prose"><p>정책은 kind를 target에 잇고, 라이브러리의 요청을 앱 메시지로 싼다. 세 함수 모두 input thread와 UI thread에서 불리므로 앱 상태를 읽지 않고 메시지만 짓는다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/widgets/app.cpp:266-285" data-path="examples/widgets/app.cpp" data-start="266"><script type="text/plain">
+    std::optional<luil::text_input_target> widgets_policy::text_target_of(const luil::ui_element_kind kind) const
+    {
+        // 텍스트 박스가 늘면 여기 한 줄씩 는다.
+        // 이 표에서 빠지면 그 박스는 클릭해도 초점을 받지 못한다.
+        if (kind == kind_note_input)
+            return target_note;
+        return std::nullopt;
+    }
+
+    luil::input_action widgets_policy::make_text_edit_action(const luil::text_edit_request& request) const
+    {
+        // 라이브러리의 편집 요청을 앱 메시지 봉투에 담는다.
+        // 실제 적용은 logic thread의 handle이 한다 — 여기는 순수 변환이다.
+        return luil::make_app_action(edit_intent { request });
+    }
+
+    luil::input_action widgets_policy::make_text_composition_action(const luil::text_composition_event& event) const
+    {
+        return luil::make_app_action(composition_intent { event });
+    }
+</script></div>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">등록하지 않은 칸은 죽은 칸이다</span><code>text_target_of(kind)</code>가 칸의 kind에 답하지 않으면 눌러도 포커스가 서지 않고 caret·IME·클립보드가 모두 끊긴다. UIA의 Value도 읽기 전용으로 답한다. 칸을 더할 때마다 이 표에 한 줄을 더한다. popup 안의 칸도 같은 표에 등록한다.</div></div>
+
+        <h3>3. handle에서 편집과 조합을 받는다</h3>
+        <div class="prose"><p>logic thread의 <code>handle</code> 갈래다. 편집은 <code>apply_text_edit</code> 한 줄이다. 명령(insert·backspace·이동·undo …)의 해석은 라이브러리가 하므로 앱이 다시 쓸 일이 없다. 조합은 표시 상태만 바꾸고, <code>composing</code>이 거짓인 이벤트가 오면 버린다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/widgets/app.cpp:50-66" data-path="examples/widgets/app.cpp" data-start="50"><script type="text/plain">
+        if (const auto* const edit { message.get<edit_intent>() }; edit != nullptr)
+        {
+            // 편집 적용은 라이브러리 도우미가 한다.
+            // 명령(insert·backspace·이동·undo …)의 해석을 앱이 다시 쓸 필요가 없다.
+            luil::apply_text_edit(state_.note, edit->request);
+            return;
+        }
+        if (const auto* const composition { message.get<composition_intent>() }; composition != nullptr)
+        {
+            // 조합이 끝나면 표시 상태를 버린다.
+            // 확정된 글은 별도의 편집 요청으로 이미 들어왔다.
+            if (composition->event.composing == false)
+                state_.composition.reset();
+            else
+                state_.composition = composition->event;
+            return;
+        }
+</script></div>
+        <div class="prose"><p>조합 중인 텍스트는 초안에 들어가지 않는다. 확정 텍스트는 따로 편집 요청으로 온다. 조합이 끝나면 표시 상태를 버리면 된다.</p></div>
+
+        <h3>4. frame에서 view로 칸을 세운다</h3>
+        <div class="prose"><p>frame을 지을 때 초안과 조합 표시를 합친 view로 칸을 세운다. 이 칸은 돋보기와 지우기 버튼이 든 검색 꼴이다. 지우는 것은 앱이다. 칸은 액션을 실행할 뿐이므로, 라이브러리에 이미 있는 <code>clear</code> 명령의 요청을 봉투에 담아 돌려준다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/widgets/inputs_section.cpp:37-57" data-path="examples/widgets/inputs_section.cpp" data-start="37"><script type="text/plain">
+        // view는 확정 글(초안)과 IME 조합 표시를 합친 값이다.
+        // 조합이 이 target의 것이 아니면 확정 글만 보인다.
+        luil::text_input_view view { luil::make_text_input_view(state.note, state.composition, target_note) };
+
+        // 검색 칸: 돋보기와 지우기 버튼이 **칸 안에** 선다.
+        // 밖에서 가로 stack으로 감싸면 글이 보이는 안쪽 폭이 두 벌이 되어
+        // caret과 글자가 어긋난다 — 그래서 element가 둘을 갖는다.
+        luil::text_input_config input_config {};
+        input_config.placeholder = u8"여기에 입력한다";
+        input_config.leading_glyph = luil::codicons::icon_search;
+        input_config.clear_tooltip = u8"글을 비운다";
+        // 지우는 것은 앱이다 — element는 액션을 실행할 뿐이다.
+        // clear 명령은 라이브러리에 이미 있으므로 그 요청을 봉투에 담아 돌려준다.
+        input_config.clear = [](const luil::ui_action_context&) -> std::vector<luil::input_action> {
+            luil::text_edit_request request {};
+            request.target = target_note;
+            request.command = luil::text::text_edit_command::clear;
+            return { luil::make_app_action(edit_intent { request }) };
+        };
+        auto input { std::make_unique<luil::text_input_element>(luil::ui_element_id { kind_note_input }, std::move(view), std::move(input_config)) };
+        column->add(std::move(input), 28.0f);
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>돋보기와 지우기 버튼이 칸 안에 선다. 밖에서 가로 stack으로 감싸면 텍스트가 보이는 안쪽 폭이 두 벌이 되어 caret과 글자가 어긋난다. 그래서 element가 둘을 갖는다.</li>
+            <li>칸의 높이는 담는 쪽이 정한다(여기서는 28 논리 픽셀). 측정 단계가 없어서 아이콘이 먹는 폭은 <code>leading_width_for</code>·<code>trailing_width_for</code>로 잰다.</li>
+            <li>지우기 버튼은 칸 안의 부품이라 Tab 자리가 아니고, 누른 뒤에도 포커스가 칸에 남는다. 지우는 명령 <code>text_edit_command::clear</code>는 <strong>칸의 실행 취소 기록까지 비운다</strong>.</li>
+            <li>안내 텍스트(<code>placeholder</code>)는 텍스트가 비고 포커스가 없을 때만 50% 투명도로 그린다.</li>
+          </ul>
+        </div>
+
+        <h3>5. 검색어로 목록을 좁힌다</h3>
+        <div class="prose">
+          <p>검색 칸은 따로 있는 kind가 아니다. 4단계의 <code>leading_glyph</code>(돋보기)와 <code>clear</code>에, 휴대폰 키보드의 확정 버튼을 <code>input.action = text_input_action::search</code>로 고르면 끝이다. 목록을 좁히는 일은 앱이 한다.</p>
+          <p>조합 중인 한글("토ㅅ")이 아무것도 맞히지 못하면 확정 텍스트("토")로 물러서는 규칙은 <code>search_query</code>가 정한다. 앱은 맞는 것이 있는지만 답한다. 데모의 메뉴 검색이다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/common.cpp:242-270" data-path="examples/demo/common.cpp" data-start="242"><script type="text/plain">
+    std::vector<luil::menu_item_config> narrow_menu_items(std::vector<luil::menu_item_config> items, const luil::text_input_view& search)
+    {
+        // 이 앱의 매칭 정책이다: 이름에 그 글이 들어 있으면 맞다.
+        // 빈 질의는 전부 통과시킨다.
+        const auto matches = [](const std::u8string_view label, const std::u8string_view query) { return query.empty() || label.find(query) != std::u8string_view::npos; };
+        // 그 질의로 맞는 것이 하나라도 있는지만 답한다.
+        // 조합 중인 글자를 어떻게 다룰지는 라이브러리가 이 답으로 정한다.
+        const auto any_match = [&items, &matches](const std::u8string_view candidate) {
+            for (const luil::menu_item_config& item : items)
+                if (matches(item.label, candidate))
+                    return true;
+            return false;
+        };
+        const std::u8string_view query { luil::search_query(search, any_match) };
+
+        std::vector<luil::menu_item_config> narrowed {};
+        for (luil::menu_item_config& item : items)
+            if (matches(item.label, query))
+                narrowed.push_back(std::move(item));
+        if (narrowed.empty())
+        {
+            luil::menu_item_config empty {};
+            empty.key = u8"none";
+            empty.label = u8"일치하는 항목 없음";
+            empty.enabled = false;
+            narrowed.push_back(std::move(empty));
+        }
+        return narrowed;
+    }
+</script></div>
+        <div class="prose"><p>화면에 보이는 그대로 걸러야 하면 <code>text_input_view::displayed_text()</code>를 쓴다. <code>text</code>를 보면 조합이 끝나기 전까지 화면과 결과가 어긋난다.</p></div>
+
+        <h3>6. Enter로 확정하고 Esc로 되돌린다</h3>
+        <div class="prose"><p>한 줄 칸은 Enter와 Esc를 쓰지 않는다. 칸이 쓰지 않은 키는 칸과 조상의 key handler → 가둠의 Esc → 기본 버튼의 Enter → 정책 <code>on_key</code> 순서로 흐른다(<a class="xref" href="c-text-input.html#keyboard">한 줄 입력의 키보드·접근성</a>). 그래서 확정하는 길이 셋이다.</p></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>길</th><th>다는 것</th><th>언제 쓰나</th></tr></thead>
+            <tbody>
+              <tr><td>기본 버튼</td><td><code>text_button_config::default_button = true</code></td><td>다이얼로그·폼. 칸에서 친 Enter가 그 버튼의 클릭이 된다. Ctrl·Alt·Meta와 함께인 Enter는 가지 않는다 (<a class="xref" href="g-dialogs-modal.html">내용을 직접 짓는 다이얼로그 만들기</a>)</td></tr>
+              <tr><td>칸의 key handler</td><td><code>set_key_handler</code> (+ <code>set_focus_leave_action</code>)</td><td>칸마다 뜻이 다를 때 — 찾기 칸의 "다음", 제목 칸의 확정. 기본 버튼과 가둠의 Esc보다 먼저 받는다</td></tr>
+              <tr><td>휴대폰 확정 버튼</td><td><code>submit</code>, 없으면 <code>input.action</code></td><td>Android·iOS만. <code>submit</code>이 없으면 done·search·go·send는 Enter를, next·previous는 Tab·Shift+Tab을 낸다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose"><p>라이브러리도 컬러 피커의 16진 칸을 이렇게 짓는다. 휴대폰 확정 버튼, 칸 떠남, 수정자 없는 Enter가 모두 같은 확정 액션이다.</p></div>
+        <div class="code" data-lang="cpp" data-src="src/ui/color_picker_element.cpp:329-345" data-path="src/ui/color_picker_element.cpp" data-start="329"><script type="text/plain">
+            text_input_config input {};
+            input.invalid = hex.invalid;
+            // Android 키보드의 확정 단추도 확정이다. 비어 있으면 Enter로 흐른다.
+            input.submit = hex.commit;
+            auto field { std::make_unique<text_input_element>(hex.id, hex.value, std::move(input)) };
+            field->set_access_name(std::u8string { default_text::text_or_default(hex.name, default_text::color_picker_hex_name()) });
+            if (hex.commit != nullptr)
+            {
+                // 같은 표면 안에서 칸을 떠나면 확정한다. 다른 표면(popup 밖)으로 옮긴 초점은 떠남이 아니다.
+                field->set_focus_leave_action(hex.commit);
+                // 한 줄 칸이 쓰지 않은 Enter가 조상 전파로 이 칸에 먼저 온다. 수식 키를 든 Enter는 앱 단축키다.
+                field->set_key_handler([commit = hex.commit, id = hex.id](const key_pressed_event& event) -> std::optional<std::vector<input_action>> {
+                    if (event.key != key_code::enter || event.shortcut_modifier_down())
+                        return std::nullopt;
+                    const ui_action_context context { id };
+                    return commit(context);
+                });
+</script></div>
+        <div class="prose"><p>세 길을 한 칸에 모은 견본이다. 확정 값과 초안을 따로 들고, Esc는 초안을 확정 값으로 되돌린다.</p></div>
+<div class="code" data-lang="cpp" data-label="Enter·칸 떠남·확정 버튼으로 확정, Esc로 되돌리기 (직접 작성)" data-compile="pre-commit"><script type="text/plain">
+constexpr luil::ui_element_kind kind_title_input { luil::application_element_kind(0) };
+constexpr luil::text_input_target target_title { static_cast<luil::text_input_target>(1) };
+
+struct edit_intent
+{
+    luil::text_edit_request request {};
+};
+struct composition_intent
+{
+    luil::text_composition_event event {};
+};
+// 확정(Enter·칸 떠남·모바일 확정 버튼)과 되돌리기(Esc)다.
+struct title_commit_intent
+{
+};
+struct title_revert_intent
+{
+};
+
+struct title_state
+{
+    luil::text::text_edit_state draft {};
+    std::optional<luil::text_composition_event> composition {};
+    // 마지막으로 확정한 값이다. 초안과 따로 든다.
+    std::u8string committed {};
+};
+
+[[nodiscard]] std::unique_ptr<luil::text_input_element> make_title_field(const title_state& state)
+{
+    luil::text_input_config config {};
+    config.placeholder = u8"제목";
+    // 소프트 키보드의 확정 버튼이다. Android·iOS host만 읽는다.
+    config.submit = luil::make_message_action(title_commit_intent {});
+    config.input.action = luil::text_input_action::done;
+    auto field { std::make_unique<luil::text_input_element>(
+        luil::ui_element_id { kind_title_input, u8"title" }, luil::make_text_input_view(state.draft, state.composition, target_title), std::move(config)) };
+    // 데스크톱의 Enter·Esc다. 한 줄 칸은 둘 다 쓰지 않으므로 칸에 단 key_handler에 먼저 닿는다.
+    field->set_key_handler([](const luil::key_pressed_event& event) -> std::optional<std::vector<luil::input_action>> {
+        if (event.shortcut_modifier_down())
+            return std::nullopt;
+        if (event.key == luil::key_code::enter)
+            return std::vector<luil::input_action> { luil::make_app_action(title_commit_intent {}) };
+        if (event.key == luil::key_code::escape)
+            return std::vector<luil::input_action> { luil::make_app_action(title_revert_intent {}) };
+        return std::nullopt;
+    });
+    // Tab·다른 곳 누름으로 칸을 떠나도 확정한다.
+    field->set_focus_leave_action(luil::make_message_action(title_commit_intent {}));
+    field->set_access_name(u8"제목");
+    return field;
+}
+
+// logic thread의 handle 갈래다. 처리했으면 참이다.
+bool handle_title(title_state& state, const luil::app_message& message)
+{
+    if (const auto* const edit { message.get<edit_intent>() }; edit != nullptr && edit->request.target == target_title)
+    {
+        luil::apply_text_edit(state.draft, edit->request);
+        return true;
+    }
+    if (const auto* const composition { message.get<composition_intent>() }; composition != nullptr && composition->event.target == target_title)
+    {
+        if (composition->event.composing)
+            state.composition = composition->event;
+        else
+            state.composition.reset();
+        return true;
+    }
+    if (message.get<title_commit_intent>() != nullptr)
+    {
+        state.committed = state.draft.text;
+        return true;
+    }
+    if (message.get<title_revert_intent>() != nullptr)
+    {
+        // 밖에서 온 값으로 갈아 끼운다. 칸의 실행 취소 기록도 함께 비운다.
+        luil::text::text_edit_set_text(state.draft, state.committed, true);
+        return true;
+    }
+    return false;
+}
+</script></div>
+<script type="text/plain" id="pre-commit" data-prelude>
+#include "luil/text/text_edit.h"
+#include "luil/ui/app_message.h"
+#include "luil/ui/dialog_elements.h"
+#include "luil/ui/ui_interaction.h"
+#include <memory>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+namespace sample {
+/*SAMPLE*/
+}
+</script>
+        <div class="prose">
+          <ul>
+            <li>칸의 key handler는 가둠의 Esc보다 앞이다. 다이얼로그 안의 이 칸에서 Esc는 다이얼로그를 닫지 않고 되돌리기만 한다. 닫기까지 바라면 처리기가 <code>std::nullopt</code>를 돌려 위로 흘린다.</li>
+            <li>되돌리기에 <code>text_edit_set_text</code>를 쓰면 칸의 기록이 비워진다. 기록을 남기려면 9단계의 표처럼 <code>replace_all</code> 요청을 지어 <code>apply_text_edit</code>에 넘긴다.</li>
+            <li>데스크톱 host는 <code>submit</code>을 읽지 않는다. 데스크톱의 Enter는 key handler나 기본 버튼이 받아야 한다.</li>
+            <li>IME 조합 중의 Enter가 앱의 키로 오는지는 IME마다 다르다. 코드로는 정할 수 없다.</li>
+          </ul>
+        </div>
+
+        <h3>7. 암호 칸으로 만든다</h3>
+        <div class="prose"><p>암호는 <code>secret</code>, 보이기는 <code>reveal</code>이다. 보이기 버튼은 지우기 버튼 자리(<code>clear</code>)를 빌리고 글리프만 바꾼다. 보일지 말지는 앱 상태(<code>secret_reveal_</code>)이고, 버튼은 그 반대 값을 실은 메시지를 낸다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/common.cpp:54-64" data-path="examples/mobile_demo/common.cpp" data-start="54"><script type="text/plain">
+    luil::text_input_config make_secret_input_config(std::u8string placeholder, const bool reveal, luil::ui_action toggle)
+    {
+        // 단추의 글리프는 누르면 무엇이 되는지를 말한다 — 보이는 중이면 감은 눈이다.
+        luil::text_input_config config { .placeholder = std::move(placeholder) };
+        config.secret = true;
+        config.reveal = reveal;
+        config.clear = std::move(toggle);
+        config.clear_glyph = reveal ? luil::codicons::icon_eye_closed : luil::codicons::icon_eye;
+        config.clear_tooltip = reveal ? u8"암호 가리기" : u8"암호 보이기";
+        return config;
+    }
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/basics_page.cpp:419-423" data-path="examples/mobile_demo/basics_page.cpp" data-start="419"><script type="text/plain">
+        // 암호 칸이다. 점으로 그리고 복사하지 않으며, 키보드가 배우지 않는다. 눈 단추로 보인다.
+        const luil::ui_action reveal { luil::make_message_action(secret_reveal_intent { secret_reveal_ == false }) };
+        column.add(make_labeled_input(
+                       u8"secret", u8"암호 칸 (가림·복사 막기·암호 키보드)", kind_secret_input, make_input_view(secret_, target_secret), make_secret_input_config(u8"암호", secret_reveal_, reveal)),
+            input_block_height());
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>텍스트는 앱 초안에 가리지 않은 채 있다. 점(U+25CF)으로 그리는 것은 element다. 코드포인트마다 점 하나라서 결합 문자가 있으면 점이 보이는 글자보다 많다.</li>
+            <li>복사·잘라내기는 보이기를 켜도 하지 않는다. 클립보드는 다른 앱과 클립보드 기록이 읽기 때문이다. 붙여넣기는 된다.</li>
+            <li>낱말 단위 이동·지우기는 칸 끝까지 가고, 두 번 누름은 칸 전체를 고른다. 낱말 경계가 공백 자리를 알리기 때문이다.</li>
+            <li>보이기는 그리기와 보조 기술의 값만 바꾼다. 휴대폰 키보드를 다시 세우지 않는다. 암호 칸은 링크도 세우지 않는다.</li>
+          </ul>
+        </div>
+
+        <h3>8. 휴대폰 키보드 종류와 확정 버튼을 고른다</h3>
+        <div class="prose"><p>숫자만 받는 칸과 아무 텍스트나 받는 칸이다. 휴대폰은 좁아 위아래로 쌓는다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/basics_page.cpp:410-417" data-path="examples/mobile_demo/basics_page.cpp" data-start="410"><script type="text/plain">
+        // 텍스트 칸 셋이다. 휴대폰은 좁아 위아래로 쌓는다.
+        column.add(make_labeled_input(u8"number", u8"숫자만 받는 칸", kind_number_input, make_input_view(number_, target_number),
+                       { .placeholder = u8"0-9", .input = { .kind = luil::text_input_kind::number, .action = luil::text_input_action::next } }),
+            input_block_height());
+        column.gap(12.0f);
+        column.add(make_labeled_input(u8"note", u8"아무 글이나 받는 칸 (IME·붙여넣기)", kind_note_input, make_input_view(note_, target_note),
+                       { .placeholder = u8"메모", .input = { .action = luil::text_input_action::next } }),
+            input_block_height());
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>kind</code>·<code>signed_number</code>·<code>action</code>은 소프트 키보드에 주는 힌트일 뿐이다. 값 검사는 앱이 한다.</li>
+            <li>확정 버튼 <code>next</code>는 Tab을 내어 다음 칸으로 간다. 그래서 위 두 칸은 휴대폰에서 "다음"으로 이어진다.</li>
+            <li>Windows·macOS의 키와 IME는 이 값으로 바뀌지 않는다. 플랫폼별 대응은 <a class="xref" href="c-text-input.html#platforms">한 줄 입력의 플랫폼</a>에 있다.</li>
+          </ul>
+        </div>
+
+        <h3>9. 앱이 칸의 텍스트를 바꾼다</h3>
+        <div class="prose"><p>앱이 칸의 텍스트를 바꾸는 길은 넷이고, 칸의 실행 취소 기록이 어떻게 되는지가 다르다.</p></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>하고 싶은 것</th><th>쓰는 것</th><th>칸의 실행 취소 기록</th></tr></thead>
+            <tbody>
+              <tr><td>통째로 바꾸되 Ctrl+Z로 되돌리게</td><td><code>replace_all</code> 요청을 지어 <code>apply_text_edit</code></td><td>한 걸음 남는다. 텍스트가 같으면 caret만 놓고 기록하지 않는다</td></tr>
+              <tr><td>고른 뒤 넣기 (드래그 앤 드롭·자동 완성)</td><td><code>select_all</code> 다음 <code>insert</code></td><td>한 걸음 남는다</td></tr>
+              <tr><td>다른 문서를 열기, 확정 값으로 되돌리기</td><td><code>text_edit_set_text</code> (리치 텍스트는 <code>text_edit_set_formatted_text</code>)</td><td>비운다. 서식과 다음 글자 서식도 새로 선다</td></tr>
+              <tr><td>지우기 버튼</td><td><code>text_edit_command::clear</code></td><td>비운다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose"><p>OS에서 드래그해 온 파일을 드롭하면 첫 경로를 칸의 텍스트로 삼는 데모다. 위는 드롭 메시지를 받는 <code>handle</code> 갈래이고, 아래는 칸에 다는 <code>drop_target</code>이다. 편집 명령 둘로 적어서 Ctrl+Z가 그대로 선다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/basics_page.cpp:231-243,554-560" data-path="examples/demo/basics_page.cpp" data-start="231"><script type="text/plain">
+        if (const auto* const file { message.get<note_file_intent>() }; file != nullptr)
+        {
+            // 드롭은 칸의 글을 통째로 바꾼다.
+            // 편집 명령 둘(모두 고르고 넣기)로 적어 실행 취소가 그대로 성립한다.
+            luil::text_edit_request request {};
+            request.target = target_note;
+            request.command = luil::text::text_edit_command::select_all;
+            luil::apply_text_edit(note_, request);
+            request.command = luil::text::text_edit_command::insert;
+            request.text = file->path;
+            luil::apply_text_edit(note_, request);
+            return true;
+        }
+⋯@554
+        // OS에서 끌어 온 파일을 받는 칸이다 (os-dragdrop-design.md).
+        // 수락은 "밖에서 온 끌기인가" 한 줄이고, 놓이면 첫 경로가 칸의 글이 된다.
+        luil::drop_target note_drop {};
+        note_drop.accepts = [](const luil::drag_payload& payload) { return payload.files.empty() == false; };
+        note_drop.on_drop = [](const luil::drag_payload& payload, const luil::ui_action_context&) -> std::vector<luil::input_action> {
+            return { luil::make_app_action(note_file_intent { payload.files.front() }) };
+        };
+</script></div>
+        <div class="prose">
+          <p><code>insert</code>와 <code>replace_all</code>은 앱이 직접 지은 요청이어도 <code>apply_text_edit</code>에 넘긴 거르기를 지난다. 거르기와 길이 제한은 <a class="xref" href="g-text-input-validate.html">입력 거르기와 숫자 칸 만들기</a>에 있다. 칸의 기록과 앱의 실행 취소를 나누는 법은 <a class="xref" href="undo.html#s1">앱 수준 실행 취소 — 두 개의 되돌리기</a>에 있다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head">
+          <h2>결과 확인</h2>
+          <p class="lede">칸의 동작은 저장소의 테스트가 잠그고 있다. 예제 앱은 이 문서를 쓰면서 실행해 보지 않았다.</p>
+        </header>
+        <div class="prose">
+          <p>아래는 코드와 테스트에서 확인한 것이다. 직접 돌려 볼 때는 다음을 본다.</p>
+          <ul>
+            <li>칸을 누르면 포커스가 서고 글자가 초안에 쌓여, 칸 아래의 레이블이 "지금 글: …"로 바뀐다. 눌러도 포커스가 서지 않으면 2단계의 등록이 빠진 것이다. 데모는 편집 칸마다 target이 등록됐는지를 테스트가 묻는다(<code>tests/demo_gallery_tests.cpp</code>의 "Every editable field of the demo has a text target").</li>
+            <li>지우기 버튼(×)은 <code>clear</code>를 주었을 때만 선다. id는 <code>ui_element_kind::text_input_clear</code>에 칸의 owner를 물려받고 Tab 자리가 아니다. 돋보기·지우기 버튼이 먹는 폭도 테스트가 잠근다.</li>
+            <li>누르는 곳이 칸 안의 부품(지우기 버튼)이면 caret이 사라지지 않고 포커스가 부품으로 옮겨 가지도 않는다. 칸 밖의 부품을 누르면 텍스트 포커스가 풀린다(<code>tests/ui_interaction_tests.cpp</code>의 "Pressing a part inside the focused text box keeps the caret").</li>
+          </ul>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/dialog_elements_tests.cpp:176-193" data-path="tests/dialog_elements_tests.cpp" data-start="176"><script type="text/plain">
+TEST_CASE("A text input makes the clear button only when the app gives an action", "[ui][dialog]")
+{
+    constexpr luil::ui_element_kind kind_query { luil::application_element_kind(0) };
+
+    // 없는 것은 두지 않는다 — 액션이 없으면 버튼도 없다.
+    const luil::text_input_element plain { { kind_query, u8"query" }, luil::text_input_view {}, luil::text_input_config {} };
+    REQUIRE(plain.children().empty());
+
+    luil::text_input_config config {};
+    config.clear = [](const luil::ui_action_context&) -> std::vector<luil::input_action> { return {}; };
+    const luil::text_input_element clearable { { kind_query, u8"query" }, luil::text_input_view {}, std::move(config) };
+    REQUIRE(clearable.children().size() == 1u);
+    const luil::ui_element& button { *clearable.children()[0] };
+    // 칸의 owner를 그대로 물려받아 칸이 여럿이어도 갈린다.
+    REQUIRE(button.id() == luil::ui_element_id { luil::ui_element_kind::text_input_clear, u8"query" });
+    // 칸 안의 보조 버튼이다. Tab의 자리는 칸이지 이 버튼이 아니다.
+    REQUIRE(button.tab_stop() == false);
+}
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>한 줄 칸의 Enter는 텍스트를 바꾸지 않고 앱의 키로 흐른다. 여러 줄 칸은 같은 Enter가 <code>"\n"</code>의 <code>insert</code>다(<code>tests/text_area_element_tests.cpp</code>의 "Enter breaks the line in a text area and stays a default key in a single line field"). 칸에 포커스를 둔 채 친 Enter는 칸이 쓰지 않으므로 기본 버튼의 클릭까지 간다. Ctrl+Enter는 가지 않고 앱의 키다(<code>tests/ui_interaction_tests.cpp</code>의 "Enter that the focus did not take goes to the default button").</li>
+            <li>6단계의 칸 떠남 확정은 컬러 피커의 16진 칸이 같은 모양이다. 칸을 떠나는 훅과 수정자 없는 Enter가 확정 액션이 되고, 수정자를 든 Enter와 Esc는 처리기가 <code>std::nullopt</code>로 흘린다(<code>tests/color_picker_element_tests.cpp</code>). 데모 쪽 테스트는 쳐 넣은 16진 텍스트가 거르기를 지나고 칸을 떠날 때 확정된다는 것을 잠근다(<code>tests/demo_gallery_tests.cpp</code>의 "A typed hex color is filtered, committed when the field is left and marks a bad draft").</li>
+            <li><code>text_edit_set_text</code>로 바꾼 텍스트는 칸의 기록에 남지 않는다. 바꾼 뒤 <code>text_edit_undo</code>는 거짓이고 텍스트는 그대로다.</li>
+          </ul>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/text_edit_tests.cpp:268-276" data-path="tests/text_edit_tests.cpp" data-start="268"><script type="text/plain">
+TEST_CASE("Text edit history is dropped when the text comes from outside", "[domain][text-edit][undo]")
+{
+    luil::text::text_edit_state state {};
+    luil::text::text_edit_insert(state, u8"typed");
+    luil::text::text_edit_set_text(state, u8"/trunk", true);
+    // 사용자의 편집이 아니므로 되돌릴 것이 없다.
+    REQUIRE_FALSE(luil::text::text_edit_undo(state));
+    REQUIRE(state.text == u8"/trunk");
+}
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>조합 중인 한글이 아무것도 맞히지 못하면 확정 텍스트로 물러선다("토ㅅ"은 "토"). 첫 글자를 조합하는 중이면 물러설 확정 텍스트가 없어 그대로 둔다. 조합이 아니면 확정 텍스트 하나다(<code>tests/ui_interaction_tests.cpp</code>의 "Incremental search falls back to the settled text when a composing step matches nothing").</li>
+            <li>암호 칸은 점을 코드포인트마다 하나 그리고 점 경계를 원래 텍스트의 offset으로 되돌린다. 보조 기술의 값은 점("●●●")이고 플랫폼은 진짜 텍스트와 암호 칸 표식을 받는다. 보이기를 켜도 암호 칸이다. 복사·잘라내기는 나가지 않고 붙여넣기는 나간다(<code>tests/dialog_elements_tests.cpp</code>의 "A password box draws a dot per character and maps positions back to the text"와 "Revealing a password box shows the text but keeps it a password box", <code>tests/ui_interaction_tests.cpp</code>의 "A password box never copies and edits whole instead of by word").</li>
+            <li>휴대폰 키보드 종류와 확정 버튼은 Android의 IME 세션이 칸의 값을 읽어 플랫폼에 넘긴다. 값이 바뀌어도 포커스를 가진 문서와 조합을 갈아 끼우지 않고, 조합 중에 바뀐 확정 버튼은 조합이 끝난 뒤에 반영된다(<code>tests/android_text_input_tests.cpp</code>의 "Keyboard options change without replacing the focused document or its composition"). Windows·macOS에서는 이 값이 키와 IME를 바꾸지 않는다. 휴대폰에서 직접 돌려 보지는 않았다.</li>
+          </ul>
+        </div>
+        <div class="prose">
+          <p>칸이 서지 않거나, 글자가 남지 않거나, Enter가 확정되지 않을 때는 <a class="xref" href="c-text-input.html#troubleshooting">한 줄 입력의 문제 해결</a>이 증상별로 원인을 짚는다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head">
+          <h2>다음에 볼 것</h2>
+          <p class="lede">칸 위에 얹는 거르기·링크와, 줄을 바꿔 쓰는 여러 줄 칸으로 이어진다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="g-text-input-validate.html">입력 거르기와 숫자 칸 만들기</a> — 들어오는 텍스트를 거르고, 길이 제한을 두고, 숫자 칸을 세운다.</li>
+            <li><a class="xref" href="g-text-input-links.html">텍스트 속 주소를 링크로 만들기</a> — 한 줄 칸에도 같은 <code>links</code>·<code>activate_link</code>를 단다.</li>
+            <li><a class="xref" href="g-text-input-area.html">여러 줄 칸과 문서 보기 만들기</a> — 같은 편집 길에 스크롤과 접기 cache를 더한다.</li>
+            <li><a class="xref" href="g-dialogs-modal.html">내용을 직접 짓는 다이얼로그 만들기</a> — 입력 칸을 넣고 기본 버튼으로 Enter를 받는 폼.</li>
+            <li><a class="xref" href="c-text-input.html#config">한 줄 입력의 설정</a> · <a class="xref" href="c-text-input.html#events">이벤트</a> · <a class="xref" href="c-text-input.html#keyboard">키보드·접근성</a> · <a class="xref" href="c-text-input.html#platforms">플랫폼</a> — 설정 필드, 메시지가 나가는 자리, 키 표, IME와 휴대폰 키보드.</li>
+            <li><a class="xref" href="c-password-input.html">비밀번호 입력</a> · <a class="xref" href="c-number-input.html">숫자 입력</a> — 같은 칸의 모드가 달라지는 것.</li>
+          </ul>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

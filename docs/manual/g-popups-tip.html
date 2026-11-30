@@ -1,0 +1,426 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>티칭 팁 만들기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — teaching_tip_element로 버튼을 꼬리로 가리키는 안내를 오버레이(모달)와 비모달 두 방식으로 열고 닫는다. 팁은 popup이 아니라 주 tree root 끝에 창 전체 자리로 담는 요소이고 열림은 앱 상태다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-popups-tip">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>티칭 팁 만들기</h1>
+      <p class="summary">"새 기능" 버튼을 꼬리로 가리키는 안내를 만든다. 오버레이(모달)와 비모달 두 방식으로 열고, 닫을 때까지 남는다. 팁은 popup이 아니라 주 tree root 끝에 창 전체 자리로 담는 요소이고, 열림과 가리킬 자리는 앱 상태다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-teaching-tip.html">티칭 팁</a> · <a class="xref" href="c-button.html">버튼</a> · <a class="xref" href="c-layer.html">레이어</a></dd></div>
+        <div><dt>예제 소스</dt><dd><code>examples/demo/toasts_page.cpp</code> · <code>examples/demo/toasts_page.h</code> · <code>examples/demo_main.cpp</code> · <code>examples/mobile_demo/toasts_page.cpp</code> · <code>examples/mobile_demo/app.cpp</code></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="c-teaching-tip.html#overview">티칭 팁의 개요</a>(모달과 비모달)</dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head">
+          <h2>만들 것</h2>
+          <p class="lede">알림 페이지의 "새 기능" 버튼 아래에 꼬리가 버튼을 가리키는 팁이 뜨고, 닫기 버튼이나 행동 버튼으로 닫는다.</p>
+        </header>
+        <figure class="c-preview g-preview"><img data-preview="teaching-tip" alt="luil이 그린 티칭 팁. 별 아이콘이 있는 '새 기능' 버튼 아래에 꼬리가 버튼을 가리키는 팁이 떠 있다. 제목 '새 기능'과 닫기(×), 두 줄 본문, 강조색 버튼 '써 보기'와 보통 버튼 '나중에'가 보인다" width="320" height="180"></figure>
+        <div class="prose">
+          <p>팁은 제목, 본문, 행동 버튼 둘(써 보기·나중에), 닫기 버튼을 담는다. 페이지에는 팁을 여는 버튼이 둘이다. <code class="free">덮개로 열기</code>는 오버레이 팁(<code>modal = true</code>, 기본)을, <code class="free">비modal로 열기</code>는 비모달 팁을 연다.</p>
+          <p>오버레이 팁은 투명한 오버레이가 뒤 화면의 누름·휠을 흡수하고 포커스를 팁 안에 가둔다. 닫기 버튼·오버레이 누름·Esc·(모바일) 뒤로 가기가 닫자는 메시지를 낸다. 비모달 팁은 뒤 화면을 그대로 쓰고 포커스를 옮기지 않으며, 닫기 버튼으로만 닫힌다. 어느 쪽이든 행동 버튼은 팁을 닫지 않는다. 닫는 것은 앱이다.</p>
+        </div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>사용자가 한 일</th><th>앱에 오는 메시지</th><th>앱이 할 일</th></tr></thead>
+            <tbody>
+              <tr><td><code class="free">덮개로 열기</code> · <code class="free">비modal로 열기</code>를 누름</td><td><code>tip_open_intent { modal, 연 버튼의 id }</code></td><td>열림·모달 여부·연 버튼·연 시각을 적는다. 비모달이면 포커스를 primary로 요청한다</td></tr>
+              <tr><td>닫기 버튼 · 오버레이 누름 · Esc · 뒤로 가기</td><td><code>tip_dismiss_intent { reason }</code></td><td>열림을 지운다. 비모달이면 포커스를 연 버튼으로 요청한다</td></tr>
+              <tr><td>행동 버튼(써 보기·나중에)</td><td><code>tip_action_intent { primary }</code></td><td>이 데모는 어느 쪽이든 닫는다. 팁은 닫지 않는다</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head">
+          <h2>준비할 것</h2>
+          <p class="lede">팁 열림과 연 버튼을 앱 상태로 들고, 가리킬 요소의 id와 root 끝에 담을 자리를 마련한다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li>헤더는 <code>luil/luil.h</code> 하나로 받는다. 이 가이드가 쓰는 요소의 헤더는 <code>luil/ui/teaching_tip_element.h</code>와 <code>luil/ui/layer_element.h</code>다.</li>
+            <li>앱 상태에 열림, 모달 여부, 연 버튼의 id, 연 시각을 둔다. 가리킬 자리(<code>teaching_tip_config::target</code>)도 앱이 준다. 요소는 아무것도 기억하지 않고 frame마다 새로 지어진다.</li>
+            <li>가리킬 요소의 <code>ui_element_id</code>를 정하고, 그 요소가 든 가지가 <strong>같은 frame에서 먼저 레이아웃을 마쳐야</strong> <code>teaching_tip_target</code>이 보이는 자리를 찾는다. 데모는 이번 build의 가지를 <code class="free">page_root_</code>로 잠깐 쥐었다가 쓴 뒤 지운다.</li>
+            <li>팁은 popup이 아니다. <code>ui_frame::popups</code>에 싣지 않고 주 tree root의 끝에 창 전체 자리를 주어 담는다. 그래서 창 밖으로 걸치지 않고 popup의 배경 효과도 없다 (<a class="xref" href="c-teaching-tip.html#overview">티칭 팁의 개요</a>).</li>
+            <li>비모달 팁을 명령으로 열 때 포커스를 옮기려면 <code>ui_frame::focus</code> 요청을 싣는다. 이 요청을 싣는 도우미(<code class="free">request_focus</code>)는 앱이 만든다.</li>
+            <li>메시지는 logic thread의 <code>handle</code>이 받는다. 이 길은 <a class="xref" href="messaging.html">스레드 경계 메시징</a>에 있다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head">
+          <h2>단계</h2>
+          <p class="lede">메시지와 대상을 정하고, 버튼을 짓고, 여닫기를 받고, 팁을 지어 root 끝에 담고, 모바일은 뒤로 가기와 터치 크기를 맞춘다.</p>
+        </header>
+
+        <h3>1. 메시지와 대상을 정한다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/toasts_page.h:99-127" data-path="examples/demo/toasts_page.h" data-start="99"><script type="text/plain">
+    struct tip_open_intent
+    {
+        bool modal { true };
+        luil::ui_element_id opener {};
+    };
+
+    // 안내 풍선이 닫자고 했다 (닫기 단추·덮개·Esc·뒤로 가기).
+    struct tip_dismiss_intent
+    {
+        luil::teaching_tip_dismiss_reason reason { luil::teaching_tip_dismiss_reason::close_button };
+    };
+
+    // 안내 풍선의 행동 단추를 눌렀다. 이 데모는 어느 쪽이든 풍선을 닫는다.
+    struct tip_action_intent
+    {
+        bool primary { true };
+    };
+
+    // 풍선이 가리키는 "새 기능" 단추를 눌렀다.
+    struct tip_target_intent
+    {
+    };
+
+    // 안내 풍선의 owner와 대상 단추다.
+    inline constexpr std::u8string_view tip_owner { u8"toasts/tip" };
+    [[nodiscard]] inline luil::ui_element_id tip_target_id()
+    {
+        return { kind_toast_trigger, u8"toasts/tip-target" };
+    }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>여는 메시지는 모달 여부와 연 버튼의 id를 싣는다. 닫힌 뒤 포커스가 돌아갈 자리다.</li>
+            <li>닫기 메시지는 어느 계기로 닫자고 했는지(<code>teaching_tip_dismiss_reason</code>: <code>close_button</code>·<code>outside</code>·<code>escape</code>·<code>back</code>)를 싣는다. 무엇을 닫을지는 앱이 정한다.</li>
+            <li>팁의 owner와 가리킬 버튼의 id는 앱이 정한 값이다. owner는 팁 root·오버레이·본문·버튼의 id를 짓는 데 쓰인다.</li>
+          </ul>
+        </div>
+
+        <h3>2. 가리킬 버튼과 여는 버튼을 짓는다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/toasts_page.cpp:405-421" data-path="examples/demo/toasts_page.cpp" data-start="405"><script type="text/plain">
+        auto row { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"tip-buttons" }, row_config) };
+        auto target { std::make_unique<luil::text_button_element>(tip_target_id(), luil::text_button_config { .text = u8"새 기능" }) };
+        target->set_cursor(luil::ui_cursor::hand);
+        target->set_action(luil::ui_trigger::left_click, luil::make_message_action(tip_target_intent {}));
+        row->add_fit(std::move(target));
+        const auto add_opener = [&row](std::u8string owner, std::u8string label, const bool modal) {
+            auto button { std::make_unique<luil::text_button_element>(luil::ui_element_id { kind_toast_trigger, std::move(owner) }, luil::text_button_config { .text = std::move(label) }) };
+            button->set_cursor(luil::ui_cursor::hand);
+            // 연 단추가 돌아갈 자리다. 액션이 자기 id를 받는다.
+            button->set_action(luil::ui_trigger::left_click, [modal](const luil::ui_action_context& context) -> std::vector<luil::input_action> {
+                return { luil::make_app_action(tip_open_intent { modal, context.element }) };
+            });
+            row->add_fit(std::move(button));
+        };
+        add_opener(u8"toasts/tip-open-modal", u8"덮개로 열기", true);
+        add_opener(u8"toasts/tip-open-modeless", u8"비modal로 열기", false);
+        page.add(std::move(row), luil::text_button_height);
+</script></div>
+        <div class="prose"><p>여는 버튼의 액션이 자기 id(<code>context.element</code>)를 실어 보낸다. 닫힌 뒤 포커스가 돌아갈 자리다. 이 일이 가능한 것은 액션이 <code>ui_action_context</code>로 자기 id를 받기 때문이다.</p></div>
+
+        <h3>3. handle에서 여닫기를 받는다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/toasts_page.cpp:210-231" data-path="examples/demo/toasts_page.cpp" data-start="210"><script type="text/plain">
+        if (const auto* const open { message.get<tip_open_intent>() }; open != nullptr)
+        {
+            tip_open_ = true;
+            tip_modal_ = open->modal;
+            tip_opener_ = open->opener;
+            tip_opened_at_ = std::chrono::steady_clock::now();
+            // 명령으로 연 비modal 풍선은 초점을 primary로 옮긴다. 덮개는 가둠의 진입이 옮긴다.
+            if (tip_modal_ == false)
+                request_focus(luil::teaching_tip_element::primary_id(tip_owner));
+            return true;
+        }
+        if (const auto* const dismiss { message.get<tip_dismiss_intent>() }; dismiss != nullptr)
+        {
+            finish_tip(std::u8string { dismiss_word(dismiss->reason) });
+            return true;
+        }
+        if (const auto* const action { message.get<tip_action_intent>() }; action != nullptr)
+        {
+            // 행동 단추는 풍선을 닫지 않는다. 닫는 것은 이 앱의 선택이다.
+            finish_tip(action->primary ? u8"써 보기" : u8"나중에");
+            return true;
+        }
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/toasts_page.cpp:442-452" data-path="examples/demo/toasts_page.cpp" data-start="442"><script type="text/plain">
+    void toasts_page::finish_tip(std::u8string reason)
+    {
+        // 늦게 온 닫기 메시지가 다시 연 풍선의 기록을 덮지 않는다.
+        if (tip_open_ == false)
+            return;
+        tip_open_ = false;
+        tip_last_close_ = std::move(reason);
+        // 비modal은 가둠이 없어 되돌리기가 없다. 연 단추로 초점 요청을 싣는다.
+        if (tip_modal_ == false && tip_opener_ != luil::ui_element_id {})
+            request_focus(tip_opener_);
+    }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>오버레이 팁은 포커스 가둠이다. 열리면 포커스가 primary, 없으면 secondary, 없으면 닫기 버튼으로 들어가고, 닫히면 <code>focus_return</code>으로 돌아간다. 앱은 포커스를 요청하지 않는다.</li>
+            <li>비모달 팁은 가둠이 없어 포커스를 옮기지 않는다. 명령으로 열었다면 앱이 <code>ui_frame::focus</code> 요청으로 primary에 옮기고(<code class="free">request_focus</code>는 그 요청을 싣는 데모의 도우미다), 닫을 때 연 버튼으로 되돌린다. 앱이 스스로 띄운 안내(사용자 명령 없이 뜬 것)라면 포커스 요청은 싣지 않는다.</li>
+            <li><strong>행동 버튼은 팁을 닫지 않는다.</strong> 이 데모는 닫기로 정했다. 늦게 온 닫기 메시지가 다시 연 팁의 기록을 덮지 않게 <code class="free">tip_open_</code>부터 본다.</li>
+          </ul>
+        </div>
+
+        <h3>4. 팁을 짓는다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/toasts_page.cpp:527-553" data-path="examples/demo/toasts_page.cpp" data-start="527"><script type="text/plain">
+    std::unique_ptr<luil::ui_element> toasts_page::make_tip()
+    {
+        // 이번 build의 가지가 있을 때만 대상을 찾는다. 쓴 뒤 잊어 다음 frame에 낡은 가지를 읽지 않는다.
+        const luil::ui_element* const branch { page_root_ };
+        page_root_ = nullptr;
+        if (tip_open_ == false)
+        {
+            tip_relabel_ = false;
+            return nullptr;
+        }
+        luil::teaching_tip_config config {};
+        config.owner = std::u8string { tip_owner };
+        if (branch != nullptr)
+            config.target = luil::teaching_tip_target(*branch, tip_target_id());
+        tip_target_found_ = config.target.has_value();
+        tip_relabel_ = branch != nullptr && tip_target_found_ != tip_label_found_;
+        config.side = luil::field_popup_side::below;
+        config.modal = tip_modal_;
+        config.title = u8"새 기능";
+        config.body = u8"새 기능 단추로 바로 시작할 수 있습니다. 덮개 풍선은 바깥을 누르거나 Esc를 치면 닫힙니다.";
+        config.primary = luil::teaching_tip_button { u8"써 보기", luil::make_message_action(tip_action_intent { true }) };
+        config.secondary = luil::teaching_tip_button { u8"나중에", luil::make_message_action(tip_action_intent { false }) };
+        config.dismiss = [](const luil::teaching_tip_dismiss_reason reason) { return luil::make_app_action(tip_dismiss_intent { reason }); };
+        config.focus_return = tip_opener_;
+        config.opened_at = tip_opened_at_;
+        return std::make_unique<luil::teaching_tip_element>(std::move(config));
+    }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>열려 있을 때만 짓는다. 이번 build의 가지가 있으면 <code>teaching_tip_target(가지, 대상 id)</code>로 가리킬 자리를 찾는다. 숨은 가지는 건너뛰고, 자르는 조상과 겹친 부분만 본다. 없거나 다 잘렸으면 <code>std::nullopt</code>이고, 그러면 팁은 자리 가운데에 꼬리 없이 선다. 그때 닫을지는 앱이 정한다.</li>
+            <li><code>side</code>는 바라는 방향이다. 모자라면 반대, 남은 두 방향 순으로 뒤집는다 (<code>place_field_popup_at_side</code>. <a class="xref" href="g-popups-place.html">필드 아래 popup 자리 정하기</a>).</li>
+            <li><code>dismiss</code>가 닫기 버튼·오버레이 누름·Esc를 모두 닫기 메시지로 바꾼다. 비우면 닫기 버튼이 없다. 오버레이 팁에서 비우면 오버레이는 누름만 흡수하고 Esc는 앱으로 흐른다.</li>
+            <li><code>focus_return</code>은 모달만 쓴다. 비모달에서는 쓰이지 않는다.</li>
+            <li><code>opened_at</code>을 주면 나타나는 140ms 동안 투명도가 오르고 꼬리 반대쪽에서 4 논리 픽셀 다가온다. 주지 않거나 OS의 움직임 줄이기가 켜져 있으면 처음부터 끝 모습이다.</li>
+            <li>레이아웃을 한 번에 돌리는 앱(<code>make_arranged_tree</code>)은 게시된 tree에서 앞 frame의 자리를 주므로 한 frame 늦다.</li>
+          </ul>
+        </div>
+
+        <h3>5. root 끝에 담는다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/toasts_page.cpp:511-525" data-path="examples/demo/toasts_page.cpp" data-start="511"><script type="text/plain">
+    std::unique_ptr<luil::ui_element> toasts_page::make_overlay()
+    {
+        prune();
+        std::unique_ptr<luil::ui_element> tip { make_tip() };
+        std::unique_ptr<luil::ui_element> stack { make_toast_stack() };
+        if (tip == nullptr)
+            return stack;
+        if (stack == nullptr)
+            return tip;
+        // 둘 다 창 전체를 받는다. 풍선이 뒤라 위에 그려지고 Tab 순서의 끝이다.
+        auto layer { std::make_unique<luil::layer_element>(luil::ui_element_id { kind_layout, u8"toasts/overlay" }) };
+        layer->add(std::move(stack));
+        layer->add(std::move(tip));
+        return layer;
+    }
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:916-923" data-path="examples/demo_main.cpp" data-start="916"><script type="text/plain">
+                // 오버레이들: dialog는 화면을 덮고 토스트는 오른쪽 아래에 쌓인다.
+                basics_.add_overlay(*root, width, height, scale);
+                if (auto toasts { toasts_.make_overlay() }; toasts != nullptr)
+                {
+                    // 풍선은 배치 때 글을 잰다. frame에 싣는 스타일과 같은 포인터라야 테마 페이지의 글자 크기에서 잰 줄과 그린 글이 맞는다.
+                    toasts->arrange({ .slot = { 0.0f, 0.0f, width, height }, .scale = scale, .style = style });
+                    root->add(std::move(toasts));
+                }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>토스트 더미와 함께 쓰면 <code>layer_element</code>로 겹쳐 담는다. 둘 다 창 전체를 받고, 팁을 뒤에 담아 위에 그려지고 Tab 순서의 끝이 된다.</li>
+            <li>셸은 레이어를 창 전체 자리로 놓아(<code>arrange</code>) root 끝에 담는다. 팁은 <code>arrange</code> 때 텍스트를 잰다. frame에 싣는 스타일과 같은 포인터를 넘겨야 잰 줄과 그린 텍스트가 맞는다.</li>
+            <li>팁은 root 자리 밖으로 걸치지 않는다. 자리 가장자리에서 8 논리 픽셀 안쪽에 선다 (<code>teaching_tip_screen_margin</code>).</li>
+          </ul>
+        </div>
+        <div class="callout"><i class="ci" aria-hidden="true">&#xEA74;</i><div><span class="ttl">비모달 팁의 Esc</span>비모달 팁은 Esc를 받지 않는다. 팁 안이든 밖이든 Esc는 앱 정책의 <code>on_key</code>로 흐른다. Esc로도 닫으려면 앱이 거기서 열림을 보고 닫는다. 오버레이 팁은 <code>dismiss</code>가 비어 있으면 닫기 버튼이 없고, 오버레이는 누름만 흡수하며, Esc는 앱으로 흐른다.</div></div>
+
+        <h3>6. 모바일에서 뒤로 가기와 터치 크기를 맞춘다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/toasts_page.cpp:351-359" data-path="examples/mobile_demo/toasts_page.cpp" data-start="351"><script type="text/plain">
+    bool toasts_page::back_closes_tip() const noexcept
+    {
+        return tip_open_ && tip_modal_;
+    }
+
+    luil::input_action toasts_page::back_action() const
+    {
+        return luil::make_app_action(tip_dismiss_intent { luil::teaching_tip_dismiss_reason::back });
+    }
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/app.cpp:301-311" data-path="examples/mobile_demo/app.cpp" data-start="301"><script type="text/plain">
+        // 뒤로 가기는 열린 dialog·시트·덮개 안내 풍선을 먼저 닫고, 그다음 좁은 화면의 페이지를 닫는다. 맨 앞 화면이면 비워
+        // 두어 플랫폼의 기본 동작(앱을 떠나기)을 받는다. popup은 host가 그보다 먼저 닫는다.
+        //  - 비modal 풍선은 닫기 단추로만 닫아 뒤로 가기를 받지 않는다. 페이지를 떠나면 셸이 닫는다.
+        if (shown == page_basics && basics_.dialog_open())
+            frame->back = [action = basics_.back_action()] { return action; };
+        else if (shown == page_sheets && sheets_.sheet_open())
+            frame->back = [action = sheets_.back_action()] { return action; };
+        else if (shown == page_toasts && toasts_.back_closes_tip())
+            frame->back = [action = toasts_.back_action()] { return action; };
+        else if (nested)
+            frame->back = [] { return luil::make_app_action(back_intent {}); };
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>teaching_tip_dismiss_reason::back</code>은 요소가 내지 않는다. 앱이 오버레이 팁이 열린 동안 <code>ui_frame::back</code>에 그 메시지를 싣는다. 비모달 팁은 뒤로 가기를 받지 않으므로 싣지 않고, 페이지를 떠날 때 셸이 닫는다.</li>
+            <li>뒤로 가기는 열린 다이얼로그·시트·오버레이 팁을 먼저 닫고, 그다음 좁은 화면의 페이지를 닫는다. 맨 앞 화면이면 비워 두어 플랫폼의 기본 동작(앱을 떠나기)을 받는다. popup은 host가 그보다 먼저 닫는다.</li>
+            <li>모바일 팁은 <code>control_size</code>를 터치 높이로 올려 행동 버튼의 높이와 닫기 버튼의 한 변을 키운다. 모바일 데모는 44 논리 픽셀을 준다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head">
+          <h2>결과 확인</h2>
+          <p class="lede">데모의 오버레이·비모달 팁 흐름과 모바일 뒤로 가기는 테스트가 잠근다.</p>
+        </header>
+        <div class="prose">
+          <p>이 문서를 쓰면서 데모를 실행해 보지는 않았다. 아래 동작은 코드와 테스트에서 확인한 것이다. 직접 돌려 볼 때는 다음을 본다.</p>
+          <ul>
+            <li><code class="free">덮개로 열기</code>를 누르면 "새 기능" 버튼 아래에 팁이 서고 포커스가 "써 보기"로 들어간다. Tab이 팁 안을 돈다. 팁 바깥, 대상 버튼 위를 눌러도 대상은 눌리지 않고 팁이 닫힌다.</li>
+            <li>Esc를 치면 닫히고, 마지막 닫힘에 "Esc"가 적힌다. 닫힌 뒤 포커스가 <code class="free">덮개로 열기</code> 버튼으로 돌아간다.</li>
+            <li><code class="free">비modal로 열기</code>를 누르면 포커스가 "써 보기"로 가고, 뒤 화면은 그대로 눌린다. 닫기 버튼을 누르면 포커스가 <code class="free">비modal로 열기</code> 버튼으로 돌아간다.</li>
+            <li>창을 낮춰 "새 기능" 버튼을 스크롤로 밀어내면 팁이 꼬리 없이 가운데에 선다.</li>
+          </ul>
+        </div>
+        <div class="code tall" data-lang="cpp" data-src="tests/demo_gallery_tests.cpp:2073-2127" data-path="tests/demo_gallery_tests.cpp" data-start="2073"><script type="text/plain">
+TEST_CASE("The toasts page opens a modal teaching tip under the new feature button and reads its state", "[demo][toasts][teaching-tip]")
+{
+    demo::toasts_page page {};
+    auto tree { toasts_tree(page) };
+    REQUIRE(tip_state(tree) == u8"안내 풍선: 닫힘 · 방향: 없음 · 마지막 닫힘: 없음");
+    REQUIRE(tree.find(demo::tip_target_id()) != nullptr);
+    REQUIRE(page.make_overlay() == nullptr);
+
+    press(page, tree, tip_open_modal_id);
+    REQUIRE(page.tip_open());
+    tree = toasts_tree(page);
+    {
+        const luil::ui_tree overlay { tip_overlay(page) };
+        const luil::ui_element* const tip { overlay.find(tip_root_id) };
+        REQUIRE(tip != nullptr);
+        REQUIRE(tip->accessibility().role == luil::access_role::dialog);
+        REQUIRE(tip->focus_return() == tip_open_modal_id);
+        REQUIRE(overlay.focus_trap() == tip);
+        // 풍선은 대상 아래에 선다.
+        const luil::rect_f target { tree.find(demo::tip_target_id())->bounds() };
+        const luil::rect_f body { overlay.find({ luil::ui_element_kind::teaching_tip_body, u8"toasts/tip" })->bounds() };
+        REQUIRE(body.y >= target.y + target.height);
+        // 처음 지은 label은 대상을 찾기 전의 것이라 한 frame을 더 청한다.
+        REQUIRE(page.next_expiry().has_value());
+    }
+    tree = toasts_tree(page);
+    REQUIRE(tip_state(tree) == u8"안내 풍선: 열림(덮개) · 방향: 아래 · 마지막 닫힘: 없음");
+    {
+        const luil::ui_tree overlay { tip_overlay(page) };
+        REQUIRE(page.next_expiry().has_value() == false);
+        // 덮개는 초점 요청을 내지 않는다. 가둠의 진입과 복귀가 옮긴다.
+        REQUIRE(page.make_focus_request().has_value() == false);
+        // Esc는 가둠의 dismiss다.
+        run(page, overlay.find(tip_root_id)->dismiss_action(), tip_root_id);
+    }
+    tree = toasts_tree(page);
+    REQUIRE(page.tip_open() == false);
+    REQUIRE(tip_state(tree) == u8"안내 풍선: 닫힘 · 방향: 없음 · 마지막 닫힘: Esc");
+    REQUIRE(page.make_overlay() == nullptr);
+
+    // 덮개 누름과 행동 단추도 닫는다. 늦게 온 닫기는 기록을 덮지 않는다.
+    press(page, tree, tip_open_modal_id);
+    tree = toasts_tree(page);
+    {
+        const luil::ui_tree overlay { tip_overlay(page) };
+        const luil::ui_element_id scrim { luil::ui_element_kind::teaching_tip_scrim, u8"toasts/tip" };
+        run(page, overlay.find(scrim)->action(luil::ui_trigger::left_click), scrim);
+        tree = toasts_tree(page);
+        REQUIRE(tip_state(tree) == u8"안내 풍선: 닫힘 · 방향: 없음 · 마지막 닫힘: 바깥 누름");
+        const luil::ui_element_id primary { luil::teaching_tip_element::primary_id(demo::tip_owner) };
+        run(page, overlay.find(primary)->action(luil::ui_trigger::left_click), primary);
+    }
+    tree = toasts_tree(page);
+    REQUIRE(tip_state(tree) == u8"안내 풍선: 닫힘 · 방향: 없음 · 마지막 닫힘: 바깥 누름");
+}
+</script></div>
+        <div class="code" data-lang="cpp" data-src="tests/demo_gallery_tests.cpp:2129-2155" data-path="tests/demo_gallery_tests.cpp" data-start="2129"><script type="text/plain">
+TEST_CASE("A modeless teaching tip on the toasts page moves the focus to primary and back to its opener", "[demo][toasts][teaching-tip]")
+{
+    demo::toasts_page page {};
+    auto tree { toasts_tree(page) };
+    press(page, tree, tip_open_modeless_id);
+    const std::optional<luil::focus_request> opened { page.make_focus_request() };
+    REQUIRE(opened.has_value());
+    REQUIRE(opened->target == luil::teaching_tip_element::primary_id(demo::tip_owner));
+    tree = toasts_tree(page);
+    {
+        const luil::ui_tree overlay { tip_overlay(page) };
+        const luil::ui_element* const tip { overlay.find(tip_root_id) };
+        REQUIRE(tip->accessibility().role == luil::access_role::pane);
+        REQUIRE(overlay.focus_trap() == nullptr);
+        REQUIRE(tip->dismiss_action() == nullptr);
+        REQUIRE(overlay.find({ luil::ui_element_kind::teaching_tip_scrim, u8"toasts/tip" }) == nullptr);
+        const luil::ui_element_id close { luil::teaching_tip_element::close_id(demo::tip_owner) };
+        run(page, overlay.find(close)->action(luil::ui_trigger::left_click), close);
+    }
+    // 닫으면 연 단추로 돌아간다. 새 번호의 요청이다.
+    const std::optional<luil::focus_request> closed { page.make_focus_request() };
+    REQUIRE(closed.has_value());
+    REQUIRE(closed->id > opened->id);
+    REQUIRE(closed->target == tip_open_modeless_id);
+    tree = toasts_tree(page);
+    REQUIRE(tip_state(tree) == u8"안내 풍선: 닫힘 · 방향: 없음 · 마지막 닫힘: 닫기 단추");
+}
+</script></div>
+        <div class="prose">
+          <p>첫 테스트는 오버레이 팁이 다이얼로그 역할(<code>access_role::dialog</code>)로 서고 <code>focus_return</code>이 여는 버튼이며 가둠이 팁이고 대상 아래에 서는 것, Esc·오버레이 누름·행동 버튼이 닫는 것, 늦게 온 닫기가 기록을 덮지 않는 것을 잠근다. 둘째는 비모달 팁이 포커스를 primary로 옮겼다가 닫을 때 새 번호의 요청으로 연 버튼에 돌려주며, 가둠·<code>dismiss</code>·오버레이가 없고 역할이 <code>pane</code>인 것을 잠근다.</p>
+          <p>요소 쪽은 <code>tests/teaching_tip_element_tests.cpp</code>가 잠근다. 384-425행은 오버레이 팁이 primary로 들어가 Tab을 가두고 Esc·오버레이 누름을 알리며 포커스를 돌려주는 것을, 465-515행은 비모달 팁이 포커스를 지키고 Esc를 앱으로 흘리는 것을, 330-382행은 <code>teaching_tip_target</code>이 보이는 부분만 답하고 숨은 가지를 건너뛰는 것을 잠근다. 모바일은 <code>tests/mobile_demo_page_tests.cpp:2897-2955</code>가 터치 크기(닫기와 행동 버튼 44), 뒤로 가기가 오버레이 팁만 닫는 것을 잠근다. 팁이 안 보이거나 꼬리가 대상을 가리키지 않거나 닫은 뒤 포커스가 엉뚱하면 <a class="xref" href="c-teaching-tip.html#troubleshooting">티칭 팁의 문제 해결 탭</a>을 본다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head">
+          <h2>다음에 볼 것</h2>
+          <p class="lede">팁 상세와 같은 레이어를 쓰는 토스트, 직접 짓는 모달로 이어진다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="c-teaching-tip.html#usage">티칭 팁의 사용 예</a> · <a class="xref" href="c-teaching-tip.html#config">설정</a> · <a class="xref" href="c-teaching-tip.html#events">이벤트</a> · <a class="xref" href="c-teaching-tip.html#keyboard">키보드·접근성</a> — 이미지가 있는 팁, 대상이 사라졌을 때, 설정 필드, 키 표는 상세에 있다.</li>
+            <li><a class="xref" href="g-notifications-toast.html">사라지는 토스트 만들기</a> — 같은 오버레이에 겹쳐 담는 토스트 더미.</li>
+            <li><a class="xref" href="g-popups-place.html">필드 아래 popup 자리 정하기</a> — 팁이 쓰는 네 방향 자리 함수.</li>
+            <li><a class="xref" href="c-layer.html#overview">레이어</a> — 창 전체 자리로 겹쳐 담는 요소.</li>
+          </ul>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

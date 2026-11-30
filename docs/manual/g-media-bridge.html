@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>웹 페이지와 JSON 주고받기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — 페이지가 postMessage로 보낸 JSON은 web_message_received 이벤트로 오고, 앱이 보낼 JSON은 post_message에 넣고 post_revision을 올려 frame에 싣는다. 보낸 문서는 앱이 검사한다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-media-bridge">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>웹 페이지와 JSON 주고받기</h1>
+      <p class="summary">페이지가 <code>postMessage</code>로 보낸 JSON은 <code>web_message_received</code> 이벤트로 오고, 앱이 보낼 JSON은 <code>post_message</code>에 넣고 <code>post_revision</code>을 올려 frame에 싣는다. 다리는 이 web message 하나뿐이고, 보낸 문서가 믿을 만한지는 앱이 가린다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-webview.html">웹뷰</a></dd></div>
+        <div><dt>예제 소스</dt><dd><code>examples/demo/network_page.cpp</code> (페이지가 열리자마자 메시지를 보내는 스크립트)</dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="g-media-webview.html">웹뷰에 웹 페이지 넣기</a></dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head">
+          <h2>만들 것</h2>
+          <p class="lede">페이지가 <code>{hello:'luil'}</code>을 보내면 앱이 보낸 문서를 확인하고 <code>{"ack":true}</code>로 답해, 페이지가 그 답을 받는다.</p>
+        </header>
+        <div class="prose">
+          <p>도움말 웹뷰가 이미 서 있다고 하고, 그 웹뷰에 다리를 잇는다. 페이지는 열리면 JSON 하나를 앱에 보낸다. 앱은 그 이벤트가 도움말 서버의 문서에서 왔는지 보고, 맞으면 <code>{"ack":true}</code>를 돌려 보낸다. 페이지는 받은 값을 보고 <code>document.title</code>을 <code>ack</code>로 바꾼다.</p>
+          <p>한 번의 왕복이 지나가는 길은 이렇다.</p>
+        </div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>순서</th><th>누가</th><th>하는 일</th></tr></thead>
+            <tbody>
+              <tr><td>1</td><td>페이지</td><td><code>window.chrome.webview.postMessage</code>로 값을 보낸다. 값은 JSON으로 적힌다.</td></tr>
+              <tr><td>2</td><td>UI thread의 호스트</td><td>크기와 초당 건수의 상한을 보고 <code>web_message_received</code> 이벤트를 짓는다. <code>on_event</code>가 돌려준 앱 메시지를 logic thread로 넘긴다.</td></tr>
+              <tr><td>3</td><td>logic thread</td><td><code>handle</code>이 이벤트의 <code>url</code>과 <code>message</code>를 검사한다. 맞으면 <code>post_message</code>에 JSON을 넣고 <code>post_revision</code>을 올린다.</td></tr>
+              <tr><td>4</td><td>다음 frame</td><td><code>ui_webview</code>가 바뀐 revision을 싣는다. 호스트가 그 frame에서 JSON을 한 번 보낸다.</td></tr>
+              <tr><td>5</td><td>페이지</td><td><code>message</code> 이벤트의 <code>event.data</code>로 받는다.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <p>호스트 객체를 페이지에 여는 길은 없다. 앱이 페이지의 JavaScript 함수를 직접 부를 수도 없다. 앱은 JSON을 보내고, 페이지가 그 메시지를 보고 자기 함수를 부른다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head">
+          <h2>준비할 것</h2>
+          <p class="lede">서 있는 웹뷰와 그 웹뷰가 여는 페이지, 세 헤더가 필요하다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li>웹뷰가 서 있어야 한다. frame에 <code>ui_webview</code>를 싣고 tree에 같은 id의 자리표를 두는 일은 <a class="xref" href="g-media-webview.html">웹뷰에 웹 페이지 넣기</a>에서 끝낸다. 이 가이드는 그 위에 다리를 얹는다.</li>
+            <li>헤더는 <code>luil/app/webview.h</code>(<code>ui_webview</code>·<code>webview_event</code>), <code>luil/ui/webview_element.h</code>(자리표), <code>luil/app/app_host.h</code>(<code>ui_frame</code>)다.</li>
+            <li>페이지는 <code>window.chrome.webview</code>로 보내고 받는다. 앱이 연 문서가 이 객체를 쓸 수 있어야 한다. 페이지 쪽 코드는 Windows·macOS·iOS에서 같다.</li>
+            <li>앱 → 페이지 방향(<code>post_message</code>, <code>post_revision</code>)을 쓰는 예제와 테스트는 저장소에 없다. 아래 앱 쪽 코드는 <code>webview.h</code>의 규칙대로 지은 조각이고, 공개 헤더에 대고 컴파일되는 것만 확인했다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head">
+          <h2>단계</h2>
+          <p class="lede">페이지가 보내는 쪽을 보고, 앱 상태와 웹뷰를 짓고, <code>handle</code>에서 가르고, 페이지가 받는 쪽을 쓴다.</p>
+        </header>
+
+        <h3>1. 페이지에서 앱으로 보낸다</h3>
+        <div class="prose"><p>데모 서버가 내는 HTML의 스크립트다. C++ 문자열 리터럴로 적혀 있다. 열리면 하나 보내고, 두 버튼으로 초당 건수와 크기 상한을 테스트한다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/network_page.cpp:340-349" data-path="examples/demo/network_page.cpp" data-start="340"><script type="text/plain">
+                    // web message다. 열리면 하나 보내고, 단추 둘은 상한을 건드린다 —
+                    // 초당 건수(300개를 한꺼번에)와 크기(상한 256 KiB를 넘는 하나).
+                    "<p><button id=\"flood\">메시지 300개 쏟기</button> <button id=\"big\">300 KiB 메시지</button> "
+                    "<span id=\"sent\"></span></p>"
+                    "<script>var w=window.chrome&&window.chrome.webview;"
+                    "if(w){w.postMessage({hello:'luil',dpr:devicePixelRatio,tab:" + std::string { notes ? "'notes'" : "'doc'" } + "});"
+                    "document.getElementById('flood').onclick=function(){for(var i=0;i<300;i++)w.postMessage({flood:i});"
+                    "document.getElementById('sent').textContent='300개 보냈다'};"
+                    "document.getElementById('big').onclick=function(){w.postMessage({big:'x'.repeat(300*1024)});"
+                    "document.getElementById('sent').textContent='300 KiB 보냈다'}}<\/script>"
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>앱에는 <code>web_message_received</code> 이벤트로 온다. <code>message</code>가 그 JSON이고 <code>url</code>이 보낸 문서다.</li>
+            <li><strong>origin은 앱이 가린다.</strong> 이 웹뷰가 간 어느 문서든 보낼 수 있다. 모양과 보낸 문서를 검사한 뒤에만 신뢰 상태를 바꾼다.</li>
+            <li>크기 상한(256 KiB, <code>maximum_message_bytes</code>)과 초당 상한(120건, <code>maximum_events_per_second</code>)을 넘긴 것은 버리고, 1초 창마다 한 번 <code>events_dropped</code>를 알린다. 초당 상한은 항해·권한·내려받기 이벤트도 함께 센다. 상한을 끌 수는 없다.</li>
+            <li>페이지가 보내는 메시지의 상한은 <code>webview_policy</code>의 칸이다. 칸의 전체는 <a class="xref" href="c-webview.html#config">웹뷰 — 설정</a>에 있다.</li>
+          </ul>
+        </div>
+
+        <h3>2. 앱 상태에 명령 둘을 둔다</h3>
+        <div class="prose"><p>열기와 보내기는 둘 다 revision을 올리는 일이다. frame은 매번 다시 게시되므로, 값만 실으면 매 frame 다시 실행된다. 호스트는 revision이 바뀐 frame에서만 명령을 실행한다.</p></div>
+        <div class="code" data-lang="cpp" data-label="앱 상태와 두 명령 (직접 작성)" data-compile="pre-bridge-state"><script type="text/plain">
+// 웹뷰 이벤트를 앱 메시지로 싼 것이다 (`ui_webview::on_event`가 짓는다).
+struct help_event_intent
+{
+    luil::webview_event event {};
+};
+
+// 앱 상태다. 명령은 revision이 바뀐 frame에서만 실행된다.
+struct help_state
+{
+    std::u8string profile {};
+    std::uint64_t navigate_revision { 0 };
+    std::u8string navigate_url {};
+    std::uint64_t post_revision { 0 };
+    std::u8string post_message {};
+};
+
+inline void open(help_state& state, std::u8string url)
+{
+    state.navigate_url = std::move(url);
+    ++state.navigate_revision;
+}
+
+// 페이지로 JSON 하나를 보낸다. revision을 올리지 않으면 보내지 않는다. JSON 문법은 앱의 책임이다.
+inline void send(help_state& state, std::u8string json)
+{
+    state.post_message = std::move(json);
+    ++state.post_revision;
+}
+</script></div>
+        <script type="text/plain" id="pre-bridge-state" data-prelude>
+#include "luil/app/webview.h"
+#include <cstdint>
+#include <string>
+#include <utility>
+namespace sample {
+/*SAMPLE*/
+}
+</script>
+        <div class="prose">
+          <ul>
+            <li><code>open</code>은 도움말을 열 때 앱이 부르는 함수다. 부르는 자리는 이 예에 없다.</li>
+            <li><code>send</code>가 <code>post_message</code>를 바꾸고 <code>post_revision</code>을 올린다. revision을 올리지 않으면 보내지 않고, 0이면 아무것도 보내지 않는다. 같은 JSON을 다시 보내려면 revision을 한 번 더 올린다.</li>
+            <li>JSON이 문법에 맞는지는 앱의 책임이다. 앱이 페이지로 보내는 것에는 크기 상한이 없다 — 앱은 믿는다는 것이 헤더의 설계다.</li>
+          </ul>
+        </div>
+
+        <h3>3. 웹뷰와 자리표를 짓는다</h3>
+        <div class="prose"><p>frame에 실을 웹뷰 값에 두 revision과 JSON을 싣고, 같은 id의 자리표를 짓는다. 자리는 여기에 없고 tree의 자리표가 정한다.</p></div>
+        <div class="code" data-lang="cpp" data-label="웹뷰 값과 자리표 (직접 작성)" data-compile="pre-bridge-view"><script type="text/plain">
+// frame에 실을 웹뷰다. 자리는 여기 없고 tree의 자리표가 정한다.
+[[nodiscard]] inline luil::ui_webview make_webview(const help_state& state)
+{
+    luil::ui_webview view {};
+    view.id = u8"help";
+    view.user_data_folder = state.profile;
+    view.navigate_revision = state.navigate_revision;
+    view.navigate_url = state.navigate_url;
+    view.post_revision = state.post_revision;
+    view.post_message = state.post_message;
+    view.on_event = [](luil::webview_event event) { return luil::app_message { help_event_intent { std::move(event) } }; };
+    return view;
+}
+
+// 자리표다. 호스트는 element id `{ webview, ui_webview::id }`로 자리를 찾는다.
+[[nodiscard]] inline std::unique_ptr<luil::webview_element> make_slot()
+{
+    luil::webview_config config {};
+    config.webview = u8"help";
+    config.name = u8"도움말 페이지";
+    config.placeholder = u8"웹뷰를 세우지 못했다";
+    return std::make_unique<luil::webview_element>(luil::ui_element_id { luil::ui_element_kind::webview, u8"help" }, std::move(config));
+}
+
+inline void add_to_frame(luil::ui_frame& frame, const help_state& state)
+{
+    frame.webviews.push_back(make_webview(state));
+}
+</script></div>
+        <script type="text/plain" id="pre-bridge-view" data-prelude>
+#include "luil/app/app_host.h"
+#include "luil/app/webview.h"
+#include "luil/ui/webview_element.h"
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <utility>
+namespace sample {
+struct help_event_intent
+{
+    luil::webview_event event {};
+};
+
+struct help_state
+{
+    std::u8string profile {};
+    std::uint64_t navigate_revision { 0 };
+    std::u8string navigate_url {};
+    std::uint64_t post_revision { 0 };
+    std::u8string post_message {};
+};
+
+/*SAMPLE*/
+}
+</script>
+        <div class="prose">
+          <ul>
+            <li><code>ui_webview::id</code>와 자리표의 element id(<code>{ ui_element_kind::webview, u8"help" }</code>)가 같은 값이다. 호스트가 자리표를 찾는 열쇠는 이 element id다. <code>webview_config::webview</code> 칸은 호스트가 읽지 않는다.</li>
+            <li><code>on_event</code>는 UI thread에서 불린다. 람다는 받은 <code>webview_event</code>를 앱 메시지로 싸기만 하고 앱 상태를 잡지 않는다. 그 메시지가 logic thread로 간다.</li>
+            <li><code>user_data_folder</code>가 비면 웹뷰를 만들지 않는다.</li>
+          </ul>
+        </div>
+
+        <h3>4. handle에서 이벤트를 가르고 답한다</h3>
+        <div class="prose"><p>logic thread의 <code>handle</code> 한 갈래다. 보낸 문서(<code>url</code>)는 앱이 확인한다. 맞으면 <code>send</code>로 JSON을 돌려 보낸다.</p></div>
+        <div class="code" data-lang="cpp" data-label="handle: 보낸 문서를 확인하고 답하기 (직접 작성)" data-compile="pre-bridge-handle"><script type="text/plain">
+// logic thread에서 이벤트를 가른다. 보낸 문서(`url`)는 앱이 확인한다 — 이 웹뷰가 간 어느 문서든 보낼 수 있다.
+inline bool handle(help_state& state, const luil::app_message& message)
+{
+    const auto* const report { message.get<help_event_intent>() };
+    if (report == nullptr)
+        return false;
+    const luil::webview_event& event { report->event };
+    if (event.kind == luil::webview_event_kind::web_message_received && event.url.starts_with(u8"https://help.example.com/"))
+        send(state, u8"{\"ack\":true}");
+    return true;
+}
+</script></div>
+        <script type="text/plain" id="pre-bridge-handle" data-prelude>
+#include "luil/app/webview.h"
+#include <cstdint>
+#include <string>
+#include <utility>
+namespace sample {
+struct help_event_intent
+{
+    luil::webview_event event {};
+};
+
+struct help_state
+{
+    std::u8string profile {};
+    std::uint64_t navigate_revision { 0 };
+    std::u8string navigate_url {};
+    std::uint64_t post_revision { 0 };
+    std::u8string post_message {};
+};
+
+inline void send(help_state& state, std::u8string json)
+{
+    state.post_message = std::move(json);
+    ++state.post_revision;
+}
+
+/*SAMPLE*/
+}
+</script>
+        <div class="prose">
+          <ul>
+            <li>이벤트의 <code>message</code>가 JSON이고 <code>url</code>이 보낸 문서다. 이 예는 <code>url</code>의 앞부분만 본다. 신뢰 상태를 바꾸는 앱이면 <code>message</code>의 JSON도 읽어 모양을 검사한다. JSON 파서는 이 가이드의 범위 밖이다.</li>
+            <li>상한에 걸려 버려진 메시지는 이 갈래로 오지 않는다. <code>events_dropped</code>가 1초 창마다 한 번 온다.</li>
+            <li>다른 갈래(항해, 권한 거절, 프로세스 죽음)는 같은 <code>handle</code>의 다른 <code>kind</code>로 온다. 갈래의 표는 <a class="xref" href="c-webview.html#events">웹뷰 — 이벤트</a>에 있다.</li>
+          </ul>
+        </div>
+
+        <h3>5. 페이지가 앱의 답을 받는다</h3>
+        <div class="prose"><p>페이지 쪽이다. 앱이 <code>post_message</code>로 보낸 JSON은 풀린 값(<code>event.data</code>)으로 온다. 같은 객체로 앱에 보낸다.</p></div>
+        <div class="code" data-lang="javascript" data-label="페이지 쪽 (직접 작성)"><script type="text/plain">
+// 페이지 쪽이다. 앱이 post_message로 보낸 JSON은 풀린 값(event.data)으로 온다.
+var hub = window.chrome && window.chrome.webview;
+if (hub) {
+  hub.addEventListener('message', function (event) {
+    if (event.data && event.data.ack) document.title = 'ack';
+  });
+  // 앱으로 보낸다. 값은 JSON으로 적혀 web_message_received의 message가 된다.
+  hub.postMessage({ hello: 'luil' });
+}
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>Windows 호스트는 <code>post_message</code>를 WebView2의 JSON 보내기 호출(<code>PostWebMessageAsJson</code>)에 그대로 넘긴다(<code>src/win32/webview_host.cpp:1098-1105</code>). 페이지가 <code>window.chrome.webview</code>의 <code>message</code> 이벤트로 받는 것은 WebView2의 API다 (일반 지식).</li>
+            <li>macOS·iOS 호스트는 문서 시작에 넣은 스크립트로 같은 꼴의 <code>window.chrome.webview</code>를 세운다. 주 문서에만 넣는다. 앱이 보낸 것은 <code>message</code> 이벤트의 <code>data</code>(풀린 값)로 온다. macOS의 앱 → 페이지 방향은 실기로 확인하지 않았다고 설계 문서가 적는다.</li>
+            <li><strong><code>post_message</code>는 올바른 JSON이어야 한다.</strong> macOS 호스트는 그 텍스트를 스크립트 호출 안에 그대로 넣어 실행한다(<code>src/macos/webview_host.mm:554-560</code>). JSON이 아닌 텍스트는 스크립트로 돈다. 사용자 입력을 이어 붙여 JSON을 짓지 말고, 앱 쪽 JSON 직렬화기로 지은 텍스트만 넣는다.</li>
+            <li>호스트 객체를 페이지에 여는 길은 없다. 다리는 이것 하나다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head">
+          <h2>결과 확인</h2>
+          <p class="lede">이 설명서를 쓰면서 앱을 돌려 보지는 않았다. 페이지 → 앱 쪽의 상한은 테스트가 잠그고, 앱 → 페이지 쪽은 잠근 테스트가 없다.</p>
+        </header>
+        <div class="prose"><p>페이지가 보내는 메시지를 받을지 버릴지는 호스트가 함수 하나로 정한다. 이 테스트는 크기 상한을 넘은 메시지가 버려지고, 그 창의 첫 버림만 알려지는 것을 잠근다.</p></div>
+        <div class="code" data-lang="cpp" data-src="tests/webview_message_gate_tests.cpp:21-36" data-path="tests/webview_message_gate_tests.cpp" data-start="21"><script type="text/plain">
+TEST_CASE("An oversized web message is dropped and the first drop in a window is announced", "[win32][webview]")
+{
+    webview_message_gate gate {};
+    const auto first { gate.admit(1000, 2048, 1024, 10) };
+    REQUIRE(first.verdict == webview_message_verdict::drop_size);
+    REQUIRE(first.notify);
+
+    // 같은 창 안의 두 번째 버림은 조용하다 — 알림도 상한 안에 있어야 한다.
+    const auto second { gate.admit(1500, 4096, 1024, 10) };
+    REQUIRE(second.verdict == webview_message_verdict::drop_size);
+    REQUIRE(second.notify == false);
+
+    // 버림은 받아들인 수를 늘리지 않는다 — 큰 메시지가 작은 메시지의 자리를 먹지 않는다.
+    const auto small { gate.admit(1600, 10, 1024, 10) };
+    REQUIRE(small.verdict == webview_message_verdict::accept);
+}
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><strong>초당 상한</strong>(<code>tests/webview_message_gate_tests.cpp:38-60</code>): 한 창에서 상한 3이면 셋은 받고, 넷째부터 버린다. 첫 버림만 알리고 다음 버림은 조용하다. 1초 뒤의 메시지는 새 창을 열고, 새 창의 첫 버림은 다시 알린다.</li>
+            <li><strong>창의 시작</strong>(<code>:62-69</code>): 창은 고정 눈금이 아니라 첫 메시지부터 1초다. 1700에서 열린 창은 2699까지다.</li>
+            <li><strong>0과 시계</strong>(<code>:71-84</code>): 초당 상한이 0이면 모든 메시지를 버리고 알린다. 시각이 되돌아가면 새 창을 연다.</li>
+            <li><strong>앱 → 페이지</strong>: <code>post_message</code>를 잠근 테스트는 저장소에 없다. 코드에서 읽은 것은 호스트가 revision이 바뀐 frame에서 한 번 보낸다는 것이다(Windows <code>src/win32/webview_host.cpp:1098-1105</code>, macOS <code>src/macos/webview_host.mm:554-560</code>, iOS <code>src/ios/webview_host_ios.mm:758-764</code>). 호스트는 Windows에서 보내기 호출의 결과를 쓰지 않고, 보냈다는 이벤트도 따로 없다.</li>
+            <li><strong>macOS에서 직접 본 것</strong>: 설계 문서는 데모의 웹뷰 페이지로 페이지 → 앱 메시지와 300개 쏟기의 <code>events_dropped</code>를 확인했다고 적는다. 앱 → 페이지의 <code>post_message</code>는 확인하지 않았다고 적는다(<code>docs/webview-composition-design.md:223</code>).</li>
+          </ul>
+        </div>
+        <div class="prose">
+          <p>데모 서버의 페이지로 직접 해 볼 수 있다. 열리자마자 <code>hello</code> 메시지가 하나 오고, "메시지 300개 쏟기"를 누르면 상한을 넘은 것이 버려져 <code>events_dropped</code>가 오고, "300 KiB 메시지"를 누르면 크기 상한에 걸려 같은 이벤트가 온다. 메시지가 오지 않으면 <a class="xref" href="c-webview.html#troubleshooting">웹뷰 — 문제 해결</a>의 "페이지가 보낸 메시지 일부가 오지 않는다"와 "macOS에서 보낸 텍스트가 스크립트로 돈다"를 본다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head">
+          <h2>다음에 볼 것</h2>
+          <p class="lede">설정과 이벤트의 표, 막히는 자리의 해결은 상세에 있다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="g-media-webview.html">웹뷰에 웹 페이지 넣기</a> — 이 가이드가 기대는 웹뷰와 자리표.</li>
+            <li><a class="xref" href="c-webview.html#usage">웹뷰 — 사용 예</a> — 주소 열기, 따로 띄운 창, 층 고르기.</li>
+            <li><a class="xref" href="c-webview.html#events">웹뷰 — 이벤트</a> · <a class="xref" href="c-webview.html#config">설정</a> — 이벤트 갈래, 상한, <code>webview_policy</code>의 칸.</li>
+            <li><a class="xref" href="c-webview.html#troubleshooting">웹뷰 — 문제 해결</a> — 메시지가 오지 않거나 스크립트로 도는 경우.</li>
+            <li><a class="xref" href="messaging.html">스레드 경계 메시징</a> — <code>on_event</code>가 낸 메시지가 logic thread에 닿는 길.</li>
+          </ul>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

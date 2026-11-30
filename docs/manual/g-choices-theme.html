@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>테마 카드 만들기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — 라이트·시스템·다크를 미리 보기 카드로 고르게 하고, 고른 선호를 메시지로 받아 저장한 뒤 frame의 appearance에 싣는다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-choices-theme">
+<header class="topbar"></header>
+
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>테마 카드 만들기</h1>
+      <p class="summary">라이트·시스템·다크를 미리 보기 카드 셋으로 고르게 한다. 다 하면 카드를 누를 때 선택 표시와 화면 전체의 테마가 함께 바뀐다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-theme-picker.html">테마 피커</a> · <a class="xref" href="c-theme.html">테마</a></dd></div>
+        <div><dt>예제 소스</dt><dd><code>examples/demo/theme_page.cpp</code> · <code>examples/mobile_demo/theme_page.cpp</code> · <code>examples/demo_main.cpp</code></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="theming.html">테마와 스타일</a></dd></div>
+      </dl>
+    </header>
+
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head">
+          <h2>만들 것</h2>
+          <p class="lede">라이트·시스템·다크 카드 셋을 두고, 누른 카드가 앱의 테마 선호가 되게 한다.</p>
+        </header>
+        <figure class="c-preview g-preview"><img data-preview="theme-picker" alt="테마 피커 미리 보기: 밝게·시스템·어둡게 카드 셋이 가로로 서 있고, 시스템 카드는 대각선으로 나뉜 채 강조색 테두리와 체크 배지가 붙어 있다" width="320" height="180"></figure>
+        <div class="prose">
+          <p>카드 한 장은 그 테마로 칠한 작은 화면이다. 시스템 카드는 라이트로 칠한 위에 오른쪽을 대각선으로 갈라 다크로 덮어 두 테마를 한 장에 보인다. 고른 카드에는 강조색 테두리(2 논리 픽셀)와 오른쪽 위의 체크 배지가 선다.</p>
+          <p>카드는 값을 기억하지 않는다. 누르면 앱이 준 <code>select</code> factory의 메시지가 가고, 앱이 선호를 바꿔 frame에 실어야 카드의 선택도 화면의 색도 바뀐다. 이 가이드는 그 두 자리를 같은 앱 상태에서 채운다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head">
+          <h2>준비할 것</h2>
+          <p class="lede">선호를 담을 앱 상태, 메시지, 카드를 담을 폭이 있어야 한다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li>헤더 <code>luil/ui/theme_picker_element.h</code>. 선호의 형식은 <code>luil/theme/appearance.h</code>에 있다.</li>
+            <li>앱 상태에 <code>luil::appearance_settings</code> 하나. 테마 선호와 키 컬러 id를 함께 든다.</li>
+            <li>선호를 싣는 메시지(<code>theme_intent</code>).</li>
+            <li>카드를 담을 곳이 실제로 받는 논리 폭. 줄 수와 높이를 이 폭으로 정한다.</li>
+            <li>선호가 화면의 팔레트가 되는 길은 <a class="xref" href="theming.html">테마와 스타일</a>에 있다. 카드는 그 입구인 선호를 고르는 일만 한다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head">
+          <h2>단계</h2>
+          <p class="lede">상태와 메시지, 카드 설정, 높이, <code>handle</code>, frame 순서로 만든 뒤 좁은 화면과 이름을 다듬는다.</p>
+        </header>
+
+        <h3>1. 선호를 나를 메시지와 상태를 정한다</h3>
+        <div class="code" data-lang="cpp" data-src="include/luil/theme/appearance.h:10-31" data-path="include/luil/theme/appearance.h" data-start="10"><script type="text/plain">
+    // 화면 테마 선호다.
+    // `system`은 OS 설정을 따르며, 실제 팔레트 선택은 표시 계층이 고대비 여부와 함께 해석한다.
+    enum class theme_preference
+    {
+        system,
+        light,
+        dark,
+    };
+
+    // 앱 단위 외양 설정이다.
+    // 외양은 사용자·기기 단위 값이라 이것이 기준 계층이고,
+    // 더 좁은 범위는 `appearance_overrides`로만 덮어쓴다.
+    struct appearance_settings
+    {
+        theme_preference theme { theme_preference::system };
+        // 키 컬러 id다.
+        // 표시 계층의 목록(assets/accents.json)에 없으면
+        // 그쪽이 기본색으로 물러서고 저장된 값은 그대로 둔다.
+        std::u8string accent_id { default_accent_id };
+
+        [[nodiscard]] bool operator==(const appearance_settings&) const noexcept = default;
+    };
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/theme_page.h:21-24" data-path="examples/demo/theme_page.h" data-start="21"><script type="text/plain">
+    struct theme_intent
+    {
+        luil::theme_preference theme { luil::theme_preference::system };
+    };
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/theme_page.h:109-109" data-path="examples/demo/theme_page.h" data-start="109"><script type="text/plain">
+        luil::appearance_settings appearance_ {};
+</script></div>
+        <div class="prose">
+          <p>선호(<code>theme_preference</code>)는 <code>system</code>·<code>light</code>·<code>dark</code> 셋이다. 앱은 <code>appearance_settings</code> 하나를 상태로 들고, 메시지는 카드가 낸 선호 값을 그대로 싣는다. 선호의 기본값이 <code>system</code>이라 사용자가 고르지 않으면 OS를 따른다.</p>
+        </div>
+
+        <h3>2. 카드 설정을 채운다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/theme_page.cpp:248-252" data-path="examples/demo/theme_page.cpp" data-start="248"><script type="text/plain">
+        luil::theme_picker_config themes {};
+        themes.owner = u8"theme";
+        themes.selected = appearance_.theme;
+        themes.accent_id = appearance_.accent_id;
+        themes.select = [](const luil::theme_preference value) { return luil::make_app_action(theme_intent { value }); };
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>owner</code>는 그룹 root의 id와 카드 id(<code>owner/light</code>·<code>owner/system</code>·<code>owner/dark</code>)의 앞머리다. 한 화면의 피커마다 다르게 준다.</li>
+            <li><code>selected</code>는 고른 카드다. 앱 상태를 그대로 넣는다. Tab으로 들어올 때 서는 카드이기도 하다.</li>
+            <li><code>accent_id</code>는 카드 미리 보기에 칠할 키 컬러다. 앱이 지금 쓰는 키 컬러 id를 그대로 준다. 목록에 없는 id면 기본색이고, 앱의 키 컬러는 바꾸지 않는다.</li>
+            <li><code>select</code>는 누른 카드의 선호(<code>theme_preference</code>)를 받아 메시지를 만드는 factory다. 값이 열거형이라 라디오 그룹의 <code>select</code>(문자열)와 인자가 다르다. 비우면 카드가 눌리지 않는다 (<a class="xref" href="g-choices-readonly.html">누를 수 없는 선택 그룹 만들기</a>).</li>
+          </ul>
+        </div>
+
+        <h3>3. 논리 폭으로 높이를 구해 담는다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/theme_page.cpp:253-254" data-path="examples/demo/theme_page.cpp" data-start="253"><script type="text/plain">
+        const float themes_height { luil::theme_picker_element::height_for(themes, content_width) };
+        page.add(std::make_unique<luil::theme_picker_element>(std::move(themes)), themes_height);
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>테마 피커에는 <code>preferred_size</code>가 없다. <code>add_fit</code>으로 담으면 높이가 0이므로 <code>height_for</code>의 값을 고정 길이로 준다.</li>
+            <li><code>height_for</code>의 두 번째 인자에는 element가 실제로 받는 <strong>논리 폭</strong>을 준다. element는 <code>slot.width / scale</code>로 줄 수를 정하므로, 물리 폭을 주면 줄 수가 틀린다. 데모는 카드 안 element가 받는 폭(<code>content_width</code>)을 쓴다.</li>
+          </ul>
+        </div>
+
+        <h3>4. <code>handle</code>에서 선호를 저장한다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/theme_page.cpp:105-109" data-path="examples/demo/theme_page.cpp" data-start="105"><script type="text/plain">
+        if (const auto* const theme { message.get<theme_intent>() }; theme != nullptr)
+        {
+            appearance_.theme = theme->theme;
+            return true;
+        }
+</script></div>
+        <div class="prose">
+          <p>logic thread의 <code>handle</code>이 메시지의 선호를 상태에 넣는다. 다음 frame을 지을 때 이 상태가 카드의 <code>selected</code>가 된다. 이미 고른 카드를 눌러도 같은 값으로 <code>select</code>가 불리므로 같은 값을 다시 받아도 상태가 그대로이게 둔다.</p>
+        </div>
+
+        <h3>5. frame의 <code>appearance</code>에 같은 상태를 싣는다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:927-927" data-path="examples/demo_main.cpp" data-start="927"><script type="text/plain">
+                frame->appearance = theme_.appearance();
+</script></div>
+        <div class="code" data-lang="cpp" data-src="include/luil/app/app_host.h:490-492" data-path="include/luil/app/app_host.h" data-start="490"><script type="text/plain">
+        // 외양·글꼴의 유효 선호다.
+        // 실제 팔레트는 UI thread가 OS 상태(고대비·밝은 모드)와 함께 해석한다.
+        appearance_settings appearance {};
+</script></div>
+        <div class="prose">
+          <p>데모의 셸은 frame을 지을 때마다 테마 페이지의 <code>appearance()</code>를 frame에 싣는다. 카드의 선택 표시(<code>selected</code>)는 카드가 알고, 화면의 색은 이 <code>appearance</code>가 정한다. 둘이 같은 앱 상태에서 와야 어긋나지 않는다.</p>
+        </div>
+        <div class="callout key"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">카드의 선택과 화면의 테마는 다른 자리에서 온다</span><code>selected</code>만 갱신하고 <code>ui_frame::appearance</code>에 싣지 않으면 카드 표시만 옮겨 가고 화면은 그대로다. frame은 매번 새 값이라 싣지 않으면 <code>appearance_settings</code>의 기본값(<code>system</code>)으로 그려진다.</div></div>
+        <div class="code" data-lang="cpp" data-src="include/luil/theme/ui_theme.h:378-380" data-path="include/luil/theme/ui_theme.h" data-start="378"><script type="text/plain">
+    // 설정의 선호를 실제 팔레트 선택으로 바꾼다.
+    // 고대비가 가장 세고, `system`은 OS의 밝은 앱 설정(`system_prefers_light`)을 따른다.
+    [[nodiscard]] color_theme resolve_color_theme(theme_preference preference, bool high_contrast, bool system_prefers_light) noexcept;
+</script></div>
+        <div class="prose">
+          <p>실제 팔레트는 UI thread가 OS 상태와 함께 위 함수로 푼다 (Windows 호스트는 <code>src/win32/win32_window.cpp</code> 2340줄). 고대비가 켜져 있으면 어떤 선호보다 고대비가 이긴다. 그다음 <code>system</code>이면 OS의 라이트 앱 설정을 따른다. 그래서 고대비에서는 어느 카드를 눌러도 화면이 같다. 카드 미리 보기에는 고대비 팔레트가 없다.</p>
+        </div>
+
+        <h3>6. 좁은 화면에서는 카드 폭을 줄여 한 줄에 셋을 놓는다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/theme_page.cpp:83-97" data-path="examples/mobile_demo/theme_page.cpp" data-start="83"><script type="text/plain">
+        // 테마 선호는 라이브러리의 테마 카드로 그린다. 글을 주지 않아 기기 페이지에서 고른 언어의 기본 문구를 따른다.
+        const float themes_width { width - 2.0f * page_padding };
+        luil::theme_picker_config themes {};
+        themes.owner = u8"theme";
+        themes.selected = appearance_.theme;
+        themes.accent_id = appearance_.accent_id;
+        // 폰 폭에서도 세 장이 한 줄에 들게 줄인다. 다음 줄로 넘기면 왼쪽에 두 장만 서서 화면을 많이 먹는다.
+        themes.card_width = std::min(themes.card_width, (themes_width - 2.0f * themes.gap) / 3.0f);
+        themes.select = [](const luil::theme_preference value) { return luil::make_app_action(theme_intent { value }); };
+        const float themes_height { luil::theme_picker_element::height_for(themes, themes_width) };
+
+        page_column column { u8"theme" };
+        column.note(u8"theme-hint", u8"테마 선호");
+        column.gap(6.0f);
+        column.add(std::make_unique<luil::theme_picker_element>(std::move(themes)), themes_height, themes_width);
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>카드는 <code>card_width</code>(기본 112)로 고정이다. 받은 폭이 넓어도 늘지 않고 왼쪽부터 놓인다. 한 줄에 드는 카드는 <code>floor((W + gap) / (카드 폭 + gap))</code>장이고 1~3으로 자른다. 기본값에서 세 장이 한 줄에 들려면 3 × 112 + 2 × 12 = 360 논리 픽셀이 든다.</li>
+            <li>폰 폭에서 둘째 줄에 한 장만 서면 화면을 많이 먹는다. 휴대폰 데모는 <code>card_width</code>를 <code>(폭 − 2 × gap) / 3</code>으로 줄여 세 장을 한 줄에 넣는다. <code>height_for</code>와 element가 같은 폭(<code>themes_width</code>)을 받게 한다.</li>
+            <li>카드가 두 줄로 접히면 ↑/↓로 줄을 오갈 수 없다. 화살표의 축은 한 줄에 한 장일 때만 세로이고, 두 장 이상이면 2 + 1의 두 줄이어도 가로이기 때문이다. 줄을 따라가려면 ←/→를 쓴다.</li>
+          </ul>
+        </div>
+
+        <h3>7. 카드 이름과 그룹 이름을 앱이 정한다</h3>
+        <div class="prose">
+          <p>이름을 주지 않으면 라이브러리 언어의 기본 낱말이다("밝게"·"시스템"·"어둡게", 그룹 이름 "테마"). 앱이 직접 정하려면 <code>name</code>과 <code>labels</code>를 준다. <code>labels</code>는 라이트·시스템·다크 순서이고 칸마다 따로 덮을 수 있다. 비워 둔 칸만 기본 낱말로 남는다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-label="카드 이름을 앱이 정하는 설정 (직접 작성)" data-compile="pre-labels"><script type="text/plain">
+struct set_theme_intent
+{
+    luil::theme_preference theme { luil::theme_preference::system };
+};
+
+[[nodiscard]] luil::theme_picker_config english_themes(const luil::appearance_settings& appearance)
+{
+    luil::theme_picker_config config {};
+    config.owner = u8"theme";
+    config.selected = appearance.theme;
+    config.accent_id = appearance.accent_id;
+    config.select = [](const luil::theme_preference value) { return luil::make_app_action(set_theme_intent { value }); };
+    config.name = u8"Theme";
+    // labels는 라이트, 시스템, 다크 순서다. 열거형(system, light, dark)과 순서가 다르다.
+    config.labels = { u8"Light", u8"System", u8"Dark" };
+    return config;
+}
+</script></div>
+        <script type="text/plain" id="pre-labels" data-prelude>
+#include "luil/theme/appearance.h"
+#include "luil/ui/theme_picker_element.h"
+#include <string>
+namespace sample {
+/*SAMPLE*/
+}
+</script>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl"><code>labels</code>의 순서는 열거형과 다르다</span><code>theme_preference</code>는 <code>system</code>, <code>light</code>, <code>dark</code> 순서로 선언돼 있지만 <code>labels</code>와 카드는 라이트, 시스템, 다크 순서다. 선호 값을 정수로 바꿔 <code>labels</code>의 첨자로 쓰면 시스템의 낱말이 라이트 칸에 들어간다.</div></div>
+        <div class="prose">
+          <p>기본 낱말이 어느 언어로 나오는지는 라이브러리 언어(<code>set_text_languages</code>)가 정한다. 자세한 것은 <a class="xref" href="i18n.html">다국어</a>와 <a class="xref" href="c-theme-picker.html#config">테마 피커의 설정</a>에 있다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head">
+          <h2>결과 확인</h2>
+          <p class="lede">카드를 누르면 선택 표시가 옮겨 가고 화면의 테마가 바뀌어야 한다. 테스트가 선택과 높이를 잠근다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li>카드를 누르면 앱 상태의 선호가 누른 카드의 값이 되고, 다음 frame에 <code>selected</code>(카드의 테두리와 체크 배지)와 <code>ui_frame::appearance</code>(화면)가 같은 값으로 실려야 한다. OS가 다크일 때 라이트 카드를 눌러 화면이 라이트로 바뀌는지 본다. 이 문서를 쓰면서 데모를 실행해 보지는 않았다.</li>
+            <li>고대비가 켜져 있으면 어떤 카드를 눌러도 같은 화면이다. 이 우선순위는 <code>resolve_color_theme</code>의 테스트(<code>tests/ui_theme_tests.cpp</code> 483~489줄)가 잠근다.</li>
+          </ul>
+          <p>카드는 이름 있는 선택 그룹이고 값은 앱이 든다. 선택 요청이 클릭과 같은 메시지로 계획되고 요청 뒤에도 카드의 <code>selected</code>가 바뀌지 않는 것을 테스트가 잠근다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/theme_picker_tests.cpp:37-54" data-path="tests/theme_picker_tests.cpp" data-start="37"><script type="text/plain">
+TEST_CASE("Theme preview cards expose a named selection group and keep state controlled", "[ui][theme-picker]")
+{
+    auto config { themes() };
+    const luil::ui_tree tree { luil::make_arranged_tree(std::make_unique<luil::theme_picker_element>(config), { 0.0f, 0.0f, 700.0f, 200.0f }, 1.0f) };
+    REQUIRE(tree.root()->accessibility().role == luil::access_role::radio_group);
+    REQUIRE(tree.root()->accessibility().name == u8"테마");
+    const luil::ui_element_id light { luil::ui_element_kind::choice, u8"appearance/light" };
+    const luil::ui_element_id dark { luil::ui_element_kind::choice, u8"appearance/dark" };
+    REQUIRE(tree.focus_order() == std::vector<luil::ui_element_id> { dark });
+    REQUIRE(tree.find(dark)->accessibility().selected == true);
+    REQUIRE(tree.find(light)->accessibility().selected == false);
+    REQUIRE(tree.access_parent_of(light) == tree.root());
+    const auto actions { luil::plan_access_request(*tree.find(light), { .command = luil::access_command::select }) };
+    REQUIRE(actions.has_value());
+    REQUIRE(actions->size() == 1);
+    REQUIRE(std::get<luil::app_message>(actions->front()).get<selected_theme>()->value == luil::theme_preference::light);
+    REQUIRE(tree.find(dark)->accessibility().selected == true);
+}
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>height_for</code>의 값이 실제로 <code>arrange</code>한 tree의 높이와 같고 폭이 좁을수록 높이가 늘어나는 것은 같은 파일의 <code>Theme cards share measured height with horizontal and stacked layouts at each DPI</code>(56줄)가 폭 240·700과 배율 1·1.5·2에서 잠근다.</li>
+            <li>넓은 폭에서 카드가 늘지 않고 왼쪽부터 선다는 것과, 세 장이 들지 않는 폭에서 셋째 카드가 다음 줄로 넘어가는 것은 <code>Theme cards keep their size on wide slots and wrap on narrow ones</code>(76줄)가 잠근다.</li>
+            <li>앱이 준 <code>name</code>과 <code>labels</code>를 그대로 쓰고 나머지는 기본 낱말로 두는 것은 <code>The picker fields the app fills are used as given and the others stay default</code>(259줄)가 잠근다.</li>
+          </ul>
+          <p>카드 표시는 옮겨 가는데 화면이 그대로이거나, 높이가 0이거나, 줄 수와 높이가 어긋나면 <a class="xref" href="c-theme-picker.html#troubleshooting">테마 피커의 문제 해결</a>을 본다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head">
+          <h2>다음에 볼 것</h2>
+          <p class="lede">짝인 강조색 견본, 누를 수 없는 피커, 선호가 팔레트가 되는 길이다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="g-choices-accent.html">강조색 견본 만들기</a>: 같은 <code>appearance</code>에 키 컬러 id를 싣는다.</li>
+            <li><a class="xref" href="g-choices-readonly.html">누를 수 없는 선택 그룹 만들기</a>: <code>select</code>를 비운 테마 카드.</li>
+            <li><a class="xref" href="g-choices-prefix.html">한 화면에 선택 그룹 여럿 두기</a>: 피커의 <code>owner</code>와 카드 id.</li>
+            <li><a class="xref" href="c-theme-picker.html#config">설정</a> · <a class="xref" href="c-theme-picker.html#keyboard">키보드·접근성</a> · <a class="xref" href="c-theme-picker.html#platforms">플랫폼</a>: 필드 표와 레이아웃 식, 키 표, OS별 차이.</li>
+            <li><a class="xref" href="c-theme.html">테마</a> · <a class="xref" href="theming.html">테마와 스타일</a>: 선호, 고대비, OS 모드가 팔레트가 되는 길.</li>
+            <li><a class="xref" href="theming.html#build-picker">테마와 스타일: 사용자가 테마와 키 컬러를 고르게</a>: 같은 두 피커를 한 설정 화면에 담는 절을 테마 쪽에서 본다.</li>
+            <li><a class="xref" href="messaging.html">스레드 경계 메시징</a>: <code>select</code>가 만든 메시지가 logic thread로 가는 길.</li>
+          </ul>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

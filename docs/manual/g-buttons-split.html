@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>스플릿 버튼과 드롭다운 버튼 만들기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — split_button_element으로 본체와 메뉴 화살표가 한 상자에 든 '저장 ▾' 버튼과 본체 없는 드롭다운 버튼을 짓고, 열림을 목표 상태를 담은 메시지 하나로 받아 메뉴 popup을 열린 동안만 띄우는 법.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-buttons-split">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>스플릿 버튼과 드롭다운 버튼 만들기</h1>
+      <p class="summary">본체와 메뉴 화살표가 한 상자에 든 "저장 ▾" 버튼을 짓고, 열림을 앱 상태 하나로 들어 메뉴 popup을 열린 동안만 띄운다. 다 하면 본체는 저장을 실행하고 화살표는 메뉴를 열고 닫으며, 본체를 뺀 "보내기 ▾"는 상자 전체가 메뉴를 연다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-split-button.html">스플릿 버튼</a> · <a class="xref" href="c-menu.html">메뉴</a> · <a class="xref" href="c-popup.html">팝업</a></dd></div>
+        <div><dt>예제 소스</dt><dd><code>examples/demo/popups_page.h</code> · <code>examples/demo/popups_page.cpp</code></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="c-split-button.html#overview">스플릿 버튼: 개요</a> — 열림은 "뒤집어라"가 아니라 "이 상태로 하라"다.</dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head">
+          <h2>만들 것</h2>
+          <p class="lede">데모의 "메뉴와 팝업" 페이지에 있는 버튼 둘이다. 하나는 본체가 있는 "저장 ▾"이고, 하나는 본체가 없는 "보내기 ▾"다.</p>
+        </header>
+        <figure class="c-preview g-preview"><img data-preview="split-button" alt="luil이 그린 스플릿 버튼 둘. 왼쪽은 옅은 회색 바탕의 '내보내기', 오른쪽은 저장 아이콘이 든 옅은 강조색 바탕의 '저장'이다. 둘 다 오른쪽 끝에 아래를 가리키는 화살표가 있고, 본체와 화살표 사이에 세로 구분선이 선다." width="320" height="180"></figure>
+        <div class="prose">
+          <p>그림은 본체가 있는 스플릿 버튼 둘이다. 이 가이드의 "저장 ▾"가 오른쪽처럼 보이고, 본체가 없는 "보내기 ▾"는 7단계에서 만든다.</p>
+          <ul>
+            <li><strong>"저장 ▾".</strong> 본체(저장 아이콘과 "저장")를 누르면 저장을 실행한다. 화살표를 누르면 버튼 아래에 메뉴("저장", "다른 이름으로 저장…")가 뜨고 화살표의 chevron이 위를 가리킨다. 항목을 고르거나 바깥을 누르면 메뉴가 닫힌다.</li>
+            <li><strong>"보내기 ▾".</strong> 본체가 없다. 상자 전체가 메뉴("메일로 보내기", "링크 복사")를 여는 드롭다운 버튼이다.</li>
+            <li>버튼 아래의 "마지막 동작: …" 라벨이 마지막으로 실행한 동작을 보인다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head">
+          <h2>준비할 것</h2>
+          <p class="lede">열림을 들 앱 상태, 메시지 셋, 그리고 지켜야 할 약속 셋이다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><strong>헤더.</strong> 버튼은 <code>luil/ui/split_button_element.h</code>, 메뉴 popup은 <code>luil/app/menu_popup.h</code>, 필드 아래 자리를 정하는 앵커는 <code>luil/ui/field_popup.h</code>에 있다.</li>
+            <li><strong>앱 상태.</strong> 지금 떠 있는 popup을 연 필드의 owner 하나(<code class="free">open_popup_</code>)와 마지막 동작(<code class="free">last_action_</code>)이다. 열림은 버튼이 아니라 앱이 든다.</li>
+            <li><strong>앱이 정할 메시지 셋.</strong> 메뉴를 이 상태로 하라는 열림 메시지, 메뉴 항목을 골랐다는 메시지, 본체를 눌렀다는 메시지다.</li>
+            <li><strong><code>set_open</code>을 반드시 채운다.</strong> 비우면 화살표가 눌리지 않는다. 누름도, 키(↓·Alt+↓·F4)도, 보조 기술도 메뉴를 열지 못한다.</li>
+            <li><strong>열림 메시지는 뒤집지 않고 목표로 처리한다.</strong> 바깥 누름 닫기와 화살표 클릭이 겹쳐 닫기가 두 번 오면, 뒤집는 처리는 메뉴를 도로 연다 (5단계).</li>
+            <li><strong><code>bounds()</code>는 그 frame이 게시되기 전까지만 쓴다.</strong> 메뉴 popup을 버튼 아래에 놓으려면 element 포인터를 들어 두어야 하고, 레이아웃을 마친 뒤의 <code>bounds()</code>는 물리 픽셀이다.</li>
+            <li><strong>터치 화면이면 화살표를 키운다.</strong> luil에는 판정 영역을 넓히는 장치가 없다. 화살표 폭(<code>arrow_width</code>, 기본 28 논리 픽셀)과 높이를 앱이 준다. 휴대폰 데모는 폭 48, 높이 44를 쓴다. 이 변형은 <a class="xref" href="c-split-button.html#usage">스플릿 버튼 상세의 사용 예 탭</a>에 있다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head">
+          <h2>단계</h2>
+          <p class="lede">메시지와 상태를 정하고, 버튼과 메뉴 popup을 짓고, 열린 동안만 frame에 싣고, 메시지를 받는다. 마지막에 본체를 뺀다.</p>
+        </header>
+
+        <h3>1. 메시지와 열림 상태를 정한다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/popups_page.h:65-83,218-221" data-path="examples/demo/popups_page.h" data-start="65"><script type="text/plain">
+    // 분할 버튼("저장")이나 드롭다운 단추("보내기")의 메뉴를 이 상태로 하라는 절대 메시지다. 누름과 보조 기술의
+    // 펼치기·접기, 키(Alt+↓·F4), 바깥 누름 닫기가 모두 이 하나로 간다.
+    struct field_menu_intent
+    {
+        std::u8string owner {};
+        bool open { false };
+    };
+
+    // 필드 메뉴에서 항목을 골랐다. 메뉴를 닫는 것은 `menu_config::after_select`가 따로 보낸다.
+    struct field_menu_select_intent
+    {
+        std::u8string owner {};
+        std::u8string key {};
+    };
+
+    // 분할 버튼의 본체("저장")를 눌렀다.
+    struct split_invoke_intent
+    {
+    };
+⋯@218
+        // 떠 있는 popup을 연 필드의 owner다 ("presentation"·"card"·"save"·"send"). 비어 있으면 없다.
+        std::u8string open_popup_ {};
+        // 분할 버튼 페이지가 마지막으로 낸 동작이다. 화면의 label이 보이고 UIA가 되읽는다.
+        std::u8string last_action_ {};
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code class="free">field_menu_intent</code>가 열림 메시지다. 메뉴를 이 상태로 하라는 <strong>절대 메시지</strong>이고, 어느 필드의 것인지(<code class="free">owner</code>)와 목표(<code class="free">open</code>)를 싣는다. 누름과 보조 기술의 펼치기·접기, 키(Alt+↓·F4), 바깥 누름 닫기가 모두 이 하나로 간다.</li>
+            <li><code class="free">field_menu_select_intent</code>는 항목을 골랐다는 메시지다. 메뉴를 닫는 것은 이 메시지가 아니라 메뉴 설정의 <code>after_select</code>가 따로 보낸다.</li>
+            <li><code class="free">split_invoke_intent</code>는 본체를 눌렀다는 빈 메시지다.</li>
+            <li>열림은 필드마다 bool을 두지 않고 열린 필드의 owner 하나(<code class="free">open_popup_</code>)로 든다. "한 번에 하나만"은 라이브러리가 강제하지 못하므로 앱이 이 구조로 지킨다 (<code>popups_page.h:15</code>의 주석).</li>
+          </ul>
+        </div>
+
+        <h3>2. 스플릿 버튼을 짓는다</h3>
+        <div class="walk side">
+          <div class="code" data-lang="cpp" data-src="examples/demo/popups_page.cpp:535-547" data-path="examples/demo/popups_page.cpp" data-start="535"><script type="text/plain">
+        luil::split_button_config save {};
+        save.owner = u8"save";
+        save.look.text = u8"저장";
+        save.look.glyph = luil::codicons::icon_save;
+        save.invoke = luil::make_message_action(split_invoke_intent {});
+        save.open = open_popup_ == u8"save";
+        save.set_open = [](const bool open) { return luil::make_app_action(field_menu_intent { u8"save", open }); };
+        save.tooltip = u8"문서를 저장합니다";
+        save.arrow_tooltip = u8"저장 옵션";
+        auto split { std::make_unique<luil::split_button_element>(std::move(save)) };
+        split_ = split.get();
+        page.add(std::move(split), luil::stack_item { .length = luil::text_button_height, .cross_length = field_button_width });
+        page.gap(8.0f);
+</script></div>
+          <ol class="walk-steps-src">
+            <li data-lines="535-540" data-title="본체와 열림"><code>owner</code>는 root·본체·화살표 셋이 함께 쓰는 값이다. 본체의 텍스트와 아이콘은 <code>look</code>(텍스트 버튼의 설정)이다. <code>invoke</code>는 본체를 눌렀을 때의 메시지이고, <code>open</code>은 앱이 든 "지금 떠 있는가"다. 참이면 화살표가 눌린 바탕이 되고 chevron이 위를 가리킨다.</li>
+            <li data-lines="541-543" data-title="절대 메시지와 툴팁"><code>set_open</code>은 목표 상태를 받아 메시지를 짓는 factory다. 화살표를 누르면 build 때의 <code>open</code> 반대를 담아 이 factory를 부르고, 보조 기술의 펼치기·접기는 목표를 담아 같은 factory를 부른다. factory는 input thread와 UI thread에서 불리므로 앱 상태를 잡지 않고 값만 담는다. 툴팁은 본체(<code>tooltip</code>)와 화살표(<code>arrow_tooltip</code>)가 따로다.</li>
+            <li data-lines="544-547" data-title="버튼 자리">메뉴 popup을 이 버튼 아래에 놓으려고 element 포인터(<code class="free">split_</code>)를 들어 둔다. 슬롯은 고정 크기다. 높이는 <code>text_button_height</code>, 폭은 <code>cross_length</code>로 준다. 텍스트에 맞추려면 <code>add_fit</code>으로 담는다. 스플릿 버튼은 원하는 크기를 답한다.</li>
+          </ol>
+        </div>
+
+        <h3>3. 메뉴 popup을 짓는다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/popups_page.cpp:90-109" data-path="examples/demo/popups_page.cpp" data-start="90"><script type="text/plain">
+        // 필드 아래에 놓는 메뉴 popup이다. 자리는 `below`가 메뉴 크기를 잰 뒤에 정하고, 아래가 창 밖으로 넘치면 위로 뒤집힌다.
+        [[nodiscard]] luil::win32::ui_popup make_field_menu(
+            std::u8string owner, std::vector<luil::menu_item_config> items, const luil::rect_f& field, const luil::rect_f& surface, const float scale, const luil::popup_corner corner, const bool border)
+        {
+            luil::menu_config menu {};
+            menu.owner = owner;
+            menu.items = std::move(items);
+            menu.select = [owner](const std::u8string& key) { return luil::make_app_action(field_menu_select_intent { owner, key }); };
+            // 고르면 닫힌다. 닫기는 절대 메시지라 바깥 누름 닫기와 겹쳐 두 번 와도 같다.
+            menu.after_select = luil::make_message_action(field_menu_intent { owner, false });
+
+            luil::menu_popup_config popup {};
+            popup.id = owner + u8"-menu";
+            popup.scale = scale;
+            popup.below = luil::field_popup_anchor { .field = field, .limit = surface };
+            popup.dismiss = [owner](const luil::popup_dismiss_reason) { return luil::make_app_action(field_menu_intent { owner, false }); };
+            popup.corner = corner;
+            popup.border = border;
+            return luil::make_menu_popup(std::move(menu), std::move(popup));
+        }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>menu.select</code>는 고른 항목의 키를 알리는 메시지를 짓는다. <code>menu.after_select</code>는 고른 뒤에 낼 메시지이고, 여기서는 닫기(<code class="free">field_menu_intent { owner, false }</code>)다.</li>
+            <li><code>popup.below</code>에 <code>field_popup_anchor { .field, .limit }</code>를 주면 메뉴 크기를 잰 뒤에 자리를 정한다. 기본은 필드 아래이고, 아래가 <code>limit</code>(보통 표면의 client 사각형)을 넘고 위가 들어가면 위로 뒤집는다 (<code>field_popup.h</code>의 <code>place_field_popup</code>).</li>
+            <li><code>popup.dismiss</code>는 바깥 누름·Esc·창 이동 같은 계기로 popup이 닫힐 때의 메시지를 짓는다. 계기는 <code>popup_dismiss_reason</code>으로 함께 온다. 여기서는 이유와 상관없이 같은 닫기를 낸다.</li>
+            <li>항목 고르기, 바깥 누름, 버튼 클릭이 모두 같은 절대 메시지(<code class="free">open = false</code>)라 겹쳐 와도 결과가 같다.</li>
+            <li><code>popup.scale</code>은 앵커의 물리 픽셀을 논리 좌표로 옮기는 배율이다. <code>corner</code>와 <code>border</code>는 데모가 고르는 popup의 모양이다. <code>luil::win32::ui_popup</code>은 <code>luil::ui_popup</code>의 별칭이다 (<code>include/luil/win32/app_host.h:20</code>).</li>
+          </ul>
+        </div>
+        <div class="prose">
+          <p>메뉴 항목과 popup 설정의 나머지, 같은 일을 다른 계기(우클릭, 버튼)로 하는 법은 <a class="xref" href="g-menus-below.html">필드 아래에 붙는 메뉴 만들기</a>와 <a class="xref" href="g-menus-menu-popup.html">make_menu_popup으로 메뉴 만들기</a>에 있다.</p>
+        </div>
+
+        <h3>4. 열린 동안만 popup을 frame에 싣는다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/popups_page.cpp:716-722" data-path="examples/demo/popups_page.cpp" data-start="716"><script type="text/plain">
+        if (open_popup_ == u8"save" && split_ != nullptr)
+        {
+            std::vector<luil::menu_item_config> items {};
+            items.push_back({ u8"save", u8"저장", luil::codicons::icon_save });
+            items.push_back({ u8"save-as", u8"다른 이름으로 저장…", luil::codicons::icon_save_as });
+            popups.push_back(make_field_menu(u8"save", std::move(items), split_->bounds(), surface, scale, corner_, popup_border_));
+        }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>열린 필드의 owner가 <code>u8"save"</code>이고 버튼 포인터가 있을 때만 popup을 frame의 <code>popups</code> 목록에 싣는다. 닫히면 다음 frame에서 목록에서 빠진다. 버튼의 <code>open</code>(2단계)과 popup이 frame에 실렸는가는 같은 값(<code class="free">open_popup_</code>)에서 나오므로 어긋나지 않는다.</li>
+            <li><code>split_->bounds()</code>는 레이아웃을 마친 뒤의 사각형이고 물리 픽셀이다. 앵커가 같은 단위를 받는다. 그 frame이 게시되기 전까지만 쓰고, 다음 frame에서는 새 포인터를 든다.</li>
+            <li>항목은 <code>menu_item_config</code>(키·텍스트·글리프)다. 키가 <code>select</code> 메시지에 실려 돌아온다.</li>
+          </ul>
+        </div>
+
+        <h3>5. 열림 메시지를 목표 상태로 처리한다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/popups_page.cpp:268-276,166-170" data-path="examples/demo/popups_page.cpp" data-start="268"><script type="text/plain">
+        // 분할 버튼과 드롭다운 단추다. 열기·닫기는 절대 메시지 하나로 오고, 닫기는 자기 popup이 떠 있을 때만 듣는다.
+        if (const auto* const menu { message.get<field_menu_intent>() }; menu != nullptr)
+        {
+            if (menu->open)
+                show_popup(menu->owner);
+            else
+                close_popup(menu->owner);
+            return true;
+        }
+⋯@166
+    void popups_page::close_popup(const std::u8string_view owner)
+    {
+        if (open_popup_ == owner)
+            show_popup({});
+    }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>받은 <code class="free">open</code>을 그대로 따른다. 참이면 그 필드를 열고, 거짓이면 닫는다. 값을 무시하고 뒤집지 않는다.</li>
+            <li>왜 뒤집지 않나. 열린 채 화살표를 누르면 바깥 누름이 먼저 닫기를 내고 이어서 화살표의 클릭이 온다. 둘 다 <code>set_open(false)</code>가 나가도록 controller가 처리한다 (<code>tests/split_button_element_tests.cpp:537-580</code>의 세 테스트가 잠근다). 앱이 목표 값으로 처리하면 메뉴는 닫힌 채 남고, 뒤집는 처리는 두 번째 닫기에서 메뉴를 다시 연다.</li>
+            <li>닫기는 자기 popup이 떠 있을 때만 듣는다 (<code class="free">close_popup</code>의 <code>if</code>). 이미 닫힌 필드의 늦은 닫기가 다른 필드의 popup을 닫지 않게 하려는 것이다.</li>
+            <li>열린 채 키보드 포커스가 버튼을 떠나면 root의 포커스 떠남이 <code>set_open(false)</code>를 낸다. 두 절반 사이의 이동은 떠남이 아니다. 이것도 같은 메시지라 이 갈래가 받는다.</li>
+          </ul>
+        </div>
+
+        <h3>6. 본체와 고른 항목의 메시지를 받는다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/popups_page.cpp:404-413" data-path="examples/demo/popups_page.cpp" data-start="404"><script type="text/plain">
+        if (const auto* const picked { message.get<field_menu_select_intent>() }; picked != nullptr)
+        {
+            last_action_ = field_menu_action_text(picked->key);
+            return true;
+        }
+        if (message.get<split_invoke_intent>() != nullptr)
+        {
+            last_action_ = u8"저장";
+            return true;
+        }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>메뉴 항목을 고르면 <code class="free">field_menu_select_intent</code>가 오고, 데모는 고른 키를 동작 이름으로 바꿔 마지막 동작에 둔다. 메뉴를 닫는 일은 3단계의 <code>after_select</code>가 따로 보낸 열림 메시지가 한다.</li>
+            <li>본체를 누르면 <code class="free">split_invoke_intent</code>가 온다. 기본 동작이 여기서 실행된다. 데모는 마지막 동작을 "저장"으로 둔다.</li>
+            <li>마지막 동작은 앱 상태이고 라벨이 다음 frame에서 그것을 보인다 (<code>popups_page.cpp:565</code>).</li>
+          </ul>
+        </div>
+
+        <h3>7. 본체를 뺀 드롭다운 버튼을 만든다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/popups_page.cpp:549-559" data-path="examples/demo/popups_page.cpp" data-start="549"><script type="text/plain">
+        // 본체가 없는 분할 버튼이 드롭다운 단추다. 버튼 전체가 메뉴를 연다.
+        luil::split_button_config send {};
+        send.owner = u8"send";
+        send.look.text = u8"보내기";
+        send.look.glyph = luil::codicons::icon_send;
+        send.open = open_popup_ == u8"send";
+        send.set_open = [](const bool open) { return luil::make_app_action(field_menu_intent { u8"send", open }); };
+        send.tooltip = u8"보내는 방법을 고릅니다";
+        auto dropdown_button { std::make_unique<luil::split_button_element>(std::move(send)) };
+        send_ = dropdown_button.get();
+        page.add(std::move(dropdown_button), luil::stack_item { .length = luil::text_button_height, .cross_length = field_button_width });
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>invoke</code>를 주지 않으면 본체를 만들지 않는다. 화살표 하나가 슬롯 전부를 쓰고 텍스트와 chevron을 함께 그린다. 버튼 전체가 메뉴를 연다.</li>
+            <li>툴팁은 <code>arrow_tooltip</code>이고, 비면 <code>tooltip</code>이다. 접근 이름은 <code>look.text</code>다. 보조 기술에는 <code>expanded</code> 상태가 있는 버튼으로 읽히고 Invoke는 빠진다.</li>
+            <li>본체가 없으니 <code>look.default_button</code>은 무시된다. Enter가 갈 기본 동작이 없기 때문이다.</li>
+            <li>이 버튼의 메뉴 popup도 4단계와 같은 꼴이다. <code>open_popup_ == u8"send"</code>일 때 항목 둘(메일로 보내기, 링크 복사)을 싣는다 (<code>popups_page.cpp:723-729</code>). 열림 메시지와 메뉴 짓는 함수는 그대로 쓴다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head">
+          <h2>결과 확인</h2>
+          <p class="lede">버튼과 메뉴를 눌러 보고 키로도 열어 본다. 데모를 돌려 보지는 않았다. 아래는 코드를 읽은 것과, 테스트가 잠근 것이다.</p>
+        </header>
+        <div class="prose">
+          <ol>
+            <li><strong>본체를 누른다.</strong> 라벨이 "마지막 동작: 저장"이 된다. 본체는 <code>invoke</code>를, 화살표는 build 때 <code>open</code>의 반대를 담은 <code>set_open</code>을 부른다는 계약은 <code>tests/split_button_element_tests.cpp</code>의 "The body fires the invoke action and the arrow fires the opposite of the open state"가 잠근다.</li>
+            <li><strong>화살표를 누른다.</strong> 버튼 아래에 메뉴가 뜨고 화살표가 눌린 바탕이 되며 chevron이 위를 가리킨다. 항목 "다른 이름으로 저장…"을 고르면 메뉴가 닫히고 라벨이 "마지막 동작: 다른 이름으로 저장"이 된다.</li>
+            <li><strong>열린 채 다른 곳을 누르거나 Esc를 친다.</strong> 메뉴가 닫히고, 열린 채 화살표를 다시 누르면 닫힌 채 남는다 (<code>tests/split_button_element_tests.cpp:537-580</code>).</li>
+            <li><strong>키로 열어 본다.</strong> Tab은 본체에 한 번에 서고 ←/→가 두 절반을 오간다. 화살표에서 ↓, 어느 절반에서든 Alt+↓나 F4를 치면 열림 메시지(<code>open = true</code>)가 나간다. 본체의 ↓는 열지 않고 앱으로 흐른다. 이미 열려 있으면 이 키들은 삼켜진다 (<code>tests/split_button_element_tests.cpp:365-395</code>, <code>:419-472</code>).</li>
+            <li><strong>메뉴를 연 채 Tab으로 이웃 버튼에 간다.</strong> 닫기 메시지가 나간다 (<code>tests/split_button_element_tests.cpp:509-535</code>).</li>
+            <li><strong>"보내기 ▾"를 누르거나 Enter·Space·↓를 친다.</strong> 상자 전체가 메뉴를 연다. 이 키들이 한 자리에서 열림을 내는 것은 <code>tests/split_button_element_tests.cpp:494-507</code>이 잠근다.</li>
+          </ol>
+        </div>
+        <div class="prose">
+          <p>화살표가 눌리지 않거나, 메시지는 오는데 메뉴가 뜨지 않거나, 메뉴가 닫혔다가 도로 열리면 <a class="xref" href="c-split-button.html#troubleshooting">스플릿 버튼 상세의 문제 해결 탭</a>을 본다. 각각 <code>set_open</code>이 빔, popup을 frame에 싣지 않음, 열림 메시지를 뒤집어 처리함이 원인인 경우가 많다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head">
+          <h2>다음에 볼 것</h2>
+          <p class="lede">메뉴 popup의 나머지, 필드 popup의 자리와 키, 비슷한 컴포넌트다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="g-menus-below.html">필드 아래에 붙는 메뉴 만들기</a> — 3단계의 <code>below</code>와 뒤집힘.</li>
+            <li><a class="xref" href="g-menus-menu-popup.html">make_menu_popup으로 메뉴 만들기</a> — 메뉴 항목의 종류와 다른 여는 계기.</li>
+            <li><a class="xref" href="g-popups-place.html">필드 아래 popup 자리 정하기</a> · <a class="xref" href="g-popups-keys.html">드롭다운에 여는 키와 포커스 떠남 닫기 달기</a> — 같은 필드 popup 규약을 다른 필드에 다는 법.</li>
+            <li><a class="xref" href="g-popups-dropdown.html">드롭다운 만들기</a> — 고른 값이 칸에 남는 필드. 스플릿 버튼은 값을 들지 않는다.</li>
+            <li><a class="xref" href="c-split-button.html#usage">스플릿 버튼 상세: 사용 예</a> · <a class="xref" href="c-split-button.html#config">설정</a> · <a class="xref" href="c-split-button.html#events">이벤트</a> · <a class="xref" href="c-split-button.html#keyboard">키보드·접근성</a> · <a class="xref" href="c-split-button.html#troubleshooting">문제 해결</a></li>
+            <li><a class="xref" href="c-menu.html">메뉴</a> · <a class="xref" href="c-popup.html">팝업</a> · <a class="xref" href="c-dropdown.html">드롭다운</a></li>
+            <li><a class="xref" href="messaging.html">스레드 경계 메시징</a> — <code>set_open</code>이 지은 메시지가 logic thread로 가는 길.</li>
+          </ul>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

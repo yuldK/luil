@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>본문 위에 판과 오버레이 겹치기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — layer_element에 본문을 먼저, 판을 나중에 담아 본문 위의 한 모서리에 판을 띄우고, 토스트 더미와 티칭 팁을 한 레이어로 묶어 창 전체 오버레이로 얹는 법.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-containers-layer">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>본문 위에 판과 오버레이 겹치기</h1>
+      <p class="summary">본문을 먼저, 판을 나중에 레이어에 담아 판이 본문 위의 한 모서리에 떠 있게 한다. 같은 레이어로 토스트 더미와 티칭 팁을 묶어 창 전체를 덮는 오버레이도 만든다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-layer.html">레이어</a> · <a class="xref" href="c-panel.html">패널</a> · <a class="xref" href="c-stack.html">스택</a> · <a class="xref" href="c-toast.html">토스트</a> · <a class="xref" href="c-teaching-tip.html">티칭 팁</a></dd></div>
+        <div><dt>예제 소스</dt><dd><code>examples/demo/webview_page.cpp</code> · <code>examples/demo/toasts_page.cpp</code> · <code>examples/demo_main.cpp</code></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="c-layer.html#overview">스택은 자리를 나눠 갖고 레이어는 자리를 함께 쓴다</a></dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head">
+          <h2>만들 것</h2>
+          <p class="lede">웹뷰 데모의 떠 있는 판과 알림 데모의 오버레이다. 둘 다 한 자리에 둘 이상이 서는 조립이다.</p>
+        </header>
+        <div class="prose">
+          <p><strong>떠 있는 판.</strong> 본문 영역 위에 테두리와 그림자가 있는 판이 선다. 판은 제목 줄과 내용 자리로 되어 있고 폭 380, 높이 240이다. 본문 가장자리에서 12 떨어진 네 모서리 가운데 하나에 붙는다. 판은 같은 tree 안의 element라서 본문 영역 밖으로 나가지 못한다.</p>
+          <p><strong>화면 전체 오버레이.</strong> 토스트 더미와 티칭 팁이 창 전체를 받는 레이어 하나에 겹쳐 선다. 팁이 위에 그려지고 Tab 순서의 끝이다. 둘 중 하나만 있으면 레이어 없이 그것을 그대로 돌려준다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head">
+          <h2>준비할 것</h2>
+          <p class="lede">겹칠 element와 판의 상태, 판의 크기 상수가 있으면 된다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><strong>헤더.</strong> <code>luil/ui/layer_element.h</code>(<code>layer_item</code>), <code>luil/ui/panel_element.h</code>, <code>luil/ui/stack_element.h</code>.</li>
+            <li><strong>앱 상태.</strong> 판을 띄울지(<code>floating_</code>)와 붙일 모서리(<code>floating_left_</code>, <code>floating_top_</code>)다. 두 값이 네 모서리를 가른다. 바꾸는 메시지는 <code>webview_floating_toggle_intent</code>와 <code>webview_floating_corner_intent</code>다. 레이어도 판도 값을 기억하지 않으므로 이 값은 frame마다 이 함수가 읽는다.</li>
+            <li><strong>겹칠 element.</strong> 본문(<code>content</code>)과 판 안의 자리표(<code>make_slot</code>)는 이 페이지가 짓는 element다. 예제의 자리표는 웹뷰다 (<a class="xref" href="g-media-webview.html">웹뷰에 웹 페이지 넣기</a>). 오버레이 쪽은 토스트 더미와 티칭 팁이다 (<a class="xref" href="g-notifications-toast.html">사라지는 토스트 만들기</a>, <a class="xref" href="g-popups-tip.html">티칭 팁 만들기</a>).</li>
+            <li><strong>상수.</strong> 판의 폭·높이·여백·제목 줄 높이(<code>floating_width</code> 380, <code>floating_height</code> 240, <code>floating_margin</code> 12, <code>floating_title_height</code> 24)는 <code>examples/demo/webview_page.cpp:44-47</code>에 있다. 본문의 높이(<code>body_height</code>)는 이 함수 앞에서 앱이 센다.</li>
+            <li><strong>알아 둘 것.</strong> 담은 순서가 그리는 순서이고, 뒤에 담은 것이 먼저 눌린다. 레이어는 자식을 자르지 않고, 자식끼리는 서로를 모른다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head">
+          <h2>단계</h2>
+          <p class="lede">앞의 다섯 단계는 본문 위의 판, 뒤의 두 단계는 창 전체 오버레이다.</p>
+        </header>
+
+        <h3>1. 레이어를 만들고 본문을 먼저 담는다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/webview_page.cpp:436-441" data-path="examples/demo/webview_page.cpp" data-start="436"><script type="text/plain">
+        if (floating_)
+        {
+            // **겹침 배치 하나면 된다.** 본문을 먼저, 판을 나중에 담아 판이 위에 선다. 판의 자리는 정렬과 여백이
+            // 정하므로 본문 영역을 벗어나지 않는다 — 창 밖으로 나가는 popup 표면과 다른 점이다.
+            auto layers { std::make_unique<luil::layer_element>(luil::ui_element_id { kind_layout, u8"webview-floating-layers" }) };
+            layers->add(std::move(content));
+</script></div>
+        <div class="prose">
+          <p>레이어의 <code>add</code> 둘째 인자를 생략하면 기본 <code>layer_item {}</code>(양 축 <code>stretch</code>)라서 본문이 레이어 전체를 채운다. 본문을 먼저 담아야 판이 위에 그려지고 먼저 눌린다. 판의 자리는 정렬과 여백이 정하므로 본문 영역을 벗어나지 않는다. 창 밖으로 나가는 popup 표면과 다른 점이다.</p>
+        </div>
+
+        <h3>2. 판의 안쪽을 스택으로 짓는다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/webview_page.cpp:443-453" data-path="examples/demo/webview_page.cpp" data-start="443"><script type="text/plain">
+            // 판의 테두리 안쪽으로 한 칸 들여 자리표를 앉힌다. 자리표가 테두리까지 덮으면 아래층의 구멍이 테두리를 지운다.
+            luil::stack_config inner {};
+            inner.padding = luil::edge_insets::all(1.0f);
+            auto card { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"webview-floating-card" }, inner) };
+            luil::stack_config title_row {};
+            title_row.direction = luil::stack_direction::row;
+            title_row.padding = luil::edge_insets::symmetric(8.0f, 0.0f);
+            auto title { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"webview-floating-title-row" }, title_row) };
+            title->add_flexible(make_label(luil::ui_element_id { kind_text, u8"webview-floating-title" }, u8"떠 있는 웹뷰", 11.0f, luil::label_color_role::dim));
+            card->add(std::move(title), floating_title_height);
+            card->add_flexible(make_slot());
+</script></div>
+        <div class="prose">
+          <p>제목 줄(높이 24, 좌우 여백 8)과 내용 자리를 세로 스택에 담는다. 이 판의 내용은 웹뷰 자리표다. 자리표는 스택 <code>padding</code> 1로 판의 테두리 안쪽에 앉힌다. 코드 주석은 자리표가 테두리까지 덮으면 웹뷰가 아래층일 때 뚫리는 구멍이 테두리를 지운다고 적는다. 웹뷰가 아닌 내용이라면 이 들임은 필요하지 않을 수 있다.</p>
+        </div>
+
+        <h3>3. 판의 바탕을 패널로 칠한다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/webview_page.cpp:454-458" data-path="examples/demo/webview_page.cpp" data-start="454"><script type="text/plain">
+            luil::panel_config surface {};
+            surface.border = [](const luil::ui_color_palette& palette) { return palette.control_border; };
+            surface.shadow = 0.5f;
+            auto panel { std::make_unique<luil::panel_element>(luil::ui_element_id { kind_card, u8"webview-floating" }, std::move(surface)) };
+            panel->set_content(std::move(card));
+</script></div>
+        <div class="prose">
+          <p>판은 테두리(<code>control_border</code>)와 그림자(<code>shadow = 0.5</code>)가 있는 패널이다. 그림자는 바깥에 그릴 자리가 있을 때만 뜻이 있다. 표면 가장자리에 붙은 패널에서는 잘린다. 판 둘레에 본문이 있는 레이어 안이 바로 그 경우다. 패널은 내용 하나를 받으므로 3단계에서 지은 스택을 내용으로 준다 (<a class="xref" href="g-containers-panel.html">카드 바탕(panel) 만들기</a>).</p>
+        </div>
+
+        <h3>4. 판의 자리를 정한다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/webview_page.cpp:460-465" data-path="examples/demo/webview_page.cpp" data-start="460"><script type="text/plain">
+            luil::layer_item place {};
+            place.horizontal = floating_left_ ? luil::layout_alignment::start : luil::layout_alignment::end;
+            place.vertical = floating_top_ ? luil::layout_alignment::start : luil::layout_alignment::end;
+            place.width = floating_width;
+            place.height = std::min(floating_height, body_height - floating_margin * 2.0f);
+            place.margin = luil::edge_insets::all(floating_margin);
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>정렬(<code>start</code>·<code>end</code>)이 모서리를 고른다. <code>floating_left_</code>가 거짓이면 <code>end</code>라서 오른쪽, <code>floating_top_</code>이 거짓이면 아래쪽이다.</li>
+            <li><code>width</code>와 <code>height</code>가 있으면 그 길이로 선다. 정렬이 <code>stretch</code>여도 그 길이로 칸의 처음에 선다.</li>
+            <li><code>margin</code>은 이 자식만 안쪽으로 들이는 여백이다. 모서리에서 12 떨어진다.</li>
+            <li>레이어는 고정 길이를 안쪽 영역으로 다듬지 않는다. 그래서 높이는 앱이 <code>std::min(floating_height, body_height - floating_margin * 2.0f)</code>로 다듬었다. 본문이 낮으면 판도 낮아진다. 폭은 다듬지 않았다. 본문 폭이 380 + 24보다 좁으면 판이 본문 밖으로 넘칠 것이다 (코드에서 읽은 동작이고 돌려 본 것은 아니다).</li>
+          </ul>
+        </div>
+
+        <h3>5. 판을 얹고 레이어를 본문 칸에 담는다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/webview_page.cpp:466-470" data-path="examples/demo/webview_page.cpp" data-start="466"><script type="text/plain">
+            layers->add(std::move(panel), place);
+            column->add(std::move(layers), { .length = body_height });
+        }
+        else
+            column->add(std::move(content), { .length = body_height });
+</script></div>
+        <div class="prose">
+          <p>판을 나중에 담아 위에 얹고, 레이어를 스택 칸에 담는다. 판을 띄우지 않을 때(<code>else</code>)는 레이어를 만들지 않고 본문을 바로 담는다. 겹칠 것이 없으면 레이어가 필요 없다. 두 갈래 모두 본문 칸의 길이는 <code>body_height</code>다.</p>
+        </div>
+
+        <h3>6. 오버레이 둘을 한 레이어에 담는다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/toasts_page.cpp:511-525" data-path="examples/demo/toasts_page.cpp" data-start="511"><script type="text/plain">
+    std::unique_ptr<luil::ui_element> toasts_page::make_overlay()
+    {
+        prune();
+        std::unique_ptr<luil::ui_element> tip { make_tip() };
+        std::unique_ptr<luil::ui_element> stack { make_toast_stack() };
+        if (tip == nullptr)
+            return stack;
+        if (stack == nullptr)
+            return tip;
+        // 둘 다 창 전체를 받는다. 풍선이 뒤라 위에 그려지고 Tab 순서의 끝이다.
+        auto layer { std::make_unique<luil::layer_element>(luil::ui_element_id { kind_layout, u8"toasts/overlay" }) };
+        layer->add(std::move(stack));
+        layer->add(std::move(tip));
+        return layer;
+    }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>토스트 더미와 티칭 팁은 둘 다 기본 <code>layer_item {}</code>(양 축 <code>stretch</code>)라서 레이어 전체를 받는다. 각자 그 안에서 자기 자리를 잡는다. 토스트 더미는 <code>toast_stack_config::corner</code>가 고른 모서리에 쌓이고(기본은 오른쪽 아래), 티칭 팁은 가리키는 대상 가까이에 선다.</li>
+            <li>팁을 뒤에 담았으므로 팁이 위에 그려지고 Tab 순서의 끝이다.</li>
+            <li>둘 중 하나만 있으면 레이어를 만들지 않고 그것을 돌려준다. 아무것도 없으면 <code>nullptr</code>다. 호출하는 쪽이 <code>nullptr</code>를 보고 담지 않는다.</li>
+          </ul>
+        </div>
+
+        <h3>7. 창 전체 slot으로 arrange해 뿌리에 담는다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:918-923" data-path="examples/demo_main.cpp" data-start="918"><script type="text/plain">
+                if (auto toasts { toasts_.make_overlay() }; toasts != nullptr)
+                {
+                    // 풍선은 배치 때 글을 잰다. frame에 싣는 스타일과 같은 포인터라야 테마 페이지의 글자 크기에서 잰 줄과 그린 글이 맞는다.
+                    toasts->arrange({ .slot = { 0.0f, 0.0f, width, height }, .scale = scale, .style = style });
+                    root->add(std::move(toasts));
+                }
+</script></div>
+        <div class="prose">
+          <p>오버레이는 본문 칸이 아니라 창 전체를 받아야 한다. 호출자가 창 전체 slot <code>{ 0, 0, width, height }</code>로 <code>arrange</code>한 뒤 뿌리 element에 가지로 담는다. 뿌리에 가지를 담는 순서와 이유는 <a class="xref" href="g-containers-root.html">최상위 root 조립하기</a>에서 다룬다. 오버레이를 본문 뒤에 담으므로 그리기도 눌림도 본문 위에서 먼저다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head">
+          <h2>결과 확인</h2>
+          <p class="lede">레이어의 자리와 눌림 순서를 숫자로 보고, 오버레이가 창 전체 tree에서 어떻게 서는지 테스트로 읽는다.</p>
+        </header>
+        <div class="code" data-lang="cpp" data-src="tests/content_layout_tests.cpp:234-254" data-path="tests/content_layout_tests.cpp" data-start="234"><script type="text/plain">
+TEST_CASE("A layer puts children in one place and the last one on top", "[ui][layout][layer]")
+{
+    auto layer { std::make_unique<luil::layer_element>(named(u8"layer"), luil::edge_insets::all(10.0f)) };
+    layer->add(button(u8"base", u8"base"));
+    layer->add(button(u8"badge", u8"!"), { .horizontal = luil::layout_alignment::end, .vertical = luil::layout_alignment::start, .width = 16.0f, .height = 16.0f, .margin = luil::edge_insets::all(2.0f) });
+    layer->add(label(u8"hint", u8"abcd"), { .horizontal = luil::layout_alignment::center, .vertical = luil::layout_alignment::center });
+    const luil::ui_tree tree { arranged(std::move(layer), { 0.0f, 0.0f, 200.0f, 100.0f }) };
+
+    REQUIRE(bounds_of(tree, u8"base").x == 10.0f);
+    REQUIRE(bounds_of(tree, u8"base").width == 180.0f);
+    const luil::rect_f badge { bounds_of(tree, u8"badge") };
+    REQUIRE(badge.x == 200.0f - 10.0f - 2.0f - 16.0f);
+    REQUIRE(badge.y == 12.0f);
+    const luil::rect_f hint { bounds_of(tree, u8"hint") };
+    REQUIRE(hint.width == 24.0f);
+    REQUIRE(hint.x == 100.0f - 12.0f);
+
+    // 뒤에 담은 것이 위다.
+    REQUIRE(tree.hit_test(badge.x + 4.0f, badge.y + 4.0f)->id() == named(u8"badge"));
+    REQUIRE(tree.hit_test(30.0f, 50.0f)->id() == named(u8"base"));
+}
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>여백 10인 레이어에 세 자식을 담았다. 첫 자식은 기본 정렬이라 안쪽 영역 전체(<code>x</code> 10, 폭 180)를 채운다.</li>
+            <li>끝·처음 정렬에 16×16 크기와 여백 2를 준 자식은 <code>x = 200 − 10 − 2 − 16</code>, <code>y = 12</code>에 선다. 떠 있는 판의 자리 규칙이 이 꼴이다.</li>
+            <li>가운데 정렬 라벨은 길이를 주지 않았으므로 원하는 폭 24로 가운데에 선다.</li>
+            <li>뒤에 담은 것이 먼저 눌린다. 위층 자리를 누르면 위층이, 위층이 없는 자리를 누르면 첫 자식이 hit된다.</li>
+          </ul>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/demo_gallery_tests.cpp:2050-2057" data-path="tests/demo_gallery_tests.cpp" data-start="2050"><script type="text/plain">
+    // 이번 build의 가지를 살려 둔 채 오버레이를 짓고 창 전체로 배치한 tree다. 풍선이 없으면 빈 root다.
+    [[nodiscard]] luil::ui_tree tip_overlay(demo::toasts_page& page, const float height = 2000.0f)
+    {
+        auto overlay { page.make_overlay() };
+        if (overlay == nullptr)
+            overlay = std::make_unique<luil::root_element>();
+        return luil::make_arranged_tree(std::move(overlay), { 0.0f, 0.0f, 800.0f, height }, 1.0f);
+    }
+</script></div>
+        <div class="prose">
+          <p>알림 데모의 테스트는 이 오버레이를 창 전체 slot으로 <code>arrange</code>한 tree를 만든다. 팁이 열려 있으면 그 tree에서 티칭 팁 root를 찾을 수 있고, 팁은 대상 요소 아래에 서며(<code>body.y</code>가 대상의 아래끝 이상), 포커스를 가두는 요소(<code>focus_trap</code>)가 팁이다 (<code>tests/demo_gallery_tests.cpp:2073-2096</code>). 팁이 닫히고 토스트도 없으면 <code>make_overlay()</code>는 <code>nullptr</code>다 (<code>:2079</code>).</p>
+        </div>
+        <div class="prose">
+          <p>떠 있는 판 자체를 잠근 테스트는 저장소에 없고, 이 데모들을 창에서 돌려 본 것도 아니다. 판이 모서리에 붙지 않고 전체를 덮거나, 음수 여백이 엉뚱한 변으로 가거나, 아래 버튼이 눌리지 않으면 <a class="xref" href="c-layer.html#troubleshooting">레이어의 문제 해결</a>에서 원인과 확인 방법을 찾는다. 그림자가 보이지 않거나 잘리는 증상은 <a class="xref" href="c-panel.html#troubleshooting">패널의 문제 해결</a>에 있다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head">
+          <h2>다음에 볼 것</h2>
+          <p class="lede">오버레이에 담는 컴포넌트, 겹친 것을 뿌리에 올리는 조립이다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="g-containers-root.html">최상위 root 조립하기</a> — 가지마다 따로 arrange해 뿌리에 담기.</li>
+            <li><a class="xref" href="g-containers-panel.html">카드 바탕(panel) 만들기</a> — 판의 바탕·테두리·그림자.</li>
+            <li><a class="xref" href="g-containers-toolbar.html">제목은 왼쪽, 버튼은 오른쪽인 툴바 만들기</a> — 레이어로 버튼 모서리에 배지를 겹치는 조립.</li>
+            <li><a class="xref" href="g-notifications-toast.html">사라지는 토스트 만들기</a>와 <a class="xref" href="g-popups-tip.html">티칭 팁 만들기</a> — 오버레이에 담는 쪽.</li>
+            <li><a class="xref" href="c-layer.html#usage">레이어의 사용 예</a>와 <a class="xref" href="c-layer.html#config">설정</a> — <code>layer_item</code>과 정렬 규칙.</li>
+          </ul>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>텍스트 버튼과 링크 만들기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — text_button_element로 텍스트 버튼을 짓고, glyph를 더해 아이콘+텍스트 버튼으로, visual을 link로 바꿔 글 흐름 안의 링크로 만드는 법.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-buttons-text">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>텍스트 버튼과 링크 만들기</h1>
+      <p class="summary">텍스트 버튼을 짓고, 글리프를 더해 아이콘+텍스트 버튼으로, 모양을 바꿔 링크로 만든다. 다 하면 세 버튼이 같은 메시지를 내서 어느 쪽을 눌러도 앱의 카운터가 하나씩 오른다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-button.html">버튼</a> · <a class="xref" href="c-tooltip.html">툴팁</a></dd></div>
+        <div><dt>예제 소스</dt><dd><code>examples/widgets/controls_section.cpp</code></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="g-buttons-icon.html">아이콘 버튼 만들기</a> — 같은 카운터 메시지와 <code>handle</code>을 쓴다.</dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head">
+          <h2>만들 것</h2>
+          <p class="lede">아이콘 버튼 옆에 서는 세 버튼이다. 모양만 다르고 계약은 같다. 액션을 받아 누르면 실행한다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><strong>텍스트 버튼 "하나 더".</strong> 옅은 바탕 위에 텍스트가 선다. 마우스를 올리면 제목·설명·코드가 든 커스텀 툴팁이 뜬다.</li>
+            <li><strong>아이콘+텍스트 버튼.</strong> 같은 텍스트의 왼쪽에 ＋ 글리프가 선다.</li>
+            <li><strong>링크 "이것은 link다".</strong> 상자 없이 강조색 텍스트와 밑줄만 그려 글 흐름 안에 놓을 수 있다.</li>
+          </ul>
+          <p>셋 다 앞 가이드의 <code>increment_intent</code>를 낸다. 그래서 어느 쪽을 눌러도 "누른 횟수" 라벨이 하나 오른다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head">
+          <h2>준비할 것</h2>
+          <p class="lede">앞 가이드의 메시지와 줄, 그리고 폭을 정하는 두 길이다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><strong>헤더.</strong> <code>text_button_element</code>와 <code>text_button_config</code>는 <code>luil/ui/dialog_elements.h</code>에 있다. 글리프는 생성 헤더 <code>luil/generated/codicons.h</code>에서 고른다.</li>
+            <li><strong>앞 가이드의 것.</strong> <code>increment_intent</code>, 그것을 받는 <code>handle</code>, 버튼을 담을 가로 stack이다. <a class="xref" href="g-buttons-icon.html">아이콘 버튼 만들기</a>의 1단계와 5단계를 마쳤으면 된다.</li>
+            <li><strong>앱이 정할 것.</strong> 버튼마다 kind 또는 owner로 가른 id. 같은 intent를 내는 버튼이라도 id는 서로 달라야 한다.</li>
+            <li><strong>폭을 정하는 길.</strong> 고정 길이로 담거나 <code>add_fit</code>으로 담는다. 고정 길이면 아이콘 칸의 폭을 앱이 더해 잡는다 (2단계). <code>add_fit</code>이면 버튼이 스스로 잰다 (4단계).</li>
+            <li><strong>링크의 커서.</strong> 링크는 손 커서를 스스로 걸지 않는다. 담는 쪽이 건다 (3단계).</li>
+            <li><strong>접근 이름.</strong> 텍스트 버튼은 <code>text</code>가 비어 있지 않으면 그것이 접근 이름이다. <code>set_access_name</code>을 줘도 <code>text</code>가 이긴다. 보이는 텍스트와 다른 이름이 필요하면 텍스트를 비운 버튼에 이름을 준다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head">
+          <h2>단계</h2>
+          <p class="lede">텍스트 버튼에서 시작해 글리프를 더하고, <code>visual</code>을 바꾸고, 마지막에 폭을 텍스트에 맞춘다.</p>
+        </header>
+
+        <h3>1. 텍스트 버튼을 짓는다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/widgets/controls_section.cpp:68-74" data-path="examples/widgets/controls_section.cpp" data-start="68"><script type="text/plain">
+        // 글자 버튼: 같은 intent를 낸다. 어느 쪽을 눌러도 결과가 같다.
+        auto text_button { std::make_unique<luil::text_button_element>(luil::ui_element_id { kind_counter_button }, luil::text_button_config { .text = u8"하나 더" }) };
+        text_button->set_cursor(luil::ui_cursor::hand);
+        text_button->set_tooltip(u8"카운터를 하나 더합니다. 제목·설명·코드가 있는 커스텀 툴팁입니다.");
+        text_button->set_tooltip_content(make_counter_tooltip());
+        text_button->set_action(luil::ui_trigger::left_click, luil::make_message_action(increment_intent {}));
+        row->add(std::move(text_button), { .length = 96.0f });
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>텍스트는 설정의 <code>text</code>다. <code>text_button_config</code>는 지정 초기화(<code>{ .text = u8"하나 더" }</code>)로 채운다. 호출하는 곳에서 어떤 버튼인지 바로 읽힌다.</li>
+            <li>액션은 아이콘 버튼과 같은 메시지를 낸다. 어느 버튼을 눌러도 결과가 같다.</li>
+            <li><code>set_tooltip</code>은 짧은 문자열이다. <code>set_tooltip_content</code>는 제목·목록·코드가 든 커스텀 툴팁을 받는다. 둘을 함께 주면 내용이 그려지고 문자열은 보조 기술의 도움말로 남는다. <code class="free">make_counter_tooltip</code>은 <code>controls_section.cpp:23-34</code>에 있고, 짓는 법은 <a class="xref" href="g-popups-tooltip.html">문자열·마크다운·직접 짠 내용 툴팁 만들기</a>에 있다.</li>
+            <li><code>row->add(std::move(text_button), { .length = 96.0f })</code>는 줄 방향 길이 96 논리 픽셀로 담는다. 길이만 줄 때는 <code>add(child, 96.0f)</code>로 줄여 쓸 수 있다.</li>
+            <li>누를 수 있는 것이 Tab 자리다. 텍스트 버튼은 액션이 있어야 hit의 임자이자 Tab 자리가 된다. 액션을 걸지 않은 버튼은 그려지기만 한다 (<code>tests/text_button_element_tests.cpp:35-47</code>).</li>
+          </ul>
+        </div>
+
+        <h3>2. 글리프를 더해 아이콘+텍스트 버튼으로 만든다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/widgets/controls_section.cpp:76-85" data-path="examples/widgets/controls_section.cpp" data-start="76"><script type="text/plain">
+        // 아이콘+글자 버튼: 같은 element에 glyph를 더한 것뿐이다.
+        // 아이콘 칸이 가져가는 폭은 icon_width_for가 알려 주므로 담는 쪽이 그만큼 더해 잡는다.
+        luil::text_button_config both_config {};
+        both_config.text = u8"하나 더";
+        both_config.glyph = luil::codicons::icon_add;
+        const float both_width { 96.0f + luil::text_button_element::icon_width_for(both_config) };
+        auto both_button { std::make_unique<luil::text_button_element>(luil::ui_element_id { kind_icon_text_button }, std::move(both_config)) };
+        both_button->set_cursor(luil::ui_cursor::hand);
+        both_button->set_action(luil::ui_trigger::left_click, luil::make_message_action(increment_intent {}));
+        row->add(std::move(both_button), { .length = both_width });
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>같은 element에 <code>glyph</code>를 더한 것뿐이다. 글리프를 주면 텍스트 왼쪽에 아이콘 칸이 선다. 칸의 폭은 <code>text_button_icon_size</code> 14에 <code>text_button_icon_gap</code> 6을 더한 20 논리 픽셀이다. 글리프가 0이면 칸을 아예 만들지 않아 텍스트 전용 레이아웃이 그대로 남는다.</li>
+            <li>버튼의 폭은 담는 쪽이 정한다. 그래서 담는 쪽이 아이콘 칸의 폭을 더해 잡는다. <code>text_button_element::icon_width_for(config)</code>가 그 값을 알려 준다 (글리프가 없으면 0). 예제는 텍스트 폭으로 잡은 96에 <code>icon_width_for</code>를 더한다.</li>
+            <li>폭을 구하는 줄이 <code>std::move(both_config)</code>보다 앞이다. 설정을 옮긴 뒤에는 읽을 수 없다.</li>
+            <li>그릴 때 아이콘과 텍스트는 한 덩어리로 버튼 가운데에 선다. 덩어리가 버튼보다 넓으면 왼쪽 끝에서 시작해 텍스트를 자른다 (<code>dialog_elements.cpp:267-275</code>).</li>
+          </ul>
+        </div>
+
+        <h3>3. visual을 link로 바꾼다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/widgets/controls_section.cpp:87-96" data-path="examples/widgets/controls_section.cpp" data-start="87"><script type="text/plain">
+        // link: 같은 element에 visual만 바꾼 것이다. 바탕이 없어 글 흐름 안에 선다.
+        // 커서는 담는 쪽이 준다 — 액션이 나중에 오므로 element가 미리 걸 수 없다.
+        luil::text_button_config link_config {};
+        link_config.text = u8"이것은 link다";
+        link_config.visual = luil::text_button_visual::link;
+        auto link { std::make_unique<luil::text_button_element>(luil::ui_element_id { kind_link }, std::move(link_config)) };
+        link->set_cursor(luil::ui_cursor::hand);
+        link->set_tooltip(u8"link도 액션 하나를 받아 실행한다");
+        link->set_action(luil::ui_trigger::left_click, luil::make_message_action(increment_intent {}));
+        row->add(std::move(link), { .length = 104.0f });
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>text_button_visual::link</code>는 상자를 그리지 않는다. 강조색 텍스트와 밑줄만 그린다. 상자가 없어야 글 흐름 안에 놓을 수 있고, 그것이 링크가 버튼과 갈리는 전부다. 계약은 그대로라 별도 element를 세우지 않는다 (<code>dialog_elements.h:79-90</code>의 주석).</li>
+            <li>바탕이 없으니 호버와 눌림은 텍스트 색(<code>accent_hover</code>)이 말한다 (<code>dialog_elements.cpp:251-253</code>). 밑줄은 실제로 그려진 텍스트 폭만큼이다.</li>
+            <li>접근 역할은 <code>button</code>이 아니라 <code>link</code>다 (<code>dialog_elements.cpp:398</code>). 이 역할은 <code>tests/text_button_element_tests.cpp:147-157</code>이 팔레트 선택자를 줘도 같음을 잠근다.</li>
+            <li><strong>손 커서는 담는 쪽이 건다.</strong> 액션은 <code>set_action</code>으로 생성 뒤에 오므로 element가 만들 때는 누를 수 있는지 알 수 없다. 커서를 미리 걸면 아무 일도 하지 않는 링크가 hit의 임자가 된다.</li>
+            <li>링크는 기본 버튼이 될 수 없다. 채울 상자가 없어서 <code>default_button</code>을 줘도 무시한다.</li>
+            <li>폭은 여백과 최소 폭이 없는 텍스트 폭이다. 예제는 104로 고정해 담는다.</li>
+          </ul>
+        </div>
+
+        <h3>4. 텍스트에 맞는 폭으로 담는다</h3>
+        <div class="code" data-lang="cpp" data-src="tests/content_layout_tests.cpp:76-85" data-path="tests/content_layout_tests.cpp" data-start="76"><script type="text/plain">
+    // 버튼은 양옆 여백을 더하고 짧은 글에서도 최소 폭이다.
+    const luil::text_button_element short_button { named(u8"short"), { .text = u8"OK" } };
+    REQUIRE(short_button.preferred_size(measuring(), infinite) == luil::size_f { luil::text_button_minimum_width, luil::text_button_height });
+    const luil::text_button_element long_button { named(u8"long"), { .text = u8"abcdefghijkl" } };
+    REQUIRE(long_button.preferred_size(measuring(), infinite)->width == 72.0f + 2.0f * luil::text_button_padding);
+    const luil::text_button_element icon_button { named(u8"icon"), { .text = u8"abcdefghijkl", .glyph = U'x' } };
+    REQUIRE(icon_button.preferred_size(measuring(), infinite)->width == 72.0f + luil::text_button_element::icon_width_for({ .glyph = U'x' }) + 2.0f * luil::text_button_padding);
+    // link는 상자가 없어 여백도 최소 폭도 없다.
+    const luil::text_button_element link { named(u8"link"), { .text = u8"OK", .visual = luil::text_button_visual::link } };
+    REQUIRE(link.preferred_size(measuring(), infinite)->width == 12.0f);
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>폭을 손으로 어림하지 않으려면 <code>add_fit</code>으로 담는다. 번역이나 폰트 때문에 텍스트 길이가 바뀌는 버튼에 알맞다. stack이 버튼에 <code>preferred_size</code>를 묻는다.</li>
+            <li>상자가 있는 버튼의 답은 <code>max(64, 아이콘 + 텍스트 + 12×2) × 28</code>이다 (논리 픽셀). 위 테스트의 첫 줄이 짧은 텍스트에서도 <code>text_button_minimum_width</code> 64를, 둘째 줄이 텍스트 폭에 양옆 <code>text_button_padding</code> 12씩을 더하는 것을 잠근다.</li>
+            <li>링크는 여백도 최소 폭도 없이 텍스트 폭 × 28이다. 아이콘이 있으면 <code>icon_width_for</code>가 더해진다.</li>
+            <li>텍스트는 스타일의 <code>body_font_size</code>와 <code>font_weights.button_text</code>로 잰다. 그리기와 같은 폰트다. 테스트는 글자 하나가 폰트 크기의 절반 폭인 가짜 측정기로 잰다.</li>
+            <li><code>add_fit</code>은 높이도 <code>text_button_height</code> 28로 답한다. 줄의 교차축 정렬이 <code>stretch</code>이면 버튼은 줄 높이를 채우고, 아니면 그 높이로 선다.</li>
+          </ul>
+        </div>
+        <div class="prose">
+          <p><code>add_fit</code>으로 버튼 여럿을 한 줄에 담는 코드는 <a class="xref" href="g-buttons-visuals.html">버튼 모양과 비활성 정하기</a>의 데모 갤러리에 있다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head">
+          <h2>결과 확인</h2>
+          <p class="lede">세 버튼을 눌러 보고, 폭과 링크의 모양을 본다. 예제 앱을 돌려 보지는 않았고, 코드와 테스트를 읽어 확인한 것이다.</p>
+        </header>
+        <div class="prose">
+          <ol>
+            <li><strong>세 버튼을 차례로 누른다.</strong> 어느 것이든 "누른 횟수" 라벨이 하나 오른다. 같은 intent를 내는 코드(<code>controls_section.cpp:73</code>, <code>:84</code>, <code>:95</code>)를 읽은 결론이다.</li>
+            <li><strong>링크에 마우스를 올린다.</strong> 바탕은 서지 않고 텍스트 색만 바뀐다. 손 커서와 툴팁 "link도 액션 하나를 받아 실행한다"가 뜬다. 상자가 없다는 것은 <code>text_button_fill_for</code>가 <code>link</code>에 <code>none</code>을 답하는 것으로 잠겨 있다 (<code>tests/text_button_element_tests.cpp:81-88</code>).</li>
+            <li><strong>아이콘 칸을 확인한다.</strong> 글리프를 준 설정의 <code>icon_width_for</code>는 20이고, 글리프가 없으면 0이다 (<code>tests/text_button_element_tests.cpp:15-33</code>).</li>
+            <li><strong>폭을 확인한다.</strong> 위 4단계의 값은 <code>tests/content_layout_tests.cpp:67-89</code>가, 한 줄에 담았을 때의 자리는 <code>tests/content_layout_tests.cpp:110-128</code>이 잠근다.</li>
+            <li><strong>이름을 확인한다.</strong> 텍스트가 있으면 그것이 이름이고 <code>set_access_name</code>보다 이긴다. 텍스트가 없는 글리프 전용 버튼은 접근 이름이나 툴팁이 이름이다 (<code>tests/text_button_element_tests.cpp:168-183</code>).</li>
+          </ol>
+        </div>
+        <div class="prose">
+          <p>링크에 손 커서가 뜨지 않거나 버튼이 눌리지도 Tab으로 가지도 않으면 <a class="xref" href="c-button.html#troubleshooting">버튼 상세의 문제 해결 탭</a>을 본다. 액션이 없거나 꺼져 있는 경우다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head">
+          <h2>다음에 볼 것</h2>
+          <p class="lede">모양을 고르고 비활성으로 만드는 법, Enter가 가는 기본 버튼이다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="g-buttons-visuals.html">버튼 모양과 비활성 정하기</a> — <code>accent</code>·<code>danger</code>와 <code>set_enabled(false)</code>.</li>
+            <li><a class="xref" href="g-buttons-default.html">기본 버튼 정하기</a> — 텍스트 칸에서 친 Enter가 가는 버튼.</li>
+            <li><a class="xref" href="g-buttons-selected.html">고른 값을 싣는 텍스트 버튼 줄 만들기</a> — <code>selected</code>로 버튼 줄을 선택 그룹처럼 읽히게 한다.</li>
+            <li><a class="xref" href="g-buttons-icon.html">아이콘 버튼 만들기</a> — 텍스트 없는 툴바 버튼.</li>
+            <li><a class="xref" href="c-button.html#config">버튼 상세: 설정</a> · <a class="xref" href="c-button.html#keyboard">키보드·접근성</a> · <a class="xref" href="c-button.html#troubleshooting">문제 해결</a></li>
+            <li><a class="xref" href="c-tooltip.html">툴팁</a> — 호버 설명의 문자열·마크다운·내용.</li>
+          </ul>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

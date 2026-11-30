@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>리스트의 빈 상태 보이기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — 리스트에는 빈 상태 설정이 없다. 항목이 없으면 고를 수 없는 안내 줄 하나를 싣거나, 리스트 대신 텍스트를 짓는다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-lists-empty">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>리스트의 빈 상태 보이기</h1>
+      <p class="summary">항목이 없을 때 "파일이 없습니다" 같은 안내를 보인다. 리스트에 빈 상태 설정이 없으므로, 안내 줄 하나를 비활성 행으로 싣거나 리스트 대신 텍스트를 짓는다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-list.html">리스트</a> · <a class="xref" href="c-virtual-list.html">가상 리스트</a> · <a class="xref" href="c-grouped-list.html">그룹 리스트</a> · <a class="xref" href="c-label.html">레이블</a></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="g-lists-flat.html">평평한 리스트 만들기</a></dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head">
+          <h2>만들 것</h2>
+          <p class="lede">파일 리스트가 비면 "파일이 없습니다" 한 줄이 흐리게 서고, 파일이 생기면 그 줄이 사라지고 파일 행이 선다.</p>
+        </header>
+        <div class="prose">
+          <p>안내 줄은 눌러도 고르지 않고 Tab의 자리도 아니다. 리스트가 빈 상태를 그리는 것이 아니라, 앱이 항목이 없을 때 안내 줄 하나를 항목으로 싣는 것이다. 앱은 frame마다 리스트를 처음부터 다시 지으므로, 파일이 생기면 다음 frame에 안내 줄 없이 파일 행만 담는다.</p>
+          <p>세 리스트 모두 같다. 빈 상태 설정(placeholder)이 없다. 비었을 때 달라지는 것은 아래와 같다.</p>
+        </div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>리스트</th><th>빈 모델이면</th></tr></thead>
+            <tbody>
+              <tr><td><code>list_element</code></td><td>행이 하나도 없다. 행이 Tab의 자리이므로 키보드가 설 자리가 없다</td></tr>
+              <tr><td><code>virtual_list_element</code></td><td><code>move</code>·<code>move_with</code>·<code>activate</code> 중 하나라도 있으면 리스트 자신이 Tab의 자리로 남는다. 화살표는 갈 곳이 없어 삼키고, Space·Enter는 커서가 없어 아무것도 내지 않는다</td></tr>
+              <tr><td><code>grouped_list_element</code></td><td>그룹이 없으면 아무것도 그리지 않고 내용 높이가 0이다</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head">
+          <h2>준비할 것</h2>
+          <p class="lede">항목을 담은 앱 상태와 고른 키가 필요하다. 예는 <code>list_element</code>를 쓴다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><strong>헤더.</strong> <code>luil/ui/list_element.h</code>, 메시지를 만드는 <code>make_app_action</code>이 있는 <code>luil/ui/ui_events.h</code>다. 리스트 대신 텍스트를 지을 때는 <code>luil/ui/label_element.h</code>도 쓴다.</li>
+            <li><strong>앱 상태.</strong> 항목의 컬렉션(<code class="free">files</code>)과 고른 키(<code class="free">selected</code>)다. 비어 있는지는 컬렉션의 크기로 앱이 안다.</li>
+            <li><strong>키.</strong> 안내 줄의 키는 실제 항목 키와 겹치지 않게 짓는다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head">
+          <h2>단계</h2>
+          <p class="lede">안내 줄을 싣는 길과 텍스트로 바꾸는 길을 만들고, 빈 리스트의 키보드를 확인한다.</p>
+        </header>
+
+        <h3>1. 항목이 없으면 안내 줄 하나를 싣는다</h3>
+        <div class="prose"><p>항목이 없을 때만 고를 수 없는 행 하나를 <code>items</code>에 넣는다. 나머지는 평소의 리스트다.</p></div>
+        <div class="code" data-lang="cpp" data-label="안내 줄 하나 (직접 작성)" data-compile="pre-empty"><script type="text/plain">
+// 항목이 없으면 고를 수 없는 안내 줄 하나를 싣는다.
+//  - 비활성 행은 흐리게 그려지고 눌리지 않으며 Tab의 자리도 아니다.
+//  - 안내 줄의 키는 실제 항목 키와 겹치지 않게 짓는다 (행 자리표는 kind와 키뿐이다).
+[[nodiscard]] std::unique_ptr<luil::ui_element> make_files(const std::vector<std::u8string>& files, const std::u8string& selected)
+{
+    luil::list_config config {};
+    config.owner = u8"files";
+    config.selected = selected;
+    if (files.empty())
+        config.items.push_back({ .key = u8"files-empty", .label = u8"파일이 없습니다", .enabled = false });
+    for (const std::u8string& file : files)
+        config.items.push_back({ .key = file, .label = file });
+    config.select = [](const std::u8string& key) { return luil::make_app_action(pick_file_intent { key }); };
+    auto list { std::make_unique<luil::list_element>(std::move(config)) };
+    list->set_access_name(u8"파일");
+    return list;
+}
+</script></div>
+        <script type="text/plain" id="pre-empty" data-prelude>
+#include "luil/ui/list_element.h"
+#include "luil/ui/ui_events.h"
+#include <memory>
+#include <string>
+#include <vector>
+namespace sample {
+struct pick_file_intent
+{
+    std::u8string key {};
+};
+/*SAMPLE*/
+}
+</script>
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/list_element.h:35-36" data-path="include/luil/ui/list_element.h" data-start="35"><script type="text/plain">
+        // 거짓이면 흐리게 그리고 고를 수 없다 (Tab도 서지 않는다).
+        bool enabled { true };
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>enabled</code>가 거짓인 행은 흐리게 그려지고 고를 수 없다. 눌러도 <code>select</code>가 가지 않고 Tab의 자리도 아니다. 그래서 안내 줄을 눌러도 앱의 <code class="free">pick_file_intent</code>에 안내 줄의 키가 오지 않는다.</li>
+            <li>안내 줄의 키는 실제 항목 키와 겹치지 않게 짓는다. <code>list_element</code>의 행 id는 <code>{ list_row, key }</code>라 리스트 owner가 들어가지 않는다. 같은 표면의 다른 <code>list_element</code>가 같은 키를 보이면 id가 겹쳐 <code>ui_tree::duplicate_ids()</code>에 나타난다.</li>
+            <li>가상 리스트도 같은 길이다. <code>virtual_list_item</code>의 <code>enabled</code>를 거짓으로 둔 항목 하나를 싣는다. 비활성 항목은 흐리게 그려지고 키보드 탐색이 건너뛴다.</li>
+          </ul>
+        </div>
+
+        <h3>2. 리스트 대신 텍스트를 짓는다</h3>
+        <div class="prose"><p>항목이 없으면 리스트를 짓지 않고 레이블 하나를 돌려준다. 파일이 생기면 앱이 다음 frame에 다시 리스트를 짓는다.</p></div>
+        <div class="code" data-lang="cpp" data-label="리스트 대신 안내 텍스트 (직접 작성)" data-compile="pre-empty-text"><script type="text/plain">
+// 항목이 없으면 리스트를 짓지 않고 안내 텍스트 하나를 돌려준다.
+[[nodiscard]] std::unique_ptr<luil::ui_element> make_files_or_hint(const std::vector<std::u8string>& files, const std::u8string& selected)
+{
+    if (files.empty() == false)
+        return make_files(files, selected);
+    luil::label_config hint {};
+    hint.text = u8"파일이 없습니다";
+    return std::make_unique<luil::label_element>(luil::ui_element_id { kind_files_hint }, std::move(hint));
+}
+</script></div>
+        <script type="text/plain" id="pre-empty-text" data-prelude>
+#include "luil/ui/label_element.h"
+#include "luil/ui/list_element.h"
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
+namespace sample {
+constexpr luil::ui_element_kind kind_files_hint { luil::application_element_kind(40) };
+// 앞 단계의 함수다.
+[[nodiscard]] std::unique_ptr<luil::ui_element> make_files(const std::vector<std::u8string>& files, const std::u8string& selected);
+/*SAMPLE*/
+}
+</script>
+        <div class="prose">
+          <ul>
+            <li>레이블의 기본 색은 흐린 색(<code>dim</code>)이라 안내에 맞는다. 큰 글씨나 여러 줄 안내가 필요하면 <code>font_size</code>와 <code>wrap</code>을 쓴다.</li>
+            <li>리스트가 서지 않으므로 이 상태에는 행도 키보드 자리도 없다. 리스트가 비었을 때도 그대로 서 있고 <code>set_access_name</code>으로 준 이름이 이어지기를 원하면 앞 단계의 안내 줄을 쓴다.</li>
+            <li>그룹 리스트는 그룹이 하나도 없으면 아무것도 그리지 않는다. 안내가 필요하면 이 길로 텍스트를 짓는다.</li>
+          </ul>
+        </div>
+
+        <h3>3. 빈 리스트의 키보드를 확인한다</h3>
+        <div class="prose">
+          <ul>
+            <li>빈 <code>list_element</code>는 행이 없으니 Tab의 자리가 없다. 안내 줄을 싣는 길도 그 줄이 비활성이라 마찬가지다.</li>
+            <li>빈 <code>virtual_list_element</code>는 <code>move</code>·<code>move_with</code>·<code>activate</code> 중 하나라도 있으면 Tab의 자리로 남는다. Tab으로 들어올 수 있지만 화살표는 갈 곳이 없어 삼키고, Space·Enter는 커서가 없어 아무것도 내지 않는다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head">
+          <h2>결과 확인</h2>
+          <p class="lede">두 예는 컴파일만 확인했다. 빈 모델 자체를 잠그는 테스트는 찾지 못했고, 아래 동작은 코드와 이웃 테스트에서 읽은 것이다.</p>
+        </header>
+        <div class="prose">
+          <p>이 문서를 쓰면서 실행해 보지는 않았다. 직접 돌려 볼 때는 다음을 본다.</p>
+          <ul>
+            <li>컬렉션을 비우면 "파일이 없습니다" 한 줄이 흐리게 보이고, 눌러도 선택 표시가 옮겨 가지 않는다.</li>
+            <li>파일을 하나 넣으면 다음 frame에 안내 줄이 사라지고 파일 행만 선다.</li>
+            <li>안내 줄이 선 리스트에서 Tab으로 그 줄에 포커스가 가지 않는다.</li>
+          </ul>
+          <p>근거는 이렇다. 비활성 행이 흐리게 그려지고 Tab도 서지 않는다는 것은 <code>list_item</code>의 <code>enabled</code> 주석(위 발췌)이고, <code>tests/list_element_tests.cpp</code>의 "A list row click asks for the selection and a disabled row does not"이 비활성 행을 다룬다. 가상 리스트의 Tab 자리가 모델이 아니라 <code>move</code>·<code>move_with</code>·<code>activate</code>의 유무로 정해지는 것은 <code>tests/virtual_list_element_tests.cpp</code>의 "A virtual list is one Tab stop and its rows are not"이 잠근다. 그 판정이 <code>src/ui/virtual_list_element.cpp</code>의 <code>set_tab_stop(moves_cursor() || config_.activate != nullptr)</code>다.</p>
+          <p>빈 리스트에서 키보드가 아무 일도 하지 않거나 리스트로 들어갈 수 없으면 <a class="xref" href="c-list.html#troubleshooting">리스트의 문제 해결 탭</a>과 <a class="xref" href="c-virtual-list.html#troubleshooting">가상 리스트의 문제 해결 탭</a>을 본다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head">
+          <h2>다음에 볼 것</h2>
+          <p class="lede">리스트의 사용 예, 항목 설정, 그룹 리스트의 빈 상태로 이어진다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="c-list.html#usage">리스트의 사용 예</a> · <a class="xref" href="c-list.html#config">설정</a> — <code>list_item</code>의 필드와 없을 때의 동작.</li>
+            <li><a class="xref" href="c-virtual-list.html#usage">가상 리스트의 사용 예</a> · <a class="xref" href="c-virtual-list.html#keyboard">키보드·접근성</a> — Tab 자리 조건과 커서 규칙.</li>
+            <li><a class="xref" href="c-grouped-list.html#troubleshooting">그룹 리스트의 문제 해결과 자주 묻는 질문</a> — 그룹이 하나도 없을 때.</li>
+            <li><a class="xref" href="g-text-display-label.html">레이블 만들기</a> — 안내 텍스트의 크기·줄 바꿈·색.</li>
+          </ul>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

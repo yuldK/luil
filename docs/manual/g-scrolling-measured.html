@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>레이아웃에서 재는 높이를 스크롤 뷰에 알리기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — 폭으로 줄을 접는 텍스트처럼 높이가 레이아웃에서 정해지는 내용을 담은 요소가, arrange에서 set_content_height로 흘리는 영역에 높이를 알리는 순서.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-scrolling-measured">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>레이아웃에서 재는 높이를 스크롤 뷰에 알리기</h1>
+      <p class="summary">폭으로 줄을 접는 텍스트는 높이를 레이아웃이 끝나야 안다. 담는 요소가 자기 <code>arrange</code>에서 줄을 접어 높이를 구하고, 흘리는 영역을 arrange하기 전에 <code>set_content_height</code>로 알리면 흘리는 범위와 스크롤바가 그 높이를 따른다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-scroll-view.html">스크롤 뷰</a> · <a class="xref" href="c-text-area.html">여러 줄 입력</a></dd></div>
+        <div><dt>예제 소스</dt><dd><code>src/ui/text_area_element.cpp</code> (여러 줄 텍스트 칸이 안에 품은 영역을 쓰는 방식)</dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="g-scrolling-area.html">흘리는 영역 만들기</a></dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head"><h2>만들 것</h2><p class="lede">높이가 폭으로 정해지는 내용을 흘리는 영역에 담는다. 창 폭이 바뀌면 접히는 줄 수가 달라지고, 영역의 최대치와 스크롤바가 달라진 높이를 따른다.</p></header>
+        <div class="prose">
+          <p>여러 줄 텍스트 칸(<code>text_area_element</code>)이 이렇게 선다. 칸은 글을 폭으로 접어 줄 수를 세고, 줄 수로 내용 높이를 정해 안에 품은 흘리는 영역(<code>scroll_area_element</code>)에 알린다. 이 가이드는 그 칸의 <code>arrange</code>를 따라가며, 같은 구조의 요소를 직접 짓는 쓰임에 맞춰 순서를 풀어 쓴다.</p>
+          <ul>
+            <li>창 폭이 좁아지면 줄이 더 접혀 내용 높이가 는다. 흘릴 수 있는 양(최대치)이 같이 늘고 스크롤바도 새 높이를 따른다.</li>
+            <li>창 폭이 넓어지면 반대로 줄 수가 줄어 높이가 준다. 흘릴 것이 없어지면 영역은 휠의 임자에서 빠진다.</li>
+            <li>내용 높이는 접은 줄 수 × 줄 높이 + 위아래 여백이다. 여러 줄 텍스트 칸에서는 기본 폰트 크기의 줄 높이가 18, 위아래 여백이 각 5 논리 픽셀이다 (<code>text_area_line_height</code>·<code>text_area_padding_y</code>).</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head"><h2>준비할 것</h2><p class="lede">영역을 짓는 때에는 높이를 알 수 없는 요소가 대상이다. 아래 셋이 먼저 서 있어야 한다.</p></header>
+        <ul>
+          <li><strong>높이가 폭에서 나오는 요소.</strong> 영역을 담는 요소가 <code>arrange</code>를 재정의한다. 높이는 폭을 받은 뒤에야 나오기 때문이다. 이 가이드의 코드는 라이브러리의 여러 줄 텍스트 칸이다. 저장소에 앱 쪽 예제는 없다.</li>
+          <li><strong>흘리는 영역.</strong> 영역을 짓고 메시지를 다는 법은 <a class="xref" href="g-scrolling-area.html">흘리는 영역 만들기</a>와 같다. 흘러간 양(<code>scroll_offset</code>)과 <code>scroll</code>·<code>scroll_to</code>는 앱 상태와 메시지로 그대로 선다. 이 가이드가 더하는 것은 높이를 알리는 한 줄과 그 순서다.</li>
+          <li><strong>줄을 접는 방법.</strong> 폭을 받아 줄 수를 돌려주는 함수가 있어야 한다. 여러 줄 텍스트 칸은 텍스트 측정기로 접는다.</li>
+        </ul>
+        <div class="prose">
+          <p>헤더는 <code>luil/ui/scroll_area_element.h</code>다. 영역을 짓는 때에 높이를 이미 아는 내용은 이 가이드가 필요 없다. 고정 높이 줄을 쌓은 내용이면 줄 높이의 합이나 <code>preferred_size</code>를 <code>content_height</code>로 주면 된다.</p>
+        </div>
+        <div class="callout"><i class="ci" aria-hidden="true">&#xEA74;</i><div><span class="ttl">여러 줄 텍스트 칸을 쓰는 앱은 이 일을 하지 않는다</span>칸이 안에서 이 순서를 이미 한다. 입력 칸 자체는 <a class="xref" href="c-text-area.html">여러 줄 입력</a>에 있다. 이 가이드는 폭에 따라 높이가 정해지는 요소를 직접 짓는 때에 쓴다.</div></div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head"><h2>단계</h2><p class="lede">영역을 한 번 짓고, arrange에서 폭을 정하고 줄을 접고, 높이를 알린 뒤 영역을 한 번 arrange한다.</p></header>
+
+        <h3>1. 영역을 한 번 짓고 자식으로 둔다</h3>
+        <div class="code" data-lang="cpp" data-src="src/ui/text_area_element.cpp:291-304" data-path="src/ui/text_area_element.cpp" data-start="291"><script type="text/plain">
+        // 내용 높이는 접은 줄 수의 함수라 `arrange`가 정한다.
+        scroll_area_config area {};
+        area.owner = u8"text-area:" + id.owner;
+        area.scroll_offset = config_.scroll_offset;
+        area.scroll = config_.scroll;
+        area.scroll_to = config_.scroll_to;
+        // 칸이 세로 키를 가진다 — 막대가 Tab의 자리를 하나 더 갖지 않는다 (목록과 같은 판정).
+        area.bar_tab_stop = false;
+        auto scroll_area { std::make_unique<scroll_area_element>(std::move(area)) };
+        auto body { std::make_unique<text_area_body>(ui_element_id { ui_element_kind::none }) };
+        body_ = body.get();
+        scroll_area->set_content(std::move(body));
+        area_ = scroll_area.get();
+        add_child(std::move(scroll_area));
+</script></div>
+        <div class="prose">
+          <p>영역은 요소가 지어질 때 한 번 짓는다. <code>content_height</code>는 채우지 않는다. 짓는 때에는 폭을 몰라 줄을 접을 수 없고, 그래서 높이도 알 수 없다. 첫 줄의 주석이 이 사정을 적었다.</p>
+          <ul>
+            <li>흘러간 양(<code>scroll_offset</code>)과 메시지(<code>scroll</code>·<code>scroll_to</code>)는 앱이 준 설정에서 그대로 넘긴다. 영역은 흘러간 양을 기억하지 않고, 앱이 준 값을 <code>arrange</code>에서 범위 안으로 다듬는다.</li>
+            <li>영역의 포인터를 멤버(<code>area_</code>)로 쥔다. 높이는 <code>arrange</code>에서 나오므로 그때 이 포인터로 부른다.</li>
+            <li>이 칸은 세로 키를 칸이 직접 받아서 스크롤바를 Tab 자리에서 뺀다(<code>bar_tab_stop = false</code>). 헤더 주석대로 이 값을 거짓으로 두는 것은 담는 쪽이 이미 세로 키를 가진 자리다. 홀로 서는 영역은 기본값(참)이 맞다.</li>
+          </ul>
+        </div>
+
+        <h3>2. arrange에서 줄을 접을 폭을 정한다</h3>
+        <div class="code" data-lang="cpp" data-src="src/ui/text_area_element.cpp:636-638" data-path="src/ui/text_area_element.cpp" data-start="636"><script type="text/plain">
+        const float bar { config_.scroll != nullptr ? std::min(scroll_area_bar_width * scale_, context.slot.width) : 0.0f };
+        wrap_width_ = config_.wrap ? context.slot.width - bar - (2.0f * text_area_padding_x + gutter_width_) * scale_ : 0.0f;
+        content_width_ = 0.0f;
+</script></div>
+        <div class="prose">
+          <p>줄을 접는 폭은 요소가 받은 slot 폭에서 스크롤바 칸과 좌우 여백(과 거터)을 뺀 값이다. slot은 물리 픽셀이라 논리 픽셀 상수에 배율(<code>scale_</code>)을 곱해 뺀다. 스크롤바 칸은 영역과 같은 <code>scroll_area_bar_width</code>(보이는 스크롤바 8 + 여백 8 = 16 논리 픽셀)다. <code>scroll</code>이 없는 칸은 스크롤바가 서지 않으므로 0이다.</p>
+          <p>스크롤바 칸은 <strong>스크롤바가 서든 안 서든 늘 뺀다.</strong> 스크롤바는 흘릴 것이 있을 때만 서는데, 그 자리를 그때만 빼면 줄 하나가 넘치는 순간 글 전체가 더 좁은 폭으로 다시 접히고, 줄을 지우면 다시 넓게 펴진다. 소스 주석(<code>text_area_element.cpp:603-605</code>)이 이 이유를 적었다.</p>
+        </div>
+
+        <h3>3. 접은 줄을 세어 줄 수를 얻는다</h3>
+        <div class="code" data-lang="cpp" data-src="src/ui/text_area_element.cpp:639-648" data-path="src/ui/text_area_element.cpp" data-start="639"><script type="text/plain">
+        lines_ = wrap_displayed(measure);
+        logical_lines_.clear();
+        std::size_t logical { 0 };
+        for (const auto& row : lines_)
+        {
+            logical_lines_.push_back(logical);
+            if (row.wrapped == false)
+                ++logical;
+        }
+        content_width_ += 2.0f * text_area_padding_x;
+</script></div>
+        <div class="prose">
+          <p>단계 2의 폭으로 글을 접어 줄 목록(<code>lines_</code>)을 얻는다. 이 가이드에서 중요한 결과는 접은 줄 수(<code>lines_.size()</code>)다. 나머지(<code>logical_lines_</code>는 접힌 줄을 줄 바꿈으로 나뉜 논리 줄에 잇는 번호, <code>content_width_</code>는 가로 스크롤에 쓰는 가로 폭)는 이 칸 자신의 사정이라 높이와 상관없다. 같은 구조의 다른 요소는 자기 방식으로 줄 수만 구하면 된다.</p>
+        </div>
+
+        <h3>4. 내용 높이를 영역에 알린다</h3>
+        <div class="code" data-lang="cpp" data-src="src/ui/text_area_element.cpp:649" data-path="src/ui/text_area_element.cpp" data-start="649"><script type="text/plain">
+        area_->set_content_height(static_cast<float>(lines_.size()) * line_height_logical() + 2.0f * text_area_padding_y);
+</script></div>
+        <div class="prose">
+          <p>접은 줄 수에 줄 높이를 곱하고 위아래 여백을 더해 <code>set_content_height</code>로 알린다. 줄 높이는 폰트 크기에 맞춰 늘어나는 논리 픽셀 값이다. <strong>이 호출은 영역을 arrange하기 전에 한다.</strong> 영역은 <code>arrange</code>의 첫머리에서 내용 높이·창 높이·최대치·다듬은 위치(<code>scroll_metrics</code>)를 정하고 그다음에 창을 arrange한다. 호출이 늦으면 그 frame의 다듬기와 최대치가 옛 높이로 나온다 (<code>src/ui/scroll_area_element.cpp</code>의 <code>arrange</code>를 읽은 것이고, 돌려 보지는 않았다).</p>
+        </div>
+
+        <h3>5. 영역을 한 번만 arrange한다</h3>
+        <div class="code" data-lang="cpp" data-src="src/ui/text_area_element.cpp:650-655" data-path="src/ui/text_area_element.cpp" data-start="650"><script type="text/plain">
+        const float horizontal_height { horizontal_bar_ != nullptr ? std::min(scrollbar_visual_width * scale_ + 8.0f * scale_, context.slot.height) : 0.0f };
+        rect_f area_slot { context.slot };
+        area_slot.height -= horizontal_height;
+        // 막대는 칸 안의 부품이라 앱이 손댈 수 없다. 칸이 읽히는 이름을 물려준다 (`list_element`와 같은 줄).
+        area_->set_access_name(field_name());
+        area_->arrange(context.for_child(area_slot));
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>가로 스크롤바를 둔 칸은 그 높이를 slot 높이에서 빼고, 나머지를 영역의 slot으로 준다.</li>
+            <li>스크롤바는 영역이 세우는 부품이라 앱이 손댈 수 없다. 칸이 읽히는 이름을 영역에 물려주면(<code>set_access_name</code>) 스크롤바도 그 이름으로 읽힌다.</li>
+            <li><strong>같은 tree에서 영역을 두 번 arrange하지 않는다.</strong> 영역은 흘릴 것이 있는지를 창을 arrange하기 전에 내용 높이와 창 높이만으로 가린다. 창을 한 번 arrange해 보고 물으면 arrange가 두 번이 되어 내용의 <code>arrange</code>가 한 frame에 두 번 불린다. 안에 둔 가상 리스트는 높이가 있는 첫 레이아웃에서만 행을 짓기 때문에, 두 번 arrange하면 첫 높이로 행이 굳는다.</li>
+            <li><code>arrange</code>가 끝난 뒤에는 영역의 치수를 읽는다. <code>metrics()</code>는 논리 픽셀, <code>viewport()</code>는 물리 픽셀이다. 이 칸은 <code>viewport()</code>의 폭에서 거터를 빼 가로 스크롤의 창 폭을 구한다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head"><h2>결과 확인</h2><p class="lede">폭을 바꿔 가며 arrange한 뒤 영역의 치수를 읽는다. 아래 동작은 저장소의 테스트가 잠근다.</p></header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>해 볼 것</th><th>보여야 하는 것</th><th>잠근 테스트</th></tr></thead>
+            <tbody>
+              <tr><td>줄 바꿈이 둘 든 글 "a\nb\n"을 칸에 넣고 arrange한 뒤 <code>area().metrics()</code>를 읽는다</td><td>세 줄이고 <code>content_height</code>가 3 × <code>text_area_line_height</code> + 2 × <code>text_area_padding_y</code>다. 빈 글도 한 줄이다</td><td><code>tests/text_area_element_tests.cpp</code>의 "A text area splits lines at line breaks"</td></tr>
+              <tr><td>열여덟 글자가 드는 칸에 그보다 긴 글을 넣는다</td><td>줄이 둘로 접히고 <code>content_height</code>가 둘째 줄만큼 는다. 칸보다 긴 낱말은 글자 사이에서 접는다</td><td>"A text area wraps long lines after a space at its width"</td></tr>
+              <tr><td><code>scroll</code>을 준 칸에 열여덟 글자짜리 글을 넣는다</td><td>스크롤바가 서지 않아도(<code>metrics().overflowing()</code>이 거짓) 스크롤바 칸을 뺀 폭으로 접어 두 줄이 된다</td><td>같은 테스트의 마지막 대목</td></tr>
+              <tr><td>영역을 arrange하고 내용의 arrange 횟수와 폭을 센다</td><td>한 번이고, 폭은 전체 폭에서 <code>scroll_area_bar_width</code>를 뺀 값이다</td><td><code>tests/scroll_area_element_tests.cpp</code>의 "A scroll area arranges its content once in a frame"</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/text_area_element_tests.cpp:183-190,197-201" data-path="tests/text_area_element_tests.cpp" data-start="183"><script type="text/plain">
+TEST_CASE("A text area wraps long lines after a space at its width", "[ui][text-area]")
+{
+    using line = luil::text_area_element::line;
+    // 열여덟 글자가 드는 칸이다. "dddd"는 걸쳐 넘치므로 앞의 공백 뒤에서 접고, 공백은 윗줄에 매달린다.
+    const auto words { wrapped_tree(view_of(u8"aaaa bbbb cccc dddd eeee", 0)) };
+    REQUIRE(memo_of(*words).lines() == std::vector<line> { { 0, 15, true }, { 15, 24, false } });
+    REQUIRE(memo_of(*words).area().metrics().content_height == 2.0f * luil::text_area_line_height + 2.0f * luil::text_area_padding_y);
+
+⋯@197
+
+    // 흘리는 칸은 막대 자리를 늘 빼고 접는다 — 넘치지 않아 막대가 없어도 같은 폭이다.
+    const auto scrolled { wrapped_tree(view_of(u8"aaaa bbbb cccc ddd", 0), scrolling_config()) };
+    REQUIRE(memo_of(*scrolled).area().metrics().overflowing() == false);
+    REQUIRE(memo_of(*scrolled).lines().size() == 2u);
+</script></div>
+        <div class="prose">
+          <p>이 문서를 쓰며 위 테스트를 돌려 보지는 않았다. 직접 짠 요소는 같은 방식으로 확인한다. 고정 폭 측정기로 arrange하고 <code>metrics().content_height</code>가 접은 줄 수와 줄 높이로 계산한 값과 같은지, 폭을 줄였을 때 값이 늘고 최대치(<code>maximum_scroll</code>)가 따라 느는지 본다.</p>
+          <p>어긋나면 <a class="xref" href="c-scroll-view.html#troubleshooting">스크롤 뷰: 문제 해결</a>을 본다. 스크롤바의 thumb 길이나 마지막 줄이 어긋날 때, 안에 둔 가상 리스트가 첫 높이로 굳을 때의 원인과 해결이 거기 있다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head"><h2>다음에 볼 것</h2><p class="lede">영역의 설정과 문제 해결, 이 순서를 쓰는 입력 칸, 영역을 쓰는 다른 가이드로 이어진다.</p></header>
+        <ul>
+          <li><a class="xref" href="c-scroll-view.html#config">스크롤 뷰: 설정</a> — <code>set_content_height</code>·<code>metrics()</code>·<code>viewport()</code>의 뜻과 주의.</li>
+          <li><a class="xref" href="c-scroll-view.html#troubleshooting">스크롤 뷰: 문제 해결</a> — 높이가 어긋날 때, 가상 리스트가 굳을 때.</li>
+          <li><a class="xref" href="c-text-area.html">여러 줄 입력</a> — 이 순서를 이미 거친 칸. 줄 접기 정책과 가로 스크롤도 거기 있다.</li>
+          <li><a class="xref" href="c-virtual-list.html">가상 리스트</a> — 영역 안에서 보이는 행만 짓는 리스트.</li>
+          <li><a class="xref" href="g-scrolling-area.html">흘리는 영역 만들기</a> — 영역을 짓고 메시지를 다는 법.</li>
+          <li><a class="xref" href="g-scrolling-follow.html">끝을 따라가는 로그 창 만들기</a> — arrange 뒤의 <code>metrics()</code>를 읽어 끝에 붙어 있는 창.</li>
+          <li><a class="xref" href="layout.html">레이아웃</a> — arrange가 slot과 배율을 받는 방식.</li>
+        </ul>
+      </section>
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

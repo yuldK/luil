@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>테이블 칸 맞춤과 말줄임 정하기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — 테이블 열마다 align과 elide를 정해 숫자 열은 끝에 붙이고, 경로 열은 넘칠 때 가운데를 줄인다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-table-align">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>테이블 칸 맞춤과 말줄임 정하기</h1>
+      <p class="summary">숫자 열은 오른쪽 끝에 붙이고, 경로 열은 넘칠 때 가운데를 줄인다. 열마다 <code>align</code>과 <code>elide</code>만 정하면 테이블이 칸 텍스트를 그 규칙대로 그린다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-table.html">테이블</a></dd></div>
+        <div><dt>예제 소스</dt><dd><code>examples/demo/workbench_page.cpp</code> · <code>src/ui/table_element.cpp</code></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="g-table-minimal.html">가장 작은 테이블 만들기</a></dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head">
+          <h2>만들 것</h2>
+          <p class="lede">"크기" 열의 숫자가 오른쪽 끝에 서고, "경로" 열은 좁아져도 시작과 파일 이름이 함께 남는다.</p>
+        </header>
+        <div class="prose">
+          <p>변경 파일 테이블의 "크기" 열은 칸 텍스트와 머리글이 모두 칸의 오른쪽에 붙는다. 숫자의 자릿수가 오른쪽 끝에서 맞아 세로로 읽기 쉽다. "경로" 열은 폭이 모자라면 앞부분과 뒷부분을 남기고 가운데를 줄임표(<code>…</code>)로 줄인다. 폴더가 어디서 시작하고 파일 이름이 무엇인지 둘 다 보인다.</p>
+          <p>이 두 가지는 열 설정의 값 두 개(<code>table_column::align</code>, <code>table_column::elide</code>)로 정해진다. 칸 텍스트를 줄이고 붙이는 일은 테이블이 그리면서 한다. 앱이 텍스트를 미리 자르지 않는다.</p>
+        </div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>값</th><th>넘칠 때 남는 쪽</th><th>쓰는 열</th></tr></thead>
+            <tbody>
+              <tr><td><code>text_elide::end</code> (기본)</td><td>앞. 뒤를 <code>…</code>로 줄인다</td><td>일반 텍스트</td></tr>
+              <tr><td><code>text_elide::middle</code></td><td>앞과 끝. 가운데를 <code>…</code>로 줄인다</td><td>경로처럼 앞뒤가 다 중요한 열</td></tr>
+              <tr><td><code>text_elide::start</code></td><td>끝. 앞을 <code>…</code>로 줄인다</td><td>끝(파일 이름)이 가장 중요한 긴 경로</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head">
+          <h2>준비할 것</h2>
+          <p class="lede">텍스트로 그리는 칸과 열 목록이 있으면 된다. 새로 둘 앱 상태는 없다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="g-table-minimal.html">가장 작은 테이블 만들기</a>를 끝낸 테이블이 있어야 한다. 줄임과 맞춤은 <code>cell_text</code>가 돌려준 텍스트에 적용된다.</li>
+            <li>앱 상태에 열 목록(<code>table_column</code>의 벡터)이 있고, 줄임과 맞춤은 그 열의 값이다. 폭을 드래그로 바꾸는 테이블이면 폭이 바뀔 때마다 같은 규칙으로 다시 그려진다.</li>
+            <li>예제는 데모 작업대의 열 정의와, 칸 텍스트를 그리는 <code>src/ui/table_element.cpp</code>의 함수다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head">
+          <h2>단계</h2>
+          <p class="lede">열마다 맞춤과 줄임을 정하고, 그리기 규칙을 읽고, 규칙이 닿지 않는 자리를 확인한다.</p>
+        </header>
+
+        <h3>1. 열마다 align과 elide를 정한다</h3>
+        <div class="prose"><p>열 정의에 두 값을 넣는다. 정하지 않은 열은 기본 맞춤(<code>column_align::start</code>)과 기본 줄임(<code>text_elide::end</code>)이다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:273-280" data-path="examples/demo/workbench_page.cpp" data-start="273"><script type="text/plain">
+        // 경로 열은 가운데를 줄인다. 좁혀도 폴더의 시작과 파일 이름이 함께 남는다.
+        // 폴더 열은 가로로 흘릴 거리를 만든다. 경로 열을 고정하면 이 열이 경로 열 밑으로 지나가지 않고 옆으로 흐른다.
+        columns_ = {
+            { .key = u8"path", .header = u8"경로", .width = 340.0f, .min_width = 120.0f, .elide = luil::text_elide::middle },
+            { .key = u8"status", .header = u8"상태", .width = 90.0f },
+            { .key = u8"size", .header = u8"크기", .width = 100.0f, .align = luil::column_align::end },
+            { .key = u8"folder", .header = u8"폴더", .width = 300.0f, .min_width = 80.0f, .elide = luil::text_elide::middle, .sortable = false },
+        };
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>"경로"는 <code>elide = text_elide::middle</code>이다. 좁혀도 폴더의 시작과 파일 이름이 함께 남는다. <code>min_width = 120</code>이 드래그의 하한이라 이 열은 120 아래로는 줄지 않는다.</li>
+            <li>"크기"는 <code>align = column_align::end</code>다. 숫자·날짜 열은 끝에 붙인다.</li>
+            <li>"폴더"도 가운데 줄임이다. 이 열이 가로로 흘릴 거리를 만든다. 경로 열을 고정하면 이 열이 경로 열 밑으로 지나가지 않고 옆으로 흐른다(<a class="xref" href="g-table-frozen.html">테이블 앞 열 고정하기</a>).</li>
+            <li>"상태"는 둘 다 기본이다. 짧은 텍스트라 넘치지 않는다.</li>
+          </ul>
+        </div>
+
+        <h3>2. 테이블이 칸 텍스트를 그리는 규칙을 읽는다</h3>
+        <div class="prose"><p>맞춤과 줄임이 만나는 자리는 칸 텍스트 한 줄을 그리는 함수 하나다. 머리글 텍스트도 같은 함수로 그린다.</p></div>
+        <div class="walk side">
+          <div class="code" data-lang="cpp" data-src="src/ui/table_element.cpp:102-132" data-path="src/ui/table_element.cpp" data-start="102"><script type="text/plain">
+        // 칸 글 한 줄을 그린다. 끝 정렬은 글이 들어갈 때만 오른쪽에 붙고, 넘치면 시작에서 잘라 그린다 —
+        // 넘친 숫자를 오른쪽에 붙이면 앞자리가 잘려 다른 숫자로 읽힌다.
+        //  - 가운데 말줄임은 label과 같은 도우미(`elide_text_middle`)로 줄인 뒤 그린다. 줄인 글은 언제나 들어가므로
+        //    끝 정렬이면 오른쪽에 붙는다.
+        //  - 뒤 말줄임은 지금까지의 `draw_text_within` 길 그대로다. 글리프 자리와 raster가 바뀌지 않는다.
+        void draw_cell_text(SkCanvas& canvas, const std::u8string_view text, const rect_f& cell, const column_align align, const text_elide elide, const float scale,
+            const SkFont& font, const SkPaint& paint)
+        {
+            if (text.empty())
+                return;
+            const float padding { table_cell_padding * scale };
+            const float available { cell.width - padding * 2.0f };
+            if (available <= 0.0f)
+                return;
+            const float baseline { cell.y + centered_text_baseline(font, cell.height) };
+            if (elide == text_elide::middle || elide == text_elide::start)
+            {
+                const std::u8string drawn { elide == text_elide::middle ? elide_text_middle(text, available, font) : elide_text_start(text, available, font) };
+                if (drawn.empty())
+                    return;
+                const float width { measure_text(drawn, font) };
+                const float left { align == column_align::end ? cell.x + cell.width - padding - width : cell.x + padding };
+                draw_text(canvas, drawn, left, baseline, font, paint);
+                return;
+            }
+            float left { cell.x + padding };
+            if (align == column_align::end)
+                if (const float width { measure_text(text, font) }; width <= available)
+                    left = cell.x + cell.width - padding - width;
+            static_cast<void>(draw_text_within(canvas, text, left, baseline, available, font, paint));
+        }
+</script></div>
+          <ol class="walk-steps-src">
+            <li data-lines="102-106" data-title="규칙">끝 맞춤은 텍스트가 들어갈 때만 오른쪽에 붙는다. 넘치면 왼쪽 시작에서부터 그리고 뒤를 줄인다. 넘친 숫자를 오른쪽에 붙이면 앞자리가 잘려 다른 숫자로 읽히기 때문이다.</li>
+            <li data-lines="110-116" data-title="여백">텍스트가 비면 그리지 않는다. 칸 양쪽에 <code>table_cell_padding</code>(8 논리 픽셀)을 비우고, 남는 폭이 없으면 그리지 않는다. 글의 baseline은 칸 높이의 가운데에 맞춘다.</li>
+            <li data-lines="117-126" data-title="가운데·앞 줄임">가운데나 앞을 줄이는 열은 줄인 텍스트를 먼저 만든다. 줄인 텍스트는 언제나 들어가므로 끝 맞춤이면 오른쪽에 붙는다. <code>text_elide::start</code>도 이 길을 탄다. 앞을 줄여 끝(파일 이름)을 남긴다.</li>
+            <li data-lines="127-131" data-title="뒤 줄임">기본값 <code>text_elide::end</code>는 <code>draw_text_within</code>으로 그린다. 텍스트 폭이 칸에 들어갈 때만 끝 맞춤으로 오른쪽에 붙고, 넘치면 왼쪽에서 시작해 뒤를 <code>…</code>로 줄인다.</li>
+          </ol>
+        </div>
+        <div class="prose">
+          <ul>
+            <li>줄이는 도우미는 <code>draw_primitives.h</code>의 <code>elide_text_middle</code>·<code>elide_text_start</code>다. label이 쓰는 것과 같아서 자르는 자리의 규칙도 같다. 줄임표조차 들어가지 않을 만큼 좁으면 아무것도 그리지 않는다.</li>
+            <li>가운데 줄임과 앞 줄임은 글자 경계에서 자른다. 줄인 텍스트는 칸에 꼭 맞는 폭이 아니라 들어가는 가장 긴 형태다.</li>
+          </ul>
+        </div>
+
+        <h3>3. 규칙이 닿는 자리와 닿지 않는 자리를 안다</h3>
+        <div class="prose"><p>줄임과 맞춤은 모든 텍스트에 똑같이 닿지 않는다. 어느 텍스트에 닿는지 알아 두면 열이 다르게 그려질 때 원인을 빨리 찾는다.</p></div>
+        <div class="prose">
+          <ul>
+            <li><code>elide</code>는 테이블이 그리는 텍스트(<code>cell_text</code>)에만 쓰인다. 머리글은 이 값과 무관하게 언제나 뒤 줄임이다. 앱이 지은 칸(<code>build_cell</code>)은 그 칸의 element가 줄임을 정한다.</li>
+            <li><code>align</code>은 머리글 텍스트에도 쓰인다. 숫자 열의 머리글도 오른쪽에 붙는다. 정렬 화살표가 서면 머리글의 텍스트 폭이 화살표만큼 줄어든다.</li>
+            <li>헤더 주석(<code>table_column::elide</code>)과 설계 문서는 <code>end</code>·<code>middle</code>만 말하지만, 그리기는 <code>text_elide::start</code>도 처리한다(위 117–119행). 헤더 주석에 적히지 않은 값이므로 쓸 때 이 점을 알아 둔다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head">
+          <h2>결과 확인</h2>
+          <p class="lede">열의 값이 그리기까지 닿는 것은 테스트가 잠그고, 줄인 텍스트의 모양은 테스트가 보지 않는다.</p>
+        </header>
+        <div class="prose">
+          <p>이 가이드의 규칙은 코드에서 읽은 것이다. 데모를 실행해 확인하지는 않았다. 테스트가 잠그는 것은 열의 값과 그리기 길이 끝까지 도는 것까지다.</p>
+          <ul>
+            <li><code>table_column {}.elide</code>의 기본값은 <code>text_elide::end</code>다.</li>
+            <li>열의 <code>elide = middle</code>은 테이블의 설정(<code>config()</code>)에 그대로 실리고, 가운데 줄임 길을 지나 끝까지 그린다. 줄이지 않은 열(<code>columns[1]</code>)은 <code>end</code>로 남는다.</li>
+            <li>그 테스트 실행 파일은 폰트 관리자가 비어 있어 글 폭을 잴 수 없다. 그래서 줄인 글의 앞뒤는 <code>elide_text_middle</code>의 몫이고, 픽셀은 보지 않는다.</li>
+          </ul>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/table_element_tests.cpp:860-883" data-path="tests/table_element_tests.cpp" data-start="860"><script type="text/plain">
+TEST_CASE("A column can shorten its text in the middle", "[ui][table][elide]")
+{
+    // 기본은 지금처럼 뒤를 줄인다.
+    REQUIRE(luil::table_column {}.elide == luil::text_elide::end);
+
+    // 이 test 실행 파일은 글꼴 관리자가 비어 있어(`core_platform_stub.cpp`) 글 폭을 잴 수 없다. 줄인 글의 앞뒤는
+    // `elide_text_middle`이 맡고, 여기서는 열의 값이 그리기까지 닿아 그 길이 끝까지 도는지를 본다.
+    luil::table_config config { make_config() };
+    config.columns[0].elide = luil::text_elide::middle;
+    config.columns[2].elide = luil::text_elide::middle;
+    config.cell_text = [](const luil::virtual_list_item& row, std::size_t, const luil::table_column& column) {
+        return u8"trunk/source/very/deep/folder/" + row.key + u8"." + column.key;
+    };
+    auto owned { std::make_unique<luil::table_element>(std::move(config)) };
+    const luil::table_element* const table { owned.get() };
+    const auto tree { std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::move(owned), { 0.0f, 0.0f, 400.0f, 600.0f }, 2.0f)) };
+    REQUIRE(table->config().columns[0].elide == luil::text_elide::middle);
+    REQUIRE(table->config().columns[1].elide == luil::text_elide::end);
+
+    luil::testing::raster_frame frame { 400, 600, luil::color_palette_for(luil::color_theme::dark), 2.0f };
+    // 가운데 말줄임 길을 지나 끝까지 그린다. 픽셀은 글꼴에 매이므로 보지 않는다.
+    frame.draw(*tree, {});
+    REQUIRE(tree->unarranged().empty());
+}
+</script></div>
+        <div class="prose">
+          <p>직접 돌려 볼 때는 "크기" 열 칸의 오른쪽 끝이 머리글 "크기"의 오른쪽 끝과 같은 선에 서는지, "경로" 열을 드래그로 좁힐 때 가운데부터 줄고 앞과 뒤는 끝까지 남는지를 본다. 숫자 열이 왼쪽에 붙으면 그 열의 <code>align</code>이 <code>column_align::end</code>인지, 줄임이 안 보이면 칸이 <code>build_cell</code>로 지은 것은 아닌지를 먼저 확인한다. 둘 다 <a class="xref" href="c-table.html#config">테이블의 설정 탭</a>의 <code>table_column</code> 표에서 본다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head">
+          <h2>다음에 볼 것</h2>
+          <p class="lede">열 폭을 바꾸는 가이드와, 앱이 지은 칸에서 줄임을 정하는 가이드가 이어진다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="g-table-resize.html">테이블 열 폭을 드래그로 바꾸기</a> — 폭이 바뀌면 같은 규칙으로 다시 줄어든다.</li>
+            <li><a class="xref" href="g-table-cell.html">앱이 짓는 테이블 칸 만들기</a> — 앱이 지은 칸은 줄임을 그 칸이 정한다.</li>
+            <li><a class="xref" href="g-table-workbench.html">실제 앱의 테이블 한 벌 만들기</a> — 이 열 정의가 한 벌에서 쓰이는 자리.</li>
+            <li><a class="xref" href="c-table.html#config">테이블의 설정</a> · <a class="xref" href="c-label.html#config">레이블의 설정</a> — <code>table_column</code>의 필드 표와, 같은 줄임 도우미를 쓰는 레이블.</li>
+          </ul>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

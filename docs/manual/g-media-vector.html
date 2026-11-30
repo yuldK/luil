@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>SVG·Lottie·아틀라스 조각 그리기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — SVG와 Lottie를 벡터로 읽어 칸의 배율대로 다시 그리고, 스프라이트 시트에서 image_config::source로 한 칸만 잘라 그리는 법. 빌드 옵션과 그리기 한계.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-media-vector">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>SVG·Lottie·아틀라스 조각 그리기</h1>
+      <p class="summary">SVG와 Lottie를 벡터로 읽어 칸의 배율대로 다시 그리고, 스프라이트 시트에서는 <code>source</code>로 한 칸만 잘라 그린다. 다 하면 확대해도 날카로운 아이콘과 시트의 한 칸이 <code>image_element</code>에 선다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-image.html">이미지</a></dd></div>
+        <div><dt>예제 소스</dt><dd>저장소에 앱 예제가 없다. 테스트가 같은 호출을 한다: <code>tests/vector_image_tests.cpp</code> · <code>tests/image_element_tests.cpp</code> · <code>tests/image_animation_tests.cpp</code></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="g-media-image.html">이미지 읽어 그리기</a> · <a class="xref" href="g-media-animation.html">애니메이션 이미지 돌리고 멈추기</a></dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head">
+          <h2>만들 것</h2>
+          <p class="lede">SVG 아이콘, Lottie 장면, 시트의 한 칸이 각자 칸에 서는 화면이다.</p>
+        </header>
+        <div class="prose">
+          <p>SVG와 Lottie는 픽셀로 펴지 않는다. 한 번 기록해 둔 그리기를 들고, 그릴 때마다 칸의 배율대로 다시 그린다. 그래서 높은 배율의 창이나 확대 보기에서도 선이 날카롭다. 스프라이트 시트에서는 이미지 자신의 픽셀 좌표로 한 칸을 잘라 칸에 맞춘다.</p>
+        </div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>하고 싶은 것</th><th>읽는 것</th><th>싣는 자리</th><th>단계</th></tr></thead>
+            <tbody>
+              <tr><td>확대해도 날카로운 아이콘</td><td><code>load_svg_file</code> · <code>decode_svg_bytes</code> → <code>ui_image</code> (벡터)</td><td><code>image_config::image</code></td><td>1</td></tr>
+              <tr><td>벡터 애니메이션</td><td><code>load_lottie_file</code> · <code>decode_lottie_bytes</code> → <code>ui_lottie</code></td><td><code>image_config::lottie</code> + <code>playback</code></td><td>2</td></tr>
+              <tr><td>아틀라스·스프라이트 시트의 한 칸, 픽셀 아트</td><td>이미 읽은 <code>ui_image</code></td><td><code>image_config::source</code> + <code>sampling</code></td><td>3</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head">
+          <h2>준비할 것</h2>
+          <p class="lede">빌드 옵션을 켜고, 읽는 쪽의 한계를 알아 둔다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><strong>빌드 옵션.</strong> SVG는 <code>LUIL_ENABLE_SVG</code>, Lottie는 <code>LUIL_ENABLE_LOTTIE</code>를 켠 구성에서만 읽는다. 둘 다 기본이 꺼져 있다(<code>CMakeLists.txt</code>의 <code>option</code>). 끈 구성도 컴파일은 되고 공개 API는 옵션과 무관하게 같다. 대신 읽는 함수가 늘 빈 값과 <code>unsupported_format</code>을 돌려준다. 오류가 아니라 구성의 답이다. 시트의 한 칸(3단계)은 옵션이 필요 없다.</li>
+            <li><strong>헤더와 thread.</strong> <code>luil/ui/image_decode.h</code>와 <code>luil/ui/image_element.h</code>다. 파일 읽기와 문서 풀기는 부르는 thread를 막으므로 logic thread나 worker에서 한 번만 한다(<a class="xref" href="g-media-image.html">이미지 읽어 그리기</a>).</li>
+            <li><strong>앱 상태.</strong> 벡터 이미지는 <code>ui_image</code>, Lottie는 <code>ui_lottie</code>, 시계는 <code>image_playback</code>, 오류는 <code>image_decode_error</code>다. 읽은 값은 만든 뒤 바뀌지 않고 복사는 참조 공유다.</li>
+            <li><strong>그리기의 한계.</strong> SVG는 Skia SVG 모듈의 범위를 따른다. <code>&lt;style&gt;</code>의 CSS, SMIL 애니메이션, 스크립트는 없다. 밖의 자원(<code>&lt;image href&gt;</code>의 파일·네트워크 경로)은 열지 않고, <code>data:</code> URI만 디코딩 때 미리 푼다. SVG 하나를 여는 일이 디스크와 네트워크를 건드리는 길이 되지 않게 하는 규칙이다. Lottie는 표현식과 Skottie가 지원하지 않는 효과를 그리지 않는다. 브라우저처럼 그려야 하는 SVG는 <a class="xref" href="c-webview.html">웹뷰</a>가 맞다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head">
+          <h2>단계</h2>
+          <p class="lede">SVG와 Lottie를 읽어 싣고, 시트에서 한 칸을 잘라 싣는다.</p>
+        </header>
+
+        <h3>1. SVG를 읽어 칸에 싣는다</h3>
+        <div class="prose"><p>저장소에 앱 예제가 없다. 공개 헤더만으로 지은 조각이 읽기와 싣기를 보이고, 뒤의 테스트가 같은 호출을 한다. SVG는 <code>ui_image</code>로 오므로 래스터 이미지와 같은 자리(<code>image_config::image</code>)에 놓는다.</p></div>
+        <div class="code" data-lang="cpp" data-label="SVG 아이콘 읽어 싣기 (직접 작성)" data-compile="pre-vector"><script type="text/plain">
+constexpr luil::ui_element_kind kind_icon { luil::application_element_kind(3) };
+
+// 앱 상태다. 읽은 이미지와 오류를 함께 든다.
+struct icon_state
+{
+    luil::ui_image icon {};
+    luil::image_decode_error error {};
+};
+
+// logic thread에서 한 번 읽는다. LUIL_ENABLE_SVG를 켠 구성에서만 읽힌다.
+inline void open_icon(icon_state& state, const std::u8string_view path)
+{
+    state.icon = luil::load_svg_file(path, state.error);
+}
+
+// frame마다 읽은 값을 칸에 싣는다. 크기는 담는 쪽이 정한다.
+[[nodiscard]] inline std::unique_ptr<luil::image_element> make_icon(const icon_state& state)
+{
+    return std::make_unique<luil::image_element>(luil::ui_element_id { kind_icon, u8"icon" }, luil::image_config { .image = state.icon, .description = u8"설정 아이콘" });
+}
+</script></div>
+        <script type="text/plain" id="pre-vector" data-prelude>
+#include "luil/ui/image_decode.h"
+#include "luil/ui/image_element.h"
+#include <chrono>
+#include <memory>
+#include <string_view>
+#include <utility>
+namespace sample {
+/*SAMPLE*/
+}
+</script>
+        <div class="prose"><p>아래는 같은 읽기와 싣기를 테스트가 하는 모습이다. 2×2 이미지를 32×32 칸에 <code>fill</code>로 채워도 왼쪽 절반은 전부 빨강, 오른쪽 절반은 전부 파랑이다. 벡터라 경계(x = 16)가 섞이지 않는다.</p></div>
+        <div class="code" data-lang="cpp" data-src="tests/vector_image_tests.cpp:71-88" data-path="tests/vector_image_tests.cpp" data-start="71"><script type="text/plain">
+TEST_CASE("An svg decodes into a vector image drawn sharply at any size", "[ui][image][svg][raster]")
+{
+    luil::image_decode_error error {};
+    const luil::ui_image image { luil::decode_svg_bytes(bytes_of(split_svg), error) };
+    REQUIRE(image.valid());
+    REQUIRE(error.empty());
+    // `viewBox`의 크기다.
+    REQUIRE(image.width() == 2);
+    REQUIRE(image.height() == 2);
+
+    // 2×2 그림을 32×32 칸에 채운다. 벡터라 경계(x = 16)가 섞이지 않는다.
+    luil::image_config config {};
+    config.image = image;
+    config.fit = luil::image_fit::fill;
+    const luil::testing::raster_frame frame { draw_config(config, 32) };
+    REQUIRE(frame.count_color({ 0.0f, 0.0f, 16.0f, 32.0f }, colour_red) == 16 * 32);
+    REQUIRE(frame.count_color({ 16.0f, 0.0f, 16.0f, 32.0f }, colour_blue) == 16 * 32);
+}
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>SVG는 한 번 기록한 그리기로 들고, 그릴 때마다 칸의 배율대로 다시 그린다. 값은 여느 <code>ui_image</code>처럼 <code>image_config::image</code>에 놓는다.</li>
+            <li>크기는 뿌리 <code>&lt;svg&gt;</code>의 고유 크기다. <code>width</code>·<code>height</code>가 절대 단위면 그 값이고, 퍼센트이거나 없으면 <code>viewBox</code>의 비율로 채운다. 한 변만 적으면 다른 변을 <code>viewBox</code>의 비율로 구한다. 둘 다 없으면 <code>no_pixels</code>다.</li>
+            <li>벡터에서 <code>max_width</code>·<code>max_height</code>는 메모리를 아끼는 값이 아니다. 이미지 자신의 좌표계(칸 맞추기의 비율과 <code>source</code>의 좌표)를 비율대로 줄이는 값이다. <code>cancelled</code>는 읽는 중과 문서를 푼 뒤에 묻는다. 픽셀 상한(<code>max_source_pixels</code>)과 <code>incomplete</code>는 뜻이 없다. 잘린 XML은 문서가 아니라 <code>unsupported_format</code>이다.</li>
+            <li><code>&lt;text&gt;</code>는 시스템 폰트로 그린다. 아랍어 이어 쓰기·bidi·결합 문자는 <code>LUIL_ENABLE_TEXT_SHAPING</code>을 켠 구성에서만 모양이 잡힌다. 플랫폼 ICU가 없는 환경은 <code>LUIL_ENABLE_TEXT_SHAPING_FALLBACK</code>도 켜야 한다.</li>
+          </ul>
+        </div>
+
+        <h3>2. Lottie를 읽어 시계로 돌린다</h3>
+        <div class="prose"><p>Lottie는 장 목록이 아니라 시간의 함수로 들고, 재생은 애니메이션 이미지와 같은 시계(<code>image_playback</code>)가 정한다. 시계를 채우고 멈추는 규칙은 <a class="xref" href="g-media-animation.html">애니메이션 이미지 돌리고 멈추기</a>의 2·4단계와 같다.</p></div>
+        <div class="code" data-lang="cpp" data-label="Lottie 읽어 시계와 함께 싣기 (직접 작성)" data-compile="pre-vector"><script type="text/plain">
+constexpr luil::ui_element_kind kind_scene { luil::application_element_kind(4) };
+
+// 앱 상태다. 장면과 시계, 오류를 함께 든다.
+struct scene_state
+{
+    luil::ui_lottie scene {};
+    luil::image_playback playback {};
+    luil::image_decode_error error {};
+};
+
+// logic thread에서 한 번 읽는다. LUIL_ENABLE_LOTTIE를 켠 구성에서만 읽힌다.
+inline void open_scene(scene_state& state, const std::u8string_view path)
+{
+    state.scene = luil::load_lottie_file(path, state.error);
+    // 값을 채우는 것이 곧 재생의 시작이다. 읽지 못했으면 시계를 비워 둔다.
+    state.playback = state.scene.valid() ? luil::image_playback { .started = std::chrono::steady_clock::now() } : luil::image_playback {};
+}
+
+// lottie가 유효하면 image·animation은 보지 않는다.
+[[nodiscard]] inline std::unique_ptr<luil::image_element> make_scene(const scene_state& state)
+{
+    return std::make_unique<luil::image_element>(
+        luil::ui_element_id { kind_scene, u8"scene" }, luil::image_config { .description = u8"로딩 표시", .playback = state.playback, .lottie = state.scene });
+}
+</script></div>
+        <div class="prose"><p>테스트는 같은 장면을 <code>fill</code>로 채우고 시계의 시각을 손으로 정해, 시각마다 어느 레이어가 보이는지 센다. 앞 절반은 빨강 레이어, 뒤 절반은 초록 레이어인 1초짜리 4×4 장면이다.</p></div>
+        <div class="code" data-lang="cpp" data-src="tests/vector_image_tests.cpp:163-182" data-path="tests/vector_image_tests.cpp" data-start="163"><script type="text/plain">
+TEST_CASE("A Lottie decodes into a scene that changes with the playback clock", "[ui][image][lottie][raster]")
+{
+    luil::image_decode_error error {};
+    const luil::ui_lottie scene { luil::decode_lottie_bytes(bytes_of(half_and_half_lottie), error) };
+    REQUIRE(scene.valid());
+    REQUIRE(error.empty());
+    REQUIRE(scene.width() == 4);
+    REQUIRE(scene.height() == 4);
+    REQUIRE(scene.duration() == 1s);
+    REQUIRE(scene.frame_rate() == 10.0);
+
+    luil::image_config config {};
+    config.lottie = scene;
+    config.fit = luil::image_fit::fill;
+    config.playback.started = std::chrono::steady_clock::time_point {};
+    const std::chrono::steady_clock::time_point origin {};
+    // 앞 절반은 빨강 레이어, 뒤 절반은 초록 레이어다. 4×4 장면을 16×16 칸에 채운다.
+    REQUIRE(draw_config(config, 16, origin + 100ms).count_color({ 0.0f, 0.0f, 16.0f, 16.0f }, colour_red) == 16 * 16);
+    REQUIRE(draw_config(config, 16, origin + 700ms).count_color({ 0.0f, 0.0f, 16.0f, 16.0f }, colour_green) == 16 * 16);
+}
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>크기는 Lottie의 <code>w</code>·<code>h</code>다. <code>max_width</code>·<code>max_height</code>가 그 크기를 비율대로 줄이는 뜻은 SVG와 같다. 길이나 장 빠르기가 없는 파일은 <code>no_pixels</code>이고, 재생 시계에 담기지 않는 긴 길이도 <code>no_pixels</code>다.</li>
+            <li>장면을 <code>1 / frame_rate</code> 간격의 장으로 잘라 그 장의 시각으로 그린다. 장 사이를 보간하지 않는 까닭은 보간하면 다음 경계가 늘 "지금"이 되어 창이 쉬지 못하기 때문이다. 그래서 element는 그 간격마다 창을 깨운다.</li>
+            <li>파일은 바퀴 수를 나르지 않아 기본은 끝없이 돈다. 바꾸려면 <code>ui_lottie::with_play_count</code>로 새 값을 짓는다. 이 함수는 −1만 끝없음이고 다른 음수는 1이다(<a class="xref" href="g-media-animation.html">애니메이션 이미지 돌리고 멈추기</a>의 5단계).</li>
+            <li>글자 레이어와 밖의 자원 규칙은 SVG와 같다.</li>
+          </ul>
+        </div>
+
+        <h3>3. 시트에서 한 칸을 잘라 그린다</h3>
+        <div class="prose"><p>스프라이트 시트나 아틀라스는 이미지 한 장을 여러 이미지로 쓴다. 이미 읽은 <code>ui_image</code>에 <code>source</code>로 조각을 적으면 그 조각만 칸에 맞춰 그려진다. 아래는 32×32 칸이 가로로 늘어선 시트에서 <code>index</code>번 칸을 픽셀 아트로 그리는 조각이다. 저장소에 앱 예제가 없어 직접 지었다.</p></div>
+        <div class="code" data-lang="cpp" data-label="스프라이트 시트의 칸 하나 (직접 작성)" data-compile="pre-vector"><script type="text/plain">
+constexpr luil::ui_element_kind kind_sprite { luil::application_element_kind(5) };
+
+// 32×32 칸이 가로로 늘어선 시트에서 index번 칸을 픽셀 아트로 그린다.
+[[nodiscard]] inline std::unique_ptr<luil::image_element> make_sprite(const luil::ui_image& sheet, const int index)
+{
+    luil::image_config config {};
+    config.image = sheet;
+    // 좌표는 이미지 자신의 픽셀이다. 화면 배율과 무관하다.
+    config.source = { 32.0f * static_cast<float>(index), 0.0f, 32.0f, 32.0f };
+    // 이웃 픽셀을 섞지 않는다 (nearest, mipmap 없음).
+    config.sampling = luil::image_sampling::sharp;
+    return std::make_unique<luil::image_element>(luil::ui_element_id { kind_sprite, u8"sprite" }, std::move(config));
+}
+</script></div>
+        <div class="prose"><p>칸에 맞추는 계산이 조각의 크기를 따른다는 것이 아틀라스의 요점이다. 8:1 시트(256×32)에서 잘라 낸 정사각 스프라이트는 100×100 칸에 정사각(100×100)으로 앉는다. 시트의 크기로 계산하면 <code>contain</code>이 시트의 비율로 자리를 잡아 조각이 엉뚱한 여백 안에 앉는다.</p></div>
+        <div class="code" data-lang="cpp" data-src="tests/image_element_tests.cpp:273-288" data-path="tests/image_element_tests.cpp" data-start="273"><script type="text/plain">
+TEST_CASE("The destination follows the source rectangle instead of the sheet", "[ui][image]")
+{
+    // 아틀라스의 요점이다. 8:1 시트에서 잘라 낸 정사각 스프라이트는 정사각으로
+    // 앉아야 하고, 시트의 크기로 계산하면 `contain`이 시트의 비율로 자리를 잡아
+    // 조각이 엉뚱한 여백 안에 앉는다.
+    const luil::rect_f bounds { 0.0f, 0.0f, 100.0f, 100.0f };
+
+    const luil::rect_f sheet { luil::image_destination(bounds, 256, 32, luil::image_fit::contain) };
+    REQUIRE(sheet.width == 100.0f);
+    REQUIRE(sheet.height == 12.5f);
+
+    const luil::rect_f sprite_source { luil::image_source_rect({ 64.0f, 0.0f, 32.0f, 32.0f }, 256, 32) };
+    const luil::rect_f sprite { luil::image_destination(bounds, static_cast<int>(sprite_source.width), static_cast<int>(sprite_source.height), luil::image_fit::contain) };
+    REQUIRE(sprite.width == 100.0f);
+    REQUIRE(sprite.height == 100.0f);
+}
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>source</code>는 이미지 자신의 픽셀 좌표다. 배율 2의 화면에서도 <code>{ 0, 0, 32, 32 }</code>는 이미지의 32×32 픽셀이다. 칸과 목적 사각형의 단위(물리 픽셀)와 다르다.</li>
+            <li>걸친 값은 이미지 안으로 자르고, 비었거나 음수이거나 통째로 밖이면 이미지 전체다(<code>image_source_rect</code>). 앱이 표에서 읽어 오는 값이라 어긋난 값이 오는 것이 정상이고, 아무것도 그리지 않으면 이미지가 없는 것인지 조각이 어긋난 것인지 화면에서 가를 수 없기 때문이다.</li>
+            <li>소수점이 든 조각도 그려진다. 칸에 맞추는 계산은 조각의 변을 반올림한 정수로 하고, 어느 변도 1 아래로 내려가지 않는다.</li>
+            <li>픽셀 아트와 아이콘 아틀라스는 <code>image_sampling::sharp</code>(nearest, mipmap 없음)다. 이웃 픽셀을 섞으면 한 픽셀짜리 획이 번져 원본의 모양이 사라진다.</li>
+          </ul>
+        </div>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">픽셀 이미지의 조각은 크게 줄여 그리면 성기게 튄다</span>조각이 이미지의 일부면 옆 칸이 번져 들지 않게 strict 제약으로 그리고, 그때 Skia는 mipmap을 끈다(<code>src/ui/image_element.cpp:598-605</code>). 크게 줄여 그릴 조각은 필요한 크기로 미리 짓는다. <code>make_rgba_image</code>로 그 크기의 픽셀을 만들거나, 디코딩 때 <code>max_width</code>로 줄여 받는다. 벡터 이미지의 조각은 다르다. 조각 밖을 목적 사각형으로 자르므로 이 문제가 없고, <code>sampling</code>은 뜻이 없다(<code>:574-590</code>).</div></div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head">
+          <h2>결과 확인</h2>
+          <p class="lede">그리기와 시간표는 옵션과 무관한 테스트가, 읽기는 옵션을 켠 구성의 테스트가 잠근다. 직접 돌려 보지는 않았다.</p>
+        </header>
+        <div class="prose">
+          <p>이 가이드를 쓰면서 옵션을 켠 구성으로 빌드하거나 테스트를 돌려 보지는 않았다. 아래는 코드와 테스트로 확인한 동작이다. 읽기를 잠그는 <code>tests/vector_image_tests.cpp</code>는 <code>LUIL_TESTS_SVG</code>·<code>LUIL_TESTS_LOTTIE</code>(각각 옵션을 켠 구성)일 때만 해당 테스트가 컴파일된다. 옵션을 끈 구성에서는 대신 "refused by name" 테스트가 <code>unsupported_format</code>을 잠근다.</p>
+          <ul>
+            <li><strong>SVG의 크기.</strong> <code>width</code>·<code>height</code>가 <code>viewBox</code>보다 앞선다(40×20). 한 변만 적으면 다른 변은 <code>viewBox</code>의 비율이다(30 → 30×10). 상한은 그 크기를 비율대로 줄인다(<code>max_width = 10</code>이면 10×5). 크기가 없으면 <code>no_pixels</code>, XML이 아니면 <code>unsupported_format</code>, 접으면 <code>cancelled</code>다("An svg takes its size from width and height before the viewBox", "An svg without a size or that is not svg fails by name").</li>
+            <li><strong>확대해도 날카롭다.</strong> 2×2 벡터 이미지(SVG가 내는 값과 같은 모양)를 24×24 칸에 채우면 경계가 칸의 한가운데(x = 20)에 날카롭게 선다. 래스터라면 가운데 줄이 빨강과 파랑을 섞어 보라가 된다("A vector image is redrawn at the slot's size instead of stretching pixels", <code>tests/image_animation_tests.cpp</code>).</li>
+            <li><strong>Lottie가 시계를 따른다.</strong> 위 발췌의 테스트가 100 ms에는 빨강, 700 ms에는 초록을 센다. 장 단위로 자르는 규칙은 "A Lottie scene follows the elapsed time in whole frames"가, 바퀴를 다 돌면 마지막 장면에 서고 창이 잠자는 것은 "The element wakes at the next Lottie frame and sleeps when it stops"가 잠근다. 문서가 아닌 JSON은 <code>unsupported_format</code>, 길이가 시계에 담기지 않으면 <code>no_pixels</code>다("Bytes that are not a Lottie fail by name", "A Lottie duration must fit the playback clock").</li>
+            <li><strong>조각.</strong> 걸친 조각은 안으로 잘리고 비었거나 음수이거나 통째로 밖이면 전체다("A source rectangle is clamped into the image or means the whole image"). 벡터의 오른쪽 절반만 잘라 칸에 채우면 칸이 전부 파랑이고 빨강은 없다("A slice of a vector image draws only that slice").</li>
+          </ul>
+          <p>읽은 값이 늘 비어 있으면 빌드 옵션부터 본다. 같은 바이트로 <code>error.kind</code>가 <code>unsupported_format</code>이 아니어야 한다. 이 증상과 조각이 거칠게 튀는 증상은 <a class="xref" href="c-image.html#troubleshooting">이미지의 문제 해결 탭</a>에 원인과 해결이 있다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head">
+          <h2>다음에 볼 것</h2>
+          <p class="lede">같은 이미지를 저장하거나 복사하는 길, 상세의 탭으로 이어진다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="g-media-encode.html">PNG·JPEG·WebP로 저장하기</a> — SVG에서 온 벡터 이미지는 제 크기로 투명 바탕에 한 번 펴서 인코딩한다.</li>
+            <li><a class="xref" href="g-media-animation.html">애니메이션 이미지 돌리고 멈추기</a> — Lottie가 쓰는 시계와 멈춤·이어 가기.</li>
+            <li><a class="xref" href="c-image.html#usage">이미지의 사용 예 탭</a> — 같은 읽기와 싣기의 짧은 완성 예. <a class="xref" href="c-image.html#config">설정 탭</a>에는 <code>image_config</code>와 읽는 함수의 표가 있다.</li>
+            <li><a class="xref" href="c-webview.html">웹뷰</a> — CSS·스크립트까지 브라우저처럼 그려야 하는 SVG·HTML.</li>
+            <li><a class="xref" href="c-icon.html">아이콘</a> — 아이콘 폰트의 글리프 하나는 이미지 대신 <code>glyph_element</code>가 그린다.</li>
+          </ul>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

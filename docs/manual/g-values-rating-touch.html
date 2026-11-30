@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>터치 앱의 별점 만들기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — 휴대폰 앱에서 rating_element의 칸을 44 논리 픽셀로 키우고, 별 열 열 개를 가로로 흐르는 strip_element 안에 담는다. 탭은 값을 정하고 쓸기는 창을 흘린다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-values-rating-touch">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>터치 앱의 별점 만들기</h1>
+      <p class="summary">휴대폰 앱에서 별 칸을 손가락 크기(44 논리 픽셀)로 키우고, 별 열 개짜리 줄을 가로로 흐르는 창에 담는다. 탭은 별점을 정하고, 빠른 쓸기는 창을 흘린다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-rating.html">별점</a> · <a class="xref" href="c-horizontal-scroll.html">가로 스크롤 뷰</a></dd></div>
+        <div><dt>예제 소스</dt><dd><code>examples/mobile_demo/basics_page.cpp</code> · <code>examples/mobile_demo/basics_page.h</code></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="g-values-rating.html">별점 만들기</a> · <a class="xref" href="g-containers-strip.html">가로로 흐르는 띠(strip) 만들기</a></dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head">
+          <h2>만들 것</h2>
+          <p class="lede">휴대폰 데모의 별점 두 줄이다. 별 다섯 줄은 폭 220이고, 별 열 줄은 폭 440이라 가로로 흐르는 창 안에서 흐른다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li>별 다섯 줄은 칸 44, 폭 220이다. 별을 탭하면 그 별의 점수가 매겨지고, 같은 별을 다시 탭하면 지운다. 손가락을 눌러 별 위에서 훑으면 별이 따라온다.</li>
+            <li>별 열 줄은 별 열 개라 폭 440이어서, 폭 400의 화면보다 넓다. 가로로 흐르는 창이 이 줄을 담고, 줄 위에서 시작한 빠른 가로 쓸기는 창을 흘린다.</li>
+            <li>손가락을 잠깐 눌러 창이 더는 흐를 수 없게 된 뒤에 옮기면 별이 드래그된다.</li>
+            <li>터치에는 hover 미리 보기가 없다.</li>
+          </ul>
+          <p>값은 두 별점의 점수와 창이 흘러간 양, 모두 앱 상태다. 줄 아래의 텍스트("별점: 3 / 5", "가로 창 별점: 6 / 10")는 앱이 같은 상태로 짓는다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head">
+          <h2>준비할 것</h2>
+          <p class="lede">별점의 기본 틀과, 가로로 흐르는 창을 앱이 어떻게 드는지를 알아야 한다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li>별점 줄을 짓고 값을 자르는 틀을 안다(<a class="xref" href="g-values-rating.html">별점 만들기</a>). 이 가이드는 그 위에 칸 크기와 창을 얹는다.</li>
+            <li>가로로 흐르는 창(<code>strip_element</code>)의 틀을 안다. 내용 폭, 스크롤 양, 스크롤 메시지를 앱이 준다(<a class="xref" href="g-containers-strip.html">가로로 흐르는 띠(strip) 만들기</a>).</li>
+            <li>손가락 크기의 길이를 앱이 정해 둔다. 데모는 <code class="free">touch_height</code> 44를 쓴다(Material의 최소 터치 영역).</li>
+            <li>헤더는 <code>luil/ui/rating_element.h</code>와 <code>luil/ui/strip_element.h</code>다. <code>luil/luil.h</code>에도 들어 있다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head">
+          <h2>단계</h2>
+          <p class="lede">메시지와 상태를 정하고, 칸을 키운 설정을 짓고, 두 줄을 담고, <code>handle</code>에서 받는다.</p>
+        </header>
+
+        <h3>1. 메시지와 상태를 정한다</h3>
+        <div class="prose"><p>별점 값은 절대 값 메시지 하나로 오고, <code class="free">key</code>가 어느 별점인지 가른다. 창의 스크롤은 변화량 메시지다. 그 위치와 끝은 앱 상태가 든다. 끝(<code class="free">rating_scroll_limit_</code>)은 창의 폭에 달려 있어 화면을 조립할 때 안다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/basics_page.h:77-83,96-100,253-258" data-path="examples/mobile_demo/basics_page.h" data-start="77"><script type="text/plain">
+    // 별점의 값이다. key는 어느 별점인지(`stars` 별 다섯, `strip` 가로로 흐르는 창 안의 별 열)이다.
+    // 값은 절대 값이라 몇 번 겹쳐 와도 마지막 값 그대로다.
+    struct rating_intent
+    {
+        std::u8string key {};
+        float value { 0.0f };
+    };
+⋯@96
+    // 별 열을 담은 가로로 흐르는 창의 스크롤이다 (논리 픽셀, 양수는 내용이 왼쪽으로). 위치는 앱 상태다.
+    struct rating_scroll_intent
+    {
+        float delta { 0.0f };
+    };
+⋯@253
+        // 별점 둘의 값이다. 0은 아직 매기지 않음이다.
+        float rating_stars_ { 0.0f };
+        float rating_strip_ { 0.0f };
+        // 별 열을 담은 창이 흘러간 양과, 끝까지 흘린 값이다 (논리 픽셀). 끝은 창의 폭에 달려 조립할 때 안다.
+        float rating_scroll_ { 0.0f };
+        float rating_scroll_limit_ { 0.0f };
+</script></div>
+
+        <h3>2. 칸을 키운 설정을 짓는다</h3>
+        <div class="prose"><p>칸의 한 변은 <code>control_size</code>가 정한다. 44를 주면 별 다섯이 220이다. 별 열은 <code>count</code>를 10으로 한다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/basics_page.cpp:597-618" data-path="examples/mobile_demo/basics_page.cpp" data-start="597"><script type="text/plain">
+    luil::rating_config basics_page::make_stars_config() const
+    {
+        luil::rating_config config {};
+        config.owner = u8"rating";
+        config.name = u8"별점";
+        config.value = rating_stars_;
+        config.control_size = touch_height;
+        config.change_to = [](const float value) { return luil::make_app_action(rating_intent { u8"stars", value }); };
+        return config;
+    }
+
+    luil::rating_config basics_page::make_strip_rating_config() const
+    {
+        luil::rating_config config {};
+        config.owner = u8"rating-strip";
+        config.name = u8"가로 창 별점";
+        config.count = 10;
+        config.value = rating_strip_;
+        config.control_size = touch_height;
+        config.change_to = [](const float value) { return luil::make_app_action(rating_intent { u8"strip", value }); };
+        return config;
+    }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>칸이 자리보다 넓으면 자리 폭을 별 수로 나눈 값으로 줄어든다. 폭은 <code>width_for</code>(별 수 × 칸)가 알려 준다.</li>
+            <li>반 별(<code>rating_precision::half</code>)을 쓰면 칸 폭이 절반이라 44에서 22다. 손가락에는 좁으므로 칸을 더 키운다.</li>
+            <li>두 줄의 <code>owner</code>가 다르다. 같은 owner로 별점 둘을 두면 칸의 id가 겹쳐 하나만 반응한다.</li>
+          </ul>
+        </div>
+
+        <h3>3. 별 다섯 줄을 담는다</h3>
+        <div class="prose"><p>창 없이 페이지 열에 바로 담는다. 높이와 폭은 <code>height_for</code>와 <code>width_for</code>가 정한다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/basics_page.cpp:372-374" data-path="examples/mobile_demo/basics_page.cpp" data-start="372"><script type="text/plain">
+        const luil::rating_config stars { make_stars_config() };
+        column.add(std::make_unique<luil::rating_element>(stars), luil::rating_element::height_for(stars), luil::rating_element::width_for(stars));
+        column.body(u8"rating-value", u8"별점: " + rating_text(rating_stars_, 5));
+</script></div>
+
+        <h3>4. 별 열을 가로로 흐르는 창에 담는다</h3>
+        <div class="prose"><p>창은 내용의 폭을 앱에서 받는다. 별점의 <code>width_for</code>가 그 폭이다. 창이 흘러간 양은 앱 상태이고, 흘리는 메시지를 짓는 factory를 준다.</p></div>
+        <div class="walk side">
+          <div class="code" data-lang="cpp" data-src="examples/mobile_demo/basics_page.cpp:620-630" data-path="examples/mobile_demo/basics_page.cpp" data-start="620"><script type="text/plain">
+    std::unique_ptr<luil::ui_element> basics_page::make_rating_strip() const
+    {
+        luil::rating_config config { make_strip_rating_config() };
+        luil::strip_config strip {};
+        strip.content_width = luil::rating_element::width_for(config);
+        strip.scroll_offset = rating_scroll_;
+        strip.scroll = [](const float delta) { return luil::make_app_action(rating_scroll_intent { delta }); };
+        auto window { std::make_unique<luil::strip_element>(luil::ui_element_id { kind_layout, u8"rating-strip-window" }, std::move(strip)) };
+        window->set_content(std::make_unique<luil::rating_element>(std::move(config)));
+        return window;
+    }
+</script></div>
+          <ol class="walk-steps-src">
+            <li data-lines="622-626" data-title="창의 설정">별점의 폭이 내용 폭이다. 흘러간 양은 앱 상태에서 싣고, <code>scroll</code> factory가 흘리는 델타를 앱 메시지로 싼다.</li>
+            <li data-lines="627-629" data-title="창에 별 열을 담는다">창 요소를 짓고 <code>set_content</code>로 별점을 넣는다. 별점 root가 창의 내용이 된다.</li>
+          </ol>
+        </div>
+        <div class="prose"><p>이 줄이 놓이는 자리에서는 창의 끝을 계산해 둔다. 별 열의 폭에서 화면 폭(양쪽 여백을 뺀 것)을 뺀 값이다. 음수면 0이다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/basics_page.cpp:379-381" data-path="examples/mobile_demo/basics_page.cpp" data-start="379"><script type="text/plain">
+        const luil::rating_config strip_rating { make_strip_rating_config() };
+        rating_scroll_limit_ = std::max(0.0f, luil::rating_element::width_for(strip_rating) - (width - 2.0f * page_padding));
+        column.add(make_rating_strip(), luil::rating_element::height_for(strip_rating));
+</script></div>
+
+        <h3>5. handle에서 값과 스크롤을 받는다</h3>
+        <div class="prose"><p>별점 메시지는 범위 [0, 별 수]로 자른다. 창의 스크롤은 델타를 더해 [0, 끝]으로 자른다. 둘 다 값을 가진 앱의 몫이다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/basics_page.cpp:175-183,204-208" data-path="examples/mobile_demo/basics_page.cpp" data-start="175"><script type="text/plain">
+        if (const auto* const rating { message.get<rating_intent>() }; rating != nullptr)
+        {
+            // 범위 다듬기는 값을 가진 앱의 몫이다 (rating_config).
+            if (rating->key == u8"stars")
+                rating_stars_ = std::clamp(rating->value, 0.0f, 5.0f);
+            else if (rating->key == u8"strip")
+                rating_strip_ = std::clamp(rating->value, 0.0f, 10.0f);
+            return true;
+        }
+⋯@204
+        if (const auto* const scroll { message.get<rating_scroll_intent>() }; scroll != nullptr)
+        {
+            rating_scroll_ = std::clamp(rating_scroll_ + scroll->delta, 0.0f, rating_scroll_limit_);
+            return true;
+        }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>별 다섯 줄은 <code class="free">stars</code>이고 [0, 5], 별 열 줄은 <code class="free">strip</code>이고 [0, 10]이다. 별 수가 달라 자르는 범위도 다르다.</li>
+            <li>스크롤 끝을 모르는 채로 델타를 더하기만 하면 값이 범위 밖에 쌓인다. 데모는 끝(<code class="free">rating_scroll_limit_</code>)으로 자른다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head">
+          <h2>결과 확인</h2>
+          <p class="lede">이 줄은 저장소의 휴대폰 데모 테스트가 잠그고 있다.</p>
+        </header>
+        <div class="prose">
+          <p>이 문서를 쓰면서 휴대폰 데모를 기기에서 실행해 보지는 않았다. <code>tests/mobile_demo_page_tests.cpp</code>가 페이지를 창 없이 짓고 실제 터치 이벤트를 넣어 다음을 잠근다.</p>
+          <ul>
+            <li>별 다섯이 칸 44라 폭 220, 높이 44이고 칸이 다섯이다. 접근 이름은 "별점", 값은 "0 / 5"이다("The mobile rating row has finger sized stars and reads its value back").</li>
+            <li>별을 탭하면 점수가 매겨지고(별 넷을 탭하면 "별점: 4 / 5"), 같은 별을 다시 탭하면 0이 된다("Tapping a mobile star rates it and tapping it again clears it").</li>
+            <li>별 열은 열 개라 폭 440이다. 창은 가로 스크롤의 임자다. 별 위에서 시작한 빠른 가로 쓸기는 창을 흘리고 값 메시지를 내지 않으며, 탭은 흘러간 뒤에도 같은 칸의 값을 낸다. 여섯 번째 별을 탭하면 "가로 창 별점: 6 / 10"이다("The mobile star row inside the horizontal window scrolls on a swipe and rates on a tap").</li>
+          </ul>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/mobile_demo_page_tests.cpp:1852-1879" data-path="tests/mobile_demo_page_tests.cpp" data-start="1852"><script type="text/plain">
+TEST_CASE("The mobile rating row has finger sized stars and reads its value back", "[mobile-demo][basics][rating]")
+{
+    mobile_demo::basics_page page {};
+    REQUIRE(basics_text(page, mobile_demo::kind_text, u8"rating-value") == u8"별점: 0 / 5");
+    REQUIRE(basics_text(page, mobile_demo::kind_text, u8"rating-strip-value") == u8"가로 창 별점: 0 / 10");
+
+    // 별 다섯이 칸 44라 폭 220이다. 칸마다 손가락 크기다.
+    const auto tree { basics_tree(page) };
+    const luil::ui_element& stars { rating_in(*tree, u8"rating") };
+    REQUIRE(stars.bounds().width == 220.0f);
+    REQUIRE(stars.bounds().height == 44.0f);
+    REQUIRE(stars.children().size() == 5u);
+    for (const std::unique_ptr<luil::ui_element>& cell : stars.children())
+    {
+        REQUIRE(cell->bounds().width == 44.0f);
+        REQUIRE(cell->bounds().height == 44.0f);
+    }
+    REQUIRE(stars.accessibility().name == u8"별점");
+    REQUIRE(stars.accessibility().value == u8"0 / 5");
+
+    // 값은 앱 상태다. 절대 값이 오면 label과 접근 값이 함께 바뀐다.
+    deliver(page, mobile_demo::rating_intent { u8"stars", 3.0f });
+    REQUIRE(basics_text(page, mobile_demo::kind_text, u8"rating-value") == u8"별점: 3 / 5");
+    REQUIRE(rating_in(*basics_tree(page), u8"rating").accessibility().value == u8"3 / 5");
+    // 범위 밖 값은 앱이 자른다.
+    deliver(page, mobile_demo::rating_intent { u8"stars", 9.0f });
+    REQUIRE(basics_text(page, mobile_demo::kind_text, u8"rating-value") == u8"별점: 5 / 5");
+}
+</script></div>
+        <div class="code" data-lang="cpp" data-src="tests/mobile_demo_page_tests.cpp:1946-1983" data-path="tests/mobile_demo_page_tests.cpp" data-start="1946"><script type="text/plain">
+TEST_CASE("The mobile star row inside the horizontal window scrolls on a swipe and rates on a tap", "[mobile-demo][basics][rating]")
+{
+    mobile_demo::basics_page page {};
+    const auto tree { basics_tree(page) };
+
+    // 별 열은 열 개라 폭 440이고 400dp 창의 흘리는 창보다 넓다. 넘치므로 창이 가로 흘림의 임자다.
+    const luil::ui_element& stars { rating_in(*tree, u8"rating-strip") };
+    REQUIRE(stars.children().size() == 10u);
+    REQUIRE(stars.bounds().width == 440.0f);
+    const luil::ui_element* const window { tree->find({ mobile_demo::kind_layout, u8"rating-strip-window" }) };
+    REQUIRE(window != nullptr);
+    REQUIRE(window->scroll() != nullptr);
+    REQUIRE(window->scroll()->axis == luil::scroll_axis::horizontal);
+    const float before { stars.bounds().x };
+
+    // 별 위에서 시작한 빠른 가로 쓸기는 창을 흘리고 값을 정하지 않는다.
+    luil::interaction_controller controller {};
+    controller.set_tree(tree);
+    const luil::rect_f start { stars.children()[2]->bounds() };
+    const float x { start.x + start.width / 2.0f };
+    const float y { start.y + start.height / 2.0f };
+    static_cast<void>(controller.process(touch_press(x, y, 0)));
+    const std::vector<luil::input_action> swiped { controller.process(touch_move(x - 60.0f, y, 50)) };
+    REQUIRE(has_rating_scroll(swiped));
+    REQUIRE(rating_values_of(swiped).empty());
+    static_cast<void>(controller.process(touch_release(x - 60.0f, y, 80)));
+    deliver_actions(page, swiped);
+    REQUIRE(rating_in(*basics_tree(page), u8"rating-strip").bounds().x < before);
+
+    // 탭은 값을 정한다. 흘러간 뒤에도 같은 자리에서 칸의 값이 나간다.
+    const auto scrolled_tree { basics_tree(page) };
+    luil::interaction_controller tapper {};
+    tapper.set_tree(scrolled_tree);
+    const std::vector<luil::input_action> tapped { click_element(tapper, *scrolled_tree, rating_in(*scrolled_tree, u8"rating-strip").children()[5]->id()) };
+    REQUIRE(rating_values_of(tapped) == std::vector<float> { 6.0f });
+    deliver_actions(page, tapped);
+    REQUIRE(basics_text(page, mobile_demo::kind_text, u8"rating-strip-value") == u8"가로 창 별점: 6 / 10");
+}
+</script></div>
+        <div class="prose">
+          <p>별점 요소 쪽은 <code>tests/rating_element_tests.cpp</code>가 터치 규칙을 잠근다. 탭은 클릭이고, 가로로 흐르는 창 안에서 축에 맞는 빠른 쓸기는 창을 흘리며, 오래 잡아 창이 더는 흐를 수 없게 된 뒤의 이동은 별 드래그다. 흘리는 창이 없으면 허용 거리를 넘는 터치 이동이 곧 드래그다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/rating_element_tests.cpp:477-494" data-path="tests/rating_element_tests.cpp" data-start="477"><script type="text/plain">
+TEST_CASE("A held touch in a scrolling window drags the stars once it can no longer scroll", "[ui][rating][pointer-drag][touch]")
+{
+    luil::interaction_controller controller {};
+    controller.set_tree(make_tree(make_rating(make_config(0.0f)), true));
+    static_cast<void>(controller.process(press(center_of_cell(3), 54.0f, 0, luil::pointer_device::touch)));
+    static_cast<void>(controller.advance(at(700)));
+    // 스크롤의 시간 창이 지난 뒤의 이동이다. 눌린 자리의 칸과 포인터의 칸이 나간다.
+    REQUIRE(values_of(controller.process(move(center_of_cell(5), 54.0f, 800, luil::pointer_device::touch))) == std::vector<float> { 3.0f, 5.0f });
+    REQUIRE(values_of(controller.process(release(center_of_cell(5), 54.0f, 820, luil::pointer_device::touch))).empty());
+}
+
+TEST_CASE("Without a window to scroll a touch past the tolerance is a drag", "[ui][rating][pointer-drag][touch]")
+{
+    luil::interaction_controller controller {};
+    controller.set_tree(make_tree(make_rating(make_config(0.0f))));
+    static_cast<void>(controller.process(press(center_of_cell(3), 54.0f, 0, luil::pointer_device::touch)));
+    REQUIRE(values_of(controller.process(move(center_of_cell(4), 54.0f, 50, luil::pointer_device::touch))) == std::vector<float> { 3.0f, 4.0f });
+}
+</script></div>
+        <div class="prose">
+          <p>터치 드래그가 시작되는 거리는 마우스·펜과 다르다. 마우스·펜은 6 물리 픽셀(<code>rating_drag_start_distance</code>)이고, 터치는 <code>touch_gesture_config::press_move_tolerance</code>(기본 12 논리 픽셀)다. Android는 이 값을 시스템의 touch slop으로 덮는다. 이 숫자는 코드에서 읽은 것이고 기기에서 재 본 것이 아니다(<a class="xref" href="c-rating.html#platforms">별점의 플랫폼 탭</a>). 가로로 흐르는 창 안에서 별을 드래그하면 창이 흘러가 버리는 증상은 <a class="xref" href="c-rating.html#troubleshooting">별점의 문제 해결 탭</a>에 있다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head">
+          <h2>다음에 볼 것</h2>
+          <p class="lede">가로로 흐르는 창과 별점의 참조 내용이다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="g-containers-strip.html">가로로 흐르는 띠(strip) 만들기</a> — 창의 내용 폭, 스크롤 양, 끝 계산을 만드는 순서.</li>
+            <li><a class="xref" href="c-horizontal-scroll.html#usage">가로 스크롤 뷰의 사용 예</a> — 가로로 흐르는 창의 쓰임.</li>
+            <li><a class="xref" href="c-rating.html#config">별점의 설정</a> · <a class="xref" href="c-rating.html#events">이벤트</a> · <a class="xref" href="c-rating.html#platforms">플랫폼</a> — <code>control_size</code>, 메시지, 터치 규칙.</li>
+            <li><a class="xref" href="input.html">입력과 포커스</a> — 터치 제스처가 탭·쓸기·드래그로 갈리는 규칙.</li>
+          </ul>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

@@ -1,0 +1,502 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>탭 바 만들기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — tab_bar_element 하나를 앱 상태로 짓고, 선택·닫기·컨텍스트 메뉴·넘침 메뉴·순서 바꾸기 메시지를 받아 상태를 바꾸는 법.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-tabs-basic">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>탭 바 만들기</h1>
+      <p class="summary">탭 여덟 개를 가로로 늘어놓고, 누르면 고르고, ×로 닫고, 길게 눌러 메뉴를 연다. 고른 탭·순서·스크롤 값은 앱 상태이고, 탭 바는 앱이 준 factory로 메시지만 낸다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-tab.html">탭</a> · <a class="xref" href="c-context-menu.html">컨텍스트 메뉴</a> · <a class="xref" href="c-menu.html">메뉴</a> · <a class="xref" href="c-stack.html">스택</a> · <a class="xref" href="c-panel.html">패널</a></dd></div>
+        <div><dt>예제 소스</dt><dd><code>examples/mobile_demo/tabs_page.h</code> · <code>examples/mobile_demo/tabs_page.cpp</code></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="ui-tree.html">불변 UI tree</a> · <a class="xref" href="messaging.html">스레드 경계 메시징</a></dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head">
+          <h2>만들 것</h2>
+          <p class="lede">모바일 데모의 탭 페이지다. 탭 바 아래에 고른 탭의 내용 판이 선다.</p>
+        </header>
+        <div class="prose">
+          <p>탭 여덟 개("문서 1"부터 "문서 8")에 파일 아이콘과 닫기 ×가 달린다. 한 탭이 고른 상태이고, 탭 바 아래의 판은 그 탭의 이름 뒤에 " 내용"을 붙인 텍스트를 보인다. 탭을 누르면 그 탭이 골라진다.</p>
+        </div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>사람이 하는 것</th><th>탭 바가 내는 메시지</th><th>앱이 하는 일</th></tr></thead>
+            <tbody>
+              <tr><td>탭을 누른다</td><td><code class="free">tab_select_intent</code></td><td>고른 키를 바꾼다</td></tr>
+              <tr><td>닫기 ×를 누른다</td><td><code class="free">tab_close_intent</code></td><td>목록에서 빼고, 고른 탭이었으면 이웃을 고른다</td></tr>
+              <tr><td>탭을 길게 누른다 (마우스는 우클릭)</td><td><code class="free">tab_menu_intent</code></td><td>메뉴를 연 탭과 자리를 적고 컨텍스트 메뉴를 띄운다</td></tr>
+              <tr><td>탭을 드래그해 다른 탭 위에 드롭한다</td><td><code class="free">tab_reorder_intent</code></td><td>드롭한 탭을 대상 탭 자리로 옮긴다</td></tr>
+              <tr><td>넘친 탭을 손가락으로 쓸어 넘긴다</td><td><code class="free">tab_scroll_intent</code></td><td>스크롤 값을 바꾼다</td></tr>
+              <tr><td>넘침 버튼을 누른다 (탭이 넘칠 때만 보인다)</td><td><code class="free">tab_overflow_intent</code></td><td>탭 목록 메뉴를 띄운다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <p>탭 바는 어느 탭이 골라졌는지, 몇 개인지, 어떤 순서인지 기억하지 않는다. 앱이 메시지를 받아 상태를 바꾸고 다음 frame에 새 설정을 넘겨야 화면이 바뀐다. 탭 바 아래의 내용 판도 탭 바가 아니라 앱이 짓는다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head">
+          <h2>준비할 것</h2>
+          <p class="lede">앱 상태 몇 개와 메시지를 받는 <code>handle</code>, popup을 frame에 싣는 자리가 필요하다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li>앱 상태에 탭 목록(키와 이름), 고른 키, 가로 스크롤 값, 넘침 메뉴가 열렸는지, 컨텍스트 메뉴를 연 탭의 키와 자리를 둔다. 이 예에서는 <code class="free">tabs_</code>, <code class="free">selected_</code>, <code class="free">scroll_</code>, <code class="free">overflow_open_</code>, <code class="free">menu_key_</code>·<code class="free">menu_x_</code>·<code class="free">menu_y_</code>다.</li>
+            <li>헤더는 <code>luil/ui/tab_bar_element.h</code>, <code>luil/ui/menu_element.h</code>, <code>luil/ui/stack_element.h</code>, 아이콘 글리프의 <code>luil/generated/codicons.h</code>다. 예제는 내용 판에 <code>luil/ui/dialog_elements.h</code>의 <code>panel_element</code>를 쓴다.</li>
+            <li>앱 페이지에 <code>handle</code>(메시지를 받는다), <code>build</code>(frame마다 element를 짓는다), <code>make_popups</code>(떠 있는 메뉴를 만든다)가 있어야 한다. 앱은 frame마다 <code>build</code>를 부르고, 그 tree에 레이아웃이 끝난 뒤 <code>make_popups</code>를 불러 <code>ui_frame::popups</code>에 싣는다. 이 길은 <a class="xref" href="messaging.html">스레드 경계 메시징</a>과 <a class="xref" href="ui-tree.html">불변 UI tree</a>에 있다.</li>
+            <li>탭 바에는 키보드로 닫는 길이 없다. 이 가이드는 마우스와 터치까지만 다룬다. Ctrl+W 같은 키 명령은 <a class="xref" href="g-tabs-keys.html">키보드로 탭 닫고 옮기기</a>에서 단다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head">
+          <h2>단계</h2>
+          <p class="lede">메시지를 정하고, 탭 바와 내용 판을 짓고, <code>handle</code>에서 받고, 두 메뉴를 popup으로 띄운다.</p>
+        </header>
+
+        <h3>1. 메시지를 정한다</h3>
+        <div class="prose"><p>앱이 정의하는 평범한 구조체다. 탭 바의 factory가 이것을 싸서 돌려주고, 앱의 <code>handle</code>이 꺼내 읽는다. 컨텍스트 메뉴에는 메시지가 셋 든다. 길게 눌렀다(<code class="free">tab_menu_intent</code>), 메뉴 항목을 골랐다(<code class="free">tab_menu_command_intent</code>), 메뉴가 닫혔다(<code class="free">tab_menu_close_intent</code>)다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/tabs_page.h:15-58" data-path="examples/mobile_demo/tabs_page.h" data-start="15"><script type="text/plain">
+    // --- 이 페이지의 메시지 ---
+    struct tab_select_intent
+    {
+        std::u8string key {};
+    };
+
+    struct tab_close_intent
+    {
+        std::u8string key {};
+    };
+
+    struct tab_reorder_intent
+    {
+        std::u8string moved {};
+        std::u8string target {};
+    };
+
+    struct tab_scroll_intent
+    {
+        float delta { 0.0f };
+    };
+
+    struct tab_overflow_intent
+    {
+        bool open { false };
+    };
+
+    // 탭을 길게 눌렀다(우클릭). 좌표는 물리 픽셀(창 좌표)이다.
+    struct tab_menu_intent
+    {
+        std::u8string key {};
+        float x { 0.0f };
+        float y { 0.0f };
+    };
+
+    // 탭 컨텍스트 메뉴에서 고른 명령이다.
+    struct tab_menu_command_intent
+    {
+        std::u8string command {};
+    };
+
+    struct tab_menu_close_intent
+    {
+    };
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code class="free">tab_scroll_intent</code>의 <code>delta</code>는 논리 픽셀이다. 앱이 스크롤 값에 더한다.</li>
+            <li><code class="free">tab_menu_intent</code>의 좌표는 물리 픽셀(창 좌표)이다. 메뉴를 띄울 때 배율로 나눈다.</li>
+            <li><code class="free">tab_overflow_intent</code>는 열기(<code>true</code>)와 닫기(<code>false</code>)가 한 메시지다. 넘침 버튼이 열기를, popup이 닫힐 때가 닫기를 낸다.</li>
+          </ul>
+        </div>
+
+        <h3>2. 탭 바와 내용 판을 짓는다</h3>
+        <div class="prose"><p>앱은 frame마다 <code>tab_bar_config</code>를 채워 <code>tab_bar_element</code>를 새로 짓는다. 이 함수의 앞쪽 절반이 탭 바이고, 뒤쪽 절반이 탭 바 아래에 서는 내용 판이다.</p></div>
+        <div class="walk side">
+          <div class="code" data-lang="cpp" data-src="examples/mobile_demo/tabs_page.cpp:104-164" data-path="examples/mobile_demo/tabs_page.cpp" data-start="104"><script type="text/plain">
+    std::unique_ptr<luil::ui_element> tabs_page::build(const float width, const float height, const float scale)
+    {
+        static_cast<void>(width);
+        static_cast<void>(height);
+        static_cast<void>(scale);
+        bar_ = nullptr;
+
+        luil::tab_bar_config bar_config {};
+        bar_config.owner = std::u8string { bar_owner };
+        for (const tab_entry& tab : tabs_)
+        {
+            luil::tab_item item {};
+            item.key = tab.key;
+            item.label = tab.label;
+            item.icon = luil::codicons::icon_file;
+            item.closable = true;
+            bar_config.items.push_back(std::move(item));
+        }
+        bar_config.selected = selected_;
+        // 휴대폰 폭에 두세 개가 들어가 넘침을 바로 볼 수 있는 폭이다.
+        bar_config.tab_width = 140.0f;
+        bar_config.scroll_offset = scroll_;
+        bar_config.select = [](const std::u8string& key) { return luil::make_app_action(tab_select_intent { key }); };
+        bar_config.close = [](const std::u8string& key) { return luil::make_app_action(tab_close_intent { key }); };
+        bar_config.reorder = [](const std::u8string& moved, const std::u8string& target) { return luil::make_app_action(tab_reorder_intent { moved, target }); };
+        // 길게 누른 자리에 컨텍스트 메뉴를 띄운다 (마우스로는 우클릭이다).
+        bar_config.context_menu = [](const std::u8string& key, const luil::ui_action_context& context) { return luil::make_app_action(tab_menu_intent { key, context.x, context.y }); };
+        bar_config.overflow = luil::make_message_action(tab_overflow_intent { true });
+        bar_config.overflow_tooltip = u8"넘친 탭 보기";
+        // 넘친 레인을 손가락으로 옆으로 쓸어 넘긴다. 휠과 같은 메시지다.
+        bar_config.scroll = [](const float value) { return luil::make_app_action(tab_scroll_intent { value }); };
+        auto bar { std::make_unique<luil::tab_bar_element>(std::move(bar_config)) };
+        bar_ = bar.get();
+
+        luil::stack_config config {};
+        config.padding = luil::edge_insets::all(page_padding);
+        auto column { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"tabs" }, config) };
+        column->add(make_label(luil::ui_element_id { kind_text, u8"tabs-hint" }, u8"옆으로 쓸어 넘기고 끌어서 옮긴다.", note_text_size, luil::label_color_role::dim), note_line_height);
+        column->add(make_label(luil::ui_element_id { kind_text, u8"tabs-hint-2" }, u8"길게 누르면 탭 메뉴가, 넘치면 오른쪽 끝에 넘침 메뉴가 나온다.", note_text_size, luil::label_color_role::dim),
+            note_line_height);
+        column->add_gap(8.0f);
+        column->add(std::move(bar), tab_bar_height);
+        column->add_gap(16.0f);
+
+        // 내용 영역은 앱 몫이다: 고른 탭을 보여 주는 판이다.
+        std::u8string current { u8"열린 탭이 없다" };
+        for (const tab_entry& tab : tabs_)
+            if (tab.key == selected_)
+                current = tab.label + u8" 내용";
+        luil::panel_config surface_panel {};
+        surface_panel.background = [](const luil::ui_color_palette& palette) { return palette.surface_background; };
+        surface_panel.corner_radius = 6.0f;
+        auto content_panel { std::make_unique<luil::panel_element>(luil::ui_element_id { kind_page_panel, u8"tab-content" }, std::move(surface_panel)) };
+        luil::stack_config content_config {};
+        content_config.padding = luil::edge_insets::all(16.0f);
+        auto content { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"tab-content" }, content_config) };
+        content->add(make_label(luil::ui_element_id { kind_text, u8"tab-current" }, std::move(current), body_text_size, luil::label_color_role::primary), body_line_height);
+        content_panel->set_content(std::move(content));
+        column->add_flexible(std::move(content_panel));
+        return column;
+    }
+</script></div>
+          <ol class="walk-steps-src">
+            <li data-lines="111-121" data-title="탭 항목">키·이름·아이콘·닫을 수 있음. 키가 탭 id의 owner가 되므로 frame을 넘어 같아야 한다.</li>
+            <li data-lines="122-125" data-title="앱 상태">고른 키와 스크롤 값을 넘긴다. 탭 바는 이 값으로만 그린다.</li>
+            <li data-lines="126-128" data-title="선택·닫기·순서">factory가 있는 동작만 선다. 닫기 버튼은 <code>closable</code>과 <code>close</code>가 모두 있어야 생긴다. 이 데모는 앞·뒤를 싣지 않는 옛 <code>reorder</code>를 쓴다. 6단계를 본다.</li>
+            <li data-lines="129-134" data-title="메뉴·넘침·쓸기">길게 누르기·우클릭은 <code>context_menu</code>다. <code>overflow_tooltip</code>이 넘침 버튼의 접근 이름이다. <code>scroll</code>이 있으면 넘칠 때 띠를 손가락으로 쓸어 넘긴다.</li>
+            <li data-lines="135-136" data-title="탭 바 포인터">넘침 메뉴 popup을 탭 바 자리에 띄우려고 이번 build의 탭 바를 쥔다. frame이 게시되기 전까지만 쓴다.</li>
+            <li data-lines="138-146" data-title="레이아웃">탭 바는 고정 높이 한 줄이다.</li>
+            <li data-lines="148-163" data-title="내용 영역">고른 탭의 내용은 앱이 탭 바 밖에 짓는다.</li>
+          </ol>
+        </div>
+        <div class="prose">
+          <ul>
+            <li>탭 id는 <code>{ tab, key }</code>이고 <strong>owner가 붙지 않는다</strong>. 그래서 키는 한 tree 안에서 고유해야 한다. 한 화면에 탭 바가 둘이면 키가 겹치지 않게 한다.</li>
+            <li>닫기 버튼은 <code>closable</code>과 <code>close</code> factory가 모두 있어야 생긴다. <code>close</code>가 없으면 <code>closable</code>이어도 버튼이 없다. 같은 조건에서 가운데 버튼 클릭도 그 탭을 닫는다(<code>middle_click_close</code>, 기본 켬). 이때 선택은 바뀌지 않는다.</li>
+            <li>factory를 주지 않은 동작은 아예 서지 않는다. factory가 하나도 없으면 탭은 눌림·드래그·드롭을 받지 않고 닫기 버튼도 없다 (<code>tests/tab_bar_element_tests.cpp</code>의 "A tab bar without factories builds inert tabs").</li>
+            <li>factory는 메시지만 짓는다. 상태를 바꾸는 것은 메시지를 받은 앱의 <code>handle</code>이다. 보조 기술의 선택은 UI thread에서 factory를 부르고 그 결과를 버리기도 하므로, factory 안에서 앱 상태를 바꾸지 않는다 (<a class="xref" href="accessibility.html#build-actions">접근성 — 명령 받기</a>).</li>
+            <li><code>overflow_tooltip</code>은 넘침 버튼의 툴팁이자 보조 기술이 읽는 이름이다. 비면 버튼이 접근 tree에서 통째로 빠진다.</li>
+            <li>이 데모는 탭 바에 <code>set_access_name</code>으로 이름을 주지 않는다. 탭 바는 자기 텍스트를 세우지 않는 컨테이너라 이름이 없으면 보조 기술이 탭 목록을 빈 이름으로 읽는다. 이름 주기는 <a class="xref" href="g-tabs-pages.html">탭과 페이지를 화면 전환으로 잇기</a>의 코드에 있다.</li>
+          </ul>
+        </div>
+
+        <h3>3. 메시지를 받아 상태를 바꾼다</h3>
+        <div class="prose"><p>고르면 키를 바꾸고, 닫으면 목록에서 빼고, 메뉴를 열면 자리를 적는다. 자기 페이지의 메시지를 처리하면 <code>true</code>를, 아니면 <code>false</code>를 돌려준다. 앱은 이 값으로 다음 페이지에 메시지를 넘길지 가른다 (<code>examples/mobile_demo/app.cpp:116</code>의 <code>lists_.handle(message) || tabs_.handle(message) || …</code>). 순서 바꾸기 갈래(67-88행)는 이 발췌에서 뗐다. 6단계에서 본다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/tabs_page.cpp:26-66,89-102" data-path="examples/mobile_demo/tabs_page.cpp" data-start="26"><script type="text/plain">
+    bool tabs_page::handle(const luil::app_message& message)
+    {
+        if (const auto* const select { message.get<tab_select_intent>() }; select != nullptr)
+        {
+            selected_ = select->key;
+            // 넘침 메뉴에서 골랐을 수도 있으니 함께 닫는다.
+            overflow_open_ = false;
+            return true;
+        }
+        if (const auto* const close { message.get<tab_close_intent>() }; close != nullptr)
+        {
+            close_tab(close->key);
+            return true;
+        }
+        if (const auto* const menu { message.get<tab_menu_intent>() }; menu != nullptr)
+        {
+            menu_key_ = menu->key;
+            menu_x_ = menu->x;
+            menu_y_ = menu->y;
+            overflow_open_ = false;
+            return true;
+        }
+        if (const auto* const command { message.get<tab_menu_command_intent>() }; command != nullptr)
+        {
+            const std::u8string key { std::move(menu_key_) };
+            menu_key_.clear();
+            if (command->command == u8"close")
+                close_tab(key);
+            if (command->command == u8"close-others")
+            {
+                std::erase_if(tabs_, [&key](const tab_entry& tab) { return tab.key != key; });
+                if (tabs_.empty() == false)
+                    selected_ = key;
+            }
+            return true;
+        }
+        if (message.get<tab_menu_close_intent>() != nullptr)
+        {
+            menu_key_.clear();
+            return true;
+        }
+⋯@89
+        if (const auto* const scroll { message.get<tab_scroll_intent>() }; scroll != nullptr)
+        {
+            scroll_ += scroll->delta;
+            if (scroll_ < 0.0f)
+                scroll_ = 0.0f;
+            return true;
+        }
+        if (const auto* const overflow { message.get<tab_overflow_intent>() }; overflow != nullptr)
+        {
+            overflow_open_ = overflow->open;
+            return true;
+        }
+        return false;
+    }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>고르면 넘침 메뉴도 함께 닫는다(<code class="free">overflow_open_ = false</code>). 넘침 메뉴에서 고른 탭일 수 있어서다. 같은 <code class="free">tab_select_intent</code>가 탭을 눌렀을 때와 넘침 메뉴의 항목을 골랐을 때 모두 온다.</li>
+            <li>컨텍스트 메뉴의 항목을 고르면 앱은 먼저 메뉴를 연 탭의 키를 꺼내고 메뉴를 닫는다(<code class="free">menu_key_</code>를 비운다). 그다음 명령에 따라 그 탭을 닫거나(<code>close</code>) 나머지를 모두 닫는다(<code>close-others</code>). 나머지를 닫으면 남은 탭을 고른다.</li>
+            <li>스크롤 값은 앱 상태라서 앱이 자른다. 이 예제는 0 밑만 자르고 위쪽 한계로는 자르지 않는다. 탭 바는 그릴 때 값을 범위 안으로 다듬으므로 화면은 멀쩡하지만, 앱 상태의 값은 끝을 넘어 쌓일 수 있다. 다듬은 값은 <code>tab_bar_element::scroll_offset()</code>으로 되읽는다. 데스크톱 데모는 <code>build</code>에서 직접 자르고(<code>examples/demo/tabs_page.cpp:349</code>), <a class="xref" href="g-tabs-pages.html">탭과 페이지를 화면 전환으로 잇기</a>는 <code class="free">remember</code>에서 되읽는다. 코드를 읽고 쓴 것이고 앱을 돌려 확인하지는 않았다.</li>
+          </ul>
+        </div>
+
+        <h3>4. 닫은 뒤에 고를 탭을 정한다</h3>
+        <div class="prose"><p>닫은 탭이 고른 탭이었으면 다음 선택은 앱이 정한다. element는 고르지 않는다. 이 데모는 오른쪽 이웃을 고르고, 오른쪽이 없으면 마지막 탭을 고른다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/tabs_page.cpp:166-178" data-path="examples/mobile_demo/tabs_page.cpp" data-start="166"><script type="text/plain">
+    void tabs_page::close_tab(const std::u8string& key)
+    {
+        for (auto position = tabs_.begin(); position != tabs_.end(); ++position)
+        {
+            if (position->key != key)
+                continue;
+            const bool was_selected { selected_ == position->key };
+            position = tabs_.erase(position);
+            if (was_selected && tabs_.empty() == false)
+                selected_ = (position != tabs_.end() ? position : tabs_.end() - 1)->key;
+            break;
+        }
+    }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>비워 두면 <code>selected</code>가 사라진 키를 가리켜 고른 탭이 하나도 없는 탭 바가 된다.</li>
+            <li>마지막 탭까지 닫으면 이 데모의 <code class="free">selected_</code>는 옛 키로 남는다(<code>tabs_.empty() == false</code>일 때만 새로 고르기 때문이다). 내용 판은 그 키의 탭을 찾지 못해 기본 텍스트 "열린 탭이 없다"를 보인다. 데스크톱 데모(<code>examples/demo/tabs_page.cpp:419</code>)는 이때 <code class="free">selected_</code>를 비운다.</li>
+          </ul>
+        </div>
+
+        <h3>5. 컨텍스트 메뉴와 넘침 메뉴를 popup으로 띄운다</h3>
+        <div class="prose"><p>두 메뉴 모두 <code>menu_element</code>를 담은 <code>ui_popup</code>이다. 앱이 열림 상태를 들고, 상태가 열려 있을 때만 <code>make_popups</code>가 popup을 돌려준다. 컨텍스트 메뉴가 열려 있으면 그것이 먼저이고, 아니면 넘침 메뉴가 열려 있는지 본다.</p></div>
+        <div class="code tall" data-lang="cpp" data-src="examples/mobile_demo/tabs_page.cpp:180-237" data-path="examples/mobile_demo/tabs_page.cpp" data-start="180"><script type="text/plain">
+    std::vector<luil::ui_popup> tabs_page::make_popups(const float scale) const
+    {
+        if (menu_key_.empty() == false)
+        {
+            // 길게 누른 탭의 메뉴다. 누른 자리에 왼쪽 위를 맞춘다.
+            luil::menu_config menu {};
+            menu.owner = u8"tab-menu";
+            menu.items.push_back({ u8"close", u8"닫기", luil::codicons::icon_close });
+            luil::menu_item_config others {};
+            others.key = u8"close-others";
+            others.label = u8"다른 탭 닫기";
+            others.enabled = tabs_.size() > 1;
+            menu.items.push_back(std::move(others));
+            menu.select = [](const std::u8string& command) { return luil::make_app_action(tab_menu_command_intent { command }); };
+
+            luil::ui_popup popup {};
+            popup.id = u8"tab-menu";
+            popup.width = tab_menu_width;
+            popup.height = luil::menu_element::height_for(menu);
+            popup.x = menu_x_ / scale;
+            popup.y = menu_y_ / scale;
+            auto root { std::make_unique<luil::menu_element>(std::move(menu)) };
+            popup.tree = std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::move(root), { 0.0f, 0.0f, popup.width * scale, popup.height * scale }, scale));
+            popup.dismiss = [](luil::popup_dismiss_reason) { return luil::make_app_action(tab_menu_close_intent {}); };
+            return { std::move(popup) };
+        }
+
+        if (overflow_open_ == false || bar_ == nullptr || tabs_.empty())
+            return {};
+
+        // 열린 탭 목록이다. 고른 탭에 표식을 두고 선택하면 메뉴가 함께 닫힌다.
+        luil::menu_config menu {};
+        menu.owner = u8"tab-overflow";
+        for (const tab_entry& tab : tabs_)
+        {
+            luil::menu_item_config item {};
+            item.key = tab.key;
+            item.label = tab.label;
+            if (tab.key == selected_)
+                item.icon = luil::codicons::icon_check;
+            menu.items.push_back(std::move(item));
+        }
+        menu.select = [](const std::u8string& key) { return luil::make_app_action(tab_select_intent { key }); };
+
+        // 탭 막대의 오른쪽 아래에 붙인다.
+        // 자리는 이번 frame에서 배치된 막대의 bounds를 논리 픽셀로 되돌려 얻는다.
+        const luil::rect_f bar_bounds { bar_->bounds() };
+        luil::ui_popup popup {};
+        popup.id = u8"tab-overflow";
+        popup.width = overflow_menu_width;
+        popup.height = luil::menu_element::height_for(menu);
+        popup.x = (bar_bounds.x + bar_bounds.width) / scale - overflow_menu_width;
+        popup.y = (bar_bounds.y + bar_bounds.height) / scale + 2.0f;
+        auto root { std::make_unique<luil::menu_element>(std::move(menu)) };
+        popup.tree = std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::move(root), { 0.0f, 0.0f, popup.width * scale, popup.height * scale }, scale));
+        popup.dismiss = [](luil::popup_dismiss_reason) { return luil::make_app_action(tab_overflow_intent { false }); };
+        return { std::move(popup) };
+    }
+</script></div>
+        <div class="prose"><p>앱은 이 함수의 결과를 tree를 지은 뒤 frame에 싣는다. 넘침 메뉴의 자리를 이번 frame에서 레이아웃이 끝난 탭 바의 자리로 잡기 때문이다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/app.cpp:293-296" data-path="examples/mobile_demo/app.cpp" data-start="293"><script type="text/plain">
+        // popup은 이번 frame에서 배치된 element의 자리를 쓴다. 보이는 페이지의 것만 단다.
+        if (shown == page_tabs)
+            frame->popups = tabs_.make_popups(scale);
+        if (shown == page_popups)
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>컨텍스트 메뉴는 길게 누른 자리에 왼쪽 위를 맞춘다. 좌표(<code class="free">menu_x_</code>·<code class="free">menu_y_</code>)가 물리 픽셀이라 배율(<code>scale</code>)로 나눠 논리 픽셀로 준다. 메뉴의 "다른 탭 닫기"는 탭이 둘 이상일 때만 켠다(<code>enabled</code>).</li>
+            <li>넘침 메뉴는 탭 바의 오른쪽 아래에 붙인다. 자리는 이번 build의 탭 바(<code class="free">bar_</code>)의 <code>bounds()</code>를 논리 픽셀로 되돌려 얻는다. 열린 탭 목록에서 고른 탭에는 체크 아이콘을 단다.</li>
+            <li>popup의 <code>dismiss</code>가 바깥 클릭이나 Esc로 닫혔을 때 낼 메시지를 정한다. 이 메시지로 앱이 열림 상태를 닫는다. 빠뜨리면 상태는 열린 채 popup만 사라져 다음 frame에 다시 뜬다.</li>
+            <li><code class="free">bar_</code>는 popup 자리를 잡는 데만 쓴다. frame이 게시되고 나면 tree가 새로 서므로 그 뒤에는 쓰지 않는다.</li>
+            <li>데스크톱 데모는 같은 메뉴를 <code>make_menu_popup</code> 한 줄로 띄운다. 이 모바일 예제는 <code>ui_popup</code>의 tree를 <code>make_arranged_tree</code>로 직접 짓는다. 그 짧은 길은 <a class="xref" href="g-tabs-keys.html">키보드로 탭 닫고 옮기기</a>와 <a class="xref" href="g-menus-menu-popup.html">make_menu_popup으로 메뉴 만들기</a>에 있다.</li>
+          </ul>
+        </div>
+
+        <h3>6. 순서 바꾸기를 받는다 (<code>reorder</code>)</h3>
+        <div class="prose"><p>모바일 데모는 앞·뒤를 싣지 않는 <code>reorder</code>를 쓴다. 메시지에는 옮긴 탭과 대상 탭의 키뿐이라, "대상 탭 자리로 옮긴다"는 약속을 앱이 풀어야 한다. 대상 탭의 순서 번호를 먼저 잡아 두고, 옮길 탭을 지운 뒤 그 번호에 끼운다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/tabs_page.cpp:67-88" data-path="examples/mobile_demo/tabs_page.cpp" data-start="67"><script type="text/plain">
+        if (const auto* const reorder { message.get<tab_reorder_intent>() }; reorder != nullptr)
+        {
+            if (reorder->moved == reorder->target)
+                return true;
+            auto find = [this](const std::u8string& key) {
+                for (auto position = tabs_.begin(); position != tabs_.end(); ++position)
+                    if (position->key == key)
+                        return position;
+                return tabs_.end();
+            };
+            const auto moved { find(reorder->moved) };
+            const auto target { find(reorder->target) };
+            if (moved == tabs_.end() || target == tabs_.end())
+                return true;
+            // 대상 탭이 있던 자리로 옮긴다 (`tab_reorder_message_factory`). 오른쪽으로 옮기면 대상의 뒤, 왼쪽으로 옮기면
+            // 앞이 된다. 지운 뒤 대상의 앞에 끼우면 오른쪽으로는 한 칸 모자라고 바로 오른쪽 이웃에 놓으면 제자리다.
+            const auto to { target - tabs_.begin() };
+            const tab_entry entry { *moved };
+            tabs_.erase(moved);
+            tabs_.insert(tabs_.begin() + to, entry);
+            return true;
+        }
+</script></div>
+        <div class="callout think"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">대상의 자리를 먼저 잡는다</span>이 처리는 대상의 순서 번호를 먼저 잡아 두고(83행) 옮길 탭을 지운 뒤 그 번호에 끼운다(85-86행). 그래서 오른쪽으로 옮기면 대상의 뒤, 왼쪽으로 옮기면 앞이 된다. 탭이 [문서 1, 문서 2, 문서 3]일 때 다음과 같다.
+          <ul>
+            <li>문서 1을 문서 2 위에 드롭한다 → [2, 1, 3].</li>
+            <li>문서 1을 문서 3 위에 드롭한다 → [2, 3, 1].</li>
+            <li>문서 3을 문서 1 위에 드롭한다(왼쪽으로) → [3, 1, 2].</li>
+          </ul>
+          예전 판(<code>563a855</code>)은 지운 뒤 대상의 <strong>앞</strong>에 끼워서 오른쪽으로 한 칸 모자랐다. 첫 경우가 제자리, 둘째가 [2, 1, 3]이었다. 2026-11-28에 고쳤다. 놓은 자리의 앞·뒤 반쪽까지 구별하려면 <code>move</code>를 쓴다. <a class="xref" href="g-tabs-move.html">드래그해서 탭 옮기기</a>가 그 길이다.</div></div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head">
+          <h2>결과 확인</h2>
+          <p class="lede">탭 바 쪽 동작은 요소의 테스트가 잠그고, 순서 바꾸기는 모바일 데모의 테스트가 잠근다. 앱의 <code>handle</code> 나머지는 테스트가 없다.</p>
+        </header>
+        <div class="prose">
+          <p>이 문서를 쓰면서 모바일 데모 앱을 띄워 보지는 않았다. 아래는 코드와 테스트에서 확인한 것이다. 데모를 직접 돌려 볼 때 다음을 본다.</p>
+          <ul>
+            <li>탭을 누르면 그 탭이 고른 모양으로 바뀌고 내용 판의 텍스트가 "문서 N 내용"으로 바뀐다. 탭의 클릭이 <code>select(key)</code>를, 닫기 버튼이 <code>close(key)</code>를 내는 것은 <code>tests/tab_bar_element_tests.cpp</code>의 "A tab click and its close button produce the app messages"가 잠근다.</li>
+            <li>닫기 버튼은 <code>closable</code>이고 <code>close</code> factory가 있는 탭에만 있다. 같은 테스트 파일의 "A tab bar builds a tab per item and close buttons only where allowed"가 잠근다.</li>
+            <li>탭을 우클릭하면(터치는 길게 눌러서) <code class="free">menu_key_</code>에 그 탭의 키가, 메뉴 자리에 누른 좌표가 들어간다. 닫기 버튼 위의 우클릭도 그 탭의 메뉴다. 닫기 버튼이 없는 탭에도 선다. "A tab right click asks for its context menu at the pointer"가 잠근다. 이 factory를 주지 않으면 우클릭 동작이 서지 않는다("A tab bar without a context menu factory registers no right click").</li>
+            <li>탭을 다른 탭 위에 드롭하면 옮긴 탭의 키와 대상 탭의 키가 <code>reorder</code>로 온다. 자기 자신 위의 드롭은 받지 않는다("A tab drag carries its key and dropping on another tab asks for a reorder").</li>
+          </ul>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/mobile_demo_page_tests.cpp:2095-2121" data-path="tests/mobile_demo_page_tests.cpp" data-start="2095"><script type="text/plain">
+TEST_CASE("A tab dropped on another on the mobile tab page takes that tab's place", "[mobile-demo][tabs]")
+{
+    // 탭 막대의 `reorder`는 끌어 놓은 탭을 대상 탭 자리로 옮기자는 메시지다. 탭은 띠에 순서대로 서므로 순서가 x로 읽힌다.
+    mobile_demo::tabs_page page {};
+    const auto left_of = [&page](const int number) {
+        const luil::ui_tree tree { luil::make_arranged_tree(page.build(400.0f, 800.0f, 1.0f), { 0.0f, 0.0f, 400.0f, 800.0f }, 1.0f) };
+        const auto* const tab { tree.find({ luil::ui_element_kind::tab, u8"tab-" + mobile_demo::to_u8(number) }) };
+        REQUIRE(tab != nullptr);
+        return tab->bounds().x;
+    };
+    // 바로 오른쪽 이웃에 놓으면 둘이 자리를 바꾼다. 대상의 앞에 끼우던 때는 제자리였다.
+    deliver(page, mobile_demo::tab_reorder_intent { u8"tab-1", u8"tab-2" });
+    REQUIRE(left_of(2) < left_of(1));
+    REQUIRE(left_of(1) < left_of(3));
+    // 오른쪽으로 옮기면 대상의 뒤다. 마지막 탭에 놓으면 맨 끝이 된다.
+    deliver(page, mobile_demo::tab_reorder_intent { u8"tab-1", u8"tab-8" });
+    REQUIRE(left_of(7) < left_of(8));
+    REQUIRE(left_of(8) < left_of(1));
+    // 왼쪽으로 옮기면 대상의 앞이다.
+    deliver(page, mobile_demo::tab_reorder_intent { u8"tab-1", u8"tab-3" });
+    REQUIRE(left_of(2) < left_of(1));
+    REQUIRE(left_of(1) < left_of(3));
+    // 없는 탭 위에 놓으면 그대로다.
+    deliver(page, mobile_demo::tab_reorder_intent { u8"tab-1", u8"tab-99" });
+    REQUIRE(left_of(2) < left_of(1));
+    REQUIRE(left_of(1) < left_of(3));
+}
+</script></div>
+        <div class="prose">
+          <p>위 테스트가 6단계의 처리를 잠근다. 바로 오른쪽 이웃 위에 드롭하면 둘이 자리를 바꾸고, 마지막 탭에 놓으면 맨 끝이 되고, 왼쪽으로 옮기면 대상의 앞이 되고, 없는 탭 위에 놓으면 그대로다. 탭은 띠에 순서대로 서므로 테스트는 순서를 탭의 x로 읽는다.</p>
+          <p>안 되면 <a class="xref" href="c-tab.html#troubleshooting">탭의 문제 해결 탭</a>을 본다. 탭을 눌러도 골라지지 않거나, <code>closable</code>인데 닫기 버튼이 없거나, 컨텍스트 메뉴가 엉뚱한 자리에 뜨는 경우가 거기에 있다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head">
+          <h2>다음에 볼 것</h2>
+          <p class="lede">드래그로 옮기기, 키보드 명령, 넘침으로 이어진다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="g-tabs-move.html">드래그해서 탭 옮기기</a> — 놓은 자리가 대상 탭의 앞인지 뒤인지를 싣는 <code>move</code>.</li>
+            <li><a class="xref" href="g-tabs-keys.html">키보드로 탭 닫고 옮기기</a> — Ctrl+W와 컨텍스트 메뉴 명령으로 키보드 사용자의 길을 채운다.</li>
+            <li><a class="xref" href="g-tabs-overflow.html">넘치는 탭 다루기</a> — 폭 줄이기, 한 탭씩 넘기기, 고른 탭 드러내기, 휠과 포커스를 띠로 보내기.</li>
+            <li><a class="xref" href="g-tabs-badges.html">탭에 배지와 상태 표시 달기</a> · <a class="xref" href="g-tabs-style.html">탭 바 모양과 견본 정하기</a> · <a class="xref" href="g-tabs-detach.html">탭을 다른 창으로 떼어 내기</a> · <a class="xref" href="g-tabs-pages.html">탭과 페이지를 화면 전환으로 잇기</a></li>
+            <li><a class="xref" href="c-tab.html#config">탭의 설정</a> · <a class="xref" href="c-tab.html#events">이벤트</a> · <a class="xref" href="c-tab.html#keyboard">키보드·접근성</a> — 설정 필드, 메시지가 나가는 자리, 키와 접근 이름은 상세에 있다.</li>
+            <li><a class="xref" href="g-menus-context.html">가장 작은 컨텍스트 메뉴 만들기</a> · <a class="xref" href="c-menu.html#usage">메뉴의 사용 예</a> — popup으로 띄우는 메뉴 쪽.</li>
+          </ul>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

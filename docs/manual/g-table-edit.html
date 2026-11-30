@@ -1,0 +1,694 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>셀 커서와 F2 편집 만들기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — table_config의 move_column으로 셀 커서를 옮기고, F2와 두 번 누름으로 begin_edit를, 편집기 안의 Enter·Esc로 commit_edit·cancel_edit를 받는 연락처 테이블. 포커스는 테이블이 옮긴다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-table-edit">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>셀 커서와 F2 편집 만들기</h1>
+      <p class="summary">연락처 테이블에서 ←→로 칸 사이를 옮기고 F2나 두 번 누름으로 칸을 편집한다. 편집기 안의 Enter가 확정, Esc가 취소이고, 포커스는 테이블이 옮긴다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-table.html">테이블</a> · <a class="xref" href="c-text-input.html">한 줄 입력</a></dd></div>
+        <div><dt>예제 소스</dt><dd><code>tests/table_element_tests.cpp</code> · <code>src/ui/table_element.cpp</code></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="g-text-input-single.html">한 줄 입력 칸과 폼 만들기</a></dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+      <section class="sec" id="goal">
+        <header class="sec-head">
+          <h2>만들 것</h2>
+          <p class="lede">이름·전화 두 열의 연락처 테이블에서 ←→로 칸을 옮기고, F2나 두 번 누름으로 칸을 편집한다.</p>
+        </header>
+        <div class="prose">
+          <p>Tab으로 본문에 들어가면 ←→가 셀 커서를 옆 열로 옮기고, 커서 칸에 테가 선다. F2를 치거나 행을 두 번 누르면 그 칸 자리에 편집기(한 줄 입력 칸)가 서고 포커스가 그 안으로 간다. 편집기 안의 Enter가 확정이고 Esc가 취소이며, 편집이 끝나면 포커스가 본문으로 돌아온다. 포커스를 옮기는 것은 앱이 아니라 테이블이다.</p>
+          <p>셀 커서는 두 값이다. 행은 본문의 커서(<code>rows.cursor</code>)이고 열은 <code>cell_column</code>이다. 둘 다 앱 상태이고, 커서 칸의 테는 키보드로 온 포커스일 때만 선다. 편집 중인 칸(<code>editing</code>)과 편집기의 초안도 앱 상태다.</p>
+        </div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>사용자가 한 것</th><th>앱에 오는 메시지</th><th>앱이 할 일</th></tr></thead>
+            <tbody>
+              <tr><td>← · → (셀 탐색을 켰을 때)</td><td><code>move_column(옆 열 키)</code>. 옮긴 칸이 창 밖이면 <code>scroll_horizontal(들이기 변화량)</code>이 함께</td><td><code>cell_column</code>을 바꾼다</td></tr>
+              <tr><td>F2 (커서 칸이 편집할 수 있는 열일 때)</td><td><code>begin_edit({ 커서 행, 열 })</code></td><td><code>editing</code>을 세우고 초안을 채운다</td></tr>
+              <tr><td>행 두 번 누름</td><td><code>rows.double_click(행 키)</code>. 앱이 같은 일을 한다</td><td>셀 커서의 열로 편집을 시작한다</td></tr>
+              <tr><td>편집기 안의 글자·IME</td><td>앱 정책의 <code>make_text_edit_action</code>이 만든 메시지</td><td>초안에 적용한다</td></tr>
+              <tr><td>편집기 안의 Enter</td><td><code>commit_edit(칸)</code></td><td>초안을 값에 반영하고 <code>editing</code>을 비운다</td></tr>
+              <tr><td>편집기 안의 Esc</td><td><code>cancel_edit(칸)</code></td><td><code>editing</code>을 비운다</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head">
+          <h2>준비할 것</h2>
+          <p class="lede">한 줄 입력의 길(초안·정책), 편집할 수 있는 열, 본문이 Tab 자리인 테이블이 필요하다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><strong>한 줄 입력 칸의 길.</strong> 편집기는 <code>text_input_element</code>이라 초안(<code>text_edit_state</code>), kind와 텍스트 대상, 편집 메시지, 정책이 이미 있어야 한다. 그 조각들은 <a class="xref" href="g-text-input-single.html">한 줄 입력 칸과 폼 만들기</a>에 있다. 이 가이드는 그것을 테이블 칸 자리에 꽂는 쪽을 다룬다.</li>
+            <li><strong>편집할 수 있는 열.</strong> <code>table_column::editable = true</code>인 열만 F2의 대상이다.</li>
+            <li><strong>본문이 Tab 자리인 테이블.</strong> <code>rows.move</code>·<code>rows.move_with</code>·<code>rows.activate</code> 중 하나가 있어야 F2와 ←→가 테이블에 닿는다. 이 예는 <code>rows.move</code>를 준다.</li>
+            <li><strong>정책.</strong> 편집기 kind를 텍스트 대상으로 알리는 <code>interaction_policy</code>를 앱이 둔다(4단계). 정책이 있으면 휠과 키보드로 옮긴 포커스도 정책의 메서드로만 가므로 둘을 함께 잇는다.</li>
+            <li>헤더는 <code>luil/ui/table_element.h</code>, <code>luil/ui/dialog_elements.h</code>(<code>text_input_element</code>), <code>luil/text/text_edit.h</code>, <code>luil/ui/ui_interaction.h</code>다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head">
+          <h2>단계</h2>
+          <p class="lede">상태와 메시지를 정하고, 셀 탐색과 편집을 켠 테이블을 짓고, <code>handle</code>과 정책을 붙인다.</p>
+        </header>
+        <h3>1. 편집기의 kind, 메시지, 앱 상태를 정한다</h3>
+<div class="code" data-lang="cpp" data-label="편집기 kind, 메시지, 앱 상태 (직접 작성)" data-compile="pre-edit-state"><script type="text/plain">
+// 편집기의 kind와 텍스트 입력 대상이다. 정책이 둘을 잇는다 (text_target_of).
+constexpr luil::ui_element_kind kind_cell_editor { luil::application_element_kind(0) };
+constexpr luil::text_input_target target_cell_editor { 1 };
+
+struct contact_cursor_intent
+{
+    std::u8string key {};
+};
+struct contact_column_intent
+{
+    std::u8string column {};
+};
+// 시작·확정·취소를 한 메시지로 나른다. verb가 갈래다.
+struct contact_edit_intent
+{
+    enum class verb
+    {
+        begin,
+        commit,
+        cancel,
+    };
+    verb what { verb::begin };
+    luil::table_cell_ref cell {};
+};
+// 두 번 누름은 행 키만 준다. 열은 앱의 셀 커서로 정한다.
+struct contact_double_click_intent
+{
+    std::u8string key {};
+};
+struct contact_text_intent
+{
+    luil::text_edit_request request {};
+};
+
+struct contact
+{
+    std::u8string id {};
+    std::u8string name {};
+    std::u8string phone {};
+};
+
+struct contacts_state
+{
+    std::vector<contact> contacts {};
+    // 행은 본문 커서(rows.cursor), 열은 셀 커서(table_config::cell_column)다. 둘 다 앱 상태다.
+    std::u8string cursor {};
+    std::u8string cell_column { u8"name" };
+    // 편집 중인 칸과 편집기의 초안이다.
+    std::optional<luil::table_cell_ref> editing {};
+    luil::text::text_edit_state draft {};
+};
+</script></div>
+        <div class="prose">
+          <p>편집기의 <code class="free">kind_cell_editor</code>와 텍스트 대상 <code class="free">target_cell_editor</code>는 4단계의 정책이 이어 준다. 메시지는 커서, 열, 편집, 두 번 누름, 글자 입력이다. 시작·확정·취소는 한 메시지(<code class="free">contact_edit_intent</code>)에 <code>verb</code>로 갈래를 실어 나른다.</p>
+        </div>
+        <div class="prose">
+          <p>상태 <code class="free">contacts_state</code>는 연락처 목록, 커서 행(<code>cursor</code>), 셀 커서의 열(<code>cell_column</code>), 편집 중인 칸(<code>editing</code>, 없으면 편집 중이 아니다), 편집기의 초안(<code>draft</code>)을 든다.</p>
+        </div>
+        <h3>2. 테이블을 짓는다</h3>
+<div class="code" data-lang="cpp" data-label="연락처 테이블: 셀 커서·F2·두 번 누름·편집기 (직접 작성)" data-compile="pre-edit-build"><script type="text/plain">
+[[nodiscard]] std::unique_ptr<luil::table_element> build_contacts(const contacts_state& state)
+{
+    luil::table_config table {};
+    table.owner = u8"contacts";
+    table.columns = {
+        { .key = u8"name", .header = u8"이름", .width = 160.0f, .editable = true },
+        { .key = u8"phone", .header = u8"전화", .width = 140.0f, .editable = true },
+    };
+    for (const contact& item : state.contacts)
+        table.rows.items.push_back({ .key = item.id, .label = item.name });
+    table.rows.cursor = state.cursor;
+    table.rows.move = [](const std::u8string& key) { return luil::make_app_action(contact_cursor_intent { key }); };
+    table.rows.double_click = [](const std::u8string& key) { return luil::make_app_action(contact_double_click_intent { key }); };
+    table.cell_text = [contacts = state.contacts](const luil::virtual_list_item& row, std::size_t, const luil::table_column& column) -> std::u8string {
+        for (const contact& item : contacts)
+            if (item.id == row.key)
+                return column.key == u8"phone" ? item.phone : item.name;
+        return {};
+    };
+
+    // move_column이 있으면 ←·→가 셀 커서를 옮긴다 (셀 탐색).
+    table.cell_column = state.cell_column;
+    table.move_column = [](const std::u8string& column) { return luil::make_app_action(contact_column_intent { column }); };
+
+    // F2가 begin_edit를, 편집 중의 Enter·Esc가 commit_edit·cancel_edit를 낸다.
+    table.editing = state.editing;
+    table.begin_edit = [](const luil::table_cell_ref& cell) { return luil::make_app_action(contact_edit_intent { contact_edit_intent::verb::begin, cell }); };
+    table.commit_edit = [](const luil::table_cell_ref& cell) { return luil::make_app_action(contact_edit_intent { contact_edit_intent::verb::commit, cell }); };
+    table.cancel_edit = [](const luil::table_cell_ref& cell) { return luil::make_app_action(contact_edit_intent { contact_edit_intent::verb::cancel, cell }); };
+    // 편집기의 자리표는 테이블 안에서 유일해야 한다. 행 키와 열 키를 함께 담는다.
+    table.build_editor = [view = luil::make_text_input_view(state.draft, std::nullopt, target_cell_editor)](
+                             const luil::virtual_list_item& row, std::size_t, const luil::table_column& column) -> std::unique_ptr<luil::ui_element> {
+        return std::make_unique<luil::text_input_element>(luil::ui_element_id { kind_cell_editor, row.key + u8"/" + column.key }, view, luil::text_input_config {});
+    };
+    return std::make_unique<luil::table_element>(std::move(table));
+}
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><strong>셀 탐색.</strong> <code>move_column</code>이 있으면 셀 탐색이 켜진다. ←→는 가로 스크롤 대신 <code>move_column(옆 열 키)</code>를 내고, 옮긴 칸이 창 밖이면 <code>scroll_horizontal</code>로 그 칸을 들인다(<code>scroll_horizontal</code>이 있을 때만). 끝 열에서는 키만 삼킨다. <code>cell_column</code>이 비었으면 →·← 모두 첫 열로 간다.</li>
+            <li><strong>F2.</strong> 커서 칸이 <code>editable</code> 열일 때만 테이블의 키다. <code>cell_column</code>이 비었으면 첫 편집 가능 열이다. 편집할 수 없는 열이면 F2는 앱 정책으로 흐른다. 커서 행이 비활성이어도 흐른다.</li>
+            <li><strong>편집.</strong> <code>editing</code>에 칸이 있으면 그 칸 자리에 <code>build_editor</code>의 편집기가 서고, 그 칸의 텍스트나 앱의 칸은 그리지 않는다. <code>editing</code>이 비면 편집기가 서지 않는다. <code>build_editor</code>가 <code>nullptr</code>을 돌려주면 칸 텍스트가 그대로다.</li>
+            <li><strong>자리표.</strong> 편집기의 자리표는 앱이 정하고 테이블 안에서 유일해야 한다. 행 키와 열 키를 함께 담는다.</li>
+            <li><strong>두 번 누름.</strong> <code>rows.double_click</code>은 행 키만 준다. 같은 일을 시키려면 앱이 거기서 편집을 시작하고, 열은 앱의 셀 커서로 정한다.</li>
+            <li><strong>값으로 담기.</strong> <code>cell_text</code>와 <code>build_editor</code>는 본문이 레이아웃에서 행을 지을 때 불린다. 연락처 목록과 입력 보기(<code>make_text_input_view</code>)를 값으로 담는다.</li>
+          </ul>
+        </div>
+        <h3>3. handle에서 받는다</h3>
+<div class="code" data-lang="cpp" data-label="handle: 커서·편집 시작·확정·취소 (직접 작성)" data-compile="pre-edit-handle"><script type="text/plain">
+[[nodiscard]] std::u8string* field_of(contacts_state& state, const luil::table_cell_ref& cell)
+{
+    for (contact& item : state.contacts)
+        if (item.id == cell.row)
+            return cell.column == u8"phone" ? &item.phone : &item.name;
+    return nullptr;
+}
+
+bool handle(contacts_state& state, const luil::app_message& message)
+{
+    if (const auto* const cursor { message.get<contact_cursor_intent>() }; cursor != nullptr)
+    {
+        state.cursor = cursor->key;
+        return true;
+    }
+    if (const auto* const column { message.get<contact_column_intent>() }; column != nullptr)
+    {
+        state.cell_column = column->column;
+        return true;
+    }
+    if (const auto* const clicked { message.get<contact_double_click_intent>() }; clicked != nullptr)
+    {
+        // 두 번 누름의 첫 누름이 이미 커서를 그 행으로 옮겼다. 그 행의 셀 커서 칸을 편집한다.
+        state.cursor = clicked->key;
+        if (const std::u8string* const value { field_of(state, { clicked->key, state.cell_column }) }; value != nullptr)
+        {
+            state.editing = luil::table_cell_ref { clicked->key, state.cell_column };
+            state.draft = {};
+            state.draft.text = *value;
+            state.draft.caret = state.draft.anchor = value->size();
+        }
+        return true;
+    }
+    if (const auto* const edit { message.get<contact_edit_intent>() }; edit != nullptr)
+    {
+        switch (edit->what)
+        {
+        case contact_edit_intent::verb::begin:
+            if (const std::u8string* const value { field_of(state, edit->cell) }; value != nullptr)
+            {
+                state.editing = edit->cell;
+                state.draft = {};
+                state.draft.text = *value;
+                state.draft.caret = state.draft.anchor = value->size();
+            }
+            break;
+        case contact_edit_intent::verb::commit:
+            if (std::u8string* const value { field_of(state, edit->cell) }; value != nullptr)
+                *value = state.draft.text;
+            state.editing.reset();
+            break;
+        case contact_edit_intent::verb::cancel:
+            state.editing.reset();
+            break;
+        }
+        return true;
+    }
+    if (const auto* const typed { message.get<contact_text_intent>() }; typed != nullptr)
+    {
+        luil::apply_text_edit(state.draft, typed->request);
+        return true;
+    }
+    return false;
+}
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><strong>커서와 열.</strong> 행을 옮긴 메시지와 열을 옮긴 메시지는 각각 <code>cursor</code>와 <code>cell_column</code>을 바꾼다.</li>
+            <li><strong>두 번 누름.</strong> 첫 누름이 이미 커서를 그 행으로 옮겼다. 그 행에서 셀 커서가 선 열의 칸을 편집한다. 값이 있으면 <code>editing</code>을 세우고 초안을 그 값으로 채운 뒤 caret을 끝에 둔다.</li>
+            <li><strong>시작.</strong> F2가 보낸 칸의 값을 초안에 채우고 <code>editing</code>을 세운다.</li>
+            <li><strong>확정.</strong> 초안을 칸의 값에 반영하고 <code>editing</code>을 비운다. <strong>취소.</strong> 반영 없이 <code>editing</code>만 비운다.</li>
+            <li><strong>글자 입력.</strong> 편집기가 낸 편집 요청을 초안에 적용한다(<code>apply_text_edit</code>).</li>
+          </ul>
+        </div>
+        <h3>4. 편집기를 텍스트 대상으로 등록한다</h3>
+<div class="code" data-lang="cpp" data-label="정책: 편집기를 텍스트 대상으로 등록 (직접 작성)" data-compile="pre-edit-policy"><script type="text/plain">
+// input thread의 정책이다. 편집기 kind를 텍스트 대상으로 등록해야 포커스·caret·IME가 이어진다.
+class contacts_policy final : public luil::interaction_policy
+{
+public:
+    [[nodiscard]] std::optional<luil::text_input_target> text_target_of(const luil::ui_element_kind kind) const override
+    {
+        return kind == kind_cell_editor ? std::optional<luil::text_input_target> { target_cell_editor } : std::nullopt;
+    }
+
+    [[nodiscard]] luil::input_action make_text_edit_action(const luil::text_edit_request& request) const override
+    {
+        return luil::make_app_action(contact_text_intent { request });
+    }
+
+    [[nodiscard]] std::vector<luil::input_action> on_wheel(const luil::ui_tree& tree, const luil::mouse_wheel_event& event, const float scroll_delta) override
+    {
+        return luil::route_wheel(tree, event, scroll_delta);
+    }
+
+    [[nodiscard]] std::vector<luil::input_action> on_focus_moved(const luil::ui_tree& tree, const luil::ui_element_id& focused) override
+    {
+        return luil::route_reveal(tree, focused);
+    }
+};
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>text_target_of</code>가 편집기 kind를 텍스트 대상으로 알려야 포커스·caret·IME·편집 메시지가 이어진다. 알리지 않으면 편집기에 글자가 들어가지 않는다.</li>
+            <li><code>make_text_edit_action</code>은 편집 요청을 앱 메시지로 싼다. 3단계가 그 메시지를 받아 초안에 적용한다.</li>
+            <li>정책이 있으면 휠은 <code>on_wheel</code>로, 키보드로 옮긴 포커스는 <code>on_focus_moved</code>로만 간다. 기본 구현은 빈 목록이라 몸통에서 <code>route_wheel</code>과 <code>route_reveal</code>을 돌려준다. 그래야 휠과 가로 들이기가 계속 산다.</li>
+          </ul>
+        </div>
+        <h3>5. 포커스는 테이블이 옮긴다</h3>
+        <div class="prose">
+          <p>앱은 포커스를 다루지 않는다. 편집기가 서면 controller가 본문에 있던 포커스를 편집기에 세우고, 편집이 끝나 편집기가 사라지면 본문으로 돌려보낸다. 이 길을 테이블의 편집 칸 자리(<code>table_editor_host_element</code>)가 만든다. 같은 길을 다이얼로그가 쓴다.</p>
+        </div>
+        <div class="walk side">
+          <div class="code" data-lang="cpp" data-src="src/ui/table_element.cpp:134-163" data-path="src/ui/table_element.cpp" data-start="134"><script type="text/plain">
+        // 편집 중인 칸의 자리다. 앱의 편집기를 담고 초점을 그 안에 가둔다.
+        //
+        // 초점을 옮기는 길은 가둠의 진입·복귀다 (focus-entry-design.md). 편집기가 서면 controller가 본문에 있던
+        // 초점을 거두고 편집기에 세우며, 편집이 끝나 이 자리가 사라지면 본문으로 돌려보낸다 — 앱은 초점을 다루지
+        // 않는다. 같은 길을 dialog가 쓴다.
+        //  - Enter·Esc는 이 자리의 키다. 편집기(텍스트 칸)가 쓰지 않는 Enter가 여기로 올라와 확정이 되고, Esc는 취소다.
+        //    가둠의 Esc(`dismiss_action`)보다 키 처리기가 앞이라 Esc가 두 번 나지 않는다.
+        class table_editor_host_element final : public ui_element
+        {
+        public:
+            table_editor_host_element(ui_element_id id, std::unique_ptr<ui_element> editor, table_cell_ref cell, const table_cell_message_factory& commit,
+                const table_cell_message_factory& cancel, ui_element_id body)
+                : ui_element { std::move(id) }
+            {
+                set_focus_trap(true);
+                set_focus_entry(editor->id());
+                set_focus_return(std::move(body));
+                add_child(std::move(editor));
+                if (cancel != nullptr)
+                    set_dismiss_action([cell, cancel](const ui_action_context&) -> std::vector<input_action> { return { cancel(cell) }; });
+                set_key_handler([cell, commit, cancel](const key_pressed_event& event) -> std::optional<std::vector<input_action>> {
+                    if (event.shortcut_modifier_down() || event.shift)
+                        return std::nullopt;
+                    if (event.key == key_code::enter && commit != nullptr)
+                        return std::vector<input_action> { commit(cell) };
+                    if (event.key == key_code::escape && cancel != nullptr)
+                        return std::vector<input_action> { cancel(cell) };
+                    return std::nullopt;
+                });
+            }
+</script></div>
+          <ol class="walk-steps-src">
+            <li data-lines="134-140" data-title="규칙">편집 칸의 자리가 앱의 편집기를 담고 포커스를 그 안에 가둔다. 편집기가 서면 controller가 본문의 포커스를 편집기로 옮기고, 자리가 사라지면 본문으로 돌려보낸다. 앱은 포커스를 다루지 않는다.</li>
+            <li data-lines="148-153" data-title="가둠">포커스 가둠을 켜고, 진입점은 편집기, 복귀점은 본문으로 정한다. 가둠의 닫기 동작이 <code>cancel_edit</code>다.</li>
+            <li data-lines="154-162" data-title="Enter·Esc">텍스트 칸이 쓰지 않은 Enter가 이 자리로 올라와 확정이 되고, Esc는 취소다. 키 처리기가 가둠의 Esc보다 앞이라 Esc는 한 번만 난다. 수식 키·Shift와 함께면 받지 않는다.</li>
+          </ol>
+        </div>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">편집하는 행은 커서 행이어야 한다</span>가상 리스트는 창에 걸치는 행과 커서 행(그리고 창 밖의 고른 행 64개까지)만 짓는다. 커서가 아닌 행을 편집 중으로 두고 흘리면 편집기가 tree에서 사라질 수 있다. 편집 중에 다른 행을 누르면 그 행의 선택 메시지만 온다. 확정할지 버릴지는 앱이 정한다. 헤더 주석은 IME 조합 중의 Enter·Esc가 조합의 것이라고 적었다(이 문서에서 따로 확인하지 않은 동작).</div></div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head">
+          <h2>결과 확인</h2>
+          <p class="lede">←→가 열을 옮기고, F2가 편집기를 세우고, Enter·Esc가 끝낸 뒤 포커스가 본문으로 돌아와야 한다.</p>
+        </header>
+        <div class="prose">
+          <p>이 문서의 예는 컴파일만 확인했고 실행해 보지는 않았다. 셀 탐색, F2, 편집기의 포커스와 Enter·Esc는 라이브러리의 테스트가 잠근다. 테스트의 <code>editable_config</code>는 이름·작성자 열을 편집할 수 있게 하고 셀 탐색과 편집 설정을 모두 켠 테이블이다.</p>
+        </div>
+        <h3>←→로 셀 커서를 옮기면</h3>
+<div class="code" data-lang="cpp" data-src="tests/table_element_tests.cpp:630-650" data-path="tests/table_element_tests.cpp" data-start="630"><script type="text/plain">
+    luil::interaction_controller controller {};
+    controller.set_tree(published(editable_config(u8"author")));
+    focus_body(controller);
+
+    const auto right { controller.process(press(luil::key_code::arrow_right, 10)) };
+    REQUIRE(message_at<column_intent>(right, 0) != nullptr);
+    REQUIRE(message_at<column_intent>(right, 0)->column == u8"revision");
+    // 리비전 열(250~320)은 창(세로 막대를 뺀 0~184) 밖이라 끝을 맞춰 들인다.
+    REQUIRE(message_at<scroll_x_intent>(right, 1) != nullptr);
+    REQUIRE(message_at<scroll_x_intent>(right, 1)->delta == 136.0f);
+
+    const auto left { controller.process(press(luil::key_code::arrow_left, 20)) };
+    REQUIRE(message_at<column_intent>(left, 0) != nullptr);
+    REQUIRE(message_at<column_intent>(left, 0)->column == u8"name");
+    // 이미 보이는 열은 흘리지 않는다.
+    REQUIRE(left.size() == 1u);
+
+    // 끝 열에서 →는 키만 삼킨다.
+    controller.set_tree(published(editable_config(u8"revision")));
+    REQUIRE(controller.process(press(luil::key_code::arrow_right, 30)).empty());
+}
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>작성자 열에서 →는 <code>move_column(revision)</code>이고, 리비전 열이 창 밖이라 끝을 맞춰 들이는 <code>scroll_horizontal(136)</code>이 함께 온다.</li>
+            <li>←는 <code>move_column(name)</code> 하나만 온다. 이미 보이는 열은 흘리지 않는다.</li>
+            <li>끝 열에서 →는 아무 메시지도 내지 않고 키만 삼킨다.</li>
+          </ul>
+        </div>
+        <h3>F2를 치면</h3>
+<div class="code" data-lang="cpp" data-src="tests/table_element_tests.cpp:669-684" data-path="tests/table_element_tests.cpp" data-start="669"><script type="text/plain">
+TEST_CASE("F2 starts editing an editable cell and nothing else", "[ui][table][edit]")
+{
+    editor_policy policy {};
+    luil::interaction_controller controller { &policy };
+    controller.set_tree(published(editable_config(u8"author")));
+    focus_body(controller);
+    const auto started { controller.process(press(luil::key_code::f2, 10)) };
+    REQUIRE(message_at<cell_intent>(started, 0) != nullptr);
+    REQUIRE(message_at<cell_intent>(started, 0)->verb == u8"begin");
+    REQUIRE(message_at<cell_intent>(started, 0)->cell == luil::table_cell_ref { u8"row-b", u8"author" });
+
+    // 편집할 수 없는 열에서 F2는 앱으로 흐른다.
+    controller.set_tree(published(editable_config(u8"revision")));
+    static_cast<void>(controller.process(press(luil::key_code::f2, 20)));
+    REQUIRE(policy.keys == 1);
+}
+</script></div>
+        <div class="prose">
+          <p>편집할 수 있는 열(작성자)에서는 <code>begin_edit</code>가 커서 행과 열로 온다. 편집할 수 없는 열(리비전)에서는 테이블이 받지 않고 앱 정책으로 흐른다(<code>policy.keys == 1</code>).</p>
+        </div>
+        <h3>편집기가 서면</h3>
+<div class="code" data-lang="cpp" data-src="tests/table_element_tests.cpp:686-717" data-path="tests/table_element_tests.cpp" data-start="686"><script type="text/plain">
+TEST_CASE("An editor takes focus, commits on Enter, cancels on Escape and hands focus back", "[ui][table][edit]")
+{
+    editor_policy policy {};
+    luil::interaction_controller controller { &policy };
+    controller.set_tree(published(editable_config(u8"name")));
+    focus_body(controller);
+
+    luil::table_config editing { editable_config(u8"name") };
+    editing.editing = luil::table_cell_ref { u8"row-b", u8"name" };
+    const std::shared_ptr<const luil::ui_tree> with_editor { published(editing) };
+    REQUIRE(with_editor->duplicate_ids().empty());
+    controller.set_tree(with_editor);
+    REQUIRE(controller.snapshot().focused == luil::ui_element_id { kind_editor, u8"row-b/name" });
+    REQUIRE(controller.snapshot().focused_input == luil::ui_element_id { kind_editor, u8"row-b/name" });
+    // 편집기는 그 칸 자리에 선다.
+    REQUIRE(find(*with_editor, { kind_editor, u8"row-b/name" }).bounds().x == 0.0f);
+
+    const auto committed { controller.process(press(luil::key_code::enter, 10)) };
+    REQUIRE(message_at<cell_intent>(committed, 0) != nullptr);
+    REQUIRE(message_at<cell_intent>(committed, 0)->verb == u8"commit");
+    REQUIRE(message_at<cell_intent>(committed, 0)->cell == luil::table_cell_ref { u8"row-b", u8"name" });
+
+    const auto cancelled { controller.process(press(luil::key_code::escape, 20)) };
+    REQUIRE(cancelled.size() == 1u);
+    REQUIRE(message_at<cell_intent>(cancelled, 0) != nullptr);
+    REQUIRE(message_at<cell_intent>(cancelled, 0)->verb == u8"cancel");
+
+    // 앱이 편집을 끝내면 편집기가 사라지고 초점이 본문으로 돌아온다.
+    controller.set_tree(published(editable_config(u8"name")));
+    REQUIRE(controller.snapshot().focused == luil::ui_element_id { luil::ui_element_kind::virtual_list, u8"files" });
+    REQUIRE(policy.keys == 0);
+}
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>editing</code>을 싣자 포커스(<code>focused</code>)와 입력 대상(<code>focused_input</code>)이 편집기의 자리표(<code>row-b/name</code>)로 간다. 편집기는 그 칸 자리에 선다.</li>
+            <li>Enter는 <code>commit_edit</code>, Esc는 <code>cancel_edit</code>이고 Esc는 메시지가 하나뿐이다.</li>
+            <li>앱이 편집을 끝내 편집기가 사라지면 포커스가 본문으로 돌아온다. 그동안 앱 정책의 키 처리는 한 번도 불리지 않았다(<code>policy.keys == 0</code>).</li>
+          </ul>
+        </div>
+        <div class="prose">
+          <p>편집기에 글자가 들어가지 않거나 편집기가 사라지면 <a class="xref" href="c-table.html#troubleshooting">테이블의 문제 해결 탭</a>의 "편집기에 글자가 들어가지 않거나 편집기가 사라진다"를 본다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head">
+          <h2>다음에 볼 것</h2>
+          <p class="lede">편집기로 쓰는 입력 칸, 트리 열·고정 열과 셀 탐색이 맞물리는 자리로 이어진다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="g-text-input-single.html">한 줄 입력 칸과 폼 만들기</a> — 편집기로 쓰는 칸의 초안·정책·메시지.</li>
+            <li><a class="xref" href="g-table-tree.html">트리 테이블 만들기</a> — 셀 커서가 트리 열에 있을 때만 ←→가 계층 키로 먼저 쓰인다.</li>
+            <li><a class="xref" href="g-table-frozen.html">테이블 앞 열 고정하기</a> — 셀 커서와 F2가 고정 경계 밑의 칸을 들이는 규칙.</li>
+            <li><a class="xref" href="g-table-cell.html">앱이 짓는 테이블 칸 만들기</a> — 편집하지 않는 칸에 element를 넣는 법.</li>
+            <li><a class="xref" href="c-table.html#config">테이블의 설정</a> · <a class="xref" href="c-table.html#events">이벤트</a> · <a class="xref" href="c-table.html#keyboard">키보드·접근성</a> — <code>editing</code>·<code>move_column</code> 필드, 메시지가 나가는 자리, 키 표.</li>
+            <li><a class="xref" href="c-text-input.html#events">한 줄 입력의 이벤트</a> — 편집기가 내는 편집·조합 메시지.</li>
+          </ul>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+<script type="text/plain" id="pre-edit-state" data-prelude>
+#include "luil/text/text_edit.h"
+#include "luil/ui/app_message.h"
+#include "luil/ui/dialog_elements.h"
+#include "luil/ui/table_element.h"
+#include "luil/ui/ui_interaction.h"
+#include <algorithm>
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace sample {
+/*SAMPLE*/
+}
+</script>
+<script type="text/plain" id="pre-edit-build" data-prelude>
+#include "luil/text/text_edit.h"
+#include "luil/ui/app_message.h"
+#include "luil/ui/dialog_elements.h"
+#include "luil/ui/table_element.h"
+#include "luil/ui/ui_interaction.h"
+#include <algorithm>
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace sample {
+// 편집기의 kind와 텍스트 입력 대상이다. 정책이 둘을 잇는다 (text_target_of).
+constexpr luil::ui_element_kind kind_cell_editor { luil::application_element_kind(0) };
+constexpr luil::text_input_target target_cell_editor { 1 };
+
+struct contact_cursor_intent
+{
+    std::u8string key {};
+};
+struct contact_column_intent
+{
+    std::u8string column {};
+};
+// 시작·확정·취소를 한 메시지로 나른다. verb가 갈래다.
+struct contact_edit_intent
+{
+    enum class verb
+    {
+        begin,
+        commit,
+        cancel,
+    };
+    verb what { verb::begin };
+    luil::table_cell_ref cell {};
+};
+// 두 번 누름은 행 키만 준다. 열은 앱의 셀 커서로 정한다.
+struct contact_double_click_intent
+{
+    std::u8string key {};
+};
+struct contact_text_intent
+{
+    luil::text_edit_request request {};
+};
+
+struct contact
+{
+    std::u8string id {};
+    std::u8string name {};
+    std::u8string phone {};
+};
+
+struct contacts_state
+{
+    std::vector<contact> contacts {};
+    // 행은 본문 커서(rows.cursor), 열은 셀 커서(table_config::cell_column)다. 둘 다 앱 상태다.
+    std::u8string cursor {};
+    std::u8string cell_column { u8"name" };
+    // 편집 중인 칸과 편집기의 초안이다.
+    std::optional<luil::table_cell_ref> editing {};
+    luil::text::text_edit_state draft {};
+};
+
+/*SAMPLE*/
+}
+</script>
+<script type="text/plain" id="pre-edit-handle" data-prelude>
+#include "luil/text/text_edit.h"
+#include "luil/ui/app_message.h"
+#include "luil/ui/dialog_elements.h"
+#include "luil/ui/table_element.h"
+#include "luil/ui/ui_interaction.h"
+#include <algorithm>
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace sample {
+// 편집기의 kind와 텍스트 입력 대상이다. 정책이 둘을 잇는다 (text_target_of).
+constexpr luil::ui_element_kind kind_cell_editor { luil::application_element_kind(0) };
+constexpr luil::text_input_target target_cell_editor { 1 };
+
+struct contact_cursor_intent
+{
+    std::u8string key {};
+};
+struct contact_column_intent
+{
+    std::u8string column {};
+};
+// 시작·확정·취소를 한 메시지로 나른다. verb가 갈래다.
+struct contact_edit_intent
+{
+    enum class verb
+    {
+        begin,
+        commit,
+        cancel,
+    };
+    verb what { verb::begin };
+    luil::table_cell_ref cell {};
+};
+// 두 번 누름은 행 키만 준다. 열은 앱의 셀 커서로 정한다.
+struct contact_double_click_intent
+{
+    std::u8string key {};
+};
+struct contact_text_intent
+{
+    luil::text_edit_request request {};
+};
+
+struct contact
+{
+    std::u8string id {};
+    std::u8string name {};
+    std::u8string phone {};
+};
+
+struct contacts_state
+{
+    std::vector<contact> contacts {};
+    // 행은 본문 커서(rows.cursor), 열은 셀 커서(table_config::cell_column)다. 둘 다 앱 상태다.
+    std::u8string cursor {};
+    std::u8string cell_column { u8"name" };
+    // 편집 중인 칸과 편집기의 초안이다.
+    std::optional<luil::table_cell_ref> editing {};
+    luil::text::text_edit_state draft {};
+};
+
+/*SAMPLE*/
+}
+</script>
+<script type="text/plain" id="pre-edit-policy" data-prelude>
+#include "luil/text/text_edit.h"
+#include "luil/ui/app_message.h"
+#include "luil/ui/dialog_elements.h"
+#include "luil/ui/table_element.h"
+#include "luil/ui/ui_interaction.h"
+#include <algorithm>
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace sample {
+// 편집기의 kind와 텍스트 입력 대상이다. 정책이 둘을 잇는다 (text_target_of).
+constexpr luil::ui_element_kind kind_cell_editor { luil::application_element_kind(0) };
+constexpr luil::text_input_target target_cell_editor { 1 };
+
+struct contact_cursor_intent
+{
+    std::u8string key {};
+};
+struct contact_column_intent
+{
+    std::u8string column {};
+};
+// 시작·확정·취소를 한 메시지로 나른다. verb가 갈래다.
+struct contact_edit_intent
+{
+    enum class verb
+    {
+        begin,
+        commit,
+        cancel,
+    };
+    verb what { verb::begin };
+    luil::table_cell_ref cell {};
+};
+// 두 번 누름은 행 키만 준다. 열은 앱의 셀 커서로 정한다.
+struct contact_double_click_intent
+{
+    std::u8string key {};
+};
+struct contact_text_intent
+{
+    luil::text_edit_request request {};
+};
+
+struct contact
+{
+    std::u8string id {};
+    std::u8string name {};
+    std::u8string phone {};
+};
+
+struct contacts_state
+{
+    std::vector<contact> contacts {};
+    // 행은 본문 커서(rows.cursor), 열은 셀 커서(table_config::cell_column)다. 둘 다 앱 상태다.
+    std::u8string cursor {};
+    std::u8string cell_column { u8"name" };
+    // 편집 중인 칸과 편집기의 초안이다.
+    std::optional<luil::table_cell_ref> editing {};
+    luil::text::text_edit_state draft {};
+};
+
+/*SAMPLE*/
+}
+</script>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

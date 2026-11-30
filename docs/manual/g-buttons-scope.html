@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>단축키 범위 고르고 자동 반복 거르기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — 같은 조합을 편집기에서는 굵게, 창에서는 사이드바로 쓰고, 다이얼로그가 떠 있을 때는 확인만 맞게 하며, 누른 채 둔 키는 한 번만 실행한다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-buttons-scope">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>단축키 범위 고르고 자동 반복 거르기</h1>
+      <p class="summary">같은 조합을 편집기에서는 굵게, 창에서는 사이드바로 쓰고, 다이얼로그가 떠 있을 때는 확인 명령만 맞게 한다. 누른 채 둔 키는 한 번만 실행한다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-shortcut.html">단축키</a></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="g-buttons-commands.html">명령표 하나로 단축키 맞추기</a></dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head">
+          <h2>만들 것</h2>
+          <p class="lede">지금 포커스와 가둠에 따라 같은 키가 다른 명령이 되는 정책이다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>지금 상황</th><th>Ctrl+B</th><th>Ctrl+Enter</th></tr></thead>
+            <tbody>
+              <tr><td>편집기에 포커스가 있다</td><td>굵게 (<code>editor.bold</code>)</td><td>아무 일도 없다</td></tr>
+              <tr><td>그 밖의 창</td><td>사이드바 (<code>view.sidebar</code>)</td><td>아무 일도 없다</td></tr>
+              <tr><td>다이얼로그가 떠 있다</td><td>아무 일도 없다</td><td>확인 (<code>dialog.confirm</code>)</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <p>누른 채 둔 키가 자동 반복으로 거듭 와도 명령은 한 번만 실행한다. 저장소의 데모는 범위를 <code>window</code>로만 쓴다 (<code>examples/demo_main.cpp:1462</code>). 이 가이드의 코드는 저장소 예제가 아니라 직접 쓴 것이다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head">
+          <h2>준비할 것</h2>
+          <p class="lede">명령표와 <code>on_key</code>가 이미 서 있고, 편집기를 가리킬 앱 kind 하나가 있어야 한다.</p>
+        </header>
+        <ul>
+          <li><a class="xref" href="g-buttons-commands.html">명령표 하나로 단축키 맞추기</a>를 끝낸 상태다. 명령표와 정책의 <code>on_key</code>, 명령 id를 담는 메시지가 있다고 본다.</li>
+          <li>헤더: <code>luil/ui/commands.h</code> · <code>luil/ui/ui_interaction.h</code> · <code>luil/ui/ui_tree.h</code>.</li>
+          <li>편집기 element의 kind 하나. 앱 kind는 <code>application_element_kind(n)</code>으로 짓는다.</li>
+          <li>라이브러리는 지금 범위를 알지 못한다. 앱이 <code>match_command</code>의 셋째 인자로 고른다.</li>
+        </ul>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head">
+          <h2>단계</h2>
+          <p class="lede">범위가 다른 명령을 표에 두고, <code>on_key</code>에서 범위를 고른다.</p>
+        </header>
+
+        <h3>1. 범위가 다른 명령을 표에 둔다</h3>
+        <div class="code" data-lang="cpp" data-label="범위가 다른 판정용 표 (직접 작성)" data-compile="pre-scope-table"><script type="text/plain">
+// input thread의 정책이 읽는 판정용 표다. 앱 상태(logic thread)를 읽지 않는 정적 값이다.
+[[nodiscard]] const std::vector<luil::app_command>& shortcut_table()
+{
+    static const std::vector<luil::app_command> table {
+        { .id = u8"file.save", .label = u8"저장", .shortcut = { .key = luil::key_code::key_s, .control = true } },
+        { .id = u8"view.sidebar", .label = u8"사이드바", .shortcut = { .key = luil::key_code::key_b, .control = true } },
+        // 편집기에 포커스가 있을 때만 이기는 명령이다 (focused는 window로 물러선다).
+        { .id = u8"editor.bold", .label = u8"굵게", .shortcut = { .key = luil::key_code::key_b, .control = true }, .scope = luil::command_scope::focused },
+        // 다이얼로그(가둠)가 떠 있을 때만 맞는 명령이다 (modal은 window로 물러서지 않는다).
+        { .id = u8"dialog.confirm", .label = u8"확인", .shortcut = { .key = luil::key_code::enter, .control = true }, .scope = luil::command_scope::modal },
+    };
+    return table;
+}
+</script></div>
+        <script type="text/plain" id="pre-scope-table" data-prelude>
+#include "luil/ui/commands.h"
+#include <string>
+#include <vector>
+namespace sample {
+/*SAMPLE*/
+}
+</script>
+        <div class="prose">
+          <ul>
+            <li>Ctrl+B가 두 명령에 걸려 있다. 범위가 다르면 겹침이 아니다. <code>find_conflicts</code>는 같은 범위의 쌍만 겹침으로 센다.</li>
+            <li><code>editor.bold</code>는 <code>focused</code> 범위다. 활성 범위가 <code>focused</code>일 때 먼저 맞고, 맞는 것이 없으면 <code>window</code> 명령으로 물러선다. 그래서 편집기 안에서도 Ctrl+S는 저장이다.</li>
+            <li><code>dialog.confirm</code>은 <code>modal</code> 범위다. 활성 범위가 <code>modal</code>일 때만 맞고 <code>window</code>로 물러서지 않는다. 그래서 다이얼로그 뒤의 Ctrl+B·Ctrl+S는 맞지 않는다.</li>
+            <li>활성 범위가 <code>window</code>면 <code>focused</code>·<code>modal</code> 명령은 보지 않는다.</li>
+            <li>같은 범위 안에서는 <strong>표의 순서</strong>에서 첫 명령이 이긴다. 같은 범위의 겹침은 <code>find_conflicts</code>로 미리 찾는다 (<a class="xref" href="c-shortcut.html#keyboard">겹침 검사</a>).</li>
+          </ul>
+        </div>
+
+        <h3>2. <code>on_key</code>에서 반복을 거르고 지금 범위를 고른다</h3>
+        <div class="walk side">
+          <div class="code" data-lang="cpp" data-label="범위를 고르는 on_key (직접 작성)" data-compile="pre-scope-policy"><script type="text/plain">
+constexpr luil::ui_element_kind kind_editor { luil::application_element_kind(0) };
+
+struct run_command_intent
+{
+    std::u8string id {};
+};
+
+class shortcut_policy final : public luil::interaction_policy
+{
+public:
+    [[nodiscard]] std::vector<luil::input_action> on_key(const luil::ui_tree* tree, const luil::key_pressed_event& event, const luil::interaction_snapshot& snapshot) override
+    {
+        // 누른 채 둔 키의 자동 반복은 한 번만 반응할 명령에서 거른다. match_command는 repeat를 보지 않는다.
+        if (event.repeat)
+            return {};
+        // 범위는 앱이 고른다. 라이브러리는 지금 범위를 알지 못한다.
+        luil::command_scope active { luil::command_scope::window };
+        if (tree != nullptr && tree->focus_trap() != nullptr)
+            active = luil::command_scope::modal;
+        else if (snapshot.focused.kind == kind_editor)
+            active = luil::command_scope::focused;
+        if (const std::optional<std::u8string> id { luil::match_command(shortcut_table(), event, active) }; id.has_value())
+            return { luil::make_app_action(run_command_intent { *id }) };
+        return {};
+    }
+};
+</script></div>
+          <ol class="walk-steps-src">
+            <li data-lines="13-15" data-title="반복 거르기"><code>event.repeat</code>가 참이면 자동 반복으로 온 키라 바로 끝낸다.</li>
+            <li data-lines="16-17" data-title="기본은 window">아무 일이 없으면 창 범위다.</li>
+            <li data-lines="18-19" data-title="가둠이면 modal">가둠이 선 tree면 <code>modal</code>이다. 포커스가 어디 있든 가둠이 먼저다. <code>tree</code>는 없을 수 있어 먼저 확인한다.</li>
+            <li data-lines="20-21" data-title="편집기면 focused">키보드 포커스 element의 kind가 편집기면 <code>focused</code>다.</li>
+            <li data-lines="22-24" data-title="맞추고 메시지 내기">고른 범위로 판정용 표를 맞춘다. 맞으면 id를 담은 메시지 하나를 내고, 맞지 않으면 빈 목록이다.</li>
+          </ol>
+        </div>
+        <script type="text/plain" id="pre-scope-policy" data-prelude>
+#include "luil/ui/commands.h"
+#include "luil/ui/ui_interaction.h"
+#include "luil/ui/ui_tree.h"
+#include <optional>
+#include <string>
+#include <vector>
+namespace sample {
+[[nodiscard]] const std::vector<luil::app_command>& shortcut_table();
+/*SAMPLE*/
+}
+</script>
+        <div class="prose">
+          <ul>
+            <li>가둠은 <code>ui_tree::focus_trap()</code>으로 안다. 키보드 포커스는 <code>interaction_snapshot::focused</code>의 kind로 안다.</li>
+            <li><code>key_pressed_event::repeat</code>는 누르고 있는 동안의 자동 반복이다. <code>match_command</code>는 <code>repeat</code>를 보지 않고 controller도 거르지 않는다(열린 메뉴의 Enter만 예외다). 헤더 주석이 한 번만 반응할 단축키가 거른다고 앱 몫으로 둔 칸이다.</li>
+            <li>위 코드는 반복으로 온 키를 모두 버린다. "확대"처럼 반복이 뜻이 있는 명령이 있으면 이 줄을 빼거나, 판정 뒤에서 명령마다 거른다.</li>
+            <li>다이얼로그 뒤의 문서가 Ctrl+Z로 되돌아가지 않게 하는 길은 둘이다. <code>modal</code>을 넘겨 <code>window</code> 명령이 맞지 않게 하거나, 데모의 탭 페이지(<code>tabs_page::route_key</code>)처럼 가둠이 서면 아예 맞추지 않는다 (<code>examples/demo/tabs_page.cpp:616</code>, <a class="xref" href="undo.html#s8">앱 수준 실행 취소의 명령표와 키 경로</a>).</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head">
+          <h2>결과 확인</h2>
+          <p class="lede">범위 규칙은 테스트가 잠근다. 위 예제는 컴파일만 확인했고 돌려 보지는 않았다.</p>
+        </header>
+        <div class="code" data-lang="cpp" data-src="tests/command_tests.cpp:6-24" data-path="tests/command_tests.cpp" data-start="6"><script type="text/plain">
+TEST_CASE("Command matching respects focused overrides modal isolation and disabled state", "[ui][commands]")
+{
+    std::vector<luil::app_command> commands {
+        { u8"window", u8"Window", { luil::key_code::key_a, true }, luil::command_scope::window },
+        { u8"focus", u8"Focus", { luil::key_code::key_a, true }, luil::command_scope::focused },
+        { u8"modal", u8"Modal", { luil::key_code::key_a, true }, luil::command_scope::modal }
+    };
+    const luil::key_pressed_event key { luil::key_code::key_a, true };
+    REQUIRE(luil::match_command(commands, key, luil::command_scope::focused) == u8"focus");
+    REQUIRE(luil::match_command(commands, key, luil::command_scope::modal) == u8"modal");
+    commands[2].enabled = false;
+    REQUIRE(luil::match_command(commands, key, luil::command_scope::modal).has_value() == false);
+    commands[1].enabled = false;
+    REQUIRE(luil::match_command(commands, key, luil::command_scope::focused) == u8"window");
+    REQUIRE(luil::find_conflicts(commands).empty());
+    commands.push_back(commands[0]);
+    commands.back().id = u8"duplicate";
+    REQUIRE(luil::find_conflicts(commands).size() == 1u);
+}
+</script></div>
+        <div class="prose">
+          <p>같은 Ctrl+A 셋이 범위만 다르다. 테스트가 잠근 값은 이렇다.</p>
+        </div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>해 본 것</th><th>나온 것</th></tr></thead>
+            <tbody>
+              <tr><td>범위 <code>focused</code>로 맞춤</td><td><code>focus</code></td></tr>
+              <tr><td>범위 <code>modal</code>로 맞춤</td><td><code>modal</code></td></tr>
+              <tr><td><code>modal</code> 명령을 끄고 범위 <code>modal</code>로 맞춤</td><td>없음. <code>window</code> 명령이 있어도 물러서지 않는다.</td></tr>
+              <tr><td><code>focused</code> 명령까지 끄고 범위 <code>focused</code>로 맞춤</td><td><code>window</code>. <code>window</code>로 물러선다.</td></tr>
+              <tr><td>범위만 다른 같은 조합 셋의 <code>find_conflicts</code></td><td>겹침 없음</td></tr>
+              <tr><td>같은 범위에 같은 조합을 하나 더 넣음</td><td>겹침 한 쌍</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <p>이 가이드의 표와 정책으로 읽으면 편집기 포커스에서 Ctrl+B는 <code>editor.bold</code>, 그 밖의 창에서는 <code>view.sidebar</code>, 다이얼로그가 떠 있으면 아무 일도 없다. 위 규칙에서 따라 나오는 결론이다. 같은 조합의 두 명령 가운데 엉뚱한 것이 실행되면 <a class="xref" href="c-shortcut.html#troubleshooting">단축키 문제 해결</a>을 본다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head">
+          <h2>다음에 볼 것</h2>
+          <p class="lede">겹침 검사, 편집기 안의 단축키, 가둠을 세우는 법을 이어서 본다.</p>
+        </header>
+        <ul>
+          <li><a class="xref" href="g-buttons-rebind.html">단축키를 사용자가 다시 정하게 하기</a> — 사용자 재정의까지 겹침을 검사한다.</li>
+          <li><a class="xref" href="c-shortcut.html#keyboard">단축키 키보드·접근성</a> — 키 처리 순서와 겹침 검사.</li>
+          <li><a class="xref" href="c-rich-text-editor.html">리치 텍스트 에디터</a> — 편집기가 <code>focused</code> 범위 명령을 자기 키 처리기에서 맞추는 예다.</li>
+          <li><a class="xref" href="g-dialogs-modal.html">내용을 직접 짓는 다이얼로그 만들기</a> — 가둠(<code>focus_trap</code>)을 세우는 쪽.</li>
+          <li><a class="xref" href="undo.html#s8">앱 수준 실행 취소의 명령표와 키 경로</a></li>
+        </ul>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

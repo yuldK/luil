@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>행마다 체크박스 달기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — 리스트 설정에는 체크 칸이 없다. 테이블의 check_column으로 행마다 체크박스를 달고, 계층의 일부 켜짐은 aggregate_check로 모아 check_state_of가 답하게 만든다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-lists-check">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>행마다 체크박스 달기</h1>
+      <p class="summary">행마다 앞에 체크박스를 둔 테이블을 만든다. 상태와 다음 상태는 앱이 정하고, 폴더 행의 일부 켜짐은 자식의 상태를 모아 답한다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-table.html">테이블</a> · <a class="xref" href="c-checkbox.html">체크박스</a> · <a class="xref" href="c-tree-table.html">트리 테이블</a></dd></div>
+        <div><dt>예제 소스</dt><dd><code>examples/demo/workbench_page.cpp</code> · <code>examples/demo/workbench_page.h</code> · <code>tests/table_element_tests.cpp</code> · <code>tests/check_element_tests.cpp</code> · <code>tests/workbench_page_tests.cpp</code></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="g-table-minimal.html">가장 작은 테이블 만들기</a></dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head">
+          <h2>만들 것</h2>
+          <p class="lede">리스트에는 체크 칸이 없다. 행마다 체크박스를 두는 길은 테이블의 체크 열이다.</p>
+        </header>
+        <div class="prose">
+          <p>데모 작업대의 변경 테이블이다. 경로 열의 칸마다 앞에 체크박스가 서고, 체크는 그 변경을 스테이지했는지를 나타낸다. 체크박스를 누르면 그 행의 스테이지가 뒤집힌다. 행을 두 번 눌러도 같은 메시지가 가고, 포커스가 본문에 있을 때 Space를 쳐도 커서 행이 뒤집힌다.</p>
+          <p><code>list_config</code>와 <code>virtual_list_config</code>에는 체크 칸이 없다. 체크 열은 <code>table_config</code>의 <code>check_column</code>·<code>check_state_of</code>·<code>toggle_check</code>가 만든다. 이 가이드는 그 셋을 달고, 폴더가 있는 계층에서 폴더의 상태를 자식에서 모으는 길까지 만든다.</p>
+        </div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>값</th><th>드는 쪽</th><th>테이블에 싣는 자리</th></tr></thead>
+            <tbody>
+              <tr><td>행의 켜짐 (켜짐·꺼짐·일부 켜짐)</td><td>앱</td><td><code>check_state_of(row, index)</code>가 답한다</td></tr>
+              <tr><td>누르면 무엇이 되는가</td><td>앱의 <code>handle</code></td><td><code>toggle_check(행 키)</code>가 낸 메시지를 앱이 받는다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout key"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">라이브러리는 체크를 위아래로 전파하지 않는다</span>폴더의 일부 켜짐은 앱이 자식들의 상태를 <code>aggregate_check</code>로 모아 <code>check_state::mixed</code>로 답한다. 폴더를 눌렀을 때 아래 잎 전부를 바꾸는 일도 앱의 몫이다. 일부 켜짐을 눌렀을 때 무엇이 될지도 앱이 정한다. 보통은 켜짐이다.</div></div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head">
+          <h2>준비할 것</h2>
+          <p class="lede">체크를 달 테이블, 행마다의 켜짐을 든 앱 상태, 누름을 받는 <code>handle</code>이 필요하다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><strong>먼저 끝낼 것.</strong> 열과 행 모델을 단 테이블은 <a class="xref" href="g-table-minimal.html">가장 작은 테이블 만들기</a>에 있다.</li>
+            <li><strong>헤더.</strong> <code>luil/ui/table_element.h</code>(<code>check_column</code> 등)와 <code>luil/ui/check_element.h</code>(<code>check_state</code>와 <code>aggregate_check</code>)다. 계층 모델은 <code>luil/ui/item_model.h</code>의 <code>tree_node</code>를 쓴다.</li>
+            <li><strong>앱 상태.</strong> 행마다 켜짐 하나다. 이 예는 변경마다 <code>staged</code> 하나를 든다. 폴더의 값은 저장하지 않고 자식에서 모아 답한다.</li>
+            <li><strong>메시지.</strong> 체크 칸을 눌렀을 때 오는 메시지 하나다. 어느 행인지를 행 키로 싣는다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head">
+          <h2>단계</h2>
+          <p class="lede">체크 열을 정하고, 눌렀을 때의 다음 상태를 앱이 정한 뒤, 계층이면 폴더의 상태를 모으고 전파한다.</p>
+        </header>
+
+        <h3>1. 체크 열을 정하고 상태와 메시지를 단다</h3>
+        <div class="prose"><p>앱의 변경 한 건과 체크 칸을 눌렀을 때의 메시지다. 변경은 <code>staged</code> 하나로 켜짐을 든다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.h:41-48" data-path="examples/demo/workbench_page.h" data-start="41"><script type="text/plain">
+    // 변경 하나다 (앱의 모델). 버린 행을 되돌리는 메시지에도 실린다.
+    struct workbench_change
+    {
+        std::u8string path {};
+        std::u8string status {};
+        int size { 0 };
+        bool staged { false };
+    };
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.h:101-105" data-path="examples/demo/workbench_page.h" data-start="101"><script type="text/plain">
+    // 체크 칸을 눌렀다 (그 행의 스테이지를 뒤집는다).
+    struct workbench_change_check_intent
+    {
+        std::u8string key {};
+    };
+</script></div>
+        <div class="prose"><p>테이블 설정에서 체크를 둘 열의 키를 <code>check_column</code>에 준다. 상태는 <code>check_state_of</code>가 행마다 답하고, 눌렀을 때의 메시지는 <code>toggle_check</code>가 짓는다. 이 예의 체크 열은 경로 열이고, 행의 키가 곧 경로다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1247-1252" data-path="examples/demo/workbench_page.cpp" data-start="1247"><script type="text/plain">
+        table.check_column = u8"path";
+        table.check_state_of = [changes](const luil::virtual_list_item& row, std::size_t) {
+            const auto found { std::find_if(changes.begin(), changes.end(), [&row](const change& item) { return item.path == row.key; }) };
+            return found != changes.end() && found->staged ? luil::check_state::checked : luil::check_state::unchecked;
+        };
+        table.toggle_check = [](const std::u8string& key) { return luil::make_app_action(workbench_change_check_intent { key }); };
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>check_state_of</code>가 없으면 체크박스가 서지 않는다. <code>toggle_check</code>만 없으면 체크박스는 서지만 눌리지 않는다.</li>
+            <li>상태는 켜짐·꺼짐·일부 켜짐(<code>check_state::mixed</code>) 셋이다. 이 예는 변경이 평평해서 켜짐과 꺼짐만 답한다.</li>
+            <li>체크박스의 이름은 행의 <code>label</code>이다. 라벨이 칸 밖에 있기 때문이다.</li>
+            <li>데모는 같은 메시지를 행의 두 번 누름(<code>rows.double_click</code>)에도 잇는다. 그 길은 <a class="xref" href="g-lists-activate.html">두 번 누름과 Enter로 항목 열기</a>에 있다.</li>
+          </ul>
+        </div>
+
+        <h3>2. 눌렀을 때 다음 상태를 앱이 정한다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:659-664" data-path="examples/demo/workbench_page.cpp" data-start="659"><script type="text/plain">
+        if (const auto* const check { message.get<workbench_change_check_intent>() }; check != nullptr)
+        {
+            if (const auto found { find_change(check->key) }; found != changes_.end())
+                stage_changes(u8"스테이지 바꿈", { found->path }, found->staged == false);
+            return true;
+        }
+</script></div>
+        <div class="prose">
+          <p>체크 칸은 켜짐과 꺼짐을 따로 말하지 않고 눌렸다는 메시지만 낸다. 앱이 행의 지금 상태에서 다음 상태를 정한다. 이 앱은 지금의 반대(<code>found->staged == false</code>)로 둔다. 일부 켜짐을 눌렀을 때 무엇이 될지도 같은 자리에서 정한다. 보통은 켜짐이다. 그것이 Windows 탐색기와 Qt의 기본이다.</p>
+          <p>데모는 이 변경을 실행 취소 걸음으로 쌓아 <code>stage_changes</code>로 적용한다. 쌓는 일은 이 가이드의 범위가 아니다. 실행 취소의 규칙은 <a class="xref" href="undo.html">실행 취소</a>에 있다.</p>
+        </div>
+        <div class="callout"><i class="ci" aria-hidden="true">&#xEA74;</i><div><span class="ttl">체크 칸의 키보드와 포커스 규칙</span>체크박스는 Tab의 자리가 아니다. 눌러도 포커스가 본문 리스트에 남는다. 체크박스가 포커스를 가져가면 그 뒤의 ↓가 테이블의 키가 아니게 되기 때문이다. Space는 커서 행의 <code>toggle_check</code>다. Shift·Ctrl·Alt·Meta와 함께 치면 체크가 아니다. 본문이 <code>rows.activate</code>를 쓰면 Space는 실행 키라서 체크까지 오지 않는다. 비활성 행은 체크박스가 흐리고 눌리지 않으며, 커서가 비활성 행이면 Space는 키만 삼킨다. 이 규칙의 전체는 <a class="xref" href="g-table-check.html">테이블 체크 열 만들기</a>와 <a class="xref" href="c-table.html#keyboard">테이블의 키보드·접근성 탭</a>에 있다.</div></div>
+
+        <h3>3. 계층이면 자식의 상태를 모아 폴더의 상태를 답한다</h3>
+        <div class="prose">
+          <p>폴더가 있는 계층에서는 폴더 행의 체크를 자식에서 모은다. 모으는 규칙은 <code>aggregate_check</code>가 정한다. 모두 켜졌으면 켜짐, 모두 꺼졌으면 꺼짐, 그 밖(섞였거나 일부 켜짐인 자식이 있다)은 일부 켜짐이고, 자식이 없으면 꺼짐이다. 손주가 섞여 있어 자식 하나가 일부 켜짐이면 부모도 일부 켜짐이다. 테스트가 이 규칙을 잠근다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/check_element_tests.cpp:133-148" data-path="tests/check_element_tests.cpp" data-start="133"><script type="text/plain">
+TEST_CASE("A parent check aggregates its children", "[ui][check]")
+{
+    using luil::check_state;
+    REQUIRE(luil::aggregate_check({}) == check_state::unchecked);
+    const std::vector<check_state> all_on { check_state::checked, check_state::checked };
+    REQUIRE(luil::aggregate_check(all_on) == check_state::checked);
+    const std::vector<check_state> all_off { check_state::unchecked, check_state::unchecked };
+    REQUIRE(luil::aggregate_check(all_off) == check_state::unchecked);
+    const std::vector<check_state> some { check_state::checked, check_state::unchecked };
+    REQUIRE(luil::aggregate_check(some) == check_state::mixed);
+    // 일부 상태인 자식이 하나라도 있으면 부모도 일부다 (손주가 섞였다).
+    const std::vector<check_state> nested { check_state::checked, check_state::mixed };
+    REQUIRE(luil::aggregate_check(nested) == check_state::mixed);
+    const std::vector<check_state> lone_mixed { check_state::mixed };
+    REQUIRE(luil::aggregate_check(lone_mixed) == check_state::mixed);
+}
+</script></div>
+        <div class="prose">
+          <p>저장소에는 이 모으기를 계층 위에서 한 예가 없어 직접 썼다. 잎은 켠 집합에 있으면 켜짐이고, 가지는 자식들의 상태를 모은다. 결과를 키마다 적어 두면 테이블의 <code>check_state_of</code>가 행 키로 읽는다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-label="계층 위의 세 상태 집계 (직접 작성)" data-compile="pre-check"><script type="text/plain">
+// 잎은 켠 집합에 있으면 켜짐이고, 가지는 자식들의 상태를 모은다 (aggregate_check).
+// 결과를 키마다 적어 두면 테이블의 check_state_of가 행 키로 읽는다.
+luil::check_state collect_checks(const luil::tree_node& node, const std::unordered_set<std::u8string>& checked, std::unordered_map<std::u8string, luil::check_state>& states)
+{
+    luil::check_state state { checked.contains(node.key) ? luil::check_state::checked : luil::check_state::unchecked };
+    if (node.children.empty() == false)
+    {
+        std::vector<luil::check_state> children {};
+        children.reserve(node.children.size());
+        for (const luil::tree_node& child : node.children)
+            children.push_back(collect_checks(child, checked, states));
+        state = luil::aggregate_check(children);
+    }
+    states[node.key] = state;
+    return state;
+}
+
+// frame마다 뿌리마다 모아 키별 상태표를 만든다.
+std::unordered_map<std::u8string, luil::check_state> build_states(const std::vector<luil::tree_node>& roots, const std::unordered_set<std::u8string>& checked)
+{
+    std::unordered_map<std::u8string, luil::check_state> states {};
+    for (const luil::tree_node& root : roots)
+        collect_checks(root, checked, states);
+    return states;
+}
+</script></div>
+        <script type="text/plain" id="pre-check" data-prelude>
+#include "luil/ui/check_element.h"
+#include "luil/ui/item_model.h"
+#include "luil/ui/table_element.h"
+#include <string>
+#include <unordered_map>
+#include <unordered_set>
+#include <utility>
+#include <vector>
+namespace sample {
+/*SAMPLE*/
+}
+</script>
+        <div class="prose">
+          <p>앱 상태는 켠 <strong>잎</strong>의 집합 하나다. 폴더의 값은 어디에도 저장하지 않는다. 자식이 바뀌어도 폴더 값이 그대로 남아 어긋나기 때문이다. 자식을 아직 불러오지 않은 노드(<code>node_load::unloaded</code>)는 <code>children</code>이 비어 있어 이 함수가 잎으로 센다. 지연 로딩 트리에 쓰려면 불러오지 않은 가지의 값을 따로 정한다.</p>
+        </div>
+
+        <h3>4. 폴더를 누르면 아래 잎 전부를 바꾼다</h3>
+        <div class="prose">
+          <p>체크 칸을 누르면 행 키가 온다. 앱은 그 키의 지금 상태에서 다음 값을 정한다. 켜짐이 아니면(꺼짐이나 일부 켜짐) 켜고, 켜짐이면 끈다. 가지를 누르면 그 아래 잎 전부가 같은 값이 된다. 라이브러리는 이 전파를 하지 않으므로 앱이 한다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-label="폴더를 누르면 아래 잎 전부를 바꾼다 (직접 작성)" data-compile="pre-check"><script type="text/plain">
+// 가지를 누르면 그 아래 잎 전부가 같은 값이 된다.
+void set_checked(const luil::tree_node& node, const bool on, std::unordered_set<std::u8string>& checked)
+{
+    if (node.children.empty())
+    {
+        if (on)
+            checked.insert(node.key);
+        else
+            checked.erase(node.key);
+        return;
+    }
+    for (const luil::tree_node& child : node.children)
+        set_checked(child, on, checked);
+}
+
+// 체크 칸을 눌렀다 (toggle_check(행 키)). 켜짐이 아니면 켜고, 켜짐이면 끈다.
+void apply_toggle(const luil::tree_node& node, const std::unordered_map<std::u8string, luil::check_state>& states, std::unordered_set<std::u8string>& checked)
+{
+    const auto found { states.find(node.key) };
+    const bool on { found == states.end() || found->second != luil::check_state::checked };
+    set_checked(node, on, checked);
+}
+</script></div>
+        <div class="prose">
+          <p>이 두 함수는 앱의 <code>handle</code>이 메시지를 받은 자리에서 부른다. 행 키로 노드를 찾는 일은 앱이 한다. 지연 로딩 트리의 <code>find_node</code>가 그 예다.</p>
+        </div>
+
+        <h3>5. 모은 상태를 체크 열에 싣는다</h3>
+        <div class="prose">
+          <p>3단계에서 모은 표를 <code>check_state_of</code>가 행 키로 읽게 한다. 표는 frame마다 만들어 값으로 잡는다. 이 계산은 frame마다 모델 크기에 비례해 돈다. <code>toggle_check</code>가 내는 메시지의 형식은 앱이 정한다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-label="상태표를 체크 열에 싣는다 (직접 작성)" data-compile="pre-check"><script type="text/plain">
+struct folder_check_intent
+{
+    std::u8string key {};
+};
+
+// 키는 행 키(tree_node::key)다. 표에 없는 행은 꺼짐으로 본다.
+void configure_checks(luil::table_config& table, std::unordered_map<std::u8string, luil::check_state> states)
+{
+    table.check_column = u8"name";
+    table.check_state_of = [states = std::move(states)](const luil::virtual_list_item& row, std::size_t) {
+        const auto found { states.find(row.key) };
+        return found != states.end() ? found->second : luil::check_state::unchecked;
+    };
+    table.toggle_check = [](const std::u8string& key) { return luil::make_app_action(folder_check_intent { key }); };
+}
+</script></div>
+        <div class="prose">
+          <p>직접 쓴 세 예제는 공개 헤더에 대고 컴파일되는지만 확인했다(<code>-fsyntax-only</code>). 실제로 띄워 눌러 본 것은 아니다. <code class="free">folder_check_intent</code>와 열 키 <code class="free">name</code>은 앱이 정하는 이름이다. 체크 열이 계층의 트리 열과 같은 열이면 체크박스는 들여쓰기와 삼각형 뒤에 선다. 그 조합은 <a class="xref" href="c-tree-table.html#overview">트리 테이블의 개요</a>를 본다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head">
+          <h2>결과 확인</h2>
+          <p class="lede">체크박스가 행의 상태를 그리고, 눌러도 포커스가 본문에 남고, 폴더가 일부 켜짐을 보이는지 본다.</p>
+        </header>
+        <div class="prose">
+          <p>이 가이드를 쓰면서 데모를 실행해 보지는 않았다. 아래는 테스트로 잠긴 동작이다. 데모 작업대에서는 체크박스를 눌러 스테이지 개수가 오르내리는지, 체크박스를 누른 뒤에도 ↓가 테이블의 커서를 옮기는지, 본문에서 Space로 커서 행이 뒤집히는지를 본다.</p>
+          <ul>
+            <li><strong>테이블의 체크 열.</strong> 행마다 체크박스가 서고 일부 켜짐은 <code>mixed</code>로 읽힌다. 체크박스의 이름은 행의 이름이다. 체크박스는 Tab의 자리가 아니고, 눌러도 포커스는 본문 리스트에 남으며, 본문이 Space를 실행 키로 쓰지 않으면 Space는 커서 행의 <code>toggle_check</code>를 낸다.</li>
+            <li><strong>집계 규칙.</strong> 모두 켜짐, 모두 꺼짐, 섞임, 손주가 섞인 경우, 일부 켜짐 하나뿐인 경우를 테스트가 잠근다 (3단계의 발췌).</li>
+            <li><strong>데모의 눌림.</strong> 체크 메시지를 받으면 그 행의 스테이지가 바뀐다.</li>
+          </ul>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/table_element_tests.cpp:594-626" data-path="tests/table_element_tests.cpp" data-start="594"><script type="text/plain">
+TEST_CASE("The check column shows each row's state and toggles without stealing focus", "[ui][table][check]")
+{
+    luil::table_config config { make_config() };
+    config.check_column = u8"name";
+    config.check_state_of = [](const luil::virtual_list_item& row, std::size_t) {
+        return row.key == u8"row-a" ? luil::check_state::mixed : row.key == u8"row-b" ? luil::check_state::checked : luil::check_state::unchecked;
+    };
+    config.toggle_check = [](const std::u8string& row) { return luil::make_app_action(resize_end_intent { row }); };
+    const std::shared_ptr<const luil::ui_tree> tree { published(config) };
+    REQUIRE(tree->duplicate_ids().empty());
+
+    const luil::ui_element& mixed { find(*tree, { luil::ui_element_kind::check, part(u8"row-a") }) };
+    REQUIRE(mixed.accessibility().mixed);
+    REQUIRE(mixed.accessibility().name == u8"row-a");
+    REQUIRE(find(*tree, { luil::ui_element_kind::check, part(u8"row-b") }).accessibility().checked == true);
+    REQUIRE(mixed.tab_stop() == false);
+
+    luil::interaction_controller controller {};
+    controller.set_tree(tree);
+    const luil::rect_f box { mixed.bounds() };
+    static_cast<void>(controller.process(luil::pointer_pressed_event { box.x + 10.0f, box.y + box.height / 2.0f, luil::pointer_button::left, at(0) }));
+    const auto clicked { controller.process(luil::pointer_released_event { box.x + 10.0f, box.y + box.height / 2.0f, luil::pointer_button::left, at(5) }) };
+    REQUIRE(message_at<resize_end_intent>(clicked, 0) != nullptr);
+    REQUIRE(message_at<resize_end_intent>(clicked, 0)->column == u8"row-a");
+    REQUIRE(controller.snapshot().focused == luil::ui_element_id { luil::ui_element_kind::virtual_list, u8"files" });
+
+    // 본문이 Space를 실행 키로 쓰지 않으므로 Space는 커서 행의 체크다.
+    config.rows.cursor = u8"row-c";
+    controller.set_tree(published(config));
+    const auto spaced { controller.process(luil::key_pressed_event { luil::key_code::space, false, false, false, false, at(20) }) };
+    REQUIRE(message_at<resize_end_intent>(spaced, 0) != nullptr);
+    REQUIRE(message_at<resize_end_intent>(spaced, 0)->column == u8"row-c");
+}
+</script></div>
+        <div class="code" data-lang="cpp" data-src="tests/workbench_page_tests.cpp:304-307" data-path="tests/workbench_page_tests.cpp" data-start="304"><script type="text/plain">
+    // 체크 칸 하나, 전체 체크, 한 행 버리기, 열 폭을 차례로 한다.
+    REQUIRE(page.handle(luil::app_message { demo::workbench_change_check_intent { u8"trunk/src/ui/list.cpp" } }));
+    const std::vector<bool> after_check { staged_of(page) };
+    REQUIRE(after_check != first_staged);
+</script></div>
+        <div class="prose">
+          <p>폴더의 일부 켜짐은 이 가이드의 직접 쓴 예제로만 확인했고, 저장소의 테스트가 계층 위의 모으기와 전파를 잠그지는 않는다. 체크 칸이 보이지 않거나 Space가 체크하지 않거나 호버나 포커스가 엉뚱한 칸으로 가면 <a class="xref" href="c-table.html#troubleshooting">테이블의 문제 해결 탭</a>을, 일부 켜짐이 그려지지 않거나 부모가 자식과 어긋나면 <a class="xref" href="c-checkbox.html#troubleshooting">체크박스의 문제 해결 탭</a>을 본다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head">
+          <h2>다음에 볼 것</h2>
+          <p class="lede">테이블 쪽 규칙과 일부 켜짐의 단독 체크, 계층과의 조합으로 이어진다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="g-table-check.html">테이블 체크 열 만들기</a> — 테이블 쪽의 체크 열 규칙을 따로 본다.</li>
+            <li><a class="xref" href="g-choices-mixed.html">일부 켜짐이 있는 모두 선택 체크 만들기</a> — 체크박스 하나가 자식의 일부 켜짐을 그린다.</li>
+            <li><a class="xref" href="g-lists-lazy.html">트리 뷰의 자식을 지연 로딩하기</a> — 체크를 달 계층을 만드는 길.</li>
+            <li><a class="xref" href="g-table-tree.html">트리 테이블 만들기</a> — 테이블 한 열에 계층을 그린다.</li>
+            <li><a class="xref" href="g-lists-select.html">단일 선택과 여러 선택 다루기</a> — 체크와 따로 가는 행의 선택.</li>
+            <li><a class="xref" href="c-table.html#config">테이블의 설정</a> · <a class="xref" href="c-table.html#keyboard">키보드·접근성</a> — <code>check_column</code>의 선언 원문과 키 표.</li>
+            <li><a class="xref" href="c-checkbox.html#config">체크박스의 설정</a> — <code>check_state</code>와 <code>aggregate_check</code>의 선언 원문.</li>
+          </ul>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

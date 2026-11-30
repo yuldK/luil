@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>탭에 배지와 상태 표시 달기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — 탭 이름 뒤에 tab_badge로 개수와 심각도를, tab_indicator로 저장하지 않음 점과 진행 호를 달고, description을 적어 보조 기술이 읽게 한다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-tabs-badges">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>탭에 배지와 상태 표시 달기</h1>
+      <p class="summary">탭 이름 뒤에 읽지 않은 개수 같은 배지를, 아이콘 모서리나 닫기 버튼 자리에 저장하지 않음 점과 진행 호를 단다. 점의 뜻은 앱만 아니까 <code>description</code>을 적어야 보조 기술이 읽는다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-tab.html">탭</a> · <a class="xref" href="c-badge.html">배지</a></dd></div>
+        <div><dt>예제 소스</dt><dd><code>examples/demo/tabs_page.cpp</code> · <code>tests/tab_bar_element_tests.cpp</code> · <code>tests/tab_bar_style_tests.cpp</code></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="g-tabs-basic.html">탭 바 만들기</a></dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head">
+          <h2>만들 것</h2>
+          <p class="lede">탭마다 배지나 표시가 하나씩 붙고, 보조 기술은 탭 이름 뒤에 그 말을 이어 읽는다.</p>
+        </header>
+        <div class="prose">
+          <p>데스크톱 데모의 탭 페이지는 탭마다 네 가지 꼴을 번갈아 보인다. 배지(<code>tab_badge</code>)는 이름 뒤의 개수나 심각도이고, 표시(<code>tab_indicator</code>)는 점·고리·진행 호·글리프 같은 작은 기호다. 둘은 별개여서 한 탭에 함께 달 수도 있다.</p>
+        </div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>탭 순서를 4로 나눈 나머지</th><th>무엇을 단다</th><th>보조 기술이 읽는 말</th></tr></thead>
+            <tbody>
+              <tr><td>0</td><td>개수 배지 "3"</td><td>탭 이름, "바뀐 곳 3개"</td></tr>
+              <tr><td>1</td><td>중립 색의 점 표시</td><td>탭 이름, "저장하지 않음"</td></tr>
+              <tr><td>2</td><td>글이 없는 오류 배지 (글리프만 든 알약)</td><td>탭 이름, "오류 있음"</td></tr>
+              <tr><td>3</td><td>진행 호 표시</td><td>탭 이름, "불러오는 중"</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <p>위 표의 읽는 말은 2단계의 규칙에 데모의 설정을 넣어 얻은 값이다. 데모를 돌려 스크린 리더로 확인한 것은 아니다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head">
+          <h2>준비할 것</h2>
+          <p class="lede">탭 바와, 어느 탭에 무엇을 달지 아는 앱 상태가 필요하다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li>먼저 <a class="xref" href="g-tabs-basic.html">탭 바 만들기</a>를 끝낸다. 배지와 표시는 <code>tab_item</code>의 필드라서 탭 목록을 짓는 자리에서 단다.</li>
+            <li>배지와 표시의 값은 앱이 든다. 개수, 저장하지 않은 변경, 불러오는 중 같은 상태는 앱만 안다. 탭 바는 받은 값을 그리고 읽힐 뿐이다. 데모는 데모용으로 탭 순서로 네 꼴을 돌려 가며 단다.</li>
+            <li>헤더는 <code>luil/ui/tab_bar_element.h</code>다. 색조(<code>badge_tone</code>)는 <code>luil/ui/badge_element.h</code>에 있고 <code>tab_bar_element.h</code>가 가져온다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head">
+          <h2>단계</h2>
+          <p class="lede">탭 항목에 배지나 표시를 달고, 읽힐 말을 적고, 자리와 움직임을 안다.</p>
+        </header>
+
+        <h3>1. 탭 항목에 배지나 표시를 단다</h3>
+        <div class="prose"><p>탭 목록을 지으면서 <code>tab_item</code>의 <code>badge</code>나 <code>indicator</code>에 값을 넣는다. 둘 다 <code>std::optional</code>이라 넣지 않으면 없다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/tabs_page.cpp:288-304" data-path="examples/demo/tabs_page.cpp" data-start="288"><script type="text/plain">
+            // 배지와 상태 표시를 차례로 보인다 — 개수 배지, 저장하지 않음 점, 심각도 배지, 불러오는 중.
+            //  - 점과 진행의 뜻은 앱만 알아 설명이 없으면 보조 기술에 읽히지 않는다. 그래서 적는다.
+            switch (index % 4)
+            {
+            case 0:
+                item.badge = luil::tab_badge { .text = u8"3", .description = u8"바뀐 곳 3개" };
+                break;
+            case 1:
+                item.indicator = luil::tab_indicator { .kind = luil::tab_indicator_kind::dot, .tone = luil::badge_tone::neutral, .description = u8"저장하지 않음" };
+                break;
+            case 2:
+                item.badge = luil::tab_badge { .tone = luil::badge_tone::error, .description = u8"오류 있음" };
+                break;
+            default:
+                item.indicator = luil::tab_indicator { .kind = luil::tab_indicator_kind::busy, .description = u8"불러오는 중" };
+                break;
+            }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>tab_badge</code>의 <code>text</code>는 적을 글이다("3", "99+" 같은 것). 비어 있으면 글 없는 상태 점이고, 심각도(<code>warning</code>·<code>error</code>)는 점 대신 글리프만 든 알약이다. <code>tone</code>의 기본값은 <code>accent</code>다.</li>
+            <li><code>tab_badge</code>의 <code>glyph</code>는 글 앞에 붙일 앱의 아이콘 글리프(codicon)다. <code>neutral</code>과 <code>accent</code>에서만 쓴다. <code>warning</code>·<code>error</code>는 심각도가 글리프를 정한다. 경고의 모양을 앱이 바꾸면 같은 경고가 자리마다 다르게 보여서다. <code>spinning</code>은 그 글리프가 진행 중을 뜻해 도는 것이다.</li>
+            <li><code>tab_indicator</code>의 <code>kind</code>는 <code>dot</code>(채운 점), <code>ring</code>(속 빈 고리), <code>busy</code>(도는 호), <code>glyph</code>(앱이 고른 글리프)다. 색(<code>tone</code>)보다 모양이 먼저다. 색만으로 뜻을 말하지 않게 하려는 것이다.</li>
+            <li>그림은 <code>badge_element</code>와 한 벌이라 테와 심각도 글리프가 고대비에서도 뜻을 남긴다.</li>
+          </ul>
+        </div>
+
+        <h3>2. 보조 기술이 읽을 말을 적는다</h3>
+        <div class="prose"><p>점과 진행 호의 뜻은 앱만 안다. 설명이 없으면 보조 기술에 읽히지 않는다. <code>description</code>을 적는다. 탭의 접근 이름은 "이름, 배지의 말, 표시의 말"이다. 배지의 말은 <code>description</code>이고, 비어 있으면 <code>text</code>다. 둘 다 비면(상태 점) 읽을 말이 없다.</p></div>
+        <div class="code" data-lang="cpp" data-src="tests/tab_bar_element_tests.cpp:398-414" data-path="tests/tab_bar_element_tests.cpp" data-start="398"><script type="text/plain">
+TEST_CASE("A tab badge speaks after the tab name", "[ui][tab][accessibility]")
+{
+    // 개수가 바뀌면 이름이 바뀌어 보조 기술이 그 변화를 듣는다.
+    luil::tab_bar_config config { make_config(4) };
+    config.items[0].badge = luil::tab_badge { .text = u8"3", .description = u8"읽지 않음 3개" };
+    config.items[1].badge = luil::tab_badge { .text = u8"12" };
+    config.items[2].badge = luil::tab_badge {};
+    const luil::tab_bar_element bar { std::move(config) };
+
+    REQUIRE(tab_at(bar, 0).accessibility().name == u8"tab-a, 읽지 않음 3개");
+    REQUIRE(tab_at(bar, 1).accessibility().name == u8"tab-b, 12");
+    // 글도 설명도 없는 상태 점은 읽을 말이 없다 — 이름만 남는다.
+    REQUIRE(tab_at(bar, 2).accessibility().name == u8"tab-c");
+    REQUIRE(tab_at(bar, 3).accessibility().name == u8"tab-d");
+    // 글자 탐색은 탭에 적힌 이름만 본다.
+    REQUIRE(tab_at(bar, 0).search_label() == u8"tab-a");
+}
+</script></div>
+        <div class="code" data-lang="cpp" data-src="tests/tab_bar_style_tests.cpp:437-457" data-path="tests/tab_bar_style_tests.cpp" data-start="437"><script type="text/plain">
+TEST_CASE("A tab indicator speaks after the badge and spins only when motion is allowed", "[ui][tab][accessibility]")
+{
+    luil::tab_bar_config config { make_config(2) };
+    config.items[0].label = u8"Report";
+    config.items[0].badge = luil::tab_badge { .text = u8"3", .description = u8"3 unread" };
+    config.items[0].indicator = luil::tab_indicator { .kind = luil::tab_indicator_kind::busy, .description = u8"Loading" };
+    config.items[1].label = u8"Notes";
+    config.items[1].indicator = luil::tab_indicator { .kind = luil::tab_indicator_kind::dot };
+    const auto tree { bar_tree(std::move(config), 400.0f) };
+
+    REQUIRE(tab_at(bar_of(*tree), 0).accessibility().name == u8"Report, 3 unread, Loading");
+    // 말이 없는 표시는 이름을 바꾸지 않는다.
+    REQUIRE(tab_at(bar_of(*tree), 1).accessibility().name == u8"Notes");
+
+    // 진행 중인 탭만 다음 frame을 청한다. 움직임 줄이기면 멈춘 그림이라 청하지 않는다.
+    const luil::update_context moving { .now = at(1000) };
+    const luil::update_context still { .now = at(1000), .reduce_motion = true };
+    REQUIRE(tree->next_update(moving, {}).has_value());
+    REQUIRE(tree->next_update(still, {}).has_value() == false);
+    REQUIRE(tab_at(bar_of(*tree), 1).next_update(moving, {}).has_value() == false);
+}
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>개수가 바뀌면 탭의 이름이 바뀌어 보조 기술이 그 변화를 듣는다. 앱은 배지의 <code>text</code>와 <code>description</code>을 함께 갱신한다.</li>
+            <li>말이 없는 표시는 이름을 바꾸지 않는다. 글도 설명도 없는 상태 점은 이름만 남는다.</li>
+            <li>글자 탐색이 보는 이름(<code>search_label()</code>)은 탭에 적힌 이름 그대로다. 배지의 말은 접근 이름에만 붙고 탐색 대상이 아니다. 위 테스트에서 접근 이름이 "tab-a, 읽지 않음 3개"인 탭의 <code>search_label()</code>은 "tab-a"다.</li>
+          </ul>
+        </div>
+
+        <h3>3. 자리와 움직임을 안다</h3>
+        <div class="prose">
+          <ul>
+            <li>배지가 이름보다 먼저 자리를 갖는다. 탭 폭은 고정이라 남는 자리가 모자라면 이름이 말줄임된다. 배지까지 잘리면 개수가 틀린 값으로 읽히기 때문이다. 줄어든 폭(<code>min_tab_width</code>)에서도 같다.</li>
+            <li>표시의 자리는 스타일의 <code>indicator_placement</code>가 정한다. 아이콘의 오른쪽 아래 모서리(<code>icon_corner</code>)이거나 닫기 버튼 자리(<code>close_slot</code>)다. 닫기 버튼 자리에 있는 표시는 포인터를 버튼에 올리거나 포커스가 가면 닫기 버튼으로 바뀐다. 스타일을 정하는 길은 <a class="xref" href="g-tabs-style.html">탭 바 모양과 견본 정하기</a>다.</li>
+            <li>진행 호(<code>busy</code>)와 도는 배지(<code>spinning</code>)는 움직임 줄이기가 켜져 있으면 멈춘 그림이다. 도는 동안에는 다음 frame을 청하고, 움직임 줄이기이면 청하지 않는다. 진행 중이 아닌 탭은 frame을 청하지 않는다.</li>
+            <li>견본 막대(<code>preview</code>)는 진행 호와 도는 배지를 기본으로 멈춰 둔다. <code>tab_bar_preview::animated</code>를 켜야 돈다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head">
+          <h2>결과 확인</h2>
+          <p class="lede">읽히는 이름과 frame 요청은 요소의 테스트가 잠근다. 데모의 네 꼴이 어떻게 보이는지는 테스트가 없다.</p>
+        </header>
+        <div class="prose">
+          <p>이 문서를 쓰면서 데모 앱을 띄워 보지는 않았다. 아래는 코드와 테스트에서 확인한 것이다.</p>
+          <ul>
+            <li>배지의 <code>text</code> "3"과 <code>description</code> "읽지 않음 3개"를 단 탭의 접근 이름은 "tab-a, 읽지 않음 3개"다. <code>description</code>이 없고 <code>text</code>만 "12"이면 "tab-b, 12"다. 글도 설명도 없는 배지는 이름만 남는다("A tab badge speaks after the tab name").</li>
+            <li>배지의 말과 표시의 말이 함께 있으면 "Report, 3 unread, Loading"처럼 이름, 배지, 표시 차례로 이어 읽힌다. 말이 없는 표시는 이름을 바꾸지 않는다("A tab indicator speaks after the badge and spins only when motion is allowed").</li>
+            <li>진행 중인 탭만 다음 frame을 청한다. 움직임 줄이기(<code>reduce_motion</code>)이면 멈춘 그림이라 청하지 않는다. 같은 테스트가 잠근다.</li>
+            <li>글리프를 붙인 <code>neutral</code>·<code>accent</code> 배지는 글리프 폭(글자 크기 10 + 글자 사이 4 = 14)만큼 넓어지고, 심각도 배지는 자기 글리프가 있어 앱의 글리프가 하나 더 붙지 않는다. 도는 배지 글리프는 다음 frame을 청하지만 심각도 배지는 돌지 않는다("A neutral or accent badge makes room for the app's glyph and severity keeps its own", <code>tests/tab_bar_style_tests.cpp:590</code>).</li>
+            <li>닫기 버튼 자리의 표시는 포인터가 버튼 위에 있으면 닫기 버튼으로 바뀐다. 아이콘 모서리 표시는 아이콘 칸의 오른쪽 아래에 점이 선다("A close slot indicator turns into the close button under the pointer", <code>tests/tab_bar_style_tests.cpp:556</code>).</li>
+          </ul>
+          <p>직접 확인할 때는 스크린 리더로 탭에 포커스를 두어 이름이 "문서 1, 바뀐 곳 3개"처럼 읽히는지 본다. 점이 읽히지 않으면 <a class="xref" href="c-tab.html#troubleshooting">탭의 문제 해결 탭</a>의 "저장하지 않음 점이 읽히지 않는다"를 본다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head">
+          <h2>다음에 볼 것</h2>
+          <p class="lede">표시의 자리를 바꾸는 스타일과 배지 컴포넌트로 이어진다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="g-tabs-style.html">탭 바 모양과 견본 정하기</a> — <code>indicator_placement</code>와 닫기 버튼 보이기를 정하는 스타일.</li>
+            <li><a class="xref" href="c-tab.html#keyboard">탭의 키보드·접근성</a> — 탭, 닫기 버튼, 견본 탭 바가 보조 기술에 읽히는 역할과 이름.</li>
+            <li><a class="xref" href="c-badge.html#usage">배지의 사용 예</a> · <a class="xref" href="c-badge.html#config">배지의 설정</a> — 탭 밖에서 쓰는 <code>badge_element</code>.</li>
+            <li><a class="xref" href="g-tabs-overflow.html">넘치는 탭 다루기</a> — 줄어든 폭에서의 배지.</li>
+          </ul>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

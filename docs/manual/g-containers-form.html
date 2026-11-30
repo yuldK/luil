@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>라벨 열은 맞춤, 입력 열은 유연인 폼 만들기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — grid_element의 라벨 열을 맞춤으로, 입력 열을 유연으로 두어 라벨 폭이 저절로 맞는 폼을 짓는 법. 줄 높이와 칸 안 정렬, 열 폭을 먼저 정하는 순서까지.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-containers-form">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>라벨 열은 맞춤, 입력 열은 유연인 폼 만들기</h1>
+      <p class="summary">라벨은 가장 긴 라벨의 폭에 맞추고, 입력 칸은 남는 폭을 모두 갖는 폼을 그리드로 짓는다. 언어가 바뀌어도 라벨 폭을 손으로 고칠 곳이 없다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-grid.html">그리드</a> · <a class="xref" href="c-label.html">레이블</a> · <a class="xref" href="c-text-input.html">한 줄 입력</a> · <a class="xref" href="c-combo-box.html">콤보 박스</a></dd></div>
+        <div><dt>예제 소스</dt><dd><code>examples/demo/workbench_page.cpp</code></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="g-containers-skeleton.html">스택 안의 스택으로 화면 뼈대 만들기</a> (폼이 맞춤 줄로 담기는 자리)</dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head">
+          <h2>만들 것</h2>
+          <p class="lede">변경 작업대의 폼이다. 라벨과 입력이 짝을 이룬 세 줄이 두 열로 맞아 선다.</p>
+        </header>
+        <div class="prose">
+          <p>첫 줄은 "요약"과 한 줄 입력, 둘째 줄은 "작성자"와 편집형 콤보, 셋째 줄은 "마지막 커밋"과 읽기 전용 라벨이다. 왼쪽 라벨 열은 가장 긴 라벨("마지막 커밋")의 폭이 되고 세 줄이 같은 폭을 쓴다. 오른쪽 입력 열이 나머지 폭을 모두 가져가서 창을 넓히면 입력 칸이 늘어난다. 작성자 줄은 검증 글이 서면 높아지고, 이때 라벨은 칸의 위쪽에 붙는다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head">
+          <h2>준비할 것</h2>
+          <p class="lede">줄마다 놓을 element와 그 상태를 갖추고, 그리드가 열 폭을 먼저 정한다는 순서를 알아 둔다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><strong>헤더.</strong> <code>luil/ui/grid_element.h</code>(<code>grid_config</code>, <code>grid_track</code>, <code>grid_cell</code>), <code>luil/ui/layout_metrics.h</code>(<code>layout_alignment</code>), 그리고 칸에 놓을 <code>label_element</code>·<code>text_input_element</code>·<code>combo_box_element</code>의 헤더.</li>
+            <li><strong>앱 상태.</strong> 요약 텍스트(<code>summary_</code>), 작성자 칸의 텍스트와 콤보의 열림·후보·검증 글(<code>author_</code>, <code>author_error_</code> 등), 마지막 커밋 글(<code>last_commit_</code>)이다. 그리드는 값을 기억하지 않고 frame마다 새로 지어진다.</li>
+            <li><strong>콤보의 메시지와 후보.</strong> 이 가이드는 콤보 안쪽을 다루지 않는다. 후보가 늦게 오는 콤보는 <a class="xref" href="g-popups-combo.html">늦게 오는 후보로 콤보 박스 만들기</a>에서 짓는다.</li>
+            <li><strong>순서.</strong> 그리드는 <strong>열 폭을 먼저, 행 높이를 나중에</strong> 정한다. 맞춤 행의 높이는 자식이 자기 칸 폭에서 원하는 높이라서, 여러 줄 텍스트는 열 폭에서 접힌 높이가 된다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head">
+          <h2>단계</h2>
+          <p class="lede">열과 행의 규칙을 적고, 줄마다 라벨과 입력을 칸에 놓는다.</p>
+        </header>
+
+        <h3>1. 열 규칙을 적는다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1361-1363" data-path="examples/demo/workbench_page.cpp" data-start="1361"><script type="text/plain">
+        // 라벨 열은 가장 긴 라벨 폭이다 (맞춤 열). 줄 높이는 입력 칸이 서는 28 이상이다.
+        luil::grid_config config {};
+        config.columns = { luil::grid_track::fit(), luil::grid_track::flexible() };
+</script></div>
+        <div class="prose">
+          <p>열은 <code>{ fit(), flexible() }</code>다. 맞춤 열(<code>grid_track::fit</code>)은 그 열 <strong>하나에만</strong> 놓인 자식이 원하는 폭 중 가장 큰 값이다. 라벨 열이 가장 긴 라벨의 폭이 되는 까닭이다. 유연 열(<code>grid_track::flexible</code>)은 고정·맞춤 열과 간격을 뺀 나머지를 비율로 나눠 갖는다. 열이 하나뿐인 유연 열이므로 입력 열이 나머지를 모두 갖는다. 라벨이 영어로 바뀌어도 고칠 폭이 없다.</p>
+        </div>
+
+        <h3>2. 행 규칙과 간격을 적고 그리드를 만든다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1364-1369" data-path="examples/demo/workbench_page.cpp" data-start="1364"><script type="text/plain">
+        // 작성자 줄은 콤보가 검증 글을 칸 아래에 둘 자리만큼 높아진다.
+        const float author_height { author_error_.empty() ? 28.0f : 48.0f };
+        config.rows = { luil::grid_track::fit(28.0f), luil::grid_track::fixed(author_height), luil::grid_track::fit(28.0f) };
+        config.column_spacing = 12.0f;
+        config.row_spacing = 6.0f;
+        auto form { std::make_unique<luil::grid_element>(workbench_id(u8"form"), std::move(config)) };
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>행은 맞춤과 고정을 섞었다. <code>fit(28.0f)</code>의 하한 28이 입력 칸이 서는 높이를 지킨다. 한 줄 입력은 원하는 높이를 답하지 않는다. 하한이 없으면 행 높이가 라벨이 답한 높이로 잡혀 입력 칸이 그만큼 낮아지고, 입력만 든 행이면 0이 된다.</li>
+            <li>작성자 줄은 <code>fixed(author_height)</code>다. 콤보가 검증 글을 칸 아래에 둘 자리가 있어야 해서, 검증 글이 서면 28에서 48로 늘린다. 이 줄이 높이를 바꾸므로 바깥 스택이 맞춤으로 담은 폼의 높이도 따라 바뀐다.</li>
+            <li><code>column_spacing</code>(12)은 열 사이, <code>row_spacing</code>(6)은 행 사이 간격이다. 둘은 따로 준다.</li>
+          </ul>
+        </div>
+
+        <h3>3. 라벨을 만드는 함수를 둔다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1371-1373" data-path="examples/demo/workbench_page.cpp" data-start="1371"><script type="text/plain">
+        const auto caption = [](std::u8string owner, std::u8string text) {
+            return std::make_unique<luil::label_element>(workbench_id(std::move(owner)), luil::label_config { .text = std::move(text), .color = luil::label_color_role::primary });
+        };
+</script></div>
+        <div class="prose">
+          <p>라벨은 폼의 줄마다 하나씩 필요하다. owner를 받아 id를 줄마다 다르게 하는 람다로 묶어 두면 줄을 더할 때 한 줄이면 된다.</p>
+        </div>
+
+        <h3>4. 첫 줄: 라벨과 입력을 칸에 놓는다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1375-1378" data-path="examples/demo/workbench_page.cpp" data-start="1375"><script type="text/plain">
+        form->add(caption(u8"summary-label", u8"요약"), { .row = 0, .column = 0, .vertical = luil::layout_alignment::center });
+        form->add(std::make_unique<luil::text_input_element>(luil::ui_element_id { kind_workbench_summary_input }, luil::make_text_input_view(summary_, composition_, target_workbench_summary),
+                      luil::text_input_config { .placeholder = u8"무엇을 바꿨는지 한 줄로" }),
+            { .row = 0, .column = 1 });
+</script></div>
+        <div class="prose">
+          <p><code>add(child, grid_cell)</code>의 둘째 인자가 칸이다. 라벨은 <code>.vertical = center</code>라서 칸을 채우지 않고 원하는 높이로 칸의 가운데에 선다. 입력은 정렬을 주지 않아 기본 <code>stretch</code>이므로 칸을 가득 채운다. 정렬이 <code>stretch</code>가 아니면 자식이 원하는 크기에 서고, 그 크기는 칸보다 크지 않다.</p>
+        </div>
+
+        <h3>5. 복잡한 칸도 같은 규칙으로 놓는다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1380-1383,1399-1403" data-path="examples/demo/workbench_page.cpp" data-start="1380"><script type="text/plain">
+        // 작성자 칸은 편집형 콤보다. 치면 흉내 낸 서버에 후보를 묻고, 답이 오기 전에는 popup에 스피너가 돈다.
+        //  - 후보 밖의 글도 확정할 수 있다. 형식이 틀리면 앱이 검증 글을 칸 아래에 둔다.
+        //  - 닫힌 칸의 Esc는 마지막으로 확정한 작성자로 되돌린다.
+        form->add(caption(u8"author-label", u8"작성자"), { .row = 1, .column = 0, .vertical = author_error_.empty() ? luil::layout_alignment::center : luil::layout_alignment::start });
+⋯@1399
+        const luil::text_input_view author_view { luil::make_text_input_view(author_, author_composition_, target_workbench_author) };
+        auto author { std::make_unique<luil::combo_box_element>(luil::ui_element_id { kind_workbench_author_input, u8"workbench-author" }, author_view, std::move(combo)) };
+        author->set_access_name(u8"작성자");
+        author_combo_ = author.get();
+        form->add(std::move(author), { .row = 1, .column = 1 });
+</script></div>
+        <div class="prose">
+          <p>둘째 줄의 입력 칸은 편집형 콤보다. 콤보의 설정(소스의 1384–1398행: 후보, 열림, 메시지 factory)은 위 발췌에서 생략했다. 그리드는 칸에 무엇이 있든 같은 규칙으로 놓는다. 눈여겨볼 곳은 라벨의 세로 정렬이다. 검증 글이 없으면 <code>center</code>, 있으면 <code>start</code>라서 칸이 48로 늘어도 라벨이 입력 칸과 같은 높이에 붙는다. 콤보에 <code>set_access_name</code>으로 접근 이름을 준 것도 눈에 띈다. 보조 기술이 이 칸을 "작성자"로 읽게 한다.</p>
+        </div>
+
+        <h3>6. 마지막 줄을 놓고 폼을 돌려준다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1405-1408" data-path="examples/demo/workbench_page.cpp" data-start="1405"><script type="text/plain">
+        form->add(caption(u8"last-label", u8"마지막 커밋"), { .row = 2, .column = 0, .vertical = luil::layout_alignment::center });
+        form->add(std::make_unique<luil::label_element>(workbench_id(u8"last"), luil::label_config { .text = last_commit_.empty() ? std::u8string { u8"아직 없음" } : last_commit_ }),
+            { .row = 2, .column = 1, .vertical = luil::layout_alignment::center });
+        return form;
+</script></div>
+        <div class="prose">
+          <p>읽기 전용 값도 라벨이다. 마지막 커밋이 없으면 "아직 없음"을 보인다. 담는 순서가 곧 Tab 순서이므로 행 순서대로 담았다. 돌려준 그리드는 바깥 스택이 <code>add_fit</code>으로 담고, 그리드가 원하는 높이를 답한다 (<a class="xref" href="g-containers-skeleton.html">스택 안의 스택으로 화면 뼈대 만들기</a>의 5단계).</p>
+        </div>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">맞춤으로 담은 그리드의 높이는 폭을 버리고 잰다</span>그리드가 원하는 크기를 답할 때는 받은 폭을 쓰지 않고 유연 열도 맞춤처럼 잰다 (<code>src/ui/grid_element.cpp:188-200</code>). 폭에 따라 줄이 접히는 텍스트가 유연 열에 있으면 바깥 스택이 잡은 높이가 모자랄 수 있다. 이 폼은 한 줄짜리 라벨과 입력만 있어 영향이 없다. 접히는 글이 있는 폼은 고정 길이로 담고 높이를 앱이 센다 (<a class="xref" href="g-containers-cards.html">열 수를 앱이 고르는 카드 격자 만들기</a>의 6단계).</div></div>
+        <div class="callout"><i class="ci" aria-hidden="true">&#xEA74;</i><div><span class="ttl">맞춤 줄이 재는 것</span>맞춤 줄은 그 줄 하나에만 놓인 자식만 잰다. 두 열에 걸친 자식은 맞춤 열을 넓히지 않고 줄들이 정한 자리를 받는다. 선언한 열·행보다 뒤의 칸에 놓은 자식이 있으면 모자란 줄은 맞춤 줄이 된다. 줄 규칙을 적지 않은 행은 모두 맞춤 행이다. 값을 바꿔 가며 열 폭이 어떻게 나뉘는지 보려면 <a class="xref" href="c-grid.html#overview">그리드의 개요</a>에 있는 격자 열 계산기를 쓴다.</div></div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head">
+          <h2>결과 확인</h2>
+          <p class="lede">라벨 열 폭과 첫 행 높이를 읽고, 걸친 칸과 칸 안 정렬이 열 폭에 영향을 주지 않는지 본다.</p>
+        </header>
+        <div class="code" data-lang="cpp" data-src="tests/workbench_page_tests.cpp:240-249" data-path="tests/workbench_page_tests.cpp" data-start="240"><script type="text/plain">
+TEST_CASE("The form's label column is as wide as its longest label", "[demo][workbench]")
+{
+    demo::workbench_page page {};
+    const luil::ui_tree tree { published(page) };
+    const auto* const form { dynamic_cast<const luil::grid_element*>(tree.find(workbench(u8"form"))) };
+    REQUIRE(form != nullptr);
+    // "마지막 커밋"은 16 byte다 — 12px 글에서 96px이다.
+    REQUIRE(form->column_widths()[0] == 96.0f);
+    REQUIRE(form->row_heights()[0] == 28.0f);
+}
+</script></div>
+        <div class="prose">
+          <p>가장 긴 라벨 "마지막 커밋"은 16바이트다. 테스트가 쓰는 가짜 측정기(UTF-8 바이트 하나가 폰트 크기의 절반 폭)로 12 크기 글에서 16 × 12 × 0.5 = 96이다. 첫 행 높이는 맞춤 행의 하한 28이다. 실제 폰트의 폭은 다르다. 맞춤 열이 가장 긴 라벨을 따라간다는 규칙이 이 테스트가 잠그는 것이다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/content_layout_tests.cpp:200-232" data-path="tests/content_layout_tests.cpp" data-start="200"><script type="text/plain">
+TEST_CASE("A form grid sizes the label column to the longest label", "[ui][layout][grid]")
+{
+    luil::grid_config config { .columns = { luil::grid_track::fit(), luil::grid_track::flexible() }, .column_spacing = 8.0f, .row_spacing = 4.0f };
+    auto grid { std::make_unique<luil::grid_element>(named(u8"form"), config) };
+    grid->add(label(u8"name", u8"Name"), { .row = 0, .column = 0 });
+    grid->add(label(u8"address", u8"Address"), { .row = 1, .column = 0 });
+    grid->add(label(u8"zip", u8"Zip"), { .row = 2, .column = 0 });
+    grid->add(button(u8"pick", u8"OK"), { .row = 2, .column = 1, .horizontal = luil::layout_alignment::end });
+    // 두 열에 걸친 자식은 맞춤 열을 넓히지 않는다.
+    grid->add(label(u8"note", u8"a very long note that spans"), { .row = 3, .column = 0, .column_span = 2 });
+    auto* const form { grid.get() };
+    const luil::ui_tree tree { arranged(std::move(grid), { 0.0f, 0.0f, 300.0f, 200.0f }) };
+
+    REQUIRE(form->column_widths().size() == 2u);
+    REQUIRE(form->column_widths()[0] == 42.0f);
+    REQUIRE(form->column_widths()[1] == 300.0f - 42.0f - 8.0f);
+    // 모자란 행은 맞춤 행이다. 버튼이 놓인 행은 버튼 높이다.
+    REQUIRE(form->row_heights().size() == 4u);
+    REQUIRE(form->row_heights()[0] == luil::label_element::height_for({ .font_size = 12.0f }));
+    REQUIRE(form->row_heights()[2] == luil::text_button_height);
+
+    // 칸 안 정렬은 원하는 크기에 선다.
+    const luil::rect_f pick { bounds_of(tree, u8"pick") };
+    REQUIRE(pick.width == luil::text_button_minimum_width);
+    REQUIRE(pick.x + pick.width == 300.0f);
+    REQUIRE(bounds_of(tree, u8"zip").y == form->row_heights()[0] + form->row_heights()[1] + 2.0f * 4.0f);
+    REQUIRE(bounds_of(tree, u8"note").width == 300.0f);
+
+    // 원하는 크기는 유연 열도 잰 폭이다.
+    const std::optional<luil::size_f> wanted { tree.root()->preferred_size(measuring(), infinite) };
+    REQUIRE(wanted.has_value());
+    REQUIRE(wanted->width == 42.0f + 8.0f + luil::text_button_minimum_width);
+}
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>라벨 열은 가장 긴 라벨 "Address"의 폭 42다. 마지막 줄의 긴 글은 <code>.column_span = 2</code>로 두 열에 걸치므로 맞춤 열을 넓히지 않는다. 입력 열은 <code>300 − 42 − 8</code>이다.</li>
+            <li>행을 선언하지 않았으므로 네 행이 모두 맞춤 행이고, 버튼이 놓인 행은 버튼 높이가 된다.</li>
+            <li><code>.horizontal = layout_alignment::end</code>인 버튼은 칸을 채우지 않고 원하는 크기에 서서 칸의 끝에 붙는다.</li>
+            <li>그리드가 원하는 크기를 답할 때는 유연 열도 잰 폭으로 본다.</li>
+          </ul>
+        </div>
+        <div class="prose">
+          <p>라벨 열이 한 줄 폭만큼 넓어지거나, 입력 칸이 보이지 않거나(행 높이가 0), 걸친 자식이 열을 넓히지 않는 증상은 <a class="xref" href="c-grid.html#troubleshooting">그리드의 문제 해결</a>에서 원인과 확인 방법을 찾는다. 이 데모를 창에서 직접 띄워 본 것은 아니다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head">
+          <h2>다음에 볼 것</h2>
+          <p class="lede">폼 칸의 안쪽 컴포넌트와, 같은 그리드로 짓는 다른 화면이다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="g-containers-cards.html">열 수를 앱이 고르는 카드 격자 만들기</a> — 열 수를 앱이 고르는 그리드.</li>
+            <li><a class="xref" href="g-containers-skeleton.html">스택 안의 스택으로 화면 뼈대 만들기</a> — 이 폼을 맨 아래 줄로 담는 뼈대.</li>
+            <li><a class="xref" href="g-text-input-single.html">한 줄 입력 칸과 폼 만들기</a> — 입력 칸을 짓는 법.</li>
+            <li><a class="xref" href="g-popups-combo.html">늦게 오는 후보로 콤보 박스 만들기</a> — 작성자 칸의 안쪽.</li>
+            <li><a class="xref" href="c-grid.html#usage">그리드의 사용 예</a> — 칸 걸치기, 칸 안 정렬, 유연 열의 하한.</li>
+            <li><a class="xref" href="c-grid.html#config">그리드의 설정</a> — <code>grid_track</code>·<code>grid_config</code>·<code>grid_cell</code> 선언.</li>
+          </ul>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

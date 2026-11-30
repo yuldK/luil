@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>보조 창에 앵커한 메뉴 만들기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — 보조 창 안의 버튼 아래에 메뉴 popup을 띄운다. anchor에 그 창의 id를 주면 자리는 그 창 client 기준 논리 픽셀이고, 배율도 그 창의 것이다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-menus-window">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>보조 창에 앵커한 메뉴 만들기</h1>
+      <p class="summary">도구 창의 "메뉴 열기" 버튼 아래에 검색 칸이 있는 메뉴를 띄운다. popup의 <code>anchor</code>를 그 창의 id로 주면 자리와 배율이 모두 그 창 기준이다. 창을 끌고 다녀도 메뉴와 검색은 남는다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-popup.html">팝업</a> · <a class="xref" href="c-menu.html">메뉴</a> · <a class="xref" href="c-window.html">창</a> · <a class="xref" href="c-text-input.html">한 줄 입력</a></dd></div>
+        <div><dt>예제 소스</dt><dd><code>examples/demo/windows_page.cpp</code> · <code>examples/demo/windows_page.h</code> · <code>examples/demo/common.cpp</code></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="g-menus-menu-popup.html">make_menu_popup으로 메뉴 만들기</a></dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head">
+          <h2>만들 것</h2>
+          <p class="lede">보조 창 안의 버튼 바로 아래에, 그 창 위로 뜨는 검색 칸 달린 메뉴다.</p>
+        </header>
+        <div class="prose">
+          <p>데모의 창 페이지에는 도구 창(<code>ui_window</code>, id <code>tool</code>)이 있다. 도구 창 안의 "메뉴 열기" 버튼을 누르면 버튼 바로 아래에 메뉴가 선다. 메뉴 위쪽에는 검색 칸이 있고, 항목은 "토스트 보내기"와 "도구 창 닫기"다. 친 글로 항목이 좁혀진다.</p>
+          <ul>
+            <li>메뉴는 주 창이 아니라 도구 창 위에 뜬다. 자리는 도구 창 client 기준 논리 픽셀이고, 배율은 도구 창의 것이다. 도구 창은 주 창과 다른 모니터에 있을 수 있다.</li>
+            <li>도구 창을 끌고 다니거나 주 창을 잠깐 봐도 메뉴와 검색은 남는다. 메뉴 밖을 누르거나 Esc를 누르면 닫힌다.</li>
+            <li>popup은 키보드 포커스를 받지 못하지만, 검색 칸에서 IME 조합까지 된다. 조합은 앵커인 도구 창의 입력 session이 대신 본다.</li>
+            <li>도구 창이 닫히면 그 안의 메뉴도 사라진다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head">
+          <h2>준비할 것</h2>
+          <p class="lede">보조 창, 그 창의 크기·배율을 받는 길, 메뉴 버튼의 포인터가 필요하다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li>보조 창을 frame에 싣는 법은 <a class="xref" href="window.html">창</a> 문서와 <a class="xref" href="c-window.html#usage">창의 사용 예</a>에 있다. 이 가이드는 창이 이미 서 있다고 두고, 그 창에 앵커하는 메뉴만 다룬다.</li>
+            <li>창의 <code>metrics</code> factory가 실제 client 크기와 배율을 앱 메시지로 돌려준다. 앱은 그 메시지를 받아 배율을 상태에 둔다 (<code>tool_metrics_</code>). 창이 만들어지기 전 frame에서는 요청 크기와 배율 1로 레이아웃한다.</li>
+            <li>앱 상태에 메뉴가 열려 있는지(<code>tool_menu_open_</code>)와, 검색 칸의 편집 상태·조합(<code>menu_search_</code>, <code>composition_</code>)을 둔다.</li>
+            <li>메뉴 버튼의 포인터(<code>tool_menu_button_</code>)를 창 tree를 지을 때 남긴다. 같은 frame에서 popup 자리를 재는 데만 쓴다.</li>
+            <li>검색 칸이 있는 popup tree를 짓는 도우미(<code>make_search_menu_tree</code>, <code>narrow_menu_items</code>)는 앱 쪽 코드다. 만드는 법은 <a class="xref" href="g-popups-search.html">검색 칸이 있는 드롭다운 만들기</a>에 있다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head">
+          <h2>단계</h2>
+          <p class="lede">창의 배율을 받아 두고, 버튼으로 열림을 바꾸고, 그 창에 앵커한 popup을 짓는다.</p>
+        </header>
+
+        <h3>1. 창의 크기와 배율을 받는다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/windows_page.cpp:1343-1355" data-path="examples/demo/windows_page.cpp" data-start="1343"><script type="text/plain">
+            luil::win32::ui_window tool {};
+            tool.id = u8"tool";
+            tool.caption = make_tool_caption();
+            tool.x = tool_initial_x;
+            tool.y = tool_initial_y;
+            tool.width = tool_initial_width;
+            tool.height = tool_initial_height;
+            tool.minimum_width = 260.0f;
+            tool.minimum_height = 160.0f;
+            tool.tree = make_tool_tree();
+            tool.metrics = [](const float width, const float height, const float scale) { return luil::app_message { tool_window_metrics_intent { width, height, scale } }; };
+            tool.close = [] { return luil::make_app_action(tool_window_toggle_intent { false }); };
+            windows.push_back(std::move(tool));
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/windows_page.h:56-62" data-path="examples/demo/windows_page.h" data-start="56"><script type="text/plain">
+    // 도구 창의 실제 client 크기·배율이다 (생성 직후·크기 조절·DPI 변경).
+    struct tool_window_metrics_intent
+    {
+        float width { 0.0f };
+        float height { 0.0f };
+        float scale { 1.0f };
+    };
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/windows_page.cpp:626-630" data-path="examples/demo/windows_page.cpp" data-start="626"><script type="text/plain">
+        if (const auto* const metrics { message.get<tool_window_metrics_intent>() }; metrics != nullptr)
+        {
+            tool_metrics_ = *metrics;
+            return true;
+        }
+</script></div>
+        <div class="prose">
+          <p><code>metrics</code>는 창이 만들어진 직후, 크기가 바뀔 때, DPI가 바뀔 때 돌아온다. 앱은 그 값을 <code>tool_metrics_</code>에 그대로 둔다. 도구 창이 주 창과 다른 모니터로 옮겨 가면 배율이 달라지고, 3단계의 popup은 이 값으로 자리를 센다.</p>
+        </div>
+
+        <h3>2. 버튼이 열림을 바꾸고 포인터를 남긴다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/windows_page.cpp:1467-1478" data-path="examples/demo/windows_page.cpp" data-start="1467"><script type="text/plain">
+        // 이 창에 앵커를 둔 메뉴다.
+        // popup은 이 창 기준 자리에 이 창 위로 뜨고, 창을 옮기면 따라온다.
+        luil::text_button_config menu_config {};
+        menu_config.text = u8"메뉴 열기";
+        menu_config.visual = tool_menu_open_ ? luil::text_button_visual::accent : luil::text_button_visual::normal;
+        auto menu_button { std::make_unique<luil::text_button_element>(luil::ui_element_id { kind_tool_menu }, std::move(menu_config)) };
+        menu_button->set_cursor(luil::ui_cursor::hand);
+        const bool menu_open { tool_menu_open_ };
+        menu_button->set_action(luil::ui_trigger::left_click,
+            [menu_open](const luil::ui_action_context&) -> std::vector<luil::input_action> { return { luil::make_app_action(tool_menu_toggle_intent { menu_open == false }) }; });
+        tool_menu_button_ = menu_button.get();
+        column->add(std::move(menu_button), { .length = 26.0f, .cross_length = 140.0f });
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/windows_page.cpp:610-617" data-path="examples/demo/windows_page.cpp" data-start="610"><script type="text/plain">
+        if (const auto* const menu { message.get<tool_menu_toggle_intent>() }; menu != nullptr)
+        {
+            if (menu->open)
+                tool_menu_open_ = true;
+            else
+                close_tool_menu();
+            return true;
+        }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>버튼의 액션은 "지금의 반대"를 절대 메시지로 낸다. <code>menu_open</code>을 값으로 잡아 둔 람다라서 factory가 logic thread 밖에서 불려도 앱 상태를 참조하지 않는다.</li>
+            <li>버튼의 포인터를 남긴다 (<code>tool_menu_button_ = menu_button.get()</code>). <code>make_windows</code>가 매 frame 처음에 이 포인터를 비우고, 창 tree를 지으며 다시 채운다. 창이 없으면 포인터도 없다.</li>
+            <li>닫을 때는 검색 상태도 비운다 (<code>close_tool_menu</code>). 다음에 열면 빈 검색 칸에서 시작한다.</li>
+          </ul>
+        </div>
+
+        <h3>3. 도구 창에 앵커한 popup을 짓는다</h3>
+        <div class="walk side">
+          <div class="code" data-lang="cpp" data-src="examples/demo/windows_page.cpp:1379-1415" data-path="examples/demo/windows_page.cpp" data-start="1379"><script type="text/plain">
+    std::vector<luil::win32::ui_popup> windows_page::make_popups() const
+    {
+        std::vector<luil::win32::ui_popup> popups {};
+        if (tool_menu_open_ == false || tool_menu_button_ == nullptr)
+            return popups;
+
+        // 배율은 도구 창의 것이다 (주 창과 다른 모니터에 있을 수 있다).
+        const float scale { tool_metrics_.scale > 0.0f ? tool_metrics_.scale : 1.0f };
+        const luil::text_input_view search { luil::make_text_input_view(menu_search_, composition_, target_tool_menu_search) };
+        luil::menu_config menu {};
+        menu.owner = u8"tool";
+        menu.items = narrow_menu_items(tool_menu_items(), search);
+        menu.select = [](const std::u8string& key) { return luil::make_app_action(tool_menu_select_intent { key }); };
+        // OS 기본 모서리의 popup이다. 둥근 창이면 메뉴의 사각 선은 끄고 경계를 OS 테두리에 맡긴다.
+        menu.border = luil::popup_corner_radius(luil::popup_corner::system) <= 0.0f;
+
+        // 메뉴 버튼 바로 아래에 붙인다.
+        // 자리는 **도구 창 client** 기준 논리 픽셀이다 — 앵커가 그 창이기 때문이다.
+        const luil::rect_f button { tool_menu_button_->bounds() };
+        luil::win32::ui_popup popup {};
+        popup.id = u8"tool-menu";
+        popup.anchor = u8"tool";
+        popup.width = tool_menu_width;
+        popup.height = search_menu_height(menu);
+        popup.x = button.x / scale;
+        popup.y = (button.y + button.height) / scale + 2.0f;
+        // 검색 칸의 조합은 **도구 창**의 IME session이 본다 — 앵커가 그 창이다.
+        popup.tree = make_search_menu_tree(std::move(menu), kind_tool_menu_search_input, search, u8"검색", popup.width, scale);
+        popup.dismiss = [](const luil::win32::popup_dismiss_reason reason) {
+            // 도구 창을 끌고 다녀도, 주 창을 잠깐 봐도 검색은 남는다.
+            if (search_popup_stays(reason))
+                return luil::input_action {};
+            return luil::make_app_action(tool_menu_toggle_intent { false });
+        };
+        popups.push_back(std::move(popup));
+        return popups;
+    }
+</script></div>
+          <ol class="walk-steps-src">
+            <li data-lines="1382-1383" data-title="열렸을 때만">메뉴가 열려 있고 버튼 포인터가 있을 때만 짓는다.</li>
+            <li data-lines="1385-1387" data-title="창의 배율">배율은 도구 창의 것이다. 주 창과 다른 모니터에 있을 수 있어서 도구 창의 metrics에서 꺼낸다. 값이 없으면 1이다. 검색 칸의 보기(<code>text_input_view</code>)는 편집 상태와 조합으로 만든다.</li>
+            <li data-lines="1388-1393" data-title="메뉴 설정">항목은 검색 글로 좁힌 것이다. 이 popup은 <code>make_menu_popup</code> 없이 손으로 짓기 때문에 메뉴의 사각 선도 직접 정한다. OS 기본 모서리가 둥글면 메뉴의 선을 끄고 경계를 OS 테두리에 맡긴다. <code>popup_corner_radius</code>는 그 모서리의 실제 반지름(논리 픽셀)이다.</li>
+            <li data-lines="1395-1404" data-title="앵커와 자리">버튼 바로 아래에 붙인다. 앵커가 도구 창이므로 자리는 도구 창 client 기준 논리 픽셀이다. 버튼의 <code>bounds()</code>는 물리 픽셀이라 도구 창의 배율로 나눈다. 아래로 2 논리 픽셀 띄운다.</li>
+            <li data-lines="1405-1406" data-title="검색 칸이 든 tree">검색 칸과 메뉴를 한 tree에 담는다. 검색 칸의 IME 조합은 도구 창의 입력 session이 본다. 앵커가 그 창이기 때문이다.</li>
+            <li data-lines="1407-1412" data-title="계기마다 가르는 닫힘">창을 옮기거나 활성이 바뀌는 계기(<code>search_popup_stays</code>)에는 빈 액션 <code>luil::input_action {}</code>을 돌려 popup을 남기고, 그 밖의 계기에는 닫는다.</li>
+          </ol>
+        </div>
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:983-986" data-path="examples/demo_main.cpp" data-start="983"><script type="text/plain">
+                // 도구 창 안의 메뉴다. 앵커가 그 창이라 자리도 그 창 기준이고,
+                // 창 tree를 만든 뒤라야 메뉴 버튼의 자리를 안다.
+                for (luil::win32::ui_popup& popup : windows_.make_popups())
+                    frame->popups.push_back(std::move(popup));
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>popup은 창 tree를 지은 뒤에야 버튼의 자리를 알기 때문에, 셸이 창을 싣고 나서 popup을 싣는다.</li>
+            <li>popup 안에 검색 칸이 있다. popup은 키보드 포커스를 받지 못하지만, 검색 칸의 IME 조합은 앵커 창(도구 창)의 입력 session이 대신 본다.</li>
+            <li>검색 칸이 있는 popup은 창 이동·활성 전환에는 남는다(<code>search_popup_stays</code>). 남기는 계기에 빈 액션 <code>luil::input_action {}</code>을 돌려준다. 메시지를 돌려준 뒤 앱이 무시하는 것과는 다르다. 메시지를 돌려주면 그 popup은 이번 frame에 "닫자고 했다"로 표시되고, Esc라면 키가 삼켜진다.</li>
+            <li><code>make_menu_popup</code>을 쓰지 않고 손으로 지은 popup이라 메뉴의 사각 선을 직접 끈다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head">
+          <h2>결과 확인</h2>
+          <p class="lede">이 popup을 짓는 함수를 직접 잠근 테스트는 없다. 앵커와 닫힘 규칙은 호스트 테스트가 잠근다.</p>
+        </header>
+        <div class="prose">
+          <p>이 문서를 쓰면서 데모를 실행해 보지는 않았다. <code>windows_page::make_popups</code>를 잠근 테스트는 저장소에 없다. 아래는 코드와 호스트 테스트에서 확인한 것이다.</p>
+          <ul>
+            <li>앵커가 바뀐 popup은 옮기지 않고 없앴다가 다시 만든다. 같은 id가 주 창에서 도구 창으로 앵커를 옮기면 새로 지어진다. 앵커가 같은 popup은 그 표면 안에서 움직인다. <code>tests/popup_reconcile_tests.cpp</code>의 "A popup that changes anchor is rebuilt rather than moved"와 "An anchored popup still moves inside its own surface"가 잠근다.</li>
+            <li>빈 액션을 돌려준 계기에서는 popup이 남고, 그 계기는 "닫자고 했다" 표식을 세우지 않는다. 같은 frame의 다음 계기는 따로 묻는다. <code>tests/popup_dismiss_tests.cpp</code>의 "An empty action keeps the popup open for that reason"가 잠근다. 같은 파일의 "A popup asks to close once until the next frame keeps it"는 한 번 닫자고 한 popup은 같은 frame에 다시 묻지 않는 것을 잠근다.</li>
+            <li>popup 안의 검색 칸이 편집 대상(text target)을 갖는 것은 <code>tests/demo_gallery_tests.cpp</code>의 "Every editable field of the demo has a text target"가 표로 잠근다. 도구 창 메뉴의 검색 칸도 그 표에 든다.</li>
+            <li>직접 돌려 볼 때는 도구 창을 다른 모니터로 옮긴 채 메뉴를 열어 버튼 바로 아래에 서는지 본다. 배율이 다른 모니터에서도 어긋나지 않아야 한다. 이 확인은 하지 못했다.</li>
+          </ul>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/popup_dismiss_tests.cpp:58-76" data-path="tests/popup_dismiss_tests.cpp" data-start="58"><script type="text/plain">
+TEST_CASE("An empty action keeps the popup open for that reason", "[win32][popup]")
+{
+    // 계기마다 갈리는 popup이다: 창이 움직여도 남고, 밖을 누르면 닫는다.
+    std::vector<popup_dismiss_reason> asked {};
+    const auto dismiss = [&asked](const popup_dismiss_reason reason) {
+        asked.push_back(reason);
+        if (reason == popup_dismiss_reason::surface_moved)
+            return luil::input_action {};
+        return luil::make_app_action(fake_intent { u8"close" });
+    };
+
+    bool requested { false };
+    REQUIRE(take_popup_dismiss_action(dismiss, requested, popup_dismiss_reason::surface_moved).has_value() == false);
+    // 낸 것이 없으므로 표식이 서지 않는다 — 같은 frame의 다음 계기를 막지 않는다.
+    REQUIRE(requested == false);
+    REQUIRE(take_popup_dismiss_action(dismiss, requested, popup_dismiss_reason::pointer_press_outside).has_value());
+    REQUIRE(requested);
+    REQUIRE(asked == std::vector<popup_dismiss_reason> { popup_dismiss_reason::surface_moved, popup_dismiss_reason::pointer_press_outside });
+}
+</script></div>
+        <div class="prose">
+          <p>메뉴가 아예 뜨지 않거나 엉뚱한 자리에 서면 <a class="xref" href="c-popup.html#troubleshooting">팝업의 문제 해결 탭</a>을 본다. 앵커 표면이 아직 없는 frame에서는 popup을 만들지 않는다. 앵커 id가 창 id와 일치하는지 먼저 본다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head">
+          <h2>다음에 볼 것</h2>
+          <p class="lede">popup의 앵커와 닫힘 계기, 검색 칸이 있는 목록으로 이어진다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="c-popup.html#usage">팝업의 사용 예</a> — 다른 창이나 popup에 붙이는 법과 계기마다 닫을지 가르는 법이다.</li>
+            <li><a class="xref" href="c-popup.html#config">팝업의 설정</a> — <code>ui_popup</code>과 <code>popup_dismiss_reason</code>의 선언 원문이다.</li>
+            <li><a class="xref" href="g-popups-search.html">검색 칸이 있는 드롭다운 만들기</a> — 이 메뉴의 검색 칸을 짓는 법이다.</li>
+            <li><a class="xref" href="window.html">창</a> — 보조 창을 frame에 싣는 법과 창 배치의 저장·복원이다.</li>
+            <li><a class="xref" href="g-menus-look.html">popup 모양 정하기</a> — 모서리·경계·배경 효과다.</li>
+          </ul>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

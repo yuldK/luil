@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>명령표에서 툴팁과 메뉴 줄 짓기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — 버튼의 툴팁과 켜짐, 메뉴의 단축키 열을 키 판정과 같은 명령표에서 지어 보이는 단축키와 실제 키가 어긋나지 않게 한다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-buttons-tooltips">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>명령표에서 툴팁과 메뉴 줄 짓기</h1>
+      <p class="summary">버튼의 툴팁과 켜짐, 메뉴의 단축키 열을 키 판정에 쓰는 것과 같은 명령표에서 짓는다. 다 하면 보이는 단축키와 실제 키가 한 표에서 나와 어긋나지 않는다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-shortcut.html">단축키</a> · <a class="xref" href="c-tooltip.html">툴팁</a> · <a class="xref" href="c-button.html">버튼</a> · <a class="xref" href="c-menu.html">메뉴</a></dd></div>
+        <div><dt>예제 소스</dt><dd><code>examples/demo/workbench_page.cpp</code></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="g-buttons-commands.html">명령표 하나로 단축키 맞추기</a></dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head">
+          <h2>만들 것</h2>
+          <p class="lede">실행 취소·다시 실행 버튼 둘이다. 툴팁에 실제 첫 단축키가 붙고, 할 일이 없으면 버튼이 꺼진다.</p>
+        </header>
+        <div class="prose">
+          <p>툴팁은 "실행 취소 (Ctrl+Z)"처럼 이름 뒤에 괄호로 단축키를 단다. 메뉴의 같은 항목은 단축키 열에 같은 텍스트를 보인다. 텍스트를 손으로 적지 않고 명령표에서 읽기 때문에, 사용자가 단축키를 다시 정하면 판정과 툴팁과 메뉴 줄이 함께 바뀐다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head">
+          <h2>준비할 것</h2>
+          <p class="lede">명령표와 실행 취소 상태를 앱이 들고 있어야 한다.</p>
+        </header>
+        <ul>
+          <li><a class="xref" href="g-buttons-commands.html">명령표 하나로 단축키 맞추기</a>를 끝낸 상태다. 같은 명령표를 판정과 표시가 함께 읽는다.</li>
+          <li>앱 상태: 실행 취소·다시 실행이 가능한지와 걸음 이름. 데모는 변경 작업대 페이지의 <code class="free">history_</code>가 든다.</li>
+          <li>헤더: <code>luil/ui/commands.h</code> · <code>luil/ui/undo_commands.h</code> · <code>luil/ui/dialog_elements.h</code>(<code>text_button_element</code>).</li>
+        </ul>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head">
+          <h2>단계</h2>
+          <p class="lede">보이는 명령표를 상태로 짓고, 버튼과 메뉴 줄이 그 표를 읽게 한다.</p>
+        </header>
+
+        <h3>1. 보이는 명령표를 앱 상태로 짓는다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:568-581" data-path="examples/demo/workbench_page.cpp" data-start="568"><script type="text/plain">
+    luil::undo_command_state workbench_page::undo_state() const
+    {
+        // 최종 글은 앱이 잇는다. 라이브러리는 기본 문구를 두지 않는다.
+        luil::undo_command_state state {};
+        state.can_undo = history_.can_undo();
+        state.can_redo = history_.can_redo();
+        state.undo_label = u8"실행 취소";
+        if (state.can_undo)
+            state.undo_label += u8": " + std::u8string { history_.undo_label() };
+        state.redo_label = u8"다시 실행";
+        if (state.can_redo)
+            state.redo_label += u8": " + std::u8string { history_.redo_label() };
+        return state;
+    }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>판정용 표는 정적이지만 보이는 표는 logic thread가 frame마다 상태로 짓는다. <code>undo_command_state</code>가 두 명령의 텍스트(<code>undo_label</code>·<code>redo_label</code>)와 켜짐(<code>can_undo</code>·<code>can_redo</code>)을 정한다.</li>
+            <li>걸음 이름을 이어 "실행 취소: 체크"처럼 짓는 일은 앱 몫이다. 텍스트를 비워 두면 라이브러리 기본 문구("실행 취소"·"다시 실행")가 쓰인다.</li>
+            <li><code>make_undo_commands(state)</code>가 실행 취소(Ctrl+Z)와 다시 실행(Ctrl+Y, 추가로 Ctrl+Shift+Z) 둘을 돌려준다. 범위는 <code>window</code>이고 <code>enabled</code>는 <code>can_*</code>를 따른다.</li>
+          </ul>
+        </div>
+
+        <h3>2. 버튼에 툴팁과 켜짐을 단다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1100-1115" data-path="examples/demo/workbench_page.cpp" data-start="1100"><script type="text/plain">
+        // 툴팁(글과 단축키)과 켜짐은 팔레트와 같은 명령표에서 읽는다.
+        //  - 읽기 전용 차이 보기에 초점이 있으면 Ctrl+Z가 앱에 닿지 않으므로 같은 요청을 단추가 낸다.
+        //  - 할 일이 없으면 끈다. 켜 둔 채 빈 동작을 내면 보조 기술의 Invoke가 오류로 끝난다.
+        const std::array<luil::app_command, 2> commands { luil::make_undo_commands(undo_state()) };
+        const auto history_button = [&row](std::u8string owner, std::u8string text, const char32_t glyph, const luil::app_command& command, luil::ui_action action) {
+            luil::text_button_config button_config {};
+            button_config.text = std::move(text);
+            button_config.glyph = glyph;
+            auto button { std::make_unique<luil::text_button_element>(workbench_id(std::move(owner)), std::move(button_config)) };
+            button->set_action(luil::ui_trigger::left_click, std::move(action));
+            button->set_tooltip(luil::command_tooltip(command));
+            button->set_enabled(command.enabled);
+            row->add_fit(std::move(button));
+        };
+        history_button(u8"workbench-undo", u8"실행 취소", luil::codicons::icon_discard, commands[0], luil::make_message_action(workbench_undo_intent {}));
+        history_button(u8"workbench-redo", u8"다시 실행", luil::codicons::icon_redo, commands[1], luil::make_message_action(workbench_redo_intent {}));
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>command_tooltip(command)</code>은 이름 뒤에 <strong>실제로 쓰는 첫 단축키</strong>를 괄호로 붙인다. 사용자가 다시 정했으면 그 단축키다. 단축키가 없으면 이름 그대로다.</li>
+            <li><code>set_enabled(command.enabled)</code>로 할 일이 없는 버튼을 끈다. 켜 둔 채 빈 동작을 내면 보조 기술의 Invoke가 오류로 끝난다 (발췌 주석의 둘째 항목).</li>
+            <li>버튼의 액션(<code>workbench_undo_intent</code>)은 단축키 쪽도 끝에 닿는 메시지와 같다 (<a class="xref" href="g-buttons-commands.html">명령표 하나로 단축키 맞추기</a> 3단계). 키와 마우스 두 길이 한 갈래로 모인다.</li>
+            <li>툴팁은 마우스·펜의 호버로만 뜨고 키보드 포커스와 터치로는 뜨지 않는다. 꺼진 버튼도 툴팁을 위해 호버는 받는다 (<a class="xref" href="c-tooltip.html#usage">툴팁 사용 예</a>).</li>
+          </ul>
+        </div>
+        <div class="callout"><i class="ci" aria-hidden="true">&#xEA74;</i><div><span class="ttl">발췌 주석의 첫째 항목은 지금 코드와 맞지 않는다</span>발췌 주석의 첫째 항목은 읽기 전용 차이 보기에서 Ctrl+Z가 앱에 닿지 않는다고 적는다. 지금 읽기 전용 칸은 Ctrl+Z·Ctrl+Y를 삼키지 않고 칸 밖으로 넘겨 앱의 <code>on_key</code>가 받게 한다 (<code>src/ui/ui_interaction.cpp:3446</code>). 이 가이드는 그 이유에 기대지 않는다. 버튼은 키 없이 같은 요청을 내는 길로 남는다.</div></div>
+
+        <h3>3. 메뉴 줄을 같은 표에서 짓는다</h3>
+        <div class="code" data-lang="cpp" data-src="tests/command_tests.cpp:26-41" data-path="tests/command_tests.cpp" data-start="26"><script type="text/plain">
+TEST_CASE("Command menu values preserve check state and format function keys", "[ui][commands]")
+{
+    // host는 F 키를 이름 키로 보낸다. 플랫폼 대역의 값은 host마다 뜻이 달라 이름으로 읽지 않는다.
+    const luil::key_chord chord { luil::key_code::f5, true, true };
+    REQUIRE(luil::shortcut_label(chord) == u8"Ctrl+Shift+F5");
+    REQUIRE(luil::shortcut_label({ luil::key_code::f1 }) == u8"F1");
+    REQUIRE(luil::shortcut_label({ luil::key_code::f12, false, false, true }) == u8"Alt+F12");
+    REQUIRE(luil::shortcut_label({ luil::platform_key_code(0x74) }).empty());
+    luil::app_command command { u8"show", u8"Show", chord };
+    command.checkable = true;
+    const auto item { luil::menu_item_from(command) };
+    REQUIRE(item.kind == luil::menu_item_kind::check);
+    REQUIRE(item.checked == false);
+    REQUIRE(item.shortcut_text == u8"Ctrl+Shift+F5");
+    REQUIRE(luil::shortcut_label({}).empty());
+}
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>menu_item_from(command)</code>이 명령 하나를 메뉴 항목으로 옮긴다. <code>key</code>는 명령 id, 이름, 켜짐을 싣는다. <code>checkable</code>이거나 <code>checked</code>면 체크 항목이 되고, <code>shortcut_text</code>에는 첫 실제 단축키의 텍스트가 든다.</li>
+            <li><code>shortcut_label</code>은 "Ctrl+Shift+F5", "F1", "Alt+F12"처럼 쓴다. 수식 키는 언제나 Ctrl·Shift·Alt 순서다. 이름이 없는 키(플랫폼 대역)는 빈 텍스트다. macOS에서는 "⌥⇧⌘S"처럼 기호를 ⌥⇧⌘ 순서로 '+' 없이 붙인다.</li>
+            <li>메뉴의 단축키 열은 보이기만 한다. 키를 맞추는 일은 명령표를 읽는 <code>match_command</code>가 한다. 메뉴 항목을 모아 popup으로 세우는 법은 <a class="xref" href="g-menus-commands.html">명령표에서 항목과 단축키 열 짓기</a>에 있다.</li>
+          </ul>
+        </div>
+
+        <h3>4. 이름과 조합이 따로 있으면 직접 붙인다</h3>
+        <div class="code" data-lang="cpp" data-src="tests/keyboard_shortcut_tests.cpp:277-283" data-path="tests/keyboard_shortcut_tests.cpp" data-start="277"><script type="text/plain">
+TEST_CASE("Tooltips carry the shortcut in parentheses", "[shortcut][commands]")
+{
+    REQUIRE(luil::label_with_shortcut(u8"닫기", { key_code::key_w, true }) == u8"닫기 (Ctrl+W)");
+    REQUIRE(luil::label_with_shortcut(u8"닫기", {}) == u8"닫기");
+    luil::app_command zoom { u8"zoom-in", u8"확대", { key_code::equal, true } };
+    REQUIRE(luil::command_tooltip(zoom) == u8"확대 (Ctrl+=)");
+}
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>명령표에 없는 자리, 곧 이름과 조합을 따로 가진 자리는 <code>label_with_shortcut(label, chord)</code>를 쓴다. 단축키가 없으면(<code>key_chord {}</code>) 텍스트 그대로다.</li>
+            <li>명령 팔레트의 진입 버튼이 이 꼴이다. <code>command_palette_entry_config</code>의 <code>tooltip</code>에 <code>shortcut</code>을 붙인다 (<a class="xref" href="g-buttons-palette.html">명령 팔레트 만들기</a> 7단계).</li>
+            <li>사용자가 조합을 고르는 칸도 이 꼴이다 (<a class="xref" href="g-buttons-rebind.html">단축키를 사용자가 다시 정하게 하기</a> 2단계).</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head">
+          <h2>결과 확인</h2>
+          <p class="lede">텍스트 규칙은 테스트가 잠그고, 버튼의 켜짐은 코드로 읽은 결론이다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>해 볼 것</th><th>보여야 하는 것</th><th>근거</th></tr></thead>
+            <tbody>
+              <tr><td>실행 취소할 걸음이 있다</td><td>버튼이 켜져 있고 툴팁이 "실행 취소: 걸음 이름 (Ctrl+Z)" 꼴이다. macOS는 "(⌘Z)"다.</td><td><code>workbench_page.cpp:568-581, 1100-1115</code>. 데모를 돌려 본 것은 아니다.</td></tr>
+              <tr><td>걸음이 없다</td><td>버튼이 꺼진다. 툴팁은 "실행 취소 (Ctrl+Z)"로 남는다.</td><td>같은 줄. <code>enabled</code>가 <code>can_undo</code>를 따른다 (<code>undo_commands.cpp</code>).</td></tr>
+              <tr><td>단축키 없는 명령</td><td>툴팁이 이름 그대로다. "닫기"는 "닫기 (Ctrl+W)"가 된다.</td><td><code>keyboard_shortcut_tests.cpp:279-280</code></td></tr>
+              <tr><td>메뉴 줄</td><td>체크 가능 명령은 체크 항목이고 단축키 열이 "Ctrl+Shift+F5"다.</td><td><code>command_tests.cpp:26-41</code></td></tr>
+              <tr><td>사용자가 단축키를 F9로 다시 정했다</td><td>메뉴 줄의 단축키 열이 "F9"다. 툴팁도 같은 실제 단축키를 읽는다.</td><td><code>keyboard_shortcut_tests.cpp:252</code> · <code>commands.cpp:267-271</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <p>툴팁이 뜨지 않으면 <a class="xref" href="c-tooltip.html#troubleshooting">툴팁 문제 해결</a>을, 단축키 텍스트와 실제 키가 다르면 <a class="xref" href="c-shortcut.html#troubleshooting">단축키 문제 해결</a>을 본다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head">
+          <h2>다음에 볼 것</h2>
+          <p class="lede">메뉴 줄을 popup으로 세우거나 툴팁의 모양을 바꾼다.</p>
+        </header>
+        <ul>
+          <li><a class="xref" href="g-menus-commands.html">명령표에서 항목과 단축키 열 짓기</a> — 메뉴를 popup으로 세운다.</li>
+          <li><a class="xref" href="g-buttons-rebind.html">단축키를 사용자가 다시 정하게 하기</a> — 다시 정한 키가 툴팁과 메뉴 줄에 그대로 보인다.</li>
+          <li><a class="xref" href="g-popups-tooltip.html">문자열·마크다운·직접 짠 내용 툴팁 만들기</a> — 마크다운·임의의 내용 툴팁.</li>
+          <li><a class="xref" href="c-tooltip.html#config">툴팁 설정</a> · <a class="xref" href="c-button.html#usage">버튼 사용 예</a> · <a class="xref" href="c-shortcut.html#config">단축키 설정</a></li>
+          <li><a class="xref" href="undo.html#s8">앱 수준 실행 취소의 명령표와 키 경로</a></li>
+        </ul>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

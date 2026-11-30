@@ -1,0 +1,1700 @@
+{
+  "_doc": "가이드(조리법) 문서의 목록. tools/gen_catalog.py가 읽어 assets/catalog.js와 manual.js의 차례를 만든다. id는 g-<id>.html의 <id>다.",
+  "guides": [
+    {
+      "id": "containers-skeleton",
+      "title": "스택 안의 스택으로 화면 뼈대 만들기",
+      "summary": "머리 줄·본문·양식을 쌓는 화면 뼈대를 스택으로 짓는다. 저장소 판에 하한과 상한을 준다.",
+      "category": "layout",
+      "cards": [
+        "stack",
+        "grid"
+      ]
+    },
+    {
+      "id": "containers-toolbar",
+      "title": "제목은 왼쪽, 버튼은 오른쪽인 툴바 만들기",
+      "summary": "제목은 왼쪽, 버튼은 오른쪽 끝인 툴바를 짓고 버튼 모서리에 개수 배지를 겹친다.",
+      "category": "layout",
+      "cards": [
+        "stack",
+        "layer",
+        "button",
+        "badge",
+        "label"
+      ]
+    },
+    {
+      "id": "containers-wrap",
+      "title": "같은 크기 타일을 wrap으로 줄바꿈하기",
+      "summary": "크기가 같은 견본이 폭에 따라 줄을 넘기게 하고, 담는 칸의 높이를 미리 센다.",
+      "category": "layout",
+      "cards": [
+        "wrap"
+      ]
+    },
+    {
+      "id": "containers-strip",
+      "title": "가로로 흐르는 띠(strip) 만들기",
+      "summary": "넘치는 한 줄을 옆으로 흐르게 하고, 흘린 양을 앱 상태로 들고 다듬는다.",
+      "category": "scroll",
+      "cards": [
+        "horizontal-scroll",
+        "rating",
+        "stack",
+        "button"
+      ]
+    },
+    {
+      "id": "containers-strip-toolbar",
+      "title": "넘침 버튼이 붙은 도구 띠 만들기",
+      "summary": "흐르는 도구 띠 오른쪽에 고정 폭 넘침 버튼을 붙이고, 흘린 양을 다듬는다.",
+      "category": "scroll",
+      "cards": [
+        "horizontal-scroll",
+        "stack",
+        "button"
+      ]
+    },
+    {
+      "id": "containers-form",
+      "title": "라벨 열은 맞춤, 입력 열은 유연인 폼 만들기",
+      "summary": "가장 긴 라벨에 열 폭이 맞는 폼을 그리드로 짓는다. 입력 열이 남는 폭을 갖는다.",
+      "category": "layout",
+      "cards": [
+        "grid",
+        "label",
+        "text-input",
+        "combo-box"
+      ]
+    },
+    {
+      "id": "containers-cards",
+      "title": "열 수를 앱이 고르는 카드 격자 만들기",
+      "summary": "폭에 따라 열 수를 고르는 눌리는 카드 격자를 짓고, 격자의 높이를 센다.",
+      "category": "layout",
+      "cards": [
+        "grid",
+        "panel",
+        "stack",
+        "label"
+      ]
+    },
+    {
+      "id": "containers-layer",
+      "title": "본문 위에 판과 오버레이 겹치기",
+      "summary": "본문 위에 판을 띄우고, 토스트와 티칭 팁을 창 전체 오버레이로 겹친다.",
+      "category": "layout",
+      "cards": [
+        "layer",
+        "panel",
+        "stack",
+        "toast",
+        "teaching-tip"
+      ]
+    },
+    {
+      "id": "containers-panel",
+      "title": "카드 바탕(panel) 만들기",
+      "summary": "팔레트 역할로 바탕을 고른 카드 상자를 짓고, 안쪽 여백과 높이를 준다.",
+      "category": "layout",
+      "cards": [
+        "panel",
+        "stack",
+        "label"
+      ]
+    },
+    {
+      "id": "containers-group",
+      "title": "접이식 섹션(group) 만들기",
+      "summary": "제목 줄을 눌러 접고 펴는 섹션을 짓고, 접힘을 절대 메시지로 받는다.",
+      "category": "layout",
+      "cards": [
+        "expander",
+        "radio-group",
+        "stack"
+      ]
+    },
+    {
+      "id": "containers-root",
+      "title": "최상위 root 조립하기",
+      "summary": "창 전체의 root에 캡션·앱 바·본문·오버레이를 각자 arrange해 담는다. 담은 뒤 ui_tree로 감싸 frame에 싣는다.",
+      "category": "layout",
+      "cards": [
+        "stack",
+        "title-bar",
+        "app-bar",
+        "page-transition"
+      ]
+    },
+    {
+      "id": "containers-side-panel",
+      "title": "접는 사이드바 만들기",
+      "summary": "토글과 폭 핸들이 있는 사이드바를 세운다. 접힘과 폭은 앱 상태로 들고, 폭은 놓을 때 한 번 저장한다.",
+      "category": "layout",
+      "cards": [
+        "sidebar",
+        "splitter",
+        "stack",
+        "page-transition"
+      ]
+    },
+    {
+      "id": "containers-split",
+      "title": "위아래로 나눈 두 판 만들기",
+      "summary": "두 판 사이에 핸들을 세워 위아래로 나눈 자리를 옮긴다. 아래 판의 높이는 앱 상태이고 frame에서 다듬는다.",
+      "category": "layout",
+      "cards": [
+        "splitter",
+        "stack"
+      ]
+    },
+    {
+      "id": "containers-split-row",
+      "title": "좌우로 나눈 두 판 만들기",
+      "summary": "핸들을 드래그해 좌우 두 판의 폭을 바꾼다. 범위는 handle에서 다듬고, 손을 뗄 때 폭을 저장한다.",
+      "category": "layout",
+      "cards": [
+        "splitter",
+        "stack"
+      ]
+    },
+    {
+      "id": "containers-width",
+      "title": "창 폭 등급으로 한 판·두 판 고르기",
+      "summary": "창 폭 등급을 받아 좁은 창은 한 판, 넓은 창은 두 판으로 짓는다. 등급은 host가 매기고 판은 앱이 고른다.",
+      "category": "layout",
+      "cards": [
+        "stack",
+        "page-transition"
+      ]
+    },
+    {
+      "id": "containers-width-custom",
+      "title": "창 폭 등급 경계 바꾸기",
+      "summary": "기본 경계 대신 앱이 고른 경계로 등급을 다시 매긴다. 등급마다 한 판·두 판·세 판을 짓는다.",
+      "category": "layout",
+      "cards": [
+        "stack"
+      ]
+    },
+    {
+      "id": "containers-dock-layout",
+      "title": "도킹 레이아웃 만들기",
+      "summary": "패널을 탭 그룹·분할·떠 있는 패널로 도킹한다. 레이아웃은 앱 상태 값 하나이고 명령은 순수 함수로 적용한다.",
+      "category": "layout",
+      "cards": [
+        "dock",
+        "splitter",
+        "tab",
+        "stack"
+      ]
+    },
+    {
+      "id": "containers-dock-helpers",
+      "title": "패널 닫기, 떠 있는 패널 앞으로·옮기기",
+      "summary": "detach로 패널 닫기를 만들고 raise·reposition 명령을 앱이 짓는다. dock element가 내지 않는 명령이다.",
+      "category": "layout",
+      "cards": [
+        "dock"
+      ]
+    },
+    {
+      "id": "containers-pager",
+      "title": "넘기는 페이지 만들기",
+      "summary": "쓸어 넘기는 페이저와 이전·다음 버튼을 세운다. 장 위치는 앱 상태이고 명령은 순수 함수로 적용한다.",
+      "category": "nav",
+      "cards": [
+        "pager",
+        "button",
+        "stack"
+      ]
+    },
+    {
+      "id": "scrolling-area",
+      "title": "흘리는 영역 만들기",
+      "summary": "긴 페이지 본문을 세로로 흘리고 스크롤바까지 세운다. 위치는 앱 상태로 들고 메시지 둘로 바꾼다.",
+      "category": "scroll",
+      "cards": [
+        "scroll-view"
+      ]
+    },
+    {
+      "id": "scrolling-policy",
+      "title": "정책에 휠과 포커스 되살리기 잇기",
+      "summary": "정책의 두 함수로 휠과 Tab을 영역·리스트·테이블에 잇는다. 몸통은 한 줄씩이다.",
+      "category": "scroll",
+      "cards": [
+        "scroll-view",
+        "list"
+      ]
+    },
+    {
+      "id": "scrolling-edges",
+      "title": "가장자리 그림자와 구분선 넣기",
+      "summary": "흘리는 영역의 위·아래에 그림자나 구분선을 세운다. 설정 한 줄이면 된다.",
+      "category": "scroll",
+      "cards": [
+        "scroll-view"
+      ]
+    },
+    {
+      "id": "scrolling-follow",
+      "title": "끝을 따라가는 로그 창 만들기",
+      "summary": "새 줄이 와도 맨 아래에 붙어 있는 로그 창을 만든다. 위로 올라가 읽으면 따라가기를 끈다.",
+      "category": "scroll",
+      "cards": [
+        "scroll-view",
+        "stack",
+        "label"
+      ]
+    },
+    {
+      "id": "scrolling-view",
+      "title": "원시 창으로 흘리기",
+      "summary": "스크롤바 없이 자르고 흘리는 원시 창을 짓고, 휠의 임자를 원천이나 표로 정한다.",
+      "category": "scroll",
+      "cards": [
+        "scroll-view",
+        "grouped-list"
+      ]
+    },
+    {
+      "id": "scrolling-pair",
+      "title": "스크롤바를 왼쪽에 둔 창 만들기",
+      "summary": "스크롤바를 창 왼쪽에 둔다. 창과 스크롤바를 손으로 나란히 놓고 높이와 메시지를 맞춘다.",
+      "category": "scroll",
+      "cards": [
+        "scrollbar",
+        "scroll-view",
+        "stack"
+      ]
+    },
+    {
+      "id": "scrolling-measured",
+      "title": "레이아웃에서 재는 높이를 스크롤 뷰에 알리기",
+      "summary": "폭으로 줄을 접는 내용의 높이를 레이아웃에서 재서 흘리는 영역에 알린다. 영역을 arrange하기 전에 알려야 한다.",
+      "category": "scroll",
+      "cards": [
+        "scroll-view",
+        "text-area"
+      ]
+    },
+    {
+      "id": "scrolling-zoom",
+      "title": "줌 뷰로 도면 확대 보기 만들기",
+      "summary": "도면을 휠·핀치로 확대하고 드래그로 옮기는 줌 뷰를 만든다. 배율과 위치는 앱 상태이고 메시지마다 도우미를 적용한다.",
+      "category": "scroll",
+      "cards": [
+        "zoom-view"
+      ]
+    },
+    {
+      "id": "scrolling-zoom-buttons",
+      "title": "줌 뷰에 확대 버튼과 축 맞춤 버튼 달기",
+      "summary": "줌 뷰에 축소·확대·맞춤 버튼과 폭 맞춤·높이 맞춤 버튼을 단다. 맞춤 계산은 zoom_fit_actions가 한다.",
+      "category": "scroll",
+      "cards": [
+        "zoom-view",
+        "button"
+      ]
+    },
+    {
+      "id": "scrolling-rotate",
+      "title": "줌 뷰에서 도면 돌리기",
+      "summary": "도면을 두 손가락·키·버튼으로 돌린다. 각도는 앱이 들고 내용 요소가 돌려 그린다.",
+      "category": "scroll",
+      "cards": [
+        "zoom-view",
+        "button"
+      ]
+    },
+    {
+      "id": "scrolling-pages",
+      "title": "줌 뷰로 쪽 보기 만들기",
+      "summary": "맞춘 쪽을 쓸어서 넘기고 두 번 탭으로 확대하는 쪽 보기를 만든다. 막힌 쓸기를 쪽 넘기기로 쓴다.",
+      "category": "scroll",
+      "cards": [
+        "zoom-view"
+      ]
+    },
+    {
+      "id": "scrolling-visible",
+      "title": "줌 뷰에서 보이는 것만 짓기",
+      "summary": "창에 걸치는 항목만 지어 큰 노드 그래프를 가볍게 한다. 창이 덮는 내용 좌표 사각형을 구해 항목과 겹쳐 본다.",
+      "category": "scroll",
+      "cards": [
+        "zoom-view"
+      ]
+    },
+    {
+      "id": "buttons-icon",
+      "title": "아이콘 버튼 만들기",
+      "summary": "글리프 하나를 누르는 툴바 버튼을 짓고, 툴팁·커서·액션을 달아 카운터에 잇는다.",
+      "category": "button",
+      "cards": [
+        "icon-button",
+        "tooltip"
+      ]
+    },
+    {
+      "id": "buttons-text",
+      "title": "텍스트 버튼과 링크 만들기",
+      "summary": "텍스트 버튼에 아이콘을 더하고 링크로 바꿔, 세 버튼이 같은 메시지를 내게 한다.",
+      "category": "button",
+      "cards": [
+        "button",
+        "tooltip"
+      ]
+    },
+    {
+      "id": "buttons-visuals",
+      "title": "버튼 모양과 비활성 정하기",
+      "summary": "강조·위험·링크 모양을 visual 하나로 고르고, set_enabled(false)로 버튼을 끈다.",
+      "category": "button",
+      "cards": [
+        "button"
+      ]
+    },
+    {
+      "id": "buttons-default",
+      "title": "기본 버튼 정하기",
+      "summary": "default_button 하나로 강조색 채움과 Enter 대상을 정해, 텍스트 칸의 Enter가 저장에 닿게 한다.",
+      "category": "button",
+      "cards": [
+        "button",
+        "text-input"
+      ]
+    },
+    {
+      "id": "buttons-toggle",
+      "title": "아이콘 토글과 위험 버튼 만들기",
+      "summary": "켜짐을 색으로 보이는 아이콘 토글과 붉은 위험 버튼을 짓고, 누름을 목표 상태 메시지로 받는다.",
+      "category": "button",
+      "cards": [
+        "icon-button",
+        "toggle-button"
+      ]
+    },
+    {
+      "id": "buttons-split",
+      "title": "스플릿 버튼과 드롭다운 버튼 만들기",
+      "summary": "본체와 메뉴 화살표가 든 스플릿 버튼과 드롭다운 버튼을 짓고, 열림을 앱 상태로 든다.",
+      "category": "button",
+      "cards": [
+        "split-button",
+        "menu",
+        "popup"
+      ]
+    },
+    {
+      "id": "buttons-commands",
+      "title": "명령표 하나로 단축키 맞추기",
+      "summary": "명령표 하나로 Ctrl+B 같은 단축키를 맞추고 실행까지 잇는다. 팔레트도 같은 표를 쓴다.",
+      "category": "button",
+      "cards": [
+        "shortcut"
+      ]
+    },
+    {
+      "id": "buttons-scope",
+      "title": "단축키 범위 고르고 자동 반복 거르기",
+      "summary": "같은 키를 편집기와 창과 다이얼로그에서 다르게 쓰고, 누른 채 둔 키는 한 번만 실행한다.",
+      "category": "button",
+      "cards": [
+        "shortcut"
+      ]
+    },
+    {
+      "id": "buttons-tooltips",
+      "title": "명령표에서 툴팁과 메뉴 줄 짓기",
+      "summary": "버튼 툴팁과 메뉴의 단축키 열을 키 판정과 같은 표에서 지어 어긋나지 않게 한다.",
+      "category": "button",
+      "cards": [
+        "shortcut",
+        "tooltip",
+        "button",
+        "menu"
+      ]
+    },
+    {
+      "id": "buttons-rebind",
+      "title": "단축키를 사용자가 다시 정하게 하기",
+      "summary": "키 잡기 칸으로 사용자가 조합을 고르게 하고, 텍스트로 저장해 명령표에 싣는다.",
+      "category": "button",
+      "cards": [
+        "shortcut",
+        "button"
+      ]
+    },
+    {
+      "id": "buttons-palette",
+      "title": "명령 팔레트 만들기",
+      "summary": "Ctrl+Shift+P로 열어 명령을 이름으로 찾아 실행하는 팔레트를 명령표로 짓는다.",
+      "category": "button",
+      "cards": [
+        "command-palette",
+        "shortcut"
+      ]
+    },
+    {
+      "id": "buttons-selected",
+      "title": "고른 값을 싣는 텍스트 버튼 줄 만들기",
+      "summary": "글자 버튼 여럿이 라디오 항목으로 읽히는 선택 줄을 손으로 조립한다.",
+      "category": "button",
+      "cards": [
+        "button",
+        "radio-group"
+      ]
+    },
+    {
+      "id": "buttons-caption",
+      "title": "다이얼로그 캡션 만들기",
+      "summary": "제목과 닫기 버튼이 있고 잡아 드래그하면 다이얼로그를 옮기는 제목 줄을 짓는다.",
+      "category": "popup",
+      "cards": [
+        "dialog"
+      ]
+    },
+    {
+      "id": "choices-checks",
+      "title": "체크박스·라디오·스위치 만들기",
+      "summary": "켜짐을 앱이 들고 체크박스·라디오·스위치로 그린다. 누르면 앱이 그 값을 뒤집는다.",
+      "category": "selection",
+      "cards": [
+        "checkbox",
+        "radio-button",
+        "toggle-switch"
+      ]
+    },
+    {
+      "id": "choices-switch",
+      "title": "즉시 적용 스위치 만들기",
+      "summary": "켜는 즉시 효과가 나는 설정을 스위치로 만든다. 스위치와 효과가 앱 상태 하나를 읽는다.",
+      "category": "selection",
+      "cards": [
+        "toggle-switch",
+        "checkbox"
+      ]
+    },
+    {
+      "id": "choices-mixed",
+      "title": "일부 켜짐이 있는 모두 선택 체크 만들기",
+      "summary": "자식의 상태를 모아 부모 체크에 일부 켜짐을 그린다. 부모를 눌렀을 때의 규칙은 앱이 정한다.",
+      "category": "selection",
+      "cards": [
+        "checkbox"
+      ]
+    },
+    {
+      "id": "choices-labelless",
+      "title": "라벨이 칸 밖에 있는 체크 만들기",
+      "summary": "라벨을 비우고 tooltip으로 이름을 줘 컨트롤만 그린다. 테이블 칸처럼 라벨이 밖에 있을 때 쓴다.",
+      "category": "selection",
+      "cards": [
+        "checkbox",
+        "label",
+        "stack"
+      ]
+    },
+    {
+      "id": "choices-toggle-button",
+      "title": "서식 툴바의 토글 버튼 만들기",
+      "summary": "굵게·기울임 같은 서식 토글 버튼 줄을 짓는다. 켜짐은 편집기의 현재 서식에서 읽는다.",
+      "category": "button",
+      "cards": [
+        "toggle-button",
+        "rich-text-editor"
+      ]
+    },
+    {
+      "id": "choices-chips",
+      "title": "토글 칩 줄 만들기",
+      "summary": "칩마다 따로 켜고 끄는 알약 줄을 만든다. 켜져도 칩의 폭이 변하지 않는다.",
+      "category": "selection",
+      "cards": [
+        "chip",
+        "checkbox"
+      ]
+    },
+    {
+      "id": "choices-radio",
+      "title": "라디오 그룹 만들기",
+      "summary": "서로 배타적인 선택지를 세로 라디오 행으로 보이고 고른 값을 앱 상태에 잇는다.",
+      "category": "selection",
+      "cards": [
+        "radio-group",
+        "stack"
+      ]
+    },
+    {
+      "id": "choices-segmented",
+      "title": "세그먼트 컨트롤 만들기",
+      "summary": "같은 선택 그룹을 가로 세그먼트로 바꾸고 맞춤과 채움 폭을 고른다.",
+      "category": "selection",
+      "cards": [
+        "segmented-control",
+        "radio-group"
+      ]
+    },
+    {
+      "id": "choices-prefix",
+      "title": "한 화면에 선택 그룹 여럿 두기",
+      "summary": "한 화면의 선택 그룹들이 항목 id를 겹치지 않게 값에 접두를 붙인다.",
+      "category": "selection",
+      "cards": [
+        "segmented-control",
+        "radio-group"
+      ]
+    },
+    {
+      "id": "choices-theme",
+      "title": "테마 카드 만들기",
+      "summary": "라이트·시스템·다크 카드로 테마를 고르게 하고 frame에 실어 화면에 적용한다.",
+      "category": "theme",
+      "cards": [
+        "theme-picker",
+        "theme"
+      ]
+    },
+    {
+      "id": "choices-accent",
+      "title": "강조색 견본 만들기",
+      "summary": "강조색 견본을 늘어놓고 고른 키 컬러를 frame에 실어 화면에 적용한다.",
+      "category": "theme",
+      "cards": [
+        "accent-picker",
+        "theme"
+      ]
+    },
+    {
+      "id": "choices-readonly",
+      "title": "누를 수 없는 선택 그룹 만들기",
+      "summary": "select를 비워 값만 보이고 눌리지 않는 선택 그룹을 만든다.",
+      "category": "selection",
+      "cards": [
+        "radio-group",
+        "segmented-control",
+        "theme-picker",
+        "accent-picker"
+      ]
+    },
+    {
+      "id": "values-slider",
+      "title": "슬라이더와 프로그레스 바 만들기",
+      "summary": "슬라이더로 앱 상태의 값을 바꾸고 프로그레스 바로 같은 값을 보인다. 범위는 앱이 자른다.",
+      "category": "value",
+      "cards": [
+        "slider",
+        "progress-bar",
+        "label",
+        "stack"
+      ]
+    },
+    {
+      "id": "values-percent",
+      "title": "0..100 슬라이더와 진행 표시 만들기",
+      "summary": "0..100 슬라이더에 프로그레스 바와 스피너를 붙인다. 델타와 절대 값을 한 메시지로 받아 한 번에 자른다.",
+      "category": "value",
+      "cards": [
+        "slider",
+        "progress-bar",
+        "spinner"
+      ]
+    },
+    {
+      "id": "values-magnet",
+      "title": "자석 슬라이더 만들기",
+      "summary": "100%나 가운데 같은 지점에 핸들이 붙는 슬라이더를 만든다. 붙는 순간은 지점 값 그대로 온다.",
+      "category": "value",
+      "cards": [
+        "slider",
+        "label"
+      ]
+    },
+    {
+      "id": "values-integer",
+      "title": "드래그한 값을 정수로 보이기",
+      "summary": "상태는 소수로 쌓고 화면과 저장에는 정수를 쓴다. 반올림은 읽을 때만 한다.",
+      "category": "value",
+      "cards": [
+        "slider"
+      ]
+    },
+    {
+      "id": "values-number",
+      "title": "숫자 칸 만들기",
+      "summary": "범위 하나로 검사·거르기·증감을 하는 숫자 칸을 만든다. 오류 텍스트는 앱이 싣는다.",
+      "category": "value",
+      "cards": [
+        "number-input",
+        "text-input",
+        "label"
+      ]
+    },
+    {
+      "id": "values-number-signed",
+      "title": "소수·음수 숫자 칸 만들기",
+      "summary": "소수 한 자리와 음수 범위를 받는 숫자 칸을 만든다. 오류는 저장을 누른 뒤에만 보인다.",
+      "category": "value",
+      "cards": [
+        "number-input",
+        "text-input",
+        "stack"
+      ]
+    },
+    {
+      "id": "values-rating",
+      "title": "별점 만들기",
+      "summary": "정수 별, 반 별, 표시 전용 평균 별점을 만든다. 모든 입력이 목표 값 하나로 온다.",
+      "category": "value",
+      "cards": [
+        "rating",
+        "label",
+        "button"
+      ]
+    },
+    {
+      "id": "values-rating-touch",
+      "title": "터치 앱의 별점 만들기",
+      "summary": "손가락 크기의 별점을 만들어 가로로 흐르는 창에 담는다. 탭은 값을, 쓸기는 창을 움직인다.",
+      "category": "value",
+      "cards": [
+        "rating",
+        "horizontal-scroll"
+      ]
+    },
+    {
+      "id": "values-progress",
+      "title": "프로그레스 바와 스피너 만들기",
+      "summary": "값을 알면 프로그레스 바, 모르면 스피너로 바꿔 끼운다. 둘 다 표시 전용이다.",
+      "category": "value",
+      "cards": [
+        "progress-bar",
+        "spinner",
+        "stack"
+      ]
+    },
+    {
+      "id": "pickers-calendar",
+      "title": "인라인 달력 만들기",
+      "summary": "오늘 앞 30일부터 뒤 60일까지, 주말을 뺀 날을 고르는 달력을 화면에 놓는다.",
+      "category": "picker",
+      "cards": [
+        "calendar"
+      ]
+    },
+    {
+      "id": "pickers-date-field",
+      "title": "날짜 칸과 달력 popup 만들기",
+      "summary": "칸을 누르면 달력 popup이 뜨는 날짜 칸을 만든다. 열고 닫고 포커스를 옮기는 것은 앱이 한다.",
+      "category": "picker",
+      "cards": [
+        "date-picker",
+        "calendar"
+      ]
+    },
+    {
+      "id": "pickers-date-touch",
+      "title": "터치 앱의 날짜 popup과 주 첫 요일 맞추기",
+      "summary": "터치 앱의 날 칸을 44로 키우고, 달력의 주 첫 요일을 OS 설정에 맞춘다.",
+      "category": "picker",
+      "cards": [
+        "date-picker",
+        "calendar"
+      ]
+    },
+    {
+      "id": "pickers-date-store",
+      "title": "날짜를 저장하고 다시 읽기",
+      "summary": "고른 날을 ISO 텍스트로 저장하고 다시 읽는다. 한 달 뒤의 날은 말일로 접어 센다.",
+      "category": "picker",
+      "cards": [
+        "calendar",
+        "date-picker"
+      ]
+    },
+    {
+      "id": "pickers-time",
+      "title": "시·분 타임 피커 만들기",
+      "summary": "24시간제 시·분 두 칸을 만든다. 칸의 텍스트와 오류 판정은 앱이 든다.",
+      "category": "picker",
+      "cards": [
+        "time-picker",
+        "number-input",
+        "text-input"
+      ]
+    },
+    {
+      "id": "pickers-time-12h",
+      "title": "12시간제 타임 피커 만들기",
+      "summary": "오전·오후 버튼이 있는 12시간제 시각 칸을 만들고, 저장은 24시간제 값으로 한다.",
+      "category": "picker",
+      "cards": [
+        "time-picker",
+        "number-input"
+      ]
+    },
+    {
+      "id": "pickers-date-time",
+      "title": "날짜 칸과 타임 피커를 한 줄에 놓기",
+      "summary": "날짜 칸 곁에 타임 피커를 놓아 날짜와 시각을 한 줄에서 받는다. 두 값은 따로 든다.",
+      "category": "picker",
+      "cards": [
+        "date-picker",
+        "time-picker",
+        "stack"
+      ]
+    },
+    {
+      "id": "pickers-color",
+      "title": "인라인 컬러 피커 만들기",
+      "summary": "판·슬라이더·견본·16진 칸이 든 컬러 피커를 화면에 놓는다. 색은 앱이 HSV 하나로 든다.",
+      "category": "picker",
+      "cards": [
+        "color-picker",
+        "text-input"
+      ]
+    },
+    {
+      "id": "pickers-color-field",
+      "title": "색 칸과 컬러 피커 popup 만들기",
+      "summary": "색 칸을 누르면 컬러 피커 popup이 뜬다. 닫는 모든 길에서 16진 초안을 먼저 확정한다.",
+      "category": "picker",
+      "cards": [
+        "color-picker",
+        "popup",
+        "text-input"
+      ]
+    },
+    {
+      "id": "pickers-color-touch",
+      "title": "터치 앱의 컬러 피커 만들기",
+      "summary": "휴대폰 폭에 맞는 큰 판과 손가락 높이의 슬라이더를 가진 컬러 피커를 만든다.",
+      "category": "picker",
+      "cards": [
+        "color-picker",
+        "text-input"
+      ]
+    },
+    {
+      "id": "pickers-color-store",
+      "title": "색을 설정 파일에 저장하기",
+      "summary": "고르는 중의 HSV 색을 #RRGGBBAA 텍스트로 저장하고 읽는다. 읽지 못해도 지금 색이 남는다.",
+      "category": "picker",
+      "cards": [
+        "color-picker"
+      ]
+    },
+    {
+      "id": "text-display-label",
+      "title": "레이블 만들기",
+      "summary": "텍스트 한 줄을 레이블로 보이고 굵기·접기·말줄임·바탕을 더한다. 칸 높이도 미리 잰다.",
+      "category": "text",
+      "cards": [
+        "label",
+        "stack",
+        "palette-scope"
+      ]
+    },
+    {
+      "id": "text-display-markdown",
+      "title": "마크다운 본문과 툴팁 만들기",
+      "summary": "서식 있는 본문을 마크다운으로 보이고 링크 누름을 앱 메시지로 받는다. 같은 설정을 툴팁에도 단다.",
+      "category": "text",
+      "cards": [
+        "markdown",
+        "tooltip",
+        "label",
+        "stack"
+      ]
+    },
+    {
+      "id": "text-display-icons",
+      "title": "아이콘·배지·브레드크럼 만들기",
+      "summary": "행 끝 아이콘, 상태 배지, 파일 관리자의 경로 바를 만든다. 경로 바는 눌림을 앱 메시지로 낸다.",
+      "category": "text",
+      "cards": [
+        "icon",
+        "badge",
+        "breadcrumb",
+        "layer",
+        "stack"
+      ]
+    },
+    {
+      "id": "text-display-draw",
+      "title": "텍스트 직접 그리기",
+      "summary": "element 안에서 레이블과 같은 규칙으로 텍스트를 그린다. 이미지 위 테두리와 잰 줄 그리기도 다룬다.",
+      "category": "text",
+      "cards": [
+        "label",
+        "image"
+      ]
+    },
+    {
+      "id": "text-display-fonts",
+      "title": "앱 폰트 등록하고 글자 크기 따르기",
+      "summary": "앱 폰트를 등록해 기본 UI 폰트로 쓰고, 큰 글자 설정에 맞는 고정 높이 행을 짓는다.",
+      "category": "text",
+      "cards": [
+        "font",
+        "label"
+      ]
+    },
+    {
+      "id": "text-input-single",
+      "title": "한 줄 입력 칸과 폼 만들기",
+      "summary": "앱 초안에 이은 한 줄 칸으로 검색·폼·암호 칸을 세운다. Enter로 확정하고 Esc로 되돌린다.",
+      "category": "text",
+      "cards": [
+        "text-input",
+        "password-input"
+      ]
+    },
+    {
+      "id": "text-input-area",
+      "title": "여러 줄 칸과 문서 보기 만들기",
+      "summary": "스크롤을 앱이 쥐는 메모 칸, 읽기 전용 문서 보기, 줄 번호가 붙는 차이 보기를 세운다.",
+      "category": "text",
+      "cards": [
+        "text-area",
+        "code-editor"
+      ]
+    },
+    {
+      "id": "text-input-validate",
+      "title": "입력 거르기와 숫자 칸 만들기",
+      "summary": "들어오는 텍스트를 거르고 길이를 제한하며, 범위와 오류 줄이 있는 숫자 칸을 세운다.",
+      "category": "text",
+      "cards": [
+        "text-input",
+        "number-input"
+      ]
+    },
+    {
+      "id": "text-input-links",
+      "title": "텍스트 속 주소를 링크로 만들기",
+      "summary": "텍스트 속 주소를 링크로 세우고 앱이 연다. 라이브러리는 주소를 스스로 열지 않는다.",
+      "category": "text",
+      "cards": [
+        "text-area",
+        "text-input"
+      ]
+    },
+    {
+      "id": "text-input-code",
+      "title": "코드 칸과 구문 강조 만들기",
+      "summary": "코드 폰트 칸에 렉서가 칠한 색을 입힌다. 편집한 줄부터 다시 칠하고 큰 문서는 나눠 칠한다.",
+      "category": "text",
+      "cards": [
+        "code-editor",
+        "text-area"
+      ]
+    },
+    {
+      "id": "text-input-rich",
+      "title": "리치 텍스트 편집기 만들기",
+      "summary": "굵게·기울임·밑줄·코드·링크를 고치는 편집기를 세운다. 서식째 복사·붙여넣기까지 잇는다.",
+      "category": "text",
+      "cards": [
+        "rich-text-editor",
+        "text-area",
+        "toggle-button",
+        "menu"
+      ]
+    },
+    {
+      "id": "lists-flat",
+      "title": "평평한 리스트 만들기",
+      "summary": "아이콘과 이름이 있는 행을 줄 세운 리스트를 만든다. 고른 행은 앱이 키로 들고 눌렀을 때 메시지로 바꾼다.",
+      "category": "list",
+      "cards": [
+        "list",
+        "stack"
+      ]
+    },
+    {
+      "id": "lists-tree",
+      "title": "작은 트리 뷰 만들기",
+      "summary": "폴더 몇 개짜리 고정 트리를 리스트에 그린다. 앱이 펼친 키 집합을 들고 보이는 줄만 펴서 넘긴다.",
+      "category": "list",
+      "cards": [
+        "tree-view",
+        "list",
+        "panel",
+        "stack"
+      ]
+    },
+    {
+      "id": "lists-lazy",
+      "title": "트리 뷰의 자식을 지연 로딩하기",
+      "summary": "펼칠 때 자식을 불러오는 트리를 가상 리스트로 만든다. 불러오는 중·실패 줄과 ←/→ 키가 서고 늦은 결과는 버려진다.",
+      "category": "list",
+      "cards": [
+        "tree-view",
+        "virtual-list",
+        "spinner",
+        "button"
+      ]
+    },
+    {
+      "id": "lists-select",
+      "title": "단일 선택과 여러 선택 다루기",
+      "summary": "가상 리스트에서 행을 하나 또는 여러 개 고르게 한다. 여러 선택은 selection_model.h로 다음 값을 계산한다.",
+      "category": "list",
+      "cards": [
+        "virtual-list",
+        "table"
+      ]
+    },
+    {
+      "id": "lists-check",
+      "title": "행마다 체크박스 달기",
+      "summary": "행마다 체크박스를 단 테이블을 만든다. 폴더의 일부 켜짐은 자식 상태를 모아 앱이 답한다.",
+      "category": "list",
+      "cards": [
+        "table",
+        "checkbox",
+        "tree-table"
+      ]
+    },
+    {
+      "id": "lists-drag",
+      "title": "리스트에서 드래그로 순서 바꾸기와 폴더에 드롭하기",
+      "summary": "리스트 행을 드래그해 순서를 바꾸고 폴더에 드롭한다. 항목을 옮기는 일은 앱이 한다.",
+      "category": "list",
+      "cards": [
+        "list",
+        "virtual-list",
+        "drag-and-drop"
+      ]
+    },
+    {
+      "id": "lists-menu",
+      "title": "리스트 행에 컨텍스트 메뉴 달기",
+      "summary": "행을 우클릭하면 그 행의 메뉴가 누른 자리에 뜬다. 우클릭한 행을 먼저 고를지는 앱이 정한다.",
+      "category": "list",
+      "cards": [
+        "virtual-list",
+        "list",
+        "context-menu",
+        "table"
+      ]
+    },
+    {
+      "id": "lists-activate",
+      "title": "두 번 누름과 Enter로 항목 열기",
+      "summary": "행을 두 번 누르거나 Enter를 눌러 같은 열기 메시지를 받는다. 두 문에 같은 메시지를 준다.",
+      "category": "list",
+      "cards": [
+        "virtual-list",
+        "list"
+      ]
+    },
+    {
+      "id": "lists-large",
+      "title": "아주 큰 리스트와 트리 만들기",
+      "summary": "만 줄이 넘는 로그와 십만 노드 트리를 가상 리스트로 보인다. 모델은 공유해 넘긴다.",
+      "category": "list",
+      "cards": [
+        "virtual-list",
+        "tree-view",
+        "list"
+      ]
+    },
+    {
+      "id": "lists-grouped",
+      "title": "그룹 머리행이 있는 리스트 만들기",
+      "summary": "스크롤 중에도 그룹 머리행이 창 위에 붙는 리스트를 만든다. 그룹 높이는 앱이 알린다.",
+      "category": "list",
+      "cards": [
+        "grouped-list",
+        "scroll-view",
+        "stack",
+        "label",
+        "panel"
+      ]
+    },
+    {
+      "id": "lists-empty",
+      "title": "리스트의 빈 상태 보이기",
+      "summary": "항목이 없을 때 안내를 보인다. 안내 줄 하나를 싣거나 리스트 대신 텍스트를 짓는다.",
+      "category": "list",
+      "cards": [
+        "list",
+        "virtual-list",
+        "grouped-list",
+        "label"
+      ]
+    },
+    {
+      "id": "table-minimal",
+      "title": "가장 작은 테이블 만들기",
+      "summary": "열 둘과 파일 몇 줄로 테이블을 세운다. 커서와 두 방향 스크롤은 앱 상태가 든다.",
+      "category": "list",
+      "cards": [
+        "table",
+        "virtual-list"
+      ]
+    },
+    {
+      "id": "table-workbench",
+      "title": "실제 앱의 테이블 한 벌 만들기",
+      "summary": "정렬·열 폭·열 순서·고정·체크·여러 행 선택을 한 벌로 단 작업대 테이블을 읽는다.",
+      "category": "list",
+      "cards": [
+        "table",
+        "virtual-list",
+        "panel"
+      ]
+    },
+    {
+      "id": "table-sort",
+      "title": "테이블 머리글을 눌러 정렬하기",
+      "summary": "머리글을 누르면 앱이 정렬 열과 방향을 바꾸고 행의 순서를 다시 만든다.",
+      "category": "list",
+      "cards": [
+        "table",
+        "virtual-list"
+      ]
+    },
+    {
+      "id": "table-resize",
+      "title": "테이블 열 폭을 드래그로 바꾸기",
+      "summary": "경계를 드래그해 열 폭을 바꾸고, 한 번의 드래그를 실행 취소 한 걸음으로 합친다.",
+      "category": "list",
+      "cards": [
+        "table"
+      ]
+    },
+    {
+      "id": "table-align",
+      "title": "테이블 칸 맞춤과 말줄임 정하기",
+      "summary": "숫자 열은 오른쪽에 붙이고 경로 열은 가운데를 줄인다. 열마다 두 값만 정한다.",
+      "category": "list",
+      "cards": [
+        "table"
+      ]
+    },
+    {
+      "id": "table-hscroll",
+      "title": "테이블 가로 스크롤 달기",
+      "summary": "열이 창보다 넓은 테이블을 가로로 흘린다. 위치는 앱 상태이고 테이블이 범위로 다듬는다.",
+      "category": "list",
+      "cards": [
+        "table",
+        "scrollbar",
+        "virtual-list"
+      ]
+    },
+    {
+      "id": "table-reorder",
+      "title": "테이블 머리글을 드래그해 열 순서 바꾸기",
+      "summary": "머리글을 다른 머리글에 드롭해 열 순서를 바꾼다. 순서는 앱의 열 목록이 든다.",
+      "category": "list",
+      "cards": [
+        "table",
+        "drag-and-drop"
+      ]
+    },
+    {
+      "id": "table-frozen",
+      "title": "테이블 앞 열 고정하기",
+      "summary": "경로 열을 스위치로 고정해 가로로 흘려도 제자리에 세운다. 창이 좁으면 고정이 풀린다.",
+      "category": "list",
+      "cards": [
+        "table",
+        "toggle-switch"
+      ]
+    },
+    {
+      "id": "table-check",
+      "title": "테이블 체크 열 만들기",
+      "summary": "테이블 열 앞에 체크박스를 세워 행마다 켜고 끈다. 상태는 앱이 답하고 누르면 행 키가 온다.",
+      "category": "list",
+      "cards": [
+        "table",
+        "checkbox"
+      ]
+    },
+    {
+      "id": "table-cell",
+      "title": "앱이 짓는 테이블 칸 만들기",
+      "summary": "상태 열만 앱이 만든 element로 채우고 나머지는 텍스트로 둔다. nullptr이면 텍스트로 돌아간다.",
+      "category": "list",
+      "cards": [
+        "table",
+        "label"
+      ]
+    },
+    {
+      "id": "table-tree",
+      "title": "트리 테이블 만들기",
+      "summary": "폴더 계층을 한 열에서 들여 쓰고 삼각형으로 접고 편다. 같은 열에 폴더의 일부 체크도 둔다.",
+      "category": "list",
+      "cards": [
+        "tree-table",
+        "table",
+        "checkbox"
+      ]
+    },
+    {
+      "id": "table-menu",
+      "title": "머리글 메뉴로 열 숨기기",
+      "summary": "머리글 우클릭으로 메뉴를 열고 고른 열을 숨긴다. 앞 열을 숨기면 고정 수도 함께 줄인다.",
+      "category": "list",
+      "cards": [
+        "table",
+        "context-menu"
+      ]
+    },
+    {
+      "id": "table-edit",
+      "title": "셀 커서와 F2 편집 만들기",
+      "summary": "←→로 칸을 옮기고 F2나 두 번 누름으로 편집한다. Enter가 확정하고 Esc가 취소한다.",
+      "category": "list",
+      "cards": [
+        "table",
+        "text-input"
+      ]
+    },
+    {
+      "id": "tabs-basic",
+      "title": "탭 바 만들기",
+      "summary": "탭을 고르고 닫고 길게 눌러 메뉴를 연다. 고른 탭·순서·스크롤 값은 앱 상태다.",
+      "category": "nav",
+      "cards": [
+        "tab",
+        "context-menu",
+        "menu",
+        "stack",
+        "panel"
+      ]
+    },
+    {
+      "id": "tabs-move",
+      "title": "드래그해서 탭 옮기기",
+      "summary": "탭을 다른 탭의 앞이나 뒤로 드롭해 옮긴다. 순서가 그대로인 자리는 받지 않는다.",
+      "category": "nav",
+      "cards": [
+        "tab",
+        "drag-and-drop"
+      ]
+    },
+    {
+      "id": "tabs-keys",
+      "title": "키보드로 탭 닫고 옮기기",
+      "summary": "Ctrl+W 같은 키를 명령표로 묶고 컨텍스트 메뉴에 같은 명령을 둔다.",
+      "category": "nav",
+      "cards": [
+        "tab",
+        "shortcut",
+        "context-menu",
+        "menu"
+      ]
+    },
+    {
+      "id": "tabs-overflow",
+      "title": "넘치는 탭 다루기",
+      "summary": "폭을 줄이고, 띠를 흘리거나 한 탭씩 넘긴다. 고른 탭은 앱이 드러낸다.",
+      "category": "nav",
+      "cards": [
+        "tab",
+        "horizontal-scroll",
+        "menu"
+      ]
+    },
+    {
+      "id": "tabs-badges",
+      "title": "탭에 배지와 상태 표시 달기",
+      "summary": "탭 이름 뒤에 개수 배지와 저장하지 않음 점을 달고 읽을 말을 적는다.",
+      "category": "nav",
+      "cards": [
+        "tab",
+        "badge"
+      ]
+    },
+    {
+      "id": "tabs-style",
+      "title": "탭 바 모양과 견본 정하기",
+      "summary": "앱 스타일 한 곳에서 모든 탭 바의 모양을 정하고 견본 탭 바를 둔다.",
+      "category": "nav",
+      "cards": [
+        "tab",
+        "theme"
+      ]
+    },
+    {
+      "id": "tabs-detach",
+      "title": "탭을 다른 창으로 떼어 내기",
+      "summary": "창 밖에 드롭한 탭을 새 창으로 세우고 다시 합친다.",
+      "category": "nav",
+      "cards": [
+        "tab",
+        "drag-and-drop",
+        "window",
+        "title-bar"
+      ]
+    },
+    {
+      "id": "tabs-pages",
+      "title": "탭과 페이지를 화면 전환으로 잇기",
+      "summary": "고른 탭에 맞는 페이지를 짓고 탭이 바뀔 때 밀기 전환을 시작한다.",
+      "category": "nav",
+      "cards": [
+        "tab",
+        "page-transition",
+        "stack",
+        "label"
+      ]
+    },
+    {
+      "id": "menus-context",
+      "title": "가장 작은 컨텍스트 메뉴 만들기",
+      "summary": "카드를 우클릭하면 그 자리에 메뉴가 뜨고 고르면 닫힌다. 열림과 자리는 앱 상태다.",
+      "category": "nav",
+      "cards": [
+        "context-menu",
+        "menu",
+        "popup",
+        "panel"
+      ]
+    },
+    {
+      "id": "menus-menu-popup",
+      "title": "make_menu_popup으로 메뉴 만들기",
+      "summary": "make_menu_popup 한 줄로 체크 항목이 있는 메뉴를 만들고 우클릭과 버튼으로 연다.",
+      "category": "nav",
+      "cards": [
+        "menu",
+        "context-menu",
+        "popup",
+        "button"
+      ]
+    },
+    {
+      "id": "menus-submenu",
+      "title": "하위 메뉴와 라디오 항목 만들기",
+      "summary": "행 메뉴에 정렬 하위 메뉴를 달고 라디오·체크로 상태를 보인다. 열림 경로는 앱이 든다.",
+      "category": "nav",
+      "cards": [
+        "menu",
+        "context-menu",
+        "popup",
+        "table"
+      ]
+    },
+    {
+      "id": "menus-deep",
+      "title": "여러 단계의 하위 메뉴 만들기",
+      "summary": "열림 경로를 키의 목록으로 들어 둘 이상 깊어지는 하위 메뉴를 만든다. Esc는 한 단계씩 닫는다.",
+      "category": "nav",
+      "cards": [
+        "menu",
+        "context-menu",
+        "popup"
+      ]
+    },
+    {
+      "id": "menus-menubar",
+      "title": "메뉴 바 만들기",
+      "summary": "파일·편집·보기 메뉴 바를 세우고 Alt·F10·접근 키로도 연다. 상태는 앱이 든다.",
+      "category": "nav",
+      "cards": [
+        "menu-bar",
+        "menu",
+        "popup",
+        "shortcut",
+        "label"
+      ]
+    },
+    {
+      "id": "menus-commands",
+      "title": "명령표에서 항목과 단축키 열 짓기",
+      "summary": "명령표 하나로 메뉴 항목의 라벨과 단축키 텍스트를 짓고 같은 표로 키도 맞춘다.",
+      "category": "nav",
+      "cards": [
+        "menu",
+        "shortcut"
+      ]
+    },
+    {
+      "id": "menus-below",
+      "title": "필드 아래에 붙는 메뉴 만들기",
+      "summary": "분할 버튼 아래에 메뉴를 붙이고, 창 아래가 모자라면 위로 뒤집는다.",
+      "category": "popup",
+      "cards": [
+        "popup",
+        "menu",
+        "split-button",
+        "dropdown"
+      ]
+    },
+    {
+      "id": "menus-window",
+      "title": "보조 창에 앵커한 메뉴 만들기",
+      "summary": "보조 창 안의 버튼 아래에 그 창 기준으로 서는 메뉴를 띄운다. 창을 옮겨도 남는다.",
+      "category": "popup",
+      "cards": [
+        "popup",
+        "menu",
+        "window",
+        "text-input"
+      ]
+    },
+    {
+      "id": "menus-look",
+      "title": "popup 모양 정하기",
+      "summary": "메뉴 popup의 모서리·경계·아크릴 배경 효과를 앱 상태로 고른다.",
+      "category": "popup",
+      "cards": [
+        "popup",
+        "menu",
+        "theme"
+      ]
+    },
+    {
+      "id": "menus-open",
+      "title": "키보드와 터치로 컨텍스트 메뉴 열기",
+      "summary": "우클릭 액션 하나로 Shift+F10과 터치의 길게 누르기까지 같은 메뉴를 연다.",
+      "category": "nav",
+      "cards": [
+        "context-menu",
+        "menu"
+      ]
+    },
+    {
+      "id": "popups-dropdown",
+      "title": "드롭다운 만들기",
+      "summary": "값 몇 개에서 하나를 고르는 칸을 만든다. 열림과 고른 값은 앱 상태이고 목록은 popup에 싣는다.",
+      "category": "popup",
+      "cards": [
+        "dropdown",
+        "popup",
+        "menu"
+      ]
+    },
+    {
+      "id": "popups-search",
+      "title": "검색 칸이 있는 드롭다운 만들기",
+      "summary": "목록 popup 안에 검색 칸을 두고 친 글로 메뉴를 좁힌다. 한글 조합 중에도 목록이 깜빡이지 않는다.",
+      "category": "popup",
+      "cards": [
+        "dropdown",
+        "popup",
+        "menu",
+        "text-input"
+      ]
+    },
+    {
+      "id": "popups-keys",
+      "title": "드롭다운에 여는 키와 포커스 떠남 닫기 달기",
+      "summary": "Alt+↓·F4로 열고 포커스가 떠나면 닫는 처리기를 달고, 목록을 칸 아래에 붙여 모자라면 위로 뒤집는다.",
+      "category": "popup",
+      "cards": [
+        "dropdown",
+        "popup",
+        "menu"
+      ]
+    },
+    {
+      "id": "popups-place",
+      "title": "필드 아래 popup 자리 정하기",
+      "summary": "필드 자리와 popup 크기로 아래·위 자리를 구한다. 단위와 뒤집기 규칙을 테스트로 확인한다.",
+      "category": "popup",
+      "cards": [
+        "popup",
+        "dropdown",
+        "teaching-tip"
+      ]
+    },
+    {
+      "id": "popups-combo",
+      "title": "늦게 오는 후보로 콤보 박스 만들기",
+      "summary": "치면 후보를 묻고 늦게 온 옛 답은 token으로 버리는 편집형 콤보를 만든다. 후보와 열림은 앱 상태다.",
+      "category": "popup",
+      "cards": [
+        "combo-box",
+        "popup",
+        "virtual-list",
+        "spinner",
+        "text-input"
+      ]
+    },
+    {
+      "id": "popups-strict",
+      "title": "목록에 있는 값만 받는 콤보 박스 만들기",
+      "summary": "후보 밖 텍스트를 Enter가 받지 않는 콤보를 만든다. 앱이 검증 텍스트를 칸 아래에 둔다.",
+      "category": "popup",
+      "cards": [
+        "combo-box",
+        "text-input"
+      ]
+    },
+    {
+      "id": "popups-tip",
+      "title": "티칭 팁 만들기",
+      "summary": "버튼을 꼬리로 가리키는 안내를 오버레이와 비모달로 열고 닫는다. 팁은 root 끝에 담는 요소다.",
+      "category": "popup",
+      "cards": [
+        "teaching-tip",
+        "button",
+        "layer"
+      ]
+    },
+    {
+      "id": "popups-tooltip",
+      "title": "문자열·마크다운·직접 짠 내용 툴팁 만들기",
+      "summary": "요소에 문자열, 마크다운, 직접 짠 tree를 툴팁으로 단다. 링크는 앱 액션으로 받는다.",
+      "category": "popup",
+      "cards": [
+        "tooltip",
+        "markdown",
+        "button",
+        "label",
+        "stack"
+      ]
+    },
+    {
+      "id": "popups-dwell",
+      "title": "머무르면 열리는 카드와 호버 영역 만들기",
+      "summary": "포인터가 머무르면 미리보기를 여는 카드와, 들어오면 숨은 툴바를 드러내는 띠를 만든다.",
+      "category": "popup",
+      "cards": [
+        "tooltip",
+        "panel",
+        "layer",
+        "popup"
+      ]
+    },
+    {
+      "id": "dialogs-box",
+      "title": "확인 다이얼로그 만들기",
+      "summary": "버튼 역할과 결과 함수 하나로 확인 다이얼로그를 띄운다. 닫는 모든 길이 key 하나로 온다.",
+      "category": "popup",
+      "cards": [
+        "message-box",
+        "dialog",
+        "button"
+      ]
+    },
+    {
+      "id": "dialogs-box-mobile",
+      "title": "휴대폰의 확인 다이얼로그 만들기",
+      "summary": "확인 다이얼로그를 손가락 크기로 키우고 뒤로 가기로 닫는다. scrim은 안전 영역 밖까지 칠한다.",
+      "category": "popup",
+      "cards": [
+        "message-box",
+        "dialog"
+      ]
+    },
+    {
+      "id": "dialogs-modal",
+      "title": "내용을 직접 짓는 다이얼로그 만들기",
+      "summary": "입력 칸이나 Enter로 하는 일이 든 다이얼로그를 직접 짓는다. host가 막기·가둠·Esc를 맡는다.",
+      "category": "popup",
+      "cards": [
+        "dialog",
+        "button",
+        "label",
+        "stack",
+        "panel"
+      ]
+    },
+    {
+      "id": "dialogs-sheet",
+      "title": "아래 시트 만들기",
+      "summary": "반·전체 높이에 멈추고 드래그해 닫는 아래 시트를 띄운다. 열림·멈춤점은 앱이 든다.",
+      "category": "popup",
+      "cards": [
+        "sheet",
+        "label"
+      ]
+    },
+    {
+      "id": "dialogs-sheet-kinds",
+      "title": "옆 시트·서랍 만들고 놓은 속도로 이어 가기",
+      "summary": "옆 시트·서랍·적응형 시트를 한 설정으로 짓고, 놓은 속도에서 스프링으로 이어 멈추게 한다.",
+      "category": "popup",
+      "cards": [
+        "sheet",
+        "scroll-view",
+        "stack"
+      ]
+    },
+    {
+      "id": "dialogs-file",
+      "title": "파일 다이얼로그 열기",
+      "summary": "OS의 파일 열기·여러 파일·저장 위치·폴더 다이얼로그를 열고 결과를 메시지로 받는다.",
+      "category": "popup",
+      "cards": [
+        "file-dialog"
+      ]
+    },
+    {
+      "id": "notifications-toast",
+      "title": "사라지는 토스트 만들기",
+      "summary": "버튼을 누르면 3초 뒤 사라지는 토스트가 뜬다. 목록과 만료는 앱이 들고 라이브러리는 흐려지게 그리기만 한다.",
+      "category": "feedback",
+      "cards": [
+        "toast",
+        "button",
+        "stack"
+      ]
+    },
+    {
+      "id": "notifications-undo",
+      "title": "실행 취소 토스트 만들기",
+      "summary": "계속 남는 토스트에 실행 취소 버튼을 단다. 한 번 누르면 토스트를 지우고 확인 토스트를 띄운다.",
+      "category": "feedback",
+      "cards": [
+        "toast",
+        "button",
+        "stack"
+      ]
+    },
+    {
+      "id": "notifications-info-bar",
+      "title": "인포 바 만들기",
+      "summary": "닫을 때까지 남는 인포 바를 세운다. 열림은 앱 상태가 들고 높이는 폭에서 재서 담는다.",
+      "category": "feedback",
+      "cards": [
+        "info-bar",
+        "stack",
+        "button",
+        "label"
+      ]
+    },
+    {
+      "id": "notifications-os-windows",
+      "title": "Windows에서 OS 알림 올리기",
+      "summary": "Windows 알림 센터에 알림을 올리고 바꾸고 거둔다. 앱 식별을 싣고 눌림은 delegate 훅으로 받는다.",
+      "category": "feedback",
+      "cards": [
+        "system-notification",
+        "window"
+      ]
+    },
+    {
+      "id": "notifications-os-mobile",
+      "title": "Android·iOS에서 OS 알림 올리기",
+      "summary": "모바일에서 권한을 묻고 OS 알림을 올린다. 권한의 답과 눌림은 앱 메시지로 돌아온다.",
+      "category": "feedback",
+      "cards": [
+        "system-notification",
+        "button"
+      ]
+    },
+    {
+      "id": "media-image",
+      "title": "이미지 읽어 그리기",
+      "summary": "이미지를 한 번 읽어 앱 상태에 두고 frame마다 칸에 맞춰 그린다. 파일·바이트·worker·HTTP로 읽는다.",
+      "category": "media",
+      "cards": [
+        "image",
+        "stack"
+      ]
+    },
+    {
+      "id": "media-animation",
+      "title": "애니메이션 이미지 돌리고 멈추기",
+      "summary": "GIF·WebP·APNG를 돌리고 멈추고 이어 간다. 재생 시계는 앱이 한 번 채워 든다.",
+      "category": "media",
+      "cards": [
+        "image",
+        "button",
+        "layer"
+      ]
+    },
+    {
+      "id": "media-vector",
+      "title": "SVG·Lottie·아틀라스 조각 그리기",
+      "summary": "SVG·Lottie를 칸의 배율대로 날카롭게 그리고, 시트에서 한 칸만 잘라 그린다.",
+      "category": "media",
+      "cards": [
+        "image"
+      ]
+    },
+    {
+      "id": "media-clipboard",
+      "title": "클립보드로 이미지 복사하고 붙이기",
+      "summary": "이미지를 클립보드에 넣고 꺼낸다. 요청은 logic thread가, 클립보드는 UI thread가 맡는다.",
+      "category": "media",
+      "cards": [
+        "image",
+        "button"
+      ]
+    },
+    {
+      "id": "media-encode",
+      "title": "PNG·JPEG·WebP로 저장하기",
+      "summary": "이미지를 PNG·JPEG·WebP 바이트로 짓고 받는 쪽이 정한 바이트 한도 안에 담는다.",
+      "category": "media",
+      "cards": [
+        "image"
+      ]
+    },
+    {
+      "id": "media-webview",
+      "title": "웹뷰에 웹 페이지 넣기",
+      "summary": "frame에 웹뷰를 싣고 tree에 같은 id의 자리표를 둔다. 주소는 revision으로 열고 탭을 옮겨도 문서가 남는다.",
+      "category": "media",
+      "cards": [
+        "webview",
+        "panel",
+        "window"
+      ]
+    },
+    {
+      "id": "media-bridge",
+      "title": "웹 페이지와 JSON 주고받기",
+      "summary": "페이지의 JSON은 이벤트로 받고, 앱의 JSON은 revision과 함께 frame에 싣는다. 보낸 문서는 앱이 검사한다.",
+      "category": "media",
+      "cards": [
+        "webview"
+      ]
+    },
+    {
+      "id": "media-video",
+      "title": "비디오와 자막 띄우기",
+      "summary": "재생기를 logic thread에서 돌려 새 장이 있을 때만 게시하고, 장 위에 자막과 버튼을 얹는다.",
+      "category": "media",
+      "cards": [
+        "video",
+        "image",
+        "label"
+      ]
+    },
+    {
+      "id": "media-native-video",
+      "title": "네이티브 비디오 표면 붙이기",
+      "summary": "OS가 그리는 비디오 표면을 창 delegate에서 만들고 tree의 자리에 맞춘다. 일시정지와 탐색을 쓸 수 있다.",
+      "category": "media",
+      "cards": [
+        "video",
+        "window"
+      ]
+    },
+    {
+      "id": "media-ink",
+      "title": "잉크 캔버스 만들기",
+      "summary": "펜 점을 앱 상태에 모아 떼면 줄여 굳히고, 지우개 메시지로 획을 뺀다. 캔버스는 그리기만 한다.",
+      "category": "media",
+      "cards": [
+        "ink-canvas",
+        "panel"
+      ]
+    },
+    {
+      "id": "media-ink-export",
+      "title": "잉크를 PNG로 내보내기",
+      "summary": "획 묶음을 투명 바탕의 이미지 한 장으로 펴 PNG 바이트로 바꾸고, 클립보드 요청에도 싣는다.",
+      "category": "media",
+      "cards": [
+        "ink-canvas",
+        "image"
+      ]
+    }
+  ]
+}

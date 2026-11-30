@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>열 수를 앱이 고르는 카드 격자 만들기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — 폭에 따라 한 열·두 열·세 열을 앱이 고르고, 눌리는 카드 여럿을 grid_element의 칸에 놓는 법. 행 높이와 격자 전체 높이도 앱이 센다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-containers-cards">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>열 수를 앱이 고르는 카드 격자 만들기</h1>
+      <p class="summary">기능 카드 열다섯 장을 그리드에 놓는다. 폭이 넓으면 세 열, 중간이면 두 열, 좁으면 한 열로 앱이 정하고, 카드는 눌리는 버튼으로 읽힌다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-grid.html">그리드</a> · <a class="xref" href="c-panel.html">패널</a> · <a class="xref" href="c-stack.html">스택</a> · <a class="xref" href="c-label.html">레이블</a></dd></div>
+        <div><dt>예제 소스</dt><dd><code>examples/demo/gallery_page.cpp</code></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="g-containers-form.html">라벨 열은 맞춤, 입력 열은 유연인 폼 만들기</a> (그리드의 줄 규칙과 칸 지정)</dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head">
+          <h2>만들 것</h2>
+          <p class="lede">갤러리 데모의 첫 화면에 서는 기능 색인이다. 카드마다 제목과 한 줄 설명이 있고, 누르면 그 기능의 페이지로 이동한다.</p>
+        </header>
+        <div class="prose">
+          <p>카드는 테두리와 둥근 모서리(8)가 있는 상자다. 열 수는 폭에 따라 달라진다. 본문 폭이 720 이상이면 3열, 460 이상이면 2열, 그보다 좁으면 1열이다. 행 높이는 모두 94이고 카드 사이 간격은 가로·세로 12다. 카드에 마우스를 올리면 손 모양 커서와 툴팁이 뜬다. 카드는 누르거나, Tab으로 포커스를 옮겨 Space·Enter를 눌러도 실행된다. 보조 기술에는 카드의 제목을 이름으로 가진 버튼으로 읽힌다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head">
+          <h2>준비할 것</h2>
+          <p class="lede">카드의 목록과 눌렀을 때의 메시지, 그리고 이 그리드가 받을 논리 폭이 있어야 한다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><strong>헤더.</strong> <code>luil/ui/grid_element.h</code>, <code>luil/ui/panel_element.h</code>, <code>luil/ui/stack_element.h</code>, <code>luil/ui/label_element.h</code>.</li>
+            <li><strong>카드 목록.</strong> 카드 하나마다 이동할 페이지의 키, 제목, 설명이 든다. 예제는 이 파일의 <code>features</code> 배열(열다섯 개)이다.</li>
+            <li><strong>메시지.</strong> 카드를 누르면 이동할 페이지의 키를 담은 앱 메시지(<code>navigate_intent</code>)가 나간다. 이동은 앱의 <code>handle</code>이 한다.</li>
+            <li><strong>논리 폭.</strong> 열 수는 폭으로 고르므로 논리 폭이 필요하다. 갤러리는 창의 물리 폭을 배율로 나눈 뒤 사이드바 폭을 뺀 값을 페이지에 넘긴다 (<code>examples/demo_main.cpp:852</code>). 논리 폭으로 고르면 배율이 달라도 같은 폭이 같은 열 수를 낸다.</li>
+            <li><strong>알아 둘 것.</strong> 그리드에는 폭에 맞춰 열을 늘리는 규칙이 없다. 열은 설정의 <code>columns</code> 길이이고, 행 수와 격자 전체 높이도 앱이 센다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head">
+          <h2>단계</h2>
+          <p class="lede">열 수를 정하고, 그리드를 만들고, 카드를 지어 칸에 놓은 뒤, 전체 높이를 센다.</p>
+        </header>
+
+        <h3>1. 폭에서 열 수와 줄 수를 정한다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/gallery_page.cpp:309-311" data-path="examples/demo/gallery_page.cpp" data-start="309"><script type="text/plain">
+        const float content_width { page_layout::content_width(width, overview_max_width) };
+        const std::size_t columns { content_width >= 720.0f ? 3u : (content_width >= 460.0f ? 2u : 1u) };
+        const std::size_t rows { (features.size() + columns - 1) / columns };
+</script></div>
+        <div class="prose">
+          <p><code>page_layout::content_width</code>는 데모의 보조 함수다. 페이지 폭에서 양쪽 여백(40씩)과 스크롤바 자리(16)를 빼고 본문 최대 폭(960)으로 자른 값이다. 열 수는 이 값이 720 이상이면 3, 460 이상이면 2, 아니면 1이다. 줄 수는 카드 수를 열 수로 나눠 올린 값이다.</p>
+        </div>
+
+        <h3>2. 열은 모두 유연으로, 행은 모두 고정으로 그리드를 만든다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/gallery_page.cpp:312-317" data-path="examples/demo/gallery_page.cpp" data-start="312"><script type="text/plain">
+        luil::grid_config config {};
+        config.column_spacing = 12.0f;
+        config.row_spacing = 12.0f;
+        config.columns.assign(columns, luil::grid_track::flexible());
+        config.rows.assign(rows, luil::grid_track::fixed(94.0f));
+        auto grid { std::make_unique<luil::grid_element>(luil::ui_element_id { kind_layout, u8"feature-index" }, config) };
+</script></div>
+        <div class="prose">
+          <p><code>columns.assign(열 수, grid_track::flexible())</code>로 같은 비율의 열을 열 수만큼 채우면 열 폭이 똑같이 나뉜다. 행은 <code>grid_track::fixed(94.0f)</code>다. 카드 높이를 안의 텍스트에서 재지 않고 94로 못박는다. <code>column_spacing</code>과 <code>row_spacing</code>은 둘 다 12다.</p>
+        </div>
+
+        <h3>3. 카드를 패널로 짓고 눌리게 한다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/gallery_page.cpp:318-330" data-path="examples/demo/gallery_page.cpp" data-start="318"><script type="text/plain">
+        for (std::size_t index = 0; index < features.size(); ++index)
+        {
+            const feature& item { features[index] };
+            const std::u8string key { item.page };
+            luil::panel_config card {};
+            card.corner_radius = 8.0f;
+            card.border = [](const luil::ui_color_palette& palette) { return palette.control_border; };
+            auto panel { std::make_unique<luil::panel_element>(luil::ui_element_id { kind_layout, u8"feature/" + key }, std::move(card)) };
+            panel->set_access_name(std::u8string { item.title });
+            panel->set_search_label(std::u8string { item.title });
+            panel->set_cursor(luil::ui_cursor::hand);
+            panel->set_tooltip(std::u8string { item.description });
+            panel->set_action(luil::ui_trigger::left_click, luil::make_message_action(navigate_intent { key }));
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>바탕을 비우고 <code>control_border</code> 테두리와 모서리 8을 준다. 바탕이 창과 같은 색이어도 테두리가 있어야 카드로 읽힌다.</li>
+            <li><code>set_action</code>을 달면 패널이 눌리고 Tab 자리가 된다. <code>set_cursor(ui_cursor::hand)</code>로 눌린다는 것을 알리고, 툴팁에 설명을 둔다.</li>
+            <li><code>set_access_name</code>이 보조 기술이 읽는 이름을 준다. 이름이 없으면 눌리는 패널도 접근 tree에서 빠진다 (<a class="xref" href="c-panel.html#keyboard">패널의 키보드·접근성</a>). <code>set_search_label</code>은 글자 탐색이 찾는 글이다.</li>
+            <li>카드는 반복해 짓는다. id에 카드의 키를 넣어(<code>u8"feature/" + key</code>) 카드마다 다르게 한다. 겹친 id는 첫 것만 이기고 뒤의 것은 <code>duplicate_ids()</code>에 남는다.</li>
+          </ul>
+        </div>
+
+        <h3>4. 카드 안을 스택으로 채운다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/gallery_page.cpp:331-336" data-path="examples/demo/gallery_page.cpp" data-start="331"><script type="text/plain">
+            luil::stack_config body_config {};
+            body_config.padding = luil::edge_insets::all(16.0f);
+            auto body { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"feature-body/" + key }, body_config) };
+            body->add(make_label({ kind_text, key + u8"/title" }, std::u8string { item.title }, 15.0f, luil::label_color_role::primary), 26.0f);
+            body->add(make_label({ kind_text, key + u8"/description" }, std::u8string { item.description }, 11.0f, luil::label_color_role::dim), 24.0f);
+            panel->set_content(std::move(body));
+</script></div>
+        <div class="prose">
+          <p>패널은 내용 하나를 slot 전체로 받는다. 여백이 필요하면 <code>padding</code>이 있는 스택을 내용으로 담는다. 제목 줄은 높이 26, 설명 줄은 24로 고정해 담는다. 카드 안쪽 높이는 94 − 32 = 62이고 두 줄이 26 + 24 = 50이라 아래에 12가 남는다. <code>make_label</code>은 데모의 보조 함수다.</p>
+        </div>
+
+        <h3>5. 칸 자리를 계산해 담는다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/gallery_page.cpp:337-338" data-path="examples/demo/gallery_page.cpp" data-start="337"><script type="text/plain">
+            grid->add(std::move(panel), { .row = index / columns, .column = index % columns });
+        }
+</script></div>
+        <div class="prose">
+          <p>칸은 <code>{ .row = index / columns, .column = index % columns }</code>다. 카드를 왼쪽 위부터 줄마다 채우는 순서이고, 담는 순서가 그리기와 Tab 순서가 된다. 칸 정렬을 주지 않았으므로 카드 패널은 칸 전체를 채운다.</p>
+        </div>
+
+        <h3>6. 격자 전체의 높이를 세어 담는다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/gallery_page.cpp:339" data-path="examples/demo/gallery_page.cpp" data-start="339"><script type="text/plain">
+        page.add(std::move(grid), static_cast<float>(rows) * 106.0f - 12.0f);
+</script></div>
+        <div class="prose">
+          <p>그리드를 담는 스택 칸의 길이는 <code>rows × 106 − 12</code>다. 행 94에 행 간격 12를 더한 106이 줄마다 들어가고, 마지막 줄 뒤에는 간격이 붙지 않아 12를 뺀다. 이 높이도 앱이 센다.</p>
+          <p>그리드를 <code>add_fit</code>으로 담지 않는 까닭이 있다. 그리드가 원하는 크기를 답할 때는 받은 폭을 버리고 유연 열까지 맞춤처럼 재서, 폭에 따라 줄이 접히는 내용이 유연 열에 있으면 잡힌 높이가 모자랄 수 있다 (코드에서 읽은 동작이다). 카드 안의 줄 높이를 고정으로 정해 둔 이 격자는 앱이 높이를 세는 쪽이 안전하다.</p>
+        </div>
+        <div class="callout key"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">폭이 바뀌면 격자를 처음부터 다시 짓는다</span>열 수를 폭에서 고르므로 창 폭이 바뀐 다음 frame에서 이 함수가 새 열 수로 그리드를 다시 짓는다. 그리드는 열 수를 기억하지 않는다.</div></div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head">
+          <h2>결과 확인</h2>
+          <p class="lede">폭에 따라 열 수와 격자 높이가 어떻게 되는지 식으로 따라가고, 그리드와 패널의 규칙을 테스트로 본다.</p>
+        </header>
+        <div class="prose">
+          <p>이 화면(갤러리의 기능 색인)을 직접 잠근 테스트는 저장소에 없고 창에서 돌려 본 것도 아니다. 아래 숫자는 소스의 식과 카드 수(<code>features</code> 열다섯 개)로 센 값이다.</p>
+        </div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>페이지가 받은 논리 폭</th><th>본문 폭 <code>min(폭 − 96, 960)</code></th><th>열</th><th>줄</th><th>격자 높이 <code>줄 × 106 − 12</code></th></tr></thead>
+            <tbody>
+              <tr><td>900</td><td>804</td><td>3</td><td>5</td><td>518</td></tr>
+              <tr><td>700</td><td>604</td><td>2</td><td>8</td><td>836</td></tr>
+              <tr><td>500</td><td>404</td><td>1</td><td>15</td><td>1578</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/content_layout_tests.cpp:271-290" data-path="tests/content_layout_tests.cpp" data-start="271"><script type="text/plain">
+TEST_CASE("A grid flexible column at its minimum takes room from the other flexible columns", "[ui][layout][grid]")
+{
+    // 400을 1:3으로 나누면 100·300이다. 첫 열이 하한 200에 서면 둘째 열은 나머지 200을 받는다 — 넘치지 않는다.
+    luil::grid_config config { .columns = { luil::grid_track::flexible(1.0f, 200.0f), luil::grid_track::flexible(3.0f) } };
+    auto grid { std::make_unique<luil::grid_element>(named(u8"columns"), config) };
+    grid->add(label(u8"left", u8""), { .row = 0, .column = 0 });
+    grid->add(label(u8"right", u8""), { .row = 0, .column = 1 });
+    auto* const columns { grid.get() };
+    const luil::ui_tree tree { arranged(std::move(grid), { 0.0f, 0.0f, 400.0f, 40.0f }) };
+    REQUIRE(columns->column_widths() == std::vector<float> { 200.0f, 200.0f });
+    REQUIRE(bounds_of(tree, u8"right").x + bounds_of(tree, u8"right").width == 400.0f);
+
+    // 하한만으로 모자라면 그때만 넘친다.
+    luil::grid_config tight { .columns = { luil::grid_track::flexible(1.0f, 200.0f), luil::grid_track::flexible(1.0f, 300.0f) } };
+    auto narrow { std::make_unique<luil::grid_element>(named(u8"tight"), tight) };
+    auto* const tight_columns { narrow.get() };
+    const luil::ui_tree narrow_tree { arranged(std::move(narrow), { 0.0f, 0.0f, 400.0f, 40.0f }) };
+    REQUIRE(tight_columns->column_widths() == std::vector<float> { 200.0f, 300.0f });
+}
+
+</script></div>
+        <div class="prose">
+          <p>열이 <code>flexible()</code>일 때 남는 폭이 비율로 나뉘고, 하한을 준 열은 다른 유연 열의 몫을 줄인다는 규칙을 잠근 테스트다. 이 격자의 열은 하한 없이 비율이 같아서 그리드가 받은 폭에서 열 사이 간격을 뺀 값을 열 수로 똑같이 나누는 가장 단순한 경우다. 그 경우를 직접 잠근 테스트는 없다.</p>
+        </div>
+        <div class="prose">
+          <p>카드 패널이 보이지 않거나 눌러도 hover가 변하지 않는 증상은 <a class="xref" href="c-panel.html#troubleshooting">패널의 문제 해결</a>에서, 열 수가 폭에 따라 늘지 않거나 칸 안 정렬이 먹지 않는 증상은 <a class="xref" href="c-grid.html#troubleshooting">그리드의 문제 해결</a>에서 찾는다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head">
+          <h2>다음에 볼 것</h2>
+          <p class="lede">카드 바탕을 만드는 법, 같은 그리드를 쓰는 폼, 수천 개를 보일 때의 대안이다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="g-containers-panel.html">카드 바탕(panel) 만들기</a> — 패널의 바탕·테두리·안쪽 여백.</li>
+            <li><a class="xref" href="g-containers-form.html">라벨 열은 맞춤, 입력 열은 유연인 폼 만들기</a> — 라벨 열을 맞춤으로 두는 그리드.</li>
+            <li><a class="xref" href="g-containers-width.html">창 폭 등급으로 한 판·두 판 고르기</a> — 폭을 등급으로 갈라 구성을 고르는 법.</li>
+            <li><a class="xref" href="c-grid.html#usage">그리드의 사용 예</a> — 칸 걸치기와 유연 열의 하한.</li>
+            <li><a class="xref" href="c-virtual-list.html#overview">가상 리스트</a> — 카드가 수천 개일 때의 격자 모드.</li>
+          </ul>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

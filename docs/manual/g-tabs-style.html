@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>탭 바 모양과 견본 정하기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — ui_style::tab_bar 한 곳에서 앱의 모든 탭 바 모양을 정하고, 설정 화면에는 tab_bar_config::preview로 눌리지 않는 견본 탭 바를 둔다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-tabs-style">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>탭 바 모양과 견본 정하기</h1>
+      <p class="summary">앱 스타일 <code>ui_style::tab_bar</code> 한 곳에 모양을 적으면 앱의 모든 탭 바가 같은 모양이 된다. 설정 화면에는 <code>tab_bar_config::preview</code>로 눌리지 않는 견본 탭 바를 둔다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-tab.html">탭</a> · <a class="xref" href="c-theme.html">테마</a></dd></div>
+        <div><dt>예제 소스</dt><dd><code>examples/demo/tabs_page.h</code> · <code>examples/demo/tabs_page.cpp</code> · <code>tests/tab_bar_style_tests.cpp</code></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="g-tabs-basic.html">탭 바 만들기</a></dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head">
+          <h2>만들 것</h2>
+          <p class="lede">모양을 고르는 설정 줄과, 고른 모양을 미리 보이는 견본 탭 바 셋이다.</p>
+        </header>
+        <div class="prose">
+          <p>데스크톱 데모의 탭 페이지에는 설정 줄이 있다. "모양"은 기본·이어진 탭·평평한 칸, "닫기 버튼"은 늘 보이기·선택·포인터만, "상태 표시"는 아이콘 모서리·닫기 버튼 자리를 고른다. 고르면 본 탭 바와 떼어 낸 창의 탭 바가 함께 바뀐다. 설정 줄 아래에는 모양마다 견본 탭 바가 하나씩 있다. 누르거나 포커스를 줄 수 없고, 둘째 탭이 포인터가 올라간 상태로 고정되어 있다.</p>
+        </div>
+        <div class="prose">
+          <ul>
+            <li><code>underline</code>은 선택된 탭 바탕에 아래 강조선을 긋는 처음부터의 모양이다.</li>
+            <li><code>connected</code>는 선택된 탭을 아래 내용 영역과 한 판으로 잇는다. 위 모서리는 둥글고 아래 끝은 바깥으로 휜다.</li>
+            <li><code>flat</code>은 탭을 세로 칸막이로 맞붙인다. 선택된 칸은 위에 강조선을 긋고 내용 바탕으로 아래가 열린다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head">
+          <h2>준비할 것</h2>
+          <p class="lede">탭 바와, 앱이 쥐는 <code>ui_style</code> 값 하나가 필요하다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li>먼저 <a class="xref" href="g-tabs-basic.html">탭 바 만들기</a>를 끝낸다.</li>
+            <li>헤더는 <code>luil/theme/ui_style.h</code>다. <code>tab_bar_style</code>와 세 enum(<code>tab_bar_variant</code>·<code>tab_close_visibility</code>·<code>tab_indicator_placement</code>)이 거기 있다.</li>
+            <li>앱 스타일은 앱의 것이다. 키 컬러(accent)와 테마 선호는 사용자 설정(<code>appearance_settings</code>)이고 스타일은 그와 계층이 다르다. 설정이 바뀌어도 스타일은 그대로다. 스타일 전체의 구조는 <a class="xref" href="c-theme.html#config">테마의 설정</a>에 있다.</li>
+            <li>스타일의 필드와 기본값은 <a class="xref" href="c-tab.html#config">탭의 설정 탭</a>의 <code>tab_bar_style</code>에 있다. 이 가이드는 표를 되풀이하지 않는다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head">
+          <h2>단계</h2>
+          <p class="lede">앱 스타일에 모양을 적고, 그 스타일이 탭 바에 닿게 하고, 이어지는 모양에 내용 판을 맞추고, 견본을 둔다.</p>
+        </header>
+
+        <h3>1. 앱 스타일에 모양을 적는다</h3>
+        <div class="prose"><p>앱이 <code>ui_style</code> 값을 하나 쥔다. 처음에는 내장 스타일(<code>default_ui_style()</code>)이다. 설정 줄에서 메시지가 오면 그 값의 <code>tab_bar</code>를 바꾼다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/tabs_page.h:142-144" data-path="examples/demo/tabs_page.h" data-start="142"><script type="text/plain">
+        // 이 페이지가 앱 스타일로 쓰는 값이다. 탭 막대는 config에 모양을 적지 않고 배치 문맥에서 이 값을 읽는다 —
+        // 본 막대와 분리된 창의 막대가 한 번 고른 모양으로 함께 바뀐다 (공용 스타일).
+        luil::ui_style style_ { luil::default_ui_style() };
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/tabs_page.cpp:208-222" data-path="examples/demo/tabs_page.cpp" data-start="208"><script type="text/plain">
+        if (const auto* const setting { message.get<tab_setting_intent>() }; setting != nullptr)
+        {
+            luil::tab_bar_style& style { style_.tab_bar };
+            if (setting->setting == u8"variant")
+                style.variant = setting->value == u8"connected" ? luil::tab_bar_variant::connected : setting->value == u8"flat" ? luil::tab_bar_variant::flat : luil::tab_bar_variant::underline;
+            else if (setting->setting == u8"close")
+                style.close_visibility = setting->value == u8"hover" ? luil::tab_close_visibility::selected_or_hovered : luil::tab_close_visibility::always;
+            else if (setting->setting == u8"indicator")
+                style.indicator_placement = setting->value == u8"slot" ? luil::tab_indicator_placement::close_slot : luil::tab_indicator_placement::icon_corner;
+            else if (setting->setting == u8"overflow")
+                step_overflow_ = setting->value == u8"step";
+            else if (setting->setting == u8"width")
+                shrink_ = setting->value == u8"shrink";
+            reveal_selected();
+            return true;
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>값은 enum과 팔레트 역할뿐이다. 그래서 비교할 수 있고 JSON(<code>assets/style.json</code>의 <code>tabBar</code>)에 적을 수 있다. 앱은 자기 JSON으로 내장값을 바꾸거나(<code>LUIL_STYLE</code>), 실행 중에 값을 세워 <code>ui_frame::style</code>으로 싣는다.</li>
+            <li><code>close_visibility</code>를 <code>selected_or_hovered</code>로 정하면 고르지 않은 탭의 닫기 버튼은 포인터를 올리기 전까지 숨는다. 숨어도 자리는 지켜서 이름이 들썩이지 않는다. 숨은 버튼 자리를 손가락으로 탭하면 닫지 않고 탭을 고른다. 늘 보이는 버튼은 터치로도 닫는다.</li>
+            <li><code>indicator_placement</code>는 상태 표시를 아이콘 모서리나 닫기 버튼 자리에 둔다. 표시 쪽의 쓰임은 <a class="xref" href="g-tabs-badges.html">탭에 배지와 상태 표시 달기</a>에 있다.</li>
+            <li>이 데모는 같은 처리에서 넘침 방식과 탭 폭 설정도 바꾼다. 그 둘은 스타일이 아니라 앱 상태다. <a class="xref" href="g-tabs-overflow.html">넘치는 탭 다루기</a>를 본다.</li>
+          </ul>
+        </div>
+
+        <h3>2. 그 스타일이 탭 바에 닿게 한다</h3>
+        <div class="prose"><p>탭 바는 <code>arrange</code>에서 모양을 읽는다. <code>tab_bar_config::style</code>이 있으면 그것을, 없으면 레이아웃 문맥의 앱 스타일(<code>arrange_context::app_style().tab_bar</code>)을 쓴다. 앱의 모든 탭 바에 한 모양을 주려면 막대마다 적지 말고 앱 스타일에 한 번 적는다. 스타일은 <code>make_arranged_tree</code>의 마지막 인자와 <code>ui_frame::style</code>에 같은 값을 준다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/tabs_page.cpp:40-69" data-path="examples/demo/tabs_page.cpp" data-start="40"><script type="text/plain">
+        // 그 아래 가지를 이 스타일로 배치한다 — 앱이 `make_arranged_tree`에 스타일을 넘기는 것과 같은 길이다.
+        // 데모는 페이지마다 다른 화면이라 페이지 뿌리에서 배치 문맥의 스타일만 바꾼다. 막대는 config에 모양을 적지 않는다.
+        class style_scope final : public luil::ui_element
+        {
+        public:
+            style_scope(const luil::ui_style* const style, std::unique_ptr<luil::ui_element> content)
+                : ui_element { luil::ui_element_id { kind_layout, u8"tabs-style" } }
+                , style_ { style }
+                , content_ { content.get() }
+            {
+                add_child(std::move(content));
+            }
+
+            void arrange(const luil::arrange_context& context) override
+            {
+                set_bounds(context.slot);
+                luil::arrange_context inner { context.for_child(context.slot) };
+                inner.style = style_;
+                content_->arrange(inner);
+            }
+
+            void draw(luil::draw_context& context, const luil::interaction_snapshot& interaction) const override
+            {
+                draw_children(context, interaction);
+            }
+
+        private:
+            const luil::ui_style* style_ { nullptr };
+            luil::ui_element* content_ { nullptr };
+        };
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/tabs_page.cpp:405-405" data-path="examples/demo/tabs_page.cpp" data-start="405"><script type="text/plain">
+        return std::make_unique<style_scope>(&style_, std::move(column));
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/tabs_page.cpp:608-608" data-path="examples/demo/tabs_page.cpp" data-start="608"><script type="text/plain">
+            window.tree = std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::move(root), { 0.0f, 0.0f, item.width * scale, item.height * scale }, scale, {}, nullptr, &style_));
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>데모는 페이지마다 다른 화면이라 페이지 뿌리에서 레이아웃 문맥의 스타일만 바꾸는 <code class="free">style_scope</code>를 둔다. 데모의 방편이다. 앱이 <code>make_arranged_tree</code>에 스타일을 넘기는 것과 같은 길이다.</li>
+            <li>떼어 낸 창의 탭 바(마지막 줄)도 같은 <code class="free">style_</code>로 레이아웃을 마친다. 그래서 고른 모양이 창마다 따로 놀지 않는다.</li>
+            <li>한 탭 바만 달라야 하면 그 막대의 <code>tab_bar_config::style</code>에 <code>tab_bar_style</code>를 통째로 적는다. 앱 스타일과 합치지 않고 통째로 덮는다. 견본 탭 바가 그런 경우다.</li>
+          </ul>
+        </div>
+
+        <h3>3. 이어지는 모양에 내용 판을 맞춘다</h3>
+        <div class="prose"><p><code>connected</code>와 <code>flat</code>은 선택된 탭이 아래 내용 영역과 한 판으로 이어 보여야 한다. 그러려면 선택된 탭 바탕(<code>selected_background</code>)이 내용 영역의 바탕과 같은 팔레트 역할이어야 한다. 기본값은 <code>surface_background</code>이고, 데모의 내용 판이 같은 역할을 쓴다. 탭 바와 판 사이도 띄우지 않는다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/tabs_page.cpp:384-395" data-path="examples/demo/tabs_page.cpp" data-start="384"><script type="text/plain">
+        // 이어지는 모양은 선택된 탭이 내용 판과 한 판이라 사이를 띄우지 않는다. 판의 바탕이 선택된 탭 바탕(표면)과 같다.
+        const bool joined { style_.tab_bar.variant != luil::tab_bar_variant::underline };
+        column->add_gap(joined ? 0.0f : 16.0f);
+
+        // 내용 영역은 앱 몫이다: 고른 탭을 보여 주는 판이다.
+        std::u8string current { u8"열린 탭이 없다" };
+        for (const tab_entry& tab : tabs_)
+            if (tab.key == selected_)
+                current = tab.label + u8" 내용";
+        luil::panel_config surface_panel {};
+        surface_panel.background = [](const luil::ui_color_palette& palette) { return palette.surface_background; };
+        surface_panel.corner_radius = joined ? 0.0f : 6.0f;
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>이어지는 모양은 막대 바탕(<code>bar_background</code>, 기본 <code>window_background</code>)을 칠한다. <code>underline</code>은 막대 바탕을 칠하지 않는다.</li>
+            <li>고대비 테마는 창 바탕과 표면이 같은 색이다. 두 역할이 같은 색이 되면 선택된 탭에 테를 둘러 선택을 남긴다.</li>
+            <li>두 역할은 앱이 바꿀 수 있다. 막대 바탕과 선택 바탕을 다른 역할로 정하면 그 색으로 칠한다("The app picks the bar and selected backgrounds from palette roles").</li>
+          </ul>
+        </div>
+
+        <h3>4. 설정 화면에 견본 탭 바를 둔다</h3>
+        <div class="prose"><p>설정 화면에서 모양을 고르게 할 때는 눌리지 않는 견본 탭 바를 둔다. <code>tab_bar_config::preview</code>에 값을 주면 그림만 남고 동작은 하나도 서지 않는다. 데모는 모양마다 막대 하나를 지어 그 모양의 스타일을 <code>style</code>에 적고, 둘째 탭을 포인터가 올라간 상태(<code>hovered</code>)로 고정해 hover 그림도 함께 보인다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/tabs_page.cpp:246-268" data-path="examples/demo/tabs_page.cpp" data-start="246"><script type="text/plain">
+        // 견본이다. 모양마다 막대 하나를 그림으로만 둔다 — 누르거나 초점이 가지 않고 보조 기술에는 이름 하나로 읽힌다.
+        // 둘째 탭은 포인터가 올라간 상태로 고정해 hover의 그림도 함께 보인다.
+        auto samples { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"tabs-samples" }, luil::stack_config { .direction = luil::stack_direction::row, .spacing = 16.0f }) };
+        const std::pair<luil::tab_bar_variant, std::u8string_view> variants[] {
+            { luil::tab_bar_variant::underline, u8"기본 모양 견본" },
+            { luil::tab_bar_variant::connected, u8"이어진 탭 견본" },
+            { luil::tab_bar_variant::flat, u8"평평한 칸 견본" },
+        };
+        for (const auto& [variant, name] : variants)
+        {
+            luil::tab_bar_config sample {};
+            sample.owner = u8"tabs-sample/" + std::u8string { name };
+            sample.tab_width = sample_width / 3.0f;
+            sample.selected = u8"a";
+            sample.items.push_back({ .key = u8"a", .label = u8"가", .icon = luil::codicons::icon_file, .closable = true });
+            sample.items.push_back({ .key = u8"b", .label = u8"나", .icon = luil::codicons::icon_file, .closable = true, .indicator = luil::tab_indicator {} });
+            sample.items.push_back({ .key = u8"c", .label = u8"다", .icon = luil::codicons::icon_file, .closable = true });
+            luil::tab_bar_style look { style };
+            look.variant = variant;
+            sample.style = look;
+            sample.preview = luil::tab_bar_preview { .name = std::u8string { name }, .hovered = u8"b" };
+            samples->add(std::make_unique<luil::tab_bar_element>(std::move(sample)), sample_width);
+        }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>견본은 입력·포커스·접근 tree에서 빠진다. 누를 자리도, 포커스 자리도, 드롭 자리도 없고 닫기 버튼 element도 넘침 버튼도 짓지 않는다. 접근 tree에는 <code>tab_bar_preview::name</code> 하나로 이미지(<code>access_role::image</code>)로 선다. 이름이 비면 접근 tree에서 빠진다.</li>
+            <li>견본의 탭은 탭 kind가 아니라 <code>tab_sample</code>이다. 탭을 kind로 찾는 앱 코드가 견본을 집지 않는다. 견본 탭 id에는 owner가 붙는다. 견본 탭 바가 여럿이면 owner를 갈라야 한다. 그래야 id가 겹치지 않는다. 데모는 이름으로 가른다(<code>"tabs-sample/" + name</code>).</li>
+            <li><code>tab_bar_preview</code>에는 <code>hovered</code> 말고도 <code>pressed</code>(눌린), <code>focused</code>(포커스 테), <code>close_hovered</code>(닫기 버튼 위에 포인터)가 있다. 모두 키로 고정해 그린다. 견본은 포인터가 없어도 "올라간 탭"을 보여야 해서다.</li>
+            <li>진행 호와 도는 배지는 견본에서 멈춘다. <code>animated</code>를 켜야 돈다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head">
+          <h2>결과 확인</h2>
+          <p class="lede">공용 스타일이 모든 탭 바에 닿는 것과 견본의 성질, 세 모양이 세 테마에서 읽히는 것은 테스트가 잠근다.</p>
+        </header>
+        <div class="prose">
+          <p>이 문서를 쓰면서 데모 앱을 띄워 보지는 않았다. 아래는 코드와 테스트에서 확인한 것이다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/tab_bar_style_tests.cpp:416-436" data-path="tests/tab_bar_style_tests.cpp" data-start="416"><script type="text/plain">
+TEST_CASE("The app style reaches every tab bar through the arrange context", "[ui][tab][style]")
+{
+    // 공용 스타일: 앱이 스타일에 한 번 적으면 config에 적지 않은 막대가 그 모양이다. 막대의 config가 덮으면 그 막대만 다르다.
+    luil::ui_style style { luil::default_ui_style() };
+    style.tab_bar.close_visibility = luil::tab_close_visibility::selected_or_hovered;
+
+    luil::tab_bar_config config { make_config(2) };
+    with_messages(config);
+    for (luil::tab_item& item : config.items)
+        item.closable = true;
+    const auto styled { bar_tree(config, 400.0f, 1.0f, &style) };
+    REQUIRE(tab_at(bar_of(*styled), 1).children()[0]->hover_only());
+
+    const auto plain { bar_tree(config, 400.0f) };
+    REQUIRE(tab_at(bar_of(*plain), 1).children()[0]->hover_only() == false);
+
+    config.style = luil::tab_bar_style {};
+    const auto overridden { bar_tree(config, 400.0f, 1.0f, &style) };
+    REQUIRE(tab_at(bar_of(*overridden), 1).children()[0]->hover_only() == false);
+}
+
+</script></div>
+        <div class="prose">
+          <p>앱 스타일에 <code>selected_or_hovered</code>를 한 번 적으면, <code>style</code>을 적지 않은 탭 바에서 고르지 않은 탭의 닫기 버튼이 포인터를 올릴 때만 보이는 쪽(<code>hover_only()</code>)이 된다. 앱 스타일을 주지 않은 tree에서는 그렇지 않다. 막대의 <code>config.style</code>에 기본값 그대로의 <code>tab_bar_style</code>를 주면 앱 스타일을 덮어 그 막대는 닫기 버튼이 늘 보인다.</p>
+        </div>
+        <div class="code tall" data-lang="cpp" data-src="tests/tab_bar_style_tests.cpp:459-486" data-path="tests/tab_bar_style_tests.cpp" data-start="459"><script type="text/plain">
+TEST_CASE("A preview bar is a picture with one name and no input", "[ui][tab][preview]")
+{
+    luil::tab_bar_config config { make_config(3) };
+    with_messages(config);
+    config.selected = u8"tab-a";
+    config.items[1].closable = true;
+    config.overflow = [](const luil::ui_action_context&) { return std::vector<luil::input_action> {}; };
+    config.preview = luil::tab_bar_preview { .name = u8"Connected tabs sample", .hovered = u8"tab-b" };
+    const auto tree { bar_tree(std::move(config), 200.0f) };
+    const luil::tab_bar_element& bar { bar_of(*tree) };
+
+    // 누를 자리도, 초점 자리도, 놓을 자리도 없다.
+    REQUIRE(tree->hit_test(30.0f, 18.0f) == nullptr);
+    REQUIRE(tree->hit_test(150.0f, 18.0f) == nullptr);
+    REQUIRE(tree->focus_order().empty());
+    REQUIRE(bar.drop() == nullptr);
+    // 견본의 탭은 탭 kind가 아니다 — 탭을 kind로 찾는 앱 코드가 견본을 집지 않고, 견본 막대가 여럿이어도 id가 겹치지 않는다.
+    REQUIRE(tree->ids_of_kind(luil::ui_element_kind::tab).empty());
+    REQUIRE(tab_at(bar, 0).id() == luil::ui_element_id { luil::ui_element_kind::tab_sample, u8"tabs/tab-a" });
+    REQUIRE(tree->duplicate_ids().empty());
+    // 닫기 단추 element도 넘침 버튼도 짓지 않는다.
+    REQUIRE(tab_at(bar, 1).children().empty());
+    REQUIRE(bar.children().size() == 1);
+    // 접근 tree에는 앱이 붙인 이름 하나로 선다.
+    REQUIRE(bar.accessibility().role == luil::access_role::image);
+    REQUIRE(bar.accessibility().name == u8"Connected tabs sample");
+    REQUIRE(luil::access_children(bar).empty());
+}
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>견본에서는 어디를 눌러도 hit가 없고(<code>hit_test</code>가 <code>nullptr</code>), 포커스 순서가 비고, 탭 바의 drop 대상도 없다.</li>
+            <li>견본 탭은 <code>ui_element_kind::tab</code>이 아니라 <code>tab_sample</code>이라 kind로 찾으면 비어 있고, 같은 키의 견본 탭 바가 여럿이어도 id가 겹치지 않는다.</li>
+            <li>접근 tree에는 이름 하나의 이미지로 서고 자식은 접힌다.</li>
+          </ul>
+          <p>세 모양의 그림은 "Each tab style reads in light, dark and high contrast"(<code>tests/tab_bar_style_tests.cpp:488</code>)가 다크·라이트·고대비 세 테마에서 픽셀로 잠근다. <code>underline</code>은 선택된 탭이 표면 바탕이고 아래에 강조색 선이 있다. <code>connected</code>는 선택된 탭이 내용 바탕으로 막대 바닥선을 덮어 바닥선이 그 밑에서 끊기고, 고대비에서는 바탕이 같아도 선택된 탭에 테가 둘린다. <code>flat</code>은 선택된 칸 위에 강조선이 있고 고르지 않은 칸은 없다.</p>
+          <p>직접 돌려 볼 때는 설정 줄에서 모양을 바꿔 본 탭 바, 견본, 떼어 낸 창의 탭 바가 함께 바뀌는지 본다. 닫기 버튼이 숨는 모양에서 손가락으로 숨은 자리를 탭하면 닫히지 않고 골라지는지도 본다. 숨은 닫기 버튼의 터치는 "A hidden close button lets a touch tap select its tab"이 잠근다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head">
+          <h2>다음에 볼 것</h2>
+          <p class="lede">스타일 필드, 테마, 배지로 이어진다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="c-tab.html#config">탭의 설정</a> — <code>tab_bar_style</code> 필드와 기본값, <code>tab_bar_preview</code>.</li>
+            <li><a class="xref" href="c-theme.html#usage">테마의 사용 예</a> · <a class="xref" href="theming.html">테마와 스타일</a> — 앱 스타일과 팔레트 전체.</li>
+            <li><a class="xref" href="g-tabs-badges.html">탭에 배지와 상태 표시 달기</a> — <code>indicator_placement</code>가 정하는 자리에 서는 표시.</li>
+            <li><a class="xref" href="g-tabs-detach.html">탭을 다른 창으로 떼어 내기</a> — 떼어 낸 창의 탭 바에 같은 앱 스타일을 주는 쪽.</li>
+          </ul>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

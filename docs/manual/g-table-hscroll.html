@@ -1,0 +1,360 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>테이블 가로 스크롤 달기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — 테이블의 가로 위치 scroll_x는 앱 상태다. 머리글과 본문이 이 값 하나로 함께 흐르고, 테이블은 레이아웃마다 범위 안으로 다듬어 그린다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-table-hscroll">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>테이블 가로 스크롤 달기</h1>
+      <p class="summary">열이 창보다 넓은 테이블을 가로로 흘린다. 가로 위치는 앱 상태이고, 휠·←→·가로 스크롤바가 변화량 하나로 오며, 테이블이 레이아웃마다 범위 안으로 다듬어 그린다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-table.html">테이블</a> · <a class="xref" href="c-scrollbar.html">스크롤바</a> · <a class="xref" href="c-virtual-list.html">가상 리스트</a></dd></div>
+        <div><dt>예제 소스</dt><dd><code>examples/demo/workbench_page.h</code> · <code>examples/demo/workbench_page.cpp</code> · <code>src/ui/table_element.cpp</code></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="g-table-minimal.html">가장 작은 테이블 만들기</a></dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head">
+          <h2>만들 것</h2>
+          <p class="lede">열 폭의 합이 창보다 넓을 때 머리글과 본문이 함께 가로로 흐르고, 테이블 아래에 가로 스크롤바가 선다.</p>
+        </header>
+        <div class="prose">
+          <p>변경 파일 테이블의 열 폭 합은 830이다. 창이 그보다 좁으면 가로 휠이나 ←·→로 열을 옆으로 밀 수 있고, 테이블 아래의 가로 스크롤바를 끌어도 같다. 머리글과 본문은 같은 가로 위치(<code>scroll_x</code>) 하나로 움직여 열 경계가 늘 맞는다. 열이 창에 다 들어가면 스크롤바는 사라지고 본문이 그 자리를 되찾는다.</p>
+          <p>가로 위치는 테이블이 아니라 앱이 든다. 테이블은 어느 입력이든 <strong>변화량</strong> 하나(<code>scroll_horizontal</code>)로 알리고, 앱이 값에 더한다. 테이블은 받은 값을 레이아웃마다 범위 안으로 다듬어 그리기만 한다. 앱 값은 그대로 둔다.</p>
+        </div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>입력</th><th>테이블이 돌려주는 메시지</th><th>앱이 할 일</th></tr></thead>
+            <tbody>
+              <tr><td>가로 휠 · 터치 가로 쓸기</td><td><code>scroll_horizontal(Δ)</code> — 범위 안으로 깎음</td><td><code>scroll_x += Δ</code></td></tr>
+              <tr><td>← · → (셀 탐색 없음)</td><td><code>scroll_horizontal(±48을 깎은 값)</code>. 이미 끝이면 메시지 없이 삼킨다</td><td><code>scroll_x += Δ</code></td></tr>
+              <tr><td>가로 스크롤바 드래그 · 트랙 누름 · 스크롤바 키</td><td><code>scroll_horizontal(Δ)</code> — <strong>깎지 않는다</strong></td><td>더하고 범위로 다듬는다</td></tr>
+              <tr><td>드래그 중 가장자리 자동 스크롤 · 칸 안 컨트롤로 간 포커스 들이기</td><td><code>scroll_horizontal(Δ)</code></td><td><code>scroll_x += Δ</code></td></tr>
+              <tr><td>보조 기술: 가로 스크롤바 값 정하기 (UIA <code>SetValue</code>)</td><td><code>scroll_horizontal_to(offset)</code></td><td><code>scroll_x = offset</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head">
+          <h2>준비할 것</h2>
+          <p class="lede">가로 위치를 든 앱 상태 하나, 메시지 둘, 창보다 넓은 열 폭의 합이 필요하다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="g-table-minimal.html">가장 작은 테이블 만들기</a>를 끝낸 테이블이 있어야 한다. 그 가이드가 가로 위치를 <code class="free">scroll_x</code>로 받는 가장 짧은 틀이다. 여기서는 그 틀이 정확히 무엇을 하는지 읽는다.</li>
+            <li>앱 상태에 <code>float</code> 하나(논리 픽셀)를 둔다. 양수면 오른쪽 내용이 보인다.</li>
+            <li>열 폭의 합이 테이블의 가로 창보다 넓어야 흘릴 것이 있다. 그렇지 않으면 스크롤바가 서지 않고 값도 0으로 다듬어진다.</li>
+            <li>입력 정책(policy)을 둔 앱은 휠과 포커스 들이기를 따로 이어야 한다. 이 길은 <a class="xref" href="c-table.html#events">테이블의 이벤트 탭</a>의 "앱이 지킬 것"에 있다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head">
+          <h2>단계</h2>
+          <p class="lede">상태와 메시지를 정하고, 테이블에 두 factory를 달고, <code>handle</code>에서 받고, 레이아웃이 정하는 것과 입력별 성질을 읽고, 다듬은 값을 되돌린다.</p>
+        </header>
+
+        <h3>1. 가로 위치와 메시지를 정한다</h3>
+        <div class="prose"><p>가로 위치는 앱 상태 <code>float</code> 하나다. 변화량을 나르는 메시지 하나와, 보조 기술이 정한 절대 자리를 나르는 메시지 하나를 앱이 정의한다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.h:129-138,400" data-path="examples/demo/workbench_page.h" data-start="129"><script type="text/plain">
+    struct workbench_change_scroll_x_intent
+    {
+        float delta { 0.0f };
+    };
+
+    // 표의 가로 막대에서 보조 기술이 자리를 정했다 (논리 픽셀, 절대 값).
+    struct workbench_change_scroll_x_to_intent
+    {
+        float offset { 0.0f };
+    };
+⋯@400
+        float changes_scroll_x_ { 0.0f };
+</script></div>
+        <div class="prose">
+          <p>절대 자리 메시지가 따로 있는 까닭은 보조 기술의 값 정하기가 "이 자리로"를 뜻하기 때문이다. 변화량으로 환산해 보내면 오래된 발행본을 기준으로 한 변화량이 겹쳐 쌓인다. 위치를 대입하는 메시지는 겹쳐도 마지막 값 그대로다.</p>
+        </div>
+
+        <h3>2. 테이블에 가로 factory를 단다</h3>
+        <div class="prose"><p>앱이 든 위치를 <code>scroll_x</code>에 싣고, 변화량 factory와 절대 자리 factory를 단다. 가운데의 <code>frozen_columns</code>는 앞 열 고정이라 이 가이드에서는 다루지 않는다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1253,1255-1256" data-path="examples/demo/workbench_page.cpp" data-start="1253"><script type="text/plain">
+        table.scroll_x = changes_scroll_x_;
+⋯@1255
+        table.scroll_horizontal = [](const float delta) { return luil::make_app_action(workbench_change_scroll_x_intent { delta }); };
+        table.scroll_horizontal_to = [](const float offset) { return luil::make_app_action(workbench_change_scroll_x_to_intent { offset }); };
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>scroll_horizontal</code>이 없으면 가로로 흐르지 않는다. 넘친 열은 잘리고 가로 스크롤바도 ←→ 흐름도 없다. 있으면 열이 창보다 넓을 때 가로 스크롤바가 선다.</li>
+            <li><code>scroll_horizontal_to</code>가 없으면 가로 스크롤바의 값이 보조 기술에 읽기 전용으로 보인다. 마우스·키·터치 조작은 그대로 된다.</li>
+            <li>가로 스크롤바를 세우는 때는 <code>horizontal_bar</code>가 정한다. 기본 <code>scrollbar_visibility::automatic</code>은 열 폭의 합이 가로 창보다 넓을 때만 세우고, <code>always</code>는 늘 세우고, <code>never</code>는 스크롤바를 짓지 않는다. <code>never</code>여도 휠과 ←→는 그대로 흐른다.</li>
+            <li>가로 스크롤바가 서면 그 높이(16 논리 픽셀)만큼 본문이 줄어 마지막 행이 스크롤바 밑에 숨지 않는다. 세로 스크롤바가 서 있으면 가로 스크롤바는 그 폭만큼 짧게 서서 구석을 비운다.</li>
+            <li>테이블에 단 이름(<code>set_access_name</code>)을 가로 스크롤바가 물려받는다. 이름이 없으면 빈 이름으로 읽힌다.</li>
+          </ul>
+        </div>
+
+        <h3>3. handle에서 변화량을 더하고 절대 자리를 대입한다</h3>
+        <div class="prose"><p>logic thread의 <code>handle</code>에서 변화량은 값에 더하고, 절대 자리는 값으로 대입한다. 둘 다 0 아래만 막는다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:712-721" data-path="examples/demo/workbench_page.cpp" data-start="712"><script type="text/plain">
+        if (const auto* const scroll { message.get<workbench_change_scroll_x_intent>() }; scroll != nullptr)
+        {
+            changes_scroll_x_ = std::max(0.0f, changes_scroll_x_ + scroll->delta);
+            return true;
+        }
+        if (const auto* const scroll { message.get<workbench_change_scroll_x_to_intent>() }; scroll != nullptr)
+        {
+            changes_scroll_x_ = std::max(0.0f, scroll->offset);
+            return true;
+        }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>scroll_horizontal(변화량)</code> 하나로 가로 휠, ←→, 가로 스크롤바의 드래그·트랙 누름·키, 터치 가로 쓸기, 드래그 중 가장자리 자동 스크롤, 칸 안 컨트롤로 간 포커스 들이기가 모두 온다. 양수면 오른쪽 내용이 보인다.</li>
+            <li>절대 자리 <code>scroll_horizontal_to(offset)</code>는 가로 스크롤바에 보조 기술이 값을 정할 때(UIA <code>SetValue</code>)만 온다. 범위 밖 값은 스크롤바가 [0, 내용 − 창]으로 다듬어 보낸다.</li>
+            <li>위쪽 한계는 앱이 모른다. 레이아웃이 정해야 아는 값(가로 창의 폭)이기 때문이다. 그래서 앱은 0 아래만 막고 위쪽은 테이블에 맡긴다. 5·6단계가 그 결과를 다룬다.</li>
+          </ul>
+        </div>
+
+        <h3>4. 레이아웃 한 번에 정해지는 것을 읽는다</h3>
+        <div class="prose"><p>가로 창의 폭, 두 스크롤바의 유무, 다듬은 <code>scroll_x</code>, 가로 휠의 임자가 테이블의 <code>arrange</code> 한 번에 정해진다. 코드를 단계별로 읽는다.</p></div>
+        <div class="walk side">
+          <div class="code" data-lang="cpp" data-src="src/ui/table_element.cpp:1014-1073" data-path="src/ui/table_element.cpp" data-start="1014"><script type="text/plain">
+        const float scale { context.scale > 0.0f ? context.scale : 1.0f };
+        const float header_height { std::min(table_header_height * scale, context.slot.height) };
+        const float rows_height { context.slot.height - header_height };
+
+        // 두 막대가 서로의 자리를 줄인다. 세로 막대가 서면 가로 창이 좁아져 열이 넘치고, 가로 막대가 서면 본문 창이
+        // 낮아져 행이 넘친다. 그래서 본문을 배치하기 **전에** 둘을 함께 정한다 — 본문은 높이가 있는 첫 배치에서
+        // 행을 지으므로(`virtual_list_element::arrange`) 한 번 배치해 보고 다시 배치할 수 없다.
+        //  - 세로의 판정은 본문 영역이 막대를 세우는 식(`scroll_area_element::bar_takes_space`)과 같다. 어긋나면 구석이
+        //    비었는데 세로 막대가 없거나, 세로 막대 밑으로 가로 막대가 지난다.
+        //  - 막대가 서면 상대의 자리는 줄기만 하므로 넘치던 쪽이 다시 들어가는 일은 없다. 두 번이면 정해진다.
+        const float vertical_width { std::min(scroll_area_bar_width * scale, context.slot.width) };
+        const float horizontal_full { std::min(scroll_area_bar_width * scale, rows_height) };
+        const auto vertical_over = [this, scale](const float height) {
+            return vertical_bar_ == scrollbar_visibility::always || (vertical_bar_ == scrollbar_visibility::automatic && body_->content_height() > height / scale);
+        };
+        const auto horizontal_over = [this, scale](const float width) {
+            return horizontal_bar_ != nullptr && (config_.horizontal_bar == scrollbar_visibility::always || content_width_ > width / scale);
+        };
+        bool vertical { vertical_over(rows_height) };
+        const bool horizontal { horizontal_over(context.slot.width - (vertical ? vertical_width : 0.0f)) };
+        if (horizontal && vertical == false)
+            vertical = vertical_over(rows_height - horizontal_full);
+        const float horizontal_height { horizontal ? horizontal_full : 0.0f };
+        // 가로 창은 본문이 실제로 글을 보이는 폭이다. 세로 막대 밑으로 들어간 열은 보이지 않으므로 창이 아니다.
+        const float view_width { context.slot.width - (vertical ? vertical_width : 0.0f) };
+        viewport_width_ = view_width / scale;
+        scroll_x_ = table_clamp_scroll(config_.scroll_x, content_width_, viewport_width_);
+        scale_ = scale;
+
+        // 고정 열은 흐르는 창이 한 걸음(48) 이상 남을 때만 선다. 거짓이면 그 배치에서 모든 열이 흐른다 (결정 4).
+        //  - 판정은 창 폭만 본다. 가로 막대는 열 폭의 합으로 정해지므로 고정과 맞물려 돌지 않는다.
+        //  - 스크롤 값(`config_.scroll_x`)은 앱 상태 그대로다. 창이 넓어지면 고정이 돌아온다.
+        frozen_columns_ = 0u;
+        frozen_width_ = 0.0f;
+        const float frozen_width { table_frozen_width(config_.columns, configured_frozen_) };
+        if (configured_frozen_ > 0u && table_frozen_fits(frozen_width, viewport_width_))
+        {
+            frozen_columns_ = configured_frozen_;
+            frozen_width_ = frozen_width;
+        }
+
+        // 가로 휠의 임자다. 세로 휠은 안쪽 본문이 가지고, 가로 휠은 축이 다른 본문을 지나 여기로 온다
+        // (`route_wheel`의 이벤트 짝).
+        if (config_.scroll_horizontal != nullptr)
+        {
+            scroll_source source {};
+            source.axis = scroll_axis::horizontal;
+            source.scale = scale;
+            source.at_start = scroll_x_ <= 0.0f;
+            source.at_end = scroll_x_ >= std::max(0.0f, content_width_ - viewport_width_);
+            // 끌기 자동 스크롤의 왼쪽 띠가 고정 경계에 선다. 고정이 서지 않은 배치에서는 0이다.
+            source.leading_inset = frozen_width_;
+            // 오른쪽 띠는 세로 막대 앞, 열이 실제로 보이는 끝에 선다. 막대 폭은 물리 픽셀이라 논리로 옮겨 싣는다.
+            source.trailing_inset = vertical ? vertical_width / scale : 0.0f;
+            source.scroll = [scroll = config_.scroll_horizontal, current = scroll_x_, content = content_width_, viewport = viewport_width_](const float delta) {
+                // 범위 밖으로 가는 몫은 잘라 낸다. 앱이 다듬지 않아도 머리글과 본문이 빈 자리로 흐르지 않는다.
+                return scroll(table_clamp_scroll(current + delta, content, viewport) - current);
+            };
+            set_scroll_source(std::move(source));
+        }
+</script></div>
+          <ol class="walk-steps-src">
+            <li data-lines="1014-1016" data-title="머리글 높이">머리글은 28 × 배율이고 slot보다 높지 않다. 나머지가 본문과 가로 스크롤바의 높이다.</li>
+            <li data-lines="1018-1036" data-title="두 스크롤바를 함께">세로 스크롤바가 서면 가로 창이 좁아지고, 가로 스크롤바가 서면 본문 창이 낮아진다. 본문은 높이가 있는 첫 레이아웃에서 행을 지으므로 본문의 레이아웃 <strong>전에</strong> 둘을 함께 정한다. 두 번이면 정해진다.</li>
+            <li data-lines="1037-1041" data-title="가로 창과 다듬기">가로 창 = 테이블 폭 − (세로 스크롤바가 서면 16 논리 픽셀). <code>scroll_x</code>를 <code>[0, 열 폭 합 − 가로 창]</code>으로 다듬는다. 앱 값은 그대로다.</li>
+            <li data-lines="1043-1053" data-title="고정 열">고정 열은 흐르는 창이 48 논리 픽셀 이상 남을 때만 선다. 아니면 그 레이아웃에서 모든 열이 흐른다(<a class="xref" href="g-table-frozen.html">테이블 앞 열 고정하기</a>).</li>
+            <li data-lines="1055-1073" data-title="가로 휠의 임자">가로 축의 <code>scroll_source</code>를 세운다. 변화량은 범위 안으로 깎아 낸다. 드래그 자동 스크롤의 왼쪽 띠는 고정 경계에, 오른쪽 띠는 세로 스크롤바 앞에 선다.</li>
+          </ol>
+        </div>
+        <div class="prose">
+          <ul>
+            <li>다듬기 식은 공개 함수 <code>table_clamp_scroll(scroll_x, content_width, viewport_width)</code>다. 내용이 창보다 좁으면 0이다. 레이아웃 뒤에는 <code>scroll_x()</code>가 다듬은 값을, <code>viewport_width()</code>가 가로 창을 돌려준다.</li>
+            <li>세로 스크롤바가 서는지는 본문 영역이 스크롤바를 세우는 식과 같은 식으로 판정한다. 어긋나면 구석이 비었는데 세로 스크롤바가 없거나, 세로 스크롤바 밑으로 가로 스크롤바가 지나간다.</li>
+            <li>가로 창은 본문이 실제로 텍스트를 보이는 폭이다. 세로 스크롤바 밑으로 들어간 열은 보이지 않으므로 창이 아니다. 끝까지 흘리면 마지막 열의 끝이 세로 스크롤바 앞에 선다.</li>
+          </ul>
+        </div>
+
+        <h3>5. 입력마다 오는 변화량의 성질을 안다</h3>
+        <div class="prose"><p>같은 메시지여도 입력에 따라 변화량이 이미 깎여 오기도 하고 그렇지 않기도 하다. 앱이 0 아래만 다듬을 때 이 차이가 눈에 보이는 문제가 된다.</p></div>
+        <div class="prose">
+          <ul>
+            <li><strong>←→</strong>는 셀 탐색이 꺼져 있으면 ±48 논리 픽셀(<code>table_key_scroll_step</code>)을 <strong>범위 안으로 깎은</strong> 변화량을 낸다. 끝 근처에서는 48보다 작다. 이미 끝이면 메시지 없이 키만 삼킨다. 끝에서 →를 누를 때마다 앱 단축키가 터지지 않게 하려는 것이다.</li>
+            <li><strong>가로 휠</strong>도 깎은 변화량을 낸다. 다만 끝에서는 깎은 값이 0이라 0짜리 <code>scroll_horizontal(0)</code>이 간다. 이 끝의 동작은 코드에서 읽은 것이고, 끝에서의 휠을 잠그는 테이블 테스트는 없다.</li>
+            <li><strong>가로 스크롤바의 드래그·트랙 누름은 깎지 않는다.</strong> 스크롤바는 범위를 보지 않는 변화량을 낸다. 테이블이 가로 스크롤바에 넘긴 것이 앱의 factory 그대로이기 때문이다.</li>
+          </ul>
+        </div>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">스크롤바를 끝 너머로 끌면 값이 쌓인다</span>앱이 0 아래만 다듬으면 가로 스크롤바를 끝 너머로 드래그한 몫이 앱 값에 그대로 쌓인다. 그 뒤 되돌아오는 휠이 그 몫을 먼저 갚는 동안 한동안 아무 일도 하지 않는 것처럼 보인다. 다음 단계가 이 문제를 없앤다.</div></div>
+
+        <h3>6. 다듬은 값을 앱 상태로 되돌린다</h3>
+        <div class="prose"><p>테이블의 레이아웃이 끝난 뒤 <code>scroll_x()</code>를 앱 상태에 되돌려 쓰면 끝 너머로 쌓인 몫이 사라진다. 앱이 <code>make_frame</code> 안에서 레이아웃까지 돌릴 때 쓸 수 있다.</p></div>
+<div class="code" data-lang="cpp" data-label="레이아웃 뒤 scroll_x() 되돌리기 (직접 작성)" data-compile="pre-clamp-back"><script type="text/plain">
+struct grid_state
+{
+    float scroll_x { 0.0f };
+};
+
+// make_frame 안에서 테이블의 레이아웃이 끝난 뒤, 테이블이 다듬은 가로 스크롤을 앱 상태에 되돌린다.
+//  - 스크롤바 드래그·누름은 범위를 보지 않는 변화량을 낸다. 끝을 지나 쌓인 값을 그대로 두면 되돌아오는 휠이
+//    한동안 "아무 일 없음"으로 보인다. arrange가 다듬은 값(scroll_x())을 되돌리면 그 몫이 사라진다.
+[[nodiscard]] luil::ui_tree arrange_grid(grid_state& state, luil::table_config table, const luil::rect_f& slot, const float scale)
+{
+    table.scroll_x = state.scroll_x;
+    auto owned { std::make_unique<luil::table_element>(std::move(table)) };
+    const luil::table_element* const placed { owned.get() };
+    luil::ui_tree tree { luil::make_arranged_tree(std::move(owned), slot, scale) };
+    state.scroll_x = placed->scroll_x();
+    return tree;
+}
+</script></div>
+<script type="text/plain" id="pre-clamp-back" data-prelude>
+#include "luil/ui/table_element.h"
+#include "luil/ui/ui_tree.h"
+#include <memory>
+#include <utility>
+namespace sample {
+/*SAMPLE*/
+}
+</script>
+        <div class="prose">
+          <ul>
+            <li><code>scroll_x()</code>는 <code>arrange</code>가 다듬은 값이다. 레이아웃 뒤에 이 값을 상태에 쓰면 쌓인 몫이 사라진다. 이 되돌리기를 잠그는 테스트는 저장소에 없다. 코드에서 읽은 동작이다.</li>
+            <li>작업대는 이렇게 하지 않고 0 아래만 다듬는다. 그래서 작업대에서는 스크롤바를 끝 너머로 끌면 값이 쌓인다. 개요의 실습에서 "레이아웃 뒤 <code>scroll_x()</code> 되돌리기"를 켜고 끄며 그 차이를 볼 수 있다(<a class="xref" href="c-table.html#overview">테이블의 개요 탭</a>).</li>
+            <li>같은 생각을 세로 영역에 쓴 데모는 짓기 전에 <code>clamp_scroll</code>로 상태를 되돌린다(<a class="xref" href="g-scrolling-area.html">흘리는 영역 만들기</a>).</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head">
+          <h2>결과 확인</h2>
+          <p class="lede">다듬기·키·휠·스크롤바는 테이블의 테스트가 잠근다. 되돌리기는 테스트가 없고 데모도 돌려 보지 않았다.</p>
+        </header>
+        <div class="prose">
+          <p>아래 테스트는 열 폭의 합이 320, 테이블 폭이 200이고 행이 넘쳐 세로 스크롤바(16)가 서는 설정에서 돈다. 가로 창은 184이고 흐를 수 있는 거리는 136이다.</p>
+          <ul>
+            <li><code>scroll_x</code>에 1000을 줘도 <code>scroll_x()</code>는 136이다. 다듬은 값은 <code>scroll_x()</code>로 따로 읽고, 앱이 준 값은 고치지 않는다(코드에서 읽은 동작).</li>
+            <li>가로 휠(오른쪽)은 <code>scroll_horizontal</code> 메시지를 내고 세로 휠은 본문의 세로 스크롤 메시지를 낸다.</li>
+            <li>Tab으로 포커스를 본문에 두고 →를 누르면 변화량이 48이고, 이미 왼쪽 끝이면 ←는 메시지 없이 삼킨다. ↓는 본문의 것이다.</li>
+          </ul>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/table_element_tests.cpp:464-476" data-path="tests/table_element_tests.cpp" data-start="464"><script type="text/plain">
+TEST_CASE("A table clamps its horizontal scroll and only realises the visible rows", "[ui][table]")
+{
+    luil::table_config config { make_config() };
+    config.scroll_x = 1000.0f;
+    auto owned { std::make_unique<luil::table_element>(std::move(config)) };
+    const luil::table_element* const table { owned.get() };
+    const luil::ui_tree tree { luil::make_arranged_tree(std::move(owned), { 0.0f, 0.0f, 200.0f, 120.0f }, 1.0f) };
+    REQUIRE(table->content_width() == 320.0f);
+    // 가로 창은 세로 막대를 뺀 184다. 끝까지 흘리면 마지막 열의 끝이 세로 막대 앞에 선다.
+    REQUIRE(table->scroll_x() == 136.0f);
+    // 머리글 28과 가로 막대 16을 뺀 76 높이에 20짜리 행 넷과 overscan이다. 모델 스무 줄을 다 짓지 않는다.
+    REQUIRE(table->body().realized().end - table->body().realized().begin < 10u);
+}
+</script></div>
+        <div class="code" data-lang="cpp" data-src="tests/table_element_tests.cpp:517-528" data-path="tests/table_element_tests.cpp" data-start="517"><script type="text/plain">
+TEST_CASE("A horizontal wheel scrolls the table and a vertical wheel scrolls its body", "[ui][table][wheel]")
+{
+    const std::shared_ptr<const luil::ui_tree> tree { published(make_config()) };
+    const luil::mouse_wheel_event right { .x = 100.0f, .y = 100.0f, .delta = 120.0f, .horizontal = true };
+    const auto sideways { luil::route_wheel(*tree, right, -(right.delta / 120.0f) * luil::input_wheel_scroll_step) };
+    REQUIRE(message_at<scroll_x_intent>(sideways, 0) != nullptr);
+    REQUIRE(message_at<scroll_x_intent>(sideways, 0)->delta == luil::input_wheel_scroll_step);
+
+    const luil::mouse_wheel_event down { .x = 100.0f, .y = 100.0f, .delta = -120.0f };
+    const auto downward { luil::route_wheel(*tree, down, -(down.delta / 120.0f) * luil::input_wheel_scroll_step) };
+    REQUIRE(message_at<scroll_y_intent>(downward, 0) != nullptr);
+}
+</script></div>
+        <div class="prose">
+          <p>키 쪽은 앞 가이드에서 본 <code>tests/table_element_tests.cpp</code>의 "Left and right scroll the table sideways once the body leaves them"가 잠근다. 가로 스크롤바는 "A horizontal bar stands under the rows only while the columns overflow"가 잠근다. 열이 넘칠 때만 서고, 범위가 <code>{ 0, 136, scroll_x }</code>이고, 본문 아래에서 세로 스크롤바의 폭만큼 짧게 서고, 열이 창에 들어가면 숨고 본문이 자리를 되찾고, <code>scroll_horizontal</code>이 없거나 <code>horizontal_bar</code>가 <code>never</code>면 아예 없다. 보조 기술의 값 정하기 500은 스크롤바가 136으로 다듬어 <code>scroll_horizontal_to</code>로 보낸다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/table_element_tests.cpp:814-829" data-path="tests/table_element_tests.cpp" data-start="814"><script type="text/plain">
+TEST_CASE("A horizontal bar that pushes the rows into overflow still leaves the corner", "[ui][table][scrollbar]")
+{
+    // 열세 행(260)은 머리글만 뺀 창(272)에 들어가지만, 가로 막대가 선 창(256)에는 넘친다.
+    luil::table_config config { make_config() };
+    config.rows.items.resize(13u);
+    config.scroll_x = 1000.0f;
+    auto owned { std::make_unique<luil::table_element>(std::move(config)) };
+    const luil::table_element* const table { owned.get() };
+    const luil::ui_tree tree { luil::make_arranged_tree(std::move(owned), { 0.0f, 0.0f, 200.0f, 300.0f }, 1.0f) };
+    REQUIRE(tree.unarranged().empty());
+    REQUIRE(table->body().metrics().overflowing());
+    REQUIRE(find(tree, { luil::ui_element_kind::scroll_area_bar, u8"files" }).visible());
+    // 세로 막대가 서므로 가로 창도 그만큼 준다. 막대와 다듬기가 같은 창을 본다.
+    REQUIRE(table->horizontal_bar()->bounds().width == 200.0f - luil::scroll_area_bar_width);
+    REQUIRE(table->scroll_x() == 320.0f - (200.0f - luil::scroll_area_bar_width));
+}
+</script></div>
+        <div class="prose">
+          <p>위 테스트는 가로 스크롤바가 서서 본문의 행이 넘치게 되는 경우에도 세로 스크롤바가 서고, 그만큼 가로 창이 줄어 <code>scroll_x()</code>가 320 − 184 = 136으로 다듬어지는 것을 잠근다. 4단계가 말한 "두 스크롤바를 함께 정한다"의 결과다.</p>
+          <p>넘친 열이 잘리고 가로 스크롤바가 없거나, 스크롤바를 끝까지 끈 뒤 휠이 한동안 안 먹거나, 정책을 둔 뒤 휠이 멈추면 <a class="xref" href="c-table.html#troubleshooting">테이블의 문제 해결 탭</a>을 본다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head">
+          <h2>다음에 볼 것</h2>
+          <p class="lede">앞 열 고정, 한 벌의 전체 코드, 스크롤바와 세로 영역의 참조가 이어진다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="g-table-frozen.html">테이블 앞 열 고정하기</a> — 흐르는 창이 48 논리 픽셀 아래로 좁아지면 풀리는 규칙과 고정 경계에 서는 자동 스크롤 띠.</li>
+            <li><a class="xref" href="g-table-workbench.html">실제 앱의 테이블 한 벌 만들기</a> — 가로 스크롤이 다른 갈래와 함께 선 모습.</li>
+            <li><a class="xref" href="g-table-reorder.html">테이블 머리글을 드래그해 열 순서 바꾸기</a> — 머리글 칸을 창 가장자리로 끌면 자동 스크롤이 <code>scroll_horizontal</code>을 낸다.</li>
+            <li><a class="xref" href="g-scrolling-area.html">흘리는 영역 만들기</a> — 세로 영역에서 위치를 앱 상태로 들고 <code>clamp_scroll</code>로 다듬는 법.</li>
+            <li><a class="xref" href="c-scrollbar.html#events">스크롤바의 이벤트</a> · <a class="xref" href="c-table.html#config">테이블의 설정</a> · <a class="xref" href="c-table.html#events">이벤트</a> — 스크롤바의 드래그·트랙 누름 규칙, 설정 필드, 메시지가 지나가는 길.</li>
+          </ul>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

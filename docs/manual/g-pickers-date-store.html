@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>날짜를 저장하고 다시 읽기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — 고른 날을 ISO 텍스트(YYYY-MM-DD)로 저장하고 다시 읽고, 한 달 뒤의 날을 말일로 접어 세는 법. 날짜 계산은 calendar_date.h의 순수 함수로 한다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-pickers-date-store">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>날짜를 저장하고 다시 읽기</h1>
+      <p class="summary">고른 날을 ISO 텍스트(<code>YYYY-MM-DD</code>)로 저장하고 다시 날로 읽는다. 한 달 뒤의 날은 말일로 접어 센다. 계산은 <code>calendar_date.h</code>의 순수 함수가 한다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-calendar.html">캘린더</a> · <a class="xref" href="c-date-picker.html">데이트 피커</a></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="g-pickers-calendar.html">인라인 달력 만들기</a></dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head">
+          <h2>만들 것</h2>
+          <p class="lede">마감일을 저장하고 읽는 함수 둘과, 한 달 뒤의 청구일을 세는 함수 하나다.</p>
+        </header>
+        <div class="prose">
+          <p>달력이나 날짜 칸이 돌려준 날은 앱 상태 안의 값이다. 설정 파일이나 데이터베이스에 넣으려면 텍스트가 필요하다. 이 가이드는 세 가지를 만든다.</p>
+          <ul>
+            <li>고른 날을 <code>2026-11-03</code> 꼴의 텍스트로 쓴다. 이 텍스트는 저장용이고 화면 텍스트가 아니다.</li>
+            <li>저장한 텍스트를 다시 날로 읽는다. 꼴이 틀리면 값이 없다.</li>
+            <li>한 달 뒤의 같은 날을 센다. 1월 31일이면 2월 28일(윤년이면 29일)로 접는다.</li>
+          </ul>
+          <p>세 함수는 <code>luil</code>의 날짜 함수만 부르는 순수한 코드라서 창이나 달력 없이 쓴다. 저장소에 같은 예가 없어 직접 썼다. 공개 헤더에 대고 컴파일되는 것만 확인했다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head">
+          <h2>준비할 것</h2>
+          <p class="lede">헤더 하나와 표준 헤더 넷이면 된다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><code>luil/ui/calendar_date.h</code>: <code>format_iso_date</code>·<code>parse_iso_date</code>·<code>add_months_clamped</code>·<code>clamp_date</code>·<code>calendar_bounds</code>가 있다. 달력 헤더(<code>luil/ui/calendar_element.h</code>)가 이 헤더를 끌어오므로 달력을 쓰는 코드는 따로 넣지 않아도 된다.</li>
+            <li><code>&lt;chrono&gt;</code>, <code>&lt;optional&gt;</code>, <code>&lt;string&gt;</code>, <code>&lt;string_view&gt;</code>.</li>
+            <li>날은 시간대가 없는 그레고리력 날짜이고, 표준 <code>std::chrono::year_month_day</code>를 그대로 쓴다. 1년부터 9999년까지다. 시계와 OS 지역은 읽지 않는다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head">
+          <h2>단계</h2>
+          <p class="lede">쓰기, 읽기, 세기 순서다. 세 함수는 서로 부르지 않는다.</p>
+        </header>
+
+        <h3 id="step-save">1. 고른 날을 저장용 텍스트로 쓰기</h3>
+        <div class="code" data-lang="cpp" data-label="마감일 저장 (직접 작성)" data-compile="pre-date-store"><script type="text/plain">
+    // 고른 날을 "2026-11-03"으로 저장하고 다시 읽는다. 화면 텍스트가 아니라 저장용 텍스트다.
+    [[nodiscard]] std::u8string save_due(const std::optional<std::chrono::year_month_day> due)
+    {
+        return due.has_value() && due->ok() ? luil::format_iso_date(*due) : std::u8string {};
+    }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>format_iso_date</code>는 네 자리 해와 두 자리 달·날을 숫자 글자로 직접 짓는다. 로케일에 따라 달라지지 않는다. 날 칸의 owner, 테스트, 앱 저장에 쓰는 텍스트다.</li>
+            <li>화면에는 쓰지 않는다. 날짜 칸이 보이는 텍스트는 <code>date_field_config::format</code>이나 기본 문구(<a class="xref" href="c-date-picker.html#usage">데이트 피커의 사용 예</a>)다.</li>
+            <li><code class="free">save_due</code>는 값이 없거나 <code>ok()</code>가 아니면 빈 텍스트를 쓴다.</li>
+            <li>범위는 보지 않는다. 달력은 범위 밖의 값도 고른 날로 그리므로, 범위를 지키려면 저장하기 전에 <code>calendar_contains(bounds, 날)</code>로 검사한다.</li>
+          </ul>
+        </div>
+
+        <h3 id="step-load">2. 저장한 텍스트를 날로 읽기</h3>
+        <div class="code" data-lang="cpp" data-label="마감일 읽기 (직접 작성)" data-compile="pre-date-store"><script type="text/plain">
+    // 꼴이 틀리면(공백, 한 자리 달, 2월 30일) 값이 없다.
+    [[nodiscard]] std::optional<std::chrono::year_month_day> load_due(const std::u8string_view saved)
+    {
+        return luil::parse_iso_date(saved);
+    }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>parse_iso_date</code>는 정확히 <code>YYYY-MM-DD</code> 꼴만 읽는다. 1~9999년이고 <code>ok()</code>인 날짜만이다.</li>
+            <li>공백, 한 자리 달, 2월 30일, 0년, 부호, <code>/</code> 구분자는 읽지 않는다. 읽지 못하면 <code>std::nullopt</code>다.</li>
+            <li>읽은 값은 그대로 달력의 <code>value</code>나 날짜 칸의 <code>value</code>에 싣는다. <code>std::nullopt</code>는 "고른 날 없음"이고, 날짜 칸은 placeholder를 그린다.</li>
+          </ul>
+        </div>
+
+        <h3 id="step-next">3. 한 달 뒤의 날을 세기</h3>
+        <div class="code" data-lang="cpp" data-label="다음 청구일 (직접 작성)" data-compile="pre-date-store"><script type="text/plain">
+    // 한 달 뒤의 같은 날이다. 1월 31일이면 2월 28일(윤년이면 29일)로 접고, 범위로 다시 접는다.
+    [[nodiscard]] std::chrono::year_month_day next_billing(const std::chrono::year_month_day day, const luil::calendar_bounds& bounds)
+    {
+        return luil::clamp_date(luil::add_months_clamped(day, 1), bounds);
+    }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>표준 <code>year_month_day</code>에 한 달을 더하면 1월 31일이 2월 31일(<code>ok()</code>가 거짓)이 된다. <code>add_months_clamped</code>는 날을 그 달의 말일로 접는다. 1월 31일에 한 달을 더하면 2월 28일(윤년이면 29일)이다.</li>
+            <li>해는 12달이다. 2월 29일에 12달을 더하면 이듬해 2월 28일이다.</li>
+            <li><code>add_months_clamped</code>는 1~9999년 밖으로 나가도 그대로 돌려준다. 범위로 접는 것은 <code>clamp_date</code>의 몫이다. 범위를 주지 않으면(<code>{}</code>) 달력의 끝(0001-01-01, 9999-12-31)이 범위다.</li>
+            <li>접는 날은 접은 달에서 센다. 1월 31일에서 두 번 더하면 3월 28일이다. 원래 날을 지켜야 하면 처음 날을 따로 들고 <code>add_months_clamped(처음 날, n)</code>으로 센다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head">
+          <h2>결과 확인</h2>
+          <p class="lede">세 함수가 쓰는 라이브러리 함수의 동작은 테스트가 잠근다. 이 예제 함수 자체는 컴파일만 확인했고 돌려 보지 않았다.</p>
+        </header>
+        <div class="prose">
+          <p>텍스트 쓰기와 읽기는 <code>tests/calendar_date_tests.cpp</code>의 한 테스트가 잠근다. 쓴 텍스트를 읽으면 같은 날이 나오고(1년 1월 1일, 9999년 12월 31일, 윤일 포함), 틀린 꼴 열 가지는 읽히지 않는다. 발췌의 <code>date(해, 달, 날)</code>은 테스트가 <code>year_month_day</code>를 짓는 도우미다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/calendar_date_tests.cpp:176-190" data-path="tests/calendar_date_tests.cpp" data-start="176"><script type="text/plain">
+TEST_CASE("ISO text writes four digit years and two digit months and reads only that exact form", "[ui][calendar-date]")
+{
+    REQUIRE(luil::format_iso_date(date(2026, 11, 3)) == u8"2026-11-03");
+    REQUIRE(luil::format_iso_date(date(1, 1, 1)) == u8"0001-01-01");
+    REQUIRE(luil::format_iso_date(date(9999, 12, 31)) == u8"9999-12-31");
+    for (const year_month_day day : { date(2026, 11, 3), date(1, 1, 1), date(9999, 12, 31), date(2024, 2, 29) })
+        REQUIRE(luil::parse_iso_date(luil::format_iso_date(day)) == day);
+
+    // 틀린 글이다. 없는 날, 한 자리 달, 앞뒤 공백, 0년, 부호, 다른 구분자다.
+    const std::u8string_view wrong[] {
+        u8"2026-02-30", u8"2026-1-3", u8" 2026-11-03", u8"2026-11-03 ", u8"0000-01-01", u8"+026-11-03", u8"2026/11/03", u8"2026-13-01", u8"2026-00-10", u8""
+    };
+    for (const std::u8string_view text : wrong)
+        REQUIRE(luil::parse_iso_date(text).has_value() == false);
+}
+</script></div>
+        <div class="prose">
+          <p>달을 더하는 규칙도 한 테스트가 잠근다. 1월 31일은 2월 28일(윤년은 29일), 해를 넘기면 해가 오르고 내린다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/calendar_date_tests.cpp:47-60" data-path="tests/calendar_date_tests.cpp" data-start="47"><script type="text/plain">
+TEST_CASE("Adding months folds the day into the last day of the month", "[ui][calendar-date]")
+{
+    REQUIRE(luil::add_months_clamped(date(2026, 1, 31), 1) == date(2026, 2, 28));
+    REQUIRE(luil::add_months_clamped(date(2024, 1, 31), 1) == date(2024, 2, 29));
+    REQUIRE(luil::add_months_clamped(date(2024, 2, 29), 12) == date(2025, 2, 28));
+    REQUIRE(luil::add_months_clamped(date(2024, 2, 29), -12) == date(2023, 2, 28));
+    REQUIRE(luil::add_months_clamped(date(2026, 3, 31), -1) == date(2026, 2, 28));
+    // 12월에서 1월로 해를 넘기고, 1월에서 12월로 해를 거스른다.
+    REQUIRE(luil::add_months_clamped(date(2026, 12, 15), 1) == date(2027, 1, 15));
+    REQUIRE(luil::add_months_clamped(date(2026, 1, 15), -1) == date(2025, 12, 15));
+    REQUIRE(luil::add_months_clamped(date(2026, 5, 31), 25) == date(2028, 6, 30));
+    // 틀린 날은 그대로다.
+    REQUIRE(luil::add_months_clamped(date(2026, 2, 30), 1) == date(2026, 2, 30));
+}
+</script></div>
+        <div class="prose">
+          <p>범위로 접는 규칙은 같은 파일의 다른 테스트가 잠근다. 범위 밖의 날은 범위의 가까운 끝으로 접힌다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/calendar_date_tests.cpp:100-109" data-path="tests/calendar_date_tests.cpp" data-start="100"><script type="text/plain">
+    const luil::calendar_bounds bounds { date(2026, 11, 1), date(2026, 11, 30) };
+    REQUIRE(luil::clamp_date(date(2026, 10, 5), bounds) == date(2026, 11, 1));
+    REQUIRE(luil::clamp_date(date(2026, 12, 5), bounds) == date(2026, 11, 30));
+    REQUIRE(luil::clamp_date(date(2026, 11, 15), bounds) == date(2026, 11, 15));
+    REQUIRE(luil::calendar_contains(bounds, date(2026, 11, 1)));
+    REQUIRE(luil::calendar_contains(bounds, date(2026, 11, 30)));
+    REQUIRE(luil::calendar_contains(bounds, date(2026, 12, 1)) == false);
+    // 틀린 날은 범위 밖이고 접으면 최소다.
+    REQUIRE(luil::calendar_contains(bounds, date(2026, 11, 31)) == false);
+    REQUIRE(luil::clamp_date(date(2026, 11, 31), bounds) == date(2026, 11, 1));
+</script></div>
+        <div class="prose">
+          <p>그래서 이 함수들은 이렇게 답한다. 앞 두 줄은 예제 함수를 직접 돌린 결과가 아니라 위 테스트에서 따라 나오는 값이다.</p>
+          <ul>
+            <li><code class="free">save_due</code>(2026-11-03)은 <code>2026-11-03</code>이고, <code class="free">load_due</code>(<code>2026-02-30</code>)은 값이 없다.</li>
+            <li><code class="free">next_billing</code>(2026-01-31, 범위 없음)은 2026-02-28이다. 범위가 2026-11-01~2026-11-30이면 어느 날을 넣어도 그 범위 안으로 접힌다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head">
+          <h2>다음에 볼 것</h2>
+          <p class="lede">날짜 함수의 전체 목록과, 저장한 값을 칸에 다시 싣는 쪽이다.</p>
+        </header>
+        <ul class="hub-list">
+          <li><a href="c-calendar.html#config"><span class="hub-t">캘린더 · 설정</span><span class="hub-d"><code>calendar_date.h</code>의 범위와 날짜 함수 전체다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-calendar.html#usage"><span class="hub-t">캘린더 · 사용 예</span><span class="hub-d">이 가이드의 저장 예와 문구 바꾸기, 보기만 하는 달력이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-calendar.html#troubleshooting"><span class="hub-t">캘린더 · 문제 해결</span><span class="hub-d">말일 접기와 범위 밖 값의 함정이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-pickers-calendar.html"><span class="hub-t">인라인 달력 만들기</span><span class="hub-d">저장한 값을 달력의 고른 날과 커서에 싣는다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-pickers-date-field.html"><span class="hub-t">날짜 칸과 달력 popup 만들기</span><span class="hub-d">저장한 값을 날짜 칸에 싣는다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-date-picker.html#usage"><span class="hub-t">데이트 피커 · 사용 예</span><span class="hub-d">칸의 표시 텍스트와 이름을 바꾼다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script type="text/plain" id="pre-date-store" data-prelude>
+#include "luil/ui/calendar_date.h"
+
+#include <chrono>
+#include <optional>
+#include <string>
+#include <string_view>
+
+namespace sample {
+/*SAMPLE*/
+}
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

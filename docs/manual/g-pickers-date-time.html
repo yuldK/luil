@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>날짜 칸과 타임 피커를 한 줄에 놓기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — date_field_element와 time_picker_element를 stack_element 한 줄에 나란히 놓아 날짜와 시각을 함께 받는 법: 앱 상태, 두 칸의 설정, 줄의 크기, 앱이 받을 메시지.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-pickers-date-time">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>날짜 칸과 타임 피커를 한 줄에 놓기</h1>
+      <p class="summary">날짜 칸 곁에 시·분 칸을 따로 놓아, 날짜와 시각을 한 줄에서 받는다. 다 하면 날짜는 칸을 눌러 뜨는 달력 popup으로, 시각은 숫자 칸 둘로 고르는 줄이 선다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-date-picker.html">데이트 피커</a> · <a class="xref" href="c-time-picker.html">타임 피커</a> · <a class="xref" href="c-stack.html">스택</a></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="g-pickers-date-field.html">날짜 칸과 달력 popup 만들기</a> · <a class="xref" href="g-pickers-time.html">시·분 타임 피커 만들기</a></dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head"><h2>만들 것</h2><p class="lede">회의 날짜 칸과 시각 칸이 한 줄에 서는 입력 줄이다.</p></header>
+        <div class="prose">
+          <p>줄 왼쪽은 날짜 칸이다. 폭 160, 높이 28(논리 픽셀)이고 고른 날을 "2026년 11월 3일"처럼 보인다. 고른 날이 없으면 "날짜 선택"을 흐리게 그린다. 누르면(Alt+↓·F4·↓도) 칸 아래에 달력 popup이 뜬다.</p>
+          <p>오른쪽은 타임 피커다. 숫자 칸 둘이 쌍점을 사이에 두고 서고(시 0..23, 분 0..59), 칸마다 위·아래 스핀 버튼이 있다. 크기는 148 × 28이고 처음 값은 14시 00분이다. 날짜 칸과 타임 피커 사이 간격은 8이다.</p>
+          <p>달력 popup 안에는 시각 칸이 없고, 날짜와 시각을 한 번에 고르는 요소도 없다. 그래서 두 요소를 나란히 놓고 값도 따로 든다. 날짜는 <code>std::optional&lt;std::chrono::year_month_day&gt;</code>, 시각은 숫자 칸 둘의 편집 초안이다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head"><h2>준비할 것</h2><p class="lede">두 요소가 각자 앱에 맡기는 일이 있다. 이 가이드는 둘을 한 줄에 놓는 것만 다룬다.</p></header>
+        <div class="prose">
+          <ul>
+            <li><strong>날짜 칸의 popup은 앱이 싣는다.</strong> 칸은 <code>set_open</code> 메시지만 낸다. popup을 frame에 싣고, 커서와 포커스 요청을 정하고, 닫는 일은 <a class="xref" href="g-pickers-date-field.html">날짜 칸과 달력 popup 만들기</a>와 같다. 여기서는 되풀이하지 않는다.</li>
+            <li><strong>시·분 칸의 편집은 앱이 받는다.</strong> 정책의 <code>text_target_of</code>가 두 칸의 kind(<code>time_picker_hour</code>·<code>time_picker_minute</code>)를 편집 대상으로 답해야 타자가 들어간다. 정책 등록과 편집 요청을 초안에 적용하는 일은 <a class="xref" href="g-pickers-time.html">시·분 타임 피커 만들기</a>와 같다.</li>
+            <li><strong>편집 대상 값 둘</strong>이 필요하다. 예제는 70과 71을 쓴다. 편집 메시지는 대상으로만 갈리므로 앱의 다른 텍스트 칸과 겹치지 않게 준다.</li>
+            <li><strong>헤더.</strong> <code>luil/ui/calendar_element.h</code>(날짜 칸), <code>luil/ui/time_picker_element.h</code>, <code>luil/ui/stack_element.h</code>, <code>luil/ui/dropdown_element.h</code>(<code>dropdown_height</code>), <code>luil/ui/app_message.h</code>, <code>luil/ui/ui_interaction.h</code>.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head"><h2>단계</h2><p class="lede">상태를 정하고, 칸을 하나씩 짓고, 줄에 담고, 줄이 보낼 메시지를 확인한다.</p></header>
+
+        <h3>1. 편집 대상과 앱 상태를 정한다</h3>
+        <div class="code" data-lang="cpp" data-label="앱 상태 (직접 작성)" data-compile="pre-dt-head"><script type="text/plain">
+    // 날짜 칸의 popup에는 시·분 칸이 없다. 시각은 칸 곁에 time_picker를 따로 둔다.
+    constexpr luil::text_input_target target_meeting_hour { static_cast<luil::text_input_target>(70) };
+    constexpr luil::text_input_target target_meeting_minute { static_cast<luil::text_input_target>(71) };
+
+    struct meeting_date_open_intent
+    {
+        bool open { false };
+    };
+
+    struct meeting_state
+    {
+        std::optional<std::chrono::year_month_day> day {};
+        bool date_open { false };
+        luil::text::text_edit_state hour { .text = u8"14" };
+        luil::text::text_edit_state minute { .text = u8"00" };
+        std::optional<luil::text_composition_event> composition {};
+    };
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code class="free">target_meeting_hour</code>와 <code class="free">target_meeting_minute</code>는 시 칸과 분 칸의 편집 대상이다. 정책이 두 칸의 kind를 이 둘로 옮긴다. 대상이 달라야 편집 요청이 어느 칸의 것인지 갈린다.</li>
+            <li><code class="free">meeting_date_open_intent</code>는 날짜 칸의 <code>set_open</code>이 낼 메시지다. 값 <code>open</code>이 "popup을 이 상태로 하라"는 목표다.</li>
+            <li><code class="free">day</code>는 고른 날이다. 처음에는 없다. <code class="free">date_open</code>은 popup이 떠 있는지다. 둘 다 앱의 값이고 날짜 칸은 아무것도 기억하지 않는다.</li>
+            <li><code class="free">hour</code>와 <code class="free">minute</code>는 두 칸의 편집 초안이다. 처음 값이 "14"와 "00"이다.</li>
+            <li><code class="free">composition</code>은 IME 조합 상태다. 두 칸이 하나를 나눠 쓴다. <code>make_text_input_view</code>는 조합 이벤트의 대상이 칸의 대상과 다르면 확정된 텍스트만 담기 때문이다.</li>
+          </ul>
+        </div>
+        <script type="text/plain" id="pre-dt-head" data-prelude>
+#include "luil/ui/app_message.h"
+#include "luil/ui/calendar_element.h"
+#include "luil/ui/dropdown_element.h"
+#include "luil/ui/stack_element.h"
+#include "luil/ui/time_picker_element.h"
+#include "luil/ui/ui_interaction.h"
+
+#include <chrono>
+#include <memory>
+#include <optional>
+#include <string>
+#include <utility>
+
+namespace sample {
+    /*SAMPLE*/
+}
+</script>
+
+        <h3>2. 날짜 칸을 짓는다</h3>
+        <div class="prose"><p>앞 단계의 코드 아래에 이어 쓴다.</p></div>
+        <div class="code" data-lang="cpp" data-label="날짜 칸 (직접 작성)" data-compile="pre-dt-state"><script type="text/plain">
+    [[nodiscard]] std::unique_ptr<luil::date_field_element> build_meeting_date(const meeting_state& state)
+    {
+        luil::date_field_config date {};
+        date.owner = u8"meeting/date";
+        date.value = state.day;
+        date.open = state.date_open;
+        date.set_open = [](const bool open) { return luil::make_app_action(meeting_date_open_intent { open }); };
+        date.name = u8"회의 날짜";
+        return std::make_unique<luil::date_field_element>(std::move(date));
+    }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>owner</code>는 칸의 id를 짓는 값이다.</li>
+            <li><code>value</code>와 <code>open</code>에 앱 상태를 그대로 싣는다. frame마다 새로 지으므로 앱이 값을 바꾼 다음 frame에 칸이 바뀐다.</li>
+            <li><code>set_open</code>은 popup을 "이 상태로" 하라는 절대 메시지를 짓는 함수다. 칸을 누르면 build 때 <code>open</code>의 반대가 담기고, 여는 키(Alt+↓·F4·↓)는 참을, 보조 기술의 펼치기·접기는 그 목표를 담는다. 이 함수를 비우면 칸이 눌리지 않는다.</li>
+            <li><code>name</code>은 보조 기술이 읽는 이름이다. 비면 "날짜"다. 무엇을 고르는 칸인지 "회의 날짜"처럼 적는다.</li>
+          </ul>
+        </div>
+        <script type="text/plain" id="pre-dt-state" data-prelude>
+#include "luil/ui/app_message.h"
+#include "luil/ui/calendar_element.h"
+#include "luil/ui/dropdown_element.h"
+#include "luil/ui/stack_element.h"
+#include "luil/ui/time_picker_element.h"
+#include "luil/ui/ui_interaction.h"
+
+#include <chrono>
+#include <memory>
+#include <optional>
+#include <string>
+#include <utility>
+
+namespace sample {
+    // 날짜 칸의 popup에는 시·분 칸이 없다. 시각은 칸 곁에 time_picker를 따로 둔다.
+    constexpr luil::text_input_target target_meeting_hour { static_cast<luil::text_input_target>(70) };
+    constexpr luil::text_input_target target_meeting_minute { static_cast<luil::text_input_target>(71) };
+
+    struct meeting_date_open_intent
+    {
+        bool open { false };
+    };
+
+    struct meeting_state
+    {
+        std::optional<std::chrono::year_month_day> day {};
+        bool date_open { false };
+        luil::text::text_edit_state hour { .text = u8"14" };
+        luil::text::text_edit_state minute { .text = u8"00" };
+        std::optional<luil::text_composition_event> composition {};
+    };
+
+    /*SAMPLE*/
+}
+</script>
+
+        <h3>3. 타임 피커를 짓는다</h3>
+        <div class="code" data-lang="cpp" data-label="타임 피커 (직접 작성)" data-compile="pre-dt-state"><script type="text/plain">
+    [[nodiscard]] std::unique_ptr<luil::time_picker_element> build_meeting_time(const meeting_state& state)
+    {
+        luil::time_picker_config time {};
+        time.owner = u8"meeting/time";
+        time.hour = luil::make_text_input_view(state.hour, state.composition, target_meeting_hour);
+        time.minute = luil::make_text_input_view(state.minute, state.composition, target_meeting_minute);
+        time.invalid = luil::read_time_picker(state.hour.text, state.minute.text).has_value() == false;
+        time.hour_to = [](std::u8string text) {
+            const std::size_t end { text.size() };
+            return luil::make_app_action(luil::text_edit_request { .target = target_meeting_hour, .command = luil::text::text_edit_command::replace_all, .offset = end, .text = std::move(text) });
+        };
+        time.minute_to = [](std::u8string text) {
+            const std::size_t end { text.size() };
+            return luil::make_app_action(luil::text_edit_request { .target = target_meeting_minute, .command = luil::text::text_edit_command::replace_all, .offset = end, .text = std::move(text) });
+        };
+        return std::make_unique<luil::time_picker_element>(std::move(time));
+    }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>두 칸의 <code>text_input_view</code>는 초안과 조합 상태를 <code>make_text_input_view</code>로 합친 것이다. 칸마다 대상을 다르게 준다.</li>
+            <li><code>invalid</code>는 앱이 정한다. 두 칸의 텍스트가 <code>read_time_picker</code>로 읽히지 않으면 두 칸이 함께 붉어진다. 판정은 저장할 때 쓰는 함수와 같은 것을 쓴다.</li>
+            <li><code>hour_to</code>와 <code>minute_to</code>는 스핀 버튼과 ↑↓가 지은 다음 텍스트를 받는다. 읽히는 텍스트면 두 자리로 고쳐 넘어온다. 앱은 초안 전체를 그 텍스트로 바꾸는 편집 요청(<code>replace_all</code>)을 메시지로 보낸다. 이 함수를 비우면 스핀 버튼이 서지 않는다.</li>
+            <li><code>owner</code>가 <code class="free">meeting/time</code>이면 두 칸의 id는 <code class="free">meeting/time/hour</code>와 <code class="free">meeting/time/minute</code>가 된다.</li>
+          </ul>
+        </div>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">타임 피커를 둘 두면 편집 대상을 가를 수 없다</span>정책의 <code>text_target_of</code>는 kind만 받는다. "시작 시각"과 "종료 시각"처럼 타임 피커를 둘 두면 두 시 칸의 kind가 같아(<code>time_picker_hour</code>) 같은 대상을 답하게 되고, 편집 요청에는 어느 칸에서 왔는지가 실리지 않는다. 그래서 둘째 칸에 친 텍스트를 앱이 가를 길이 없다 (코드에서 확인한 동작). 스핀·↑↓는 앱이 준 <code>hour_to</code>가 대상을 정해 갈린다. 해결과 확인은 <a class="xref" href="c-time-picker.html#troubleshooting">타임 피커의 문제 해결</a>에 있다.</div></div>
+
+        <h3>4. 두 칸을 한 줄에 담는다</h3>
+        <div class="code" data-lang="cpp" data-label="한 줄 (직접 작성)" data-compile="pre-dt-parts"><script type="text/plain">
+    [[nodiscard]] std::unique_ptr<luil::stack_element> build_meeting_row(const meeting_state& state)
+    {
+        auto row { std::make_unique<luil::stack_element>(luil::ui_element_id {}, luil::stack_config { .direction = luil::stack_direction::row, .spacing = 8.0f }) };
+        row->add(build_meeting_date(state), luil::stack_item { .length = 160.0f, .cross_length = luil::dropdown_height });
+        row->add(build_meeting_time(state), luil::stack_item { .length = 148.0f, .cross_length = 28.0f });
+        return row;
+    }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>줄 방향 <code>stack_element</code>에서 <code>stack_item</code>의 <code>length</code>는 폭이고 <code>cross_length</code>는 높이다. 세로 스택과 반대다.</li>
+            <li>날짜 칸의 높이는 <code>dropdown_height</code>(28)다. 폭 160은 예제가 정한 값이다.</li>
+            <li>타임 피커가 원하는 크기(<code>preferred_size</code>)는 24시간제 148 × 28, 12시간제 216 × 28이다. 12시간제로 바꾸면 <code>length</code>도 216으로 준다 (<a class="xref" href="g-pickers-time-12h.html">12시간제 타임 피커 만들기</a>).</li>
+            <li><code>spacing</code> 8이 두 칸 사이 간격이다.</li>
+          </ul>
+        </div>
+        <script type="text/plain" id="pre-dt-parts" data-prelude>
+#include "luil/ui/app_message.h"
+#include "luil/ui/calendar_element.h"
+#include "luil/ui/dropdown_element.h"
+#include "luil/ui/stack_element.h"
+#include "luil/ui/time_picker_element.h"
+#include "luil/ui/ui_interaction.h"
+
+#include <chrono>
+#include <memory>
+#include <optional>
+#include <string>
+#include <utility>
+
+namespace sample {
+    // 날짜 칸의 popup에는 시·분 칸이 없다. 시각은 칸 곁에 time_picker를 따로 둔다.
+    constexpr luil::text_input_target target_meeting_hour { static_cast<luil::text_input_target>(70) };
+    constexpr luil::text_input_target target_meeting_minute { static_cast<luil::text_input_target>(71) };
+
+    struct meeting_date_open_intent
+    {
+        bool open { false };
+    };
+
+    struct meeting_state
+    {
+        std::optional<std::chrono::year_month_day> day {};
+        bool date_open { false };
+        luil::text::text_edit_state hour { .text = u8"14" };
+        luil::text::text_edit_state minute { .text = u8"00" };
+        std::optional<luil::text_composition_event> composition {};
+    };
+
+    [[nodiscard]] std::unique_ptr<luil::date_field_element> build_meeting_date(const meeting_state& state)
+    {
+        luil::date_field_config date {};
+        date.owner = u8"meeting/date";
+        date.value = state.day;
+        date.open = state.date_open;
+        date.set_open = [](const bool open) { return luil::make_app_action(meeting_date_open_intent { open }); };
+        date.name = u8"회의 날짜";
+        return std::make_unique<luil::date_field_element>(std::move(date));
+    }
+
+    [[nodiscard]] std::unique_ptr<luil::time_picker_element> build_meeting_time(const meeting_state& state)
+    {
+        luil::time_picker_config time {};
+        time.owner = u8"meeting/time";
+        time.hour = luil::make_text_input_view(state.hour, state.composition, target_meeting_hour);
+        time.minute = luil::make_text_input_view(state.minute, state.composition, target_meeting_minute);
+        time.invalid = luil::read_time_picker(state.hour.text, state.minute.text).has_value() == false;
+        time.hour_to = [](std::u8string text) {
+            const std::size_t end { text.size() };
+            return luil::make_app_action(luil::text_edit_request { .target = target_meeting_hour, .command = luil::text::text_edit_command::replace_all, .offset = end, .text = std::move(text) });
+        };
+        time.minute_to = [](std::u8string text) {
+            const std::size_t end { text.size() };
+            return luil::make_app_action(luil::text_edit_request { .target = target_meeting_minute, .command = luil::text::text_edit_command::replace_all, .offset = end, .text = std::move(text) });
+        };
+        return std::make_unique<luil::time_picker_element>(std::move(time));
+    }
+
+    /*SAMPLE*/
+}
+</script>
+
+        <h3>5. 줄이 보내는 메시지를 받는다</h3>
+        <div class="prose">
+          <p>줄을 짓는 코드는 끝났다. 앱의 <code>handle</code>이 받을 메시지는 넷이다. 받는 쪽은 언제나 logic thread다.</p>
+          <ul>
+            <li>날짜 칸을 누르면 <code class="free">meeting_date_open_intent</code>가 온다. 앱이 <code class="free">date_open</code>을 그 값으로 바꾸고 popup을 싣거나 뺀다. 커서, 포커스 요청, 닫는 길은 <a class="xref" href="g-pickers-date-field.html">날짜 칸과 달력 popup 만들기</a>를 따른다.</li>
+            <li>시·분 칸에 치거나 붙여 넣으면 정책이 편집 요청(<code>text_edit_request</code>)을 앱 메시지로 싣는다. <code>target</code>이 70이면 시 칸, 71이면 분 칸이다. 앱은 <code>apply_text_edit</code>에 <code>number_input_filter</code>를 줘 초안에 적용한다. 칸의 범위(시 0..23, 분 0..59)를 그대로 준다. 이 거르기는 넣는 텍스트에서 숫자만 남긴다. 범위 밖 값("24")은 걸러지지 않고 <code class="free">invalid</code>로 드러난다.</li>
+            <li>스핀 버튼과 ↑↓는 3단계의 <code>hour_to</code>·<code>minute_to</code>가 지은 편집 요청을 보낸다. 앱은 위와 같은 길로 적용한다.</li>
+            <li>IME 조합은 <code>text_composition_event</code>로 온다. 앱은 <code>composing</code>이면 <code class="free">composition</code>에 담고 아니면 비운다.</li>
+          </ul>
+          <p>편집 요청과 조합을 적용하는 코드는 <a class="xref" href="g-pickers-time.html">시·분 타임 피커 만들기</a>의 <code>handle</code>과 같다. 이벤트별 전체 표는 <a class="xref" href="c-time-picker.html#events">타임 피커의 이벤트</a>와 <a class="xref" href="c-date-picker.html#events">데이트 피커의 이벤트</a>에 있다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head"><h2>결과 확인</h2><p class="lede">이 조합을 한 번에 잠근 테스트는 없다. 두 요소를 따로 잠근 테스트와 코드로 본다.</p></header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>해 보는 것</th><th>보여야 하는 것</th><th>근거</th></tr></thead>
+            <tbody>
+              <tr><td>시작한다</td><td>날짜 칸에 "날짜 선택"(고른 날이 없다), 시 칸 "14", 분 칸 "00"이 보인다.</td><td>1단계의 처음 값. 날짜 칸의 기본 문구는 <code>src/ui/default_text.h:86</code></td></tr>
+              <tr><td>날짜 칸을 누른다</td><td>앱이 <code class="free">meeting_date_open_intent</code>의 <code>open</code> 참을 받는다. popup이 떠 있을 때 누르면 거짓을 받는다. Alt+↓·F4·↓도 참이다.</td><td><code>tests/date_field_element_tests.cpp:116</code></td></tr>
+              <tr><td>분 칸의 위 스핀 버튼을 누른다</td><td>분 칸이 "30"에서 "31"이 되고 시 칸은 그대로다. 앱이 편집 요청을 초안에 적용해야 화면에 반영된다.</td><td><code>tests/selected_nodes_tests.cpp:873</code></td></tr>
+              <tr><td>시 칸에 "24"를 넣는다</td><td><code>read_time_picker</code>가 값을 읽지 못해 <code class="free">invalid</code>가 참이 되고, 두 칸이 함께 붉어진다.</td><td><code>tests/selected_nodes_tests.cpp:811</code>, <code>src/ui/time_picker_element.cpp:39</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <p>위 값은 요소를 따로 만들어 메시지를 확인한 테스트에서 왔다. 이 가이드의 코드는 <code>tools/check_samples.py</code>로 공개 헤더에 대고 컴파일되는 것만 확인했고, 창에서 돌려 보지는 않았다.</p>
+          <p>어긋나면 날짜 칸은 <a class="xref" href="c-date-picker.html#troubleshooting">데이트 피커의 문제 해결</a>(칸을 눌러도 달력이 뜨지 않는다 등)을, 시·분 칸은 <a class="xref" href="c-time-picker.html#troubleshooting">타임 피커의 문제 해결</a>(숫자를 쳐도 들어가지 않는다 등)을 본다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head"><h2>다음에 볼 것</h2><p class="lede">두 요소를 따로 다루는 가이드와, 저장과 12시간제로 이어지는 가이드다.</p></header>
+        <ul class="hub-list">
+          <li><a href="g-pickers-date-field.html"><span class="hub-t">날짜 칸과 달력 popup 만들기</span><span class="hub-d">popup을 싣고, 포커스를 옮기고, 닫는 순서다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-pickers-time.html"><span class="hub-t">시·분 칸 만들기</span><span class="hub-d">정책 등록과 편집 요청을 초안에 적용하는 순서다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-pickers-time-12h.html"><span class="hub-t">12시간제와 오전·오후</span><span class="hub-d">줄의 타임 피커를 216 폭으로 바꾸고 24시간제로 저장한다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-pickers-date-store.html"><span class="hub-t">날짜를 저장하고 다시 읽기</span><span class="hub-d">고른 날을 ISO 텍스트로 저장한다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-time-picker.html#usage"><span class="hub-t">타임 피커의 사용 예</span><span class="hub-d">저장할 때 쓰는 <code>read_time_picker</code>와 처음 값 채우기다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-date-picker.html#config"><span class="hub-t">데이트 피커의 설정</span><span class="hub-d">표시 텍스트, 이름, placeholder를 바꾼다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

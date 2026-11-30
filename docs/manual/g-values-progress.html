@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>프로그레스 바와 스피너 만들기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — 전체 크기를 알면 progress_element, 모르면 spinner_element로 바꿔 끼우는 업로드 표시를 만든다. 둘 다 표시 전용이라 메시지가 없다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+<style>
+  .g-previews { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 14px; }
+  .g-previews .g-preview { flex: 1 1 240px; }
+</style>
+</head>
+<body data-page="g-values-progress">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>프로그레스 바와 스피너 만들기</h1>
+      <p class="summary">전체 크기를 아는 작업에는 프로그레스 바를, 모르는 작업에는 스피너를 바꿔 끼우는 업로드 표시를 만든다. 둘 다 표시 전용이라 앱이 받을 메시지가 없다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-progress-bar.html">프로그레스 바</a> · <a class="xref" href="c-spinner.html">스피너</a> · <a class="xref" href="c-stack.html">스택</a></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="g-values-slider.html">슬라이더와 프로그레스 바 만들기</a></dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head">
+          <h2>만들 것</h2>
+          <p class="lede">작업의 전체 크기를 아는지에 따라 폭 240의 프로그레스 바나 20×20 자리의 스피너가 한 줄에 선다.</p>
+        </header>
+        <div class="g-previews">
+          <figure class="c-preview g-preview"><img data-preview="progress-bar" alt="luil이 그린 프로그레스 바. 둥근 트랙의 왼쪽 6할이 강조색으로 차 있고, 나머지는 옅은 회색이다." width="320" height="180"></figure>
+          <figure class="c-preview g-preview"><img data-preview="spinner" alt="luil이 그린 스피너. 강조색의 둥근 호가 하나 있고, 그 오른쪽에 &quot;불러오는 중…&quot; 텍스트가 있다." width="320" height="180"></figure>
+        </div>
+        <div class="prose">
+          <p>위 두 그림은 각 컴포넌트의 모양이다. 이 가이드의 줄은 값이 있을 때 앞의 것, 없을 때 뒤의 것이 선다.</p>
+          <ul>
+            <li>전체 크기를 알면 두께 6의 프로그레스 바가 0..1 값만큼 찬다. 접근 이름은 "업로드"다.</li>
+            <li>전체 크기를 모르면 도는 스피너가 선다. 1초에 한 바퀴 돌고, 접근 이름은 "업로드 준비 중"이다.</li>
+            <li>시스템의 움직임 줄이기가 켜져 있으면 스피너는 멈춘 글리프로 선다.</li>
+          </ul>
+          <p>둘 다 누를 수 없고 키도 받지 않는다. 앱이 바꾸는 것은 값뿐이다. 값을 아는지가 바뀌면 앱이 다른 요소로 tree를 다시 짓는다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head">
+          <h2>준비할 것</h2>
+          <p class="lede">값의 유무를 가르는 앱 상태와, 요소를 담을 세로 stack이 필요하다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li>앱 상태에 <code>std::optional&lt;float&gt;</code> 하나를 둔다. 값이 있으면 0..1의 진행률, 없으면 전체 크기를 모른다는 뜻이다.</li>
+            <li>요소를 담는 <code>stack_element</code>가 있다. 프로그레스 바와 스피너는 원하는 크기를 답하지 않으므로 담는 쪽이 길이를 정해 준다.</li>
+            <li>헤더는 <code>luil/ui/progress_element.h</code>, <code>luil/ui/spinner_element.h</code>, <code>luil/ui/stack_element.h</code>다. <code>luil/luil.h</code>에도 들어 있다.</li>
+          </ul>
+        </div>
+        <div class="callout"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">이 가이드의 코드는 직접 썼다</span>저장소에 같은 예가 없다. 공개 헤더에 대고 컴파일되는 것만 확인했다(<code>g++ -fsyntax-only</code>). 실행해 보지 않았다.</div></div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head">
+          <h2>단계</h2>
+          <p class="lede">값의 유무로 요소를 고르고, 이름을 달고, 자리를 정해 담는다.</p>
+        </header>
+
+        <h3>1. 값의 유무로 요소를 고른다</h3>
+        <div class="prose"><p>값이 있으면 프로그레스 바를, 없으면 스피너를 짓는다. 값을 모르는 진행을 프로그레스 바에 0이나 왔다 갔다 하는 모양으로 흉내 내지 않는다. 같은 것을 말하는 법이 둘이 되기 때문이고, 프로그레스 바에는 값을 모르는 모드가 없다.</p></div>
+        <div class="code" data-lang="cpp" data-label="업로드 표시: 진행률 또는 스피너 (직접 작성)" data-compile="pre-job-0"><script type="text/plain">
+constexpr luil::ui_element_kind kind_job { luil::application_element_kind(41) };
+
+// 전체 크기를 알면 프로그레스 바, 모르면 도는 표시다. 둘 다 표시 전용이라 메시지가 없다.
+[[nodiscard]] std::unique_ptr<luil::ui_element> make_job_indicator(const std::optional<float> fraction)
+{
+    if (fraction.has_value())
+    {
+        auto bar { std::make_unique<luil::progress_element>(luil::ui_element_id { kind_job, u8"upload-bar" }, luil::progress_config { .value = *fraction, .thickness = 6.0f }) };
+        // 프로그레스 바의 접근 이름은 access_name()이다 (set_access_name → search_label → tooltip).
+        bar->set_access_name(u8"업로드");
+        return bar;
+    }
+    // 스피너의 접근 이름은 설정의 name뿐이다.
+    return std::make_unique<luil::spinner_element>(luil::ui_element_id { kind_job, u8"upload-spinner" }, luil::spinner_config { .name = u8"업로드 준비 중", .size = 16.0f });
+}
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>프로그레스 바의 값은 요소가 [0, 1]로 자른다. 표시뿐이라 델타가 쌓이는 일이 없고 앱 값과 어긋날 여지가 없기 때문이다(소스의 주석). 슬라이더는 이 규칙이 다르다.</li>
+            <li>두께(<code>thickness</code>)는 논리 픽셀이고 기본 4다. 양 끝은 두께의 절반으로 둥글다.</li>
+            <li>스피너의 <code>size</code>는 글리프의 크기(기본 16)다. 담는 자리와는 따로다.</li>
+          </ul>
+        </div>
+
+        <h3>2. 이름을 단다</h3>
+        <div class="prose"><p>두 요소가 이름을 얻는 길이 다르다. 위 코드의 주석이 그 차이를 적었다.</p></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>요소</th><th>접근 이름이 나오는 곳</th></tr></thead>
+            <tbody>
+              <tr><td>프로그레스 바</td><td><code>access_name()</code> — <code>set_access_name</code>, 없으면 <code>set_search_label</code>, 없으면 툴팁 순서다</td></tr>
+              <tr><td>스피너</td><td><code>spinner_config::name</code>뿐이다. <code>set_access_name</code>도 툴팁도 보지 않는다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose"><p>이름을 주지 않으면 스크린 리더가 이름 없이 진행률만 읽는다. 스피너는 이름과 함께 범위 없는 진행(역할 <code>progress</code>)으로 읽힌다.</p></div>
+
+        <h3>3. 자리를 정해 담는다</h3>
+        <div class="prose"><p>프로그레스 바의 높이는 두께가 정한다. <code>height_for</code>가 두께를 돌려주므로 같은 설정으로 높이를 얻는다. 폭은 담는 쪽이 준다(240). 스피너는 20×20 자리를 준다.</p></div>
+        <div class="code" data-lang="cpp" data-label="줄에 담기 (직접 작성)" data-compile="pre-job-1"><script type="text/plain">
+void add_job_row(luil::stack_element& column, const std::optional<float> fraction)
+{
+    const float height { fraction.has_value() ? luil::progress_element::height_for(luil::progress_config { .thickness = 6.0f }) : 20.0f };
+    column.add(make_job_indicator(fraction), { .length = height, .cross_length = fraction.has_value() ? 240.0f : 20.0f });
+}
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>앱은 frame을 지을 때마다 이 함수를 부른다. 진행률이 바뀌면 <code class="free">fraction</code>만 바뀐 채 같은 줄을 다시 짓는다.</li>
+            <li>바의 자리가 두께보다 높으면 바가 그 자리의 가운데에 눕는다. 라벨과 같은 줄에 놓을 때 쓸모 있다.</li>
+            <li>스피너는 보이는 동안 16ms마다 다음 frame을 청한다. 일이 끝나면 tree에서 빼거나 <code>set_visible(false)</code>로 숨긴다. 그러면 멈춘다. 자리의 폭이나 높이가 0이어도 frame을 청하지 않는다.</li>
+          </ul>
+        </div>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">진행률에 숫자가 아닌 값을 넣지 않는다</span><code>progress_element::clamp_value</code>는 0보다 작은지, 1보다 큰지만 비교한다. 숫자가 아닌 값(<code>std::numeric_limits&lt;float&gt;::quiet_NaN()</code>)은 두 비교에 모두 걸리지 않아 그대로 남고, 채움 폭과 접근 값이 그 값을 받는다. 별점은 숫자가 아닌 값을 0으로 보지만 프로그레스 바는 그렇지 않다. 값이 계산에서 오면 앱이 <code>std::isnan</code>으로 걸러 넣는다.</div></div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head">
+          <h2>결과 확인</h2>
+          <p class="lede">컴파일만 확인했다. 두 요소의 동작은 테스트가 잠그고 있다.</p>
+        </header>
+        <div class="prose">
+          <p>이 문서의 코드는 실행해 보지 않았다. 아래 동작은 다음 테스트가 요소 단위로 잠근다.</p>
+          <ul>
+            <li>프로그레스 바의 높이는 두께와 같고(두께 6이면 6, 기본 4), 음수 두께는 0이다. 값은 [0, 1]로 잘려 −2는 0, 7.5는 1이다("A progress bar reports its height from the thickness", "A progress bar clamps its value to the closed unit range", <code>tests/progress_element_tests.cpp</code>).</li>
+            <li>프로그레스 바는 누르거나 Tab으로 갈 수 없고 커서도 바꾸지 않는다("A progress bar is not interactive").</li>
+            <li>스피너는 자리가 있고 보이는 동안 다음 frame을 청한다. 숨기면 청하지 않는다. 역할은 <code>progress</code>이고 이름이 설정의 <code>name</code>이며 범위가 없다. 움직임 줄이기에서는 멈추고 frame을 청하지 않는다(<code>tests/ui_foundation_tests.cpp</code>).</li>
+            <li>스피너의 각도는 시계만의 함수라, 반 주기면 180도이고 한 주기면 처음으로 돌아온다(<code>tests/ui_element_tests.cpp</code>의 "The spinner angle is a function of the clock alone").</li>
+          </ul>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/progress_element_tests.cpp:20-38" data-path="tests/progress_element_tests.cpp" data-start="20"><script type="text/plain">
+TEST_CASE("A progress bar clamps its value to the closed unit range", "[ui][progress]")
+{
+    // 자르는 식이 하나여야 그리기와 test가 어긋나지 않는다.
+    STATIC_REQUIRE(luil::progress_element::clamp_value(0.0f) == 0.0f);
+    STATIC_REQUIRE(luil::progress_element::clamp_value(0.25f) == 0.25f);
+    STATIC_REQUIRE(luil::progress_element::clamp_value(1.0f) == 1.0f);
+    STATIC_REQUIRE(luil::progress_element::clamp_value(-2.0f) == 0.0f);
+    STATIC_REQUIRE(luil::progress_element::clamp_value(7.5f) == 1.0f);
+}
+
+TEST_CASE("A progress bar is not interactive", "[ui][progress]")
+{
+    // 표시뿐이다. 누를 수 있는 진행률이라는 조합은 만들지 않는다 —
+    // 자리를 눌러 옮기는 것은 slider의 일이다.
+    const luil::progress_element bar { luil::ui_element_id { kind_progress }, luil::progress_config { .value = 0.5f } };
+    REQUIRE(bar.interactive() == false);
+    REQUIRE(bar.tab_stop() == false);
+    REQUIRE(bar.cursor() == luil::ui_cursor::inherit);
+}
+</script></div>
+        <div class="code" data-lang="cpp" data-src="tests/ui_foundation_tests.cpp:38-57" data-path="tests/ui_foundation_tests.cpp" data-start="38"><script type="text/plain">
+TEST_CASE("A hidden or empty spinner does not schedule another frame", "[ui][spinner]")
+{
+    luil::spinner_element spinner { { luil::application_element_kind(0) }, { u8"Loading" } };
+    REQUIRE(spinner.next_update({}, {}).has_value() == false);
+    spinner.arrange({ { 0.0f, 0.0f, 24.0f, 24.0f } });
+    REQUIRE(spinner.next_update({}, {}).has_value());
+    REQUIRE(spinner.accessibility().role == luil::access_role::progress);
+    REQUIRE(spinner.accessibility().name == u8"Loading");
+    REQUIRE(spinner.accessibility().range.has_value() == false);
+    spinner.set_visible(false);
+    REQUIRE(spinner.next_update({}, {}).has_value() == false);
+}
+
+TEST_CASE("A spinner stands still and schedules no frame when motion is reduced", "[ui][spinner]")
+{
+    luil::spinner_element spinner { { luil::application_element_kind(0) }, { u8"Loading" } };
+    spinner.arrange({ { 0.0f, 0.0f, 24.0f, 24.0f } });
+    REQUIRE(spinner.next_update({}, {}).has_value());
+    REQUIRE(spinner.next_update({ .reduce_motion = true }, {}).has_value() == false);
+}
+</script></div>
+        <div class="prose">
+          <p>줄 전체(값의 유무에 따른 바꿔 끼우기와 <code class="free">add_job_row</code>)를 잠그는 테스트는 저장소에 없다. 바가 보이지 않으면 폭을 주었는지, 값이 없는데 바가 0에 멈춰 있으면 스피너로 바꿀 자리인지 본다. 스피너가 돌지 않거나 일이 끝났는데 남아 있으면 같은 증상이 각 상세의 문제 해결 탭에 있다(<a class="xref" href="c-progress-bar.html#troubleshooting">프로그레스 바</a>, <a class="xref" href="c-spinner.html#troubleshooting">스피너</a>).</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head">
+          <h2>다음에 볼 것</h2>
+          <p class="lede">값을 바꾸는 슬라이더, 트리의 불러오는 중 줄, 각 요소의 참조 내용이다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="g-values-slider.html">슬라이더와 프로그레스 바 만들기</a> — 같은 값을 슬라이더가 바꾸고 프로그레스 바가 보인다.</li>
+            <li><a class="xref" href="g-lists-lazy.html">트리 뷰의 자식을 지연 로딩하기</a> — 트리의 "불러오는 중" 줄에 스피너를 쓴다.</li>
+            <li><a class="xref" href="c-progress-bar.html#config">프로그레스 바의 설정</a> · <a class="xref" href="c-spinner.html#config">스피너의 설정</a> · <a class="xref" href="c-spinner.html#usage">스피너의 사용 예</a> — 설정 필드, 한 바퀴의 상수, 움직임 줄이기 상태 읽기.</li>
+            <li><a class="xref" href="c-taskbar.html">작업 표시줄</a> — 작업 표시줄 버튼의 진행률(<code>taskbar_progress</code>)은 요소가 아니라 창 밖의 서비스다.</li>
+          </ul>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+<script type="text/plain" id="pre-job-0" data-prelude>
+#include "luil/ui/progress_element.h"
+#include "luil/ui/spinner_element.h"
+#include "luil/ui/stack_element.h"
+
+#include <memory>
+#include <optional>
+
+namespace sample {
+/*SAMPLE*/
+}
+</script>
+<script type="text/plain" id="pre-job-1" data-prelude>
+#include "luil/ui/progress_element.h"
+#include "luil/ui/spinner_element.h"
+#include "luil/ui/stack_element.h"
+
+#include <memory>
+#include <optional>
+
+namespace sample {
+constexpr luil::ui_element_kind kind_job { luil::application_element_kind(41) };
+
+[[nodiscard]] std::unique_ptr<luil::ui_element> make_job_indicator(const std::optional<float> fraction)
+{
+    if (fraction.has_value())
+    {
+        auto bar { std::make_unique<luil::progress_element>(luil::ui_element_id { kind_job, u8"upload-bar" }, luil::progress_config { .value = *fraction, .thickness = 6.0f }) };
+        bar->set_access_name(u8"업로드");
+        return bar;
+    }
+    return std::make_unique<luil::spinner_element>(luil::ui_element_id { kind_job, u8"upload-spinner" }, luil::spinner_config { .name = u8"업로드 준비 중", .size = 16.0f });
+}
+
+/*SAMPLE*/
+}
+</script>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

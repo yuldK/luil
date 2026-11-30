@@ -1,0 +1,415 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>레이블 만들기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — label_element로 텍스트 한 줄을 보이고, 굵기·폭에서 접기·말줄임·바탕을 더하고, 칸 높이를 재는 법.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-text-display-label">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>레이블 만들기</h1>
+      <p class="summary">텍스트 한 줄을 레이블로 보이는 데서 시작해 굵기, 폭에서 접기, 말줄임, 바탕을 하나씩 더한다. 다 하면 칸 높이는 앱이 정하고 레이블은 받은 폭에서 그리는 텍스트 화면이 선다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-label.html">레이블</a> · <a class="xref" href="c-stack.html">스택</a> · <a class="xref" href="c-palette-scope.html">팔레트 범위</a></dd></div>
+        <div><dt>예제 소스</dt><dd><code>examples/hello/hello_app.cpp</code> · <code>examples/demo/gallery_page.cpp</code> · <code>examples/mobile_demo/common.cpp</code> · <code>examples/video/scene.cpp</code></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="ui-tree.html">불변 UI tree</a> · <a class="xref" href="layout.html">레이아웃</a></dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head">
+          <h2>만들 것</h2>
+          <p class="lede">레이블 아홉 가지 쓰임을 차례로 더한다. 단계마다 독립이라 필요한 것만 골라 따라 해도 된다.</p>
+        </header>
+        <div class="prose">
+          <p>레이블(<code>label_element</code>)은 눌리지 않는 텍스트 한 덩어리를 그린다. 기본은 한 줄이고, <code>wrap</code>을 켜면 받은 폭에서 줄을 바꾼다. 다 만들면 아래 표의 레이블이 모두 갖춰진다.</p>
+        </div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>단계</th><th>만드는 것</th><th>핵심 이름</th></tr></thead>
+            <tbody>
+              <tr><td>1</td><td>눌린 횟수를 보이는 한 줄 값</td><td><code>text</code> · <code>font_size</code> · <code>color</code></td></tr>
+              <tr><td>2</td><td>굵기와 기울임이 다른 텍스트</td><td><code>weight</code> · <code>slant</code></td></tr>
+              <tr><td>3</td><td>창 폭에서 접히고 두 줄에서 끝을 줄이는 설명</td><td><code>wrap</code> · <code>max_lines</code></td></tr>
+              <tr><td>4</td><td>접힌 높이를 미리 잰 노트</td><td><code>measure_wrap</code></td></tr>
+              <tr><td>5</td><td>좁은 칸에서 가운데를 줄인 제목</td><td><code>elide</code></td></tr>
+              <tr><td>6</td><td>바탕이 있는 꼬리표와 배너</td><td><code>background</code> · <code>padding</code></td></tr>
+              <tr><td>7</td><td>텍스트 폭에 바탕이 맞는 여러 줄 자막</td><td><code>preferred_size</code></td></tr>
+              <tr><td>8</td><td>바뀌면 보조 기술이 읽어 주는 상태 텍스트</td><td><code>set_live_region</code></td></tr>
+              <tr><td>9</td><td>앱 전체의 줄 나눔 정책을 따르는 설명</td><td><code>line_break</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout"><i class="ci" aria-hidden="true">&#xEA74;</i><div><span class="ttl">예제는 저장소의 여러 화면에서 가져왔다</span>단계마다 <code>examples/</code>나 <code>tests/</code>의 서로 다른 파일을 발췌했다. 한 화면을 이어서 짓는 것이 아니라, 레이블 한 개를 짓는 길을 쓰임별로 모은 것이다.</div></div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head">
+          <h2>준비할 것</h2>
+          <p class="lede">레이블은 상태를 들지 않는다. 텍스트와 크기는 앱 상태에서 오고, 담는 쪽이 칸 크기를 정한다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><strong>헤더</strong>: <code>luil/ui/label_element.h</code>. 직접 그리는 텍스트의 <code>text_block_style</code>도 이 헤더가 가져온다.</li>
+            <li><strong>앱 상태</strong>: 보일 텍스트를 앱 상태에 둔다. 앱이 frame마다 <code>label_config</code>를 새로 지어 주고, 레이블은 그 값으로 그릴 뿐이다 (<a class="xref" href="c-label.html#overview">레이블 — 상태는 누가 드는가</a>).</li>
+            <li><strong>담는 쪽</strong>: 고정 길이로 담거나 맞춤 칸(<code>add_fit</code>), 유연한 칸(<code>add_flexible</code>)에 넣는다. 스택을 먼저 알아 둔다 (<a class="xref" href="c-stack.html">스택</a>).</li>
+            <li><strong>알아 둘 것</strong>: 크기는 논리 픽셀이다 (<a class="xref" href="layout.html">레이아웃</a>). 줄을 어디서 바꿀 수 있는지는 <a class="xref" href="text.html#s5">텍스트 처리 — 줄은 어디서 바꿀 수 있나</a>가 다룬다.</li>
+            <li>7단계만 <a class="xref" href="c-palette-scope.html">팔레트 범위</a>를 쓴다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head">
+          <h2>단계</h2>
+          <p class="lede">한 줄 레이블에서 출발해 칸 폭과 높이를 다루는 쪽으로 간다.</p>
+        </header>
+
+        <h3>1. 한 줄 레이블을 짓고 높이를 준다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/hello/hello_app.cpp:90-95" data-path="examples/hello/hello_app.cpp" data-start="90"><script type="text/plain">
+        luil::label_config label_config {};
+        label_config.text = count_text(clicks_);
+        label_config.font_size = 14.0f;
+        label_config.color = luil::label_color_role::primary;
+        auto label { std::make_unique<luil::label_element>(luil::ui_element_id { kind_label }, label_config) };
+        column->add(std::move(label), luil::label_element::height_for(label_config));
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>label_config</code>에 텍스트·글자 크기·색 역할을 적고 <code>label_element</code>로 짓는다. 텍스트(<code>count_text(clicks_)</code>)는 앱 상태에서 온다. 레이블은 눌린 횟수를 기억하지 않는다. 다음 frame이 새 상태로 레이블을 처음부터 다시 짓는다.</li>
+            <li>색을 적지 않으면 <code>dim</code>(흐린 보조 글자색)이다. 제목이나 값은 이 예처럼 <code>primary</code>를 적는다.</li>
+            <li>스택의 고정 길이로는 <code>label_element::height_for(config)</code>를 쓴다. 글자 크기에 위아래 여백 7을 더한 논리 높이이고, 시스템 글자 크기를 따른다.</li>
+            <li>길이를 모르면 맞춤 칸(<code>stack_element::add_fit</code>)에 넣는다. 그러면 <code>preferred_size</code>가 올림한 텍스트 폭에 양옆 <code>padding</code>을 더해 답한다 (<a class="xref" href="c-stack.html">스택</a>).</li>
+          </ul>
+        </div>
+
+        <h3>2. 굵기와 기울임을 준다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/gallery_page.cpp:382-400" data-path="examples/demo/gallery_page.cpp" data-start="382"><script type="text/plain">
+        // 굵기마다 진짜 face로 선다. 설치되지 않은 굵기는 가장 가까운 face이고, semibold 이상이 모자라면 획을 덧칠한다.
+        page.begin_card(u8"글 굵기", u8"label의 weight·slant로 고릅니다.");
+        auto weights { row(u8"gallery/weights") };
+        const std::pair<luil::font_weight, std::u8string_view> ladder[] {
+            { luil::font_weight::light, u8"Light 가벼움" },
+            { luil::font_weight::regular, u8"Regular 보통" },
+            { luil::font_weight::semibold, u8"Semibold 조금 굵게" },
+            { luil::font_weight::bold, u8"Bold 굵게" },
+            { luil::font_weight::black, u8"Black 아주 굵게" },
+        };
+        for (const auto& [weight, text] : ladder)
+        {
+            luil::label_config weighted { .text = std::u8string { text }, .font_size = 14.0f, .weight = weight, .color = luil::label_color_role::primary };
+            const std::u8string key { u8"gallery/weight/" + std::u8string { text.substr(0, text.find(u8' ')) } };
+            weights->add_fit(std::make_unique<luil::label_element>(luil::ui_element_id { kind_text, key }, std::move(weighted)));
+        }
+        page.add(std::move(weights), 26.0f);
+        luil::label_config leaning { .text = u8"Italic 기울임 — 기울임 face가 없는 한글은 눕혀 그립니다", .font_size = 14.0f, .slant = luil::font_slant::italic, .color = luil::label_color_role::primary };
+        page.add(std::make_unique<luil::label_element>(luil::ui_element_id { kind_text, u8"gallery/weight/italic" }, std::move(leaning)), 26.0f);
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>weight</code>와 <code>slant</code>가 face를 고른다. 그 굵기의 진짜 face가 있으면 그것으로 서고, 설치되지 않은 굵기는 가장 가까운 face다. <code>semibold</code>(600) 이상이 모자라면 획을 덧칠하고, 기울임 face가 없는 한글은 눕혀 그린다.</li>
+            <li>맞춤 칸에 넣은 굵은 레이블의 폭도 그 굵기로 잰다. 보통 굵기로 재고 굵게 그려 끝이 잘리는 일이 없다.</li>
+            <li>레이블에는 폰트 칸이 없다. 앱 폰트나 가족 이름은 창 전체에 건다 (<a class="xref" href="g-text-display-fonts.html">앱 폰트 등록하고 글자 크기 따르기</a>).</li>
+          </ul>
+        </div>
+
+        <h3>3. 설명을 칸 폭에서 접고 줄 수를 막는다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/gallery_page.cpp:579-586" data-path="examples/demo/gallery_page.cpp" data-start="579"><script type="text/plain">
+        // 여러 줄 라벨: 폭에서 줄을 바꾸고 두 줄을 넘으면 마지막 줄 끝을 줄인다. 창 폭을 줄여 보세요.
+        luil::label_config description {};
+        description.text = u8"설명 글은 칸의 폭에서 줄을 바꿉니다. 공백에서 먼저 바꾸고, 공백이 없는 긴 낱말은 글자 경계에서 바꿉니다. "
+                           u8"두 줄을 넘으면 마지막 줄의 끝을 줄여 아래 내용이 밀리지 않습니다.";
+        description.font_size = 12.0f;
+        description.wrap = true;
+        description.max_lines = 2;
+        page.add(std::make_unique<luil::label_element>(luil::ui_element_id { kind_text, u8"gallery/wrapped-description" }, description), 2.0f * luil::label_element::height_for(description));
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>wrap</code>이면 받은 폭에서 접고, <code>max_lines</code>를 넘으면 마지막 줄 끝을 <code>…</code>로 줄인다.</li>
+            <li>줄은 레이아웃(<code>arrange</code>)에서 한 번 바꾸고, 그리기는 그 줄을 그대로 쓴다. 접은 줄도 줄마다 <code>align</code>을 따른다.</li>
+            <li>바꾼 줄 하나의 높이는 한 줄 레이블과 같다. 고정 길이로 넣을 때는 이 예처럼 <code>max_lines × height_for</code>로 잡는다.</li>
+          </ul>
+        </div>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">상자를 자르지 않는다</span>칸이 줄 수보다 낮으면 아래 줄이 칸 밖으로 그려져 이웃을 덮는다. 높이를 <code>preferred_size</code>나 <code>measure_wrap</code>으로 받거나 <code>max_lines</code>로 막는다. 또 접는 레이블은 한 줄로 끝나도 <strong>위에 붙는다</strong>. 한 줄 레이블은 세로 가운데인데 <code>wrap</code>이면 위에서부터 쌓는다.</div></div>
+
+        <h3>4. 칸 높이를 미리 잰다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/common.cpp:105-118" data-path="examples/mobile_demo/common.cpp" data-start="105"><script type="text/plain">
+    void page_column::wrapped_note(std::u8string owner, std::u8string text, const float page_width, const float scale, const luil::text_measurer* const measurer)
+    {
+        luil::label_config config {};
+        config.text = std::move(text);
+        config.font_size = note_text_size;
+        config.color = luil::label_color_role::dim;
+        config.wrap = true;
+        // 줄 나눔 규칙을 스타일에 맡기면 여기서 잴 때와 배치할 때의 규칙이 갈려 줄 수가 달라질 수 있다.
+        config.line_break = luil::text::line_break_policy::hangul_words;
+        // 한 줄이면 한 줄 `note`와 같은 높이를 지켜 위아래 간격이 그대로다.
+        const float one_line { luil::text_line_height(note_text_size, note_line_height - note_text_size) };
+        const float measured { luil::label_element::measure_wrap(config, luil::measure_context { .scale = scale, .measurer = measurer }, page_width - 2.0f * padding_).height };
+        add(std::make_unique<luil::label_element>(luil::ui_element_id { kind_text, std::move(owner) }, std::move(config)), std::max(one_line, measured));
+    }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>label_element::measure_wrap(config, context, width)</code>는 그리기·레이아웃과 같은 규칙으로 바꾼 줄(원문 byte 구간), 말줄임 여부, 높이를 논리 픽셀로 준다. <code>width</code>는 여백을 포함한 칸 폭이다. 스크롤 뷰의 내용 높이를 더해 갈 때 쓰는 길이다 (<a class="xref" href="c-scroll-view.html">스크롤 뷰</a>).</li>
+            <li>이 예는 정책을 설정에 적었다. 측정 문맥에 <code>.style</code>을 싣지 않았기 때문이다. 정책 칸을 비우면 여기서는 내장 스타일로 재고, 화면은 앱 스타일로 접어 줄 수가 갈릴 수 있다 (9단계).</li>
+            <li>한 줄이면 접기를 끄고 한 줄 높이를 지키는 변형은 <code>examples/mobile_demo/page_list.cpp</code>의 <code class="free">make_summary</code>에 있다.</li>
+          </ul>
+        </div>
+
+        <h3>5. 좁은 칸에서 줄인다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1282-1288" data-path="examples/demo/workbench_page.cpp" data-start="1282"><script type="text/plain">
+        std::u8string title { patch_path_.empty() ? diff_source_ : u8"불러온 패치: " + patch_path_ };
+        if (title.empty())
+            title = u8"표에서 변경을 고르면 차이를 보인다";
+        // 제목과 찾기 칸이 좁은 판의 폭을 나눈다. 찾기 칸은 96~180이고, 제목은 남는 폭에서 가운데를 줄인다.
+        head->add_flexible(std::make_unique<luil::label_element>(
+                               workbench_id(u8"diff-title"), luil::label_config { .text = std::move(title), .color = luil::label_color_role::primary, .elide = luil::text_elide::middle }),
+            2.0f);
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>유연한 칸(<code>add_flexible</code>)이 남는 폭을 주고, 레이블은 그 폭에서 줄인다. <code>middle</code>은 앞의 폴더와 뒤의 파일 이름을 둘 다 남긴다.</li>
+            <li>파일 이름만 중요하면 <code>start</code>다. "…ments\report.txt"처럼 끝을 남긴다.</li>
+            <li><code>elide</code>는 한 줄 레이블의 설정이다. <code>wrap</code>이면 듣지 않고, 넘친 마지막 줄의 끝을 줄인다.</li>
+            <li>세 모양 모두 자르는 자리는 글자소 경계다. 조합형 한글이나 가족 이모지가 반으로 갈리지 않는다 (<a class="xref" href="text.html#s1">"한 글자"는 몇 개인가</a>).</li>
+          </ul>
+        </div>
+
+        <h3>6. 꼬리표와 배너에 바탕을 깐다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/lists_page.cpp:123-130" data-path="examples/demo/lists_page.cpp" data-start="123"><script type="text/plain">
+            // 색인 badge다. 바탕이 있어야 번호가 이름과 한 덩어리로 읽히지 않는다.
+            luil::label_config badge {};
+            badge.text = log_number(index);
+            badge.font_size = 10.0f;
+            badge.color = luil::label_color_role::dim;
+            badge.background = luil::label_background_role::raised;
+            badge.padding = 6.0f;
+            row->add(std::make_unique<luil::label_element>(luil::ui_element_id { kind_text, u8"log-index-" + item.key }, std::move(badge)), 52.0f);
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/zoom_page.cpp:29-37" data-path="examples/demo/zoom_page.cpp" data-start="29"><script type="text/plain">
+                for (int index { 0 }; index < 4; ++index)
+                    add_child(std::make_unique<luil::label_element>(luil::ui_element_id { kind_text, to_u8(index) },
+                        luil::label_config {
+                            .text = u8"노드 " + to_u8(index + 1),
+                            .font_size = 18.0f,
+                            .color = luil::label_color_role::primary,
+                            .background = luil::label_background_role::notice,
+                            .padding = 8.0f,
+                        }));
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>raised</code>는 번호·짧은 꼬리표처럼 옆 텍스트와 한 덩어리로 읽히지 않아야 할 때의 중립 바탕이다. 모서리가 둥글다. <code>notice</code>는 일반 표면과 구분되는 배너 바탕이고 직각이다.</li>
+            <li>바탕은 레이블의 칸 전체를 칠한다. <code>padding</code>은 텍스트를 좌우로만 들인다. 텍스트가 비면 바탕도 그리지 않는다.</li>
+            <li><code>padding</code>은 바탕이 없어도 텍스트를 들인다 (<code>label_element.cpp:89-90</code>). 헤더의 주석은 "바탕이 있을 때"라고 적지만 코드는 그렇지 않다.</li>
+          </ul>
+        </div>
+
+        <h3>7. 바탕을 텍스트 폭에 맞춘다</h3>
+        <div class="walk side">
+          <div class="code" data-lang="cpp" data-src="examples/video/scene.cpp:70-117" data-path="examples/video/scene.cpp" data-start="70"><script type="text/plain">
+        // 여러 줄 SRT도 가장 긴 표시 줄에만 바탕을 깐다. 실제 배치와 같은 글꼴·줄바꿈 측정기를 쓴다.
+        class subtitle_box final : public luil::ui_element
+        {
+        public:
+            subtitle_box(std::u8string text, bool translucent)
+                : luil::ui_element { {} }
+                , config_ { .text = std::move(text), .font_size = 16.0f, .weight = luil::font_weight::medium
+                    , .color = luil::label_color_role::primary, .background = luil::label_background_role::raised
+                    , .padding = 10.0f, .align = luil::text_align::center, .wrap = true
+                }
+            {
+                auto scope { std::make_unique<luil::palette_scope_element>(luil::ui_element_id {}
+                    , luil::palette_scope_config { .palette = [translucent](luil::ui_color_palette palette, luil::color_theme) {
+                        static const auto dark { luil::color_palette_for(luil::color_theme::dark) };
+                        palette.primary_foreground = dark.primary_foreground;
+                        palette.raised_background = translucent ? luil::with_alpha(dark.window_background, 0.82f) : dark.window_background;
+                        return palette;
+                    }
+                    }
+                )
+                };
+                scope->set_content(label(u8"subtitle", config_));
+                add_child(std::move(scope));
+                set_hit_opaque(false);
+            }
+
+            std::optional<luil::size_f> preferred_size(const luil::measure_context& context, float width) const override
+            {
+                const auto lines { luil::label_element::measure_wrap(config_, context, width) };
+                return luil::size_f { std::min(width, std::ceil(lines.width) + 2.0f * config_.padding + 1.0f)
+                    , std::max(lines.height, luil::label_element::height_for(config_)) + 4.0f
+                };
+            }
+
+            void arrange(const luil::arrange_context& context) override
+            {
+                set_bounds(context.slot);
+                children().front()->arrange(context);
+            }
+
+            void draw(luil::draw_context& context, const luil::interaction_snapshot& interaction) const override
+            {
+                draw_children(context, interaction);
+            }
+
+        private:
+            luil::label_config config_ {};
+        };
+</script></div>
+          <ol class="walk-steps-src">
+            <li data-lines="76-79" data-title="레이블 설정">가운데 정렬·여러 줄·<code>raised</code> 바탕·좌우 여백 10이다.</li>
+            <li data-lines="81-91" data-title="비디오 위의 색">자막은 비디오 위에 뜨므로 <code>palette_scope_element</code>로 다크 팔레트의 글자색과 바탕을 쓴다.</li>
+            <li data-lines="96-102" data-title="가장 넓은 줄의 폭">레이블의 바탕은 칸 전체다. 그래서 감싸는 element가 <code>measure_wrap</code>의 <code>width</code>(가장 넓은 줄, 여백 제외)로 자기 폭을 답한다. 그러면 바탕이 텍스트에 맞는다.</li>
+            <li data-lines="104-113" data-title="레이아웃과 그리기">받은 자리를 그대로 레이블에 넘기고, 그리기는 자식에게 맡긴다.</li>
+          </ol>
+        </div>
+        <div class="prose">
+          <p>여러 줄 자막은 가장 긴 표시 줄에만 바탕을 깐다. 감싸는 element가 폭을 줄여 답하지 않으면 바탕은 받은 칸 전체를 칠한다.</p>
+        </div>
+
+        <h3>8. 바뀌는 상태 텍스트를 저절로 읽게 한다</h3>
+        <div class="code" data-lang="cpp" data-src="tests/accessibility_tests.cpp:1874-1877" data-path="tests/accessibility_tests.cpp" data-start="1874"><script type="text/plain">
+    // 상태 글을 바꾸는 요소는 live region으로 둔다. 경고 역할은 정하지 않아도 끊고 읽는다.
+    auto status { make_note(u8"status", u8"준비") };
+    status->set_live_region(luil::access_live::polite);
+    REQUIRE(luil::access_info_of(*status).live == luil::access_live::polite);
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>텍스트가 바뀌면 보조 기술이 저절로 읽는 자리(live region)다. 헤더의 권고는 상태 텍스트에 <code>polite</code>, 입력을 거절한 이유에 <code>assertive</code>다. 경고 역할(<code>access_role::alert</code>)은 정하지 않아도 <code>assertive</code>다.</li>
+            <li>감싸는 판에 걸면 안쪽 레이블의 텍스트가 바뀌어도 판이 알린다.</li>
+            <li>역할이 있는 요소에만 뜻이 있다. 레이블은 <code>static_text</code>로 읽히므로 그대로 걸 수 있다 (<a class="xref" href="accessibility.html">접근성</a>).</li>
+          </ul>
+        </div>
+
+        <h3>9. 앱 전체의 줄 나눔 정책을 따르게 한다</h3>
+        <div class="code" data-lang="cpp" data-src="tests/wrap_policy_tests.cpp:96-117" data-path="tests/wrap_policy_tests.cpp" data-start="96"><script type="text/plain">
+TEST_CASE("The arrange context hands its style to measuring down the tree", "[ui][wrap-policy]")
+{
+    const luil::arrange_context context { .slot = { 0.0f, 0.0f, narrow, 400.0f }, .scale = 1.0f, .measurer = &half_size_measurer, .style = &unicode_style };
+    const luil::measure_context measured { context.measure() };
+    REQUIRE(measured.style == &unicode_style);
+    REQUIRE(measured.measurer == &half_size_measurer);
+    REQUIRE(measured.scale == 1.0f);
+
+    // 두 계층 아래의 맞춤 label이 배치 문맥의 스타일로 잰 높이에 선다 (`for_child`가 스타일을 잇는다).
+    const auto arranged_height = [](const luil::ui_style* const style) {
+        auto label { std::make_unique<luil::label_element>(luil::ui_element_id { luil::application_element_kind(0), u8"wrap" }, wrapping()) };
+        const luil::label_element* const placed { label.get() };
+        auto inner { std::make_unique<luil::stack_element>(luil::ui_element_id { luil::application_element_kind(1), u8"inner" }, luil::stack_config {}) };
+        inner->add_fit(std::move(label));
+        luil::stack_element root { luil::ui_element_id { luil::application_element_kind(1), u8"root" }, luil::stack_config {} };
+        root.add(std::move(inner), 400.0f);
+        root.arrange({ .slot = { 0.0f, 0.0f, narrow, 400.0f }, .scale = 1.0f, .measurer = &half_size_measurer, .style = style });
+        return placed->bounds().height;
+    };
+    const float line { luil::label_element::height_for(wrapping()) };
+    REQUIRE(arranged_height(&unicode_style) == 3.0f * line);
+    REQUIRE(arranged_height(&words_style) == 4.0f * line);
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>레이아웃 문맥의 <code>style</code>은 <code>measure()</code>와 <code>for_child</code>를 지나 몇 단계 아래 레이블의 측정까지 닿는다. 앱은 <code>make_arranged_tree(…, style)</code>과 <code>ui_frame::style</code>에 같은 포인터를 준다.</li>
+            <li>설정의 <code>line_break</code>가 비어 있으면 이 스타일의 <code>text.wrap_policy</code>를 따른다. 값을 적은 레이블은 스타일보다 앞선다.</li>
+            <li>두 정책이 어떻게 다르게 접는지는 <a class="xref" href="text.html#s6">텍스트 처리의 실험</a>에서 볼 수 있다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head">
+          <h2>결과 확인</h2>
+          <p class="lede">해 볼 것은 코드에서 읽은 동작이고, 테스트가 잠근 값은 따로 적는다.</p>
+        </header>
+        <h3>해 볼 것</h3>
+        <div class="prose">
+          <p>이 설명서를 쓰면서 앱을 돌려 보지는 않았다. 아래는 코드에서 읽은 동작이다.</p>
+          <ul>
+            <li>창이나 칸의 폭을 줄인다. 3단계의 설명이 폭에서 다시 접히고, 두 줄을 넘으면 마지막 줄의 끝이 <code>…</code>로 줄어든다. 칸 높이를 <code>max_lines × height_for</code>로 잡았으므로 아래 내용은 밀리지 않는다.</li>
+            <li>5단계의 제목 칸을 좁힌다. 가운데가 <code>…</code>로 줄어 앞의 폴더와 뒤의 파일 이름이 함께 남는다.</li>
+            <li>접근성 검사기로 레이블을 본다. 역할은 <code>static_text</code>이고 이름은 텍스트 전체다. 8단계에서 live region을 건 레이블은 텍스트가 바뀔 때 보조 기술이 읽는다.</li>
+          </ul>
+        </div>
+        <h3>테스트가 잠근 것</h3>
+        <div class="code" data-lang="cpp" data-src="tests/label_wrap_tests.cpp:52-72" data-path="tests/label_wrap_tests.cpp" data-start="52"><script type="text/plain">
+TEST_CASE("A wrapping label breaks at spaces first", "[ui][label][wrap]")
+{
+    const luil::label_config config { wrapping(u8"alpha beta gamma delta") };
+    // 70px면 한 줄에 11글자다.
+    const luil::label_wrap wrap { luil::label_element::measure_wrap(config, context_at(1.0f), 70.0f) };
+    REQUIRE(wrap.lines.size() == 2u);
+    REQUIRE(line_texts(wrap, config.text)[1] == u8"gamma delta");
+    REQUIRE(wrap.truncated == false);
+    REQUIRE(wrap.height == 2.0f * luil::label_element::height_for(config));
+
+    // preferred_size가 접힌 높이를 답한다. 폭은 받은 폭이다.
+    const luil::label_element label { luil::ui_element_id { luil::application_element_kind(1), u8"label" }, config };
+    const std::optional<luil::size_f> size { label.preferred_size(context_at(1.0f), 70.0f) };
+    REQUIRE(size.has_value());
+    REQUIRE(size->height == wrap.height);
+    REQUIRE(size->width == 70.0f);
+    // 넉넉하면 한 줄이고 글의 폭이다.
+    const std::optional<luil::size_f> wide { label.preferred_size(context_at(1.0f), 400.0f) };
+    REQUIRE(wide->height == luil::label_element::height_for(config));
+    REQUIRE(wide->width == 22.0f * 6.0f);
+}
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><strong>접기</strong>: 폭 70에서 <code>"alpha beta gamma delta"</code>는 공백에서 접혀 둘째 줄이 <code>"gamma delta"</code>다. 높이는 <code>2 × height_for</code>이고, <code>preferred_size</code>는 접힌 높이와 받은 폭을 답한다. 폭이 넉넉하면 한 줄이고 폭은 텍스트의 폭이다.</li>
+            <li><strong>줄 수 제한</strong>: <code>max_lines = 2</code>이면 두 줄에서 멈추고 <code>truncated</code>가 참이다. 마지막 줄이 남은 텍스트 전체를 맡는다. 0은 무제한이다 (<code>tests/label_wrap_tests.cpp:74-88</code>).</li>
+            <li><strong>배율</strong>: 배율 1과 2에서 같은 자리에서 접히고, 높이는 논리 픽셀이라 같다 (<code>tests/label_wrap_tests.cpp:109-117</code>).</li>
+            <li><strong>여백</strong>: 접는 폭에서 <code>padding</code> 양옆이 빠진다. 여백 10인 레이블은 90 칸에서 70으로 접힌다 (<code>tests/text_block_tests.cpp:83-93</code>).</li>
+            <li><strong>한국어</strong>: 폭 36에서 <code>"설정을 저장했습니다"</code>는 어절 정책이면 <code>"설정을 "</code>과 <code>"저장했습니다"</code>로, <code>line_break = unicode</code>이면 <code>"설정을 저장"</code>과 <code>"했습니다"</code>로 접힌다 (<code>tests/label_wrap_tests.cpp:119-134</code>).</li>
+            <li><strong>정책 우선순위</strong>: 설정에 적은 정책이 문맥의 앱 스타일보다 앞선다. 칸이 비면 문맥의 스타일을, 스타일이 빈 문맥이면 내장 스타일을 따른다. 45 폭의 네 어절 텍스트가 어절 정책에서 4줄, 음절 정책에서 3줄이 되는 것으로 잠근다 (<code>tests/wrap_policy_tests.cpp:70-94</code>).</li>
+            <li><strong>접근성</strong>: 레이블의 역할은 <code>static_text</code>이고 이름은 텍스트다 (<code>tests/accessibility_tests.cpp:455-463</code>).</li>
+          </ul>
+        </div>
+        <div class="prose">
+          <p>화면으로 보려면 <a class="xref" href="c-label.html#overview">레이블 — 실습: 텍스트 상자</a>에서 폭·줄 수·말줄임·정렬을 바꿔 본다. 결과가 기대와 다르면 <a class="xref" href="c-label.html#troubleshooting">레이블 — 문제 해결</a>의 목록을 먼저 본다. 접은 줄이 이웃을 덮거나 정렬이 안쪽에 서는 경우가 거기 있다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head">
+          <h2>다음에 볼 것</h2>
+          <p class="lede">설정 표와 접근성은 상세에, 이어지는 텍스트 가이드는 아래에 있다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="c-label.html#config">레이블 — 설정</a>: <code>label_config</code>와 <code>text_block_style</code> 전체와 줄 바꿈·말줄임 규칙.</li>
+            <li><a class="xref" href="c-label.html#keyboard">레이블 — 키보드·접근성</a>: 이름과 live region.</li>
+            <li><a class="xref" href="g-text-display-markdown.html">마크다운 본문과 툴팁 만들기</a>: 굵게·코드·링크가 섞인 본문.</li>
+            <li><a class="xref" href="g-text-display-draw.html">텍스트 직접 그리기</a>: 레이블과 같은 규칙을 element 안에서 쓰는 길.</li>
+            <li><a class="xref" href="g-text-display-fonts.html">앱 폰트 등록하고 글자 크기 따르기</a>: 폰트와 시스템 글자 크기.</li>
+            <li><a class="xref" href="text.html">텍스트 처리</a> · <a class="xref" href="theming.html">테마와 스타일</a>: 줄 바꿈의 원리와 색 역할.</li>
+            <li>선택·복사가 되는 읽기 전용 텍스트는 <a class="xref" href="c-text-area.html">여러 줄 입력</a>의 <code>read_only</code>다.</li>
+          </ul>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

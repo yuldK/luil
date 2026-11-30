@@ -1,0 +1,404 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>명령 팔레트 만들기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — 명령표 하나로 검색 칸과 걸러 낸 명령 메뉴를 가진 팔레트를 짓고, 열기·닫기·검색 텍스트를 앱 상태로 들며, 고른 명령을 단축키와 같은 메시지로 실행한다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-buttons-palette">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>명령 팔레트 만들기</h1>
+      <p class="summary">명령표 하나로 검색 칸과 걸러 낸 명령 메뉴를 가진 팔레트를 짓는다. 열기·닫기·검색 텍스트는 앱 상태가 들고, 고른 명령은 단축키와 같은 메시지로 실행한다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-command-palette.html">명령 팔레트</a> · <a class="xref" href="c-shortcut.html">단축키</a></dd></div>
+        <div><dt>예제 소스</dt><dd><code>examples/demo/palette.cpp</code> · <code>examples/demo/palette.h</code> · <code>examples/demo_main.cpp</code></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="g-buttons-commands.html">명령표 하나로 단축키 맞추기</a></dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head">
+          <h2>만들 것</h2>
+          <p class="lede">Ctrl+Shift+P로 열어 몇 글자를 치고, ↑/↓로 줄을 옮겨 Enter로 실행하는 팔레트다.</p>
+        </header>
+        <figure class="c-preview g-preview"><img data-preview="command-palette" alt="검색 칸에 '파일'이 적혀 있고, 그 아래에 파일 열기(Ctrl+O)·파일 저장(Ctrl+S)·파일 닫기(Ctrl+W)·최근 파일 비우기 네 줄이 선 명령 팔레트. 첫 줄이 강조되어 있다." width="320" height="180"></figure>
+        <div class="prose">
+          <p>타이틀 바 가운데의 "명령 찾기…" 버튼을 눌러도 열린다. 열 때마다 빈 질의에서 시작해 명령표 전부가 순서대로 보이고, 검색 칸에 포커스가 선다. 글자를 치면 명령표가 걸러지고, 실행하면 팔레트가 닫힌다. 줄 오른쪽에는 명령의 실제 단축키가 보인다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head">
+          <h2>준비할 것</h2>
+          <p class="lede">명령표와 단축키 판정, 앱 상태 넷, 텍스트 대상 하나가 있어야 한다.</p>
+        </header>
+        <ul>
+          <li><a class="xref" href="g-buttons-commands.html">명령표 하나로 단축키 맞추기</a>를 끝낸 상태다. 팔레트와 단축키가 같은 명령표를 쓰고, 고른 명령은 단축키와 같은 메시지로 실행한다.</li>
+          <li>앱 상태 넷: 열림(<code class="free">open_</code>), 검색 칸의 편집 초안(<code class="free">query_</code>), IME 조합(<code class="free">composition_</code>), 포커스 요청 번호(<code class="free">focus_revision_</code>).</li>
+          <li>메시지 셋: 열기, 닫기, 고른 명령. 데모의 이름은 <code>palette_open_intent</code>·<code>palette_close_intent</code>·<code>palette_run_intent</code>다.</li>
+          <li>텍스트 대상(<code>text_input_target</code>) 하나. 편집 메시지는 다른 텍스트 칸도 쓰므로 칸마다 대상이 달라야 한다. 데모는 <code>target_palette</code>다.</li>
+          <li>헤더: <code>luil/ui/command_palette.h</code>. 팔레트는 popup에 담아 띄운다. 데모의 popup 코드는 Win32의 <code>luil::win32::ui_popup</code>이다. 다른 플랫폼과의 차이는 <a class="xref" href="c-command-palette.html#platforms">명령 팔레트 플랫폼</a>에 있다.</li>
+        </ul>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head">
+          <h2>단계</h2>
+          <p class="lede">앱 상태를 정하고, 메시지를 받고, popup으로 싣고, 포커스와 정책을 맞춘 다음 여는 키와 진입 버튼을 단다.</p>
+        </header>
+
+        <h3>1. 앱 상태와 메시지를 정한다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/palette.h:20-34,61-65" data-path="examples/demo/palette.h" data-start="20"><script type="text/plain">
+    struct palette_open_intent
+    {
+    };
+
+    struct palette_close_intent
+    {
+    };
+
+    // 팔레트에서 고른 명령이다. 페이지 이동은 "page:" 뒤에 페이지 키가 온다.
+    struct palette_run_intent
+    {
+        std::u8string id {};
+    };
+
+    constexpr luil::text_input_target target_palette { static_cast<luil::text_input_target>(12) };
+⋯@61
+    private:
+        bool open_ { false };
+        std::uint64_t focus_revision_ { 0 };
+        luil::text::text_edit_state query_ {};
+        std::optional<luil::text_composition_event> composition_ {};
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>logic thread의 상태는 열림, 질의 초안, 조합 셋이다. 팔레트 element는 이 값을 받아 그릴 뿐 아무것도 기억하지 않는다. 포커스 요청 번호(<code class="free">focus_revision_</code>)는 4단계에서 쓴다.</li>
+            <li><code>palette_run_intent</code>는 고른 명령의 id를 담는다. 단축키가 맞았을 때 내는 메시지와 같다.</li>
+            <li><code>target_palette</code>는 검색 칸의 텍스트 대상이다. 5단계에서 검색 칸 kind에 이 값을 답한다.</li>
+          </ul>
+        </div>
+
+        <h3>2. 열기·닫기·검색을 <code>handle</code>에서 받는다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/palette.cpp:64-98" data-path="examples/demo/palette.cpp" data-start="64"><script type="text/plain">
+    bool command_palette_host::handle(const luil::app_message& message)
+    {
+        if (message.get<palette_open_intent>() != nullptr)
+        {
+            // 열 때마다 빈 질의에서 시작한다 — 지난 질의가 남으면 첫 결과가 엉뚱한 명령이다.
+            open_ = true;
+            ++focus_revision_;
+            query_ = {};
+            composition_.reset();
+            return true;
+        }
+        if (message.get<palette_close_intent>() != nullptr)
+        {
+            open_ = false;
+            return true;
+        }
+        if (const auto* const edit { message.get<edit_intent>() }; edit != nullptr)
+        {
+            if (edit->request.target != target_palette)
+                return false;
+            luil::apply_text_edit(query_, edit->request);
+            return true;
+        }
+        if (const auto* const composition { message.get<composition_intent>() }; composition != nullptr)
+        {
+            if (composition->event.target != target_palette)
+                return false;
+            if (composition->event.composing)
+                composition_ = composition->event;
+            else
+                composition_.reset();
+            return true;
+        }
+        return false;
+    }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>열 때마다 빈 질의에서 시작한다. 지난 질의가 남으면 첫 결과가 엉뚱한 명령이다. 같은 자리에서 포커스 요청 번호를 올린다.</li>
+            <li>닫기는 열림을 거짓으로 둔다. 목표 상태를 두는 메시지라 겹쳐 와도 결과가 같다.</li>
+            <li>편집 요청과 조합은 텍스트 대상(<code>target_palette</code>)이 맞을 때만 받는다. 같은 메시지를 다른 텍스트 칸도 쓰기 때문이다. 맞지 않으면 <code>false</code>를 돌려 다음 처리자에게 넘긴다.</li>
+            <li>고른 명령의 실행(<code>palette_run_intent</code>)은 여기서 받지 않는다. 셸의 <code>handle</code>이 받아 실행한다 (<code>examples/demo_main.cpp:673</code>). <code>palette_.handle(message)</code>는 그 뒤에 불린다 (<code>demo_main.cpp:685</code>). 팔레트는 무엇을 골랐는지만 알린다.</li>
+          </ul>
+        </div>
+
+        <h3>3. 열린 동안만 팔레트를 popup으로 싣는다</h3>
+        <div class="walk side">
+          <div class="code" data-lang="cpp" data-src="examples/demo/palette.cpp:108-138" data-path="examples/demo/palette.cpp" data-start="108"><script type="text/plain">
+    std::vector<luil::win32::ui_popup> command_palette_host::make_popups(const float window_width, const float top, const float scale, const luil::undo_command_state& undo) const
+    {
+        std::vector<luil::win32::ui_popup> popups {};
+        if (open_ == false)
+            return popups;
+
+        luil::command_palette_config config {};
+        config.owner = u8"palette";
+        config.commands = commands_with(undo);
+        config.query = luil::make_text_input_view(query_, composition_, target_palette);
+        config.placeholder = u8"명령 찾기";
+        config.empty_label = u8"일치하는 명령 없음";
+        config.run = [](const std::u8string& id) { return luil::make_app_action(palette_run_intent { id }); };
+        config.close = luil::make_message_action(palette_close_intent {});
+
+        luil::win32::ui_popup popup {};
+        popup.id = u8"palette";
+        popup.width = palette_width;
+        popup.height = luil::command_palette_height(config);
+        popup.x = (window_width - palette_width) / 2.0f;
+        popup.y = top;
+        popup.tree = std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(luil::make_command_palette(std::move(config)), { 0.0f, 0.0f, popup.width * scale, popup.height * scale }, scale));
+        popup.dismiss = [](const luil::win32::popup_dismiss_reason reason) {
+            // 검색 중이던 팔레트다 — 창을 옮기거나 잠깐 다른 창을 봐도 남는다.
+            if (search_popup_stays(reason))
+                return luil::input_action {};
+            return luil::make_app_action(palette_close_intent {});
+        };
+        popups.push_back(std::move(popup));
+        return popups;
+    }
+</script></div>
+          <ol class="walk-steps-src">
+            <li data-lines="108-112" data-title="열린 동안만">팔레트는 앱 상태 <code class="free">open_</code>가 참인 동안만 popup으로 싣는다.</li>
+            <li data-lines="114-121" data-title="설정">명령표, 검색 칸의 텍스트(편집 초안과 IME 조합), 안내 텍스트, 결과 없음 텍스트, 실행 factory, 닫기 메시지다.</li>
+            <li data-lines="123-129" data-title="크기">줄 수에 따라 높이가 바뀌므로 frame마다 <code>command_palette_height</code>로 잰다.</li>
+            <li data-lines="130-135" data-title="닫힘">창 이동과 활성 바뀜에는 남고 그 밖의 이유에는 닫는다. Win32는 Esc를 이 <code>dismiss</code>가 먼저 받는다.</li>
+          </ol>
+        </div>
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:987-989" data-path="examples/demo_main.cpp" data-start="987"><script type="text/plain">
+                // 명령 팔레트는 어느 페이지에서든 내용 영역 맨 위 가운데에 뜬다 (캡션이 위면 제목 표시줄 바로 아래).
+                for (luil::win32::ui_popup& popup : palette_.make_popups(width / scale, content_top / scale + 8.0f, scale, page_ == page_workbench ? workbench_.undo_state() : luil::undo_command_state { u8"실행 취소", u8"다시 실행", false, false }))
+                    frame->popups.push_back(std::move(popup));
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>commands</code>는 단축키 판정과 같은 표다(<code class="free">commands_with</code>). 보이는 표에만 실행 취소·다시 실행의 켜짐과 텍스트를 상태에 맞춰 싣는다.</li>
+            <li><code>query</code>는 앱의 편집 초안과 IME 조합으로 <code>make_text_input_view</code>가 짓는다. 셋째 인자가 이 칸의 텍스트 대상이다.</li>
+            <li><code>run</code>은 고른 명령 id로 메시지를 짓는 factory이고, <code>close</code>는 실행 뒤 함께 나가는 닫기 메시지다. 둘 다 input thread에서 불리므로 앱 상태를 참조로 잡지 않고 받은 id만 담아 메시지를 짓는다.</li>
+            <li>popup의 <code>dismiss</code>는 닫히는 이유를 받는다. 데모의 <code class="free">search_popup_stays</code>는 창 이동(<code>surface_moved</code>)과 활성 바뀜(<code>activation_changed</code>)이면 남고, 그 밖의 이유(바깥 누름·휠·Esc·크기 바뀜 따위)에는 닫는다. 검색하던 팔레트가 창을 옮기거나 잠깐 다른 창을 봐도 남게 하려는 것이다.</li>
+            <li>popup의 자리는 주 창 client 기준 논리 픽셀이다. 데모는 폭 460으로 창 위쪽 가운데에 띄우고(<code>examples/demo/palette.cpp:14</code>), 셸이 만든 popup을 frame의 <code>popups</code>에 더한다.</li>
+            <li>Esc는 두 길이다. host가 popup <code>dismiss</code>에 먼저 주고, 그것이 메시지를 내지 않으면 정책의 <code>close_menu()</code>로 간다. 데모의 <code>close_menu()</code>는 <code>popup_close_intent</code>를 내는데 그것은 팔레트를 닫지 않는다. 팔레트를 닫는 것은 <code>dismiss</code>다. 헤더는 Esc가 <code>close_menu</code>로 간다고만 적는다.</li>
+          </ul>
+        </div>
+
+        <h3>4. 열 때 검색 칸으로 포커스를 옮긴다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/palette.cpp:100-106" data-path="examples/demo/palette.cpp" data-start="100"><script type="text/plain">
+    std::optional<luil::focus_request> command_palette_host::make_focus_request() const
+    {
+        if (open_ == false || focus_revision_ == 0)
+            return std::nullopt;
+        // popup은 활성화를 받지 않는 표면이라 초점만 옮긴다. popup이 서는 frame을 기다린다 (timeout).
+        return luil::focus_request { .id = focus_revision_, .surface = u8"palette", .target = luil::ui_element_id { luil::ui_element_kind::command_palette_search, u8"palette" } };
+    }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>팔레트를 열 때마다 검색 칸으로 포커스를 옮겨 달라고 요청한다. 문자는 포커스를 가진 텍스트 칸만 먹는다. 이 요청이 없으면 글자가 들어가지 않는다.</li>
+            <li>대상 id는 <code>{ command_palette_search, owner }</code>다. owner는 팔레트 설정의 <code>owner</code>와 같고, 표면은 popup의 id다.</li>
+            <li>popup은 활성화를 받지 않는 표면이라 포커스만 옮긴다. 대상이 서는 frame을 기다리고, 기본 2000ms 안에 서지 않으면 요청을 버린다 (<code>focus_request::timeout</code>).</li>
+            <li>번호는 열 때만 바뀐다. 번호가 바뀔 때만 새 요청이라, 같은 요청을 frame마다 실어도 한 번만 이행한다.</li>
+            <li>요청은 frame의 <code>focus</code>에 싣는다. 데모는 요청을 내는 곳이 네 군데라 셸이 번호를 다시 매겨 싣는다 (<code>examples/demo_main.cpp:1009-1031</code>).</li>
+          </ul>
+        </div>
+
+        <h3>5. 정책에 텍스트 대상과 메뉴 kind를 준다</h3>
+        <div class="walk side">
+          <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1386-1407" data-path="examples/demo_main.cpp" data-start="1386"><script type="text/plain">
+            // 표는 page test가 함께 보도록 `text_targets.h`에 둔다.
+            [[nodiscard]] std::optional<luil::text_input_target> text_target_of(const luil::ui_element_kind kind) const override
+            {
+                return text_target_of_kind(kind);
+            }
+
+            [[nodiscard]] luil::input_action make_text_edit_action(const luil::text_edit_request& request) const override
+            {
+                return luil::make_app_action(edit_intent { request });
+            }
+
+            [[nodiscard]] luil::input_action make_text_composition_action(const luil::text_composition_event& event) const override
+            {
+                return luil::make_app_action(composition_intent { event });
+            }
+
+            // popup의 메뉴가 이 kind 짝을 쓴다.
+            // 열려 있으면 ↑/↓/Enter/Esc가 메뉴 탐색이 된다.
+            [[nodiscard]] std::optional<luil::menu_kinds> menu() const override
+            {
+                return luil::menu_kinds { luil::ui_element_kind::menu, luil::ui_element_kind::menu_item };
+            }
+</script></div>
+          <ol class="walk-steps-src">
+            <li data-lines="1386-1390" data-title="텍스트 칸 판정"><code>text_target_of</code>가 element kind로 텍스트 대상을 답한다. 데모는 표(<code>text_targets.h</code>)에 맡긴다. 아래 발췌가 검색 칸의 줄이다.</li>
+            <li data-lines="1392-1400" data-title="편집과 조합">글자 입력과 IME 조합을 앱 메시지로 바꾼다. 2단계의 <code>handle</code>이 받는 그 메시지다.</li>
+            <li data-lines="1402-1407" data-title="메뉴 kind 짝"><code>menu()</code>가 <code>{ menu, menu_item }</code>을 답해야 ↑/↓·Enter가 메뉴의 것이 된다. 팔레트의 메뉴가 이 kind 짝을 쓴다.</li>
+          </ol>
+        </div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/text_targets.h:55-56" data-path="examples/demo/text_targets.h" data-start="55"><script type="text/plain">
+        if (kind == luil::ui_element_kind::command_palette_search)
+            return target_palette;
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>검색 칸 kind(<code>ui_element_kind::command_palette_search</code>)에 텍스트 대상을 주지 않으면 글자가 들어가지 않는다.</li>
+            <li>정책 <code>menu()</code>가 kind 짝을 답하지 않으면 ↑/↓와 Enter가 메뉴로 가지 않는다.</li>
+            <li>저장소의 테스트는 같은 네 가지(<code>text_target_of</code>·<code>make_text_edit_action</code>·<code>menu</code>·<code>close_menu</code>)만 재정의한 최소 정책을 쓴다 (<code>tests/command_palette_tests.cpp:74-96</code>).</li>
+          </ul>
+        </div>
+
+        <h3>6. 단축키로 팔레트를 연다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/palette.h:36-37" data-path="examples/demo/palette.h" data-start="36"><script type="text/plain">
+    // 팔레트를 여는 단축키다.
+    inline constexpr luil::key_chord palette_shortcut { luil::key_code::key_p, true, true };
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1456-1458" data-path="examples/demo_main.cpp" data-start="1456"><script type="text/plain">
+                // 팔레트를 여는 단축키와 팔레트 명령의 단축키(Ctrl+B)다. 팔레트에 보이는 단축키 열과 같은 명령표로 맞춘다.
+                if (luil::chord_of(event) == palette_shortcut)
+                    return { luil::make_app_action(palette_open_intent {}) };
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>여는 키는 정책의 <code>on_key</code>가 맞춘다. 데모는 명령표에 넣지 않고 <code>chord_of(event) == palette_shortcut</code>로 직접 견준다. <code>match_command</code>보다 느슨한 비교다 (<a class="xref" href="g-buttons-commands.html">명령표 하나로 단축키 맞추기</a> 2단계의 주의).</li>
+            <li>맞으면 여는 메시지 하나를 낸다. 2단계의 <code>handle</code>이 받아 열림을 참으로 둔다.</li>
+            <li>팔레트가 열린 동안 키는 메뉴와 검색 칸의 것이다. 메뉴가 갖지 않은 키는 검색 칸까지만 가고 나머지는 삼켜진다. 그래서 열린 동안에는 이 키를 비롯한 앱 단축키가 서지 않는다.</li>
+            <li>고른 명령의 실행은 <a class="xref" href="g-buttons-commands.html">명령표 하나로 단축키 맞추기</a> 3단계의 갈래가 맡는다.</li>
+          </ul>
+        </div>
+
+        <h3>7. 타이틀 바에 진입 버튼을 둔다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:824-836" data-path="examples/demo_main.cpp" data-start="824"><script type="text/plain">
+                const auto add_search = [&](const float row_top, const float row_height) {
+                    constexpr float search_width { 240.0f };
+                    constexpr float search_inset { 4.0f };
+                    luil::command_palette_entry_config search_config {
+                        .owner = u8"caption/search",
+                        .text = u8"명령 찾기…",
+                        .tooltip = u8"명령 팔레트를 엽니다",
+                        .shortcut = palette_shortcut,
+                        .open = luil::make_message_action(palette_open_intent {}),
+                    };
+                    auto search { luil::make_command_palette_entry(std::move(search_config)) };
+                    search->arrange({ { (width - search_width * scale) / 2.0f, row_top + search_inset * scale, search_width * scale, row_height - search_inset * 2.0f * scale }, scale });
+                    root->add(std::move(search));
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>make_command_palette_entry</code>가 돋보기 아이콘과 텍스트를 단 버튼을 짓는다. 타이틀 바 위에 겹쳐 세워도 드래그 띠가 아니라 이 버튼이 누름을 받도록 caption client로 선다.</li>
+            <li>툴팁은 <code>label_with_shortcut(tooltip, shortcut)</code>이다. <code>shortcut</code>은 툴팁 텍스트일 뿐이다. 툴팁에 "(Ctrl+Shift+P)"가 붙어도 키는 6단계의 <code>on_key</code>가 건다.</li>
+            <li><code>open</code>은 누르면 낼 액션이다. 비우면 누를 수 없는 버튼이 된다. 단축키와 같은 여는 메시지를 낸다.</li>
+            <li>창 caption이 시스템의 것인 macOS에서는 caption이 자리를 차지하지 않는다. 데모는 그때 버튼을 메뉴 바 줄 가운데에 둔다 (<code>demo_main.cpp:823</code>의 주석).</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head">
+          <h2>결과 확인</h2>
+          <p class="lede">거르기·줄·Enter·닫기는 테스트가 잠근다. 안 될 때는 빠뜨린 단계를 표에서 찾는다.</p>
+        </header>
+        <div class="code" data-lang="cpp" data-src="tests/command_palette_tests.cpp:170-197" data-path="tests/command_palette_tests.cpp" data-start="170"><script type="text/plain">
+TEST_CASE("Enter runs the first result and the palette closes after running", "[palette][command][menu]")
+{
+    palette_policy policy {};
+    luil::interaction_controller controller { &policy };
+    controller.set_tree(palette_tree(palette_with(u8"저장")));
+    // 검색 칸에 초점을 준다. 메뉴가 열린 동안 Enter·↑↓는 메뉴의 것이다.
+    const float field_y { luil::command_palette_padding + luil::command_palette_field_height / 2.0f };
+    static_cast<void>(controller.process(luil::pointer_pressed_event { 40.0f, field_y, luil::pointer_button::left }));
+    static_cast<void>(controller.process(luil::pointer_released_event { 40.0f, field_y, luil::pointer_button::left }));
+    REQUIRE(controller.snapshot().focused_input == luil::ui_element_id { luil::ui_element_kind::command_palette_search, u8"commands" });
+
+    // 강조가 없으면 첫 결과다. 실행 다음에 닫기가 함께 나간다.
+    REQUIRE(outcome(controller.process(luil::key_pressed_event { key_code::enter })) == std::vector<std::u8string> { u8"file.save", u8"close" });
+
+    // ↓ 두 번이면 둘째 결과다.
+    static_cast<void>(controller.process(luil::key_pressed_event { key_code::arrow_down }));
+    static_cast<void>(controller.process(luil::key_pressed_event { key_code::arrow_down }));
+    REQUIRE(outcome(controller.process(luil::key_pressed_event { key_code::enter })) == std::vector<std::u8string> { u8"file.save_as", u8"close" });
+
+    // 질의가 바뀌어 강조한 항목이 사라지면 Enter는 새 첫 결과다.
+    controller.set_tree(palette_tree(palette_with(u8"zoom")));
+    REQUIRE(outcome(controller.process(luil::key_pressed_event { key_code::enter })) == std::vector<std::u8string> { u8"view.zoom_in", u8"close" });
+
+    // 결과가 없으면 Enter는 아무것도 하지 않는다. Esc는 정책의 닫기다.
+    controller.set_tree(palette_tree(palette_with(u8"없는 명령")));
+    REQUIRE(outcome(controller.process(luil::key_pressed_event { key_code::enter })).empty());
+    REQUIRE(outcome(controller.process(luil::key_pressed_event { key_code::escape })) == std::vector<std::u8string> { u8"close" });
+}
+</script></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>해 볼 것</th><th>보여야 하는 것</th><th>근거</th></tr></thead>
+            <tbody>
+              <tr><td>질의 "저장"</td><td>"저장"이 먼저, "다른 이름으로 저장"이 다음이다. 이름이 질의로 시작하는 것이 낱말 시작보다 앞이다.</td><td><code>command_palette_tests.cpp:122-137</code></td></tr>
+              <tr><td>질의 "save"</td><td>이름이 한글이어도 id(<code>file.save</code>)에 든 텍스트로 찾는다. 이름에서 맞은 것보다 뒤에 선다. 대소문자는 접는다.</td><td>같은 테스트</td></tr>
+              <tr><td>빈 질의, 결과 없음</td><td>빈 질의는 전부를 명령표 순서로 보인다. 꺼진 명령은 흐린 줄로 남지만 고를 수 없다. 결과가 없으면 안내 줄 하나이고 고를 수 없다. 줄은 <code>maximum_rows</code>(기본 12)에서 자른다.</td><td><code>command_palette_tests.cpp:139-159</code></td></tr>
+              <tr><td>한글을 치는 동안(조합 중)</td><td>조합 텍스트가 아무것도 맞히지 못하면 확정 텍스트로 물러서 목록이 비지 않는다.</td><td><code>command_palette_tests.cpp:161-168</code></td></tr>
+              <tr><td>Enter</td><td>강조한 줄을 실행하고, 강조가 없으면 첫 결과를 실행한다. 실행 다음에 닫기가 함께 나간다. 결과가 없으면 아무 일도 없다.</td><td>위 테스트</td></tr>
+              <tr><td>↓ 두 번 뒤 Enter</td><td>둘째 결과다. 질의가 바뀌어 강조한 줄이 사라지면 Enter는 새 첫 결과다.</td><td>위 테스트</td></tr>
+              <tr><td>Esc</td><td>정책의 <code>close_menu</code>가 닫기 메시지를 낸다.</td><td>위 테스트</td></tr>
+              <tr><td>줄 누름</td><td>실행과 닫기가 나간다. 꺼진 명령은 실행되지 않는다.</td><td><code>command_palette_tests.cpp:199-210</code></td></tr>
+              <tr><td>진입 버튼</td><td>caption client이고 툴팁이 "명령 찾기 (Ctrl+Shift+P)" 꼴이며, 누르면 <code>open</code> 액션이 나간다.</td><td><code>command_palette_tests.cpp:212-226</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <p>저장소의 데모를 돌려 눌러 본 것은 아니다. 위 값은 테스트와 코드에서 읽은 것이다. 팔레트가 열린 동안 Ctrl+S 같은 앱 단축키가 서지 않는 것은 의도다. 메뉴 뒤의 화면이 키를 받으면 안 된다는 규칙이다.</p>
+          <p>안 될 때는 아래에서 빠진 단계를 찾는다. 오류 없이 조용히 안 되는 자리들이다.</p>
+        </div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>증상</th><th>빠진 것</th><th>단계</th></tr></thead>
+            <tbody>
+              <tr><td>글자를 쳐도 검색 칸에 들어가지 않는다</td><td>검색 칸 kind의 텍스트 대상, 또는 열 때의 포커스 요청.</td><td>5 · 4</td></tr>
+              <tr><td>↑/↓·Enter가 메뉴로 가지 않는다</td><td>정책 <code>menu()</code>가 <code>{ menu, menu_item }</code>을 답하지 않는다.</td><td>5</td></tr>
+              <tr><td>결과가 잘리거나 빈자리가 남는다</td><td>popup 높이를 한 번만 쟀다. 줄 수가 질의마다 바뀌므로 frame마다 <code>command_palette_height</code>로 다시 잰다.</td><td>3</td></tr>
+              <tr><td>고른 뒤에도 팔레트가 닫히지 않는다</td><td>실행(<code>run</code>) 다음에 닫기(<code>close</code>)가 함께 나간다. <code>handle</code>이 닫기 메시지에서 열림을 거짓으로 두어야 한다.</td><td>2 · 3</td></tr>
+              <tr><td>Esc를 쳐도 팔레트가 닫히지 않는다</td><td>Win32에서는 popup의 <code>dismiss</code>가 Esc를 먼저 받는다. 그쪽에도 닫기를 둔다.</td><td>3</td></tr>
+              <tr><td>툴팁에 단축키가 있는데 키가 먹지 않는다</td><td>진입 버튼의 <code>shortcut</code>은 텍스트일 뿐이다. 키는 <code>on_key</code>가 맞춘다.</td><td>6 · 7</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <p>같은 증상의 원인·해결·확인은 <a class="xref" href="c-command-palette.html#troubleshooting">명령 팔레트 문제 해결</a>에 있다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head">
+          <h2>다음에 볼 것</h2>
+          <p class="lede">거르기 단계와 설정, 키와 플랫폼, 같은 명령표를 쓰는 다른 가이드를 본다.</p>
+        </header>
+        <ul>
+          <li><a class="xref" href="c-command-palette.html#config">명령 팔레트 설정</a> — 줄이 명령표에서 오는 법, 거르기 단계, 진입 버튼 설정.</li>
+          <li><a class="xref" href="c-command-palette.html#keyboard">명령 팔레트 키보드·접근성</a> · <a class="xref" href="c-command-palette.html#platforms">플랫폼</a></li>
+          <li><a class="xref" href="g-buttons-tooltips.html">명령표에서 툴팁과 메뉴 줄 짓기</a> · <a class="xref" href="g-buttons-rebind.html">단축키를 사용자가 다시 정하게 하기</a> — 다시 정한 키가 팔레트 줄의 단축키 열에도 보인다.</li>
+          <li><a class="xref" href="g-popups-search.html">검색 칸이 있는 드롭다운 만들기</a> — 값 하나를 검색해 골라 칸에 남기는 쪽.</li>
+          <li><a class="xref" href="messaging.html#s9">input_action — 실행할 스레드는 타입이 정한다</a></li>
+        </ul>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

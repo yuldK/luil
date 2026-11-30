@@ -1,0 +1,358 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>리스트에서 드래그로 순서 바꾸기와 폴더에 드롭하기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — list_element는 reorder 하나로 순서를 바꾸고, virtual_list_element는 drag·accepts_drop·drop 셋으로 고른 행 모두를 폴더 행에 드롭한다. 항목을 옮기는 일은 앱이 한다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-lists-drag">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>리스트에서 드래그로 순서 바꾸기와 폴더에 드롭하기</h1>
+      <p class="summary">리스트의 행을 다른 행 자리에 드롭해 순서를 바꾸고, 고른 행 모두를 폴더 행에 드롭해 옮기거나 복사한다. 리스트는 드래그와 드롭을 메시지로 알릴 뿐이고, 항목을 옮기는 일은 앱이 한다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-list.html">리스트</a> · <a class="xref" href="c-virtual-list.html">가상 리스트</a> · <a class="xref" href="c-drag-and-drop.html">드래그 앤 드롭</a></dd></div>
+        <div><dt>예제 소스</dt><dd><code>examples/demo/lists_page.cpp</code> · <code>examples/demo/files_page.cpp</code></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="g-lists-flat.html">평평한 리스트 만들기</a> · <a class="xref" href="g-lists-select.html">단일 선택과 여러 선택 다루기</a></dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head">
+          <h2>만들 것</h2>
+          <p class="lede">드래그로 하는 일이 둘이다. 평평한 리스트에서는 순서를 바꾸고, 가상 리스트에서는 고른 행 모두를 폴더에 드롭한다.</p>
+        </header>
+        <div class="prose">
+          <p>첫째는 <code>list_element</code>다. 행 왼쪽에 핸들 글리프가 서고, 행 어디서든 누른 채 움직여 다른 행에 드롭하면 그 행이 있던 자리로 옮겨진다. 둘째는 <code>virtual_list_element</code>다. 고른 행을 드래그해 폴더 행에 드롭하면 고른 것 모두가, 고르지 않은 행을 드래그하면 그 행 하나가 폴더로 간다. 드롭할 때 Ctrl을 누르고 있었는지가 복사와 옮기기를 가른다.</p>
+          <p>두 길 모두 리스트는 항목을 옮기지 않는다. 리스트가 앱에 돌려주는 것은 어느 행을 어느 행에 드롭했는지를 담은 메시지이고, 모델을 고치는 것은 <code>handle</code>이다.</p>
+        </div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th></th><th>순서 바꾸기</th><th>폴더에 드롭</th></tr></thead>
+            <tbody>
+              <tr><td>리스트</td><td><code>list_element</code></td><td><code>virtual_list_element</code></td></tr>
+              <tr><td>앱이 다는 것</td><td><code>reorder(moved, target)</code> 하나</td><td><code>drag</code> · <code>accepts_drop</code> · <code>drop</code> 셋</td></tr>
+              <tr><td>드래그되는 것</td><td>누른 행 하나</td><td>고른 행을 누르면 고른 것 모두, 고르지 않은 행을 누르면 그 행 하나</td></tr>
+              <tr><td>받는 행</td><td>같은 리스트의 다른 행 전부</td><td><code>accepts_drop</code>이 참이라고 답한 행</td></tr>
+              <tr><td>앱이 받는 것</td><td><code>reorder</code>가 만든 메시지</td><td><code>drop</code>이 만든 메시지</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head">
+          <h2>준비할 것</h2>
+          <p class="lede">순서를 든 항목 모델, 항목 키, 값으로 잡는 factory가 필요하다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><strong>헤더.</strong> <code>luil/ui/list_element.h</code>, <code>luil/ui/virtual_list_element.h</code>, 드래그 payload인 <code>drag_payload</code>가 있는 <code>luil/ui/ui_element.h</code>, 메시지를 만드는 <code>make_app_action</code>이 있는 <code>luil/ui/ui_events.h</code>다. <code>luil/luil.h</code> 하나로 모두 들어온다.</li>
+            <li><strong>항목 모델.</strong> 항목의 순서와 폴더의 내용은 앱 상태다. 리스트는 어느 행이 어디에 놓였는지 기억하지 않고, 메시지를 받은 앱이 모델을 고쳐 다음 frame에 다시 싣는다.</li>
+            <li><strong>항목 키.</strong> 키는 frame 사이에 같은 항목이 같은 키여야 한다. 드래그한 행과 받은 행이 키로 메시지에 실린다.</li>
+            <li><strong>값으로 잡는 factory.</strong> factory는 input thread에서 불린다. 앱 상태를 참조로 잡지 않고 값으로 잡는다. 길은 <a class="xref" href="messaging.html">스레드 경계 메시징</a>에 있다.</li>
+            <li><strong>먼저 끝낼 것.</strong> 순서 바꾸기는 <a class="xref" href="g-lists-flat.html">평평한 리스트 만들기</a>가 만든 리스트 위에 서고, 고른 행을 함께 드래그하는 폴더 드롭은 <a class="xref" href="g-lists-select.html">단일 선택과 여러 선택 다루기</a>의 여러 선택 위에 선다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head">
+          <h2>단계</h2>
+          <p class="lede">평평한 리스트에서 <code>reorder</code>를 달고 받은 메시지로 순서를 바꾼 뒤, 가상 리스트에 세 함수를 달아 폴더에 드롭한다.</p>
+        </header>
+
+        <h3>1. 순서를 바꿀 메시지를 정한다</h3>
+        <div class="prose"><p>드래그한 행의 키와 드롭한 행의 키를 싣는 메시지 하나면 된다. 데모의 앱 상태는 키 문자열의 벡터 <code class="free">items_</code>와 스크롤 값 <code class="free">scroll_</code>이다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/lists_page.h:35-40" data-path="examples/demo/lists_page.h" data-start="35"><script type="text/plain">
+    // 끌어 놓은 항목을 대상 항목 자리로 옮긴다.
+    struct reorder_intent
+    {
+        std::u8string moved {};
+        std::u8string target {};
+    };
+</script></div>
+
+        <h3>2. 리스트에 reorder를 단다</h3>
+        <div class="prose"><p>항목은 <code>list_item</code>으로 싣고, <code>reorder</code> factory가 두 키를 메시지로 싼다. 이 하나가 핸들 글리프와 드래그, 드롭 자리를 모두 세운다.</p></div>
+        <div class="walk side">
+          <div class="code" data-lang="cpp" data-src="examples/demo/lists_page.cpp:421-438" data-path="examples/demo/lists_page.cpp" data-start="421"><script type="text/plain">
+        // 앱이 대는 것은 항목·스크롤 값과 메시지 factory뿐이다.
+        // 행 그리기·끌기·막대 조립·창 다듬기는 전부 목록의 몫이 되었다.
+        luil::list_config config {};
+        config.owner = u8"items";
+        for (const std::u8string& value : items_)
+        {
+            luil::list_item item {};
+            item.key = value;
+            item.label = value;
+            config.items.push_back(std::move(item));
+        }
+        config.row_height = list_row_height;
+        config.scroll_offset = scroll_;
+        config.reorder = [](const std::u8string& moved, const std::u8string& target) { return luil::make_app_action(reorder_intent { moved, target }); };
+        // 세로 목록이라 끄는 동안은 위아래 화살표다 (평소 모양 grab은 라이브러리가 고른다).
+        config.row_active_cursor = cursor_reorder;
+        config.scroll = [](const float delta) { return luil::make_app_action(list_scroll_intent { delta }); };
+        config.scroll_to = [](const float offset) { return luil::make_app_action(list_scroll_to_intent { offset }); };
+</script></div>
+          <ol class="walk-steps-src">
+            <li data-lines="423-431" data-title="항목">owner와 항목을 싣는다. 이 데모는 문자열이 곧 키이고 이름이다. 키는 앱이 정한다.</li>
+            <li data-lines="432-433" data-title="높이와 스크롤">행 높이 30 논리 픽셀과 앱이 든 스크롤 값이다.</li>
+            <li data-lines="434" data-title="reorder">드래그한 행의 키 <code>moved</code>와 드롭한 행의 키 <code>target</code>을 받아 앱 메시지로 싼다. 이 factory가 있어야 행이 드래그할 수 있고 받을 수 있는 자리가 된다.</li>
+            <li data-lines="435-436" data-title="드래그하는 동안의 포인터 모양">세로 리스트라 위아래 화살표를 쓴다. <code class="free">cursor_reorder</code>는 데모가 정한 <code>application_cursor(0)</code>이다. <code>inherit</code>로 두면 라이브러리가 <code>grabbing</code>을 고른다. <code>reorder</code>가 있을 때만 뜻이 있다.</li>
+            <li data-lines="437-438" data-title="스크롤">드래그하는 동안 포인터가 리스트 가장자리 띠에 닿으면 휠·스크롤바와 같은 <code>scroll</code> 메시지가 나가 리스트가 흐른다. 그래서 스크롤 값은 앱이 받아 든다.</li>
+          </ol>
+        </div>
+        <div class="prose">
+          <ul>
+            <li><code>reorder</code>를 달면 행 왼쪽에 핸들 글리프(20 논리 픽셀, <code>list_handle_width</code>)가 선다. 핸들은 표시일 뿐이고 드래그는 행 어디서나 시작한다. 따로 켜는 플래그가 없어서 "핸들은 있는데 드래그되지 않는" 조합이 생기지 않는다.</li>
+            <li>이 데모의 리스트에는 <code>select</code>가 없다. 그래서 행은 고를 수 없고 Tab 자리도 아니다. 순서 바꾸기와 고르기는 서로 독립이다.</li>
+          </ul>
+        </div>
+
+        <h3>3. handle에서 순서를 바꾼다</h3>
+        <div class="prose"><p>받은 메시지의 두 키로 모델에서 두 항목을 찾아 옮긴다. "target 자리로"가 무슨 뜻인지는 앱이 정한다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/lists_page.cpp:263-284" data-path="examples/demo/lists_page.cpp" data-start="263"><script type="text/plain">
+        if (const auto* const reorder { message.get<reorder_intent>() }; reorder != nullptr)
+        {
+            if (reorder->moved == reorder->target)
+                return true;
+            auto find = [this](const std::u8string& value) {
+                for (auto position = items_.begin(); position != items_.end(); ++position)
+                    if (*position == value)
+                        return position;
+                return items_.end();
+            };
+            const auto moved { find(reorder->moved) };
+            const auto target { find(reorder->target) };
+            if (moved == items_.end() || target == items_.end())
+                return true;
+            // 대상 행이 있던 자리로 옮긴다 (`list_reorder_message_factory`). 아래로 옮기면 대상의 뒤, 위로 옮기면 앞이 된다.
+            // 지운 뒤 대상의 앞에 끼우면 바로 아래 이웃에 놓은 것이 제자리가 되고 맨 끝으로는 옮길 길이 없다.
+            const auto to { target - items_.begin() };
+            const std::u8string value { *moved };
+            items_.erase(moved);
+            items_.insert(items_.begin() + to, value);
+            return true;
+        }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>같은 키 둘이거나 모델에 없는 키면 아무것도 하지 않는다.</li>
+            <li>대상 행의 index를 먼저 잡아 두고, 옮길 행을 지운 뒤 그 index에 끼운다. 그래서 아래로 드래그하면 대상의 뒤, 위로 드래그하면 대상의 앞에 서고 맨 끝 자리로도 옮길 수 있다.</li>
+            <li>지운 뒤 대상의 <strong>앞</strong>에 끼우면 틀린다. 바로 아래 이웃에 드롭한 행이 제자리가 되고 맨 끝으로는 옮길 길이 없다. 이 데모도 2026-11-29 전에는 그렇게 했다.</li>
+            <li>받는 쪽은 같은 리스트의 다른 행이다. 자기 자리, 다른 리스트의 행, 탭처럼 다른 종류의 항목, 밖에서 온 파일 드래그는 받지 않는다. 이 규칙은 탭과 한 벌이고 <code>src/ui/reorder_drop.h</code>의 <code>accepts_reorder_drop</code>에 있다.</li>
+          </ul>
+        </div>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">트리에서는 reorder의 뜻이 하나가 아니다</span>평평한 리스트에서 "저 자리로"는 한 가지이지만, 트리에서는 앞·뒤·자식으로 갈린다. 그래서 <code>reorder</code>의 뜻은 앱이 정해야 하고, 계층의 드래그 앤 드롭은 아래 가상 리스트의 <code>drop</code>으로 앱이 뜻을 정한다.</div></div>
+
+        <h3>4. 드래그를 시작할 때 payload를 짓는다</h3>
+        <div class="prose"><p><code>drag</code>가 누른 행의 키로 <code>drag_payload</code>를 짓는다. 고른 행을 눌렀으면 고른 키 모두를 담고, 고르지 않은 행이면 그 행 하나만 담는다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/files_page.cpp:560-571" data-path="examples/demo/files_page.cpp" data-start="560"><script type="text/plain">
+        // 고른 행을 끌면 고른 것 모두가, 고르지 않은 행을 끌면 그것 하나가 간다.
+        config.drag = [selection = selection_, labels = items_](const std::u8string& key, const luil::ui_action_context&) {
+            luil::drag_payload payload {};
+            payload.dragged_owner = key;
+            if (std::find(selection.begin(), selection.end(), key) != selection.end())
+                payload.dragged_owners = selection;
+            for (const luil::virtual_list_item& item : labels)
+                if (item.key == key)
+                    payload.label = item.label;
+            payload.rejected_cursor = luil::ui_cursor::not_allowed;
+            return payload;
+        };
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>dragged_owner</code>는 대표 항목이고, 여럿이면 <code>dragged_owners</code>에 모두 담는다. 담을 때는 대표 항목도 그 안에 넣는다. 기본 ghost가 대표 항목의 이름과 나머지 개수 <code>+N</code>을 보이고, 함께 드래그되는 행은 제자리에 흐리게 남는다.</li>
+            <li><code>drag</code>는 데모처럼 선택과 항목을 <strong>값으로</strong> 잡는다. <code class="free">selection_</code>과 <code class="free">items_</code>를 참조로 잡으면 input thread가 앱 상태를 읽는다.</li>
+            <li><code>rejected_cursor</code>를 <code>not_allowed</code>로 주면 받는 행이 없는 자리 위에서 금지 모양이 된다. 받는 행 위에서는 잡은 쪽의 모양이다.</li>
+            <li><code>drag</code>가 비어 있으면 그 행은 드래그할 수 없다.</li>
+          </ul>
+        </div>
+
+        <h3>5. 받을 행을 정한다</h3>
+        <div class="prose"><p><code>accepts_drop</code>이 이 행에 드롭할 수 있는지 답한다. 참이라고 답한 행 위에 머물면 그 행이 드롭할 자리로 강조된다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/files_page.cpp:572-574" data-path="examples/demo/files_page.cpp" data-start="572"><script type="text/plain">
+        // 폴더 행에만 놓는다. 끌리는 폴더 자신은 받지 않는다 — 출발 목록까지 견주므로 보관함의 같은 키 폴더는 받는다.
+        //  - 안에서 시작한 끌기만 받는다. 밖에서 온 끌기(탐색기의 파일, 브라우저의 글·링크)는 옮길 항목 키가 없다.
+        config.accepts_drop = [](const std::u8string& key, const luil::drag_payload& payload) { return payload.external() == false && is_folder(key) && payload.carries(files_list_id, key) == false; };
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>폴더 행만 받는다. <code>external()</code>이 거짓이어야 안에서 시작한 드래그다. 밖에서 온 드래그(탐색기의 파일, 브라우저의 텍스트·링크)에는 옮길 항목 키가 없다.</li>
+            <li>드래그되는 폴더 자신에게는 드롭하지 못하게 한다. 이때 키만 견주지 말고 <code>payload.carries(리스트 id, 키)</code>로 묻는다. 키는 리스트 안에서만 유일하므로, 키만 견주면 다른 리스트에서 온 같은 키의 폴더까지 거절한다. 이 데모는 출발 리스트까지 견주기 때문에 보관함의 같은 키 폴더는 받는다.</li>
+            <li><code>drop</code>도 함께 있어야 행이 드롭할 자리가 된다. <code>accepts_drop</code>만 있으면 어느 행도 받지 않는다.</li>
+          </ul>
+        </div>
+
+        <h3>6. 드롭을 메시지로 바꾼다</h3>
+        <div class="prose"><p><code>drop</code>이 받은 payload에서 옮길 키를 꺼내 앱 메시지로 싼다. 드롭하는 순간의 Ctrl이 복사와 옮기기를 가른다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/files_page.cpp:575-578" data-path="examples/demo/files_page.cpp" data-start="575"><script type="text/plain">
+        config.drop = [](const std::u8string& key, const luil::drag_payload& payload, const luil::ui_action_context& context) {
+            std::vector<std::u8string> items { payload.dragged_owners.empty() ? std::vector<std::u8string> { payload.dragged_owner } : payload.dragged_owners };
+            return luil::make_app_action(files_drop_intent { u8"파일", key, std::move(items), context.control });
+        };
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>dragged_owners</code>가 비어 있으면 <code>dragged_owner</code> 하나가 옮길 항목이다.</li>
+            <li><code>context.control</code>이 참이면 Ctrl을 누른 채 드롭한 것이다. 메시지에 그대로 실어 앱이 복사로 다룬다.</li>
+          </ul>
+        </div>
+
+        <h3>7. handle에서 옮기거나 복사한다</h3>
+        <div class="prose"><p>메시지는 어느 리스트의 어느 폴더에 무엇을 드롭했는지와 복사 여부를 싣는다. 항목을 폴더로 옮기는 일은 앱의 모델이 한다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/files_page.h:65-72" data-path="examples/demo/files_page.h" data-start="65"><script type="text/plain">
+    // 끌린 항목들을 폴더에 놓았다. `copy`면 Ctrl을 누른 채 놓았다.
+    struct files_drop_intent
+    {
+        std::u8string list {};
+        std::u8string folder {};
+        std::vector<std::u8string> items {};
+        bool copy { false };
+    };
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/files_page.cpp:345-349" data-path="examples/demo/files_page.cpp" data-start="345"><script type="text/plain">
+        if (const auto* const drop { message.get<files_drop_intent>() }; drop != nullptr)
+        {
+            last_action_ = count_text(drop->items.size()) + u8"를 " + drop->list + u8"/" + drop->folder.substr(7) + (drop->copy ? u8"에 복사" : u8"로 옮김");
+            return true;
+        }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>이 데모는 실제로 항목을 옮기지 않는다. 마지막 동작을 적은 텍스트 <code class="free">last_action_</code>만 바꾼다. 실제 앱이라면 이 자리에서 <code>items</code>의 모델을 고친다.</li>
+            <li>드롭할 자리는 언제나 <strong>행 전체</strong>다. 행 사이(앞·뒤)를 가르는 표시는 탭 바에만 있다.</li>
+            <li>드래그는 누른 채 <code>drag_start_distance</code>(기본 6)를 넘겨야 시작하므로 클릭과 함께 산다. 드래그하는 동안 포인터가 리스트 가장자리 띠(32 논리 픽셀)에 닿으면 리스트가 흐른다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head">
+          <h2>결과 확인</h2>
+          <p class="lede">두 길 모두 payload와 드롭 규칙을 테스트가 잠근다. 이 문서를 쓰면서 데모를 실행해 보지는 않았다.</p>
+        </header>
+        <div class="prose">
+          <p>직접 돌려 볼 때는 다음을 본다.</p>
+          <ul>
+            <li>순서 바꾸기 리스트에서 한 행을 다른 행에 드롭하면 <code>handle</code>에 <code>moved</code>·<code>target</code> 키가 실린 메시지가 오고, 다음 frame에 순서가 바뀐 리스트가 그려진다. 아래로 옮기면 대상의 뒤, 위로 옮기면 대상의 앞에 선다.</li>
+            <li>자기 자신 위에도, 다른 리스트의 행에도 드롭할 수 없고 파일 드래그도 받지 않는다. 받지 않는 행에는 강조가 뜨지 않는다.</li>
+            <li>폴더 드롭에서 고른 행을 누르고 드래그하면 고른 것 모두가 간다. 고르지 않은 행을 드래그하면 그 행 하나가 간다. 폴더가 아닌 행 위에서는 금지 모양이 된다.</li>
+          </ul>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/list_element_tests.cpp:323-354" data-path="tests/list_element_tests.cpp" data-start="323"><script type="text/plain">
+TEST_CASE("A list row drag carries its key and dropping on another row asks for a reorder", "[ui][list]")
+{
+    luil::list_config config { make_config(3) };
+    config.reorder = [](const std::u8string& moved, const std::u8string& target) { return luil::input_action { luil::app_message { reorder_intent { moved, target } } }; };
+    luil::list_element list { std::move(config) };
+    list.arrange({ { 0.0f, 0.0f, 200.0f, 100.0f }, 1.0f });
+
+    const luil::ui_element* const first { &row_at(list, 0) };
+    const luil::ui_element* const second { &row_at(list, 1) };
+    REQUIRE(first->drag() != nullptr);
+    const luil::drag_payload payload { first->drag()->make_payload({ first->id(), 12.0f, 4.0f }) };
+    REQUIRE(payload.dragged_owner == u8"item-a");
+    // 잡은 지점과 행 원점의 차이가 실려 ghost가 그 자리를 따라온다.
+    REQUIRE(payload.grab_offset_x == 12.0f);
+
+    REQUIRE(second->drop() != nullptr);
+    REQUIRE(second->drop()->accepts(payload));
+    auto foreign { payload };
+    foreign.container.owner = u8"another-list";
+    REQUIRE(second->drop()->accepts(foreign) == false);
+    foreign = payload;
+    foreign.source.kind = luil::ui_element_kind::tab;
+    REQUIRE(second->drop()->accepts(foreign) == false);
+    auto dropped { second->drop()->on_drop(payload, { second->id(), 0.0f, 0.0f }) };
+    const auto* const message { single_message<reorder_intent>(dropped) };
+    REQUIRE(message != nullptr);
+    REQUIRE(message->moved == u8"item-a");
+    REQUIRE(message->target == u8"item-b");
+
+    // 자기 자리에 놓는 것은 이동이 아니다.
+    REQUIRE(first->drop()->accepts(payload) == false);
+}
+</script></div>
+        <div class="code" data-lang="cpp" data-src="tests/multi_item_drag_tests.cpp:151-183" data-path="tests/multi_item_drag_tests.cpp" data-start="151"><script type="text/plain">
+TEST_CASE("Dragging a selected row carries the whole selection to a folder row", "[ui][interaction][multi-drag]")
+{
+    luil::interaction_controller controller {};
+    const std::shared_ptr<const luil::ui_tree> tree { make_tree() };
+    controller.set_tree(tree);
+
+    // 고른 행 b를 누르고 끈다.
+    static_cast<void>(controller.process(luil::pointer_pressed_event { 50.0f, row_y(2), luil::pointer_button::left, at(0) }));
+    static_cast<void>(controller.process(luil::pointer_moved_event { 50.0f, row_y(2) + 10.0f, at(10) }));
+    REQUIRE(controller.snapshot().drag.has_value());
+    const luil::drag_payload& payload { controller.snapshot().drag->payload };
+    REQUIRE(payload.dragged_owner == u8"b");
+    REQUIRE(payload.dragged_owners == std::vector<std::u8string> { u8"a", u8"b", u8"c" });
+    REQUIRE(payload.source == luil::virtual_list_row_id(u8"files", u8"b"));
+
+    // 놓을 수 없는 행(파일 a) 위에서는 금지 모양이다.
+    static_cast<void>(controller.process(luil::pointer_moved_event { 50.0f, row_y(1), at(20) }));
+    REQUIRE(controller.snapshot().drag->hovered_drop_target == luil::ui_element_id {});
+    REQUIRE(tree->cursor_at(50.0f, row_y(1), controller.snapshot()) == luil::ui_cursor::not_allowed);
+
+    // 폴더 행 위에서는 그 행이 놓을 자리로 서고 잡은 모양이다.
+    static_cast<void>(controller.process(luil::pointer_moved_event { 50.0f, row_y(0), at(30) }));
+    REQUIRE(controller.snapshot().drag->hovered_drop_target == luil::virtual_list_row_id(u8"files", u8"docs"));
+    REQUIRE(tree->cursor_at(50.0f, row_y(0), controller.snapshot()) == luil::ui_cursor::grabbing);
+
+    // 놓으면 셋이 함께 그 폴더로 간다. Ctrl 없이 놓으면 옮기기다.
+    const std::vector<luil::input_action> actions { controller.process(luil::pointer_released_event { 50.0f, row_y(0), luil::pointer_button::left, at(40) }) };
+    const std::optional<dropped_intent> dropped { dropped_of(actions) };
+    REQUIRE(dropped.has_value());
+    REQUIRE(dropped->folder == u8"docs");
+    REQUIRE(dropped->items == std::vector<std::u8string> { u8"a", u8"b", u8"c" });
+    REQUIRE(dropped->copy == false);
+}
+</script></div>
+        <div class="prose">
+          <p>앞의 테스트는 행의 payload가 키를 싣고, 다른 리스트나 탭에서 온 드래그와 자기 자리는 받지 않으며, 드롭하면 <code>reorder</code>가 <code>moved</code>와 <code>target</code>을 받는 것을 잠근다. 이 테스트는 행의 드래그·드롭 훅을 직접 부른다. 같은 파일의 "A list row rejects file drags"는 파일 드래그를, "Without a reorder factory a list row has no handle and no drag"는 <code>reorder</code>가 없을 때 핸들과 드래그가 없는 것을 잠근다. 뒤의 테스트는 포인터 이벤트로 고른 행을 드래그하면 셋이 함께 폴더로 가는 것을, 같은 파일의 "Holding Ctrl when releasing copies instead of moving"은 Ctrl이 복사를 가르는 것을 잠근다.</p>
+          <p>드래그가 서지 않거나 드롭해도 아무 일이 없으면 <a class="xref" href="c-drag-and-drop.html#troubleshooting">드래그 앤 드롭의 문제 해결 탭</a>과 <a class="xref" href="c-list.html#troubleshooting">리스트의 문제 해결 탭</a>을 본다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head">
+          <h2>다음에 볼 것</h2>
+          <p class="lede">고르기, 같은 기능의 다른 컴포넌트, 드래그 앤 드롭 전체 규칙으로 이어진다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="g-lists-select.html">단일 선택과 여러 선택 다루기</a> — 폴더 드롭에서 함께 드래그되는 고른 행의 규칙.</li>
+            <li><a class="xref" href="c-drag-and-drop.html#usage">드래그 앤 드롭의 사용 예</a> — 카드를 칸에 드롭하기, OS에서 드래그해 온 파일 받기.</li>
+            <li><a class="xref" href="c-list.html#usage">리스트의 사용 예</a> · <a class="xref" href="c-virtual-list.html#usage">가상 리스트의 사용 예</a> — 같은 코드를 실은 사용 예 탭.</li>
+            <li><a class="xref" href="g-tabs-move.html">드래그해서 탭 옮기기</a> — 앞·뒤를 가르는 <code>drop_side</code>가 있는 탭 바의 순서 바꾸기.</li>
+            <li><a class="xref" href="g-table-reorder.html">테이블 머리글을 드래그해 열 순서 바꾸기</a> — 머리글 칸을 드래그해 열을 옮긴다.</li>
+            <li><a class="xref" href="c-tree-view.html">트리 뷰</a> — 계층에서의 드래그 앤 드롭은 앱이 뜻을 정한다.</li>
+          </ul>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>평평한 리스트 만들기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — list_element에 항목과 고른 키를 싣고 select·scroll 메시지를 달아, 고른 행을 앱 상태가 정하는 평평한 리스트를 만든다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-lists-flat">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>평평한 리스트 만들기</h1>
+      <p class="summary">페이지 이름이 줄지어 선 리스트 하나를 만든다. 행을 누르면 앱이 고른 키를 바꾸고, 다음 frame에 그 행이 고른 행으로 그려진다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-list.html">리스트</a> · <a class="xref" href="c-stack.html">스택</a></dd></div>
+        <div><dt>예제 소스</dt><dd><code>examples/demo_main.cpp</code> · <code>examples/demo/common.h</code> · <code>tests/list_element_tests.cpp</code></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="messaging.html">스레드 경계 메시징</a></dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head">
+          <h2>만들 것</h2>
+          <p class="lede">아이콘과 이름이 있는 행이 세로로 서고, 누른 행이 고른 행이 되는 리스트다.</p>
+        </header>
+        <figure class="c-preview g-preview"><img data-preview="list" alt="luil이 그린 리스트. 받은 편지함·임시 보관함·보낸 편지함·Archive·휴지통 다섯 행이 세로로 서 있고, 행마다 앞에 아이콘이 있다. 보낸 편지함 행만 연한 강조색 바탕에 왼쪽 막대가 서 있다." width="320" height="180"></figure>
+        <div class="prose">
+          <p>데모 앱의 사이드바에 있는 페이지 목록이다. 줄마다 아이콘과 페이지 이름이 있고, 행을 누르면 앱이 그 페이지로 간다. 고른 행은 강조색 바탕으로 그려진다. 키보드로는 Tab으로 리스트에 들어와 ↑·↓·Home·End로 포커스를 옮기고, Space나 Enter로 고른다. 휠과 스크롤바로 행을 흘린다.</p>
+          <p>리스트는 무엇이 골라졌는지 기억하지 않는다. 앱이 고른 키를 들고 frame마다 리스트에 싣는다. 사용자가 누르면 리스트는 키가 실린 메시지를 앱에 돌려줄 뿐이다.</p>
+        </div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>사용자가 하는 일</th><th>리스트가 앱에 돌려주는 메시지</th><th>앱이 할 일</th></tr></thead>
+            <tbody>
+              <tr><td>행을 누른다. 포커스가 선 행에서 Space나 Enter를 친다</td><td><code>select(key)</code></td><td>고른 키를 바꾼다</td></tr>
+              <tr><td>휠을 굴리거나 스크롤바를 드래그한다</td><td><code>scroll(delta)</code></td><td>스크롤 값에 더한다</td></tr>
+              <tr><td>↑·↓·Home·End를 누른다</td><td>없다. 포커스만 옮긴다</td><td>없다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout key"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">앱이 바꾸지 않으면 고른 행은 그대로다</span>눌러도 리스트는 스스로 고른 행을 옮기지 않는다. 앱이 <code>select</code> 메시지를 받아 고른 키를 바꾸고, 다음 frame의 <code>selected</code>에 다시 실어야 화면이 바뀐다.</div></div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head">
+          <h2>준비할 것</h2>
+          <p class="lede">앱 상태 둘, 메시지 둘, 메시지를 받는 <code>handle</code>이 필요하다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><strong>헤더.</strong> <code>list_config</code>와 <code>list_item</code>은 <code>luil/ui/list_element.h</code>에 있다. 담는 쪽은 <code>luil/ui/stack_element.h</code>, 메시지를 읽는 <code>app_message</code>는 <code>luil/ui/app_message.h</code>, 메시지를 만드는 <code>make_app_action</code>은 <code>luil/ui/ui_events.h</code>, 아이콘 글리프는 생성 헤더 <code>luil/generated/codicons.h</code>에 있다.</li>
+            <li><strong>앱 상태.</strong> 고른 키 하나(<code>std::u8string</code>)와 스크롤 값 하나(<code>float</code>)다.</li>
+            <li><strong>항목 키.</strong> 키는 앱이 정하고 frame 사이에 같은 항목이 같은 키여야 한다. <code>list_element</code>의 행 id는 리스트 owner 없이 <code>{ list_row, key }</code>라서, 같은 표면의 모든 <code>list_element</code> 사이에서 키가 겹치면 안 된다.</li>
+            <li><strong>handle.</strong> 리스트가 낸 메시지를 logic thread에서 받는 자리다. 메시지가 그곳까지 가는 길은 <a class="xref" href="messaging.html">스레드 경계 메시징</a>에 있다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head">
+          <h2>단계</h2>
+          <p class="lede">메시지와 상태를 정하고, 리스트를 짓고, <code>handle</code>에서 받는다.</p>
+        </header>
+
+        <h3>1. 앱 상태와 메시지를 정한다</h3>
+        <div class="prose"><p>메시지는 둘이다. 고르기는 키를, 스크롤은 변화량을 싣는다. 앱 상태는 고른 키 <code>page_</code>와 스크롤 값 <code>navigation_scroll_</code>다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/common.h:193-201" data-path="examples/demo/common.h" data-start="193"><script type="text/plain">
+    struct navigate_intent
+    {
+        std::u8string page {};
+    };
+
+    struct navigation_scroll_intent
+    {
+        float delta { 0.0f };
+    };
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1357,1359" data-path="examples/demo_main.cpp" data-start="1357"><script type="text/plain">
+            std::u8string page_ {};
+⋯@1359
+            float navigation_scroll_ { 0.0f };
+</script></div>
+        <div class="prose"><p>키는 앱이 정한 문자열이다. 이 예에서는 페이지의 이름이 그대로 키다. 어떤 항목을 골랐는지는 <code>page_</code> 하나에만 있고, 리스트에는 어디에도 쌓이지 않는다.</p></div>
+
+        <h3>2. 리스트를 짓는다</h3>
+        <div class="prose"><p>frame마다 <code>list_config</code>를 새로 채워 <code>list_element</code>를 짓는다. 항목, 고른 키, 스크롤 값을 싣고 메시지를 짓는 factory 둘을 단다.</p></div>
+        <div class="walk side">
+          <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1174-1196" data-path="examples/demo_main.cpp" data-start="1174"><script type="text/plain">
+            // 사이드바 내용: 페이지를 오가는 배타 선택이다.
+            [[nodiscard]] std::unique_ptr<luil::ui_element> make_navigation() const
+            {
+                luil::list_config navigation {};
+                navigation.owner = u8"navigation";
+                navigation.row_height = 32.0f;
+                navigation.scroll_offset = navigation_scroll_;
+                navigation.scroll = [](const float delta) { return luil::make_app_action(navigation_scroll_intent { delta }); };
+                const auto add_page = [&navigation](const std::u8string_view key, std::u8string label) {
+                    const char32_t icon { key == page_overview ? luil::codicons::icon_rocket : (key == page_theme ? luil::codicons::icon_settings_gear : luil::codicons::icon_file) };
+                    navigation.items.push_back({ std::u8string { key }, std::move(label), icon });
+                };
+                for (const navigation_page& page : navigation_pages)
+                    add_page(page.key, std::u8string { page.label });
+                navigation.selected = page_;
+                navigation.select = [](const std::u8string& value) { return luil::make_app_action(navigate_intent { value }); };
+
+                luil::stack_config config {};
+                config.padding = luil::edge_insets::symmetric(8.0f, 4.0f);
+                auto column { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"navigation" }, config) };
+                auto pages { std::make_unique<luil::list_element>(std::move(navigation)) };
+                pages->set_access_name(u8"페이지");
+                column->add_flexible(std::move(pages));
+</script></div>
+          <ol class="walk-steps-src">
+            <li data-lines="1177-1179" data-title="이름과 행 높이"><code>owner</code>는 같은 화면에 리스트가 여럿일 때 구분하는 키다. 행 높이는 논리 픽셀이고 기본은 24다. 이 사이드바는 32로 키운다.</li>
+            <li data-lines="1180-1181" data-title="스크롤">앱의 스크롤 값을 싣고, 휠과 스크롤바가 낼 메시지를 단다. <code>scroll</code>이 있어야 스크롤바가 선다.</li>
+            <li data-lines="1182-1187" data-title="항목">항목마다 키·이름·아이콘을 넣는다. 아이콘이 0이면 앞 글리프가 없다. 이 예는 페이지 표에서 항목을 하나씩 더한다.</li>
+            <li data-lines="1188-1189" data-title="고른 키와 select">앱이 든 고른 키를 <code>selected</code>에 싣고, 행을 눌렀을 때 낼 메시지를 <code>select</code>에 단다. 키를 인자로 받아 메시지를 짓는 factory다.</li>
+            <li data-lines="1191-1196" data-title="담기">스택에 패딩을 주고 리스트를 남는 자리로 넣는다. <code>set_access_name</code>은 보조 기술이 읽는 리스트의 이름이다.</li>
+          </ol>
+        </div>
+        <div class="prose">
+          <ul>
+            <li><code>select</code>는 키를 받아 메시지를 짓는 함수다. 이 함수는 input thread나 UI thread에서 불리므로, 앱 상태를 참조로 잡지 않는다. 위 람다는 아무것도 잡지 않는다. 꼭 잡아야 하면 값으로 잡는다.</li>
+            <li>고른 키 <code>page_</code>는 이 함수가 읽기만 한다. 값을 바꾸는 곳은 다음 단계의 <code>handle</code>이다.</li>
+            <li>이 함수는 사이드바 내용의 앞부분이다. 소스에는 이 아래에 저장한 폭을 보이는 줄이 이어진다.</li>
+          </ul>
+        </div>
+
+        <h3>3. handle에서 메시지를 받는다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:577-578,586,592-598" data-path="examples/demo_main.cpp" data-start="577"><script type="text/plain">
+                if (const auto* const navigate { message.get<navigate_intent>() }; navigate != nullptr)
+                {
+⋯@586
+                    page_ = navigate->page;
+⋯@592
+                    return;
+                }
+                if (const auto* const scroll { message.get<navigation_scroll_intent>() }; scroll != nullptr)
+                {
+                    navigation_scroll_ = std::max(0.0f, navigation_scroll_ + scroll->delta);
+                    return;
+                }
+</script></div>
+        <div class="prose">
+          <p>고르기는 <code>page_ = navigate->page</code> 한 줄이다. 다음 frame에 <code>navigation.selected = page_</code>가 새 값을 싣는다. 이 줄이 빠지면 눌러도 화면이 그대로다. 데모는 이 갈래에서 페이지 전환을 시작하고 열린 팝업도 닫지만, 리스트가 필요로 하는 것은 이 한 줄이다.</p>
+          <p>스크롤은 받은 변화량을 값에 더한다. 데모는 0 아래로만 막는다. 최댓값을 넘는 값은 리스트가 <code>arrange</code>에서 범위 안으로 다듬는다. 앱도 내용 높이와 창 높이로 값을 다듬어 상태에 되돌려 쓰려면 <a class="xref" href="g-lists-tree.html">작은 트리 뷰 만들기</a>의 <code>clamp_scroll</code> 단계를 본다.</p>
+        </div>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">빠뜨리면 조용히 사라지는 것</span><code>select</code>가 없으면 행이 눌리지 않을 뿐 아니라 <strong>Tab의 자리도 아니다</strong>. 키보드로 리스트에 들어갈 수 없다. <code>scroll</code>이 없으면 스크롤바를 만들지 않는다. 둘 다 오류 없이 그렇게 된다.</div></div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head">
+          <h2>결과 확인</h2>
+          <p class="lede">누른 행의 키가 메시지에 실려 오는지, 키보드가 리스트에 들어오는지, 스크롤바가 서는지 본다.</p>
+        </header>
+        <div class="prose">
+          <p>이 가이드를 쓰면서 데모를 실행해 보지는 않았다. 아래는 코드와 리스트 요소의 테스트에서 확인한 동작이다. 데모에서는 사이드바의 행을 눌러 페이지가 바뀌는지, Tab으로 들어와 ↑↓와 Enter로 고를 수 있는지, 행이 넘치면 스크롤바가 서는지를 본다.</p>
+          <ul>
+            <li>행을 누르면 그 행의 키가 실린 <code>select</code> 메시지가 한 개 온다. 비활성 항목(<code>list_item::enabled</code>가 거짓)은 눌러도 실행되지 않는다.</li>
+            <li>리스트는 Tab의 자리 하나이고, 들어오면 고른 행에 선다. 테스트가 <code>selected</code>를 <code>item-c</code>로 주고 Tab 순서가 그 행 하나임을 잠근다 (<code>tests/list_element_tests.cpp</code>의 "A list is one Tab stop that enters at the selected row").</li>
+            <li><code>select</code>가 없으면 Tab 순서가 비고 화살표 묶음도 비어 있다.</li>
+            <li><code>scroll</code>이 없으면 스크롤바를 만들지 않고, 있으면 오른쪽에 스크롤바가 선다 (같은 파일의 "A list builds a row per item and a scrollbar only where it can scroll").</li>
+          </ul>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/list_element_tests.cpp:107-124" data-path="tests/list_element_tests.cpp" data-start="107"><script type="text/plain">
+TEST_CASE("A list row click asks for the selection and a disabled row does not", "[ui][list]")
+{
+    luil::list_config config { make_config(3) };
+    config.items[2].enabled = false;
+    config.select = [](const std::u8string& key) { return luil::input_action { luil::app_message { select_intent { key } } }; };
+    const luil::list_element list { std::move(config) };
+
+    const luil::ui_element* const second { &row_at(list, 1) };
+    const luil::ui_action* const select { second->action(luil::ui_trigger::left_click) };
+    REQUIRE(select != nullptr);
+    auto selected { (*select)({ second->id(), 0.0f, 0.0f }) };
+    const auto* const message { single_message<select_intent>(selected) };
+    REQUIRE(message != nullptr);
+    REQUIRE(message->key == u8"item-b");
+
+    // 비활성 행도 액션은 갖지만 실행되지 않는다 (자리 판정이 `enabled`를 본다).
+    REQUIRE(row_at(list, 2).enabled() == false);
+}
+</script></div>
+        <div class="code" data-lang="cpp" data-src="tests/list_element_tests.cpp:215-225" data-path="tests/list_element_tests.cpp" data-start="215"><script type="text/plain">
+TEST_CASE("A list without a select factory is not a keyboard destination", "[ui][list]")
+{
+    auto list { std::make_unique<luil::list_element>(make_config(3)) };
+    list->arrange({ { 0.0f, 0.0f, 200.0f, 100.0f }, 1.0f });
+    const luil::ui_tree tree { std::move(list) };
+
+    // 누르는 액션이 없으면 자리가 아니다 (`tab_stop`의 기본값).
+    // 파생마다 키보드를 켜고 끄는 규칙을 따로 두지 않는다는 확인이다.
+    REQUIRE(tree.focus_order().empty());
+    REQUIRE(tree.focus_group_of(row_id(u8"item-a")).members.empty());
+}
+</script></div>
+        <div class="prose">
+          <p>Tab으로 들어갈 수 없거나, 눌러도 고른 표시가 옮겨 가지 않거나, 스크롤바가 없으면 <a class="xref" href="c-list.html#troubleshooting">리스트의 문제 해결 탭</a>을 본다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head">
+          <h2>다음에 볼 것</h2>
+          <p class="lede">같은 리스트에 계층을 얹거나, 행 수가 많아지면 가상 리스트로 간다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="g-lists-tree.html">작은 트리 뷰 만들기</a> — 같은 <code>list_element</code>에 깊이와 펼침을 실어 폴더 트리를 세운다.</li>
+            <li><a class="xref" href="g-lists-select.html">단일 선택과 여러 선택 다루기</a> — 커서와 선택을 가르고 Ctrl·Shift로 여러 행을 고른다.</li>
+            <li><a class="xref" href="g-lists-drag.html">리스트에서 드래그로 순서 바꾸기와 폴더에 드롭하기</a> — 평평한 리스트의 <code>reorder</code>.</li>
+            <li><a class="xref" href="g-lists-menu.html">리스트 행에 컨텍스트 메뉴 달기</a> · <a class="xref" href="g-lists-empty.html">리스트의 빈 상태 보이기</a> — 리스트에 더하는 것들.</li>
+            <li><a class="xref" href="c-list.html#config">리스트의 설정</a> · <a class="xref" href="c-list.html#events">이벤트</a> · <a class="xref" href="c-list.html#keyboard">키보드·접근성</a> — 설정 필드, 메시지 표, 키 표는 상세에 있다.</li>
+            <li><a class="xref" href="c-virtual-list.html#overview">가상 리스트의 개요</a> — 몇백 줄을 넘거나 Enter로 열기가 필요할 때의 선택 기준.</li>
+          </ul>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

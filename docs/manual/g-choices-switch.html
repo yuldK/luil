@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>즉시 적용 스위치 만들기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — check_style::toggle_switch로 켬/끔이 곧바로 반영되는 설정을 만들고, 앱 상태 하나로 스위치와 그 효과를 함께 바꾸는 법.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-choices-switch">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>즉시 적용 스위치 만들기</h1>
+      <p class="summary">켜고 끄는 즉시 효과가 나는 설정을 토글 스위치로 만든다. 다 하면 스위치와 그 효과가 앱 상태 하나에서 나와, 누를 때마다 함께 바뀐다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-toggle-switch.html">토글 스위치</a> · <a class="xref" href="c-checkbox.html">체크박스</a></dd></div>
+        <div><dt>예제 소스</dt><dd><code>examples/demo/workbench_page.cpp</code> · <code>examples/demo/gallery_page.cpp</code></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="g-choices-checks.html">체크박스·라디오·스위치 만들기</a></dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head">
+          <h2>만들 것</h2>
+          <p class="lede">"경로 열 고정" 스위치를 켜면 테이블의 첫 열이 고정되고, 끄면 풀린다.</p>
+        </header>
+        <figure class="c-preview g-preview"><img data-preview="toggle-switch" alt="luil이 그린 스위치 둘. 'Wi-Fi'는 강조색으로 채운 트랙에 흰 핸들이 오른쪽 끝에 있고, '블루투스'는 회색 테두리만 있는 트랙에 회색 핸들이 왼쪽 끝에 있다." width="320" height="180"></figure>
+        <div class="prose">
+          <p>데모 작업대의 버튼 줄에 스위치가 하나 있다. 켜면 변경 테이블이 앞 한 열(경로)을 고정하고, 끄면 고정이 풀린다. 눌러도 실행 취소 걸음은 쌓이지 않는다. 열 고정은 보기 상태이기 때문이다. 그림은 같은 스위치 모양의 미리보기다.</p>
+          <p>이 가이드는 같은 흐름을 한 번 더 짚는다. 갤러리의 "자동 저장" 스위치는 곁의 텍스트가 지금 상태를 풀어 쓴다.</p>
+        </div>
+        <div class="callout key"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">즉시 적용은 앱의 약속이다</span>스위치가 즉시 적용하는 것이 아니다. 스위치는 체크박스처럼 <code>toggle</code> 메시지만 낸다. 앱이 <code>handle</code>에서 상태를 바꾸고, 그 효과를 같은 상태에서 짓는 것이 "즉시"다. 효과를 저장이나 확인 단계 뒤로 미룬다면 스위치가 아니라 체크박스를 쓴다 (<a class="xref" href="g-choices-checks.html">체크박스·라디오·스위치 만들기</a>).</div></div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head">
+          <h2>준비할 것</h2>
+          <p class="lede">앱 상태 <code>bool</code> 하나와 값 없는 메시지 하나가 필요하다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><strong>앱 상태.</strong> 켜졌는지를 앱이 든다. 스위치를 짓는 곳과 효과를 짓는 곳이 같은 값을 읽는다.</li>
+            <li><strong>메시지.</strong> 스위치가 낼 구조체다. 이 예제는 스위치가 하나라서 값이 필요 없다.</li>
+            <li><strong>헤더.</strong> <code>luil/ui/check_element.h</code>와 담을 <code>luil/ui/stack_element.h</code>다.</li>
+            <li><strong>알아 둘 것.</strong> 누름이 메시지가 되어 <code>handle</code>에 오고 다음 frame이 새 값으로 다시 지어지는 흐름은 체크박스와 같다 (<a class="xref" href="g-choices-checks.html">체크박스·라디오·스위치 만들기</a>).</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head">
+          <h2>단계</h2>
+          <p class="lede">상태와 메시지, 스위치, 메시지 처리, 효과의 순서로 만든다. 마지막에 상태 텍스트를 곁에 둔다.</p>
+        </header>
+
+        <h3>1. 앱 상태와 메시지를 정한다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.h:402" data-path="examples/demo/workbench_page.h" data-start="402"><script type="text/plain">
+        bool freeze_path_ { false };
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.h:267-270" data-path="examples/demo/workbench_page.h" data-start="267"><script type="text/plain">
+    // 경로 열 고정을 뒤집는다. 보기 상태라 실행 취소 걸음을 만들지 않는다.
+    struct workbench_freeze_intent
+    {
+    };
+</script></div>
+        <div class="prose">
+          <p>켜짐은 <code>freeze_path_</code> 하나다. 메시지는 값이 없다. 눌렀다는 사실만 알리고, 무엇이 되는지는 <code>handle</code>이 정한다.</p>
+        </div>
+
+        <h3>2. 스위치를 짓는다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1126-1134" data-path="examples/demo/workbench_page.cpp" data-start="1126"><script type="text/plain">
+        // 경로 열 고정이다. 눌러도 실행 취소 걸음은 쌓이지 않는다 (보기 상태). 서 있는지는 창이 넓어야 하므로 UIA로 되읽는다.
+        luil::check_config freeze_config {};
+        freeze_config.owner = u8"workbench-freeze";
+        freeze_config.style = luil::check_style::toggle_switch;
+        freeze_config.label = u8"경로 열 고정";
+        freeze_config.checked = freeze_path_;
+        freeze_config.toggle = luil::make_message_action(workbench_freeze_intent {});
+        freeze_config.tooltip = u8"가로로 흘려도 경로 열을 제자리에 둔다";
+        row->add_fit(std::make_unique<luil::check_element>(std::move(freeze_config)));
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>체크박스와 다른 것은 <code>style = toggle_switch</code> 하나다. <code>checked</code>는 앱 상태에서 받고, <code>toggle</code>은 메시지를 내는 액션이다.</li>
+            <li><code>add_fit</code>은 <code>preferred_size</code>를 쓴다. 폭은 안쪽 여백 4 + 표시 폭(스위치는 30) + 4이고, 라벨이 있으면 간격 8과 텍스트 폭이 더해진다. 높이는 <code>height_for</code>의 24다.</li>
+            <li><code>tooltip</code>은 <code>toggle</code>이 있을 때만 걸린다. 누를 수 없는 체크에는 손 커서도 툴팁도 없다 (<code>tests/check_element_tests.cpp:48-66</code>). 이 예제처럼 둘을 함께 준다.</li>
+          </ul>
+        </div>
+
+        <h3>3. 메시지를 받아 상태를 뒤집는다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:807-811" data-path="examples/demo/workbench_page.cpp" data-start="807"><script type="text/plain">
+        if (message.get<workbench_freeze_intent>() != nullptr)
+        {
+            freeze_path_ = !freeze_path_;
+            return true;
+        }
+</script></div>
+        <div class="prose">
+          <p>logic thread의 <code>handle</code>이 <code>freeze_path_</code>를 뒤집는다. 이 값 말고는 바꿀 것이 없다. 실행 취소 걸음을 쌓지 않으므로 다른 갈래처럼 <code>stage_changes</code>를 부르지도 않는다.</p>
+        </div>
+
+        <h3>4. 같은 상태에서 효과를 짓는다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1254" data-path="examples/demo/workbench_page.cpp" data-start="1254"><script type="text/plain">
+        table.frozen_columns = freeze_path_ ? 1u : 0u;
+</script></div>
+        <div class="prose">
+          <p>테이블을 짓는 곳이 같은 <code>freeze_path_</code>를 읽어 고정 열 수를 정한다. 스위치도 효과도 이 하나에서 나온다. 둘이 서로 다른 상태를 들면 스위치는 켜져 있는데 효과는 꺼진 채로 어긋난다.</p>
+        </div>
+
+        <h3>5. 지금 상태를 곁의 텍스트로 풀어 쓴다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/gallery_page.cpp:403-406" data-path="examples/demo/gallery_page.cpp" data-start="403"><script type="text/plain">
+        page.begin_card(u8"즉시 적용 스위치");
+        page.add(toggle(u8"autosave", u8"자동 저장", autosave_, luil::check_style::toggle_switch), luil::check_row_height);
+        page.add(make_label({ kind_text, u8"gallery/autosave-status" }, autosave_ ? u8"바뀐 내용을 자동으로 저장합니다." : u8"저장 단추를 눌러야 저장합니다.", 11.0f, luil::label_color_role::dim), 18.0f);
+        page.end_card();
+</script></div>
+        <div class="prose">
+          <p>즉시 적용은 결과가 보여야 믿을 수 있다. 갤러리의 "자동 저장" 카드는 스위치 아래에 레이블을 두고, 레이블이 같은 상태(<code>autosave_</code>)를 읽어 지금 상태를 풀어 쓴다. 스위치와 레이블이 한 frame에 함께 바뀐다. <code>toggle</code>은 이 페이지의 도우미로, owner·라벨·<code>style</code>을 받아 <code>check_element</code>를 짓는다 (<code>gallery_page.cpp:149-158</code>). 어느 스위치인지는 메시지의 <code>key</code>로 가린다 (<code>gallery_page.cpp:206-209</code>).</p>
+        </div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head">
+          <h2>결과 확인</h2>
+          <p class="lede">스위치를 누르면 스위치 모양과 효과가 함께 바뀌어야 한다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><strong>모양.</strong> 꺼짐은 선만 있는 트랙에 핸들이 왼쪽 끝, 켜짐은 강조색으로 채운 트랙에 핸들이 오른쪽 끝이다. 트랙은 30×16 논리 픽셀이다 (<code>check_element.h:67-68</code>). 핸들은 미끄러지지 않는다. <code>check_element</code>는 <code>next_update</code>를 구현하지 않아, 상태가 바뀌면 다음 frame에 새 자리에 바로 선다 (<code>check_element.cpp:237-253</code>).</li>
+            <li><strong>작업대의 열 고정.</strong> <code>tests/workbench_page_tests.cpp:510-541</code>이 실제 입력 경로로 누른다. 처음에는 스위치의 <code>checked</code>가 거짓이고 테이블의 <code>frozen_columns</code>가 0이며 상태 텍스트가 "고정 열 없음"이다. 한 번 누르면 <code>checked</code>가 참, <code>frozen_columns</code>가 1, 상태 텍스트가 "고정 열 1: 경로"가 된다. 실행 취소 기록은 그대로이고, 한 번 더 누르면 "고정 열 없음"으로 돌아온다.</li>
+            <li><strong>갤러리의 자동 저장.</strong> <code>tests/demo_gallery_tests.cpp:101-114</code>가 <code>gallery_toggle_intent</code>를 보내면 처음에 켜져 있던 스위치의 <code>checked</code>가 거짓이 되고, 초기화하면 다시 참이 되는 것을 잠근다.</li>
+            <li><strong>읽히는 역할.</strong> 보조 기술에는 <code>toggle_switch</code> 역할로 읽힌다 (<code>tests/accessibility_tests.cpp:234-235</code>). 스위치에는 <code>mixed</code>가 없다. 주어도 무시한다 (<code>tests/check_element_tests.cpp:123-125</code>).</li>
+          </ul>
+          <p>스위치는 바뀌는데 효과가 나지 않거나 눌리지 않으면 <a class="xref" href="c-toggle-switch.html#troubleshooting">토글 스위치의 문제 해결</a>을 본다. 데모 앱을 직접 띄워 눌러 본 것은 아니다. 위는 코드와 테스트에서 확인한 것이다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head">
+          <h2>다음에 볼 것</h2>
+          <p class="lede">스위치 라벨 쓰는 법과 터치 칸, 키 규칙, 이어지는 가이드다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="c-toggle-switch.html#usage">토글 스위치의 사용 예</a>: 켜면 무엇이 되는지 쓰는 라벨, 메시지에 목표 값을 싣는 법, 터치 화면의 칸.</li>
+            <li><a class="xref" href="c-toggle-switch.html#config">설정</a> · <a class="xref" href="c-checkbox.html#events">체크박스의 이벤트</a> · <a class="xref" href="c-toggle-switch.html#keyboard">키보드·접근성</a>: 크기, 누름이 메시지가 되는 길, Space·Enter.</li>
+            <li><a class="xref" href="g-table-frozen.html">테이블 앞 열 고정하기</a>: 이 스위치가 바꾸는 <code>frozen_columns</code>.</li>
+            <li><a class="xref" href="g-choices-checks.html">체크박스·라디오·스위치 만들기</a> · <a class="xref" href="g-choices-chips.html">토글 칩 줄 만들기</a>: 같은 element의 다른 모양.</li>
+          </ul>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

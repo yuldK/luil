@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>테이블 머리글을 드래그해 열 순서 바꾸기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — 테이블의 머리글 칸을 다른 머리글 칸에 드롭하면 reorder_column(옮긴 열, 대상 열)이 온다. 열 목록의 순서를 바꾸는 것은 앱이다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-table-reorder">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>테이블 머리글을 드래그해 열 순서 바꾸기</h1>
+      <p class="summary">머리글 칸을 다른 머리글 칸에 드래그해 드롭하면 <code>reorder_column(옮긴 열, 대상 열)</code>이 온다. 열 목록의 순서를 바꾸는 것은 앱이고, 대상의 앞에 둘지 뒤에 둘지도 앱의 규칙이다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-table.html">테이블</a> · <a class="xref" href="c-drag-and-drop.html">드래그 앤 드롭</a></dd></div>
+        <div><dt>예제 소스</dt><dd><code>examples/demo/workbench_page.h</code> · <code>examples/demo/workbench_page.cpp</code> · <code>src/ui/table_element.cpp</code></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="g-table-minimal.html">가장 작은 테이블 만들기</a></dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head">
+          <h2>만들 것</h2>
+          <p class="lede">머리글 칸을 쥐고 다른 머리글 칸 위로 가져다 놓으면 그 열이 거기로 옮겨 가는 테이블이다.</p>
+        </header>
+        <div class="prose">
+          <p>"상태" 머리글을 눌러 쥔 채 일정 거리를 넘기면 드래그가 서고, "크기" 머리글 위에서 놓으면 열 순서가 경로·크기·상태·폴더로 바뀐다. 오른쪽으로 옮겨 마지막 열("폴더") 위에 놓으면 옮긴 열이 맨 끝으로 간다. 자기 자신 위나 다른 테이블의 머리글 위에는 놓을 수 없다.</p>
+          <p>순서를 바꾸는 것은 테이블이 아니라 앱이다. 테이블은 드롭을 <code>reorder_column(옮긴 열, 대상 열)</code> 메시지로 바꿔 돌려주고, 앱이 열 목록의 순서를 고쳐 다음 frame에 새 순서로 테이블을 짓는다. 머리글 누름(정렬)과 같은 칸에서 함께 산다. 누르고 떼면 정렬이고, 누른 채 시작 거리를 넘기면 드래그다.</p>
+        </div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>입력</th><th>테이블이 돌려주는 메시지</th><th>앱이 할 일</th></tr></thead>
+            <tbody>
+              <tr><td>머리글 칸을 다른 머리글 칸에 드롭</td><td><code>reorder_column(옮긴 열, 대상 열)</code> — 같은 테이블, 같은 고정 구역만</td><td>열 목록의 순서를 바꾼다</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head">
+          <h2>준비할 것</h2>
+          <p class="lede">순서를 든 열 목록과 메시지 하나가 필요하다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="g-table-minimal.html">가장 작은 테이블 만들기</a>를 끝낸 테이블이 있어야 한다.</li>
+            <li>앱 상태에 열 목록(<code>table_column</code>의 벡터)을 둔다. 그리는 순서가 곧 이 벡터의 순서다. 열 키(<code>table_column::key</code>)는 테이블 안에서 유일해야 한다.</li>
+            <li>머리글 칸의 드래그는 일반 드래그 앤 드롭이다. 테이블이 드래그 원천과 드롭 자리를 짓는다. 앱이 정할 것은 <code>reorder_column</code> 하나다.</li>
+            <li>예제는 데모 작업대의 것이다. <code class="free">columns_</code> 같은 이름은 데모 앱의 이름이다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head">
+          <h2>단계</h2>
+          <p class="lede">메시지를 정하고, 테이블에 <code>reorder_column</code>을 달고, <code>handle</code>에서 열을 옮기고, 테이블이 받는 드롭의 조건을 읽는다.</p>
+        </header>
+
+        <h3>1. 메시지를 정한다</h3>
+        <div class="prose"><p>옮긴 열의 키와 놓은 자리(대상 열)의 키를 나르는 메시지 하나다. 열 순서는 앱 상태의 열 목록이다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.h:140-145,395" data-path="examples/demo/workbench_page.h" data-start="140"><script type="text/plain">
+    // 머리글 칸을 끌어 다른 머리글 칸에 놓았다. 옮긴 열이 대상 열의 자리로 간다 (보기 상태라 걸음이 쌓이지 않는다).
+    struct workbench_reorder_column_intent
+    {
+        std::u8string moved {};
+        std::u8string target {};
+    };
+⋯@395
+        std::vector<luil::table_column> columns_ {};
+</script></div>
+        <div class="prose">
+          <p>주석이 말하듯 이 메시지는 보기 상태를 바꾸므로 실행 취소 걸음을 쌓지 않는다. 열 폭과 달리 순서는 기록에 넣지 않는 것이 이 앱의 선택이다.</p>
+        </div>
+
+        <h3>2. 테이블에 reorder_column을 단다</h3>
+        <div class="prose"><p>factory는 두 열 키를 받아 앱 메시지를 만든다. 이것을 주면 테이블의 모든 머리글 칸이 드래그 원천이자 드롭 자리가 된다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1257-1258" data-path="examples/demo/workbench_page.cpp" data-start="1257"><script type="text/plain">
+        // 머리글 칸 끌기가 끌기 자동 스크롤을 부른다. 경로 열을 고정하면 왼쪽 띠가 고정 경계에 선다.
+        table.reorder_column = [](const std::u8string& moved, const std::u8string& target) { return luil::make_app_action(workbench_reorder_column_intent { moved, target }); };
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>reorder_column</code>이 없으면 머리글 칸은 드래그 원천도 드롭 자리도 아니다. 순서를 바꾸는 길이 없다.</li>
+            <li>factory는 input thread에서 불리고 메시지만 만든다. 앱 상태를 고치지 않고 참조로 잡지도 않는다.</li>
+            <li>머리글 칸을 창 가장자리로 드래그하면 드래그 자동 스크롤이 <code>scroll_horizontal</code>을 낸다. 가로 스크롤을 달았다면 먼 열로도 옮길 수 있다. 앞 열을 고정했다면 왼쪽 띠가 고정 경계에 선다(<a class="xref" href="g-table-hscroll.html">테이블 가로 스크롤 달기</a>).</li>
+          </ul>
+        </div>
+
+        <h3>3. handle에서 대상 열의 자리로 옮긴다</h3>
+        <div class="prose"><p>옮긴 열과 대상 열을 열 목록에서 찾아, 옮긴 열을 뺀 뒤 대상 열이 있던 자리에 끼운다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:812-829" data-path="examples/demo/workbench_page.cpp" data-start="812"><script type="text/plain">
+        // 고정 구역을 넘는 놓기는 표가 받지 않으므로 경로 열은 고정된 동안 맨 앞에 남는다.
+        if (const auto* const reorder { message.get<workbench_reorder_column_intent>() }; reorder != nullptr)
+        {
+            const auto key_is = [](const std::u8string& key) {
+                return [key](const luil::table_column& column) { return column.key == key; };
+            };
+            const auto moved { std::find_if(columns_.begin(), columns_.end(), key_is(reorder->moved)) };
+            const auto target { std::find_if(columns_.begin(), columns_.end(), key_is(reorder->target)) };
+            if (reorder->moved == reorder->target || moved == columns_.end() || target == columns_.end())
+                return true;
+            // 대상 열이 있던 자리로 옮긴다 (탭·목록 행과 같은 재배치 규칙). 오른쪽으로 옮기면 대상의 뒤, 왼쪽으로 옮기면
+            // 앞이 된다. 지운 뒤 대상의 앞에 끼우면 바로 오른쪽 이웃에 놓은 것이 제자리가 되고 맨 끝으로는 옮길 길이 없다.
+            const auto to { target - columns_.begin() };
+            const luil::table_column value { *moved };
+            columns_.erase(moved);
+            columns_.insert(columns_.begin() + to, value);
+            return true;
+        }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>대상의 색인(<code class="free">to</code>)을 <strong>먼저</strong> 잡고, 옮긴 열을 지우고, 그 색인에 끼운다. 오른쪽으로 옮기면 대상의 뒤, 왼쪽으로 옮기면 대상의 앞이 된다. 탭·목록 행의 순서 바꾸기와 같은 규칙이다.</li>
+            <li>앞뒤 어디에 둘지는 앱의 규칙이다. 대상 열의 <strong>앞에</strong> 끼우는 규칙이면 바로 오른쪽 이웃 위에 드롭한 열이 제자리에 남고, 맨 끝으로는 옮길 길이 없다. 이 데모도 2026-11-29 전에는 그랬고, 지금은 대상 자리로 옮기도록 고쳤다.</li>
+            <li>같은 열이거나 열 목록에 없는 키면 아무것도 하지 않고 <code>true</code>로 끝낸다. 메시지를 처리했다는 뜻이다.</li>
+            <li>앞 열을 고정했다면 드롭이 같은 구역 안에서만 받아지므로(4단계) 고정된 경로 열은 맨 앞에 남는다. 코드 첫 줄의 주석이 그 뜻이다. 고정 열 수(<code>frozen_columns</code>)는 앞 N열이라는 수라, 이 드롭으로 앞 N열의 구성이 바뀌지 않으면 N이 그대로 맞다.</li>
+          </ul>
+        </div>
+
+        <h3>4. 테이블이 받는 드롭의 조건을 읽는다</h3>
+        <div class="prose"><p>머리글 칸의 드래그 원천과 드롭 규칙은 테이블이 짓는다. 어떤 드롭을 받고 어떤 드롭을 받지 않는지가 코드에 있다.</p></div>
+        <div class="code" data-lang="cpp" data-src="src/ui/table_element.cpp:509-535" data-path="src/ui/table_element.cpp" data-start="509"><script type="text/plain">
+                // 머리글 칸을 끌어 다른 칸에 놓으면 열 순서를 바꾸자는 메시지다. 규칙은 탭·목록 행과 한 벌이다
+                // (reorder_drop.h) — 같은 표의 머리글 칸만 받고, 자기 자리는 받지 않는다. 고정 열이 있으면 거기에
+                // 구역 판정이 더해진다: 구역 경계를 넘는 놓기는 받지 않는다. 표가 고정 집합을 바꾸지 않으니 N이 늘 맞는다.
+                if (const auto& reorder { config.reorder_column }; reorder != nullptr)
+                {
+                    const ui_element* const self { this };
+                    drag_source source {};
+                    source.make_payload = [self, key = column.key, label = column.header, header](const ui_action_context& context) {
+                        drag_payload payload {};
+                        payload.source = context.element;
+                        payload.container = header;
+                        payload.dragged_owner = key;
+                        payload.label = label;
+                        payload.grab_offset_x = context.x - self->bounds().x;
+                        payload.grab_offset_y = context.y - self->bounds().y;
+                        return payload;
+                    };
+                    set_drag_source(std::move(source));
+                    drop_target drop {};
+                    drop.accepts = [key = column.key, header, zone = std::move(zone)](const drag_payload& payload) {
+                        return accepts_reorder_drop(payload, ui_element_kind::table_header_cell, header, key) && zone.same_zone(payload.dragged_owner);
+                    };
+                    drop.on_drop = [key = column.key, reorder](const drag_payload& payload, const ui_action_context&) -> std::vector<input_action> {
+                        return { reorder(payload.dragged_owner, key) };
+                    };
+                    set_drop_target(std::move(drop));
+                }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>같은 테이블의 머리글 칸만 받고, 자기 자리에는 놓을 수 없다. 다른 테이블의 머리글 칸에서 온 드래그는 받지 않는다(<code>accepts_reorder_drop</code>).</li>
+            <li>고정 열이 있으면 같은 구역(고정끼리, 흐르는 것끼리) 안의 드롭만 받는다. 구역 경계를 넘는 드롭은 받지 않는다. 테이블이 고정 집합을 바꾸지 않으니 앞 N열의 수 N이 늘 맞다.</li>
+            <li>드래그는 누른 채 시작 거리(<code>drag_start_distance</code>, 기본 6, 창 좌표 기준)를 넘겨야 선다. 그 안에서 떼면 클릭이라 정렬 요청(<code>sort_request</code>)이 간다. 그래서 정렬 누름과 드래그가 같은 칸에서 함께 산다.</li>
+            <li>정렬할 수 없는 열(<code>sortable = false</code>)의 머리글도 드래그할 수 있다. 우클릭 메뉴와 드래그 순서 바꾸기는 <code>sortable</code>과 무관하다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head">
+          <h2>결과 확인</h2>
+          <p class="lede">테이블의 테스트가 드롭의 받는 조건을, 작업대의 테스트가 앱의 순서 규칙을 잠근다. 데모를 실행해 본 것은 아니다.</p>
+        </header>
+        <div class="prose">
+          <p>테이블 쪽 테스트는 "작성자" 머리글 칸을 원천으로 한 payload가 열 키(<code>author</code>)를 싣는지, 자기 자리와 다른 테이블의 머리글 칸이 받지 않는지, "이름" 칸에 드롭하면 <code>reorder_column("author", "name")</code> 메시지가 오는지를 본다. 정렬할 수 없는 열("리비전")의 머리글에도 드래그 원천과 우클릭 액션이 있다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/table_element_tests.cpp:719-750" data-path="tests/table_element_tests.cpp" data-start="719"><script type="text/plain">
+TEST_CASE("Dragging a header onto another asks the app to reorder the columns", "[ui][table][columns]")
+{
+    luil::table_config config { make_config() };
+    config.reorder_column = [](const std::u8string& moved, const std::u8string& target) { return luil::make_app_action(resize_intent { moved + u8">" + target, 0.0f }); };
+    config.column_menu = [](const std::u8string& column, const luil::ui_action_context&) { return luil::make_app_action(column_intent { column }); };
+    const std::shared_ptr<const luil::ui_tree> tree { published(std::move(config)) };
+    const luil::ui_element& name { find(*tree, { luil::ui_element_kind::table_header_cell, part(u8"name") }) };
+    const luil::ui_element& author { find(*tree, { luil::ui_element_kind::table_header_cell, part(u8"author") }) };
+
+    REQUIRE(author.drag() != nullptr);
+    const luil::drag_payload payload { author.drag()->make_payload({ author.id(), 170.0f, 10.0f }) };
+    REQUIRE(payload.dragged_owner == u8"author");
+    REQUIRE(payload.grab_offset_x == 10.0f);
+    // 자기 자리에는 놓지 않는다. 다른 표의 머리글 칸은 받지 않는다.
+    REQUIRE(author.drop()->accepts(payload) == false);
+    REQUIRE(name.drop()->accepts(payload));
+    luil::drag_payload foreign { payload };
+    foreign.container.owner = u8"other";
+    REQUIRE(name.drop()->accepts(foreign) == false);
+    const auto dropped { name.drop()->on_drop(payload, { name.id(), 0.0f, 0.0f }) };
+    REQUIRE(message_at<resize_intent>(dropped, 0) != nullptr);
+    REQUIRE(message_at<resize_intent>(dropped, 0)->column == u8"author>name");
+
+    // 정렬할 수 없는 열의 머리글도 끌고 메뉴를 열 수 있다.
+    const luil::ui_element& revision { find(*tree, { luil::ui_element_kind::table_header_cell, part(u8"revision") }) };
+    REQUIRE(revision.drag() != nullptr);
+    const luil::ui_action* const menu { revision.action(luil::ui_trigger::right_click) };
+    REQUIRE(menu != nullptr);
+    const auto opened { (*menu)({ revision.id(), 260.0f, 10.0f }) };
+    REQUIRE(message_at<column_intent>(opened, 0) != nullptr);
+    REQUIRE(message_at<column_intent>(opened, 0)->column == u8"revision");
+}
+</script></div>
+        <div class="prose">
+          <p>앱 쪽 테스트는 작업대의 열 순서 규칙을 잠근다. 처음 순서는 경로·상태·크기·폴더다. 상태를 바로 오른쪽 이웃인 크기에 놓으면 둘이 자리를 바꾸고(대상의 앞에 끼우던 때는 제자리였다), 마지막 열인 폴더에 놓으면 맨 끝이 된다. 왼쪽으로 옮기면 대상의 앞이 되고, 없는 열 위에 놓으면 그대로다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/workbench_page_tests.cpp:486-508" data-path="tests/workbench_page_tests.cpp" data-start="486"><script type="text/plain">
+TEST_CASE("A header cell dropped on another takes that column's place, out to the last column", "[demo][workbench]")
+{
+    // 표는 자기 자신만 빼고 같은 구역의 머리글 칸을 놓을 자리로 받는다. 받은 놓기는 늘 순서를 바꾼다.
+    demo::workbench_page page {};
+    const auto keys = [&page] {
+        const luil::ui_tree tree { published(page) };
+        std::vector<std::u8string> order {};
+        for (const luil::table_column& column : changes(tree).config().columns)
+            order.push_back(column.key);
+        return order;
+    };
+    REQUIRE(keys() == std::vector<std::u8string> { u8"path", u8"status", u8"size", u8"folder" });
+    // 바로 오른쪽 이웃에 놓으면 둘이 자리를 바꾼다. 대상의 앞에 끼우던 때는 제자리였다.
+    REQUIRE(page.handle(luil::app_message { demo::workbench_reorder_column_intent { u8"status", u8"size" } }));
+    REQUIRE(keys() == std::vector<std::u8string> { u8"path", u8"size", u8"status", u8"folder" });
+    // 마지막 열에 놓으면 맨 끝이 된다. 전에는 맨 끝으로 옮길 길이 없었다.
+    REQUIRE(page.handle(luil::app_message { demo::workbench_reorder_column_intent { u8"size", u8"folder" } }));
+    REQUIRE(keys() == std::vector<std::u8string> { u8"path", u8"status", u8"folder", u8"size" });
+    // 왼쪽으로 옮기면 대상의 앞이다. 없는 열 위에 놓으면 그대로다.
+    REQUIRE(page.handle(luil::app_message { demo::workbench_reorder_column_intent { u8"size", u8"status" } }));
+    REQUIRE(page.handle(luil::app_message { demo::workbench_reorder_column_intent { u8"size", u8"none" } }));
+    REQUIRE(keys() == std::vector<std::u8string> { u8"path", u8"size", u8"status", u8"folder" });
+}
+</script></div>
+        <div class="prose">
+          <p>작업대의 고정 열 테스트("Dragging a header cell to just past the frozen path column flows left and drops in the flowing zone")는 폴더 머리글 칸을 고정 경계 바로 오른쪽으로 끌면 자동 스크롤이 한 번 나가고, 거기 놓으면 폴더 열이 경로 열 뒤(흐르는 구역의 첫 자리)로 가고 경로 열은 맨 앞에 남는 것을 잠근다.</p>
+          <p>직접 돌려 볼 때는 머리글을 드래그할 때 열이 새 순서로 서는지, 정렬 누름이 그대로 되는지를 본다. 순서가 바뀌지 않으면 앱이 열 목록의 순서를 고쳤는지, 열 키가 유일한지부터 본다. 문제 해결의 자리는 <a class="xref" href="c-table.html#troubleshooting">테이블의 문제 해결 탭</a>이다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head">
+          <h2>다음에 볼 것</h2>
+          <p class="lede">열을 숨기고 고정하는 가이드와, 머리글의 다른 제스처가 이어진다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="g-table-frozen.html">테이블 앞 열 고정하기</a> — 같은 구역 안의 드롭만 받는 규칙과 고정 경계의 자동 스크롤 띠.</li>
+            <li><a class="xref" href="g-table-menu.html">머리글 메뉴로 열 숨기기</a> — 앞 열을 숨기거나 옮길 때 고정 수를 함께 맞추는 법.</li>
+            <li><a class="xref" href="g-table-sort.html">테이블 머리글을 눌러 정렬하기</a> · <a class="xref" href="g-table-resize.html">테이블 열 폭을 드래그로 바꾸기</a> — 같은 머리글의 나머지 제스처.</li>
+            <li><a class="xref" href="g-table-workbench.html">실제 앱의 테이블 한 벌 만들기</a> — 이 factory가 다른 갈래와 함께 선 모습.</li>
+            <li><a class="xref" href="c-drag-and-drop.html">드래그 앤 드롭</a> · <a class="xref" href="c-table.html#events">테이블의 이벤트</a> — 드래그 원천과 드롭 자리의 일반 규칙, 메시지가 지나가는 길.</li>
+          </ul>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>테이블 앞 열 고정하기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — table_config::frozen_columns에 앞 열 수를 주어 가로로 흘려도 경로 열이 제자리에 서게 한다. 창이 좁아 고정이 풀리는 조건과 고정과 함께 바뀌는 규칙까지.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-table-frozen">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>테이블 앞 열 고정하기</h1>
+      <p class="summary">스위치 하나로 테이블의 경로 열을 고정해, 가로로 흘려도 그 열이 제자리에 서고 나머지 열이 옆으로 흐르게 한다. 흐르는 열은 고정 경계 밑으로 지나가지 않고, 창이 좁으면 고정이 풀린다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-table.html">테이블</a> · <a class="xref" href="c-toggle-switch.html">토글 스위치</a></dd></div>
+        <div><dt>예제 소스</dt><dd><code>examples/demo/workbench_page.cpp</code> · <code>examples/demo/workbench_page.h</code></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="g-table-hscroll.html">테이블 가로 스크롤 달기</a></dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+      <section class="sec" id="goal">
+        <header class="sec-head">
+          <h2>만들 것</h2>
+          <p class="lede">"경로 열 고정" 스위치 하나로 테이블의 첫 열을 가로 스크롤에서 제자리에 세운다.</p>
+        </header>
+        <div class="prose">
+          <p>작업대(데모 앱)의 "변경 파일" 테이블 위에 "경로 열 고정" 스위치와 상태 텍스트가 선다. 스위치를 켜면 첫 열인 경로가 가로로 흘려도 제자리에 서고, 상태·크기·폴더 열이 그 옆에서 흐른다. 흐르는 열은 고정 경계 밑으로 지나가지 않고 경계에서 잘리며, 경계에는 본문 높이만큼 1 논리 픽셀 선이 선다.</p>
+          <p>고정할 열 수는 앱 상태 <code>freeze_path_</code> 하나가 정하고, 앱이 frame마다 테이블에 싣는다. 테이블은 고정 수를 기억하지 않는다. 사용자가 열을 드래그해 고정 집합을 바꾸는 길도 없다.</p>
+        </div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>앱 상태</th><th>테이블에 싣는 값</th><th>보이는 것</th></tr></thead>
+            <tbody>
+              <tr><td><code>freeze_path_</code>가 거짓</td><td><code>frozen_columns = 0</code></td><td>머리글과 모든 열이 함께 흐른다</td></tr>
+              <tr><td><code>freeze_path_</code>가 참</td><td><code>frozen_columns = 1</code></td><td>경로 열은 제자리에 서고, 나머지 열은 <code>scroll_x</code>만큼 밀려 흐른다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout key"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">창이 좁으면 고정이 풀린다</span>고정 폭을 뺀 흐르는 창이 48 논리 픽셀(<code>table_key_scroll_step</code>)보다 좁아지는 레이아웃에서는 모든 열이 흐른다. 앱의 <code>frozen_columns</code>와 <code>scroll_x</code>는 그대로이고, 창이 넓어지면 고정이 돌아온다. 이번 레이아웃에서 고정이 섰는지는 앱 상태로 알 수 없고 <code>arrange</code> 뒤의 <code>table_element::frozen_columns()</code>가 말한다.</div></div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head">
+          <h2>준비할 것</h2>
+          <p class="lede">가로로 흐르는 테이블과, 앱 상태의 bool 하나, 그것을 뒤집는 메시지 하나가 필요하다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><strong>가로로 흐르는 테이블.</strong> <code>scroll_x</code>와 <code>scroll_horizontal</code>을 이미 테이블에 싣고 있어야 한다. 열 폭의 합이 창보다 넓어야 흘릴 것이 있다. 작업대는 경로 340 + 상태 90 + 크기 100 + 폴더 300으로 830 논리 픽셀이다(<code>workbench_page.cpp</code>의 <code>columns_</code>). 가로로 흘리는 법은 <a class="xref" href="g-table-hscroll.html">테이블 가로 스크롤 달기</a>에 있다.</li>
+            <li><strong>앱 상태 하나와 메시지 하나.</strong> 작업대는 고정을 보는 방식으로 보아 실행 취소 걸음을 쌓지 않는다. 그래서 값 하나와 그것을 뒤집는 메시지면 된다.</li>
+            <li><strong>스위치를 달 <code>check_element</code>.</strong> 헤더는 <code>luil/ui/check_element.h</code>와 <code>luil/ui/table_element.h</code>다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head">
+          <h2>단계</h2>
+          <p class="lede">상태와 메시지를 정하고, 스위치를 달고, <code>handle</code>에서 뒤집고, 테이블에 싣는다.</p>
+        </header>
+        <h3>1. 고정 여부를 앱 상태로 둔다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.h:267-270,401-402" data-path="examples/demo/workbench_page.h" data-start="267"><script type="text/plain">
+    // 경로 열 고정을 뒤집는다. 보기 상태라 실행 취소 걸음을 만들지 않는다.
+    struct workbench_freeze_intent
+    {
+    };
+⋯@401
+        // 경로 열을 가로 스크롤에서 고정하는가. 보기 상태라 실행 취소 기록에 들지 않는다.
+        bool freeze_path_ { false };
+</script></div>
+        <div class="prose">
+          <p>메시지는 실을 값이 없는 빈 구조체이고, 앱이 받으면 <code>freeze_path_</code>를 뒤집는다. 주석대로 보기 상태라 실행 취소 기록에 들지 않는다.</p>
+        </div>
+        <h3>2. 스위치를 단다</h3>
+<div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1126-1135" data-path="examples/demo/workbench_page.cpp" data-start="1126"><script type="text/plain">
+        // 경로 열 고정이다. 눌러도 실행 취소 걸음은 쌓이지 않는다 (보기 상태). 서 있는지는 창이 넓어야 하므로 UIA로 되읽는다.
+        luil::check_config freeze_config {};
+        freeze_config.owner = u8"workbench-freeze";
+        freeze_config.style = luil::check_style::toggle_switch;
+        freeze_config.label = u8"경로 열 고정";
+        freeze_config.checked = freeze_path_;
+        freeze_config.toggle = luil::make_message_action(workbench_freeze_intent {});
+        freeze_config.tooltip = u8"가로로 흘려도 경로 열을 제자리에 둔다";
+        row->add_fit(std::make_unique<luil::check_element>(std::move(freeze_config)));
+        row->add_fit(std::make_unique<luil::label_element>(workbench_id(u8"workbench-freeze-state"), luil::label_config { .text = freeze_text(), .color = luil::label_color_role::dim }));
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>check_style::toggle_switch</code>인 <code>check_element</code>다. <code>checked</code>에 앱 상태를 싣고, <code>toggle</code>에는 눌렀을 때 그 메시지를 앱에 보내는 액션(<code>make_message_action</code>)을 준다.</li>
+            <li>옆의 <code>label_element</code>가 "고정 열 1: 경로"나 "고정 열 없음"을 보인다. 이 텍스트는 앱 상태에서 만든 것이라 이번 레이아웃에서 고정이 실제로 섰는지는 말하지 않는다. 소스 주석도 고정이 서 있는지는 창이 넓어야 하므로 UIA(Windows의 접근성 API)로 되읽는다고 적었다.</li>
+          </ul>
+        </div>
+        <h3>3. handle에서 뒤집는다</h3>
+<div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:807-811" data-path="examples/demo/workbench_page.cpp" data-start="807"><script type="text/plain">
+        if (message.get<workbench_freeze_intent>() != nullptr)
+        {
+            freeze_path_ = !freeze_path_;
+            return true;
+        }
+</script></div>
+        <div class="prose">
+          <p>메시지를 받으면 <code>freeze_path_</code>를 뒤집고 처리했다고 <code>true</code>를 돌려준다. 다음 frame의 테이블이 새 값을 싣는다. 실행 취소 걸음을 만드는 <code>commit_step</code>을 부르지 않으므로 스위치를 눌러도 걸음이 쌓이지 않는다.</p>
+        </div>
+        <h3>4. 테이블에 싣는다</h3>
+<div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1253-1256" data-path="examples/demo/workbench_page.cpp" data-start="1253"><script type="text/plain">
+        table.scroll_x = changes_scroll_x_;
+        table.frozen_columns = freeze_path_ ? 1u : 0u;
+        table.scroll_horizontal = [](const float delta) { return luil::make_app_action(workbench_change_scroll_x_intent { delta }); };
+        table.scroll_horizontal_to = [](const float offset) { return luil::make_app_action(workbench_change_scroll_x_to_intent { offset }); };
+</script></div>
+        <div class="prose">
+          <p><code>frozen_columns</code>는 시작 쪽에서 센 열 수다. 작업대는 <code>freeze_path_ ? 1u : 0u</code>로 첫 열(경로)만 고정하거나 풀고, 가로 스크롤 값(<code>scroll_x</code>)과 두 메시지(<code>scroll_horizontal</code>, <code>scroll_horizontal_to</code>)를 같은 자리에서 싣는다. 열 수보다 큰 값은 열 수로 본다.</p>
+        </div>
+        <div class="prose">
+          <p>고정이 서면 테이블의 다른 곳도 달라진다.</p>
+        </div>
+        <div class="prose">
+          <ul>
+            <li><strong>흐르는 열만 흐른다.</strong> <code>scroll_x</code>는 고정 열이 아닌 열만 민다. 흐르는 열의 부품은 고정 경계 오른쪽의 영역 안에 담겨 그 밖으로 잘린다. 모든 열을 고정하면 흐르는 열이 없어 경계선도 서지 않는다(<code>tests/table_element_tests.cpp</code>의 "With no frozen columns the tree has no lanes…").</li>
+            <li><strong>들이기.</strong> 셀 탐색을 켠 테이블에서 셀 커서(←→)와 F2는 고정 경계 밑에 가린 칸을 흐르는 창 안으로 들인다. 목표가 고정 열이면 흘리지 않는다. 칸 안 컨트롤에 Tab으로 간 포커스도 앱 정책이 <code>route_reveal</code>을 부르면 들이는데, 그 대상의 왼쪽 끝이 고정 경계 이상일 때만이다.</li>
+            <li><strong>고정 열의 폭을 넓히기</strong>는 흐르는 창이 48 논리 픽셀을 남기는 데서 멈춘다. 넘기면 고정이 풀려 열이 한꺼번에 움직이기 때문이다. 줄이는 쪽은 <code>min_width</code>까지이고, 흐르는 열에는 한도가 없다.</li>
+            <li><strong>머리글 드래그</strong>는 같은 구역(고정끼리, 흐르는 것끼리) 안의 드롭만 받는다. 그래서 고정된 경로 열은 맨 앞에 남는다. 머리글 칸을 창 가장자리까지 드래그하면 자동 스크롤이 <code>scroll_horizontal</code>을 내고, 왼쪽 띠는 고정 경계에서 시작한다.</li>
+            <li><strong>보조 기술</strong>은 고정이 없을 때와 같은 tree를 읽는다. 고정이라는 사실은 알리지 않고, 경계 밑에 가린 칸은 화면 밖으로 읽힌다(<a class="xref" href="c-table.html#keyboard">테이블의 키보드·접근성 탭</a>).</li>
+          </ul>
+        </div>
+        <h3>5. 앞 열을 숨기거나 옮길 때 고정 수를 맞춘다</h3>
+        <div class="prose">
+          <p>고정 수는 "앞에서 몇 개"다. 앱이 고정 구역 안의 열을 숨기면 옆의 흐르던 열이 말없이 고정된다. 테이블은 <code>frozen_columns</code>를 맞춰 주지 않으므로, 열을 숨기는 <code>handle</code>이 고정 수도 함께 줄인다(<a class="xref" href="g-table-menu.html">머리글 메뉴로 열 숨기기</a>의 3단계). 머리글 드래그는 같은 구역 안만 받으므로 드래그로는 고정 수가 어긋나지 않는다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head">
+          <h2>결과 확인</h2>
+          <p class="lede">스위치를 켜면 경로 열이 서고, 창이 좁아지면 풀리고, 넓히면 돌아와야 한다.</p>
+        </header>
+        <div class="prose">
+          <p>작업대는 이 길을 테스트가 잠근다. 이 문서를 쓰면서 데모를 직접 실행해 보지는 않았다. 아래 동작은 코드와 테스트에서 확인한 것이다.</p>
+        </div>
+        <h3>스위치를 켜고 끄면</h3>
+<div class="code" data-lang="cpp" data-src="tests/workbench_page_tests.cpp:510-541" data-path="tests/workbench_page_tests.cpp" data-start="510"><script type="text/plain">
+TEST_CASE("The freeze toggle pins the path column as a view state and makes no undo step", "[demo][workbench][frozen]")
+{
+    demo::workbench_page page {};
+    const std::u8string before { history_of(page) };
+    {
+        const luil::ui_tree tree { published(page) };
+        REQUIRE(tree.duplicate_ids().empty());
+        REQUIRE(tree.unarranged().empty());
+        REQUIRE(changes(tree).config().frozen_columns == 0u);
+        REQUIRE(changes(tree).config().columns.front().key == u8"path");
+        REQUIRE(tree.find(freeze_toggle())->accessibility().checked == false);
+    }
+    REQUIRE(freeze_state_of(page) == u8"고정 열 없음");
+
+    // 실제 입력 경로로 켠다. 상태 글이 바뀌고 표가 앞 한 열을 고정한다.
+    REQUIRE(press_element(page, freeze_toggle()) == 1);
+    {
+        const luil::ui_tree tree { published(page) };
+        REQUIRE(tree.duplicate_ids().empty());
+        REQUIRE(changes(tree).config().frozen_columns == 1u);
+        REQUIRE(tree.find(freeze_toggle())->accessibility().checked == true);
+    }
+    REQUIRE(freeze_state_of(page) == u8"고정 열 1: 경로");
+
+    // 보기 상태라 실행 취소 걸음이 늘지 않는다.
+    REQUIRE(history_of(page) == before);
+    REQUIRE(enabled(page, u8"workbench-undo") == false);
+
+    REQUIRE(press_element(page, freeze_toggle()) == 1);
+    REQUIRE(freeze_state_of(page) == u8"고정 열 없음");
+    REQUIRE(history_of(page) == before);
+}
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>켜기 전에는 <code>frozen_columns</code>가 0이고 상태 텍스트가 "고정 열 없음"이다. 스위치를 누르면 1이 되고 텍스트가 "고정 열 1: 경로"로 바뀐다.</li>
+            <li>실행 취소 기록(<code>history_of</code>)은 켜기 전과 같다. 보기 상태라 걸음이 쌓이지 않는다.</li>
+          </ul>
+        </div>
+        <h3>가로로 흘리면</h3>
+<div class="code" data-lang="cpp" data-src="tests/workbench_page_tests.cpp:546-561" data-path="tests/workbench_page_tests.cpp" data-start="546"><script type="text/plain">
+    REQUIRE(page.handle(luil::app_message { demo::workbench_freeze_intent {} }));
+    REQUIRE(page.handle(luil::app_message { demo::workbench_change_scroll_x_intent { 60.0f } }));
+    const std::u8string header_owner { u8"workbench-changes" };
+    const auto header_cell = [&header_owner](const std::u8string& key) { return luil::ui_element_id { luil::ui_element_kind::table_header_cell, header_owner + key }; };
+    const auto grip = [&header_owner](const std::u8string& key) { return luil::ui_element_id { luil::ui_element_kind::table_column_grip, header_owner + key }; };
+
+    const auto tree { std::make_shared<const luil::ui_tree>(published(page)) };
+    const luil::table_element& table { changes(*tree) };
+    // 열 합(830)이 표보다 넓어 흐르고, 창이 넓어 고정이 선다.
+    REQUIRE(table.content_width() > table.viewport_width());
+    REQUIRE(table.frozen_columns() == 1u);
+    REQUIRE(table.scroll_x() == 60.0f);
+    const float edge { tree->find(header_cell(u8"path"))->bounds().x };
+    const float status_edge { tree->find(header_cell(u8"status"))->bounds().x };
+    // 경로 열은 제자리이고(스크롤 0일 때의 자리) 나머지는 60만큼 밀렸다.
+    REQUIRE(status_edge - edge == 340.0f - 60.0f);
+</script></div>
+        <div class="prose">
+          <p>창이 넓어 고정이 서면(<code>table.frozen_columns() == 1u</code>) 경로 열 머리글은 제자리에 있고, 가로 스크롤 60만큼 밀린 상태 열 머리글은 경로 열 머리글에서 340 − 60 = 280 떨어진다.</p>
+        </div>
+        <h3>창이 좁아지면</h3>
+<div class="code" data-lang="cpp" data-src="tests/table_element_tests.cpp:1002-1025" data-path="tests/table_element_tests.cpp" data-start="1002"><script type="text/plain">
+    luil::table_config config { frozen_config() };
+    config.scroll_x = 20.0f;
+
+    // 창 140에서 가로 창은 124이고 흐르는 몫이 24라 고정이 풀린다. 스크롤 값은 앱 상태 그대로다.
+    const table_view narrow { arrange_table(config, 140.0f) };
+    REQUIRE(narrow.tree->unarranged().empty());
+    REQUIRE(narrow.table->frozen_columns() == 0u);
+    REQUIRE(narrow.table->frozen_width() == 0.0f);
+    REQUIRE(narrow.table->scroll_x() == 20.0f);
+    REQUIRE(narrow.table->scroll()->leading_inset == 0.0f);
+    // 머리글이 스크롤을 따라 움직인다. 레인은 서 있되 머리글과 행 전체를 덮는다 (구조는 창 폭과 무관하다).
+    REQUIRE(find(*narrow.tree, { luil::ui_element_kind::table_header_cell, part(u8"name") }).bounds().x == -20.0f);
+    REQUIRE(find(*narrow.tree, { kind_cell, u8"row-a/name" }).bounds().x == -20.0f);
+    const luil::rect_f lane { find(*narrow.tree, { luil::ui_element_kind::table_header_lane, part(u8"lane") }).bounds() };
+    REQUIRE(lane.x == 0.0f);
+    REQUIRE(lane.width == 140.0f);
+    const luil::rect_f row_lane { find(*narrow.tree, { luil::ui_element_kind::table_row_lane, part(u8"row-a") }).bounds() };
+    REQUIRE(row_lane.x == find(*narrow.tree, { luil::ui_element_kind::table_row, part(u8"row-a") }).bounds().x);
+
+    // 넓히면 고정이 돌아온다.
+    const table_view wide { arrange_table(config, 200.0f) };
+    REQUIRE(wide.table->frozen_columns() == 1u);
+    REQUIRE(wide.table->scroll()->leading_inset == 100.0f);
+    REQUIRE(find(*wide.tree, { luil::ui_element_kind::table_header_cell, part(u8"name") }).bounds().x == 0.0f);
+</script></div>
+        <div class="prose">
+          <p>창 140에서는 가로 창이 124이고 흐르는 몫이 24라 고정이 풀린다(<code>frozen_columns()</code>가 0). 스크롤 값 20은 앱 상태 그대로이고, 창을 200으로 넓히면 고정이 돌아온다. 이 테스트는 라이브러리의 것이다.</p>
+        </div>
+        <h3>고정 열의 폭을 넓히면</h3>
+<div class="code" data-lang="cpp" data-src="tests/table_element_tests.cpp:1208-1219" data-path="tests/table_element_tests.cpp" data-start="1208"><script type="text/plain">
+    // 이름 열 오른쪽 경계는 x = 100이다. 창 184에서 고정을 세운 채 넓힐 수 있는 한도는 184 - 48 - 100 = 36이다.
+    luil::interaction_controller controller {};
+    controller.set_tree(published(frozen_config()));
+    static_cast<void>(controller.process(luil::pointer_pressed_event { 100.0f, 14.0f, luil::pointer_button::left, at(0) }));
+    const auto widened { controller.process(luil::pointer_moved_event { 150.0f, 14.0f, at(10) }) };
+    REQUIRE(message_at<resize_intent>(widened, 0) != nullptr);
+    REQUIRE(message_at<resize_intent>(widened, 0)->column == u8"name");
+    REQUIRE(message_at<resize_intent>(widened, 0)->delta == 36.0f);
+    // 줄이는 몫은 최소 폭(60)까지다.
+    const auto narrowed { controller.process(luil::pointer_moved_event { 0.0f, 14.0f, at(20) }) };
+    REQUIRE(message_at<resize_intent>(narrowed, 0) != nullptr);
+    REQUIRE(message_at<resize_intent>(narrowed, 0)->delta == -40.0f);
+</script></div>
+        <div class="prose">
+          <p>가로 창이 184이고 고정 열 폭이 100이면 넓힐 수 있는 한도는 184 − 48 − 100 = 36이다. 경계를 150까지 드래그해도 변화량은 36에서 멈춘다.</p>
+        </div>
+        <div class="prose">
+          <p>고정이 안 서거나 엉뚱한 열이 고정되면 <a class="xref" href="c-table.html#troubleshooting">테이블의 문제 해결 탭</a>의 "앞 열을 숨겼더니 엉뚱한 열이 고정됐다"와 "고정 열이 가끔 풀린다"를 본다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head">
+          <h2>다음에 볼 것</h2>
+          <p class="lede">가로 스크롤, 열 폭, 열 순서, 열 숨기기가 고정과 맞물리는 자리로 이어진다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="g-table-hscroll.html">테이블 가로 스크롤 달기</a> — 두 스크롤바와 다듬은 값을 앱 상태로 되돌리는 법.</li>
+            <li><a class="xref" href="g-table-resize.html">테이블 열 폭을 드래그로 바꾸기</a> — 고정 열의 한도를 포함한 폭 규칙.</li>
+            <li><a class="xref" href="g-table-reorder.html">테이블 머리글을 드래그해 열 순서 바꾸기</a> — 같은 구역 안만 받는 드롭.</li>
+            <li><a class="xref" href="g-table-menu.html">머리글 메뉴로 열 숨기기</a> — 고정 수를 함께 줄이는 <code>handle</code>.</li>
+            <li><a class="xref" href="c-table.html#config">테이블의 설정</a> · <a class="xref" href="c-table.html#events">이벤트</a> · <a class="xref" href="c-table.html#keyboard">키보드·접근성</a> — <code>frozen_columns</code> 필드, 들이기 메시지, 키 표는 상세에 있다.</li>
+            <li><a class="xref" href="c-toggle-switch.html#usage">토글 스위치의 사용 예</a> — 스위치를 다는 쪽.</li>
+          </ul>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

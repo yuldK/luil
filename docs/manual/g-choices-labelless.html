@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>라벨이 칸 밖에 있는 체크 만들기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — check_config의 label을 비우고 tooltip과 toggle을 함께 주어, 컨트롤만 그리면서 보조 기술이 읽을 이름을 갖춘 체크를 만드는 법.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-choices-labelless">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>라벨이 칸 밖에 있는 체크 만들기</h1>
+      <p class="summary"><code>label</code>을 비우고 <code>tooltip</code>과 <code>toggle</code>을 함께 주어 컨트롤만 그리는 체크를 만든다. 다 하면 제목은 옆의 레이블이 그리고, 보조 기술은 <code>tooltip</code>을 체크의 이름으로 읽는다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-checkbox.html">체크박스</a> · <a class="xref" href="c-label.html">레이블</a> · <a class="xref" href="c-stack.html">스택</a></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="g-choices-checks.html">체크박스·라디오·스위치 만들기</a></dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head">
+          <h2>만들 것</h2>
+          <p class="lede">알림 채널마다 한 줄이다. 제목은 왼쪽 레이블이 그리고, 체크는 컨트롤만 오른쪽 끝에 선다.</p>
+        </header>
+        <div class="prose">
+          <p>"메일 [ ]  푸시 [ ]"처럼 라벨이 칸 밖에 있는 체크다. <code>label</code>을 비우면 체크는 표시 부분만 그린다. 라이브러리 안에서는 테이블의 체크 칸이 같은 방식이다. 라벨 없이 툴팁에 행 이름을 넣는다 (<code>src/ui/table_element.cpp:228-239</code>).</p>
+        </div>
+        <div class="callout key"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">이름은 tooltip으로 주고, toggle을 함께 준다</span>라벨이 없는 체크는 이름을 다른 데서 찾는다. <code>tooltip</code>은 <code>toggle</code>이 있을 때만 걸리므로, 눌리지 않는 체크에 준 <code>tooltip</code>은 버려지고 이름도 사라진다.</div></div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head">
+          <h2>준비할 것</h2>
+          <p class="lede">채널마다 켜짐을 앱 상태로 들고, 제목을 그릴 곳을 따로 정한다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><strong>앱 상태.</strong> 채널마다 켜짐 하나다. 체크는 값을 저장하지 않는다.</li>
+            <li><strong>메시지.</strong> 어느 채널인지를 싣는 구조체 하나다.</li>
+            <li><strong>제목을 그릴 곳.</strong> 이 가이드는 같은 줄의 레이블(<code>label_element</code>)이 그린다. 테이블이라면 행의 다른 칸이다.</li>
+            <li><strong>헤더.</strong> <code>luil/ui/check_element.h</code>, <code>luil/ui/label_element.h</code>, 담을 <code>luil/ui/stack_element.h</code>다.</li>
+            <li><strong>알아 둘 것.</strong> 체크가 메시지를 내고 앱이 상태를 바꾸는 기본 흐름은 <a class="xref" href="g-choices-checks.html">체크박스·라디오·스위치 만들기</a>와 같다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head">
+          <h2>단계</h2>
+          <p class="lede">줄을 짓고, 이름이 읽히는 순서를 확인하고, 여러 줄을 세워야 하면 표시 폭을 맞춘다.</p>
+        </header>
+
+        <h3>1. 라벨을 비운 체크로 한 줄을 짓는다</h3>
+        <div class="prose">
+          <p>저장소에는 라벨 없는 체크를 이렇게 짓는 예제가 없어 직접 썼다. 채널 한 줄은 왼쪽의 레이블과 오른쪽 끝의 체크로 이뤄진다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-label="라벨이 칸 밖에 있는 한 줄 (직접 작성)" data-compile="pre-labelless"><script type="text/plain">
+constexpr luil::ui_element_kind kind_layout { luil::application_element_kind(0) };
+constexpr luil::ui_element_kind kind_text { luil::application_element_kind(1) };
+
+struct toggle_notify_intent
+{
+    std::u8string channel {};
+};
+
+// "메일 [ ]  푸시 [ ]"처럼 라벨이 칸 밖에 있는 한 줄이다.
+[[nodiscard]] std::unique_ptr<luil::ui_element> make_channel_row(const std::u8string& channel, const std::u8string& title, const bool on)
+{
+    luil::stack_config row_config {};
+    row_config.direction = luil::stack_direction::row;
+    row_config.spacing = 8.0f;
+    auto row { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"row:" + channel }, row_config) };
+    row->add_flexible(std::make_unique<luil::label_element>(luil::ui_element_id { kind_text, u8"title:" + channel }, luil::label_config { .text = title }));
+
+    luil::check_config check {};
+    check.owner = u8"notify:" + channel;
+    check.checked = on;
+    // 라벨이 비면 보조 기술의 이름은 접근 이름 술어(set_access_name → search_label → tooltip)가 답한다.
+    // tooltip은 toggle이 있을 때만 걸린다 — 둘을 함께 준다.
+    check.tooltip = title;
+    check.toggle = luil::make_message_action(toggle_notify_intent { channel });
+    // 라벨이 없으면 preferred_size가 안쪽 여백 + 표시 부분 폭만 답한다 (add_fit이 그것을 쓴다).
+    row->add_fit(std::make_unique<luil::check_element>(std::move(check)));
+    return row;
+}
+</script></div>
+        <script type="text/plain" id="pre-labelless" data-prelude>
+#include "luil/ui/check_element.h"
+#include "luil/ui/label_element.h"
+#include "luil/ui/stack_element.h"
+#include "luil/ui/ui_element.h"
+#include <memory>
+#include <string>
+#include <utility>
+namespace sample {
+/*SAMPLE*/
+}
+</script>
+        <div class="prose">
+          <ul>
+            <li><code>label</code>을 안 주었으므로 체크는 표시 부분만 그린다. 라벨이 비어 있으면 텍스트를 그리지 않고 돌아온다 (<code>src/ui/check_element.cpp:256-257</code>).</li>
+            <li><code>tooltip</code>에 제목을 넣고 <code>toggle</code>을 함께 준다. 생성자는 <code>toggle</code>이 있을 때만 손 커서, 툴팁, 클릭 액션을 건다 (<code>src/ui/check_element.cpp:105-110</code>).</li>
+            <li>체크의 <code>owner</code>는 채널마다 다르게 짓는다 (<code class="free">u8"notify:" + channel</code>). 체크의 id가 <code>{ check, owner }</code>라서 겹치면 안 된다.</li>
+            <li>가로 줄에 <code>add_fit</code>으로 담는다. 라벨이 없으면 <code>preferred_size</code>가 안쪽 여백 4 + 표시 폭 + 4만 답한다 (<code>src/ui/check_element.cpp:314-318</code>). 제목 쪽 레이블이 남는 폭을 <code>add_flexible</code>로 가져간다.</li>
+          </ul>
+        </div>
+
+        <h3>2. 이름이 읽히는 순서를 확인한다</h3>
+        <div class="prose">
+          <p>접근 이름은 라벨이 있으면 라벨이다. 라벨이 없으면 <code>set_access_name</code> → <code>search_label</code> → 툴팁 순서로 찾는다 (<code>src/ui/ui_element.cpp:180-189</code>). 이 예제는 마지막 길(툴팁)을 쓴다. 눌리지 않는 체크처럼 툴팁이 버려지는 자리에서는 화면에 뜨지 않는 <code>set_access_name</code>으로 이름을 준다. 테스트가 이 순서를 잠근다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/accessibility_tests.cpp:237-247" data-path="tests/accessibility_tests.cpp" data-start="237"><script type="text/plain">
+    // 라벨이 밖에 있는 칸(표 안)은 tooltip이 이름을 대신한다.
+    luil::check_element bare { { .owner = u8"row", .checked = true } };
+    bare.set_tooltip(u8"이 행을 포함한다");
+    REQUIRE(bare.accessibility().name == u8"이 행을 포함한다");
+    bare.set_access_name(u8"행 포함");
+    REQUIRE(bare.accessibility().name == u8"행 포함");
+
+    // 적힌 라벨이 있으면 그 글이 이름이다.
+    luil::check_element labeled { { .owner = u8"labeled", .label = u8"알림" } };
+    labeled.set_access_name(u8"다른 이름");
+    REQUIRE(labeled.accessibility().name == u8"알림");
+</script></div>
+
+        <h3>3. 여러 줄을 세울 때는 표시 폭으로 맞춘다</h3>
+        <div class="prose">
+          <p>라벨 없는 체크 여럿을 줄 맞춰 세우려면 담는 쪽이 표시 부분의 폭을 알아야 한다. <code>check_element::indicator_width_for</code>가 답한다. 체크박스와 라디오는 14, 스위치는 30, 버튼 모양은 0이다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/check_element_tests.cpp:92-105" data-path="tests/check_element_tests.cpp" data-start="92"><script type="text/plain">
+TEST_CASE("The indicator width follows the style", "[ui][check]")
+{
+    // 라벨 없이 여럿을 줄 맞춰 놓을 때 담는 쪽이 이 값을 쓴다.
+    luil::check_config box {};
+    REQUIRE(luil::check_element::indicator_width_for(box) == luil::check_box_size);
+
+    luil::check_config radio {};
+    radio.style = luil::check_style::radio;
+    REQUIRE(luil::check_element::indicator_width_for(radio) == luil::check_box_size);
+
+    luil::check_config knob {};
+    knob.style = luil::check_style::toggle_switch;
+    REQUIRE(luil::check_element::indicator_width_for(knob) == luil::check_switch_width);
+}
+</script></div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head">
+          <h2>결과 확인</h2>
+          <p class="lede">텍스트가 안 그려지는 것, 이름이 읽히는 것, 툴팁이 걸리는 조건으로 확인한다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><strong>그리기.</strong> 체크의 오른쪽에 텍스트가 붙지 않고 표시 부분만 선다. 제목은 같은 줄의 레이블이 그린다.</li>
+            <li><strong>이름.</strong> 이 체크의 <code>accessibility().name</code>이 <code>tooltip</code>에 준 제목이다. 툴팁이 이름을 대신하고, <code>set_access_name</code>이 툴팁보다 앞서고, 라벨이 있으면 라벨이 이긴다. 셋 모두 <code>tests/accessibility_tests.cpp:237-247</code>이 잠근다.</li>
+            <li><strong>툴팁.</strong> <code>toggle</code>이 있는 체크는 <code>tooltip()</code>이 준 텍스트를 답하고, <code>toggle</code>이 없는 체크는 비어 있다 (<code>tests/check_element_tests.cpp:48-66</code>).</li>
+            <li><strong>폭.</strong> 표시 폭이 스타일마다 14·14·30이다 (<code>tests/check_element_tests.cpp:92-105</code>).</li>
+          </ul>
+          <p>스크린 리더가 이름을 못 읽거나 툴팁이 안 뜨면 <a class="xref" href="c-checkbox.html#troubleshooting">체크박스의 문제 해결</a>의 "라벨 없는 체크에 툴팁이 안 뜨고 스크린 리더가 이름을 못 읽는다"를 본다. 직접 작성한 한 줄은 공개 헤더에 대고 컴파일되는지만 확인했다(<code>-fsyntax-only</code>). 실제로 띄워 보지는 않았다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head">
+          <h2>다음에 볼 것</h2>
+          <p class="lede">설정과 접근성, 테이블의 체크 열, 이어지는 가이드다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="c-checkbox.html#config">체크박스의 설정</a> · <a class="xref" href="c-checkbox.html#keyboard">키보드·접근성</a>: <code>tooltip</code>과 접근 이름 규칙, 화면 읽는 쪽이 보는 역할.</li>
+            <li><a class="xref" href="g-table-check.html">테이블 체크 열 만들기</a>: 같은 방식으로 행 이름을 툴팁에 넣는 체크 칸.</li>
+            <li><a class="xref" href="g-choices-checks.html">체크박스·라디오·스위치 만들기</a> · <a class="xref" href="g-choices-mixed.html">일부 켜짐이 있는 모두 선택 체크 만들기</a></li>
+          </ul>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

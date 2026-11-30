@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>테이블 체크 열 만들기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — table_config::check_column에 열 키를 주어 행마다 체크박스를 세운다. 상태는 check_state_of가 답하고, 누르거나 Space를 치면 toggle_check(행 키)가 앱에 온다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-table-check">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>테이블 체크 열 만들기</h1>
+      <p class="summary">테이블의 경로 열 앞에 체크박스를 세워 행마다 스테이지 여부를 켜고 끈다. 상태는 앱이 답하고, 누르거나 Space를 치면 행 키가 앱에 온다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-table.html">테이블</a> · <a class="xref" href="c-checkbox.html">체크박스</a></dd></div>
+        <div><dt>예제 소스</dt><dd><code>examples/demo/workbench_page.cpp</code> · <code>examples/demo/workbench_page.h</code> · <code>tests/table_element_tests.cpp</code></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="g-table-minimal.html">가장 작은 테이블 만들기</a></dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+      <section class="sec" id="goal">
+        <header class="sec-head">
+          <h2>만들 것</h2>
+          <p class="lede">테이블의 경로 열 앞에 체크박스를 세우고, 켬·끔을 앱의 스테이지 여부로 잇는다.</p>
+        </header>
+        <div class="prose">
+          <p>작업대(데모 앱)의 "변경 파일" 테이블에서 경로 열의 칸마다 체크박스가 앞에 선다. 켜진 행은 스테이지된 변경이다. 체크박스를 누르거나, 커서 행에서 Space를 치거나, 행을 두 번 누르면 같은 일이 일어난다. 그 행의 스테이지가 뒤집히고, 다음 frame에 체크박스가 새 상태로 선다.</p>
+          <p>체크 상태는 테이블이 기억하지 않는다. 앱이 frame마다 <code>check_state_of</code>로 답하고, 테이블은 누름을 <code>toggle_check(행 키)</code> 메시지로 바꿔 돌려줄 뿐이다.</p>
+        </div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>사용자가 한 것</th><th>앱에 오는 메시지</th><th>누가 만드나</th></tr></thead>
+            <tbody>
+              <tr><td>체크박스 누름</td><td><code>toggle_check(행 키)</code></td><td>테이블의 체크 칸</td></tr>
+              <tr><td>커서 행에서 Space (본문이 Space를 실행 키로 쓰지 않을 때)</td><td><code>toggle_check(행 키)</code></td><td>테이블의 키 처리기</td></tr>
+              <tr><td>행 두 번 누름</td><td><code>rows.double_click(행 키)</code>. 앱이 같은 메시지를 주어 잇는다</td><td>앱의 설정</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head">
+          <h2>준비할 것</h2>
+          <p class="lede">행 모델이 있는 테이블, 행마다의 체크 값, 행 키만 싣는 메시지 하나가 필요하다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><strong>행 모델과 <code>cell_text</code>가 있는 테이블.</strong> 처음 세우는 법은 <a class="xref" href="g-table-minimal.html">가장 작은 테이블 만들기</a>에 있다. 열 키가 <code>check_column</code>에 들어가므로 열 키는 테이블 안에서 유일해야 한다.</li>
+            <li><strong>앱 모델의 체크 값.</strong> 작업대는 변경 하나(<code>workbench_change</code>)가 <code>staged</code>를 든다. 체크는 테이블이 아니라 앱 모델의 값이다.</li>
+            <li><strong>본문이 Tab 자리일 것.</strong> Space는 포커스를 가진 본문의 키다. <code>rows.move</code>·<code>rows.move_with</code>·<code>rows.activate</code> 중 하나가 있어야 본문이 Tab 자리가 된다. 작업대는 <code>rows.move_with</code>를 준다.</li>
+            <li>헤더는 <code>luil/ui/table_element.h</code>와 <code>luil/ui/check_element.h</code>(<code>check_state</code>)다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head">
+          <h2>단계</h2>
+          <p class="lede">모델과 메시지를 정하고, 체크 열을 달고, <code>handle</code>에서 다음 상태를 정하고, 두 번 누름을 잇는다.</p>
+        </header>
+        <h3>1. 모델의 체크 값과 메시지를 정한다</h3>
+<div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.h:41-48" data-path="examples/demo/workbench_page.h" data-start="41"><script type="text/plain">
+    // 변경 하나다 (앱의 모델). 버린 행을 되돌리는 메시지에도 실린다.
+    struct workbench_change
+    {
+        std::u8string path {};
+        std::u8string status {};
+        int size { 0 };
+        bool staged { false };
+    };
+</script></div>
+<div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.h:101-105" data-path="examples/demo/workbench_page.h" data-start="101"><script type="text/plain">
+    // 체크 칸을 눌렀다 (그 행의 스테이지를 뒤집는다).
+    struct workbench_change_check_intent
+    {
+        std::u8string key {};
+    };
+</script></div>
+        <div class="prose">
+          <p>변경 하나가 <code>staged</code>를 들고, 메시지는 행 키만 싣는다. 눌러서 되는 일이 "그 행의 스테이지 뒤집기"라서 값을 실을 필요가 없다. 다음 상태를 정하는 것은 받는 앱이다.</p>
+        </div>
+        <h3>2. 체크 열을 단다</h3>
+        <div class="walk side">
+          <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1247-1252" data-path="examples/demo/workbench_page.cpp" data-start="1247"><script type="text/plain">
+        table.check_column = u8"path";
+        table.check_state_of = [changes](const luil::virtual_list_item& row, std::size_t) {
+            const auto found { std::find_if(changes.begin(), changes.end(), [&row](const change& item) { return item.path == row.key; }) };
+            return found != changes.end() && found->staged ? luil::check_state::checked : luil::check_state::unchecked;
+        };
+        table.toggle_check = [](const std::u8string& key) { return luil::make_app_action(workbench_change_check_intent { key }); };
+</script></div>
+          <ol class="walk-steps-src">
+            <li data-lines="1247" data-title="체크를 둘 열">열 키다. 비면 체크 칸이 없다. 이 예는 경로 열이다.</li>
+            <li data-lines="1248-1251" data-title="상태는 앱이 답한다">행 키로 앱 모델의 변경을 찾아 스테이지됐으면 <code>checked</code>, 아니면 <code>unchecked</code>를 돌려준다. 둘째 인자는 모델 색인이다. 이 예는 <code>mixed</code>를 쓰지 않는다. 변경 목록은 값으로 담는다(<code>[changes]</code>).</li>
+            <li data-lines="1252" data-title="누름의 메시지">누르면 나가는 메시지를 짓는다. 행 키만 싣는다. 다음 상태는 앱이 정한다.</li>
+          </ol>
+        </div>
+        <div class="prose">
+          <ul>
+            <li><code>check_column</code>과 <code>check_state_of</code>가 둘 다 있어야 체크박스가 선다. <code>check_state_of</code>가 없으면 서지 않는다. <code>toggle_check</code>만 없으면 서지만 눌리지 않는다.</li>
+            <li>상태는 켬·끔·일부(<code>check_state::mixed</code>) 셋이다. 일부일 때 누르면 무엇이 되는지도 앱이 정한다.</li>
+            <li>칸 콜백(<code>check_state_of</code>)은 테이블을 만들 때가 아니라 본문이 레이아웃에서 행을 지을 때 불린다. 그래서 앱 데이터를 값으로 담는다. 지역 변수를 참조로 잡으면 매달린다.</li>
+          </ul>
+        </div>
+        <h3>3. handle에서 다음 상태를 정한다</h3>
+<div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:659-664" data-path="examples/demo/workbench_page.cpp" data-start="659"><script type="text/plain">
+        if (const auto* const check { message.get<workbench_change_check_intent>() }; check != nullptr)
+        {
+            if (const auto found { find_change(check->key) }; found != changes_.end())
+                stage_changes(u8"스테이지 바꿈", { found->path }, found->staged == false);
+            return true;
+        }
+</script></div>
+        <div class="prose">
+          <p>메시지의 행 키로 변경을 찾아, 지금 값(<code>found->staged</code>)의 반대로 스테이지한다. 작업대는 이것을 실행 취소 걸음 하나("스테이지 바꿈")로 쌓는다. 그 길은 <code>workbench_page_tests.cpp</code>의 "Undoing and redoing check, stage, stage all, discard and column width…"가 잠근다.</p>
+        </div>
+        <h3>4. 두 번 누름도 같은 메시지로 잇는다</h3>
+<div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1230" data-path="examples/demo/workbench_page.cpp" data-start="1230"><script type="text/plain">
+        rows.double_click = [](const std::u8string& key) { return luil::make_app_action(workbench_change_check_intent { key }); };
+</script></div>
+        <div class="prose">
+          <p>행을 두 번 누르는 것은 본문 가상 리스트의 일이라 <code>rows.double_click</code>으로 온다. 작업대는 체크 칸과 같은 메시지를 주어 두 번 눌러도 스테이지가 뒤집히게 한다. 두 번 누름에 다른 일을 맡기면 이 줄은 필요 없다.</p>
+        </div>
+        <h3>5. 테이블만의 규칙을 안다</h3>
+        <div class="prose">
+          <ul>
+            <li><strong>Tab 자리가 아니다.</strong> 체크박스를 눌러도 포커스는 본문에 남는다. 체크박스가 포커스를 가져가면 그 뒤의 ↓가 테이블의 것이 아니게 되기 때문이다.</li>
+            <li><strong>Space는 <code>rows.activate</code>가 빌 때만 체크다.</strong> 본문이 Space를 실행 키로 쓰면(<code>activate</code>가 있으면) Space·Enter는 실행이고 테이블까지 오지 않는다. 체크를 Space에 두려면 <code>activate</code>를 비운다. Shift·Ctrl·Alt·Meta와 함께 누른 Space는 체크가 아니다.</li>
+            <li><strong>비활성 행</strong>의 체크박스는 흐리고 눌리지 않는다. 커서가 비활성 행이면 Space는 아무 일도 하지 않고 키만 삼킨다.</li>
+            <li><strong>자리.</strong> 트리 열과 같은 열이면 들여쓰기와 삼각형 <strong>뒤에</strong> 선다. 체크박스 폭만큼 칸 텍스트가 밀린다(<a class="xref" href="g-table-tree.html">트리 테이블 만들기</a>).</li>
+            <li><strong>이름.</strong> 라벨이 칸 밖에 있으므로 보조 기술이 읽는 이름은 행의 <code>label</code>이다. 테이블이 이것을 체크박스의 툴팁으로 싣는다.</li>
+            <li><strong>전파는 앱의 일이다.</strong> 폴더처럼 자식을 가진 행의 "일부" 상태를 모으는 일과, 폴더를 누르면 자식 전부를 바꾸는 전파는 라이브러리가 하지 않는다. 앱이 <code>aggregate_check</code>로 모은다(<a class="xref" href="g-choices-mixed.html">일부 켜짐이 있는 모두 선택 체크 만들기</a>).</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head">
+          <h2>결과 확인</h2>
+          <p class="lede">체크박스가 상태대로 서고, 누르면 포커스를 옮기지 않은 채 행 키가 와야 한다.</p>
+        </header>
+        <div class="prose">
+          <p>라이브러리의 테스트가 이 규칙을 잠근다. 이 문서를 쓰면서 데모를 직접 실행해 보지는 않았다.</p>
+        </div>
+<div class="code" data-lang="cpp" data-src="tests/table_element_tests.cpp:596-625" data-path="tests/table_element_tests.cpp" data-start="596"><script type="text/plain">
+    luil::table_config config { make_config() };
+    config.check_column = u8"name";
+    config.check_state_of = [](const luil::virtual_list_item& row, std::size_t) {
+        return row.key == u8"row-a" ? luil::check_state::mixed : row.key == u8"row-b" ? luil::check_state::checked : luil::check_state::unchecked;
+    };
+    config.toggle_check = [](const std::u8string& row) { return luil::make_app_action(resize_end_intent { row }); };
+    const std::shared_ptr<const luil::ui_tree> tree { published(config) };
+    REQUIRE(tree->duplicate_ids().empty());
+
+    const luil::ui_element& mixed { find(*tree, { luil::ui_element_kind::check, part(u8"row-a") }) };
+    REQUIRE(mixed.accessibility().mixed);
+    REQUIRE(mixed.accessibility().name == u8"row-a");
+    REQUIRE(find(*tree, { luil::ui_element_kind::check, part(u8"row-b") }).accessibility().checked == true);
+    REQUIRE(mixed.tab_stop() == false);
+
+    luil::interaction_controller controller {};
+    controller.set_tree(tree);
+    const luil::rect_f box { mixed.bounds() };
+    static_cast<void>(controller.process(luil::pointer_pressed_event { box.x + 10.0f, box.y + box.height / 2.0f, luil::pointer_button::left, at(0) }));
+    const auto clicked { controller.process(luil::pointer_released_event { box.x + 10.0f, box.y + box.height / 2.0f, luil::pointer_button::left, at(5) }) };
+    REQUIRE(message_at<resize_end_intent>(clicked, 0) != nullptr);
+    REQUIRE(message_at<resize_end_intent>(clicked, 0)->column == u8"row-a");
+    REQUIRE(controller.snapshot().focused == luil::ui_element_id { luil::ui_element_kind::virtual_list, u8"files" });
+
+    // 본문이 Space를 실행 키로 쓰지 않으므로 Space는 커서 행의 체크다.
+    config.rows.cursor = u8"row-c";
+    controller.set_tree(published(config));
+    const auto spaced { controller.process(luil::key_pressed_event { luil::key_code::space, false, false, false, false, at(20) }) };
+    REQUIRE(message_at<resize_end_intent>(spaced, 0) != nullptr);
+    REQUIRE(message_at<resize_end_intent>(spaced, 0)->column == u8"row-c");
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><strong>상태.</strong> <code>check_state_of</code>가 <code>mixed</code>를 답한 행(<code>row-a</code>)의 체크박스는 <code>accessibility().mixed</code>이고, <code>checked</code>를 답한 행(<code>row-b</code>)은 <code>checked == true</code>다. 일부 체크박스의 이름은 행의 <code>label</code>이다. 자리표는 겹치지 않는다(<code>duplicate_ids()</code>가 빈다).</li>
+            <li><strong>Tab 자리가 아니다.</strong> <code>mixed.tab_stop() == false</code>다. 체크박스를 눌렀다 떼면 <code>toggle_check</code>가 만든 메시지가 오고, 포커스는 본문(<code>virtual_list</code>)에 남는다.</li>
+            <li><strong>Space.</strong> 본문이 Space를 실행 키로 쓰지 않으면 커서 행(<code>row-c</code>)의 <code>toggle_check</code>가 온다.</li>
+          </ul>
+        </div>
+        <div class="prose">
+          <p>체크박스가 서지 않거나 Space가 체크하지 않으면 <a class="xref" href="c-table.html#troubleshooting">테이블의 문제 해결 탭</a>의 "Space가 체크하지 않는다"를 본다. 작업대에서 누른 뒤 스테이지 수와 실행 취소 기록이 바뀌는지는 <code>tests/workbench_page_tests.cpp</code>가 앱 메시지를 직접 넣어 잠근다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head">
+          <h2>다음에 볼 것</h2>
+          <p class="lede">계층 위의 체크, 리스트 쪽 체크, 칸 안의 다른 컨트롤로 이어진다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="g-table-tree.html">트리 테이블 만들기</a> — 트리 열과 체크 열을 같은 열에 두고 폴더의 "일부"를 모은다.</li>
+            <li><a class="xref" href="g-choices-mixed.html">일부 켜짐이 있는 모두 선택 체크 만들기</a> — 자식의 상태를 모으는 <code>aggregate_check</code>.</li>
+            <li><a class="xref" href="g-lists-check.html">행마다 체크박스 달기</a> — 같은 열을 리스트의 입장에서 본 조리법.</li>
+            <li><a class="xref" href="g-table-cell.html">앱이 짓는 테이블 칸 만들기</a> — 체크박스 말고 다른 element를 칸에 넣는 법.</li>
+            <li><a class="xref" href="c-table.html#config">테이블의 설정</a> · <a class="xref" href="c-table.html#events">이벤트</a> · <a class="xref" href="c-table.html#keyboard">키보드·접근성</a> — <code>check_column</code>, 메시지가 나가는 자리, 키 표.</li>
+            <li><a class="xref" href="c-checkbox.html#usage">체크박스의 사용 예</a> — 세 상태 체크 자체.</li>
+          </ul>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

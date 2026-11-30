@@ -1,0 +1,391 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>텍스트 직접 그리기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — draw_text_block으로 element 안에서 레이블과 같은 규칙으로 텍스트를 그리고, 이미지 위 테두리, 레이아웃에서 잰 줄, caret·선택 질의(text_layout), element 없는 말줄임을 쓰는 법.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-text-display-draw">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>텍스트 직접 그리기</h1>
+      <p class="summary">element를 직접 짓거나 이미지 위에 텍스트를 얹을 때, 레이블과 같은 규칙으로 텍스트를 그린다. 다 하면 칸 가운데 한 줄, 테두리 두른 이미지 캡션, 레이아웃에서 잰 줄을 쥐는 element가 선다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-label.html">레이블</a> · <a class="xref" href="c-image.html">이미지</a></dd></div>
+        <div><dt>예제 소스</dt><dd><code>examples/demo/images_page.cpp</code> · <code>tests/text_block_tests.cpp</code> · <code>tests/text_layout_tests.cpp</code> · <code>tests/breadcrumb_tests.cpp</code></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="g-text-display-label.html">레이블 만들기</a> · <a class="xref" href="layout.html">레이아웃</a> · <a class="xref" href="rendering.html">그리기와 렌더러</a></dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head">
+          <h2>만들 것</h2>
+          <p class="lede">레이블이 쓰는 텍스트 도구를 element 안에서 직접 부른다. baseline과 정렬을 손으로 잴 일이 없다.</p>
+        </header>
+        <div class="prose">
+          <p>레이블(<code>label_element</code>)은 자기 칸에 텍스트를 그린다. 이미지 위에 캡션을 얹거나, 도형과 함께 텍스트를 그리는 element를 직접 지을 때는 레이블을 쓸 수 없다. 이때 레이블 안에서 도는 <code>draw_text_block</code>을 그대로 부른다. 레이블과 같은 줄 바꿈·말줄임·정렬 규칙이고 같은 폰트다.</p>
+        </div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>단계</th><th>만드는 것</th><th>쓰는 것</th></tr></thead>
+            <tbody>
+              <tr><td>1</td><td>상자 가운데에 서는 한 줄</td><td><code>draw_text_block</code></td></tr>
+              <tr><td>2</td><td>밝은 이미지 위에서도 읽히는, 테두리 두른 캡션</td><td><code>halo_color</code> · <code>halo_width</code></td></tr>
+              <tr><td>3</td><td>맞춤 칸에 서는 두 줄 설명 element</td><td><code>measure_text_block</code></td></tr>
+              <tr><td>4</td><td>caret 자리와 선택 사각형을 묻는 코드</td><td><code>text_layout</code></td></tr>
+              <tr><td>5</td><td>element 없이 줄이는 파일 경로</td><td><code>elide_text_start</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head">
+          <h2>준비할 것</h2>
+          <p class="lede">직접 그리는 element와 Skia 헤더, 그리고 두 가지 단위가 필요하다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><strong>헤더</strong>: <code>luil/ui/text_block.h</code>(<code>draw_text_block</code>·<code>measure_text_block</code>), <code>luil/ui/text_layout.h</code>(4단계), <code>luil/ui/draw_primitives.h</code>(5단계의 말줄임 도우미).</li>
+            <li><strong>직접 그리는 element</strong>: <code>ui_element</code>를 상속해 <code>arrange</code>와 <code>draw</code>를 덮어쓰는 element를 안다 (<a class="xref" href="rendering.html">그리기와 렌더러</a>). 이 가이드의 예는 그 두 함수 안에서 텍스트를 그린다.</li>
+            <li><strong>Skia 헤더</strong>: <code>draw_text_block</code>은 <code>SkPaint</code>를 받는다. 그리기 몸통은 Skia 헤더가 있는 빌드에서만 컴파일된다. 설명서의 컴파일 검사는 이 몸통을 건너뛴다.</li>
+            <li><strong>단위</strong>: 상자(<code>box</code>)와 돌려받는 자리는 물리 픽셀이고, 글자 크기·줄 높이·테두리 두께는 논리 픽셀이다. 4단계의 <code>text_layout_request</code>만 크기·폭·줄 높이가 모두 물리 픽셀이다 (<a class="xref" href="layout.html">레이아웃</a>).</li>
+            <li>레이블의 설정을 먼저 알면 쉽다. <code>text_block_style</code>이 <code>label_config</code>의 텍스트 설정과 같은 칸을 갖는다 (<a class="xref" href="g-text-display-label.html">레이블 만들기</a>).</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head">
+          <h2>단계</h2>
+          <p class="lede">한 줄을 그리는 데서 줄을 재는 데로, 그다음 위치 질의와 말줄임으로 간다.</p>
+        </header>
+
+        <h3>1. 칸 가운데에 한 줄을 그린다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/images_page.cpp:100-105" data-path="examples/demo/images_page.cpp" data-start="100"><script type="text/plain">
+        // 칸 가운데에 한 줄을 그린다. 좁은 칸에서는 자른 글의 폭으로 가운데 둔다 (`draw_text_block`).
+        void draw_centered_line(luil::draw_context& context, const std::u8string_view text, const luil::rect_f& box, const float font_size, const SkPaint& paint)
+        {
+            const luil::text_block_style style { .font = { .size = font_size }, .align = luil::text_align::center };
+            static_cast<void>(luil::draw_text_block(context, text, box, style, paint));
+        }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>text_block_style</code>에 글자 크기와 정렬을 적고 <code>draw_text_block(context, text, box, style, paint)</code>를 부른다. 이 다섯 인자 꼴은 줄을 그리는 자리에서 접는다.</li>
+            <li>상자(<code>box</code>)와 돌려받는 자리는 물리 픽셀이고, 글자 크기·줄 높이·테두리 두께는 논리 픽셀이다.</li>
+            <li>좁은 칸에서는 줄인 텍스트의 폭으로 가운데에 둔다.</li>
+            <li>한 줄을 세로 가운데에 둘 때는 상자 높이로 baseline을 잡는다. 한 줄 레이블이 그리는 자리 그대로다.</li>
+            <li>돌려받는 값은 그린 텍스트가 차지한 자리다. 텍스트 뒤에 바탕을 깔거나 옆에 다른 그림을 이을 때 쓴다. 텍스트가 비면 상자 왼쪽 위의 빈 자리다.</li>
+          </ul>
+        </div>
+
+        <h3>2. 이미지 위의 텍스트에 테두리를 두른다</h3>
+        <div class="walk side">
+          <div class="code" data-lang="cpp" data-src="examples/demo/images_page.cpp:107-145" data-path="examples/demo/images_page.cpp" data-start="107"><script type="text/plain">
+        // 그림 위에 얹는 이름이다. 그림이 밝든 어둡든 읽히도록 글자에 바탕색 테두리를 두른다.
+        //  - 칸에 바탕을 까는 label은 그림을 가린다. 직접 그리는 글(`draw_text_block`)은 글자 둘레만 덮는다.
+        //  - 테두리는 불투명하게 칠한다. 반투명이면 이웃 글자의 테두리가 겹친 자리만 짙어진다.
+        class picture_caption_element final : public luil::ui_element
+        {
+        public:
+            picture_caption_element(luil::ui_element_id id, std::u8string caption)
+                : ui_element { std::move(id) }
+                , caption_ { std::move(caption) }
+            {
+            }
+
+            void arrange(const luil::arrange_context& context) override
+            {
+                set_bounds(context.slot);
+            }
+
+            void draw(luil::draw_context& context, const luil::interaction_snapshot& interaction) const override
+            {
+                static_cast<void>(interaction);
+                const float scale { context.scale > 0.0f ? context.scale : 1.0f };
+                const float padding { 10.0f * scale };
+                const luil::rect_f box { bounds() };
+                const luil::text_block_style style {
+                    .font = { .size = 13.0f, .weight = luil::font_weight::bold },
+                    .align = luil::text_align::center,
+                    .vertical = luil::text_vertical_align::bottom,
+                    .wrap = true,
+                    .max_lines = 2,
+                    .halo_color = context.palette.window_background,
+                    .halo_width = 2.0f,
+                };
+                const luil::rect_f area { box.x + padding, box.y + padding, box.width - padding * 2.0f, box.height - padding * 2.0f };
+                static_cast<void>(luil::draw_text_block(context, caption_, area, style, luil::solid_paint(context.palette.primary_foreground)));
+            }
+
+        private:
+            std::u8string caption_ {};
+        };
+</script></div>
+          <ol class="walk-steps-src">
+            <li data-lines="107-109" data-title="왜 레이블이 아닌가">레이블의 바탕은 칸 전체를 덮어 이미지를 가린다. 직접 그리는 텍스트는 글자 둘레만 덮는다.</li>
+            <li data-lines="119-122" data-title="레이아웃">자리만 받는다. 줄은 그리기가 접는다 (다섯 인자 overload).</li>
+            <li data-lines="130-138" data-title="텍스트를 놓는 규칙">굵게 13, 가운데, 아래에서부터 쌓기, 두 줄까지, 창 바탕색 테두리 2 논리 픽셀이다. 테두리는 모든 줄에 먼저 칠하고 글자를 얹는다. 획은 바깥 두께의 두 배, 둥근 이음이다.</li>
+            <li data-lines="139-140" data-title="그리기">여백을 뺀 상자에 그린다. 정책 칸이 비었으므로 그리기 문맥의 <code>draw_context::wrap_policy</code>로 접는다.</li>
+          </ol>
+        </div>
+        <div class="prose">
+          <ul>
+            <li>테두리는 불투명하게 칠한다. 반투명이면 이웃 글자의 테두리가 겹친 자리만 짙어진다 (예제 주석).</li>
+            <li><code>halo_width</code>가 0이거나 <code>halo_color</code>가 완전히 투명하면 테두리를 두르지 않는다.</li>
+            <li>상자는 자르지 않는다. 높이가 모자라면 <code>max_lines</code>로 줄을 막는다.</li>
+          </ul>
+        </div>
+
+        <h3>3. 레이아웃에서 잰 줄로 그린다</h3>
+        <div class="prose">
+          <p>칸 높이를 레이아웃이 정해야 하면(맞춤 칸, 스크롤 뷰의 내용 높이) 레이아웃 쪽에서 <code>measure_text_block</code>으로 줄을 잰다. 그리기는 잰 줄을 받는 여섯 인자 <code>draw_text_block</code>으로 한다. 그러면 그리기마다 줄을 다시 접지 않는다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-label="잰 줄을 쥐는 element (직접 작성)" data-compile="pre-measured"><script type="text/plain">
+// 이미지 아래 두 줄 설명을 직접 그리는 element의 레이아웃 쪽이다.
+class caption_element final : public luil::ui_element
+{
+public:
+    caption_element(luil::ui_element_id id, std::u8string text)
+        : ui_element { std::move(id) }
+        , text_ { std::move(text) }
+    {
+    }
+
+    // 맞춤 칸(add_fit)이 묻는다. 폭과 돌려주는 크기는 논리 픽셀이다.
+    [[nodiscard]] std::optional<luil::size_f> preferred_size(const luil::measure_context& context, const float available_width) const override
+    {
+        const luil::text_block_layout measured { luil::measure_text_block(context, text_, style_, available_width) };
+        return luil::size_f { available_width, std::max(measured.height, luil::text_block_line_height(style_)) };
+    }
+
+    // 받은 자리는 물리 픽셀이다. 배율로 나눠 논리 폭으로 재고, 잰 줄을 쥔다 — 그리기마다 다시 접지 않는다.
+    void arrange(const luil::arrange_context& context) override
+    {
+        set_bounds(context.slot);
+        const float scale { context.scale > 0.0f ? context.scale : 1.0f };
+        layout_ = luil::measure_text_block(context.measure(), text_, style_, context.slot.width / scale);
+    }
+
+    // 몸통은 아래 조각이다 (Skia의 SkPaint 정의가 필요하다).
+    void draw(luil::draw_context& context, const luil::interaction_snapshot& interaction) const override;
+
+private:
+    std::u8string text_ {};
+    luil::text_block_style style_ { .font = { .size = 12.0f }, .vertical = luil::text_vertical_align::top, .wrap = true, .max_lines = 2 };
+    luil::text_block_layout layout_ {};
+};
+</script></div>
+        <script type="text/plain" id="pre-measured" data-prelude>
+#include "luil/ui/text_block.h"
+#include <algorithm>
+#include <optional>
+#include <string>
+#include <utility>
+namespace sample {
+/*SAMPLE*/
+}
+</script>
+        <div class="code" data-lang="cpp" data-label="그리기 몸통 (직접 작성 · Skia 헤더 필요)"><script type="text/plain">
+void caption_element::draw(luil::draw_context& context, const luil::interaction_snapshot&) const
+{
+    static_cast<void>(luil::draw_text_block(context, text_, bounds(), style_, luil::solid_paint(context.palette.secondary_foreground), layout_));
+}
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>그리기 몸통은 <code>SkPaint</code> 값을 만들어서 Skia 헤더가 있는 빌드에서만 컴파일된다. 이 설명서의 컴파일 검사 밖이다.</li>
+            <li>레이블이 같은 꼴이다. 레이아웃에서 <code>measure_wrap</code>으로 줄을 쥐고(<code>src/ui/label_element.cpp</code> 58~66행), 그 줄로 여섯 인자 <code>draw_text_block</code>을 부른다(93~94행).</li>
+            <li>측정 문맥에 측정기를 넣었으면(테스트) 그것이 굵기·기울임·<code>face</code>보다 앞선다. 앱 폰트(<code>typeface</code>)만은 그 폰트로 잰다.</li>
+            <li>줄 나눔 정책은 길마다 읽는 곳이 다르다. 잴 때(<code>measure_text_block</code>)는 측정 문맥의 스타일에서, 줄 없이 그릴 때(다섯 인자)는 그리기 문맥의 <code>draw_context::wrap_policy</code>에서 읽는다. 잰 줄로 그리는 길(여섯 인자)은 정책을 읽지 않는다.</li>
+          </ul>
+        </div>
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/text_block.h:93-109" data-path="include/luil/ui/text_block.h" data-start="93"><script type="text/plain">
+    // 상자에 놓은 글의 줄이다 (`measure_text_block`).
+    struct text_block_layout
+    {
+        // 보이는 줄마다의 원문 byte 구간이다. 말줄임한 마지막 줄은 남은 글 전체의 구간이다.
+        struct line
+        {
+            std::size_t begin { 0 };
+            std::size_t end { 0 };
+        };
+        std::vector<line> lines {};
+        // 넘쳐서 줄였다 (한 줄이면 폭, 여러 줄이면 `max_lines`).
+        bool truncated { false };
+        // 가장 넓은 줄의 폭이다. 줄였으면 받은 폭이다.
+        float width { 0.0f };
+        // 보이는 줄 높이의 합이다.
+        float height { 0.0f };
+    };
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>text_block_layout</code>의 줄 구간은 원문 byte다. 말줄임한 마지막 줄은 남은 텍스트 전체의 구간이다.</li>
+            <li>높이는 줄 수 × 줄 높이다. 기본 줄 높이는 레이블 한 줄(<code>text_block_line_height</code>)이고, <code>line_height</code>를 정하면 그 높이다.</li>
+            <li>폭은 가장 넓은 줄의 폭이고, 줄였으면 받은 폭이다. 빈 텍스트는 줄도 높이도 없다.</li>
+          </ul>
+        </div>
+
+        <h3>4. caret과 선택 사각형을 묻는다</h3>
+        <div class="code" data-lang="cpp" data-src="tests/text_layout_tests.cpp:41-59" data-path="tests/text_layout_tests.cpp" data-start="41"><script type="text/plain">
+TEST_CASE("Soft wraps distinguish upstream carets and split selections across the same rows", "[ui][text-layout]")
+{
+    const auto layout { luil::make_text_layout({ .text = u8"abcde", .width = 20.0f, .wrap = true, .line_height = 10.0f }, cells) };
+    REQUIRE(layout.lines().size() == 3);
+    REQUIRE(layout.lines()[0].end == 2);
+    REQUIRE(layout.lines()[1].begin == 2);
+    REQUIRE(layout.caret_rect(2, true).x == 20.0f);
+    REQUIRE(layout.caret_rect(2, true).y == 0.0f);
+    REQUIRE(layout.caret_rect(2).x == 0.0f);
+    REQUIRE(layout.caret_rect(2).y == 10.0f);
+    REQUIRE(layout.hit_test({ 20.0f, 1.0f }) == luil::text_caret_position { 2, true });
+    REQUIRE(layout.hit_test({ 0.0f, 11.0f }) == luil::text_caret_position { 2, false });
+    const auto selection { layout.selection_rects(1, 4) };
+    REQUIRE(selection.size() == 2);
+    REQUIRE(selection[0].x == 10.0f);
+    REQUIRE(selection[0].width == 10.0f);
+    REQUIRE(selection[1].x == 0.0f);
+    REQUIRE(selection[1].width == 20.0f);
+}
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>text_layout</code>은 caret 자리·<code>hit_test</code>·선택 사각형을 묻는 불변 레이아웃 값이다. 텍스트를 그리는 element의 아래층이다.</li>
+            <li>요청의 크기·폭·줄 높이는 <strong>물리 픽셀</strong>이다. 배율과 시스템 글자 크기는 부르는 쪽이 곱해 넘긴다. offset은 UTF-8 byte이고 caret은 글자소 경계에만 선다 (<a class="xref" href="text.html#s3">caret은 글자소로 움직인다</a>).</li>
+            <li>자동으로 접은 경계(이 테스트의 offset 2)는 caret 자리가 둘이다. <code>upstream = true</code>면 윗줄 끝이고, <code>hit_test</code>도 윗줄 끝을 누르면 <code>upstream</code>을 돌려준다.</li>
+            <li><code>selection_rects</code>는 줄마다 사각형 하나다. 줄 끝의 <code>\n</code>까지 선택하면 그 줄 사각형의 오른쪽에 글자 크기의 1/3을 더해 개행 표시를 한다. 자동으로 접힌 줄에는 더하지 않는다.</li>
+            <li>측정기를 받는 overload(<code>make_text_layout(request, measurer)</code>)는 기하만 짓는다. backend는 <code>text_layout_backend::measured</code>이고 <strong>그릴 수 없다</strong>. 그리려면 측정기 없는 <code>make_text_layout(request)</code>로 짓고 <code>draw_text_layout</code>을 부른다. 이 길은 설정된 UI·코드 폰트로 짓고 프로세스 공용 cache(16 MiB·512항목)에 넣는다.</li>
+            <li>폰트·언어·대체 설정이 바뀌면 <code>invalidate_text_layouts</code>가 revision을 올린다. 다음 레이아웃부터 새 설정이고, 이미 지은 값은 그대로다.</li>
+          </ul>
+        </div>
+
+        <h3>5. element 없이 말줄임한다</h3>
+        <div class="code" data-lang="cpp" data-src="tests/breadcrumb_tests.cpp:144-165" data-path="tests/breadcrumb_tests.cpp" data-start="144"><script type="text/plain">
+TEST_CASE("Start elision keeps the end of a path on a grapheme boundary", "[ui][breadcrumb][elide]")
+{
+    const SkFont font { luil::configured_ui_typeface(), 12.0f };
+    const std::u8string path { u8"C:\\Users\\someone\\Documents\\report.txt" };
+    // 넉넉하면 그대로다.
+    REQUIRE(luil::elide_text_start(path, 10000.0f, font) == path);
+    const float narrow { luil::measure_text(u8"…report.txt", font) + 0.5f };
+    const std::u8string elided { luil::elide_text_start(path, narrow, font) };
+    REQUIRE(elided.starts_with(u8"…"));
+    REQUIRE(elided.ends_with(u8"report.txt"));
+    REQUIRE(luil::measure_text(elided, font) <= narrow);
+    // 조합형 한글 끝을 남겨도 글자소를 가르지 않는다.
+    std::u8string hangul {};
+    for (int index { 0 }; index < 10; ++index)
+        hangul += u8"\u1112\u1161\u11AB";
+    const std::u8string tail { luil::elide_text_start(hangul, luil::measure_text(hangul, font) / 2.0f, font) };
+    const std::u8string_view kept { std::u8string_view { tail }.substr(std::u8string_view { u8"…" }.size()) };
+    const std::vector<std::size_t> boundaries { luil::text::grapheme_boundaries(hangul) };
+    REQUIRE(std::find(boundaries.begin(), boundaries.end(), hangul.size() - kept.size()) != boundaries.end());
+    // `…`조차 들어가지 않으면 빈 값이다.
+    REQUIRE(luil::elide_text_start(path, 1.0f, font).empty());
+}
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>elide_text</code>·<code>elide_text_middle</code>·<code>elide_text_start</code>는 공개 도우미다. 폭 안에 들어가는 가장 긴 텍스트를 돌려준다. 넉넉하면 그대로이고, <code>…</code>조차 들어가지 않으면 빈 값이다.</li>
+            <li>자르는 자리는 글자소 경계다. 이 테스트가 조합형 한글의 끝을 남겨도 글자소를 가르지 않는 것을 잠근다.</li>
+            <li>직접 그리는 element라면 <code>SkFont</code>를 <code>make_text_font(context, font)</code>로 얻는다. <code>size * scale</code>로 손수 지은 폰트는 시스템 글자 크기를 놓친다.</li>
+            <li>이 테스트가 쓰는 <code>configured_ui_typeface</code>는 내부 헤더(<code>src/host/font_registry.h</code>)의 함수라 앱 API가 아니다. 앱은 위의 <code>make_text_font</code>로 폰트를 얻는다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head">
+          <h2>결과 확인</h2>
+          <p class="lede">해 볼 것은 코드에서 읽은 동작이고, 테스트가 잠근 값은 따로 적는다.</p>
+        </header>
+        <h3>해 볼 것</h3>
+        <div class="prose">
+          <p>이 설명서를 쓰면서 앱을 돌려 보지는 않았다. 아래는 코드와 예제 주석에서 읽은 동작이다.</p>
+          <ul>
+            <li>2단계의 캡션은 글자 둘레에 창 바탕색 테두리가 선다. 예제 주석은 이미지가 밝든 어둡든 읽히게 하려는 것이라고 적는다. 레이블의 바탕과 달리 이미지를 가리지 않고 글자 둘레만 덮는다.</li>
+            <li>3단계의 element를 맞춤 칸에 넣는다. 칸 높이가 접힌 줄 수에 맞고, 두 줄을 넘으면 마지막 줄의 끝이 <code>…</code>로 줄어든다. 그리기마다 줄을 다시 접지 않는다.</li>
+          </ul>
+        </div>
+        <h3>테스트가 잠근 것</h3>
+        <div class="code" data-lang="cpp" data-src="tests/text_block_tests.cpp:55-81" data-path="tests/text_block_tests.cpp" data-start="55"><script type="text/plain">
+TEST_CASE("A text block wraps like a label and keeps its sizes in logical pixels", "[ui][text-block]")
+{
+    luil::text_block_style style {};
+    style.wrap = true;
+    style.max_lines = 2;
+    const std::u8string text { u8"alpha beta gamma delta epsilon zeta" };
+    const luil::label_config label { .text = text, .font_size = 12.0f, .wrap = true, .max_lines = 2 };
+
+    // 기본 줄 높이는 label의 한 줄이고, 배율과 상관없이 같은 자리에서 바꾼다.
+    REQUIRE(luil::text_block_line_height(style) == luil::label_element::height_for(label));
+    for (const float scale : { 1.0f, 1.5f, 2.0f })
+    {
+        const luil::text_block_layout block { luil::measure_text_block(context_at(scale), text, style, 70.0f) };
+        const luil::label_wrap wrapped { luil::label_element::measure_wrap(label, context_at(scale), 70.0f) };
+        REQUIRE(block.lines.size() == 2u);
+        REQUIRE(block.truncated);
+        REQUIRE(block.lines.back().end == text.size());
+        REQUIRE(block.width == 70.0f);
+        REQUIRE(block.height == 2.0f * luil::text_block_line_height(style));
+        REQUIRE(wrapped.lines.size() == block.lines.size());
+        REQUIRE(wrapped.lines[0].end == block.lines[0].end);
+    }
+
+    // 줄 높이를 정하면 그 높이로 쌓는다.
+    style.line_height = 30.0f;
+    REQUIRE(luil::measure_text_block(context_at(1.0f), text, style, 70.0f).height == 60.0f);
+}
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><strong>레이블과 같은 줄</strong>: 같은 텍스트·폭 70에서 <code>measure_text_block</code>과 <code>label_element::measure_wrap</code>이 같은 줄 수와 같은 첫 줄 끝을 준다. 배율 1·1.5·2에서 모두 그렇다. 줄 높이를 30으로 정하면 높이가 60이다.</li>
+            <li><strong>한 줄</strong>: 폭이 넉넉하면 한 줄이고 폭은 텍스트의 자연 폭이다. 넘치면 <code>truncated</code>이고 폭은 받은 폭이다. 빈 텍스트는 줄도 높이도 없다 (<code>tests/text_block_tests.cpp:33-53</code>).</li>
+            <li><strong>여백</strong>: 레이블의 여백은 접는 폭에서 빠진다. 여백 10인 레이블이 90 칸에서 하는 일은, 여백 없이 70을 받은 텍스트와 같다 (<code>tests/text_block_tests.cpp:83-93</code>).</li>
+            <li><strong>어긋난 줄 구간</strong>: 앱이 건넨 줄 구간이 텍스트보다 길어도 텍스트 밖을 읽지 않는다. 빈 텍스트를 그리면 상자 왼쪽 위의 빈 자리(폭 0)를 돌려준다 (<code>tests/text_block_tests.cpp:95-118</code>).</li>
+            <li><strong>정책을 읽는 길</strong>: 같은 텍스트가 측정 문맥의 스타일에 따라 3줄이나 4줄이 되고, 칸에 적은 정책이 스타일보다 앞선다. 채우지 않은 그리기 문맥의 정책은 기본 <code>hangul_words</code>이고, 팔레트와 배율만 바꾼 문맥이 정책을 옮긴다 (<code>tests/wrap_policy_tests.cpp:192-217</code>).</li>
+            <li><strong>caret</strong>: 위 4단계 테스트에서 offset 2의 caret이 윗줄 끝(x 20, y 0)과 아랫줄 머리(x 0, y 10)로 갈리고, 선택 1~4는 두 줄의 사각형 둘(x 10·폭 10, x 0·폭 20)이다. 선택한 <code>\n</code> 표시가 글자 크기를 따르는 것도 테스트가 있다 (<code>tests/text_layout_tests.cpp:162-168</code>).</li>
+          </ul>
+          <p>테두리 두른 캡션이 실제로 어떻게 보이는지, 맞춤 칸에서 높이가 맞는지는 앱을 돌려 확인하지 않았다. 이미지 위 텍스트가 이웃을 덮거나 잘리면 <a class="xref" href="c-label.html#troubleshooting">레이블 — 문제 해결</a>의 목록을 먼저 본다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head">
+          <h2>다음에 볼 것</h2>
+          <p class="lede">설정 전체와 이어지는 가이드다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="c-label.html#config">레이블 — 설정</a>: <code>text_block_style</code>의 모든 칸과 줄 바꿈·말줄임 규칙.</li>
+            <li><a class="xref" href="g-text-display-label.html">레이블 만들기</a>: 같은 규칙을 칸 하나가 쓰는 길.</li>
+            <li><a class="xref" href="g-text-display-fonts.html">앱 폰트 등록하고 글자 크기 따르기</a>: <code>text_font::typeface</code>에 줄 앱 폰트와 시스템 글자 크기.</li>
+            <li><a class="xref" href="c-image.html">이미지</a>: 캡션을 얹을 이미지 element.</li>
+            <li><a class="xref" href="text.html">텍스트 처리</a>: 글자소·caret·줄 바꿈의 원리. <a class="xref" href="rendering.html">그리기와 렌더러</a>: <code>draw_frame</code>과 층 순서.</li>
+          </ul>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

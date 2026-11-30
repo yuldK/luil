@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>접이식 섹션(group) 만들기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — 제목 줄을 눌러 접고 펴는 group_element를 짓는다. 접힘을 앱 상태로 들고, 클릭과 보조 기술의 Expand·Collapse를 절대 메시지 하나로 받는 법.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-containers-group">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>접이식 섹션(group) 만들기</h1>
+      <p class="summary">제목 줄을 누르면 접히고 펴지는 섹션을 짓는다. 접힘은 앱이 들고, 섹션은 제목 줄의 클릭과 보조 기술의 Expand·Collapse를 같은 절대 메시지 하나로 알린다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-expander.html">익스팬더</a> · <a class="xref" href="c-radio-group.html">라디오 그룹</a> · <a class="xref" href="c-stack.html">스택</a></dd></div>
+        <div><dt>예제 소스</dt><dd><code>examples/demo/groups_page.cpp</code> · <code>examples/widgets/choices_section.cpp</code></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="c-expander.html#overview">접힘은 앱 상태, 섹션은 그리고 알릴 뿐이다</a></dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head">
+          <h2>만들 것</h2>
+          <p class="lede">제목 "음료 선택" 아래에 라디오 그룹이 든 접이식 섹션이다. 제목 줄을 누르면 내용이 사라지고, 다시 누르면 돌아온다.</p>
+        </header>
+        <figure class="c-preview g-preview"><img data-preview="expander" alt="luil이 그린 접이식 섹션 둘. 위의 '글자' 섹션은 펼쳐져 제목 줄 아래에 내용 두 줄이 보이고, 아래의 '고급 설정' 섹션은 접혀 제목 줄만 남아 있다. 두 섹션 모두 얇은 둥근 테두리로 둘러싸여 있다." width="320" height="180"></figure>
+        <div class="prose">
+          <p>위 그림은 같은 컴포넌트가 펼친 상태와 접힌 상태로 선 모습이다. 섹션은 둘레에 1 논리 픽셀 테두리를 긋고 바탕은 칠하지 않는다. 제목 줄은 높이 28이고, 왼쪽에 펼침 화살표(접히면 오른쪽, 펼치면 아래쪽)와 제목이 선다. 접힌 섹션은 제목 줄만 남아 높이가 28이다.</p>
+          <p>이 가이드의 섹션은 세 가지를 한다. 제목 줄을 누르면 접힌다. 보조 기술이 펼치거나 접을 수 있다. 접혀 있는 동안 내용은 tree에서 아예 없어 보이지도 눌리지도 않는다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head">
+          <h2>준비할 것</h2>
+          <p class="lede">접힘 상태 하나, 목표 상태를 싣는 메시지 하나, 내용의 높이가 있으면 된다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><strong>헤더.</strong> <code>luil/ui/group_element.h</code>(<code>group_config</code>), 내용을 담을 <code>luil/ui/stack_element.h</code>, 예제의 내용인 <code>luil/ui/choice_group_element.h</code>.</li>
+            <li><strong>앱 상태.</strong> 접혔는지(<code>advanced_collapsed_</code>) 하나다. 섹션은 frame마다 새로 지어지므로 요소가 접힘을 기억할 수 없다. 접혀 있던 동안 내용 안의 값(고른 항목, 입력 중 텍스트)도 앱 상태에 둔다. 접히면 내용이 tree에서 사라지기 때문이다.</li>
+            <li><strong>메시지.</strong> "접힘을 이 상태로 하라"는 절대 메시지다. 지금 값을 뒤집으라는 메시지가 아니다.</li>
+            <li><strong>내용의 높이.</strong> 섹션은 내용을 재지 않는다. 펼쳤을 때의 내용 높이를 담는 쪽이 <code>content_height</code>로 준다. 라디오 그룹은 정적 함수 <code>height_for</code>로 높이를 알려 준다.</li>
+            <li><strong>id.</strong> 같은 화면의 섹션은 <code>owner</code>가 서로 달라야 한다. 같은 <code>owner</code>를 두 섹션에 주면 id가 겹친다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head">
+          <h2>단계</h2>
+          <p class="lede">상태와 메시지를 정하고, 내용과 높이를 만든 뒤, 섹션을 설정해 스택 칸에 담는다.</p>
+        </header>
+
+        <h3>1. 접힘을 앱 상태로 두고 절대 메시지를 정한다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/groups_page.h:9-16" data-path="examples/demo/groups_page.h" data-start="9"><script type="text/plain">
+    // --- 이 페이지의 메시지 ---
+    // 접이식 섹션의 목표 접힘 상태다.
+    // 절대 상태를 실으면 factory 하나로 제목 줄 클릭과 보조 기술의
+    // Expand·Collapse가 함께 선다 (뒤집기 메시지는 겹치면 도로 뒤집힌다).
+    struct group_collapse_intent
+    {
+        bool collapsed { false };
+    };
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/groups_page.h:35" data-path="examples/demo/groups_page.h" data-start="35"><script type="text/plain">
+        bool advanced_collapsed_ { false };
+</script></div>
+        <div class="prose">
+          <p>메시지는 목표 접힘 상태(<code>collapsed</code>) 하나를 싣는다. 절대 상태를 실으면 factory 하나로 제목 줄 클릭과 보조 기술의 Expand·Collapse가 함께 선다. 뒤집기 메시지는 오래된 발행본을 본 같은 명령이 겹쳐 오면 도로 뒤집힌다.</p>
+        </div>
+
+        <h3>2. handle에서 목표 값을 상태에 넣는다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/groups_page.cpp:11-17" data-path="examples/demo/groups_page.cpp" data-start="11"><script type="text/plain">
+    bool groups_page::handle(const luil::app_message& message)
+    {
+        if (const auto* const collapse { message.get<group_collapse_intent>() }; collapse != nullptr)
+        {
+            advanced_collapsed_ = collapse->collapsed;
+            return true;
+        }
+</script></div>
+        <div class="prose">
+          <p>메시지에 실린 값을 그대로 넣는다. 지금 값을 뒤집지 않는다. 같은 메시지가 두 번 와도 상태는 같다.</p>
+        </div>
+
+        <h3>3. 내용을 짓고 높이를 센다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/groups_page.cpp:37-51" data-path="examples/demo/groups_page.cpp" data-start="37"><script type="text/plain">
+        // 라디오 묶음이다: 접이식 섹션의 내용으로 넣는다.
+        luil::choice_group_config coffee {};
+        coffee.owner = u8"coffee";
+        coffee.style = luil::choice_style::radio;
+        coffee.items = { { u8"latte", u8"라떼" }, { u8"mocha", u8"모카" }, { u8"drip", u8"드립" } };
+        coffee.selected = coffee_;
+        coffee.select = [](const std::u8string& value) { return luil::make_app_action(coffee_intent { value }); };
+        // 묶음의 이름이 「무엇을 고르는 중인가」다. 화면의 머리글과 같은 말을 적는다.
+        coffee.name = u8"음료";
+        const float coffee_height { luil::choice_group_element::height_for(coffee) };
+
+        luil::stack_config inner_config {};
+        inner_config.padding = luil::edge_insets::all(8.0f);
+        auto inner { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"group-inner" }, inner_config) };
+        inner->add(std::make_unique<luil::choice_group_element>(std::move(coffee)), coffee_height);
+</script></div>
+        <div class="prose">
+          <p>내용은 안쪽 여백(8)이 있는 스택이고 라디오 그룹(<code>choice_group_element</code>) 하나가 든다. 그룹 자체는 여백을 두지 않는다. 내용이 테두리에 붙지 않게 하려면 내용 스택의 <code>padding</code>으로 준다. 라디오 그룹의 높이는 <code>height_for</code>로 얻는다. 라디오 그룹을 짓는 법은 <a class="xref" href="g-choices-radio.html">라디오 그룹 만들기</a>에 있다.</p>
+        </div>
+
+        <h3>4. 섹션을 설정해 만든다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/groups_page.cpp:53-62" data-path="examples/demo/groups_page.cpp" data-start="53"><script type="text/plain">
+        luil::group_config advanced {};
+        advanced.owner = u8"advanced";
+        advanced.title = u8"음료 선택 (제목 줄을 누르면 접힌다)";
+        advanced.collapsed = advanced_collapsed_;
+        advanced.content_height = coffee_height + 16.0f;
+        // 절대 메시지 하나로 제목 줄 클릭(지금 상태의 반대)과 보조 기술의
+        // Expand·Collapse가 함께 선다.
+        advanced.set_collapsed = [](const bool collapsed) { return luil::make_app_action(group_collapse_intent { collapsed }); };
+        const float group_height { luil::group_element::height_for(advanced) };
+        auto group { std::make_unique<luil::group_element>(std::move(advanced), std::move(inner)) };
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>collapsed</code>에 앱 상태를 넘기고, <code>set_collapsed</code>에 절대 메시지를 만드는 factory를 준다. 이 하나로 제목 줄 클릭(지금 상태의 반대를 실은 메시지)과 보조 기술의 Expand·Collapse가 함께 선다.</li>
+            <li><code>content_height</code>는 펼쳤을 때의 내용 높이다. 예제는 라디오 그룹 높이에 내용 스택의 위아래 여백 8 × 2를 더한다.</li>
+            <li>섹션의 전체 높이는 <code>group_element::height_for(설정)</code>이 답한다. 28(제목 줄)에 접혔으면 0, 아니면 <code>content_height</code>를 더한 값이다.</li>
+            <li>내용은 생성자의 둘째 인자로 넘긴다. 접혀 있으면 섹션은 내용을 tree에 넣지 않고 버린다. 그래서 보이지 않는 내용이 눌리는 일이 없다.</li>
+            <li><code>owner</code>는 섹션과 제목 줄의 id를 짓는다. 섹션 id는 <code>{ group, owner }</code>, 제목 줄 id는 <code>{ group_header, owner }</code>다.</li>
+          </ul>
+        </div>
+
+        <h3>5. 섹션을 칸 길이 height_for로 스택에 담는다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/groups_page.cpp:74-80" data-path="examples/demo/groups_page.cpp" data-start="74"><script type="text/plain">
+        luil::stack_config config {};
+        config.padding = luil::edge_insets::all(24.0f);
+        auto column { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"groups" }, config) };
+        column->add(
+            make_label(luil::ui_element_id { kind_text, u8"groups-hint" }, u8"접힌 그룹의 내용은 tree에 없어 보이지도 눌리지도 않는다.", 11.0f, luil::label_color_role::dim), 18.0f);
+        column->add_gap(10.0f);
+        column->add(std::move(group), group_height);
+</script></div>
+        <div class="prose">
+          <p>섹션은 받은 slot의 높이를 무시하고 자기 상태의 높이(<code>height_for</code> × 배율)를 갖는다. 그래서 담는 쪽이 같은 값을 스택 칸 길이로 써야 한다. 접으면 칸 길이가 28로 줄고 다음 frame의 스택이 뒤의 항목을 위로 당긴다.</p>
+        </div>
+
+        <h3>6. 접혀 있으면 내용으로 nullptr를 넘긴다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/widgets/choices_section.cpp:39-48" data-path="examples/widgets/choices_section.cpp" data-start="39"><script type="text/plain">
+        // 접이식 그룹: 접힘 상태와 내용 높이를 설정으로 받는다.
+        // 접혀 있으면 내용이 tree에 들어가지 않아 보이지도 눌리지도 않는다.
+        luil::group_config advanced {};
+        advanced.owner = u8"choices";
+        advanced.title = state.choices_collapsed ? u8"과일 고르기 (접힘 — 눌러서 펼친다)" : u8"과일 고르기";
+        advanced.collapsed = state.choices_collapsed;
+        advanced.toggle = luil::make_message_action(collapse_intent {});
+        advanced.content_height = fruit_height;
+        const float group_height { luil::group_element::height_for(advanced) };
+        auto group { std::make_unique<luil::group_element>(advanced, state.choices_collapsed ? nullptr : std::move(fruit_group)) };
+</script></div>
+        <div class="prose">
+          <p>접힌 섹션은 어차피 내용을 버리므로 접혀 있을 때는 <code>nullptr</code>를 넘겨도 된다. 이 위젯 예제는 접히면 <code>nullptr</code>를 넘기지만 내용 그룹(<code>fruit_group</code>)을 앞에서 이미 지어 두었다. 그래서 짓는 비용은 줄지 않는다. 비용까지 아끼려면 접히지 않았을 때만 내용을 짓는다. <a class="xref" href="c-expander.html#usage">익스팬더의 아코디언 예</a>가 그 꼴이다.</p>
+        </div>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">토글만 주면 보조 기술이 접지 못한다</span>위 위젯 예제는 <code>set_collapsed</code> 대신 <code>toggle</code>만 준다. 클릭으로는 접히지만 보조 기술의 Expand·Collapse가 거절된다. 그 길은 절대 메시지 <code>set_collapsed</code>만 탄다. <code>toggle</code>은 "뒤집어라"는 메시지를 이미 가진 앱의 자리다. 둘 다 주면 제목 줄 클릭은 <code>toggle</code>이 이기고, 둘 다 없으면 제목 줄이 눌리지 않는다. 자세한 표는 <a class="xref" href="c-expander.html#usage">익스팬더의 사용 예</a>에 있다.</div></div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head">
+          <h2>결과 확인</h2>
+          <p class="lede">높이가 접힘 상태를 따르는지, 접힌 내용이 tree에 없는지, 보조 기술의 명령이 절대 메시지로 가는지 테스트로 본다.</p>
+        </header>
+        <div class="code" data-lang="cpp" data-src="tests/group_element_tests.cpp:40-75" data-path="tests/group_element_tests.cpp" data-start="40"><script type="text/plain">
+TEST_CASE("A group's height follows its collapse state", "[ui][group]")
+{
+    luil::group_config config {};
+    config.content_height = 120.0f;
+    REQUIRE(luil::group_element::height_for(config) == luil::group_header_height + 120.0f);
+
+    config.collapsed = true;
+    REQUIRE(luil::group_element::height_for(config) == luil::group_header_height);
+
+    // slot 높이가 아니라 자기 상태의 높이를 갖는다.
+    luil::group_element group { config };
+    group.arrange({ { 0.0f, 10.0f, 400.0f, 999.0f }, 2.0f });
+    REQUIRE(group.bounds().height == luil::group_header_height * 2.0f);
+}
+
+TEST_CASE("A collapsed group leaves its content out of the tree", "[ui][group]")
+{
+    luil::group_config collapsed {};
+    collapsed.collapsed = true;
+    collapsed.content_height = 100.0f;
+    const luil::group_element hidden { collapsed, make_content() };
+    // 제목 줄만 있다. 보이지 않는 내용은 눌리지도 않아야 한다.
+    REQUIRE(hidden.children().size() == 1);
+    REQUIRE(hidden.children()[0]->id().kind == luil::ui_element_kind::group_header);
+
+    luil::group_config expanded {};
+    expanded.content_height = 100.0f;
+    auto content { make_content() };
+    const content_probe* const probe { content.get() };
+    luil::group_element open { expanded, std::move(content) };
+    open.arrange({ { 0.0f, 0.0f, 400.0f, 200.0f }, 1.0f });
+    REQUIRE(open.children().size() == 2);
+    // 내용은 제목 줄 바로 아래에 놓인다.
+    REQUIRE(probe->bounds().y == luil::group_header_height);
+    REQUIRE(probe->bounds().height == 100.0f);
+}
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>높이는 <code>group_header_height + content_height</code>이고, 접히면 <code>group_header_height</code>(28)다. slot 높이가 999여도 자기 상태의 높이를 가진다.</li>
+            <li>접힌 섹션의 자식은 제목 줄 하나뿐이다. 펼치면 내용이 제목 줄 바로 아래(<code>y = group_header_height</code>)에서 <code>content_height</code> 높이로 놓인다.</li>
+          </ul>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/accessibility_tests.cpp:820-848" data-path="tests/accessibility_tests.cpp" data-start="820"><script type="text/plain">
+TEST_CASE("A group collapses through an absolute message and an open group does nothing", "[ui][access]")
+{
+    const auto set_collapsed { [](const bool collapsed) { return luil::make_app_action(access_state_intent { u8"advanced", collapsed }); } };
+    const luil::group_element open { { .owner = u8"advanced", .title = u8"고급", .toggle = tagged_action(u8"advanced"), .set_collapsed = set_collapsed } };
+    // Expand는 "펼쳐진 상태로 만들라"이지 "펼침을 뒤집으라"가 아니다.
+    require_nothing_to_do(luil::plan_access_request(open, { luil::access_command::expand }));
+    // 접기는 목표 상태를 실은 절대 메시지다 — 오래된 발행본을 보고 같은 명령이
+    // 두 번 와도 같은 상태가 두 번 실릴 뿐, 겹쳐 뒤집히지 않는다.
+    const access_state_intent first { state_of(luil::plan_access_request(open, { luil::access_command::collapse })) };
+    REQUIRE(first.tag == u8"advanced");
+    REQUIRE(first.state == true);
+    const access_state_intent again { state_of(luil::plan_access_request(open, { luil::access_command::collapse })) };
+    REQUIRE(again.state == first.state);
+
+    // 절대 메시지가 없으면 토글 클릭으로 물러서지 않는다 — 그 길이 곧 겹쳐
+    // 뒤집히는 길이라, 이 자리에서 할 수 없는 일로 거절된다.
+    const luil::group_element toggle_only { { .owner = u8"legacy", .title = u8"옛", .toggle = tagged_action(u8"legacy") } };
+    REQUIRE(luil::plan_access_request(toggle_only, { luil::access_command::collapse }).has_value() == false);
+    // 토글 없이 절대 메시지만 있으면 머리행의 클릭이 그 factory에서 나온다.
+    const luil::group_element absolute_only { { .owner = u8"advanced", .title = u8"고급", .collapsed = true, .set_collapsed = set_collapsed } };
+    const luil::ui_element& header { *absolute_only.children().front() };
+    const luil::ui_action* const click { header.action(luil::ui_trigger::left_click) };
+    REQUIRE(click != nullptr);
+    const std::optional<std::vector<luil::input_action>> pressed { (*click)({}) };
+    REQUIRE(state_of(pressed).state == false);
+
+    const luil::group_element fixed { { .owner = u8"fixed", .title = u8"고정" } };
+    REQUIRE(luil::plan_access_request(fixed, { luil::access_command::collapse }).has_value() == false);
+}
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>접기는 목표 상태를 실은 절대 메시지다. 같은 명령이 두 번 와도 같은 상태가 두 번 실릴 뿐 겹쳐 뒤집히지 않는다. 이미 펼쳐진 섹션에 Expand를 해도 할 일이 없다.</li>
+            <li><code>toggle</code>만 있는 섹션에는 접기 명령이 거절된다.</li>
+            <li><code>set_collapsed</code>만 있으면 제목 줄의 클릭이 그 factory에서 나온다. 접힌 섹션을 누르면 <code>false</code>(펼침)가 실린다.</li>
+            <li>둘 다 없는 섹션에는 접기 명령이 거절된다.</li>
+          </ul>
+        </div>
+        <div class="prose">
+          <p>제목 줄을 눌러도 접히지 않거나, 보조 기술이 접지 못하거나, 섹션이 이웃과 겹치는 증상은 <a class="xref" href="c-expander.html#troubleshooting">익스팬더의 문제 해결</a>에서 원인과 확인 방법을 찾는다. 이 데모와 위젯 예제를 창에서 돌려 본 것은 아니다. 위 결과는 테스트와 코드에서 읽은 것이다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head">
+          <h2>다음에 볼 것</h2>
+          <p class="lede">섹션의 변형과, 내용으로 담는 컴포넌트, 섹션을 담는 뼈대다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="c-expander.html#usage">익스팬더의 사용 예</a> — 접지 않는 제목 상자와 한 번에 하나만 펼치는 아코디언을 직접 쓴 예.</li>
+            <li><a class="xref" href="c-expander.html#events">익스팬더의 이벤트</a> — 접자는 메시지는 앱이 만든다.</li>
+            <li><a class="xref" href="g-choices-radio.html">라디오 그룹 만들기</a> — 이 섹션의 내용.</li>
+            <li><a class="xref" href="g-containers-panel.html">카드 바탕(panel) 만들기</a> — 접지 않는 카드 바탕이 필요할 때.</li>
+            <li><a class="xref" href="g-containers-skeleton.html">스택 안의 스택으로 화면 뼈대 만들기</a> — 섹션을 담는 세로 스택.</li>
+          </ul>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

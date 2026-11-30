@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>패널 닫기, 떠 있는 패널 앞으로·옮기기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — dock_operation에 없는 패널 닫기를 detach로 만들고, dock_element가 내지 않는 raise·reposition 명령을 앱이 직접 짓는 법.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-containers-dock-helpers">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>패널 닫기, 떠 있는 패널 앞으로·옮기기</h1>
+      <p class="summary">dock에 없는 패널 닫기를 <code>detach</code>로 만들고, dock element가 내지 않는 <code>raise</code>·<code>reposition</code> 명령을 앱이 직접 짓는다. 다 하면 패널을 레이아웃에서 빼고 떠 있는 그룹을 앞으로 세우고 옮길 수 있다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-dock.html">도킹 레이아웃</a></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="g-containers-dock-layout.html">도킹 레이아웃 만들기</a></dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head"><h2>만들 것</h2><p class="lede">앱 쪽 함수 셋이다. 패널을 레이아웃에서 빼는 함수, 떠 있는 그룹을 맨 앞으로 보내는 명령, 떠 있는 그룹을 옮기는 명령.</p></header>
+        <div class="prose">
+          <ul>
+            <li><code>dock_operation</code>에는 닫기가 없다. 빈 그룹과 한쪽만 남은 분할을 치우는 정리 함수도 공개되어 있지 않다.</li>
+            <li>다만 떼어 띄우기(<code>detach</code>)가 원래 자리를 정리한 뒤 그 패널만 든 떠 있는 그룹을 <strong>맨 뒤에 붙인다</strong>. 그 그룹을 지우면 닫기가 된다.</li>
+            <li><code>raise</code>·<code>reposition</code>은 <code>dock_element</code>가 내지 않는 명령이다. 앱이 자기 버튼이나 제목 줄 같은 부품에 이어 준다.</li>
+            <li>명령을 레이아웃에 적용하는 것은 <code>apply_dock_command</code>다. 전체 레이아웃은 앱 상태이고, 앱이 순수 함수로 적용하는 꼴은 앞 가이드와 같다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head"><h2>준비할 것</h2><p class="lede">앞 가이드의 dock이 서 있고, 명령을 받아 적용하는 <code>handle</code>이 있어야 한다.</p></header>
+        <div class="prose">
+          <ul>
+            <li><strong>먼저 끝낼 것.</strong> <a class="xref" href="g-containers-dock-layout.html">도킹 레이아웃 만들기</a>의 3단계까지다. 앱 상태에 <code>dock_layout</code>이 있고, <code>handle</code>이 <code>dock_command</code>를 <code>apply_dock_command</code>로 적용한다.</li>
+            <li><strong>헤더.</strong> <code>luil/ui/dock_element.h</code>다.</li>
+            <li><strong>떠 있는 그룹을 가리킬 key.</strong> <code>raise</code>·<code>reposition</code>의 <code>target</code>은 떠 있는 그룹의 맨 위 node key다. 앱이 <code>layout.floating</code>에서 읽는다.</li>
+            <li>저장소에 예제가 없어 코드를 직접 썼다. <code>tools/check_samples.py</code>가 컴파일을 확인한다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head"><h2>단계</h2><p class="lede">닫기 함수, 앞으로 세우는 명령, 옮기는 명령을 차례로 만든다.</p></header>
+
+        <h3>1. 패널 닫기 함수를 만든다</h3>
+        <div class="code" data-lang="cpp" data-label="패널 닫기 (직접 작성)" data-compile="pre-dock"><script type="text/plain">
+// 패널 하나를 layout에서 뺀다 (앱 쪽 함수).
+//  - dock_operation에 닫기가 없고, 빈 그룹·한쪽만 남은 분할을 치우는 정리는 공개 함수가 아니다.
+//  - 떼어 띄우기(detach)는 원래 자리를 치운 뒤 그 패널만 든 떠 있는 그룹을 맨 뒤에 붙인다.
+//    그 그룹을 지우면 "닫기"가 된다.
+inline bool close_dock_panel(luil::dock_layout& layout, const std::u8string& panel)
+{
+    luil::dock_layout next { layout };
+    if (luil::apply_dock_command(next, { .operation = luil::dock_operation::detach, .panel = panel }) == false)
+        return false;
+    next.floating.pop_back();
+    layout = std::move(next);
+    return true;
+}
+</script></div>
+        <script type="text/plain" id="pre-dock" data-prelude>
+#include "luil/ui/dock_element.h"
+#include <string>
+#include <utility>
+namespace sample {
+/*SAMPLE*/
+}
+</script>
+        <div class="prose">
+          <ul>
+            <li>사본(<code>next</code>)에서 <code>detach</code>를 적용한다. 없는 패널이어서 거절되면 <code>false</code>를 돌려주고 원본은 그대로다.</li>
+            <li><code>detach</code>는 원래 그룹에서 패널을 빼고, 그룹이 비면 정리한다. 한쪽만 남은 분할은 남은 쪽이 분할의 자리로 올라온다. 그 패널만 든 떠 있는 그룹은 <code>floating</code>의 맨 뒤에 붙는다.</li>
+            <li>그 맨 뒤 그룹을 <code>pop_back()</code>으로 지우면 패널이 레이아웃에서 사라진다. 원래 떠 있던 패널을 닫는 경우도 같다. 옛 떠 있는 그룹은 비어 정리되고 새로 붙은 그룹이 맨 뒤에 있다.</li>
+            <li>닫은 패널이 그 그룹의 선택된 탭이었으면 남은 첫 패널이 선택된다 (<code>src/ui/dock_layout.cpp</code>의 <code>remove</code>).</li>
+            <li>닫힌 뒤의 key는 앱이 읽는다. 그룹이 사라지면 그 key도 사라지므로 <code>"root"</code>를 박아 두지 않는다 (<a class="xref" href="g-containers-dock-layout.html">도킹 레이아웃 만들기</a>의 1단계).</li>
+          </ul>
+        </div>
+
+        <h3>2. 떠 있는 그룹을 앞으로 세운다</h3>
+        <div class="code" data-lang="cpp" data-label="떠 있는 그룹 앞으로 (직접 작성)" data-compile="pre-dock"><script type="text/plain">
+// dock_element는 raise·reposition을 내지 않는다. 앱이 자기 버튼·제목 줄에 잇는다.
+inline luil::dock_command raise_floating(const std::u8string& group_key)
+{
+    return { .operation = luil::dock_operation::raise, .target = group_key };
+}
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>떠 있는 그룹은 <code>floating</code> 목록의 뒤 항목이 앞에 선다. <code>raise</code>는 그 그룹을 목록의 맨 뒤로 보낸다.</li>
+            <li><code>target</code>은 떠 있는 그룹의 <strong>맨 위 node key</strong>다. 떠 있는 그룹에 가장자리 드롭으로 분할이 생겼으면 그 분할의 key다. 안쪽 그룹의 key를 주면 거절된다. 떠 있는 그룹이 아닌 key(예: 레이아웃의 <code>"root"</code>)도 거절된다.</li>
+            <li>이 명령을 보내는 길은 앱이 만든다. 버튼 같은 부품의 액션에서 <code class="free">make_message_action(raise_floating(key))</code>로 메시지를 보내고, <code>handle</code>이 <code>apply_dock_command</code>로 적용한다. 이 조합의 예제는 저장소에 없다.</li>
+          </ul>
+        </div>
+
+        <h3>3. 떠 있는 그룹을 옮긴다</h3>
+        <div class="code" data-lang="cpp" data-label="떠 있는 그룹 옮기기 (직접 작성)" data-compile="pre-dock"><script type="text/plain">
+// reposition의 bounds는 x·y 변화량이다 (dock 자리 안의 논리 픽셀).
+inline luil::dock_command move_floating(const std::u8string& group_key, const float dx, const float dy)
+{
+    return { .operation = luil::dock_operation::reposition, .target = group_key, .bounds = { dx, dy } };
+}
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>bounds</code>는 새 자리가 아니라 <strong>변화량</strong>이다. 지금 자리의 <code>x</code>·<code>y</code>에 더한다. 폭과 높이는 쓰지 않는다.</li>
+            <li><code>reposition</code>은 그룹을 맨 앞으로 세우기도 한다. 옮긴 뒤 목록의 맨 뒤에 붙는다.</li>
+            <li>변화량이 유한하지 않으면(무한대, 숫자가 아닌 값) 거절된다.</li>
+            <li>떠 있는 그룹에는 옮길 제목 줄이 내장되어 있지 않다. 옮기려면 앱이 그 위에 자기 부품을 얹고 드래그의 변화량을 이 명령으로 보낸다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head"><h2>결과 확인</h2><p class="lede">처음 레이아웃에 이 함수들을 돌려 본 결과를 적는다. 명령 자체의 규칙은 테스트가 잠그고 있다.</p></header>
+        <div class="prose">
+          <p>이 문서를 쓰며 위 1단계의 닫기 함수를 <code>src/ui/dock_layout.cpp</code>와 함께 g++로 짓고, <a class="xref" href="g-containers-dock-layout.html">도킹 레이아웃 만들기</a>의 처음 레이아웃에 돌려 보았다 (순수 함수라 플랫폼과 무관하다).</p>
+          <ul>
+            <li><code class="free">close_dock_panel(layout, u8"inspector")</code>는 참이다. 한쪽만 남은 분할 <code>dock-2</code>가 사라져 <code>dock-4</code>가 root가 되고, 결과는 <code>valid_dock_layout</code>을 통과한다.</li>
+            <li>떠 있는 <code>notes</code>를 닫으면 <code>floating</code>이 비고 나머지는 그대로다. 없는 패널(<code>nope</code>)은 <code>false</code>다.</li>
+            <li>편집기를 닫으면 그 그룹이 비어 key <code>root</code>가 사라지고 root가 <code>dock-2</code> 아래 콘솔·속성 두 그룹으로 남는다.</li>
+            <li>떠 있는 <code>dock-5</code>에 <code>raise</code>는 참이고, <code>target = "root"</code>는 거짓이다. <code>reposition</code>으로 (10, −8)만큼 옮기면 자리가 (40, 48, 280, 180)에서 (50, 40, 280, 180)이 된다.</li>
+            <li>떠 있는 그룹 <code>dock-2</code>에 가장자리 드롭으로 분할이 생기면 맨 위 key가 새 분할 <code>dock-4</code>가 된다. 이때 안쪽 그룹 <code>dock-2</code>로의 <code>raise</code>는 거짓이고, <code>dock-4</code>로는 참이다. 변화량이 숫자가 아닌 값인 <code>reposition</code>은 거짓이다.</li>
+          </ul>
+          <p>저장소의 테스트(<code>tests/selected_nodes_tests.cpp</code>)는 <code>detach</code>로 떼어 띄우고 다시 붙이면 떠 있는 그룹이 사라지는 것, <code>reposition</code>이 (5, −5)만큼 옮겨 자리가 (10, 20)에서 (15, 15)가 되는 것 (397–417줄), 떠 있지 않은 <code>"root"</code>에 대한 <code>raise</code>가 거절되는 것 (418–430줄)을 잠근다. 위 닫기 함수와 <code class="free">raise_floating</code>·<code class="free">move_floating</code> 자체는 앱 코드라 테스트가 없다.</p>
+          <p>안 되면 <a class="xref" href="c-dock.html#troubleshooting">도킹 레이아웃의 문제 해결 탭</a>을 본다. 떠 있는 그룹이 창을 줄였다 키워도 제자리로 오지 않을 때, 떼어 낸 패널이 OS 창으로 뜨지 않을 때를 다룬다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head"><h2>다음에 볼 것</h2><p class="lede">설정 표와 이벤트, 저장한 레이아웃 되살리기는 상세에 있다.</p></header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="c-dock.html#config">도킹 레이아웃 — 설정</a> · <a class="xref" href="c-dock.html#events">이벤트</a> — <code>dock_command</code>의 필드와 명령별 쓰임.</li>
+            <li><a class="xref" href="c-dock.html#usage">도킹 레이아웃의 사용 예</a> — 저장한 레이아웃 되살리기와 OS 창으로 떼어 내기.</li>
+            <li><a class="xref" href="g-containers-dock-layout.html">도킹 레이아웃 만들기</a> — 레이아웃과 element를 처음부터 세우는 법.</li>
+            <li><a class="xref" href="g-containers-pager.html">넘기는 페이지 만들기</a> — 같은 꼴의 다른 컨테이너.</li>
+          </ul>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

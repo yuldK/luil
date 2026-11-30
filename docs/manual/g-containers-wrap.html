@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>같은 크기 타일을 wrap으로 줄바꿈하기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — 크기가 같은 견본·칩·버튼을 폭에 따라 줄바꿈하는 wrap_element를 짓고, 담는 칸의 높이를 wrap_height_for로 미리 세는 법.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-containers-wrap">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>같은 크기 타일을 wrap으로 줄바꿈하기</h1>
+      <p class="summary">색 견본처럼 크기가 같은 항목을 한 줄에 채우다가, 폭이 모자라면 다음 줄로 넘긴다. 항목 크기를 컨테이너에 한 번 적으므로 줄 수가 폭에서 나오고, 담는 칸의 높이를 tree를 짓기 전에 센다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-wrap.html">랩</a></dd></div>
+        <div><dt>예제 소스</dt><dd><code>examples/mobile_demo/theme_page.cpp</code></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="layout.html#s2">두 가지 픽셀: 논리 픽셀과 배율</a></dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head">
+          <h2>만들 것</h2>
+          <p class="lede">휴대폰 데모의 키 컬러 견본이다. 40×40 견본 여럿이 한 줄에 들어갈 만큼 서고, 모자라면 다음 줄로 넘어간다.</p>
+        </header>
+        <div class="prose">
+          <p>견본은 색 동그라미다. 견본 사이는 가로 10, 줄 사이는 10이다. 창이 좁아지면 한 줄에 서는 견본이 줄고 줄 수가 는다. 견본을 누르면 그 색의 id를 담은 앱 메시지가 나가고, 앱이 고른 키 컬러를 바꾼다. 줄 수가 달라져도 견본이 선 칸의 높이는 어긋나지 않고, 마지막 줄이 아래 요소를 덮지 않는다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head">
+          <h2>준비할 것</h2>
+          <p class="lede">항목이 모두 같은 크기여야 하고, wrap이 받을 폭을 코드에서 알아야 한다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><strong>헤더.</strong> <code>luil/ui/wrap_element.h</code>. 높이를 세는 <code>wrap_height_for</code>와 칸 수를 세는 <code>wrap_columns_for</code>도 이 헤더에 있다.</li>
+            <li><strong>같은 크기 항목.</strong> wrap은 모든 자식이 같은 칸 하나를 받는다는 약속으로 선다. 크기가 제각각이면 몇 줄이 될지를 미리 셀 수 없고, luil에는 물어볼 측정 단계도 없다. 크기가 다른 항목이면 wrap이 맞지 않다. 줄을 앱이 나누고 가로 스택을 줄마다 쌓는다.</li>
+            <li><strong>항목 element.</strong> 앱이 만든 element를 쓴다. 예제의 <code>swatch_element</code>는 이 파일 안의 클래스이고, 칩이나 같은 크기의 버튼도 같은 꼴로 담는다. 항목마다 id가 달라야 한다.</li>
+            <li><strong>앱 상태와 메시지.</strong> 고른 키 컬러(<code>appearance_.accent_id</code>)와, 견본을 누르면 나가는 <code>accent_intent</code>다. 메시지를 받으면 앱이 <code>appearance_.accent_id</code>를 바꾼다 (<code>examples/mobile_demo/theme_page.cpp:71-75</code>).</li>
+            <li><strong>wrap이 받을 논리 폭.</strong> 페이지 폭에서 양쪽 여백을 뺀 값이다. 예제는 페이지 여백 <code>page_padding</code>(16)을 두 번 뺀다.</li>
+          </ul>
+        </div>
+        <div class="prose">
+          <p>wrap은 상태도 메시지도 갖지 않는다. 항목의 수와 순서는 앱이 frame마다 정한다. 이 컴포넌트가 맞는지는 <a class="xref" href="c-wrap.html#overview">랩의 개요</a>가 다른 컨테이너와 견주어 준다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head">
+          <h2>단계</h2>
+          <p class="lede">크기와 간격을 적고, 항목을 담고, 담는 칸의 높이를 센다.</p>
+        </header>
+
+        <h3>1. 항목 크기와 간격을 설정에 한 번 적는다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/theme_page.cpp:118-123" data-path="examples/mobile_demo/theme_page.cpp" data-start="118"><script type="text/plain">
+        // 손가락으로 누를 견본이라 데스크톱(16)보다 크게 둔다. 한 줄에 안 들어가면 다음 줄로 넘긴다.
+        luil::wrap_config swatches {};
+        swatches.item_width = 40.0f;
+        swatches.item_height = 40.0f;
+        swatches.spacing = 10.0f;
+        swatches.line_spacing = 10.0f;
+</script></div>
+        <div class="prose">
+          <p><code>wrap_config</code>의 <code>item_width</code>·<code>item_height</code>가 항목 하나의 크기이고, <code>spacing</code>이 한 줄 안의 간격, <code>line_spacing</code>이 줄과 줄 사이의 간격이다. 모두 논리 픽셀이다. 크기를 항목마다 적지 않고 컨테이너에 한 번 적는 것이 wrap의 요점이다. 그래서 줄 수가 폭에서 나오는 산수가 된다. 40은 손가락으로 누를 견본이라 데스크톱 예제(16)보다 크게 둔 값이다.</p>
+        </div>
+
+        <h3>2. wrap을 만들고 항목을 담는다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/theme_page.cpp:124-133" data-path="examples/mobile_demo/theme_page.cpp" data-start="124"><script type="text/plain">
+        auto grid { std::make_unique<luil::wrap_element>(luil::ui_element_id { kind_layout, u8"accents" }, swatches) };
+        for (const luil::accent_definition& accent : accents)
+        {
+            std::u8string id { accent.id };
+            auto swatch { std::make_unique<swatch_element>(luil::ui_element_id { kind_accent, id }, accent.swatch, appearance_.accent_id == accent.id) };
+            swatch->set_tooltip(std::u8string { accent.label });
+            swatch->set_cursor(luil::ui_cursor::hand);
+            swatch->set_action(luil::ui_trigger::left_click, [id](const luil::ui_action_context&) -> std::vector<luil::input_action> { return { luil::make_app_action(accent_intent { id }) }; });
+            grid->add(std::move(swatch));
+        }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>wrap_element</code>의 <code>add</code>는 자식만 받는다. 크기는 설정이 정하므로 길이를 넘기는 자리가 없다. 담은 순서가 줄을 채우는 순서다.</li>
+            <li>견본의 id에 그 색의 키를 넣어 서로 다르게 한다. 눌림 액션을 다는 <code>set_action</code>의 factory는 input thread에서 돌므로, 앱 상태를 참조로 잡지 않고 필요한 값(<code>id</code>)을 복사해 잡는다 (<a class="xref" href="threads.html">스레드 모델</a>).</li>
+            <li>견본에는 툴팁과 손 모양 커서를 단다. 데스크톱에서는 툴팁으로 이름이 보이지만 손가락에는 호버가 없어서, 이 페이지는 고른 색의 이름을 따로 글로 적어 둔다.</li>
+            <li>숨긴 항목도 자리를 그대로 차지한다. 자리까지 빼려면 그 frame에서 담지 않는다.</li>
+          </ul>
+        </div>
+
+        <h3>3. 담는 칸의 높이를 wrap_height_for로 센다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/theme_page.cpp:134-135" data-path="examples/mobile_demo/theme_page.cpp" data-start="134"><script type="text/plain">
+        // 줄 수는 폭에서 나오는 산수라 tree를 짓기 전에 높이를 알 수 있다.
+        column.add(std::move(grid), luil::wrap_height_for(swatches, width - 2.0f * page_padding, accents.size()));
+</script></div>
+        <div class="prose">
+          <p>줄 수는 폭에서 나오는 산수라서 tree를 짓기 <strong>전에</strong> 높이를 알 수 있다. <code>wrap_height_for(설정, 폭, 개수)</code>가 그 높이를 답한다. <code>arrange</code>도 같은 <code>wrap_columns_for</code>로 칸 수를 세므로, 담는 쪽이 잡은 높이와 실제 줄 수가 어긋나지 않는다. 세는 식이 둘이었다면 마지막 줄이 조용히 칸 밖으로 나갔을 것이다.</p>
+          <p>폭 인자는 wrap이 실제로 받을 논리 폭이어야 한다. 예제는 페이지 폭에서 양쪽 여백을 뺀 <code>width - 2.0f * page_padding</code>을 준다. 여백을 빼지 않은 폭을 주면 wrap이 받는 폭보다 넓게 세어 칸 수가 더 나올 수 있고, 그러면 높이가 모자라 마지막 줄이 칸 밖으로 넘친다.</p>
+        </div>
+        <div class="callout"><i class="ci" aria-hidden="true">&#xEA74;</i><div><span class="ttl">식을 숫자로 따라가 보기</span>이 가이드의 설정(40×40, 간격 10)에 폭 328(창 360에서 양쪽 여백 16을 뺀 값)과 견본 12개를 넣으면, 한 줄에 ⌊(328 + 10) ÷ (40 + 10)⌋ = 6개가 서고 두 줄이다. 높이는 2 × 40 + 1 × 10 = 90이다. 마지막 항목 뒤에는 간격이 붙지 않으므로 폭에 간격 한 칸을 더해 나눈다. 이 값은 헤더의 식으로 센 것이고, 화면에서 읽은 값이 아니다. 값을 바꿔 가며 보려면 <a class="xref" href="c-wrap.html#overview">랩의 개요</a>에 있는 줄바꿈 칸 수 실습을 쓴다.</div></div>
+        <div class="prose">
+          <p>wrap은 자르지 않는다. 담는 칸이 모자라면 마지막 줄이 칸 밖으로 넘치고, 폭이 항목 하나보다 좁아도 한 줄에 하나는 서서 그만큼 넘친다. 칩이 많아 세로로 흘려야 하면 wrap을 스크롤 뷰의 내용으로 두고 같은 <code>wrap_height_for</code> 값을 내용 높이로 넘긴다. 이 조합의 예제는 저장소에 없다 (<a class="xref" href="c-wrap.html#usage">랩의 사용 예</a>).</p>
+        </div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head">
+          <h2>결과 확인</h2>
+          <p class="lede">칸 수와 높이를 숫자로, 항목의 자리를 좌표로 확인한다. 이 견본 화면 자체를 잠근 테스트는 저장소에 없고, wrap의 규칙은 아래 테스트가 잠근다.</p>
+        </header>
+        <div class="code" data-lang="cpp" data-src="tests/wrap_element_tests.cpp:49-61" data-path="tests/wrap_element_tests.cpp" data-start="49"><script type="text/plain">
+TEST_CASE("Wrap sizers count the columns and rows that fit", "[ui][wrap]")
+{
+    // 넷은 20×4 + 4×3 = 92라 딱 들어가고, 다섯은 116이라 못 들어간다.
+    STATIC_REQUIRE(luil::wrap_columns_for(sample, 100.0f) == 4u);
+    STATIC_REQUIRE(luil::wrap_columns_for(sample, 92.0f) == 4u);
+    // 한 칸 모자라면 셋이다 — 마지막 항목 뒤에는 간격이 붙지 않는다.
+    STATIC_REQUIRE(luil::wrap_columns_for(sample, 91.0f) == 3u);
+
+    // 아홉 개를 네 열에 담으면 세 줄이고, 줄 사이 간격은 줄 수보다 하나 적다.
+    STATIC_REQUIRE(luil::wrap_height_for(sample, 100.0f, 9) == 42.0f);
+    STATIC_REQUIRE(luil::wrap_height_for(sample, 100.0f, 4) == 10.0f);
+    STATIC_REQUIRE(luil::wrap_height_for(sample, 100.0f, 5) == 26.0f);
+}
+</script></div>
+        <div class="prose">
+          <p>항목 20×10, 칸 사이 4, 줄 사이 6이다. 넷은 20 × 4 + 4 × 3 = 92라 폭 92에 들어가고, 91이면 셋이다. 아홉 개를 네 열에 담으면 세 줄이고 높이는 3 × 10 + 2 × 6 = 42다. 줄 사이 간격은 줄 수보다 하나 적다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/wrap_element_tests.cpp:79-99" data-path="tests/wrap_element_tests.cpp" data-start="79"><script type="text/plain">
+TEST_CASE("A wrap fills a line before moving to the next", "[ui][wrap]")
+{
+    luil::wrap_element wrap { luil::ui_element_id { kind_wrap }, sample };
+    const auto probes { fill(wrap, 6) };
+    wrap.arrange({ { 10.0f, 20.0f, 100.0f, 100.0f }, 1.0f });
+
+    // 한 줄에 넷이 들어간다.
+    REQUIRE(probes[0]->bounds().x == 10.0f);
+    REQUIRE(probes[0]->bounds().y == 20.0f);
+    REQUIRE(probes[0]->bounds().width == 20.0f);
+    REQUIRE(probes[0]->bounds().height == 10.0f);
+    REQUIRE(probes[1]->bounds().x == 34.0f);
+    REQUIRE(probes[3]->bounds().x == 82.0f);
+    REQUIRE(probes[3]->bounds().y == 20.0f);
+
+    // 다섯째부터 다음 줄이고, 마지막 줄은 덜 차 있어도 된다.
+    REQUIRE(probes[4]->bounds().x == 10.0f);
+    REQUIRE(probes[4]->bounds().y == 36.0f);
+    REQUIRE(probes[5]->bounds().x == 34.0f);
+    REQUIRE(probes[5]->bounds().y == 36.0f);
+}
+</script></div>
+        <div class="prose">
+          <p>항목은 왼쪽에서 오른쪽으로 채워지고 다섯째부터 다음 줄이다. 마지막 줄은 덜 차 있어도 된다. 다음 테스트(<code>tests/wrap_element_tests.cpp:101-120</code>)는 배율 1, 1.25, 2에서 같은 논리 폭이 같은 칸 수를 내고, 마지막 항목의 아래끝이 <code>wrap_height_for</code>가 답한 높이와 같다는 것을 잠근다.</p>
+        </div>
+        <div class="prose">
+          <p>항목이 한 줄에 하나만 서거나 마지막 줄이 아래 요소를 덮으면 <a class="xref" href="c-wrap.html#troubleshooting">랩의 문제 해결</a>을 본다. 이 예제를 휴대폰이나 시뮬레이터에서 돌려 본 것은 아니다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head">
+          <h2>다음에 볼 것</h2>
+          <p class="lede">줄을 넘기는 대신 흘리는 띠, 같은 크기 항목을 쓰는 다른 조립이다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="g-containers-strip.html">가로로 흐르는 띠(strip) 만들기</a> — 줄을 넘기지 않고 가로로 흘릴 때.</li>
+            <li><a class="xref" href="g-containers-cards.html">열 수를 앱이 고르는 카드 격자 만들기</a> — 열 수를 앱이 고르는 격자.</li>
+            <li><a class="xref" href="c-wrap.html#usage">랩의 사용 예</a> — 같은 크기 버튼 무리(<code>examples/mobile_demo/sheets_page.cpp</code>)와 스크롤 뷰 안에 두기.</li>
+            <li><a class="xref" href="c-wrap.html#config">랩의 설정</a> — <code>wrap_config</code>와 두 함수의 선언.</li>
+            <li><a class="xref" href="c-chip.html#overview">칩</a> — wrap에 담기 좋은 같은 크기 항목.</li>
+            <li><a class="xref" href="layout.html#s8">컨테이너 지도</a> — 자르는 컨테이너와 자르지 않는 컨테이너.</li>
+          </ul>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

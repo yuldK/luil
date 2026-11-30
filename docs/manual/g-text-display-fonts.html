@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>앱 폰트 등록하고 글자 크기 따르기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — 앱이 실어 온 폰트를 register_font_family로 등록해 기본 UI 폰트로 쓰고, 창의 UI·코드 폰트를 frame마다 이름으로 고르고, 시스템 글자 크기를 따르는 고정 높이 행을 짓는 법.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-text-display-fonts">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>앱 폰트 등록하고 글자 크기 따르기</h1>
+      <p class="summary">앱이 실어 온 폰트를 가족 이름으로 등록해 기본 UI 폰트로 쓰고, 창의 UI·코드 폰트를 이름으로 고른다. 다 하면 앱 폰트로 그려지는 창과, 사용자가 글자를 키우면 함께 커지는 고정 높이 행이 선다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-font.html">폰트</a> · <a class="xref" href="c-label.html">레이블</a></dd></div>
+        <div><dt>예제 소스</dt><dd><code>examples/demo_main.cpp</code> · <code>examples/mobile_demo/common.cpp</code> · <code>tests/font_scale_tests.cpp</code> · <code>tests/font_style_native_tests.cpp</code></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="layout.html">레이아웃</a></dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head">
+          <h2>만들 것</h2>
+          <p class="lede">폰트는 이름으로 고르고, 크기는 논리 픽셀로 적는다. 앱이 정하는 것은 이름과 고정 높이 행뿐이다.</p>
+        </header>
+        <div class="prose">
+          <p>다 만들면 세 가지가 선다.</p>
+          <ul>
+            <li><strong>앱 폰트</strong>: 앱이 파일로 가진 폰트(이 예는 세 굵기)를 OS에 설치하지 않고 한 가족 이름으로 등록한다. 등록한 이름은 설치된 가족처럼 기본 UI 폰트로 쓰인다.</li>
+            <li><strong>창의 폰트</strong>: UI 폰트와 코드 폰트를 frame마다 이름으로 고른다. 이름이 없어도 오류 없이 내장 폰트로 되돌아간다.</li>
+            <li><strong>큰 글자에 맞는 행</strong>: 사용자가 시스템 설정에서 글자를 키우면 앱이 직접 정한 고정 높이 행도 따라 커진다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head">
+          <h2>준비할 것</h2>
+          <p class="lede">폰트 파일과 헤더, 그리고 등록하는 시점이다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><strong>폰트 파일</strong>: 앱이 가진 TTF·OTF 파일이다. 이 예는 Regular·SemiBold·Bold 세 파일이다. 파일의 라이선스와 배포 위치는 앱의 몫이다.</li>
+            <li><strong>헤더</strong>: <code>luil/text/fonts.h</code>(읽기·등록·이름 찾기), <code>luil/ui/font_scale.h</code>(3단계), <code>luil/theme/appearance.h</code>(2단계의 <code>font_settings</code>).</li>
+            <li><strong>시점</strong>: 1단계는 앱 시작에서 창을 세우기 전에 한 번 부른다. 2단계는 frame을 지을 때마다 싣는다.</li>
+            <li><strong>알아 둘 것</strong>: 모든 <code>font_size</code>는 논리 픽셀이다. 그릴 때 시스템 글자 크기와 화면 배율이 곱해진다. 그런데 모든 그림이 시스템 글자 크기를 따르지는 않는다. 어느 것이 따르는지는 상세의 표에 있다 (<a class="xref" href="c-font.html#overview">폰트 — 개요</a>).</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head">
+          <h2>단계</h2>
+          <p class="lede">폰트를 등록하고, 창에서 이름으로 고르고, 글자 크기를 따르는 행을 짓는다.</p>
+        </header>
+
+        <h3>1. 앱 폰트 가족을 등록해 기본 UI 폰트로 쓴다</h3>
+        <div class="code" data-lang="cpp" data-label="앱 시작에서 폰트 가족 등록 (직접 작성)" data-compile="pre-fonts"><script type="text/plain">
+// 앱 시작에서 한 번 부른다. 창을 세우기 전이다.
+//  - 읽지 못한 파일은 nullptr이고, register_font_family가 nullptr face를 버린다.
+//  - 같은 이름을 다시 부르면 face 목록을 바꾼다. 남은 face가 없으면 등록이 지워진다.
+void install_app_fonts(const std::filesystem::path& folder)
+{
+    std::vector<sk_sp<SkTypeface>> faces {
+        luil::load_typeface_file(folder / u8"Pretendard-Regular.otf"),
+        luil::load_typeface_file(folder / u8"Pretendard-SemiBold.otf"),
+        luil::load_typeface_file(folder / u8"Pretendard-Bold.otf"),
+    };
+    luil::register_font_family(u8"Pretendard", std::move(faces));
+    // 앞에서부터 찾는다. 등록한 앱 가족이 설치된 같은 이름보다 앞선다.
+    luil::set_ui_typeface_families({ u8"Pretendard", u8"Segoe UI" });
+}
+</script></div>
+        <script type="text/plain" id="pre-fonts" data-prelude>
+#include "luil/text/fonts.h"
+#include <filesystem>
+#include <utility>
+#include <vector>
+namespace sample {
+/*SAMPLE*/
+}
+</script>
+        <div class="prose">
+          <ul>
+            <li>OS에 설치하지 않는다. 등록한 이름은 설치된 가족처럼 쓰인다. 기본 UI 폰트 목록, <code>font_settings</code>의 가족 이름, <code>installed_font_families()</code>에 나온다.</li>
+            <li>굵기를 요청하면 가족 안에서 기울임이 맞고 굵기가 가장 가까운 face를 고른다. 같은 거리면 regular 이상의 요청은 더 굵은 쪽이다. 가변 폰트 face 하나만 넣어도 <code>wght</code> 축으로 모든 굵기를 낸다.</li>
+            <li><code>set_ui_typeface_families</code>는 목록을 앞에서부터 찾는다. 모두 없으면 플랫폼의 기본 가족이다. Windows는 <code>Segoe UI</code>, Android는 <code>sans-serif</code>, macOS·iOS는 <code>.AppleSystemUIFont</code>다.</li>
+            <li>빈 이름, NUL이 든 이름, 깨진 UTF-8 이름은 조용히 무시한다. <code>unregister_font_family</code>가 등록을 지운다.</li>
+            <li>등록·해제·목록 변경은 폰트 cache를 비운다. 다음 레이아웃부터 새 face로 재지만, 이미 레이아웃을 마친 tree의 폭은 옛 폰트의 것이다. 실행 중에 바꿨다면 frame을 다시 짓는다.</li>
+            <li>등록한 앱 가족은 글자별 대체 후보가 아니다. 앱 폰트에 없는 글자는 시스템이 고른 face로 그려진다 (<code>font_registry.cpp:587-602</code>).</li>
+          </ul>
+        </div>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">읽은 face를 확인하고 등록한다</span>읽지 못한 face만 넘기면 같은 이름의 이전 등록까지 지워진다 (<code>font_registry.cpp:405-411</code>). <code>load_typeface_file</code>이 <code>nullptr</code>를 돌려주는 경우와 원인은 <a class="xref" href="c-font.html#troubleshooting">폰트 — 문제 해결</a>에 있다.</div></div>
+
+        <h3>2. 창의 UI·코드 폰트를 이름으로 고른다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:933-935" data-path="examples/demo_main.cpp" data-start="933"><script type="text/plain">
+                // 코드 글꼴은 이름을 줘야 고정폭이 된다. 비워 두면 내장 UI 글꼴이다 (appearance.h).
+                // 변경 작업대의 차이 보기가 이 글꼴로 열을 맞춘다. Windows에 늘 있는 Consolas다.
+                frame->fonts.code_family = u8"Consolas";
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>ui_frame::fonts</code>는 <code>font_settings { ui_family, code_family }</code>다. host가 frame마다 폰트 등록부에 걸고, 이름이 그대로면 아무 일도 하지 않는다. 사용자 설정에서 고른 이름을 그대로 실으면 된다.</li>
+            <li>빈 이름은 내장 UI 폰트다. 1단계의 <code>set_ui_typeface_families</code> 목록이 이 내장 UI 폰트를 정한다.</li>
+            <li>설치되지 않은 이름도 화면만 내장 폰트로 되돌아가고, 설정 값은 그대로다. 다른 PC에 갔다 돌아와도 고른 이름이 남는다. 오류는 없다. 이름이 있는지 확인하려면 <code>installed_font_families()</code>에서 찾는다.</li>
+            <li><code>code_family</code>가 비면 코드 폰트는 <code>ui_family</code>로 고른 폰트가 아니라 기본 UI 폰트다. <code>ui_family</code>만 고르면 둘이 다른 폰트일 수 있다 (<code>font_registry.cpp:320-346, 475-481, 511-520</code>). 그래서 마크다운의 코드 블록·인라인 코드가 고정폭이 되려면 이 예처럼 코드 폰트 이름을 준다.</li>
+          </ul>
+        </div>
+
+        <h3>3. 시스템 글자 크기를 따르는 고정 높이 행을 짓는다</h3>
+        <div class="code" data-lang="cpp" data-src="tests/font_scale_tests.cpp:19-30" data-path="tests/font_scale_tests.cpp" data-start="19"><script type="text/plain">
+TEST_CASE("System font sizes preserve nonlinear scaling and reject corrupt settings", "[ui][font-scale]")
+{
+    const font_scale_reset reset {};
+    REQUIRE(luil::scaled_font_size(12.0f, 1.5f) == 18.0f);
+    REQUIRE(luil::set_system_font_sizes({ 0.0f, 2.0f, 3.0f, 4.0f }));
+    REQUIRE(luil::scaled_font_size(1.5f, 2.0f) == 5.0f);
+    REQUIRE(luil::text_line_height(2.0f, 7.0f) == 10.0f);
+    REQUIRE_FALSE(luil::set_system_font_sizes({ 1.0f, 2.0f }));
+    REQUIRE_FALSE(luil::set_system_font_sizes({ 0.0f, 2.0f, 1.0f }));
+    REQUIRE_FALSE(luil::set_system_font_sizes({ 0.0f, std::numeric_limits<float>::infinity() }));
+    REQUIRE(luil::scaled_font_size(2.0f) == 3.0f);
+}
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>표가 없으면 <code>scaled_font_size</code>는 <code>logical × scale</code>이다. 표가 서면 <code>sizes[n]</code>이 n sp의 dp 값이고 정수 사이는 선형으로 잇는다. 표 끝을 넘으면 마지막 값의 비율로 늘린다.</li>
+            <li>표는 첫 값이 0이고 유한하게 단조 증가해야 받는다. 어긋난 표는 거절하고 앞서 선 표를 그대로 둔다. 표를 채우는 것은 플랫폼 host다 (<a class="xref" href="c-font.html#platforms">폰트 — 플랫폼</a>).</li>
+            <li>앱이 직접 정하는 행 높이는 <code>text_line_height(글자 크기, 여백)</code>로 지어야 사용자가 글자를 키울 때 행도 커진다. 값은 <code>scaled_font_size(글자 크기) + 여백</code>이다.</li>
+          </ul>
+        </div>
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/common.cpp:99-103" data-path="examples/mobile_demo/common.cpp" data-start="99"><script type="text/plain">
+    void page_column::note(std::u8string owner, std::u8string text)
+    {
+        add(make_label(luil::ui_element_id { kind_text, std::move(owner) }, std::move(text), note_text_size, luil::label_color_role::dim),
+            luil::text_line_height(note_text_size, note_line_height - note_text_size));
+    }
+</script></div>
+        <div class="prose">
+          <p>이 예는 노트 한 줄의 고정 길이를 <code>text_line_height(note_text_size, note_line_height - note_text_size)</code>로 짓는다. 글자 크기에 여백을 더한 높이가 시스템 글자 크기와 함께 자란다. 아이콘 크기나 여백에는 이 값을 쓰지 않는다. 그것들은 시스템 글자 크기를 따르지 않는 것이 설계다.</p>
+        </div>
+
+        <h3>4. 글자 크기 설정이 바뀌면 레이아웃을 다시 계산한다</h3>
+        <div class="code" data-lang="cpp" data-src="include/luil/app/app_delegate.h:35-37" data-path="include/luil/app/app_delegate.h" data-start="35"><script type="text/plain">
+        // 시스템이 키운 12sp 글자의 dp / 12다. Android 비선형 변환의 대표값이다.
+        // 실제 크기는 scaled_font_size로 조회한다. 글자 설정만 바뀌어도 metrics를 다시 보낸다.
+        float text_scale { 1.0f };
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>글자 크기 설정만 바뀌어도 플랫폼이 <code>app_delegate::make_metrics_message</code>를 다시 부른다. 앱은 그 메시지에서 레이아웃을 다시 계산한다.</li>
+            <li><code>window_metrics::text_scale</code>은 대표값(12 논리 픽셀 글자의 배율)이다. 실제 크기는 <code>scaled_font_size</code>로 묻는다.</li>
+            <li>글자 크기를 싣는 것은 Windows·Android·iOS의 host다. macOS는 싣지 않으므로 이 메시지도 없다 (<a class="xref" href="c-font.html#platforms">폰트 — 플랫폼</a>).</li>
+          </ul>
+        </div>
+        <div class="code" data-lang="cpp" data-src="include/luil/win32/win32_window.h:346-349" data-path="include/luil/win32/win32_window.h" data-start="346"><script type="text/plain">
+        // 설정 > 접근성 > 텍스트 크기를 글자 크기에 싣는가다 (docs/concepts/fonts.md).
+        //  - 끄면 앱의 글자 크기가 설정과 상관없이 그대로다. 고정 높이로 지은 화면을 아직 옮기지 못한 앱의 물러설 자리다.
+        //  - 시작할 때 정하고 실행 중에는 바꾸지 않는다.
+        bool follow_text_scale { true };
+</script></div>
+        <div class="prose">
+          <p>고정 높이 화면을 아직 옮기지 못한 Windows 앱은 <code>window_config::follow_text_scale</code>을 꺼서 물러설 수 있다. 시작할 때 정하고 실행 중에는 바꾸지 않는다. 끄면 앱의 글자 크기가 설정과 상관없이 그대로다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head">
+          <h2>결과 확인</h2>
+          <p class="lede">해 볼 것은 코드에서 읽은 동작이고, 테스트가 잠근 값은 따로 적는다.</p>
+        </header>
+        <h3>해 볼 것</h3>
+        <div class="prose">
+          <p>이 설명서를 쓰면서 앱을 돌려 보지는 않았다. 아래는 코드에서 읽은 동작이다.</p>
+          <ul>
+            <li>1단계 뒤에 <code>installed_font_families()</code>에서 <code>Pretendard</code>를 찾으면 나온다. 굵게 요청한 텍스트는 등록한 Bold face로 그려진다.</li>
+            <li>2단계에서 설치되지 않은 이름을 <code>ui_family</code>에 적는다. 오류 없이 내장 폰트로 그려지고, 적은 값은 그대로 남는다.</li>
+            <li>Windows·Android·iOS에서 사용자가 시스템 글자 크기를 키운다. 3단계의 행이 함께 커지고, 4단계의 metrics 메시지가 다시 온다.</li>
+          </ul>
+        </div>
+        <h3>테스트가 잠근 것</h3>
+        <div class="code" data-lang="cpp" data-src="tests/font_style_native_tests.cpp:182-216" data-path="tests/font_style_native_tests.cpp" data-start="182"><script type="text/plain">
+// 등록한 앱 가족은 설치된 가족처럼 이름으로 찾고, 굵기는 가족 안에서 고른다.
+TEST_CASE("A registered app family serves its weights by name", "[win32][fonts][font-style]")
+{
+    const sk_sp<SkTypeface> regular { font_file("segoeui.ttf") };
+    const sk_sp<SkTypeface> heavy { font_file("segoeuib.ttf") };
+    if (regular == nullptr || heavy == nullptr)
+        SKIP("segoeui.ttf or segoeuib.ttf is not available.");
+
+    const std::u8string family { u8"luil test family" };
+    const registered_family_scope scope { family, { heavy, regular, nullptr } };
+
+    const std::vector<std::u8string> installed { luil::installed_font_families() };
+    REQUIRE(std::ranges::find(installed, family) != installed.end());
+
+    // 이름만으로는 regular다.
+    const sk_sp<SkTypeface> named { luil::family_typeface(family) };
+    REQUIRE(named.get() == regular.get());
+    // 굵게 요청하면 같은 가족의 Bold face다 — 덧칠이 아니다.
+    const luil::styled_typeface styled { luil::style_typeface(named.get(), bold) };
+    REQUIRE(styled.typeface.get() == heavy.get());
+    REQUIRE_FALSE(styled.embolden);
+    // 가족에 없는 기울임은 눕혀 메운다.
+    REQUIRE(luil::style_typeface(named.get(), { luil::font_weight::regular, luil::font_slant::italic }).skew);
+
+    // 기본 UI 글꼴 목록에서도 이름으로 고른다.
+    luil::set_ui_typeface_families({ family });
+    REQUIRE(luil::load_ui_typeface().get() == regular.get());
+    REQUIRE(luil::configured_ui_typeface().get() == regular.get());
+
+    // 지우면 이름이 사라진다.
+    luil::unregister_font_family(family);
+    const std::vector<std::u8string> after { luil::installed_font_families() };
+    REQUIRE(std::ranges::find(after, family) == after.end());
+    REQUIRE(luil::family_typeface(family) == nullptr);
+}
+</script></div>
+        <div class="callout"><i class="ci" aria-hidden="true">&#xEA74;</i><div><span class="ttl">테스트 속 내부 이름</span><code>family_typeface</code>·<code>style_typeface</code>·<code>load_ui_typeface</code>·<code>configured_ui_typeface</code>·<code>styled_typeface</code>는 내부 헤더 <code>src/host/font_registry.h</code>의 이름이다. 앱이 쓰는 공개 함수는 <code>fonts.h</code>의 <code>load_typeface_bytes</code>·<code>load_typeface_file</code>·<code>load_codicon_typeface</code>·<code>installed_font_families</code>·<code>set_ui_typeface_families</code>·<code>register_font_family</code>·<code>unregister_font_family</code>뿐이다.</div></div>
+        <div class="prose">
+          <ul>
+            <li><strong>등록</strong>: 등록한 가족이 <code>installed_font_families()</code>에 나오고, 이름만으로는 regular face가 선다. 굵게 요청하면 같은 가족의 Bold face가 서고(덧칠이 아니다), 가족에 없는 기울임은 눕혀 메운다. 기본 UI 폰트 목록에 그 이름을 두면 UI 폰트가 그 가족의 regular가 된다. 등록을 지우면 이름이 목록에서 사라진다. 이 테스트는 Windows의 실제 폰트 파일로 돌고, 파일이 없으면 건너뛴다. 다른 플랫폼에서 같은 결과가 나오는지는 돌려 보지 않았다.</li>
+            <li><strong>크기 표</strong>: 표가 없을 때 <code>scaled_font_size(12, 1.5)</code>는 18이다. 표 <code>{ 0, 2, 3, 4 }</code>를 싣고 <code>scaled_font_size(1.5, 2)</code>는 5, <code>text_line_height(2, 7)</code>은 10이다. 첫 값이 0이 아니거나 단조 증가가 아니거나 무한한 값이 든 표는 거절한다 (<code>tests/font_scale_tests.cpp:19-30</code>).</li>
+            <li><strong>읽기 실패</strong>: 없는 파일, 폴더, 빈 바이트, 이미 깨진 바이트, 음수나 없는 face index는 모두 <code>nullptr</code>다 (<code>tests/glyph_element_tests.cpp:62-97</code>, Windows 리소스에서 Codicons 바이트를 얻는 테스트다).</li>
+          </ul>
+          <p>폰트 이름을 적었는데 기본 폰트로 보이거나 큰 글자에서 행이 잘리면 <a class="xref" href="c-font.html#troubleshooting">폰트 — 문제 해결</a>을 본다. 이름이 적용됐는지는 <code>installed_font_families()</code>에 그 이름이 있는지로 확인한다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head">
+          <h2>다음에 볼 것</h2>
+          <p class="lede">굵기·기울임과 글자 크기의 전체 규칙은 상세에 있다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="c-font.html#config">폰트 — 설정</a>: 읽기·등록·굵기·글자 크기·<code>font_settings</code> 선언.</li>
+            <li><a class="xref" href="c-font.html#usage">폰트 — 사용 예</a>: 설치된 폰트 이름 확인, 바이트에서 읽기, 굵기와 기울임 주기.</li>
+            <li><a class="xref" href="g-text-display-label.html">레이블 만들기</a>: 레이블의 <code>weight</code>·<code>slant</code>와 칸 높이.</li>
+            <li><a class="xref" href="g-text-display-draw.html">텍스트 직접 그리기</a>: <code>text_font::typeface</code>로 앱 폰트를 직접 그리는 텍스트에 주는 길.</li>
+            <li><a class="xref" href="g-text-display-icons.html">아이콘·배지·브레드크럼 만들기</a>: 앱 아이콘 폰트를 읽어 글리프로 그리는 길.</li>
+            <li><a class="xref" href="i18n.html">다국어</a> · <a class="xref" href="theming.html">테마와 스타일</a> · <a class="xref" href="platforms.html">플랫폼과 host</a>.</li>
+          </ul>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

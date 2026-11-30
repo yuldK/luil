@@ -1,0 +1,380 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>비디오와 자막 띄우기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — logic thread가 win32::video_frame_player를 들고 update를 부르며, 새 장이나 새 자막이 있을 때만 frame을 지어 video_element 위에 자막과 버튼을 얹는다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-media-video">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>비디오와 자막 띄우기</h1>
+      <p class="summary">logic thread가 <code>win32::video_frame_player</code>를 들고 도는 동안 <code>update</code>를 불러, 새 장이나 새 자막이 있을 때만 frame을 짓는다. 그 frame의 <code>video_element</code> 위에 자막과 재생 버튼이 얹힌다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-video.html">비디오</a> · <a class="xref" href="c-image.html">이미지</a> · <a class="xref" href="c-label.html">레이블</a></dd></div>
+        <div><dt>예제 소스</dt><dd><code>examples/video/main.cpp</code> · <code>examples/video/scene.cpp</code></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="threads.html#s7">스레드 모델 — 시간이 흐르는 두 길</a></dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head">
+          <h2>만들 것</h2>
+          <p class="lede">창에 비디오가 원본 비율로 서고, 그 위에 재생 버튼·시계·자막이 얹힌다. 재생하면 장이 바뀌고 재생 위치의 자막이 나온다.</p>
+        </header>
+        <figure class="c-preview g-preview"><img data-preview="video" alt="비디오 장 자리에 산등성이 정지 사진 한 장을 넣고, 왼쪽 아래에 재생 아이콘 버튼과 3분의 1쯤 찬 프로그레스 바를 겹친 모습. 재생기가 건네는 장 대신 사진을 넣은 이미지라 실제로 재생 중인 화면은 아니다" width="320" height="180"></figure>
+        <div class="prose">
+          <p>만드는 것은 <code>examples/video</code>다. 샘플 비디오(<code>ridge.mp4</code>·<code>.avi</code>·<code>.ts</code>)의 장이 창에 서고, 같은 이름의 SRT 자막(<code>ridge.srt</code>)이 그 위에 나온다. 재생 버튼을 누르면 장이 바뀌고, 재생 위치에 선 자막이 장 아래쪽에 뜬다. 위 그림은 카탈로그의 것이다. 재생기가 건네는 장 자리에 정지 사진을 넣고 버튼과 프로그레스 바를 겹쳐 그렸다.</p>
+          <p>재생기도 자막도 element 안에 들어가지 않는다. 앱이 재생기와 자막 목록을 들고, frame마다 지금 장과 지금 자막을 <code>video_element</code>와 그 위의 overlay에 실을 뿐이다.</p>
+        </div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>값</th><th>임자</th><th>싣는 자리</th></tr></thead>
+            <tbody>
+              <tr><td><code>video_frame_player</code>와 그 장</td><td>앱의 logic thread. tree는 마지막으로 복사한 불변 장만 가진다</td><td><code>video_config::frame</code></td></tr>
+              <tr><td>재생 상태·위치</td><td>재생기. 앱이 묻는다</td><td>앱이 짓는 overlay의 버튼·시계</td></tr>
+              <tr><td>자막 cue 목록</td><td>앱. 열 때 한 번 읽고 시각마다 고른다</td><td><code>read_srt</code> → <code>subtitle_at</code> → overlay의 레이블</td></tr>
+              <tr><td>재생·멈춤 버튼, 컨트롤 바</td><td>앱. 라이브러리에 기본 컨트롤이 없다</td><td>overlay</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head">
+          <h2>준비할 것</h2>
+          <p class="lede">재생기를 쥘 logic thread, 비디오와 자막 파일, 세 헤더가 필요하다. Android에서는 서지 않는다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li>헤더는 <code>luil/win32/video_frame_player.h</code>(재생기), <code>luil/ui/video_element.h</code>(element), <code>luil/text/srt.h</code>(자막)다. 이름 공간이 <code>luil::win32</code>여도 macOS와 iOS에서 쓴다. 예제는 <code>luil/luil.h</code> 하나로 받는다.</li>
+            <li>플랫폼은 Windows·macOS·iOS다. Android에는 구현이 없어 공개 헤더는 있어도 재생기를 부르면 링크되지 않는다(코드 읽기). 코덱은 OS의 것이라 같은 파일이 PC마다 다르게 열릴 수 있다.</li>
+            <li>재생기는 logic thread의 것이다. Windows에서는 그 thread가 MTA여야 한다. <code>open</code>이 스스로 <code>CoInitializeEx(COINIT_MULTITHREADED)</code>를 부르고 실패하면 <code>failed</code>가 된다. 같은 thread가 이미 STA로 초기화되어 있으면 그 초기화가 실패할 것이다(코드 읽기와 일반 COM 규칙). 예제는 UI thread에만 <code>com_sta_scope</code>(STA)를 둔다(<code>examples/video/main.cpp:383</code>).</li>
+            <li>앱 구조는 <code>luil::logic_driver</code>를 이은 클래스다. 예제의 <code>driver</code>가 <code>start</code>(시작), <code>next_tick</code>·<code>tick</code>(시간), <code>make_frame</code>(frame), <code>handle</code>(메시지)을 맡는다. 시간이 흐르는 두 길은 <a class="xref" href="threads.html#s7">스레드 모델</a>에 있다.</li>
+            <li>비디오 파일과, 같은 이름의 UTF-8 SRT 자막이 필요하다. 시각은 정확히 <code>HH:MM:SS,mmm</code> 12글자여야 한다. 자막 규칙은 <a class="xref" href="c-video.html#config">비디오 — 설정</a>에 있다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head">
+          <h2>단계</h2>
+          <p class="lede">재생기와 자막을 열고, 도는 동안 묻고, 바뀔 때만 게시하고, 장과 overlay를 놓고, 버튼 메시지로 재생과 정지를 받는다.</p>
+        </header>
+
+        <h3>1. 재생기와 자막을 연다</h3>
+        <div class="prose"><p><code>start</code>가 재생기를 만들고 포스터를 읽은 뒤 <code>open</code>을 부른다. <code>open</code>은 재생기에 파일을 열라고 하고 자막은 그 자리에서 읽는다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/video/main.cpp:47-61" data-path="examples/video/main.cpp" data-start="47"><script type="text/plain">
+            void start() override
+            {
+#if defined(_WIN32)
+                if (log_path_.empty() == false && _wfopen_s(&frame_log_, log_path_.c_str(), L"wx") == 0)
+                {
+                    LARGE_INTEGER frequency {};
+                    QueryPerformanceFrequency(&frequency);
+                    std::fprintf(frame_log_, "# qpc_frequency,%lld\npts_100ns,transfer_qpc\n", frequency.QuadPart);
+                }
+#endif
+                player_ = std::make_unique<luil::win32::video_frame_player>();
+                luil::image_decode_error error {};
+                poster_ = luil::load_image_file((samples_ / "ridge.jpg").u8string(), error);
+                open();
+            }
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/video/main.cpp:233-247" data-path="examples/video/main.cpp" data-start="233"><script type="text/plain">
+            void open(const bool autoplay = false)
+            {
+                play_when_ready_ = autoplay;
+                format_.clear();
+                for (const auto extension : formats)
+                {
+                    auto sample { samples_ / "ridge" };
+                    sample.replace_extension(extension);
+                    if (video_.lexically_normal() == sample.lexically_normal())
+                        format_ = extension;
+                }
+                cues_ = luil::read_srt(subtitle_);
+                if (log_path_.empty() || frame_log_ != nullptr)
+                    player_->open(video_);
+            }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>start</code>는 logic thread에서 불린다. 재생기는 그 thread의 것이다. <code>#if defined(_WIN32)</code> 블록은 장이 전해진 시각을 파일에 적는 측정용 코드이고, 재생과는 상관없다.</li>
+            <li>다시 열면 이전 재생기를 닫는다. 자막은 열 때 <code>read_srt</code>로 한 번 읽는다. 잘못된 cue는 조용히 버리고, 파일을 열지 못해도 오류 없이 빈 목록이다.</li>
+            <li><code>open</code>은 상태를 <code>opening</code>으로 두고 곧 돌아온다. 첫 장이 준비되면 <code>update()</code>가 <code>ready</code>로 바꾼다(단계 2).</li>
+          </ul>
+        </div>
+
+        <h3>2. 도는 동안 4 ms마다 묻는다</h3>
+        <div class="prose"><p><code>next_tick</code>이 다음 시각을 예고하고, 그 시각에 <code>tick</code>이 불려 재생기의 <code>update</code>를 부른다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/video/main.cpp:131-159" data-path="examples/video/main.cpp" data-start="131"><script type="text/plain">
+            std::optional<std::chrono::steady_clock::time_point> next_tick() override
+            {
+                if (player_ && player_->needs_tick())
+                    return std::chrono::steady_clock::now() + std::chrono::milliseconds { 4 };
+                return std::nullopt;
+            }
+
+            void tick(std::chrono::steady_clock::time_point) override
+            {
+                if (player_ == nullptr)
+                    return;
+                const auto previous { player_->image().backing() };
+                player_->update();
+                if (play_when_ready_ && player_->state() == luil::win32::media_state::ready)
+                {
+                    play_when_ready_ = false;
+                    player_->play();
+                }
+#if defined(_WIN32)
+                if (frame_log_ != nullptr && player_->image().valid() && previous != player_->image().backing())
+                {
+                    LARGE_INTEGER counter {};
+                    QueryPerformanceCounter(&counter);
+                    std::fprintf(frame_log_, "%lld,%lld\n", player_->frame_timestamp_100ns(), counter.QuadPart);
+                }
+#else
+                static_cast<void>(previous);
+#endif
+            }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>needs_tick()</code>은 여는 중(<code>opening</code>)과 도는 중(<code>playing</code>)에만 참이다. 그 밖에는 예고가 없어 logic thread가 잔다. <code>logic_driver</code>의 예고 규칙은 <a class="xref" href="threads.html#s7">시간이 흐르는 두 길</a>에 있다.</li>
+            <li><code>update()</code>가 엔진의 새 장을 확인해 복사한다. 첫 장이 준비되면 <code>ready</code>로 바뀐다. 이 예제는 <code>play_when_ready_</code>가 켜져 있으면(드롭한 파일을 <code>open(true)</code>로 열었을 때) 그때 <code>play()</code>를 부른다.</li>
+            <li>재생이 끝에 닿으면 <code>update()</code>가 <code>playing</code>을 <code>ended</code>로 바꾼다.</li>
+          </ul>
+        </div>
+
+        <h3>3. 바뀐 것이 있을 때만 게시한다</h3>
+        <div class="prose"><p><code>make_frame</code>은 지금 장과 상태, 자막, 초를 지난번 게시한 값과 견주어 모두 같으면 빈 frame을 돌려준다. 빈 frame은 게시되지 않는다.</p></div>
+        <div class="walk side">
+          <div class="code tall" data-lang="cpp" data-src="examples/video/main.cpp:161-210" data-path="examples/video/main.cpp" data-start="161"><script type="text/plain">
+            std::shared_ptr<const luil::ui_frame> make_frame() override
+            {
+                std::u8string text {};
+                const auto position { player_ ? player_->position() : std::chrono::milliseconds {} };
+                const auto second { std::chrono::duration_cast<std::chrono::seconds>(position) };
+                if (player_)
+                {
+                    text = luil::subtitle_at(cues_, position);
+                    const auto status { status_text() };
+                    // 같은 영상을 반복 게시하면 표시 큐가 차서 뒤의 새 영상까지 기다리게 된다.
+                    if (publish_for_message_ == false && last_image_.backing() == player_->image().backing()
+                        && last_status_ == status && last_subtitle_ == text && last_second_ == second)
+                        return {};
+                    last_image_ = player_->image();
+                    last_second_ = second;
+                    last_status_ = status;
+                    last_subtitle_ = text;
+                }
+                publish_for_message_ = false;
+                player_view view { .strings = strings_ };
+                view.image = last_image_.valid() || format_.empty() ? last_image_ : poster_;
+                view.title = format_.empty() ? video_.filename().u8string() : view.text(key::ridge_title);
+                view.detail = format_.empty() ? video_.parent_path().u8string() : video_.filename().u8string()
+                    + (format_ == u8".avi" ? u8"   ·   MJPEG / PCM   ·   640 × 360" : u8"   ·   H.264 / AAC   ·   960 × 540")
+                ;
+                view.format = format_;
+                view.state = player_ ? player_->state() : luil::win32::media_state::empty;
+                view.status = last_status_;
+                view.subtitle = std::move(text);
+                if (cues_.empty())
+                    view.subtitle_file = view.text(key::no_subtitles);
+                else
+                {
+                    const auto file { subtitle_.filename().u8string() };
+                    view.subtitle_file = video_strings::format(strings_, key::subtitle_file, std::array { luil::string_argument { u8"file", file } });
+                }
+                view.clock = clock_text(position);
+                if (format_.empty() == false)
+                    view.clock += u8" / 0:08";
+                view.theme = theme_;
+                view.translucent_overlays = translucent_overlays_;
+                auto root { build_player(view, metrics_) };
+                auto frame { std::make_shared<luil::ui_frame>() };
+                frame->appearance.theme = theme_;
+                frame->prefer_latest_presentation = player_ && player_->needs_tick();
+                frame->tree = std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::move(root)
+                    , { 0, 0, metrics_.width, metrics_.height }, metrics_.scale
+                ));
+                return frame;
+            }
+</script></div>
+          <ol class="walk-steps-src">
+            <li data-lines="163-165" data-title="재생 위치"><code>position()</code>은 <code>playing</code>·<code>ended</code>가 아니면 0이다. 그래서 멈춘 동안의 자막은 0 ms의 것이다.</li>
+            <li data-lines="168" data-title="자막 고르기"><code>subtitle_at</code>은 그 시각에 선 cue의 텍스트를 돌려준다. 겹치면 줄을 나눠 잇고, 없으면 빈 텍스트다.</li>
+            <li data-lines="170-177" data-title="같으면 게시하지 않는다">장·상태·자막·초가 모두 같으면 빈 frame을 돌려준다. 같은 비디오를 반복 게시하면 표시 큐가 차서 뒤의 새 장까지 늦어진다. 메시지가 오면 <code>handle</code>이 <code>publish_for_message_</code>를 참으로 둔다(71행). 그 frame은 같아도 한 번 게시하고 179행에서 되돌린다.</li>
+            <li data-lines="181" data-title="장이 없으면 포스터">장이 아직 없으면 미리 읽어 둔 정지 이미지를 싣는다. 이 줄은 예제 견본(<code>format_</code>이 비지 않음)일 때만 포스터를 쓴다. 드롭한 파일은 포스터 없이 빈 장이다.</li>
+            <li data-lines="189-196" data-title="자막 줄">고른 자막은 앱이 짓는 레이블의 텍스트다. cue가 없으면 그렇다고 적는다.</li>
+            <li data-lines="205" data-title="새 그림 우선">도는 동안 <code>prefer_latest_presentation</code>을 켠다. Direct3D 주 창이 대기 중인 옛 이미지보다 새 이미지를 먼저 보인다.</li>
+          </ol>
+        </div>
+
+        <h3>4. 장을 tree에 놓고 overlay를 얹는다</h3>
+        <div class="prose"><p><code>video_element</code>가 장을 그리고, 셋째 인자의 overlay가 장이 선 사각형에 놓인다. 예제는 팔레트 범위(<code>palette_scope_element</code>) 안에 넣어 레터박스를 창 바탕에 맞춘다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/video/scene.cpp:188-202" data-path="examples/video/scene.cpp" data-start="188"><script type="text/plain">
+        const luil::rect_f slot { 0, 0, metrics.width / scale - 2 * inset
+            , metrics.height / scale - luil::caption_element::height_for(caption) - 106.0f
+        };
+        const auto film { view.image.valid() ? luil::image_destination(slot, view.image.width(), view.image.height(), luil::image_fit::contain) : slot };
+        // 레터박스를 창 바탕에 맞춰 화면 비율이 바뀌어도 영상 둘레의 여백이 이어진다.
+        luil::palette_scope_config stage_colors {};
+        stage_colors.palette = [](luil::ui_color_palette palette, luil::color_theme)
+        {
+            palette.surface_background = palette.window_background;
+            return palette;
+        };
+        auto stage { std::make_unique<luil::palette_scope_element>(luil::ui_element_id {}, std::move(stage_colors)) };
+        stage->set_content(std::make_unique<luil::video_element>(luil::ui_element_id { kind, u8"video" }
+            , luil::video_config { .name = view.text(key::video), .frame = view.image }, overlay(view, film.width < 300.0f)
+        ));
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>video_element</code>의 셋째 인자가 overlay다. 장이 유효하면 원본 비율 <code>contain</code>으로 그리고 overlay를 같은 사각형에 둔다. 창 비율이 바뀌어도 자막·버튼이 장 밖으로 나가지 않는다. 자식은 칸으로 자른다.</li>
+            <li>장이 없고 <code>placeholder</code>가 있으면 그 텍스트가 레이블 자식이 된다. 둘 다 없으면 빈 표면이다.</li>
+            <li>칸은 <code>surface_background</code>로 칠하고, 장이 칸보다 좁으면 이 바탕이 레터박스가 된다.</li>
+            <li>장은 긴 변 1920 픽셀로 줄여 복사한다. 4K 비디오도 1920 폭의 이미지다(Windows <code>src/win32/video_frame_player.cpp:110</code>, macOS <code>src/macos/media_rules.h:44</code>).</li>
+          </ul>
+        </div>
+
+        <h3>5. overlay에 자막과 버튼을 짓는다</h3>
+        <div class="prose"><p>overlay는 앱이 짓는 element다. 예제는 <code>layer_element</code> 하나에 자막 상자와 컨트롤 줄을 담는다. 재생 중이면 버튼이 정지 메시지를, 아니면 재생 메시지를 낸다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/video/scene.cpp:119-125,131-135" data-path="examples/video/scene.cpp" data-start="119"><script type="text/plain">
+        std::unique_ptr<luil::ui_element> overlay(const player_view& view, bool compact)
+        {
+            auto layers { std::make_unique<luil::layer_element>(luil::ui_element_id {}) };
+            if (view.subtitle.empty() == false)
+                layers->add(std::make_unique<subtitle_box>(view.subtitle, view.translucent_overlays)
+                    , { .horizontal = layout_alignment::center, .vertical = layout_alignment::end, .margin = { 8, 0, 8, 58 } }
+                );
+⋯@131
+            const bool playing { view.state == media_state::playing };
+            const bool enabled { playing || view.state == media_state::ready || view.state == media_state::stopped || view.state == media_state::ended };
+            const auto name { playing ? view.text(key::stop) : view.text(key::play) };
+            const auto glyph { playing ? luil::codicons::icon_debug_stop : luil::codicons::icon_play };
+            const auto action { playing ? command::stop : command::play };
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>자막 상자는 <code>subtitle_box</code>다. 가운데 아래에 놓고 컨트롤 줄과 겹치지 않게 아래 여백을 58로 띄운다. 여러 줄 SRT도 가장 긴 표시 줄에만 바탕을 깐다(<code>scene.cpp:70</code>의 주석).</li>
+            <li>자막 상자와 시계 레이블은 <code>set_hit_opaque(false)</code>로 눌림을 통과시킨다(<code>scene.cpp:15-20</code>, <code>:93</code>). 자막이 버튼을 덮어도 버튼이 눌린다.</li>
+            <li>버튼이 켜지는 때는 <code>playing</code>·<code>ready</code>·<code>stopped</code>·<code>ended</code>다(<code>scene.cpp:132</code>). 접근 이름과 툴팁은 버튼에 단다.</li>
+            <li>컨트롤 바 자동 숨김·시간 슬라이더·볼륨은 라이브러리에도 예제에도 없다. 설계 문서의 요구 사항일 뿐이다.</li>
+          </ul>
+        </div>
+
+        <h3>6. 재생과 정지를 앱 메시지로 받는다</h3>
+        <div class="prose"><p>버튼이 낸 <code>command</code> 메시지가 logic thread의 <code>handle</code>에 와서 재생기를 부른다. <code>handle</code>은 메시지를 받으면 먼저 <code>publish_for_message_</code>를 참으로 둔다(71행).</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/video/main.cpp:90-100" data-path="examples/video/main.cpp" data-start="90"><script type="text/plain">
+                const auto* action { message.get<command>() };
+                if (action == nullptr || closed_.load())
+                    return;
+                switch (*action)
+                {
+                case command::play:
+                    player_->play();
+                    break;
+                case command::stop:
+                    player_->stop();
+                    break;
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>play()</code>는 <code>ready</code>·<code>stopped</code>·<code>ended</code>에서만 듣는다. <code>ended</code>에서 부르면 처음부터 간다.</li>
+            <li><code>stop()</code>은 <code>playing</code>·<code>ended</code>·<code>ready</code>에서 듣는다. 일시정지가 아니라 처음 장으로 되감고 그 장을 다시 내준다. <code>video_frame_player</code>에는 일시정지·탐색·볼륨이 없다. 그런 조작이 필요하면 <a class="xref" href="g-media-native-video.html">네이티브 비디오 표면 붙이기</a>의 <code>media_player</code>를 쓴다.</li>
+            <li>위치는 <code>position()</code>으로 묻는다. <code>playing</code>·<code>ended</code>가 아니면 0이다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head">
+          <h2>결과 확인</h2>
+          <p class="lede">이 설명서를 쓰면서 앱을 돌려 보지는 않았다. 아래는 저장소의 테스트가 잠근 값이고, Windows 쪽 재생은 설계 문서의 기록이다.</p>
+        </header>
+        <div class="prose"><p>overlay가 장이 선 사각형 안에 머무는 것은 테스트가 잠근다. 4:2 비율의 장을 100 × 100 칸에 놓으면 overlay는 높이 50의 가운데 띠에 서고, 칸이 300 × 100으로 바뀌면 폭 200의 가운데로 옮겨 간다.</p></div>
+        <div class="code" data-lang="cpp" data-src="tests/image_element_tests.cpp:128-143" data-path="tests/image_element_tests.cpp" data-start="128"><script type="text/plain">
+TEST_CASE("Video overlays stay inside the displayed frame when the viewport is resized", "[ui][video]")
+{
+    auto overlay { std::make_unique<raster_group>(luil::ui_element_id {}) };
+    const auto* content { overlay.get() };
+    luil::video_element video { {}, { .frame = make_solid_image(4, 2, 0, 0, 0) }, std::move(overlay) };
+    video.arrange({ { 10, 20, 100, 100 }, 2 });
+    REQUIRE(content->bounds().x == 10);
+    REQUIRE(content->bounds().y == 45);
+    REQUIRE(content->bounds().width == 100);
+    REQUIRE(content->bounds().height == 50);
+    video.arrange({ { 0, 0, 300, 100 }, 1 });
+    REQUIRE(content->bounds().x == 50);
+    REQUIRE(content->bounds().y == 0);
+    REQUIRE(content->bounds().width == 200);
+    REQUIRE(content->bounds().height == 100);
+}
+</script></div>
+        <div class="prose"><p>자막 고르기의 경계도 테스트가 잠근다. 시작 시각은 포함하고 끝은 제외하며, 겹치는 자막은 줄을 나눠 돌려준다.</p></div>
+        <div class="code" data-lang="cpp" data-src="tests/image_element_tests.cpp:169-178" data-path="tests/image_element_tests.cpp" data-start="169"><script type="text/plain">
+TEST_CASE("Overlapping subtitles preserve lines and use half-open intervals", "[text][video]")
+{
+    using namespace std::chrono_literals;
+    const std::vector<luil::subtitle_cue> cues { { 100, 300, u8"첫 줄\n둘째 줄" }, { 200, 400, u8"다음 자막" } };
+    REQUIRE(luil::subtitle_at(cues, 99ms).empty());
+    REQUIRE(luil::subtitle_at(cues, 100ms) == u8"첫 줄\n둘째 줄");
+    REQUIRE(luil::subtitle_at(cues, 200ms) == u8"첫 줄\n둘째 줄\n다음 자막");
+    REQUIRE(luil::subtitle_at(cues, 300ms) == u8"다음 자막");
+    REQUIRE(luil::subtitle_at(cues, 400ms).empty());
+}
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><strong>SRT 읽기</strong>(<code>tests/image_element_tests.cpp:145-167</code>): 첫 줄의 BOM과 CRLF, 탭과 공백만 있는 줄로 끝나는 cue, 한국어 텍스트가 온전하고, 시각이 잘못된 cue(<code>-0:00:00,000</code>)는 버려져 cue는 둘이다.</li>
+            <li><strong>재생기의 루프</strong>(<code>tests/macos_media_tests.mm:197-263</code>): 앱의 logic thread처럼 <code>needs_tick</code> 동안 <code>update</code>를 불렀을 때, 열면 <code>ready</code>와 첫 장이 오고, 재생하면 <code>ended</code>까지 가고, 장의 시각이 늘 앞으로 가고, <code>stop</code> 뒤에 <code>stopped</code>이며 첫 장으로 돌아가고 <code>needs_tick</code>이 거짓이 되고, 다시 <code>play</code>하면 <code>playing</code>이다. 테스트 클립은 64 × 48이다. 같은 검사를 메인 thread와 logic thread에서 돌린다(<code>:265-289</code>).</li>
+            <li><strong>1920 상한</strong>(<code>tests/macos_media_tests.mm:291-308</code>): 2400 × 80 클립의 장이 1920 × 64로 온다.</li>
+            <li><strong>열지 못할 때</strong>(<code>:344-367</code>): 없는 파일과 비디오가 아닌 파일, 빈 경로는 <code>failed</code>이고 <code>error()</code>가 비지 않으며 이미지는 유효하지 않다.</li>
+            <li><strong>Windows</strong>: <code>video_frame_player</code>를 잠근 테스트는 저장소에 없다. 설계 문서는 실제 창에서 UI Automation으로 재생 → 한 줄 자막 → 두 줄 자막 → 중지 → 재생 → 첫 자막 → 재생 끝을 확인했다고 적는다(<code>docs/video-playback-design.md:84</code>). 이 문서를 쓰며 직접 돌려 본 것은 아니다.</li>
+          </ul>
+        </div>
+        <div class="prose">
+          <p>자막 고르기는 브라우저에서 해 볼 수 있다. <a class="xref" href="c-video.html#overview">비디오 — 개요</a>의 "실습: 자막 고르기"에서 SRT 텍스트를 고치고 재생 위치를 옮기면 <code>read_srt</code>와 <code>subtitle_at</code>이 어떤 cue를 읽고 버리고 고르는지 보인다. 앱에서 장이 안 바뀌거나 자막이 안 나오면 <a class="xref" href="c-video.html#troubleshooting">비디오 — 문제 해결</a>을 본다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head">
+          <h2>다음에 볼 것</h2>
+          <p class="lede">일시정지와 탐색이 필요하면 네이티브 표면으로, 설정과 이벤트의 표는 상세로 이어진다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="g-media-native-video.html">네이티브 비디오 표면 붙이기</a> — <code>media_player</code>로 일시정지·탐색·볼륨을 쓰는 길. 대신 그 표면 위에는 luil이 그리지 못한다.</li>
+            <li><a class="xref" href="c-video.html#usage">비디오 — 사용 예</a> — 자막 고르기, 컨트롤 줄, 네이티브 표면.</li>
+            <li><a class="xref" href="c-video.html#config">비디오 — 설정</a> · <a class="xref" href="c-video.html#events">이벤트</a> · <a class="xref" href="c-video.html#platforms">플랫폼</a> — <code>video_config</code>, 두 재생기의 메서드, 상태 표, SRT 규칙.</li>
+            <li><a class="xref" href="c-image.html">이미지</a> — 포스터 한 장과 장 복사의 상한.</li>
+            <li><a class="xref" href="threads.html#s7">스레드 모델 — 시간이 흐르는 두 길</a> · <a class="xref" href="rendering.html#s7">그리기와 렌더러 — 언제 다시 그리나</a> — 4 ms 예고와 다시 그리기의 길.</li>
+          </ul>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

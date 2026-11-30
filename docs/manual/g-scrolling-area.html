@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>흘리는 영역 만들기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — scroll_area_element로 창보다 긴 페이지 본문을 세로로 흘린다. 내용 높이를 재고 위치를 다듬고, 변화량과 절대 자리 두 메시지를 단다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-scrolling-area">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>흘리는 영역 만들기</h1>
+      <p class="summary"><code>scroll_area_element</code>로 창보다 긴 페이지 본문을 세로로 흘리는 영역을 만든다. 다 하면 휠·스크롤바·보조 기술이 메시지로 앱의 위치 상태를 바꾸고, 영역은 그 값을 범위 안으로 다듬어 그린다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-scroll-view.html">스크롤 뷰</a></dd></div>
+        <div><dt>예제 소스</dt><dd><code>examples/demo/windows_page.cpp</code> · <code>examples/demo/common.cpp</code></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="c-scroll-view.html#overview">스크롤 뷰: 위치는 앱이, 다듬기는 레이아웃이</a></dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head"><h2>만들 것</h2><p class="lede">데모의 창 페이지 본문이다. 창보다 긴 본문이 세로로 흐르고, 흘러간 양은 앱이 든다.</p></header>
+        <div class="prose">
+          <p>데모의 창 페이지(<code>windows_page</code>)는 구역을 모두 쌓은 높이가 기본 창보다 길다. 이 본문을 <code>scroll_area_element</code> 하나에 담아 흘린다. 영역 오른쪽에 스크롤바 칸이 늘 서 있고, 본문 위의 상태 줄("페이지 흘림: 흘린 양 / 최대치")은 영역 밖에 고정되어 흘려도 같은 자리에 있다.</p>
+          <p>사용자가 하는 일에 따라 앱이 받는 메시지는 둘 가운데 하나다.</p>
+        </div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>사용자가 하는 것</th><th>앱이 받는 메시지</th></tr></thead>
+            <tbody>
+              <tr><td>휠을 굴린다. 스크롤바를 드래그하거나 트랙을 누르거나 키를 누른다. 드래그하다가 창 가장자리 띠에 닿는다</td><td><code>windows_scroll_intent</code> — 변화량(<code>delta</code>)</td></tr>
+              <tr><td>키보드 포커스가 창 밖의 컨트롤로 옮겨 간다 (정책이 <code>route_reveal</code>을 이을 때)</td><td><code>windows_scroll_intent</code> — 변화량(<code>delta</code>)</td></tr>
+              <tr><td>보조 기술이 스크롤바의 값을 정한다</td><td><code>windows_scroll_to_intent</code> — 절대 자리(<code>offset</code>)</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <p>이 표는 줄인 것이다. 조건과 스레드까지 적은 전체 표는 <a class="xref" href="c-scroll-view.html#events">스크롤 뷰: 이벤트</a>에 있다.</p>
+        </div>
+        <div class="callout key"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">흘러간 양은 앱 상태다</span>영역은 흘러간 양을 기억하지 않는다. 앱이 <code>scroll_</code>로 들고, 메시지가 오면 지금 값에 더해 다음 frame의 영역에 넘긴다. 영역은 받은 값을 <code>arrange</code>에서 범위 안으로 다듬어 그린다.</div></div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head"><h2>준비할 것</h2><p class="lede">위치를 앱 상태에 두고, 내용 높이와 창 높이를 짓기 전에 알아 둔다.</p></header>
+        <ul>
+          <li><strong>흘러간 양.</strong> 앱 상태에 논리 픽셀 <code>float</code> 하나를 둔다. 데모의 <code>windows_page</code>는 <code>scroll_</code>다.</li>
+          <li><strong>내용 높이.</strong> luil에는 측정 단계가 없어서 영역이 내용을 재지 않는다. 담는 쪽인 앱이 알려 준다. 고정 높이 줄을 쌓은 내용이면 줄 높이의 합이거나 <code>preferred_size</code>로 읽은 값이다. 폭에 따라 높이가 달라지는 내용(폭으로 줄을 접는 텍스트)은 <a class="xref" href="g-scrolling-measured.html">레이아웃에서 재는 높이를 스크롤 뷰에 알리기</a>를 따른다.</li>
+          <li><strong>창 높이.</strong> 위치를 다듬으려면 짓기 전에 창 높이를 알아야 한다. 데모는 영역을 stack의 유연 칸에 두고 그 위에 고정 높이의 상태 줄을 붙이므로, 창 높이를 <code>height - scroll_status_height</code>로 구한다.</li>
+          <li><strong>휠과 포커스 되살리기.</strong> 앱이 <code>interaction_policy</code>를 두었다면 정책이 두 길을 열어 주어야 휠과 포커스 되살리기가 영역에 닿는다. 정책이 없으면 휠은 controller가 직접 영역으로 보내지만 포커스 되살리기는 일어나지 않는다. 정책에서 잇는 법은 <a class="xref" href="g-scrolling-policy.html">정책에 휠과 포커스 되살리기 잇기</a>에 있다.</li>
+        </ul>
+        <div class="prose">
+          <p>헤더는 <code>luil/ui/scroll_area_element.h</code>다. <code>clamp_scroll</code>·<code>scroll_area_bar_width</code>·<code>scrollbar_visibility</code>가 함께 온다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head"><h2>단계</h2><p class="lede">메시지를 정하고, 높이를 재고 위치를 다듬고, 영역을 짓고, 받은 메시지로 위치를 바꾼다.</p></header>
+
+        <h3>1. 메시지 둘을 정한다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/windows_page.h:137-147" data-path="examples/demo/windows_page.h" data-start="137"><script type="text/plain">
+    // 페이지 본문을 흘린다 (논리 픽셀, 양수면 내용이 위로 간다). 휠·막대·초점 되살리기가 같은 메시지를 낸다.
+    struct windows_scroll_intent
+    {
+        float delta { 0.0f };
+    };
+
+    // 페이지 본문을 이 자리로 옮긴다 (논리 픽셀). 보조 기술이 자리를 정할 때 온다.
+    struct windows_scroll_to_intent
+    {
+        float offset { 0.0f };
+    };
+</script></div>
+        <div class="prose">
+          <p>변화량(<code>scroll</code>)과 절대 자리(<code>scroll_to</code>)를 따로 둔다. 휠·스크롤바·포커스 되살리기는 변화량만 낸다. 절대 자리는 보조 기술이 스크롤바의 값을 정할 때만 온다. 앱은 받은 변화량을 <strong>지금 상태에 더한다</strong>. 절대 자리를 변화량으로 바꾸면 오래된 발행본 기준의 변화량이 겹쳐 쌓이기 때문이다.</p>
+          <p>부호는 휠과 같다. 변화량이 양수면 위치가 늘고 내용이 위로 간다. <code>scroll_to</code>를 주지 않으면 보조 기술이 스크롤바의 값을 정할 수 없고, <code>scroll</code>을 주지 않으면 흘리지 않는 창이다.</p>
+        </div>
+
+        <h3>2. 내용 높이를 재고 위치를 다듬는다</h3>
+        <div class="walk side">
+          <div class="code" data-lang="cpp" data-src="examples/demo/windows_page.cpp:833-842" data-path="examples/demo/windows_page.cpp" data-start="833"><script type="text/plain">
+    std::unique_ptr<luil::ui_element> windows_page::make_scroll_page(std::unique_ptr<luil::stack_element> content, const float width, const float height, const float scale)
+    {
+        // 내용 높이는 담긴 줄에서 읽는다. 구역이 줄을 더해도 손으로 센 합이 어긋날 일이 없다.
+        //  - 줄은 모두 고정 길이라 글 측정기는 이 높이에 닿지 않는다. 맞춤 줄을 더해도 같은 식이 센다.
+        const luil::measure_context measure { .scale = scale };
+        const float content_height { content->preferred_size(measure, std::max(0.0f, width - luil::scroll_area_bar_width)).value_or(luil::size_f {}).height };
+        const float viewport_height { std::max(0.0f, height - scroll_status_height) };
+        // 창이 커져 흘릴 것이 줄었으면 쌓인 위치도 되돌린다. 그대로 두면 끝에서 돌린 휠이 보이지 않는 곳에 쌓여
+        // 되돌릴 때 아무 일도 없는 것처럼 보인다.
+        scroll_ = luil::clamp_scroll(content_height, viewport_height, scroll_);
+</script></div>
+          <ol class="walk-steps-src">
+            <li data-lines="835-839" data-title="내용 높이와 창 높이">측정 단계가 없으므로 앱이 잰다. 고정 높이 줄로 쌓은 내용이라 <code>preferred_size</code>로 읽는다. 폭은 스크롤바 칸(<code>scroll_area_bar_width</code>, 16 논리 픽셀)을 뺀 폭이다. 창 높이는 페이지 높이에서 상태 줄의 높이를 뺀 값이다.</li>
+            <li data-lines="840-842" data-title="상태 다듬기">창이 커져 흘릴 것이 줄었으면 쌓인 위치를 <code>clamp_scroll</code>로 되돌린다. 그대로 두면 끝에서 굴린 휠이 보이지 않는 곳에 쌓여, 되돌릴 때 아무 일도 없는 것처럼 보인다.</li>
+          </ol>
+        </div>
+        <div class="prose">
+          <p>영역도 <code>arrange</code>에서 같은 식으로 위치를 다듬는다. tree를 짓기 전에 앱이 같은 함수로 상태를 다듬어 두면 창·스크롤바·앱이 모두 같은 값을 본다.</p>
+        </div>
+
+        <h3>3. 영역을 설정해 짓는다</h3>
+        <div class="walk side">
+          <div class="code" data-lang="cpp" data-src="examples/demo/windows_page.cpp:844-855" data-path="examples/demo/windows_page.cpp" data-start="844"><script type="text/plain">
+        luil::scroll_area_config area_config {};
+        area_config.owner = u8"windows";
+        area_config.content_height = content_height;
+        area_config.scroll_offset = scroll_;
+        area_config.scroll = [](const float delta) { return luil::make_app_action(windows_scroll_intent { delta }); };
+        area_config.scroll_to = [](const float offset) { return luil::make_app_action(windows_scroll_to_intent { offset }); };
+        // 막대 자리를 늘 지킨다. 구역이 늘고 줄어도 글의 폭이 흔들리지 않는다.
+        area_config.bar = luil::scrollbar_visibility::always;
+        auto area { std::make_unique<luil::scroll_area_element>(std::move(area_config)) };
+        // 막대는 영역의 이름을 물려받는다. 이름이 없으면 막대가 이름 없이 읽혀 보조 기술이 owner로 찾아야 한다.
+        area->set_access_name(u8"창 페이지 본문");
+        area->set_content(std::move(content));
+</script></div>
+          <ol class="walk-steps-src">
+            <li data-lines="844-849" data-title="설정">owner, 내용 높이, 위치, 변화량 메시지, 보조 기술의 절대 자리 메시지를 준다.</li>
+            <li data-lines="850-851" data-title="스크롤바 자리">스크롤바 자리를 늘 지킨다(<code>always</code>). 내용이 늘고 줄어도 텍스트 폭이 흔들리지 않는다.</li>
+            <li data-lines="852-855" data-title="이름과 내용">스크롤바는 영역의 이름을 물려받는다. 내용은 하나다.</li>
+          </ol>
+        </div>
+        <div class="prose">
+          <ul>
+            <li><strong><code>owner</code>는 표면 안에서 유일해야 한다.</strong> 영역의 창(<code>scroll_area_view</code>)과 스크롤바(<code>scroll_area_bar</code>)가 같은 owner를 쓰므로, 겹치면 셋의 id가 한꺼번에 겹친다.</li>
+            <li><strong>스크롤바 칸은 <code>bar</code>가 정한다.</strong> 기본값 <code>automatic</code>은 흘릴 것이 있을 때만 칸을 차지한다. <code>always</code>는 칸을 늘 지키고, <code>never</code>는 스크롤바를 짓지 않는다. <code>never</code>여도 휠과 되살리기는 흘릴 것이 있으면 산다. 필드 표는 <a class="xref" href="c-scroll-view.html#config">스크롤 뷰: 설정</a>에 있다.</li>
+            <li><strong>이름을 준다.</strong> 스크롤바는 영역이 세우는 부품이라 앱이 손댈 수 없다. 영역의 이름을 물려받으므로 영역에 이름이 없으면 스크롤바가 이름 없이 읽힌다.</li>
+            <li><strong>휠과 되살리기의 임자는 영역 자신이다.</strong> 영역은 <code>arrange</code>에서 흘릴 것이 있을 때만 <code>scroll_source</code>를 스스로 세운다. 흘릴 수 없는 창이 휠을 삼키면 그 위에서 바깥 판이 굴러가지 않기 때문이다. 그래서 앱은 휠 표를 짓지 않는다.</li>
+          </ul>
+        </div>
+        <div class="callout"><i class="ci" aria-hidden="true">&#xEA74;</i><div><span class="ttl">설계 문서와 코드가 다른 곳</span><code>docs/scroll-area-design.md</code>는 영역이 "생성 시점에" <code>scroll_source</code>를 세운다고 적었다. 코드는 레이아웃 때, 흘릴 것이 있을 때만 세운다 (<code>src/ui/scroll_area_element.cpp</code>의 <code>arrange</code>). 코드를 따른다.</div></div>
+
+        <h3>4. 받은 메시지로 위치를 바꾼다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/windows_page.cpp:495-506" data-path="examples/demo/windows_page.cpp" data-start="495"><script type="text/plain">
+        // 위치는 0 아래로 내려가지 않는다. 위쪽 끝은 여기서, 아래쪽 끝은 페이지를 지을 때 다듬는다
+        // (창 높이를 아는 것이 그때뿐이다).
+        if (const auto* const scroll { message.get<windows_scroll_intent>() }; scroll != nullptr)
+        {
+            scroll_ = std::max(0.0f, scroll_ + scroll->delta);
+            return true;
+        }
+        if (const auto* const scroll_to { message.get<windows_scroll_to_intent>() }; scroll_to != nullptr)
+        {
+            scroll_ = std::max(0.0f, scroll_to->offset);
+            return true;
+        }
+</script></div>
+        <div class="prose">
+          <p><code>handle</code>은 위쪽 끝(0)만 막는다. 아래쪽 끝(최대치)은 창 높이를 아는 짓기에서 다듬는다. 헤더 주석대로 <code>scroll</code> 하나가 넷을 함께 켠다. 휠, 스크롤바의 드래그와 키, 포커스 되살리기다. 드래그 중 가장자리 자동 스크롤도 같은 원천을 쓴다. <code>scroll</code>이 없으면 흘리지 않는 창이다. 스크롤바도 휠도 되살리기도 없고 치수만 답한다.</p>
+        </div>
+
+        <h3>5. 페이지 여럿이 쓰는 틀로 모은다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/common.cpp:194-215" data-path="examples/demo/common.cpp" data-start="194"><script type="text/plain">
+    std::unique_ptr<luil::ui_element> page_layout::finish(const float offset, std::function<luil::input_action(float)> scroll)
+    {
+        end_card();
+        // 본문을 최대 폭에 묶어 왼쪽에 둔다. 남는 자리는 비워 둔다.
+        luil::stack_config row_config {};
+        row_config.direction = luil::stack_direction::row;
+        auto row { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, owner_ + u8"/frame" }, row_config) };
+        row->add(std::move(column_), luil::stack_item { .weight = 1.0f, .maximum = max_width_ + page_padding.left + page_padding.right });
+
+        luil::scroll_area_config config {};
+        config.owner = owner_;
+        config.content_height = height_;
+        config.scroll_offset = offset;
+        config.scroll = std::move(scroll);
+        config.bar = luil::scrollbar_visibility::always;
+        auto area { std::make_unique<luil::scroll_area_element>(std::move(config)) };
+        // 막대는 영역이 세우는 부품이라 영역의 이름을 물려받는다 (`scroll_area_element::arrange`).
+        if (first_heading_.empty() == false)
+            area->set_access_name(std::move(first_heading_));
+        area->set_content(std::move(row));
+        return area;
+    }
+</script></div>
+        <div class="prose">
+          <p>데모 페이지 공용 틀이다. 첫 제목을 영역의 이름으로 준다. 스크롤바는 영역이 세우는 부품이라 앱이 손댈 수 없고 영역의 이름을 물려받는다. 이름이 없으면 스크롤바가 빈 이름으로 읽힌다. <code>owner</code>는 표면 안에서 유일해야 한다.</p>
+          <p>이 틀은 <code>scroll</code>만 받고 <code>scroll_to</code>는 주지 않는다. 헤더 주석대로라면 이 틀로 지은 페이지의 스크롤바는 보조 기술이 값을 정할 수 없는 읽기 전용이다. 실제 보조 기술로 확인하지는 않았다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head"><h2>결과 확인</h2><p class="lede">창 페이지를 기본 크기로 열고 끝까지 흘렸을 때 보여야 하는 것이다. 저장소의 테스트가 같은 동작을 잠근다.</p></header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>해 볼 것</th><th>보여야 하는 것</th><th>잠근 테스트</th></tr></thead>
+            <tbody>
+              <tr><td>기본 창 크기로 페이지를 짓는다</td><td><code>metrics().overflowing()</code>이 참이고, 맨 아래 구역의 버튼이 가려져 보이는 자리가 없다. 상태 줄은 "페이지 흘림: 0 / 최대치"다</td><td rowspan="2"><code>tests/windows_page_tests.cpp</code>의 "The page body scrolls so the bottom section is reachable at the default window size" (배율 1·1.25·1.5·2)</td></tr>
+              <tr><td>아주 큰 변화량(<code>scroll</code>)을 보낸다</td><td>위치가 최대치가 되고, 가려졌던 버튼이 영역 안에 통째로 보인다</td></tr>
+              <tr><td>음수 변화량, 범위 밖 <code>scroll_to</code>, 큰 창을 차례로 보낸다</td><td>위치가 0 아래로도 최대치 위로도 가지 않는다. 창이 구역을 다 담을 만큼 커지면 쌓였던 위치가 0으로 돌아가고, 창이 다시 작아지면 맨 위에서 시작한다</td><td>"The scroll position follows the window and never leaves its range"</td></tr>
+              <tr><td>흘린 뒤 상태 줄의 자리를 본다</td><td>영역 밖이라 같은 자리에 있다</td><td>"The status line stays outside the scrolling body"</td></tr>
+              <tr><td>영역과 스크롤바의 이름을 읽는다</td><td>둘 다 "창 페이지 본문"이다. 흘리기 전과 뒤가 같다</td><td>"The page body and its scroll bar read the same name"</td></tr>
+              <tr><td>범위 밖 위치(999)로 영역을 짓는다</td><td>치수·스크롤바·창이 다듬은 최대치 하나를 함께 본다</td><td><code>tests/scroll_area_element_tests.cpp</code>의 "A scroll area clamps the offset it was given and the bar reads the same number"</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <p>휠과 Tab이 이 영역을 흘리는 것은 정책의 몫이다. 표 없이 영역이 찾아지는 것은 <code>tests/windows_page_tests.cpp</code>의 "The wheel and the focus reveal find the page body without a routing table"가 잠근다. 이 가이드의 코드를 데모 창에서 직접 돌려 본 것은 아니다. 위 테스트는 저장소의 데모 코드를 짓고 메시지를 넣어 확인한다.</p>
+          <p>안 되면 <a class="xref" href="c-scroll-view.html#troubleshooting">스크롤 뷰: 문제 해결</a>을 본다. 휠이 안 먹을 때, 끝에서 굴린 휠이 되돌아올 때 반응이 없을 때, 스크롤바 길이와 마지막 줄이 어긋날 때, 스크롤바가 이름 없이 읽힐 때가 있다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head"><h2>다음에 볼 것</h2><p class="lede">휠을 잇고, 가장자리를 꾸미고, 영역이 맞지 않을 때 쓰는 것으로 이어진다.</p></header>
+        <ul>
+          <li><a class="xref" href="g-scrolling-policy.html">정책에 휠과 포커스 되살리기 잇기</a> — 정책을 둔 앱이 영역에 휠과 Tab을 잇는다.</li>
+          <li><a class="xref" href="g-scrolling-edges.html">가장자리 그림자와 구분선 넣기</a> — 영역의 위·아래에 그림자나 구분선을 세운다.</li>
+          <li><a class="xref" href="g-scrolling-follow.html">끝을 따라가는 로그 창 만들기</a> — 줄이 늘어나는 창이 끝에 붙어 있다.</li>
+          <li><a class="xref" href="g-scrolling-measured.html">레이아웃에서 재는 높이를 스크롤 뷰에 알리기</a> — 폭에 따라 높이가 정해지는 내용을 흘린다.</li>
+          <li><a class="xref" href="g-scrolling-view.html">원시 창으로 흘리기</a>와 <a class="xref" href="g-scrolling-pair.html">스크롤바를 왼쪽에 둔 창 만들기</a> — 영역의 조립이 맞지 않을 때.</li>
+          <li><a class="xref" href="c-scroll-view.html">스크롤 뷰</a> — 설정 표, 이벤트, 키, 문제 해결.</li>
+          <li><a class="xref" href="messaging.html">스레드 경계 메시징</a> — factory가 만든 메시지가 logic thread로 가는 길.</li>
+        </ul>
+      </section>
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

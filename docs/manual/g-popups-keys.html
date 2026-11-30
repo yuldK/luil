@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>드롭다운에 여는 키와 포커스 떠남 닫기 달기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — 라이브러리 드롭다운이 달지 않는 Alt+↓·F4 여는 키와 포커스 떠남 닫기를 field_popup_key_handler와 set_focus_leave_action으로 달고, 목록을 menu_popup_config::below로 칸 아래에 붙인다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-popups-keys">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>드롭다운에 여는 키와 포커스 떠남 닫기 달기</h1>
+      <p class="summary">닫힌 드롭다운에서 Alt+↓·F4·↓로 목록을 열고, 열린 동안 포커스가 칸을 떠나면 닫는다. 분할 버튼·날짜 칸·색 칸이 스스로 다는 처리기를 앱이 같은 방식으로 단다. 목록은 칸 아래에 붙이고 아래가 모자라면 위로 뒤집는다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-dropdown.html">드롭다운</a> · <a class="xref" href="c-popup.html">팝업</a> · <a class="xref" href="c-menu.html">메뉴</a></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="g-popups-dropdown.html">드롭다운 만들기</a> · <a class="xref" href="c-popup.html#overview">팝업의 개요</a>(필드 popup 열림 규약)</dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head">
+          <h2>만들 것</h2>
+          <p class="lede">"폰트" 칸 하나다. 포커스가 있는 닫힌 칸에서 Alt+↓·F4·↓가 목록을 열고, 열린 목록은 포커스가 칸을 떠나면 닫힌다.</p>
+        </header>
+        <div class="prose">
+          <p>칸은 Noto Sans·Noto Serif·D2Coding 가운데 하나를 고른다. 목록은 칸과 같은 폭으로 칸 바로 아래에 서고, 아래가 창 밖으로 넘치고 위가 들어가면 칸 위로 뒤집힌다. 고른 값에는 라디오 점이 서고, 고르면 목록이 닫힌다.</p>
+          <p>라이브러리 드롭다운은 이 규약의 일부만 갖는다. <code>dropdown_element</code>는 여는 키 처리기(<code>field_popup_key_handler</code>)도, 포커스 떠남 닫기(<code>set_focus_leave_action</code>)도 달지 않는다. 그래서 그대로 쓰면 Alt+↓·F4로 열리지 않고, Tab으로 떠나도 목록이 닫히지 않는다 — 코드에서 확인한 동작이다. 설계 문서도 이것을 범위 밖에 둔다. 이 가이드는 앱이 그 둘을 다는 법이다.</p>
+        </div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>사용자가 한 일</th><th>나가는 것</th><th>앱이 할 일</th></tr></thead>
+            <tbody>
+              <tr><td>닫힌 칸에서 Alt+↓ · F4 · ↓</td><td><code class="free">font_open_intent { true }</code></td><td>열림을 참으로 한다</td></tr>
+              <tr><td>열린 칸에서 같은 키</td><td>없다. 처리기가 키를 삼킨다</td><td>없다</td></tr>
+              <tr><td>열린 동안 Tab 등으로 포커스가 칸을 떠남</td><td><code class="free">font_open_intent { false }</code></td><td>닫는다</td></tr>
+              <tr><td>목록에서 값을 고름</td><td><code class="free">font_pick_intent { 값 }</code>, 이어서 <code>after_select</code>의 <code class="free">font_open_intent { false }</code></td><td>값을 바꾸고 닫는다</td></tr>
+              <tr><td>목록 밖 누름 같은 popup의 닫힘 계기</td><td><code class="free">font_open_intent { false }</code></td><td>닫는다</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head">
+          <h2>준비할 것</h2>
+          <p class="lede">드롭다운 한 칸과 목록 popup을 싣는 길, 칸의 자리와 앵커 표면의 사각형이 필요하다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="g-popups-dropdown.html">드롭다운 만들기</a>를 먼저 끝낸다. 닫힌 칸, 절대 열림 메시지, popup을 frame에 싣는 길이 같다.</li>
+            <li>헤더는 <code>luil/luil.h</code> 하나로 받는다. 이 가이드가 쓰는 헤더는 <code>luil/ui/dropdown_element.h</code>, <code>luil/ui/field_popup.h</code>, <code>luil/app/menu_popup.h</code>다.</li>
+            <li>목록 자리를 재려면 칸의 <code>bounds()</code>(물리 픽셀)와 앵커 표면(주 창)의 client 사각형(물리 픽셀)을 같은 frame에서 넘겨야 한다. 칸의 레이아웃이 끝난 뒤 frame을 다 지은 다음이다.</li>
+            <li>필드 popup 규약의 전체(열림은 앱 상태, 메시지는 절대 상태 하나, 닫는 계기는 모두 <code>set_open(false)</code>)는 <a class="xref" href="c-popup.html#overview">팝업의 개요</a>에 있다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head">
+          <h2>단계</h2>
+          <p class="lede">메시지와 <code>handle</code>을 정하고, 칸에 처리기를 달고, 칸 아래에 놓이는 목록을 짓는다.</p>
+        </header>
+
+        <h3>1. 메시지와 handle을 정한다</h3>
+        <div class="prose"><p>열림을 정하는 메시지는 <strong>절대 상태 하나</strong>다. 누름, Alt+↓·F4·↓, 보조 기술, 바깥 누름, 포커스 떠남이 모두 이것을 낸다. 같은 명령이 거듭 와도 결과가 같다. 고르는 메시지는 값만 바꾸고, 닫기는 목록의 <code>after_select</code>가 따로 보낸다.</p></div>
+        <div class="code" data-lang="cpp" data-label="메시지와 handle (직접 작성)" data-compile="pre-keys-a"><script type="text/plain">
+// 목록을 이 상태로 하라는 절대 메시지다. 누름·Alt+↓·F4·↓·보조 기술·바깥 누름·포커스 떠남이 모두 이것을 낸다.
+struct font_open_intent
+{
+    bool open { false };
+};
+
+struct font_pick_intent
+{
+    std::u8string value {};
+};
+
+struct font_state
+{
+    std::u8string font { u8"Noto Sans" };
+    bool open { false };
+};
+
+constexpr std::u8string_view fonts[] { u8"Noto Sans", u8"Noto Serif", u8"D2Coding" };
+
+void handle(font_state& state, const luil::app_message& message)
+{
+    if (const auto* const open { message.get<font_open_intent>() }; open != nullptr)
+        state.open = open->open;
+    else if (const auto* const pick { message.get<font_pick_intent>() }; pick != nullptr)
+        state.font = pick->value; // 닫기는 `after_select`가 따로 보낸다.
+}
+</script></div>
+        <script type="text/plain" id="pre-keys-a" data-prelude>
+#include "luil/app/menu_popup.h"
+#include "luil/ui/app_message.h"
+#include "luil/ui/dropdown_element.h"
+#include "luil/ui/field_popup.h"
+#include <memory>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+namespace sample {
+/*SAMPLE*/
+}
+</script>
+
+        <h3>2. 닫힌 칸에 여는 키와 포커스 떠남 닫기를 단다</h3>
+        <div class="code" data-lang="cpp" data-label="여는 키와 포커스 떠남 닫기를 단 칸 (직접 작성)" data-compile="pre-keys-b"><script type="text/plain">
+// 닫힌 칸이다. `field`에 남긴 포인터는 이 frame이 게시되기 전까지만 popup 자리를 재는 데 쓴다.
+[[nodiscard]] std::unique_ptr<luil::dropdown_element> make_font_field(const font_state& state, const luil::dropdown_element** field)
+{
+    luil::dropdown_config config {};
+    config.owner = u8"font";
+    config.text = state.font;
+    // 접근 이름도 이 값이다 (`dropdown_element::accessibility`).
+    config.placeholder = u8"폰트";
+    config.open = state.open;
+    config.set_open = [](const bool open) { return luil::make_app_action(font_open_intent { open }); };
+    auto element { std::make_unique<luil::dropdown_element>(config) };
+    // 라이브러리 드롭다운은 여는 키를 달지 않는다. 닫혀 있을 때 Alt+↓·F4·↓가 연다.
+    element->set_key_handler(luil::field_popup_key_handler(state.open, config.set_open, true));
+    // 열린 동안 Tab 등으로 포커스가 칸을 떠나면 닫는다 (분할 버튼·콤보와 같은 규약).
+    if (state.open)
+        element->set_focus_leave_action([close = config.set_open](const luil::ui_action_context&) { return std::vector<luil::input_action> { close(false) }; });
+    *field = element.get();
+    return element;
+}
+</script></div>
+        <script type="text/plain" id="pre-keys-b" data-prelude>
+#include "luil/app/menu_popup.h"
+#include "luil/ui/app_message.h"
+#include "luil/ui/dropdown_element.h"
+#include "luil/ui/field_popup.h"
+#include <memory>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+namespace sample {
+struct font_open_intent
+{
+    bool open { false };
+};
+
+struct font_pick_intent
+{
+    std::u8string value {};
+};
+
+struct font_state
+{
+    std::u8string font { u8"Noto Sans" };
+    bool open { false };
+};
+
+constexpr std::u8string_view fonts[] { u8"Noto Sans", u8"Noto Serif", u8"D2Coding" };
+/*SAMPLE*/
+}
+</script>
+        <div class="prose">
+          <ul>
+            <li><code>field_popup_key_handler(open, set_open, down_opens)</code>: 닫혀 있으면 Alt만 눌린 ↓, 수식 키 없는 F4, (<code>down_opens</code>면) 수식 키 없는 ↓가 <code>set_open(true)</code>다. 열려 있으면 그 키들을 빈 목록으로 삼킨다. 그 밖의 키는 <code>std::nullopt</code>로 흘려보낸다. <code>set_open</code>이 비어 있으면 처리기도 비어 있다. 키 표는 <a class="xref" href="c-dropdown.html#keyboard">드롭다운의 키보드·접근성 탭</a>에 있다.</li>
+            <li><code>down_opens</code>는 ↓가 달리 쓰이지 않는 자리에만 참으로 준다. 이 예는 ↓로도 열기로 했다.</li>
+            <li>처리기는 포커스 요소에서 root 쪽으로 묻는 키 처리기 단계에서 돈다. 텍스트 칸·값·그룹의 키 다음이다. 목록이 열려 메뉴가 서 있는 동안에는 메뉴 경로가 먼저 키를 가져가므로 처리기에 오지 않는다. "열려 있으면 삼킨다"는 메뉴가 아닌 popup을 위한 갈래다.</li>
+            <li>포커스 떠남 액션은 열린 동안만 단다. 밖 누름은 플랫폼의 popup 닫힘이 이미 받지만, Tab·보조 기술로 옮긴 포커스는 거기 오지 않기 때문이다. 밖 누름이 popup의 닫힘과 겹쳐 <code>set_open(false)</code>가 두 번 올 수 있다. 목표 상태를 나르는 메시지라 결과가 같다.</li>
+            <li>창의 비활성화(Alt+Tab)는 포커스 떠남이 아니다. 이 액션은 Alt+Tab에 닫지 않는다.</li>
+            <li><code>placeholder</code>가 보조 기술이 읽는 이름이 된다. <code>set_access_name</code>은 드롭다운에 쓰이지 않는다.</li>
+          </ul>
+        </div>
+
+        <h3>3. 칸 아래에 놓이는 목록을 짓고 싣는다</h3>
+        <div class="code" data-lang="cpp" data-label="칸 아래에서 뒤집히는 목록 (직접 작성)" data-compile="pre-keys-b"><script type="text/plain">
+// 열린 목록이다. 칸 아래에 두고, 아래가 모자라면 위로 뒤집는다 (`place_field_popup`).
+//  - `surface`는 앵커 표면(주 창)의 client 사각형이다 (물리 픽셀).
+[[nodiscard]] luil::ui_popup make_font_list(const font_state& state, const luil::ui_element& field, const luil::rect_f& surface, const float scale)
+{
+    luil::menu_config menu {};
+    menu.owner = u8"font";
+    for (const std::u8string_view value : fonts)
+        menu.items.push_back({ .key = std::u8string { value }, .label = std::u8string { value }, .kind = luil::menu_item_kind::radio, .checked = value == state.font });
+    menu.select = [](const std::u8string& value) { return luil::make_app_action(font_pick_intent { value }); };
+    menu.after_select = luil::make_message_action(font_open_intent { false });
+
+    luil::menu_popup_config popup {};
+    popup.id = u8"font-list";
+    popup.scale = scale;
+    popup.width = field.bounds().width / scale;
+    popup.below = luil::field_popup_anchor { .field = field.bounds(), .limit = surface };
+    popup.dismiss = [](const luil::popup_dismiss_reason) { return luil::make_app_action(font_open_intent { false }); };
+    return luil::make_menu_popup(std::move(menu), std::move(popup));
+}
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>목록 폭은 칸 폭에 맞춘다(<code>bounds().width / scale</code>). 라디오 항목이라 고른 값에 점이 선다. <code>after_select</code>가 고른 뒤 닫기를 함께 낸다. 잎 항목에서만 나간다.</li>
+            <li><code>below</code>에 칸의 자리와 <code>limit</code>을 주면 <code>make_menu_popup</code>이 폭·높이를 잰 뒤 <code>place_field_popup</code>으로 자리를 정한다. 아래가 <code>limit</code>을 넘고 위가 들어가면 위로 뒤집는다. 이때 <code>x</code>·<code>y</code>는 쓰지 않는다. 규칙은 <a class="xref" href="g-popups-place.html">필드 아래 popup 자리 정하기</a>에 있다.</li>
+            <li><code>dismiss</code>는 어느 계기에서든 <code>set_open(false)</code>를 낸다. 다른 창을 잠깐 볼 때(<code>activation_changed</code>)도 닫힌다. 남기려면 <a class="xref" href="g-popups-search.html">검색 칸이 있는 드롭다운 만들기</a>처럼 계기마다 가른다.</li>
+            <li>앱의 frame을 짓는 함수는 칸의 레이아웃이 끝난 뒤 같은 frame에서 <code class="free">make_font_list(state_, *field, client, scale)</code>를 <code>frame-&gt;popups</code>에 싣는다. 열려 있을 때만 싣는다. 칸의 포인터는 그 frame이 게시되기 전까지만 쓴다.</li>
+            <li>이 목록은 메뉴라서 정책의 <code>menu()</code>가 메뉴 kind 짝을 돌려줘야 ↑/↓/Enter가 먹는다 (<a class="xref" href="g-popups-dropdown.html">드롭다운 만들기</a>의 6단계).</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head">
+          <h2>결과 확인</h2>
+          <p class="lede">여는 키 판정과 포커스 떠남 액션은 테스트가 잠근다. 위 예제는 컴파일만 확인했고 돌려 보지 않았다.</p>
+        </header>
+        <div class="prose">
+          <p>위 세 예제는 <code>-fsyntax-only</code>로 컴파일만 확인했다. 앱에 붙여 실행해 본 것은 아니다. 붙인 뒤에는 다음을 본다.</p>
+          <ul>
+            <li>포커스가 닫힌 칸에 있을 때 Alt+↓·F4·↓가 목록을 연다. Shift·Ctrl·Meta가 함께 눌린 키와 Alt+F4는 열지 않는다.</li>
+            <li>열린 동안 같은 키를 눌러도 앱의 단축키로 새지 않는다.</li>
+            <li>목록이 열린 채 Tab을 누르면 목록이 닫힌다. Alt+Tab으로 다른 창을 잠깐 보면 닫히지 않는다.</li>
+            <li>칸을 창 아래쪽에 두고 열면 목록이 칸 위로 뒤집힌다.</li>
+          </ul>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/field_popup_tests.cpp:147-176" data-path="tests/field_popup_tests.cpp" data-start="147"><script type="text/plain">
+TEST_CASE("The open key handler opens a closed field on Alt+Down and F4", "[ui][field-popup][keys]")
+{
+    const luil::key_handler handler { luil::field_popup_key_handler(false, open_action, false) };
+    REQUIRE(handler != nullptr);
+
+    REQUIRE(opened_to(handler(alt_down())) == true);
+    REQUIRE(opened_to(handler(key(luil::key_code::f4))) == true);
+
+    // 수식 키 없는 ↓는 달리 쓰이는 자리라 열지 않는다.
+    REQUIRE(handler(key(luil::key_code::arrow_down)).has_value() == false);
+    // 그 밖의 키는 소비하지 않는다.
+    REQUIRE(handler(key(luil::key_code::enter)).has_value() == false);
+    REQUIRE(handler(key(luil::key_code::arrow_up)).has_value() == false);
+    REQUIRE(handler(key(luil::key_code::space)).has_value() == false);
+}
+
+TEST_CASE("The open key handler opens on a bare Down only when the field asks for it", "[ui][field-popup][keys]")
+{
+    const luil::key_handler handler { luil::field_popup_key_handler(false, open_action, true) };
+    REQUIRE(opened_to(handler(key(luil::key_code::arrow_down))) == true);
+    REQUIRE(opened_to(handler(alt_down())) == true);
+
+    // Shift·Ctrl이 함께면 ↓는 앱 단축키다.
+    luil::key_pressed_event shifted { key(luil::key_code::arrow_down) };
+    shifted.shift = true;
+    REQUIRE(handler(shifted).has_value() == false);
+    luil::key_pressed_event controlled { key(luil::key_code::arrow_down) };
+    controlled.control = true;
+    REQUIRE(handler(controlled).has_value() == false);
+}
+</script></div>
+        <div class="code" data-lang="cpp" data-src="tests/field_popup_tests.cpp:206-217" data-path="tests/field_popup_tests.cpp" data-start="206"><script type="text/plain">
+TEST_CASE("An open field swallows the open keys so they do not reach app shortcuts", "[ui][field-popup][keys]")
+{
+    const luil::key_handler handler { luil::field_popup_key_handler(true, open_action, true) };
+    for (const luil::key_pressed_event& event : { alt_down(), key(luil::key_code::f4), key(luil::key_code::arrow_down) })
+    {
+        const std::optional<std::vector<luil::input_action>> answer { handler(event) };
+        // 빈 목록은 소비했고 낼 메시지가 없다는 뜻이다.
+        REQUIRE(answer.has_value());
+        REQUIRE(answer->empty());
+    }
+    REQUIRE(handler(key(luil::key_code::enter)).has_value() == false);
+}
+</script></div>
+        <div class="code" data-lang="cpp" data-src="tests/ui_foundation_tests.cpp:166-167,189-200,219-224" data-path="tests/ui_foundation_tests.cpp" data-start="166"><script type="text/plain">
+TEST_CASE("A focus leave action runs once when focus leaves its subtree", "[ui][interaction][focus]")
+{
+⋯@189
+    const luil::key_pressed_event tab { luil::key_code::tab };
+    // 들어오는 것과 가지 안에서 옮기는 것은 떠남이 아니다.
+    static_cast<void>(controller.process(tab));
+    static_cast<void>(controller.process(tab));
+    REQUIRE(controller.snapshot().focused.owner == u8"b");
+    REQUIRE(left.empty());
+    // inner만 떠나고 outer에는 남는다.
+    static_cast<void>(controller.process(tab));
+    REQUIRE(left == std::vector<std::u8string> { u8"inner" });
+    // c에서 d로 나가면 outer가 떠난다. inner는 이미 떠났으므로 다시 오지 않는다.
+    static_cast<void>(controller.process(tab));
+    REQUIRE(left == std::vector<std::u8string> { u8"inner", u8"outer" });
+⋯@219
+    // 창의 비활성화는 떠남이 아니다.
+    left.clear();
+    static_cast<void>(controller.process(luil::access_focus_event { luil::ui_element_id { luil::application_element_kind(2), u8"a" } }));
+    static_cast<void>(controller.process(luil::surface_focus_lost_event {}));
+    REQUIRE(controller.snapshot().focused == luil::ui_element_id {});
+    REQUIRE(left.empty());
+</script></div>
+        <div class="prose">
+          <p>첫 테스트는 닫힌 필드에서 Alt+↓와 F4가 열고, <code>down_opens</code>일 때만 수식 키 없는 ↓가 열며 Shift·Ctrl이 함께면 앱 단축키라 열지 않음을 잠근다. 둘째는 열린 필드가 그 키들을 빈 목록으로 삼켜 앱 단축키로 새지 않음을 잠근다. 셋째는 포커스 떠남 액션이 포커스가 그 가지를 떠날 때 한 번 나가고, 가지 안에서 옮기는 것과 창의 비활성화에는 나가지 않음을 잠근다. 키가 먹지 않거나 목록이 닫히지 않으면 <a class="xref" href="c-dropdown.html#troubleshooting">드롭다운의 문제 해결 탭</a>을 본다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head">
+          <h2>다음에 볼 것</h2>
+          <p class="lede">자리 규칙과 같은 규약을 쓰는 다른 필드로 이어진다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="g-popups-place.html">필드 아래 popup 자리 정하기</a> — 뒤집기와 밀기의 규칙을 잠근 테스트와 네 방향 함수.</li>
+            <li><a class="xref" href="g-menus-below.html">필드 아래에 붙는 메뉴 만들기</a> — <code>below</code>를 쓰는 분할 버튼과 드롭다운 버튼의 메뉴.</li>
+            <li><a class="xref" href="g-buttons-split.html">스플릿 버튼과 드롭다운 버튼 만들기</a> · <a class="xref" href="g-pickers-date-field.html">날짜 칸과 달력 popup 만들기</a> · <a class="xref" href="g-pickers-color-field.html">색 칸과 컬러 피커 popup 만들기</a> — 같은 처리기를 스스로 다는 필드.</li>
+            <li><a class="xref" href="c-dropdown.html#keyboard">드롭다운의 키보드·접근성</a> · <a class="xref" href="c-popup.html#keyboard">팝업의 키보드·접근성</a> — 키 표와 포커스.</li>
+          </ul>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>애니메이션 이미지 돌리고 멈추기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — GIF·WebP·APNG를 움직이는 문으로 열고 재생 시계를 한 번 채워 image_element에 싣는 법. 멈춤은 시각 하나를 적는 일이고, 이어 가기·되감기·바퀴 수는 앱이 새 값을 짓는다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-media-animation">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>애니메이션 이미지 돌리고 멈추기</h1>
+      <p class="summary">GIF·WebP·APNG를 움직이는 문으로 열고, 재생 시계를 한 번 채우고, frame마다 이미지와 시계를 함께 싣는다. 다 하면 버튼 하나로 멈추고 이어 가는 애니메이션 이미지가 서고, 멈춤은 시각 하나를 적는 일로 끝난다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-image.html">이미지</a> · <a class="xref" href="c-button.html">버튼</a> · <a class="xref" href="c-layer.html">레이어</a></dd></div>
+        <div><dt>예제 소스</dt><dd><code>examples/demo/images_page.cpp</code> · <code>examples/mobile_demo/basics_page.cpp</code></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="g-media-image.html">이미지 읽어 그리기</a></dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head">
+          <h2>만들 것</h2>
+          <p class="lede">애니메이션 이미지가 칸에서 돌고, 버튼 하나가 멈춤과 이어 가기를 번갈아 하는 화면이다.</p>
+        </header>
+        <div class="prose">
+          <p>파일을 열면 GIF·WebP·APNG가 칸에서 돈다. 멈춤 버튼을 누르면 보이던 장에 서고, 이어 가기를 누르면 선 자리에서 다시 돈다. 같은 재생 시계를 실은 이미지 둘은 함께 돌고 함께 서므로 버튼은 하나로 족하다.</p>
+          <p>앱이 드는 값은 둘이다. 장들과 장마다의 시간을 담은 <code>ui_animated_image</code>와, 시작 시각과 멈춘 시각을 담은 <code>image_playback</code>이다. 지금 보이는 장은 아무도 들지 않는다. <code>image_element</code>가 그릴 때마다 시계와 지금 시각에서 새로 고른다. 값의 임자를 한눈에 보는 표는 <a class="xref" href="c-image.html#overview">이미지의 개요 탭</a>에 있다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head">
+          <h2>준비할 것</h2>
+          <p class="lede">앱 상태 셋, 읽는 thread, 메모리 상한을 정해 둔다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><strong>먼저 끝낼 것.</strong> <a class="xref" href="g-media-image.html">이미지 읽어 그리기</a>의 읽기 규칙이 그대로 적용된다. 오류는 값으로 오고, 읽는 일은 logic thread나 worker에서 하고, 한 번만 읽는다.</li>
+            <li><strong>헤더.</strong> <code>luil/ui/image_decode.h</code>(읽는 함수)와 <code>luil/ui/image_element.h</code>(<code>image_playback</code>·<code>playback_resumed</code>·<code>make_animated_image</code>)다.</li>
+            <li><strong>앱 상태.</strong> <code>luil::ui_animated_image</code>, <code>luil::image_playback</code>, <code>luil::image_decode_error</code>다. 시계는 처음에 비어 있다.</li>
+            <li><strong>읽는 비용.</strong> 읽는 시간은 장 수에 비례해 초 단위까지 간다. UI thread에서 부르지 않는다. 메모리도 장 수에 비례하는데, 줄이는 길은 <code>image_decode_options</code>의 <code>max_width</code>·<code>max_height</code> 하나뿐이다. 상한 표는 <a class="xref" href="c-image.html#config">이미지의 설정 탭</a>에 있다.</li>
+            <li><strong>움직임 줄이기.</strong> <code>image_element</code>는 시스템의 움직임 줄이기 설정을 보지 않는다(<code>src/ui/image_element.cpp</code>에 <code>reduce_motion</code>을 읽는 곳이 없다). 설정을 따르려면 앱이 <code>window_metrics::reduce_motion</code>을 보고 시계를 멈춘다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head">
+          <h2>단계</h2>
+          <p class="lede">열고, 시계를 채우고, 함께 싣고, 멈추고, 되감거나 바퀴 수를 바꾸고, 필요하면 장 하나만 읽는다.</p>
+        </header>
+
+        <h3>1. 움직이는 문으로 연다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/images_page.cpp:250-258" data-path="examples/demo/images_page.cpp" data-start="250"><script type="text/plain">
+        // **잘린 파일도 받는다.** 사람이 끌어다 놓는 그림은 내려받다 끊긴 것이
+        // 흔하고, 보는 창에서는 반쪽이라도 보이는 편이 아무것도 없는 것보다
+        // 낫다 — 대신 반쪽이라는 사실을 상태 줄에 적는다. 인쇄로 넘길 원본을
+        // 고르는 창이라면 기본값(통째로 거절)이 옳다 (image_decode.h).
+        luil::image_decode_options options {};
+        options.max_width = preview_pixel_limit;
+        options.max_height = preview_pixel_limit;
+        options.incomplete = luil::image_incomplete_policy::accept;
+        animation_ = luil::load_animated_image_file(open->path, options, picture_error_);
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>load_animated_image_file</code> 하나로 GIF·WebP·APNG를 연다. 움직이지 않는 파일도 한 장짜리 값으로 성공하고 <code>animated()</code>가 거짓이다. 그래서 무엇이 올지 모르는 화면은 이 문만 쓰면 된다. 정지 이미지 문을 따로 쥐고 element를 갈라 쥘 일이 없다.</li>
+            <li>상한은 장마다 걸린다. 합성은 원본 크기로 하고 다 된 장을 줄인다. 움직이는 이미지는 코덱에 축소를 청하지 않는다. Skia가 원본보다 작은 비트맵으로 읽으면 애니메이션 WebP가 옳지 않을 수 있다고 적어 두었기 때문이다(<code>image_decode.h</code>). 그래서 상한은 펴는 동안의 메모리가 아니라 들고 있을 크기를 정하고, 그 크기에 장 수가 곱해진다.</li>
+            <li><code>image_incomplete_policy::accept</code>를 주면 내려받다 끊긴 파일도 푼 만큼 보인다. 드래그 앤 드롭으로 여는 이미지는 내려받다 끊긴 것이 흔하고, 보는 창에서는 반쪽이라도 보이는 편이 낫다. 인쇄로 넘길 원본을 고르는 창이라면 기본값(통째로 거절)이 옳다.</li>
+            <li><code>accept</code>는 <code>incomplete_input</code>에만 걸린다. 그때 이미지와 오류가 함께 오므로 <code>valid()</code>("이미지가 있는가")와 <code>error.empty()</code>("그것이 이미지 전부인가")를 따로 묻는다. 장을 풀지 못했거나(<code>frame_failed</code>) 자리를 잡지 못한(<code>out_of_memory</code>) 실패는 <code>accept</code>라도 빈 값이다. 한 장도 풀지 못했을 때도 그렇다.</li>
+          </ul>
+        </div>
+        <div class="prose"><p>실행 파일에 실은 바이트는 <code>decode_animated_image_bytes</code>로 읽는다. 아래 예제는 WebP와 GIF 견본을 같은 함수로 읽는다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/basics_page.cpp:65-72" data-path="examples/mobile_demo/basics_page.cpp" data-start="65"><script type="text/plain">
+        // 움직이는 견본 하나를 읽는다 (webp·gif).
+        //  - **정지 그림과 같은 문을 쓰지 않는다.** 정지 쪽 문은 여러 장이 든 바이트에서도 첫 장만
+        //    내주므로 그림이 서 버린다 (image_decode.h).
+        //  - 상한은 **들고 있을** 크기를 정한다. 움직이는 그림에서는 그 값에 장 수가 곱해진다.
+        [[nodiscard]] luil::ui_animated_image load_demo_film(const std::span<const std::uint8_t> bytes, luil::image_decode_error& error)
+        {
+            return luil::decode_animated_image_bytes(bytes, { .max_height = 360 }, error);
+        }
+</script></div>
+
+        <h3>2. 재생 시계를 한 번 채운다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/images_page.cpp:259" data-path="examples/demo/images_page.cpp" data-start="259"><script type="text/plain">
+        playback_ = animation_.valid() ? luil::image_playback { .started = std::chrono::steady_clock::now() } : luil::image_playback {};
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>started</code>에 지금 시각을 적는 것이 곧 재생의 시작이다. 읽지 못했으면 시계를 비워 둔다.</li>
+            <li>비어 있는 <code>started</code>는 시작 전이다. 첫 장에 서고 다시 그릴 것도 예고하지 않으므로 창이 그대로 잔다.</li>
+            <li>기본값이 시계의 원점이 아니라 비어 있을 수 있는 값(<code>optional</code>)인 까닭은 채우기를 잊은 앱을 지키려는 것이다. 원점이 기본이면 한참 지난 시각을 시작으로 받아, 끝없이 도는 GIF는 엉뚱한 장면에서 시작하고 한 번만 도는 GIF는 뜨자마자 끝나 있다.</li>
+          </ul>
+        </div>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">frame마다 지금 시각을 넣지 않는다</span><code>playback.started</code>는 앱이 한 번 정해 드는 상태다. frame마다 새 시각을 넣으면 그릴 때의 시각과 거의 같아 경과가 늘 0에 가깝고, 이미지가 첫 장에 멈춘다. 채우지 않아도 시작 전이라 움직이지 않는다.</div></div>
+
+        <h3>3. 이미지와 시계를 함께 싣는다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/images_page.cpp:463-465" data-path="examples/demo/images_page.cpp" data-start="463"><script type="text/plain">
+        auto picture { std::make_unique<luil::layer_element>(luil::ui_element_id { kind_layout, u8"images-picture" }) };
+        picture->add(std::make_unique<luil::image_element>(luil::ui_element_id { kind_image_preview, u8"image" },
+            luil::image_config { .fit = luil::image_fit::contain, .description = picture_name_, .animation = animation_, .playback = playback_ }));
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>frame마다 <code>animation</code>과 <code>playback</code>을 <code>image_config</code>에 싣는다. 이미지는 참조 공유라 복사되지 않는다.</li>
+            <li><code>animation</code>이 유효하면 <code>image</code>는 보지 않는다. <code>lottie</code>가 유효하면 둘 다 보지 않는다. 앱은 디코더가 돌려준 값을 그 자리에 싣기만 하고, 파일이 움직이는지에 따라 element를 갈라 쥐지 않는다.</li>
+            <li>element는 재생 시계를 들지 않는다. 어느 장인지는 그릴 때마다 config의 시계와 그 시각에서 새로 나오므로, frame을 다시 지어도 처음부터 돌지 않는다.</li>
+            <li>다음 장이 서는 시각은 element가 예고한다(<code>next_update</code>). UI thread의 tree가 그 시각으로 timer를 걸어 깨우므로 앱이 tick을 돌릴 필요가 없다. 시작 전·멈춤·한 장짜리·다 돎에서는 예고가 없어 창이 잔다. 이 길은 <a class="xref" href="c-image.html#events">이미지의 이벤트 탭</a>에 있다.</li>
+          </ul>
+        </div>
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/basics_page.cpp:661-666" data-path="examples/mobile_demo/basics_page.cpp" data-start="661"><script type="text/plain">
+        // element는 재생 시계를 들지 않는다. frame마다 이 config에 실리는 것이 시계이고, 어느 장인지는
+        // 그리는 시각에서 매번 새로 나온다 (image_element.h). 그래서 필름 둘에 같은 시계를 실으면 둘이
+        // 함께 돌고 함께 선다 — 멈춤 단추가 하나로 족한 이유다.
+        column->add(std::make_unique<luil::image_element>(
+                        luil::ui_element_id { kind_picture, std::move(owner) }, luil::image_config { .description = std::move(description), .animation = film, .playback = playback_ }),
+            film_height);
+</script></div>
+        <div class="prose"><p>이 코드의 주석이 말하듯 같은 시계를 실은 이미지 둘은 함께 돌고 함께 선다. 멈춤 버튼이 하나로 족한 이유다.</p></div>
+
+        <h3>4. 멈추고 이어 간다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/basics_page.cpp:326-338" data-path="examples/mobile_demo/basics_page.cpp" data-start="326"><script type="text/plain">
+    void basics_page::toggle_playback()
+    {
+        const std::chrono::steady_clock::time_point now { std::chrono::steady_clock::now() };
+        // 멈추는 것은 시각 하나를 적는 일이라 라이브러리에 함수가 없다. 산수가
+        // 있는 쪽은 잇는 쪽뿐이다 — 멈춰 있던 만큼 시작 시각을 밀어 **선 자리에서**
+        // 이어 간다 (그러지 않으면 다시 돌리는 순간 멈춰 있던 만큼 건너뛴다).
+        if (playback_.paused_at.has_value())
+        {
+            playback_ = luil::playback_resumed(playback_, now);
+            return;
+        }
+        playback_.paused_at = now;
+    }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>멈춤은 <code>paused_at</code>에 시각 하나를 적는 일이라 라이브러리에 함수가 없다. 값이 있으면 그 시각의 장에 서고, 시간이 흘러도 달라지지 않으며, 다시 그릴 것도 예고하지 않는다.</li>
+            <li>이어 가기는 <code>playback_resumed</code>가 한다. 멈춰 있던 만큼 시작 시각을 밀어 선 자리에서 이어 간다. 밀지 않으면 다시 도는 순간 멈춰 있던 만큼 건너뛴다. 식은 <code>{ now − (paused_at − started), 없음 }</code>이다. 시작하지 않았거나 멈춰 있지 않은 시계는 그대로 돌려준다.</li>
+            <li>메시지가 하나인 것은 버튼이 하나여서다. 지금 어느 쪽인지는 시계(<code>paused_at</code>)가 이미 알고 있다. 버튼의 글이 누르면 무엇이 되는지를 말한다.</li>
+          </ul>
+        </div>
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/basics_page.cpp:670-681" data-path="examples/mobile_demo/basics_page.cpp" data-start="670"><script type="text/plain">
+    std::unique_ptr<luil::ui_element> basics_page::make_playback_button() const
+    {
+        // 단추의 글은 **누르면 무엇이 되는지**를 말한다.
+        const bool paused { playback_.paused_at.has_value() };
+        luil::text_button_config button_config {};
+        button_config.text = paused ? u8"이어서 돌린다" : u8"잠시 멈춘다";
+        auto button { std::make_unique<luil::text_button_element>(luil::ui_element_id { kind_playback_toggle }, std::move(button_config)) };
+        button->set_tooltip(paused ? u8"멈춘 자리에서 이어 간다" : u8"보이는 장에 멈춘다");
+        button->set_cursor(luil::ui_cursor::hand);
+        button->set_action(luil::ui_trigger::left_click, luil::make_message_action(playback_toggle_intent {}));
+        return button;
+    }
+</script></div>
+        <div class="prose"><p>버튼의 메시지(<code>playback_toggle_intent</code>)는 앱의 <code>handle</code>이 받아 <code>toggle_playback()</code>을 부른다(<code>examples/mobile_demo/basics_page.cpp:122-126</code>). 이 예제는 멈출 이미지를 하나도 읽지 못했으면 버튼도 두지 않는다. 눌러도 아무 일도 없는 버튼은 고장으로 보이기 때문이다(<code>:548-553</code>).</p></div>
+
+        <h3>5. 처음부터 돌리고 바퀴 수를 바꾼다</h3>
+        <div class="prose"><p>처음부터 다시 돌리기와 파일과 다른 바퀴 수는 저장소에 예제가 없다. 공개 헤더만으로 지은 조각이다. 둘 다 새 값을 짓는 일이다.</p></div>
+        <div class="code" data-lang="cpp" data-label="되감기와 한 번만 돌리기 (직접 작성)" data-compile="pre-playback"><script type="text/plain">
+// 처음부터 다시 돈다 — `started`를 다시 채우는 것이 곧 되감기다.
+inline void restart(luil::image_playback& playback)
+{
+    playback = luil::image_playback { .started = std::chrono::steady_clock::now() };
+}
+
+// 파일이 적은 바퀴 수 대신 한 번만 돈다. 같은 장으로 새 값을 짓는다 — 장은 참조 공유라 픽셀은 복사되지 않는다.
+[[nodiscard]] inline luil::ui_animated_image play_once(const luil::ui_animated_image& film)
+{
+    std::vector<luil::ui_image> frames {};
+    for (std::size_t index { 0 }; index < film.frame_count(); ++index)
+        frames.push_back(film.frame_image(index));
+    return luil::make_animated_image(frames, film.frame_durations(), 1);
+}
+</script></div>
+        <script type="text/plain" id="pre-playback" data-prelude>
+#include "luil/ui/image_element.h"
+#include <chrono>
+#include <cstddef>
+#include <vector>
+namespace sample {
+/*SAMPLE*/
+}
+</script>
+        <div class="prose">
+          <ul>
+            <li>바퀴 수는 파일이 적은 값이다. 바꾸려면 같은 장에 새 바퀴 수를 붙여 <code>make_animated_image</code>로 새 값을 짓는다.</li>
+            <li>바퀴 수 0은 한 번이다. 그릴 것이 없다는 뜻이 되어 빈 값과 구별되지 않기 때문이다. <code>make_animated_image</code>는 <strong>음수를 모두</strong> 끝없음으로 받는다. 이 점이 헤더 문장과 다르다(아래 알림).</li>
+            <li>Lottie의 바퀴 수는 <code>ui_lottie::with_play_count</code>로 새 값을 짓는다. 파일은 바퀴 수를 나르지 않아 기본은 끝없이 돈다. 이 함수는 −1만 끝없음이고 다른 음수는 1이다.</li>
+            <li>장 시간은 이미 다듬어 있다. 10 ms 이하로 적힌 장은 100 ms로 올려 담기므로(<code>animation_frame_too_fast</code>·<code>animation_frame_minimum</code>), 위 코드처럼 <code>frame_durations()</code>를 그대로 다시 넘겨도 같은 시간표가 된다. 장이 없거나, 두 목록의 길이가 다르거나, 빈 이미지나 크기가 다른 장이 섞이면 빈 값이다.</li>
+          </ul>
+        </div>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">음수 바퀴 수는 함수마다 다르다</span>헤더 주석(<code>include/luil/ui/image_element.h:60</code>)은 <code>image_plays_forever</code>(−1)만 끝없음이고 그 밖의 1 미만은 1이라 적는다. 코드의 <code>make_animated_image</code>는 음수를 모두 끝없음으로 받고(<code>src/ui/image_element.cpp:196</code>) 테스트도 −7을 끝없음으로 잠근다(<code>tests/image_animation_tests.cpp:400</code>). <code>ui_lottie::with_play_count</code>는 −1만 끝없음이다(<code>src/ui/image_element.cpp:371</code>). 끝없이 돌리려면 늘 <code>image_plays_forever</code>를 쓰고, 한 번만 돌리려면 1을 준다.</div></div>
+
+        <h3>6. 장 목록과 장 하나만 읽는다</h3>
+        <div class="prose"><p>썸네일이나 장 수만 필요한 화면은 모든 장을 펴지 않는다. 장 목록(<code>read_image_frames_file</code>)은 픽셀 없이 시간표만 읽고, 장 하나(<code>load_image_frame_file</code>)는 그 장만 푼다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/images_page.cpp:261-274" data-path="examples/demo/images_page.cpp" data-start="261"><script type="text/plain">
+        // 장 목록은 픽셀을 펴지 않는다. 가운데 장은 그 장 하나만 읽는다 — 코덱이 앞 장들을 스스로 먼저 푼다.
+        //  - 오류는 미리 보기의 것만 상태 줄에 적는다. 같은 파일이라 실패하면 위에서 이미 실패했다.
+        luil::image_decode_error frames_error {};
+        frames_ = luil::read_image_frames_file(open->path, frames_error);
+        middle_frame_ = {};
+        if (frames_.durations.empty() == false)
+        {
+            luil::image_decode_options thumbnail {};
+            thumbnail.max_width = thumbnail_pixel_limit;
+            thumbnail.max_height = thumbnail_pixel_limit;
+            // 섬네일은 반 평균 + Mitchell로 곱게 줄인다 — 160px로 크게 줄이는 자리라 선형 표본의 계단이 잘 보인다.
+            thumbnail.downscale = luil::image_downscale::high_quality;
+            middle_frame_ = luil::load_image_frame_file(open->path, frames_.durations.size() / 2, thumbnail, frames_error);
+        }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>장 목록은 픽셀을 펴지 않는다. 머리를 읽고 파일을 한 번 훑어 장마다의 시간을 모은다. 원본 상한(<code>max_source_pixels</code>)은 여기서도 건다.</li>
+            <li>장 하나는 코덱이 그 장에 필요한 앞 장들을 먼저 푼다. 뒤쪽 장일수록 오래 걸린다. 여러 장을 차례로 볼 앱은 애니메이션 이미지 하나로 여는 편이 낫다.</li>
+            <li>범위 밖 번호는 빈 값과 <code>frame_out_of_range</code>이고 <code>error.frame</code>이 그 번호다.</li>
+            <li>섬네일을 곱게 줄이려면 <code>downscale = image_downscale::high_quality</code>를 준다. 160픽셀로 크게 줄이는 자리라 기본 표본(선형)의 계단이 잘 보인다는 것이 예제 주석의 이유다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head">
+          <h2>결과 확인</h2>
+          <p class="lede">시계의 동작과 읽기의 갈래는 테스트가 잠그고 있다. 데모를 직접 돌려 보지는 않았다.</p>
+        </header>
+        <div class="prose">
+          <p>이 가이드를 쓰면서 <code>examples/demo</code>와 <code>examples/mobile_demo</code>를 실행해 보지는 않았다. 아래는 코드와 테스트로 확인한 동작이다.</p>
+          <ul>
+            <li><strong>이어 가면 선 자리에서 돈다.</strong> 300 ms 돌고 멈춘 시계를 한참 뒤(예: 7.7초 뒤)에 이으면 시작 시각이 그만큼 밀려 이은 순간의 경과가 그대로 300 ms다. 100 ms 뒤에는 400 ms다(<code>tests/image_animation_tests.cpp</code>의 "Resuming a paused playback continues where it stopped"). 시작하지 않았거나 멈춰 있지 않은 시계는 그대로 돌아온다.</li>
+            <li><strong>멈추면 그 장에 얼어붙는다.</strong> 두 번째 장에서 멈춘 시계는 1초를 더 밀어도 그 장이고, 다시 그릴 것도 예고하지 않는다("A paused playback freezes on its frame"). 시작하지 않은 시계는 아무리 흘러도 첫 장이다("A playback that has not started shows the first frame").</li>
+            <li><strong>창이 쉰다.</strong> 한 장짜리와 다 돈 애니메이션은 창을 깨우지 않고, 움직이는 동안에는 다음 장의 경계에 정확히 깬다("The element wakes exactly at the next frame boundary", "A still image and a finished animation let the window sleep").</li>
+            <li><strong>정지 파일도 이 문으로 열린다.</strong> 움직이지 않는 PNG는 한 장짜리로 성공하고 <code>animated()</code>가 거짓이며 오류를 건드리지 않는다(<code>tests/image_decode_tests.cpp</code>의 "A still png opens through the animated door as one frame").</li>
+            <li><strong>잘린 파일의 갈래.</strong> 기본값은 통째로 거절하고 오류의 <code>frame</code>이 걸린 장의 번호를 든다("A truncated animation is refused whole"). <code>accept</code>면 첫 실패 앞까지의 장이 값이 되고 오류가 함께 온다. 한 장도 풀지 못했으면 <code>accept</code>라도 실패다("An incomplete animation keeps the frames that decoded when the app asks for it"). 코덱이 자료를 다 받고도 풀지 못한 파일은 <code>accept</code>라도 통째로 거절이다("An animation that fails for a reason other than truncation is refused whole").</li>
+            <li><strong>상한 초과에는 길이 있다.</strong> 줄인 뒤의 장 합이 64 M 픽셀을 넘으면 <code>animation_too_large</code>이고, <code>max_width</code>를 낮추면 통과한다("An animation that holds more pixels than the limit is refused with a way out").</li>
+            <li><strong>장 목록과 장 하나.</strong> 장 목록의 시간표·바퀴 수·크기는 전체 디코드와 같고, 장 하나는 전체의 그 장과 같다. 범위 밖 번호는 <code>frame_out_of_range</code>다("A frame table matches the animation decode without unpacking pixels", "One decoded frame equals that frame of the whole animation", "A frame outside the list, a cancelled frame and a smaller frame").</li>
+          </ul>
+          <p>직접 돌려 볼 때는 두 가지를 본다. 멈춤을 누른 채 몇 초 둔 뒤 이어 가기를 눌러도 이미지가 건너뛰지 않고 선 장에서 이어 가야 한다. 파일을 연 직후에 첫 장에 선 채 움직이지 않으면 <a class="xref" href="c-image.html#troubleshooting">이미지의 문제 해결 탭</a>의 "GIF가 첫 장에서 움직이지 않는다"를 본다. 원인은 정지 문으로 열었거나, <code>image</code> 자리에 놓았거나, 시계를 채우지 않았거나, frame마다 시계를 채운 것 넷 중 하나다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head">
+          <h2>다음에 볼 것</h2>
+          <p class="lede">벡터 애니메이션, 저장, 상세의 탭으로 이어진다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="g-media-vector.html">SVG·Lottie·아틀라스 조각 그리기</a> — Lottie도 같은 시계(<code>image_playback</code>)로 돈다.</li>
+            <li><a class="xref" href="g-media-encode.html">PNG·JPEG·WebP로 저장하기</a> — 애니메이션의 한 장을 이미지로 저장한다.</li>
+            <li><a class="xref" href="g-media-image.html">이미지 읽어 그리기</a> — 정지 이미지의 읽기, worker에서 접기, HTTP.</li>
+            <li><a class="xref" href="c-image.html#events">이미지의 이벤트 탭</a> — GIF 한 장이 도는 길과 앱이 할 일. <a class="xref" href="c-image.html#config">설정 탭</a>에는 <code>image_playback</code>·디코드 옵션·상한의 표가 있다.</li>
+            <li><a class="xref" href="rendering.html#s7">언제 다시 그리나</a> · <a class="xref" href="motion.html#s6">시간은 누가 흘리나</a> — 예고가 timer가 되는 길과 앱이 드는 시계의 일반 규칙.</li>
+          </ul>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

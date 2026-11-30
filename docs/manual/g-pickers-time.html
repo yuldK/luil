@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>시·분 타임 피커 만들기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — time_picker_element로 24시간제 시·분 두 칸을 만든다. 칸의 텍스트는 앱이 든 편집 초안이고, 값이 맞는지는 앱이 read_time_picker로 정한다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-pickers-time">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>시·분 타임 피커 만들기</h1>
+      <p class="summary">24시간제 시·분 숫자 칸 둘을 화면에 놓는다. 두 칸의 텍스트는 앱이 든 편집 초안이고, 값이 맞는지는 앱이 <code>read_time_picker</code>로 정해 두 칸의 오류 표시에 싣는다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-time-picker.html">타임 피커</a> · <a class="xref" href="c-number-input.html">숫자 입력</a> · <a class="xref" href="c-text-input.html">한 줄 입력</a></dd></div>
+        <div><dt>예제 소스</dt><dd><code>examples/selected_nodes/scene.h</code>·<code>examples/selected_nodes/scene.cpp</code>·<code>examples/selected_nodes/main.cpp</code></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="g-values-number.html">숫자 칸 만들기</a></dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head">
+          <h2>만들 것</h2>
+          <p class="lede">시 칸과 분 칸이 한 줄에 놓이고, 타자와 ↑↓와 스핀 버튼으로 값을 바꾸는 24시간제 시각 칸이다.</p>
+        </header>
+        <div class="prose">
+          <p>처음에는 <code>23</code> : <code>45</code>가 보인다 (예제의 초안 값). 시 칸은 0..23, 분 칸은 0..59다. 칸마다 오른쪽 안쪽에 위·아래 스핀 버튼이 서고, ↑↓가 같은 일을 한다. 걸음은 1이고 PageUp·PageDown은 10이다.</p>
+          <ul>
+            <li>숫자가 아닌 글자는 타자·붙여넣기·IME 확정에서 걸러진다.</li>
+            <li>값이 읽히지 않으면(빈 칸, 범위 밖 "24" 같은 값) 두 칸이 함께 오류 테두리가 된다.</li>
+            <li>시각이 돌지 않는다. 23시에서 ↑를 쳐도 0시가 되지 않고, 59분에서 ↑를 쳐도 시가 오르지 않는다. 끝에 닿은 걸음은 삼킨다.</li>
+          </ul>
+        </div>
+        <div class="callout key"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">값은 텍스트에서 읽는다</span>타임 피커는 시각 값을 따로 들지 않는다. 두 칸의 텍스트가 정본이고, 앱은 저장하거나 검사할 때 <code>read_time_picker(시, 분)</code>로 읽는다. 읽히지 않으면 <code>std::nullopt</code>다.</div></div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head">
+          <h2>준비할 것</h2>
+          <p class="lede">텍스트 편집 경로를 앱이 마련해야 한다. 정책과 초안 둘, 그리고 한 화면에 하나라는 제약이다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><strong>숫자 칸의 편집 경로.</strong> 타임 피커의 두 칸은 숫자 칸(<code>text_input_element</code>)이다. 타자·IME·스핀이 여느 숫자 칸과 같은 길을 타므로 <a class="xref" href="g-values-number.html">숫자 칸 만들기</a>를 먼저 읽는다.</li>
+            <li><strong>앱의 정책.</strong> <code>interaction_policy</code>를 창 환경에 넣는다. 4단계에서 시·분 kind를 편집 대상으로 옮기는 줄을 더한다. 이 예제의 진입점(<code>main.cpp</code>)은 Windows 전용이고, 칸을 짓는 scene은 플랫폼을 모른다.</li>
+            <li><strong>초안 둘과 조합 하나.</strong> 칸의 텍스트·caret은 앱이 든다. 2단계에서 둔다.</li>
+            <li><strong>한 화면에 타자를 받는 타임 피커는 하나만 둔다.</strong> 정책의 <code>text_target_of</code>는 kind만 받는다. 두 타임 피커의 시 칸은 kind가 같아 같은 대상을 답하게 되고, 편집 요청에는 어느 칸에서 왔는지가 실리지 않는다. 둘째 타임 피커에 친 텍스트를 앱이 가를 길이 없다 (코드에서 확인한 동작). 스핀·↑↓는 앱이 준 <code>hour_to</code>가 대상을 정해 갈린다. 타자만의 문제다.</li>
+            <li><strong>헤더.</strong> <code>luil/ui/time_picker_element.h</code>(<code>time_picker_config</code>, <code>read_time_picker</code>), <code>luil/ui/number_input.h</code>(<code>number_input_filter</code>), <code>luil/ui/ui_interaction.h</code>(<code>apply_text_edit</code>, <code>make_text_input_view</code>, <code>interaction_policy</code>)다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head">
+          <h2>단계</h2>
+          <p class="lede">편집 대상, 초안, 칸, 정책, <code>handle</code> 순서다. 코드는 선택 노드 예제(<code>examples/selected_nodes</code>)다.</p>
+        </header>
+
+        <h3 id="step-targets">1. 시·분의 편집 대상 번호를 정하기</h3>
+        <div class="code" data-lang="cpp" data-src="examples/selected_nodes/scene.h:6-8" data-path="examples/selected_nodes/scene.h" data-start="6"><script type="text/plain">
+    inline constexpr auto target_hour { static_cast<luil::text_input_target>(500) };
+    inline constexpr auto target_minute { static_cast<luil::text_input_target>(501) };
+    inline constexpr auto target_sample { static_cast<luil::text_input_target>(502) };
+</script></div>
+        <div class="prose">
+          <p><code>text_input_target</code>은 앱이 정하는 번호다. 편집 요청이 어느 칸의 것인지 이 번호로 가른다. 시 칸이 500, 분 칸이 501이다. <code>target_sample</code>은 이 예제의 다른 텍스트 칸의 번호이고 타임 피커와 상관없다. 번호는 앱 안에서 칸마다 달라야 한다.</p>
+        </div>
+
+        <h3 id="step-state">2. 앱 상태에 초안 둘을 두기</h3>
+        <div class="code" data-lang="cpp" data-src="examples/selected_nodes/scene.h:22-30" data-path="examples/selected_nodes/scene.h" data-start="22"><script type="text/plain">
+    struct scene_state
+    {
+        luil::dock_layout dock { initial_layout() };
+        float page { 0.0f };
+        luil::text::text_edit_state hour { .text = u8"23" };
+        luil::text::text_edit_state minute { .text = u8"45" };
+        luil::text::text_edit_state sample { .text = u8"office affine ffi — caret" };
+        std::optional<luil::text_composition_event> composition {};
+    };
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>hour</code>와 <code>minute</code>이 칸 둘의 초안(<code>text_edit_state</code>)이다. 텍스트가 정본이다. 처음 값이 "23", "45"다.</li>
+            <li><code>composition</code>은 IME 조합의 표시 상태다. 두 칸이 하나를 나눠 쓰고, view를 지을 때 대상 번호로 가른다. 다른 대상의 조합이면 확정 텍스트만 담긴다.</li>
+            <li><code>dock</code>, <code>page</code>, <code>sample</code>은 이 예제의 다른 부분이 쓰는 상태다.</li>
+          </ul>
+        </div>
+
+        <h3 id="step-build">3. 시·분 칸을 짓기</h3>
+        <div class="walk side">
+          <div class="code" data-lang="cpp" data-src="examples/selected_nodes/scene.cpp:30-41" data-path="examples/selected_nodes/scene.cpp" data-start="30"><script type="text/plain">
+        luil::time_picker_config time {};
+        time.owner = u8"time";
+        time.hour = luil::make_text_input_view(state.hour, state.composition, target_hour);
+        time.minute = luil::make_text_input_view(state.minute, state.composition, target_minute);
+        time.invalid = luil::read_time_picker(state.hour.text, state.minute.text).has_value() == false;
+        const auto replace = [](const luil::text_input_target target, std::u8string text) {
+            const auto end { text.size() };
+            return luil::make_app_action(luil::text_edit_request { .target = target, .command = luil::text::text_edit_command::replace_all, .offset = end, .text = std::move(text) });
+        };
+        time.hour_to = [replace](std::u8string text) { return replace(target_hour, std::move(text)); };
+        time.minute_to = [replace](std::u8string text) { return replace(target_minute, std::move(text)); };
+        column->add(std::make_unique<luil::time_picker_element>(std::move(time)), { .length = 28.0f, .cross_length = 148.0f });
+</script></div>
+          <ol class="walk-steps-src">
+            <li data-lines="30-33" data-title="두 칸">owner와 두 칸의 view다. 칸마다 편집 대상이 다르다.</li>
+            <li data-lines="34" data-title="오류">두 칸이 함께 붉어진다. 판정은 앱이 같은 함수로 한다.</li>
+            <li data-lines="35-40" data-title="다음 텍스트">스핀·↑↓가 지은 텍스트로 초안 전체를 바꾸는 편집 메시지를 짓는다.</li>
+            <li data-lines="41" data-title="자리">24시간제는 148 × 28이다. 12시간제는 버튼이 붙어 216 × 28이다.</li>
+          </ol>
+        </div>
+        <div class="prose">
+          <ul>
+            <li>두 칸의 kind는 라이브러리의 것(<code>time_picker_hour</code>·<code>time_picker_minute</code>)이고 owner는 <code>owner/hour</code>·<code>owner/minute</code>다. 칸 안 스핀 버튼의 id가 칸의 owner를 따르므로 두 칸의 owner를 가른다.</li>
+            <li><code>invalid</code>는 build마다 <code>read_time_picker</code>로 다시 정한다. 따로 든 값이 없다.</li>
+            <li>스핀 버튼은 <code>hour_to</code>·<code>minute_to</code>가 있어야 선다. 두 함수가 받는 텍스트는 읽히면 두 자리로 고쳐진다("08"). 읽히지 않는 텍스트(빈 칸)에서 ↑↓를 치면 0을 범위로 접은 "00"이다.</li>
+            <li>걸음은 범위로 접기만 한다. 23시 다음이 0시로 돌지 않고, 분이 시로 넘어가지 않는다.</li>
+          </ul>
+        </div>
+
+        <h3 id="step-policy">4. 정책에 두 kind를 등록하기</h3>
+        <div class="code" data-lang="cpp" data-src="examples/selected_nodes/main.cpp:59-71" data-path="examples/selected_nodes/main.cpp" data-start="59"><script type="text/plain">
+        class policy final : public luil::interaction_policy
+        {
+        public:
+            std::optional<luil::text_input_target> text_target_of(const luil::ui_element_kind kind) const override
+            {
+                if (kind == luil::ui_element_kind::time_picker_hour) return target_hour;
+                if (kind == luil::ui_element_kind::time_picker_minute) return target_minute;
+                if (kind == kind_sample) return target_sample;
+                return std::nullopt;
+            }
+            luil::input_action make_text_edit_action(const luil::text_edit_request& request) const override { return luil::make_app_action(request); }
+            luil::input_action make_text_composition_action(const luil::text_composition_event& event) const override { return luil::make_app_action(event); }
+        };
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>text_target_of</code>가 kind마다 편집 대상을 답한다. 시·분 칸의 kind를 위 1단계의 번호로 옮긴다. 이 정책은 예제의 다른 칸(<code>kind_sample</code>)도 함께 답한다.</li>
+            <li><code>make_text_edit_action</code>과 <code>make_text_composition_action</code>은 편집 요청과 조합 이벤트를 그대로 앱 메시지로 감싼다. 이 메시지가 logic thread의 <code>handle</code>로 간다.</li>
+            <li>정책이 시·분 kind에 답하지 않으면 편집 메시지가 나가지 않는다. 칸에 숫자를 쳐도 들어가지 않는다.</li>
+          </ul>
+        </div>
+
+        <h3 id="step-handle">5. handle에서 텍스트를 적용하기</h3>
+        <div class="code" data-lang="cpp" data-src="examples/selected_nodes/main.cpp:24-35" data-path="examples/selected_nodes/main.cpp" data-start="24"><script type="text/plain">
+                if (const auto* composition { message.get<luil::text_composition_event>() }; composition != nullptr)
+                    state_.composition = *composition;
+                if (const auto* edit { message.get<luil::text_edit_request>() }; edit != nullptr)
+                {
+                    if (edit->target == target_sample)
+                        luil::apply_text_edit(state_.sample, *edit);
+                    else
+                    {
+                        const bool hour { edit->target == target_hour };
+                        luil::apply_text_edit(hour ? state_.hour : state_.minute, *edit, luil::number_input_filter({ .minimum = 0.0, .maximum = hour ? 23.0 : 59.0 }));
+                    }
+                }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>조합 이벤트는 초안과 함께 둔다. 편집 요청은 대상으로 가려, 시 칸이면 <code>state_.hour</code>에, 아니면 <code>state_.minute</code>에 <code>apply_text_edit</code>로 적용한다. 이 예제의 진입점 <code>driver</code>의 <code>handle</code>이고, 다른 앱은 자기 <code>handle</code>의 한 갈래로 옮긴다.</li>
+            <li>타자는 <code>number_input_filter</code>로 거른다. 칸의 범위(시 0..23, 분 0..59)와 같은 범위를 준다. 거르기는 그 범위의 숫자에 나올 수 있는 글자만 남긴다. 최솟값이 음수일 때만 부호를, 소수 자릿수가 있을 때만 마침표를 남긴다. 이 범위는 둘 다 아니라서 숫자만 남는다.</li>
+            <li>거르기는 값의 범위를 막지 않는다. "24"는 들어간다. 그러면 3단계의 <code>read_time_picker</code>가 읽지 못하고 두 칸이 붉어진다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head">
+          <h2>결과 확인</h2>
+          <p class="lede">아래 동작은 코드와 테스트에서 확인한 것이다. 이 문서를 쓰면서 예제 앱을 직접 돌려 보지는 않았다.</p>
+        </header>
+        <div class="prose">
+          <p>해 볼 것과 보여야 할 것이다.</p>
+          <ol>
+            <li>시 칸에 <code>7</code>을 친다. 다음 frame의 초안이 "7"이고, 값은 7시다. 친 텍스트는 두 자리로 고쳐지지 않는다.</li>
+            <li>분 칸의 위 스핀 버튼을 누른다. 분 칸의 <code>minute_to</code>가 다음 텍스트를 담아 나가고, 초안이 그 텍스트로 바뀐다. 시 칸의 메시지가 아니다.</li>
+            <li>시 칸에 <code>24</code>를 친다. 칸에 들어가고, 두 칸이 함께 오류 테두리가 된다.</li>
+            <li>시 칸이 "23"일 때 ↑를 친다. 아무 메시지도 나가지 않는다.</li>
+          </ol>
+          <p>값을 읽는 함수의 동작은 <code>tests/selected_nodes_tests.cpp</code>의 한 테스트가 잠근다. 24시간제에서 "0"·"00", "23"·"59", "07"·"05"가 읽히고, "24", 분 "60", 빈 칸, "1.5", "-1", "ab"는 읽히지 않는다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/selected_nodes_tests.cpp:808-816" data-path="tests/selected_nodes_tests.cpp" data-start="808"><script type="text/plain">
+    CHECK(luil::read_time_picker(u8"0", u8"0") == time_of_day { 0, 0 });
+    CHECK(luil::read_time_picker(u8"23", u8"59") == time_of_day { 23, 59 });
+    CHECK(luil::read_time_picker(u8"07", u8"05") == time_of_day { 7, 5 });
+    CHECK_FALSE(luil::read_time_picker(u8"24", u8"00").has_value());
+    CHECK_FALSE(luil::read_time_picker(u8"12", u8"60").has_value());
+    CHECK_FALSE(luil::read_time_picker(u8"", u8"10").has_value());
+    CHECK_FALSE(luil::read_time_picker(u8"1.5", u8"10").has_value());
+    CHECK_FALSE(luil::read_time_picker(u8"-1", u8"10").has_value());
+    CHECK_FALSE(luil::read_time_picker(u8"ab", u8"10").has_value());
+</script></div>
+        <div class="prose">
+          <p>분 칸의 위 스핀 버튼은 시가 아니라 분의 메시지를 낸다. 같은 파일의 다른 테스트가 칸 둘의 초안을 "09"와 "30"으로 두고 분의 위 버튼을 눌러, 분 쪽(<code>first == 1</code>) 메시지가 "31"을 담는 것을 본다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/selected_nodes_tests.cpp:902-905" data-path="tests/selected_nodes_tests.cpp" data-start="902"><script type="text/plain">
+    const auto changes { messages_of<std::pair<int, std::u8string>>(all) };
+    REQUIRE(changes.empty() == false);
+    CHECK(changes.back().first == 1);
+    CHECK(changes.back().second == u8"31");
+</script></div>
+        <div class="prose">
+          <p>끝에 닿은 걸음을 삼키는 것은 <code>tests/number_input_tests.cpp:263</code>이, 숫자 칸의 거르기는 같은 파일 222줄이 잠근다. 타임 피커의 두 칸이 이 숫자 칸 규칙을 그대로 쓴다.</p>
+          <p>안 될 때 먼저 볼 곳이다.</p>
+          <ul>
+            <li>칸에 숫자를 쳐도 들어가지 않는다: 정책의 <code>text_target_of</code>가 두 kind에 답하지 않았거나, <code>handle</code>이 그 대상의 요청을 적용하지 않았다.</li>
+            <li>스핀 버튼이 보이지 않는다: <code>hour_to</code>·<code>minute_to</code>를 비웠다.</li>
+            <li>둘째 타임 피커에 친 텍스트가 첫째로 간다: 준비할 것의 마지막 제약이다.</li>
+          </ul>
+          <p>이 밖의 경우는 <a class="xref" href="c-time-picker.html#troubleshooting">타임 피커의 문제 해결</a> 탭에 원인과 확인 방법이 있다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head">
+          <h2>다음에 볼 것</h2>
+          <p class="lede">12시간제와 오전·오후, 날짜와 함께 고르기, 설정 표다.</p>
+        </header>
+        <ul class="hub-list">
+          <li><a href="g-pickers-time-12h.html"><span class="hub-t">12시간제 타임 피커 만들기</span><span class="hub-d">시 칸이 1..12가 되고 오전·오후 버튼이 선다. 저장은 24시간제다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-pickers-date-time.html"><span class="hub-t">날짜 칸과 타임 피커를 한 줄에 놓기</span><span class="hub-d">날짜 칸 곁에 타임 피커를 둔다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-time-picker.html#config"><span class="hub-t">타임 피커 · 설정</span><span class="hub-d"><code>time_picker_config</code>와 읽기 함수 원문이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-time-picker.html#events"><span class="hub-t">타임 피커 · 이벤트</span><span class="hub-d">타자는 편집 메시지, 걸음은 다음 텍스트다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-time-picker.html#keyboard"><span class="hub-t">타임 피커 · 키보드·접근성</span><span class="hub-d">숫자 칸의 키와 세 개의 Tab 자리다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-values-number.html"><span class="hub-t">숫자 칸 만들기</span><span class="hub-d">편집 경로와 걸음의 전체 조리법이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="input.html#s5"><span class="hub-t">키 라우팅</span><span class="hub-d">값 걸음이 caret 키보다 먼저 받는 순서다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

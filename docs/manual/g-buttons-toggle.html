@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>아이콘 토글과 위험 버튼 만들기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — button_config::active로 켜짐을 싣는 아이콘 토글과 button_visual_role::danger로 되돌릴 수 없는 동작을 보이는 아이콘 버튼을 짓고, 누름을 목표 상태를 담은 메시지로 받는 법.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-buttons-toggle">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>아이콘 토글과 위험 버튼 만들기</h1>
+      <p class="summary">켜짐을 색으로 보이는 아이콘 토글과, 되돌릴 수 없는 동작을 붉게 보이는 아이콘 버튼을 짓는다. 다 하면 핀 버튼은 목표 상태를 담은 메시지로 켜지고 꺼지며, 지우기 버튼은 지울 것이 없으면 꺼진다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-button.html">아이콘 버튼</a> · <a class="xref" href="c-toggle-button.html">토글 버튼</a> (켜짐이 보조 기술에도 읽혀야 할 때)</dd></div>
+        <div><dt>예제 소스</dt><dd><code>examples/tool_window/main.cpp</code> (창 caption의 핀 버튼). 아이콘 토글을 쓰는 예제는 저장소에 없고 테스트만 있다.</dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="g-buttons-icon.html">아이콘 버튼 만들기</a></dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head">
+          <h2>만들 것</h2>
+          <p class="lede">툴바의 버튼 둘이다. 하나는 고정 핀이고, 하나는 모두 지우기다.</p>
+        </header>
+        <figure class="c-preview g-preview"><img data-preview="icon-button" alt="아이콘 버튼 넷: 바탕 없이 쉬는 더하기, 마우스를 올려 회색 바탕이 선 돋보기, 옅은 강조 바탕과 강조색 글리프로 켜짐을 보이는 톱니바퀴, 붉은 글리프의 휴지통" width="320" height="180"></figure>
+        <div class="prose">
+          <p>그림의 셋째 버튼이 켜진 토글(<code>active</code>)이고 넷째가 위험 아이콘 버튼이다. 글리프는 다르지만 색은 이 가이드의 핀과 지우기 버튼이 그렇게 보인다.</p>
+          <ul>
+            <li><strong>고정 핀.</strong> 켜져 있으면 쉬는 동안에도 옅은 강조 바탕과 강조색 글리프로 켜짐을 보인다. 툴팁은 상태를 따라 "맨 위에 고정"과 "고정 풀기"로 바뀐다. 누르면 반대 상태가 된다.</li>
+            <li><strong>모두 지우기.</strong> 쉬는 동안에도 글리프가 오류색이라 눌러 보기 전에 되돌릴 수 없는 동작임을 말한다. 지울 것이 없으면 꺼져서 흐려지고 눌리지 않는다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head">
+          <h2>준비할 것</h2>
+          <p class="lede">앱 상태 둘과 글리프 둘, 그리고 알아 둘 한계 하나다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><strong>헤더.</strong> <code>luil/ui/button_element.h</code>와 <code>luil/ui/ui_element.h</code>, 메시지를 푸는 <code>luil/ui/app_message.h</code>다.</li>
+            <li><strong>앱 상태.</strong> 핀이 켜졌는가(<code class="free">pinned</code>)와 지울 것이 있는가(<code class="free">items</code>)다. 두 값은 앱이 들고, 버튼은 frame마다 그 값으로 처음부터 다시 지어진다.</li>
+            <li><strong>글리프.</strong> 부르는 쪽이 고른다. 저장소가 실제로 쓰는 이름은 <code>luil::codicons::icon_pin</code>과 <code>luil::codicons::icon_trash</code>다 (<code>luil/generated/codicons.h</code>).</li>
+            <li><strong>폭은 고정 길이로 담는다.</strong> 아이콘 버튼은 <code>add_fit</code>으로 담으면 폭이 0이다. 자세한 까닭은 <a class="xref" href="g-buttons-icon.html">아이콘 버튼 만들기</a>의 4단계에 있다.</li>
+            <li><strong>한계: 켜짐은 보조 기술에 실리지 않는다.</strong> <code>button_element</code>는 접근 정보를 재정의하지 않아 역할 <code>button</code>과 이름만 낸다. <code>active</code>는 색으로만 나타난다. 켜짐까지 읽혀야 하는 토글은 <code>check_style::toggle_button</code>을 쓴다 (<a class="xref" href="g-choices-toggle-button.html">서식 툴바의 토글 버튼 만들기</a>). 이것은 코드를 맞대어 본 판단이다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head">
+          <h2>단계</h2>
+          <p class="lede">메시지와 상태를 정하고, 핀과 지우기 버튼을 짓고, 누름을 받는 갈래를 쓴다.</p>
+        </header>
+
+        <h3>1. 메시지와 앱 상태를 정한다</h3>
+        <div class="code" data-lang="cpp" data-label="kind·메시지·상태 (직접 작성)" data-compile="pre-toggle-a"><script type="text/plain">
+// 앱이 정한 kind다.
+constexpr luil::ui_element_kind kind_toolbar_button { luil::application_element_kind(0) };
+
+// 핀 버튼의 메시지다. "지금의 반대"가 아니라 목표 값을 싣는다.
+struct pin_toggle_intent
+{
+    bool on { false };
+};
+
+// 모두 지우기 버튼의 메시지다.
+struct clear_all_intent
+{
+};
+
+// 앱 상태다. 핀이 켜졌는가와 지울 것이 있는가가 버튼의 모양을 정한다.
+struct toolbar_state
+{
+    bool pinned { false };
+    std::size_t items { 0 };
+};
+</script></div>
+        <script type="text/plain" id="pre-toggle-a" data-prelude>
+#include "luil/ui/ui_element.h"
+#include <cstddef>
+namespace sample {
+/*SAMPLE*/
+}
+</script>
+        <div class="prose">
+          <ul>
+            <li>핀의 메시지는 뒤집어라가 아니라 <strong>목표 값</strong>(<code class="free">on</code>)을 담는다. 이유는 4단계에 있다.</li>
+            <li>두 버튼은 같은 kind에 owner(<code>u8"pin"</code>, <code>u8"clear"</code>)로 가른다.</li>
+            <li>상태는 앱이 든다. 버튼은 아무것도 기억하지 않는다.</li>
+          </ul>
+        </div>
+
+        <h3>2. 켜짐을 싣는 아이콘 토글을 짓는다</h3>
+        <div class="code" data-lang="cpp" data-label="켬/끔 아이콘 버튼 (직접 작성)" data-compile="pre-toggle-b"><script type="text/plain">
+// 툴바의 켬/끔 아이콘 버튼이다. 켜졌는지(active)는 앱 상태에서 온다.
+//  - glyph는 부르는 쪽이 고른다 (예: luil::codicons::icon_pin — luil/generated/codicons.h).
+[[nodiscard]] std::unique_ptr<luil::button_element> make_pin_toggle(const char32_t glyph, const bool pinned)
+{
+    luil::button_config config {};
+    config.glyph = glyph;
+    config.active = pinned;
+    auto button { std::make_unique<luil::button_element>(luil::ui_element_id { kind_toolbar_button, u8"pin" }, std::move(config)) };
+    // 툴팁이 곧 보조 기술의 이름이다 (set_access_name → search_label → tooltip).
+    button->set_tooltip(pinned ? u8"고정 풀기" : u8"맨 위에 고정");
+    button->set_cursor(luil::ui_cursor::hand);
+    // 목표 상태를 담은 메시지: "지금의 반대"를 build 때 담는다.
+    button->set_action(luil::ui_trigger::left_click, luil::make_message_action(pin_toggle_intent { pinned == false }));
+    return button;
+}
+</script></div>
+        <script type="text/plain" id="pre-toggle-b" data-prelude>
+#include "luil/ui/button_element.h"
+#include "luil/ui/ui_element.h"
+#include <cstddef>
+#include <memory>
+#include <utility>
+namespace sample {
+constexpr luil::ui_element_kind kind_toolbar_button { luil::application_element_kind(0) };
+
+struct pin_toggle_intent
+{
+    bool on { false };
+};
+
+struct clear_all_intent
+{
+};
+
+struct toolbar_state
+{
+    bool pinned { false };
+    std::size_t items { 0 };
+};
+
+/*SAMPLE*/
+}
+</script>
+        <div class="prose">
+          <ul>
+            <li><code>active = true</code>면 쉬는 동안의 두 색으로만 켜짐이 나타난다. 바탕은 <code>active_toggle_background</code>, 글리프는 <code>accent_emphasis_foreground</code>다. 호버와 눌림은 켜져 있어도 자기 색으로 답한다. 누르는 동안 상태 표시가 반응을 덮으면 눌린 것인지 알 수 없기 때문이다.</li>
+            <li>툴팁이 곧 접근 이름이다. 상태마다 문구를 바꾸면("맨 위에 고정", "고정 풀기") 이름으로 켜짐을 알릴 수 있다. 바꾸는 것은 선택이다.</li>
+            <li>누름이 나르는 값은 build 때 정한다. 켜져 있었으면 <code>on = false</code>, 꺼져 있었으면 <code>on = true</code>를 담는다.</li>
+            <li>창 caption 위의 앱 버튼(<code>caption_app_button</code>)에는 <code>active</code> 칸이 없다. <code>examples/tool_window/main.cpp:172-177</code>은 글리프(<code>icon_pinned</code> / <code>icon_pin</code>)와 툴팁을 바꿔 켬/끔을 말한다.</li>
+          </ul>
+        </div>
+
+        <h3>3. 위험 아이콘 버튼을 짓는다</h3>
+        <div class="code" data-lang="cpp" data-label="위험 아이콘 버튼 (직접 작성)" data-compile="pre-toggle-c"><script type="text/plain">
+// 되돌릴 수 없는 동작의 아이콘 버튼이다. 쉬는 동안에도 글리프가 오류색이다.
+[[nodiscard]] std::unique_ptr<luil::button_element> make_clear_button(const char32_t glyph, const bool has_items)
+{
+    auto button { std::make_unique<luil::button_element>(luil::ui_element_id { kind_toolbar_button, u8"clear" },
+        luil::button_config { .glyph = glyph, .role = luil::button_visual_role::danger }) };
+    button->set_tooltip(u8"모두 지우기");
+    button->set_cursor(luil::ui_cursor::hand);
+    button->set_action(luil::ui_trigger::left_click, luil::make_message_action(clear_all_intent {}));
+    // 꺼지면 글리프가 disabled_foreground로 흐려지고 hover·눌림 바탕도 서지 않는다.
+    button->set_enabled(has_items);
+    return button;
+}
+</script></div>
+        <script type="text/plain" id="pre-toggle-c" data-prelude>
+#include "luil/ui/button_element.h"
+#include "luil/ui/ui_element.h"
+#include <cstddef>
+#include <memory>
+#include <utility>
+namespace sample {
+constexpr luil::ui_element_kind kind_toolbar_button { luil::application_element_kind(0) };
+
+struct pin_toggle_intent
+{
+    bool on { false };
+};
+
+struct clear_all_intent
+{
+};
+
+struct toolbar_state
+{
+    bool pinned { false };
+    std::size_t items { 0 };
+};
+
+/*SAMPLE*/
+}
+</script>
+        <div class="prose">
+          <ul>
+            <li><code>role = button_visual_role::danger</code>면 쉬는 동안에도 글리프가 오류색(<code>error_accent</code>)이다. 창 caption의 닫기(<code>caption_close</code>)는 호버에서만 붉어진다. 창의 닫기는 자리와 모양이 이미 뜻을 말하지만, 툴바의 아이콘 하나는 눌러 보기 전에 무엇이 사라지는지 말하지 않기 때문이다.</li>
+            <li>호버와 눌림에서는 오류색으로 채워지고 글리프가 <code>error_foreground</code>로 바뀐다. 쉬는 동안 깔리는 바탕은 없다.</li>
+            <li>텍스트 버튼의 <code>text_button_visual::danger</code>와 같은 팔레트 역할(<code>error_accent</code>)이라, 한 다이얼로그에 둘이 나란히 서도 같은 붉은색이다.</li>
+            <li><code class="free">set_enabled(has_items)</code>가 앱 상태로 켜고 끈다. 꺼지면 글리프가 <code>disabled_foreground</code>로 흐려지고 호버·눌림 바탕이 서지 않는다 (<code>src/ui/button_element.cpp:87-88,107</code>). 비활성은 부모에서 이어지지 않으므로 툴바 전체를 끄려면 버튼마다 부른다.</li>
+          </ul>
+        </div>
+
+        <h3>4. 누름을 목표 값으로 받는다</h3>
+        <div class="code" data-lang="cpp" data-label="handle의 갈래 (직접 작성)" data-compile="pre-toggle-d"><script type="text/plain">
+// logic thread의 handle 안에서 부르는 갈래다. 핀은 받은 목표 값을 그대로 상태에 둔다.
+void apply_toolbar_message(toolbar_state& state, const luil::app_message& message)
+{
+    if (const auto* const toggle { message.get<pin_toggle_intent>() }; toggle != nullptr)
+    {
+        state.pinned = toggle->on;
+        return;
+    }
+    if (message.get<clear_all_intent>() != nullptr)
+        state.items = 0;
+}
+</script></div>
+        <script type="text/plain" id="pre-toggle-d" data-prelude>
+#include "luil/ui/app_message.h"
+#include "luil/ui/ui_element.h"
+#include <cstddef>
+namespace sample {
+constexpr luil::ui_element_kind kind_toolbar_button { luil::application_element_kind(0) };
+
+struct pin_toggle_intent
+{
+    bool on { false };
+};
+
+struct clear_all_intent
+{
+};
+
+struct toolbar_state
+{
+    bool pinned { false };
+    std::size_t items { 0 };
+};
+
+/*SAMPLE*/
+}
+</script>
+        <div class="prose">
+          <ul>
+            <li>받은 값(<code class="free">toggle-&gt;on</code>)을 그대로 상태에 둔다. 지금 값을 뒤집지 않는다.</li>
+            <li>왜 뒤집지 않나. 다음 frame이 게시되기 전까지 버튼은 옛 값으로 그려지고, 그 옛 값으로 만든 액션이 남아 있다. 그 사이 같은 버튼이 한 번 더 눌리면 "뒤집어라"는 두 번 뒤집어 원래대로 돌아가고, 목표 값은 같은 값이 두 번 와도 결과가 같다.</li>
+            <li>라이브러리도 같은 이유로 선을 긋는다. 보조 기술의 값 정하기와 펼치기·접기는 절대 명령이라 클릭으로 대신하지 않는다. 클릭은 뒤집기라 오래된 발행본을 보고 흘리면 같은 명령 둘이 두 번 뒤집기 때문이다 (<code>src/ui/ui_element.cpp:725-730</code>).</li>
+            <li><code>examples/tool_window</code>의 핀은 뒤집는 메시지(<code class="free">pin_intent</code>)를 쓴다 (<code>examples/tool_window/main.cpp:125-129</code>). 뒤집는 메시지가 안전한 것은 한 번의 누름이 한 번만 처리되는 자리뿐이다.</li>
+            <li>메시지를 받는 <code>handle</code>은 logic thread에서 돈다. 액션 람다는 input thread에서 불리므로 앱 상태를 참조로 잡지 않고 build 때의 값(<code class="free">pinned</code>)으로 목표를 미리 짓는다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head">
+          <h2>결과 확인</h2>
+          <p class="lede">색의 판정은 테스트가 값으로 잠근다. 눌렀을 때의 상태 변화는 코드를 읽어 확인했고, 위 코드는 컴파일만 확인했다.</p>
+        </header>
+        <div class="prose">
+          <ol>
+            <li><strong>핀이 켜진 모습.</strong> 쉬는 동안 바탕과 글리프 색이 선다. 호버와 눌림은 켜져 있어도 자기 색이다. 아래 첫째 테스트가 잠근다.</li>
+            <li><strong>지우기 버튼의 모습.</strong> 쉬는 동안에도 글리프가 오류색이고, 호버와 눌림에서 오류색 바탕이 서며, 쉬는 동안 깔리는 바탕은 없다. 아래 둘째 테스트가 잠근다.</li>
+            <li><strong>핀을 누른다.</strong> <code class="free">pin_toggle_intent { true }</code>가 오고 <code>handle</code>이 <code class="free">pinned</code>를 참으로 둔다. 다음 frame이 <code class="free">make_pin_toggle(glyph, true)</code>로 버튼을 다시 지어 켜진 색과 툴팁 "고정 풀기"가 선다. 다시 누르면 <code class="free">pin_toggle_intent { false }</code>다. 이 흐름은 코드를 읽은 결론이다.</li>
+            <li><strong>지울 것이 없을 때.</strong> <code class="free">items</code>가 0이면 지우기 버튼이 꺼져 흐려지고, 눌러도 메시지가 나가지 않는다. 비활성 흐림을 element가 알파로 따로 내지 않고 팔레트 역할 하나로 그리는 것은 <code>tests/button_element_tests.cpp:174-188</code>이 잠근다.</li>
+            <li><strong>보조 기술.</strong> 두 버튼 모두 역할 <code>button</code>과 툴팁 이름으로 읽힌다. 핀의 켜짐은 읽히지 않는다. 위 한계를 다시 확인하는 것이다.</li>
+          </ol>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/button_element_tests.cpp:67-91" data-path="tests/button_element_tests.cpp" data-start="67"><script type="text/plain">
+TEST_CASE("A toggled-on icon button keeps its state visible at rest", "[ui][button]")
+{
+    const luil::button_config toggled { .role = luil::button_visual_role::toolbar, .active = true };
+    const luil::button_colors colors { luil::button_colors_for(toggled, dark) };
+
+    SECTION("켜진 토글은 쉬는 동안의 두 색으로 말한다")
+    {
+        // 켜진 토글의 바탕은 팔레트의 파생 역할이다 — element가 알파를 발명하지 않는다.
+        REQUIRE(colors.rest_background == dark.active_toggle_background);
+        REQUIRE(colors.foreground == dark.accent_emphasis_foreground);
+    }
+
+    SECTION("hover와 눌림은 켜져 있어도 자기 색으로 답한다")
+    {
+        // 상태 표시가 반응을 덮으면 눌린 것인지 알 수 없다.
+        REQUIRE(colors.hover_background == dark.button_hover_background);
+        REQUIRE(colors.hover_foreground == dark.button_hover_foreground);
+        REQUIRE(colors.pressed_background == dark.button_pressed_background);
+    }
+
+    SECTION("꺼진 토글은 지금까지의 버튼 그대로다")
+    {
+        REQUIRE(luil::button_colors_for(luil::button_config {}, dark) == luil::button_colors_for(luil::button_config { .active = false }, dark));
+    }
+}
+</script></div>
+        <div class="code" data-lang="cpp" data-src="tests/button_element_tests.cpp:52-64" data-path="tests/button_element_tests.cpp" data-start="52"><script type="text/plain">
+    SECTION("되돌릴 수 없는 동작은 쉬는 동안에도 오류색이다")
+    {
+        const luil::button_colors colors { luil::button_colors_for(luil::button_config { .role = luil::button_visual_role::danger }, dark) };
+        // 도구 막대의 아이콘 하나는 눌러 보기 전에 무엇이 사라지는지 말하지 않는다.
+        // 그래서 캡션의 닫기와 달리 글리프가 먼저 붉다.
+        REQUIRE(colors.foreground == dark.error_accent);
+        REQUIRE(colors.hover_background == dark.error_accent);
+        // 채운 오류색 위의 글자는 그 바탕을 위해 만든 역할이다.
+        REQUIRE(colors.hover_foreground == dark.error_foreground);
+        REQUIRE(colors.pressed_background == dark.error_accent);
+        // 붉은 것은 색이지 바탕이 아니다 — 쉬는 동안 깔리는 판은 여전히 없다.
+        REQUIRE(colors.rest_background == 0u);
+    }
+</script></div>
+        <div class="prose">
+          <p>토글이 가끔 원래대로 돌아가거나 켜짐이 읽히지 않으면 <a class="xref" href="c-button.html#troubleshooting">버튼 상세의 문제 해결 탭</a>을 본다. 뒤집는 메시지의 중복 처리, 접근 정보에 <code>active</code>가 없는 것이 각각 한 항목이다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head">
+          <h2>다음에 볼 것</h2>
+          <p class="lede">켜짐이 보조 기술에도 읽히는 토글, 다른 모양의 버튼, 툴팁이다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="g-choices-toggle-button.html">서식 툴바의 토글 버튼 만들기</a> — <code>check_style::toggle_button</code>은 켜짐이 보조 기술에도 읽힌다.</li>
+            <li><a class="xref" href="c-toggle-button.html">토글 버튼 상세</a> — 켬/끔 컴포넌트의 설정과 키.</li>
+            <li><a class="xref" href="g-buttons-visuals.html">버튼 모양과 비활성 정하기</a> — 텍스트 버튼의 <code>danger</code>와 비활성.</li>
+            <li><a class="xref" href="g-buttons-icon.html">아이콘 버튼 만들기</a> — 켜짐 없는 기본 아이콘 버튼.</li>
+            <li><a class="xref" href="g-buttons-tooltips.html">명령표에서 툴팁과 메뉴 줄 짓기</a> — 켜짐과 단축키를 한 표에서 짓는다.</li>
+            <li><a class="xref" href="c-button.html#config">버튼 상세: 설정</a> · <a class="xref" href="c-button.html#keyboard">키보드·접근성</a> · <a class="xref" href="c-button.html#troubleshooting">문제 해결</a></li>
+            <li><a class="xref" href="accessibility.html#build-name">아이콘 버튼과 컨테이너에 이름 붙이기</a></li>
+          </ul>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

@@ -1,0 +1,495 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>메뉴 바 만들기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — 창 위에 파일·편집·보기 메뉴 바를 세우고 접근 키와 단축키 텍스트를 단다. 메뉴 바의 상태는 앱이 들고, 열린 메뉴는 make_menu_bar_popup이 그 항목 아래 popup으로 짓는다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-menus-menubar">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>메뉴 바 만들기</h1>
+      <p class="summary">창 위에 파일·편집·보기 메뉴 바를 세우고, Alt·F10·접근 키로 키보드에서도 열리게 한다. 메뉴 바의 상태는 앱이 들고, 열린 메뉴는 그 항목 아래에 popup으로 짓는다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-menu-bar.html">메뉴 바</a> · <a class="xref" href="c-menu.html">메뉴</a> · <a class="xref" href="c-popup.html">팝업</a> · <a class="xref" href="c-shortcut.html">단축키</a> · <a class="xref" href="c-label.html">레이블</a></dd></div>
+        <div><dt>예제 소스</dt><dd><code>examples/demo/shell_menu.h</code> · <code>examples/demo/shell_menu.cpp</code> · <code>examples/demo_main.cpp</code></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="g-menus-submenu.html">하위 메뉴와 라디오 항목 만들기</a></dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head">
+          <h2>만들 것</h2>
+          <p class="lede">창 위의 "파일(F)·편집(E)·보기(V)" 줄과, 항목 아래에 열리는 메뉴, 줄 오른쪽의 상태 레이블 둘이다.</p>
+        </header>
+        <div class="prose">
+          <p>데모 셸의 <code>shell_menu</code>가 메뉴 바 하나와 그 메뉴를 모두 짓는 완결된 예다. 상태·메시지·메뉴 바·popup이 한 클래스에 있다. 만들고 나면 다음이 된다.</p>
+          <ul>
+            <li>메뉴 바는 "파일(F)", "편집(E)", "보기(V)" 세 항목이다. 한글 라벨에는 접근 키 글자가 없어 라벨 뒤에 "(F)"를 덧붙여 그린다. 접근 이름은 "파일" 그대로이고 키는 "Alt+F"로 따로 읽힌다.</li>
+            <li>파일 메뉴는 새로 만들기·열기·저장, 편집 메뉴는 실행 취소·다시 실행과 구분선 아래 잘라내기·복사·붙여넣기다. 보기 메뉴는 체크 항목 "사이드바"와 라디오 하위 메뉴 둘(테마, 페이지 전환)이다. 항목마다 접근 키가 있고, 파일·편집 메뉴와 사이드바에는 단축키 텍스트가 오른쪽 열에 선다.</li>
+            <li>항목을 누르면 그 아래에 메뉴가 열린다. 열린 동안 다른 항목에 마우스를 올리면 지연 없이 그 메뉴로 옮긴다.</li>
+            <li>Alt만 눌렀다 떼거나 F10을 누르면 메뉴 바가 첫 항목에 선다. 그 뒤 ←/→로 옮기고, ↓·Enter·Space로 열고, 접근 키 글자로 바로 연다. Alt+F처럼 Alt와 글자를 함께 누르면 그 메뉴가 바로 열린다. Esc는 한 단계씩 닫는다.</li>
+            <li>줄 오른쪽의 레이블 둘이 메뉴 바의 상태(쉼, "파일 · 키보드", "편집 열림 · 포인터" 같은 글)와 마지막으로 고른 명령을 글로 보인다.</li>
+            <li>사이드바·테마·페이지 전환은 셸이 실행할 명령이라 앱이 가져간다. 나머지 명령은 마지막 명령 레이블만 바꾼다.</li>
+          </ul>
+          <p>메뉴 바의 세 상태(쉼·섬·열림)와 값의 뜻은 <a class="xref" href="c-menu-bar.html#overview">메뉴 바의 개요 탭</a>에 있다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head">
+          <h2>준비할 것</h2>
+          <p class="lede">메뉴 바의 상태를 담는 앱 상태와, 메뉴 바를 놓을 한 줄, 메뉴 키보드 탐색을 켜는 정책이 필요하다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li>메뉴 popup을 짓는 걸음, 하위 메뉴의 열림 경로, 정책의 <code>menu()</code>는 앞 가이드와 같다 (<a class="xref" href="g-menus-context.html">가장 작은 컨텍스트 메뉴 만들기</a>, <a class="xref" href="g-menus-submenu.html">하위 메뉴와 라디오 항목 만들기</a>).</li>
+            <li>헤더는 <code>luil/luil.h</code> 하나로 받는다. 이 가이드가 쓰는 것은 <code>luil/ui/menu_bar_element.h</code>, <code>luil/app/menu_popup.h</code>, 단축키 텍스트를 만드는 <code>luil/ui/commands.h</code>다.</li>
+            <li>앱 상태는 넷이다. 메뉴 바의 상태 <code>menu_bar_state</code>, 열린 하위 메뉴의 키, 마지막 명령, 셸이 아직 가져가지 않은 명령. 메뉴 바와 메뉴는 이 값으로 frame마다 새로 짓는다.</li>
+            <li>메뉴 바는 창 위의 한 줄이다. 높이는 <code>menu_bar_height</code>(28 논리 픽셀)이고, 놓을 자리와 폭은 앱이 레이아웃에서 정한다.</li>
+            <li>메뉴 바가 키를 받으려면 보이고, 켜져 있고, <code>set_state</code>가 있고, 포커스 가둠(다이얼로그) 밖이 아니어야 한다. 다이얼로그가 떠 있으면 Alt에 반응하지 않는다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head">
+          <h2>단계</h2>
+          <p class="lede">메시지와 상태를 정하고, 항목을 짓고, <code>handle</code>과 메뉴 바 설정을 잇고, 열린 메뉴 popup을 짓고, 셸에 잇는다.</p>
+        </header>
+
+        <h3>1. 메시지와 상태를 정한다</h3>
+        <div class="code tall" data-lang="cpp" data-src="examples/demo/shell_menu.h:15-85" data-path="examples/demo/shell_menu.h" data-start="15"><script type="text/plain">
+namespace demo {
+    // 셸 메뉴 막대의 상태를 이것으로 하라는 메시지다 (`menu_bar_config::set_state`).
+    struct shell_menu_state_intent
+    {
+        luil::menu_bar_state state {};
+    };
+
+    // 막대 메뉴에서 고른 명령이다. 키는 `file.new`처럼 메뉴 이름과 명령을 점으로 잇는다.
+    struct shell_menu_select_intent
+    {
+        std::u8string key {};
+    };
+
+    // 보기 메뉴의 하위 메뉴("테마")를 연다. 빈 키는 닫는다.
+    struct shell_menu_submenu_intent
+    {
+        std::u8string key {};
+    };
+
+    // 셸이 실행할 명령의 키다. 나머지 명령은 마지막 명령 label만 바꾼다.
+    inline constexpr std::u8string_view shell_menu_sidebar { u8"view.sidebar" };
+    inline constexpr std::u8string_view shell_menu_theme_light { u8"theme.light" };
+    inline constexpr std::u8string_view shell_menu_theme_system { u8"theme.system" };
+    inline constexpr std::u8string_view shell_menu_theme_dark { u8"theme.dark" };
+    // 보기 메뉴의 "페이지 전환" 라디오다 (docs/page-transition-design.md의 확인 절). 키 앞부분이 같아 셸이 한 갈래로 받는다.
+    inline constexpr std::u8string_view shell_menu_page_transition_prefix { u8"page-transition." };
+    inline constexpr std::u8string_view shell_menu_page_transition_none { u8"page-transition.none" };
+    inline constexpr std::u8string_view shell_menu_page_transition_slide { u8"page-transition.slide" };
+    inline constexpr std::u8string_view shell_menu_page_transition_fade { u8"page-transition.fade" };
+    inline constexpr std::u8string_view shell_menu_page_transition_zoom { u8"page-transition.zoom" };
+    inline constexpr std::u8string_view shell_menu_page_transition_spring { u8"page-transition.spring" };
+
+    // 창 위의 "파일(F)·편집(E)·보기(V)" 막대다 (docs/menu-bar-design.md의 확인 절).
+    //  - 열림·선 자리·하위 메뉴는 이 상태가 든다. 막대와 popup은 frame마다 이 상태로 새로 짓는다.
+    //  - 막대 오른쪽 label 둘이 상태("파일 · 키보드")와 마지막 명령을 그려 UIA가 이름으로 되읽는다.
+    //  - 고른 명령 중 셸의 것(사이드바, 테마, 페이지 전환)은 `take_command`로 넘긴다. 이 상태는 셸을 모른다.
+    class shell_menu
+    {
+    public:
+        // 막대 메시지면 참이다.
+        bool handle(const luil::app_message& message);
+        // 고른 셸 명령이다 (`shell_menu_sidebar` 같은 것). 한 번 꺼내면 빈다.
+        [[nodiscard]] std::optional<std::u8string> take_command();
+
+        [[nodiscard]] const luil::menu_bar_state& state() const noexcept
+        {
+            return state_;
+        }
+
+        [[nodiscard]] luil::menu_bar_config bar_config() const;
+        [[nodiscard]] std::unique_ptr<luil::menu_bar_element> make_bar() const;
+        // "메뉴 막대: 쉼", "파일 · 키보드", "편집 열림 · 포인터"다.
+        [[nodiscard]] std::u8string state_text() const;
+        // "마지막 메뉴 명령: 새로 만들기"다. 고른 적이 없으면 "없음"이다.
+        [[nodiscard]] std::u8string last_command_text() const;
+        // 막대 오른쪽의 label 둘이다 (owner `shell-menu-state`·`shell-menu-last`).
+        [[nodiscard]] std::unique_ptr<luil::label_element> make_state_label() const;
+        [[nodiscard]] std::unique_ptr<luil::label_element> make_last_label() const;
+
+        // 열린 메뉴와 하위 메뉴다. `bar`는 이번 frame에 배치한 막대이고 `limit`은 주 창 client(물리 픽셀)다.
+        //  - 보기 메뉴의 체크와 라디오는 셸 상태(`sidebar_visible`, `theme`, `page_transition`)를 그대로 그린다.
+        //  - `page_transition`은 고른 페이지 전환의 키다 (`shell_menu_page_transition_slide` 같은 것). 비면 어느 것도 고르지 않은 것이다.
+        [[nodiscard]] std::vector<luil::ui_popup> make_popups(
+            const luil::menu_bar_element& bar, float scale, const luil::rect_f& limit, bool sidebar_visible, luil::theme_preference theme, std::u8string_view page_transition = {}) const;
+
+    private:
+        luil::menu_bar_state state_ {};
+        std::u8string submenu_ {};
+        std::u8string last_command_ {};
+        std::optional<std::u8string> pending_ {};
+    };
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>메시지는 셋이다. 메뉴 바의 상태를 이 값으로 하라는 것(<code>shell_menu_state_intent</code>), 고른 명령(<code>shell_menu_select_intent</code>), 하위 메뉴를 여는 것(<code>shell_menu_submenu_intent</code>).</li>
+            <li>상태 메시지는 새 상태를 통째로 싣는 절대 메시지다. 메뉴 바는 요소가 상태를 들지 않고 <code>set_state</code>로 바꿀 상태를 낼 뿐이다.</li>
+            <li>명령 키는 <code>file.new</code>처럼 메뉴 이름과 명령을 점으로 잇는다. 셸이 실행할 명령(사이드바, 테마, 페이지 전환)의 키만 상수로 둔다. 페이지 전환 키는 앞부분이 같아 셸이 한 갈래로 받는다.</li>
+            <li><code>take_command</code>는 고른 셸 명령을 한 번 꺼내 준다. 이 상태 클래스는 셸을 모른다.</li>
+          </ul>
+        </div>
+
+        <h3>2. 항목을 짓는다: 접근 키와 단축키 텍스트</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/shell_menu.cpp:73-82" data-path="examples/demo/shell_menu.cpp" data-start="73"><script type="text/plain">
+        // 주 단축키 수정자 조합의 글이다. Windows는 "Ctrl+S", macOS는 "⌘S"다 (`luil::shortcut_label`).
+        [[nodiscard]] std::u8string primary(const luil::key_code key)
+        {
+            return luil::shortcut_label(luil::key_chord { key, true });
+        }
+
+        [[nodiscard]] luil::menu_item_config command(const std::u8string_view key, const char32_t access_key, std::u8string shortcut = {})
+        {
+            return { .key = std::u8string { key }, .label = std::u8string { label_of(key) }, .shortcut_text = std::move(shortcut), .access_key = access_key };
+        }
+</script></div>
+        <div class="code tall" data-lang="cpp" data-src="examples/demo/shell_menu.cpp:84-137" data-path="examples/demo/shell_menu.cpp" data-start="84"><script type="text/plain">
+        [[nodiscard]] std::vector<luil::menu_item_config> items_of(const std::u8string_view menu, const bool sidebar_visible, const luil::theme_preference theme, const std::u8string_view page_transition)
+        {
+            if (menu == u8"file")
+                return { command(u8"file.new", U'n', primary(luil::key_code::key_n)), command(u8"file.open", U'o', primary(luil::key_code::key_o)), command(u8"file.save", U's', primary(luil::key_code::key_s)) };
+            if (menu == u8"edit")
+            {
+                std::vector<luil::menu_item_config> items { command(u8"edit.undo", U'u', primary(luil::key_code::key_z)), command(u8"edit.redo", U'r', primary(luil::key_code::key_y)) };
+                luil::menu_item_config cut { command(u8"edit.cut", U't', primary(luil::key_code::key_x)) };
+                cut.separator_above = true;
+                items.push_back(std::move(cut));
+                items.push_back(command(u8"edit.copy", U'c', primary(luil::key_code::key_c)));
+                items.push_back(command(u8"edit.paste", U'p', primary(luil::key_code::key_v)));
+                return items;
+            }
+            if (menu != u8"view")
+                return {};
+            luil::menu_item_config sidebar { command(shell_menu_sidebar, U's', primary(luil::key_code::key_b)) };
+            sidebar.kind = luil::menu_item_kind::check;
+            sidebar.checked = sidebar_visible;
+            const auto radio = [theme](const std::u8string_view key, const char32_t access_key, const luil::theme_preference value) {
+                luil::menu_item_config item { command(key, access_key) };
+                item.kind = luil::menu_item_kind::radio;
+                item.checked = theme == value;
+                return item;
+            };
+            luil::menu_item_config themes {};
+            themes.key = std::u8string { theme_submenu };
+            themes.label = u8"테마";
+            themes.access_key = U't';
+            themes.children = {
+                radio(shell_menu_theme_light, U'l', luil::theme_preference::light),
+                radio(shell_menu_theme_system, U's', luil::theme_preference::system),
+                radio(shell_menu_theme_dark, U'd', luil::theme_preference::dark),
+            };
+            // 페이지를 바꿀 때의 전환이다. 고른 것이 라디오로 선다.
+            const auto transition = [page_transition](const std::u8string_view key, const char32_t access_key) {
+                luil::menu_item_config item { command(key, access_key) };
+                item.kind = luil::menu_item_kind::radio;
+                item.checked = page_transition == key;
+                return item;
+            };
+            luil::menu_item_config transitions {};
+            transitions.key = std::u8string { page_transition_submenu };
+            transitions.label = u8"페이지 전환";
+            transitions.access_key = U'p';
+            transitions.children = {
+                transition(shell_menu_page_transition_none, U'n'),
+                transition(shell_menu_page_transition_slide, U's'),
+                transition(shell_menu_page_transition_fade, U'f'),
+                transition(shell_menu_page_transition_zoom, U'z'),
+                transition(shell_menu_page_transition_spring, U'p'),
+            };
+            return { std::move(sidebar), std::move(themes), std::move(transitions) };
+        }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>단축키 텍스트는 <code>shortcut_label</code>이 플랫폼에 맞게 쓴다. Windows는 "Ctrl+S", macOS는 "⌘S"다. <code>shortcut_text</code>는 그리기만 한다. 실행은 <a class="xref" href="g-menus-commands.html">명령표에서 항목과 단축키 열 짓기</a>의 몫이다.</li>
+            <li><code>access_key</code>는 영문자나 숫자 하나다. 라벨에 그 글자가 없으면 "새로 만들기(N)"처럼 덧붙여 그린다. 접근 키는 메뉴 바에서 연 메뉴에서만 먹는다. 컨텍스트 메뉴에서는 쓰지 않는다.</li>
+            <li>체크 항목(사이드바)과 라디오 항목(테마, 페이지 전환)의 <code>checked</code>는 셸 상태를 인자로 받아 그대로 그린다. 하위 메뉴를 가진 항목(테마, 페이지 전환)에도 접근 키를 단다.</li>
+          </ul>
+        </div>
+
+        <h3>3. <code>handle</code>과 메뉴 바 설정을 잇는다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/shell_menu.cpp:140-163" data-path="examples/demo/shell_menu.cpp" data-start="140"><script type="text/plain">
+    bool shell_menu::handle(const luil::app_message& message)
+    {
+        if (const auto* const next { message.get<shell_menu_state_intent>() }; next != nullptr)
+        {
+            // 막대가 쉬거나 다른 메뉴로 옮기면 열린 하위 메뉴도 닫는다.
+            if (next->state.open == false || next->state.current != state_.current)
+                submenu_.clear();
+            state_ = next->state;
+            return true;
+        }
+        if (const auto* const submenu { message.get<shell_menu_submenu_intent>() }; submenu != nullptr)
+        {
+            submenu_ = submenu->key;
+            return true;
+        }
+        if (const auto* const select { message.get<shell_menu_select_intent>() }; select != nullptr)
+        {
+            last_command_ = select->key;
+            if (select->key == shell_menu_sidebar || select->key.starts_with(u8"theme.") || select->key.starts_with(shell_menu_page_transition_prefix))
+                pending_ = select->key;
+            return true;
+        }
+        return false;
+    }
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/shell_menu.cpp:170-183" data-path="examples/demo/shell_menu.cpp" data-start="170"><script type="text/plain">
+    luil::menu_bar_config shell_menu::bar_config() const
+    {
+        luil::menu_bar_config config {};
+        config.owner = u8"shell-menu";
+        // 한글 라벨에는 글자가 없어 "파일(F)"로 그린다. 접근 이름은 "파일"이고 키는 AccessKey로 읽힌다.
+        config.items = {
+            { .key = u8"file", .label = u8"파일", .access_key = U'f' },
+            { .key = u8"edit", .label = u8"편집", .access_key = U'e' },
+            { .key = u8"view", .label = u8"보기", .access_key = U'v' },
+        };
+        config.state = state_;
+        config.set_state = [](const luil::menu_bar_state& state) { return luil::make_app_action(shell_menu_state_intent { state }); };
+        return config;
+    }
+</script></div>
+        <div class="prose">
+          <p>메뉴 바가 쉬거나 다른 메뉴로 옮기면 열린 하위 메뉴도 앱이 닫는다. 한글 라벨에는 접근 키 글자가 없어 "파일(F)"로 그린다. 접근 이름은 "파일" 그대로이고 키는 "Alt+F"로 따로 읽힌다. <code>set_state</code>가 없으면 메뉴 바는 눌리지도 않고 키도 받지 않는다.</p>
+        </div>
+
+        <h3>4. 열린 메뉴와 하위 메뉴 popup을 짓는다</h3>
+        <div class="walk side">
+          <div class="code" data-lang="cpp" data-src="examples/demo/shell_menu.cpp:216-280" data-path="examples/demo/shell_menu.cpp" data-start="216"><script type="text/plain">
+    std::vector<luil::ui_popup> shell_menu::make_popups(
+        const luil::menu_bar_element& bar, const float scale, const luil::rect_f& limit, const bool sidebar_visible, const luil::theme_preference theme, const std::u8string_view page_transition) const
+    {
+        std::vector<luil::ui_popup> popups {};
+        if (state_.open == false || state_.current.empty())
+            return popups;
+        std::vector<luil::menu_item_config> items { items_of(state_.current, sidebar_visible, theme, page_transition) };
+        if (items.empty())
+            return popups;
+
+        const auto select = [](const std::u8string& key) { return luil::make_app_action(shell_menu_select_intent { key }); };
+        luil::menu_config menu {};
+        menu.items = items;
+        menu.select = select;
+        // 하위 메뉴의 열림 경로는 앱 상태다. 오른쪽·Enter·hover·접근 키가 열고 왼쪽·Esc가 한 단계만 닫는다.
+        menu.open_submenu = [](const std::u8string& key) { return luil::make_app_action(shell_menu_submenu_intent { key }); };
+        menu.close_submenu = luil::make_message_action(shell_menu_submenu_intent {});
+        menu.opened_key = submenu_;
+        // 고르면 막대가 쉰다 (`make_menu_bar_popup`이 `after_select`를 채운다).
+        luil::menu_popup_config config {};
+        config.id = std::u8string { bar_popup_id };
+        config.scale = scale;
+        luil::ui_popup top { luil::make_menu_bar_popup(bar, std::move(menu), std::move(config), limit) };
+
+        if (submenu_.empty() == false)
+        {
+            // 하위 메뉴는 부모 popup 기준 자리에 선다. 붙는 항목의 위 끝까지의 높이를 앞 항목들로 센다.
+            float submenu_y { luil::menu_padding };
+            for (const luil::menu_item_config& item : items)
+            {
+                if (item.separator_above)
+                    submenu_y += luil::menu_separator_height;
+                if (item.key == submenu_ && item.children.empty() == false)
+                {
+                    const std::u8string popup_id { submenu_popup_id(item.key) };
+                    luil::menu_config child {};
+                    child.owner = popup_id;
+                    child.items = item.children;
+                    child.select = select;
+                    // 고르면 하위 메뉴와 막대가 함께 닫힌다.
+                    child.after_select = luil::make_message_action(shell_menu_state_intent {});
+                    child.close_submenu = luil::make_message_action(shell_menu_submenu_intent {});
+                    child.depth = 1;
+                    child.parent_surface = std::u8string { bar_popup_id };
+                    child.anchor_key = item.key;
+                    luil::menu_popup_config child_popup {};
+                    child_popup.id = popup_id;
+                    child_popup.anchor = std::u8string { bar_popup_id };
+                    child_popup.x = top.width;
+                    child_popup.y = submenu_y - luil::menu_padding;
+                    child_popup.scale = scale;
+                    // Esc는 하위 메뉴만 닫는다. 그 밖의 닫힘은 막대도 쉬게 한다.
+                    child_popup.dismiss = [](const luil::popup_dismiss_reason reason) {
+                        return reason == luil::popup_dismiss_reason::escape_key ? luil::make_app_action(shell_menu_submenu_intent {}) : luil::make_app_action(shell_menu_state_intent {});
+                    };
+                    popups.push_back(std::move(top));
+                    popups.push_back(luil::make_menu_popup(std::move(child), std::move(child_popup)));
+                    return popups;
+                }
+                submenu_y += luil::menu_row_height();
+            }
+        }
+        popups.push_back(std::move(top));
+        return popups;
+    }
+</script></div>
+          <ol class="walk-steps-src">
+            <li data-lines="219-224" data-title="열렸을 때만">메뉴 바가 열렸고(<code>open</code>) 선 항목이 있을 때만 짓는다. 메뉴 항목은 <code>current</code>로 고른다.</li>
+            <li data-lines="226-233" data-title="메뉴 설정">고름, 하위 메뉴 열기·닫기, 열림 경로. 컨텍스트 메뉴와 똑같다. <code>owner</code>는 비워 둔다. <code>make_menu_bar_popup</code>이 메뉴 바의 <code>current</code>로 채운다.</li>
+            <li data-lines="234-238" data-title="메뉴 바 popup">id와 배율만 준다. <code>make_menu_bar_popup</code>이 그 항목 아래 자리(<code>below</code>, 간격 0), Esc와 그 밖의 닫힘, 고른 뒤 메뉴 바를 쉬게 하는 <code>after_select</code>를 채운다. <code>limit</code>은 주 창 client(물리 픽셀)다.</li>
+            <li data-lines="240-250" data-title="자식의 y">붙을 항목 줄의 위 끝을 센다. 앞 항목의 구분선도 더한다.</li>
+            <li data-lines="251-260" data-title="자식 메뉴">고르면 하위 메뉴와 메뉴 바가 함께 닫히도록 <code>after_select</code>에 쉬는 상태를 준다. <code>depth</code>·<code>parent_surface</code>·<code>anchor_key</code>로 부모와 짝을 짓는다.</li>
+            <li data-lines="261-270" data-title="한 단계씩 닫는 Esc">자식 popup의 <code>dismiss</code>는 Esc에 "하위 메뉴만 닫기"를, 그 밖의 계기에 "메뉴 바 쉬기"를 낸다. 표면이 Esc를 가장 깊은 popup에 먼저 묻기 때문에 이 답이 곧 Esc의 뜻이다.</li>
+            <li data-lines="271-279" data-title="순서">부모를 먼저, 자식을 뒤에 싣는다. 목록의 뒤가 위다.</li>
+          </ol>
+        </div>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl"><code>make_menu_bar_popup</code>은 앱의 dismiss를 덮어쓴다</span>메뉴 바에 <code>set_state</code>가 있으면 popup의 <code>dismiss</code>를 "Esc면 <code>{ current, false, keyboard }</code>, 그 밖이면 <code>{}</code>"로 바꾸고, 비어 있는 <code>after_select</code>를 <code>set_state({})</code>로 채운다. 넘긴 <code>popup.dismiss</code>는 쓰이지 않는다. 메뉴 바 메뉴의 닫힘을 바꾸려면 돌려받은 <code>ui_popup</code>의 <code>dismiss</code>를 다시 단다.</div></div>
+
+        <h3>5. 셸에 잇는다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:869-886" data-path="examples/demo_main.cpp" data-start="869"><script type="text/plain">
+                // 막대와 그 오른쪽 상태 label 둘이다. 막대는 메뉴 popup의 자리를 정하므로 아래에서 다시 읽는다.
+                const luil::menu_bar_element* menu_bar { nullptr };
+                {
+                    constexpr float state_label_width { 150.0f };
+                    constexpr float last_label_width { 220.0f };
+                    constexpr float label_gap { 12.0f };
+                    const float labels_width { (state_label_width + last_label_width + label_gap * 2.0f) * scale };
+                    auto bar { shell_menu_.make_bar() };
+                    bar->arrange({ .slot = { 0.0f, menu_bar_top, std::max(0.0f, width - labels_width), menu_bar_row }, .scale = scale, .style = style });
+                    menu_bar = bar.get();
+                    root->add(std::move(bar));
+                    auto state { shell_menu_.make_state_label() };
+                    state->arrange({ { width - labels_width + label_gap * scale, menu_bar_top, state_label_width * scale, menu_bar_row }, scale });
+                    root->add(std::move(state));
+                    auto last { shell_menu_.make_last_label() };
+                    last->arrange({ { width - (last_label_width + label_gap) * scale, menu_bar_top, last_label_width * scale, menu_bar_row }, scale });
+                    root->add(std::move(last));
+                }
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:959-962" data-path="examples/demo_main.cpp" data-start="959"><script type="text/plain">
+                // 메뉴 막대의 메뉴는 이번 frame에 배치한 항목 아래에 선다. 보기 메뉴는 사이드바와 테마의 지금 상태를 그린다.
+                if (menu_bar != nullptr)
+                    for (luil::win32::ui_popup& popup : shell_menu_.make_popups(*menu_bar, scale, { 0.0f, 0.0f, width, height }, sidebar_collapsed_ == false, theme_.appearance().theme, page_transition_mode_))
+                        frame->popups.push_back(std::move(popup));
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:688-708" data-path="examples/demo_main.cpp" data-start="688"><script type="text/plain">
+                // 메뉴 막대다. 막대가 고른 셸 명령(사이드바·테마)은 단축키·팔레트와 같은 메시지로 잇는다.
+                if (shell_menu_.handle(message))
+                {
+                    if (const std::optional<std::u8string> command { shell_menu_.take_command() }; command.has_value())
+                    {
+                        if (*command == shell_menu_sidebar)
+                            handle(luil::app_message { sidebar_toggle_intent {} });
+                        else if (*command == shell_menu_theme_light)
+                            static_cast<void>(theme_.handle(luil::app_message { theme_intent { luil::theme_preference::light } }));
+                        else if (*command == shell_menu_theme_system)
+                            static_cast<void>(theme_.handle(luil::app_message { theme_intent { luil::theme_preference::system } }));
+                        else if (*command == shell_menu_theme_dark)
+                            static_cast<void>(theme_.handle(luil::app_message { theme_intent { luil::theme_preference::dark } }));
+                        else if (command->starts_with(shell_menu_page_transition_prefix))
+                        {
+                            page_transition_mode_ = *command;
+                            page_motion_ = {};
+                        }
+                    }
+                    return;
+                }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>메뉴 바의 레이아웃을 이번 frame에 마쳐 두고 그 포인터로 같은 frame의 popup 자리를 잰다. 포인터는 그 frame이 게시되기 전까지만 쓴다.</li>
+            <li>메뉴 바 항목은 Tab 자리가 아니고, 눌러도 텍스트 칸의 포커스를 가져가지 않는다.</li>
+            <li>메뉴를 고르면 <code>make_menu_bar_popup</code>이 채운 <code>after_select</code>가 <code>set_state({})</code>를 내 메뉴 바가 쉰다. 키보드 탐색은 컨텍스트 메뉴와 같은 정책의 <code>menu()</code>로 켠다.</li>
+            <li>메뉴 바가 "선" 동안(열리지 않았어도) 메뉴 바의 것이 아닌 키는 앱 정책까지 가지 않는다. Ctrl+S 같은 단축키도 삼켜진다. 열린 메뉴가 쓰지 않은 키도 같다. 단축키가 필요하면 <a class="xref" href="g-menus-commands.html">명령표에서 항목과 단축키 열 짓기</a>를 본다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head">
+          <h2>결과 확인</h2>
+          <p class="lede">이 셸 메뉴의 상태 전이와 popup 자리는 데모 테스트가 잠근다. 키 규칙은 메뉴 바 테스트가 잠근다.</p>
+        </header>
+        <div class="prose">
+          <p>이 문서를 쓰면서 데모를 실행해 보지는 않았다. 아래는 코드와 테스트에서 확인한 것이다.</p>
+          <ul>
+            <li>메뉴 바는 파일·편집·보기 세 항목이고 접근 이름은 "파일"·"편집"·"보기", 접근 키는 "Alt+F"·"Alt+E"·"Alt+V"다. 처음에는 어느 항목도 펼쳐 있지 않다. 줄 오른쪽 레이블은 쉼과 "마지막 메뉴 명령: 없음"을 읽는다. <code>tests/demo_gallery_tests.cpp</code>의 "The demo shell menu bar has File, Edit and View with access keys and state labels"가 잠근다.</li>
+            <li>Alt 단독으로 메뉴 바를 세우면 <code>{ "file", false, true }</code>이고 레이블이 "파일 · 키보드"를 읽는다. <code>{ "edit", true, false }</code>면 "편집 열림 · 포인터"다. 빈 상태가 오면 쉰다. "The demo shell menu labels follow the bar state from the keyboard and the pointer"가 잠근다.</li>
+            <li>편집을 연 채 popup을 지으면 popup이 하나이고, 자리가 편집 항목 바로 아래(<code>x</code>는 항목의 <code>x</code>, <code>y</code>는 항목의 <code>y</code> + 높이)다. 편집 메뉴는 접근 키가 붙은 항목 다섯이다. Esc의 <code>dismiss</code>는 메뉴 바를 선 채 둔다. 항목을 고르면 명령이 기록되고 메뉴 바가 쉰다. 보기 메뉴에서 하위 메뉴를 열면 popup이 둘이고, 자식의 <code>anchor</code>는 부모 popup id이고 <code>x</code>는 부모 폭이며 고른 테마가 선택으로 읽힌다. 다른 메뉴로 옮기면 하위 메뉴가 닫힌다. "A demo shell menu opens under its item, records the command and hands shell commands over"가 잠근다.</li>
+            <li>메뉴 바 요소의 키 규칙은 <code>tests/menu_bar_tests.cpp</code>가 잠근다. Alt 단독·F10·Alt+글자가 메뉴 바를 세운다 ("Alt tap, F10 and Alt plus an access key raise the menu bar"). 선 메뉴 바는 ←/→로 옮기고 끝에서 돌며 꺼진 항목을 건너뛴다. ↓·↑·Enter·Space와 접근 키 글자로 열고, Esc·Alt 단독·F10이 쉬게 하고, 메뉴 바의 것이 아닌 키는 삼킨다 ("A selected menu bar moves, opens and steps back with the keyboard and swallows the rest"). 다이얼로그(포커스 가둠) 밖의 메뉴 바는 키를 받지 않는다 ("A menu bar outside a focus trap takes no keys").</li>
+            <li><code>make_menu_bar_popup</code>은 popup을 항목 바로 아래(간격 0)에 두고, Esc에는 메뉴 바를 선 채 두는 상태를, 바깥 누름과 활성 전환에는 쉬는 상태를 내며, 고르면 메뉴의 메시지 뒤에 쉬는 상태를 낸다. "A menu bar popup sits under its item and maps Escape to keeping the bar"가 잠근다.</li>
+          </ul>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/menu_bar_tests.cpp:547-573" data-path="tests/menu_bar_tests.cpp" data-start="547"><script type="text/plain">
+TEST_CASE("A menu bar popup sits under its item and maps Escape to keeping the bar", "[ui][menu-bar]")
+{
+    const auto tree { bar_tree(bar_config({ u8"edit", true, true })) };
+    const luil::menu_bar_element& bar { bar_in(*tree) };
+    luil::menu_config menu {};
+    menu.items = { { .key = u8"undo", .label = u8"Undo" } };
+    menu.select = [](const std::u8string& key) { return luil::make_app_action(pick_intent { key }); };
+    luil::menu_popup_config popup {};
+    popup.id = u8"menu";
+    popup.width = 120.0f;
+    const luil::ui_popup made { luil::make_menu_bar_popup(bar, std::move(menu), std::move(popup), { 0.0f, 0.0f, 400.0f, 300.0f }) };
+    // 항목(44, 0, 44, 28) 바로 아래다.
+    REQUIRE(made.x == 44.0f);
+    REQUIRE(made.y == 28.0f);
+    const auto* const root { dynamic_cast<const luil::menu_element*>(made.tree->root()) };
+    REQUIRE(root != nullptr);
+    REQUIRE(root->config().owner == u8"edit");
+    REQUIRE(bar_state_of({ made.dismiss(luil::popup_dismiss_reason::escape_key) }) == menu_bar_state { u8"edit", false, true });
+    REQUIRE(bar_state_of({ made.dismiss(luil::popup_dismiss_reason::pointer_press_outside) }) == menu_bar_state {});
+    REQUIRE(bar_state_of({ made.dismiss(luil::popup_dismiss_reason::activation_changed) }) == menu_bar_state {});
+    // 고르면 메뉴의 메시지 뒤에 막대가 쉰다.
+    const auto* const undo { made.tree->find(item(u8"undo")) };
+    const std::vector<luil::input_action> chosen { (*undo->action(luil::ui_trigger::left_click))({ undo->id() }) };
+    REQUIRE(chosen.size() == 2u);
+    REQUIRE(picked(chosen) == u8"undo");
+    REQUIRE(bar_state_of({ chosen[1] }) == menu_bar_state {});
+}
+</script></div>
+        <div class="prose">
+          <p>Alt 단독을 알아보는 곳은 Windows host뿐이다 (<code>src/win32/window_surface.cpp</code>의 <code>alt_tap_</code>). macOS와 모바일에서는 이 길이 없다. 그 차이는 <a class="xref" href="c-menu-bar.html#platforms">메뉴 바의 플랫폼 탭</a>에 있고, 실기기에서 직접 돌려 확인하지는 않았다.</p>
+          <p>메뉴 바가 눌리지 않거나 Alt에 반응하지 않거나, 고른 뒤에도 메뉴 바가 선 채 남거나, 메뉴 바에 단 <code>dismiss</code>가 불리지 않으면 <a class="xref" href="c-menu-bar.html#troubleshooting">메뉴 바의 문제 해결 탭</a>을 본다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head">
+          <h2>다음에 볼 것</h2>
+          <p class="lede">단축키 실행, F10과 Alt 겹침, 메뉴 바의 설정과 키 표로 이어진다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="g-menus-commands.html">명령표에서 항목과 단축키 열 짓기</a> — 메뉴에 그린 단축키 텍스트를 실제 키 동작으로 잇는다.</li>
+            <li><a class="xref" href="c-menu-bar.html#usage">메뉴 바의 사용 예</a> — F10을 앱이 쓰는 법과 Alt+글자 겹침 찾기다.</li>
+            <li><a class="xref" href="c-menu-bar.html#config">메뉴 바의 설정</a> · <a class="xref" href="c-menu-bar.html#events">이벤트</a> · <a class="xref" href="c-menu-bar.html#keyboard">키보드·접근성</a> — <code>menu_bar_config</code>의 필드, 메시지가 나가는 길, 키 표다.</li>
+            <li><a class="xref" href="c-popup.html#events">팝업의 이벤트</a> — Esc가 지나는 순서다.</li>
+            <li><a class="xref" href="accessibility.html">접근성</a> — 메뉴 바와 메뉴 항목을 보조 기술이 읽는 방식이다.</li>
+          </ul>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

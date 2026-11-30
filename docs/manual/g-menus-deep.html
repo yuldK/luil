@@ -1,0 +1,411 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>여러 단계의 하위 메뉴 만들기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — 열림 경로를 키의 목록 하나로 들고, 깊이마다 popup을 부모에 앵커해 사슬로 지어 둘 이상 깊어지는 하위 메뉴를 만든다. Esc는 한 단계씩 닫는다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-menus-deep">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>여러 단계의 하위 메뉴 만들기</h1>
+      <p class="summary">보기 › 정렬 › 이름처럼 깊이가 둘 이상인 컨텍스트 메뉴를 만든다. 열림 경로를 키의 목록 하나로 들고 깊이마다 popup을 사슬로 이으면, Esc와 ←가 한 단계씩 닫는다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-menu.html">메뉴</a> · <a class="xref" href="c-context-menu.html">컨텍스트 메뉴</a> · <a class="xref" href="c-popup.html">팝업</a></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="g-menus-submenu.html">하위 메뉴와 라디오 항목 만들기</a></dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head">
+          <h2>만들 것</h2>
+          <p class="lede">우클릭한 자리에 "보기 ›"와 "새로 고침"이 서고, "보기 › 정렬 › 이름·날짜"까지 세 단계로 열리는 메뉴다.</p>
+        </header>
+        <div class="prose">
+          <p>저장소의 예제는 모두 깊이 1(자식 메뉴 하나)까지다. 깊이 2 이상도 규칙은 같다. 이 가이드의 코드는 그 규칙으로 직접 짠 것이라, 저장소에서 돌아가는 예제가 아니고 컴파일만 확인했다.</p>
+          <ul>
+            <li>우클릭하면 루트 메뉴(깊이 0)가 뜬다. 항목은 "보기 ›"와, 구분선 아래 "새로 고침"(F5 단축키 텍스트)이다.</li>
+            <li>"보기"를 열면 오른쪽에 깊이 1 메뉴("정렬 ›")가 서고, "정렬"을 열면 그 오른쪽에 깊이 2 메뉴(라디오 "이름"·"날짜")가 선다.</li>
+            <li>같은 깊이에서 다른 항목을 열면 그 아래 깊이는 모두 닫힌다.</li>
+            <li>← 와 Esc는 가장 깊은 메뉴 하나만 닫는다. 잎 항목을 고르거나 메뉴 밖을 누르면 전부 닫힌다.</li>
+          </ul>
+        </div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>깊이</th><th>popup <code>id</code></th><th>열림 경로 <code class="free">path</code></th><th>이 메뉴가 서는 조건</th></tr></thead>
+            <tbody>
+              <tr><td>0</td><td><code class="free">ctx-menu-0</code></td><td>비어 있어도 된다</td><td><code class="free">open</code>이 참</td></tr>
+              <tr><td>1</td><td><code class="free">ctx-menu-1</code></td><td><code class="free">path[0]</code> = <code>view</code></td><td>깊이 0이 연 항목에 자식이 있다</td></tr>
+              <tr><td>2</td><td><code class="free">ctx-menu-2</code></td><td><code class="free">path[1]</code> = <code>view.sort</code></td><td>깊이 1이 연 항목에 자식이 있다</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head">
+          <h2>준비할 것</h2>
+          <p class="lede">한 단계 하위 메뉴를 먼저 만들어 보고, 열림 경로를 담을 목록과 깊이로 짓는 popup id가 필요하다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="g-menus-submenu.html">하위 메뉴와 라디오 항목 만들기</a>를 먼저 본다. <code>children</code>, <code>open_submenu</code>, <code>opened_key</code>, <code>depth</code>, <code>parent_surface</code>, <code>anchor_key</code>의 뜻이 거기 있다.</li>
+            <li>헤더는 <code>luil/app/menu_popup.h</code>, <code>luil/ui/app_message.h</code>, <code>luil/ui/ui_interaction.h</code>다. <code>luil/luil.h</code> 하나로도 받는다.</li>
+            <li>앱 상태에 열림 경로를 키의 목록(<code class="free">std::vector&lt;std::u8string&gt;</code>)으로 둔다. <code class="free">path[d]</code>는 깊이 d의 메뉴가 연 항목의 키다.</li>
+            <li>popup id를 깊이로 짓는다. 같은 frame에 같은 id가 둘이면 둘 다 서지 않는다.</li>
+            <li>정책의 <code>menu()</code>는 앞 가이드와 같이 켠다 (<a class="xref" href="g-menus-context.html">가장 작은 컨텍스트 메뉴 만들기</a>).</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head">
+          <h2>단계</h2>
+          <p class="lede">열림 경로와 메시지를 정하고, <code>handle</code>에서 경로를 자르고, 경로대로 popup 사슬을 짓고, 정책과 항목을 둔다.</p>
+        </header>
+
+        <h3>1. 열림 경로와 메시지를 정한다</h3>
+        <div class="code" data-lang="cpp" data-label="메시지와 앱 상태 (직접 작성)" data-compile="pre-deep-1"><script type="text/plain">
+// 컨텍스트 메뉴를 연다 (우클릭·길게 누르기·Shift+F10). 자리는 누른 표면의 물리 픽셀이다.
+struct menu_open_intent
+{
+    float x { 0.0f };
+    float y { 0.0f };
+};
+
+// 메뉴를 모두 닫는다 (바깥 누름·창 이동·고른 뒤 등).
+struct menu_close_intent
+{
+};
+
+// 깊이 `depth`의 메뉴가 `key` 항목의 하위 메뉴를 연다. 빈 `key`는 깊이 `depth`부터 아래를 닫는다.
+struct menu_path_intent
+{
+    std::size_t depth { 0 };
+    std::u8string key {};
+};
+
+struct menu_pick_intent
+{
+    std::u8string key {};
+};
+
+// 앱 상태다. `path[d]`는 깊이 d 메뉴가 연 항목의 키다.
+struct menu_state
+{
+    bool open { false };
+    float x { 0.0f };
+    float y { 0.0f };
+    std::vector<std::u8string> path {};
+    std::u8string last {};
+};
+</script></div>
+        <div class="prose">
+          <p>한 단계 예제는 열린 항목의 키 하나(<code>submenu_</code>)를 들었다. 깊이가 늘면 그 자리가 목록이 된다. 메시지는 "깊이 d의 메뉴가 키 k를 연다" 하나로 모은다. 빈 키는 "깊이 d의 자식을 닫아라"다.</p>
+        </div>
+        <script type="text/plain" id="pre-deep-1" data-prelude>
+#include "luil/app/menu_popup.h"
+#include "luil/ui/app_message.h"
+#include "luil/ui/ui_interaction.h"
+#include <cstddef>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+namespace sample {
+/*SAMPLE*/
+}
+</script>
+
+        <h3>2. <code>handle</code>에서 경로를 자른다</h3>
+        <div class="code" data-lang="cpp" data-label="열림 경로를 바꾸는 handle (직접 작성)" data-compile="pre-deep-2"><script type="text/plain">
+void handle(menu_state& state, const luil::app_message& message)
+{
+    if (const auto* const open { message.get<menu_open_intent>() }; open != nullptr)
+        state = { .open = true, .x = open->x, .y = open->y, .last = state.last };
+    else if (message.get<menu_close_intent>() != nullptr)
+    {
+        state.open = false;
+        state.path.clear();
+    }
+    else if (const auto* const path { message.get<menu_path_intent>() }; path != nullptr)
+    {
+        // 그 깊이부터 아래를 버리고, 키가 있으면 그 자리에 둔다. 같은 메시지가 거듭 와도 결과가 같다.
+        if (state.path.size() > path->depth)
+            state.path.resize(path->depth);
+        if (path->key.empty() == false && state.path.size() == path->depth)
+            state.path.push_back(path->key);
+    }
+    else if (const auto* const pick { message.get<menu_pick_intent>() }; pick != nullptr)
+        state.last = pick->key; // 닫기는 `after_select`가 따로 보낸다.
+}
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code class="free">menu_path_intent { depth, key }</code>는 "깊이 d부터 아래를 버리고, 키가 있으면 그 자리에 둔다"는 절대 명령이다. 같은 메시지가 거듭 와도 결과가 같다. 빈 키가 곧 "깊이 d의 자식을 닫아라"다.</li>
+            <li>경로가 깊이보다 짧은 낡은 메시지(<code>state.path.size() &lt; depth</code>)는 키를 두지 못하고 버려진다. 위 코드의 마지막 조건이 그것이다.</li>
+            <li>여는 메시지는 상태를 통째로 새로 쓴다. 경로가 빈 채 시작하므로 앞의 하위 메뉴가 남지 않는다. <code class="free">last</code>만 이어 둔다.</li>
+            <li>고른 메시지는 마지막 명령만 적는다. 메뉴를 닫는 것은 <code>after_select</code>가 따로 보내는 닫기 메시지다.</li>
+          </ul>
+        </div>
+        <script type="text/plain" id="pre-deep-2" data-prelude>
+#include "luil/app/menu_popup.h"
+#include "luil/ui/app_message.h"
+#include "luil/ui/ui_interaction.h"
+#include <cstddef>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+namespace sample {
+struct menu_open_intent
+{
+    float x { 0.0f };
+    float y { 0.0f };
+};
+struct menu_close_intent
+{
+};
+struct menu_path_intent
+{
+    std::size_t depth { 0 };
+    std::u8string key {};
+};
+struct menu_pick_intent
+{
+    std::u8string key {};
+};
+struct menu_state
+{
+    bool open { false };
+    float x { 0.0f };
+    float y { 0.0f };
+    std::vector<std::u8string> path {};
+    std::u8string last {};
+};
+/*SAMPLE*/
+}
+</script>
+
+        <h3>3. 열림 경로대로 popup 사슬을 짓는다</h3>
+        <div class="code tall" data-lang="cpp" data-label="깊이마다 popup 하나 (직접 작성)" data-compile="pre-deep-2"><script type="text/plain">
+// 깊이 d 메뉴의 popup id다.
+[[nodiscard]] std::u8string popup_id(const std::size_t depth)
+{
+    return u8"ctx-menu-" + std::u8string(1, static_cast<char8_t>(u8'0' + depth));
+}
+
+// 그 항목 줄의 위 끝이 메뉴 popup 안에서 서는 높이다 (논리 픽셀). 데모 셸과 같은 셈이다.
+[[nodiscard]] float row_top(const std::vector<luil::menu_item_config>& items, const std::u8string& key)
+{
+    float y { luil::menu_padding };
+    for (const luil::menu_item_config& item : items)
+    {
+        if (item.separator_above)
+            y += luil::menu_separator_height;
+        if (item.key == key)
+            break;
+        y += luil::menu_row_height();
+    }
+    return y - luil::menu_padding;
+}
+
+// 열림 경로대로 popup 사슬을 짓는다. 자식 popup의 앵커는 부모 popup이고 자리는 부모 기준이다.
+[[nodiscard]] std::vector<luil::ui_popup> make_menus(const menu_state& state, const std::vector<luil::menu_item_config>& root_items, const float scale)
+{
+    std::vector<luil::ui_popup> popups {};
+    if (state.open == false)
+        return popups;
+    const std::vector<luil::menu_item_config>* items { &root_items };
+    float parent_width { 0.0f };
+    float anchor_y { 0.0f };
+    for (std::size_t depth = 0; items != nullptr; ++depth)
+    {
+        luil::menu_config menu {};
+        menu.owner = popup_id(depth);
+        menu.items = *items;
+        menu.select = [](const std::u8string& key) { return luil::make_app_action(menu_pick_intent { key }); };
+        menu.after_select = luil::make_message_action(menu_close_intent {});
+        menu.open_submenu = [depth](const std::u8string& key) { return luil::make_app_action(menu_path_intent { depth, key }); };
+        menu.opened_key = state.path.size() > depth ? state.path[depth] : std::u8string {};
+        menu.depth = depth;
+        if (depth > 0)
+        {
+            // controller가 부모·자식을 찾는 세 칸이다 (`open_child_menu`).
+            menu.parent_surface = popup_id(depth - 1);
+            menu.anchor_key = state.path[depth - 1];
+            // ←·Esc가 이 메뉴만 닫는다.
+            menu.close_submenu = luil::make_message_action(menu_path_intent { depth - 1, {} });
+        }
+
+        luil::menu_popup_config popup {};
+        popup.id = popup_id(depth);
+        popup.scale = scale;
+        if (depth == 0)
+        {
+            popup.x = state.x / scale;
+            popup.y = state.y / scale;
+            popup.dismiss = [](const luil::popup_dismiss_reason) { return luil::make_app_action(menu_close_intent {}); };
+        }
+        else
+        {
+            popup.anchor = popup_id(depth - 1);
+            popup.x = parent_width;
+            popup.y = anchor_y;
+            // 플랫폼은 Esc를 가장 깊은 popup에만 묻는다. 그 popup은 한 단계만 닫는다.
+            popup.dismiss = [depth](const luil::popup_dismiss_reason reason) {
+                return reason == luil::popup_dismiss_reason::escape_key ? luil::make_app_action(menu_path_intent { depth - 1, {} })
+                                                                       : luil::make_app_action(menu_close_intent {});
+            };
+        }
+        luil::ui_popup built { luil::make_menu_popup(menu, std::move(popup)) };
+        parent_width = built.width;
+        popups.push_back(std::move(built));
+
+        // 이 깊이가 연 항목이 있으면 그 자식이 다음 깊이다.
+        const std::vector<luil::menu_item_config>* next { nullptr };
+        if (state.path.size() > depth)
+            for (const luil::menu_item_config& item : *items)
+                if (item.key == state.path[depth] && item.children.empty() == false)
+                {
+                    anchor_y = row_top(*items, item.key);
+                    next = &item.children;
+                }
+        items = next;
+    }
+    return popups;
+}
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>반복문이 깊이를 하나씩 올리며 popup을 짓는다. 깊이 d가 연 항목(<code class="free">path[d]</code>)에 자식이 있으면 그 자식이 다음 깊이의 항목이 되고, 없으면 반복이 끝난다. 앱 상태의 경로 길이가 곧 사슬의 길이다.</li>
+            <li>자식 메뉴의 <code>parent_surface</code>는 부모 <strong>popup id</strong>이고, <code>anchor_key</code>는 부모의 <code>opened_key</code>와 같아야 한다. 그래야 hover 닫힘이 그 자식을 찾는다. 둘 다 <code class="free">path[depth - 1]</code>에서 나오므로 어긋나지 않는다.</li>
+            <li>자식 popup의 <code>anchor</code>는 부모 popup id이고, <code>x</code>는 부모 popup의 폭(<code class="free">parent_width</code>), <code>y</code>는 <code class="free">row_top</code>이 센 줄의 위 끝이다. 폭을 직접 세지 않고 <code>make_menu_popup</code>이 돌려준 값을 쓴다.</li>
+            <li>깊이 d popup의 <code>dismiss</code>가 Esc에 "깊이 d만 닫기"를 내므로 Esc가 한 단계씩 닫는다. 표면이 가장 깊은 popup에만 Esc를 묻기 때문이다. 그 밖의 계기(바깥 누름 등)는 메뉴 전체를 닫는다. 깊이 0의 <code>dismiss</code>는 어느 계기든 전체를 닫는다.</li>
+            <li>사슬이 짧아지면 controller가 강조를 부모의 그 항목에 되돌린다.</li>
+            <li>모든 깊이의 <code>after_select</code>에 닫기 메시지를 준다. 잎 항목을 고르면 <code>select</code> 뒤에 따라 나가 메뉴가 모두 닫힌다. 자식이 있는 항목은 고른 것이 아니라서 <code>after_select</code>를 내지 않는다.</li>
+          </ul>
+        </div>
+
+        <h3>4. 키보드 탐색을 켜고 항목을 둔다</h3>
+        <div class="code" data-lang="cpp" data-label="정책과 항목 (직접 작성)" data-compile="pre-deep-2"><script type="text/plain">
+// 메뉴 키보드 탐색을 켜는 정책이다. Esc가 controller까지 오면(어느 popup도 Esc를 쓰지 않았다) 모두 닫는다.
+class menu_policy final : public luil::interaction_policy
+{
+public:
+    [[nodiscard]] std::optional<luil::menu_kinds> menu() const override
+    {
+        return luil::menu_kinds { luil::ui_element_kind::menu, luil::ui_element_kind::menu_item };
+    }
+
+    [[nodiscard]] std::vector<luil::input_action> close_menu() const override
+    {
+        return { luil::make_app_action(menu_close_intent {}) };
+    }
+};
+
+// 보기 > 정렬 > (이름·날짜) 처럼 두 단계가 있는 항목들이다.
+[[nodiscard]] std::vector<luil::menu_item_config> view_items()
+{
+    luil::menu_item_config by_name { .key = u8"sort.name", .label = u8"이름", .kind = luil::menu_item_kind::radio, .checked = true };
+    luil::menu_item_config by_date { .key = u8"sort.date", .label = u8"날짜", .kind = luil::menu_item_kind::radio };
+    luil::menu_item_config sort { .key = u8"view.sort", .label = u8"정렬", .children = { by_name, by_date } };
+    luil::menu_item_config view { .key = u8"view", .label = u8"보기", .children = { sort } };
+    luil::menu_item_config refresh { .key = u8"refresh", .label = u8"새로 고침", .separator_above = true, .shortcut_text = u8"F5" };
+    return { view, refresh };
+}
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>앱의 <code>make_frame</code>은 <code class="free">frame-&gt;popups = make_menus(state_, view_items(), scale)</code>처럼 싣고, 정책에는 <code class="free">menu_policy</code>를 쓴다.</li>
+            <li>우클릭 액션은 앞 가이드와 같이 <code class="free">menu_open_intent { context.x, context.y }</code>를 내게 단다.</li>
+            <li>키보드(→·Enter·접근 키)로 연 자식은 첫 활성 항목이 강조된 채 서고, hover로 연 자식은 강조 없이 선다. 강조가 없는 자식에서 첫 ↓는 첫 활성 항목으로 간다.</li>
+            <li><code>shortcut_text</code>("F5")는 그리기만 한다. 실행은 명령표의 몫이다 (<a class="xref" href="g-menus-commands.html">명령표에서 항목과 단축키 열 짓기</a>).</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head">
+          <h2>결과 확인</h2>
+          <p class="lede">세 단계 사슬의 controller 쪽 규칙은 테스트가 잠근다. 위 앱 코드는 컴파일만 확인했다.</p>
+        </header>
+        <div class="prose">
+          <p>위 코드는 <code>-fsyntax-only</code>로 공개 헤더에 대고 컴파일한 것이 전부다. 링크도 실행도 하지 않았고, 이 앱 코드를 잠근 테스트는 저장소에 없다. 직접 돌려 볼 때는 다음을 본다.</p>
+          <ul>
+            <li>"보기"를 열면 깊이 1이, "정렬"을 열면 깊이 2가 서고, 첫 줄이 부모의 연 줄과 나란하다. 어긋나면 <code class="free">row_top</code>의 계산이나 <code class="free">parent_width</code>를 본다.</li>
+            <li>깊이 2에서 Esc를 누르면 깊이 2만 닫히고 강조가 깊이 1의 "정렬"로 돌아온다. 다시 Esc면 깊이 1이 닫힌다. 이 순서는 host 코드에서 읽은 동작이라 잠근 테스트가 없다 (<code>src/win32/win32_window.cpp</code>의 <code>dismiss_popups</code>).</li>
+            <li>"이름"을 고르면 세 메뉴가 한 번에 닫히고 <code class="free">last</code>에 <code>sort.name</code>이 남는다.</li>
+          </ul>
+          <p>controller 쪽은 세 단계 사슬로 잠겨 있다. 깊이 0·1·2 메뉴를 세워 놓고 Esc를 보내면 가장 깊은 메뉴(<code>grandchild</code>)의 닫기 하나가 나가고, 강조와 키 경로가 깊이 1 메뉴의 부모 항목으로 돌아온다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/submenu_tests.cpp:153-178" data-path="tests/submenu_tests.cpp" data-start="153"><script type="text/plain">
+TEST_CASE("The deepest submenu handles Escape and restores its parent highlight", "[ui][menu][submenu]")
+{
+    submenu_policy policy {};
+    luil::interaction_controller controller { &policy };
+    controller.set_tree(submenu_tree(0));
+    controller.set_surface_trees({ { u8"child", submenu_tree(1) }, { u8"grandchild", submenu_tree(2) } });
+    const auto actions { controller.process(key(luil::key_code::escape)) };
+    REQUIRE(actions.size() == 1u);
+    REQUIRE(controller.snapshot().menu_surface == u8"child");
+    REQUIRE(controller.snapshot().menu_highlight == item_id(item_key(1)));
+}
+
+TEST_CASE("A submenu closed outside the key path still restores its parent highlight", "[ui][menu][submenu]")
+{
+    // 플랫폼은 Esc를 가장 깊은 popup의 닫힘으로 삼킨다. controller가 보는 것은 tree가 사라진 것뿐이다.
+    submenu_policy policy {};
+    luil::interaction_controller controller { &policy };
+    controller.set_tree(submenu_tree(0));
+    controller.set_surface_trees({ { u8"child", submenu_tree(1) }, { u8"grandchild", submenu_tree(2) } });
+    controller.set_surface_trees({ { u8"child", submenu_tree(1) } });
+    REQUIRE(controller.snapshot().menu_surface == u8"child");
+    REQUIRE(controller.snapshot().menu_highlight == item_id(item_key(1)));
+    controller.set_surface_trees({});
+    REQUIRE(controller.snapshot().menu_surface.empty());
+    REQUIRE(controller.snapshot().menu_highlight == item_id(item_key(0)));
+}
+</script></div>
+        <div class="prose">
+          <p>첫째 테스트는 controller가 Esc를 직접 받는 길이고, 둘째 테스트는 표면이 Esc를 popup의 닫힘으로 삼키는 길이다. 둘째에서 controller가 보는 것은 popup의 tree가 사라진 것뿐인데, 그것만으로 강조가 부모 항목에 돌아온다. 키보드로 연 자식과 hover로 연 자식의 첫 강조는 "A keyboard-opened submenu highlights its first item and the first Down moves to the second"와 "A hover-opened submenu starts unhighlighted and its first Down lands on the first item"이 잠근다.</p>
+          <p>하위 메뉴가 형제 위에 멎어도 닫히지 않거나 Esc 한 번에 전부 닫히면 <a class="xref" href="c-menu.html#troubleshooting">메뉴의 문제 해결 탭</a>을 본다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head">
+          <h2>다음에 볼 것</h2>
+          <p class="lede">메뉴 바에서 같은 규칙을 쓰는 길과, 한 단계 하위 메뉴의 참조로 이어진다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="g-menus-menubar.html">메뉴 바 만들기</a> — 메뉴 바의 메뉴가 같은 열림 경로 규칙으로 하위 메뉴를 둔다.</li>
+            <li><a class="xref" href="c-menu.html#usage">메뉴의 사용 예</a> — 하위 메뉴 만들기와 고르면 닫히는 메뉴다.</li>
+            <li><a class="xref" href="c-menu.html#keyboard">메뉴의 키보드·접근성</a> — 열린 메뉴의 키 표다. →·←·Esc가 깊이마다 무엇을 하는지 나온다.</li>
+            <li><a class="xref" href="c-popup.html#events">팝업의 이벤트</a> — Esc가 지나는 순서와 닫힘 계기다.</li>
+          </ul>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

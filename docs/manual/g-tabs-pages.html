@@ -1,0 +1,430 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>탭과 페이지를 화면 전환으로 잇기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — 탭 바 아래의 페이지를 고른 탭에 맞춰 짓고, 탭이 바뀔 때 떠나는 페이지를 따로 지어 page_transition_element로 밀기 전환을 시작하는 법.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-tabs-pages">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>탭과 페이지를 화면 전환으로 잇기</h1>
+      <p class="summary">탭 바 아래의 페이지를 고른 탭에 맞춰 짓고, 탭이 바뀔 때 떠나는 페이지를 따로 지어 밀기 전환을 시작한다. 선택·순서·스크롤·전환은 모두 앱 상태이고, 전환 요소는 두 화면을 시각만으로 겹쳐 그린다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-tab.html">탭</a> · <a class="xref" href="c-page-transition.html">페이지 전환</a> · <a class="xref" href="c-stack.html">스택</a> · <a class="xref" href="c-label.html">레이블</a></dd></div>
+        <div><dt>예제 소스</dt><dd>탭 바와 화면 전환을 함께 쓰는 예제가 저장소에 없어 손으로 썼다. 화면 전환만 쓰는 곳은 <code>examples/mobile_demo/app.cpp</code>의 페이지 이동이다.</dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="g-tabs-basic.html">탭 바 만들기</a> · <a class="xref" href="motion.html#s7">애니메이션 — 화면 전환</a></dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head">
+          <h2>만들 것</h2>
+          <p class="lede">탭 셋과 그 아래 페이지다. 다른 탭을 고르면 떠나는 페이지가 밀려 나가고 새 페이지가 밀려 들어온다.</p>
+        </header>
+        <div class="prose">
+          <p>탭은 "보고서", "메모", "일정" 셋이다. "메모"에는 저장하지 않음 점이 달려 있다. 탭 바 아래의 페이지는 고른 문서의 제목을 보인다. 오른쪽의 탭을 고르면 앞으로(<code>forward</code>) 밀고, 왼쪽의 탭을 고르면 뒤로(<code>backward</code>) 민다. 전환 길이는 기본 250ms다(<code>page_transition_duration</code>). 닫기·드래그로 옮기기·넘친 탭 쓸기도 같은 앱 상태가 받는다.</p>
+          <p>전환이 도는 동안에는 떠나는 화면 위에 칠하지 않는 오버레이가 포인터를 막는다. 운영체제의 "움직임 줄이기"가 켜져 있으면 전환 없이 새 페이지가 바로 선다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head">
+          <h2>준비할 것</h2>
+          <p class="lede">탭 바, 앱의 다음 깨움(<code>next_tick</code>)과 <code>tick</code>, 움직임 줄이기 값, 레이아웃을 마친 tree를 받는 자리가 필요하다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li>먼저 <a class="xref" href="g-tabs-basic.html">탭 바 만들기</a>를 끝낸다. 이 가이드의 탭 바는 선택·닫기·드래그 이동·스크롤을 받는다. 이동과 스크롤은 <a class="xref" href="g-tabs-move.html">드래그해서 탭 옮기기</a>와 <a class="xref" href="g-tabs-overflow.html">넘치는 탭 다루기</a>에서 다룬 것과 같다.</li>
+            <li>전환 값(<code>page_transition</code>)은 앱 상태다. 앱이 들고 전환 요소(<code>page_transition_element</code>)에 넘긴다. 시각만의 함수라 어느 frame에 물어도 같은 진행이 나온다.</li>
+            <li>전환을 시작할 때 현재 시각과 움직임 줄이기 값(<code>window_metrics::reduce_motion</code>)이 필요하다. 앱은 메시지를 받을 때 이 둘을 함께 받아야 한다. 이 예제의 <code>handle</code>은 둘을 인자로 받는다.</li>
+            <li>끝난 전환을 놓으려면 앱이 끝 시각에 깨어나는 길(<code>next_tick</code>과 <code>tick</code>)이 있어야 한다. 이 길은 <a class="xref" href="motion.html#s7">애니메이션 — 화면 전환</a>에 있다.</li>
+            <li>지난 frame의 페이지 자리와 배율을 앱이 알아야 한다. frame을 지은 뒤 레이아웃을 마친 tree에서 되읽는다(3단계).</li>
+            <li>헤더는 예제의 머리말에 적힌 것이다. <code>luil/ui/page_transition.h</code>, <code>luil/ui/page_transition_element.h</code>, <code>luil/ui/tab_bar_element.h</code>, <code>luil/ui/stack_element.h</code>, <code>luil/ui/label_element.h</code>, <code>luil/ui/ui_interaction.h</code> 등이다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head">
+          <h2>단계</h2>
+          <p class="lede">한 클래스에 상태와 전환을 모으고, 탭 바와 전환 요소를 짓고, 전환을 시작하고, 놓고, 닫기와 이동을 처리하고, 정책을 잇는다.</p>
+        </header>
+
+        <h3>1. 탭 바와 페이지를 한 클래스에 모은다</h3>
+        <div class="prose"><p>이 예제는 컴파일만 확인했다. 클래스 하나(<code class="free">editor_tabs</code>)가 탭 목록, 고른 키, 스크롤 값, 도는 전환, 지난 frame의 페이지 자리와 배율을 들고, 메시지를 받아 상태를 바꾸고, frame마다 탭 바와 페이지를 짓는다. 오른쪽 해설을 차례로 넘기면 코드의 각 부분이 어느 단계의 일인지 보인다.</p></div>
+        <div class="walk side">
+          <div class="code tall" data-lang="cpp" data-label="탭 바 + 페이지 전환 (직접 작성)" data-compile="pre-pages"><script type="text/plain">
+constexpr luil::ui_element_kind kind_layout { luil::application_element_kind(0) };
+constexpr luil::ui_element_kind kind_text { luil::application_element_kind(1) };
+constexpr std::u8string_view bar_owner { u8"editor-tabs" };
+constexpr std::u8string_view page_owner { u8"editor-page" };
+
+// --- 이 화면의 메시지 (앱이 정의한다) ---
+struct tab_select_intent
+{
+    std::u8string key {};
+};
+
+struct tab_close_intent
+{
+    std::u8string key {};
+};
+
+struct tab_move_intent
+{
+    std::u8string moved {};
+    std::u8string target {};
+    luil::drop_side side { luil::drop_side::before };
+};
+
+struct tab_scroll_intent
+{
+    float delta { 0.0f };
+};
+
+struct document
+{
+    std::u8string key {};
+    std::u8string title {};
+    bool dirty { false };
+};
+
+// 탭 바와 그 아래 페이지다. 선택·순서·스크롤·전환은 모두 이 앱 상태가 든다 (logic thread).
+class editor_tabs
+{
+public:
+    editor_tabs()
+        : documents_ { { u8"doc-1", u8"보고서", false }, { u8"doc-2", u8"메모", true }, { u8"doc-3", u8"일정", false } }
+        , selected_ { u8"doc-1" }
+    {
+    }
+
+    // 메시지 하나를 처리한다. `now`·`reduce_motion`은 전환을 시작할 때 쓴다.
+    bool handle(const luil::app_message& message, const std::chrono::steady_clock::time_point now, const bool reduce_motion)
+    {
+        if (const auto* const select { message.get<tab_select_intent>() }; select != nullptr)
+        {
+            switch_to(select->key, now, reduce_motion);
+            return true;
+        }
+        if (const auto* const close { message.get<tab_close_intent>() }; close != nullptr)
+        {
+            close_tab(close->key, now, reduce_motion);
+            return true;
+        }
+        if (const auto* const move { message.get<tab_move_intent>() }; move != nullptr)
+        {
+            move_tab(*move);
+            return true;
+        }
+        if (const auto* const scroll { message.get<tab_scroll_intent>() }; scroll != nullptr)
+        {
+            // 범위 밖 값은 탭 바의 arrange가 다듬는다. 다듬은 값은 remember에서 되읽는다.
+            scroll_ = std::max(0.0f, scroll_ + scroll->delta);
+            return true;
+        }
+        return false;
+    }
+
+    // frame마다 짓는다: [탭 바 36] [페이지(전환 요소로 감싼다)].
+    [[nodiscard]] std::unique_ptr<luil::ui_element> build() const
+    {
+        luil::tab_bar_config bar {};
+        bar.owner = std::u8string { bar_owner };
+        for (const document& item : documents_)
+        {
+            luil::tab_item tab {};
+            tab.key = item.key;
+            tab.label = item.title;
+            tab.closable = true;
+            // 점의 뜻은 앱만 안다 — 설명을 적어야 보조 기술이 "메모, 저장하지 않음"으로 읽는다.
+            if (item.dirty)
+                tab.indicator = luil::tab_indicator { .kind = luil::tab_indicator_kind::dot, .description = u8"저장하지 않음" };
+            bar.items.push_back(std::move(tab));
+        }
+        bar.selected = selected_;
+        bar.tab_width = 160.0f;
+        bar.min_tab_width = 96.0f;
+        bar.scroll_offset = scroll_;
+        bar.select = [](const std::u8string& key) { return luil::make_app_action(tab_select_intent { key }); };
+        bar.close = [](const std::u8string& key) { return luil::make_app_action(tab_close_intent { key }); };
+        // 앞·뒤를 싣는 이동이다. 순서가 그대로인 자리에서는 메시지가 오지 않는다.
+        bar.move = [](const std::u8string& moved, const std::u8string& target, const luil::drop_side side) {
+            return luil::make_app_action(tab_move_intent { moved, target, side });
+        };
+        // 있으면 넘칠 때 띠가 흘림의 임자가 된다 (터치 쓸기·route_wheel·route_reveal).
+        bar.scroll = [](const float delta) { return luil::make_app_action(tab_scroll_intent { delta }); };
+        auto tabs { std::make_unique<luil::tab_bar_element>(std::move(bar)) };
+        // 탭 바는 자기 텍스트를 세우지 않는다. 이름이 없으면 탭 목록이 빈 이름으로 읽힌다.
+        tabs->set_access_name(u8"열린 문서");
+
+        luil::stack_config column_config {};
+        auto column { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"editor" }, column_config) };
+        column->add(std::move(tabs), 36.0f);
+        // 전환 요소로 늘 감싼다. prior가 비면 새 화면만 그리는 껍질이다.
+        column->add_flexible(std::make_unique<luil::page_transition_element>(luil::page_transition_config { std::u8string { page_owner }, motion_ }, build_page(selected_)));
+        return column;
+    }
+
+    // 레이아웃을 마친 tree에서 다음 전환과 스크롤에 쓸 값을 되읽는다 (make_arranged_tree 뒤에 부른다).
+    void remember(const luil::ui_tree& tree, const float scale)
+    {
+        if (const luil::ui_element* const page { tree.find({ luil::ui_element_kind::page_transition, std::u8string { page_owner } }) }; page != nullptr)
+            page_slot_ = page->bounds();
+        scale_ = scale;
+        if (const auto* const bar { dynamic_cast<const luil::tab_bar_element*>(tree.find({ luil::ui_element_kind::tab_bar, std::u8string { bar_owner } })) }; bar != nullptr)
+            scroll_ = bar->scroll_offset();
+    }
+
+    // 앱의 next_tick에 싣는다. 도는 동안의 frame은 요소의 next_update가 다시 그린다.
+    [[nodiscard]] std::optional<std::chrono::steady_clock::time_point> next_tick() const noexcept
+    {
+        return luil::page_transition_end(motion_);
+    }
+
+    // 끝난 전환을 놓는다. 다음 frame은 prior 없는 tree라 오버레이가 걷혀 포인터가 풀린다.
+    void tick(const std::chrono::steady_clock::time_point now)
+    {
+        if (motion_.prior != nullptr && luil::page_transition_finished(motion_, now))
+            motion_ = {};
+    }
+
+private:
+    // 고른 문서의 페이지다 (화면 본문만 — 전환 요소·modal은 넣지 않는다).
+    [[nodiscard]] static std::unique_ptr<luil::ui_element> build_page_for(const document* const item)
+    {
+        luil::stack_config page_config {};
+        page_config.padding = luil::edge_insets::all(16.0f);
+        auto page { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"page" }, page_config) };
+        luil::label_config title {};
+        title.text = item != nullptr ? item->title : std::u8string { u8"열린 문서가 없다" };
+        title.font_size = 20.0f;
+        page->add(std::make_unique<luil::label_element>(luil::ui_element_id { kind_text, u8"page-title" }, std::move(title)), 32.0f);
+        return page;
+    }
+
+    [[nodiscard]] std::unique_ptr<luil::ui_element> build_page(const std::u8string& key) const
+    {
+        const auto found { std::ranges::find_if(documents_, [&key](const document& item) { return item.key == key; }) };
+        return build_page_for(found != documents_.end() ? &*found : nullptr);
+    }
+
+    [[nodiscard]] std::size_t index_of(const std::u8string& key) const
+    {
+        const auto found { std::ranges::find_if(documents_, [&key](const document& item) { return item.key == key; }) };
+        return static_cast<std::size_t>(found - documents_.begin());
+    }
+
+    // 고른 탭을 바꾸고, 떠나는 페이지를 따로 지은 tree로 넘겨 전환을 시작한다.
+    void switch_to(const std::u8string& key, const std::chrono::steady_clock::time_point now, const bool reduce_motion)
+    {
+        // 이미 고른 탭이거나, 지난 frame에서 온 메시지가 그 사이 닫힌 탭을 가리키면 할 일이 없다.
+        if (key == selected_ || index_of(key) == documents_.size())
+            return;
+        if (reduce_motion == false && page_slot_.width > 0.0f && page_slot_.height > 0.0f)
+        {
+            // 떠나는 화면은 selected_가 아직 옛 값일 때, 지난 frame의 자리·배율로 짓는다 (크기가 다르면 요소가 새 화면만 그린다).
+            auto prior { std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(build_page(selected_), page_slot_, scale_)) };
+            luil::page_transition_style style {};
+            style.direction = index_of(key) > index_of(selected_) ? luil::page_transition_direction::forward : luil::page_transition_direction::backward;
+            motion_ = luil::start_page_transition(std::move(prior), style, now, reduce_motion);
+        }
+        selected_ = key;
+    }
+
+    // 닫고, 고른 탭이었으면 오른쪽 이웃(없으면 왼쪽)을 고른다 (데모의 close_tab과 같은 규칙).
+    void close_tab(const std::u8string& key, const std::chrono::steady_clock::time_point now, const bool reduce_motion)
+    {
+        const std::size_t index { index_of(key) };
+        if (index == documents_.size())
+            return;
+        if (key == selected_ && documents_.size() > 1u)
+            switch_to(documents_[index + 1u < documents_.size() ? index + 1u : index - 1u].key, now, reduce_motion);
+        documents_.erase(documents_.begin() + static_cast<std::ptrdiff_t>(index));
+        if (documents_.empty())
+            selected_.clear();
+    }
+
+    // 앞·뒤를 실은 이동이다 (데스크톱 데모의 이동 처리와 같은 식).
+    //  - 메시지는 지난 frame의 tree에서 왔다. 그 사이 둘 중 하나가 닫혔으면 아무것도 하지 않는다.
+    void move_tab(const tab_move_intent& move)
+    {
+        const std::size_t from { index_of(move.moved) };
+        if (from == documents_.size() || index_of(move.target) == documents_.size() || move.moved == move.target)
+            return;
+        const document moved { documents_[from] };
+        documents_.erase(documents_.begin() + static_cast<std::ptrdiff_t>(from));
+        // 대상은 남아 있다 (위에서 확인했고 옮기는 탭과 다르다). 뒤면 그 다음 자리, 끝이면 end()다.
+        auto target { std::ranges::find_if(documents_, [&move](const document& item) { return item.key == move.target; }) };
+        if (move.side == luil::drop_side::after)
+            ++target;
+        documents_.insert(target, moved);
+    }
+
+    std::vector<document> documents_ {};
+    std::u8string selected_ {};
+    float scroll_ { 0.0f };
+    luil::page_transition motion_ {};
+    luil::rect_f page_slot_ {};
+    float scale_ { 1.0f };
+};
+
+// 키보드가 옮긴 포커스(←/→로 넘친 탭)을 띠 안으로 들이고, 휠을 띠로 보낸다. 기본 구현은 둘 다 빈 목록이다.
+class editor_policy final : public luil::interaction_policy
+{
+public:
+    [[nodiscard]] std::vector<luil::input_action> on_focus_moved(const luil::ui_tree& tree, const luil::ui_element_id& focused) override
+    {
+        return luil::route_reveal(tree, focused);
+    }
+
+    [[nodiscard]] std::vector<luil::input_action> on_wheel(const luil::ui_tree& tree, const luil::mouse_wheel_event& event, const float scroll_delta) override
+    {
+        return luil::route_wheel(tree, event, scroll_delta);
+    }
+};
+</script></div>
+          <ol class="walk-steps-src">
+            <li data-lines="1-34" data-title="소유자와 메시지">탭 바와 페이지 전환 요소의 owner 이름 둘, 앱이 정의하는 메시지 넷(선택·닫기·이동·스크롤), 문서 하나(키·제목·저장하지 않음)다.</li>
+            <li data-lines="36-44,208-214" data-title="앱 상태">문서 목록, 고른 키, 스크롤 값, 도는 전환(<code class="free">motion_</code>), 지난 frame의 페이지 자리(<code class="free">page_slot_</code>)와 배율(<code class="free">scale_</code>)이다. 전환도 앱 상태다.</li>
+            <li data-lines="46-71" data-title="메시지 받기">전환을 시작하는 갈래(선택·닫기)는 <code>now</code>와 <code>reduce_motion</code>을 쓴다. 스크롤 메시지는 값만 더한다.</li>
+            <li data-lines="76-103" data-title="탭 바">저장하지 않음 점에 설명을 적고, 앞·뒤를 싣는 <code>move</code>와 넘칠 때 띠를 흘리는 <code>scroll</code>을 달고, 탭 바에 접근 이름을 준다.</li>
+            <li data-lines="105-110" data-title="페이지">탭 바(36)와 페이지를 세로로 담는다. 페이지는 전환 요소로 늘 감싼다. 떠나는 화면이 없으면 새 화면만 그리는 껍질이다.</li>
+            <li data-lines="113-121" data-title="레이아웃 뒤에 되읽기">전환 요소의 자리와 배율, 탭 바가 다듬은 스크롤 값을 되읽는다. 다음 전환과 다음 frame이 쓴다.</li>
+            <li data-lines="123-134" data-title="깨움과 놓기">전환의 끝 시각을 앱의 다음 깨움에 싣고, 끝났으면 전환을 놓는다.</li>
+            <li data-lines="162-177" data-title="전환 시작">고른 탭을 바꾸기 전에 떠나는 페이지를 따로 지어 전환을 시작한다.</li>
+            <li data-lines="179-206" data-title="닫기와 이동">닫을 때 고른 탭이었으면 이웃 탭으로 전환하고, 이동은 두 탭이 아직 있을 때만 한다.</li>
+            <li data-lines="216-229" data-title="정책">키보드가 옮긴 포커스와 휠을 탭 바의 띠로 보낸다.</li>
+          </ol>
+        </div>
+        <script type="text/plain" id="pre-pages" data-prelude>
+#include "luil/ui/app_message.h"
+#include "luil/ui/label_element.h"
+#include "luil/ui/page_transition.h"
+#include "luil/ui/page_transition_element.h"
+#include "luil/ui/stack_element.h"
+#include "luil/ui/tab_bar_element.h"
+#include "luil/ui/ui_events.h"
+#include "luil/ui/ui_interaction.h"
+#include "luil/ui/ui_tree.h"
+#include <algorithm>
+#include <chrono>
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+namespace sample {
+/*SAMPLE*/
+}
+</script>
+
+        <h3>2. 탭 바에 이름을 주고 페이지를 전환 요소로 감싼다</h3>
+        <div class="prose">
+          <ul>
+            <li>점의 뜻은 앱만 안다. 설명(<code>description</code>)을 적어야 보조 기술이 "메모, 저장하지 않음"으로 읽는다. 배지와 표시를 다는 쪽은 <a class="xref" href="g-tabs-badges.html">탭에 배지와 상태 표시 달기</a>에 있다.</li>
+            <li>탭 바에 <code>set_access_name</code>으로 이름을 준다. 탭 바는 자기 텍스트를 세우지 않는 컨테이너라 이름이 없으면 탭 목록이 빈 이름으로 읽힌다. 이름을 주려고 <code>set_tooltip</code>을 쓰면 탭 바의 빈 자리에 마우스를 올렸을 때 툴팁이 뜬다.</li>
+            <li>페이지는 늘 <code>page_transition_element</code>로 감싼다. 떠나는 화면(<code>prior</code>)이 빈 설정으로 감싸도 되고, 그때는 새 화면만 그리는 껍질이다.</li>
+            <li>감싸 넣는 페이지는 화면 본문만이다. 전환 요소·modal·시트·토스트처럼 root에 겹치는 것은 넣지 않는다.</li>
+            <li><code>bar.scroll</code>이 있으면 넘칠 때 띠가 가로 흘림의 임자가 된다. 터치 쓸기와 표 없는 <code>route_wheel</code>·<code>route_reveal</code>이 이것을 쓴다(6단계).</li>
+          </ul>
+        </div>
+
+        <h3>3. 고른 탭이 바뀔 때 전환을 시작한다</h3>
+        <div class="prose">
+          <ul>
+            <li>떠나는 화면은 따로 지은 tree(<code>prior</code>)다. 같은 tree에 넣으면 id가 겹치고 두 화면이 함께 눌리고 읽힌다. hit test, 드롭 자리, 포커스 테, UIA 좌표가 모두 레이아웃이 정한 <code>bounds()</code>를 읽기 때문이다.</li>
+            <li>이 tree는 전환 요소가 설 자리와 <strong>같은 크기·같은 배율</strong>로 레이아웃을 마친 것이다. 크기가 다르면 요소가 새 화면만 그린다. 창 크기·배율·회전이 바뀐 도중이 그런 때다. 그래서 지난 frame의 자리와 배율을 <code class="free">remember</code>로 되읽어 둔다.</li>
+            <li>떠나는 화면은 <code class="free">selected_</code>가 아직 옛 값일 때 짓는다. 그래서 전환을 시작한 뒤에 고른 키를 바꾼다. 고른 키를 먼저 바꾸면 떠나는 화면이 새 페이지가 되어 버린다.</li>
+            <li>방향은 두 탭의 순서로 정한다. 새 탭이 오른쪽이면 <code>forward</code>, 왼쪽이면 <code>backward</code>다. 앞으로 밀 때는 새 화면이 끝 가장자리에서 들어오고 떠나는 화면이 나간다. 뒤로 밀 때는 두 화면이 반대로 움직인다.</li>
+            <li><code>start_page_transition</code>은 움직임 줄이기이면 떠나는 화면을 버린다. 곡선이 움직이지 않는 것(길이 0 이하, 쓸 수 없는 스프링)이어도 버린다. 이 예제는 <code>reduce_motion</code>이 거짓일 때만 떠나는 화면을 짓는다. 짓는 비용까지 아끼는 것이다.</li>
+            <li>첫 frame 전에는 페이지 자리가 0이라 전환 없이 바로 바꾼다(<code class="free">page_slot_</code>이 0이면 조건에 걸린다). 이미 고른 탭이거나, 지난 frame에서 온 메시지가 그 사이 닫힌 탭을 가리키면 할 일이 없다.</li>
+          </ul>
+        </div>
+
+        <h3>4. 도는 동안 깨우고, 끝나면 놓는다</h3>
+        <div class="prose">
+          <ul>
+            <li>끝 시각(<code>page_transition_end</code>)을 앱의 <code>next_tick</code>에 싣는다. 도는 동안의 frame은 요소의 <code>next_update</code>가 다시 그린다. 요소는 도는 동안만 frame을 청하고, 끝났거나 움직임 줄이기이면 청하지 않는다.</li>
+            <li><code>tick</code>에서 <code>page_transition_finished</code>이면 전환을 놓는다(<code class="free">motion_ = {}</code>). 진행이 1이 되어도 떠나는 화면이 남아 있으면 오버레이가 포인터를 막는다. 앱이 끝 시각에 깨어 놓은 다음 tree에서 오버레이가 걷히고 포인터가 풀린다.</li>
+            <li>떠나는 화면이 있는 동안 오버레이가 포인터와 드롭을 막는다. 키는 막지 않는다. 포커스는 새 화면에만 서고, 떠나는 화면은 접근 tree에 없다. 자세한 규칙은 <a class="xref" href="motion.html#s7">애니메이션 — 화면 전환</a>에 있다.</li>
+            <li>저장소에서 화면 전환을 쓰는 실제 코드는 모바일 데모의 페이지 이동이다. 떠나는 화면을 짓는 <code>examples/mobile_demo/app.cpp:146-171</code>, 요소로 감싸는 237-244행, 끝 시각을 싣는 390-392행, 끝난 전환을 놓는 396-403행이 이 예제와 같은 길이다. 그쪽은 시작 시각을 본문을 다 지은 뒤 다시 적는 방편(<code>page_motion_pending_</code>)이 더해 있다. 그 까닭은 <a class="xref" href="c-page-transition.html#usage">페이지 전환의 사용 예</a>에 있다.</li>
+          </ul>
+        </div>
+
+        <h3>5. 닫기와 옮기기를 지난 frame의 메시지로 처리한다</h3>
+        <div class="prose">
+          <ul>
+            <li>메시지는 지난 frame의 tree에서 온다. 그 사이 닫힌 탭의 선택이나 이동은 아무것도 하지 않는다. 이 예제는 <code class="free">index_of</code>가 목록 끝(<code class="free">documents_.size()</code>)을 돌려주면 돌려보낸다.</li>
+            <li>닫을 때 고른 탭이었으면 오른쪽 이웃(없으면 왼쪽)을 골라 전환을 먼저 시작하고, 그다음 목록에서 뺀다. 떠나는 화면이 닫히는 문서의 페이지여야 해서 순서가 그렇다. 마지막 탭까지 닫으면 고른 키를 비운다.</li>
+            <li>옮기기는 두 탭이 아직 있고 서로 다를 때만 한다. 옮길 탭을 빼고 대상을 다시 찾아 뒤면 한 칸 뒤에 끼운다. 데스크톱 데모의 처리(<a class="xref" href="g-tabs-move.html">드래그해서 탭 옮기기</a>의 3단계)에 대상이 있는지 확인하는 줄이 더해 있다. 그래서 대상이 닫혔을 때 끝으로 가지 않고 아무것도 하지 않는다.</li>
+          </ul>
+        </div>
+
+        <h3>6. 정책으로 휠과 포커스를 띠에 잇는다</h3>
+        <div class="prose">
+          <ul>
+            <li>휠과 포커스 되살리기는 앱 정책의 몫이고 기본 <code>on_wheel</code>·<code>on_focus_moved</code>는 빈 목록이다. 그래서 정책이 둘을 구현해야 ←/→로 넘친 탭에 포커스를 옮길 때 띠가 흐르고 휠이 탭 바를 흘린다. 이 예제는 표 없는 <code>route_wheel</code>·<code>route_reveal</code>을 부른다. 탭 바의 <code>scroll</code> factory가 있으면 레인이 임자다.</li>
+            <li>탭 바가 정책에 휠을 막대 전체로 받게 하려면 표(<code>scroll_route</code>)로 이름을 대야 한다. 그 자세한 규칙과 표를 쓰는 코드는 <a class="xref" href="g-tabs-overflow.html">넘치는 탭 다루기</a>의 6단계에 있다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head">
+          <h2>결과 확인</h2>
+          <p class="lede">전환 요소와 값의 동작은 테스트가 잠근다. 이 예제의 클래스는 손으로 쓴 것이라 컴파일만 확인했다.</p>
+        </header>
+        <div class="prose">
+          <p>이 예제는 <code>tools/check_samples.py</code>가 공개 헤더에 대고 컴파일해 본 것(<code>-fsyntax-only</code>)이고 돌려 본 것이 아니다. 방향이 순서로 갈리는 것, 닫을 때 이웃으로 전환하는 것, 이동 처리는 저장소의 테스트가 없다. 아래는 전환 요소와 값이 지키는 것으로, 테스트(<code>tests/page_transition_tests.cpp</code>)가 잠근다.</p>
+          <ul>
+            <li>움직임 줄이기이거나 움직이지 않는 곡선이면 떠나는 화면을 버리고, 언제 물어도 끝이며, 끝 시각이 없다("Starting a page transition with reduced motion or a still curve drops the prior screen").</li>
+            <li>앞으로 미는 전환은 시작에 떠나는 화면이 가득하고, 한가운데 시각에 왼쪽 절반이 떠나는 화면, 오른쪽 절반이 새 화면이며, 끝에 새 화면이 가득하다. 뒤로 미는 전환은 두 화면이 반대로 움직인다("A forward slide brings the new screen in from the end edge while the prior leaves", "A backward slide moves both screens the other way").</li>
+            <li>움직임 줄이기이거나 떠나는 화면의 크기가 요소와 다르면 새 화면만 그린다("Reduced motion and a mismatched prior size draw the new screen alone").</li>
+            <li>떠나는 화면은 새 tree의 색인·포커스 순서·접근 tree에 없다. 접근 tree의 최상위에는 새 화면만 선다("The prior tree is not part of the new tree's index, focus or access tree").</li>
+            <li>떠나는 화면이 있는 동안 오버레이(<code>page_transition_cover</code>)가 포인터를 받고 드롭을 막는다. 전환을 놓은 tree에서는 오버레이가 없어 새 화면이 포인터와 드롭을 받는다("While a prior screen is held the cover takes the pointer and blocks drops").</li>
+            <li>요소는 도는 동안만 다음 frame을 청한다. 시작 100ms 뒤에는 116ms를 청하고, 끝난 뒤와 움직임 줄이기에서는 청하지 않으며, 전환이 없는 tree도 청하지 않는다("The transition element asks for frames only while it moves").</li>
+          </ul>
+          <p>직접 돌려 볼 때는 탭을 눌러 오른쪽 탭이면 페이지가 왼쪽으로 밀려 나가는지, 도는 중에 눌러도 반응이 없다가 끝나면 눌리는지, 움직임 줄이기를 켜면 바로 바뀌는지 본다. 끝났는데 클릭이 안 받히면 <a class="xref" href="c-page-transition.html#troubleshooting">페이지 전환의 문제 해결 탭</a>의 "전환이 끝났는데 새 화면이 클릭을 받지 않는다"를 본다. 탭 쪽 문제는 <a class="xref" href="c-tab.html#troubleshooting">탭의 문제 해결 탭</a>을 본다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head">
+          <h2>다음에 볼 것</h2>
+          <p class="lede">전환 컴포넌트, 손가락으로 넘기는 페이저, 나머지 탭 가이드로 이어진다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="c-page-transition.html#usage">페이지 전환의 사용 예</a> · <a class="xref" href="c-page-transition.html#config">설정</a> — 효과(밀기·옅어짐·확대), 축, 곡선, 뒤로 가기, 시작 시각을 다시 적기.</li>
+            <li><a class="xref" href="motion.html#s7">애니메이션 — 화면 전환</a> — 떠나는 화면이 tree 밖에 있는 까닭과 시각만의 함수.</li>
+            <li><a class="xref" href="g-containers-pager.html">넘기는 페이지 만들기</a> · <a class="xref" href="c-pager.html#overview">페이저</a> — 손가락으로 장을 넘기는 쪽. 고르는 바가 없어 탭 바와 함께 쓴다.</li>
+            <li><a class="xref" href="g-tabs-basic.html">탭 바 만들기</a> · <a class="xref" href="g-tabs-badges.html">탭에 배지와 상태 표시 달기</a> · <a class="xref" href="g-tabs-style.html">탭 바 모양과 견본 정하기</a></li>
+            <li><a class="xref" href="c-tab.html#usage">탭의 사용 예</a> — 페이지는 탭 바 밖에 짓는다.</li>
+          </ul>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

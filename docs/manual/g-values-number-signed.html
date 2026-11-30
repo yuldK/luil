@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>소수·음수 숫자 칸 만들기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — text_input_number로 −40.0..60.0을 0.5씩 소수 한 자리로 적는 온도 칸을 만들고, 오류를 저장을 누른 뒤에만 보이는 법.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-values-number-signed">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>소수·음수 숫자 칸 만들기</h1>
+      <p class="summary">−40.0..60.0을 0.5씩, 소수 한 자리로 적는 온도 칸을 만든다. 오류는 저장을 누른 뒤에만 보이는데, 칸이 스스로 붉어지지 않으므로 그 규칙을 앱이 정한다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-number-input.html">숫자 입력</a> · <a class="xref" href="c-text-input.html">한 줄 입력</a> · <a class="xref" href="c-stack.html">스택</a></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="g-values-number.html">숫자 칸 만들기</a></dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head">
+          <h2>만들 것</h2>
+          <p class="lede">온도 칸이 소수 한 자리와 음수를 받고, 저장을 한 번 누르기 전에는 오류를 보이지 않는다.</p>
+        </header>
+        <div class="prose">
+          <p>칸의 처음 텍스트는 "21.5"다. ↑↓와 스핀 버튼은 0.5씩 늘리고 줄이고, 범위는 −40.0에서 60.0이다. 사용자가 "-45"를 적어도 칸은 붉어지지 않는다. 저장 버튼을 눌러 검사에 걸린 뒤에야 칸 아래에 오류 줄이 서고, 사용자가 고쳐 유효해지면 오류 줄이 사라진다. 저장이 성공하면 값(<code class="free">saved</code>)이 갱신된다.</p>
+          <p>오류를 언제 보일지는 라이브러리가 아니라 앱이 정한다. 칸은 <code>error</code>나 <code>invalid</code>를 받았을 때만 오류를 그리기 때문이다. 앱은 <code>check_number_input</code>으로 텍스트를 읽고, 그 결과를 싣는 때를 자기 규칙으로 고른다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head">
+          <h2>준비할 것</h2>
+          <p class="lede">앞 가이드의 숫자 칸 틀과 저장을 알리는 앱 메시지가 있어야 한다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li>숫자 칸의 틀을 안다. 범위 함수, <code>text_input_number</code>, 증감 메시지, 편집 초안, 거르기를 건 <code>apply_text_edit</code>이다(<a class="xref" href="g-values-number.html">숫자 칸 만들기</a>).</li>
+            <li>앱 정책의 <code>text_target_of</code>가 이 칸의 kind를 편집 대상으로 답해야 한다. 이 표에서 빠진 kind에는 텍스트가 들어가지 않는다.</li>
+            <li>저장을 누르는 곳이 있다. 이 가이드는 저장 버튼이 <code class="free">save_intent</code>를 보낸다고 본다. 버튼을 짓는 코드는 싣지 않는다.</li>
+            <li>헤더는 <code>luil/ui/number_input.h</code>, <code>luil/ui/dialog_elements.h</code>, <code>luil/ui/stack_element.h</code>, <code>luil/ui/ui_interaction.h</code>, <code>luil/ui/app_message.h</code>다.</li>
+          </ul>
+        </div>
+        <div class="callout"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">이 가이드의 코드는 직접 썼다</span>저장소 예제는 0 이상 정수 칸뿐이다. 공개 헤더에 대고 컴파일되는 것만 확인했다(<code>g++ -fsyntax-only</code>). 실행해 보지 않았다.</div></div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head">
+          <h2>단계</h2>
+          <p class="lede">범위와 상태를 정하고, 칸을 짓고, <code>handle</code>에서 편집·증감·저장을 받는다.</p>
+        </header>
+
+        <h3>1. 범위, 메시지, 상태를 정한다</h3>
+        <div class="prose"><p>범위는 함수 하나다. 검사·거르기·증감이 같은 범위를 본다. 음수 최솟값과 소수 자릿수가 범위에 들어 있다. 상태에는 편집 초안과, 오류를 보일지를 가르는 <code class="free">show_errors</code>가 있다.</p></div>
+        <div class="code" data-lang="cpp" data-label="온도 칸의 범위·메시지·상태 (직접 작성)" data-compile="pre-temp-0"><script type="text/plain">
+// 앱 kind와 편집 대상이다. 앱 정책의 text_target_of가 이 kind를 이 대상으로 답해야 칸에 텍스트가 들어간다.
+constexpr luil::ui_element_kind kind_temperature { luil::application_element_kind(40) };
+constexpr luil::text_input_target target_temperature { static_cast<luil::text_input_target>(40) };
+
+struct temperature_text_intent
+{
+    std::u8string text {};
+};
+struct save_intent
+{
+};
+
+// 검사·거르기·증감이 같은 범위를 본다.
+[[nodiscard]] luil::number_input_range temperature_range()
+{
+    return { .minimum = -40.0, .maximum = 60.0, .step = 0.5, .decimals = 1 };
+}
+
+struct settings_state
+{
+    luil::text::text_edit_state temperature { .text = u8"21.5" };
+    // 저장을 한 번 누른 뒤에만 오류를 보인다 (칸은 스스로 붉어지지 않는다).
+    bool show_errors { false };
+    double saved { 21.5 };
+};
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>decimals</code>는 증감한 텍스트를 쓰는 자릿수이고, 이보다 자세한 텍스트는 <code>too_precise</code>다. 소수 한 자리 칸에서 "1.50"은 1.5로 읽힌다(끝의 0은 자릿수로 세지 않는다). "1.25"는 <code>too_precise</code>다.</li>
+            <li>증감은 값을 10<sup>decimals</sup> 배의 정수로 셈한다. 0.1씩 여러 번 올려도 오차가 쌓이지 않는다.</li>
+          </ul>
+        </div>
+
+        <h3>2. 칸을 짓는다</h3>
+        <div class="prose"><p>오류 텍스트는 <code class="free">show_errors</code>가 참이고 검사가 실패일 때만 싣는다. 음수 범위라 <code>signed_number</code>를 켠다. 오류 줄이 서면 칸이 그만큼 높아야 하므로 높이에 <code>error_height_for</code>를 더한다.</p></div>
+        <div class="code" data-lang="cpp" data-label="온도 칸 (직접 작성)" data-compile="pre-temp-1"><script type="text/plain">
+[[nodiscard]] std::unique_ptr<luil::ui_element> build_temperature(const settings_state& state)
+{
+    const luil::number_input_check check { luil::check_number_input(state.temperature.text, temperature_range()) };
+    luil::text_input_config config {};
+    config.placeholder = u8"-40.0–60.0";
+    // 음수 범위다. 칸은 키보드 종류(number·decimal)만 올리고 부호 버튼은 청하지 않는다.
+    config.input.signed_number = true;
+    if (state.show_errors && check.valid() == false)
+        config.error = u8"-40.0에서 60.0 사이, 소수 한 자리로 적어 주세요";
+    config.number = luil::text_input_number {
+        .range = temperature_range(),
+        .change_to = [](std::u8string text) { return luil::make_app_action(temperature_text_intent { std::move(text) }); },
+        .spin_buttons = true,
+        .increase_tooltip = u8"0.5도 올리기",
+        .decrease_tooltip = u8"0.5도 내리기",
+    };
+    // 오류 줄이 서면 칸이 그만큼 높아야 한다 (측정 단계가 없어 담는 쪽이 더한다).
+    const float height { 28.0f + luil::text_input_element::error_height_for(config) };
+    auto column { std::make_unique<luil::stack_element>(luil::ui_element_id {}, luil::stack_config {}) };
+    auto field { std::make_unique<luil::text_input_element>(
+        luil::ui_element_id { kind_temperature }, luil::make_text_input_view(state.temperature, std::nullopt, target_temperature), std::move(config)) };
+    // 안내 텍스트는 적으면 사라지므로 접근 이름을 따로 단다.
+    field->set_access_name(u8"목표 온도(°C)");
+    column->add(std::move(field), height);
+    return column;
+}
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>signed_number</code>는 앱이 켠다. 칸은 범위가 음수여도 키보드 종류만 올리고 부호는 켜지 않는다. 켜지 않으면 iOS host는 <code>UIKeyboardTypeNumberPad</code>·<code>UIKeyboardTypeDecimalPad</code>를, Android host는 <code>TYPE_NUMBER_FLAG_SIGNED</code> 없는 숫자 키보드를 청한다. Windows·macOS host는 키보드 종류를 읽지 않는다.</li>
+            <li><code>config.input</code>에 종류를 따로 주지 않아도 숫자 칸이면 <code>number</code>(소수 자리가 있으면 <code>decimal</code>)로 오른다. 이 가이드는 부호만 얹는다.</li>
+            <li>안내 텍스트는 적으면 사라지므로, 접근 이름을 <code>set_access_name</code>으로 따로 준다. 그렇지 않으면 안내 텍스트가 이름으로 읽힌다.</li>
+          </ul>
+        </div>
+
+        <h3>3. handle에서 편집, 증감, 저장을 받는다</h3>
+        <div class="prose"><p>logic thread의 <code>handle</code> 한 갈래다. 앱 정책이 편집 요청을 그대로 앱 메시지에 담았다고 본다. 편집에는 범위로 만든 거르기를 걸고, 증감은 칸이 지은 다음 텍스트로 초안 전체를 바꾸고, 저장은 검사해 <code class="free">show_errors</code>를 정한다.</p></div>
+        <div class="code" data-lang="cpp" data-label="handle: 편집·증감·저장 (직접 작성)" data-compile="pre-temp-1"><script type="text/plain">
+// logic thread의 handle 한 갈래다. 정책이 편집 요청을 그대로 앱 메시지에 담았다고 본다.
+void handle(settings_state& state, const luil::app_message& message)
+{
+    if (const auto* const edit { message.get<luil::text_edit_request>() }; edit != nullptr && edit->target == target_temperature)
+        luil::apply_text_edit(state.temperature, *edit, luil::number_input_filter(temperature_range()));
+    if (const auto* const stepped { message.get<temperature_text_intent>() }; stepped != nullptr)
+    {
+        // 칸이 지은 다음 텍스트로 초안 전체를 바꾼다. 실행 취소 한 덩어리이고 caret은 끝에 선다.
+        luil::text_edit_request request {};
+        request.target = target_temperature;
+        request.command = luil::text::text_edit_command::replace_all;
+        request.text = stepped->text;
+        request.offset = stepped->text.size();
+        luil::apply_text_edit(state.temperature, request);
+    }
+    if (message.get<save_intent>() != nullptr)
+    {
+        const luil::number_input_check check { luil::check_number_input(state.temperature.text, temperature_range()) };
+        state.show_errors = check.valid() == false;
+        if (check.valid())
+            state.saved = *check.value;
+    }
+}
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>거르기는 최솟값이 음수라 <code>-</code>·<code>+</code>를, 소수 자리가 있어 <code>.</code>를 남긴다. 숫자와 이 글자 밖의 글자는 빠진다.</li>
+            <li>저장을 누를 때마다 <code class="free">show_errors</code>가 다시 정해진다. 실패하면 참이 되어, 이후 고치는 동안에는 칸이 매 frame 검사 결과를 따라 오류 줄을 세우고 걷는다. 저장에 성공하면 거짓으로 돌아가 다시 조용해진다.</li>
+            <li>저장 버튼을 막는 규칙도 같은 <code>check_number_input(…).valid()</code>로 세운다. 빈 텍스트(<code>empty</code>)는 <code>valid()</code>가 거짓이라 저장이 오류로 걸린다. 빈 칸을 허용하려면 앱이 <code>empty</code>를 따로 가른다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head">
+          <h2>결과 확인</h2>
+          <p class="lede">컴파일만 확인했다. 판정 함수와 칸의 동작은 테스트가 잠그고 있다.</p>
+        </header>
+        <div class="prose">
+          <p>이 문서의 코드는 실행해 보지 않았다. 아래는 <code>tests/number_input_tests.cpp</code>가 소수·음수 범위에 대해 잠그는 것이다.</p>
+          <ul>
+            <li>소수 한 자리 범위에서 "1.50"은 1.5, ".5"는 0.5, "2."는 2로 읽히고, "1.25"는 <code>too_precise</code>다("A number field rejects grouping, stray characters and too many decimals").</li>
+            <li>범위 −1..1, 걸음 0.1, 소수 둘이면 "0"을 세 번 올린 결과가 "0.30"이다. 0.1을 더해도 오차가 쌓이지 않는다.</li>
+            <li>음수 칸의 거르기는 전각 마이너스를 "-"로 바꾸고, 소수 칸은 마침표를 남긴다. 조각만 보므로 "1..2"는 거르기를 지나고 검사가 <code>not_a_number</code>로 잡는다.</li>
+            <li>소수 자리가 있는 숫자 칸은 앱이 키보드 종류를 고르지 않으면 <code>decimal</code> 키보드를 청한다("A number field asks for a number keyboard unless the app chose one").</li>
+          </ul>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/number_input_tests.cpp:206-220" data-path="tests/number_input_tests.cpp" data-start="206"><script type="text/plain">
+TEST_CASE("A number field steps decimals exactly and writes the configured places", "[number][input]")
+{
+    const luil::number_input_range range { .minimum = -1.0, .maximum = 1.0, .step = 0.1, .decimals = 2 };
+    // 0.1을 세 번 더해도 0.30000000000000004가 되지 않는다.
+    std::u8string text { u8"0" };
+    for (int index { 0 }; index < 3; ++index)
+        text = *stepped(text, range, value_step::increase);
+    REQUIRE(text == u8"0.30");
+    REQUIRE(stepped(u8"0.05", range, value_step::increase) == u8"0.10");
+    REQUIRE(stepped(u8"-0.05", range, value_step::decrease) == u8"-0.10");
+    REQUIRE(stepped(u8"-0.9", range, value_step::decrease_page) == u8"-1.00");
+    REQUIRE(luil::format_number_input(0.5, range) == u8"0.50");
+    REQUIRE(luil::format_number_input(-3.0, luil::number_input_range {}) == u8"-3");
+    REQUIRE(luil::format_number_input(0.004, range) == u8"0.00");
+}
+</script></div>
+        <div class="code" data-lang="cpp" data-src="tests/number_input_tests.cpp:222-241" data-path="tests/number_input_tests.cpp" data-start="222"><script type="text/plain">
+TEST_CASE("A number filter keeps only what a number of the range can contain", "[number][input]")
+{
+    // 붙여넣은 금액과 IME 전각 확정 조각이다.
+    const luil::text_insert_filter positive_integers { luil::number_input_filter(seconds_range()) };
+    REQUIRE(positive_integers(u8"1 200 원") == u8"1200");
+    REQUIRE(positive_integers(u8"３０") == u8"30");
+    REQUIRE(positive_integers(u8"-1.5") == u8"15");
+
+    const luil::text_insert_filter signed_decimals { luil::number_input_filter({ .minimum = -10.0, .maximum = 10.0, .decimals = 1 }) };
+    REQUIRE(signed_decimals(u8"−1.5") == u8"-1.5");
+    REQUIRE(signed_decimals(u8"．5") == u8".5");
+    // 조각만 보므로 이어 붙여 틀린 글은 검사가 잡는다.
+    REQUIRE(signed_decimals(u8"1..2") == u8"1..2");
+    REQUIRE(luil::check_number_input(u8"1..2", { .minimum = -10.0, .maximum = 10.0, .decimals = 1 }).problem == number_input_problem::not_a_number);
+
+    // 편집 다리에 그대로 꽂힌다.
+    luil::text::text_edit_state state {};
+    luil::apply_text_edit(state, luil::text_edit_request { .target = number_target, .command = luil::text::text_edit_command::insert, .text = u8"12초" }, positive_integers);
+    REQUIRE(state.text == u8"12");
+}
+</script></div>
+        <div class="prose">
+          <p>"저장 전에는 오류가 없고 저장 뒤에만 선다"는 위 <code>handle</code>과 <code class="free">build_temperature</code>가 만드는 앱 쪽 동작이다. 이것을 잠그는 테스트는 저장소에 없다. 칸이 <code>error</code>를 받으면 칸 아래에 오류 줄이 서고 보조 기술에 오류로 읽힌다는 점은 "An error line sits under the box and the field reads as invalid"가 잠근다. 음수를 칠 수 없으면 <a class="xref" href="c-number-input.html#troubleshooting">숫자 입력의 문제 해결 탭</a>을 본다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head">
+          <h2>다음에 볼 것</h2>
+          <p class="lede">텍스트 칸 전반의 검증과 숫자 입력의 참조 내용이다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="g-text-input-validate.html">입력 거르기와 숫자 칸 만들기</a> — 거르기와 검증을 다른 텍스트 칸에도 쓰는 법.</li>
+            <li><a class="xref" href="c-number-input.html#config">숫자 입력의 설정</a> — <code>number_input_range</code>의 필드와 판정 함수.</li>
+            <li><a class="xref" href="c-number-input.html#platforms">숫자 입력의 플랫폼 탭</a> — 휴대폰 키보드와 오류 알림이 플랫폼마다 어떻게 읽히는지.</li>
+            <li><a class="xref" href="c-number-input.html#keyboard">숫자 입력의 키보드·접근성</a> — ↑↓와 Page 키, 보조 기술이 읽는 것.</li>
+          </ul>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+<script type="text/plain" id="pre-temp-0" data-prelude>
+#include "luil/ui/app_message.h"
+#include "luil/ui/dialog_elements.h"
+#include "luil/ui/number_input.h"
+#include "luil/ui/stack_element.h"
+#include "luil/ui/ui_interaction.h"
+
+#include <memory>
+#include <optional>
+#include <string>
+#include <utility>
+
+namespace sample {
+/*SAMPLE*/
+}
+</script>
+<script type="text/plain" id="pre-temp-1" data-prelude>
+#include "luil/ui/app_message.h"
+#include "luil/ui/dialog_elements.h"
+#include "luil/ui/number_input.h"
+#include "luil/ui/stack_element.h"
+#include "luil/ui/ui_interaction.h"
+
+#include <memory>
+#include <optional>
+#include <string>
+#include <utility>
+
+namespace sample {
+constexpr luil::ui_element_kind kind_temperature { luil::application_element_kind(40) };
+constexpr luil::text_input_target target_temperature { static_cast<luil::text_input_target>(40) };
+
+struct temperature_text_intent
+{
+    std::u8string text {};
+};
+struct save_intent
+{
+};
+
+[[nodiscard]] luil::number_input_range temperature_range()
+{
+    return { .minimum = -40.0, .maximum = 60.0, .step = 0.5, .decimals = 1 };
+}
+
+struct settings_state
+{
+    luil::text::text_edit_state temperature { .text = u8"21.5" };
+    bool show_errors { false };
+    double saved { 21.5 };
+};
+
+/*SAMPLE*/
+}
+</script>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

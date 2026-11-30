@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Android·iOS에서 OS 알림 올리기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — 모바일 앱에서 버튼이 앱 UI 명령을 던지면 UI thread의 delegate가 알림 권한을 묻고 show_notification으로 알림을 올리게 한다. 권한의 답과 눌림은 앱 메시지로 돌아온다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-notifications-os-mobile">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>Android·iOS에서 OS 알림 올리기</h1>
+      <p class="summary">화면의 버튼이 앱 UI 명령을 던지면 UI thread의 delegate가 알림 권한을 묻고 알림을 올린다. 권한의 답과 알림의 눌림은 앱 메시지로 돌아와 화면이 그린다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-system-notification.html">시스템 알림</a> · <a class="xref" href="c-button.html">버튼</a></dd></div>
+        <div><dt>예제 소스</dt><dd><code>examples/mobile_demo/device_page.h</code> · <code>examples/mobile_demo/device_page.cpp</code> · <code>examples/mobile_demo/android_main.cpp</code> · <code>examples/mobile_demo/ios_main.cpp</code></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="messaging.html">스레드 경계 메시징</a></dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head">
+          <h2>만들 것</h2>
+          <p class="lede">알림 권한의 상태를 보이고, 필요하면 권한을 묻고, 버튼 하나로 알림을 올리고, 알림으로 앱이 시작된 것을 화면에 알린다.</p>
+        </header>
+        <div class="prose">
+          <p>모바일 데모의 기기 페이지에 "알림" 구역이 있다. 구역은 다음을 보인다.</p>
+          <ul>
+            <li>권한 줄이다. 묻지 않아도 되는 기기는 "알림 권한: 묻지 않아도 된다."이고, 받았으면 "받았다", 받지 못했으면 "아직 받지 못했다"다.</li>
+            <li>받지 못한 때만 "알림 권한 묻기" 버튼이 선다. 누르면 OS의 권한 대화가 뜬다.</li>
+            <li>"알림 보내기" 버튼을 누르면 알림 창(Android)이나 알림 센터(iOS)에 "luil 모바일 데모" 알림이 선다. 결과 줄이 "알림 결과: ok"나 실패의 까닭으로 바뀐다.</li>
+            <li>앱을 끈 뒤 알림을 누르면 앱이 그 알림의 id(<code>mobile-demo-1</code>)로 뜨고, "알림으로 시작" 줄에 그 id가 보인다.</li>
+            <li>이 플랫폼이 OS 알림을 올리지 못하면 구역 대신 "이 플랫폼은 OS 알림을 올리지 못한다." 한 줄만 보인다.</li>
+          </ul>
+          <p>화면(페이지)은 플랫폼을 부르지 않는다. 버튼은 앱 UI 명령을 낼 뿐이고, 권한을 묻고 알림을 올리는 일은 UI thread의 delegate가 한다. 답은 앱 메시지로 logic thread에 돌아온다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head">
+          <h2>준비할 것</h2>
+          <p class="lede">Android는 매니페스트에 권한 선언이, 두 플랫폼 모두 앱 UI 명령 번호와 메시지 셋과 delegate의 훅이 필요하다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li>Android는 매니페스트에 <code>POST_NOTIFICATIONS</code>를 선언한다. Android 13 이상 기기에서 앱의 targetSdk도 33 이상이면 이 권한을 받아야 알림이 보인다. 그 아래 판의 기기는 모르는 이름이라 무시한다. 모바일 데모는 flavor 매니페스트에 싣는다.</li>
+          </ul>
+        </div>
+        <div class="code" data-lang="xml" data-src="examples/android/app/src/mobile_demo/AndroidManifest.xml:12-16" data-path="examples/android/app/src/mobile_demo/AndroidManifest.xml" data-start="12"><script type="text/plain">
+    <!--
+        기기 페이지가 묻는 알림 권한이다. Android 13부터 targetSdk 33 이상 앱은 이것을 받아야 알림이 보인다.
+        그 아래 판의 기기는 모르는 이름이라 무시한다 (docs/os-notification-design.md).
+    -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>iOS와 macOS는 앱이 먼저 <code>app_host::request_permission</code>으로 묻는다. 묻지 않은 앱의 올리기는 <code>failed</code>다.</li>
+            <li>알림 id는 ASCII 글자·숫자와 <code>.</code>·<code>_</code>·<code>-</code>로 1~64자다. 사용자 텍스트를 담지 않는다. 눌림 이벤트가 id만 돌려준다.</li>
+            <li>delegate에서 <code>execute_app_ui_command</code>, <code>make_permission_message</code>, <code>make_notification_message</code>를 재정의한다. 앱 진입점(<code>android_main.cpp</code>, <code>ios_main.cpp</code>)이 delegate를 구현한다. 메시지가 logic thread의 <code>handle</code>로 오는 길은 <a class="xref" href="messaging.html">스레드 경계 메시징</a>에 있다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head">
+          <h2>단계</h2>
+          <p class="lede">메시지를 정하고, 페이지가 상태를 그리며 명령을 던지고, delegate가 묻고 올리고, 훅으로 답과 눌림을 받는다.</p>
+        </header>
+
+        <h3>1. 권한·결과·눌림 메시지를 정한다</h3>
+        <div class="prose"><p>돌아오는 것이 셋이다. 알림 권한의 상태, 올리기의 답, 알림을 눌러 앱이 뜬 일이다. 권한 메시지의 <code>answered</code>는 사용자가 방금 답했는지를 가른다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/device_page.h:53-70" data-path="examples/mobile_demo/device_page.h" data-start="53"><script type="text/plain">
+    // 알림 권한의 상태다. `local_network_intent`와 같은 규칙이다.
+    struct notification_permission_intent
+    {
+        luil::permission_state state { luil::permission_state::not_required };
+        bool answered { false };
+    };
+
+    // 알림 보내기의 답이다 (`show_notification`).
+    struct notification_send_intent
+    {
+        luil::platform_result result {};
+    };
+
+    // 알림을 눌러 이 Activity가 떴다 (`notification_event::launched`). 살아 있는 앱의 눌림은 Android에서 오지 않는다.
+    struct notification_launch_intent
+    {
+        std::u8string id {};
+    };
+</script></div>
+
+        <h3>2. 페이지가 상태를 그리고 앱 UI 명령을 던진다</h3>
+        <div class="prose"><p>앱 UI 명령은 라이브러리가 해석하지 않는 앱 정의 번호다. 번호 둘을 정해 두면 페이지의 버튼이 번호를 담은 명령을 던지고, delegate가 같은 번호로 받는다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/device_page.h:99-103" data-path="examples/mobile_demo/device_page.h" data-start="99"><script type="text/plain">
+    // 알림 권한을 묻고 알림 하나를 올리는 앱 UI 명령이다. delegate가 받는다.
+    inline constexpr std::uint32_t command_request_notifications { 0x6e70 };
+    inline constexpr std::uint32_t command_send_notification { 0x6e73 };
+    // 기기 페이지가 올리는 알림의 id다.
+    inline constexpr std::u8string_view device_notification_id { u8"mobile-demo-1" };
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/device_page.cpp:445-480" data-path="examples/mobile_demo/device_page.cpp" data-start="445"><script type="text/plain">
+        // OS 알림이다 (os-notification-design.md). 알림 창에 올리고, 꺼진 앱에서 누르면 그 id로 앱이 뜬다.
+        column.gap(20.0f);
+        column.heading(u8"notification-heading", u8"알림");
+        if (capabilities.notifications == false)
+            column.note(u8"notification-none", u8"이 플랫폼은 OS 알림을 올리지 못한다.");
+        else
+        {
+            switch (notifications_)
+            {
+            case luil::permission_state::not_required:
+                column.note(u8"notification-state", u8"알림 권한: 묻지 않아도 된다.");
+                break;
+            case luil::permission_state::granted:
+                column.note(u8"notification-state", notifications_answered_ ? u8"알림 권한: 받았다 (방금 허락)." : u8"알림 권한: 받았다.");
+                break;
+            case luil::permission_state::denied:
+                column.note(u8"notification-state", notifications_answered_ ? u8"알림 권한: 받지 못했다 (거절)." : u8"알림 권한: 아직 받지 못했다.");
+                column.gap(8.0f);
+                auto ask { std::make_unique<luil::text_button_element>(luil::ui_element_id { kind_layout, u8"notification-ask" }, luil::text_button_config { .text = u8"알림 권한 묻기" }) };
+                ask->set_action(luil::ui_trigger::left_click,
+                    [](const luil::ui_action_context&) -> std::vector<luil::input_action> { return { luil::input_action { luil::app_ui_command { command_request_notifications } } }; });
+                column.add(std::move(ask), touch_height);
+                break;
+            }
+            column.gap(8.0f);
+            // 올리기는 앱 UI 명령으로 delegate에 넘긴다. 페이지는 플랫폼을 부르지 않는다.
+            auto send { std::make_unique<luil::text_button_element>(luil::ui_element_id { kind_layout, u8"notification-send" }, luil::text_button_config { .text = u8"알림 보내기" }) };
+            send->set_action(luil::ui_trigger::left_click,
+                [](const luil::ui_action_context&) -> std::vector<luil::input_action> { return { luil::input_action { luil::app_ui_command { command_send_notification } } }; });
+            column.add(std::move(send), touch_height);
+            std::u8string sent { u8"알림 결과: 없음" };
+            if (notification_sent_.has_value())
+                sent = notification_sent_->ok() ? std::u8string { u8"알림 결과: ok" } : u8"알림 결과: 실패 · " + notification_sent_->error;
+            column.note(u8"notification-result", std::move(sent));
+            column.note(u8"notification-launch", u8"알림으로 시작: " + (notification_launch_.empty() ? std::u8string { u8"아니오" } : notification_launch_));
+        }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>올릴 수 있는 플랫폼인지는 <code>current_ui_platform().capabilities.notifications</code>로 먼저 안다. 거짓이면 구역 대신 이유 한 줄만 보인다.</li>
+            <li>권한 상태마다 줄이 다르다. <code>not_required</code>는 묻지 않아도 된다. <code>granted</code>는 받았다. <code>denied</code>는 묻지 않았거나 거절된 것이라, 이때만 묻기 버튼이 선다.</li>
+            <li>버튼의 액션은 <code>app_ui_command</code>를 입력 액션으로 돌려준다. 페이지는 <code>request_permission</code>도 <code>show_notification</code>도 부르지 않는다.</li>
+            <li>결과 줄은 <code>platform_result::ok()</code>면 "ok", 아니면 실패의 <code>error</code>를 보인다. 시작 줄은 눌림으로 뜬 id를 보이거나 "아니오"다.</li>
+            <li>버튼 높이는 터치 높이(44 논리 픽셀)로 준다.</li>
+          </ul>
+        </div>
+
+        <h3>3. delegate가 권한을 묻고 알림을 올린다</h3>
+        <div class="prose"><p>앱 UI 명령은 UI thread의 <code>execute_app_ui_command</code>로 온다. 권한을 묻는 명령은 <code>request_permission</code>을 부르고, 올리는 명령은 <code>show_notification</code>을 부른다. 앞의 줄 둘(<code>command_paste_clipboard_image</code>와 로컬 네트워크)은 같은 데모의 다른 기능이라 이 가이드와 무관하다.</p></div>
+        <div class="walk side">
+          <div class="code" data-lang="cpp" data-src="examples/mobile_demo/android_main.cpp:52-82" data-path="examples/mobile_demo/android_main.cpp" data-start="52"><script type="text/plain">
+        // 기기 페이지의 "묻기"와 "알림 보내기", 기본 페이지의 클립보드 그림 붙여넣기다. 묻지 않았으면(필요 없음·이미 받음) 지금
+        // 상태를 그대로 알린다.
+        void execute_app_ui_command(luil::app_host& host, const luil::app_ui_command& command) override
+        {
+            // 답은 `make_clipboard_data_message`로 온다.
+            if (command.command == mobile_demo::command_paste_clipboard_image)
+            {
+                host.post_clipboard_request(luil::clipboard_data_paste_request {});
+                return;
+            }
+            if (command.command == mobile_demo::command_request_local_network)
+            {
+                if (host.request_permission(luil::app_permission::local_network) == false)
+                    host.post_app_message(luil::app_message { mobile_demo::local_network_intent { host.permission(luil::app_permission::local_network) } });
+                return;
+            }
+            if (command.command == mobile_demo::command_request_notifications)
+            {
+                if (host.request_permission(luil::app_permission::notifications) == false)
+                    host.post_app_message(luil::app_message { mobile_demo::notification_permission_intent { host.permission(luil::app_permission::notifications) } });
+                return;
+            }
+            if (command.command == mobile_demo::command_send_notification)
+            {
+                luil::notification value {};
+                value.id = std::u8string { mobile_demo::device_notification_id };
+                value.title = u8"luil 모바일 데모";
+                value.body = u8"알림 창에 올린 알림입니다. 앱을 끈 뒤 누르면 이 id로 앱이 뜹니다.";
+                host.post_app_message(luil::app_message { mobile_demo::notification_send_intent { luil::show_notification(value) } });
+            }
+        }
+</script></div>
+          <ol class="walk-steps-src">
+            <li data-lines="68-73" data-title="권한">Android 13 이상에서 targetSdk 33 이상이면 <code>POST_NOTIFICATIONS</code>를 받아야 한다. <code>request_permission</code>이 거짓이면 묻지 않은 것이다(필요 없음·이미 받음·묻는 길 없음). 그때는 답 메시지가 오지 않으므로 <code>permission</code>으로 지금 상태를 읽어 곧바로 알린다.</li>
+            <li data-lines="74-81" data-title="올리기">UI thread에서 올리고, 답(<code>platform_result</code>)을 메시지로 logic thread에 보낸다.</li>
+          </ol>
+        </div>
+        <div class="prose">
+          <ul>
+            <li><code>request_permission</code>이 참이면 사용자에게 물었다. 답은 곧바로 돌아오지 않고 4단계의 <code>make_permission_message</code>로 온다.</li>
+            <li><code>show_notification</code>은 어느 thread에서나 부른다. 답은 부른 thread로 곧바로 온다. <code>ok</code>는 OS가 받았다는 뜻이다.</li>
+            <li>iOS의 UI thread는 메인 thread다(<code>src/ios/ios_app.mm</code>의 UIKit 앱 수명 주석). macOS·iOS 구현은 메인 thread에서 알림 센터의 답을 기다리지 않고 넘긴 것으로 <code>ok</code>를 돌려주고, 거절은 표준 오류로만 남긴다(<code>src/macos/notification_macos.mm:306-318</code>). 모바일 데모는 UI thread에서 올리므로, iOS에서 결과 줄의 "ok"는 넘겼다는 뜻일 뿐이다.</li>
+            <li>iOS 진입점의 <code>execute_app_ui_command</code>는 같은 꼴이다(<code>examples/mobile_demo/ios_main.cpp:67-81</code>). iOS는 시작할 때 권한의 지금 상태도 한 번 알린다(<code>on_started</code>).</li>
+          </ul>
+        </div>
+
+        <h3>4. 권한의 답과 눌림을 훅으로 받는다</h3>
+        <div class="prose"><p>권한에 사용자가 답하면 <code>make_permission_message</code>가 불린다. 알림을 누르면 <code>make_notification_message</code>가 불린다. 둘 다 UI thread에서 메시지만 짓고, 메시지는 앱의 inbox로 가 logic thread의 <code>handle</code>이 받는다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/android_main.cpp:95-110" data-path="examples/mobile_demo/android_main.cpp" data-start="95"><script type="text/plain">
+        [[nodiscard]] luil::app_message make_permission_message(const luil::app_permission permission, const luil::permission_state state) override
+        {
+            if (permission == luil::app_permission::notifications)
+                return luil::app_message { mobile_demo::notification_permission_intent { state, true } };
+            if (permission != luil::app_permission::local_network)
+                return {};
+            return luil::app_message { mobile_demo::local_network_intent { state, true } };
+        }
+
+        // Android가 알리는 사건은 콜드 스타트의 눌림 하나뿐이다 (os-notification-design.md 결정 5).
+        [[nodiscard]] luil::app_message make_notification_message(const luil::notification_event& event) override
+        {
+            if (event.kind != luil::notification_event_kind::activated)
+                return {};
+            return luil::app_message { mobile_demo::notification_launch_intent { event.id } };
+        }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>알림 권한의 답은 <code>answered</code>를 참으로 실어 돌려준다. 다른 권한이면 빈 메시지를 돌려 게시하지 않는다.</li>
+            <li>Android가 앱에 알리는 이벤트는 꺼진 앱을 띄운 눌림 하나뿐이다. 살아 있는 앱의 알림을 누르면 앱이 앞으로 오기만 하고 이벤트는 오지 않는다. 최근 앱 목록에서 다시 연 것도 눌림이 아니다.</li>
+            <li>iOS 진입점의 훅은 <code>activated</code>만 같은 메시지로 싼다. 소스의 주석은 "앱을 띄우거나 앞으로 세운 눌림만 페이지에 알린다. 닫음은 페이지가 보이지 않는다"고 적는다(<code>examples/mobile_demo/ios_main.cpp:103-109</code>). 플랫폼별 이벤트 표는 <a class="xref" href="c-system-notification.html#platforms">시스템 알림 상세의 플랫폼</a>에 있다.</li>
+            <li>훅은 같은 이벤트로 두 번 이상 불릴 수 있다. 앱의 inbox가 차서 게시하지 못한 이벤트를 라이브러리가 되돌려 두었다가 다시 부르기 때문이다. <code>handle</code>은 같은 id를 두 번 받아도 같은 결과가 되게 쓴다.</li>
+            <li>훅을 재정의하지 않으면 눌림은 앱에 오지 않는다. 기본 구현이 빈 메시지다.</li>
+          </ul>
+        </div>
+
+        <h3>5. 줄여서 쓴다</h3>
+        <div class="prose"><p>데모에서 떼어 쓰면 올리기 한 함수, <code>handle</code>의 갈래 하나, 훅 하나가 전부다. 이 셋을 플랫폼 없이 줄인 예(내려받기가 끝나면 알림을 올리고, 눌린 id로 화면을 여는 꼴)는 <a class="xref" href="c-system-notification.html#usage">시스템 알림 상세의 사용 예</a>에 있다.</p></div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head">
+          <h2>결과 확인</h2>
+          <p class="lede">페이지가 권한·결과·시작 줄을 그리는 규칙과 권한을 묻는 조건은 테스트가 잠근다. 기기에서 알림이 서는 모습은 돌려 보지 못했다.</p>
+        </header>
+        <div class="prose">
+          <p>이 문서를 쓰면서 Android나 iOS 기기에서 데모를 실행해 보지는 않았다. 아래는 코드와 테스트에서 읽은 것이다.</p>
+          <ul>
+            <li>권한 상태에 따라 줄이 바뀐다. 묻지 않아도 되는 기기에서는 묻기 버튼이 없고, <code>denied</code>이면 "알림 권한 묻기" 버튼이 선다. 방금 허락했으면 "받았다 (방금 허락)."이다. 알림 보내기의 결과 줄은 성공이면 "ok", 실패이면 그 까닭이고, 시작 줄은 눌림으로 뜬 id를 보인다. 올릴 수 없는 플랫폼은 버튼 대신 이유 한 줄이다. 아래 첫째 테스트가 이 모두를 잠근다.</li>
+            <li>권한을 묻는 조건이 좁다. 기기 API와 앱의 targetSdk가 모두 33 이상일 때만 <code>POST_NOTIFICATIONS</code>를 묻고, targetSdk를 읽지 못했으면(0) 묻지 않는다. 그때는 시스템이 첫 알림 채널을 만들 때 스스로 묻는다. 아래 둘째 테스트가 이 조합을 잠근다.</li>
+            <li>알림 id의 규칙(1~64자 ASCII)과 잘못된 id·UTF-8이 OS를 부르기 전에 막히는 것은 <code>tests/notification_queue_tests.cpp</code>가 잠근다.</li>
+            <li>기기에서 직접 확인할 것: 알림 보내기 뒤 결과 줄이 "ok"인지, 알림 창에 알림이 서는지, 앱을 끈 뒤 누르면 시작 줄에 id가 보이는지. Android에서 살아 있는 앱의 알림을 누르면 앱이 앞으로 오기만 하고 줄은 바뀌지 않아야 한다.</li>
+          </ul>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/mobile_demo_page_tests.cpp:2628-2672" data-path="tests/mobile_demo_page_tests.cpp" data-start="2628"><script type="text/plain">
+TEST_CASE("The device page reads the notification permission, the send result and the launch id", "[mobile-demo][notification]")
+{
+    const luil::ui_platform previous { luil::current_ui_platform() };
+    luil::ui_platform platform { previous };
+    platform.capabilities.notifications = true;
+    luil::set_ui_platform(platform);
+    const auto name_of = [](const luil::ui_tree& tree, const std::u8string& owner) {
+        const luil::ui_element* const element { tree.find({ mobile_demo::kind_text, owner }) };
+        REQUIRE(element != nullptr);
+        return element->accessibility().name;
+    };
+
+    mobile_demo::device_page page {};
+    auto tree { device_tree(page, false) };
+    REQUIRE(name_of(tree, u8"notification-state") == u8"알림 권한: 묻지 않아도 된다.");
+    REQUIRE(name_of(tree, u8"notification-result") == u8"알림 결과: 없음");
+    REQUIRE(name_of(tree, u8"notification-launch") == u8"알림으로 시작: 아니오");
+    REQUIRE(tree.find({ mobile_demo::kind_layout, u8"notification-send" }) != nullptr);
+    REQUIRE(tree.find({ mobile_demo::kind_layout, u8"notification-ask" }) == nullptr);
+
+    // 권한이 없으면 묻기 단추가 선다.
+    REQUIRE(page.handle(luil::app_message { mobile_demo::notification_permission_intent { luil::permission_state::denied } }));
+    tree = device_tree(page, false);
+    REQUIRE(name_of(tree, u8"notification-state") == u8"알림 권한: 아직 받지 못했다.");
+    const luil::ui_element* const ask { tree.find({ mobile_demo::kind_layout, u8"notification-ask" }) };
+    REQUIRE(ask != nullptr);
+    REQUIRE(ask->accessibility().name == u8"알림 권한 묻기");
+
+    REQUIRE(page.handle(luil::app_message { mobile_demo::notification_permission_intent { luil::permission_state::granted, true } }));
+    REQUIRE(page.handle(luil::app_message { mobile_demo::notification_send_intent { luil::platform_result { luil::platform_status::failed, u8"blocked", std::nullopt } } }));
+    REQUIRE(page.handle(luil::app_message { mobile_demo::notification_launch_intent { u8"mobile-demo-1" } }));
+    tree = device_tree(page, false);
+    REQUIRE(name_of(tree, u8"notification-state") == u8"알림 권한: 받았다 (방금 허락).");
+    REQUIRE(name_of(tree, u8"notification-result") == u8"알림 결과: 실패 · blocked");
+    REQUIRE(name_of(tree, u8"notification-launch") == u8"알림으로 시작: mobile-demo-1");
+    REQUIRE(tree.find({ mobile_demo::kind_layout, u8"notification-send" })->accessibility().name == u8"알림 보내기");
+
+    // 능력이 없는 플랫폼은 단추 대신 이유를 보인다.
+    platform.capabilities.notifications = false;
+    luil::set_ui_platform(platform);
+    tree = device_tree(page, false);
+    REQUIRE(name_of(tree, u8"notification-none") == u8"이 플랫폼은 OS 알림을 올리지 못한다.");
+    REQUIRE(tree.find({ mobile_demo::kind_layout, u8"notification-send" }) == nullptr);
+    luil::set_ui_platform(previous);
+}
+</script></div>
+        <div class="code" data-lang="cpp" data-src="tests/device_request_tests.cpp:152-167" data-path="tests/device_request_tests.cpp" data-start="152"><script type="text/plain">
+TEST_CASE("The notification permission is asked only on Android 13 for apps targeting 33", "[android][device][permission][notification]")
+{
+    const auto android_permission_name = [](const luil::app_permission permission, const int api_level, const int target_sdk) {
+        const char* const text { luil::android::android_permission_name(permission, api_level, target_sdk) };
+        return text != nullptr ? std::string_view { text } : std::string_view {};
+    };
+    const std::string_view name { "android.permission.POST_NOTIFICATIONS" };
+    // 기기와 targetSdk의 32·33 네 조합에서 둘 다 33일 때만 묻는다.
+    REQUIRE(android_permission_name(luil::app_permission::notifications, 33, 33) == name);
+    REQUIRE(android_permission_name(luil::app_permission::notifications, 33, 32) == std::string_view {});
+    REQUIRE(android_permission_name(luil::app_permission::notifications, 32, 33) == std::string_view {});
+    REQUIRE(android_permission_name(luil::app_permission::notifications, 32, 32) == std::string_view {});
+    REQUIRE(android_permission_name(luil::app_permission::notifications, 37, 37) == name);
+    // targetSdk를 읽지 못했으면(0) 묻지 않는다. 그때 시스템이 첫 채널을 만들 때 스스로 묻는다.
+    REQUIRE(android_permission_name(luil::app_permission::notifications, 33, 0) == std::string_view {});
+}
+</script></div>
+        <div class="prose"><p>Android 13에서 알림이 보이지 않거나, macOS·iOS에서 올리기가 <code>failed</code>이거나, 메인 thread에서 올렸더니 <code>ok</code>인데 알림이 없으면 <a class="xref" href="c-system-notification.html#troubleshooting">시스템 알림 상세의 문제 해결</a>을 본다.</p></div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head">
+          <h2>다음에 볼 것</h2>
+          <p class="lede">Windows의 앱 식별과 제거 길을 보거나, 요청 구조체와 플랫폼별 표를 찾아본다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="g-notifications-os-windows.html">Windows에서 OS 알림 올리기</a>: 앱 식별을 싣고, 꺼진 앱의 시작 인자를 거르고, 제거 길에서 식별을 지운다.</li>
+            <li><a class="xref" href="c-system-notification.html#config">시스템 알림 상세의 설정</a>: <code>notification</code>과 함수, 권한과 훅의 선언. <a class="xref" href="c-system-notification.html#events">이벤트</a>·<a class="xref" href="c-system-notification.html#platforms">플랫폼</a>: 눌림이 오는 길과 OS별 조건.</li>
+            <li><a class="xref" href="platforms.html">플랫폼과 host</a>: 플랫폼마다 달라지는 host의 일.</li>
+            <li><a class="xref" href="g-notifications-toast.html">사라지는 토스트 만들기</a>와 <a class="xref" href="g-notifications-info-bar.html">인포 바 만들기</a>: 앱 창 안에 그리는 알림.</li>
+          </ul>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

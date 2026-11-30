@@ -1,0 +1,383 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>목록에 있는 값만 받는 콤보 박스 만들기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — combo_box_config의 allow_custom을 끄고 invalid와 matches를 달아 후보에 있는 값만 받는 엄격한 콤보를 만든다. Enter가 후보 밖 텍스트를 invalid로 보내고 앱이 검증 텍스트를 단다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-popups-strict">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>목록에 있는 값만 받는 콤보 박스 만들기</h1>
+      <p class="summary">후보에 있는 값만 받는 콤보를 만든다. <code>allow_custom</code>을 끄면 Enter가 후보 밖 텍스트를 <code>invalid</code>로 보내고, 앱이 검증 텍스트를 칸 아래에 둔다. 라벨이 칸의 텍스트와 정확히 같은 활성 후보는 그대로 고른다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-combo-box.html">콤보 박스</a> · <a class="xref" href="c-text-input.html">한 줄 입력</a></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="g-popups-combo.html">늦게 오는 후보로 콤보 박스 만들기</a></dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head">
+          <h2>만들 것</h2>
+          <p class="lede">나라 이름 칸이다. 후보는 Korea·Japan·Germany·France이고, 후보에 없는 글은 Enter가 받지 않는다.</p>
+        </header>
+        <div class="prose">
+          <p>칸을 치면 앞 글자(ASCII 대소문자 무시)가 같은 후보로 좁혀진다. 후보를 고르면 칸의 텍스트가 그 라벨로 바뀌고 popup이 닫힌다. 후보에 없는 글에서 Enter를 치면 아무것도 확정되지 않고, 앱이 "목록에 있는 나라를 고른다"를 칸 아래에 오류색으로 둔다. France는 선택할 수 없는 후보(<code>enabled = false</code>)라서 ↑↓가 건너뛰고 Enter가 고르지 않는다.</p>
+        </div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>Enter를 쳤을 때의 상태</th><th>콤보가 하는 일</th></tr></thead>
+            <tbody>
+              <tr><td>열려 있고, 강조한 후보가 활성 후보</td><td><code>select(강조한 후보의 key)</code></td></tr>
+              <tr><td>라벨이 칸의 텍스트와 정확히 같은 활성 후보가 있음</td><td><code>select(그 후보의 key)</code></td></tr>
+              <tr><td>위가 다 아니고 후보를 받는 중</td><td>Enter를 삼킨다. 메시지가 없다</td></tr>
+              <tr><td>위가 다 아니고 다 받았음</td><td><code>invalid(칸의 텍스트)</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head">
+          <h2>준비할 것</h2>
+          <p class="lede">편집형 콤보 한 벌이 서 있어야 한다. 이 가이드는 그 위에서 달라지는 부분만 다룬다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="g-popups-combo.html">늦게 오는 후보로 콤보 박스 만들기</a>를 먼저 읽는다. 후보 상태(<code>combo_suggestion_state</code>), 열림·강조·검증 텍스트를 앱이 드는 것, 후보 popup을 frame에 싣는 것, 편집·조합 메시지가 같다.</li>
+            <li>헤더는 <code>luil/luil.h</code> 하나로 받는다. 이 가이드가 쓰는 헤더는 <code>luil/ui/combo_box_element.h</code>와 <code>luil/ui/ui_interaction.h</code>(정책)다.</li>
+            <li>이 가이드의 예제는 컴파일만 확인했다. 후보 popup을 싣는 코드는 앞 가이드의 4단계와 같아 다시 쓰지 않는다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head">
+          <h2>단계</h2>
+          <p class="lede">메시지와 상태를 정하고, 원천과 일치 규칙을 정하고, 메시지를 받고, 콤보와 정책을 짓는다.</p>
+        </header>
+
+        <h3>1. 메시지와 앱 상태를 정한다</h3>
+        <div class="prose"><p>앞 가이드의 메시지에 <code class="free">country_invalid_intent</code> 하나가 더해진다. 후보 밖 텍스트로 Enter를 쳤다는 알림이고, 앱은 이것으로 검증 텍스트를 둔다. 이 예는 후보를 확정하는 <code>commit</code>을 주지 않는다. <code>allow_custom</code>이 거짓이면 <code>commit</code>은 쓰이지 않는다.</p></div>
+        <div class="code tall" data-lang="cpp" data-label="종류·메시지·앱 상태 (직접 작성)" data-compile="pre-strict-head"><script type="text/plain">
+constexpr luil::ui_element_kind kind_country_input { luil::application_element_kind(7) };
+constexpr luil::text_input_target target_country { static_cast<luil::text_input_target>(7) };
+
+struct country_open_intent
+{
+    bool open { false };
+};
+struct country_move_intent
+{
+    std::u8string key {};
+};
+struct country_select_intent
+{
+    std::u8string key {};
+};
+struct country_invalid_intent
+{
+    std::u8string text {};
+};
+struct country_edit_intent
+{
+    luil::text_edit_request request {};
+};
+
+struct country_state
+{
+    luil::text::text_edit_state text {};
+    std::optional<luil::text_composition_event> composition {};
+    luil::combo_suggestion_state suggestions {};
+    std::u8string highlighted {};
+    std::u8string error {};
+    bool open { false };
+};
+</script></div>
+        <script type="text/plain" id="pre-strict-head" data-prelude>
+#include "luil/ui/app_message.h"
+#include "luil/ui/combo_box_element.h"
+#include "luil/ui/ui_interaction.h"
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+namespace sample {
+/*SAMPLE*/
+}
+</script>
+
+        <h3>2. 후보 원천과 일치 규칙을 정한다</h3>
+        <div class="code" data-lang="cpp" data-label="후보 원천과 일치 규칙 (직접 작성)" data-compile="pre-strict-head"><script type="text/plain">
+// 이 앱의 원천은 고정 목록이다. 비동기 원천이라도 상태 다루기는 같다 (begin → accept).
+[[nodiscard]] std::shared_ptr<const std::vector<luil::combo_suggestion>> all_countries()
+{
+    return std::make_shared<const std::vector<luil::combo_suggestion>>(std::vector<luil::combo_suggestion> {
+        { u8"kr", u8"Korea" }, { u8"jp", u8"Japan" }, { u8"de", u8"Germany" }, { u8"fr", u8"France", false } });
+}
+
+// ASCII 대소문자를 가리지 않는 접두어 일치다. 주면 받는 중이든 아니든 언제나 이것으로 거른다.
+[[nodiscard]] bool starts_with_folded(const luil::combo_suggestion& item, const std::u8string_view query)
+{
+    if (query.size() > item.label.size())
+        return false;
+    for (std::size_t index = 0; index < query.size(); ++index)
+    {
+        const auto fold = [](const char8_t c) { return c >= u8'A' && c <= u8'Z' ? static_cast<char8_t>(c - u8'A' + u8'a') : c; };
+        if (fold(item.label[index]) != fold(query[index]))
+            return false;
+    }
+    return true;
+}
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>후보는 <code>combo_suggestion</code>(key, 라벨, 활성 여부)이다. 비활성 후보(<code>enabled = false</code>, 위의 France)는 ↑↓가 건너뛰고 Enter가 고르지 않는다.</li>
+            <li><code>matches</code>는 주면 받는 중이든 아니든 언제나 그것으로 후보를 거른다. 대소문자 무시·초성 검색 같은 앱의 규칙을 여기에 둔다. 안 주면 받는 중에만 칸의 텍스트로 거르고(라벨에 텍스트가 든 것, 대소문자 구분), 다 받은 뒤에는 원천의 답을 그대로 보인다.</li>
+            <li>원천의 일치 규칙과 <code>matches</code>가 같아야 답이 올 때 목록이 덜컥 바뀌지 않는다. 이 예는 원천이 전부를 돌려주고 <code>matches</code>가 좁힌다.</li>
+          </ul>
+        </div>
+
+        <h3>3. handle에서 메시지를 받는다</h3>
+        <div class="code tall" data-lang="cpp" data-label="handle (직접 작성)" data-compile="pre-strict-all"><script type="text/plain">
+void handle(country_state& state, const luil::app_message& message)
+{
+    if (const auto* const open { message.get<country_open_intent>() }; open != nullptr)
+    {
+        state.open = open->open;
+        if (state.open && state.suggestions.items == nullptr)
+        {
+            const std::uint64_t token { luil::begin_combo_query(state.suggestions, state.text.text) };
+            static_cast<void>(luil::accept_combo_suggestions(state.suggestions, token, all_countries()));
+        }
+    }
+    else if (const auto* const move { message.get<country_move_intent>() }; move != nullptr)
+        state.highlighted = move->key;
+    else if (const auto* const select { message.get<country_select_intent>() }; select != nullptr)
+    {
+        for (const luil::combo_suggestion& item : *all_countries())
+            if (item.key == select->key)
+                state.text = { .text = item.label, .caret = item.label.size(), .anchor = item.label.size() };
+        state.error.clear();
+        state.open = false;
+    }
+    else if (const auto* const invalid { message.get<country_invalid_intent>() }; invalid != nullptr)
+        state.error = u8"목록에 있는 나라를 고른다";
+    else if (const auto* const edit { message.get<country_edit_intent>() }; edit != nullptr && edit->request.target == target_country)
+    {
+        luil::apply_text_edit(state.text, edit->request);
+        state.error.clear();
+        state.open = true;
+    }
+}
+</script></div>
+        <script type="text/plain" id="pre-strict-all" data-prelude>
+#include "luil/ui/app_message.h"
+#include "luil/ui/combo_box_element.h"
+#include "luil/ui/ui_interaction.h"
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+namespace sample {
+constexpr luil::ui_element_kind kind_country_input { luil::application_element_kind(7) };
+constexpr luil::text_input_target target_country { static_cast<luil::text_input_target>(7) };
+
+struct country_open_intent
+{
+    bool open { false };
+};
+struct country_move_intent
+{
+    std::u8string key {};
+};
+struct country_select_intent
+{
+    std::u8string key {};
+};
+struct country_invalid_intent
+{
+    std::u8string text {};
+};
+struct country_edit_intent
+{
+    luil::text_edit_request request {};
+};
+
+struct country_state
+{
+    luil::text::text_edit_state text {};
+    std::optional<luil::text_composition_event> composition {};
+    luil::combo_suggestion_state suggestions {};
+    std::u8string highlighted {};
+    std::u8string error {};
+    bool open { false };
+};
+
+[[nodiscard]] std::shared_ptr<const std::vector<luil::combo_suggestion>> all_countries()
+{
+    return std::make_shared<const std::vector<luil::combo_suggestion>>(std::vector<luil::combo_suggestion> {
+        { u8"kr", u8"Korea" }, { u8"jp", u8"Japan" }, { u8"de", u8"Germany" }, { u8"fr", u8"France", false } });
+}
+
+[[nodiscard]] bool starts_with_folded(const luil::combo_suggestion& item, const std::u8string_view query)
+{
+    if (query.size() > item.label.size())
+        return false;
+    for (std::size_t index = 0; index < query.size(); ++index)
+    {
+        const auto fold = [](const char8_t c) { return c >= u8'A' && c <= u8'Z' ? static_cast<char8_t>(c - u8'A' + u8'a') : c; };
+        if (fold(item.label[index]) != fold(query[index]))
+            return false;
+    }
+    return true;
+}
+/*SAMPLE*/
+}
+</script>
+        <div class="prose">
+          <ul>
+            <li>열 때 후보가 아직 없으면 질의를 시작하고 곧바로 답을 넣는다. 원천이 고정 목록이라 동기이지만 <code>begin_combo_query</code>와 <code>accept_combo_suggestions</code>를 거치는 길은 비동기 원천과 같다 (<a class="xref" href="g-popups-combo.html">늦게 오는 후보로 콤보 박스 만들기</a>의 5·6단계). <code>accept_combo_suggestions</code>의 반환값은 이 예에서 쓰지 않는다.</li>
+            <li>후보를 고르면 칸의 텍스트를 그 라벨로 바꾸고(caret과 anchor는 끝), 검증 텍스트를 지우고, 닫는다.</li>
+            <li><code class="free">country_invalid_intent</code>가 오면 검증 텍스트를 둔다. 콤보는 그 텍스트를 칸 아래에 오류색으로 그릴 뿐이다.</li>
+            <li>글을 치면 검증 텍스트를 지우고 연다. 검증 텍스트는 20 논리 픽셀 줄을 더 차지하므로 콤보를 담는 쪽이 그만큼 자리를 준다.</li>
+          </ul>
+        </div>
+
+        <h3>4. 엄격한 콤보를 짓는다</h3>
+        <div class="code" data-lang="cpp" data-label="엄격한 콤보 (직접 작성)" data-compile="pre-strict-all"><script type="text/plain">
+[[nodiscard]] std::unique_ptr<luil::combo_box_element> make_country_combo(const country_state& state)
+{
+    luil::combo_box_config combo {};
+    combo.input.placeholder = u8"나라";
+    combo.suggestions = state.suggestions;
+    combo.highlighted = state.highlighted;
+    combo.validation_message = state.error;
+    combo.open = state.open;
+    combo.allow_custom = false;
+    combo.matches = starts_with_folded;
+    combo.set_open = [](const bool open) { return luil::make_app_action(country_open_intent { open }); };
+    combo.move = [](const std::u8string& key) { return luil::make_app_action(country_move_intent { key }); };
+    combo.select = [](const std::u8string& key) { return luil::make_app_action(country_select_intent { key }); };
+    combo.invalid = [](const std::u8string& text) { return luil::make_app_action(country_invalid_intent { text }); };
+    const luil::text_input_view view { luil::make_text_input_view(state.text, state.composition, target_country) };
+    return std::make_unique<luil::combo_box_element>(luil::ui_element_id { kind_country_input, u8"country" }, view, std::move(combo));
+}
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>allow_custom = false</code>면 Enter가 후보 밖 텍스트를 <code>commit</code>이 아니라 <code>invalid</code>로 보낸다. <code>invalid</code>를 안 주면 후보 밖 Enter는 메시지 없이 끝난다.</li>
+            <li>Enter의 순서는 위 표의 차례다. 라벨이 칸의 텍스트와 정확히 같아야 한다. 이 비교는 대소문자를 가린다(코드에서 확인한 동작). <code>matches</code>가 대소문자를 무시해 "korea"로 "Korea"가 보여도, 강조 없이 Enter를 치면 라벨과 텍스트가 같지 않아 <code>invalid</code>가 나간다.</li>
+            <li>받는 중의 후보는 앞 질의의 것이라 맞는 후보가 아직 없을 수 있다. 그래서 틀렸다고 단정하지 않고 Enter만 삼킨다.</li>
+            <li>보이는 후보는 요소가 build마다 <code>matches</code>로 거른다. 앱이 거른 목록을 따로 들지 않는다.</li>
+            <li>후보 popup을 frame에 싣는 것은 앞 가이드와 같다 (<code>suggestion_popup()</code>).</li>
+          </ul>
+        </div>
+
+        <h3>5. 정책에 편집 대상을 등록한다</h3>
+        <div class="code" data-lang="cpp" data-label="정책 (직접 작성)" data-compile="pre-strict-all"><script type="text/plain">
+// 정책은 콤보 root와 입력 칸(같은 kind, owner만 다르다)을 같은 편집 대상으로 등록한다.
+class country_policy final : public luil::interaction_policy
+{
+public:
+    [[nodiscard]] std::optional<luil::text_input_target> text_target_of(const luil::ui_element_kind kind) const override
+    {
+        return kind == kind_country_input ? std::optional<luil::text_input_target> { target_country } : std::nullopt;
+    }
+
+    [[nodiscard]] luil::input_action make_text_edit_action(const luil::text_edit_request& request) const override
+    {
+        return luil::make_app_action(country_edit_intent { request });
+    }
+};
+</script></div>
+        <div class="prose">
+          <p>콤보 root와 안쪽 텍스트 칸은 같은 kind이고 owner만 다르다(칸의 owner는 root owner에 <code>:input</code>을 붙인 것). 한 kind를 등록하면 둘이 같은 편집 대상이 된다. 이 예는 편집 요청만 앱 메시지로 바꾼다. IME 조합 메시지(<code>make_text_composition_action</code>)도 받으려면 같은 정책에 더 만든다. 조합은 <code>state.composition</code>에 두면 된다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head">
+          <h2>결과 확인</h2>
+          <p class="lede">받는 중의 Enter와 비활성 후보를 건너뛰는 것은 테스트가 잠근다. 후보 밖 텍스트가 <code>invalid</code>로 가는 것과 <code>matches</code>는 테스트가 없다.</p>
+        </header>
+        <div class="prose">
+          <p>위 예제는 <code>-fsyntax-only</code>로 컴파일만 확인했다. 앱에 붙여 돌려 본 것은 아니다. 붙인 뒤에는 다음을 본다.</p>
+          <ul>
+            <li>"ko"를 치면 Korea 하나가 남는다. 강조 없이 Enter를 치면 라벨("Korea")과 칸의 텍스트("ko")가 달라 "목록에 있는 나라를 고른다"가 칸 아래에 선다.</li>
+            <li>↑↓로 Korea를 강조하고 Enter를 치면 칸이 "Korea"가 되고 오류가 사라진다. France는 강조가 건너뛴다.</li>
+            <li>"Korea"를 끝까지 치고 Enter를 쳐도 같은 확정이 된다. 대소문자까지 같아야 한다.</li>
+          </ul>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/combo_box_element_tests.cpp:178-203" data-path="tests/combo_box_element_tests.cpp" data-start="178"><script type="text/plain">
+TEST_CASE("Combo keeps previous candidates for Enter while suggestions load", "[ui][combo][async]")
+{
+    luil::combo_box_config config {};
+    config.allow_custom = false;
+    const auto first { luil::begin_combo_query(config.suggestions, u8"a") };
+    REQUIRE(luil::accept_combo_suggestions(config.suggestions, first,
+        std::make_shared<const std::vector<luil::combo_suggestion>>(std::vector<luil::combo_suggestion> { { u8"ab", u8"ab" } })));
+    static_cast<void>(luil::begin_combo_query(config.suggestions, u8"ab"));
+    config.select = [](const std::u8string& key) { return luil::input_action { luil::app_message { key } }; };
+    bool invalid { false };
+    config.invalid = [&invalid](const std::u8string&) { invalid = true; return luil::input_action {}; };
+    luil::text_input_view value {};
+    value.text = u8"ab";
+    luil::combo_box_element exact { { luil::application_element_kind(0), u8"exact" }, value, config };
+    const auto chosen { exact.on_key({ luil::key_code::enter }) };
+    REQUIRE(invalid == false);
+    REQUIRE(chosen->size() == 1u);
+    REQUIRE(*std::get<luil::app_message>(chosen->front()).get<std::u8string>() == u8"ab");
+    // 앞 후보에 없는 글도 받는 중에는 틀렸다고 보내지 않는다.
+    value.text = u8"zz";
+    luil::combo_box_element pending { { luil::application_element_kind(0), u8"pending" }, value, config };
+    const auto swallowed { pending.on_key({ luil::key_code::enter }) };
+    REQUIRE(swallowed.has_value());
+    REQUIRE(swallowed->empty());
+    REQUIRE(invalid == false);
+}
+</script></div>
+        <div class="prose">
+          <p>이 테스트는 <code>allow_custom = false</code>에서 받는 중이어도 라벨이 칸의 텍스트와 같은 후보가 앞 질의의 후보에 있으면 그것을 고르고, 앞 후보에도 없는 글은 틀렸다고 보내지 않고 Enter만 삼키는 것을 잠근다. 같은 파일의 <code>tests/combo_box_element_tests.cpp:105-139</code>는 비활성 후보(<code>enabled = false</code>)를 PageDown이 건너뛰는 것을 잠근다. 메시지가 안 나가거나 Enter가 아무 일도 하지 않으면 <a class="xref" href="c-combo-box.html#troubleshooting">콤보 박스의 문제 해결 탭</a>을 본다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head">
+          <h2>다음에 볼 것</h2>
+          <p class="lede">늦게 오는 후보와 설정·키 표로 이어진다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="g-popups-combo.html">늦게 오는 후보로 콤보 박스 만들기</a> — 후보 밖 글을 받는 콤보, 비동기 후보, popup 싣기.</li>
+            <li><a class="xref" href="c-combo-box.html#config">콤보 박스의 설정</a> · <a class="xref" href="c-combo-box.html#events">이벤트</a> · <a class="xref" href="c-combo-box.html#keyboard">키보드·접근성</a> — <code>allow_custom</code>·<code>matches</code>와 Enter의 순서, 키 표.</li>
+            <li><a class="xref" href="g-text-input-validate.html">입력 거르기와 숫자 칸 만들기</a> — 텍스트 칸의 검증.</li>
+          </ul>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

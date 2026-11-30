@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>명령표 하나로 단축키 맞추기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — 명령표를 함수 하나로 짓고, 앱 정책의 on_key가 그 표로 키를 맞추고, logic thread가 맞은 명령을 실행하는 길을 만든다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-buttons-commands">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>명령표 하나로 단축키 맞추기</h1>
+      <p class="summary">명령표를 값으로 짓고, input thread의 정책이 그 표로 키를 맞추고, logic thread가 맞은 명령을 실행한다. 다 하면 Ctrl+B 한 번이 명령 id를 담은 메시지 하나가 되어 앱의 실행 코드에 닿는다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-shortcut.html">단축키</a></dd></div>
+        <div><dt>예제 소스</dt><dd><code>examples/demo/palette.cpp</code> · <code>examples/demo_main.cpp</code></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="messaging.html">스레드 경계 메시징</a></dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head">
+          <h2>만들 것</h2>
+          <p class="lede">Ctrl+B로 사이드바를 접고 펴는 앱이다. 명령 팔레트에서 같은 명령을 골라도 같은 코드가 돈다.</p>
+        </header>
+        <div class="prose">
+          <p>macOS에서는 Command+B다. 키 하나가 지나가는 길은 세 토막이다.</p>
+        </div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>순서</th><th>누가</th><th>하는 일</th></tr></thead>
+            <tbody>
+              <tr><td>1</td><td>사용자</td><td>Ctrl+B를 누른다. 또는 팔레트에서 "사이드바 접기·펴기"를 고른다.</td></tr>
+              <tr><td>2</td><td>input thread</td><td>안쪽 소비자가 모두 거절한 키가 정책의 <code>on_key</code>에 닿는다. 앱이 <code>match_command</code>로 명령표와 견주고, 맞으면 명령 id를 담은 메시지 하나를 낸다.</td></tr>
+              <tr><td>3</td><td>logic thread</td><td>앱의 <code>handle</code>이 메시지를 받아 id로 갈라 실행한다.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout key"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">판정은 input thread, 실행은 logic thread</span><code>on_key</code>는 input thread에서 불려 앱 상태를 읽지 못한다. 그래서 판정에 쓰는 표는 정적인 값이고, 맞은 id를 메시지로 보낸다. 지금 할 일이 있는지는 실행하는 logic thread가 본다.</div></div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head">
+          <h2>준비할 것</h2>
+          <p class="lede">헤더 셋, 명령 id를 담는 메시지 하나, 주 단축키 수정자를 알고 시작한다.</p>
+        </header>
+        <ul>
+          <li>헤더: <code>luil/ui/commands.h</code>(명령표와 <code>match_command</code>), <code>luil/ui/undo_commands.h</code>(실행 취소·다시 실행 명령), <code>luil/ui/ui_interaction.h</code>(<code>interaction_policy</code>).</li>
+          <li>앱 메시지: 명령 id를 담는 intent 하나. 데모의 이름은 <code>palette_run_intent</code>다 (<code>examples/demo/palette.h</code>).</li>
+          <li><code>key_chord</code>의 <code>control</code>은 물리 Ctrl이 아니라 주 단축키 수정자다. Windows·Android는 Ctrl, macOS·iOS는 Command다. 그래서 <code>{ key_b, true }</code> 하나가 Ctrl+B와 Command+B를 함께 뜻한다 (<a class="xref" href="c-shortcut.html#overview">단축키 개요</a>).</li>
+          <li>이 가이드는 <code>examples/demo</code>의 코드를 그대로 따라간다. 팔레트 UI는 <a class="xref" href="g-buttons-palette.html">명령 팔레트 만들기</a>가 다룬다.</li>
+        </ul>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head">
+          <h2>단계</h2>
+          <p class="lede">명령표를 짓고, 정책에서 맞추고, logic thread에서 실행한다.</p>
+        </header>
+
+        <h3>1. 명령표를 짓는 함수를 만든다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/palette.cpp:45-62" data-path="examples/demo/palette.cpp" data-start="45"><script type="text/plain">
+    namespace {
+        // 판정용 표와 보이는 표가 같은 목록이고 실행 취소 두 항목의 글과 켜짐만 다르다.
+        [[nodiscard]] std::vector<luil::app_command> commands_with(luil::undo_command_state undo)
+        {
+            std::vector<luil::app_command> commands {};
+            for (const page_entry& page : pages)
+                commands.push_back({ .id = u8"page:" + std::u8string { page.key }, .label = u8"페이지 열기: " + std::u8string { page.label } });
+            commands.push_back({ .id = u8"view.sidebar", .label = u8"사이드바 접기·펴기", .shortcut = { luil::key_code::key_b, true } });
+            for (luil::app_command& command : luil::make_undo_commands(std::move(undo)))
+                commands.push_back(std::move(command));
+            return commands;
+        }
+    }
+
+    std::vector<luil::app_command> palette_commands()
+    {
+        return commands_with({});
+    }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>명령 하나는 <code>app_command</code>다. <code>id</code>는 실행할 때 갈라 쓰는 키, <code>label</code>은 보이는 이름, <code>shortcut</code>은 기본 단축키다. 범위(<code>scope</code>)는 기본이 <code>window</code>이고 켜짐(<code>enabled</code>)은 기본이 켜짐이다. 필드 전체는 <a class="xref" href="c-shortcut.html#config">단축키 설정</a>에 있다.</li>
+            <li>단축키는 지정 초기화로 준다. <code>{ luil::key_code::key_b, true }</code>가 Ctrl+B다.</li>
+            <li>단축키 없는 명령(페이지 열기)도 같은 표에 둔다. 명령 팔레트가 같은 표를 쓰기 때문이다.</li>
+            <li><code>make_undo_commands</code>가 실행 취소(Ctrl+Z)와 다시 실행(Ctrl+Y, 추가로 Ctrl+Shift+Z) 명령 둘을 지어 준다. id는 <code>undo_command_id</code>와 <code>redo_command_id</code>다.</li>
+            <li><code>palette_commands()</code>가 판정에 쓰는 표다. <code>commands_with({})</code>라서 실행 취소 둘을 모두 켠다. 팔레트에 보이는 표는 <code>commands_with(undo)</code>로 같은 목록을 지으면서 실행 취소 두 항목의 텍스트와 켜짐만 상태에 맞춘다.</li>
+            <li>판정용 표에서 꺼진 명령은 <code>match_command</code>가 건너뛴다. 그래서 판정표는 둘 다 켜 두고, 빈 stack에서 Ctrl+Z가 맞아도 실행하는 쪽이 할 일이 없다고 보고 끝낸다.</li>
+          </ul>
+        </div>
+
+        <h3>2. 정책의 <code>on_key</code>에서 키를 맞춘다</h3>
+        <div class="walk side">
+          <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1451-1465" data-path="examples/demo_main.cpp" data-start="1451"><script type="text/plain">
+            [[nodiscard]] std::vector<luil::input_action> on_key(const luil::ui_tree* tree, const luil::key_pressed_event& event, const luil::interaction_snapshot& snapshot) override
+            {
+                // 읽기 전용 안내 칸에 초점이 있는 채 닿은 Ctrl+Z·Ctrl+Y다. 칸이 삼키지 않고 넘긴 키를 기본 페이지가 센다.
+                if (const auto undo { readonly_undo_key_of(event, snapshot, kind_link_view_input) }; undo.has_value())
+                    return { luil::make_app_action(*undo) };
+                // 팔레트를 여는 단축키와 팔레트 명령의 단축키(Ctrl+B)다. 팔레트에 보이는 단축키 열과 같은 명령표로 맞춘다.
+                if (luil::chord_of(event) == palette_shortcut)
+                    return { luil::make_app_action(palette_open_intent {}) };
+                // 검사기를 켜고 끈다. 검사기 페이지의 단추와 같은 메시지다.
+                if (luil::chord_of(event) == inspector_shortcut)
+                    return { luil::make_app_action(inspector_command_intent { inspector_command::toggle }) };
+                if (const auto id { luil::match_command(palette_commands(), event, luil::command_scope::window) }; id.has_value())
+                    return { luil::make_app_action(palette_run_intent { *id }) };
+                return tabs_page::route_key(tree, event);
+            }
+</script></div>
+          <ol class="walk-steps-src">
+            <li data-lines="1453-1455" data-title="데모만의 갈래">읽기 전용 안내 칸이 삼키지 않고 넘긴 Ctrl+Z·Ctrl+Y를 데모가 앱 메시지로 받는 갈래다. 이 가이드와는 상관이 없다.</li>
+            <li data-lines="1456-1461" data-title="고정 단축키 둘">팔레트를 여는 Ctrl+Shift+P와 검사기를 켜는 Ctrl+Shift+I는 표에 넣지 않고 <code>chord_of(event)</code>로 직접 견준다.</li>
+            <li data-lines="1462-1463" data-title="명령표로 맞추기">판정용 표를 <code>command_scope::window</code> 범위로 맞춘다. 맞으면 id를 담은 메시지 하나를 낸다.</li>
+            <li data-lines="1464" data-title="맞지 않으면 넘기기">표에 없는 키는 데모의 다음 라우팅(탭 페이지의 단축키)으로 넘긴다.</li>
+          </ol>
+        </div>
+        <div class="prose">
+          <ul>
+            <li><code>on_key</code>는 <strong>안쪽 소비자가 모두 거절한 키만</strong> 받는다. 텍스트 칸이 먹은 키, 열린 메뉴가 삼킨 키, 포커스 버튼이 실행한 Space·Enter는 오지 않는다 (<a class="xref" href="c-shortcut.html#keyboard">키 처리 순서</a>).</li>
+            <li>수식 키는 <strong>정확히</strong> 견준다. Ctrl+Z와 Ctrl+Shift+Z는 서로 맞지 않는다. 주 단축키를 맡지 않은 물리 수정자(macOS의 Control, Windows의 Win 키)가 섞여도 다른 조합이다.</li>
+          </ul>
+        </div>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl"><code>chord_of(event) == chord</code>는 <code>match_command</code>보다 느슨하다</span><code>chord_of</code>는 meta와 여분 수정자를 담지 않는다. 데모의 팔레트 단축키 비교가 이 꼴이라 macOS에서 Control+Command+Shift+P도 팔레트를 연다. 코드로 읽은 결론이고 Mac에서 돌려 보지는 않았다. 정확히 맞추려면 그 조합도 명령표에 넣어 <code>match_command</code>로 맞춘다.</div></div>
+
+        <h3>3. logic thread에서 id로 갈라 실행한다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:671-684" data-path="examples/demo_main.cpp" data-start="671"><script type="text/plain">
+                // 명령 팔레트에서 고른 명령이다. 팔레트는 무엇을 골랐는지만 알리고 실행은 셸이 한다 — 단축키(Ctrl+B)와 같은
+                // 메시지라 두 길이 갈라지지 않는다.
+                if (const auto* const run { message.get<palette_run_intent>() }; run != nullptr)
+                {
+                    if (run->id.starts_with(u8"page:"))
+                        handle(luil::app_message { navigate_intent { run->id.substr(5) } });
+                    else if (run->id == u8"view.sidebar")
+                        handle(luil::app_message { sidebar_toggle_intent {} });
+                    else if (run->id == luil::undo_command_id && page_ == page_workbench)
+                        static_cast<void>(workbench_.handle(luil::app_message { workbench_undo_intent {} }));
+                    else if (run->id == luil::redo_command_id && page_ == page_workbench)
+                        static_cast<void>(workbench_.handle(luil::app_message { workbench_redo_intent {} }));
+                    return;
+                }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>이 갈래는 logic thread의 <code>handle</code> 안이다. 상태를 바꾸는 일은 여기서만 한다.</li>
+            <li>팔레트에서 고른 명령도 같은 <code>palette_run_intent</code>를 낸다. 팔레트는 무엇을 골랐는지만 알리고 실행은 셸이 하므로 단축키와 팔레트, 두 길이 갈라지지 않는다.</li>
+            <li>id가 <code>page:</code>로 시작하면 페이지 이동, <code>view.sidebar</code>면 사이드바 토글이다. 실행 취소와 다시 실행은 <code>undo_command_id</code>·<code>redo_command_id</code>로 갈라 변경 작업대 페이지에서만 처리한다.</li>
+            <li>새 명령을 더하려면 명령표에 한 줄, 이 갈래에 한 가지를 더한다. 단축키와 팔레트가 둘 다 그 명령을 알게 된다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head">
+          <h2>결과 확인</h2>
+          <p class="lede">판정 규칙은 테스트가 잠그고, 데모의 실행 갈래는 코드로 읽은 결론이다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>해 볼 것</th><th>보여야 하는 것</th><th>근거</th></tr></thead>
+            <tbody>
+              <tr><td>데모에서 Ctrl+B</td><td>사이드바가 접히고, 한 번 더 누르면 펴진다. <code>view.sidebar</code>가 <code>sidebar_toggle_intent</code>가 되고 그 메시지가 접힘 상태를 뒤집는다.</td><td><code>palette.cpp:52</code> · <code>demo_main.cpp:677</code> · <code>demo_main.cpp:599</code>. 데모를 돌려 눌러 본 것은 아니다.</td></tr>
+              <tr><td>변경 작업대 페이지에서 Ctrl+Z</td><td><code>workbench_undo_intent</code>가 간다. 다른 페이지에서는 아무 일도 하지 않는다.</td><td><code>demo_main.cpp:679</code>. 코드로 읽은 결론이다.</td></tr>
+              <tr><td>Ctrl+S 명령에 Windows 키를 섞어 누름</td><td>맞지 않는다. macOS에서 Command+S는 맞고 Control+S는 맞지 않는다.</td><td>아래 테스트</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/command_tests.cpp:43-72" data-path="tests/command_tests.cpp" data-start="43"><script type="text/plain">
+TEST_CASE("Command matching uses the platform primary shortcut modifier", "[ui][commands]")
+{
+    const std::vector<luil::app_command> commands { { u8"save", u8"Save", { luil::key_code::key_s, true } } };
+
+    // Windows: Ctrl이 주 단축키다. Windows 키가 섞이면 다른 조합이다.
+    luil::key_pressed_event windows { luil::key_code::key_s, true };
+    REQUIRE(luil::match_command(commands, windows, luil::command_scope::window) == u8"save");
+    windows.meta = true;
+    REQUIRE(luil::match_command(commands, windows, luil::command_scope::window).has_value() == false);
+
+    // Android: 주 역할을 Ctrl이 맡는다고 명시한다. Meta가 섞이면 다른 조합이다.
+    luil::key_pressed_event android { luil::key_code::key_s, true };
+    android.primary_shortcut = true;
+    REQUIRE(luil::match_command(commands, android, luil::command_scope::window) == u8"save");
+    android.meta = true;
+    REQUIRE(luil::match_command(commands, android, luil::command_scope::window).has_value() == false);
+
+    // macOS: Command가 주 단축키다. Command+S가 Ctrl+S 명령이고, Control+S는 다른 조합이다.
+    luil::key_pressed_event command { luil::key_code::key_s, false };
+    command.meta = true;
+    command.primary_shortcut = true;
+    REQUIRE(luil::match_command(commands, command, luil::command_scope::window) == u8"save");
+    REQUIRE(luil::chord_of(command) == luil::key_chord { luil::key_code::key_s, true });
+    luil::key_pressed_event control { luil::key_code::key_s, true };
+    control.primary_shortcut = false;
+    REQUIRE(luil::match_command(commands, control, luil::command_scope::window).has_value() == false);
+    REQUIRE(luil::chord_of(control) == luil::key_chord { luil::key_code::key_s, false });
+    command.control = true;
+    REQUIRE(luil::match_command(commands, command, luil::command_scope::window).has_value() == false);
+}
+</script></div>
+        <div class="prose">
+          <p>플랫폼마다 주 단축키가 다르다는 것을 한 표로 잠근 테스트다. Windows는 Ctrl이 주 단축키라 Windows 키가 섞이면 다른 조합이다. Android도 같다. macOS는 Command가 주 단축키라 <code>chord_of</code>가 Command+S를 Ctrl+S 조합으로 돌려준다.</p>
+          <p>키를 눌러도 아무 일이 없으면 <a class="xref" href="c-shortcut.html#troubleshooting">단축키 문제 해결</a>을 본다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head">
+          <h2>다음에 볼 것</h2>
+          <p class="lede">같은 표로 범위를 가르고, 툴팁과 팔레트를 짓고, 사용자가 키를 다시 정하게 한다.</p>
+        </header>
+        <ul>
+          <li><a class="xref" href="g-buttons-scope.html">단축키 범위 고르고 자동 반복 거르기</a> — 같은 조합을 편집기와 창에서 다르게 쓴다.</li>
+          <li><a class="xref" href="g-buttons-tooltips.html">명령표에서 툴팁과 메뉴 줄 짓기</a> — 보이는 단축키와 실제 키가 어긋나지 않게 한다.</li>
+          <li><a class="xref" href="g-buttons-palette.html">명령 팔레트 만들기</a> — 같은 표를 검색 칸으로 고른다.</li>
+          <li><a class="xref" href="g-buttons-rebind.html">단축키를 사용자가 다시 정하게 하기</a></li>
+          <li><a class="xref" href="g-menus-commands.html">명령표에서 항목과 단축키 열 짓기</a> — 메뉴 줄을 같은 표에서 짓는다.</li>
+          <li><a class="xref" href="c-shortcut.html#config">단축키 설정</a> · <a class="xref" href="c-shortcut.html#keyboard">키보드·접근성</a> · <a class="xref" href="c-shortcut.html#platforms">플랫폼</a></li>
+          <li><a class="xref" href="undo.html#s8">앱 수준 실행 취소의 명령표와 키 경로</a> · <a class="xref" href="input.html#s5">키 라우팅</a></li>
+        </ul>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

@@ -1,0 +1,403 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>실행 취소 토스트 만들기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — 계속 남는 토스트(duration 0)에 실행 취소 버튼 하나를 달고, 한 번의 누름이 토스트를 지우는 메시지와 확인 토스트를 띄우는 요청을 함께 내게 만든다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-notifications-undo">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>실행 취소 토스트 만들기</h1>
+      <p class="summary">지운 뒤에도 계속 남는 토스트에 "실행 취소" 버튼 하나를 단다. 한 번 누르면 메시지 둘이 나가 그 토스트를 지우고 확인 토스트를 띄운다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-toast.html">토스트</a> · <a class="xref" href="c-button.html">버튼</a> · <a class="xref" href="c-stack.html">스택</a></dd></div>
+        <div><dt>예제 소스</dt><dd><code>examples/demo/common.h</code> · <code>examples/demo/toasts_page.h</code> · <code>examples/demo/toasts_page.cpp</code></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="g-notifications-toast.html">사라지는 토스트 만들기</a></dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head">
+          <h2>만들 것</h2>
+          <p class="lede">"실행 취소가 있는 토스트" 버튼을 누르면 사라지지 않는 토스트가 뜨고, 그 토스트의 "실행 취소"를 누르면 지워지며 확인 토스트가 3초 동안 뜬다.</p>
+        </header>
+        <figure class="c-preview g-preview"><img data-preview="toast" alt="한 줄짜리 토스트. 왼쪽에 체크 표시가 든 원 글리프와 '저장했습니다', 오른쪽 끝에 회색 '되돌리기' 버튼이 있다. 바탕은 옅은 회색이고 회색 테두리가 둘렸다" width="320" height="180"></figure>
+        <div class="prose">
+          <p>그림은 토스트 컴포넌트의 미리보기다. 이 가이드의 토스트는 글리프가 정보이고, 텍스트가 "항목을 지웠습니다."이고, 버튼 이름이 "실행 취소"라는 점이 다르다. 데스크톱 데모의 토스트 페이지가 이 동작을 보인다.</p>
+          <ul>
+            <li>"실행 취소가 있는 토스트" 버튼을 누르면 오른쪽 아래에 "항목을 지웠습니다." 토스트가 뜬다. 시간이 지나도 흐려지지 않는다.</li>
+            <li>토스트 오른쪽 끝의 "실행 취소" 버튼을 누르면 그 토스트가 지워지고, "되돌렸습니다." 성공 토스트가 3초 동안 떴다 사라진다.</li>
+          </ul>
+          <p>한 번의 누름이 메시지 둘을 낸다. 하나는 그 id의 토스트를 지우는 메시지이고, 하나는 확인 토스트를 띄우는 요청이다. 앱이 둘을 logic thread에서 차례로 받는다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head">
+          <h2>준비할 것</h2>
+          <p class="lede">시간 토스트의 골격을 먼저 세운다. 이 가이드는 그 위에서 항목마다 수명을 들게 하고 동작 버튼을 더한다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="g-notifications-toast.html">사라지는 토스트 만들기</a>를 끝낸 앱이다. 항목 목록, <code>handle</code>의 더하기 갈래, <code>next_tick</code>·<code>tick</code>의 지우기, 쌓음을 창 전체 위에 얹는 길이 이미 있어야 한다.</li>
+            <li>메시지 형식 둘이 필요하다. 토스트를 띄우자는 요청과, 그 id의 토스트를 지우라는 되돌림이다.</li>
+            <li>수명을 요청에서 항목으로, 항목에서 <code>toast_config</code>로 같은 값으로 나른다. 흐려짐과 지우기가 한 값을 쓰게 하려는 것이다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head">
+          <h2>단계</h2>
+          <p class="lede">수명을 싣는 요청을 정하고, 계속 남는 토스트를 요청하고, 지우기와 예고가 그것을 건너뛰게 하고, 동작을 달고, 되돌림을 받는다.</p>
+        </header>
+
+        <h3>1. 요청에 수명을 싣는다</h3>
+        <div class="prose"><p>요청 메시지가 보일 시간(<code>duration</code>)을 나른다. 기본은 3000ms이고, 0이면 계속 남는 토스트다. 앱 상태의 항목도 같은 값을 든다. 시간 토스트에서는 상수 하나가 두 곳에 적혔지만, 이제 항목이 값을 들고 두 쪽이 그것을 읽는다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/common.h:237-245" data-path="examples/demo/common.h" data-start="237"><script type="text/plain">
+    // 토스트를 하나 띄우자는 요청이다.
+    // 어느 페이지에서든 보낼 수 있고 토스트 목록은 토스트 페이지가 소유한다.
+    struct toast_request_intent
+    {
+        std::u8string text {};
+        luil::toast_severity severity { luil::toast_severity::info };
+        // 0이면 계속 남는 토스트다.
+        std::chrono::milliseconds duration { 3000 };
+    };
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/toasts_page.h:159-166" data-path="examples/demo/toasts_page.h" data-start="159"><script type="text/plain">
+        struct toast_entry
+        {
+            std::u8string id {};
+            std::u8string text {};
+            luil::toast_severity severity { luil::toast_severity::info };
+            std::chrono::steady_clock::time_point shown_at {};
+            std::chrono::milliseconds duration { 0 };
+        };
+</script></div>
+        <div class="prose"><p>요청을 받는 <code>handle</code>의 갈래는 요청의 세 값을 그대로 <code>push</code>에 넘긴다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/toasts_page.cpp:171-175" data-path="examples/demo/toasts_page.cpp" data-start="171"><script type="text/plain">
+        if (const auto* const request { message.get<toast_request_intent>() }; request != nullptr)
+        {
+            push(request->text, request->severity, request->duration);
+            return true;
+        }
+</script></div>
+
+        <h3>2. 계속 남는 토스트를 요청하는 버튼을 단다</h3>
+        <div class="prose"><p>버튼의 왼쪽 누름이 <code>duration</code>을 0으로 실은 요청을 낸다. 한 줄에 버튼 하나를 담으려고 가로 stack에 <code>add_fit</code>으로 넣는다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/toasts_page.cpp:343-353" data-path="examples/demo/toasts_page.cpp" data-start="343"><script type="text/plain">
+        // 액션 버튼이 있는 계속 남는 토스트다 (duration 0).
+        page.begin_card(u8"계속 남는 토스트", u8"동작 단추가 있는 토스트는 저절로 사라지지 않습니다.");
+        auto sticky { std::make_unique<luil::text_button_element>(luil::ui_element_id { kind_toast_trigger, u8"sticky" }, luil::text_button_config { .text = u8"실행 취소가 있는 토스트" }) };
+        sticky->set_cursor(luil::ui_cursor::hand);
+        sticky->set_action(luil::ui_trigger::left_click, luil::make_message_action(toast_request_intent { u8"항목을 지웠습니다.", luil::toast_severity::info, std::chrono::milliseconds { 0 } }));
+        luil::stack_config sticky_row_config {};
+        sticky_row_config.direction = luil::stack_direction::row;
+        auto sticky_row { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"toast-sticky-row" }, sticky_row_config) };
+        sticky_row->add_fit(std::move(sticky));
+        page.add(std::move(sticky_row), luil::text_button_height);
+        page.end_card();
+</script></div>
+
+        <h3>3. 더하기·지우기·만료 예고가 수명을 읽게 한다</h3>
+        <div class="prose"><p>세 함수가 항목의 <code>duration</code>을 읽는다. 0인 항목은 지우지 않고, 만료 예고에서도 건너뛴다. 그래서 계속 남는 토스트만 있으면 <code>next_expiry</code>는 값을 답하지 않는다. 다른 예고도 없으면 시간 경로가 잠든다.</p></div>
+        <div class="walk side">
+          <div class="code" data-lang="cpp" data-src="examples/demo/toasts_page.cpp:257-293" data-path="examples/demo/toasts_page.cpp" data-start="257"><script type="text/plain">
+    void toasts_page::push(std::u8string text, const luil::toast_severity severity, const std::chrono::milliseconds duration)
+    {
+        prune();
+        toast_entry entry {};
+        entry.id = u8"toast-" + to_u8(++next_id_);
+        entry.text = std::move(text);
+        entry.severity = severity;
+        entry.shown_at = std::chrono::steady_clock::now();
+        entry.duration = duration;
+        toasts_.push_back(std::move(entry));
+    }
+
+    void toasts_page::prune()
+    {
+        // 만료된 토스트를 지운다.
+        // 만료 시각은 next_expiry가 driver의 next_tick으로 예고하므로
+        // 메시지가 없어도 그 시각의 tick이 이 함수를 불러 목록이 실제로 준다.
+        const std::chrono::steady_clock::time_point now { std::chrono::steady_clock::now() };
+        std::erase_if(toasts_, [now](const toast_entry& entry) { return entry.duration.count() > 0 && now >= entry.shown_at + entry.duration; });
+    }
+
+    std::optional<std::chrono::steady_clock::time_point> toasts_page::next_expiry() const
+    {
+        // 풍선 상태 label이 이번 frame의 대상 자리와 다르면 지금 한 frame을 더 짓는다.
+        if (tip_relabel_)
+            return std::chrono::steady_clock::now();
+        std::optional<std::chrono::steady_clock::time_point> next {};
+        for (const toast_entry& entry : toasts_)
+        {
+            if (entry.duration.count() == 0)
+                continue;
+            const std::chrono::steady_clock::time_point at { entry.shown_at + entry.duration };
+            if (next.has_value() == false || at < *next)
+                next = at;
+        }
+        return next;
+    }
+</script></div>
+          <ol class="walk-steps-src">
+            <li data-lines="257-267" data-title="더하기">먼저 지울 것을 지우고 끝에 더한다. 항목마다 <code>duration</code>을 든다.</li>
+            <li data-lines="269-276" data-title="지우기">시간이 다 된 것만 지운다. <code>duration</code> 0인 토스트는 남는다.</li>
+            <li data-lines="278-293" data-title="다음 만료 예고">계속 남는 토스트를 건너뛰고 가장 이른 만료 시각을 답한다. 맨 앞의 <code class="free">tip_relabel_</code> 갈래는 데모의 티칭 팁을 위한 것이라 이 가이드와 무관하다.</li>
+          </ol>
+        </div>
+        <div class="prose"><p>데모의 셸이 이 둘을 <code>logic_driver</code>의 <code>next_tick</code>과 <code>tick</code>에 잇는다. 셸은 다른 예고(사이드바 접힘, 페이지 전환 등)도 함께 다뤄 그중 가장 이른 것을 답한다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1049-1051,1062-1064" data-path="examples/demo_main.cpp" data-start="1049"><script type="text/plain">
+            [[nodiscard]] std::optional<std::chrono::steady_clock::time_point> next_tick() override
+            {
+                std::optional<std::chrono::steady_clock::time_point> next { toasts_.next_expiry() };
+⋯@1062
+            void tick(const std::chrono::steady_clock::time_point now) override
+            {
+                toasts_.prune();
+</script></div>
+
+        <h3>4. 계속 남는 토스트에 동작을 달아 쌓음을 짓는다</h3>
+        <div class="prose"><p><code>action_label</code>과 <code>action</code>을 함께 주면 오른쪽 끝에 버튼이 선다. 하나만 주면 버튼이 만들어지지 않는다. 데모는 <code>duration</code> 0인 토스트에만 단다. 사라지는 토스트에는 누를 틈을 두지 않는다는 선택이다.</p></div>
+        <div class="walk side">
+          <div class="code" data-lang="cpp" data-src="examples/demo/toasts_page.cpp:555-589" data-path="examples/demo/toasts_page.cpp" data-start="555"><script type="text/plain">
+    std::unique_ptr<luil::ui_element> toasts_page::make_toast_stack() const
+    {
+        if (toasts_.empty())
+            return nullptr;
+
+        luil::toast_stack_config config {};
+        config.owner = u8"toasts";
+        config.corner = luil::toast_corner::bottom_right;
+        config.maximum_count = 4;
+        std::vector<luil::toast_config> toasts {};
+        for (const toast_entry& entry : toasts_)
+        {
+            luil::toast_config toast {};
+            toast.id = entry.id;
+            toast.text = entry.text;
+            toast.severity = entry.severity;
+            toast.shown_at = entry.shown_at;
+            toast.duration = entry.duration;
+            // 계속 남는 토스트만 액션 버튼을 갖는다.
+            //  - 흐려져 보이지 않는 토스트의 버튼이 눌리는 유령을 만들지 않는다.
+            if (entry.duration.count() == 0)
+            {
+                const std::u8string id { entry.id };
+                toast.action_label = u8"실행 취소";
+                toast.action = [id](const luil::ui_action_context&) -> std::vector<luil::input_action> {
+                    return {
+                        luil::make_app_action(toast_undo_intent { id }),
+                        luil::make_app_action(toast_request_intent { u8"되돌렸습니다.", luil::toast_severity::success }),
+                    };
+                };
+            }
+            toasts.push_back(std::move(toast));
+        }
+        return std::make_unique<luil::toast_stack_element>(std::move(config), std::move(toasts));
+    }
+</script></div>
+          <ol class="walk-steps-src">
+            <li data-lines="560-563" data-title="쌓음 설정">오른쪽 아래, 넷까지.</li>
+            <li data-lines="573-575" data-title="동작은 계속 남는 토스트에만">라이브러리는 만료 시각이 지난 누름을 이미 무시하지만(<code>toast_element.cpp:35-46</code>), 흐려지는 300ms 동안은 버튼이 그대로 눌린다.</li>
+            <li data-lines="576-584" data-title="한 누름, 메시지 둘">되돌리기와 확인 토스트 요청을 함께 낸다. 동작은 input thread에서 불리고 두 메시지가 차례로 logic thread에 간다.</li>
+          </ol>
+        </div>
+        <div class="prose">
+          <ul>
+            <li>동작은 id를 값으로 잡는다. 동작은 불변 tree 안에 저장되어 input thread에서 불리므로, 앱 상태를 참조로 잡지 않고 값으로 잡는다.</li>
+            <li>확인 토스트의 요청은 <code>duration</code>을 비워 기본 3000ms로 둔다. 확인은 저절로 사라지고, 되돌릴 수 있는 쪽만 계속 남는다.</li>
+          </ul>
+        </div>
+
+        <h3>5. handle에서 되돌림을 받는다</h3>
+        <div class="prose"><p>되돌림 메시지가 오면 그 id의 항목을 목록에서 뺀다. 다음 frame에 쌓음이 그 토스트 없이 지어진다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/toasts_page.cpp:243-253" data-path="examples/demo/toasts_page.cpp" data-start="243"><script type="text/plain">
+        if (const auto* const undo { message.get<toast_undo_intent>() }; undo != nullptr)
+        {
+            for (auto position = toasts_.begin(); position != toasts_.end(); ++position)
+            {
+                if (position->id != undo->id)
+                    continue;
+                toasts_.erase(position);
+                break;
+            }
+            return true;
+        }
+</script></div>
+        <div class="callout"><i class="ci" aria-hidden="true">&#xEA74;</i><div><span class="ttl">데모의 "실행 취소"는 토스트만 지운다</span>데모에는 되돌릴 데이터가 없어서 이 갈래가 토스트를 지우기만 한다. 지운 항목을 되살리는 앱은 같은 갈래에서 앱 상태도 복원한다. 되돌리기의 한 걸음을 메시지 쌍으로 정의하고 stack으로 쌓는 법은 <a class="xref" href="undo.html">앱 수준 실행 취소</a>에 있다.</div></div>
+
+        <h3>6. 같은 틀로 닫기 버튼을 만든다</h3>
+        <div class="prose"><p>토스트에는 닫기 버튼도 밀어 닫기도 없다. 계속 남는 토스트를 닫게 하려면 동작 버튼을 "닫기"로 쓴다. 저장소에 이 꼴의 예제가 없어 직접 썼다. 4단계와 같은 틀에서 메시지가 하나이고 앱 상태에서 그 id를 빼는 것이 전부다.</p></div>
+        <div class="code" data-lang="cpp" data-label="닫기 버튼처럼 쓰는 동작 (직접 작성)" data-compile="pre-close"><script type="text/plain">
+struct toast_close_intent
+{
+    std::u8string id {};
+};
+
+struct toast_entry
+{
+    std::u8string id {};
+    std::u8string text {};
+    luil::ui_severity severity { luil::ui_severity::info };
+};
+
+struct app_state
+{
+    std::vector<toast_entry> toasts {};
+};
+
+bool handle(app_state& state, const luil::app_message& message)
+{
+    if (const auto* const close { message.get<toast_close_intent>() }; close != nullptr)
+    {
+        std::erase_if(state.toasts, [&close](const toast_entry& entry) { return entry.id == close->id; });
+        return true;
+    }
+    return false;
+}
+
+// 토스트에는 닫기 버튼이 없다. 계속 남는 토스트(duration 0)의 동작 버튼을 "닫기"로 쓴다.
+[[nodiscard]] std::unique_ptr<luil::ui_element> make_toasts(const app_state& state)
+{
+    if (state.toasts.empty())
+        return nullptr;
+    luil::toast_stack_config config {};
+    config.owner = u8"toasts";
+    config.corner = luil::toast_corner::top_right;
+    std::vector<luil::toast_config> toasts {};
+    for (const toast_entry& entry : state.toasts)
+    {
+        luil::toast_config toast {};
+        toast.id = entry.id;
+        toast.text = entry.text;
+        toast.severity = entry.severity;
+        toast.duration = std::chrono::milliseconds { 0 };
+        toast.action_label = u8"닫기";
+        toast.action = luil::make_message_action(toast_close_intent { entry.id });
+        toasts.push_back(std::move(toast));
+    }
+    return std::make_unique<luil::toast_stack_element>(std::move(config), std::move(toasts));
+}
+</script></div>
+        <script type="text/plain" id="pre-close" data-prelude>
+#include "luil/ui/toast_element.h"
+#include <algorithm>
+#include <chrono>
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
+namespace sample {
+/*SAMPLE*/
+}
+</script>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">키보드로는 누를 수 없다</span>토스트 동작 버튼은 Tab 자리가 아니다. 스스로 사라지는 알림에 포커스가 얹히면 그 포커스가 증발하기 때문이다. 키보드 사용자에게 꼭 필요한 동작은 <a class="xref" href="g-notifications-info-bar.html">인포 바 만들기</a>나 화면의 다른 자리에도 둔다. 보조 기술 tree에는 버튼으로 서서 Invoke로 누를 수 있다.</div></div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head">
+          <h2>결과 확인</h2>
+          <p class="lede">버튼과 수명의 규칙은 토스트의 테스트가 잠근다. 이 데모의 앱 쪽 흐름(더하기·지우기·되돌림)을 잠그는 테스트는 저장소에 없다.</p>
+        </header>
+        <div class="prose">
+          <p>이 문서를 쓰면서 데스크톱 데모를 실행해 보지는 않았다. 아래는 코드와 테스트에서 확인한 것이다.</p>
+          <ul>
+            <li>"실행 취소가 있는 토스트"를 누르면 <code>duration</code> 0인 토스트가 선다. 이 토스트는 불투명도가 늘 1이고 다시 그릴 예고도 없다. 테스트는 999시간 뒤에도 불투명도가 1임을 잠근다("A toast fades only near the end of its duration"의 sticky 갈래, "A timed toast announces its fade as the next update").</li>
+            <li>버튼은 <code>action_label</code>과 <code>action</code>이 둘 다 있을 때만 생긴다. 하나만 있으면 버튼이 없다. 아래 첫째 테스트가 이 규칙을 잠근다.</li>
+            <li>만료 시각이 지난 시간 토스트의 버튼을 눌러도 동작이 아무것도 내지 않는다. 앱이 목록에서 지우기 전의 틈에서 보이지 않는 버튼이 유령처럼 눌리지 않게 한 것이다. 계속 남는 토스트는 늘 눌린다.</li>
+            <li>동작 버튼은 Tab 자리가 아니다(<code>src/ui/toast_element.cpp</code>의 <code>set_tab_stop(false)</code>). 포커스 순서에 오르지 않으므로 키보드로 누를 수 없다.</li>
+            <li>"실행 취소"를 누르면 토스트 하나가 사라지고 확인 토스트가 뜨는 것은 4·5단계의 코드에서 읽은 것이다. 돌려 확인하지는 않았다.</li>
+          </ul>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/toast_element_tests.cpp:112-131" data-path="tests/toast_element_tests.cpp" data-start="112"><script type="text/plain">
+TEST_CASE("A toast makes its action button only when both label and action are given", "[ui][toast]")
+{
+    luil::toast_config with_action { make_toast(u8"undoable") };
+    with_action.action_label = u8"실행 취소";
+    with_action.action = [](const luil::ui_action_context&) -> std::vector<luil::input_action> { return {}; };
+    const luil::toast_element actionable { std::move(with_action) };
+    REQUIRE(actionable.children().size() == 1);
+    REQUIRE(actionable.children()[0]->id() == luil::ui_element_id { luil::ui_element_kind::toast_action, u8"undoable" });
+
+    // 라벨만 있거나 액션만 있으면 "누를 수 없는 버튼"이 되므로 만들지 않는다.
+    luil::toast_config label_only { make_toast(u8"label") };
+    label_only.action_label = u8"실행 취소";
+    const luil::toast_element labeled { std::move(label_only) };
+    REQUIRE(labeled.children().empty());
+
+    luil::toast_config action_only { make_toast(u8"action") };
+    action_only.action = [](const luil::ui_action_context&) -> std::vector<luil::input_action> { return {}; };
+    const luil::toast_element silent { std::move(action_only) };
+    REQUIRE(silent.children().empty());
+}
+</script></div>
+        <div class="code" data-lang="cpp" data-src="tests/toast_element_tests.cpp:133-156" data-path="tests/toast_element_tests.cpp" data-start="133"><script type="text/plain">
+TEST_CASE("A faded out toast's action button no longer acts", "[ui][toast]")
+{
+    // 다 흐려진 토스트는 앱이 지울 때까지 tree에 남는다. 보이지 않는 단추의 누름은 액션을 부르지 않는다.
+    //  - 누름에는 시각이 없어 처리하는 순간의 시계로 견준다. 그래서 만료는 지금보다 한참 앞뒤로 둔다.
+    const auto make = [](const char8_t* id, const std::chrono::steady_clock::time_point shown, const std::chrono::milliseconds duration) {
+        luil::toast_config config { make_toast(id) };
+        config.action_label = u8"실행 취소";
+        config.action = [](const luil::ui_action_context&) -> std::vector<luil::input_action> { return std::vector<luil::input_action>(1); };
+        config.shown_at = shown;
+        config.duration = duration;
+        return luil::toast_element { std::move(config) };
+    };
+    const auto press = [](const luil::toast_element& toast) {
+        REQUIRE(toast.children().size() == 1);
+        const luil::ui_action* const action { toast.children()[0]->action(luil::ui_trigger::left_click) };
+        REQUIRE(action != nullptr);
+        return (*action)(luil::ui_action_context {}).size();
+    };
+    const auto now { std::chrono::steady_clock::now() };
+    REQUIRE(press(make(u8"expired", now - 60s, 1000ms)) == 0u);
+    REQUIRE(press(make(u8"showing", now, 600s)) == 1u);
+    // duration이 없는 토스트는 늘 누를 수 있다.
+    REQUIRE(press(make(u8"sticky", now - 999h, 0ms)) == 1u);
+}
+</script></div>
+        <div class="prose"><p>동작 버튼이 만들어지지 않거나 눌러도 아무 일이 없으면 <a class="xref" href="c-toast.html#troubleshooting">토스트 상세의 문제 해결</a>을 본다.</p></div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head">
+          <h2>다음에 볼 것</h2>
+          <p class="lede">되돌릴 데이터를 실제로 복원하거나, 키보드 사용자를 위한 자리를 더하거나, 토스트의 설정을 찾아본다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="undo.html">앱 수준 실행 취소</a>: 되돌리기의 한 걸음을 앱 메시지 쌍으로 정의하는 법.</li>
+            <li><a class="xref" href="g-notifications-info-bar.html">인포 바 만들기</a>: 키보드로도 누르는 동작·닫기 버튼과, 볼 때까지 남는 상태 알림.</li>
+            <li><a class="xref" href="c-toast.html#usage">토스트 상세의 사용 예</a>: 모서리와 장 수를 정하는 법.</li>
+            <li><a class="xref" href="c-toast.html#config">설정</a> · <a class="xref" href="c-toast.html#events">이벤트</a> · <a class="xref" href="c-toast.html#keyboard">키보드·접근성</a>: <code>toast_config</code>의 필드, 동작 버튼의 누름이 지나가는 길, 보조 기술이 읽는 것.</li>
+            <li><a class="xref" href="g-notifications-toast.html">사라지는 토스트 만들기</a>: 이 가이드의 바탕이 된 시간 토스트.</li>
+          </ul>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

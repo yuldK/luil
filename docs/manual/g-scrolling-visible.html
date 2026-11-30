@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>줌 뷰에서 보이는 것만 짓기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — 줌 뷰의 배율과 원점에서 창이 덮는 내용 좌표의 사각형을 구하고, 그 사각형에 걸치는 항목만 지어 큰 노드 그래프를 frame마다 가볍게 만드는 순서.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-scrolling-visible">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>줌 뷰에서 보이는 것만 짓기</h1>
+      <p class="summary">배율과 위치가 바뀔 때마다 앱은 tree를 다시 짓는다. 창이 덮는 내용 좌표의 사각형을 구해 그 사각형에 걸치는 항목만 지으면, 큰 노드 그래프도 frame마다 가볍다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-zoom-view.html">줌 뷰</a></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="g-scrolling-zoom.html">줌 뷰로 도면 확대 보기 만들기</a></dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head"><h2>만들 것</h2><p class="lede">항목이 많은 도면에서 창에 걸치는 항목의 번호만 고르는 함수다. 내용 요소는 그 번호의 항목만 자식으로 짓는다.</p></header>
+        <div class="prose">
+          <p>줌 뷰는 캔버스를 늘리지 않고 내용 요소에 <code>배율 × zoom</code>을 레이아웃 배율로 줘서 다시 그리게 한다. 그래서 확대해도 텍스트가 흐려지지 않지만, 배율이나 위치가 바뀔 때마다 앱이 tree 전체를 다시 짓는다. 핀치 동안 낡은 이미지만 늘려 두는 모드는 없다. 노드가 많은 그래프를 매번 다 지으면 frame이 무거워지므로, 이 가이드는 짓는 양을 줄인다.</p>
+          <p>만들 함수는 넷이다. 창이 덮는 내용 좌표 사각형을 구하는 둘(회전 0도, 회전한 보기), 항목이 그 사각형에 걸치는지 보는 하나, 걸치는 항목의 번호를 고르는 하나다. 모두 상태를 바꾸지 않는 순수 함수다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head"><h2>준비할 것</h2><p class="lede">줌 뷰를 먼저 세우고, 항목마다 내용 좌표의 사각형을 앱이 들고 있게 한다.</p></header>
+        <ul>
+          <li><strong>줌 뷰.</strong> <a class="xref" href="g-scrolling-zoom.html">줌 뷰로 도면 확대 보기 만들기</a>를 끝낸 상태다. 짓기 전에 다듬은 상태(<code>zoom_about(…, 1.0f, {})</code>의 결과)와 보기의 논리 크기(<code>viewport_</code>)가 있다.</li>
+          <li><strong>항목의 사각형.</strong> 노드마다 위치와 크기를 내용 좌표(<code>luil::rect_f</code>)로 앱이 안다. 이 가이드는 그 목록을 <code>std::vector</code>로 든다.</li>
+          <li><strong>좌표 규칙.</strong> 내용 좌표 <code>p</code>는 창 가운데 기준 논리 픽셀 <code>origin + zoom × R(rotation) p</code>에 선다. 전체 규칙은 <a class="xref" href="c-zoom-view.html#overview">줌 뷰: 좌표</a>에 있다.</li>
+        </ul>
+        <div class="prose">
+          <p>헤더는 <code>luil/ui/zoom_view_element.h</code>다. 아래 함수들은 이 문서의 직접 작성 예제이고 저장소에 테스트가 없다. 컴파일은 문서 점검이 공개 헤더에 대고 확인한다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head"><h2>단계</h2><p class="lede">창의 사각형을 내용 좌표로 되돌리고, 항목과 겹치는지 보고, 걸치는 번호를 고른다.</p></header>
+
+        <h3>1. 창이 덮는 내용 좌표 사각형을 구한다</h3>
+        <div class="code" data-lang="cpp" data-label="창에 보이는 내용 좌표 사각형 (직접 작성)" data-compile="pre-visible-a"><script type="text/plain">
+// 창에 보이는 내용 좌표의 사각형이다 (회전 0도일 때). 걸치는 항목만 지으면 큰 노드 그래프도 frame마다 가볍다.
+//  - 내용 좌표 p는 창 가운데 기준 논리 픽셀 `origin + zoom × p`에 선다 (zoom_view_element.h의 좌표 규칙).
+//  - 창의 논리 범위는 가운데 기준 [-w/2, w/2] × [-h/2, h/2]다. 그것을 되돌리면 아래 식이다.
+[[nodiscard]] luil::rect_f visible_content(const luil::zoom_view_state& state, const luil::zoom_point viewport) noexcept
+{
+    const float left { (-viewport.x / 2.0f - state.origin.x) / state.zoom };
+    const float top { (-viewport.y / 2.0f - state.origin.y) / state.zoom };
+    return { left, top, viewport.x / state.zoom, viewport.y / state.zoom };
+}
+</script></div>
+        <script type="text/plain" id="pre-visible-a" data-prelude>
+#include "luil/ui/zoom_view_element.h"
+namespace sample {
+/*SAMPLE*/
+}
+</script>
+        <div class="prose">
+          <p>창의 논리 범위는 가운데 기준 <code>[−w/2, w/2] × [−h/2, h/2]</code>이고, 내용 좌표 <code>p</code>는 <code>origin + zoom × p</code>에 선다. 창의 왼쪽 가장자리에서 원점을 빼고 배율로 나누면 내용 좌표의 왼쪽(<code>left</code>)이고, 위쪽도 같다. 폭과 높이는 창의 크기를 배율로 나눈 값이다.</p>
+          <p>이 함수에 넣는 상태는 짓기 전에 다듬은 상태여야 한다. 보기도 <code>arrange</code>에서 같은 식으로 다듬어 그리므로, 앱이 다듬은 상태로 구해야 고른 항목과 보기가 그린 창이 어긋나지 않는다. <code>viewport</code>는 보기의 실제 논리 크기와 같아야 한다.</p>
+        </div>
+
+        <h3>2. 회전한 보기는 사각형을 되돌려 감싼다</h3>
+        <div class="code" data-lang="cpp" data-label="회전한 보기에서 창이 덮는 내용 좌표의 경계 상자 (직접 작성)" data-compile="pre-visible-b"><script type="text/plain">
+// 회전한 보기에서 창이 덮는 내용 좌표의 경계 상자다. 창의 네 꼭짓점에서 원점을 빼고 배율로 나눈 사각형을
+// `-rotation`만큼 되돌려 감싼다 (좌표 규칙 `origin + zoom × R(rotation) p`를 거꾸로 푼 것이다).
+[[nodiscard]] luil::rect_f visible_content_rotated(const luil::zoom_view_state& state, const luil::zoom_point viewport) noexcept
+{
+    return luil::rotated_bounds(visible_content(state, viewport), -state.rotation);
+}
+</script></div>
+        <script type="text/plain" id="pre-visible-b" data-prelude>
+#include "luil/ui/zoom_view_element.h"
+namespace sample {
+[[nodiscard]] luil::rect_f visible_content(const luil::zoom_view_state& state, const luil::zoom_point viewport) noexcept
+{
+    const float left { (-viewport.x / 2.0f - state.origin.x) / state.zoom };
+    const float top { (-viewport.y / 2.0f - state.origin.y) / state.zoom };
+    return { left, top, viewport.x / state.zoom, viewport.y / state.zoom };
+}
+/*SAMPLE*/
+}
+</script>
+        <div class="prose">
+          <p>내용 좌표를 화면으로 보내는 식이 <code>origin + zoom × R(rotation) p</code>이므로 거꾸로 풀면 <code>p = R(−rotation) × (화면 − origin) ÷ zoom</code>이다. 창의 네 꼭짓점을 이 식으로 되돌려 그것을 감싸는 상자를 잡는다. <code>rotated_bounds</code>가 네 꼭짓점을 돌려 상자를 잡는 함수라, 1단계의 사각형을 <code>-rotation</code>으로 넘기면 그 일이 된다. 각도가 0이면 1단계의 사각형을 그대로 돌려준다.</p>
+          <p>돌린 창을 감싸는 축 정렬 상자라서 창에 닿지 않는 항목이 몇 개 더 들 수 있다. 창에 걸치는 항목을 빼먹지는 않는다.</p>
+        </div>
+
+        <h3>3. 항목이 창에 걸치는지 본다</h3>
+        <div class="code" data-lang="cpp" data-label="두 사각형이 겹치는가 (직접 작성)" data-compile="pre-visible-a"><script type="text/plain">
+// 한 항목(내용 좌표의 사각형)이 창에 걸치는가다.
+[[nodiscard]] bool intersects(const luil::rect_f& a, const luil::rect_f& b) noexcept
+{
+    return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+}
+</script></div>
+        <div class="prose">
+          <p>두 사각형이 축마다 겹치는지 본다. 부등호가 엄격해서 경계가 맞닿기만 하는 항목은 걸친 것으로 세지 않는다.</p>
+        </div>
+
+        <h3>4. 걸치는 항목의 번호만 고른다</h3>
+        <div class="code" data-lang="cpp" data-label="걸치는 항목 고르기 (직접 작성)" data-compile="pre-visible-c"><script type="text/plain">
+// 항목마다 내용 좌표의 사각형을 앱이 들고 있을 때, 창에 걸치는 항목의 번호만 고른다.
+// 내용 요소는 이 번호의 항목만 자식으로 짓는다.
+[[nodiscard]] std::vector<std::size_t> visible_nodes(const std::vector<luil::rect_f>& nodes, const luil::zoom_view_state& state, const luil::zoom_point viewport)
+{
+    const luil::rect_f window { visible_content_rotated(state, viewport) };
+    std::vector<std::size_t> found {};
+    for (std::size_t index { 0 }; index < nodes.size(); ++index)
+        if (intersects(nodes[index], window))
+            found.push_back(index);
+    return found;
+}
+</script></div>
+        <script type="text/plain" id="pre-visible-c" data-prelude>
+#include "luil/ui/zoom_view_element.h"
+#include <cstddef>
+#include <vector>
+namespace sample {
+[[nodiscard]] luil::rect_f visible_content(const luil::zoom_view_state& state, const luil::zoom_point viewport) noexcept
+{
+    const float left { (-viewport.x / 2.0f - state.origin.x) / state.zoom };
+    const float top { (-viewport.y / 2.0f - state.origin.y) / state.zoom };
+    return { left, top, viewport.x / state.zoom, viewport.y / state.zoom };
+}
+[[nodiscard]] luil::rect_f visible_content_rotated(const luil::zoom_view_state& state, const luil::zoom_point viewport) noexcept
+{
+    return luil::rotated_bounds(visible_content(state, viewport), -state.rotation);
+}
+[[nodiscard]] bool intersects(const luil::rect_f& a, const luil::rect_f& b) noexcept
+{
+    return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+}
+/*SAMPLE*/
+}
+</script>
+        <div class="prose">
+          <ul>
+            <li>앱은 짓는 함수(<code>build</code>)에서 상태를 다듬은 뒤(줌 가이드의 4단계) 이 함수를 부르고, 얻은 번호로 내용 요소를 짓는다. 내용 요소는 생성자에서 그 번호의 항목만 <code>add_child</code>한다 (데모의 <code>diagram</code>이 생성자에서 노드를 자식으로 더하는 방식과 같다).</li>
+            <li>걸친 항목의 자리는 내용 요소의 <code>arrange</code>가 정한다. 배율은 보기가 내용 요소에 준 레이아웃 배율(<code>배율 × zoom</code>)이므로, 항목은 내용 좌표에 그 배율을 곱해 놓는다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head"><h2>결과 확인</h2><p class="lede">창이 덮는 사각형을 손으로 계산한 값과 견주고, 항목 몇 개가 걸치는지 센다.</p></header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>입력</th><th>보여야 하는 것</th></tr></thead>
+            <tbody>
+              <tr><td>배율 1, 원점 { 0, 0 }, 창 400×300 (<code class="free">visible_content</code>)</td><td><code>{ −200, −150, 400, 300 }</code>이다. 창 가운데가 내용 좌표 원점이다</td></tr>
+              <tr><td>배율 2, 원점 { 100, 0 }, 창 400×300</td><td><code>{ −150, −75, 200, 150 }</code>이다. 창이 덮는 내용이 절반 크기로 줄고 왼쪽으로 옮겨 간다</td></tr>
+              <tr><td>배율 1, 원점 { 0, 0 }, 90도, 창 400×300 (<code class="free">visible_content_rotated</code>)</td><td><code>{ −150, −200, 300, 400 }</code>이다. 가로세로가 바뀐다</td></tr>
+              <tr><td>항목 사각형 다섯 — <code>{ −180, −20, 40, 40 }</code>, <code>{ 300, 0, 40, 40 }</code>, <code>{ 190, 140, 40, 40 }</code>, <code>{ 200, 0, 40, 40 }</code>, <code>{ −240, 0, 40, 40 }</code> — 로 <code class="free">visible_nodes</code>를 부른다 (창 400×300)</td><td>배율 1에서는 0번과 2번이 걸친다. 3번과 4번은 창의 오른쪽·왼쪽 경계에 맞닿기만 해서 걸치지 않는다. 배율 2·원점 { 100, 0 }에서는 0번만, 배율 1·90도에서도 0번만 걸친다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <p>표의 값은 1~4단계의 함수를 컴파일해 실제로 돌린 결과다. 회전이 든 값(90도)은 <code>src/ui/zoom_view_element.cpp</code>의 <code>rotate_point</code>·<code>rotated_bounds</code>를 그대로 떼어 함께 컴파일했고, 라이브러리 전체를 링크해 돌린 것은 아니다.</p>
+          <p>식의 바탕인 좌표 규칙은 테스트 헬퍼가 같은 역변환을 쓴다. 아래는 <code>tests/zoom_view_tests.cpp</code>의 <code>content_under</code>로, 회전한 보기에서 화면의 점 아래에 있는 내용 좌표를 구한다. 위 2단계가 창의 네 꼭짓점에 같은 변환을 한다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/zoom_view_tests.cpp:894-898" data-path="tests/zoom_view_tests.cpp" data-start="894"><script type="text/plain">
+    // 화면의 점 아래에 있는 내용 좌표다 (`origin + zoom × R(rotation) p`의 역).
+    luil::zoom_point content_under(const luil::zoom_view_state& state, const luil::zoom_point screen)
+    {
+        return luil::rotate_point({ (screen.x - state.origin.x) / state.zoom, (screen.y - state.origin.y) / state.zoom }, -state.rotation);
+    }
+</script></div>
+        <div class="prose">
+          <p>고른 항목이 보기가 그린 창과 어긋나 보이면, 상태를 다듬기 전의 값으로 구하지 않았는지, <code>viewport</code>가 보기의 실제 논리 크기와 같은지를 본다 (1단계의 둘째 문단). 줌 뷰 쪽 원인은 <a class="xref" href="c-zoom-view.html#troubleshooting">줌 뷰: 문제 해결</a>을 본다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head"><h2>다음에 볼 것</h2><p class="lede">줌 뷰의 좌표 규칙과 같은 생각으로 길게 흘리는 리스트로 이어진다.</p></header>
+        <ul>
+          <li><a class="xref" href="g-scrolling-zoom.html">줌 뷰로 도면 확대 보기 만들기</a> — 상태를 다듬고 tree를 짓는 순서.</li>
+          <li><a class="xref" href="g-scrolling-rotate.html">줌 뷰에서 도면 돌리기</a> — 돌린 보기에서 내용 요소가 항목의 자리를 정하는 방식.</li>
+          <li><a class="xref" href="c-zoom-view.html#overview">줌 뷰: 개요</a> — 좌표 규칙과 상태의 임자.</li>
+          <li><a class="xref" href="c-virtual-list.html">가상 리스트</a> — 행이 많은 리스트에서 보이는 행만 짓는 컴포넌트.</li>
+          <li><a class="xref" href="c-scroll-view.html">스크롤 뷰</a> — 원시 창(<code>scroll_view_element</code>)도 내용이 받은 slot으로 보이는 범위를 계산해 걸치는 것만 짓는 가상화를 내용의 몫으로 둔다.</li>
+        </ul>
+      </section>
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

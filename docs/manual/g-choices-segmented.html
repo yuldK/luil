@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>세그먼트 컨트롤 만들기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — 선택 그룹의 style을 toggle로 바꿔 가로 세그먼트 컨트롤을 만들고, 맞춤과 채움 폭을 고른다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-choices-segmented">
+<header class="topbar"></header>
+
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>세그먼트 컨트롤 만들기</h1>
+      <p class="summary">같은 선택 그룹을 가로 한 판 위의 칸으로 바꾼다. 다 하면 보기 방식을 고르는 세그먼트가 서고, 설정 화면에 맞게 받은 폭을 칸들이 나눠 갖게 할 수도 있다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-segmented-control.html">세그먼트 컨트롤</a> · <a class="xref" href="c-radio-group.html">라디오 그룹</a></dd></div>
+        <div><dt>예제 소스</dt><dd><code>examples/widgets/choices_section.cpp</code> · <code>examples/demo/gallery_page.cpp</code></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="g-choices-radio.html">라디오 그룹 만들기</a></dd></div>
+      </dl>
+    </header>
+
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head">
+          <h2>만들 것</h2>
+          <p class="lede">목록·바둑판·자세히 가운데 보기 방식을 고르는 세그먼트 컨트롤이다.</p>
+        </header>
+        <figure class="c-preview g-preview"><img data-preview="segmented-control" alt="세그먼트 컨트롤 미리 보기: 일·주·월·Year 네 칸이 한 판 위에 가로로 놓이고, 주 칸에만 밝은 판이 떠 있고 텍스트가 진하다" width="320" height="180"></figure>
+        <div class="prose">
+          <p>위 그림은 기간을 고르는 세그먼트다. 한 판(트랙) 위에 같은 폭의 칸이 가로로 서고, 고른 칸에만 밝은 판과 1 논리 픽셀 테가 뜨고 텍스트가 진해진다. 강조색은 쓰지 않는다. 강조 채움은 누르면 실행하는 기본 버튼의 모양이다.</p>
+          <p>메시지와 상태, 키 규칙은 라디오 그룹과 같다. 이 가이드는 달라지는 것만 다룬다. 칸 폭을 가장 긴 텍스트에 맞추는 기본(맞춤)과, 받은 폭을 칸들이 나눠 갖는 채움을 둘 다 만든다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head">
+          <h2>준비할 것</h2>
+          <p class="lede">라디오 그룹 가이드를 먼저 끝내 두면 이 가이드는 한 줄만 바뀐다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="g-choices-radio.html">라디오 그룹 만들기</a>를 끝낸다. 설정 구조체, 선택 메시지, <code>handle</code>, 높이를 담는 법이 모두 같다.</li>
+            <li>앱 상태에 고른 값 하나와 그 값을 싣는 메시지(<code>choose_view_intent</code>)를 둔다. 예제의 처음 값은 <code>list</code>다.</li>
+            <li>칸 텍스트는 짧게 정한다. 칸 안 폭(양옆 14 논리 픽셀을 뺀 자리)보다 길면 뒤가 …로 잘린다.</li>
+          </ul>
+        </div>
+        <div class="code" data-lang="cpp" data-src="examples/widgets/app.h:91-94" data-path="examples/widgets/app.h" data-start="91"><script type="text/plain">
+    struct choose_view_intent
+    {
+        std::u8string value {};
+    };
+</script></div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head">
+          <h2>단계</h2>
+          <p class="lede"><code>style</code>을 바꾸고, 담고, 폭을 고르고, 가로 줄의 함정을 피한 뒤, <code>handle</code>에서 받는다.</p>
+        </header>
+
+        <h3>1. <code>style</code>을 <code>toggle</code>로 바꿔 그룹을 짓는다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/widgets/choices_section.cpp:50-62" data-path="examples/widgets/choices_section.cpp" data-start="50"><script type="text/plain">
+        // 토글 묶음: 같은 choice_group을 모양만 바꿔 쓴다.
+        luil::choice_group_config view {};
+        view.owner = u8"view";
+        view.style = luil::choice_style::toggle;
+        view.items = {
+            { u8"list", u8"목록" },
+            { u8"grid", u8"바둑판" },
+            { u8"detail", u8"자세히" },
+        };
+        view.selected = state.view;
+        view.select = [](const std::u8string& value) { return luil::make_app_action(choose_view_intent { value }); };
+        view.name = u8"보기 방식";
+        const float view_height { luil::choice_group_element::height_for(view) };
+</script></div>
+        <div class="prose">
+          <p>라디오 그룹과 달라지는 줄은 <code>view.style = luil::choice_style::toggle;</code> 하나다. 항목, 고른 값, factory, 이름은 같다. <code>height_for</code>는 항목 수와 상관없이 26 논리 픽셀(<code>choice_toggle_height</code>)을 답하고, 이 높이는 설정으로 바꿀 수 없다. <code>name</code>에는 화면의 머리글과 같은 말을 적는다. 이름이 비면 화면 읽기가 무엇을 고르는 중인지 말하지 못한다.</p>
+        </div>
+
+        <h3>2. 높이를 길이로 줘서 stack에 담는다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/widgets/choices_section.cpp:87-87" data-path="examples/widgets/choices_section.cpp" data-start="87"><script type="text/plain">
+        column->add(std::make_unique<luil::choice_group_element>(view), view_height);
+</script></div>
+        <div class="prose">
+          <p>세로 stack에는 <code>height_for</code>의 값(26)을 길이로 준다. 세그먼트는 라디오와 달리 <code>preferred_size</code>가 있어서 맞춤 항목으로도 담을 수 있다. 다만 폭을 채움으로 줄 때는 담는 법을 가려야 한다 (4단계).</p>
+        </div>
+
+        <h3>3. 폭을 맞춤으로 둘지 채움으로 바꿀지 정한다</h3>
+        <div class="walk side">
+          <div class="code" data-lang="cpp" data-src="examples/demo/gallery_page.cpp:408-429" data-path="examples/demo/gallery_page.cpp" data-start="408"><script type="text/plain">
+        luil::choice_group_config choices {};
+        choices.owner = u8"gallery/density";
+        choices.name = u8"표시 밀도";
+        choices.style = luil::choice_style::toggle;
+        choices.items = { { u8"compact", u8"간결하게" }, { u8"comfortable", u8"여유롭게" }, { u8"wide", u8"넓게" } };
+        choices.selected = choice_;
+        choices.select = [](const std::u8string& value) { return luil::make_app_action(gallery_choice_intent { value }); };
+        page.begin_card(u8"선택 묶음", u8"여럿 가운데 하나를 고릅니다. 고른 칸만 판이 떠오릅니다.");
+        // 기본은 맞춤이다 — 칸이 가장 긴 글에 맞춘 같은 폭이라 화면이 넓어도 고른 칸이 멀어지지 않는다.
+        page.add(std::make_unique<luil::choice_group_element>(std::move(choices)), luil::choice_toggle_height);
+        page.gap(14.0f);
+        // 설정 화면처럼 줄을 맞출 때는 앱이 판 폭 채움을 고른다.
+        page.add(make_label({ kind_text, u8"gallery/language-title" }, u8"판 폭에 채움 — 언어", 11.0f, luil::label_color_role::dim), 18.0f);
+        luil::choice_group_config languages {};
+        languages.owner = u8"gallery/language";
+        languages.name = u8"언어";
+        languages.style = luil::choice_style::toggle;
+        languages.width = luil::choice_width::fill;
+        languages.items = { { u8"system", u8"시스템" }, { u8"ko", u8"한국어" }, { u8"en", u8"English" } };
+        languages.selected = language_;
+        languages.select = [](const std::u8string& value) { return luil::make_app_action(gallery_choice_intent { value, u8"language" }); };
+        page.add(std::make_unique<luil::choice_group_element>(std::move(languages)), luil::choice_toggle_height);
+</script></div>
+          <ol class="walk-steps-src">
+            <li data-lines="408-414" data-title="맞춤">기본 폭(<code>fit</code>)이다. 모든 칸이 가장 긴 텍스트에 맞춘 같은 폭이고 왼쪽에 붙는다. 화면이 넓어도 고른 칸이 멀어지지 않는다.</li>
+            <li data-lines="415-417" data-title="담기">높이는 <code>choice_toggle_height</code>(26)다.</li>
+            <li data-lines="418-429" data-title="채움">설정 화면처럼 여러 줄의 그룹을 같은 폭으로 맞출 때는 <code>choice_width::fill</code>로 받은 폭을 칸들이 나눠 갖는다.</li>
+          </ol>
+        </div>
+        <div class="prose">
+          <ul>
+            <li>맞춤의 칸 폭은 <code>ceil(가장 넓은 텍스트) + 14 × 2</code>다. 텍스트는 보통 굵기와 고른 칸 굵기(<code>selected_choice</code>) 가운데 넓은 쪽으로 재므로, 고른 칸이 바뀌어도 폭이 들썩이지 않는다. 받은 폭이 모자라면 칸이 같은 비율로 준다.</li>
+            <li>채움은 받은 폭 전부를 트랙으로 쓰고 안쪽을 같은 폭으로 나눈다. 칸 사이 2 논리 픽셀의 틈은 아무것도 hit하지 않아서, 그 자리를 누르면 뒤에 놓인 것이 받는다.</li>
+            <li>가운데나 오른쪽 정렬은 그룹이 하지 않는다. 맞춤 그룹은 받은 자리의 왼쪽에 붙고, 정렬은 담는 쪽 레이아웃이 한다.</li>
+            <li>칸 크기의 식과 근거 줄은 <a class="xref" href="c-segmented-control.html#config">세그먼트의 설정</a>에 있다.</li>
+          </ul>
+        </div>
+
+        <h3>4. 가로 줄에 채움 그룹을 담을 때는 <code>add_fit</code>을 쓰지 않는다</h3>
+        <div class="prose">
+          <p>채움 그룹의 <code>preferred_size</code>는 받은 폭을 그대로 답한다. 가로 stack은 맞춤 항목(<code>add_fit</code>)에게 원하는 폭을 제한 없이 묻는다. 채움 그룹은 그 물음에 무한대를 그대로 답하므로 자리의 폭이 무한대가 된다. 가로 줄에서는 고정 길이나 <code>add_flexible</code>로 담는다. 맞춤 그룹은 받은 폭이 넉넉하면 트랙 폭만 차지하고 왼쪽에 붙으므로 <code>add_fit</code>도 된다.</p>
+        </div>
+        <div class="callout"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">코드를 읽고 얻은 결론이다</span><code>src/ui/stack_element.cpp</code>가 가로 stack의 맞춤 항목에 무한대 폭을 묻는 것과 <code>choice_group_element::preferred_size</code>가 채움에서 받은 폭을 답하는 것을 읽고 낸 결론이고, 이 경우를 다루는 테스트는 없다. 헤더 주석은 <code>preferred_size</code>를 "<code>fit</code>의 트랙 폭"이라고만 적는다. 코드는 채움에서 받은 폭을 그대로 답하므로 코드를 따랐다.</div></div>
+        <div class="prose">
+          <p>담는 곳마다 그룹이 받는 폭은 <a class="xref" href="c-segmented-control.html#usage">세그먼트의 사용 예</a>의 표에 있다. 설정 한 줄(왼쪽에 이름, 오른쪽에 배타 선택)을 만드는 예제도 거기 있다.</p>
+        </div>
+
+        <h3>5. <code>handle</code>에서 고른 값을 받는다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/widgets/app.cpp:72-76" data-path="examples/widgets/app.cpp" data-start="72"><script type="text/plain">
+        if (const auto* const view { message.get<choose_view_intent>() }; view != nullptr)
+        {
+            state_.view = view->value;
+            return;
+        }
+</script></div>
+        <div class="prose">
+          <p>그룹이 하나면 라디오 그룹과 같다. 메시지의 값을 상태에 넣고, 다음 frame이 그 값을 <code>selected</code>에 싣는다. 이미 고른 칸을 눌러도 <code>select</code> 메시지는 나간다.</p>
+          <p>한 화면에 그룹이 둘이면 메시지에 어느 그룹의 값인지도 싣는다. 데모 갤러리는 3단계의 두 그룹(밀도와 언어)이 한 메시지 구조체를 나눠 쓰고, <code>group</code> 필드로 가른다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/gallery_page.h:70-75" data-path="examples/demo/gallery_page.h" data-start="70"><script type="text/plain">
+    struct gallery_choice_intent
+    {
+        std::u8string value {};
+        // 어느 묶음의 값인지다. 비면 표시 밀도다.
+        std::u8string group {};
+    };
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/gallery_page.cpp:272-276" data-path="examples/demo/gallery_page.cpp" data-start="272"><script type="text/plain">
+        if (const auto* const choice { message.get<gallery_choice_intent>() }; choice != nullptr)
+        {
+            (choice->group == u8"language" ? language_ : choice_) = choice->value;
+            return true;
+        }
+</script></div>
+        <div class="prose">
+          <p>이 예제의 두 그룹은 값이 서로 다르다(<code>compact</code>…과 <code>system</code>·<code>ko</code>·<code>en</code>). 값이 겹치면 메시지에 그룹을 싣는 것만으로는 부족하다. 항목 id도 겹치기 때문이다 (<a class="xref" href="g-choices-prefix.html">한 화면에 선택 그룹 여럿 두기</a>).</p>
+        </div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head">
+          <h2>결과 확인</h2>
+          <p class="lede">고른 칸에만 판이 뜨고, 채움이면 칸이 받은 폭을 같게 나눠 가져야 한다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li>칸을 누르면 그 칸의 값이 상태에 들어가고, 다음 frame에 밝은 판이 그 칸으로 옮겨 가야 한다. ←/→는 포커스만 옮기고 Space·Enter가 고른다. 이 문서를 쓰면서 앱을 실행해 보지는 않았다.</li>
+            <li>채움에서 받은 폭을 같게 나누는 것은 테스트가 잠근다. 폭 308에서 칸 셋은 각각 100이고 첫 칸은 2에서 시작한다. 트랙 안쪽 여백 2씩과 칸 사이 틈 2를 뺀 자리를 셋이 나눈다.</li>
+          </ul>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/choice_group_element_tests.cpp:54-74" data-path="tests/choice_group_element_tests.cpp" data-start="54"><script type="text/plain">
+TEST_CASE("A filled toggle choice group splits the slot width evenly inside its track", "[ui][choice]")
+{
+    luil::choice_group_config config { make_config(luil::choice_style::toggle) };
+    config.width = luil::choice_width::fill;
+    REQUIRE(luil::choice_group_element::height_for(config) == luil::choice_toggle_height);
+
+    luil::choice_group_element group { std::move(config) };
+    group.arrange({ { 0.0f, 0.0f, 308.0f, 999.0f }, 1.0f });
+    // 트랙은 받은 폭 전부이고, 안쪽 여백 2와 칸 사이 2를 뺀 자리를 세 칸이 나눈다: (308 - 2*2 - 2*2) / 3 = 100.
+    REQUIRE(group.bounds().width == 308.0f);
+    REQUIRE(group.bounds().height == luil::choice_toggle_height);
+    const luil::rect_f first { group.children()[0]->bounds() };
+    const luil::rect_f second { group.children()[1]->bounds() };
+    const luil::rect_f third { group.children()[2]->bounds() };
+    REQUIRE(first.x == 2.0f);
+    REQUIRE(first.y == 2.0f);
+    REQUIRE(first.width == 100.0f);
+    REQUIRE(first.height == luil::choice_toggle_height - 4.0f);
+    REQUIRE(second.x == 104.0f);
+    REQUIRE(third.x == 206.0f);
+}
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>맞춤이 가장 긴 텍스트에 맞춘 같은 폭이고 넓은 자리에서도 트랙만큼만 차지해 왼쪽에 붙는 것은 같은 파일의 <code>A fitted toggle choice group sizes every segment to the longest label</code>(76줄)가 잠근다.</li>
+            <li>칸 사이 틈이 아무것도 hit하지 않는 것은 <code>A toggle hit lands on the covering segment and gaps hit nothing</code>(106줄)이 잠근다.</li>
+            <li>고른 칸의 판이 트랙보다 밝은 것은 <code>Only the selected segment floats a thumb brighter than the track</code>(128줄)가 라이트 테마의 픽셀로 잠근다. 다크 테마의 픽셀은 이 테스트가 보지 않는다.</li>
+          </ul>
+          <p>칸이 창 폭에 맞게 늘지 않거나, 채움 그룹의 폭이 이상하거나, 텍스트가 잘리면 <a class="xref" href="c-segmented-control.html#troubleshooting">세그먼트의 문제 해결</a>을 본다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head">
+          <h2>다음에 볼 것</h2>
+          <p class="lede">바탕이 되는 라디오 그룹, 한 화면의 그룹 여럿, 비슷한 컴포넌트다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="c-segmented-control.html#config">설정</a> · <a class="xref" href="c-segmented-control.html#keyboard">키보드·접근성</a> · <a class="xref" href="c-segmented-control.html#platforms">플랫폼</a>: 칸 크기 표, ←/→ 축, 터치 크기와 폰트.</li>
+            <li><a class="xref" href="g-choices-radio.html">라디오 그룹 만들기</a>: 세로 행 모양과 높이를 담는 법.</li>
+            <li><a class="xref" href="g-choices-prefix.html">한 화면에 선택 그룹 여럿 두기</a>: 그룹마다 값을 접두로 가른다.</li>
+            <li><a class="xref" href="c-tab.html">탭</a>: 값이 아니라 화면을 바꾸는 가로 탭이 필요할 때.</li>
+            <li><a class="xref" href="c-toggle-button.html">토글 버튼</a> · <a class="xref" href="c-chip.html">칩</a>: 여럿을 함께 켜는 줄이 필요할 때.</li>
+          </ul>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

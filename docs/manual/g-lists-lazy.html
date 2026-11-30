@@ -1,0 +1,500 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>트리 뷰의 자식을 지연 로딩하기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — virtual_list_element와 flatten_tree로 폴더를 펼칠 때 자식을 불러오는 트리를 만든다. 불러오는 중·실패 줄, ←/→ 키, 접었다 펴면 옛 결과를 버리는 request_ledger까지 다룬다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-lists-lazy">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>트리 뷰의 자식을 지연 로딩하기</h1>
+      <p class="summary">폴더를 펼칠 때 자식을 불러오는 트리를 가상 리스트로 만든다. 불러오는 중 줄과 실패 줄이 서고 ←/→ 키로 계층을 다루며, 접었다 다시 펴면 옛 요청의 결과는 버려진다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-tree-view.html">트리 뷰</a> · <a class="xref" href="c-virtual-list.html">가상 리스트</a> · <a class="xref" href="c-spinner.html">스피너</a> · <a class="xref" href="c-button.html">버튼</a></dd></div>
+        <div><dt>예제 소스</dt><dd><code>examples/demo/workbench_page.cpp</code> · <code>examples/demo/workbench_page.h</code> · <code>tests/item_model_tests.cpp</code> · <code>tests/workbench_page_tests.cpp</code></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="g-lists-tree.html">작은 트리 뷰 만들기</a></dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head">
+          <h2>만들 것</h2>
+          <p class="lede">폴더를 펼치면 그 자리에 "불러오는 중…" 줄이 서고, 결과가 오면 자식으로 바뀌는 저장소 트리다.</p>
+        </header>
+        <div class="prose">
+          <p>데모 작업대의 저장소 패널이다. 처음에는 <code>trunk</code> 폴더만 펼쳐져 있고, <code>trunk/src</code>·<code>branches</code>·<code>tags</code>·<code>archive</code>는 아직 자식을 묻지 않은 폴더다. 묻지 않은 폴더도 삼각형이 선다. 펼치면 스피너와 "불러오는 중…"이 든 줄이 서고, 700 ms 뒤 자식이 들어온다. 이 서버는 흉내 낸 것이다.</p>
+          <ul>
+            <li><code>archive</code>는 처음 한 번 일부러 실패한다. 실패 줄에 "목록을 가져오지 못했습니다"와 "다시 시도" 링크가 서고, 링크를 누르거나 그 줄에서 Enter를 치면 다시 묻는다.</li>
+            <li>묻는 중에 접으면 요청을 거둔다. 다시 펼치면 새로 묻고, 먼저 낸 요청의 결과가 늦게 와도 버린다.</li>
+            <li>가상 리스트라서 ←/→가 계층 키다. 펼친 가지에서 ←는 접고 →는 첫 자식으로 가며, 접힌 가지에서 →는 편다.</li>
+          </ul>
+        </div>
+        <div class="callout key"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">자식을 묻는 일도, 늦은 결과를 가르는 일도 앱의 몫이다</span>라이브러리는 펼침 메시지를 낼 뿐 자식을 불러오지 않는다. <code>node_load</code>로 노드의 상태를 들고, <code>request_ledger</code>로 요청마다 표를 받는 쪽이 앱이다. 라이브러리의 순수 함수 <code>flatten_tree</code>·<code>tree_nodes_to_load</code>가 그 상태를 줄과 요청 목록으로 바꿔 준다.</div></div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head">
+          <h2>준비할 것</h2>
+          <p class="lede">계층 모델, 앱 상태 여섯 가지, 메시지 다섯 가지와 자식을 돌려주는 쪽이 필요하다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><strong>먼저 끝낼 것.</strong> 펼침을 앱의 키 집합이 들고 절대 메시지로 받는 흐름은 <a class="xref" href="g-lists-tree.html">작은 트리 뷰 만들기</a>에 있다.</li>
+            <li><strong>헤더.</strong> <code>luil/ui/item_model.h</code>에 <code>tree_node</code>·<code>node_load</code>·<code>flatten_tree</code>·<code>tree_row_items</code>·<code>tree_nodes_to_load</code>·<code>request_ledger</code>가 있고, 리스트는 <code>luil/ui/virtual_list_element.h</code>에 있다. 상태 줄에 쓰는 스피너는 <code>luil/ui/spinner_element.h</code>, 레이블은 <code>luil/ui/label_element.h</code>, 링크 버튼의 <code>text_button_element</code>는 <code>luil/ui/dialog_elements.h</code>에 있다.</li>
+            <li><strong>앱 상태.</strong> <code>tree_node</code> 배열, 펼친 키의 <code>std::unordered_set</code>, 커서(고른 키), 스크롤 값, <code>request_ledger</code>, 묻는 중인 요청의 목록이다.</li>
+            <li><strong>자식을 돌려주는 쪽.</strong> 데모는 흉내 낸 서버다. 요청마다 끝나는 시각을 적어 두고, 그 시각이 오면 <code>tick</code>에서 결과가 온 것처럼 들인다. 실제 요청이라면 결과를 받는 쪽이 같은 순서(<code>settle</code>로 가른 뒤 노드에 자식을 넣는다)를 따라야 한다. 저장소에는 실제 네트워크 요청으로 쓴 예가 없어, 이 순서는 코드로 확인하지 못했다.</li>
+            <li><strong>키.</strong> 모델의 키는 모델 전체에서 유일해야 한다. 상태 줄의 키는 <code>노드 키 + U+001F + 꼬리</code>로 라이브러리가 만든다. 앱의 키에 U+001F를 쓰면 겹칠 수 있다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head">
+          <h2>단계</h2>
+          <p class="lede">모델과 상태를 정하고, 줄로 펴서 싣고, 상태 줄을 짓고, 펼침·결과·다시 시도를 받은 뒤, ←/→를 확인한다.</p>
+        </header>
+
+        <h3>1. 모델과 앱 상태를 정한다</h3>
+        <div class="prose"><p>메시지는 다섯이다. 펼침, 커서, Enter·Space의 실행, 실패 줄의 "다시 시도", 스크롤이다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.h:51-77" data-path="examples/demo/workbench_page.h" data-start="51"><script type="text/plain">
+    struct workbench_tree_expand_intent
+    {
+        std::u8string key {};
+        bool expanded { false };
+    };
+
+    struct workbench_tree_cursor_intent
+    {
+        std::u8string key {};
+    };
+
+    // Enter·Space다. 실패 줄이면 다시 묻는다.
+    struct workbench_tree_activate_intent
+    {
+        std::u8string key {};
+    };
+
+    // 실패 줄의 "다시 시도"다 (노드 키).
+    struct workbench_tree_retry_intent
+    {
+        std::u8string key {};
+    };
+
+    struct workbench_tree_scroll_intent
+    {
+        float delta { 0.0f };
+    };
+</script></div>
+        <div class="prose"><p>앱 상태는 모델, 펼친 집합, 커서, 스크롤, 요청 장부, 묻는 중인 요청이다. 묻는 중인 요청 한 건은 키와 표(<code>request_token</code>)와 끝나는 시각을 든다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.h:335-341,381-389" data-path="examples/demo/workbench_page.h" data-start="335"><script type="text/plain">
+        // 묻는 중인 폴더 하나다. 끝나는 시각에 결과가 온 것처럼 들인다.
+        struct pending_load
+        {
+            std::u8string key {};
+            luil::request_token token {};
+            std::chrono::steady_clock::time_point due {};
+        };
+⋯@381
+        // 저장소 계층의 앱 상태다.
+        std::vector<luil::tree_node> repository_ {};
+        std::unordered_set<std::u8string> expanded_ {};
+        std::u8string tree_cursor_ {};
+        float tree_scroll_ { 0.0f };
+        luil::request_ledger loads_ {};
+        std::vector<pending_load> pending_ {};
+        // 보관함은 처음 한 번 실패한다 (실패 줄과 다시 시도의 시연).
+        int archive_attempts_ { 0 };
+</script></div>
+        <div class="prose"><p>처음 모델은 최상위 노드 넷이다. <code>trunk</code>는 자식이 든 채 <code>loaded</code>이고, 나머지 폴더는 자식 없이 <code>unloaded</code>다. <code>unloaded</code>는 자식이 없어도 가지로 본다는 뜻이다. 처음에는 <code>trunk</code>만 펼쳐 둔다. <code>folder</code>와 <code>file</code>은 데모의 작은 도우미로, 키·이름·자식·불러온 상태를 채운 <code>tree_node</code>를 돌려준다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:243-255" data-path="examples/demo/workbench_page.cpp" data-start="243"><script type="text/plain">
+        repository_ = {
+            folder(u8"trunk", u8"trunk",
+                {
+                    folder(u8"trunk/src", u8"src", {}, luil::node_load::unloaded),
+                    folder(u8"trunk/docs", u8"docs", { file(u8"trunk/docs/README.md", u8"README.md"), file(u8"trunk/docs/table.md", u8"table.md") }),
+                    file(u8"trunk/CMakeLists.txt", u8"CMakeLists.txt"),
+                }),
+            folder(u8"branches", u8"branches", {}, luil::node_load::unloaded),
+            folder(u8"tags", u8"tags", {}, luil::node_load::unloaded),
+            folder(u8"archive", u8"archive", {}, luil::node_load::unloaded),
+        };
+        expanded_ = { u8"trunk" };
+        tree_cursor_ = u8"trunk";
+</script></div>
+
+        <h3>2. 줄로 펴서 리스트에 싣는다</h3>
+        <div class="prose"><p>frame마다 <code>flatten_tree</code>가 모델과 펼친 집합을 줄로 펴고, <code>tree_row_items</code>가 그 줄의 항목만 꺼낸다. 펴는 규칙은 이렇다. 가지는 자식이 있거나 아직 다 불러오지 않은 노드이고, 접힌 가지의 자식은 줄이 되지 않는다. 펼친 가지가 <code>unloaded</code>나 <code>loading</code>이면 그 아래에 불러오는 중 줄이, <code>failed</code>면 실패 줄이 선다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1145-1163" data-path="examples/demo/workbench_page.cpp" data-start="1145"><script type="text/plain">
+    std::unique_ptr<luil::ui_element> workbench_page::make_tree_panel()
+    {
+        luil::tree_flatten_options options {};
+        options.loading_label = u8"불러오는 중…";
+        options.failed_label = u8"목록을 가져오지 못했습니다";
+        const std::vector<luil::tree_row> rows { luil::flatten_tree(repository_, expanded_, options) };
+
+        luil::virtual_list_config list {};
+        list.owner = u8"workbench-tree";
+        list.items = luil::tree_row_items(rows);
+        list.row_height = 22.0f;
+        list.selected = tree_cursor_;
+        list.cursor = tree_cursor_;
+        list.scroll_offset = tree_scroll_;
+        list.select = [](const std::u8string& key) { return luil::make_app_action(workbench_tree_cursor_intent { key }); };
+        list.move = [](const std::u8string& key) { return luil::make_app_action(workbench_tree_cursor_intent { key }); };
+        list.activate = [](const std::u8string& key) { return luil::make_app_action(workbench_tree_activate_intent { key }); };
+        list.set_expanded = [](const std::u8string& key, const bool expanded) { return luil::make_app_action(workbench_tree_expand_intent { key, expanded }); };
+        list.scroll = [](const float delta) { return luil::make_app_action(workbench_tree_scroll_intent { delta }); };
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>tree_flatten_options</code>의 두 레이블은 상태 줄에 쓸 글이다. 앱의 언어로 준다. 라이브러리는 글을 정하지 않는다.</li>
+            <li><code>selected</code>와 <code>cursor</code>에 같은 키를 싣고 <code>select</code>와 <code>move</code>가 같은 메시지를 낸다. 화살표가 곧 선택인 트리다. 화살표로 훑다가 Enter로 고르는 트리를 원하면 <code>move</code>에서 커서만 옮긴다.</li>
+            <li><code>activate</code>는 Space·Enter다. 실패 줄에서 다시 시도하는 길이 이것이다.</li>
+            <li><code>set_expanded</code> 하나로 삼각형 클릭, 보조 기술의 Expand·Collapse, ←/→가 모두 선다. 이 예는 <code>role</code>을 바꾸지 않아 보조 기술이 리스트로 읽는다.</li>
+          </ul>
+        </div>
+
+        <h3>3. 불러오는 중 줄과 실패 줄만 앱이 짓는다</h3>
+        <div class="prose"><p>노드 줄은 리스트의 기본 행(이름 한 줄)이다. 상태 줄만 <code>build_row</code>로 바꾼다. 상태 줄의 키가 <code>tree_loading_suffix</code>·<code>tree_failed_suffix</code>로 끝나므로 그 꼬리로 가린다. 실패 줄에서 노드 키를 꺼내는 도우미는 이렇다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:107-113" data-path="examples/demo/workbench_page.cpp" data-start="107"><script type="text/plain">
+        // 실패 줄의 키에서 그 노드의 키다. 실패 줄이 아니면 빈 값이다.
+        [[nodiscard]] std::u8string failed_node(const std::u8string_view key)
+        {
+            if (key.ends_with(luil::tree_failed_suffix) == false)
+                return {};
+            return std::u8string { key.substr(0, key.size() - luil::tree_failed_suffix.size()) };
+        }
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1164-1193" data-path="examples/demo/workbench_page.cpp" data-start="1164"><script type="text/plain">
+        // 불러오는 중 줄과 실패 줄만 앱이 짓는다: 스피너와 안내, 사유와 다시 시도 링크다. 나머지 줄은 목록의 기본 행(이름 한 줄)이다.
+        list.build_row = [](const luil::virtual_list_item& item, std::size_t, bool) -> std::unique_ptr<luil::ui_element> {
+            if (item.key.ends_with(luil::tree_loading_suffix))
+            {
+                luil::stack_config config {};
+                config.direction = luil::stack_direction::row;
+                config.spacing = 6.0f;
+                config.padding = luil::edge_insets::symmetric(8.0f, 0.0f);
+                config.cross_alignment = luil::stack_alignment::center;
+                auto row { std::make_unique<luil::stack_element>(workbench_id(u8"loading-row:" + item.key), config) };
+                row->add(std::make_unique<luil::spinner_element>(workbench_id(u8"loading-spinner:" + item.key), luil::spinner_config { .name = item.label, .size = 12.0f }),
+                    luil::stack_item { .length = 14.0f, .cross_length = 14.0f });
+                row->add_fit(std::make_unique<luil::label_element>(workbench_id(u8"loading-text:" + item.key), luil::label_config { .text = item.label }));
+                return row;
+            }
+            const std::u8string node { failed_node(item.key) };
+            if (node.empty())
+                return nullptr;
+            luil::stack_config config {};
+            config.direction = luil::stack_direction::row;
+            config.spacing = 8.0f;
+            config.padding = luil::edge_insets::symmetric(8.0f, 0.0f);
+            config.cross_alignment = luil::stack_alignment::center;
+            auto row { std::make_unique<luil::stack_element>(workbench_id(u8"failed:" + node), config) };
+            row->add_fit(std::make_unique<luil::label_element>(workbench_id(u8"failed-text:" + node), luil::label_config { .text = item.label, .color = luil::label_color_role::error }));
+            auto retry { std::make_unique<luil::text_button_element>(workbench_id(u8"retry:" + node), luil::text_button_config { .text = u8"다시 시도", .visual = luil::text_button_visual::link }) };
+            retry->set_action(luil::ui_trigger::left_click, luil::make_message_action(workbench_tree_retry_intent { node }));
+            row->add_fit(std::move(retry));
+            return row;
+        };
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>불러오는 중 줄은 스피너와 안내 글을 가로 스택에 담는다. 이 줄은 <strong>비활성</strong>이라 고를 수 없다.</li>
+            <li>실패 줄은 오류 색 글과 "다시 시도" 링크 버튼이다. 이 줄은 <strong>활성</strong>이다. 키보드가 그 줄에 서서 Enter로 다시 시도해야 하기 때문이다. 링크는 누르면 <code>workbench_tree_retry_intent</code>를 낸다.</li>
+            <li><code>nullptr</code>을 돌려준 줄은 기본 행이다. 두 갈래 어디에도 걸리지 않는 일반 노드가 그렇다. 행이 내용을 받지 못하면 이름 한 줄을 직접 그린다 (<code>src/ui/virtual_list_element.cpp</code>의 행 그리기).</li>
+            <li><code>build_row</code>는 tree를 짓는 동안 불리고 게시된 뒤에는 불리지 않는다. 앱 상태를 바꾸지 않는 순수한 함수로 쓴다. 람다는 아무것도 잡지 않는다.</li>
+          </ul>
+        </div>
+
+        <h3>4. 펼침을 받아 요청을 낸다</h3>
+        <div class="prose"><p>펼침 메시지를 받은 앱이 불러오기를 시작한다. 목표 상태가 펼침이면 집합에 넣고 <code>start_loads</code>를 부른다. 접힘이면 집합에서 빼고, 묻는 중이었으면 요청을 거둔다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:594-610" data-path="examples/demo/workbench_page.cpp" data-start="594"><script type="text/plain">
+        if (const auto* const expand { message.get<workbench_tree_expand_intent>() }; expand != nullptr)
+        {
+            if (expand->expanded)
+            {
+                expanded_.insert(expand->key);
+                start_loads(now);
+                return true;
+            }
+            expanded_.erase(expand->key);
+            // 묻는 중에 접었으면 요청을 거둔다. 다시 펼치면 새로 묻고, 옛 요청의 결과는 버려진다.
+            if (luil::tree_node* const node { find_node(expand->key) }; node != nullptr && node->load == luil::node_load::loading)
+            {
+                loads_.cancel(expand->key);
+                node->load = luil::node_load::unloaded;
+            }
+            return true;
+        }
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:292-303" data-path="examples/demo/workbench_page.cpp" data-start="292"><script type="text/plain">
+    void workbench_page::start_loads(const std::chrono::steady_clock::time_point now)
+    {
+        // 펼쳤지만 묻지 않은 폴더마다 표를 받아 요청을 낸다. 노드는 "묻는 중"이 되고, 평탄화가 그 아래에 불러오는 중 줄을 둔다.
+        for (const std::u8string& key : luil::tree_nodes_to_load(repository_, expanded_))
+        {
+            luil::tree_node* const node { find_node(key) };
+            if (node == nullptr)
+                continue;
+            node->load = luil::node_load::loading;
+            pending_.push_back({ key, loads_.issue(key), now + load_delay });
+        }
+    }
+</script></div>
+        <div class="prose">
+          <ol>
+            <li><code>set_expanded(key, true)</code>를 받으면 펼친 집합에 넣고 <code>tree_nodes_to_load</code>를 부른다. 펼쳤지만 아직 묻지 않은(<code>unloaded</code>) 노드들의 키가 모델 순서로 나온다. 접힌 가지 아래는 보지 않는다.</li>
+            <li>키마다 <code>request_ledger::issue</code>로 표를 받고 노드를 <code>loading</code>으로 바꾼다. 다음 frame의 평탄화가 그 아래에 "불러오는 중" 줄을 세운다.</li>
+            <li>묻는 중에 접으면 <code>cancel</code>로 요청을 거두고 노드를 <code>unloaded</code>로 돌린다. 거둔 키의 뒤늦은 결과는 낡았다.</li>
+          </ol>
+        </div>
+        <div class="prose"><p>같은 <code>handle</code>의 나머지 갈래는 값을 대입할 뿐이다. 커서 메시지는 <code>tree_cursor_</code>를 바꾸고, 스크롤 메시지는 <code>tree_scroll_</code>에 변화량을 더한다.</p></div>
+
+        <h3>5. 결과를 받고 늦은 결과를 버린다</h3>
+        <div class="prose"><p>데모는 흉내 낸 서버라서 요청마다 끝나는 시각을 적어 두고, <code>tick</code>이 그 시각이 지난 요청을 도착한 것으로 들인다. 이 호출은 <code>examples/demo_main.cpp</code>의 <code>next_tick</code>과 <code>tick</code>이 이어 준다. 결과를 들이기 전에 <code>settle</code>로 그 표가 그 키의 마지막 요청인지 가른다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:316-340" data-path="examples/demo/workbench_page.cpp" data-start="316"><script type="text/plain">
+    void workbench_page::tick(const std::chrono::steady_clock::time_point now)
+    {
+        std::vector<pending_load> waiting {};
+        for (pending_load& load : pending_)
+        {
+            if (load.due > now)
+            {
+                waiting.push_back(std::move(load));
+                continue;
+            }
+            // 거둔 요청이나 같은 폴더를 다시 물은 뒤의 옛 요청이면 결과를 버린다.
+            if (loads_.settle(load.key, load.token) == false)
+                continue;
+            luil::tree_node* const node { find_node(load.key) };
+            if (node == nullptr)
+                continue;
+            if (load.key == u8"archive" && archive_attempts_++ == 0)
+            {
+                node->load = luil::node_load::failed;
+                continue;
+            }
+            node->children = children_for(load.key);
+            node->load = luil::node_load::loaded;
+        }
+        pending_ = std::move(waiting);
+</script></div>
+        <div class="prose">
+          <ol>
+            <li>결과가 오면 <code>settle(key, token)</code>이 그 키의 <strong>마지막</strong> 표와 같은지 가른다. 그사이 접었다 다시 펼쳤으면 옛 표는 거짓이라 결과를 버린다. 맞는 표면 그 키를 장부에서 지우고 참이다. 같은 결과가 두 번 와도 한 번만 받는다.</li>
+            <li>성공하면 노드에 자식을 넣고 <code>loaded</code>로 바꾼다. 다음 frame의 평탄화가 불러오는 중 줄을 자식 줄로 바꾼다.</li>
+            <li>실패하면 <code>failed</code>로 둔다. 데모는 <code>archive</code>를 처음 한 번 실패시키는 코드를 이 자리에 둔다.</li>
+          </ol>
+        </div>
+
+        <h3>6. 실패 줄에서 다시 시도한다</h3>
+        <div class="prose"><p>다시 시도는 두 길로 온다. 실패 줄의 링크는 <code>workbench_tree_retry_intent</code>를, 그 줄에서 치는 Enter와 Space는 <code>activate</code>의 <code>workbench_tree_activate_intent</code>를 낸다. 둘 다 같은 함수로 간다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:616-632" data-path="examples/demo/workbench_page.cpp" data-start="616"><script type="text/plain">
+        const auto retry = [this, now](const std::u8string& key) {
+            luil::tree_node* const node { find_node(key) };
+            if (node == nullptr || node->load != luil::node_load::failed)
+                return;
+            node->load = luil::node_load::unloaded;
+            start_loads(now);
+        };
+        if (const auto* const activate { message.get<workbench_tree_activate_intent>() }; activate != nullptr)
+        {
+            retry(failed_node(activate->key));
+            return true;
+        }
+        if (const auto* const again { message.get<workbench_tree_retry_intent>() }; again != nullptr)
+        {
+            retry(again->key);
+            return true;
+        }
+</script></div>
+        <div class="prose">
+          <p>실패한 노드를 <code>unloaded</code>로 돌린 뒤 <code>start_loads</code>를 부른다. 실패한 노드는 접었다 다시 펴도 다시 묻지 않는다. <code>tree_nodes_to_load</code>가 <code>unloaded</code>만 돌려주기 때문이다. 이 규칙은 <code>tests/item_model_tests.cpp</code>의 "Only expanded, unasked nodes need loading"이 잠근다(<code>failed</code>인 <code>archive</code>가 펼친 집합에 있어도 요청 대상에서 빠진다). 다시 묻는 길은 이 단계의 <code>retry</code>뿐이다.</p>
+        </div>
+
+        <h3>7. ←/→가 규칙대로 가는지 본다</h3>
+        <div class="prose">
+          <p>가상 리스트는 <code>set_expanded</code>가 있으면 ←/→를 계층 키로 쓴다. 펼친 가지에서 ←는 접는다. 접혔거나 잎이면 부모로 간다. →는 접힌 가지를 펴고, 펼친 가지면 첫 자식으로 간다. 갈 곳이 없는 키는 소비하지 않아 위로 흐른다. 부모는 평탄화한 순서에서 앞쪽으로 처음 만나는 더 얕은 줄이다. 아래 테스트가 이 규칙을 잠근다. 전체 키 표는 <a class="xref" href="c-tree-view.html#keyboard">트리 뷰의 키보드·접근성 탭</a>에 있다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/virtual_tree_tests.cpp:137-181" data-path="tests/virtual_tree_tests.cpp" data-start="137"><script type="text/plain">
+TEST_CASE("Left and right walk the hierarchy", "[ui][list][tree][keys]")
+{
+    SECTION("Left collapses an expanded branch")
+    {
+        const auto actions { press(u8"src", luil::key_code::arrow_left) };
+        REQUIRE(message_at<expand_intent>(actions, 0) != nullptr);
+        REQUIRE(message_at<expand_intent>(actions, 0)->expanded == false);
+    }
+
+    SECTION("Left on a leaf or a collapsed branch goes to the parent")
+    {
+        const auto from_leaf { press(u8"src/main.cpp", luil::key_code::arrow_left) };
+        REQUIRE(message_at<move_intent>(from_leaf, 0) != nullptr);
+        REQUIRE(message_at<move_intent>(from_leaf, 0)->key == u8"src");
+        const auto from_branch { press(u8"src/ui", luil::key_code::arrow_left) };
+        REQUIRE(message_at<move_intent>(from_branch, 0) != nullptr);
+        REQUIRE(message_at<move_intent>(from_branch, 0)->key == u8"src");
+    }
+
+    SECTION("Right expands a collapsed branch and enters an expanded one")
+    {
+        const auto expanded { press(u8"src/ui", luil::key_code::arrow_right) };
+        REQUIRE(message_at<expand_intent>(expanded, 0) != nullptr);
+        REQUIRE(message_at<expand_intent>(expanded, 0)->expanded);
+        const auto entered { press(u8"src", luil::key_code::arrow_right) };
+        REQUIRE(message_at<move_intent>(entered, 0) != nullptr);
+        REQUIRE(message_at<move_intent>(entered, 0)->key == u8"src/ui");
+    }
+
+    SECTION("Right on an expanded empty branch is swallowed")
+    {
+        recording_policy policy {};
+        REQUIRE(press(u8"docs", luil::key_code::arrow_right, &policy).empty());
+        REQUIRE(policy.keys == 0);
+    }
+
+    SECTION("Keys with nowhere to go flow up")
+    {
+        recording_policy policy {};
+        static_cast<void>(press(u8"README.md", luil::key_code::arrow_left, &policy));
+        REQUIRE(policy.keys == 1);
+        static_cast<void>(press(u8"README.md", luil::key_code::arrow_right, &policy));
+        REQUIRE(policy.keys == 2);
+    }
+}
+</script></div>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">커서가 든 가지를 접으면</span>라이브러리는 커서를 고치지 않는다. 커서 키가 모델에서 사라지면 리스트는 첫 활성 항목을 커서로 보는데, 앱 상태는 사라진 키를 가리켜 둘이 어긋난다. 그대로 두고 다시 펴면 커서는 그 자식으로 돌아온다. 접는 메시지를 받은 앱이 커서를 그 가지로 올리는 것이 안전하다. 이 가이드의 예는 올리지 않는다. 올리는 예는 <a class="xref" href="g-lists-large.html">아주 큰 리스트와 트리 만들기</a>에 있다.</div></div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head">
+          <h2>결과 확인</h2>
+          <p class="lede">펼치면 불러오는 중 줄이 서고, 결과가 오면 자식으로 바뀌고, 늦은 결과는 버려지는지 본다.</p>
+        </header>
+        <div class="prose">
+          <p>이 가이드를 쓰면서 데모를 실행해 보지는 않았다. 아래는 테스트로 잠긴 동작이다. 데모 작업대에서는 <code>branches</code>를 펼쳐 700 ms 안에 "불러오는 중…"이 자식으로 바뀌는지, <code>archive</code>를 펼쳐 실패 줄이 서고 "다시 시도"로 <code>old-trunk</code>가 들어오는지, <code>tags</code>를 접었다 펴는 동안 행의 id가 겹치지 않는지를 본다.</p>
+          <ul>
+            <li>평탄화: 접힌 채면 뿌리만 보이고, 아직 묻지 않은 노드는 자식이 없어도 가지다. 펼친 <code>unloaded</code> 노드 아래에는 불러오는 중 줄이, <code>failed</code> 노드 아래에는 실패 줄이 서고, 앞의 것은 비활성이고 뒤의 것은 활성이다 (<code>tests/item_model_tests.cpp</code>의 "Flattening a tree shows expanded children and status rows").</li>
+            <li>요청: 펼쳤고 묻지 않은 노드만 요청 대상이다. 접힌 가지 아래의 노드는 대상이 아니다.</li>
+            <li>장부: 같은 폴더를 다시 펼치면 먼저 낸 표는 낡고, 같은 결과가 두 번 와도 한 번만 받고, 거둔 키의 결과는 낡았다.</li>
+          </ul>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/item_model_tests.cpp:110-118" data-path="tests/item_model_tests.cpp" data-start="110"><script type="text/plain">
+TEST_CASE("Only expanded, unasked nodes need loading", "[ui][model]")
+{
+    std::vector<luil::tree_node> roots { repository() };
+    roots[0].children.push_back(node(u8"feature", {}, luil::node_load::unloaded));
+    REQUIRE(luil::tree_nodes_to_load(roots, {}).empty());
+    // 접힌 가지 아래는 보지 않는다.
+    REQUIRE(luil::tree_nodes_to_load(roots, { u8"feature" }).empty());
+    REQUIRE(luil::tree_nodes_to_load(roots, { u8"branches", u8"feature", u8"tags", u8"archive" }) == std::vector<std::u8string> { u8"feature", u8"tags" });
+}
+</script></div>
+        <div class="code" data-lang="cpp" data-src="tests/item_model_tests.cpp:167-186" data-path="tests/item_model_tests.cpp" data-start="167"><script type="text/plain">
+TEST_CASE("A request ledger drops late and duplicate results", "[ui][model]")
+{
+    luil::request_ledger ledger {};
+    const luil::request_token first { ledger.issue(u8"tags") };
+    // 같은 폴더를 다시 펼쳤다. 먼저 낸 요청은 낡았다.
+    const luil::request_token second { ledger.issue(u8"tags") };
+    const luil::request_token other { ledger.issue(u8"archive") };
+    REQUIRE(ledger.pending() == 2u);
+    REQUIRE(ledger.current(u8"tags", first) == false);
+    REQUIRE(ledger.settle(u8"tags", first) == false);
+    REQUIRE(ledger.settle(u8"tags", second));
+    // 같은 결과가 두 번 오면 한 번만 받는다.
+    REQUIRE(ledger.settle(u8"tags", second) == false);
+    // 다른 키는 서로 모른다. 거둔 키의 결과는 낡았다.
+    REQUIRE(ledger.current(u8"archive", other));
+    ledger.cancel(u8"archive");
+    REQUIRE(ledger.settle(u8"archive", other) == false);
+    REQUIRE(ledger.pending() == 0u);
+    REQUIRE(ledger.current(u8"never", luil::request_token {}) == false);
+}
+</script></div>
+        <div class="prose">
+          <p>데모 페이지 전체의 흐름도 테스트가 잠근다. 펼치면 불러오는 중 줄이 서고, <code>tick</code>이 지나면 자식이 들어오고 불러오는 중 줄이 사라지며, 접었다 다시 펼친 <code>tags</code>의 낡은 결과는 버려진다. 실패한 <code>archive</code>는 "다시 시도"를 누르면 자식이 들어온다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/workbench_page_tests.cpp:203-238" data-path="tests/workbench_page_tests.cpp" data-start="203"><script type="text/plain">
+TEST_CASE("Expanding a folder loads it later and drops a stale result", "[demo][workbench]")
+{
+    demo::workbench_page page {};
+    REQUIRE(page.next_due().has_value() == false);
+    REQUIRE(page.handle(luil::app_message { demo::workbench_tree_expand_intent { u8"branches", true } }));
+    REQUIRE(shows(published(page), loading(u8"branches")));
+    REQUIRE(page.next_due().has_value());
+
+    // 묻는 중에 접었다 다시 펼치면 요청이 새로 나가고, 옛 요청의 결과는 버려진다.
+    REQUIRE(page.handle(luil::app_message { demo::workbench_tree_expand_intent { u8"tags", true } }));
+    REQUIRE(page.handle(luil::app_message { demo::workbench_tree_expand_intent { u8"tags", false } }));
+    REQUIRE(page.handle(luil::app_message { demo::workbench_tree_expand_intent { u8"tags", true } }));
+
+    page.tick(later());
+    const luil::ui_tree tree { published(page) };
+    REQUIRE(shows(tree, u8"branches/release-0.1"));
+    REQUIRE(shows(tree, loading(u8"branches")) == false);
+    REQUIRE(shows(tree, u8"tags/v0.2"));
+    REQUIRE(tree.duplicate_ids().empty());
+    REQUIRE(page.next_due().has_value() == false);
+}
+
+TEST_CASE("A failed folder offers a retry that loads it", "[demo][workbench]")
+{
+    demo::workbench_page page {};
+    REQUIRE(page.handle(luil::app_message { demo::workbench_tree_expand_intent { u8"archive", true } }));
+    page.tick(later());
+    const luil::ui_tree failed { published(page) };
+    REQUIRE(failed.find(workbench(u8"retry:archive")) != nullptr);
+    REQUIRE(shows(failed, u8"archive/old-trunk") == false);
+
+    REQUIRE(page.handle(luil::app_message { demo::workbench_tree_retry_intent { u8"archive" } }));
+    REQUIRE(shows(published(page), loading(u8"archive")));
+    page.tick(later());
+    REQUIRE(shows(published(page), u8"archive/old-trunk"));
+}
+</script></div>
+        <div class="prose">
+          <p>실패 줄의 Enter와 링크가 화면에서 어떻게 보이는지, 스피너가 도는지는 테스트가 보지 않는다. 직접 띄워 확인한다. 접은 가지의 자식이 그대로 보이거나 접었다 펴니 옛 결과가 들어오거나 상태 줄과 앱의 키가 섞이면 <a class="xref" href="c-tree-view.html#troubleshooting">트리 뷰의 문제 해결 탭</a>을 본다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head">
+          <h2>다음에 볼 것</h2>
+          <p class="lede">노드가 많아지거나 거르기·정렬·여러 선택·체크를 더할 때의 길이다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="g-lists-large.html">아주 큰 리스트와 트리 만들기</a> — 모델을 <code>shared_items</code>로 공유하고 커서가 든 가지를 접으면 커서를 올린다.</li>
+            <li><a class="xref" href="g-lists-select.html">단일 선택과 여러 선택 다루기</a> — 트리에서 여러 행을 고른다. 평탄화한 줄이 곧 모델 순서다.</li>
+            <li><a class="xref" href="g-lists-check.html">행마다 체크박스 달기</a> — 폴더의 일부 켜짐을 자식 상태에서 모은다.</li>
+            <li><a class="xref" href="g-table-tree.html">트리 테이블 만들기</a> — 같은 <code>flatten_tree</code>로 열이 여럿인 계층을 그린다.</li>
+            <li><a class="xref" href="c-tree-view.html#usage">트리 뷰의 사용 예</a> — 거르기와 정렬(<code>tree_flatten_options</code>의 <code>keep</code>·<code>less</code>)은 여기 있다.</li>
+            <li><a class="xref" href="c-virtual-list.html#config">가상 리스트의 설정</a> · <a class="xref" href="c-virtual-list.html#events">이벤트</a> — <code>virtual_list_config</code>의 선언과 메시지 표.</li>
+            <li><a class="xref" href="messaging.html">스레드 경계 메시징</a> — 결과를 다른 스레드에서 받아 앱에 들일 때의 길.</li>
+          </ul>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

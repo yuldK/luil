@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>테이블 열 폭을 드래그로 바꾸기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — 테이블 머리글의 열 경계를 드래그하면 resize_column(열 키, 변화량)이 이어서 오고, 놓으면 resize_column_end(열 키)가 한 번 온다. 폭을 바꾸는 것은 앱이다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-table-resize">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>테이블 열 폭을 드래그로 바꾸기</h1>
+      <p class="summary">머리글의 열 경계를 드래그하면 폭의 변화량이 이어서 오고, 놓으면 끝 알림이 한 번 온다. 폭을 바꿔 저장하는 것은 앱이고, 한 번의 드래그는 실행 취소 한 걸음으로 합칠 수 있다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-table.html">테이블</a></dd></div>
+        <div><dt>예제 소스</dt><dd><code>examples/demo/workbench_page.h</code> · <code>examples/demo/workbench_page.cpp</code></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="g-table-minimal.html">가장 작은 테이블 만들기</a></dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head">
+          <h2>만들 것</h2>
+          <p class="lede">열 경계를 잡고 끌면 그 열이 넓어지거나 좁아지고, 최소 폭 아래로는 줄지 않는다.</p>
+        </header>
+        <div class="prose">
+          <p>머리글의 열 사이 경계에 마우스를 올리면 경계에 액센트 색 선이 서고 커서가 좌우 크기 조절 모양이 된다. 그 자리를 눌러 끌면 포인터를 따라 열 폭이 바뀐다. 열마다 <code>min_width</code>가 하한이라 그 아래로는 줄지 않는다. 놓는 순간에는 끝 알림이 한 번 온다.</p>
+          <p>폭은 테이블이 아니라 앱이 든다. 테이블은 드래그하는 동안 폭의 <strong>변화량</strong>을 메시지로 이어서 보내고, 앱이 열 목록의 <code>width</code>를 고쳐 다음 frame에 새 폭으로 테이블을 짓는다. 작업대는 여기에 실행 취소를 얹어, 한 번의 드래그를 한 걸음으로 합친다.</p>
+        </div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>입력</th><th>테이블이 돌려주는 메시지</th><th>앱이 할 일</th></tr></thead>
+            <tbody>
+              <tr><td>경계 핸들 드래그</td><td><code>resize_column(열 키, 변화량)</code>이 이어서</td><td>폭에 변화량을 더한다</td></tr>
+              <tr><td>경계 핸들 놓기</td><td><code>resize_column_end(열 키)</code> 한 번</td><td>실행 취소 합치기를 끊는다</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head">
+          <h2>준비할 것</h2>
+          <p class="lede">폭을 든 열 목록, 메시지 둘, 실행 취소를 쓴다면 걸음 규칙이 필요하다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="g-table-minimal.html">가장 작은 테이블 만들기</a>를 끝낸 테이블이 있어야 한다.</li>
+            <li>앱 상태에 열 목록(<code>std::vector&lt;luil::table_column&gt;</code>)을 둔다. 폭은 <code>table_column::width</code>이고 하한은 <code>min_width</code>(기본 40)다. 둘 다 논리 픽셀이다.</li>
+            <li>경계 핸들은 <code>resizable</code>(기본 참)인 열에, <code>resize_column</code>이 있을 때만 선다. 핸들을 짓지 않으려면 둘 중 하나를 막는다.</li>
+            <li>실행 취소까지 쓰려면 <code>undo_stack</code>을 앱이 든다. 걸음의 규칙(<code>merge_key</code>, 절대 값 메시지)은 <a class="xref" href="undo.html">실행 취소</a>에 있다. 실행 취소가 필요 없으면 3단계에서 멈춰도 폭은 바뀐다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head">
+          <h2>단계</h2>
+          <p class="lede">폭을 열 목록에 두고, 두 factory를 달고, 변화량을 폭에 더하고, 드래그를 한 걸음으로 합치고, 핸들이 미리 막는 몫을 안다.</p>
+        </header>
+
+        <h3>1. 폭을 열 목록에 두고 메시지를 정한다</h3>
+        <div class="prose"><p>열의 키·폭·하한은 앱이 든 열 목록에 있다. 드래그하는 동안의 변화량과 놓았다는 알림이 각각 메시지 하나다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.h:112-122,395" data-path="examples/demo/workbench_page.h" data-start="112"><script type="text/plain">
+    struct workbench_resize_intent
+    {
+        std::u8string column {};
+        float delta { 0.0f };
+    };
+
+    // 열 경계를 끌어 놓았다. 끌기 하나가 걸음 하나가 되도록 다음 조절은 합치지 않는다.
+    struct workbench_resize_end_intent
+    {
+        std::u8string column {};
+    };
+⋯@395
+        std::vector<luil::table_column> columns_ {};
+</script></div>
+        <div class="prose">
+          <p>끝 알림 메시지(<code class="free">workbench_resize_end_intent</code>)의 주석이 쓰임새를 말한다. 드래그 하나가 걸음 하나가 되도록 다음 조절을 합치지 않기 위한 신호다. 실행 취소를 쓰지 않는 앱은 이 메시지가 필요 없고, <code>resize_column_end</code>를 비워 두면 놓는 알림이 오지 않는다.</p>
+        </div>
+
+        <h3>2. 테이블에 두 factory를 단다</h3>
+        <div class="prose"><p>열 키와 변화량을 받아 앱 메시지를 만드는 factory가 <code>resize_column</code>이고, 열 키만 받는 것이 <code>resize_column_end</code>다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1260-1261" data-path="examples/demo/workbench_page.cpp" data-start="1260"><script type="text/plain">
+        table.resize_column = [](const std::u8string& column, const float delta) { return luil::make_app_action(workbench_resize_intent { column, delta }); };
+        table.resize_column_end = [](const std::u8string& column) { return luil::make_app_action(workbench_resize_end_intent { column }); };
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>resize_column</code>이 없으면 어느 열에도 핸들이 서지 않는다. <code>resizable = false</code>인 열도 핸들이 없다.</li>
+            <li>핸들은 열의 오른쪽 경계에 걸친 8 논리 픽셀(<code>table_grip_width</code>)이다. Tab 자리가 아니고, 눌러도 포커스는 본문으로 간다. 그래서 폭을 드래그한 뒤에도 ↓가 테이블의 것이다.</li>
+            <li>factory는 input thread에서 불리고 메시지만 만든다. 앱 상태를 고치지 않고 참조로 잡지도 않는다.</li>
+          </ul>
+        </div>
+
+        <h3>3. handle에서 변화량을 폭에 더한다</h3>
+        <div class="prose"><p>가장 짧은 갈래는 열 키로 열을 찾아 폭에 변화량을 더하는 것이다. 더하기 전에 앱이 자기 지금 폭으로 <code>table_resize_delta</code>를 한 번 더 부른다.</p></div>
+<div class="code" data-lang="cpp" data-label="변화량을 폭에 더하기 (직접 작성)" data-compile="pre-resize"><script type="text/plain">
+struct column_resize_intent
+{
+    std::u8string column {};
+    float delta { 0.0f };
+};
+
+void apply_resize(std::vector<luil::table_column>& columns, const column_resize_intent& resize)
+{
+    for (luil::table_column& column : columns)
+        if (column.key == resize.column)
+        {
+            // 테이블은 게시된 옛 폭으로 다듬어 보낸다. 앱의 지금 폭으로 한 번 더 다듬는다.
+            column.width += luil::table_resize_delta(column, resize.delta);
+            break;
+        }
+}
+</script></div>
+<script type="text/plain" id="pre-resize" data-prelude>
+#include "luil/ui/app_message.h"
+#include "luil/ui/table_element.h"
+#include <string>
+#include <vector>
+namespace sample {
+/*SAMPLE*/
+}
+</script>
+        <div class="prose">
+          <ul>
+            <li>변화량은 논리 픽셀이고 최소 폭 아래로 가는 몫은 이미 잘려 온다. 그런데 그 다듬기는 <strong>마지막으로 게시된 폭</strong>을 기준으로 한다. 드래그하는 동안 tree는 옛 폭을 들고 있기 때문이다. 앱의 폭이 그보다 앞서 있으면 어긋나므로, 앱이 지금 폭으로 <code>table_resize_delta</code>를 한 번 더 부른다.</li>
+            <li><code>table_resize_delta</code>는 <code>max(변화량, min(0, min_width − width))</code>다. 지금 폭이 이미 <code>min_width</code>보다 작으면(앱이 그렇게 줬다) 줄이는 쪽만 막고 넓히는 쪽은 열어 둔다.</li>
+            <li>이 함수가 돌려준 값을 <code>handle</code>이 폭에 더한다. 폭을 직접 대입하지 않는다. 포인터가 간 자리가 아니라 변화량이 오기 때문이다.</li>
+          </ul>
+        </div>
+
+        <h3>4. 한 번의 드래그를 실행 취소 한 걸음으로 합친다</h3>
+        <div class="prose"><p>작업대의 갈래는 3단계에 걸음 쌓기를 더한다. 같은 열의 이어지는 변화량은 같은 <code>merge_key</code>를 줘 한 걸음으로 합치고, 끝 알림에서 합치기를 끊는다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:678-706" data-path="examples/demo/workbench_page.cpp" data-start="678"><script type="text/plain">
+        if (const auto* const resize { message.get<workbench_resize_intent>() }; resize != nullptr)
+        {
+            for (luil::table_column& column : columns_)
+            {
+                if (column.key != resize->column)
+                    continue;
+                const float width { column.width };
+                const float next { width + luil::table_resize_delta(column, resize->delta) };
+                // 같은 열을 이어서 조절하면 한 걸음이다. 한 번의 끌기가 끝나면 `workbench_resize_end_intent`가 끊는다.
+                if (next != width)
+                {
+                    luil::undo_step step {
+                        .label = u8"열 폭 조절",
+                        .undo = luil::app_message { workbench_set_width_intent { column.key, width } },
+                        .redo = luil::app_message { workbench_set_width_intent { column.key, next } },
+                        .merge_key = u8"resize:" + column.key,
+                        .weight = 2u * (sizeof(workbench_set_width_intent) + column.key.size()),
+                    };
+                    commit_step(std::move(step));
+                }
+                break;
+            }
+            return true;
+        }
+        if (message.get<workbench_resize_end_intent>() != nullptr)
+        {
+            history_.break_merge();
+            return true;
+        }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>걸음은 폭의 <strong>변화량</strong>이 아니라 <strong>절대 폭</strong>을 재생한다. <code>undo</code>는 바꾸기 전 폭(<code class="free">width</code>)으로, <code>redo</code>는 바꾼 뒤 폭(<code class="free">next</code>)으로 폭을 정하는 메시지다. 합친 걸음은 앞 걸음의 undo와 뒤 걸음의 redo만 남기므로, 몇 번을 재생해도 결과가 같다.</li>
+            <li><code>merge_key</code>는 <code>resize:</code>에 열 키를 이은 값이다. 바로 앞에 쌓은 걸음의 키와 같으면 합쳐지므로, 다른 열을 조절하면 새 걸음이 된다.</li>
+            <li>폭이 실제로 바뀐 때만(<code class="free">next != width</code>) 걸음을 쌓는다. 이미 최소 폭이라 줄일 수 없는 드래그는 걸음을 만들지 않는다.</li>
+            <li><code>resize_column_end</code>가 오면 <code>break_merge()</code>로 합치기를 끊는다. 다음 드래그는 같은 열이어도 새 걸음이다.</li>
+          </ul>
+        </div>
+        <div class="prose"><p>걸음이 재생하는 메시지는 폭을 정하는 갈래가 받는다. 처음 실행도 같은 메시지를 적용하므로(<code class="free">commit_step</code>) 폭이 바뀌는 곳은 이 한 곳이다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:853-859" data-path="examples/demo/workbench_page.cpp" data-start="853"><script type="text/plain">
+        if (const auto* const width { message.get<workbench_set_width_intent>() }; width != nullptr)
+        {
+            for (luil::table_column& column : columns_)
+                if (column.key == width->column)
+                    column.width = width->width;
+            return true;
+        }
+</script></div>
+
+        <h3>5. 핸들이 미리 막는 몫을 안다</h3>
+        <div class="prose"><p>핸들의 드래그 계산은 테이블 쪽에 있다. 앱이 받는 변화량이 이미 어떤 다듬기를 거쳤는지 알아 두면 3단계의 한 번 더 다듬기가 왜 필요한지 보인다.</p></div>
+        <div class="code" data-lang="cpp" data-src="src/ui/table_element.cpp:450-459" data-path="src/ui/table_element.cpp" data-start="450"><script type="text/plain">
+                target.on_move = [this, column, resize](const ui_action_context& previous, const ui_action_context& current) -> std::vector<input_action> {
+                    float delta { table_resize_delta(column, (current.x - previous.x) / scale_) };
+                    if (frozen_table_ != nullptr && frozen_table_->frozen_columns() > 0u)
+                        delta = std::min(delta, std::max(0.0f, frozen_table_->viewport_width() - table_key_scroll_step - frozen_table_->frozen_width()));
+                    if (delta == 0.0f)
+                        return {};
+                    return { resize(column.key, delta) };
+                };
+                if (finish != nullptr)
+                    target.on_release = [key = column.key, finish](const ui_action_context&, drag_velocity) -> std::vector<input_action> { return { finish(key) }; };
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>포인터의 이동(창 좌표)을 배율(<code>scale_</code>)로 나눠 논리 픽셀로 바꾸고, <code>table_resize_delta</code>로 최소 폭 아래로 가는 몫을 자른다. 자른 결과가 0이면 메시지를 내지 않는다.</li>
+            <li>앞 열 고정이 서 있으면 고정 열의 핸들은 넓히는 몫을 <code>가로 창 − 48 − 고정 폭</code>에서 멈춘다. 흐르는 창이 한 걸음(<code>table_key_scroll_step</code>, 48)보다 좁아지면 고정이 풀려 열이 한꺼번에 움직이기 때문이다. 한도에서 멈춰도 놓으면 <code>resize_column_end</code>는 한 번 온다. 고정 열은 <a class="xref" href="g-table-frozen.html">테이블 앞 열 고정하기</a>에서 다룬다.</li>
+            <li>드래그하는 동안 폭이 바뀌면 머리글이 다시 레이아웃되고 핸들이 경계를 따라 옮겨 간다. 핸들이 <code>follows_pointer</code>를 켜 두므로, 드래그가 살아 있는지를 누른 자리의 hit이 아니라 핸들의 id로 본다. 그래서 핸들이 옮겨 가도 드래그가 끊기지 않는다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head">
+          <h2>결과 확인</h2>
+          <p class="lede">핸들의 메시지는 테이블의 테스트가, 걸음 합치기는 작업대의 테스트가 잠근다. 데모를 실행해 본 것은 아니다.</p>
+        </header>
+        <div class="prose">
+          <p>테이블 쪽 테스트는 폭 160, 최소 폭 80인 열의 경계(x = 160)를 누르고 오른쪽으로 15 움직이면 변화량 15가 오는지, 크게 왼쪽으로 움직이면 −80에서 멈추는지, 놓으면 끝 알림이 오는지를 본다. 폭이 앱 상태라 이 테스트의 tree에서는 폭이 계속 160이고, 그래서 줄이는 몫이 160에서 80까지인 −80으로 잘린다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/table_element_tests.cpp:495-515" data-path="tests/table_element_tests.cpp" data-start="495"><script type="text/plain">
+TEST_CASE("Dragging a column boundary reports width changes without going below the minimum", "[ui][table]")
+{
+    luil::interaction_controller controller {};
+    controller.set_tree(published(make_config()));
+
+    // 이름 열의 오른쪽 경계는 x = 160이다.
+    static_cast<void>(controller.process(luil::pointer_pressed_event { 160.0f, 14.0f, luil::pointer_button::left, at(0) }));
+    const auto widened { controller.process(luil::pointer_moved_event { 175.0f, 14.0f, at(10) }) };
+    REQUIRE(message_at<resize_intent>(widened, 0) != nullptr);
+    REQUIRE(message_at<resize_intent>(widened, 0)->column == u8"name");
+    REQUIRE(message_at<resize_intent>(widened, 0)->delta == 15.0f);
+
+    // 폭은 앱 상태라 이 tree에서는 여전히 160이다. 160에서 최소 80까지만 줄 수 있다.
+    const auto narrowed { controller.process(luil::pointer_moved_event { 10.0f, 14.0f, at(20) }) };
+    REQUIRE(message_at<resize_intent>(narrowed, 0) != nullptr);
+    REQUIRE(message_at<resize_intent>(narrowed, 0)->delta == -80.0f);
+
+    const auto released { controller.process(luil::pointer_released_event { 10.0f, 14.0f, luil::pointer_button::left, at(30) }) };
+    REQUIRE(message_at<resize_end_intent>(released, 0) != nullptr);
+    REQUIRE(message_at<resize_end_intent>(released, 0)->column == u8"name");
+}
+</script></div>
+        <div class="prose">
+          <p>작업대 쪽 테스트는 같은 열의 이어지는 조절이 한 걸음임을 잠근다. 경로 열을 10씩 세 번 넓히면 폭이 30 늘고 걸음은 하나다. 다른 열(상태)의 조절은 새 걸음이고, 끝 알림 뒤의 같은 열 조절도 새 걸음이다. 걸음 하나를 되돌릴 때마다 드래그 하나가 되돌아간다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/workbench_page_tests.cpp:379-407" data-path="tests/workbench_page_tests.cpp" data-start="379"><script type="text/plain">
+TEST_CASE("Consecutive width changes of one column are one step until the drag ends", "[demo][workbench][undo]")
+{
+    demo::workbench_page page {};
+    const float first_width { column_width(page, u8"path") };
+    REQUIRE(page.handle(luil::app_message { demo::workbench_resize_intent { u8"path", 10.0f } }));
+    REQUIRE(page.handle(luil::app_message { demo::workbench_resize_intent { u8"path", 10.0f } }));
+    REQUIRE(page.handle(luil::app_message { demo::workbench_resize_intent { u8"path", 10.0f } }));
+    REQUIRE(column_width(page, u8"path") == first_width + 30.0f);
+    REQUIRE(history_of(page).starts_with(u8"되돌리기 1 "));
+
+    // 다른 열의 조절은 새 걸음이다.
+    REQUIRE(page.handle(luil::app_message { demo::workbench_resize_intent { u8"status", 5.0f } }));
+    REQUIRE(history_of(page).starts_with(u8"되돌리기 2 "));
+    // 열 경계를 놓으면 같은 열의 다음 조절도 새 걸음이다.
+    REQUIRE(page.handle(luil::app_message { demo::workbench_resize_intent { u8"path", 10.0f } }));
+    REQUIRE(page.handle(luil::app_message { demo::workbench_resize_end_intent { u8"path" } }));
+    REQUIRE(page.handle(luil::app_message { demo::workbench_resize_intent { u8"path", 10.0f } }));
+    REQUIRE(history_of(page).starts_with(u8"되돌리기 4 "));
+
+    // 걸음 하나가 끌기 하나를 되돌린다.
+    REQUIRE(page.handle(luil::app_message { demo::workbench_undo_intent {} }));
+    REQUIRE(column_width(page, u8"path") == first_width + 40.0f);
+    REQUIRE(page.handle(luil::app_message { demo::workbench_undo_intent {} }));
+    REQUIRE(column_width(page, u8"path") == first_width + 30.0f);
+    REQUIRE(page.handle(luil::app_message { demo::workbench_undo_intent {} }));
+    REQUIRE(page.handle(luil::app_message { demo::workbench_undo_intent {} }));
+    REQUIRE(column_width(page, u8"path") == first_width);
+    REQUIRE(column_width(page, u8"status") == 90.0f);
+}
+</script></div>
+        <div class="prose">
+          <p>이미 최소 폭(경로 열은 120)이라 더 줄일 수 없는 조절이 걸음을 만들지 않는 것도 같은 테스트 파일의 "A width change that does not move the edge makes no step"이 잠근다. 고정 열의 넓히기 한도(창 184에서 고정 폭 100이면 36)는 <code>tests/table_element_tests.cpp</code>의 "Widening a frozen column stops where the flowing window keeps one key step"가 잠근다.</p>
+          <p>직접 돌려 볼 때는 경계를 드래그하면 폭이 따라오고 최소 폭 아래로 줄지 않는지, 놓은 뒤 실행 취소가 드래그 하나를 되돌리는지를 본다. 폭이 늦게 따라오면 <a class="xref" href="c-table.html#troubleshooting">테이블의 문제 해결 탭</a>의 "경계를 드래그하면 폭이 늦게 따라온다"를 본다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head">
+          <h2>다음에 볼 것</h2>
+          <p class="lede">머리글의 다른 제스처와 고정 열, 한 벌의 전체 코드가 이어진다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="g-table-reorder.html">테이블 머리글을 드래그해 열 순서 바꾸기</a> · <a class="xref" href="g-table-sort.html">테이블 머리글을 눌러 정렬하기</a> — 같은 머리글의 나머지 제스처.</li>
+            <li><a class="xref" href="g-table-align.html">테이블 칸 맞춤과 말줄임 정하기</a> — 폭이 바뀌면 칸 텍스트가 줄어드는 규칙.</li>
+            <li><a class="xref" href="g-table-frozen.html">테이블 앞 열 고정하기</a> — 고정 열의 폭 한도가 가로 창과 맞물리는 방식.</li>
+            <li><a class="xref" href="g-table-workbench.html">실제 앱의 테이블 한 벌 만들기</a> — 이 두 factory가 다른 갈래와 함께 선 모습.</li>
+            <li><a class="xref" href="undo.html">실행 취소</a> — <code>merge_key</code>와 절대 값 메시지의 규칙.</li>
+            <li><a class="xref" href="c-table.html#config">테이블의 설정</a> · <a class="xref" href="c-table.html#events">이벤트</a> — <code>width</code>·<code>min_width</code>·<code>resizable</code>의 필드 표와 메시지가 지나가는 길.</li>
+          </ul>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

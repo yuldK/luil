@@ -1,0 +1,381 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>날짜 칸과 달력 popup 만들기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — date_field_element와 make_date_picker_popup으로 닫힌 날짜 칸을 누르면 칸 아래에 달력 popup이 뜨는 화면을 만든다. 열고 닫고 자리를 정하고 포커스를 옮기는 것은 앱이 맡는다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-pickers-date-field">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>날짜 칸과 달력 popup 만들기</h1>
+      <p class="summary">닫힌 날짜 칸을 누르면 칸 아래에 달력 popup이 뜨고, 날을 고르면 값이 바뀌고 popup이 닫힌다. 칸은 열라는 메시지만 내고, popup을 싣고 자리를 정하고 포커스를 옮기고 닫는 것은 앱이 한다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-date-picker.html">데이트 피커</a> · <a class="xref" href="c-calendar.html">캘린더</a></dd></div>
+        <div><dt>예제 소스</dt><dd><code>examples/demo/popups_page.h</code>·<code>examples/demo/popups_page.cpp</code>·<code>examples/demo_main.cpp</code></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="g-pickers-calendar.html">인라인 달력 만들기</a></dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head">
+          <h2>만들 것</h2>
+          <p class="lede">고른 날을 보이는 닫힌 칸 하나와, 그 칸을 누르면 아래에 뜨는 달력 popup이다.</p>
+        </header>
+        <figure class="c-preview g-preview"><img data-preview="date-picker" alt="닫힌 날짜 칸에 2026년 11월 20일이 보이고, 그 아래에 달력 popup이 열려 있다. 20일이 채워져 있고 29일에 테두리가 있다." width="320" height="180"></figure>
+        <div class="prose">
+          <p>칸은 고른 날을 "2026년 11월 3일"처럼 보이고 오른쪽에 달력 아이콘을 그린다. 값이 없으면 "날짜 선택"을 흐리게 그린다. 칸은 텍스트를 받지 않는다. 칸 곁에는 데모가 둔 "날짜 비우기" 버튼과 상태 줄(<code>날짜 칸: 열림 · 2026년 11월 3일</code>)이 있다.</p>
+          <p>한 바퀴는 이렇게 돈다.</p>
+          <ol>
+            <li>칸을 누르거나 Alt+↓·F4·↓를 친다. 칸이 <code>set_open(true)</code>를 낸다. 클릭은 build 때 상태의 반대를 담는다.</li>
+            <li>앱이 열림을 켜고, 커서를 시작 커서로 두고, popup 표면의 커서 날로 포커스 요청을 싣는다.</li>
+            <li>앱이 frame을 지을 때, 칸의 레이아웃이 끝난 뒤에 달력 popup을 popup 목록에 싣는다. UI thread가 popup 표면을 띄우고 요청대로 포커스를 둔다.</li>
+            <li>날을 고르면 달력이 <code>select(날)</code>을 낸다. 앱이 값을 바꾸고 popup을 닫고 포커스를 칸으로 돌린다. Esc로 닫아도 칸으로 돌아온다.</li>
+            <li>바깥 누름·휠·창 이동 같은 계기가 오면 UI thread는 <code>dismiss(계기)</code> 메시지만 낸다. popup을 빼는 것은 앱이다.</li>
+          </ol>
+        </div>
+        <div class="callout key"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">popup은 frame에 실린 동안만 있다</span>라이브러리는 popup을 열거나 닫지 않는다. 칸의 메시지와 닫힘 계기 메시지를 받은 앱이 다음 frame에 popup을 싣거나 빼야 화면이 바뀐다. 전체 흐름은 <a class="xref" href="c-date-picker.html#overview">데이트 피커의 개요</a>에 있다.</div></div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head">
+          <h2>준비할 것</h2>
+          <p class="lede">달력 가이드를 끝내 두고, 열림과 커서와 칸의 포인터를 앱 상태에 둔다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><strong>인라인 달력 가이드.</strong> popup 안의 달력도 같은 요소다. <a class="xref" href="g-pickers-calendar.html#step-messages">메시지 셋을 정하는 도우미</a>와 <a class="xref" href="g-pickers-calendar.html#step-focus">포커스 요청을 싣는 길</a>을 그대로 쓴다. 이 가이드는 그 위에 칸과 popup을 더한다.</li>
+            <li><strong>앱 상태.</strong> 고른 날, popup 달력의 커서, 어느 popup이 떠 있는지, 이번 build가 만든 칸의 포인터다. 1단계에서 둔다.</li>
+            <li><strong>헤더.</strong> <code>luil/ui/calendar_element.h</code>(<code>date_field_config</code>), <code>luil/app/date_picker_popup.h</code>(<code>make_date_picker_popup</code>)다. 자리를 정하는 <code>field_popup_anchor</code>는 <code>luil/ui/field_popup.h</code>에 있고 두 번째 헤더가 끌어온다.</li>
+            <li><strong>popup의 규약.</strong> popup은 주 창의 자식이 아니다. 앱이 frame의 popup 목록에 싣는 별도 표면이다 (<a class="xref" href="c-popup.html#overview">팝업의 개요</a>).</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head">
+          <h2>단계</h2>
+          <p class="lede">이름과 상태, 칸의 메시지, 칸, 열고 닫는 갈래, popup 안 달력의 갈래, popup 짓기 순서로 만든다.</p>
+        </header>
+
+        <h3 id="step-state">1. 이름 넷과 앱 상태를 두기</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/popups_page.cpp:37-42" data-path="examples/demo/popups_page.cpp" data-start="37"><script type="text/plain">
+        // 날짜 칸 popup의 임자와 popup id, 그 안 달력의 owner, 칸의 owner, 인라인 달력의 owner다.
+        inline constexpr std::u8string_view date_owner { u8"date-field" };
+        inline constexpr std::u8string_view date_popup_id { u8"date-popup" };
+        inline constexpr std::u8string_view date_calendar_owner { u8"popups/date" };
+        inline constexpr std::u8string_view date_field_owner { u8"popups/date-field" };
+        inline constexpr std::u8string_view inline_calendar_owner { u8"popups/calendar" };
+</script></div>
+        <div class="prose">
+          <p>날짜 popup 하나에 이름이 넷 든다. 칸과 popup과 달력이 서로를 가리키는 키다.</p>
+          <ul>
+            <li><code>date_owner</code>는 popup을 연 필드다. 아래 <code>open_popup_</code>에 담는다.</li>
+            <li><code>date_popup_id</code>는 <code>ui_popup::id</code>이자 포커스 요청의 <code>surface</code>다.</li>
+            <li><code>date_calendar_owner</code>는 popup 안 달력의 owner다. 인라인 달력(<code>inline_calendar_owner</code>)과 메시지를 가르는 데 쓴다.</li>
+            <li><code>date_field_owner</code>는 칸의 owner다. Esc 뒤에 포커스가 돌아올 칸의 id를 짓는다.</li>
+          </ul>
+        </div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/popups_page.h:218-219" data-path="examples/demo/popups_page.h" data-start="218"><script type="text/plain">
+        // 떠 있는 popup을 연 필드의 owner다 ("presentation"·"card"·"save"·"send"). 비어 있으면 없다.
+        std::u8string open_popup_ {};
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/popups_page.h:240-241,245" data-path="examples/demo/popups_page.h" data-start="240"><script type="text/plain">
+        std::optional<std::chrono::year_month_day> date_value_ {};
+        std::chrono::year_month_day date_cursor_ {};
+⋯@245
+        const luil::ui_element* date_field_ { nullptr };
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>date_value_</code>는 고른 날이다. 비면 칸이 placeholder를 그린다.</li>
+            <li><code>date_cursor_</code>는 popup 달력의 커서다. 앱 상태라서 popup이 닫혀도 지워지지 않는다. 그래서 열 때마다 다시 둔다 (4단계).</li>
+            <li><code>open_popup_</code>는 popup을 연 필드의 owner 하나다. 한 값이라 popup 둘이 함께 열릴 수 없고, 닫기 메시지는 자기 popup이 떠 있을 때만 듣는다.</li>
+            <li><code>date_field_</code>는 이번 build가 만든 칸의 포인터다. popup의 자리를 계산할 때만 쓴다. 그 frame이 게시되기 전까지만 유효하다.</li>
+          </ul>
+          <p>날짜 칸이 둘이면 popup id, 달력 owner, 칸 owner를 칸마다 가른다. 같으면 popup이 함께 뜨거나 서로 닫는 일이 생긴다 (<a class="xref" href="c-date-picker.html#troubleshooting">데이트 피커의 문제 해결</a>).</p>
+        </div>
+
+        <h3 id="step-messages">2. 칸의 메시지 둘을 정하기</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/popups_page.h:108-118" data-path="examples/demo/popups_page.h" data-start="108"><script type="text/plain">
+    // 날짜 칸의 popup을 이 상태로 하라는 절대 메시지다 (`date_field_config::set_open`). 열면 커서를 시작 커서로 두고 초점을 옮긴다.
+    struct date_field_intent
+    {
+        bool open { false };
+    };
+
+    // 날짜 칸 popup의 닫힘 계기다. 글 칸이 없어 모든 계기에 닫고, Esc로 닫으면 초점을 칸으로 돌린다.
+    struct date_field_dismiss_intent
+    {
+        luil::popup_dismiss_reason reason { luil::popup_dismiss_reason::pointer_press_outside };
+    };
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>date_field_intent</code>는 칸의 <code>set_open</code>이 낸다. "popup을 이 상태로 하라"는 절대 메시지다. 클릭은 build 때 <code>open</code>의 반대를 담고, 보조 기술의 펼치기·접기는 목표를 담는다.</li>
+            <li><code>date_field_dismiss_intent</code>는 popup의 닫힘 계기다. UI thread가 바깥 누름, 휠, Esc, 창 이동·크기, 활성 전환, 앵커 popup 닫힘을 감지해 이 메시지를 낸다. popup을 빼는 것은 앱이다.</li>
+            <li>popup 안 달력의 <code>select</code>·<code>move_to</code>·<code>turn_month</code>는 달력 가이드의 메시지를 그대로 쓴다. 두 달력의 메시지는 <code>owner</code>로 가른다.</li>
+          </ul>
+        </div>
+
+        <h3 id="step-field">3. 칸을 짓기</h3>
+        <div class="walk side">
+          <div class="code" data-lang="cpp" data-src="examples/demo/popups_page.cpp:584-603" data-path="examples/demo/popups_page.cpp" data-start="584"><script type="text/plain">
+        // 날짜 칸이다. 누르면(Alt+↓·F4·↓도) 칸 아래에 달력 popup이 뜨고 초점이 커서 날로 간다. Esc나 날 고르기로 닫으면 칸으로 돌아온다.
+        page.add(make_label({ kind_text, u8"date-field-title" }, u8"날짜 칸 (popup 달력에서 화살표·Page·Home·End로 고르기)", 15.0f, luil::label_color_role::primary), 28.0f);
+        luil::date_field_config date {};
+        date.owner = std::u8string { date_field_owner };
+        date.value = date_value_;
+        date.open = open_popup_ == date_owner;
+        date.set_open = [](const bool open) { return luil::make_app_action(date_field_intent { open }); };
+        date.name = u8"마감 날짜";
+        auto date_field { std::make_unique<luil::date_field_element>(std::move(date)) };
+        date_field_ = date_field.get();
+        page.add(std::move(date_field), luil::stack_item { .length = luil::dropdown_height, .cross_length = field_button_width });
+        page.gap(8.0f);
+        const std::u8string date_shown { date_value_.has_value() ? korean_date(*date_value_) : std::u8string { u8"없음" } };
+        const std::u8string date_state { std::u8string { u8"날짜 칸: " } + (open_popup_ == date_owner ? u8"열림" : u8"닫힘") + u8" · " + date_shown };
+        page.add(make_label({ kind_text, u8"popups/date-state" }, date_state, 12.0f, luil::label_color_role::dim), 22.0f);
+        page.gap(6.0f);
+        auto date_clear { std::make_unique<luil::text_button_element>(luil::ui_element_id { kind_layout, u8"popups/date-clear" }, luil::text_button_config { .text = u8"날짜 비우기" }) };
+        date_clear->set_action(luil::ui_trigger::left_click, luil::make_message_action(date_clear_intent {}));
+        page.add(std::move(date_clear), luil::stack_item { .length = luil::text_button_height, .cross_length = 104.0f });
+        page.gap(16.0f);
+</script></div>
+          <ol class="walk-steps-src">
+            <li data-lines="586-591" data-title="칸 설정">고른 날, 열림 상태(앱의 값), <code>set_open</code>, 접근 이름을 싣는다.</li>
+            <li data-lines="592-594" data-title="포인터를 남긴다">같은 frame의 popup 자리 계산에 쓰려고 칸의 포인터를 받아 둔다. 칸 높이는 <code>dropdown_height</code>(28)다.</li>
+            <li data-lines="596-602" data-title="앱의 것">상태 줄과 "날짜 비우기" 버튼은 앱이 짓는다.</li>
+          </ol>
+        </div>
+        <div class="prose">
+          <ul>
+            <li>칸을 누르면 <code>set_open(!open)</code>이 나간다. 닫혀 있을 때 Alt+↓, F4, ↓를 쳐도 <code>set_open(true)</code>가 나간다. 열려 있으면 그 키들은 빈 목록으로 삼킨다.</li>
+            <li><code>set_open</code>을 비우면 칸이 눌리지 않고 보조 기술도 열지 못한다.</li>
+            <li>칸에는 값을 지우는 버튼이 없다. "날짜 비우기"는 데모가 칸 곁에 둔 버튼이고, 그 메시지에서 값을 비운다.</li>
+          </ul>
+        </div>
+
+        <h3 id="step-open">4. 열고 닫는 갈래를 받기</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/popups_page.cpp:334-358" data-path="examples/demo/popups_page.cpp" data-start="334"><script type="text/plain">
+        if (const auto* const date { message.get<date_field_intent>() }; date != nullptr)
+        {
+            if (date->open)
+            {
+                if (open_popup_ != date_owner)
+                {
+                    show_popup(std::u8string { date_owner });
+                    date_cursor_ = luil::calendar_start_cursor(date_value_, today_, {});
+                    request_focus(std::u8string { date_popup_id }, luil::calendar_element::day_id(date_calendar_owner, date_cursor_));
+                }
+            }
+            else
+                close_popup(date_owner);
+            return true;
+        }
+        if (const auto* const dismiss { message.get<date_field_dismiss_intent>() }; dismiss != nullptr)
+        {
+            if (open_popup_ != date_owner)
+                return true;
+            close_popup(date_owner);
+            // Esc로 닫았을 때만 칸으로 돌린다. 다른 계기는 누른 자리가 초점을 가진다. 초안이 없어 값은 그대로다.
+            if (dismiss->reason == luil::popup_dismiss_reason::escape_key)
+                request_focus({}, luil::ui_element_id { luil::ui_element_kind::date_field, std::u8string { date_field_owner } });
+            return true;
+        }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><strong>열 때.</strong> 이 칸이 아직 임자가 아닐 때만 <code>show_popup</code>으로 임자를 바꾼다. 커서는 <code>calendar_start_cursor(값, 오늘, 범위)</code>로 다시 둔다. 값, 없으면 오늘, 없으면 범위의 최소, 그것도 없으면 1970-01-01이고, 범위로 접는다. 이 popup 달력은 범위가 없어 빈 범위(<code>{}</code>)를 준다.</li>
+            <li><strong>포커스 요청.</strong> popup은 활성화를 받지 않는 표면이라 포커스가 저절로 가지 않는다. <code>request_focus</code>(<a class="xref" href="g-pickers-calendar.html#step-focus">달력 가이드의 5단계</a>)에 popup id를 <code>surface</code>로, 커서 날을 대상으로 준다. 요청은 대상이 서는 frame을 기다렸다가 한 번 이행하고, 정해진 시간(<code>timeout</code>, 기본 2000ms) 안에 서지 않으면 버린다.</li>
+            <li><strong>닫을 때.</strong> <code>set_open(false)</code>가 오면 임자가 이 칸일 때만 닫는다 (<code>close_popup</code>).</li>
+            <li><strong>닫힘 계기.</strong> 자기 popup이 떠 있을 때만 듣는다. 닫고, <code>escape_key</code>일 때만 칸으로 돌아오는 포커스 요청을 싣는다 (<code>surface</code>가 빈 텍스트, 대상이 칸의 id). 다른 계기는 누른 자리가 포커스를 가진다. 날짜 popup에는 초안이 없어서 어느 계기로 닫혀도 고른 날은 그대로다.</li>
+          </ul>
+        </div>
+
+        <h3 id="step-calendar">5. popup 안 달력의 갈래를 받기</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/popups_page.cpp:362-368,379-380,388-396" data-path="examples/demo/popups_page.cpp" data-start="362"><script type="text/plain">
+            if (move->owner == date_calendar_owner)
+            {
+                if (open_popup_ != date_owner)
+                    return true;
+                date_cursor_ = move->day;
+                request_focus(std::u8string { date_popup_id }, luil::calendar_element::day_id(date_calendar_owner, move->day));
+            }
+⋯@379
+            if (turn->owner == date_calendar_owner)
+                date_cursor_ = turn->day;
+⋯@388
+            if (select->owner == date_calendar_owner)
+            {
+                if (open_popup_ != date_owner)
+                    return true;
+                date_value_ = select->day;
+                date_cursor_ = select->day;
+                close_popup(date_owner);
+                request_focus({}, luil::ui_element_id { luil::ui_element_kind::date_field, std::u8string { date_field_owner } });
+            }
+</script></div>
+        <div class="prose">
+          <p>달력 가이드에서 본 <code>handle</code>의 세 갈래 가운데 <code>owner</code>가 <code>date_calendar_owner</code>인 쪽이다. 달력 가이드는 인라인 달력의 <code>else</code> 갈래를 읽었다.</p>
+          <ul>
+            <li><code>move_to</code>: 커서를 옮기고 <strong>popup 표면</strong>(<code>date_popup_id</code>)의 그 날로 포커스 요청을 싣는다. 인라인 달력은 표면 id가 빈 텍스트였다.</li>
+            <li><code>turn_month</code>: 커서만 옮긴다. 포커스 요청이 없어서 포커스가 이전·다음 버튼에 남는다.</li>
+            <li><code>select</code>: 값과 커서를 그 날로 두고 popup을 닫고, 칸으로 포커스를 돌린다. popup이 사라지면 그 안의 포커스는 지워질 뿐이라서 앱이 돌아올 자리를 요청한다.</li>
+            <li><code>move_to</code>와 <code>select</code>는 먼저 <code>open_popup_ != date_owner</code>를 보고, popup이 떠 있지 않으면 무시한다.</li>
+          </ul>
+        </div>
+
+        <h3 id="step-popup">6. popup을 지어 frame에 싣기</h3>
+        <div class="walk side">
+          <div class="code" data-lang="cpp" data-src="examples/demo/popups_page.cpp:759-775" data-path="examples/demo/popups_page.cpp" data-start="759"><script type="text/plain">
+        if (open_popup_ == date_owner && date_field_ != nullptr)
+        {
+            luil::calendar_config calendar { calendar_messages(date_calendar_owner) };
+            calendar.value = date_value_;
+            calendar.cursor = date_cursor_;
+            calendar.today = today_;
+            calendar.first_day = first_day();
+
+            luil::date_picker_popup_config popup {};
+            popup.id = std::u8string { date_popup_id };
+            popup.scale = scale;
+            popup.below = luil::field_popup_anchor { .field = date_field_->bounds(), .limit = surface };
+            // 글 칸이 없어 글을 치는 popup이 아니다. 창 이동·활성 전환을 포함한 모든 계기에 닫는다.
+            popup.dismiss = [](const luil::popup_dismiss_reason reason) { return luil::make_app_action(date_field_dismiss_intent { reason }); };
+            popup.corner = corner_;
+            popups.push_back(luil::make_date_picker_popup(std::move(calendar), std::move(popup)));
+        }
+</script></div>
+          <ol class="walk-steps-src">
+            <li data-lines="759-765" data-title="popup 안의 달력">열려 있고 칸의 레이아웃이 끝났을 때만 짓는다. 같은 도우미로 메시지를 채우고 값·커서·오늘·주 첫 요일을 싣는다.</li>
+            <li data-lines="767-770" data-title="자리">popup id, 배율, 그리고 칸의 <code>bounds()</code>와 표면 사각형을 <code>below</code>에 준다.</li>
+            <li data-lines="771-772" data-title="닫힘 계기">텍스트 칸이 없어 모든 계기에 닫는다.</li>
+            <li data-lines="773-774" data-title="싣기">모서리 스타일을 주고 frame의 popup 목록에 넣는다.</li>
+          </ol>
+        </div>
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:948-949,952-954" data-path="examples/demo_main.cpp" data-start="948"><script type="text/plain">
+                // popup은 이번 frame에서 배치된 element의 자리를 쓰므로 tree를 만든 뒤 단다.
+                // 현재 페이지의 것만 뜬다 (다른 페이지의 열림 상태는 이동 때 닫았다).
+⋯@952
+                // 필드 메뉴는 창 client 안에서 아래가 모자라면 위로 뒤집힌다.
+                for (luil::win32::ui_popup& popup : popups_.make_popups(scale, { 0.0f, 0.0f, width, height }))
+                    frame->popups.push_back(std::move(popup));
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>popup은 칸의 레이아웃이 끝난 <strong>뒤에</strong> 같은 frame에서 짓는다. <code>below.field</code>는 칸의 <code>bounds()</code>(물리 px), <code>limit</code>은 앵커 표면의 client 사각형(물리 px), <code>scale</code>은 그 표면의 배율이다. 이전 frame의 포인터를 쓰거나 레이아웃 전에 지으면 popup이 칸에서 떨어진 자리에 선다.</li>
+            <li>자리는 <code>place_field_popup</code>이 정한다. 칸 아래에 간격 2(논리 px)를 두고, 아래가 모자라고 위가 들어가면 위로 뒤집는다. 가로는 칸 왼쪽에 맞춘 뒤 <code>limit</code> 안으로 민다. 규칙은 <a class="xref" href="g-popups-place.html">필드 아래 popup 자리 정하기</a>에 있다.</li>
+            <li>popup의 크기는 달력의 <code>size_for</code>에 여백 8(논리 px)을 양쪽으로 더한 값이다. 기본 칸이면 240 × 264다. 바탕 판이 여백의 누름을 흡수한다.</li>
+            <li>날짜 popup은 텍스트 칸이 없어서 <code>dismiss</code>가 모든 계기에 닫는 메시지를 준다. 빈 액션은 "이 계기에는 닫지 않는다"는 뜻이고, 16진 칸이 있는 컬러 popup처럼 텍스트를 치는 popup만 쓴다.</li>
+            <li>데모는 <code>make_popups(scale, surface)</code>를 tree를 만들고 배치한 뒤에 부르고, 돌려받은 popup을 <code>frame->popups</code>에 넣는다. <code>date_field_</code>가 그 frame이 만든 칸이라 <code>bounds()</code>가 이번 frame의 자리다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head">
+          <h2>결과 확인</h2>
+          <p class="lede">아래 동작은 코드와 테스트에서 확인한 것이다. 이 문서를 쓰면서 앱을 직접 돌려 보지는 않았다.</p>
+        </header>
+        <div class="prose">
+          <p>해 볼 것과 보여야 할 것이다.</p>
+          <ol>
+            <li>칸을 누른다. 칸의 테두리가 강조색이 되고 칸 아래에 달력 popup이 뜬다. 포커스 테가 커서 날에 있고 →가 다음 날로 간다.</li>
+            <li>날을 누른다. popup이 사라지고 칸이 새 날을 보이고 칸에 포커스가 있다.</li>
+            <li>다시 열고 Esc를 친다. popup이 닫히고 값은 그대로다. Tab을 치면 칸 다음 자리로 간다.</li>
+            <li>다시 열고 popup 바깥을 누른다. popup이 닫히고 포커스는 누른 자리가 가진다.</li>
+            <li>"날짜 비우기"를 누른다. 칸이 "날짜 선택"을 흐리게 보인다.</li>
+          </ol>
+          <p>데모의 이 흐름은 코어 테스트가 잠근다. 아래는 칸이 열릴 때 popup이 칸 바로 아래에 서고 커서 날로 포커스 요청이 가는 것, Esc가 칸으로 돌아오는 요청을 한 번 더 싣는 것, 날을 고르면 값이 바뀌고 popup이 닫히고 칸으로 포커스가 돌아오는 것을 본다. <code>date_popup_of</code>는 페이지의 <code>make_popups</code>가 돌려준 목록에서 popup id가 <code>date-popup</code>인 것을 고르는 테스트 도우미다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/demo_gallery_tests.cpp:1849-1854,1858-1862,1875-1884,1917-1927" data-path="tests/demo_gallery_tests.cpp" data-start="1849"><script type="text/plain">
+    // 누르면 여는 메시지이고, 열면 popup 표면의 커서 날(고른 날)로 초점을 옮기는 요청이 실린다.
+    deliver_action(page, first_action((*field->action(luil::ui_trigger::left_click))({ field->id() })));
+    const std::optional<luil::focus_request> focus { page.make_focus_request() };
+    REQUIRE(focus.has_value());
+    REQUIRE(focus->surface == u8"date-popup");
+    REQUIRE(focus->target == luil::calendar_element::day_id(u8"popups/date", demo_date(2026, 11, 3)));
+⋯@1858
+    const luil::rect_f bounds { tree.find(date_field_id)->bounds() };
+    const std::optional<luil::ui_popup> popup { date_popup_of(page) };
+    REQUIRE(popup.has_value());
+    REQUIRE(popup->x == bounds.x);
+    REQUIRE(popup->y == bounds.y + bounds.height + 2.0f);
+⋯@1875
+    // 다시 열고 Esc로 닫으면 칸으로 돌아오는 초점 요청을 한 번 더 싣는다. 값은 그대로다.
+    send(page, demo::date_field_intent { true });
+    tree = arranged(page.build(800.0f, 2000.0f, 1.0f), 800.0f, 2000.0f);
+    const std::uint64_t reopened { page.make_focus_request()->id };
+    REQUIRE(reopened == focus->id + 1u);
+    deliver_action(page, date_popup_of(page)->dismiss(luil::popup_dismiss_reason::escape_key));
+    const std::optional<luil::focus_request> back { page.make_focus_request() };
+    REQUIRE(back->id == reopened + 1u);
+    REQUIRE(back->surface.empty());
+    REQUIRE(back->target == date_field_id);
+⋯@1917
+    // 커서가 아닌 날을 누르면 커서를 옮긴 뒤 고른다. 고르면 값이 바뀌고 닫히고 칸으로 초점이 돌아온다.
+    const luil::ui_element* const day { popup->tree->find(luil::calendar_element::day_id(u8"popups/date", demo_date(2026, 12, 18))) };
+    REQUIRE(day != nullptr);
+    deliver_all(page, click_of(*day));
+    focus = page.make_focus_request();
+    REQUIRE(focus->surface.empty());
+    REQUIRE(focus->target == date_field_id);
+    REQUIRE(date_popup_of(page).has_value() == false);
+    tree = arranged(page.build(800.0f, 2000.0f, 1.0f), 800.0f, 2000.0f);
+    REQUIRE(label_text(tree, u8"popups/date-state") == u8"날짜 칸: 닫힘 · 2026년 12월 18일");
+    REQUIRE(tree.find(date_field_id)->accessibility().value == u8"2026년 12월 18일");
+</script></div>
+        <div class="prose">
+          <p>칸의 열기 키(Alt+↓·F4·↓)와 열린 칸의 닫기는 <code>tests/date_field_element_tests.cpp:116</code>이, 열린 칸을 눌렀다 뗄 때 닫히는 것은 같은 파일 176줄이 잠근다. popup이 달력 크기에 여백을 더한 크기로 칸 아래에 서고 아래가 모자라면 위로 뒤집히는 것은 같은 파일 196줄이 잠근다.</p>
+        </div>
+        <div class="prose">
+          <p>안 될 때 먼저 볼 곳이다.</p>
+          <ul>
+            <li>칸을 눌러도 popup이 뜨지 않는다: 앱이 열림을 켜지 않았거나, 켜고도 frame의 popup 목록에 <code>make_date_picker_popup</code>의 결과를 넣지 않았다.</li>
+            <li>popup이 칸에서 떨어진 자리에 선다: 칸의 <code>bounds()</code>가 이번 frame의 것이 아니다.</li>
+            <li>열었는데 화살표가 먹지 않는다: 열 때 포커스 요청을 싣지 않았다.</li>
+            <li>날을 골라도 popup이 닫히지 않는다: <code>select</code> 갈래에서 달력 owner를 갈라 닫지 않았다.</li>
+          </ul>
+          <p>이 밖의 경우는 <a class="xref" href="c-date-picker.html#troubleshooting">데이트 피커의 문제 해결</a> 탭에 원인과 확인 방법이 있다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head">
+          <h2>다음에 볼 것</h2>
+          <p class="lede">시각과 함께 고르거나, 터치 앱에 맞추거나, 칸과 popup의 설정을 찾아볼 때 이어서 본다.</p>
+        </header>
+        <ul class="hub-list">
+          <li><a href="g-pickers-date-time.html"><span class="hub-t">날짜 칸과 타임 피커를 한 줄에 놓기</span><span class="hub-d">날짜 칸 곁에 타임 피커를 둔다. popup 안에는 시각 칸이 없다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-pickers-date-touch.html"><span class="hub-t">터치 앱의 날짜 popup과 주 첫 요일 맞추기</span><span class="hub-d">휴대폰의 큰 칸과 셸이 OS 값을 넣는 길이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-pickers-date-store.html"><span class="hub-t">날짜를 저장하고 다시 읽기</span><span class="hub-d">고른 날을 ISO 텍스트로 저장한다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-date-picker.html#config"><span class="hub-t">데이트 피커 · 설정</span><span class="hub-d"><code>date_field_config</code>, popup 설정, 칸 아래 자리 규칙이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-date-picker.html#events"><span class="hub-t">데이트 피커 · 이벤트</span><span class="hub-d">칸과 popup이 어떤 메시지를 내고 앱이 무엇을 하는지의 표다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-date-picker.html#platforms"><span class="hub-t">데이트 피커 · 플랫폼</span><span class="hub-d">popup 표면을 띄우는 방식이 플랫폼마다 다르다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-popup.html#overview"><span class="hub-t">팝업 · 개요</span><span class="hub-d">popup의 수명, 닫힘 계기, 닫힌 필드가 popup을 여닫는 규약이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="input.html#s7"><span class="hub-t">포커스의 규칙</span><span class="hub-d">포커스 요청, 떠남 훅, 표면 사이의 포커스다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

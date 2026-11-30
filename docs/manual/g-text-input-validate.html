@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>입력 거르기와 숫자 칸 만들기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — apply_text_edit의 거르기로 들어오는 텍스트를 바꾸고, 글자소 수 상한을 두고, 범위와 오류 줄이 있는 숫자 칸을 세운다. 판단은 앱이 하고 칸은 그 결과를 보인다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-text-input-validate">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>입력 거르기와 숫자 칸 만들기</h1>
+      <p class="summary">들어오는 텍스트를 거르기로 바꾸고, 글자소 수 상한을 두고, 범위와 오류 줄이 있는 숫자 칸을 세운다. 판단은 앱이 하고 칸은 그 결과를 오류색 테두리와 오류 텍스트로 보일 뿐이다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-text-input.html">한 줄 입력</a> · <a class="xref" href="c-number-input.html">숫자 입력</a></dd></div>
+        <div><dt>예제 소스</dt><dd><code>examples/demo/basics_page.cpp</code> · <code>tests/number_input_tests.cpp</code></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="g-text-input-single.html">한 줄 입력 칸과 폼 만들기</a> (kind와 target, 편집 메시지, 정책)</dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head">
+          <h2>만들 것</h2>
+          <p class="lede">텍스트를 걸러 받는 한 줄 칸과, 0–3600을 5씩 늘리고 줄이는 숫자 칸. 범위 밖이면 칸이 오류색이 되고 아래에 오류 텍스트가 선다.</p>
+        </header>
+        <figure class="c-preview g-preview"><img data-preview="number-input" alt="'수량' 레이블 아래에 42가 든 숫자 칸. 칸 오른쪽 안쪽에 위·아래 스핀 버튼이 선다." width="320" height="180"></figure>
+        <div class="prose">
+          <p>한 줄 칸은 붙여 넣은 텍스트의 줄 바꿈과 탭을 공백으로 바꾸고, 글자소 수가 상한을 넘는 입력은 통째로 버린다. 숫자 칸은 ↑↓와 스핀 버튼으로 5씩, PageUp/PageDown으로 걸음의 10배인 50씩 늘리고 줄인다. 붙여넣기와 IME 확정은 숫자 거르기를 지나며, 전각 숫자는 ASCII로 바뀐다. 범위 밖의 값은 칸 테두리가 오류색이 되고 칸 아래 오류 줄에 앱의 말이 뜬다.</p>
+        </div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>하는 일</th><th>누가 하나</th><th>어디에 걸리나</th></tr></thead>
+            <tbody>
+              <tr><td>들어오는 텍스트 바꾸기</td><td>거르기 (<code>text_insert_filter</code>)</td><td><code>apply_text_edit</code>의 셋째 인자</td></tr>
+              <tr><td>전체 길이 제한</td><td>앱. 적용해 보고 넘치면 버린다</td><td><code>handle</code>의 편집 갈래</td></tr>
+              <tr><td>값이 맞는지 판단</td><td>앱이 frame마다. 칸은 스스로 붉어지지 않는다</td><td><code>invalid</code> · <code>error</code></td></tr>
+              <tr><td>증감</td><td>칸이 다음 텍스트를 지어 앱에 보낸다</td><td><code>text_input_number::change_to</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head">
+          <h2>준비할 것</h2>
+          <p class="lede">한 줄 칸이 서 있어야 하고, 앱의 편집 적용 자리가 칸마다 갈려 있어야 거르기를 칸별로 꽂을 수 있다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li>kind와 target, 편집·조합 메시지, 초안, 정책, <code>handle</code>, view의 여섯 조각이 먼저 있어야 한다. <a class="xref" href="g-text-input-single.html">한 줄 입력 칸과 폼 만들기</a>에서 세운다.</li>
+            <li>앱의 편집 적용 자리(<code>apply_edit</code>)에서 요청의 <code>target</code>으로 칸을 가르고, 칸마다 <code>apply_text_edit</code>에 다른 거르기를 넘긴다.</li>
+            <li>숫자 칸은 헤더 <code>luil/ui/number_input.h</code>(<code>number_input_range</code>·<code>check_number_input</code>·<code>number_input_filter</code>·<code>stepped_number_input</code>)와 <code>luil/ui/dialog_elements.h</code>(<code>text_input_number</code>)를 쓴다. 글자소를 세려면 <code>luil/text/grapheme.h</code>도 쓴다.</li>
+            <li>오류 텍스트는 앱의 말이다. 칸에 싣는 문구를 앱이 정한다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head">
+          <h2>단계</h2>
+          <p class="lede">거르기와 길이 제한을 먼저 만들고, 숫자 칸의 범위·설정·편집 적용·오류 줄 높이를 차례로 단다.</p>
+        </header>
+
+        <h3>1. 거르기를 apply_text_edit의 셋째 인자로 꽂는다</h3>
+        <div class="prose"><p>앱 거르기 <code>text_insert_filter</code>는 텍스트를 받아 텍스트를 돌려주는 함수다. <code>apply_text_edit</code>의 셋째 인자로 넘기면 <code>insert</code>와 <code>replace_all</code>의 텍스트만 이것을 지난다. 라이브러리가 주는 거르기는 <code>number_input_filter</code>와 <code>hex_color_filter</code> 둘이다. 편집 다리에 그대로 꽂히는 모습을 테스트가 보인다.</p></div>
+        <div class="code" data-lang="cpp" data-src="tests/number_input_tests.cpp:237-240" data-path="tests/number_input_tests.cpp" data-start="237"><script type="text/plain">
+    // 편집 다리에 그대로 꽂힌다.
+    luil::text::text_edit_state state {};
+    luil::apply_text_edit(state, luil::text_edit_request { .target = number_target, .command = luil::text::text_edit_command::insert, .text = u8"12초" }, positive_integers);
+    REQUIRE(state.text == u8"12");
+</script></div>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">거르기가 받는 텍스트는 명령마다 다르다</span><code>insert</code>면 친 글자, 붙여 넣은 텍스트, 여러 줄 칸의 <code>"\n"</code> — <strong>넣는 조각</strong>이다. <code>replace_all</code>이면 <strong>텍스트 전체</strong>다. Windows·Android·iOS의 IME 확정과 UIA의 <code>SetValue</code>가 이 길로 온다. 글자마다 판정하는 거르기(숫자만 남기기, 줄 바꿈 바꾸기)는 어느 쪽이 와도 맞다. "틀리면 빈 텍스트"처럼 조각 전체를 판정하는 거르기는 <code>replace_all</code>에서 칸을 통째로 비운다.</div></div>
+
+        <h3>2. 한 줄 거르기와 길이 상한을 만든다</h3>
+        <div class="prose"><p>거르기는 텍스트 전체 길이를 모른다. 그래서 상한은 거르기로 할 수 없다. 사본에 적용해 본 뒤 넘치면 옛 상태를 둔다. 이때도 IME 편집 번호는 옮긴다.</p></div>
+<div class="code" data-lang="cpp" data-label="한 줄 거르기와 글자소 수 상한 (직접 작성)" data-compile="pre-limit"><script type="text/plain">
+// 넣는 텍스트에서 줄 바꿈과 탭을 공백으로 바꾸는 거르기다 (한 줄 칸).
+//  - 글자마다 판정하므로 `insert`의 조각과 `replace_all`의 텍스트 전체 어느 쪽이 와도 같은 답이다.
+//  - Android의 붙여넣기는 원문 그대로 오므로 한 줄 칸이면 앱이 거른다.
+[[nodiscard]] luil::text_insert_filter single_line_filter()
+{
+    return [](const std::u8string_view text) {
+        std::u8string kept { text };
+        for (char8_t& unit : kept)
+            if (unit == u8'\r' || unit == u8'\n' || unit == u8'\t')
+                unit = u8' ';
+        return kept;
+    };
+}
+
+// 글자소 수 상한이다. 거르기는 넣는 조각만 받아 텍스트 전체 길이를 모르므로, 적용해 본 뒤 넘치면 버린다.
+//  - 버려도 IME 편집 번호(`applied_sequence`)는 옮긴다. 옮기지 않으면 Android·iOS IME가 그 번호를 기다리며
+//    앱 텍스트를 IME에 다시 넘기지 않는다.
+//  - 상태 전체(실행 취소 기록 포함)를 한 벌 복사하므로 짧은 한 줄 칸에만 쓴다.
+void apply_limited(luil::text::text_edit_state& state, const luil::text_edit_request& request, const std::size_t limit)
+{
+    luil::text::text_edit_state next { state };
+    luil::apply_text_edit(next, request, single_line_filter());
+    // 경계는 0과 끝을 품는다 (grapheme.h). 글자 수는 경계 수에서 하나를 뺀 값이다.
+    const std::vector<std::size_t> boundaries { luil::text::grapheme_boundaries(next.text) };
+    const std::size_t count { boundaries.empty() ? 0 : boundaries.size() - 1 };
+    if (count > limit)
+    {
+        state.applied_sequence = next.applied_sequence;
+        return;
+    }
+    state = std::move(next);
+}
+</script></div>
+<script type="text/plain" id="pre-limit" data-prelude>
+#include "luil/text/grapheme.h"
+#include "luil/text/text_edit.h"
+#include "luil/ui/ui_interaction.h"
+#include <cstddef>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+namespace sample {
+/*SAMPLE*/
+}
+</script>
+        <div class="prose">
+          <ul>
+            <li>글자 수는 글자소로 센다. "한 글자"가 몇 바이트인지는 <a class="xref" href="text.html#s1">텍스트 처리 — "한 글자"는 몇 개인가</a>에 있다.</li>
+            <li>거른 결과가 IME가 가진 텍스트와 다르면 Android·iOS의 IME 쪽이 앱 텍스트를 다시 받아 맞춘다. Windows TSF도 조합 중이 아니면 확정 텍스트와 그림자 문서를 다시 맞춘다.</li>
+            <li>번호를 옮기지 않고 요청을 그냥 버리면 Android·iOS IME가 그 번호를 기다리며 앱의 텍스트를 IME에 넘기지 않는다(<a class="xref" href="c-text-input.html#troubleshooting">한 줄 입력의 문제 해결</a>).</li>
+          </ul>
+        </div>
+
+        <h3>3. 숫자 칸의 범위와 오류 텍스트를 정한다</h3>
+        <div class="prose"><p><code>text_input_config::number</code>(<code>text_input_number</code>)에 범위와 <code>change_to</code>를 주면 칸이 ↑↓·PageUp/PageDown·스핀 버튼으로 증감한다. 범위 하나(<code>number_input_range</code>)를 검사·거르기·증감이 함께 본다. 오류 텍스트는 앱의 말이다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/basics_page.cpp:53-76" data-path="examples/demo/basics_page.cpp" data-start="53"><script type="text/plain">
+        // 숫자 칸의 범위다. 검사·거르기·증감이 같은 범위를 본다.
+        [[nodiscard]] luil::number_input_range number_range()
+        {
+            return { .minimum = 0.0, .maximum = 3600.0, .step = 5.0 };
+        }
+
+        // 오류 글은 앱의 말이다. 빈 칸은 오류로 보지 않는다 — 아직 적지 않은 것이다.
+        [[nodiscard]] std::u8string number_error(const luil::number_input_check& check)
+        {
+            switch (check.problem)
+            {
+            case luil::number_input_problem::none:
+            case luil::number_input_problem::empty:
+                return {};
+            case luil::number_input_problem::not_a_number:
+                return u8"숫자로 적어 주세요";
+            case luil::number_input_problem::too_precise:
+                return u8"소수 없이 적어 주세요";
+            case luil::number_input_problem::below_minimum:
+            case luil::number_input_problem::above_maximum:
+                return u8"0에서 3600 사이로 적어 주세요";
+            }
+            return {};
+        }
+</script></div>
+        <div class="prose"><p>빈 칸은 오류로 보지 않는다. 아직 적지 않은 것이기 때문이다. <code>empty</code>도 <code>number_input_problem</code>의 값이지만 이 앱은 오류 텍스트로 바꾸지 않는다.</p></div>
+
+        <h3>4. 칸에 숫자 설정과 오류 텍스트를 싣는다</h3>
+        <div class="prose"><p>칸은 혼자 붉어지지 않는다. 앱이 frame마다 초안을 <code>check_number_input</code>으로 읽어 오류 텍스트를 다시 짓고 <code>error</code>에 싣는다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/basics_page.cpp:540-552" data-path="examples/demo/basics_page.cpp" data-start="540"><script type="text/plain">
+        // 숫자 칸이다 (number-input-design.md). 0–3600을 5씩, ↑↓·PageUp/PageDown·스핀 단추로 늘리고 줄인다.
+        //  - 붙여넣기·IME 확정은 `number_input_filter`가 거르고(전각 숫자는 ASCII로), 범위 밖은 칸 아래 오류 줄로 보인다.
+        luil::text_input_config number {};
+        number.placeholder = u8"0–3600";
+        number.error = number_error(luil::check_number_input(number_.text, number_range()));
+        number.number = luil::text_input_number {
+            .range = number_range(),
+            .change_to = [](std::u8string text) { return luil::make_app_action(number_text_intent { std::move(text) }); },
+            .spin_buttons = true,
+            .increase_tooltip = u8"5 늘리기",
+            .decrease_tooltip = u8"5 줄이기",
+        };
+        row->add(make_labeled_input(u8"number", u8"숫자 칸 (0–3600, ↑↓ 5씩)", kind_number_input, make_input_view(number_, target_number), std::move(number)), 160.0f);
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>칸은 <code>change_to</code>가 있을 때만 증감을 맡는다. 없으면 ↑↓는 칸을 지나 포커스 그룹과 앱으로 흐른다. ↑가 늘린다.</li>
+            <li>조합 중이거나 끝에 닿은 걸음은 키를 삼키기만 한다. 흘려보내면 PageDown이 바깥 스크롤로 새기 때문이다. Ctrl·Alt·Meta와 함께인 ↑↓는 앱 단축키다. ←→·Home·End는 caret의 것이다.</li>
+            <li>키보드 종류를 따로 고르지 않으면 휴대폰 키보드는 <code>number</code>로, 소수 자리가 있으면 <code>decimal</code>로 올라온다.</li>
+          </ul>
+        </div>
+
+        <h3>5. 증감한 텍스트와 사용자의 편집을 handle에서 적용한다</h3>
+        <div class="prose"><p>칸이 지은 다음 텍스트(<code>number_text_intent</code>)는 <code>replace_all</code>로 통째로 바꾼다. 실행 취소 한 덩어리이고 caret은 끝에 선다. 사용자의 편집을 적용할 때는 거르기를 꽂는다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/basics_page.cpp:220-230,247-250" data-path="examples/demo/basics_page.cpp" data-start="220"><script type="text/plain">
+        if (const auto* const stepped { message.get<number_text_intent>() }; stepped != nullptr)
+        {
+            // 칸이 지은 글로 통째로 바꾼다. 실행 취소 한 덩어리이고 caret은 끝에 선다.
+            luil::text_edit_request request {};
+            request.target = target_number;
+            request.command = luil::text::text_edit_command::replace_all;
+            request.text = stepped->text;
+            request.offset = stepped->text.size();
+            luil::apply_text_edit(number_, request);
+            return true;
+        }
+⋯@247
+    void basics_page::apply_edit(const luil::text_edit_request& request)
+    {
+        if (request.target == target_number)
+            luil::apply_text_edit(number_, request, luil::number_input_filter(number_range()));
+</script></div>
+
+        <h3>6. 오류 줄의 높이를 더하고 접근 이름을 단다</h3>
+        <div class="prose"><p>측정 단계가 없어서 오류 줄의 높이는 담는 쪽이 더한다. 안내 텍스트는 적으면 사라지므로 접근 이름은 라벨로 단다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/basics_page.cpp:693-697,701" data-path="examples/demo/basics_page.cpp" data-start="693"><script type="text/plain">
+        // 오류 줄이 있으면 칸이 그만큼 키를 더 받는다 (측정 단계가 없어 담는 쪽이 더한다).
+        const float height { 28.0f + luil::text_input_element::error_height_for(input_config) };
+        auto input { std::make_unique<luil::text_input_element>(luil::ui_element_id { input_kind }, std::move(view), std::move(input_config)) };
+        // 안내 글은 적으면 사라지므로 접근 이름은 위 라벨이다.
+        input->set_access_name(std::move(label));
+⋯@701
+        column->add(std::move(input), height);
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>오류 상태는 <code>invalid</code>이거나 <code>error</code>가 비지 않은 것이다. 테두리가 오류색이고, 포커스를 받아도 색은 오류색에 두께만 2배다.</li>
+            <li>오류 텍스트는 상자 아래 16 논리 픽셀(<code>text_input_error_height</code>) 줄에 한 줄로 그리고, 새로 생기거나 바뀌면 보조 기술이 읽는다.</li>
+            <li>텍스트를 숫자로 읽는 규칙(전각 숫자, 천 단위 쉼표, 소수 끝의 0, 눈금)과 다음 텍스트를 짓는 규칙은 <a class="xref" href="c-number-input.html#config">숫자 입력의 설정</a>에 표로 있다. 같은 규칙을 브라우저로 옮긴 실습은 <a class="xref" href="c-number-input.html#overview">숫자 입력의 개요</a>에 있다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head">
+          <h2>결과 확인</h2>
+          <p class="lede">거르기와 숫자 칸의 판정은 <code>tests/number_input_tests.cpp</code>가 잠근다. 데모는 이 문서를 쓰면서 실행해 보지 않았다.</p>
+        </header>
+        <div class="prose">
+          <p>아래는 코드와 테스트에서 확인한 것이다. 직접 돌려 볼 때는 다음을 본다.</p>
+          <ul>
+            <li>0–3600 칸에서 "1 200 원"을 붙이면 "1200"이 남고, 전각 "３０"은 "30"이 된다. 소수점과 부호는 범위가 받을 때만 남는다. 조각만 보는 거르기라 "1..2"는 지나가고, 그 칸의 <code>check_number_input</code>이 <code>not_a_number</code>로 잡는다.</li>
+          </ul>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/number_input_tests.cpp:222-235" data-path="tests/number_input_tests.cpp" data-start="222"><script type="text/plain">
+TEST_CASE("A number filter keeps only what a number of the range can contain", "[number][input]")
+{
+    // 붙여넣은 금액과 IME 전각 확정 조각이다.
+    const luil::text_insert_filter positive_integers { luil::number_input_filter(seconds_range()) };
+    REQUIRE(positive_integers(u8"1 200 원") == u8"1200");
+    REQUIRE(positive_integers(u8"３０") == u8"30");
+    REQUIRE(positive_integers(u8"-1.5") == u8"15");
+
+    const luil::text_insert_filter signed_decimals { luil::number_input_filter({ .minimum = -10.0, .maximum = 10.0, .decimals = 1 }) };
+    REQUIRE(signed_decimals(u8"−1.5") == u8"-1.5");
+    REQUIRE(signed_decimals(u8"．5") == u8".5");
+    // 조각만 보므로 이어 붙여 틀린 글은 검사가 잡는다.
+    REQUIRE(signed_decimals(u8"1..2") == u8"1..2");
+    REQUIRE(luil::check_number_input(u8"1..2", { .minimum = -10.0, .maximum = 10.0, .decimals = 1 }).problem == number_input_problem::not_a_number);
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>"3601"은 <code>above_maximum</code>, "-1"은 <code>below_minimum</code>이고 읽은 값이 함께 돌아온다. "1,200"·"12a"·"1 2"·"-"는 <code>not_a_number</code>, 정수 칸의 "1.5"는 <code>too_precise</code>이고 "7.00"은 7로 읽힌다. 전각 "４２"와 수학 빼기 "−12"도 읽힌다.</li>
+            <li>"10"의 ↑는 "15", ↓는 "5", PageUp은 "60"이다. "12"의 ↑는 "15", ↓는 "10"이다. "3598"의 ↑는 "3600"이고 "3600"의 ↑는 답이 없다. 빈 칸의 ↑는 "0"이다. 소수 둘째 자리 칸에서 0.1을 세 번 더하면 부동소수 오차 없이 "0.30"이다.</li>
+            <li>↑↓·PageUp/PageDown은 늘리고 줄이며, ←→·Home·End는 caret 편집이다. 끝에 닿은 걸음과 조합 중의 걸음은 키를 삼킨다. <code>change_to</code>가 없으면 칸은 ↑↓를 받지 않는다. 스핀 버튼 둘은 Tab 자리가 아니고 오른쪽 안쪽에 선다.</li>
+            <li>오류 줄은 상자 아래에 서고, 포커스 테와 IME 후보 창의 자리는 입력 상자만 두른다. 보조 기술은 오류 텍스트와 <code>invalid</code>를 읽는다. 접근 이름이 없으면 안내 텍스트가 이름이 된다. 키보드는 숫자 키보드(소수 자리가 있으면 <code>decimal</code>)로 오르고, 앱이 <code>phone</code>을 고르면 그것을 따른다.</li>
+          </ul>
+        </div>
+        <div class="prose">
+          <p>위 판정은 <code>tests/number_input_tests.cpp</code>의 "A number field reads ASCII, full-width and minus-sign digits", "A number field rejects grouping, stray characters and too many decimals", "A number field reports out-of-range values with the value it read", "A number field steps on the grid counted from the minimum", "A number field steps decimals exactly and writes the configured places", "A number field steps with up and down arrows and keeps left and right for the caret", "A number field swallows steps at its end and while composing", "A plain text field keeps up and down away from number steps", "Spin buttons step the number and stay out of the tab order", "An error line sits under the box and the field reads as invalid", "A field without an access name falls back to its placeholder", "A number field asks for a number keyboard unless the app chose one"가 잠근다. 2단계의 거르기와 글자소 수 상한은 직접 쓴 견본이라 컴파일만 확인하고, 이를 잠그는 테스트는 저장소에 없다.</p>
+          <p>숫자 칸이 오류 없이 증감하지 않거나 오류가 보이지 않을 때는 <a class="xref" href="c-number-input.html#troubleshooting">숫자 입력의 문제 해결</a>이 증상별로 원인을 짚는다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head">
+          <h2>다음에 볼 것</h2>
+          <p class="lede">숫자 칸만 따로 세우는 가이드와, 거르기가 지나가는 다른 칸으로 이어진다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="g-values-number.html">숫자 칸 만들기</a> · <a class="xref" href="g-values-number-signed.html">소수·음수 숫자 칸 만들기</a> — 숫자 칸만 따로 세우는 가이드다.</li>
+            <li><a class="xref" href="c-number-input.html#usage">숫자 입력의 사용 예</a> · <a class="xref" href="c-number-input.html#config">설정</a> · <a class="xref" href="c-number-input.html#keyboard">키보드·접근성</a> — 소수·음수 칸, 읽는 규칙, 키 표.</li>
+            <li><a class="xref" href="g-text-input-single.html">한 줄 입력 칸과 폼 만들기</a> — 앱이 칸의 텍스트를 바꾸는 길 넷과 실행 취소 기록.</li>
+            <li><a class="xref" href="c-text-input.html#config">한 줄 입력의 설정</a> — <code>invalid</code>·<code>error</code> 같은 오류 표시 필드.</li>
+            <li><a class="xref" href="c-color-picker.html">컬러 피커</a> — <code>hex_color_filter</code>를 꽂는 16진 칸.</li>
+          </ul>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>테이블 머리글을 눌러 정렬하기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — 테이블 머리글을 누르면 sort_request(열 키)가 오고, 앱이 정렬 열과 방향과 행의 순서를 다시 정하고 화살표를 칠한다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-table-sort">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>테이블 머리글을 눌러 정렬하기</h1>
+      <p class="summary">머리글을 누르면 앱이 정렬 열과 방향을 바꾸고 행의 순서를 다시 만든다. 테이블은 정렬하지 않는다. <code>sort_request(열 키)</code> 메시지만 내고, 정렬 화살표를 칠하는 것도 앱이다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-table.html">테이블</a> · <a class="xref" href="c-virtual-list.html">가상 리스트</a></dd></div>
+        <div><dt>예제 소스</dt><dd><code>examples/demo/workbench_page.h</code> · <code>examples/demo/workbench_page.cpp</code></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="g-table-minimal.html">가장 작은 테이블 만들기</a></dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head">
+          <h2>만들 것</h2>
+          <p class="lede">머리글을 누를 때마다 행이 그 열의 순서로 다시 서고, 정렬 열의 머리글에 방향 화살표가 선다.</p>
+        </header>
+        <div class="prose">
+          <p>변경 파일 테이블에서 "크기" 머리글을 누르면 크기 오름차순으로 행이 서고, 머리글에 위쪽 화살표가 선다. 같은 머리글을 다시 누르면 내림차순이 되고 화살표가 아래쪽으로 바뀐다. 다른 머리글을 누르면 그 열의 오름차순으로 시작한다. 정렬 열의 머리글 텍스트는 주 전경색으로, 나머지는 보조 전경색으로 그려진다.</p>
+          <p>정렬할 수 없는 열(작업대의 "폴더")의 머리글은 누를 것이 없다. 손 모양 커서도 호버 채움도 서지 않는다. 행을 골라 둔 채 정렬해도 고른 행은 그대로 남는다.</p>
+          <p>순서를 정하는 것은 테이블이 아니라 앱이다. 테이블이 하는 일은 머리글 누름을 <code>sort_request(열 키)</code> 메시지로 바꿔 돌려주는 것, 그리고 앱이 칠한 <code>table_column::sort</code>를 화살표로 그리는 것뿐이다.</p>
+        </div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>입력</th><th>테이블이 돌려주는 메시지</th><th>앱이 할 일</th></tr></thead>
+            <tbody>
+              <tr><td>머리글 칸 누름(클릭·탭)</td><td><code>sort_request(열 키)</code> — <code>sortable</code>인 열만</td><td>정렬 열·방향을 바꾸고 행의 순서를 다시 정한다. 다음 frame에 그 열의 <code>sort</code>를 칠한다</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head">
+          <h2>준비할 것</h2>
+          <p class="lede">원본 모델, 정렬 열과 방향, 선택을 앱이 들고, 메시지를 받는 <code>handle</code>이 있어야 한다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="g-table-minimal.html">가장 작은 테이블 만들기</a>를 끝낸 테이블이 있어야 한다. 열마다 유일한 <code>key</code>가 있고, 앱이 frame마다 테이블을 새로 짓는다.</li>
+            <li>앱 상태에 정렬 열의 키와 방향(<code>sort_direction</code>)을 둔다. 원본 모델은 고치지 않고 두며, 보기의 순서만 만든다.</li>
+            <li>행을 여러 개 고를 수 있는 테이블이면 선택도 앱 상태다(<code>item_selection</code>). 순서가 바뀌면 선택을 새 순서에 맞춘다. 이때 쓰는 <code>selection_reconcile</code>은 <code>luil/ui/selection_model.h</code>에, 보기 순서를 만드는 <code>sort_filter</code>는 <code>luil/ui/item_model.h</code>에 있다.</li>
+            <li>예제는 데모 작업대(<code>examples/demo/workbench_page.*</code>)의 것이다. <code class="free">change_items</code>, <code class="free">reconcile</code>, <code class="free">sort_column_</code> 같은 이름은 데모 앱의 이름이다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head">
+          <h2>단계</h2>
+          <p class="lede">상태와 메시지를 정하고, 테이블에 <code>sort_request</code>와 화살표를 달고, <code>handle</code>에서 방향을 바꾸고, 보기 순서와 선택을 다시 맞춘다.</p>
+        </header>
+
+        <h3>1. 정렬 상태와 메시지를 정한다</h3>
+        <div class="prose"><p>정렬의 상태는 열 키 하나와 방향 하나다. 머리글을 눌렀다는 사실은 열 키 하나만 나르는 메시지로 온다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.h:107-110,396-397" data-path="examples/demo/workbench_page.h" data-start="107"><script type="text/plain">
+    struct workbench_sort_intent
+    {
+        std::u8string column {};
+    };
+⋯@396
+        std::u8string sort_column_ { u8"path" };
+        luil::sort_direction sort_direction_ { luil::sort_direction::ascending };
+</script></div>
+        <div class="prose">
+          <p>방향은 <code>sort_direction</code>(<code>none</code>·<code>ascending</code>·<code>descending</code>)다. 테이블이 화살표를 그릴 때 읽는 <code>table_column::sort</code>가 같은 형이라, 앱 상태를 그대로 칠하면 된다.</p>
+        </div>
+
+        <h3>2. 테이블에 sort_request를 달고 방향을 칠한다</h3>
+        <div class="prose"><p>테이블을 지을 때마다 정렬 열에는 지금 방향을, 나머지 열에는 <code>sort_direction::none</code>을 칠한다. <code>sort_request</code>는 열 키를 받아 앱 메시지를 만든다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1212-1216,1259" data-path="examples/demo/workbench_page.cpp" data-start="1212"><script type="text/plain">
+        luil::table_config table {};
+        table.owner = u8"workbench-changes";
+        table.columns = columns_;
+        for (luil::table_column& column : table.columns)
+            column.sort = column.key == sort_column_ ? sort_direction_ : luil::sort_direction::none;
+⋯@1259
+        table.sort_request = [](const std::u8string& column) { return luil::make_app_action(workbench_sort_intent { column }); };
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>sort_request</code>가 없으면 어느 머리글도 누를 것이 없다. 있어도 <code>sortable = false</code>인 열은 누를 것이 없다(6단계).</li>
+            <li><code>table_column::sort</code>는 표시일 뿐이다. 이 값을 칠했다고 행이 정렬되지는 않는다. 행의 순서는 4단계에서 앱이 따로 만든다.</li>
+            <li>factory는 input thread에서 불리고 메시지만 만든다. 앱 상태를 고치지 않고 상태를 참조로 잡지도 않는다. 위 람다는 아무것도 잡지 않는다.</li>
+          </ul>
+        </div>
+
+        <h3>3. handle에서 열과 방향을 바꾼다</h3>
+        <div class="prose"><p>logic thread의 <code>handle</code>이 메시지를 받는다. 같은 열을 다시 누르면 방향을 뒤집고, 다른 열을 누르면 그 열의 오름차순으로 시작한다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:665-677" data-path="examples/demo/workbench_page.cpp" data-start="665"><script type="text/plain">
+        if (const auto* const sort { message.get<workbench_sort_intent>() }; sort != nullptr)
+        {
+            const std::vector<luil::virtual_list_item> previous { change_items() };
+            if (sort->column == sort_column_)
+                sort_direction_ = sort_direction_ == luil::sort_direction::ascending ? luil::sort_direction::descending : luil::sort_direction::ascending;
+            else
+            {
+                sort_column_ = sort->column;
+                sort_direction_ = luil::sort_direction::ascending;
+            }
+            reconcile(previous);
+            return true;
+        }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>어느 방향부터 시작하는지, 방향을 어떻게 돌리는지는 앱의 규칙이다. 테이블은 누른 열의 키만 알려 준다.</li>
+            <li>상태를 바꾸기 <strong>전에</strong> 지금 보기 순서(<code class="free">previous</code>)를 잡아 둔다. 5단계에서 선택을 새 순서에 맞출 때 옛 모델이 필요하다.</li>
+          </ul>
+        </div>
+
+        <h3>4. 보기 순서를 만든다</h3>
+        <div class="prose"><p>정렬은 원본을 두고 보기의 순서만 새로 만든다. <code>sort_filter</code>가 줄 세운 원본 색인을 돌려주고, 앱은 그 순서로 행 모델을 짓는다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:467-487" data-path="examples/demo/workbench_page.cpp" data-start="467"><script type="text/plain">
+    std::vector<luil::virtual_list_item> workbench_page::change_items() const
+    {
+        // 원본은 그대로 두고 보기의 순서만 정렬한다. 같은 값끼리는 원본 순서다.
+        const bool descending { sort_direction_ == luil::sort_direction::descending };
+        const std::u8string column { sort_column_ };
+        const auto less = [column, descending](const change& left, const change& right) {
+            const change& first { descending ? right : left };
+            const change& second { descending ? left : right };
+            if (column == u8"size")
+                return first.size < second.size;
+            if (column == u8"status")
+                return first.status < second.status;
+            return first.path < second.path;
+        };
+        const luil::view_order order { luil::sort_filter(changes_, less) };
+        std::vector<luil::virtual_list_item> items {};
+        items.reserve(order.source_index.size());
+        for (const std::size_t index : order.source_index)
+            items.push_back({ changes_[index].path, changes_[index].path });
+        return items;
+    }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>sort_filter</code>는 <code>view_order</code>를 돌려준다. <code>source_index</code>의 n번째 값이 "보기의 n번째 줄이 원본의 몇 번째인가"다. 정렬 열을 바꿔도 원본을 다시 읽지 않는다.</li>
+            <li>안정 정렬이라 같은 값끼리는 원본 순서로 남는다. 새 frame마다 줄이 뒤섞이지 않는다. 내림차순은 결과를 뒤집지 않고 비교의 두 인자(<code class="free">first</code>와 <code class="free">second</code>)를 바꾼다. 그래서 같은 값끼리는 두 방향에서 모두 원본 순서다.</li>
+            <li>열 키를 어떤 값으로 비교할지는 앱이 정한다. 이 데모는 크기는 숫자로, 상태와 경로는 텍스트로 비교하고, 그 밖의 열은 경로로 비교한다.</li>
+            <li><code>sort_filter</code>에는 걸러 내는 <code>keep</code>도 줄 수 있다. <code>less</code>와 <code>keep</code>이 비어 있으면 원본 순서·전부다.</li>
+          </ul>
+        </div>
+
+        <h3>5. 선택을 새 순서에 맞춘다</h3>
+        <div class="prose"><p>정렬하면 같은 키의 행이 다른 자리로 간다. 앱은 3단계에서 잡아 둔 옛 보기와 새 보기로 선택을 맞춘다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:494-497" data-path="examples/demo/workbench_page.cpp" data-start="494"><script type="text/plain">
+    void workbench_page::reconcile(const std::vector<luil::virtual_list_item>& previous)
+    {
+        selection_ = luil::selection_reconcile(selection_, previous, change_items());
+    }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>selection_reconcile(선택, 옛 보기, 새 보기)</code>는 새 모델에 없는 키와 비활성이 된 키를 고른 것에서 빼고, 남은 것을 새 모델 순서로 다시 세운다. 정렬은 행을 없애지 않으므로 고른 키는 그대로 남는다.</li>
+            <li>커서가 사라졌으면 옛 모델에서 커서 뒤쪽의 가장 가까운 남은 항목으로 옮긴다. 정렬에서는 커서 행도 그대로 있다.</li>
+            <li>이 함수는 선택이 있는 테이블에서만 필요하다. 선택이 없으면 4단계의 보기 순서로 충분하다.</li>
+          </ul>
+        </div>
+
+        <h3>6. 정렬할 수 없는 열을 가른다</h3>
+        <div class="prose"><p>정렬 요청은 머리글 칸의 누름 액션에 달린다. 이 액션은 <code>sortable</code>이 참이고 <code>sort_request</code>가 있는 열에만 붙는다.</p></div>
+        <div class="code" data-lang="cpp" data-src="src/ui/table_element.cpp:536-543" data-path="src/ui/table_element.cpp" data-start="536"><script type="text/plain">
+                if (const auto& menu { config.column_menu }; menu != nullptr)
+                    set_action(ui_trigger::right_click,
+                        [key = column.key, menu](const ui_action_context& context) -> std::vector<input_action> { return { menu(key, context) }; });
+                if (column.sortable == false || config.sort_request == nullptr)
+                    return;
+                set_cursor(ui_cursor::hand);
+                set_action(ui_trigger::left_click,
+                    [key = column.key, sort_request = config.sort_request](const ui_action_context&) -> std::vector<input_action> { return { sort_request(key) }; });
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>정렬할 수 없는 열의 머리글은 손 모양 커서도 호버 채움도 없다. 누르는 액션이 없기 때문이다.</li>
+            <li>우클릭 메뉴(<code>column_menu</code>)와 드래그해 순서 바꾸기(<code>reorder_column</code>)는 <code>sortable</code>과 무관하게 산다. 위 코드에서 둘이 먼저 달리고 정렬 액션은 그 뒤에 달린다.</li>
+          </ul>
+        </div>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">키보드로는 정렬을 청할 길이 없다</span>머리글 칸은 Tab 자리가 아니고 누르면 포커스가 본문으로 간다. 키보드만 쓰는 사용자에게 정렬을 열어 주려면 같은 기능을 앱 메뉴나 단축키에도 둔다.</div></div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head">
+          <h2>결과 확인</h2>
+          <p class="lede">두 테스트가 머리글 누름의 메시지와 정렬 갈래를 잠근다. 데모를 실행해 본 것은 아니다.</p>
+        </header>
+        <div class="prose">
+          <p>테이블 쪽 동작은 <code>tests/table_element_tests.cpp</code>가 잠근다. 머리글을 누르면 <code>sort_request</code>의 메시지가 오고(열 키는 <code>name</code>), 포커스는 본문 리스트에 서고, 정렬할 수 없는 열의 머리글에는 누르는 액션이 없다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/table_element_tests.cpp:478-493" data-path="tests/table_element_tests.cpp" data-start="478"><script type="text/plain">
+TEST_CASE("Pressing a header asks the app to sort and keeps focus on the body", "[ui][table]")
+{
+    luil::interaction_controller controller {};
+    controller.set_tree(published(make_config()));
+
+    static_cast<void>(controller.process(luil::pointer_pressed_event { 100.0f, 14.0f, luil::pointer_button::left, at(0) }));
+    const auto clicked { controller.process(luil::pointer_released_event { 100.0f, 14.0f, luil::pointer_button::left, at(5) }) };
+    REQUIRE(message_at<sort_intent>(clicked, 0) != nullptr);
+    REQUIRE(message_at<sort_intent>(clicked, 0)->column == u8"name");
+    REQUIRE(controller.snapshot().focused == luil::ui_element_id { luil::ui_element_kind::virtual_list, u8"files" });
+
+    // 정렬할 수 없는 열의 머리글은 누를 것이 없다.
+    const luil::table_config config { make_config() };
+    const std::shared_ptr<const luil::ui_tree> tree { published(config) };
+    REQUIRE(find(*tree, { luil::ui_element_kind::table_header_cell, part(u8"revision") }).action(luil::ui_trigger::left_click) == nullptr);
+}
+</script></div>
+        <div class="prose">
+          <p>앱 쪽 갈래는 <code>tests/workbench_page_tests.cpp</code>가 잠근다. 크기 머리글을 한 번 누르면 첫 행이 <code>trunk/src/main.cpp</code>(크기 0)이고, 한 번 더 누르면 방향이 뒤집혀 첫 행이 <code>trunk/src/ui/table.cpp</code>(크기 18432)다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/workbench_page_tests.cpp:273-280" data-path="tests/workbench_page_tests.cpp" data-start="273"><script type="text/plain">
+TEST_CASE("A header press sorts and a second press reverses", "[demo][workbench]")
+{
+    demo::workbench_page page {};
+    REQUIRE(page.handle(luil::app_message { demo::workbench_sort_intent { u8"size" } }));
+    REQUIRE(changes(published(page)).body().model().front().key == u8"trunk/src/main.cpp");
+    REQUIRE(page.handle(luil::app_message { demo::workbench_sort_intent { u8"size" } }));
+    REQUIRE(changes(published(page)).body().model().front().key == u8"trunk/src/ui/table.cpp");
+}
+</script></div>
+        <div class="prose">
+          <p>직접 돌려 볼 때는 다음을 본다. 머리글을 누르면 행이 새 순서로 서고 그 열의 머리글에만 화살표가 선다. 다시 누르면 화살표가 반대쪽으로 바뀐다. 정렬할 수 없는 열의 머리글 위에서는 커서가 손 모양으로 바뀌지 않는다. 정렬이 안 되거나 화살표만 서고 행이 그대로면 <a class="xref" href="c-table.html#troubleshooting">테이블의 문제 해결 탭</a>의 "머리글을 눌러도 정렬되지 않는다"를 본다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head">
+          <h2>다음에 볼 것</h2>
+          <p class="lede">머리글의 다른 제스처, 정렬을 쓰는 한 벌, 선택과 설정의 참조가 이어진다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="g-table-resize.html">테이블 열 폭을 드래그로 바꾸기</a> · <a class="xref" href="g-table-reorder.html">테이블 머리글을 드래그해 열 순서 바꾸기</a> — 머리글의 나머지 제스처. 드래그는 누른 채 시작 거리를 넘겨야 서므로 정렬 누름과 함께 산다.</li>
+            <li><a class="xref" href="g-table-workbench.html">실제 앱의 테이블 한 벌 만들기</a> — 정렬을 정렬 아닌 갈래들과 함께 단 전체 코드.</li>
+            <li><a class="xref" href="g-lists-select.html">단일 선택과 여러 선택 다루기</a> — <code>selection_*</code> 계산의 규칙.</li>
+            <li><a class="xref" href="c-table.html#usage">테이블의 사용 예</a> · <a class="xref" href="c-table.html#config">설정</a> · <a class="xref" href="c-table.html#events">이벤트</a> — <code>sortable</code>·<code>sort</code>의 필드 표와 메시지가 지나가는 길.</li>
+          </ul>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

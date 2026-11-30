@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>실제 앱의 테이블 한 벌 만들기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — 데모 작업대의 변경 파일 테이블로 정렬·열 폭·열 순서·고정·체크·여러 행 선택·가로 스크롤을 한 table_config에 모두 다는 법.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-table-workbench">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>실제 앱의 테이블 한 벌 만들기</h1>
+      <p class="summary">데모 작업대의 "변경 파일" 테이블을 한 벌로 읽는다. 정렬·열 폭·열 순서·앞 열 고정·체크·여러 행 선택·가로 스크롤이 모두 앱 상태 하나씩에 매달려 한 <code>table_config</code>로 모인다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-table.html">테이블</a> · <a class="xref" href="c-virtual-list.html">가상 리스트</a> · <a class="xref" href="c-panel.html">패널</a></dd></div>
+        <div><dt>예제 소스</dt><dd><code>examples/demo/workbench_page.h</code> · <code>examples/demo/workbench_page.cpp</code></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="g-table-minimal.html">가장 작은 테이블 만들기</a></dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head">
+          <h2>만들 것</h2>
+          <p class="lede">경로·상태·크기·폴더 네 열이 있고, 행마다 스테이지 체크박스가 서는 변경 파일 테이블이다.</p>
+        </header>
+        <div class="prose">
+          <p>데모 작업대의 변경 파일 테이블은 45행(5줄과 반복 40줄)에 네 열이다. 폭은 경로 340, 상태 90, 크기 100, 폴더 300이고 합이 830이라 좁은 창에서는 가로로 흐른다. 경로 열 앞에 체크박스가 서고, 이 열이 스테이지 여부를 보인다.</p>
+          <p>머리글을 누르면 정렬하고(폴더 열은 정렬하지 않는다), 경계를 드래그하면 폭이 바뀌고, 머리글을 다른 머리글에 드롭하면 열 순서가 바뀐다. 경로 열은 작업대의 토글로 앞 열 고정을 켜고 끌 수 있다. 본문은 가상 리스트라 Ctrl·Shift로 여러 행을 고르고, 행을 두 번 누르면 스테이지를 뒤집고, 우클릭하면 행 메뉴가 열린다.</p>
+          <p>이 가이드는 새로 짓는 가이드가 아니라 읽는 가이드다. 위의 동작이 <code>table_config</code>의 어느 칸과 앱 상태의 어느 값에서 오는지 차례로 짚고, 갈래마다 따로 다루는 가이드로 이어 준다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head">
+          <h2>준비할 것</h2>
+          <p class="lede">가장 작은 테이블을 먼저 끝내고, 읽을 코드가 데모의 것임을 안다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="g-table-minimal.html">가장 작은 테이블 만들기</a>를 먼저 끝낸다. 열·행·칸 텍스트·세로와 가로 스크롤을 받는 틀이 여기서 그대로 이어진다.</li>
+            <li>읽는 코드는 <code>examples/demo/workbench_page.h</code>와 <code>examples/demo/workbench_page.cpp</code>다. <code class="free">change_items</code>, <code class="free">reconcile</code>, <code class="free">size_text</code>, <code class="free">commit_step</code>, <code class="free">history_</code> 같은 이름은 라이브러리가 아니라 데모 앱의 것이다.</li>
+            <li>행 키는 테이블 안에서, 열 키는 테이블 안에서 각각 유일해야 한다. 메시지와 자리표가 이 값이다. 이 테이블은 경로를 행 키로, <code>path</code>·<code>status</code>·<code>size</code>·<code>folder</code>를 열 키로 쓴다.</li>
+            <li>여러 행 선택의 규칙(<code>selection_pick</code>·<code>selection_move</code> 같은 계산)은 가상 리스트의 것이다. <a class="xref" href="g-lists-select.html">단일 선택과 여러 선택 다루기</a>에서 따로 다룬다.</li>
+            <li>열 폭과 체크를 실행 취소할 수 있게 한 부분은 <a class="xref" href="undo.html">실행 취소</a>의 걸음 규칙을 쓴다. 이 가이드는 그 걸음이 어디에 닿는지만 가리킨다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head">
+          <h2>단계</h2>
+          <p class="lede">앱 상태를 정하고, 한 함수 안에서 열·본문·칸·머리글 메시지·이름을 차례로 달고, 메시지가 갈 <code>handle</code> 갈래를 맞춘다.</p>
+        </header>
+
+        <h3>1. 앱 상태를 정한다</h3>
+        <div class="prose"><p>테이블은 아무것도 기억하지 않는다. 정렬 열과 방향, 열 목록과 폭, 선택과 커서, 세로·가로 위치, 고정 여부는 모두 페이지(앱)가 든다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.h:391-402" data-path="examples/demo/workbench_page.h" data-start="391"><script type="text/plain">
+        // 변경 표의 앱 상태다.
+        std::vector<change> changes_ {};
+        // 체크·스테이지·버리기·열 폭의 실행 취소 기록이다. 상태는 handle에서만 바뀌고 기록은 그 메시지만 쥔다.
+        luil::undo_stack history_ {};
+        std::vector<luil::table_column> columns_ {};
+        std::u8string sort_column_ { u8"path" };
+        luil::sort_direction sort_direction_ { luil::sort_direction::ascending };
+        luil::item_selection selection_ {};
+        float changes_scroll_ { 0.0f };
+        float changes_scroll_x_ { 0.0f };
+        // 경로 열을 가로 스크롤에서 고정하는가. 보기 상태라 실행 취소 기록에 들지 않는다.
+        bool freeze_path_ { false };
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code class="free">changes_</code>는 원본이다. 정렬은 원본을 두고 보기 순서만 만든다(<a class="xref" href="g-table-sort.html">테이블 머리글을 눌러 정렬하기</a>).</li>
+            <li><code class="free">columns_</code>가 열의 키·폭·순서를 든다. 폭 드래그와 열 순서 바꾸기가 이 벡터를 고친다.</li>
+            <li><code class="free">selection_</code>(<code>item_selection</code>)이 고른 행의 키들과 커서를 든다. 세로·가로 위치(<code class="free">changes_scroll_</code>·<code class="free">changes_scroll_x_</code>)는 변화량이 쌓이는 값이다.</li>
+            <li><code class="free">freeze_path_</code>는 보기 상태다. 실행 취소 기록에 들지 않는다. 반면 <code class="free">history_</code>(<code>undo_stack</code>)는 체크·스테이지·버리기·열 폭의 걸음을 든다.</li>
+            <li>메시지 형식은 <code>examples/demo/workbench_page.h</code>의 79–145행에 있다. 아래 조각들이 메시지를 하나씩 만나고, 3·4·5 단계의 factory가 그 형식을 짓는다.</li>
+          </ul>
+        </div>
+
+        <h3>2. 열을 정하고 정렬 표시를 칠한다</h3>
+        <div class="prose"><p>열은 앱이 든 <code class="free">columns_</code>의 사본이다. 테이블을 지을 때마다 정렬 화살표를 앱이 칠한다. 정렬 열이면 지금 방향, 아니면 <code>sort_direction::none</code>이다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:273-280,1212-1216" data-path="examples/demo/workbench_page.cpp" data-start="273"><script type="text/plain">
+        // 경로 열은 가운데를 줄인다. 좁혀도 폴더의 시작과 파일 이름이 함께 남는다.
+        // 폴더 열은 가로로 흘릴 거리를 만든다. 경로 열을 고정하면 이 열이 경로 열 밑으로 지나가지 않고 옆으로 흐른다.
+        columns_ = {
+            { .key = u8"path", .header = u8"경로", .width = 340.0f, .min_width = 120.0f, .elide = luil::text_elide::middle },
+            { .key = u8"status", .header = u8"상태", .width = 90.0f },
+            { .key = u8"size", .header = u8"크기", .width = 100.0f, .align = luil::column_align::end },
+            { .key = u8"folder", .header = u8"폴더", .width = 300.0f, .min_width = 80.0f, .elide = luil::text_elide::middle, .sortable = false },
+        };
+⋯@1212
+        luil::table_config table {};
+        table.owner = u8"workbench-changes";
+        table.columns = columns_;
+        for (luil::table_column& column : table.columns)
+            column.sort = column.key == sort_column_ ? sort_direction_ : luil::sort_direction::none;
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>경로 열은 <code>elide = text_elide::middle</code>이라 좁혀도 폴더의 시작과 파일 이름이 함께 남고, <code>min_width = 120</code>이 드래그의 하한이다. 크기 열은 <code>align = column_align::end</code>로 오른쪽에 붙는다(<a class="xref" href="g-table-align.html">테이블 칸 맞춤과 말줄임 정하기</a>).</li>
+            <li>폴더 열은 <code>sortable = false</code>다. 머리글을 눌러도 정렬을 청하지 않는다. 이 열이 가로로 흘릴 거리를 만든다. 경로 열을 고정하면 이 열이 경로 열 밑으로 지나가지 않고 옆으로 흐른다.</li>
+            <li><code>table_column::sort</code>는 화살표를 그리는 표시일 뿐이다. 행을 다시 늘어놓는 일은 앱의 몫이다.</li>
+          </ul>
+        </div>
+
+        <h3>3. 본문 rows를 채운다</h3>
+        <div class="prose"><p>본문은 가상 리스트라 <code>table_config::rows</code>가 곧 <code>virtual_list_config</code>다. 행 모델·여러 선택·커서·세로 스크롤·수식 키·두 번 누름·우클릭이 모두 이 칸들이다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1218-1231" data-path="examples/demo/workbench_page.cpp" data-start="1218"><script type="text/plain">
+        luil::virtual_list_config& rows { table.rows };
+        rows.items = change_items();
+        rows.row_height = 24.0f;
+        rows.multiple_selection = true;
+        rows.selection = selection_.keys;
+        rows.cursor = selection_.cursor;
+        rows.scroll_offset = changes_scroll_;
+        rows.scroll = [](const float delta) { return luil::make_app_action(workbench_change_scroll_intent { delta }); };
+        rows.pick = [](const std::u8string& key, const luil::ui_action_context& context) { return luil::make_app_action(workbench_change_pick_intent { key, context }); };
+        rows.move_with = [](const std::u8string& key, const luil::virtual_list_move_context& context) { return luil::make_app_action(workbench_change_move_intent { key, context }); };
+        rows.toggle_at_cursor = [](const std::u8string& key) { return luil::make_app_action(workbench_change_toggle_intent { key }); };
+        rows.select_all = []() { return luil::make_app_action(workbench_change_select_all_intent {}); };
+        rows.double_click = [](const std::u8string& key) { return luil::make_app_action(workbench_change_check_intent { key }); };
+        rows.context_menu = [](const std::u8string& key, const luil::ui_action_context& context) { return luil::make_app_action(workbench_menu_intent { key, context.x, context.y }); };
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>rows.items</code>는 <code class="free">change_items()</code>가 만든 보기 순서의 모델이다. <code>multiple_selection</code>을 켜면 <code>selection</code>의 키들이 고른 행으로 그려진다.</li>
+            <li><code>pick</code>은 행 누름을 수식 키와 함께 받는다(Ctrl+누름은 더하기, Shift+누름은 범위). <code>move_with</code>는 키로 커서를 옮긴 걸음과 Shift·Ctrl의 뜻을 받는다. <code>toggle_at_cursor</code>가 Ctrl+Space, <code>select_all</code>이 Ctrl+A다.</li>
+            <li><code>double_click</code>은 행 두 번 누름이고, 이 앱은 그 행의 스테이지를 뒤집는 메시지를 낸다. <code>context_menu</code>는 우클릭(터치의 길게 누르기도)이고 메뉴를 띄울 좌표를 싣는다.</li>
+            <li><code>move_with</code>가 있으므로 본문이 Tab 자리다. <code>move</code>·<code>move_with</code>·<code>activate</code>가 모두 없으면 테이블 전체가 Tab 자리가 아니다.</li>
+            <li>선택의 계산은 <code>selection_model.h</code>가 한다. <code>handle</code>이 메시지를 받아 <code>selection_pick</code>·<code>selection_move</code>·<code>selection_toggle</code>·<code>selection_select_all</code>을 부른다(<a class="xref" href="g-lists-select.html">단일 선택과 여러 선택 다루기</a>).</li>
+          </ul>
+        </div>
+
+        <h3>4. 칸 텍스트와 체크 열을 단다</h3>
+        <div class="prose"><p>칸 텍스트와 체크 상태는 앱이 답한다. 두 콜백이 보기 순서의 행을 받으므로, 인덱스가 아니라 행 키로 변경을 찾는다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1233-1252" data-path="examples/demo/workbench_page.cpp" data-start="1233"><script type="text/plain">
+        // 칸 글은 행 키로 변경을 찾아 낸다. 표가 짓는 동안만 불리고 모델을 바꾸지 않는다.
+        const std::vector<change> changes { changes_ };
+        table.cell_text = [changes](const luil::virtual_list_item& row, std::size_t, const luil::table_column& column) -> std::u8string {
+            const auto found { std::find_if(changes.begin(), changes.end(), [&row](const change& item) { return item.path == row.key; }) };
+            if (found == changes.end())
+                return {};
+            if (column.key == u8"status")
+                return found->status;
+            if (column.key == u8"size")
+                return size_text(found->size);
+            if (column.key == u8"folder")
+                return found->path.substr(0, found->path.rfind(u8'/') == std::u8string::npos ? 0u : found->path.rfind(u8'/'));
+            return found->path;
+        };
+        table.check_column = u8"path";
+        table.check_state_of = [changes](const luil::virtual_list_item& row, std::size_t) {
+            const auto found { std::find_if(changes.begin(), changes.end(), [&row](const change& item) { return item.path == row.key; }) };
+            return found != changes.end() && found->staged ? luil::check_state::checked : luil::check_state::unchecked;
+        };
+        table.toggle_check = [](const std::u8string& key) { return luil::make_app_action(workbench_change_check_intent { key }); };
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>변경 목록을 <strong>값으로</strong> 담아 행 키로 찾는다. 이 콜백들은 테이블을 만들 때가 아니라 본문이 레이아웃에서 행을 지을 때 불린다. 앱이 <code>make_frame</code> 안에서 레이아웃을 돌리므로 보통 logic thread이지만, 테이블을 짓는 함수가 돌아간 뒤에 일어날 수 있다. 지역 변수를 참조로 잡으면 매달린다.</li>
+            <li>본문 모델은 정렬한 보기 순서다. 두 콜백이 받는 행의 색인은 원본 <code class="free">changes_</code>의 색인과 같지 않다. 그래서 색인을 쓰지 않고 행 키(경로)로 원본에서 찾는다.</li>
+            <li><code>check_column = u8"path"</code>면 그 열의 칸 앞에 체크박스가 선다. <code>check_state_of</code>가 행마다 상태를 답하고(스테이지됐으면 <code>check_state::checked</code>), 체크박스를 누르거나 Space를 치면 <code>toggle_check(행 키)</code>가 온다. 다음 상태는 앱이 정한다. 이 앱은 스테이지를 뒤집는 걸음을 쌓는다. 체크 열은 <a class="xref" href="g-table-check.html">테이블 체크 열 만들기</a>에서 따로 다룬다.</li>
+          </ul>
+        </div>
+
+        <h3>5. 가로 스크롤·앞 열 고정·머리글 메시지를 단다</h3>
+        <div class="prose"><p>가로 위치와 고정 열 수도 앱 상태다. 변화량(<code>scroll_horizontal</code>)과 보조 기술의 절대 자리(<code>scroll_horizontal_to</code>)를 따로 준다. 머리글의 네 가지 제스처는 메시지로만 알려진다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1253-1261" data-path="examples/demo/workbench_page.cpp" data-start="1253"><script type="text/plain">
+        table.scroll_x = changes_scroll_x_;
+        table.frozen_columns = freeze_path_ ? 1u : 0u;
+        table.scroll_horizontal = [](const float delta) { return luil::make_app_action(workbench_change_scroll_x_intent { delta }); };
+        table.scroll_horizontal_to = [](const float offset) { return luil::make_app_action(workbench_change_scroll_x_to_intent { offset }); };
+        // 머리글 칸 끌기가 끌기 자동 스크롤을 부른다. 경로 열을 고정하면 왼쪽 띠가 고정 경계에 선다.
+        table.reorder_column = [](const std::u8string& moved, const std::u8string& target) { return luil::make_app_action(workbench_reorder_column_intent { moved, target }); };
+        table.sort_request = [](const std::u8string& column) { return luil::make_app_action(workbench_sort_intent { column }); };
+        table.resize_column = [](const std::u8string& column, const float delta) { return luil::make_app_action(workbench_resize_intent { column, delta }); };
+        table.resize_column_end = [](const std::u8string& column) { return luil::make_app_action(workbench_resize_end_intent { column }); };
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>scroll_x</code>와 <code>frozen_columns</code>는 앱이 frame마다 싣는 값이다. 경로 열을 고정하면 <code>frozen_columns = 1</code>이다(<a class="xref" href="g-table-frozen.html">테이블 앞 열 고정하기</a>).</li>
+            <li><code>reorder_column</code>은 머리글을 드래그해 다른 머리글에 드롭할 때(<a class="xref" href="g-table-reorder.html">테이블 머리글을 드래그해 열 순서 바꾸기</a>), <code>sort_request</code>는 머리글을 누를 때(<a class="xref" href="g-table-sort.html">테이블 머리글을 눌러 정렬하기</a>), <code>resize_column</code>과 <code>resize_column_end</code>는 경계를 드래그하는 동안과 놓았을 때다(<a class="xref" href="g-table-resize.html">테이블 열 폭을 드래그로 바꾸기</a>).</li>
+            <li>머리글 칸을 드래그하면 드래그 자동 스크롤이 <code>scroll_horizontal</code>을 낸다. 경로 열을 고정하면 왼쪽 띠가 고정 경계에 선다.</li>
+            <li>가로 스크롤이 두 스크롤바와 어떻게 맞물리는지는 <a class="xref" href="g-table-hscroll.html">테이블 가로 스크롤 달기</a>에 있다.</li>
+          </ul>
+        </div>
+
+        <h3>6. 패널에 담고 이름을 단다</h3>
+        <div class="prose"><p>테이블을 패널에 담아 모서리와 테두리를 주고, 테이블에 접근 이름을 단다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1263-1271" data-path="examples/demo/workbench_page.cpp" data-start="1263"><script type="text/plain">
+        luil::panel_config panel {};
+        panel.corner_radius = 6.0f;
+        panel.border = [](const luil::ui_color_palette& palette) { return palette.control_border; };
+        auto card { std::make_unique<luil::panel_element>(workbench_id(u8"changes-panel"), std::move(panel)) };
+        auto named_table { std::make_unique<luil::table_element>(std::move(table)) };
+        // 머리글과 가로 막대가 표의 이름을 물려받는다. 이름이 없으면 막대가 빈 글로 읽힌다.
+        named_table->set_access_name(u8"변경 파일");
+        card->set_content(std::move(named_table));
+        return card;
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>set_access_name</code>으로 단 이름(<code>변경 파일</code>)을 머리글·본문·두 스크롤바가 물려받는다. 이름이 없으면 스크롤바가 빈 이름으로 읽힌다.</li>
+            <li>패널의 모서리 반경은 6 논리 픽셀이고, 테두리 색은 팔레트의 <code>control_border</code>다. 패널은 테이블을 감싸는 장식이며 테이블의 동작에는 닿지 않는다.</li>
+          </ul>
+        </div>
+
+        <h3>7. handle의 갈래를 맞춘다</h3>
+        <div class="prose"><p>5단계까지 단 factory마다 앱 메시지가 있고, <code>handle</code>에 갈래가 하나씩 있다. 어느 메시지가 어느 상태를 바꾸는지 표로 맞춰 본다. 갈래의 코드는 아래 가이드에 있다.</p></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>사용자가 한 것</th><th>앱 메시지</th><th>handle이 바꾸는 것</th><th>자세히</th></tr></thead>
+            <tbody>
+              <tr><td>머리글 누름</td><td><code>workbench_sort_intent</code></td><td>정렬 열·방향, 선택 맞추기</td><td><a class="xref" href="g-table-sort.html">테이블 머리글을 눌러 정렬하기</a></td></tr>
+              <tr><td>경계 드래그, 놓기</td><td><code>workbench_resize_intent</code> · <code>workbench_resize_end_intent</code></td><td>열 폭과 실행 취소 걸음</td><td><a class="xref" href="g-table-resize.html">테이블 열 폭을 드래그로 바꾸기</a></td></tr>
+              <tr><td>머리글 드래그·드롭</td><td><code>workbench_reorder_column_intent</code></td><td><code>columns_</code>의 순서</td><td><a class="xref" href="g-table-reorder.html">테이블 머리글을 드래그해 열 순서 바꾸기</a></td></tr>
+              <tr><td>가로 휠, 가로 스크롤바, ←·→</td><td><code>workbench_change_scroll_x_intent</code> · <code>workbench_change_scroll_x_to_intent</code></td><td><code>changes_scroll_x_</code></td><td><a class="xref" href="g-table-hscroll.html">테이블 가로 스크롤 달기</a></td></tr>
+              <tr><td>체크박스 누름, 행 두 번 누름</td><td><code>workbench_change_check_intent</code></td><td>스테이지 여부와 실행 취소 걸음</td><td><a class="xref" href="g-table-check.html">테이블 체크 열 만들기</a></td></tr>
+              <tr><td>경로 열 고정 토글</td><td><code>workbench_freeze_intent</code></td><td><code>freeze_path_</code></td><td><a class="xref" href="g-table-frozen.html">테이블 앞 열 고정하기</a></td></tr>
+              <tr><td>행 누름, 키 이동, Ctrl+Space, Ctrl+A</td><td><code>workbench_change_pick_intent</code> · <code>workbench_change_move_intent</code> · <code>workbench_change_toggle_intent</code> · <code>workbench_change_select_all_intent</code></td><td><code>selection_</code></td><td><a class="xref" href="g-lists-select.html">단일 선택과 여러 선택 다루기</a></td></tr>
+              <tr><td>행 우클릭</td><td><code>workbench_menu_intent</code></td><td>메뉴를 띄울 자리와 고른 행</td><td><a class="xref" href="g-lists-menu.html">리스트 행에 컨텍스트 메뉴 달기</a></td></tr>
+              <tr><td>세로 휠, 세로 스크롤바</td><td><code>workbench_change_scroll_intent</code></td><td><code>changes_scroll_</code></td><td><a class="xref" href="g-table-minimal.html">가장 작은 테이블 만들기</a></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <p>표의 한 줄은 factory가 메시지를 만들고 <code>handle</code>의 갈래가 그 형식을 꺼내 받는 한 길이다. 예를 들어 <code class="free">workbench_sort_intent</code>는 5단계의 <code>sort_request</code>가 만들고, <code>handle</code>의 정렬 갈래가 받는다. 메시지 형식이 factory와 갈래 양쪽에서 같은 이름으로 나오는지 맞춰 보면 빠뜨린 갈래를 찾을 수 있다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head">
+          <h2>결과 확인</h2>
+          <p class="lede">작업대 페이지의 테스트가 이 테이블의 조립과 이름을 잠근다. 갈래마다의 동작은 각 가이드의 결과 확인에 있다.</p>
+        </header>
+        <div class="prose">
+          <p>이 문서를 쓰면서 데모를 실행해 보지는 않았다. 아래는 코드와 테스트에서 확인한 것이다.</p>
+          <ul>
+            <li>작업대를 짓고 레이아웃해도 중복된 자리표(<code>duplicate_ids</code>)와 레이아웃되지 않은 요소(<code>unarranged</code>)가 없다. 같은 경로가 저장소 트리와 변경 테이블에 함께 서도 행 자리표는 owner마다 달라 겹치지 않고, 변경 테이블의 모델은 45행이다.</li>
+            <li>테이블은 "변경 파일"이라는 이름을 머리글과 가로 스크롤바에 물려준다. 45행이 넘쳐 세로 스크롤바가 서므로 머리글을 드래그할 때의 오른쪽 띠가 그 스크롤바 앞에 선다.</li>
+          </ul>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/workbench_page_tests.cpp:172-201" data-path="tests/workbench_page_tests.cpp" data-start="172"><script type="text/plain">
+TEST_CASE("The workbench assembles without duplicate or unarranged elements", "[demo][workbench]")
+{
+    demo::workbench_page page {};
+    const luil::ui_tree tree { published(page) };
+    REQUIRE(tree.duplicate_ids().empty());
+    REQUIRE(tree.unarranged().empty());
+    REQUIRE(shows(tree, u8"trunk/src"));
+    // 같은 경로가 저장소 계층과 변경 표에 함께 선다. 행 자리표는 목록마다 다르다.
+    REQUIRE(tree.find(luil::virtual_list_row_id(u8"workbench-tree", u8"trunk/CMakeLists.txt")) != nullptr);
+    REQUIRE(tree.find(luil::virtual_list_row_id(u8"workbench-changes", u8"trunk/CMakeLists.txt")) != nullptr);
+    REQUIRE(changes(tree).body().model().size() == 45u);
+}
+
+TEST_CASE("The changes table names its header and horizontal bar and keeps the end band off the vertical bar", "[demo][workbench]")
+{
+    demo::workbench_page page {};
+    const luil::ui_tree tree { published(page) };
+    const luil::table_element& table { changes(tree) };
+    REQUIRE(table.access_name() == u8"변경 파일");
+    const luil::ui_element* const header { tree.find({ luil::ui_element_kind::table_header, u8"workbench-changes" }) };
+    REQUIRE(header != nullptr);
+    REQUIRE(header->accessibility().name == u8"변경 파일");
+    // 가로 막대는 표의 이름을 물려받는다. 이름이 없으면 빈 글이다.
+    REQUIRE(table.horizontal_bar() != nullptr);
+    REQUIRE(table.horizontal_bar()->visible());
+    REQUIRE(table.horizontal_bar()->accessibility().name == u8"변경 파일");
+    // 마흔다섯 행이 넘쳐 세로 막대가 서므로 머리글을 오른쪽으로 끌 때의 띠가 그 막대 앞에 선다.
+    REQUIRE(table.scroll() != nullptr);
+    REQUIRE(table.scroll()->trailing_inset == luil::scroll_area_bar_width);
+}
+</script></div>
+        <div class="prose">
+          <p>동작이 어긋나면 <a class="xref" href="c-table.html#troubleshooting">테이블의 문제 해결 탭</a>에서 증상으로 찾는다. 예를 들어 정렬이 안 되거나, 경계를 드래그한 폭이 늦게 따라오거나, 앞 열을 숨기자 엉뚱한 열이 고정되는 경우가 거기 있다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head">
+          <h2>다음에 볼 것</h2>
+          <p class="lede">갈래마다 가이드가 따로 있다. 정렬부터 보면 한 벌이 어떻게 맞물리는지 빨리 잡힌다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="g-table-sort.html">테이블 머리글을 눌러 정렬하기</a> · <a class="xref" href="g-table-resize.html">테이블 열 폭을 드래그로 바꾸기</a> · <a class="xref" href="g-table-reorder.html">테이블 머리글을 드래그해 열 순서 바꾸기</a> · <a class="xref" href="g-table-hscroll.html">테이블 가로 스크롤 달기</a></li>
+            <li><a class="xref" href="g-table-align.html">테이블 칸 맞춤과 말줄임 정하기</a> — 크기 열의 오른쪽 맞춤과 경로 열의 가운데 줄임.</li>
+            <li><a class="xref" href="g-table-frozen.html">테이블 앞 열 고정하기</a> · <a class="xref" href="g-table-check.html">테이블 체크 열 만들기</a> · <a class="xref" href="g-table-cell.html">앱이 짓는 테이블 칸 만들기</a> · <a class="xref" href="g-table-tree.html">트리 테이블 만들기</a> · <a class="xref" href="g-table-menu.html">머리글 메뉴로 열 숨기기</a> · <a class="xref" href="g-table-edit.html">셀 커서와 F2 편집 만들기</a></li>
+            <li><a class="xref" href="g-lists-select.html">단일 선택과 여러 선택 다루기</a> · <a class="xref" href="g-lists-large.html">아주 큰 리스트와 트리 만들기</a> — 테이블의 본문이 따르는 가상 리스트의 규칙.</li>
+            <li><a class="xref" href="c-table.html#usage">테이블의 사용 예</a> · <a class="xref" href="c-table.html#config">설정</a> · <a class="xref" href="c-table.html#events">이벤트</a> · <a class="xref" href="c-tree-table.html">트리 테이블</a></li>
+          </ul>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

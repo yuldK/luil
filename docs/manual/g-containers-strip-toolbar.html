@@ -1,0 +1,436 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>넘침 버튼이 붙은 도구 띠 만들기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — 가로로 흐르는 띠와 고정 폭 넘침 버튼을 가로 스택 두 칸으로 조합하고, 앱 상태의 흘린 양을 frame과 handle 양쪽에서 같은 식으로 다듬는 법.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-containers-strip-toolbar">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>넘침 버튼이 붙은 도구 띠 만들기</h1>
+      <p class="summary">버튼 줄을 가로로 흐르는 띠에 담고, 그 오른쪽에 고정 폭 "…" 버튼을 붙인다. 띠와 버튼은 가로 스택 두 칸이고, 흘린 양은 앱이 frame과 handle 양쪽에서 같은 식으로 다듬는다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-horizontal-scroll.html">가로 스크롤 뷰</a> · <a class="xref" href="c-stack.html">스택</a> · <a class="xref" href="c-button.html">버튼</a></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="g-containers-strip.html">가로로 흐르는 띠(strip) 만들기</a></dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head">
+          <h2>만들 것</h2>
+          <p class="lede">도구 버튼 여럿이 한 줄로 서고, 넘치면 옆으로 흐르며, 오른쪽 끝에는 늘 "…" 버튼이 남는 도구 띠다.</p>
+        </header>
+        <div class="prose">
+          <p>왼쪽 칸은 가로로 흐르는 띠이고 오른쪽 끝에는 폭 32의 "…" 버튼이 고정되어 있다. 도구 버튼은 폭 96에 간격 4로 선다. 도구가 적어 폭에 다 들어가면 띠는 흐르지 않고, 넘치면 쓸거나 휠을 굴려 흘린다. "…" 버튼은 띠가 흘러도 제자리에 있고, 누르면 앱 메시지(<code class="free">tools_more_intent</code>)가 나간다. 그 메시지로 무엇을 여는지는 앱이 정한다.</p>
+          <p>저장소에는 이 조합의 예제가 없어 위의 <a class="xref" href="g-containers-strip.html">가로로 흐르는 띠(strip) 만들기</a>에서 본 조각을 묶어 직접 썼다. 아래 코드는 공개 헤더에 대고 컴파일만 확인했고 돌려 보지는 않았다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head">
+          <h2>준비할 것</h2>
+          <p class="lede">띠 만들기를 먼저 읽어 두고, 아래의 헤더와 앱 상태를 갖춘다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><strong>먼저 끝낼 것.</strong> <a class="xref" href="g-containers-strip.html">가로로 흐르는 띠(strip) 만들기</a>. 내용 폭을 담는 쪽이 알려 주는 것, 변화량 메시지, 앱 상태의 흘린 양을 다듬는 것을 거기서 다룬다.</li>
+            <li><strong>헤더.</strong> <code>luil/ui/strip_element.h</code>, <code>luil/ui/stack_element.h</code>, <code>luil/ui/layout_metrics.h</code>(<code>clamp_scroll</code>), <code>luil/ui/dialog_elements.h</code>(텍스트 버튼), <code>luil/ui/app_message.h</code>.</li>
+            <li><strong>앱 상태.</strong> 흘러간 양, 지난 frame에서 띠에 준 폭, 지난 frame의 내용 폭이다. 앞의 것이 상태이고 뒤의 둘은 handle이 한계를 계산하려고 frame에서 적어 두는 값이다.</li>
+            <li><strong>알아 둘 것.</strong> 띠는 넘침 버튼을 스스로 두지 않는다. 띠가 그 자리를 스스로 떼면 "얼마를 떼야 넘치는가"가 자기참조가 되기 때문이다. 옆에 무엇을 둘지는 담는 쪽이 가로 스택으로 정한다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head">
+          <h2>단계</h2>
+          <p class="lede">이름과 상태를 정하고, handle의 다듬기를 쓴 뒤, 도구 줄, 띠, 바깥 스택을 차례로 짓는다.</p>
+        </header>
+
+        <h3>1. 앱 쪽 이름과 상태를 정한다</h3>
+        <div class="code" data-lang="cpp" data-label="앱 쪽 이름과 상태 (직접 작성)" data-compile="pre-st-1"><script type="text/plain">
+// ---- 앱 쪽 이름 ----
+constexpr luil::ui_element_kind kind_layout { luil::application_element_kind(0) };
+constexpr luil::ui_element_kind kind_tool { luil::application_element_kind(2) };
+
+struct tool_intent { std::u8string key {}; };
+struct tools_scroll_intent { float delta { 0.0f }; };   // 양수 = 내용이 왼쪽으로
+struct tools_more_intent {};
+
+struct toolbar_state
+{
+    float scroll { 0.0f };          // 띠의 흘러간 양 (논리 픽셀) — 앱 상태
+    float viewport_width { 0.0f };  // 지난 frame에서 띠에 준 폭 (논리 픽셀)
+    float content_width { 0.0f };   // 지난 frame의 내용 폭 (논리 픽셀)
+};
+
+constexpr float tool_width { 96.0f };
+constexpr float tool_spacing { 4.0f };
+constexpr float more_width { 32.0f };
+</script></div>
+        <script type="text/plain" id="pre-st-1" data-prelude>
+#include "luil/ui/app_message.h"
+#include "luil/ui/dialog_elements.h"
+#include "luil/ui/layout_metrics.h"
+#include "luil/ui/stack_element.h"
+#include "luil/ui/strip_element.h"
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
+namespace sample {
+/*SAMPLE*/
+}
+</script>
+        <div class="prose">
+          <p>메시지는 셋이다. 도구를 눌렀다는 <code class="free">tool_intent</code>, 변화량을 싣는 <code class="free">tools_scroll_intent</code>, "…" 버튼의 <code class="free">tools_more_intent</code>다. 흘린 양(<code class="free">scroll</code>)이 앱 상태다. <code class="free">viewport_width</code>와 <code class="free">content_width</code>는 handle이 한계(<code>content − viewport</code>)를 계산하려고 frame마다 적어 두는 값이다. 이름은 이 예제가 지은 앱 쪽 이름이다.</p>
+        </div>
+
+        <h3>2. handle에서 같은 식으로 다듬는다</h3>
+        <div class="code" data-lang="cpp" data-label="handle에서 흘린 양을 다듬는다 (직접 작성)" data-compile="pre-st-2"><script type="text/plain">
+// logic thread — handle()에서. arrange가 화면 값은 다듬지만 앱 상태는 다듬지 않으므로 같은 식으로 다듬는다.
+inline void apply(toolbar_state& state, const luil::app_message& message)
+{
+    if (const auto* const scroll { message.get<tools_scroll_intent>() }; scroll != nullptr)
+        state.scroll = luil::clamp_scroll(state.content_width, state.viewport_width, state.scroll + scroll->delta);
+}
+</script></div>
+        <script type="text/plain" id="pre-st-2" data-prelude>
+#include "luil/ui/app_message.h"
+#include "luil/ui/dialog_elements.h"
+#include "luil/ui/layout_metrics.h"
+#include "luil/ui/stack_element.h"
+#include "luil/ui/strip_element.h"
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
+namespace sample {
+// ---- 앱 쪽 이름 ----
+constexpr luil::ui_element_kind kind_layout { luil::application_element_kind(0) };
+constexpr luil::ui_element_kind kind_tool { luil::application_element_kind(2) };
+
+struct tool_intent { std::u8string key {}; };
+struct tools_scroll_intent { float delta { 0.0f }; };   // 양수 = 내용이 왼쪽으로
+struct tools_more_intent {};
+
+struct toolbar_state
+{
+    float scroll { 0.0f };          // 띠의 흘러간 양 (논리 픽셀) — 앱 상태
+    float viewport_width { 0.0f };  // 지난 frame에서 띠에 준 폭 (논리 픽셀)
+    float content_width { 0.0f };   // 지난 frame의 내용 폭 (논리 픽셀)
+};
+
+constexpr float tool_width { 96.0f };
+constexpr float tool_spacing { 4.0f };
+constexpr float more_width { 32.0f };
+
+/*SAMPLE*/
+}
+</script>
+        <div class="prose">
+          <p>받은 변화량을 더하고 <code>clamp_scroll</code>로 [0, 내용 폭 − 띠 폭]에 다듬는다. <code>arrange</code>는 화면에 쓸 값만 다듬고 앱 상태에는 넘친 값이 그대로 쌓이므로 앱이 직접 다듬는다. 이 함수는 띠가 쓰는 식과 같은 함수여서 둘이 어긋나지 않는다. 위쪽 한계만 막으면 안 된다는 것은 <a class="xref" href="g-containers-strip.html">가로로 흐르는 띠(strip) 만들기</a>의 5단계에서 본 대로다.</p>
+        </div>
+
+        <h3>3. 도구 버튼을 가로 스택에 담고 내용 폭을 센다</h3>
+        <div class="code" data-lang="cpp" data-label="도구 줄과 내용 폭 (직접 작성)" data-compile="pre-st-3"><script type="text/plain">
+// logic thread — make_frame()에서. 도구 버튼을 가로 스택에 담고, 내용 폭을 `content_width`에 센다 (논리 픽셀).
+inline std::unique_ptr<luil::stack_element> make_lane(const std::vector<std::u8string>& keys, float& content_width)
+{
+    luil::stack_config lane_config {};
+    lane_config.direction = luil::stack_direction::row;
+    lane_config.spacing = tool_spacing;
+    auto lane { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"tools-lane" }, lane_config) };
+    content_width = 0.0f;
+    for (const std::u8string& key : keys)
+    {
+        auto tool { std::make_unique<luil::text_button_element>(luil::ui_element_id { kind_tool, key }, luil::text_button_config { .text = key }) };
+        tool->set_action(luil::ui_trigger::left_click, luil::make_message_action(tool_intent { key }));
+        lane->add(std::move(tool), tool_width);
+        content_width += tool_width + tool_spacing;
+    }
+    if (content_width > 0.0f)
+        content_width -= tool_spacing;
+    return lane;
+}
+</script></div>
+        <script type="text/plain" id="pre-st-3" data-prelude>
+#include "luil/ui/app_message.h"
+#include "luil/ui/dialog_elements.h"
+#include "luil/ui/layout_metrics.h"
+#include "luil/ui/stack_element.h"
+#include "luil/ui/strip_element.h"
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
+namespace sample {
+// ---- 앱 쪽 이름 ----
+constexpr luil::ui_element_kind kind_layout { luil::application_element_kind(0) };
+constexpr luil::ui_element_kind kind_tool { luil::application_element_kind(2) };
+
+struct tool_intent { std::u8string key {}; };
+struct tools_scroll_intent { float delta { 0.0f }; };   // 양수 = 내용이 왼쪽으로
+struct tools_more_intent {};
+
+struct toolbar_state
+{
+    float scroll { 0.0f };          // 띠의 흘러간 양 (논리 픽셀) — 앱 상태
+    float viewport_width { 0.0f };  // 지난 frame에서 띠에 준 폭 (논리 픽셀)
+    float content_width { 0.0f };   // 지난 frame의 내용 폭 (논리 픽셀)
+};
+
+constexpr float tool_width { 96.0f };
+constexpr float tool_spacing { 4.0f };
+constexpr float more_width { 32.0f };
+
+/*SAMPLE*/
+}
+</script>
+        <div class="prose">
+          <p>내용은 가로 스택이다. 버튼 폭 96과 간격 4를 합해 내용 폭을 세고 마지막 간격 하나를 뺀다. 스택에 준 간격과 같은 식으로 세어야 끝 도구가 잘리거나 끝에 빈 자리가 남지 않는다. 폭을 세는 식과 담는 식이 한 반복문 안에 있어서 둘이 어긋날 곳이 없다.</p>
+        </div>
+
+        <h3>4. 띠에 내용 폭과 흘린 양과 메시지를 준다</h3>
+        <div class="code" data-lang="cpp" data-label="띠 (직접 작성)" data-compile="pre-st-4"><script type="text/plain">
+// logic thread — make_frame()에서. `width`는 도구 띠 전체(넘침 버튼 포함)에 줄 폭이다 (논리 픽셀).
+inline std::unique_ptr<luil::strip_element> make_band(toolbar_state& state, std::unique_ptr<luil::stack_element> lane, const float content_width, const float width)
+{
+    // 측정 단계가 없으므로 내용 폭은 담는 쪽이 알려 준다.
+    state.content_width = content_width;
+    state.viewport_width = width - more_width;
+    state.scroll = luil::clamp_scroll(state.content_width, state.viewport_width, state.scroll);
+
+    luil::strip_config strip {};
+    strip.content_width = content_width;
+    strip.scroll_offset = state.scroll;
+    // 있으면 넘칠 때 띠가 가로 흘림의 임자가 된다 — 터치 드래그·표 없는 휠·포커스 되살리기.
+    strip.scroll = [](const float delta) { return luil::make_app_action(tools_scroll_intent { delta }); };
+    auto band { std::make_unique<luil::strip_element>(luil::ui_element_id { kind_layout, u8"tools-strip" }, std::move(strip)) };
+    band->set_content(std::move(lane));
+    return band;
+}
+</script></div>
+        <script type="text/plain" id="pre-st-4" data-prelude>
+#include "luil/ui/app_message.h"
+#include "luil/ui/dialog_elements.h"
+#include "luil/ui/layout_metrics.h"
+#include "luil/ui/stack_element.h"
+#include "luil/ui/strip_element.h"
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
+namespace sample {
+// ---- 앱 쪽 이름 ----
+constexpr luil::ui_element_kind kind_layout { luil::application_element_kind(0) };
+constexpr luil::ui_element_kind kind_tool { luil::application_element_kind(2) };
+
+struct tool_intent { std::u8string key {}; };
+struct tools_scroll_intent { float delta { 0.0f }; };   // 양수 = 내용이 왼쪽으로
+struct tools_more_intent {};
+
+struct toolbar_state
+{
+    float scroll { 0.0f };          // 띠의 흘러간 양 (논리 픽셀) — 앱 상태
+    float viewport_width { 0.0f };  // 지난 frame에서 띠에 준 폭 (논리 픽셀)
+    float content_width { 0.0f };   // 지난 frame의 내용 폭 (논리 픽셀)
+};
+
+constexpr float tool_width { 96.0f };
+constexpr float tool_spacing { 4.0f };
+constexpr float more_width { 32.0f };
+
+/*SAMPLE*/
+}
+</script>
+        <div class="prose">
+          <ul>
+            <li><code class="free">state.viewport_width</code>는 띠가 받을 논리 폭과 같아야 한다. 이 띠는 간격·여백이 없고 넘침 버튼이 고정 폭이라 <code class="free">width - more_width</code>가 그 값이다. 띠가 <code>arrange</code> 뒤에 돌려주는 <code>maximum_scroll()</code>도 같은 식이다.</li>
+            <li>frame에서도 <code>clamp_scroll</code>을 한 번 부른다. 창이 좁아지거나 도구가 줄어 한계가 작아졌을 때 앱 상태가 한계를 넘은 채 남지 않게 하려는 것이다.</li>
+            <li><code>strip.scroll</code>은 넘칠 때 띠를 가로 흘림의 임자로 세운다. 터치 드래그, 표 없는 휠, 포커스 되살리기가 이 메시지로 띠를 흘린다. 휠과 포커스 되살리기는 앱 정책이 있으면 정책의 훅이 이 길을 이어 주어야 한다 (<a class="xref" href="g-containers-strip.html">가로로 흐르는 띠(strip) 만들기</a>의 6단계).</li>
+            <li>띠는 원하는 크기에 답하지 않으므로 높이는 이 띠를 담는 쪽이 준다. 아래의 바깥 가로 스택(<code>bar</code>)은 교차축이 기본 <code>stretch</code>라 띠가 그 높이를 채운다.</li>
+          </ul>
+        </div>
+
+        <h3>5. 띠와 넘침 버튼을 가로 스택 두 칸으로 담는다</h3>
+        <div class="code" data-lang="cpp" data-label="띠와 넘침 버튼 (직접 작성)" data-compile="pre-st-5"><script type="text/plain">
+// logic thread — make_frame()에서. 띠와 고정 폭 넘침 버튼을 가로 스택 두 칸으로 담는다.
+inline std::unique_ptr<luil::ui_element> make_toolbar(toolbar_state& state, const std::vector<std::u8string>& keys, const float width)
+{
+    float content_width { 0.0f };
+    auto lane { make_lane(keys, content_width) };
+    auto band { make_band(state, std::move(lane), content_width, width) };
+
+    // "고정 폭 하나 + 나머지"는 가로 스택 두 칸이다.
+    luil::stack_config bar_config {};
+    bar_config.direction = luil::stack_direction::row;
+    auto bar { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"tools-bar" }, bar_config) };
+    bar->add_flexible(std::move(band));
+    auto more { std::make_unique<luil::text_button_element>(luil::ui_element_id { kind_tool, u8"more" }, luil::text_button_config { .text = u8"…" }) };
+    more->set_tooltip(u8"도구 더 보기");
+    more->set_action(luil::ui_trigger::left_click, luil::make_message_action(tools_more_intent {}));
+    bar->add(std::move(more), more_width);
+    return bar;
+}
+</script></div>
+        <script type="text/plain" id="pre-st-5" data-prelude>
+#include "luil/ui/app_message.h"
+#include "luil/ui/dialog_elements.h"
+#include "luil/ui/layout_metrics.h"
+#include "luil/ui/stack_element.h"
+#include "luil/ui/strip_element.h"
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
+namespace sample {
+// ---- 앱 쪽 이름 ----
+constexpr luil::ui_element_kind kind_layout { luil::application_element_kind(0) };
+constexpr luil::ui_element_kind kind_tool { luil::application_element_kind(2) };
+
+struct tool_intent { std::u8string key {}; };
+struct tools_scroll_intent { float delta { 0.0f }; };   // 양수 = 내용이 왼쪽으로
+struct tools_more_intent {};
+
+struct toolbar_state
+{
+    float scroll { 0.0f };          // 띠의 흘러간 양 (논리 픽셀) — 앱 상태
+    float viewport_width { 0.0f };  // 지난 frame에서 띠에 준 폭 (논리 픽셀)
+    float content_width { 0.0f };   // 지난 frame의 내용 폭 (논리 픽셀)
+};
+
+constexpr float tool_width { 96.0f };
+constexpr float tool_spacing { 4.0f };
+constexpr float more_width { 32.0f };
+
+// logic thread — make_frame()에서. 도구 버튼을 가로 스택에 담고, 내용 폭을 `content_width`에 센다 (논리 픽셀).
+inline std::unique_ptr<luil::stack_element> make_lane(const std::vector<std::u8string>& keys, float& content_width)
+{
+    luil::stack_config lane_config {};
+    lane_config.direction = luil::stack_direction::row;
+    lane_config.spacing = tool_spacing;
+    auto lane { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"tools-lane" }, lane_config) };
+    content_width = 0.0f;
+    for (const std::u8string& key : keys)
+    {
+        auto tool { std::make_unique<luil::text_button_element>(luil::ui_element_id { kind_tool, key }, luil::text_button_config { .text = key }) };
+        tool->set_action(luil::ui_trigger::left_click, luil::make_message_action(tool_intent { key }));
+        lane->add(std::move(tool), tool_width);
+        content_width += tool_width + tool_spacing;
+    }
+    if (content_width > 0.0f)
+        content_width -= tool_spacing;
+    return lane;
+}
+
+// logic thread — make_frame()에서. `width`는 도구 띠 전체(넘침 버튼 포함)에 줄 폭이다 (논리 픽셀).
+inline std::unique_ptr<luil::strip_element> make_band(toolbar_state& state, std::unique_ptr<luil::stack_element> lane, const float content_width, const float width)
+{
+    // 측정 단계가 없으므로 내용 폭은 담는 쪽이 알려 준다.
+    state.content_width = content_width;
+    state.viewport_width = width - more_width;
+    state.scroll = luil::clamp_scroll(state.content_width, state.viewport_width, state.scroll);
+
+    luil::strip_config strip {};
+    strip.content_width = content_width;
+    strip.scroll_offset = state.scroll;
+    // 있으면 넘칠 때 띠가 가로 흘림의 임자가 된다 — 터치 드래그·표 없는 휠·포커스 되살리기.
+    strip.scroll = [](const float delta) { return luil::make_app_action(tools_scroll_intent { delta }); };
+    auto band { std::make_unique<luil::strip_element>(luil::ui_element_id { kind_layout, u8"tools-strip" }, std::move(strip)) };
+    band->set_content(std::move(lane));
+    return band;
+}
+
+/*SAMPLE*/
+}
+</script>
+        <div class="prose">
+          <p>"고정 폭 하나 + 나머지"는 가로 스택 두 칸이다. 띠를 유연(<code>add_flexible</code>)으로, 넘침 버튼을 고정 폭(<code class="free">more_width</code>)으로 담는다. 고정 폭을 뺀 나머지가 모두 띠의 폭이 되고, 그 폭이 4단계의 <code class="free">width - more_width</code>다. 바깥 스택에는 간격도 여백도 주지 않았다. 주면 띠가 받는 폭이 달라지므로 4단계의 식도 함께 고친다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head">
+          <h2>결과 확인</h2>
+          <p class="lede">이 조합을 잠근 테스트는 없다. 조각의 규칙은 테스트가 잠그고, 이 도구 띠의 숫자는 식으로 센다.</p>
+        </header>
+        <div class="prose">
+          <p>위 코드는 <code>g++ -fsyntax-only</code>로 공개 헤더에 대고 컴파일되는 것만 확인했다. 화면에서 돌려 본 것이 아니므로, 아래 숫자는 코드의 식으로 센 값이다.</p>
+        </div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>도구 수</th><th>내용 폭</th><th>전체 폭</th><th>띠 폭</th><th>흐르는가</th><th>끝까지 흘린 값</th></tr></thead>
+            <tbody>
+              <tr><td>3</td><td>3 × 96 + 2 × 4 = 296</td><td>400</td><td>400 − 32 = 368</td><td>아니다 (296 ≤ 368)</td><td>0</td></tr>
+              <tr><td>10</td><td>10 × 96 + 9 × 4 = 996</td><td>400</td><td>368</td><td>그렇다</td><td>996 − 368 = 628</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <p>흐르지 않는 경우에는 띠가 흘림의 임자로 서지 않는다 (<code>scroll()</code>이 <code>nullptr</code>이다). 이 규칙은 <code>tests/touch_input_tests.cpp:1449-1468</code>가 잠근다. 최대치 계산과 다듬기는 아래 테스트가 잠근다. 내용 폭 1000, 띠 폭 400이면 최대치가 600이고 범위 밖의 흘린 양은 −30이 0, 900이 600이 된다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/strip_element_tests.cpp:85-100" data-path="tests/strip_element_tests.cpp" data-start="85"><script type="text/plain">
+TEST_CASE("A strip clamps a scroll offset that is out of range", "[ui][strip]")
+{
+    const auto clamped = [](const float offset) {
+        luil::strip_config config {};
+        config.content_width = 1000.0f;
+        config.scroll_offset = offset;
+        luil::strip_element strip { luil::ui_element_id { kind_strip }, config };
+        strip.arrange({ { 0.0f, 0.0f, 400.0f, 40.0f }, 1.0f });
+        return strip.scroll_offset();
+    };
+
+    // 내용이 없어도 담는 쪽이 알려 준 폭으로 다듬는다.
+    REQUIRE(clamped(-30.0f) == 0.0f);
+    REQUIRE(clamped(900.0f) == 600.0f);
+    REQUIRE(clamped(600.0f) == 600.0f);
+}
+</script></div>
+        <div class="prose">
+          <p>고정 폭 하나와 유연 하나를 가로 스택에 담으면 유연 칸이 전체 폭에서 고정 길이와 간격을 뺀 나머지를 갖는다는 것도 테스트가 잠근다. 폭 400이면 고정 160, 간격 24일 때 유연 칸이 216이다 (<code>tests/stack_element_tests.cpp:508-529</code>). 띠와 넘침 버튼의 관계가 이 꼴이다.</p>
+        </div>
+        <div class="prose">
+          <p>끝 도구가 잘리거나 끝에 빈 자리가 남는 증상은 내용 폭을 센 식과 스택에 준 간격이 어긋난 경우다. 끝까지 흘린 뒤 되돌리면 한동안 움직이지 않는 증상은 handle이 한쪽 한계만 다듬은 경우다. 둘 다 <a class="xref" href="c-horizontal-scroll.html#troubleshooting">가로 스크롤 뷰의 문제 해결</a>에서 원인과 확인 방법을 찾는다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head">
+          <h2>다음에 볼 것</h2>
+          <p class="lede">넘침 버튼을 누르면 열 것, 같은 조합이 실제로 쓰이는 곳이다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="g-containers-strip.html">가로로 흐르는 띠(strip) 만들기</a> — 띠 하나와 앱 정책을 잇는 법.</li>
+            <li><a class="xref" href="g-tabs-overflow.html">넘치는 탭 다루기</a> — 탭 바 안에서 띠가 쓰이는 모습.</li>
+            <li><a class="xref" href="c-horizontal-scroll.html#usage">가로 스크롤 뷰의 사용 예</a> — 이 조합의 짧은 판.</li>
+            <li><a class="xref" href="g-menus-menu-popup.html">make_menu_popup으로 메뉴 만들기</a> — "…" 버튼에서 열 메뉴.</li>
+            <li><a class="xref" href="c-stack.html#usage">스택의 사용 예</a> — 고정 폭 하나와 유연 하나의 가로 스택.</li>
+          </ul>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

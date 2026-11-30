@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>명령표에서 항목과 단축키 열 짓기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — 명령표 하나로 메뉴 항목의 라벨·단축키 텍스트를 만들고, 같은 표를 정책의 마지막 키 단계에서 match_command로 맞춰 키로도 실행한다. shortcut_text는 표시만 하는 열이다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-menus-commands">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>명령표에서 항목과 단축키 열 짓기</h1>
+      <p class="summary">탭 메뉴의 "새 탭"과 "닫은 탭 다시 열기" 줄을 명령표에서 짓고, 같은 표로 Ctrl+T·Ctrl+Shift+T를 맞춘다. 메뉴의 단축키 열은 표시만 하고, 실행은 명령표가 한다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-menu.html">메뉴</a> · <a class="xref" href="c-shortcut.html">단축키</a></dd></div>
+        <div><dt>예제 소스</dt><dd><code>examples/demo/tabs_page.cpp</code></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="g-buttons-commands.html">명령표 하나로 단축키 맞추기</a></dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head">
+          <h2>만들 것</h2>
+          <p class="lede">메뉴 줄의 라벨·꺼짐·단축키 텍스트와, 그 키의 실행이 같은 명령표 하나에서 나온다.</p>
+        </header>
+        <div class="prose">
+          <p>데모의 탭 페이지에서 탭을 우클릭하면 메뉴가 뜬다. 메뉴 아래쪽에 구분선이 서고, 그 아래에 "새 탭"(Ctrl+T)과 "닫은 탭 다시 열기"(Ctrl+Shift+T) 줄이 단축키 텍스트와 함께 선다. 닫은 탭이 없으면 "닫은 탭 다시 열기"는 꺼져 있다. macOS에서는 같은 줄이 ⌘ 기호로 쓰인다.</p>
+          <ul>
+            <li>줄의 라벨과 단축키 텍스트는 명령표의 명령에서 <code>menu_item_from</code>이 옮긴다. 라벨을 따로 적지 않는다.</li>
+            <li>같은 명령표를 정책의 마지막 키 단계에서 <code>match_command</code>로 맞춘다. Ctrl+T를 누르면 메뉴를 거치지 않고도 메뉴 줄과 같은 메시지가 앱에 온다.</li>
+            <li>메뉴 줄의 <code>shortcut_text</code>는 표시만 하는 열이다. 그 열이 키를 실행하지는 않는다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head">
+          <h2>준비할 것</h2>
+          <p class="lede">명령표와, 명령 id를 받는 메시지 하나, 키를 받는 정책이 필요하다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li>명령표는 <code>app_command</code>의 목록이고 함수가 값으로 짓는다. 한 번 짓는 법과 정책의 <code>on_key</code>에서 맞추는 법은 <a class="xref" href="g-buttons-commands.html">명령표 하나로 단축키 맞추기</a>에 있다. 이 가이드는 그 표를 메뉴에 옮기는 데 집중한다.</li>
+            <li>헤더는 <code>luil/ui/commands.h</code>다. <code>luil/luil.h</code> 하나로도 받는다. 메뉴는 <code>luil/ui/menu_element.h</code>, popup은 <code>luil/app/menu_popup.h</code>다.</li>
+            <li>메뉴를 열고 닫고 고르는 걸음은 <a class="xref" href="g-menus-menu-popup.html">make_menu_popup으로 메뉴 만들기</a>와 같다. 메뉴의 <code>select</code>와 키 맞춤이 같은 명령 id 메시지를 낸다.</li>
+            <li>앱 상태에는 "닫은 탭이 있는가"처럼 명령을 켜고 끄는 값이 있어야 한다. 명령표와 메뉴 줄이 같은 값을 본다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head">
+          <h2>단계</h2>
+          <p class="lede">명령표를 정하고, 메뉴 줄을 명령에서 짓고, 같은 표로 키를 맞춘다.</p>
+        </header>
+
+        <h3>1. 명령표를 값으로 둔다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/tabs_page.cpp:23-32" data-path="examples/demo/tabs_page.cpp" data-start="23"><script type="text/plain">
+        [[nodiscard]] std::vector<luil::app_command> tab_commands()
+        {
+            return {
+                { .id = u8"new", .label = u8"새 탭", .shortcut = { luil::key_code::key_t, true } },
+                { .id = u8"reopen", .label = u8"닫은 탭 다시 열기", .shortcut = { luil::key_code::key_t, true, true } },
+                { .id = u8"close-current", .label = u8"현재 탭 닫기", .shortcut = { luil::key_code::key_w, true } },
+                { .id = u8"next", .label = u8"다음 탭", .shortcut = { luil::key_code::tab, true } },
+                { .id = u8"previous", .label = u8"이전 탭", .shortcut = { luil::key_code::tab, true, true } },
+            };
+        }
+</script></div>
+        <div class="prose">
+          <p>명령 하나는 <code>id</code>, <code>label</code>, 기본 단축키(<code>shortcut</code>), 범위(<code>scope</code>)를 가진다. <code>key_chord</code>의 <code>control</code>은 주 단축키 수정자다. Windows에서는 Ctrl이고 macOS에서는 Command다. 메뉴·툴팁에 보이는 것은 명령이 실제로 쓰는 첫 단축키(<code>effective_shortcuts</code>)다. 사용자가 다시 정한 단축키가 있으면 그것이다.</p>
+        </div>
+
+        <h3>2. 메뉴 줄을 명령에서 짓는다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/tabs_page.cpp:446-456" data-path="examples/demo/tabs_page.cpp" data-start="446"><script type="text/plain">
+            for (const luil::app_command& command : tab_commands())
+            {
+                if (command.id != u8"new" && command.id != u8"reopen")
+                    continue;
+                luil::menu_item_config item { luil::menu_item_from(command) };
+                item.separator_above = command.id == u8"new";
+                item.enabled = command.id != u8"reopen" || closed_.empty() == false;
+                menu.items.push_back(std::move(item));
+            }
+            menu.items.front().shortcut_text = luil::shortcut_label(luil::key_chord { luil::key_code::key_w, true });
+            menu.select = [](const std::u8string& command) { return luil::make_app_action(tab_menu_command_intent { command }); };
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>menu_item_from</code>은 명령 하나를 항목으로 옮긴다. 키는 명령 <code>id</code>, 라벨·활성·체크는 명령의 값 그대로다. 체크 항목이 되는 것은 명령이 <code>checkable</code>이거나 <code>checked</code>일 때다. 단축키 텍스트는 실제로 쓰는 첫 단축키의 <code>shortcut_label</code>이다. 단축키가 없으면 비어 있다.</li>
+            <li>이 메뉴는 두 명령만 가져온다. 구분선은 "새 탭" 줄의 <code>separator_above</code>로 넣는다. 구분선과 활성은 메뉴 쪽 사정이라 <code>menu_item_from</code>이 채우지 않는다.</li>
+            <li>"닫은 탭 다시 열기"의 활성은 앱 상태(<code>closed_</code>가 비었는지)에서 메뉴 줄마다 다시 계산한다. 명령표의 <code>enabled</code>는 켜 둔 채라서 닫은 탭이 없어도 Ctrl+Shift+T는 메시지를 낸다. 그래서 <code>handle</code>도 <code>closed_</code>가 비지 않았을 때만 되살린다 (<code>examples/demo/tabs_page.cpp</code> 522행). 키가 맞는 것을 꺼 두려면 명령의 <code>enabled</code>를 끈다. <code>match_command</code>는 꺼진 명령을 맞추지 않는다.</li>
+            <li>메뉴의 첫 줄 "닫기"는 키가 <code>close</code>라서 명령표의 <code>close-current</code>와 짝이 없다. 그래서 <code>menu_item_from</code>을 못 쓰고, 같은 단축키의 텍스트를 <code>shortcut_label</code>로 직접 달았다. <code>shortcut_label</code>은 플랫폼에 맞게 쓴다. Windows는 "Ctrl+W", macOS는 "⌘W"다.</li>
+          </ul>
+        </div>
+
+        <h3>3. 같은 표로 키를 맞춘다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/tabs_page.cpp:614-621" data-path="examples/demo/tabs_page.cpp" data-start="614"><script type="text/plain">
+    std::vector<luil::input_action> tabs_page::route_key(const luil::ui_tree* const tree, const luil::key_pressed_event& event)
+    {
+        if (tree == nullptr || tree->focus_trap() != nullptr || event.surface.empty() == false || tree->find({ luil::ui_element_kind::tab_bar, std::u8string { bar_owner } }) == nullptr)
+            return {};
+        if (const auto command { luil::match_command(tab_commands(), event, luil::command_scope::window) }; command.has_value())
+            return { luil::make_app_action(tab_menu_command_intent { *command }) };
+        return {};
+    }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>match_command</code>는 가장 안쪽 컨트롤이 소비하지 않은 키를 앱 정책의 마지막 키 단계에서 맞춘다. 맞는 명령의 id를 돌려주고, 이 예제는 그것을 메뉴가 내는 것과 같은 <code>tab_menu_command_intent</code>로 싼다.</li>
+            <li>활성 범위로 <code>command_scope::window</code>를 주므로 창 범위의 켜진 명령만 맞는다. 활성 범위가 <code>focused</code>면 포커스 범위를 먼저 보고 없으면 창 범위로 물러선다. <code>modal</code>은 물러서지 않는다. 범위를 고르는 규칙은 <a class="xref" href="g-buttons-scope.html">단축키 범위 고르고 자동 반복 거르기</a>에 있다.</li>
+            <li>이 함수는 탭 바가 tree에 있고 다이얼로그(포커스 가둠)가 없고 주 창의 키일 때만 맞춘다. 어느 하나라도 아니면 빈 목록을 돌려 키를 다른 곳으로 보낸다. 메뉴 줄의 <code>select</code>와 키 맞춤이 같은 메시지를 내므로 <code>handle</code>은 둘을 구별하지 않는다.</li>
+          </ul>
+        </div>
+        <div class="callout"><i class="ci" aria-hidden="true">&#xEA74;</i><div><span class="ttl">메뉴가 열린 동안에는 단축키가 오지 않는다</span>정책의 <code>menu()</code>를 켠 앱에서는, 메뉴가 쓰지 않은 키를 controller가 삼킨다. 그래서 메뉴가 떠 있을 때 Ctrl+W 같은 단축키는 <code>on_key</code>까지 가지 않는다. 메뉴 바가 "선" 동안(열리지 않았어도)도 메뉴 바의 것이 아닌 키를 삼킨다. 단축키 텍스트를 메뉴에 그렸다고 그 키가 메뉴 안에서 먹는 것은 아니다.</div></div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head">
+          <h2>결과 확인</h2>
+          <p class="lede">명령 하나가 항목 필드로 옮겨지는 값과 키 맞춤은 테스트가 잠근다. 탭 페이지의 키 맞춤 함수는 잠그지 않았다.</p>
+        </header>
+        <div class="prose">
+          <p>이 문서를 쓰면서 데모를 실행해 보지는 않았다. 아래는 코드와 테스트에서 확인한 것이다.</p>
+          <ul>
+            <li><code>menu_item_from</code>이 체크 명령을 체크 항목으로, 단축키를 "Ctrl+Shift+F5"처럼 옮기는 것은 <code>tests/command_tests.cpp</code>의 "Command menu values preserve check state and format function keys"가 잠근다. 같은 테스트가 F1은 "F1", Alt+F12는 "Alt+F12"로 쓰이는 것과, 이름 없는 키(플랫폼 대역)의 텍스트가 빈 글인 것도 본다.</li>
+            <li>macOS처럼 Command 기호를 쓰는 플랫폼에서는 같은 조합이 "⌥⇧⌘S"로 쓰이고 도로 읽힌다 ("Shortcut labels follow the Command key style and both styles parse").</li>
+            <li>범위와 꺼진 명령은 <code>match_command</code>가 가린다. 포커스 범위의 명령이 창 범위의 같은 조합보다 먼저 맞고, 모달 범위는 창 범위로 물러서지 않으며, 꺼진 명령은 맞지 않는다 ("Command matching respects focused overrides modal isolation and disabled state"). 주 단축키 수정자가 플랫폼마다 Ctrl과 Command로 갈리는 것도 이 파일의 다음 테스트가 잠근다.</li>
+            <li>메뉴 줄과 키가 같은 명령 메시지를 낸 뒤 앱이 하는 일은 <code>tests/demo_gallery_tests.cpp</code>의 "Tab keyboard commands wrap selection and preserve usable empty and reopened states"가 잠근다. "이전 탭"은 처음에서 끝으로, "다음 탭"은 끝에서 처음으로 돌고, 탭을 모두 닫은 뒤 "닫은 탭 다시 열기"가 하나를 되살린다.</li>
+          </ul>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/command_tests.cpp:26-41" data-path="tests/command_tests.cpp" data-start="26"><script type="text/plain">
+TEST_CASE("Command menu values preserve check state and format function keys", "[ui][commands]")
+{
+    // host는 F 키를 이름 키로 보낸다. 플랫폼 대역의 값은 host마다 뜻이 달라 이름으로 읽지 않는다.
+    const luil::key_chord chord { luil::key_code::f5, true, true };
+    REQUIRE(luil::shortcut_label(chord) == u8"Ctrl+Shift+F5");
+    REQUIRE(luil::shortcut_label({ luil::key_code::f1 }) == u8"F1");
+    REQUIRE(luil::shortcut_label({ luil::key_code::f12, false, false, true }) == u8"Alt+F12");
+    REQUIRE(luil::shortcut_label({ luil::platform_key_code(0x74) }).empty());
+    luil::app_command command { u8"show", u8"Show", chord };
+    command.checkable = true;
+    const auto item { luil::menu_item_from(command) };
+    REQUIRE(item.kind == luil::menu_item_kind::check);
+    REQUIRE(item.checked == false);
+    REQUIRE(item.shortcut_text == u8"Ctrl+Shift+F5");
+    REQUIRE(luil::shortcut_label({}).empty());
+}
+</script></div>
+        <div class="prose">
+          <p>탭 페이지의 <code>route_key</code>(위 3단계)를 잠근 테스트는 저장소에 없다. 직접 돌려 볼 때는 Ctrl+T가 새 탭을 만들고, 다이얼로그가 떠 있을 때 키가 맞지 않는 것을 본다. 메뉴에 그린 단축키가 실행되지 않으면 <a class="xref" href="c-menu.html#troubleshooting">메뉴의 문제 해결 탭</a>과 <a class="xref" href="c-shortcut.html#troubleshooting">단축키의 문제 해결 탭</a>을 본다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head">
+          <h2>다음에 볼 것</h2>
+          <p class="lede">명령표를 키로 맞추는 쪽, 범위와 겹침, 사용자가 다시 정하는 단축키로 이어진다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="g-buttons-commands.html">명령표 하나로 단축키 맞추기</a> — 표를 짓고 정책에서 맞추고 logic thread에서 실행하는 길이다.</li>
+            <li><a class="xref" href="g-buttons-scope.html">단축키 범위 고르고 자동 반복 거르기</a> — 같은 조합을 범위마다 다르게 쓴다.</li>
+            <li><a class="xref" href="c-shortcut.html#usage">단축키의 사용 예</a> — 툴팁과 메뉴 줄을 명령표에서 짓는 법, 한 명령에 단축키 여럿을 거는 법이다.</li>
+            <li><a class="xref" href="c-shortcut.html#keyboard">단축키의 키보드·접근성</a> — 키 처리 순서와 겹침 검사다.</li>
+            <li><a class="xref" href="g-menus-menubar.html">메뉴 바 만들기</a> — 메뉴 바의 항목에 접근 키와 단축키 텍스트를 단다. Alt+글자 명령은 같은 글자의 접근 키에 진다.</li>
+          </ul>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

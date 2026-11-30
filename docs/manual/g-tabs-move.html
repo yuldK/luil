@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>드래그해서 탭 옮기기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — tab_bar_config::move로 탭을 다른 탭의 앞이나 뒤로 드래그해 옮기고, 순서가 그대로인 자리는 받지 않게 한다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-tabs-move">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>드래그해서 탭 옮기기</h1>
+      <p class="summary">탭을 드래그해 다른 탭의 앞이나 뒤에 드롭하면 그 자리로 옮긴다. <code>move</code>는 놓은 자리가 앞인지 뒤인지를 메시지에 싣고, 순서가 그대로인 자리는 아예 받지 않는다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-tab.html">탭</a> · <a class="xref" href="c-drag-and-drop.html">드래그 앤 드롭</a></dd></div>
+        <div><dt>예제 소스</dt><dd><code>examples/demo/tabs_page.h</code> · <code>examples/demo/tabs_page.cpp</code> · <code>tests/tab_bar_element_tests.cpp</code> · <code>tests/demo_gallery_tests.cpp</code></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="g-tabs-basic.html">탭 바 만들기</a></dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head">
+          <h2>만들 것</h2>
+          <p class="lede">탭을 드래그해 다른 탭 사이로 옮긴다. 놓을 자리에는 틈에 세로 바가 서고, 순서가 바뀌지 않는 자리는 받지 않는다.</p>
+        </header>
+        <div class="prose">
+          <p>데스크톱 데모의 탭 페이지다. 탭을 누른 채 6 물리 픽셀(<code>interaction_config::drag_start_distance</code>)을 넘게 움직이면 드래그가 선다. 다른 탭 위로 가져가면 탭의 테두리 대신 그 탭 앞이나 뒤의 틈에 accent 색 세로 바(2 논리 픽셀)가 서고, 거기서 놓으면 탭이 그 자리로 옮겨진다. 드래그하는 동안 Esc를 치면 드래그를 거둔다.</p>
+        </div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>드롭 자리</th><th>무엇이 되나</th></tr></thead>
+            <tbody>
+              <tr><td>대상 탭의 앞 반쪽 / 뒤 반쪽</td><td><code>drop_side::before</code> / <code>drop_side::after</code> — 탭 상자 가운데 x로 가른다</td></tr>
+              <tr><td>마지막 탭 뒤의 빈 곳 (띠 안)</td><td>마지막 탭의 <code>after</code></td></tr>
+              <tr><td>끼울 자리 = (대상의 순서 번호 + 뒤면 1)이 옮길 탭의 지금 자리이거나 그 다음</td><td>순서가 그대로라 받지 않는다 — 자기 자신, 바로 앞 탭의 뒤 반쪽, 바로 뒤 탭의 앞 반쪽. 강조도 메시지도 없다</td></tr>
+              <tr><td>받는 자리</td><td>탭 테두리 대신 그 틈에 accent 세로 바(2 논리 픽셀)가 선다</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head">
+          <h2>준비할 것</h2>
+          <p class="lede">선택과 닫기까지 되는 탭 바와, 순서가 곧 탭 순서인 앱 상태의 목록이 필요하다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li>먼저 <a class="xref" href="g-tabs-basic.html">탭 바 만들기</a>를 끝낸다. 탭 바와 <code>handle</code>이 이미 있어야 한다.</li>
+            <li>앱 상태에 탭 목록을 순서대로 둔다. <code>tab_bar_config::items</code>의 순서가 그리기 순서이자 포커스 순서라서, 목록의 순서를 바꾸면 탭 바가 다음 frame에 그 순서로 선다.</li>
+            <li>메시지 구조체에 옮긴 탭, 대상 탭, 앞·뒤(<code>luil::drop_side</code>) 셋을 담는다. <code>drop_side</code>는 <code>luil/ui/ui_element.h</code>에 있고 <code>tab_bar_element.h</code>가 가져온다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head">
+          <h2>단계</h2>
+          <p class="lede">메시지에 앞·뒤를 싣고, <code>move</code> factory를 달고, <code>handle</code>에서 끼운다.</p>
+        </header>
+
+        <h3>1. 메시지에 앞·뒤를 싣는다</h3>
+        <div class="prose"><p>데스크톱 데모의 메시지는 <code class="free">tab_reorder_intent</code>라는 이름이지만 앞·뒤(<code>side</code>)를 싣는다. <code>side</code>의 기본값은 <code>before</code>다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/tabs_page.h:26-31" data-path="examples/demo/tabs_page.h" data-start="26"><script type="text/plain">
+    };
+
+    struct tab_reorder_intent
+    {
+        std::u8string moved {};
+        std::u8string target {};
+</script></div>
+
+        <h3>2. <code>move</code> factory를 단다</h3>
+        <div class="prose"><p>탭 바 설정에 한 줄이다. 드롭한 탭의 키(<code>moved</code>), 대상 탭의 키(<code>target</code>), 앞·뒤(<code>side</code>)를 받아 메시지로 싼다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/tabs_page.cpp:327-327" data-path="examples/demo/tabs_page.cpp" data-start="327"><script type="text/plain">
+        bar_config.move = [](const std::u8string& moved, const std::u8string& target, const luil::drop_side side) { return luil::make_app_action(tab_reorder_intent { moved, target, side }); };
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>move</code>가 있으면 옛 <code>reorder</code>(앞·뒤 없이 대상 키만)가 있어도 <code>move</code>가 선다. 둘을 같이 주면 <code>reorder</code>는 쓰이지 않는다.</li>
+            <li><code>reorder</code>로 받으면 "대상 자리로 옮긴다"는 약속을 앱이 풀어야 한다. 자기 자신 위의 드롭만 거절하고, 옮긴 탭이 대상의 왼쪽이었는지 오른쪽이었는지는 앱이 목록에서 읽어야 한다. 지운 뒤 대상의 앞에 끼우면 오른쪽으로 한 칸 모자란다. 그 처리는 <a class="xref" href="g-tabs-basic.html">탭 바 만들기</a>의 6단계에 있다. 새 앱은 <code>move</code>를 쓴다.</li>
+            <li>드래그는 <code>move</code>·<code>reorder</code>·<code>unclaimed_drop</code> 가운데 하나가 있어야 선다. 셋 다 없으면 탭을 드래그할 수 없다.</li>
+            <li>다른 탭 바(다른 창)에서 온 탭은 <code>move</code>가 받지 않는다. 그것은 <code>receive</code>의 일이다 — <a class="xref" href="g-tabs-detach.html">탭을 다른 창으로 떼어 내기</a>.</li>
+          </ul>
+        </div>
+
+        <h3>3. 메시지를 받아 순서를 바꾼다</h3>
+        <div class="prose"><p>처리는 옮길 탭을 목록에서 빼고, 대상을 다시 찾아, 뒤(<code>after</code>)면 한 칸 뒤에 끼운다. 마지막에 고른 탭을 드러낸다. 순서가 바뀌면 고른 탭이 화면 밖으로 밀렸을 수 있어서다. 드러내는 식은 <a class="xref" href="g-tabs-overflow.html">넘치는 탭 다루기</a>에 있다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/tabs_page.cpp:174-195" data-path="examples/demo/tabs_page.cpp" data-start="174"><script type="text/plain">
+        if (const auto* const reorder { message.get<tab_reorder_intent>() }; reorder != nullptr)
+        {
+            if (reorder->moved == reorder->target)
+                return true;
+            auto find = [this](const std::u8string& key) {
+                for (auto position = tabs_.begin(); position != tabs_.end(); ++position)
+                    if (position->key == key)
+                        return position;
+                return tabs_.end();
+            };
+            const auto moved { find(reorder->moved) };
+            if (moved == tabs_.end())
+                return true;
+            const tab_entry entry { *moved };
+            tabs_.erase(moved);
+            auto target { find(reorder->target) };
+            if (target != tabs_.end() && reorder->side == luil::drop_side::after)
+                ++target;
+            tabs_.insert(target, entry);
+            reveal_selected();
+            return true;
+        }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>대상은 옮길 탭을 <strong>지운 뒤에</strong> 찾는다. 그러면 찾은 자리가 지운 뒤의 목록 기준이라, 뒤(<code>after</code>)일 때 한 칸 더 가는 것(<code>++target</code>)만으로 끼울 자리가 정해진다. 순서 번호를 먼저 잡아 두는 <code>reorder</code> 처리와는 이 점이 다르다.</li>
+            <li>메시지는 지난 frame의 tree에서 왔다. 그 사이 두 탭 중 하나가 닫혔을 수 있다. 옮길 탭이 없으면 아무것도 하지 않는다(<code>moved == tabs_.end()</code>).</li>
+            <li>대상이 그 사이 닫혔으면 이 처리는 <code>find</code>가 <code>end()</code>를 돌려주고 옮길 탭이 목록 끝에 끼워진다. 코드를 읽고 쓴 것이고 돌려 확인하지는 않았다. 끝으로 보내기 싫으면 대상도 찾아서 없으면 돌려보낸다. 손으로 쓴 <a class="xref" href="g-tabs-pages.html">탭과 페이지를 화면 전환으로 잇기</a>의 <code class="free">move_tab</code>이 그렇게 한다.</li>
+          </ul>
+        </div>
+
+        <h3>4. 라이브러리가 어느 자리를 받는지 읽는다</h3>
+        <div class="prose"><p>앱이 걸러 낼 일은 없다. 탭 바가 드롭 판정에서 먼저 거른다. 순서가 그대로인 자리는 <code>accepts_at</code>이 거짓이라 받는 쪽이 아예 되지 않고, 강조도 서지 않는다. 앞의 <a href="#goal">만들 것</a>의 표가 그 규칙이다.</p></div>
+        <div class="prose">
+          <ul>
+            <li>드롭 자리는 대상 탭 상자의 가운데 x가 가른다. 가운데보다 왼쪽이면 앞, 아니면 뒤다.</li>
+            <li>마지막 탭 뒤의 빈 곳도 받는 자리다. 그 자리에 놓으면 마지막 탭의 <code>after</code>다. 옮기는 탭이 이미 마지막이면 그 틈도 그대로인 자리다.</li>
+            <li>드래그하는 탭은 흐리게 그려진다. <code>underline</code> 모양은 탭의 바탕만, 그 밖의 모양은 탭 전체를 흐리게 한다.</li>
+            <li>다른 탭 바에서 온 탭은 <code>move</code>로 받지 않는다. <code>tests/tab_bar_element_tests.cpp</code>의 마지막 SECTION이 잠근다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head">
+          <h2>결과 확인</h2>
+          <p class="lede">드롭 자리의 규칙은 요소의 테스트가, 데모의 순서 처리는 데모의 테스트가 잠근다.</p>
+        </header>
+        <div class="prose">
+          <p>이 문서를 쓰면서 데스크톱 데모 앱을 띄워 보지는 않았다. 아래는 코드와 테스트에서 확인한 것이다.</p>
+        </div>
+        <div class="code tall" data-lang="cpp" data-src="tests/tab_bar_element_tests.cpp:445-514" data-path="tests/tab_bar_element_tests.cpp" data-start="445"><script type="text/plain">
+TEST_CASE("Moving a tab names the side and refuses the spots that keep the order", "[ui][tab][drag]")
+{
+    // 탭 폭 160: a는 0–160, b는 160–320, c는 320–480이고 그 뒤는 빈 틈이다.
+    luil::tab_bar_config config { make_config(3) };
+    config.move = move_message;
+    const luil::ui_tree tree { bar_tree(std::move(config)) };
+    const luil::tab_bar_element& bar { bar_of(tree) };
+
+    const luil::ui_element& first { tab_at(bar, 0) };
+    REQUIRE(first.drag() != nullptr);
+    const luil::drag_payload payload { first.drag()->make_payload({ first.id(), 20.0f, 10.0f }) };
+
+    SECTION("그대로인 자리는 받지 않는다")
+    {
+        // 자기 자신의 두 반쪽과 바로 뒤 탭의 앞 반쪽이다. 강조도 서지 않는다.
+        REQUIRE(tree.find_drop_target(40.0f, 18.0f, payload) == nullptr);
+        REQUIRE(tree.find_drop_target(140.0f, 18.0f, payload) == nullptr);
+        REQUIRE(tree.find_drop_target(170.0f, 18.0f, payload) == nullptr);
+        REQUIRE(drop_at(tree, payload, 170.0f).empty());
+    }
+
+    SECTION("바뀌는 자리는 앞·뒤를 싣는다")
+    {
+        auto after_b { drop_at(tree, payload, 300.0f) };
+        const auto* const behind { single_message<move_intent>(after_b) };
+        REQUIRE(behind != nullptr);
+        REQUIRE(behind->moved == u8"tab-a");
+        REQUIRE(behind->target == u8"tab-b");
+        REQUIRE(behind->side == luil::drop_side::after);
+
+        auto before_c { drop_at(tree, payload, 330.0f) };
+        const auto* const ahead { single_message<move_intent>(before_c) };
+        REQUIRE(ahead != nullptr);
+        REQUIRE(ahead->target == u8"tab-c");
+        REQUIRE(ahead->side == luil::drop_side::before);
+    }
+
+    SECTION("마지막 탭 뒤의 빈 곳은 마지막 탭의 뒤다")
+    {
+        const luil::ui_element* const end { tree.find_drop_target(600.0f, 18.0f, payload) };
+        REQUIRE(end == &bar);
+        auto dropped { drop_at(tree, payload, 600.0f) };
+        const auto* const message { single_message<move_intent>(dropped) };
+        REQUIRE(message != nullptr);
+        REQUIRE(message->target == u8"tab-c");
+        REQUIRE(message->side == luil::drop_side::after);
+
+        // 이미 마지막인 탭에는 그 틈도 그대로인 자리다.
+        const luil::ui_element& last { tab_at(bar, 2) };
+        const luil::drag_payload trailing { last.drag()->make_payload({ last.id(), 20.0f, 10.0f }) };
+        REQUIRE(tree.find_drop_target(600.0f, 18.0f, trailing) == nullptr);
+        REQUIRE(tree.find_drop_target(460.0f, 18.0f, trailing) == nullptr);
+        REQUIRE(tree.find_drop_target(300.0f, 18.0f, trailing) == nullptr);
+        REQUIRE(tree.find_drop_target(20.0f, 18.0f, trailing) == &tab_at(bar, 0));
+    }
+
+    SECTION("받는 자리는 테두리 대신 틈으로 보인다")
+    {
+        REQUIRE(tab_at(bar, 1).drop()->custom_highlight);
+        REQUIRE(bar.drop()->custom_highlight);
+    }
+
+    SECTION("다른 막대의 탭은 move로 받지 않는다")
+    {
+        luil::drag_payload foreign { payload };
+        foreign.dragged_owner = u8"tab-x";
+        REQUIRE(tree.find_drop_target(300.0f, 18.0f, foreign) == nullptr);
+        REQUIRE(tree.find_drop_target(600.0f, 18.0f, foreign) == nullptr);
+    }
+}
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>탭 폭 160의 탭 셋에서 자기 자신(x 40, 140)과 바로 뒤 탭의 앞 반쪽(x 170)에는 드롭 대상이 없고 메시지도 비어 있다.</li>
+            <li>첫 탭을 둘째 탭의 뒤 반쪽(x 300)에 놓으면 <code>moved</code>가 <code>tab-a</code>, <code>target</code>이 <code>tab-b</code>, <code>side</code>가 <code>after</code>다. 셋째 탭의 앞 반쪽(x 330)에 놓으면 <code>target</code>이 <code>tab-c</code>이고 <code>side</code>가 <code>before</code>다.</li>
+            <li>마지막 탭 뒤의 빈 곳(x 600)은 탭 바가 드롭 대상이고 메시지는 <code>tab-c</code>의 <code>after</code>다. 이미 마지막인 탭에는 그 틈도 받지 않는다.</li>
+            <li>받는 자리는 테두리 대신 틈으로 보인다(<code>custom_highlight</code>). 다른 탭 바의 탭은 <code>move</code>로 받지 않는다.</li>
+          </ul>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/demo_gallery_tests.cpp:127-140" data-path="tests/demo_gallery_tests.cpp" data-start="127"><script type="text/plain">
+TEST_CASE("Tab moves insert before or after targets and stale selections cannot select a closed tab", "[demo][tabs]")
+{
+    demo::tabs_page page {};
+    send(page, demo::tab_reorder_intent { u8"tab-1", u8"tab-3", luil::drop_side::after });
+    auto order { tabs(page) };
+    REQUIRE(order[0].owner == u8"tab-2");
+    REQUIRE(order[1].owner == u8"tab-3");
+    REQUIRE(order[2].owner == u8"tab-1");
+    send(page, demo::tab_close_intent { u8"tab-1" });
+    send(page, demo::tab_select_intent { u8"tab-1" });
+    REQUIRE(selected(page, u8"tab-4"));
+    send(page, demo::tab_menu_command_intent { u8"reopen" });
+    REQUIRE(selected(page, u8"tab-1"));
+}
+</script></div>
+        <div class="prose">
+          <p>이 테스트가 데모의 처리를 잠근다. 문서 1을 문서 3의 뒤에 놓으면 순서가 [2, 3, 1]이 되고, 닫은 탭을 가리키는 낡은 선택 메시지는 아무것도 고르지 않는다. 드래그가 안 서거나 놓은 자리가 틀리면 <a class="xref" href="c-tab.html#troubleshooting">탭의 문제 해결 탭</a>의 "탭을 드래그할 수 없다"와 "탭을 오른쪽으로 옮기면 한 칸 모자라다"를 본다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head">
+          <h2>다음에 볼 것</h2>
+          <p class="lede">키보드로 옮기는 길과 다른 창으로 옮기는 길이 이어진다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="g-tabs-keys.html">키보드로 탭 닫고 옮기기</a> — 드래그를 못 쓰는 사용자를 위해 "왼쪽·오른쪽으로 이동" 명령을 단다.</li>
+            <li><a class="xref" href="g-tabs-detach.html">탭을 다른 창으로 떼어 내기</a> — 같은 드래그를 창 밖으로 놓는 길과 다른 탭 바가 받는 길.</li>
+            <li><a class="xref" href="c-tab.html#events">탭의 이벤트</a> — <code>move</code>·<code>reorder</code>·<code>receive</code>가 나가는 조건.</li>
+            <li><a class="xref" href="c-drag-and-drop.html#usage">드래그 앤 드롭의 사용 예</a> — 드래그 소스와 드롭 대상을 직접 다는 법.</li>
+            <li><a class="xref" href="g-lists-drag.html">리스트에서 드래그로 순서 바꾸기와 폴더에 드롭하기</a> — 같은 규칙을 리스트에서 쓰는 쪽.</li>
+          </ul>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

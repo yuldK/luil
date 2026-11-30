@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>라디오 그룹 만들기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — 항목과 고른 값, 선택 메시지를 주고 앱 상태에 이어 세로 라디오 그룹을 만든다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-choices-radio">
+<header class="topbar"></header>
+
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>라디오 그룹 만들기</h1>
+      <p class="summary">서로 배타적인 선택지 여럿을 세로 라디오 행으로 보이고 하나를 고르게 한다. 다 하면 행을 누를 때마다 앱 상태의 고른 값이 바뀌고 고리 표시가 따라온다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-radio-group.html">라디오 그룹</a> · <a class="xref" href="c-stack.html">스택</a></dd></div>
+        <div><dt>예제 소스</dt><dd><code>examples/widgets/choices_section.cpp</code> · <code>examples/demo/groups_page.cpp</code></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="ui-tree.html">불변 UI tree</a></dd></div>
+      </dl>
+    </header>
+
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head">
+          <h2>만들 것</h2>
+          <p class="lede">과일 셋 가운데 하나를 고르는 세로 라디오 그룹이다.</p>
+        </header>
+        <figure class="c-preview g-preview"><img data-preview="radio-group" alt="라디오 그룹 미리 보기: 이름순·날짜순·크기순 세 행이 세로로 서 있고, 날짜순 행에만 강조색 고리와 안쪽 점이 있다" width="320" height="180"></figure>
+        <div class="prose">
+          <p>위 그림은 정렬 기준을 고르는 그룹이다. 이 가이드의 과일 그룹도 모양이 같다. 사과·포도·복숭아 세 행이 세로로 서고, 행 어디를 눌러도(텍스트까지) 그 과일이 고른 값이 된다. 고른 행에는 강조색 고리와 안쪽 점이 선다.</p>
+          <p>그룹은 값을 기억하지 않는다. 항목을 누르면 앱이 준 <code>select</code> factory가 메시지를 만들어 돌려줄 뿐이다. 고른 값을 바꾸는 것은 앱의 <code>handle</code>이고, 다음 frame이 새 값으로 그룹을 다시 짓는다. 이 가이드는 그 한 바퀴를 앱 상태에서 시작해 순서대로 만든다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head">
+          <h2>준비할 것</h2>
+          <p class="lede">앱 쪽에 고른 값을 담을 상태와, 그 값을 나를 메시지가 있어야 한다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li>헤더 <code>luil/ui/choice_group_element.h</code>.</li>
+            <li>앱 상태에 고른 값 하나. 값은 앱이 정한 키(<code>std::u8string</code>)이고 화면에 보이는 텍스트와는 따로 둔다.</li>
+            <li>고른 값을 싣는 앱 메시지(intent) 구조체 하나.</li>
+            <li>그룹을 담을 세로 stack. 라디오 그룹은 스스로 높이를 말하지 않으므로 담을 때 높이를 직접 줘야 한다 (4단계).</li>
+            <li>element가 값을 들지 않고 앱이 frame마다 다시 짓는다는 규칙은 <a class="xref" href="ui-tree.html">불변 UI tree</a>에 있다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head">
+          <h2>단계</h2>
+          <p class="lede">상태와 메시지, 설정, 선택 메시지 factory, 높이, <code>handle</code> 순서로 만든다.</p>
+        </header>
+
+        <h3>1. 고른 값과 메시지를 정한다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/widgets/app.h:85-89" data-path="examples/widgets/app.h" data-start="85"><script type="text/plain">
+    // choices: 선택과 접기.
+    struct choose_fruit_intent
+    {
+        std::u8string value {};
+    };
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/widgets/app.h:176-176" data-path="examples/widgets/app.h" data-start="176"><script type="text/plain">
+        std::u8string fruit { u8"apple" };
+</script></div>
+        <div class="prose">
+          <p>고른 값은 앱이 <code>std::u8string</code> 하나로 든다. 처음 값 <code>apple</code>이 처음에 고른 행이다. 메시지는 눌린 항목의 값을 그대로 싣는다. 값을 뒤집는 메시지가 아니라 값을 담은 메시지라서, 같은 항목에서 메시지가 거듭 와도 앱의 결과가 같다.</p>
+        </div>
+
+        <h3>2. 항목과 고른 값을 설정에 담는다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/widgets/choices_section.cpp:21-30" data-path="examples/widgets/choices_section.cpp" data-start="21"><script type="text/plain">
+        // 라디오 목록: 접이식 그룹의 내용으로 넣는다.
+        luil::choice_group_config fruit {};
+        fruit.owner = u8"fruit";
+        fruit.style = luil::choice_style::radio;
+        fruit.items = {
+            { u8"apple", u8"사과" },
+            { u8"grape", u8"포도" },
+            { u8"peach", u8"복숭아" },
+        };
+        fruit.selected = state.fruit;
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>owner</code>는 그룹 root의 id(<code>{ choice_group, owner }</code>)가 되는 키다.</li>
+            <li><code>style</code>의 기본값이 <code>radio</code>다. 같은 설정에서 이 한 줄만 <code>toggle</code>로 바꾸면 세그먼트다 (<a class="xref" href="g-choices-segmented.html">세그먼트 컨트롤 만들기</a>).</li>
+            <li><code>items</code>의 <code>choice_item</code>은 <code>value</code>와 <code>label</code> 둘이다. <code>value</code>는 앱이 정한 키이고 그 항목 element의 id(<code>{ choice, value }</code>)가 된다. <code>label</code>은 화면에 그리는 텍스트이자 보조 기술이 읽는 이름이다. 항목을 적은 순서가 그리기 순서이고 화살표로 도는 순서다.</li>
+            <li><code>selected</code>에는 앱 상태를 그대로 넣는다. <code>items</code>의 어느 <code>value</code>와도 다르면 아무 행도 고른 것으로 그려지지 않고, Tab으로 들어올 때는 첫 행에 선다.</li>
+          </ul>
+          <p>항목의 id에는 그룹 <code>owner</code>가 들어가지 않는다. 한 화면의 두 그룹에 같은 <code>value</code>가 있으면 id가 겹치므로, 그룹을 둘 이상 둘 때는 <a class="xref" href="g-choices-prefix.html">한 화면에 선택 그룹 여럿 두기</a>를 따른다.</p>
+        </div>
+
+        <h3>3. 선택 메시지 factory와 이름을 준다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/widgets/choices_section.cpp:31-34" data-path="examples/widgets/choices_section.cpp" data-start="31"><script type="text/plain">
+        // 선택 메시지 factory는 고른 값(value)을 받아 메시지를 만든다.
+        fruit.select = [](const std::u8string& value) { return luil::make_app_action(choose_fruit_intent { value }); };
+        // 묶음의 이름이 「무엇을 고르는 중인가」다.
+        fruit.name = u8"과일";
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>select</code>는 눌린 항목의 <code>value</code>를 받아 메시지를 돌려주는 factory다. <code>make_app_action</code>으로 앱 메시지를 감싼다. 이 함수는 logic thread에서 불리지 않는다. 람다가 앱 상태를 참조로 잡으면 두 thread가 같은 값을 읽고 쓰므로, 받은 값만 메시지에 담고 상태는 <code>handle</code>에서만 바꾼다 (<a class="xref" href="c-radio-group.html#events">이벤트</a>).</li>
+            <li><code>name</code>은 그룹이 "무엇을 고르는 중인가"다. 화면 읽기는 항목만으로 "포도, 선택됨"까지 읽지만 무엇을 고르는지는 그룹만 말할 수 있다. 화면의 머리글과 같은 말을 적는다. 비면 이름 없는 선택 그룹으로 선다.</li>
+          </ul>
+        </div>
+
+        <h3>4. 높이를 구해 stack에 담는다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/widgets/choices_section.cpp:35-37" data-path="examples/widgets/choices_section.cpp" data-start="35"><script type="text/plain">
+        // 높이는 정적 사이저가 알려 준다 (논리 픽셀). 배치 길이에 같은 값을 쓴다.
+        const float fruit_height { luil::choice_group_element::height_for(fruit) };
+        auto fruit_group { std::make_unique<luil::choice_group_element>(fruit) };
+</script></div>
+        <div class="prose">
+          <p><code>height_for</code>는 정적 함수라 element를 짓기 전에 높이를 답한다. 라디오 그룹의 높이는 항목 수 × 24 논리 픽셀이다. 과일 셋이면 72다. 라디오 그룹에는 <code>preferred_size</code>가 없어서 <code>add_fit</code>으로 담으면 stack이 높이를 0으로 센다. 그래서 <code>height_for</code>의 값을 길이로 줘서 <code>add</code>로 담는다. 데모의 그룹 페이지가 같은 호출을 이렇게 담는다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/groups_page.cpp:46-51" data-path="examples/demo/groups_page.cpp" data-start="46"><script type="text/plain">
+        const float coffee_height { luil::choice_group_element::height_for(coffee) };
+
+        luil::stack_config inner_config {};
+        inner_config.padding = luil::edge_insets::all(8.0f);
+        auto inner { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"group-inner" }, inner_config) };
+        inner->add(std::make_unique<luil::choice_group_element>(std::move(coffee)), coffee_height);
+</script></div>
+        <div class="prose">
+          <p>widgets 예제는 이 그룹을 접이식 섹션(<code>group_element</code>)의 내용으로 넣고, 그 <code>content_height</code>에도 같은 <code>fruit_height</code>를 준다 (<a class="xref" href="c-expander.html">익스팬더</a>). 섹션이 접히면 그룹은 tree에 없어 보이지도 눌리지도 않고 Tab 자리도 사라진다. 고른 값은 앱 상태라 접었다 펴도 남는다.</p>
+        </div>
+
+        <h3>5. <code>handle</code>에서 고른 값을 바꾼다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/widgets/app.cpp:67-71" data-path="examples/widgets/app.cpp" data-start="67"><script type="text/plain">
+        if (const auto* const fruit { message.get<choose_fruit_intent>() }; fruit != nullptr)
+        {
+            state_.fruit = fruit->value;
+            return;
+        }
+</script></div>
+        <div class="prose">
+          <p>logic thread의 <code>handle</code>이 메시지의 값을 상태에 넣는다. 다음 frame을 짓는 함수가 이 상태를 <code>selected</code>에 실어 그룹을 처음부터 다시 짓고, 그때 고리가 새 행으로 옮겨 간다. 이미 고른 항목을 눌러도 <code>select</code> 메시지는 나가지만 값이 같으니 결과도 같다.</p>
+        </div>
+        <div class="callout key"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">고른 값을 바꾸는 곳은 앱 하나다</span>그룹은 눌러도 스스로 고르지 않는다. <code>handle</code>이 상태를 바꾸지 않거나, 바꿨어도 다음 frame의 <code>selected</code>에 새 값을 넘기지 않으면 눌러도 고리가 그대로다.</div></div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head">
+          <h2>결과 확인</h2>
+          <p class="lede">행을 눌러 값이 바뀌고 고리가 옮겨 가야 한다. 저장소의 테스트가 그 앞뒤를 잠근다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li>앱을 띄워 행을 누르면 앱 상태의 값이 그 행의 <code>value</code>로 바뀌고, 다음 frame에 고리와 안쪽 점이 그 행으로 옮겨 가야 한다. 이 문서를 쓰면서 widgets 예제를 실행해 보지는 않았다.</li>
+            <li>눌린 항목의 값이 메시지에 실리는 것은 테스트가 잠근다. 토글 모양에서도 같은 메시지가 나간다.</li>
+          </ul>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/choice_group_element_tests.cpp:146-167" data-path="tests/choice_group_element_tests.cpp" data-start="146"><script type="text/plain">
+TEST_CASE("A choice click carries its value in the select message", "[ui][choice]")
+{
+    const luil::choice_group_element group { make_config(luil::choice_style::radio) };
+    const luil::ui_element* const drip { group.children()[2].get() };
+    REQUIRE(drip->cursor() == luil::ui_cursor::hand);
+
+    const luil::ui_action* const action { drip->action(luil::ui_trigger::left_click) };
+    REQUIRE(action != nullptr);
+    auto actions { (*action)({ drip->id(), 0.0f, 0.0f }) };
+    REQUIRE(actions.size() == 1);
+    auto* const message { std::get_if<luil::app_message>(&actions[0]) };
+    REQUIRE(message != nullptr);
+    REQUIRE(message->get<select_intent>()->value == u8"drip");
+
+    // 토글 묶음도 같은 메시지를 낸다.
+    const luil::choice_group_element toggles { make_config(luil::choice_style::toggle) };
+    const luil::ui_element* const latte { toggles.children()[0].get() };
+    auto toggled { (*latte->action(luil::ui_trigger::left_click))({ latte->id(), 0.0f, 0.0f }) };
+    auto* const toggle_message { std::get_if<luil::app_message>(&toggled[0]) };
+    REQUIRE(toggle_message != nullptr);
+    REQUIRE(toggle_message->get<select_intent>()->value == u8"latte");
+}
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>높이가 항목 수 × <code>choice_radio_row_height</code>(24)이고 행이 위에서 아래로 폭을 다 쓰며 쌓이는 것은 같은 파일의 <code>A radio choice group stacks one row per value</code>(34줄)가 잠근다.</li>
+            <li>그룹이 Tab에서 자리 하나이고 고른 값의 항목에 들어오는 것은 <code>A choice group is one tab stop that enters at the selected value</code>(179줄)가 잠근다.</li>
+            <li>행 하나의 모양은 고리 지름 14·선 1.5, 안쪽 점 6, 왼쪽 여백 4, 텍스트까지 간격 8 논리 픽셀이다 (<code>src/ui/choice_group_element.cpp</code> 53~70줄). 전체 크기 표는 <a class="xref" href="c-radio-group.html#config">라디오 그룹의 설정</a>에 있다.</li>
+          </ul>
+          <p>Tab·화살표·글자 찾기가 포커스를 옮기는 모습은 <a class="xref" href="c-radio-group.html#overview">라디오 그룹의 실습</a>에서 직접 눌러 볼 수 있다.</p>
+          <p>고른 표시가 옮겨 가지 않거나, 그룹이 아래 항목과 겹치거나, 처음부터 아무 행도 고른 것으로 보이지 않으면 <a class="xref" href="c-radio-group.html#troubleshooting">라디오 그룹의 문제 해결</a>에 원인과 확인 방법이 있다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head">
+          <h2>다음에 볼 것</h2>
+          <p class="lede">같은 그룹을 가로로 바꾸거나, 한 화면에 여럿 두거나, 누를 수 없게 하는 가이드와 상세다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="g-choices-segmented.html">세그먼트 컨트롤 만들기</a>: <code>style</code> 한 줄로 같은 그룹을 가로 한 판 위의 칸으로 바꾼다.</li>
+            <li><a class="xref" href="g-choices-prefix.html">한 화면에 선택 그룹 여럿 두기</a>: 항목 id가 겹치지 않게 값에 접두를 붙인다.</li>
+            <li><a class="xref" href="g-choices-readonly.html">누를 수 없는 선택 그룹 만들기</a>: <code>select</code>를 비워 값만 보이게 한다.</li>
+            <li><a class="xref" href="c-radio-group.html#config">라디오 그룹의 설정</a> · <a class="xref" href="c-radio-group.html#events">이벤트</a> · <a class="xref" href="c-radio-group.html#keyboard">키보드·접근성</a>: 필드 표, 메시지가 지나가는 길, 키 표.</li>
+            <li><a class="xref" href="c-radio-button.html">라디오 버튼</a>: 선택지 사이에 다른 컴포넌트가 끼어 한 그룹으로 놓을 수 없을 때의 낱개 라디오.</li>
+            <li><a class="xref" href="c-dropdown.html">드롭다운</a>: 선택지가 많거나 자리가 좁아 고른 값만 보일 때.</li>
+            <li><a class="xref" href="input.html">입력과 포커스</a> · <a class="xref" href="accessibility.html">접근성</a>: 포커스 그룹과 보조 기술이 읽는 길.</li>
+          </ul>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

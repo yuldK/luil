@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>네이티브 비디오 표면 붙이기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — win32::media_player를 창 delegate의 UI thread 훅에서 만들고, 게시된 tree의 자리를 읽어 OS가 그리는 비디오 표면을 맞추고, 창이 닫히기 전에 놓는다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-media-native-video">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>네이티브 비디오 표면 붙이기</h1>
+      <p class="summary"><code>win32::media_player</code>를 창 delegate의 UI thread 훅에서 만들고, 게시된 tree의 자리를 읽어 표면을 맞추고, 창이 닫히기 전에 놓는다. 표면은 OS가 그리므로 일시정지·탐색·볼륨을 쓸 수 있는 대신 luil은 그 위에 그리지 못한다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-video.html">비디오</a> · <a class="xref" href="c-window.html">창</a></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="c-video.html#overview">비디오 — 두 재생기</a></dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head">
+          <h2>만들 것</h2>
+          <p class="lede">창 안에 OS가 그리는 비디오 표면이 서서 tree의 비디오 자리를 따라가고, 버튼의 명령으로 재생과 일시정지를 한다.</p>
+        </header>
+        <div class="prose">
+          <p>앱의 창 delegate가 UI thread에서 재생기를 쥔다. 창이 만들어지면 재생기를 지어 파일을 열고, frame이 올 때마다 tree에서 비디오 자리를 찾아 표면의 자리와 가시성을 맞추고, 버튼이 낸 명령을 받아 재생기를 부르고, 창이 닫히기 전에 재생기를 놓는다.</p>
+          <p>표면은 부모 창 안의 네이티브 자식 창(Windows)이나 내용 view 맨 위의 <code>AVPlayerLayer</code> view(macOS)다. tree에 담기지 않는다. 그래서 회전·둥근 clip·부분 scroll clip이 없고, 팝업이나 모달에 가려야 하면 앱이 표면을 감춘다.</p>
+          <p>예제 앱 가운데 <code>media_player</code>를 쓰는 것은 없다. 이 가이드는 Windows의 실기 테스트가 쓰는 꼴과 설계 문서의 조각을 공개 헤더에 맞춰 컴파일되는 꼴로 옮겼다.</p>
+        </div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>값</th><th>임자</th><th>싣는 자리</th></tr></thead>
+            <tbody>
+              <tr><td><code>media_player</code>와 네이티브 자식 표면</td><td>앱의 UI thread. 표면(HWND)은 tree에 담지 않는다</td><td>앱이 부르는 <code>set_video_bounds</code></td></tr>
+              <tr><td>비디오의 자리</td><td>tree의 <code>video_element</code>. 장은 비워 둔다</td><td><code>on_native_frame</code>이 읽는다</td></tr>
+              <tr><td>재생 상태·위치</td><td>재생기. <code>deliver</code>가 알리고 <code>snapshot()</code>이 답한다</td><td>앱 상태</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head">
+          <h2>준비할 것</h2>
+          <p class="lede">UI thread의 창 delegate와 네 헤더가 필요하고, iOS와 Android에서는 서지 않는다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li>헤더는 <code>luil/win32/media_player.h</code>(재생기), <code>luil/ui/video_element.h</code>(자리), <code>luil/win32/win32_window.h</code>(<code>window_delegate</code>), <code>luil/app/app_host.h</code>다. 이름 공간이 <code>luil::win32</code>여도 macOS에서 쓴다.</li>
+            <li>플랫폼은 Windows(MFPlay, 자식 HWND)와 macOS(AVPlayer, 내용 view 맨 위의 <code>AVPlayerLayer</code> view)다. <code>media_player</code>는 iOS와 Android에 없다. 장을 복사하는 <code>video_frame_player</code>는 iOS에도 있다 (<a class="xref" href="c-video.html#platforms">비디오 — 플랫폼</a>).</li>
+            <li>만들기·자리 맞춤·<code>stop</code>·소멸은 부모 창의 UI thread(macOS는 메인 thread)에서 한다. Windows는 COM을 초기화한 UI thread여야 한다. 예제 앱은 <code>com_sta_scope</code>를 UI thread에 둔다.</li>
+            <li>앱의 창 delegate가 <code>luil::win32::window_delegate</code>를 이어야 한다. 훅은 모두 UI thread에서 불린다. 훅의 목록은 <a class="xref" href="c-window.html#config">창 — 설정</a>에 있다.</li>
+            <li>원본은 파일 경로나 URL이다. OS 코덱으로 재생하고, DRM·자막·녹화는 이 API의 범위 밖이다(<code>media_player.h</code>의 주석). 자막이 필요하면 <a class="xref" href="g-media-video.html">비디오와 자막 띄우기</a>의 장 복사 길을 쓴다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head">
+          <h2>단계</h2>
+          <p class="lede">재생기를 만들고 조작하는 꼴을 보고, tree에 자리를 두고, 창 delegate에 이어 자리와 수명을 지킨다.</p>
+        </header>
+
+        <h3>1. 재생기를 만들고 원본을 연다</h3>
+        <div class="prose"><p>Windows의 실기 테스트가 쓰는 꼴이다. 부모 창과 <code>deliver</code> 콜백을 주고 <code>create</code>하면 부모 창에 자식 표면이 생긴다. 처음에는 보이지 않는다. 원본을 열고 <code>ready</code>가 오면 <code>set_video_bounds</code>로 자리를 준다.</p></div>
+        <div class="code" data-lang="cpp" data-src="tests/selected_nodes_tests.cpp:1447-1456" data-path="tests/selected_nodes_tests.cpp" data-start="1447"><script type="text/plain">
+    auto player { luil::win32::media_player::create({ .parent_window = parent, .deliver = [&](luil::win32::media_event event) { log.push(std::move(event)); } }, error) };
+    REQUIRE(player != nullptr);
+    const HWND surface { FindWindowExW(parent, nullptr, L"Luil.Media.Surface", nullptr) };
+    REQUIRE(surface != nullptr);
+    CHECK((GetWindowLongW(surface, GWL_STYLE) & WS_VISIBLE) == 0);
+    const auto source { media_path("LUIL_MEDIA_VIDEO", "C:\\Windows\\SystemApps\\Microsoft.Windows.CloudExperienceHost_cw5n1h2txyewy\\media\\oobe-intro.mp4") };
+    REQUIRE(player->open(source, error));
+    REQUIRE(pump_until([&] { return log.saw(luil::win32::media_state::ready) || log.saw(luil::win32::media_state::failed); }, 10000ms));
+    REQUIRE(log.saw(luil::win32::media_state::ready));
+    player->set_video_bounds({ 10.0f, 20.0f, 320.0f, 180.0f }, true);
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>create</code>는 설정과 오류 텍스트를 받아 재생기를 돌려준다. 못 지으면 <code>nullptr</code>이다. 재생기는 복사할 수 없다.</li>
+            <li><code>open</code>은 이벤트를 내지 않는다. 안에서 <code>opening</code>으로 둘 뿐이고, 준비되면 <code>deliver</code>로 <code>ready</code>가, 실패하면 <code>failed</code>와 OS의 오류가 온다.</li>
+            <li><code>deliver</code>는 MF worker(macOS는 직렬 dispatch queue)에서 온다. 그 안에서는 <code>post_app_message</code>로 넘기기만 하고, <code>stop</code>하거나 재생기를 없애지 않는다.</li>
+            <li>원본을 연달아 열면 이전 열기의 완료는 버리고 마지막 것만 남긴다.</li>
+            <li><code>parent_window</code>가 비면 오디오 전용이다. 표면이 생기지 않는다.</li>
+          </ul>
+        </div>
+
+        <h3>2. 재생과 탐색을 부른다</h3>
+        <div class="prose"><p>조작은 <code>play</code>·<code>pause</code>·<code>rewind</code>·<code>seek</code>·<code>volume</code>이고, 모두 성공 여부(<code>bool</code>)와 오류 텍스트를 돌려준다. 소리를 내지 않으려는 테스트는 볼륨을 0으로 두고 음소거한다.</p></div>
+        <div class="code" data-lang="cpp" data-src="tests/selected_nodes_tests.cpp:1364-1370" data-path="tests/selected_nodes_tests.cpp" data-start="1364"><script type="text/plain">
+    REQUIRE(player->volume(0.0f, true, error));
+    REQUIRE(player->play(error));
+    REQUIRE(pump_until([&] { return log.saw(luil::win32::media_state::playing); }));
+    REQUIRE(player->pause(error));
+    REQUIRE(pump_until([&] { return log.saw(luil::win32::media_state::paused); }));
+    REQUIRE(player->seek(std::chrono::milliseconds { ready.duration.count() / 2 }, error));
+    REQUIRE(pump_until([&] { return player->snapshot().position.count() >= ready.duration.count() / 2 - 50; }, 3000ms));
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>상태가 바뀔 때마다 <code>deliver</code>가 <code>media_event</code>를 부른다. <code>ready</code>·<code>playing</code>·<code>paused</code>·<code>stopped</code>·<code>ended</code>·<code>failed</code>다. 플랫폼별 대응은 <a class="xref" href="c-video.html#events">비디오 — 이벤트</a>에 있다.</li>
+            <li>탐색과 볼륨은 이벤트가 없다. 위치는 <code>snapshot()</code>으로 읽는다. 테스트는 <code>seek</code> 뒤에 <code>snapshot().position</code>이 그 근처에 닿기를 기다린다.</li>
+            <li>범위 밖의 값은 거절한다(<code>seek</code>의 음수, <code>volume</code>의 1을 넘는 값과 숫자가 아닌 값).</li>
+          </ul>
+        </div>
+
+        <h3>3. tree에 비디오의 자리를 둔다</h3>
+        <div class="prose"><p>logic thread가 tree에 빈 <code>video_element</code>를 둔다. 장은 비우고, 같은 element id로 자리를 찾을 수 있게 한다. 네이티브 표면만 쓰므로 frame에 실을 장이 없다.</p></div>
+        <div class="code" data-lang="cpp" data-label="비디오의 자리 (직접 작성)" data-compile="pre-native-slot"><script type="text/plain">
+constexpr luil::ui_element_kind kind_clip { luil::application_element_kind(7) };
+// 비디오 자리의 안정적인 id다. tree에서 이 id로 slot을 찾는다.
+const luil::ui_element_id video_id { kind_clip, u8"clip" };
+
+// logic thread가 짓는 자리다. 네이티브 표면만 쓰므로 frame은 비운다.
+[[nodiscard]] inline std::unique_ptr<luil::video_element> make_video_slot()
+{
+    return std::make_unique<luil::video_element>(video_id, luil::video_config { .name = u8"비디오", .placeholder = {}, .frame = {} });
+}
+</script></div>
+        <script type="text/plain" id="pre-native-slot" data-prelude>
+#include "luil/app/app_host.h"
+#include "luil/ui/video_element.h"
+#include "luil/win32/media_player.h"
+#include "luil/win32/win32_window.h"
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <utility>
+namespace sample {
+/*SAMPLE*/
+}
+</script>
+        <div class="prose">
+          <ul>
+            <li>자리의 id는 앱이 정한다. <code>on_native_frame</code>이 게시된 tree에서 이 id로 자리를 찾는다.</li>
+            <li><code>name</code>은 보조 기술이 읽는 이름이다. 역할은 <code>pane</code>이다.</li>
+            <li>자리가 레이아웃된 사각형은 <code>bounds()</code>가 답한다. 그 값이 다음 단계에서 <code>set_video_bounds</code>로 간다.</li>
+          </ul>
+        </div>
+
+        <h3>4. 창 delegate에 이어 자리와 수명을 지킨다</h3>
+        <div class="prose"><p>설계 문서의 조각을 공개 헤더에 맞춰 컴파일되는 꼴로 옮겼다. 재생기는 delegate 안에 있고, 훅 넷이 만들기·자리 맞춤·명령·놓기를 나눠 맡는다.</p></div>
+        <div class="walk side">
+          <div class="code tall" data-lang="cpp" data-label="창 delegate에 잇기 (직접 작성)" data-compile="pre-native-delegate"><script type="text/plain">
+enum : std::uint32_t
+{
+    command_play = 1,
+    command_pause = 2,
+};
+
+// 재생기와 자식 표면은 UI thread가 소유한다 (window_delegate의 훅은 모두 UI thread에서 불린다).
+class player_delegate final : public luil::win32::window_delegate
+{
+public:
+    void on_native_window_created(luil::app_host& host, void* window) override
+    {
+        luil::win32::media_player_config config {};
+        config.parent_window = window;
+        // MF worker(macOS는 직렬 dispatch queue)에서 온다. 넘기기만 한다.
+        config.deliver = [&host](luil::win32::media_event event) { host.post_app_message(luil::app_message { std::move(event) }); };
+        std::u8string error {};
+        player_ = luil::win32::media_player::create(std::move(config), error);
+        if (player_ != nullptr)
+            static_cast<void>(player_->open(u8"C:\\Videos\\clip.mp4", error));
+    }
+
+    // 게시된 tree를 읽기만 해서 네이티브 표면의 자리·가시성을 맞춘다.
+    void on_native_frame(luil::app_host& host, const luil::ui_frame& frame) override
+    {
+        static_cast<void>(host);
+        const luil::ui_element* const slot { frame.tree != nullptr ? frame.tree->find(video_id) : nullptr };
+        if (player_ != nullptr)
+            player_->set_video_bounds(slot != nullptr ? slot->bounds() : luil::rect_f {}, slot != nullptr);
+    }
+
+    // 버튼의 `app_ui_command`가 여기로 온다 (UI thread).
+    void execute_app_ui_command(luil::app_host& host, const luil::app_ui_command& command) override
+    {
+        static_cast<void>(host);
+        if (player_ == nullptr)
+            return;
+        std::u8string error {};
+        if (command.command == command_play)
+            static_cast<void>(player_->play(error));
+        else if (command.command == command_pause)
+            static_cast<void>(player_->pause(error));
+    }
+
+    // 모든 종료 경로에서 host shutdown 앞에 온다. 여기서 놓아 배달을 끝낸다.
+    void on_native_window_destroying(luil::app_host& host) override
+    {
+        static_cast<void>(host);
+        player_.reset();
+    }
+
+private:
+    std::unique_ptr<luil::win32::media_player> player_ {};
+};
+</script></div>
+          <ol class="walk-steps-src">
+            <li data-lines="1-8" data-title="재생기는 UI thread의 것이다">명령 번호 둘과 delegate 클래스다. 재생기와 자식 표면은 UI thread가 소유한다. <code>window_delegate</code>의 훅은 모두 UI thread에서 불린다.</li>
+            <li data-lines="11-20" data-title="창이 만들어질 때 재생기를 만든다"><code>on_native_window_created</code>가 창(Windows는 HWND, macOS는 <code>NSWindow*</code>)을 <code>void*</code>로 받는다. 그것을 <code>parent_window</code>로 주고, <code>deliver</code>는 이벤트를 <code>post_app_message</code>로 넘기기만 한다.</li>
+            <li data-lines="23-30" data-title="frame마다 자리를 맞춘다"><code>on_native_frame</code>이 게시된 tree를 읽기만 한다. <code class="free">video_id</code>의 자리가 있으면 그 사각형과 보임을, 없으면 빈 사각형과 숨김을 준다. 라이브러리는 이 호출을 하지 않는다.</li>
+            <li data-lines="32-43" data-title="버튼의 명령을 받는다"><code>execute_app_ui_command</code>가 <code>app_ui_command</code>의 <code>command</code> 번호로 재생이나 일시정지를 부른다.</li>
+            <li data-lines="45-50" data-title="창이 닫히기 전에 놓는다"><code>on_native_window_destroying</code>이 모든 종료 경로에서 host의 shutdown 앞에 온다. 여기서 재생기를 놓아 배달을 끝낸다.</li>
+          </ol>
+        </div>
+        <script type="text/plain" id="pre-native-delegate" data-prelude>
+#include "luil/app/app_host.h"
+#include "luil/ui/video_element.h"
+#include "luil/win32/media_player.h"
+#include "luil/win32/win32_window.h"
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <utility>
+namespace sample {
+constexpr luil::ui_element_kind kind_clip { luil::application_element_kind(7) };
+const luil::ui_element_id video_id { kind_clip, u8"clip" };
+
+/*SAMPLE*/
+}
+</script>
+        <div class="prose">
+          <ul>
+            <li><strong>라이브러리는 <code>set_video_bounds</code>를 부르지 않는다.</strong> <code>video_element</code>의 헤더 주석은 UI thread가 부르는 것처럼 읽히지만, 호출처는 테스트뿐이다. 앱의 <code>on_native_frame</code>이 부른다. 다른 thread에서 부르면 Windows의 assert에 걸린다.</li>
+            <li>단위는 Windows가 물리 픽셀, macOS가 물리 픽셀 ÷ <code>backingScaleFactor</code>의 점이다. macOS의 표면은 형제 view(웹뷰 포함)보다 다시 위로 선다.</li>
+            <li><code>create</code>·자리 맞춤·<code>stop</code>·소멸은 부모 창의 UI thread(macOS는 메인 thread)에서 한다. 부모 창보다 먼저 놓는다. <code>on_native_window_destroying</code>이 그 자리다.</li>
+            <li><code>deliver</code>는 MF worker에서 온다. 그 안에서 <code>stop</code>하거나 재생기를 없애지 않는다. <code>stop()</code>은 배달이 끝나기를 기다리고, 돌아온 뒤에는 배달이 없다. 멱등이다.</li>
+            <li>표면은 네이티브 자식 창이라 luil이 그 위에 그리지 못한다. 팝업이나 모달에 가려야 하면 앱이 <code>set_video_bounds(..., false)</code>로 감춘다.</li>
+            <li><code>app_ui_command</code>는 UI thread에서 실행해야 하는 앱 정의 명령이다. 라이브러리는 <code>command</code> 값을 해석하지 않고 delegate의 훅에 그대로 넘긴다(<code>include/luil/ui/ui_events.h:593-603</code>).</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head">
+          <h2>결과 확인</h2>
+          <p class="lede">이 설명서를 쓰면서 앱을 돌려 보지는 않았다. 아래는 저장소의 실기 테스트가 잠근 값이다. Windows 쪽은 기본 실행에서 빠지는 숨김 테스트다.</p>
+        </header>
+        <div class="prose"><p>Windows의 테스트 하나가 표면의 자리와 수명을 잠근다. 표면은 처음에 보이지 않고, <code>set_video_bounds</code>로 준 사각형에 서며, <code>false</code>를 주면 숨고, 무한 값은 무시되고, <code>stop</code>하면 창이 없어진다.</p></div>
+        <div class="code" data-lang="cpp" data-src="tests/selected_nodes_tests.cpp:1456-1471,1473-1477" data-path="tests/selected_nodes_tests.cpp" data-start="1456"><script type="text/plain">
+    player->set_video_bounds({ 10.0f, 20.0f, 320.0f, 180.0f }, true);
+    RECT rect {};
+    GetWindowRect(surface, &rect);
+    POINT origin { rect.left, rect.top };
+    ScreenToClient(parent, &origin);
+    CHECK(origin.x == 10);
+    CHECK(origin.y == 20);
+    CHECK(rect.right - rect.left == 320);
+    CHECK(rect.bottom - rect.top == 180);
+    CHECK((GetWindowLongW(surface, GWL_STYLE) & WS_VISIBLE) != 0);
+    REQUIRE(player->volume(0.0f, true, error));
+    REQUIRE(player->play(error));
+    REQUIRE(pump_until([&] { return log.saw(luil::win32::media_state::playing); }));
+    REQUIRE(pump_until([&] { return player->snapshot().position.count() > 300; }, 5000ms));
+    player->set_video_bounds({ 0.0f, 0.0f, 0.0f, 0.0f }, false);
+    CHECK((GetWindowLongW(surface, GWL_STYLE) & WS_VISIBLE) == 0);
+⋯@1473
+    player->set_video_bounds({ std::numeric_limits<float>::infinity(), 0.0f, 10.0f, 10.0f }, true);
+    CHECK((GetWindowLongW(surface, GWL_STYLE) & WS_VISIBLE) == 0);
+    player->stop();
+    CHECK(IsWindow(surface) == FALSE);
+    DestroyWindow(parent);
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><strong>숨김 표지</strong>: Windows의 미디어 테스트는 <code>[selected][media][.live]</code> 표지라 Catch2의 숨김 테스트다. 기본 실행에는 들어가지 않고 실제 미디어 파일과 Windows 세션이 있어야 돈다. 이 문서를 쓰며 돌려 보지는 않았다.</li>
+            <li><strong>소리 전용 한 바퀴</strong>(<code>tests/selected_nodes_tests.cpp:1348-1387</code>): 열기, 음소거 재생, 일시정지, 탐색, 끝까지 재생, 되감기, <code>stop</code>까지 한 바퀴를 돈다. <code>stop</code> 뒤에는 콜백이 더 오지 않고, <code>stop</code>은 두 번 불러도 되고, 그 뒤의 <code>play</code>·<code>open</code>은 거절된다. 콜백은 테스트 thread가 아닌 곳에서 온다.</li>
+            <li><strong>열지 못할 때</strong>(<code>:1389-1410</code>): 없는 파일이나 미디어가 아닌 파일을 열고 <code>open</code>이 참을 돌려줬다면, 이어서 <code>failed</code>가 비지 않은 오류 텍스트와 0이 아닌 <code>native_error</code>와 함께 온다.</li>
+            <li><strong>연달아 열기</strong>(<code>:1412-1432</code>): 둘을 연달아 열면 <code>ready</code>가 한 번만 오고 마지막 원본이 남는다.</li>
+            <li><strong>macOS</strong>(<code>tests/macos_media_tests.mm:369-538</code>): 같은 네 가지가 <code>[macos][media]</code> 표지의 테스트로 있고, 숨김 표지(<code>.</code>)가 붙지 않았다. 표면은 내용 view에 <code>AVPlayerLayer</code>로 처음 숨겨져 서고, <code>set_video_bounds</code>가 사각형을 배율로 나눈 점으로 주고 형제 view보다 다시 위로 올리며(<code>:483-538</code>), 눌림은 받지 않고, 무한이나 숫자가 아닌 값은 무시하고, <code>stop</code>이 표면을 뗀다.</li>
+          </ul>
+        </div>
+        <div class="prose">
+          <p>앱에서 확인하려면 비디오 자리가 스크롤되거나 판에 덮일 때 표면이 따라가거나 숨는지 본다. 표면이 엉뚱한 자리에 서거나 창을 닫을 때 멈추면 <code>on_native_frame</code>이 자리를 읽는지, 재생기를 부모 창보다 먼저 놓는지부터 본다. 상세는 <a class="xref" href="c-video.html#troubleshooting">비디오 — 문제 해결</a>에 있다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head">
+          <h2>다음에 볼 것</h2>
+          <p class="lede">자막과 버튼을 장 위에 얹는 길과 설정·이벤트의 표가 이어진다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="g-media-video.html">비디오와 자막 띄우기</a> — 장을 복사해 luil이 그리면 자막과 버튼을 장 위에 얹을 수 있다. 일시정지와 탐색은 없다.</li>
+            <li><a class="xref" href="g-media-webview.html">웹뷰에 웹 페이지 넣기</a> — 웹 페이지도 OS가 그리는 표면이라 같은 규칙(자리는 tree가, 가림은 앱이)을 따른다.</li>
+            <li><a class="xref" href="c-video.html#usage">비디오 — 사용 예</a> · <a class="xref" href="c-video.html#config">설정</a> · <a class="xref" href="c-video.html#events">이벤트</a> · <a class="xref" href="c-video.html#platforms">플랫폼</a> — 두 재생기의 메서드와 상태 표, 플랫폼별 차이.</li>
+            <li><a class="xref" href="c-window.html#config">창 — 설정</a> — <code>window_delegate</code>의 훅.</li>
+          </ul>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

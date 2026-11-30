@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>가장자리 그림자와 구분선 넣기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — 흘리는 영역의 edges에 scroll_edges를 주어 창의 위·아래에 그림자나 1 논리 픽셀 구분선을 세운다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-scrolling-edges">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>가장자리 그림자와 구분선 넣기</h1>
+      <p class="summary">흘리는 영역의 <code>edges</code>에 <code>scroll_edges</code>를 주어 창의 위·아래 가장자리에 그림자나 1 논리 픽셀 구분선을 세운다. 영역이 자기가 다듬은 위치로 직접 그리므로 앱은 설정 한 줄만 더한다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-scroll-view.html">스크롤 뷰</a></dd></div>
+        <div><dt>예제 소스</dt><dd><code>tests/raster_draw_tests.cpp</code></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="g-scrolling-area.html">흘리는 영역 만들기</a></dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head"><h2>만들 것</h2><p class="lede">내용이 위나 아래로 더 이어지는 쪽에 그림자가 서고, 머리글이나 버튼 줄과 맞닿는 쪽에 구분선이 선다.</p></header>
+        <figure class="c-preview g-preview"><img data-preview="scroll-view" alt="luil이 그린 흘리는 영역. 테두리 친 창 안에 '줄 3'부터 '줄 9'까지가 보이고, 위와 아래에서 잘린 줄 위로 옅은 그림자가 진다. 오른쪽에 스크롤바 thumb가 서 있다." width="320" height="180"></figure>
+        <div class="prose">
+          <p>미리보기 그림이 이 가이드의 설정(<code>edges = { .shadows = true }</code>)으로 그린 영역이다. 위로 흘려 가린 줄이 있어 위에, 아래에 남은 내용이 있어 아래에 그림자가 졌다.</p>
+          <ul>
+            <li><strong>그림자</strong>는 "이 너머에 더 있다"는 표시다. 잘린 줄이 경계 밖으로 이어진다는 것을 말한다. 흘려서 가린 쪽에만 선다.</li>
+            <li><strong>구분선</strong>은 머리글이나 버튼 줄과 맞닿는 쪽에 긋는다. 없으면 흘러가는 행이 그 위의 머리글과 섞인다. 흘린 양과 무관하게 늘 선다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head"><h2>준비할 것</h2><p class="lede">흘리는 영역이 이미 서 있으면 따로 준비할 것은 없다.</p></header>
+        <div class="prose">
+          <p>영역을 아직 짓지 않았으면 <a class="xref" href="g-scrolling-area.html">흘리는 영역 만들기</a>를 먼저 따른다. 리스트(<code>list_element</code>)도 같은 <code>scroll_edges</code>를 받는다. 두 컨테이너가 같은 설정을 받고 같은 함수로 그린다 (<a class="xref" href="c-list.html">리스트</a>).</p>
+        </div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head"><h2>단계</h2><p class="lede">설정에 <code>edges</code>를 주고, 무엇이 서는지 읽고, 그림자를 영역에 맡긴다.</p></header>
+
+        <h3>1. 영역 설정에 <code>edges</code>를 준다</h3>
+        <div class="code" data-lang="cpp" data-src="tests/raster_draw_tests.cpp:627-639" data-path="tests/raster_draw_tests.cpp" data-start="627"><script type="text/plain">
+    // 창은 100 논리 픽셀이고 내용은 그 네 배다 (최대치 300).
+    const auto build = [](const float offset, const luil::scroll_edges edges) {
+        luil::scroll_area_config config {};
+        config.owner = u8"page";
+        config.content_height = 400.0f;
+        config.scroll_offset = offset;
+        config.bar = luil::scrollbar_visibility::never;
+        config.edges = edges;
+        config.scroll = [](const float) { return luil::input_action {}; };
+        auto area { std::make_unique<luil::scroll_area_element>(std::move(config)) };
+        area->set_content(std::make_unique<raster_group>(luil::ui_element_id { luil::application_element_kind(1), u8"content" }));
+        return luil::make_arranged_tree(std::move(area), { 0.0f, 0.0f, 200.0f, 200.0f }, raster_scale);
+    };
+</script></div>
+        <div class="prose">
+          <p>래스터 테스트가 영역을 짓는 함수다. 창은 100 논리 픽셀이고 내용은 그 네 배다. <code>config.edges = edges;</code> 한 줄이 이 가이드의 전부다. <code>scroll_edges</code>의 세 필드는 서로 독립이라 쓰는 것만 켠다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-label="세 가지 쓰임 (직접 작성)" data-compile="pre-edges"><script type="text/plain">
+// 긴 본문: 흘려서 가린 쪽에만 그림자가 선다.
+constexpr luil::scroll_edges body { .shadows = true };
+// 머리글과 맞닿는 위쪽에 구분선을 긋는다.
+constexpr luil::scroll_edges under_header { .top_rule = true };
+// 그림자에 더해, 버튼 줄과 맞닿는 아래쪽에 구분선을 긋는다.
+constexpr luil::scroll_edges above_buttons { .shadows = true, .bottom_rule = true };
+
+void apply_edges(luil::scroll_area_config& config)
+{
+    // 기본값은 전부 거짓이라 이 한 줄이 없으면 가장자리에 아무것도 그리지 않는다.
+    config.edges = above_buttons;
+}
+</script></div>
+<script type="text/plain" id="pre-edges" data-prelude>
+#include "luil/ui/scroll_area_element.h"
+namespace sample {
+/*SAMPLE*/
+}
+</script>
+
+        <h3>2. 무엇이 서는지 읽는다</h3>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>설정</th><th>서는 것</th><th>조건과 모양</th></tr></thead>
+            <tbody>
+              <tr><td><code>shadows</code></td><td>위·아래 그림자</td><td>위는 흘러간 양이, 아래는 최대치까지 남은 양이 0.5 논리 픽셀을 넘을 때만 선다. 그 안쪽은 끝에 붙은 것으로 보아 그리지 않는다. 깊이는 10 논리 픽셀이고 창이 얕으면 창 높이의 절반까지다. 짙기는 끝에서 떨어진 거리가 24 논리 픽셀(<code>scroll_edge_fade_distance</code>)이 될 때까지 부드럽게 0에서 1로 오른다</td></tr>
+              <tr><td><code>top_rule</code> · <code>bottom_rule</code></td><td>1 논리 픽셀 <code>divider</code> 선</td><td>흘린 양과 무관하게 늘 선다. 그림자 위에 긋는다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <p>그림자가 흘리기 시작한 순간 툭 켜지지 않고 흘린 만큼 서서히 짙어지게 한 설계다. 맨 위에 선 영역의 위와 끝까지 흘린 영역의 아래는 깨끗하다.</p>
+        </div>
+
+        <h3>3. 그림자를 영역에 맡긴다</h3>
+        <div class="prose">
+          <p>영역은 <strong>자기가 다듬은</strong> 위치로 그림자를 그린다. 앱 값이 범위 밖이어도 그림자가 맞다. 앱이 위치를 따로 읽어 그림자를 겹쳐 그리면 안 된다. 그 값은 <code>arrange</code>가 다듬기 전의 것이라 한 frame 낡은 그림자가 선다.</p>
+        </div>
+        <div class="callout"><i class="ci" aria-hidden="true">&#xEA74;</i><div><span class="ttl">창을 손으로 지었다면</span>원시 창과 스크롤바를 직접 조립한 앱(<a class="xref" href="g-scrolling-pair.html">스크롤바를 왼쪽에 둔 창 만들기</a>)도 같은 그림을 얻을 수 있다. 그림자와 구분선을 그리는 <code>draw_scroll_edges</code>와 짙기 곡선 <code>scroll_edge_strength</code>가 공개 함수다 (<code>include/luil/ui/draw_primitives.h</code>). 이 가이드에서는 직접 그려 보지 않았다.</div></div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head"><h2>결과 확인</h2><p class="lede">위치를 바꿔 가며 맨 윗줄과 맨 아랫줄의 픽셀을 보면 서는 쪽이 갈린다. 저장소의 래스터 테스트가 이 값을 잠근다.</p></header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>설정과 위치</th><th>보여야 하는 것</th></tr></thead>
+            <tbody>
+              <tr><td><code>shadows</code>, 위치 0 (맨 위)</td><td>아래에만 그림자가 있다. 맨 윗줄은 바탕색 그대로다</td></tr>
+              <tr><td><code>shadows</code>, 위치 300 (끝까지)</td><td>위에만 그림자가 있다</td></tr>
+              <tr><td><code>shadows</code>, 위치 150 (가운데)</td><td>양쪽에 있고, 한가운데는 바탕색이다</td></tr>
+              <tr><td><code>shadows</code>, 범위 밖 위치 900</td><td>끝까지 흘린 것과 같다. 영역이 다듬은 값으로 판정한다</td></tr>
+              <tr><td>기본 설정</td><td>아무것도 그리지 않는다</td></tr>
+              <tr><td><code>top_rule</code> · <code>bottom_rule</code>, 위치 0</td><td>양쪽에 선이 선다. 배율 2에서 1 논리 픽셀은 물리 2픽셀이고 그 아래는 바탕색이다</td></tr>
+              <tr><td><code>shadows</code>, 위치 6 → 12 → 150</td><td>그림자가 옅게 시작해 흘린 만큼 짙어지고, 다 짙어진 뒤로는 더 흘려도 같다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <p>위 값은 <code>tests/raster_draw_tests.cpp</code>의 "Scroll edges shade only the side that has more to show"가 잠그고, 짙기 곡선(0.5 이하는 0, 12 논리 픽셀이 0.5, 24 이상이 1)은 같은 파일의 "Scroll edge strength rises smoothly over the fade distance"가 잠근다. 두 테스트는 래스터 프레임의 픽셀을 읽는다. 이 가이드의 직접 작성한 예제는 컴파일만 확인했고 실제 창에서 돌려 보지 않았다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head"><h2>다음에 볼 것</h2><p class="lede">영역의 설정 표와 영역 위에 얹는 다른 가이드로 이어진다.</p></header>
+        <ul>
+          <li><a class="xref" href="c-scroll-view.html#config">스크롤 뷰: 설정</a> — <code>edges</code>를 포함한 영역의 모든 필드.</li>
+          <li><a class="xref" href="g-scrolling-area.html">흘리는 영역 만들기</a> — 영역과 위치 메시지.</li>
+          <li><a class="xref" href="g-scrolling-follow.html">끝을 따라가는 로그 창 만들기</a> — 그림자를 켠 영역 위에서 끝에 붙어 있는 예.</li>
+          <li><a class="xref" href="c-list.html">리스트</a> — 같은 <code>scroll_edges</code>를 받는 리스트.</li>
+        </ul>
+      </section>
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

@@ -1,0 +1,398 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>인포 바 만들기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — 닫을 때까지 화면 안에 남는 info_bar_element를 세운다. 열림은 앱 상태가 들고, 닫기는 메시지로 받고, 높이는 담는 쪽이 폭에서 재서 준다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-notifications-info-bar">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>인포 바 만들기</h1>
+      <p class="summary">닫을 때까지 화면 안에 남는 상태 알림을 세운다. 열림은 앱 상태가 들고, 닫기는 메시지로 받으며, 높이는 담는 쪽이 폭에서 재서 준다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-info-bar.html">인포 바</a> · <a class="xref" href="c-stack.html">스택</a> · <a class="xref" href="c-button.html">버튼</a> · <a class="xref" href="c-label.html">레이블</a></dd></div>
+        <div><dt>예제 소스</dt><dd><code>examples/demo/toasts_page.h</code> · <code>examples/demo/toasts_page.cpp</code> · <code>examples/mobile_demo/toasts_page.cpp</code></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="messaging.html">스레드 경계 메시징</a></dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head">
+          <h2>만들 것</h2>
+          <p class="lede">심각도별 인포 바 넷이 선다. 동작 버튼은 앱에 메시지를 보내고, 닫기를 누르면 그 막대가 사라지고, 다시 여는 버튼이 막대를 되살린다.</p>
+        </header>
+        <figure class="c-preview g-preview"><img data-preview="info-bar" alt="인포 바 미리보기. 왼쪽에 원 안에 i가 든 정보 글리프, 굵은 제목 '업데이트'와 그 아래 본문 '새 판이 준비되었습니다.', 오른쪽 끝에 닫기 표시. 바탕은 옅은 회색이고 진한 회색 테두리가 둘렸다" width="320" height="180"></figure>
+        <div class="prose">
+          <p>그림은 인포 바 컴포넌트의 미리보기다. 이 가이드의 막대에는 동작 버튼이 하나 더 선다. 데스크톱 데모의 토스트 페이지가 정보·성공·경고·오류 인포 바를 세로로 보인다. 막대마다 심각도 글리프, 한 줄 제목, 폭에서 줄이 바뀌는 본문, 동작 버튼, 닫기 버튼이 든다.</p>
+        </div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>누른 것</th><th>앱에 오는 메시지</th><th>앱이 할 일</th></tr></thead>
+            <tbody>
+              <tr><td>동작 버튼</td><td><code>info_bar_config::action</code>이 낸 메시지</td><td>마지막 동작을 적는다. 막대는 그대로 남는다</td></tr>
+              <tr><td>닫기 버튼</td><td><code>info_bar_config::close</code>가 낸 메시지</td><td>그 막대의 열림을 거짓으로 적는다. 다음 frame에 짓지 않는다</td></tr>
+              <tr><td>"막대 다시 열기" 버튼</td><td>앱이 만든 메시지</td><td>닫은 막대를 모두 연다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose"><p>페이지 폭이 좁아져 텍스트에 남는 폭이 모자라면 동작 버튼이 텍스트 아래 줄로 내려가고 막대가 높아진다. 이 높이를 담는 쪽이 알아야 하는 것이 이 가이드의 한 축이다.</p></div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head">
+          <h2>준비할 것</h2>
+          <p class="lede">막대마다의 열림, 동작과 닫기를 싣는 메시지, 막대가 서는 폭이 필요하다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li>헤더는 <code>luil/luil.h</code> 하나로 받는다. 이 가이드가 쓰는 인포 바의 헤더는 <code>luil/ui/info_bar_element.h</code>다.</li>
+            <li>앱 상태에 막대마다 열려 있는지를 둔다. 닫은 막대는 tree에 없으므로 이 값이 유일한 기억이다.</li>
+            <li>동작과 닫기를 싣는 메시지 형식이 필요하다. 메시지가 logic thread의 <code>handle</code>로 오는 길은 <a class="xref" href="messaging.html">스레드 경계 메시징</a>에 있다.</li>
+            <li>막대가 설 폭을 알아야 한다. 높이가 폭에서 줄이 바뀌어 정해지기 때문이다. 세로 stack이면 <code>add_fit</code>이 대신 묻고, 그 밖에는 <code>info_bar_element::measure</code>로 직접 잰다.</li>
+            <li>막대의 <code>owner</code>는 같은 화면의 막대마다 달라야 한다. 막대와 두 버튼의 id가 이 값에서 나온다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head">
+          <h2>단계</h2>
+          <p class="lede">상태와 메시지를 정하고, 설정을 짓고, 높이를 재서 담고, <code>handle</code>이 닫기를 받고, 다시 여는 길을 둔다.</p>
+        </header>
+
+        <h3>1. 앱 상태와 메시지를 정한다</h3>
+        <div class="prose"><p>동작과 닫기는 같은 메시지 형식을 쓰고 <code>close</code> 플래그만 다르다. 어느 막대인지는 심각도로 가른다. 열림은 심각도 순서로 센 <code>bool</code> 배열이고, 마지막 동작은 화면에 보이려고 따로 든다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/toasts_page.h:42-53" data-path="examples/demo/toasts_page.h" data-start="42"><script type="text/plain">
+    // 정보 막대의 동작 단추나 닫기를 눌렀다. 어느 막대인지는 심각도로 가른다.
+    struct info_bar_intent
+    {
+        luil::ui_severity severity { luil::ui_severity::info };
+        // 거짓이면 동작 단추이고 참이면 닫기다.
+        bool close { false };
+    };
+
+    // 닫은 정보 막대를 모두 다시 연다.
+    struct info_bar_reopen_intent
+    {
+    };
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/toasts_page.h:183-186" data-path="examples/demo/toasts_page.h" data-start="183"><script type="text/plain">
+        // 정보 막대가 열려 있는가. 인덱스는 심각도 순서(정보·성공·경고·오류)다.
+        std::array<bool, 4> bars_open_ { true, true, true, true };
+        // 마지막으로 누른 막대의 동작이다. 비어 있으면 아직 없다.
+        std::u8string last_bar_action_ {};
+</script></div>
+
+        <h3>2. 인포 바 설정을 짓는다</h3>
+        <div class="prose"><p>막대 하나의 설정이다. 동작과 닫기는 앱 메시지를 <code>make_message_action</code>으로 싼 액션이다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/toasts_page.cpp:154-166" data-path="examples/demo/toasts_page.cpp" data-start="154"><script type="text/plain">
+        [[nodiscard]] luil::info_bar_config make_info_bar(const luil::ui_severity severity)
+        {
+            const bar_text text { bar_text_of(severity) };
+            luil::info_bar_config bar {};
+            bar.owner = std::u8string { text.owner };
+            bar.severity = severity;
+            bar.title = std::u8string { text.title };
+            bar.message = std::u8string { text.message };
+            bar.action_label = std::u8string { text.action };
+            bar.action = luil::make_message_action(info_bar_intent { severity, false });
+            bar.close = luil::make_message_action(info_bar_intent { severity, true });
+            return bar;
+        }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>owner</code>는 막대와 두 버튼의 id owner다. 데모는 심각도마다 따로 준다. 막대 둘이 같은 owner를 쓰면 id가 겹쳐 호버와 포커스가 늘 그리기 순서의 첫 막대로 간다.</li>
+            <li>동작 버튼은 <code>action_label</code>과 <code>action</code>이 둘 다 있을 때만 생긴다. 닫기 버튼은 <code>close</code>가 있을 때만 생긴다. <code>close</code>를 주지 않으면 닫기 버튼이 없고 앱이 지울 때까지 막대가 남는다("An info bar makes its action only with both label and action, and its close only with a close action").</li>
+            <li>두 버튼은 모두 Tab 자리이고 손 모양 커서다. 스스로 사라지는 토스트의 버튼과 다르다.</li>
+            <li>글리프와 색은 심각도가 정하고 앱이 바꿀 칸은 없다. 접근 이름 앞에는 심각도 낱말이 붙는다.</li>
+          </ul>
+        </div>
+
+        <h3>3. 열린 막대만 짓고, 폭에서 높이를 재서 담는다</h3>
+        <div class="prose"><p>닫힌 막대는 건너뛴다. 높이는 폭에서 줄이 바뀌어 정해지므로 담는 쪽이 같은 폭에서 <code>info_bar_element::measure</code>로 잰다. 데모의 <code class="free">page_layout</code>은 담는 항목의 길이를 더해 페이지 전체 높이를 세기 때문에, 카드 안 한 줄이 받는 폭에서 한 번 재서 그 값을 <code>stack_item</code>의 <code>length</code>에 적는다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/toasts_page.cpp:358-367" data-path="examples/demo/toasts_page.cpp" data-start="358"><script type="text/plain">
+        const float bar_width { page_layout::card_content_width(width) };
+        for (const luil::ui_severity severity : bar_severities)
+        {
+            if (bars_open_[bar_index(severity)] == false)
+                continue;
+            luil::info_bar_config bar { make_info_bar(severity) };
+            const float bar_height { luil::info_bar_element::measure(bar, luil::measure_context { .scale = scale }, bar_width).height };
+            page.add(std::make_unique<luil::info_bar_element>(std::move(bar)), luil::stack_item { .length = bar_height, .fit = true });
+            page.gap(8.0f);
+        }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>인포 바는 맞춤 항목(<code>.fit = true</code>)이다. 맞춤 항목이면 stack이 <code>length</code>를 쓰지 않고 자식의 <code>preferred_size</code>로 같은 폭에서 높이를 다시 받는다. 위의 <code>length</code>는 페이지 높이의 합계를 위한 값이다.</li>
+            <li><code>measure_context</code>의 <code>scale</code>은 배율이다. 높이는 논리 픽셀이고 배율에 따라 달라지지 않는다("An info bar height does not depend on the scale").</li>
+            <li>높이는 <code>max(40, control_size)</code> 이상이고, 텍스트 줄이 늘면 그만큼 는다.</li>
+          </ul>
+        </div>
+
+        <h3>4. handle에서 동작과 닫기를 받는다</h3>
+        <div class="prose"><p>메시지가 오면 심각도로 막대를 찾는다. 동작이면 기록만 하고, 닫기면 그 막대의 열림을 거짓으로 적는다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/toasts_page.cpp:181-189" data-path="examples/demo/toasts_page.cpp" data-start="181"><script type="text/plain">
+        if (const auto* const bar { message.get<info_bar_intent>() }; bar != nullptr)
+        {
+            const bar_text text { bar_text_of(bar->severity) };
+            last_bar_action_ = std::u8string { text.word } + u8" 막대 " + std::u8string { bar->close ? std::u8string_view { u8"닫기" } : text.action };
+            // 닫는 것은 막대가 아니라 앱이다. 다음 frame에 이 막대를 짓지 않는다.
+            if (bar->close)
+                bars_open_[bar_index(bar->severity)] = false;
+            return true;
+        }
+</script></div>
+        <div class="callout key"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">닫기는 인포 바가 하지 않는다</span><code>close</code> 액션은 메시지만 낸다. 막대가 사라지는 것은 앱이 열림을 거짓으로 적고 다음 frame에 그 막대를 짓지 않을 때다. 닫은 막대는 tree에 없으므로 다시 열 길도 앱이 따로 둔다.</div></div>
+
+        <h3>5. 열림과 마지막 동작을 텍스트로도 그린다 (선택)</h3>
+        <div class="prose"><p>데모는 열림과 마지막 동작을 레이블로도 그려 보조 기술과 자동화가 되읽게 한다. 이 레이블은 이 가이드의 필수가 아니다. 데모의 테스트가 막대의 상태를 읽는 길이다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/toasts_page.cpp:368-377" data-path="examples/demo/toasts_page.cpp" data-start="368"><script type="text/plain">
+        // 열림과 마지막 동작은 label로도 그려 보조 기술과 자동화가 되읽는다.
+        bool any_closed { false };
+        for (const luil::ui_severity severity : bar_severities)
+        {
+            const bar_text text { bar_text_of(severity) };
+            const bool open { bars_open_[bar_index(severity)] };
+            any_closed = any_closed || open == false;
+            page.add(make_label({ kind_text, u8"info-bar-state-" + std::u8string { text.owner } }, std::u8string { text.word } + u8" 막대: " + (open ? u8"열림" : u8"닫힘"), 12.0f, luil::label_color_role::dim), 22.0f);
+        }
+        page.add(make_label({ kind_text, u8"info-bar-last-action" }, std::u8string { u8"마지막 동작: " } + (last_bar_action_.empty() ? std::u8string { u8"없음" } : last_bar_action_), 12.0f, luil::label_color_role::dim), 22.0f);
+</script></div>
+
+        <h3>6. 닫은 인포 바를 다시 여는 길을 둔다</h3>
+        <div class="prose"><p>닫은 막대가 하나라도 있으면 "막대 다시 열기" 버튼을 세운다. 버튼은 다시 여는 메시지를 내고, <code>handle</code>이 열림 배열을 모두 참으로 채운다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/toasts_page.cpp:378-390" data-path="examples/demo/toasts_page.cpp" data-start="378"><script type="text/plain">
+        if (any_closed)
+        {
+            // 닫은 막대는 tree에 없다. 다시 열 길은 앱이 따로 둔다.
+            auto reopen { std::make_unique<luil::text_button_element>(luil::ui_element_id { kind_toast_trigger, u8"info-bar-reopen" }, luil::text_button_config { .text = u8"막대 다시 열기" }) };
+            reopen->set_cursor(luil::ui_cursor::hand);
+            reopen->set_action(luil::ui_trigger::left_click, luil::make_message_action(info_bar_reopen_intent {}));
+            luil::stack_config reopen_row_config {};
+            reopen_row_config.direction = luil::stack_direction::row;
+            auto reopen_row { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"info-bar-reopen-row" }, reopen_row_config) };
+            reopen_row->add_fit(std::move(reopen));
+            page.gap(8.0f);
+            page.add(std::move(reopen_row), luil::text_button_height);
+        }
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/toasts_page.cpp:237-242" data-path="examples/demo/toasts_page.cpp" data-start="237"><script type="text/plain">
+        if (message.get<info_bar_reopen_intent>() != nullptr)
+        {
+            bars_open_.fill(true);
+            last_bar_action_ = u8"막대 다시 열기";
+            return true;
+        }
+</script></div>
+
+        <h3>7. 세로 stack에는 add_fit으로 담는다</h3>
+        <div class="prose"><p>페이지 높이를 세지 않는 세로 stack이면 높이 셈을 stack에 맡겨도 된다. <code>add_fit</code>으로 담으면 stack이 교차 폭에서 <code>preferred_size</code>를 물어 높이를 받는다. 저장소에 이 꼴의 예제가 없어 직접 썼다. 경고 역할은 정하지 않아도 끊고 읽으므로, 덜 급한 인포 바는 <code>polite</code>로 낮춘다.</p></div>
+        <div class="code" data-lang="cpp" data-label="add_fit으로 담는 오프라인 인포 바 (직접 작성)" data-compile="pre-bar"><script type="text/plain">
+constexpr luil::ui_element_kind kind_layout { luil::application_element_kind(0) };
+
+struct offline_bar_intent
+{
+    bool close { false };
+};
+
+struct app_state
+{
+    bool offline_bar_open { true };
+    int retries { 0 };
+};
+
+bool handle(app_state& state, const luil::app_message& message)
+{
+    if (const auto* const bar { message.get<offline_bar_intent>() }; bar != nullptr)
+    {
+        // 닫기는 인포 바가 하지 않는다. 앱이 상태를 바꾸고 다음 frame에 짓지 않는다.
+        if (bar->close)
+            state.offline_bar_open = false;
+        else
+            ++state.retries;
+        return true;
+    }
+    return false;
+}
+
+// 세로 stack에 맞춤 항목(add_fit)으로 담는다. 높이는 폭에서 줄바꿈으로 나오므로 길이를 적지 않는다.
+[[nodiscard]] std::unique_ptr<luil::stack_element> make_status_column(const app_state& state)
+{
+    luil::stack_config column_config {};
+    column_config.spacing = 8.0f;
+    auto column { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"status-column" }, column_config) };
+    if (state.offline_bar_open)
+    {
+        luil::info_bar_config config {};
+        config.owner = u8"offline";
+        config.severity = luil::ui_severity::warning;
+        config.title = u8"오프라인";
+        config.message = u8"서버에 닿지 않는다. 바꾼 내용은 연결되면 올린다.";
+        config.action_label = u8"다시 시도";
+        config.action = luil::make_message_action(offline_bar_intent { false });
+        config.close = luil::make_message_action(offline_bar_intent { true });
+        auto bar { std::make_unique<luil::info_bar_element>(std::move(config)) };
+        // 경고(alert)는 정하지 않아도 끊고 읽는다(assertive). 덜 급한 인포 바는 polite로 낮춘다.
+        bar->set_live_region(luil::access_live::polite);
+        column->add_fit(std::move(bar));
+    }
+    return column;
+}
+</script></div>
+        <script type="text/plain" id="pre-bar" data-prelude>
+#include "luil/ui/info_bar_element.h"
+#include "luil/ui/stack_element.h"
+#include <memory>
+#include <utility>
+namespace sample {
+/*SAMPLE*/
+}
+</script>
+        <div class="callout"><i class="ci" aria-hidden="true">&#xEA74;</i><div><span class="ttl">모자라게 담으면 넘친다</span>폭이 정해지지 않은 자리(가로 stack의 자식)에서는 <code>preferred_size</code>가 답하지 않는다. 인포 바는 받은 높이보다 내용이 길면 아래로 넘쳐 그리고 자르지 않는다. 높이는 늘 그 폭의 <code>info_bar_element::measure</code>와 같게 준다.</div></div>
+
+        <h3>8. 휴대폰에서는 버튼을 손가락 크기로 키운다</h3>
+        <div class="prose"><p><code>control_size</code>가 닫기 버튼의 한 변이자 동작 버튼의 높이다. 모바일 데모는 터치 높이 <code class="free">touch_height</code>(44 논리 픽셀)를 준다. 인포 바의 최소 높이도 <code>max(40, control_size)</code>로 따라 오른다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/toasts_page.cpp:68-82" data-path="examples/mobile_demo/toasts_page.cpp" data-start="68"><script type="text/plain">
+        // 손가락으로 누르므로 단추를 터치 영역으로 키운다. 막대의 최소 높이도 따라 오른다.
+        [[nodiscard]] luil::info_bar_config make_info_bar(const luil::ui_severity severity)
+        {
+            const bar_text text { bar_text_of(severity) };
+            luil::info_bar_config bar {};
+            bar.owner = std::u8string { text.owner };
+            bar.severity = severity;
+            bar.title = std::u8string { text.title };
+            bar.message = std::u8string { text.message };
+            bar.action_label = std::u8string { text.action };
+            bar.action = luil::make_message_action(info_bar_intent { severity, false });
+            bar.close = luil::make_message_action(info_bar_intent { severity, true });
+            bar.control_size = touch_height;
+            return bar;
+        }
+</script></div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head">
+          <h2>결과 확인</h2>
+          <p class="lede">열림과 닫기, 다시 열기, 버튼이 내려가는 폭은 테스트가 잠근다.</p>
+        </header>
+        <div class="prose">
+          <p>이 문서를 쓰면서 데모를 실행해 보지는 않았다. 아래는 코드와 테스트에서 확인한 것이다.</p>
+          <ul>
+            <li>동작 버튼을 누르면 마지막 동작이 바뀌고 막대는 그대로 남는다. 경고 막대의 닫기를 누르면 그 막대와 닫기 버튼이 tree에서 사라지고 다른 막대는 남는다. 닫은 막대가 있으면 "막대 다시 열기" 버튼이 서고, 누르면 모두 돌아온다. 아래 첫째 테스트가 이 흐름을 그대로 단정한다.</li>
+            <li>페이지가 좁아지면 동작 버튼이 텍스트 아래 줄로 내려가 닫기 버튼보다 아래에 서고, 막대가 높아진다("The action button of an info bar moves under the text when the page narrows"). 경계는 아래 둘째 테스트가 잠근다. 닫기와 최소 폭 64 버튼이 있으면 막대 폭 350에서는 옆, 349에서는 아래다. 닫기가 없으면 경계가 318과 317이다.</li>
+            <li>높이는 폭이 정해진 곳에서만 답한다. 폭 제한이 없는 가로 stack에서는 <code>preferred_size</code>가 값을 답하지 않는다("An info bar answers a preferred size only when the width is known").</li>
+            <li>보조 기술은 막대를 <code>alert</code>로 읽고, 이름은 심각도 낱말로 시작해 제목과 본문이 이어진다("An info bar reads as an alert named by severity word, title, and message").</li>
+          </ul>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/demo_gallery_tests.cpp:438-471" data-path="tests/demo_gallery_tests.cpp" data-start="438"><script type="text/plain">
+TEST_CASE("Pressing a bar action records it and closing a bar removes it until it is reopened", "[demo][toasts][info-bar]")
+{
+    demo::toasts_page page {};
+    auto tree { toasts_tree(page) };
+
+    press(page, tree, bar_part(luil::ui_element_kind::info_bar_action, u8"error"));
+    tree = toasts_tree(page);
+    REQUIRE(label_text(tree, u8"info-bar-last-action") == u8"마지막 동작: 오류 막대 다시 시도");
+    // 동작은 막대를 닫지 않는다.
+    REQUIRE(tree.find(bar_part(luil::ui_element_kind::info_bar, u8"error")) != nullptr);
+
+    // 닫는 것은 앱이다. 다음 frame에 그 막대를 짓지 않고, 다른 막대는 그대로다. 다시 여는 단추가 선다.
+    press(page, tree, bar_part(luil::ui_element_kind::info_bar_close, u8"warning"));
+    tree = toasts_tree(page);
+    REQUIRE(tree.find(bar_part(luil::ui_element_kind::info_bar, u8"warning")) == nullptr);
+    REQUIRE(tree.find(bar_part(luil::ui_element_kind::info_bar_close, u8"warning")) == nullptr);
+    REQUIRE(tree.find(bar_part(luil::ui_element_kind::info_bar, u8"info")) != nullptr);
+    REQUIRE(label_text(tree, u8"info-bar-state-warning") == u8"경고 막대: 닫힘");
+    REQUIRE(label_text(tree, u8"info-bar-state-error") == u8"오류 막대: 열림");
+    REQUIRE(label_text(tree, u8"info-bar-last-action") == u8"마지막 동작: 경고 막대 닫기");
+
+    press(page, tree, bar_part(luil::ui_element_kind::info_bar_close, u8"info"));
+    tree = toasts_tree(page);
+    REQUIRE(label_text(tree, u8"info-bar-state-info") == u8"정보 막대: 닫힘");
+
+    // 다시 열면 닫았던 막대가 모두 돌아오고 단추는 사라진다.
+    press(page, tree, { demo::kind_toast_trigger, u8"info-bar-reopen" });
+    tree = toasts_tree(page);
+    for (const bar_names& bar : bar_list)
+        REQUIRE(tree.find(bar_part(luil::ui_element_kind::info_bar, bar.owner)) != nullptr);
+    REQUIRE(label_text(tree, u8"info-bar-state-warning") == u8"경고 막대: 열림");
+    REQUIRE(label_text(tree, u8"info-bar-last-action") == u8"마지막 동작: 막대 다시 열기");
+    REQUIRE(tree.find({ demo::kind_toast_trigger, u8"info-bar-reopen" }) == nullptr);
+}
+</script></div>
+        <div class="code" data-lang="cpp" data-src="tests/info_bar_element_tests.cpp:258-287" data-path="tests/info_bar_element_tests.cpp" data-start="258"><script type="text/plain">
+TEST_CASE("The action button goes below the text when the beside text width drops under 200", "[ui][info-bar][measure]")
+{
+    const luil::measure_context context { context_at(1.0f) };
+    // 닫기(24)와 동작 단추(최소 폭 64)가 오른쪽을 가져가면 글 폭은 폭에서 150을 뺀 값이다.
+    //  - 앞 38 + 가장자리 8 + 닫기 24 + 8 + 단추 64 + 글 앞 8.
+    const luil::info_bar_size beside { luil::info_bar_element::measure(actionable(), context, 350.0f) };
+    REQUIRE(beside.action_below == false);
+    REQUIRE(beside.height == Catch::Approx(luil::info_bar_minimum_height));
+
+    // 글 폭이 199이면 아래 줄이다. 글 아래 8과 단추 높이가 더해진다.
+    const luil::info_bar_size below { luil::info_bar_element::measure(actionable(), context, 349.0f) };
+    REQUIRE(below.action_below);
+    REQUIRE(below.height == Catch::Approx(2.0f * top_padding() + line_height() + 8.0f + luil::text_button_height));
+
+    // 닫기가 없으면 단추 몫이 80(8 + 64 + 8)이라 경계가 그만큼 좁은 폭으로 내려온다.
+    luil::info_bar_config sticky { actionable() };
+    sticky.close = nullptr;
+    REQUIRE(luil::info_bar_element::measure(sticky, context, 318.0f).action_below == false);
+    REQUIRE(luil::info_bar_element::measure(sticky, context, 317.0f).action_below);
+
+    // 동작 단추가 없으면 갈릴 것이 없다.
+    REQUIRE(luil::info_bar_element::measure(closable(), context, 120.0f).action_below == false);
+
+    // control_size가 단추를 키우면 아래 줄의 단추 높이도 그만큼이다.
+    luil::info_bar_config touch { actionable() };
+    touch.control_size = 44.0f;
+    const luil::info_bar_size touch_below { luil::info_bar_element::measure(touch, context, 300.0f) };
+    REQUIRE(touch_below.action_below);
+    REQUIRE(touch_below.height == Catch::Approx(2.0f * top_padding(44.0f) + line_height() + 8.0f + 44.0f));
+}
+</script></div>
+        <div class="prose"><p>인포 바가 보이지 않거나, 내용이 막대 밖 아래로 넘치거나, 닫은 뒤 다시 열 수 없으면 <a class="xref" href="c-info-bar.html#troubleshooting">인포 바 상세의 문제 해결</a>을 본다.</p></div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head">
+          <h2>다음에 볼 것</h2>
+          <p class="lede">설정 필드와 키보드·접근성의 규칙을 찾아보거나, 잠깐 보이는 알림과 창 밖 알림으로 넓힌다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="c-info-bar.html#config">인포 바 상세의 설정</a>: <code>info_bar_config</code>의 필드와 치수. <a class="xref" href="c-info-bar.html#keyboard">키보드·접근성</a>: 두 버튼의 Tab 자리와 보조 기술이 읽는 것.</li>
+            <li><a class="xref" href="c-info-bar.html#usage">사용 예</a>: 터치용으로 키우기, 버튼이 텍스트 아래로 내려가는 폭.</li>
+            <li><a class="xref" href="g-notifications-toast.html">사라지는 토스트 만들기</a>와 <a class="xref" href="g-notifications-undo.html">실행 취소 토스트 만들기</a>: 잠깐 보이고 사라지는 알림.</li>
+            <li><a class="xref" href="c-system-notification.html">시스템 알림</a>: 앱이 뒤에 있거나 꺼져 있어도 알려야 할 때.</li>
+            <li><a class="xref" href="messaging.html">스레드 경계 메시징</a>: 닫기 메시지가 logic thread에 가는 길.</li>
+          </ul>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

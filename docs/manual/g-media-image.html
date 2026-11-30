@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>이미지 읽어 그리기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — 파일·실행 파일에 실은 바이트·worker·HTTP에서 이미지를 한 번 읽어 앱 상태에 두고 image_element에 실어 그리는 법. 읽기에 실패하면 빈 이미지와 오류가 온다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-media-image">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>이미지 읽어 그리기</h1>
+      <p class="summary">이미지를 logic thread에서 한 번 읽어 앱 상태에 두고, frame마다 그 값만 <code>image_config</code>에 실어 칸에 맞춰 그린다. 다 하면 파일·내장 바이트·worker·HTTP 어느 길로 읽어도 같은 <code>image_element</code>가 그리고, 읽기에 실패하면 앱이 까닭을 텍스트로 알린다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-image.html">이미지</a> · <a class="xref" href="c-stack.html">스택</a></dd></div>
+        <div><dt>예제 소스</dt><dd><code>examples/demo/webview_page.cpp</code> · <code>examples/mobile_demo/basics_page.cpp</code> · <code>examples/demo_main.cpp</code> · <code>examples/demo/network_page.cpp</code></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="c-image.html#overview">이미지는 앱이 든 값을 그리기만 한다</a> · <a class="xref" href="threads.html">스레드 모델</a></dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head">
+          <h2>만들 것</h2>
+          <p class="lede">앱이 읽어 둔 이미지가 칸에 맞춰 그려지고, 읽지 못하면 앱이 까닭을 텍스트로 보이는 화면이다.</p>
+        </header>
+        <figure class="c-preview g-preview"><img data-preview="image" alt="해 뜨는 하늘 아래 안개 낀 산등성이와 바위 위 소나무를 담은 사진 한 장이 16:9 칸을 가득 덮어 그려진 모습" width="320" height="180"></figure>
+        <div class="prose">
+          <p>칸 안에 이미지가 비율을 지키고 전부 들어오게 놓인다(<code>image_fit::contain</code>, 기본값). 이미지를 읽는 일은 앱이 한 번 하고, <code>image_element</code>는 frame마다 받은 값을 그리기만 한다.</p>
+          <p>읽기에 실패하면 이미지가 빈 채로 온다. 빈 이미지는 아무것도 그리지 않는다. 자리 표시도 오류 아이콘도 없으므로 실패는 앱이 텍스트로 알린다.</p>
+          <p>이미지가 앱에 오는 길은 넷이다. 1·2단계가 기본 길이고, 3~5단계는 이미지가 오는 길이 다를 때 갈아 끼우는 단계다. 어느 길이든 앱 상태에 <code>ui_image</code>가 서고 그 뒤는 같다.</p>
+        </div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>이미지가 오는 길</th><th>읽는 곳</th><th>쓰는 것</th><th>단계</th></tr></thead>
+            <tbody>
+              <tr><td>디스크의 파일</td><td>logic thread (또는 worker)</td><td><code>load_image_file</code></td><td>1·2</td></tr>
+              <tr><td>실행 파일에 실은 바이트</td><td>logic thread</td><td><code>decode_image_bytes</code></td><td>3</td></tr>
+              <tr><td>큰 이미지의 섬네일</td><td>worker thread</td><td><code>load_image_file</code> + <code>image_decode_options::cancelled</code> + <code>post_app_message</code></td><td>4</td></tr>
+              <tr><td>HTTP 응답</td><td><code>http_client</code>가 자기 thread에서 이미 푼다</td><td><code>http_body::image</code></td><td>5</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">움직이는 파일은 첫 장만 온다</span>여기서 쓰는 정지 이미지 문(<code>load_image_file</code>·<code>decode_image_bytes</code>)은 GIF·WebP·APNG에서도 첫 장만 내준다. 장이 여럿인 파일을 돌리려면 <a class="xref" href="g-media-animation.html">애니메이션 이미지 돌리고 멈추기</a>를 따른다.</div></div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head">
+          <h2>준비할 것</h2>
+          <p class="lede">앱 상태에 이미지와 오류를 둘 자리, 읽을 thread, 디코드 상한을 정해 둔다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><strong>헤더.</strong> 읽는 함수·옵션·오류는 <code>luil/ui/image_decode.h</code>, 요소와 설정은 <code>luil/ui/image_element.h</code>에 있다. 4단계는 <code>luil/app/app_host.h</code>, 5단계는 <code>luil/net/http_body.h</code>도 쓴다.</li>
+            <li><strong>앱 상태.</strong> <code>luil::ui_image</code> 하나와 <code>luil::image_decode_error</code> 하나다. 이미지는 만든 뒤 바뀌지 않고 복사는 참조 공유라, logic thread가 만들어 UI thread가 그려도 새 동기화가 없다.</li>
+            <li><strong>읽는 thread.</strong> 읽기는 부르는 thread를 막는 동기 CPU 작업이다. logic thread나 worker에서 하고 UI thread에서는 하지 않는다. 창·GPU·COM apartment는 필요 없다. thread 규칙은 <a class="xref" href="threads.html">스레드 모델</a>에 있다.</li>
+            <li><strong>디코드 상한.</strong> 작은 칸에 그려도 저장된 픽셀은 줄지 않는다. 4000×3000 사진은 원본 그대로 48 MB이고 mipmap도 그만큼 만들어진다. 상한은 칸 크기 × 화면 배율 정도로 건다.</li>
+            <li><strong>칸의 크기.</strong> <code>image_element</code>는 원하는 크기를 답하지 않는다. 담는 쪽이 길이를 정한다(<a class="xref" href="c-stack.html">스택</a>의 고정 길이나 <code>add_flexible</code>).</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head">
+          <h2>단계</h2>
+          <p class="lede">파일에서 읽어 frame에 싣고, 바이트·worker·HTTP로 읽는 길을 차례로 붙인다.</p>
+        </header>
+
+        <h3>1. 파일에서 한 장 읽는다</h3>
+        <div class="prose"><p>읽는 함수에 오류 변수를 넘긴다. 데모는 앱이 시작할 때 이 함수를 한 번 부른다(<code>examples/demo_main.cpp:345</code>).</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/webview_page.cpp:206-215" data-path="examples/demo/webview_page.cpp" data-start="206"><script type="text/plain">
+    void webview_page::load_assets()
+    {
+        // 자리는 실행 파일 옆이다 — 작업 디렉터리로 찾으면 무엇으로 띄웠느냐에 따라
+        // 달라진다 (basics_page와 같은 규칙).
+        const std::filesystem::path directory { executable_directory() };
+        if (directory.empty())
+            return;
+        const std::filesystem::path path { directory / L"assets" / L"gradient.png" };
+        picture_ = luil::load_image_file(path.u8string(), { .max_width = 880, .max_height = 880 }, picture_error_);
+    }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>실패하면 빈 이미지가 오고 <code>error</code>에 까닭이 적힌다. <strong>성공은 <code>error</code>를 건드리지 않는다.</strong> 그래서 성공 여부는 <code>valid()</code>로 묻는다. 같은 오류 변수를 다시 쓰면 부르기 전에 <code>{}</code>로 비운다.</li>
+            <li>경로는 UTF-8이다. 빈 경로는 <code>path_empty</code>, NUL이 든 경로는 <code>path_invalid</code>, 없는 경로·권한·폴더는 <code>file_unreadable</code>, 이미지가 아닌 파일은 <code>unsupported_format</code>이다. 갈래(<code>kind</code>)는 코드가 읽고 <code>message</code>는 개발자가 읽는 영문 진단이다. 사람에게 보일 문장은 앱이 짓는다. 갈래 전체는 <a class="xref" href="c-image.html#config">이미지의 설정 탭</a>의 "디코딩 오류 값"에 있다.</li>
+            <li><code>max_width</code>·<code>max_height</code>는 이미지 자신의 픽셀로 거는 상한이다. 원본이 상한 안이면 그대로 두고, 크면 디코딩 때 줄여서 내준다. 늘리지는 않는다. 위 코드는 880이다.</li>
+          </ul>
+        </div>
+        <div class="prose"><p>읽는 것은 한 번이다. frame을 짓는 함수에서 "아직 없으면 읽는다"를 <code>valid()</code>로 판정하면, 읽지 못한 파일은 늘 비어 있어 frame마다 디스크와 디코더가 선다. 읽었다는 사실을 따로 기억한다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/basics_page.cpp:347-354" data-path="examples/mobile_demo/basics_page.cpp" data-start="347"><script type="text/plain">
+        // 그림은 한 번만 읽는다. frame마다 읽으면 디코딩이 매 frame 선다 (image-decode-design.md).
+        //  - `valid()`로 물으면 **읽지 못한** 바이트를 frame마다 다시 푼다. 실패도 한 번이어야
+        //    하므로 읽었다는 사실을 따로 기억한다.
+        if (picture_read_ == false)
+        {
+            picture_read_ = true;
+            picture_ = load_demo_picture(picture_error_);
+        }
+</script></div>
+        <div class="prose"><p>더 좋은 것은 파일을 고른 메시지를 받은 자리에서 한 번 읽는 것이다. 이 자리를 놓치면 생기는 증상은 <a class="xref" href="c-image.html#troubleshooting">이미지의 문제 해결 탭</a>에 있다.</p></div>
+
+        <h3>2. 읽은 이미지를 frame에 싣는다</h3>
+        <div class="prose"><p>frame을 지을 때마다 상태의 이미지를 <code>image_config</code>에 담아 <code>image_element</code>를 만든다. 이미지는 참조 공유라 config를 새로 지어도 픽셀은 복사되지 않는다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/webview_page.cpp:422-428" data-path="examples/demo/webview_page.cpp" data-start="422"><script type="text/plain">
+        else if (current != nullptr && current->key == u8"image")
+        {
+            luil::image_config picture {};
+            picture.image = picture_;
+            picture.fit = luil::image_fit::contain;
+            content = std::make_unique<luil::image_element>(luil::ui_element_id { kind_image_preview, u8"webview-image" }, std::move(picture));
+        }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>image_element</code>에는 측정 단계가 없다. 칸 크기는 담는 쪽이 정한다. <code>add_fit</code>으로 담으면 원하는 크기를 답하지 않는 자식이 0이 되어 이미지가 보이지 않으므로, 고정 길이나 <code>add_flexible</code>로 담는다.</li>
+            <li>이미지의 고유 크기가 필요하면 <code>ui_image</code>의 <code>width()</code>·<code>height()</code>로 앱이 계산한다. 이 값은 화면 배율과 무관한 이미지 자신의 픽셀이다.</li>
+            <li><code>fit</code>은 <code>contain</code>(기본)·<code>cover</code>·<code>fill</code>이다. <code>contain</code>은 전부 들어오고 남는 자리를 그리지 않는다. <code>cover</code>는 칸을 덮고 넘친 만큼 자른다. <code>fill</code>은 비율을 버리고 칸을 채운다.</li>
+            <li><code>description</code>이 비면 장식 이미지로 보고 접근 tree에서 뺀다. 보조 기술이 읽어야 하는 이미지는 채운다.</li>
+            <li>빈 이미지는 아무것도 그리지 않는다. 읽지 못했다는 사실은 앱이 <code>error</code>의 까닭을 보고 텍스트로 보인다.</li>
+          </ul>
+        </div>
+
+        <h3>3. 실행 파일에 실은 바이트로 읽는다</h3>
+        <div class="prose"><p>경로가 없는 이미지(실행 파일에 박은 이미지, 받은 바이트)는 <code>decode_image_bytes</code>로 읽는다. 상한·오류·thread 규칙은 파일 쪽과 같다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/basics_page.cpp:56-63" data-path="examples/mobile_demo/basics_page.cpp" data-start="56"><script type="text/plain">
+        // 가로는 색상, 세로는 밝기가 변하는 견본 이미지다 (앱에 실린 바이트, assets.h).
+        // fit 설정에 따른 여백과 잘림의 차이를 확인할 수 있다.
+        [[nodiscard]] luil::ui_image load_demo_picture(luil::image_decode_error& error)
+        {
+            // 그림 칸이 220 논리 픽셀이라 휴대폰 배율 3.5까지 쳐도 800이면 넉넉하다 — 480×240 원본이
+            // 그대로 들어온다.
+            return luil::decode_image_bytes(gradient_png(), { .max_width = 800, .max_height = 800 }, error);
+        }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>바이트는 빌드가 <code>cmake/embed_binary.cmake</code>로 배열에 옮겨 싣는다(<code>examples/mobile_demo/assets.h</code>가 그 배열을 <code>span</code>으로 내준다). 디코더는 안에서 복사하지 않으므로 바이트는 호출이 끝날 때까지만 살아 있으면 된다.</li>
+            <li>여러 장이 든 바이트를 정지 문으로 열면 첫 장만 온다. 애니메이션 이미지는 <code>decode_animated_image_bytes</code>다(<a class="xref" href="g-media-animation.html">애니메이션 이미지 돌리고 멈추기</a>).</li>
+          </ul>
+        </div>
+
+        <h3>4. worker thread에서 풀고, 접을 수 있게 한다</h3>
+        <div class="prose"><p>저장소에 이 꼴의 예제는 없다. 공개 헤더만으로 지은 조각이다. 큰 사진을 섬네일로 줄이는 일을 worker가 하고, 다른 이미지를 고르면 앞의 작업을 접는다.</p></div>
+        <div class="code" data-lang="cpp" data-label="worker에서 섬네일 풀기 (직접 작성)" data-compile="pre-worker"><script type="text/plain">
+// worker가 다 푼 결과다. 이미지는 불변 값이라 thread를 건너도 새 동기화가 없다.
+struct thumbnail_ready_intent
+{
+    std::u8string path {};
+    luil::ui_image image {};
+    luil::image_decode_error error {};
+};
+
+// 큰 이미지를 worker thread에서 연다. logic thread는 결과 메시지만 받는다.
+class thumbnail_worker
+{
+public:
+    explicit thumbnail_worker(luil::app_host& host)
+        : host_ { host }
+    {
+    }
+
+    ~thumbnail_worker()
+    {
+        cancel();
+    }
+
+    void start(std::u8string path)
+    {
+        // 앞의 작업을 접는다. 아래 대입이 옛 thread를 join하므로 깃발을 먼저 세운다.
+        cancel();
+        stop_ = std::make_shared<std::atomic<bool>>(false);
+        worker_ = std::jthread { [&host = host_, path = std::move(path), stop = stop_] {
+            luil::image_decode_options options { .max_width = 256, .max_height = 256 };
+            options.downscale = luil::image_downscale::high_quality;
+            // 디코딩 thread에서 불린다. 값을 읽어 답하는 것 이상을 하지 않는다.
+            options.cancelled = [stop] { return stop->load(); };
+            thumbnail_ready_intent result { .path = path };
+            result.image = luil::load_image_file(path, options, result.error);
+            // 접힌 디코딩은 빈 값과 `cancelled`다 — 알릴 것이 없다.
+            if (result.error.kind != luil::image_decode_error_kind::cancelled)
+                host.post_app_message(luil::app_message { std::move(result) });
+        } };
+    }
+
+    void cancel()
+    {
+        if (stop_ != nullptr)
+            stop_->store(true);
+    }
+
+private:
+    luil::app_host& host_;
+    std::shared_ptr<std::atomic<bool>> stop_ {};
+    std::jthread worker_ {};
+};
+</script></div>
+        <script type="text/plain" id="pre-worker" data-prelude>
+#include "luil/app/app_host.h"
+#include "luil/ui/image_decode.h"
+#include <atomic>
+#include <memory>
+#include <string>
+#include <thread>
+#include <utility>
+namespace sample {
+/*SAMPLE*/
+}
+</script>
+        <div class="prose">
+          <ul>
+            <li>갈고리(<code>cancelled</code>)는 디코딩 thread에서 불린다. 값만 읽고 던지지 않는다. 접힌 디코딩은 빈 값과 <code>cancelled</code>다. 반쪽 이미지를 주지 않는다.</li>
+            <li><code>post_app_message</code>는 어느 thread에서 불러도 된다. 앱 inbox가 차면 조용히 버려진다. 메시지를 받은 logic thread의 <code>handle</code>이 이미지를 상태에 넣고 다음 frame에 싣는다.</li>
+            <li><code>image_downscale::high_quality</code>는 크게 줄이는 섬네일에 맞는 표본이다. 출력 32줄(<code>image_downscale_cancel_rows</code>)마다 접을지를 묻는다.</li>
+          </ul>
+        </div>
+
+        <h3>5. HTTP로 받은 이미지를 그린다</h3>
+        <div class="prose"><p>HTTP 이미지는 <code>http_client</code>가 자기 thread에서 이미 풀어 준다. 앱은 요청에 상한을 걸고(첫째 코드), 답의 갈래가 이미지일 때 상태를 갱신하고(둘째 코드), 그린다(셋째 코드). 받은 <code>body.image</code>는 파일을 <code>load_animated_image_file</code>로 연 것과 같은 애니메이션 이미지 값이라 <code>animation</code> 자리에 그대로 싣는다. 값이 유효하면 앱이 재생 시계(<code>playback</code>)를 한 번 채운다. 풀지 못했으면 앱이 텍스트로 알린다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1102-1104" data-path="examples/demo_main.cpp" data-start="1102"><script type="text/plain">
+                // **밖에서 오는 그림에는 상한을 건다** (http_body.h의 그 문단).
+                // 미리 보기 칸이 커질 수 있는 만큼만 잡으면 장 수가 곱해져도 안전하다.
+                outgoing.parse.image.decode = { .max_width = 1600, .max_height = 1600 };
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/network_page.cpp:571-578" data-path="examples/demo/network_page.cpp" data-start="571"><script type="text/plain">
+        case luil::net::http_body_kind::image:
+            // 값을 채우는 것이 곧 재생의 시작이다 (image_element.h).
+            // 네트워크에서 온 gif가 여기서 그대로 돈다.
+            if (body.image.valid())
+                playback_.started = std::chrono::steady_clock::now();
+            else
+                preview_lines_.push_back(u8"그림을 풀지 못했다 — 아래 줄이 이유다.");
+            break;
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/network_page.cpp:786-792" data-path="examples/demo/network_page.cpp" data-start="786"><script type="text/plain">
+        if (has_last_ && last_.body.kind == luil::net::http_body_kind::image && last_.body.image.valid())
+        {
+            // 움직이는 그림이면 그대로 돈다 — 파일에서 읽은 것과 같은 값이라
+            // 재생 시계 하나면 된다 (image-anim-design.md).
+            column->add_flexible(std::make_unique<luil::image_element>(luil::ui_element_id { kind_network_preview, u8"image" },
+                luil::image_config { .fit = luil::image_fit::contain, .description = request_line_, .animation = last_.body.image, .playback = playback_ }));
+        }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>요청의 상한(<code>http_image_options::decode</code>)은 파일에서 읽을 때와 같은 규칙이다. 밖에서 오는 이미지에는 거의 언제나 채운다.</li>
+            <li><code>http_image_options::animated</code>가 참(기본)이면 모든 장을 푼다. 애니메이션이 필요 없는 자리는 <code>http_body::still_image()</code>를 쓴다.</li>
+            <li><code>image/svg+xml</code>은 이미지 갈래가 아니라 바이트 갈래로 온다. 앱이 <code>decode_svg_bytes</code>로 연다(<a class="xref" href="g-media-vector.html">SVG·Lottie·아틀라스 조각 그리기</a>).</li>
+            <li>요청·취소·응답 갈래 전체는 <a class="xref" href="services.html#build-http-image">HTTP로 이미지 받기</a>에 있다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head">
+          <h2>결과 확인</h2>
+          <p class="lede">칸 안의 이미지 자리와 읽기 실패의 갈래는 테스트가 잠그고 있다. 데모를 직접 돌려 보지는 않았다.</p>
+        </header>
+        <div class="prose">
+          <p>이 가이드를 쓰면서 <code>examples/demo</code>와 <code>examples/mobile_demo</code>를 실행해 보지는 않았다. 아래는 코드와 테스트로 확인한 동작이다.</p>
+          <ul>
+            <li><strong>이미지가 칸 안에 비율을 지키고 선다.</strong> 200×100 칸에 정사각 이미지를 <code>contain</code>으로 놓으면 100×100이 가운데(x = 50)에 서고, <code>cover</code>는 200×200으로 칸을 덮으며, <code>fill</code>은 칸을 그대로 채운다(<code>tests/image_element_tests.cpp</code>의 "The image destination follows the fit"). 그린 픽셀은 "An image is painted into its fitted rectangle"가 본다. 칸 가운데에는 이미지 색이, 남는 여백과 칸 밖에는 바탕이 그대로 있다.</li>
+            <li><strong>읽기 실패가 갈래로 온다.</strong> 없는 경로는 <code>file_unreadable</code>, 이미지가 아닌 파일은 <code>unsupported_format</code>, 빈 파일은 <code>file_empty</code>, 빈 경로는 <code>path_empty</code>, NUL이 든 경로는 <code>path_invalid</code>다("A path that cannot be read fails with a reason", <code>tests/image_decode_tests.cpp</code>). 잘린 PNG는 <code>incomplete_input</code>, 상한을 넘는 크기는 <code>too_many_pixels</code>다("Bytes that are not an image fail with a reason").</li>
+            <li><strong>성공은 <code>error</code>를 건드리지 않는다.</strong> "A png decodes into the pixels it encodes"가 미리 채워 둔 오류를 넘겨 읽고, 성공한 뒤에도 그 값이 그대로인지 본다.</li>
+            <li><strong>접으면 빈 이미지가 온다.</strong> 같은 테스트가 바이트 문과 파일 문 모두에서 <code>valid()</code>가 거짓이고 <code>error.kind</code>가 <code>cancelled</code>임을 잠근다.</li>
+            <li><strong>설명이 있어야 읽힌다.</strong> <code>description</code>이 있는 이미지는 역할 <code>image</code>와 그 텍스트로, 없는 이미지는 역할 <code>none</code>으로 접힌다(<code>tests/accessibility_tests.cpp</code>의 "An image reads as an image only when described").</li>
+          </ul>
+          <p>직접 돌려 볼 때는 존재하지 않는 경로로 읽어 보는 것이 빠르다. 코드대로라면 칸에는 아무것도 그려지지 않고, 앱이 <code>error</code>를 보고 적은 텍스트만 보여야 한다. 이미지가 안 보이거나 메모리가 큰 경우는 <a class="xref" href="c-image.html#troubleshooting">이미지의 문제 해결 탭</a>에서 원인을 찾는다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head">
+          <h2>다음에 볼 것</h2>
+          <p class="lede">움직이는 파일, 벡터, 클립보드, 저장으로 이어진다. 설정 표는 상세에 있다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="g-media-animation.html">애니메이션 이미지 돌리고 멈추기</a> — GIF·WebP·APNG를 움직이는 문으로 열고 재생 시계를 앱이 든다.</li>
+            <li><a class="xref" href="g-media-vector.html">SVG·Lottie·아틀라스 조각 그리기</a> — 칸의 배율대로 다시 그리는 벡터와 시트의 한 칸.</li>
+            <li><a class="xref" href="g-media-clipboard.html">클립보드로 이미지 복사하고 붙이기</a> — 읽는 쪽이 클립보드 답의 바이트가 된다.</li>
+            <li><a class="xref" href="g-media-encode.html">PNG·JPEG·WebP로 저장하기</a> — 읽은 이미지를 파일 바이트로 짓는다.</li>
+            <li><a class="xref" href="c-image.html#config">이미지의 설정</a> — 디코드 옵션 표와 상한 표, 읽고 쓰는 함수 표. <a class="xref" href="c-image.html#events">이벤트</a>에는 디코딩 결과가 오는 길이, <a class="xref" href="c-image.html#keyboard">키보드·접근성</a>에는 <code>description</code>의 규칙, <a class="xref" href="c-image.html#platforms">플랫폼</a>에는 코덱이 어디서나 같다는 표가 있다.</li>
+            <li><a class="xref" href="services.html#build-http-image">HTTP로 이미지 받기</a> — 요청에 상한을 걸고 취소하는 전체 조리법.</li>
+          </ul>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

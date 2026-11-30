@@ -1,0 +1,366 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>웹뷰에 웹 페이지 넣기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — frame에 ui_webview를 싣고 tree에 같은 id의 자리표 webview_element를 두어 앱 화면의 한 자리에 웹 페이지를 세운다. 주소는 revision으로 열고, 탭을 옮겨도 읽던 문서가 남는다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-media-webview">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>웹뷰에 웹 페이지 넣기</h1>
+      <p class="summary">frame에 <code>ui_webview</code>를 싣고 tree에 같은 id의 자리표 <code>webview_element</code>를 두어, 앱 화면의 한 자리에 웹 페이지를 세운다. 여는 것은 주소가 아니라 revision이고, 다른 탭에 다녀와도 읽던 문서가 남는다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-webview.html">웹뷰</a> · <a class="xref" href="c-panel.html">패널</a> · <a class="xref" href="c-window.html">창</a></dd></div>
+        <div><dt>예제 소스</dt><dd><code>examples/demo/webview_page.cpp</code> · <code>examples/demo/webview_page.h</code> · <code>examples/demo_main.cpp</code></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="messaging.html">스레드 경계 메시징</a></dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head">
+          <h2>만들 것</h2>
+          <p class="lede">탭 바의 HTML 탭을 고르면 본문 자리에 웹 페이지가 서고, 다른 탭에 다녀와도 읽던 문서가 그대로 남는다.</p>
+        </header>
+        <div class="prose">
+          <p>만드는 것은 <code>examples/demo</code>의 웹뷰 페이지다. 탭이 넷이다. 둘은 HTML 문서로 웹뷰가 그리고, 나머지 둘(텍스트, 이미지)은 luil의 element가 그린다. HTML 탭을 고르면 되돌이 서버가 내는 문서가 본문 자리에 서고, 텍스트 탭에 갔다 돌아와도 읽던 문서가 그대로다. 웹뷰가 서지 못하면(런타임이 없거나 CPU 렌더러다) 자리표의 안내 텍스트만 남는다.</p>
+          <p>웹 페이지는 두 부품이 나눠 맡는다. 웹뷰가 있는지, 어떤 정책으로 어느 주소를 여는지는 앱이 frame에 싣는 값이 정하고, 웹뷰가 앉을 사각형은 tree의 자리표가 정한다.</p>
+        </div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>부품</th><th>두는 곳</th><th>정하는 것</th></tr></thead>
+            <tbody>
+              <tr><td><code>ui_webview</code></td><td>매 frame의 <code>ui_frame::webviews</code></td><td>웹뷰가 있는가(수명), 프로필 폴더, 정책, 열 주소와 revision, 앵커와 층</td></tr>
+              <tr><td><code>webview_element</code> (자리표)</td><td>tree의 한 자리</td><td>웹뷰가 앉을 사각형. 웹뷰가 서지 못했을 때 보이는 안내 텍스트</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <p>페이지의 픽셀은 OS의 웹뷰(Windows는 WebView2, macOS·iOS는 WKWebView)가 그린다. luil은 그 위에 그리지 못한다. 층과 구멍의 규칙은 <a class="xref" href="c-webview.html#overview">웹뷰 — 개요</a>에 있다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head">
+          <h2>준비할 것</h2>
+          <p class="lede">앱 상태에 프로필 폴더와 revision을 두고, 헤더와 플랫폼의 조건을 확인한다.</p>
+        </header>
+        <div class="prose">
+          <p>데모의 웹뷰 페이지가 앱 상태로 드는 값이다. 웹뷰 자체는 상태에 없다. 앱은 어떤 웹뷰를 어떻게 열지만 적고, 살아 있는 컨트롤러는 UI thread의 웹뷰 호스트가 든다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/webview_page.h:111-116,130-132" data-path="examples/demo/webview_page.h" data-start="111"><script type="text/plain">
+        std::vector<tab> tabs_ {};
+        std::u8string selected_ { u8"doc" };
+        std::u8string base_url_ {};
+        std::u8string user_data_folder_ {};
+        std::u8string requested_url_ {};
+        std::uint64_t navigate_revision_ { 0 };
+⋯@130
+        // 브라우저 프로세스가 죽은 횟수다. 웹뷰의 id에 붙여 **다른 웹뷰로** 다시 싣는다 —
+        // 목록에서 뺐다가 다시 싣는 것과 같은 일을 한 frame에 한다 (webview.h).
+        unsigned generation_ { 0 };
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>앱 상태에는 탭 목록과 선택한 탭, 프로필 폴더(<code>user_data_folder_</code>), 열 주소(<code>requested_url_</code>)와 그 revision(<code>navigate_revision_</code>), 브라우저가 죽은 횟수(<code>generation_</code>)가 든다. 그 밖의 값(정책 스위치, 층)은 필요할 때 더한다.</li>
+            <li>헤더는 <code>luil/app/webview.h</code>(<code>ui_webview</code>·<code>webview_policy</code>·<code>webview_event</code>)와 <code>luil/ui/webview_element.h</code>(자리표)다. 이 가이드의 발췌가 쓰는 <code>luil::win32::ui_webview</code>는 옛 경로 <code>luil/win32/webview.h</code>의 별칭이고, 형식은 네임스페이스 <code>luil</code>로 옮겼다. 데모는 옛 이름을 쓴다.</li>
+            <li>Windows는 WebView2 런타임(Evergreen, build 2210 이상)과 <code>LUIL_ENABLE_WEBVIEW</code>를 켠 구성, Direct3D 렌더러가 있어야 선다. macOS·iOS는 늘 들어간다. Android에는 웹뷰 호스트가 없다. 표는 <a class="xref" href="c-webview.html#platforms">웹뷰 — 플랫폼</a>에 있다.</li>
+            <li>웹뷰가 앱에 알리는 일(항해 끝, 실패, 프로세스 죽음)은 앱 메시지로 와서 logic thread의 <code>handle</code>이 받는다. 이 길은 <a class="xref" href="messaging.html">스레드 경계 메시징</a>에 있다.</li>
+            <li>열 문서가 있어야 한다. 데모는 같은 프로세스의 되돌이 서버가 문서를 낸다. 예제가 인터넷이나 회사 프록시, 남의 API 사정에 흔들리지 않게 하려는 선택이다(<code>webview_page.h</code> 머리 주석). 앱이 여는 주소의 스킴은 단계 1에서 정책에 적는다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head">
+          <h2>단계</h2>
+          <p class="lede">웹뷰 값을 짓고, 같은 id의 자리표를 짓고, 탭에 따라 자리표를 넣고 빼고, 목록에는 늘 싣고, 주소는 revision으로 열고, 브라우저가 죽는 때를 받는다.</p>
+        </header>
+
+        <h3>1. frame에 실을 웹뷰를 짓는다</h3>
+        <div class="prose"><p>웹뷰의 수명·정책·명령은 <code>ui_webview</code> 하나에 모인다. 데모는 이 값을 짓는 함수를 두고, 프로필 폴더가 정해지기 전에는 값을 내지 않는다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/webview_page.cpp:237-258" data-path="examples/demo/webview_page.cpp" data-start="237"><script type="text/plain">
+    std::optional<luil::win32::ui_webview> webview_page::webview() const
+    {
+        if (user_data_folder_.empty())
+            return std::nullopt;
+
+        luil::win32::ui_webview view {};
+        view.id = webview_id();
+        view.layer = overlay_ ? luil::webview_layer::overlay : luil::webview_layer::underlay;
+        view.user_data_folder = user_data_folder_;
+        view.report_presentation = true;
+        // 되돌이 서버는 http다. 기본값(https만)으로는 열리지 않으므로 이 예제가
+        // 무엇을 여는지를 명시한다 — 목록이 곧 그 웹뷰가 갈 수 있는 곳의 전부다.
+        view.policy.allowed_schemes = { u8"http", u8"https" };
+        view.policy.open_new_windows_here = open_new_windows_here_;
+        view.navigate_revision = navigate_revision_;
+        view.navigate_url = requested_url_;
+        view.on_event = [](luil::win32::webview_event event) { return luil::app_message { webview_report_intent { std::move(event) } }; };
+        // 따로 띄운 창에 둘 때는 그 창이 앵커다. 앵커가 바뀌면 웹뷰는 새 창에 다시 서고 문서를 다시 연다.
+        if (window_open_)
+            view.anchor = std::u8string { webview_window_id };
+        return view;
+    }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><strong><code>user_data_folder</code>가 비면 웹뷰를 만들지 않는다.</strong> 실행 파일 옆 같은 기본값으로 물러서지 않는다. 보호된 자리에 설치된 앱에서 반드시 실패하기 때문이다. 데모는 사용자 데이터 폴더 아래 <code>webview</code>를 쓴다. 신뢰 경계가 다른 웹뷰는 다른 자리를 쓴다.</li>
+            <li><code>allowed_schemes</code>가 비면 <code>https</code>만 연다. 데모의 되돌이 서버는 http라 목록에 적는다. 이 목록이 곧 그 웹뷰가 갈 수 있는 곳의 전부다.</li>
+            <li><code>policy.open_new_windows_here</code>가 거짓(기본)이면 새 창 요청(<code>target=_blank</code>·<code>window.open</code>)을 막고 <code>navigation_blocked</code>로 알린다. 데모는 확인란 하나로 이 값을 켜고 끈다. 정책의 나머지 칸은 <a class="xref" href="c-webview.html#config">웹뷰 — 설정</a>에 있다.</li>
+            <li><code>report_presentation</code>을 켜면 표면이 페이지를 합성할 수 있는지가 <code>presentation_changed</code> 이벤트로 온다. 데모는 켜 둔다.</li>
+            <li>보조 창에 두려면 <code>anchor</code>를 그 창의 id로 둔다. 앵커를 바꾸면 웹뷰를 다시 만들어 페이지 상태가 날아간다.</li>
+            <li><code>layer</code>는 <code>webview_layer::underlay</code>(기본)와 <code>overlay</code>다. 같은 id에서 바꾸면 페이지를 유지한 채 층만 옮긴다. 둘을 고르는 기준은 <a class="xref" href="c-webview.html#usage">웹뷰 — 사용 예</a>에 있다.</li>
+          </ul>
+        </div>
+
+        <h3>2. 같은 id의 자리표를 짓는다</h3>
+        <div class="prose"><p>자리표는 웹뷰가 앉을 자리를 tree에 만든다. 호스트가 이 element가 놓인 사각형을 읽어 웹뷰를 그 자리에 맞춘다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/webview_page.cpp:409-417" data-path="examples/demo/webview_page.cpp" data-start="409"><script type="text/plain">
+        // 웹뷰의 자리표다. 본문에 서든 떠 있는 판 안에 서든 같은 element고, 웹뷰는 이것이 배치된 자리를 따라간다.
+        //  - 위층이면 첫 페이지 픽셀이 자리표를 덮고, 아래층이면 웹뷰가 선 뒤 이 자리가 구멍으로 비워진다.
+        const auto make_slot = [this] {
+            luil::webview_config placeholder {};
+            placeholder.webview = webview_id();
+            placeholder.name = u8"문서 미리 보기";
+            placeholder.placeholder = base_url_.empty() ? u8"되돌이 서버를 기다린다" : u8"웹뷰가 서지 않았다 — 런타임이 없거나 CPU 렌더러다";
+            return std::make_unique<luil::webview_element>(luil::ui_element_id { luil::ui_element_kind::webview, webview_id() }, std::move(placeholder));
+        };
+</script></div>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">열쇠는 element id다</span>호스트는 자리표를 element id <code>{ ui_element_kind::webview, ui_webview::id }</code>로 찾는다. 헤더는 <code>webview_config::webview</code>가 가리키는 웹뷰를 정한다고 적지만, 세 호스트 모두 이 칸을 읽지 않는다(<code>src/win32/win32_window.cpp:569</code>, <code>src/macos/macos_app.mm:3611</code>, <code>src/ios/ios_app.mm:2468</code>). 칸만 맞고 id가 다르면 웹뷰가 자리를 찾지 못하고, 칸이 비어도 id가 맞으면 붙는다. 데모처럼 둘을 같은 값으로 둔다.</div></div>
+        <div class="prose">
+          <ul>
+            <li>자리표는 본문에 서든 떠 있는 판 안에 서든 같은 element다. 웹뷰는 자리표가 놓인 자리를 따라간다.</li>
+            <li>자리표는 늘 바탕과 <code>placeholder</code> 텍스트를 그린다. 위층이면 첫 페이지 픽셀이 그 위를 덮고, 아래층이면 웹뷰가 선 뒤 그 자리가 구멍으로 비워진다. 그래서 "웹뷰가 섰는가"를 되물을 상태가 필요 없다. 서면 덮이고 못 서면 남는다.</li>
+            <li><code>name</code>은 보조 기술이 읽는 영역 이름이다. 페이지 내용은 여기 없다.</li>
+          </ul>
+        </div>
+
+        <h3>3. 탭에 따라 자리표를 tree에 넣고 뺀다</h3>
+        <div class="prose"><p>데모는 HTML 탭을 골랐을 때만 본문에 자리표를 놓는다. 텍스트와 이미지 탭에서는 자리표가 tree에 없다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/webview_page.cpp:419-421" data-path="examples/demo/webview_page.cpp" data-start="419"><script type="text/plain">
+        std::unique_ptr<luil::ui_element> content {};
+        if (current != nullptr && current->path.empty() == false && floating_ == false && window_open_ == false)
+            content = make_slot();
+</script></div>
+        <div class="prose"><p>떠 있는 판 안에 둘 때는 판의 테두리 <strong>안쪽</strong>에 앉힌다. 테두리까지 덮으면 아래층의 구멍이 테두리 픽셀을 지운다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/webview_page.cpp:443-458" data-path="examples/demo/webview_page.cpp" data-start="443"><script type="text/plain">
+            // 판의 테두리 안쪽으로 한 칸 들여 자리표를 앉힌다. 자리표가 테두리까지 덮으면 아래층의 구멍이 테두리를 지운다.
+            luil::stack_config inner {};
+            inner.padding = luil::edge_insets::all(1.0f);
+            auto card { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"webview-floating-card" }, inner) };
+            luil::stack_config title_row {};
+            title_row.direction = luil::stack_direction::row;
+            title_row.padding = luil::edge_insets::symmetric(8.0f, 0.0f);
+            auto title { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"webview-floating-title-row" }, title_row) };
+            title->add_flexible(make_label(luil::ui_element_id { kind_text, u8"webview-floating-title" }, u8"떠 있는 웹뷰", 11.0f, luil::label_color_role::dim));
+            card->add(std::move(title), floating_title_height);
+            card->add_flexible(make_slot());
+            luil::panel_config surface {};
+            surface.border = [](const luil::ui_color_palette& palette) { return palette.control_border; };
+            surface.shadow = 0.5f;
+            auto panel { std::make_unique<luil::panel_element>(luil::ui_element_id { kind_card, u8"webview-floating" }, std::move(surface)) };
+            panel->set_content(std::move(card));
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>자리표가 tree에 없으면 호스트는 웹뷰를 숨기기만 한다. 페이지는 살아 있다. 목록에서 빠진 것이 아니기 때문이다(단계 4).</li>
+            <li>판 안의 <code>card</code>는 <code>stack_element</code>다. 1 논리 픽셀의 <code>padding</code>을 주고 제목 줄과 자리표(<code>add_flexible</code>)를 담는다. 판(<code>panel_element</code>)의 <code>set_content</code>가 이 카드를 테두리 안쪽 내용 칸에 넣는다.</li>
+          </ul>
+        </div>
+
+        <h3>4. 목록에는 어느 페이지에서든 싣는다</h3>
+        <div class="prose"><p>frame을 지을 때 지금 보는 페이지와 상관없이 웹뷰 값을 목록에 넣는다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:978-982" data-path="examples/demo_main.cpp" data-start="978"><script type="text/plain">
+                // 웹뷰도 어느 페이지에서든 실려 있다. 페이지를 떠났다고 목록에서
+                // 빼면 웹뷰가 사라지고 읽던 문서도 함께 사라진다 — 자리표가 없는
+                // frame에서는 그 자리가 없어 저절로 감춰질 뿐이다.
+                if (std::optional<luil::win32::ui_webview> view { webview_.webview() }; view.has_value())
+                    frame->webviews.push_back(std::move(*view));
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>목록에서 빼면 웹뷰가 사라지고 읽던 문서도 함께 사라진다. 다른 탭에 있는 동안에는 자리표만 없으므로 저절로 감춰진다.</li>
+            <li>목록에 싣는 일과 자리표를 놓는 일은 서로 다른 곳에서 한다. 앞은 frame을 짓는 곳, 뒤는 tree를 짓는 곳이다.</li>
+          </ul>
+        </div>
+
+        <h3>5. 문서는 revision을 올려서 연다</h3>
+        <div class="prose"><p>탭을 고르면 앱이 그 탭의 문서 주소를 상태에 적고 <code>navigate_revision</code>을 올린다.</p></div>
+        <div class="walk side">
+          <div class="code tall" data-lang="cpp" data-src="examples/demo/webview_page.cpp:120-136" data-path="examples/demo/webview_page.cpp" data-start="120"><script type="text/plain">
+    bool webview_page::handle(const luil::app_message& message)
+    {
+        if (const auto* const select { message.get<webview_tab_select_intent>() }; select != nullptr)
+        {
+            selected_ = select->key;
+            // 웹뷰 탭으로 왔으면 그 문서를 연다.
+            // **revision을 올리는 것이 곧 명령이다** — 주소만 바꾸면 frame이 다시
+            // 게시될 때마다 같은 주소를 다시 읽는다 (webview.h).
+            //  - 같은 주소여도 다시 연다. 페이지가 스스로 다른 곳으로 갔을 수 있고
+            //    (새 창 요청을 여기서 열면 그렇다) 탭이 말하는 문서가 그 자리에 있어야 한다.
+            if (const tab* const current { selected() }; current != nullptr && current->path.empty() == false && base_url_.empty() == false)
+            {
+                requested_url_ = base_url_ + current->path;
+                ++navigate_revision_;
+            }
+            return true;
+        }
+</script></div>
+          <ol class="walk-steps-src">
+            <li data-lines="122-124" data-title="탭 선택이 앱 메시지로 온다">탭 바의 선택이 <code>webview_tab_select_intent</code>로 logic thread의 <code>handle</code>에 온다. 선택한 탭의 키를 앱 상태에 적는다.</li>
+            <li data-lines="125-134" data-title="revision을 올리는 것이 명령이다">주소를 바꾸고 <code>navigate_revision</code>을 올린다. 다음 frame에서 호스트가 바뀐 revision을 보고 한 번 연다. 같은 주소여도 revision만 올리면 다시 연다.</li>
+          </ol>
+        </div>
+        <div class="prose">
+          <ul>
+            <li>호스트는 받은 revision과 지난번에 처리한 revision이 다를 때만 연다(<code>src/win32/webview_host.cpp:1083-1097</code>). 주소만 바꾸고 revision을 그대로 두면 열지 않는다. 매 frame 올리면 매 frame 다시 연다. 명령 하나에 한 번만 올린다.</li>
+            <li>revision이 0이면 아무 데도 가지 않는 빈 웹뷰다(<code>webview.h</code>의 주석).</li>
+            <li>웹뷰가 아직 만들어지는 중에 올린 revision은 호스트가 기억했다가 준비되면 실행한다(<code>webview_host.cpp:1043-1081</code>).</li>
+            <li>여는 자리에서 주소의 스킴을 <code>allowed_schemes</code>로 먼저 거른다. 막히면 <code>navigation_blocked</code>가 오고 열지 않는다.</li>
+          </ul>
+        </div>
+
+        <h3>6. 이벤트를 받고, 브라우저가 죽으면 다른 id로 다시 싣는다</h3>
+        <div class="prose"><p>웹뷰의 이벤트는 <code>on_event</code>가 앱 메시지로 싸서 logic thread에 넘긴다. 데모는 최근 넷을 화면에 적고, 브라우저 프로세스가 죽으면 웹뷰의 id를 바꿔 다시 세운다.</p></div>
+        <div class="walk side">
+          <div class="code tall" data-lang="cpp" data-src="examples/demo/webview_page.cpp:137-151" data-path="examples/demo/webview_page.cpp" data-start="137"><script type="text/plain">
+        if (const auto* const report { message.get<webview_report_intent>() }; report != nullptr)
+        {
+            recent_events_.insert(recent_events_.begin(), describe(report->event));
+            if (recent_events_.size() > 4)
+                recent_events_.resize(4);
+            // 브라우저 프로세스가 죽으면 그 웹뷰는 목록에서 사라진 것과 같다.
+            // 다른 id로 다시 실으면 라이브러리가 새로 세운다 (webview.h) — 같은 id를
+            // 한 frame 뺐다가 다시 싣는 것과 같은 일을 한 frame에 한다.
+            if (report->event.kind == luil::win32::webview_event_kind::browser_process_failed)
+            {
+                ++generation_;
+                ++navigate_revision_;
+            }
+            return true;
+        }
+</script></div>
+          <ol class="walk-steps-src">
+            <li data-lines="137-141" data-title="이벤트는 앱 메시지로 온다"><code>on_event</code>가 싼 <code>webview_report_intent</code>가 logic thread에 온다. 데모는 최근 넷을 화면에 적는다.</li>
+            <li data-lines="142-149" data-title="브라우저 프로세스가 죽으면">그 환경의 웹뷰가 모두 사라진다. 같은 id로는 다시 서지 않는다. id에 세대 번호를 붙여 다른 id로 싣고, revision을 올려 다시 연다.</li>
+          </ol>
+        </div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/webview_page.cpp:225-235" data-path="examples/demo/webview_page.cpp" data-start="225"><script type="text/plain">
+    std::u8string webview_page::webview_id() const
+    {
+        std::u8string id { u8"demo" };
+        if (generation_ > 0)
+        {
+            id += u8'-';
+            for (const char digit : std::to_string(generation_))
+                id.push_back(static_cast<char8_t>(digit));
+        }
+        return id;
+    }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>on_event</code>는 UI thread의 호스트가 부른다. 람다는 앱 상태를 참조로 잡지 않고 받은 <code>webview_event</code>를 메시지로 싸기만 한다. 상태를 바꾸는 곳은 logic thread의 <code>handle</code> 하나다.</li>
+            <li>웹뷰의 결정(이 주소로 가도 되는가, 새 창을 열어도 되는가)은 호스트가 정책을 보고 UI thread에서 그 자리에서 내린다. 앱은 정책을 미리 적고 결과를 이벤트로 듣는다. 이벤트 종류의 표는 <a class="xref" href="c-webview.html#events">웹뷰 — 이벤트</a>에 있다.</li>
+            <li><code>webview_id()</code>가 세대 번호를 붙인 id(<code>demo</code>, <code>demo-1</code>, …)를 낸다. 자리표를 짓는 <code>make_slot</code>도 같은 함수로 element id를 짓기 때문에, id가 바뀌면 자리표의 id도 함께 바뀐다.</li>
+            <li><code>browser_process_failed</code>는 Windows만 낸다. 렌더러 프로세스가 죽으면(<code>render_process_failed</code>) 호스트가 한 번 다시 읽고, 10초 안의 두 번째는 다시 읽지 않는다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head">
+          <h2>결과 확인</h2>
+          <p class="lede">이 설명서를 쓰면서 앱을 돌려 보지는 않았다. 아래는 저장소의 테스트가 잠근 값과 코드에서 읽은 동작이다.</p>
+        </header>
+        <div class="prose"><p>자리표는 웹뷰의 id를 element id의 <code>owner</code>로 든다. 이 테스트가 그 짝을 잠근다.</p></div>
+        <div class="code" data-lang="cpp" data-src="tests/webview_element_tests.cpp:102-109" data-path="tests/webview_element_tests.cpp" data-start="102"><script type="text/plain">
+TEST_CASE("A webview placeholder keeps the id its owner names", "[ui][webview]")
+{
+    // 자리표와 수명이 만나는 값 하나다 — owner가 곧 ui_webview::id다.
+    const webview_element element { placeholder_id(u8"docs"), webview_config { .webview = u8"docs" } };
+    REQUIRE(element.id().kind == ui_element_kind::webview);
+    REQUIRE(element.id().owner == u8"docs");
+    REQUIRE(element.config().webview == u8"docs");
+}
+</script></div>
+        <div class="prose"><p>호스트가 자리와 구멍을 정하는 규칙은 함수 하나로 나와 있고, 두 테스트가 보이는 때와 가려진 때를 잠근다.</p></div>
+        <div class="code" data-lang="cpp" data-src="tests/webview_layout_tests.cpp:18-42" data-path="tests/webview_layout_tests.cpp" data-start="18"><script type="text/plain">
+TEST_CASE("A visible webview takes its bounds and punches a hole", "[win32][webview]")
+{
+    const auto layout { plan_webview_layout(rect_f { 100.0f, 80.0f, 300.0f, 220.0f }, 800, 600, false, 1.0f) };
+    REQUIRE(layout.x == 100);
+    REQUIRE(layout.y == 80);
+    REQUIRE(layout.width == 300);
+    REQUIRE(layout.height == 220);
+    REQUIRE(layout.punch_hole());
+}
+
+TEST_CASE("An occluded webview keeps its place and stops punching", "[win32][webview]")
+{
+    // 자리를 흔들면 페이지가 리플로를 한 번 더 한다.
+    // 웹뷰 visual은 우리 아래에 있어 덮이기만 하므로 바뀌는 것은 구멍뿐이다.
+    const rect_f bounds { 100.0f, 80.0f, 300.0f, 220.0f };
+    const auto shown { plan_webview_layout(bounds, 800, 600, false, 1.0f) };
+    const auto covered { plan_webview_layout(bounds, 800, 600, true, 1.0f) };
+
+    REQUIRE(covered.x == shown.x);
+    REQUIRE(covered.y == shown.y);
+    REQUIRE(covered.width == shown.width);
+    REQUIRE(covered.height == shown.height);
+    REQUIRE(shown.punch_hole());
+    REQUIRE(covered.punch_hole() == false);
+}
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><strong>자리표</strong>: 받은 사각형을 그대로 가진다(<code>tests/webview_element_tests.cpp:44-53</code>). 레이아웃된 배율을 기억하고 0 이하는 1로 본다(<code>:55-68</code>). 눌림을 가로막고 Tab 자리이며(<code>:70-78</code>), 포커스 가둠이 아니다(<code>:80-88</code>). 보조 기술에는 이름 있는 <code>group</code>으로 읽힌다(<code>:90-100</code>).</li>
+            <li><strong>구멍과 가림</strong>(<code>tests/webview_layout_tests.cpp</code>): 보이는 아래층 웹뷰는 자리를 받고 구멍을 뚫는다. 가려지면 자리는 지키고 구멍만 멈춘다. 위층은 구멍 없이 입력을 받고, 가려지면 보이지 않는다(<code>:44-59</code>). 자리표가 tree에 없으면 자리가 없다(<code>:10-16</code>). 창보다 큰 자리는 client로 자르고, 통째로 밖이면 자리가 없다(<code>:61-79</code>). 네 변을 따로 반올림한다(<code>:81-91</code>).</li>
+            <li><strong>만들지 못했을 때</strong>: 웹뷰를 세우지 못하면 <code>creation_failed</code>를 웹뷰마다 한 번 낸다. 목록에서 뺐다가 다시 실으면 다시 시도한다(<code>tests/webview_failure_tests.cpp:110-152</code>, Windows 전용 테스트).</li>
+            <li><strong>코드에서 읽은 것</strong>(테스트가 잠그지 않았다): revision이 바뀔 때만 연다(<code>src/win32/webview_host.cpp:1083-1097</code>, macOS는 <code>src/macos/webview_host.mm:542-544</code>). 설계 문서는 macOS 27.2에서 데모의 웹뷰 페이지로 위층·아래층 전환, 탭을 오가며 숨고 다시 서는 것, 페이지에서 앱으로 오는 메시지를 확인했다고 적는다(<code>docs/webview-composition-design.md:223</code>). 이 문서를 쓰며 직접 돌려 본 것은 아니다.</li>
+          </ul>
+        </div>
+        <div class="prose">
+          <p>앱에서 확인하려면 HTML 탭을 고른 뒤 텍스트 탭에 갔다 돌아와 보고, 읽던 문서가 처음으로 돌아가지 않는지 본다. 자리표의 안내 텍스트만 보이거나, 페이지가 다시 읽히거나, 판의 테두리가 지워지면 <a class="xref" href="c-webview.html#troubleshooting">웹뷰 — 문제 해결</a>에서 원인과 해결을 찾는다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head">
+          <h2>다음에 볼 것</h2>
+          <p class="lede">페이지와 JSON을 주고받는 가이드로 이어지고, 설정과 이벤트 표는 상세에 있다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="g-media-bridge.html">웹 페이지와 JSON 주고받기</a> — 서 있는 웹뷰에 앱과 페이지 사이의 다리를 잇는다.</li>
+            <li><a class="xref" href="g-media-native-video.html">네이티브 비디오 표면 붙이기</a> — OS가 그리는 비디오 표면도 웹뷰처럼 tree의 자리만 잡는다.</li>
+            <li><a class="xref" href="c-webview.html#config">웹뷰 — 설정</a> · <a class="xref" href="c-webview.html#events">이벤트</a> · <a class="xref" href="c-webview.html#keyboard">키보드·접근성</a> · <a class="xref" href="c-webview.html#platforms">플랫폼</a> — <code>ui_webview</code>와 <code>webview_policy</code>의 칸, 이벤트의 상한, 포커스, 플랫폼별 차이.</li>
+            <li><a class="xref" href="c-webview.html#usage">웹뷰 — 사용 예</a> — 따로 띄운 창에 두기와 층 고르기.</li>
+            <li><a class="xref" href="c-panel.html">패널</a> · <a class="xref" href="c-window.html">창</a> — 자리표를 담는 판과 보조 창의 앵커.</li>
+            <li><a class="xref" href="rendering.html#s2">그리기와 렌더러 — 층 순서와 웹뷰 구멍</a> — 구멍이 그리기에서 어떻게 나는지.</li>
+          </ul>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

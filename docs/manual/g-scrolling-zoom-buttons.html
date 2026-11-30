@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>줌 뷰에 확대 버튼과 축 맞춤 버튼 달기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — 줌 뷰 옆에 zoom_controls_element의 축소·확대·맞춤 버튼 줄을 달고, zoom_fit_actions로 폭 맞춤·높이 맞춤 버튼을 직접 만드는 순서.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-scrolling-zoom-buttons">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>줌 뷰에 확대 버튼과 축 맞춤 버튼 달기</h1>
+      <p class="summary">줌 뷰 옆에 축소·배율 텍스트·확대·맞춤 버튼 줄(<code>zoom_controls_element</code>)을 달고, 폭 맞춤·높이 맞춤 버튼 둘은 <code>zoom_fit_actions</code>로 직접 만든다. 버튼은 보기와 같은 설정을 받아 같은 메시지를 낸다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-zoom-view.html">줌 뷰</a> · <a class="xref" href="c-button.html">버튼</a> · <a class="xref" href="c-stack.html">스택</a></dd></div>
+        <div><dt>예제 소스</dt><dd><code>examples/demo/zoom_page.cpp</code></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="g-scrolling-zoom.html">줌 뷰로 도면 확대 보기 만들기</a></dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head"><h2>만들 것</h2><p class="lede">도면 확대 보기 위에 버튼 한 줄이 선다. 눌러서 확대하고 축소하고, 도면 전체나 한 축에 맞춘다.</p></header>
+        <div class="prose">
+          <p>데모의 도면 페이지에 있는 버튼 줄이다. 왼쪽부터 축소, 지금 배율, 확대, 맞춤이 한 덩어리(<code>zoom_controls_element</code>)로 서고, 그 옆에 앱이 만든 폭 맞춤과 높이 맞춤 버튼이 선다.</p>
+          <ul>
+            <li><strong>축소·확대.</strong> 보기 가운데 기준으로 1/1.2배, 1.2배다. 최소 배율이나 최대 배율에 닿으면 그 버튼이 꺼진다.</li>
+            <li><strong>배율 텍스트.</strong> 지금 배율을 반올림한 백분율이다 (예: "150%").</li>
+            <li><strong>맞춤.</strong> 도면 전체가 여백 16 논리 픽셀을 남기고 창에 든다. 배율은 100%를 넘기지 않는다.</li>
+            <li><strong>폭 맞춤·높이 맞춤.</strong> 도면의 폭이나 높이를 창에 맞춘다. 맞추지 않는 축은 지금 창 가운데에 있는 도면 자리를 지키므로 읽던 자리가 그대로다. 데모는 맞춘 배율의 상한을 5배로 둔다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head"><h2>준비할 것</h2><p class="lede">줌 뷰를 먼저 세우고, 버튼에 줄 설정과 보기의 크기를 한 곳에서 구한다.</p></header>
+        <ul>
+          <li><strong>줌 뷰.</strong> <a class="xref" href="g-scrolling-zoom.html">줌 뷰로 도면 확대 보기 만들기</a>를 끝낸 상태다. 상태에서 설정을 짓는 함수(<code>config()</code>)와 보기의 논리 크기(<code>viewport_</code>)가 있다.</li>
+          <li><strong>경계와 두 factory.</strong> 맞춤 버튼은 설정에 <code>content_bounds</code>가 있을 때만 선다. <code>zoom_by</code>와 <code>pan_by</code>가 둘 다 있어야 켜진다. 맞춤 메시지가 <code>zoom_by</code> 다음 <code>pan_by</code> 두 개이기 때문이다.</li>
+          <li><strong>버튼과 줄.</strong> 축 맞춤 버튼은 <code>text_button_element</code>로, 줄은 가로 <code>stack_element</code>로 짓는다. 헤더는 <code>luil/ui/dialog_elements.h</code>와 <code>luil/ui/stack_element.h</code>다.</li>
+        </ul>
+        <div class="prose">
+          <p>설정과 도우미 함수의 필드 표는 <a class="xref" href="c-zoom-view.html#config">줌 뷰: 설정</a>에 있고, 이 가이드는 옮기지 않는다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head"><h2>단계</h2><p class="lede">버튼 줄을 담을 stack을 짓고, 확대 버튼 줄을 달고, 축 맞춤 버튼 둘을 단다.</p></header>
+
+        <h3>1. 버튼 줄을 담을 가로 stack을 짓는다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/zoom_page.cpp:126-131" data-path="examples/demo/zoom_page.cpp" data-start="126"><script type="text/plain">
+        // 축 맞춤 단추 둘이다 (image-frames-scaling-design.md). 계산은 라이브러리의 `zoom_fit_actions`이고 단추 글은 앱이 단다.
+        //  - 맞추지 않는 축은 지금 창 가운데에 있는 도면 자리를 지킨다.
+        luil::stack_config controls_config {};
+        controls_config.direction = luil::stack_direction::row;
+        controls_config.spacing = 8.0f;
+        auto controls { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"zoom-controls" }, controls_config) };
+</script></div>
+        <div class="prose">
+          <p>축소·확대·맞춤과 축 맞춤 버튼 둘을 가로(<code>stack_direction::row</code>)로 늘어놓고 간격은 8로 한다. <code>kind_layout</code>은 데모가 앱 kind로 정해 둔 값이다 (<code>examples/demo/common.h</code>). 칸 폭은 요소를 더할 때(<code>add</code>) 정한다. 맞추지 않는 축에서 도면 자리를 지키는 것은 주석대로 <code>zoom_fit_actions</code>의 계산이다.</p>
+        </div>
+
+        <h3>2. 확대 버튼 줄을 단다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/zoom_page.cpp:132-142" data-path="examples/demo/zoom_page.cpp" data-start="132"><script type="text/plain">
+        // 영어 앱은 세 칸을 채운다. 비워 두면 단추 이름이 기본 문구(축소·확대·맞춤)다.
+        // 단추 폭이 56dp로 정해져 있어 "Zoom out"은 잘린다. 모바일 데모와 같이 세 글자 안팎으로 짧게 쓴다.
+        luil::zoom_controls_config zoom_buttons { .view = config(), .viewport = viewport_ };
+        if (english_labels_)
+        {
+            zoom_buttons.decrease_label = u8"Out";
+            zoom_buttons.increase_label = u8"In";
+            zoom_buttons.fit_label = u8"Fit";
+        }
+
+        controls->add(std::make_unique<luil::zoom_controls_element>(std::move(zoom_buttons)), 244.0f);
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>zoom_controls_config::view</code>에 보기와 같은 설정(<code>config()</code>)을 준다. 버튼의 켜짐과 맞춤 계산이 이 값으로 정해진다.</li>
+            <li><code>zoom_controls_config::viewport</code>에는 <strong>보기의 논리 크기</strong>를 준다. 버튼 줄의 폭이 아니다. 맞춤 메시지가 이 창으로 계산되므로, 보기를 짓는 쪽과 같은 <code>viewport_</code>를 쓴다.</li>
+            <li>버튼의 텍스트(<code>decrease_label</code>·<code>increase_label</code>·<code>fit_label</code>)가 곧 접근 이름이다. 칸을 비우면 기본 문구(축소·확대·맞춤)다. 기본은 한국어이고, 앱이 <code>set_text_languages</code>로 언어를 정하면 그 언어를 따른다. 칸마다 따로 판정하므로 하나만 채우면 나머지는 기본 문구다.</li>
+            <li>영어 앱은 세 칸을 채운다. 버튼 폭이 56 논리 픽셀로 정해져 있어서 <code>Zoom out</code>은 잘린다고 소스 주석이 적었다. 데모는 세 글자 안팎(<code>Out</code>·<code>In</code>·<code>Fit</code>)으로 쓴다. 이 가이드는 그 언어를 앱 상태(<code>english_labels_</code>)로 바꾸는 부분을 따로 다루지 않는다.</li>
+            <li>줄의 자연 폭은 버튼 56·텍스트 64·간격 4 논리 픽셀이라 네 칸이면 244다. 데모가 그 폭을 준다. 맞춤 버튼이 서지 않으면(경계가 없으면) 세 칸이라 184다. 줄에 준 폭이 더 좁으면 칸을 비율대로 줄인다.</li>
+            <li>이미 맞춘 상태에서 맞춤 버튼을 누르면 빈 목록이라 아무 메시지도 가지 않는다.</li>
+          </ul>
+        </div>
+
+        <h3>3. 축 맞춤 버튼 둘을 단다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/zoom_page.cpp:143-150" data-path="examples/demo/zoom_page.cpp" data-start="143"><script type="text/plain">
+        const auto fit_button = [this](std::u8string owner, std::u8string text, const luil::zoom_fit axis) {
+            auto button { std::make_unique<luil::text_button_element>(luil::ui_element_id { kind_layout, std::move(owner) }, luil::text_button_config { .text = std::move(text) }) };
+            button->set_action(
+                luil::ui_trigger::left_click, [view = config(), viewport = viewport_, axis](const luil::ui_action_context&) { return luil::zoom_fit_actions(view, viewport, 16.0f, 5.0f, axis); });
+            return button;
+        };
+        controls->add(fit_button(u8"zoom-fit-width", u8"폭 맞춤", luil::zoom_fit::width), 72.0f);
+        controls->add(fit_button(u8"zoom-fit-height", u8"높이 맞춤", luil::zoom_fit::height), 80.0f);
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>계산은 라이브러리의 <code>zoom_fit_actions</code>이고 버튼의 텍스트는 앱이 단다. 버튼은 왼쪽 클릭에서 <code>zoom_fit_actions(view, viewport, 16.0f, 5.0f, axis)</code>의 결과를 돌려준다. 여백 16, 맞춘 배율의 상한 5, 축은 <code>zoom_fit::width</code> 또는 <code>zoom_fit::height</code>다 (<code>zoom_fit::whole</code>이 맞춤 버튼의 도면 전체 맞춤이다).</li>
+            <li>결과는 <code>zoom_by</code> 다음 <code>pan_by</code>, 두 메시지다. 가운데 기준으로 먼저 키우면 원점도 비율만큼 움직이므로, 이동은 그 뒤 원점과의 차이만큼이다. 앱은 두 메시지를 온 순서대로 지금 상태에 적용한다. 설정이나 두 factory가 없거나 이미 그 상태면 빈 목록이다.</li>
+            <li>맞추지 않는 축은 지금 창 가운데에 있는 도면 자리를 지킨다. 폭 맞춤은 세로 위치를, 높이 맞춤은 가로 위치를 그대로 둔다.</li>
+            <li>버튼은 짓는 때의 설정 사본(<code>view = config()</code>)과 <code>viewport_</code>를 쥔다. 상태가 바뀌면 앱이 tree를 다시 지으므로 버튼도 새 설정으로 새로 선다.</li>
+            <li>맞출 축의 창이 여백의 두 배 이하이면 그 축의 맞춤은 지금 상태 그대로다. 폭 맞춤은 높이가 낮은 창에서도 선다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head"><h2>결과 확인</h2><p class="lede">버튼을 눌러 어떤 메시지가 가고 상태가 어떻게 바뀌는지 본다. 아래 동작은 저장소의 테스트가 잠근다.</p></header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>해 볼 것</th><th>보여야 하는 것</th><th>잠근 테스트</th></tr></thead>
+            <tbody>
+              <tr><td>경계를 준 설정으로 버튼 줄을 짓는다</td><td>자식이 넷이다 — 축소, 배율 텍스트, 확대, 맞춤. 경계를 빼면 셋이다</td><td><code>tests/zoom_view_tests.cpp</code>의 "Zoom controls fit and keyboard zero send ordered current-state requests"</td></tr>
+              <tr><td>배율 2·원점 { 10, 20 }·경계 400×200인 보기(창 240×240, 여백 20)에서 맞춤을 보조 기술의 Invoke로 누른다</td><td>메시지가 둘이다. 차례로 적용하면 0.5배, 원점 { −100, −50 }이다</td><td>같은 테스트</td></tr>
+              <tr><td>폭 100×높이 400 경계, 창 240×240, 여백 20, 상한 4에서 폭 맞춤의 <code>zoom_fit_actions</code>를 부른다</td><td><code>zoom_by(2)</code> 다음 <code>pan_by({ −40, 0 })</code>이다. 적용하면 2배, 원점 { −100, −100 }이고, 한 번 더 부르면 빈 목록이다</td><td>"Fit actions reach the fitted state through zoom then pan"</td></tr>
+              <tr><td>같은 경계에서 폭 맞춤과 높이 맞춤을 부른다</td><td>맞추지 않는 축은 읽던 자리가 그대로다. 폭 맞춤은 높이가 여백의 두 배보다 낮은 창에서도 서고, 전체 맞춤과 높이 맞춤은 서지 않는다</td><td>"Fitting the width or the height keeps the reading place on the other axis"</td></tr>
+              <tr><td>버튼의 텍스트를 비우거나 채운 줄의 이름을 읽는다</td><td>기본 문구는 "축소"·"확대"·"맞춤"이다. 앱이 채운 칸만 바뀐다. 경계가 없으면 맞춤 칸을 채워도 버튼이 늘지 않는다</td><td>"Zoom control buttons are named in the default language and the app can name each of them" · "Zoom controls without content bounds leave the fit label unused and keep the other buttons named"</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/zoom_view_tests.cpp:840-862" data-path="tests/zoom_view_tests.cpp" data-start="840"><script type="text/plain">
+TEST_CASE("Fit actions reach the fitted state through zoom then pan", "[zoom][fit]")
+{
+    auto settings { config() };
+    settings.content_bounds = luil::rect_f { 0.0f, 0.0f, 100.0f, 400.0f };
+    // 가로가 가운데에서 벗어나 있다. 가운데 기준 확대가 원점을 (-60, -100)으로 옮긴 뒤, 남은 가로 -40만큼 민다.
+    settings.origin = { -30.0f, -50.0f };
+    const luil::zoom_point viewport { 240.0f, 240.0f };
+    const auto actions { luil::zoom_fit_actions(settings, viewport, 20.0f, 4.0f, luil::zoom_fit::width) };
+    REQUIRE(actions.size() == 2u);
+    REQUIRE(read(actions[0]).factor == 2.0f);
+    REQUIRE(read(actions[1]).delta == luil::zoom_point { -40.0f, 0.0f });
+    const auto zoomed { luil::zoom_about(settings, viewport, read(actions[0]).factor, read(actions[0]).anchor) };
+    settings.zoom = zoomed.zoom;
+    settings.origin = zoomed.origin;
+    const auto moved { luil::pan_by(settings, viewport, read(actions[1]).delta) };
+    REQUIRE(moved.zoom == 2.0f);
+    REQUIRE(moved.origin == luil::zoom_point { -100.0f, -100.0f });
+
+    // 이미 그 상태면 할 일이 없다. 경계나 메시지가 없어도 그렇다.
+    settings.origin = moved.origin;
+    REQUIRE(luil::zoom_fit_actions(settings, viewport, 20.0f, 4.0f, luil::zoom_fit::width).empty());
+    settings.pan_by = {};
+    REQUIRE(luil::zoom_fit_actions(settings, viewport, 20.0f, 4.0f, luil::zoom_fit::height).empty());
+</script></div>
+        <div class="prose">
+          <p>이 문서를 쓰며 위 테스트를 돌려 보지는 않았다. 안 되면 <a class="xref" href="c-zoom-view.html#troubleshooting">줌 뷰: 문제 해결</a>의 "맞춤 버튼이 없거나 맞춤이 어긋난다"를 본다. 맞춤은 경계가 있어야 서고, 어긋나면 버튼에 준 창이 보기의 실제 논리 크기와 다르거나 버튼 줄의 폭을 줬을 수 있다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head"><h2>다음에 볼 것</h2><p class="lede">같은 맞춤을 쓰는 두 번 탭과 회전 버튼, 설정 표로 이어진다.</p></header>
+        <ul>
+          <li><a class="xref" href="g-scrolling-zoom.html">줌 뷰로 도면 확대 보기 만들기</a> — 이 버튼 줄이 기대는 상태와 도우미.</li>
+          <li><a class="xref" href="g-scrolling-rotate.html">줌 뷰에서 도면 돌리기</a> — 같은 방식으로 회전 버튼을 단다.</li>
+          <li><a class="xref" href="g-scrolling-pages.html">줌 뷰로 쪽 보기 만들기</a> — 두 번 탭이 같은 맞춤 계산(<code>zoom_fit_actions</code>)을 쓴다.</li>
+          <li><a class="xref" href="c-zoom-view.html#config">줌 뷰: 설정</a> — 도우미 함수와 버튼 설정의 표.</li>
+          <li><a class="xref" href="c-zoom-view.html#keyboard">줌 뷰: 키보드·접근성</a> — <kbd>0</kbd> 키도 같은 맞춤이다. 버튼의 접근 이름은 거기 있다.</li>
+          <li><a class="xref" href="c-button.html">버튼</a> — 축 맞춤 버튼처럼 앱이 다는 버튼의 설정.</li>
+        </ul>
+      </section>
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

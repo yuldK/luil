@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>줌 뷰에서 도면 돌리기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — 줌 뷰의 rotate_by로 두 손가락·키·버튼이 도면을 돌리게 한다. 앱이 각도를 들고 돌린 경계를 주며, 내용 요소가 스스로 돌려 그리는 순서.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-scrolling-rotate">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>줌 뷰에서 도면 돌리기</h1>
+      <p class="summary">도면을 두 손가락·키·버튼으로 돌린다. 줌 뷰는 "이만큼 돌리자"(<code>rotate_by</code>)만 알리고, 앱이 각도를 들고 돌린 경계를 주며, 내용 요소가 스스로 돌려 그린다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-zoom-view.html">줌 뷰</a> · <a class="xref" href="c-button.html">버튼</a></dd></div>
+        <div><dt>예제 소스</dt><dd><code>examples/demo/zoom_page.h</code> · <code>examples/demo/zoom_page.cpp</code></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="g-scrolling-zoom.html">줌 뷰로 도면 확대 보기 만들기</a></dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head"><h2>만들 것</h2><p class="lede">데모의 도면 페이지가 돈다. 격자는 도면과 함께 돌고, 노드는 자리만 돌아 글자가 선 채로 있다.</p></header>
+        <div class="prose">
+          <p>도면은 세 가지 길로 돈다. 같은 <code>rotate_by</code> 메시지를 보내므로 앱이 받는 쪽은 하나다.</p>
+          <ul>
+            <li><strong>두 손가락.</strong> 핀치와 함께 온다. 두 접촉이 이은 선이 쌓아 돈 각도가 문턱 6°(<code>minimum_rotation_angle</code>)에 닿으면 회전이 선다.</li>
+            <li><strong>키.</strong> 보기에 포커스가 있을 때 <kbd>Shift</kbd>+<kbd>←</kbd>·<kbd>→</kbd>는 한 걸음(기본 15°)씩, <kbd>Shift</kbd>+<kbd>Home</kbd>은 0도로 돌아온다.</li>
+            <li><strong>버튼.</strong> −15°, +15°, 0° 버튼과 "회전 N°" 텍스트가 선다.</li>
+          </ul>
+          <p>각도는 시계 방향이 양수이고 (−180, 180]로 접힌다. 회전 중에도 확대와 이동은 그대로 된다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head"><h2>준비할 것</h2><p class="lede">줌 뷰와 도면 요소를 먼저 세운다. 내용을 돌려 그리는 일은 줌 뷰가 아니라 앱의 요소가 한다.</p></header>
+        <ul>
+          <li><strong>줌 뷰.</strong> <a class="xref" href="g-scrolling-zoom.html">줌 뷰로 도면 확대 보기 만들기</a>를 끝낸 상태다. 앱 상태의 <code>zoom_view_state</code>가 각도(<code>rotation</code>)를 함께 들고 있다.</li>
+          <li><strong>도면 요소.</strong> <code>ui_element</code>를 상속해 <code>arrange</code>와 <code>draw</code>를 재정의한 앱의 요소다. 데모의 <code>diagram</code>이 그렇다. 격자는 <code>draw_context</code>의 Skia 캔버스로 긋는다.</li>
+          <li><strong>도면 경계.</strong> 돌리지 않은 도면 전체의 경계(내용 좌표, 가운데가 원점)다. 데모는 <code>page_bounds</code>다.</li>
+        </ul>
+        <div class="prose">
+          <p>헤더는 <code>luil/ui/zoom_view_element.h</code>다. 설정 필드(<code>rotate_by</code>·<code>rotation</code>·<code>rotation_step</code>)와 도우미 함수(<code>rotate_about</code>·<code>rotate_point</code>·<code>rotated_bounds</code>)의 표는 <a class="xref" href="c-zoom-view.html#config">줌 뷰: 설정</a>에 있다.</p>
+        </div>
+        <div class="callout key"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">보기는 내용을 돌려 주지 않는다</span>보기는 내용 요소에 위치와 배율만 준다. 각도는 보기가 레이아웃·그리기에 쓰지 않고 <code>state()</code>와 <kbd>Shift</kbd>+<kbd>Home</kbd>(0도 복귀)이 읽을 뿐이다. 돌려 그리기는 내용 요소가, 돌린 경계는 앱이 <code>rotated_bounds</code>로 보기에 준다.</div></div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head"><h2>단계</h2><p class="lede">회전 메시지와 각도를 설정에 달고, 지금 상태에 적용하고, 내용 요소가 돌려 그리게 하고, 버튼을 단다.</p></header>
+
+        <h3>1. 회전 메시지와 각도를 설정에 단다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/zoom_page.h:20-25" data-path="examples/demo/zoom_page.h" data-start="20"><script type="text/plain">
+    // 도면을 `degrees`만큼 돌리자는 메시지다. 두 손가락, Shift+←/→/Home, 단추가 같은 것을 보낸다.
+    struct rotate_intent
+    {
+        float degrees { 0.0f };
+        luil::zoom_point anchor {};
+    };
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/zoom_page.cpp:89,93-94" data-path="examples/demo/zoom_page.cpp" data-start="89"><script type="text/plain">
+            .content_bounds = luil::rotated_bounds(page_bounds, state_.rotation),
+⋯@93
+            .rotate_by = [](const float degrees, const luil::zoom_point anchor) { return luil::make_app_action(rotate_intent { degrees, anchor }); },
+            .rotation = state_.rotation,
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>메시지 <code>rotate_intent</code>는 돌릴 각도(<code>degrees</code>)와 기준점(<code>anchor</code>)을 싣는다. 두 손가락·키·버튼이 같은 것을 보낸다.</li>
+            <li><code>rotate_by</code>를 주면 두 손가락 회전과 <kbd>Shift</kbd>+<kbd>←</kbd>·<kbd>→</kbd>·<kbd>Home</kbd> 키가 선다. 비워 두면 회전이 없고, 핀치는 확대·이동만 하며, <kbd>Shift</kbd>+화살표는 이동으로 남는다. 두 손가락의 기준점은 두 접촉의 가운데이고, 키와 버튼은 창 가운데(<code>{}</code>)다.</li>
+            <li><code>rotation</code>에는 앱이 든 지금 각도를 준다. 보기는 이 값으로 키의 0도 복귀를 계산한다.</li>
+            <li><code>content_bounds</code>에는 돌리지 않은 경계를 지금 각도로 돌린 상자(<code>rotated_bounds</code>)를 준다. 각도가 바뀌면 상자도 바뀌므로(90°면 가로세로가 바뀐다) 앱이 frame마다 새로 준다.</li>
+            <li>두 손가락 회전은 핀치처럼 두 접촉이 같은 보기에 있어야 하고, 두 접촉의 간격이 24 논리 픽셀 이상일 때만 각도를 센다. 문턱 6°에 닿으면 쌓은 합 전체를 한 번에 보내고, 그 뒤는 이벤트마다 그 이벤트의 각도만 보낸다.</li>
+            <li>키 한 번의 각도(<code>rotation_step</code>)는 기본 15이고 (0, 180] 안이어야 한다. <kbd>Ctrl</kbd>·<kbd>Alt</kbd>·<kbd>Meta</kbd>와 함께 누른 키는 앱 단축키로 남는다.</li>
+          </ul>
+        </div>
+
+        <h3>2. 지금 상태에 회전을 적용하고 경계를 다시 다듬는다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/zoom_page.cpp:106-107,120" data-path="examples/demo/zoom_page.cpp" data-start="106"><script type="text/plain">
+        else if (const auto* const rotate { message.get<rotate_intent>() }; rotate != nullptr)
+            state_ = luil::rotate_about(config(), viewport_, rotate->degrees, rotate->anchor);
+⋯@120
+        state_ = luil::zoom_about(config(), viewport_, 1.0f, {});
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>rotate_about</code>은 기준점 아래의 내용을 두고 돌린다. 원점은 <code>origin' = anchor − R(degrees)(anchor − origin)</code>로 움직이고 각도는 접은 합이다. 배율과 지금 각도에 상관없이 기준점 아래의 내용은 제자리다. 0도(360의 배수)와 유한하지 않은 각도·기준점은 지금 상태를 돌려준다.</li>
+            <li><strong>경계를 다듬지 않는다.</strong> 각도가 바뀌면 돌린 경계도 바뀌므로, 새 각도로 지은 설정으로 <code>zoom_about(config, viewport, 1.0f, {})</code>을 다시 불러 다듬는다. 데모는 짓기 전의 그 한 줄(<a class="xref" href="g-scrolling-zoom.html">줌 뷰로 도면 확대 보기 만들기</a>의 4단계)이 한다.</li>
+          </ul>
+        </div>
+
+        <h3>3. 내용 요소가 돌려 그린다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/zoom_page.cpp:15-16,39-54" data-path="examples/demo/zoom_page.cpp" data-start="15"><script type="text/plain">
+        // 도면 전체의 경계다 (내용 좌표, 가운데가 원점). 돌리면 앱이 이것의 `rotated_bounds`를 보기에 준다.
+        const luil::rect_f page_bounds { -500.0f, -350.0f, 1000.0f, 700.0f };
+⋯@39
+            void arrange(const luil::arrange_context& context) override
+            {
+                set_bounds(context.slot);
+                scale_ = context.scale;
+                // slot은 돌린 경계의 자리다. 내용 원점의 화면 자리는 거기서 돌린 경계의 왼쪽 위를 뺀 곳이다.
+                const luil::rect_f turned { luil::rotated_bounds(page_bounds, rotation_) };
+                origin_ = { context.slot.x - turned.x * scale_, context.slot.y - turned.y * scale_ };
+                int index { 0 };
+                for (const auto& child : children())
+                {
+                    // 가운데만 돌리고 글자는 세운 채 둔다. 회전한 자리의 축 정렬 slot이라 hit test와 접근성 bounds가 그대로 맞는다.
+                    const luil::zoom_point center { luil::rotate_point({ -240.0f + index * 160.0f, index % 2 == 0 ? -70.0f : 60.0f }, rotation_) };
+                    child->arrange(context.for_child({ origin_.x + center.x * scale_ - 60.0f * scale_, origin_.y + center.y * scale_ - 30.0f * scale_, 120.0f * scale_, 60.0f * scale_ }));
+                    ++index;
+                }
+            }
+</script></div>
+        <div class="prose">
+          <p>도면 요소의 <code>arrange</code>다. slot은 돌린 경계(<code>rotated_bounds</code>)의 자리라서, 내용 원점의 화면 자리는 그 slot의 왼쪽 위에서 돌린 경계의 왼쪽 위를 뺀 곳이다. 노드는 가운데만 <code>rotate_point</code>로 돌리고 글자는 세운 채 둔다. 회전한 자리의 축 정렬 slot이라 hit test와 접근성 bounds가 그대로 맞는다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/zoom_page.cpp:55-72" data-path="examples/demo/zoom_page.cpp" data-start="55"><script type="text/plain">
+            void draw(luil::draw_context& context, const luil::interaction_snapshot& interaction) const override
+            {
+                SkPaint paint {};
+                paint.setColor(context.palette.divider);
+                paint.setStrokeWidth(scale_);
+                // 격자만 돌려 그린다: 원점을 옮기고 돌린 캔버스 위에 내용 좌표대로 긋는다.
+                context.canvas.save();
+                context.canvas.translate(origin_.x, origin_.y);
+                context.canvas.rotate(rotation_);
+                const float right { page_bounds.x + page_bounds.width };
+                const float bottom { page_bounds.y + page_bounds.height };
+                for (float x { page_bounds.x }; x <= right; x += 50.0f)
+                    context.canvas.drawLine(x * scale_, page_bounds.y * scale_, x * scale_, bottom * scale_, paint);
+                for (float y { page_bounds.y }; y <= bottom; y += 50.0f)
+                    context.canvas.drawLine(page_bounds.x * scale_, y * scale_, right * scale_, y * scale_, paint);
+                context.canvas.restore();
+                draw_children(context, interaction);
+            }
+</script></div>
+        <div class="prose">
+          <p>격자는 <code>draw</code>에서 캔버스를 돌려 긋는다. 캔버스의 원점을 내용 원점의 화면 자리로 옮기고(<code>translate</code>) 각도만큼 돌린(<code>rotate</code>) 뒤, 내용 좌표대로 선을 긋는다. 노드는 <code>draw_children</code>이 그리므로 돌지 않는다.</p>
+        </div>
+
+        <h3>4. 회전 버튼과 지금 각도를 단다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/zoom_page.cpp:157-178" data-path="examples/demo/zoom_page.cpp" data-start="157"><script type="text/plain">
+        // 회전 단추 셋과 지금 각도다. 단추는 키(Shift+←/→/Home)와 같은 `rotate_by` 메시지를 보내 UIA가 Invoke로 되풀이한다.
+        //  - 0도 복귀는 지금 각도를 되돌리는 상대 각도다. 이미 0도면 할 일이 없으므로 단추를 끈다. 켜 둔 채 빈 동작을 내면
+        //    보조 기술의 Invoke가 오류로 끝난다.
+        luil::stack_config rotation_controls_config {};
+        rotation_controls_config.direction = luil::stack_direction::row;
+        rotation_controls_config.spacing = 8.0f;
+        auto rotation_controls { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"zoom-rotation-controls" }, rotation_controls_config) };
+        const luil::zoom_view_config settings { config() };
+        const auto rotate_button = [&settings](std::u8string owner, std::u8string text, const float degrees) {
+            auto button { std::make_unique<luil::text_button_element>(luil::ui_element_id { kind_layout, std::move(owner) }, luil::text_button_config { .text = std::move(text) }) };
+            button->set_action(luil::ui_trigger::left_click, [view = settings, degrees](const luil::ui_action_context&) {
+                return std::vector<luil::input_action> { view.rotate_by(degrees, {}) };
+            });
+            button->set_enabled(degrees != 0.0f);
+            return button;
+        };
+        rotation_controls->add(rotate_button(u8"zoom-rotate-left", u8"-15°", -settings.rotation_step), 56.0f);
+        rotation_controls->add(rotate_button(u8"zoom-rotate-right", u8"+15°", settings.rotation_step), 56.0f);
+        rotation_controls->add(rotate_button(u8"zoom-rotate-reset", u8"0°", -state_.rotation), 48.0f);
+        rotation_controls->add(
+            make_label({ kind_text, u8"zoom-rotation" }, u8"회전 " + to_u8(static_cast<int>(std::lround(state_.rotation))) + u8"°", 13.0f, luil::label_color_role::primary), 120.0f);
+        column->add(std::move(rotation_controls), controls_height);
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>버튼은 키와 같은 <code>rotate_by</code>를 창 가운데 기준(<code>{}</code>)으로 보낸다. ±15°는 <code>rotation_step</code>이다. 데모는 설정의 사본(<code>settings</code>)을 버튼마다 쥐여 준다.</li>
+            <li>0도 복귀는 지금 각도를 되돌리는 상대 각도(<code>-state_.rotation</code>)다. 이미 0도면 할 일이 없으므로 버튼을 끈다(<code>set_enabled(degrees != 0.0f)</code>). 켜 둔 채 빈 동작을 내면 보조 기술의 Invoke가 오류로 끝난다는 것이 소스 주석의 이유다.</li>
+            <li>"회전 N°" 텍스트는 앱 상태의 각도를 반올림해(<code>std::lround</code>) 보인다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head"><h2>결과 확인</h2><p class="lede">버튼과 키로 돌려 보고 각도와 경계 상자를 읽는다. 아래 동작은 저장소의 테스트가 잠근다.</p></header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>해 볼 것</th><th>보여야 하는 것</th><th>잠근 테스트</th></tr></thead>
+            <tbody>
+              <tr><td>각도 170에서 20도, 또는 −350도를 돌린다</td><td>각각 −170, 180이다. (−180, 180]로 접히고 −180은 180이다</td><td><code>tests/zoom_view_tests.cpp</code>의 "Rotation is clockwise and folds into (-180, 180]"</td></tr>
+              <tr><td>원점 { 0, 0 }인 보기를 기준점 { 100, 0 }에서 90도 돌린다</td><td>원점이 { 100, −100 }이 된다. 시계 방향이라 기준점 왼쪽 100에 있던 원점이 기준점 위쪽 100으로 간다</td><td>같은 테스트</td></tr>
+              <tr><td>여러 배율·각도·기준점에서 <code>rotate_about</code>을 적용한다</td><td>기준점 아래의 내용이 제자리다. 배율은 그대로다</td><td>"Rotating about an anchor keeps the content under it in place"</td></tr>
+              <tr><td>폭 200×높이 100 경계를 90도 돌린 상자를 준 보기를 400×400 창에 arrange한다</td><td>내용의 slot이 가로세로 바뀐 100×200이고 자리는 (150, 100)이다. slot에서 돌린 경계의 왼쪽 위를 뺀 곳이 창 가운데다</td><td>"A zoom view places its content by the bounds the app gives it"</td></tr>
+              <tr><td>보기에 포커스를 두고 <kbd>Shift</kbd>+<kbd>←</kbd>, <kbd>Shift</kbd>+<kbd>→</kbd>, <kbd>Shift</kbd>+<kbd>Home</kbd>을 누른다 (지금 40도)</td><td><code>rotate_by(−15)</code>, <code>rotate_by(15)</code>, <code>rotate_by(−40)</code>이다. <kbd>Shift</kbd> 없는 화살표는 이동이고 <kbd>Ctrl</kbd>이 든 키는 오지 않는다</td><td>"Shift with a left or right arrow turns by the step and Shift Home returns to zero"</td></tr>
+              <tr><td>0도에서 <kbd>Shift</kbd>+<kbd>Home</kbd>을 누른다</td><td>키는 보기가 받고 메시지는 없다</td><td>"Shift Home at zero degrees is taken by the view and sends nothing"</td></tr>
+              <tr><td><code>rotate_by</code>를 비운 보기에서 <kbd>Shift</kbd>+<kbd>←</kbd>를 누른다</td><td>이동으로 남는다</td><td>"Without a rotation message Shift with an arrow still pans"</td></tr>
+              <tr><td>두 손가락 선을 조금씩 돌린다</td><td>쌓은 각도가 6°에 닿기 전에는 확대·이동만 나가고, 닿는 이벤트가 쌓은 합 전체를 한 번에 보낸다</td><td>"Rotation stands only after the angle adds up to the threshold and then sends it whole"</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/zoom_view_tests.cpp:935-950" data-path="tests/zoom_view_tests.cpp" data-start="935"><script type="text/plain">
+TEST_CASE("Rotation is clockwise and folds into (-180, 180]", "[zoom][rotate]")
+{
+    const luil::zoom_point viewport { 400.0f, 400.0f };
+    auto settings { rotating_config(170.0f) };
+    REQUIRE(luil::rotate_about(settings, viewport, 20.0f, {}).rotation == Catch::Approx(-170.0f));
+    // 170 - 350 = -180은 180으로 접는다.
+    REQUIRE(luil::rotate_about(settings, viewport, -350.0f, {}).rotation == 180.0f);
+    settings.rotation = 0.0f;
+    REQUIRE(luil::rotate_about(settings, viewport, 180.0f, {}).rotation == 180.0f);
+    REQUIRE(luil::rotate_about(settings, viewport, -180.0f, {}).rotation == 180.0f);
+    REQUIRE(luil::rotate_about(settings, viewport, 90.0f, {}).rotation == 90.0f);
+    REQUIRE(luil::rotate_about(settings, viewport, -90.0f, {}).rotation == -90.0f);
+    // 시계 방향이다: 기준점 왼쪽 100에 있던 원점이 기준점 위쪽 100으로 간다.
+    const luil::zoom_view_state turned { luil::rotate_about(settings, viewport, 90.0f, { 100.0f, 0.0f }) };
+    REQUIRE(turned.origin == luil::zoom_point { 100.0f, -100.0f });
+}
+</script></div>
+        <div class="prose">
+          <p>이 문서를 쓰며 위 테스트를 돌려 보지는 않았다. 실제 터치 장치에서 두 손가락 회전을 해 본 것도 아니다. 안 되면 <a class="xref" href="c-zoom-view.html#troubleshooting">줌 뷰: 문제 해결</a>의 "돌려도 그림이 그대로이거나, 돌린 뒤 가장자리 밖으로 나간다"를 본다. 내용 요소가 각도를 받아 스스로 돌려 그리는지, <code>content_bounds</code>를 돌려 주었는지, 회전 뒤 새 경계로 다듬었는지를 순서대로 본다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head"><h2>다음에 볼 것</h2><p class="lede">같은 보기에 쪽 넘기기를 더하는 가이드와 줌 뷰의 참조 탭으로 이어진다.</p></header>
+        <ul>
+          <li><a class="xref" href="g-scrolling-pages.html">줌 뷰로 쪽 보기 만들기</a> — 쪽을 넘기면 각도를 0으로 세우고 다시 맞춘다.</li>
+          <li><a class="xref" href="g-scrolling-zoom-buttons.html">줌 뷰에 확대 버튼과 축 맞춤 버튼 달기</a> — 같은 방식의 버튼 줄.</li>
+          <li><a class="xref" href="c-zoom-view.html#events">줌 뷰: 이벤트</a> — 핀치가 <code>pan_by</code>, <code>zoom_by</code>, <code>rotate_by</code> 순서로 가는 길.</li>
+          <li><a class="xref" href="c-zoom-view.html#keyboard">줌 뷰: 키보드·접근성</a> — 회전 키 표. 보조 기술은 이동과 회전을 내걸지 않는다.</li>
+          <li><a class="xref" href="input.html#s8">입력과 포커스: 터치의 탭·쓸기·길게 누르기</a> — 터치 제스처의 공통 규칙.</li>
+          <li><a class="xref" href="c-ink-canvas.html">잉크 캔버스</a> — 확대한 화면 위에 펜으로 그리는 내용 요소.</li>
+        </ul>
+      </section>
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

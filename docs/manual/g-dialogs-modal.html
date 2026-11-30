@@ -1,0 +1,390 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>내용을 직접 짓는 다이얼로그 만들기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — modal_host_element에 앱이 지은 내용을 넣어, 입력 칸이 든 다이얼로그나 Enter로 되돌릴 수 없는 일을 하는 다이얼로그를 만드는 법.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-dialogs-modal">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>내용을 직접 짓는 다이얼로그 만들기</h1>
+      <p class="summary"><code>make_message_box</code>가 못 하는 다이얼로그는 <code>modal_host_element</code>에 앱이 지은 내용을 넣어 만든다. 다 하면 "보관함으로 옮기기" 다이얼로그가 열리고, 뒤 화면은 막히고, Tab은 안에서만 돌고, Enter가 옮기기를 누른다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-dialog.html">다이얼로그</a> · <a class="xref" href="c-button.html">버튼</a> · <a class="xref" href="c-label.html">레이블</a> · <a class="xref" href="c-stack.html">스택</a> · <a class="xref" href="c-panel.html">패널</a></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="g-dialogs-box.html">확인 다이얼로그 만들기</a> · <a class="xref" href="ui-tree.html">불변 UI tree</a></dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head">
+          <h2>만들 것</h2>
+          <p class="lede">여는 버튼을 누르면 화면 가운데에 다이얼로그가 뜨고, 확인하면 앱의 카운터가 오르고 닫힌다.</p>
+        </header>
+        <div class="prose">
+          <p>다이얼로그는 안내 텍스트 한 줄과 오른쪽에 붙은 버튼 둘(취소, 옮기기)이다. 높이는 내용에서 나오고, 폭은 360 논리 픽셀이다. 좁은 화면에서는 자리 − 32로 줄어든다. 뜨는 순간 포커스가 "옮기기"에 서고, Enter가 그 버튼을 누른다. Esc와 바깥 누름은 취소와 같은 결과로 닫는다. 닫으면 포커스가 여는 버튼으로 돌아온다.</p>
+          <p>이 가이드의 코드는 저장소의 데모나 예제에 없다. <code>modal_host_element</code>를 직접 쓰는 앱 코드는 테스트에만 있어서, 쓰는 설정을 모두 모은 최소 예를 손으로 썼다. 아래 코드는 모두 공개 헤더에 대고 컴파일해 확인했다. 돌려 보지는 않았다.</p>
+        </div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>사용자가 하는 것</th><th>결과</th><th>앱의 메시지</th></tr></thead>
+            <tbody>
+              <tr><td>"옮기기"를 누른다 · 포커스가 선 채 Enter</td><td>카운터가 오르고 닫힌다</td><td><code class="free">archive_dialog_intent { false, true }</code></td></tr>
+              <tr><td>"취소"를 누른다 · Esc · 바깥을 누른다</td><td>닫힌다</td><td><code class="free">archive_dialog_intent { false, false }</code></td></tr>
+              <tr><td>여는 버튼을 누른다</td><td>열린다</td><td><code class="free">archive_dialog_intent { true, false }</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout key"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">host는 막기·가둠·Esc만 맡는다</span>내용은 앱이 짓는다. host는 뒤 화면의 누름을 scrim으로 막고, Tab을 안에 가두고, Esc를 받는다. 열려 있는지, 무엇을 닫는 계기로 삼는지, 옮긴 자리는 모두 앱 상태와 앱이 단 액션이다.</div></div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head">
+          <h2>준비할 것</h2>
+          <p class="lede">헤더, 앱 상태, 확인 칸이 아닌 직접 지은 내용을 쓴다는 결정이 필요하다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><strong>헤더.</strong> <code>luil/ui/modal_host_element.h</code>, 내용을 짓는 <code>luil/ui/stack_element.h</code>·<code>luil/ui/label_element.h</code>·<code>luil/ui/dialog_elements.h</code>(버튼), 표면을 지정하는 <code>luil/ui/panel_element.h</code>, 담을 <code>luil/ui/root_element.h</code>다.</li>
+            <li><strong>앱 상태.</strong> 열려 있는지 하나다. 입력 칸이 있으면 칸의 값도 앱 상태다.</li>
+            <li><strong>확인 다이얼로그로 되는지 먼저 본다.</strong> 제목·본문·버튼 몇 개로 끝나면 <a class="xref" href="g-dialogs-box.html">확인 다이얼로그 만들기</a>가 더 짧다. 이 가이드는 입력 칸이 든 다이얼로그, 옮기는 다이얼로그, 되돌릴 수 없는 일을 Enter 한 번으로 하는 다이얼로그에 쓴다. 메시지 박스의 <code>destructive</code> 버튼은 Enter의 대상이 되지 않기 때문이다.</li>
+            <li><strong>알아 둘 것.</strong> 열림은 앱 상태이고 닫기는 다음 frame에 host를 짓지 않는 것이다 (<a class="xref" href="c-dialog.html#overview">다이얼로그의 개요</a>).</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head">
+          <h2>단계</h2>
+          <p class="lede">앱 상태와 메시지, <code>handle</code>, 내용, host의 설정, 여는 버튼 순서로 만든다.</p>
+        </header>
+
+        <h3>1. 앱 상태와 메시지를 정한다</h3>
+        <div class="code" data-lang="cpp" data-label="앱 상태와 메시지 (직접 작성)" data-compile="pre-modal-state"><script type="text/plain">
+constexpr luil::ui_element_kind kind_text { luil::application_element_kind(0) };
+constexpr luil::ui_element_kind kind_layout { luil::application_element_kind(1) };
+constexpr luil::ui_element_kind kind_archive_open { luil::application_element_kind(2) };
+constexpr luil::ui_element_kind kind_archive_cancel { luil::application_element_kind(3) };
+constexpr luil::ui_element_kind kind_archive_confirm { luil::application_element_kind(4) };
+
+// 다이얼로그를 열거나 닫는다. 값이 절대 값이라 같은 메시지가 두 번 와도 결과가 같다.
+struct archive_dialog_intent
+{
+    bool open { false };
+    bool confirmed { false };
+};
+
+// 열림은 앱 상태다. host는 이 값을 받아 그 frame에 설 뿐이다.
+struct app_state
+{
+    bool archive_open { false };
+    int archived { 0 };
+};
+</script></div>
+        <script type="text/plain" id="pre-modal-state" data-prelude>
+#include "luil/ui/dialog_elements.h"
+#include "luil/ui/label_element.h"
+#include "luil/ui/modal_host_element.h"
+#include "luil/ui/panel_element.h"
+#include "luil/ui/root_element.h"
+#include "luil/ui/stack_element.h"
+#include <memory>
+#include <utility>
+namespace sample {
+/*SAMPLE*/
+}
+</script>
+        <div class="prose">
+          <p>kind 다섯은 앱이 정하는 element 정체성이다. 여는 버튼(<code class="free">kind_archive_open</code>)과 내용의 버튼 둘이 쓴다. 메시지 하나가 열기·취소·확인을 모두 나른다. 값이 상대 값(뒤집기)이 아니라 절대 값이라서 같은 메시지가 두 번 와도 결과가 같다.</p>
+        </div>
+
+        <h3>2. 메시지를 받아 열림을 바꾼다</h3>
+        <div class="code" data-lang="cpp" data-label="logic thread의 handle (직접 작성)" data-compile="pre-modal-decls"><script type="text/plain">
+// logic thread의 handle 갈래다. 버튼·Esc·바깥 누름이 모두 이 메시지 하나로 온다.
+bool handle(app_state& state, const luil::app_message& message)
+{
+    if (const auto* const intent { message.get<archive_dialog_intent>() }; intent != nullptr)
+    {
+        if (intent->confirmed)
+            ++state.archived;
+        state.archive_open = intent->open;
+        return true;
+    }
+    return false;
+}
+</script></div>
+        <script type="text/plain" id="pre-modal-decls" data-prelude>
+#include "luil/ui/dialog_elements.h"
+#include "luil/ui/label_element.h"
+#include "luil/ui/modal_host_element.h"
+#include "luil/ui/panel_element.h"
+#include "luil/ui/root_element.h"
+#include "luil/ui/stack_element.h"
+#include <memory>
+#include <utility>
+namespace sample {
+constexpr luil::ui_element_kind kind_text { luil::application_element_kind(0) };
+constexpr luil::ui_element_kind kind_layout { luil::application_element_kind(1) };
+constexpr luil::ui_element_kind kind_archive_open { luil::application_element_kind(2) };
+constexpr luil::ui_element_kind kind_archive_cancel { luil::application_element_kind(3) };
+constexpr luil::ui_element_kind kind_archive_confirm { luil::application_element_kind(4) };
+struct archive_dialog_intent
+{
+    bool open { false };
+    bool confirmed { false };
+};
+struct app_state
+{
+    bool archive_open { false };
+    int archived { 0 };
+};
+/*SAMPLE*/
+}
+</script>
+        <div class="prose">
+          <p>닫는 계기가 셋(버튼, Esc, 바깥 누름)이어도 앱이 받는 것은 이 메시지 하나다. 확인이면 카운터를 올리고, 어느 쪽이든 열림을 메시지가 말하는 값으로 둔다.</p>
+        </div>
+
+        <h3>3. 다이얼로그의 내용을 짓는다</h3>
+        <div class="code" data-lang="cpp" data-label="다이얼로그 본체 (직접 작성)" data-compile="pre-modal-decls"><script type="text/plain">
+// 다이얼로그 본체다. 텍스트는 폭에서 줄을 바꾸고(add_fit), 버튼 행은 오른쪽에 붙인다.
+[[nodiscard]] std::unique_ptr<luil::ui_element> make_archive_dialog()
+{
+    luil::stack_config column_config {};
+    column_config.spacing = 12.0f;
+    column_config.padding = luil::edge_insets::all(20.0f);
+    auto column { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"archive-body" }, column_config) };
+
+    luil::label_config text {};
+    text.text = u8"보관함으로 옮긴 항목은 30일 뒤에 지워진다.";
+    text.font_size = 13.0f;
+    text.color = luil::label_color_role::primary;
+    text.wrap = true;
+    column->add_fit(std::make_unique<luil::label_element>(luil::ui_element_id { kind_text, u8"archive-text" }, text));
+
+    luil::stack_config row_config {};
+    row_config.direction = luil::stack_direction::row;
+    row_config.spacing = 8.0f;
+    auto row { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"archive-buttons" }, row_config) };
+    row->add_flexible_gap();
+    auto cancel { std::make_unique<luil::text_button_element>(luil::ui_element_id { kind_archive_cancel }, luil::text_button_config { .text = u8"취소" }) };
+    cancel->set_cursor(luil::ui_cursor::hand);
+    cancel->set_action(luil::ui_trigger::left_click, luil::make_message_action(archive_dialog_intent { false, false }));
+    row->add(std::move(cancel), 88.0f);
+    // Enter의 대상(기본 버튼)이다. 가둠 안의 기본 버튼만 Enter를 받는다.
+    auto confirm { std::make_unique<luil::text_button_element>(luil::ui_element_id { kind_archive_confirm },
+        luil::text_button_config { .text = u8"옮기기", .visual = luil::text_button_visual::accent, .default_button = true }) };
+    confirm->set_cursor(luil::ui_cursor::hand);
+    confirm->set_action(luil::ui_trigger::left_click, luil::make_message_action(archive_dialog_intent { false, true }));
+    row->add(std::move(confirm), 88.0f);
+    column->add(std::move(row), luil::text_button_height);
+    return column;
+}
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>세로 stack에 안내 텍스트와 버튼 행을 담는다. 텍스트는 <code>wrap</code>을 켜고 맞춤 항목(<code>add_fit</code>)으로 담는다. 그래야 stack이 폭에서 줄을 바꾼 텍스트의 높이를 답하고, 4단계의 <code>fit_height</code>가 그 답을 쓴다.</li>
+            <li>버튼 행은 <code>add_flexible_gap</code>이 앞자리를 채워 버튼 둘을 오른쪽에 붙인다.</li>
+            <li>"옮기기"에는 <code>default_button = true</code>와 강조색(<code>accent</code>)을 준다. 가둠 안의 기본 버튼만 Enter를 받고, 강조색 채움이 그 표시다.</li>
+            <li>두 버튼이 같은 메시지 꼴을 낸다. 확인 쪽만 <code>confirmed</code>가 참이다.</li>
+          </ul>
+        </div>
+
+        <h3>4. host를 설정해 열려 있을 때만 담는다</h3>
+        <div class="code" data-lang="cpp" data-label="host 설정과 담기 (직접 작성)" data-compile="pre-modal-host"><script type="text/plain">
+// 열려 있을 때만 tree에 담는다. 닫기는 다음 frame에 짓지 않는 것이다.
+void add_archive_overlay(const app_state& state, luil::root_element& root, const float width, const float height, const float scale)
+{
+    if (state.archive_open == false)
+        return;
+    luil::modal_host_config config {};
+    config.owner = u8"archive";
+    config.name = u8"보관함으로 옮길까요";
+    config.outside = luil::make_message_action(archive_dialog_intent { false, false });
+    config.dismiss = luil::make_message_action(archive_dialog_intent { false, false });
+    config.focus_entry = luil::ui_element_id { kind_archive_confirm };
+    config.focus_return = luil::ui_element_id { kind_archive_open };
+    luil::panel_config surface {};
+    surface.background = [](const luil::ui_color_palette& palette) { return palette.surface_background; };
+    surface.corner_radius = 8.0f;
+    surface.border = [](const luil::ui_color_palette& palette) { return palette.divider; };
+    config.surface = surface;
+    config.content_width = 360.0f;
+    config.fit_height = true;
+    config.edge_margin = 16.0f;
+    auto host { std::make_unique<luil::modal_host_element>(std::move(config)) };
+    host->set_content(make_archive_dialog());
+    host->arrange({ { 0.0f, 0.0f, width, height }, scale });
+    root.add(std::move(host));
+}
+</script></div>
+        <script type="text/plain" id="pre-modal-host" data-prelude>
+#include "luil/ui/dialog_elements.h"
+#include "luil/ui/label_element.h"
+#include "luil/ui/modal_host_element.h"
+#include "luil/ui/panel_element.h"
+#include "luil/ui/root_element.h"
+#include "luil/ui/stack_element.h"
+#include <memory>
+#include <utility>
+namespace sample {
+constexpr luil::ui_element_kind kind_text { luil::application_element_kind(0) };
+constexpr luil::ui_element_kind kind_layout { luil::application_element_kind(1) };
+constexpr luil::ui_element_kind kind_archive_open { luil::application_element_kind(2) };
+constexpr luil::ui_element_kind kind_archive_cancel { luil::application_element_kind(3) };
+constexpr luil::ui_element_kind kind_archive_confirm { luil::application_element_kind(4) };
+struct archive_dialog_intent
+{
+    bool open { false };
+    bool confirmed { false };
+};
+struct app_state
+{
+    bool archive_open { false };
+    int archived { 0 };
+};
+[[nodiscard]] std::unique_ptr<luil::ui_element> make_archive_dialog();
+/*SAMPLE*/
+}
+</script>
+        <div class="prose">
+          <p>설정 줄마다 host가 하는 일이 하나씩 있다. 필드 전체와 기본값은 <a class="xref" href="c-dialog.html#config">다이얼로그의 설정</a>에 있다.</p>
+          <ul>
+            <li><code>name</code>: 화면 읽기가 뜨는 순간 말하는 이름이다. 안에 담은 텍스트와 같은 말을 적는다. 비우면 "다이얼로그"로만 들린다.</li>
+            <li><code>outside</code>·<code>dismiss</code>: 바깥 누름과 Esc가 낼 액션이다. 둘 다 취소와 같은 메시지다. 비우면 바깥 누름은 흡수만 하고, Esc는 앱으로 흘러간다.</li>
+            <li><code>focus_entry</code>·<code>focus_return</code>: 뜨는 순간 "옮기기"에 포커스가 서고(포커스 테두리 없이), 닫히면 여는 버튼으로 돌아온다(테두리와 함께). 포커스가 이기므로 <code>focus_entry</code>를 취소에 두고 확인에 <code>default_button</code>을 주면 뜨자마자 친 Enter가 취소를 누른다. 둘을 같은 버튼에 맞춘다 (<code>ui_interaction.cpp:3646-3651</code>).</li>
+            <li><code>surface</code>: 내용을 <code>panel_element</code>로 감싼다. 위 값은 <code>make_message_box</code>의 표면과 같다. 바탕 <code>surface_background</code>, 모서리 8, <code>divider</code> 테두리다.</li>
+            <li><code>content_width</code>·<code>fit_height</code>: 폭은 360이고 높이는 레이아웃 때 안쪽 내용에게 묻는다. 세로 stack은 맞춤 항목의 높이와 고정 길이를 더해 답한다. 답이 없으면 <code>content_height</code>다.</li>
+            <li><code>edge_margin</code>: 폭과 높이를 자리 − 2 × 16으로 자른다. 높이를 자르면 내용이 그 높이를 받는다.</li>
+          </ul>
+          <p>앱은 <code>make_frame</code>에서 화면 내용을 다 담은 뒤 <code class="free">add_archive_overlay</code>를 부른다. 그리기 순서로 마지막이어야 scrim이 화면 전체를 덮고, tree가 이 host를 가둠으로 고른다.</p>
+        </div>
+
+        <h3>5. 여는 버튼을 단다</h3>
+        <div class="code" data-lang="cpp" data-label="여는 버튼 (직접 작성)" data-compile="pre-modal-open"><script type="text/plain">
+// 여는 버튼이다. id의 kind가 4단계의 focus_return 값과 같아, 닫히면 포커스가 이 버튼으로 돌아온다.
+[[nodiscard]] std::unique_ptr<luil::ui_element> make_archive_open_button()
+{
+    auto open { std::make_unique<luil::text_button_element>(luil::ui_element_id { kind_archive_open }, luil::text_button_config { .text = u8"보관함으로 옮기기" }) };
+    open->set_cursor(luil::ui_cursor::hand);
+    open->set_action(luil::ui_trigger::left_click, luil::make_message_action(archive_dialog_intent { true, false }));
+    return open;
+}
+</script></div>
+        <script type="text/plain" id="pre-modal-open" data-prelude>
+#include "luil/ui/dialog_elements.h"
+#include "luil/ui/label_element.h"
+#include "luil/ui/modal_host_element.h"
+#include "luil/ui/panel_element.h"
+#include "luil/ui/root_element.h"
+#include "luil/ui/stack_element.h"
+#include <memory>
+#include <utility>
+namespace sample {
+constexpr luil::ui_element_kind kind_archive_open { luil::application_element_kind(2) };
+struct archive_dialog_intent
+{
+    bool open { false };
+    bool confirmed { false };
+};
+/*SAMPLE*/
+}
+</script>
+        <div class="prose">
+          <p>여는 버튼의 모양은 평범한 버튼이다. 데모의 여는 버튼도 같은 꼴이다 (<code>examples/demo/basics_page.cpp:409-413</code>). 이 버튼이 낸 메시지를 2단계의 <code>handle</code>이 받아 열림을 켜고, 다음 frame의 4단계 함수가 host를 짓는다.</p>
+        </div>
+        <div class="callout"><i class="ci" aria-hidden="true">&#xEA74;</i><div><span class="ttl">드래그해 옮기는 다이얼로그</span>캡션을 드래그한 양은 앱 상태 <code>offset_x</code>·<code>offset_y</code>에 쌓고 다음 frame에 다시 싣는다. host는 화면 밖으로 나가지 않게 다듬지 않는다. 다듬는 것은 앱이다. 다듬지 않으면 다음 드래그가 화면 밖 자리에서 시작한다. 캡션 바는 <code>dialog_caption_element</code>다. 만드는 법은 <a class="xref" href="g-buttons-caption.html">다이얼로그 캡션 만들기</a>에 있다.</div></div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head">
+          <h2>결과 확인</h2>
+          <p class="lede">뒤 화면의 누름이 막히는지, Tab이 안에서만 도는지, Esc와 높이가 설정대로인지로 확인한다.</p>
+        </header>
+        <div class="prose">
+          <p>이 가이드의 코드를 돌리는 테스트는 저장소에 없다. host가 하는 일은 <code>tests/modal_host_element_tests.cpp</code>와 <code>tests/ui_interaction_tests.cpp</code>가 잠근다. 아래는 그 테스트가 확인하는 것이다.</p>
+          <ol>
+            <li><strong>뒤 화면은 눌리지 않는다.</strong> 뒤의 element를 누르면 scrim(<code>modal_scrim</code>)이 받는다. 다이얼로그의 빈 자리를 눌러도 scrim으로 새지 않는다. 내용이 흡수하는 것이라 앱이 흡수 액션을 달 필요가 없다. Tab 순서에는 다이얼로그 안의 자리만 있다 (<code>modal_host_element_tests.cpp:129-162</code>, 아래 발췌).</li>
+            <li><strong>Esc는 <code>dismiss</code>를 따른다.</strong> <code>dismiss</code>가 비면 Esc를 받지 않고, 채우면 그 액션을 낸다. scrim은 진하기가 0이어도 있고 뒤를 막는다 (<code>:164-193</code>).</li>
+            <li><strong>높이는 내용이 정한다.</strong> <code>fit_height</code>면 host가 내용에게 높이를 묻는다. 폭은 <code>edge_margin</code>으로 자른 <code>content_width</code>다. 내용이 답하지 않으면 <code>content_height</code>다. 표면이 있어도 표면이 아니라 안쪽 내용에게 묻는다 (<code>:356-460</code>).</li>
+            <li><strong>표면을 켜도 자리와 흡수는 그대로다.</strong> 표면은 host와 내용 사이에 서고 같은 자리를 받는다 (<code>:234-294</code>).</li>
+            <li><strong>드래그한 자리는 앱 상태다.</strong> <code>offset_x</code>·<code>offset_y</code>를 주면 가운데에서 그만큼 밀려 선다 (<code>:92-127</code>).</li>
+            <li><strong>뜨는 순간 포커스가 서고, 닫으면 돌아온다.</strong> 이름 지은 <code>focus_entry</code>에 포커스가 서되 포커스 테두리는 그리지 않고 액션도 실행하지 않는다. 사용자가 먼저 누른 자리가 이긴다 (<code>ui_interaction_tests.cpp:2498-2590</code>). 가둠이 사라지면 <code>focus_return</code>에 이름 지은 바깥 자리로 돌아가고 이때는 테두리를 켠다. 이름을 주지 않으면 포커스는 사라진 채로 남는다 (<code>:2592-2668</code>).</li>
+          </ol>
+          <p>Enter가 "옮기기"를 누르는 것은 확인 다이얼로그에서 같은 host와 기본 버튼 규칙으로 확인한 것을 따른다 (<code>tests/basics_page_tests.cpp:204-213</code>). 이 가이드의 코드로 직접 확인한 것은 아니다. 안 되면 <a class="xref" href="c-dialog.html#troubleshooting">다이얼로그의 문제 해결</a>을 본다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/modal_host_element_tests.cpp:129-162" data-path="tests/modal_host_element_tests.cpp" data-start="129"><script type="text/plain">
+TEST_CASE("A modal host blocks the pointer and traps the focus", "[ui][modal]")
+{
+    luil::modal_host_config config {};
+    config.content_width = 100.0f;
+    config.content_height = 40.0f;
+    config.outside = make_close(u8"outside");
+
+    auto shell { std::make_unique<test_shell>(luil::ui_element_id { luil::ui_element_kind::root }) };
+    auto behind { std::make_unique<luil::panel_element>(luil::ui_element_id { kind_dialog, u8"behind" }, luil::panel_config {}) };
+    behind->set_action(luil::ui_trigger::left_click, make_close(u8"behind"));
+    shell->add(std::move(behind));
+
+    auto host { std::make_unique<luil::modal_host_element>(config) };
+    host->set_content(make_content());
+    shell->add(std::move(host));
+
+    const luil::ui_tree tree { luil::make_arranged_tree(std::move(shell), { 0.0f, 0.0f, 400.0f, 200.0f }, 1.0f) };
+
+    // 뒤의 element는 scrim이 흡수해 눌리지 않는다.
+    const luil::ui_element* const behind_hit { tree.hit_test(10.0f, 10.0f) };
+    REQUIRE(behind_hit != nullptr);
+    REQUIRE(behind_hit->id().kind == luil::ui_element_kind::modal_scrim);
+
+    // dialog의 빈 자리를 눌러도 뒤의 scrim으로 새지 않는다.
+    // 앱이 흡수 액션을 손으로 달지 않아도 host가 세운다.
+    const luil::ui_element* const body_hit { tree.hit_test(155.0f, 85.0f) };
+    REQUIRE(body_hit != nullptr);
+    REQUIRE(body_hit->id() == luil::ui_element_id { kind_dialog, u8"body" });
+
+    // Tab은 dialog 안만 돈다. scrim은 눌리지만 자리가 아니다.
+    REQUIRE(tree.focus_trap() != nullptr);
+    REQUIRE(tree.focus_trap()->id().kind == luil::ui_element_kind::modal_host);
+    REQUIRE(tree.focus_order() == std::vector<luil::ui_element_id> { luil::ui_element_id { kind_dialog, u8"confirm" } });
+}
+</script></div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head">
+          <h2>다음에 볼 것</h2>
+          <p class="lede">설정과 이벤트, 키, 캡션으로 옮기기, 확인 다이얼로그다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="c-dialog.html#config">다이얼로그의 설정</a> · <a class="xref" href="c-dialog.html#events">이벤트</a> · <a class="xref" href="c-dialog.html#keyboard">키보드·접근성</a>: <code>modal_host_config</code>의 필드, 결과가 지나가는 길, Enter와 Esc가 가는 곳.</li>
+            <li><a class="xref" href="c-dialog.html#usage">다이얼로그의 사용 예</a>: Esc나 바깥 누름으로 닫지 않는 다이얼로그, 휴대폰의 뒤로 가기와 안전 영역.</li>
+            <li><a class="xref" href="g-buttons-caption.html">다이얼로그 캡션 만들기</a>: 제목 줄을 드래그해 옮기는 다이얼로그.</li>
+            <li><a class="xref" href="g-dialogs-box.html">확인 다이얼로그 만들기</a> · <a class="xref" href="g-dialogs-box-mobile.html">휴대폰의 확인 다이얼로그 만들기</a>: 버튼 몇 개로 끝나는 확인.</li>
+            <li><a class="xref" href="g-containers-layer.html">본문 위에 판과 오버레이 겹치기</a>: root에 host를 겹쳐 담는 다른 경우.</li>
+          </ul>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

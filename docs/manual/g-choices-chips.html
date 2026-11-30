@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>토글 칩 줄 만들기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — check_style::toggle_chip으로 칩마다 따로 켜고 끄는 알약 줄을 만들고, 켜져도 폭이 변하지 않게 담는 법.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-choices-chips">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>토글 칩 줄 만들기</h1>
+      <p class="summary">칩마다 따로 켜고 끄는 알약 줄을 <code>check_style::toggle_chip</code>으로 만든다. 다 하면 칩 셋이 서로 상관없이 켜지고, 켜져도 칩의 폭이 변하지 않아 줄이 들썩이지 않는다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-chip.html">칩</a> · <a class="xref" href="c-checkbox.html">체크박스</a></dd></div>
+        <div><dt>예제 소스</dt><dd><code>examples/demo/gallery_page.cpp</code> · <code>examples/demo/gallery_page.h</code></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="g-choices-checks.html">체크박스·라디오·스위치 만들기</a></dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head">
+          <h2>만들 것</h2>
+          <p class="lede">"굵게", "기울임", "상단 고정" 칩 셋이 가로로 서고, 칩마다 따로 켜고 끈다.</p>
+        </header>
+        <figure class="c-preview g-preview"><img data-preview="chip" alt="luil이 그린 칩 셋. '안 읽음'과 '깃발'은 체크 표시가 붙고 옅은 강조 바탕에 강조색 테두리가 둘린 켜진 모양이고, '첨부'는 회색 테두리만 있는 꺼진 모양이다." width="320" height="180"></figure>
+        <div class="prose">
+          <p>그림은 같은 모양의 미리보기다. 켜진 칩은 체크 표시와 옅은 강조 바탕, 강조 테가 붙고, 꺼진 칩은 테만 있다. 폭은 켜짐과 꺼짐이 같다.</p>
+        </div>
+        <div class="callout key"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">칩은 서로를 모른다</span>칩마다 앱 상태 하나와 <code>toggle</code> 메시지 하나가 있고, 앱이 각자 뒤집는다. "하나만 켜진다"는 규칙은 칩 줄에 없다. 배타 선택이 필요하면 <a class="xref" href="c-segmented-control.html">세그먼트 컨트롤</a>이나 <a class="xref" href="c-radio-group.html">라디오 그룹</a>으로 바꾼다.</div></div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head">
+          <h2>준비할 것</h2>
+          <p class="lede">칩마다 앱 상태 <code>bool</code> 하나, 어느 칩인지 말하는 메시지, 높이 28의 가로 줄이 필요하다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><strong>앱 상태.</strong> 칩마다 켜짐 하나다. 칩은 값을 저장하지 않는다.</li>
+            <li><strong>메시지.</strong> 칩의 키를 싣는 구조체 하나다. 칩이 여럿이어도 메시지 종류는 하나다.</li>
+            <li><strong>줄.</strong> 칩을 가로 stack에 담는다. 칸의 높이는 <code>text_button_height</code>(28)다. 칩은 체크박스 줄 높이 24로 담지 않는다.</li>
+            <li><strong>헤더.</strong> <code>luil/ui/check_element.h</code>와 담을 <code>luil/ui/stack_element.h</code>다.</li>
+            <li><strong>알아 둘 것.</strong> 체크가 메시지를 내고 앱이 상태를 바꾸는 기본 흐름은 <a class="xref" href="g-choices-checks.html">체크박스·라디오·스위치 만들기</a>와 같다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head">
+          <h2>단계</h2>
+          <p class="lede">상태와 메시지, 칩을 짓는 도우미, 칩 줄, 메시지 처리의 순서로 만든다.</p>
+        </header>
+
+        <h3>1. 앱 상태와 메시지를 정한다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/gallery_page.h:89-91" data-path="examples/demo/gallery_page.h" data-start="89"><script type="text/plain">
+        bool bold_ { false };
+        bool italic_ { false };
+        bool pinned_ { true };
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/gallery_page.h:10-13" data-path="examples/demo/gallery_page.h" data-start="10"><script type="text/plain">
+    struct gallery_toggle_intent
+    {
+        std::u8string key {};
+    };
+</script></div>
+        <div class="prose">
+          <p>굵게·기울임·상단 고정이 각각 <code>bool</code> 하나다. 메시지는 어느 칩인지를 <code>key</code>로 싣는다.</p>
+        </div>
+
+        <h3>2. 칩 하나를 짓는 도우미를 만든다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/gallery_page.cpp:149-158" data-path="examples/demo/gallery_page.cpp" data-start="149"><script type="text/plain">
+        [[nodiscard]] std::unique_ptr<luil::check_element> toggle(std::u8string key, std::u8string label, const bool checked, const luil::check_style style)
+        {
+            luil::check_config config {};
+            config.owner = u8"gallery/" + key;
+            config.style = style;
+            config.label = std::move(label);
+            config.checked = checked;
+            config.toggle = luil::make_message_action(gallery_toggle_intent { std::move(key) });
+            return std::make_unique<luil::check_element>(std::move(config));
+        }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>style</code>를 인자로 받는다. 스위치와 칩이 같은 도우미를 쓴다.</li>
+            <li><code>owner</code>는 <code>u8"gallery/" + key</code>로 짓는다. 칩의 id가 <code>{ check, owner }</code>라서 칩마다 달라야 한다.</li>
+            <li>메시지에는 같은 <code>key</code>를 실어, 어느 칩이 눌렸는지 가린다.</li>
+          </ul>
+        </div>
+
+        <h3>3. 칩 줄을 짓는다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/gallery_page.cpp:362-367" data-path="examples/demo/gallery_page.cpp" data-start="362"><script type="text/plain">
+        page.begin_card(u8"토글 칩", u8"칩마다 따로 켜고 끕니다.");
+        auto toggles { row(u8"gallery/toggles") };
+        toggles->add_fit(toggle(u8"bold", u8"굵게", bold_, luil::check_style::toggle_chip));
+        toggles->add_fit(toggle(u8"italic", u8"기울임", italic_, luil::check_style::toggle_chip));
+        toggles->add_fit(toggle(u8"pinned", u8"상단 고정", pinned_, luil::check_style::toggle_chip));
+        page.add(std::move(toggles), luil::text_button_height);
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>줄은 가로 stack이다 (<code>row</code> 도우미가 간격 8의 가로 stack을 짓는다, <code>gallery_page.cpp:125-131</code>). 칩은 <code>add_fit</code>으로 담아 폭을 <code>preferred_size</code>에 맡긴다. 칸의 높이는 <code>text_button_height</code>다.</li>
+            <li>칩 폭은 왼쪽 10 + 체크 12 + 간격 6 + 텍스트 + 오른쪽 12다 (<code>src/ui/check_element.cpp:26-29</code>, <code>src/ui/check_element.cpp:308-313</code>). 체크 자리를 늘 비워 두고, 꺼지면 텍스트를 그 자리까지 합친 안쪽 폭의 가운데로 옮긴다. 그래서 줄에 맞춰 놓은 칩이 누를 때마다 들썩이지 않는다.</li>
+            <li>켜진 칩의 옅은 강조 바탕과 강조 테는 활성일 때만이다. 꺼진 칩은 테만 그린다 (<code>src/ui/check_element.cpp:36-61</code>).</li>
+          </ul>
+        </div>
+
+        <h3>4. 메시지를 받아 칩의 상태를 뒤집는다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/gallery_page.cpp:206-216" data-path="examples/demo/gallery_page.cpp" data-start="206"><script type="text/plain">
+        if (const auto* const toggle { message.get<gallery_toggle_intent>() }; toggle != nullptr)
+        {
+            if (toggle->key == u8"autosave")
+                autosave_ = !autosave_;
+            if (toggle->key == u8"bold")
+                bold_ = !bold_;
+            if (toggle->key == u8"italic")
+                italic_ = !italic_;
+            if (toggle->key == u8"pinned")
+                pinned_ = !pinned_;
+            return true;
+</script></div>
+        <div class="prose">
+          <p>logic thread의 <code>handle</code>이 <code>key</code>로 칩을 가려 그 상태만 뒤집는다. 다음 frame이 새 값으로 칩을 처음부터 다시 짓는다. <code>autosave</code> 갈래는 스위치의 것이다 (<a class="xref" href="g-choices-switch.html">즉시 적용 스위치 만들기</a>).</p>
+        </div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head">
+          <h2>결과 확인</h2>
+          <p class="lede">칩마다 따로 바뀌는지, 켜진 모양과 꺼진 모양이 갈리는지 본다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><strong>따로 켜진다.</strong> <code>tests/demo_gallery_tests.cpp:101-114</code>가 <code>gallery_toggle_intent</code>로 "bold"만 보내면 <code>gallery/bold</code>의 <code>checked</code>가 참이 되고 <code>gallery/italic</code>은 거짓 그대로인 것을 잠근다. 초기화하면 다시 꺼진다.</li>
+            <li><strong>모양과 크기.</strong> <code>tests/check_element_tests.cpp:173-203</code>가 칩의 높이가 <code>text_button_height</code>이고 표시 폭이 0인 것, 켜진 칩이 <code>button</code> 역할에 <code>checked</code>로 읽히고 <code>mixed</code>는 무시되는 것을 잠근다. 또 켜진 칩은 위 가장자리가 강조색으로 그려지고, 꺼진 칩에는 강조색이 한 픽셀도 없다.</li>
+            <li><strong>폭이 같다.</strong> <code>preferred_size</code>가 <code>checked</code>를 읽지 않는다 (<code>src/ui/check_element.cpp:308-313</code>). 켜짐과 꺼짐의 폭을 직접 재는 테스트는 저장소에 없다. 코드로 읽은 결론이다.</li>
+          </ul>
+          <p>칩이 칸만큼 늘어나거나, 줄이 칸 밖으로 넘치거나, 칩 하나만 켜지게 하고 싶으면 <a class="xref" href="c-chip.html#troubleshooting">칩의 문제 해결</a>을 본다. 데모 앱을 직접 띄워 눌러 본 것은 아니다. 위는 코드와 테스트에서 확인한 것이다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head">
+          <h2>다음에 볼 것</h2>
+          <p class="lede">데이터에서 칩 줄을 짓는 법, 설정과 키, 이어지는 가이드다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="c-chip.html#usage">칩의 사용 예</a>: 앱 데이터에서 거르기 칩 줄을 짓는 법, 칩 줄을 담는 법과 칸보다 길어질 때.</li>
+            <li><a class="xref" href="c-chip.html#config">칩의 설정</a> · <a class="xref" href="c-chip.html#keyboard">키보드·접근성</a> · <a class="xref" href="c-checkbox.html#events">체크박스의 이벤트</a>: 크기, 읽히는 역할, 누름이 메시지가 되는 길.</li>
+            <li><a class="xref" href="g-choices-toggle-button.html">서식 툴바의 토글 버튼 만들기</a>: 네모난 텍스트 버튼 모양의 토글.</li>
+            <li><a class="xref" href="g-choices-segmented.html">세그먼트 컨트롤 만들기</a>: 하나만 켜지는 가로 줄.</li>
+          </ul>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

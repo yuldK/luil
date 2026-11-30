@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>색을 설정 파일에 저장하기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — 고르는 동안의 HSV 색을 #RRGGBBAA 텍스트로 저장하고 다시 읽는 법: format_hex_color, check_hex_color, hsv_from_color의 keep 값, 16진 칸의 오류 텍스트.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-pickers-color-store">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>색을 설정 파일에 저장하기</h1>
+      <p class="summary">고르는 동안의 HSV 색을 <code>#RRGGBBAA</code> 텍스트로 쓰고 다시 읽는 함수 둘과, 16진 칸의 오류 텍스트를 짓는 함수 하나를 만든다. 같은 색은 늘 같은 텍스트가 되고, 읽을 수 없는 텍스트를 만나도 지금 색은 그대로다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-color-picker.html">컬러 피커</a></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="g-pickers-color.html">인라인 컬러 피커 만들기</a></dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head"><h2>만들 것</h2><p class="lede">저장하는 함수, 읽는 함수, 오류 텍스트를 짓는 함수, 셋이다.</p></header>
+        <div class="prose">
+          <p>세 함수가 컬러 피커의 앞뒤에서 텍스트를 맡는다.</p>
+          <ul>
+            <li><code class="free">save_color</code>는 고르는 중의 HSV를 "#3366FF80"처럼 쓴다.</li>
+            <li><code class="free">load_color</code>는 저장한 텍스트를 읽어 HSV로 돌려준다. 읽히지 않으면 지금 색을 그대로 돌려준다.</li>
+            <li><code class="free">hex_error</code>는 16진 칸의 텍스트가 색으로 읽히지 않는 까닭을 앱의 문구로 바꾼다.</li>
+          </ul>
+          <p>설정 파일을 열고 쓰는 일은 이 가이드의 몫이 아니다. 예제는 텍스트를 받고 돌려주기만 한다. 파일 코드가 그 텍스트를 나른다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head"><h2>준비할 것</h2><p class="lede">헤더 하나와, 알파를 쓰는지 정해 두는 것이다.</p></header>
+        <div class="prose">
+          <ul>
+            <li><strong>헤더.</strong> <code>luil/ui/color_space.h</code> 하나다. 색 계산은 플랫폼을 모르는 순수 함수라 창이나 host 없이 쓴다.</li>
+            <li><strong>색은 HSV로 든다.</strong> 고르는 동안의 색을 <code>hsv_color</code>(실수 넷)로 드는 앱을 전제한다 (<a class="xref" href="g-pickers-color.html">인라인 컬러 피커 만들기</a>).</li>
+            <li><strong>알파를 쓰는지 정한다.</strong> 예제는 알파를 켠 앱의 여덟 자리 텍스트다. 알파를 끈 앱은 <code>check_hex_color</code>와 <code>format_hex_color</code>의 알파 인자를 거짓으로 줘 여섯 자리로 저장한다. 읽기와 쓰기의 알파 인자를 맞춘다. 알파를 끈 쪽에서 여덟 자리 텍스트를 읽으면 <code>wrong_length</code>다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head"><h2>단계</h2><p class="lede">쓰는 함수, 읽는 함수, 오류 텍스트 함수를 차례로 만든다.</p></header>
+
+        <h3>1. 색을 텍스트로 쓴다</h3>
+        <div class="code" data-lang="cpp" data-label="색 쓰기 (직접 작성)" data-compile="pre-store"><script type="text/plain">
+    // 고르는 동안의 값(HSV 실수 넷)을 내보낼 때만 8비트로 짓는다. 같은 색은 늘 같은 텍스트다.
+    [[nodiscard]] std::u8string save_color(const luil::hsv_color value)
+    {
+        return luil::format_hex_color(luil::color_from_hsv(value), true);
+    }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>color_from_hsv</code>가 먼저 값을 범위로 자르고, 8비트 sRGB 색(<code>ui_color</code>)으로 짓는다. 채널마다 <code>lround(x * 255)</code>다.</li>
+            <li><code>format_hex_color</code>가 <code>#</code>와 대문자 여섯 자리를 쓰고, 알파 인자가 참이면 알파를 뒤에 붙인 여덟 자리다. 같은 색은 늘 같은 텍스트라 파일 비교와 테스트의 텍스트 비교가 된다.</li>
+            <li>순서는 CSS와 스타일 파일의 <code>#RRGGBBAA</code>다. <code>ui_color</code> 리터럴의 <code>0xAARRGGBB</code>와 순서가 다르다.</li>
+            <li>8비트로 짓는 것은 내보낼 때뿐이다. 앱이 들고 있는 값은 계속 HSV다.</li>
+          </ul>
+        </div>
+
+        <h3>2. 텍스트를 읽는다</h3>
+        <div class="code" data-lang="cpp" data-label="색 읽기 (직접 작성)" data-compile="pre-store"><script type="text/plain">
+    // 설정 파일에 "#RRGGBBAA"로 저장한 색을 읽는다. 읽히지 않으면 지금 값을 그대로 둔다.
+    //  - 지금 값을 keep으로 넘겨 회색·검정을 읽어도 색상(과 검정이면 채도)이 0으로 튀지 않는다.
+    [[nodiscard]] luil::hsv_color load_color(const std::u8string_view saved, const luil::hsv_color current)
+    {
+        const luil::hex_color_check check { luil::check_hex_color(saved, true) };
+        if (check.valid() == false)
+            return current;
+        return luil::hsv_from_color(*check.color, current);
+    }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>check_hex_color</code>는 앞뒤 공백을 무시하고, 앞의 <code>#</code>는 있어도 없어도 된다. 알파 인자가 참이면 3·4·6·8자리를 받는다. 짧은 꼴은 자리마다 두 번 늘린다(<code>#abc</code>는 <code>#AABBCC</code>). 알파 자리가 없으면 불투명이다.</li>
+            <li><code>valid()</code>가 거짓이면 지금 값(<code class="free">current</code>)을 그대로 돌려준다. 읽을 수 없는 파일이 앱의 색을 망가뜨리지 않는다.</li>
+            <li><code>hsv_from_color(*check.color, current)</code>의 둘째 인자가 keep이다. 회색에는 색상이, 검정에는 색상과 채도가 정해지지 않는다. 지금 값을 넘겨야 회색이나 검정을 읽어도 색상 슬라이더가 0으로 튀지 않는다.</li>
+          </ul>
+        </div>
+
+        <h3>3. 16진 칸의 오류 텍스트를 짓는다</h3>
+        <div class="code" data-lang="cpp" data-label="오류 텍스트 (직접 작성)" data-compile="pre-store"><script type="text/plain">
+    // 16진 칸의 오류 텍스트다. 문구는 앱의 말이다.
+    [[nodiscard]] std::u8string hex_error(const luil::hex_color_problem problem)
+    {
+        switch (problem)
+        {
+        case luil::hex_color_problem::none:
+        case luil::hex_color_problem::empty:
+            return {};
+        case luil::hex_color_problem::not_hex:
+            return u8"0-9와 A-F만 적어 주세요";
+        case luil::hex_color_problem::wrong_length:
+            return u8"#RGB·#RRGGBB·#RRGGBBAA 꼴로 적어 주세요";
+        }
+        return {};
+    }
+</script></div>
+        <script type="text/plain" id="pre-store" data-prelude>
+#include "luil/ui/color_space.h"
+
+#include <string>
+#include <string_view>
+
+namespace sample {
+    /*SAMPLE*/
+}
+</script>
+        <div class="prose">
+          <ul>
+            <li><code>check_hex_color(텍스트, alpha).problem</code>이 까닭을 넷 중 하나로 알려 준다. <code>none</code>, <code>empty</code>(공백뿐이거나 비었다), <code>not_hex</code>(16진 밖의 글자가 있다), <code>wrong_length</code>(자릿수가 맞지 않다)다. 16진 밖의 글자를 자릿수보다 먼저 본다.</li>
+            <li>문구는 앱의 말이다. 예제는 <code>none</code>과 <code>empty</code>에 빈 텍스트를 돌려준다. 빈 칸을 오류로 치지 않는 선택이다.</li>
+            <li>컬러 피커는 오류 문구를 그리지 않는다. <code>color_picker_hex::invalid</code>가 참이면 칸의 테두리를 오류색으로 그리고 보조 기술에 알릴 뿐이다. 문구가 필요하면 앱이 칸 곁에 레이블을 두고 이 함수의 텍스트를 싣는다.</li>
+            <li>예제의 <code>wrong_length</code> 문구는 알파를 켠 칸 기준이다. 알파를 끈 칸이면 문구를 맞춘다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head"><h2>결과 확인</h2><p class="lede">예제의 세 함수를 직접 부르는 테스트는 없다. 아래는 그 함수들이 쓰는 라이브러리 함수가 테스트로 잠긴 값이다.</p></header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>해 보는 것</th><th>나와야 하는 것</th><th>근거</th></tr></thead>
+            <tbody>
+              <tr><td>225°·0.8·1.0·0.5를 8비트로 짓는다</td><td>0x33 0x66 0xFF 0x80이다. <code>format_hex_color(…, true)</code>로 쓰면 "#3366FF80", 알파를 빼면 "#3366FF"다.</td><td><code>tests/color_space_tests.cpp:74</code>, <code>:128</code></td></tr>
+              <tr><td>"#abc"(알파 끔), "#36f8"(알파 켬)을 읽는다</td><td>"#AABBCC"와 "#3366FF88"이다. 알파를 켠 "#3366FF"는 불투명이다. 앞뒤 공백은 무시된다.</td><td><code>tests/color_space_tests.cpp:92</code>, <code>:95</code>, <code>:97</code>, <code>:99</code></td></tr>
+              <tr><td>회색(128, 128, 128)을 keep {220°, 0.8, 1.0, 1.0}으로 읽는다</td><td>색상이 220°이고 채도가 0이다. 검정은 색상 220°와 채도 0.8을 지킨다.</td><td><code>tests/color_space_tests.cpp:48</code>, <code>:53</code></td></tr>
+              <tr><td>읽을 수 없는 텍스트의 까닭을 본다</td><td>""·"   "는 <code>empty</code>, "#12G"·"#12 34"·"##123"은 <code>not_hex</code>, "#"·"#12345"는 <code>wrong_length</code>다. 알파를 끄고 읽은 "#3366FF80"도 <code>wrong_length</code>다.</td><td><code>tests/color_space_tests.cpp:105</code></td></tr>
+              <tr><td>8비트 색을 HSV로 바꿨다가 8비트로 되돌린다</td><td>같은 색이 나온다. 그래서 저장한 텍스트를 읽어 다시 저장하면 같은 색의 텍스트가 나온다. 반대 방향(HSV → 8비트 → HSV)은 약속하지 않는다.</td><td><code>include/luil/ui/color_space.h</code>의 주석은 모든 색이라고 적고, <code>tests/color_space_tests.cpp:26</code>은 채널마다 5 걸음 격자와 끝값을 확인한다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <p>예제는 <code>tools/check_samples.py</code>로 공개 헤더에 대고 컴파일되는 것만 확인했다. 설정 파일에 실제로 쓰고 읽어 본 것은 아니다.</p>
+          <p>어긋나면 <a class="xref" href="c-color-picker.html#troubleshooting">컬러 피커의 문제 해결</a>을 본다. 회색을 읽자 색상이 0으로 튀면 keep을 넘기지 않은 것이다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head"><h2>다음에 볼 것</h2><p class="lede">색 공간 함수의 전체 규칙과, 이 함수들이 쓰이는 곳이다.</p></header>
+        <ul class="hub-list">
+          <li><a href="c-color-picker.html#config"><span class="hub-t">컬러 피커의 설정</span><span class="hub-d">색 공간 함수(<code>color_space.h</code>)의 선언과 규칙이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-pickers-color.html"><span class="hub-t">인라인 컬러 피커 만들기</span><span class="hub-d">16진 칸의 확정이 같은 <code>check_hex_color</code>·<code>hsv_from_color</code>를 쓴다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-pickers-color-field.html"><span class="hub-t">색 칸과 컬러 피커 popup 만들기</span><span class="hub-d">popup을 닫을 때 초안을 확정하는 순서다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-pickers-date-store.html"><span class="hub-t">날짜를 저장하고 다시 읽기</span><span class="hub-d">날짜 쪽의 저장 텍스트(ISO)다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

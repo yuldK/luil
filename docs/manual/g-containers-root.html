@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>최상위 root 조립하기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — 창 하나의 root_element에 캡션·앱 바·본문·오버레이를 가지마다 따로 arrange해 담고 ui_tree로 감싸는 법.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-containers-root">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>최상위 root 조립하기</h1>
+      <p class="summary">창 전체를 담는 <code>root_element</code> 하나에 캡션·앱 바·본문·오버레이 가지를 담고 <code>ui_tree</code>로 감싸 frame에 싣는다. 다 하면 가지마다 자기 slot을 받았고 <code>unarranged()</code>가 빈 tree가 선다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><code>root_element</code> (상세 없음) · <a class="xref" href="c-stack.html">스택</a> · <a class="xref" href="c-title-bar.html">타이틀 바</a> · <a class="xref" href="c-app-bar.html">앱 바</a> · <a class="xref" href="c-page-transition.html">페이지 전환</a></dd></div>
+        <div><dt>예제 소스</dt><dd><code>examples/mobile_demo/app.cpp</code> · <code>examples/selected_nodes/main.cpp</code></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="layout.html#s3">arrange 계약: 부모가 slot을 준다</a></dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head"><h2>만들 것</h2><p class="lede">frame 하나의 tree를 뿌리부터 지어, 가지마다 자기 자리를 받은 채 담는다.</p></header>
+        <div class="prose">
+          <p>창 하나의 frame은 tree 하나이고, 그 뿌리가 <code>root_element</code>다. 예제 앱(<code>mobile_demo</code>)의 <code>make_frame()</code>은 뿌리에 가지를 위에서 아래로 담는다.</p>
+        </div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>가지</th><th>slot (물리 픽셀)</th><th>담는 조건</th></tr></thead>
+            <tbody>
+              <tr><td>창 캡션</td><td><code>{ 0, 0, width, 캡션 높이 }</code></td><td>플랫폼이 창 캡션을 요구할 때 (<code>current_ui_platform().window_caption</code>)</td></tr>
+              <tr><td>앱 바</td><td><code>{ 0, top, width, 앱 바 높이 }</code></td><td>늘</td></tr>
+              <tr><td>본문</td><td><code>{ 0, top, width, height − top }</code></td><td>늘. 폭 등급에 따라 한 판이나 두 판이다</td></tr>
+              <tr><td>오버레이</td><td>창 전체 <code>{ 0, 0, width, height }</code></td><td>열려 있는 것만. 예제는 다이얼로그·시트·토스트다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <p>핵심은 <code>root_element</code>가 자식을 arrange해 주지 않는다는 점이다. 담는 쪽이 가지마다 slot을 계산해 <code>arrange</code>한 뒤 담는다. 이 가이드는 그 순서를 따라 간다. stack 하나가 뿌리가 되는 짧은 길은 7단계에서 본다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head"><h2>준비할 것</h2><p class="lede">창 크기와 배율을 앱 상태로 들고 있고, frame을 짓는 함수가 있으면 된다.</p></header>
+        <div class="prose">
+          <ul>
+            <li><strong>창 크기와 배율.</strong> 앱이 <code>window_metrics</code> 메시지를 받아 둔 값이다 (예제의 <code>metrics_</code>). 받는 길은 <a class="xref" href="g-containers-width.html">창 폭 등급으로 한 판·두 판 고르기</a>의 1·2단계에 있다.</li>
+            <li><strong>frame을 짓는 자리.</strong> logic thread의 <code>make_frame()</code>이다. frame마다 tree를 새로 지으므로 가지도 매번 다시 담는다 (<a class="xref" href="ui-tree.html#s1">불변 UI tree</a>).</li>
+            <li><strong>두 가지 픽셀.</strong> config의 길이는 논리 픽셀이고 <code>arrange</code>의 slot 좌표는 물리 픽셀이다. 둘 사이를 <code>scale</code>이 잇는다 (<a class="xref" href="layout.html#s2">두 가지 픽셀</a>).</li>
+            <li>헤더는 <code>luil/ui/root_element.h</code>와 <code>luil/ui/ui_tree.h</code>다. 가지로 담는 컴포넌트의 헤더는 각자 따른다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head"><h2>단계</h2><p class="lede">크기를 읽고, root를 세우고, 가지를 하나씩 arrange해 담은 뒤, tree로 감싼다.</p></header>
+
+        <h3>1. 창 크기와 배율을 읽는다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/app.cpp:184-186" data-path="examples/mobile_demo/app.cpp" data-start="184"><script type="text/plain">
+        const float scale { metrics_.scale > 0.0f ? metrics_.scale : 1.0f };
+        const float width { metrics_.width > 0.0f ? metrics_.width : 480.0f };
+        const float height { metrics_.height > 0.0f ? metrics_.height : 800.0f };
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>크기를 아직 받지 못한 첫 frame을 위해 기본값을 둔다. 배율이 0 이하이면 1로 본다.</li>
+            <li><code>width</code>·<code>height</code>는 물리 픽셀이다. <code>window_metrics::width</code>의 주석이 "앱이 배치할 자리의 크기(물리 픽셀)"라고 적는다.</li>
+          </ul>
+        </div>
+
+        <h3>2. root를 세우고 자기 자리를 arrange한다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/app.cpp:194-195" data-path="examples/mobile_demo/app.cpp" data-start="194"><script type="text/plain">
+        auto root { std::make_unique<luil::root_element>() };
+        root->arrange({ { 0.0f, 0.0f, width, height }, scale });
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>root_element::arrange</code>는 받은 slot을 자기 bounds로 정할 뿐이다 (<code>src/ui/root_element.cpp</code>의 <code>set_bounds(context.slot)</code>). 자식은 건드리지 않는다.</li>
+            <li>kind는 예약된 <code>ui_element_kind::root</code>다. 표면이 여럿이면(주 창·보조 창) 생성자의 <code>owner</code>로 구분한다.</li>
+          </ul>
+        </div>
+
+        <h3>3. 캡션과 앱 바를 arrange해 담는다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/app.cpp:199-223" data-path="examples/mobile_demo/app.cpp" data-start="199"><script type="text/plain">
+        // 데스크톱 창으로 띄우면 창 caption이 맨 위에 선다. 앱 바는 그 아래에서 같은 일을 한다.
+        float top { 0.0f };
+        if (luil::current_ui_platform().window_caption)
+        {
+            luil::caption_config caption {};
+            caption.title = u8"luil mobile demo";
+            caption.minimize_tooltip = u8"Minimize";
+            caption.maximize_tooltip = u8"Maximize or restore";
+            caption.close_tooltip = u8"Close";
+            const float caption_height { luil::caption_element::height_for(caption) * scale };
+            auto element { std::make_unique<luil::caption_element>(std::move(caption)) };
+            element->arrange({ { 0.0f, 0.0f, width, caption_height }, scale });
+            root->add(std::move(element));
+            top = caption_height;
+        }
+
+        luil::app_bar_config bar {};
+        bar.title = nested ? page_title(page_) : std::u8string { u8"luil mobile demo" };
+        if (nested)
+            bar.navigation = luil::app_bar_button { .glyph = luil::codicons::icon_arrow_left, .label = u8"뒤로", .action = luil::make_message_action(back_intent {}) };
+        const float bar_height { luil::app_bar_element::height_for(bar) * scale };
+        auto app_bar { std::make_unique<luil::app_bar_element>(std::move(bar)) };
+        app_bar->arrange({ .slot = { 0.0f, top, width, bar_height }, .scale = scale, .style = style });
+        root->add(std::move(app_bar));
+        top += bar_height;
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>가지마다 <strong>자기 slot을 직접 계산해 arrange한 채로</strong> 담는다. 높이는 <code>height_for(config)</code>가 논리 픽셀로 답하므로 <code>scale</code>을 곱해 물리 픽셀 slot에 쓴다.</li>
+            <li><code>top</code>은 지금까지 담은 가지가 차지한 높이다. 캡션 다음에 앱 바가, 앱 바 다음에 본문이 이 값에서 시작한다.</li>
+            <li>플랫폼이 창 캡션을 요구하지 않으면(<code>window_caption</code>이 거짓) 캡션 가지를 건너뛰고 <code>top</code>이 0에서 시작한다.</li>
+            <li>스타일을 바꾸는 앱은 arrange 문맥의 <code>style</code>에 frame에 싣는 스타일과 같은 포인터를 준다 (<code>make_arranged_tree</code> 선언의 주석). 예제는 내장 스타일이라 <code>nullptr</code>다.</li>
+          </ul>
+        </div>
+
+        <h3>4. 본문을 arrange해 담는다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/app.cpp:263-268" data-path="examples/mobile_demo/app.cpp" data-start="263"><script type="text/plain">
+        body->arrange({ .slot = { 0.0f, top, width, height - top }, .scale = scale, .style = style });
+        // 다음 이동에서 떠나는 화면을 이 자리와 배율로 짓는다.
+        motion_slot_ = moving->bounds();
+        motion_scale_ = scale;
+        motion_wide_ = wide;
+        root->add(std::move(body));
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>본문 slot은 <code>top</code> 아래 남은 자리 전부다. 본문을 한 판으로 짓는지 두 판으로 짓는지는 폭 등급이 정한다 (<a class="xref" href="g-containers-width.html">창 폭 등급으로 한 판·두 판 고르기</a>).</li>
+            <li>가운데 세 줄(<code>motion_*</code>)은 다음 화면 전환을 위한 기록이다. 떠나는 화면을 이 자리와 배율로 지으려고 남긴다 (<a class="xref" href="c-page-transition.html#usage">페이지 전환</a>).</li>
+          </ul>
+        </div>
+
+        <h3>5. 오버레이를 마지막에 담는다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/app.cpp:270-283" data-path="examples/mobile_demo/app.cpp" data-start="270"><script type="text/plain">
+        // 오버레이들: dialog는 화면을 덮고 토스트는 아래쪽에 쌓인다.
+        //  - scrim과 시트 바탕은 안전 영역 밖(상태 표시줄·제스처 막대 자리)까지 칠한다.
+        if (shown == page_basics)
+            basics_.add_overlay(*root, width, height, scale, metrics_.surface);
+        // 시트는 창 전체에 겹친다. 열림은 페이지의 상태라 회전·화면 분할 뒤에도 다시 선다.
+        if (shown == page_sheets)
+            sheets_.add_overlay(*root, width, height, scale, metrics_.surface, frame_time_);
+        // 안내 풍선은 이번 frame에 배치한 root에서 대상의 보이는 자리를 찾는다.
+        if (auto toasts { toasts_.make_overlay(root.get()) }; toasts != nullptr)
+        {
+            // 풍선은 배치 때 글을 잰다. frame에 싣는 스타일과 같은 포인터라야 잰 줄과 그린 글이 맞는다.
+            toasts->arrange({ .slot = { 0.0f, 0.0f, width, height }, .scale = scale, .style = style });
+            root->add(std::move(toasts));
+        }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>오버레이는 본문 다음에 담는다. 담은 순서가 그리는 순서이고, 뒤에 담은 가지가 먼저 눌린다 (<a class="xref" href="g-containers-layer.html">본문 위에 판과 오버레이 겹치기</a>).</li>
+            <li>티칭 팁은 <code>make_overlay(root.get())</code>로 <strong>이번 frame에 arrange한 root</strong>에서 대상의 보이는 자리를 찾는다. 그래서 대상이 있는 가지를 모두 담은 뒤에 짓는다.</li>
+            <li>scrim과 시트 바탕은 안전 영역 밖까지 칠하므로 <code>metrics_.surface</code>를 받는다.</li>
+          </ul>
+        </div>
+
+        <h3>6. ui_tree로 감싸 frame에 싣는다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/app.cpp:285-286" data-path="examples/mobile_demo/app.cpp" data-start="285"><script type="text/plain">
+        auto frame { std::make_shared<luil::ui_frame>() };
+        frame->tree = std::make_shared<const luil::ui_tree>(std::move(root));
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>가지를 직접 arrange했으므로 tree는 <code>make_arranged_tree</code>가 아니라 <code>ui_tree</code> 생성자로 감싼다. <code>make_arranged_tree</code>는 root가 자식까지 arrange하는 tree(메뉴·panel·stack이 뿌리인 popup)의 입구이고, <code>root_element</code>처럼 호출자가 가지를 각자 arrange해 담는 tree는 생성자를 쓴다는 것이 <code>ui_tree.h</code>의 주석이다.</li>
+            <li>arrange를 빠뜨린 가지는 tree가 <code>unarranged()</code>에 id로 드러낸다. bounds가 0이라 그려지지도 눌리지도 않고 화면에서 조용히 사라지는 가지를 잡는 진단이다 (<a class="xref" href="ui-tree.html#s8">조용한 오동작을 드러내는 진단</a>).</li>
+          </ul>
+        </div>
+
+        <h3>7. 그릇 하나가 뿌리이면 한 줄로 줄인다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/selected_nodes/main.cpp:42-47" data-path="examples/selected_nodes/main.cpp" data-start="42"><script type="text/plain">
+                auto root { std::make_unique<luil::stack_element>(luil::ui_element_id {}, luil::stack_config {}) };
+                luil::caption_config caption { .title = u8"luil selected nodes" };
+                root->add(std::make_unique<luil::caption_element>(caption), luil::caption_element::height_for(caption));
+                root->add_flexible(make_scene(state_));
+                auto frame { std::make_shared<luil::ui_frame>() };
+                frame->tree = std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::move(root), { 0.0f, 0.0f, width, height }, scale));
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>캡션과 본문을 세로 stack 하나에 담으면 stack이 뿌리다. stack이 자식을 arrange하므로 <code>make_arranged_tree(std::move(root), slot, scale)</code> 한 줄로 끝난다. 이 예제는 Win32 호스트 위에서 돈다.</li>
+            <li>stack은 캡션을 <code>height_for</code>의 논리 높이로, 본문을 남는 자리로 받는다. 앱 바·오버레이처럼 slot을 직접 정해야 하는 가지가 생기면 이 길 대신 위의 root 조립으로 간다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head"><h2>결과 확인</h2><p class="lede">tree가 가지를 빠짐없이 arrange했는지 <code>unarranged()</code>로 본다.</p></header>
+        <div class="prose">
+          <ul>
+            <li><strong>빠뜨린 arrange가 드러난다.</strong> 담기만 하고 arrange하지 않은 자식은 <code>tree.unarranged()</code>에 그 id가 남고, 보이지 않는 element는 세지 않는다. <code>tests/ui_element_tests.cpp:453-476</code>가 잠근다.</li>
+            <li><strong>stack이 뿌리이면 한 줄로 선다.</strong> <code>make_arranged_tree</code>로 감싼 tree는 root 폭이 slot 폭과 같고 <code>unarranged()</code>가 비어 있다. <code>tests/ui_element_tests.cpp:478-493</code>이 잠근다.</li>
+            <li><strong>앱에서 해 볼 것.</strong> 앱의 테스트에서 <code>make_frame()</code>이 돌려준 frame의 <code>tree</code>에 <code>unarranged()</code>와 <code>duplicate_ids()</code>가 비어 있는지 본다. 두 값 모두 비어 있어야 정상이다 (<code>ui_tree.h</code>의 주석). 창 없이 조립해 테스트하는 길은 <a class="xref" href="testing.html">테스트와 빌드</a>에 있다.</li>
+            <li>예제 <code>make_frame()</code> 전체를 돌려 tree를 검사하는 테스트는 이 문서를 쓰면서 저장소에서 찾지 못했다. 위 두 항목은 요소 단위로 잠근 규칙이고, 예제 앱을 직접 돌려 본 결과는 아니다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head"><h2>다음에 볼 것</h2><p class="lede">본문을 어떻게 지을지, 오버레이를 어떻게 얹을지를 이어서 본다.</p></header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="g-containers-width.html">창 폭 등급으로 한 판·두 판 고르기</a> — 4단계의 본문이 폭 등급으로 갈리는 법.</li>
+            <li><a class="xref" href="g-containers-skeleton.html">스택 안의 스택으로 화면 뼈대 만들기</a> — 본문 안을 stack으로 쌓는 법.</li>
+            <li><a class="xref" href="g-containers-layer.html">본문 위에 판과 오버레이 겹치기</a> — 5단계의 오버레이를 겹침 레이아웃으로 짓는 법.</li>
+            <li><a class="xref" href="c-stack.html#usage">스택</a> · <a class="xref" href="c-app-bar.html#usage">앱 바</a> · <a class="xref" href="c-title-bar.html#usage">타이틀 바</a> — 가지로 담은 컴포넌트의 사용 예.</li>
+            <li><a class="xref" href="layout.html#s3">레이아웃: arrange 계약</a> · <a class="xref" href="ui-tree.html">불변 UI tree</a> — 뿌리와 가지가 지켜야 할 규칙.</li>
+          </ul>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

@@ -1,0 +1,454 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>넘치는 탭 다루기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — 탭이 많아 폭이 모자랄 때 탭 폭 줄이기, 띠 흘리기, 한 탭씩 넘기기, 새 탭 버튼, 넘침 메뉴를 쓰고 고른 탭을 앱이 화면 안으로 드러내는 법.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-tabs-overflow">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>넘치는 탭 다루기</h1>
+      <p class="summary">탭이 한 줄에 들어가지 않으면 먼저 같은 폭으로 줄이고, 그래도 넘치면 띠를 흘리거나 한 탭씩 넘기고 넘침 메뉴로 목록을 띄운다. 스크롤 값은 앱 상태라서 고른 탭을 화면 안으로 드러내는 것도 앱이 한다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-tab.html">탭</a> · <a class="xref" href="c-horizontal-scroll.html">가로 스크롤 뷰</a> · <a class="xref" href="c-menu.html">메뉴</a></dd></div>
+        <div><dt>예제 소스</dt><dd><code>examples/demo/tabs_page.cpp</code> · <code>examples/mobile_demo/app.cpp</code> · <code>tests/tab_bar_style_tests.cpp</code> · <code>tests/demo_gallery_tests.cpp</code></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="g-tabs-basic.html">탭 바 만들기</a></dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head">
+          <h2>만들 것</h2>
+          <p class="lede">탭이 넘쳐도 쓸 수 있는 탭 바다. 폭 줄이기, 흘리기나 한 탭씩, 새 탭 버튼, 넘침 메뉴가 있고, 고른 탭은 늘 화면 안에 있다.</p>
+        </header>
+        <div class="prose">
+          <p>데스크톱 데모의 탭 페이지다. 탭 여덟 개(폭 150 논리 픽셀)가 있고, 설정 줄에서 "넘칠 때"를 흘리기와 한 탭씩 중에, "탭 폭"을 고정과 모자라면 줄이기(최소 96) 중에 고른다. 줄이기를 켜면 탭이 같은 폭으로 좁아지고, 그래도 넘치면 오른쪽 끝에 넘침 버튼이 선다. 막대 끝에는 새 탭 버튼이 있어 탭이 적으면 마지막 탭 바로 뒤에, 넘치면 오른쪽 끝에 선다.</p>
+        </div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>단계</th><th>규칙</th></tr></thead>
+            <tbody>
+              <tr><td>탭 폭</td><td><code>fitted_tab_width</code> — 들어가면 <code>tab_width</code>, 모자라면 같은 폭으로 나누되 <code>min_tab_width</code> 밑으로는 줄이지 않는다. 최소가 0이거나 <code>tab_width</code> 이상이면 줄이지 않는다</td></tr>
+              <tr><td>넘침 판정</td><td>탭 수 × 가장 작은 폭 + 꼬리 폭이 탭 바 폭보다 크면 넘친다. 버튼 폭은 떼기 전의 폭으로 본다</td></tr>
+              <tr><td>버튼 자리</td><td>넘칠 때만. 오른쪽부터 꼬리 → 넘침 버튼 → (한 탭씩이면) 뒤 버튼, 왼쪽에 앞 버튼. 넘침·앞·뒤 버튼의 폭은 <code>tab_overflow_width</code>(28)이고 꼬리는 <code>trailing_width</code>다. 띠가 남은 자리를 갖는다. 넘치지 않으면 꼬리는 마지막 탭 바로 뒤에 선다</td></tr>
+              <tr><td>스크롤 다듬기</td><td>최대치는 (탭 수 × 폭 − 띠 폭)이고 0 밑이면 0이다. 값은 0과 최대치 사이로 다듬는다</td></tr>
+              <tr><td>한 탭씩</td><td><code>tab_step_offset</code> — 가는 쪽 끝의 탭 하나를 온전히 드러내는 값. 끝에 닿은 쪽 버튼은 비활성이다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <p>위 규칙은 탭 바가 <code>arrange</code>에서 정한다. 앱이 정하는 것은 설정 값(폭, 방식)과, 스크롤 값을 바꾸는 메시지를 받는 일, 고른 탭을 드러내는 일이다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head">
+          <h2>준비할 것</h2>
+          <p class="lede">스크롤 값을 앱 상태로 들고 <code>scroll</code>으로 바꾸는 탭 바, 그리고 휠과 포커스를 보낼 앱 정책이 필요하다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li>먼저 <a class="xref" href="g-tabs-basic.html">탭 바 만들기</a>를 끝낸다. 이 가이드는 그 탭 바에 <code>min_tab_width</code>·<code>overflow_mode</code>·<code>trailing</code> 같은 설정과 <code>scroll</code> factory를 더한다.</li>
+            <li>앱 상태에 스크롤 값(논리 픽셀) 하나를 두고 <code>tab_bar_config::scroll_offset</code>에 싣는다. 앞·뒤 버튼, 칸 휠, 손가락 쓸기는 모두 <code>scroll</code> factory의 메시지로 오므로 이 값을 바꾸는 메시지를 <code>handle</code>이 받아야 한다.</li>
+            <li>고른 탭을 화면 안으로 들이려면 앱이 지금 탭 폭과 띠(레인)의 폭을 알아야 한다. 이 데모는 탭 바와 같은 식을 앱에서 한 번 더 계산한다(5단계).</li>
+            <li>휠과 포커스를 띠로 보내려면 앱의 <code>interaction_policy</code>가 있어야 한다(6단계).</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head">
+          <h2>단계</h2>
+          <p class="lede">폭과 방식을 정하고, 한 탭씩 넘기는 길과 새 탭 버튼과 넘침 메뉴를 달고, 고른 탭을 드러내고, 휠과 포커스를 띠로 보낸다.</p>
+        </header>
+
+        <h3>1. 폭과 넘침 방식을 정한다</h3>
+        <div class="prose"><p>탭 한 개의 폭(<code>tab_width</code>)과, 줄일 수 있는 최소 폭(<code>min_tab_width</code>), 넘쳤을 때 탭을 넘기는 방식(<code>overflow_mode</code>)을 정한다. 데모는 설정 줄의 선택을 따른다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/tabs_page.cpp:308-313" data-path="examples/demo/tabs_page.cpp" data-start="308"><script type="text/plain">
+        bar_config.tab_width = 150.0f;
+        bar_config.min_tab_width = shrink_ ? narrow_tab_width : 0.0f;
+        bar_config.overflow_mode = step_overflow_ ? luil::tab_overflow_mode::step : luil::tab_overflow_mode::scroll;
+        bar_config.wheel_steps = step_overflow_;
+        bar_config.step_back_tooltip = u8"앞 탭 보기";
+        bar_config.step_forward_tooltip = u8"뒤 탭 보기";
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>min_tab_width</code>가 0이거나 <code>tab_width</code> 이상이면 줄이지 않고 처음부터 넘친다. 줄이는 동안 배지와 상태 표시가 먼저 자리를 갖고 이름이 말줄임된다. 지금 실제 폭은 <code>tab_bar_element::tab_width()</code>로 묻는다. <code>arrange</code> 뒤에 유효하다.</li>
+            <li><code>overflow_mode</code>는 <code>scroll</code>(띠를 흘린다)과 <code>step</code>(양 끝에 앞·뒤 버튼을 두고 한 탭씩 넘긴다)이다. <code>step</code>이어도 터치 쓸기와 포커스 되살리기로 흘리는 길은 남는다.</li>
+            <li>앞·뒤 버튼의 이름(<code>step_back_tooltip</code>·<code>step_forward_tooltip</code>)은 툴팁이자 보조 기술이 읽는 이름이다. 비면 그 버튼이 접근 tree에서 빠진다.</li>
+            <li><code>wheel_steps</code>는 휠 한 칸에 탭 하나씩 넘긴다. 방식(<code>overflow_mode</code>)과 따로 켠다. 데모는 한 탭씩을 고르면 함께 켠다.</li>
+          </ul>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/tab_bar_style_tests.cpp:144-155" data-path="tests/tab_bar_style_tests.cpp" data-start="144"><script type="text/plain">
+TEST_CASE("The fitted tab width shrinks evenly down to the minimum", "[ui][tab][layout]")
+{
+    // 다 들어가면 원래 폭이다.
+    REQUIRE(luil::fitted_tab_width(4, 160.0f, 100.0f, 1000.0f) == 160.0f);
+    // 모자라면 같은 폭으로 나눈다.
+    REQUIRE(luil::fitted_tab_width(10, 160.0f, 100.0f, 1200.0f) == 120.0f);
+    // 최소 밑으로는 줄이지 않는다.
+    REQUIRE(luil::fitted_tab_width(10, 160.0f, 100.0f, 500.0f) == 100.0f);
+    // 최소가 0이거나 원래 폭 이상이면 줄이지 않는다 (처음부터의 동작).
+    REQUIRE(luil::fitted_tab_width(10, 160.0f, 0.0f, 500.0f) == 160.0f);
+    REQUIRE(luil::fitted_tab_width(10, 160.0f, 200.0f, 500.0f) == 160.0f);
+}
+</script></div>
+        <div class="prose"><p>위 테스트가 폭 규칙을 잠근다. 줄이기와 넘침이 이어지는 순서는 "A tab bar shrinks its tabs before it overflows and reports the width"(<code>tests/tab_bar_style_tests.cpp:173</code>)가 잠근다. 탭 열 개, <code>tab_width</code> 160, <code>min_tab_width</code> 100에서 막대 폭 1200이면 탭 폭이 120이고 넘치지 않는다. 900이면 탭 폭이 100이고 넘치며 최대 스크롤이 100이다. 최소 폭이 없으면 폭 1200에서도 줄지 않고 넘치며 최대 스크롤이 400이다.</p></div>
+
+        <h3>2. 한 탭씩 넘기는 길과 칸 휠을 켠다</h3>
+        <div class="prose"><p><code>tab_overflow_mode::step</code>은 양 끝에 앞·뒤 버튼을 세운다. 버튼이 내는 것은 <code>scroll</code> factory의 메시지라서 <code>scroll</code>이 없으면 버튼도 없다. <code>wheel_steps</code>를 켜면 휠 한 칸이 탭 하나이고, 잘게 오는 휠은 120이 찰 때까지 쌓는다. 한 칸의 크기는 <code>tab_step_offset</code>이 정한다. 가는 쪽 끝에 걸친 탭 하나를 온전히 드러내는 스크롤 값이다.</p></div>
+        <div class="code" data-lang="cpp" data-src="tests/tab_bar_style_tests.cpp:157-171" data-path="tests/tab_bar_style_tests.cpp" data-start="157"><script type="text/plain">
+TEST_CASE("A step reveals one whole tab at the edge it moves toward", "[ui][tab][layout]")
+{
+    // 탭 100, 띠 250, 최대 750 (탭 열 개).
+    REQUIRE(luil::tab_step_offset(0.0f, 100.0f, 250.0f, 750.0f, 1) == 50.0f);
+    REQUIRE(luil::tab_step_offset(50.0f, 100.0f, 250.0f, 750.0f, 1) == 150.0f);
+    REQUIRE(luil::tab_step_offset(150.0f, 100.0f, 250.0f, 750.0f, -1) == 100.0f);
+    REQUIRE(luil::tab_step_offset(100.0f, 100.0f, 250.0f, 750.0f, -1) == 0.0f);
+    // 두 칸은 경계 둘이다.
+    REQUIRE(luil::tab_step_offset(0.0f, 100.0f, 250.0f, 750.0f, 2) == 150.0f);
+    // 끝에서는 더 가지 않는다.
+    REQUIRE(luil::tab_step_offset(750.0f, 100.0f, 250.0f, 750.0f, 1) == 750.0f);
+    REQUIRE(luil::tab_step_offset(0.0f, 100.0f, 250.0f, 750.0f, -1) == 0.0f);
+    // 끝에서 뒤로 가면 왼쪽에 걸친 탭이 온전히 드러난다.
+    REQUIRE(luil::tab_step_offset(750.0f, 100.0f, 250.0f, 750.0f, -1) == 700.0f);
+}
+</script></div>
+        <div class="code tall" data-lang="cpp" data-src="tests/tab_bar_style_tests.cpp:228-282" data-path="tests/tab_bar_style_tests.cpp" data-start="228"><script type="text/plain">
+TEST_CASE("Step buttons sit at both ends and move one tab at a time", "[ui][tab][overflow]")
+{
+    luil::tab_bar_config config { make_config(10) };
+    with_messages(config);
+    config.tab_width = 100.0f;
+    config.overflow_mode = luil::tab_overflow_mode::step;
+    config.step_back_tooltip = u8"Previous tabs";
+    config.step_forward_tooltip = u8"Next tabs";
+    config.overflow = [](const luil::ui_action_context&) { return std::vector<luil::input_action> {}; };
+    config.overflow_tooltip = u8"All tabs";
+    luil::tab_bar_element bar { std::move(config) };
+    bar.arrange({ { 0.0f, 0.0f, 400.0f, 36.0f }, 1.0f });
+
+    // [앞] 띠 [뒤] [넘침 메뉴] 순이다.
+    const luil::ui_element* back { nullptr };
+    const luil::ui_element* forward { nullptr };
+    const luil::ui_element* menu { nullptr };
+    for (const auto& child : bar.children())
+        if (child->id().kind == luil::ui_element_kind::tab_step_back)
+            back = child.get();
+        else if (child->id().kind == luil::ui_element_kind::tab_step_forward)
+            forward = child.get();
+        else if (child->id().kind == luil::ui_element_kind::tab_overflow)
+            menu = child.get();
+    REQUIRE(back != nullptr);
+    REQUIRE(forward != nullptr);
+    REQUIRE(menu != nullptr);
+    REQUIRE(back->visible());
+    REQUIRE(back->bounds().x == 0.0f);
+    REQUIRE(bar.children()[0]->bounds().x == 28.0f);
+    REQUIRE(forward->bounds().x == 400.0f - 28.0f * 2.0f);
+    REQUIRE(menu->bounds().x == 400.0f - 28.0f);
+    // 처음이라 앞 단추는 비활성이다.
+    REQUIRE(back->enabled() == false);
+    REQUIRE(forward->enabled());
+    // 단추는 Tab 자리가 아니다. 이름은 tooltip이다.
+    REQUIRE(back->tab_stop() == false);
+    REQUIRE(forward->access_name() == u8"Next tabs");
+
+    // 띠 폭 316 — 오른쪽에 걸친 넷째 탭이 온전히 드러나는 자리(400 - 316 = 84)로 간다.
+    auto stepped { (*forward->action(luil::ui_trigger::left_click))({ forward->id(), 0.0f, 0.0f }) };
+    const auto* const scrolled { single_message<scroll_intent>(stepped) };
+    REQUIRE(scrolled != nullptr);
+    REQUIRE(scrolled->delta == 84.0f);
+
+    // 넘치지 않으면 단추가 없다.
+    luil::tab_bar_config few { make_config(2) };
+    with_messages(few);
+    few.overflow_mode = luil::tab_overflow_mode::step;
+    luil::tab_bar_element calm { std::move(few) };
+    calm.arrange({ { 0.0f, 0.0f, 400.0f, 36.0f }, 1.0f });
+    for (const auto& child : calm.children())
+        if (child->id().kind == luil::ui_element_kind::tab_step_back || child->id().kind == luil::ui_element_kind::tab_step_forward)
+            REQUIRE(child->visible() == false);
+}
+</script></div>
+        <div class="code" data-lang="cpp" data-src="tests/tab_bar_style_tests.cpp:284-310" data-path="tests/tab_bar_style_tests.cpp" data-start="284"><script type="text/plain">
+TEST_CASE("The wheel moves one tab per notch and gathers fine scrolling", "[ui][tab][overflow][input]")
+{
+    luil::tab_bar_config config { make_config(10) };
+    with_messages(config);
+    config.tab_width = 100.0f;
+    config.wheel_steps = true;
+    luil::interaction_controller controller {};
+    controller.set_tree(bar_tree(std::move(config), 250.0f));
+
+    // 아래로 한 칸이면 오른쪽에 걸친 탭이 온전히 드러난다 (띠 250 → 50).
+    auto notch { controller.process(luil::mouse_wheel_event { .x = 100.0f, .y = 18.0f, .delta = -120.0f, .time = at(0) }) };
+    const auto* const first { single_message<scroll_intent>(notch) };
+    REQUIRE(first != nullptr);
+    REQUIRE(first->delta == 50.0f);
+
+    // 잘게 오는 휠은 한 칸이 찰 때까지 아무것도 내지 않는다.
+    REQUIRE(controller.process(luil::mouse_wheel_event { .x = 100.0f, .y = 18.0f, .delta = -40.0f, .time = at(10) }).empty());
+    REQUIRE(controller.process(luil::mouse_wheel_event { .x = 100.0f, .y = 18.0f, .delta = -40.0f, .time = at(20) }).empty());
+    auto filled { controller.process(luil::mouse_wheel_event { .x = 100.0f, .y = 18.0f, .delta = -40.0f, .time = at(30) }) };
+    REQUIRE(single_message<scroll_intent>(filled) != nullptr);
+
+    // 가로 휠도 한 칸에 탭 하나다 (오른쪽이 앞).
+    auto sideways { controller.process(luil::mouse_wheel_event { .x = 100.0f, .y = 18.0f, .delta = 120.0f, .time = at(40), .horizontal = true }) };
+    const auto* const horizontal { single_message<scroll_intent>(sideways) };
+    REQUIRE(horizontal != nullptr);
+    REQUIRE(horizontal->delta == 50.0f);
+}
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>버튼 순서는 [앞] 띠 [뒤] [넘침 메뉴]다. 앞 버튼은 막대 왼쪽 끝(x 0)에, 띠는 그 오른쪽(x 28)에, 뒤 버튼과 넘침 메뉴 버튼은 오른쪽 끝에 28씩 선다. 처음에는 앞 버튼이 비활성이고 뒤 버튼이 활성이다.</li>
+            <li>버튼은 Tab 자리가 아니고, 이름은 툴팁이다. 넘치지 않으면 앞·뒤 버튼은 보이지 않는다.</li>
+            <li>뒤 버튼을 누르면 <code>scroll</code>이 델타 84를 낸다. 띠 폭이 316일 때 오른쪽에 걸친 넷째 탭이 온전히 드러나는 자리다.</li>
+            <li>휠 한 칸(<code>delta</code> −120)은 델타 50을 낸다. 가로 휠(<code>delta</code> 120)도 한 칸에 탭 하나이고 델타 50을 낸다. 40짜리 델타 셋이 쌓여 120이 차야 한 칸이 선다.</li>
+            <li>칸 휠은 앱 정책보다 먼저 controller가 받는다. 칸을 쌓는 일은 controller만 할 수 있어서다(<code>ui_interaction.cpp:400-402</code>). 정책이 휠을 어떻게 보내든 칸 휠은 선다.</li>
+          </ul>
+        </div>
+
+        <h3>3. 새 탭 버튼을 꼬리에 단다</h3>
+        <div class="prose"><p><code>trailing</code>은 탭 바 끝에 따라붙는 element를 짓는 함수다. 폭은 <code>trailing_width</code>로 따로 준다. 탭이 적으면 마지막 탭 바로 뒤에 서고, 넘치면 오른쪽 끝에 고정된다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/tabs_page.cpp:314-323" data-path="examples/demo/tabs_page.cpp" data-start="314"><script type="text/plain">
+        // 막대 끝의 새 탭 단추다. 탭이 적으면 마지막 탭 뒤에 따라붙고, 넘치면 오른쪽 끝에 선다.
+        bar_config.trailing = [] {
+            const luil::button_config add { .glyph = luil::codicons::icon_add, .icon_size = 14.0f };
+            auto button { std::make_unique<luil::button_element>(luil::ui_element_id { kind_layout, u8"tabs/new-tab" }, add) };
+            button->set_tooltip(u8"새 탭 (Ctrl+T)");
+            button->set_cursor(luil::ui_cursor::hand);
+            button->set_action(luil::ui_trigger::left_click, luil::make_message_action(tab_menu_command_intent { u8"new" }));
+            return std::unique_ptr<luil::ui_element> { std::move(button) };
+        };
+        bar_config.trailing_width = new_tab_width;
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>trailing</code>은 element가 아니라 element를 짓는 factory다. config를 값으로 복사할 수 있게 하려는 것이고, 탭 바는 지을 때 한 번 부른다.</li>
+            <li>꼬리는 탭 바의 포커스 그룹(←/→) 안에 선다. Tab 자리인 element일 때다. 이 예제의 버튼은 클릭 액션이 있어 Tab 자리다(<code>tab_stop</code>은 따로 정하지 않으면 액션 유무로 판정한다).</li>
+            <li>꼬리 폭은 넘침 판정에 들어간다. 탭 수 × 가장 작은 폭 + 꼬리 폭이 막대 폭을 넘으면 넘침이다. 그러면 띠는 꼬리 밑으로 지나가지 않는다. 탭 셋에 폭 800이면 꼬리가 x 300에 서고(마지막 탭 바로 뒤), 탭 여덟 개(탭 폭 100, 꼬리 폭 30)에 폭 800이면 넘치고 꼬리가 x 770에 서며 띠 폭도 770이다("A trailing element follows the last tab and pins to the end when tabs overflow", <code>tests/tab_bar_style_tests.cpp:201</code>).</li>
+          </ul>
+        </div>
+
+        <h3>4. 넘침 메뉴를 띄운다</h3>
+        <div class="prose"><p>넘침 버튼은 <code>overflow</code> 액션 하나다. 무엇을 띄울지는 앱이 정한다. 이 데모는 "열기" 메시지를 앱 상태에 적고, 상태가 열려 있으면 탭 목록 메뉴 popup을 이번 build의 탭 바 자리 아래에 띄운다. 버튼은 탭이 넘칠 때만 보이고, <code>overflow</code>가 없으면 버튼 자체를 만들지 않는다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/tabs_page.cpp:353-356" data-path="examples/demo/tabs_page.cpp" data-start="353"><script type="text/plain">
+        bar_config.overflow = luil::make_message_action(tab_overflow_intent { true });
+        bar_config.overflow_tooltip = u8"넘친 탭 보기";
+        // 넘친 레인을 손가락으로 옆으로 쓸어 넘긴다. 휠과 같은 메시지다.
+        bar_config.scroll = [](const float value) { return luil::make_app_action(tab_scroll_intent { value }); };
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/tabs_page.cpp:467-495" data-path="examples/demo/tabs_page.cpp" data-start="467"><script type="text/plain">
+        if (overflow_open_ == false || bar_ == nullptr || tabs_.empty())
+            return {};
+
+        // 열린 탭 목록이다. 고른 탭에 표식을 두고 선택하면 메뉴가 함께 닫힌다.
+        luil::menu_config menu {};
+        menu.owner = u8"tab-overflow";
+        for (const tab_entry& tab : tabs_)
+        {
+            luil::menu_item_config item {};
+            item.key = tab.key;
+            item.label = tab.label;
+            if (tab.key == selected_)
+                item.icon = luil::codicons::icon_check;
+            menu.items.push_back(std::move(item));
+        }
+        menu.select = [](const std::u8string& key) { return luil::make_app_action(tab_select_intent { key }); };
+
+        // 탭 막대의 오른쪽 아래에 붙인다.
+        // 자리는 이번 frame에서 배치된 막대의 bounds를 논리 픽셀로 되돌려 얻는다.
+        const luil::rect_f bar_bounds { bar_->bounds() };
+        luil::menu_popup_config popup {};
+        popup.id = u8"tab-overflow";
+        popup.width = overflow_menu_width;
+        popup.scale = scale;
+        popup.x = (bar_bounds.x + bar_bounds.width) / scale - overflow_menu_width;
+        popup.y = (bar_bounds.y + bar_bounds.height) / scale + 2.0f;
+        popup.dismiss = [](luil::popup_dismiss_reason) { return luil::make_app_action(tab_overflow_intent { false }); };
+        return { luil::make_menu_popup(std::move(menu), std::move(popup)) };
+    }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>overflow_tooltip</code>이 버튼의 툴팁이자 보조 기술이 읽는 이름이다. 글리프뿐인 버튼이라 이름의 원천이 이것뿐이고, 비면 접근 tree에서 통째로 빠진다. 그 말은 앱의 것이라 라이브러리가 기본 문구를 달지 않는다.</li>
+            <li>메뉴는 열린 탭 목록이다. 고른 탭에 체크 아이콘을 두고, 항목을 고르면 <code class="free">tab_select_intent</code>가 와서 고르면서 메뉴도 닫는다(<a class="xref" href="g-tabs-basic.html">탭 바 만들기</a>의 3단계).</li>
+            <li>popup의 자리는 이번 frame에서 레이아웃이 끝난 탭 바의 <code>bounds()</code>를 논리 픽셀로 되돌려 얻는다. 그래서 <code>make_popups</code>는 tree를 지은 뒤에 불러야 한다.</li>
+            <li>버튼은 넘칠 때 오른쪽 28 논리 픽셀을 가져가고, 띠가 그만큼 좁아진다. 버튼이 탭을 덮는 것이 아니라 레인이 좁아진다. 다섯째 탭이 640~800에 놓여도 보이는 것은 772까지이고, 그다음 탭은 보이지 않는다("An overflow button narrows the tab lane instead of covering it", <code>tests/tab_bar_element_tests.cpp:321</code>). 넘침 버튼이 있으면 최대 스크롤도 버튼 폭만큼 는다.</li>
+          </ul>
+        </div>
+
+        <h3>5. 고른 탭을 화면 안으로 드러낸다</h3>
+        <div class="prose"><p>넘침 메뉴·새 탭·키 명령으로 고른 탭이 화면 밖이면 앱이 스크롤 값을 고친다. 휠로 흘린 값은 사용자가 흘린 그대로 둔다. 데모는 build에서 탭 폭과 레인 폭을 먼저 잰다. 이 식은 탭 바의 <code>arrange</code>와 같다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/tabs_page.cpp:339-350" data-path="examples/demo/tabs_page.cpp" data-start="339"><script type="text/plain">
+        // 막대와 같은 식으로 탭 폭과 레인 폭을 미리 잰다 — 고른 탭을 레인 안으로 들이는 계산이 쓴다.
+        //  - 넘치면 꼬리(새 탭)·넘침 메뉴, 한 탭씩이면 앞·뒤 단추까지 레인에서 빠진다.
+        const float bar_width { std::max(0.0f, width - 48.0f) };
+        const float previous_lane { lane_width_ };
+        const float smallest { luil::fitted_tab_width(tabs_.size(), 150.0f, shrink_ ? narrow_tab_width : 0.0f, 0.0f) };
+        const bool overflowing { static_cast<float>(tabs_.size()) * smallest + new_tab_width > bar_width };
+        tab_width_ = overflowing ? smallest : luil::fitted_tab_width(tabs_.size(), 150.0f, shrink_ ? narrow_tab_width : 0.0f, bar_width - new_tab_width);
+        lane_width_ = overflowing ? std::max(0.0f, bar_width - new_tab_width - luil::tab_overflow_width - (step_overflow_ ? 2.0f * luil::tab_overflow_width : 0.0f)) : bar_width;
+        if (lane_width_ != previous_lane)
+            reveal_selected();
+        scroll_ = std::clamp(scroll_, 0.0f, std::max(0.0f, static_cast<float>(tabs_.size()) * tab_width_ - lane_width_));
+        bar_config.scroll_offset = scroll_;
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code class="free">bar_width</code>는 창 폭에서 양쪽 여백 24씩 48을 뺀 값이다. 이 페이지의 안쪽 여백이 24라서다.</li>
+            <li><code class="free">smallest</code>는 줄일 수 있는 가장 작은 탭 폭이다. 이 폭으로 모든 탭과 꼬리가 들어가지 않으면 넘침이고, 그러면 탭 폭은 그 가장 작은 폭이다.</li>
+            <li>넘치면 레인은 꼬리, 넘침 버튼, 한 탭씩이면 앞·뒤 버튼(<code>2 * tab_overflow_width</code>)을 뺀 폭이다. 넘치지 않으면 레인이 막대 폭 전부다.</li>
+            <li>레인 폭이 바뀌면 고른 탭을 다시 드러내고(<code class="free">reveal_selected()</code>), 스크롤 값은 0과 최대치(탭 수 × 탭 폭 − 레인 폭) 사이로 자른다.</li>
+            <li>이 식은 탭 바의 레이아웃 식을 앱이 한 벌 더 갖는 것이다. 탭 바의 규칙이 바뀌면 함께 고친다. 탭 바가 정한 값을 <code>tab_width()</code>·<code>overflowing()</code>·<code>maximum_scroll()</code>·<code>scroll_offset()</code>으로 레이아웃 뒤에 되읽는 길도 있다. <a class="xref" href="g-tabs-pages.html">탭과 페이지를 화면 전환으로 잇기</a>의 <code class="free">remember</code>가 스크롤 값을 그렇게 되읽는다.</li>
+          </ul>
+        </div>
+        <div class="prose"><p>드러내는 함수다. 고른 탭이 레인의 왼쪽 밖이면 그 탭의 왼쪽 끝을 레인의 왼쪽 끝에, 오른쪽 밖이면 그 탭의 오른쪽 끝을 레인의 오른쪽 끝에 맞춘다. 이미 안에 있으면 그대로 둔다. 고른 탭이 없으면 처음(0)으로 돌린다. 레인 폭이 0 이하면 아무것도 하지 않는다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/tabs_page.cpp:497-512" data-path="examples/demo/tabs_page.cpp" data-start="497"><script type="text/plain">
+    void tabs_page::reveal_selected()
+    {
+        if (lane_width_ <= 0.0f)
+            return;
+        const auto selected { std::ranges::find_if(tabs_, [this](const tab_entry& item) { return item.key == selected_; }) };
+        if (selected == tabs_.end())
+        {
+            scroll_ = 0.0f;
+            return;
+        }
+        const float left { static_cast<float>(selected - tabs_.begin()) * tab_width_ };
+        if (left < scroll_)
+            scroll_ = left;
+        else if (left + tab_width_ > scroll_ + lane_width_)
+            scroll_ = left + tab_width_ - lane_width_;
+    }
+</script></div>
+        <div class="prose"><p>데모는 고르기, 옮기기, 닫기, 새 탭, 키 명령, 설정 바꾸기가 끝날 때마다 이 함수를 부른다. 휠의 <code class="free">tab_scroll_intent</code>는 부르지 않는다. 아래 테스트가 이 둘을 잠근다.</p></div>
+        <div class="code" data-lang="cpp" data-src="tests/demo_gallery_tests.cpp:158-171" data-path="tests/demo_gallery_tests.cpp" data-start="158"><script type="text/plain">
+TEST_CASE("Tab selection reveals an offscreen tab while wheel scrolling remains under user control", "[demo][tabs]")
+{
+    demo::tabs_page page {};
+    static_cast<void>(tabs(page));
+    send(page, demo::tab_select_intent { u8"tab-8" });
+    auto tree { arranged(page.build(800.0f, 600.0f, 1.0f)) };
+    const auto* bar { dynamic_cast<const luil::tab_bar_element*>(tree.find({ luil::ui_element_kind::tab_bar, u8"demo-tabs" })) };
+    REQUIRE(bar != nullptr);
+    REQUIRE(bar->scroll_offset() > 0.0f);
+    send(page, demo::tab_scroll_intent { -10000.0f });
+    tree = arranged(page.build(800.0f, 600.0f, 1.0f));
+    bar = dynamic_cast<const luil::tab_bar_element*>(tree.find({ luil::ui_element_kind::tab_bar, u8"demo-tabs" }));
+    REQUIRE(bar->scroll_offset() == 0.0f);
+}
+</script></div>
+
+        <h3>6. 휠과 포커스를 띠로 보낸다</h3>
+        <div class="prose"><p>휠과 포커스 되살리기는 앱 정책의 몫이다. 정책의 기본 <code>on_wheel</code>·<code>on_focus_moved</code>는 빈 목록이라, 정책이 있어도 구현하지 않으면 ←/→로 포커스를 넘친 탭에 옮겨도 띠가 저절로 흐르지 않는다. 정책이 아예 없으면 <code>on_focus_moved</code>를 부르지도 않는다(<code>ui_interaction.cpp:511</code>). 휠은 정책이 없으면 controller가 표 없는 <code>route_wheel</code>로 대신한다(<code>ui_interaction.cpp:408</code>). 모바일 데모의 정책은 페이지마다의 표를 먼저 묻고, 아무도 답하지 않으면 표 없는 <code>route_wheel</code>·<code>route_reveal</code>로 물러선다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/app.cpp:431-449" data-path="examples/mobile_demo/app.cpp" data-start="431"><script type="text/plain">
+    std::vector<luil::input_action> mobile_policy::on_wheel(const luil::ui_tree& tree, const luil::mouse_wheel_event& event, const float scroll_delta)
+    {
+        // 표를 든 페이지가 먼저다. 표 없는 짝은 좌표를 덮는 아무 흘리는 창이나 답해, 순서를 뒤집으면
+        // 표가 이름 댄 것을 감싼 페이지 창이 휠을 먼저 삼킨다.
+        if (auto actions { lists_page::route_wheel(tree, event, scroll_delta) }; actions.empty() == false)
+            return actions;
+        if (auto actions { tabs_page::route_wheel(tree, event, scroll_delta) }; actions.empty() == false)
+            return actions;
+        return luil::route_wheel(tree, event, scroll_delta);
+    }
+
+    std::vector<luil::input_action> mobile_policy::on_focus_moved(const luil::ui_tree& tree, const luil::ui_element_id& focused)
+    {
+        if (auto actions { lists_page::route_reveal(tree, focused) }; actions.empty() == false)
+            return actions;
+        if (auto actions { tabs_page::route_reveal(tree, focused) }; actions.empty() == false)
+            return actions;
+        return luil::route_reveal(tree, focused);
+    }
+</script></div>
+        <div class="prose"><p>탭 페이지의 표(<code>scroll_route</code>)다. 휠은 바깥 탭 바를 이름 대고, 되살리기는 안쪽 띠(<code>tab_strip</code>)를 이름 댄다. 넘침 버튼이 보일 때 탭 바의 <code>bounds</code>가 레인보다 그 버튼 폭만큼 넓어서다. 바깥을 대면 마지막 탭이 버튼 밑에 남는다. 표 없는 짝은 탭 바의 <code>scroll</code> factory가 있으면 레인을 임자로 찾는다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/tabs_page.cpp:623-640" data-path="examples/demo/tabs_page.cpp" data-start="623"><script type="text/plain">
+    std::vector<luil::input_action> tabs_page::route_wheel(const luil::ui_tree& tree, const luil::mouse_wheel_event& event, const float delta)
+    {
+        static const luil::scroll_route routes[] {
+            { { luil::ui_element_kind::tab_bar, std::u8string { bar_owner } }, [](const float value) { return luil::make_app_action(tab_scroll_intent { value }); } },
+        };
+        return luil::route_wheel(tree, event.x, event.y, delta, routes);
+    }
+
+    std::vector<luil::input_action> tabs_page::route_reveal(const luil::ui_tree& tree, const luil::ui_element_id& focused)
+    {
+        // 휠이 대는 바깥 막대가 아니라 **안쪽 레인**을 이름 댄다.
+        // 넘침 버튼이 보일 때 막대의 bounds가 실제 레인보다 그 버튼 폭만큼 넓어,
+        // 바깥을 대면 마지막 탭이 버튼 밑에 남는다 (focus-reveal-design.md).
+        static const luil::scroll_route routes[] {
+            { { luil::ui_element_kind::tab_strip, std::u8string { bar_owner } }, [](const float value) { return luil::make_app_action(tab_scroll_intent { value }); } },
+        };
+        return luil::route_reveal(tree, focused, routes);
+    }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>휠의 표는 "이 element를 이 메시지로 흘린다"가 전부다. 좌표를 덮는 첫 일치가 임자이고, 덮는 것이 없으면 빈 목록이다.</li>
+            <li>되살리기의 표는 목표를 품은 첫 일치가 임자다. 이미 보이면 빈 목록이라, 화살표를 누를 때마다 0짜리 스크롤 메시지가 logic thread를 깨우지 않는다.</li>
+            <li>눌러서 잡은 포커스에는 부르지 않는다. 누른 자리는 이미 보여서다. 키보드가 옮긴 포커스에만 부른다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head">
+          <h2>결과 확인</h2>
+          <p class="lede">레이아웃 규칙과 버튼, 칸 휠, 고른 탭 드러내기는 테스트가 잠근다. 정책의 휠과 포커스 표는 테스트가 없다.</p>
+        </header>
+        <div class="prose">
+          <p>이 문서를 쓰면서 데모 앱을 띄워 보지는 않았다. 아래는 코드와 테스트에서 확인한 것이다.</p>
+          <ul>
+            <li>탭 열 개에 막대가 모자라면 같은 폭으로 줄고 최소 폭에서 멈춘다(<code>tests/tab_bar_style_tests.cpp</code>의 두 테스트, 1단계). 최소 폭이 없으면 줄지 않고 넘친다.</li>
+            <li>스크롤 값 9999를 줘도 탭 바가 최대치(열 개 중 다섯 개 폭이 보이는 800)로 다듬고, <code>scroll_offset()</code>이 다듬은 값을 돌려준다. 첫 탭은 왼쪽 밖으로(x −800), 열째 탭은 x 640에 선다. 막대 밖은 아무도 hit를 받지 않는다(<code>tests/tab_bar_element_tests.cpp</code>의 "A tab bar scrolls overflowing tabs and clips them from hit testing", 배율 2에서도 논리 픽셀로 같은 값이다).</li>
+            <li>넘침 버튼은 넘칠 때만 보이고 오른쪽 끝 28을 갖는다. 다 들어가면 버튼이 사라지고 눌리지도 않는다. <code>overflow</code> 액션이 없으면 버튼 element 자체가 없다("A tab bar shows its overflow button only while tabs overflow").</li>
+            <li>앞·뒤 버튼과 칸 휠, 꼬리의 자리는 2·3단계의 숫자 그대로다.</li>
+            <li>데모에서 뒤쪽 탭(<code>tab-8</code>)을 고르면 다음 frame의 탭 바 <code>scroll_offset()</code>이 0보다 커지고, 휠로 −10000을 흘리면 0으로 돌아간다. 휠은 고른 탭을 되드러내지 않는다.</li>
+          </ul>
+          <p>직접 돌려 볼 때는 창 폭을 줄여 넘침 버튼이 서는지, 한 탭씩으로 바꿔 앞·뒤 버튼이 끝에서 비활성이 되는지, 넘침 메뉴에서 뒤쪽 탭을 골라 그 탭이 화면 안으로 들어오는지를 본다. 정책의 표(6단계)를 일부러 빼 보면 ←/→로 넘친 탭에 포커스를 옮겨도 띠가 흐르지 않는 것을 볼 수 있다. 안 되면 <a class="xref" href="c-tab.html#troubleshooting">탭의 문제 해결 탭</a>의 "넘친 탭으로 포커스를 옮겨도 띠가 흐르지 않는다"와 "넘침 메뉴로 고른 탭이 화면 밖에 남는다"를 본다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head">
+          <h2>다음에 볼 것</h2>
+          <p class="lede">배지와 모양, 페이지와 화면 전환으로 이어진다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="g-tabs-badges.html">탭에 배지와 상태 표시 달기</a> — 줄어든 폭에서는 배지가 먼저 자리를 갖고 이름이 말줄임된다.</li>
+            <li><a class="xref" href="g-tabs-style.html">탭 바 모양과 견본 정하기</a> — 데모의 "넘칠 때"와 "탭 폭" 설정이 있는 페이지.</li>
+            <li><a class="xref" href="g-tabs-pages.html">탭과 페이지를 화면 전환으로 잇기</a> — 스크롤 값을 레이아웃 뒤에 되읽는 <code class="free">remember</code>.</li>
+            <li><a class="xref" href="c-tab.html#config">탭의 설정</a> · <a class="xref" href="c-tab.html#events">이벤트</a> · <a class="xref" href="c-horizontal-scroll.html#usage">가로 스크롤 뷰의 사용 예</a> — 설정 필드와 메시지, 탭 바가 얹힌 띠(<code>strip_element</code>).</li>
+            <li><a class="xref" href="g-scrolling-policy.html">정책에 휠과 포커스 되살리기 잇기</a> — 휠과 포커스 되살리기의 표를 앱 정책에 두는 쪽.</li>
+          </ul>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

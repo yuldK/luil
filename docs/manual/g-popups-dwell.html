@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>머무르면 열리는 카드와 호버 영역 만들기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — set_hover_dwell로 포인터가 머무르면 미리보기를 열고 떠나거나 누르면 닫는 카드를, set_hover_region으로 hit를 받지 않고 숨은 툴바를 드러내는 띠를 만든다. 시계는 controller가, 판은 앱이 맡는다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-popups-dwell">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>머무르면 열리는 카드와 호버 영역 만들기</h1>
+      <p class="summary">포인터가 0.35초 머무르면 미리보기를 열고 떠나거나 누르면 닫는 카드를 만들고, 포인터가 들면 숨은 툴바를 드러내는 띠를 만든다. 시계와 들고 남은 controller가, 판은 앱이 맡는다. 앱에는 찬 것과 끝난 것만 메시지로 온다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-tooltip.html">툴팁</a> · <a class="xref" href="c-panel.html">패널</a> · <a class="xref" href="c-layer.html">레이어</a> · <a class="xref" href="c-popup.html">팝업</a></dd></div>
+        <div><dt>예제 소스</dt><dd><code>examples/demo/gallery_page.cpp</code> · <code>examples/demo/gallery_page.h</code> · <code>examples/tool_window/main.cpp</code></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="c-tooltip.html#overview">툴팁의 개요</a>(호버와 시계는 누가 드는가)</dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head">
+          <h2>만들 것</h2>
+          <p class="lede">데모 갤러리의 두 판이다. 머무르면 미리보기가 열리는 카드, 그리고 포인터가 들면 툴바가 드러나는 띠.</p>
+        </header>
+        <div class="prose">
+          <p>카드 위에 포인터를 0.35초 머무르면 "미리보기가 열렸습니다" 줄이 서고, 카드를 떠나거나 누르면 "(미리보기 닫힘)"으로 돌아온다. 띠는 평소에 안내 한 줄만 보이다가 포인터가 들면 "잘라내기"·"복사" 버튼이 드러난다. 띠는 hit를 받지 않아서 그 자리의 버튼과 글은 그대로 눌린다.</p>
+          <p>머무름은 마우스·펜의 호버만 잰다. 터치에는 머무름도 호버 영역도 없다. 시계는 controller가 들고, 앱은 미리보기가 열렸는지만 상태로 든다. 툴팁과 달리 판 자체는 앱이 짓는다(tree에 담거나 popup으로 띄운다).</p>
+        </div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>사용자가 한 일</th><th>앱에 오는 메시지</th><th>앱이 할 일</th></tr></thead>
+            <tbody>
+              <tr><td>카드 위에 350ms 머무름</td><td><code>gallery_preview_intent { true }</code> (<code>on_dwell</code>)</td><td>미리보기를 연다</td></tr>
+              <tr><td>찬 뒤에 카드를 떠남 · 아무 버튼을 누름 · 드래그를 시작함</td><td><code>gallery_preview_intent { false }</code> (<code>on_end</code>)</td><td>미리보기를 닫는다</td></tr>
+              <tr><td>찰 때까지 떠나거나 누름</td><td>없다</td><td>없다</td></tr>
+              <tr><td>띠 안으로 들어옴</td><td><code>gallery_toolbar_intent { true }</code> (<code>on_enter</code>)</td><td>툴바를 드러낸다</td></tr>
+              <tr><td>띠 밖으로 나감 · 창을 떠남</td><td><code>gallery_toolbar_intent { false }</code> (<code>on_leave</code>)</td><td>툴바를 숨긴다</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head">
+          <h2>준비할 것</h2>
+          <p class="lede">열림 상태 둘과 메시지 둘, hit 대상이 되는 카드, 띠를 얹을 레이어가 필요하다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li>헤더는 <code>luil/luil.h</code> 하나로 받는다. 머무름과 영역의 설정(<code>hover_dwell_target</code>·<code>hover_region_target</code>)은 <code>luil/ui/ui_element.h</code>에 있다.</li>
+            <li>앱 상태에 미리보기 열림과 툴바 표시를 <code>bool</code> 둘로 둔다. 판의 모양과 자리는 앱이 정한다.</li>
+            <li>머무름을 단 요소는 hit 대상이어야 호버가 서서 시계가 찬다. 머무름만 단 카드도 hit 대상이 된다(테스트가 잠근다). 비활성 요소는 머무름의 임자가 아니다.</li>
+            <li>띠는 레이어(<code>layer_element</code>)로 겹친다. 영역 요소를 툴바 위에 겹쳐 두면 그 자리의 입력은 아래 요소가 그대로 받는다.</li>
+            <li>메시지는 input thread가 낸다. logic thread의 <code>handle</code>이 받는다. 이 길은 <a class="xref" href="messaging.html">스레드 경계 메시징</a>에 있다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head">
+          <h2>단계</h2>
+          <p class="lede">메시지와 상태를 정하고, 카드에 머무름을, 띠에 영역을 달고, <code>handle</code>에서 받는다.</p>
+        </header>
+
+        <h3>1. 메시지와 앱 상태를 정한다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/gallery_page.h:48-58,108-110" data-path="examples/demo/gallery_page.h" data-start="48"><script type="text/plain">
+    // 머무름 카드의 미리보기를 연다·닫는다 (`ui_element::set_hover_dwell`).
+    struct gallery_preview_intent
+    {
+        bool open { false };
+    };
+
+    // 숨은 도구 막대 띠에 포인터가 들었다·나갔다 (`ui_element::set_hover_region`).
+    struct gallery_toolbar_intent
+    {
+        bool shown { false };
+    };
+⋯@108
+        // 머무름 미리보기와 숨은 도구 막대의 표시 상태다.
+        bool preview_open_ { false };
+        bool toolbar_shown_ { false };
+</script></div>
+        <div class="prose"><p>머무름 메시지는 열림 여부를, 영역 메시지는 표시 여부를 싣는다. 둘 다 "이 상태로 하라"는 절대 값이라 같은 메시지가 거듭 와도 결과가 같다.</p></div>
+
+        <h3>2. 카드에 머무름을 단다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/gallery_page.cpp:616-630" data-path="examples/demo/gallery_page.cpp" data-start="616"><script type="text/plain">
+        // 머무름: 카드 위에 0.35초 머무르면 미리보기가 열리고, 떠나거나 누르면 닫힌다.
+        luil::panel_config card_config {};
+        card_config.corner_radius = 6.0f;
+        card_config.border = [](const luil::ui_color_palette& palette) { return palette.control_border; };
+        auto dwell_card { std::make_unique<luil::panel_element>(luil::ui_element_id { kind_layout, u8"gallery/dwell-card" }, std::move(card_config)) };
+        dwell_card->set_content(make_label({ kind_text, u8"gallery/dwell-card-text" }, u8"여기에 포인터를 잠시 머무르세요", 12.0f, luil::label_color_role::primary));
+        dwell_card->set_hover_dwell(luil::hover_dwell_target {
+            .delay = std::chrono::milliseconds { 350 },
+            .on_dwell = luil::make_message_action(gallery_preview_intent { true }),
+            .on_end = luil::make_message_action(gallery_preview_intent { false }),
+        });
+        page.add(std::move(dwell_card), 36.0f);
+        page.add(make_label({ kind_text, u8"gallery/dwell-preview" }, preview_open_ ? u8"미리보기가 열렸습니다 — 떠나거나 누르면 닫힙니다." : u8"(미리보기 닫힘)", 12.0f,
+                     preview_open_ ? luil::label_color_role::primary : luil::label_color_role::dim),
+            24.0f);
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>hover_dwell_target</code>는 머무르면 <code>on_dwell</code>을 한 번, 찬 뒤 떠남·누름·드래그에 <code>on_end</code>를 한 번 낸다. <code>delay</code>의 기본은 350ms다.</li>
+            <li>머무름의 임자는 포인터 아래 요소에서 root 쪽으로 처음 만나는 머무름 역할이다. 안쪽 자식 사이를 옮겨 다녀도 임자가 같으면 시계가 이어진다. 비활성 요소는 임자가 아니다.</li>
+            <li>차기 전에 떠나거나 누르면 아무것도 내지 않는다. 누름·드래그는 끝이자 취소이고, 누른 뒤에는 임자를 떠났다 돌아올 때까지 다시 재지 않는다. 포인터가 머문 채 오버레이나 popup이 덮어 호버가 그쪽으로 옮겨도 끝이다.</li>
+            <li>미리보기 줄(<code class="free">gallery/dwell-preview</code>)은 열림 상태를 보고 그린다. 판을 tree에 담는 가장 단순한 길이다.</li>
+          </ul>
+        </div>
+
+        <h3>3. 띠에 호버 영역을 단다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/gallery_page.cpp:645-649" data-path="examples/demo/gallery_page.cpp" data-start="645"><script type="text/plain">
+        reveal_region->set_hover_region(luil::hover_region_target {
+            .on_enter = [] { return luil::make_app_action(gallery_toolbar_intent { true }); },
+            .on_leave = [] { return luil::make_app_action(gallery_toolbar_intent { false }); },
+        });
+        reveal_layer->add(std::move(reveal_region));
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>hover_region_target</code>은 hit 없이 보이는 자리(<code>ui_tree::visible_bounds</code>)로 들어옴·나감을 알린다. 그 자리의 누름·호버는 아래 요소가 그대로 받고, 비활성이어도 알린다.</li>
+            <li>누른 채 드래그하는 동안은 나감을 뗄 때까지 미룬다(<code>hold_while_captured</code>, 기본 참). 드러난 툴바를 끌어 쓰는 도중에 숨기지 않기 위해서다.</li>
+            <li><code>on_enter</code>·<code>on_leave</code>는 메시지를 만드는 함수다. 창을 떠나도 나감이다.</li>
+            <li>이 데모는 레이어에 툴바 줄을 먼저, 영역 요소를 나중에 담는다. 줄에는 <code class="free">toolbar_shown_</code>일 때만 버튼이 선다.</li>
+          </ul>
+        </div>
+
+        <h3>4. handle에서 열림과 표시를 받는다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/gallery_page.cpp:256-265" data-path="examples/demo/gallery_page.cpp" data-start="256"><script type="text/plain">
+        if (const auto* const preview { message.get<gallery_preview_intent>() }; preview != nullptr)
+        {
+            preview_open_ = preview->open;
+            return true;
+        }
+        if (const auto* const toolbar { message.get<gallery_toolbar_intent>() }; toolbar != nullptr)
+        {
+            toolbar_shown_ = toolbar->shown;
+            return true;
+        }
+</script></div>
+        <div class="prose">
+          <p>받은 값을 그대로 앱 상태에 적는다. 다음 frame의 build가 그 상태로 미리보기 줄과 툴바를 짓는다. 호버 시계도 판의 열림도 요소가 기억하지 않는다.</p>
+        </div>
+
+        <h3>5. 미리보기 판을 popup으로 띄운다면</h3>
+        <div class="code" data-lang="cpp" data-src="examples/tool_window/main.cpp:207-230" data-path="examples/tool_window/main.cpp" data-start="207"><script type="text/plain">
+            // 창 오른쪽 곁의 세부 정보 카드다. 머무름으로도 선다.
+            if (detail_ || dwell_)
+            {
+                luil::ui_popup popup {};
+                popup.id = u8"detail";
+                popup.x = logical_width + 8.0f;
+                popup.y = logical_caption;
+                popup.width = 220.0f;
+                popup.height = 140.0f;
+                auto lines { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"detail-lines" }, column_config) };
+                lines->add(make_label(u8"detail-title", dwell_ ? u8"Preview" : u8"Details"), 18.0f);
+                lines->add(make_label(u8"detail-body", u8"This card stands beside the window."), 18.0f);
+                popup.tree = make_popup_tree(popup.width, popup.height, scale, std::move(lines));
+                const bool from_dwell { dwell_ && detail_ == false };
+                popup.dismiss = [from_dwell](const luil::popup_dismiss_reason reason) -> luil::input_action {
+                    if (from_dwell)
+                        return luil::app_message {};
+                    if (reason == luil::popup_dismiss_reason::surface_moved || reason == luil::popup_dismiss_reason::surface_resized)
+                        return luil::app_message {};
+                    return luil::app_message { detail_intent { false } };
+                };
+                popup.placed = [](const luil::rect_f& bounds) { return luil::app_message { placed_intent { u8"detail", bounds } }; };
+                frame->popups.push_back(std::move(popup));
+            }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>판은 tree에 담아도, popup으로 띄워도 된다. 이 예는 창 오른쪽 곁의 카드를 머무름으로도 연다(<code class="free">dwell_</code>).</li>
+            <li>머무름으로 연 카드는 닫힘 계기를 가려서 남긴다. 그 <code>dismiss</code>는 "남기기"에 <code>luil::app_message {}</code>를 돌려준다. 이것은 빈 액션이 아니다. 빈 액션은 <code>luil::input_action {}</code>이고, <code>luil::app_message {}</code>는 메시지 하나로 나가 그 popup을 그 frame에 "닫자고 했다"로 표시하고 Esc라면 키를 삼킨다(코드에서 확인한 동작). 남기려면 <code>luil::input_action {}</code>을 돌려준다 (<a class="xref" href="c-popup.html#troubleshooting">팝업의 문제 해결 탭</a>).</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head">
+          <h2>결과 확인</h2>
+          <p class="lede">머무름과 호버 영역의 동작은 <code>tests/hover_dwell_tests.cpp</code>가 잠근다. 데모의 <code>handle</code>은 테스트가 없다.</p>
+        </header>
+        <div class="prose">
+          <p>이 문서를 쓰면서 데모를 실행해 보지는 않았다. 아래 동작은 코드와 테스트에서 확인한 것이다. 직접 돌려 볼 때는 다음을 본다.</p>
+          <ul>
+            <li>카드 위에 포인터를 0.35초 두면 "미리보기가 열렸습니다 — 떠나거나 누르면 닫힙니다."가 서고, 카드를 떠나거나 누르면 닫힌다. 0.35초 전에 떠나면 아무 일도 없다.</li>
+            <li>띠 위로 포인터를 올리면 툴바가 드러나고, 나가면 숨는다. 띠 아래의 버튼은 그대로 눌린다.</li>
+            <li>터치 입력에서는 둘 다 일어나지 않는다.</li>
+          </ul>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/hover_dwell_tests.cpp:117-133" data-path="tests/hover_dwell_tests.cpp" data-start="117"><script type="text/plain">
+TEST_CASE("Resting over an element fires its dwell once after the delay", "[hover][dwell]")
+{
+    luil::interaction_controller controller {};
+    controller.set_tree(make_tree());
+    REQUIRE(said(controller.process(move_to(20.0f, 20.0f, 0ms))).empty());
+    REQUIRE(controller.next_deadline() == at(350ms));
+    REQUIRE(said(controller.advance(at(349ms))).empty());
+    // 안쪽 자식 사이를 옮겨 다녀도 임자(카드)가 같아 시계가 이어진다.
+    REQUIRE(said(controller.process(move_to(50.0f, 60.0f, 200ms))).empty());
+    REQUIRE(controller.next_deadline() == at(350ms));
+    REQUIRE(said(controller.advance(at(350ms))) == std::vector<std::u8string> { u8"preview" });
+    // 한 번만 낸다.
+    REQUIRE(controller.next_deadline().has_value() == false);
+    REQUIRE(said(controller.advance(at(900ms))).empty());
+    // 떠나면 끝이다.
+    REQUIRE(said(controller.process(move_to(150.0f, 120.0f, 1s))) == std::vector<std::u8string> { u8"preview-end" });
+}
+</script></div>
+        <div class="code" data-lang="cpp" data-src="tests/hover_dwell_tests.cpp:199-213" data-path="tests/hover_dwell_tests.cpp" data-start="199"><script type="text/plain">
+TEST_CASE("A hover region reports entry and exit without taking hits", "[hover][region]")
+{
+    luil::interaction_controller controller {};
+    controller.set_tree(make_tree());
+    REQUIRE(said(controller.process(move_to(40.0f, 170.0f, 0ms))) == std::vector<std::u8string> { u8"reveal" });
+    // 영역 안을 움직여도 다시 알리지 않는다.
+    REQUIRE(said(controller.process(move_to(250.0f, 180.0f, 10ms))).empty());
+    // 영역은 hit를 받지 않는다 — 그 자리의 단추가 눌린다.
+    static_cast<void>(controller.process(luil::pointer_pressed_event { 40.0f, 170.0f, luil::pointer_button::left, at(20ms) }));
+    REQUIRE(said(controller.process(luil::pointer_released_event { 40.0f, 170.0f, luil::pointer_button::left, at(30ms) })) == std::vector<std::u8string> { u8"under-click" });
+    REQUIRE(said(controller.process(move_to(40.0f, 120.0f, 40ms))) == std::vector<std::u8string> { u8"hide" });
+    // 창을 떠나도 나감이다.
+    static_cast<void>(controller.process(move_to(40.0f, 170.0f, 50ms)));
+    REQUIRE(said(controller.process(luil::pointer_left_event {})) == std::vector<std::u8string> { u8"hide" });
+}
+</script></div>
+        <div class="prose">
+          <p>첫 테스트는 머무름이 지연 뒤 한 번만 나가고, 안쪽 자식 사이를 옮겨도 임자(카드)가 같아 시계가 이어지며, 떠나면 <code>on_end</code>가 오는 것을 잠근다. 둘째는 영역이 들어옴·나감을 알리면서도 hit를 받지 않아 그 자리의 버튼이 눌리는 것을 잠근다. 같은 파일의 나머지는 다음을 잠근다. 135-149행은 액션 없이 머무름만 단 카드도 hit 대상이라 시계가 차는 것을, 151-159행은 차기 전에 떠나면 아무것도 내지 않는 것을, 161-178행은 차기 전의 누름이 취소이고 찬 뒤의 누름이 끝인 것을, 180-186행은 터치에 머무름이 없는 것을, 188-197행은 포인터를 잡는 오버레이가 서면 찬 머무름이 끝나는 것을, 271-280행은 누른 채 영역 밖으로 끌어도 뗄 때까지 나감을 미루는 것을 잠근다. 머무름이 안 차거나 호버 영역이 안 반응하면 <a class="xref" href="c-tooltip.html#troubleshooting">툴팁의 문제 해결 탭</a>을 본다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head">
+          <h2>다음에 볼 것</h2>
+          <p class="lede">호버 도움말과 popup, 상세로 이어진다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="g-popups-tooltip.html">문자열·마크다운·직접 짠 내용 툴팁 만들기</a> — 앱 상태 없이 호버로 서는 설명 상자.</li>
+            <li><a class="xref" href="c-tooltip.html#usage">툴팁의 사용 예</a> · <a class="xref" href="c-tooltip.html#config">설정</a> — <code>hover_dwell_target</code>과 <code>hover_region_target</code>의 선언은 상세에 있다.</li>
+            <li><a class="xref" href="c-popup.html#events">팝업의 이벤트</a> — 미리보기를 popup으로 띄울 때의 닫힘 계기.</li>
+            <li><a class="xref" href="input.html">입력과 포커스</a> — 호버는 앱에 오지 않고 <code>interaction_snapshot</code>에만 있다.</li>
+          </ul>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

@@ -1,0 +1,504 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>코드 칸과 구문 강조 만들기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — 여러 줄 칸에 코드 폰트를 주고, 앱이 쓴 렉서를 syntax_highlighter가 편집에 맞춰 돌려 색 구간을 만든다. 큰 문서의 시간 예산과 Tab 문자 받기까지.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-text-input-code">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>코드 칸과 구문 강조 만들기</h1>
+      <p class="summary">여러 줄 칸에 코드 폰트를 주고, 앱이 쓴 렉서를 <code>syntax_highlighter</code>가 편집에 맞춰 돌려 색 구간을 만든다. 편집하면 바뀐 줄부터 다시 칠하고, 큰 문서는 시간 예산 안에서 나눠 칠한다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-code-editor.html">코드 에디터</a> · <a class="xref" href="c-text-area.html">여러 줄 입력</a></dd></div>
+        <div><dt>예제 소스</dt><dd><code>examples/demo/code_lexer.h</code> · <code>examples/demo/basics_page.h</code> · <code>examples/demo/basics_page.cpp</code> · <code>tests/syntax_highlighter_tests.cpp</code></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="g-text-input-area.html">여러 줄 칸과 문서 보기 만들기</a> (스크롤 위치와 접은 자리 cache)</dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head">
+          <h2>만들 것</h2>
+          <p class="lede">코드 폰트로 그리는 여러 줄 칸 하나. 키워드는 굵게, 주석은 기울여, 문자열·숫자·형식·함수는 색으로 칠한다.</p>
+        </header>
+        <div class="prose">
+          <p>코드를 치거나 붙이면 앱이 쥔 도우미(<code>syntax_highlighter</code>)가 바뀐 줄부터 렉서를 다시 돌려 색 구간을 만든다. 칸은 그 구간을 그리기만 한다. 줄 하나만 고치면 한 줄만 다시 칠하고, 여러 줄 주석을 열거나 닫으면 줄이 끝난 상태가 지난번과 같아지는 줄까지만 다시 칠한다.</p>
+          <p>큰 문서를 열면 편집이 닿은 줄은 바로 칠하고 남은 꼬리는 logic driver의 시간 경로에서 조금씩 칠한다. Tab을 텍스트로 받는 코드 칸도 만든다.</p>
+        </div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>조각</th><th>누가 하나</th></tr></thead>
+            <tbody>
+              <tr><td>줄 하나를 칠하는 렉서 <code>syntax_line_lexer</code></td><td>앱. (줄 텍스트, 윗줄이 끝난 상태)를 받는 순수 함수</td></tr>
+              <tr><td>바뀐 줄부터 다시 돌리고 구간을 다듬기</td><td>라이브러리의 <code>syntax_highlighter</code> (앱 logic이 쥔다)</td></tr>
+              <tr><td>색 값</td><td>테마. 렉서는 <code>text_color_role</code> 역할만 고른다</td></tr>
+              <tr><td>구간을 그리기</td><td>칸의 <code>spans</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head">
+          <h2>준비할 것</h2>
+          <p class="lede">여러 줄 칸이 서 있어야 하고, 앱 상태에 도우미 하나가 더 든다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li>여러 줄 칸의 앱 상태(초안, 세로 스크롤, 접은 자리 cache)와 편집 길이 먼저 있어야 한다. <a class="xref" href="g-text-input-area.html">여러 줄 칸과 문서 보기 만들기</a>에서 세운다.</li>
+            <li>헤더는 <code>luil/ui/syntax_highlighter.h</code>(도우미와 렉서 형식)와 <code>luil/ui/text_area_element.h</code>(<code>text_face::code</code>)다. 구간의 형식 <code>text_span</code>과 색 역할 <code>text_color_role</code>은 <code>luil/ui/text_document.h</code>에 있다.</li>
+            <li>칸 하나에 도우미 하나다. 도우미는 thread-safe가 아니라 logic thread의 앱 상태로 쥔다.</li>
+            <li>언어를 아는 일은 앱의 몫이다. 이 가이드는 C++ 모양의 데모 렉서로 보인다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head">
+          <h2>단계</h2>
+          <p class="lede">렉서를 쓰고, 도우미를 앱 상태에 두고, 편집마다 다시 칠하고, 칸에 구간을 싣는다. 큰 문서와 Tab 문자는 그 위에 얹는다.</p>
+        </header>
+
+        <h3>1. 줄 하나를 칠하는 렉서를 쓴다</h3>
+        <div class="prose"><p>렉서는 줄 하나와 윗줄이 끝난 상태를 받아 구간을 더하고, 이 줄이 끝난 상태를 돌려주는 순수 함수다(<code>syntax_line_lexer</code>). 여러 줄 주석 같은 줄 밖의 문맥은 그 정수 하나에 담는다. 고대비 테마에서는 여섯 구문 색이 창 글자색 하나로 접히므로, 데모는 키워드를 굵게, 주석을 기울여 낸다.</p></div>
+        <div class="walk side">
+          <div class="code tall" data-lang="cpp" data-src="examples/demo/code_lexer.h:66-145" data-path="examples/demo/code_lexer.h" data-start="66"><script type="text/plain">
+    // 줄 하나를 칠한다 (`luil::syntax_line_lexer`). (줄 글, 입력 상태)의 순수 함수다.
+    inline int lex_code_line(const std::u8string_view line, int state, std::vector<luil::text_span>& spans)
+    {
+        using luil::text_color_role;
+        std::size_t at { 0 };
+        while (at < line.size())
+        {
+            if (state == code_state_block_comment)
+            {
+                const std::size_t close { line.find(u8"*/", at) };
+                const std::size_t end { close == std::u8string_view::npos ? line.size() : close + 2 };
+                code_lexer_detail::add_span(spans, at, end, text_color_role::comment, false, true);
+                at = end;
+                if (close != std::u8string_view::npos)
+                    state = code_state_normal;
+                continue;
+            }
+
+            const char8_t byte { line[at] };
+            if (line.substr(at, 2) == u8"//")
+            {
+                code_lexer_detail::add_span(spans, at, line.size(), text_color_role::comment, false, true);
+                break;
+            }
+            if (line.substr(at, 2) == u8"/*")
+            {
+                const std::size_t close { line.find(u8"*/", at + 2) };
+                const std::size_t end { close == std::u8string_view::npos ? line.size() : close + 2 };
+                code_lexer_detail::add_span(spans, at, end, text_color_role::comment, false, true);
+                at = end;
+                if (close == std::u8string_view::npos)
+                    state = code_state_block_comment;
+                continue;
+            }
+            if (byte == u8'"' || byte == u8'\'')
+            {
+                // 닫는 따옴표까지다. 역슬래시는 다음 글자를 건너뛰고, 닫히지 않으면 줄 끝까지다.
+                std::size_t end { at + 1 };
+                while (end < line.size() && line[end] != byte)
+                    end += line[end] == u8'\\' ? 2 : 1;
+                end = end < line.size() ? end + 1 : line.size();
+                code_lexer_detail::add_span(spans, at, end, text_color_role::string);
+                at = end;
+                continue;
+            }
+            if (code_lexer_detail::is_digit(byte))
+            {
+                std::size_t end { at };
+                while (end < line.size() && (code_lexer_detail::is_word_part(line[end]) || line[end] == u8'.'))
+                    ++end;
+                code_lexer_detail::add_span(spans, at, end, text_color_role::number);
+                at = end;
+                continue;
+            }
+            if (code_lexer_detail::is_word_start(byte))
+            {
+                std::size_t end { at };
+                while (end < line.size() && code_lexer_detail::is_word_part(line[end]))
+                    ++end;
+                const std::u8string_view word { line.substr(at, end - at) };
+                if (code_lexer_detail::contains(code_keywords, word))
+                    code_lexer_detail::add_span(spans, at, end, text_color_role::keyword, true);
+                else if (code_lexer_detail::contains(code_types, word))
+                    code_lexer_detail::add_span(spans, at, end, text_color_role::type);
+                else if (end < line.size() && line[end] == u8'(')
+                    code_lexer_detail::add_span(spans, at, end, text_color_role::function);
+                at = end;
+                continue;
+            }
+            ++at;
+        }
+        return state;
+    }
+
+    [[nodiscard]] inline luil::syntax_highlighter_config code_highlighter_config()
+    {
+        luil::syntax_highlighter_config config {};
+        config.lexer = lex_code_line;
+        return config;
+    }
+</script></div>
+          <ol class="walk-steps-src">
+            <li data-lines="66-72" data-title="(줄, 상태)의 함수">입력은 줄 텍스트와 윗줄이 끝난 상태이고, 출력은 더한 구간과 이 줄이 끝난 상태다. 같은 입력이면 같은 답이어야 도우미가 다시 칠할 줄을 줄일 수 있다.</li>
+            <li data-lines="73-82" data-title="이어진 주석">윗줄에서 열린 주석 안이면 <code class="free">*/</code>까지 주석으로 칠하고, 닫혔으면 상태를 되돌린다.</li>
+            <li data-lines="84-99" data-title="주석의 시작">줄 주석은 줄 끝까지 칠하고 멈춘다. 닫히지 않은 블록 주석은 상태로 다음 줄에 넘긴다.</li>
+            <li data-lines="100-110" data-title="텍스트와 글자">따옴표부터 닫는 따옴표까지다. 역슬래시는 다음 글자를 건너뛰고, 닫히지 않으면 줄 끝까지다.</li>
+            <li data-lines="111-119" data-title="숫자">숫자로 시작하면 낱말 글자와 마침표가 이어지는 데까지다.</li>
+            <li data-lines="120-134" data-title="낱말">키워드는 굵게, 형식 이름은 형식 색, 바로 뒤에 여는 괄호가 오는 낱말은 함수 색이다. 색은 팔레트 역할(<code>text_color_role</code>)로만 준다.</li>
+            <li data-lines="140-145" data-title="도우미 설정">렉서를 <code>syntax_highlighter_config</code>에 꽂는다. 도우미는 앱이 쥔다.</li>
+          </ol>
+        </div>
+
+        <h3>2. 도우미와 구간을 앱 상태에 둔다</h3>
+        <div class="prose"><p>도우미는 logic thread의 앱 상태다. <code>spans()</code>가 const가 아니라서, frame을 짓는 쪽이 받아 둔 포인터를 칸에 건넨다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/basics_page.h:217-224" data-path="examples/demo/basics_page.h" data-start="217"><script type="text/plain">
+        // 코드 칸의 글과 세로 스크롤이다. 구간은 도우미가 편집에 맞춰 다시 칠한다.
+        luil::text::text_edit_state code_ { .text = std::u8string { code_sample } };
+        float code_scroll_ { 0.0f };
+        std::shared_ptr<luil::text_area_wrap_cache> code_wrap_ { std::make_shared<luil::text_area_wrap_cache>() };
+        luil::syntax_highlighter highlighter_ { code_highlighter_config() };
+        // 도우미가 게시한 구간이다. `spans()`가 const가 아니어서 `build`가 받아 두고 칸을 짓는 쪽이 읽는다.
+        std::shared_ptr<const std::vector<luil::text_span>> code_spans_ {};
+        bool code_painted_ { false };
+</script></div>
+
+        <h3>3. 편집을 적용한 같은 turn에 다시 칠한다</h3>
+        <div class="prose"><p>편집을 적용한 <strong>같은 turn</strong>에 다시 칠한다. 늦으면 칸이 한 frame 동안 낡은 offset으로 그린다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/basics_page.cpp:259-264" data-path="examples/demo/basics_page.cpp" data-start="259"><script type="text/plain">
+        else if (request.target == target_code)
+        {
+            luil::apply_text_edit(code_, request);
+            // 편집을 적용한 같은 logic turn에서 구간을 다시 칠한다. 늦으면 칸이 한 frame 낡은 offset으로 그린다.
+            highlighter_.update(code_.text);
+        }
+</script></div>
+        <div class="prose"><p>다른 문서를 열 때는 앞 문서의 줄 기록을 <code>reset()</code>으로 버린다. 다음 <code>update</code>가 첫 불러오기가 된다(<a class="xref" href="c-code-editor.html#usage">코드 에디터의 사용 예</a>).</p></div>
+
+        <h3>4. frame에서 구간을 받아 칸에 싣는다</h3>
+        <div class="prose"><p>처음 한 번 칠하고, 그 뒤는 편집이 닿을 때마다 3단계의 <code>apply_edit</code>가 다시 칠한다. frame을 짓기 전에 <code>spans()</code>를 받아 둔다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/basics_page.cpp:333-339" data-path="examples/demo/basics_page.cpp" data-start="333"><script type="text/plain">
+        // 코드 칸의 구간이다. 처음 한 번 칠하고, 그 뒤는 편집이 닿을 때마다 `apply_edit`가 다시 칠한다.
+        if (code_painted_ == false)
+        {
+            code_painted_ = true;
+            highlighter_.update(code_.text);
+        }
+        code_spans_ = highlighter_.spans();
+</script></div>
+        <div class="prose"><p>칸 설정에는 코드 폰트(<code>face</code>), 스크롤 값과 cache, 받아 둔 구간을 싣는다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/basics_page.cpp:605-613" data-path="examples/demo/basics_page.cpp" data-start="605"><script type="text/plain">
+        luil::text_area_config code {};
+        code.placeholder = u8"코드 칸";
+        code.face = luil::text_face::code;
+        code.scroll_offset = code_scroll_;
+        code.scroll = [](const float delta) { return luil::make_app_action(code_scroll_intent { delta }); };
+        code.scroll_to = [](const float offset) { return luil::make_app_action(code_scroll_to_intent { offset }); };
+        code.wrap_cache = code_wrap_;
+        code.spans = code_spans_;
+        column->add(std::make_unique<luil::text_area_element>(luil::ui_element_id { kind_code_input }, make_input_view(code_, target_code), std::move(code)), 160.0f);
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>도우미는 지난 텍스트와 새 텍스트를 견주어 바뀐 줄부터 렉서를 돌리고, 줄이 끝난 상태가 지난번과 같아지는 줄에서 멈춘다. IME 확정의 <code>replace_all</code>, 실행 취소, <code>text_edit_set_text</code>도 같은 길이다. 마지막에 다시 칠한 줄 수는 <code>stats()</code>의 <code>relexed</code>다.</li>
+            <li>렉서의 출력은 도우미가 다듬는다. 줄 밖·빈 구간을 버리고, 정렬하고, 겹친 뒤쪽을 자르고, 양 끝을 글자소 경계로 맞춘다. <code>max_line_size</code>(기본 20,000 byte)보다 긴 줄은 렉서에 보내지 않는다.</li>
+            <li>색 값은 테마가 정한다. 렉서는 <code>keyword</code>·<code>type</code>·<code>string</code>·<code>number</code>·<code>comment</code>·<code>function</code> 역할만 고른다(<a class="xref" href="theming.html">테마와 스타일</a>).</li>
+            <li>칸 하나에 도우미 하나다. 구문 강조와 서식 presenter가 함께 <code>spans</code>를 채우지 않는다.</li>
+          </ul>
+        </div>
+
+        <h3>5. 큰 문서는 꼬리를 예산 안에서 칠한다</h3>
+        <div class="prose"><p><code>update</code>에 시간 예산을 주면 편집이 닿은 줄은 그 turn에 칠하고, 남은 꼬리는 <code>pending()</code>으로 남긴다. logic driver의 시간 경로(<code>next_tick</code>·<code>tick</code>)에서 <code>advance</code>로 조금씩 칠한다. 저장소 예제는 예산을 쓰지 않아서 직접 쓴 견본이다.</p></div>
+<div class="code" data-lang="cpp" data-label="큰 문서: 편집한 줄은 바로, 꼬리는 tick마다 (직접 작성)" data-compile="pre-budget"><script type="text/plain">
+constexpr luil::ui_element_kind kind_source_input { luil::application_element_kind(0) };
+constexpr luil::text_input_target target_source { static_cast<luil::text_input_target>(1) };
+
+struct edit_intent
+{
+    luil::text_edit_request request {};
+};
+struct close_intent
+{
+};
+
+// 줄 하나를 칠한다. 여기서는 `//` 뒤를 주석으로 칠하는 것이 전부다 (렉서는 앱의 몫이다).
+inline int lex_line(const std::u8string_view line, const int state, std::vector<luil::text_span>& spans)
+{
+    if (const std::size_t at { line.find(u8"//") }; at != std::u8string_view::npos)
+        spans.push_back({ at, line.size(), luil::text_color_role::comment, false, luil::text_background_role::none, true });
+    return state;
+}
+
+// 큰 문서를 여는 편집기다. 편집이 닿은 줄은 그 turn에 칠하고, 남은 꼬리는 tick마다 조금씩 칠한다.
+class source_driver final : public luil::logic_driver
+{
+public:
+    void handle(luil::app_message message) override
+    {
+        if (message.get<close_intent>() != nullptr)
+        {
+            closed_.store(true);
+            return;
+        }
+        if (const auto* const edit { message.get<edit_intent>() }; edit != nullptr && edit->request.target == target_source)
+        {
+            luil::apply_text_edit(source_, edit->request);
+            // 같은 turn에 부른다. 편집이 닿은 줄은 예산과 상관없이 칠한다.
+            highlighter_.update(source_.text, std::chrono::milliseconds { 2 });
+        }
+    }
+
+    [[nodiscard]] std::shared_ptr<const luil::ui_frame> make_frame() override
+    {
+        luil::text_area_config config {};
+        config.face = luil::text_face::code;
+        config.wrap = false;
+        config.wrap_cache = wrap_;
+        // `spans()`는 바뀐 것이 없으면 같은 포인터다.
+        config.spans = highlighter_.spans();
+        auto area { std::make_unique<luil::text_area_element>(
+            luil::ui_element_id { kind_source_input, u8"source" }, luil::make_text_input_view(source_, std::nullopt, target_source), std::move(config)) };
+        auto frame { std::make_shared<luil::ui_frame>() };
+        frame->tree = std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::move(area), { 0.0f, 0.0f, 800.0f, 600.0f }, 1.0f));
+        return frame;
+    }
+
+    // 칠할 꼬리가 남았으면 다음 frame쯤(16ms 뒤)에 다시 깨운다. 다 칠하면 시간 경로가 잠잔다.
+    [[nodiscard]] std::optional<std::chrono::steady_clock::time_point> next_tick() override
+    {
+        if (highlighter_.pending())
+            return std::chrono::steady_clock::now() + std::chrono::milliseconds { 16 };
+        return std::nullopt;
+    }
+
+    void tick(const std::chrono::steady_clock::time_point now) override
+    {
+        static_cast<void>(now);
+        // 예산이 아무리 작아도 대기 중인 첫 줄은 칠하므로 끝내 수렴한다.
+        highlighter_.advance(std::chrono::milliseconds { 4 });
+    }
+
+    [[nodiscard]] luil::app_message make_close_message() override
+    {
+        return luil::app_message { close_intent {} };
+    }
+
+    [[nodiscard]] bool shutdown_completed() const override
+    {
+        return closed_.load();
+    }
+
+private:
+    luil::text::text_edit_state source_ {};
+    luil::syntax_highlighter highlighter_ { luil::syntax_highlighter_config { .lexer = lex_line } };
+    std::shared_ptr<luil::text_area_wrap_cache> wrap_ { std::make_shared<luil::text_area_wrap_cache>() };
+    std::atomic<bool> closed_ { false };
+};
+</script></div>
+<script type="text/plain" id="pre-budget" data-prelude>
+#include "luil/app/app_host.h"
+#include "luil/text/text_edit.h"
+#include "luil/ui/app_message.h"
+#include "luil/ui/syntax_highlighter.h"
+#include "luil/ui/text_area_element.h"
+#include "luil/ui/ui_interaction.h"
+#include "luil/ui/ui_tree.h"
+#include <atomic>
+#include <chrono>
+#include <cstddef>
+#include <memory>
+#include <optional>
+#include <string_view>
+#include <utility>
+#include <vector>
+namespace sample {
+/*SAMPLE*/
+}
+</script>
+        <div class="prose">
+          <ul>
+            <li>아직 칠하지 않은 줄에는 지난 색이 남는다. offset은 현재 텍스트에 맞춰 옮겨 둔다.</li>
+            <li><code>advance</code>는 예산이 아무리 작아도 대기 중인 첫 줄은 칠하므로 끝내 수렴한다. 다 칠하면 <code>next_tick</code>이 <code>std::nullopt</code>를 돌려 시간 경로가 잠잔다.</li>
+            <li>긴 줄을 접지 않으려면 <code>wrap = false</code>다. 데모의 코드 칸은 접는다.</li>
+          </ul>
+        </div>
+
+        <h3>6. Tab 문자를 받는 코드 칸을 만든다</h3>
+        <div class="prose"><p>여러 줄 칸에서 Tab은 칸을 떠난다. Tab을 칸의 것으로 하려면 <code>set_takes_tab(true)</code>를 단다. 그러면 Tab·Shift+Tab이 포커스를 옮기지 않고 키 경로로 흐르고, 칸은 Tab을 쓰지 않으므로 칸의 key handler에 닿는다. <strong>빠져나갈 길은 앱이 만든다.</strong> 이 견본은 Esc로 정하고, 다음 frame의 포커스 요청으로 실행 버튼에 포커스를 옮긴다.</p></div>
+<div class="code" data-lang="cpp" data-label="Tab은 글자로, Esc로 빠져나가기 (직접 작성)" data-compile="pre-tab"><script type="text/plain">
+constexpr luil::ui_element_kind kind_script_input { luil::application_element_kind(0) };
+constexpr luil::ui_element_kind kind_run_button { luil::application_element_kind(1) };
+constexpr luil::text_input_target target_script { static_cast<luil::text_input_target>(1) };
+
+struct edit_intent
+{
+    luil::text_edit_request request {};
+};
+// 탭 문자를 받는 칸에서 빠져나가는 길이다. 라이브러리는 탈출 키를 정하지 않는다 — 이 앱은 Esc로 정했다.
+struct leave_script_intent
+{
+};
+
+struct script_state
+{
+    luil::text::text_edit_state draft {};
+    std::optional<luil::text_composition_event> composition {};
+    // 나중에 서는 포커스 요청이다 (`ui_frame::focus`). 번호가 바뀔 때만 새 요청이다.
+    std::uint64_t focus_revision { 0 };
+};
+
+[[nodiscard]] std::unique_ptr<luil::text_area_element> make_script_editor(const script_state& state)
+{
+    luil::text_area_config config {};
+    config.placeholder = u8"스크립트";
+    config.face = luil::text_face::code;
+    auto editor { std::make_unique<luil::text_area_element>(
+        luil::ui_element_id { kind_script_input, u8"script" }, luil::make_text_input_view(state.draft, state.composition, target_script), std::move(config)) };
+    // Tab·Shift+Tab이 포커스를 옮기지 않고 키 경로로 흐른다.
+    editor->set_takes_tab(true);
+    editor->set_key_handler([](const luil::key_pressed_event& event) -> std::optional<std::vector<luil::input_action>> {
+        if (event.key == luil::key_code::tab && event.shift == false && event.shortcut_modifier_down() == false)
+        {
+            luil::text_edit_request request {};
+            request.target = target_script;
+            request.command = luil::text::text_edit_command::insert;
+            request.text = u8"\t";
+            return std::vector<luil::input_action> { luil::make_app_action(edit_intent { request }) };
+        }
+        if (event.key == luil::key_code::escape)
+            return std::vector<luil::input_action> { luil::make_app_action(leave_script_intent {}) };
+        return std::nullopt;
+    });
+    return editor;
+}
+
+// logic thread다. 처리했으면 참이다.
+bool handle_script(script_state& state, const luil::app_message& message)
+{
+    if (const auto* const edit { message.get<edit_intent>() }; edit != nullptr && edit->request.target == target_script)
+    {
+        luil::apply_text_edit(state.draft, edit->request);
+        return true;
+    }
+    if (message.get<leave_script_intent>() != nullptr)
+    {
+        ++state.focus_revision;
+        return true;
+    }
+    return false;
+}
+
+// frame을 지을 때 포커스 요청을 싣는다. 같은 번호를 frame마다 실어도 한 번만 이행한다.
+void add_focus_request(luil::ui_frame& frame, const script_state& state)
+{
+    if (state.focus_revision != 0)
+        frame.focus = luil::focus_request { .id = state.focus_revision, .target = luil::ui_element_id { kind_run_button, u8"run" } };
+}
+</script></div>
+<script type="text/plain" id="pre-tab" data-prelude>
+#include "luil/app/app_host.h"
+#include "luil/text/text_edit.h"
+#include "luil/ui/app_message.h"
+#include "luil/ui/text_area_element.h"
+#include "luil/ui/ui_interaction.h"
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <utility>
+#include <vector>
+namespace sample {
+/*SAMPLE*/
+}
+</script>
+        <div class="prose small"><p>Tab 키의 글자(U+0009)는 글자 경로에서 버린다. 그래서 탭 문자는 key handler가 지은 <code>insert</code> 요청으로만 들어간다.</p></div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head">
+          <h2>결과 확인</h2>
+          <p class="lede">도우미의 동작은 <code>tests/syntax_highlighter_tests.cpp</code>가 잠근다. 데모는 이 문서를 쓰면서 실행해 보지 않았다.</p>
+        </header>
+        <div class="prose">
+          <p>아래는 코드와 테스트에서 확인한 것이다. 테스트의 렉서는 데모의 것이 아니라 키워드·문자열·숫자·<code>//</code>·여러 줄 주석만 아는 작은 렉서다. 직접 돌려 볼 때는 다음을 본다.</p>
+          <ul>
+            <li>구간은 문서 byte offset으로 나온다. "if (x) 12 // note"와 "return "a";"를 두 줄로 칠하면 키워드·숫자·주석·키워드·문자열 구간 다섯이고, 렉서에 보낸 줄은 둘이다.</li>
+          </ul>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/syntax_highlighter_tests.cpp:248-264" data-path="tests/syntax_highlighter_tests.cpp" data-start="248"><script type="text/plain">
+TEST_CASE("A highlight paints keywords, numbers and comments at document offsets", "[ui][syntax]")
+{
+    luil::syntax_highlighter highlighter { toy_config() };
+    const std::u8string text { u8"if (x) 12 // note\nreturn \"a\";" };
+    highlighter.update(text);
+    const auto spans { highlighter.spans() };
+    REQUIRE(spans->size() == 5u);
+    REQUIRE(same_span((*spans)[0], { 0, 2, text_color_role::keyword, true }));
+    REQUIRE(same_span((*spans)[1], { 7, 9, text_color_role::number }));
+    REQUIRE(same_span((*spans)[2], { 10, 17, text_color_role::comment, false, luil::text_background_role::none, true }));
+    REQUIRE(same_span((*spans)[3], { 18, 24, text_color_role::keyword, true }));
+    REQUIRE(same_span((*spans)[4], { 25, 28, text_color_role::string }));
+    REQUIRE(highlighter.stats().lines == 2u);
+    REQUIRE(highlighter.stats().spans == 5u);
+    REQUIRE(highlighter.stats().relexed == 2u);
+    REQUIRE(highlighter.pending() == false);
+}
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>백 줄 문서에서 줄 하나 안의 글자 하나를 고치면 렉서에 보낸 줄은 하나다. 20번 줄에서 주석을 일찍 닫으면 20~30번 줄이 다시 칠해지고, 31번 줄은 입력 상태가 같아 멈춘다(11줄). 고친 결과는 늘 처음부터 칠한 결과와 같다("A one-line edit relexes one line and an opening comment relexes until the state returns", "An incremental highlight equals a fresh one after random edits").</li>
+            <li>텍스트가 바뀐 것이 없으면 같은 포인터를 돌려주고 새 구간이 생길 때만 새 vector를 게시한다. 다른 문서를 열면 <code>reset</code> 뒤에 처음부터 칠한다("The highlight is steady when nothing changed and publishes a new vector only for new spans", "A new document starts from nothing after reset").</li>
+            <li>렉서의 출력은 정렬·자름·글자소 경계 맞춤을 거친다. 8바이트로 줄인 <code>max_line_size</code>를 넘는 줄은 렉서에 가지 않고, 입력 상태가 그 줄을 지나 다음 줄로 흐른다. 구간은 줄 바꿈을 덮지 않는다("The spans from a lexer are tidied: ordered, trimmed, inside the line and on grapheme boundaries", "An empty lexer paints nothing and a long line is not sent to the lexer", "Lines end at LF, CRLF and a lone CR and spans never cover the line break").</li>
+            <li>예산이 0이면 처음 불러오기는 아무 줄도 칠하지 않고 <code>pending()</code>이 참이다. <code>advance</code>는 예산이 1마이크로초여도 한 줄은 칠하므로 끝내 다 칠해지고, 중간에도 구간은 현재 텍스트에 맞는다. 0번 줄이 주석을 여는 편집은 그 줄만 칠하고 꼬리는 지난 색을 텍스트가 밀린 만큼 옮겨 남긴다("A zero budget paints only the edited lines and advance finishes the rest", "An edit under a zero budget paints its own lines and leaves the old colors on the tail", "An edit while work is pending paints the pending lines before it").</li>
+            <li>구문 구간은 칸의 줄·줄 사각형·구간 경계를 옮기지 않는다. 역할마다 팔레트 칸을 따로 읽고, 조합 중에는 확정 텍스트 기준의 구간이 조합 텍스트만큼 밀려 그려진다(<code>tests/text_area_element_tests.cpp</code>의 "Syntax and italic spans do not move the lines, the line rects or the span bounds of a text area", "Each text color role reads its own palette slot", "A syntax span in front of a composition keeps its place after the composition text").</li>
+            <li>Tab을 받는 칸은 첫 Tab으로 포커스가 칸에 선 뒤 이어지는 Tab·Shift+Tab이 포커스를 옮기지 않고 키 경로로 흐른다(<code>tests/ui_interaction_tests.cpp</code>의 "An element that takes Tab keeps the focus and the key"). 6단계의 포커스 요청은 같은 번호를 다시 실어도 한 번만 이행하고, 새 번호는 앞 요청을 대체한다(<code>tests/focus_request_tests.cpp</code>).</li>
+            <li>5·6단계는 직접 쓴 견본이라 컴파일만 확인했다. 견본의 <code class="free">source_driver</code>·<code class="free">handle_script</code>를 잠그는 테스트는 저장소에 없다. 데모의 코드 렉서(<code>lex_code_line</code>)를 직접 잠그는 테스트도 찾지 못했다.</li>
+          </ul>
+        </div>
+        <div class="prose">
+          <p>색이 하나도 칠해지지 않거나 한 frame 늦거나, Tab에서 빠져나갈 수 없을 때는 <a class="xref" href="c-code-editor.html#troubleshooting">코드 에디터의 문제 해결</a>이 증상별로 원인을 짚는다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head">
+          <h2>다음에 볼 것</h2>
+          <p class="lede">줄 번호와 가로 스크롤, 서식 있는 편집기로 이어진다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="g-text-input-area.html">여러 줄 칸과 문서 보기 만들기</a> — 줄 번호·줄 바탕·찾은 곳을 칸에 칠하는 차이 보기.</li>
+            <li><a class="xref" href="g-text-input-rich.html">리치 텍스트 편집기 만들기</a> — 구간을 렉서가 아니라 서식에서 짓는 칸.</li>
+            <li><a class="xref" href="c-code-editor.html#usage">코드 에디터의 사용 예</a> · <a class="xref" href="c-code-editor.html#config">설정</a> · <a class="xref" href="c-code-editor.html#platforms">플랫폼</a> — 렉서 쓰기, 줄 번호, <code>syntax_highlighter</code>의 설정과 구문 색 역할.</li>
+            <li><a class="xref" href="c-text-area.html#config">여러 줄 입력의 설정</a> — 칸 설정 필드 전체.</li>
+            <li><a class="xref" href="c-font.html">폰트</a> — 코드 폰트(<code>text_face::code</code>)가 쓰는 폰트.</li>
+          </ul>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

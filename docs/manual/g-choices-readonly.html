@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>누를 수 없는 선택 그룹 만들기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — select를 비워 고른 값은 보이고 누를 수는 없는 선택 그룹, 테마 카드, 강조색 견본을 만든다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-choices-readonly">
+<header class="topbar"></header>
+
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>누를 수 없는 선택 그룹 만들기</h1>
+      <p class="summary"><code>select</code>를 비워 고른 값은 보이고 누를 수는 없는 선택 그룹을 만든다. 다 하면 항목이 눌리지도 Tab 자리가 되지도 않지만 흐리게 그려지지는 않는다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-radio-group.html">라디오 그룹</a> · <a class="xref" href="c-segmented-control.html">세그먼트 컨트롤</a> · <a class="xref" href="c-theme-picker.html">테마 피커</a> · <a class="xref" href="c-accent-picker.html">강조색 피커</a></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="g-choices-radio.html">라디오 그룹 만들기</a></dd></div>
+      </dl>
+    </header>
+
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head">
+          <h2>만들 것</h2>
+          <p class="lede">고른 값만 보여 주고 사용자가 바꿀 수는 없는 선택 그룹이다.</p>
+        </header>
+        <div class="prose">
+          <p>앱 안에서 바꿀 수 없는 선택을 보이기만 할 때 쓴다. 고른 항목에는 평소처럼 고리나 판이 서지만, 항목은 눌리지 않고 마우스 커서도 손 모양으로 바뀌지 않는다. 그룹은 Tab 순서에서 빠진다.</p>
+          <p>이 상태는 흐리게 그리는 "비활성"과 다르다. 그려진 모양은 평범한 그룹과 같아서 누를 수 없다는 것이 눈에 보이지 않는다. 눌리지 않는 까닭을 알려야 하면 앱이 그룹 가까이에 텍스트로 적는다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head">
+          <h2>준비할 것</h2>
+          <p class="lede">읽기 전용으로 만들 그룹이 먼저 있어야 한다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li>보일 그룹을 만드는 법은 그룹마다 가이드가 있다: <a class="xref" href="g-choices-radio.html">라디오 그룹 만들기</a>, <a class="xref" href="g-choices-segmented.html">세그먼트 컨트롤 만들기</a>, <a class="xref" href="g-choices-theme.html">테마 카드 만들기</a>, <a class="xref" href="g-choices-accent.html">강조색 견본 만들기</a>. 이 가이드는 그 설정에서 <code>select</code>만 빼는 일이다.</li>
+            <li>고른 값은 평소처럼 앱 상태에서 <code>selected</code>로 넘긴다. 읽기 전용이어도 값은 앱이 든다.</li>
+            <li>높이를 담는 법도 그대로다. 라디오 그룹과 두 피커는 <code>height_for</code>의 값을 길이로 준다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head">
+          <h2>단계</h2>
+          <p class="lede">선택 그룹, 두 피커, 낱개 체크 순서로 <code>select</code>나 <code>toggle</code>을 비우고, 흐리게 보이는 길이 있는지 본다.</p>
+        </header>
+
+        <h3>1. <code>select</code>를 채우지 않고 그룹을 짓는다</h3>
+        <div class="code" data-lang="cpp" data-label="값만 보이는 라디오 그룹 설정 (직접 작성)" data-compile="pre-locked"><script type="text/plain">
+[[nodiscard]] luil::choice_group_config locked_mode(const std::u8string& mode)
+{
+    luil::choice_group_config config {};
+    config.owner = u8"sync-mode";
+    config.name = u8"동기화 방식";
+    config.items = { { u8"auto", u8"자동" }, { u8"manual", u8"수동" }, { u8"off", u8"끄기" } };
+    config.selected = mode;
+    // select를 채우지 않는다. 항목은 눌리지 않고 그룹은 Tab 순서에서 빠진다.
+    return config;
+}
+</script></div>
+        <script type="text/plain" id="pre-locked" data-prelude>
+#include "luil/ui/choice_group_element.h"
+#include <string>
+namespace sample {
+/*SAMPLE*/
+}
+</script>
+        <div class="prose">
+          <p>설정에서 <code>select</code>만 빼면 된다. 나머지는 눌리는 그룹과 같다. 이 설정으로 <code>choice_group_element</code>를 짓는 방법과 <code>height_for</code>로 높이를 담는 방법도 같다. 위 함수는 앱이 지어 쓴 예이고, 함수 이름과 owner 값(<code class="free">locked_mode</code>·<code>sync-mode</code>)은 가상이다.</p>
+          <ul>
+            <li>선택 그룹은 <code>select</code>가 비어 있으면 항목 element에 <code>left_click</code> 액션도 손 커서도 달지 않는다 (<code>src/ui/choice_group_element.cpp</code> 34~35줄, 라디오 행. 세그먼트 칸은 104~105줄).</li>
+            <li>액션이 없으면 항목은 <code>interactive()</code>가 거짓이고 Tab 자리도 아니다. Tab 자리의 기본은 "누를 수 있으면 자리다"(<code>left_click</code> 액션이 있으면 참)이기 때문이다. 포커스를 받을 구성원이 없는 그룹은 Tab 자리도 만들지 않는다 (<code>src/ui/ui_tree.cpp</code>의 <code>group_entry</code>, 476~484줄).</li>
+            <li>접근 정보는 <code>select</code>를 보지 않는다. 그룹은 <code>radio_group</code>과 이름, 항목은 <code>radio_button</code>과 이름과 고른 상태를 그대로 낸다.</li>
+          </ul>
+        </div>
+
+        <h3>2. 테마 카드와 강조색 견본도 같은 방법이다</h3>
+        <div class="code" data-lang="cpp" data-src="tests/theme_picker_tests.cpp:123-131" data-path="tests/theme_picker_tests.cpp" data-start="123"><script type="text/plain">
+TEST_CASE("Read-only theme cards do not offer keyboard activation", "[ui][theme-picker]")
+{
+    auto config { themes() };
+    config.select = {};
+    const luil::ui_tree tree { luil::make_arranged_tree(std::make_unique<luil::theme_picker_element>(config), { 0.0f, 0.0f, 700.0f, 200.0f }, 1.0f) };
+    REQUIRE(tree.focus_order().empty());
+    for (const auto& child : tree.root()->children())
+        REQUIRE(child->action(luil::ui_trigger::left_click) == nullptr);
+}
+</script></div>
+        <div class="prose">
+          <p>테마 피커는 <code>select</code>를 빈 함수로 두면 카드에 액션이 없고 <code>focus_order()</code>가 비어 Tab 자리도 없다. 고른 카드는 그대로 표시된다. 강조색 피커도 <code>select</code>가 있을 때만 견본에 손 커서와 액션을 단다. 강조색 견본에는 같은 테스트가 없고 코드가 같은 꼴이다 (<code>src/ui/theme_picker_element.cpp</code> 76줄).</p>
+        </div>
+
+        <h3>3. 선택 그룹의 계약은 테스트가 잠근다</h3>
+        <div class="code" data-lang="cpp" data-src="tests/choice_group_element_tests.cpp:169-177" data-path="tests/choice_group_element_tests.cpp" data-start="169"><script type="text/plain">
+TEST_CASE("A choice group without a select factory builds inert choices", "[ui][choice]")
+{
+    luil::choice_group_config config { make_config(luil::choice_style::radio) };
+    config.select = nullptr;
+    const luil::choice_group_element group { std::move(config) };
+    REQUIRE(group.children().size() == 3);
+    REQUIRE(group.children()[0]->action(luil::ui_trigger::left_click) == nullptr);
+    REQUIRE(group.children()[0]->interactive() == false);
+}
+</script></div>
+        <div class="prose">
+          <p>항목은 그대로 지어지고(세 항목) 액션만 없다. 액션도 손 커서도 툴팁도 없어서 <code>interactive()</code>가 거짓이고, 항목은 hit test의 대상이 되지 않는다.</p>
+        </div>
+
+        <h3>4. 낱개 체크는 <code>toggle</code>을 비운다</h3>
+        <div class="code" data-lang="cpp" data-src="src/ui/check_element.cpp:105-110" data-path="src/ui/check_element.cpp" data-start="105"><script type="text/plain">
+        // 액션이 없으면 눌리지 않는다 — 커서도 툴팁도 그때만 뜻이 생긴다.
+        if (config_.toggle == nullptr)
+            return;
+        set_cursor(ui_cursor::hand);
+        set_tooltip(config_.tooltip);
+        set_action(ui_trigger::left_click, config_.toggle);
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>체크도 <code>toggle</code> 액션이 없으면 눌리지 않고 커서와 툴팁도 걸리지 않는다. 바꿀 수 없는 자리에 바꾸는 시늉을 두지 않는다는 설계다. 테스트가 이것을 잠근다 (<code>tests/check_element_tests.cpp</code> 48~66줄의 <code>A check control without a toggle action is not interactive</code>).</li>
+            <li><code>tooltip</code>을 줘도 <code>toggle</code>이 없으면 버려진다. 라벨 없는 읽기 전용 체크는 접근 이름도 없으므로 이름이 필요하면 <code>set_access_name</code>을 준다.</li>
+          </ul>
+        </div>
+
+        <h3>5. 흐리게 보여야 하면 낱개 체크만 길이 있다</h3>
+        <div class="prose">
+          <ul>
+            <li>체크는 <code>set_enabled(false)</code>로 선, 채움, 텍스트가 <code>disabled_foreground</code>로 그려지고 포커스를 받지 않는다 (<code>src/ui/check_element.cpp</code>, <code>ui_element.cpp</code> 468줄).</li>
+            <li>선택 그룹의 설정에는 <code>enabled</code> 칸이 없다. 항목은 그룹이 element 안에서 지어서 앱이 끌 공개 자리가 없다. 그룹 root의 <code>set_enabled(false)</code>는 자기 플래그만 바꾸고 자식에 이어지지 않는다 (<code>ui_element.cpp</code> 294~297줄).</li>
+            <li>그려진 모양도 반쪽이다. 세그먼트 칸에는 비활성 모양이 있지만 라디오 행은 고리와 텍스트 색이 활성 여부를 보지 않는다. 그룹의 항목을 하나씩 흐리게 끄려면 낱개 라디오 버튼(<a class="xref" href="c-radio-button.html">라디오 버튼</a>)을 쓴다.</li>
+          </ul>
+        </div>
+        <div class="callout"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">그룹이 지은 항목에 직접 닿는 길은 확인하지 않았다</span>그룹이 지은 항목에 <code>children()</code>로 접근해 <code>set_enabled(false)</code>를 부르는 길은 코드상 열려 있어 보이지만 이 문서에서는 확인하지 않았고, 저장소에 그런 예도 없다. 눌리지 않게만 하려면 <code>select</code>를 비운다.</div></div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head">
+          <h2>결과 확인</h2>
+          <p class="lede">항목이 눌리지 않고 Tab 순서에 그룹이 없어야 한다. 고른 값은 그대로 보여야 한다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li>항목을 눌러도 앱에 메시지가 가지 않고, Tab으로 그룹에 서지 못하며, 고른 항목의 고리나 판은 평소처럼 그려져야 한다. 이 문서를 쓰면서 앱을 실행해 보지는 않았다.</li>
+            <li>선택 그룹은 항목의 <code>action(left_click)</code>이 비어 있고 <code>interactive()</code>가 거짓인 것을 <code>tests/choice_group_element_tests.cpp</code>(169줄)가 잠근다.</li>
+            <li>테마 카드는 모든 카드의 <code>left_click</code> 액션이 비어 있고 <code>tree.focus_order()</code>가 빈 것을 <code>tests/theme_picker_tests.cpp</code>(123줄)가 잠근다.</li>
+            <li>낱개 체크는 <code>interactive()</code>가 거짓이고 커서가 그대로이며 툴팁이 비는 것을 <code>tests/check_element_tests.cpp</code>(48줄)가 잠근다.</li>
+          </ul>
+          <p>반대로 누를 수 있어야 할 그룹이 눌리지도 Tab으로 가지도 않으면 <code>select</code>가 비었는지 본다. 흐리게 그려지지 않아서 겉으로는 평범한 그룹으로 보인다. 원인과 확인 방법은 <a class="xref" href="c-radio-group.html#troubleshooting">라디오 그룹의 문제 해결</a>의 "눌리지 않고 Tab으로도 가지 않는다"에 있다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head">
+          <h2>다음에 볼 것</h2>
+          <p class="lede">눌리는 그룹을 만드는 가이드와 비활성이 있는 컴포넌트다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="g-choices-radio.html">라디오 그룹 만들기</a> · <a class="xref" href="g-choices-segmented.html">세그먼트 컨트롤 만들기</a> · <a class="xref" href="g-choices-theme.html">테마 카드 만들기</a> · <a class="xref" href="g-choices-accent.html">강조색 견본 만들기</a>: 눌리는 쪽의 만드는 법.</li>
+            <li><a class="xref" href="c-radio-group.html#events">라디오 그룹의 이벤트</a>: <code>select</code>가 없는 그룹의 항목을 누르면 아무것도 나가지 않는다.</li>
+            <li><a class="xref" href="c-checkbox.html">체크박스</a>: 낱개 체크의 <code>toggle</code>과 <code>set_enabled</code>.</li>
+            <li><a class="xref" href="accessibility.html">접근성</a>: 보조 기술이 그룹과 항목을 읽는 길.</li>
+          </ul>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>키보드로 탭 닫고 옮기기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — 라이브러리가 받지 않는 Ctrl+W·Ctrl+Tab을 앱이 명령표로 묶고, 컨텍스트 메뉴에 같은 명령을 두어 키보드와 보조 기술 사용자가 탭을 닫고 옮기게 한다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-tabs-keys">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>키보드로 탭 닫고 옮기기</h1>
+      <p class="summary">Ctrl+W로 탭을 닫고 Ctrl+Tab으로 다음 탭에 가고, 포커스 탭에서 Shift+F10을 치면 같은 명령이 든 메뉴가 열린다. 라이브러리는 탭을 닫는 키를 받지 않으므로 이 길을 앱이 명령표와 메뉴로 채운다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-tab.html">탭</a> · <a class="xref" href="c-shortcut.html">단축키</a> · <a class="xref" href="c-context-menu.html">컨텍스트 메뉴</a> · <a class="xref" href="c-menu.html">메뉴</a></dd></div>
+        <div><dt>예제 소스</dt><dd><code>examples/demo/tabs_page.cpp</code> · <code>examples/demo_main.cpp</code></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="g-tabs-basic.html">탭 바 만들기</a> · <a class="xref" href="g-buttons-commands.html">명령표 하나로 단축키 맞추기</a></dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head">
+          <h2>만들 것</h2>
+          <p class="lede">단축키 다섯 개와, 탭의 컨텍스트 메뉴 하나다. 둘이 명령표 하나를 나눠 쓴다.</p>
+        </header>
+        <div class="prose">
+          <p>데스크톱 데모의 탭 페이지다. 단축키는 새 탭(Ctrl+T), 닫은 탭 다시 열기(Ctrl+Shift+T), 현재 탭 닫기(Ctrl+W), 다음 탭(Ctrl+Tab), 이전 탭(Ctrl+Shift+Tab)이다. 탭에 포커스를 두고 Shift+F10을 치면(마우스는 우클릭) 컨텍스트 메뉴가 열린다. 메뉴에는 닫기(Ctrl+W 표시), 다른 탭 닫기, 오른쪽 탭 닫기, 모든 탭 닫기, 왼쪽으로 이동, 오른쪽으로 이동, 새 창으로 분리와, 명령표에서 가져온 새 탭·닫은 탭 다시 열기가 든다.</p>
+        </div>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">닫기 버튼에는 키보드가 닿지 않는다</span>닫기 버튼은 <code>set_tab_stop(false)</code>라 Tab과 그룹 화살표에 없다. 탭 바의 그룹에는 탭·넘침 버튼·꼬리만 든다. 그러니 Ctrl+W 같은 앱 명령이나 컨텍스트 메뉴의 "닫기"가 없으면 키보드만으로는 탭을 닫을 수 없다. 탭에 포커스를 두고 Shift+F10을 치면 <code>context_menu</code>가 열린다. 보조 기술에는 라이브러리가 기본 문구 <code>default_text::tab_close_name</code>("문서 닫기", 영어 "Close 문서")으로 툴팁이자 이름을 달아 버튼으로 서므로 바로 누를 수 있다 (<code>tab_bar_element.cpp:397-409</code>). 탭 이름이 비면 이름이 " 닫기"가 된다.</div></div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head">
+          <h2>준비할 것</h2>
+          <p class="lede">컨텍스트 메뉴가 열리는 탭 바와, 키를 받는 앱 정책이 필요하다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li>먼저 <a class="xref" href="g-tabs-basic.html">탭 바 만들기</a>를 끝낸다. 탭 바에 <code>context_menu</code> factory가 있고, 앱이 메뉴를 <code>ui_popup</code>으로 띄우는 길이 서 있어야 한다.</li>
+            <li>앱의 <code>interaction_policy</code>가 있어야 한다. 이 가이드는 정책의 <code>on_key</code>에 한 줄을 더한다. 정책이 없으면 키가 앱에 오지 않는다.</li>
+            <li>헤더는 <code>luil/ui/commands.h</code>(<code>app_command</code>·<code>match_command</code>·<code>shortcut_label</code>·<code>menu_item_from</code>)와 <code>luil/app/menu_popup.h</code>(<code>make_menu_popup</code>)다.</li>
+            <li>명령표가 처음이면 <a class="xref" href="g-buttons-commands.html">명령표 하나로 단축키 맞추기</a>를 먼저 본다. 이 가이드는 같은 명령표를 탭에 쓰는 한 경우다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head">
+          <h2>단계</h2>
+          <p class="lede">명령표를 만들고, 키를 명령으로 바꾸고, 명령을 처리하고, 같은 명령을 메뉴에 둔다.</p>
+        </header>
+
+        <h3>1. 명령표를 만든다</h3>
+        <div class="prose"><p>명령표 하나를 단축키와 메뉴가 함께 쓴다. 명령마다 <code>id</code>, 이름, 기본 단축키가 있다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/tabs_page.cpp:23-32" data-path="examples/demo/tabs_page.cpp" data-start="23"><script type="text/plain">
+        [[nodiscard]] std::vector<luil::app_command> tab_commands()
+        {
+            return {
+                { .id = u8"new", .label = u8"새 탭", .shortcut = { luil::key_code::key_t, true } },
+                { .id = u8"reopen", .label = u8"닫은 탭 다시 열기", .shortcut = { luil::key_code::key_t, true, true } },
+                { .id = u8"close-current", .label = u8"현재 탭 닫기", .shortcut = { luil::key_code::key_w, true } },
+                { .id = u8"next", .label = u8"다음 탭", .shortcut = { luil::key_code::tab, true } },
+                { .id = u8"previous", .label = u8"이전 탭", .shortcut = { luil::key_code::tab, true, true } },
+            };
+        }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>key_chord</code>의 <code>control</code>은 주 단축키 수정자다. Windows는 Ctrl이고 macOS는 Command다(<code>key_pressed_event::primary_shortcut</code>). 초기화의 두 번째 값이 <code>control</code>이고 세 번째가 <code>shift</code>다.</li>
+            <li>단축키는 기본값일 뿐이다. 사용자가 다시 정하는 길은 <a class="xref" href="c-shortcut.html#usage">단축키의 사용 예</a>에 있다.</li>
+          </ul>
+        </div>
+
+        <h3>2. 키를 명령으로 바꾼다</h3>
+        <div class="prose"><p>앱 정책의 <code>interaction_policy::on_key</code>가 이 함수를 부른다. 탭 바가 tree에 있고 가둠(modal)이 없을 때만 키를 명령표와 맞추고, 맞은 명령은 메시지로 싼다. 먼저 정책 쪽이다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1451-1452,1464-1465" data-path="examples/demo_main.cpp" data-start="1451"><script type="text/plain">
+            [[nodiscard]] std::vector<luil::input_action> on_key(const luil::ui_tree* tree, const luil::key_pressed_event& event, const luil::interaction_snapshot& snapshot) override
+            {
+⋯@1464
+                return tabs_page::route_key(tree, event);
+            }
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/tabs_page.cpp:614-621" data-path="examples/demo/tabs_page.cpp" data-start="614"><script type="text/plain">
+    std::vector<luil::input_action> tabs_page::route_key(const luil::ui_tree* const tree, const luil::key_pressed_event& event)
+    {
+        if (tree == nullptr || tree->focus_trap() != nullptr || event.surface.empty() == false || tree->find({ luil::ui_element_kind::tab_bar, std::u8string { bar_owner } }) == nullptr)
+            return {};
+        if (const auto command { luil::match_command(tab_commands(), event, luil::command_scope::window) }; command.has_value())
+            return { luil::make_app_action(tab_menu_command_intent { *command }) };
+        return {};
+    }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>on_key</code>에는 포커스 컨트롤이 소비하지 않은 키만 온다. 데모는 다른 명령(실행 취소, 명령 팔레트 등)을 먼저 맞추고 맨 끝에서 <code class="free">tabs_page::route_key</code>를 부른다.</li>
+            <li><code>route_key</code>는 다음 경우에 빈 목록을 돌려준다. tree가 없거나, 가둠이 서 있거나(modal이 열린 동안은 탭 키를 막는다), 키가 주 창이 아닌 표면에서 왔거나(<code>event.surface</code>가 비지 않는다), 지금 tree에 이 탭 바가 없는 경우다. 다른 페이지가 열려 있을 때 Ctrl+W가 탭을 닫지 않게 하는 문턱이다.</li>
+            <li><code>match_command</code>는 <code>command_scope::window</code> 범위의 명령표와 키를 맞춘다. 맞으면 명령 <code>id</code>를 <code class="free">tab_menu_command_intent</code>로 싸서 돌려준다. 컨텍스트 메뉴에서 고른 항목과 같은 메시지다. 그래서 키와 메뉴가 같은 <code>handle</code> 갈래를 탄다.</li>
+            <li>수정자 키(Ctrl·Alt·Meta)와 함께인 Tab은 포커스 이동이 아니다. 라이브러리는 수정자 없는 Tab(과 Shift+Tab)만 포커스 이동에 쓴다(<code>ui_interaction.cpp:3658</code>). 그래서 Ctrl+Tab은 정책의 <code>on_key</code>까지 흐른다.</li>
+          </ul>
+        </div>
+
+        <h3>3. 명령을 처리한다</h3>
+        <div class="prose"><p>"다음·이전"은 고른 탭을 돌리고, "왼쪽·오른쪽으로 이동"은 이웃과 맞바꾼다. "다른 탭·오른쪽 탭·모든 탭 닫기"는 닫을 키를 먼저 모은 뒤 하나씩 닫는다. 끝에서 고른 탭을 드러낸다. 이 발췌는 <code>run_command</code>의 뒷부분이다. 앞부분은 "새 탭", "닫은 탭 다시 열기"를 처리한다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/tabs_page.cpp:528-557" data-path="examples/demo/tabs_page.cpp" data-start="528"><script type="text/plain">
+        else if (command == u8"close" || command == u8"close-current")
+            close_tab(key);
+        else if (command == u8"detach")
+            static_cast<void>(handle(luil::app_message { tab_detach_intent { key } }));
+        else if (tabs_.empty() == false)
+        {
+            const auto found { std::ranges::find_if(tabs_, [&key](const tab_entry& item) { return item.key == key; }) };
+            if (found == tabs_.end())
+                return;
+            const auto index { static_cast<std::size_t>(found - tabs_.begin()) };
+            if (command == u8"next" || command == u8"previous")
+                selected_ = tabs_[(index + (command == u8"next" ? 1 : tabs_.size() - 1)) % tabs_.size()].key;
+            if (command == u8"move-left" && index > 0)
+                std::iter_swap(found, found - 1);
+            if (command == u8"move-right" && index + 1 < tabs_.size())
+                std::iter_swap(found, found + 1);
+            if (command == u8"close-others" || command == u8"close-right" || command == u8"close-all")
+            {
+                std::vector<std::u8string> keys {};
+                for (std::size_t position = 0; position < tabs_.size(); ++position)
+                    if (command == u8"close-all" || (command == u8"close-others" && position != index) || (command == u8"close-right" && position > index))
+                        keys.push_back(tabs_[position].key);
+                for (const std::u8string& close : keys)
+                    close_tab(close);
+                if (command == u8"close-others")
+                    selected_ = key;
+            }
+        }
+        reveal_selected();
+    }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>키(<code class="free">key</code>)는 메뉴를 연 탭이거나, 단축키로 왔으면 지금 고른 탭이다. <code>handle</code>이 메뉴를 연 탭의 키를 꺼내 비어 있으면 고른 키를 넘긴다(<code>key.empty() ? selected_ : key</code>).</li>
+            <li>"다음·이전"은 끝에서 돈다. 첫 탭에서 이전이면 마지막 탭, 마지막 탭에서 다음이면 첫 탭이다.</li>
+            <li>닫을 탭의 키를 먼저 모은 뒤 하나씩 닫는다. 목록을 돌면서 바로 닫으면 목록이 줄어 건너뛰는 탭이 생기기 때문이다.</li>
+            <li>"닫은 탭 다시 열기"는 라이브러리에 자리가 없다. 앱이 닫을 때 항목을 자기 목록(<code class="free">closed_</code>)에 쌓고, 명령이 마지막 것을 꺼낸다. 코드는 <a class="xref" href="c-tab.html#usage">탭의 사용 예</a>에 있다.</li>
+            <li>마지막에 <code class="free">reveal_selected()</code>가 고른 탭을 화면 안으로 들인다. 그 식은 <a class="xref" href="g-tabs-overflow.html">넘치는 탭 다루기</a>에 있다.</li>
+          </ul>
+        </div>
+
+        <h3>4. 컨텍스트 메뉴에 같은 명령을 둔다</h3>
+        <div class="prose"><p>Shift+F10이 포커스 탭의 <code>context_menu</code>를 열므로 키보드 사용자와 보조 기술 사용자가 이 메뉴에서 닫고 옮긴다. 메뉴 항목의 <code>key</code>가 곧 명령 <code>id</code>다. 첫 항목에 Ctrl+W를 적어 단축키를 알린다. 이 데모는 <code>ui_popup</code>의 tree를 직접 짓지 않고 <code>make_menu_popup</code>이 짓는 popup을 돌려준다.</p></div>
+        <div class="code tall" data-lang="cpp" data-src="examples/demo/tabs_page.cpp:426-465" data-path="examples/demo/tabs_page.cpp" data-start="426"><script type="text/plain">
+    std::vector<luil::ui_popup> tabs_page::make_popups(const float scale) const
+    {
+        if (menu_key_.empty() == false)
+        {
+            // 우클릭한 탭의 메뉴다. 우클릭한 자리에 왼쪽 위를 맞춘다.
+            luil::menu_config menu {};
+            menu.owner = u8"tab-menu";
+            menu.items.push_back({ u8"close", u8"닫기", luil::codicons::icon_close });
+            luil::menu_item_config others {};
+            others.key = u8"close-others";
+            others.label = u8"다른 탭 닫기";
+            others.enabled = tabs_.size() > 1;
+            menu.items.push_back(std::move(others));
+            const auto found { std::ranges::find_if(tabs_, [this](const tab_entry& item) { return item.key == menu_key_; }) };
+            const bool exists { found != tabs_.end() };
+            menu.items.push_back({ .key = u8"close-right", .label = u8"오른쪽 탭 닫기", .enabled = exists && found + 1 != tabs_.end() });
+            menu.items.push_back({ .key = u8"close-all", .label = u8"모든 탭 닫기", .enabled = tabs_.empty() == false });
+            menu.items.push_back({ .key = u8"move-left", .label = u8"왼쪽으로 이동", .enabled = exists && found != tabs_.begin(), .separator_above = true });
+            menu.items.push_back({ .key = u8"move-right", .label = u8"오른쪽으로 이동", .enabled = exists && found + 1 != tabs_.end() });
+            menu.items.push_back({ .key = u8"detach", .label = u8"새 창으로 분리", .enabled = exists });
+            for (const luil::app_command& command : tab_commands())
+            {
+                if (command.id != u8"new" && command.id != u8"reopen")
+                    continue;
+                luil::menu_item_config item { luil::menu_item_from(command) };
+                item.separator_above = command.id == u8"new";
+                item.enabled = command.id != u8"reopen" || closed_.empty() == false;
+                menu.items.push_back(std::move(item));
+            }
+            menu.items.front().shortcut_text = luil::shortcut_label(luil::key_chord { luil::key_code::key_w, true });
+            menu.select = [](const std::u8string& command) { return luil::make_app_action(tab_menu_command_intent { command }); };
+
+            luil::menu_popup_config popup {};
+            popup.id = u8"tab-menu";
+            popup.x = menu_x_ / scale;
+            popup.y = menu_y_ / scale;
+            popup.scale = scale;
+            popup.dismiss = [](luil::popup_dismiss_reason) { return luil::make_app_action(tab_menu_close_intent {}); };
+            return { luil::make_menu_popup(std::move(menu), std::move(popup)) };
+        }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>항목의 켜짐(<code>enabled</code>)을 상태에서 정한다. "다른 탭 닫기"는 탭이 둘 이상일 때, "오른쪽 탭 닫기"는 오른쪽에 탭이 있을 때, 맨 왼쪽 탭의 "왼쪽으로 이동"과 맨 오른쪽 탭의 "오른쪽으로 이동"은 끈다. "닫은 탭 다시 열기"는 쌓인 탭이 없으면 끈다.</li>
+            <li><code>menu_item_from(command)</code>이 명령표의 항목을 메뉴 항목으로 바꾼다. 이름과 단축키 열이 명령표 그대로라서 키를 다시 정해도 메뉴가 따라온다.</li>
+            <li>팝업 좌표(<code class="free">menu_x_</code>·<code class="free">menu_y_</code>)는 물리 픽셀이라 배율로 나눈다. Shift+F10으로 열면 좌표는 탭의 가운데다.</li>
+            <li>보조 기술로 탭을 옮기는 명령은 없다(<code>access_command</code>에 "옮겨라"가 없다). 그래서 이 메뉴의 "왼쪽으로 이동·오른쪽으로 이동"이 그 길이다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head">
+          <h2>결과 확인</h2>
+          <p class="lede">명령 처리는 데모의 테스트가 잠근다. 키를 명령으로 바꾸는 <code class="free">route_key</code>와 메뉴를 여는 길은 테스트가 없다.</p>
+        </header>
+        <div class="prose">
+          <p>이 문서를 쓰면서 데스크톱 데모 앱을 띄워 Ctrl+W를 눌러 보지는 않았다. 아래는 코드와 테스트에서 확인한 것이다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/demo_gallery_tests.cpp:142-156" data-path="tests/demo_gallery_tests.cpp" data-start="142"><script type="text/plain">
+TEST_CASE("Tab keyboard commands wrap selection and preserve usable empty and reopened states", "[demo][tabs]")
+{
+    demo::tabs_page page {};
+    send(page, demo::tab_menu_command_intent { u8"previous" });
+    REQUIRE(selected(page, u8"tab-8"));
+    send(page, demo::tab_menu_command_intent { u8"next" });
+    REQUIRE(selected(page, u8"tab-1"));
+    send(page, demo::tab_menu_command_intent { u8"close-all" });
+    REQUIRE(tabs(page).empty());
+    send(page, demo::tab_menu_command_intent { u8"reopen" });
+    REQUIRE(tabs(page).size() == 1u);
+    send(page, demo::tab_menu_command_intent { u8"new" });
+    REQUIRE(tabs(page).size() == 2u);
+    REQUIRE(selected(page, u8"tab-9"));
+}
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>첫 탭이 고른 상태에서 "이전"이면 마지막 탭(<code>tab-8</code>)이, 거기서 "다음"이면 첫 탭(<code>tab-1</code>)이 골라진다.</li>
+            <li>"모든 탭 닫기"가 목록을 비운다. 그 뒤 "닫은 탭 다시 열기"가 탭 하나를 살리고, "새 탭"이 탭을 하나 더해 <code>tab-9</code>를 고른다. 목록이 비어도 명령이 막히지 않는다.</li>
+          </ul>
+          <p>메뉴 쪽은 요소가 잠근다. 탭을 우클릭하면 그 탭의 키와 누른 좌표가 <code>context_menu</code> factory로 오고, 닫기 버튼 위의 우클릭도 같다(<code>tests/tab_bar_element_tests.cpp</code>의 "A tab right click asks for its context menu at the pointer"). 닫기 버튼이 Tab 자리가 아닌 것은 같은 파일의 "A tab bar is one tab stop and its close buttons are not stops"가 잠그고, 닫기 버튼이 "탭 이름 닫기"(탭 이름이 <code>tab-a</code>면 "tab-a 닫기")라는 이름으로 접근 tree에 서는 것은 "A tab close button is named after its tab and stands in the accessibility tree"가 잠근다.</p>
+          <p>직접 돌려 볼 때는 탭에 Tab 키로 포커스를 두고 Shift+F10을 쳐 메뉴가 열리는지, Ctrl+Tab이 탭을 돌리는지, 다른 페이지로 가서 Ctrl+W가 아무것도 하지 않는지를 본다. 안 되면 <a class="xref" href="c-tab.html#troubleshooting">탭의 문제 해결 탭</a>의 "키보드만으로는 탭을 닫을 수 없다"와 "Ctrl+Tab으로 다음 탭에 가지 않는다"를 본다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head">
+          <h2>다음에 볼 것</h2>
+          <p class="lede">키·접근성 규칙과 명령표, 다른 메뉴로 이어진다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="c-tab.html#keyboard">탭의 키보드·접근성</a> — 탭 바의 키 표(←→, Home·End, Space·Enter, Shift+F10), 포커스 규칙, 보조 기술이 읽는 이름과 역할.</li>
+            <li><a class="xref" href="g-buttons-commands.html">명령표 하나로 단축키 맞추기</a> · <a class="xref" href="c-shortcut.html#usage">단축키의 사용 예</a> — 명령표와 다시 정하기.</li>
+            <li><a class="xref" href="g-menus-context.html">가장 작은 컨텍스트 메뉴 만들기</a> · <a class="xref" href="c-context-menu.html#usage">컨텍스트 메뉴의 사용 예</a> — 메뉴를 띄우는 쪽.</li>
+            <li><a class="xref" href="g-tabs-move.html">드래그해서 탭 옮기기</a> · <a class="xref" href="g-tabs-detach.html">탭을 다른 창으로 떼어 내기</a> — 마우스로 옮기고 떼어 내는 길.</li>
+            <li><a class="xref" href="input.html#s7">입력과 포커스 — 포커스의 규칙</a> — 그룹과 Tab 순회의 규칙 전체.</li>
+          </ul>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

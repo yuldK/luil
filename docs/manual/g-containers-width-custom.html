@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>창 폭 등급 경계 바꾸기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — 기본 경계(600·840) 대신 앱이 고른 경계로 classify_window_width를 다시 불러, 등급마다 한 판·두 판·세 판을 짓는 법.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-containers-width-custom">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>창 폭 등급 경계 바꾸기</h1>
+      <p class="summary">앱이 논리 폭으로 <code>classify_window_width</code>를 다른 경계와 함께 다시 불러, 등급마다 판의 수가 다른 본문을 짓는다. 기본 경계(600·840)를 쓰지 않는 앱을 위한 가이드다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-stack.html">스택</a> · <code>classify_window_width</code> · <code>window_width_breakpoints</code> (상세 없음)</dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="g-containers-width.html">창 폭 등급으로 한 판·두 판 고르기</a></dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head"><h2>만들 것</h2><p class="lede">경계를 480과 1024로 옮긴 세 등급의 본문이다. 등급마다 판의 수가 다르다.</p></header>
+        <div class="prose">
+          <ul>
+            <li><strong>compact</strong>(480 미만)는 한 판이다. 목록과 상세 가운데 앱이 고른 하나만 보인다.</li>
+            <li><strong>medium</strong>(480 이상 1024 미만)은 목록 280과 상세 두 판이다.</li>
+            <li><strong>expanded</strong>(1024 이상)는 목록 280, 상세, 속성 320 세 판이다.</li>
+            <li>예제 앱은 기본 등급으로 compact와 그 밖의 두 갈래만 쓴다. 세 갈래가 필요하거나 기본 경계가 맞지 않을 때 이 가이드를 따른다. 경계를 바꿔 등급이 어떻게 달라지는지는 앞 가이드의 <a class="xref" href="g-containers-width.html#steps">실습</a>에서 직접 돌려 볼 수 있다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head"><h2>준비할 것</h2><p class="lede">창 크기와 배율을 메시지로 받아 둔 앱이면 된다.</p></header>
+        <div class="prose">
+          <ul>
+            <li><strong>metrics를 받아 둔다.</strong> <code>window_metrics</code>를 받는 훅과 상태는 <a class="xref" href="g-containers-width.html">창 폭 등급으로 한 판·두 판 고르기</a>의 1·2단계에서 이미 끝냈다고 본다.</li>
+            <li><strong>세 판의 내용.</strong> 목록·상세·속성 판을 지을 수 있고, 한 판일 때 상세를 보이고 있는지(<code class="free">showing_detail</code>)를 앱 상태로 든다.</li>
+            <li><strong>헤더.</strong> <code>luil/ui/layout_metrics.h</code>, <code>luil/app/app_delegate.h</code>, <code>luil/ui/stack_element.h</code>다.</li>
+            <li>예제가 저장소에 없어 코드를 직접 썼다. <code>tools/check_samples.py</code>가 컴파일을 확인하고, 돌려 본 것은 아니다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head"><h2>단계</h2><p class="lede">논리 폭으로 등급을 다시 매기고, 등급마다 판의 수를 바꾼다.</p></header>
+
+        <h3>1. 논리 폭으로 등급을 다시 매긴다</h3>
+        <div class="code" data-lang="cpp" data-label="등급 경계를 바꾼 등급 함수 (직접 작성)" data-compile="pre-width"><script type="text/plain">
+// window_metrics::width_class는 기본 경계(600·840)로 매긴 값이다. 다른 경계를 쓰려면 논리 폭으로 다시 매긴다.
+inline luil::window_width_class panes_class(const luil::window_metrics& metrics)
+{
+    const float scale { metrics.scale > 0.0f ? metrics.scale : 1.0f };
+    return luil::classify_window_width(metrics.width / scale, { .medium = 480.0f, .expanded = 1024.0f });
+}
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>window_metrics::width_class</code>는 기본 경계로만 매겨 온다. 다른 경계를 쓰려면 앱이 논리 폭으로 <code>classify_window_width</code>를 다시 부른다.</li>
+            <li><code>metrics.width</code>는 물리 픽셀이다. <code>scale</code>로 나눠 논리 폭을 만들어 넘긴다. 배율이 0 이하이면 1로 본다.</li>
+            <li>경계는 <code>window_width_breakpoints { medium, expanded }</code>다. 이 폭부터 그 등급이다. 지정 초기화로 어느 값이 어느 경계인지 읽히게 쓴다.</li>
+            <li>경계가 뒤집힌 설정(<code>expanded &lt; medium</code>)은 추측해 고치지 않고 expanded를 세우지 않는다.</li>
+          </ul>
+        </div>
+
+        <h3>2. 등급마다 판의 수를 바꾼다</h3>
+        <div class="code" data-lang="cpp" data-label="등급마다 한 판·두 판·세 판 (직접 작성)" data-compile="pre-width"><script type="text/plain">
+constexpr luil::ui_element_kind kind_layout { luil::application_element_kind(0) };
+
+// 등급마다 판의 수를 바꾼다: compact 한 판, medium 두 판, expanded 세 판.
+inline std::unique_ptr<luil::ui_element> make_body(const luil::window_width_class width_class, const bool showing_detail,
+    std::unique_ptr<luil::ui_element> list, std::unique_ptr<luil::ui_element> detail, std::unique_ptr<luil::ui_element> inspector)
+{
+    if (width_class == luil::window_width_class::compact)
+        return showing_detail ? std::move(detail) : std::move(list);
+
+    luil::stack_config row_config {};
+    row_config.direction = luil::stack_direction::row;
+    auto row { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"panes" }, row_config) };
+    row->add(std::move(list), 280.0f);
+    row->add_flexible(std::move(detail));
+    if (width_class == luil::window_width_class::expanded)
+        row->add(std::move(inspector), 320.0f);
+    return row;
+}
+</script></div>
+        <script type="text/plain" id="pre-width" data-prelude>
+#include "luil/app/app_delegate.h"
+#include "luil/ui/layout_metrics.h"
+#include "luil/ui/stack_element.h"
+#include <memory>
+#include <utility>
+namespace sample {
+/*SAMPLE*/
+}
+</script>
+        <div class="prose">
+          <ul>
+            <li>compact는 한 판이다. 앱 상태 <code class="free">showing_detail</code>이 목록과 상세 가운데 어느 쪽을 보일지 정한다.</li>
+            <li>그 밖의 등급은 가로 stack이다. 목록은 고정 280, 상세는 남는 폭을 유연하게 갖고, expanded이면 속성 판이 고정 320으로 뒤에 붙는다.</li>
+            <li>frame을 지을 때 <code class="free">panes_class(metrics_)</code>로 등급을 얻어 <code class="free">make_body</code>에 넘긴다. 이 함수의 결과가 <a class="xref" href="g-containers-root.html">최상위 root 조립하기</a>의 4단계 본문이다.</li>
+            <li>등급이 바뀔 때 도는 화면 전환을 놓는 규칙은 앞 가이드의 2단계와 같다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head"><h2>결과 확인</h2><p class="lede">경계 이동과 뒤집힌 경계는 테스트가 잠그고, 판 구성은 앱 코드라 직접 돌려 본다.</p></header>
+        <div class="prose">
+          <p>저장소의 테스트(<code>tests/window_metrics_tests.cpp</code>)가 잠근 것이다.</p>
+          <ul>
+            <li>경계를 <code>{ .medium = 480, .expanded = 1024 }</code>로 옮기면 479는 compact, 480은 medium, 1023은 medium, 1024는 expanded다 (57–70줄). 이 가이드의 <code class="free">panes_class</code>가 쓰는 경계와 같은 값이다.</li>
+            <li>경계가 뒤집혀 <code>{ .medium = 900, .expanded = 700 }</code>이면 800은 compact, 950은 medium이다. expanded는 서지 않는다 (같은 테스트, 66–69줄).</li>
+            <li>기본 경계는 600과 840이다. 599.9는 compact, 600은 medium, 839.9는 medium, 840은 expanded다 (37–55줄).</li>
+          </ul>
+          <p>2단계의 판 구성(<code class="free">make_body</code>)은 앱 코드이고 저장소 테스트가 없다. 앱의 테스트에서 등급 셋을 차례로 넣어 compact는 판 하나, medium은 자식 둘, expanded는 자식 셋인지 확인한다. 이 문서의 코드는 컴파일만 확인했다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head"><h2>다음에 볼 것</h2><p class="lede">기본 등급으로 두 갈래만 쓰는 꼴과, 판 안쪽을 짓는 법으로 이어 간다.</p></header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="g-containers-width.html">창 폭 등급으로 한 판·두 판 고르기</a> — 등급이 앱에 오는 길과 실습.</li>
+            <li><a class="xref" href="g-containers-split-row.html">좌우로 나눈 두 판 만들기</a> — medium 이상의 두 판 사이를 드래그로 옮기게 하는 법.</li>
+            <li><a class="xref" href="c-stack.html#usage">스택의 사용 예</a> · <a class="xref" href="layout.html#s2">레이아웃: 두 가지 픽셀</a></li>
+          </ul>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

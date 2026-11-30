@@ -1,0 +1,454 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>리치 텍스트 편집기 만들기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — 초안 곁의 text_format과 rich_text_presenter로 굵게·기울임·밑줄·코드·링크를 고치는 편집기를 세운다. 툴바와 단축키, 서식째 복사·붙여넣기, 서식 메뉴까지.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-text-input-rich">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>리치 텍스트 편집기 만들기</h1>
+      <p class="summary">서식은 초안 곁의 <code>text_format</code>에 들고 텍스트와 함께 바뀐다. 칸에는 presenter가 그 서식에서 지은 구간과 링크를 넘겨, 굵게·기울임·밑줄·코드·링크를 고치는 편집기를 세운다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-rich-text-editor.html">리치 텍스트 에디터</a> · <a class="xref" href="c-text-area.html">여러 줄 입력</a> · <a class="xref" href="c-toggle-button.html">토글 버튼</a> · <a class="xref" href="c-menu.html">메뉴</a></dd></div>
+        <div><dt>예제 소스</dt><dd><code>examples/demo/rich_text_sample.h</code> · <code>examples/demo_main.cpp</code></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="g-text-input-area.html">여러 줄 칸과 문서 보기 만들기</a> (스크롤 위치와 접은 자리 cache)</dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head">
+          <h2>만들 것</h2>
+          <p class="lede">굵게·기울임·밑줄·코드 네 표시와 링크를 걸고 푸는 편집기. 툴바 토글과 Ctrl+B·I·U·K로 서식을 켜고 끈다.</p>
+        </header>
+        <figure class="c-preview g-preview"><img data-preview="rich-text-editor" alt="굵게·기울임·밑줄·코드·링크 토글 버튼 다섯 개가 한 줄로 서 있고 첫 버튼(굵게)은 켜져 있다. 그 아래 칸에 같은 서식이 걸린 낱말 다섯 개와 안내 문장 한 줄이 있다." width="320" height="180"></figure>
+        <div class="prose">
+          <p>범위를 고르고 토글을 누르면 구간 전체가 그 서식일 때 서식이 꺼지고, 아니면 켜진다. 고른 범위가 없으면 다음에 칠 글자의 서식만 바뀐다. 복사하면 고른 구간의 텍스트와 HTML이 한 클립에 들어가고, 붙이면 HTML의 서식이 따라 들어온다. Ctrl+Shift+V는 서식 없이 텍스트만 붙인다. 글자 크기를 바꾸는 서식은 없다.</p>
+          <p>서식은 칸이 아니라 앱 상태에 있다. 칸은 presenter가 지은 구간을 그리고, 키·툴바·메뉴가 낸 명령을 앱 메시지로 돌려줄 뿐이다.</p>
+        </div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>조각</th><th>쓰는 것</th></tr></thead>
+            <tbody>
+              <tr><td>서식을 든 초안</td><td><code>text_edit_state</code> + <code>text_format</code></td></tr>
+              <tr><td>서식 → 그릴 구간·링크</td><td><code>rich_text_presenter</code> (칸 하나에 하나)</td></tr>
+              <tr><td>서식 명령</td><td><code>apply_rich_text_command</code> · <code>set_rich_text_link</code></td></tr>
+              <tr><td>단축키</td><td><code>make_rich_text_key_handler</code> + <code>make_rich_text_commands</code></td></tr>
+              <tr><td>서식째 복사·붙여넣기</td><td><code>rich_text_copy_request</code> · <code>rich_text_paste</code> · 클립보드 요청</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head">
+          <h2>준비할 것</h2>
+          <p class="lede">여러 줄 칸의 앱 상태와 편집 길이 서 있어야 하고, 클립보드 요청을 host에 넘기는 자리가 필요하다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li>여러 줄 칸의 kind와 target, 편집·조합 메시지, 초안, 정책, <code>handle</code>, 세로 스크롤과 접은 자리 cache가 먼저 있어야 한다. <a class="xref" href="g-text-input-area.html">여러 줄 칸과 문서 보기 만들기</a>에서 세운다.</li>
+            <li>칸 하나마다 <code>rich_text_presenter</code> 하나를 앱 상태에 둔다. 칸 하나에 도우미 하나다. 구문 강조와 서식 presenter가 함께 <code>spans</code>를 채우지 않는다.</li>
+            <li>헤더는 <code>luil/ui/rich_text.h</code>(presenter·명령·복사·붙여넣기·HTML), <code>luil/ui/rich_text_commands.h</code>(명령표와 키 처리기), <code>luil/text/text_edit.h</code>(<code>text_edit_set_formatted_text</code>), <code>luil/ui/text_area_element.h</code>다.</li>
+            <li>클립보드는 앱이 요청을 지어 쥐고, host를 쥔 셸이 같은 logic turn에 가져가 넣는다. 붙여넣기 답은 앱이 정한 표식(<code>tag</code>)을 달고 돌아오므로, 답을 받는 메시지와 표식도 정한다.</li>
+            <li>링크 명령은 주소를 받아야 한다. 실제 앱은 주소를 받는 다이얼로그를 띄운다. 데모는 다이얼로그 없이 고정 주소를 건다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head">
+          <h2>단계</h2>
+          <p class="lede">상태를 두고 리치 텍스트를 불러온 다음, 편집과 서식 명령을 받고, 칸과 툴바를 짓고, 클립보드와 메뉴를 잇는다.</p>
+        </header>
+
+        <h3>1. 상태를 둔다</h3>
+        <div class="prose"><p>초안, presenter, 스크롤, 접기 cache가 칸 하나의 몫이다. 클립보드에 나갈 요청과 붙여넣기 방식도 앱이 쥔다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/rich_text_sample.h:291-299" data-path="examples/demo/rich_text_sample.h" data-start="291"><script type="text/plain">
+        luil::text::text_edit_state state_ {};
+        luil::rich_text_presenter presenter_ {};
+        float scroll_ { 0.0f };
+        std::shared_ptr<luil::text_area_wrap_cache> wrap_ { std::make_shared<luil::text_area_wrap_cache>() };
+        // host에 넣을 클립보드 요청이다. 셸이 가져간다.
+        std::optional<luil::clipboard_request> outgoing_ {};
+        // 붙여넣기 답을 서식 없이 넣는가 (Ctrl+Shift+V).
+        bool paste_plain_ { false };
+        std::u8string clipboard_status_ { u8"복사·붙여넣기 전" };
+</script></div>
+
+        <h3>2. 리치 텍스트를 불러온다</h3>
+        <div class="prose"><p>리치 텍스트를 불러올 때는 <code>text_edit_set_formatted_text</code>를 쓴다. 밖에서 온 값이라 칸의 실행 취소 기록을 비우고, 서식을 텍스트 크기로 자르고 글자소 경계로 다듬는다. 불러온 뒤에 presenter를 한 번 갱신해 구간과 링크를 짓는다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/rich_text_sample.h:65-82" data-path="examples/demo/rich_text_sample.h" data-start="65"><script type="text/plain">
+        rich_text_sample()
+        {
+            // 서식 넷과 링크 하나가 걸린 견본 글이다. 처음 화면에서 구간과 링크가 보이고 상태 글이 그것을 센다.
+            const std::u8string text { u8"굵게 기울임 밑줄 코드 링크\n범위를 골라 도구 막대나 Ctrl+B·I·U·K로 서식을 켜고 끈다." };
+            luil::text::text_format format {};
+            const auto mark = [&](const std::u8string_view word, const luil::text::text_mark marks) {
+                const std::size_t at { text.find(word) };
+                format.runs.push_back({ at, at + word.size(), marks });
+            };
+            mark(u8"굵게", luil::text::text_mark::bold);
+            mark(u8"기울임", luil::text::text_mark::italic);
+            mark(u8"밑줄", luil::text::text_mark::underline);
+            mark(u8"코드", luil::text::text_mark::code);
+            const std::size_t link { text.find(u8"링크") };
+            format.links.push_back({ link, link + std::u8string_view { u8"링크" }.size(), std::u8string { rich_text_link_address } });
+            luil::text::text_edit_set_formatted_text(state_, text, std::make_shared<const luil::text::text_format>(std::move(format)));
+            presenter_.update(state_);
+        }
+</script></div>
+
+        <h3>3. 편집과 서식 명령을 받는다</h3>
+        <div class="walk side">
+          <div class="code" data-lang="cpp" data-src="examples/demo/rich_text_sample.h:84-124" data-path="examples/demo/rich_text_sample.h" data-start="84"><script type="text/plain">
+        // 이 칸의 편집 요청을 적용한다. 같은 logic turn에서 구간을 다시 옮긴다. 늦으면 칸이 한 frame 낡은 offset으로 그린다.
+        void apply_edit(const luil::text_edit_request& request)
+        {
+            luil::apply_text_edit(state_, request);
+            presenter_.update(state_);
+        }
+
+        // 서식 명령과 클립보드 답, 스크롤 메시지를 받는다. 받았으면 참이다.
+        //  - 복사·잘라내기·붙여넣기는 클립보드 요청을 지어 쥐어 둔다. host를 쥔 셸이 `take_clipboard_request`로 가져가 넣는다.
+        bool handle(const luil::app_message& message)
+        {
+            if (const auto* const command { message.get<rich_text_command_intent>() }; command != nullptr)
+            {
+                if (clipboard_command(command->command))
+                    return true;
+                // 링크는 대화 상자 대신 고정 주소다. 켜져 있으면 걷는다.
+                if (command->command == luil::rich_text_command::link)
+                    static_cast<void>(luil::set_rich_text_link(state_, luil::rich_text_state_of(state_).link ? std::u8string_view {} : rich_text_link_address));
+                else
+                    static_cast<void>(luil::apply_rich_text_command(state_, command->command));
+                presenter_.update(state_);
+                return true;
+            }
+            if (const auto* const answer { message.get<rich_text_clipboard_intent>() }; answer != nullptr)
+            {
+                paste(answer->data);
+                return true;
+            }
+            if (const auto* const scroll { message.get<rich_text_scroll_intent>() }; scroll != nullptr)
+            {
+                // 범위 다듬기는 칸이 한다. 아래로 넘친 값만 0으로 막는다.
+                scroll_ = std::max(0.0f, scroll_ + scroll->delta);
+                return true;
+            }
+            if (const auto* const scroll_to { message.get<rich_text_scroll_to_intent>() }; scroll_to != nullptr)
+            {
+                scroll_ = std::max(0.0f, scroll_to->offset);
+                return true;
+            }
+            return false;
+        }
+</script></div>
+          <ol class="walk-steps-src">
+            <li data-lines="84-89" data-title="편집">편집 요청은 평범하게 <code>apply_text_edit</code>로 적용한다. 서식은 텍스트와 함께 옮겨진다. 같은 turn에 <code>presenter_.update</code>를 불러야 칸이 낡은 offset으로 그리지 않는다.</li>
+            <li data-lines="95-98" data-title="클립보드 명령">복사·잘라내기·붙여넣기는 클립보드 요청을 지어 쥔다 (6단계).</li>
+            <li data-lines="99-104" data-title="링크와 서식">링크는 데모라 고정 주소를 걸거나 걷는다. 나머지는 <code>apply_rich_text_command</code>다.</li>
+            <li data-lines="107-111" data-title="클립보드 답">셸이 표식을 보고 지은 답 메시지를 받아 붙여 넣는다.</li>
+            <li data-lines="112-122" data-title="스크롤">메모와 같다. 범위 다듬기는 칸이 한다.</li>
+          </ol>
+        </div>
+        <div class="prose">
+          <ul>
+            <li>고른 구간이 있으면 서식 명령은 구간 전체가 그 서식일 때 끄고, 아니면 켠다. 서식만 바꾸는 실행 취소 한 걸음이다.</li>
+            <li>고른 구간이 없으면 다음에 칠 글자의 서식(<code>typing_marks</code>)만 뒤집는다. 실행 취소 걸음이 아니다.</li>
+            <li>실제 앱의 링크 명령은 주소를 받는 다이얼로그를 띄우고, 확인에서 <code>set_rich_text_link</code>를 부른다. 빈 주소는 링크를 걷는다(7단계).</li>
+          </ul>
+        </div>
+
+        <h3>4. 칸에 구간·링크·키 처리기를 단다</h3>
+        <div class="prose"><p>칸에는 presenter의 구간·링크를 넘기고, 클립보드 키를 처리기로 넘기고(<code>clipboard_keys_to_parent</code>), 서식 단축키 처리기를 단다. 처리기가 판정에 쓰는 명령표는 정적이다(<code>make_rich_text_commands({})</code>).</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/rich_text_sample.h:143-161" data-path="examples/demo/rich_text_sample.h" data-start="143"><script type="text/plain">
+        // 서식 칸이다. 칸에 키 처리기를 달아 Ctrl+B·I·U·K를 서식 명령으로 바꾼다. 판정용 표는 정적이다.
+        [[nodiscard]] std::unique_ptr<luil::text_area_element> make_editor(const luil::ui_element_kind kind, luil::text_input_view view) const
+        {
+            luil::text_area_config config {};
+            config.placeholder = u8"서식 있는 글";
+            config.scroll_offset = scroll_;
+            config.scroll = [](const float delta) { return luil::make_app_action(rich_text_scroll_intent { delta }); };
+            config.scroll_to = [](const float offset) { return luil::make_app_action(rich_text_scroll_to_intent { offset }); };
+            config.wrap_cache = wrap_;
+            config.spans = presenter_.spans();
+            config.links = presenter_.links();
+            // 복사·붙여넣기 키를 칸이 쓰지 않고 키 처리기로 넘겨 서식째 주고받는다. 넘기는 갈래가 controller에 들어오기 전에는
+            // 칸이 지금처럼 평문으로 복사한다.
+            config.clipboard_keys_to_parent = true;
+            auto editor { std::make_unique<luil::text_area_element>(luil::ui_element_id { kind, u8"rich-editor" }, std::move(view), std::move(config)) };
+            editor->set_key_handler(luil::make_rich_text_key_handler(luil::make_rich_text_commands({}),
+                [](const luil::rich_text_command command) { return luil::make_app_action(rich_text_command_intent { command }); }));
+            return editor;
+        }
+</script></div>
+        <div class="prose">
+          <p>단축키 표(주+B·I·U·K, 클립보드 키, 주+Shift+V)는 <a class="xref" href="c-rich-text-editor.html#keyboard">리치 텍스트 에디터의 키보드·접근성</a>에 있다. <code>code</code>와 <code>clear_format</code>은 기본 단축키가 없어 메뉴나 툴바로 낸다. 클립보드 키는 <code>clipboard_keys_to_parent</code>를 켠 칸에서만 처리기에 온다.</p>
+        </div>
+
+        <h3>5. 툴바를 만든다</h3>
+        <div class="prose"><p>툴바의 켜짐은 <code>rich_text_state_of</code>다. 버튼마다 <code>set_preserve_pointer_focus(true)</code>를 달아, 누르는 동안 포커스가 칸에 남고 고른 구간과 IME 조합이 끊기지 않는다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/rich_text_sample.h:163-188" data-path="examples/demo/rich_text_sample.h" data-start="163"><script type="text/plain">
+        // 서식 토글 다섯 줄이다. 누르는 동안 초점이 칸에 남아 IME 조합이 끊기지 않는다 (`set_preserve_pointer_focus`).
+        [[nodiscard]] std::unique_ptr<luil::stack_element> make_toolbar(const luil::ui_element_kind layout_kind, const float spacing) const
+        {
+            const luil::rich_text_state on { luil::rich_text_state_of(state_) };
+            luil::stack_config config {};
+            config.direction = luil::stack_direction::row;
+            config.spacing = spacing;
+            auto row { std::make_unique<luil::stack_element>(luil::ui_element_id { layout_kind, u8"rich-toolbar" }, config) };
+            const auto add = [&row](std::u8string owner, std::u8string label, const bool checked, const luil::rich_text_command command) {
+                luil::check_config toggle {};
+                toggle.owner = std::move(owner);
+                toggle.style = luil::check_style::toggle_button;
+                toggle.label = std::move(label);
+                toggle.checked = checked;
+                toggle.toggle = luil::make_message_action(rich_text_command_intent { command });
+                auto element { std::make_unique<luil::check_element>(std::move(toggle)) };
+                element->set_preserve_pointer_focus(true);
+                row->add_fit(std::move(element));
+            };
+            add(u8"rich-bold", u8"굵게", on.bold, luil::rich_text_command::bold);
+            add(u8"rich-italic", u8"기울임", on.italic, luil::rich_text_command::italic);
+            add(u8"rich-underline", u8"밑줄", on.underline, luil::rich_text_command::underline);
+            add(u8"rich-code", u8"코드", on.code, luil::rich_text_command::code);
+            add(u8"rich-link", u8"링크", on.link, luil::rich_text_command::link);
+            return row;
+        }
+</script></div>
+
+        <h3>6. 서식째 복사·붙여넣기를 잇는다</h3>
+        <div class="prose"><p>복사는 고른 구간의 텍스트와 HTML을 한 클립에 넣는 요청(<code>rich_text_copy_request</code>)이다. 붙여넣기는 텍스트와 HTML을 함께 읽는 요청이고, 답은 앱이 정한 표식(<code>tag</code>)을 달고 돌아온다. 페이지가 요청을 지어 쥐면, host를 쥔 셸이 같은 logic turn에 가져가 넣는다.</p></div>
+        <div class="code tall" data-lang="cpp" data-src="examples/demo/rich_text_sample.h:248-289" data-path="examples/demo/rich_text_sample.h" data-start="248"><script type="text/plain">
+        // 복사·잘라내기·붙여넣기 명령이면 클립보드 요청을 쥐고 참이다.
+        //  - 복사는 고른 구간의 글과 HTML을 한 클립에 넣는 요청이다. 잘라내기는 그 뒤에 고른 구간을 지운다 (실행 취소 한 걸음).
+        //  - 붙여넣기는 글과 HTML을 함께 읽는 요청이다. 답은 `rich_text_clipboard_intent`로 온다.
+        bool clipboard_command(const luil::rich_text_command command)
+        {
+            switch (command)
+            {
+            case luil::rich_text_command::copy:
+            case luil::rich_text_command::cut: {
+                luil::clipboard_data_copy_request request { luil::rich_text_copy_request(state_) };
+                if (request.text.empty())
+                {
+                    clipboard_status_ = u8"복사할 글 없음";
+                    return true;
+                }
+                clipboard_status_ = (command == luil::rich_text_command::cut ? u8"잘라내기 · " : u8"복사 · ") + html_summary(request.html);
+                outgoing_ = luil::clipboard_request { std::move(request) };
+                if (command == luil::rich_text_command::cut && luil::text::text_edit_erase_selection(state_))
+                    presenter_.update(state_);
+                return true;
+            }
+            case luil::rich_text_command::paste:
+            case luil::rich_text_command::paste_plain:
+                paste_plain_ = command == luil::rich_text_command::paste_plain;
+                outgoing_ = luil::clipboard_request { luil::clipboard_data_paste_request { rich_text_clipboard_tag } };
+                return true;
+            default:
+                return false;
+            }
+        }
+
+        void paste(const luil::clipboard_data& data)
+        {
+            if (luil::rich_text_paste(state_, data, paste_plain_) == false)
+            {
+                clipboard_status_ = u8"붙여넣을 글 없음";
+                return;
+            }
+            presenter_.update(state_);
+            const bool formatted { paste_plain_ == false && luil::rich_text_from_html(data.html).text.empty() == false };
+            clipboard_status_ = formatted ? u8"붙여넣기 · " + html_summary(data.html) : std::u8string { u8"붙여넣기 · 글만" };
+        }
+</script></div>
+        <div class="prose"><p>셸의 쪽이다. 위는 logic thread의 <code>handle</code>로, 서식 칸 페이지가 메시지를 받으면 쥐어 둔 요청을 가져가 host에 넣는다. 아래는 창의 delegate가 클립보드 답을 앱 메시지로 짓는 함수로, 표식으로 서식 칸의 답을 가른다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:729-737,1558-1564" data-path="examples/demo_main.cpp" data-start="729"><script type="text/plain">
+                // 서식 있는 글 페이지다 (rich-edit-exchange-design.md). 복사·붙여넣기는 페이지가 클립보드 요청을 지어 쥐고, 셸이
+                // 여기(logic thread)서 가져가 host에 넣는다. 편집 메시지는 target이 다르면 거짓이라 다음 페이지가 받는다.
+                if (rich_text_.handle(message))
+                {
+                    if (std::optional<luil::clipboard_request> request { rich_text_.take_clipboard_request() }; request.has_value())
+                        if (luil::app_host* const host { host_.load() }; host != nullptr)
+                            host->post_clipboard_request(std::move(*request));
+                    return;
+                }
+⋯@1558
+            // 클립보드의 글과 그림이다. 이미지 페이지가 받아 logic thread에서 푼다. 서식 글 페이지가 청한 답은 표식으로 가른다.
+            [[nodiscard]] luil::app_message make_clipboard_data_message(const luil::clipboard_data& data) override
+            {
+                if (data.tag == rich_text_clipboard_tag)
+                    return luil::app_message { rich_text_clipboard_intent { data } };
+                return luil::app_message { image_clipboard_data_intent { data } };
+            }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>rich_text_paste</code>는 HTML이 있으면 걸러 읽은 조각을 서식째 넣고, <code>plain</code>이거나 HTML이 없으면 텍스트만 넣는다. 거른 조각이 비면(한도 초과, 깨진 UTF-8) 텍스트로 물러선다. 실행 취소 한 덩어리다.</li>
+            <li>HTML을 읽는 <code>rich_text_from_html</code>은 굵게·기울임·밑줄·코드와 http·https·mailto 링크만 남기고 바깥 자원을 읽지 않는다. 내보내는 <code>rich_text_to_html</code>과 짝이다.</li>
+            <li>macOS의 Command+C·X·V도 같은 명령이 된다. macOS host가 Command를 주 단축키이자 Meta로 싣는데, 키 처리기의 클립보드 판정은 주 단축키를 맡지 않은 Meta만 막기 때문이다(<code>src/ui/rich_text_commands.cpp</code>). macOS에서 직접 돌려 보지는 않았다(<a class="xref" href="c-rich-text-editor.html#platforms">리치 텍스트 에디터의 플랫폼</a>).</li>
+          </ul>
+        </div>
+
+        <h3>7. 서식 메뉴와 링크 다이얼로그를 단다</h3>
+        <div class="prose"><p>메뉴와 팔레트에 보이는 표만 지금 상태로 짓는다. 체크가 켜짐을 보이고, 고르면 명령 id(<code class="free">format.bold</code> 따위)가 돌아온다. <code>rich_text_command_of</code>가 그 id에서 명령을 되찾는다. 저장소 예제는 메뉴를 짓지 않아서 직접 쓴 견본이다. 메뉴 자체는 <a class="xref" href="c-menu.html">메뉴</a>에, 주소를 받는 창은 <a class="xref" href="c-dialog.html">다이얼로그</a>에 있다.</p></div>
+<div class="code" data-lang="cpp" data-label="서식 메뉴와 링크 대화 (직접 작성)" data-compile="pre-format"><script type="text/plain">
+// 메뉴에서 고른 서식 명령이다. 키는 `format.bold` 같은 명령 id다.
+struct format_menu_intent
+{
+    std::u8string key {};
+};
+// 링크 명령은 주소를 받는 다이얼로그를 띄운다 (앱의 몫). 대화의 확인이 이 메시지를 낸다.
+struct link_dialog_result_intent
+{
+    std::u8string destination {};
+};
+
+struct editor_state
+{
+    luil::text::text_edit_state draft {};
+    luil::rich_text_presenter presenter {};
+    bool link_dialog_open { false };
+};
+
+// "서식" 메뉴다. 체크는 지금 편집 상태의 켜짐이다 (`rich_text_state_of`) — 보이는 표만 상태로 짓는다.
+[[nodiscard]] luil::menu_config make_format_menu(const editor_state& state)
+{
+    luil::menu_config menu {};
+    menu.owner = u8"format";
+    for (const luil::app_command& command : luil::make_rich_text_commands(luil::rich_text_state_of(state.draft)))
+        menu.items.push_back(luil::menu_item_from(command));
+    menu.select = [](const std::u8string& key) { return luil::make_app_action(format_menu_intent { key }); };
+    return menu;
+}
+
+// logic thread다. 처리했으면 참이다.
+bool handle_format(editor_state& state, const luil::app_message& message)
+{
+    if (const auto* const picked { message.get<format_menu_intent>() }; picked != nullptr)
+    {
+        const std::optional<luil::rich_text_command> command { luil::rich_text_command_of(picked->key) };
+        if (command.has_value() == false)
+            return false;
+        if (*command == luil::rich_text_command::link)
+            state.link_dialog_open = true;
+        else if (luil::apply_rich_text_command(state.draft, *command))
+            state.presenter.update(state.draft);
+        return true;
+    }
+    if (const auto* const result { message.get<link_dialog_result_intent>() }; result != nullptr)
+    {
+        state.link_dialog_open = false;
+        // 빈 주소는 링크를 걷는다. 고른 구간이 없으면 caret이 선 링크를 고친다.
+        if (luil::set_rich_text_link(state.draft, result->destination))
+            state.presenter.update(state.draft);
+        return true;
+    }
+    return false;
+}
+</script></div>
+<script type="text/plain" id="pre-format" data-prelude>
+#include "luil/text/text_edit.h"
+#include "luil/ui/app_message.h"
+#include "luil/ui/commands.h"
+#include "luil/ui/menu_element.h"
+#include "luil/ui/rich_text.h"
+#include "luil/ui/rich_text_commands.h"
+#include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+namespace sample {
+/*SAMPLE*/
+}
+</script>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head">
+          <h2>결과 확인</h2>
+          <p class="lede">서식 명령, 클립보드, 키 처리기는 저장소의 테스트가 잠근다. 데모는 이 문서를 쓰면서 실행해 보지 않았다.</p>
+        </header>
+        <div class="prose">
+          <p>아래는 코드와 테스트에서 확인한 것이다. 직접 돌려 볼 때는 다음을 본다.</p>
+          <ul>
+            <li>고른 구간이 모두 굵지 않으면 굵게 명령이 켜고 한 걸음을 남기고, 모두 굵으면 끈다. 코드는 다른 서식과 함께 걸리고, 서식 지우기는 고른 구간의 서식만 지운다(지울 것이 없으면 걸음이 아니다). 고른 구간이 없으면 다음 글자 서식만 뒤집고 걸음은 남지 않는다. 링크·클립보드 명령은 <code>apply_rich_text_command</code>의 몫이 아니라 거짓을 돌려준다(<code>tests/rich_text_tests.cpp</code>의 "A format command toggles the selection as one step or flips the typing marks").</li>
+          </ul>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/rich_text_tests.cpp:142-156" data-path="tests/rich_text_tests.cpp" data-start="142"><script type="text/plain">
+TEST_CASE("A format command toggles the selection as one step or flips the typing marks", "[ui][rich-text]")
+{
+    luil::text::text_edit_state state { formatted(u8"abcdef", { { { 0, 3, text_mark::bold } }, {} }) };
+
+    // 고른 구간이 모두 굵지 않으면 켠다. 한 걸음이다.
+    select(state, 1, 5);
+    REQUIRE(luil::rich_text_state_of(state).bold == false);
+    REQUIRE(luil::apply_rich_text_command(state, luil::rich_text_command::bold));
+    REQUIRE(state.format->runs == std::vector<luil::text::text_mark_run> { { 0, 5, text_mark::bold } });
+    REQUIRE(state.undo.size() == 1u);
+    REQUIRE(luil::rich_text_state_of(state).bold);
+    // 모두 굵으면 끈다.
+    REQUIRE(luil::apply_rich_text_command(state, luil::rich_text_command::bold));
+    REQUIRE(state.format->runs == std::vector<luil::text::text_mark_run> { { 0, 1, text_mark::bold } });
+    REQUIRE(state.undo.size() == 2u);
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>링크는 고른 구간에 걸고, 고른 구간 없이 링크 바로 뒤에서 빈 주소를 주면 그 링크를 걷는다. 걷은 것도 <code>text_edit_undo</code>로 돌아온다("A link is set on the selection and removed from the link at the caret").</li>
+            <li>presenter는 서식 포인터가 같으면 지난 vector를 그대로 준다. caret만 옮겨도 같고, 편집이 서식을 바꾸면 새 vector다("The presenter hands back the same vectors while the format pointer stays the same").</li>
+            <li>복사 요청은 고른 구간의 텍스트와 HTML을 싣고 고른 구간이 없으면 빈 요청이다. 붙여넣기는 걸러 읽은 HTML을 서식째 한 걸음으로 넣고, <code>plain</code>이면 앞 글자의 서식을 이어받은 텍스트를 넣고, HTML이 없거나 거른 조각이 비면 텍스트로 물러서고, 이미지만 든 답은 아무것도 넣지 않는다("A rich text copy request carries the selected text and its HTML", "Rich text paste inserts the filtered HTML, the plain text or nothing").</li>
+            <li>HTML은 굵게·기울임·밑줄·코드와 http·https·mailto 링크만 읽고, 스크립트·스타일·이미지·주석은 내용째 버리고, 너무 크거나 깨진 입력은 텍스트로 물러선다(<code>tests/rich_text_html_tests.cpp</code>).</li>
+            <li>Ctrl+B·I·U·K가 서식 명령에 맞고 칸 기록의 Ctrl+Z·Ctrl+Y와 겹치지 않는다. 키 처리기는 표준 클립보드 키를 명령표보다 먼저 본다("Ctrl+B, I, U and K match the format commands without clashing with undo", "Ctrl+B in a focused text area reaches the key handler on the area", "The rich text key handler maps the standard clipboard keys before the command table").</li>
+            <li>데모 페이지 테스트가 이 샘플의 흐름을 따라간다. 견본 텍스트의 caret이 처음이라 다음 글자 서식은 뒤 글자의 굵게다. 고른 곳 없이 굵게 토글을 누르면 서식만 바뀌고 걸음은 남지 않는다. 모두 골라 굵게를 누르면 한 걸음이고 Ctrl+Z가 서식을 되돌린다. 링크 토글은 고정 주소를 걸고 켜진 곳에서 누르면 걷는다. 툴바 토글은 누르는 동안 포커스를 칸에 남긴다(<code>tests/demo_gallery_tests.cpp</code>의 "The rich text page draws its state and the toggles change the typing marks or the selection").</li>
+            <li>모두 골라 복사하면 텍스트와 HTML을 한 클립에 넣는 요청이 한 번 나오고, 붙이면 구간과 링크가 늘고 한 걸음으로 되돌아간다. HTML 없는 답은 글만 들어간다. 서식 칸은 <code>clipboard_keys_to_parent</code>를 켜고, Ctrl+B·Ctrl+C·Ctrl+Shift+V·Ctrl+Insert·Shift+Insert가 페이지에 명령으로 닿는다("Ctrl+B on the rich text editor reaches the page as the bold command", "The rich text page copies and pastes formatted text through clipboard requests", "Ctrl+C and Ctrl+Shift+V on the rich text editor reach the page as clipboard commands", "Clipboard keys in the focused rich text editor copy and paste with the formatting").</li>
+            <li>7단계의 서식 메뉴와 링크 다이얼로그 견본은 컴파일만 확인했고, 잠그는 테스트는 저장소에 없다. 클립보드 HTML을 각 플랫폼의 다른 앱과 주고받아 보지는 않았다.</li>
+          </ul>
+        </div>
+        <div class="prose">
+          <p>단축키가 듣지 않거나 툴바가 고른 구간을 풀거나 복사에 서식이 따라가지 않을 때는 <a class="xref" href="c-rich-text-editor.html#troubleshooting">리치 텍스트 에디터의 문제 해결</a>이 증상별로 원인을 짚는다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head">
+          <h2>다음에 볼 것</h2>
+          <p class="lede">HTML 저장과 불러오기, 링크 열기, 메뉴 만들기로 이어진다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="c-rich-text-editor.html#usage">리치 텍스트 에디터의 사용 예</a> — HTML로 저장하고 불러오는 견본.</li>
+            <li><a class="xref" href="c-rich-text-editor.html#config">설정</a> · <a class="xref" href="c-rich-text-editor.html#events">이벤트</a> · <a class="xref" href="c-rich-text-editor.html#keyboard">키보드·접근성</a> — <code>text_format</code>·명령·presenter, 메시지, 단축키 표.</li>
+            <li><a class="xref" href="g-text-input-links.html">텍스트 속 주소를 링크로 만들기</a> — 리치 텍스트의 링크도 같은 <code>links</code>·<code>activate_link</code>로 연다.</li>
+            <li><a class="xref" href="g-menus-commands.html">명령표에서 항목과 단축키 열 짓기</a> — 서식 명령표를 메뉴 항목으로 바꾸는 <code>menu_item_from</code>.</li>
+            <li><a class="xref" href="g-dialogs-modal.html">내용을 직접 짓는 다이얼로그 만들기</a> — 링크 주소를 받는 입력 칸이 든 다이얼로그.</li>
+            <li><a class="xref" href="g-text-input-code.html">코드 칸과 구문 강조 만들기</a> — 같은 칸의 <code>spans</code>를 렉서가 채우는 칸.</li>
+            <li><a class="xref" href="undo.html#s1">앱 수준 실행 취소 — 두 개의 되돌리기</a> — 칸의 기록과 앱의 실행 취소를 나누는 법.</li>
+          </ul>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

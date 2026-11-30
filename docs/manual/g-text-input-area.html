@@ -1,0 +1,401 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>여러 줄 칸과 문서 보기 만들기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — text_area_element로 스크롤 위치와 접은 자리 cache를 앱이 쥐는 메모 칸을 세우고, 읽기 전용 문서 보기와 줄 번호·줄 바탕·찾은 곳이 붙는 차이 보기로 넓힌다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-text-input-area">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>여러 줄 칸과 문서 보기 만들기</h1>
+      <p class="summary">스크롤 위치와 접은 자리 cache를 앱이 쥐는 여러 줄 메모 칸을 세우고, 읽기 전용 문서 보기와 줄 번호·줄 바탕·찾은 곳이 붙는 차이 보기로 넓힌다. 편집은 한 줄 칸과 같은 길이다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-text-area.html">여러 줄 입력</a> · <a class="xref" href="c-code-editor.html">코드 에디터</a></dd></div>
+        <div><dt>예제 소스</dt><dd><code>examples/demo/basics_page.h</code> · <code>examples/demo/basics_page.cpp</code> · <code>examples/demo/readonly_undo_keys.h</code> · <code>examples/demo/workbench_page.cpp</code> · <code>examples/demo_main.cpp</code></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="g-text-input-single.html">한 줄 입력 칸과 폼 만들기</a> (kind와 target, 편집 메시지, 정책)</dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head">
+          <h2>만들 것</h2>
+          <p class="lede">여러 줄 메모 칸, 읽기 전용 문서 보기, 줄 번호와 줄 바탕이 붙는 차이 보기. 셋 다 같은 <code>text_area_element</code>다.</p>
+        </header>
+        <figure class="c-preview g-preview"><img data-preview="text-area" alt="폭에서 줄을 바꾸는 여러 줄 입력 칸. 한국어는 어절 단위로 접히고 긴 영어 낱말은 글자 경계에서 접히며, 빈 줄도 그대로 남는다." width="320" height="180"></figure>
+        <div class="prose">
+          <p>메모 칸은 Enter가 줄을 바꾸고, ↑↓·Page·Home·End가 화면 줄 단위로 움직이고, 휠과 스크롤바가 세로로 스크롤한다. 문서 보기는 같은 칸에 <code>read_only</code>를 켜서 텍스트를 고정하고 caret·선택·복사만 남긴다. 차이 보기는 문서 보기에 줄 번호, 더한 줄·뺀 줄의 바탕, 머리 줄의 굵은 색, 찾은 곳의 칠을 얹는다.</p>
+        </div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>칸</th><th>설정</th><th>앱이 쥐는 것</th></tr></thead>
+            <tbody>
+              <tr><td>메모</td><td><code>scroll_offset</code>·<code>scroll</code>·<code>scroll_to</code>·<code>wrap_cache</code></td><td>초안, 세로 스크롤, 접은 자리 cache</td></tr>
+              <tr><td>문서 보기</td><td><code>read_only</code></td><td>초안(고치지 않게 지키는 것도 앱이다)</td></tr>
+              <tr><td>차이 보기</td><td><code>wrap = false</code>·<code>face</code>·<code>gutters</code>·<code>lines</code>·<code>spans</code>·<code>highlights</code>·<code>scroll_x</code></td><td>위에 더해 장식 vector, 가로 스크롤, 찾은 곳</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head">
+          <h2>준비할 것</h2>
+          <p class="lede">한 줄 칸을 세우는 여섯 조각이 먼저 있어야 한다. 여러 줄 칸에 더해지는 것은 앱 상태 몇 개뿐이다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li>kind와 target, 편집·조합 메시지, 초안, 정책의 <code>text_target_of</code>, <code>handle</code>의 <code>apply_text_edit</code>는 <a class="xref" href="g-text-input-single.html">한 줄 입력 칸과 폼 만들기</a>와 똑같다. 이 가이드는 그 위에 더해지는 것만 다룬다.</li>
+            <li>칸 하나마다 앱 상태에 세로 스크롤 <code>float</code> 하나와 접은 자리 cache <code>std::shared_ptr&lt;text_area_wrap_cache&gt;</code> 하나를 둔다. 차이 보기는 가로 스크롤과 장식 vector, 찾은 곳도 둔다.</li>
+            <li>헤더는 <code>luil/ui/text_area_element.h</code>(칸과 설정), <code>luil/ui/text_document.h</code>(구간·줄 장식·찾은 곳의 형식)다. <code>luil/luil.h</code>가 둘을 함께 받는다.</li>
+            <li>칸의 높이는 담는 쪽이 정한다. 데모의 메모는 96 논리 픽셀, 읽기 전용 안내 칸은 44 논리 픽셀이다.</li>
+          </ul>
+        </div>
+        <div class="callout key"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">칸은 frame마다 새로 지어진다</span>frame 사이에 남아야 하는 것(스크롤 위치, 접은 자리 cache, 색 구간)은 앱이 쥐고 설정으로 넘긴다. 설정에 넘긴 <code>std::shared_ptr&lt;const std::vector&lt;…&gt;&gt;</code>는 게시한 뒤 고치지 않는다. 바꿀 때는 새 vector를 짓는다. 구간과 링크의 offset은 확정 텍스트 기준의 UTF-8 byte다.</div></div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head">
+          <h2>단계</h2>
+          <p class="lede">1~3단계가 메모 칸, 4~6단계가 문서 보기, 7~10단계가 차이 보기다.</p>
+        </header>
+
+        <h3>1. 스크롤 메시지와 앱 상태를 정한다</h3>
+        <div class="prose"><p>스크롤 위치는 앱 상태다. 휠·스크롤바·caret 따라가기가 모두 같은 두 메시지로 옮긴다. 접은 자리 cache는 칸 하나에 하나를 frame 사이에 쥔다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/basics_page.h:97-106,203-207" data-path="examples/demo/basics_page.h" data-start="97"><script type="text/plain">
+    // 여러 줄 메모 칸의 세로 스크롤이다 (논리 픽셀). 위치는 앱 상태다.
+    struct memo_scroll_intent
+    {
+        float delta { 0.0f };
+    };
+
+    struct memo_scroll_to_intent
+    {
+        float offset { 0.0f };
+    };
+⋯@203
+        // 여러 줄 메모의 글과 세로 스크롤이다. 스크롤은 휠·막대·caret 따라가기가 같은 메시지로 옮긴다.
+        luil::text::text_edit_state memo_ {};
+        float memo_scroll_ { 0.0f };
+        // 메모 칸이 접은 자리를 frame 사이에 쥔다. 바뀐 문단만 다시 잰다 (`text_area_wrap_cache`).
+        std::shared_ptr<luil::text_area_wrap_cache> memo_wrap_ { std::make_shared<luil::text_area_wrap_cache>() };
+</script></div>
+        <div class="prose"><p>메시지 둘은 변화량(<code>delta</code>)과 절대 위치(<code>offset</code>)다. 앱이 값을 쥐는 일은 슬라이더 같은 값 컨트롤과 같다. cache는 바뀐 문단만 다시 재는 데 쓴다(<code>text_area_wrap_cache</code>).</p></div>
+
+        <h3>2. handle에서 스크롤을 받는다</h3>
+        <div class="prose"><p>logic thread의 <code>handle</code>이 두 메시지를 받아 값을 바꾼다. 범위를 다듬는 일은 칸이 한다. 다음 frame의 칸이 내용 높이로 값을 다시 다듬으므로, 앱은 0 아래로 내려간 값만 0으로 막는다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/basics_page.cpp:138-148" data-path="examples/demo/basics_page.cpp" data-start="138"><script type="text/plain">
+        if (const auto* const scroll { message.get<memo_scroll_intent>() }; scroll != nullptr)
+        {
+            // 범위 다듬기는 칸이 한다 — 다음 frame의 칸이 내용 높이로 다시 다듬는다. 아래로 넘친 값만 0으로 막는다.
+            memo_scroll_ = std::max(0.0f, memo_scroll_ + scroll->delta);
+            return true;
+        }
+        if (const auto* const scroll_to { message.get<memo_scroll_to_intent>() }; scroll_to != nullptr)
+        {
+            memo_scroll_ = std::max(0.0f, scroll_to->offset);
+            return true;
+        }
+</script></div>
+        <div class="prose"><p>그래서 앱이 내용 높이를 알 필요가 없다. 내용 높이는 접은 줄 수의 함수라 칸이 <code>arrange</code>에서 정한다.</p></div>
+
+        <h3>3. 메모 칸을 짓는다</h3>
+        <div class="prose"><p>설정에 스크롤 값과 두 메시지 factory, cache를 싣는다. 편집은 한 줄 칸과 같은 길이라 칸의 view는 <code>make_text_input_view</code>로 만든다. <code>links</code>·<code>activate_link</code>·<code>link_hint</code> 세 줄(591~593행)은 <a class="xref" href="g-text-input-links.html">텍스트 속 주소를 링크로 만들기</a>에서 다룬다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/basics_page.cpp:575-596" data-path="examples/demo/basics_page.cpp" data-start="575"><script type="text/plain">
+    std::unique_ptr<luil::stack_element> basics_page::make_memo() const
+    {
+        // 줄 바꿈·세로 스크롤·여러 줄 붙여넣기를 받는 칸이다. 글과 스크롤은 앱 상태이고 편집은 한 줄 칸과 같은 길이다.
+        luil::stack_config config {};
+        auto column { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"input-memo" }, config) };
+        column->add(
+            make_label(luil::ui_element_id { kind_text, u8"memo" }, u8"여러 줄 메모 (Enter 줄 바꿈 · ↑↓ 줄 이동 · 휠 스크롤 · 주소는 Ctrl+클릭으로 연다)", 11.0f, luil::label_color_role::primary),
+            18.0f);
+        column->add_gap(4.0f);
+        luil::text_area_config memo {};
+        memo.placeholder = u8"여러 줄 메모";
+        memo.scroll_offset = memo_scroll_;
+        memo.scroll = [](const float delta) { return luil::make_app_action(memo_scroll_intent { delta }); };
+        memo.scroll_to = [](const float offset) { return luil::make_app_action(memo_scroll_to_intent { offset }); };
+        memo.wrap_cache = memo_wrap_;
+        // 친 글에서 주소를 찾아 링크로 보인다. 메모 정도의 글이라 frame마다 찾아도 된다.
+        memo.links = std::make_shared<const std::vector<luil::text_link>>(luil::detect_text_links(memo_.text));
+        memo.activate_link = [](const std::u8string_view destination) { return luil::make_app_action(open_link_intent { std::u8string { destination } }); };
+        memo.link_hint = u8"Ctrl+클릭하여 열기";
+        column->add(std::make_unique<luil::text_area_element>(luil::ui_element_id { kind_memo_input }, make_input_view(memo_, target_memo), std::move(memo)), 96.0f);
+        return column;
+    }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>kind를 <code>text_target_of</code>에 등록하고 같은 <code>edit_intent</code>로 <code>apply_text_edit</code>한다. 한 줄 칸과 다르지 않다.</li>
+            <li><code>scroll</code>이 없으면 흘리지 않는 칸이다. 넘친 줄은 잘리고 caret 따라가기도 하지 않는다. 흘리는 칸은 스크롤바 자리를 늘 뺀 폭으로 접는다.</li>
+            <li><code>wrap_cache</code>가 없어도 결과는 같다. 수십만 바이트 텍스트에서 frame마다 다시 접는 비용만 문제다. 다른 문서를 열면 cache도 새로 짓는다.</li>
+            <li>붙여넣기는 줄 바꿈과 탭을 지킨다. 줄을 어디서 접는지(UAX #14 후보)는 <a class="xref" href="text.html#s5">텍스트 처리 — 줄은 어디서 바꿀 수 있나</a>에 있다.</li>
+          </ul>
+        </div>
+
+        <h3>4. 읽기 전용 문서 보기를 만든다</h3>
+        <div class="prose"><p><code>read_only</code>를 켜면 텍스트가 고정되고 caret·선택·복사만 남는다. 링크는 그냥 클릭으로 열린다. 안내 텍스트가 없는 칸이라 <code>set_access_name</code>으로 보조 기술이 읽을 이름을 준다. 데모의 안내 칸이다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/basics_page.cpp:669-675" data-path="examples/demo/basics_page.cpp" data-start="669"><script type="text/plain">
+        luil::text_area_config view {};
+        view.read_only = true;
+        view.links = std::make_shared<const std::vector<luil::text_link>>(luil::detect_text_links(link_view_.text));
+        view.activate_link = [](const std::u8string_view destination) { return luil::make_app_action(open_link_intent { std::u8string { destination } }); };
+        auto area { std::make_unique<luil::text_area_element>(luil::ui_element_id { kind_link_view_input }, make_input_view(link_view_, target_link_view), std::move(view)) };
+        area->set_access_name(u8"읽기 전용 안내 칸");
+        column->add(std::move(area), 44.0f);
+</script></div>
+
+        <h3>5. 넘어온 되돌리기 키를 앱 메시지로 바꾼다</h3>
+        <div class="prose"><p>읽기 전용 칸은 되돌릴 텍스트가 없어서 주+Z·주+Y를 삼키지 않고 넘긴다. 넘긴 키는 조상의 key handler를 거쳐 정책 <code>on_key</code>에 닿는다. 데모는 포커스가 그 칸에 있는지를 snapshot으로 확인하고 앱 메시지로 바꾼다. 편집 칸이면 칸이 이 키를 먼저 먹으므로, 여기 닿았다는 것 자체가 읽기 전용 칸이 넘겼다는 뜻이다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/readonly_undo_keys.h:14-31" data-path="examples/demo/readonly_undo_keys.h" data-start="14"><script type="text/plain">
+    // 읽기 전용 칸에 초점이 있는 채 앱 on_key에 닿은 실행 취소(Ctrl+Z)나 다시 실행(Ctrl+Y, Ctrl+Shift+Z)이다.
+    struct readonly_undo_key_intent
+    {
+        bool redo { false };
+    };
+
+    // 초점이 `field` 칸에 있는 채 앱 on_key에 닿은 키가 되돌리기 키이면 그 메시지를 돌려준다.
+    //  - 편집 칸이면 칸이 이 키를 먼저 가져가 on_key에 닿지 않는다. 닿았다는 것이 읽기 전용 칸이 넘겼다는 증거다.
+    [[nodiscard]] inline std::optional<readonly_undo_key_intent> readonly_undo_key_of(const luil::key_pressed_event& event, const luil::interaction_snapshot& snapshot, const luil::ui_element_kind field)
+    {
+        if (snapshot.focused_input.kind != field || event.primary_shortcut_down() == false)
+            return std::nullopt;
+        if (event.key == luil::key_code::key_z)
+            return readonly_undo_key_intent { event.shift };
+        if (event.key == luil::key_code::key_y)
+            return readonly_undo_key_intent { true };
+        return std::nullopt;
+    }
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1451-1455" data-path="examples/demo_main.cpp" data-start="1451"><script type="text/plain">
+            [[nodiscard]] std::vector<luil::input_action> on_key(const luil::ui_tree* tree, const luil::key_pressed_event& event, const luil::interaction_snapshot& snapshot) override
+            {
+                // 읽기 전용 안내 칸에 초점이 있는 채 닿은 Ctrl+Z·Ctrl+Y다. 칸이 삼키지 않고 넘긴 키를 기본 페이지가 센다.
+                if (const auto undo { readonly_undo_key_of(event, snapshot, kind_link_view_input) }; undo.has_value())
+                    return { luil::make_app_action(*undo) };
+</script></div>
+
+        <h3>6. 장식과 짝인 보기는 바뀐 텍스트를 되돌린다</h3>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">초안을 지키는 것은 앱이다</span><code>read_only</code>는 키와 IME를 막을 뿐이고 <code>apply_text_edit</code>는 읽기 전용을 모른다. Windows TSF는 쓰기를 거절하고 Android는 키보드를 띄우지 않지만, macOS 입력기 경로에는 읽기 전용 검사가 보이지 않는다(<a class="xref" href="c-text-area.html#platforms">여러 줄 입력의 플랫폼</a> — <em>코드에서 확인한 동작, macOS에서 실행해 보지 않았다</em>). 텍스트가 장식과 짝인 보기라면 차이 보기처럼 텍스트가 바뀐 요청을 되돌리고 caret만 받는다.</div></div>
+        <div class="prose"><p>차이 보기의 갈래다. 요청을 적용해 본 뒤 텍스트가 바뀌었으면 옛 텍스트로 되돌리고 caret과 anchor만 받는다. 보기의 텍스트는 장식(줄·구간)과 짝이라 앱이 아닌 곳에서 바뀌면 둘이 어긋난다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:956-968" data-path="examples/demo/workbench_page.cpp" data-start="956"><script type="text/plain">
+            else if (target == target_workbench_diff)
+            {
+                // 읽기 전용 칸이라 caret·선택만 온다. 그래도 글이 바뀌는 요청이면 글은 되돌리고 caret만 받는다 —
+                // 보기의 글은 장식(줄·구간)과 짝이라 앱이 아닌 곳에서 바뀌면 둘이 어긋난다.
+                const std::u8string text { diff_.text };
+                luil::apply_text_edit(diff_, edit->request);
+                if (diff_.text != text)
+                {
+                    diff_.text = text;
+                    diff_.caret = std::min(diff_.caret, diff_.text.size());
+                    diff_.anchor = diff_.caret;
+                }
+            }
+</script></div>
+
+        <h3>7. diff를 읽어 구간과 줄 장식을 짓는다</h3>
+        <div class="prose"><p>작업대의 변경 보기다. 통합 diff의 줄 머리를 보고 구간 색과 줄 장식을 한 번에 짓는다.</p></div>
+        <div class="walk side">
+          <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:165-199" data-path="examples/demo/workbench_page.cpp" data-start="165"><script type="text/plain">
+        struct diff_decorations
+        {
+            std::vector<luil::text_span> spans {};
+            std::vector<luil::line_decoration> lines {};
+        };
+
+        // 통합 diff의 줄 머리로 구간 색과 줄 장식을 정한다. 불러온 패치에도 같은 규칙을 쓴다.
+        //  - 구간은 줄 하나를 덮는다. 줄 경계는 늘 글자소 경계라 문서 칸의 계약을 지킨다 (text_document.h).
+        [[nodiscard]] diff_decorations decorate_diff(const std::u8string_view text)
+        {
+            diff_decorations result {};
+            std::size_t begin { 0 };
+            for (std::size_t line { 0 }; begin <= text.size(); ++line)
+            {
+                const std::size_t newline { text.find(u8'\n', begin) };
+                std::size_t end { newline == std::u8string_view::npos ? text.size() : newline };
+                if (end > begin && text[end - 1] == u8'\r')
+                    --end;
+                const std::u8string_view row { text.substr(begin, end - begin) };
+                if (row.starts_with(u8"@@"))
+                    result.spans.push_back({ .begin = begin, .end = end, .color = luil::text_color_role::accent, .bold = true });
+                else if (row.starts_with(u8"diff ") || row.starts_with(u8"--- ") || row.starts_with(u8"+++ ") || row.starts_with(u8"index "))
+                    result.spans.push_back({ .begin = begin, .end = end, .color = luil::text_color_role::secondary, .bold = true });
+                else if (row.starts_with(u8'+'))
+                    result.lines.push_back({ .line = line, .background = luil::line_background_role::added, .marker = U'+' });
+                else if (row.starts_with(u8'-'))
+                    result.lines.push_back({ .line = line, .background = luil::line_background_role::removed, .marker = U'-' });
+                if (newline == std::u8string_view::npos)
+                    break;
+                begin = newline + 1;
+            }
+            // 빈 줄의 구간은 두지 않는다 (비어 있지 않은 구간만 받는다).
+            std::erase_if(result.spans, [](const luil::text_span& span) { return span.begin == span.end; });
+            return result;
+        }
+</script></div>
+          <ol class="walk-steps-src">
+            <li data-lines="165-169" data-title="두 장식">구간(<code>text_span</code>)은 글자의 색·굵기, 줄 장식(<code>line_decoration</code>)은 줄 바탕과 여백의 표시다.</li>
+            <li data-lines="176-183" data-title="줄 하나씩">줄 끝을 찾고 CR을 뗀다. 구간은 줄 하나를 덮으므로 양 끝이 늘 글자소 경계다. 문서 칸이 요구하는 계약이다.</li>
+            <li data-lines="184-187" data-title="머리 줄">@@ 줄은 강조색 굵게, diff·---·+++·index 줄은 보조색 굵게 칠한다.</li>
+            <li data-lines="188-191" data-title="더하고 뺀 줄">+ 줄과 - 줄은 글자를 칠하지 않고 줄 바탕(<code>added</code>·<code>removed</code>)과 여백 표시(<code>marker</code>)를 단다. 줄 번호는 0부터 센다.</li>
+            <li data-lines="196-197" data-title="빈 구간 걷기">빈 구간은 받지 않는다. 마지막에 걷어 낸다.</li>
+          </ol>
+        </div>
+
+        <h3>8. 다른 문서를 열 때 장식과 cache를 새로 짓는다</h3>
+        <div class="prose"><p>다른 문서를 열면 장식과 cache, 스크롤을 함께 새로 짓는다. 설정에 넘긴 vector는 고치지 않고 새로 만든다. 앞 문서의 접은 자리와 스크롤을 들고 가지 않기 위해서다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:388-397" data-path="examples/demo/workbench_page.cpp" data-start="388"><script type="text/plain">
+        diff_source_ = std::move(source);
+        diff_ = {};
+        diff_.text = std::move(text);
+        diff_decorations decorations { decorate_diff(diff_.text) };
+        diff_spans_ = std::make_shared<const std::vector<luil::text_span>>(std::move(decorations.spans));
+        diff_lines_ = std::make_shared<const std::vector<luil::line_decoration>>(std::move(decorations.lines));
+        // 다른 문서다. 앞 문서의 접은 자리와 스크롤을 들고 가지 않는다.
+        diff_wrap_ = std::make_shared<luil::text_area_wrap_cache>();
+        diff_scroll_ = 0.0f;
+        diff_scroll_x_ = 0.0f;
+</script></div>
+
+        <h3>9. 차이 보기 칸을 설정한다</h3>
+        <div class="prose"><p>코드 폰트로 접지 않고 가로로 흘린다. 줄 번호 기둥, 줄 장식, 구간, 찾은 곳을 같은 칸에 얹는다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1320-1339" data-path="examples/demo/workbench_page.cpp" data-start="1320"><script type="text/plain">
+        // 읽기 전용 문서 칸이다. 줄 번호와 +/- 표시, 줄 바탕, 머리 줄의 굵은 색 구간, 찾은 곳을 같은 배치 값 위에 칠한다.
+        //  - 코드 글꼴로 접지 않고 가로로 흘린다. 선택과 복사는 읽기 전용에서도 된다.
+        luil::text_area_config view {};
+        view.placeholder = u8"변경 내용";
+        view.read_only = true;
+        view.wrap = false;
+        view.face = luil::text_face::code;
+        view.scroll_offset = diff_scroll_;
+        view.scroll = [](const float delta) { return luil::make_app_action(workbench_diff_scroll_intent { false, delta }); };
+        view.scroll_to = [](const float offset) { return luil::make_app_action(workbench_diff_scroll_to_intent { false, offset }); };
+        view.scroll_x = diff_scroll_x_;
+        view.scroll_horizontal = [](const float delta) { return luil::make_app_action(workbench_diff_scroll_intent { true, delta }); };
+        view.scroll_horizontal_to = [](const float offset) { return luil::make_app_action(workbench_diff_scroll_to_intent { true, offset }); };
+        view.wrap_cache = diff_wrap_;
+        view.spans = diff_spans_;
+        view.lines = diff_lines_;
+        view.gutters.push_back({ .kind = luil::gutter_kind::line_number });
+        view.highlights = matches_;
+        if (current_match_ < view.highlights.size())
+            view.highlights[current_match_].current = true;
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>gutter_column</code>의 <code>width</code>가 0이면 줄 번호 폭을 재어 정한다. 화면의 줄 번호는 1부터, 콜백이 받는 줄은 0부터다.</li>
+            <li><code>lines</code>는 <code>line</code> 오름차순이고 같은 줄이 둘 없어야 한다. 그리기가 이분 탐색한다.</li>
+            <li>가로 스크롤바는 <code>wrap == false</code>이고 <code>scroll_horizontal</code>이 있을 때만 선다.</li>
+          </ul>
+        </div>
+
+        <h3>10. 찾은 곳을 칠한다</h3>
+        <div class="prose"><p>찾기 칸의 텍스트로 찾은 곳을 칠한다. 조합 중인 텍스트도 보이는 대로(<code>displayed_text()</code>) 찾고, 양 끝이 글자소 경계인 곳만 받는다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:403-422" data-path="examples/demo/workbench_page.cpp" data-start="403"><script type="text/plain">
+    bool workbench_page::refresh_matches()
+    {
+        // 조합 중인 글자도 보이는 대로 찾는다 — 화면의 칸과 칠한 곳이 어긋나지 않는다.
+        const std::u8string query { luil::make_text_input_view(find_, find_composition_, target_workbench_find).displayed_text() };
+        if (query == matched_query_ && matches_stale_ == false)
+            return false;
+        matched_query_ = query;
+        matches_stale_ = false;
+        matches_.clear();
+        current_match_ = 0;
+        if (query.empty())
+            return true;
+        // 찾은 곳의 양 끝이 글자소 경계인 것만 칠한다. "e"로 "é"의 반쪽을 칠하지 않는다.
+        const std::vector<std::size_t> boundaries { luil::text::grapheme_boundaries(diff_.text) };
+        const auto on_boundary = [&boundaries](const std::size_t offset) { return std::binary_search(boundaries.begin(), boundaries.end(), offset); };
+        for (std::size_t at { diff_.text.find(query) }; at != std::u8string::npos && matches_.size() < match_limit; at = diff_.text.find(query, at + 1))
+            if (on_boundary(at) && on_boundary(at + query.size()))
+                matches_.push_back({ .begin = at, .end = at + query.size() });
+        return true;
+    }
+</script></div>
+        <div class="prose">
+          <p>여백은 선택·복사·offset에 들지 않는다. 찾은 곳으로 옮길 때는 앱이 <code>anchor</code>·<code>caret</code>과 스크롤 값을 함께 바꾼다. 칸은 찾은 곳을 칠하기만 한다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head">
+          <h2>결과 확인</h2>
+          <p class="lede">칸의 동작은 저장소의 테스트가 잠그고 있다. 데모는 이 문서를 쓰면서 실행해 보지 않았다.</p>
+        </header>
+        <div class="prose">
+          <p>아래는 코드와 테스트에서 확인한 것이다. 직접 돌려 볼 때는 다음을 본다.</p>
+          <ul>
+            <li>메모에서 Enter가 줄을 바꾸고 ↑↓·Page가 접은 화면 줄을 따라 움직인다. 긴 영어 낱말과 한국어 어절도 폭에서 접힌다(<code>tests/text_area_element_tests.cpp</code>의 "Enter breaks the line in a text area and stays a default key in a single line field", "Line keys follow the screen lines of a wrapped text area", "A text area wraps long lines after a space at its width").</li>
+            <li>caret이 마지막 줄로 가거나 텍스트가 바뀌면 칸이 <code>scroll</code> 메시지로 caret 줄을 창 안으로 들인다. 휠로 멀리 흘려 둔 화면은 타자하지 않는 한 되돌리지 않는다. <code>scroll</code> 없이 지은 칸은 caret을 따라가지 않는다("A text area follows its caret only when the caret or the text changes", "A text area without a scroll factory does not follow its caret").</li>
+            <li>cache가 있든 없든 줄은 같고, cache가 있으면 바뀐 문단만 다시 잰다. 폭이 바뀌면 통째로 다시 잰다("A wrap cache gives the same lines and measures only changed paragraphs").</li>
+            <li>읽기 전용 칸은 글자·Backspace·Delete·Enter·잘라내기·붙여넣기를 삼키고, 복사·모두 고르기·Ctrl+Insert는 남긴다. Ctrl+Z·Ctrl+Y(Shift 포함)는 칸이 내지 않고 앱의 <code>on_key</code>로 넘긴다("Read only documents keep selection and copy while suppressing edits").</li>
+          </ul>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/demo_gallery_tests.cpp:1295-1308" data-path="tests/demo_gallery_tests.cpp" data-start="1295"><script type="text/plain">
+TEST_CASE("A read-only demo field hands Ctrl+Z and Ctrl+Y to the app and the label counts them", "[demo][read-only]")
+{
+    // Ctrl+Z 하나, Ctrl+Y 하나, Ctrl+Shift+Z 하나(다시 실행)가 앱 on_key에 닿는다.
+    const demo::readonly_undo_keys passed { press_undo_keys(true) };
+    REQUIRE(passed.undo_count() == 1);
+    REQUIRE(passed.redo_count() == 2);
+    REQUIRE(passed.text() == u8"읽기 전용 칸에서 앱이 받은 Ctrl+Z 1회 · Ctrl+Y 2회");
+
+    // 같은 칸이 편집 칸이면 칸이 되돌리기를 가져가 앱까지 오지 않는다.
+    const demo::readonly_undo_keys kept { press_undo_keys(false) };
+    REQUIRE(kept.undo_count() == 0);
+    REQUIRE(kept.redo_count() == 0);
+    REQUIRE(kept.text() == u8"읽기 전용 칸에서 앱이 받은 Ctrl+Z 0회 · Ctrl+Y 0회");
+}
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>줄 번호 기둥은 텍스트 offset 밖이고, 기둥을 더하거나 구간을 바꿔도 접은 자리 cache를 비우지 않는다. <code>wrap = false</code>에 <code>scroll_horizontal</code>을 주면 가장 긴 줄의 폭을 재어 가로 스크롤을 낸다("Document gutters stay outside text offsets and do not invalidate cached wrapping", "Unwrapped documents measure the longest line and expose horizontal scrolling").</li>
+            <li>찾은 곳은 반 열린 byte 범위다(<code>tests/text_document_tests.cpp</code>의 "Search highlights use half open byte ranges").</li>
+            <li>diff를 구간과 줄 장식으로 바꾸는 <code>decorate_diff</code>와 찾은 곳을 모으는 <code>refresh_matches</code>를 직접 잠그는 테스트는 저장소에서 찾지 못했다. 차이 보기 칸이 데모의 편집 칸 표에 등록돼 있는지만 테스트가 묻는다(<code>tests/demo_gallery_tests.cpp</code>의 "Every editable field of the demo has a text target").</li>
+          </ul>
+        </div>
+        <div class="prose">
+          <p>스크롤이 되지 않거나 caret 쪽으로 되돌아가거나 줄 바탕이 일부 줄에만 칠해질 때는 <a class="xref" href="c-text-area.html#troubleshooting">여러 줄 입력의 문제 해결</a>이 증상별로 원인을 짚는다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head">
+          <h2>다음에 볼 것</h2>
+          <p class="lede">코드 칸, 링크, 거르기로 이어진다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="g-text-input-code.html">코드 칸과 구문 강조 만들기</a> — 같은 칸에 코드 폰트와 렉서가 칠하는 색 구간을 준다.</li>
+            <li><a class="xref" href="g-text-input-links.html">텍스트 속 주소를 링크로 만들기</a> — 메모와 문서 보기의 <code>links</code>·<code>activate_link</code>.</li>
+            <li><a class="xref" href="g-text-input-validate.html">입력 거르기와 숫자 칸 만들기</a> — 들어오는 텍스트를 거르고 길이를 제한한다.</li>
+            <li><a class="xref" href="c-text-area.html#config">여러 줄 입력의 설정</a> · <a class="xref" href="c-text-area.html#events">이벤트</a> · <a class="xref" href="c-text-area.html#keyboard">키보드·접근성</a> · <a class="xref" href="c-text-area.html#platforms">플랫폼</a> — 설정 필드, 메시지가 나가는 자리, 키 표, IME 차이.</li>
+            <li><a class="xref" href="undo.html#s1">앱 수준 실행 취소 — 두 개의 되돌리기</a> — 칸의 기록과 앱의 실행 취소를 나누는 법.</li>
+          </ul>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

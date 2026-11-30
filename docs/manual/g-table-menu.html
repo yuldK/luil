@@ -1,0 +1,411 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>머리글 메뉴로 열 숨기기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — table_config::column_menu로 머리글 우클릭을 받아 메뉴를 띄우고, 고른 열을 columns에서 빼며 고정 수도 함께 줄인다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-table-menu">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>머리글 메뉴로 열 숨기기</h1>
+      <p class="summary">머리글을 우클릭하면 앱이 메뉴를 띄우고, 고른 열을 <code>columns</code>에서 뺀다. 숨긴 열은 앱이 키 집합으로 들고, 고정된 앞 열을 숨기면 고정 수도 함께 줄인다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-table.html">테이블</a> · <a class="xref" href="c-context-menu.html">컨텍스트 메뉴</a></dd></div>
+        <div><dt>예제 소스</dt><dd><code>tests/table_element_tests.cpp</code> · <code>examples/demo/workbench_page.cpp</code></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="g-menus-context.html">가장 작은 컨텍스트 메뉴 만들기</a></dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+      <section class="sec" id="goal">
+        <header class="sec-head">
+          <h2>만들 것</h2>
+          <p class="lede">머리글을 우클릭하면 "이 열 숨기기" 메뉴가 뜨고, 고르면 그 열이 테이블에서 빠진다.</p>
+        </header>
+        <div class="prose">
+          <p>머리글 칸을 우클릭하면 포인터 자리에 "이 열 숨기기" 메뉴가 뜬다. 고르면 그 열이 테이블에서 사라지고, 열 키만 앱의 숨긴 집합에 남는다. 터치의 길게 누르기와 펜의 배럴 버튼도 같은 길이고, 정렬할 수 없는 열의 머리글도 메뉴가 열린다.</p>
+          <p>테이블에는 숨김 표시가 없다. 테이블은 받은 열만 그린다. 그래서 앱이 모든 열과 숨긴 열의 키 집합을 들고, 테이블을 짓기 전에 숨긴 열을 거른다. 고정 열(<code>frozen_columns</code>)을 쓰면 고정된 앞 열을 숨길 때 고정 수도 함께 줄인다.</p>
+        </div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>사용자가 한 것</th><th>앱에 오는 메시지</th><th>앱이 할 일</th></tr></thead>
+            <tbody>
+              <tr><td>머리글 우클릭 · 터치 길게 누르기 · 펜 배럴 버튼</td><td><code>column_menu(열 키, 문맥)</code></td><td>연 열과 자리를 기억하고 메뉴 popup을 싣는다</td></tr>
+              <tr><td>메뉴에서 "이 열 숨기기" 선택</td><td>앱이 정한 메시지(<code class="free">hide_column_intent</code>)</td><td>열 키를 숨긴 집합에 넣고 고정 수를 맞춘다</td></tr>
+              <tr><td>popup 밖을 누름 · Esc</td><td><code>dismiss</code>가 짓는 메시지(<code class="free">column_menu_closed_intent</code>)</td><td>열림 상태를 닫는다</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head">
+          <h2>준비할 것</h2>
+          <p class="lede">모든 열과 숨긴 키 집합을 든 앱 상태, 메시지 셋, 메뉴 popup을 싣는 길이 필요하다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><strong>앱 상태.</strong> 모든 열(<code>table_column</code>의 목록, 순서·폭 포함), 숨긴 열의 키 집합, 앞에서 고정할 열 수, 메뉴가 열린 열과 자리를 든다.</li>
+            <li><strong>메뉴 popup을 싣는 길.</strong> 4단계가 앱의 frame에 popup을 싣는다. <code>make_menu_popup</code>과 메뉴 항목은 <a class="xref" href="g-menus-menu-popup.html">make_menu_popup으로 메뉴 만들기</a>, 우클릭 액션 하나로 컨텍스트 메뉴를 여는 가장 작은 예는 <a class="xref" href="g-menus-context.html">가장 작은 컨텍스트 메뉴 만들기</a>에 있다.</li>
+            <li><strong>고정 열을 쓴다면</strong> 고정 수가 "앞에서 몇 개"라는 것을 알아야 한다(<a class="xref" href="g-table-frozen.html">테이블 앞 열 고정하기</a>).</li>
+            <li><strong>이미 서 있는 테이블.</strong> 처음 세우는 법은 <a class="xref" href="g-table-minimal.html">가장 작은 테이블 만들기</a>에 있다.</li>
+            <li>헤더는 <code>luil/ui/table_element.h</code>, <code>luil/app/menu_popup.h</code>, <code>luil/ui/app_message.h</code>다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head">
+          <h2>단계</h2>
+          <p class="lede">메시지와 상태를 정하고, 숨긴 열을 걸러 싣고, <code>handle</code>에서 받고, popup을 싣는다.</p>
+        </header>
+        <h3>1. 메시지와 앱 상태를 정한다</h3>
+<div class="code" data-lang="cpp" data-label="메시지와 앱 상태 (직접 작성)" data-compile="pre-menu-state"><script type="text/plain">
+// 머리글 우클릭이다. 문맥의 좌표(창의 물리 픽셀)가 메뉴를 띄울 자리다.
+struct column_menu_intent
+{
+    std::u8string column {};
+    float x { 0.0f };
+    float y { 0.0f };
+};
+// 메뉴에서 고른 "이 열 숨기기"다.
+struct hide_column_intent
+{
+    std::u8string column {};
+};
+// popup이 닫혔다 (바깥을 눌렀거나 Esc를 쳤다).
+struct column_menu_closed_intent
+{
+};
+
+struct sheet_state
+{
+    // 모든 열(순서·폭 포함)과 숨긴 열의 키다. 숨김은 테이블이 아니라 앱이 한다.
+    std::vector<luil::table_column> all_columns {};
+    std::unordered_set<std::u8string> hidden {};
+    // 앞에서 고정할 열 수다. 앞 열을 숨기면 이 수도 앱이 맞춘다.
+    std::size_t frozen { 1 };
+    bool menu_open { false };
+    std::u8string menu_column {};
+    float menu_x { 0.0f };
+    float menu_y { 0.0f };
+};
+</script></div>
+        <div class="prose">
+          <p>메시지는 셋이다. 우클릭이 낸 <code class="free">column_menu_intent</code>는 열 키와 문맥의 좌표를 싣는다. 좌표는 창의 물리 픽셀이다. 메뉴에서 고른 <code class="free">hide_column_intent</code>와 popup이 닫혔다는 <code class="free">column_menu_closed_intent</code>가 나머지다. 상태 <code class="free">sheet_state</code>는 모든 열, 숨긴 키, 고정 수, 메뉴가 열린 열과 자리를 든다.</p>
+        </div>
+        <h3>2. 숨긴 열을 빼고 테이블에 싣는다</h3>
+<div class="code" data-lang="cpp" data-label="숨긴 열을 빼고 column_menu 달기 (직접 작성)" data-compile="pre-menu-configure"><script type="text/plain">
+void configure_columns(const sheet_state& state, luil::table_config& table)
+{
+    // 테이블은 받은 열만 그린다. 숨긴 열은 columns에서 뺀다.
+    for (const luil::table_column& column : state.all_columns)
+        if (state.hidden.contains(column.key) == false)
+            table.columns.push_back(column);
+    table.frozen_columns = std::min(state.frozen, table.columns.size());
+    table.column_menu = [](const std::u8string& column, const luil::ui_action_context& context) {
+        return luil::make_app_action(column_menu_intent { column, context.x, context.y });
+    };
+}
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><strong>숨김 표시가 없다.</strong> 테이블은 받은 열만 그린다. 앱이 짓기 전에 숨긴 열을 거르고, 남은 열을 <code>columns</code>에 싣는다.</li>
+            <li><strong><code>column_menu</code></strong>는 메시지를 짓는 factory다. 열 키와 문맥(<code>ui_action_context</code>)을 받아 열 키와 <code>x</code>·<code>y</code>를 앱 메시지에 싼다. 앱 상태를 고치지 않는다. input thread에서 불린다.</li>
+            <li><strong>고정 수.</strong> 숨기고 남은 열의 수를 넘지 않게 <code>std::min</code>으로 싣는다. 테이블도 열 수보다 큰 값은 열 수로 본다.</li>
+            <li><strong>제스처.</strong> 우클릭 액션이라 터치의 길게 누르기(기본 600ms)와 펜의 배럴 버튼도 같은 메시지를 낸다. 열이 정렬할 수 없는 열(<code>sortable = false</code>)이어도 머리글에 우클릭 액션이 선다.</li>
+          </ul>
+        </div>
+        <h3>3. handle에서 연 자리를 기억하고, 숨기고, 고정 수를 맞춘다</h3>
+<div class="code" data-lang="cpp" data-label="handle: 연 자리 기억, 숨기기, 고정 수 맞추기 (직접 작성)" data-compile="pre-menu-handle"><script type="text/plain">
+bool handle(sheet_state& state, const luil::app_message& message)
+{
+    if (const auto* const menu { message.get<column_menu_intent>() }; menu != nullptr)
+    {
+        // 메뉴 popup은 앱이 frame에 싣는다 (다음 단계). 여기서는 연 열과 자리만 기억한다.
+        state.menu_open = true;
+        state.menu_column = menu->column;
+        state.menu_x = menu->x;
+        state.menu_y = menu->y;
+        return true;
+    }
+    if (const auto* const hide { message.get<hide_column_intent>() }; hide != nullptr)
+    {
+        // 숨기는 열이 고정 구역 안이면 고정 수를 하나 줄인다. 맞추지 않으면 옆의 흐르던 열이 말없이 고정된다.
+        std::size_t visible_index { 0 };
+        for (const luil::table_column& column : state.all_columns)
+        {
+            if (state.hidden.contains(column.key))
+                continue;
+            if (column.key == hide->column)
+            {
+                if (visible_index < state.frozen && state.frozen > 0)
+                    --state.frozen;
+                break;
+            }
+            ++visible_index;
+        }
+        state.hidden.insert(hide->column);
+        state.menu_open = false;
+        return true;
+    }
+    if (message.get<column_menu_closed_intent>() != nullptr)
+    {
+        state.menu_open = false;
+        return true;
+    }
+    return false;
+}
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><strong>메뉴 열기.</strong> 연 열과 자리를 상태에 적고 <code>menu_open</code>을 켠다. popup은 다음 frame에 4단계가 싣는다.</li>
+            <li><strong>숨기기.</strong> 열 키를 숨긴 집합에 넣고 메뉴를 닫는다. 숨기는 열이 고정 구역 안이면(보이는 열 중 앞 <code>frozen</code>개) 고정 수를 하나 줄인다. 맞추지 않으면 다음 열이 말없이 고정된다.</li>
+            <li><strong>닫힘.</strong> popup이 닫히면 <code>menu_open</code>을 끈다. 열림 상태를 앱이 들고 있으므로 닫는 것도 앱의 일이다.</li>
+          </ul>
+        </div>
+        <h3>4. 메뉴 popup을 싣는다</h3>
+<div class="code" data-lang="cpp" data-label="메뉴 popup 싣기 (직접 작성)" data-compile="pre-menu-popup"><script type="text/plain">
+// 열린 메뉴 popup이다. menu_open이 참인 동안만 frame의 popup 목록에 싣는다.
+std::vector<luil::ui_popup> make_popups(const sheet_state& state, const float scale)
+{
+    std::vector<luil::ui_popup> popups {};
+    if (state.menu_open == false)
+        return popups;
+
+    luil::menu_config menu {};
+    menu.owner = u8"column-menu";
+    menu.items.push_back({ .key = u8"hide", .label = u8"이 열 숨기기" });
+    // 항목을 고르면 연 열을 숨기자는 메시지다. 연 열의 키를 값으로 담는다.
+    menu.select = [column = state.menu_column](const std::u8string&) { return luil::make_app_action(hide_column_intent { column }); };
+
+    const auto dismiss = [](luil::popup_dismiss_reason) { return luil::make_app_action(column_menu_closed_intent {}); };
+    // 문맥의 좌표는 창의 물리 픽셀이고 popup의 자리는 논리 픽셀이다. 표면의 배율로 나눈다.
+    popups.push_back(luil::make_menu_popup(std::move(menu), { .id = u8"column-menu", .x = state.menu_x / scale, .y = state.menu_y / scale, .scale = scale, .dismiss = dismiss }));
+    return popups;
+}
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>menu_open</code>이 참인 동안만 frame의 popup 목록에 <code>make_menu_popup</code>이 지은 popup을 싣는다. 닫히면 목록에서 뺀다.</li>
+            <li><strong>좌표 단위.</strong> 문맥의 <code>x</code>·<code>y</code>는 창의 물리 픽셀이고, <code>menu_popup_config::x</code>·<code>y</code>는 앵커 표면의 논리 픽셀이다. 포인터 좌표라면 표면의 배율로 나눈다.</li>
+            <li><strong>항목의 메시지.</strong> <code>menu_config::select</code>가 고른 항목의 키를 받아 메시지를 짓는다. 이 예의 메뉴는 항목이 하나라 키를 쓰지 않고, 연 열의 키(<code class="free">state.menu_column</code>)를 값으로 담아 <code class="free">hide_column_intent</code>를 낸다.</li>
+            <li><strong><code>dismiss</code></strong>는 popup 밖을 눌렀거나 Esc를 쳤을 때처럼 popup이 닫힐 만한 계기에 앱으로 오는 메시지를 짓는다. 무엇에 닫고 무엇에 남길지는 앱이 계기를 보고 정한다.</li>
+            <li>작업대의 행 메뉴(<code>workbench_page::make_popups</code>)가 같은 모양이다. 우클릭 자리를 상태에 적고, 그 값을 배율로 나눠 popup을 싣는다.</li>
+          </ul>
+        </div>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">키보드로는 열 수 없다</span>머리글 칸은 Tab 자리가 아니다. Shift+F10은 포커스를 가진 본문과 그 조상에서 우클릭 액션을 찾는데, 머리글 칸은 본문의 조상이 아니라서 머리글 메뉴에 닿지 않는다(코드에서 확인한 동작이고, 테이블의 테스트는 없다). 같은 일을 앱 메뉴나 단축키로도 열어 둔다.</div></div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head">
+          <h2>결과 확인</h2>
+          <p class="lede">머리글 우클릭이 열 키와 자리를 앱에 보내고, 숨기면 그 열이 빠지고 고정 수가 맞아야 한다.</p>
+        </header>
+        <div class="prose">
+          <p>이 문서의 예는 컴파일만 확인했고 실행해 보지는 않았다. 머리글의 우클릭 액션과 메시지는 라이브러리의 테스트가 잠근다.</p>
+        </div>
+<div class="code" data-lang="cpp" data-src="tests/table_element_tests.cpp:742-749" data-path="tests/table_element_tests.cpp" data-start="742"><script type="text/plain">
+    // 정렬할 수 없는 열의 머리글도 끌고 메뉴를 열 수 있다.
+    const luil::ui_element& revision { find(*tree, { luil::ui_element_kind::table_header_cell, part(u8"revision") }) };
+    REQUIRE(revision.drag() != nullptr);
+    const luil::ui_action* const menu { revision.action(luil::ui_trigger::right_click) };
+    REQUIRE(menu != nullptr);
+    const auto opened { (*menu)({ revision.id(), 260.0f, 10.0f }) };
+    REQUIRE(message_at<column_intent>(opened, 0) != nullptr);
+    REQUIRE(message_at<column_intent>(opened, 0)->column == u8"revision");
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>정렬할 수 없는 열(<code>revision</code>, <code>sortable = false</code>)의 머리글 칸에도 우클릭 액션(<code>ui_trigger::right_click</code>)이 서 있다. 테스트는 <code>column_menu</code>를 달았다.</li>
+            <li>그 액션을 문맥 <code>{ revision.id(), 260.0f, 10.0f }</code>로 실행하면 <code>column_menu</code>가 만든 메시지가 오고, 메시지의 <code>column</code>이 열 키(<code>revision</code>)다.</li>
+          </ul>
+        </div>
+        <div class="prose">
+          <p>숨긴 뒤에는 <code>table_config::columns</code>에 그 열이 없고, 고정 구역의 열을 숨겼다면 다음 frame의 <code>table_element::frozen_columns()</code>가 앱이 의도한 수여야 한다. 엉뚱한 열이 고정되면 <a class="xref" href="c-table.html#troubleshooting">테이블의 문제 해결 탭</a>의 "앞 열을 숨겼더니 엉뚱한 열이 고정됐다"를 본다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head">
+          <h2>다음에 볼 것</h2>
+          <p class="lede">메뉴 popup, 열 순서, 고정 열로 이어진다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="g-menus-menu-popup.html">make_menu_popup으로 메뉴 만들기</a> — 항목·체크·하위 메뉴와 popup을 싣는 쪽.</li>
+            <li><a class="xref" href="g-menus-open.html">키보드와 터치로 컨텍스트 메뉴 열기</a> — Shift+F10과 길게 누르기가 우클릭 액션을 실행하는 길.</li>
+            <li><a class="xref" href="g-table-frozen.html">테이블 앞 열 고정하기</a> — 고정 수가 어긋나는 까닭.</li>
+            <li><a class="xref" href="g-table-reorder.html">테이블 머리글을 드래그해 열 순서 바꾸기</a> — 같은 머리글 칸이 드래그 원천이기도 하다.</li>
+            <li><a class="xref" href="c-table.html#events">테이블의 이벤트</a> · <a class="xref" href="c-table.html#keyboard">키보드·접근성</a> — <code>column_menu</code>가 나가는 자리와 키 표.</li>
+            <li><a class="xref" href="c-context-menu.html#usage">컨텍스트 메뉴의 사용 예</a> — 메뉴 쪽 상세.</li>
+          </ul>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+<script type="text/plain" id="pre-menu-state" data-prelude>
+#include "luil/app/menu_popup.h"
+#include "luil/ui/app_message.h"
+#include "luil/ui/table_element.h"
+#include <algorithm>
+#include <memory>
+#include <string>
+#include <unordered_set>
+#include <vector>
+
+namespace sample {
+/*SAMPLE*/
+}
+</script>
+<script type="text/plain" id="pre-menu-configure" data-prelude>
+#include "luil/app/menu_popup.h"
+#include "luil/ui/app_message.h"
+#include "luil/ui/table_element.h"
+#include <algorithm>
+#include <memory>
+#include <string>
+#include <unordered_set>
+#include <vector>
+
+namespace sample {
+// 머리글 우클릭이다. 문맥의 좌표(창의 물리 픽셀)가 메뉴를 띄울 자리다.
+struct column_menu_intent
+{
+    std::u8string column {};
+    float x { 0.0f };
+    float y { 0.0f };
+};
+// 메뉴에서 고른 "이 열 숨기기"다.
+struct hide_column_intent
+{
+    std::u8string column {};
+};
+// popup이 닫혔다 (바깥을 눌렀거나 Esc를 쳤다).
+struct column_menu_closed_intent
+{
+};
+
+struct sheet_state
+{
+    // 모든 열(순서·폭 포함)과 숨긴 열의 키다. 숨김은 테이블이 아니라 앱이 한다.
+    std::vector<luil::table_column> all_columns {};
+    std::unordered_set<std::u8string> hidden {};
+    // 앞에서 고정할 열 수다. 앞 열을 숨기면 이 수도 앱이 맞춘다.
+    std::size_t frozen { 1 };
+    bool menu_open { false };
+    std::u8string menu_column {};
+    float menu_x { 0.0f };
+    float menu_y { 0.0f };
+};
+
+/*SAMPLE*/
+}
+</script>
+<script type="text/plain" id="pre-menu-handle" data-prelude>
+#include "luil/app/menu_popup.h"
+#include "luil/ui/app_message.h"
+#include "luil/ui/table_element.h"
+#include <algorithm>
+#include <memory>
+#include <string>
+#include <unordered_set>
+#include <vector>
+
+namespace sample {
+// 머리글 우클릭이다. 문맥의 좌표(창의 물리 픽셀)가 메뉴를 띄울 자리다.
+struct column_menu_intent
+{
+    std::u8string column {};
+    float x { 0.0f };
+    float y { 0.0f };
+};
+// 메뉴에서 고른 "이 열 숨기기"다.
+struct hide_column_intent
+{
+    std::u8string column {};
+};
+// popup이 닫혔다 (바깥을 눌렀거나 Esc를 쳤다).
+struct column_menu_closed_intent
+{
+};
+
+struct sheet_state
+{
+    // 모든 열(순서·폭 포함)과 숨긴 열의 키다. 숨김은 테이블이 아니라 앱이 한다.
+    std::vector<luil::table_column> all_columns {};
+    std::unordered_set<std::u8string> hidden {};
+    // 앞에서 고정할 열 수다. 앞 열을 숨기면 이 수도 앱이 맞춘다.
+    std::size_t frozen { 1 };
+    bool menu_open { false };
+    std::u8string menu_column {};
+    float menu_x { 0.0f };
+    float menu_y { 0.0f };
+};
+
+/*SAMPLE*/
+}
+</script>
+<script type="text/plain" id="pre-menu-popup" data-prelude>
+#include "luil/app/menu_popup.h"
+#include "luil/ui/app_message.h"
+#include "luil/ui/table_element.h"
+#include <algorithm>
+#include <memory>
+#include <string>
+#include <unordered_set>
+#include <vector>
+
+namespace sample {
+// 머리글 우클릭이다. 문맥의 좌표(창의 물리 픽셀)가 메뉴를 띄울 자리다.
+struct column_menu_intent
+{
+    std::u8string column {};
+    float x { 0.0f };
+    float y { 0.0f };
+};
+// 메뉴에서 고른 "이 열 숨기기"다.
+struct hide_column_intent
+{
+    std::u8string column {};
+};
+// popup이 닫혔다 (바깥을 눌렀거나 Esc를 쳤다).
+struct column_menu_closed_intent
+{
+};
+
+struct sheet_state
+{
+    // 모든 열(순서·폭 포함)과 숨긴 열의 키다. 숨김은 테이블이 아니라 앱이 한다.
+    std::vector<luil::table_column> all_columns {};
+    std::unordered_set<std::u8string> hidden {};
+    // 앞에서 고정할 열 수다. 앞 열을 숨기면 이 수도 앱이 맞춘다.
+    std::size_t frozen { 1 };
+    bool menu_open { false };
+    std::u8string menu_column {};
+    float menu_x { 0.0f };
+    float menu_y { 0.0f };
+};
+
+/*SAMPLE*/
+}
+</script>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

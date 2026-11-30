@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>창 폭 등급으로 한 판·두 판 고르기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — host가 매긴 window_width_class를 앱이 받아, 좁은 창에서는 한 판 넓은 창에서는 목록과 페이지 두 판으로 짓는 법.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+<style>
+  /* 창 폭 등급 실습 */
+  .cl-nums { width: 72px; }
+  .cl-out { display: grid; gap: 4px; }
+  .cl-out .bad { color: var(--error); }
+  .cl-out .good { color: var(--ok, var(--accent-ink)); }
+  .wc-class { font-size: var(--fs-sm); }
+  .wc-class b { font-family: var(--font-code); font-size: var(--fs-md, 15px); color: var(--accent-ink); }
+  .wc-panes { display: flex; gap: 6px; height: 74px; }
+  .wc-pane { border: 1px solid var(--line-2); border-radius: 4px; background: var(--panel-2); display: grid; place-items: center; font-size: var(--fs-xs); color: var(--fg-2); min-width: 0; overflow: hidden; text-align: center; padding: 2px; }
+  .wc-pane.page { flex: 1 1 auto; background: var(--accent-wash); border-color: var(--accent); }
+</style>
+</head>
+<body data-page="g-containers-width">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>창 폭 등급으로 한 판·두 판 고르기</h1>
+      <p class="summary">host가 창의 논리 폭을 등급으로 매겨 알려 주면, 앱이 그것으로 판의 수를 고른다. 좁은 창에서는 한 판이고, 넓은 창에서는 목록과 페이지가 나란히 선다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-stack.html">스택</a> · <a class="xref" href="c-page-transition.html">페이지 전환</a> · <code>window_width_class</code> · <code>window_metrics</code> (상세 없음)</dd></div>
+        <div><dt>예제 소스</dt><dd><code>examples/mobile_demo/app.cpp</code> · <code>examples/mobile_demo/main.cpp</code> · <code>examples/mobile_demo/common.h</code></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="g-containers-root.html">최상위 root 조립하기</a></dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head"><h2>만들 것</h2><p class="lede">창 폭 하나로 한 판과 두 판을 고르는 셸을 만든다. 기기 방향은 보지 않는다.</p></header>
+        <div class="prose">
+          <ul>
+            <li>논리 폭이 600 미만(compact)이면 한 판이다. 페이지를 열기 전에는 목록이 서고, 열면 페이지가 서며 앱 바에 뒤로 버튼이 선다.</li>
+            <li>600 이상(medium, expanded)이면 가로 stack <code>[목록 260 | 페이지 유연]</code>의 두 판이다. 페이지를 열기 전에도 오른쪽에 기본 페이지가 선다.</li>
+            <li>기기 방향이 아니라 창 폭으로 고르므로 휴대폰 가로·화면 분할·접는 기기·태블릿·데스크톱 창이 한 규칙이다.</li>
+            <li>판의 수를 가르는 등급은 host가 매기지만, 그 값을 받아 판을 짓고 도는 전환을 놓는 것은 앱의 몫이다. 폭·길이·등급의 갈래는 모두 앱이 든다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head"><h2>준비할 것</h2><p class="lede">앱이 창 크기·배율·등급을 메시지로 받아 상태로 두는 자리가 필요하다.</p></header>
+        <div class="prose">
+          <ul>
+            <li><strong>헤더.</strong> 등급은 <code>luil/ui/layout_metrics.h</code>(<code>window_width_class</code>, <code>classify_window_width</code>)에, 받는 훅은 <code>luil/app/app_delegate.h</code>(<code>window_metrics</code>, <code>make_metrics_message</code>)에 있다.</li>
+            <li><strong>앱 상태.</strong> 받은 metrics(예제의 <code>metrics_</code>), 열린 페이지(<code>page_</code>, 비면 목록), 도는 화면 전환(<code>page_motion_</code>)이다.</li>
+            <li><strong>frame을 짓는 자리.</strong> 최상위 root에 본문을 담는 순서는 <a class="xref" href="g-containers-root.html">최상위 root 조립하기</a>에 있다. 이 가이드는 그 4단계의 본문을 짓는 법이다.</li>
+            <li>예제 앱은 Win32(<code>main.cpp</code>)·iOS(<code>ios_main.cpp</code>)·Android(<code>android_main.cpp</code>) 진입점이 같은 훅을 같은 한 줄로 재정의한다. 네 host(Win32·macOS·iOS·Android)가 모두 <code>make_window_metrics</code>로 등급을 매겨 이 훅에 넘긴다 (<code>src/win32/win32_window.cpp</code>·<code>src/macos/macos_app.mm</code>·<code>src/ios/ios_app.mm</code>·<code>src/android/android_app.cpp</code>).</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head"><h2>단계</h2><p class="lede">등급이 오는 길을 열고, 받아서 상태로 두고, frame에서 판의 수를 고른다.</p></header>
+
+        <h3>1. 등급이 앱에 오게 한다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/main.cpp:48-51" data-path="examples/mobile_demo/main.cpp" data-start="48"><script type="text/plain">
+        [[nodiscard]] luil::app_message make_metrics_message(const luil::window_metrics& metrics) override
+        {
+            return mobile_demo::make_metrics_message(metrics);
+        }
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/app.cpp:461-464" data-path="examples/mobile_demo/app.cpp" data-start="461"><script type="text/plain">
+    luil::app_message make_metrics_message(const luil::window_metrics& metrics)
+    {
+        return luil::app_message { window_metrics_intent { metrics.width, metrics.height, metrics.scale, metrics.width_class, luil::window_surface(metrics), metrics.reduce_motion } };
+    }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>등급은 host가 매긴다. <code>make_window_metrics</code>가 논리 폭(물리 폭 ÷ 배율)을 기본 경계 600·840으로 나눠 <code>window_metrics::width_class</code>에 싣는다. 배율이 유한하지 않거나 0 이하이면 1로 본다.</li>
+            <li>등급이 오는 것은 delegate의 넓은 훅 <code>make_metrics_message(const window_metrics&amp;)</code>다. 기본 구현은 세 값짜리 <code>make_window_metrics_message</code>로 넘겨 등급을 버리므로, 등급이 필요한 앱은 넓은 쪽을 재정의한다. 세 값짜리만 재정의한 기존 앱은 그대로 돈다.</li>
+            <li>예제는 훅에서 앱 쪽 함수 <code>make_metrics_message</code>를 불러 <code>window_metrics_intent</code> 메시지를 짓는다. 반환한 메시지는 app inbox로 가고, 빈 메시지는 게시하지 않는다.</li>
+          </ul>
+        </div>
+        <div class="lw" data-title="창 폭 등급" data-surface="make_window_metrics · classify_window_width 재현" data-reset id="wc-lab">
+          <div class="lw-body">
+            <div class="controls">
+              <span class="field">예시</span>
+              <div class="seg" role="group" aria-label="예시" id="wc-preset">
+                <button type="button" data-v="portrait" aria-pressed="true">휴대폰 세로</button>
+                <button type="button" data-v="landscape">휴대폰 가로</button>
+                <button type="button" data-v="fold">접는 기기</button>
+                <button type="button" data-v="desktop">데스크톱</button>
+              </div>
+            </div>
+            <div class="controls">
+              <label class="field" for="wc-physical">물리 폭</label><input type="range" id="wc-physical" min="0" max="3200" value="1080"><output id="wc-physical-out" for="wc-physical">1080</output>
+              <label class="field" for="wc-scale">배율</label><select id="wc-scale"><option value="1">1</option><option value="1.25">1.25</option><option value="1.5">1.5</option><option value="2">2</option><option value="2.8125" selected>2.8125</option><option value="0">0 (모름)</option></select>
+            </div>
+            <div class="controls">
+              <label class="field" for="wc-medium">medium 경계</label><input class="cl-nums" type="number" id="wc-medium" min="0" max="2000" step="1" value="600">
+              <label class="field" for="wc-expanded">expanded 경계</label><input class="cl-nums" type="number" id="wc-expanded" min="0" max="2000" step="1" value="840">
+            </div>
+            <div class="readout cl-out" id="wc-out" aria-live="polite"></div>
+            <div class="wc-panes" id="wc-panes" aria-hidden="true"></div>
+          </div>
+          <div class="lw-foot">옮긴 것: <code>classify_window_width</code>(<code>layout_metrics.h</code>)와 <code>make_window_metrics</code>의 배율 다듬기(유한하고 0보다 커야 그 값, 아니면 1). 등급은 원본 헤더를 컴파일한 대조기와 무작위 입력 2만 5천 건(경계 바로 앞, 숫자가 아닌 값, ±∞ 포함)을 견주었고, 배율 다듬기는 <code>make_window_metrics</code>의 식을 대조기에 옮겨 적어 견주었다. 아래 판 그림은 라이브러리가 아니라 <a class="xref" href="g-containers-width-custom.html">창 폭 등급 경계 바꾸기</a>의 예제 갈래다. compact 한 판, medium 목록 280 + 상세, expanded 목록 280 + 상세 + 속성 320이다. 휴대폰 데모는 기본 등급으로 compact면 한 판, 아니면 목록 260 + 페이지를 짓는다. 해 볼 것: 경계를 뒤집어(medium 900, expanded 700) 본다. expanded가 서지 않는다.</div>
+        </div>
+
+        <h3>2. 메시지를 받아 상태에 두고 도는 전환을 놓는다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/common.h:128-139" data-path="examples/mobile_demo/common.h" data-start="128"><script type="text/plain">
+    struct window_metrics_intent
+    {
+        float width { 0.0f };
+        float height { 0.0f };
+        float scale { 1.0f };
+        // 논리 폭의 등급이다. 셸이 한 판과 두 판을 이것으로 고른다.
+        luil::window_width_class width_class { luil::window_width_class::compact };
+        // 그릴 수 있는 표면 전체다 (tree 좌표). 시트·dialog의 scrim과 시트 바탕이 안전 영역 밖까지 닿는다.
+        luil::rect_f surface {};
+        // 시스템의 움직임 줄이기 설정이다 (`window_metrics::reduce_motion`). 기기 페이지가 상태를 보인다.
+        bool reduce_motion { false };
+    };
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/app.cpp:37-47" data-path="examples/mobile_demo/app.cpp" data-start="37"><script type="text/plain">
+        if (const auto* const metrics { message.get<window_metrics_intent>() }; metrics != nullptr)
+        {
+            // 전환은 움직임 줄이기가 켜지거나 창 크기·배율·폭 등급이 바뀌면(회전·화면 분할) 놓는다 (page-transition-design.md 결정 5).
+            if ((metrics->reduce_motion && metrics_.reduce_motion == false) || metrics->width != metrics_.width || metrics->height != metrics_.height
+                || metrics->scale != metrics_.scale || metrics->width_class != metrics_.width_class)
+                page_motion_ = {};
+            metrics_ = *metrics;
+            // 시트 페이지는 metrics 메시지를 보지 못하므로 셸이 움직임 줄이기만 넘긴다.
+            sheets_.set_reduce_motion(metrics->reduce_motion);
+            return;
+        }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>메시지에는 크기·배율과 함께 <code>width_class</code>를 싣는다. 셸이 한 판과 두 판을 이것으로 고른다.</li>
+            <li><code>handle</code>은 받은 값을 <code>metrics_</code>에 둔다. frame을 지을 때 읽는 값이 이것이다.</li>
+            <li>등급이 바뀌면(회전·화면 분할) 도는 화면 전환을 놓는 것도 앱의 몫이다. 움직임 줄이기가 켜지거나 창 크기·배율·등급이 바뀌면 <code>page_motion_ = {}</code>로 비운다. 비우지 않으면 요소는 새 화면만 그리는데도 남은 떠나는 화면이 끝 시각까지 포인터를 막는다 (<a class="xref" href="c-page-transition.html#usage">페이지 전환의 사용 예</a>).</li>
+            <li>시트 페이지는 metrics 메시지를 보지 못하므로 셸이 움직임 줄이기 값만 넘겨 준다 (<code>sheets_.set_reduce_motion</code>).</li>
+          </ul>
+        </div>
+
+        <h3>3. frame에서 판의 수를 고른다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/app.cpp:187-192,245-262" data-path="examples/mobile_demo/app.cpp" data-start="187"><script type="text/plain">
+        // 폭 등급이 compact를 넘으면(600dp부터) 목록과 페이지를 나란히 둔다. 기기 방향이 아니라 창 폭으로 고르므로
+        // 휴대폰 가로·화면 분할·접는 기기·태블릿이 한 규칙이다.
+        const bool wide { metrics_.width_class != luil::window_width_class::compact };
+        // 좁은 화면에서 페이지를 열었으면 뒤로 갈 자리가 있다.
+        const bool nested { wide == false && page_.empty() == false };
+        const std::u8string shown { page_.empty() && wide ? std::u8string { page_basics } : page_ };
+⋯@245
+        std::unique_ptr<luil::ui_element> body {};
+        const luil::ui_element* moving { nullptr };
+        if (wide)
+        {
+            luil::stack_config row_config {};
+            row_config.direction = luil::stack_direction::row;
+            auto row { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"two-pane" }, row_config) };
+            row->add(make_navigation(navigation_width, body_height, scale, true), navigation_width);
+            auto pane { wrap(make_page(shown, body_width - navigation_width, body_height, scale)) };
+            moving = pane.get();
+            row->add_flexible(std::move(pane));
+            body = std::move(row);
+        }
+        else
+        {
+            body = wrap(make_body_page(page_, false, body_width, body_height, scale));
+            moving = body.get();
+        }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>wide = width_class != compact</code>로 가른다. 넓으면 가로 stack <code>[목록 260 | 페이지 유연]</code>을, 좁으면 페이지 하나를 짓는다. 목록 폭 260은 예제의 상수 <code>navigation_width</code>다.</li>
+            <li>넓은 화면에서 열린 페이지가 없으면(<code>page_</code>가 비면) 오른쪽 판에 기본 페이지를 보인다 (<code>shown</code>). 좁은 화면에서는 목록이 곧 첫 화면이다 (<code>make_body_page</code>).</li>
+            <li>좁은 화면에서 페이지를 열었을 때만(<code>nested</code>) 앱 바에 뒤로 버튼이 선다. 뒤로 갈 자리가 있을 때만 단다.</li>
+            <li>두 갈래 모두 본문을 <code>wrap</code>으로 <code>page_transition_element</code>에 감싼다. 떠나는 화면이 없으면 새 화면만 그리는 껍질이다 (<code>app.cpp:237-244</code>).</li>
+            <li>기기 방향이 아니라 창 폭으로 고르므로 휴대폰 가로·화면 분할·접는 기기·태블릿이 한 규칙이다.</li>
+          </ul>
+        </div>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">기본 경계가 맞지 않으면 앱이 다시 매긴다</span><code>window_metrics::width_class</code>는 기본 경계(600·840)로만 매겨 온다. 예제처럼 compact와 그 밖의 두 갈래면 충분하지만, 세 등급을 다른 경계로 쓰려면 <a class="xref" href="g-containers-width-custom.html">창 폭 등급 경계 바꾸기</a>를 따른다.</div></div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head"><h2>결과 확인</h2><p class="lede">등급의 경계와 훅의 전달은 테스트가 잠그고, 두 판 레이아웃은 앱 코드라 직접 돌려 본다.</p></header>
+        <div class="prose">
+          <p>위 실습에서 예시를 골라 보면 등급이 바뀐다. 휴대폰 세로(물리 1080, 배율 2.8125)는 compact, 휴대폰 가로(2316)는 medium, 데스크톱(1920, 배율 1.5)은 expanded다. 같은 값을 테스트가 잠근다 (<code>tests/window_metrics_tests.cpp</code>).</p>
+          <ul>
+            <li>논리 폭 600 미만은 compact, 600에서 840 미만은 medium, 840부터 expanded다. 숫자가 아닌 폭은 compact, 무한대는 expanded다 (37–55줄).</li>
+            <li><code>make_window_metrics</code>는 물리 폭을 배율로 나눈 논리 폭의 등급을 싣는다. 1080÷2.8125는 compact, 2316÷2.8125는 medium, 1920÷1.5는 expanded이고, 배율을 모르면(0) 1로 본다 (72–82줄).</li>
+            <li>세 값짜리 훅만 재정의한 앱은 호스트가 부르는 새 훅이 그대로 이어 주고, 새 훅을 재정의한 앱은 등급까지 받는다. 아무것도 재정의하지 않으면 메시지가 없다 (84–103줄).</li>
+            <li>새 훅은 움직임 줄이기 값도 싣는다. 참인 값을 그대로 받고, 세 값짜리만 재정의한 앱은 이 칸을 받지 못한다 (117–135줄).</li>
+          </ul>
+          <p>예제 셸의 두 판 레이아웃(3단계)과 전환을 놓는 규칙(2단계)을 잠그는 저장소 테스트는 찾지 못했고, 이 문서를 쓰며 앱을 돌려 보지도 않았다. 앱을 돌려 확인한다. 창 폭을 600 논리 픽셀 안팎으로 줄였다 늘리면 한 판과 두 판이 바뀌어야 한다.</p>
+          <p>등급이 늘 compact로만 오면 delegate가 세 값짜리 <code>make_window_metrics_message</code>만 재정의하고 있는지 본다. 기본 <code>make_metrics_message</code>가 그쪽으로 넘기면서 등급을 버린다. 그 밖의 창 관련 막힘은 <a class="xref" href="window.html">창과 셸 통합</a>에서 본다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head"><h2>다음에 볼 것</h2><p class="lede">경계를 바꾸고, 판의 안쪽을 짓는 법으로 이어 간다.</p></header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="g-containers-width-custom.html">창 폭 등급 경계 바꾸기</a> — 앱이 논리 폭으로 <code>classify_window_width</code>를 다시 불러 세 판으로 가른다.</li>
+            <li><a class="xref" href="g-containers-root.html">최상위 root 조립하기</a> — 이 본문이 담기는 뿌리.</li>
+            <li><a class="xref" href="g-containers-side-panel.html">접는 사이드바 만들기</a> · <a class="xref" href="g-containers-split-row.html">좌우로 나눈 두 판 만들기</a> — 넓은 창의 두 판을 접거나 폭을 바꾸게 하는 법.</li>
+            <li><a class="xref" href="c-grid.html#usage">그리드의 사용 예</a> — 열 수를 논리 폭으로 고르는 앱은 같은 등급으로 가를 수 있다.</li>
+            <li><a class="xref" href="c-page-transition.html#usage">페이지 전환의 사용 예</a> — 등급이 바뀔 때 전환을 놓는 법.</li>
+            <li><a class="xref" href="layout.html#s2">레이아웃: 두 가지 픽셀</a> · <a class="xref" href="window.html">창과 셸 통합</a></li>
+          </ul>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+<script src="assets/containermodel.js"></script>
+<script src="assets/containers-lab.js"></script>
+<script>
+  LuilContainersLab.width(document.getElementById("wc-lab"));
+</script>
+</body>
+</html>

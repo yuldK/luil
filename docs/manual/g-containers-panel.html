@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>카드 바탕(panel) 만들기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — 팔레트 역할로 바탕색을 고르는 panel_element 안에 안쪽 여백이 있는 스택을 담고, 패널의 높이를 앱이 세어 칸에 담는 법.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-containers-panel">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>카드 바탕(panel) 만들기</h1>
+      <p class="summary">색 있는 상자를 짓고 그 안에 내용을 담는다. 바탕색은 팔레트의 역할로 고르므로 테마가 바뀌어도 코드는 그대로이고, 안쪽 여백과 상자의 높이는 앱이 준다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-panel.html">패널</a> · <a class="xref" href="c-stack.html">스택</a> · <a class="xref" href="c-label.html">레이블</a></dd></div>
+        <div><dt>예제 소스</dt><dd><code>examples/widgets/controls_section.cpp</code></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="c-panel.html#overview">패널은 칠하는 상자다</a></dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head">
+          <h2>만들 것</h2>
+          <p class="lede">위젯 예제의 컨트롤 섹션 맨 아래에 서는 상자다. 둥근 모서리의 색 있는 바탕 안에 설명 한 줄이 있다.</p>
+        </header>
+        <div class="prose">
+          <p>상자의 바탕은 팔레트의 <code>surface_background</code>이고 모서리 반지름은 6이다. 안쪽에는 12 여백을 두고 크기 11의 설명 글 한 줄("이 상자가 panel_element다. 배경색은 팔레트에서 고른다.")이 선다. 상자의 높이는 글 높이에 위아래 여백 24를 더한 값이다. 라이트·다크·고대비 테마로 바뀌어도 코드를 고치지 않고 바탕색이 따라 바뀐다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head">
+          <h2>준비할 것</h2>
+          <p class="lede">패널은 상태를 갖지 않는다. 상자를 담을 스택과 내용을 짓는 코드가 있으면 된다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><strong>헤더.</strong> <code>luil/ui/panel_element.h</code>(<code>panel_config</code>), 내용 스택의 <code>luil/ui/stack_element.h</code>, 안의 글의 <code>luil/ui/label_element.h</code>.</li>
+            <li><strong>상자를 담을 세로 스택.</strong> 예제의 <code>column</code>이다. 패널은 원하는 크기에 답하지 않으므로 이 스택에 담을 때 칸 길이를 준다.</li>
+            <li><strong>알아 둘 것.</strong> 패널은 바탕·테두리·모서리·그림자를 칠하고 내용 하나를 받을 뿐이다. 내용은 패널의 slot 전체를 받는다. 그리는 순서는 그림자, 바탕, 내용, 테두리다.</li>
+            <li><strong>상태.</strong> 바탕색을 상태에 따라 바꾸려면(예: 고른 항목) 앱이 가진 상태로 이번 frame의 <code>background</code>를 정해 준다. 패널이 고른 상태를 기억하지 않는다 (<a class="xref" href="c-panel.html#usage">패널의 사용 예</a>).</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head">
+          <h2>단계</h2>
+          <p class="lede">바탕을 고르고, 안쪽 여백이 있는 내용을 짓고, 패널에 담은 뒤 높이를 센다.</p>
+        </header>
+
+        <h3>1. 팔레트 역할로 바탕과 모서리를 정한다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/widgets/controls_section.cpp:132-137" data-path="examples/widgets/controls_section.cpp" data-start="132"><script type="text/plain">
+        // panel: 색 있는 바탕. 색은 구체 값이 아니라 팔레트의 역할로 고른다 —
+        // 테마(밝음·어둠·고대비)가 바뀌어도 이 코드는 그대로다.
+        luil::panel_config panel_config {};
+        panel_config.background = [](const luil::ui_color_palette& palette) { return palette.surface_background; };
+        panel_config.corner_radius = 6.0f;
+        auto panel { std::make_unique<luil::panel_element>(luil::ui_element_id { kind_panel, u8"controls" }, std::move(panel_config)) };
+</script></div>
+        <div class="prose">
+          <p><code>background</code>는 구체 색이 아니라 <code>ui_color_palette</code>에서 한 색(역할)을 고르는 함수다. 패널은 그릴 때마다 지금의 팔레트로 이 함수를 부른다. 그래서 테마(밝음·어둠·고대비)가 바뀌어도 앱 코드는 그대로다. 비워 두면 <code>surface_background</code>다. 예제는 비워 두어도 같은 색인 이 역할을 명시해 적었다. <code>corner_radius</code>는 논리 픽셀이고 0이면 직각이다.</p>
+        </div>
+
+        <h3>2. 안쪽 여백이 있는 스택을 내용으로 짓는다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/widgets/controls_section.cpp:139-146" data-path="examples/widgets/controls_section.cpp" data-start="139"><script type="text/plain">
+        luil::stack_config inner_config {};
+        inner_config.padding = luil::edge_insets::all(12.0f);
+        auto inner { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"controls-panel" }, inner_config) };
+        luil::label_config note {};
+        note.text = u8"이 상자가 panel_element다. 배경색은 팔레트에서 고른다.";
+        note.font_size = 11.0f;
+        const float note_height { luil::label_element::height_for(note) };
+        inner->add(std::make_unique<luil::label_element>(luil::ui_element_id { kind_text, u8"controls-note" }, note), note_height);
+</script></div>
+        <div class="prose">
+          <p>내용은 패널의 slot 전체를 받는다. 패널에는 여백 설정이 없어서, 안쪽 여백은 내용 스택의 <code>padding</code>이 준다. 라벨의 높이는 정적 함수 <code>label_element::height_for</code>가 알려 주고, 이 값을 스택의 칸 길이로 쓴다. 글 높이를 손으로 적지 않으므로 <code>note.font_size</code>를 바꿔도 높이가 따라간다.</p>
+        </div>
+
+        <h3>3. 내용을 패널에 담고 높이를 센다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/widgets/controls_section.cpp:147-149" data-path="examples/widgets/controls_section.cpp" data-start="147"><script type="text/plain">
+        panel->set_content(std::move(inner));
+        const float panel_height { note_height + 24.0f };
+        column->add(std::move(panel), panel_height);
+</script></div>
+        <div class="prose">
+          <p><code>set_content</code>는 내용 하나를 받는다. 내용이 여럿이면 스택을 내용으로 담는다. 예제도 스택 하나를 내용으로 담았다. 패널의 크기를 정하는 것은 담는 쪽이다. 앱이 내용 높이에 안쪽 여백을 더해 칸 길이로 준다. 예제는 <code>note_height + 24.0f</code>, 곧 위아래 여백 12 × 2를 더했다. 여백을 바꾸면 이 24도 함께 바꾼다.</p>
+        </div>
+        <div class="callout key"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">테두리는 내용 뒤에 그어진다</span>이 예제는 테두리를 주지 않았다. <code>border</code>에 팔레트 역할을 고르는 함수를 주면 둘레에 1 논리 픽셀 테두리가 서는데, 내용을 그린 <strong>뒤에</strong> 긋는다. 그래서 내용이 가장자리까지 채워도 카드의 경계가 남는다. 바탕이 창과 같은 색인 카드는 테두리가 있어야 카드로 읽힌다. 테두리가 있는 눌리는 카드는 <a class="xref" href="g-containers-cards.html">열 수를 앱이 고르는 카드 격자 만들기</a>의 3단계에서 짓는다.</div></div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head">
+          <h2>결과 확인</h2>
+          <p class="lede">이 예제 화면을 잠근 테스트는 없다. 패널의 그리기 순서는 픽셀로 잠근 테스트가 있다.</p>
+        </header>
+        <div class="code" data-lang="cpp" data-src="tests/panel_element_tests.cpp:103-138" data-path="tests/panel_element_tests.cpp" data-start="103"><script type="text/plain">
+TEST_CASE("A panel strokes its border over the content", "[ui][panel][raster]")
+{
+    // 테두리는 내용 **뒤에** 긋는다. 내용이 가장자리까지 채우는 카드(목록을 담은 panel)에서
+    // 먼저 그으면 내용이 그 위를 덮어 카드의 경계가 사라진다 — 픽셀만이 그 순서를 말한다.
+    const luil::ui_color_palette palette { luil::color_palette_for(luil::color_theme::dark) };
+    const luil::rect_f slot { 0.0f, 0.0f, 100.0f, 50.0f };
+
+    SECTION("테두리 선택자가 있으면 둘레 1px이 그 색이고 그 안쪽은 내용이다")
+    {
+        luil::panel_config config {};
+        config.border = [](const luil::ui_color_palette& colors) { return colors.accent; };
+        const luil::ui_tree tree { build(std::move(config), slot, slot, true) };
+        luil::testing::raster_frame frame { 200, 100, palette, raster_scale };
+        frame.draw(tree, luil::interaction_snapshot {});
+
+        // 획은 1 논리 픽셀 = 물리 2픽셀이고 상자 안쪽에 온전히 든다.
+        REQUIRE(frame.pixel_at(0, 50) == palette.accent);
+        REQUIRE(frame.pixel_at(1, 50) == palette.accent);
+        REQUIRE(frame.pixel_at(100, 0) == palette.accent);
+        REQUIRE(frame.pixel_at(199, 50) == palette.accent);
+        REQUIRE(frame.pixel_at(100, 99) == palette.accent);
+        // 내용은 획 바로 안쪽부터 그대로다.
+        REQUIRE(frame.pixel_at(2, 50) == red);
+        REQUIRE(frame.pixel_at(100, 2) == red);
+        REQUIRE(frame.pixel_at(100, 50) == red);
+    }
+
+    SECTION("선택자가 없으면 내용이 가장자리까지 그대로다")
+    {
+        const luil::ui_tree tree { build(luil::panel_config {}, slot, slot, true) };
+        luil::testing::raster_frame frame { 200, 100, palette, raster_scale };
+        frame.draw(tree, luil::interaction_snapshot {});
+        REQUIRE(frame.pixel_at(0, 50) == red);
+        REQUIRE(frame.pixel_at(199, 99) == red);
+    }
+}
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>테두리 선택자가 있으면 둘레 1 논리 픽셀(배율 2에서 물리 2픽셀)이 그 색이고, 그 안쪽은 내용이다. 테두리가 내용을 덮는다.</li>
+            <li>선택자가 없으면 내용이 가장자리까지 그대로다. 이 가이드의 상자가 이 경우다.</li>
+          </ul>
+        </div>
+        <div class="prose">
+          <p>바탕색이 <code>surface_background</code>인지, 안쪽 여백 12와 높이 <code>note_height + 24</code>가 화면에서 맞는지는 테스트가 없고 돌려 보지 않았다. 코드에서 읽은 값이다. 바탕이 보이지 않거나 글이 상자 가장자리에 붙으면 <a class="xref" href="c-panel.html#troubleshooting">패널의 문제 해결</a>에서 원인과 확인 방법을 찾는다. 예를 들어 "패널이 보이지 않는다"와 "글이 상자 가장자리에 붙는다"가 있다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head">
+          <h2>다음에 볼 것</h2>
+          <p class="lede">패널의 다른 모양과, 패널을 쓰는 조립이다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="c-panel.html#usage">패널의 사용 예</a> — 고른 항목을 바탕으로 보이기, 위·아래 변에만 테두리 긋기, 그림자가 있는 판.</li>
+            <li><a class="xref" href="g-containers-cards.html">열 수를 앱이 고르는 카드 격자 만들기</a> — 눌리는 카드를 그리드 칸에 놓는다.</li>
+            <li><a class="xref" href="g-containers-layer.html">본문 위에 판과 오버레이 겹치기</a> — 그림자가 있는 떠 있는 판.</li>
+            <li><a class="xref" href="g-containers-group.html">접이식 섹션(group) 만들기</a> — 테두리를 스스로 긋고 접히는 섹션.</li>
+            <li><a class="xref" href="theming.html">테마와 스타일</a> — 팔레트와 역할색.</li>
+          </ul>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

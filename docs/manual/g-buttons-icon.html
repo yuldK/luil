@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>아이콘 버튼 만들기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — 글리프 하나를 누르는 button_element를 짓고 툴팁·커서·액션을 달아 앱 상태의 카운터를 올리게 잇는 법.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-buttons-icon">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>아이콘 버튼 만들기</h1>
+      <p class="summary">글리프 하나를 누르는 툴바 버튼을 짓고, 툴팁·커서·액션을 달아 앱의 카운터를 올리게 잇는다. 다 하면 ＋ 버튼 하나가 누를 때마다 앱 상태의 숫자를 하나 올린다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-button.html">아이콘 버튼</a> · <a class="xref" href="c-tooltip.html">툴팁</a></dd></div>
+        <div><dt>예제 소스</dt><dd><code>examples/widgets/controls_section.cpp</code> · <code>examples/widgets/app.h</code> · <code>examples/widgets/app.cpp</code></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="c-button.html#overview">버튼은 메시지만 돌려준다</a></dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head">
+          <h2>만들 것</h2>
+          <p class="lede">툴바 줄에 놓는 ＋ 아이콘 버튼이다. 텍스트는 없고 글리프만 있다.</p>
+        </header>
+        <div class="prose">
+          <p>쉬는 동안에는 바탕 없이 글리프만 보인다. 마우스를 올리면 바탕이 서고 손 커서가 뜨며, 잠시 머물면 툴팁 "하나 더한다"가 뜬다. 누르면 앱이 든 카운터가 하나 오르고, 다음 frame의 "누른 횟수" 라벨이 새 값으로 다시 그려진다.</p>
+          <p>켜짐이 색으로 보이는 토글과 위험 동작 버튼은 <a class="xref" href="g-buttons-toggle.html">아이콘 토글과 위험 버튼 만들기</a>에서, 텍스트가 있는 버튼은 <a class="xref" href="g-buttons-text.html">텍스트 버튼과 링크 만들기</a>에서 다룬다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head">
+          <h2>준비할 것</h2>
+          <p class="lede">앱이 정해 둘 이름 셋과, 나중에 조용히 틀리지 않도록 미리 정할 값 둘이다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><strong>헤더.</strong> 버튼은 <code>luil/ui/button_element.h</code>, 글리프 이름은 생성 헤더 <code>luil/generated/codicons.h</code>에 있다. 버튼을 담을 줄은 <code>luil/ui/stack_element.h</code>의 <code>stack_element</code>다.</li>
+            <li><strong>앱이 정할 것.</strong> 이 버튼의 kind(<code>application_element_kind(n)</code>로 짓는다), 누름이 낼 메시지 구조체, <code>handle</code>이 바꿀 앱 상태 값이다.</li>
+            <li><strong>이미 있어야 하는 것.</strong> 버튼을 담을 가로 stack(<code class="free">row</code>)과 "누른 횟수" 라벨이다. 이 가이드는 버튼 하나만 다룬다. 줄과 라벨은 <code>examples/widgets</code>의 것을 그대로 쓴다.</li>
+            <li><strong>폭을 고정 길이로 정한다.</strong> <code>button_element</code>는 원하는 크기를 답하지 않는다. 텍스트 버튼처럼 <code>add_fit</code>으로 담으면 폭이 0이 되어 보이지 않는다. 예제는 30 논리 픽셀을 준다.</li>
+            <li><strong>이름을 정한다.</strong> 텍스트가 없는 버튼은 툴팁 문자열이 곧 보조 기술이 읽는 이름이다. 툴팁도 <code>set_access_name</code>도 없으면 액션이 있어도 보조 기술에 버튼으로 서지 않는다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head">
+          <h2>단계</h2>
+          <p class="lede">메시지를 정하고, 버튼을 짓고, 툴팁·커서·액션을 달고, 줄에 담고, <code>handle</code>이 받는다.</p>
+        </header>
+
+        <h3>1. 메시지를 정한다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/widgets/app.h:63-66" data-path="examples/widgets/app.h" data-start="63"><script type="text/plain">
+    // controls: 카운터 버튼.
+    struct increment_intent
+    {
+    };
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>메시지는 빈 구조체 <code>increment_intent</code> 하나다. 누름이 앱에 알릴 것은 "눌렀다"뿐이라 실을 값이 없다.</li>
+            <li>버튼은 몇 번 눌렸는지 기억하지 않는다. 카운터는 앱 상태(<code>app_state::clicks</code>, <code>app.h:170</code>)가 든다. element는 앱이 준 값을 설정으로 받아 그릴 뿐 직접 바꾸지 않는다고 <code>app.h:165-167</code>의 주석이 적는다.</li>
+          </ul>
+        </div>
+
+        <h3>2. 버튼 설정을 짓고 element를 만든다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/widgets/controls_section.cpp:58-62" data-path="examples/widgets/controls_section.cpp" data-start="58"><script type="text/plain">
+        // 아이콘 버튼: 글리프는 내장 codicon에서 고른다.
+        luil::button_config icon_config {};
+        icon_config.glyph = luil::codicons::icon_add;
+        icon_config.corner_radius = 3.0f;
+        auto icon_button { std::make_unique<luil::button_element>(luil::ui_element_id { kind_icon_button }, icon_config) };
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>glyph</code>는 codicon 글리프의 코드 포인트다. 내장 codicon의 이름(<code>luil::codicons::icon_add</code> 따위)은 생성 헤더에서 고른다. 그리는 쪽에 codicon 폰트가 없으면 바탕만 그리고 글리프는 그리지 않는다 (<code>button_element.cpp:102</code>).</li>
+            <li><code>corner_radius</code>는 바탕(호버·눌림, 켜진 토글)의 모서리 반지름이다. 기본은 2, 예제는 3이다. 글리프 크기 <code>icon_size</code>의 기본은 14 논리 픽셀이다.</li>
+            <li>쉬는 동안에는 바탕이 없고, 호버나 눌림에서만 바탕이 선다. 색은 구체 값이 아니라 팔레트 역할(<code>button_hover_background</code> 따위)에서 온다.</li>
+            <li>id는 <code>ui_element_id { kind, owner }</code>다. 같은 kind를 쓰는 버튼이 여럿이면 owner로 가른다. 같은 id가 둘이면 그리기 순서의 첫 element가 임자가 되고 <code>ui_tree::duplicate_ids</code>에 드러난다.</li>
+          </ul>
+        </div>
+        <div class="prose">
+          <p>설정의 모든 필드는 <a class="xref" href="c-button.html#config">버튼 상세의 설정 탭</a>에 있다.</p>
+        </div>
+
+        <h3>3. 툴팁·커서·액션을 단다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/widgets/controls_section.cpp:63-65" data-path="examples/widgets/controls_section.cpp" data-start="63"><script type="text/plain">
+        icon_button->set_tooltip(u8"하나 더한다");
+        icon_button->set_cursor(luil::ui_cursor::hand);
+        icon_button->set_action(luil::ui_trigger::left_click, luil::make_message_action(increment_intent {}));
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>set_tooltip</code>의 문자열은 눈에 보이는 툴팁이면서 접근 이름이다. 이름은 <code>set_access_name</code>, <code>set_search_label</code>, 툴팁 순서로 찾는다 (<code>ui_element.cpp:180-187</code>). 셋 다 비면 액션이 있어도 역할이 서지 않는다 (<code>ui_element.cpp:706-717</code>).</li>
+            <li><code>set_cursor(ui_cursor::hand)</code>가 손 커서를 건다. 툴팁이나 커서를 걸면 그 element가 호버 대상이 된다.</li>
+            <li><code>set_action(ui_trigger::left_click, …)</code>가 누름을 받는다. <code>make_message_action</code>은 "실행되면 이 메시지 하나를 낸다"는 액션을 지어 준다. 누르고 같은 element 위에서 뗐을 때 나간다.</li>
+            <li>액션이 있으면 그 버튼은 Tab 자리가 되고, 포커스가 서면 Space·Enter로도 같은 액션이 나간다 (<code>ui_element.cpp:420-424</code>).</li>
+            <li>액션 람다는 input thread에서 불린다. 앱 상태를 참조로 잡지 않고 값으로 메시지만 짓는다. 여기서는 빈 메시지라 잡을 것이 없다.</li>
+          </ul>
+        </div>
+
+        <h3>4. 고정 길이로 줄에 담는다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/widgets/controls_section.cpp:53-56,66" data-path="examples/widgets/controls_section.cpp" data-start="53"><script type="text/plain">
+        luil::stack_config row_config {};
+        row_config.direction = luil::stack_direction::row;
+        row_config.spacing = 12.0f;
+        auto row { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"controls-row" }, row_config) };
+⋯@66
+        row->add(std::move(icon_button), 30.0f);
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>row->add(std::move(icon_button), 30.0f)</code>의 30은 줄 방향(가로)의 길이이고 논리 픽셀이다.</li>
+            <li>줄의 교차축 정렬은 기본인 <code>stretch</code>다. 예제는 이 줄을 높이 30으로 담으므로(<code>column->add(std::move(row), 30.0f)</code>) 버튼은 30×30 칸이 되고, 글리프는 칸 한가운데에 그려진다.</li>
+            <li>왜 <code>add_fit</code>이 아닌가. <code>add_fit</code>은 자식에게 <code>preferred_size</code>를 묻는데, <code>button_element</code>는 그 답을 재정의하지 않아 "크기를 말하지 않는다"가 된다. 답이 없는 자식은 맞춤 항목에서 0이다 (<code>ui_element.h:1384-1391</code>).</li>
+          </ul>
+        </div>
+
+        <h3>5. handle에서 상태를 올린다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/widgets/app.cpp:40-44" data-path="examples/widgets/app.cpp" data-start="40"><script type="text/plain">
+        if (message.get<increment_intent>() != nullptr)
+        {
+            ++state_.clicks;
+            return;
+        }
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/widgets/controls_section.cpp:124-129" data-path="examples/widgets/controls_section.cpp" data-start="124"><script type="text/plain">
+        luil::label_config count {};
+        const std::string digits { std::to_string(state.clicks) };
+        count.text = u8"누른 횟수: " + std::u8string { digits.begin(), digits.end() };
+        count.font_size = 12.0f;
+        count.color = luil::label_color_role::dim;
+        row->add_flexible(std::make_unique<luil::label_element>(luil::ui_element_id { kind_text, u8"controls-count" }, count));
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>handle</code>은 logic thread에서 돈다. <code>message.get&lt;increment_intent&gt;()</code>는 담긴 타입이 다르면 <code>nullptr</code>이므로, 갈래마다 자기 메시지인지 묻는다.</li>
+            <li>상태를 바꾸는 곳은 이 한 군데다. 바뀐 <code>clicks</code>는 다음 <code>make_frame()</code>이 라벨을 처음부터 다시 지을 때 읽힌다. 그 사이 버튼은 옛 값으로 그려진다.</li>
+            <li>이 가이드의 버튼은 상태를 읽지 않으므로 다시 지어도 모양이 같다. 앱 상태가 버튼의 모양을 정하는 예는 <a class="xref" href="g-buttons-toggle.html">아이콘 토글과 위험 버튼 만들기</a>에 있다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head">
+          <h2>결과 확인</h2>
+          <p class="lede">무엇을 해 보면 무엇이 보여야 하는지다. 예제 앱을 돌려 보지는 않았고, 코드와 테스트를 읽어 확인한 것이다.</p>
+        </header>
+        <div class="prose">
+          <ol>
+            <li><strong>마우스를 올린다.</strong> 글리프 뒤에 호버 바탕이 서고(<code>button_hover_background</code>), 손 커서가 뜨고, 기본 지연(<code>tooltip_delay</code>, 500ms) 뒤에 툴팁 "하나 더한다"가 뜬다. 쉬는 동안 바탕이 없고 호버·눌림 색이 팔레트 역할에서 온다는 것은 <code>tests/button_element_tests.cpp</code>의 첫 테스트가 잠근다.</li>
+            <li><strong>누른다.</strong> "누른 횟수" 라벨이 하나 오른다. 예제의 코드(<code>controls_section.cpp</code>, <code>app.cpp</code>)를 읽은 결론이고, 이 흐름 전체를 잠근 테스트는 찾지 못했다.</li>
+            <li><strong>Tab으로 포커스를 옮겨 Space나 Enter를 친다.</strong> 같은 액션이 나가 라벨이 오른다. 포커스 테는 tree가 얹는다. 키 처리는 <a class="xref" href="c-button.html#keyboard">버튼 상세의 키보드·접근성 탭</a>에 있다.</li>
+            <li><strong>이름을 확인한다.</strong> 액션이 있는 element에 툴팁이 있으면 역할은 <code>access_role::button</code>이고 이름은 툴팁 문자열이다. 툴팁을 빼면 역할이 서지 않는다. 이 규칙은 <code>tests/accessibility_tests.cpp</code>의 "A pressable element with a name reads as a button by default"가 잠근다.</li>
+          </ol>
+        </div>
+        <div class="prose">
+          <p>버튼이 보이지 않거나 스크린 리더가 읽지 못하면 <a class="xref" href="c-button.html#troubleshooting">버튼 상세의 문제 해결 탭</a>을 본다. 폭 0과 이름 없음이 첫째와 셋째 항목이다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head">
+          <h2>다음에 볼 것</h2>
+          <p class="lede">켜짐을 보이는 아이콘 버튼, 텍스트 버튼, 툴팁에 단축키를 붙이는 법이다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="g-buttons-toggle.html">아이콘 토글과 위험 버튼 만들기</a> — <code>active</code>로 켜짐을 싣고 되돌릴 수 없는 동작을 붉게 보인다.</li>
+            <li><a class="xref" href="g-buttons-text.html">텍스트 버튼과 링크 만들기</a> — 같은 카운터 줄의 텍스트 버튼·아이콘+텍스트 버튼·링크다.</li>
+            <li><a class="xref" href="g-buttons-tooltips.html">명령표에서 툴팁과 메뉴 줄 짓기</a> — 툴팁에 실제 단축키를 붙인다.</li>
+            <li><a class="xref" href="g-popups-tooltip.html">문자열·마크다운·직접 짠 내용 툴팁 만들기</a> — 문자열이 아닌 내용을 툴팁에 싣는다.</li>
+            <li><a class="xref" href="g-containers-toolbar.html">제목은 왼쪽, 버튼은 오른쪽인 툴바 만들기</a> — 아이콘 버튼 여럿을 줄에 담는 레이아웃이다.</li>
+            <li><a class="xref" href="accessibility.html#build-name">아이콘 버튼과 컨테이너에 이름 붙이기</a></li>
+            <li><a class="xref" href="c-button.html#config">버튼 상세: 설정</a> · <a class="xref" href="c-button.html#events">이벤트</a> · <a class="xref" href="c-button.html#keyboard">키보드·접근성</a></li>
+            <li><a class="xref" href="messaging.html">스레드 경계 메시징</a> — 액션이 돌려준 메시지가 logic thread로 가는 길.</li>
+          </ul>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

@@ -1,0 +1,532 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>단일 선택과 여러 선택 다루기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — 가상 리스트에서 고른 키와 커서를 앱 상태로 들고, 여러 선택은 selection_model.h의 순수 함수로 다음 item_selection을 계산하는 법.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-lists-select">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>단일 선택과 여러 선택 다루기</h1>
+      <p class="summary">가상 리스트에서 행을 하나 또는 여러 개 고르게 한다. 앱이 고른 것과 커서를 들고, 여러 선택은 <code>selection_model.h</code>의 순수 함수로 다음 값을 계산한다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-virtual-list.html">가상 리스트</a> · <a class="xref" href="c-table.html">테이블</a></dd></div>
+        <div><dt>예제 소스</dt><dd><code>examples/demo/lists_page.cpp</code> · <code>examples/demo/workbench_page.cpp</code> · <code>tests/virtual_list_element_tests.cpp</code> · <code>tests/selection_model_tests.cpp</code> · <code>tests/keyboard_selection_tests.cpp</code></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="g-lists-flat.html">평평한 리스트 만들기</a></dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head">
+          <h2>만들 것</h2>
+          <p class="lede">누른 행이 고른 행이 되고, 화살표로 훑는 커서는 따로 가는 리스트다. 여러 선택은 Ctrl·Shift로 행을 더하고 범위로 고른다.</p>
+        </header>
+        <div class="prose">
+          <p>두 가지를 만든다. 첫째는 단일 선택이다. 데모의 로그 리스트가 그렇다. 행을 누르면 그 행이 고른 행이 되고, ↑·↓·Page·Home·End와 글자 입력은 커서만 옮긴다. 둘째는 여러 선택이다. 데모 작업대의 변경 테이블이 그렇다. 누르면 그것 하나를 고르고, Ctrl+누름은 하나를 뒤집고, Shift+누름은 기준점부터 누른 행까지를 고른다. 키보드에서는 Shift+화살표가 범위를, Ctrl+Space가 커서 행의 뒤집기를, Ctrl+A가 모두 고르기를 낸다.</p>
+        </div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th></th><th>단일 선택</th><th>여러 선택</th></tr></thead>
+            <tbody>
+              <tr><td>앱 상태</td><td>고른 키 <code>selected</code>와 커서 <code>cursor</code>, 키 둘</td><td><code>item_selection</code> 하나(<code>keys</code>·<code>anchor</code>·<code>cursor</code>)</td></tr>
+              <tr><td>리스트에 다는 메시지</td><td><code>select</code>·<code>move</code></td><td><code>pick</code>·<code>move_with</code>·<code>toggle_at_cursor</code>·<code>select_all</code></td></tr>
+              <tr><td>다음 값을 구하는 쪽</td><td>앱이 직접 대입한다</td><td><code>selection_model.h</code>의 순수 함수 다섯</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout key"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">선택과 커서는 다르다</span><code>virtual_list_element</code>는 포커스가 리스트 자신에 서고, "지금 어디"는 앱이 든 <code>cursor</code>다. 화살표가 선택까지 옮길지는 <code>move</code>를 받은 앱이 정한다. 화살표가 곧 선택인 리스트는 <code>move</code>를 받을 때 고른 키도 옮기고, 화살표로 훑다가 Enter로 고르는 리스트는 커서만 옮긴다.</div></div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head">
+          <h2>준비할 것</h2>
+          <p class="lede">가상 리스트, 모델 전체, 앱 상태와 메시지, 메시지를 받는 <code>handle</code>이 필요하다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><strong>컴포넌트.</strong> 이 가이드는 <code>virtual_list_element</code>를 쓴다. 평평한 리스트(<code>list_element</code>)에는 커서와 여러 선택이 없다. 두 리스트를 고르는 기준은 <a class="xref" href="c-virtual-list.html#overview">가상 리스트의 개요</a>에 있다.</li>
+            <li><strong>헤더.</strong> <code>luil/ui/virtual_list_element.h</code>와 여러 선택의 <code>luil/ui/selection_model.h</code>다. 메시지를 읽는 <code>luil/ui/app_message.h</code>도 필요하다.</li>
+            <li><strong>모델 전체.</strong> 창에 걸치지 않는 항목까지 모델 전체를 <code>items</code>나 <code>shared_items</code>로 넘긴다. Home·End와 글자 탐색이 모델의 끝까지 가려면 그래야 한다. 행 키는 이 리스트 안에서만 유일하면 된다.</li>
+            <li><strong>앱 상태.</strong> 단일 선택은 고른 키와 커서와 스크롤 값이고, 여러 선택은 <code>item_selection</code>과 스크롤 값이다.</li>
+            <li><strong>handle.</strong> 리스트가 낸 메시지를 logic thread에서 받는 자리다. 메시지가 그곳까지 가는 길은 <a class="xref" href="messaging.html">스레드 경계 메시징</a>에 있다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head">
+          <h2>단계</h2>
+          <p class="lede">단일 선택을 먼저 만들고, 같은 리스트를 여러 선택으로 바꾼 뒤, 규칙과 모델이 바뀔 때의 처리를 본다.</p>
+        </header>
+
+        <h3>1. 고른 것과 커서를 앱 상태로 둔다</h3>
+        <div class="prose"><p>데모 로그 리스트의 메시지와 상태다. 고름과 커서를 갈라 싣는다. 어느 쪽을 언제 옮길지가 앱마다 다르므로 리스트는 키만 실어 보내고, 훑는 것과 고르는 것을 어떻게 이을지는 <code>handle</code>이 정한다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/lists_page.h:67-75,83-86" data-path="examples/demo/lists_page.h" data-start="67"><script type="text/plain">
+    // 가상 목록의 앱 상태 변화 넷이다.
+    //
+    // **고름과 커서를 갈라 싣는다.** 어느 쪽을 언제 옮길지가 앱마다 다르므로
+    // element는 키만 실어 보내고, 훑는 것(커서)과 고르는 것을 어떻게 이을지는
+    // 이 페이지의 `handle`이 정한다 (virtual-list-design.md).
+    struct log_select_intent
+    {
+        std::u8string key {};
+    };
+⋯@83
+    struct log_cursor_intent
+    {
+        std::u8string key {};
+    };
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/lists_page.h:146-152,154-155" data-path="examples/demo/lists_page.h" data-start="146"><script type="text/plain">
+        // 가상 목록의 앱 상태다: 모델 전체·고른 항목·커서·흘러간 양.
+        //  - 모델은 **값**이라 만 줄이 넘어도 tree에 서는 것은 창에 걸치는 몇 줄뿐이다.
+        //    이 벡터를 element로 들고 있으면 그 순간 element가 만 개다.
+        //  - 바뀌지 않는 모델이라 공유해 넘긴다 (`virtual_list_config::shared_items`). frame마다 만 줄을
+        //    복사하지 않는다. 바꿀 일이 생기면 새 vector를 만들어 갈아 끼운다.
+        std::shared_ptr<const std::vector<luil::virtual_list_item>> log_items_ {};
+        std::u8string log_selected_ {};
+⋯@154
+        std::u8string log_cursor_ {};
+        float log_scroll_ { 0.0f };
+</script></div>
+        <div class="prose"><p>커서의 첫 자리는 앱이 적어 둔다. 앱의 <code>cursor</code>가 비어 있으면 리스트는 <code>selected</code>를, 그것도 비어 있으면 첫 항목을 커서로 본다. 앱 상태가 비어 있는 채로 두면 앱과 리스트가 같은 자리를 다르게 알게 된다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/lists_page.cpp:162-164" data-path="examples/demo/lists_page.cpp" data-start="162"><script type="text/plain">
+        // 커서의 첫 자리를 앱이 적어 둔다. 비워 두면 목록은 첫 항목을 커서로 보는데
+        // 앱 상태는 비어 있어, 같은 자리를 둘이 다르게 알고 아래 줄이 없는 것을 가리킨다.
+        log_cursor_ = log_items_->front().key;
+</script></div>
+
+        <h3>2. 리스트에 싣고 메시지를 단다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/lists_page.cpp:471-490" data-path="examples/demo/lists_page.cpp" data-start="471"><script type="text/plain">
+        luil::virtual_list_config config {};
+        config.owner = u8"log";
+        // 모델 **전체**를 넘긴다. 창에 걸치지 않는 항목도 담아야 Home/End와 글자
+        // 탐색이 화면이 아니라 모델의 끝까지 간다.
+        config.shared_items = log_items_;
+        config.selected = log_selected_;
+        config.cursor = log_cursor_;
+        config.row_height = log_grid_ ? log_tile_height : log_row_height;
+        config.columns = log_grid_ ? log_grid_columns : 0;
+        config.scroll_offset = log_scroll_;
+        // 기본 행은 이름 한 줄이다. 색인 badge와 오른쪽 보조 칸은 앱의 것이라
+        // 여기서 짓는다 (그 둘 말고는 전부 목록이 쥔다).
+        config.build_row = make_log_row;
+        config.select = [](const std::u8string& key) { return luil::make_app_action(log_select_intent { key }); };
+        config.double_click = [](const std::u8string& key) { return luil::make_app_action(log_open_intent { key }); };
+        // `move`가 없으면 목록은 Tab의 자리조차 아니다 — 커서가 앱 상태라
+        // 라이브러리가 고칠 수 없고, 옮길 길이 없는 화살표는 아무 일도 하지 않는다.
+        config.move = [](const std::u8string& key) { return luil::make_app_action(log_cursor_intent { key }); };
+        config.scroll = [](const float delta) { return luil::make_app_action(log_scroll_intent { delta }); };
+        config.scroll_to = [](const float offset) { return luil::make_app_action(log_scroll_to_intent { offset }); };
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>selected</code>와 <code>cursor</code>를 따로 싣는다. 이 둘이 서로 다른 키일 수 있다.</li>
+            <li><code>select</code>는 행을 눌렀을 때, <code>move</code>는 키보드가 커서를 옮기자고 할 때 낸다. 화살표·Page·Home/End·글자가 <code>move</code>를 낸다.</li>
+            <li><code>move</code>가 없으면 리스트는 Tab의 자리가 아니다. 커서가 앱 상태라 라이브러리가 고칠 수 없고, 옮길 길이 없는 화살표는 아무 일도 하지 않기 때문이다. 리스트가 자리가 되려면 <code>move</code>, <code>move_with</code>, <code>activate</code> 가운데 하나가 있어야 한다.</li>
+            <li><code>double_click</code>은 이 가이드의 범위가 아니다. 그 길은 <a class="xref" href="g-lists-activate.html">두 번 누름과 Enter로 항목 열기</a>에 있다.</li>
+          </ul>
+        </div>
+
+        <h3>3. handle에서 고른 키와 커서를 바꾼다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/lists_page.cpp:217-233" data-path="examples/demo/lists_page.cpp" data-start="217"><script type="text/plain">
+        if (const auto* const select { message.get<log_select_intent>() }; select != nullptr)
+        {
+            // 고르는 것이 커서도 함께 옮긴다. 목록은 누름에 `select`만 내므로,
+            // 여기서 커서를 두고 오면 다음 화살표가 아까 서 있던 자리에서 이어져
+            // 방금 누른 줄에서 달아난다.
+            log_selected_ = select->key;
+            log_cursor_ = select->key;
+            return true;
+        }
+        if (const auto* const cursor { message.get<log_cursor_intent>() }; cursor != nullptr)
+        {
+            // 화살표·Page·Home/End·글자는 **커서만** 옮긴다.
+            // 훑는 것과 고르는 것을 가른 쪽을 이 페이지가 고른 것이고, 그 선택이
+            // 앱의 것이라 element는 옮길 키만 실어 보낸다.
+            log_cursor_ = cursor->key;
+            return true;
+        }
+</script></div>
+        <div class="prose">
+          <p>화살표·Page·Home/End·글자는 <code>move</code>를 내고, 이 앱은 커서만 옮긴다. 누르면 고르면서 커서도 옮긴다. 이 앱이 <code>select</code>에서도 커서를 옮기는 것은 겹칠 뿐 해가 없다. 화살표가 곧 선택인 리스트를 원하면 <code>move</code>를 받을 때 고른 키도 옮기면 된다. 정하는 것은 앱이다.</p>
+        </div>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">소스의 주석은 낡았다</span>위 코드의 주석은 "목록은 누름에 <code>select</code>만 내므로"라고 적는다. 코드는 다르다. 행을 누르면 <code>select</code>에 이어, 그 행이 커서가 아닐 때 <code>move</code>도 함께 온다(<code>src/ui/virtual_list_element.cpp:909-936</code>). 이미 커서가 선 행을 누르면 <code>select</code>만 온다. 테스트가 이 두 경우를 잠근다. 그래서 <code>select</code>를 받는 앱이 커서를 따로 맞추지 않아도 된다.</div></div>
+
+        <h3>4. 여러 선택을 켜고 메시지 넷을 단다</h3>
+        <div class="prose"><p>데모 작업대의 변경 테이블이다. 테이블 본문(<code>table_config::rows</code>)이 바로 <code>virtual_list_config</code>라서, 테이블의 행 설정이 그대로 리스트의 여러 선택 설정이다. 테이블이 아닌 리스트에 같은 설정을 단 예는 6단계에 있다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1218-1231" data-path="examples/demo/workbench_page.cpp" data-start="1218"><script type="text/plain">
+        luil::virtual_list_config& rows { table.rows };
+        rows.items = change_items();
+        rows.row_height = 24.0f;
+        rows.multiple_selection = true;
+        rows.selection = selection_.keys;
+        rows.cursor = selection_.cursor;
+        rows.scroll_offset = changes_scroll_;
+        rows.scroll = [](const float delta) { return luil::make_app_action(workbench_change_scroll_intent { delta }); };
+        rows.pick = [](const std::u8string& key, const luil::ui_action_context& context) { return luil::make_app_action(workbench_change_pick_intent { key, context }); };
+        rows.move_with = [](const std::u8string& key, const luil::virtual_list_move_context& context) { return luil::make_app_action(workbench_change_move_intent { key, context }); };
+        rows.toggle_at_cursor = [](const std::u8string& key) { return luil::make_app_action(workbench_change_toggle_intent { key }); };
+        rows.select_all = []() { return luil::make_app_action(workbench_change_select_all_intent {}); };
+        rows.double_click = [](const std::u8string& key) { return luil::make_app_action(workbench_change_check_intent { key }); };
+        rows.context_menu = [](const std::u8string& key, const luil::ui_action_context& context) { return luil::make_app_action(workbench_menu_intent { key, context.x, context.y }); };
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>multiple_selection = true</code>로 켜고 <code>selection</code>(고른 키들)과 <code>cursor</code>를 싣는다. 앱은 <code>item_selection</code> 하나를 들고 <code>.keys</code>와 <code>.cursor</code>를 나눠 싣는다.</li>
+            <li>누름은 수식 키까지 받는 <code>pick(key, context)</code>가 낸다. <code>select</code>가 아니다.</li>
+            <li>키보드 걸음은 <code>move_with(key, context)</code>가 낸다. 걸음과 Shift(<code>extend</code>)와 Ctrl(<code>keep_selection</code>)을 싣는다. Ctrl+Space는 <code>toggle_at_cursor</code>, Ctrl+A는 <code>select_all</code>이다.</li>
+            <li>이 중 <code>double_click</code>은 <a class="xref" href="g-lists-activate.html">두 번 누름과 Enter로 항목 열기</a>에서, <code>context_menu</code>는 <a class="xref" href="g-lists-menu.html">리스트 행에 컨텍스트 메뉴 달기</a>에서 다룬다.</li>
+          </ul>
+        </div>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">move만 달면 Shift 범위가 서지 않는다</span>여러 선택 리스트는 <code>move</code>가 아니라 <code>move_with</code>를 단다. <code>move</code>만 든 리스트에서는 Shift가 리스트에 보이지 않아 Shift+↓가 그냥 이동이고, Ctrl+화살표는 앱의 단축키로 흐르고, <code>select_all</code>이 없으면 Ctrl+A도 앱의 것이다. 테스트가 이 셋을 잠근다 (<code>tests/keyboard_selection_tests.cpp</code>의 "A list with only move keeps its old keys: Shift is invisible and Ctrl+arrow belongs to the app").</div></div>
+
+        <h3>5. handle에서 다음 선택을 계산한다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:639-658" data-path="examples/demo/workbench_page.cpp" data-start="639"><script type="text/plain">
+        if (const auto* const pick { message.get<workbench_change_pick_intent>() }; pick != nullptr)
+        {
+            selection_ = luil::selection_pick(selection_, change_items(), pick->key, pick->context);
+            return true;
+        }
+        if (const auto* const move { message.get<workbench_change_move_intent>() }; move != nullptr)
+        {
+            selection_ = luil::selection_move(selection_, change_items(), move->key, move->context);
+            return true;
+        }
+        if (const auto* const toggle { message.get<workbench_change_toggle_intent>() }; toggle != nullptr)
+        {
+            selection_ = luil::selection_toggle(selection_, change_items(), toggle->key);
+            return true;
+        }
+        if (message.get<workbench_change_select_all_intent>() != nullptr)
+        {
+            selection_ = luil::selection_select_all(selection_, change_items());
+            return true;
+        }
+</script></div>
+        <div class="prose">
+          <p>앱이 하는 일은 메시지를 받아 순수 함수에 넘기는 것이 전부다. 받은 키와 문맥, 지금의 <code>item_selection</code>, 모델 전체(<code>change_items()</code>)를 주면 다음 <code>item_selection</code>이 나온다. 기준점(<code>anchor</code>)·커서·고른 키가 그 안에 든다. <code>item_selection</code>의 선언 원문은 <a class="xref" href="c-virtual-list.html#config">가상 리스트의 설정 탭</a>에 있다.</p>
+        </div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>받은 메시지</th><th>부르는 함수</th></tr></thead>
+            <tbody>
+              <tr><td><code>pick(key, context)</code> — 누름</td><td><code>selection_pick</code></td></tr>
+              <tr><td><code>move_with(key, context)</code> — 키보드 걸음, 글자 탐색, 누른 뒤의 커서 이동</td><td><code>selection_move</code></td></tr>
+              <tr><td><code>toggle_at_cursor(key)</code> — Ctrl+Space</td><td><code>selection_toggle</code></td></tr>
+              <tr><td><code>select_all()</code> — Ctrl+A</td><td><code>selection_select_all</code></td></tr>
+              <tr><td>모델이 바뀜 (거르기·정렬·삭제)</td><td><code>selection_reconcile</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose"><p>함수 다섯의 선언 원문이다. 맨 위의 <code>selection_contains</code>는 그 키가 골라져 있는지 묻는 도우미다. 주석이 입력마다의 규칙을 적는다.</p></div>
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/selection_model.h:31-61" data-path="include/luil/ui/selection_model.h" data-start="31"><script type="text/plain">
+    // 그 키가 골라져 있는가.
+    [[nodiscard]] bool selection_contains(const item_selection& selection, std::u8string_view key) noexcept;
+
+    // 행을 눌렀다 (`virtual_list_config::pick`이 받은 문맥).
+    //  - 그냥 누름: 그것 하나만 고르고 기준점·커서를 그리로 옮긴다.
+    //  - Ctrl: 그것을 뒤집고 기준점·커서를 그리로 옮긴다.
+    //  - Shift: 기준점부터 그것까지만 고른다. 기준점은 그대로다.
+    //  - Ctrl+Shift: 기준점부터 그것까지를 지금 고른 것에 더한다.
+    //  - 비활성 항목이나 모델에 없는 키는 아무것도 바꾸지 않는다. 범위 안의 비활성 항목은 고르지 않는다.
+    [[nodiscard]] item_selection selection_pick(item_selection selection, std::span<const virtual_list_item> items, std::u8string_view key, const ui_action_context& context);
+
+    // 키보드가 커서를 옮겼다 (`virtual_list_config::move_with`가 받은 문맥).
+    //  - 수식 키 없음: 그것 하나만 고르고 기준점·커서를 그리로 옮긴다.
+    //  - `extend`(Shift): 기준점부터 그것까지만 고른다.
+    //  - `keep_selection`(Ctrl): 커서만 옮긴다.
+    //  - 둘 다: 기준점부터 그것까지를 지금 고른 것에 더한다.
+    //  - 기준점이 모델에 없으면 지금 커서를(그것도 없으면 옮겨 간 자리를) 기준점으로 삼는다.
+    [[nodiscard]] item_selection selection_move(item_selection selection, std::span<const virtual_list_item> items, std::u8string_view key, const virtual_list_move_context& context);
+
+    // 그 항목을 고른 것에 더하거나 뺀다 (Ctrl+Space, `virtual_list_config::toggle_at_cursor`). 기준점을 그리로 옮긴다.
+    [[nodiscard]] item_selection selection_toggle(item_selection selection, std::span<const virtual_list_item> items, std::u8string_view key);
+
+    // 활성 항목을 전부 고른다 (Ctrl+A, `virtual_list_config::select_all`). 기준점과 커서는 그대로다.
+    [[nodiscard]] item_selection selection_select_all(item_selection selection, std::span<const virtual_list_item> items);
+
+    // 모델이 바뀐 뒤(필터·정렬·삭제) 선택을 새 모델에 맞춘다.
+    //  - 새 모델에 없는 키와 비활성이 된 키는 고른 것에서 빠진다. 남은 것은 새 모델 순서로 다시 선다.
+    //  - 커서가 사라졌으면 **옛 모델에서 커서 뒤쪽의 가장 가까운 남은 항목**으로, 뒤에 없으면 앞쪽으로 옮긴다.
+    //    옛 모델을 모르면(빈 span) 새 모델의 첫 활성 항목이다. 새 모델이 비면 비운다.
+    //  - 기준점이 사라졌으면 같은 규칙으로 옮기되, 찾지 못하면 커서로 둔다.
+    [[nodiscard]] item_selection selection_reconcile(item_selection selection, std::span<const virtual_list_item> previous, std::span<const virtual_list_item> items);
+</script></div>
+        <div class="prose">
+          <p>행을 누르면 <code>pick</code>이 먼저 오고, 그 행이 커서가 아니면 <code>move_with</code>가 커서만 옮기는 문맥(<code>keep_selection</code> 참)으로 이어서 온다. <code>selection_pick</code>이 이미 커서를 옮겼으므로 두 메시지를 모두 받아도 결과가 같다. 테스트가 이 두 번째 메시지의 문맥을 잠근다 (<code>tests/keyboard_selection_tests.cpp</code>의 "A row click with only move_with moves the cursor without touching the selection").</p>
+        </div>
+
+        <h3>6. 테이블이 아닌 리스트에 같은 규칙을 단다</h3>
+        <div class="prose">
+          <p><code>selection_model.h</code>로 테이블이 아닌 리스트를 만든 예는 저장소에 없다. 아래에 메시지, <code>handle</code>, 모델이 바뀔 때의 처리, 리스트를 짓는 함수를 묶어 직접 썼다. 한 가지 참고할 것이 있다. <code>examples/demo/files_page.cpp</code>는 테이블이 아닌 가상 리스트로 여러 선택을 만들지만 <code>selection_model.h</code>를 쓰지 않는다. 그 앱은 Shift 범위와 Ctrl 뒤집기를 <code>handle</code>에서 손으로 센다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-label="여러 선택 리스트 하나 (직접 작성)" data-compile="pre-select"><script type="text/plain">
+struct photo_pick_intent
+{
+    std::u8string key {};
+    luil::ui_action_context context {};
+};
+struct photo_move_intent
+{
+    std::u8string key {};
+    luil::virtual_list_move_context context {};
+};
+struct photo_toggle_intent
+{
+    std::u8string key {};
+};
+struct photo_select_all_intent
+{
+};
+struct photo_scroll_intent
+{
+    float delta { 0.0f };
+};
+
+class photo_list
+{
+public:
+    // logic thread가 받은 메시지 하나다. 다음 선택은 selection_model.h의 순수 함수가 계산한다.
+    bool handle(const luil::app_message& message)
+    {
+        if (const auto* const pick { message.get<photo_pick_intent>() }; pick != nullptr)
+            selection_ = luil::selection_pick(selection_, items_, pick->key, pick->context);
+        else if (const auto* const move { message.get<photo_move_intent>() }; move != nullptr)
+            selection_ = luil::selection_move(selection_, items_, move->key, move->context);
+        else if (const auto* const toggle { message.get<photo_toggle_intent>() }; toggle != nullptr)
+            selection_ = luil::selection_toggle(selection_, items_, toggle->key);
+        else if (message.get<photo_select_all_intent>() != nullptr)
+            selection_ = luil::selection_select_all(selection_, items_);
+        else if (const auto* const scroll { message.get<photo_scroll_intent>() }; scroll != nullptr)
+            scroll_ += scroll->delta;
+        else
+            return false;
+        return true;
+    }
+
+    // 모델이 바뀌면(거르기·정렬·삭제) 옛 모델과 새 모델로 선택을 맞춘다.
+    void replace_items(std::vector<luil::virtual_list_item> items)
+    {
+        const std::vector<luil::virtual_list_item> previous { std::move(items_) };
+        items_ = std::move(items);
+        selection_ = luil::selection_reconcile(selection_, previous, items_);
+    }
+
+    [[nodiscard]] std::unique_ptr<luil::virtual_list_element> build(const float viewport_height)
+    {
+        scroll_ = luil::clamp_scroll(luil::virtual_list_content_height(items_, 24.0f), viewport_height, scroll_);
+        luil::virtual_list_config config {};
+        config.owner = u8"photos";
+        config.items = items_;
+        config.multiple_selection = true;
+        config.selection = selection_.keys;
+        config.cursor = selection_.cursor;
+        config.scroll_offset = scroll_;
+        config.pick = [](const std::u8string& key, const luil::ui_action_context& context) { return luil::make_app_action(photo_pick_intent { key, context }); };
+        config.move_with = [](const std::u8string& key, const luil::virtual_list_move_context& context) { return luil::make_app_action(photo_move_intent { key, context }); };
+        config.toggle_at_cursor = [](const std::u8string& key) { return luil::make_app_action(photo_toggle_intent { key }); };
+        config.select_all = [] { return luil::make_app_action(photo_select_all_intent {}); };
+        config.scroll = [](const float delta) { return luil::make_app_action(photo_scroll_intent { delta }); };
+        return std::make_unique<luil::virtual_list_element>(std::move(config));
+    }
+
+private:
+    std::vector<luil::virtual_list_item> items_ {};
+    luil::item_selection selection_ {};
+    float scroll_ { 0.0f };
+};
+</script></div>
+        <script type="text/plain" id="pre-select" data-prelude>
+#include "luil/ui/app_message.h"
+#include "luil/ui/layout_metrics.h"
+#include "luil/ui/selection_model.h"
+#include "luil/ui/virtual_list_element.h"
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
+namespace sample {
+/*SAMPLE*/
+}
+</script>
+        <div class="prose">
+          <p>예제는 공개 헤더에 대고 컴파일되는지만 확인했다(<code>-fsyntax-only</code>). 실제로 띄워 눌러 본 것은 아니다. 메시지 형식 <code class="free">photo_pick_intent</code> 같은 이름과 <code class="free">photo_list</code>는 앱이 정하는 이름이다. 리스트는 메시지를 받은 앱이 계산한 <code>item_selection</code>을 다음 frame의 <code>selection</code>과 <code>cursor</code>로 다시 받는다.</p>
+        </div>
+
+        <h3>7. 규칙 한 벌: 기준점·범위·뒤집기</h3>
+        <div class="prose"><p>다섯 함수가 지키는 규칙이다. 앱이 이 규칙을 다시 짜지 않는 것이 <code>selection_model.h</code>가 있는 까닭이다. 규칙을 앱마다 다시 짜면 반드시 한 앱이 기준점을 틀린다.</p></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>제스처</th><th>고른 것</th><th>기준점</th><th>커서</th></tr></thead>
+            <tbody>
+              <tr><td>누름 · 이동 (수식 키 없음)</td><td>그것 하나</td><td>그리로</td><td>그리로</td></tr>
+              <tr><td>Ctrl+누름</td><td>그것을 뒤집는다</td><td>그리로</td><td>그리로</td></tr>
+              <tr><td>Shift+누름 · Shift+이동</td><td>기준점부터 그것까지만</td><td>그대로</td><td>그리로</td></tr>
+              <tr><td>Ctrl+Shift+누름 · 이동</td><td>지금 것에 기준점~그것을 더한다</td><td>그대로</td><td>그리로</td></tr>
+              <tr><td>Ctrl+이동</td><td>그대로</td><td>그대로</td><td>그리로</td></tr>
+              <tr><td>Ctrl+Space (<code>toggle_at_cursor</code>)</td><td>커서 항목을 뒤집는다</td><td>커서로</td><td>그대로</td></tr>
+              <tr><td>Ctrl+A (<code>select_all</code>)</td><td>활성 항목 전부</td><td>그대로</td><td>그대로</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <ul>
+            <li>비활성 항목은 범위 안에 있어도 고르지 않는다. 비활성이거나 모델에 없는 키를 누르면 아무것도 바뀌지 않는다.</li>
+            <li>고른 키는 언제나 <strong>모델 순서</strong>다. 같은 선택이 언제나 같은 값이라 비교와 테스트가 쉽다.</li>
+            <li>기준점이 모델에 없으면 커서를, 커서도 없으면 옮겨 간 자리를 기준점으로 쓰고 그 키를 <code>anchor</code>에 다시 적는다. 그래서 다음 Shift가 같은 자리에서 시작한다.</li>
+          </ul>
+        </div>
+
+        <h3>8. 모델이 바뀌면 선택을 맞춘다</h3>
+        <div class="prose">
+          <p>거르기·정렬·삭제로 모델이 바뀌면 <code>selection_reconcile(selection, previous, items)</code>를 부른다. 없거나 비활성이 된 키는 고른 것에서 빠지고, 남은 키는 새 모델 순서로 다시 선다. 사라진 커서는 옛 모델에서 <strong>뒤쪽</strong>으로 가장 가까운 남은 항목으로 간다. 뒤에 없으면 앞쪽으로 간다. 옛 모델을 모르면(빈 모델을 주면) 새 모델의 첫 활성 항목이다. 새 모델이 비면 선택도 빈다.</p>
+          <p>그러려면 앱이 모델을 바꾸기 <strong>전에</strong> 옛 모델을 쥐고 있어야 한다. 데모는 정렬 메시지를 받으면 먼저 <code>previous</code>를 만들고, 정렬을 바꾼 뒤 맞춘다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:494-497,665-677" data-path="examples/demo/workbench_page.cpp" data-start="494"><script type="text/plain">
+    void workbench_page::reconcile(const std::vector<luil::virtual_list_item>& previous)
+    {
+        selection_ = luil::selection_reconcile(selection_, previous, change_items());
+    }
+⋯@665
+        if (const auto* const sort { message.get<workbench_sort_intent>() }; sort != nullptr)
+        {
+            const std::vector<luil::virtual_list_item> previous { change_items() };
+            if (sort->column == sort_column_)
+                sort_direction_ = sort_direction_ == luil::sort_direction::ascending ? luil::sort_direction::descending : luil::sort_direction::ascending;
+            else
+            {
+                sort_column_ = sort->column;
+                sort_direction_ = luil::sort_direction::ascending;
+            }
+            reconcile(previous);
+            return true;
+        }
+</script></div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head">
+          <h2>결과 확인</h2>
+          <p class="lede">누름이 고름과 커서를 함께 옮기는지, Shift 범위가 비활성 항목을 건너뛰는지, 메시지를 받아 계산한 선택이 맞는지 본다.</p>
+        </header>
+        <div class="prose">
+          <p>이 가이드를 쓰면서 데모를 실행해 보지는 않았다. 아래는 테스트로 잠긴 동작이다. 로그 리스트에서는 행을 누른 뒤 ↓를 눌러 누른 행에서 한 칸 움직이는지 본다. 작업대의 변경 테이블에서는 Shift+누름이 범위를, Ctrl+누름이 뒤집기를 내는지, 헤더로 정렬해도 고른 행이 따라오는지 본다.</p>
+          <ul>
+            <li>누름: 커서 밖의 행을 누르면 <code>select</code>와 <code>move</code>가 함께 오고, 이미 커서가 선 행을 누르면 <code>select</code>만 온다.</li>
+            <li>범위: 비활성 항목이 구간 안에 있어도 고르지 않고 기준점은 그대로다.</li>
+            <li>계산: 메시지를 받아 도우미로 다음 선택을 만드는 전체 흐름을 하나의 테스트가 보인다.</li>
+          </ul>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/virtual_list_element_tests.cpp:739-778" data-path="tests/virtual_list_element_tests.cpp" data-start="739"><script type="text/plain">
+TEST_CASE("A row click selects the row and moves the cursor onto it", "[ui][list]")
+{
+    // 커서를 함께 옮기지 않으면, 누른 다음 누른 화살표가 눌린 행이 아니라 커서가
+    // 있던 옛 자리에서 출발한다 — 화면에서는 "방금 누른 곳에서 한 칸"으로 보여야
+    // 하는 몸짓이 엉뚱한 데로 뛴다.
+    luil::virtual_list_config config { make_config(8) };
+    config.overscan = 0;
+    config.cursor = item_key(1);
+    config.select = select_factory();
+    config.move = move_factory();
+    auto list { std::make_unique<luil::virtual_list_element>(std::move(config)) };
+    const luil::virtual_list_element* const view { list.get() };
+    const luil::ui_tree tree { luil::make_arranged_tree(std::move(list), { 0.0f, 0.0f, 200.0f, 100.0f }, 1.0f) };
+    REQUIRE(view->cursor() == 1u);
+
+    SECTION("커서 밖의 행은 고름과 커서 이동을 함께 낸다")
+    {
+        const luil::ui_element& row { row_at(*view, 3) };
+        const luil::ui_action* const click { row.action(luil::ui_trigger::left_click) };
+        REQUIRE(click != nullptr);
+        const std::vector<luil::input_action> actions { (*click)({ row.id(), 0.0f, 0.0f }) };
+        REQUIRE(actions.size() == 2u);
+        REQUIRE(message_at<select_intent>(actions, 0) != nullptr);
+        REQUIRE(message_at<select_intent>(actions, 0)->key == item_key(3));
+        REQUIRE(moved_key(actions, 1) == item_key(3));
+    }
+
+    SECTION("이미 커서가 선 행은 고름만 낸다")
+    {
+        // `move_cursor`의 방벽과 같은 이유다 — 제자리로 옮기자는 메시지가 앱을
+        // 깨워 tree를 통째로 다시 짓는다.
+        const luil::ui_element& row { row_at(*view, 1) };
+        const luil::ui_action* const click { row.action(luil::ui_trigger::left_click) };
+        REQUIRE(click != nullptr);
+        const std::vector<luil::input_action> actions { (*click)({ row.id(), 0.0f, 0.0f }) };
+        REQUIRE(actions.size() == 1u);
+        REQUIRE(message_at<select_intent>(actions, 0) != nullptr);
+        REQUIRE(message_at<select_intent>(actions, 0)->key == item_key(1));
+    }
+}
+</script></div>
+        <div class="code" data-lang="cpp" data-src="tests/selection_model_tests.cpp:57-67" data-path="tests/selection_model_tests.cpp" data-start="57"><script type="text/plain">
+TEST_CASE("Shift+click selects from the anchor and skips disabled items", "[ui][selection]")
+{
+    const auto items { make_items() };
+    luil::item_selection selection { u8"b", u8"b", { u8"b" } };
+    selection = luil::selection_pick(selection, items, u8"f", click(false, true));
+    // d는 비활성이라 구간 안이어도 고르지 않는다. 기준점은 그대로다.
+    REQUIRE(selection == luil::item_selection { u8"b", u8"f", keys { u8"b", u8"c", u8"e", u8"f" } });
+    // 기준점에서 다시 줄이면 그 구간만 남는다.
+    selection = luil::selection_pick(selection, items, u8"c", click(false, true));
+    REQUIRE(selection == luil::item_selection { u8"b", u8"c", keys { u8"b", u8"c" } });
+}
+</script></div>
+        <div class="code" data-lang="cpp" data-src="tests/keyboard_selection_tests.cpp:306-316" data-path="tests/keyboard_selection_tests.cpp" data-start="306"><script type="text/plain">
+TEST_CASE("The selection helpers turn list messages into the next selection", "[ui][list][selection]")
+{
+    // 앱이 하는 일 전체다: 메시지를 받아 도우미로 다음 값을 계산한다.
+    const std::vector<luil::virtual_list_item> items { make_items(8) };
+    luil::item_selection selection { u8"item-2", u8"item-2", { u8"item-2" } };
+    selection = luil::selection_move(selection, items, u8"item-3", { luil::value_step::increase, true, false });
+    selection = luil::selection_move(selection, items, u8"item-4", { luil::value_step::increase, true, false });
+    REQUIRE(selection.keys == std::vector<std::u8string> { u8"item-2", u8"item-3", u8"item-4" });
+    REQUIRE(selection.anchor == u8"item-2");
+    REQUIRE(selection.cursor == u8"item-4");
+}
+</script></div>
+        <div class="prose">
+          <p>사라진 커서의 이동, 옛 모델이 없을 때의 첫 활성 항목, 빈 모델은 <code>tests/selection_model_tests.cpp</code>의 "Reconcile keeps surviving keys and moves a lost cursor to the nearest survivor"가 잠근다. Tab으로 들어갈 수 없거나, Shift+↓가 범위를 고르지 않거나, Ctrl+A가 먹지 않거나, 모델이 바뀐 뒤 선택이 사라진 항목을 가리키면 <a class="xref" href="c-virtual-list.html#troubleshooting">가상 리스트의 문제 해결 탭</a>을 본다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head">
+          <h2>다음에 볼 것</h2>
+          <p class="lede">고른 것으로 하는 일을 이어서 만든다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="g-lists-drag.html">리스트에서 드래그로 순서 바꾸기와 폴더에 드롭하기</a> — 고른 행 모두를 폴더에 드롭한다.</li>
+            <li><a class="xref" href="g-lists-menu.html">리스트 행에 컨텍스트 메뉴 달기</a> — 고르지 않은 행을 우클릭하면 먼저 고를지 앱이 정한다.</li>
+            <li><a class="xref" href="g-lists-activate.html">두 번 누름과 Enter로 항목 열기</a> — "열기"를 포인터와 키보드 두 문에서 받는다.</li>
+            <li><a class="xref" href="g-lists-check.html">행마다 체크박스 달기</a> — 선택과 따로 가는 행의 체크.</li>
+            <li><a class="xref" href="g-lists-lazy.html">트리 뷰의 자식을 지연 로딩하기</a> — 트리에서도 같은 규칙이 서고, 평탄화한 줄이 곧 모델 순서다.</li>
+            <li><a class="xref" href="c-virtual-list.html#usage">가상 리스트의 사용 예</a> · <a class="xref" href="c-virtual-list.html#events">이벤트</a> · <a class="xref" href="c-virtual-list.html#keyboard">키보드·접근성</a> — 메시지 표와 키 표는 상세에 있다.</li>
+          </ul>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

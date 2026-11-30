@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>터치 앱의 컬러 피커 만들기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — 휴대폰 앱에서 컬러 피커의 판을 페이지 폭에 맞추고(plane_size) 색상·알파 슬라이더를 손가락에 맞게 높이는(bar_height) 법.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-pickers-color-touch">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>터치 앱의 컬러 피커 만들기</h1>
+      <p class="summary">휴대폰 페이지의 폭에 맞춰 판을 키우고 슬라이더를 손가락 높이로 키운 컬러 피커를 만든다. 다 하면 판을 탭하거나 잠깐 눌러 옮겨 색을 고르고, 빠른 쓸기는 페이지를 흘린다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-color-picker.html">컬러 피커</a> · <a class="xref" href="c-text-input.html">한 줄 입력</a>(16진 칸)</dd></div>
+        <div><dt>예제 소스</dt><dd><code>examples/mobile_demo/basics_page.cpp</code> · <code>examples/mobile_demo/basics_page.h</code></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="g-pickers-color.html">인라인 컬러 피커 만들기</a></dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head"><h2>만들 것</h2><p class="lede">휴대폰 데모의 기초 페이지에 선 컬러 피커다. 인라인 컬러 피커와 다른 것은 크기 둘과 터치 조작이다.</p></header>
+        <div class="prose">
+          <p>폭 400(논리 픽셀)인 화면에서 판은 368 × 368이고 색상·알파 슬라이더는 높이 32다. 기본은 판 200, 슬라이더 16이다. 판을 탭하면 그 자리의 색이 되고, 잠깐 눌러 옮기면 드래그다. 판이 화면을 덮어도 빠른 쓸기는 페이지를 흘린다. 16진 칸은 휴대폰 키보드의 확정 버튼으로 확정한다. 판 아래의 텍스트 줄이 "색: #3366FF80"처럼 지금 색을 적는다.</p>
+          <p>값을 앱이 들고, 모든 조작이 <code>change_to</code> 메시지 하나를 타고, 16진 칸의 초안을 앱이 확정하는 것은 인라인 컬러 피커와 같다. 이 가이드는 다른 곳만 다룬다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head"><h2>준비할 것</h2><p class="lede">인라인 컬러 피커의 상태와 정책 등록이 이미 있어야 하고, 페이지 폭을 알아야 한다.</p></header>
+        <div class="prose">
+          <ul>
+            <li><strong>인라인 컬러 피커를 먼저 만든다.</strong> HSV 값, 16진 초안, 조합, 오류와 <code>handle</code>의 틀은 <a class="xref" href="g-pickers-color.html">인라인 컬러 피커 만들기</a>와 같다.</li>
+            <li><strong>16진 칸의 편집 대상.</strong> 휴대폰 데모의 <code>kind_color_hex_input</code>이 <code>target_color_hex</code>로 등록되어 있다(<code>examples/mobile_demo/common.cpp:38</code>). 등록이 없으면 칸에 친 텍스트가 앱에 닿지 않는다.</li>
+            <li><strong>페이지 폭과 여백.</strong> 페이지를 짓는 함수가 폭(<code>width</code>, 논리 픽셀)을 받는다. 데모의 양쪽 여백(<code>page_padding</code>)은 16이다.</li>
+            <li><strong>헤더.</strong> <code>luil/ui/color_picker_element.h</code>.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head"><h2>단계</h2><p class="lede">설정에서 크기를 정하고, 자리를 잡고, 메시지를 받고, 초안을 다시 쓴다.</p></header>
+
+        <h3>1. 판과 슬라이더의 크기를 정한다</h3>
+        <div class="walk side">
+          <div class="code" data-lang="cpp" data-src="examples/mobile_demo/basics_page.cpp:287-307" data-path="examples/mobile_demo/basics_page.cpp" data-start="287"><script type="text/plain">
+    luil::color_picker_config basics_page::make_color_config(const float width) const
+    {
+        luil::color_picker_config config {};
+        config.owner = u8"color";
+        config.value = color_;
+        config.alpha = true;
+        config.change_to = [](const luil::hsv_color value) { return luil::make_app_action(color_intent { value }); };
+        config.hex = luil::color_picker_hex {
+            .id = { kind_color_hex_input, u8"color-hex" },
+            .value = make_input_view(color_hex_, target_color_hex),
+            .invalid = color_hex_invalid_,
+            .commit = luil::make_message_action(color_commit_intent {}),
+        };
+        config.presets = {
+            { luil::make_ui_color(0x33, 0x66, 0xFF, 0x80), u8"처음 색" }, { luil::make_ui_color(0xE5, 0x39, 0x35), u8"빨강" }, { luil::make_ui_color(0x80, 0x80, 0x80), u8"회색" }
+        };
+        // 판은 페이지 폭에 맞추고 막대는 손가락에 맞게 높인다. 판이 화면을 덮어도 쓸기는 페이지를 흘리고, 잠깐 눌러 옮기면 끈다.
+        config.plane_size = std::max(1.0f, width - 2.0f * page_padding);
+        config.bar_height = 32.0f;
+        return config;
+    }
+</script></div>
+          <ol class="walk-steps-src">
+            <li data-lines="289-293" data-title="값과 메시지">알파를 켜고 <code>change_to</code> 하나를 단다. 인라인 컬러 피커와 같다.</li>
+            <li data-lines="294-299" data-title="16진 칸">앱 kind의 칸 id, 초안의 view, 오류, 확정 액션이다.</li>
+            <li data-lines="300-302" data-title="견본">첫 견본이 처음 색(<code>#3366FF80</code>)이다.</li>
+            <li data-lines="303-305" data-title="크기">판은 페이지 폭에서 양쪽 여백을 뺀 값으로 하고, 슬라이더는 높이 32로 높인다.</li>
+          </ol>
+        </div>
+        <div class="prose">
+          <ul>
+            <li><code>plane_size</code>는 판의 한 변(논리 픽셀)이다. 0이면 기본 200이다. 예제는 <code>std::max(1.0f, width - 2.0f * page_padding)</code>로 줘서 폭 400이면 368이다. 자리 폭보다 크게 주면 그 폭으로 줄어든다.</li>
+            <li><code>bar_height</code>는 색상 슬라이더와 알파 슬라이더의 높이(논리 픽셀)다. 0이면 기본 16이다. 터치 앱이 손가락에 맞게 올린다. 예제는 32다.</li>
+            <li>판 위의 쓸기와 드래그는 코드 주석(<code>src/ui/color_picker_element.cpp:281</code>)이 이렇게 적는다. 터치에서는 시작 거리 대신 터치 제스처의 규칙을 따른다. 축에 맞는 빠른 쓸기는 감싼 창의 스크롤이고, 잠깐 눌러 옮기면 드래그다. 그래서 판이 화면을 덮어도 페이지를 흘릴 수 있다.</li>
+          </ul>
+        </div>
+
+        <h3>2. 자리를 잡아 담는다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/basics_page.cpp:387-389" data-path="examples/mobile_demo/basics_page.cpp" data-start="387"><script type="text/plain">
+        const luil::color_picker_config color { make_color_config(width) };
+        const luil::size_f color_size { luil::color_picker_element::size_for(color) };
+        column.add(std::make_unique<luil::color_picker_element>(color), color_size.height, color_size.width);
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>설정을 먼저 지은 뒤 <code>color_picker_element::size_for</code>로 본체의 크기를 얻는다. 폭은 판의 한 변이고, 높이는 부분과 간격의 합이다.</li>
+            <li>그 크기로 페이지에 담는다. <code>page_column</code>은 데모의 세로 쌓기 도우미이고 <code>add</code>의 인자가 (요소, 높이, 폭)이다.</li>
+          </ul>
+        </div>
+
+        <h3>3. 메시지를 받는다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/basics_page.cpp:184-203" data-path="examples/mobile_demo/basics_page.cpp" data-start="184"><script type="text/plain">
+        if (const auto* const color { message.get<color_intent>() }; color != nullptr)
+        {
+            // 범위 다듬기는 값을 가진 앱의 몫이다. 16진 칸은 그 색의 글로 다시 쓴다.
+            color_ = luil::clamp_hsv(color->value);
+            reset_color_hex();
+            return true;
+        }
+        if (message.get<color_commit_intent>() != nullptr)
+        {
+            // 읽히면 지금 값을 keep으로 넘겨 회색·검정에서도 색상과 채도를 지킨다. 읽히지 않으면 칸을 붉게 둔다.
+            const luil::hex_color_check check { luil::check_hex_color(color_hex_.text, true) };
+            if (check.valid() == false)
+            {
+                color_hex_invalid_ = true;
+                return true;
+            }
+            color_ = luil::hsv_from_color(*check.color, color_);
+            reset_color_hex();
+            return true;
+        }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>값 갈래는 인라인 컬러 피커와 같다. 받은 값을 <code>clamp_hsv</code>로 자르고, 16진 칸을 그 색의 텍스트로 다시 쓴다.</li>
+            <li>확정 갈래는 읽히지 않으면 <code>color_hex_invalid_</code>를 참으로 두고 곧바로 돌아온다. 색과 초안은 그대로다. 읽히면 지금 값을 keep으로 넘겨 색을 바꾸고(회색·검정에서도 색상과 채도를 지킨다) 초안을 다시 쓴다.</li>
+            <li>확정이 오는 길은 Enter, 같은 표면 안에서 칸을 떠날 때, 휴대폰 키보드의 확정 버튼이다. 컬러 피커가 16진 칸의 <code>submit</code>에 <code>commit</code>을 걸어 두고, iOS와 Android의 host가 키보드의 확정 버튼에서 포커스를 가진 칸의 <code>submit</code>을 부른다(<code>src/ios/ios_app.mm:1957</code>, <code>src/android/android_app.cpp:463</code>).</li>
+          </ul>
+        </div>
+
+        <h3>4. 초안을 다시 쓴다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/basics_page.cpp:276-285" data-path="examples/mobile_demo/basics_page.cpp" data-start="276"><script type="text/plain">
+    void basics_page::reset_color_hex()
+    {
+        luil::text_edit_request request {};
+        request.target = target_color_hex;
+        request.command = luil::text::text_edit_command::replace_all;
+        request.text = luil::format_hex_color(luil::color_from_hsv(color_), true);
+        request.offset = request.text.size();
+        luil::apply_text_edit(color_hex_, request);
+        color_hex_invalid_ = false;
+    }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>초안 전체를 지금 색의 텍스트로 바꾸는 편집 요청을 지어 <code>apply_text_edit</code>에 넘긴다. 알파를 켰으므로 <code>format_hex_color</code>의 둘째 인자가 참이고 텍스트가 여덟 자리다.</li>
+            <li>다시 쓰면 오류 표시도 지운다. 값이 바뀔 때와 확정이 읽혔을 때 부른다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head"><h2>결과 확인</h2><p class="lede">휴대폰 데모 테스트가 폭 400에서 아래 값을 잠근다.</p></header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>해 보는 것</th><th>보여야 하는 것</th></tr></thead>
+            <tbody>
+              <tr><td>처음 상태</td><td>텍스트 줄이 "색: #3366FF80"이고 16진 칸의 값이 <code>#3366FF80</code>이다.</td></tr>
+              <tr><td>페이지 폭 400에서 크기를 잰다</td><td>판은 368 × 368이다(여백 16씩). 색상 슬라이더의 높이는 32이고, 판 아래 간격 8에 선다.</td></tr>
+              <tr><td>판의 드래그 설정을 본다</td><td>판은 시작 거리를 둔 드래그 대상이다(<code>pointer_drag()</code>의 <code>start_distance</code>가 <code>color_picker_drag_start_distance</code>와 같다).</td></tr>
+              <tr><td>판의 오른쪽 아래 모서리를 탭한다</td><td>텍스트 줄이 "색: #00000080"이 된다. 채도 100%, 명도 0%라서 검정이고, 알파 50%는 그대로다.</td></tr>
+              <tr><td>16진 칸에 "#ff0000"을 넣고 확정한다</td><td>텍스트 줄이 "색: #FF0000FF"가 된다.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <p>근거는 <code>tests/mobile_demo_page_tests.cpp:1881</code>의 테스트다. 테스트가 탭과 확정 메시지를 직접 넣어 확인한 값이다. 손가락으로 쓸기와 잠깐 눌러 옮기기가 페이지 스크롤과 갈리는 것, 키보드의 확정 버튼이 메시지를 내는 것은 코드 주석과 호출 자리를 읽어 쓴 것이고, 실기기에서 돌려 보지는 않았다.</p>
+          <p>어긋나면 <a class="xref" href="c-color-picker.html#troubleshooting">컬러 피커의 문제 해결</a>을, 터치와 키보드 차이는 <a class="xref" href="c-color-picker.html#platforms">컬러 피커의 플랫폼</a>을 본다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head"><h2>다음에 볼 것</h2><p class="lede">플랫폼 차이, 같은 앱의 popup과 저장이다.</p></header>
+        <ul class="hub-list">
+          <li><a href="c-color-picker.html#platforms"><span class="hub-t">컬러 피커의 플랫폼</span><span class="hub-d">터치 판정, 확정 키, 소프트 키보드의 차이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-pickers-color-field.html"><span class="hub-t">색 칸과 컬러 피커 popup 만들기</span><span class="hub-d">자리가 좁을 때 칸을 눌러 popup으로 띄운다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-pickers-color-store.html"><span class="hub-t">색을 설정 파일에 저장하기</span><span class="hub-d">읽기·쓰기와 16진 오류 문구다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-pickers-date-field.html"><span class="hub-t">날짜 칸과 달력 popup 만들기</span><span class="hub-d">날짜 쪽의 터치 크기(<code>cell_size</code>)는 날짜 칸 가이드에 있다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

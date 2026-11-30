@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>별점 만들기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — rating_element로 정수 별, 반 별, 표시 전용 평균 별점을 만든다. 모든 입력이 change_to 하나로 목표 값을 보내고 앱이 값을 자른다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-values-rating">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>별점 만들기</h1>
+      <p class="summary">정수 별 줄과 반 별 줄은 누르고 드래그하고 키로 옮겨 점수를 매기고, 평균 줄은 같은 모양의 표시 전용이다. 모든 입력이 목표 값 하나를 앱에 보낸다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-rating.html">별점</a> · <a class="xref" href="c-label.html">레이블</a> · <a class="xref" href="c-button.html">버튼</a></dd></div>
+        <div><dt>예제 소스</dt><dd><code>examples/demo/gallery_page.cpp</code> · <code>examples/demo/gallery_page.h</code></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="g-values-slider.html">슬라이더와 프로그레스 바 만들기</a></dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head">
+          <h2>만들 것</h2>
+          <p class="lede">별점 카드에 세 줄이 선다. 정수 별, 반 별, 평균 4.3. 앞의 둘은 조작하고 평균은 보이기만 한다.</p>
+        </header>
+        <figure class="c-preview g-preview"><img data-preview="rating" alt="luil이 그린 별점. 별 다섯 개 가운데 앞의 셋이 강조색으로 차 있고, 넷째는 왼쪽 절반만 차 있으며, 다섯째는 윤곽만 있다. 3.5점이다." width="320" height="180"></figure>
+        <div class="prose">
+          <p>위 그림은 별점 컴포넌트의 모양이다. 이 카드의 반 별 줄이 3.5점일 때 이렇게 그려진다.</p>
+          <ul>
+            <li>별을 누르면 그 별의 점수가 매겨진다. 지금 점수의 별을 다시 누르면 지운다(0점). 별 위에서 드래그하면 별이 따라온다. 포커스를 준 뒤 ←·→로도 옮긴다.</li>
+            <li>반 별 줄은 별 하나가 두 칸이다. 화살표 한 번이 0.5, Page가 한 별이다.</li>
+            <li>평균 줄은 4.3점을 별 넷과 다섯째 별의 30%로 그린다. 누를 수 없고 Tab 자리도 아니다.</li>
+            <li>"별점 초기화" 버튼이 정수 별과 반 별을 0점("아직 매기지 않음")으로 되돌린다.</li>
+            <li>줄마다 옆에 "별점: 3 / 5" 같은 텍스트가 선다. 화면의 텍스트와 보조 기술이 읽는 값이 같은 말이다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head">
+          <h2>준비할 것</h2>
+          <p class="lede">줄마다 값 하나, 메시지 하나, 값을 자르는 <code>handle</code>이 필요하다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li>앱 상태에 정수 별 줄과 반 별 줄의 값(<code>float</code>)을 둔다. 평균은 표시 전용이라 상태가 아니라 정해진 값이다.</li>
+            <li>별점 메시지 하나를 정한다. 값은 절대 값이라 델타용 메시지는 없다.</li>
+            <li>카드 안에 요소를 쌓는 일은 데모의 도우미(<code class="free">page.begin_card</code>, <code class="free">page.add</code>, <code class="free">row</code>, <code class="free">make_label</code>, <code class="free">button</code>)가 한다. 이 도우미들은 라이브러리가 아니라 데모 앱의 것이다.</li>
+            <li>헤더는 <code>luil/ui/rating_element.h</code>다. <code>luil/luil.h</code>에도 들어 있다.</li>
+            <li>슬라이더 가이드의 틀(요소가 메시지를 돌려주고 앱의 <code>handle</code>이 값을 고친다)을 안다(<a class="xref" href="g-values-slider.html">슬라이더와 프로그레스 바 만들기</a>).</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head">
+          <h2>단계</h2>
+          <p class="lede">메시지와 상태를 정하고, 별점 줄을 짓는 함수를 쓰고, 값 텍스트를 맞추고, 세 줄을 놓고, <code>handle</code>에서 자른다.</p>
+        </header>
+
+        <h3>1. 메시지와 상태를 정한다</h3>
+        <div class="prose"><p><code class="free">key</code>는 어느 줄인지 가른다(<code class="free">whole</code>은 정수 별, <code class="free">half</code>는 반 별). <code class="free">reset</code>은 두 줄을 0으로 되돌리는 데 쓴다. 값이 이산이라 변화량 메시지는 두지 않는다. 목표 값 하나가 몇 번 겹쳐 와도 마지막 값 그대로다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/gallery_page.h:23-29" data-path="examples/demo/gallery_page.h" data-start="23"><script type="text/plain">
+    // 별점 줄의 값이다. key는 어느 줄인지(`whole` 정수 별, `half` 반 별)이고 `reset`은 두 줄을 아직 매기지 않음(0)으로 되돌린다.
+    // 값은 절대 값이라 몇 번 겹쳐 와도 마지막 값 그대로다.
+    struct gallery_rating_intent
+    {
+        std::u8string key {};
+        float value { 0.0f };
+    };
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/gallery_page.h:97-99" data-path="examples/demo/gallery_page.h" data-start="97"><script type="text/plain">
+        // 별점 둘의 값이다: 정수 별과 반 별. 평균 줄은 표시 전용이라 상태가 없다.
+        float rating_whole_ { 3.0f };
+        float rating_half_ { 3.5f };
+</script></div>
+
+        <h3>2. 별점 줄을 짓는 함수를 쓴다</h3>
+        <div class="prose"><p>세 줄이 같은 꼴이라 람다 하나가 줄을 짓는다. 줄마다 달라지는 것은 키, 접근 이름, 값, 걸음(<code>precision</code>), 고칠 수 있는지다.</p></div>
+        <div class="walk side">
+          <div class="code" data-lang="cpp" data-src="examples/demo/gallery_page.cpp:454-471" data-path="examples/demo/gallery_page.cpp" data-start="454"><script type="text/plain">
+        // 별점: 정수 별과 반 별은 조작하고 평균은 같은 모양의 표시 전용이다. 줄마다 값을 label로 그려 화면과 보조 기술이 같은 말을 한다.
+        page.begin_card(u8"별점", u8"별을 누르거나 끌고 ← →로 옮깁니다. 같은 별을 다시 누르면 지웁니다. 평균은 표시 전용입니다.");
+        const auto rating_line = [&page](std::u8string key, std::u8string name, std::u8string title, const float value, const luil::rating_precision precision, const bool editable) {
+            luil::rating_config config {};
+            config.owner = u8"gallery/rating-" + key;
+            config.name = std::move(name);
+            config.value = value;
+            config.precision = precision;
+            if (editable)
+                config.change_to = [key](const float target) { return luil::make_app_action(gallery_rating_intent { key, target }); };
+            const float width { luil::rating_element::width_for(config) };
+            const float height { luil::rating_element::height_for(config) };
+            auto line { row(u8"gallery/rating-" + key + u8"-row") };
+            line->add(std::make_unique<luil::rating_element>(std::move(config)), luil::stack_item { .length = width, .cross_length = height });
+            line->add_fit(make_label({ kind_text, u8"gallery/rating-" + key + u8"-value" }, std::move(title) + u8": " + rating_text(value, 5), 13.0f, luil::label_color_role::primary));
+            page.add(std::move(line), height);
+            page.gap();
+        };
+</script></div>
+          <ol class="walk-steps-src">
+            <li data-lines="456-463" data-title="설정">별점 요소는 id를 따로 받지 않는다. <code>owner</code>가 root와 칸 id의 뿌리다. 고칠 수 있는 줄만 <code>change_to</code>를 단다.</li>
+            <li data-lines="464-467" data-title="크기">폭은 <code>width_for</code>(별 수 × 칸), 높이는 <code>height_for</code>(칸)다. 칸은 기본 28 논리 픽셀이다.</li>
+            <li data-lines="468-470" data-title="값 텍스트">별점 옆에 값 텍스트 레이블을 둔다. 다음 단계가 그 텍스트를 만드는 함수다.</li>
+          </ol>
+        </div>
+        <div class="prose">
+          <ul>
+            <li><code>change_to</code>가 없으면 표시 전용이다. 칸도 커서도 Tab 자리도 키도 서지 않고, 보조 기술은 값을 읽기만 한다.</li>
+            <li>별점 요소의 폭은 별 줄이 차지한 폭이다. 담는 자리가 더 넓으면 별은 왼쪽에 붙고, 남는 자리는 비어 있다. 빈 자리를 눌러도 아무 일이 없다.</li>
+            <li>별 수(<code>count</code>)는 기본 5이고 1부터 20으로 잘린다.</li>
+          </ul>
+        </div>
+
+        <h3>3. 화면의 값 텍스트와 보조 기술의 값 텍스트를 맞춘다</h3>
+        <div class="prose"><p>별점의 접근 값 텍스트는 기본이 "3 / 5"이고, 소수 첫째 자리가 있으면 "3.5 / 5"다. 데모의 <code class="free">rating_text</code>는 같은 꼴을 화면에 쓴다. 그래서 줄 옆의 레이블과 보조 기술이 읽는 값이 같다. 평균 4.3은 상태가 아니라 정해진 값이다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/gallery_page.cpp:65-77" data-path="examples/demo/gallery_page.cpp" data-start="65"><script type="text/plain">
+        // 별점 줄의 평균이다. 표시 전용이라 앱 상태가 아니라 정해진 값이다.
+        constexpr float rating_average { 4.3f };
+
+        // 별점 값을 "3 / 5", 소수 첫째 자리가 있으면 "3.5 / 5"로 적는다. 라이브러리의 기본 접근 값 글과 같은 꼴이라
+        // 화면의 글과 보조 기술이 읽는 값이 같다.
+        [[nodiscard]] std::u8string rating_text(const float value, const int count)
+        {
+            const int tenths { static_cast<int>(std::lround(value * 10.0f)) };
+            std::u8string text { to_u8(tenths / 10) };
+            if (tenths % 10 != 0)
+                text += u8"." + to_u8(tenths % 10);
+            return text + u8" / " + to_u8(count);
+        }
+</script></div>
+        <div class="prose"><p>다른 텍스트를 읽히고 싶으면 <code>rating_config::value_name</code>이 자른 값과 별 수를 받아 텍스트를 돌려준다. 이름은 <code>rating_config::name</code>이고, 비면 "별점"이다.</p></div>
+
+        <h3>4. 세 줄과 초기화 버튼을 놓는다</h3>
+        <div class="prose"><p>정수 별과 반 별은 <code>editable</code>이 참이고, 평균은 거짓이다. 초기화 버튼은 <code class="free">reset</code> 메시지를 보낸다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/gallery_page.cpp:472-478" data-path="examples/demo/gallery_page.cpp" data-start="472"><script type="text/plain">
+        rating_line(u8"whole", u8"별점", u8"별점", rating_whole_, luil::rating_precision::whole, true);
+        rating_line(u8"half", u8"반 별 점수", u8"반 별", rating_half_, luil::rating_precision::half, true);
+        rating_line(u8"average", u8"평균 점수", u8"평균", rating_average, luil::rating_precision::whole, false);
+        auto rating_actions { row(u8"gallery/rating-actions") };
+        rating_actions->add_fit(button(u8"gallery/rating-reset", u8"별점 초기화", luil::text_button_visual::normal, luil::make_message_action(gallery_rating_intent { u8"reset", 0.0f })));
+        page.add(std::move(rating_actions), luil::text_button_height);
+        page.end_card();
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>평균 4.3이면 별 넷과 다섯째 별의 30%를 채운다. 소수 값은 언제나 별을 일부만 채워 그린다.</li>
+            <li>반 별(<code>rating_precision::half</code>)은 칸이 별의 절반 폭이고 칸 수가 2배다. 기본 칸 28이면 칸 폭이 14다. 터치에서는 <code>control_size</code>를 더 키운다(<a class="xref" href="g-values-rating-touch.html">터치 앱의 별점 만들기</a>).</li>
+            <li>지금 값의 별을 다시 누르면 0으로 지운다(<code>clearable</code>, 기본 참). 드래그는 지우지 않는다. <code>clearable</code>이 거짓이면 한 번 매긴 뒤 가장 작은 값이 한 걸음이라, 0으로는 앱 버튼으로만 돌아간다.</li>
+          </ul>
+        </div>
+
+        <h3>5. handle에서 값을 자른다</h3>
+        <div class="prose"><p>logic thread의 <code>handle</code>이 목표 값을 받아 [0, 5]로 자르고 <code class="free">key</code>가 가리키는 줄에 대입한다. 별점은 그리기용으로만 자르므로 앱이 자르지 않으면 상태에 범위 밖 값이 남는다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/gallery_page.cpp:232-243" data-path="examples/demo/gallery_page.cpp" data-start="232"><script type="text/plain">
+        if (const auto* const rating { message.get<gallery_rating_intent>() }; rating != nullptr)
+        {
+            // 범위 다듬기는 값을 가진 앱의 몫이다 (rating_config).
+            const float value { std::clamp(rating->value, 0.0f, 5.0f) };
+            if (rating->key == u8"whole")
+                rating_whole_ = value;
+            else if (rating->key == u8"half")
+                rating_half_ = value;
+            else if (rating->key == u8"reset")
+                rating_whole_ = rating_half_ = 0.0f;
+            return true;
+        }
+</script></div>
+        <div class="prose">
+          <p>델타가 없어서 슬라이더처럼 쌓이는 값은 없다. 별점 요소는 받은 값을 그리기용으로만 [0, 별 수]로 자르고 상태는 고치지 않는다. 상태를 범위 안에 두는 것은 앱의 자르기다. 데모의 테스트는 9를 보내면 5가 되는 것까지 본다.</p>
+        </div>
+        <div class="callout"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">빠른 두 번 누름은 지우기가 된다</span><code>clearable</code> 별점에서 앱이 첫 값을 반영한 frame 뒤에 같은 별을 다시 누르면 매기고 바로 지운다. 반영하기 전에 둘째 클릭이 오면 같은 값을 두 번 낸다.</div></div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head">
+          <h2>결과 확인</h2>
+          <p class="lede">이 카드는 저장소 테스트가 줄의 값 텍스트, 클릭, 보조 기술의 값 정하기, 초기화까지 잠그고 있다.</p>
+        </header>
+        <div class="prose">
+          <p>이 문서를 쓰면서 데모를 실행해 보지는 않았다. <code>tests/demo_gallery_tests.cpp</code>의 두 테스트가 이 카드의 동작을 잠근다.</p>
+          <ul>
+            <li>"The gallery rating card draws whole, half and average lines and reads each value back" — 줄 옆 텍스트가 "별점: 3 / 5", "반 별: 3.5 / 5", "평균: 4.3 / 5"이고, 별점 요소의 접근 값이 같은 텍스트다. 정수 별은 칸 다섯, 반 별은 열이고, 평균은 칸이 없으며 값 정하기를 받지 않는다.</li>
+            <li>"A star click, a value set from assistive technology and the reset button change the rating lines" — 지금 값(3)의 별을 누르면 0이 오고, 별 넷을 누르면 4가 온다. 보조 기술이 반 별 줄에 1.3을 정하면 1.5로 반올림한 메시지가 온다. 9를 보내면 앱이 5로 자르고, 초기화 버튼은 두 줄을 0으로 돌리되 평균은 그대로다.</li>
+          </ul>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/demo_gallery_tests.cpp:762-791" data-path="tests/demo_gallery_tests.cpp" data-start="762"><script type="text/plain">
+TEST_CASE("The gallery rating card draws whole, half and average lines and reads each value back", "[demo][gallery][rating]")
+{
+    demo::gallery_page page {};
+    const auto tree { arranged(page.build_controls()) };
+
+    // 줄마다 label이 값을 그린다. UIA가 이름으로 되읽는 말이다.
+    REQUIRE(rating_label(tree, u8"whole") == u8"별점: 3 / 5");
+    REQUIRE(rating_label(tree, u8"half") == u8"반 별: 3.5 / 5");
+    REQUIRE(rating_label(tree, u8"average") == u8"평균: 4.3 / 5");
+
+    // 별점 요소의 접근 값도 같은 글이다. 이름은 줄마다 다르다.
+    const luil::access_info whole { rating_of(tree, u8"whole").accessibility() };
+    REQUIRE(whole.role == luil::access_role::slider);
+    REQUIRE(whole.name == u8"별점");
+    REQUIRE(whole.value == u8"3 / 5");
+    REQUIRE(whole.range == luil::access_range { 0.0f, 5.0f, 3.0f, 1.0f, 1.0f });
+    const luil::access_info half { rating_of(tree, u8"half").accessibility() };
+    REQUIRE(half.name == u8"반 별 점수");
+    REQUIRE(half.value == u8"3.5 / 5");
+    REQUIRE(half.range == luil::access_range { 0.0f, 5.0f, 3.5f, 0.5f, 1.0f });
+    const luil::access_info average { rating_of(tree, u8"average").accessibility() };
+    REQUIRE(average.name == u8"평균 점수");
+    REQUIRE(average.value == u8"4.3 / 5");
+
+    // 정수 별은 칸이 다섯, 반 별은 열이고, 평균은 표시 전용이라 칸이 없다.
+    REQUIRE(rating_of(tree, u8"whole").children().size() == 5u);
+    REQUIRE(rating_of(tree, u8"half").children().size() == 10u);
+    REQUIRE(rating_of(tree, u8"average").children().empty());
+    REQUIRE(luil::plan_access_request(rating_of(tree, u8"average"), { luil::access_command::set_value, 4.0f }).has_value() == false);
+}
+</script></div>
+        <div class="code" data-lang="cpp" data-src="tests/demo_gallery_tests.cpp:793-796,798-839" data-path="tests/demo_gallery_tests.cpp" data-start="793"><script type="text/plain">
+TEST_CASE("A star click, a value set from assistive technology and the reset button change the rating lines", "[demo][gallery][rating]")
+{
+    demo::gallery_page page {};
+    auto tree { arranged(page.build_controls()) };
+⋯@798
+    // 별 3은 지금 값이라 다시 누르면 지운다. 별 4는 4를 매긴다.
+    const luil::ui_element& whole { rating_of(tree, u8"whole") };
+    const luil::ui_action* const clear { whole.children()[2]->action(luil::ui_trigger::left_click) };
+    REQUIRE(clear != nullptr);
+    const demo::gallery_rating_intent cleared { rating_intent_of(first_action((*clear)({ whole.children()[2]->id() }))) };
+    REQUIRE(cleared.key == u8"whole");
+    REQUIRE(cleared.value == 0.0f);
+    const luil::ui_action* const fourth { whole.children()[3]->action(luil::ui_trigger::left_click) };
+    REQUIRE(fourth != nullptr);
+    const demo::gallery_rating_intent chosen { rating_intent_of(first_action((*fourth)({ whole.children()[3]->id() }))) };
+    REQUIRE(chosen.value == 4.0f);
+    send(page, chosen);
+    tree = arranged(page.build_controls());
+    REQUIRE(rating_label(tree, u8"whole") == u8"별점: 4 / 5");
+    REQUIRE(rating_label(tree, u8"half") == u8"반 별: 3.5 / 5");
+
+    // 보조 기술의 값 정하기는 가장 가까운 별로 반올림해 같은 메시지를 낸다. 반 별 줄은 반 별이 걸음이다.
+    const luil::ui_element& half { rating_of(tree, u8"half") };
+    const auto plan { luil::plan_access_request(half, { luil::access_command::set_value, 1.3f }) };
+    REQUIRE(plan.has_value());
+    const demo::gallery_rating_intent set { rating_intent_of(first_action(*plan)) };
+    REQUIRE(set.key == u8"half");
+    REQUIRE(set.value == 1.5f);
+    send(page, set);
+    tree = arranged(page.build_controls());
+    REQUIRE(rating_label(tree, u8"half") == u8"반 별: 1.5 / 5");
+
+    // 범위 밖 값은 앱이 자른다.
+    send(page, demo::gallery_rating_intent { u8"whole", 9.0f });
+    tree = arranged(page.build_controls());
+    REQUIRE(rating_label(tree, u8"whole") == u8"별점: 5 / 5");
+
+    // 초기화 단추는 두 줄을 아직 매기지 않음으로 되돌리고 평균은 그대로다.
+    const luil::ui_element* const reset { tree.find({ demo::kind_layout, u8"gallery/rating-reset" }) };
+    REQUIRE(reset != nullptr);
+    const luil::ui_action* const pressed { reset->action(luil::ui_trigger::left_click) };
+    REQUIRE(pressed != nullptr);
+    send(page, rating_intent_of(first_action((*pressed)({ reset->id() }))));
+    tree = arranged(page.build_controls());
+    REQUIRE(rating_label(tree, u8"whole") == u8"별점: 0 / 5");
+    REQUIRE(rating_label(tree, u8"half") == u8"반 별: 0 / 5");
+    REQUIRE(rating_label(tree, u8"average") == u8"평균: 4.3 / 5");
+</script></div>
+        <div class="prose">
+          <p>요소 쪽(키, 드래그, 터치)은 <code>tests/rating_element_tests.cpp</code>가 잠근다. 포커스를 준 정수 별점에서 →는 한 별 늘리고 ←는 한 별 줄이며, Home은 0, End는 별 수로 보낸다. 이미 끝에 닿았으면 메시지를 내지 않고 삼킨다. 별이 눌리지 않거나 Tab으로 가지 않으면 <code>change_to</code>를 단 줄인지 본다. 같은 증상이 <a class="xref" href="c-rating.html#troubleshooting">별점의 문제 해결 탭</a>에 있다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head">
+          <h2>다음에 볼 것</h2>
+          <p class="lede">터치 앱의 별점과 별점의 참조 내용이다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="g-values-rating-touch.html">터치 앱의 별점 만들기</a> — 칸을 44로 키우고 가로로 흐르는 창에 담는다.</li>
+            <li><a class="xref" href="c-rating.html#config">별점의 설정</a> · <a class="xref" href="c-rating.html#events">이벤트</a> · <a class="xref" href="c-rating.html#keyboard">키보드·접근성</a> — 설정 필드, 메시지가 나가는 자리, 키 표.</li>
+            <li><a class="xref" href="c-rating.html#usage">별점의 사용 예</a> — 이름과 값 텍스트 바꾸기, 지울 수 없게 하기.</li>
+          </ul>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

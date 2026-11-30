@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>가장 작은 테이블 만들기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — 열 둘과 행 몇 줄로 table_element를 세우고, 커서와 세로·가로 스크롤을 앱 상태와 handle 세 갈래로 받는다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-table-minimal">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>가장 작은 테이블 만들기</h1>
+      <p class="summary">열 둘과 파일 몇 줄로 테이블을 세운다. 커서와 세로·가로 스크롤은 모두 앱 상태이고, 앱의 <code>handle</code> 세 갈래가 테이블이 돌려준 메시지를 받아 그 값을 바꾼다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-table.html">테이블</a> · <a class="xref" href="c-virtual-list.html">가상 리스트</a></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="messaging.html">스레드 경계 메시징</a></dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head">
+          <h2>만들 것</h2>
+          <p class="lede">"이름"과 "크기" 두 열이 있는 파일 테이블이다. 커서·세로 스크롤·가로 스크롤을 앱이 든다.</p>
+        </header>
+        <div class="prose">
+          <p>머리글(높이 28 논리 픽셀, <code>table_header_height</code>) 아래에 높이 24 논리 픽셀의 행이 쌓인다. 열은 "이름"(폭 220)과 "크기"(폭 90, 오른쪽 맞춤) 둘이고 폭의 합은 310이다. 테이블이 310보다 좁으면 열이 넘치므로 테이블 아래에 가로 스크롤바가 선다.</p>
+          <p>테이블은 아무것도 기억하지 않는다. 커서가 선 행, 세로로 흘러간 양, 가로로 흘러간 양은 모두 앱 상태다. 앱이 frame마다 이 값을 실어 테이블을 새로 짓고, 사용자가 키나 휠을 쓰면 테이블은 값을 바꾸는 대신 메시지를 만들어 돌려준다. 값을 바꾸는 쪽은 앱의 <code>handle</code>이다.</p>
+        </div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>입력</th><th>테이블이 돌려주는 메시지</th><th>앱이 할 일</th></tr></thead>
+            <tbody>
+              <tr><td>↑·↓</td><td><code>rows.move(행 키)</code></td><td>커서 행의 키를 바꾼다</td></tr>
+              <tr><td>세로 휠, 세로 스크롤바</td><td><code>rows.scroll(변화량)</code></td><td>세로 위치에 더하고 0 아래를 막는다</td></tr>
+              <tr><td>가로 휠, ←·→, 가로 스크롤바</td><td><code>scroll_horizontal(변화량)</code></td><td>가로 위치에 더하고 0 아래를 막는다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <p>이 가이드에는 행을 눌러 고르는 일(<code>rows.select</code>)이 없다. <code>select</code>가 없으면 행은 눌리지 않는다. 정렬·열 폭·열 순서는 머리글의 일이고 뒤의 가이드가 하나씩 다룬다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head">
+          <h2>준비할 것</h2>
+          <p class="lede">앱 상태 네 값, 메시지 세 개, 유일한 키, 메시지를 받는 <code>handle</code>이 필요하다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li>헤더는 <code>luil/ui/table_element.h</code>와 <code>luil/ui/app_message.h</code>다. 아래 예제가 이 둘로 컴파일된다.</li>
+            <li>앱 상태에 파일 목록, 커서 행의 키, 세로 위치, 가로 위치를 둔다. 위치는 논리 픽셀이다.</li>
+            <li>행 키는 테이블 안에서 유일해야 한다. 이 예는 파일 이름을 키로 쓴다. 열 키(<code>table_column::key</code>)도 유일해야 한다. 메시지와 부품의 자리표가 모두 이 값이다.</li>
+            <li>한 화면에 테이블이 둘 이상이면 <code>owner</code>가 서로 달라야 한다. 본문 리스트와 세로 스크롤바의 owner도 이 값이다.</li>
+            <li>logic thread에서 메시지를 받는 <code>handle</code>이 있어야 한다. 테이블이 낸 메시지가 거기서 앱 상태를 고친다. 이 길은 <a class="xref" href="messaging.html">스레드 경계 메시징</a>에 있다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head">
+          <h2>단계</h2>
+          <p class="lede">메시지와 앱 상태를 정하고, 테이블을 짓는 함수를 쓰고, <code>handle</code>에서 세 메시지를 받는다.</p>
+        </header>
+
+        <h3>1. 메시지와 앱 상태를 정한다</h3>
+        <div class="prose"><p>테이블은 메시지를 만드는 factory만 받는다. 커서 이동과 세로 스크롤과 가로 스크롤, 세 가지를 나르는 메시지를 앱이 정의한다. 값은 모두 평범한 앱 상태다.</p></div>
+<div class="code" data-lang="cpp" data-label="메시지와 앱 상태 (직접 작성)" data-compile="pre-min-head"><script type="text/plain">
+// 앱이 정의한 메시지다. 테이블은 이것을 만들 factory만 받는다.
+struct file_cursor_intent
+{
+    std::u8string key {};
+};
+struct file_scroll_intent
+{
+    float delta { 0.0f };
+};
+struct file_scroll_x_intent
+{
+    float delta { 0.0f };
+};
+
+struct file_entry
+{
+    std::u8string name {};
+    std::u8string size {};
+};
+
+// logic thread가 소유하는 앱 상태다. 테이블은 이 값을 frame마다 받아 그린다.
+struct files_state
+{
+    std::vector<file_entry> files {};
+    std::u8string cursor {};
+    float scroll_y { 0.0f };
+    float scroll_x { 0.0f };
+};
+</script></div>
+<script type="text/plain" id="pre-min-head" data-prelude>
+#include "luil/ui/app_message.h"
+#include "luil/ui/table_element.h"
+#include <string>
+#include <vector>
+namespace sample {
+/*SAMPLE*/
+}
+</script>
+        <div class="prose">
+          <ul>
+            <li><code class="free">file_cursor_intent</code>는 커서가 설 행의 키를 나른다. 커서 행도 앱 상태(<code class="free">files_state::cursor</code>)다. 테이블이 커서를 옮기지 않고 옮기자는 메시지만 내므로, 앱이 받아 적지 않으면 커서는 제자리다.</li>
+            <li>두 스크롤 메시지는 위치가 아니라 <strong>변화량</strong>을 나른다. 휠 한 칸이든 스크롤바 드래그든 같은 메시지로 온다.</li>
+            <li><code class="free">file_entry::size</code>는 이미 보일 텍스트("12 KB" 같은 것)로 들고 있다. 테이블은 칸의 값을 계산하지 않고 앱이 답한 텍스트를 그린다.</li>
+          </ul>
+        </div>
+
+        <h3>2. 테이블을 짓는 함수를 쓴다</h3>
+        <div class="prose"><p>앱은 frame마다 이 함수로 새 <code>table_config</code>를 채워 <code>table_element</code>를 짓는다. 코드 읽기의 단계를 따라 열, 행, 칸 텍스트, 키와 스크롤, 이름을 차례로 본다.</p></div>
+        <div class="walk side">
+<div class="code" data-lang="cpp" data-label="테이블을 짓는 함수 (직접 작성)" data-compile="pre-min-types"><script type="text/plain">
+// make_frame에서 부른다 (logic thread).
+[[nodiscard]] std::unique_ptr<luil::table_element> build_files_table(const files_state& state)
+{
+    luil::table_config table {};
+    table.owner = u8"files";
+    table.columns = {
+        { .key = u8"name", .header = u8"이름", .width = 220.0f },
+        { .key = u8"size", .header = u8"크기", .width = 90.0f, .align = luil::column_align::end },
+    };
+    for (const file_entry& file : state.files)
+        table.rows.items.push_back({ .key = file.name, .label = file.name });
+    table.rows.cursor = state.cursor;
+    table.rows.scroll_offset = state.scroll_y;
+    // move(또는 move_with·activate)가 있어야 본문이 Tab 자리가 되고 ↑↓·←→가 산다.
+    table.rows.move = [](const std::u8string& key) { return luil::make_app_action(file_cursor_intent { key }); };
+    table.rows.scroll = [](const float delta) { return luil::make_app_action(file_scroll_intent { delta }); };
+    // 칸 텍스트는 tree를 짓는 동안 불린다. 앱 상태는 값으로 담는다 (게시된 tree는 여러 thread가 읽는다).
+    table.cell_text = [files = state.files](const luil::virtual_list_item&, const std::size_t index, const luil::table_column& column) -> std::u8string {
+        if (index >= files.size())
+            return {};
+        return column.key == u8"size" ? files[index].size : files[index].name;
+    };
+    table.scroll_x = state.scroll_x;
+    table.scroll_horizontal = [](const float delta) { return luil::make_app_action(file_scroll_x_intent { delta }); };
+    auto element { std::make_unique<luil::table_element>(std::move(table)) };
+    // 머리글·본문·두 스크롤바가 이 이름을 물려받는다.
+    element->set_access_name(u8"파일");
+    return element;
+}
+</script></div>
+          <ol class="walk-steps-src">
+            <li data-lines="4-5" data-title="이름표"><code>owner</code>가 같은 화면의 테이블을 가른다. 본문 리스트·영역·세로 스크롤바의 owner도 이 값이다.</li>
+            <li data-lines="6-9" data-title="열">열마다 <code>key</code>(메시지와 자리표가 쓰는 유일한 값), <code>header</code>(머리글 텍스트이자 보조 기술이 읽는 열 이름), <code>width</code>를 준다. "크기"는 <code>column_align::end</code>라 칸과 머리글 텍스트가 오른쪽에 붙는다. 열의 순서가 곧 그리는 순서다.</li>
+            <li data-lines="10-13" data-title="행과 커서와 세로 위치">행은 <code>rows.items</code>의 모델이다. 키는 행을 가리키는 값이고 <code>label</code>은 기본 텍스트다. 커서 행과 세로 위치는 앱 상태에서 그대로 싣는다.</li>
+            <li data-lines="14-16" data-title="키와 세로 스크롤 메시지"><code>rows.move</code>가 있으면 ↑↓가 커서 이동 메시지를 낸다. <code>rows.scroll</code>은 세로 휠과 세로 스크롤바의 변화량을 메시지로 만든다. 없으면 세로 스크롤바가 서지 않는다.</li>
+            <li data-lines="17-22" data-title="칸 텍스트"><code>cell_text</code>가 칸마다 텍스트를 답한다. 둘째 인자는 모델 색인이다. 이 함수는 tree를 짓는 동안 불리므로 앱 상태를 참조가 아니라 <strong>값으로</strong> 담는다. <code>cell_text</code>가 없으면 첫 열에만 행의 <code>label</code>이 보이고 나머지 열은 빈다.</li>
+            <li data-lines="23-24" data-title="가로 위치와 메시지"><code>scroll_x</code>는 앱이 든 가로 위치다. <code>scroll_horizontal</code>이 있으면 가로 휠·←→·가로 스크롤바가 변화량을 메시지로 낸다. 없으면 가로로 흐르지 않고 넘친 열은 잘린다.</li>
+            <li data-lines="25-28" data-title="이름"><code>set_access_name</code>으로 단 이름을 머리글·본문·두 스크롤바가 물려받는다. 이름이 없으면 스크롤바가 빈 이름으로 읽힌다.</li>
+          </ol>
+        </div>
+<script type="text/plain" id="pre-min-types" data-prelude>
+#include "luil/ui/app_message.h"
+#include "luil/ui/table_element.h"
+#include <algorithm>
+#include <memory>
+#include <string>
+#include <vector>
+namespace sample {
+struct file_cursor_intent
+{
+    std::u8string key {};
+};
+struct file_scroll_intent
+{
+    float delta { 0.0f };
+};
+struct file_scroll_x_intent
+{
+    float delta { 0.0f };
+};
+
+struct file_entry
+{
+    std::u8string name {};
+    std::u8string size {};
+};
+
+struct files_state
+{
+    std::vector<file_entry> files {};
+    std::u8string cursor {};
+    float scroll_y { 0.0f };
+    float scroll_x { 0.0f };
+};
+/*SAMPLE*/
+}
+</script>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">빠뜨리면 키보드가 통째로 사라진다</span>본문에 <code>move</code>·<code>move_with</code>·<code>activate</code>가 모두 없으면 테이블은 Tab 자리가 아니다. 머리글을 눌러도 포커스가 서지 않고, ←→ 가로 스크롤·F2·Space 체크·셀 탐색이 모두 닿지 않는다. 테이블의 키 처리기는 포커스의 조상에서만 불리기 때문이다. 휠과 포인터는 된다. 오류는 나지 않는다.</div></div>
+
+        <h3>3. handle에서 세 메시지를 받는다</h3>
+        <div class="prose"><p>logic thread의 <code>handle</code>이 메시지를 하나씩 꺼내 앱 상태를 바꾸고, 처리했으면 <code>true</code>를 돌려준다. 다음 <code>make_frame()</code>이 바뀐 값으로 테이블을 처음부터 다시 짓는다.</p></div>
+<div class="code" data-lang="cpp" data-label="handle의 세 갈래 (직접 작성)" data-compile="pre-min-types"><script type="text/plain">
+// logic thread의 handle 갈래다. 0 아래만 여기서 막는다. 최대치 쪽은 arrange가 그림을 위해 다듬는다 (앱 값은 그대로다).
+bool handle(files_state& state, const luil::app_message& message)
+{
+    if (const auto* const cursor { message.get<file_cursor_intent>() }; cursor != nullptr)
+    {
+        state.cursor = cursor->key;
+        return true;
+    }
+    if (const auto* const scroll { message.get<file_scroll_intent>() }; scroll != nullptr)
+    {
+        state.scroll_y = std::max(0.0f, state.scroll_y + scroll->delta);
+        return true;
+    }
+    if (const auto* const scroll { message.get<file_scroll_x_intent>() }; scroll != nullptr)
+    {
+        state.scroll_x = std::max(0.0f, state.scroll_x + scroll->delta);
+        return true;
+    }
+    return false;
+}
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>커서는 메시지가 실어 온 키를 그대로 받아 적는다.</li>
+            <li>두 스크롤 값은 변화량을 더하고 0 아래만 막는다. 위쪽 한계는 앱이 모른다. 테이블이 레이아웃마다 범위 안으로 다듬어 그리고, 앱 값은 그대로 둔다. 스크롤바를 끝 너머로 끌었을 때 값이 쌓이는 문제와 되돌리는 법은 <a class="xref" href="g-table-hscroll.html">테이블 가로 스크롤 달기</a>에서 다룬다.</li>
+            <li>factory(<code>rows.move</code>·<code>rows.scroll</code>·<code>scroll_horizontal</code>)는 input thread에서 불리고 메시지만 만든다. 앱 상태를 고치지 않고, 상태를 참조로 잡지도 않는다. 위의 factory 람다가 아무것도 잡지 않는 까닭이다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head">
+          <h2>결과 확인</h2>
+          <p class="lede">이 예제는 공개 헤더에 대고 컴파일해 확인했다. 돌려 본 것은 아니고, 아래 동작은 테이블의 테스트가 잠근 것이다.</p>
+        </header>
+        <div class="prose">
+          <p>예제 앱을 직접 실행해 확인하지는 않았다. 직접 돌릴 때는 다음을 본다.</p>
+          <ul>
+            <li>Tab을 한 번 누르면 포커스가 테이블 본문(<code>ui_element_kind::virtual_list</code>, owner는 <code>files</code>)에 선다. 머리글·경계 핸들·스크롤바는 Tab 자리가 아니다.</li>
+            <li>→를 누르면 가로 위치가 한 번에 48 논리 픽셀(<code>table_key_scroll_step</code>)씩 간다. 이미 왼쪽 끝이면 ←는 메시지 없이 키만 삼킨다. ↓는 여전히 본문의 것이라 <code class="free">file_cursor_intent</code>를 낸다.</li>
+            <li>열 폭의 합이 창보다 넓으면 가로 스크롤바가 서고, 창에 들어가면 사라진다. 스크롤바가 서면 그 높이만큼 본문이 줄어 마지막 행이 스크롤바 밑에 숨지 않는다.</li>
+          </ul>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/table_element_tests.cpp:530-547" data-path="tests/table_element_tests.cpp" data-start="530"><script type="text/plain">
+TEST_CASE("Left and right scroll the table sideways once the body leaves them", "[ui][table][keys]")
+{
+    luil::interaction_controller controller {};
+    controller.set_tree(published(make_config()));
+    static_cast<void>(controller.process(luil::key_pressed_event { luil::key_code::tab, false, false, false, false, at(0) }));
+    REQUIRE(controller.snapshot().focused == luil::ui_element_id { luil::ui_element_kind::virtual_list, u8"files" });
+
+    const auto right { controller.process(luil::key_pressed_event { luil::key_code::arrow_right, false, false, false, false, at(10) }) };
+    REQUIRE(message_at<scroll_x_intent>(right, 0) != nullptr);
+    REQUIRE(message_at<scroll_x_intent>(right, 0)->delta == luil::table_key_scroll_step);
+
+    // 이미 왼쪽 끝이라 ←는 키만 삼킨다.
+    REQUIRE(controller.process(luil::key_pressed_event { luil::key_code::arrow_left, false, false, false, false, at(20) }).empty());
+
+    // ↓는 여전히 본문의 것이다.
+    const auto down { controller.process(luil::key_pressed_event { luil::key_code::arrow_down, false, false, false, false, at(30) }) };
+    REQUIRE(message_at<move_intent>(down, 0) != nullptr);
+}
+</script></div>
+        <div class="prose">
+          <p>범위 다듬기도 테스트가 잠근다. 열 폭의 합이 320이고 테이블 폭이 200이며 행이 넘쳐 세로 스크롤바(16)가 서는 설정에서, 앱이 <code>scroll_x</code>로 1000을 줘도 <code>scroll_x()</code>는 136(= 320 − 184)이다. "A table clamps its horizontal scroll and only realises the visible rows"(<code>tests/table_element_tests.cpp</code>)가 그것이다.</p>
+          <p>키가 먹지 않거나, 첫 열에만 텍스트가 보이거나, 넘친 열이 잘리고 가로 스크롤바가 없으면 <a class="xref" href="c-table.html#troubleshooting">테이블의 문제 해결 탭</a>을 본다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head">
+          <h2>다음에 볼 것</h2>
+          <p class="lede">이 테이블에 머리글의 일을 하나씩 더한다. 한꺼번에 단 모습은 작업대 가이드에 있다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="g-table-workbench.html">실제 앱의 테이블 한 벌 만들기</a> — 정렬·열 폭·열 순서·체크·여러 행 선택을 한 <code>table_config</code>에 모두 단 예.</li>
+            <li><a class="xref" href="g-table-sort.html">테이블 머리글을 눌러 정렬하기</a> — <code>sort_request</code>를 받아 행의 순서를 앱이 다시 정한다.</li>
+            <li><a class="xref" href="g-table-resize.html">테이블 열 폭을 드래그로 바꾸기</a> · <a class="xref" href="g-table-reorder.html">테이블 머리글을 드래그해 열 순서 바꾸기</a> — 폭과 순서도 앱 상태다.</li>
+            <li><a class="xref" href="g-table-hscroll.html">테이블 가로 스크롤 달기</a> — 두 스크롤바가 정해지는 순서와 다듬은 값 되돌리기.</li>
+            <li><a class="xref" href="c-table.html#config">테이블의 설정</a> · <a class="xref" href="c-table.html#events">이벤트</a> · <a class="xref" href="c-table.html#keyboard">키보드·접근성</a> — 설정 필드, 메시지가 나가는 자리, 키 표.</li>
+            <li><a class="xref" href="c-virtual-list.html#config">가상 리스트의 설정</a> — <code>rows</code>가 곧 <code>virtual_list_config</code>다. 행을 눌러 고르는 <code>select</code>와 <code>pick</code>은 여기에 있다.</li>
+          </ul>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

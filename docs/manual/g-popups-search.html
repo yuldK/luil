@@ -1,0 +1,480 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>검색 칸이 있는 드롭다운 만들기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — 드롭다운 목록 popup 안에 텍스트 칸을 두고 친 글로 메뉴를 좁힌다. popup은 키보드 포커스를 받지 못하지만 앵커 창의 IME session이 검색 칸을 대신 봐서 한글 조합도 된다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-popups-search">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>검색 칸이 있는 드롭다운 만들기</h1>
+      <p class="summary">값이 많은 드롭다운의 목록 위에 검색 칸을 두고, 친 글로 메뉴를 좁힌다. popup은 키보드 포커스를 받지 못하지만 앵커 창의 IME session이 popup 안의 텍스트 칸을 대신 봐서 한글 조합까지 된다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-dropdown.html">드롭다운</a> · <a class="xref" href="c-popup.html">팝업</a> · <a class="xref" href="c-menu.html">메뉴</a> · <a class="xref" href="c-text-input.html">한 줄 입력</a></dd></div>
+        <div><dt>예제 소스</dt><dd><code>examples/demo/popups_page.cpp</code> · <code>examples/demo/popups_page.h</code> · <code>examples/demo/common.cpp</code> · <code>examples/demo/text_targets.h</code></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="g-popups-dropdown.html">드롭다운 만들기</a> · <a class="xref" href="g-text-input-single.html">한 줄 입력 칸과 폼 만들기</a></dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head">
+          <h2>만들 것</h2>
+          <p class="lede">데모의 "문서 표시 방식" 칸이다. 누르면 칸 아래에 "검색" 칸과 메뉴가 한 popup으로 뜨고, 글을 치면 메뉴가 좁혀진다.</p>
+        </header>
+        <div class="prose">
+          <p>popup의 위쪽에 "검색" 칸이 서고 그 아래에 값 메뉴가 선다. 글을 치면 이름에 그 글이 든 항목만 남는다. 남는 것이 없으면 눌리지 않는 "일치하는 항목 없음" 한 줄을 보인다. 한글을 조합하는 중에도 보이는 글자로 좁히되, 조합 중인 중간 글자가 아무것도 맞히지 못하면 확정된 글로 물러서서 목록이 사라졌다 나타나지 않는다.</p>
+          <p>다른 창을 잠깐 보거나 창을 옮겨도 popup과 검색어가 남고, 목록 밖을 누르거나 Esc를 치거나 휠을 돌리면 닫힌다. 데모의 값은 "자세히"와 "간결하게" 둘이지만 구조는 값이 많을 때를 위한 것이다.</p>
+        </div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>사용자가 한 일</th><th>앱에 오는 메시지</th><th>앱이 할 일</th></tr></thead>
+            <tbody>
+              <tr><td>칸을 누름</td><td><code>dropdown_toggle_intent { open }</code></td><td>열 때 popup의 임자를 바꾸고 검색어를 비운다. 닫을 때도 비운다</td></tr>
+              <tr><td>검색 칸에 글을 침</td><td>편집 요청(<code>edit_intent</code>). 대상은 검색 칸의 target이다</td><td>검색 칸의 초안에 적용한다</td></tr>
+              <tr><td>한글을 조합함</td><td>조합 이벤트(<code>composition_intent</code>)</td><td>조합 상태를 든다. 끝나면 비운다</td></tr>
+              <tr><td>항목을 고름</td><td><code>dropdown_select_intent { 값 }</code></td><td>값을 바꾸고 닫는다</td></tr>
+              <tr><td>창 이동 · 활성 전환</td><td>없다 (<code>dismiss</code>가 빈 액션을 돌려준다)</td><td>popup이 남는다</td></tr>
+              <tr><td>목록 밖 누름 · Esc · 휠 · 창 크기 변경</td><td><code>dropdown_toggle_intent { false }</code></td><td>닫는다</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head">
+          <h2>준비할 것</h2>
+          <p class="lede">드롭다운 한 칸, 텍스트 칸을 세우는 한 벌, 그리고 popup 안의 칸도 여느 텍스트 칸과 같다는 것이 필요하다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="g-popups-dropdown.html">드롭다운 만들기</a>를 먼저 끝낸다. 닫힌 칸, 열림 메시지, 목록 popup을 frame에 싣는 길이 같다.</li>
+            <li>검색 칸은 일반 텍스트 칸이다. kind와 target, 편집·조합 메시지, 정책의 <code>text_target_of</code>, 초안을 앱이 드는 것은 <a class="xref" href="g-text-input-single.html">한 줄 입력 칸과 폼 만들기</a>와 같다. popup이라고 다른 경로가 아니다.</li>
+            <li>앱 상태에 검색 칸의 초안(<code>text_edit_state</code>)과 조합 이벤트를 둔다. 떠 있는 popup의 임자도 하나만 든다.</li>
+            <li>어느 항목이 맞는지는 앱의 규칙이다. 이 예는 이름에 그 글이 들어 있으면 맞는다.</li>
+            <li>popup 안의 칸을 누르면 <strong>논리 포커스</strong>만 그 popup으로 가고 물리 키보드 포커스는 앵커 창에 남는다. 플랫폼마다 IME가 붙는 방식이 다르다 (<a class="xref" href="c-popup.html#platforms">팝업의 플랫폼 탭</a>).</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head">
+          <h2>단계</h2>
+          <p class="lede">상태를 정하고, 칸과 편집 메시지를 받고, 메뉴를 좁히고, 검색 칸과 메뉴를 한 tree로 쌓아 popup으로 싣는다.</p>
+        </header>
+
+        <h3>1. 메시지와 앱 상태를 정한다</h3>
+        <div class="prose"><p>드롭다운의 메시지는 열림(절대 상태)과 고름 둘이다. 검색 칸의 초안과 조합은 여느 텍스트 칸처럼 앱이 든다. 떠 있는 popup의 임자(<code class="free">open_popup_</code>)는 문자열 하나라서, popup 둘이 함께 열릴 수 없다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/popups_page.h:32-40" data-path="examples/demo/popups_page.h" data-start="32"><script type="text/plain">
+    struct dropdown_toggle_intent
+    {
+        bool open { false };
+    };
+
+    struct dropdown_select_intent
+    {
+        std::u8string value {};
+    };
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/popups_page.h:214-219" data-path="examples/demo/popups_page.h" data-start="214"><script type="text/plain">
+        // 드롭다운 popup 안 검색 칸의 상태다.
+        // 여느 텍스트 칸과 똑같이 앱이 들고 있다 — popup이라고 다르지 않다.
+        luil::text::text_edit_state search_ {};
+        std::optional<luil::text_composition_event> composition_ {};
+        // 떠 있는 popup을 연 필드의 owner다 ("presentation"·"card"·"save"·"send"). 비어 있으면 없다.
+        std::u8string open_popup_ {};
+</script></div>
+
+        <h3>2. 닫힌 칸을 짓는다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/popups_page.cpp:475-484" data-path="examples/demo/popups_page.cpp" data-start="475"><script type="text/plain">
+        luil::dropdown_config dropdown {};
+        dropdown.owner = u8"presentation";
+        dropdown.text = presentation_;
+        dropdown.open = open_popup_ == u8"presentation";
+        dropdown.set_open = [](const bool open) { return luil::make_app_action(dropdown_toggle_intent { open }); };
+        auto field { std::make_unique<luil::dropdown_element>(std::move(dropdown)) };
+        field->set_access_name(u8"문서 표시 방식");
+        dropdown_ = field.get();
+        page.add(make_label({ kind_text, u8"presentation-label" }, u8"문서 표시 방식 (검색 가능)", 15.0f, luil::label_color_role::primary), 28.0f);
+        page.add(std::move(field), luil::dropdown_height);
+</script></div>
+        <div class="prose"><p>닫힌 칸은 앞 가이드와 같다. 열림은 임자가 이 칸인지(<code>open_popup_ == u8"presentation"</code>)로 정하고, <code>set_open</code>은 열림 메시지를 낸다. 칸의 포인터(<code class="free">dropdown_</code>)는 같은 frame에서 popup 자리를 재는 데만 쓴다.</p></div>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl"><code>set_access_name</code>은 드롭다운의 이름이 되지 않는다</span>코드에서 확인한 동작이다. 드롭다운의 접근 정보는 이름에 <code>placeholder</code>만 쓰고, 요소에 건 접근 이름을 덧입히지 않는다. 이 데모는 <code>placeholder</code>가 비어 있어 이름 없는 콤보 상자로 읽힌다. 보조 기술이 읽을 이름은 <code>placeholder</code>에 둔다.</div></div>
+
+        <h3>3. 열기·고르기를 받고 검색어를 비운다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/popups_page.cpp:253-267" data-path="examples/demo/popups_page.cpp" data-start="253"><script type="text/plain">
+        if (const auto* const toggle { message.get<dropdown_toggle_intent>() }; toggle != nullptr)
+        {
+            // 한 번에 하나만 띄운다. 다른 popup이 떠 있으면 이 열기가 그것을 대신한다.
+            if (toggle->open)
+                show_popup(u8"presentation");
+            else
+                close_popup(u8"presentation");
+            return true;
+        }
+        if (const auto* const select { message.get<dropdown_select_intent>() }; select != nullptr)
+        {
+            presentation_ = select->value;
+            close_popup(u8"presentation");
+            return true;
+        }
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/popups_page.cpp:152-170" data-path="examples/demo/popups_page.cpp" data-start="152"><script type="text/plain">
+    void popups_page::show_popup(std::u8string owner)
+    {
+        if (open_popup_ != owner)
+        {
+            // 색 칸 popup이 열린 채 다른 임자로 바뀌면 바깥 누름 닫기가 이미 임자를 바꾼 뒤에 와 16진 초안을 확정할 길이
+            // 없다. 임자가 바뀌는 자리에서 초안을 확정해 닫는 길마다 같은 값이 남는다.
+            if (open_popup_ == color_owner)
+                commit_color_hex();
+            search_ = {};
+            composition_.reset();
+        }
+        open_popup_ = std::move(owner);
+    }
+
+    void popups_page::close_popup(const std::u8string_view owner)
+    {
+        if (open_popup_ == owner)
+            show_popup({});
+    }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>한 번에 하나만 띄운다. 다른 popup이 떠 있으면 이 열기가 그 자리를 대신한다 (<code class="free">show_popup</code>).</li>
+            <li>임자가 바뀌는 자리에서 검색 초안과 조합 상태를 비운다. 그래서 popup을 열 때마다 빈 검색 칸으로 시작하고, 닫을 때도 남지 않는다.</li>
+          </ul>
+        </div>
+
+        <h3>4. 검색 칸을 텍스트 칸으로 등록하고 편집을 받는다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/text_targets.h:38-41" data-path="examples/demo/text_targets.h" data-start="38"><script type="text/plain">
+        // popup 안의 검색 칸도 여느 텍스트 칸과 같이 등록한다.
+        // popup이라고 다른 경로가 아니다 (popup-ime-design.md).
+        if (kind == kind_dropdown_search_input)
+            return target_dropdown_search;
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/popups_page.cpp:416-417,424-430,437-446" data-path="examples/demo/popups_page.cpp" data-start="416"><script type="text/plain">
+        if (const auto* const edit { message.get<edit_intent>() }; edit != nullptr)
+        {
+⋯@424
+            if (edit->request.target != target_dropdown_search)
+                return false;
+            luil::apply_text_edit(search_, edit->request);
+            return true;
+        }
+        if (const auto* const composition { message.get<composition_intent>() }; composition != nullptr)
+        {
+⋯@437
+                return true;
+            }
+            if (composition->event.target != target_dropdown_search)
+                return false;
+            if (composition->event.composing)
+                composition_ = composition->event;
+            else
+                composition_.reset();
+            return true;
+        }
+</script></div>
+        <div class="prose">
+          <p>정책의 <code>text_target_of</code>에 검색 칸의 kind를 등록하면, 편집·조합 메시지가 여느 텍스트 칸처럼 그 대상을 달고 온다. <code>handle</code>은 대상이 검색 칸의 것일 때만 초안과 조합 상태를 고치고, 다른 대상이면 <code>false</code>를 돌려 이 페이지가 처리하지 않았다고 답한다. 조합 이벤트는 끝나면(<code>composing</code>이 거짓) 상태를 비운다.</p>
+        </div>
+
+        <h3>5. 검색어로 메뉴를 좁힌다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/common.cpp:242-270" data-path="examples/demo/common.cpp" data-start="242"><script type="text/plain">
+    std::vector<luil::menu_item_config> narrow_menu_items(std::vector<luil::menu_item_config> items, const luil::text_input_view& search)
+    {
+        // 이 앱의 매칭 정책이다: 이름에 그 글이 들어 있으면 맞다.
+        // 빈 질의는 전부 통과시킨다.
+        const auto matches = [](const std::u8string_view label, const std::u8string_view query) { return query.empty() || label.find(query) != std::u8string_view::npos; };
+        // 그 질의로 맞는 것이 하나라도 있는지만 답한다.
+        // 조합 중인 글자를 어떻게 다룰지는 라이브러리가 이 답으로 정한다.
+        const auto any_match = [&items, &matches](const std::u8string_view candidate) {
+            for (const luil::menu_item_config& item : items)
+                if (matches(item.label, candidate))
+                    return true;
+            return false;
+        };
+        const std::u8string_view query { luil::search_query(search, any_match) };
+
+        std::vector<luil::menu_item_config> narrowed {};
+        for (luil::menu_item_config& item : items)
+            if (matches(item.label, query))
+                narrowed.push_back(std::move(item));
+        if (narrowed.empty())
+        {
+            luil::menu_item_config empty {};
+            empty.key = u8"none";
+            empty.label = u8"일치하는 항목 없음";
+            empty.enabled = false;
+            narrowed.push_back(std::move(empty));
+        }
+        return narrowed;
+    }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>무엇이 맞는지는 앱이 정한다. 이 앱은 이름에 그 글이 든 항목이 맞고, 빈 질의는 전부 통과시킨다. 대소문자 무시나 초성 검색 같은 규칙도 여기에 둔다.</li>
+            <li><code>search_query</code>가 조합 중인 글자를 어떻게 다룰지 정한다. 조합을 넣은 글(<code>displayed_text</code>)로 먼저 찾고, 맞는 것이 하나도 없으면 조합 중인 글자를 뺀 확정 글로 물러선다. "토ㅅ"처럼 아직 어디에도 없는 중간 단계에서 목록이 사라졌다 나타나지 않는다. 확정된 글이 비어 있으면 물러서지 않는다. 빈 질의는 좁히기가 아니라 "전부"이기 때문이다.</li>
+            <li><code>any_match</code>는 그 질의로 맞는 것이 하나라도 있는지만 답한다.</li>
+            <li>남는 것이 없으면 눌리지 않는 한 줄(<code>enabled = false</code>)로 "없다"를 말한다. 빈 상자를 두지 않는다.</li>
+          </ul>
+        </div>
+
+        <h3>6. 검색 칸과 메뉴를 한 tree로 쌓는다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/common.cpp:236-240" data-path="examples/demo/common.cpp" data-start="236"><script type="text/plain">
+    float search_menu_height(const luil::menu_config& menu) noexcept
+    {
+        // 둘레 여백 두 번 + 검색 칸 + 칸과 메뉴 사이 한 번.
+        return 3.0f * search_menu_padding + search_menu_field_height + luil::menu_element::height_for(menu);
+    }
+</script></div>
+        <div class="code tall" data-lang="cpp" data-src="examples/demo/common.cpp:272-296" data-path="examples/demo/common.cpp" data-start="272"><script type="text/plain">
+    std::shared_ptr<const luil::ui_tree> make_search_menu_tree(
+        luil::menu_config menu, const luil::ui_element_kind search_kind, luil::text_input_view search, std::u8string placeholder, const float width, const float scale)
+    {
+        const float height { search_menu_height(menu) };
+        const float menu_height { luil::menu_element::height_for(menu) };
+        std::u8string owner { menu.owner };
+
+        luil::stack_config config {};
+        config.padding = luil::edge_insets::all(search_menu_padding);
+        config.spacing = search_menu_padding;
+        auto column { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"search-" + owner }, config) };
+        luil::text_input_config search_config {};
+        search_config.placeholder = std::move(placeholder);
+        column->add(std::make_unique<luil::text_input_element>(luil::ui_element_id { search_kind }, std::move(search), std::move(search_config)), search_menu_field_height);
+        column->add(std::make_unique<luil::menu_element>(std::move(menu)), menu_height);
+
+        // popup 창 전체를 칠한다. 메뉴는 자기 배경과 테두리를 그 위에 그린다.
+        luil::panel_config background {};
+        auto panel { std::make_unique<luil::panel_element>(luil::ui_element_id { kind_page_panel, u8"search-" + std::move(owner) }, std::move(background)) };
+        // 여백을 눌러도 아래 element로 새지 않는다 (메뉴와 같은 규칙이다).
+        panel->set_hit_opaque(true);
+        panel->set_content(std::move(column));
+        // root가 자식까지 배치하는 tree라 표준 입구를 쓴다.
+        return std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::move(panel), { 0.0f, 0.0f, width * scale, height * scale }, scale));
+    }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>popup의 높이는 둘레 여백 두 번, 검색 칸(26 논리 픽셀), 칸과 메뉴 사이 여백 한 번에 메뉴 높이를 더한 값이다 (<code class="free">search_menu_height</code>). 여백은 4 논리 픽셀이다.</li>
+            <li>검색 칸은 <code>text_input_element</code>이고 kind를 인자로 받는다. 정책에 등록한 kind와 같아야 편집 요청이 그 대상을 단다.</li>
+            <li>배경 판은 hit를 흡수한다(<code>set_hit_opaque(true)</code>). popup 여백을 눌러도 아래로 새지 않는다.</li>
+            <li>root가 자식까지 레이아웃하는 tree라서 <code>make_arranged_tree</code>로 한 번에 배치한다.</li>
+            <li>메뉴가 열린 동안 ↑/↓/Enter는 메뉴가, ←/→·Ctrl+A 같은 편집 키는 검색 칸이 받는다. 한 줄 검색 칸은 세로 키를 쓰지 않기 때문이다.</li>
+          </ul>
+        </div>
+
+        <h3>7. popup을 싣고, 닫힘 계기마다 가른다</h3>
+        <div class="walk side">
+          <div class="code" data-lang="cpp" data-src="examples/demo/popups_page.cpp:674-714" data-path="examples/demo/popups_page.cpp" data-start="674"><script type="text/plain">
+        if (open_popup_ == u8"presentation" && dropdown_ != nullptr)
+        {
+            const luil::text_input_view search { luil::make_text_input_view(search_, composition_, target_dropdown_search) };
+
+            std::vector<luil::menu_item_config> values {};
+            for (const std::u8string_view value : presentation_values)
+            {
+                luil::menu_item_config item {};
+                item.key = std::u8string { value };
+                item.label = std::u8string { value };
+                if (item.key == presentation_)
+                    item.icon = luil::codicons::icon_check;
+                values.push_back(std::move(item));
+            }
+
+            luil::menu_config menu {};
+            menu.owner = u8"presentation";
+            menu.items = narrow_menu_items(std::move(values), search);
+            menu.select = [](const std::u8string& value) { return luil::make_app_action(dropdown_select_intent { value }); };
+            // 둥근 창에서는 메뉴의 사각 선이 모서리에서 튀어나온다. 경계는 OS 테두리가 긋는다.
+            menu.border = popup_border_ && luil::popup_corner_radius(corner_) <= 0.0f;
+
+            // 칸 바로 아래에 붙인다.
+            const luil::rect_f field { dropdown_->bounds() };
+            luil::win32::ui_popup popup {};
+            popup.id = u8"dropdown";
+            popup.width = dropdown_width;
+            popup.height = search_menu_height(menu);
+            popup.x = field.x / scale;
+            popup.y = (field.y + field.height) / scale + 2.0f;
+            popup.tree = make_search_menu_tree(std::move(menu), kind_dropdown_search_input, search, u8"검색", popup.width, scale);
+            popup.corner = corner_;
+            popup.border = popup_border_;
+            popup.dismiss = [](const luil::win32::popup_dismiss_reason reason) {
+                // 검색 중이던 목록이다 — 계기를 가려서 남는다.
+                if (search_popup_stays(reason))
+                    return luil::input_action {};
+                return luil::make_app_action(dropdown_toggle_intent { false });
+            };
+            popups.push_back(std::move(popup));
+        }
+</script></div>
+          <ol class="walk-steps-src">
+            <li data-lines="676" data-title="검색 칸의 보기">앱이 든 텍스트와 조합 상태로 <code>text_input_view</code>를 만든다. 조합 중인 글자도 보이는 그대로 들어 있다.</li>
+            <li data-lines="678-692" data-title="좁힌 메뉴">값마다 항목을 짓고 고른 값에 체크를 단다. <code>narrow_menu_items</code>가 검색어로 좁힌다.</li>
+            <li data-lines="693-694" data-title="선">둥근 창에서는 메뉴의 사각 선을 끈다. 경계는 OS 테두리가 긋는다.</li>
+            <li data-lines="696-704" data-title="자리와 tree">칸 바로 아래 2 논리 픽셀에 붙인다. tree는 검색 칸 + 메뉴를 쌓은 판이다 (<code>make_search_menu_tree</code>).</li>
+            <li data-lines="705-706" data-title="모서리와 경계">앱이 고른 모서리와 경계를 popup에 건다. 모양은 <a class="xref" href="g-menus-look.html">popup 모양 정하기</a>에 있다.</li>
+            <li data-lines="707-712" data-title="계기마다 가르기">창 이동과 활성 전환에는 빈 액션을 돌려 남는다. 다른 창을 잠깐 본 것으로 치던 검색이 사라지면 안 된다. 남기는 계기는 이 둘뿐이고, 바깥 누름·Esc·휠·창 크기 변경 같은 나머지 계기에는 닫는다.</li>
+          </ol>
+        </div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/common.cpp:222-225" data-path="examples/demo/common.cpp" data-start="222"><script type="text/plain">
+    bool search_popup_stays(const luil::win32::popup_dismiss_reason reason) noexcept
+    {
+        return reason == luil::win32::popup_dismiss_reason::surface_moved || reason == luil::win32::popup_dismiss_reason::activation_changed;
+    }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>빈 액션은 <code>luil::input_action {}</code>이다. <code>luil::app_message {}</code>를 돌려주면 빈 액션이 아니라 메시지 하나로 나가 그 popup을 그 frame에 "닫자고 했다"로 표시하고, Esc라면 키를 삼킨다 (코드에서 확인한 동작).</li>
+            <li>어느 popup도 닫자고 하지 않은 Esc는 삼켜지지 않고 앱의 키 라우팅으로 간다. 남기기로 한 popup이 Esc를 자기 뜻대로 쓰는 길이다.</li>
+          </ul>
+        </div>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">popup이 닫히면 검색 칸의 포커스는 돌아오지 않는다</span>검색 칸을 누르면 논리 포커스가 그 popup으로 간다. popup이 사라지면 그 포커스는 거둬지고 칸으로 돌아오지 않는다 — 코드에서 확인한 동작이다. 되돌리려면 앱이 <code>ui_frame::focus</code>로 요청한다. 같은 데모의 색 칸·날짜 칸이 Esc 닫힘에서 그렇게 한다.</div></div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head">
+          <h2>결과 확인</h2>
+          <p class="lede">조합 중 물러서기, 메뉴 안의 검색 칸이 편집 키를 지키는 것, 계기마다 남기기는 테스트가 잠근다. 데모의 <code>handle</code>은 테스트가 없다.</p>
+        </header>
+        <div class="prose">
+          <p>이 문서를 쓰면서 데모를 실행해 보지는 않았다. 아래 동작은 코드와 테스트에서 확인한 것이다. 직접 돌려 볼 때는 다음을 본다.</p>
+          <ul>
+            <li>"문서 표시 방식" 칸을 누르면 칸 아래에 검색 칸과 메뉴가 뜬다. 글을 치면 이름에 그 글이 든 항목만 남고, 맞는 것이 없으면 "일치하는 항목 없음"이 한 줄 선다.</li>
+            <li>한글을 조합하는 동안 중간 글자가 어디에도 없어도 목록이 비지 않는다.</li>
+            <li>↑/↓/Enter는 메뉴를, ←/→와 Ctrl+A는 검색 칸을 움직인다.</li>
+            <li>다른 창을 잠깐 눌렀다 돌아와도 popup과 검색어가 남는다. 목록 밖을 누르거나 Esc를 치면 닫히고, 다시 열면 검색 칸이 비어 있다.</li>
+          </ul>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/ui_interaction_tests.cpp:1623-1661" data-path="tests/ui_interaction_tests.cpp" data-start="1623"><script type="text/plain">
+TEST_CASE("Incremental search falls back to the settled text when a composing step matches nothing", "[ui][interaction][text]")
+{
+    // "토스트"를 찾는 목록이다. 이 test의 매칭 정책은 부분 일치다.
+    const auto any_match = [](const std::u8string_view query) { return std::u8string_view { u8"토스트 보내기" }.find(query) != std::u8string_view::npos; };
+
+    luil::text::text_edit_state state {};
+    luil::text_composition_event event {};
+    event.target = query_target;
+    event.composing = true;
+
+    // 첫 글자를 조합하는 중이다. 확정된 글이 없으므로 물러서지 않는다.
+    //  - 빈 질의로 물러서면 좁히기가 아니라 목록 전체가 되살아난다.
+    event.text = u8"ㅌ";
+    const luil::text_input_view first { luil::make_text_input_view(state, event, query_target) };
+    REQUIRE(luil::search_query(first, any_match) == u8"ㅌ");
+
+    // 맞는 조합 단계는 그대로 쓴다.
+    event.text = u8"토";
+    const luil::text_input_view matching { luil::make_text_input_view(state, event, query_target) };
+    REQUIRE(luil::search_query(matching, any_match) == u8"토");
+
+    // "토"가 확정된 뒤 "스"를 조합하는 중이다.
+    // "토ㅅ"은 어디에도 없지만 목록이 사라지지 않도록 "토"로 물러선다.
+    state.text = u8"토";
+    state.caret = state.text.size();
+    state.anchor = state.caret;
+    event.text = u8"토ㅅ";
+    const luil::text_input_view middle { luil::make_text_input_view(state, event, query_target) };
+    REQUIRE(luil::search_query(middle, any_match) == u8"토");
+
+    // 다음 단계가 다시 맞으면 좁은 쪽으로 돌아온다.
+    event.text = u8"토스";
+    const luil::text_input_view narrower { luil::make_text_input_view(state, event, query_target) };
+    REQUIRE(luil::search_query(narrower, any_match) == u8"토스");
+
+    // 조합이 아니면 확정된 글 하나뿐이라 물러설 것이 없다.
+    const luil::text_input_view settled { luil::make_text_input_view(state, std::nullopt, query_target) };
+    REQUIRE(luil::search_query(settled, any_match) == u8"토");
+}
+</script></div>
+        <div class="prose"><p>이 테스트는 조합 첫 글자("ㅌ")는 확정 글이 비어 있어 물러서지 않고, "토" 뒤에 "ㅅ"을 조합하는 중간 단계는 "토"로 물러서며, 다음 단계("토스")가 맞으면 다시 좁은 쪽으로 돌아오는 것을 잠근다.</p></div>
+        <div class="code" data-lang="cpp" data-src="tests/ui_interaction_tests.cpp:1663-1665,1704-1720" data-path="tests/ui_interaction_tests.cpp" data-start="1663"><script type="text/plain">
+TEST_CASE("A search field inside an open menu keeps the editing keys", "[ui][interaction][popup]")
+{
+    // 검색 칸이 달린 메뉴다: 같은 popup tree에 텍스트 박스와 메뉴가 함께 있다.
+⋯@1704
+    // 초점이 생겨도 ↑/↓는 여전히 메뉴가 갖는다 — 한 줄 검색 칸은 세로 키를 쓰지 않는다.
+    static_cast<void>(controller.process(luil::key_pressed_event { luil::key_code::arrow_down }));
+    REQUIRE(controller.snapshot().menu_highlight == second_item);
+
+    // 메뉴가 갖지 않는 편집 키는 그 안의 텍스트 박스로 간다.
+    // 메뉴가 전부 삼키면 검색 칸에서 caret을 옮길 수도, 고를 수도 없다.
+    policy.edit_count = 0;
+    static_cast<void>(controller.process(luil::key_pressed_event { luil::key_code::arrow_left }));
+    REQUIRE(policy.edit_count == 1);
+    REQUIRE(policy.last_edit.target == query_target);
+    REQUIRE(policy.last_edit.command == luil::text::text_edit_command::move_left);
+
+    luil::key_pressed_event select_all { luil::key_code::key_a };
+    select_all.control = true;
+    static_cast<void>(controller.process(select_all));
+    REQUIRE(policy.last_edit.command == luil::text::text_edit_command::select_all);
+}
+</script></div>
+        <div class="code" data-lang="cpp" data-src="tests/popup_dismiss_tests.cpp:58-76" data-path="tests/popup_dismiss_tests.cpp" data-start="58"><script type="text/plain">
+TEST_CASE("An empty action keeps the popup open for that reason", "[win32][popup]")
+{
+    // 계기마다 갈리는 popup이다: 창이 움직여도 남고, 밖을 누르면 닫는다.
+    std::vector<popup_dismiss_reason> asked {};
+    const auto dismiss = [&asked](const popup_dismiss_reason reason) {
+        asked.push_back(reason);
+        if (reason == popup_dismiss_reason::surface_moved)
+            return luil::input_action {};
+        return luil::make_app_action(fake_intent { u8"close" });
+    };
+
+    bool requested { false };
+    REQUIRE(take_popup_dismiss_action(dismiss, requested, popup_dismiss_reason::surface_moved).has_value() == false);
+    // 낸 것이 없으므로 표식이 서지 않는다 — 같은 frame의 다음 계기를 막지 않는다.
+    REQUIRE(requested == false);
+    REQUIRE(take_popup_dismiss_action(dismiss, requested, popup_dismiss_reason::pointer_press_outside).has_value());
+    REQUIRE(requested);
+    REQUIRE(asked == std::vector<popup_dismiss_reason> { popup_dismiss_reason::surface_moved, popup_dismiss_reason::pointer_press_outside });
+}
+</script></div>
+        <div class="prose">
+          <p>첫 테스트는 검색 칸을 누른 뒤에도 ↑/↓가 메뉴의 것이고 편집 키는 칸의 것임을, 둘째 테스트는 빈 액션을 낸 계기에는 popup이 남고 표식도 서지 않아 같은 frame의 다음 계기를 막지 않음을 잠근다. 검색 칸에 글이 들어가지 않거나, 닫힌 뒤 Tab이 처음부터 도는 문제는 <a class="xref" href="c-popup.html#troubleshooting">팝업의 문제 해결 탭</a>을 본다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head">
+          <h2>다음에 볼 것</h2>
+          <p class="lede">여는 키와 자리 규칙, 텍스트 칸과 메뉴의 상세로 이어진다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="g-popups-keys.html">드롭다운에 여는 키와 포커스 떠남 닫기 달기</a> — Alt+↓·F4로 열고 포커스가 떠나면 닫는다.</li>
+            <li><a class="xref" href="g-popups-place.html">필드 아래 popup 자리 정하기</a> — 이 예처럼 손으로 놓은 자리를 규칙 함수로 바꾼다.</li>
+            <li><a class="xref" href="g-menus-below.html">필드 아래에 붙는 메뉴 만들기</a> — 검색 칸이 없는 메뉴를 <code>make_menu_popup</code>으로 놓는다.</li>
+            <li><a class="xref" href="c-dropdown.html#troubleshooting">드롭다운의 문제 해결</a> · <a class="xref" href="c-popup.html#keyboard">팝업의 키보드·접근성</a> — 이름 없는 콤보 상자, popup 안 칸의 포커스와 IME.</li>
+            <li><a class="xref" href="c-command-palette.html">커맨드 팔레트</a> — 같은 <code>search_query</code> 규칙으로 명령을 거른다.</li>
+          </ul>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

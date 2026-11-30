@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>클립보드로 이미지 복사하고 붙이기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — 복사·붙여넣기 버튼으로 이미지를 클립보드에 넣고 꺼내는 법. 요청은 logic thread가 짓고 host에 넣고, 클립보드는 UI thread가 열고, 답은 앱 메시지로 싸서 logic thread에서 decode_clipboard_image로 푼다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-media-clipboard">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>클립보드로 이미지 복사하고 붙이기</h1>
+      <p class="summary">복사 버튼과 붙여넣기 버튼 둘로 이미지를 클립보드에 넣고 꺼낸다. 클립보드는 UI thread의 몫이고 이미지는 앱 상태라서, 요청을 짓고 답을 푸는 것은 logic thread가, 클립보드를 여는 것은 UI thread가 한다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-image.html">이미지</a> · <a class="xref" href="c-button.html">버튼</a></dd></div>
+        <div><dt>예제 소스</dt><dd><code>examples/demo/images_page.cpp</code> · <code>examples/demo/images_page.h</code> · <code>examples/demo_main.cpp</code> · <code>examples/mobile_demo/main.cpp</code></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="g-media-image.html">이미지 읽어 그리기</a> · <a class="xref" href="messaging.html">스레드 경계 메시징</a></dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head">
+          <h2>만들 것</h2>
+          <p class="lede">열어 둔 이미지를 클립보드에 넣는 버튼과, 클립보드의 이미지를 꺼내 칸에 세우는 버튼이다.</p>
+        </header>
+        <div class="prose">
+          <p>복사 버튼을 누르면 열어 둔 이미지가 글(파일 이름), 이미지, PNG와 함께 한 클립에 들어간다. 붙여넣기 버튼을 누르면 클립보드의 이미지가 미리 보기 칸에 서고, 크기와 형식(PNG나 DIB)이 결과 줄에 적힌다. 이미지가 없거나 너무 크거나 풀지 못한 경우도 결과 줄이 갈라 적는다.</p>
+          <p>버튼이 클립보드 이미지 요청을 직접 내지는 못한다. 요청 형식(<code>clipboard_data_copy_request</code>·<code>clipboard_data_paste_request</code>)이 <code>input_action</code>에 없기 때문이다. 데스크톱 데모는 버튼이 앱 메시지를 내고, logic thread가 요청을 host에 넣는 한 단계를 돈다. 복사는 세 걸음이다.</p>
+        </div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>순서</th><th>누가</th><th>하는 일</th></tr></thead>
+            <tbody>
+              <tr><td>1</td><td>사용자</td><td>"그림 복사" 버튼을 누른다. 버튼은 앱 메시지를 낸다.</td></tr>
+              <tr><td>2</td><td>logic thread</td><td>앱 상태의 이미지로 <code>clipboard_data_copy_request</code>를 짓고(필요하면 <code>encode_png</code>로 지은 PNG도) <code>app_host::post_clipboard_request</code>에 넣는다.</td></tr>
+              <tr><td>3</td><td>UI thread</td><td>요청을 한 클립에 넣는다. 넣은 결과는 앱에 돌아오지 않는다.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose"><p>붙이기는 네 걸음이다. 클립보드를 여는 것은 UI thread지만, 큰 이미지를 푸는 데 수십 ms가 걸리므로 푸는 것은 logic thread로 돌려보낸다.</p></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>순서</th><th>누가</th><th>하는 일</th></tr></thead>
+            <tbody>
+              <tr><td>1</td><td>사용자</td><td>"그림 붙여넣기" 버튼을 누른다. 버튼은 앱 메시지를 낸다.</td></tr>
+              <tr><td>2</td><td>logic thread</td><td><code>app_host::post_clipboard_request</code>에 <code>clipboard_data_paste_request</code>를 넣는다. <code>tag</code>로 누가 청했는지 적는다.</td></tr>
+              <tr><td>3</td><td>UI thread</td><td>클립보드를 한 번 열어 텍스트·이미지·번호를 읽고 <code>make_clipboard_data_message</code>로 앱 메시지를 짓는다. 이미지가 없어도, 읽지 못해도 답은 온다.</td></tr>
+              <tr><td>4</td><td>logic thread</td><td><code>decode_clipboard_image</code>로 푼다. 파일 바이트는 디코더로, DIB는 코덱 없이 옮긴다.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head">
+          <h2>준비할 것</h2>
+          <p class="lede">logic thread가 host를 쥐고 있어야 하고, delegate 훅과 앱 상태를 정해 둔다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><strong>헤더.</strong> 요청·답 형식은 <code>luil/ui/ui_events.h</code>, 푸는 함수는 <code>luil/ui/clipboard_image.h</code>, PNG를 짓는 함수는 <code>luil/ui/image_encode.h</code>, 요청을 넣는 <code>app_host</code>는 <code>luil/app/app_host.h</code>, 답을 받는 훅은 <code>luil/app/app_delegate.h</code>에 있다.</li>
+            <li><strong>host를 logic thread가 알아야 한다.</strong> <code>post_clipboard_request</code>는 <code>app_host</code>의 함수이고 어느 thread에서 불러도 된다. 앱 코드가 host를 쥐려면 창과 host가 준비된 직후 불리는 delegate의 <code>on_started</code>에서 받아 둔다. 데스크톱 데모는 그 포인터를 <code>std::atomic</code>에 담고(<code>examples/demo_main.cpp:325-329</code>, <code>:1480-1482</code>), 모바일 데모는 host 포인터를 앱 메시지(<code>clipboard_host_intent</code>)로 logic thread에 보낸다(<code>examples/mobile_demo/app.h:51-54</code>). host는 logic thread보다 오래 산다.</li>
+            <li><strong>delegate 훅.</strong> 답을 받는 <code>make_clipboard_data_message</code>는 꼭 재정의한다. 클립보드가 바뀐 것을 알고 싶으면 <code>make_clipboard_changed_message</code>도 재정의한다(7단계).</li>
+            <li><strong>앱 상태.</strong> 복사할 이미지(열어 둔 것), 붙인 결과를 적을 텍스트, 선택으로 <code>clipboard_change::has_image</code>를 담을 자리다.</li>
+            <li><strong>플랫폼.</strong> Android는 클립보드에 이미지를 넣지 못한다(읽기는 된다). 그 판단은 <code>ui_platform_capabilities::clipboard_image_copy</code>이고, 복사 버튼은 이 값으로 끈다. 플랫폼별 표는 <a class="xref" href="c-image.html#platforms">이미지의 플랫폼 탭</a>에 있다.</li>
+            <li><strong>상한.</strong> 클립보드의 이미지 한 덩이는 256 MiB(<code>max_clipboard_image_bytes</code>)까지다. 앱이 바꾸는 값이 아니다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head">
+          <h2>단계</h2>
+          <p class="lede">버튼과 메시지를 정하고, 복사 요청을 지어 넣고, 붙이기 요청을 넣고, 답을 싸서 넘기고, logic thread에서 푼다.</p>
+        </header>
+
+        <h3>1. 버튼과 메시지를 정한다</h3>
+        <div class="prose"><p>버튼이 내는 메시지가 셋이다. 복사 요청, 붙이기 요청, 읽은 답이다. 답 메시지는 <code>clipboard_data</code>를 그대로 싣고 온다.</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/images_page.h:34-49" data-path="examples/demo/images_page.h" data-start="34"><script type="text/plain">
+    // 연 그림을 클립보드에 넣는다. 셸이 받아 `make_copy_request`로 요청을 짓고 host에 넣는다 — 클립보드는 UI thread의
+    // 몫이고 이 페이지는 host를 모른다.
+    struct image_clipboard_copy_intent
+    {
+    };
+
+    // 클립보드의 그림을 붙인다. 셸이 받아 `clipboard_data_paste_request`를 넣는다.
+    struct image_clipboard_paste_intent
+    {
+    };
+
+    // 클립보드에서 읽은 답이다 (`app_delegate::make_clipboard_data_message`). 페이지가 logic thread에서 푼다.
+    struct image_clipboard_data_intent
+    {
+        luil::clipboard_data data {};
+    };
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/images_page.cpp:364-372" data-path="examples/demo/images_page.cpp" data-start="364"><script type="text/plain">
+        // 그림을 넣지 못하는 플랫폼이면 단추를 끈다 (`clipboard_image_copy`). 연 그림이 없어도 끈다.
+        const bool can_copy { animation_.valid() && luil::current_ui_platform().capabilities.clipboard_image_copy };
+        auto copy { std::make_unique<luil::text_button_element>(luil::ui_element_id { kind_image_preview, u8"clipboard-copy" }, luil::text_button_config { .text = u8"그림 복사" }) };
+        copy->set_action(luil::ui_trigger::left_click, luil::make_message_action(image_clipboard_copy_intent {}));
+        copy->set_enabled(can_copy);
+        row->add(std::move(copy), clipboard_button_width);
+        auto paste_button { std::make_unique<luil::text_button_element>(luil::ui_element_id { kind_image_preview, u8"clipboard-paste" }, luil::text_button_config { .text = u8"그림 붙여넣기" }) };
+        paste_button->set_action(luil::ui_trigger::left_click, luil::make_message_action(image_clipboard_paste_intent {}));
+        row->add(std::move(paste_button), clipboard_button_width);
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>복사 버튼은 열어 둔 이미지가 없거나 플랫폼이 이미지를 넣지 못하면(<code>clipboard_image_copy</code>가 거짓) 끈다. 눌러도 아무 일도 없는 버튼을 두지 않는다.</li>
+            <li>메시지가 비어 있는 것은 정상이다. 복사 요청은 상태에서 지을 수 있고, 붙이기 요청은 인자가 없다.</li>
+          </ul>
+        </div>
+
+        <h3>2. 복사 요청을 짓는다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/images_page.cpp:295-311" data-path="examples/demo/images_page.cpp" data-start="295"><script type="text/plain">
+    std::optional<luil::clipboard_data_copy_request> images_page::make_copy_request()
+    {
+        if (animation_.valid() == false)
+            return std::nullopt;
+        luil::clipboard_data_copy_request request {};
+        request.text = picture_name_;
+        request.image = animation_.frame_image(0);
+        // PNG는 앱이 고른다. 창 계층은 인코더를 링크하지 않아 `CF_DIBV5`만 짓는다 — 브라우저·문서 편집기는 "PNG"를 먼저 본다.
+        std::u8string error {};
+        request.png = luil::encode_png(request.image, error);
+        if (request.png.empty())
+            clipboard_copy_ = u8"그림 복사: PNG를 짓지 못해 DIB만 보냈다";
+        else
+            clipboard_copy_ = u8"그림 복사: 보냈다 (" + to_u8(request.image.width()) + u8"×" + to_u8(request.image.height()) + u8", PNG "
+                + to_u8(static_cast<int>((request.png.size() + 1023u) / 1024u)) + u8" KB)";
+        return request;
+    }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>clipboard_data_copy_request</code>에 글(<code>text</code>), 이미지(<code>image</code>), 필요하면 PNG(<code>png</code>)를 채운다. 비어 있는 칸의 형식은 넣지 않고, 모두 비면 아무 일도 없다. 하나씩 넣으면 뒤의 것이 앞의 것을 지우므로 한 요청에 담는다.</li>
+            <li>PNG는 앱이 고른다. 창 계층은 인코더를 링크하지 않아 PNG를 싣고 싶은 앱만 logic thread에서 <code>encode_png</code>를 부른다. Windows는 PNG를 주지 않으면 <code>CF_DIBV5</code>만 짓는다. 브라우저와 문서 편집기는 "PNG"를 먼저 보므로 싣는 편이 낫다. <code>png</code>는 앞 8바이트가 PNG 서명이 아니면 버려진다.</li>
+            <li>넣은 결과는 돌아오지 않는다. 데모는 보낸 것(크기와 PNG 용량)을 앱이 직접 상태 줄에 적는다.</li>
+          </ul>
+        </div>
+
+        <h3>3. 요청을 host에 넣는다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:710-718" data-path="examples/demo_main.cpp" data-start="710"><script type="text/plain">
+                // 그림 클립보드다 (image-clipboard-design.md). 클립보드는 UI thread의 몫이라 요청은 host에 넣고, 그림과 PNG는
+                // 앱 상태라 여기(logic thread)서 짓는다. 페이지는 host를 모른다.
+                if (message.get<image_clipboard_copy_intent>() != nullptr)
+                {
+                    if (luil::app_host* const host { host_.load() }; host != nullptr)
+                        if (std::optional<luil::clipboard_data_copy_request> request { images_.make_copy_request() }; request.has_value())
+                            host->post_clipboard_request(std::move(*request));
+                    return;
+                }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>클립보드는 UI thread의 몫이라 요청은 host에 넣는다. 이미지와 PNG는 앱 상태라 이 자리(logic thread)에서 짓는다. 이미지를 든 페이지는 host를 모른다.</li>
+            <li>host가 아직 없으면 요청을 버린다. 위 코드가 <code>host != nullptr</code>를 묻는 까닭이다.</li>
+            <li>플랫폼이 클립보드 길을 꽂지 않았으면(<code>wake_signals::clipboard</code>가 비었다) <code>post_clipboard_request</code>는 아무 일도 하지 않는다.</li>
+          </ul>
+        </div>
+
+        <h3>4. 붙이기 요청을 넣는다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:719-724" data-path="examples/demo_main.cpp" data-start="719"><script type="text/plain">
+                if (message.get<image_clipboard_paste_intent>() != nullptr)
+                {
+                    if (luil::app_host* const host { host_.load() }; host != nullptr)
+                        host->post_clipboard_request(luil::clipboard_data_paste_request {});
+                    return;
+                }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>clipboard_data_paste_request</code>의 <code>tag</code>는 요청을 가르는 앱 정의 표식이다. 답에 그대로 실려 온다. 같은 훅을 여러 페이지가 쓰면 이 표식으로 누가 청한 답인지 가른다(다음 단계).</li>
+            <li>버튼에서 host까지 가는 길은 하나가 더 있다. 모바일 데모는 버튼이 앱 정의 UI 명령(<code>app_ui_command</code>)을 내고, delegate의 <code>execute_app_ui_command</code>가 UI thread에서 요청을 host에 넣는다. 이 길도 같은 답으로 이어진다.</li>
+          </ul>
+        </div>
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/main.cpp:53-58" data-path="examples/mobile_demo/main.cpp" data-start="53"><script type="text/plain">
+        // 기본 페이지의 클립보드 그림 붙여넣기다. 답은 `make_clipboard_data_message`로 온다.
+        void execute_app_ui_command(luil::app_host& host, const luil::app_ui_command& command) override
+        {
+            if (command.command == mobile_demo::command_paste_clipboard_image)
+                host.post_clipboard_request(luil::clipboard_data_paste_request {});
+        }
+</script></div>
+
+        <h3>5. 답을 앱 메시지로 싸서 넘긴다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1558-1564" data-path="examples/demo_main.cpp" data-start="1558"><script type="text/plain">
+            // 클립보드의 글과 그림이다. 이미지 페이지가 받아 logic thread에서 푼다. 서식 글 페이지가 청한 답은 표식으로 가른다.
+            [[nodiscard]] luil::app_message make_clipboard_data_message(const luil::clipboard_data& data) override
+            {
+                if (data.tag == rich_text_clipboard_tag)
+                    return luil::app_message { rich_text_clipboard_intent { data } };
+                return luil::app_message { image_clipboard_data_intent { data } };
+            }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>make_clipboard_data_message</code>는 UI thread에서 불린다. 여기서 이미지를 풀면 UI thread가 멈춘다. 메시지로 싸서 넘기기만 한다.</li>
+            <li><code>clipboard_data::image</code>는 <code>shared_ptr</code>라 앱 메시지로 옮겨도 복사되지 않는다. 256 MiB를 넘으면 비어 있고 <code>image_too_large</code>가 참이다.</li>
+            <li>이미지가 없어도, 읽지 못해도 답은 온다. 빈 메시지를 돌려주면 게시되지 않는다.</li>
+            <li>위 코드는 <code>tag</code>로 서식 있는 글 페이지의 답을 먼저 가르고, 나머지를 이미지 페이지의 메시지로 싼다.</li>
+          </ul>
+        </div>
+
+        <h3>6. logic thread에서 푼다</h3>
+        <div class="code tall" data-lang="cpp" data-src="examples/demo/images_page.cpp:318-355" data-path="examples/demo/images_page.cpp" data-start="318"><script type="text/plain">
+    void images_page::paste(const luil::clipboard_data& data)
+    {
+        if (data.image_too_large)
+        {
+            clipboard_result_ = u8"붙여넣기 결과: 너무 큼";
+            return;
+        }
+        if (data.image_format == luil::clipboard_image_format::none)
+        {
+            clipboard_result_ = u8"붙여넣기 결과: 그림 없음";
+            return;
+        }
+        // 풀기는 logic thread의 몫이다 (decode_image_bytes와 같은 규칙). 미리 보기 칸과 같은 상한으로 줄여 받는다.
+        luil::image_decode_options options {};
+        options.max_width = preview_pixel_limit;
+        options.max_height = preview_pixel_limit;
+        luil::image_decode_error error {};
+        const luil::ui_image image { luil::decode_clipboard_image(data, options, error) };
+        if (image.valid() == false)
+        {
+            clipboard_result_ = u8"붙여넣기 결과: 풀지 못함 (" + error.message + u8")";
+            return;
+        }
+        // 크기는 줄이기 전의 것이 아니라 받은 그림의 것이다. 상한보다 큰 그림은 줄인 크기로 적힌다.
+        const std::u8string form { data.image_format == luil::clipboard_image_format::encoded ? u8"PNG" : u8"DIB" };
+        clipboard_result_ = u8"붙여넣기 결과: " + to_u8(image.width()) + u8"×" + to_u8(image.height()) + u8" " + form;
+
+        // 붙인 그림은 연 그림처럼 미리 보기 칸에 선다. 한 장짜리 움직이는 그림으로 싸서 같은 자리를 쓴다.
+        const std::array<luil::ui_image, 1> frames { image };
+        const std::array<std::chrono::milliseconds, 1> durations { std::chrono::milliseconds { 1000 } };
+        animation_ = luil::make_animated_image(frames, durations, 1);
+        playback_ = luil::image_playback { .started = std::chrono::steady_clock::now() };
+        picture_name_ = u8"클립보드 그림";
+        picture_error_ = {};
+        frames_ = {};
+        middle_frame_ = {};
+        webp_summary_.clear();
+    }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>먼저 답을 가른다. <code>image_too_large</code>가 참이거나 <code>image_format</code>이 <code>none</code>이면 풀 것이 없다. <code>decode_clipboard_image</code>도 같은 경우를 빈 이미지와 오류(<code>input_too_large</code>·<code>file_empty</code>)로 답한다.</li>
+            <li><code>decode_clipboard_image</code>는 <code>image_format</code>에 따라 푼다. <code>encoded</code>(이미지 파일 바이트)는 <code>decode_image_bytes</code>에 그대로 넘기고, <code>dib</code>는 지원하는 24·32비트 형식을 코덱 없이 RGBA로 옮기고 나머지는 BMP 코덱에 넘긴다. 형식별 규칙은 <a class="xref" href="c-image.html#config">이미지의 설정 탭</a>의 "클립보드의 이미지"에 있다.</li>
+            <li>DIB는 상한이 있으면 다 편 뒤 고품질로 줄인다. 픽셀 상한(<code>max_source_pixels</code>)은 메모리를 잡기 전에 본다. 알파 자리가 있어도 모든 픽셀의 알파가 0이면 불투명으로 읽는다. 알파 바이트를 비워 두는 앱이 흔해서, 그대로 읽으면 이미지가 사라진다.</li>
+            <li>애니메이션 이미지는 범위 밖이라 첫 장만 다룬다.</li>
+            <li>크기는 줄이기 전의 것이 아니라 받은 이미지의 것이다. 상한보다 큰 이미지는 줄인 크기로 적힌다.</li>
+            <li>붙인 이미지를 연 이미지처럼 미리 보기 칸에 세우려고, 예제는 한 장짜리 애니메이션 이미지로 싸서 같은 자리를 쓴다. 성공은 <code>error</code>를 건드리지 않으므로 풀었는지는 <code>valid()</code>로 묻는다.</li>
+          </ul>
+        </div>
+
+        <h3>7. 붙여넣기 버튼의 근거를 받는다 (선택)</h3>
+        <div class="prose"><p>클립보드에 이미지가 있는지는 <code>clipboard_change::has_image</code>가 알려 준다. 헤더 주석은 이 값을 붙여넣기 버튼을 켜고 끄는 근거로 든다. 바뀜 알림은 <code>make_clipboard_changed_message</code>가 앱 메시지로 싼다(이 앱이 넣은 것도 포함).</p></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1553-1556" data-path="examples/demo_main.cpp" data-start="1553"><script type="text/plain">
+            [[nodiscard]] luil::app_message make_clipboard_changed_message(const luil::clipboard_change& change) override
+            {
+                return luil::app_message { files_clipboard_changed_intent { change } };
+            }
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:725-727" data-path="examples/demo_main.cpp" data-start="725"><script type="text/plain">
+                // 클립보드 변화는 파일 페이지가 임자다. 이미지 페이지는 그림이 있는지만 함께 본다.
+                if (const auto* const changed { message.get<files_clipboard_changed_intent>() }; changed != nullptr)
+                    images_.set_clipboard_has_image(changed->change.has_image);
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/images_page.cpp:374-377" data-path="examples/demo/images_page.cpp" data-start="374"><script type="text/plain">
+        std::u8string has_image { u8"클립보드 그림: 알림 전" };
+        if (clipboard_has_image_.has_value())
+            has_image = *clipboard_has_image_ ? u8"클립보드 그림: 있음" : u8"클립보드 그림: 없음";
+        row->add_flexible(make_label(luil::ui_element_id { kind_text, u8"images-clipboard-has" }, has_image, 12.0f, luil::label_color_role::primary));
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>첫 바뀜 알림이 오기 전에는 값을 모른다. 데모는 <code>std::optional&lt;bool&gt;</code>로 "알림 전·있음·없음"을 가려 글로 보인다. 이 데모는 그 값으로 붙여넣기 버튼을 끄지는 않는다.</li>
+            <li>헤더 주석(<code>app_delegate.h</code>)은 이 알림을 Win32만 보낸다고 적는다. 코드는 macOS와 iOS도 보낸다(<code>src/macos/macos_app.mm:3591-3592</code>, <code>src/ios/ios_app.mm:1076-1077</code>). Android는 보내지 않는다. 플랫폼별 판정 방식은 <a class="xref" href="c-image.html#platforms">이미지의 플랫폼 탭</a>에 있다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head">
+          <h2>결과 확인</h2>
+          <p class="lede">푸는 함수와 요청이 UI thread에 닿는 길은 테스트가 잠근다. 버튼 둘이 있는 화면은 실행해 보지 않았다.</p>
+        </header>
+        <div class="prose">
+          <p>이 가이드를 쓰면서 <code>examples/demo</code>를 실행해 클립보드를 직접 써 보지는 않았다. 아래는 코드와 테스트로 확인한 동작이다.</p>
+          <ul>
+            <li><strong>푸는 함수.</strong> <code>tests/clipboard_image_tests.cpp</code>가 플랫폼과 무관하게 잠근다. 파일 바이트(<code>encoded</code>)는 <code>decode_image_bytes</code>와 같은 픽셀로 풀린다("Encoded clipboard bytes decode like image bytes"). 이미지가 없으면 빈 이미지와 <code>file_empty</code>, <code>image_too_large</code>면 <code>input_too_large</code>다("No clipboard image is an empty image and an error"). DIB는 24·32비트와 V5 비트필드가 같은 픽셀로 읽히고, 알파가 모두 0이면 불투명이다("A 32-bit DIB whose alpha bytes are all zero is opaque"). 머리가 말하는 크기보다 짧은 DIB는 거절하고, 픽셀 상한은 픽셀을 읽기 전에 본다. 상한이 있으면 다 읽은 뒤 줄인다(4×4 DIB를 2×2로, "A clipboard DIB is scaled down to the decode bounds after it is read").</li>
+            <li><strong>요청이 UI thread에 닿는다.</strong> logic thread에서 낸 복사·붙이기 요청이 순서대로 UI thread의 큐에 닿고, 복사 요청의 이미지는 같은 값이며, 붙이기의 <code>tag</code>가 그대로다("Clipboard data requests reach the UI thread from any thread", <code>tests/app_host_tests.cpp</code>).</li>
+            <li><strong>Windows의 형식 순서.</strong> 넣는 블록은 "PNG", <code>CF_DIBV5</code>, 글 순이고, PNG 서명이 아닌 바이트는 "PNG"로 넣지 않는다. 읽을 때는 "PNG"가 DIB보다 먼저다. PNG 없이 넣으면 DIB로 읽힌다. 글만 든 클립보드에는 이미지가 없고, 비트맵만 든 클립보드는 이미지로 센다(<code>tests/win32_image_clipboard_tests.cpp</code>. 실제 클립보드를 쓰는 테스트는 Windows에서만 돈다).</li>
+          </ul>
+          <p>macOS·iOS·Android의 클립보드와 버튼 둘이 있는 화면은 이 저장소의 테스트가 잠그지 않는다. 직접 돌려 볼 때는 복사한 뒤 다른 앱(그림판이나 문서 편집기)에 붙여 이미지가 오는지, 반대로 다른 앱에서 복사한 이미지가 붙여넣기 버튼으로 칸에 서고 결과 줄에 크기와 형식이 적히는지 본다. 붙이는 동안 창이 멈추면 <a class="xref" href="c-image.html#troubleshooting">이미지의 문제 해결 탭</a>의 "클립보드 이미지를 붙이면 UI가 멈춘다"를 본다. 원인은 <code>make_clipboard_data_message</code> 안에서 푼 것이다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head">
+          <h2>다음에 볼 것</h2>
+          <p class="lede">저장, 다른 클립보드, 상세의 탭으로 이어진다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="g-media-encode.html">PNG·JPEG·WebP로 저장하기</a> — 복사 요청에 싣는 PNG를 짓는 <code>encode_png</code>.</li>
+            <li><a class="xref" href="g-media-ink-export.html">잉크를 PNG로 내보내기</a> — 잉크 획을 이미지로 펴서 같은 길로 저장·복사한다.</li>
+            <li><a class="xref" href="g-media-image.html">이미지 읽어 그리기</a> — 푼 이미지를 칸에 그리는 쪽.</li>
+            <li><a class="xref" href="services.html#build-clipboard">파일 목록 클립보드</a> — OS 파일 관리자와 파일을 복사·잘라내기·붙여넣기로 주고받는다.</li>
+            <li><a class="xref" href="c-image.html#platforms">이미지의 플랫폼 탭</a> — 클립보드 이미지의 플랫폼별 형식과 알림. <a class="xref" href="c-image.html#events">이벤트 탭</a>에는 클립보드 읽기의 답이 오는 thread, <a class="xref" href="c-image.html#config">설정 탭</a>에는 상한 표가 있다.</li>
+            <li><a class="xref" href="threads.html">스레드 모델</a> — UI thread와 logic thread의 몫.</li>
+          </ul>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

@@ -1,0 +1,363 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>마크다운 본문과 툴팁 만들기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — markdown_element로 서식 있는 본문을 보이고, 링크 누름을 앱 메시지로 받아 처리하고, 같은 마크다운을 툴팁으로 다는 법.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-text-display-markdown">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>마크다운 본문과 툴팁 만들기</h1>
+      <p class="summary">마크다운 원문을 본문으로 보이고, 링크를 누르면 앱이 화면을 열거나 바깥 주소를 열게 한다. 같은 설정을 툴팁에 달면 서식과 링크가 있는 호버 도움말이 된다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-markdown.html">마크다운</a> · <a class="xref" href="c-tooltip.html">툴팁</a> · <a class="xref" href="c-label.html">레이블</a> · <a class="xref" href="c-stack.html">스택</a></dd></div>
+        <div><dt>예제 소스</dt><dd><code>examples/demo/popups_page.cpp</code> · <code>examples/demo/gallery_page.cpp</code> · <code>examples/widgets/controls_section.cpp</code> · <code>examples/demo/basics_page.cpp</code></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="messaging.html">스레드 경계 메시징</a></dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head">
+          <h2>만들 것</h2>
+          <p class="lede">원문 한 덩어리가 제목·굵게·목록이 든 본문이 되고, 링크를 누르면 앱 메시지가 간다.</p>
+        </header>
+        <figure class="c-preview g-preview"><img data-preview="markdown" alt="luil이 그린 마크다운 본문. 굵은 제목 아래에 굵게, 기울임, 회색 바탕의 코드, 밑줄 친 초록색 링크가 섞인 한 줄이 있고, 그 아래에 점 목록 두 항목이 있다." width="320" height="180"></figure>
+        <div class="prose">
+          <p>다 만들면 화면에 세 가지가 선다.</p>
+          <ul>
+            <li><strong>본문</strong>: 마크다운 원문이 제목·굵게·목록으로 그려진다. 선택과 편집은 없고, 누를 수 있는 것은 링크뿐이다.</li>
+            <li><strong>링크</strong>: 링크를 누르면 앱 메시지가 logic thread로 간다. 앱 안의 주소면 앱이 화면을 열고, 바깥 주소면 앱이 확인한 뒤 <code>open_url</code>로 연다. 라이브러리는 주소를 스스로 열지 않는다.</li>
+            <li><strong>툴팁</strong>: 같은 설정을 <code>make_markdown_tooltip</code>에 넘기면 마우스를 올릴 때 뜨는 도움말이 된다. 툴팁 안의 링크도 누를 수 있다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head">
+          <h2>준비할 것</h2>
+          <p class="lede">앱 상태에 원문을 두고, 링크 누름을 받을 메시지 형식을 정한다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><strong>헤더</strong>: <code>luil/ui/markdown_element.h</code>. <code>make_markdown_tooltip</code>도 이 헤더에 있다.</li>
+            <li><strong>앱 상태</strong>: 마크다운은 원문을 기억하지 않는다. 앱이 상태에서 원문 문자열을 짓고, 다음 frame이 새 element를 짓는다 (<a class="xref" href="c-markdown.html#overview">마크다운 — 상태는 누가 드는가</a>).</li>
+            <li><strong>메시지</strong>: 링크 목적지를 담을 앱 메시지(<code class="free">navigate_intent</code> 같은 앱 쪽 형식)가 필요하다. 3~5단계가 이 메시지를 만들고 받는다. 콜백은 input thread에서 불리고 상태를 바꾸는 곳은 logic thread의 <code>handle</code>이다 (<a class="xref" href="messaging.html">스레드 경계 메시징</a> · <a class="xref" href="threads.html">스레드 모델</a>).</li>
+            <li><strong>툴팁을 달 element</strong>: 6~7단계는 버튼 같은 element에 툴팁을 단다 (<a class="xref" href="c-button.html">버튼</a>).</li>
+            <li>코드 블록을 고정폭으로 그리려면 앱이 코드 폰트 이름을 줘야 한다. 1단계에서 이유를 다룬다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head">
+          <h2>단계</h2>
+          <p class="lede">본문, 링크, 링크 처리, 툴팁 순으로 쌓는다.</p>
+        </header>
+
+        <h3>1. 마크다운 원문을 본문으로 보인다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/popups_page.cpp:522-528" data-path="examples/demo/popups_page.cpp" data-start="522"><script type="text/plain">
+        if (preview_ && deleted_ == false)
+        {
+            luil::markdown_config markdown {};
+            markdown.text = u8"## 보고서 미리 보기\n공용 메뉴에서 **열기**를 실행했습니다.\n\n- 즐겨찾기: 체크 메뉴 상태로 표시\n- 편집 잠금: 지우기 명령의 활성 상태와 연결\n\n표시 방식과 메뉴 "
+                            u8"선택은 페이지를 이동해도 유지됩니다.";
+            page.add(std::make_unique<luil::markdown_element>(luil::ui_element_id { kind_text, u8"document-preview" }, std::move(markdown)), 180.0f);
+        }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>markdown_config::text</code>에 원문을 넣고 <code>markdown_element</code>를 짓는다. 생성자가 원문을 곧바로 파싱한다. <code>## 보고서 미리 보기</code>는 제목, <code>**열기**</code>는 굵게, <code>- …</code>는 점 목록이 된다.</li>
+            <li>파서는 MD4C 0.5.2(CommonMark)이고, 켠 확장은 HTML 끄기와 취소선 둘뿐이다. 그래서 표, <code>- [ ] 할 일</code>, 맨 URL 자동 링크는 글자 그대로 문단이 된다. 지원하는 문법과 블록마다 짓는 모양은 상세의 표에 있다 (<a class="xref" href="c-markdown.html#overview">마크다운 — 지원하는 문법</a>).</li>
+            <li><code>preferred_size</code>는 받은 폭에서 블록 높이와 블록 사이(<code>block_spacing</code>)를 더한 높이를 답한다. 이 예처럼 고정 길이(180)로 넣으면 넘치는 아래쪽은 <strong>잘린다</strong>. 마크다운은 말줄임을 하지 않는다. 길이를 모르면 맞춤 칸이나 스크롤 뷰에 넣는다 (<a class="xref" href="c-scroll-view.html">스크롤 뷰</a>).</li>
+            <li>코드 블록과 인라인 코드는 코드 폰트로 그린다. 창의 <code>fonts.code_family</code>가 비어 있으면 코드 폰트가 기본 UI 폰트(비례폭)라 고정폭이 되지 않는다 (<a class="xref" href="g-text-display-fonts.html">앱 폰트 등록하고 글자 크기 따르기</a>).</li>
+            <li>크기는 <code>font_size × 배율</code>로 레이아웃을 계산한다. 시스템 글자 크기를 따르는 레이블 옆에 두면 글자가 작게 보일 수 있다 (<a class="xref" href="c-markdown.html#troubleshooting">마크다운 — 문제 해결</a>).</li>
+          </ul>
+        </div>
+
+        <h3>2. 링크를 달아 누를 수 있게 한다</h3>
+        <div class="code" data-lang="cpp" data-src="tests/markdown_element_tests.cpp:41-48" data-path="tests/markdown_element_tests.cpp" data-start="41"><script type="text/plain">
+    [[nodiscard]] std::shared_ptr<const luil::ui_tree> content(const std::u8string_view first_destination = u8"app:first")
+    {
+        luil::markdown_config config { .text = u8"[first](" + std::u8string { first_destination } + u8") and [second](https://example.test/?x=1&y=2)" };
+        config.activate_link = [](const std::u8string_view destination) { return luil::make_app_action(visit_link { std::u8string { destination } }); };
+        auto markdown { std::make_unique<luil::markdown_element>(luil::ui_element_id { luil::ui_element_kind::root, u8"help" }, std::move(config)) };
+        markdown->arrange({ .slot = { 0.0f, 0.0f, 120.0f, 72.0f }, .measurer = &cells });
+        return std::make_shared<const luil::ui_tree>(std::move(markdown));
+    }
+</script></div>
+        <div class="code" data-lang="cpp" data-src="tests/markdown_element_tests.cpp:216-226" data-path="tests/markdown_element_tests.cpp" data-start="216"><script type="text/plain">
+TEST_CASE("Inline emphasis keeps one anchor across all of its styled fragments", "[ui][markdown]")
+{
+    luil::markdown_config config { .text = u8"[**bold** and *italic*](app:one) [next](app:two)" };
+    config.activate_link = [](std::u8string_view) { return luil::make_app_action(visit_link {}); };
+    luil::markdown_element markdown { { luil::ui_element_kind::root, u8"styled" }, std::move(config) };
+    markdown.arrange({ .slot = { 0.0f, 0.0f, 300.0f, 100.0f }, .measurer = &cells });
+    REQUIRE(markdown.children().size() == 2);
+    REQUIRE(markdown.children()[0]->accessibility().name == u8"bold and italic");
+    REQUIRE(markdown.hit_test(10.0f, 5.0f) == markdown.children()[0].get());
+    REQUIRE(markdown.hit_test(100.0f, 5.0f) == markdown.children()[0].get());
+}
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>activate_link</code>가 있으면 링크마다 Tab 자리·손 모양 커서·왼쪽 클릭 액션이 선다.</li>
+            <li>클릭 대상은 줄을 바꾼 뒤의 실제 텍스트 조각뿐이다. 링크가 두 줄에 걸치면 두 조각만 맞는다.</li>
+            <li>강조가 섞인 한 링크는 조각이 여럿이어도 <code>link</code> 자식 하나다. 둘째 테스트가 그 앵커를 잠근다. 접근 이름은 조각 텍스트를 이은 <code>"bold and italic"</code>이다.</li>
+            <li>자식의 id는 <code>"&lt;owner&gt;/link/&lt;번호&gt;:&lt;목적지&gt;"</code>다. 번호는 0부터다. 목적지가 id에 들어 있어서, 누르는 사이 내용이 바뀌어 같은 자리의 링크 목적지가 달라지면 그 누름은 취소된다.</li>
+          </ul>
+        </div>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl"><code>activate_link</code>가 없으면 누를 수 없는 "링크"다</span>여전히 강조색과 밑줄로 그리고 보조 기술에 <code>link</code>로 읽히지만, hit도 Tab 자리도 실행도 없다. 목적지가 빈 <code>[글]()</code>는 아예 링크가 아니다.</div></div>
+
+        <h3>3. 링크 목적지를 앱 메시지로 바꾼다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/gallery_page.cpp:105-112" data-path="examples/demo/gallery_page.cpp" data-start="105"><script type="text/plain">
+        [[nodiscard]] luil::input_action follow_link(const std::u8string_view destination)
+        {
+            if (destination == u8"app:theme")
+                return luil::make_app_action(navigate_intent { std::u8string { page_theme } });
+            if (destination == u8"app:tabs")
+                return luil::make_app_action(navigate_intent { std::u8string { page_tabs } });
+            return luil::make_app_action(toast_request_intent { u8"마크다운 링크를 실행했습니다.", luil::toast_severity::success });
+        }
+</script></div>
+        <div class="prose">
+          <p>콜백이 하는 일은 목적지를 보고 <code>input_action</code> 하나를 돌려주는 것이다. 보통 <code>make_app_action(intent)</code>로 싼 앱 메시지다. 앱 안의 주소는 <code>app:</code> 같은 scheme으로 가른다. 링크를 누르면 이렇게 흐른다.</p>
+        </div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>누가</th><th>하는 일</th></tr></thead>
+            <tbody>
+              <tr><td>사용자</td><td>링크를 누르고 같은 링크에서 뗀다. 또는 포커스가 선 링크에서 Enter·Space를 친다.</td></tr>
+              <tr><td>input thread</td><td>controller가 링크 자식의 <code>left_click</code> 액션을 실행한다. 액션이 <code>activate_link(destination)</code>을 부른다.</td></tr>
+              <tr><td>input thread</td><td>콜백이 <code>input_action</code> 하나를 돌려준다.</td></tr>
+              <tr><td>logic thread</td><td>앱의 <code>handle</code>이 그 메시지를 받아 앱 화면을 열거나, 바깥 주소를 <code>open_url</code>로 연다.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout"><i class="ci" aria-hidden="true">&#xEA74;</i><div><span class="ttl">콜백은 메시지만 만든다</span><code>activate_link</code>는 포인터·키로 실행되면 input thread에서, 보조 기술의 Invoke면 그 요청을 받은 platform 쪽에서 불린다. 게시된 tree의 액션은 여러 스레드에서 실행될 수 있으니 앱 상태를 참조로 잡지 말고 메시지만 짓는다. 모르는 목적지에 <code>input_action {}</code>(<code>std::monostate</code>)를 돌려주면 아무 일도 없다. Windows host의 배분(<code>win32_window.cpp:1440</code>)에서 확인했고, 다른 host는 읽어 확인하지 않았다.</div></div>
+
+        <h3>4. handle에서 메시지를 받아 화면을 연다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/toasts_page.cpp:169-175" data-path="examples/demo/toasts_page.cpp" data-start="169"><script type="text/plain">
+    bool toasts_page::handle(const luil::app_message& message)
+    {
+        if (const auto* const request { message.get<toast_request_intent>() }; request != nullptr)
+        {
+            push(request->text, request->severity, request->duration);
+            return true;
+        }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>logic thread의 <code>handle</code>에서 메시지를 복원해 상태를 바꾼다. 이 예의 <code>toasts_page::handle</code>은 3단계 콜백의 기본 갈래가 보내는 토스트 메시지를 받아 토스트를 띄운다.</li>
+            <li>화면을 여는 <code class="free">navigate_intent</code> 같은 메시지도 같은 자리에서 복원한다. 상태를 바꾸는 곳은 <code>handle</code> 하나다.</li>
+          </ul>
+        </div>
+
+        <h3>5. 바깥 주소를 앱이 확인하고 연다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/basics_page.cpp:164-170" data-path="examples/demo/basics_page.cpp" data-start="164"><script type="text/plain">
+        if (const auto* const link { message.get<open_link_intent>() }; link != nullptr)
+        {
+            // 라이브러리는 링크를 열지 않는다 — 여는 것은 앱이고, `open_url`은 허용한 scheme(http·https·mailto)만 연다.
+            const luil::platform_result result { luil::open_url(link->destination) };
+            link_report_ = result.ok() ? link->destination + u8" 를 열었다." : link->destination + u8" 를 열지 못했다 — " + result.error;
+            return true;
+        }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>라이브러리는 링크를 열지 않는다. 열 주소를 믿어도 되는지는 앱이 정한다.</li>
+            <li><code>open_url</code>은 허용한 scheme(기본 http·https·mailto)만 연다. 실행 파일·<code>file:</code>·스크립트 scheme은 기본으로 막는다 (<code>platform_services.h:132-136</code>, <a class="xref" href="services.html">플랫폼 서비스</a>).</li>
+            <li>이 예의 <code>open_link_intent</code>는 텍스트 입력 칸의 링크가 내는 메시지다. 그 칸의 <code>activate_link</code>가 마크다운과 같은 모양의 콜백이라 <code>handle</code> 쪽은 같다 (<a class="xref" href="g-text-input-links.html">텍스트 속 주소를 링크로 만들기</a>).</li>
+          </ul>
+        </div>
+
+        <h3>6. 같은 마크다운을 툴팁으로 단다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/widgets/controls_section.cpp:23-34" data-path="examples/widgets/controls_section.cpp" data-start="23"><script type="text/plain">
+        [[nodiscard]] luil::tooltip_config make_counter_tooltip()
+        {
+            return luil::make_markdown_tooltip({
+                .text = u8"### 카운터를 하나 더합니다\n\n**마크다운**과 *강조*, `인라인 코드`를 표시합니다. "
+                        u8"툴팁 위로 이동해도 열린 채로 유지됩니다.\n\n"
+                        u8"- 여러 줄 설명과 목록\n- 클릭할 수 있는 링크\n\n"
+                        u8"```cpp\nbutton->set_tooltip_content(\n    make_markdown_tooltip(help));\n```\n\n"
+                        u8"[여기를 눌러 카운터 더하기](app:increment)",
+                .activate_link
+                = [](const std::u8string_view destination) -> luil::input_action { return destination == u8"app:increment" ? luil::make_app_action(increment_intent {}) : luil::input_action {}; },
+            });
+        }
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/widgets/controls_section.cpp:69-72" data-path="examples/widgets/controls_section.cpp" data-start="69"><script type="text/plain">
+        auto text_button { std::make_unique<luil::text_button_element>(luil::ui_element_id { kind_counter_button }, luil::text_button_config { .text = u8"하나 더" }) };
+        text_button->set_cursor(luil::ui_cursor::hand);
+        text_button->set_tooltip(u8"카운터를 하나 더합니다. 제목·설명·코드가 있는 커스텀 툴팁입니다.");
+        text_button->set_tooltip_content(make_counter_tooltip());
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>둘을 함께 단다. 화면에는 마크다운 내용이 서고, 문자열(<code>set_tooltip</code>)은 보조 기술이 읽는 이름과 도움말(UIA HelpText)로 남는다.</li>
+            <li>툴팁 상자는 대상·상자·둘 사이의 좁은 간격을 지나는 동안 열려 있다. 포인터를 상자로 옮겨 링크를 누를 수 있다.</li>
+            <li>폭은 둘째 인자다(기본 320, 예: <code>make_markdown_tooltip(std::move(markdown), 340.0f)</code>). 셋째 인자 <code>tooltip_config</code>로 지연·여백·색을 바꾼다 (<a class="xref" href="c-tooltip.html#config">툴팁 — 설정</a>).</li>
+            <li><code>make_markdown_tooltip</code>은 부를 때마다 파싱하고 잰다. 배율 1, 빈 측정 문맥이라 줄 나눔 정책은 앱 스타일이 아니라 내장 스타일이다(칸에 적으면 그것이다). 결과 tree는 불변이고 여러 element·창·배율에서 함께 쓸 수 있으니, frame마다 짓지 말고 한 번 지어 들고 있는다. 폰트를 바꾸면 다시 짓는다.</li>
+            <li>툴팁은 마우스·펜 hover로만 뜬다. 지연·자리·닫힘은 tree와 input thread가 맡고, 앱이 열림 상태를 들지 않는다 (<a class="xref" href="c-tooltip.html#platforms">툴팁 — 플랫폼</a>).</li>
+          </ul>
+        </div>
+
+        <h3>7. 툴팁 내용을 직접 짠다</h3>
+        <div class="code" data-lang="cpp" data-label="label 두 줄의 툴팁 내용 (직접 작성)" data-compile="pre-tooltip"><script type="text/plain">
+using namespace std::chrono_literals;
+
+// 툴팁 내용은 배율 1의 논리 좌표로 레이아웃을 마친 독립 tree다. root의 bounds가 상자 크기가 된다.
+// 한 번 지어 앱 상태에 두고, 여러 element가 같은 shared_ptr을 쓴다. 게시한 뒤에는 불변이다.
+[[nodiscard]] luil::tooltip_config make_save_tooltip()
+{
+    const luil::label_config title { .text = u8"저장", .font_size = 12.0f, .weight = luil::font_weight::semibold, .color = luil::label_color_role::primary };
+    const luil::label_config keys { .text = u8"Ctrl+S" };
+    luil::stack_config column_config {};
+    column_config.spacing = 2.0f;
+    auto column { std::make_unique<luil::stack_element>(luil::ui_element_id { luil::ui_element_kind::root, u8"save-tip" }, column_config) };
+    column->add(std::make_unique<luil::label_element>(luil::ui_element_id { luil::application_element_kind(3), u8"save-tip/title" }, title), luil::label_element::height_for(title));
+    column->add(std::make_unique<luil::label_element>(luil::ui_element_id { luil::application_element_kind(3), u8"save-tip/keys" }, keys), luil::label_element::height_for(keys));
+    const float height { luil::label_element::height_for(title) + column_config.spacing + luil::label_element::height_for(keys) };
+    return luil::tooltip_config {
+        .content = std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::move(column), { 0.0f, 0.0f, 120.0f, height }, 1.0f)),
+        .delay = 300ms,
+    };
+}
+
+// 문자열은 보조 기술의 이름·도움말로 남고, 화면에는 내용 tree가 선다.
+void attach_save_tooltip(luil::ui_element& button, const luil::tooltip_config& shared)
+{
+    button.set_tooltip(u8"저장 (Ctrl+S)");
+    button.set_tooltip_content(shared);
+}
+</script></div>
+        <script type="text/plain" id="pre-tooltip" data-prelude>
+#include "luil/ui/label_element.h"
+#include "luil/ui/stack_element.h"
+#include "luil/ui/ui_tree.h"
+#include <chrono>
+#include <memory>
+#include <utility>
+namespace sample {
+/*SAMPLE*/
+}
+</script>
+        <div class="prose">
+          <ul>
+            <li>마크다운으로 모자라면 레이블과 스택으로 내용 tree를 직접 짠다. 내용 tree는 배율 1로 레이아웃을 계산하고, 그릴 때 소유 표면의 배율로 키운다.</li>
+            <li>내용 안의 element는 <code>set_action</code>으로 클릭을 받는다. 툴팁은 클릭·커서·세로 휠만 처리하고 키보드 포커스를 넘기지 않는다. 편집이나 키보드 탐색이 필요한 판은 popup이다 (<a class="xref" href="c-popup.html">팝업</a>).</li>
+            <li><code>delay</code>·<code>padding</code>·<code>gap</code>·<code>corner_radius</code>·<code>shadow</code>의 음수·비정상 값은 0으로, <code>shadow</code>는 1 이하로 다듬는다.</li>
+            <li>빈 tree, 레이아웃을 거치지 않은 root, 숨은 root, 크기 0인 root는 없는 내용으로 본다. 이때는 문자열 툴팁이 대신 선다.</li>
+            <li>툴팁 전체를 다루는 가이드는 <a class="xref" href="g-popups-tooltip.html">문자열·마크다운·직접 짠 내용 툴팁 만들기</a>에 있다.</li>
+          </ul>
+        </div>
+
+        <h3>8. 그리지 않고 구조만 읽는다</h3>
+        <div class="code" data-lang="cpp" data-src="tests/markdown_element_tests.cpp:82-98" data-path="tests/markdown_element_tests.cpp" data-start="82"><script type="text/plain">
+TEST_CASE("CommonMark blocks preserve headings, lists, quotes, fences and nested inline styles", "[ui][markdown]")
+{
+    const auto blocks { luil::parse_markdown(u8"# Title\n\n**bold *nested*** and `code` and ~~gone~~\n\n> quote\n\n3. third\n4. fourth\n\n```cpp\nif (x < 2) {}\n```\n\n---") };
+    REQUIRE(blocks.size() == 7);
+    REQUIRE(blocks[0].heading == 1);
+    REQUIRE(blocks[0].text == u8"Title");
+    REQUIRE(blocks[1].text == u8"bold nested and code and gone");
+    REQUIRE(std::any_of(blocks[1].spans.begin(), blocks[1].spans.end(), [](const auto& span) { return span.bold && span.italic; }));
+    REQUIRE(std::any_of(blocks[1].spans.begin(), blocks[1].spans.end(), [](const auto& span) { return span.code; }));
+    REQUIRE(std::any_of(blocks[1].spans.begin(), blocks[1].spans.end(), [](const auto& span) { return span.strike; }));
+    REQUIRE(blocks[2].quote);
+    REQUIRE(blocks[3].text == u8"3. third");
+    REQUIRE(blocks[4].text == u8"4. fourth");
+    REQUIRE(blocks[5].code);
+    REQUIRE(blocks[5].text == u8"if (x < 2) {}");
+    REQUIRE(blocks[6].rule);
+}
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>parse_markdown</code>은 element 없이 블록·텍스트·서식·링크를 돌려준다. 원문이 어떤 블록이 되는지 코드로 확인할 때 쓴다.</li>
+            <li>목록 번호는 블록 텍스트의 머리에 들어간다(<code>"3. third"</code>).</li>
+            <li>입력이 <code>MD_SIZE</code>보다 크면 <code>std::length_error</code>, 파서가 실패하면 <code>std::runtime_error</code>를 던진다. <code>markdown_element</code>의 생성자도 이 함수를 부르므로 같은 예외가 난다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head">
+          <h2>결과 확인</h2>
+          <p class="lede">해 볼 것은 코드에서 읽은 동작이고, 테스트가 잠근 값은 따로 적는다.</p>
+        </header>
+        <h3>해 볼 것</h3>
+        <div class="prose">
+          <p>이 설명서를 쓰면서 앱을 돌려 보지는 않았다. 아래는 코드에서 읽은 동작이다.</p>
+          <ul>
+            <li>본문의 링크 위로 포인터를 올리면 손 모양 커서가 된다. 링크를 누르고 같은 링크에서 떼거나, Tab으로 포커스를 옮겨 Enter·Space를 치면 <code>activate_link</code>가 불리고, 돌려준 메시지가 logic thread의 <code>handle</code>에 온다.</li>
+            <li>툴팁을 단 버튼 위에 포인터를 올리고 0.5초 기다리면 마크다운 툴팁이 선다. 포인터를 툴팁 상자로 옮겨도 닫히지 않아 링크를 누를 수 있다. Esc를 치면 닫힌다.</li>
+          </ul>
+        </div>
+        <h3>테스트가 잠근 것</h3>
+        <div class="code" data-lang="cpp" data-src="tests/markdown_element_tests.cpp:109-122" data-path="tests/markdown_element_tests.cpp" data-start="109"><script type="text/plain">
+TEST_CASE("Markdown measures wrapped text and exposes exact clickable link fragments", "[ui][markdown]")
+{
+    luil::markdown_config config { .text = u8"[abcdefgh](app:link)" };
+    config.activate_link = [](std::u8string_view) { return luil::make_app_action(visit_link {}); };
+    luil::markdown_element markdown { { luil::ui_element_kind::root, u8"body" }, std::move(config) };
+    const auto size { *markdown.preferred_size({ .measurer = &cells }, 30.0f) };
+    REQUIRE(size.height == 54.0f);
+    markdown.arrange({ .slot = { 5.0f, 10.0f, 30.0f, size.height }, .measurer = &cells });
+    REQUIRE(markdown.children().size() == 1);
+    REQUIRE(markdown.children().front()->accessibility().role == luil::access_role::link);
+    REQUIRE(markdown.hit_test(10.0f, 15.0f) == markdown.children().front().get());
+    REQUIRE(markdown.hit_test(10.0f, 50.0f) == markdown.children().front().get());
+    REQUIRE(markdown.hit_test(34.0f, 50.0f) == nullptr);
+}
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><strong>구조</strong>: 8단계의 입력(제목·문단·인용·목록 둘·코드·구분선)은 블록 일곱 개가 된다. 제목 수준은 1이고, 굵게와 기울임이 겹친 구간과 코드·취소선 구간이 있다.</li>
+            <li><strong>링크 조각</strong>: 위 테스트에서 8글자 링크는 폭 30에서 세 줄로 접혀 높이가 54다. 첫 줄과 마지막 줄의 조각 안은 링크에 맞고, 조각 밖(34, 50)은 아무것도 맞지 않는다.</li>
+            <li><strong>강조가 섞인 링크</strong>: 자식이 하나이고 접근 이름이 <code>"bold and italic"</code>이다 (2단계의 둘째 테스트).</li>
+            <li><strong>툴팁 안의 링크</strong>: 호버가 500 ms를 넘으면 툴팁이 서고, 대상과 상자 사이의 간격을 건너는 동안 닫히지 않는다. 링크 위에서 커서가 손 모양이 된다. 누를 때는 실행이 없고 같은 링크에서 놓으면 <code>"app:first"</code>가 실행되며, 1·1.5·2 배율에서 같다 (<code>tests/markdown_element_tests.cpp:124-155</code>).</li>
+            <li><strong>닫힘과 취소</strong>: Esc·포인터 떠남·포커스 잃음이 툴팁을 닫는다. 누르는 사이 내용이 바뀌면 그 누름은 취소된다. 같은 링크가 새로 게시된 tree에도 있으면 놓을 때 실행된다 (<code>tests/markdown_element_tests.cpp:156-214</code>).</li>
+          </ul>
+          <p>링크를 눌러도 아무 일이 없거나 본문 아래가 잘리면 <a class="xref" href="c-markdown.html#troubleshooting">마크다운 — 문제 해결</a>을 본다. 앱을 실제로 돌려 링크가 열리는 것까지는 확인하지 않았다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head">
+          <h2>다음에 볼 것</h2>
+          <p class="lede">설정과 이벤트는 상세에, 이어지는 가이드는 아래에 있다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="c-markdown.html#config">마크다운 — 설정</a> · <a class="xref" href="c-markdown.html#events">마크다운 — 이벤트</a>: <code>markdown_config</code> 전체와 링크 누름의 길.</li>
+            <li><a class="xref" href="c-markdown.html#keyboard">마크다운 — 키보드·접근성</a>: 링크만 Tab 자리다.</li>
+            <li><a class="xref" href="c-tooltip.html#usage">툴팁 — 사용 예</a> · <a class="xref" href="g-popups-tooltip.html">문자열·마크다운·직접 짠 내용 툴팁 만들기</a>: 문자열·마크다운·임의의 내용 툴팁과 머무름 카드.</li>
+            <li><a class="xref" href="g-text-display-label.html">레이블 만들기</a>: 서식이 없는 텍스트 한 덩어리.</li>
+            <li><a class="xref" href="g-text-display-fonts.html">앱 폰트 등록하고 글자 크기 따르기</a>: 코드 블록의 고정폭 폰트.</li>
+            <li>선택·복사가 되는 읽기 전용 텍스트는 <a class="xref" href="c-text-area.html">여러 줄 입력</a>, 굵게·기울임을 사용자가 넣는 편집은 <a class="xref" href="c-rich-text-editor.html">리치 텍스트 에디터</a>다.</li>
+          </ul>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

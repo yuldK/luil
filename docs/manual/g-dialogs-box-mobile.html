@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>휴대폰의 확인 다이얼로그 만들기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — 확인 다이얼로그의 버튼을 손가락 크기로 키우고, Android의 뒤로 가기를 Esc와 같은 결과로 잇고, scrim을 안전 영역 밖까지 칠하는 법.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-dialogs-box-mobile">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>휴대폰의 확인 다이얼로그 만들기</h1>
+      <p class="summary">확인 다이얼로그의 버튼을 손가락 크기로 키우고, 뒤로 가기를 Esc와 같은 결과로 잇고, scrim을 안전 영역 밖까지 칠한다. 다 하면 같은 설정이 휴대폰에서 그대로 서고, 뒤로 가기가 앱을 끝내지 않고 다이얼로그만 닫는다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-message-box.html">메시지 박스</a> · <a class="xref" href="c-dialog.html">다이얼로그</a></dd></div>
+        <div><dt>예제 소스</dt><dd><code>examples/mobile_demo/basics_page.cpp</code> · <code>examples/mobile_demo/app.cpp</code> · <code>examples/mobile_demo/common.h</code></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="g-dialogs-box.html">확인 다이얼로그 만들기</a></dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head">
+          <h2>만들 것</h2>
+          <p class="lede">데스크톱과 같은 설정에 세 가지를 더한다. 손가락 크기 버튼, 뒤로 가기, 안전 영역 밖까지 칠하는 scrim이다.</p>
+        </header>
+        <div class="prose">
+          <p>모바일 데모의 기본 페이지가 앞 가이드의 두 다이얼로그를 그대로 쓴다. 메시지와 <code>handle</code>은 같고, 설정·host를 담는 함수·셸의 frame 조립만 다르다.</p>
+        </div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>더하는 것</th><th>하는 일</th><th>앱이 할 일</th></tr></thead>
+            <tbody>
+              <tr><td><code>message_box_config::control_size</code></td><td>버튼 높이를 올린다 (기본 28, 데모 44)</td><td>설정에 한 줄</td></tr>
+              <tr><td><code>message_box_dismiss_message</code> · <code>ui_frame::back</code></td><td>뒤로 가기가 Esc와 같은 결과를 낸다</td><td>열려 있는 동안만 frame에 싣는다</td></tr>
+              <tr><td>레이아웃의 <code>surface</code></td><td>scrim이 상태 표시줄·제스처 바 자리까지 칠해진다</td><td><code>window_surface</code>로 얻어 <code>arrange</code>에 넘긴다</td></tr>
+              <tr><td>좁은 폭</td><td>상자 폭이 자리 − 32로 줄고 버튼이 넘치면 쌓인다</td><td>없다</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head">
+          <h2>준비할 것</h2>
+          <p class="lede">앞 가이드를 끝낸 앱, 손가락 크기 값, 플랫폼이 준 창 크기 정보가 필요하다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><strong>먼저 끝낼 것.</strong> <a class="xref" href="g-dialogs-box.html">확인 다이얼로그 만들기</a>다. 앱 상태·메시지 셋·<code>handle</code>은 그대로 두고, 이 가이드는 설정과 host를 담는 함수, 셸만 고친다.</li>
+            <li><strong>손가락 크기.</strong> 모바일 데모는 <code>touch_height</code> 44 논리 픽셀을 쓴다 (<code>examples/mobile_demo/common.h:203</code>).</li>
+            <li><strong>안전 영역.</strong> 플랫폼이 알려 주는 <code>window_metrics</code>가 있어야 한다. 앱의 자리에서 표면 끝까지의 거리(<code>outside</code>)가 거기 들어 있다.</li>
+            <li><strong>뒤로 가기는 frame이 받는다.</strong> 부르는 쪽은 Android다. 데스크톱 창(Win32)은 지금 부르지 않고, 앱 바의 뒤로 버튼이 같은 일을 한다 (<code>ui_frame::back</code> 주석, <code>include/luil/app/app_host.h</code> 507~511줄).</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head">
+          <h2>단계</h2>
+          <p class="lede">버튼 높이를 올리고, 뒤로 가기 메시지를 만들고, scrim을 표면 끝까지 칠하고, 셸이 뒤로 가기를 frame에 싣게 한다.</p>
+        </header>
+
+        <h3>1. 버튼 높이를 손가락 크기로 올린다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/basics_page.cpp:695-701" data-path="examples/mobile_demo/basics_page.cpp" data-start="695"><script type="text/plain">
+    luil::message_box_config basics_page::make_dialog_config() const
+    {
+        luil::message_box_config box {};
+        // 닫는 모든 계기(단추, Esc, 바깥 누름, 뒤로 가기)가 이 함수 하나를 부른다.
+        box.result = [](const std::u8string_view key) { return luil::make_app_action(dialog_result_intent { std::u8string { key } }); };
+        // 터치 앱은 단추를 손가락 크기로 키운다.
+        box.control_size = touch_height;
+</script></div>
+        <div class="prose">
+          <p><code>control_size</code>는 버튼 높이다. 0(기본)이면 <code>text_button_height</code>(28)다. 터치 앱은 이 값을 올린다. 결과 함수 하나가 닫는 모든 길을 받는 것은 그대로이고, 데모의 주석대로 뒤로 가기가 그 길에 하나 더 는다. 확인 칸 자체는 24로 고정이다. 올리면 칸이 선 줄만 44가 되고 칸은 그 줄의 세로 가운데에 남는다 (<code>tests/message_box_tests.cpp:483-496</code>).</p>
+        </div>
+
+        <h3>2. 뒤로 가기가 낼 메시지를 만든다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/basics_page.cpp:731-735" data-path="examples/mobile_demo/basics_page.cpp" data-start="731"><script type="text/plain">
+    luil::input_action basics_page::back_action() const
+    {
+        // 뒤로 가기도 Esc와 같은 결과를 낸다. 닫는 길이 없는 설정이면 앱 상태를 바로 닫는다.
+        return luil::message_box_dismiss_message(make_dialog_config()).value_or(luil::make_app_action(dialog_intent {}));
+    }
+</script></div>
+        <div class="prose">
+          <p>뒤로 가기는 host가 받지 않는다. 플랫폼의 계기라 frame의 <code>ui_frame::back</code>이 받는다. <code>message_box_dismiss_message</code>가 Esc와 같은 결과(마지막 reject의 key)를 돌려준다. 닫는 길이 없는 설정이면 <code>nullopt</code>다. <code>result</code>가 비었거나 Esc에 응할 버튼이 없을 때다. 데모는 그때 앱 상태를 바로 닫는 메시지(<code>dialog_intent {}</code>, 종류가 <code>none</code>)로 대신한다.</p>
+        </div>
+
+        <h3>3. scrim을 안전 영역 밖까지 칠한다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/basics_page.cpp:737-747" data-path="examples/mobile_demo/basics_page.cpp" data-start="737"><script type="text/plain">
+    void basics_page::add_overlay(luil::root_element& root, const float width, const float height, const float scale, const luil::rect_f& surface)
+    {
+        if (dialog_open() == false)
+            return;
+
+        // 크기는 내용에서 나온다. 앱은 높이도 폭을 줄이는 식도 넘기지 않고 배치만 한다.
+        // 좁은 휴대폰에서는 host가 폭을 자리 - 32로 줄이고 단추가 넘치면 쌓는다.
+        auto host { luil::make_message_box(make_dialog_config()) };
+        host->arrange({ .slot = { 0.0f, 0.0f, width, height }, .scale = scale, .surface = surface });
+        root.add(std::move(host));
+    }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>레이아웃 문맥에 <code>surface</code>를 주면 scrim이 상태 표시줄·제스처 바 자리까지 칠해진다. 누르기는 지금처럼 자리 안의 scrim만 받는다 (<code>arrange_context::surface</code> 주석).</li>
+            <li>좁은 휴대폰에서는 host가 상자 폭을 자리 − 32로 줄이고, 버튼 폭의 합이 안쪽 폭을 넘으면 모두 안쪽 폭으로 쌓는다. 앱은 높이도 폭을 줄이는 식도 넘기지 않는다.</li>
+          </ul>
+        </div>
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/app.cpp:461-464" data-path="examples/mobile_demo/app.cpp" data-start="461"><script type="text/plain">
+    luil::app_message make_metrics_message(const luil::window_metrics& metrics)
+    {
+        return luil::app_message { window_metrics_intent { metrics.width, metrics.height, metrics.scale, metrics.width_class, luil::window_surface(metrics), metrics.reduce_motion } };
+    }
+</script></div>
+        <div class="prose">
+          <p><code>surface</code>의 값은 <code>luil::window_surface(metrics)</code>로 얻는다. <code>outside</code>가 0이면 root 자리와 같다. 데모는 창 크기가 바뀔 때마다 이 값을 메시지에 실어 앱 상태 <code>metrics_.surface</code>에 두고, frame을 지을 때 넘긴다 (<code>examples/mobile_demo/app.cpp:270-273</code>).</p>
+        </div>
+
+        <h3>4. 열려 있는 동안만 뒤로 가기를 frame에 싣는다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/app.cpp:301-312" data-path="examples/mobile_demo/app.cpp" data-start="301"><script type="text/plain">
+        // 뒤로 가기는 열린 dialog·시트·덮개 안내 풍선을 먼저 닫고, 그다음 좁은 화면의 페이지를 닫는다. 맨 앞 화면이면 비워
+        // 두어 플랫폼의 기본 동작(앱을 떠나기)을 받는다. popup은 host가 그보다 먼저 닫는다.
+        //  - 비modal 풍선은 닫기 단추로만 닫아 뒤로 가기를 받지 않는다. 페이지를 떠나면 셸이 닫는다.
+        if (shown == page_basics && basics_.dialog_open())
+            frame->back = [action = basics_.back_action()] { return action; };
+        else if (shown == page_sheets && sheets_.sheet_open())
+            frame->back = [action = sheets_.back_action()] { return action; };
+        else if (shown == page_toasts && toasts_.back_closes_tip())
+            frame->back = [action = toasts_.back_action()] { return action; };
+        else if (nested)
+            frame->back = [] { return luil::make_app_action(back_intent {}); };
+        return frame;
+</script></div>
+        <div class="prose">
+          <p>셸이 frame을 지을 때 기본 페이지에서 다이얼로그가 열려 있으면 <code>frame-&gt;back</code>에 2단계의 메시지를 싣는다. 닫혀 있으면 싣지 않는다. 시트·안내 툴팁·안쪽 페이지가 차례로 이어지고, 맨 앞 화면이면 비워 둔다. popup이 떠 있으면 host가 popup을 먼저 닫아 이 동작을 부르지 않는다.</p>
+        </div>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">back을 비우면 앱이 끝난다</span>다이얼로그가 열려 있는데 <code>frame-&gt;back</code>을 싣지 않으면 Android는 기본 동작으로 Activity를 끝낸다. 열려 있는 동안만 싣고, 맨 앞 화면에서는 비운다.</div></div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head">
+          <h2>결과 확인</h2>
+          <p class="lede">뒤로 가기가 Esc와 같은 key를 내는지, 버튼 높이와 scrim의 범위로 확인한다.</p>
+        </header>
+        <div class="prose">
+          <p>모바일 데모 기본 페이지의 다이얼로그는 저장소의 테스트가 잠근다 (<code>tests/mobile_demo_page_tests.cpp</code>의 <code>[mobile-demo][basics][message-box]</code> 테스트 넷, 1613~1722줄). 아래는 그 테스트가 확인하는 것이다.</p>
+          <ol>
+            <li><strong>뒤로 가기는 Esc와 같은 결과다.</strong> "카운터 초기화"가 열려 있을 때 <code>back_action()</code>이 낸 메시지의 key와 Esc가 낸 key가 둘 다 <code>cancel</code>이다. 그 메시지를 앱이 받으면 다이얼로그가 닫히고 "마지막 결과: cancel"이 된다 (<code>mobile_demo_page_tests.cpp:1613-1651</code>). 긴 확인에서는 마지막 reject인 <code>later</code>로 닫는다 (<code>:1699-1722</code>).</li>
+            <li><strong>버튼이 손가락 크기이고 여백 안에 선다.</strong> 자리 폭 320에서 상자는 양쪽 16을 남기고, 두 버튼의 높이가 <code>touch_height</code>다 (<code>:1653-1664</code>).</li>
+            <li><strong>좁으면 쌓이고 넓으면 한 행이다.</strong> 긴 확인의 버튼 셋은 480폭 창에서 한 행이고, 320폭에서는 위에서 아래로 쌓여 모두 안쪽 폭 전체를 쓴다 (<code>:1666-1697</code>).</li>
+            <li><strong>닫는 길이 없는 설정이면 <code>nullopt</code>다.</strong> 결과 함수가 비었거나 Esc에 응할 버튼이 없을 때다. 데모의 <code>value_or</code>가 그 경우를 받는다 (<code>tests/message_box_tests.cpp:254-283</code>).</li>
+            <li><strong>scrim이 표면 끝까지 칠해진다.</strong> 표면을 주면 modal host의 scrim이 자리 위·아래 띠에도 같은 색으로 칠해지고, 표면을 모르면 그 띠는 창 바탕으로 남는다 (<code>tests/raster_draw_tests.cpp:1038-1085</code>).</li>
+          </ol>
+          <p>모바일 데모(<code>luil_mobile_demo</code>)를 Android 기기나 에뮬레이터에서 돌려 보지는 않았다. 위는 코드와 테스트에서 확인한 것이다. 이 테스트는 <code>frame-&gt;back</code>을 싣는 셸(<code>app.cpp</code>)은 거치지 않으므로 4단계의 조건은 코드로만 확인했다. 뒤로 가기가 앱을 끝내면 <a class="xref" href="c-dialog.html#troubleshooting">다이얼로그의 문제 해결</a>을, 닫히지 않거나 Enter가 엉뚱한 버튼을 누르면 <a class="xref" href="c-message-box.html#troubleshooting">메시지 박스의 문제 해결</a>을 본다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head">
+          <h2>다음에 볼 것</h2>
+          <p class="lede">플랫폼 차이, 같은 뒤로 가기를 쓰는 시트, 공통 규칙이다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="c-message-box.html#platforms">메시지 박스의 플랫폼</a> · <a class="xref" href="c-dialog.html#platforms">다이얼로그의 플랫폼</a>: 터치·뒤로 가기·안전 영역의 차이.</li>
+            <li><a class="xref" href="g-dialogs-sheet.html">아래 시트 만들기</a>: 시트도 뒤로 가기를 <code>dismiss</code>의 한 계기로 받는다.</li>
+            <li><a class="xref" href="g-dialogs-box.html">확인 다이얼로그 만들기</a>: 이 가이드가 기대는 메시지·상태·<code>handle</code>.</li>
+            <li><a class="xref" href="c-dialog.html">다이얼로그</a>: scrim·가둠·Esc의 공통 규칙.</li>
+          </ul>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

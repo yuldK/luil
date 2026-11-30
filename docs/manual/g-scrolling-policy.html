@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>정책에 휠과 포커스 되살리기 잇기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — interaction_policy를 둔 앱이 on_wheel과 on_focus_moved에서 route_wheel과 route_reveal을 불러 휠과 포커스 되살리기를 흘리는 컨테이너에 잇는 법.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-scrolling-policy">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>정책에 휠과 포커스 되살리기 잇기</h1>
+      <p class="summary">정책(<code>interaction_policy</code>)을 둔 앱이 <code>on_wheel</code>과 <code>on_focus_moved</code>의 몸통을 한 줄씩 채워 휠과 포커스 되살리기를 흘리는 컨테이너로 보낸다. 다 하면 영역·리스트·테이블이 휠과 Tab에 따라 움직인다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-scroll-view.html">스크롤 뷰</a> · <a class="xref" href="c-list.html">리스트</a></dd></div>
+        <div><dt>예제 소스</dt><dd><code>examples/widgets/app.cpp</code> · <code>examples/demo_main.cpp</code></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="g-scrolling-area.html">흘리는 영역 만들기</a> · <a class="xref" href="input.html">입력과 포커스</a></dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head"><h2>만들 것</h2><p class="lede">정책의 두 함수가 휠과 키보드 포커스 이동을 흘리는 컨테이너에 잇는다. 몸통은 각각 한 줄이다.</p></header>
+        <div class="prose">
+          <p>앱이 정책을 두면 input thread의 controller는 휠을 정책의 <code>on_wheel</code>로 보내고, 키보드로 옮긴 포커스를 <code>on_focus_moved</code>로 알린다. 두 함수의 기본 구현은 빈 목록을 돌려준다. 그래서 재정의하지 않으면 영역·리스트·테이블이 휠에도 Tab에도 움직이지 않는다. 몸통을 채우면 다음이 선다.</p>
+          <ul>
+            <li><strong>휠.</strong> 포인터가 덮은 가장 안쪽 흘리는 컨테이너가 휠 한 눈금마다 <code>scroll(48)</code> 메시지를 낸다. 메시지는 그 컨테이너가 든 앱의 factory가 짓는다.</li>
+            <li><strong>포커스 되살리기.</strong> Tab·화살표로 옮긴 포커스가 흘리는 창 밖이면, 그 포커스를 품은 흘리는 컨테이너가 안쪽부터 바깥으로 필요한 만큼 <code>scroll(Δ)</code>를 낸다. 이미 보이면 아무것도 내지 않는다.</li>
+          </ul>
+        </div>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">정책이 없을 때와 있을 때가 다르다</span>정책이 없으면 controller가 휠을 직접 <code>route_wheel</code>로 보내므로 휠은 되지만, 포커스 되살리기는 정책이 있어야만 일어난다. Tab으로 창 밖의 컨트롤에 가도 화면이 따라오지 않는다. 정책이 있으면 휠도 <code>on_wheel</code>로만 가므로 두 함수를 모두 재정의해야 한다. <code>include/luil/ui/ui_interaction.h:436</code>의 주석은 정책이 없으면 휠 라우팅이 꺼진다고 적었지만, 코드는 그렇지 않다 (<code>src/ui/ui_interaction.cpp:408</code>). 코드를 따른다.</div></div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head"><h2>준비할 것</h2><p class="lede">정책 클래스가 앱 환경에 걸려 있고, 흘리는 컨테이너가 자기 메시지를 들고 있어야 한다.</p></header>
+        <ul>
+          <li><strong>정책 클래스.</strong> <code>interaction_policy</code>를 상속한 클래스를 앱 환경에 건다. widgets 예제는 <code>environment.policy = &amp;policy;</code>로 준다. 아래 코드는 Windows 예제(<code>window_environment</code>)이고, macOS·iOS·Android는 <code>application_environment</code>에 같은 이름의 <code>policy</code> 필드가 있다. 정책은 텍스트 입력의 등록도 맡으므로 이미 정책이 있는 앱은 이 가이드의 두 함수만 더하면 된다.</li>
+          <li><strong>흘리는 컨테이너.</strong> 영역·리스트·테이블은 스스로 <code>scroll_source</code>를 세운다. 앱이 따로 준비할 것이 없다. 원시 창(<code>scroll_view_element</code>)은 앱이 원천을 달거나 표에 이름을 대야 한다. <a class="xref" href="g-scrolling-view.html">원시 창으로 흘리기</a>에 있다.</li>
+          <li><strong>헤더.</strong> <code>luil/ui/ui_interaction.h</code>다. <code>interaction_policy</code>·<code>route_wheel</code>·<code>route_reveal</code>·<code>scroll_route</code>가 여기 있다.</li>
+        </ul>
+        <div class="code" data-lang="cpp" data-src="examples/widgets/main.cpp:45-51" data-path="examples/widgets/main.cpp" data-start="45"><script type="text/plain">
+    widgets::widgets_driver driver {};
+    widgets::widgets_policy policy {};
+    widgets::widgets_delegate delegate {};
+    luil::win32::window_environment environment {};
+    environment.driver = &driver;
+    environment.policy = &policy;
+    environment.delegate = &delegate;
+</script></div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head"><h2>단계</h2><p class="lede">두 함수를 한 줄씩 채우고, 임자가 갈리는 컨테이너가 있으면 표를 앞세우고, 한 컨테이너가 한 길에만 오르는지 본다.</p></header>
+
+        <h3>1. 정책의 두 함수를 한 줄씩 채운다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/widgets/app.cpp:287-296" data-path="examples/widgets/app.cpp" data-start="287"><script type="text/plain">
+    std::vector<luil::input_action> widgets_policy::on_focus_moved(const luil::ui_tree& tree, const luil::ui_element_id& focused)
+    {
+        // 섹션 창이 자기 스크롤 메시지를 들고 있어(`scroll_source`) 표가 필요 없다.
+        return luil::route_reveal(tree, focused);
+    }
+
+    std::vector<luil::input_action> widgets_policy::on_wheel(const luil::ui_tree& tree, const luil::mouse_wheel_event& event, const float scroll_delta)
+    {
+        return luil::route_wheel(tree, event, scroll_delta);
+    }
+</script></div>
+        <div class="prose">
+          <p>표 없는 짝(<code>route_wheel(tree, event, delta)</code>·<code>route_reveal(tree, focused)</code>)은 자기 메시지를 든 컨테이너(<code>scroll_source</code>)를 찾는다. 영역·리스트·테이블은 스스로 원천을 세우므로 이 두 줄이면 된다. 두 짝이 찾는 규칙은 다르다.</p>
+          <ul>
+            <li><strong>휠은 하나가 가진다.</strong> 좌표를 덮는 가장 안쪽·가장 위의 흘리는 컨테이너가 임자이고 거기서 끝난다. 세로 휠은 축을 묻지 않는다. 가로 휠은 가로 축의 창과 확대 보기만 받고, 없으면 아무 일도 없다. 그래서 몸통은 좌표만 받는 짝이 아니라 이벤트를 받는 짝(<code>route_wheel(tree, event, scroll_delta)</code>)이다. 좌표 짝은 축을 몰라 가로 휠을 세로 창에 보낸다.</li>
+            <li><strong>방벽이 먼저 걸리면 아무 일도 없다.</strong> scrim·메뉴처럼 포인터를 삼키는 <code>hit_opaque</code> 요소가 흘리는 컨테이너보다 위에 있으면 휠도 거기서 멈춘다. 방벽을 감싼 흘리는 창은 휠을 받는다.</li>
+            <li><strong>되살리기는 겹겹이 이어진다.</strong> 포커스를 품은 흘리는 조상을 안쪽부터 전부 흘린다. 컨테이너마다 메시지 하나다. 안쪽 목록에서 보이는 행도 그 목록이 바깥 판에서 밀려 나가 있으면 바깥을 흘린다.</li>
+            <li><strong>이미 보이면 빈 목록이다.</strong> 이 방벽이 없으면 화살표를 누를 때마다 0짜리 스크롤 메시지가 logic thread를 깨워 tree를 다시 짓게 한다.</li>
+            <li><strong>키보드로 옮긴 포커스만 되살린다.</strong> 눌러서 잡은 포커스는 이미 보이므로 되살리지 않는다. 포커스 가둠의 진입점과 복귀점도 되살리지 않는다. 앱이 그 점을 보이는 곳에 둔다.</li>
+          </ul>
+        </div>
+        <div class="code" data-lang="cpp" data-src="src/ui/ui_interaction.cpp:403-408,508-514" data-path="src/ui/ui_interaction.cpp" data-start="403"><script type="text/plain">
+                    const ui_element* const owner { tree->root() != nullptr ? wheel_owner_at(*tree->root(), value.x, value.y) : nullptr };
+                    // 보기 안의 스크롤도 공통 라우팅을 탄다. 텍스트 정책만 가진 앱이
+                    // 빈 on_wheel 기본값 때문에 안쪽 창의 휠을 잃으면 안 된다.
+                    if (owner != nullptr && within_zoom_view(*tree->root(), owner->id()))
+                        return route_wheel(*tree, value, delta);
+                    return policy_ != nullptr ? policy_->on_wheel(*tree, value, delta) : route_wheel(*tree, value, delta);
+⋯@508
+        // **키보드로** 옮겨진 초점만 되살린다. 누른 자리는 이미 보인다 —
+        // 마우스와 키보드를 가르는 값이 `focus_visible`로 이미 서 있어
+        // 새 상태를 세우지 않는다 (keyboard-focus-design.md).
+        if (policy_ != nullptr && snapshot_.focus_visible && snapshot_.focused != focused_before && snapshot_.focused != ui_element_id {})
+            if (const ui_tree* const tree { surface_tree(snapshot_.focused_surface) }; tree != nullptr)
+                for (input_action& action : policy_->on_focus_moved(*tree, snapshot_.focused))
+                    actions.push_back(std::move(action));
+</script></div>
+        <div class="prose">
+          <p>위는 controller의 판정이다. 정책이 있으면 휠은 <code>on_wheel</code>로, 되살리기는 <code>on_focus_moved</code>로 간다. 정책이 없으면 휠만 공통 <code>route_wheel</code>로 간다. 확대 보기 안의 흘리는 창 위의 휠은 예외다. 텍스트 정책만 가진 앱이 빈 <code>on_wheel</code> 때문에 안쪽 창의 휠을 잃지 않도록, 정책을 거치지 않고 공통 길을 탄다.</p>
+        </div>
+
+        <h3>2. 임자가 갈리는 컨테이너는 표를 앞세운다</h3>
+        <div class="prose">
+          <p>자기 메시지를 들지 않는 컨테이너(앱이 만든 것)나 휠의 임자와 되살리기의 임자가 갈리는 컨테이너(넘침 버튼이 있는 탭 바는 휠이 바깥 바를, 되살리기가 안쪽 레인을 이름 댄다)는 앱이 표로 이름을 댄다. 표의 한 줄은 이 구조체다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/ui_interaction.h:88-92" data-path="include/luil/ui/ui_interaction.h" data-start="88"><script type="text/plain">
+    struct scroll_route
+    {
+        ui_element_id id {};
+        std::function<input_action(float delta)> scroll {};
+    };
+</script></div>
+        <div class="prose">
+          <p>표 있는 짝(<code>route_wheel(tree, x, y, delta, routes)</code>·<code>route_reveal(tree, target, routes)</code>)은 표에서 처음 맞는 한 줄에서 끝난다. 휠은 좌표를 덮는 것을, 되살리기는 포커스를 품은 것을 묻는다. 표를 짓는 법은 <a class="xref" href="g-scrolling-view.html">원시 창으로 흘리기</a>의 "표로 임자를 가른다" 단계에 있다. 표와 표 없는 짝을 함께 쓰는 정책의 몸통은 이렇다.</p>
+        </div>
+        <div class="walk side">
+          <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:1414-1449" data-path="examples/demo_main.cpp" data-start="1414"><script type="text/plain">
+            [[nodiscard]] std::vector<luil::input_action> on_wheel(const luil::ui_tree& tree, const luil::mouse_wheel_event& event, const float scroll_delta) override
+            {
+                // **표를 든 페이지가 먼저다.**
+                //
+                // 표는 특정 id를 이름 대므로 그 자리에서만 답하고, 아래의 표 없는
+                // 짝은 좌표를 덮는 **아무** 흘리는 컨테이너나 답한다. 순서를 뒤집으면
+                // 표가 이름 댄 것을 감싼 영역이 휠을 먼저 삼켜, 그 표는 영영 불리지
+                // 않는다 — 탭 막대처럼 휠과 되살리기의 임자가 진짜로 갈리는 자리가
+                // 그때 조용히 망가진다.
+                //  - 지금 tree에 없는 페이지의 대상은 find가 걸러 준다.
+                if (auto actions { lists_page::route_wheel(tree, event, scroll_delta) }; actions.empty() == false)
+                    return actions;
+                if (auto actions { tabs_page::route_wheel(tree, event, scroll_delta) }; actions.empty() == false)
+                    return actions;
+                if (auto actions { network_page::route_wheel(tree, event, scroll_delta) }; actions.empty() == false)
+                    return actions;
+                // 표에 없는 것은 자기 메시지를 든 컨테이너다 (`scroll_source`).
+                // 네트워크 페이지의 결과 칸과 목록 페이지의 가상 목록이 여기서 잡힌다 —
+                // 페이지가 늘어도 이 줄은 그대로다.
+                return luil::route_wheel(tree, event, scroll_delta);
+            }
+
+            [[nodiscard]] std::vector<luil::input_action> on_focus_moved(const luil::ui_tree& tree, const luil::ui_element_id& focused) override
+            {
+                // 휠과 같은 순서다 — 이름 댄 표가 먼저고 표 없는 짝이 나중이다.
+                // 지금 tree에 없는 페이지의 창은 `route_reveal`이 걸러 준다.
+                if (auto actions { lists_page::route_reveal(tree, focused) }; actions.empty() == false)
+                    return actions;
+                if (auto actions { tabs_page::route_reveal(tree, focused) }; actions.empty() == false)
+                    return actions;
+                // 네트워크 페이지에는 되살리기 표가 **아예 없었다.** 결과 칸을
+                // `scroll_area_element`로 바꾼 것만으로 이 한 줄이 그 페이지의
+                // 되살리기까지 세운다 — 표를 새로 적지 않아도, 자기 메시지를 든
+                // 컨테이너면 여기서 찾는다. 이것이 표 없는 짝의 값이다.
+                return luil::route_reveal(tree, focused);
+            }
+</script></div>
+          <ol class="walk-steps-src">
+            <li data-lines="1416-1429" data-title="표 있는 짝이 먼저">표는 특정 id를 이름 대므로 그 자리에서만 답한다. 표 없는 짝은 좌표를 덮는 아무 흘리는 컨테이너나 답하므로, 순서를 뒤집으면 표가 이름 댄 것을 감싼 영역이 휠을 먼저 삼킨다.</li>
+            <li data-lines="1430-1433" data-title="표 없는 짝이 나중">표에 없는 것은 자기 메시지를 든 컨테이너다. 페이지가 늘어도 이 줄은 그대로다.</li>
+            <li data-lines="1436-1449" data-title="되살리기도 같은 순서">이름 댄 표가 먼저, 표 없는 짝이 나중이다. 결과 칸을 <code>scroll_area_element</code>로 바꾼 것만으로 그 페이지의 되살리기가 선다.</li>
+          </ol>
+        </div>
+
+        <h3>3. 한 컨테이너를 한 길에만 올린다</h3>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">같은 창을 표와 <code>scroll_source</code> 둘 다에 올리면 메시지가 두 번 나간다</span>영역은 원천을 스스로 세우므로 표에 넣지 않는다. 표 있는 짝을 먼저 부르고, 결과가 비었을 때만 표 없는 짝을 부른다. 두 결과를 합치지 않는다.</div></div>
+        <div class="prose">
+          <p>점검할 것은 둘이다. 표에 이름 댄 컨테이너가 <code>scroll_source</code>도 들고 있지 않은지 본다. 정책의 몸통이 표 있는 짝과 표 없는 짝의 결과를 이어 붙이지 않는지 본다. 휠 한 눈금에 <code>handle</code>이 받는 스크롤 메시지는 하나여야 한다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head"><h2>결과 확인</h2><p class="lede">휠 한 눈금에 스크롤 메시지가 하나 오고, Tab이 창 밖으로 가면 되살리기 메시지가 하나 온다. 저장소의 테스트가 이 동작을 잠근다.</p></header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>해 볼 것</th><th>보여야 하는 것</th><th>잠근 테스트</th></tr></thead>
+            <tbody>
+              <tr><td>정책이 있는 controller에 휠 한 눈금(위로 120)을 넣는다</td><td>정책의 <code>on_wheel</code>이 변환된 변화량 −48을 받는다. 위로 굴리면 내용이 위로 가므로 음수다</td><td><code>tests/ui_interaction_tests.cpp</code>의 "Wheel routing is delegated to the policy with the converted delta"</td></tr>
+              <tr><td>표 있는 짝에 두 줄을 주고 좌표를 바꿔 본다</td><td>좌표를 덮는 첫 줄이 임자이고, 아무것도 덮지 않으면 빈 목록이다</td><td>"Wheel routing picks the first route whose element covers the pointer"</td></tr>
+              <tr><td>표 없는 짝으로 영역 위에서 <code>route_wheel(tree, x, y, 48)</code>을 부른다</td><td>그 영역의 메시지 하나(<code>delta == 48</code>)가 온다. 영역이 겹치면 안쪽이, 덮는 것이 없으면 빈 목록이다</td><td><code>tests/scroll_area_element_tests.cpp</code>의 "route_wheel finds the scroll area under the pointer without a table"</td></tr>
+              <tr><td>modal scrim이 영역 위를 덮고 휠을 굴린다</td><td>빈 목록이다. 뒤의 페이지가 흐르지 않는다</td><td>"A modal scrim swallows the wheel that would scroll the page behind it"</td></tr>
+              <tr><td>Tab으로 포커스를 옮긴다</td><td>정책의 <code>on_focus_moved</code>가 한 번 불린다. 같은 자리로 도는 Tab처럼 옮겨진 것이 없으면 묻지 않는다</td><td><code>tests/ui_interaction_tests.cpp</code>의 "Moving the focus by keyboard asks the policy to reveal it"</td></tr>
+              <tr><td>마우스로 눌러 포커스를 잡는다</td><td>되살리기를 묻지 않는다</td><td>"A pointer-driven focus asks for no reveal"</td></tr>
+              <tr><td>겹친 영역 안의 행에 <code>route_reveal</code>을 부른다</td><td>안쪽부터 바깥으로 메시지가 하나씩 나오고, 전부 보이면 빈 목록이다</td><td><code>tests/scroll_area_element_tests.cpp</code>의 "route_reveal chains outward through every scrolling ancestor"</td></tr>
+              <tr><td>데모의 창 페이지에서 표 없이 휠과 되살리기를 부른다</td><td>휠이 <code>delta &gt; 0</code>인 메시지를 내고, 가려진 버튼에 포커스가 가면 되살리기 메시지가 온다. 이미 보이면 빈 목록이다</td><td><code>tests/windows_page_tests.cpp</code>의 "The wheel and the focus reveal find the page body without a routing table"</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <p>이 가이드의 코드를 실제 창에서 돌려 본 것은 아니다. 위 테스트는 controller와 tree에 이벤트와 요청을 직접 넣는다.</p>
+          <p>휠이 안 먹거나 Tab을 따라 화면이 움직이지 않으면 <a class="xref" href="c-scroll-view.html#troubleshooting">스크롤 뷰: 문제 해결</a>의 "휠을 굴려도 흘러가지 않는다", "Tab으로 옮겨도 화면이 따라오지 않는다", "휠 한 번에 메시지가 두 번 온다"를 본다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head"><h2>다음에 볼 것</h2><p class="lede">표를 짓는 법, 정책이 닿는 컨테이너, 휠 규칙의 전체 표로 이어진다.</p></header>
+        <ul>
+          <li><a class="xref" href="g-scrolling-view.html">원시 창으로 흘리기</a> — 창을 휠 표와 되살리기 표에 이름 대는 법.</li>
+          <li><a class="xref" href="g-scrolling-area.html">흘리는 영역 만들기</a> — 정책이 잇는 영역을 짓는 법.</li>
+          <li><a class="xref" href="c-scroll-view.html#events">스크롤 뷰: 이벤트</a> — 무엇을 하면 어떤 스크롤 메시지가 오는지 전부.</li>
+          <li><a class="xref" href="c-list.html">리스트</a>와 <a class="xref" href="c-table.html">테이블</a> — 자기 흘리는 영역을 품어 같은 두 줄로 흐른다.</li>
+          <li><a class="xref" href="input.html">입력과 포커스</a> — 포커스의 규칙과 키가 소비되는 순서.</li>
+          <li><a class="xref" href="messaging.html">스레드 경계 메시징</a> — factory가 만든 메시지가 logic thread로 가는 길.</li>
+        </ul>
+      </section>
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

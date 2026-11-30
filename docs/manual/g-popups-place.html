@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>필드 아래 popup 자리 정하기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — place_field_popup으로 손으로 지은 popup을 닫힌 필드 아래에 놓고 아래가 모자라면 위로 뒤집는다. 필드와 limit은 물리 픽셀, 크기와 간격은 논리 픽셀이고 답은 ui_popup의 x·y에 넣는 논리 픽셀이다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-popups-place">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>필드 아래 popup 자리 정하기</h1>
+      <p class="summary">닫힌 필드 아래에 popup을 놓고, 아래가 모자라면 위로 뒤집는 규칙을 앱에 단다. 메뉴는 <code>make_menu_popup</code>이 이 규칙을 대신 부르고, 메뉴가 아닌 판을 손으로 짓는 앱은 <code>place_field_popup</code>을 직접 부른다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-popup.html">팝업</a> · <a class="xref" href="c-dropdown.html">드롭다운</a> · <a class="xref" href="c-teaching-tip.html">티칭 팁</a></dd></div>
+        <div><dt>예제 소스</dt><dd><code>include/luil/ui/field_popup.h</code> · <code>src/ui/field_popup.cpp</code> · <code>src/host/menu_popup.cpp</code> · <code>tests/field_popup_tests.cpp</code></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="g-popups-dropdown.html">드롭다운 만들기</a>(자리를 손으로 계산하는 쪽) · <a class="xref" href="layout.html">레이아웃</a>(논리·물리 픽셀)</dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head">
+          <h2>만들 것</h2>
+          <p class="lede">필드 자리와 popup 크기를 넣으면 <code>ui_popup</code>의 <code>x</code>·<code>y</code>가 나오는 한 줄이다. 아래가 모자라고 위가 들어가면 위로 뒤집힌다.</p>
+        </header>
+        <div class="prose">
+          <p>popup은 기본으로 필드 아래 2 논리 픽셀 자리에, 왼쪽을 필드의 왼쪽에 맞춰 선다. 아래가 앵커 표면의 영역(<code>limit</code>)을 넘고 위가 들어가면 필드 위로 뒤집힌다. 둘 다 안 들어가면 아래에 두고 나머지는 host가 작업 영역 안으로 민다. 가로는 맞춘 뒤 <code>limit</code> 안으로 밀린다.</p>
+          <p>티칭 팁처럼 필드의 네 변 가운데 한 곳에 놓아야 하면 <code>place_field_popup_at_side</code>를 쓴다. 이 가이드는 두 함수를 모두 다룬다.</p>
+        </div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>넘기는 것</th><th>단위</th><th>까닭</th></tr></thead>
+            <tbody>
+              <tr><td>필드의 자리 (<code>field</code>)</td><td>물리 픽셀</td><td><code>ui_element::bounds()</code>와 같은 좌표다</td></tr>
+              <tr><td>들어갈 영역 (<code>limit</code>)</td><td>물리 픽셀</td><td>보통 앵커 표면의 client 사각형이다</td></tr>
+              <tr><td>popup 크기 (<code>size</code>), 간격 (<code>gap</code>)</td><td>논리 픽셀</td><td>간격의 기본은 2다</td></tr>
+              <tr><td>돌려받는 <code>x</code>·<code>y</code></td><td>논리 픽셀</td><td><code>ui_popup::x</code>·<code>y</code>에 그대로 넣는다</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head">
+          <h2>준비할 것</h2>
+          <p class="lede">레이아웃을 마친 필드, 앵커 표면의 사각형, popup의 논리 크기가 같은 frame에 있어야 한다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li>헤더는 <code>luil/ui/field_popup.h</code>다(<code>luil/luil.h</code>에도 들어 있다). popup은 <code>ui_popup</code>이다.</li>
+            <li>필드의 <code>bounds()</code>는 그 frame에 레이아웃을 마친 뒤에야 맞다. 앱은 build 때 필드 포인터를 남기고, frame을 다 지은 뒤 <code>bounds()</code>를 읽는다. 그 포인터는 그 frame이 게시되기 전까지만 쓴다.</li>
+            <li><code>limit</code>은 앱이 준다. 작업 영역(모니터)은 host만 알아서, 이 함수는 <code>limit</code> 밖으로 걸치는 자리를 고르지 않는다.</li>
+            <li>popup의 크기를 먼저 알아야 한다. 메뉴는 <code>make_menu_popup</code>이 폭과 높이를 재고, 손으로 지은 판은 앱이 크기를 정한다.</li>
+            <li>메뉴 popup이면 이 가이드의 손으로 부르는 길이 필요 없다. <code>menu_popup_config::below</code>에 앵커를 주면 된다 (<a class="xref" href="g-menus-below.html">필드 아래에 붙는 메뉴 만들기</a>).</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head">
+          <h2>단계</h2>
+          <p class="lede">앵커를 만들고, 자리를 묻고, popup에 넣고, 네 방향 함수로 넓힌다.</p>
+        </header>
+
+        <h3>1. 필드와 limit을 앵커로 묶는다</h3>
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/field_popup.h:14-33" data-path="include/luil/ui/field_popup.h" data-start="14"><script type="text/plain">
+    // popup을 필드의 어느 가장자리에 맞추는가.
+    enum class field_popup_alignment
+    {
+        // popup의 왼쪽을 필드의 왼쪽에 맞춘다.
+        start,
+        // popup의 오른쪽을 필드의 오른쪽에 맞춘다.
+        end,
+    };
+
+    struct field_popup_anchor
+    {
+        // 필드의 자리다. `ui_element::bounds()`와 같은 좌표(물리 픽셀)다.
+        rect_f field {};
+        // popup이 들어갈 영역이다. 보통 앵커 표면의 client 사각형(물리 픽셀)이다.
+        //  - 작업 영역은 host만 안다. 그래서 이 영역 안에서만 놓고, 그 밖으로 걸치는 일은 없다.
+        rect_f limit {};
+        // 필드와 popup 사이의 간격이다 (논리 픽셀).
+        float gap { 2.0f };
+        field_popup_alignment alignment { field_popup_alignment::start };
+    };
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>field</code>와 <code>limit</code>은 <code>bounds()</code>와 같은 물리 픽셀이다. <code>limit</code>은 보통 앵커 표면(주 창)의 client 사각형이다. 원점이 0이 아니어도 그 안에서만 움직인다.</li>
+            <li><code>gap</code>은 필드와 popup 사이의 논리 픽셀이다. 음수이거나 유한하지 않으면 0으로 본다.</li>
+            <li><code>alignment</code>는 가로 맞춤이다. <code>start</code>는 popup의 왼쪽을 필드의 왼쪽에, <code>end</code>는 오른쪽끼리 맞춘다. 네 방향 함수는 보지 않는다.</li>
+          </ul>
+        </div>
+
+        <h3>2. 자리를 묻는다</h3>
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/field_popup.h:35-49" data-path="include/luil/ui/field_popup.h" data-start="35"><script type="text/plain">
+    struct field_popup_position
+    {
+        // `ui_popup::x`·`y`에 그대로 넣는 논리 픽셀이다.
+        float x { 0.0f };
+        float y { 0.0f };
+        // 아래가 모자라 필드 위에 놓았는가. 앱이 뒤집혔는지 알아야 하는 쪽(꼬리가 있는 popup)이 읽는다.
+        bool above { false };
+    };
+
+    // 필드 아래에 popup을 놓을 자리를 정한다. `size`는 popup의 논리 크기(`make_menu_popup`이 잰 폭·높이)다.
+    //  - 기본은 필드 아래다. 아래가 `limit`을 넘고 위가 들어가면 위로 뒤집는다. 둘 다 들어가지 않으면 아래에 두고
+    //    나머지는 host가 민다.
+    //  - 가로는 `alignment`로 맞춘 뒤 `limit` 안으로 민다. popup이 `limit`보다 넓으면 왼쪽 가장자리에 맞춘다.
+    //  - 배율이 유효하지 않으면(0 이하, 유한하지 않음) 1로 본다.
+    [[nodiscard]] field_popup_position place_field_popup(const field_popup_anchor& anchor, size_f size, float scale) noexcept;
+</script></div>
+        <div class="walk side">
+          <div class="code" data-lang="cpp" data-src="src/ui/field_popup.cpp:52-72" data-path="src/ui/field_popup.cpp" data-start="52"><script type="text/plain">
+    field_popup_position place_field_popup(const field_popup_anchor& anchor, const size_f size, const float scale) noexcept
+    {
+        const float factor { std::isfinite(scale) && scale > 0.0f ? scale : 1.0f };
+        const float width { std::max(0.0f, size.width) * factor };
+        const float height { std::max(0.0f, size.height) * factor };
+        const float gap { std::isfinite(anchor.gap) ? std::max(0.0f, anchor.gap) * factor : 0.0f };
+        const rect_f& field { anchor.field };
+        const rect_f& limit { anchor.limit };
+
+        // 가로는 맞춘 뒤 limit 안으로 민다. 오른쪽 끝을 먼저 들이고 왼쪽 끝을 나중에 지켜, popup이 limit보다
+        // 넓으면 왼쪽 가장자리에 붙는다.
+        float x { anchor.alignment == field_popup_alignment::end ? field.x + field.width - width : field.x };
+        x = std::min(x, limit.x + limit.width - width);
+        x = std::max(x, limit.x);
+
+        // 기본은 아래다. 아래가 모자라고 위가 들어갈 때만 뒤집고, 둘 다 안 되면 아래에 두어 host가 밀게 한다.
+        const float below { field.y + field.height + gap };
+        const float above { field.y - gap - height };
+        const bool flip { below + height > limit.y + limit.height && above >= limit.y };
+        return { x / factor, (flip ? above : below) / factor, flip };
+    }
+</script></div>
+          <ol class="walk-steps-src">
+            <li data-lines="54-59" data-title="물리로 맞춘다">배율이 0 이하이거나 유한하지 않으면 1로 본다. 논리 크기와 간격을 배율로 곱해 물리로 바꾼 뒤 필드와 견준다. 음수 크기는 0이다.</li>
+            <li data-lines="61-65" data-title="가로는 맞추고 민다">맞춤으로 왼쪽을 정한 뒤 오른쪽 끝을 먼저 들이고 왼쪽 끝을 나중에 지킨다. popup이 <code>limit</code>보다 넓으면 왼쪽 가장자리에 붙는다.</li>
+            <li data-lines="67-71" data-title="아래냐 위냐">아래가 <code>limit</code>을 넘고 위가 들어갈 때만 뒤집는다. 아래에 딱 들어가면 뒤집지 않는다(경계는 포함). 둘 다 안 되면 아래에 둔다. 답은 배율로 나눠 논리 픽셀로 돌려준다.</li>
+          </ol>
+        </div>
+        <div class="prose">
+          <p>뒤집혔는지(<code>above</code>)는 꼬리가 있는 popup처럼 방향을 알아야 하는 앱이 읽는다. 둘 다 안 들어가서 아래에 둔 경우는 host가 작업 영역 안으로 밀며, 이때 필드를 덮을 수 있다.</p>
+        </div>
+
+        <h3>3. popup에 넣는다</h3>
+        <div class="prose"><p>메뉴 popup은 <code>make_menu_popup</code>이 폭·높이를 잰 뒤 <code>below</code>가 있으면 자리를 이 함수로 정한다. 크기를 안 뒤에 자리를 정하기 때문에 앱이 같은 식을 되풀이하지 않는다.</p></div>
+        <div class="code" data-lang="cpp" data-src="src/host/menu_popup.cpp:28-34" data-path="src/host/menu_popup.cpp" data-start="28"><script type="text/plain">
+        // 크기를 안 뒤에 필드 아래의 자리를 정한다. 아래가 모자라면 위로 뒤집힌다.
+        if (config.below.has_value())
+        {
+            const field_popup_position position { place_field_popup(*config.below, { popup.width, popup.height }, scale) };
+            popup.x = position.x;
+            popup.y = position.y;
+        }
+</script></div>
+        <div class="prose"><p>메뉴가 아닌 판을 손으로 짓는 앱은 같은 일을 직접 한다. 필드와 limit은 <code>bounds()</code>와 같은 물리 픽셀로, 크기는 논리 픽셀로 넘기면 <code>ui_popup::x</code>·<code>y</code>에 넣을 논리 픽셀이 돌아온다.</p></div>
+        <div class="code" data-lang="cpp" data-label="손으로 지은 판을 필드 아래에 놓기 (직접 작성)" data-compile="pre-place"><script type="text/plain">
+struct panel_close_intent
+{
+};
+
+// `field`는 이번 frame에 레이아웃을 마친 필드, `surface`는 앵커 표면(주 창)의 client 사각형(물리 픽셀)이다.
+[[nodiscard]] luil::ui_popup make_panel_below(std::unique_ptr<luil::ui_element> content, const luil::ui_element& field, const luil::rect_f& surface, const luil::size_f size, const float scale)
+{
+    const luil::field_popup_position at { luil::place_field_popup({ .field = field.bounds(), .limit = surface }, size, scale) };
+    luil::ui_popup popup {};
+    popup.id = u8"field-panel";
+    popup.x = at.x;
+    popup.y = at.y;
+    popup.width = size.width;
+    popup.height = size.height;
+    popup.tree = std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::move(content), { 0.0f, 0.0f, size.width * scale, size.height * scale }, scale));
+    popup.dismiss = [](const luil::popup_dismiss_reason) { return luil::make_app_action(panel_close_intent {}); };
+    return popup;
+}
+</script></div>
+        <script type="text/plain" id="pre-place" data-prelude>
+#include "luil/app/app_host.h"
+#include "luil/ui/app_message.h"
+#include "luil/ui/field_popup.h"
+#include "luil/ui/ui_tree.h"
+#include <memory>
+#include <utility>
+namespace sample {
+/*SAMPLE*/
+}
+</script>
+        <div class="prose">
+          <ul>
+            <li>필드는 <code>const ui_element&amp;</code>로 받아 <code>bounds()</code>를 읽는다. <code>size</code>는 논리 크기라서 <code>ui_popup::width</code>·<code>height</code>와 같은 값이고, tree를 배치하는 사각형은 거기에 배율을 곱한 물리 크기다.</li>
+            <li>간격의 기본은 2 논리 픽셀, 맞춤의 기본은 왼쪽끼리(<code>start</code>)다. 바꾸려면 앵커의 <code>gap</code>·<code>alignment</code>를 준다.</li>
+            <li>이 예는 컴파일만 확인했다 (<code>-fsyntax-only</code>). 돌려 보지는 않았다.</li>
+          </ul>
+        </div>
+
+        <h3>4. 네 방향 가운데 한 곳에 놓는다</h3>
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/field_popup.h:58-84" data-path="include/luil/ui/field_popup.h" data-start="58"><script type="text/plain">
+    // 필드의 어느 변 바깥에 놓는가다. 왼쪽·오른쪽은 화면의 방향이고 읽는 방향과 무관하다.
+    enum class field_popup_side
+    {
+        below,
+        above,
+        left,
+        right,
+    };
+
+    struct field_popup_side_position
+    {
+        // `place_field_popup`과 같은 논리 픽셀이다.
+        float x { 0.0f };
+        float y { 0.0f };
+        // 실제로 놓은 방향이다.
+        field_popup_side side { field_popup_side::below };
+        // 네 방향 모두 모자라 바라는 방향에 두고 `limit` 안으로 밀었으면 거짓이다. 그때는 필드를 덮을 수 있다.
+        bool fits { true };
+    };
+
+    // 필드의 네 변 가운데 한 곳 바깥에 놓을 자리를 정한다. `size`는 논리 크기다 (docs/teaching-tip-design.md 결정 3).
+    //  - 바라는 방향, 반대 방향, 남은 두 방향(아래·위면 오른쪽·왼쪽, 오른쪽·왼쪽이면 아래·위) 순으로 주 축이 `limit`에
+    //    들어가는 첫 방향에 놓는다. 주 축은 아래·위면 세로, 왼쪽·오른쪽이면 가로다.
+    //  - 다른 축은 필드 가운데에 맞춘 뒤 `limit` 안으로 민다. `limit`보다 크면 처음 가장자리(왼쪽·위)에 붙는다.
+    //  - 어느 방향도 들어가지 않으면 바라는 방향에 두고 주 축도 `limit` 안으로 밀며 `fits`가 거짓이다.
+    //  - `anchor.alignment`는 보지 않는다. 배율이 유효하지 않으면 1로 본다 (`place_field_popup`과 같다).
+    [[nodiscard]] field_popup_side_position place_field_popup_at_side(const field_popup_anchor& anchor, size_f size, float scale, field_popup_side preferred) noexcept;
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>바라는 방향 → 반대 방향 → 남은 두 방향(아래·위면 오른쪽·왼쪽, 옆이면 아래·위) 순으로 주 축이 <code>limit</code>에 들어가는 첫 방향에 놓는다. 하나도 없으면 바라는 방향에 두고 주 축도 <code>limit</code> 안으로 밀며 <code>fits</code>가 거짓이다. 그때는 필드를 덮을 수 있다.</li>
+            <li>다른 축은 필드 가운데에 맞춘 뒤 <code>limit</code> 안으로 민다. <code>limit</code>보다 크면 왼쪽·위 가장자리에 붙는다. <code>alignment</code>는 보지 않는다.</li>
+            <li>단위는 <code>place_field_popup</code>과 같다. 필드와 <code>limit</code>은 물리, <code>size</code>와 <code>gap</code>은 논리, 답은 논리 픽셀이다. 배율이 유효하지 않으면 1로 본다.</li>
+          </ul>
+        </div>
+        <div class="code" data-lang="cpp" data-src="src/ui/teaching_tip_element.cpp:300-304" data-path="src/ui/teaching_tip_element.cpp" data-start="300"><script type="text/plain">
+            const field_popup_anchor anchor { .field = *target, .limit = limit, .gap = teaching_tip_tail_length + tail_clearance };
+            const field_popup_side_position position { place_field_popup_at_side(anchor, { layout.plan.width, layout.plan.height }, scale, config.side) };
+            layout.placement.bubble = { position.x * scale, position.y * scale, bubble_width, bubble_height };
+            // 네 방향 모두 모자라 밀었으면 꼬리가 대상을 바로 가리킬 수 없어 그리지 않는다.
+            if (position.fits == false)
+</script></div>
+        <div class="prose">
+          <p>네 방향 판은 티칭 팁이 쓴다. 팁은 tree 안에 겹쳐 그리므로 자기 자리에서 둘레 여백(<code>teaching_tip_screen_margin</code>, 8 논리 픽셀)을 뺀 사각형을 <code>limit</code>으로, 꼬리 길이(8)에 2를 더한 값을 간격으로 넘긴다. <code>fits</code>가 거짓이면 꼬리를 그리지 않는다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head">
+          <h2>결과 확인</h2>
+          <p class="lede">뒤집기·밀기·단위·네 방향 규칙은 <code>tests/field_popup_tests.cpp</code>가 잠근다. 손으로 지은 판은 컴파일만 확인했다.</p>
+        </header>
+        <div class="prose">
+          <p>같은 입력에 같은 답이 나오는 순수 함수라서 값으로 확인할 수 있다. 필드가 (100, 50)에 80×30, 창이 800×600, 배율 1일 때 120×100 popup은 (100, 82)에 선다. 필드를 (100, 550)으로 내리면 아래(582 + 100)가 창 아래(600)를 넘고 위(548 − 100)가 들어가므로 y가 448이고 <code>above</code>가 참이다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/field_popup_tests.cpp:56-85" data-path="tests/field_popup_tests.cpp" data-start="56"><script type="text/plain">
+TEST_CASE("A field popup sits under the field by the gap and aligns to its left edge", "[ui][field-popup]")
+{
+    const luil::field_popup_position position { luil::place_field_popup(anchor_in_window(), { 120.0f, 100.0f }, 1.0f) };
+    REQUIRE(position.x == 100.0f);
+    // 필드 아래(50 + 30)에서 기본 간격 2다.
+    REQUIRE(position.y == 82.0f);
+    REQUIRE(position.above == false);
+}
+
+TEST_CASE("A field popup flips above only when below overflows and above fits", "[ui][field-popup]")
+{
+    luil::field_popup_anchor anchor { anchor_in_window() };
+    anchor.field = { 100.0f, 550.0f, 80.0f, 30.0f };
+
+    // 아래(582 + 100)가 창 아래(600)를 넘고 위(548 - 100)는 들어간다.
+    const luil::field_popup_position flipped { luil::place_field_popup(anchor, { 120.0f, 100.0f }, 1.0f) };
+    REQUIRE(flipped.above);
+    REQUIRE(flipped.y == 448.0f);
+
+    // 아래에 딱 들어가면 뒤집지 않는다. 경계는 포함이다.
+    const luil::field_popup_position fits { luil::place_field_popup(anchor, { 120.0f, 18.0f }, 1.0f) };
+    REQUIRE(fits.above == false);
+    REQUIRE(fits.y == 582.0f);
+
+    // 위도 안 들어가면 아래에 둔다. 나머지는 host가 민다.
+    anchor.field = { 100.0f, 300.0f, 80.0f, 30.0f };
+    const luil::field_popup_position neither { luil::place_field_popup(anchor, { 120.0f, 700.0f }, 1.0f) };
+    REQUIRE(neither.above == false);
+    REQUIRE(neither.y == 332.0f);
+}
+</script></div>
+        <div class="prose">
+          <p>같은 파일의 나머지 테스트가 잠근 것은 다음과 같다.</p>
+          <ul>
+            <li>87-106행: <code>end</code> 맞춤은 popup의 오른쪽을 필드의 오른쪽에 맞추고, 삐져나가면 <code>limit</code> 안으로 밀며, <code>limit</code>보다 넓은 popup은 왼쪽 가장자리를 지킨다.</li>
+            <li>108-134행: 필드와 <code>limit</code>은 물리 픽셀로 읽고 답은 논리 픽셀로 준다. 배율 2에서 논리 (100, 50)인 필드는 배율 1과 같은 논리 자리를 낸다. <code>limit</code>의 원점은 물리 좌표다.</li>
+            <li>136-145행: 배율이 0 이하이거나 숫자가 아니거나 무한대면 1로 본다.</li>
+            <li>234-339행: 네 방향 함수가 바라는 방향 → 반대 → 남은 둘 순서로 들어가는 곳을 찾고, 다른 축은 필드 가운데에 맞춘 뒤 민다.</li>
+          </ul>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/field_popup_tests.cpp:310-319" data-path="tests/field_popup_tests.cpp" data-start="310"><script type="text/plain">
+TEST_CASE("A side popup that fits nowhere stays on the asked edge, pushed inside, and says so", "[ui][field-popup][side]")
+{
+    const luil::field_popup_anchor anchor { .field = { 50.0f, 20.0f, 100.0f, 60.0f }, .limit = { 0.0f, 0.0f, 200.0f, 100.0f } };
+    const luil::field_popup_side_position position { luil::place_field_popup_at_side(anchor, { 180.0f, 90.0f }, 1.0f, luil::field_popup_side::below) };
+    REQUIRE(position.fits == false);
+    REQUIRE(position.side == luil::field_popup_side::below);
+    // 아래 자리(82)를 limit 안으로 밀어 필드를 덮는다.
+    REQUIRE(position.y == 10.0f);
+    REQUIRE(position.x == 10.0f);
+}
+</script></div>
+        <div class="prose">
+          <p>자리를 직접 만져 보려면 <a class="xref" href="c-popup.html#overview">팝업 개요의 "필드 popup 자리" 실습</a>에서 필드를 드래그하고 popup 크기·간격·맞춤·배율을 바꿔 본다. 실습은 이 두 함수를 옮긴 것이다. 창 아래쪽에서 popup이 필드를 덮거나 고배율 화면에서 자리가 어긋나면 <a class="xref" href="c-popup.html#troubleshooting">팝업의 문제 해결 탭</a>을 본다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head">
+          <h2>다음에 볼 것</h2>
+          <p class="lede">같은 규칙을 쓰는 필드와 팁, 팝업 상세로 이어진다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="g-popups-keys.html">드롭다운에 여는 키와 포커스 떠남 닫기 달기</a> — <code>below</code>로 목록을 칸 아래에 붙이는 전체 예.</li>
+            <li><a class="xref" href="g-menus-below.html">필드 아래에 붙는 메뉴 만들기</a> — <code>make_menu_popup</code>의 <code>below</code>.</li>
+            <li><a class="xref" href="g-popups-tip.html">티칭 팁 만들기</a> — 네 방향 함수를 쓰는 요소.</li>
+            <li><a class="xref" href="g-pickers-date-field.html">날짜 칸과 달력 popup 만들기</a> · <a class="xref" href="g-pickers-color-field.html">색 칸과 컬러 피커 popup 만들기</a> — 같은 자리 규칙을 쓰는 필드.</li>
+            <li><a class="xref" href="c-popup.html#config">팝업의 설정</a> — <code>field_popup.h</code>의 선언과 필드 표.</li>
+          </ul>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

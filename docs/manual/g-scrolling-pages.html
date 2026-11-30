@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>줌 뷰로 쪽 보기 만들기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — zoom_bounds::contain과 edge_swipe, 두 번 탭으로 쪽을 맞춤으로 보고, 확대한 쪽은 두 번 탭으로 오가고, 맞춘 쪽을 쓸어서 넘기는 쪽 보기를 만드는 순서.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-scrolling-pages">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>줌 뷰로 쪽 보기 만들기</h1>
+      <p class="summary">쪽 한 장을 창에 맞춰 보이고, 맞춘 쪽을 가로로 쓸면 쪽이 넘어가는 보기를 만든다. 맞춤 상태에서는 쓸기가 전부 경계에 막히므로, 막힌 쓸기(<code>edge_swipe</code>)를 쪽 넘기기로 쓴다. 두 번 탭은 맞춤과 확대를 오간다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-zoom-view.html">줌 뷰</a></dd></div>
+        <div><dt>예제 소스</dt><dd><code>examples/mobile_demo/zoom_page.h</code> · <code>examples/mobile_demo/zoom_page.cpp</code></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="g-scrolling-zoom.html">줌 뷰로 도면 확대 보기 만들기</a></dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head"><h2>만들 것</h2><p class="lede">모바일 데모의 쪽 보기다. 도면 다섯 쪽이 하나씩 창에 맞춰 열리고, 쓸어서 넘기고, 두 번 탭으로 확대한다.</p></header>
+        <div class="prose">
+          <ul>
+            <li>쪽은 처음에 창에 맞춰(맞춤) 선다. 맞춘 쪽은 어디로 드래그해도 가운데에 머문다.</li>
+            <li>맞춘 쪽을 가로로 빠르게 쓸면 쪽이 넘어간다. 왼쪽으로 쓸면 다음 쪽, 오른쪽으로 쓸면 앞 쪽이다. 넘긴 쪽은 곧게 세워 맞춤으로 연다.</li>
+            <li>확대한 쪽은 끝까지 드래그해도 넘어가지 않는다. 끝에 닿은 뒤 한 번 더 쓸어야 넘어간다.</li>
+            <li>두 번 탭하면 맞춘 쪽은 탭한 점을 기준으로 맞춤 배율의 2배가 되고, 확대한 쪽은 맞춤으로 돌아온다.</li>
+            <li>화면에는 "쪽 1 / 5"와 마지막으로 받은 경계 쓸기(방향·막힌 양·속도)가 적힌다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head"><h2>준비할 것</h2><p class="lede">줌 뷰를 먼저 세우고, 쪽 번호와 처음 맞춤 여부를 앱 상태에 더한다.</p></header>
+        <ul>
+          <li><strong>줌 뷰.</strong> <a class="xref" href="g-scrolling-zoom.html">줌 뷰로 도면 확대 보기 만들기</a>의 메시지 셋과 도우미 적용이 서 있어야 한다. 모바일 데모는 회전과 버튼 줄도 갖고 있지만 이 가이드는 쪽 넘기기만 다룬다.</li>
+          <li><strong>쪽 상태.</strong> 쪽 번호(<code>page_</code>), 처음 맞춤을 했는지(<code>fitted_</code>), 마지막 경계 쓸기(<code>last_swipe_</code>, 표시용)를 앱 상태에 둔다.</li>
+          <li><strong>터치나 펜.</strong> 경계 쓸기는 터치·펜 접촉이 끝날 때만 알린다. 마우스 드래그는 알리지 않으므로, 마우스만 있는 환경에서는 쪽 넘기기를 다른 수단으로 둬야 한다.</li>
+        </ul>
+        <div class="prose">
+          <p>헤더는 <code>luil/ui/zoom_view_element.h</code>다. 경계 방식(<code>zoom_bounds</code>)·경계 쓸기(<code>zoom_edge_swipe</code>·<code>zoom_edge_swipe_config</code>)·두 번 탭(<code>zoom_double_tap</code>)의 필드 표는 <a class="xref" href="c-zoom-view.html#config">줌 뷰: 설정</a>에 있다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head"><h2>단계</h2><p class="lede">경계 쓸기 메시지를 정하고, 쪽 보기 설정을 짓고, 받은 쓸기로 쪽을 넘기고, 처음 한 번 맞추고, 쪽마다 내용을 단다.</p></header>
+
+        <h3>1. 경계 쓸기 메시지와 쪽 상태를 둔다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/zoom_page.h:28-32,38-56" data-path="examples/mobile_demo/zoom_page.h" data-start="28"><script type="text/plain">
+    // 보기가 알린 경계 쓸기다. 가로면 쪽을 넘긴다.
+    struct edge_swipe_intent
+    {
+        luil::zoom_edge_swipe swipe {};
+    };
+⋯@38
+    // 쪽 보기다: 도면 한 장이 한 쪽이고, 맞춤 상태에서 가로로 쓸거나 확대한 채 끝에 닿은 뒤 한 번 더 쓸면 다음
+    // 쪽으로 간다. 받은 경계 쓸기를 화면에 적는다. 두 번 탭은 맞춤과 두 배를 오간다.
+    class zoom_page
+    {
+    public:
+        bool handle(const luil::app_message& message);
+        [[nodiscard]] std::unique_ptr<luil::ui_element> build(float width, float height, float scale);
+
+    private:
+        [[nodiscard]] luil::zoom_view_config config() const;
+        luil::zoom_view_state state_ { 1.0f, {} };
+        luil::zoom_point viewport_ {};
+        // 처음 보는 창에서 쪽을 맞춤으로 연다.
+        bool fitted_ { false };
+        int page_ { 1 };
+        std::optional<luil::zoom_edge_swipe> last_swipe_ {};
+        // 줌 단추의 글을 영어로 주는가. 거짓이면 config 칸을 비워 기본 문구가 서게 한다.
+        bool english_labels_ { false };
+    };
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>edge_swipe_intent</code>는 보기가 알린 <code>luil::zoom_edge_swipe</code>를 그대로 싣는다. 값은 막혀 버려진 이동량(<code>blocked</code>), 뗄 때의 손가락 속도(<code>velocity</code>), 쓸기가 된 축의 손가락 방향(<code>horizontal</code>·<code>vertical</code>)이다. 방향은 −1이 왼쪽·위, 1이 오른쪽·아래, 0이 그 축의 쓸기가 아니다.</li>
+            <li>앱 상태는 줌 가이드의 <code>state_</code>·<code>viewport_</code>에 쪽 번호와 <code>fitted_</code>를 더한 것이다. 쪽 번호는 1부터 센다.</li>
+          </ul>
+        </div>
+
+        <h3>2. 쪽 보기 설정을 짓는다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/zoom_page.cpp:103-123" data-path="examples/mobile_demo/zoom_page.cpp" data-start="103"><script type="text/plain">
+    luil::zoom_view_config zoom_page::config() const
+    {
+        return {
+            .owner = u8"diagram",
+            .zoom = state_.zoom,
+            .origin = state_.origin,
+            .minimum_zoom = 0.1f,
+            .maximum_zoom = 5.0f,
+            .content_bounds = luil::rotated_bounds(page_bounds, state_.rotation),
+            .zoom_by = [](const float factor, const luil::zoom_point anchor) { return luil::make_app_action(zoom_intent { factor, anchor }); },
+            .pan_by = [](const luil::zoom_point delta) { return luil::make_app_action(pan_intent { delta }); },
+            .zoom_to = [](const float value) { return luil::make_app_action(zoom_to_intent { value }); },
+            // 쪽 보기라 맞춤 상태에서는 옮길 여지가 없다. 그래서 쓸기가 전부 경계에 막혀 쪽 넘기기가 된다.
+            .bounds = luil::zoom_bounds::contain,
+            .edge_swipe = [](const luil::zoom_edge_swipe& swipe) { return luil::make_app_action(edge_swipe_intent { swipe }); },
+            // 도면에는 탭 동작이 없어 두 번 탭을 확대에 쓴다.
+            .double_tap = { .enabled = true },
+            .rotate_by = [](const float degrees, const luil::zoom_point anchor) { return luil::make_app_action(rotate_intent { degrees, anchor }); },
+            .rotation = state_.rotation,
+        };
+    }
+</script></div>
+        <div class="prose">
+          <p>줌 가이드의 설정에 세 줄이 더해진다.</p>
+          <ul>
+            <li><strong><code>bounds = zoom_bounds::contain</code></strong> — 창보다 작은 축은 가운데에 고정하고, 큰 축은 빈 곳이 보이지 않게 한다. 맞춘 쪽은 옮길 여지가 없어 쓸기가 전부 경계에 막히고, 그 막힘이 쪽 넘기기의 재료가 된다. 기본 <code>overlap</code>은 축마다 겹침을 1 논리 픽셀만 남겨 큰 도면의 가장자리를 창 가운데로 옮길 수 있다. 큰 도면 보기에는 <code>overlap</code>이 알맞다.</li>
+            <li><strong><code>edge_swipe</code></strong> — 터치·펜 접촉이 끝날 때, 경계에 막힌 쓸기를 한 번 알린다. 한 축이 쓸기가 되려면 셋을 모두 넘어야 한다: 그 축으로 32 논리 픽셀 이상 막혔고, 그 축으로 옮겨진 거리는 32 미만이고, 뗄 때 막힌 쪽 속도가 초당 300 논리 픽셀 이상이다 (<code>zoom_edge_swipe_config</code>, 설정의 <code>edge_swipe_config</code>로 바꾼다). 핀치가 섞인 접촉과 마우스 드래그는 알리지 않는다. 확대한 채 끝까지 드래그한 접촉도 쓸기가 아니다. 끝에 닿은 뒤 한 번 더 쓸어야 한다. 이 칸이 비면 막힌 쓸기를 재지도 않는다.</li>
+            <li><strong><code>double_tap = { .enabled = true }</code></strong> — 기준 배율(경계가 있으면 맞춤, 없으면 100%)과 1% 안이면 탭한 점을 기준으로 <code>factor</code>(기본 2)배로 키우고, 아니면 기준으로 돌아간다. <code>zoom_by</code>와 <code>pan_by</code>가 <strong>둘 다 있어야</strong> 선다. 첫 탭을 늦추지 않으므로 내용에 탭 동작이 있으면 그것도 실행된다. 탭 동작이 없는 보기에서만 켠다. 데모의 도면에는 탭 동작이 없어 두 번 탭을 확대에 쓴다.</li>
+          </ul>
+        </div>
+
+        <h3>3. 받은 경계 쓸기로 쪽을 넘긴다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/zoom_page.cpp:137-148" data-path="examples/mobile_demo/zoom_page.cpp" data-start="137"><script type="text/plain">
+        else if (const auto* const edge { message.get<edge_swipe_intent>() }; edge != nullptr)
+        {
+            last_swipe_ = edge->swipe;
+            // 왼쪽으로 쓸면 다음 쪽, 오른쪽이면 앞 쪽이다. 넘긴 쪽은 곧게 세워 맞춤으로 연다.
+            const int next { std::clamp(page_ - edge->swipe.horizontal, 1, page_count) };
+            if (next != page_)
+            {
+                page_ = next;
+                state_.rotation = 0.0f;
+                state_ = luil::zoom_to_fit(config(), viewport_);
+            }
+        }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>손가락이 왼쪽으로 쓸면 <code>horizontal</code>이 −1이라 <code>page_ - horizontal</code>이 다음 쪽이다. 오른쪽으로 쓸면 앞 쪽이다. 결과는 1~<code>page_count</code>로 자른다. 첫 쪽에서 앞으로, 끝 쪽에서 뒤로 쓸면 같은 쪽이라 쪽과 보기 상태를 바꾸지 않는다(마지막 쓸기 표시만 갱신한다).</li>
+            <li>새 쪽이면 각도를 먼저 0으로 되돌리고(<code>state_.rotation = 0.0f</code>) <code>zoom_to_fit</code>으로 맞춘다. <code>config()</code>가 <code>state_.rotation</code>으로 경계를 짓기 때문에, 각도를 먼저 되돌려야 돌리지 않은 경계로 맞춘다 (코드를 읽은 것이고 돌려 보지는 않았다).</li>
+            <li>세로 쓸기(<code>vertical</code>)는 이 데모가 쓰지 않는다. 마지막 쓸기(<code>last_swipe_</code>)는 화면에 적으려고 쥔다.</li>
+          </ul>
+        </div>
+
+        <h3>4. 처음 한 번 맞추고 짓기 전에 다듬는다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/zoom_page.cpp:154-164" data-path="examples/mobile_demo/zoom_page.cpp" data-start="154"><script type="text/plain">
+    std::unique_ptr<luil::ui_element> zoom_page::build(const float width, const float height, const float scale)
+    {
+        static_cast<void>(scale);
+        const float header { 2.0f * note_line_height + body_line_height + 3.0f * controls_height + 6.0f * row_spacing };
+        viewport_ = { std::max(0.0f, width - 2.0f * page_padding), std::max(0.0f, height - (2.0f * page_padding + header)) };
+        if (fitted_ == false && viewport_.x > 0.0f && viewport_.y > 0.0f)
+        {
+            fitted_ = true;
+            state_ = luil::zoom_to_fit(config(), viewport_);
+        }
+        state_ = luil::zoom_about(config(), viewport_, 1.0f, {});
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>보기의 논리 크기(<code>viewport_</code>)는 창에서 쪽 머리의 줄 셋과 버튼 줄 셋, 간격, 여백을 뺀 값이다. 줌 가이드와 같은 방식이다.</li>
+            <li>쪽을 처음 맞추는 자리는 짓기다. 창 크기를 처음 안 짓기에서 한 번 <code>zoom_to_fit</code>으로 맞춘다. 창이 0이면 맞춤은 지금 상태를 돌려주므로, 창 크기가 양수일 때 한 번만(<code>fitted_</code>) 한다.</li>
+            <li>그다음 <code>zoom_about(…, 1.0f, {})</code>으로 다듬는 한 줄은 줌 가이드의 4단계와 같다.</li>
+          </ul>
+        </div>
+
+        <h3>5. 쪽 번호로 내용을 지어 보기에 단다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/zoom_page.cpp:216-219" data-path="examples/mobile_demo/zoom_page.cpp" data-start="216"><script type="text/plain">
+        auto view { std::make_unique<luil::zoom_view_element>(config()) };
+        view->set_access_name(u8"도면 확대 보기");
+        view->set_content(std::make_unique<diagram>(page_, state_.rotation));
+        column->add_flexible(std::move(view));
+</script></div>
+        <div class="prose">
+          <p>내용 요소에 쪽 번호를 넘겨 쪽마다 다른 도면을 짓는다. 데모의 <code>diagram</code>은 쪽마다 노드 이름이 달라 넘긴 것이 보인다. 나머지는 줌 가이드의 보기 세우기와 같다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head"><h2>결과 확인</h2><p class="lede">맞춘 쪽과 확대한 쪽을 쓸어 보고, 두 번 탭해 본다. 아래 동작은 저장소의 테스트가 잠근다.</p></header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>해 볼 것</th><th>보여야 하는 것</th><th>잠근 테스트</th></tr></thead>
+            <tbody>
+              <tr><td>100×100 쪽을 400×400 창 가운데에 두고 어디로 드래그해 본다 (<code>contain</code>)</td><td>원점이 그대로다. 드래그한 만큼이 전부 막힌 몫이다. 8배로 키우면 빈 곳이 보이지 않는 데까지만 옮겨진다</td><td><code>tests/zoom_view_tests.cpp</code>의 "Contain bounds center a small page and hide empty space around a large one"</td></tr>
+              <tr><td>맞춘 쪽을 터치로 왼쪽으로 120 논리 픽셀, 0.1초에 쓴다</td><td><code>edge_swipe</code>가 한 번 온다. <code>horizontal</code>은 −1, 막힌 양은 −120, 속도는 −1200이다. 드래그하다 멈춘 뒤 뗀 것은 쓸기가 아니다. 펜도 같고 마우스는 알리지 않는다</td><td>"A fitted page reports a quick touch swipe against its edge once"</td></tr>
+              <tr><td>8배로 키운 쪽을 가운데에서 왼쪽으로 300 쓴다</td><td>알리지 않는다 (200은 옮겨지고 100이 막힌다). 오른쪽 끝에 선 뒤 한 번 더 쓸면 알리고, 반대쪽으로 쓸면 옮겨지므로 알리지 않는다</td><td>"A zoomed page reports only the swipe that starts at its edge"</td></tr>
+              <tr><td>두 손가락이 섞인 접촉을 쓴다</td><td>남은 손가락이 빠르게 쓸고 떼어도 알리지 않는다</td><td>"A contact that pinched never reports an edge swipe"</td></tr>
+              <tr><td>맞춤 상태에서 두 번 탭한다</td><td>첫 탭은 메시지가 없고, 둘째 탭이 탭한 점을 기준으로 <code>zoom_by(2, 기준점)</code>을 보낸다. 확대한 상태에서 두 번 탭하면 맞춤으로 돌아오는 메시지가 온다</td><td>"Two taps zoom about the tapped point and two more go back to fit"</td></tr>
+              <tr><td>펜으로 두 번 탭한다</td><td>확대하지 않는다. 펜의 두 번 접촉은 더블 클릭이다</td><td>"A pen keeps its double click and does not zoom"</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/zoom_view_tests.cpp:554-571" data-path="tests/zoom_view_tests.cpp" data-start="554"><script type="text/plain">
+TEST_CASE("A fitted page reports a quick touch swipe against its edge once", "[zoom][edge]")
+{
+    luil::interaction_controller controller {};
+    controller.set_tree(page_tree(page_config()));
+    // 왼쪽으로 120을 0.1초에 쓴다. 가운데에 묶인 쪽이라 전부 막힌다. 이동 메시지는 그대로 나가고 앱이 다듬는다.
+    const auto actions { swipe(controller, 260.0f, 140.0f, 100) };
+    const auto found { swipes_in(actions) };
+    REQUIRE(found.size() == 1u);
+    REQUIRE(found[0].horizontal == -1);
+    REQUIRE(found[0].vertical == 0);
+    REQUIRE(found[0].blocked.x == Catch::Approx(-120.0f));
+    REQUIRE(found[0].velocity.x == Catch::Approx(-1200.0f));
+    // 끌다 멈춘 뒤 뗀 것은 쓸기가 아니다 (마지막 0.1초에 움직임이 없다).
+    REQUIRE(swipes_in(swipe(controller, 260.0f, 140.0f, 100, luil::pointer_device::touch, 300)).empty());
+    // 펜도 같다. 마우스 끌기는 알리지 않는다.
+    REQUIRE(swipes_in(swipe(controller, 260.0f, 140.0f, 100, luil::pointer_device::pen)).size() == 1u);
+    REQUIRE(swipes_in(swipe(controller, 260.0f, 140.0f, 100, luil::pointer_device::mouse)).empty());
+}
+</script></div>
+        <div class="prose">
+          <p>이 문서를 쓰며 위 테스트를 돌려 보지는 않았다. Android나 iOS 기기에서 모바일 데모를 돌려 본 것도 아니다. 안 되면 <a class="xref" href="c-zoom-view.html#troubleshooting">줌 뷰: 문제 해결</a>의 "쪽 넘기기 쓸기가 오지 않는다"와 "두 번 탭으로 확대되지 않거나, 내용의 탭 동작도 실행된다"를 본다. 쓸기가 안 오는 원인은 <code>edge_swipe</code>가 비었거나, 마우스 드래그이거나, 핀치가 섞였거나, 확대한 채 쓸어 실제 옮겨진 거리가 32 이상이었거나, 속도가 초당 300보다 느린 경우다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head"><h2>다음에 볼 것</h2><p class="lede">터치 제스처의 공통 규칙과 플랫폼 차이, 같은 보기에 얹는 다른 기능으로 이어진다.</p></header>
+        <ul>
+          <li><a class="xref" href="c-zoom-view.html#platforms">줌 뷰: 플랫폼</a> — 두 번 탭 시간과 펜, 트랙패드 핀치가 플랫폼마다 다른 것.</li>
+          <li><a class="xref" href="input.html#s8">입력과 포커스: 터치의 탭·쓸기·길게 누르기</a> — 터치 제스처의 공통 규칙.</li>
+          <li><a class="xref" href="g-scrolling-zoom-buttons.html">줌 뷰에 확대 버튼과 축 맞춤 버튼 달기</a> — 두 번 탭이 쓰는 맞춤 계산을 버튼으로도 단다.</li>
+          <li><a class="xref" href="g-scrolling-rotate.html">줌 뷰에서 도면 돌리기</a> — 쪽을 넘길 때 각도를 0으로 세우는 이유.</li>
+          <li><a class="xref" href="c-zoom-view.html#events">줌 뷰: 이벤트</a> — 경계 쓸기가 오는 조건과 앱이 할 일.</li>
+          <li><a class="xref" href="c-image.html">이미지</a> — 사진 한 장을 쪽으로 보일 때 줌 뷰의 내용으로 넣는 요소.</li>
+        </ul>
+      </section>
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

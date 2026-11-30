@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>일부 켜짐이 있는 모두 선택 체크 만들기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — 자식 체크의 상태를 aggregate_check로 모아 부모 체크의 checked와 mixed에 싣고, 부모를 눌렀을 때 다음 상태를 앱이 정하게 하는 법.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-choices-mixed">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>일부 켜짐이 있는 모두 선택 체크 만들기</h1>
+      <p class="summary">자식 체크의 상태를 <code>aggregate_check</code>로 모아 부모 체크의 <code>checked</code>와 <code>mixed</code>에 싣는다. 다 하면 자식 일부만 켜졌을 때 부모가 가운데 줄로 그려지고, 부모를 누르면 앱이 정한 다음 상태가 된다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-checkbox.html">체크박스</a></dd></div>
+        <div><dt>예제 소스</dt><dd><code>examples/demo/workbench_page.cpp</code> · <code>tests/check_element_tests.cpp</code></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="g-choices-checks.html">체크박스·라디오·스위치 만들기</a></dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head">
+          <h2>만들 것</h2>
+          <p class="lede">폴더 체크 하나와 그 안의 파일 체크들이다. 파일을 몇 개만 켜면 폴더 체크가 일부 켜짐으로 그려진다.</p>
+        </header>
+        <figure class="c-preview g-preview"><img data-preview="checkbox" alt="luil이 그린 체크박스 셋. '줄 바꿈'은 강조색으로 채운 네모에 흰 체크 표시, '자동 저장'은 회색 테두리의 빈 네모, '모두 선택 (일부)'는 강조색으로 채운 네모에 가운데 줄이 그려져 있다." width="320" height="180"></figure>
+        <div class="prose">
+          <p>그림의 마지막 줄이 일부 켜짐이다. 자식이 모두 켜졌으면 폴더 체크가 켜짐(체크 표시), 모두 꺼졌으면 꺼짐, 그 밖에는 일부 켜짐(가운데 줄)으로 선다. 폴더 체크를 누르면 앱이 정한 규칙대로 자식이 바뀐다. 이 가이드의 규칙은 모두 켜졌으면 모두 끄고 그 밖에는 모두 켠다.</p>
+        </div>
+        <div class="callout key"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">일부 켜짐은 앱이 계산하고, 다음 상태도 앱이 정한다</span>부모 체크는 일부일 때도 <code>toggle</code> 메시지 하나만 낸다. 일부용 메시지가 없다. 무엇이 될지는 앱의 <code>handle</code>이 정한다.</div></div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head">
+          <h2>준비할 것</h2>
+          <p class="lede">자식의 켜짐을 앱 상태로 들고, 메시지와 "일부에서 누르면"의 규칙을 정해 둔다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><strong>앱 상태.</strong> 자식마다 켜짐 하나다. 부모의 값은 저장하지 않는다. 자식이 바뀌어도 부모 값이 그대로 남아 어긋나기 때문이다.</li>
+            <li><strong>메시지.</strong> 부모용과 자식용이다. 자식용은 어느 자식인지를 싣는다.</li>
+            <li><strong>규칙.</strong> 일부 켜짐인 부모를 눌렀을 때 무엇이 되는가. 보통은 켜짐이다. Windows 탐색기와 Qt의 기본이 그렇다 (<code>include/luil/ui/check_element.h:42-43</code>).</li>
+            <li><strong>헤더.</strong> <code>luil/ui/check_element.h</code>(<code>check_state</code>와 <code>aggregate_check</code>)와 담을 <code>luil/ui/stack_element.h</code>다.</li>
+            <li><strong>알아 둘 것.</strong> 체크가 메시지를 내고 앱이 상태를 바꾸는 기본 흐름은 <a class="xref" href="g-choices-checks.html">체크박스·라디오·스위치 만들기</a>에 있다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head">
+          <h2>단계</h2>
+          <p class="lede">상태를 모으고, 부모에 싣고, 누름의 규칙을 정한 뒤, 폴더와 파일을 함께 짓는다.</p>
+        </header>
+
+        <h3>1. 자식의 상태를 모아 부모 상태를 구한다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1060-1064" data-path="examples/demo/workbench_page.cpp" data-start="1060"><script type="text/plain">
+        // 전체 스테이지 체크다. 일부만 스테이지했으면 일부 상태로 그리고 읽힌다.
+        std::vector<luil::check_state> states {};
+        for (const change& item : changes_)
+            states.push_back(item.staged ? luil::check_state::checked : luil::check_state::unchecked);
+        const luil::check_state all { luil::aggregate_check(states) };
+</script></div>
+        <div class="prose">
+          <p>데모 작업대의 "모두 스테이지" 체크다. 자식(변경된 파일)마다 <code>check_state</code> 하나를 만들어 <code>aggregate_check</code>에 넘긴다. 부모의 상태는 이 함수가 정한다. 모두 켜졌으면 켜짐, 모두 꺼졌으면 꺼짐, 그 밖은 일부이고, 자식이 없으면 꺼짐이다. 일부인 자식이 하나라도 있으면 부모도 일부다. 테스트가 이 규칙을 잠근다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/check_element_tests.cpp:133-148" data-path="tests/check_element_tests.cpp" data-start="133"><script type="text/plain">
+TEST_CASE("A parent check aggregates its children", "[ui][check]")
+{
+    using luil::check_state;
+    REQUIRE(luil::aggregate_check({}) == check_state::unchecked);
+    const std::vector<check_state> all_on { check_state::checked, check_state::checked };
+    REQUIRE(luil::aggregate_check(all_on) == check_state::checked);
+    const std::vector<check_state> all_off { check_state::unchecked, check_state::unchecked };
+    REQUIRE(luil::aggregate_check(all_off) == check_state::unchecked);
+    const std::vector<check_state> some { check_state::checked, check_state::unchecked };
+    REQUIRE(luil::aggregate_check(some) == check_state::mixed);
+    // 일부 상태인 자식이 하나라도 있으면 부모도 일부다 (손주가 섞였다).
+    const std::vector<check_state> nested { check_state::checked, check_state::mixed };
+    REQUIRE(luil::aggregate_check(nested) == check_state::mixed);
+    const std::vector<check_state> lone_mixed { check_state::mixed };
+    REQUIRE(luil::aggregate_check(lone_mixed) == check_state::mixed);
+}
+</script></div>
+
+        <h3>2. 부모 체크에 checked와 mixed를 싣는다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1065-1071" data-path="examples/demo/workbench_page.cpp" data-start="1065"><script type="text/plain">
+        luil::check_config all_config {};
+        all_config.owner = u8"workbench-stage-all";
+        all_config.label = u8"모두 스테이지";
+        all_config.checked = all == luil::check_state::checked;
+        all_config.mixed = all == luil::check_state::mixed;
+        all_config.toggle = luil::make_message_action(workbench_stage_all_intent {});
+        row->add_fit(std::make_unique<luil::check_element>(std::move(all_config)));
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><code>checked</code>는 <code>all == checked</code>, <code>mixed</code>는 <code>all == mixed</code>에서 정한다. 일부일 때는 <code>mixed</code>만 참이다.</li>
+            <li><code>mixed</code>가 참이면 <code>checked</code>보다 앞서 가운데 줄로 그리고, 보조 기술은 일부 켜짐(Indeterminate)으로 읽는다 (<code>src/ui/check_element.cpp:174</code>, <code>src/ui/check_element.cpp:190-203</code>).</li>
+            <li><code>mixed</code>는 <code>checkbox</code>에만 뜻이 있다. 토글 버튼·칩·스위치·라디오에 주면 그림도 접근 정보도 무시한다 (<code>src/ui/check_element.cpp:294</code>).</li>
+            <li>일부여도 <code>toggle</code>은 그대로 하나다. 아래 단계에서 이 메시지를 받아 다음 상태를 정한다.</li>
+          </ul>
+        </div>
+
+        <h3>3. 부모를 눌렀을 때 다음 상태를 정한다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:766-774" data-path="examples/demo/workbench_page.cpp" data-start="766"><script type="text/plain">
+        if (message.get<workbench_stage_all_intent>() != nullptr)
+        {
+            const bool all { std::all_of(changes_.begin(), changes_.end(), [](const change& item) { return item.staged; }) };
+            std::vector<std::u8string> keys {};
+            for (const change& item : changes_)
+                keys.push_back(item.path);
+            stage_changes(all ? u8"모두 스테이지 취소" : u8"모두 스테이지", keys, all == false);
+            return true;
+        }
+</script></div>
+        <div class="prose">
+          <p>이 데모는 모두 켜졌으면 모두 끄고, 그 밖(일부 포함)에는 모두 켠다. 그래서 일부 켜짐에서 누르면 켜짐이 되고, 한 번 더 누르면 꺼짐이 된다. <code>stage_changes</code>는 데모가 실행 취소 걸음을 쌓으며 스테이지를 바꾸는 함수다. 규칙을 다르게 정하고 싶다면 이 <code>handle</code>의 갈래만 고치면 된다. 체크는 그 규칙을 모른다.</p>
+        </div>
+
+        <h3>4. 폴더와 파일을 함께 짓는다</h3>
+        <div class="prose">
+          <p>저장소에는 부모 체크만 있고 자식 줄까지 함께 짓는 예제는 없다. 폴더 하나와 그 안의 파일들을 묶어 썼다. 앱 상태, 메시지, 체크를 짓는 함수, 두 메시지의 처리가 한 덩어리다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-label="부모와 자식이 함께 있는 삼상 체크 (직접 작성)" data-compile="pre-tristate"><script type="text/plain">
+constexpr luil::ui_element_kind kind_layout { luil::application_element_kind(0) };
+
+// 앱 상태: 폴더 하나와 그 안의 파일들이다.
+struct file_entry
+{
+    std::u8string path {};
+    bool selected { false };
+};
+
+struct folder_state
+{
+    std::vector<file_entry> files {};
+};
+
+struct toggle_folder_intent
+{
+};
+
+struct toggle_file_intent
+{
+    std::u8string path {};
+};
+
+[[nodiscard]] std::unique_ptr<luil::ui_element> make_folder_checks(const folder_state& state)
+{
+    // 부모의 상태는 자식에서 모은다 — 모두 켜짐/모두 꺼짐/그 밖은 일부.
+    std::vector<luil::check_state> children {};
+    for (const file_entry& file : state.files)
+        children.push_back(file.selected ? luil::check_state::checked : luil::check_state::unchecked);
+    const luil::check_state folder { luil::aggregate_check(children) };
+
+    auto column { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"folder" }, luil::stack_config {}) };
+    luil::check_config parent {};
+    parent.owner = u8"folder";
+    parent.label = u8"src";
+    parent.checked = folder == luil::check_state::checked;
+    parent.mixed = folder == luil::check_state::mixed;
+    parent.toggle = luil::make_message_action(toggle_folder_intent {});
+    column->add(std::make_unique<luil::check_element>(std::move(parent)), luil::check_row_height);
+
+    for (const file_entry& file : state.files)
+    {
+        luil::check_config child {};
+        // owner는 화면 안에서 유일해야 한다 (id = { check, owner }).
+        child.owner = u8"file:" + file.path;
+        child.label = file.path;
+        child.checked = file.selected;
+        child.toggle = luil::make_message_action(toggle_file_intent { file.path });
+        column->add(std::make_unique<luil::check_element>(std::move(child)), luil::check_row_height);
+    }
+    return column;
+}
+
+// logic thread의 처리다. 일부 상태에서 누르면 모두 켠다 (Windows 탐색기·Qt의 기본).
+void handle_toggle_folder(folder_state& state)
+{
+    const bool all { std::all_of(state.files.begin(), state.files.end(), [](const file_entry& file) { return file.selected; }) };
+    for (file_entry& file : state.files)
+        file.selected = all == false;
+}
+
+void handle_toggle_file(folder_state& state, const toggle_file_intent& intent)
+{
+    for (file_entry& file : state.files)
+        if (file.path == intent.path)
+            file.selected = file.selected == false;
+}
+</script></div>
+        <script type="text/plain" id="pre-tristate" data-prelude>
+#include "luil/ui/check_element.h"
+#include "luil/ui/stack_element.h"
+#include "luil/ui/ui_element.h"
+#include <algorithm>
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
+namespace sample {
+/*SAMPLE*/
+}
+</script>
+        <div class="prose">
+          <ul>
+            <li>자식의 <code>owner</code>는 <code class="free">u8"file:" + file.path</code>로 짓는다. 체크의 id는 <code>{ check, owner }</code>라서 화면 안에서 유일해야 한다. owner를 안 준 체크 둘은 id가 같아진다.</li>
+            <li>손주가 있는 트리라면 자식의 상태를 <code>check_state::mixed</code>로 넘겨도 된다. 하나라도 일부면 부모도 일부다.</li>
+            <li>행이 많으면 테이블의 체크 칸(<code>table_config::check_column</code>·<code>check_state_of</code>·<code>toggle_check</code>)이 이미 있다 (<a class="xref" href="g-table-check.html">테이블 체크 열 만들기</a>). 리스트의 계층 위 집계는 <a class="xref" href="g-lists-check.html">행마다 체크박스 달기</a>에 있다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head">
+          <h2>결과 확인</h2>
+          <p class="lede">자식을 바꿔 보며 부모의 <code>checked</code>와 <code>mixed</code>가 어떻게 바뀌는지 본다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><strong>부모의 모양.</strong> 자식이 모두 켜지면 부모의 <code>checked</code>가 참, 일부만 켜지면 <code>mixed</code>가 참이고 <code>checked</code>가 거짓, 모두 꺼지면 둘 다 거짓이다. 모으는 규칙은 <code>tests/check_element_tests.cpp:133-148</code>가 다섯 경우로 잠근다.</li>
+            <li><strong>읽히는 것.</strong> 일부인 체크박스는 <code>check_box</code> 역할에 <code>mixed</code>가 참이고 <code>checked</code>가 거짓이다. 라디오와 스위치에 같은 설정을 주면 <code>mixed</code>가 무시된다. 일부여도 <code>toggle</code> 액션은 그대로 달려 있다 (<code>tests/check_element_tests.cpp:107-131</code>). Windows에서 일부는 Indeterminate로 간다 (<code>src/win32/uia_provider.cpp:122-127</code>, 코드로 읽은 결론이다).</li>
+            <li><strong>부모를 누르면.</strong> 데모의 "모두 스테이지" 메시지를 처리하면 변경 45행이 모두 스테이지된다 (<code>tests/workbench_page_tests.cpp:309-311</code>).</li>
+            <li><strong>어긋나면.</strong> 자식 하나만 바꿔도 부모가 일부로 바뀌어야 한다. 그렇지 않으면 부모 값을 따로 저장하고 있는 것이다. <a class="xref" href="c-checkbox.html#troubleshooting">체크박스의 문제 해결</a>에 "일부 켜짐이 그려지지 않는다", "일부 켜짐을 눌렀더니 기대와 다른 상태가 된다", "부모 체크가 자식과 어긋난다"가 있다.</li>
+          </ul>
+          <p>직접 작성한 폴더 예제는 공개 헤더에 대고 컴파일되는지만 확인했다(<code>-fsyntax-only</code>). 실제로 띄워 눌러 본 것은 아니다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head">
+          <h2>다음에 볼 것</h2>
+          <p class="lede">일부 켜짐을 직접 눌러 볼 실습과 설정, 이어지는 가이드다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="c-checkbox.html#overview">체크박스의 개요</a>: 삼상 체크 실습에서 자식을 눌러 부모의 <code>mixed</code>를 볼 수 있다.</li>
+            <li><a class="xref" href="c-checkbox.html#config">체크박스의 설정</a>: <code>check_state</code>와 <code>aggregate_check</code>의 선언 원문.</li>
+            <li><a class="xref" href="g-choices-checks.html">체크박스·라디오·스위치 만들기</a> · <a class="xref" href="g-choices-labelless.html">라벨이 칸 밖에 있는 체크 만들기</a></li>
+            <li><a class="xref" href="g-table-check.html">테이블 체크 열 만들기</a> · <a class="xref" href="g-lists-check.html">행마다 체크박스 달기</a>: 행이 많은 쪽.</li>
+          </ul>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>위아래로 나눈 두 판 만들기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — 위아래 두 판 사이에 split_handle_element을 세워 나눈 자리를 드래그로 옮기게 하고, 판의 높이와 범위는 앱이 드는 법.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-containers-split">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>위아래로 나눈 두 판 만들기</h1>
+      <p class="summary">위아래 두 판 사이에 핸들을 세워 나눈 자리를 사용자가 드래그로 옮기게 한다. 아래 판의 높이를 앱 상태로 들고, 위 판이 나머지를 갖는다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-splitter.html">스플리터</a> · <a class="xref" href="c-stack.html">스택</a></dd></div>
+        <div><dt>예제 소스</dt><dd><code>examples/demo/lists_page.cpp</code> · <code>examples/demo/lists_page.h</code></dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head"><h2>만들 것</h2><p class="lede">세로 stack에 위 판, 핸들, 아래 판이 차례로 서고, 핸들을 드래그하면 아래 판의 높이가 바뀐다.</p></header>
+        <div class="prose">
+          <ul>
+            <li>예제는 위 판에 리스트 셋을 나란히 두고, 아래 판에 그룹 리스트를 둔다. 둘 사이의 높이 16 칸이 핸들이다.</li>
+            <li>핸들을 위로 드래그하면 아래 판이 넓어지고, 아래로 드래그하면 좁아진다. 쉬는 동안에도 얇은 구분선이 보인다.</li>
+            <li>창이 커지면 늘어난 높이는 위 판이 먹는다. 아래 판의 높이가 앱 상태이고 위 판은 나머지이기 때문이다.</li>
+            <li>판 사이의 경계는 <code>split_handle_element</code>가 맡고, 길이와 범위의 갈래는 모두 앱이 든다. 핸들은 드래그한 만큼의 변화량만 메시지로 돌려준다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head"><h2>준비할 것</h2><p class="lede">아래 판의 높이를 담을 앱 상태 하나와, 두 판의 하한을 정할 상수가 필요하다.</p></header>
+        <div class="prose">
+          <ul>
+            <li><strong>헤더.</strong> <code>luil/ui/split_handle_element.h</code>와 <code>luil/ui/stack_element.h</code>다.</li>
+            <li><strong>앱 상태.</strong> 아래 판의 높이 <code>float</code> 하나다 (논리 픽셀).</li>
+            <li><strong>하한.</strong> 두 판이 반드시 받아야 하는 높이와, 두 판 밖에서 늘 자리를 차지하는 것(여백·힌트 줄·간격·핸들)의 합을 안다. 창 높이에서 이 합을 빼야 두 판이 나눠 가질 자리가 나온다.</li>
+            <li><strong>길이의 단위.</strong> stack에 담는 길이는 논리 픽셀이다. frame을 짓는 함수가 논리 높이(<code>height</code>)를 받는다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head"><h2>단계</h2><p class="lede">메시지와 상태, 한계, 더하는 handle, 다듬는 frame, 세 칸 stack, 핸들 순서로 만든다.</p></header>
+
+        <h3>1. 메시지와 상태를 정한다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/lists_page.h:104-109" data-path="examples/demo/lists_page.h" data-start="104"><script type="text/plain">
+    // 두 목록을 나눈 자리를 논리 픽셀만큼 옮긴다.
+    // +가 아래 판이 넓어지는 쪽이다 (부호는 손잡이가 맞춘다).
+    struct split_intent
+    {
+        float delta { 0.0f };
+    };
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/lists_page.h:159-162" data-path="examples/demo/lists_page.h" data-start="159"><script type="text/plain">
+        // 아래 판(그룹 목록)의 높이다 (논리 픽셀). 나눈 자리가 이 값이고, 위 판은
+        // 나머지를 갖는다 — 창이 커지면 늘어난 만큼은 위 판이 먹는다.
+        //  - 한계가 담긴 자리에 달려 있어 `handle`이 아니라 `build`가 다듬는다.
+        float grouped_height_ { 170.0f };
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>메시지는 <code>delta</code> 하나다. +가 아래 판이 넓어지는 쪽이다. 부호는 핸들이 맞춰 주므로 앱은 어느 방향으로 드래그했는지 모른다.</li>
+            <li>상태는 아래 판의 높이다. 나눈 자리가 곧 이 값이고, 위 판은 나머지를 갖는다.</li>
+            <li>범위를 <code>handle</code>이 아니라 frame을 지을 때 다듬는다. 한계가 담긴 자리의 크기(창 높이)에 달려 있기 때문이다.</li>
+          </ul>
+        </div>
+
+        <h3>2. 한계 상수를 정한다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/lists_page.cpp:27-33" data-path="examples/demo/lists_page.cpp" data-start="27"><script type="text/plain">
+        // 두 판이 반드시 받는 높이와, 나눈 자리를 잡는 손잡이의 두께다.
+        // 손잡이는 두 판 사이의 한 칸을 차지하며, 그 칸의 총량은 배치 계산에 포함된다.
+        constexpr float list_panel_minimum { 120.0f };
+        constexpr float grouped_minimum { 88.0f };
+        constexpr float split_handle_height { 16.0f };
+        // 두 판 밖에서 늘 자리를 차지하는 것들의 합이다 (여백·힌트·간격·손잡이).
+        constexpr float split_fixed { 2.0f * 24.0f + 18.0f + 8.0f + split_handle_height + 18.0f + 6.0f };
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>핸들은 판 사이의 한 칸(16)을 차지한다. 그 칸의 총량도 레이아웃 계산에 포함해야 한다.</li>
+            <li><code>split_fixed</code>는 두 판 밖의 고정 길이를 모은 값이다. 세로 stack의 위아래 여백 24씩, 힌트 줄 18과 간격 8, 핸들 16, 아래 힌트 줄 18과 간격 6을 더해 114다. 5단계에서 담는 순서와 같다.</li>
+          </ul>
+        </div>
+
+        <h3>3. handle에서는 더하기만 한다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/lists_page.cpp:189-195" data-path="examples/demo/lists_page.cpp" data-start="189"><script type="text/plain">
+        if (const auto* const split { message.get<split_intent>() }; split != nullptr)
+        {
+            // 다듬지 않고 그대로 더한다. 한계가 담긴 자리에 달려 있어 build가 다듬고
+            // 그때 상태에 되돌려 준다 (사이드바는 한계가 상수라 여기서 자른다).
+            grouped_height_ += split->delta;
+            return true;
+        }
+</script></div>
+        <div class="prose">
+          <p>핸들이 낸 변화량을 다듬지 않고 그대로 더한다. 한계가 창 높이에 달려 있어 <code>handle</code>은 아직 모르기 때문이다. 다듬는 것은 frame을 짓는 4단계이고, 다듬은 값을 상태에 되돌려 준다. 사이드바는 한계가 상수라 <code>handle</code>에서 바로 자르는 꼴이다 (<a class="xref" href="g-containers-side-panel.html">접는 사이드바 만들기</a>).</p>
+        </div>
+
+        <h3>4. frame에서 범위로 다듬는다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/lists_page.cpp:301-319" data-path="examples/demo/lists_page.cpp" data-start="301"><script type="text/plain">
+        // 두 목록이 나머지를 나눠 갖고, 나눈 자리는 손잡이가 옮긴다.
+        // 아래 판의 높이가 앱 상태이고 위 판이 나머지를 갖는다 (창이 커지면 위가 먹는다).
+        const float budget { height - split_fixed };
+        float grouped_height { grouped_height_ };
+        const float grouped_maximum { budget - list_panel_minimum };
+        if (grouped_height > grouped_maximum)
+            grouped_height = grouped_maximum;
+        if (grouped_height < grouped_minimum)
+            grouped_height = grouped_minimum;
+        // 다듬은 값을 상태에 되돌려 다음 끌기가 범위 밖에서 시작하지 않게 한다.
+        //  - 창이 너무 낮아 두 하한이 함께 설 수 없으면(범위가 빈다) 되쓰지 않는다.
+        //    그때 되쓰면 창을 다시 키워도 사용자가 정한 자리가 돌아오지 않는다 —
+        //    넘침은 화면에 보이지만 지워진 상태는 보이지 않는다.
+        if (grouped_maximum >= grouped_minimum)
+            grouped_height_ = grouped_height;
+        // 위 판의 하한은 넘침을 만든다 (아래로 밀려난다). stack의 하한과 같은 규칙이다.
+        float panel_height { budget - grouped_height };
+        if (panel_height < list_panel_minimum)
+            panel_height = list_panel_minimum;
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>나눠 가질 자리는 <code>height - split_fixed</code>다. 아래 판의 높이를 <code>[grouped_minimum, budget − list_panel_minimum]</code>으로 다듬고, 위 판은 나머지를 갖는다.</li>
+            <li>다듬은 값을 상태에 되쓴다. 안 그러면 다음 드래그가 범위 밖의 값에서 시작한다.</li>
+            <li><strong>창이 너무 낮아 두 하한이 함께 설 수 없으면(범위가 빈다) 되쓰지 않는다.</strong> 그때 되쓰면 창을 다시 키워도 사용자가 정한 자리가 돌아오지 않는다. 넘침은 화면에 보이지만 지워진 상태는 보이지 않는다.</li>
+            <li>위 판의 하한은 넘침을 만든다. 두 판의 합이 창 높이를 넘으면 아래쪽이 밀려난다. stack의 하한과 같은 규칙이다.</li>
+          </ul>
+        </div>
+
+        <h3>5. 세로 stack에 세 칸을 담는다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/lists_page.cpp:321-326" data-path="examples/demo/lists_page.cpp" data-start="321"><script type="text/plain">
+        column->add(make_top_row(panel_height - 2.0f * panel_inset), panel_height);
+        column->add(make_split_handle(), split_handle_height);
+        column->add(
+            make_label(luil::ui_element_id { kind_text, u8"grouped-hint" }, u8"그룹 머리행은 스크롤 중에도 위에 붙고 다음 머리행에 밀려난다.", 11.0f, luil::label_color_role::dim), 18.0f);
+        column->add_gap(6.0f);
+        column->add(make_grouped_section(grouped_height), grouped_height);
+</script></div>
+        <div class="prose">
+          <p>위 판, 핸들(16), 아래 판을 차례로 담는다. 이 예제는 핸들과 아래 판 사이에 힌트 줄과 간격이 하나 더 들어 있고, 그 길이는 <code>split_fixed</code>에 이미 들어 있다. 위 판은 안쪽 여백을 뺀 높이로 내용을 짓는다.</p>
+        </div>
+
+        <h3>6. 핸들을 짓는다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/lists_page.cpp:330-342" data-path="examples/demo/lists_page.cpp" data-start="330"><script type="text/plain">
+    std::unique_ptr<luil::ui_element> lists_page::make_split_handle()
+    {
+        // 세로로 나눈 자리라 위아래로 끈다. 임자는 아래 판이므로 위로 끌 때 넓어진다.
+        luil::split_handle_config config {};
+        config.axis = luil::split_axis::vertical;
+        config.grows = luil::split_grows::toward_start;
+        config.resize = [](const float delta) { return luil::make_app_action(split_intent { delta }); };
+        // 위아래 판 사이를 가르는 다른 선이 없어 쉬는 동안에도 얇은 구분선을 긋는다.
+        config.resting_divider = true;
+        auto handle { std::make_unique<luil::split_handle_element>(luil::ui_element_id { kind_list_split }, config) };
+        handle->set_access_name(u8"그룹 목록 높이 손잡이");
+        return handle;
+    }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>세로로 나눈 자리라 <code>axis = vertical</code>이다. 위아래로 드래그한다.</li>
+            <li>길이의 임자가 아래 판이라 <code>grows = toward_start</code>다. 위(앞쪽)로 드래그하면 아래 판이 넓어진다.</li>
+            <li>판 사이를 가르는 다른 선이 없어 <code>resting_divider = true</code>다. 쉬는 동안에도 1 논리 픽셀 구분선을 긋는다. 이미 테두리가 가르는 자리에서 켜면 선이 두 겹이 된다.</li>
+            <li>핸들은 Tab의 자리라서 <code>set_access_name</code>으로 이름을 준다.</li>
+          </ul>
+        </div>
+        <div class="callout key"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">핸들은 자기 자리를 정하지 않는다</span>담는 쪽이 준 slot을 그대로 쓴다. 여기서는 판 사이의 높이 16 칸이 곧 잡는 두께다. 보이는 선은 가운데의 1~2 논리 픽셀뿐이다. 길이를 담지 않고 변화량만 나르므로, 하한·상한은 길이를 가진 앱에 있다.</div></div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head"><h2>결과 확인</h2><p class="lede">핸들이 내는 변화량과 부호는 테스트가 잠그고, 범위 다듬기는 앱 코드라 직접 돌려 본다.</p></header>
+        <div class="prose">
+          <p>저장소의 테스트(<code>tests/split_handle_element_tests.cpp</code>)가 잠근 것이다.</p>
+          <ul>
+            <li>드래그는 물리 이동을 배율로 나눈 논리 변화량이 된다. 물리 10 픽셀은 배율 1에서 10, 1.25에서 8, 2에서 5다 (228–240줄).</li>
+            <li><code>grows = toward_start</code>는 부호를 뒤집는다. 앞쪽으로 드래그하면 +, 끝쪽으로 드래그하면 −다 (242–249줄).</li>
+            <li>세로 핸들은 자기 축의 이동만 읽는다. 세로로 10 이동하면 배율 2에서 +5이고, 가로 이동은 메시지가 없다 (251–258줄).</li>
+            <li>움직이지 않은 드래그는 메시지를 내지 않는다 (260–266줄).</li>
+            <li>앱이 길이를 받아 tree를 다시 지어 핸들이 옮겨 가도 드래그는 이어진다 (145–170줄).</li>
+            <li>핸들에 Tab으로 들어가 화살표(세로 핸들은 ↑↓)를 누르면 한 번에 8 논리 픽셀, PageUp·PageDown은 64다. <code>toward_start</code>이면 부호가 뒤집힌다. Home·End는 핸들이 답하지 않고 앱으로 흘러간다 (279–312줄).</li>
+          </ul>
+          <p>예제의 핸들 이름은 <code>tests/demo_gallery_tests.cpp:530-553</code>의 테스트가 확인한다. 핸들이 tree에 있고 접근 이름이 <code>u8"그룹 목록 높이 손잡이"</code>다 (데모 코드의 문자열 그대로다).</p>
+          <p>이 문서를 쓰며 데모 앱을 직접 돌려 보지는 않았다. 위 판·아래 판의 하한과 되쓰기 규칙(4단계)은 앱 코드여서 저장소 테스트가 잠그지 않는다. 앱의 테스트에서 창 높이를 바꿔 가며 상태가 하한을 넘지 않는지, 창을 줄였다 키웠을 때 사용자가 정한 자리가 돌아오는지 확인한다.</p>
+          <p>안 되면 <a class="xref" href="c-splitter.html#troubleshooting">스플리터의 문제 해결 탭</a>을 본다. 핸들이 보이지 않을 때, 드래그가 한두 번 움직이고 끊길 때, 판이 반대로 움직일 때를 다룬다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head"><h2>다음에 볼 것</h2><p class="lede">좌우로 나누는 꼴과 핸들의 설정·키보드는 이어지는 문서에서 본다.</p></header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="g-containers-split-row.html">좌우로 나눈 두 판 만들기</a> — 범위를 <code>handle</code>에서 다듬고, 손을 뗄 때 한 번 저장한다.</li>
+            <li><a class="xref" href="c-splitter.html#config">스플리터 — 설정</a> · <a class="xref" href="c-splitter.html#events">이벤트</a> · <a class="xref" href="c-splitter.html#keyboard">키보드·접근성</a></li>
+            <li><a class="xref" href="c-stack.html#usage">스택의 사용 예</a> — 고정 길이와 유연 길이로 칸을 담는 법.</li>
+          </ul>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>확인 다이얼로그 만들기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — make_message_box에 버튼의 key·텍스트·역할과 결과 함수 하나를 주고 확인 다이얼로그를 짓는 법. 닫는 모든 길이 key 하나로 앱에 온다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-dialogs-box">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>확인 다이얼로그 만들기</h1>
+      <p class="summary">버튼의 key·텍스트·역할과 결과 함수 하나를 주면 <code>make_message_box</code>가 제목·본문·버튼·확인 칸이 든 확인 다이얼로그를 짓는다. 다 하면 버튼 둘이 다이얼로그 둘을 열고, 버튼·Esc·바깥 누름이 모두 앱 메시지 하나로 닫는다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-message-box.html">메시지 박스</a> · <a class="xref" href="c-dialog.html">다이얼로그</a> · <a class="xref" href="c-button.html">버튼</a></dd></div>
+        <div><dt>예제 소스</dt><dd><code>examples/demo/basics_page.h</code> · <code>examples/demo/basics_page.cpp</code> · <code>examples/demo_main.cpp</code></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="ui-tree.html">불변 UI tree</a> · <a class="xref" href="messaging.html">스레드 경계 메시징</a></dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head">
+          <h2>만들 것</h2>
+          <p class="lede">버튼을 누르면 뒤 화면을 막는 확인 다이얼로그가 뜨고, 어떤 길로 닫아도 앱이 key 하나를 받는다.</p>
+        </header>
+        <figure class="c-preview g-preview"><img data-preview="message-box" alt="luil이 그린 메시지 박스. 회색 scrim 위 가운데 상자에 노란 경고 아이콘과 제목 '카운터를 0으로 되돌릴까요?', 본문 '누른 횟수가 사라진다. 되돌릴 수 없다.'가 있고, 오른쪽 아래에 보통 모양의 '취소' 버튼과 오류색의 '초기화' 버튼이 나란히 있다." width="320" height="180"></figure>
+        <div class="prose">
+          <p>데모 기본 페이지에는 버튼이 둘 있다. "카운터 초기화"는 위험한 일을 묻는 다이얼로그를, "긴 확인 대화"는 본문이 길고 버튼이 셋이며 "다시 묻지 않기" 칸이 있는 다이얼로그를 연다. 떠 있는 동안 뒤 화면은 scrim이 막고, Tab은 다이얼로그 안만 돈다.</p>
+          <p>위 그림은 "카운터 초기화"를 미리보기용으로 그린 것이다. 본문이 한 문장 길고 폭이 300이라는 점만 데모와 다르다.</p>
+        </div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>다이얼로그</th><th>버튼 (왼쪽에서 오른쪽)</th><th>뜨면 포커스가 서는 버튼</th><th>Esc·바깥 누름의 key</th></tr></thead>
+            <tbody>
+              <tr><td>카운터 초기화 (경고)</td><td>취소 <code>cancel</code> (reject) · 초기화 <code>reset</code> (destructive)</td><td>취소</td><td><code>cancel</code></td></tr>
+              <tr><td>긴 확인 (정보, 폭 480)</td><td>나중에 다시 묻기 <code>later</code> (reject) · 저장하지 않고 닫기 <code>discard</code> (destructive) · 저장 <code>ok</code> (accept). 확인 칸 "다시 묻지 않기"</td><td>저장</td><td><code>later</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout key"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">닫기는 다음 frame에 짓지 않는 것이다</span>host는 열려 있는지를 기억하지 않는다. 앱이 열려 있는 frame에서만 <code>make_message_box</code>로 host를 짓고, 닫는 일은 결과 메시지를 받은 앱이 다음 frame에 host를 짓지 않는 것이다 (<code>message_box.h</code>의 주석).</div></div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head">
+          <h2>준비할 것</h2>
+          <p class="lede">앱 상태 셋, 메시지 셋, 열린 frame에서 host를 담을 자리, 여는 버튼의 id가 필요하다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><strong>앱 상태.</strong> 열린 다이얼로그의 종류 하나, 마지막으로 받은 결과 key, "다시 묻지 않기" 켜짐이다. 열림도 앱 상태다. 데모는 <code>dialog_kind</code> 하나로 닫힘(<code>none</code>)과 열린 종류를 함께 든다.</li>
+            <li><strong>헤더.</strong> <code>luil/ui/message_box.h</code>다 (<code>basics_page.h:14</code>).</li>
+            <li><strong>frame을 지을 때 host를 root에 담는 자리.</strong> 창 전체의 자리와 배율을 아는 코드다. 데모는 페이지 내용을 모두 담은 뒤에 부른다 (<code>demo_main.cpp:916-917</code>).</li>
+            <li><strong>여는 버튼의 id.</strong> 닫힌 뒤 포커스가 돌아갈 자리를 <code>focus_return</code>에 주려면 여는 버튼마다 <code>ui_element_id</code>가 있어야 한다.</li>
+            <li><strong>알아 둘 것.</strong> frame은 앱 상태에서 처음부터 다시 짓는다 (<a class="xref" href="ui-tree.html">불변 UI tree</a>). 버튼 눌림은 input thread의 액션이 앱 메시지로 바꾸고, 그 메시지가 logic thread의 <code>handle</code>로 온다 (<a class="xref" href="messaging.html">스레드 경계 메시징</a>).</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head">
+          <h2>단계</h2>
+          <p class="lede">메시지와 상태를 정하고, 설정을 짓고, 열려 있을 때만 host를 담고, 결과를 받아 닫고, 여는 버튼을 단다.</p>
+        </header>
+
+        <h3>1. 앱 상태와 메시지를 정한다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/basics_page.h:45-70" data-path="examples/demo/basics_page.h" data-start="45"><script type="text/plain">
+    // 열린 확인 대화 상자다. 열림은 앱 상태이고 하나만 열린다.
+    //  - reset은 카운터 초기화(취소와 위험한 초기화), details는 긴 본문과 단추 셋과 확인 칸을 가진 대화다.
+    enum class dialog_kind
+    {
+        none,
+        reset,
+        details,
+    };
+
+    // 대화를 열거나 닫는다. 값이 절대 값이라 거듭 와도 결과가 같다.
+    struct dialog_intent
+    {
+        dialog_kind open { dialog_kind::none };
+    };
+
+    // 대화 상자를 닫는 모든 계기(단추, Esc, 바깥 누름)가 내는 결과다 (`message_box_config::result`).
+    // 앱은 이 메시지 하나를 받아 닫고 key로 가른다.
+    struct dialog_result_intent
+    {
+        std::u8string key {};
+    };
+
+    // 둘째 대화의 "다시 묻지 않기" 칸을 뒤집는다. 칸은 닫지 않는다.
+    struct dialog_check_intent
+    {
+    };
+</script></div>
+        <div class="prose">
+          <p>메시지는 셋이다. <code>dialog_intent</code>는 열 다이얼로그의 종류를 절대 값으로 싣는다. 같은 메시지가 두 번 와도 결과가 같다. <code>dialog_result_intent</code>는 닫는 모든 길이 내는 결과이고 버튼의 key만 싣는다. <code>dialog_check_intent</code>는 "다시 묻지 않기" 칸을 뒤집자는 메시지다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/basics_page.h:232-236" data-path="examples/demo/basics_page.h" data-start="232"><script type="text/plain">
+        dialog_kind dialog_ { dialog_kind::none };
+        // 마지막으로 닫은 결과의 key다. 아직 닫은 적이 없으면 비었다.
+        std::u8string dialog_result_ {};
+        // 둘째 대화의 "다시 묻지 않기" 칸이다.
+        bool ask_again_ { false };
+</script></div>
+        <div class="prose">
+          <p>상태는 페이지에 셋이다. 열린 종류 <code>dialog_</code>, 마지막 결과 key <code>dialog_result_</code>, 칸의 켜짐 <code>ask_again_</code>이다. <code>dialog_</code>가 <code>none</code>이 아니면 열린 것이다 (<code>dialog_open()</code>, <code>basics_page.h:138-141</code>).</p>
+        </div>
+
+        <h3>2. 다이얼로그 둘을 설정한다</h3>
+        <div class="walk side">
+          <div class="code" data-lang="cpp" data-src="examples/demo/basics_page.cpp:705-739" data-path="examples/demo/basics_page.cpp" data-start="705"><script type="text/plain">
+    luil::message_box_config basics_page::make_dialog_config() const
+    {
+        luil::message_box_config box {};
+        // 닫는 모든 계기(단추, Esc, 바깥 누름)가 이 함수 하나를 부른다.
+        box.result = [](const std::u8string_view key) { return luil::make_app_action(dialog_result_intent { std::u8string { key } }); };
+        if (dialog_ == dialog_kind::details)
+        {
+            box.owner = u8"details";
+            box.severity = luil::ui_severity::info;
+            box.title = u8"변경 내용을 저장할까요?";
+            box.body = u8"이 문서에는 저장하지 않은 변경이 있다. 저장하면 변경이 파일에 쓰이고, 저장하지 않고 닫으면 변경이 사라진다.\n"
+                       u8"나중에 다시 묻기를 고르면 대화만 닫고 문서는 그대로 둔다. 좁은 화면에서는 단추가 위에서 아래로 쌓이고, 본문이 길어도 높이는 내용에서 나온다.";
+            box.buttons = {
+                luil::message_box_button { .key = u8"later", .text = u8"나중에 다시 묻기", .role = luil::message_box_role::reject },
+                luil::message_box_button { .key = u8"discard", .text = u8"저장하지 않고 닫기", .role = luil::message_box_role::destructive },
+                luil::message_box_ok(u8"저장"),
+            };
+            box.check = luil::message_box_check { .label = u8"다시 묻지 않기", .checked = ask_again_, .toggle = luil::make_message_action(dialog_check_intent {}) };
+            box.focus_return = luil::ui_element_id { kind_dialog_details_open };
+            // 단추 셋이 한 행에 서는 폭이다. 창이 이보다 좁으면 host가 줄이고 단추가 쌓인다.
+            box.width = 480.0f;
+            return box;
+        }
+        if (dialog_ == dialog_kind::reset)
+        {
+            box.owner = u8"reset";
+            box.severity = luil::ui_severity::warning;
+            box.title = u8"카운터를 0으로 되돌릴까요?";
+            box.body = u8"누른 횟수가 사라진다.";
+            // 위험한 단추는 Enter의 대상도 첫 초점도 되지 않는다. 뜨면 취소에 서고 Enter도 취소다.
+            box.buttons = { luil::message_box_cancel(), luil::message_box_button { .key = u8"reset", .text = u8"초기화", .role = luil::message_box_role::destructive } };
+            box.focus_return = luil::ui_element_id { kind_dialog_open };
+        }
+        return box;
+    }
+</script></div>
+          <ol class="walk-steps-src">
+            <li data-lines="707-709" data-title="결과 함수 하나">버튼 눌림·Esc·바깥 누름이 모두 이 함수를 부른다. key를 담은 앱 메시지 하나를 짓는다. 이 줄이 빠지면 버튼은 서 있어도 아무 메시지도 내지 않는다.</li>
+            <li data-lines="710-721" data-title="심각도·텍스트·버튼">심각도가 있으면 제목 앞에 글리프를 그리고 접근 이름 앞에 낱말을 붙인다. 버튼은 왼쪽에서 오른쪽 순서다. <code>message_box_ok</code>는 key <code>ok</code>의 accept 버튼이다. <code>owner</code>는 상자마다 다르게 준다. 버튼 id가 owner와 key로 만들어지기 때문이다.</li>
+            <li data-lines="722-726" data-title="확인 칸·복귀·폭">칸의 켜짐은 앱 상태(<code>ask_again_</code>)다. 칸은 <code>toggle</code> 액션만 내고 스스로 뒤집지 않는다. <code>focus_return</code>은 닫힌 뒤 포커스가 돌아갈 여는 버튼의 id다. 폭은 버튼 셋이 한 행에 서는 값이다.</li>
+            <li data-lines="728-737" data-title="위험한 초기화">취소(reject)와 초기화(destructive)다. accept가 없어 기본 버튼이 없고, 뜨면 취소에 포커스가 서서 Enter도 취소다.</li>
+          </ol>
+        </div>
+        <div class="prose">
+          <p>버튼의 <code>role</code>이 모양, Enter의 대상, 첫 포커스, Esc의 결과를 한꺼번에 정한다.</p>
+          <ul>
+            <li><code>accept</code>: 강조색이다. 마지막 accept가 Enter의 대상(강조색 채움)이고 뜨는 순간 포커스가 서는 버튼이다.</li>
+            <li><code>reject</code>: Esc·바깥 누름·뒤로 가기의 결과다. 여럿이면 마지막이다. accept가 없으면 첫 포커스도 마지막 reject에 선다.</li>
+            <li><code>destructive</code>: 오류색이다. Enter의 대상도, 첫 포커스도, Esc의 결과도 되지 않는다.</li>
+            <li><code>normal</code>: 기본 역할이다. 정리한 표 전체는 <a class="xref" href="c-message-box.html#overview">메시지 박스의 개요</a>에 있다.</li>
+          </ul>
+        </div>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">destructive에는 reject를 곁들인다</span>accept도 reject도 없이 destructive뿐이면 첫 포커스가 비어 뜨자마자 친 Enter가 아무것도 누르지 않는다. 버튼이 destructive 하나뿐이면 Esc와 바깥 누름도 닫지 않고 Esc는 앱으로 흐른다 (<code>message_box_element.cpp:184-190</code>, <code>:201-204</code>, 테스트 <code>message_box_tests.cpp:710</code>). 그래서 위험한 버튼에는 <code>message_box_cancel</code> 같은 reject를 곁들인다. 그래야 Esc로 닫히고 뜨자마자 취소에 선다.</div></div>
+
+        <h3>3. 열려 있을 때만 host를 짓는다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/basics_page.cpp:741-751" data-path="examples/demo/basics_page.cpp" data-start="741"><script type="text/plain">
+    void basics_page::add_overlay(luil::root_element& root, const float width, const float height, const float scale)
+    {
+        if (dialog_open() == false)
+            return;
+
+        // 크기는 내용에서 나온다. 앱은 높이도 창 크기도 넘기지 않고 배치만 한다.
+        // scrim·초점 가둠·Esc·바깥 누름은 host의 몫이고 앱이 정하는 것은 "무엇을 닫는가"를 받는 결과 메시지 하나뿐이다.
+        auto host { luil::make_message_box(make_dialog_config()) };
+        host->arrange({ { 0.0f, 0.0f, width, height }, scale });
+        root.add(std::move(host));
+    }
+</script></div>
+        <div class="prose">
+          <p>닫혀 있으면 아무것도 짓지 않는다. 열려 있으면 설정으로 <code>make_message_box</code>를 부르고, 자리와 배율만 주고 <code>arrange</code>한 뒤 root에 담는다. 앱은 높이도 창 크기도 넘기지 않는다. 레이아웃을 돌릴 때 host가 내용에게 높이를 묻는다. scrim·포커스 가둠·Esc·바깥 누름도 host의 몫이다. 앱이 정하는 것은 "무엇을 닫는가"를 받는 결과 메시지 하나뿐이다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-src="examples/demo_main.cpp:916-917" data-path="examples/demo_main.cpp" data-start="916"><script type="text/plain">
+                // 오버레이들: dialog는 화면을 덮고 토스트는 오른쪽 아래에 쌓인다.
+                basics_.add_overlay(*root, width, height, scale);
+</script></div>
+        <div class="prose">
+          <p>frame을 짓는 쪽은 페이지 내용을 다 담은 뒤에 이 함수를 부른다. root의 자식은 담은 순서대로 그리므로 맨 뒤에 담은 host가 위에 온다.</p>
+        </div>
+
+        <h3>4. 결과를 받아 닫고 key로 가른다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/basics_page.cpp:201-219" data-path="examples/demo/basics_page.cpp" data-start="201"><script type="text/plain">
+        if (const auto* const dialog { message.get<dialog_intent>() }; dialog != nullptr)
+        {
+            open_dialog(dialog->open);
+            return true;
+        }
+        if (const auto* const result { message.get<dialog_result_intent>() }; result != nullptr)
+        {
+            // 단추, Esc, 바깥 누름이 모두 이 메시지 하나로 온다. 받아서 닫고 key로 가른다.
+            dialog_result_ = result->key;
+            if (dialog_ == dialog_kind::reset && result->key == u8"reset")
+                clicks_ = 0;
+            dialog_ = dialog_kind::none;
+            return true;
+        }
+        if (message.get<dialog_check_intent>() != nullptr)
+        {
+            ask_again_ = ask_again_ == false;
+            return true;
+        }
+</script></div>
+        <div class="prose">
+          <p>결과를 받으면 key로 가르고 닫는다. 데모는 마지막 key를 적어 두고, 열린 것이 초기화 다이얼로그이고 key가 <code>reset</code>이면 카운터를 0으로 되돌린 뒤 <code>dialog_</code>를 <code>none</code>으로 만든다. 확인 칸은 다이얼로그를 닫지 않고 값만 뒤집는다. 다음 frame의 설정이 새 <code>checked</code>로 지어진다. 결과 메시지에는 칸의 값이 실리지 않으므로 앱은 자기 상태 <code>ask_again_</code>에서 읽는다.</p>
+        </div>
+
+        <h3>5. 여는 버튼을 달고 포커스가 돌아올 자리를 맞춘다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/basics_page.cpp:402-421" data-path="examples/demo/basics_page.cpp" data-start="402"><script type="text/plain">
+    std::unique_ptr<luil::stack_element> basics_page::make_dialog_row() const
+    {
+        luil::stack_config config {};
+        config.direction = luil::stack_direction::row;
+        config.spacing = 12.0f;
+        auto row { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"dialog-open-row" }, config) };
+
+        auto reset { std::make_unique<luil::text_button_element>(luil::ui_element_id { kind_dialog_open }, luil::text_button_config { .text = u8"카운터 초기화" }) };
+        reset->set_tooltip(u8"확인 대화 상자를 연다");
+        reset->set_cursor(luil::ui_cursor::hand);
+        reset->set_action(luil::ui_trigger::left_click, luil::make_message_action(dialog_intent { dialog_kind::reset }));
+        row->add(std::move(reset), 140.0f);
+
+        auto details { std::make_unique<luil::text_button_element>(luil::ui_element_id { kind_dialog_details_open }, luil::text_button_config { .text = u8"긴 확인 대화" }) };
+        details->set_tooltip(u8"긴 본문과 단추 셋과 확인 칸이 있는 대화를 연다");
+        details->set_cursor(luil::ui_cursor::hand);
+        details->set_action(luil::ui_trigger::left_click, luil::make_message_action(dialog_intent { dialog_kind::details }));
+        row->add(std::move(details), 140.0f);
+        return row;
+    }
+</script></div>
+        <div class="prose">
+          <p>두 버튼이 <code>dialog_intent</code>에 종류를 담아 낸다. 버튼 id의 kind(<code>kind_dialog_open</code>·<code>kind_dialog_details_open</code>)가 2단계 설정의 <code>focus_return</code> 값과 같다. 그래서 다이얼로그가 닫히면 포커스가 누른 그 버튼으로 돌아온다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head">
+          <h2>결과 확인</h2>
+          <p class="lede">어느 길로 닫아도 같은 key가 오는지, 처음 포커스가 어디에 서는지로 확인한다.</p>
+        </header>
+        <div class="prose">
+          <p>데모 기본 페이지의 두 다이얼로그는 저장소의 테스트가 잠근다 (<code>tests/basics_page_tests.cpp</code>의 <code>[demo][basics][message-box]</code> 테스트 넷, 90~241줄). 아래는 그 테스트가 확인하는 것을 직접 해 볼 순서로 적은 것이다.</p>
+          <ol>
+            <li><strong>"카운터 초기화"를 연다.</strong> 페이지가 "대화: 열림"을 읽고, 같은 <code>dialog_intent</code>가 거듭 와도 열린 채 그대로다. tree에는 owner가 <code>reset</code>인 host가 서고, 기본 버튼은 없다. 포커스는 "취소"에 서 있고, <code>focus_return</code>은 여는 버튼의 id다 (<code>basics_page_tests.cpp:90-113</code>).</li>
+            <li><strong>닫는 길마다 같은 key가 온다.</strong> 취소 버튼은 카운터를 그대로 두고 <code>cancel</code>로 닫는다. 초기화 버튼은 카운터를 0으로 되돌리고 <code>reset</code>으로 닫는다. Esc와 바깥 누름은 <code>cancel</code>이다. 뜨자마자 친 Enter도 포커스가 선 취소를 눌러 카운터가 지워지지 않는다. 페이지에는 "마지막 결과" 한 줄로 보인다 (<code>basics_page_tests.cpp:115-183</code>, 한 줄을 그리는 곳은 <code>basics_page.cpp:398</code>).</li>
+            <li><strong>"긴 확인 대화"를 연다.</strong> 확인 칸을 눌러도 다이얼로그는 닫히지 않고 <code>ask_again_</code>만 켜진다. 마지막 결과는 그대로 "없음"이다. 기본 버튼과 첫 포커스는 마지막 accept인 "저장"이고, Enter를 치면 <code>ok</code>로 닫는다 (<code>basics_page_tests.cpp:185-219</code>). Tab은 확인 칸, 그다음 버튼을 준 순서대로 돈다 (<code>tests/message_box_tests.cpp:402-428</code>).</li>
+            <li><strong>닫혀 있으면 아무것도 담지 않는다.</strong> 닫힌 때의 설정은 비었고, <code>add_overlay</code>는 root에 아무것도 담지 않는다. "긴 확인 대화"가 열리면 설정에 버튼 셋과 심각도, 본문이 있고, 다시 닫으면 설정이 비어 버튼이 없다 (<code>basics_page_tests.cpp:221-241</code>).</li>
+            <li><strong>창을 좁힌다.</strong> 상자 폭은 <code>min(width, 자리 폭 − 32)</code>이고, 버튼 폭의 합이 안쪽 폭을 넘으면 버튼이 위에서 아래로 쌓인다. 앱이 할 일은 없다 (<code>tests/message_box_tests.cpp:513-532</code>, <code>:553-591</code>).</li>
+          </ol>
+          <p>닫은 뒤 포커스가 여는 버튼으로 돌아가는 동작은 포커스 가둠의 규칙이다 (<a class="xref" href="c-dialog.html#keyboard">다이얼로그의 키보드·접근성</a>). 테스트는 <code>focus_return</code>이 host까지 넘어가는 것까지 잠근다 (<code>tests/message_box_tests.cpp:692-708</code>). 데모 앱(<code>luil_demo</code>)을 직접 띄워 눌러 보지는 않았다. 닫히지 않거나 Enter가 엉뚱한 버튼을 누르면 <a class="xref" href="c-message-box.html#troubleshooting">메시지 박스의 문제 해결</a>을 본다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head">
+          <h2>다음에 볼 것</h2>
+          <p class="lede">설정과 이벤트, 휴대폰과 입력 칸이 든 다이얼로그, 공통 규칙이다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="c-message-box.html#config">메시지 박스의 설정</a> · <a class="xref" href="c-message-box.html#events">이벤트</a> · <a class="xref" href="c-message-box.html#keyboard">키보드·접근성</a>: <code>message_box_config</code>의 필드, 결과 하나로 오는 메시지, Tab·Enter·Esc.</li>
+            <li><a class="xref" href="g-dialogs-box-mobile.html">휴대폰의 확인 다이얼로그 만들기</a>: 손가락 크기 버튼, 뒤로 가기, 안전 영역 밖까지 칠하는 scrim.</li>
+            <li><a class="xref" href="g-dialogs-modal.html">내용을 직접 짓는 다이얼로그 만들기</a>: 입력 칸이 든 다이얼로그, Enter로 되돌릴 수 없는 일을 하는 다이얼로그.</li>
+            <li><a class="xref" href="c-dialog.html">다이얼로그</a>: 메시지 박스가 서는 <code>modal_host_element</code>의 scrim·가둠·Esc.</li>
+            <li><a class="xref" href="input.html#s5">키 라우팅</a>: 포커스 실행이 기본 버튼보다 먼저인 이유.</li>
+          </ul>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

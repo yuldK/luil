@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>고른 값을 싣는 텍스트 버튼 줄 만들기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — 텍스트 버튼 여럿을 이름 있는 선택 container에 담고 고른 값을 text_button_config의 selected로 실어, 보조 기술이 라디오 항목으로 읽게 한다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="g-buttons-selected">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>고른 값을 싣는 텍스트 버튼 줄 만들기</h1>
+      <p class="summary">텍스트 버튼 셋을 이름 있는 선택 container 안에 두고, 고른 값을 <code>selected</code>로 실어 보조 기술이 라디오 항목으로 읽게 한다. 고른 값은 앱이 들고, 버튼은 누름을 메시지로 돌려줄 뿐이다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-button.html">버튼</a> · <a class="xref" href="c-radio-group.html">라디오 그룹</a></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="c-radio-group.html">라디오 그룹</a> — 보통은 이쪽이 이 일을 한다.</dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head">
+          <h2>만들 것</h2>
+          <p class="lede">왼쪽·가운데·오른쪽 세 버튼 가운데 고른 하나가 강조되고, 보조 기술이 "정렬" 그룹의 라디오 항목으로 읽는 줄이다.</p>
+        </header>
+        <div class="prose">
+          <p>버튼을 누르면 그 값이 앱 상태가 되고, 다음 frame이 새 값으로 줄을 다시 짓는다. Tab으로 줄에 들어오면 고른 버튼에 포커스가 서고, ←/→가 버튼 사이를 옮긴다. 고르는 것은 Space·Enter다.</p>
+          <p>이 가이드는 <a class="xref" href="c-radio-group.html">선택 그룹</a>(<code>choice_group_element</code>)이 그리지 못하는 모양, 이를테면 아이콘이 든 칸일 때의 손 조립이다. 선택 그룹이 그리는 모양이면 그것을 쓴다. <code>text_button_config::selected</code>에 값을 주는 곳은 저장소의 <code>src/</code>와 <code>examples/</code>에 없다. 이 가이드의 코드는 직접 쓴 것이다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head">
+          <h2>준비할 것</h2>
+          <p class="lede">고른 값을 앱 상태에 두고, 버튼이 낼 메시지를 정한다.</p>
+        </header>
+        <ul>
+          <li>선택 그룹으로 되는지 먼저 확인한다. 되면 이 가이드는 건너뛴다 (<a class="xref" href="g-choices-radio.html">라디오 그룹 만들기</a>).</li>
+          <li>앱 상태: 고른 값 하나. 값은 앱이 정한 문자열 키다(<code>ui_element_id::owner</code>와 같은 규약).</li>
+          <li>헤더: <code>luil/ui/dialog_elements.h</code>(<code>text_button_element</code>·<code>text_button_config</code>) · <code>luil/ui/ui_element.h</code>.</li>
+          <li>앱 element kind 둘: 줄과 버튼. <code>application_element_kind(n)</code>으로 짓는다.</li>
+        </ul>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head">
+          <h2>단계</h2>
+          <p class="lede">고른 값을 앱 상태에 두고, 버튼에 <code>selected</code>를 실은 줄 element를 짓고, frame마다 줄을 새로 짓는다.</p>
+        </header>
+
+        <h3>1. 고른 값과 메시지를 앱 상태에 둔다</h3>
+        <div class="code" data-lang="cpp" data-label="고른 값과 handle (직접 작성)" data-compile="pre-selected-state"><script type="text/plain">
+struct align_intent
+{
+    std::u8string value {};
+};
+
+// 고른 값은 앱 상태다. 줄은 이 값을 받아 그리고, 버튼을 누르면 메시지만 돌려준다.
+struct align_state
+{
+    std::u8string value { u8"left" };
+};
+
+// logic thread의 handle 갈래다. 같은 값이 두 번 와도 결과가 같다.
+bool handle(align_state& state, const luil::app_message& message)
+{
+    if (const auto* const intent { message.get<align_intent>() }; intent != nullptr)
+    {
+        state.value = intent->value;
+        return true;
+    }
+    return false;
+}
+</script></div>
+        <script type="text/plain" id="pre-selected-state" data-prelude>
+#include "luil/ui/app_message.h"
+#include <string>
+namespace sample {
+/*SAMPLE*/
+}
+</script>
+        <div class="prose">
+          <ul>
+            <li>고른 값은 버튼이 아니라 앱이 든다. 버튼은 <code>selected</code>로 받은 값을 그리고 누르면 값을 담은 메시지를 낸다.</li>
+            <li>메시지는 목표 값을 나르는 절대 메시지다. 같은 메시지가 두 번 와도 결과가 같다.</li>
+          </ul>
+        </div>
+
+        <h3>2. 버튼에 <code>selected</code>를 실은 줄 element를 짓는다</h3>
+        <div class="walk side">
+          <div class="code" data-lang="cpp" data-label="정렬 고르기 줄 (직접 작성)" data-compile="pre-selected-row"><script type="text/plain">
+constexpr luil::ui_element_kind kind_align_row { luil::application_element_kind(0) };
+constexpr luil::ui_element_kind kind_align_button { luil::application_element_kind(1) };
+
+// 글자(+아이콘) 버튼 셋으로 고르는 줄이다. 버튼은 `selected`를 실어 라디오 항목으로 읽히고,
+// 줄은 이름 있는 radio_group으로 선다 — choice_group_element가 하는 일을 손으로 한 것이다.
+class align_row final : public luil::ui_element
+{
+public:
+    align_row(const std::u8string& selected, std::u8string name)
+        : luil::ui_element { luil::ui_element_id { kind_align_row, u8"align" } }
+        , name_ { std::move(name) }
+    {
+        const std::vector<std::pair<std::u8string, std::u8string>> values { { u8"left", u8"왼쪽" }, { u8"center", u8"가운데" }, { u8"right", u8"오른쪽" } };
+        for (const auto& [value, label] : values)
+        {
+            const bool chosen { value == selected };
+            auto button { std::make_unique<luil::text_button_element>(luil::ui_element_id { kind_align_button, value },
+                luil::text_button_config { .text = label, .visual = chosen ? luil::text_button_visual::accent : luil::text_button_visual::normal, .selected = chosen }) };
+            button->set_action(luil::ui_trigger::left_click, luil::make_message_action(align_intent { value }));
+            add_child(std::move(button));
+        }
+        // Tab에서 한 자리, ←/→가 버튼 사이를 돈다. 들어오면 고른 값에 선다.
+        set_focus_group(luil::focus_axis::horizontal);
+        set_focus_entry(luil::ui_element_id { kind_align_button, selected });
+    }
+
+    void arrange(const luil::arrange_context& context) override
+    {
+        set_bounds(context.slot);
+        const float count { static_cast<float>(children().size()) };
+        const float width { count > 0.0f ? context.slot.width / count : 0.0f };
+        float x { context.slot.x };
+        for (const std::unique_ptr<luil::ui_element>& child : children())
+        {
+            child->arrange(context.for_child({ x, context.slot.y, width, context.slot.height }));
+            x += width;
+        }
+    }
+
+    void draw(luil::draw_context& context, const luil::interaction_snapshot& interaction) const override
+    {
+        draw_children(context, interaction);
+    }
+
+    [[nodiscard]] luil::access_info accessibility() const override
+    {
+        return { .role = luil::access_role::radio_group, .name = name_ };
+    }
+
+private:
+    std::u8string name_ {};
+};
+</script></div>
+          <ol class="walk-steps-src">
+            <li data-lines="13-15" data-title="값과 이름">값마다 버튼 하나다. 값은 앱이 정한 키이고 이름은 화면에 보이는 텍스트다.</li>
+            <li data-lines="16-18" data-title="고른 값을 싣는다">고른 값이면 <code>selected</code>가 참이고 모양이 <code>accent</code>다. <code>selected</code>가 <code>std::optional&lt;bool&gt;</code>이라, 값을 주는 순간부터 라디오 항목이 된다. 안 고른 버튼은 거짓을 싣는다.</li>
+            <li data-lines="19-20" data-title="누르면 메시지">누르면 그 값을 담은 메시지를 낸다. 줄이 버튼을 자식으로 들인다.</li>
+            <li data-lines="22-24" data-title="Tab에서 한 자리">줄 전체가 Tab에서 한 자리다. 안은 ←/→로 돌고, 들어오면 고른 값에 선다.</li>
+            <li data-lines="27-38" data-title="폭을 나눈다">받은 자리를 버튼 수로 같게 나눈다.</li>
+            <li data-lines="40-48" data-title="그리기와 접근 정보">그리기는 자식에게 맡긴다. 줄은 이름 있는 <code>radio_group</code>으로 선다.</li>
+          </ol>
+        </div>
+        <script type="text/plain" id="pre-selected-row" data-prelude>
+#include "luil/ui/dialog_elements.h"
+#include "luil/ui/ui_element.h"
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
+namespace sample {
+struct align_intent
+{
+    std::u8string value {};
+};
+/*SAMPLE*/
+}
+</script>
+        <div class="prose">
+          <ul>
+            <li><code>selected</code>가 있으면 역할이 <code>radio_button</code>이 되고 보조 기술의 실행이 Invoke에서 SelectionItem으로 바뀐다. Windows(UIA)는 <code>selected</code>·<code>checked</code>·<code>expanded</code>·<code>range</code> 가운데 하나라도 실은 element에 Invoke를 내걸지 않는다 (<code>src/win32/uia_provider.cpp:135</code>).</li>
+            <li>그림은 <code>visual</code>이 따로 말한다. 강조 채움은 "Enter가 여기로 간다"에도 쓰이는 그림이라, 채움만 보고 선택을 추론하면 저장 버튼이 고른 값이 되기 때문이다. 아는 것은 세우는 쪽뿐이라 <code>selected</code>가 그 답을 싣는다.</li>
+            <li>줄이 이름 있는 선택 container여야 "무엇을 고르는 중인가"까지 읽힌다. 이름은 화면에 세운 머리글과 같은 말을 적는다 (<code>choice_group_config::name</code>과 같은 규칙).</li>
+            <li>←/→는 포커스만 옮기고 고르지 않는다. 끝에서 돌고, Home·End는 처음과 끝으로 간다. 고르는 것은 Space·Enter다 (<code>src/ui/ui_interaction.cpp:4571</code>).</li>
+          </ul>
+        </div>
+
+        <h3>3. frame마다 줄을 새로 짓는다</h3>
+        <div class="code" data-lang="cpp" data-label="줄을 frame에 싣기 (직접 작성)" data-compile="pre-selected-frame"><script type="text/plain">
+// frame을 지을 때마다 줄을 처음부터 다시 짓는다. 고른 값은 앱 상태에서 온다.
+void add_align_row(luil::stack_element& column, const align_state& state)
+{
+    column.add(std::make_unique<align_row>(state.value, u8"정렬"), luil::text_button_height);
+}
+</script></div>
+        <script type="text/plain" id="pre-selected-frame" data-prelude>
+#include "luil/ui/dialog_elements.h"
+#include "luil/ui/stack_element.h"
+#include "luil/ui/ui_element.h"
+#include <memory>
+#include <string>
+namespace sample {
+struct align_state
+{
+    std::u8string value {};
+};
+class align_row final : public luil::ui_element
+{
+public:
+    align_row(const std::u8string& selected, std::u8string name);
+    void arrange(const luil::arrange_context& context) override;
+    void draw(luil::draw_context& context, const luil::interaction_snapshot& interaction) const override;
+};
+/*SAMPLE*/
+}
+</script>
+        <div class="prose">
+          <ul>
+            <li>버튼은 아무것도 기억하지 않는다. 값이 바뀌면 다음 frame의 줄이 새 값으로 <code>selected</code>·모양·시작 자리를 다시 정한다.</li>
+            <li>줄의 높이는 <code>text_button_height</code>(28 논리 픽셀)로 준다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head">
+          <h2>결과 확인</h2>
+          <p class="lede">이 코드는 컴파일만 확인했고 돌려 보지는 않았다. 같은 규칙을 선택 그룹 쪽 테스트가 잠근다.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>해 볼 것</th><th>보여야 하는 것</th><th>근거</th></tr></thead>
+            <tbody>
+              <tr><td>버튼을 누름</td><td><code class="free">align_intent { 그 값 }</code>가 나가고, 다음 frame에서 그 버튼이 <code>selected</code>가 참이고 <code>accent</code>다. 전에 고른 버튼은 거짓이다.</td><td>위 코드. 코드로 읽은 결론이다.</td></tr>
+              <tr><td>Tab으로 줄에 들어감</td><td>줄이 Tab에서 한 자리이고 고른 버튼에 포커스가 선다.</td><td><code>ui_element.h</code>의 <code>set_focus_group</code>·<code>set_focus_entry</code> 주석</td></tr>
+              <tr><td>보조 기술로 읽음</td><td>그룹 "정렬"의 라디오 항목, 고른 버튼은 선택됨. Toggle이 아니라 SelectionItem으로 실행한다.</td><td><code>src/ui/dialog_elements.cpp:389-398</code></td></tr>
+              <tr><td>선택을 싣지 않은 텍스트 버튼</td><td>지금까지처럼 <code>button</code> 역할이고 <code>selected</code>가 비어 있다.</td><td><code>tests/accessibility_tests.cpp:515-517</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/accessibility_tests.cpp:478-518" data-path="tests/accessibility_tests.cpp" data-start="478"><script type="text/plain">
+TEST_CASE("Choice items read selection whichever style draws them", "[ui][access]")
+{
+    const luil::choice_message_factory select { [](const std::u8string&) { return luil::input_action {}; } };
+    const luil::choice_group_element radios { { .owner = u8"coffee", .items = { { u8"latte", u8"라떼" }, { u8"mocha", u8"모카" } }, .selected = u8"latte", .select = select, .name = u8"커피" } };
+    // 라디오 묶음은 항목들의 선택 container로 선다 — 항목의
+    // SelectionItem이 container를 물으면 이 자리가 답이어야 한다.
+    REQUIRE(radios.accessibility().role == luil::access_role::radio_group);
+    // 묶음의 이름이 「무엇을 고르는 중인가」다. 항목만으로는 반쪽이다.
+    REQUIRE(radios.accessibility().name == u8"커피");
+    REQUIRE(radios.children()[0]->accessibility().role == luil::access_role::radio_button);
+    REQUIRE(radios.children()[0]->accessibility().name == u8"라떼");
+    REQUIRE(radios.children()[0]->accessibility().selected == true);
+    REQUIRE(radios.children()[1]->accessibility().selected == false);
+    // 켬/끔이 아니므로 Toggle의 자리를 내걸지 않는다.
+    REQUIRE(radios.children()[0]->accessibility().checked.has_value() == false);
+
+    // **토글 스타일도 같은 일을 한다** — 그리는 모양만 글자 버튼이다. 강조 채움은
+    // 「기본 동작」에도 쓰이는 그림이라 버튼 혼자서는 그 둘을 가를 수 없고,
+    // 지금 고른 값을 아는 묶음이 그 상태를 실어 준다.
+    luil::choice_group_config toggle_config {};
+    toggle_config.owner = u8"theme";
+    toggle_config.style = luil::choice_style::toggle;
+    toggle_config.items = { { u8"dark", u8"어두움" }, { u8"light", u8"밝음" } };
+    toggle_config.selected = u8"dark";
+    toggle_config.select = select;
+    toggle_config.name = u8"테마";
+    const luil::choice_group_element toggles { std::move(toggle_config) };
+    REQUIRE(toggles.accessibility().role == luil::access_role::radio_group);
+    REQUIRE(toggles.accessibility().name == u8"테마");
+    REQUIRE(toggles.children()[0]->accessibility().role == luil::access_role::radio_button);
+    REQUIRE(toggles.children()[0]->accessibility().name == u8"어두움");
+    REQUIRE(toggles.children()[0]->accessibility().selected == true);
+    REQUIRE(toggles.children()[1]->accessibility().selected == false);
+    // 고르는 값이라 Toggle이 아니라 SelectionItem이다.
+    REQUIRE(toggles.children()[0]->accessibility().checked.has_value() == false);
+
+    // 선택을 싣지 않은 글자 버튼은 지금까지 그대로 단추다.
+    const luil::text_button_element plain { luil::ui_element_id { kind_item, u8"save" }, luil::text_button_config { .text = u8"저장", .visual = luil::text_button_visual::accent } };
+    REQUIRE(plain.accessibility().role == luil::access_role::button);
+    REQUIRE(plain.accessibility().selected.has_value() == false);
+}
+</script></div>
+        <div class="prose">
+          <p>선택 그룹(<code>choice_group_element</code>)이 같은 일을 어떻게 하는지 잠근 테스트다. 라디오 묶음은 이름 있는 <code>radio_group</code>이고 항목은 <code>radio_button</code>이며 <code>selected</code>를 싣고 <code>checked</code>는 싣지 않는다. 이 가이드의 줄이 목표로 삼는 모습이다. <code>text_button_config::selected</code>를 채운 버튼 자체를 잠근 테스트는 찾지 못했다.</p>
+          <p>읽기 쉬운 이름이 나오지 않으면 줄의 이름(<code>name_</code>)이 비어 있지 않은지 본다. 버튼의 접근 이름은 <code>text</code>다. 그 밖의 증상은 <a class="xref" href="c-button.html#troubleshooting">버튼 문제 해결</a>을 본다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head">
+          <h2>다음에 볼 것</h2>
+          <p class="lede">선택 그룹과 토글 버튼, 버튼의 키와 접근 정보를 이어서 본다.</p>
+        </header>
+        <ul>
+          <li><a class="xref" href="c-radio-group.html">라디오 그룹</a> · <a class="xref" href="g-choices-radio.html">라디오 그룹 만들기</a> · <a class="xref" href="g-choices-segmented.html">세그먼트 컨트롤 만들기</a> — 보통은 이쪽이 이 일을 한다.</li>
+          <li><a class="xref" href="g-choices-toggle-button.html">서식 툴바의 토글 버튼 만들기</a> — 켬/끔이 읽혀야 하는 토글은 <code>check_style::toggle_button</code>이다.</li>
+          <li><a class="xref" href="c-button.html#keyboard">버튼의 키와 접근성</a> · <a class="xref" href="c-button.html#config">버튼 설정</a></li>
+          <li><a class="xref" href="accessibility.html">접근성</a> — 역할과 상태가 접근 tree에 서는 법.</li>
+        </ul>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>

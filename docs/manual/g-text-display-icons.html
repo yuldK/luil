@@ -1,0 +1,415 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>아이콘·배지·브레드크럼 만들기 · luil 설명서</title>
+<meta name="description" content="luil 설명서 — glyph_element로 아이콘을, badge_element로 상태 배지를, breadcrumb_element로 경로 바를 만들고 눌림을 앱 메시지로 받는 법.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/manual.css">
+<script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+<style>
+  .g-previews { display: flex; flex-wrap: wrap; gap: 12px; margin: 0 0 16px; }
+  .g-previews .g-preview { flex: 1 1 240px; }
+</style>
+</head>
+<body data-page="g-text-display-icons">
+<header class="topbar"></header>
+<div class="doc-shell">
+  <nav class="sitenav" aria-label="문서 목록"></nav>
+  <main class="doc-main">
+    <header class="doc-head">
+      <div class="crumbs" data-auto></div>
+      <h1>아이콘·배지·브레드크럼 만들기</h1>
+      <p class="summary">행 끝의 꺾쇠 아이콘, 상태를 알리는 배지, 파일 관리자의 경로 바를 차례로 만든다. 다 하면 눌리지 않는 작은 표시 둘과, 눌림을 앱 메시지로 내는 경로 바 하나가 선다.</p>
+      <dl class="meta">
+        <div><dt>쓰는 컴포넌트</dt><dd><a class="xref" href="c-icon.html">아이콘</a> · <a class="xref" href="c-badge.html">배지</a> · <a class="xref" href="c-breadcrumb.html">브레드크럼</a> · <a class="xref" href="c-layer.html">레이어</a> · <a class="xref" href="c-stack.html">스택</a></dd></div>
+        <div><dt>예제 소스</dt><dd><code>examples/mobile_demo/page_list.cpp</code> · <code>examples/widgets/status_section.cpp</code> · <code>examples/demo/workbench_page.cpp</code> · <code>examples/demo/gallery_page.cpp</code></dd></div>
+        <div><dt>먼저 읽기</dt><dd><a class="xref" href="messaging.html">스레드 경계 메시징</a></dd></div>
+      </dl>
+    </header>
+    <div class="doc-body">
+
+      <section class="sec" id="goal">
+        <header class="sec-head">
+          <h2>만들 것</h2>
+          <p class="lede">작고 뜻이 분명한 표시 셋이다. 아이콘은 코드포인트 하나, 배지는 tone 하나, 브레드크럼은 조각 목록 하나를 받는다.</p>
+        </header>
+        <div class="g-previews">
+          <figure class="c-preview g-preview"><img data-preview="badge" alt="luil이 그린 배지 줄. 회색 테의 진행 중, 초록 채움의 New, 경고 글리프가 붙은 갈색 테의 확인 필요, 오류 글리프가 붙은 붉은 테의 실패가 알약 모양으로 나란히 놓였다." width="320" height="180"></figure>
+          <figure class="c-preview g-preview"><img data-preview="breadcrumb" alt="luil이 그린 브레드크럼. 홈, 문서, 2026 조각이 흐린 글자로, 마지막 보고서.md 조각이 진한 글자로 놓이고 조각 사이마다 꺾쇠가 있다." width="320" height="180"></figure>
+        </div>
+        <div class="prose">
+          <ul>
+            <li><strong>아이콘</strong>: 목록 행 끝의 꺾쇠 하나. 앱이 실어 온 아이콘 폰트의 글리프도 같은 방법으로 그린다. 눌리지 않는다.</li>
+            <li><strong>배지</strong>: "진행 중"·"새것"·"확인 필요"·"실패"를 tone 넷으로 보이는 알약 줄, 텍스트 폭에 맞춘 줄, 버튼 모서리에 얹은 개수. 눌리지 않는다.</li>
+            <li><strong>브레드크럼</strong>: 여섯 조각의 경로. 폭이 모자라면 앞쪽 조각부터 "…" 버튼 하나로 접힌다. 조각·꺾쇠·"…"를 누르면 앱 메시지가 간다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="before">
+        <header class="sec-head">
+          <h2>준비할 것</h2>
+          <p class="lede">셋 모두 상태를 들지 않는다. 경로와 이동한 결과는 앱이 든다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><strong>헤더</strong>: <code>luil/ui/glyph_element.h</code> · <code>luil/ui/badge_element.h</code> · <code>luil/ui/breadcrumb_element.h</code>. 앱 아이콘 폰트(2단계)는 <code>luil/text/fonts.h</code>도 쓴다.</li>
+            <li><strong>생성 헤더</strong>: Codicons의 코드포인트 이름표 <code>luil::codicons::icon_*</code>는 빌드가 만드는 <code>luil/generated/codicons.h</code>에 있다 (<a class="xref" href="start.html#generated">시작하기 — 생성 헤더</a>).</li>
+            <li><strong>아이콘 폰트 파일</strong>: 2단계만 필요하다. 앱이 가진 TTF·OTF 파일이다.</li>
+            <li><strong>앱 상태</strong>: 아이콘과 배지는 frame마다 설정을 새로 지어 주면 된다. 브레드크럼은 경로(<code>segments</code>)를 앱이 들고, 앱이 frame마다 새 설정으로 짓는다 (<a class="xref" href="c-breadcrumb.html#overview">브레드크럼 — 상태는 누가 드는가</a>).</li>
+            <li><strong>담는 쪽</strong>: 스택과 레이어를 안다 (<a class="xref" href="c-stack.html">스택</a> · <a class="xref" href="c-layer.html">레이어</a>).</li>
+            <li><strong>메시지</strong>: 6~8단계의 콜백은 메시지를 만들고, 그 메시지를 받는 곳은 logic thread의 <code>handle</code>이다 (<a class="xref" href="messaging.html">스레드 경계 메시징</a>).</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="steps">
+        <header class="sec-head">
+          <h2>단계</h2>
+          <p class="lede">아이콘, 배지, 브레드크럼 순이다. 앞의 둘은 눌림이 없고, 브레드크럼에서 메시지가 시작된다.</p>
+        </header>
+
+        <h3>1. 내장 Codicons 아이콘을 놓는다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/mobile_demo/page_list.cpp:118-121" data-path="examples/mobile_demo/page_list.cpp" data-start="118"><script type="text/plain">
+        if (chevron)
+            row->add(std::make_unique<luil::glyph_element>(
+                         luil::ui_element_id { kind_text, u8"entry-chevron-" + key }, luil::glyph_config { .glyph = luil::codicons::icon_chevron_right, .font_size = 18.0f }),
+                entry_chevron_width);
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>코드포인트 이름표는 생성 헤더 <code>luil/generated/codicons.h</code>의 <code>luil::codicons::icon_*</code>다. <code>glyph</code>는 글리프 색인이 아니라 Unicode 코드포인트다.</li>
+            <li><code>font_size</code>는 논리 픽셀이고 화면 배율만 곱한다. 시스템 글자 크기는 따르지 않는다.</li>
+            <li>글리프의 실제 윤곽을 칸 가운데에 놓고 칸 밖은 자른다. 맞춤 크기는 <code>font_size × font_size</code> 정사각형이다.</li>
+            <li>색을 적지 않으면 <code>primary_foreground</code>다.</li>
+            <li><code>description</code>이 비면 장식이라 접근 tree에 서지 않는다. 있으면 <code>image</code> 역할로 읽힌다. 상태 표지처럼 아이콘이 뜻을 혼자 나르면 설명을 준다.</li>
+          </ul>
+        </div>
+
+        <h3>2. 앱 아이콘 폰트의 글리프를 그린다</h3>
+        <div class="code" data-lang="cpp" data-label="아이콘 폰트 한 번 읽어 나눠 쓰기 (직접 작성)" data-compile="pre-icons"><script type="text/plain">
+// 아이콘 폰트는 한 번 읽어 앱 상태에 둔다. 돌려받은 값이 바이트를 소유하고, 복사는 같은 face를 공유한다.
+struct icon_fonts
+{
+    sk_sp<SkTypeface> brand {};
+};
+
+[[nodiscard]] icon_fonts load_icon_fonts(const std::filesystem::path& file)
+{
+    // 읽지 못하면(없는 파일, 깨진 데이터, 잘못된 face index) nullptr다.
+    return icon_fonts { .brand = luil::load_typeface_file(file) };
+}
+
+// 글리프는 폰트 안의 색인이 아니라 Unicode 코드포인트다.
+[[nodiscard]] std::unique_ptr<luil::glyph_element> brand_icon(const icon_fonts& fonts, luil::ui_element_id id, std::u8string description)
+{
+    return std::make_unique<luil::glyph_element>(std::move(id), luil::glyph_config {
+        .glyph = U'\uE001',
+        .font_size = 20.0f,
+        // 비어 있으면 내장 Codicons다. 이 폰트에 없는 글자는 그리지 않는다 (대체 폰트가 없다).
+        .typeface = fonts.brand,
+        // 비면 장식이고, 있으면 image 역할로 읽힌다.
+        .description = std::move(description),
+    });
+}
+</script></div>
+        <script type="text/plain" id="pre-icons" data-prelude>
+#include "luil/text/fonts.h"
+#include "luil/ui/glyph_element.h"
+#include <filesystem>
+#include <memory>
+#include <string>
+#include <utility>
+namespace sample {
+/*SAMPLE*/
+}
+</script>
+        <div class="prose">
+          <ul>
+            <li>바이트로도 읽는다(<code>load_typeface_bytes</code>). 읽은 뒤 원본 바이트를 지워도 face는 산다.</li>
+            <li>실패는 모두 <code>nullptr</code>이다. 빈 경로, 일반 파일이 아님, 크기 0, 음수나 없는 face index가 그렇다. <code>nullptr</code>인 채로 <code>typeface</code>에 주면 비운 것과 같아 내장 Codicons로 그려지니, 읽은 뒤 확인한다.</li>
+            <li>고른 폰트에 없는 코드포인트는 빈칸이다. 시스템 폰트로 바꿔 그리지 않는다. 내장 Codicons의 코드포인트와 앱 폰트의 코드포인트를 섞어 쓰면 틀린 쪽이 오류 없이 사라진다.</li>
+            <li>앱 폰트의 코드포인트는 <code>U'\uE001'</code>처럼 <code>char32_t</code> 리터럴로 적는다. <code>u8"…"</code> 문자열은 맞지 않는다.</li>
+            <li>테스트가 읽기 성질을 잠근다. 아래 발췌의 <code>win32::find_embedded_resource</code>는 Windows host 안의 함수라 앱 API가 아니다.</li>
+          </ul>
+        </div>
+        <div class="code" data-lang="cpp" data-src="tests/glyph_element_tests.cpp:62-71,87-97" data-path="tests/glyph_element_tests.cpp" data-start="62"><script type="text/plain">
+TEST_CASE("Public font loaders own bytes and read Unicode file paths", "[fonts][glyph]")
+{
+    const auto resource { luil::win32::find_embedded_resource(IDR_CODICONS_FONT) };
+    REQUIRE(resource.data != nullptr);
+    const auto* begin { static_cast<const std::uint8_t*>(resource.data) };
+    std::vector<std::uint8_t> bytes { begin, begin + resource.size };
+    const auto font { luil::load_typeface_bytes(bytes) };
+    REQUIRE(font != nullptr);
+    std::fill(bytes.begin(), bytes.end(), std::uint8_t { 0 });
+    REQUIRE(font->unicharToGlyph(luil::codicons::icon_add) != 0);
+⋯@87
+    const auto from_file { luil::load_typeface_file(file.path) };
+    REQUIRE(from_file != nullptr);
+    REQUIRE(std::filesystem::remove(file.path));
+    REQUIRE(from_file->unicharToGlyph(luil::codicons::icon_add) != 0);
+    REQUIRE(luil::load_typeface_file(file.path) == nullptr);
+    REQUIRE(luil::load_typeface_file(std::filesystem::temp_directory_path()) == nullptr);
+    REQUIRE(luil::load_typeface_bytes({}) == nullptr);
+    REQUIRE(luil::load_typeface_bytes(bytes) == nullptr);
+    REQUIRE(luil::load_typeface_bytes({ begin, resource.size }, -1) == nullptr);
+    REQUIRE(luil::load_typeface_bytes({ begin, resource.size }, 999) == nullptr);
+}
+</script></div>
+
+        <h3>3. 배지 줄을 짓는다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/widgets/status_section.cpp:76-100" data-path="examples/widgets/status_section.cpp" data-start="76"><script type="text/plain">
+        luil::stack_config badges_config {};
+        badges_config.direction = luil::stack_direction::row;
+        badges_config.spacing = 8.0f;
+        auto badges { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"status-badges" }, badges_config) };
+
+        const struct
+        {
+            std::u8string_view text {};
+            luil::badge_tone tone {};
+            float width { 0.0f };
+        } samples[] {
+            { u8"진행 중", luil::badge_tone::neutral, 64.0f },
+            { u8"새것", luil::badge_tone::accent, 52.0f },
+            { u8"확인 필요", luil::badge_tone::warning, 88.0f },
+            { u8"실패", luil::badge_tone::error, 64.0f },
+        };
+        float badge_height { 0.0f };
+        for (const auto& sample : samples)
+        {
+            luil::badge_config badge {};
+            badge.text = std::u8string { sample.text };
+            badge.tone = sample.tone;
+            badge_height = luil::badge_element::height_for(badge);
+            badges->add(std::make_unique<luil::badge_element>(luil::ui_element_id { kind_badge, std::u8string { sample.text } }, std::move(badge)), sample.width);
+        }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>배지는 <code>text</code>와 <code>tone</code>을 받는다. tone은 <code>neutral</code>·<code>accent</code>·<code>warning</code>·<code>error</code> 넷이고, 색은 그리는 순간 팔레트가 고른다. <code>warning</code>과 <code>error</code>는 글리프가 함께 붙는다. 고대비 테마가 두 색을 같은 전경색으로 접어도 뜻이 남게 하려는 것이다.</li>
+            <li>높이는 <code>height_for(config)</code>이고 <code>font_size + 7</code>이다.</li>
+            <li>이 예는 칸마다 폭을 손으로 준다. 준 폭이 좁으면 텍스트 끝을 <code>…</code>로 줄여 옆 UI를 침범하지 않는다.</li>
+          </ul>
+        </div>
+
+        <h3>4. 배지를 텍스트 폭에 맞춘다</h3>
+        <div class="code" data-lang="cpp" data-label="텍스트 폭에 맞춘 배지 줄 (직접 작성)" data-compile="pre-badges"><script type="text/plain">
+// 배지를 텍스트 폭에 맞춰 담는다. 맞춤 칸(add_fit)은 badge_element::preferred_size의 알약 폭을 받는다.
+[[nodiscard]] std::unique_ptr<luil::stack_element> status_badges()
+{
+    luil::stack_config row_config {};
+    row_config.direction = luil::stack_direction::row;
+    row_config.spacing = 6.0f;
+    auto row { std::make_unique<luil::stack_element>(luil::ui_element_id { luil::application_element_kind(1), u8"badges" }, row_config) };
+    row->add_fit(std::make_unique<luil::badge_element>(luil::ui_element_id { luil::application_element_kind(2), u8"unread" },
+        luil::badge_config { .text = u8"12", .tone = luil::badge_tone::accent }));
+    row->add_fit(std::make_unique<luil::badge_element>(luil::ui_element_id { luil::application_element_kind(2), u8"review" },
+        luil::badge_config { .text = u8"확인 필요", .tone = luil::badge_tone::warning }));
+    return row;
+}
+
+// 담는 쪽 줄 높이다 (논리 픽셀). 배지 높이는 font_size + 7이다.
+inline constexpr float status_badges_height { luil::badge_element::height_for(luil::badge_config {}) };
+</script></div>
+        <script type="text/plain" id="pre-badges" data-prelude>
+#include "luil/ui/badge_element.h"
+#include "luil/ui/stack_element.h"
+#include <memory>
+namespace sample {
+/*SAMPLE*/
+}
+</script>
+        <div class="prose">
+          <ul>
+            <li>폭을 텍스트에 맞추려면 맞춤 칸(<code>add_fit</code>)에 넣는다. <code>preferred_size</code>가 그리기와 같은 알약 식으로 폭을 답한다. 양옆 6, 심각도 글리프(<code>font_size</code>)와 간격 4, 원(<code>height_for</code>)보다 좁지 않음이다.</li>
+            <li>맞춤으로 담은 배지는 텍스트가 잘리지 않는다.</li>
+          </ul>
+        </div>
+
+        <h3>5. 버튼 모서리에 개수 배지를 얹는다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/workbench_page.cpp:1083-1088" data-path="examples/demo/workbench_page.cpp" data-start="1083"><script type="text/plain">
+        auto layer { std::make_unique<luil::layer_element>(workbench_id(u8"commit-layer")) };
+        layer->add(std::move(commit));
+        if (staged > 0)
+            layer->add(std::make_unique<luil::badge_element>(workbench_id(u8"commit-count"), luil::badge_config { .text = to_u8(static_cast<int>(staged)), .tone = luil::badge_tone::accent }),
+                { .horizontal = luil::layout_alignment::end, .vertical = luil::layout_alignment::start, .margin = { 0.0f, -8.0f, -8.0f, 0.0f } });
+        row->add_fit(std::move(layer));
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>레이어가 버튼과 배지를 같은 자리에 겹친다. 담은 순서가 그리는 순서라 뒤에 담은 배지가 위에 그려진다. 레이어는 배지가 원하는 크기로 담는다.</li>
+            <li>배지의 <code>layer_item</code>에 <code>horizontal = end</code>·<code>vertical = start</code>를 주고 <code>margin</code>의 위와 오른쪽을 -8로 주어, 배지가 버튼의 오른쪽 위 모서리 밖으로 8 논리 픽셀 나온다. <code>edge_insets</code>의 차례는 왼쪽·위·오른쪽·아래다.</li>
+            <li>개수가 0이면 배지를 담지 않는다. 이 예는 <code>staged &gt; 0</code>일 때만 만든다.</li>
+            <li>배지는 액션도 커서도 Tab 자리도 없다. 누를 수 있는 칩이 필요하면 다른 element(버튼)를 쓴다. 모서리에 얹은 배지에 툴팁·액션·커서를 달면 배지가 hit 대상이 되어 그 자리의 누름을 받으니 달지 않는다. 달지 않은 배지는 hit를 받지 않는다. 이 판정은 코드로 읽어 확인했고 돌려 보지는 않았다 (<a class="xref" href="c-badge.html#troubleshooting">배지 — 문제 해결</a>).</li>
+          </ul>
+        </div>
+
+        <h3>6. 경로 조각 바를 놓는다</h3>
+        <div class="walk side">
+          <div class="code" data-lang="cpp" data-src="examples/demo/gallery_page.cpp:552-576" data-path="examples/demo/gallery_page.cpp" data-start="552"><script type="text/plain">
+        // 경로 조각 막대: 폭이 모자라면 앞부터 "…"로 접는다. 꺾쇠는 아래 단계, "…"는 접힌 조각을 연다.
+        luil::breadcrumb_config path {};
+        path.owner = u8"gallery/path";
+        path.segments = {
+            { u8"c", u8"C:", true },
+            { u8"users", u8"Users", true },
+            { u8"someone", u8"someone", true },
+            { u8"documents", u8"Documents", true },
+            { u8"projects", u8"Projects", true },
+            { u8"luil", u8"luil", false },
+        };
+        path.navigate = [](const std::u8string& key) { return luil::make_app_action(toast_request_intent { u8"이동: " + key }); };
+        path.open_children = [](const std::u8string& key, const luil::ui_action_context&) { return luil::make_app_action(toast_request_intent { u8"하위 항목 메뉴: " + key }); };
+        path.open_collapsed = [](const std::vector<std::u8string>& keys, const luil::ui_action_context&) {
+            std::u8string listed {};
+            for (const std::u8string& key : keys)
+                listed += (listed.empty() ? u8"" : u8" · ") + key;
+            return luil::make_app_action(toast_request_intent { u8"접힌 경로: " + listed });
+        };
+        path.name = u8"경로";
+        path.current_label = u8"현재 위치";
+        path.children_label = u8"하위 항목";
+        path.collapsed_label = u8"앞 경로";
+        page.add(make_label({ kind_text, u8"gallery/path-title" }, u8"경로 조각 — 창 폭을 줄이면 앞부터 접힙니다", 12.0f, luil::label_color_role::dim), 24.0f);
+        page.add(std::make_unique<luil::breadcrumb_element>(std::move(path)), luil::breadcrumb_element::height_for({}));
+</script></div>
+          <ol class="walk-steps-src">
+            <li data-lines="553-562" data-title="조각 목록">맨 위에서 지금 자리까지다. 마지막이 지금 자리다. 조각마다 앱의 키, 보일 텍스트, 아래 단계가 있는가를 적는다.</li>
+            <li data-lines="563" data-title="이동">지나온 조각을 왼쪽 클릭·Enter·Space로 누르면 <code>navigate(key)</code>다. 지금 자리는 누를 것이 없다.</li>
+            <li data-lines="564" data-title="꺾쇠">아래 단계가 있는 조각 뒤의 꺾쇠 버튼이 <code>open_children(key, context)</code>를 낸다. 앱이 아래 단계를 메뉴로 연다.</li>
+            <li data-lines="565-570" data-title="접힌 앞쪽">폭이 모자라 앞쪽을 "…" 버튼 하나로 접었을 때, 그 버튼이 접힌 조각의 키를 앞에서부터 <code>open_collapsed(keys, context)</code>로 낸다.</li>
+            <li data-lines="571-574" data-title="읽히는 이름">브레드크럼의 이름, 지금 자리 뒤에 붙는 상태, 꺾쇠와 "…"의 툴팁이자 이름이다. 앱의 언어로 준다. 비면 붙이지 않는다.</li>
+            <li data-lines="576" data-title="높이"><code>height_for</code>는 설정과 상관없이 24다.</li>
+          </ol>
+        </div>
+        <div class="prose">
+          <ul>
+            <li>콜백은 메시지만 만든다. 이 예는 토스트를 띄우는 메시지를 돌려준다. 실제 앱은 이동·메뉴 열기를 뜻하는 앱 메시지를 돌려주고 <code>handle</code>에서 처리한다.</li>
+            <li><code>owner</code>는 브레드크럼을 가르는 키다. 브레드크럼·조각·꺾쇠·"…" 버튼의 id가 이것으로 시작한다. 브레드크럼마다 달라야 한다.</li>
+          </ul>
+        </div>
+
+        <h3>7. 폭에 따라 접히는 조각을 읽는다</h3>
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/breadcrumb_element.h:65-69,77-78" data-path="include/luil/ui/breadcrumb_element.h" data-start="65"><script type="text/plain">
+        // 한 줄의 높이다 (논리 픽셀).
+        [[nodiscard]] static float height_for(const breadcrumb_config& config) noexcept;
+        // 폭 `available_width`(논리 픽셀)에서 앞에서부터 접을 조각의 수다. 배치와 같은 규칙이다.
+        //  - 조각이 하나면 0이다. 지금 자리는 접지 않는다.
+        [[nodiscard]] static std::size_t collapsed_count(const breadcrumb_config& config, const measure_context& context, float available_width);
+⋯@77
+        // 지난 배치가 접은 조각의 수다.
+        [[nodiscard]] std::size_t collapsed() const noexcept;
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>접기는 레이아웃이 폭에서 정한다. 앞에서 c개를 접은 폭이 들어가는 가장 작은 c를 고른다. 조각 하나를 접어도 "…" 버튼이 같은 폭을 차지해 줄지 않으면 다음 수로 간다.</li>
+            <li>지금 자리는 끝까지 남는다. 그마저 들어가지 않으면 그 텍스트의 끝을 줄인다.</li>
+            <li>같은 설정이라도 폭이 바뀌면 다시 접는다. 지난 레이아웃이 접은 수는 <code>collapsed()</code>가 준다. 폭을 미리 알고 있으면 <code>collapsed_count(config, context, width)</code>가 같은 규칙으로 답한다.</li>
+          </ul>
+        </div>
+
+        <h3>8. 꺾쇠와 "…" 버튼을 메뉴로 잇는다</h3>
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/breadcrumb_element.h:49-52" data-path="include/luil/ui/breadcrumb_element.h" data-start="49"><script type="text/plain">
+    // 꺾쇠·접은 단추의 id다. 메뉴의 앵커로 그 자리를 찾을 때 쓴다.
+    [[nodiscard]] ui_element_id breadcrumb_segment_id(std::u8string_view owner, std::u8string_view key);
+    [[nodiscard]] ui_element_id breadcrumb_chevron_id(std::u8string_view owner, std::u8string_view key);
+    [[nodiscard]] ui_element_id breadcrumb_collapsed_id(std::u8string_view owner);
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>꺾쇠 버튼은 <code>has_children</code>와 <code>open_children</code>가 <strong>둘 다</strong> 있어야 선다. 하나라도 없으면 누를 수 없는 흐린 꺾쇠만 그린다. 다음 조각이 있는 자리에도 흐린 꺾쇠가 선다.</li>
+            <li>메뉴 앵커: 꺾쇠는 <code>breadcrumb_chevron_id(owner, key)</code>, "…"는 <code>breadcrumb_collapsed_id(owner)</code>로 버튼을 찾는다. 콜백이 받는 <code>context</code>의 x·y는 누른 점이다. 메뉴를 어디에 어떻게 여는지는 메뉴 쪽 가이드가 다룬다 (<a class="xref" href="g-menus-menu-popup.html">make_menu_popup으로 메뉴 만들기</a> · <a class="xref" href="c-menu.html">메뉴</a>).</li>
+            <li>가운데 버튼(<code>middle_click</code>)과 오른쪽 버튼(<code>context_menu</code>)은 지금 자리를 포함해 모든 조각에 걸린다. 설정에서 비어 있으면 받지 않는다.</li>
+            <li><code>children_label</code>이 비면 꺾쇠의 툴팁이자 접근 이름이 조각 이름 그대로다 (<code>breadcrumb_element.cpp:162</code>). 같은 이름이 둘 서므로 앱의 언어로 채운다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="check">
+        <header class="sec-head">
+          <h2>결과 확인</h2>
+          <p class="lede">해 볼 것은 코드에서 읽은 동작이고, 테스트가 잠근 값은 따로 적는다.</p>
+        </header>
+        <h3>해 볼 것</h3>
+        <div class="prose">
+          <p>이 설명서를 쓰면서 앱을 돌려 보지는 않았다. 아래는 코드에서 읽은 동작이다.</p>
+          <ul>
+            <li>3단계 줄에서 tone 넷이 서로 다른 테 색으로 보이고, <code>warning</code>과 <code>error</code>에는 글리프가 붙는다. 4단계 줄의 배지는 텍스트가 잘리지 않는다.</li>
+            <li>경로 바의 폭을 줄인다. 앞쪽 조각부터 접혀 "…" 버튼 하나가 서고, 지금 자리는 끝까지 남는다. 폭을 다시 늘리면 다시 펴진다.</li>
+            <li>조각·꺾쇠·"…"를 누른다. 각각 <code>navigate</code>·<code>open_children</code>·<code>open_collapsed</code>가 불린다. 6단계의 콜백은 토스트를 띄우는 메시지를 돌려준다.</li>
+          </ul>
+        </div>
+        <h3>테스트가 잠근 것</h3>
+        <div class="code" data-lang="cpp" data-src="tests/badge_element_tests.cpp:12-38" data-path="tests/badge_element_tests.cpp" data-start="12"><script type="text/plain">
+TEST_CASE("A badge is as tall as a label of the same size", "[ui][badge]")
+{
+    // 같은 줄에 나란히 서는 것이 흔하므로 두 사이저가 같은 식이어야 한다.
+    STATIC_REQUIRE(luil::badge_element::height_for(luil::badge_config {}) == 18.0f);
+    STATIC_REQUIRE(luil::badge_element::height_for(luil::badge_config { .font_size = 13.0f }) == 20.0f);
+    REQUIRE(luil::badge_element::height_for(luil::badge_config { .font_size = 11.0f }) == luil::label_element::height_for(luil::label_config { .font_size = 11.0f }));
+}
+
+TEST_CASE("A badge says severity with a glyph, not with colour alone", "[ui][badge]")
+{
+    // 고대비는 경고색과 오류색을 같은 전경색으로 접는다.
+    // 글리프가 tone에 딸려 오므로 "글리프 없는 경고 배지"를 만들 수 없다.
+    STATIC_REQUIRE(luil::badge_element::shows_glyph(luil::badge_tone::warning));
+    STATIC_REQUIRE(luil::badge_element::shows_glyph(luil::badge_tone::error));
+    // 심각도가 아닌 tone은 글리프를 두지 않는다 — 뜻이 색에 있지 않아서다.
+    STATIC_REQUIRE(luil::badge_element::shows_glyph(luil::badge_tone::neutral) == false);
+    STATIC_REQUIRE(luil::badge_element::shows_glyph(luil::badge_tone::accent) == false);
+}
+
+TEST_CASE("A badge is not interactive", "[ui][badge]")
+{
+    // 표시뿐이다. 누를 수 있는 chip이 필요해지면 닫기 버튼을 가진 별 element가 선다.
+    const luil::badge_element badge { luil::ui_element_id { kind_badge }, luil::badge_config { .text = u8"새것", .tone = luil::badge_tone::accent } };
+    REQUIRE(badge.interactive() == false);
+    REQUIRE(badge.tab_stop() == false);
+    REQUIRE(badge.cursor() == luil::ui_cursor::inherit);
+}
+</script></div>
+        <div class="prose">
+          <ul>
+            <li><strong>아이콘</strong>: 내장 Codicons로 그린 것과 같은 폰트를 <code>typeface</code>에 준 것이 픽셀까지 같다. 코드포인트 0, 서로게이트(0xD800), 범위 밖(0x110000), Codicons에 없는 한글은 아무것도 그리지 않는다. 글자 크기가 0이거나 음수이거나 유한하지 않은 값일 때도 그렇다. 설명이 없으면 역할이 없고, 있으면 <code>image</code> 역할과 그 이름이다 (<code>tests/glyph_element_tests.cpp:99-206</code>).</li>
+            <li><strong>배지</strong>: 같은 글자 크기에서 높이가 레이블과 같다. <code>warning</code>·<code>error</code>만 글리프를 보이고 배지는 누를 수 없다 (위 테스트). 줄 높이 기본값(<code>font_size</code> 11)은 18이다.</li>
+            <li><strong>접기</strong>: 조각 넷("C:"·"Users"·"Documents"·"report")에서 조각 하나의 폭은 글 + 12, 꺾쇠 칸은 16, "…" 칸은 24다. 폭 228이면 접지 않고, 227과 170은 둘, 169는 셋을 접는다. 지금 자리는 폭 10에서도 남는다. 조각이 하나면 접지 않는다 (<code>tests/breadcrumb_tests.cpp:82-99</code>). 이 테스트는 바이트마다 글자 크기의 절반을 폭으로 치는 측정기를 쓴다.</li>
+            <li><strong>눌림</strong>: "…" 버튼은 접힌 키 <code>"c"</code>·<code>"users"</code>를 앞에서부터 낸다. 조각은 자기 키로 가고, 꺾쇠는 그 조각의 아래 단계를 연다. 지금 자리는 누를 것이 없고 이름이 <code>"report · 현재 위치"</code>다. 아래 단계가 없는 지금 자리에는 꺾쇠가 없고, 브레드크럼은 이름 있는 <code>navigation</code>이며 Tab의 한 자리다 (<code>tests/breadcrumb_tests.cpp:101-142</code>).</li>
+          </ul>
+          <p>아이콘이 보이지 않거나 반쪽으로 잘리면 <a class="xref" href="c-icon.html#troubleshooting">아이콘 — 문제 해결</a>을, 접히지 않거나 꺾쇠가 반응이 없으면 <a class="xref" href="c-breadcrumb.html#troubleshooting">브레드크럼 — 문제 해결</a>을 본다.</p>
+        </div>
+      </section>
+
+      <section class="sec" id="next">
+        <header class="sec-head">
+          <h2>다음에 볼 것</h2>
+          <p class="lede">설정과 접근성은 각 상세에 있다.</p>
+        </header>
+        <div class="prose">
+          <ul>
+            <li><a class="xref" href="c-icon.html#config">아이콘 — 설정</a> · <a class="xref" href="c-badge.html#config">배지 — 설정</a> · <a class="xref" href="c-breadcrumb.html#config">브레드크럼 — 설정</a>: 설정 구조체와 크기 규칙.</li>
+            <li><a class="xref" href="c-icon.html#keyboard">아이콘 — 키보드·접근성</a> · <a class="xref" href="c-badge.html#keyboard">배지 — 키보드·접근성</a> · <a class="xref" href="c-breadcrumb.html#keyboard">브레드크럼 — 키보드·접근성</a>: 설명 달기, 경고 배지의 뜻, 키로 도는 순서.</li>
+            <li><a class="xref" href="c-breadcrumb.html#events">브레드크럼 — 이벤트</a>: 눌림이 메시지가 되는 길.</li>
+            <li><a class="xref" href="g-text-display-label.html">레이블 만들기</a>: 아이콘이나 배지 옆에 놓는 텍스트.</li>
+            <li><a class="xref" href="g-text-display-fonts.html">앱 폰트 등록하고 글자 크기 따르기</a>: 앱 폰트를 읽고 등록하는 길.</li>
+            <li>누르면 명령이 실행되는 아이콘은 <a class="xref" href="c-button.html">버튼</a>의 아이콘 버튼이다.</li>
+          </ul>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+<footer class="site-foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
+<script src="assets/manual.js"></script>
+</body>
+</html>
