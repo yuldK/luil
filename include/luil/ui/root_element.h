@@ -18,6 +18,7 @@ namespace luil {
     public:
         explicit root_element(std::u8string owner = {});
 
+        // `child`가 nullptr이면 아무것도 담지 않는다 (stack·wrap·grid·layer와 같다).
         void add(std::unique_ptr<ui_element> child);
 
         void arrange(const arrange_context& context) override;
