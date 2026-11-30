@@ -947,18 +947,18 @@ namespace demo {
                 frame->fullscreen = windows_.frame_fullscreen();
                 // popup은 이번 frame에서 배치된 element의 자리를 쓰므로 tree를 만든 뒤 단다.
                 // 현재 페이지의 것만 뜬다 (다른 페이지의 열림 상태는 이동 때 닫았다).
-                for (luil::win32::ui_popup& popup : tabs_.make_popups(scale))
+                for (luil::ui_popup& popup : tabs_.make_popups(scale))
                     frame->popups.push_back(std::move(popup));
                 // 필드 메뉴는 창 client 안에서 아래가 모자라면 위로 뒤집힌다.
-                for (luil::win32::ui_popup& popup : popups_.make_popups(scale, { 0.0f, 0.0f, width, height }))
+                for (luil::ui_popup& popup : popups_.make_popups(scale, { 0.0f, 0.0f, width, height }))
                     frame->popups.push_back(std::move(popup));
-                for (luil::win32::ui_popup& popup : workbench_.make_popups(scale))
+                for (luil::ui_popup& popup : workbench_.make_popups(scale))
                     frame->popups.push_back(std::move(popup));
-                for (luil::win32::ui_popup& popup : theme_.make_popups(scale))
+                for (luil::ui_popup& popup : theme_.make_popups(scale))
                     frame->popups.push_back(std::move(popup));
                 // 메뉴 막대의 메뉴는 이번 frame에 배치한 항목 아래에 선다. 보기 메뉴는 사이드바와 테마의 지금 상태를 그린다.
                 if (menu_bar != nullptr)
-                    for (luil::win32::ui_popup& popup : shell_menu_.make_popups(*menu_bar, scale, { 0.0f, 0.0f, width, height }, sidebar_collapsed_ == false, theme_.appearance().theme, page_transition_mode_))
+                    for (luil::ui_popup& popup : shell_menu_.make_popups(*menu_bar, scale, { 0.0f, 0.0f, width, height }, sidebar_collapsed_ == false, theme_.appearance().theme, page_transition_mode_))
                         frame->popups.push_back(std::move(popup));
                 // 도구 창은 페이지의 일부가 아니라 어느 페이지에서든 열려 있다.
                 for (luil::ui_window& window : tabs_.make_windows())
@@ -982,10 +982,10 @@ namespace demo {
                     frame->webviews.push_back(std::move(*view));
                 // 도구 창 안의 메뉴다. 앵커가 그 창이라 자리도 그 창 기준이고,
                 // 창 tree를 만든 뒤라야 메뉴 버튼의 자리를 안다.
-                for (luil::win32::ui_popup& popup : windows_.make_popups())
+                for (luil::ui_popup& popup : windows_.make_popups())
                     frame->popups.push_back(std::move(popup));
                 // 명령 팔레트는 어느 페이지에서든 내용 영역 맨 위 가운데에 뜬다 (캡션이 위면 제목 표시줄 바로 아래).
-                for (luil::win32::ui_popup& popup : palette_.make_popups(width / scale, content_top / scale + 8.0f, scale, page_ == page_workbench ? workbench_.undo_state() : luil::undo_command_state { u8"실행 취소", u8"다시 실행", false, false }))
+                for (luil::ui_popup& popup : palette_.make_popups(width / scale, content_top / scale + 8.0f, scale, page_ == page_workbench ? workbench_.undo_state() : luil::undo_command_state { u8"실행 취소", u8"다시 실행", false, false }))
                     frame->popups.push_back(std::move(popup));
                 frame->file_dialog = file_dialog_;
                 // 주 창 작업 표시줄 단추의 진행률과 오버레이다. 독립 창의 것은 그 창(`ui_window::taskbar`)에 실린다.

@@ -208,9 +208,9 @@ namespace demo {
         return std::make_shared<const luil::ui_tree>(std::move(root));
     }
 
-    std::vector<luil::win32::ui_popup> theme_page::make_popups(const float scale) const
+    std::vector<luil::ui_popup> theme_page::make_popups(const float scale) const
     {
-        std::vector<luil::win32::ui_popup> popups {};
+        std::vector<luil::ui_popup> popups {};
         if (sample_menu_open_ == false || sample_menu_button_ == nullptr)
             return popups;
         luil::menu_config menu {};
@@ -228,7 +228,7 @@ namespace demo {
         config.y = (button.y + button.height) / scale + 2.0f;
         config.width = sample_menu_width;
         config.scale = scale;
-        config.dismiss = [](const luil::win32::popup_dismiss_reason) { return luil::make_app_action(sample_menu_toggle_intent { false }); };
+        config.dismiss = [](const luil::popup_dismiss_reason) { return luil::make_app_action(sample_menu_toggle_intent { false }); };
         config.backdrop = sample_popup_backdrop_;
         popups.push_back(luil::make_menu_popup(std::move(menu), std::move(config)));
         return popups;
