@@ -504,7 +504,7 @@ TEST_CASE("A grid flexible column at its minimum takes room from the other flexi
           </table>
         </div>
         <div class="prose">
-          <p>열 수를 폭으로 고르는 앱은 논리 폭을 쓴다. 갤러리는 페이지를 지을 때 물리 폭을 배율로 나눈 값을 넘긴다 (<code>demo_main.cpp:1221</code>). 창 폭 등급(<code>window_width_class</code>)으로 가르면 휴대폰·태블릿·데스크톱 창이 한 규칙이다 (<a class="xref" href="containers.html#build-width">창 폭 등급</a>).</p>
+          <p>열 수를 폭으로 고르는 앱은 논리 폭을 쓴다. 갤러리는 페이지를 지을 때 물리 폭을 배율로 나눈 값을 넘긴다 (<code>demo_main.cpp:1221</code>). 창 폭 등급(<code>window_width_class</code>)으로 가르면 휴대폰·태블릿·데스크톱 창이 한 규칙이다 (<a class="xref" href="g-containers-width.html">창 폭 등급으로 한 판·두 판 고르기</a>).</p>
         </div>
       </section>
 
@@ -597,17 +597,19 @@ TEST_CASE("A grid flexible column at its minimum takes room from the other flexi
           <li><a class="xref" href="c-virtual-list.html#overview">가상 리스트</a> · <a class="xref" href="c-table.html#overview">테이블</a> — 많은 항목을 격자로, 데이터를 표로 보일 때.</li>
           <li><a class="xref" href="c-label.html#overview">레이블</a> · <a class="xref" href="c-text-input.html#overview">한 줄 입력</a> — 폼의 라벨 열과 입력 열에 놓는 자식.</li>
         </ul></div>
-        <h3>조리법</h3>
-        <div class="prose"><ul>
-          <li><a class="xref" href="containers.html#build-form">폼: 라벨 열은 맞춤, 입력 열은 유연</a> — 이 문서의 실습과 같은 실습이 있다.</li>
-          <li><a class="xref" href="containers.html#build-cards">카드 격자: 열 수는 앱이 고른다</a></li>
-          <li><a class="xref" href="containers.html#build-skeleton">화면 뼈대: 스택 안의 스택</a> — 폼을 화면 아래에 맞춤으로 담는다.</li>
-        </ul></div>
+        <!-- auto:guides — tools/gen_pages.py가 guides.json에서 채운다. 손으로 고치지 않는다. -->
+        <h3>가이드</h3>
+        <ul class="hub-list">
+          <li><a href="g-containers-skeleton.html"><span class="hub-t">스택 안의 스택으로 화면 뼈대 만들기</span><span class="hub-d">머리 줄·본문·양식을 쌓는 화면 뼈대를 스택으로 짓는다. 저장소 판에 하한과 상한을 준다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-containers-form.html"><span class="hub-t">라벨 열은 맞춤, 입력 열은 유연인 폼 만들기</span><span class="hub-d">가장 긴 라벨에 열 폭이 맞는 폼을 그리드로 짓는다. 입력 열이 남는 폭을 갖는다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-containers-cards.html"><span class="hub-t">열 수를 앱이 고르는 카드 격자 만들기</span><span class="hub-d">폭에 따라 열 수를 고르는 눌리는 카드 격자를 짓고, 격자의 높이를 센다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+        <!-- /auto:guides -->
         <h3>개념</h3>
         <div class="prose"><ul>
           <li><a class="xref" href="layout.html#s3">arrange 계약</a> — 부모가 slot을 주고 자식이 bounds를 확정한다.</li>
           <li><a class="xref" href="layout.html#s6">하한·상한을 지키는 비율 분배</a> — 유연 줄이 몫을 나누는 걸음.</li>
-          <li><a class="xref" href="layout.html#s8">컨테이너 지도</a> · <a class="xref" href="containers.html#overview">레이아웃 컨테이너 개요</a> — 자르는가, 흘리는가로 고른다.</li>
+          <li><a class="xref" href="layout.html#s8">컨테이너 지도</a> · <a class="xref" href="c-stack.html#overview">레이아웃 컨테이너 개요</a> — 자르는가, 흘리는가로 고른다.</li>
         </ul></div>
       </section>
 

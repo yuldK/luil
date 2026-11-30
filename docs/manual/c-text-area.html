@@ -19,7 +19,7 @@
   .ta-path { margin: 0; padding-left: 1.6em; display: grid; gap: 4px; font-size: var(--fs-sm); }
   .ta-path li::marker { font-family: var(--font-code); color: var(--accent-ink); }
   .ta-path .who { font-size: var(--fs-xs); color: var(--fg-3); margin-right: 6px; }
-  /* 실습: 주소 찾기 — text-input.html과 같은 스타일이다 (assets/text-input-lab.js의 setupLinks) */
+  /* 실습: 주소 찾기 (assets/text-input-lab.js의 setupLinks) */
   .ti-fieldwrap { display: grid; gap: 4px; min-width: 0; }
   .ti-k { font-size: var(--fs-xs); color: var(--fg-3); }
   .ti-text { width: 100%; box-sizing: border-box; min-width: 0; font-size: 13px; line-height: 1.6; resize: vertical; }
@@ -214,7 +214,7 @@
             <li>붙여넣기는 줄 바꿈과 탭을 지킨다. 모든 플랫폼에서 같다.</li>
           </ul>
         </div>
-        <div class="callout"><i class="ci" aria-hidden="true">&#xEA74;</i><div><span class="ttl">편집 메시지와 조합 표시는 한 줄 칸과 같다</span>정책의 <code>make_text_edit_action</code>·<code>make_text_composition_action</code>, 편집 봉투(<code>edit_intent</code>), 조합 표시를 쥐고 버리는 <code>handle</code> 갈래는 칸 종류를 가리지 않는다. 전체 코드는 <a class="xref" href="c-text-input.html#usage">한 줄 입력 — 사용 예</a>와 <a class="xref" href="text-input.html#build-single">가장 작은 칸</a>에 있다.</div></div>
+        <div class="callout"><i class="ci" aria-hidden="true">&#xEA74;</i><div><span class="ttl">편집 메시지와 조합 표시는 한 줄 칸과 같다</span>정책의 <code>make_text_edit_action</code>·<code>make_text_composition_action</code>, 편집 봉투(<code>edit_intent</code>), 조합 표시를 쥐고 버리는 <code>handle</code> 갈래는 칸 종류를 가리지 않는다. 전체 코드는 <a class="xref" href="c-text-input.html#usage">한 줄 입력 — 사용 예</a>와 <a class="xref" href="g-text-input-single.html">한 줄 입력 칸과 폼 만들기</a>에 있다.</div></div>
 
         <h3 id="usage-readonly">문서 보기 만들기: 읽기 전용</h3>
         <div class="prose"><p><code>read_only</code>를 켜면 텍스트가 고정되고 caret·선택·복사만 남는다. 링크는 그냥 클릭으로 열린다. 데모의 안내 칸이다.</p></div>
@@ -230,7 +230,7 @@
         <div class="prose">
           <ul>
             <li>안내 텍스트(<code>placeholder</code>)가 없는 칸이라 <code>set_access_name</code>으로 보조 기술이 읽을 이름을 준다.</li>
-            <li>읽기 전용 칸은 되돌릴 텍스트가 없어서 주+Z·주+Y를 삼키지 않고 넘긴다. 넘긴 키는 조상의 key handler를 거쳐 정책 <code>on_key</code>에 닿으므로, 문서 보기에 포커스가 있어도 앱의 실행 취소 단축키가 산다. 데모의 <code>readonly_undo_key_of</code>가 그 키를 앱 메시지로 바꾼다 (<a class="xref" href="text-input.html#build-area">텍스트 입력 — 문서 보기</a>).</li>
+            <li>읽기 전용 칸은 되돌릴 텍스트가 없어서 주+Z·주+Y를 삼키지 않고 넘긴다. 넘긴 키는 조상의 key handler를 거쳐 정책 <code>on_key</code>에 닿으므로, 문서 보기에 포커스가 있어도 앱의 실행 취소 단축키가 산다. 데모의 <code>readonly_undo_key_of</code>가 그 키를 앱 메시지로 바꾼다 (<a class="xref" href="g-text-input-area.html">여러 줄 칸과 문서 보기 만들기</a>).</li>
           </ul>
         </div>
         <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">초안을 지키는 것은 앱이다</span><code>read_only</code>는 controller의 키 판정과 플랫폼 IME 층에서 편집을 막을 뿐이고, <code>apply_text_edit</code>는 읽기 전용을 모른다. macOS 입력기 경로에는 읽기 전용 검사가 보이지 않는다 (<a class="xref" href="#platforms">플랫폼</a>). 텍스트가 장식과 짝인 보기라면 데모의 차이 보기처럼 텍스트가 바뀐 요청을 되돌리고 caret만 받는다.</div></div>
@@ -302,7 +302,7 @@
             <li><code>lines</code>는 <code>line</code> 오름차순이고 같은 줄이 둘 없어야 한다. 그리기가 줄마다 이분 탐색한다. 줄은 줄 바꿈으로 나뉜 논리 줄이고 0부터 센다.</li>
             <li>줄 장식의 <code>marker</code>(+ · − 같은 글자)는 줄 번호 기둥(<code>gutters</code>)이 있을 때 그 기둥 위에 그린다. 줄 번호와 접지 않는 칸 설정은 <a class="xref" href="c-code-editor.html#usage">코드 에디터</a>에서 다룬다.</li>
             <li>찾은 곳으로 옮길 때는 앱이 <code>anchor</code>·<code>caret</code>과 스크롤 값을 함께 바꾼다. 칸은 찾은 곳을 칠하기만 한다.</li>
-            <li>diff를 줄마다 읽어 구간과 줄 장식을 짓는 함수(<code class="free">decorate_diff</code>)의 줄 단위 해설은 <a class="xref" href="text-input.html#build-area">텍스트 입력 — 차이 보기</a>에 있다.</li>
+            <li>diff를 줄마다 읽어 구간과 줄 장식을 짓는 함수(<code class="free">decorate_diff</code>)의 줄 단위 해설은 <a class="xref" href="g-text-input-area.html">여러 줄 칸과 문서 보기 만들기</a>에 있다.</li>
           </ul>
         </div>
 
@@ -331,7 +331,7 @@
             <li>링크마다 칸의 자식 element가 서서 호버·툴팁·포인터와 보조 기술의 Hyperlink를 맡는다. Tab 자리는 아니다.</li>
             <li><code>activate_link</code>가 비면 링크는 표시만 한다.</li>
             <li>데모처럼 frame마다 <code>detect_text_links</code>를 불러도 되는 것은 메모 크기의 텍스트다. 큰 문서는 텍스트가 바뀔 때만 다시 찾는다.</li>
-            <li>편집 칸에는 링크를 여는 키가 없다. caret 자리의 링크를 키로 열려면 앱이 <code>on_key</code>에서 포커스 칸의 snapshot(<code>text_input_snapshot</code>의 <code>link</code>)을 읽는다 (<a class="xref" href="text-input.html#build-links">텍스트 입력 — 링크</a>). 무엇을 주소로 보는지의 규칙도 거기 있다. <a class="xref" href="#overview">개요</a>의 실습에서 직접 넣어 본다.</li>
+            <li>편집 칸에는 링크를 여는 키가 없다. caret 자리의 링크를 키로 열려면 앱이 <code>on_key</code>에서 포커스 칸의 snapshot(<code>text_input_snapshot</code>의 <code>link</code>)을 읽는다 (<a class="xref" href="g-text-input-links.html">텍스트 속 주소를 링크로 만들기</a>). 무엇을 주소로 보는지는 <a class="xref" href="#troubleshooting">문제 해결</a>의 자주 묻는 질문에 있다. <a class="xref" href="#overview">개요</a>의 실습에서 직접 넣어 본다.</li>
           </ul>
         </div>
 
@@ -777,7 +777,7 @@
             <thead><tr><th></th><th>Windows</th><th>macOS</th><th>Android</th><th>iOS</th></tr></thead>
             <tbody>
               <tr><td class="k">IME 확정</td><td><code>replace_all</code> (TSF)</td><td><code>insert</code> (NSTextInputClient)</td><td><code>replace_all</code> + 편집 번호</td><td><code>replace_all</code> + 편집 번호</td></tr>
-              <tr><td class="k">읽기 전용 칸의 IME</td><td>TSF 문서가 읽기 전용이라 쓰기를 거절한다</td><td><strong>막는 검사가 없다</strong> (아래)</td><td>키보드를 띄우지 않는다</td><td>Android와 같은 IME 세션 코드</td></tr>
+              <tr><td class="k">읽기 전용 칸의 IME</td><td>TSF 문서가 읽기 전용이라 쓰기를 거절한다. 조합 중에 읽기 전용이 되면 조합을 확정 없이 끝내고 편집을 보내지 않는다 (<code>win32_tsf_input.cpp:178</code>, <code>:866</code>)</td><td><strong>막는 검사가 없다</strong> (아래)</td><td>키보드를 띄우지 않고, IME가 보낸 상태도 편집으로 옮기지 않는다 (<code>android_text_input.cpp:253</code>, <code>:362</code>)</td><td>Android와 같은 IME 세션 코드</td></tr>
               <tr><td class="k">휴대폰 키보드</td><td>—</td><td>—</td><td><code>TYPE_TEXT_FLAG_MULTI_LINE</code>, 확정 버튼 없음(<code>IME_FLAG_NO_ENTER_ACTION</code>)</td><td><code>UIReturnKeyDefault</code> (줄 바꿈)</td></tr>
               <tr><td class="k">여러 줄 붙여넣기</td><td colspan="4">줄 바꿈과 탭을 지킨다. 한 줄 칸에서만 플랫폼마다 다르다</td></tr>
               <tr><td class="k">Home · End</td><td colspan="2">화면 줄의 처음·끝</td><td>IME가 먼저 받아 텍스트의 처음·끝</td><td>코드에서 확인하지 않았다</td></tr>
@@ -786,7 +786,7 @@
           </table>
         </div>
         <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">macOS 입력기 경로는 <code>read_only</code>를 보지 않는다</span>수정자 없는 키는 모두 입력기가 먼저 본다. 조합 표시와 확정은 칸의 <code>read_only</code>를 보지 않고 <code>insert</code> 편집을 낸다. 읽기 전용 초안을 지키려면 앱이 텍스트가 바뀐 요청을 되돌린다 (<a class="xref" href="#usage-readonly">문서 보기</a>). <em>코드에서 확인한 동작이다. macOS에서 실행해 보지 않았다.</em></div></div>
-        <div class="prose small"><p>IME의 그림자 문서와 조합 caret은 <a class="xref" href="text.html#s11">텍스트 처리 — IME 조합</a>, 플랫폼별 키보드 이름과 한 줄 칸의 붙여넣기 차이는 <a class="xref" href="text-input.html#platforms">텍스트 입력 — 플랫폼 차이</a>, host 전반은 <a class="xref" href="platforms.html">플랫폼과 host</a>에 있다. 위 표는 코드에서 읽은 동작이고, 각 플랫폼에서 직접 돌려 보지는 않았다.</p></div>
+        <div class="prose small"><p>IME의 그림자 문서와 조합 caret은 <a class="xref" href="text.html#s11">텍스트 처리 — IME 조합</a>, 플랫폼별 키보드 이름과 한 줄 칸의 붙여넣기 차이는 <a class="xref" href="c-text-input.html#platforms">한 줄 입력 — 플랫폼</a>, host 전반은 <a class="xref" href="platforms.html">플랫폼과 host</a>에 있다. 위 표는 코드에서 읽은 동작이고, 각 플랫폼에서 직접 돌려 보지는 않았다.</p></div>
       </section>
 
       <section class="sec" id="troubleshooting" data-tab="문제 해결">
@@ -884,11 +884,12 @@
           <details class="faq"><summary>여러 줄 칸의 텍스트는 누가 들고 있나?</summary><div class="faq-a"><p class="faq-short">앱 logic의 <code>text_edit_state</code>가 든다. 칸은 frame마다 그 사본으로 다시 지어진다.</p><p>caret·선택·칸의 실행 취소 기록·서식도 초안에 있다. 스크롤 위치와 접은 자리 cache도 앱이 들고 설정으로 넘긴다. 포커스만 controller의 <code>interaction_snapshot</code>에 있다.</p></div></details>
           <details class="faq"><summary>칸의 높이를 내용에 맞춰 늘릴 수 있나?</summary><div class="faq-a"><p class="faq-short">칸이 원하는 높이를 답하는 함수는 없다. 높이는 담는 쪽이 정한다.</p><p>줄 높이가 고정이라 내용 높이는 화면 줄 수 × 줄 높이 + 위아래 여백이다. 레이아웃을 마친 칸의 <code>lines()</code>가 화면 줄을 알려 주지만, 그 값으로 다음 frame의 높이를 정하는 것은 앱의 일이다. 보통은 높이를 정하고 스크롤을 단다.</p></div></details>
           <details class="faq"><summary>Tab 키로 탭 문자를 넣으려면?</summary><div class="faq-a"><p class="faq-short">칸에 <code>set_takes_tab(true)</code>을 걸고 key handler에서 <code>insert "\t"</code> 요청을 낸다.</p><p>빠져나갈 키는 앱이 정한다. 견본은 <a class="xref" href="c-code-editor.html#usage">코드 에디터 — 사용 예</a>에 있다.</p></div></details>
-          <details class="faq"><summary>글자 수를 제한하려면?</summary><div class="faq-a"><p class="faq-short">사본에 적용해 본 뒤 넘치면 옛 상태를 둔다. 이때도 <code>applied_sequence</code>는 옮긴다.</p><p>거르기(<code>text_insert_filter</code>)는 넣는 조각만 받아 텍스트 전체 길이를 모른다. 글자 수는 글자소로 센다 (<a class="xref" href="text-input.html#build-validate">텍스트 입력 — 길이 제한</a>).</p></div></details>
+          <details class="faq"><summary>글자 수를 제한하려면?</summary><div class="faq-a"><p class="faq-short">사본에 적용해 본 뒤 넘치면 옛 상태를 둔다. 이때도 <code>applied_sequence</code>는 옮긴다.</p><p>거르기(<code>text_insert_filter</code>)는 넣는 조각만 받아 텍스트 전체 길이를 모른다. 글자 수는 글자소로 센다 (<a class="xref" href="g-text-input-validate.html">입력 거르기와 숫자 칸 만들기</a>).</p></div></details>
           <details class="faq"><summary>문서 보기에 포커스가 있을 때 Ctrl+Z로 앱의 실행 취소를 하려면?</summary><div class="faq-a"><p class="faq-short">이미 넘어온다. 읽기 전용 칸은 주+Z·주+Y(Shift 포함)를 흘린다.</p><p>키는 조상의 key handler를 거쳐 정책 <code>on_key</code>에 닿는다. snapshot의 <code>focused_input</code>으로 그 칸인지 확인하고 앱 메시지로 바꾼다.</p></div></details>
           <details class="faq"><summary>줄 번호를 붙이려면?</summary><div class="faq-a"><p class="faq-short"><code>gutters</code>에 <code>{ .kind = gutter_kind::line_number }</code>를 넣는다.</p><p>줄 번호는 선택·복사·offset에 들지 않는다. 코드 칸에서 흔히 쓰므로 <a class="xref" href="c-code-editor.html#usage">코드 에디터</a>에서 자세히 다룬다.</p></div></details>
           <details class="faq"><summary>칸 안에서 굵게·기울임을 보이려면?</summary><div class="faq-a"><p class="faq-short">보여 주기만이면 <code>spans</code>에 <code>text_span</code>을 싣는다. 사용자가 서식을 고치게 하려면 리치 텍스트 에디터를 쓴다.</p><p><code>text_span</code>은 색 역할·굵게·기울임·밑줄·코드를 싣는다. 서식을 편집 기록과 함께 옮기는 일은 <code>text_format</code>과 <code>rich_text_presenter</code>가 한다 (<a class="xref" href="c-rich-text-editor.html">리치 텍스트 에디터</a>).</p></div></details>
           <details class="faq"><summary>한국어가 글자 중간에서 접힌다.</summary><div class="faq-a"><p class="faq-short">칸이나 앱 스타일의 줄 나눔 규칙이 <code>unicode</code>다. 기본 <code>hangul_words</code>는 어절에서 접는다.</p><p>후보가 없는 낱말이 칸보다 길면 규칙과 상관없이 글자소 사이에서 접는다. 규칙의 차이는 <a class="xref" href="text.html#s5">텍스트 처리 — 줄은 어디서 바꿀 수 있나</a>에 있다.</p></div></details>
+          <details class="faq"><summary>이 주소는 왜 링크가 안 되나?</summary><div class="faq-a"><p class="faq-short"><code>detect_text_links</code>가 거절하는 꼴이다. 낱말 한가운데, 점이 하나뿐인 <code class="free">www.</code>, 최상위가 짧은 메일, ASCII 밖 글자가 흔한 까닭이다.</p><p>찾는 꼴은 <code class="free">http://</code>·<code class="free">https://</code>·<code class="free">mailto:</code>(대소문자 무시), 낱말 처음의 <code class="free">www.</code>, <code class="free">이름@도메인.최상위</code>다 (<code>text_document.h:92</code>). ASCII 영숫자나 <code class="free">.-_@/</code> 바로 뒤에서는 시작하지 않는다(<code class="free">xhttp://a.b</code>, <code>text_document.cpp:71</code>). <code class="free">www.</code> 뒤에는 점이 하나 더 있어야 한다. 메일은 최상위가 알파벳 두 글자 이상이어야 한다(<code class="free">x@y.c</code>는 아니다, <code>text_document.cpp:145</code>). 주소는 공백·제어 문자·<code class="free">&lt;&gt;"</code>·ASCII 밖 글자에서 끝나서 "https://example.com에서"는 조사 앞까지다. 끝의 문장 부호(<code class="free">.,;:!?'*</code>)와 짝 없는 닫는 괄호는 뺀다 (<code>text_document.cpp:44</code>). <a class="xref" href="#overview">개요</a>의 실습에 텍스트를 넣어 본다.</p></div></details>
         </div>
       </section>
 
@@ -907,12 +908,20 @@
           <li><a href="c-markdown.html"><span class="hub-t">마크다운</span><span class="hub-d">고칠 일 없이 서식 있는 문서를 보여 줄 때다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
           <li><a href="c-font.html"><span class="hub-t">폰트</span><span class="hub-d">UI 폰트와 코드 폰트를 정하고 등록하는 법이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
         </ul>
-        <h3>조리법</h3>
+        <!-- auto:guides — tools/gen_pages.py가 guides.json에서 채운다. 손으로 고치지 않는다. -->
+        <h3>가이드</h3>
         <ul class="hub-list">
-          <li><a href="text-input.html#build-area"><span class="hub-t">여러 줄 칸 만들기</span><span class="hub-d">메모, 문서 보기, 차이 보기의 전체 코드와 diff 장식 함수의 줄 단위 해설이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
-          <li><a href="text-input.html#build-links"><span class="hub-t">링크</span><span class="hub-d">무엇을 주소로 보는지, 키보드로 caret 자리의 링크를 여는 법이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
-          <li><a href="text-input.html#build-validate"><span class="hub-t">거르기·검증·길이 제한</span><span class="hub-d">들어오는 텍스트를 거르고 상한을 두는 법이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-scrolling-measured.html"><span class="hub-t">레이아웃에서 재는 높이를 스크롤 뷰에 알리기</span><span class="hub-d">폭으로 줄을 접는 내용의 높이를 레이아웃에서 재서 흘리는 영역에 알린다. 영역을 arrange하기 전에 알려야 한다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-text-input-area.html"><span class="hub-t">여러 줄 칸과 문서 보기 만들기</span><span class="hub-d">스크롤을 앱이 쥐는 메모 칸, 읽기 전용 문서 보기, 줄 번호가 붙는 차이 보기를 세운다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-text-input-links.html"><span class="hub-t">텍스트 속 주소를 링크로 만들기</span><span class="hub-d">텍스트 속 주소를 링크로 세우고 앱이 연다. 라이브러리는 주소를 스스로 열지 않는다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-text-input-code.html"><span class="hub-t">코드 칸과 구문 강조 만들기</span><span class="hub-d">코드 폰트 칸에 렉서가 칠한 색을 입힌다. 편집한 줄부터 다시 칠하고 큰 문서는 나눠 칠한다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-text-input-rich.html"><span class="hub-t">리치 텍스트 편집기 만들기</span><span class="hub-d">굵게·기울임·밑줄·코드·링크를 고치는 편집기를 세운다. 서식째 복사·붙여넣기까지 잇는다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
         </ul>
+        <!-- /auto:guides -->
+        <h3>함께 볼 것</h3>
+        <div class="prose"><ul>
+          <li><a class="xref" href="g-text-input-validate.html">입력 거르기와 숫자 칸 만들기</a></li>
+        </ul></div>
         <h3>개념</h3>
         <ul class="hub-list">
           <li><a href="text.html#s10"><span class="hub-t">편집 상태는 순수 모델이다</span><span class="hub-d"><code>apply_text_edit</code>가 명령을 편집 함수에 잇는 법과 글자소 단위 이동이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>

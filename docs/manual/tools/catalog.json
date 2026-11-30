@@ -69,16 +69,17 @@
         "stack_direction",
         "stack_config",
         "stack_alignment",
-        "stack_main_alignment"
+        "stack_main_alignment",
+        "root_element",
+        "window_width_class"
       ],
       "headers": [
         "include/luil/ui/stack_element.h",
-        "include/luil/ui/layout_metrics.h"
+        "include/luil/ui/layout_metrics.h",
+        "include/luil/ui/root_element.h"
       ],
       "summary": "자식을 가로나 세로 한 줄로 쌓는다. 길이는 담을 때 고정·유연·맞춤으로 정한다.",
       "kind": "element",
-      "page": "containers.html",
-      "anchor": "build-stack",
       "aliases": [
         "stack",
         "쌓기",
@@ -114,8 +115,6 @@
       ],
       "summary": "같은 크기의 자식을 한 줄에 채우다가 폭이 모자라면 다음 줄로 넘긴다.",
       "kind": "element",
-      "page": "containers.html",
-      "anchor": "build-wrap",
       "aliases": [
         "wrap",
         "랩 레이아웃",
@@ -143,8 +142,6 @@
       ],
       "summary": "행과 열의 칸에 자식을 놓는다. 라벨 열을 맞춤으로 두면 폼의 라벨 폭이 저절로 맞는다.",
       "kind": "element",
-      "page": "containers.html",
-      "anchor": "build-forms",
       "aliases": [
         "grid",
         "그리드 레이아웃",
@@ -176,8 +173,6 @@
       ],
       "summary": "자식을 같은 자리에 겹쳐 놓는다. 이미지 위 배지나 빈 리스트 위 안내 텍스트에 쓴다.",
       "kind": "element",
-      "page": "containers.html",
-      "anchor": "build-layer",
       "aliases": [
         "layer",
         "겹치기",
@@ -204,8 +199,6 @@
       ],
       "summary": "배경과 테두리를 칠한 상자 안에 내용 하나를 놓는다. 카드와 다이얼로그 본문의 바탕이다.",
       "kind": "element",
-      "page": "containers.html",
-      "anchor": "build-panel",
       "aliases": [
         "panel",
         "카드",
@@ -232,8 +225,6 @@
       ],
       "summary": "제목 줄을 눌러 접고 펴는 섹션이다. 접으면 제목 줄만 남는다.",
       "kind": "element",
-      "page": "containers.html",
-      "anchor": "build-group",
       "aliases": [
         "expander",
         "그룹 박스",
@@ -267,8 +258,6 @@
       ],
       "summary": "핸들을 드래그해 옆 패널의 길이를 바꾼다. 패널 사이의 칸으로도 가장자리의 띠로도 놓는다.",
       "kind": "element",
-      "page": "containers.html",
-      "anchor": "build-split",
       "aliases": [
         "splitter",
         "분할 바",
@@ -298,8 +287,6 @@
       ],
       "summary": "접었다 펼 수 있는 옆 패널이다. 펼친 폭과 접힌 폭, 폭 조절 핸들을 정한다.",
       "kind": "element",
-      "page": "containers.html",
-      "anchor": "build-side-panel",
       "aliases": [
         "sidebar",
         "옆 판",
@@ -328,8 +315,6 @@
       ],
       "summary": "패널을 탭 그룹과 분할로 도킹하고 따로 띄운다. IDE 같은 작업 공간을 만든다.",
       "kind": "element",
-      "page": "containers.html",
-      "anchor": "build-dock",
       "aliases": [
         "dock",
         "도킹",
@@ -360,8 +345,6 @@
       ],
       "summary": "긴 내용을 세로로 흘린다. 스크롤바·휠·키보드와 가장자리 그림자가 한 번에 붙는다.",
       "kind": "element",
-      "page": "scrolling.html",
-      "anchor": "build-area",
       "aliases": [
         "scroll view",
         "스크롤 영역",
@@ -390,8 +373,6 @@
       ],
       "summary": "스크롤 위치를 보이고 드래그해서 바꾼다. 스크롤 뷰 옆에 스크롤바를 직접 짝 지을 때 쓴다.",
       "kind": "element",
-      "page": "scrolling.html",
-      "anchor": "build-pair",
       "aliases": [
         "scrollbar",
         "스크롤 막대",
@@ -418,8 +399,6 @@
       ],
       "summary": "내용을 확대·축소하고 드래그해 옮기고 돌린다. 두 번 탭 확대와 맞춤 버튼도 있다.",
       "kind": "element",
-      "page": "scrolling.html",
-      "anchor": "build-zoom",
       "aliases": [
         "zoom view",
         "확대 보기",
@@ -450,8 +429,6 @@
       ],
       "summary": "내용을 가로로 흘리는 띠다. 넘치는 한 줄 항목에 쓰고 탭 바가 이 위에 선다.",
       "kind": "element",
-      "page": "containers.html",
-      "anchor": "build-strip",
       "aliases": [
         "horizontal scroll",
         "가로 스크롤",
@@ -479,8 +456,6 @@
       ],
       "summary": "글자 버튼이다. 일반·강조·위험·링크 모양을 고르고 누름은 메시지로 나간다.",
       "kind": "element",
-      "page": "buttons.html",
-      "anchor": "build-text",
       "aliases": [
         "button",
         "단추",
@@ -518,8 +493,6 @@
       ],
       "summary": "아이콘 하나를 누르는 버튼이다. 툴바 버튼, 켜진 토글, 위험 동작에 쓴다.",
       "kind": "element",
-      "page": "buttons.html",
-      "anchor": "build-icon",
       "aliases": [
         "icon button",
         "아이콘 단추",
@@ -550,8 +523,6 @@
       ],
       "summary": "기본 동작과 메뉴를 여는 화살표를 한 상자에 담은 버튼이다.",
       "kind": "element",
-      "page": "buttons.html",
-      "anchor": "build-split",
       "aliases": [
         "split button",
         "분할 단추",
@@ -578,8 +549,6 @@
       "summary": "누른 상태가 남는 텍스트 버튼이다. 서식 툴바의 굵게·기울임처럼 켜고 끄는 동작에 쓴다.",
       "kind": "mode",
       "of": "checkbox",
-      "page": "choices.html",
-      "anchor": "build-toggle-button",
       "aliases": [
         "toggle button",
         "토글 단추",
@@ -606,8 +575,6 @@
       ],
       "summary": "명령표의 명령을 텍스트로 거르고 골라 실행하는 메뉴 팔레트다.",
       "kind": "element",
-      "page": "buttons.html",
-      "anchor": "build-palette",
       "aliases": [
         "command palette",
         "커맨드 팔레트",
@@ -641,8 +608,6 @@
       ],
       "summary": "명령표 하나로 단축키·메뉴 항목·툴팁을 함께 맞춘다. 겹치는 단축키도 찾아낸다.",
       "kind": "service",
-      "page": "buttons.html",
-      "anchor": "build-commands",
       "aliases": [
         "shortcut",
         "키보드 단축키",
@@ -678,8 +643,6 @@
       ],
       "summary": "켜짐·꺼짐을 고르는 네모 칸이다. 일부 켜짐도 그리고 상태는 앱이 들고 있다.",
       "kind": "element",
-      "page": "choices.html",
-      "anchor": "build-checks",
       "aliases": [
         "checkbox",
         "체크 박스",
@@ -712,8 +675,6 @@
       "summary": "낱개로 놓는 동그란 선택 칸이다. 하나만 고르는 선택지 여럿은 라디오 그룹을 쓴다.",
       "kind": "mode",
       "of": "checkbox",
-      "page": "choices.html",
-      "anchor": "build-checks",
       "aliases": [
         "radio button",
         "라디오 단추",
@@ -740,8 +701,6 @@
       ],
       "summary": "선택지 여럿 중 하나를 라디오 행으로 고른다. 고른 값은 앱이 들고 있다.",
       "kind": "element",
-      "page": "choices.html",
-      "anchor": "build-radio",
       "aliases": [
         "radio group",
         "라디오 묶음",
@@ -771,8 +730,6 @@
       "summary": "가로로 늘어선 칸 중 하나를 고른다. 폭은 맞춤과 채움 중에 정한다.",
       "kind": "mode",
       "of": "radio-group",
-      "page": "choices.html",
-      "anchor": "build-segmented",
       "aliases": [
         "segmented control",
         "세그먼티드 버튼",
@@ -799,8 +756,6 @@
       "summary": "켜고 끄는 즉시 적용되는 설정에 쓴다. 핸들이 켜짐이면 오른쪽, 꺼짐이면 왼쪽 끝에 서는 스위치다.",
       "kind": "mode",
       "of": "checkbox",
-      "page": "choices.html",
-      "anchor": "build-switch",
       "aliases": [
         "toggle switch",
         "스위치",
@@ -828,8 +783,6 @@
       "summary": "따로 켜고 끄는 알약 모양 칩이다. 서식이나 거르기 줄에서 여럿을 함께 켠다.",
       "kind": "mode",
       "of": "checkbox",
-      "page": "choices.html",
-      "anchor": "build-chips",
       "aliases": [
         "chip",
         "필터 칩",
@@ -856,8 +809,6 @@
       ],
       "summary": "핸들을 드래그해 값을 고른다. 값은 앱이 들고 드래그한 만큼의 변화량만 메시지로 나간다.",
       "kind": "element",
-      "page": "values.html",
-      "anchor": "build-slider",
       "aliases": [
         "slider",
         "슬라이드 바",
@@ -886,8 +837,6 @@
       ],
       "summary": "별 몇 개로 점수를 매기고 평균 점수도 같은 모양으로 보인다. 반 별도 된다.",
       "kind": "element",
-      "page": "values.html",
-      "anchor": "build-rating",
       "aliases": [
         "rating",
         "평점",
@@ -915,8 +864,6 @@
       ],
       "summary": "진행률(0~1)을 가로 바에 채워 보인다. 표시 전용이라 눌러서 옮기지 않는다.",
       "kind": "element",
-      "page": "values.html",
-      "anchor": "build-progress",
       "aliases": [
         "progress bar",
         "진행 막대",
@@ -942,8 +889,6 @@
       ],
       "summary": "값을 모르는 진행을 도는 글리프로 보인다. 끝을 알면 프로그레스 바를 쓴다.",
       "kind": "element",
-      "page": "values.html",
-      "anchor": "build-progress",
       "aliases": [
         "spinner",
         "로딩 표시",
@@ -981,8 +926,6 @@
       "summary": "숫자만 받는 입력 칸이다. 범위를 검사하고 ↑↓와 스핀 버튼으로 값을 올리고 내린다.",
       "kind": "mode",
       "of": "text-input",
-      "page": "values.html",
-      "anchor": "build-number",
       "aliases": [
         "number input",
         "스핀 박스",
@@ -1018,8 +961,6 @@
       ],
       "summary": "한 달을 6주×7일로 보이고 날짜 하나를 고른다. 화면에 바로 놓는 인라인 달력이다.",
       "kind": "element",
-      "page": "pickers.html",
-      "anchor": "build-calendar",
       "aliases": [
         "calendar",
         "달력",
@@ -1049,8 +990,6 @@
       ],
       "summary": "닫힌 날짜 칸을 누르면 앱이 칸 아래에 캘린더 popup을 띄운다. 고른 날짜는 앱이 들고 있다.",
       "kind": "element",
-      "page": "pickers.html",
-      "anchor": "build-date-field",
       "aliases": [
         "date picker",
         "날짜 고르기",
@@ -1082,8 +1021,6 @@
       ],
       "summary": "시와 분 두 칸으로 시각을 고른다. 24시간제와 오전·오후 12시간제를 지원한다.",
       "kind": "element",
-      "page": "pickers.html",
-      "anchor": "build-time",
       "aliases": [
         "time picker",
         "시간 고르기",
@@ -1115,8 +1052,6 @@
       ],
       "summary": "채도·명도 판과 색상·알파 슬라이더, 16진 칸으로 색을 고른다. 칸을 눌러 팝업으로도 쓴다.",
       "kind": "element",
-      "page": "pickers.html",
-      "anchor": "build-color",
       "aliases": [
         "color picker",
         "색 고르기",
@@ -1144,16 +1079,18 @@
         "text_block_style",
         "draw_text_block",
         "label_wrap",
-        "measure_text_block"
+        "measure_text_block",
+        "text_layout_request",
+        "text_layout",
+        "make_text_layout"
       ],
       "headers": [
         "include/luil/ui/label_element.h",
-        "include/luil/ui/text_block.h"
+        "include/luil/ui/text_block.h",
+        "include/luil/ui/text_layout.h"
       ],
       "summary": "글자 한 줄이나 줄바꿈하는 여러 줄을 그린다. 정렬·말줄임·색 역할을 정한다.",
       "kind": "element",
-      "page": "text-display.html",
-      "anchor": "build-label",
       "aliases": [
         "label",
         "라벨",
@@ -1189,8 +1126,6 @@
       ],
       "summary": "마크다운 본문을 읽기 전용으로 그린다. 링크를 누를 수 있고 툴팁 내용으로도 쓴다.",
       "kind": "element",
-      "page": "text-display.html",
-      "anchor": "build-markdown",
       "aliases": [
         "markdown",
         "마크다운 뷰어",
@@ -1215,8 +1150,6 @@
       ],
       "summary": "아이콘 폰트의 글리프 하나를 칸 가운데에 그린다. 설명을 주면 보조 기술이 읽는다.",
       "kind": "element",
-      "page": "text-display.html",
-      "anchor": "build-icons",
       "aliases": [
         "icon",
         "글리프",
@@ -1244,8 +1177,6 @@
       ],
       "summary": "개수·분류·상태를 알약 모양 이름표로 보인다. 누를 수 없는 표시 전용이다.",
       "kind": "element",
-      "page": "text-display.html",
-      "anchor": "build-icons",
       "aliases": [
         "badge",
         "뱃지",
@@ -1279,8 +1210,6 @@
       ],
       "summary": "폰트 파일을 불러오고 설치된 폰트를 찾는다. 글자 크기는 논리 크기로 다룬다.",
       "kind": "service",
-      "page": "text-display.html",
-      "anchor": "build-fonts",
       "aliases": [
         "글꼴",
         "font",
@@ -1317,8 +1246,6 @@
       ],
       "summary": "한 줄 텍스트를 입력받는다. 안내 텍스트·지우기 버튼·앞 아이콘·오류 표시를 붙인다.",
       "kind": "element",
-      "page": "text-input.html",
-      "anchor": "build-single",
       "aliases": [
         "text input",
         "텍스트 입력",
@@ -1359,8 +1286,6 @@
       "summary": "글자를 점으로 가리는 입력 칸이다. 복사를 막고 보이기 전환을 지원한다.",
       "kind": "mode",
       "of": "text-input",
-      "page": "text-input.html",
-      "anchor": "build-single",
       "aliases": [
         "password input",
         "암호 입력",
@@ -1394,8 +1319,6 @@
       ],
       "summary": "줄바꿈과 세로 스크롤, 여러 줄 붙여넣기를 받는 텍스트 칸이다.",
       "kind": "element",
-      "page": "text-input.html",
-      "anchor": "build-area",
       "aliases": [
         "text area",
         "텍스트 영역",
@@ -1435,8 +1358,6 @@
       "summary": "줄 번호와 구문 강조가 붙는 코드 칸이다. 여러 줄 입력의 코드 폰트 모드다.",
       "kind": "mode",
       "of": "text-area",
-      "page": "text-input.html",
-      "anchor": "build-code",
       "aliases": [
         "code editor",
         "코드 편집기",
@@ -1476,8 +1397,6 @@
       "summary": "굵게·기울임·밑줄 같은 서식을 텍스트에 넣는다. HTML로 주고받는다.",
       "kind": "mode",
       "of": "text-area",
-      "page": "text-input.html",
-      "anchor": "build-rich",
       "aliases": [
         "rich text editor",
         "리치 텍스트",
@@ -1508,8 +1427,6 @@
       ],
       "summary": "행을 고르고 키보드로 훑는 리스트다. 행이 많지 않은 곳에 알맞다.",
       "kind": "element",
-      "page": "lists.html",
-      "anchor": "build-flat",
       "aliases": [
         "list",
         "목록",
@@ -1541,8 +1458,6 @@
       ],
       "summary": "화면에 걸치는 행만 지어 십만 줄도 가볍게 그린다. 여러 선택도 지원한다.",
       "kind": "element",
-      "page": "lists.html",
-      "anchor": "build-large",
       "aliases": [
         "virtual list",
         "가상화 목록",
@@ -1579,8 +1494,6 @@
       "summary": "접고 펼치는 계층 리스트다. 리스트의 한 모드라서 앱이 보이는 노드만 펴서 넘긴다.",
       "kind": "mode",
       "of": "list",
-      "page": "lists.html",
-      "anchor": "build-tree",
       "aliases": [
         "tree view",
         "트리",
@@ -1613,8 +1526,6 @@
       ],
       "summary": "그룹 머리행이 스크롤 중에도 위에 붙어 있는 리스트다.",
       "kind": "element",
-      "page": "lists.html",
-      "anchor": "build-grouped",
       "aliases": [
         "grouped list",
         "그룹 목록",
@@ -1645,8 +1556,6 @@
       ],
       "summary": "머리글이 있는 테이블이다. 정렬·열 폭 조절·열 순서·앞 열 고정·셀 편집을 지원한다.",
       "kind": "element",
-      "page": "table.html",
-      "anchor": "build-minimal",
       "aliases": [
         "table",
         "표",
@@ -1685,8 +1594,6 @@
       "summary": "한 열에서 행을 접고 펴는 계층 테이블이다. 테이블의 한 모드다.",
       "kind": "mode",
       "of": "table",
-      "page": "table.html",
-      "anchor": "build-tree",
       "aliases": [
         "tree table",
         "트리 그리드",
@@ -1716,8 +1623,6 @@
       ],
       "summary": "가로 탭 바다. 닫기·순서 바꾸기·넘침 메뉴·배지를 지원하고 탭 내용은 앱이 놓는다.",
       "kind": "element",
-      "page": "tabs.html",
-      "anchor": "build-basic",
       "aliases": [
         "tab",
         "탭 막대",
@@ -1752,8 +1657,6 @@
       ],
       "summary": "항목을 띄워 하나를 고른다. 체크·라디오·구분선·단축키 열·하위 메뉴를 지원한다.",
       "kind": "element",
-      "page": "menus.html",
-      "anchor": "build-menu-popup",
       "aliases": [
         "menu",
         "팝업 메뉴",
@@ -1796,8 +1699,6 @@
       "summary": "우클릭이나 길게 누른 자리에 메뉴를 띄운다. 메뉴의 한 사용법이다.",
       "kind": "mode",
       "of": "menu",
-      "page": "menus.html",
-      "anchor": "build-context",
       "aliases": [
         "context menu",
         "우클릭 메뉴",
@@ -1831,8 +1732,6 @@
       ],
       "summary": "창 위의 파일·편집·보기 줄이다. 접근 키와 ←/→로 이웃 메뉴를 오간다.",
       "kind": "element",
-      "page": "menus.html",
-      "anchor": "build-menubar",
       "aliases": [
         "menu bar",
         "메뉴 막대",
@@ -1860,8 +1759,6 @@
       ],
       "summary": "경로 조각을 꺾쇠로 이어 보인다. 폭이 모자라면 앞쪽을 … 메뉴로 접는다.",
       "kind": "element",
-      "page": "text-display.html",
-      "anchor": "build-icons",
       "aliases": [
         "breadcrumb",
         "경로 막대",
@@ -1892,8 +1789,6 @@
       ],
       "summary": "페이지를 옆으로 쓸어 넘기는 컨테이너다. 손을 떼면 한 페이지에 맞춰 멈춘다.",
       "kind": "element",
-      "page": "containers.html",
-      "anchor": "build-pager",
       "aliases": [
         "pager",
         "페이지 뷰",
@@ -1959,8 +1854,6 @@
       ],
       "summary": "닫힌 칸에 고른 값을 보이고 누르면 목록이 펼쳐진다. 목록은 앱이 팝업으로 띄운다.",
       "kind": "element",
-      "page": "popups.html",
-      "anchor": "build-dropdown",
       "aliases": [
         "dropdown",
         "드롭다운 리스트",
@@ -1995,8 +1888,6 @@
       ],
       "summary": "텍스트를 쓰면서 후보 목록에서 고르는 입력 칸이다. 후보는 늦게 와도 된다.",
       "kind": "element",
-      "page": "popups.html",
-      "anchor": "build-combo",
       "aliases": [
         "combo box",
         "콤보",
@@ -2033,8 +1924,6 @@
       ],
       "summary": "주 창 위에 뜨는 별도 표면이다. 메뉴·드롭다운·달력이 이 위에 선다.",
       "kind": "service",
-      "page": "popups.html",
-      "anchor": "concepts",
       "aliases": [
         "popup",
         "팝업 창",
@@ -2066,8 +1955,6 @@
       ],
       "summary": "요소에 머물면 설명이 뜬다. 글자 한 줄부터 마크다운, 임의의 내용까지 싣는다.",
       "kind": "property",
-      "page": "popups.html",
-      "anchor": "build-tooltip",
       "aliases": [
         "tooltip",
         "말풍선",
@@ -2102,8 +1989,6 @@
       ],
       "summary": "화면의 한 요소를 꼬리로 가리키며 설명하는 안내 판이다. popup이 아니라 주 tree 끝에 담는다.",
       "kind": "element",
-      "page": "popups.html",
-      "anchor": "build-tip",
       "aliases": [
         "teaching tip",
         "안내 풍선",
@@ -2136,8 +2021,6 @@
       ],
       "summary": "뒤 화면을 덮고 포커스를 가두는 모달 창이다. 내용은 직접 짓는다.",
       "kind": "element",
-      "page": "dialogs.html",
-      "anchor": "build-modal",
       "aliases": [
         "dialog",
         "대화 상자",
@@ -2173,8 +2056,6 @@
       "summary": "확인·취소·예·아니오 버튼이 있는 확인 다이얼로그를 한 번에 짓는다.",
       "kind": "mode",
       "of": "dialog",
-      "page": "dialogs.html",
-      "anchor": "build-box",
       "aliases": [
         "message box",
         "메시지박스",
@@ -2211,8 +2092,6 @@
       ],
       "summary": "아래나 옆에서 올라오는 시트다. 드래그해서 닫고 반·전체 높이에 멈춘다.",
       "kind": "element",
-      "page": "dialogs.html",
-      "anchor": "build-sheet",
       "aliases": [
         "sheet",
         "바텀 시트",
@@ -2249,8 +2128,6 @@
       ],
       "summary": "OS의 파일 열기·여러 파일·저장·폴더 선택 다이얼로그를 연다.",
       "kind": "service",
-      "page": "dialogs.html",
-      "anchor": "build-file",
       "aliases": [
         "파일 대화 상자",
         "file dialog",
@@ -2287,8 +2164,6 @@
       ],
       "summary": "잠깐 떴다 사라지는 알림이다. 버튼을 달아 실행 취소도 줄 수 있다.",
       "kind": "element",
-      "page": "notifications.html",
-      "anchor": "build-toast",
       "aliases": [
         "toast",
         "스낵바",
@@ -2317,8 +2192,6 @@
       ],
       "summary": "닫기 전까지 화면에 남는 상태 알림이다. 심각도·본문·동작 버튼을 담는다.",
       "kind": "element",
-      "page": "notifications.html",
-      "anchor": "build-info-bar",
       "aliases": [
         "info bar",
         "정보 막대",
@@ -2352,8 +2225,6 @@
       ],
       "summary": "OS 알림 센터에 알림을 올린다. 사용자가 누르거나 닫은 이벤트를 돌려받는다.",
       "kind": "service",
-      "page": "notifications.html",
-      "anchor": "build-os-windows",
       "aliases": [
         "system notification",
         "OS 알림",
@@ -2392,8 +2263,6 @@
       ],
       "summary": "이미지 한 장, 애니메이션 이미지, SVG와 Lottie를 칸에 맞춰 그린다.",
       "kind": "element",
-      "page": "media.html",
-      "anchor": "build-image",
       "aliases": [
         "image",
         "그림",
@@ -2434,8 +2303,6 @@
       ],
       "summary": "비디오 프레임을 원본 비율로 그리고 자막을 얹는다. 재생기는 앱이 쥔다.",
       "kind": "element",
-      "page": "media.html",
-      "anchor": "build-video",
       "aliases": [
         "video",
         "영상",
@@ -2470,8 +2337,6 @@
       ],
       "summary": "웹 페이지를 앱 안에 넣는다. 페이지와 메시지를 주고받는다.",
       "kind": "element",
-      "page": "media.html",
-      "anchor": "build-webview",
       "aliases": [
         "webview",
         "웹 뷰",
@@ -2507,8 +2372,6 @@
       ],
       "summary": "펜으로 그린 획을 받아 그리고 지운다. 필기와 그림에 쓴다.",
       "kind": "element",
-      "page": "media.html",
-      "anchor": "build-ink",
       "aliases": [
         "ink canvas",
         "필기 캔버스",
@@ -2859,8 +2722,6 @@
       ],
       "summary": "라이트·시스템·다크를 카드 셋으로 고른다. 고른 값은 앱이 들고 있다.",
       "kind": "element",
-      "page": "choices.html",
-      "anchor": "build-theme",
       "aliases": [
         "theme picker",
         "테마 선택",
@@ -2886,8 +2747,6 @@
       ],
       "summary": "카탈로그와 시스템 강조색을 색상 견본으로 고른다. 견본은 한 줄에 고르게 나뉜다.",
       "kind": "element",
-      "page": "choices.html",
-      "anchor": "build-accent",
       "aliases": [
         "accent picker",
         "강조색 선택",
@@ -3012,16 +2871,8 @@
       "why": "직접 그리기와 글 배치 엔진의 하위 API다. 컴포넌트가 아니다. 그리기 쪽과 글 표시 쪽에서 다룬다."
     },
     {
-      "header": "include/luil/ui/root_element.h",
-      "why": "창 전체를 담는 뼈대다. 앱이 직접 짓지 않고 호스트가 세운다. 쓰는 방법은 배치 쪽에서 다룬다."
-    },
-    {
       "header": "include/luil/ui/spring.h",
       "why": "시간에 따라 값을 옮기는 계산 도구다. 요소가 아니라서 카드로 두지 않는다. 애니메이션 쪽에서 다룬다."
-    },
-    {
-      "header": "include/luil/ui/text_layout.h",
-      "why": "직접 그리기와 글 배치 엔진의 하위 API다. 컴포넌트가 아니다. 그리기 쪽과 글 표시 쪽에서 다룬다."
     },
     {
       "header": "include/luil/ui/transition.h",

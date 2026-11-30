@@ -883,7 +883,7 @@ namespace luil {
 
         <h3>다른 앱에서 붙여 넣은 서식 일부가 사라진다</h3>
         <dl class="fix">
-          <dt>원인</dt><dd>정상 동작이다. <code>rich_text_from_html</code>은 굵게·기울임·밑줄·코드와 http·https·mailto 링크만 남긴다. 글자 크기·색·폰트, 이미지는 버린다.</dd>
+          <dt>원인</dt><dd>정상 동작이다. <code>rich_text_from_html</code>은 굵게·기울임·밑줄·코드와 http·https·mailto 링크만 남긴다. 글자 크기·색·폰트, 이미지는 버린다. 스크립트·스타일·문서 머리(<code class="free">&lt;head&gt;</code>)는 내용째, HTML 주석도 버린다 (<code>rich_text_html.cpp:162</code>, <code>:168</code>, <code>:588</code>). 문단·목록 항목·표의 줄 같은 블록의 경계는 줄 바꿈 하나가 되고, 표 칸 사이는 탭이 된다 (<code>rich_text_html.cpp:174</code>, <code>:520</code>).</dd>
           <dt>해결</dt><dd>더 많은 서식이 필요하면 이 칸으로는 담을 수 없다. 텍스트만 원하면 주+Shift+V(<code>paste_plain</code>)다.</dd>
           <dt>확인</dt><dd>붙여 넣은 뒤 <code>format->runs</code>에 남은 표시가 넷 안이다.</dd>
         </dl>
@@ -949,11 +949,17 @@ namespace luil {
           <li><a href="c-dialog.html"><span class="hub-t">다이얼로그</span><span class="hub-d">링크 주소를 받는 창이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
           <li><a href="c-markdown.html"><span class="hub-t">마크다운</span><span class="hub-d">서식 있는 문서를 고칠 일 없이 보일 때다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
         </ul>
-        <h3>조리법</h3>
+        <!-- auto:guides — tools/gen_pages.py가 guides.json에서 채운다. 손으로 고치지 않는다. -->
+        <h3>가이드</h3>
         <ul class="hub-list">
-          <li><a href="text-input.html#build-rich"><span class="hub-t">리치 텍스트 만들기</span><span class="hub-d">상태, 편집과 서식 명령, 칸과 툴바, 서식째 복사·붙여넣기, 서식 메뉴의 전체 흐름이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
-          <li><a href="text-input.html#build-links"><span class="hub-t">링크</span><span class="hub-d">텍스트 속 링크를 여는 법과 키보드로 caret 자리의 링크를 여는 법이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-choices-toggle-button.html"><span class="hub-t">서식 툴바의 토글 버튼 만들기</span><span class="hub-d">굵게·기울임 같은 서식 토글 버튼 줄을 짓는다. 켜짐은 편집기의 현재 서식에서 읽는다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-text-input-rich.html"><span class="hub-t">리치 텍스트 편집기 만들기</span><span class="hub-d">굵게·기울임·밑줄·코드·링크를 고치는 편집기를 세운다. 서식째 복사·붙여넣기까지 잇는다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
         </ul>
+        <!-- /auto:guides -->
+        <h3>함께 볼 것</h3>
+        <div class="prose"><ul>
+          <li><a class="xref" href="g-text-input-links.html">텍스트 속 주소를 링크로 만들기</a></li>
+        </ul></div>
         <h3>개념</h3>
         <ul class="hub-list">
           <li><a href="text.html#s10"><span class="hub-t">편집 상태는 순수 모델이다</span><span class="hub-d">텍스트 편집이 서식을 옮기고 실행 취소가 함께 되돌리는 바탕이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>

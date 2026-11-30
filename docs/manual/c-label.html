@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="claude:viewport-fit-sides" content="cover">
 <title>레이블 · luil 설명서</title>
-<meta name="description" content="luil 설명서 — label_element로 텍스트 한 덩어리를 그리는 법, 색 역할·정렬·말줄임·줄 바꿈·굵기 설정, 칸 높이 재기, 직접 그리는 텍스트(draw_text_block), 접근성과 플랫폼 차이를 찾아보는 참조.">
+<meta name="description" content="luil 설명서 — label_element로 텍스트 한 덩어리를 그리는 법, 색 역할·정렬·말줄임·줄 바꿈·굵기 설정, 칸 높이 재기, 직접 그리는 텍스트(draw_text_block), caret·선택 질의(text_layout), 접근성과 플랫폼 차이를 찾아보는 참조.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
@@ -47,7 +47,7 @@
       <div class="c-title">
         <h1>레이블</h1>
         <p class="summary">텍스트 한 덩어리를 그리는 표시 전용 컴포넌트다(<code>label_element</code>). 기본은 한 줄이고 <code>wrap</code>이면 받은 폭에서 줄을 바꾼다. 색은 역할로 적고, 정렬·말줄임·굵기·줄 수 제한은 설정으로 정한다.</p>
-        <p class="c-types"><code>label_element</code> <code>label_config</code> <code>text_block_style</code> <code>draw_text_block</code></p>
+        <p class="c-types"><code>label_element</code> <code>label_config</code> <code>text_block_style</code> <code>draw_text_block</code> <code>text_layout</code></p>
       </div>
     </header>
 
@@ -80,6 +80,8 @@
               <tr><td>사용자가 고치는 텍스트</td><td><code>text_input_element</code> · <code>text_area_element</code></td><td><a class="xref" href="c-text-input.html">한 줄 입력</a> · <a class="xref" href="c-text-area.html">여러 줄 입력</a></td></tr>
               <tr><td>선택·복사가 되는 읽기 전용 텍스트</td><td><code>text_area_config::read_only</code></td><td><a class="xref" href="c-text-area.html">여러 줄 입력</a></td></tr>
               <tr><td>이미지 위 텍스트, 직접 짓는 element 안의 텍스트</td><td><code>draw_text_block</code></td><td><a class="xref" href="#usage-draw">이 문서</a></td></tr>
+              <tr><td>caret 자리·선택 사각형 계산</td><td><code>make_text_layout</code> · <code>text_layout</code></td><td><a class="xref" href="#config-layout">이 문서</a></td></tr>
+              <tr><td>앱 폰트, 고정폭 코드 폰트, 큰 글자 설정</td><td><code>register_font_family</code> · <code>font_settings</code> · <code>text_line_height</code></td><td><a class="xref" href="c-font.html">폰트</a></td></tr>
             </tbody>
           </table>
         </div>
@@ -278,7 +280,7 @@
           <ul>
             <li><code>raised</code>는 번호·짧은 꼬리표처럼 옆 텍스트와 한 덩어리로 읽히지 않아야 할 때의 중립 바탕이다. 모서리가 둥글다. <code>notice</code>는 일반 표면과 구분되는 배너 바탕이고 직각이다.</li>
             <li>바탕은 label의 칸 전체를 칠한다. <code>padding</code>은 텍스트를 좌우로만 들인다. 텍스트가 비면 바탕도 그리지 않는다.</li>
-            <li>바탕을 텍스트 폭에 맞추려면 감싸는 element가 <code>measure_wrap</code>의 <code>width</code>(가장 넓은 줄, 여백 제외)로 자기 폭을 답한다. 여러 줄 자막이 그렇게 서는 예는 <a class="xref" href="text-display.html#build-label">텍스트 표시와 폰트 — 라벨</a>에 있다.</li>
+            <li>바탕을 텍스트 폭에 맞추려면 감싸는 element가 <code>measure_wrap</code>의 <code>width</code>(가장 넓은 줄, 여백 제외)로 자기 폭을 답한다. 여러 줄 자막이 그렇게 서는 예는 <a class="xref" href="g-text-display-label.html">레이블 만들기</a>에 있다.</li>
           </ul>
         </div>
 
@@ -442,7 +444,7 @@ TEST_CASE("A text block wraps like a label and keeps its sizes in logical pixels
 </script></div>
         <div class="prose">
           <p>테스트가 측정 결과의 성질을 잠근다. 줄 구간은 원문 byte다. 말줄임한 마지막 줄은 남은 텍스트 전체의 구간이다. 높이는 줄 수 × 줄 높이이고 기본 줄 높이는 label 한 줄이다. 빈 텍스트는 줄도 높이도 없고, 그리면 상자 왼쪽 위의 빈 자리를 돌려준다. 앱이 건넨 줄 구간이 텍스트와 어긋나도 텍스트 밖을 읽지 않는다 (<code>text_block.cpp:157-159</code>).</p>
-          <p>caret 자리·hit test·선택 사각형을 묻는 <code>text_layout</code>, element 없이 말줄임하는 <code>elide_text</code> 셋은 <a class="xref" href="text-display.html#build-draw">텍스트 표시와 폰트 — 직접 그리는 텍스트</a>에 있다.</p>
+          <p>caret 자리·hit test·선택 사각형을 묻는 <code>text_layout</code>, element 없이 말줄임하는 <code>elide_text</code> 셋은 <a class="xref" href="g-text-display-draw.html">텍스트 직접 그리기</a>에 있다.</p>
         </div>
       </section>
 
@@ -572,6 +574,7 @@ TEST_CASE("A text block wraps like a label and keeps its sizes in logical pixels
           <p>"어느 글자 사이에서 바꿀 수 있나"는 <a class="xref" href="text.html#s5">텍스트 처리 — 줄은 어디서 바꿀 수 있나</a>가 다룬다. 한국어 어절 규칙은 <a class="xref" href="text.html#s7"><code>hangul_words</code></a>, 폭 안의 마지막 후보에서 자르는 접기는 <a class="xref" href="text.html#s8">접기</a>에 있다. 여기서는 어느 칸에서 접히고 정책을 누가 정하는지만 본다.</p>
           <ul>
             <li><strong>접는 것.</strong> <code>wrap</code>을 켠 label, <code>wrap</code>을 켠 <code>text_block_style</code>, 마크다운의 모든 블록이다. 문자열 툴팁·배지·브레드크럼은 접지 않고 한 줄로 그린다.</li>
+            <li><strong>정책 칸.</strong> label·마크다운·여러 줄 입력 칸·<code>text_block_style</code>의 <code>line_break</code>는 <code>std::optional</code>이다. 비어 있으면 앱 스타일의 <code>text.wrap_policy</code>를 따르고, 칸에 적은 값이 스타일보다 앞선다 (<code>ui_style.h:173-177</code>). 이 값은 C++의 <code>text_style::wrap_policy</code>다. 스타일 JSON에는 이 키가 없고 생성기의 <code>text</code> 칸에는 <code>lineBreak</code> 하나뿐이다 (<code>cmake/generate_style.cmake:229-230</code>). 칸이 비었을 때 <code>== hangul_words</code>로 견주면 거짓이니, 견줄 때는 <code>line_break_for</code>로 푼 값을 쓴다. <code>text_layout_request::line_break</code>만 <code>optional</code>이 아닌 구체 값(기본 <code>hangul_words</code>)이라 앱 스타일을 읽지 않는다 (<a class="xref" href="#config-layout">text_layout</a>).</li>
             <li><strong>줄 수 제한.</strong> <code>max_lines</code>를 넘으면 마지막 보이는 줄이 남은 텍스트 전체를 맡는다. 그 줄 안의 줄바꿈을 공백으로 펴서 끝을 <code>…</code>로 줄인다 (<code>text_block.cpp:93-99</code>, <code>text_block.cpp:165-173</code>). 줄이는 자리는 늘 끝이다.</li>
             <li><strong>접지 않는 텍스트의 줄바꿈.</strong> 한 줄 도우미의 규칙 <code>single_line_break</code>를 따른다. 기본 <code>space</code>는 줄바꿈 하나를 공백 하나로 그린다 (<code>ui_style.h:154-172</code>).</li>
           </ul>
@@ -729,6 +732,87 @@ TEST_CASE("A text block wraps like a label and keeps its sizes in logical pixels
           <p>상자는 자르지 않는다. 높이가 모자라면 <code>max_lines</code>로 줄을 막는다. 그린 텍스트가 차지한 자리(물리 픽셀)를 돌려주므로 텍스트 뒤에 바탕을 깔거나 옆에 다른 그림을 이을 수 있다.</p>
         </div>
 
+        <h3 id="config-layout"><code>text_layout</code> — caret·선택 질의</h3>
+        <div class="prose">
+          <p><code>text_layout</code>은 글 하나를 배치해 둔 불변 값이다. caret 자리·hit test·선택 사각형을 element 없이 묻는다. 텍스트를 그리는 element의 아래층이라, 마크다운과 입력 칸이 이 값으로 줄과 caret 자리를 잰다. 직접 짓는 element도 caret이나 선택을 그릴 때 쓴다. 사용자가 고치는 칸이 필요하면 직접 짓지 말고 <a class="xref" href="c-text-input.html">한 줄 입력</a>·<a class="xref" href="c-text-area.html">여러 줄 입력</a>을 쓴다.</p>
+        </div>
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/text_layout.h:35-49" data-path="include/luil/ui/text_layout.h" data-start="35"><script type="text/plain">
+    struct text_layout_request
+    {
+        std::u8string text {};
+        // 물리 픽셀이다. 배율은 크기·폭·줄 높이에 반영해서 넘긴다.
+        float font_size { 12.0f };
+        text_layout_face face { text_layout_face::ui };
+        float width { 0.0f };
+        bool wrap { false };
+        float line_height { 0.0f };
+        // begin 순서의 비중첩 글자소 범위다. 색은 배치와 분리한다.
+        std::vector<text_layout_style> styles {};
+        // 접는 자리를 고르는 규칙이다 (docs/line-break-design.md). 정책만 다른 두 배치는 cache에서 다른 항목이다.
+        text::line_break_policy line_break { text::line_break_policy::hangul_words };
+        [[nodiscard]] bool operator==(const text_layout_request&) const noexcept = default;
+    };
+</script></div>
+        <div class="code tall" data-lang="cpp" data-src="include/luil/ui/text_layout.h:99-131" data-path="include/luil/ui/text_layout.h" data-start="99"><script type="text/plain">
+    // Glyph·글꼴·원문을 소유하는 불변 값이다. 복사는 같은 발행본을 공유한다.
+    class text_layout
+    {
+    public:
+        text_layout() = default;
+        [[nodiscard]] bool valid() const noexcept;
+        [[nodiscard]] std::u8string_view text() const noexcept;
+        [[nodiscard]] text_layout_backend backend() const noexcept;
+        [[nodiscard]] text_layout_size size() const noexcept;
+        [[nodiscard]] std::span<const text_layout_line> lines() const noexcept;
+        [[nodiscard]] std::span<const text_layout_cluster> clusters() const noexcept;
+        [[nodiscard]] std::span<const text_layout_run> runs() const noexcept;
+        [[nodiscard]] std::span<const text_layout_stop> caret_stops() const noexcept;
+        // 합자 안의 글자소 caret을 균등 분할했는가다. SkShaper는 OpenType caret 표를 내주지 않는다.
+        [[nodiscard]] bool approximate_ligature_carets() const noexcept;
+        [[nodiscard]] std::size_t storage_bytes() const noexcept;
+        [[nodiscard]] std::size_t line_at(std::size_t offset, bool upstream = false) const noexcept;
+        [[nodiscard]] rect_f caret_rect(std::size_t offset, bool upstream = false) const noexcept;
+        [[nodiscard]] text_caret_position hit_test(zoom_point point) const noexcept;
+        [[nodiscard]] std::vector<rect_f> selection_rects(std::size_t begin, std::size_t end) const;
+
+    private:
+        friend struct text_layout_access;
+        std::shared_ptr<const text_layout_data> data_ {};
+    };
+
+    [[nodiscard]] text_layout make_text_layout(text_layout_request request);
+    // 주입한 측정기의 기하만 만든다. native glyph payload·전역 cache를 섞지 않는다.
+    [[nodiscard]] text_layout make_text_layout(text_layout_request request, const text_measurer& measurer);
+    [[nodiscard]] bool ui_text_shaping_enabled() noexcept;
+    // 글꼴·언어·fallback·품질 변경을 다음 배치에 반영한다. 발행된 값은 바꾸지 않는다.
+    void invalidate_text_layouts() noexcept;
+    [[nodiscard]] std::uint64_t text_layout_revision() noexcept;
+</script></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>필드</th><th>기본값</th><th>주의</th></tr></thead>
+            <tbody>
+              <tr><td><code>text</code></td><td>빈 텍스트</td><td>원문(UTF-8)이다. 결과의 모든 offset은 이 원문의 byte 위치다</td></tr>
+              <tr><td><code>font_size</code></td><td>12</td><td><strong>물리 픽셀</strong>이다. 유한하지 않으면 12이고 음수는 0이다 (<code>text_layout.cpp:188</code>). 시스템 글자 크기와 화면 배율은 부르는 쪽이 <code>scaled_font_size(size, scale)</code>로 곱해 넘긴다</td></tr>
+              <tr><td><code>face</code></td><td><code>ui</code></td><td><code>code</code>인데 코드 폰트가 없으면 UI 폰트다 (<code>text_layout_skia.cpp:588-595</code>)</td></tr>
+              <tr><td><code>width</code></td><td>0</td><td>물리 픽셀이다. <code>wrap</code>이 거짓이거나 음수·유한하지 않은 값이면 0으로 맞춘다 (<code>text_layout.cpp:190-191</code>)</td></tr>
+              <tr><td><code>wrap</code></td><td>거짓</td><td>참이어야 <code>width</code>에서 줄을 바꾼다</td></tr>
+              <tr><td><code>line_height</code></td><td>0</td><td>물리 픽셀이다. 0이면 폰트 metrics의 줄 간격이다 (<code>text_layout_skia.cpp:240</code>). 측정기 overload는 <code>max(1, 크기 × 1.5)</code>다 (<code>text_layout.cpp:300</code>)</td></tr>
+              <tr><td><code>styles</code></td><td>빔</td><td><code>begin</code> 순서의 겹치지 않는 굵게·기울임·코드 구간이다. 색은 배치와 갈려 있어 그릴 때 <code>SkPaint</code>를 따로 준다</td></tr>
+              <tr><td><code>line_break</code></td><td><code>hangul_words</code></td><td><code>std::optional</code>이 아니다. 앱 스타일을 읽지 않으니 부르는 쪽이 정책을 풀어 적는다. <code>wrap</code>이 거짓이면 늘 <code>hangul_words</code>로 맞춘다 (<code>text_layout.cpp:193-195</code>). 정책만 다른 두 배치는 cache에서 다른 항목이다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <ul>
+            <li><strong>offset과 caret.</strong> offset은 UTF-8 byte이고 caret은 글자소 경계에만 선다 (<a class="xref" href="text.html#s3">caret은 글자소로 움직인다</a>).</li>
+            <li><strong>접은 경계.</strong> 접어서 생긴 줄 경계의 offset(윗줄의 끝이자 아랫줄의 처음)은 caret 자리가 둘이다. <code>caret_rect(offset, upstream)</code>은 <code>upstream</code>이 참이면 윗줄 끝을, 거짓이면 아랫줄 처음을 답한다. <code>hit_test</code>는 윗줄 끝을 누르면 <code>upstream</code>이 참인 값을 돌려준다 (<code>text_layout.cpp:92-115</code>, <code>text_layout.cpp:148</code>).</li>
+            <li><strong>선택 사각형.</strong> <code>selection_rects(begin, end)</code>는 줄마다 사각형 하나다. <code>begin</code>과 <code>end</code>가 같으면 caret 사각형 하나다. 원문의 줄바꿈을 넘는 선택은 그 줄의 오른쪽에 글자 크기의 1/3을 더하고, 접어서 생긴 줄 경계에는 더하지 않는다 (<code>text_layout.cpp:179-181</code>).</li>
+            <li><strong>측정기를 받는 overload는 기하만 짓는다.</strong> <code>make_text_layout(request, measurer)</code>의 backend는 <code>text_layout_backend::measured</code>이고 줄마다 그림 자료가 없다. <code>draw_text_layout</code>은 그런 줄을 건너뛰어 아무것도 그리지 않는다 (<code>text_layout_skia.cpp:712-714</code>). 그리려면 측정기 없는 <code>make_text_layout(request)</code>로 짓는다. 이것은 설정된 UI·코드 폰트로 짓고, 프로세스 공용 cache(16 MiB·512항목)에 넣는다 (<code>text_layout_skia.cpp:551-552</code>).</li>
+            <li><strong>바뀐 설정.</strong> 폰트·언어·대체 설정이 바뀌면 <code>invalidate_text_layouts</code>가 revision(<code>text_layout_revision</code>)을 올린다. 다음 배치부터 새 설정이고, 이미 지은 값은 그대로다 (<code>text_layout.cpp:66-67</code>).</li>
+          </ul>
+        </div>
+
         <h3 id="config-common">공통 설정 (<code>ui_element</code>)</h3>
         <div class="code" data-lang="cpp" data-src="include/luil/ui/ui_element.h:1255-1256,1266-1281" data-path="include/luil/ui/ui_element.h" data-start="1255"><script type="text/plain">
         void set_enabled(bool value) noexcept;
@@ -821,7 +905,7 @@ TEST_CASE("A text block wraps like a label and keeps its sizes in logical pixels
             <li>표의 값은 코드에서 읽은 것이다(<code>win32_fonts.cpp:63-66</code>, <code>macos_fonts.cpp:49-52</code>, <code>android_fonts.cpp:51-54</code>, <code>win32_window.cpp:1880</code>, <code>ios_app.mm:1384</code>, <code>android_app.cpp:1007</code>, <code>uia_provider.cpp:93-94</code>, <code>accessibility_mapping.cpp:169-170</code>, <code>accessibility_ios.mm:282-284</code>). 각 플랫폼에서 직접 돌려 보지 않았다.</li>
             <li>시스템 글자 크기를 싣는 플랫폼에서는 label의 글자와 <code>height_for</code>가 함께 커진다. 앱의 고정 높이 행은 <code>text_line_height</code>로 지어야 행도 커진다 (<a class="xref" href="c-font.html#usage">폰트 — 사용 예</a>).</li>
             <li>줄 나눔 규칙은 어느 플랫폼에서나 내장 UAX #14 표 하나다 (<a class="xref" href="text.html#s5">텍스트 처리 — 줄은 어디서 바꿀 수 있나</a>). OS의 줄 나눔 엔진을 쓰지 않으므로 같은 텍스트가 같은 자리에서 접힌다. 폰트 폭이 다르면 접히는 자리는 달라진다.</li>
-            <li>글자 모양 잡기(HarfBuzz)는 빌드 옵션 <code>LUIL_ENABLE_TEXT_SHAPING</code>이고 기본은 꺼짐이다 (<code>CMakeLists.txt:408</code>). 켜면 한 줄 그리기와 말줄임 후보의 폭을 모양 잡은 레이아웃으로 재고, 끄면 코드포인트마다 대체 폰트를 고르는 단순 경로를 쓴다 (<code>draw_primitives.cpp:72</code>, <code>draw_primitives.cpp:369-374</code>). 두 구성이 모든 텍스트에서 같은 그림을 내는지는 돌려 보지 않았다.</li>
+            <li>글자 모양 잡기(HarfBuzz)는 빌드 옵션 <code>LUIL_ENABLE_TEXT_SHAPING</code>이고 기본은 꺼짐이다 (<code>CMakeLists.txt:408</code>). vs2022·vs2026의 tests·examples 프리셋과 Android·macOS·iOS 프리셋은 켠다 (<code>CMakePresets.json:49</code>, <code>:64</code>, <code>:78</code>, <code>:92</code>, <code>:130</code>, <code>:164</code>, <code>:198</code>). 켜면 한 줄 그리기와 말줄임 후보의 폭을 모양 잡은 레이아웃으로 재고, 끄면 코드포인트마다 대체 폰트를 고르는 단순 경로를 쓴다 (<code>draw_primitives.cpp:72</code>, <code>draw_primitives.cpp:369-374</code>). 끝 말줄임의 후보는 켠 구성이 "앞부분 + …"를 함께 재고, 끈 구성이 앞부분의 폭에 …의 폭을 따로 더한다 (<code>draw_primitives.cpp:374</code>). 두 구성이 모든 텍스트에서 같은 그림을 내는지는 돌려 보지 않았다.</li>
             <li>호버가 없는 터치에서도 label은 달라질 것이 없다. 툴팁을 달았다면 마우스·펜에서만 뜬다.</li>
           </ul>
         </div>
@@ -889,6 +973,27 @@ TEST_CASE("A text block wraps like a label and keeps its sizes in logical pixels
           <li><strong>확인.</strong> 설정에서 글자 크기를 키운 뒤 label 위아래가 잘리지 않는다.</li>
         </ul></div>
 
+        <h3>고배율 화면에서 <code>text_layout</code>으로 잰 텍스트가 작다</h3>
+        <div class="prose"><ul>
+          <li><strong>원인.</strong> <code>text_layout_request</code>의 <code>font_size</code>·<code>width</code>·<code>line_height</code>는 물리 픽셀이다. 논리 크기를 그대로 넣으면 화면 배율이 곱해지지 않아 고배율 화면에서 텍스트가 작다.</li>
+          <li><strong>해결.</strong> <code>font_size</code>는 <code>scaled_font_size(size, scale)</code>로 시스템 글자 크기와 화면 배율을 곱해 넣고, <code>width</code>와 <code>line_height</code>에도 배율을 곱해 넘긴다 (<a class="xref" href="c-font.html#overview">폰트 — 논리 픽셀과 물리 픽셀</a>).</li>
+          <li><strong>확인.</strong> 배율 2에서 줄 높이(<code>layout.lines()</code>의 <code>height</code>)가 배율 1의 두 배에 가깝다. 돌려 보지는 않았다.</li>
+        </ul></div>
+
+        <h3>측정기를 넘겨 지은 <code>text_layout</code>이 그려지지 않는다</h3>
+        <div class="prose"><ul>
+          <li><strong>원인.</strong> <code>make_text_layout(request, measurer)</code>는 측정기로 기하만 짓는다. backend가 <code>measured</code>이고 줄마다 그림 자료가 없어서 <code>draw_text_layout</code>이 그 줄을 건너뛴다 (<code>text_layout_skia.cpp:712-714</code>).</li>
+          <li><strong>해결.</strong> 그릴 레이아웃은 측정기 없는 <code>make_text_layout(request)</code>로 짓는다. 측정기 overload는 줄 수·높이·caret 자리만 보는 테스트에 쓴다.</li>
+          <li><strong>확인.</strong> <code>layout.backend()</code>가 <code>text_layout_backend::measured</code>가 아니다.</li>
+        </ul></div>
+
+        <h3>직접 지은 <code>SkFont</code>가 시스템 글자 크기와 굵기를 놓친다</h3>
+        <div class="prose"><ul>
+          <li><strong>원인.</strong> 직접 그리는 element가 <code>SkFont</code>를 <code>size * scale</code>로 손수 지으면 <code>scaled_font_size</code>를 지나지 않아 시스템 글자 크기를 놓친다. 굵기와 기울임도 걸리지 않는다.</li>
+          <li><strong>해결.</strong> <code>make_text_font(context, font)</code>로 얻는다. 이 함수가 <code>scaled_font_size</code>로 크기를 바꾸고 <code>apply_font_style</code>로 굵기·기울임을 건다 (<code>text_block.cpp:226-234</code>, <code>draw_primitives.h:101-102</code>).</li>
+          <li><strong>확인.</strong> <code>make_text_font</code>로 지은 폰트의 <code>getSize()</code>가 <code>scaled_font_size(size, scale)</code>과 같다 (<code>text_block.cpp:231</code>).</li>
+        </ul></div>
+
         <h3 id="faq">자주 묻는 질문</h3>
         <div class="faq-list">
           <details class="faq"><summary>긴 설명을 두 줄까지만 보이고 나머지는 "…"로 하려면?</summary><div class="faq-a"><p class="faq-short"><code>wrap = true</code>, <code>max_lines = 2</code>다.</p><p>마지막 보이는 줄이 남은 텍스트를 한 줄로 펴서 끝을 줄인다. 칸 높이는 <code>2 × height_for</code>나 <code>preferred_size</code>로 준다. 상자를 자르지 않으니 칸이 낮으면 아래 줄이 이웃을 덮는다 (<a class="xref" href="#usage-wrap">칸 폭에서 접고 줄 수 막기</a>).</p></div></details>
@@ -897,6 +1002,7 @@ TEST_CASE("A text block wraps like a label and keeps its sizes in logical pixels
           <details class="faq"><summary>한국어가 음절 중간에서 갈린다. 또는 어절에서만 갈린다.</summary><div class="faq-a"><p class="faq-short">줄 나눔 정책이다. 설정의 <code>line_break</code>, 비면 앱 스타일의 <code>text.wrap_policy</code>다.</p><p><code>hangul_words</code>는 어절에서, <code>unicode</code>는 음절 사이에서도 바꾼다. 설정에 적은 값이 스타일보다 앞선다. 규칙 자체는 <a class="xref" href="text.html#s5">텍스트 처리</a>에 있다.</p></div></details>
           <details class="faq"><summary>label의 텍스트를 선택해서 복사하게 하려면?</summary><div class="faq-a"><p class="faq-short">label에는 선택·복사가 없다. 읽기 전용 여러 줄 입력을 쓴다.</p><p><code>text_area_config::read_only</code>는 글을 바꾸는 키를 삼키지만 선택·복사와 caret은 남긴다 (<a class="xref" href="c-text-area.html">여러 줄 입력</a>).</p></div></details>
           <details class="faq"><summary>label 하나만 다른 폰트로 그리려면?</summary><div class="faq-a"><p class="faq-short">label에는 폰트 칸이 없다. 굵기·기울임만 고른다.</p><p>가족 이름은 frame의 <code>fonts</code>로 창 전체에 건다. 한 element만 다른 폰트로 그려야 하면 직접 그리는 텍스트의 <code>text_font::typeface</code>를 쓴다 (<a class="xref" href="c-font.html">폰트</a>).</p></div></details>
+          <details class="faq"><summary>caret 자리나 선택 사각형을 직접 계산하려면?</summary><div class="faq-a"><p class="faq-short"><code>make_text_layout</code>으로 짓고 <code>caret_rect</code>·<code>hit_test</code>·<code>selection_rects</code>를 쓴다.</p><p>offset은 UTF-8 byte이고, 크기와 폭은 물리 픽셀이다 (<a class="xref" href="#config-layout">text_layout — caret·선택 질의</a>). 코드는 <a class="xref" href="g-text-display-draw.html">텍스트 직접 그리기</a>에 있다. 사용자가 고치는 칸이 필요하면 직접 짓지 말고 <a class="xref" href="c-text-input.html">한 줄 입력</a>·<a class="xref" href="c-text-area.html">여러 줄 입력</a>을 쓴다.</p></div></details>
           <details class="faq"><summary>label을 눌러서 뭔가 하려면?</summary><div class="faq-a"><p class="faq-short">label이 아니라 링크 모양 버튼이나 마크다운 링크를 쓴다.</p><p>label에 액션을 걸 수는 있어도 접근 역할이 <code>static_text</code>라 보조 기술에 눌리는 것으로 읽히지 않는다. 텍스트 모양으로 누르는 명령은 <code>text_button_visual::link</code>다 (<a class="xref" href="c-button.html#usage">버튼</a>).</p></div></details>
         </div>
       </section>
@@ -909,7 +1015,7 @@ TEST_CASE("A text block wraps like a label and keeps its sizes in logical pixels
         <h3>관련 컴포넌트</h3>
         <div class="prose"><ul>
           <li><a class="xref" href="c-markdown.html">마크다운</a> — <code>markdown_element</code>. 굵게·코드·목록·링크가 섞인 본문을 읽기 전용으로 그린다.</li>
-          <li><a class="xref" href="c-font.html">폰트</a> — 폰트 파일 읽기, 설치된 폰트 찾기, 굵기와 시스템 글자 크기.</li>
+          <li><a class="xref" href="c-font.html">폰트</a> — 폰트 파일 읽기, 설치된 폰트 찾기, 폰트가 정해지는 세 층, 굵기와 시스템 글자 크기.</li>
           <li><a class="xref" href="c-icon.html">아이콘</a> — <code>glyph_element</code>. 폰트의 글리프 하나를 그린다.</li>
           <li><a class="xref" href="c-badge.html">배지</a> — <code>badge_element</code>. 작은 알약 모양 표시다.</li>
           <li><a class="xref" href="c-breadcrumb.html">브레드크럼</a> — <code>breadcrumb_element</code>. 경로 조각을 꺾쇠로 잇는다.</li>
@@ -917,15 +1023,41 @@ TEST_CASE("A text block wraps like a label and keeps its sizes in logical pixels
           <li><a class="xref" href="c-tooltip.html">툴팁</a> — 마우스를 올리면 뜨는 설명이다.</li>
           <li><a class="xref" href="c-stack.html">스택</a> — label을 세로·가로로 쌓는 컨테이너다. 고정 길이와 맞춤 칸을 준다.</li>
         </ul></div>
-        <h3>조리법</h3>
+        <!-- auto:guides — tools/gen_pages.py가 guides.json에서 채운다. 손으로 고치지 않는다. -->
+        <h3>가이드</h3>
+        <ul class="hub-list">
+          <li><a href="g-containers-toolbar.html"><span class="hub-t">제목은 왼쪽, 버튼은 오른쪽인 툴바 만들기</span><span class="hub-d">제목은 왼쪽, 버튼은 오른쪽 끝인 툴바를 짓고 버튼 모서리에 개수 배지를 겹친다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-containers-form.html"><span class="hub-t">라벨 열은 맞춤, 입력 열은 유연인 폼 만들기</span><span class="hub-d">가장 긴 라벨에 열 폭이 맞는 폼을 그리드로 짓는다. 입력 열이 남는 폭을 갖는다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-containers-cards.html"><span class="hub-t">열 수를 앱이 고르는 카드 격자 만들기</span><span class="hub-d">폭에 따라 열 수를 고르는 눌리는 카드 격자를 짓고, 격자의 높이를 센다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-containers-panel.html"><span class="hub-t">카드 바탕(panel) 만들기</span><span class="hub-d">팔레트 역할로 바탕을 고른 카드 상자를 짓고, 안쪽 여백과 높이를 준다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-scrolling-follow.html"><span class="hub-t">끝을 따라가는 로그 창 만들기</span><span class="hub-d">새 줄이 와도 맨 아래에 붙어 있는 로그 창을 만든다. 위로 올라가 읽으면 따라가기를 끈다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-choices-labelless.html"><span class="hub-t">라벨이 칸 밖에 있는 체크 만들기</span><span class="hub-d">라벨을 비우고 tooltip으로 이름을 줘 컨트롤만 그린다. 테이블 칸처럼 라벨이 밖에 있을 때 쓴다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-values-slider.html"><span class="hub-t">슬라이더와 프로그레스 바 만들기</span><span class="hub-d">슬라이더로 앱 상태의 값을 바꾸고 프로그레스 바로 같은 값을 보인다. 범위는 앱이 자른다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-values-magnet.html"><span class="hub-t">자석 슬라이더 만들기</span><span class="hub-d">100%나 가운데 같은 지점에 핸들이 붙는 슬라이더를 만든다. 붙는 순간은 지점 값 그대로 온다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-values-number.html"><span class="hub-t">숫자 칸 만들기</span><span class="hub-d">범위 하나로 검사·거르기·증감을 하는 숫자 칸을 만든다. 오류 텍스트는 앱이 싣는다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-values-rating.html"><span class="hub-t">별점 만들기</span><span class="hub-d">정수 별, 반 별, 표시 전용 평균 별점을 만든다. 모든 입력이 목표 값 하나로 온다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-text-display-label.html"><span class="hub-t">레이블 만들기</span><span class="hub-d">텍스트 한 줄을 레이블로 보이고 굵기·접기·말줄임·바탕을 더한다. 칸 높이도 미리 잰다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-text-display-markdown.html"><span class="hub-t">마크다운 본문과 툴팁 만들기</span><span class="hub-d">서식 있는 본문을 마크다운으로 보이고 링크 누름을 앱 메시지로 받는다. 같은 설정을 툴팁에도 단다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-text-display-draw.html"><span class="hub-t">텍스트 직접 그리기</span><span class="hub-d">element 안에서 레이블과 같은 규칙으로 텍스트를 그린다. 이미지 위 테두리와 잰 줄 그리기도 다룬다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-text-display-fonts.html"><span class="hub-t">앱 폰트 등록하고 글자 크기 따르기</span><span class="hub-d">앱 폰트를 등록해 기본 UI 폰트로 쓰고, 큰 글자 설정에 맞는 고정 높이 행을 짓는다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-lists-grouped.html"><span class="hub-t">그룹 머리행이 있는 리스트 만들기</span><span class="hub-d">스크롤 중에도 그룹 머리행이 창 위에 붙는 리스트를 만든다. 그룹 높이는 앱이 알린다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-lists-empty.html"><span class="hub-t">리스트의 빈 상태 보이기</span><span class="hub-d">항목이 없을 때 안내를 보인다. 안내 줄 하나를 싣거나 리스트 대신 텍스트를 짓는다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-table-cell.html"><span class="hub-t">앱이 짓는 테이블 칸 만들기</span><span class="hub-d">상태 열만 앱이 만든 element로 채우고 나머지는 텍스트로 둔다. nullptr이면 텍스트로 돌아간다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-tabs-pages.html"><span class="hub-t">탭과 페이지를 화면 전환으로 잇기</span><span class="hub-d">고른 탭에 맞는 페이지를 짓고 탭이 바뀔 때 밀기 전환을 시작한다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-menus-menubar.html"><span class="hub-t">메뉴 바 만들기</span><span class="hub-d">파일·편집·보기 메뉴 바를 세우고 Alt·F10·접근 키로도 연다. 상태는 앱이 든다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-popups-tooltip.html"><span class="hub-t">문자열·마크다운·직접 짠 내용 툴팁 만들기</span><span class="hub-d">요소에 문자열, 마크다운, 직접 짠 tree를 툴팁으로 단다. 링크는 앱 액션으로 받는다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-dialogs-modal.html"><span class="hub-t">내용을 직접 짓는 다이얼로그 만들기</span><span class="hub-d">입력 칸이나 Enter로 하는 일이 든 다이얼로그를 직접 짓는다. host가 막기·가둠·Esc를 맡는다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-dialogs-sheet.html"><span class="hub-t">아래 시트 만들기</span><span class="hub-d">반·전체 높이에 멈추고 드래그해 닫는 아래 시트를 띄운다. 열림·멈춤점은 앱이 든다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-notifications-info-bar.html"><span class="hub-t">인포 바 만들기</span><span class="hub-d">닫을 때까지 남는 인포 바를 세운다. 열림은 앱 상태가 들고 높이는 폭에서 재서 담는다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-media-video.html"><span class="hub-t">비디오와 자막 띄우기</span><span class="hub-d">재생기를 logic thread에서 돌려 새 장이 있을 때만 게시하고, 장 위에 자막과 버튼을 얹는다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+        <!-- /auto:guides -->
+        <h3>함께 볼 것</h3>
         <div class="prose"><ul>
-          <li><a class="xref" href="text-display.html#build-label">만들기: 라벨</a> — 이 컴포넌트가 나오는 가족 문서의 절이다. 여러 줄 자막처럼 텍스트 폭에 맞춘 바탕도 있다.</li>
-          <li><a class="xref" href="text-display.html#build-draw">만들기: 직접 그리는 텍스트</a> — <code>draw_text_block</code>, caret·선택 질의(<code>text_layout</code>), element 없이 말줄임.</li>
           <li><a class="xref" href="accessibility.html#build-live">live region으로 상태 텍스트 알리기</a></li>
         </ul></div>
         <h3>개념</h3>
         <div class="prose"><ul>
-          <li><a class="xref" href="text-display.html#concepts">텍스트 표시와 폰트 — 개념</a> — 역할·정책·폰트 층·논리 크기.</li>
           <li><a class="xref" href="text.html">텍스트 처리</a> — 글자소, 줄은 어디서 바꿀 수 있나, 접기.</li>
           <li><a class="xref" href="theming.html">테마와 스타일</a> — 팔레트 역할과 앱 스타일의 <code>text.wrap_policy</code>.</li>
           <li><a class="xref" href="ui-tree.html">불변 UI tree</a> — frame마다 다시 짓는 tree와 id.</li>
@@ -948,6 +1080,10 @@ TEST_CASE("A text block wraps like a label and keeps its sizes in logical pixels
             <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/text_block.h" target="_blank" rel="noopener">include/luil/ui/text_block.h</a><span class="n">최상위 기호 10</span></div>
             <p class="hdr-desc">앱 typeface를 소유권과 함께 값으로 담는다. 설정을 지우는 모든 자리가 `SkTypeface`의 정의를 봐야 한다.</p>
             <div class="hdr-syms"><a href="api.html#text-align" title="열거형"><span class="kb e">E</span>text_align</a><a href="api.html#text-elide" title="열거형"><span class="kb e">E</span>text_elide</a><a href="api.html#text-vertical-align" title="열거형"><span class="kb e">E</span>text_vertical_align</a><a href="api.html#text-font" title="구조체"><span class="kb t">S</span>text_font</a><a href="api.html#make-text-font" title="함수"><span class="kb f">f</span>make_text_font</a><a href="api.html#text-block-style" title="구조체"><span class="kb t">S</span>text_block_style</a><a href="api.html#text-block-layout" title="구조체"><span class="kb t">S</span>text_block_layout</a><a href="api.html#text-block-line-height" title="함수"><span class="kb f">f</span>text_block_line_height</a><a href="api.html#measure-text-block" title="함수"><span class="kb f">f</span>measure_text_block</a><a href="api.html#draw-text-block" title="함수"><span class="kb f">f</span>draw_text_block</a></div>
+          </div>
+          <div class="hdr">
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/text_layout.h" target="_blank" rel="noopener">include/luil/ui/text_layout.h</a><span class="n">최상위 기호 18</span></div>
+            <div class="hdr-syms"><a href="api.html#text-layout-face" title="열거형"><span class="kb e">E</span>text_layout_face</a><a href="api.html#text-layout-backend" title="열거형"><span class="kb e">E</span>text_layout_backend</a><a href="api.html#text-layout-style" title="구조체"><span class="kb t">S</span>text_layout_style</a><a href="api.html#text-layout-request" title="구조체"><span class="kb t">S</span>text_layout_request</a><a href="api.html#text-layout-size" title="구조체"><span class="kb t">S</span>text_layout_size</a><a href="api.html#text-layout-cluster" title="구조체"><span class="kb t">S</span>text_layout_cluster</a><a href="api.html#text-layout-run" title="구조체"><span class="kb t">S</span>text_layout_run</a><a href="api.html#text-layout-stop" title="구조체"><span class="kb t">S</span>text_layout_stop</a><a href="api.html#text-layout-line" title="구조체"><span class="kb t">S</span>text_layout_line</a><a href="api.html#text-layout" title="클래스"><span class="kb t">C</span>text_layout</a><a href="api.html#make-text-layout" title="함수"><span class="kb f">f</span>make_text_layout</a><a href="api.html#ui-text-shaping-enabled" title="함수"><span class="kb f">f</span>ui_text_shaping_enabled</a><a href="api.html#invalidate-text-layouts" title="함수"><span class="kb f">f</span>invalidate_text_layouts</a><a href="api.html#text-layout-revision" title="함수"><span class="kb f">f</span>text_layout_revision</a><a href="api.html#text-layout-cache-statistics" title="구조체"><span class="kb t">S</span>text_layout_cache_statistics</a><a href="api.html#text-layout-cache-usage" title="함수"><span class="kb f">f</span>text_layout_cache_usage</a><a href="api.html#clear-text-layout-cache" title="함수"><span class="kb f">f</span>clear_text_layout_cache</a><a href="api.html#draw-text-layout" title="함수"><span class="kb f">f</span>draw_text_layout</a></div>
           </div>
         </div>
       </section>

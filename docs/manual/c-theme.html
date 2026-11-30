@@ -1054,15 +1054,24 @@ namespace sample {
           <li><a href="c-font.html"><span class="hub-t">폰트</span><span class="hub-d">UI·고정폭 폰트 가족은 스타일이 아니라 <code>font_settings</code>다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
           <li><a href="c-window.html"><span class="hub-t">창</span><span class="hub-d">주 창의 배경 효과(<code>ui_frame::backdrop</code>)와 창 테두리가 테마를 따른다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
         </ul>
-        <h3>조리법</h3>
+        <!-- auto:guides — tools/gen_pages.py가 guides.json에서 채운다. 손으로 고치지 않는다. -->
+        <h3>가이드</h3>
         <ul class="hub-list">
-          <li><a href="theming.html#build-system"><span class="hub-t">시스템 테마 따르기</span><span class="hub-d">기본 선호와 OS 바뀜을 host가 푸는 길이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
-          <li><a href="theming.html#build-picker"><span class="hub-t">사용자가 테마와 키 컬러를 고르게</span><span class="hub-d">피커 둘로 설정 화면을 만들고 메시지를 받는 순서다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
-          <li><a href="theming.html#build-style-json"><span class="hub-t">자기 스타일 JSON과 키 컬러 카탈로그</span><span class="hub-d">빌드 때 굽는 값과 생성기의 검사 규칙이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
-          <li><a href="theming.html#build-runtime-style"><span class="hub-t">실행 중에 스타일 바꾸기</span><span class="hub-d">코드로 짓는 <code>ui_style</code>과 탭 바 스타일 예제다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
-          <li><a href="theming.html#build-custom"><span class="hub-t">커스텀 그리기에서 역할 쓰기</span><span class="hub-d">앱 element의 <code>draw</code>가 팔레트 역할을 고르는 법이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
-          <li><a href="theming.html#build-notify"><span class="hub-t">OS 바뀜을 알고, 앱이 팔레트를 쥘 때</span><span class="hub-d">delegate 훅과 host와 같은 팔레트 갈래다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-choices-theme.html"><span class="hub-t">테마 카드 만들기</span><span class="hub-d">라이트·시스템·다크 카드로 테마를 고르게 하고 frame에 실어 화면에 적용한다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-choices-accent.html"><span class="hub-t">강조색 견본 만들기</span><span class="hub-d">강조색 견본을 늘어놓고 고른 키 컬러를 frame에 실어 화면에 적용한다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-tabs-style.html"><span class="hub-t">탭 바 모양과 견본 정하기</span><span class="hub-d">앱 스타일 한 곳에서 모든 탭 바의 모양을 정하고 견본 탭 바를 둔다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-menus-look.html"><span class="hub-t">popup 모양 정하기</span><span class="hub-d">메뉴 popup의 모서리·경계·아크릴 배경 효과를 앱 상태로 고른다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
         </ul>
+        <!-- /auto:guides -->
+        <h3>함께 볼 것</h3>
+        <div class="prose"><ul>
+          <li><a class="xref" href="theming.html#build-system">시스템 테마 따르기</a></li>
+          <li><a class="xref" href="theming.html#build-picker">사용자가 테마와 키 컬러를 고르게</a></li>
+          <li><a class="xref" href="theming.html#build-style-json">자기 스타일 JSON과 키 컬러 카탈로그</a></li>
+          <li><a class="xref" href="theming.html#build-runtime-style">실행 중에 스타일 바꾸기</a></li>
+          <li><a class="xref" href="theming.html#build-custom">커스텀 그리기에서 역할 쓰기</a></li>
+          <li><a class="xref" href="theming.html#build-notify">OS 바뀜을 알고, 앱이 팔레트를 쥘 때</a></li>
+        </ul></div>
         <h3>개념</h3>
         <ul class="hub-list">
           <li><a href="theming.html#concepts"><span class="hub-t">역할이 그리는 순간 색이 된다</span><span class="hub-d"><code>compose_palette</code>의 칸마다의 식과 element의 값이 고르는 칸이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>

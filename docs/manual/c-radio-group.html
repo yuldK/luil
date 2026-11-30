@@ -509,7 +509,8 @@ TEST_CASE("A choice group without a select factory builds inert choices", "[ui][
         </div>
         <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">select 팩토리는 input thread나 UI thread에서 불린다</span>람다는 앱 상태를 참조로 잡지 않는다. build 때의 값을 <strong>값으로 캡처</strong>해 메시지만 짓는다. 상태를 바꾸는 곳은 logic thread의 <code>handle</code> 하나다 (<a class="xref" href="messaging.html#s9">input_action</a>).</div></div>
         <div class="prose">
-          <p>그룹은 키 반복을 거르지 않는다. 실행 키 경로(<code>ui_interaction.cpp:4319</code>)가 <code>key_pressed_event::repeat</code>를 보지 않는다. 다만 메시지가 값을 그대로 싣는 절대값이라 같은 항목에서 거듭 나가도 앱의 결과는 같다. 키를 누르고 있는 동안 메시지가 거듭 나가는지는 실제 기기에서 돌려 보지 않았다.</p>
+          <p>항목이 부르는 람다가 잡는 것은 둘이다. <code>value</code>는 복사하고, <code>select</code> 팩토리는 그룹이 든 설정의 것을 참조로 잡는다 (<code>choice_group_element.cpp:38</code>, 세그먼트 칸은 <code>choice_group_element.cpp:108</code>). 항목은 그 그룹의 자식이고 액션은 tree의 항목에서 꺼내 부르므로(<code>run_trigger</code>, <code>ui_interaction.cpp:4041</code>), 이 참조는 tree가 살아 있는 동안만 쓰인다. 앱이 이 참조를 다루는 자리는 없다.</p>
+          <p>그룹은 키 반복을 거르지 않는다. 실행 키 경로(<code>process_activation_key</code>, <code>ui_interaction.cpp:4319</code>)가 <code>key_pressed_event::repeat</code>를 보지 않는다. 메뉴는 다르다. 메뉴는 Enter의 자동 반복을 삼킨다 (<code>ui_interaction.cpp:3857</code>). 그룹의 메시지는 값을 그대로 싣는 절대값이라 같은 항목에서 거듭 나가도 앱의 결과는 같다. 키를 누르고 있는 동안 메시지가 거듭 나가는지는 실제 기기에서 돌려 보지 않았다.</p>
         </div>
       </section>
 
@@ -735,13 +736,21 @@ TEST_CASE("A choice group is one tab stop that enters at the selected value", "[
           <li><a href="c-stack.html"><span class="hub-t">스택</span><span class="hub-d">그룹의 높이를 길이로 담는 레이아웃이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
           <li><a href="c-theme-picker.html"><span class="hub-t">테마 피커</span><span class="hub-d">같은 포커스 그룹과 선택 container 규칙을 쓰는 라이트·시스템·다크 카드다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
         </ul>
-        <h3>조리법</h3>
+        <!-- auto:guides — tools/gen_pages.py가 guides.json에서 채운다. 손으로 고치지 않는다. -->
+        <h3>가이드</h3>
         <ul class="hub-list">
-          <li><a href="choices.html#build-radio"><span class="hub-t">라디오 그룹 만들기</span><span class="hub-d">항목·고른 값·팩토리·이름을 주는 전체 순서다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
-          <li><a href="choices.html#build-prefix"><span class="hub-t">같은 화면의 그룹 여럿 — 값 충돌 피하기</span><span class="hub-d">값에 접두를 붙이고 메시지에서 떼는 법이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
-          <li><a href="choices.html#build-readonly"><span class="hub-t">누를 수 없는 (표시 전용) 그룹</span><span class="hub-d"><code>select</code>를 비운 그룹이 하는 일이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
-          <li><a href="choices.html#lab"><span class="hub-t">실습: 선택 그룹과 삼상 체크</span><span class="hub-d">가족 문서에서 선택 그룹과 삼상 체크 실습을 함께 본다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-containers-group.html"><span class="hub-t">접이식 섹션(group) 만들기</span><span class="hub-d">제목 줄을 눌러 접고 펴는 섹션을 짓고, 접힘을 절대 메시지로 받는다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-buttons-selected.html"><span class="hub-t">고른 값을 싣는 텍스트 버튼 줄 만들기</span><span class="hub-d">글자 버튼 여럿이 라디오 항목으로 읽히는 선택 줄을 손으로 조립한다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-choices-radio.html"><span class="hub-t">라디오 그룹 만들기</span><span class="hub-d">서로 배타적인 선택지를 세로 라디오 행으로 보이고 고른 값을 앱 상태에 잇는다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-choices-segmented.html"><span class="hub-t">세그먼트 컨트롤 만들기</span><span class="hub-d">같은 선택 그룹을 가로 세그먼트로 바꾸고 맞춤과 채움 폭을 고른다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-choices-prefix.html"><span class="hub-t">한 화면에 선택 그룹 여럿 두기</span><span class="hub-d">한 화면의 선택 그룹들이 항목 id를 겹치지 않게 값에 접두를 붙인다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-choices-readonly.html"><span class="hub-t">누를 수 없는 선택 그룹 만들기</span><span class="hub-d">select를 비워 값만 보이고 눌리지 않는 선택 그룹을 만든다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
         </ul>
+        <!-- /auto:guides -->
+        <h3>함께 볼 것</h3>
+        <div class="prose"><ul>
+          <li><a class="xref" href="c-checkbox.html#overview">삼상 체크</a></li>
+        </ul></div>
         <h3>개념</h3>
         <ul class="hub-list">
           <li><a href="input.html#s7"><span class="hub-t">포커스의 규칙</span><span class="hub-d">Tab 자리, 포커스 그룹, 가둠이다. 그룹이 Tab에서 한 자리인 이유다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>

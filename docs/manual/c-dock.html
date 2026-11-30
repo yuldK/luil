@@ -53,6 +53,7 @@
         <div class="prose">
           <p>편집기·속성·콘솔처럼 여러 패널을 한 화면에 두고, 사용자가 패널의 자리를 바꾸게 할 때 쓴다. 패널 하나는 key 문자열 하나이고, 패널은 언제나 어느 한 탭 그룹에 든다. 사용자는 탭을 다른 탭 바에 드롭해 그룹을 합치고, 그룹 본문의 가장자리에 드롭해 그 방향으로 나누고, 받는 곳 없는 자리에 드롭해 같은 표면 위에 띄운다.</p>
           <p>레이아웃은 tree다. 자식이 없는 node는 탭 그룹이고, 자식이 둘인 node는 비율(<code>ratio</code>)로 나눈 분할이다. 떠 있는 그룹은 tree 밖의 목록(<code>floating</code>)에 자리(<code>bounds</code>)와 함께 든다.</p>
+          <p>dock은 자식을 자기 bounds 안으로 자른다. 그룹 하나하나도 같다 (<code>dock_element.cpp:154</code>, <code>dock_element.cpp:105</code>). 자르기는 그리기와 hit test, 드롭할 대상 찾기에 함께 걸린다. 그래서 bounds 밖으로 넘친 자식은 보이지도 눌리지도 않고 드롭을 받지도 않는다 (<code>ui_element.cpp:830</code>, <code>ui_element.cpp:577</code>, <code>ui_element.cpp:633</code>). 패널 내용을 그룹보다 크게 지으면 넘친 부분이 잘리므로, 흘려 보이려면 내용을 <a class="xref" href="c-scroll-view.html#overview">스크롤 뷰</a>에 담는다.</p>
         </div>
 
         <h3>이 컴포넌트가 맞나</h3>
@@ -64,7 +65,7 @@
               <tr><td>자리가 정해진 두 판의 경계만 드래그로 옮김</td><td>스택 두 칸 사이의 <code>split_handle_element</code></td><td><a class="xref" href="c-splitter.html#overview">스플리터</a></td></tr>
               <tr><td>접었다 펴는 옆 판 하나</td><td><code>sidebar_element</code></td><td><a class="xref" href="c-sidebar.html#overview">사이드바</a></td></tr>
               <tr><td>문서 탭 한 줄 (닫기·순서 바꾸기·넘침 메뉴)</td><td><code>tab_bar_element</code></td><td><a class="xref" href="c-tab.html#overview">탭</a></td></tr>
-              <tr><td>탭을 창 밖으로 드래그해 새 OS 창으로 떼어 냄</td><td><code>tab_bar_config::unclaimed_drop</code> + <code>ui_window</code></td><td><a class="xref" href="tabs.html#build-detach">다른 창으로 떼어 내기</a></td></tr>
+              <tr><td>탭을 창 밖으로 드래그해 새 OS 창으로 떼어 냄</td><td><code>tab_bar_config::unclaimed_drop</code> + <code>ui_window</code></td><td><a class="xref" href="g-tabs-detach.html">탭을 다른 창으로 떼어 내기</a></td></tr>
               <tr><td>본문 위에 떠 있는 판 하나 (사용자가 옮기지 않음)</td><td><code>layer_element</code></td><td><a class="xref" href="c-layer.html#overview">레이어</a></td></tr>
               <tr><td>운영 체제 화면 가장자리에 붙는 별도 창</td><td><code>ui_docked_surface</code> — <code>dock_element</code>와 관계없다</td><td><a class="xref" href="window.html">창과 셸 통합</a></td></tr>
             </tbody>
@@ -73,7 +74,7 @@
 
         <h3>레이아웃의 생김새</h3>
         <div class="prose">
-          <p>예제 <code>luil_selected_nodes</code>의 처음 레이아웃이다. 패널 넷을 든 그룹 하나에서 시작해 오른쪽·아래로 나누고 하나를 띄웠다. <code>src/ui/dock_layout.cpp</code>의 명령 셋을 손으로 따라간 결과이고, <code>containers.html</code>이 g++로 돌린 결과와 같다.</p>
+          <p>예제 <code>luil_selected_nodes</code>의 처음 레이아웃이다. 패널 넷을 든 그룹 하나에서 시작해 오른쪽·아래로 나누고 하나를 띄웠다. <code>src/ui/dock_layout.cpp</code>의 명령 셋을 손으로 따라간 결과이고, <a class="xref" href="g-containers-dock-layout.html">도킹 레이아웃 만들기</a> 가이드가 g++로 돌린 결과와 같다.</p>
         </div>
         <ul class="dk-tree" aria-label="initial_layout()이 만드는 dock_layout">
           <li><span class="k">dock-2</span> <span class="d">— 분할, 좌우 (<code>layout.root</code>)</span>
@@ -230,7 +231,7 @@ namespace sample {
 </script>
         <div class="prose">
           <ul>
-            <li><code class="free">close_dock_panel(layout, u8"inspector")</code>를 처음 레이아웃에 돌리면 한쪽만 남은 분할 <code>dock-2</code>가 사라져 <code>dock-4</code>가 root가 되고, 결과는 <code>valid_dock_layout</code>을 통과한다 (<code>containers.html</code>이 g++로 돌려 본 결과).</li>
+            <li><code class="free">close_dock_panel(layout, u8"inspector")</code>를 처음 레이아웃에 돌리면 한쪽만 남은 분할 <code>dock-2</code>가 사라져 <code>dock-4</code>가 root가 되고, 결과는 <code>valid_dock_layout</code>을 통과한다 (<a class="xref" href="g-containers-dock-helpers.html">패널 닫기, 떠 있는 패널 앞으로·옮기기</a>가 g++로 돌려 본 결과).</li>
             <li><code>raise</code>·<code>reposition</code>의 <code>target</code>은 떠 있는 그룹의 <strong>맨 위 node key</strong>다. 떠 있는 그룹 안에 가장자리 드롭으로 분할이 생겼으면 그 분할의 key다.</li>
             <li>떠 있는 그룹에는 옮길 제목 줄이 없다. 옮기려면 앱이 그 위에 자기 부품을 얹고 <code class="free">move_floating</code>을 낸다.</li>
           </ul>
@@ -266,10 +267,10 @@ namespace sample {
 
         <h3 id="usage-window">떼어 낸 패널을 OS 창으로 세우기</h3>
         <div class="prose">
-          <p>기본 동작은 같은 표면 위에 띄우는 것이다. OS 창을 만들지 않는다. 별도 창으로 세우려는 앱은 <code>detach</code> 명령의 <code>release</code>를 읽는다. <code>release.outside</code>가 참이면 앱의 어느 창 위도 아닌 자리에 드롭한 것이고, <code>release.screen</code>은 드롭한 화면 좌표다(모르는 플랫폼은 비운다). 그때 앱은 레이아웃에 떠 있는 그룹을 남기는 대신 그 패널로 <code>ui_window</code>를 세운다. 창을 세우는 순서는 탭 바의 <a class="xref" href="tabs.html#build-detach">다른 창으로 떼어 내기</a>와 같다. 이 조합을 쓰는 예제는 저장소에 없다.</p>
+          <p>기본 동작은 같은 표면 위에 띄우는 것이다. OS 창을 만들지 않는다. 별도 창으로 세우려는 앱은 <code>detach</code> 명령의 <code>release</code>를 읽는다. <code>release.outside</code>가 참이면 앱의 어느 창 위도 아닌 자리에 드롭한 것이고, <code>release.screen</code>은 드롭한 화면 좌표다(모르는 플랫폼은 비운다). 그때 앱은 레이아웃에 떠 있는 그룹을 남기는 대신 그 패널로 <code>ui_window</code>를 세운다. 창을 세우는 순서는 탭 바의 <a class="xref" href="g-tabs-detach.html">탭을 다른 창으로 떼어 내기</a>와 같다. 이 조합을 쓰는 예제는 저장소에 없다.</p>
         </div>
         <div class="prose">
-          <p>더 긴 조리법은 <a class="xref" href="containers.html#build-dock-layout">도킹: 분할 tree·탭 그룹·떠 있는 패널</a>과 <a class="xref" href="containers.html#build-dock-helpers">패널 닫기, 떠 있는 패널 앞으로·옮기기</a>에 있다.</p>
+          <p>더 긴 조리법은 <a class="xref" href="g-containers-dock-layout.html">도킹: 분할 tree·탭 그룹·떠 있는 패널</a>과 <a class="xref" href="g-containers-dock-helpers.html">패널 닫기, 떠 있는 패널 앞으로·옮기기</a>에 있다.</p>
         </div>
       </section>
 
@@ -551,6 +552,7 @@ namespace sample {
               <tr><td>돌려 본 기록</td><td>있다 — 예제 <code>luil_selected_nodes</code>와 테스트(Windows 전용 테스트 묶음)</td><td colspan="2">없다. 공용 core에 들어 빌드는 되지만 실행해 보지 않았다</td></tr>
               <tr><td>마우스로 탭 드래그</td><td>된다 (테스트가 controller를 거친 실제 마우스 드래그로 잠근다)</td><td>같은 코드다. 돌려 보지 않았다</td><td>—</td></tr>
               <tr><td>터치로 탭 드래그</td><td colspan="3">controller에는 손가락이 흘릴 수 없게 된 뒤에 드래그를 시작하는 길이 있다. dock에서 돌려 보지 않았다</td></tr>
+              <tr><td>터치로 분할 핸들을 누른다</td><td colspan="3"><code>change</code>가 있으면 누르는 즉시 드래그다. 감싼 창의 스크롤 후보가 아니다 (<code>ui_interaction.cpp:1809</code>). 분할 핸들은 스플리터와 같은 요소다 (<a class="xref" href="c-splitter.html#platforms">스플리터의 플랫폼</a>). dock에서 돌려 보지 않았다</td></tr>
               <tr><td>떼어 낸 패널</td><td colspan="3">같은 표면 안에 떠서 dock 자리로 잘린다. OS 창은 앱이 <code>release</code>로 세운다</td></tr>
               <tr><td>드롭한 화면 좌표 <code>release.screen</code></td><td colspan="3">그것을 아는 플랫폼에서만 찬다. 모르는 플랫폼은 비운다</td></tr>
               <tr><td>접근성 다리</td><td>UIA (Tab, TabItem, Thumb)</td><td>AX (AXTabGroup, AXSplitter)</td><td>iOS는 탭 바 규칙을 따른다. Android는 접근성 계층이 없다</td></tr>
@@ -574,6 +576,13 @@ namespace sample {
           <dt>원인</dt><dd><code>layout</code>이 잘못이다. 생성자는 <code>valid_dock_layout</code>이 거짓이면 자식을 하나도 짓지 않고, 오류도 내지 않는다. 손으로 고친 layout에서 key가 겹쳤거나, 분할에 패널을 넣었거나, <code>selected</code>가 <code>panels</code> 밖인 경우가 흔하다.</dd>
           <dt>해결</dt><dd>layout은 <code>apply_dock_command</code>로만 바꾼다. 손으로 짓거나 되살린 값은 <code>valid_dock_layout</code>으로 확인하고, 거짓이면 처음 레이아웃으로 돌린다 (<a class="xref" href="#usage-restore">되살리기</a>).</dd>
           <dt>확인</dt><dd>게시한 tree에 <code>{ dock_group, owner + "/" + key }</code> id의 element가 있다.</dd>
+        </dl>
+
+        <h3>dock 자리의 길이가 0이다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>맞춤(<code>add_fit</code>)으로 담았다. dock은 원하는 크기에 답하지 않아 맞춤 자리에서 길이가 0이다 (<code>ui_element.h:1390</code>). 그룹과 분할은 받은 자리 안에만 서므로 아무것도 보이지 않는다.</dd>
+          <dt>해결</dt><dd><code>add_flexible</code>이나 고정 길이로 담는다.</dd>
+          <dt>확인</dt><dd>arrange 뒤 dock의 <code>bounds()</code> 폭과 높이가 0보다 크다.</dd>
         </dl>
 
         <h3>"root"로 보낸 명령이 거절된다</h3>
@@ -640,7 +649,7 @@ namespace sample {
           <details class="faq"><summary>레이아웃을 저장했다가 되살리려면?</summary><div class="faq-a"><p class="faq-short"><code>dock_layout</code>은 값이라 앱이 그대로 직렬화한다. 직렬화 함수는 라이브러리에 없다.</p><p>되살린 값은 <code>valid_dock_layout</code>으로 확인한다. 잘못이면 dock이 아무것도 짓지 않는다 (<a class="xref" href="#usage-restore">되살리기</a>).</p></div></details>
           <details class="faq"><summary>패널 내용은 언제 지어지나?</summary><div class="faq-a"><p class="faq-short"><code>dock_element</code> 생성자에서, 그룹마다 고른 패널 하나만, logic thread에서다.</p><p>그래서 <code>content</code>는 앱 상태를 참조로 잡아도 된다. 고르지 않은 탭의 내용은 tree에 없으니 초안은 factory 밖에 둔다.</p></div></details>
           <details class="faq"><summary>본문에 드롭했는데 분할이 아니라 탭으로 합쳐졌다.</summary><div class="faq-a"><p class="faq-short">가장 가까운 변까지가 그룹 크기의 25% 밖이었다.</p><p>그 안쪽이면 <code>center</code>라 탭으로 합친다. 드래그하는 동안 강조 테가 그룹 전체에 서면 <code>center</code>, 반쪽에 서면 그 방향 분할이다.</p></div></details>
-          <details class="faq"><summary>탭을 창 밖으로 드래그해 새 OS 창을 띄우려면?</summary><div class="faq-a"><p class="faq-short"><code>detach</code> 명령의 <code>release</code>(<code>outside</code>, <code>screen</code>)를 읽어 앱이 창을 연다.</p><p>기본은 같은 표면에 띄운다. 창을 세우는 순서는 <a class="xref" href="tabs.html#build-detach">다른 창으로 떼어 내기</a>에 있다.</p></div></details>
+          <details class="faq"><summary>탭을 창 밖으로 드래그해 새 OS 창을 띄우려면?</summary><div class="faq-a"><p class="faq-short"><code>detach</code> 명령의 <code>release</code>(<code>outside</code>, <code>screen</code>)를 읽어 앱이 창을 연다.</p><p>기본은 같은 표면에 띄운다. 창을 세우는 순서는 <a class="xref" href="g-tabs-detach.html">탭을 다른 창으로 떼어 내기</a>에 있다.</p></div></details>
           <details class="faq"><summary>떠 있는 그룹을 사용자가 옮기게 하려면?</summary><div class="faq-a"><p class="faq-short">앱이 그 위에 제목 줄 같은 부품을 얹고 <code>reposition</code> 명령을 낸다.</p><p><code>dock_element</code>는 떠 있는 그룹에 제목 줄을 그리지 않고 <code>raise</code>·<code>reposition</code>을 내지 않는다. <code>target</code>은 떠 있는 그룹의 맨 위 node key다.</p></div></details>
           <details class="faq"><summary>분할 비율을 드래그가 끝났을 때 저장하려면?</summary><div class="faq-a"><p class="faq-short">그런 메시지가 없다. <code>resize</code> 명령만 온다.</p><p>저장 시점은 앱이 정한다.</p></div></details>
           <details class="faq"><summary>dock을 둘 두고 그 사이로 패널을 옮길 수 있나?</summary><div class="faq-a"><p class="faq-short">없다. dock은 자기 그룹의 탭만 받는다.</p><p>다른 dock의 탭은 드롭 대상으로 서지 않는다. 한 화면의 dock 둘은 owner와 패널 key를 서로 다르게 준다.</p></div></details>
@@ -662,15 +671,21 @@ namespace sample {
           <li><a class="xref" href="c-stack.html#overview">스택</a> — dock을 화면의 남은 자리에 담는 그릇.</li>
           <li><a class="xref" href="c-pager.html#overview">페이저</a> — 같은 문서의 "도킹과 페이지" 조리법에 함께 있는, 장을 넘기는 컨테이너.</li>
         </ul></div>
-        <h3>조리법</h3>
+        <!-- auto:guides — tools/gen_pages.py가 guides.json에서 채운다. 손으로 고치지 않는다. -->
+        <h3>가이드</h3>
+        <ul class="hub-list">
+          <li><a href="g-containers-dock-layout.html"><span class="hub-t">도킹 레이아웃 만들기</span><span class="hub-d">패널을 탭 그룹·분할·떠 있는 패널로 도킹한다. 레이아웃은 앱 상태 값 하나이고 명령은 순수 함수로 적용한다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-containers-dock-helpers.html"><span class="hub-t">패널 닫기, 떠 있는 패널 앞으로·옮기기</span><span class="hub-d">detach로 패널 닫기를 만들고 raise·reposition 명령을 앱이 짓는다. dock element가 내지 않는 명령이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+        <!-- /auto:guides -->
+        <h3>함께 볼 것</h3>
         <div class="prose"><ul>
-          <li><a class="xref" href="containers.html#build-dock-layout">도킹: 분할 tree·탭 그룹·떠 있는 패널</a></li>
-          <li><a class="xref" href="containers.html#build-dock-helpers">패널 닫기, 떠 있는 패널 앞으로·옮기기</a></li>
-          <li><a class="xref" href="tabs.html#build-detach">다른 창으로 떼어 내기</a> · <a class="xref" href="tabs.html#build-move">드래그해서 옮기기</a></li>
+          <li><a class="xref" href="g-tabs-detach.html">탭을 다른 창으로 떼어 내기</a></li>
+          <li><a class="xref" href="g-tabs-move.html">드래그해서 탭 옮기기</a></li>
         </ul></div>
         <h3>개념</h3>
         <div class="prose"><ul>
-          <li><a class="xref" href="containers.html#concepts">레이아웃 컨테이너의 개념</a> — 상태는 앱이, 메시지는 변화량이나 명령이다.</li>
+          <li><a class="xref" href="c-stack.html#overview">레이아웃 컨테이너의 개념</a> — 상태는 앱이, 메시지는 변화량이나 명령이다.</li>
           <li><a class="xref" href="ui-tree.html">불변 UI tree</a> — frame마다 다시 짓는 tree, id, Tab 순서.</li>
           <li><a class="xref" href="messaging.html">스레드 경계 메시징</a> — 명령이 logic thread로 가는 길.</li>
           <li><a class="xref" href="threads.html">스레드 모델</a> — factory가 불리는 스레드.</li>

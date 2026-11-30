@@ -121,7 +121,7 @@
             <thead><tr><th>규칙</th><th>뜻</th></tr></thead>
             <tbody>
               <tr><td>기본 <code>accessibility()</code></td><td><code>left_click</code> 액션이 있고 이름이 있으면 <code>button</code>, 아니면 <code>none</code>이다. 이름 없는 버튼은 소음이라 승격하지 않는다</td></tr>
-              <tr><td>이름의 원천 <code>access_name()</code></td><td><code>set_access_name</code> → <code>set_search_label</code> → tooltip 순서다. 자기 텍스트를 그리는 요소(글자 버튼·라벨·리스트 행·탭)는 그 텍스트가 이름이다</td></tr>
+              <tr><td>이름의 원천 <code>access_name()</code></td><td><code>set_access_name</code> → <code>set_search_label</code> → tooltip 순서다. 자기 텍스트를 그리는 요소(텍스트 버튼·라벨·리스트 행·탭)는 그 텍스트가 이름이다</td></tr>
               <tr><td>공통 값 <code>access_info_of</code></td><td>요소의 답 위에 <code>enabled</code>(<code>enabled()</code>), <code>help</code>(비면 tooltip 텍스트), <code>live</code>(<code>set_live_region</code>, 정하지 않은 <code>alert</code>는 <code>assertive</code>)를 채운다. 발행본과 플랫폼 질의가 모두 이 함수로 읽는다</td></tr>
             </tbody>
           </table>
@@ -242,7 +242,7 @@ TEST_CASE("A container takes its name from the access name, not a visible toolti
             </tbody>
           </table>
         </div>
-        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">이름 없는 버튼은 소음이라 사라진다</span>누를 수 있는 요소라도 이름이 비면 역할이 <code>none</code>이라 접근 tree에서 빠진다. 오류도 경고도 없다. 글리프뿐인 버튼에는 tooltip이나 access name을 꼭 단다. 라이브러리가 만드는 글리프 버튼은 기본 문구로 이름을 단다 — 탭 바의 닫기 버튼은 "문서 닫기"다(2026-11-28부터. 그 전 판에는 이름이 없어 보조 기술에 없었다, <a class="xref" href="tabs.html#build-keys">탭</a>).</div></div>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">이름 없는 버튼은 소음이라 사라진다</span>누를 수 있는 요소라도 이름이 비면 역할이 <code>none</code>이라 접근 tree에서 빠진다. 오류도 경고도 없다. 글리프뿐인 버튼에는 tooltip이나 access name을 꼭 단다. 라이브러리가 만드는 글리프 버튼은 기본 문구로 이름을 단다 — 탭 바의 닫기 버튼은 "문서 닫기"다(2026-11-28부터. 그 전 판에는 이름이 없어 보조 기술에 없었다, <a class="xref" href="g-tabs-keys.html">키보드로 탭 닫고 옮기기</a>).</div></div>
       </section>
 
       <section class="sec" id="build-custom">
@@ -1048,7 +1048,7 @@ namespace sample {
                 <tbody>
                   <tr><td><code>none</code></td><td>액션이나 이름이 없는 요소, 레이아웃 컨테이너, 견본 탭, 화면 전환 요소와 그 오버레이</td></tr>
                   <tr><td><code>button</code></td><td>이름 있는 누를 것(기본 규칙), <code>text_button_element</code>, 토글 모양 체크, split button, 색 견본, 달력의 이전·다음, 누를 수 있는 그룹 머리행</td></tr>
-                  <tr><td><code>link</code></td><td>텍스트 안 링크, 경로 조각, 링크 모양 글자 버튼, 마크다운 링크</td></tr>
+                  <tr><td><code>link</code></td><td>텍스트 안 링크, 경로 조각, 링크 모양 텍스트 버튼, 마크다운 링크</td></tr>
                   <tr><td><code>check_box</code> · <code>radio_button</code> · <code>toggle_switch</code></td><td><code>check_element</code>의 모양별. 선택 그룹·테마 피커의 항목은 <code>radio_button</code></td></tr>
                   <tr><td><code>slider</code></td><td><code>slider_element</code>, 색 슬라이더, 별점</td></tr>
                   <tr><td><code>scroll_bar</code> · <code>progress</code> · <code>handle</code></td><td>스크롤바 · 프로그레스 바와 도는 표시 · 분할 핸들과 테이블 열 폭 핸들</td></tr>
@@ -1507,7 +1507,7 @@ namespace luil {
         </header>
         <div class="faq-list">
           <details class="faq"><summary>아이콘만 있는 버튼을 스크린 리더가 "버튼"로도 읽지 않는다.</summary><div class="faq-a"><p class="faq-short">이름이 비어 역할이 <code>none</code>으로 접혔다. <code>set_tooltip</code>이나 <code>set_access_name</code>으로 이름을 준다.</p><p>기본 <code>accessibility()</code>는 누를 수 있고 이름이 있어야 <code>button</code>이다 (<a class="xref" href="#build-name">이름 붙이기</a>).</p></div></details>
-          <details class="faq"><summary>이름은 어디서 오나? 우선순위는?</summary><div class="faq-a"><p class="faq-short"><code>set_access_name</code> → <code>set_search_label</code> → tooltip.</p><p>자기 텍스트를 그리는 요소(글자 버튼·라벨·리스트 행·탭)는 그 텍스트가 이름이다. <code>accessibility()</code>를 재정의한 요소도 보통 <code>access_name()</code>을 쓴다.</p></div></details>
+          <details class="faq"><summary>이름은 어디서 오나? 우선순위는?</summary><div class="faq-a"><p class="faq-short"><code>set_access_name</code> → <code>set_search_label</code> → tooltip.</p><p>자기 텍스트를 그리는 요소(텍스트 버튼·라벨·리스트 행·탭)는 그 텍스트가 이름이다. <code>accessibility()</code>를 재정의한 요소도 보통 <code>access_name()</code>을 쓴다.</p></div></details>
           <details class="faq"><summary>리스트에 이름을 주려고 tooltip을 달았더니 텍스트 상자가 뜬다.</summary><div class="faq-a"><p class="faq-short"><code>set_access_name</code>을 쓴다.</p><p>그리기에도 글자 탐색에도 쓰이지 않는 이름이다. 리스트 안의 스크롤바는 리스트의 이름을 물려받는다.</p></div></details>
           <details class="faq"><summary>직접 그린 요소를 슬라이더로 읽히게 하려면?</summary><div class="faq-a"><p class="faq-short"><code>accessibility()</code>를 재정의해 <code>role = access_role::slider</code>와 <code>range</code>를 낸다.</p><p>값을 정할 수 있게 하려면 <code>set_access_handler</code>로 <code>set_value</code>를 받아 목표 값 메시지를 낸다 (<a class="xref" href="#build-custom">직접 그린 요소</a>).</p></div></details>
           <details class="faq"><summary>보조 기술이 "펼쳐라"를 보냈는데 아무 일도 없다.</summary><div class="faq-a"><p class="faq-short"><code>expand</code>·<code>collapse</code>는 기본 실행이 없다.</p><p>목표 상태를 나르는 메시지(리스트의 <code>set_expanded</code> 같은 것)를 처리기나 <code>access_actions</code> 재정의로 낸다. <code>expanded</code>를 답하지 않으면 아예 할 수 없는 명령이다.</p></div></details>

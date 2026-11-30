@@ -461,8 +461,8 @@ TEST_CASE("CommonMark blocks preserve headings, lists, quotes, fences and nested
               <tr><td>링크를 누르고 같은 링크 위에서 뗀다</td><td><code>activate_link(destination)</code>이 돌려준 액션 하나. <code>destination</code>은 엔티티를 푼 href다</td><td>input</td></tr>
               <tr><td>포커스 선 링크에서 Enter · Space</td><td>같은 액션. 좌표는 링크 상자의 가운데다. 수정자와 함께면 실행하지 않고 앱 단축키로 흐른다</td><td>input</td></tr>
               <tr><td>보조 기술 Invoke</td><td>같은 액션. <code>activate_link</code>는 그 요청을 받은 platform 쪽에서 불리고(<code>ui_element.cpp:735-741</code>), 만든 액션이 <code>access_click_event</code>로 input thread를 지나 나간다 (<code>window_surface.cpp:266-273</code>)</td><td>platform → input</td></tr>
-              <tr><td>툴팁 안 링크 클릭</td><td>같은 액션. 같은 링크에서 눌렀다 떼야 한다</td><td>input</td></tr>
-              <tr><td>툴팁 안 누름이 취소됨</td><td>없다. 누르는 사이 내용이 바뀌어 링크 목적지가 달라졌거나, 툴팁이 닫혔거나, 입력이 유실된 경우다</td><td>—</td></tr>
+              <tr><td>툴팁 안 링크 클릭</td><td>같은 액션. 같은 링크에서 눌렀다 떼야 한다. 눌렀던 버튼으로 떼야 하고, 좌표는 내용 tree 기준이다 (<code>ui_interaction.cpp:4177-4209</code>)</td><td>input</td></tr>
+              <tr><td>툴팁 안 누름이 취소됨</td><td>없다. 누르는 사이 내용이 바뀌어 링크 목적지가 달라졌거나, 다른 버튼으로 뗐거나, 툴팁이 닫혔거나, 입력이 유실된 경우다</td><td>—</td></tr>
               <tr><td><code>activate_link</code>가 없는 링크를 누른다</td><td>없다. hit 대상이 아니다</td><td>—</td></tr>
               <tr><td>툴팁이 뜨고 닫힘</td><td>없다. hover와 시계는 input thread가, 그림은 tree가 맡는다</td><td>—</td></tr>
               <tr><td>원문이 바뀜</td><td>없다. 앱이 새 설정으로 element를 다시 짓는다</td><td>—</td></tr>
@@ -498,6 +498,7 @@ TEST_CASE("CommonMark blocks preserve headings, lists, quotes, fences and nested
             <li>마크다운 툴팁은 포인터가 실제로 움직여 들어왔을 때만 선다. 지연은 <code>tooltip_config::delay</code>(기본 500 ms)다.</li>
             <li>커스텀 상자는 대상·상자·둘 사이의 다리를 지나는 동안 열려 있다. 내용이 상자보다 길면 세로 휠로 흘린다.</li>
             <li>Esc, 포인터가 표면을 떠남, 표면이 포커스를 잃음이 툴팁을 닫는다. 테스트가 이 셋과 입력 유실·내용 교체·숨은 대상을 잠근다 (<code>tests/markdown_element_tests.cpp:156-214</code>).</li>
+            <li>이 밖에도 상자 밖의 누름·휠, 아무 키(Esc는 닫는 데 쓰여 앱으로 가지 않는다), 파일 드래그의 진입, 유실된 입력의 제스처 취소(<code>cancel_dropped_gestures</code>)가 커스텀 상자를 닫는다. 드래그 중에는 상자가 서지 않는다 (<code>ui_interaction.cpp:4158-4256</code>, <code>ui_interaction.cpp:4867-4869</code>, <code>ui_tree.cpp:762</code>). 문자열 툴팁은 키·누름·휠·창 활성 상실로는 닫히지 않는다. 코드를 훑은 결과이고 실기에서 확인하지 않았다 (<a class="xref" href="c-tooltip.html#events">툴팁 — 이벤트</a>).</li>
             <li>툴팁은 클릭·커서·세로 휠만 처리하고 키보드 포커스를 넘기지 않는다. 편집이나 키보드 탐색이 필요한 판은 팝업이다 (<a class="xref" href="c-popup.html">팝업</a>).</li>
           </ul>
         </div>
@@ -515,7 +516,8 @@ TEST_CASE("CommonMark blocks preserve headings, lists, quotes, fences and nested
               <tr><td>Tab · Shift+Tab</td><td>본문의 링크</td><td><code>activate_link</code>가 있는 링크마다 한 자리다. 없으면 자리도 없다</td><td><code>markdown_element.cpp:250</code></td></tr>
               <tr><td>Enter · Space (Shift 허용)</td><td>포커스 선 링크</td><td>클릭과 같은 길로 액션을 실행한다. 좌표는 링크 상자의 가운데다</td><td><code>ui_interaction.cpp:4319</code></td></tr>
               <tr><td>Ctrl·Alt·Meta + Enter · Space</td><td>어디든</td><td>실행하지 않고 앱 단축키로 흐른다 (macOS Command도 같다)</td><td><code>ui_events.h:509</code></td></tr>
-              <tr><td>Esc</td><td>떠 있는 마크다운 툴팁</td><td>툴팁을 닫는다</td><td><code>tests/markdown_element_tests.cpp:167-172</code></td></tr>
+              <tr><td>Esc</td><td>떠 있는 마크다운 툴팁</td><td>툴팁을 닫고 그 키를 쓴다. 앱으로 흐르지 않는다</td><td><code>ui_interaction.cpp:4231-4242</code>, <code>tests/markdown_element_tests.cpp:167-172</code></td></tr>
+              <tr><td>그 밖의 키</td><td>떠 있는 마크다운 툴팁</td><td>툴팁을 닫는다. 키는 이어서 평소처럼 흐른다</td><td><code>ui_interaction.cpp:4231-4242</code></td></tr>
             </tbody>
           </table>
         </div>
@@ -567,7 +569,7 @@ TEST_CASE("CommonMark blocks preserve headings, lists, quotes, fences and nested
           <ul>
             <li>표의 값은 코드에서 읽은 것이다(<code>win32_fonts.cpp:63-66</code>, <code>macos_fonts.cpp:49-52</code>, <code>android_fonts.cpp:51-54</code>, <code>uia_provider.cpp:41-42</code>, <code>accessibility_mapping.cpp:105-106</code>, <code>accessibility_ios.mm:276-278</code>, <code>platform_services_win32.cpp:437</code>, <code>platform_services_macos.mm:220-241</code>, <code>platform_services_android.cpp:262</code>). 각 플랫폼에서 직접 돌려 보지 않았다.</li>
             <li>마크다운이 쓰는 글자 배치는 플랫폼과 상관없이 같은 코드(<code>make_text_layout</code>)다. 폰트 폭이 다르면 줄 수와 높이가 달라진다. 앱은 높이를 <code>preferred_size</code>로 받아 담는다.</li>
-            <li>글자 모양 잡기(HarfBuzz)는 빌드 옵션 <code>LUIL_ENABLE_TEXT_SHAPING</code>이고 기본은 꺼짐이다 (<code>CMakeLists.txt:408</code>). 꺼진 구성에서 마크다운의 글자 배치가 어떻게 달라지는지는 확인하지 않았다.</li>
+            <li>글자 모양 잡기(HarfBuzz)는 빌드 옵션 <code>LUIL_ENABLE_TEXT_SHAPING</code>이고 기본은 꺼짐이다 (<code>CMakeLists.txt:408</code>). 켜면 <code>make_text_layout</code>이 HarfBuzz로 배치하고, 끄면 backend가 <code>primitive</code>인 단순 배치로 코드포인트마다 대체 폰트를 고른다 (<code>text_layout_skia.cpp:155-170</code>, <code>text_layout_skia.cpp:627-632</code>). 두 구성이 마크다운에서 같은 그림을 내는지는 돌려 보지 않았다.</li>
             <li>Android에는 접근성 다리가 없다. 코드에서 <code>access_role</code>을 소비하는 곳을 찾지 못했다.</li>
           </ul>
         </div>
@@ -592,7 +594,7 @@ TEST_CASE("CommonMark blocks preserve headings, lists, quotes, fences and nested
         <h3>본문 아래쪽이 잘린다</h3>
         <div class="prose"><ul>
           <li><strong>원인.</strong> 고정 길이로 담았는데 내용이 더 길다. 마크다운은 칸에서 자르고 말줄임을 하지 않는다.</li>
-          <li><strong>해결.</strong> 맞춤 칸(<code>add_fit</code>)에 담아 <code>preferred_size</code>의 높이를 따르거나, 스크롤 뷰에 넣는다. 스크롤 내용의 높이를 더해야 하면 레이아웃에서 잰다 (<a class="xref" href="scrolling.html#build-measured">레이아웃에서 재는 높이</a>).</li>
+          <li><strong>해결.</strong> 맞춤 칸(<code>add_fit</code>)에 담아 <code>preferred_size</code>의 높이를 따르거나, 스크롤 뷰에 넣는다. 스크롤 내용의 높이를 더해야 하면 레이아웃에서 잰다 (<a class="xref" href="g-scrolling-measured.html">레이아웃에서 재는 높이를 스크롤 뷰에 알리기</a>).</li>
           <li><strong>확인.</strong> 레이아웃을 마친 뒤 <code>bounds().height</code>가 <code>preferred_size</code>의 높이 이상이다.</li>
         </ul></div>
 
@@ -674,15 +676,20 @@ TEST_CASE("CommonMark blocks preserve headings, lists, quotes, fences and nested
           <li><a class="xref" href="c-scroll-view.html">스크롤 뷰</a> — 긴 본문을 흘린다.</li>
           <li><a class="xref" href="c-image.html">이미지</a> — 마크다운이 가져오지 않는 그림이다.</li>
         </ul></div>
-        <h3>조리법</h3>
+        <!-- auto:guides — tools/gen_pages.py가 guides.json에서 채운다. 손으로 고치지 않는다. -->
+        <h3>가이드</h3>
+        <ul class="hub-list">
+          <li><a href="g-text-display-markdown.html"><span class="hub-t">마크다운 본문과 툴팁 만들기</span><span class="hub-d">서식 있는 본문을 마크다운으로 보이고 링크 누름을 앱 메시지로 받는다. 같은 설정을 툴팁에도 단다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-popups-tooltip.html"><span class="hub-t">문자열·마크다운·직접 짠 내용 툴팁 만들기</span><span class="hub-d">요소에 문자열, 마크다운, 직접 짠 tree를 툴팁으로 단다. 링크는 앱 액션으로 받는다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+        <!-- /auto:guides -->
+        <h3>함께 볼 것</h3>
         <div class="prose"><ul>
-          <li><a class="xref" href="text-display.html#build-markdown">만들기: 마크다운과 툴팁</a> — 이 컴포넌트가 나오는 가족 문서의 절이다.</li>
-          <li><a class="xref" href="popups.html#build-tooltip">만들기: tooltip — 문자열, 마크다운, 임의의 내용</a></li>
-          <li><a class="xref" href="scrolling.html#build-measured">만들기: 레이아웃에서 재는 높이</a></li>
+          <li><a class="xref" href="g-scrolling-measured.html">레이아웃에서 재는 높이를 스크롤 뷰에 알리기</a></li>
         </ul></div>
         <h3>개념</h3>
         <div class="prose"><ul>
-          <li><a class="xref" href="text-display.html#concepts">텍스트 표시와 폰트 — 개념</a> — 역할·정책·폰트 층·논리 크기.</li>
+          <li><a class="xref" href="c-label.html#config">레이블 — 줄 바꿈은 누가 접나</a> — 줄 나눔 정책 칸과 앱 스타일의 <code>text.wrap_policy</code>.</li>
           <li><a class="xref" href="messaging.html">스레드 경계 메시징</a> — 콜백이 지은 메시지가 logic thread로 가는 길.</li>
           <li><a class="xref" href="services.html">플랫폼 서비스</a> — <code>open_url</code>과 허용 scheme.</li>
           <li><a class="xref" href="text.html#s5">텍스트 처리 — 줄은 어디서 바꿀 수 있나</a> — 블록을 접는 규칙.</li>

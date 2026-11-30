@@ -1,6 +1,6 @@
 // 문서 하나를 브라우저로 열어 본다: 콘솔 오류, 가로 넘침, 빈 코드 상자, 글에 새어 나온 null·undefined·NaN.
 //
-//   node docs/manual/tools/check_page.mjs docs/manual/lists.html [더 많은 문서…] [--shots 폴더]
+//   node docs/manual/tools/check_page.mjs docs/manual/c-list.html [더 많은 문서…] [--shots 폴더]
 //
 // 데스크톱(1440)·휴대폰(390) 폭, 밝게·어둡게 네 가지로 연다. 글꼴과 highlight.js CDN에 닿지 못해도 검사는 돈다
 // (highlight.js가 없으면 코드 상자는 강조 없이 그려진다). 문제가 있으면 1로 끝난다.

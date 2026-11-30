@@ -201,7 +201,7 @@ namespace sample {
         <h3 id="usage-settle">정착을 부드럽게 잇기</h3>
         <div class="prose">
           <p>손을 놓으면 <code>settle</code> 명령이 정수 offset을 곧바로 만든다. 놓은 자리에서 그 장까지 미끄러지듯 옮기려면, 앱이 정착 목표를 따로 두고 frame마다 offset을 목표 쪽으로 옮긴다. 그 사이 다시 드래그가 오면 지금 offset에서 이어 받는다. 이 꼴의 예제는 저장소에 없다. 애니메이션의 시간 계산은 <a class="xref" href="motion.html">애니메이션</a> 문서에 있고, OS의 "움직임 줄이기"가 켜져 있으면 곧바로 서는 편이 맞다.</p>
-          <p>더 긴 조리법은 <a class="xref" href="containers.html#build-pager">넘기는 페이지 (pager)</a>에 있다.</p>
+          <p>더 긴 조리법은 <a class="xref" href="g-containers-pager.html">넘기는 페이지 만들기</a>에 있다.</p>
         </div>
       </section>
 
@@ -541,14 +541,19 @@ TEST_CASE("pager: keyboard arrows step and Home/End jump while focused", "[selec
           <li><a class="xref" href="c-button.html#overview">버튼</a> — 이전·다음, 장 번호 줄.</li>
           <li><a class="xref" href="c-dock.html#overview">도킹 레이아웃</a> — 같은 조리법 절("도킹과 페이지")에 함께 있다.</li>
         </ul></div>
-        <h3>조리법</h3>
+        <!-- auto:guides — tools/gen_pages.py가 guides.json에서 채운다. 손으로 고치지 않는다. -->
+        <h3>가이드</h3>
+        <ul class="hub-list">
+          <li><a href="g-containers-pager.html"><span class="hub-t">넘기는 페이지 만들기</span><span class="hub-d">쓸어 넘기는 페이저와 이전·다음 버튼을 세운다. 장 위치는 앱 상태이고 명령은 순수 함수로 적용한다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+        <!-- /auto:guides -->
+        <h3>함께 볼 것</h3>
         <div class="prose"><ul>
-          <li><a class="xref" href="containers.html#build-pager">넘기는 페이지 (pager)</a></li>
-          <li><a class="xref" href="containers.html#build-strip">가로로 흐르는 띠 (strip)</a> — 휠과 포커스 되살리기를 정책으로 잇는 법.</li>
+          <li><a class="xref" href="g-containers-strip.html">가로로 흐르는 띠(strip) 만들기</a></li>
         </ul></div>
         <h3>개념</h3>
         <div class="prose"><ul>
-          <li><a class="xref" href="containers.html#concepts">레이아웃 컨테이너의 개념</a> — 상태는 앱이, 메시지는 변화량이다.</li>
+          <li><a class="xref" href="c-stack.html#overview">레이아웃 컨테이너의 개념</a> — 상태는 앱이, 메시지는 변화량이다.</li>
           <li><a class="xref" href="input.html">입력과 포커스</a> — 터치 흘리기 판정, 휠, 키 라우팅.</li>
           <li><a class="xref" href="messaging.html">스레드 경계 메시징</a> — 명령이 logic thread로 가는 길.</li>
           <li><a class="xref" href="motion.html">애니메이션</a> — 시간에 따른 값과 "움직임 줄이기".</li>

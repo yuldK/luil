@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="assets/manual.css">
 <script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
 <style>
-  /* 실습: 명령 팔레트 — buttons.html의 실습과 같은 스타일이다. 치수는 command_palette_padding 6, 검색 칸 28 (논리 픽셀) */
+  /* 실습: 명령 팔레트 — 치수는 command_palette_padding 6, 검색 칸 28 (논리 픽셀) */
   .lw-body.pl { display: grid; gap: 10px; }
   .pl-grid { display: grid; gap: 12px; }
   @media (min-width: 1100px) { .pl-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 0.85fr); align-items: start; } }
@@ -87,7 +87,7 @@
               <tr><td>정해 둔 키 하나로 바로 실행한다</td><td><code>app_command</code> + <code>match_command</code></td><td><a class="xref" href="c-shortcut.html">단축키</a></td></tr>
               <tr><td>늘 보이는 파일·편집·보기 메뉴</td><td><code>menu_bar_element</code></td><td><a class="xref" href="c-menu-bar.html">메뉴 바</a></td></tr>
               <tr><td>누른 자리에 맞는 몇 가지 명령</td><td><code>make_menu_popup</code></td><td><a class="xref" href="c-context-menu.html">컨텍스트 메뉴</a></td></tr>
-              <tr><td>값 하나를 검색해 골라 칸에 남긴다</td><td>검색 칸이 있는 드롭다운 목록</td><td><a class="xref" href="c-dropdown.html">드롭다운</a> · <a class="xref" href="popups.html#build-search">검색 칸이 있는 목록</a></td></tr>
+              <tr><td>값 하나를 검색해 골라 칸에 남긴다</td><td>검색 칸이 있는 드롭다운 목록</td><td><a class="xref" href="c-dropdown.html">드롭다운</a> · <a class="xref" href="g-popups-search.html">검색 칸이 있는 드롭다운 만들기</a></td></tr>
               <tr><td>기본 동작 하나와 그 변형 몇 개</td><td><code>split_button_element</code></td><td><a class="xref" href="c-split-button.html">스플릿 버튼</a></td></tr>
             </tbody>
           </table>
@@ -183,7 +183,7 @@
           </ul>
         </div>
         <div class="prose">
-          <p>긴 조리법은 <a class="xref" href="buttons.html#build-palette">버튼과 명령 — 명령 팔레트</a>에 있다.</p>
+          <p>긴 조리법은 <a class="xref" href="g-buttons-palette.html">명령 팔레트 만들기</a>에 있다.</p>
         </div>
 
         <h3 id="usage-state">열기·닫기와 검색 칸 다루기</h3>
@@ -575,7 +575,7 @@ TEST_CASE("Commands are filtered by label start, word start, contained text and 
           <ul>
             <li>popup은 키보드 포커스를 받지 못한다. 앵커 창이 키를 나르고, controller의 논리 포커스가 검색 칸에 선다 (<code>ui_events.h:487</code>). 그래서 열 때 <code>focus_request</code>로 검색 칸을 가리킨다.</li>
             <li>글자는 포커스를 가진 텍스트 칸만 먹는다. 포커스를 옮기지 않으면 ↑/↓·Enter는 되는데 글자가 들어가지 않는다.</li>
-            <li>IME 조합은 앵커 창의 IME session이 popup 안의 검색 칸을 대신 본다 (<a class="xref" href="popups.html#build-search">검색 칸이 있는 목록</a>).</li>
+            <li>IME 조합은 앵커 창의 IME session이 popup 안의 검색 칸을 대신 본다 (<a class="xref" href="g-popups-search.html">검색 칸이 있는 드롭다운 만들기</a>).</li>
           </ul>
         </div>
 
@@ -605,10 +605,10 @@ TEST_CASE("Commands are filtered by label start, word start, contained text and 
           <table class="t">
             <thead><tr><th>항목</th><th>Windows</th><th>macOS</th><th>iOS</th><th>Android</th></tr></thead>
             <tbody>
-              <tr><td>Esc</td><td>popup <code>dismiss(escape_key)</code>를 먼저 부르고, 닫으면 키를 삼킨다 (<code>window_surface.cpp:735</code>)</td><td>같다 (<code>macos_app.mm:959</code>)</td><td>같다 (<code>ios_app.mm:962</code>)</td><td>같다 (<code>android_app.cpp:1278</code>). 뒤로 가기 키도 떼는 순간 popup을 닫는다</td></tr>
+              <tr><td>Esc</td><td>popup <code>dismiss(escape_key)</code>를 먼저 부르고, 닫으면 키를 삼킨다 (<code>window_surface.cpp:735</code>)</td><td>같다. 다만 IME가 조합 중이면 popup에 묻지 않는다 (<code>macos_app.mm:959</code>)</td><td>같다 (<code>ios_app.mm:962</code>)</td><td>같다 (<code>android_app.cpp:1278</code>). 뒤로 가기 키도 떼는 순간 popup을 닫고, 닫을 popup이 없을 때만 앱의 뒤로 가기로 간다 (<code>android_app.cpp:1273</code>)</td></tr>
               <tr><td>여는 키 <code>{ key_p, control, shift }</code></td><td>Ctrl+Shift+P</td><td>Command+Shift+P</td><td>하드웨어 키보드의 Command+Shift+P</td><td>Ctrl+Shift+P</td></tr>
               <tr><td>줄의 단축키 텍스트</td><td>"Ctrl+Shift+P"</td><td>"⇧⌘P"</td><td>macOS 꼴 (<code>command_key_shortcuts</code>를 켠 플랫폼)</td><td>"Ctrl+Shift+P"</td></tr>
-              <tr><td>진입 버튼</td><td>caption client라 타이틀 바 위에서도 눌린다</td><td>시스템 타이틀 바면 caption이 자리를 차지하지 않는다</td><td>창 caption이 없다</td><td>창 caption이 없다</td></tr>
+              <tr><td>진입 버튼</td><td>caption client라 타이틀 바 위에서도 눌린다</td><td>시스템 타이틀 바면 caption이 자리를 차지하지 않는다 (<code>caption_element.cpp:189</code>). 그래서 데모는 caption 높이가 0이면 진입 버튼을 메뉴 바 줄에 둔다 (<code>examples/demo_main.cpp:887</code>)</td><td>창 caption이 없다</td><td>창 caption이 없다</td></tr>
               <tr><td>hover</td><td>줄에 선다</td><td>줄에 선다</td><td>없다</td><td>없다</td></tr>
             </tbody>
           </table>
@@ -616,7 +616,7 @@ TEST_CASE("Commands are filtered by label start, word start, contained text and 
         <div class="prose">
           <ul>
             <li>저장소에서 팔레트를 쓰는 예는 데스크톱 데모(<code>examples/demo</code>)뿐이다. 모바일 데모에는 팔레트가 없다.</li>
-            <li>모바일의 소프트 키보드 확정 버튼은 메뉴의 Enter 경로로 간다고 가족 문서가 적는다. 실제 기기에서 돌려 보지 않았다.</li>
+            <li>모바일의 소프트 키보드 확정 버튼은 메뉴의 Enter 경로로 간다. 팔레트의 검색 칸은 <code>submit</code>을 달지 않고(<code>command_palette.cpp:139</code>) 키보드 동작은 기본값 <code>text_input_action::done</code>이라, Android·iOS host가 확정을 Enter 키 이벤트로 바꿔 보내기 때문이다 (<code>android_app.cpp:460</code>, <code>ios_app.mm:1954</code>). 코드로 읽은 결론이고 실제 기기에서 돌려 보지 않았다.</li>
             <li>macOS·iOS의 텍스트 꼴과 Esc 경로는 코드로 읽은 것이다.</li>
           </ul>
         </div>
@@ -719,12 +719,18 @@ TEST_CASE("Commands are filtered by label start, word start, contained text and 
           <li><a class="xref" href="c-popup.html">팝업</a> — popup을 싣고 닫히는 이유를 받는 법.</li>
           <li><a class="xref" href="c-button.html">버튼</a> — 진입 버튼이 텍스트 버튼이다.</li>
         </ul></div>
-        <h3>조리법</h3>
+        <!-- auto:guides — tools/gen_pages.py가 guides.json에서 채운다. 손으로 고치지 않는다. -->
+        <h3>가이드</h3>
+        <ul class="hub-list">
+          <li><a href="g-buttons-palette.html"><span class="hub-t">명령 팔레트 만들기</span><span class="hub-d">Ctrl+Shift+P로 열어 명령을 이름으로 찾아 실행하는 팔레트를 명령표로 짓는다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+        <!-- /auto:guides -->
+        <h3>함께 볼 것</h3>
         <div class="prose"><ul>
-          <li><a class="xref" href="buttons.html#build-palette">명령 팔레트</a> — 이 문서의 사용 예가 나온 긴 조리법.</li>
-          <li><a class="xref" href="buttons.html#build-commands">명령표 하나로 단축키 맞추기</a> · <a class="xref" href="buttons.html#build-rebind">여러 단축키와 사용자 재정의</a></li>
-          <li><a class="xref" href="popups.html#build-search">검색 칸이 있는 목록</a> — popup 안 텍스트 칸과 IME.</li>
-          <li><a class="xref" href="buttons.html#lab">실습: 단축키와 팔레트</a></li>
+          <li><a class="xref" href="g-buttons-commands.html">명령표 하나로 단축키 맞추기</a></li>
+          <li><a class="xref" href="g-buttons-rebind.html">단축키를 사용자가 다시 정하게 하기</a></li>
+          <li><a class="xref" href="g-popups-search.html">검색 칸이 있는 드롭다운 만들기</a></li>
+          <li><a class="xref" href="c-shortcut.html#overview">단축키 판정기</a></li>
         </ul></div>
         <h3>개념</h3>
         <div class="prose"><ul>

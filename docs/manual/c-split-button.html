@@ -182,7 +182,7 @@
           </ul>
         </div>
         <div class="prose">
-          <p>긴 조리법은 <a class="xref" href="buttons.html#build-split">버튼과 명령 — 분할 버튼과 드롭다운 버튼</a>에 있다.</p>
+          <p>긴 조리법은 <a class="xref" href="g-buttons-split.html">스플릿 버튼과 드롭다운 버튼 만들기</a>에 있다.</p>
         </div>
 
         <h3 id="usage-menu">메뉴 popup을 버튼 아래에 붙이기</h3>
@@ -210,7 +210,7 @@
 </script></div>
         <div class="prose">
           <ul>
-            <li><code>menu_popup_config::below</code>가 메뉴 크기를 잰 뒤 자리를 정한다. 아래가 넘치면 위로 뒤집는다 (<a class="xref" href="menus.html#build-below">필드 아래에 붙는 메뉴</a>).</li>
+            <li><code>menu_popup_config::below</code>가 메뉴 크기를 잰 뒤 자리를 정한다. 아래가 넘치면 위로 뒤집는다 (<a class="xref" href="g-menus-below.html">필드 아래에 붙는 메뉴 만들기</a>).</li>
             <li>항목을 고르면 <code>select</code>가 고른 키를 알리고, <code>after_select</code>가 닫기 메시지를 따로 낸다. 바깥 누름·Esc는 popup의 <code>dismiss</code>가 닫는다. 셋 다 같은 절대 메시지라 겹쳐 와도 같다.</li>
           </ul>
         </div>
@@ -430,7 +430,7 @@ TEST_CASE("A split button wants the body's width plus the arrow", "[ui][split-bu
           <ul>
             <li>생성자 하나가 설정을 받아 두 절반을 자식으로 짓는다. 설정을 바꾸려면 다음 frame에 새로 짓는다.</li>
             <li>슬롯은 담는 쪽이 준다. 화살표는 오른쪽 <code>arrow_width</code> × 배율이고, 본체가 나머지다. 슬롯이 화살표 폭보다 좁으면 화살표가 슬롯 전부를 쓰고 본체 폭은 0이다 (<code>split_button_element_tests.cpp:205</code>).</li>
-            <li>메뉴 popup의 자리는 버튼이 정하지 않는다. <code>menu_popup_config::below</code>나 <code>place_field_popup</code>을 쓴다 (<a class="xref" href="popups.html#build-place">필드 아래 자리를 정하는 규칙</a>).</li>
+            <li>메뉴 popup의 자리는 버튼이 정하지 않는다. <code>menu_popup_config::below</code>나 <code>place_field_popup</code>을 쓴다 (<a class="xref" href="g-popups-place.html">필드 아래 popup 자리 정하기</a>).</li>
           </ul>
         </div>
       </section>
@@ -454,7 +454,7 @@ TEST_CASE("A split button wants the body's width plus the arrow", "[ui][split-bu
               <tr><td>보조 기술 Expand · Collapse (화살표)</td><td><code>set_open(true)</code> · <code>set_open(false)</code></td><td>UI</td></tr>
               <tr><td>꺼진 절반을 누른다</td><td>아무것도 나가지 않는다. 툴팁은 뜬다</td><td>—</td></tr>
               <tr><td>메뉴 항목을 고른다 (메뉴 popup)</td><td>메뉴의 <code>select(key)</code>, 다음에 <code>after_select</code></td><td>input</td></tr>
-              <tr><td>바깥 누름·Esc·창 이동 (메뉴 popup)</td><td>popup <code>dismiss</code> factory의 메시지</td><td>UI</td></tr>
+              <tr><td>바깥 누름·앵커가 있던 내용의 휠 스크롤·Esc·창 이동 (메뉴 popup)</td><td>popup <code>dismiss</code> factory의 메시지. 닫히는 이유(<code>popup_dismiss_reason</code>)를 함께 받는다 (<code>app_host.h:67</code>)</td><td>UI</td></tr>
             </tbody>
           </table>
         </div>
@@ -499,6 +499,7 @@ TEST_CASE("A split button wants the body's width plus the arrow", "[ui][split-bu
               <tr><td>Tab · Shift+Tab</td><td>—</td><td>한 자리다. 들어오면 본체에 선다. 본체가 꺼졌으면 화살표에 선다</td><td><code>split_button_element.cpp:198</code></td></tr>
               <tr><td>← · →</td><td>어느 절반이든</td><td>두 절반 사이를 옮긴다. 끝에서 돈다</td><td><code>split_button_element_tests.cpp:381</code></td></tr>
               <tr><td>Home · End</td><td>어느 절반이든</td><td>본체 / 화살표. 돌지 않는다</td><td><code>split_button_element_tests.cpp:390</code></td></tr>
+              <tr><td>Ctrl·Alt·Meta가 함께인 ←·→·Home·End</td><td>어느 절반이든</td><td>두 절반 사이를 옮기지 않는다. 앱 단축키로 흐른다. 다만 macOS의 Command+←/→는 host가 수정자 없는 Home/End로 바꿔 보내 본체/화살표로 옮긴다 (코드로 읽은 결론)</td><td><code>ui_interaction.cpp:4574</code></td></tr>
               <tr><td>Space · Enter (Shift 허용)</td><td>본체 / 화살표</td><td><code>invoke</code> / <code>set_open(!open)</code>. 클릭과 같은 길이다</td><td><code>ui_interaction.cpp:4319</code></td></tr>
               <tr><td>↓ (수식 키 없음)</td><td>화살표 · 드롭다운 버튼</td><td>닫혀 있으면 <code>set_open(true)</code></td><td><code>split_button_element.cpp:157</code></td></tr>
               <tr><td>↓</td><td>본체</td><td>받지 않는다. 리스트 안 버튼의 ↓를 가로채지 않으려는 것이다</td><td><code>split_button_element.cpp:192</code></td></tr>
@@ -664,12 +665,18 @@ TEST_CASE("A split button wants the body's width plus the arrow", "[ui][split-bu
           <li><a class="xref" href="c-context-menu.html">컨텍스트 메뉴</a> · <a class="xref" href="c-menu-bar.html">메뉴 바</a> — 메뉴를 여는 다른 자리.</li>
           <li><a class="xref" href="c-popup.html">팝업</a> — popup을 frame에 싣고 닫히는 이유를 받는 법.</li>
         </ul></div>
-        <h3>조리법</h3>
+        <!-- auto:guides — tools/gen_pages.py가 guides.json에서 채운다. 손으로 고치지 않는다. -->
+        <h3>가이드</h3>
+        <ul class="hub-list">
+          <li><a href="g-buttons-split.html"><span class="hub-t">스플릿 버튼과 드롭다운 버튼 만들기</span><span class="hub-d">본체와 메뉴 화살표가 든 스플릿 버튼과 드롭다운 버튼을 짓고, 열림을 앱 상태로 든다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-menus-below.html"><span class="hub-t">필드 아래에 붙는 메뉴 만들기</span><span class="hub-d">분할 버튼 아래에 메뉴를 붙이고, 창 아래가 모자라면 위로 뒤집는다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+        <!-- /auto:guides -->
+        <h3>함께 볼 것</h3>
         <div class="prose"><ul>
-          <li><a class="xref" href="buttons.html#build-split">분할 버튼과 드롭다운 버튼</a> — 이 문서의 사용 예가 나온 긴 조리법.</li>
-          <li><a class="xref" href="menus.html#build-below">필드 아래에 붙는 메뉴</a> · <a class="xref" href="popups.html#build-place">필드 아래 자리를 정하는 규칙</a></li>
-          <li><a class="xref" href="popups.html#build-keys">드롭다운에 여는 키와 포커스 떠남 닫기를 단다</a> — 같은 키 처리기를 다른 필드에 다는 법.</li>
-          <li><a class="xref" href="popups.html#lab">실습: 필드 popup 자리</a></li>
+          <li><a class="xref" href="g-popups-place.html">필드 아래 popup 자리 정하기</a></li>
+          <li><a class="xref" href="g-popups-keys.html">드롭다운에 여는 키와 포커스 떠남 닫기 달기</a></li>
+          <li><a class="xref" href="c-popup.html#overview">필드 popup 자리</a></li>
         </ul></div>
         <h3>개념</h3>
         <div class="prose"><ul>

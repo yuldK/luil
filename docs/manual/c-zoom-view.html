@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="assets/manual.css">
 <script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
 <style>
-  /* 확대 보기 실습 — scrolling.html의 실습과 같은 스타일이다 (assets/scrolling-lab.js가 그린다) */
+  /* 확대 보기 실습 (assets/scrolling-lab.js가 그린다) */
   .zl-grid { display: grid; gap: 10px; min-width: 0; }
   .zl-tools { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; font-size: var(--fs-xs); color: var(--fg-2); }
   .zl-tools select { font-size: var(--fs-xs); min-height: 26px; }
@@ -322,7 +322,7 @@
             <li><code>rotate_about</code>은 기준점 아래의 내용을 두고 돌리지만 <strong>경계를 다듬지 않는다</strong>. 새 각도의 설정으로 <code>zoom_about(config, viewport, 1.0f, {})</code>을 다시 불러 다듬는다. 데모는 짓기 전의 그 한 줄로 한다.</li>
             <li>두 손가락 회전은 핀치와 함께 온다. 문턱은 6°(<code>minimum_rotation_angle</code>)다. <code>rotate_by</code>가 없으면 회전이 없고 Shift+화살표는 이동으로 남는다.</li>
           </ul>
-          <p>도면 요소가 돌린 경계의 slot에서 노드를 <code>rotate_point</code>로 세우는 코드는 <a class="xref" href="scrolling.html#build-rotate">스크롤과 확대: 회전</a>에 있다.</p>
+          <p>도면 요소가 돌린 경계의 slot에서 노드를 <code>rotate_point</code>로 세우는 코드는 <a class="xref" href="g-scrolling-rotate.html">줌 뷰에서 도면 돌리기</a>에 있다.</p>
         </div>
 
         <h3>쪽 보기: 맞춤, 두 번 탭, 쓸어 넘기기</h3>
@@ -367,7 +367,7 @@
             <li><strong><code>bounds = zoom_bounds::contain</code></strong>: 창보다 작은 축은 가운데에 고정하고, 큰 축은 빈 곳이 보이지 않게 한다. 맞춤 상태에서는 옮길 여지가 없어 쓸기가 전부 경계에 막힌다.</li>
             <li><strong><code>edge_swipe</code></strong>: 터치·펜 접촉이 끝날 때 경계에 막힌 쓸기를 한 번 알린다. 기준은 막힌 거리 32 이상·옮겨진 거리 32 미만·막힌 쪽 속도 초당 300 논리 픽셀 이상(<code>zoom_edge_swipe_config</code>)이다. 핀치가 섞인 접촉과 마우스 드래그는 알리지 않는다. 확대한 채 끝까지 드래그한 접촉도 쓸기가 아니다. 끝에 닿은 뒤 한 번 더 쓸어야 한다.</li>
             <li><strong><code>double_tap = { .enabled = true }</code></strong>: 기준 배율(경계가 있으면 맞춤, 없으면 100%)과 1% 안이면 탭한 점을 기준으로 <code>factor</code>(기본 2)배로 키우고, 아니면 기준으로 돌아간다. <code>zoom_by</code>와 <code>pan_by</code>가 둘 다 있어야 선다. 첫 탭을 늦추지 않으므로 내용에 탭 동작이 있으면 그것도 실행된다. 탭 동작이 없는 보기에서만 켠다.</li>
-            <li>쪽을 넘기면 각도를 0으로 세우고 <code>zoom_to_fit</code>으로 다시 맞춘다. 모바일 데모는 창 크기를 처음 안 짓기에서도 한 번 맞춘다 (<a class="xref" href="scrolling.html#build-pages">스크롤과 확대: 쪽 보기</a>).</li>
+            <li>쪽을 넘기면 각도를 0으로 세우고 <code>zoom_to_fit</code>으로 다시 맞춘다. 모바일 데모는 창 크기를 처음 안 짓기에서도 한 번 맞춘다 (<a class="xref" href="g-scrolling-pages.html">줌 뷰로 쪽 보기 만들기</a>).</li>
           </ul>
         </div>
 
@@ -625,7 +625,7 @@ namespace sample {
               <tr><td>가로 휠 (Ctrl 없이)<br><span class="thread-chip in">input</span></td><td><code>pan_by({ Δ, 0 })</code></td><td>두 방식 모두 가로 이동이다</td></tr>
               <tr><td>보기 안 흘리는 창 위의 휠<br><span class="thread-chip in">input</span></td><td>안쪽 창의 <code>scroll(Δ)</code></td><td>가장 안쪽 하나가 받는다. 정책이 있어도 이 길은 공통이다</td></tr>
               <tr><td>마우스·펜으로 빈 곳 드래그<br><span class="thread-chip in">input</span></td><td><code>pan_by(Δ)</code>가 곧바로</td><td>버튼 위 드래그는 이동이 아니다</td></tr>
-              <tr><td>터치 이동<br><span class="thread-chip in">input</span></td><td><code>pan_by(Δ)</code></td><td>클릭 대상 위면 허용치를 넘는 순간 클릭을 거둔다. 핸들·드래그 원천은 그쪽이 먼저다</td></tr>
+              <tr><td>터치 이동<br><span class="thread-chip in">input</span></td><td><code>pan_by(Δ)</code> — 스크롤의 쓸기와 달리 시간 창·거리 문턱이 없다</td><td>빈 곳이나 보기 자신을 누른 접촉은 첫 이동부터 이동이다. 클릭 대상 위면 허용치(<code>press_move_tolerance</code>, 12 논리 픽셀)를 넘는 순간 클릭을 거두고 누른 자리부터의 이동을 한 번에 보낸다 (<code>ui_interaction.cpp:1777-1787,1991-1996</code>). 핸들·드래그 원천은 그쪽이 먼저다</td></tr>
               <tr><td>같은 보기의 두 접촉 (핀치)<br><span class="thread-chip in">input</span></td><td>이동마다 <code>pan_by</code> → <code>zoom_by(거리 비, 가운데)</code> → (있으면) <code>rotate_by</code></td><td>간격이 24 논리 픽셀(<code>minimum_pinch_distance</code>) 미만이면 비율 없이 이동만. 회전 문턱 6°</td></tr>
               <tr><td>두 번 탭 (터치)<br><span class="thread-chip in">input</span></td><td>기준이면 <code>zoom_by</code>, 아니면 맞춤(<code>zoom_by</code> → <code>pan_by</code>) 또는 <code>zoom_by(1 / zoom)</code></td><td><code>double_tap.enabled</code>와 두 factory가 있을 때</td></tr>
               <tr><td>막힌 쓸기를 빠르게 떼기 (터치·펜)<br><span class="thread-chip in">input</span></td><td><code>edge_swipe(zoom_edge_swipe)</code> 한 번</td><td>접촉이 끝날 때. <code>horizontal</code>·<code>vertical</code>은 −1·0·1의 손가락 방향</td></tr>
@@ -667,7 +667,7 @@ namespace sample {
               <tr><td>+ · −</td><td>가운데 기준 <code>zoom_by(1.2)</code> · <code>zoom_by(1 / 1.2)</code>. 글자 <code>+</code>·<code>=</code>·<code>-</code>가 이 키로 바뀌어 온다</td></tr>
               <tr><td>0</td><td>경계가 있으면 맞춤(여백 16·상한 1, <code>zoom_by</code> → <code>pan_by</code>), 없으면 <code>zoom_by(1 / zoom)</code>(100%)</td></tr>
               <tr><td>← · →</td><td><code>pan_by({ +32, 0 })</code> · <code>pan_by({ −32, 0 })</code>. 내용이 화살표 반대로 가서 그쪽을 보게 된다</td></tr>
-              <tr><td>↑ · ↓</td><td><code>pan_by({ 0, +32 })</code> · <code>pan_by({ 0, −32 })</code></td></tr>
+              <tr><td>↑ · ↓</td><td><code>pan_by({ 0, +32 })</code> · <code>pan_by({ 0, −32 })</code>. Shift와 함께여도 같은 이동이다 (회전 키는 ←·→·Home뿐이다)</td></tr>
               <tr><td>PageUp · PageDown</td><td>세로로 창 높이의 0.9배만큼 <code>pan_by</code></td></tr>
               <tr><td>Shift+← · Shift+→</td><td><code>rotate_by</code>가 있으면 <code>rotate_by(∓rotation_step, {})</code>. 없으면 Shift를 보지 않는 이동</td></tr>
               <tr><td>Shift+Home</td><td><code>rotate_by</code>가 있으면 <code>rotate_by(−rotation, {})</code>(0도 복귀). 이미 0도면 키만 삼킨다</td></tr>
@@ -764,7 +764,7 @@ namespace sample {
               <tr><td>터치 이동·핀치·두 번 탭</td><td>터치·펜 포인터</td><td>터치가 없다</td><td>터치·Pencil</td><td>터치</td></tr>
               <tr><td>두 번 탭 시간</td><td><code>GetDoubleClickTime()</code></td><td>시스템 더블 클릭 간격</td><td>350ms</td><td>시스템 두 번 탭 시간</td></tr>
               <tr><td>펜</td><td>빈 곳 드래그 = 이동, 경계 쓸기도 잰다. 두 번 접촉은 더블 클릭이다 (확대가 아니다)</td><td>—</td><td>같다 (Pencil)</td><td>—</td></tr>
-              <tr><td>보조 기술</td><td>UIA Pane + RangeValue</td><td>AX</td><td>VoiceOver</td><td>접근성 다리가 없다</td></tr>
+              <tr><td>보조 기술</td><td>UIA Pane + RangeValue</td><td>AXGroup에 배율 값. 흘림 정보가 없는 Pane이라 AXScrollArea가 아니다 (<code>accessibility_mapping.cpp:155-156</code>)</td><td>VoiceOver</td><td>접근성 다리가 없다</td></tr>
               <tr><td>데모</td><td>도면 확대 보기</td><td>—</td><td>모바일 데모와 같다</td><td>모바일 데모의 쪽 보기 (다섯 장, <code>contain</code>·경계 쓸기·두 번 탭)</td></tr>
             </tbody>
           </table>
@@ -773,7 +773,7 @@ namespace sample {
           <ul>
             <li>두 번 탭의 첫 탭을 늦추지 않는 것은 의도다. 늦추면 모든 한 번 탭이 Android의 두 번 탭 시간이나 Windows의 더블 클릭 시간만큼 늦어진다.</li>
             <li>macOS와 iOS에서 트랙패드로 확대하려면 확대 버튼이나 키를 함께 둔다.</li>
-            <li>위 표는 <a class="xref" href="scrolling.html#platforms">스크롤과 확대: 플랫폼 차이</a>와 코드에서 읽은 것이다. 각 플랫폼에서 직접 돌려 확인하지는 않았다.</li>
+            <li>위 표는 <a class="xref" href="c-scroll-view.html#platforms">스크롤과 확대: 플랫폼 차이</a>와 코드에서 읽은 것이다. 각 플랫폼에서 직접 돌려 확인하지는 않았다.</li>
           </ul>
         </div>
       </section>
@@ -874,16 +874,19 @@ namespace sample {
           <li><a href="c-ink-canvas.html"><span class="hub-t">잉크 캔버스</span><span class="hub-d">확대한 화면 위에 펜으로 그린다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
           <li><a href="c-button.html"><span class="hub-t">버튼</span><span class="hub-d">회전·축 맞춤 버튼을 앱이 직접 단다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
         </ul>
-        <h3>조리법</h3>
+        <!-- auto:guides — tools/gen_pages.py가 guides.json에서 채운다. 손으로 고치지 않는다. -->
+        <h3>가이드</h3>
         <ul class="hub-list">
-          <li><a href="scrolling.html#build-zoom"><span class="hub-t">확대 보기</span><span class="hub-d">데모 도면 페이지의 전체 흐름이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
-          <li><a href="scrolling.html#build-zoom-buttons"><span class="hub-t">확대 버튼과 축 맞춤</span><span class="hub-d"><code>zoom_controls_element</code>와 <code>zoom_fit_actions</code>다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
-          <li><a href="scrolling.html#build-rotate"><span class="hub-t">회전</span><span class="hub-d">돌린 경계의 slot에서 내용 요소가 노드를 세우는 코드다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
-          <li><a href="scrolling.html#build-pages"><span class="hub-t">쪽 보기</span><span class="hub-d">맞춤, 두 번 탭, 쓸어서 쪽 넘기기의 전체 코드다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-scrolling-zoom.html"><span class="hub-t">줌 뷰로 도면 확대 보기 만들기</span><span class="hub-d">도면을 휠·핀치로 확대하고 드래그로 옮기는 줌 뷰를 만든다. 배율과 위치는 앱 상태이고 메시지마다 도우미를 적용한다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-scrolling-zoom-buttons.html"><span class="hub-t">줌 뷰에 확대 버튼과 축 맞춤 버튼 달기</span><span class="hub-d">줌 뷰에 축소·확대·맞춤 버튼과 폭 맞춤·높이 맞춤 버튼을 단다. 맞춤 계산은 zoom_fit_actions가 한다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-scrolling-rotate.html"><span class="hub-t">줌 뷰에서 도면 돌리기</span><span class="hub-d">도면을 두 손가락·키·버튼으로 돌린다. 각도는 앱이 들고 내용 요소가 돌려 그린다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-scrolling-pages.html"><span class="hub-t">줌 뷰로 쪽 보기 만들기</span><span class="hub-d">맞춘 쪽을 쓸어서 넘기고 두 번 탭으로 확대하는 쪽 보기를 만든다. 막힌 쓸기를 쪽 넘기기로 쓴다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-scrolling-visible.html"><span class="hub-t">줌 뷰에서 보이는 것만 짓기</span><span class="hub-d">창에 걸치는 항목만 지어 큰 노드 그래프를 가볍게 한다. 창이 덮는 내용 좌표 사각형을 구해 항목과 겹쳐 본다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
         </ul>
+        <!-- /auto:guides -->
         <h3>개념</h3>
         <ul class="hub-list">
-          <li><a href="scrolling.html#concepts"><span class="hub-t">위치는 앱이, 다듬기는 레이아웃이</span><span class="hub-d">누가 휠을 받는지와 확대 보기의 좌표다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-scroll-view.html#overview"><span class="hub-t">위치는 앱이, 다듬기는 레이아웃이</span><span class="hub-d">누가 휠을 받는지와 확대 보기의 좌표다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
           <li><a href="input.html#s8"><span class="hub-t">터치의 탭·쓸기·길게 누르기</span><span class="hub-d">터치 제스처의 공통 규칙이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
           <li><a href="accessibility.html#build-actions"><span class="hub-t">보조 기술의 명령 받기</span><span class="hub-d">값 정하기가 <code>zoom_to</code>가 되는 길이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
           <li><a href="messaging.html"><span class="hub-t">스레드 경계 메시징</span><span class="hub-d">factory가 만든 메시지가 logic thread로 가는 길이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>

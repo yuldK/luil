@@ -861,7 +861,7 @@ namespace sample {
     }
 </script></div>
         <div class="prose">
-          <p>받는 대상 없이 창 밖에 드롭한 탭은 탭 바의 <code>unclaimed_drop</code>이 드롭한 화면 점과 함께 알린다. 앱은 그 점에 <code>window_screen_anchor</code>로 새 독립 창을 세운다. 닻은 "새 창 client의 논리 점 (<code>client_x</code>, <code>client_y</code>)이 화면의 물리 점 <code>screen</code>에 오게" 놓는다. 배율은 그 화면 점이 있는 모니터의 것이고, 그 뒤 작업 영역 안으로 밀려 점이 어긋날 수 있다. 탭 바 쪽은 <a class="xref" href="tabs.html">탭</a> 문서에 있다.</p>
+          <p>받는 대상 없이 창 밖에 드롭한 탭은 탭 바의 <code>unclaimed_drop</code>이 드롭한 화면 점과 함께 알린다. 앱은 그 점에 <code>window_screen_anchor</code>로 새 독립 창을 세운다. 닻은 "새 창 client의 논리 점 (<code>client_x</code>, <code>client_y</code>)이 화면의 물리 점 <code>screen</code>에 오게" 놓는다. 배율은 그 화면 점이 있는 모니터의 것이고, 그 뒤 작업 영역 안으로 밀려 점이 어긋날 수 있다. 탭 바 쪽은 <a class="xref" href="c-tab.html#overview">탭</a> 문서에 있다.</p>
         </div>
         <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">잡은 지점은 출발 창의 물리 픽셀이다</span>탭 바는 <code>grab_offset_x</code>를 누른 점(물리 픽셀, 창 좌표)에서 탭의 왼쪽(tree 좌표, 역시 물리 픽셀)을 빼 채운다 — <code>ui_element.h</code>의 주석이 그 단위를 적는다. 닻의 <code>client_x</code>는 논리 점이므로 출발 창의 배율로 나눠 더한다. 라이브러리의 dock도 떼어 낸 자리를 그렇게 나눠 잰다. 위 데모는 <code>build</code>가 받은 <code>scale</code>로 나눈다. 2026-11-28 전의 판은 나누지 않아 100% 배율에서만 잡은 자리가 맞았다(150%면 잡은 점이 1.5배 멀리 섰다).</div></div>
 
@@ -906,7 +906,7 @@ namespace sample {
     }
 </script></div>
         <div class="prose">
-          <p><code>anchor</code>가 popup의 자리·소유자·배율을 정한다. 자리(<code>x</code>·<code>y</code>)는 <strong>앵커 창 client</strong> 기준 논리 픽셀이고, 앵커 창이 없는 frame에서는 popup을 만들지 않는다. <code>dismiss</code>의 빈 동작은 "이 계기에는 닫지 않는다"이다. 닫힘 계기와 메뉴는 <a class="xref" href="popups.html">드롭다운·콤보 박스·팝업</a>과 <a class="xref" href="menus.html">메뉴와 메뉴 바</a>에 있다.</p>
+          <p><code>anchor</code>가 popup의 자리·소유자·배율을 정한다. 자리(<code>x</code>·<code>y</code>)는 <strong>앵커 창 client</strong> 기준 논리 픽셀이고, 앵커 창이 없는 frame에서는 popup을 만들지 않는다. <code>dismiss</code>의 빈 동작은 "이 계기에는 닫지 않는다"이다. 닫힘 계기와 메뉴는 <a class="xref" href="components.html#cat-popup">드롭다운·콤보 박스·팝업</a>과 <a class="xref" href="components.html#cat-nav">메뉴와 메뉴 바</a>에 있다.</p>
         </div>
 
         <h3>도킹 표면 (작업 표시줄 곁의 작은 판)</h3>

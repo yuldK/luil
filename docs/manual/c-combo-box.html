@@ -308,7 +308,7 @@
             <li>확정한 앱은 열림도 닫는다(<code class="free">set_author</code>). 편집과 IME 조합 메시지도 텍스트를 고친 뒤 다시 묻는다 — 조합 중인 글자도 보이는 대로 묻는다.</li>
             <li>검증 텍스트(<code>validation_message</code>)는 칸 아래에 20 논리 픽셀 줄을 더 차지한다. 콤보를 담는 쪽이 그만큼 자리를 준다.</li>
           </ul>
-          <p>편집·조합 메시지의 갈래까지 든 전체 순서는 <a class="xref" href="popups.html#build-combo">편집형 콤보 조리법</a>에 있다.</p>
+          <p>편집·조합 메시지의 갈래까지 든 전체 순서는 <a class="xref" href="g-popups-combo.html">늦게 오는 후보로 콤보 박스 만들기</a>에 있다.</p>
         </div>
 
         <h3 id="usage-strict">목록에 있는 값만 받는 콤보 만들기</h3>
@@ -882,14 +882,17 @@ TEST_CASE("Combo navigation and Escape use the candidate and editing state", "[u
           <li><a href="c-spinner.html"><span class="hub-t">스피너</span><span class="hub-d">받는 중 표시다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
           <li><a href="c-command-palette.html"><span class="hub-t">명령 팔레트</span><span class="hub-d">명령을 이름으로 찾아 실행한다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
         </ul>
-        <h3>조리법</h3>
+        <!-- auto:guides — tools/gen_pages.py가 guides.json에서 채운다. 손으로 고치지 않는다. -->
+        <h3>가이드</h3>
         <ul class="hub-list">
-          <li><a href="popups.html#build-combo"><span class="hub-t">편집형 콤보와 늦게 오는 후보</span><span class="hub-d">작성자 칸의 편집·조합 갈래까지 든 전체 순서다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
-          <li><a href="popups.html#build-strict"><span class="hub-t">목록에 있는 값만 받는 콤보</span><span class="hub-d"><code>allow_custom = false</code>와 <code>matches</code>다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-containers-form.html"><span class="hub-t">라벨 열은 맞춤, 입력 열은 유연인 폼 만들기</span><span class="hub-d">가장 긴 라벨에 열 폭이 맞는 폼을 그리드로 짓는다. 입력 열이 남는 폭을 갖는다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-popups-combo.html"><span class="hub-t">늦게 오는 후보로 콤보 박스 만들기</span><span class="hub-d">치면 후보를 묻고 늦게 온 옛 답은 token으로 버리는 편집형 콤보를 만든다. 후보와 열림은 앱 상태다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-popups-strict.html"><span class="hub-t">목록에 있는 값만 받는 콤보 박스 만들기</span><span class="hub-d">후보 밖 텍스트를 Enter가 받지 않는 콤보를 만든다. 앱이 검증 텍스트를 칸 아래에 둔다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
         </ul>
+        <!-- /auto:guides -->
         <h3>개념</h3>
         <ul class="hub-list">
-          <li><a href="text-input.html#concepts"><span class="hub-t">텍스트는 앱이, 키는 controller가</span><span class="hub-d">편집 요청과 IME 조합이 앱 메시지로 오는 길이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-text-input.html#overview"><span class="hub-t">텍스트는 앱이, 키는 controller가</span><span class="hub-d">편집 요청과 IME 조합이 앱 메시지로 오는 길이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
           <li><a href="input.html#s5"><span class="hub-t">키 라우팅</span><span class="hub-d">칸이 쓰지 않은 키가 조상으로 전파되는 순서다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
           <li><a href="threads.html#s7"><span class="hub-t">시간이 흐르는 두 길</span><span class="hub-d">늦게 오는 답을 <code>tick</code>이나 메시지로 받는 법이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
         </ul>

@@ -527,7 +527,7 @@ namespace sample {
           <ul>
             <li>가로는 <code>alignment</code>(기본은 칸 왼쪽)에 맞춘 뒤 <code>limit</code> 안으로 민다. popup이 <code>limit</code>보다 넓으면 왼쪽 가장자리에 맞춘다.</li>
             <li>세로는 칸 아래 + 간격(2 논리 px × 배율)이다. 아래가 넘치고 위가 들어가면 위로 뒤집고, 둘 다 안 되면 아래에 둔다.</li>
-            <li><code>field</code>와 <code>limit</code>은 물리 px이고 답은 논리 px다. 그래서 popup은 칸의 레이아웃이 끝난 뒤 같은 frame에서 짓는다. 규칙 전체는 <a class="xref" href="popups.html#build-place">필드 아래 자리를 정하는 규칙</a>에 있다.</li>
+            <li><code>field</code>와 <code>limit</code>은 물리 px이고 답은 논리 px다. 그래서 popup은 칸의 레이아웃이 끝난 뒤 같은 frame에서 짓는다. 규칙 전체는 <a class="xref" href="g-popups-place.html">필드 아래 popup 자리 정하기</a>에 있다.</li>
           </ul>
         </div>
       </section>
@@ -733,16 +733,19 @@ namespace sample {
           <li><a href="c-dropdown.html"><span class="hub-t">드롭다운</span><span class="hub-d">같은 칸 모양과 여는 키를 쓰는 고르기 칸이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
           <li><a href="c-popup.html"><span class="hub-t">팝업</span><span class="hub-d">popup 표면, 닫힘 계기, 수명의 규약이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
         </ul>
-        <h3>조리법</h3>
+        <!-- auto:guides — tools/gen_pages.py가 guides.json에서 채운다. 손으로 고치지 않는다. -->
+        <h3>가이드</h3>
         <ul class="hub-list">
-          <li><a href="pickers.html#build-date-field"><span class="hub-t">날짜 칸과 달력 popup</span><span class="hub-d">상태·칸·popup·<code>handle</code>·포커스 요청까지의 전체 순서다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
-          <li><a href="pickers.html#build-date-touch"><span class="hub-t">터치 앱의 날짜 popup, OS의 주 첫 요일</span><span class="hub-d">휴대폰 데모와 셸이 OS 값을 넣는 길이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
-          <li><a href="pickers.html#build-date-time"><span class="hub-t">날짜와 시각을 한 줄에</span><span class="hub-d">날짜 칸과 타임 피커를 나란히 두는 예다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-pickers-date-field.html"><span class="hub-t">날짜 칸과 달력 popup 만들기</span><span class="hub-d">칸을 누르면 달력 popup이 뜨는 날짜 칸을 만든다. 열고 닫고 포커스를 옮기는 것은 앱이 한다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-pickers-date-touch.html"><span class="hub-t">터치 앱의 날짜 popup과 주 첫 요일 맞추기</span><span class="hub-d">터치 앱의 날 칸을 44로 키우고, 달력의 주 첫 요일을 OS 설정에 맞춘다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-pickers-date-store.html"><span class="hub-t">날짜를 저장하고 다시 읽기</span><span class="hub-d">고른 날을 ISO 텍스트로 저장하고 다시 읽는다. 한 달 뒤의 날은 말일로 접어 센다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-pickers-date-time.html"><span class="hub-t">날짜 칸과 타임 피커를 한 줄에 놓기</span><span class="hub-d">날짜 칸 곁에 타임 피커를 놓아 날짜와 시각을 한 줄에서 받는다. 두 값은 따로 든다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
         </ul>
+        <!-- /auto:guides -->
         <h3>개념</h3>
         <ul class="hub-list">
-          <li><a href="popups.html#concepts"><span class="hub-t">열림은 앱이, 자리와 수명은 규약이</span><span class="hub-d">닫힌 필드 popup 규약 전체다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
-          <li><a href="popups.html#build-place"><span class="hub-t">필드 아래 자리를 정하는 규칙</span><span class="hub-d"><code>place_field_popup</code>의 뒤집기와 밀기다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-popup.html#overview"><span class="hub-t">열림은 앱이, 자리와 수명은 규약이</span><span class="hub-d">닫힌 필드 popup 규약 전체다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-popups-place.html"><span class="hub-t">필드 아래 자리를 정하는 규칙</span><span class="hub-d"><code>place_field_popup</code>의 뒤집기와 밀기다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
           <li><a href="input.html#s7"><span class="hub-t">포커스의 규칙</span><span class="hub-d">포커스 요청, 떠남 훅, 표면 사이의 포커스다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
           <li><a href="messaging.html#s9"><span class="hub-t">input_action</span><span class="hub-d">factory가 지은 메시지가 logic thread로 가는 길이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
         </ul>

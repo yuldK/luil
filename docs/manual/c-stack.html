@@ -17,6 +17,16 @@
   .fix dt { color: var(--fg-3); font-weight: 600; }
   .fix dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
   @media (max-width: 480px) { .fix { grid-template-columns: minmax(0, 1fr); gap: 2px; } .fix dd { margin-bottom: 6px; } }
+  /* 실습 공통 */
+  .cl-nums { width: 72px; }
+  .cl-out { display: grid; gap: 4px; }
+  .cl-out .bad { color: var(--error); }
+  /* 창 폭 등급 */
+  .wc-class { font-size: var(--fs-sm); }
+  .wc-class b { font-family: var(--font-code); font-size: var(--fs-md, 15px); color: var(--accent-ink); }
+  .wc-panes { display: flex; gap: 6px; height: 74px; }
+  .wc-pane { border: 1px solid var(--line-2); border-radius: 4px; background: var(--panel-2); display: grid; place-items: center; font-size: var(--fs-xs); color: var(--fg-2); min-width: 0; overflow: hidden; text-align: center; padding: 2px; }
+  .wc-pane.page { flex: 1 1 auto; background: var(--accent-wash); border-color: var(--accent); }
 </style>
 </head>
 <body data-page="c-stack">
@@ -30,7 +40,7 @@
       <div class="c-title">
         <h1>스택</h1>
         <p class="summary">자식을 가로나 세로 한 줄로 쌓는 컨테이너다. 길이는 담을 때 고정, 유연, 맞춤 중 하나로 정하고, 스택 자신은 상태도 메시지도 갖지 않는다.</p>
-        <p class="c-types"><code>stack_element</code> <code>stack_config</code> <code>stack_item</code> <code>stack_direction</code> <code>stack_alignment</code> <code>stack_main_alignment</code> <code>edge_insets</code></p>
+        <p class="c-types"><code>stack_element</code> <code>stack_config</code> <code>stack_item</code> <code>stack_direction</code> <code>stack_alignment</code> <code>stack_main_alignment</code> <code>edge_insets</code> <code>root_element</code> <code>window_width_class</code></p>
       </div>
     </header>
 
@@ -57,6 +67,9 @@
               <tr><td>배경과 테두리가 있는 상자</td><td><a class="xref" href="c-panel.html#overview">패널</a> (<code>panel_element</code>)</td><td>패널이 배경을 칠한다. 안쪽 여백은 내용 스택의 <code>padding</code>이 준다</td></tr>
               <tr><td>넘치는 내용을 잘라 흘린다</td><td><a class="xref" href="c-scroll-view.html#overview">스크롤 뷰</a> · <a class="xref" href="c-horizontal-scroll.html#overview">가로 스크롤 뷰</a></td><td>스택은 자르지 않는다. 넘친 자식은 밖으로 나가 그려진다</td></tr>
               <tr><td>두 판의 경계를 드래그로 옮긴다</td><td><a class="xref" href="c-splitter.html#overview">스플리터</a></td><td>스택 두 칸 사이의 한 칸으로 담는다</td></tr>
+              <tr><td>창 전체의 뿌리에 머리 줄·본문·오버레이를 담는다</td><td><code>root_element</code> (<a class="xref" href="#config">설정</a>)</td><td>가지를 호출자가 각자 arrange해 담는다. 스택 하나가 전부 배치하면 그 스택이 뿌리다</td></tr>
+              <tr><td>좁은 창은 한 판, 넓은 창은 두 판으로 한다</td><td>창 폭 등급 <code>window_metrics::width_class</code></td><td>기기 방향이 아니라 창 폭으로 고른다. 이 탭 아래에 실습이 있다</td></tr>
+              <tr><td>화면을 바꿀 때 밀고 옅어지는 전환을 준다</td><td><a class="xref" href="c-page-transition.html#overview">페이지 전환</a></td><td>스택은 자리만 나눈다. 전환은 하지 않는다</td></tr>
             </tbody>
           </table>
         </div>
@@ -75,6 +88,12 @@
         </div>
         <div class="prose">
           <p>길이는 모두 논리 픽셀이다. arrange가 배율을 곱해 물리 bounds를 만든다 (<a class="xref" href="layout.html#s2">두 가지 픽셀</a>). 구조체 <code>stack_item</code>으로 담으면 위 셋을 한 자리에서 고르고, 하한·상한·교차축 길이도 함께 준다 (<a class="xref" href="#config">설정</a>).</p>
+        </div>
+
+        <h3 id="overview-fit">맞춤 자리에 답하는 컨테이너</h3>
+        <div class="prose">
+          <p>맞춤으로 담은 자식에게는 원하는 크기(<code>preferred_size</code>)를 묻는다. 레이아웃 컨테이너 가운데 이 질문에 답하는 것은 스택·그리드·레이어뿐이다 (<code>stack_element.h:139</code>, <code>grid_element.h:98</code>, <code>layer_element.h:42</code>). 랩·패널·루트·익스팬더(<code>group_element</code>)·사이드바·띠·페이저·도킹은 재정의하지 않는다. 기본 구현이 답하지 않으므로 (<code>ui_element.cpp:744-749</code>) 이들을 맞춤 자리에 담으면 길이가 0이다.</p>
+          <p>이들은 길이를 직접 주거나 정적 사이저로 센다. 익스팬더는 <code>group_element::height_for</code>, 사이드바는 <code>sidebar_element::width_for</code>, 랩은 <code>wrap_height_for</code>다. 패널은 사이저가 없어 앱이 내용 높이에 안쪽 여백을 더해 센다.</p>
         </div>
 
         <h3>남는 자리를 나누는 순서</h3>
@@ -105,6 +124,48 @@
           <p>tree는 frame마다 새로 서고 게시된 뒤에는 바뀌지 않는다. 길이나 자식이 달라지면 앱이 다음 frame에서 스택을 처음부터 다시 짓는다.</p>
         </div>
         <div class="callout key"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">넘친 자식은 그려지고 눌린다</span>스택은 자식을 자르지 않는다. 고정 길이의 합이 slot보다 길면 뒤의 자식이 slot 밖으로 나가 옆 요소 위에 그려지고, 거기서 눌린다. 잘라야 하면 흘리는 컨테이너에 담는다 (<a class="xref" href="layout.html#s8">컨테이너 지도</a>).</div></div>
+
+        <h3 id="overview-width">창 폭 등급으로 판 수 고르기</h3>
+        <div class="prose">
+          <p>화면 하나를 한 판으로 지을지 두 판으로 지을지는 스택을 다르게 짓는 앱의 일이고, 고르는 기준은 기기 방향이 아니라 창 폭이다. 창 폭을 논리 폭(물리 폭 ÷ 배율)으로 바꿔 세 등급으로 나눈 것이 창 폭 등급(<code>window_width_class</code>)이고, host가 매겨 <code>window_metrics::width_class</code>로 보낸다. 앱이 이 값으로 갈라 휴대폰 가로·화면 분할·접는 기기·태블릿·데스크톱 창을 한 규칙으로 다룬다 (<code>layout_metrics.h:10-20</code>).</p>
+        </div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>등급</th><th>논리 폭 (기본 경계)</th><th>뜻</th></tr></thead>
+            <tbody>
+              <tr><td><code>compact</code></td><td>600 미만</td><td>휴대폰 세로, 좁게 나눈 화면. 한 판씩 보인다</td></tr>
+              <tr><td><code>medium</code></td><td>600 이상 840 미만</td><td>휴대폰 가로, 편 접는 기기, 작은 태블릿. 두 판이 들어간다</td></tr>
+              <tr><td><code>expanded</code></td><td>840 이상</td><td>태블릿 가로, 데스크톱 창. 옆 판·옆 시트가 늘 설 자리가 있다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <p>모바일 데모는 <code>wide = width_class != compact</code>로 갈라, 넓으면 가로 스택 <code>[목록 260 | 페이지 유연]</code>을 짓고 좁으면 페이지 하나를 짓는다 (<code>examples/mobile_demo/app.cpp:189</code>, <code>examples/mobile_demo/app.cpp:246-262</code>). 선언과 경계 바꾸기는 <a class="xref" href="#config">설정</a>, 등급이 오지 않을 때는 <a class="xref" href="#troubleshooting">문제 해결</a>에 있다. 이 갈래를 단계별로 짓는 글은 <a class="xref" href="g-containers-width.html">창 폭 등급으로 한 판·두 판 고르기</a>다.</p>
+        </div>
+        <div class="lw" data-title="창 폭 등급" data-surface="make_window_metrics · classify_window_width 재현" data-reset id="wc-lab">
+          <div class="lw-body">
+            <div class="controls">
+              <span class="field">예시</span>
+              <div class="seg" role="group" aria-label="예시" id="wc-preset">
+                <button type="button" data-v="portrait" aria-pressed="true">휴대폰 세로</button>
+                <button type="button" data-v="landscape">휴대폰 가로</button>
+                <button type="button" data-v="fold">접는 기기</button>
+                <button type="button" data-v="desktop">데스크톱</button>
+              </div>
+            </div>
+            <div class="controls">
+              <label class="field" for="wc-physical">물리 폭</label><input type="range" id="wc-physical" min="0" max="3200" value="1080"><output id="wc-physical-out" for="wc-physical">1080</output>
+              <label class="field" for="wc-scale">배율</label><select id="wc-scale"><option value="1">1</option><option value="1.25">1.25</option><option value="1.5">1.5</option><option value="2">2</option><option value="2.8125" selected>2.8125</option><option value="0">0 (모름)</option></select>
+            </div>
+            <div class="controls">
+              <label class="field" for="wc-medium">medium 경계</label><input class="cl-nums" type="number" id="wc-medium" min="0" max="2000" step="1" value="600">
+              <label class="field" for="wc-expanded">expanded 경계</label><input class="cl-nums" type="number" id="wc-expanded" min="0" max="2000" step="1" value="840">
+            </div>
+            <div class="readout cl-out" id="wc-out" aria-live="polite"></div>
+            <div class="wc-panes" id="wc-panes" aria-hidden="true"></div>
+          </div>
+          <div class="lw-foot">옮긴 것: <code>classify_window_width</code>(<code>layout_metrics.h</code>)와 <code>make_window_metrics</code>의 배율 다듬기(유한하고 0보다 커야 그 값, 아니면 1). 등급은 원본 헤더를 컴파일한 대조기와 무작위 입력 2만 5천 건(경계 바로 앞, 숫자가 아닌 값, ±∞ 포함)을 견주었고, 배율 다듬기는 <code>make_window_metrics</code>의 식을 대조기에 옮겨 적어 견주었다. 판 그림은 라이브러리가 그리는 것이 아니라 갈래의 한 예다 — compact 한 판, medium 목록 280 + 상세, expanded 목록 280 + 상세 + 속성 320. 휴대폰 데모는 기본 등급으로 compact면 한 판, 아니면 목록 260 + 페이지를 짓는다. 해 볼 것: 경계를 뒤집어(medium 900, expanded 700) 보라 — expanded가 서지 않는다. 그림은 재현이다.</div>
+        </div>
       </section>
 
       <section class="sec" id="usage" data-tab="사용 예">
@@ -502,6 +563,97 @@ TEST_CASE("Main alignment moves the free room to the middle or the end", "[ui][s
             <li>그리드와 레이어도 같은 <code>edge_insets</code>를 쓴다.</li>
           </ul>
         </div>
+
+        <h3 id="config-root"><code>root_element</code></h3>
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/root_element.h:8-25" data-path="include/luil/ui/root_element.h" data-start="8"><script type="text/plain">
+    // 창 전체를 담는 최상위 컨테이너다.
+    // 배경은 렌더러가 팔레트의 창 배경색으로 이미 칠했으므로 자식만 그린다.
+    // kind는 예약된 `ui_element_kind::root`이고, 표면이 여럿이면(주 창·보조 창)
+    // owner로 구분한다.
+    //
+    // 자식은 호출자가 직접 arrange한 채로 담는다 — caption처럼 자기 높이를
+    // 아는 element와 나머지를 채우는 stack을 겹치지 않게 쌓는 것은 tree를
+    // 조립하는 쪽의 몫이다 (examples/demo_main.cpp가 본보기다).
+    class root_element final : public ui_element
+    {
+    public:
+        explicit root_element(std::u8string owner = {});
+
+        void add(std::unique_ptr<ui_element> child);
+
+        void arrange(const arrange_context& context) override;
+        void draw(draw_context& context, const interaction_snapshot& interaction) const override;
+    };
+</script></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>항목</th><th>뜻·주의</th><th>근거</th></tr></thead>
+            <tbody>
+              <tr><td><code>root_element(owner)</code></td><td>id는 예약된 종류 <code>ui_element_kind::root</code>와 <code>owner</code>의 짝이다. 표면이 여럿이면(주 창·보조 창) <code>owner</code>로 구분한다. 같은 owner를 둘에 주면 id가 겹친다</td><td><code>root_element.cpp:6-9</code></td></tr>
+              <tr><td><code>add(child)</code></td><td>가지를 <strong>arrange한 채로</strong> 담는다. <code>nullptr</code>를 거르지 않는다</td><td><code>root_element.cpp:11-14</code>, <code>ui_element.cpp:800-803</code></td></tr>
+              <tr><td><code>arrange</code></td><td>자기 bounds만 slot으로 정하고 자식은 arrange하지 않는다</td><td><code>root_element.cpp:16-19</code></td></tr>
+              <tr><td><code>draw</code></td><td>바탕을 칠하지 않고 자식만 그린다. 창 배경은 렌더러가 팔레트의 창 배경색으로 이미 칠했다</td><td><code>root_element.cpp:21-24</code>, <code>root_element.h:9</code></td></tr>
+              <tr><td>원하는 크기</td><td>답하지 않는다. 가지의 자리는 호출자가 정한다</td><td><code>root_element.h:13-15</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <ul>
+            <li>caption처럼 자기 높이를 아는 요소와 나머지를 채우는 스택을 겹치지 않게 쌓는 것은 tree를 조립하는 쪽의 몫이다. hello 예제는 루트를 만들어 arrange하고, caption(또는 앱 바)을 arrange해 담고, 본문 스택을 arrange해 담는다 (<code>examples/hello/hello_app.cpp:59-107</code>).</li>
+            <li>가지마다 따로 배치하므로 tree는 <code>make_arranged_tree</code>가 아니라 <code>ui_tree</code> 생성자로 감싼다 (<code>examples/hello/hello_app.cpp:112</code>). 스택 하나가 전부 배치하는 뿌리는 <code>make_arranged_tree</code> 한 줄이다 (<code>ui_tree.h:311-323</code>).</li>
+            <li>가지 하나를 빠뜨리고 arrange하지 않으면 <code>ui_tree::unarranged()</code>가 그 id를 모은다 (<code>ui_tree.cpp:545-546</code>).</li>
+          </ul>
+        </div>
+
+        <h3 id="config-width"><code>window_width_class</code>와 <code>classify_window_width</code></h3>
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/layout_metrics.h:10-41" data-path="include/luil/ui/layout_metrics.h" data-start="10"><script type="text/plain">
+    // 창 폭의 등급이다 (Material의 창 크기 구간, device-request-design.md의 창 폭 등급).
+    // 배치를 기기 방향이 아니라 창 폭으로 고르면 화면 분할·접는 기기·태블릿·데스크톱 창을 한 규칙으로 다룬다.
+    enum class window_width_class
+    {
+        // 휴대폰 세로, 좁게 나눈 화면이다. 한 판씩 보인다.
+        compact,
+        // 휴대폰 가로, 접는 기기를 편 것, 작은 태블릿이다. 두 판이 들어간다.
+        medium,
+        // 태블릿 가로, 데스크톱 창이다. 옆 판·옆 시트가 늘 설 자리가 있다.
+        expanded,
+    };
+
+    // 등급의 경계다 (논리 픽셀, Android의 dp). 이 폭부터 그 등급이다.
+    struct window_width_breakpoints
+    {
+        float medium { 600.0f };
+        float expanded { 840.0f };
+
+        [[nodiscard]] bool operator==(const window_width_breakpoints&) const noexcept = default;
+    };
+
+    // 논리 폭을 등급으로 옮긴다.
+    //  - 폭이 유한하지 않으면 compact다.
+    //  - `expanded`가 `medium`보다 작으면 expanded는 서지 않는다 (경계가 뒤집힌 설정을 추측해 고치지 않는다).
+    [[nodiscard]] constexpr window_width_class classify_window_width(const float width, const window_width_breakpoints breakpoints = {}) noexcept
+    {
+        if (width >= breakpoints.expanded && breakpoints.expanded >= breakpoints.medium)
+            return window_width_class::expanded;
+        if (width >= breakpoints.medium)
+            return window_width_class::medium;
+        return window_width_class::compact;
+    }
+</script></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>이름</th><th>값</th><th>뜻·주의</th></tr></thead>
+            <tbody>
+              <tr><td><code>window_width_breakpoints</code></td><td>600 · 840</td><td>이 폭부터 그 등급이다. 논리 픽셀(Android의 dp)이다</td></tr>
+              <tr><td><code>classify_window_width(width, breakpoints)</code></td><td>—</td><td>숫자가 아닌 값과 −∞는 <code>compact</code>이고 <strong>+∞는 <code>expanded</code></strong>다. 헤더 주석은 "폭이 유한하지 않으면 compact"라 쓰지만 코드는 그렇게 가르지 않는다 (<code>layout_metrics.h:32</code>, <code>layout_metrics.h:36</code>, <code>window_metrics_tests.cpp:47-48</code>). <code>expanded</code>가 <code>medium</code>보다 작으면 <code>expanded</code>는 서지 않는다 (<code>window_metrics_tests.cpp:67-69</code>)</td></tr>
+              <tr><td><code>window_metrics::width_class</code></td><td><code>compact</code></td><td>host가 논리 폭(물리 폭 ÷ 배율)을 기본 경계로 매겨 보낸다. 배율이 유한하지 않거나 0 이하면 1로 센다 (<code>app_delegate.h:30-31</code>, <code>app_delegate.cpp:35-39</code>). 다른 경계를 쓰려면 앱이 <code>classify_window_width(폭 ÷ 배율, { .medium = …, .expanded = … })</code>로 다시 매긴다 (<code>window_metrics_tests.cpp:57-70</code>)</td></tr>
+              <tr><td><code>app_delegate::make_metrics_message</code></td><td>세 값짜리로 넘김</td><td>host가 부르는 것은 이 넓은 쪽이다. 기본 구현은 <code>make_window_metrics_message(width, height, scale)</code>로 넘기므로 폭 등급이 버려진다. 등급이 필요한 앱은 이것을 재정의한다 (<code>app_delegate.h:97-103</code>)</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <p><code>layout_metrics.h</code>는 요소가 아니다. 어느 한 컨테이너의 것이 아니라 여럿이 같은 식을 써야 하는 값과 순수 함수 — 창 폭 등급, 여백(<code>edge_insets</code>), 칸 안 정렬(<code>align_within</code>), 스크롤 다듬기(<code>clamp_scroll</code>) — 를 모은 곳이다 (<code>layout_metrics.h:4-8</code>). 식이 두 벌이 되면 어긋나기 때문이다. 나머지 둘은 쓰는 컨테이너의 설정에 있다. <code>align_within</code>은 <a class="xref" href="c-layer.html#config">레이어</a>, <code>clamp_scroll</code>은 <a class="xref" href="c-scroll-view.html#config">스크롤 뷰</a>다.</p>
+        </div>
       </section>
 
       <section class="sec" id="keyboard" data-tab="키보드·접근성">
@@ -517,10 +669,12 @@ TEST_CASE("Main alignment moves the free room to the middle or the end", "[ui][s
               <tr><td>Tab 순서</td><td>tree를 앞에서부터 걷는 순서다. 스택은 자식을 담은 순서로 내려간다. 보이지 않는 자식은 그 안까지 통째로 건너뛴다</td><td><code>ui_tree.cpp:403</code></td></tr>
               <tr><td>보조 기술의 역할</td><td>스택은 역할이 <code>none</code>이다. 접근 tree에서 접히고 자식이 그 자리로 올라온다. 자식이 누를 수 있고 이름이 있어야 버튼 따위로 읽힌다</td><td><code>accessibility.cpp:18</code>, <code>ui_element.cpp:706</code></td></tr>
               <tr><td>읽는 순서</td><td>담은 순서다. 가로 스택이면 왼쪽에서 오른쪽이다. 보이지 않는 자식은 읽히지 않는다</td><td><code>accessibility.cpp:18</code></td></tr>
+              <tr><td>루트 요소(<code>root_element</code>)</td><td>스택과 같다. 키도 역할(<code>none</code>)도 없고, Tab 순서와 읽는 순서는 담은 순서다</td><td><code>root_element.cpp:21-24</code>, <code>ui_element.cpp:706</code></td></tr>
             </tbody>
           </table>
         </div>
         <div class="prose">
+          <p>Tab 순서를 걷는 함수는 보이는지(<code>visible</code>)만 본다. 자르는 컨테이너 안에서 잘려 보이지 않는 자식도 순서에 든다 (<code>ui_tree.cpp:403-421</code>).</p>
           <p>Tab 순서와 읽는 순서를 바꾸려면 자식을 담는 순서를 바꾼다. 스택은 둘을 따로 정하는 설정을 갖지 않는다. 스택 자신에 이름을 달아 보조 기술이 읽게 하는 설정도 없다.</p>
         </div>
       </section>
@@ -536,6 +690,8 @@ TEST_CASE("Main alignment moves the free room to the middle or the end", "[ui][s
             <tbody>
               <tr><td>코드</td><td><code>stack_element.cpp</code>와 <code>flexible_lengths.h</code>에 <code>#if</code>가 없다. 플랫폼마다 다른 경로가 없다</td></tr>
               <tr><td>배율</td><td>길이는 논리 픽셀이고 arrange가 배율을 곱한다. 반올림이 없어서 배율 1.5나 1.25에서 소수 bounds가 그대로 나온다. 길이를 논리 픽셀로 적으므로 같은 값이 배율마다 같은 논리 결과가 된다 (<code>stack_element_tests.cpp:113</code>, <code>stack_element_tests.cpp:448</code>)</td></tr>
+              <tr><td>창 폭 등급</td><td>host가 논리 폭으로 매겨 <code>make_metrics_message</code>로 앱에 보낸다. Android가 보내는 창 크기(<code>window_metrics::width</code>)는 시스템 바·컷아웃을 뺀 안전 영역이라 그 폭으로 등급이 정해진다 (<code>app_delegate.h:23-26</code>). 네 플랫폼의 host가 모두 이 훅을 부르는 것을 코드로 읽었다 (<code>win32_window.cpp:1864</code>, <code>macos_app.mm:1995</code>, <code>ios_app.mm:1348</code>, <code>android_app.cpp:995</code>). 플랫폼마다 돌려 보지는 않았다</td></tr>
+              <tr><td>휴대폰 데모</td><td>Windows 실행 파일로도 빌드된다 (<code>examples/CMakeLists.txt:143-146</code>). 창 폭을 바꿔 한 판과 두 판의 두 꼴을 본다</td></tr>
               <tr><td>맞춤 길이</td><td>텍스트를 재는 측정기에서 나온다. 기본 측정기는 그리기와 같은 UI 폰트로 잰다 (<code>ui_element.h:789-791</code>). 플랫폼마다 같은 폰트가 쓰이는지는 코드에서 확인하지 못했다</td></tr>
               <tr><td>테스트</td><td><code>stack_element_tests.cpp</code>는 플랫폼을 모르는 core의 테스트 실행 파일에 있다 (<code>tests/CMakeLists.txt:1-9</code>). 다른 운영 체제에서 돌려 본 기록은 찾지 못했다</td></tr>
             </tbody>
@@ -554,7 +710,7 @@ TEST_CASE("Main alignment moves the free room to the middle or the end", "[ui][s
 
         <h3>맞춤으로 담은 자식이 보이지 않는다</h3>
         <dl class="fix">
-          <dt>원인</dt><dd>자식이 원하는 크기에 답하지 않아 길이가 0이다. 아이콘 버튼(<code>button_element</code>)과 한 줄 입력(<code>text_input_element</code>)은 <code>preferred_size</code>를 재정의하지 않는다. core 테스트라면 측정기가 비어 있어 텍스트 폭이 0일 수도 있다.</dd>
+          <dt>원인</dt><dd>자식이 원하는 크기에 답하지 않아 길이가 0이다. 아이콘 버튼(<code>button_element</code>)과 한 줄 입력(<code>text_input_element</code>)은 <code>preferred_size</code>를 재정의하지 않는다. 패널·랩·익스팬더·사이드바·띠·페이저·도킹·루트도 답하지 않는다. 답하는 레이아웃 컨테이너는 스택·그리드·레이어뿐이다 (<a class="xref" href="#overview">개요</a>). core 테스트라면 측정기가 비어 있어 텍스트 폭이 0일 수도 있다.</dd>
           <dt>해결</dt><dd>고정 길이로 담는다: <code class="free">row-&gt;add(std::move(button), 30.0f)</code>. 라벨의 높이는 <code>label_element::height_for</code>로 얻는다. 테스트에서는 측정기를 넣는다.</dd>
           <dt>확인</dt><dd>arrange 뒤 자식의 <code>bounds()</code> 폭과 높이가 0보다 크다.</dd>
         </dl>
@@ -610,9 +766,37 @@ TEST_CASE("Main alignment moves the free room to the middle or the end", "[ui][s
 
         <h3><code>nullptr</code>를 담았더니 그리다가 죽는다</h3>
         <dl class="fix">
-          <dt>원인</dt><dd>스택은 <code>nullptr</code> 자식을 거르지 않는다. 그리기가 자식을 역참조한다 (<code>ui_element.cpp:827-839</code>). 그리드와 레이어는 거른다.</dd>
+          <dt>원인</dt><dd>스택은 <code>nullptr</code> 자식을 거르지 않는다. 그리기가 자식을 역참조한다 (<code>ui_element.cpp:827-839</code>). 랩, 루트, 패널의 <code>set_content</code>, 띠의 <code>set_content</code>도 같다 (<code>wrap_element.cpp:12-15</code>, <code>root_element.cpp:11-14</code>, <code>panel_element.cpp:18-22</code>, <code>strip_element.cpp:15-19</code>). 그리드와 레이어는 거른다.</dd>
           <dt>해결</dt><dd>담기 전에 자식이 있는지 보고, 없으면 담지 않는다. 자리만 비우려면 <code>add_gap</code>을 쓴다.</dd>
           <dt>확인</dt><dd>스택의 <code>children()</code>에 빈 칸이 없다.</dd>
+        </dl>
+
+        <h3>루트 요소에 담았더니 자식이 사라진다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd><code>root_element::arrange</code>는 자기 bounds만 정하고 자식을 arrange하지 않는다. 자식을 arrange하지 않은 채 담고 <code>make_arranged_tree</code>로 감싸면 자식은 bounds가 0이라 그려지지도 눌리지도 않는다 (<code>root_element.cpp:16-19</code>, <code>ui_tree.cpp:186-191</code>, <code>ui_tree.h:101-105</code>). 코드로 읽은 결론이고 테스트가 잠그지는 않았다.</dd>
+          <dt>해결</dt><dd>가지마다 <code>arrange</code>를 부른 뒤 <code>add</code>하고 tree는 <code>ui_tree</code> 생성자로 감싼다. 가지가 하나뿐이고 그 컨테이너가 전부 배치하면 그것을 뿌리로 두고 <code>make_arranged_tree</code>를 쓴다 (<code>ui_tree.h:311-316</code>).</dd>
+          <dt>확인</dt><dd>게시한 tree의 <code>unarranged()</code>가 비어 있다. 빠뜨린 배치는 어느 쪽 조립이든 이 목록이 드러낸다 (<code>ui_tree.cpp:545-546</code>).</dd>
+        </dl>
+
+        <h3>폭 등급이 앱 메시지로 오지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>delegate가 세 값짜리 <code>make_window_metrics_message(width, height, scale)</code>만 재정의했다. host가 부르는 것은 <code>make_metrics_message(window_metrics)</code>이고, 기본 구현이 그것을 세 값짜리로 넘기면서 등급을 버린다 (<code>app_delegate.h:97-103</code>).</dd>
+          <dt>해결</dt><dd><code>make_metrics_message</code>를 재정의해 <code>metrics.width_class</code>를 앱 메시지에 싣는다. 세 값짜리만 넓힌 앱은 그대로 돈다 (<code>window_metrics_tests.cpp:84-103</code>).</dd>
+          <dt>확인</dt><dd>그 메시지를 받은 <code>handle</code>이 창 폭을 바꿀 때 등급이 바뀐 값을 본다.</dd>
+        </dl>
+
+        <h3>폭이 무한대일 때 등급이 헤더 주석과 다르다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd><code>classify_window_width</code>의 헤더 주석은 "폭이 유한하지 않으면 compact"라 쓴다. 코드는 <code>width &gt;= expanded</code>를 먼저 본다. 그래서 +∞는 <code>expanded</code>이고, 숫자가 아닌 값과 −∞만 <code>compact</code>다 (<code>layout_metrics.h:32</code>, <code>layout_metrics.h:36</code>).</dd>
+          <dt>해결</dt><dd>코드와 테스트가 정본이다 (<code>window_metrics_tests.cpp:47-48</code>). 앱이 경계를 바꿔 직접 매길 때 배율이 0이면 폭 ÷ 배율이 +∞가 되어 expanded가 선다. <code>make_window_metrics</code>처럼 배율이 유한하지 않거나 0 이하면 1로 센다 (<code>app_delegate.cpp:37</code>).</dd>
+          <dt>확인</dt><dd><code>classify_window_width</code>에 넘기는 폭이 유한한 값이다.</dd>
+        </dl>
+
+        <h3>설계 문서의 하한 규칙이 코드와 다르다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd><code>docs/stack-expressiveness-design.md:213</code>의 불변식이 아직 "유연 minimum은 다른 항목을 재분배하지 않고 overflow를 만든다"고 적는다. 그 규칙은 바뀌었다. 하한에 걸린 항목의 부족분은 다른 유연 항목의 몫에서 나온다 (<code>stack_element.h:75-82</code>, <code>stack_element_tests.cpp:424-447</code>).</dd>
+          <dt>해결</dt><dd>헤더 주석과 테스트를 따른다. 하한들의 합이 남는 자리를 넘을 때만 스택과 그리드가 넘친다.</dd>
+          <dt>확인</dt><dd>폭 300에 <code>{ weight 1, minimum 160 }</code>과 <code>{ weight 1 }</code>을 담으면 160과 140이다 (<code>stack_element_tests.cpp:424-447</code>).</dd>
         </dl>
 
         <h3 id="faq">자주 묻는 질문</h3>
@@ -625,6 +809,8 @@ TEST_CASE("Main alignment moves the free room to the middle or the end", "[ui][s
           <details class="faq"><summary>유연 항목의 상한에 걸리면 남는 자리는 어디로 가나?</summary><div class="faq-a"><p class="faq-short">아직 걸리지 않은 유연 항목이 비율대로 나눠 갖는다.</p><p>모두 걸렸으면 남는 자리가 되어 <code>main_alignment</code>가 앞뒤에 둔다.</p></div></details>
           <details class="faq"><summary>스택으로 넘치는 내용을 스크롤하게 할 수 있나?</summary><div class="faq-a"><p class="faq-short">스택은 흘리지 않는다. 흘리는 컨테이너의 내용으로 담는다.</p><p>세로는 <a class="xref" href="c-scroll-view.html#overview">스크롤 뷰</a>, 가로는 <a class="xref" href="c-horizontal-scroll.html#overview">가로 스크롤 뷰</a>다.</p></div></details>
           <details class="faq"><summary>폼의 라벨 열을 줄마다 맞추려면?</summary><div class="faq-a"><p class="faq-short">스택이 아니라 그리드를 쓴다.</p><p>가로 스택 여러 줄은 줄끼리 열 폭을 맞추지 않는다. 라벨 열을 맞춤으로 둔 그리드가 가장 긴 라벨에 열 폭을 맞춘다 (<a class="xref" href="c-grid.html#overview">그리드</a>).</p></div></details>
+          <details class="faq"><summary><code>root_element</code>와 스택 중 무엇을 뿌리로 쓰나?</summary><div class="faq-a"><p class="faq-short">가지를 따로 arrange해 겹치지 않게 쌓으면 루트, 그릇 하나가 전부 arrange하면 스택이다.</p><p>루트는 가지마다 arrange해 담고 <code>ui_tree</code> 생성자로 감싼다. 스택 뿌리는 <code>make_arranged_tree</code> 한 줄이다. caption·본문·오버레이를 한 창에 쌓는 화면은 루트가 맞다 (<a class="xref" href="#config">설정</a>).</p></div></details>
+          <details class="faq"><summary>좁은 창은 한 판, 넓은 창은 두 판으로 하려면?</summary><div class="faq-a"><p class="faq-short"><code>window_metrics::width_class != compact</code>로 가른다. 기본 경계는 논리 폭 600이다.</p><p>다른 경계는 <code>classify_window_width(폭 ÷ 배율, { .medium = …, .expanded = … })</code>로 다시 매긴다. 등급이 앱에 오려면 delegate가 <code>make_metrics_message</code>를 재정의해야 한다 (<a class="xref" href="#overview">개요</a>의 실습).</p></div></details>
         </div>
       </section>
 
@@ -642,21 +828,59 @@ TEST_CASE("Main alignment moves the free room to the middle or the end", "[ui][s
           <li><a class="xref" href="c-scroll-view.html#overview">스크롤 뷰</a> · <a class="xref" href="c-horizontal-scroll.html#overview">가로 스크롤 뷰</a> — 넘치는 내용을 자르고 흘린다.</li>
           <li><a class="xref" href="c-splitter.html#overview">스플리터</a> · <a class="xref" href="c-sidebar.html#overview">사이드바</a> · <a class="xref" href="c-expander.html#overview">익스팬더</a> — 스택 칸 길이를 앱 상태로 바꾸는 컨테이너들이다.</li>
           <li><a class="xref" href="c-label.html#overview">레이블</a> · <a class="xref" href="c-button.html#overview">버튼</a> — 맞춤 항목으로 담기 좋은 자식. 원하는 크기에 답한다.</li>
+          <li><a class="xref" href="c-page-transition.html#overview">페이지 전환</a> — 화면을 바꿀 때 밀고 옅어지는 전환. 스택은 자리만 나눈다.</li>
         </ul></div>
-        <h3>조리법</h3>
-        <div class="prose"><ul>
-          <li><a class="xref" href="containers.html#build-skeleton">화면 뼈대: 스택 안의 스택</a></li>
-          <li><a class="xref" href="containers.html#build-toolbar">툴바: 맞춤 항목·유연 간격·겹친 배지</a></li>
-          <li><a class="xref" href="containers.html#build-strip-toolbar">넘침 버튼이 붙은 도구 띠</a></li>
-          <li><a class="xref" href="containers.html#build-width">창 폭 등급으로 한 판과 두 판 고르기</a></li>
-        </ul></div>
+        <!-- auto:guides — tools/gen_pages.py가 guides.json에서 채운다. 손으로 고치지 않는다. -->
+        <h3>가이드</h3>
+        <ul class="hub-list">
+          <li><a href="g-containers-skeleton.html"><span class="hub-t">스택 안의 스택으로 화면 뼈대 만들기</span><span class="hub-d">머리 줄·본문·양식을 쌓는 화면 뼈대를 스택으로 짓는다. 저장소 판에 하한과 상한을 준다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-containers-toolbar.html"><span class="hub-t">제목은 왼쪽, 버튼은 오른쪽인 툴바 만들기</span><span class="hub-d">제목은 왼쪽, 버튼은 오른쪽 끝인 툴바를 짓고 버튼 모서리에 개수 배지를 겹친다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-containers-strip.html"><span class="hub-t">가로로 흐르는 띠(strip) 만들기</span><span class="hub-d">넘치는 한 줄을 옆으로 흐르게 하고, 흘린 양을 앱 상태로 들고 다듬는다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-containers-strip-toolbar.html"><span class="hub-t">넘침 버튼이 붙은 도구 띠 만들기</span><span class="hub-d">흐르는 도구 띠 오른쪽에 고정 폭 넘침 버튼을 붙이고, 흘린 양을 다듬는다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-containers-cards.html"><span class="hub-t">열 수를 앱이 고르는 카드 격자 만들기</span><span class="hub-d">폭에 따라 열 수를 고르는 눌리는 카드 격자를 짓고, 격자의 높이를 센다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-containers-layer.html"><span class="hub-t">본문 위에 판과 오버레이 겹치기</span><span class="hub-d">본문 위에 판을 띄우고, 토스트와 티칭 팁을 창 전체 오버레이로 겹친다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-containers-panel.html"><span class="hub-t">카드 바탕(panel) 만들기</span><span class="hub-d">팔레트 역할로 바탕을 고른 카드 상자를 짓고, 안쪽 여백과 높이를 준다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-containers-group.html"><span class="hub-t">접이식 섹션(group) 만들기</span><span class="hub-d">제목 줄을 눌러 접고 펴는 섹션을 짓고, 접힘을 절대 메시지로 받는다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-containers-root.html"><span class="hub-t">최상위 root 조립하기</span><span class="hub-d">창 전체의 root에 캡션·앱 바·본문·오버레이를 각자 arrange해 담는다. 담은 뒤 ui_tree로 감싸 frame에 싣는다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-containers-side-panel.html"><span class="hub-t">접는 사이드바 만들기</span><span class="hub-d">토글과 폭 핸들이 있는 사이드바를 세운다. 접힘과 폭은 앱 상태로 들고, 폭은 놓을 때 한 번 저장한다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-containers-split.html"><span class="hub-t">위아래로 나눈 두 판 만들기</span><span class="hub-d">두 판 사이에 핸들을 세워 위아래로 나눈 자리를 옮긴다. 아래 판의 높이는 앱 상태이고 frame에서 다듬는다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-containers-split-row.html"><span class="hub-t">좌우로 나눈 두 판 만들기</span><span class="hub-d">핸들을 드래그해 좌우 두 판의 폭을 바꾼다. 범위는 handle에서 다듬고, 손을 뗄 때 폭을 저장한다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-containers-width.html"><span class="hub-t">창 폭 등급으로 한 판·두 판 고르기</span><span class="hub-d">창 폭 등급을 받아 좁은 창은 한 판, 넓은 창은 두 판으로 짓는다. 등급은 host가 매기고 판은 앱이 고른다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-containers-width-custom.html"><span class="hub-t">창 폭 등급 경계 바꾸기</span><span class="hub-d">기본 경계 대신 앱이 고른 경계로 등급을 다시 매긴다. 등급마다 한 판·두 판·세 판을 짓는다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-containers-dock-layout.html"><span class="hub-t">도킹 레이아웃 만들기</span><span class="hub-d">패널을 탭 그룹·분할·떠 있는 패널로 도킹한다. 레이아웃은 앱 상태 값 하나이고 명령은 순수 함수로 적용한다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-containers-pager.html"><span class="hub-t">넘기는 페이지 만들기</span><span class="hub-d">쓸어 넘기는 페이저와 이전·다음 버튼을 세운다. 장 위치는 앱 상태이고 명령은 순수 함수로 적용한다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-scrolling-follow.html"><span class="hub-t">끝을 따라가는 로그 창 만들기</span><span class="hub-d">새 줄이 와도 맨 아래에 붙어 있는 로그 창을 만든다. 위로 올라가 읽으면 따라가기를 끈다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-scrolling-pair.html"><span class="hub-t">스크롤바를 왼쪽에 둔 창 만들기</span><span class="hub-d">스크롤바를 창 왼쪽에 둔다. 창과 스크롤바를 손으로 나란히 놓고 높이와 메시지를 맞춘다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-choices-labelless.html"><span class="hub-t">라벨이 칸 밖에 있는 체크 만들기</span><span class="hub-d">라벨을 비우고 tooltip으로 이름을 줘 컨트롤만 그린다. 테이블 칸처럼 라벨이 밖에 있을 때 쓴다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-choices-radio.html"><span class="hub-t">라디오 그룹 만들기</span><span class="hub-d">서로 배타적인 선택지를 세로 라디오 행으로 보이고 고른 값을 앱 상태에 잇는다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-values-slider.html"><span class="hub-t">슬라이더와 프로그레스 바 만들기</span><span class="hub-d">슬라이더로 앱 상태의 값을 바꾸고 프로그레스 바로 같은 값을 보인다. 범위는 앱이 자른다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-values-number-signed.html"><span class="hub-t">소수·음수 숫자 칸 만들기</span><span class="hub-d">소수 한 자리와 음수 범위를 받는 숫자 칸을 만든다. 오류는 저장을 누른 뒤에만 보인다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-values-progress.html"><span class="hub-t">프로그레스 바와 스피너 만들기</span><span class="hub-d">값을 알면 프로그레스 바, 모르면 스피너로 바꿔 끼운다. 둘 다 표시 전용이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-pickers-date-time.html"><span class="hub-t">날짜 칸과 타임 피커를 한 줄에 놓기</span><span class="hub-d">날짜 칸 곁에 타임 피커를 놓아 날짜와 시각을 한 줄에서 받는다. 두 값은 따로 든다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-text-display-label.html"><span class="hub-t">레이블 만들기</span><span class="hub-d">텍스트 한 줄을 레이블로 보이고 굵기·접기·말줄임·바탕을 더한다. 칸 높이도 미리 잰다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-text-display-markdown.html"><span class="hub-t">마크다운 본문과 툴팁 만들기</span><span class="hub-d">서식 있는 본문을 마크다운으로 보이고 링크 누름을 앱 메시지로 받는다. 같은 설정을 툴팁에도 단다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-text-display-icons.html"><span class="hub-t">아이콘·배지·브레드크럼 만들기</span><span class="hub-d">행 끝 아이콘, 상태 배지, 파일 관리자의 경로 바를 만든다. 경로 바는 눌림을 앱 메시지로 낸다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-lists-flat.html"><span class="hub-t">평평한 리스트 만들기</span><span class="hub-d">아이콘과 이름이 있는 행을 줄 세운 리스트를 만든다. 고른 행은 앱이 키로 들고 눌렀을 때 메시지로 바꾼다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-lists-tree.html"><span class="hub-t">작은 트리 뷰 만들기</span><span class="hub-d">폴더 몇 개짜리 고정 트리를 리스트에 그린다. 앱이 펼친 키 집합을 들고 보이는 줄만 펴서 넘긴다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-lists-grouped.html"><span class="hub-t">그룹 머리행이 있는 리스트 만들기</span><span class="hub-d">스크롤 중에도 그룹 머리행이 창 위에 붙는 리스트를 만든다. 그룹 높이는 앱이 알린다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-tabs-basic.html"><span class="hub-t">탭 바 만들기</span><span class="hub-d">탭을 고르고 닫고 길게 눌러 메뉴를 연다. 고른 탭·순서·스크롤 값은 앱 상태다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-tabs-pages.html"><span class="hub-t">탭과 페이지를 화면 전환으로 잇기</span><span class="hub-d">고른 탭에 맞는 페이지를 짓고 탭이 바뀔 때 밀기 전환을 시작한다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-popups-tooltip.html"><span class="hub-t">문자열·마크다운·직접 짠 내용 툴팁 만들기</span><span class="hub-d">요소에 문자열, 마크다운, 직접 짠 tree를 툴팁으로 단다. 링크는 앱 액션으로 받는다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-dialogs-modal.html"><span class="hub-t">내용을 직접 짓는 다이얼로그 만들기</span><span class="hub-d">입력 칸이나 Enter로 하는 일이 든 다이얼로그를 직접 짓는다. host가 막기·가둠·Esc를 맡는다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-dialogs-sheet-kinds.html"><span class="hub-t">옆 시트·서랍 만들고 놓은 속도로 이어 가기</span><span class="hub-d">옆 시트·서랍·적응형 시트를 한 설정으로 짓고, 놓은 속도에서 스프링으로 이어 멈추게 한다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-notifications-toast.html"><span class="hub-t">사라지는 토스트 만들기</span><span class="hub-d">버튼을 누르면 3초 뒤 사라지는 토스트가 뜬다. 목록과 만료는 앱이 들고 라이브러리는 흐려지게 그리기만 한다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-notifications-undo.html"><span class="hub-t">실행 취소 토스트 만들기</span><span class="hub-d">계속 남는 토스트에 실행 취소 버튼을 단다. 한 번 누르면 토스트를 지우고 확인 토스트를 띄운다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-notifications-info-bar.html"><span class="hub-t">인포 바 만들기</span><span class="hub-d">닫을 때까지 남는 인포 바를 세운다. 열림은 앱 상태가 들고 높이는 폭에서 재서 담는다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-media-image.html"><span class="hub-t">이미지 읽어 그리기</span><span class="hub-d">이미지를 한 번 읽어 앱 상태에 두고 frame마다 칸에 맞춰 그린다. 파일·바이트·worker·HTTP로 읽는다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+        <!-- /auto:guides -->
         <h3>개념</h3>
         <div class="prose"><ul>
           <li><a class="xref" href="layout.html#s3">arrange 계약</a> — 부모가 slot을 주고 자식이 bounds를 확정한다.</li>
           <li><a class="xref" href="layout.html#s2">두 가지 픽셀</a> — 논리 픽셀과 물리 픽셀, 배율.</li>
           <li><a class="xref" href="layout.html#s4">stack 실험장</a> · <a class="xref" href="layout.html#s5">stack 읽기</a> · <a class="xref" href="layout.html#s6">비율 분배</a> — 하한·상한이 몫을 다시 나누는 걸음.</li>
           <li><a class="xref" href="layout.html#s7">이름 붙은 필드가 막은 버그</a> — <code>stack_item</code>이 생긴 이유.</li>
-          <li><a class="xref" href="layout.html#s8">컨테이너 지도</a> · <a class="xref" href="containers.html#overview">레이아웃 컨테이너 개요</a> — 자르는가, 흘리는가로 고른다.</li>
+          <li><a class="xref" href="layout.html#s8">컨테이너 지도</a> — 자르는가, 흘리는가로 고른다.</li>
           <li><a class="xref" href="ui-tree.html">불변 UI tree</a> — frame마다 다시 짓는 tree, Tab 순서.</li>
         </ul></div>
       </section>
@@ -673,6 +897,10 @@ TEST_CASE("Main alignment moves the free room to the middle or the end", "[ui][s
             <div class="hdr-syms"><a href="api.html#window-width-class" title="열거형"><span class="kb e">E</span>window_width_class</a><a href="api.html#window-width-breakpoints" title="구조체"><span class="kb t">S</span>window_width_breakpoints</a><a href="api.html#classify-window-width" title="함수"><span class="kb f">f</span>classify_window_width</a><a href="api.html#edge-insets" title="구조체"><span class="kb t">S</span>edge_insets</a><a href="api.html#layout-alignment" title="열거형"><span class="kb e">E</span>layout_alignment</a><a href="api.html#align-within" title="함수"><span class="kb f">f</span>align_within</a><a href="api.html#scroll-edges" title="구조체"><span class="kb t">S</span>scroll_edges</a><a href="api.html#clamp-scroll" title="함수"><span class="kb f">f</span>clamp_scroll</a><a href="api.html#scroll-delta-to-reveal" title="함수"><span class="kb f">f</span>scroll_delta_to_reveal</a></div>
           </div>
           <div class="hdr">
+            <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/root_element.h" target="_blank" rel="noopener">include/luil/ui/root_element.h</a><span class="n">최상위 기호 1</span></div>
+            <div class="hdr-syms"><a href="api.html#root-element" title="클래스"><span class="kb t">C</span>root_element</a></div>
+          </div>
+          <div class="hdr">
             <div class="hdr-head"><a class="path" href="https://github.com/yuldK/luil/blob/103a58da35804b41c86f4942775a71ada8540992/include/luil/ui/stack_element.h" target="_blank" rel="noopener">include/luil/ui/stack_element.h</a><span class="n">최상위 기호 6</span></div>
             <div class="hdr-syms"><a href="api.html#stack-direction" title="열거형"><span class="kb e">E</span>stack_direction</a><a href="api.html#stack-alignment" title="열거형"><span class="kb e">E</span>stack_alignment</a><a href="api.html#stack-main-alignment" title="열거형"><span class="kb e">E</span>stack_main_alignment</a><a href="api.html#stack-config" title="구조체"><span class="kb t">S</span>stack_config</a><a href="api.html#stack-item" title="구조체"><span class="kb t">S</span>stack_item</a><a href="api.html#stack-element" title="클래스"><span class="kb t">C</span>stack_element</a></div>
           </div>
@@ -686,5 +914,10 @@ TEST_CASE("Main alignment moves the free room to the middle or the end", "[ui][s
 <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
 <script src="assets/catalog.js"></script>
 <script src="assets/manual.js"></script>
+<script src="assets/containermodel.js"></script>
+<script src="assets/containers-lab.js"></script>
+<script>
+  LuilContainersLab.width(document.getElementById("wc-lab"));
+</script>
 </body>
 </html>

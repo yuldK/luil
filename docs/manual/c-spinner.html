@@ -436,14 +436,18 @@ namespace sample {
           <li><a class="xref" href="c-tab.html">탭</a> — 탭의 진행 중 표시(<code>tab_indicator_kind::busy</code>)는 같은 도는 규칙으로 탭 바가 그린다.</li>
           <li><a class="xref" href="c-taskbar.html">작업 표시줄</a> — 작업 표시줄 버튼의 "진행 불확정" 상태다.</li>
         </ul></div>
-        <h3>조리법</h3>
-        <div class="prose"><ul>
-          <li><a class="xref" href="values.html#build-percent">0..100 슬라이더, 진행률, 스피너</a></li>
-          <li><a class="xref" href="values.html#build-progress">값을 알면 진행률, 모르면 스피너</a></li>
-        </ul></div>
+        <!-- auto:guides — tools/gen_pages.py가 guides.json에서 채운다. 손으로 고치지 않는다. -->
+        <h3>가이드</h3>
+        <ul class="hub-list">
+          <li><a href="g-values-percent.html"><span class="hub-t">0..100 슬라이더와 진행 표시 만들기</span><span class="hub-d">0..100 슬라이더에 프로그레스 바와 스피너를 붙인다. 델타와 절대 값을 한 메시지로 받아 한 번에 자른다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-values-progress.html"><span class="hub-t">프로그레스 바와 스피너 만들기</span><span class="hub-d">값을 알면 프로그레스 바, 모르면 스피너로 바꿔 끼운다. 둘 다 표시 전용이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-lists-lazy.html"><span class="hub-t">트리 뷰의 자식을 지연 로딩하기</span><span class="hub-d">펼칠 때 자식을 불러오는 트리를 가상 리스트로 만든다. 불러오는 중·실패 줄과 ←/→ 키가 서고 늦은 결과는 버려진다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-popups-combo.html"><span class="hub-t">늦게 오는 후보로 콤보 박스 만들기</span><span class="hub-d">치면 후보를 묻고 늦게 온 옛 답은 token으로 버리는 편집형 콤보를 만든다. 후보와 열림은 앱 상태다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+        <!-- /auto:guides -->
         <h3>개념</h3>
         <div class="prose"><ul>
-          <li><a class="xref" href="values.html#concepts">값은 앱이, 제스처는 메시지로</a> — 값을 아는 진행과 모르는 진행.</li>
+          <li><a class="xref" href="c-slider.html#overview">값은 앱이, 제스처는 메시지로</a> — 값을 아는 진행과 모르는 진행.</li>
           <li><a class="xref" href="motion.html">애니메이션</a> — 움직임 줄이기와 시간이 흐르는 표시의 규칙.</li>
           <li><a class="xref" href="accessibility.html">접근성</a> — 역할 <code>progress</code>의 플랫폼별 대응.</li>
         </ul></div>

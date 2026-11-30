@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="assets/manual.css">
 <script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
 <style>
-  /* 실습 공통: 상태판과 기록 — dialogs.html의 실습과 같은 스타일이다 */
+  /* 실습 공통: 상태판과 기록 */
   .dl-grid { display: grid; gap: 14px; }
   @media (min-width: 1100px) { .dl-grid { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); align-items: start; } }
   .dl-side, .dl-panel { display: grid; gap: 10px; min-width: 0; align-content: start; }
@@ -467,7 +467,7 @@ TEST_CASE("Side sheets and drawers take the edge and leave room behind", "[ui][s
             <li><code>sheet_release::velocity</code>는 <strong>높아지는 쪽이 양수</strong>다. 아래로 드래그해 놓으면 음수다. <code>settle_sheet</code>의 <code>velocity</code>(아래가 양수)와 부호가 반대다.</li>
             <li>도는 중에 다시 드래그하면 지금 드래그하는 양에서 이어 드래그하고 스프링을 거둔다. 셸은 스프링의 다음 시각을 <code>next_tick</code>에 더해 frame을 이어 부른다.</li>
           </ul>
-          <p>전체 코드(<code>handle</code>, 옆 시트로 바뀔 때 거두기, 움직임 줄이기)는 <a class="xref" href="dialogs.html#build-sheet-kinds">옆 시트·서랍·적응형</a>에, 스프링 자체는 <a class="xref" href="motion.html#s5">재목표와 놓기</a>에 있다.</p>
+          <p>전체 코드(<code>handle</code>, 옆 시트로 바뀔 때 거두기, 움직임 줄이기)는 <a class="xref" href="g-dialogs-sheet-kinds.html">옆 시트·서랍 만들고 놓은 속도로 이어 가기</a>에, 스프링 자체는 <a class="xref" href="motion.html#s5">재목표와 놓기</a>에 있다.</p>
         </div>
 
         <h3 id="usage-list">시트 안에 스크롤 목록 넣기</h3>
@@ -694,7 +694,7 @@ TEST_CASE("A non modal sheet leaves the screen behind usable", "[ui][sheet]")
               <tr><td>Esc (modal)</td><td><code>dismiss(sheet_dismiss_reason::escape)</code></td><td>tree에서 뺀다</td></tr>
               <tr><td>뒤로 가기</td><td>host는 내지 않는다. 앱이 <code>frame-&gt;back</code>에 <code>dismiss(sheet_dismiss_reason::back)</code>과 같은 메시지를 싣는다</td><td>tree에서 뺀다</td></tr>
               <tr><td>핸들 드래그 (터치·펜·마우스, 누르는 즉시)</td><td>이동마다 <code>drag(delta)</code>. 논리 픽셀, 아래가 양수, 0이면 내지 않는다</td><td><code>drag_offset</code>에 더한다</td></tr>
-              <tr><td>시트 몸 드래그 (터치만)</td><td>같은 <code>drag(delta)</code>. 놓을 때 마지막 이동도 셈에 넣는다</td><td>같다</td></tr>
+              <tr><td>시트 몸 드래그 (터치만)</td><td>같은 <code>drag(delta)</code>. 손을 뗄 때 마지막 이동도 <code>drag</code>로 먼저 나가고, 놓은 자리의 셈에도 더해진다 (<code>ui_interaction.cpp</code> 2213~2225줄)</td><td>같다</td></tr>
               <tr><td>놓기</td><td><code>release</code>가 있으면 <code>release(sheet_release)</code> 하나. 없으면 닫는 쪽이고 <code>dismiss</code>가 있으면 <code>dismiss(drag)</code>, 아니면 <code>settle(detent)</code></td><td>멈춤점을 넣고 <code>drag_offset = 0</code>, 또는 닫는다</td></tr>
               <tr><td>접촉 취소 · 입력 유실</td><td>놓기와 같다. 속도는 0이라 가장 가까운 자리다</td><td>같다</td></tr>
               <tr><td>회전 · 크기 변경</td><td>메시지 없음. 넓으면 옆 시트로 선다</td><td>옆 시트가 되면 드래그하던 양과 스프링을 거둔다</td></tr>
@@ -802,7 +802,7 @@ TEST_CASE("A modal sheet traps the focus and reports the scrim and Esc", "[ui][s
             </tbody>
           </table>
         </div>
-        <div class="prose"><p>위 표는 코드와 <a class="xref" href="dialogs.html#platforms">다이얼로그와 시트의 플랫폼 차이</a>에서 옮긴 것이다. 각 기기에서 직접 돌려 확인하지는 않았다.</p></div>
+        <div class="prose"><p>위 표는 코드를 읽은 것이다. scrim·Esc·접근성 역할의 차이는 <a class="xref" href="c-dialog.html#platforms">다이얼로그의 플랫폼</a>과 같다. 각 기기에서 직접 돌려 확인하지는 않았다.</p></div>
       </section>
 
       <section class="sec" id="troubleshooting" data-tab="문제 해결">
@@ -900,11 +900,13 @@ TEST_CASE("A modal sheet traps the focus and reports the scrim and Esc", "[ui][s
           <li><a href="c-popup.html"><span class="hub-t">팝업</span><span class="hub-d">별도 표면에 뜨고 표면 크기가 바뀌면 닫히는 판이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
           <li><a href="c-scroll-view.html"><span class="hub-t">스크롤 뷰</span><span class="hub-d">시트 안 목록의 <code>scroll_source</code>와 넘겨받기다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
         </ul>
-        <h3>조리법</h3>
+        <!-- auto:guides — tools/gen_pages.py가 guides.json에서 채운다. 손으로 고치지 않는다. -->
+        <h3>가이드</h3>
         <ul class="hub-list">
-          <li><a href="dialogs.html#build-sheet"><span class="hub-t">아래 시트 (멈춤점·드래그·닫기)</span><span class="hub-d">이 문서의 완성 예와 놓기 테스트의 원래 자리다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
-          <li><a href="dialogs.html#build-sheet-kinds"><span class="hub-t">옆 시트·서랍·적응형, 놓은 속도로 이어 움직이기</span><span class="hub-d">모바일 데모 시트 페이지의 전체 코드다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-dialogs-sheet.html"><span class="hub-t">아래 시트 만들기</span><span class="hub-d">반·전체 높이에 멈추고 드래그해 닫는 아래 시트를 띄운다. 열림·멈춤점은 앱이 든다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-dialogs-sheet-kinds.html"><span class="hub-t">옆 시트·서랍 만들고 놓은 속도로 이어 가기</span><span class="hub-d">옆 시트·서랍·적응형 시트를 한 설정으로 짓고, 놓은 속도에서 스프링으로 이어 멈추게 한다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
         </ul>
+        <!-- /auto:guides -->
         <h3>개념</h3>
         <ul class="hub-list">
           <li><a href="motion.html#s5"><span class="hub-t">재목표와 놓기</span><span class="hub-d">놓은 속도에서 이어 가는 스프링이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>

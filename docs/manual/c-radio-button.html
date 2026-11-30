@@ -370,7 +370,7 @@ struct size_option
         }
 </script></div>
         <div class="prose">
-          <p>slot을 키워도 라디오의 bounds 높이는 <code>height_for</code>로 고정이다. 큰 slot에 담아도 위쪽 24 논리 픽셀만 element이고 나머지는 비어 있다 (<code>check_element.cpp:125</code>). 손가락 판정 영역을 넓히는 장치는 없다.</p>
+          <p>줄 높이와 표시 폭은 정적 함수가 답한다. 라디오는 <code>check_element::height_for</code>가 24, <code>check_element::indicator_width_for</code>가 14다 (<code>check_element.cpp:113</code>, <code>check_element.cpp:118</code>). slot을 키워도 라디오의 bounds 높이는 <code>height_for</code>로 고정이다. 큰 slot에 담아도 위쪽 24 논리 픽셀만 element이고 나머지는 비어 있다 (<code>check_element.cpp:125</code>). 손가락 판정 영역을 넓히는 장치는 없다.</p>
         </div>
 
         <h3 id="config-common">공통 설정 (<code>ui_element</code>)</h3>
@@ -625,12 +625,17 @@ struct size_option
           <li><a href="c-chip.html"><span class="hub-t">칩</span><span class="hub-d">여럿을 함께 켜는 알약 줄이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
           <li><a href="c-stack.html"><span class="hub-t">스택</span><span class="hub-d">라디오를 세로나 가로로 담는 레이아웃이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
         </ul>
-        <h3>조리법</h3>
+        <!-- auto:guides — tools/gen_pages.py가 guides.json에서 채운다. 손으로 고치지 않는다. -->
+        <h3>가이드</h3>
         <ul class="hub-list">
-          <li><a href="choices.html#build-checks"><span class="hub-t">체크박스·라디오·스위치 낱개</span><span class="hub-d">같은 element를 <code>style</code>만 바꿔 쓰는 전체 순서다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
-          <li><a href="choices.html#build-labelless"><span class="hub-t">라벨 없는 체크</span><span class="hub-d">라벨이 칸 밖에 있을 때 이름과 툴팁을 주는 법이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
-          <li><a href="choices.html#build-radio"><span class="hub-t">라디오 그룹 만들기</span><span class="hub-d">선택지 여럿이면 이 조리법을 쓴다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-choices-checks.html"><span class="hub-t">체크박스·라디오·스위치 만들기</span><span class="hub-d">켜짐을 앱이 들고 체크박스·라디오·스위치로 그린다. 누르면 앱이 그 값을 뒤집는다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
         </ul>
+        <!-- /auto:guides -->
+        <h3>함께 볼 것</h3>
+        <div class="prose"><ul>
+          <li><a class="xref" href="g-choices-labelless.html">라벨이 칸 밖에 있는 체크 만들기</a></li>
+          <li><a class="xref" href="g-choices-radio.html">라디오 그룹 만들기</a></li>
+        </ul></div>
         <h3>개념</h3>
         <ul class="hub-list">
           <li><a href="input.html#s7"><span class="hub-t">포커스의 규칙</span><span class="hub-d">Tab 자리와 포커스 그룹이다. 낱개 라디오가 그룹이 아닌 이유다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>

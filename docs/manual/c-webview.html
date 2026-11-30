@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="assets/manual.css">
 <script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
 <style>
-  /* 웹뷰 층 그림 — 위에서 아래로 (media.html과 같은 꼴) */
+  /* 웹뷰 층 그림 — 위에서 아래로 */
   .layers { display: grid; gap: 6px; max-width: 560px; margin: 10px 0; }
   .layers > div { display: grid; grid-template-columns: 8em minmax(0, 1fr); gap: 10px; align-items: baseline; border: 1px solid var(--line-2); border-radius: var(--r-row); padding: 8px 12px; background: var(--panel); font-size: var(--fs-sm); }
   .layers > div.web { border-style: dashed; background: var(--accent-wash); }
@@ -122,6 +122,7 @@
           <ul>
             <li><strong>가림 판정은 다섯 점이다.</strong> 자리표의 가운데와 안쪽 1 물리 픽셀의 네 모서리를 hit test한다. 하나라도 다른 element가 답하면 가려진 것이다. 판정은 "전부 아니면 전무"라, 토스트가 모서리만 덮어도 아래층은 구멍을 통째로 닫는다.</li>
             <li>같은 id에서 층만 바꾸면 페이지를 유지한 채 부모 visual만 바꾼다 (Windows).</li>
+            <li>Windows의 스왑체인은 premultiplied 알파라서 구멍(알파 0)이 합성에서 뜻을 갖는다. 구멍이 있는 frame은 Direct3D 렌더러가 LCD 서브픽셀 글자를 끈다. 알파 0 바탕에 채널별 커버리지가 섞이면 경계에 잘못된 색이 생기기 때문이다 (<code>direct3d_skia_renderer.cpp:239</code>).</li>
             <li>macOS·iOS의 WKWebView는 Skia view의 형제 view다. 층은 같은 뜻이지만 합성 tree가 아니다.</li>
             <li>구멍이 그리기에서 어떻게 나는지, 왜 다 그린 뒤에 비우는지는 <a class="xref" href="rendering.html#s2">층 순서와 웹뷰 구멍</a>에 있다.</li>
           </ul>
@@ -337,7 +338,7 @@ if (hub) {
             <li>페이지가 보내는 메시지는 하나에 256 KiB(<code>maximum_message_bytes</code>), 초당 120건(<code>maximum_events_per_second</code>)까지다. 넘긴 것은 버리고 1초에 한 번 <code>events_dropped</code>로 알린다. 앱이 보내는 <code>post_message</code>에는 크기 상한이 없다.</li>
             <li><strong><code>post_message</code>는 올바른 JSON이어야 한다.</strong> macOS 호스트는 그 텍스트를 스크립트 호출 안에 그대로 넣어 실행한다. JSON이 아닌 텍스트는 스크립트로 돈다.</li>
             <li>macOS·iOS 호스트는 문서 시작에 넣는 스크립트로 같은 꼴의 <code>window.chrome.webview</code>를 세운다. 주 문서에만 넣는다. 페이지 쪽 코드는 세 플랫폼에서 같다. 페이지가 <code>message</code> 이벤트로 받는 길은 WebView2의 API다 (일반 지식).</li>
-            <li>데모 서버가 내는 페이지는 열리자마자 하나 보내고, 버튼 둘로 초당 건수와 크기 상한을 테스트한다 (<code>examples/demo/network_page.cpp</code>). 긴 설명은 <a class="xref" href="media.html#build-bridge">페이지와 주고받기</a>에 있다.</li>
+            <li>데모 서버가 내는 페이지는 열리자마자 하나 보내고, 버튼 둘로 초당 건수와 크기 상한을 테스트한다 (<code>examples/demo/network_page.cpp</code>). 긴 설명은 <a class="xref" href="g-media-bridge.html">웹 페이지와 JSON 주고받기</a>에 있다.</li>
           </ul>
         </div>
 
@@ -365,7 +366,7 @@ if (hub) {
           <p>데모는 체크 하나로 <code>view.layer = overlay_ ? luil::webview_layer::overlay : luil::webview_layer::underlay</code>를 바꾼다. 같은 id라 페이지는 그대로이고 층만 옮긴다. 둥근 모서리나 부분 겹침이 필요하면 아래층(기본), 처음 표시에 창 뒤가 비치면 안 되는 사각 자리면 위층이 맞다 (<a class="xref" href="#overview">개요</a>의 표).</p>
         </div>
         <div class="prose">
-          <p>웹뷰 탭과 다른 탭을 오가는 화면, 떠 있는 판 안의 웹뷰, 새 창 요청 정책까지 엮은 조리법은 <a class="xref" href="media.html#build-webview">웹 페이지 넣기</a>에 있다.</p>
+          <p>웹뷰 탭과 다른 탭을 오가는 화면, 떠 있는 판 안의 웹뷰, 새 창 요청 정책까지 엮은 조리법은 <a class="xref" href="g-media-webview.html">웹뷰에 웹 페이지 넣기</a>에 있다.</p>
         </div>
       </section>
 
@@ -896,11 +897,16 @@ if (hub) {
           <li><a class="xref" href="c-panel.html">패널</a> — 자리표를 담는 판. 자리표는 테두리 안쪽 내용 칸에 둔다.</li>
           <li><a class="xref" href="c-window.html">창</a> — <code>ui_window</code>. 웹뷰를 따로 띄운 창에 둘 때의 앵커다.</li>
         </ul></div>
-        <h3>조리법</h3>
+        <!-- auto:guides — tools/gen_pages.py가 guides.json에서 채운다. 손으로 고치지 않는다. -->
+        <h3>가이드</h3>
+        <ul class="hub-list">
+          <li><a href="g-media-webview.html"><span class="hub-t">웹뷰에 웹 페이지 넣기</span><span class="hub-d">frame에 웹뷰를 싣고 tree에 같은 id의 자리표를 둔다. 주소는 revision으로 열고 탭을 옮겨도 문서가 남는다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-media-bridge.html"><span class="hub-t">웹 페이지와 JSON 주고받기</span><span class="hub-d">페이지의 JSON은 이벤트로 받고, 앱의 JSON은 revision과 함께 frame에 싣는다. 보낸 문서는 앱이 검사한다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+        <!-- /auto:guides -->
+        <h3>함께 볼 것</h3>
         <div class="prose"><ul>
-          <li><a class="xref" href="media.html#build-webview">웹 페이지 넣기</a> — 탭, 떠 있는 판, 보조 창, 브라우저 프로세스 실패까지.</li>
-          <li><a class="xref" href="media.html#build-bridge">페이지와 주고받기</a> — web message의 양방향과 상한 테스트.</li>
-          <li><a class="xref" href="services.html#build-http">HTTP 요청</a> — 웹뷰 대신 데이터만 받아 luil로 그릴 때.</li>
+          <li><a class="xref" href="services.html#build-http">HTTP 요청</a></li>
         </ul></div>
         <h3>개념</h3>
         <div class="prose"><ul>

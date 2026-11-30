@@ -171,7 +171,7 @@
         auto group { std::make_unique<luil::group_element>(advanced, state.choices_collapsed ? nullptr : std::move(fruit_group)) };
 </script></div>
         <div class="prose">
-          <p><code>toggle</code>에 "뒤집어라"라는 메시지(<code>collapse_intent</code>)를 주는 쪽이다. 제목 줄의 클릭은 서지만 보조 기술의 Expand·Collapse는 거절된다. 이 예제는 접힌 동안 내용을 생성자에 <code>nullptr</code>로 넘긴다. 접힌 섹션은 어차피 내용을 버리므로 짓지 않는 편이 싸다.</p>
+          <p><code>toggle</code>에 "뒤집어라"라는 메시지(<code>collapse_intent</code>)를 주는 쪽이다. 제목 줄의 클릭은 서지만 보조 기술의 Expand·Collapse는 거절된다. 이 예제는 접힌 동안 내용을 생성자에 <code>nullptr</code>로 넘긴다. 다만 내용 그룹을 앞에서 이미 지어 둔 뒤라 짓는 비용은 줄지 않는다. 접힌 동안 아예 짓지 않으려면 아래 여러 섹션 예제처럼 접힘을 보고 내용을 짓는다.</p>
         </div>
         <div class="table-wrap">
           <table class="t">
@@ -545,6 +545,20 @@ namespace sample {
           <dt>확인</dt><dd>arrange 뒤 섹션의 <code>bounds()</code> 높이가 칸 길이 × 배율과 같다.</dd>
         </dl>
 
+        <h3>맞춤으로 담은 섹션이 보이지 않는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd><code>group_element</code>는 <code>preferred_size</code>를 재정의하지 않아 원하는 크기에 답하지 않는다. 스택에 <code>add_fit</code>으로 담으면 답하지 않는 자식이라 길이가 0이다 (<code>group_element.h:39-63</code>, <code>ui_element.cpp:744-749</code>, <code>stack_element.h:91</code>). 답하는 레이아웃 컨테이너는 스택·그리드·레이어뿐이다 (<a class="xref" href="c-stack.html#overview">스택</a>).</dd>
+          <dt>해결</dt><dd>칸 길이를 <code>group_element::height_for(config)</code>로 준다. 접힌 높이와 펼친 높이가 그 함수 하나에서 나온다.</dd>
+          <dt>확인</dt><dd>arrange 뒤 섹션의 <code>bounds()</code> 높이가 0보다 크고 <code>height_for(config)</code> × 배율과 같다.</dd>
+        </dl>
+
+        <h3>내용이 섹션 아래로 삐져나와 이웃 위에서 눌린다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>내용이 받는 자리는 폭이 섹션의 폭이고 높이가 <code>content_height</code>다 (<code>group_element.cpp:111</code>). 내용의 실제 높이가 그보다 크면 넘친다. 섹션은 자식을 자르지 않으므로 넘친 자식이 아래 이웃 위에 그려지고 거기서 눌린다 (<code>group_element.cpp:114-124</code>, <code>ui_element.cpp:571-590</code>).</dd>
+          <dt>해결</dt><dd><code>content_height</code>를 내용의 실제 높이에 안쪽 여백을 더한 값으로 준다. 넘치는 내용은 흘리는 컨테이너에 담는다 (<a class="xref" href="c-scroll-view.html#overview">스크롤 뷰</a>).</dd>
+          <dt>확인</dt><dd>내용의 마지막 자식 <code>bounds()</code>의 끝이 섹션 <code>bounds()</code>의 끝 이하다.</dd>
+        </dl>
+
         <h3>내용이 테두리에 붙어 있다</h3>
         <dl class="fix">
           <dt>원인</dt><dd>섹션은 여백을 두지 않는다. 내용이 slot 전체를 받는다.</dd>
@@ -600,15 +614,20 @@ namespace sample {
           <li><a class="xref" href="c-tree-view.html">트리 뷰</a> — 행마다 접고 펴는 계층.</li>
           <li><a class="xref" href="c-sidebar.html">사이드바</a> — 접었다 펴는 옆 판. 접힘이 앱 상태인 점이 같다.</li>
         </ul></div>
-        <h3>조리법</h3>
+        <!-- auto:guides — tools/gen_pages.py가 guides.json에서 채운다. 손으로 고치지 않는다. -->
+        <h3>가이드</h3>
+        <ul class="hub-list">
+          <li><a href="g-containers-group.html"><span class="hub-t">접이식 섹션(group) 만들기</span><span class="hub-d">제목 줄을 눌러 접고 펴는 섹션을 짓고, 접힘을 절대 메시지로 받는다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+        <!-- /auto:guides -->
+        <h3>함께 볼 것</h3>
         <div class="prose"><ul>
-          <li><a class="xref" href="containers.html#build-group">접이식 섹션 (group)</a></li>
-          <li><a class="xref" href="containers.html#build-forms">만들기: 폼과 겹치기</a></li>
+          <li><a class="xref" href="g-containers-form.html">라벨 열은 맞춤, 입력 열은 유연인 폼 만들기</a></li>
           <li><a class="xref" href="accessibility.html#build-name">아이콘 버튼과 컨테이너에 이름 붙이기</a></li>
         </ul></div>
         <h3>개념</h3>
         <div class="prose"><ul>
-          <li><a class="xref" href="containers.html#concepts">컨테이너 개념</a> — 길이는 담는 쪽이, 상태는 앱이.</li>
+          <li><a class="xref" href="c-stack.html#overview">컨테이너 개념</a> — 길이는 담는 쪽이, 상태는 앱이.</li>
           <li><a class="xref" href="layout.html#s3">arrange 계약</a> — slot과 bounds.</li>
           <li><a class="xref" href="ui-tree.html">불변 UI tree</a> — frame마다 다시 짓는 tree, id, 그리기 순서와 Tab 순서.</li>
           <li><a class="xref" href="messaging.html">스레드 경계 메시징</a> — 액션이 돌려준 메시지가 logic thread로 가는 길.</li>

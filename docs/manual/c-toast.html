@@ -31,7 +31,7 @@
   .fix dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
   @media (max-width: 480px) { .fix { grid-template-columns: minmax(0, 1fr); gap: 2px; } .fix dd { margin-bottom: 6px; } }
 
-  /* 실습 공통: 도구·상태판·기록 (notifications.html의 실습과 같은 스타일) */
+  /* 실습 공통: 도구·상태판·기록 */
   .dl-grid { display: grid; gap: 14px; }
   @media (min-width: 1100px) { .dl-grid { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); align-items: start; } }
   .dl-side, .dl-panel { display: grid; gap: 10px; min-width: 0; align-content: start; }
@@ -384,7 +384,7 @@
             return true;
         }
 </script></div>
-        <div class="prose"><p>항목마다 <code>duration</code>을 들고 두 쪽이 같은 값을 쓰는 전체 조리법(더하기·지우기·다음 만료 예고)은 <a class="xref" href="notifications.html#build-undo">알림 — 실행 취소가 있는 토스트</a>에 있다.</p></div>
+        <div class="prose"><p>항목마다 <code>duration</code>을 들고 두 쪽이 같은 값을 쓰는 전체 조리법(더하기·지우기·다음 만료 예고)은 <a class="xref" href="g-notifications-undo.html">실행 취소 토스트 만들기</a>에 있다.</p></div>
 
         <h3 id="usage-close">닫기 버튼처럼 쓰는 동작</h3>
         <div class="prose"><p>토스트에는 닫기 버튼이 없다. 계속 남는 토스트를 닫게 하려면 동작 버튼을 "닫기"로 쓴다. 저장소에 이 꼴의 예제가 없어 직접 썼다.</p></div>
@@ -563,7 +563,7 @@ namespace sample {
               <tr><td>토스트 한 장의 높이</td><td><code>toast_height</code> 40</td><td><code>toast_element.cpp:156</code></td></tr>
               <tr><td>바탕과 테</td><td>모서리 6, <code>raised_background</code> 바탕, 1px <code>tooltip_border</code> 테</td><td><code>toast_element.cpp:90-96</code></td></tr>
               <tr><td>글리프</td><td>왼쪽에서 10, 칸 16, 폰트 14</td><td><code>toast_element.cpp:98-102</code></td></tr>
-              <tr><td>텍스트</td><td>글리프 칸 뒤 8부터, 본문 폰트 크기. 버튼이 있으면 오른쪽 80(<code>toast_action_width</code> + 16)을, 없으면 10을 비운다</td><td><code>toast_element.cpp:104-112</code></td></tr>
+              <tr><td>텍스트</td><td>글리프 칸 뒤 8부터, 본문 폰트 크기(내장 스타일은 12, <code>ui_style.h:47</code>). 버튼이 있으면 오른쪽 80(<code>toast_action_width</code> + 16)을, 없으면 10을 비운다</td><td><code>toast_element.cpp:104-112</code></td></tr>
               <tr><td>동작 버튼</td><td>64×24, 오른쪽에서 8, 세로 가운데</td><td><code>toast_element.cpp:69-73</code></td></tr>
             </tbody>
           </table>
@@ -710,7 +710,7 @@ namespace sample {
               <tr><td>그리기·자리·불투명도·동작 규칙</td><td colspan="4">같은 코드다</td></tr>
               <tr><td>흐려지는 동안(<code>next_update</code>가 지금을 답할 때) 다시 그리는 간격 상수</td><td>33ms (<code>win32_window.cpp:175</code>)</td><td>16ms (<code>macos_app.mm:113</code>)</td><td>16ms (<code>ios_app.mm:127</code>)</td><td>33ms (<code>android_app.cpp:67</code>)</td></tr>
               <tr><td>마우스를 올리면</td><td colspan="4">플랫폼과 상관없이 멈추지 않는다. 터치에는 호버가 없다</td></tr>
-              <tr><td>접근 정보</td><td>UIA — Text 컨트롤, LiveSetting <code>Assertive</code>, 새로 서면 LiveRegionChanged</td><td>AX — <code>AXGroup</code> + <code>AXApplicationAlert</code></td><td>UIAccessibility — <code>alert</code>를 의미 그룹 컨테이너로 두고 같은 알림 표를 쓴다</td><td>소비하는 코드가 없다. 화면 읽기가 토스트를 알리지 않는다</td></tr>
+              <tr><td>접근 정보</td><td>UIA — Text 컨트롤, LiveSetting <code>Assertive</code>, 새로 서면 LiveRegionChanged</td><td>AX — <code>AXGroup</code> + <code>AXApplicationAlert</code>. live 변화는 알림(announcement)으로 내고, <code>assertive</code>면 높은 우선순위다 (<code>accessibility_mapping.cpp:481</code>)</td><td>UIAccessibility — <code>alert</code>를 의미 그룹 컨테이너로 두고 같은 알림 표를 쓴다</td><td>소비하는 코드가 없다. 화면 읽기가 토스트를 알리지 않는다</td></tr>
               <tr><td>동작 버튼의 크기</td><td colspan="4">64×24 논리 픽셀로 같다. 터치에서도 키우는 칸이 없다</td></tr>
             </tbody>
           </table>
@@ -768,7 +768,7 @@ namespace sample {
 
         <h3>동작 버튼이 없거나 눌러도 아무 일이 없다</h3>
         <dl class="fix">
-          <dt>원인</dt><dd>세 가지다. <code>action_label</code>과 <code>action</code> 가운데 하나만 줬다 — 누를 수 없는 버튼이라 아예 만들지 않는다. 키보드로 누르려 했다 — Tab 자리가 아니다. <code>duration</code>이 있는 토스트의 만료 시각이 지난 뒤에 눌렀다 — 액션이 빈 목록을 돌려준다.</dd>
+          <dt>원인</dt><dd>세 가지다. <code>action_label</code>과 <code>action</code> 가운데 하나만 줬다 — 누를 수 없는 버튼이라 아예 만들지 않는다. 키보드로 누르려 했다 — Tab 자리가 아니다. <code>duration</code>이 있는 토스트의 만료 시각이 지난 뒤에 눌렀다 — 액션이 빈 목록을 돌려준다. 만료는 누르는 순간의 <code>steady_clock::now()</code>가 <code>shown_at + duration</code> 이상인지로 판정한다 (<code>toast_element.cpp:39-46</code>). 그리기 문맥의 <code>now</code>를 멈춘 시계로 따로 흘리는 앱(화면을 찍는 도구)도 <code>shown_at</code>은 실제 시계의 값이어야 버튼이 눌린다.</dd>
           <dt>해결</dt><dd>둘을 함께 준다. 키보드 사용자의 동작은 다른 자리에도 둔다. 되돌릴 틈이 필요한 동작은 <code>duration</code> 0으로 둔다.</dd>
           <dt>확인</dt><dd>토스트 element의 자식이 하나다 (<code>tests/toast_element_tests.cpp:112-131</code>). 만료 시각 앞의 누름은 메시지를 내고 뒤의 누름은 내지 않는다 (<code>tests/toast_element_tests.cpp:133-156</code>).</dd>
         </dl>
@@ -816,14 +816,16 @@ namespace sample {
           <li><a class="xref" href="c-teaching-tip.html">티칭 팁</a> — 한 컴포넌트를 가리키며 닫을 수 있는 안내.</li>
           <li><a class="xref" href="c-button.html">버튼</a> — 토스트의 동작 버튼은 텍스트 버튼이다.</li>
         </ul></div>
-        <h3>조리법</h3>
-        <div class="prose"><ul>
-          <li><a class="xref" href="notifications.html#build-toast">시간이 지나면 사라지는 토스트</a> · <a class="xref" href="notifications.html#build-undo">실행 취소가 있는 토스트</a></li>
-          <li><a class="xref" href="notifications.html#lab">실습: 토스트 쌓음</a> — 이 문서의 개요에 실은 실습의 원본 문서 자리다.</li>
-        </ul></div>
+        <!-- auto:guides — tools/gen_pages.py가 guides.json에서 채운다. 손으로 고치지 않는다. -->
+        <h3>가이드</h3>
+        <ul class="hub-list">
+          <li><a href="g-containers-layer.html"><span class="hub-t">본문 위에 판과 오버레이 겹치기</span><span class="hub-d">본문 위에 판을 띄우고, 토스트와 티칭 팁을 창 전체 오버레이로 겹친다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-notifications-toast.html"><span class="hub-t">사라지는 토스트 만들기</span><span class="hub-d">버튼을 누르면 3초 뒤 사라지는 토스트가 뜬다. 목록과 만료는 앱이 들고 라이브러리는 흐려지게 그리기만 한다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-notifications-undo.html"><span class="hub-t">실행 취소 토스트 만들기</span><span class="hub-d">계속 남는 토스트에 실행 취소 버튼을 단다. 한 번 누르면 토스트를 지우고 확인 토스트를 띄운다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+        <!-- /auto:guides -->
         <h3>개념</h3>
         <div class="prose"><ul>
-          <li><a class="xref" href="notifications.html#concepts">알림 — 개념</a> — 목록은 앱이, 흐려짐은 라이브러리가.</li>
           <li><a class="xref" href="messaging.html">스레드 경계 메시징</a> — 액션이 돌려준 메시지가 logic thread로 가는 길.</li>
           <li><a class="xref" href="ui-tree.html">불변 UI tree</a> — frame마다 다시 짓는 tree, id, hit test.</li>
           <li><a class="xref" href="motion.html">애니메이션</a> — <code>next_update</code>가 다시 그리기를 예고하는 규칙.</li>

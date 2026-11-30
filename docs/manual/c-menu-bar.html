@@ -278,7 +278,7 @@
           <ul>
             <li>메뉴 항목의 <code>access_key</code>는 메뉴 바에서 연 메뉴에서만 먹는다. 메뉴 바가 선 동안 수식 키 없는 그 글자가 항목을 고른다. 맞는 항목이 여럿이면 강조만 다음 것으로 옮긴다.</li>
             <li>단축키 텍스트는 <code>shortcut_label</code>이 플랫폼에 맞게 쓴다(Windows "Ctrl+S", macOS "⌘S"). 그리기만 하는 열이라, 실행은 명령표가 맡는다 (<a class="xref" href="c-shortcut.html">단축키</a>).</li>
-            <li>메뉴별 항목 전체(체크 항목 "사이드바", 라디오 하위 메뉴 "테마")는 <a class="xref" href="menus.html#build-menubar">메뉴 바 조리법</a>에 있다.</li>
+            <li>메뉴별 항목 전체(체크 항목 "사이드바", 라디오 하위 메뉴 "테마")는 <a class="xref" href="g-menus-menubar.html">메뉴 바 만들기</a>에 있다.</li>
           </ul>
         </div>
 
@@ -618,7 +618,7 @@ TEST_CASE("A selected menu bar moves, opens and steps back with the keyboard and
             <li><strong>글자.</strong> 영문자는 대문자로 올린다. 영문자·숫자가 아니면 접근 키가 없는 것으로 본다.</li>
             <li><strong>맞추기는 키 이름으로 한다</strong> (<code>key_code</code>, 미국 배열의 자리). 한국어 입력기가 켜져 있어도 같은 키가 맞는다.</li>
             <li><strong>표시.</strong> 라벨에 그 글자가 있으면(대소문자 무관, 첫 자리) 거기에 밑줄을 긋고, 없으면 라벨 뒤에 "(F)"를 붙여 그린다. 메뉴 바 항목의 밑줄은 <code>state.keyboard</code>일 때만이다. 메뉴 항목의 밑줄은 메뉴 바가 서 있거나 열린 동안(<code>menu_keys</code>)이라, 포인터로 연 메뉴 바 메뉴에도 선다.</li>
-            <li><strong>메뉴 안의 접근 키</strong>는 메뉴 바가 선 동안만, 수식 키 없이 받는다. 맞는 활성 항목이 하나면 실행한다(하위 메뉴면 키보드로 연 것처럼 연다). 여럿이면 지금 강조 다음 것으로 강조만 옮기고 끝에서 처음으로 돈다.</li>
+            <li><strong>메뉴 안의 접근 키</strong>는 메뉴 바가 선 동안만, 수식 키 없이 받는다. 맞는 활성 항목이 하나면 실행한다(하위 메뉴면 키보드로 연 것처럼 연다). 여럿이면 지금 강조 다음 것으로 강조만 옮기고 끝에서 처음으로 돈다. 맞는 항목이 없는 글자는 삼킨다. 메뉴 바의 메뉴 밖으로 흐르지 않는다 (<code>tests/menu_bar_tests.cpp:454-483</code>).</li>
             <li>메뉴 바가 선 동안의 글자 입력(문자)은 버린다. 같은 키가 이미 키로 왔기 때문이다.</li>
           </ul>
         </div>
@@ -626,6 +626,7 @@ TEST_CASE("A selected menu bar moves, opens and steps back with the keyboard and
         <h3>포커스</h3>
         <div class="prose">
           <ul>
+            <li><strong>메뉴의 강조.</strong> 키보드로 연 메뉴 바 메뉴(<code>state.keyboard</code>)가 서거나 ←/→로 바뀌면 첫 활성 항목이 강조되고, 포인터로 연 메뉴는 강조 없이 선다 (<code>ui_interaction.cpp:4770-4808</code>, <code>tests/menu_bar_tests.cpp:392-419</code>).</li>
             <li>메뉴 바 항목은 Tab 자리가 아니다. 선 자리는 포커스가 아니라 상태가 그린다. 텍스트 칸의 포커스가 메뉴 바에 들어갔다 나와도 그대로 남는다.</li>
             <li>메뉴 바와 그 항목은 눌러도 포커스를 가져가지 않는다(<code>set_preserve_pointer_focus(true)</code>). 그러나 <strong>메뉴 popup의 항목을 마우스로 누르면 포커스가 지워진다</strong>. 메뉴 바 소스의 주석은 "메뉴를 고르고 나면 글을 치던 자리로 돌아가야 한다"고 적지만, 메뉴 항목에는 그 설정이 없다. 코드에서 확인한 동작이다.</li>
             <li>다이얼로그(포커스 가둠)가 떠 있으면 가둠 밖의 메뉴 바는 Alt에 반응하지 않는다 (<code>active_menu_bar</code>).</li>
@@ -643,7 +644,7 @@ TEST_CASE("A selected menu bar moves, opens and steps back with the keyboard and
             </tbody>
           </table>
         </div>
-        <div class="prose small"><p>근거는 <code>menu_bar_element.cpp:103</code>(항목)과 <code>menu_bar_element.cpp:337</code>(메뉴 바)이고, <code>tests/menu_bar_tests.cpp</code>의 "Menu bar accessibility reports the bar, expanded items and their access keys"가 잠근다. 보조 기술의 펼치기·접기는 목표 상태를 나르는 절대 메시지라, 오래된 tree를 본 같은 명령 둘이 열었다 도로 닫지 않는다.</p></div>
+        <div class="prose small"><p>근거는 <code>menu_bar_element.cpp:103</code>(항목)과 <code>menu_bar_element.cpp:337</code>(메뉴 바)이고, <code>tests/menu_bar_tests.cpp</code>의 "Menu bar accessibility reports the bar, expanded items and their access keys"가 잠근다. 보조 기술의 펼치기·접기는 목표 상태를 나르는 절대 메시지라, 오래된 tree를 본 같은 명령 둘이 열었다 도로 닫지 않는다. Windows host는 메뉴 바가 키보드로 선 동안(<code>state.keyboard</code>가 참이고 <code>current</code>가 비지 않음) UIA 포커스를 키보드 포커스가 아니라 그 메뉴 바 항목으로 알리고, 메뉴 바가 쉬면 다시 키보드 포커스 자리를 알린다 (<code>window_surface.cpp:939-947</code>). 열린 메뉴 안의 강조는 알리지 않는다. 다른 host는 확인하지 않았다.</p></div>
       </section>
 
       <section class="sec" id="platforms" data-tab="플랫폼">
@@ -811,15 +812,20 @@ TEST_CASE("The mobile first screen stands no menu bar", "[mobile-demo][menu-bar]
           <li><a class="xref" href="c-title-bar.html">타이틀 바</a> · <a class="xref" href="c-app-bar.html">앱 바</a> — 메뉴 바 위아래에 서는 창의 다른 줄.</li>
           <li><a class="xref" href="c-command-palette.html">명령 팔레트</a> · <a class="xref" href="c-shortcut.html">단축키</a> — 같은 명령을 여는 다른 입구.</li>
         </ul></div>
-        <h3>조리법</h3>
+        <!-- auto:guides — tools/gen_pages.py가 guides.json에서 채운다. 손으로 고치지 않는다. -->
+        <h3>가이드</h3>
+        <ul class="hub-list">
+          <li><a href="g-menus-menubar.html"><span class="hub-t">메뉴 바 만들기</span><span class="hub-d">파일·편집·보기 메뉴 바를 세우고 Alt·F10·접근 키로도 연다. 상태는 앱이 든다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+        <!-- /auto:guides -->
+        <h3>함께 볼 것</h3>
         <div class="prose"><ul>
-          <li><a class="xref" href="menus.html#build-menubar">메뉴 바 (파일·편집·보기, 접근 키)</a> — 데모 셸의 전체 코드와 줄 단위 해설.</li>
-          <li><a class="xref" href="menus.html#build-commands">명령표에서 항목과 단축키 열을 짓기</a></li>
-          <li><a class="xref" href="window.html#build-caption">caption 만들기</a> — 메뉴 바를 둘 caption 아래 줄.</li>
+          <li><a class="xref" href="g-menus-commands.html">명령표에서 항목과 단축키 열 짓기</a></li>
+          <li><a class="xref" href="window.html#build-caption">caption 만들기</a></li>
         </ul></div>
         <h3>개념</h3>
         <div class="prose"><ul>
-          <li><a class="xref" href="menus.html#concepts">popup은 frame의 별도 표면이다</a> — 메뉴 바의 세 상태와 Esc가 지나는 순서.</li>
+          <li><a class="xref" href="c-popup.html#overview">popup은 frame의 별도 표면이다</a> — 메뉴 바의 세 상태와 Esc가 지나는 순서.</li>
           <li><a class="xref" href="input.html#s5">입력과 포커스 — 키 라우팅</a> — 메뉴 바가 키를 받는 자리.</li>
           <li><a class="xref" href="messaging.html">스레드 경계 메시징</a> — <code>set_state</code>의 메시지가 logic thread로 가는 길.</li>
         </ul></div>

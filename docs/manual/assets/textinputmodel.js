@@ -8,7 +8,7 @@
  * 정수 값(unit = 값 × 10^decimals)은 원본에서 long long이다. 모든 중간값이 2^53 안에 있어 Number로 정확하다:
  * unit은 ±10^15로 접히고, 걸음 계산의 곱·합도 그 몇 배를 넘지 않는다. 반올림(std::llround·std::round)은
  * 0에서 먼 쪽으로 맞춘 roundHalfAway로 옮겼다.
- * 원본 두 .cpp를 그대로 컴파일한 대조기와 무작위·경계 입력을 견주어 같음을 확인했다 (text-input.html의 실습 설명).
+ * 원본 두 .cpp를 그대로 컴파일한 대조기와 무작위·경계 입력을 견주어 같음을 확인했다 (숫자 입력 상세의 실습 설명).
  *
  *   number_input_range { minimum, maximum, step, page_step, decimals }   빠진 필드는 C++ 기본값
  *   number_input_check { problem, value }   problem: "none"|"empty"|"not_a_number"|"too_precise"|"below_minimum"|"above_maximum"

@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="assets/manual.css">
 <script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
 <style>
-  /* 탭 바의 조립 그림 — 치수는 그림일 뿐이다 (luil의 실제 렌더링이 아니다). tabs.html의 그림과 같다 */
+  /* 탭 바의 조립 그림 — 치수는 그림일 뿐이다 (luil의 실제 렌더링이 아니다). */
   .anat { margin: 0; display: grid; gap: 8px; }
   .anat-bar { display: flex; align-items: stretch; gap: 0; border: 1px solid var(--line-2); border-radius: var(--r-row); background: var(--sunk); overflow: hidden; font-size: 12.5px; min-height: 52px; }
   .anat-btn { flex: none; width: 34px; display: grid; place-items: center; color: var(--fg-2); border-left: 1px dashed var(--line-2); font-family: var(--font-code); }
@@ -30,7 +30,7 @@
   .tb-path { margin: 0; padding-left: 1.6em; display: grid; gap: 4px; font-size: var(--fs-sm); }
   .tb-path li::marker { font-family: var(--font-code); color: var(--accent-ink); }
   .tb-path .who { font-size: var(--fs-xs); color: var(--fg-3); margin-right: 6px; }
-  /* 실습: 탭 바 재현 — tabs.html의 실습과 같은 스타일이다 (assets/tabs-lab.js가 그린다, 배율 1: 논리 픽셀 = CSS 픽셀) */
+  /* 실습: 탭 바 재현 (assets/tabs-lab.js가 그린다, 배율 1: 논리 픽셀 = CSS 픽셀) */
   .tb-grid { display: grid; gap: 14px; }
   @media (min-width: 1180px) { .tb-grid { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); align-items: start; } }
   .tb-side, .tb-panel { display: grid; gap: 10px; min-width: 0; align-content: start; }
@@ -110,7 +110,7 @@
             <tbody>
               <tr><td>문서·파일처럼 열고 닫고 드래그해 옮기는 탭</td><td><code>tab_bar_element</code></td><td>닫기·순서 바꾸기·넘침·떼어 내기가 있다. 보조 기술에는 <code>tab_list</code>와 <code>tab</code>이다 (<a class="xref" href="#usage">이 문서</a>)</td></tr>
               <tr><td>닫거나 옮길 일이 없는 고정된 몇 개의 보기 전환</td><td><code>choice_group_element</code> + <code>choice_style::toggle</code></td><td>가로 칸 중 하나를 고른다. 보조 기술에는 <code>radio_group</code>과 <code>radio_button</code>이다 (<a class="xref" href="c-segmented-control.html">세그먼트 컨트롤</a>)</td></tr>
-              <tr><td>페이지를 손가락으로 옆으로 쓸어 넘기기</td><td><code>pager_element</code></td><td>고르는 바가 없다. 필요하면 탭 바나 세그먼트 컨트롤과 함께 쓴다 (<a class="xref" href="c-pager.html">페이저</a>)</td></tr>
+              <tr><td>페이지를 손가락으로 옆으로 쓸어 넘기기</td><td><code>pager_element</code></td><td>넘김은 연속 값(<code>offset</code>)이고 고르는 바가 없다. 필요하면 탭 바나 세그먼트 컨트롤과 함께 쓴다. 보조 기술에는 <code>pane</code>이다 (<code>src/ui/pager_element.cpp:103</code>, <a class="xref" href="c-pager.html">페이저</a>)</td></tr>
               <tr><td>IDE처럼 패널을 탭 그룹과 분할로 도킹하기</td><td><code>dock_element</code></td><td>그룹 머리의 탭 줄을 도킹 레이아웃이 탭 바로 짓는다. 앱은 <code>dock_layout</code>을 든다 (<a class="xref" href="c-dock.html">도킹 레이아웃</a>)</td></tr>
               <tr><td>넘치는 한 줄 항목을 가로로 흘리기 (칩, 필터)</td><td><code>strip_element</code></td><td>탭 바가 이 띠 위에 선다. 선택·닫기가 필요 없으면 띠만 쓴다 (<a class="xref" href="c-horizontal-scroll.html">가로 스크롤 뷰</a>)</td></tr>
             </tbody>
@@ -165,7 +165,7 @@
             </tbody>
           </table>
         </div>
-        <div class="prose small"><p>탭 바의 자식 순서는 띠 → 앞·뒤 버튼 → 넘침 버튼 → 꼬리다. 버튼들이 띠보다 나중에 담겨 위에 그려지고 hit도 먼저 가져간다. 탭 id에 owner가 없으므로 한 tree의 탭 바 둘이 같은 키를 쓰면 id가 겹친다 (<a class="xref" href="#troubleshooting">문제 해결</a>).</p></div>
+        <div class="prose small"><p>탭 바의 자식 순서는 띠 → 앞·뒤 버튼 → 넘침 버튼 → 꼬리다. 버튼들이 띠보다 나중에 담겨 위에 그려지고 hit도 먼저 가져간다. 탭 id에 owner가 없으므로 한 tree의 탭 바 둘이 같은 키를 쓰면 id가 겹친다 (<a class="xref" href="#troubleshooting">문제 해결</a>).</p><p>자동화 도구가 요소를 집는 id(UIA AutomationId)는 <code class="free">&lt;kind의 수&gt;:&lt;owner&gt;</code>다. kind 이름이 아니라 열거 값의 수라서 탭(<code>ui_element_kind::tab</code>)은 17이고, 키 <code class="free">doc-1</code>인 탭은 <code class="free">17:doc-1</code>이다 (<code>src/win32/uia_provider.cpp:163</code>, <code>include/luil/ui/ui_element_id.h:46</code>). 자세한 규칙은 <a class="xref" href="accessibility.html#concepts">접근성 — id가 정체성이다</a>에 있다.</p></div>
 
         <h3>실습: 탭 바</h3>
         <div class="prose">
@@ -326,9 +326,9 @@
           <ul>
             <li><code>move</code>는 드롭한 자리가 대상 탭의 앞(<code>drop_side::before</code>)인지 뒤(<code>drop_side::after</code>)인지를 싣는다. 탭 상자의 가운데 x로 가르고, 마지막 탭 뒤의 빈 곳은 마지막 탭의 뒤다.</li>
             <li>순서가 그대로인 자리(자기 자신, 바로 앞 탭의 뒤 반쪽, 바로 뒤 탭의 앞 반쪽)는 받지 않는다. 강조도 메시지도 없다. 받는 자리는 탭 테두리 대신 그 틈에 2 논리 픽셀의 accent 세로 바가 선다.</li>
-            <li>처리는 옮길 탭을 빼고, 대상을 다시 찾아 뒤면 한 칸 뒤에 끼운다. 메시지는 지난 frame의 tree에서 왔으므로 둘 중 하나가 그 사이 닫혔을 수 있다. 찾지 못하면 아무것도 하지 않는다.</li>
-            <li>옛 <code>reorder</code>(앞·뒤 없이 대상 키만)는 둘 다 주면 <code>move</code>에 밀린다. <code>reorder</code>로 받으면 "대상 자리"를 앱이 풀어야 하고, 지운 뒤 대상의 앞에 끼우면 오른쪽으로 한 칸 모자란다. 새 앱은 <code>move</code>를 쓴다 (<a class="xref" href="tabs.html#build-basic">모바일 데모의 순서 바꾸기</a>).</li>
-            <li>드래그는 드래그 문턱(<code>interaction_config::drag_start_distance</code>, 6)을 넘어야 서고, 드래그하는 동안 Esc는 드래그를 거둔다. 드롭 자리 규칙 전체와 테스트는 <a class="xref" href="tabs.html#build-move">드래그해서 옮기기</a>에 있다.</li>
+            <li>처리는 옮길 탭을 빼고, 대상을 다시 찾아 뒤면 한 칸 뒤에 끼운다. 메시지는 지난 frame의 tree에서 왔으므로 둘 중 하나가 그 사이 닫혔을 수 있다. 옮길 탭을 찾지 못하면 아무것도 하지 않는다. 대상 탭을 찾지 못하면 데모는 옮길 탭을 탭 줄의 끝에 끼운다 (<code>examples/demo/tabs_page.cpp:184-192</code>, 코드에서 확인한 동작). 대상까지 확인해 그대로 두는 처리는 <a class="xref" href="g-tabs-move.html">드래그해서 탭 옮기기</a>가 견준다.</li>
+            <li>옛 <code>reorder</code>(앞·뒤 없이 대상 키만)는 둘 다 주면 <code>move</code>에 밀린다. <code>reorder</code>로 받으면 "대상 자리"를 앱이 풀어야 하고, 지운 뒤 대상의 앞에 끼우면 오른쪽으로 한 칸 모자란다. 새 앱은 <code>move</code>를 쓴다 (<a class="xref" href="g-tabs-basic.html">탭 바 만들기</a>).</li>
+            <li>드래그는 드래그 문턱(<code>interaction_config::drag_start_distance</code>, 6)을 넘어야 서고, 드래그하는 동안 Esc는 드래그를 거둔다. 드롭 자리 규칙 전체와 테스트는 <a class="xref" href="g-tabs-move.html">드래그해서 탭 옮기기</a>에 있다.</li>
           </ul>
         </div>
 
@@ -361,7 +361,7 @@
             <li>데스크톱 데모는 명령표 하나를 단축키와 메뉴가 함께 쓴다. <code>key_chord</code>의 <code>control</code>은 주 단축키 수정자다(Windows·Android는 Ctrl, macOS는 Command).</li>
             <li>앱 정책의 <code>interaction_policy::on_key</code>가 <code class="free">route_key</code>를 부른다(<code>examples/demo_main.cpp:1464</code>). 포커스 컨트롤이 쓰지 않은 키만 여기에 온다. 탭 바가 tree에 있고 모달이 없을 때만 <code>match_command</code>로 창 범위(<code>command_scope::window</code>) 명령표와 맞춘다.</li>
             <li>수식 키와 함께인 Tab은 포커스 이동이 아니다. 라이브러리는 수식 키 없는 Tab만 포커스 이동으로 쓴다 (<code>ui_interaction.cpp:3658</code>). 그래서 Ctrl+Tab은 정책의 <code>on_key</code>까지 흐른다.</li>
-            <li>명령 처리("다음·이전" 돌리기, "왼쪽·오른쪽으로 이동" 맞바꾸기, "다른 탭 닫기"…)는 <a class="xref" href="tabs.html#build-keys">키보드로 닫고 옮기기</a>에 있다.</li>
+            <li>명령 처리("다음·이전" 돌리기, "왼쪽·오른쪽으로 이동" 맞바꾸기, "다른 탭 닫기"…)는 <a class="xref" href="g-tabs-keys.html">키보드로 탭 닫고 옮기기</a>에 있다.</li>
           </ul>
         </div>
 
@@ -429,7 +429,7 @@
           <ul>
             <li>먼저 모든 탭을 같은 폭으로 <code>min_tab_width</code>까지 줄인다(<code>fitted_tab_width</code>). 그래도 넘치면 띠를 흘리거나(<code>tab_overflow_mode::scroll</code>) 양 끝의 앞·뒤 버튼으로 한 탭씩 넘긴다(<code>tab_overflow_mode::step</code>).</li>
             <li>앞·뒤 버튼, 칸 휠(<code>wheel_steps</code>), 손가락 쓸기는 모두 <code>scroll</code> factory의 메시지다. <code>scroll</code>이 없으면 셋 다 서지 않는다.</li>
-            <li>넘침 메뉴 버튼은 <code>overflow</code> 액션 하나다. 띄울 탭 목록 메뉴는 앱이 짓는다 (<a class="xref" href="tabs.html#build-overflow">넘침 메뉴</a>). <code>overflow_tooltip</code>이 비면 버튼이 접근 tree에서 빠진다.</li>
+            <li>넘침 메뉴 버튼은 <code>overflow</code> 액션 하나다. 띄울 탭 목록 메뉴는 앱이 짓는다 (<a class="xref" href="g-tabs-overflow.html">넘치는 탭 다루기</a>). <code>overflow_tooltip</code>이 비면 버튼이 접근 tree에서 빠진다.</li>
             <li>스크롤 값은 앱 상태라, 넘침 메뉴·새 탭·키 명령으로 고른 탭을 화면 안으로 들이는 것도 앱이다. 위 <code class="free">reveal_selected</code>가 데스크톱 데모의 식이다. ←/→로 옮긴 포커스를 띠 안으로 들이는 것은 정책의 <code>on_focus_moved</code>가 <code>route_reveal</code>을 돌려줘야 선다.</li>
           </ul>
         </div>
@@ -458,7 +458,7 @@ TEST_CASE("A tab badge speaks after the tab name", "[ui][tab][accessibility]")
           <ul>
             <li>배지(<code>tab_badge</code>)는 이름 뒤의 개수나 심각도이고, 표시(<code>tab_indicator</code>)는 저장하지 않음 점·진행 호 같은 작은 기호다. 둘을 함께 달 수 있다.</li>
             <li>탭의 접근 이름은 "이름, 배지의 말, 표시의 말"이다. 점의 뜻은 앱만 알므로 <code>description</code>을 적어야 보조 기술이 읽는다.</li>
-            <li>줄어든 폭에서는 배지가 먼저 자리를 갖고 이름이 말줄임된다. 잘린 개수는 틀린 개수로 읽히기 때문이다. 표시의 자리와 데모의 네 가지 꼴은 <a class="xref" href="tabs.html#build-badges">배지와 상태 표시</a>에 있다.</li>
+            <li>줄어든 폭에서는 배지가 먼저 자리를 갖고 이름이 말줄임된다. 잘린 개수는 틀린 개수로 읽히기 때문이다. 표시의 자리와 데모의 네 가지 꼴은 <a class="xref" href="g-tabs-badges.html">탭에 배지와 상태 표시 달기</a>에 있다.</li>
           </ul>
         </div>
 
@@ -481,7 +481,7 @@ TEST_CASE("A tab badge speaks after the tab name", "[ui][tab][accessibility]")
             <li>받는 곳 없는 자리(창 밖)에 탭을 드롭하면 <code>unclaimed_drop</code>이 키(<code>payload.dragged_owner</code>)와 드롭한 화면 좌표(<code>drag_release::screen</code>)를 준다. 앱이 그 탭을 새 <code>ui_window</code>로 세운다.</li>
             <li>잡은 점(<code>grab_offset_x</code>·<code>grab_offset_y</code>)은 물리 픽셀이라 이 frame의 배율로 나눠 새 창 닻(<code>window_screen_anchor</code>)의 논리 점에 더한다. 나누지 않으면 배율 100%에서만 탭이 잡은 그 점에 온다.</li>
             <li>다시 합칠 때는 원래 탭 바의 <code>receive</code>가 다른 탭 바의 탭을 받는다. 드래그 출발은 <code>reorder</code>·<code>move</code>·<code>unclaimed_drop</code> 중 하나가 있어야 서므로, 떼어 낸 창의 탭 바에도 셋 중 하나를 준다.</li>
-            <li>Esc나 캡처 상실로 거둔 드래그에는 오지 않는다. 보조 창은 Android·iOS가 무시한다. 새 창을 짓는 전체 코드는 <a class="xref" href="tabs.html#build-detach">다른 창으로 떼어 내기</a>에 있다.</li>
+            <li>Esc나 캡처 상실로 거둔 드래그에는 오지 않는다. 보조 창은 Android·iOS가 무시한다. 새 창을 짓는 전체 코드는 <a class="xref" href="g-tabs-detach.html">탭을 다른 창으로 떼어 내기</a>에 있다.</li>
           </ul>
         </div>
 
@@ -505,8 +505,8 @@ TEST_CASE("A tab badge speaks after the tab name", "[ui][tab][accessibility]")
         <h3 id="usage-more">페이지와 화면 전환, 모양 바꾸기</h3>
         <div class="prose">
           <ul>
-            <li><strong>탭마다 페이지.</strong> 고른 탭의 내용은 앱이 탭 바 아래에 짓는다. 바꿀 때 밀기 전환을 넣으려면 페이지를 <code>page_transition_element</code>로 감싸고, 떠나는 페이지를 같은 크기·배율로 따로 레이아웃을 마친 tree로 넘긴다. 저장소에 예제가 없어 손으로 쓴 컴파일 확인 예제가 <a class="xref" href="tabs.html#build-pages">탭과 페이지를 잇고 화면 전환을 단다</a>에 있다.</li>
-            <li><strong>모양.</strong> <code>ui_style::tab_bar</code>의 <code>variant</code>(<code>underline</code>·<code>connected</code>·<code>flat</code>), <code>close_visibility</code>, <code>indicator_placement</code>로 정한다. 앱의 모든 탭 바에 한 모양을 주려면 그 스타일을 레이아웃과 frame에 함께 준다. 설정 화면의 눌리지 않는 견본은 <code>tab_bar_config::preview</code>다 (<a class="xref" href="tabs.html#build-style">모양과 견본 탭 바</a>).</li>
+            <li><strong>탭마다 페이지.</strong> 고른 탭의 내용은 앱이 탭 바 아래에 짓는다. 바꿀 때 밀기 전환을 넣으려면 페이지를 <code>page_transition_element</code>로 감싸고, 떠나는 페이지를 같은 크기·배율로 따로 레이아웃을 마친 tree로 넘긴다. 저장소에 예제가 없어 손으로 쓴 컴파일 확인 예제가 <a class="xref" href="g-tabs-pages.html">탭과 페이지를 화면 전환으로 잇기</a>에 있다.</li>
+            <li><strong>모양.</strong> <code>ui_style::tab_bar</code>의 <code>variant</code>(<code>underline</code>·<code>connected</code>·<code>flat</code>), <code>close_visibility</code>, <code>indicator_placement</code>로 정한다. 앱의 모든 탭 바에 한 모양을 주려면 그 스타일을 레이아웃과 frame에 함께 준다. 설정 화면의 눌리지 않는 견본은 <code>tab_bar_config::preview</code>다 (<a class="xref" href="g-tabs-style.html">탭 바 모양과 견본 정하기</a>).</li>
             <li><strong>새 탭 버튼.</strong> <code>trailing</code>에 element를 짓는 함수를, <code>trailing_width</code>에 폭을 준다. 탭이 적으면 마지막 탭 바로 뒤에, 넘치면 오른쪽 끝에 선다.</li>
           </ul>
         </div>
@@ -616,7 +616,7 @@ TEST_CASE("A tab badge speaks after the tab name", "[ui][tab][accessibility]")
                   <tr><td><code>scroll_offset</code></td><td><code>float</code> · 0</td><td>넘칠 때의 가로 스크롤 값 (앱 상태)</td><td>범위 밖 값은 arrange가 다듬는다</td></tr>
                   <tr><td><code>style</code></td><td><code>std::optional&lt;tab_bar_style&gt;</code></td><td>이 탭 바만의 모양</td><td>비면 앱 스타일. 앱 전체 모양은 <code>ui_style</code>에 한 번 적는다</td></tr>
                   <tr><td><code>select</code> · <code>close</code></td><td><code>tab_message_factory</code></td><td>탭 누름 · 닫기 버튼과 가운데 버튼</td><td><code>select</code>가 없으면 탭이 포커스를 받지 못해 탭 바가 Tab 순서에서 빠진다</td></tr>
-                  <tr><td><code>middle_click_close</code></td><td><code>bool</code> · 참</td><td>가운데 버튼으로 닫는다</td><td>닫을 수 있는 탭만. 선택은 바뀌지 않는다</td></tr>
+                  <tr><td><code>middle_click_close</code></td><td><code>bool</code> · 참</td><td>가운데 버튼으로 닫는다</td><td>닫을 수 있는 탭만. 선택은 바뀌지 않는다. 누른 채 드래그 문턱(6)을 넘기거나 다른 자리에서 떼면 닫지 않는다 (<code>ui_interaction.cpp:547</code>, <code>:1487</code>)</td></tr>
                   <tr><td><code>move</code> · <code>reorder</code></td><td><code>tab_move_message_factory</code> · <code>tab_reorder_message_factory</code></td><td>드래그 앤 드롭으로 순서 바꾸기</td><td>둘 다 있으면 <code>move</code>가 선다</td></tr>
                   <tr><td><code>context_menu</code></td><td><code>tab_context_message_factory</code></td><td>우클릭·길게 누르기·Shift+F10</td><td>좌표는 물리 픽셀</td></tr>
                   <tr><td><code>overflow_mode</code></td><td><code>tab_overflow_mode</code> · <code>scroll</code></td><td>흘리기 / 한 탭씩</td><td><code>step</code>은 <code>scroll</code> factory가 있어야 버튼이 선다</td></tr>
@@ -964,8 +964,9 @@ TEST_CASE("A tab badge speaks after the tab name", "[ui][tab][accessibility]")
             <li><strong>그룹의 구성원</strong>은 탭 바의 자식 중 보이고 포커스를 받을 수 있는 것을 그리기 순서로 모은 것이다: 탭(<code>select</code>가 있어야), 넘침 버튼(넘칠 때), 꼬리(Tab 자리인 element면). 닫기 버튼과 앞·뒤 버튼은 들지 않는다 (<code>tab_bar_element.cpp:404</code>, 앞·뒤는 <code>tab_bar_element.cpp:888</code>).</li>
             <li>닫기 버튼이 그룹에 들면 ←/→가 탭과 닫기를 번갈아 지난다. 그래서 빠졌다. 대신 키보드로 닫는 길은 앱이 명령과 컨텍스트 메뉴로 단다 (<a class="xref" href="#usage-keys">사용 예</a>).</li>
             <li>구성원이 하나뿐이면 화살표·Home·End를 소비하지 않는다.</li>
-            <li>탭을 누르면 포커스가 그 탭에 서지만 포커스 테는 그리지 않는다. 테는 키보드로 옮긴 포커스에만 선다.</li>
-            <li><code>select</code>가 없으면 탭에 <code>left_click</code>이 없어 구성원이 없고, 탭 바가 Tab 순서에서 빠진다.</li>
+            <li>탭을 누르면 포커스가 그 탭에 서지만 포커스 테는 그리지 않는다. 테는 키보드로 옮긴 포커스에만 선다 (<code>ui_interaction.cpp:1445</code>).</li>
+            <li>닫기 버튼처럼 포커스를 받을 수 없는 자리를 누르면 포커스가 그 자리로 가지 않고 거둬진다. 닫기 버튼은 Tab 자리가 아니라 <code>focusable()</code>이 거짓이다 (<code>ui_interaction.cpp:1461</code>, <code>ui_element.cpp:466</code>).</li>
+            <li><code>select</code>가 없으면 탭에 <code>left_click</code>이 없어 구성원이 없고, 탭 바가 Tab 순서에서 빠진다. 보조 기술의 선택(Select)도 같은 <code>left_click</code>으로 실행되므로 할 수 없는 일이 된다 (<code>tab_bar_element.cpp:289</code>, <code>ui_element.cpp:735</code>).</li>
           </ul>
         </div>
         <div class="code" data-lang="cpp" data-src="tests/tab_bar_element_tests.cpp:305-319" data-path="tests/tab_bar_element_tests.cpp" data-start="305"><script type="text/plain">
@@ -1097,7 +1098,7 @@ TEST_CASE("A tab bar is one tab stop and its close buttons are not stops", "[ui]
         <h3>넘친 탭으로 포커스를 옮겨도 띠가 흐르지 않는다</h3>
         <dl class="fix">
           <dt>원인</dt><dd>키보드로 옮긴 포커스를 드러내는 메시지는 앱 정책의 <code>on_focus_moved</code>만 낸다. 정책이 없으면 아예 서지 않고(<code>ui_interaction.cpp:511</code>), 정책이 있어도 기본 <code>on_focus_moved</code>는 빈 목록이다. 휠은 정책이 없으면 라이브러리가 <code>route_wheel</code>로 보내지만(<code>ui_interaction.cpp:408</code>), 정책이 있으면 정책 몫이고 기본 <code>on_wheel</code>은 빈 목록이다. 설계 문서는 "되살리기가 띠를 흘린다"고 적지만 정책이 내야 선다. <code>scroll</code> factory가 없어도 흐르지 않는다.</dd>
-          <dt>해결</dt><dd><code>on_focus_moved</code>에서 <code>route_reveal</code>을, <code>on_wheel</code>에서 <code>route_wheel</code>을 돌려준다. 표(<code>scroll_route</code>)를 쓰면 되살리기에는 바깥 탭 바가 아니라 띠(<code>tab_strip</code>)를 이름 댄다. 넘침 버튼이 보일 때 탭 바의 bounds가 레인보다 그 버튼 폭만큼 넓어서다 (<a class="xref" href="tabs.html#build-overflow">휠과 키보드 포커스를 띠로 보내기</a>).</dd>
+          <dt>해결</dt><dd><code>on_focus_moved</code>에서 <code>route_reveal</code>을, <code>on_wheel</code>에서 <code>route_wheel</code>을 돌려준다. 표(<code>scroll_route</code>)를 쓰면 되살리기에는 바깥 탭 바가 아니라 띠(<code>tab_strip</code>)를 이름 댄다. 넘침 버튼이 보일 때 탭 바의 bounds가 레인보다 그 버튼 폭만큼 넓어서다 (<a class="xref" href="g-tabs-overflow.html">넘치는 탭 다루기</a>).</dd>
           <dt>확인</dt><dd>→로 잘린 탭에 포커스를 옮기면 앱에 스크롤 메시지가 오고 다음 frame에서 그 탭이 온전히 보인다.</dd>
         </dl>
 
@@ -1136,19 +1137,27 @@ TEST_CASE("A tab bar is one tab stop and its close buttons are not stops", "[ui]
           <dt>확인</dt><dd><code>tests/tab_bar_style_tests.cpp:377</code>이 두 경우를 잠근다.</dd>
         </dl>
 
+        <h3>탭을 바꿀 때 밀기 전환이 보이지 않거나 끝난 뒤에도 클릭이 막힌다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>떠나는 페이지 tree의 크기가 새 페이지 자리와 다르면(배율이 다른 경우 포함) 요소가 새 화면만 그린다 (<code>page_transition_element.cpp:144</code>, <code>:156</code>). 반대로 떠나는 페이지가 있는 동안에는 칠하지 않는 오버레이(<code>page_transition_cover</code>)가 포인터를 막는다. 이 오버레이는 전환이 끝나는 시각을 스스로 알지 못해 앱이 떠나는 페이지를 놓아야 풀린다 (<code>page_transition_element.cpp:20</code>, <code>:125</code>).</dd>
+          <dt>해결</dt><dd>떠나는 페이지를 새 페이지와 같은 크기·같은 배율로 레이아웃을 마친 tree로 지어 넘기고, 끝 시각에 전환을 비운다. 조립은 <a class="xref" href="g-tabs-pages.html">탭과 페이지를 화면 전환으로 잇기</a>에, 원인별 확인은 <a class="xref" href="c-page-transition.html#troubleshooting">페이지 전환의 문제 해결</a>에 있다.</dd>
+          <dt>확인</dt><dd>전환이 끝난 다음 frame의 tree에 <code>{ page_transition_cover, owner }</code>가 없고 새 페이지의 버튼이 눌린다.</dd>
+        </dl>
+
         <h3 id="faq">자주 묻는 질문</h3>
         <div class="faq-list">
           <details class="faq"><summary>고른 탭은 누가 들고 있나?</summary><div class="faq-a"><p class="faq-short">앱이다.</p><p><code>tab_bar_config::selected</code>에 키를 넣고, <code>select</code> 메시지를 받으면 바꿔 다음 frame에 넘긴다. 넘기지 않으면 눌러도 그대로다.</p></div></details>
-          <details class="faq"><summary>탭 내용(페이지)은 어디에 넣나?</summary><div class="faq-a"><p class="faq-short">탭 바 밖이다. 앱이 고른 키로 내용 element를 짓는다.</p><p>탭 바는 탭 줄만 그린다. 바꿀 때 밀기 전환을 넣으려면 <code>page_transition_element</code>로 감싼다 (<a class="xref" href="tabs.html#build-pages">탭과 페이지</a>).</p></div></details>
+          <details class="faq"><summary>탭 내용(페이지)은 어디에 넣나?</summary><div class="faq-a"><p class="faq-short">탭 바 밖이다. 앱이 고른 키로 내용 element를 짓는다.</p><p>탭 바는 탭 줄만 그린다. 바꿀 때 밀기 전환을 넣으려면 <code>page_transition_element</code>로 감싼다 (<a class="xref" href="g-tabs-pages.html">탭과 페이지를 화면 전환으로 잇기</a>).</p></div></details>
           <details class="faq"><summary>키보드로 탭을 닫으려면?</summary><div class="faq-a"><p class="faq-short">앱이 Ctrl+W 같은 명령과 컨텍스트 메뉴의 "닫기"를 단다.</p><p>라이브러리는 닫는 키를 묶어 두지 않고, 닫기 버튼은 Tab 자리가 아니다. 데스크톱 데모의 <code class="free">tab_commands</code>·<code class="free">route_key</code>가 그 모양이다.</p></div></details>
           <details class="faq"><summary>←/→로 옮기면 탭이 골라지나?</summary><div class="faq-a"><p class="faq-short">아니다. 포커스만 옮긴다. Space·Enter가 고른다.</p><p>선택을 따라 페이지를 바꾸는 앱에서 화살표마다 페이지가 바뀌지 않게 하는 규칙이다.</p></div></details>
           <details class="faq"><summary><code>reorder</code>와 <code>move</code> 중 무엇을 쓰나?</summary><div class="faq-a"><p class="faq-short"><code>move</code>다.</p><p>앞·뒤를 싣고 순서가 그대로인 자리를 거른다. 둘 다 주면 <code>move</code>가 선다.</p></div></details>
           <details class="faq"><summary>탭이 너무 많으면?</summary><div class="faq-a"><p class="faq-short">먼저 <code>min_tab_width</code>까지 줄이고, 그래도 넘치면 흘리기(<code>scroll</code>)나 한 탭씩(<code>step</code>)이다.</p><p>넘침 메뉴 버튼(<code>overflow</code>)으로 목록을 띄우고, 고른 탭은 앱이 드러낸다.</p></div></details>
           <details class="faq"><summary>"새 탭" 버튼을 마지막 탭 옆에 두려면?</summary><div class="faq-a"><p class="faq-short"><code>trailing</code>과 <code>trailing_width</code>다.</p><p>탭이 적으면 마지막 탭 뒤에 따라붙고, 넘치면 오른쪽 끝에 고정된다. 꼬리는 포커스 그룹 안에 선다.</p></div></details>
           <details class="faq"><summary>닫은 탭을 다시 열게 하려면?</summary><div class="faq-a"><p class="faq-short">앱이 닫은 탭 목록을 든다.</p><p>닫을 때 쌓고, 명령(데모는 Ctrl+Shift+T)이 마지막 것을 꺼내 다시 넣고 고른다. 라이브러리에는 이 기록이 없다.</p></div></details>
-          <details class="faq"><summary>가운데 버튼으로 닫히는 것을 끄려면?</summary><div class="faq-a"><p class="faq-short"><code>middle_click_close = false</code>.</p><p>가운데 버튼은 선택을 바꾸지 않고 닫는다. 닫을 수 없는 탭은 가운데 버튼을 무시한다.</p></div></details>
-          <details class="faq"><summary>탭을 창 밖으로 드래그해 새 창으로 떼어 내려면?</summary><div class="faq-a"><p class="faq-short"><code>unclaimed_drop</code>으로 받아 새 <code>ui_window</code>를 세운다. 다시 합치는 쪽은 <code>receive</code>다.</p><p>Android·iOS는 보조 창을 무시한다 (<a class="xref" href="tabs.html#build-detach">떼어 내기</a>).</p></div></details>
+          <details class="faq"><summary>가운데 버튼으로 닫히는 것을 끄려면?</summary><div class="faq-a"><p class="faq-short"><code>middle_click_close = false</code>.</p><p>가운데 버튼은 선택을 바꾸지 않고 닫는다. 닫을 수 없는 탭은 가운데 버튼을 무시한다. 누른 채 드래그 문턱을 넘으면 클릭이 아니라 거둬진다.</p></div></details>
+          <details class="faq"><summary>탭을 창 밖으로 드래그해 새 창으로 떼어 내려면?</summary><div class="faq-a"><p class="faq-short"><code>unclaimed_drop</code>으로 받아 새 <code>ui_window</code>를 세운다. 다시 합치는 쪽은 <code>receive</code>다.</p><p>Android·iOS는 보조 창을 무시한다 (<a class="xref" href="g-tabs-detach.html">탭을 다른 창으로 떼어 내기</a>).</p></div></details>
           <details class="faq"><summary>스크린 리더가 탭을 어떻게 읽나?</summary><div class="faq-a"><p class="faq-short">역할 <code>tab</code>, 이름은 탭 이름 뒤에 배지·표시의 말, 그리고 골라짐 상태다.</p><p>탭 바는 <code>tab_list</code>이고 이름은 <code>set_access_name</code>으로 준다. 실제로 읽는 문장은 스크린 리더가 정한다.</p></div></details>
+          <details class="faq"><summary>읽지 않은 개수가 바뀌면 보조 기술이 아나?</summary><div class="faq-a"><p class="faq-short">안다. 배지의 말이 탭 이름에 붙어 있어 개수가 바뀌면 이름이 바뀐다.</p><p>이름은 "탭 이름, 배지의 말, 표시의 말"이다 (<code>tab_bar_element.cpp:739</code>). 이름이 바뀐 것은 다음 발행본 대조가 property 변화로 알린다. 상태 점과 진행 표시는 <code>description</code>이 있어야 이름에 붙는다.</p></div></details>
           <details class="faq"><summary>앱의 모든 탭 바를 같은 모양으로 하려면?</summary><div class="faq-a"><p class="faq-short"><code>ui_style::tab_bar</code>를 정한 스타일을 레이아웃과 frame에 준다.</p><p>탭 바 하나만 다르게 하려면 <code>tab_bar_config::style</code>이다.</p></div></details>
         </div>
       </section>
@@ -1170,18 +1179,26 @@ TEST_CASE("A tab bar is one tab stop and its close buttons are not stops", "[ui]
           <li><a class="xref" href="c-window.html">창</a> — 떼어 낸 탭을 세우는 <code>ui_window</code>.</li>
           <li><a class="xref" href="c-shortcut.html">단축키</a> — Ctrl+W·Ctrl+Tab을 묶는 명령표.</li>
         </ul></div>
-        <h3>조리법</h3>
-        <div class="prose"><ul>
-          <li><a class="xref" href="tabs.html#build-basic">선택·닫기·메뉴·넘침</a> · <a class="xref" href="tabs.html#build-move">드래그해서 옮기기</a> · <a class="xref" href="tabs.html#build-keys">키보드로 닫고 옮기기</a></li>
-          <li><a class="xref" href="tabs.html#build-overflow">넘칠 때</a> · <a class="xref" href="tabs.html#build-badges">배지와 상태 표시</a> · <a class="xref" href="tabs.html#build-style">모양과 견본 탭 바</a></li>
-          <li><a class="xref" href="tabs.html#build-detach">다른 창으로 떼어 내기</a> · <a class="xref" href="tabs.html#build-pages">탭과 페이지를 잇고 화면 전환을 단다</a></li>
-        </ul></div>
+        <!-- auto:guides — tools/gen_pages.py가 guides.json에서 채운다. 손으로 고치지 않는다. -->
+        <h3>가이드</h3>
+        <ul class="hub-list">
+          <li><a href="g-containers-dock-layout.html"><span class="hub-t">도킹 레이아웃 만들기</span><span class="hub-d">패널을 탭 그룹·분할·떠 있는 패널로 도킹한다. 레이아웃은 앱 상태 값 하나이고 명령은 순수 함수로 적용한다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-tabs-basic.html"><span class="hub-t">탭 바 만들기</span><span class="hub-d">탭을 고르고 닫고 길게 눌러 메뉴를 연다. 고른 탭·순서·스크롤 값은 앱 상태다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-tabs-move.html"><span class="hub-t">드래그해서 탭 옮기기</span><span class="hub-d">탭을 다른 탭의 앞이나 뒤로 드롭해 옮긴다. 순서가 그대로인 자리는 받지 않는다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-tabs-keys.html"><span class="hub-t">키보드로 탭 닫고 옮기기</span><span class="hub-d">Ctrl+W 같은 키를 명령표로 묶고 컨텍스트 메뉴에 같은 명령을 둔다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-tabs-overflow.html"><span class="hub-t">넘치는 탭 다루기</span><span class="hub-d">폭을 줄이고, 띠를 흘리거나 한 탭씩 넘긴다. 고른 탭은 앱이 드러낸다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-tabs-badges.html"><span class="hub-t">탭에 배지와 상태 표시 달기</span><span class="hub-d">탭 이름 뒤에 개수 배지와 저장하지 않음 점을 달고 읽을 말을 적는다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-tabs-style.html"><span class="hub-t">탭 바 모양과 견본 정하기</span><span class="hub-d">앱 스타일 한 곳에서 모든 탭 바의 모양을 정하고 견본 탭 바를 둔다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-tabs-detach.html"><span class="hub-t">탭을 다른 창으로 떼어 내기</span><span class="hub-d">창 밖에 드롭한 탭을 새 창으로 세우고 다시 합친다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-tabs-pages.html"><span class="hub-t">탭과 페이지를 화면 전환으로 잇기</span><span class="hub-d">고른 탭에 맞는 페이지를 짓고 탭이 바뀔 때 밀기 전환을 시작한다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+        <!-- /auto:guides -->
         <h3>개념</h3>
         <div class="prose"><ul>
           <li><a class="xref" href="ui-tree.html">불변 UI tree</a> — frame마다 다시 짓는 tree, id, 그리기 순서와 Tab 순서.</li>
           <li><a class="xref" href="messaging.html">스레드 경계 메시징</a> — factory가 돌려준 메시지가 logic thread로 가는 길.</li>
           <li><a class="xref" href="input.html#s7">입력과 포커스 — 포커스의 규칙</a> — 포커스 그룹, ←/→·Home·End, 글자 탐색.</li>
-          <li><a class="xref" href="scrolling.html#build-policy">스크롤 — 정책</a> — <code>route_wheel</code>·<code>route_reveal</code>과 스크롤 표.</li>
+          <li><a class="xref" href="g-scrolling-policy.html">정책에 휠과 포커스 되살리기 잇기</a> — <code>route_wheel</code>·<code>route_reveal</code>과 스크롤 표.</li>
           <li><a class="xref" href="accessibility.html">접근성</a> — 역할, 이름, 보조 기술의 명령.</li>
         </ul></div>
       </section>

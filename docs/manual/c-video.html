@@ -17,7 +17,7 @@
   .vd-path li::marker { font-family: var(--font-code); color: var(--accent-ink); }
   .vd-path .who { font-size: var(--fs-xs); color: var(--fg-3); margin-right: 6px; }
   .t.vd-wide { min-width: 640px; }
-  /* 자막 실습 — media.html의 자막 실습과 같은 모양 (assets/media-lab.js의 setupSrt) */
+  /* 자막 실습 (assets/media-lab.js의 setupSrt) */
   #srt-lab .lw-cap .lw-title { flex-shrink: 0; }
   .srt-layout { display: grid; gap: 14px; }
   @media (min-width: 1180px) { .srt-layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); align-items: start; } }
@@ -353,7 +353,7 @@ namespace sample {
           <ul>
             <li>예제 앱 가운데 <code>media_player</code>를 쓰는 것은 없다. 위 조각은 설계 문서의 꼴을 공개 헤더에 맞춰 컴파일되게 옮긴 것이고, 저장소의 실기 테스트(<code>selected_nodes_tests.cpp:1434</code>)가 같은 순서로 <code>create</code> → <code>open</code> → <code>set_video_bounds</code>를 부른다.</li>
             <li><strong>라이브러리는 <code>set_video_bounds</code>를 부르지 않는다.</strong> <code>video_element</code>의 헤더 주석은 UI thread가 부르는 것처럼 읽히지만 호출처는 테스트뿐이다. 앱의 <code>on_native_frame</code>이 부른다.</li>
-            <li>재생 버튼을 UI thread에서 바로 처리하려면 <code>app_ui_command</code>와 <code>execute_app_ui_command</code>를 쓴다. 전체 조각은 <a class="xref" href="media.html#build-native-video">조리법: OS가 그리는 비디오 표면</a>에 있다.</li>
+            <li>재생 버튼을 UI thread에서 바로 처리하려면 <code>app_ui_command</code>와 <code>execute_app_ui_command</code>를 쓴다. 전체 조각은 <a class="xref" href="g-media-native-video.html">네이티브 비디오 표면 붙이기</a>에 있다.</li>
             <li>표면은 네이티브 자식이라 luil이 그 위에 그리지 못한다. popup·modal에 가려야 하면 앱이 <code>set_video_bounds(…, false)</code>로 감춘다.</li>
           </ul>
         </div>
@@ -453,7 +453,7 @@ namespace sample {
               <tr><td><code>update()</code></td><td>엔진의 새 장을 확인해 복사하고 상태를 옮긴다</td><td><code>needs_tick()</code>이 참인 동안 주기적으로 부른다</td></tr>
               <tr><td><code>image()</code></td><td>마지막으로 복사한 장</td><td>긴 변 1920 픽셀로 줄여 복사한다. 4K 비디오도 1920 폭이다</td></tr>
               <tr><td><code>position()</code></td><td>재생 위치</td><td><code>playing</code>·<code>ended</code>가 아니면 0</td></tr>
-              <tr><td><code>statistics()</code></td><td>버린 장·그린 장의 누적 수</td><td>조회할 수 없으면 빈 값. macOS의 <code>rendered</code>는 늘 비었다</td></tr>
+              <tr><td><code>statistics()</code></td><td>버린 장·그린 장의 누적 수</td><td>조회할 수 없으면 빈 값. macOS의 <code>rendered</code>는 늘 비었고, <code>dropped</code>도 로컬 파일에서는 대개 비었다 (<code>video_frame_player.h:40</code>)</td></tr>
               <tr><td><code>error()</code></td><td>실패한 작업과 코드</td><td><code>failed</code>일 때 읽는다</td></tr>
             </tbody>
           </table>
@@ -550,7 +550,7 @@ namespace sample {
             <thead><tr><th>필드 · 함수</th><th>뜻</th><th>주의</th></tr></thead>
             <tbody>
               <tr><td><code>subtitle_cue::start_ms</code> · <code>end_ms</code></td><td>cue가 서는 구간 (ms)</td><td>시작은 포함, 끝은 제외</td></tr>
-              <tr><td><code>subtitle_cue::text</code></td><td>cue의 텍스트</td><td>여러 줄은 <code>\n</code>으로 잇는다. UTF-8을 검사하지 않는다</td></tr>
+              <tr><td><code>subtitle_cue::text</code></td><td>cue의 텍스트</td><td>여러 줄은 <code>\n</code>으로 잇는다. UTF-8을 검사하지 않는다. 잘못된 바이트는 그리기가 U+FFFD 글리프로 그린다 (<code>draw_primitives.cpp:66</code>)</td></tr>
               <tr><td><code>read_srt(path)</code></td><td>SRT 파일을 cue 목록으로 읽는다</td><td>잘못된 cue는 조용히 버린다. 파일을 열지 못해도 빈 목록이다</td></tr>
               <tr><td><code>subtitle_at(cues, position)</code></td><td>그 시각의 텍스트</td><td>겹치면 파일 순서대로 줄을 나눠 잇는다. 없으면 빈 텍스트</td></tr>
             </tbody>
@@ -773,14 +773,15 @@ namespace sample {
           <li><a class="xref" href="c-progress-bar.html">프로그레스 바</a> — 재생 위치 표시.</li>
           <li><a class="xref" href="c-ink-canvas.html">잉크 캔버스</a> — 같은 미디어 가족의 펜 입력.</li>
         </ul></div>
-        <h3>조리법</h3>
-        <div class="prose"><ul>
-          <li><a class="xref" href="media.html#build-video">비디오와 자막</a> — <code>examples/video</code>를 따라가는 전체 조리법.</li>
-          <li><a class="xref" href="media.html#build-native-video">OS가 그리는 비디오 표면</a> — <code>media_player</code>와 창 delegate.</li>
-        </ul></div>
+        <!-- auto:guides — tools/gen_pages.py가 guides.json에서 채운다. 손으로 고치지 않는다. -->
+        <h3>가이드</h3>
+        <ul class="hub-list">
+          <li><a href="g-media-video.html"><span class="hub-t">비디오와 자막 띄우기</span><span class="hub-d">재생기를 logic thread에서 돌려 새 장이 있을 때만 게시하고, 장 위에 자막과 버튼을 얹는다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-media-native-video.html"><span class="hub-t">네이티브 비디오 표면 붙이기</span><span class="hub-d">OS가 그리는 비디오 표면을 창 delegate에서 만들고 tree의 자리에 맞춘다. 일시정지와 탐색을 쓸 수 있다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+        <!-- /auto:guides -->
         <h3>개념</h3>
         <div class="prose"><ul>
-          <li><a class="xref" href="media.html#concepts">이미지·비디오·웹뷰·잉크 — 개념</a> — 비디오의 두 길, Skia가 그리는 것과 OS가 그리는 것.</li>
           <li><a class="xref" href="threads.html#s7">시간이 흐르는 두 길</a> — <code>next_tick</code>과 <code>tick</code>.</li>
           <li><a class="xref" href="rendering.html#s2">층 순서와 웹뷰 구멍</a> — 네이티브 표면이 Skia 위에 서는 방식.</li>
           <li><a class="xref" href="messaging.html">스레드 경계 메시징</a> — <code>deliver</code>에서 logic thread로 넘기는 길.</li>

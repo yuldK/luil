@@ -36,7 +36,7 @@
       <div class="c-title">
         <h1>툴팁</h1>
         <p class="summary">어느 요소에나 거는 호버 설명이다. <code>set_tooltip</code>으로 문자열을, <code>set_tooltip_content</code>로 마크다운이나 직접 짠 내용을 달면 표면이 지연 시계와 자리를 맡고, 마우스·펜이 머무를 때만 뜬다.</p>
-        <p class="c-types"><code>ui_element::set_tooltip</code> <code>tooltip_config</code> <code>tooltip_delay</code> <code>make_markdown_tooltip</code> <code>hover_dwell_target</code></p>
+        <p class="c-types"><code>ui_element::set_tooltip</code> <code>tooltip_config</code> <code>tooltip_delay</code> <code>make_markdown_tooltip</code> <code>hover_dwell_target</code> <code>hover_region_target</code></p>
       </div>
     </header>
 
@@ -75,7 +75,7 @@
               <tr><td>제목·목록·코드·링크가 든 설명</td><td><code>make_markdown_tooltip</code></td><td><a class="xref" href="#usage-markdown">이 문서</a></td></tr>
               <tr><td>이미지나 여러 요소를 직접 짠 설명</td><td><code>tooltip_config::content</code></td><td><a class="xref" href="#usage-content">이 문서</a></td></tr>
               <tr><td>포인터가 머무르면 앱이 미리보기 판을 연다</td><td><code>hover_dwell_target</code></td><td><a class="xref" href="#usage-dwell">이 문서</a></td></tr>
-              <tr><td>숨은 툴바를 호버로 드러내는 띠</td><td><code>hover_region_target</code></td><td><a class="xref" href="popups.html#build-dwell">머무름과 호버 영역</a></td></tr>
+              <tr><td>숨은 툴바를 호버로 드러내는 띠</td><td><code>hover_region_target</code></td><td><a class="xref" href="#usage-region">이 문서</a> · <a class="xref" href="g-popups-dwell.html">머무르면 열리는 카드와 호버 영역 만들기</a></td></tr>
               <tr><td>터치와 키보드에서도 서야 하는 안내, 처음 쓰는 기능 소개</td><td>티칭 팁</td><td><a class="xref" href="c-teaching-tip.html#overview">티칭 팁</a></td></tr>
               <tr><td>누르면 열리는 판 (메뉴, 목록)</td><td>팝업·메뉴·드롭다운</td><td><a class="xref" href="c-popup.html#overview">팝업</a> · <a class="xref" href="c-menu.html#overview">메뉴</a> · <a class="xref" href="c-dropdown.html#overview">드롭다운</a></td></tr>
               <tr><td>작업의 결과나 상태를 알림</td><td>토스트·인포 바</td><td><a class="xref" href="c-toast.html#overview">토스트</a> · <a class="xref" href="c-info-bar.html#overview">인포 바</a></td></tr>
@@ -142,7 +142,7 @@
         <div class="prose">
           <ul>
             <li><code>command_tooltip</code>은 명령표의 이름 뒤에 실제로 쓰는 첫 단축키를 괄호로 붙인다. 예: "확대 (Ctrl+=)". 단축키가 없으면 이름 그대로다. 사용자가 다시 정한 단축키도 따른다. 이름과 조합을 따로 가졌다면 <code>label_with_shortcut(label, chord)</code>다 (<code>tests/keyboard_shortcut_tests.cpp:276-283</code>).</li>
-            <li>보이는 단축키와 실제 키가 한 명령표에서 나온다. 문자열을 손으로 쓰면 둘이 어긋날 수 있다. 명령표는 <a class="xref" href="c-shortcut.html#overview">단축키</a>와 <a class="xref" href="buttons.html#build-tooltips">툴팁과 명령표</a>에 있다.</li>
+            <li>보이는 단축키와 실제 키가 한 명령표에서 나온다. 문자열을 손으로 쓰면 둘이 어긋날 수 있다. 명령표는 <a class="xref" href="c-shortcut.html#overview">단축키</a>와 <a class="xref" href="g-buttons-tooltips.html">명령표에서 툴팁과 메뉴 줄 짓기</a>에 있다.</li>
           </ul>
         </div>
 
@@ -302,6 +302,43 @@ namespace sample {
             <li>마우스·펜만이다. 터치에는 머무름이 없다. 액션 없이 머무름만 단 요소도 hit 대상이다 (<code>tests/hover_dwell_tests.cpp:135-148</code>).</li>
           </ul>
         </div>
+
+        <h3 id="usage-region">숨은 툴바를 호버 영역으로 드러낸다</h3>
+        <div class="code" data-lang="cpp" data-src="examples/demo/gallery_page.cpp:633-650" data-path="examples/demo/gallery_page.cpp" data-start="633"><script type="text/plain">
+        // hover 영역: hit를 받지 않는 띠에 포인터가 들면 도구 막대가 드러난다. 띠 아래의 글은 그대로 고를 수 있다.
+        auto reveal_layer { std::make_unique<luil::layer_element>(luil::ui_element_id { kind_layout, u8"gallery/reveal-layer" }) };
+        auto reveal_row { row(u8"gallery/reveal-row") };
+        if (toolbar_shown_)
+        {
+            reveal_row->add_fit(button(u8"gallery/reveal-cut", u8"잘라내기", luil::text_button_visual::normal, luil::make_message_action(toast_request_intent { u8"잘라내기" })));
+            reveal_row->add_fit(button(u8"gallery/reveal-copy", u8"복사", luil::text_button_visual::normal, luil::make_message_action(toast_request_intent { u8"복사" })));
+        }
+        else
+            reveal_row->add_fit(make_label({ kind_text, u8"gallery/reveal-hint" }, u8"이 띠 위로 포인터를 올리면 도구 막대가 드러납니다.", 12.0f, luil::label_color_role::dim));
+        reveal_layer->add(std::move(reveal_row));
+        auto reveal_region { std::make_unique<luil::layer_element>(luil::ui_element_id { kind_layout, u8"gallery/reveal-region" }) };
+        reveal_region->set_hover_region(luil::hover_region_target {
+            .on_enter = [] { return luil::make_app_action(gallery_toolbar_intent { true }); },
+            .on_leave = [] { return luil::make_app_action(gallery_toolbar_intent { false }); },
+        });
+        reveal_layer->add(std::move(reveal_region));
+        page.add(std::move(reveal_layer), luil::text_button_height);
+</script></div>
+        <div class="code" data-lang="cpp" data-src="examples/demo/gallery_page.cpp:261-265" data-path="examples/demo/gallery_page.cpp" data-start="261"><script type="text/plain">
+        if (const auto* const toolbar { message.get<gallery_toolbar_intent>() }; toolbar != nullptr)
+        {
+            toolbar_shown_ = toolbar->shown;
+            return true;
+        }
+</script></div>
+        <div class="prose">
+          <ul>
+            <li>포인터가 띠에 들면 <code>on_enter</code>, 나가면 <code>on_leave</code>가 앱 메시지를 낸다. 앱은 "툴바가 보이는가"를 상태에 적고 다음 frame에 버튼을 짓거나 지운다.</li>
+            <li>영역은 hit를 받지 않는다. 그 자리의 누름과 호버는 아래 요소가 그대로 받는다. 그래서 띠를 글 위에 겹쳐도 글을 고를 수 있다. 영역 요소는 툴바가 숨은 동안에도 지어 둔다. 영역이 없으면 들어올 자리가 없다.</li>
+            <li>판정은 요소의 보이는 자리(<code>ui_tree::visible_bounds</code>)다. 꺼진 요소여도 알리고, 위를 다른 요소가 덮어도 자리 안이면 들어온 것으로 친다 (<code>ui_tree.cpp:687-694</code>, <code>tests/hover_dwell_tests.cpp:199-213</code>). 영역을 여럿 겹쳐도 각각 따로 알린다.</li>
+            <li>마우스·펜만이다. 터치에는 hover가 없어 영역도 알리지 않는다.</li>
+          </ul>
+        </div>
       </section>
 
       <section class="sec" id="config" data-tab="설정">
@@ -420,6 +457,42 @@ namespace sample {
           </table>
         </div>
 
+        <h3 id="config-region"><code>hover_region_target</code></h3>
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/ui_element.h:730-743,1308-1308" data-path="include/luil/ui/ui_element.h" data-start="730"><script type="text/plain">
+    // hit를 받지 않고 자리만으로 포인터의 들어옴·나감을 알리는 역할이다 (자동으로 숨는 도구 막대 — hover-dwell-design.md).
+    //  - 판정은 hit test가 아니라 보이는 자리(`ui_tree::visible_bounds`)다. 그 자리의 누름·hover는 아래 element가
+    //    그대로 받는다. 비활성이어도 알린다.
+    //  - `hold_while_captured`면 누른 채 끄는 동안(포인터를 잡은 동안)은 자리를 벗어나도 나감을 뗄 때까지 미룬다 —
+    //    드러난 도구 막대를 끄는 도중에 숨기지 않는다.
+    //  - 마우스·펜만이다. 터치에는 hover가 없다.
+    struct hover_region_target
+    {
+        std::function<input_action()> on_enter {};
+        std::function<input_action()> on_leave {};
+        bool hold_while_captured { true };
+        ui_action on_move {};
+        std::chrono::milliseconds move_interval { 16 };
+    };
+⋯@1308
+        void set_hover_region(std::optional<hover_region_target> target);
+</script></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>이름</th><th>기본값</th><th>뜻 · 주의</th></tr></thead>
+            <tbody>
+              <tr><td><code>on_enter</code></td><td>없음</td><td>포인터가 영역에 들어올 때 한 번 낼 메시지의 factory다. 인자가 없다. 영역 안을 움직여도 다시 내지 않는다</td></tr>
+              <tr><td><code>on_leave</code></td><td>없음</td><td>영역을 떠날 때 한 번. 영역 밖으로 나가거나 포인터가 표면을 떠나면 나간다. 들어올 때 받은 사본으로 부르므로 새 tree에서 영역이 사라져도 나간다 (<code>ui_interaction.h:1180-1191</code>)</td></tr>
+              <tr><td><code>hold_while_captured</code></td><td>참</td><td>참이면 버튼을 누른 채나 드래그하는 동안은 영역을 벗어나도 나감을 뗄 때까지 미룬다. 드러난 툴바의 버튼을 끄는 도중에 숨기지 않으려는 규칙이다</td></tr>
+              <tr><td><code>on_move</code></td><td>없음</td><td>영역 안의 이동을 받는 액션. 없으면 이동은 알리지 않는다. 포인터 자리는 액션 문맥의 <code>x</code>·<code>y</code>(표면의 물리 픽셀)로 온다</td></tr>
+              <tr><td><code>move_interval</code></td><td>16ms</td><td><code>on_move</code>를 내는 가장 짧은 간격. 첫 이동은 바로 내고, 간격 안의 이동은 마지막 자리 하나로 합쳐 기한에 낸다. 0이면 이동마다 낸다(코드를 읽은 결론이다). 영역 밖 이동·표면 떠남·포커스 잃음은 기다리던 보고를 지운다 (<code>tests/hover_dwell_tests.cpp:227-269</code>)</td></tr>
+              <tr><td><code>set_hover_region(target)</code></td><td>없음</td><td>요소에 영역 역할을 단다. 요소는 hit를 받지 않는다. 영역 역할만 단다고 <code>interactive()</code>가 참이 되지 않는다 (<code>ui_element.cpp:272-275</code>)</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose small">
+          <p>새 tree가 게시되어 포인터 밑에 영역이 새로 서면 <code>on_enter</code>가, 사라지면 <code>on_leave</code>가 나간다. 이때는 이동을 만들지 않는다 (<code>tests/hover_dwell_tests.cpp:282-289</code>).</p>
+        </div>
+
         <h3 id="config-fields">컴포넌트가 받는 툴팁 칸</h3>
         <div class="prose">
           <p>컴포넌트가 버튼을 스스로 지을 때는 config의 <code>close_tooltip</code>·<code>toggle_tooltip</code> 같은 칸으로 그 버튼의 툴팁을 받는다. 글리프뿐인 버튼이면 이 문자열이 보조 기술이 읽는 이름이기도 하다 (<code>caption_element.h:27</code>). 비워 두면 라이브러리의 기본 문구를 쓰는 칸도 있고, 이름이 비면 접근 tree에서 빠지는 칸도 있으니 해당 헤더의 주석을 따른다.</p>
@@ -457,16 +530,24 @@ namespace sample {
               <tr><td>문자열 툴팁이 떠 있을 때 포인터가 요소를 벗어난다, 표면을 떠난다, 드래그가 시작된다</td><td>사라진다. 메시지 없음</td><td><span class="thread-chip in">input</span></td></tr>
               <tr><td>커스텀 상자가 떠 있을 때 포인터가 요소·상자·사이 간격을 모두 벗어난다, 표면을 떠난다, 창이 포커스를 잃는다, 상자 밖을 누른다, 드래그가 시작된다</td><td>거둔다. 메시지 없음</td><td><span class="thread-chip in">input</span></td></tr>
               <tr><td>커스텀 상자가 떠 있을 때 아무 키나 누른다</td><td>거둔다. 메시지 없음. Esc는 거두는 데 쓰여 앱으로 가지 않는다</td><td><span class="thread-chip in">input</span></td></tr>
+              <tr><td>파일을 드래그해 표면에 들어온다, host가 끊긴 제스처를 정리한다 (<code>cancel_dropped_gestures</code>)</td><td>문자열 툴팁과 커스텀 상자를 모두 거둔다. 메시지 없음 (<code>ui_interaction.cpp:4243-4244</code>, <code>ui_interaction.cpp:4867-4869</code>)</td><td><span class="thread-chip in">input</span></td></tr>
               <tr><td>머무름 카드 위에 포인터가 머문다 · 떠나거나 누른다</td><td><code>on_dwell</code> · <code>on_end</code>가 돌려준 액션</td><td><span class="thread-chip in">input</span></td></tr>
+              <tr><td>마우스·펜이 hover 영역에 들어온다 · 영역을 떠난다 (포인터가 표면을 떠나도 같다)</td><td><code>on_enter</code> · <code>on_leave</code>가 돌려준 액션. 영역 안을 움직여도 다시 나지 않는다</td><td><span class="thread-chip in">input</span></td></tr>
+              <tr><td>영역 안에서 움직인다 (<code>on_move</code>를 달았을 때)</td><td><code>on_move</code>의 액션. <code>move_interval</code> 안의 이동은 마지막 자리 하나로 합쳐 나온다</td><td><span class="thread-chip in">input</span></td></tr>
             </tbody>
           </table>
+        </div>
+        <div class="prose">
+          <p>커스텀 상자가 선 자리의 누름과 휠은 상자가 먼저 받고 뒤 화면의 요소로 가지 않는다. 상자 안의 요소를 눌렀다 떼는 것은 그 요소의 액션이 되고, 요소가 없는 자리의 누름도 상자가 삼킨다 (<code>ui_interaction.cpp:4160-4172</code>, <code>ui_interaction.cpp:4213-4227</code>).</p>
+          <p>문자열 툴팁은 키, 누름, 휠, 창의 포커스 상실로는 사라지지 않는다. 이 넷이 거두는 것은 커스텀 상자뿐이다. 문자열 툴팁은 포인터가 요소를 벗어나거나 드래그가 시작될 때까지 남는다 (<code>ui_interaction.cpp:4172-4175</code>, <code>ui_interaction.cpp:4231-4257</code>).</p>
+          <p>문자열 툴팁의 글자는 <code>small_font_size</code>에 굵기 <code>font_weights.small_text</code>로 그린다. 따로 정하는 칸은 없다 (<code>ui_tree.cpp:784</code>).</p>
         </div>
 
         <h3>호버 한 번이 상자가 되기까지</h3>
         <ol class="ev-path">
           <li><span class="who">사용자</span>마우스나 펜을 툴팁이 달린 요소 위로 움직인다. 같은 자리에서 되풀이된 이동 메시지는 실제 이동으로 치지 않는다 (<code>ui_interaction.cpp:536-538</code>).</li>
           <li><span class="who">input thread</span><code>interaction_controller</code>가 hit test로 호버 대상을 정하고 <code>hover_started_at</code>을 적는다. 지연이 끝나기 전의 이동은 <code>hover_point</code>를 마지막 자리로 갱신한다 (<code>ui_interaction.cpp:4306-4316</code>).</li>
-          <li><span class="who">UI thread</span>그리는 쪽이 지금 시각에서 시작 시각을 뺀 값이 지연 이상이면 상자를 그린다. 포인터 자리가 있으면 그 x와 커서 높이만큼 아래(y + 20 논리 픽셀)에, 없으면 대상의 보이는 영역 아래에 놓고 아래가 모자라면 위로 뒤집는다 (<code>ui_tree.cpp:27-57</code>).</li>
+          <li><span class="who">UI thread</span>그리는 쪽이 지금 시각에서 시작 시각을 뺀 값이 지연 이상이면 상자를 그린다. 포인터 자리가 있으면 그 x와 커서 높이만큼 아래(y + 20 논리 픽셀)에, 없으면(캡션 버튼처럼 포인터 자리를 적지 않는 호버) 대상의 보이는 영역 아래에 놓고 아래가 모자라면 위로 뒤집는다 (<code>ui_tree.cpp:27-57</code>).</li>
           <li><span class="who">input thread</span>상자가 뜬 뒤에는 포인터를 따라가지 않는다. 포인터가 요소와 상자와 그 사이 간격을 모두 벗어나면 거둔다.</li>
         </ol>
 
@@ -478,11 +559,12 @@ namespace sample {
               <tr><td>(문자열 툴팁)</td><td>없다. 설명을 frame마다 요소에 달 뿐이고, 열림을 상태로 들지 않는다</td></tr>
               <tr><td><code>activate_link(destination)</code>의 호출</td><td>목적지를 보고 앱 액션을 돌려준다 (문서 열기, 주소를 브라우저로 넘기기). URL을 직접 열거나 UI 상태를 고치지 않는다. 링크가 아니면 빈 액션을 돌려준다</td></tr>
               <tr><td>머무름의 <code>on_dwell</code> 메시지</td><td>열림을 상태에 적고 build가 판을 짓는다</td></tr>
-              <tr><td>머무름의 <code>on_end</code> 메시지</td><td>열림을 지운다. 팝업으로 띄웠다면 남길 계기에는 빈 액션 <code>luil::input_action {}</code>을 돌려준다 (<a class="xref" href="popups.html#pitfalls">함정</a>)</td></tr>
+              <tr><td>머무름의 <code>on_end</code> 메시지</td><td>열림을 지운다. 팝업으로 띄웠다면 남길 계기에는 빈 액션 <code>luil::input_action {}</code>을 돌려준다 (<a class="xref" href="c-popup.html#troubleshooting">함정</a>)</td></tr>
+              <tr><td>hover 영역의 <code>on_enter</code> · <code>on_leave</code> 메시지</td><td>툴바가 보이는지를 상태에 적고 build가 판을 짓거나 지운다. 영역 요소는 판이 숨은 동안에도 지어 둔다</td></tr>
             </tbody>
           </table>
         </div>
-        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">콜백은 input thread에서 불린다</span><code>activate_link</code>와 머무름의 액션 람다는 앱 상태를 참조로 잡지 않는다. build 때의 값을 <strong>값으로 캡처</strong>해 메시지만 짓는다. 상태를 바꾸는 곳은 logic thread의 <code>handle</code> 하나다 (<a class="xref" href="messaging.html#s9">input_action</a>).</div></div>
+        <div class="callout warn"><i class="ci" aria-hidden="true">&#xEA6C;</i><div><span class="ttl">콜백은 input thread에서 불린다</span><code>activate_link</code>와 머무름·hover 영역의 액션 람다는 앱 상태를 참조로 잡지 않는다. build 때의 값을 <strong>값으로 캡처</strong>해 메시지만 짓는다. 상태를 바꾸는 곳은 logic thread의 <code>handle</code> 하나다 (<a class="xref" href="messaging.html#s9">input_action</a>).</div></div>
       </section>
 
       <section class="sec" id="keyboard" data-tab="키보드·접근성">
@@ -496,7 +578,7 @@ namespace sample {
           <table class="t">
             <thead><tr><th>상태</th><th>키</th><th>동작</th><th>근거</th></tr></thead>
             <tbody>
-              <tr><td>문자열 툴팁이 떠 있다</td><td>아무 키</td><td>영향이 없다. 키로 거두는 길이 코드에 없다</td><td><code>ui_interaction.cpp:4231-4242</code></td></tr>
+              <tr><td>문자열 툴팁이 떠 있다</td><td>아무 키</td><td>영향이 없다. 키로 거두는 길이 코드에 없다. 설계 문서의 "다른 키 입력이 오면 닫는다"(<code>docs/tooltip-design.md:59-60</code>)는 아래 커스텀 상자의 규칙이다</td><td><code>ui_interaction.cpp:4231-4242</code></td></tr>
               <tr><td>커스텀 상자가 떠 있다. 또는 그 요소 위에서 호버가 시작됐다</td><td>Esc 밖의 아무 키</td><td>상자를 거둔다. 키는 이어서 평소처럼 처리된다</td><td><code>ui_interaction.cpp:4231-4242</code></td></tr>
               <tr><td>같은 상태</td><td>Esc</td><td>상자를 거두고 키를 삼킨다. 앱 정책의 <code>on_key</code>로 가지 않는다</td><td><code>ui_interaction.cpp:273-276</code> · <code>tests/tooltip_tests.cpp:355-356</code></td></tr>
               <tr><td>키보드 포커스가 옮겨 간다</td><td>Tab · Shift+Tab</td><td>툴팁을 세우지 않는다. 시계를 세우는 곳이 포인터 이동(과 Windows의 창 버튼 호버)뿐이다</td><td><code>ui_interaction.cpp:4261-4304</code></td></tr>
@@ -544,6 +626,7 @@ namespace sample {
               <tr><td>그리기·지연·자리</td><td colspan="4">같은 코드다</td></tr>
               <tr><td>마우스·펜의 호버</td><td>선다</td><td>선다. 앱이 뒤에 있어도 보이는 창이면 호버가 온다 (<code>macos::application_config::inactive_hover</code>, 기본 참)</td><td>마우스·트랙패드의 호버 인식기가 마우스 이동으로 넘겨 선다 (<code>ios_app.mm:880-897</code>)</td><td>마우스·펜의 호버 이벤트를 포인터 이동으로 넘겨 선다 (<code>android_input.cpp:250-253</code>)</td></tr>
               <tr><td>터치</td><td colspan="4">서지 않는다. 터치는 호버를 남기지 않는다 (<code>ui_interaction.cpp:533</code>)</td></tr>
+              <tr><td>머무름 · hover 영역</td><td colspan="4">마우스·펜만이다. 터치에는 없다 (<code>ui_interaction.cpp:2310</code> · <code>ui_interaction.cpp:2346</code> · <code>tests/hover_dwell_tests.cpp:180-186</code>)</td></tr>
               <tr><td>키보드 포커스</td><td colspan="4">서지 않는다</td></tr>
               <tr><td>보조 기술</td><td>UIA HelpText</td><td>AXHelp</td><td>accessibilityHint</td><td>소비하는 코드가 없다</td></tr>
             </tbody>
@@ -567,7 +650,7 @@ namespace sample {
 
         <h3>터치나 키보드 포커스에서 툴팁이 안 뜬다</h3>
         <dl class="fix">
-          <dt>원인</dt><dd>호버로만 선다. 터치는 호버를 남기지 않고, 상자를 세우는 시계(<code>hover_started_at</code>)를 정하는 곳이 마우스·펜의 포인터 이동뿐이라 키보드 포커스로도 서지 않는다.</dd>
+          <dt>원인</dt><dd>호버로만 선다. 터치는 호버를 남기지 않고, 상자를 세우는 시계(<code>hover_started_at</code>)를 정하는 곳이 마우스·펜의 포인터 이동뿐이라 키보드 포커스로도 서지 않는다. 설계 문서(<code>docs/tooltip-design.md:66-67</code>)는 포인터 자리가 없을 때(키보드 포커스·보조 기술·터치)의 놓는 자리도 적지만, 그 계기로 상자를 세우는 경로는 코드에 없다.</dd>
           <dt>해결</dt><dd>꼭 필요한 정보는 화면의 텍스트나 접근 이름으로 둔다. 처음 쓰는 기능을 알리는 일은 티칭 팁이 맡는다.</dd>
           <dt>확인</dt><dd>같은 요소에 마우스를 올리면 지연 뒤에 뜬다. 터치와 Tab 이동으로는 뜨지 않는 것이 정상이다.</dd>
         </dl>
@@ -653,10 +736,19 @@ namespace sample {
           <li><a class="xref" href="c-markdown.html#overview">마크다운</a> — 툴팁 밖에서도 쓰는 같은 렌더링 요소.</li>
           <li><a class="xref" href="c-context-menu.html#overview">컨텍스트 메뉴</a> — 터치의 길게 누르기와 오른쪽 클릭이 여는 메뉴.</li>
         </ul></div>
-        <h3>조리법</h3>
+        <!-- auto:guides — tools/gen_pages.py가 guides.json에서 채운다. 손으로 고치지 않는다. -->
+        <h3>가이드</h3>
+        <ul class="hub-list">
+          <li><a href="g-buttons-icon.html"><span class="hub-t">아이콘 버튼 만들기</span><span class="hub-d">글리프 하나를 누르는 툴바 버튼을 짓고, 툴팁·커서·액션을 달아 카운터에 잇는다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-buttons-text.html"><span class="hub-t">텍스트 버튼과 링크 만들기</span><span class="hub-d">텍스트 버튼에 아이콘을 더하고 링크로 바꿔, 세 버튼이 같은 메시지를 내게 한다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-buttons-tooltips.html"><span class="hub-t">명령표에서 툴팁과 메뉴 줄 짓기</span><span class="hub-d">버튼 툴팁과 메뉴의 단축키 열을 키 판정과 같은 표에서 지어 어긋나지 않게 한다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-text-display-markdown.html"><span class="hub-t">마크다운 본문과 툴팁 만들기</span><span class="hub-d">서식 있는 본문을 마크다운으로 보이고 링크 누름을 앱 메시지로 받는다. 같은 설정을 툴팁에도 단다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-popups-tooltip.html"><span class="hub-t">문자열·마크다운·직접 짠 내용 툴팁 만들기</span><span class="hub-d">요소에 문자열, 마크다운, 직접 짠 tree를 툴팁으로 단다. 링크는 앱 액션으로 받는다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-popups-dwell.html"><span class="hub-t">머무르면 열리는 카드와 호버 영역 만들기</span><span class="hub-d">포인터가 머무르면 미리보기를 여는 카드와, 들어오면 숨은 툴바를 드러내는 띠를 만든다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+        <!-- /auto:guides -->
+        <h3>함께 볼 것</h3>
         <div class="prose"><ul>
-          <li><a class="xref" href="popups.html#build-tooltip">tooltip — 문자열, 마크다운, 임의의 내용</a> · <a class="xref" href="popups.html#build-dwell">머무름 카드와 hit를 받지 않는 호버 영역</a></li>
-          <li><a class="xref" href="buttons.html#build-tooltips">툴팁·켜짐·메뉴 줄을 명령표에서</a></li>
           <li><a class="xref" href="accessibility.html#build-name">아이콘 버튼과 컨테이너에 이름 붙이기</a></li>
         </ul></div>
         <h3>개념</h3>

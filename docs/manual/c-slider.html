@@ -15,7 +15,7 @@
   .sl-path { margin: 0; padding-left: 1.6em; display: grid; gap: 4px; font-size: var(--fs-sm); }
   .sl-path li::marker { font-family: var(--font-code); color: var(--accent-ink); }
   .sl-path .who { font-size: var(--fs-xs); color: var(--fg-3); margin-right: 6px; }
-  /* 실습: 자석 슬라이더와 숫자 칸 — luil 치수(핸들 12, 트랙 4, 표식 2×10, 고리 22, 줄 20 논리 px)를 배율 2로 (values.html의 실습과 같은 스타일) */
+  /* 실습: 자석 슬라이더와 숫자 칸 — luil 치수(핸들 12, 트랙 4, 표식 2×10, 고리 22, 줄 20 논리 px)를 배율 2로 */
   .vl-grid { display: grid; gap: 14px; }
   @media (min-width: 1180px) { .vl-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; } }
   .vl-side, .vl-panel, .vl-field { display: grid; gap: 10px; min-width: 0; align-content: start; }
@@ -570,6 +570,93 @@ namespace sample {
           <p>뒤의 셋은 arrange 뒤의 물리 픽셀이고, 테스트가 레이아웃을 고정하는 자리다(<code>tests/slider_element_tests.cpp:81</code>). 클래스가 <code>final</code>이라 키 걸음의 크기를 바꾸려면 <code>key_step_target</code>을 든 element를 앱이 따로 짓는다.</p>
         </div>
 
+        <h3 id="config-shared">키 걸음과 접근 범위의 형식</h3>
+        <div class="prose">
+          <p>슬라이더·<a class="xref" href="c-number-input.html">숫자 입력</a>·<a class="xref" href="c-rating.html">별점</a>이 함께 쓰는 형식이다. 값을 키로 바꾸는 element는 <code>key_step_target</code>을 들고, 보조 기술에 값의 범위를 알리는 element는 <code>access_range</code>를 채운다.</p>
+        </div>
+        <div class="code tall" data-lang="cpp" data-src="include/luil/ui/ui_element.h:422-474" data-path="include/luil/ui/ui_element.h" data-start="422"><script type="text/plain">
+    // 키가 값을 한 칸 옮기는 방향이다.
+    // 화살표는 축으로 갈리고 Page·Home·End에는 방향이 없다 (묶음의 Home/End와
+    // 같은 규칙 — 방향이 없는 키라 축으로 가릴 것이 없다).
+    //  - 이름이 `key_step`이 아닌 이유는 접근자와 부딪히기 때문이다. element 안에서
+    //    `key_step`은 상속받은 **멤버 함수**로 먼저 보인다 (클래스 범위가 namespace
+    //    범위를 가린다).
+    enum class value_step
+    {
+        decrease,
+        increase,
+        decrease_page,
+        increase_page,
+        minimum,
+        maximum,
+    };
+
+    // 단계 키에 함께 눌린 수식 키의 뜻이다 (`key_step_target::on_step_with`).
+    //
+    // 목록의 키보드 범위 선택이 이것으로 선다. Shift+↓와 ↓가 같은 `value_step`이라 걸음만으로는
+    // "커서를 옮겨라"와 "기준점부터 커서까지 골라라"를 가를 수 없다.
+    //  - `extend`는 Shift다. 기준점(anchor)을 둔 채 커서까지 고른 구간을 늘린다.
+    //  - `keep_selection`은 Ctrl이다. 고른 것을 그대로 두고 커서만 옮긴다 (그 자리에서 Ctrl+Space로 더하거나 뺀다).
+    //  - 둘 다 참이면 지금 고른 것에 기준점부터 커서까지를 **더한다**.
+    struct key_step_context
+    {
+        bool extend { false };
+        bool keep_selection { false };
+
+        [[nodiscard]] bool operator==(const key_step_context&) const = default;
+    };
+
+    // 초점을 가진 채 키로 값을 바꾸는 element다 (막대·스크롤 막대·손잡이).
+    //
+    // **초점은 제자리에 남는다** — 묶음(`focus_axis`)이 항목 **사이로** 초점을
+    // 옮기는 것과 갈리는 자리다. 끌기와 같은 규약으로 값이 아니라 변화량만 나른다.
+    struct key_step_target
+    {
+        // 이 element가 가져가는 화살표의 축이다.
+        // `none`이면 화살표는 남의 것이고 Page·Home·End만 본다.
+        focus_axis axis { focus_axis::none };
+        // 답이 없으면(nullopt) 그 걸음은 이 element의 것이 아니라 키가 그대로
+        // 흐른다 — 자기 범위를 모르는 손잡이의 Home/End가 그렇다.
+        // 빈 목록은 "내 것이고 삼켰다"이다 (controller의 `process_*`와 같은 규약).
+        std::function<std::optional<std::vector<input_action>>(value_step step)> on_step {};
+        // 수식 키의 뜻까지 받는 짝이다. 있으면 `on_step` 대신 부른다.
+        //  - **Ctrl과 함께 누른 단계 키도 이 element의 것이 된다.** `on_step`만 든 element에서 Ctrl+화살표는
+        //    앱 단축키로 흐르지만, 이것을 든 element는 그것을 "선택을 두고 커서만 옮기기"로 쓴다.
+        //    Alt·Meta와 함께인 키는 여전히 앱 단축키다.
+        //  - `on_step`만 든 element에는 Shift가 지금처럼 보이지 않는다 (막대의 Shift+→는 그냥 →다).
+        std::function<std::optional<std::vector<input_action>>(value_step step, const key_step_context& context)> on_step_with {};
+        // 세로 축에서 ↑·PageUp이 값을 늘린다 (숫자 칸·스핀). 기본(거짓)은 화면 아래쪽이 큰 값인 막대·목록의 규칙이다.
+        bool up_increases { false };
+    };
+</script></div>
+        <div class="code" data-lang="cpp" data-src="include/luil/ui/accessibility.h:81-95" data-path="include/luil/ui/accessibility.h" data-start="81"><script type="text/plain">
+    struct access_range
+    {
+        float minimum { 0.0f };
+        float maximum { 0.0f };
+        float value { 0.0f };
+        // 보조 기술에 알리는 걸음이다 (UIA RangeValue의 SmallChange·LargeChange). 값을 단계만큼 올리는 클라이언트가 이 크기로 움직인다.
+        //  - 0(기본)이면 알리지 않는다. 막대·스크롤 막대·진행률은 걸음을 element 안에서 델타로 정하므로 채우지 않고 지금처럼 0을 알린다.
+        //  - 값이 이산이라 걸음이 곧 본질인 요소(별점)가 채운다.
+        // 화살표 한 번이 옮기는 값이다.
+        float step { 0.0f };
+        // Page 키 한 번이 옮기는 값이다.
+        float page { 0.0f };
+
+        [[nodiscard]] bool operator==(const access_range&) const = default;
+    };
+</script></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>형식</th><th>누가 어떻게 쓰나</th><th>근거</th></tr></thead>
+            <tbody>
+              <tr><td><code>key_step_target::axis</code> · <code>up_increases</code></td><td>슬라이더·별점은 가로 축이고, 숫자 입력은 세로 축에 <code>up_increases</code>를 켠다. 축과 <code>up_increases</code>가 키를 걸음으로 바꾸는 규칙을 정한다(<a class="xref" href="#keyboard-path">키가 걸음이 되는 길</a>)</td><td><code>slider_element.cpp:62</code>, <code>rating_element.cpp:128</code>, <code>dialog_elements.cpp:355</code></td></tr>
+              <tr><td><code>on_step</code> · <code>on_step_with</code></td><td>슬라이더·숫자 입력·별점은 <code>on_step</code>만 든다. 수식 키의 뜻(<code>key_step_context</code>)까지 받는 <code>on_step_with</code>는 리스트가 <code>move_with</code>를 받았을 때(키보드 범위 선택) 쓴다</td><td><code>slider_element.cpp:63</code>, <code>virtual_list_element.cpp:588</code></td></tr>
+              <tr><td><code>access_range::step</code> · <code>page</code></td><td>슬라이더와 프로그레스 바는 채우지 않아 0이다. 별점은 걸음(1 또는 0.5)과 한 별(1)을 채운다. 컬러 피커의 채널도 채운다</td><td><code>slider_element.cpp:239</code>, <code>progress_element.cpp:48</code>, <code>rating_element.cpp:333</code>, <code>color_picker_element.cpp:544</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+
         <h3 id="config-common">같이 쓰는 <code>ui_element</code> 설정</h3>
         <div class="table-wrap">
           <table class="t">
@@ -651,6 +738,88 @@ namespace sample {
           </ul>
         </div>
         <div class="callout key"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">Meta와 주 단축키도 앱의 것이다</span><code>shortcut_modifier_down()</code>은 Ctrl·Alt·Meta·주 단축키 가운데 하나라도 눌렸는지를 본다(<code>ui_events.h:509</code>). 설계 문서는 "Control 또는 Alt"라고 적지만 코드는 넷을 다 본다. 그래서 macOS에서 Command와 함께 누른 걸음 키는 슬라이더에 닿지 않는다. Command+←/→만은 host가 Home/End로 바꾸며 수식 키를 지우므로 최소·최대가 된다(<code>macos_input.cpp:351</code>).</div></div>
+
+        <h3 id="keyboard-path">키가 걸음이 되는 길</h3>
+        <div class="prose">
+          <p>키가 포커스를 가진 element에 닿기까지 공용 controller가 아래 순서로 묻는다(<code>interaction_controller::process_key</code>, <code>ui_interaction.cpp:3575</code>). 값 걸음은 셋째다. 앞 단계가 키를 가져가면 뒤는 보지 못한다.</p>
+          <ol>
+            <li>키 잡기 칸 → 메뉴 바·열린 메뉴 → Shift+F10 → Space·Enter 실행 → Tab</li>
+            <li>포커스를 가진 텍스트 칸 → 확대 보기</li>
+            <li><strong>값 걸음</strong> (<code>key_step_target</code>)</li>
+            <li>그룹 화살표 → 드래그 중 Esc → 조상 키 처리기 → 가둠의 Esc → 기본 버튼 Enter → 앱 정책 <code>on_key</code></li>
+          </ol>
+          <p>값 걸음이 텍스트 칸 다음, 그룹 앞이라서 숫자 입력 안의 ←→는 caret이고 그룹 안 슬라이더의 ←→는 값이다. 순서 전체는 <a class="xref" href="input.html#s5">입력과 포커스 — 키 라우팅</a>에 있다. 값 걸음 하나는 아래 함수가 정한다.</p>
+        </div>
+        <div class="walk side">
+          <div class="code" data-lang="cpp" data-src="src/ui/ui_interaction.cpp:4511-4568" data-path="src/ui/ui_interaction.cpp" data-start="4511"><script type="text/plain">
+        // 수정자와 함께라면 앱 단축키다 (묶음과 같은 규칙).
+        //  - 예외는 수식 키의 뜻을 받는 element의 Ctrl이다 (`key_step_target::on_step_with`). 목록에서 Ctrl+↓는
+        //    "선택을 두고 커서만 옮기기"라 그 목록의 것이다. Alt·Meta는 그래도 앱의 것이다.
+        const bool with_context { target->on_step_with != nullptr };
+        if (with_context ? (event.alt || event.meta) : event.shortcut_modifier_down())
+            return std::nullopt;
+
+        // 화살표는 축으로 갈린다. Page·Home·End에는 방향이 없어 축을 걸지 않는다 —
+        // 가릴 것이 없는 키다 (묶음의 Home/End와 같은 판단이다).
+        const auto axis_takes = [axis = target->axis](const bool horizontal) { return axis == focus_axis::both || (horizontal ? axis == focus_axis::horizontal : axis == focus_axis::vertical); };
+        std::optional<value_step> step {};
+        switch (event.key)
+        {
+        case key_code::arrow_left:
+            if (axis_takes(true))
+                step = value_step::decrease;
+            break;
+        case key_code::arrow_right:
+            if (axis_takes(true))
+                step = value_step::increase;
+            break;
+        case key_code::arrow_up:
+            if (axis_takes(false))
+                step = value_step::decrease;
+            break;
+        case key_code::arrow_down:
+            if (axis_takes(false))
+                step = value_step::increase;
+            break;
+        case key_code::page_up:
+            step = value_step::decrease_page;
+            break;
+        case key_code::page_down:
+            step = value_step::increase_page;
+            break;
+        case key_code::home:
+            step = value_step::minimum;
+            break;
+        case key_code::end:
+            step = value_step::maximum;
+            break;
+        default:
+            break;
+        }
+        if (step.has_value() == false)
+            return std::nullopt;
+        // 숫자 칸은 ↑가 늘린다. ←→는 그대로다 — 가로 축의 오른쪽은 어디서나 큰 값이다.
+        if (target->up_increases)
+        {
+            if (event.key == key_code::arrow_up || event.key == key_code::arrow_down)
+                step = event.key == key_code::arrow_up ? value_step::increase : value_step::decrease;
+            else if (event.key == key_code::page_up || event.key == key_code::page_down)
+                step = event.key == key_code::page_up ? value_step::increase_page : value_step::decrease_page;
+        }
+        // element의 nullopt는 "그 걸음은 내 것이 아니다"라 키가 그대로 흐른다.
+        if (with_context)
+            return target->on_step_with(*step, key_step_context { event.shift, event.control });
+        return target->on_step(*step);
+</script></div>
+          <ol class="walk-steps-src">
+            <li data-lines="4511-4516" data-title="수식 키">걸음만 받는 element(<code>on_step</code>)는 Ctrl·Alt·Meta·주 단축키 가운데 하나라도 눌리면 키를 앱으로 흘린다. Shift는 보이지 않아 슬라이더의 Shift+→는 →다. 수식 키의 뜻을 받는 <code>on_step_with</code>를 든 element(리스트)만 Ctrl을 자기 것으로 쓴다.</li>
+            <li data-lines="4518-4531" data-title="가로 화살표">축이 맞을 때만 걸음이다. ←가 줄이고 →가 늘린다.</li>
+            <li data-lines="4532-4539" data-title="세로 화살표">세로 축일 때만 걸음이다. 기본은 ↑가 줄이고 ↓가 늘린다. 화면 아래쪽이 큰 값인 스크롤바와 리스트의 규칙이다. 가로 축인 슬라이더는 ↑↓를 받지 않는다.</li>
+            <li data-lines="4540-4556" data-title="Page·Home·End">축과 무관하다. PageUp은 <code>decrease_page</code>, PageDown은 <code>increase_page</code>, Home은 <code>minimum</code>, End는 <code>maximum</code>이다.</li>
+            <li data-lines="4557-4564" data-title="up_increases">참이면 ↑와 PageUp이 늘린다. 숫자 입력과 컬러 피커의 판이 켠다. 슬라이더는 켜지 않는다.</li>
+            <li data-lines="4565-4568" data-title="세 가지 답">element가 <code>nullopt</code>를 답하면 키가 그대로 흐르고, 빈 목록이면 삼키고, 액션이면 값이 바뀐다. 슬라이더는 델타가 0이거나 범위가 없을 때만 빈 목록을 답한다.</li>
+          </ol>
+        </div>
 
         <h3>포커스</h3>
         <div class="prose">
@@ -842,15 +1011,17 @@ namespace sample {
           <li><a class="xref" href="c-splitter.html">스플리터</a> — 슬라이더와 같은 "변화량만 나르는" 규약으로 패널 길이를 바꾼다.</li>
           <li><a class="xref" href="c-taskbar.html">작업 표시줄</a> — 작업 표시줄 버튼의 진행률(<code>taskbar_progress</code>)은 요소가 아니라 창 밖의 서비스다.</li>
         </ul></div>
-        <h3>조리법</h3>
-        <div class="prose"><ul>
-          <li><a class="xref" href="values.html#build-slider">slider 하나와 그 값을 보이는 진행률</a> · <a class="xref" href="values.html#build-percent">0..100 슬라이더, 진행률, 스피너</a></li>
-          <li><a class="xref" href="values.html#build-magnet">자석 슬라이더</a> · <a class="xref" href="values.html#build-integer">드래그한 값을 정수로 보이기</a></li>
-          <li><a class="xref" href="values.html#lab">실습: 자석 슬라이더와 숫자 칸</a></li>
-        </ul></div>
+        <!-- auto:guides — tools/gen_pages.py가 guides.json에서 채운다. 손으로 고치지 않는다. -->
+        <h3>가이드</h3>
+        <ul class="hub-list">
+          <li><a href="g-values-slider.html"><span class="hub-t">슬라이더와 프로그레스 바 만들기</span><span class="hub-d">슬라이더로 앱 상태의 값을 바꾸고 프로그레스 바로 같은 값을 보인다. 범위는 앱이 자른다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-values-percent.html"><span class="hub-t">0..100 슬라이더와 진행 표시 만들기</span><span class="hub-d">0..100 슬라이더에 프로그레스 바와 스피너를 붙인다. 델타와 절대 값을 한 메시지로 받아 한 번에 자른다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-values-magnet.html"><span class="hub-t">자석 슬라이더 만들기</span><span class="hub-d">100%나 가운데 같은 지점에 핸들이 붙는 슬라이더를 만든다. 붙는 순간은 지점 값 그대로 온다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-values-integer.html"><span class="hub-t">드래그한 값을 정수로 보이기</span><span class="hub-d">상태는 소수로 쌓고 화면과 저장에는 정수를 쓴다. 반올림은 읽을 때만 한다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+        <!-- /auto:guides -->
         <h3>개념</h3>
         <div class="prose"><ul>
-          <li><a class="xref" href="values.html#concepts">값은 앱이, 제스처는 메시지로</a> — 델타와 절대 메시지, 표시 전용의 규칙.</li>
           <li><a class="xref" href="messaging.html">스레드 경계 메시징</a> — factory가 지은 메시지가 logic thread로 가는 길.</li>
           <li><a class="xref" href="input.html#s5">입력과 포커스 — 키 라우팅</a> — 값 걸음이 텍스트 칸 다음, 그룹 앞에서 처리되는 순서.</li>
           <li><a class="xref" href="accessibility.html">접근성</a> — 역할과 범위, 값 정하기의 플랫폼별 대응.</li>

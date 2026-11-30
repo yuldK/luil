@@ -531,7 +531,7 @@ TEST_CASE("The action button goes below the text when the beside text width drop
             <tbody>
               <tr><td>그리기·높이 셈·줄바꿈·버튼 자리</td><td colspan="4">같은 코드다</td></tr>
               <tr><td>호버와 툴팁</td><td colspan="4">마우스·펜이면 선다. 닫기 버튼의 툴팁(<code>close_tooltip</code>)도 그렇다. 터치에는 호버가 없다</td></tr>
-              <tr><td>접근 정보</td><td>UIA — Text 컨트롤, LiveSetting <code>Assertive</code>. 새로 서면 LiveRegionChanged</td><td>AX — <code>AXGroup</code> + <code>AXApplicationAlert</code></td><td>UIAccessibility — <code>alert</code>를 의미 그룹 컨테이너로 둔다</td><td>소비하는 코드가 없다</td></tr>
+              <tr><td>접근 정보</td><td>UIA — Text 컨트롤, LiveSetting <code>Assertive</code>. 새로 서면 LiveRegionChanged</td><td>AX — <code>AXGroup</code> + <code>AXApplicationAlert</code>. live 변화는 알림(announcement)으로 내고, <code>assertive</code>면 높은 우선순위다 (<code>accessibility_mapping.cpp:481</code>)</td><td>UIAccessibility — <code>alert</code>를 의미 그룹 컨테이너로 둔다</td><td>소비하는 코드가 없다</td></tr>
             </tbody>
           </table>
         </div>
@@ -634,13 +634,15 @@ TEST_CASE("The action button goes below the text when the beside text width drop
           <li><a class="xref" href="c-button.html">버튼</a> — 인포 바의 동작 버튼은 텍스트 버튼이고 닫기는 아이콘 버튼이다.</li>
           <li><a class="xref" href="c-stack.html">스택</a> — <code>add_fit</code>이 인포 바의 높이를 묻는 컨테이너.</li>
         </ul></div>
-        <h3>조리법</h3>
-        <div class="prose"><ul>
-          <li><a class="xref" href="notifications.html#build-info-bar">인포 바 만들기</a> — 높이 재기, 닫기와 다시 열기, 터치 크기, 버튼이 텍스트 아래로 가는 폭.</li>
-        </ul></div>
+        <!-- auto:guides — tools/gen_pages.py가 guides.json에서 채운다. 손으로 고치지 않는다. -->
+        <h3>가이드</h3>
+        <ul class="hub-list">
+          <li><a href="g-notifications-info-bar.html"><span class="hub-t">인포 바 만들기</span><span class="hub-d">닫을 때까지 남는 인포 바를 세운다. 열림은 앱 상태가 들고 높이는 폭에서 재서 담는다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+        <!-- /auto:guides -->
         <h3>개념</h3>
         <div class="prose"><ul>
-          <li><a class="xref" href="notifications.html#concepts">알림 — 개념</a> — 심각도와 상태의 임자.</li>
+          <li><a class="xref" href="c-toast.html#overview">알림 — 개념</a> — 심각도와 상태의 임자.</li>
           <li><a class="xref" href="messaging.html">스레드 경계 메시징</a> — 액션이 돌려준 메시지가 logic thread로 가는 길.</li>
           <li><a class="xref" href="ui-tree.html">불변 UI tree</a> — frame마다 다시 짓는 tree, id, hit test.</li>
           <li><a class="xref" href="accessibility.html">접근성</a> — 역할·이름·live region의 번역.</li>

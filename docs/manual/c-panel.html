@@ -524,6 +524,20 @@
           <dt>확인</dt><dd>게시한 tree의 <code>ui_tree::unarranged()</code>가 비어 있다.</dd>
         </dl>
 
+        <h3><code>set_content(nullptr)</code>로 비웠더니 그리다가 죽는다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>패널은 <code>nullptr</code> 내용을 거르지 않는다. <code>set_content</code>가 받은 포인터를 그대로 자식 목록에 넣고 (<code>panel_element.cpp:18-22</code>, <code>ui_element.cpp:800-803</code>), 그리기가 자식을 역참조한다 (<code>ui_element.cpp:827-839</code>). 배치는 <code>content_</code>가 비었는지 먼저 보므로 그리기 전까지는 오류가 없다 (<code>panel_element.cpp:27-28</code>). 코드로 읽은 결론이고 테스트로 잠긴 것은 아니다.</dd>
+          <dt>해결</dt><dd>내용이 없으면 <code>set_content</code>를 부르지 않는다. 내용이 없는 칸은 패널을 담지 않거나 자리만 비운다. 스택·랩·루트·띠도 같고 그리드·레이어는 <code>nullptr</code>를 거른다.</dd>
+          <dt>확인</dt><dd>패널의 <code>children()</code>에 빈 칸이 없다.</dd>
+        </dl>
+
+        <h3>패널보다 큰 내용이 이웃 위에서 눌린다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>패널은 내용을 자르지 않는다. 그리기는 자식을 그대로 그리고 (<code>panel_element.cpp:42</code>), hit test는 자식 탐색을 패널의 bounds로 막지 않는다 (<code>ui_element.cpp:571-590</code>). 내용이 slot보다 크면 넘친 부분이 이웃 위에 그려지고 거기서 눌린다.</dd>
+          <dt>해결</dt><dd>내용을 slot 안에 들게 줄인다. 사각형으로 자르려면 <code>set_clip_children(true)</code>를 준다. 자르면 bounds 밖은 그려지지도 눌리지도 않지만 둥근 모서리는 따라가지 않는다 (위의 "둥근 모서리 밖으로 삐져나온다"). 흘려야 하는 내용은 <a class="xref" href="c-scroll-view.html#overview">스크롤 뷰</a>에 담는다.</dd>
+          <dt>확인</dt><dd>내용의 <code>bounds()</code>가 패널 <code>bounds()</code> 안이거나, 자르는 경우 밖을 눌러도 이웃이 hit된다.</dd>
+        </dl>
+
         <h3 id="faq">자주 묻는 질문</h3>
         <div class="faq-list">
           <details class="faq"><summary>패널 안에 자식을 여럿 넣으려면?</summary><div class="faq-a"><p class="faq-short">스택에 담아 그 스택을 내용으로 준다.</p><p>패널은 내용 하나만 받는다. 가로·세로로 쌓을 자식이면 <a class="xref" href="c-stack.html">스택</a>, 겹칠 자식이면 <a class="xref" href="c-layer.html">레이어</a>를 내용으로 둔다.</p></div></details>
@@ -550,11 +564,25 @@
           <li><a class="xref" href="c-dialog.html">다이얼로그</a> — 표면이 <code>panel_config</code>다.</li>
           <li><a class="xref" href="c-palette-scope.html">팔레트 범위</a> — 가지 안의 팔레트만 바꾼다.</li>
         </ul></div>
-        <h3>조리법</h3>
+        <!-- auto:guides — tools/gen_pages.py가 guides.json에서 채운다. 손으로 고치지 않는다. -->
+        <h3>가이드</h3>
+        <ul class="hub-list">
+          <li><a href="g-containers-cards.html"><span class="hub-t">열 수를 앱이 고르는 카드 격자 만들기</span><span class="hub-d">폭에 따라 열 수를 고르는 눌리는 카드 격자를 짓고, 격자의 높이를 센다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-containers-layer.html"><span class="hub-t">본문 위에 판과 오버레이 겹치기</span><span class="hub-d">본문 위에 판을 띄우고, 토스트와 티칭 팁을 창 전체 오버레이로 겹친다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-containers-panel.html"><span class="hub-t">카드 바탕(panel) 만들기</span><span class="hub-d">팔레트 역할로 바탕을 고른 카드 상자를 짓고, 안쪽 여백과 높이를 준다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-lists-tree.html"><span class="hub-t">작은 트리 뷰 만들기</span><span class="hub-d">폴더 몇 개짜리 고정 트리를 리스트에 그린다. 앱이 펼친 키 집합을 들고 보이는 줄만 펴서 넘긴다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-lists-grouped.html"><span class="hub-t">그룹 머리행이 있는 리스트 만들기</span><span class="hub-d">스크롤 중에도 그룹 머리행이 창 위에 붙는 리스트를 만든다. 그룹 높이는 앱이 알린다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-table-workbench.html"><span class="hub-t">실제 앱의 테이블 한 벌 만들기</span><span class="hub-d">정렬·열 폭·열 순서·고정·체크·여러 행 선택을 한 벌로 단 작업대 테이블을 읽는다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-tabs-basic.html"><span class="hub-t">탭 바 만들기</span><span class="hub-d">탭을 고르고 닫고 길게 눌러 메뉴를 연다. 고른 탭·순서·스크롤 값은 앱 상태다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-menus-context.html"><span class="hub-t">가장 작은 컨텍스트 메뉴 만들기</span><span class="hub-d">카드를 우클릭하면 그 자리에 메뉴가 뜨고 고르면 닫힌다. 열림과 자리는 앱 상태다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-popups-dwell.html"><span class="hub-t">머무르면 열리는 카드와 호버 영역 만들기</span><span class="hub-d">포인터가 머무르면 미리보기를 여는 카드와, 들어오면 숨은 툴바를 드러내는 띠를 만든다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-dialogs-modal.html"><span class="hub-t">내용을 직접 짓는 다이얼로그 만들기</span><span class="hub-d">입력 칸이나 Enter로 하는 일이 든 다이얼로그를 직접 짓는다. host가 막기·가둠·Esc를 맡는다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-media-webview.html"><span class="hub-t">웹뷰에 웹 페이지 넣기</span><span class="hub-d">frame에 웹뷰를 싣고 tree에 같은 id의 자리표를 둔다. 주소는 revision으로 열고 탭을 옮겨도 문서가 남는다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-media-ink.html"><span class="hub-t">잉크 캔버스 만들기</span><span class="hub-d">펜 점을 앱 상태에 모아 떼면 줄여 굳히고, 지우개 메시지로 획을 뺀다. 캔버스는 그리기만 한다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+        <!-- /auto:guides -->
+        <h3>함께 볼 것</h3>
         <div class="prose"><ul>
-          <li><a class="xref" href="containers.html#build-panel">카드 바탕 (panel)</a></li>
-          <li><a class="xref" href="containers.html#build-cards">카드 격자: 열 수는 앱이 고른다</a></li>
-          <li><a class="xref" href="containers.html#build-layer">겹치기: 본문 위의 판, 화면 전체 오버레이</a></li>
           <li><a class="xref" href="accessibility.html#build-name">아이콘 버튼과 컨테이너에 이름 붙이기</a></li>
         </ul></div>
         <h3>개념</h3>
@@ -562,7 +590,7 @@
           <li><a class="xref" href="layout.html#s3">arrange 계약</a> — slot과 bounds, 길이는 담는 쪽이 정한다.</li>
           <li><a class="xref" href="ui-tree.html">불변 UI tree</a> — frame마다 다시 짓는 tree, id, 그리기 순서와 Tab 순서.</li>
           <li><a class="xref" href="theming.html">테마와 스타일</a> — 팔레트 역할과 선택자.</li>
-          <li><a class="xref" href="containers.html#concepts">컨테이너 개념</a> — 상태는 앱이, 메시지는 변화량으로.</li>
+          <li><a class="xref" href="c-stack.html#overview">컨테이너 개념</a> — 상태는 앱이, 메시지는 변화량으로.</li>
         </ul></div>
       </section>
 

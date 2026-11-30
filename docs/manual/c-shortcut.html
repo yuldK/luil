@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="assets/manual.css">
 <script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
 <style>
-  /* 실습: 단축키 판정기 — buttons.html의 실습과 같은 스타일이다 */
+  /* 실습: 단축키 판정기 */
   .lw-body.sc { display: grid; gap: 10px; }
   .sc-row { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; font-size: var(--fs-xs); color: var(--fg-2); min-width: 0; }
   .sc-lab { color: var(--fg-3); font-family: var(--font-code); font-size: 11px; }
@@ -202,7 +202,7 @@
           </ul>
         </div>
         <div class="prose">
-          <p>긴 조리법은 <a class="xref" href="buttons.html#build-commands">버튼과 명령 — 명령표 하나로 단축키 맞추기</a>에 있다.</p>
+          <p>긴 조리법은 <a class="xref" href="g-buttons-commands.html">명령표 하나로 단축키 맞추기</a>에 있다.</p>
         </div>
 
         <h3 id="usage-scope">범위 고르기와 자동 반복 거르기</h3>
@@ -313,7 +313,7 @@ TEST_CASE("Command matching respects focused overrides modal isolation and disab
         <div class="prose">
           <ul>
             <li><code>command_tooltip</code>은 사용자 재정의까지 따른 <strong>실제 첫 단축키</strong>를 붙인다. 단축키가 없으면 이름 그대로다. 이름과 조합을 따로 가진 자리는 <code>label_with_shortcut(label, chord)</code>를 쓴다.</li>
-            <li>메뉴는 <code>menu_item_from(command)</code>로 줄을 짓는다. 메뉴의 단축키 열은 보이기만 한다. 실행의 판정은 명령표가 맡는다 (<a class="xref" href="menus.html#build-commands">명령표에서 메뉴 항목 짓기</a>).</li>
+            <li>메뉴는 <code>menu_item_from(command)</code>로 줄을 짓는다. 메뉴의 단축키 열은 보이기만 한다. 실행의 판정은 명령표가 맡는다 (<a class="xref" href="g-menus-commands.html">명령표에서 항목과 단축키 열 짓기</a>).</li>
             <li>버튼의 켜짐도 보이는 표의 <code>enabled</code>에서 읽는다. 할 일이 없는 버튼은 끈다.</li>
           </ul>
         </div>
@@ -393,7 +393,7 @@ TEST_CASE("A command answers to every effective shortcut", "[shortcut][commands]
           </ul>
         </div>
         <div class="prose">
-          <p>사용자 재정의의 긴 조리법은 <a class="xref" href="buttons.html#build-rebind">여러 단축키와 사용자 재정의</a>에 있다.</p>
+          <p>사용자 재정의의 긴 조리법은 <a class="xref" href="g-buttons-rebind.html">단축키를 사용자가 다시 정하게 하기</a>에 있다.</p>
         </div>
       </section>
 
@@ -828,12 +828,19 @@ TEST_CASE("Conflicts name the shared chord across extra and user shortcuts", "[s
           <li><a class="xref" href="c-global-hotkey.html">전역 단축키</a> — 앱이 뒤에 있어도 받는 키.</li>
           <li><a class="xref" href="c-rich-text-editor.html">리치 텍스트 에디터</a> — <code>focused</code> 범위의 서식 명령표.</li>
         </ul></div>
-        <h3>조리법</h3>
-        <div class="prose"><ul>
-          <li><a class="xref" href="buttons.html#build-commands">명령표 하나로 단축키 맞추기</a> · <a class="xref" href="buttons.html#build-scope">범위 고르기와 자동 반복 거르기</a></li>
-          <li><a class="xref" href="buttons.html#build-tooltips">툴팁·켜짐·메뉴 줄을 명령표에서</a> · <a class="xref" href="buttons.html#build-rebind">여러 단축키와 사용자 재정의</a></li>
-          <li><a class="xref" href="menus.html#build-commands">명령표에서 메뉴 항목과 단축키 열을 짓기</a></li>
-        </ul></div>
+        <!-- auto:guides — tools/gen_pages.py가 guides.json에서 채운다. 손으로 고치지 않는다. -->
+        <h3>가이드</h3>
+        <ul class="hub-list">
+          <li><a href="g-buttons-commands.html"><span class="hub-t">명령표 하나로 단축키 맞추기</span><span class="hub-d">명령표 하나로 Ctrl+B 같은 단축키를 맞추고 실행까지 잇는다. 팔레트도 같은 표를 쓴다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-buttons-scope.html"><span class="hub-t">단축키 범위 고르고 자동 반복 거르기</span><span class="hub-d">같은 키를 편집기와 창과 다이얼로그에서 다르게 쓰고, 누른 채 둔 키는 한 번만 실행한다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-buttons-tooltips.html"><span class="hub-t">명령표에서 툴팁과 메뉴 줄 짓기</span><span class="hub-d">버튼 툴팁과 메뉴의 단축키 열을 키 판정과 같은 표에서 지어 어긋나지 않게 한다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-buttons-rebind.html"><span class="hub-t">단축키를 사용자가 다시 정하게 하기</span><span class="hub-d">키 잡기 칸으로 사용자가 조합을 고르게 하고, 텍스트로 저장해 명령표에 싣는다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-buttons-palette.html"><span class="hub-t">명령 팔레트 만들기</span><span class="hub-d">Ctrl+Shift+P로 열어 명령을 이름으로 찾아 실행하는 팔레트를 명령표로 짓는다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-tabs-keys.html"><span class="hub-t">키보드로 탭 닫고 옮기기</span><span class="hub-d">Ctrl+W 같은 키를 명령표로 묶고 컨텍스트 메뉴에 같은 명령을 둔다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-menus-menubar.html"><span class="hub-t">메뉴 바 만들기</span><span class="hub-d">파일·편집·보기 메뉴 바를 세우고 Alt·F10·접근 키로도 연다. 상태는 앱이 든다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-menus-commands.html"><span class="hub-t">명령표에서 항목과 단축키 열 짓기</span><span class="hub-d">명령표 하나로 메뉴 항목의 라벨과 단축키 텍스트를 짓고 같은 표로 키도 맞춘다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+        <!-- /auto:guides -->
         <h3>개념</h3>
         <div class="prose"><ul>
           <li><a class="xref" href="input.html#s5">입력과 포커스 — 키 라우팅</a> — 키 처리 순서의 전체.</li>

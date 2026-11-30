@@ -611,7 +611,7 @@ TEST_CASE("Pressing a cell then walks the value with the arrow, page and end key
         </div>
         <div class="prose">
           <ul>
-            <li>슬라이더와 달리 별점은 걸음(<code>step</code>)과 Page(<code>page</code>)를 채운다. 값이 이산이라 걸음이 곧 본질이기 때문이다(<code>accessibility.h:81</code>).</li>
+            <li>슬라이더와 달리 별점은 걸음(<code>step</code>)과 Page(<code>page</code>)를 채운다. 값이 이산이라 걸음이 곧 본질이기 때문이다(<code>accessibility.h:81</code>). <code>access_range</code>와 <code>key_step_target</code>의 선언은 <a class="xref" href="c-slider.html#config">슬라이더의 설정</a>에 있고, 키가 걸음이 되는 길은 <a class="xref" href="c-slider.html#keyboard">슬라이더의 키보드·접근성</a>에 있다.</li>
             <li>Android에는 접근성 다리가 없다. 역할의 대응은 <a class="xref" href="accessibility.html">접근성</a> 문서에 있다.</li>
             <li>Windows UIA의 근거는 <code>uia_provider.cpp:1207</code>·<code>uia_provider.cpp:1569</code>, 값 텍스트의 iOS 판정은 <code>accessibility_ios.mm:223</code>이다. 코드로 읽은 것이고 실제 보조 기술로 돌려 보지 않았다.</li>
           </ul>
@@ -758,14 +758,17 @@ TEST_CASE("Pressing a cell then walks the value with the arrow, page and end key
           <li><a class="xref" href="c-number-input.html">숫자 입력</a> — 정확한 수를 적는다.</li>
           <li><a class="xref" href="c-horizontal-scroll.html">가로 스크롤 뷰</a> — 별 열 개짜리 줄을 담는 가로로 흐르는 창(<code>strip_element</code>)이다.</li>
         </ul></div>
-        <h3>조리법</h3>
-        <div class="prose"><ul>
-          <li><a class="xref" href="values.html#build-rating">별점 (정수 별, 반 별, 평균)</a></li>
-          <li><a class="xref" href="values.html#build-rating-touch">터치 앱의 별점, 가로로 흐르는 창 안의 별점</a></li>
-        </ul></div>
+        <!-- auto:guides — tools/gen_pages.py가 guides.json에서 채운다. 손으로 고치지 않는다. -->
+        <h3>가이드</h3>
+        <ul class="hub-list">
+          <li><a href="g-containers-strip.html"><span class="hub-t">가로로 흐르는 띠(strip) 만들기</span><span class="hub-d">넘치는 한 줄을 옆으로 흐르게 하고, 흘린 양을 앱 상태로 들고 다듬는다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-values-rating.html"><span class="hub-t">별점 만들기</span><span class="hub-d">정수 별, 반 별, 표시 전용 평균 별점을 만든다. 모든 입력이 목표 값 하나로 온다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-values-rating-touch.html"><span class="hub-t">터치 앱의 별점 만들기</span><span class="hub-d">손가락 크기의 별점을 만들어 가로로 흐르는 창에 담는다. 탭은 값을, 쓸기는 창을 움직인다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+        <!-- /auto:guides -->
         <h3>개념</h3>
         <div class="prose"><ul>
-          <li><a class="xref" href="values.html#concepts">값은 앱이, 제스처는 메시지로</a> — 델타와 절대 메시지, 표시 전용의 규칙.</li>
+          <li><a class="xref" href="c-slider.html#overview">값은 앱이, 제스처는 메시지로</a> — 델타와 절대 메시지, 표시 전용의 규칙.</li>
           <li><a class="xref" href="messaging.html">스레드 경계 메시징</a> — <code>change_to</code>가 지은 메시지가 logic thread로 가는 길.</li>
           <li><a class="xref" href="input.html#s5">입력과 포커스 — 키 라우팅</a> — 값 걸음이 텍스트 칸 다음, 그룹 앞에서 처리되는 순서.</li>
           <li><a class="xref" href="accessibility.html">접근성</a> — 역할과 범위, 값 정하기의 플랫폼별 대응.</li>

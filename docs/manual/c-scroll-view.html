@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="assets/manual.css">
 <script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
 <style>
-  /* 휠 한 눈금이 지나가는 길 — scrolling.html의 .loop과 같은 모양 */
+  /* 휠 한 눈금이 지나가는 길 */
   .sv-loop { display: grid; gap: 0; counter-reset: loop; border: 1px solid var(--line); border-radius: var(--r-row); overflow: hidden; margin: 10px 0; }
   .sv-loop > div { display: grid; grid-template-columns: 2.2em 8.4em minmax(0, 1fr); gap: 10px; align-items: baseline; padding: 9px 14px; border-top: 1px solid var(--line); font-size: var(--fs-sm); background: var(--panel); }
   .sv-loop > div:first-child { border-top: 0; }
@@ -77,7 +77,7 @@
             <tbody>
               <tr><td>id</td><td><code>{ scroll_area, owner }</code>. 창은 <code>scroll_area_view</code>, 스크롤바는 <code>scroll_area_bar</code>로 같은 owner를 쓴다</td><td>앱이 준다. 라이브러리에 원시 창의 kind가 없어 앱 kind(<code>application_element_kind</code>)를 쓴다</td></tr>
               <tr><td>스크롤바</td><td>오른쪽에 스스로 세운다 (<code>bar</code>로 보이기를 정한다)</td><td>없다</td></tr>
-              <tr><td>휠·터치의 임자</td><td>흘릴 것이 있을 때 <code>arrange</code>가 <code>scroll_source</code>를 스스로 세운다</td><td>앱이 <code>set_scroll_source</code>를 달거나 <code>scroll_route</code> 표에 이름을 댄다</td></tr>
+              <tr><td>휠·터치의 임자</td><td>흘릴 것이 있을 때 <code>arrange</code>가 <code>scroll_source</code>를 스스로 세운다. 흘릴 수 없는 창이 휠을 받으면 그 위에서 바깥 판이 굴러가지 않기 때문이다 (<code>scroll_area_element.cpp:96-118</code>)</td><td>앱이 <code>set_scroll_source</code>를 달거나 <code>scroll_route</code> 표에 이름을 댄다</td></tr>
               <tr><td>포커스 되살리기</td><td>위와 같은 원천으로 선다</td><td>위와 같다</td></tr>
               <tr><td>치수</td><td><code>metrics()</code> 하나 (논리 픽셀)</td><td><code>maximum_scroll()</code>·<code>scroll_offset()</code>·<code>viewport()</code></td></tr>
               <tr><td>가장자리 그림자·구분선</td><td><code>edges</code></td><td>없다</td></tr>
@@ -182,7 +182,7 @@
 </script></div>
         <div class="prose">
           <p><code>handle</code>은 위쪽 끝(0)만 막는다. 아래쪽 끝(최대치)은 창 높이를 아는 짓기에서 다듬는다. <code>scroll</code> 하나가 휠, 스크롤바의 드래그와 키, 포커스 되살리기를 함께 켠다. 드래그 중 가장자리 자동 스크롤도 같은 원천을 쓴다. <code>scroll</code>이 없으면 흘리지 않는 창이다.</p>
-          <p>데모의 다른 페이지는 공용 틀(<code>examples/demo/common.cpp</code>의 <code class="free">page_layout::finish</code>)에서 같은 설정을 쓰고, 첫 제목을 영역의 이름으로 준다 (<a class="xref" href="scrolling.html#build-area">스크롤과 확대: 흘리는 영역</a>).</p>
+          <p>데모의 다른 페이지는 공용 틀(<code>examples/demo/common.cpp</code>의 <code class="free">page_layout::finish</code>)에서 같은 설정을 쓰고, 첫 제목을 영역의 이름으로 준다 (<a class="xref" href="g-scrolling-area.html">흘리는 영역 만들기</a>).</p>
         </div>
 
         <h3>정책에서 휠과 되살리기 잇기</h3>
@@ -199,7 +199,7 @@
     }
 </script></div>
         <div class="prose">
-          <p>앱이 <code>interaction_policy</code>를 두면 휠은 <code>on_wheel</code>로만 가고, 그 기본 구현은 빈 목록이다. 그래서 정책을 둔 앱은 두 함수를 재정의해 표 없는 짝(<code>route_wheel(tree, event, delta)</code>·<code>route_reveal(tree, focused)</code>)을 부른다. 영역은 스스로 <code>scroll_source</code>를 세우므로 표가 필요 없다. 정책이 없으면 controller가 휠을 직접 <code>route_wheel</code>로 보내지만, 포커스 되살리기는 일어나지 않는다. 표 있는 짝을 함께 쓰는 순서는 <a class="xref" href="scrolling.html#build-policy">스크롤과 확대: 정책</a>에 있다.</p>
+          <p>앱이 <code>interaction_policy</code>를 두면 휠은 <code>on_wheel</code>로만 가고, 그 기본 구현은 빈 목록이다. 그래서 정책을 둔 앱은 두 함수를 재정의해 표 없는 짝(<code>route_wheel(tree, event, delta)</code>·<code>route_reveal(tree, focused)</code>)을 부른다. 영역은 스스로 <code>scroll_source</code>를 세우므로 표가 필요 없다. 정책이 없으면 controller가 휠을 직접 <code>route_wheel</code>로 보내지만, 포커스 되살리기는 일어나지 않는다. 표 있는 짝을 함께 쓰는 순서는 <a class="xref" href="g-scrolling-policy.html">정책에 휠과 포커스 되살리기 잇기</a>에 있다.</p>
         </div>
 
         <h3>가장자리에 그림자 두기</h3>
@@ -369,7 +369,7 @@ namespace sample {
             <li><strong>원천을 단다.</strong> <code>set_scroll_source</code>에 변화량 factory와 배율을 준다. 배율은 겹친 창의 되살리기가 쓴다. 원천이 없으면 휠도 터치 쓸기도 이 창으로 오지 않는다.</li>
             <li>내용 slot의 높이는 <code>max(내용, 창)</code>이고, 다듬은 offset이 내용의 레이아웃 문맥(<code>scroll_offset</code>)으로 전해진다. 붙는 머리행이 그 값을 쓴다. 그리기와 hit test가 창 밖에서 함께 잘린다.</li>
           </ul>
-          <p>원천 대신 휠 표와 되살리기 표에 창의 id를 이름 대는 방식은 <a class="xref" href="scrolling.html#build-view">스크롤과 확대: 원시 창</a>에, 스크롤바를 왼쪽에 두는 조립은 <a class="xref" href="c-scrollbar.html#usage">스크롤바: 사용 예</a>에 있다.</p>
+          <p>원천 대신 휠 표와 되살리기 표에 창의 id를 이름 대는 방식은 <a class="xref" href="g-scrolling-view.html">원시 창으로 흘리기</a>에, 스크롤바를 왼쪽에 두는 조립은 <a class="xref" href="c-scrollbar.html#usage">스크롤바: 사용 예</a>에 있다.</p>
         </div>
 
         <h3>레이아웃에서 높이가 정해지는 내용</h3>
@@ -663,7 +663,7 @@ namespace sample {
             </div>
             <div class="prose small"><p>키 처리도 메시지도 스크롤바도 없다. 휠·터치·되살리기의 임자가 되려면 앱이 <code>set_scroll_source</code>를 달거나 <code>scroll_route</code> 표에 이름을 댄다.</p></div>
           </section>
-          <section data-tab="공용 함수 · 원천">
+          <section data-tab="공용 함수 · 원천 · 라우팅">
             <div class="code" data-lang="cpp" data-src="include/luil/ui/layout_metrics.h:94-145" data-path="include/luil/ui/layout_metrics.h" data-start="94"><script type="text/plain">
     // 흘리는 창의 위·아래 가장자리 표시다.
     //
@@ -772,6 +772,76 @@ namespace sample {
                   <tr><td><code>scroll_source::scroll</code></td><td>휠·터치·되살리기·드래그 자동 스크롤의 변화량 메시지. 절대 자리 칸은 없다</td></tr>
                   <tr><td><code>scroll_source::scale</code></td><td>논리 변화량을 물리 좌표로 옮기는 배율. 원시 창에 달 때 arrange의 배율을 준다</td></tr>
                   <tr><td><code>scroll_source::at_start</code> · <code>at_end</code></td><td>앱이 싣는 끝 표시. 시트의 드래그 넘겨받기·관성 멈춤·드래그 자동 스크롤 멈춤이 읽는다. 영역은 스스로 채운다</td></tr>
+                  <tr><td><code>scroll_source::axis</code></td><td>창의 축. 세로 창은 기본값(<code>scroll_axis::vertical</code>) 그대로 둔다. 가로 창이 휠·터치를 받는 규칙은 <a class="xref" href="c-horizontal-scroll.html#events">가로 스크롤 뷰: 이벤트</a>에 있다</td></tr>
+                  <tr><td><code>scroll_source::leading_inset</code> · <code>trailing_inset</code></td><td>드래그 중 자동 스크롤의 띠를 창 안쪽으로 미는 몫 (논리 픽셀). 이것만 읽는다 (<code>ui_interaction.cpp:2614-2615</code>). 테이블이 고정 열 폭과 세로 스크롤바 폭을 싣는다 (<code>table_element.cpp:1065-1067</code>)</td></tr>
+                  <tr><td><code>scroll_route</code></td><td>표 있는 짝의 한 줄: 창의 id와 변화량 factory. 원천을 세우지 않은 창(원시 창 등)을 표로 이름 댈 때 쓴다</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="code" data-lang="cpp" data-src="include/luil/ui/ui_interaction.h:88-141" data-path="include/luil/ui/ui_interaction.h" data-start="88"><script type="text/plain">
+    struct scroll_route
+    {
+        ui_element_id id {};
+        std::function<input_action(float delta)> scroll {};
+    };
+
+    // 표에서 (x, y)를 덮는 첫 일치가 임자다.
+    // policy::on_wheel의 몸통이 이 한 줄이 된다 — 어느 목록을 어떤 메시지로
+    // 스크롤할지(표)는 앱 정책으로 남고, 좌표 판정은 라이브러리가 한다.
+    // 덮는 것이 없으면 빈 목록이다.
+    [[nodiscard]] std::vector<input_action> route_wheel(const ui_tree& tree, float x, float y, float delta, std::span<const scroll_route> routes);
+
+    // 표에서 `target`을 **품은** 첫 일치가 임자다.
+    // policy::on_focus_moved의 몸통이 이 한 줄이 된다 — 어느 창을 어떤 메시지로
+    // 흘릴지(표)는 앱 정책으로 남고, 얼마나 흘릴지는 그 창이 답한다
+    // (`ui_element::scroll_delta_to_reveal`).
+    //  - **이미 보이면 빈 목록이다.** 이것이 방벽이다 — 없으면 화살표를 누를
+    //    때마다 0짜리 스크롤 메시지가 logic을 깨워 tree를 다시 짓는다.
+    [[nodiscard]] std::vector<input_action> route_reveal(const ui_tree& tree, const ui_element_id& target, std::span<const scroll_route> routes);
+
+    // 표 없는 짝이다 — 임자를 `ui_element::scroll()`에서 찾는다.
+    //
+    // 앱이 표를 짓지 않는다. 흘리는 컨테이너가 자기 메시지를 들고 있으므로
+    // (`scroll_source`), policy의 몸통이 `return route_wheel(tree, event.x, event.y, delta);`
+    // 한 줄이 된다 — 화면에 창이 몇이든, 어느 페이지가 떠 있든 같은 줄이다.
+    //  - **표를 지우지 않는다.** 위의 표 있는 짝은 그대로 남는다. `scroll_source`를
+    //    세우지 않은 컨테이너(앱이 만든 것, 넘침 버튼이 있는 탭 막대처럼 휠과
+    //    되살리기의 임자가 갈리는 것)는 여전히 표로 이름 댄다.
+    //  - **휠은 하나가 가진다.** 그리기 순서를 거슬러 가장 안쪽·가장 위의 흘리는
+    //    컨테이너가 임자이고, 거기서 끝난다. 흘리지 않지만 포인터를 막는 것
+    //    (modal scrim 같은 `hit_opaque`)이 먼저 걸리면 아무 일도 하지 않는다 —
+    //    포인터를 막는 것이 modal의 몫이라면 휠도 포인터다.
+    //  - **되살리기는 겹겹이 이어진다.** 안쪽 창이 초점을 들인 다음에는 그 안쪽
+    //    창 자체가 바깥 창의 대상이 된다. 한 겹만 보고 끝내면 행은 안쪽 목록
+    //    안에서 보이는데 그 목록이 바깥 판에서 밀려 나가 있는 경우를 놓친다.
+    //    **표 있는 짝과 답의 모양이 여기서 갈린다** — 그쪽은 표에서 처음 맞은
+    //    한 줄로 끝난다.
+    //  - 전부 이미 보이면 빈 목록이다 (delta 0의 방벽과 같은 자리).
+    [[nodiscard]] std::vector<input_action> route_wheel(const ui_tree& tree, float x, float y, float delta);
+    // 이벤트를 받는 짝이다. 좌표만 받는 위의 짝에 두 가지를 더한다.
+    //  - 확대 보기(`zoom_source`)의 확대·이동.
+    //  - **휠의 축.** 가로 휠(`mouse_wheel_event::horizontal`)은 가로 창(`scroll_axis::horizontal`)과 확대 보기만
+    //    받는다. 축이 다른 세로 창은 지나쳐 그것을 감싼 가로 창으로 가고, 없으면 아무 일도 없다. 가로 휠의 양수
+    //    (오른쪽)는 offset을 늘린다. 세로 휠은 위의 짝처럼 축을 묻지 않는다.
+    //  policy의 몸통은 이 짝을 부르는 것이 낫다 — 위의 짝은 축을 모르므로 가로 휠을 세로 창에 보낸다.
+    [[nodiscard]] std::vector<input_action> route_wheel(const ui_tree& tree, const mouse_wheel_event& event, float scroll_delta);
+    [[nodiscard]] const ui_element* zoom_owner_at(const ui_tree& tree, float x, float y);
+    // 이 자리의 세로 휠을 tree 안의 창이 받아 쓰는가다. 표면이 내용을 통째로 흘리는 popup이 자기보다 안쪽을 먼저 묻는다.
+    //  - 확대 보기는 언제나 받는다. 흘리는 창은 `rolling_up`(위로 굴림) 쪽 끝(`scroll_source::at_start`·`at_end`)에 닿지 않았을 때 받는다.
+    //  - 휠의 창 찾기는 `route_wheel`과 같다. 삼키기만 하는 방벽은 받아 쓰지 않는다.
+    [[nodiscard]] bool wheel_taken_inside(const ui_tree& tree, float x, float y, bool rolling_up);
+    // `revealed_bounds`에는 안쪽부터 스크롤한 뒤 대상이 보일 구간을 쓴다 (tree 좌표).
+    // 표면 자체도 흐르면 그 구간을 이어서 들인다 — 큰 내부 컨테이너 전체를 들이면 대상이 다시 가려진다.
+    [[nodiscard]] std::vector<input_action> route_reveal(const ui_tree& tree, const ui_element_id& target, rect_f* revealed_bounds = nullptr);
+</script></div>
+            <div class="table-wrap">
+              <table class="t">
+                <thead><tr><th>짝</th><th>임자를 찾는 법</th><th>답의 모양</th></tr></thead>
+                <tbody>
+                  <tr><td>표 있는 <code>route_wheel(tree, x, y, delta, routes)</code></td><td>표에서 좌표를 덮는 첫 줄</td><td>처음 맞은 한 줄의 메시지 하나로 끝난다 (<code>ui_interaction.cpp:828-840</code>)</td></tr>
+                  <tr><td>표 있는 <code>route_reveal(tree, target, routes)</code></td><td>표에서 대상을 <strong>품은</strong> 첫 줄</td><td>그 한 줄로 끝난다. 이미 보이면 빈 목록 (<code>ui_interaction.cpp:842-861</code>)</td></tr>
+                  <tr><td>표 없는 <code>route_wheel(tree, event, delta)</code></td><td>좌표를 덮는 가장 안쪽·가장 위의 흘리는 컨테이너 (<code>scroll_source</code>)</td><td>하나가 받는다. 정책의 몸통은 이 이벤트 짝을 부른다. 좌표만 받는 짝은 축을 몰라 가로 휠을 세로 창에 보낸다</td></tr>
+                  <tr><td>표 없는 <code>route_reveal(tree, target)</code></td><td>대상을 품은 흘리는 조상 전부</td><td>안쪽부터 겹겹이, 창마다 메시지 하나</td></tr>
                 </tbody>
               </table>
             </div>
@@ -805,7 +875,7 @@ namespace sample {
               <tr><td>터치 세로 쓸기 · 관성<br><span class="thread-chip in">input</span></td><td><code>scroll(Δ)</code></td><td>손가락이 움직인 축과 원천의 축이 같을 때. 끝(<code>at_end</code>)에서 관성이 멈춘다</td></tr>
               <tr><td>스크롤바 드래그 · 트랙 누름<br><span class="thread-chip in">input</span></td><td><code>scroll(Δ)</code></td><td>흘릴 것이 있을 때. <strong>범위를 보지 않는다</strong> — 앱이 다듬는다 (<a class="xref" href="c-scrollbar.html#events">스크롤바: 이벤트</a>)</td></tr>
               <tr><td>스크롤바 키 (↑↓ · Page · Home · End)<br><span class="thread-chip in">input</span></td><td><code>scroll(±48)</code> · <code>scroll(±창)</code> · <code>scroll(−offset)</code> · <code>scroll(최대 − offset)</code></td><td>스크롤바에 포커스가 있고 흘릴 것이 있을 때</td></tr>
-              <tr><td>키보드 포커스 이동 (Tab·그룹 화살표·글자 탐색)<br><span class="thread-chip in">input</span></td><td>포커스를 품은 흘리는 조상마다 <code>scroll(Δ)</code> 하나씩, 안쪽부터</td><td>정책의 <code>on_focus_moved</code>가 <code>route_reveal</code>을 돌려줄 때만. 이미 보이면 없다. 포인터로 잡은 포커스는 되살리지 않는다</td></tr>
+              <tr><td>키보드 포커스 이동 (Tab·그룹 화살표·글자 탐색·보조 기술 포커스)<br><span class="thread-chip in">input</span></td><td>포커스를 품은 흘리는 조상마다 <code>scroll(Δ)</code> 하나씩, 안쪽부터</td><td>정책의 <code>on_focus_moved</code>가 <code>route_reveal</code>을 돌려줄 때만. 이미 보이면 없다. 포인터로 잡은 포커스는 되살리지 않는다. 보조 기술이 옮긴 포커스는 키보드 포커스와 같게 친다 (<code>ui_interaction.cpp:4350-4359</code>)</td></tr>
               <tr><td>드래그 중 가장자리 띠 (핸들 드래그·드래그 앤 드롭)<br><span class="thread-chip in">input</span></td><td><code>scroll(Δ = 속도 × 경과)</code>가 시간마다</td><td>그 끝에 닿지 않았을 때 (<code>at_start</code>·<code>at_end</code>)</td></tr>
               <tr><td>보조 기술: 스크롤바 값 정하기 (UIA <code>SetValue</code>)<br><span class="thread-chip ui">UI</span></td><td><code>scroll_to(offset)</code></td><td><code>scroll_to</code>가 있고 흘릴 것이 있을 때. 범위로 다듬고 같은 값이면 내지 않는다</td></tr>
               <tr><td>보조 기술: 백분율 정하기 (UIA <code>SetScrollPercent</code>)<br><span class="thread-chip ui">UI</span></td><td><code>scroll_to_percent(0~100)</code></td><td><code>scroll_to_percent</code>가 있을 때. 세로를 그대로 두라는 요청(음수)이면 내지 않는다</td></tr>
@@ -927,6 +997,7 @@ TEST_CASE("A scroll area with a percent factory exposes its scroll position", "[
             <tbody>
               <tr><td>휠</td><td>세로·가로 휠 메시지</td><td>정밀 스크롤(트랙패드)은 40점이 한 눈금, 휠은 줄 단위. 시스템의 스크롤 방향 그대로</td><td>트랙패드 두 손가락 팬이 휠이 된다</td><td>스크롤 이벤트 (한 눈금 = 1)</td></tr>
               <tr><td>터치 쓸기·관성</td><td>터치·펜 포인터</td><td>터치가 없다</td><td>터치·Pencil</td><td>터치</td></tr>
+              <tr><td>터치 슬롭(쓸기 시작 거리)·길게 누르기 시간</td><td>앱 설정의 기본값 (12 논리 픽셀, 600ms)</td><td>—</td><td>앱 설정의 기본값</td><td><strong>시스템 값</strong>으로 바꾼다 (<code>use_system_touch_settings</code> 기본 참, <code>android_settings.cpp:116-123</code>)</td></tr>
               <tr><td>보조 기술의 스크롤바</td><td>ScrollBar + RangeValue</td><td>AXScrollBar. 올리기·내리기는 범위의 1/20 걸음을 값 정하기로 보낸다</td><td>VoiceOver 조절(위·아래 쓸기)이 1/20 걸음</td><td rowspan="2">접근성 다리가 없다</td></tr>
               <tr><td><code>scroll_to_percent</code>를 준 영역</td><td>Pane + Scroll 패턴</td><td>AXScrollArea</td><td>세 손가락 스크롤이 백분율 정하기다</td></tr>
             </tbody>
@@ -936,7 +1007,7 @@ TEST_CASE("A scroll area with a percent factory exposes its scroll position", "[
           <ul>
             <li>스크롤바의 폭(보이는 8, 칸 16 논리 픽셀)과 휠 한 눈금(48 논리 픽셀)은 플랫폼마다 같다. 플랫폼별 기본값은 없다.</li>
             <li>터치 쓸기의 공통 규칙(쓸기 시작 거리, 관성)은 <a class="xref" href="input.html#s8">입력과 포커스: 터치</a>에 있다.</li>
-            <li>위 표는 <a class="xref" href="scrolling.html#platforms">스크롤과 확대: 플랫폼 차이</a>와 코드에서 읽은 것이다. 각 플랫폼의 화면 읽기 프로그램과 트랙패드로 직접 돌려 확인하지는 않았다.</li>
+            <li>위 표는 코드에서 읽은 것이다. 각 플랫폼의 화면 읽기 프로그램과 트랙패드로 직접 돌려 확인하지는 않았다.</li>
           </ul>
         </div>
       </section>
@@ -949,7 +1020,7 @@ TEST_CASE("A scroll area with a percent factory exposes its scroll position", "[
 
         <h3>휠을 굴려도 흘러가지 않는다</h3>
         <dl class="fix">
-          <dt>원인</dt><dd>넷 중 하나다. 정책을 둔 앱이 <code>on_wheel</code>을 재정의하지 않았다(기본은 빈 목록). <code>scroll</code> factory가 없다. 내용이 창보다 짧아 영역이 휠의 임자가 아니다. scrim·메뉴 같은 <code>hit_opaque</code> 방벽이 위를 덮었다.</dd>
+          <dt>원인</dt><dd>넷 중 하나다. 정책을 둔 앱이 <code>on_wheel</code>을 재정의하지 않았다(기본은 빈 목록). <code>scroll</code> factory가 없다. 내용이 창보다 짧아 영역이 휠의 임자가 아니다. scrim·메뉴 같은 <code>hit_opaque</code> 방벽이 위를 덮었다. 방벽 위의 휠은 그 방벽을 감싼 흘리는 창이 있으면 그 창이 받고, 없으면 아무 데로도 가지 않는다 (<code>ui_interaction.cpp:903-911</code>).</dd>
           <dt>해결</dt><dd><code>on_wheel</code>의 몸통을 <code>return luil::route_wheel(tree, event, scroll_delta);</code>로 둔다. <code>scroll</code>을 단다. <code>content_height</code>가 실제 높이인지 본다.</dd>
           <dt>확인</dt><dd>레이아웃 뒤 <code>metrics().overflowing()</code>이 참이고, 영역의 <code>scroll()</code>(원천)이 비어 있지 않다. <code>tests/scroll_area_element_tests.cpp</code>의 "route_wheel finds the scroll area under the pointer without a table"이 같은 판정을 본다.</dd>
         </dl>
@@ -1014,6 +1085,7 @@ TEST_CASE("A scroll area with a percent factory exposes its scroll position", "[
         <div class="faq-list">
           <details class="faq"><summary>스크롤 위치는 누가 들고 있나?</summary><div class="faq-a"><p class="faq-short">앱이다. 영역은 받은 값을 다듬어 쓰고 <code>scroll(Δ)</code>만 낸다.</p><p>앱이 지금 offset에 Δ를 더하고 다음 frame에 넘긴다. 범위 밖 값은 레이아웃이 다듬고, 다듬은 값은 <code>metrics()</code>로 읽는다.</p></div></details>
           <details class="faq"><summary>내용 높이는 어떻게 아나?</summary><div class="faq-a"><p class="faq-short">측정 단계가 없어 앱이 준다.</p><p>줄 높이의 합, 고정 높이 줄이면 <code>preferred_size</code>, 폭에 따라 높이가 정해지면 레이아웃에서 <code>set_content_height</code>다 (<a class="xref" href="#usage">사용 예</a>).</p></div></details>
+          <details class="faq"><summary>정책(<code>interaction_policy</code>)을 두지 않으면 휠은 되나?</summary><div class="faq-a"><p class="faq-short">된다. 포커스 되살리기만 없다.</p><p>정책이 없으면 controller가 휠을 직접 <code>route_wheel</code>로 보낸다 (<code>ui_interaction.cpp:408</code>). 되살리기는 정책의 <code>on_focus_moved</code>로만 일어나므로 Tab으로 창 밖 컨트롤에 가도 화면이 따라오지 않는다 (<code>ui_interaction.cpp:511</code>). 헤더 주석은 "policy가 없으면 휠 라우팅이 꺼진다"고 적었지만 (<code>ui_interaction.h:436</code>) 코드는 그렇지 않다.</p></div></details>
           <details class="faq"><summary>스크롤바를 늘 보이게 하려면?</summary><div class="faq-a"><p class="faq-short"><code>bar = scrollbar_visibility::always</code>다.</p><p>텍스트 폭이 흔들리지 않는다. 흘릴 것이 없으면 스크롤바는 track을 다 채운 thumb로 그려지고 Tab 자리가 아니다.</p></div></details>
           <details class="faq"><summary>스크롤바 없이 휠만 쓰려면?</summary><div class="faq-a"><p class="faq-short"><code>bar = scrollbar_visibility::never</code>다.</p><p><code>scroll</code>을 비우는 것과 다르다. 그쪽은 흘리지 않는 창이다. <code>never</code>에서도 휠과 되살리기는 흘릴 것이 있을 때 산다.</p></div></details>
           <details class="faq"><summary>위·아래에 그림자를 넣으려면?</summary><div class="faq-a"><p class="faq-short"><code>edges = { .shadows = true }</code>다.</p><p>가린 내용이 있는 쪽에만 선다. 늘 서는 구분선은 <code>top_rule</code>·<code>bottom_rule</code>이다.</p></div></details>
@@ -1039,16 +1111,22 @@ TEST_CASE("A scroll area with a percent factory exposes its scroll position", "[
           <li><a href="c-virtual-list.html"><span class="hub-t">가상 리스트</span><span class="hub-d">행이 많은 리스트. 자기 흘리는 영역을 품는다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
           <li><a href="c-text-area.html"><span class="hub-t">여러 줄 입력</span><span class="hub-d">폭으로 줄을 접고 같은 영역으로 흘린다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
         </ul>
-        <h3>조리법</h3>
+        <!-- auto:guides — tools/gen_pages.py가 guides.json에서 채운다. 손으로 고치지 않는다. -->
+        <h3>가이드</h3>
         <ul class="hub-list">
-          <li><a href="scrolling.html#build-area"><span class="hub-t">흘리는 영역</span><span class="hub-d">데모 창 페이지와 공용 페이지 틀의 전체 코드다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
-          <li><a href="scrolling.html#build-policy"><span class="hub-t">정책에서 휠과 되살리기 잇기</span><span class="hub-d">표 있는 짝과 표 없는 짝을 부르는 순서다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
-          <li><a href="scrolling.html#build-view"><span class="hub-t">원시 창과 휠 표</span><span class="hub-d">그룹 리스트의 창을 휠 표와 되살리기 표에 이름 대는 법이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
-          <li><a href="scrolling.html#build-measured"><span class="hub-t">레이아웃에서 재는 높이</span><span class="hub-d">여러 줄 텍스트 칸이 영역을 품는 방식이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-scrolling-area.html"><span class="hub-t">흘리는 영역 만들기</span><span class="hub-d">긴 페이지 본문을 세로로 흘리고 스크롤바까지 세운다. 위치는 앱 상태로 들고 메시지 둘로 바꾼다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-scrolling-policy.html"><span class="hub-t">정책에 휠과 포커스 되살리기 잇기</span><span class="hub-d">정책의 두 함수로 휠과 Tab을 영역·리스트·테이블에 잇는다. 몸통은 한 줄씩이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-scrolling-edges.html"><span class="hub-t">가장자리 그림자와 구분선 넣기</span><span class="hub-d">흘리는 영역의 위·아래에 그림자나 구분선을 세운다. 설정 한 줄이면 된다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-scrolling-follow.html"><span class="hub-t">끝을 따라가는 로그 창 만들기</span><span class="hub-d">새 줄이 와도 맨 아래에 붙어 있는 로그 창을 만든다. 위로 올라가 읽으면 따라가기를 끈다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-scrolling-view.html"><span class="hub-t">원시 창으로 흘리기</span><span class="hub-d">스크롤바 없이 자르고 흘리는 원시 창을 짓고, 휠의 임자를 원천이나 표로 정한다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-scrolling-pair.html"><span class="hub-t">스크롤바를 왼쪽에 둔 창 만들기</span><span class="hub-d">스크롤바를 창 왼쪽에 둔다. 창과 스크롤바를 손으로 나란히 놓고 높이와 메시지를 맞춘다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-scrolling-measured.html"><span class="hub-t">레이아웃에서 재는 높이를 스크롤 뷰에 알리기</span><span class="hub-d">폭으로 줄을 접는 내용의 높이를 레이아웃에서 재서 흘리는 영역에 알린다. 영역을 arrange하기 전에 알려야 한다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-lists-grouped.html"><span class="hub-t">그룹 머리행이 있는 리스트 만들기</span><span class="hub-d">스크롤 중에도 그룹 머리행이 창 위에 붙는 리스트를 만든다. 그룹 높이는 앱이 알린다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-dialogs-sheet-kinds.html"><span class="hub-t">옆 시트·서랍 만들고 놓은 속도로 이어 가기</span><span class="hub-d">옆 시트·서랍·적응형 시트를 한 설정으로 짓고, 놓은 속도에서 스프링으로 이어 멈추게 한다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
         </ul>
+        <!-- /auto:guides -->
         <h3>개념</h3>
         <ul class="hub-list">
-          <li><a href="scrolling.html#concepts"><span class="hub-t">위치는 앱이, 다듬기는 레이아웃이</span><span class="hub-d">휠의 임자를 고르는 규칙과 정책이 있을 때와 없을 때의 차이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
           <li><a href="layout.html#s8"><span class="hub-t">컨테이너 지도: 자르는가, 흘리는가</span><span class="hub-d">어느 컨테이너가 자르고 어느 것이 흘리는지다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
           <li><a href="input.html#s7"><span class="hub-t">포커스의 규칙</span><span class="hub-d">Tab 자리, 포커스 그룹, 키가 소비되는 순서다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
           <li><a href="messaging.html"><span class="hub-t">스레드 경계 메시징</span><span class="hub-d">factory가 만든 메시지가 logic thread로 가는 길이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>

@@ -205,7 +205,7 @@ namespace sample {
         };
 </script></div>
         <div class="prose">
-          <p>가상 리스트는 행마다 <code>set_drag_source</code>와 <code>set_drop_target</code>을 자기가 단다. 앱은 <code>drag</code>·<code>accepts_drop</code>·<code>drop</code> 세 함수만 준다. 고른 행을 드래그하면 <code>dragged_owners</code>에 고른 키를 모두 담아 함께 옮기고(ghost에 <code>+N</code>이 뜬다), 드롭에서는 <code>context.control</code>로 복사와 옮기기를 가른다. 자기 자신을 거절할 때는 키만 견주지 말고 <code>payload.carries(목록 id, 키)</code>로 묻는다. 목록이 payload의 <code>container</code>에 자기 id를 채우므로 다른 목록의 같은 키 행을 잘못 거절하지 않는다. 평평한 리스트의 <code>reorder</code>, 탭 바의 <code>move</code>까지 포함한 전체 조리법은 <a class="xref" href="lists.html#build-drag">드래그해서 순서 바꾸기와 폴더에 드롭</a>과 <a class="xref" href="tabs.html#build-move">탭 옮기기</a>에 있다.</p>
+          <p>가상 리스트는 행마다 <code>set_drag_source</code>와 <code>set_drop_target</code>을 자기가 단다. 앱은 <code>drag</code>·<code>accepts_drop</code>·<code>drop</code> 세 함수만 준다. 고른 행을 드래그하면 <code>dragged_owners</code>에 고른 키를 모두 담아 함께 옮기고(ghost에 <code>+N</code>이 뜬다), 드롭에서는 <code>context.control</code>로 복사와 옮기기를 가른다. 자기 자신을 거절할 때는 키만 견주지 말고 <code>payload.carries(목록 id, 키)</code>로 묻는다. 목록이 payload의 <code>container</code>에 자기 id를 채우므로 다른 목록의 같은 키 행을 잘못 거절하지 않는다. 평평한 리스트의 <code>reorder</code>, 탭 바의 <code>move</code>까지 포함한 전체 조리법은 <a class="xref" href="g-lists-drag.html">드래그해서 순서 바꾸기와 폴더에 드롭</a>과 <a class="xref" href="g-tabs-move.html">드래그해서 탭 옮기기</a>에 있다.</p>
         </div>
 
         <h3>OS에서 끌어 온 파일 받기</h3>
@@ -264,7 +264,7 @@ namespace sample {
 
         <h3>받는 곳 없이 놓기</h3>
         <div class="prose">
-          <p>드롭을 받은 element가 없을 때 알아야 하면 <code>drag_source::on_unclaimed_drop(payload, release)</code>를 단다. <code>release</code>가 놓은 표면과 그 표면 좌표, 창 밖인지(<code>outside</code>), 화면 좌표(<code>screen</code>), 놓는 순간의 수식 키를 준다. 탭을 창 밖에 놓아 새 창으로 떼어 낼 때 쓴다(<a class="xref" href="tabs.html#build-detach">탭 떼어 내기</a>). 이 함수는 드래그가 시작될 때 쥐어 두므로, 출발 element가 드래그하는 동안 tree에서 사라져도 불린다. Esc·캡처 상실 같은 취소와, 불투명 표면이 가린 자리에 놓은 것에는 부르지 않는다.</p>
+          <p>드롭을 받은 element가 없을 때 알아야 하면 <code>drag_source::on_unclaimed_drop(payload, release)</code>를 단다. <code>release</code>가 놓은 표면과 그 표면 좌표, 창 밖인지(<code>outside</code>), 화면 좌표(<code>screen</code>), 놓는 순간의 수식 키를 준다. 탭을 창 밖에 놓아 새 창으로 떼어 낼 때 쓴다(<a class="xref" href="g-tabs-detach.html">탭을 다른 창으로 떼어 내기</a>). 이 함수는 드래그가 시작될 때 쥐어 두므로, 출발 element가 드래그하는 동안 tree에서 사라져도 불린다. Esc·캡처 상실 같은 취소와, 불투명 표면이 가린 자리에 놓은 것에는 부르지 않는다.</p>
         </div>
         <p class="small muted">누르고 끄는 동작을 눈으로 확인하려면 <a class="xref" href="input.html#s4">입력 문서의 "마우스 상태 기계" 실습</a>에서 A를 B로 드래그해 볼 수 있다. 그 실습의 초기화가 입력 문서의 긴 인라인 스크립트에 묶여 있어 이 문서에는 싣지 않았다.</p>
       </section>
@@ -717,7 +717,7 @@ namespace luil::win32 {
           <details class="faq"><summary>다른 창으로 드롭할 수 있나?</summary><div class="faq-a"><p class="faq-short">된다. 드래그는 이 앱의 창을 넘는다.</p><p>포인터가 다른 창 위에 오면 그 창의 tree에서 받을 자리를 찾는다. 출발 창이 닫히면 드래그를 거둔다.</p></div></details>
           <details class="faq"><summary>드래그 시작 거리를 바꾸려면?</summary><div class="faq-a"><p class="faq-short"><code>interaction_config::drag_start_distance</code>다. 기본은 6(창 좌표의 물리 픽셀)이다.</p><p>터치는 이 값 대신 터치 제스처 규칙을 따른다.</p></div></details>
           <details class="faq"><summary>드롭한 자리의 좌표는?</summary><div class="faq-a"><p class="faq-short"><code>context.x</code>·<code>y</code>다. 그 표면의 물리 픽셀 좌표다.</p><p>받는 element 안의 상대 위치는 앱이 element의 <code>bounds()</code>와 견주어 계산한다.</p></div></details>
-          <details class="faq"><summary>탭 바에서 탭을 창 밖으로 떼어 내려면?</summary><div class="faq-a"><p class="faq-short">탭 바의 <code>unclaimed_drop</code>을 단다.</p><p>그 위에서 이 속성의 <code>on_unclaimed_drop</code>이 불린다. 자세한 조리법은 <a class="xref" href="tabs.html#build-detach">탭 떼어 내기</a>에 있다.</p></div></details>
+          <details class="faq"><summary>탭 바에서 탭을 창 밖으로 떼어 내려면?</summary><div class="faq-a"><p class="faq-short">탭 바의 <code>unclaimed_drop</code>을 단다.</p><p>그 위에서 이 속성의 <code>on_unclaimed_drop</code>이 불린다. 자세한 조리법은 <a class="xref" href="g-tabs-detach.html">탭을 다른 창으로 떼어 내기</a>에 있다.</p></div></details>
           <details class="faq"><summary>파일을 창 아무 데나 드롭해도 받으려면?</summary><div class="faq-a"><p class="faq-short"><code>accept_file_drop</code>과 <code>window_delegate::on_file_dropped</code>다. 자리가 뜻을 가지면 element의 <code>drop_target</code>이다.</p><p>받는 element가 없는 자리의 파일은 delegate로 물러선다.</p></div></details>
         </div>
       </section>
@@ -738,13 +738,19 @@ namespace luil::win32 {
           <li><a href="c-file-dialog.html"><span class="hub-t">파일 다이얼로그</span><span class="hub-d">드래그 없이 OS 창으로 파일을 고르게 하는 길이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
           <li><a href="c-window.html"><span class="hub-t">창</span><span class="hub-d"><code>accept_file_drop</code>과 <code>window_delegate</code>다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
         </ul>
-        <h3>조리법</h3>
+        <!-- auto:guides — tools/gen_pages.py가 guides.json에서 채운다. 손으로 고치지 않는다. -->
+        <h3>가이드</h3>
         <ul class="hub-list">
-          <li><a href="window.html#build-drop"><span class="hub-t">파일 드래그 앤 드롭</span><span class="hub-d">창 설정, 자리에 드롭된 파일, 받는 자리가 없는 파일, 경로 없는 드래그다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
-          <li><a href="lists.html#build-drag"><span class="hub-t">드래그해서 순서 바꾸기와 폴더에 드롭</span><span class="hub-d">리스트의 <code>reorder</code>와 가상 리스트의 세 함수다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
-          <li><a href="tabs.html#build-move"><span class="hub-t">탭 옮기기</span><span class="hub-d"><code>move</code>와 <code>drop_side</code>다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
-          <li><a href="tabs.html#build-detach"><span class="hub-t">탭 떼어 내기</span><span class="hub-d"><code>on_unclaimed_drop</code>으로 새 창을 세운다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-lists-drag.html"><span class="hub-t">리스트에서 드래그로 순서 바꾸기와 폴더에 드롭하기</span><span class="hub-d">리스트 행을 드래그해 순서를 바꾸고 폴더에 드롭한다. 항목을 옮기는 일은 앱이 한다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-table-reorder.html"><span class="hub-t">테이블 머리글을 드래그해 열 순서 바꾸기</span><span class="hub-d">머리글을 다른 머리글에 드롭해 열 순서를 바꾼다. 순서는 앱의 열 목록이 든다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-tabs-move.html"><span class="hub-t">드래그해서 탭 옮기기</span><span class="hub-d">탭을 다른 탭의 앞이나 뒤로 드롭해 옮긴다. 순서가 그대로인 자리는 받지 않는다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-tabs-detach.html"><span class="hub-t">탭을 다른 창으로 떼어 내기</span><span class="hub-d">창 밖에 드롭한 탭을 새 창으로 세우고 다시 합친다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
         </ul>
+        <!-- /auto:guides -->
+        <h3>함께 볼 것</h3>
+        <div class="prose"><ul>
+          <li><a class="xref" href="window.html#build-drop">파일 드래그 앤 드롭</a></li>
+        </ul></div>
         <h3>개념</h3>
         <ul class="hub-list">
           <li><a href="input.html#s4"><span class="hub-t">클릭·더블클릭·drag 실습</span><span class="hub-d">누른 채 6px을 넘기면 클릭이 아니라 드래그가 서는 판정이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>

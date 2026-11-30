@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="assets/manual.css">
 <script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
 <style>
-  /* 고르는 기준 판과 흐름 (lists.html과 같은 꼴) */
+  /* 고르는 기준 판과 흐름 */
   .choose { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
   .choose .panel h4 { display: flex; gap: 8px; align-items: center; }
   .choose .panel h4 code { font-size: 13px; }
@@ -345,7 +345,7 @@
               <tr><td><code>ui_<wbr>style::<wbr>popup</code></td><td>popup 창의 모서리</td><td>host가 frame의 스타일에서</td></tr>
               <tr><td><code>text_<wbr>style::<wbr>line_<wbr>break</code></td><td>한 줄 도우미의 줄바꿈 (<code>space</code>·<code>symbol</code>·<code>paragraphs</code>)</td><td>host가 frame의 스타일에서</td></tr>
               <tr><td><code>text_<wbr>style::<wbr>wrap_<wbr>policy</code></td><td>config가 비운 여러 줄 텍스트의 줄 나눔 정책</td><td>레이아웃·측정 <code>measure_<wbr>context::<wbr>style</code>, 그리기 <code>draw_<wbr>context::<wbr>wrap_<wbr>policy</code>. <strong>JSON 키가 없다</strong> — 코드로만</td></tr>
-              <tr><td><code>font_<wbr>settings</code> (<code>ui_<wbr>frame::<wbr>fonts</code>)</td><td>UI·고정폭 폰트 가족. 스타일이 아니라 사용자 설정이다</td><td>host가 frame마다 폰트 registry에 건다 (<a class="xref" href="text-display.html">텍스트 표시와 폰트</a>)</td></tr>
+              <tr><td><code>font_<wbr>settings</code> (<code>ui_<wbr>frame::<wbr>fonts</code>)</td><td>UI·고정폭 폰트 가족. 스타일이 아니라 사용자 설정이다</td><td>host가 frame마다 폰트 registry에 건다 (<a class="xref" href="components.html#cat-text">텍스트 표시와 폰트</a>)</td></tr>
             </tbody>
           </table>
         </div>
@@ -2223,7 +2223,7 @@ namespace sample {
           <details class="faq"><summary>커스텀 element에서 지금 테마가 어두운지 알려면?</summary><div class="faq-a"><p class="faq-short"><code>context.<wbr>theme</code>(고대비 포함)을 본다.</p><p>바탕이 어두운지는 이름이 아니라 <code>is_<wbr>dark_<wbr>background(context.<wbr>palette.<wbr>window_<wbr>background)</code>가 답한다. 앱 스타일이 "dark"에 밝은 바탕을 둘 수 있기 때문이다.</p></div></details>
           <details class="faq"><summary>테마를 바꿀 때 전환 효과가 있나?</summary><div class="faq-a"><p class="faq-short">라이브러리에는 없다.</p><p>팔레트는 frame마다 새로 지어 그 frame에 바로 바뀐다 (코드에서 확인).</p></div></details>
           <details class="faq"><summary>보조 창만 라이트 테마로 할 수 있나?</summary><div class="faq-a"><p class="faq-short">창마다 외양 칸이 없다.</p><p>그 창의 tree를 <code>palette_<wbr>scope_<wbr>element</code>로 감싸 역할을 바꿀 수는 있지만, 창 바탕을 칠하는 일은 tree 밖이라 그대로다 (코드에서 확인).</p></div></details>
-          <details class="faq"><summary>탭 바 모양을 앱 전체에서 바꾸려면?</summary><div class="faq-a"><p class="faq-short"><code>ui_<wbr>style::<wbr>tab_<wbr>bar</code>다.</p><p>JSON <code>tabBar</code>나 실행 중 값이고, 레이아웃에 그 스타일을 준다. 탭 바 하나만은 <code>tab_<wbr>bar_<wbr>config::<wbr>style</code>이다 (<a class="xref" href="tabs.html">탭</a>).</p></div></details>
+          <details class="faq"><summary>탭 바 모양을 앱 전체에서 바꾸려면?</summary><div class="faq-a"><p class="faq-short"><code>ui_<wbr>style::<wbr>tab_<wbr>bar</code>다.</p><p>JSON <code>tabBar</code>나 실행 중 값이고, 레이아웃에 그 스타일을 준다. 탭 바 하나만은 <code>tab_<wbr>bar_<wbr>config::<wbr>style</code>이다 (<a class="xref" href="c-tab.html#overview">탭</a>).</p></div></details>
           <details class="faq"><summary>웹뷰가 뜨는 동안 흰 판이 번쩍이지 않나?</summary><div class="faq-a"><p class="faq-short">Windows host가 웹뷰 바닥을 팔레트의 <code>window_<wbr>background</code>로 깐다.</p><p>테마를 따르므로 앱이 할 일은 없다. 이 호출(<code>set_default_background</code>)은 Windows에만 있다 (<code>win32_window.cpp:2356</code>). macOS·iOS의 웹뷰 host에는 같은 호출이 없다.</p></div></details>
           <details class="faq"><summary>caption 바의 색을 바꾸려면?</summary><div class="faq-a"><p class="faq-short">스타일의 <code>caption</code> 객체 여섯 칸이다.</p><p>닫기 버튼 hover의 붉은색(<code>#c42b1c</code>)도 거기 있다. 고대비에서는 버튼 표면·highlight 짝이다.</p></div></details>
           <details class="faq"><summary><code>palette_<wbr>role</code>에는 왜 글자 색이 없나?</summary><div class="faq-a"><p class="faq-short">바탕으로 칠할 만한 역할만 둔다.</p><p>글자·선 역할은 그 자리의 뜻이 정해져 있어 고를 일이 없다.</p></div></details>

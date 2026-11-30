@@ -6,7 +6,7 @@
 
 정본은 tools/catalog.json이다(카드 한 장 = 사용자가 부르는 이름 하나). 여기에 파일 상태에서 알 수 있는 두 가지를 붙인다.
 
-    detail   c-<id>.html이 있으면 그 파일. 카드는 상세로 가고, 없으면 지금 문서의 절(page#anchor)로 간다.
+    detail   c-<id>.html이 있으면 그 파일. 카드는 상세로 간다. 상세가 없는 카드만 page#anchor(다른 문서의 절)로 간다.
              다른 카드의 상세가 함께 다루는 카드는 catalog.json에 "detail": "c-button.html#usage-icon"처럼 직접 적는다.
     preview  assets/previews/<id>-light.png와 -dark.png가 둘 다 있으면 true. 없으면 카드는 형식 이름만 보인다.
 
@@ -16,10 +16,12 @@
 가이드(조리법)의 정본은 tools/guides.json이다. 가이드 하나가 g-<id>.html 한 쪽이다. 카드와 같이 assets/catalog.js의
 guides에 싣고, 파일이 있는 가이드는 DOCS의 "guides:pages" 표지 사이에 적는다.
 
-확인하는 것(가이드): id 중복, 없는 분류, 없는 카드, 없는 파일(g-<id>.html), guides.json에 없는 g-*.html.
+확인하는 것(가이드): id 중복, 없는 분류, 없는 카드, 없는 파일(g-<id>.html), guides.json에 없는 g-*.html,
+절의 차례(goal·before·steps·check·next), <h1>과 title이 같은지.
 
 확인하는 것: id 중복, 없는 분류, 없는 of, 없는 헤더·문서·절, include/에 없는 형식 이름, 카드에도 skipped에도 없는 요소 헤더.
 """
+import html
 import json
 import re
 import subprocess
@@ -50,6 +52,10 @@ def problems(cat):
         for h in c.get("headers", []):
             if not (ROOT / h).is_file():
                 out.append(f"{cid}: 없는 헤더 {h}")
+        if not c.get("page"):
+            if not c.get("detail") and not (MANUAL / f"c-{cid}.html").is_file():
+                out.append(f"{cid}: 상세(c-{cid}.html)도 detail도 page도 없다")
+            continue
         page = MANUAL / c["page"]
         if not page.is_file():
             out.append(f"{cid}: 없는 문서 {c['page']}")
@@ -119,8 +125,17 @@ def guide_problems(cat, guides):
         for c in g.get("cards", []):
             if c not in cards:
                 out.append(f"가이드 {g['id']}: 없는 카드 {c}")
-        if not (MANUAL / f"g-{g['id']}.html").is_file():
+        page = MANUAL / f"g-{g['id']}.html"
+        if not page.is_file():
             out.append(f"가이드 {g['id']}: g-{g['id']}.html이 없다")
+            continue
+        # 학습 유형의 틀(AUTHORING §2.4): 절의 차례와 제목이 목록과 같은지 본다
+        text = page.read_text(encoding="utf-8")
+        if re.findall(r'<section class="sec" id="([a-z0-9-]+)"', text) != ["goal", "before", "steps", "check", "next"]:
+            out.append(f"가이드 {g['id']}: 절이 goal·before·steps·check·next 차례가 아니다")
+        h1 = re.search(r"<h1>(.*?)</h1>", text, re.S)
+        if not h1 or html.unescape(re.sub(r"<[^>]+>", "", h1.group(1))).strip() != g["title"]:
+            out.append(f"가이드 {g['id']}: <h1>이 guides.json의 title과 다르다")
     for f in sorted(MANUAL.glob("g-*.html")):
         if f.stem[2:] not in ids:
             out.append(f"guides.json에 없는 가이드 파일: {f.name}")

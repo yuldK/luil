@@ -53,6 +53,7 @@
         <div class="prose">
           <p>내려받기가 끝났을 때, 메시지가 왔을 때처럼 사용자가 앱을 보고 있지 않아도 알려야 하는 일에 쓴다. Windows 알림 센터, Android 알림 창, macOS·iOS 알림 센터에 올라간다. 사용자가 알림을 누르면 앱이 앞으로 서고, 누른 알림의 id가 앱 메시지로 온다.</p>
           <p>element가 아니라 <code>luil/app/notification.h</code>의 자유 함수다. 어느 thread에서나 부르고, 답(<code>platform_result</code>)은 곧바로 돌아온다. 창 안에 그리는 <a class="xref" href="c-toast.html">토스트</a>와는 다른 기능이다. 알림에는 제목·본문·이미지·소리 여부만 있고, 버튼·인라인 답장·진행률·예약은 없다 (<code>docs/os-notification-design.md</code>의 범위 밖).</p>
+          <p>알림은 운영 체제가 그린다. 그래서 키보드로 알림을 여는 법과 화면 읽기도 운영 체제 알림 센터의 몫이고, luil에는 정할 칸이 없다. 이 문서에 "키보드·접근성" 탭이 없는 까닭이다.</p>
         </div>
 
         <h3>이 컴포넌트가 맞나</h3>
@@ -227,7 +228,7 @@ namespace sample {
         return kept;
     }
 </script></div>
-        <div class="prose"><p>첫째가 끝나는 중에 COM이 띄운 둘째 인스턴스는 이 표식을 첫째에 넘길 수 있다. 받은 인자를 거를 때도 <code>notification_launch</code>를 쓴다 (<code>examples/demo_main.cpp:1577-1583</code>). 라이브러리는 레지스트리 항목을 스스로 지우지 않는다. 앱이 꺼진 뒤에도 알림 센터의 알림이 앱을 가리켜야 해서다. 제거 길에서 <code>close_all_notifications</code> 뒤 <code>win32::unregister_app_identity</code>를 부른다 (<a class="xref" href="notifications.html#build-os-windows">알림 — Windows</a>).</p></div>
+        <div class="prose"><p>첫째가 끝나는 중에 COM이 띄운 둘째 인스턴스는 이 표식을 첫째에 넘길 수 있다. 받은 인자를 거를 때도 <code>notification_launch</code>를 쓴다 (<code>examples/demo_main.cpp:1577-1583</code>). 라이브러리는 레지스트리 항목을 스스로 지우지 않는다. 앱이 꺼진 뒤에도 알림 센터의 알림이 앱을 가리켜야 해서다. 제거 길에서 <code>close_all_notifications</code> 뒤 <code>win32::unregister_app_identity</code>를 부른다 (<a class="xref" href="g-notifications-os-windows.html">Windows에서 OS 알림 올리기</a>).</p></div>
 
         <h3 id="usage-replace">올리기·바꾸기·거두기와 이미지</h3>
         <div class="code" data-lang="cpp" data-label="같은 id로 바꾸고, 거두고, 이미지를 싣는다" data-src="examples/demo_main.cpp:383-401" data-path="examples/demo_main.cpp" data-start="383"><script type="text/plain">
@@ -319,7 +320,7 @@ namespace sample {
             return luil::app_message { mobile_demo::notification_launch_intent { event.id } };
         }
 </script></div>
-        <div class="prose"><p>Android가 알리는 이벤트는 꺼진 앱을 띄운 눌림 하나뿐이다. 살아 있는 앱의 알림을 누르면 앱이 앞으로 오기만 하고 이벤트는 없다. iOS 진입점의 훅도 같은 꼴이다 (<code>examples/mobile_demo/ios_main.cpp</code>). 화면에 권한 줄을 그리고 알림 보내기 버튼을 두는 쪽은 <a class="xref" href="notifications.html#build-os-mobile">알림 — Android·iOS</a>에 있다.</p></div>
+        <div class="prose"><p>Android가 알리는 이벤트는 꺼진 앱을 띄운 눌림 하나뿐이다. 살아 있는 앱의 알림을 누르면 앱이 앞으로 오기만 하고 이벤트는 없다. iOS 진입점의 훅도 같은 꼴이다 (<code>examples/mobile_demo/ios_main.cpp</code>). 화면에 권한 줄을 그리고 알림 보내기 버튼을 두는 쪽은 <a class="xref" href="g-notifications-os-mobile.html">Android·iOS에서 OS 알림 올리기</a>에 있다.</p></div>
         <div class="prose"><p>올릴 수 있는 플랫폼인지는 <code>current_ui_platform().capabilities.notifications</code>로 먼저 안다. 모바일 데모는 거짓이면 알림 구역 대신 "이 플랫폼은 OS 알림을 올리지 못한다" 한 줄만 보인다 (<code>examples/mobile_demo/device_page.cpp:445-449</code>). Windows에서는 식별이 서고 알림 개체를 얻었을 때 참이고, 사용자가 알림을 껐는지는 <code>notification_status()</code>가 말한다 (<code>ui_platform.h:33-35</code>).</p></div>
       </section>
 
@@ -667,7 +668,7 @@ namespace sample {
         <h3>꺼진 앱에서 알림을 누르면 시작 인자 때문에 실패한다 (Windows)</h3>
         <dl class="fix">
           <dt>원인</dt><dd>COM이 앱을 띄울 때 표식 인자(<code>-luil-notification</code>, <code>-Embedding</code>)를 붙인다. 앱이 인자를 파일로 읽거나 모르는 인자를 거절하는 파서에 넘기면 시작이 틀어진다.</dd>
-          <dt>해결</dt><dd><code>notification_launch</code>로 표식 인자를 걸러 낸다. 둘째 인스턴스가 넘긴 인자도 같은 함수로 거른다.</dd>
+          <dt>해결</dt><dd><code>notification_launch</code>로 표식 인자를 걸러 낸다. 둘째 인스턴스가 넘긴 인자도 같은 함수로 거른다. 활성화기는 첫째 인스턴스만 건다. <code>window_environment::instance</code>가 있고 첫째가 아니면 걸지 않는다 (<code>win32_window.cpp:893-895</code>). 둘째가 걸면 COM이 알림 눌림을 어느 쪽으로 보낼지 모르기 때문이다 (<code>docs/os-notification-design.md</code>).</dd>
           <dt>확인</dt><dd>알림을 눌러 꺼진 앱을 띄웠을 때 앱이 정상으로 시작하고 훅의 <code>launched</code>가 참이다.</dd>
         </dl>
 
@@ -724,11 +725,13 @@ namespace sample {
           <li><a class="xref" href="c-message-box.html">메시지 박스</a> — 결정을 받아야 하는 확인 다이얼로그.</li>
           <li><a class="xref" href="c-tray-icon.html">트레이 아이콘</a> — Windows 알림 영역의 아이콘. 알림 센터의 알림과는 다른 서비스다.</li>
         </ul></div>
-        <h3>조리법</h3>
-        <div class="prose"><ul>
-          <li><a class="xref" href="notifications.html#build-os-windows">OS 알림 — Windows</a> — 앱 식별, 올리기·바꾸기·거두기, 꺼진 앱의 눌림, 제거 길.</li>
-          <li><a class="xref" href="notifications.html#build-os-mobile">OS 알림 — Android·iOS</a> — 권한 묻기와 올리기를 앱 UI 명령으로.</li>
-        </ul></div>
+        <!-- auto:guides — tools/gen_pages.py가 guides.json에서 채운다. 손으로 고치지 않는다. -->
+        <h3>가이드</h3>
+        <ul class="hub-list">
+          <li><a href="g-notifications-os-windows.html"><span class="hub-t">Windows에서 OS 알림 올리기</span><span class="hub-d">Windows 알림 센터에 알림을 올리고 바꾸고 거둔다. 앱 식별을 싣고 눌림은 delegate 훅으로 받는다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-notifications-os-mobile.html"><span class="hub-t">Android·iOS에서 OS 알림 올리기</span><span class="hub-d">모바일에서 권한을 묻고 OS 알림을 올린다. 권한의 답과 눌림은 앱 메시지로 돌아온다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+        <!-- /auto:guides -->
         <h3>개념</h3>
         <div class="prose"><ul>
           <li><a class="xref" href="platforms.html">플랫폼과 host</a> — 플랫폼마다 다른 host와 기능 지원.</li>

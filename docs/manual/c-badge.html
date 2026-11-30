@@ -300,6 +300,7 @@ namespace sample {
         <div class="prose">
           <ul>
             <li>색 칸이 없다. 앱은 구체 색을 줄 수 없고 tone만 고른다. 구체 색은 팔레트가 그리는 순간 정한다.</li>
+            <li>굵기와 폰트를 고르는 칸이 없다. 텍스트는 <code>draw_context::ui_typeface</code> 그대로 그린다 — <code>font_weight</code>를 거는 길이 없고 스타일의 <code>ui_metrics::font_weights</code>도 거치지 않는다 (<code>badge_paint.cpp:136</code>).</li>
             <li>앱의 글리프를 텍스트 앞에 붙이는 칸이 없다. 그 칸(<code>tab_badge::glyph</code>)은 탭 바의 배지에만 있다 (<code>tab_bar_element.h:33</code>).</li>
             <li>한 줄만 그린다. 텍스트 안의 줄바꿈은 한 줄 도우미의 <code>single_line_break</code>가 정하고 기본 <code>space</code>는 줄바꿈 하나를 공백 하나로 그린다 (<code>draw_primitives.cpp:63</code>, <code>:131-136</code>).</li>
           </ul>
@@ -398,7 +399,7 @@ namespace sample {
               <tr><td>텍스트 폰트</td><td>Segoe UI</td><td>.AppleSystemUIFont</td><td>.AppleSystemUIFont</td><td>sans-serif</td></tr>
               <tr><td>고대비 팔레트의 출처</td><td>OS 고대비 설정과 시스템 색 (<code>win32_window.cpp:205</code>, <code>:231</code>)</td><td>"대비 높이기" 설정 (<code>macos_app.mm:2205</code>)</td><td>읽는 코드를 찾지 못했다</td><td><code>read_high_contrast</code> (<code>android_app.cpp:1042</code>)</td></tr>
               <tr><td>접근 역할 <code>static_text</code></td><td>UIA Text</td><td><code>AXStaticText</code></td><td><code>UIAccessibilityTraitStaticText</code></td><td>소비하는 코드가 없다</td></tr>
-              <tr><td>시스템 글자 크기</td><td colspan="4">텍스트는 따르고 높이(<code>font_size + 7</code>)는 따르지 않는다. 따르는 플랫폼은 Windows·Android·iOS이고 macOS는 읽지 않는다 (<a class="xref" href="text-display.html#platforms">텍스트 표시와 폰트 — 플랫폼 차이</a>)</td></tr>
+              <tr><td>시스템 글자 크기</td><td colspan="4">텍스트는 따르고 높이(<code>font_size + 7</code>)는 따르지 않는다. 따르는 플랫폼은 Windows·Android·iOS이고 macOS는 읽지 않는다 (<a class="xref" href="c-font.html#platforms">폰트 — 플랫폼</a>)</td></tr>
               <tr><td>호버·툴팁</td><td colspan="4">배지는 호버 모양이 없다. 툴팁을 달았다면 마우스·펜 호버에만 뜬다. 터치에는 호버가 없다</td></tr>
             </tbody>
           </table>
@@ -448,7 +449,7 @@ namespace sample {
 
         <h3>큰 글자 설정에서 배지가 레이블보다 낮다</h3>
         <div class="prose"><ul>
-          <li><strong>원인.</strong> 배지 높이는 <code>font_size + 7</code>로 고정이고, 레이블 높이는 시스템 글자 크기를 반영한 값에 7을 더한다. 시스템 글자 표가 서면 둘이 갈린다. 텍스트는 커지는데 알약은 그대로라 큰 글자에서 텍스트가 알약 밖으로 넘칠 수 있다 (<a class="xref" href="text-display.html#pitfalls">텍스트 표시와 폰트 — 함정</a>).</li>
+          <li><strong>원인.</strong> 배지 높이는 <code>font_size + 7</code>로 고정이고, 레이블 높이는 시스템 글자 크기를 반영한 값에 7을 더한다. 시스템 글자 표가 서면 둘이 갈린다. 표가 <code>{ 0, 2 }</code>이면 같은 12 논리 픽셀에서 label은 24 + 7 = 31이고 배지는 12 + 7 = 19다 (<code>font_scale.cpp:28-30</code>). 텍스트는 커지는데 알약은 그대로라 큰 글자에서 텍스트가 알약 밖으로 넘칠 수 있다 (<a class="xref" href="c-font.html#troubleshooting">폰트 — 문제 해결</a>).</li>
           <li><strong>해결.</strong> 줄 높이를 두 높이 중 큰 값으로 잡고 stack의 <code>cross_alignment</code>를 가운데로 둔다. 코드에서 읽은 방법이고 큰 글자 설정을 켜고 직접 돌려 보지 않았다.</li>
           <li><strong>확인.</strong> 시스템 글자 크기를 바꿨을 때 줄 안에서 배지와 레이블이 같은 가운데 선에 선다.</li>
         </ul></div>
@@ -486,14 +487,21 @@ namespace sample {
           <li><a class="xref" href="c-label.html">레이블</a> — 알약 없는 텍스트다.</li>
           <li><a class="xref" href="c-icon.html">아이콘</a> — 글리프 하나를 그린다.</li>
         </ul></div>
-        <h3>조리법</h3>
+        <!-- auto:guides — tools/gen_pages.py가 guides.json에서 채운다. 손으로 고치지 않는다. -->
+        <h3>가이드</h3>
+        <ul class="hub-list">
+          <li><a href="g-containers-toolbar.html"><span class="hub-t">제목은 왼쪽, 버튼은 오른쪽인 툴바 만들기</span><span class="hub-d">제목은 왼쪽, 버튼은 오른쪽 끝인 툴바를 짓고 버튼 모서리에 개수 배지를 겹친다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-text-display-icons.html"><span class="hub-t">아이콘·배지·브레드크럼 만들기</span><span class="hub-d">행 끝 아이콘, 상태 배지, 파일 관리자의 경로 바를 만든다. 경로 바는 눌림을 앱 메시지로 낸다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-tabs-badges.html"><span class="hub-t">탭에 배지와 상태 표시 달기</span><span class="hub-d">탭 이름 뒤에 개수 배지와 저장하지 않음 점을 달고 읽을 말을 적는다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+        <!-- /auto:guides -->
+        <h3>함께 볼 것</h3>
         <div class="prose"><ul>
-          <li><a class="xref" href="text-display.html#build-icons">만들기: 글리프·배지·브레드크럼</a> — 이 컴포넌트가 나오는 가족 문서의 절이다.</li>
-          <li><a class="xref" href="accessibility.html#build-name">아이콘 버튼과 컨테이너에 이름 붙이기</a> — 감싸는 요소의 접근 이름.</li>
+          <li><a class="xref" href="accessibility.html#build-name">아이콘 버튼과 컨테이너에 이름 붙이기</a></li>
         </ul></div>
         <h3>개념</h3>
         <div class="prose"><ul>
-          <li><a class="xref" href="text-display.html#concepts">텍스트 표시와 폰트 — 개념</a> — 색은 역할로 고른다, 논리 크기와 시스템 글자 크기.</li>
+          <li><a class="xref" href="c-font.html#overview">폰트 — 논리 크기와 시스템 글자 크기</a> — 배지 텍스트는 따르고 높이는 따르지 않는다.</li>
           <li><a class="xref" href="theming.html">테마와 스타일</a> — 팔레트 역할과 고대비.</li>
           <li><a class="xref" href="accessibility.html">접근성</a> — 역할과 이름이 접근 tree에 서는 길.</li>
           <li><a class="xref" href="layout.html">레이아웃</a> — 담는 쪽이 길이를 정하는 규칙.</li>

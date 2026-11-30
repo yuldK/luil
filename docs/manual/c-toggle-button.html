@@ -169,7 +169,7 @@
                 [](const luil::rich_text_command command) { return luil::make_app_action(rich_text_command_intent { command }); }));
 </script></div>
         <div class="prose">
-          <p>명령표와 단축키의 전체 순서는 <a class="xref" href="buttons.html#build-scope">버튼과 명령 — 범위</a>에 있다.</p>
+          <p>명령표와 단축키의 전체 순서는 <a class="xref" href="g-buttons-scope.html">단축키 범위 고르고 자동 반복 거르기</a>에 있다.</p>
         </div>
 
         <h3 id="usage-exclusive">하나만 켜지는 줄은 토글 버튼이 아니다</h3>
@@ -423,12 +423,18 @@
           <li><a href="c-button.html"><span class="hub-t">버튼</span><span class="hub-d">누르면 한 번 실행되는 텍스트 버튼과 아이콘 버튼이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
           <li><a href="c-rich-text-editor.html"><span class="hub-t">리치 텍스트 에디터</span><span class="hub-d">서식 툴바가 명령을 보내는 편집 칸이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
         </ul>
-        <h3>조리법</h3>
+        <!-- auto:guides — tools/gen_pages.py가 guides.json에서 채운다. 손으로 고치지 않는다. -->
+        <h3>가이드</h3>
         <ul class="hub-list">
-          <li><a href="choices.html#build-toggle-button"><span class="hub-t">서식 툴바의 토글 버튼</span><span class="hub-d">이 문서의 사용 예가 나온 조리법이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
-          <li><a href="buttons.html#build-toggle"><span class="hub-t">아이콘 토글</span><span class="hub-d">아이콘 버튼의 <code>active</code>로 켬/끔을 보이는 법이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
-          <li><a href="buttons.html#build-scope"><span class="hub-t">범위 고르기와 자동 반복 거르기</span><span class="hub-d">명령표와 단축키를 툴바 버튼과 맞추는 법이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-buttons-toggle.html"><span class="hub-t">아이콘 토글과 위험 버튼 만들기</span><span class="hub-d">켜짐을 색으로 보이는 아이콘 토글과 붉은 위험 버튼을 짓고, 누름을 목표 상태 메시지로 받는다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-choices-toggle-button.html"><span class="hub-t">서식 툴바의 토글 버튼 만들기</span><span class="hub-d">굵게·기울임 같은 서식 토글 버튼 줄을 짓는다. 켜짐은 편집기의 현재 서식에서 읽는다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-text-input-rich.html"><span class="hub-t">리치 텍스트 편집기 만들기</span><span class="hub-d">굵게·기울임·밑줄·코드·링크를 고치는 편집기를 세운다. 서식째 복사·붙여넣기까지 잇는다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
         </ul>
+        <!-- /auto:guides -->
+        <h3>함께 볼 것</h3>
+        <div class="prose"><ul>
+          <li><a class="xref" href="g-buttons-scope.html">단축키 범위 고르고 자동 반복 거르기</a></li>
+        </ul></div>
         <h3>개념</h3>
         <ul class="hub-list">
           <li><a href="input.html#s7"><span class="hub-t">포커스의 규칙</span><span class="hub-d">누름이 포커스를 옮기는 규칙과 Tab 자리다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>

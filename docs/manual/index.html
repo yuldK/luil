@@ -36,6 +36,7 @@
   .guide-col li a { display: grid; gap: 1px; padding: 6px 8px; margin: 0 -8px; border-radius: var(--r-control); text-decoration: none; color: var(--fg); }
   .guide-col li a:hover { background: var(--sunk); }
   .guide-col li a .t { font-weight: 500; font-size: var(--fs-sm); }
+  .guide-col.cats li + li a { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding-block: 4px; }
   .guide-col li a .d { font-size: var(--fs-xs); color: var(--fg-3); line-height: 1.5; }
   .find-btn { display: flex; align-items: center; gap: 10px; width: 100%; max-width: 460px; height: 44px; padding: 0 14px; border: 1px solid var(--line-2); border-radius: var(--r-row); background: var(--bg); color: var(--fg-3); font: inherit; font-size: var(--fs-sm); cursor: text; text-align: left; }
   .find-btn:hover { border-color: var(--accent); }
@@ -85,7 +86,7 @@
     <div class="inner">
       <div class="sec-head">
         <h2>설명서 구성</h2>
-        <p>처음이라면 개요와 핵심 개념을 차례로 읽는다. 무엇을 만들려는지 알고 있다면 컴포넌트 문서로 바로 가고, 필드 하나·함수 하나가 궁금하면 API 찾아보기나 위 검색 칸(/)을 쓴다.</p>
+        <p>처음이라면 개요와 핵심 개념을 차례로 읽는다. 쓸 컴포넌트를 알고 있다면 컴포넌트 카탈로그에서 상세로 가고, 만들 것이 정해져 있다면 가이드를 따라 한다. 필드 하나·함수 하나가 궁금하면 API 찾아보기나 위 검색 칸(/)을 쓴다.</p>
       </div>
       <div class="guide-map" id="guide-map"></div>
     </div>
@@ -168,6 +169,7 @@
 <footer class="site-foot"></footer>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/catalog.js"></script>
 <script src="assets/manual.js"></script>
 <script src="assets/atlas.js"></script>
 <script>
@@ -228,7 +230,8 @@
   const SEC_DESC = {
     start: ["EAA4", "luil이 무엇이고 앱이 어떻게 짜이는지. hello 앱 하나로 전체를 훑는다."],
     concepts: ["EB20", "모든 컴포넌트가 기대는 뼈대: 스레드, 메시지, 불변 tree, 레이아웃, 입력, 그리기, 글자, 애니메이션."],
-    ui: ["EB86", "화면을 짓는 요소들. 만드는 법, 설정, 메시지, 키보드, 접근성, 플랫폼 차이를 한 문서에."],
+    c: ["EB86", "화면을 짓는 요소들. 카드에서 이름을 찾아 상세로 들어간다. 개요, 사용 예, 설정, 이벤트, 키보드, 플랫폼, 문제 해결을 탭으로 나눴다."],
+    g: ["EAC4", "만들고 싶은 것 하나를 처음부터 끝까지 따라 하는 문서. 단계마다 코드와 확인할 것을 적었다."],
     app: ["EB7F", "창과 OS 통합, 파일·네트워크 서비스, 테마, 접근성, 다국어 — 앱 전체에 걸친 것들."],
     ref: ["EAE9", "공개 헤더의 모든 기호를 주석과 선언 원문으로."],
   };
@@ -247,22 +250,6 @@
     undo: "메시지 쌍으로 만드는 실행 취소, 합치기, 묶음, 저장 지점",
     platforms: "core와 네 host, 깨우기, 플랫폼 매트릭스, 접근성 번역",
     testing: "창 없는 core test, raster test, ASan, 고정된 의존성",
-    containers: "stack·wrap·grid·layer·strip·panel·group·sidebar·분할·도킹·페이지",
-    scrolling: "스크롤 영역과 스크롤바, 포커스 따라가기, 확대·축소 보기",
-    buttons: "아이콘 버튼·글자 버튼·분할 버튼, 기본 버튼, 명령표와 단축키, 명령 팔레트",
-    choices: "체크(세 상태)·라디오·스위치·토글, 선택 그룹과 segmented, 테마 피커",
-    values: "슬라이더와 자석, 숫자 칸, 별점, 진행률과 스피너",
-    pickers: "달력과 날짜 칸, 시·분, 색 판·슬라이더·16진 칸과 popup",
-    "text-display": "라벨·마크다운·글리프·배지·브레드크럼, 직접 그리는 텍스트, 폰트",
-    "text-input": "한 줄·여러 줄 칸, 거르기와 검증, 링크, 구문 강조, 리치 텍스트",
-    lists: "평평한 리스트와 트리 뷰, 선택·펼침·지연 로딩·드래그 앤 드롭, 가상 리스트",
-    table: "열 머리글·정렬·고정 열, 셀 편집, 트리 열과 체크 열",
-    tabs: "탭 고르기·닫기·순서 바꾸기, 표시와 넘치는 탭",
-    menus: "컨텍스트 메뉴, 하위 메뉴, 메뉴 바와 접근 키",
-    popups: "드롭다운·편집형 콤보 박스, 필드 아래 popup, 툴팁과 티칭 팁",
-    dialogs: "모달과 확인 다이얼로그, 아래·옆 시트, 파일 다이얼로그",
-    notifications: "토스트와 인포 바, 심각도, OS 알림",
-    media: "이미지 디코딩·애니메이션, 비디오와 자막, 웹뷰, 펜 잉크",
     window: "창 설정과 여러 창, 캡션, 작업 표시줄·트레이·전역 단축키, 파일 드래그 앤 드롭",
     services: "HTTP·WebSocket·SMB, 파일 감시, 비밀 저장소, 원자적 저장",
     theming: "라이트·다크·고대비, 강조색, 색 역할과 팔레트, 스타일 JSON",
@@ -271,11 +258,22 @@
     api: "헤더 149개, 기호 5,582개를 주석·선언 원문으로",
   };
   for (const sec of DOCS.sections) {
-    // 컴포넌트 상세는 수가 많아 여기에 늘어놓지 않는다. 카탈로그에서 들어간다.
-    if (sec.id === "c" || sec.id === "g") continue;
     const [ic, desc] = SEC_DESC[sec.id] || ["EB20", ""];
     const ul = el("ul");
-    if (sec.id === "ui") ul.append(el("li", null, el("a", { href: "components.html" }, el("span", { class: "t", text: "컴포넌트 카탈로그" }), el("span", { class: "d", text: "미리보기 카드로 이름을 찾아 상세 문서로 들어간다" }))));
+    // 컴포넌트 상세와 가이드는 수가 많아 여기에 늘어놓지 않는다. 분류만 보이고 목록 화면으로 보낸다.
+    if (sec.id === "c" || sec.id === "g") {
+      const cat = window.LUIL_CATALOG;
+      if (!cat) continue;
+      const hub = sec.id === "c" ? "components.html" : "guides.html";
+      const rows = sec.id === "c" ? cat.cards : cat.guides || [];
+      ul.append(el("li", null, el("a", { href: hub }, el("span", { class: "t", text: sec.id === "c" ? "컴포넌트 카탈로그" : "가이드 목록" }), el("span", { class: "d", text: sec.id === "c" ? "미리보기 카드 " + rows.length + "장" : "가이드 " + rows.length + "개" }))));
+      for (const c of cat.categories) {
+        const n = rows.filter((r) => r.category === c.id).length;
+        if (n) ul.append(el("li", null, el("a", { href: hub + "#cat-" + c.id }, el("span", { class: "t", text: c.name }), el("span", { class: "d", text: n + (sec.id === "c" ? "장" : "개") }))));
+      }
+      $("guide-map").append(el("div", { class: "guide-col cats" }, el("h3", null, icon(ic), sec.name), el("p", { text: desc }), ul));
+      continue;
+    }
     for (const p of sec.pages) {
       if (p.id === "home") continue;
       ul.append(el("li", null, el("a", { href: p.file }, el("span", { class: "t", text: p.title }), PAGE_DESC[p.id] ? el("span", { class: "d", text: PAGE_DESC[p.id] }) : null)));

@@ -20,7 +20,7 @@
   .t.plat { min-width: 720px; }
   .t.plat td:first-child { min-width: 7em; }
   .t td.no { color: var(--fg-3); }
-  /* 잉크 실습 — media.html과 같은 스타일이다 */
+  /* 잉크 실습 */
   #ink-lab .lw-cap .lw-title { flex-shrink: 0; }
   .ink-panel .log .m { overflow-wrap: anywhere; }
   .ink-grid { display: grid; gap: 14px; }
@@ -385,11 +385,11 @@ namespace sample {
           <ul>
             <li>이미지의 픽셀 크기는 <code>size × scale</code>을 올림한 값이다. 크기가 비었거나 배율이 유한한 양수가 아니면 빈 이미지다.</li>
             <li>바탕은 투명하다. 색 없는 획은 넘긴 팔레트의 <code>primary_foreground</code>로 칠한다. 다크 테마에서 그렸어도 라이트 팔레트를 넘기면 밝은 바탕용 색으로 나온다.</li>
-            <li>저장 형식(점 목록)은 앱이 고른다. ISF·SVG 내보내기는 범위 밖이다. 파일 저장과 클립보드는 <a class="xref" href="media.html#build-ink-export">잉크 내보내기</a>와 <a class="xref" href="c-image.html">이미지</a>의 저장 규칙을 따른다.</li>
+            <li>저장 형식(점 목록)은 앱이 고른다. ISF·SVG 내보내기는 범위 밖이다. 파일 저장과 클립보드는 <a class="xref" href="g-media-ink-export.html">잉크를 PNG로 내보내기</a>와 <a class="xref" href="c-image.html">이미지</a>의 저장 규칙을 따른다.</li>
           </ul>
         </div>
         <div class="prose">
-          <p>설정·획 모으기·지우기·판 깔기를 한 줄기로 따라가는 조리법은 <a class="xref" href="media.html#build-ink">잉크 캔버스 만들기</a>에 있다.</p>
+          <p>설정·획 모으기·지우기·판 깔기를 한 줄기로 따라가는 조리법은 <a class="xref" href="g-media-ink.html">잉크 캔버스 만들기</a>에 있다.</p>
         </div>
       </section>
 
@@ -813,12 +813,13 @@ namespace sample {
           <li><a class="xref" href="c-button.html">버튼</a> — 도구 바꾸기·지우기·되돌리기·견본 획.</li>
           <li><a class="xref" href="c-video.html">비디오</a> · <a class="xref" href="c-webview.html">웹뷰</a> — 같은 미디어 묶음의 컴포넌트.</li>
         </ul></div>
-        <h3>조리법</h3>
-        <div class="prose"><ul>
-          <li><a class="xref" href="media.html#build-ink">잉크 캔버스 만들기</a> — 설정, 점 모으기, 지우개, 획 모양과 판.</li>
-          <li><a class="xref" href="media.html#build-ink-export">잉크 내보내기</a> — PNG 파일과 클립보드.</li>
-          <li><a class="xref" href="media.html#lab">실습: 잉크 획</a> — 이 문서의 실습과 같은 것을 가족 문서에서.</li>
-        </ul></div>
+        <!-- auto:guides — tools/gen_pages.py가 guides.json에서 채운다. 손으로 고치지 않는다. -->
+        <h3>가이드</h3>
+        <ul class="hub-list">
+          <li><a href="g-media-ink.html"><span class="hub-t">잉크 캔버스 만들기</span><span class="hub-d">펜 점을 앱 상태에 모아 떼면 줄여 굳히고, 지우개 메시지로 획을 뺀다. 캔버스는 그리기만 한다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-media-ink-export.html"><span class="hub-t">잉크를 PNG로 내보내기</span><span class="hub-d">획 묶음을 투명 바탕의 이미지 한 장으로 펴 PNG 바이트로 바꾸고, 클립보드 요청에도 싣는다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+        <!-- /auto:guides -->
         <h3>개념</h3>
         <div class="prose"><ul>
           <li><a class="xref" href="ui-tree.html">불변 UI tree</a> — frame마다 다시 짓는 tree와 element id.</li>

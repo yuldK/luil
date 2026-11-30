@@ -1,465 +1,498 @@
 {
- "_doc": "설명서의 차례와 덮는 범위. headers: 공개 헤더 → 그 헤더를 설명하는 문서 id. planned: 아직 쓰지 않은 컴포넌트 문서. tools/check_coverage.py가 읽는다.",
- "planned": {},
- "headers": {
-  "include/luil/android/android_app.h": [
-   "platforms"
-  ],
-  "include/luil/app/app_delegate.h": [
-   "window"
-  ],
-  "include/luil/app/app_host.h": [
-   "threads",
-   "start"
-  ],
-  "include/luil/app/color_picker_popup.h": [
-   "pickers"
-  ],
-  "include/luil/app/date_picker_popup.h": [
-   "pickers"
-  ],
-  "include/luil/app/file_dialog.h": [
-   "dialogs"
-  ],
-  "include/luil/app/file_watcher.h": [
-   "services"
-  ],
-  "include/luil/app/global_hotkey.h": [
-   "window"
-  ],
-  "include/luil/app/menu_popup.h": [
-   "menus"
-  ],
-  "include/luil/app/notification.h": [
-   "notifications"
-  ],
-  "include/luil/app/platform_services.h": [
-   "services"
-  ],
-  "include/luil/app/renderer_policy.h": [
-   "rendering"
-  ],
-  "include/luil/app/secret_store.h": [
-   "services"
-  ],
-  "include/luil/app/taskbar.h": [
-   "window"
-  ],
-  "include/luil/app/tray_icon.h": [
-   "window"
-  ],
-  "include/luil/app/webview.h": [
-   "media"
-  ],
-  "include/luil/ios/ios_app.h": [
-   "platforms"
-  ],
-  "include/luil/luil.h": [
-   "overview",
-   "start"
-  ],
-  "include/luil/macos/macos_app.h": [
-   "platforms"
-  ],
-  "include/luil/messaging/channel.h": [
-   "messaging"
-  ],
-  "include/luil/messaging/envelope.h": [
-   "messaging"
-  ],
-  "include/luil/messaging/latest_slot.h": [
-   "messaging"
-  ],
-  "include/luil/net/http_body.h": [
-   "services"
-  ],
-  "include/luil/net/http_client.h": [
-   "services"
-  ],
-  "include/luil/net/http_media_type.h": [
-   "services"
-  ],
-  "include/luil/net/http_message.h": [
-   "services"
-  ],
-  "include/luil/net/smb_client.h": [
-   "services"
-  ],
-  "include/luil/net/websocket_client.h": [
-   "services"
-  ],
-  "include/luil/text/case_fold.h": [
-   "text"
-  ],
-  "include/luil/text/font_style.h": [
-   "text-display"
-  ],
-  "include/luil/text/fonts.h": [
-   "text-display"
-  ],
-  "include/luil/text/grapheme.h": [
-   "text"
-  ],
-  "include/luil/text/line_break.h": [
-   "text"
-  ],
-  "include/luil/text/srt.h": [
-   "media"
-  ],
-  "include/luil/text/string_table.h": [
-   "i18n"
-  ],
-  "include/luil/text/text_change.h": [
-   "text"
-  ],
-  "include/luil/text/text_edit.h": [
-   "text"
-  ],
-  "include/luil/text/text_format.h": [
-   "text-input"
-  ],
-  "include/luil/text/utf8_text.h": [
-   "text"
-  ],
-  "include/luil/theme/appearance.h": [
-   "theming"
-  ],
-  "include/luil/theme/ui_style.h": [
-   "theming"
-  ],
-  "include/luil/theme/ui_theme.h": [
-   "theming"
-  ],
-  "include/luil/ui/accessibility.h": [
-   "accessibility"
-  ],
-  "include/luil/ui/app_bar_element.h": [
-   "window"
-  ],
-  "include/luil/ui/app_message.h": [
-   "messaging"
-  ],
-  "include/luil/ui/badge_element.h": [
-   "text-display"
-  ],
-  "include/luil/ui/breadcrumb_element.h": [
-   "text-display"
-  ],
-  "include/luil/ui/button_element.h": [
-   "buttons",
-   "c-button"
-  ],
-  "include/luil/ui/calendar_date.h": [
-   "pickers"
-  ],
-  "include/luil/ui/calendar_element.h": [
-   "pickers"
-  ],
-  "include/luil/ui/caption_element.h": [
-   "window"
-  ],
-  "include/luil/ui/caption_metrics.h": [
-   "window"
-  ],
-  "include/luil/ui/check_element.h": [
-   "choices"
-  ],
-  "include/luil/ui/choice_group_element.h": [
-   "choices"
-  ],
-  "include/luil/ui/clipboard_image.h": [
-   "media"
-  ],
-  "include/luil/ui/color_picker_element.h": [
-   "pickers"
-  ],
-  "include/luil/ui/color_space.h": [
-   "pickers"
-  ],
-  "include/luil/ui/combo_box_element.h": [
-   "popups"
-  ],
-  "include/luil/ui/command_palette.h": [
-   "buttons"
-  ],
-  "include/luil/ui/commands.h": [
-   "buttons"
-  ],
-  "include/luil/ui/dialog_elements.h": [
-   "buttons",
-   "text-input",
-   "c-button"
-  ],
-  "include/luil/ui/dock_element.h": [
-   "containers"
-  ],
-  "include/luil/ui/draw_primitives.h": [
-   "rendering"
-  ],
-  "include/luil/ui/dropdown_element.h": [
-   "popups"
-  ],
-  "include/luil/ui/field_popup.h": [
-   "popups"
-  ],
-  "include/luil/ui/font_scale.h": [
-   "text-display"
-  ],
-  "include/luil/ui/glyph_element.h": [
-   "text-display"
-  ],
-  "include/luil/ui/grid_element.h": [
-   "containers"
-  ],
-  "include/luil/ui/group_element.h": [
-   "containers"
-  ],
-  "include/luil/ui/grouped_list_element.h": [
-   "lists"
-  ],
-  "include/luil/ui/image_decode.h": [
-   "media"
-  ],
-  "include/luil/ui/image_element.h": [
-   "media"
-  ],
-  "include/luil/ui/image_encode.h": [
-   "media"
-  ],
-  "include/luil/ui/info_bar_element.h": [
-   "notifications"
-  ],
-  "include/luil/ui/ink.h": [
-   "media"
-  ],
-  "include/luil/ui/ink_canvas_element.h": [
-   "media"
-  ],
-  "include/luil/ui/item_model.h": [
-   "lists",
-   "c-tree-view"
-  ],
-  "include/luil/ui/label_element.h": [
-   "text-display"
-  ],
-  "include/luil/ui/layer_element.h": [
-   "containers"
-  ],
-  "include/luil/ui/layout_metrics.h": [
-   "layout",
-   "containers"
-  ],
-  "include/luil/ui/list_element.h": [
-   "lists",
-   "c-tree-view"
-  ],
-  "include/luil/ui/markdown_element.h": [
-   "text-display"
-  ],
-  "include/luil/ui/menu_bar_element.h": [
-   "menus"
-  ],
-  "include/luil/ui/menu_element.h": [
-   "menus"
-  ],
-  "include/luil/ui/message_box.h": [
-   "dialogs"
-  ],
-  "include/luil/ui/modal_host_element.h": [
-   "dialogs"
-  ],
-  "include/luil/ui/number_input.h": [
-   "values",
-   "text-input"
-  ],
-  "include/luil/ui/page_transition.h": [
-   "motion"
-  ],
-  "include/luil/ui/page_transition_element.h": [
-   "motion"
-  ],
-  "include/luil/ui/pager_element.h": [
-   "containers"
-  ],
-  "include/luil/ui/palette_scope_element.h": [
-   "theming"
-  ],
-  "include/luil/ui/panel_element.h": [
-   "containers"
-  ],
-  "include/luil/ui/progress_element.h": [
-   "values"
-  ],
-  "include/luil/ui/rating_element.h": [
-   "values"
-  ],
-  "include/luil/ui/rich_text.h": [
-   "text-input"
-  ],
-  "include/luil/ui/rich_text_commands.h": [
-   "text-input"
-  ],
-  "include/luil/ui/root_element.h": [
-   "containers"
-  ],
-  "include/luil/ui/scroll_area_element.h": [
-   "scrolling"
-  ],
-  "include/luil/ui/scroll_view_element.h": [
-   "scrolling"
-  ],
-  "include/luil/ui/scrollbar_element.h": [
-   "scrolling"
-  ],
-  "include/luil/ui/selection_model.h": [
-   "lists"
-  ],
-  "include/luil/ui/severity.h": [
-   "notifications"
-  ],
-  "include/luil/ui/sheet_host_element.h": [
-   "dialogs"
-  ],
-  "include/luil/ui/sidebar_element.h": [
-   "containers"
-  ],
-  "include/luil/ui/slider_element.h": [
-   "values"
-  ],
-  "include/luil/ui/spinner_element.h": [
-   "values"
-  ],
-  "include/luil/ui/split_button_element.h": [
-   "buttons"
-  ],
-  "include/luil/ui/split_handle_element.h": [
-   "containers"
-  ],
-  "include/luil/ui/spring.h": [
-   "motion"
-  ],
-  "include/luil/ui/stack_element.h": [
-   "containers"
-  ],
-  "include/luil/ui/strip_element.h": [
-   "containers"
-  ],
-  "include/luil/ui/syntax_highlighter.h": [
-   "text-input"
-  ],
-  "include/luil/ui/tab_bar_element.h": [
-   "tabs"
-  ],
-  "include/luil/ui/table_element.h": [
-   "table"
-  ],
-  "include/luil/ui/teaching_tip_element.h": [
-   "popups"
-  ],
-  "include/luil/ui/text_area_element.h": [
-   "text-input"
-  ],
-  "include/luil/ui/text_block.h": [
-   "text-display"
-  ],
-  "include/luil/ui/text_document.h": [
-   "text-input"
-  ],
-  "include/luil/ui/text_input_options.h": [
-   "text-input"
-  ],
-  "include/luil/ui/text_input_state.h": [
-   "text-input"
-  ],
-  "include/luil/ui/text_layout.h": [
-   "text-display"
-  ],
-  "include/luil/ui/theme_picker_element.h": [
-   "choices"
-  ],
-  "include/luil/ui/time_picker_element.h": [
-   "pickers"
-  ],
-  "include/luil/ui/toast_element.h": [
-   "notifications"
-  ],
-  "include/luil/ui/transition.h": [
-   "motion"
-  ],
-  "include/luil/ui/ui_cursor.h": [
-   "input"
-  ],
-  "include/luil/ui/ui_element.h": [
-   "ui-tree"
-  ],
-  "include/luil/ui/ui_element_id.h": [
-   "ui-tree"
-  ],
-  "include/luil/ui/ui_events.h": [
-   "input"
-  ],
-  "include/luil/ui/ui_image.h": [
-   "media"
-  ],
-  "include/luil/ui/ui_inspect.h": [
-   "testing"
-  ],
-  "include/luil/ui/ui_interaction.h": [
-   "input"
-  ],
-  "include/luil/ui/ui_platform.h": [
-   "platforms"
-  ],
-  "include/luil/ui/ui_tree.h": [
-   "ui-tree"
-  ],
-  "include/luil/ui/undo_commands.h": [
-   "undo"
-  ],
-  "include/luil/ui/undo_stack.h": [
-   "undo"
-  ],
-  "include/luil/ui/video_element.h": [
-   "media"
-  ],
-  "include/luil/ui/virtual_list_element.h": [
-   "lists",
-   "c-tree-view"
-  ],
-  "include/luil/ui/webview_element.h": [
-   "media"
-  ],
-  "include/luil/ui/wrap_element.h": [
-   "containers"
-  ],
-  "include/luil/ui/zoom_view_element.h": [
-   "scrolling"
-  ],
-  "include/luil/version.h": [
-   "overview",
-   "start"
-  ],
-  "include/luil/win32/app_host.h": [
-   "threads"
-  ],
-  "include/luil/win32/drop_data.h": [
-   "window"
-  ],
-  "include/luil/win32/media_player.h": [
-   "media"
-  ],
-  "include/luil/win32/renderer_policy.h": [
-   "rendering"
-  ],
-  "include/luil/win32/video_frame_player.h": [
-   "media"
-  ],
-  "include/luil/win32/webview.h": [
-   "media"
-  ],
-  "include/luil/win32/win32_window.h": [
-   "platforms",
-   "window"
-  ]
- }
+  "_doc": "설명서의 차례와 덮는 범위. headers: 공개 헤더 → 그 헤더를 설명하는 문서 id. planned: 아직 쓰지 않은 컴포넌트 문서. tools/check_coverage.py가 읽는다.",
+  "planned": {},
+  "headers": {
+    "include/luil/android/android_app.h": [
+      "platforms"
+    ],
+    "include/luil/app/app_delegate.h": [
+      "window"
+    ],
+    "include/luil/app/app_host.h": [
+      "threads",
+      "start"
+    ],
+    "include/luil/app/color_picker_popup.h": [
+      "c-color-picker"
+    ],
+    "include/luil/app/date_picker_popup.h": [
+      "c-date-picker"
+    ],
+    "include/luil/app/file_dialog.h": [
+      "c-file-dialog"
+    ],
+    "include/luil/app/file_watcher.h": [
+      "services"
+    ],
+    "include/luil/app/global_hotkey.h": [
+      "window"
+    ],
+    "include/luil/app/menu_popup.h": [
+      "c-menu",
+      "c-context-menu",
+      "c-menu-bar",
+      "c-dropdown"
+    ],
+    "include/luil/app/notification.h": [
+      "c-system-notification"
+    ],
+    "include/luil/app/platform_services.h": [
+      "services"
+    ],
+    "include/luil/app/renderer_policy.h": [
+      "rendering"
+    ],
+    "include/luil/app/secret_store.h": [
+      "services"
+    ],
+    "include/luil/app/taskbar.h": [
+      "window"
+    ],
+    "include/luil/app/tray_icon.h": [
+      "window"
+    ],
+    "include/luil/app/webview.h": [
+      "c-webview"
+    ],
+    "include/luil/ios/ios_app.h": [
+      "platforms"
+    ],
+    "include/luil/luil.h": [
+      "overview",
+      "start"
+    ],
+    "include/luil/macos/macos_app.h": [
+      "platforms"
+    ],
+    "include/luil/messaging/channel.h": [
+      "messaging"
+    ],
+    "include/luil/messaging/envelope.h": [
+      "messaging"
+    ],
+    "include/luil/messaging/latest_slot.h": [
+      "messaging"
+    ],
+    "include/luil/net/http_body.h": [
+      "services"
+    ],
+    "include/luil/net/http_client.h": [
+      "services"
+    ],
+    "include/luil/net/http_media_type.h": [
+      "services"
+    ],
+    "include/luil/net/http_message.h": [
+      "services"
+    ],
+    "include/luil/net/smb_client.h": [
+      "services"
+    ],
+    "include/luil/net/websocket_client.h": [
+      "services"
+    ],
+    "include/luil/text/case_fold.h": [
+      "text"
+    ],
+    "include/luil/text/font_style.h": [
+      "c-font"
+    ],
+    "include/luil/text/fonts.h": [
+      "c-font"
+    ],
+    "include/luil/text/grapheme.h": [
+      "text"
+    ],
+    "include/luil/text/line_break.h": [
+      "text"
+    ],
+    "include/luil/text/srt.h": [
+      "c-video"
+    ],
+    "include/luil/text/string_table.h": [
+      "i18n"
+    ],
+    "include/luil/text/text_change.h": [
+      "text"
+    ],
+    "include/luil/text/text_edit.h": [
+      "text"
+    ],
+    "include/luil/text/text_format.h": [
+      "c-rich-text-editor"
+    ],
+    "include/luil/text/utf8_text.h": [
+      "text"
+    ],
+    "include/luil/theme/appearance.h": [
+      "theming"
+    ],
+    "include/luil/theme/ui_style.h": [
+      "theming"
+    ],
+    "include/luil/theme/ui_theme.h": [
+      "theming"
+    ],
+    "include/luil/ui/accessibility.h": [
+      "accessibility"
+    ],
+    "include/luil/ui/app_bar_element.h": [
+      "window"
+    ],
+    "include/luil/ui/app_message.h": [
+      "messaging"
+    ],
+    "include/luil/ui/badge_element.h": [
+      "c-badge"
+    ],
+    "include/luil/ui/breadcrumb_element.h": [
+      "c-breadcrumb"
+    ],
+    "include/luil/ui/button_element.h": [
+      "c-button"
+    ],
+    "include/luil/ui/calendar_date.h": [
+      "c-calendar",
+      "c-date-picker"
+    ],
+    "include/luil/ui/calendar_element.h": [
+      "c-calendar",
+      "c-date-picker"
+    ],
+    "include/luil/ui/caption_element.h": [
+      "window"
+    ],
+    "include/luil/ui/caption_metrics.h": [
+      "window"
+    ],
+    "include/luil/ui/check_element.h": [
+      "c-toggle-button",
+      "c-checkbox",
+      "c-radio-button",
+      "c-toggle-switch",
+      "c-chip"
+    ],
+    "include/luil/ui/choice_group_element.h": [
+      "c-radio-group",
+      "c-segmented-control"
+    ],
+    "include/luil/ui/clipboard_image.h": [
+      "c-image"
+    ],
+    "include/luil/ui/color_picker_element.h": [
+      "c-color-picker"
+    ],
+    "include/luil/ui/color_space.h": [
+      "c-color-picker"
+    ],
+    "include/luil/ui/combo_box_element.h": [
+      "c-combo-box"
+    ],
+    "include/luil/ui/command_palette.h": [
+      "c-command-palette"
+    ],
+    "include/luil/ui/commands.h": [
+      "c-command-palette",
+      "c-shortcut"
+    ],
+    "include/luil/ui/dialog_elements.h": [
+      "c-number-input",
+      "c-text-input",
+      "c-password-input",
+      "c-dialog",
+      "c-button"
+    ],
+    "include/luil/ui/dock_element.h": [
+      "c-dock"
+    ],
+    "include/luil/ui/draw_primitives.h": [
+      "rendering"
+    ],
+    "include/luil/ui/dropdown_element.h": [
+      "c-dropdown"
+    ],
+    "include/luil/ui/field_popup.h": [
+      "c-split-button",
+      "c-date-picker",
+      "c-dropdown",
+      "c-combo-box",
+      "c-popup",
+      "c-teaching-tip"
+    ],
+    "include/luil/ui/font_scale.h": [
+      "c-font"
+    ],
+    "include/luil/ui/glyph_element.h": [
+      "c-icon"
+    ],
+    "include/luil/ui/grid_element.h": [
+      "c-grid"
+    ],
+    "include/luil/ui/group_element.h": [
+      "c-expander"
+    ],
+    "include/luil/ui/grouped_list_element.h": [
+      "c-grouped-list"
+    ],
+    "include/luil/ui/image_decode.h": [
+      "c-image"
+    ],
+    "include/luil/ui/image_element.h": [
+      "c-image"
+    ],
+    "include/luil/ui/image_encode.h": [
+      "c-image"
+    ],
+    "include/luil/ui/info_bar_element.h": [
+      "c-info-bar"
+    ],
+    "include/luil/ui/ink.h": [
+      "c-ink-canvas"
+    ],
+    "include/luil/ui/ink_canvas_element.h": [
+      "c-ink-canvas"
+    ],
+    "include/luil/ui/item_model.h": [
+      "c-virtual-list",
+      "c-tree-table",
+      "c-tree-view"
+    ],
+    "include/luil/ui/label_element.h": [
+      "c-label"
+    ],
+    "include/luil/ui/layer_element.h": [
+      "c-layer"
+    ],
+    "include/luil/ui/layout_metrics.h": [
+      "c-stack",
+      "layout"
+    ],
+    "include/luil/ui/list_element.h": [
+      "c-list",
+      "c-context-menu",
+      "c-tree-view"
+    ],
+    "include/luil/ui/markdown_element.h": [
+      "c-markdown",
+      "c-tooltip"
+    ],
+    "include/luil/ui/menu_bar_element.h": [
+      "c-menu-bar"
+    ],
+    "include/luil/ui/menu_element.h": [
+      "c-menu",
+      "c-context-menu"
+    ],
+    "include/luil/ui/message_box.h": [
+      "c-message-box"
+    ],
+    "include/luil/ui/modal_host_element.h": [
+      "c-dialog",
+      "c-message-box"
+    ],
+    "include/luil/ui/number_input.h": [
+      "c-number-input",
+      "c-time-picker"
+    ],
+    "include/luil/ui/page_transition.h": [
+      "motion"
+    ],
+    "include/luil/ui/page_transition_element.h": [
+      "motion"
+    ],
+    "include/luil/ui/pager_element.h": [
+      "c-pager"
+    ],
+    "include/luil/ui/palette_scope_element.h": [
+      "theming"
+    ],
+    "include/luil/ui/panel_element.h": [
+      "c-panel"
+    ],
+    "include/luil/ui/progress_element.h": [
+      "c-progress-bar"
+    ],
+    "include/luil/ui/rating_element.h": [
+      "c-rating"
+    ],
+    "include/luil/ui/rich_text.h": [
+      "c-rich-text-editor"
+    ],
+    "include/luil/ui/rich_text_commands.h": [
+      "c-rich-text-editor"
+    ],
+    "include/luil/ui/root_element.h": [
+      "c-stack"
+    ],
+    "include/luil/ui/scroll_area_element.h": [
+      "c-scroll-view"
+    ],
+    "include/luil/ui/scroll_view_element.h": [
+      "c-scroll-view"
+    ],
+    "include/luil/ui/scrollbar_element.h": [
+      "c-scrollbar"
+    ],
+    "include/luil/ui/selection_model.h": [
+      "c-virtual-list"
+    ],
+    "include/luil/ui/severity.h": [
+      "c-toast",
+      "c-info-bar"
+    ],
+    "include/luil/ui/sheet_host_element.h": [
+      "c-sheet"
+    ],
+    "include/luil/ui/sidebar_element.h": [
+      "c-sidebar"
+    ],
+    "include/luil/ui/slider_element.h": [
+      "c-slider"
+    ],
+    "include/luil/ui/spinner_element.h": [
+      "c-spinner"
+    ],
+    "include/luil/ui/split_button_element.h": [
+      "c-split-button"
+    ],
+    "include/luil/ui/split_handle_element.h": [
+      "c-splitter"
+    ],
+    "include/luil/ui/spring.h": [
+      "motion"
+    ],
+    "include/luil/ui/stack_element.h": [
+      "c-stack"
+    ],
+    "include/luil/ui/strip_element.h": [
+      "c-horizontal-scroll"
+    ],
+    "include/luil/ui/syntax_highlighter.h": [
+      "c-code-editor"
+    ],
+    "include/luil/ui/tab_bar_element.h": [
+      "c-tab",
+      "c-context-menu"
+    ],
+    "include/luil/ui/table_element.h": [
+      "c-table",
+      "c-tree-table"
+    ],
+    "include/luil/ui/teaching_tip_element.h": [
+      "c-teaching-tip"
+    ],
+    "include/luil/ui/text_area_element.h": [
+      "c-text-area",
+      "c-code-editor",
+      "c-rich-text-editor"
+    ],
+    "include/luil/ui/text_block.h": [
+      "c-label"
+    ],
+    "include/luil/ui/text_document.h": [
+      "c-text-area",
+      "c-code-editor"
+    ],
+    "include/luil/ui/text_input_options.h": [
+      "c-text-input",
+      "c-password-input"
+    ],
+    "include/luil/ui/text_input_state.h": [
+      "c-text-input",
+      "c-text-area"
+    ],
+    "include/luil/ui/text_layout.h": [
+      "c-label"
+    ],
+    "include/luil/ui/theme_picker_element.h": [
+      "c-theme-picker",
+      "c-accent-picker"
+    ],
+    "include/luil/ui/time_picker_element.h": [
+      "c-time-picker"
+    ],
+    "include/luil/ui/toast_element.h": [
+      "c-toast"
+    ],
+    "include/luil/ui/transition.h": [
+      "motion"
+    ],
+    "include/luil/ui/ui_cursor.h": [
+      "input"
+    ],
+    "include/luil/ui/ui_element.h": [
+      "ui-tree"
+    ],
+    "include/luil/ui/ui_element_id.h": [
+      "ui-tree"
+    ],
+    "include/luil/ui/ui_events.h": [
+      "input"
+    ],
+    "include/luil/ui/ui_image.h": [
+      "c-image"
+    ],
+    "include/luil/ui/ui_inspect.h": [
+      "testing"
+    ],
+    "include/luil/ui/ui_interaction.h": [
+      "input"
+    ],
+    "include/luil/ui/ui_platform.h": [
+      "platforms"
+    ],
+    "include/luil/ui/ui_tree.h": [
+      "ui-tree"
+    ],
+    "include/luil/ui/undo_commands.h": [
+      "undo"
+    ],
+    "include/luil/ui/undo_stack.h": [
+      "undo"
+    ],
+    "include/luil/ui/video_element.h": [
+      "c-video"
+    ],
+    "include/luil/ui/virtual_list_element.h": [
+      "c-virtual-list",
+      "c-tree-table",
+      "c-context-menu",
+      "c-tree-view"
+    ],
+    "include/luil/ui/webview_element.h": [
+      "c-webview"
+    ],
+    "include/luil/ui/wrap_element.h": [
+      "c-wrap"
+    ],
+    "include/luil/ui/zoom_view_element.h": [
+      "c-zoom-view"
+    ],
+    "include/luil/version.h": [
+      "overview",
+      "start"
+    ],
+    "include/luil/win32/app_host.h": [
+      "threads"
+    ],
+    "include/luil/win32/drop_data.h": [
+      "window"
+    ],
+    "include/luil/win32/media_player.h": [
+      "c-video"
+    ],
+    "include/luil/win32/renderer_policy.h": [
+      "rendering"
+    ],
+    "include/luil/win32/video_frame_player.h": [
+      "c-video"
+    ],
+    "include/luil/win32/webview.h": [
+      "c-webview"
+    ],
+    "include/luil/win32/win32_window.h": [
+      "platforms",
+      "window"
+    ]
+  }
 }

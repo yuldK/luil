@@ -310,7 +310,7 @@ namespace sample {
             <li>다른 창을 잠깐 보거나 창을 옮겨도 검색이 사라지지 않게, 목록 popup의 <code>dismiss</code>가 <code>surface_moved</code>·<code>activation_changed</code>에 빈 액션을 돌려준다.</li>
             <li>이 데모는 <code>set_access_name</code>만 부르고 <code>placeholder</code>를 비워 이름 없는 콤보 상자로 읽힌다 (<a class="xref" href="#troubleshooting">문제 해결</a>).</li>
           </ul>
-          <p>popup 쪽 전체 코드(<code>narrow_menu_items</code>, <code>make_search_menu_tree</code>)와 설명은 <a class="xref" href="popups.html#build-search">검색 칸이 있는 목록 조리법</a>에 있다.</p>
+          <p>popup 쪽 전체 코드(<code>narrow_menu_items</code>, <code>make_search_menu_tree</code>)와 설명은 <a class="xref" href="g-popups-search.html">검색 칸이 있는 드롭다운 만들기</a>에 있다.</p>
         </div>
       </section>
 
@@ -646,16 +646,19 @@ TEST_CASE("Re-pressing an open dropdown closes it even once the closed frame is 
           <li><a href="c-segmented-control.html"><span class="hub-t">세그먼트 컨트롤</span><span class="hub-d">값이 두세 개면 모두 보이는 쪽이 낫다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
           <li><a href="c-date-picker.html"><span class="hub-t">데이트 피커</span><span class="hub-d">같은 필드 popup 규약으로 캘린더를 연다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
         </ul>
-        <h3>조리법</h3>
+        <!-- auto:guides — tools/gen_pages.py가 guides.json에서 채운다. 손으로 고치지 않는다. -->
+        <h3>가이드</h3>
         <ul class="hub-list">
-          <li><a href="popups.html#build-dropdown"><span class="hub-t">가장 작은 드롭다운</span><span class="hub-d"><code>examples/widgets</code>의 정렬 칸 전체 순서다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
-          <li><a href="popups.html#build-search"><span class="hub-t">검색 칸이 있는 목록</span><span class="hub-d">popup 안의 텍스트 입력, IME, 검색어로 좁힌 메뉴다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
-          <li><a href="popups.html#build-keys"><span class="hub-t">여는 키와 포커스 떠남 닫기</span><span class="hub-d">드롭다운에 필드 popup 규약의 나머지를 다는 코드다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
-          <li><a href="menus.html#build-below"><span class="hub-t">필드 아래에 붙는 메뉴</span><span class="hub-d"><code>menu_popup_config::below</code>로 위로 뒤집는 법이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-menus-below.html"><span class="hub-t">필드 아래에 붙는 메뉴 만들기</span><span class="hub-d">분할 버튼 아래에 메뉴를 붙이고, 창 아래가 모자라면 위로 뒤집는다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-popups-dropdown.html"><span class="hub-t">드롭다운 만들기</span><span class="hub-d">값 몇 개에서 하나를 고르는 칸을 만든다. 열림과 고른 값은 앱 상태이고 목록은 popup에 싣는다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-popups-search.html"><span class="hub-t">검색 칸이 있는 드롭다운 만들기</span><span class="hub-d">목록 popup 안에 검색 칸을 두고 친 글로 메뉴를 좁힌다. 한글 조합 중에도 목록이 깜빡이지 않는다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-popups-keys.html"><span class="hub-t">드롭다운에 여는 키와 포커스 떠남 닫기 달기</span><span class="hub-d">Alt+↓·F4로 열고 포커스가 떠나면 닫는 처리기를 달고, 목록을 칸 아래에 붙여 모자라면 위로 뒤집는다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-popups-place.html"><span class="hub-t">필드 아래 popup 자리 정하기</span><span class="hub-d">필드 자리와 popup 크기로 아래·위 자리를 구한다. 단위와 뒤집기 규칙을 테스트로 확인한다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
         </ul>
+        <!-- /auto:guides -->
         <h3>개념</h3>
         <ul class="hub-list">
-          <li><a href="menus.html#concepts"><span class="hub-t">popup은 frame의 별도 표면이다</span><span class="hub-d">닫힘 계기와 Esc의 순서, 열린 메뉴가 키를 독점하는 규칙이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="c-popup.html#overview"><span class="hub-t">popup은 frame의 별도 표면이다</span><span class="hub-d">닫힘 계기와 Esc의 순서, 열린 메뉴가 키를 독점하는 규칙이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
           <li><a href="accessibility.html#build-actions"><span class="hub-t">보조 기술의 명령 받기</span><span class="hub-d">펼치기·접기가 절대 메시지가 되는 길이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
           <li><a href="input.html#s7"><span class="hub-t">포커스의 규칙</span><span class="hub-d">Tab 자리와 포커스 떠남 액션이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
         </ul>

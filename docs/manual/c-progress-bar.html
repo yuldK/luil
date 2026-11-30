@@ -488,14 +488,17 @@ namespace sample {
           <li><a class="xref" href="c-rating.html">별점</a> — 값을 보이기만 하는 표시 전용 모드가 있다.</li>
           <li><a class="xref" href="c-label.html">레이블</a> — 바 옆의 백분율 텍스트를 그린다.</li>
         </ul></div>
-        <h3>조리법</h3>
-        <div class="prose"><ul>
-          <li><a class="xref" href="values.html#build-slider">slider 하나와 그 값을 보이는 진행률</a> · <a class="xref" href="values.html#build-percent">0..100 슬라이더, 진행률, 스피너</a></li>
-          <li><a class="xref" href="values.html#build-progress">값을 알면 진행률, 모르면 스피너</a></li>
-        </ul></div>
+        <!-- auto:guides — tools/gen_pages.py가 guides.json에서 채운다. 손으로 고치지 않는다. -->
+        <h3>가이드</h3>
+        <ul class="hub-list">
+          <li><a href="g-values-slider.html"><span class="hub-t">슬라이더와 프로그레스 바 만들기</span><span class="hub-d">슬라이더로 앱 상태의 값을 바꾸고 프로그레스 바로 같은 값을 보인다. 범위는 앱이 자른다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-values-percent.html"><span class="hub-t">0..100 슬라이더와 진행 표시 만들기</span><span class="hub-d">0..100 슬라이더에 프로그레스 바와 스피너를 붙인다. 델타와 절대 값을 한 메시지로 받아 한 번에 자른다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-values-progress.html"><span class="hub-t">프로그레스 바와 스피너 만들기</span><span class="hub-d">값을 알면 프로그레스 바, 모르면 스피너로 바꿔 끼운다. 둘 다 표시 전용이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+        <!-- /auto:guides -->
         <h3>개념</h3>
         <div class="prose"><ul>
-          <li><a class="xref" href="values.html#concepts">값은 앱이, 제스처는 메시지로</a> — 표시 전용은 factory가 없음으로 정한다.</li>
+          <li><a class="xref" href="c-slider.html#overview">값은 앱이, 제스처는 메시지로</a> — 표시 전용은 factory가 없음으로 정한다.</li>
           <li><a class="xref" href="messaging.html">스레드 경계 메시징</a> — 작업자가 진행 보고를 logic thread로 보내는 길.</li>
           <li><a class="xref" href="threads.html#s5">logic loop</a> — 상태를 바꾸고 frame마다 tree를 다시 짓는 자리.</li>
           <li><a class="xref" href="accessibility.html">접근성</a> — 역할 <code>progress</code>와 범위의 플랫폼별 대응.</li>

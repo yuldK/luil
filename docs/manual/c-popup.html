@@ -12,14 +12,14 @@
 <link rel="stylesheet" href="assets/manual.css">
 <script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
 <style>
-  /* 열리고 닫히는 길 — popups.html의 .loop와 같은 꼴 */
+  /* 열리고 닫히는 길 */
   .loop { display: grid; gap: 0; counter-reset: loop; border: 1px solid var(--line); border-radius: var(--r-row); overflow: hidden; margin: 10px 0; }
   .loop > div { display: grid; grid-template-columns: 2.2em 8.4em minmax(0, 1fr); gap: 10px; align-items: baseline; padding: 9px 14px; border-top: 1px solid var(--line); font-size: var(--fs-sm); background: var(--panel); }
   .loop > div:first-child { border-top: 0; }
   .loop > div::before { counter-increment: loop; content: counter(loop, decimal-leading-zero); font-family: var(--font-code); font-size: var(--fs-xs); color: var(--accent-ink); }
   .loop .who { font-size: var(--fs-xs); color: var(--fg-3); }
   @media (max-width: 560px) { .loop > div { grid-template-columns: 2.2em minmax(0, 1fr); } .loop .who { grid-column: 2; } .loop > div > span:last-child { grid-column: 2; } }
-  /* 필드 popup 자리 실습 — popups.html의 실습과 같은 스타일이다. 값은 luil의 논리 픽셀, 그림은 재현이다 */
+  /* 필드 popup 자리 실습 — 값은 luil의 논리 픽셀, 그림은 재현이다 */
   .fp-grid { display: grid; gap: 14px; }
   @media (min-width: 1180px) { .fp-grid { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); align-items: start; } }
   .fp-side, .fp-panel { display: grid; gap: 10px; min-width: 0; align-content: start; }
@@ -58,6 +58,8 @@
   .fp-entry .msg { font-family: var(--font-code); font-size: 11.5px; color: var(--accent-ink); overflow-wrap: anywhere; }
   .fp-entry .msg::before { content: "→ "; color: var(--fg-3); }
   .fp-entry .eff { color: var(--fg-2); overflow-wrap: anywhere; }
+  /* 다섯 열 표는 좁은 화면에서 줄이지 않고 가로로 넘겨 본다 */
+  .t-wide { min-width: 760px; }
   /* 문제 해결의 원인·해결·확인 */
   .fix { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; margin: 0 0 6px; font-size: var(--fs-sm); }
   .fix dt { color: var(--fg-3); font-weight: 600; }
@@ -104,12 +106,31 @@
               <tr><td>치면서 고르는 후보 목록</td><td><code>combo_box_element::suggestion_popup</code></td><td><a class="xref" href="c-combo-box.html">콤보 박스</a></td></tr>
               <tr><td>날짜·색을 칸 아래 판에서 고르기</td><td><code>make_date_picker_popup</code> · <code>make_color_picker_popup</code></td><td><a class="xref" href="c-date-picker.html">데이트 피커</a> · <a class="xref" href="c-color-picker.html">컬러 피커</a></td></tr>
               <tr><td>요소에 머물면 뜨는 설명</td><td><code>set_tooltip</code>. popup이 아니라 표면 tree가 그린다</td><td><a class="xref" href="c-tooltip.html">툴팁</a></td></tr>
+              <tr><td>포인터가 머무르면 미리보기 판을 열기, 호버로 숨은 툴바를 드러내기</td><td><code>set_hover_dwell</code> · <code>set_hover_region</code>. 판은 앱이 tree나 popup으로 짓는다</td><td><a class="xref" href="c-tooltip.html#usage">툴팁</a></td></tr>
               <tr><td>요소를 꼬리로 짚는 안내</td><td><code>teaching_tip_element</code>. popup이 아니라 주 tree 안에 겹친다</td><td><a class="xref" href="c-teaching-tip.html">티칭 팁</a></td></tr>
               <tr><td>앱을 막고 답을 받는 판</td><td>다이얼로그 (포커스를 가둔다)</td><td><a class="xref" href="c-dialog.html">다이얼로그</a></td></tr>
               <tr><td>작업 표시줄에 서고 따로 움직이는 창</td><td><code>ui_window</code> (보조 창)</td><td><a class="xref" href="c-window.html">창</a></td></tr>
             </tbody>
           </table>
         </div>
+
+        <h3>드롭다운·콤보 박스·티칭 팁·툴팁은 어떻게 다른가</h3>
+        <div class="prose">
+          <p>고르는 기준은 셋이다. 사용자가 무엇을 하는가(고르기·치기·읽기), 판이 언제까지 남는가, 터치에서도 서야 하는가. 드롭다운 목록과 콤보 후보는 앱이 frame마다 싣는 popup이고, 티칭 팁은 앱이 주 tree에 담는 요소다. 툴팁만 앱 상태 없이 controller와 표면이 혼자 다룬다. popup은 모달이 아니다. 뒤 화면이 그대로 눌리고, 바깥을 누르면 popup에 <code>pointer_press_outside</code>가 간다. 이 가운데 뒤를 막는 것은 오버레이 티칭 팁뿐이다.</p>
+        </div>
+        <div class="table-wrap">
+          <table class="t t-wide">
+            <thead><tr><th>판</th><th>여는 손</th><th>닫는 손</th><th>키보드</th><th>터치</th></tr></thead>
+            <tbody>
+              <tr><td><a class="xref" href="c-dropdown.html#events">드롭다운 목록</a></td><td>칸 클릭 · Space · Enter. 앱이 달면 Alt+↓ · F4 · ↓</td><td>고름 · 칸 다시 누름 · popup의 닫힘 계기</td><td>목록은 메뉴의 키(↑/↓/Enter)다. 포커스는 칸에 남는다</td><td>탭으로 연다</td></tr>
+              <tr><td><a class="xref" href="c-combo-box.html#events">콤보 후보</a></td><td>텍스트 입력 · 닫힌 칸의 ↑↓·Page · ▾ 버튼</td><td>고름 · 확정 · Esc · 포커스 떠남 · <strong>모든</strong> 닫힘 계기</td><td>텍스트 칸이 쓰지 않은 ↑↓·Page·Enter·Esc가 콤보로 온다</td><td>행을 탭해 고른다. 터치 키보드에는 ↑↓가 없을 수 있어 ▾ 버튼을 세운다</td></tr>
+              <tr><td><a class="xref" href="c-teaching-tip.html#overview">티칭 팁 (모달)</a></td><td>앱이 연다</td><td>닫기 버튼 · 오버레이 누름 · Esc · 뒤로 가기</td><td>포커스를 팁 안에 가둔다</td><td>같다. 버튼을 터치 크기로 키운다</td></tr>
+              <tr><td><a class="xref" href="c-teaching-tip.html#overview">티칭 팁 (비모달)</a></td><td>앱이 연다</td><td>닫기 버튼만</td><td>포커스를 옮기지 않는다</td><td>같다</td></tr>
+              <tr><td><a class="xref" href="c-tooltip.html#overview">툴팁</a></td><td>마우스·펜이 500ms(또는 <code>tooltip_config::delay</code>) 머무른다</td><td>포인터가 떠난다. 커스텀 내용은 누름·키도 닫는다</td><td>키보드 포커스로는 서지 않는다</td><td>서지 않는다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose small"><p>칸마다의 근거와 갈래는 첫 열의 문서에 있다. 드롭다운과 콤보 박스는 이벤트 탭이, 티칭 팁과 툴팁은 이벤트와 키보드·접근성 탭이 다룬다.</p></div>
 
         <h3>상태는 누가 드는가</h3>
         <div class="table-wrap">
@@ -212,7 +233,7 @@
               <div class="fp-log" data-fp="log" aria-live="polite" aria-label="호출 기록"></div>
             </div>
           </div>
-          <div class="lw-foot">자리와 키 판정은 원본을 옮긴 함수다 — <code>place_field_popup</code>·<code>place_field_popup_at_side</code>·<code>field_popup_key_handler</code>(<code>src/ui/field_popup.cpp</code>). float 연산을 단계마다 32비트로 반올림해 옮겼고, 원본 C++을 컴파일·링크한 대조기의 무작위·경계 입력과 키 조합에서 결과가 비트 단위로 같음을 확인했다. 필드와 limit은 물리 픽셀(논리 × 배율)로 넘기고, 답은 <code>ui_popup::x</code>·<code>y</code>에 넣는 논리 픽셀이다. 필드의 클릭·Space·Enter가 <code>set_open(!open)</code>인 것은 드롭다운과 controller의 규칙을 코드에서 따라 옮긴 것이고 대조기로 견주지는 않았다. 바깥 누름·Esc에 닫는 것은 이 실습의 앱이 정한 정책이다. limit 크기(480×300)는 실습이 정한 값이고, host가 작업 영역 안으로 미는 일과 실제 그림은 옮기지 않았다.</div>
+          <div class="lw-foot">자리와 키 판정은 원본을 옮긴 함수다 — <code>place_field_popup</code>·<code>place_field_popup_at_side</code>·<code>field_popup_key_handler</code>(<code>src/ui/field_popup.cpp</code>). float 연산을 단계마다 32비트로 반올림해 옮겼고, 원본 C++을 컴파일·링크한 대조기의 무작위·경계 입력과 키 조합에서 결과가 비트 단위로 같음을 확인했다. 필드와 limit은 물리 픽셀(논리 × 배율)로 넘기고, 답은 <code>ui_popup::x</code>·<code>y</code>에 넣는 논리 픽셀이다. 필드의 클릭·Space·Enter가 <code>set_open(!open)</code>인 것은 드롭다운과 controller의 규칙을 코드에서 따라 옮긴 것이고 대조기로 견주지는 않았다. 바깥 누름·Esc에 닫는 것은 이 실습의 앱이 정한 정책이다. 이식은 <code>tests/field_popup_tests.cpp</code>의 자리 단언 넷(82, 위로 뒤집은 448, 딱 맞는 582, 둘 다 모자란 332)도 그대로 통과한다. limit 크기(480×300)는 실습이 정한 값이고, host가 작업 영역 안으로 미는 일과 실제 그림은 옮기지 않았다.</div>
         </div>
       </section>
 
@@ -445,7 +466,7 @@ namespace sample {
         popup.tree = make_search_menu_tree(std::move(menu), kind_tool_menu_search_input, search, u8"검색", popup.width, scale);
 </script></div>
         <div class="prose">
-          <p>popup에 popup을 붙이는 것이 하위 메뉴다. 부모 popup id를 <code>anchor</code>로, 부모 메뉴의 폭을 <code>x</code>로 준다 (<a class="xref" href="menus.html#build-submenu">하위 메뉴 조리법</a>). 앵커 popup이 사라지면 자식에 <code>anchor_closed</code>가 온다.</p>
+          <p>popup에 popup을 붙이는 것이 하위 메뉴다. 부모 popup id를 <code>anchor</code>로, 부모 메뉴의 폭을 <code>x</code>로 준다 (<a class="xref" href="g-menus-submenu.html">하위 메뉴와 라디오 항목 만들기</a>). 앵커 popup이 사라지면 자식에 <code>anchor_closed</code>가 온다.</p>
         </div>
 
         <h3>창 밖 카드와 다듬은 자리 받기</h3>
@@ -484,7 +505,7 @@ namespace sample {
             <li>Android·iOS에는 창이 없어 popup이 내용 영역 안으로 들어온다. 창 밖 카드는 데스크톱에서만 창 밖에 선다 (<a class="xref" href="#platforms">플랫폼</a>).</li>
           </ul>
         </div>
-        <div class="prose small"><p>모서리(<code>corner</code>)·경계(<code>border</code>)·배경 효과(<code>backdrop</code>)는 <a class="xref" href="menus.html#build-look">popup 모양 조리법</a>에 있다. 필드 아래 목록에 여는 키와 포커스 떠남 닫기를 다는 전체 코드는 <a class="xref" href="popups.html#build-keys">여는 키 조리법</a>에 있다.</p></div>
+        <div class="prose small"><p>모서리(<code>corner</code>)·경계(<code>border</code>)·배경 효과(<code>backdrop</code>)는 <a class="xref" href="g-menus-look.html">popup 모양 정하기</a>에 있다. 필드 아래 목록에 여는 키와 포커스 떠남 닫기를 다는 전체 코드는 <a class="xref" href="g-popups-keys.html">드롭다운에 여는 키와 포커스 떠남 닫기 달기</a>에 있다.</p></div>
       </section>
 
       <section class="sec" id="config" data-tab="설정">
@@ -808,7 +829,7 @@ TEST_CASE("A popup asks to close once until the next frame keeps it", "[win32][p
           <div role="listitem"><span class="who">UI thread</span><span>어느 popup이든 메시지를 냈으면 Esc는 거기서 삼켜진다. 아무도 닫자고 하지 않으면 Esc는 controller로 간다.</span></div>
           <div role="listitem"><span class="who">input thread</span><span>controller가 받는다. 메뉴가 서 있으면 메뉴의 닫기(<code>close_submenu</code>·정책의 <code>close_menu()</code>), 아니면 포커스 요소의 키 처리기와 앱 정책의 <code>on_key</code>로 간다.</span></div>
         </div>
-        <div class="prose small"><p>이 순서는 Windows·macOS·Android·iOS host 코드를 따라 얻은 결론이고 잠근 test는 없다. 메뉴에서의 자세한 갈래는 <a class="xref" href="menus.html#concepts">메뉴 문서의 개념</a>에 있다.</p></div>
+        <div class="prose small"><p>이 순서는 Windows·macOS·Android·iOS host 코드를 따라 얻은 결론이고 잠근 test는 없다. 메뉴에서의 자세한 갈래는 <a class="xref" href="c-menu.html#keyboard">메뉴 상세의 키보드 탭</a>에 있다.</p></div>
 
         <h3>앱이 할 일</h3>
         <div class="table-wrap">
@@ -849,7 +870,7 @@ TEST_CASE("A popup asks to close once until the next frame keeps it", "[win32][p
               <tr><td>Alt만 + ↓</td><td><code>set_open(true)</code></td><td>삼킨다 (빈 목록)</td></tr>
               <tr><td>F4 (수식 키 없음)</td><td><code>set_open(true)</code></td><td>삼킨다</td></tr>
               <tr><td>↓ (수식 키 없음, <code>down_opens</code>일 때)</td><td><code>set_open(true)</code></td><td>삼킨다</td></tr>
-              <tr><td>Ctrl·Shift·Meta가 함께인 ↓, Alt+F4</td><td>받지 않는다 (<code>std::nullopt</code>)</td><td>받지 않는다</td></tr>
+              <tr><td>Ctrl·Shift·Meta·주 단축키(macOS는 Command)가 함께인 ↓, 수식 키가 하나라도 든 F4 (Alt+F4 포함)</td><td>받지 않는다 (<code>std::nullopt</code>)</td><td>받지 않는다</td></tr>
               <tr><td>그 밖의 키</td><td><code>std::nullopt</code></td><td><code>std::nullopt</code></td></tr>
             </tbody>
           </table>
@@ -1017,17 +1038,29 @@ TEST_CASE("A popup asks to close once until the next frame keeps it", "[win32][p
           <li><a href="c-dialog.html"><span class="hub-t">다이얼로그</span><span class="hub-d">포커스를 가두고 답을 받는 판이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
           <li><a href="c-window.html"><span class="hub-t">창</span><span class="hub-d">활성화되고 따로 움직이는 보조 창이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
         </ul>
-        <h3>조리법</h3>
+        <!-- auto:guides — tools/gen_pages.py가 guides.json에서 채운다. 손으로 고치지 않는다. -->
+        <h3>가이드</h3>
         <ul class="hub-list">
-          <li><a href="popups.html#build-place"><span class="hub-t">필드 아래 자리를 정하는 규칙</span><span class="hub-d"><code>place_field_popup</code>을 잠그는 테스트와 두 자리 함수의 비교다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
-          <li><a href="popups.html#build-keys"><span class="hub-t">여는 키와 포커스 떠남 닫기</span><span class="hub-d">필드에 <code>field_popup_key_handler</code>와 <code>set_focus_leave_action</code>을 다는 전체 코드다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
-          <li><a href="popups.html#build-search"><span class="hub-t">검색 칸이 있는 목록</span><span class="hub-d">popup 안의 텍스트 입력과 IME, 계기마다 남기기다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
-          <li><a href="menus.html#build-window"><span class="hub-t">보조 창에 앵커한 메뉴</span><span class="hub-d"><code>anchor</code>로 다른 창에 붙이는 법이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
-          <li><a href="menus.html#build-look"><span class="hub-t">popup 모양</span><span class="hub-d">모서리·경계·배경 효과다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-buttons-split.html"><span class="hub-t">스플릿 버튼과 드롭다운 버튼 만들기</span><span class="hub-d">본체와 메뉴 화살표가 든 스플릿 버튼과 드롭다운 버튼을 짓고, 열림을 앱 상태로 든다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-pickers-color-field.html"><span class="hub-t">색 칸과 컬러 피커 popup 만들기</span><span class="hub-d">색 칸을 누르면 컬러 피커 popup이 뜬다. 닫는 모든 길에서 16진 초안을 먼저 확정한다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-menus-context.html"><span class="hub-t">가장 작은 컨텍스트 메뉴 만들기</span><span class="hub-d">카드를 우클릭하면 그 자리에 메뉴가 뜨고 고르면 닫힌다. 열림과 자리는 앱 상태다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-menus-menu-popup.html"><span class="hub-t">make_menu_popup으로 메뉴 만들기</span><span class="hub-d">make_menu_popup 한 줄로 체크 항목이 있는 메뉴를 만들고 우클릭과 버튼으로 연다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-menus-submenu.html"><span class="hub-t">하위 메뉴와 라디오 항목 만들기</span><span class="hub-d">행 메뉴에 정렬 하위 메뉴를 달고 라디오·체크로 상태를 보인다. 열림 경로는 앱이 든다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-menus-deep.html"><span class="hub-t">여러 단계의 하위 메뉴 만들기</span><span class="hub-d">열림 경로를 키의 목록으로 들어 둘 이상 깊어지는 하위 메뉴를 만든다. Esc는 한 단계씩 닫는다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-menus-menubar.html"><span class="hub-t">메뉴 바 만들기</span><span class="hub-d">파일·편집·보기 메뉴 바를 세우고 Alt·F10·접근 키로도 연다. 상태는 앱이 든다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-menus-below.html"><span class="hub-t">필드 아래에 붙는 메뉴 만들기</span><span class="hub-d">분할 버튼 아래에 메뉴를 붙이고, 창 아래가 모자라면 위로 뒤집는다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-menus-window.html"><span class="hub-t">보조 창에 앵커한 메뉴 만들기</span><span class="hub-d">보조 창 안의 버튼 아래에 그 창 기준으로 서는 메뉴를 띄운다. 창을 옮겨도 남는다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-menus-look.html"><span class="hub-t">popup 모양 정하기</span><span class="hub-d">메뉴 popup의 모서리·경계·아크릴 배경 효과를 앱 상태로 고른다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-popups-dropdown.html"><span class="hub-t">드롭다운 만들기</span><span class="hub-d">값 몇 개에서 하나를 고르는 칸을 만든다. 열림과 고른 값은 앱 상태이고 목록은 popup에 싣는다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-popups-search.html"><span class="hub-t">검색 칸이 있는 드롭다운 만들기</span><span class="hub-d">목록 popup 안에 검색 칸을 두고 친 글로 메뉴를 좁힌다. 한글 조합 중에도 목록이 깜빡이지 않는다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-popups-keys.html"><span class="hub-t">드롭다운에 여는 키와 포커스 떠남 닫기 달기</span><span class="hub-d">Alt+↓·F4로 열고 포커스가 떠나면 닫는 처리기를 달고, 목록을 칸 아래에 붙여 모자라면 위로 뒤집는다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-popups-place.html"><span class="hub-t">필드 아래 popup 자리 정하기</span><span class="hub-d">필드 자리와 popup 크기로 아래·위 자리를 구한다. 단위와 뒤집기 규칙을 테스트로 확인한다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-popups-combo.html"><span class="hub-t">늦게 오는 후보로 콤보 박스 만들기</span><span class="hub-d">치면 후보를 묻고 늦게 온 옛 답은 token으로 버리는 편집형 콤보를 만든다. 후보와 열림은 앱 상태다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-popups-dwell.html"><span class="hub-t">머무르면 열리는 카드와 호버 영역 만들기</span><span class="hub-d">포인터가 머무르면 미리보기를 여는 카드와, 들어오면 숨은 툴바를 드러내는 띠를 만든다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
         </ul>
+        <!-- /auto:guides -->
         <h3>개념</h3>
         <ul class="hub-list">
-          <li><a href="menus.html#concepts"><span class="hub-t">popup은 frame의 별도 표면이다</span><span class="hub-d">대조, 닫힘 계기, Esc의 순서를 메뉴로 따라간다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
           <li><a href="input.html#s7"><span class="hub-t">포커스의 규칙</span><span class="hub-d">Tab 자리, 포커스 그룹, 가둠이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
           <li><a href="messaging.html#s9"><span class="hub-t">input_action</span><span class="hub-d">빈 액션과 메시지가 어떻게 다른지, 실행할 스레드를 타입이 정하는 법이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
           <li><a href="platforms.html#s5"><span class="hub-t">플랫폼 매트릭스</span><span class="hub-d">host마다 되는 것과 안 되는 것이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>

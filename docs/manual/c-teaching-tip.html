@@ -508,7 +508,7 @@ namespace sample {
           </table>
         </div>
         <div class="prose">
-          <p>단위는 논리 픽셀이고 그릴 때 배율을 곱한다. 같은 설정이면 배율 1, 1.5, 2에서 논리 자리가 같다 (<code>tests/teaching_tip_element_tests.cpp:255-274</code>). 네 방향 자리 계산을 직접 만져 보려면 <a class="xref" href="popups.html#lab">필드 팝업 자리 실습</a>의 "네 방향" 모드가 같은 함수(<code>place_field_popup_at_side</code>)를 옮겼다.</p>
+          <p>단위는 논리 픽셀이고 그릴 때 배율을 곱한다. 같은 설정이면 배율 1, 1.5, 2에서 논리 자리가 같다 (<code>tests/teaching_tip_element_tests.cpp:255-274</code>). 네 방향 자리 계산을 직접 만져 보려면 <a class="xref" href="c-popup.html#overview">필드 팝업 자리 실습</a>의 "네 방향" 모드가 같은 함수(<code>place_field_popup_at_side</code>)를 옮겼다.</p>
         </div>
       </section>
 
@@ -746,10 +746,17 @@ namespace sample {
           <li><a class="xref" href="c-layer.html#overview">레이어</a> — 팁과 토스트 더미를 겹쳐 root 끝에 담는 레이아웃.</li>
           <li><a class="xref" href="c-image.html#overview">이미지</a> — 팁 위쪽에 싣는 <code>image_config</code>.</li>
         </ul></div>
-        <h3>조리법</h3>
+        <!-- auto:guides — tools/gen_pages.py가 guides.json에서 채운다. 손으로 고치지 않는다. -->
+        <h3>가이드</h3>
+        <ul class="hub-list">
+          <li><a href="g-containers-layer.html"><span class="hub-t">본문 위에 판과 오버레이 겹치기</span><span class="hub-d">본문 위에 판을 띄우고, 토스트와 티칭 팁을 창 전체 오버레이로 겹친다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-popups-place.html"><span class="hub-t">필드 아래 popup 자리 정하기</span><span class="hub-d">필드 자리와 popup 크기로 아래·위 자리를 구한다. 단위와 뒤집기 규칙을 테스트로 확인한다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-popups-tip.html"><span class="hub-t">티칭 팁 만들기</span><span class="hub-d">버튼을 꼬리로 가리키는 안내를 오버레이와 비모달로 열고 닫는다. 팁은 root 끝에 담는 요소다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+        <!-- /auto:guides -->
+        <h3>함께 볼 것</h3>
         <div class="prose"><ul>
-          <li><a class="xref" href="popups.html#build-tip">티칭 팁 만들기</a> — 같은 데모 코드의 긴 설명. 모달·비모달, 모바일 뒤로 가기까지.</li>
-          <li><a class="xref" href="popups.html#lab">필드 팝업 자리 실습</a> — 팁이 쓰는 네 방향 자리 함수를 만져 본다.</li>
+          <li><a class="xref" href="c-popup.html#overview">필드 팝업 자리 실습</a></li>
         </ul></div>
         <h3>개념</h3>
         <div class="prose"><ul>

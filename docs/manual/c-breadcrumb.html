@@ -69,7 +69,7 @@
         <div class="prose">
           <ul>
             <li>지금 자리는 <code>primary_foreground</code>의 진한 글자, 지나온 조각은 <code>secondary_foreground</code>의 흐린 글자다. 지나온 조각에 마우스를 올리면 모서리 3의 호버 바탕이 선다 (<code>breadcrumb_element.cpp:60-64</code>).</li>
-            <li>누를 수 없는 꺾쇠는 브레드크럼이 흐린 글리프로 긋는다. 버튼이 아니라서 Tab 자리도 접근 tree의 항목도 아니다 (<code>breadcrumb_element.cpp:246-263</code>).</li>
+            <li>누를 수 없는 꺾쇠는 브레드크럼이 <code>secondary_foreground</code>의 흐린 글리프로 긋는다. 버튼이 아니라서 Tab 자리도 접근 tree의 항목도 아니다 (<code>breadcrumb_element.cpp:246-263</code>). 누를 수 있는 꺾쇠와 "…" 버튼은 버튼의 기본 글리프 색 <code>primary_foreground</code>로 서고, 호버·눌림에서는 버튼의 호버 전경색이 된다 (<code>button_element.cpp:19</code>, <code>button_element.cpp:105</code>).</li>
             <li>브레드크럼 자체의 id는 <code>{ breadcrumb, owner }</code>이고 접근 역할은 <code>navigation</code>이다.</li>
           </ul>
         </div>
@@ -245,7 +245,7 @@ namespace sample {
 </script>
         <div class="prose">
           <ul>
-            <li>브레드크럼은 메뉴를 열지 않는다. 메시지를 받은 앱이 상태에 "어느 조각의 메뉴가 열렸나"를 적고, 다음 frame에서 메뉴 popup을 짓는다 (<a class="xref" href="menus.html#build-menu-popup">메뉴 popup 만들기</a>, <a class="xref" href="menus.html#build-below">필드 아래에 붙는 메뉴</a>).</li>
+            <li>브레드크럼은 메뉴를 열지 않는다. 메시지를 받은 앱이 상태에 "어느 조각의 메뉴가 열렸나"를 적고, 다음 frame에서 메뉴 popup을 짓는다 (<a class="xref" href="g-menus-menu-popup.html">make_menu_popup으로 메뉴 만들기</a>, <a class="xref" href="g-menus-below.html">필드 아래에 붙는 메뉴 만들기</a>).</li>
             <li>메뉴의 자리가 꺾쇠에 붙어야 하면 <code>breadcrumb_chevron_id(owner, key)</code>로 그 버튼을 tree에서 찾아 <code>bounds()</code>를 앵커로 쓴다. 접힌 경로 메뉴는 <code>breadcrumb_collapsed_id(owner)</code>다.</li>
             <li>문맥의 <code>x</code>·<code>y</code>는 물리 픽셀(창 좌표)이다 (<code>ui_element.h:91-92</code>). 메뉴 popup 설정의 <code>x</code>·<code>y</code>는 논리 픽셀이라 표면 배율로 나눠 준다 (<code>menu_popup.h:13-15</code>).</li>
             <li>메뉴에서 항목을 고르면 <code>navigate</code>와 같은 이동으로 처리한다. 앱의 이동 함수를 하나로 둔다.</li>
@@ -361,7 +361,7 @@ TEST_CASE("A breadcrumb folds leading segments as the width shrinks", "[ui][brea
               <tr><td><code>segment.key</code></td><td>빈 텍스트</td><td>브레드크럼 안에서 겹치면 첫 조각만 찾힌다</td></tr>
               <tr><td><code>segment.label</code></td><td>빈 텍스트</td><td>조각의 보이는 텍스트이자 접근 이름이다</td></tr>
               <tr><td><code>segment.has_children</code></td><td>거짓</td><td>참이어도 <code>open_children</code>가 없으면 꺾쇠 버튼 대신 흐린 꺾쇠만 선다</td></tr>
-              <tr><td><code>font_size</code></td><td>12</td><td>조각 텍스트의 크기다. 높이(24)는 바뀌지 않는다</td></tr>
+              <tr><td><code>font_size</code></td><td>12</td><td>조각 텍스트의 크기다. 높이(24)는 바뀌지 않는다. 굵기와 폰트를 고르는 칸은 없다 — 텍스트는 <code>draw_context::ui_typeface</code> 그대로 그린다 (<code>breadcrumb_element.cpp:62</code>)</td></tr>
               <tr><td><code>name</code></td><td>빈 텍스트</td><td>이름 없는 navigation 랜드마크가 선다</td></tr>
               <tr><td><code>current_label</code></td><td>빈 텍스트</td><td>지금 자리 이름에 상태를 붙이지 않는다</td></tr>
               <tr><td><code>children_label</code></td><td>빈 텍스트</td><td>꺾쇠 이름이 조각 이름과 같다 (<code>breadcrumb_element.cpp:162</code>)</td></tr>
@@ -384,7 +384,7 @@ TEST_CASE("A breadcrumb folds leading segments as the width shrinks", "[ui][brea
           </table>
         </div>
         <div class="prose">
-          <p>콜백은 모두 <code>input_action</code>을 돌려준다. 보통 <code>make_app_action(intent)</code>로 싼 앱 메시지 하나다. 브레드크럼이 콜백을 부르는 곳은 조각마다 단 액션 람다다 (<code>breadcrumb_element.cpp:143-152</code>).</p>
+          <p>콜백은 모두 <code>input_action</code>을 돌려준다. 보통 <code>make_app_action(intent)</code>로 싼 앱 메시지 하나다. 브레드크럼이 콜백을 부르는 곳은 조각마다 단 액션 람다다 (<code>breadcrumb_element.cpp:143-152</code>). <code>ui_action_context</code>에는 element id, 좌표(물리 픽셀), 수정자(<code>control</code>·<code>shift</code>·<code>alt</code>)가 든다. (<code>ui_element.h:91-110</code>).</p>
         </div>
 
         <h3 id="config-element">브레드크럼 element</h3>
@@ -698,10 +698,17 @@ TEST_CASE("A breadcrumb folds leading segments as the width shrinks", "[ui][brea
           <li><a class="xref" href="c-tooltip.html">툴팁</a> — 꺾쇠와 "…" 버튼의 툴팁이 접근 이름이기도 하다.</li>
           <li><a class="xref" href="c-icon.html">아이콘</a> — 꺾쇠는 Codicons 글리프다.</li>
         </ul></div>
-        <h3>조리법</h3>
+        <!-- auto:guides — tools/gen_pages.py가 guides.json에서 채운다. 손으로 고치지 않는다. -->
+        <h3>가이드</h3>
+        <ul class="hub-list">
+          <li><a href="g-text-display-icons.html"><span class="hub-t">아이콘·배지·브레드크럼 만들기</span><span class="hub-d">행 끝 아이콘, 상태 배지, 파일 관리자의 경로 바를 만든다. 경로 바는 눌림을 앱 메시지로 낸다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+        <!-- /auto:guides -->
+        <h3>함께 볼 것</h3>
         <div class="prose"><ul>
-          <li><a class="xref" href="text-display.html#build-icons">만들기: 글리프·배지·브레드크럼</a> — 이 컴포넌트가 나오는 가족 문서의 절이다.</li>
-          <li><a class="xref" href="menus.html#build-menu-popup">메뉴 popup 만들기</a> · <a class="xref" href="menus.html#build-below">필드 아래에 붙는 메뉴</a> · <a class="xref" href="menus.html#build-context">컨텍스트 메뉴 만들기</a> — 꺾쇠·"…"·오른쪽 버튼의 메시지를 받아 열 메뉴.</li>
+          <li><a class="xref" href="g-menus-menu-popup.html">make_menu_popup으로 메뉴 만들기</a></li>
+          <li><a class="xref" href="g-menus-below.html">필드 아래에 붙는 메뉴 만들기</a></li>
+          <li><a class="xref" href="g-menus-context.html">가장 작은 컨텍스트 메뉴 만들기</a></li>
           <li><a class="xref" href="accessibility.html#build-name">아이콘 버튼과 컨테이너에 이름 붙이기</a></li>
         </ul></div>
         <h3>개념</h3>

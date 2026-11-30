@@ -65,7 +65,7 @@
               <tr><td>탭을 합치고 가장자리에 드롭해 나누는 IDE 같은 화면</td><td><code>dock_element</code> — 분할 핸들을 안에서 세운다. 끝 알림이 없다</td><td><a class="xref" href="c-dock.html">도킹 레이아웃</a></td></tr>
               <tr><td>테이블의 열 폭을 바꾼다</td><td><code>table_config::resize_column</code></td><td><a class="xref" href="c-table.html">테이블</a></td></tr>
               <tr><td>값(볼륨, 밝기)을 막대로 고른다</td><td><code>slider_element</code> — 범위가 있는 값이다. 핸들은 범위를 모른다</td><td><a class="xref" href="c-slider.html">슬라이더</a></td></tr>
-              <tr><td>좁은 창에서는 한 판, 넓은 창에서는 두 판</td><td><code>window_metrics::width_class</code></td><td><a class="xref" href="containers.html#build-width">창 폭 등급</a></td></tr>
+              <tr><td>좁은 창에서는 한 판, 넓은 창에서는 두 판</td><td><code>window_metrics::width_class</code></td><td><a class="xref" href="g-containers-width.html">창 폭 등급으로 한 판·두 판 고르기</a></td></tr>
             </tbody>
           </table>
         </div>
@@ -417,6 +417,7 @@ namespace sample {
             <thead><tr><th>멤버·호출</th><th>뜻·주의</th></tr></thead>
             <tbody>
               <tr><td>생성자 <code>(ui_element_id, split_handle_config)</code></td><td>id는 담는 쪽이 준다. 핸들이 kind를 정하면 같은 화면의 핸들 둘을 owner로만 갈라야 하고, kind가 이미 있는 사이드바가 그것을 지킬 수 없기 때문이다</td></tr>
+              <tr><td>자식</td><td>없다. 핸들은 선 하나를 그릴 뿐이라 자식을 담지 않는다 (<code>split_handle_element.cpp</code>에 <code>add_child</code> 호출이 없다)</td></tr>
               <tr><td><code>arrange</code></td><td>받은 slot을 그대로 bounds로 쓴다. 배율을 기억해 두었다가 드래그 변화량을 논리 픽셀로 바꾼다</td></tr>
               <tr><td><code>set_access_name</code></td><td>보조 기술이 읽는 이름. 핸들은 Tab 자리라 <code>resize</code>를 주는 앱은 이름도 준다. 기본 문구가 없다</td></tr>
               <tr><td><code>accessibility</code></td><td>역할 <code>handle</code>, 이름은 <code>access_name()</code>, 범위 값 없음 (<code>split_handle_element.cpp:110</code>)</td></tr>
@@ -594,6 +595,13 @@ namespace sample {
           <dt>확인</dt><dd>마우스를 핸들 칸 안 어디에 올려도 강조선이 선다.</dd>
         </dl>
 
+        <h3>핸들 칸의 두께가 0이다</h3>
+        <dl class="fix">
+          <dt>원인</dt><dd>맞춤(<code>add_fit</code>)으로 담았다. 핸들은 원하는 크기에 답하지 않아 맞춤 자리에서 길이가 0이다 (<code>ui_element.h:1390</code>). 잡는 두께는 담는 쪽이 정하는 값이라 핸들이 스스로 정하지 않는다.</dd>
+          <dt>해결</dt><dd>고정 길이로 담는다. 예제는 좌우 분할에 8, 위아래 분할에 16을 준다.</dd>
+          <dt>확인</dt><dd>arrange 뒤 핸들의 <code>bounds()</code>에서 좌우 핸들은 폭이, 위아래 핸들은 높이가 0보다 크다.</dd>
+        </dl>
+
         <h3>드래그하면 판이 반대 방향으로 움직인다</h3>
         <dl class="fix">
           <dt>원인</dt><dd><code>grows</code>가 길이를 가진 판과 어긋났다. 오른쪽·아래 판의 길이를 나르는데 기본값 <code>toward_end</code>를 그대로 두었다.</dd>
@@ -670,15 +678,22 @@ namespace sample {
           <li><a class="xref" href="c-horizontal-scroll.html">가로 스크롤 뷰</a> — 자르는 컨테이너. 이 안에서는 핸들을 걸치지 못한다.</li>
           <li><a class="xref" href="c-slider.html">슬라이더</a> — 범위가 있는 값을 막대로 고른다.</li>
         </ul></div>
-        <h3>조리법</h3>
+        <!-- auto:guides — tools/gen_pages.py가 guides.json에서 채운다. 손으로 고치지 않는다. -->
+        <h3>가이드</h3>
+        <ul class="hub-list">
+          <li><a href="g-containers-side-panel.html"><span class="hub-t">접는 사이드바 만들기</span><span class="hub-d">토글과 폭 핸들이 있는 사이드바를 세운다. 접힘과 폭은 앱 상태로 들고, 폭은 놓을 때 한 번 저장한다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-containers-split.html"><span class="hub-t">위아래로 나눈 두 판 만들기</span><span class="hub-d">두 판 사이에 핸들을 세워 위아래로 나눈 자리를 옮긴다. 아래 판의 높이는 앱 상태이고 frame에서 다듬는다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-containers-split-row.html"><span class="hub-t">좌우로 나눈 두 판 만들기</span><span class="hub-d">핸들을 드래그해 좌우 두 판의 폭을 바꾼다. 범위는 handle에서 다듬고, 손을 뗄 때 폭을 저장한다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-containers-dock-layout.html"><span class="hub-t">도킹 레이아웃 만들기</span><span class="hub-d">패널을 탭 그룹·분할·떠 있는 패널로 도킹한다. 레이아웃은 앱 상태 값 하나이고 명령은 순수 함수로 적용한다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+        <!-- /auto:guides -->
+        <h3>함께 볼 것</h3>
         <div class="prose"><ul>
-          <li><a class="xref" href="containers.html#build-split">위아래로 나눈 두 판</a> · <a class="xref" href="containers.html#build-split-row">좌우로 나눈 두 판</a></li>
-          <li><a class="xref" href="containers.html#build-side-panel">사이드바: 토글·폭 핸들·전환 중의 폭</a></li>
-          <li><a class="xref" href="containers.html#build-width">창 폭 등급으로 한 판·두 판 고르기</a></li>
+          <li><a class="xref" href="g-containers-width.html">창 폭 등급으로 한 판·두 판 고르기</a></li>
         </ul></div>
         <h3>개념</h3>
         <div class="prose"><ul>
-          <li><a class="xref" href="containers.html#concepts">컨테이너 개념</a> — 핸들을 한 번 드래그할 때 지나가는 길.</li>
+          <li><a class="xref" href="c-stack.html#overview">컨테이너 개념</a> — 핸들을 한 번 드래그할 때 지나가는 길.</li>
           <li><a class="xref" href="layout.html#s2">두 가지 픽셀</a> — 논리 픽셀과 물리 픽셀, 배율.</li>
           <li><a class="xref" href="input.html#s5">입력과 포커스 — 키 라우팅</a> — 값을 가진 element의 화살표·Page·Home/End.</li>
           <li><a class="xref" href="messaging.html">스레드 경계 메시징</a> — factory가 만든 메시지가 logic thread로 가는 길.</li>

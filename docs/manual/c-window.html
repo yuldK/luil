@@ -898,11 +898,21 @@ namespace sample {
           <li><a class="xref" href="c-drag-and-drop.html">드래그 앤 드롭</a> — 창 밖에 드롭한 탭으로 새 창을 세우고, OS에서 파일을 받는다.</li>
           <li><a class="xref" href="c-menu-bar.html">메뉴 바</a> — 주 창 맨 위의 메뉴 줄.</li>
         </ul></div>
-        <h3>조리법</h3>
+        <!-- auto:guides — tools/gen_pages.py가 guides.json에서 채운다. 손으로 고치지 않는다. -->
+        <h3>가이드</h3>
+        <ul class="hub-list">
+          <li><a href="g-tabs-detach.html"><span class="hub-t">탭을 다른 창으로 떼어 내기</span><span class="hub-d">창 밖에 드롭한 탭을 새 창으로 세우고 다시 합친다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-menus-window.html"><span class="hub-t">보조 창에 앵커한 메뉴 만들기</span><span class="hub-d">보조 창 안의 버튼 아래에 그 창 기준으로 서는 메뉴를 띄운다. 창을 옮겨도 남는다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-notifications-os-windows.html"><span class="hub-t">Windows에서 OS 알림 올리기</span><span class="hub-d">Windows 알림 센터에 알림을 올리고 바꾸고 거둔다. 앱 식별을 싣고 눌림은 delegate 훅으로 받는다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-media-webview.html"><span class="hub-t">웹뷰에 웹 페이지 넣기</span><span class="hub-d">frame에 웹뷰를 싣고 tree에 같은 id의 자리표를 둔다. 주소는 revision으로 열고 탭을 옮겨도 문서가 남는다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-media-native-video.html"><span class="hub-t">네이티브 비디오 표면 붙이기</span><span class="hub-d">OS가 그리는 비디오 표면을 창 delegate에서 만들고 tree의 자리에 맞춘다. 일시정지와 탐색을 쓸 수 있다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+        <!-- /auto:guides -->
+        <h3>함께 볼 것</h3>
         <div class="prose"><ul>
-          <li><a class="xref" href="window.html#build-windows">만들기: 창 하나와 여러 창</a> — 진입점, 첫 frame, 보조 창, 배치 저장과 복원, 전체 화면, 탭 떼기, 보조 창의 popup, 도킹 표면.</li>
-          <li><a class="xref" href="window.html#build-lifecycle">만들기: 닫힘과 수명 주기</a> — 닫힘 계기마다의 표, 앞뒤 전환, 뒤로 가기.</li>
-          <li><a class="xref" href="window.html#build-instance">만들기: 둘째 인스턴스</a> — 이미 뜬 앱에 인자 넘기기.</li>
+          <li><a class="xref" href="window.html#build-windows">창 하나와 여러 창</a></li>
+          <li><a class="xref" href="window.html#build-lifecycle">닫힘과 수명 주기</a></li>
+          <li><a class="xref" href="window.html#build-instance">둘째 인스턴스</a></li>
         </ul></div>
         <h3>개념</h3>
         <div class="prose"><ul>

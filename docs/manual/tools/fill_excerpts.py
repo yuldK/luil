@@ -6,7 +6,7 @@
 
     python3 docs/manual/tools/fill_excerpts.py            # 채운다
     python3 docs/manual/tools/fill_excerpts.py --check    # 바뀔 것이 있으면 1로 끝난다
-    python3 docs/manual/tools/fill_excerpts.py docs/manual/lists.html   # 그 문서만
+    python3 docs/manual/tools/fill_excerpts.py docs/manual/c-list.html   # 그 문서만
 
 발췌는 설명서가 기준으로 삼은 커밋(assets/manual.js의 DOCS.commit)의 줄 번호와
 맞아야 GitHub 링크가 같은 줄을 가리킨다. 소스가 바뀐 뒤 다시 채울 때는 그 커밋도 함께 올린다.

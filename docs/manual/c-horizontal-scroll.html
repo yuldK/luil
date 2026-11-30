@@ -311,7 +311,7 @@ namespace sample {
           </ul>
         </div>
         <div class="prose">
-          <p>더 긴 조리법은 <a class="xref" href="containers.html#build-strip">가로로 흐르는 띠 (strip)</a>와 <a class="xref" href="containers.html#build-strip-toolbar">넘침 버튼이 붙은 도구 띠</a>에 있다.</p>
+          <p>더 긴 조리법은 <a class="xref" href="g-containers-strip.html">가로로 흐르는 띠(strip) 만들기</a>와 <a class="xref" href="g-containers-strip-toolbar.html">넘침 버튼이 붙은 도구 띠 만들기</a>에 있다.</p>
         </div>
       </section>
 
@@ -681,16 +681,20 @@ TEST_CASE("A strip answers the offset change that brings a tab into view", "[ui]
           <li><a class="xref" href="c-wrap.html#overview">랩</a> — 흘리지 않고 줄을 바꾼다.</li>
           <li><a class="xref" href="c-rating.html#overview">레이팅</a> — 사용 예의 별점 줄.</li>
         </ul></div>
-        <h3>조리법</h3>
-        <div class="prose"><ul>
-          <li><a class="xref" href="containers.html#build-strip">가로로 흐르는 띠 (strip)</a></li>
-          <li><a class="xref" href="containers.html#build-strip-toolbar">넘침 버튼이 붙은 도구 띠</a></li>
-        </ul></div>
+        <!-- auto:guides — tools/gen_pages.py가 guides.json에서 채운다. 손으로 고치지 않는다. -->
+        <h3>가이드</h3>
+        <ul class="hub-list">
+          <li><a href="g-containers-strip.html"><span class="hub-t">가로로 흐르는 띠(strip) 만들기</span><span class="hub-d">넘치는 한 줄을 옆으로 흐르게 하고, 흘린 양을 앱 상태로 들고 다듬는다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-containers-strip-toolbar.html"><span class="hub-t">넘침 버튼이 붙은 도구 띠 만들기</span><span class="hub-d">흐르는 도구 띠 오른쪽에 고정 폭 넘침 버튼을 붙이고, 흘린 양을 다듬는다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-values-rating-touch.html"><span class="hub-t">터치 앱의 별점 만들기</span><span class="hub-d">손가락 크기의 별점을 만들어 가로로 흐르는 창에 담는다. 탭은 값을, 쓸기는 창을 움직인다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-tabs-overflow.html"><span class="hub-t">넘치는 탭 다루기</span><span class="hub-d">폭을 줄이고, 띠를 흘리거나 한 탭씩 넘긴다. 고른 탭은 앱이 드러낸다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+        </ul>
+        <!-- /auto:guides -->
         <h3>개념</h3>
         <div class="prose"><ul>
-          <li><a class="xref" href="containers.html#concepts">레이아웃 컨테이너의 개념</a> — 상태는 앱이, 메시지는 변화량이다.</li>
+          <li><a class="xref" href="c-stack.html#overview">레이아웃 컨테이너의 개념</a> — 상태는 앱이, 메시지는 변화량이다.</li>
           <li><a class="xref" href="layout.html#s8">컨테이너 지도</a> — 자르는 컨테이너와 자르지 않는 컨테이너.</li>
-          <li><a class="xref" href="scrolling.html">스크롤과 확대</a> — 휠 라우팅, 포커스 되살리기, 관성.</li>
+          <li><a class="xref" href="components.html#cat-scroll">스크롤과 확대</a> — 휠 라우팅, 포커스 되살리기, 관성.</li>
           <li><a class="xref" href="input.html">입력과 포커스</a> — 터치 흘리기 판정과 정책의 훅.</li>
         </ul></div>
       </section>

@@ -212,7 +212,7 @@
             <li>같은 (줄, 입력 상태)에는 같은 답을 내야 한다. 줄 번호나 밖의 값을 읽으면 도우미가 다시 부르지 않은 줄의 색이 어긋난다.</li>
             <li>렉서의 출력은 도우미가 다듬는다. 줄 밖·빈 구간은 버리고, 정렬하고, 겹친 뒤쪽을 자르고, 양 끝을 글자소 경계로 맞춘다.</li>
             <li>색은 팔레트 역할(<code>text_color_role</code>)로만 고른다. 고대비에서는 여섯 구문 색이 창 글자색 하나로 접히므로, 데모는 키워드를 굵게, 주석을 기울여 낸다.</li>
-            <li>렉서 전체(텍스트·숫자·낱말)의 줄 단위 해설은 <a class="xref" href="text-input.html#build-code">텍스트 입력 — 코드 칸과 구문 강조</a>에 있다.</li>
+            <li>렉서 전체(텍스트·숫자·낱말)의 줄 단위 해설은 <a class="xref" href="g-text-input-code.html">코드 칸과 구문 강조 만들기</a>에 있다.</li>
           </ul>
         </div>
 
@@ -830,12 +830,17 @@ namespace luil {
           <li><a href="c-markdown.html"><span class="hub-t">마크다운</span><span class="hub-d">문서 속 코드 블록을 보여 줄 때다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
           <li><a href="c-font.html"><span class="hub-t">폰트</span><span class="hub-d">코드 폰트 이름을 정하고 폰트 파일을 등록하는 법이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
         </ul>
-        <h3>조리법</h3>
+        <!-- auto:guides — tools/gen_pages.py가 guides.json에서 채운다. 손으로 고치지 않는다. -->
+        <h3>가이드</h3>
         <ul class="hub-list">
-          <li><a href="text-input.html#build-code"><span class="hub-t">코드 칸과 구문 강조</span><span class="hub-d">데모 렉서 전체의 줄 단위 해설, 상태와 편집, 큰 문서, Tab 문자다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
-          <li><a href="text-input.html#build-area"><span class="hub-t">여러 줄 칸 (차이 보기)</span><span class="hub-d">줄 번호·줄 바탕·찾은 곳을 한 칸에 칠하는 변경 보기다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
-          <li><a href="text-display.html#build-fonts"><span class="hub-t">폰트 불러오기와 크기</span><span class="hub-d"><code>font_settings</code>와 <code>register_font_family</code>로 코드 폰트를 고정폭으로 만드는 법이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-text-input-area.html"><span class="hub-t">여러 줄 칸과 문서 보기 만들기</span><span class="hub-d">스크롤을 앱이 쥐는 메모 칸, 읽기 전용 문서 보기, 줄 번호가 붙는 차이 보기를 세운다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-text-input-code.html"><span class="hub-t">코드 칸과 구문 강조 만들기</span><span class="hub-d">코드 폰트 칸에 렉서가 칠한 색을 입힌다. 편집한 줄부터 다시 칠하고 큰 문서는 나눠 칠한다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
         </ul>
+        <!-- /auto:guides -->
+        <h3>함께 볼 것</h3>
+        <div class="prose"><ul>
+          <li><a class="xref" href="g-text-display-fonts.html">앱 폰트 등록하고 글자 크기 따르기</a></li>
+        </ul></div>
         <h3>개념</h3>
         <ul class="hub-list">
           <li><a href="text.html#s2"><span class="hub-t">좌표는 UTF-8 byte 하나</span><span class="hub-d">렉서가 내는 offset의 단위다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>

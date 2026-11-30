@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="assets/manual.css">
 <script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
 <style>
-  /* 요청 하나가 지나가는 길 — dialogs.html과 같은 모양 */
+  /* 요청 하나가 지나가는 길 */
   .loop { display: grid; gap: 0; counter-reset: loop; border: 1px solid var(--line); border-radius: var(--r-row); overflow: hidden; }
   .loop > div { display: grid; grid-template-columns: 2.2em 8.4em minmax(0, 1fr); gap: 10px; align-items: baseline; padding: 9px 14px; border-top: 1px solid var(--line); font-size: var(--fs-sm); background: var(--panel); }
   .loop > div:first-child { border-top: 0; }
@@ -545,7 +545,7 @@ TEST_CASE("File dialog requests without an ID fail instead of opening once", "[f
               <tr><td>폴더</td><td>폴더 선택</td><td>디렉터리만 고른다</td><td>원본 경로. 보안 범위 접근을 열어 두고 닫지 않는다</td><td>—</td></tr>
               <tr><td>제목</td><td>창 제목</td><td>제목과 안내 텍스트</td><td>쓰지 않는다</td><td>—</td></tr>
               <tr><td><code>owner_surface</code></td><td>그 창(popup이면 사슬의 뿌리 창)이 소유자</td><td>같다. 찾지 못하면 주 창</td><td>쓰지 않는다 (표면이 하나다)</td><td>—</td></tr>
-              <tr><td>소유 창이 없다</td><td><code>failed</code></td><td>주 창으로 연다. 주 창이 보이지 않으면 떠 있는 패널</td><td>host의 view controller가 아직 없으면 열지 않고 기다린다. 띄울 controller를 찾지 못하면 <code>failed</code></td><td>—</td></tr>
+              <tr><td>소유 창이 없다</td><td><code>failed</code></td><td>주 창으로 연다. 주 창이 보이지 않으면 떠 있는 패널</td><td>host의 view controller가 아직 없으면 열지 않고 답도 없이 기다린다 (<code>ios_app.mm</code> 2187줄). <code>failed</code>는 <code>run_file_dialog</code>가 띄울 controller를 찾지 못했을 때뿐이다 (<code>file_dialog_ios.mm</code> 145~148줄)</td><td>—</td></tr>
             </tbody>
           </table>
         </div>
@@ -646,10 +646,12 @@ TEST_CASE("File dialog requests without an ID fail instead of opening once", "[f
           <li><a href="c-window.html"><span class="hub-t">창</span><span class="hub-d"><code>owner_surface</code>로 고르는 보조 창과 <code>app_delegate</code>다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
           <li><a href="c-toast.html"><span class="hub-t">토스트</span><span class="hub-d">데모가 실패를 알리는 자리다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
         </ul>
-        <h3>조리법</h3>
+        <!-- auto:guides — tools/gen_pages.py가 guides.json에서 채운다. 손으로 고치지 않는다. -->
+        <h3>가이드</h3>
         <ul class="hub-list">
-          <li><a href="dialogs.html#build-file"><span class="hub-t">파일 열기·여러 파일·저장·폴더</span><span class="hub-d">이 문서의 발췌와 최소 예의 원래 자리다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-dialogs-file.html"><span class="hub-t">파일 다이얼로그 열기</span><span class="hub-d">OS의 파일 열기·여러 파일·저장 위치·폴더 다이얼로그를 열고 결과를 메시지로 받는다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
         </ul>
+        <!-- /auto:guides -->
         <h3>개념</h3>
         <ul class="hub-list">
           <li><a href="messaging.html"><span class="hub-t">스레드 경계 메시징</span><span class="hub-d">UI thread의 훅이 지은 메시지가 logic thread로 가는 길이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>

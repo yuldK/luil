@@ -17,7 +17,7 @@
   .ck-path li::marker { font-family: var(--font-code); color: var(--accent-ink); }
   .ck-path .who { font-size: var(--fs-xs); color: var(--fg-3); margin-right: 6px; }
 
-  /* 실습: 삼상 체크 — luil 치수: check_row_height 24, check_box_size 14, 스위치 30×16 (논리 픽셀). choices.html의 실습과 같은 스타일이다 */
+  /* 실습: 삼상 체크 — luil 치수: check_row_height 24, check_box_size 14, 스위치 30×16 (논리 픽셀). */
   .lw-body.tri { display: grid; gap: 10px; }
   .cg-tools { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; font-size: var(--fs-xs); color: var(--fg-2); }
   .cg-tools select { font-size: var(--fs-xs); min-height: 26px; max-width: 100%; }
@@ -90,12 +90,14 @@
             <tbody>
               <tr><td>켜고 끄는 옵션 하나. 확인이나 저장을 눌러야 적용되는 폼</td><td><code>check_element</code> (<code>check_style::checkbox</code>)</td><td><a class="xref" href="#usage">이 문서</a></td></tr>
               <tr><td>폴더의 "모두 선택"처럼 일부만 켜진 상태</td><td><code>checkbox</code> + <code>mixed</code> + <code>aggregate_check</code></td><td><a class="xref" href="#usage-mixed">이 문서</a></td></tr>
+              <tr><td>표 안의 칸처럼 라벨이 칸 밖에 있는 체크</td><td><code>label</code>을 비우고 <code>tooltip</code>과 <code>toggle</code>을 함께 준다</td><td><a class="xref" href="#usage-labelless">이 문서</a></td></tr>
               <tr><td>켜고 끄는 즉시 적용되는 설정</td><td><code>check_style::toggle_switch</code></td><td><a class="xref" href="c-toggle-switch.html">토글 스위치</a></td></tr>
               <tr><td>누른 상태가 남는 텍스트 버튼 (서식 툴바의 굵게)</td><td><code>check_style::toggle_button</code></td><td><a class="xref" href="c-toggle-button.html">토글 버튼</a></td></tr>
               <tr><td>여럿을 함께 켜는 알약 줄 (거르기, 서식)</td><td><code>check_style::toggle_chip</code></td><td><a class="xref" href="c-chip.html">칩</a></td></tr>
               <tr><td>낱개로 놓는 배타 선택 칸</td><td><code>check_style::radio</code></td><td><a class="xref" href="c-radio-button.html">라디오 버튼</a></td></tr>
               <tr><td>선택지 여럿 가운데 하나. 세로 라디오 행</td><td><code>choice_group_element</code></td><td><a class="xref" href="c-radio-group.html">라디오 그룹</a></td></tr>
               <tr><td>선택지 여럿 가운데 하나. 가로 세그먼트</td><td><code>choice_group_element</code> + <code>choice_style::toggle</code></td><td><a class="xref" href="c-segmented-control.html">세그먼트 컨트롤</a></td></tr>
+              <tr><td>라이트·시스템·다크, 강조색 고르기</td><td><code>theme_picker_element</code> · <code>accent_picker_element</code></td><td><a class="xref" href="c-theme-picker.html">테마 피커</a> · <a class="xref" href="c-accent-picker.html">강조색 피커</a></td></tr>
               <tr><td>테이블 행 앞의 체크 칸</td><td><code>table_config::check_column</code></td><td><a class="xref" href="c-table.html">테이블</a></td></tr>
               <tr><td>확인 다이얼로그의 "다시 묻지 않기"</td><td><code>message_box_config::check</code></td><td><a class="xref" href="c-message-box.html">메시지 박스</a></td></tr>
             </tbody>
@@ -333,7 +335,7 @@ namespace sample {
             <li>부모의 값은 저장하지 않는다. frame마다 자식에서 다시 모은다.</li>
             <li>손주가 있는 트리라면 자식의 상태를 <code>check_state::mixed</code>로 넘겨도 된다. 하나라도 일부면 부모도 일부다 (<code>check_element_tests.cpp:133</code>).</li>
             <li><code>mixed</code>는 <code>checkbox</code>에만 뜻이 있다. 참이면 <code>checked</code>보다 앞서 가운데 줄로 그리고 보조 기술은 일부 상태로 읽는다.</li>
-            <li>행이 많으면 테이블의 체크 칸(<code>table_config::check_column</code>·<code>check_state_of</code>·<code>toggle_check</code>)이 이미 있다 (<a class="xref" href="c-table.html">테이블</a>). 리스트의 계층 위 집계는 <a class="xref" href="lists.html#build-check">행의 체크 박스</a>에 있다.</li>
+            <li>행이 많으면 테이블의 체크 칸(<code>table_config::check_column</code>·<code>check_state_of</code>·<code>toggle_check</code>)이 이미 있다 (<a class="xref" href="c-table.html">테이블</a>). 리스트의 계층 위 집계는 <a class="xref" href="g-lists-check.html">행마다 체크박스 달기</a>에 있다.</li>
           </ul>
         </div>
 
@@ -535,7 +537,7 @@ TEST_CASE("A check control without a toggle action is not interactive", "[ui][ch
               <tr><td><code>checked</code></td><td>거짓</td><td>앱 상태. 라디오 모양은 접근 정보에 <code>selected</code>로 간다</td></tr>
               <tr><td><code>mixed</code></td><td>거짓</td><td>앱 상태. <code>checkbox</code>만 뜻이 있다. 참이면 <code>checked</code>보다 앞선다. 누름은 그대로 <code>toggle</code>이다</td></tr>
               <tr><td><code>toggle</code></td><td>없음</td><td>없으면 눌리지 않고 Tab 자리도 손 커서도 툴팁도 없다</td></tr>
-              <tr><td><code>tooltip</code></td><td>빈 텍스트</td><td><strong><code>toggle</code>이 있을 때만 걸린다.</strong> 라벨이 비면 이것이 접근 이름이 된다</td></tr>
+              <tr><td><code>tooltip</code></td><td>빈 텍스트</td><td><strong><code>toggle</code>이 있을 때만 걸린다.</strong> 헤더에는 이 필드의 주석이 없어 조건이 적혀 있지 않다 (<code>check_element.cpp:106</code>). 라벨이 비면 이것이 접근 이름이 된다</td></tr>
             </tbody>
           </table>
         </div>
@@ -888,17 +890,21 @@ TEST_CASE("A check control without a toggle action is not interactive", "[ui][ch
           <li><a href="c-message-box.html"><span class="hub-t">메시지 박스</span><span class="hub-d">"다시 묻지 않기" 체크를 대신 짓는다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
           <li><a href="c-button.html"><span class="hub-t">버튼</span><span class="hub-d">누르면 한 번 실행되는 명령이다. 켜짐이 보조 기술에 읽혀야 하면 토글 버튼이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
         </ul>
-        <h3>조리법</h3>
+        <!-- auto:guides — tools/gen_pages.py가 guides.json에서 채운다. 손으로 고치지 않는다. -->
+        <h3>가이드</h3>
         <ul class="hub-list">
-          <li><a href="choices.html#build-checks"><span class="hub-t">체크박스·라디오·스위치 낱개</span><span class="hub-d">같은 element를 <code>style</code>만 바꿔 쓰는 전체 순서다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
-          <li><a href="choices.html#build-mixed"><span class="hub-t">일부 상태를 가진 "모두" 체크</span><span class="hub-d"><code>aggregate_check</code>와 부모를 누를 때의 규칙이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
-          <li><a href="choices.html#build-labelless"><span class="hub-t">라벨이 칸 밖에 있는 체크</span><span class="hub-d">툴팁과 접근 이름을 함께 주는 법이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
-          <li><a href="lists.html#build-check"><span class="hub-t">리스트 행의 체크 박스</span><span class="hub-d">세 상태 집계와 가지 아래 전파를 앱이 하는 법이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
-          <li><a href="table.html#build-check"><span class="hub-t">테이블의 체크 칸</span><span class="hub-d"><code>check_column</code>·<code>check_state_of</code>·<code>toggle_check</code>의 전체 코드다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-choices-checks.html"><span class="hub-t">체크박스·라디오·스위치 만들기</span><span class="hub-d">켜짐을 앱이 들고 체크박스·라디오·스위치로 그린다. 누르면 앱이 그 값을 뒤집는다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-choices-switch.html"><span class="hub-t">즉시 적용 스위치 만들기</span><span class="hub-d">켜는 즉시 효과가 나는 설정을 스위치로 만든다. 스위치와 효과가 앱 상태 하나를 읽는다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-choices-mixed.html"><span class="hub-t">일부 켜짐이 있는 모두 선택 체크 만들기</span><span class="hub-d">자식의 상태를 모아 부모 체크에 일부 켜짐을 그린다. 부모를 눌렀을 때의 규칙은 앱이 정한다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-choices-labelless.html"><span class="hub-t">라벨이 칸 밖에 있는 체크 만들기</span><span class="hub-d">라벨을 비우고 tooltip으로 이름을 줘 컨트롤만 그린다. 테이블 칸처럼 라벨이 밖에 있을 때 쓴다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-choices-chips.html"><span class="hub-t">토글 칩 줄 만들기</span><span class="hub-d">칩마다 따로 켜고 끄는 알약 줄을 만든다. 켜져도 칩의 폭이 변하지 않는다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-lists-check.html"><span class="hub-t">행마다 체크박스 달기</span><span class="hub-d">행마다 체크박스를 단 테이블을 만든다. 폴더의 일부 켜짐은 자식 상태를 모아 앱이 답한다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-table-check.html"><span class="hub-t">테이블 체크 열 만들기</span><span class="hub-d">테이블 열 앞에 체크박스를 세워 행마다 켜고 끈다. 상태는 앱이 답하고 누르면 행 키가 온다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-table-tree.html"><span class="hub-t">트리 테이블 만들기</span><span class="hub-d">폴더 계층을 한 열에서 들여 쓰고 삼각형으로 접고 편다. 같은 열에 폴더의 일부 체크도 둔다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
         </ul>
+        <!-- /auto:guides -->
         <h3>개념</h3>
         <ul class="hub-list">
-          <li><a href="choices.html#concepts"><span class="hub-t">켜짐은 앱이, 누름은 메시지로</span><span class="hub-d">상태의 임자와 한 번의 누름이 지나가는 길이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
           <li><a href="ui-tree.html#s2"><span class="hub-t">element의 정체성은 id다</span><span class="hub-d">owner가 겹치면 생기는 일과 frame 사이에 id가 안정해야 하는 이유다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
           <li><a href="input.html#s7"><span class="hub-t">포커스의 규칙</span><span class="hub-d">Tab 자리, 포커스 그룹, 키가 소비되는 순서다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
           <li><a href="accessibility.html#build-name"><span class="hub-t">접근 이름 붙이기</span><span class="hub-d">라벨이 없는 컨트롤에 이름을 주는 법이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>

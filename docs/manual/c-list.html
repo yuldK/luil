@@ -104,6 +104,20 @@
           </table>
         </div>
         <div class="callout key"><i class="ci" aria-hidden="true">&#xEA61;</i><div><span class="ttl">포커스와 선택은 다르다</span>키보드 포커스는 행에 서고 화살표는 포커스만 옮긴다. 선택은 클릭·Space·Enter가 내는 <code>select</code>를 앱이 받아 <code>selected</code>를 바꿀 때만 바뀐다. 앱이 바꾸지 않으면 누른 행도 고른 것으로 그려지지 않는다.</div></div>
+
+        <h3>클릭 한 번이 지나가는 길</h3>
+        <div class="prose">
+          <p>리스트는 앱이 준 값으로 tree를 짓고, 사용자의 제스처를 앱의 메시지로 바꿔 돌려줄 뿐이다. 행 하나를 누르면 아래 순서로 지나간다. 가상 리스트와 트리 뷰도 같은 길이다.</p>
+          <ol>
+            <li><strong>사용자</strong>가 행을 누르고 같은 자리에서 뗀다.</li>
+            <li><strong>input thread</strong>의 controller가 게시된 tree로 hit test해 그 행의 <code>left_click</code> 액션을 실행한다. 행은 <code>select</code>가 있을 때만 이 액션을 가진다 (<code>list_element.cpp:158-162</code>).</li>
+            <li>액션이 앱이 준 factory(<code>select</code>)를 불러 <code>input_action</code>을 만든다. 보통 <code>make_app_action(intent)</code>로 싼 앱 메시지다 (<code>demo_main.cpp:1189</code>).</li>
+            <li><strong>logic thread</strong>의 <code>handle</code>이 메시지를 받아 고른 키를 고친다.</li>
+            <li>다음 <code>make_frame()</code>이 새 값으로 리스트를 <strong>처음부터 다시 짓는다</strong>. 무엇이 바뀌었는지는 항목 키가 말한다. 그래서 키는 frame 사이에 안정해야 한다.</li>
+            <li>controller가 새 tree를 받으면 사라진 element에 있던 포커스를 거두고, 마지막 포인터 자리로 호버를 다시 찾는다 (<code>ui_interaction.cpp:174-183</code>). <strong>UI thread</strong>가 그린다.</li>
+          </ol>
+          <p>factory가 어느 thread에서 불리는지와 람다를 값으로 캡처해야 하는 까닭은 <a class="xref" href="#events">이벤트</a> 탭에 있다.</p>
+        </div>
       </section>
 
       <section class="sec" id="usage" data-tab="사용 예">
@@ -306,7 +320,7 @@ namespace sample {
             <li>우클릭은 고르지 않는다. 고르지 않은 행을 우클릭했을 때 먼저 고를지는 앱이 <code>handle</code>에서 정한다.</li>
             <li>비활성 행에서는 나지 않는다. 펼침 삼각형 위에서 눌러도 그 행의 메뉴다.</li>
             <li>키보드의 Shift+F10은 포커스 행의 <code>context_menu</code>를 행 가운데 좌표로 낸다.</li>
-            <li>메뉴를 띄우는 쪽은 <a class="xref" href="c-context-menu.html">컨텍스트 메뉴</a>에 있다. 여러 항목을 고른 리스트에서의 규칙은 <a class="xref" href="lists.html#build-menu">행의 컨텍스트 메뉴</a> 조리법이 다룬다.</li>
+            <li>메뉴를 띄우는 쪽은 <a class="xref" href="c-context-menu.html">컨텍스트 메뉴</a>에 있다. 여러 항목을 고른 리스트에서의 규칙은 <a class="xref" href="g-lists-menu.html">리스트 행에 컨텍스트 메뉴 달기</a>가 다룬다.</li>
           </ul>
         </div>
 
@@ -320,7 +334,7 @@ namespace sample {
           <ul>
             <li><code>scroll(delta)</code>가 있어야 스크롤바가 서고 휠을 받는다. <code>scroll_to(offset)</code>는 보조 기술이 스크롤바의 자리를 정할 때 쓰인다. 휠·스크롤바 드래그·트랙 클릭은 모두 <code>scroll(delta)</code>다.</li>
             <li>범위 밖 <code>scroll_offset</code>은 <code>arrange</code>가 다듬고 <code>scroll_offset()</code>으로 되돌려 준다. 앱은 tree를 짓기 전에 <code>clamp_scroll(content_height, viewport_height, offset)</code>으로 같은 값을 맞춰 두는 편이 낫다. 내용 높이는 <code>항목 수 × row_height</code>다.</li>
-            <li>흘릴 것이 있으면 리스트가 스스로 흘리는 창(<code>scroll_source</code>)이 된다. 그래서 앱 정책(<code>interaction_policy</code>)의 <code>on_wheel</code>이 표 없는 <code>route_wheel(tree, event, scroll_delta)</code>를, <code>on_focus_moved</code>가 표 없는 <code>route_reveal(tree, focused)</code>를 부르면 표를 적지 않아도 휠과 포커스 되살리기가 이 리스트로 온다. 정책이 휠을 아무 데도 보내지 않으면 휠은 리스트에 닿지 않는다 (<a class="xref" href="scrolling.html">스크롤</a>).</li>
+            <li>흘릴 것이 있으면 리스트가 스스로 흘리는 창(<code>scroll_source</code>)이 된다. 그래서 앱 정책(<code>interaction_policy</code>)의 <code>on_wheel</code>이 표 없는 <code>route_wheel(tree, event, scroll_delta)</code>를, <code>on_focus_moved</code>가 표 없는 <code>route_reveal(tree, focused)</code>를 부르면 표를 적지 않아도 휠과 포커스 되살리기가 이 리스트로 온다. 정책이 휠을 아무 데도 보내지 않으면 휠은 리스트에 닿지 않는다 (<a class="xref" href="components.html#cat-scroll">스크롤</a>).</li>
           </ul>
         </div>
         <div class="prose small"><p>여러 항목 선택, 두 번 누름, Enter 실행, 여러 항목 드래그 앤 드롭은 <code>list_element</code>에 없다. 필요하면 <a class="xref" href="c-virtual-list.html">가상 리스트</a>를 쓴다.</p></div>
@@ -550,10 +564,11 @@ namespace sample {
               <tr><td>글자</td><td>행의 <code>label</code> 접두를 대소문자 없이 찾아 포커스만 옮긴다. 1초 안에 이어 친 글자는 질의를 잇는다</td></tr>
               <tr><td>Shift+F10</td><td>포커스 행의 <code>context_menu</code> (행 가운데 좌표)</td></tr>
               <tr><td>Ctrl · Alt · Meta와 함께</td><td>리스트의 키가 아니다. 앱 단축키로 흐른다</td></tr>
+              <tr><td>F2 · Delete</td><td>리스트가 다루지 않는다. 이름 바꾸기·지우기는 앱 정책이 키를 받아 정한다</td></tr>
             </tbody>
           </table>
         </div>
-        <div class="prose small"><p>근거: 리스트는 <code>set_focus_group(focus_axis::vertical)</code>과 <code>set_focus_entry</code>(고른 행)를 세운다(<code>list_element.cpp:301-302</code>). 행은 <code>select</code>가 있을 때만 클릭 액션을 가져 Tab 자리가 된다(<code>list_element.cpp:158-162</code>). 화살표·Home/End는 controller의 <code>process_group_key</code>(<code>ui_interaction.cpp:4571-4614</code>), Space·Enter는 포커스 element의 클릭을 실행하는 <code>process_activation_key</code>(<code>ui_interaction.cpp:4319</code>~)다. 펼침 삼각형과 스크롤바는 Tab 자리가 아니어서 ↑↓가 행과 삼각형을 번갈아 지나지 않는다. 포커스 테는 키보드로 옮긴 포커스에만 그린다.</p></div>
+        <div class="prose small"><p>근거: 리스트는 <code>set_focus_group(focus_axis::vertical)</code>과 <code>set_focus_entry</code>(고른 행)를 세운다(<code>list_element.cpp:301-302</code>). 행은 <code>select</code>가 있을 때만 클릭 액션을 가져 Tab 자리가 된다(<code>list_element.cpp:158-162</code>). 화살표·Home/End는 controller의 <code>process_group_key</code>(<code>ui_interaction.cpp:4571-4614</code>), Space·Enter는 포커스 element의 클릭을 실행하는 <code>process_activation_key</code>(<code>ui_interaction.cpp:4319</code>~)다. 펼침 삼각형과 스크롤바는 Tab 자리가 아니어서 ↑↓가 행과 삼각형을 번갈아 지나지 않는다. 리스트에는 키 처리기가 없어 F2·Delete 같은 키는 그룹 키(화살표·Home/End)도 활성 키(Space·Enter)도 아니고 앱으로 흐른다. 포커스 테는 키보드로 옮긴 포커스에만 그린다. tree가 포커스 행 밖에 강조색 2px 선을 1px 띄워 모서리 5px로 두른다 (<code>ui_tree.cpp:711-757</code>).</p></div>
         <div class="code" data-lang="cpp" data-src="tests/list_element_tests.cpp:171-195" data-path="tests/list_element_tests.cpp" data-start="171"><script type="text/plain">
 TEST_CASE("A list is one Tab stop that enters at the selected row", "[ui][list]")
 {
@@ -615,6 +630,7 @@ TEST_CASE("A list is one Tab stop that enters at the selected row", "[ui][list]"
               <tr><td>길게 누르기</td><td>움직이지 않고 600ms면 우클릭 → <code>context_menu</code>. <code>context_menu</code>가 없으면 길게 눌러도 탭이다</td></tr>
               <tr><td>빠른 쓸기</td><td>400ms 안에 세로로 12 논리 픽셀을 넘기면 스크롤이다. 놓으면 관성으로 잇는다</td></tr>
               <tr><td>드래그 (순서 바꾸기)</td><td>스크롤이 될 수 없게 된 뒤에야 선다. 400ms 동안 거의 움직이지 않다가 12 논리 픽셀 넘게 움직인다. 행에 메뉴가 있으면 길게 누르기(600ms)가 차기 전이어야 한다. 흘릴 것이 없는 리스트에서는 바로 드래그다</td></tr>
+              <tr><td>펜 배럴 버튼</td><td>우클릭이다 → <code>context_menu</code></td></tr>
               <tr><td>쓸어서 지우기</td><td>없다</td></tr>
             </tbody>
           </table>
@@ -632,6 +648,7 @@ TEST_CASE("A list is one Tab stop that enters at the selected row", "[ui][list]"
           <ul>
             <li>플랫폼별 기본 행 높이는 없다. 24 논리 픽셀이고 휴대폰 데모도 같은 높이를 쓴다. 터치에 더 큰 행이 필요하면 앱이 <code>row_height</code>를 정한다.</li>
             <li>Android에는 접근성 다리가 없다 (<a class="xref" href="platforms.html">플랫폼과 host</a>). Android host는 길게 누르기·이동 허용치를 시스템 설정으로 덮는다.</li>
+            <li>길게 누르기로 우클릭 액션이 실제로 나갈 때 햅틱을 한 번 낸다(<code>touch_gesture_config::long_press_haptic</code>, <code>ui_interaction.h:204-208</code>). 기본은 끔이고, Android·iOS host는 자기 관례대로 켜서 시작한다(<code>android_app.h:27-29</code>, <code>ios_app.h:23-24</code>). Windows·macOS host는 끈 채다. <code>context_menu</code>가 없는 리스트에서는 길게 눌러도 울리지 않는다.</li>
             <li>위 표와 목록은 코드에서 읽은 동작이다. 각 플랫폼의 화면 읽기 프로그램으로 직접 돌려 확인하지는 않았다.</li>
           </ul>
         </div>
@@ -701,7 +718,7 @@ TEST_CASE("A list is one Tab stop that enters at the selected row", "[ui][list]"
 
         <h3 id="faq">자주 묻는 질문</h3>
         <div class="faq-list">
-          <details class="faq"><summary>여러 항목을 고를 수 있나?</summary><div class="faq-a"><p class="faq-short">없다. <code>list_element</code>는 단일 선택이다.</p><p>Ctrl·Shift로 여러 개를 고르려면 <code>virtual_list_element</code>의 <code>multiple_selection</code>과 <code>selection_model.h</code>를 쓴다 (<a class="xref" href="c-virtual-list.html#usage">가상 리스트의 사용 예</a>). 기준점·범위·뒤집기의 전체 규칙은 <a class="xref" href="lists.html#build-select">단일 선택과 여러 선택</a> 조리법에 있다.</p></div></details>
+          <details class="faq"><summary>여러 항목을 고를 수 있나?</summary><div class="faq-a"><p class="faq-short">없다. <code>list_element</code>는 단일 선택이다.</p><p>Ctrl·Shift로 여러 개를 고르려면 <code>virtual_list_element</code>의 <code>multiple_selection</code>과 <code>selection_model.h</code>를 쓴다 (<a class="xref" href="c-virtual-list.html#usage">가상 리스트의 사용 예</a>). 기준점·범위·뒤집기의 전체 규칙은 <a class="xref" href="g-lists-select.html">단일 선택과 여러 선택 다루기</a>에 있다.</p></div></details>
           <details class="faq"><summary>화살표로 움직이면 선택도 따라오나?</summary><div class="faq-a"><p class="faq-short">따라오지 않는다. 화살표는 포커스만 옮긴다.</p><p>선택은 클릭·Space·Enter의 <code>select</code>로만 바뀐다. 화살표가 곧 선택인 리스트가 필요하면 가상 리스트에서 <code>move</code>를 받을 때 선택도 옮긴다.</p></div></details>
           <details class="faq"><summary>행 높이를 행마다 다르게 할 수 있나?</summary><div class="faq-a"><p class="faq-short">없다. 모든 행이 <code>row_height</code>다.</p><p>항목마다 높이가 다르면 <code>virtual_list_item::height</code>를 쓴다.</p></div></details>
           <details class="faq"><summary>행에 버튼이나 보조 텍스트를 넣을 수 있나?</summary><div class="faq-a"><p class="faq-short">설정으로는 없다. 행은 아이콘과 텍스트 한 줄이다.</p><p>행 내용을 앱이 지으려면 가상 리스트의 <code>build_row</code>를 쓴다. 열이 여럿이면 <a class="xref" href="c-table.html">테이블</a>이다.</p></div></details>
@@ -728,19 +745,24 @@ TEST_CASE("A list is one Tab stop that enters at the selected row", "[ui][list]"
           <li><a href="c-context-menu.html"><span class="hub-t">컨텍스트 메뉴</span><span class="hub-d"><code>context_menu</code> 메시지를 받아 띄우는 메뉴.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
           <li><a href="c-scroll-view.html"><span class="hub-t">스크롤 뷰</span><span class="hub-d">리스트가 안에 품는 흘리는 창과 휠 라우팅.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
         </ul>
-        <h3>조리법</h3>
+        <!-- auto:guides — tools/gen_pages.py가 guides.json에서 채운다. 손으로 고치지 않는다. -->
+        <h3>가이드</h3>
         <ul class="hub-list">
-          <li><a href="lists.html#build-flat"><span class="hub-t">평평한 리스트</span><span class="hub-d">키·이름·아이콘을 넣고 하나를 고르는 순서.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
-          <li><a href="lists.html#build-drag"><span class="hub-t">드래그로 순서 바꾸기와 폴더에 드롭</span><span class="hub-d"><code>reorder</code>와 가상 리스트의 드래그 앤 드롭.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
-          <li><a href="lists.html#build-menu"><span class="hub-t">행의 컨텍스트 메뉴</span><span class="hub-d">우클릭한 행을 먼저 고르는 규칙과 키보드로 메뉴 열기.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
-          <li><a href="lists.html#build-empty"><span class="hub-t">빈 상태</span><span class="hub-d">세 리스트 모두에 빈 상태 설정이 없을 때의 길.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-scrolling-policy.html"><span class="hub-t">정책에 휠과 포커스 되살리기 잇기</span><span class="hub-d">정책의 두 함수로 휠과 Tab을 영역·리스트·테이블에 잇는다. 몸통은 한 줄씩이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-lists-flat.html"><span class="hub-t">평평한 리스트 만들기</span><span class="hub-d">아이콘과 이름이 있는 행을 줄 세운 리스트를 만든다. 고른 행은 앱이 키로 들고 눌렀을 때 메시지로 바꾼다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-lists-tree.html"><span class="hub-t">작은 트리 뷰 만들기</span><span class="hub-d">폴더 몇 개짜리 고정 트리를 리스트에 그린다. 앱이 펼친 키 집합을 들고 보이는 줄만 펴서 넘긴다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-lists-drag.html"><span class="hub-t">리스트에서 드래그로 순서 바꾸기와 폴더에 드롭하기</span><span class="hub-d">리스트 행을 드래그해 순서를 바꾸고 폴더에 드롭한다. 항목을 옮기는 일은 앱이 한다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-lists-menu.html"><span class="hub-t">리스트 행에 컨텍스트 메뉴 달기</span><span class="hub-d">행을 우클릭하면 그 행의 메뉴가 누른 자리에 뜬다. 우클릭한 행을 먼저 고를지는 앱이 정한다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-lists-activate.html"><span class="hub-t">두 번 누름과 Enter로 항목 열기</span><span class="hub-d">행을 두 번 누르거나 Enter를 눌러 같은 열기 메시지를 받는다. 두 문에 같은 메시지를 준다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-lists-large.html"><span class="hub-t">아주 큰 리스트와 트리 만들기</span><span class="hub-d">만 줄이 넘는 로그와 십만 노드 트리를 가상 리스트로 보인다. 모델은 공유해 넘긴다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-lists-empty.html"><span class="hub-t">리스트의 빈 상태 보이기</span><span class="hub-d">항목이 없을 때 안내를 보인다. 안내 줄 하나를 싣거나 리스트 대신 텍스트를 짓는다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
         </ul>
+        <!-- /auto:guides -->
         <h3>개념</h3>
         <ul class="hub-list">
-          <li><a href="lists.html#concepts"><span class="hub-t">값은 앱이, 의도는 리스트가</span><span class="hub-d">클릭 한 번이 메시지가 되어 다음 frame에 돌아오는 길.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
           <li><a href="ui-tree.html#s2"><span class="hub-t">element의 정체성은 id다</span><span class="hub-d">행 키가 frame 사이에 안정해야 하는 이유.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
           <li><a href="input.html#s7"><span class="hub-t">포커스의 규칙</span><span class="hub-d">Tab 자리, 포커스 그룹, 키가 소비되는 순서.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
-          <li><a href="scrolling.html"><span class="hub-t">스크롤</span><span class="hub-d">휠과 포커스 되살리기를 라우팅하는 법.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="components.html#cat-scroll"><span class="hub-t">스크롤</span><span class="hub-d">휠과 포커스 되살리기를 라우팅하는 법.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
           <li><a href="messaging.html"><span class="hub-t">스레드 경계 메시징</span><span class="hub-d">factory가 만든 메시지가 logic thread로 가는 길.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
         </ul>
       </section>

@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="assets/manual.css">
 <script>try{var t=localStorage.getItem("luil-manual:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
 <style>
-  /* 트리 뷰 재현 — luil 치수: 행 24, 들여쓰기 14, 삼각형 16 (논리 픽셀). lists.html의 실습과 같은 스타일이다 */
+  /* 트리 뷰 재현 — luil 치수: 행 24, 들여쓰기 14, 삼각형 16 (논리 픽셀). */
   .tv-grid { display: grid; gap: 14px; }
   @media (min-width: 1180px) { .tv-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; } }
   .tv-side, .tv-panel { display: grid; gap: 10px; min-width: 0; align-content: start; }
@@ -324,7 +324,7 @@
           <p>같은 펼침 메시지가 겹쳐 와도 결과가 같다(멱등). <code>toggle</code>을 쓰면 오래된 frame을 보고 낸 두 번의 클릭이 두 번 뒤집는다. 스크롤 두 메시지의 처리는 평평한 리스트와 같다(<a class="xref" href="c-list.html">평평한 리스트</a>).</p>
           <p>이 앱은 접을 때 고른 키(<code>tree_selected_</code>)를 고치지 않는다. 고른 자식이 든 가지를 접으면 그 행이 사라져 아무것도 고른 것으로 그려지지 않고, 다시 펴면 그 자식이 고른 행으로 다시 선다.</p>
         </div>
-        <div class="callout"><i class="ci" aria-hidden="true">&#xEA74;</i><div><span class="ttl">이 모드에는 ←/→가 없다</span><code>list_element</code>의 트리는 그리기와 삼각형만 트리다. 펼치고 접는 길은 삼각형 클릭과 보조 기술의 Expand·Collapse뿐이다. 키보드로 계층을 다루려면 아래의 <code>virtual_list_element</code>를 쓴다. 더 긴 설명은 <a class="xref" href="lists.html#build-tree">조리법: 작은 트리</a>에 있다.</div></div>
+        <div class="callout"><i class="ci" aria-hidden="true">&#xEA74;</i><div><span class="ttl">이 모드에는 ←/→가 없다</span><code>list_element</code>의 트리는 그리기와 삼각형만 트리다. 펼치고 접는 길은 삼각형 클릭과 보조 기술의 Expand·Collapse뿐이다. 키보드로 계층을 다루려면 아래의 <code>virtual_list_element</code>를 쓴다. 더 긴 설명은 <a class="xref" href="g-lists-tree.html">작은 트리 뷰 만들기</a>에 있다.</div></div>
 
         <h3>큰 트리: flatten_tree로 펴기</h3>
         <div class="prose">
@@ -472,7 +472,7 @@ namespace sample {
             <li>창에 걸치는 구간 찾기는 앞에서부터 높이를 더하는 O(n)이고, 누적 높이 캐시는 아직 없다. 공유로 없어지는 것은 복사 비용이다.</li>
             <li>기본 역할은 <code>list</code>·<code>list_item</code>이다. Tree로 읽히려면 <code>role</code>·<code>row_role</code>을 바꾼다.</li>
           </ul>
-          <p>비용과 계측은 <a class="xref" href="lists.html#build-large">조리법: 아주 큰 리스트와 트리</a>에 있다.</p>
+          <p>비용과 계측은 <a class="xref" href="g-lists-large.html">아주 큰 리스트와 트리 만들기</a>에 있다.</p>
         </div>
 
         <h3>자식을 나중에 채우기</h3>
@@ -520,7 +520,7 @@ namespace sample {
             <li>실패하면 <code>failed</code>로 둔다. 실패 줄은 <strong>활성</strong>이다. 키보드가 그 줄에 서서 Enter(<code>activate</code>)로 다시 시도할 수 있어야 하기 때문이다.</li>
             <li>묻는 중에 접으면 <code>cancel</code>로 요청을 거두고 노드를 <code>unloaded</code>로 돌린다.</li>
           </ol>
-          <p>상태 줄의 키는 <code>노드 키 + U+001F + loading/failed</code>다. 상태 줄만 다르게 그리려면 <code>build_row</code>에서 <code>tree_loading_suffix</code>·<code>tree_failed_suffix</code>로 가린다. 결과를 받는 쪽과 상태 줄을 짓는 쪽까지의 전체 코드는 <a class="xref" href="lists.html#build-lazy">조리법: 지연 로딩</a>에 있다.</p>
+          <p>상태 줄의 키는 <code>노드 키 + U+001F + loading/failed</code>다. 상태 줄만 다르게 그리려면 <code>build_row</code>에서 <code>tree_loading_suffix</code>·<code>tree_failed_suffix</code>로 가린다. 결과를 받는 쪽과 상태 줄을 짓는 쪽까지의 전체 코드는 <a class="xref" href="g-lists-lazy.html">트리 뷰의 자식을 지연 로딩하기</a>에 있다.</p>
         </div>
 
         <h3>거르기와 정렬</h3>
@@ -560,8 +560,8 @@ namespace sample {
         <div class="prose">
           <ul>
             <li><strong>단일 선택.</strong> <code>list_element</code>는 <code>selected</code>와 <code>select</code>다. <code>virtual_list_element</code>는 커서와 선택이 따로다. 화살표가 곧 선택인 트리는 <code>select</code>·<code>move</code>에 같은 메시지를 주고, 화살표로 훑다가 Enter로 고르는 트리는 <code>move</code>에서 커서만 옮긴다.</li>
-            <li><strong>여러 항목 선택.</strong> <code>virtual_list_element</code>에서 <code>multiple_selection</code>을 켜고 <code>selection_model.h</code>의 순수 함수로 다음 선택을 계산한다. 트리라서 달라지는 규칙은 없다. 평탄화한 줄이 곧 모델 순서다 (<a class="xref" href="lists.html#build-select">여러 항목 선택</a>).</li>
-            <li><strong>체크 박스.</strong> 리스트 설정에는 체크 칸이 없다. 행마다 체크 박스를 두려면 테이블의 <code>check_column</code>을 쓴다. 라이브러리는 체크를 위아래로 전파하지 않는다. 폴더의 "일부" 상태는 앱이 자식들의 상태를 <code>aggregate_check</code>로 모아 <code>check_state::mixed</code>로 답한다 (<a class="xref" href="lists.html#build-check">행의 체크 박스</a>).</li>
+            <li><strong>여러 항목 선택.</strong> <code>virtual_list_element</code>에서 <code>multiple_selection</code>을 켜고 <code>selection_model.h</code>의 순수 함수로 다음 선택을 계산한다. 트리라서 달라지는 규칙은 없다. 평탄화한 줄이 곧 모델 순서다 (<a class="xref" href="g-lists-select.html">단일 선택과 여러 선택 다루기</a>).</li>
+            <li><strong>체크 박스.</strong> 리스트 설정에는 체크 칸이 없다. 행마다 체크 박스를 두려면 테이블의 <code>check_column</code>을 쓴다. 라이브러리는 체크를 위아래로 전파하지 않는다. 폴더의 "일부" 상태는 앱이 자식들의 상태를 <code>aggregate_check</code>로 모아 <code>check_state::mixed</code>로 답한다 (<a class="xref" href="g-lists-check.html">행마다 체크박스 달기</a>).</li>
           </ul>
         </div>
       </section>
@@ -1132,8 +1132,8 @@ TEST_CASE("Rows report their expansion and expand through assistive technology",
           <details class="faq"><summary>스크린 리더가 Tree로 읽게 하려면?</summary><div class="faq-a"><p class="faq-short"><code>virtual_list_element</code>에서 <code>role = access_role::tree</code>, <code>row_role = access_role::tree_item</code>을 준다.</p><p>Windows는 Tree / TreeItem이 되고 Level은 모델의 깊이에서 난다. macOS는 AXOutline이 되지만 평탄화한 행의 AXDisclosureLevel은 0이다. <code>list_element</code>로는 할 수 없다.</p></div></details>
           <details class="faq"><summary>노드가 10만 개면?</summary><div class="faq-a"><p class="faq-short"><code>virtual_list_element</code>를 쓰고 줄은 <code>shared_items</code>로 공유해 넘긴다.</p><p>tree에 서는 것은 창에 걸치는 행과 커서 행, 창 밖의 고른 행(64개까지)뿐이다. 펼침이나 모델이 바뀔 때만 <code>flatten_tree</code>를 다시 부른다. 걸치는 구간 계산은 여전히 frame마다 O(n) 더하기다.</p></div></details>
           <details class="faq"><summary><code>flatten_tree</code>를 <code>list_element</code>에도 쓸 수 있나?</summary><div class="faq-a"><p class="faq-short">바로는 안 된다. <code>flatten_tree</code>의 줄은 <code>virtual_list_item</code>을 담고, <code>list_element</code>는 <code>list_item</code>을 받는다.</p><p>두 형식 모두 <code>key</code>·<code>label</code>·<code>depth</code>·<code>expansion</code>·<code>enabled</code>가 있으므로 앱이 옮겨 담으면 된다. 다만 상태 줄(불러오는 중·실패)을 다르게 그리는 <code>build_row</code>는 <code>list_element</code>에 없다.</p></div></details>
-          <details class="faq"><summary>행에 체크 박스를 두고 폴더를 "일부"로 보일 수 있나?</summary><div class="faq-a"><p class="faq-short">리스트 설정에는 없다. 테이블의 <code>check_column</code>·<code>check_state_of</code>·<code>toggle_check</code>를 쓴다.</p><p>폴더의 일부 상태는 앱이 <code>aggregate_check</code>로 계산해 <code>check_state::mixed</code>로 답한다. 가지를 누르면 자식 전부를 바꾸는 전파도 앱이 한다 (<a class="xref" href="lists.html#build-check">행의 체크 박스</a>).</p></div></details>
-          <details class="faq"><summary>드래그해서 옮길 때 "앞에/뒤에/안에"는?</summary><div class="faq-a"><p class="faq-short">라이브러리는 구분하지 않는다. 드롭할 자리는 언제나 행 전체다.</p><p><code>list_element</code>의 <code>reorder</code>는 평평한 리스트에서만 뜻이 하나다. 트리에서는 <code>virtual_list_element</code>의 <code>drag</code>·<code>accepts_drop</code>·<code>drop</code>으로 폴더 행에 드롭받고, 뜻은 앱이 정한다 (<a class="xref" href="lists.html#build-drag">드래그</a>).</p></div></details>
+          <details class="faq"><summary>행에 체크 박스를 두고 폴더를 "일부"로 보일 수 있나?</summary><div class="faq-a"><p class="faq-short">리스트 설정에는 없다. 테이블의 <code>check_column</code>·<code>check_state_of</code>·<code>toggle_check</code>를 쓴다.</p><p>폴더의 일부 상태는 앱이 <code>aggregate_check</code>로 계산해 <code>check_state::mixed</code>로 답한다. 가지를 누르면 자식 전부를 바꾸는 전파도 앱이 한다 (<a class="xref" href="g-lists-check.html">행마다 체크박스 달기</a>).</p></div></details>
+          <details class="faq"><summary>드래그해서 옮길 때 "앞에/뒤에/안에"는?</summary><div class="faq-a"><p class="faq-short">라이브러리는 구분하지 않는다. 드롭할 자리는 언제나 행 전체다.</p><p><code>list_element</code>의 <code>reorder</code>는 평평한 리스트에서만 뜻이 하나다. 트리에서는 <code>virtual_list_element</code>의 <code>drag</code>·<code>accepts_drop</code>·<code>drop</code>으로 폴더 행에 드롭받고, 뜻은 앱이 정한다 (<a class="xref" href="g-lists-drag.html">리스트에서 드래그로 순서 바꾸기와 폴더에 드롭하기</a>).</p></div></details>
           <details class="faq"><summary>들여쓰기 폭을 바꿀 수 있나?</summary><div class="faq-a"><p class="faq-short">설정으로는 안 된다. 깊이 한 칸은 <code>list_indent_step</code>(14 논리 픽셀), 삼각형 자리는 <code>list_expander_width</code>(16 논리 픽셀) 상수다.</p></div></details>
         </div>
       </section>
@@ -1147,19 +1147,24 @@ TEST_CASE("Rows report their expansion and expand through assistive technology",
         <ul class="hub-list">
           <li><a href="c-list.html"><span class="hub-t">리스트</span><span class="hub-d">계층 없이 키·이름·아이콘을 넣고 하나를 고르는 리스트다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
           <li><a href="c-virtual-list.html"><span class="hub-t">가상 리스트</span><span class="hub-d">큰 트리가 서는 바탕이다. 창에 걸치는 행만 짓는다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
-          <li><a href="lists.html#build-select"><span class="hub-t">단일 선택과 여러 선택</span><span class="hub-d">기준점·범위·뒤집기의 전체 규칙과 <code>selection_model.h</code> 함수다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
-          <li><a href="lists.html#build-drag"><span class="hub-t">드래그로 순서 바꾸기와 폴더에 드롭하기</span><span class="hub-d"><code>reorder</code>와 <code>drag</code>·<code>accepts_drop</code>·<code>drop</code>이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-lists-select.html"><span class="hub-t">단일 선택과 여러 선택</span><span class="hub-d">기준점·범위·뒤집기의 전체 규칙과 <code>selection_model.h</code> 함수다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-lists-drag.html"><span class="hub-t">드래그로 순서 바꾸기와 폴더에 드롭하기</span><span class="hub-d"><code>reorder</code>와 <code>drag</code>·<code>accepts_drop</code>·<code>drop</code>이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
           <li><a href="c-context-menu.html"><span class="hub-t">컨텍스트 메뉴</span><span class="hub-d">우클릭·길게 누르기로 행의 메뉴를 여는 법이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
           <li><a href="c-grouped-list.html"><span class="hub-t">그룹 리스트</span><span class="hub-d">계층 대신 한 단계 그룹이 필요할 때다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
           <li><a href="c-tree-table.html"><span class="hub-t">트리 테이블</span><span class="hub-d">열이 여럿인 계층. 같은 가상 리스트 위에 선다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
         </ul>
-        <h3>조리법</h3>
+        <!-- auto:guides — tools/gen_pages.py가 guides.json에서 채운다. 손으로 고치지 않는다. -->
+        <h3>가이드</h3>
         <ul class="hub-list">
-          <li><a href="lists.html#build-tree"><span class="hub-t">트리 뷰 (작은 트리)</span><span class="hub-d"><code>list_element</code>로 고정 트리를 만드는 전체 순서다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
-          <li><a href="lists.html#build-lazy"><span class="hub-t">트리 뷰 (지연 로딩, ←/→ 키)</span><span class="hub-d">불러오는 중 줄과 실패 줄, 다시 시도까지의 전체 코드다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
-          <li><a href="lists.html#build-large"><span class="hub-t">아주 큰 리스트와 트리</span><span class="hub-d">공유 모델의 비용과 한계다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
-          <li><a href="lists.html#build-check"><span class="hub-t">행의 체크 박스</span><span class="hub-d">세 상태 집계와 가지 아래 전파를 앱이 하는 법이다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-lists-tree.html"><span class="hub-t">작은 트리 뷰 만들기</span><span class="hub-d">폴더 몇 개짜리 고정 트리를 리스트에 그린다. 앱이 펼친 키 집합을 들고 보이는 줄만 펴서 넘긴다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-lists-lazy.html"><span class="hub-t">트리 뷰의 자식을 지연 로딩하기</span><span class="hub-d">펼칠 때 자식을 불러오는 트리를 가상 리스트로 만든다. 불러오는 중·실패 줄과 ←/→ 키가 서고 늦은 결과는 버려진다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
+          <li><a href="g-lists-large.html"><span class="hub-t">아주 큰 리스트와 트리 만들기</span><span class="hub-d">만 줄이 넘는 로그와 십만 노드 트리를 가상 리스트로 보인다. 모델은 공유해 넘긴다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
         </ul>
+        <!-- /auto:guides -->
+        <h3>함께 볼 것</h3>
+        <div class="prose"><ul>
+          <li><a class="xref" href="g-lists-check.html">행마다 체크박스 달기</a></li>
+        </ul></div>
         <h3>개념</h3>
         <ul class="hub-list">
           <li><a href="ui-tree.html#s2"><span class="hub-t">element의 정체성은 id다</span><span class="hub-d">행 키가 frame 사이에 안정해야 하는 이유다.</span><i class="ci" aria-hidden="true">&#xEA9C;</i></a></li>
