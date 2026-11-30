@@ -101,7 +101,7 @@
 - `.github/workflows/manual-pages.yml`이 설명서 가지(`manual`)에 `docs/manual/**`나 이 파일이 바뀌어 push되면 `docs/manual/`에서 `tools/`와 `*.md`를 뺀 471개(24MB)를 그대로 Pages에 올린다. 빌드는 없다. 주소는 https://yuldk.github.io/luil/ 이 된다.
 - 사용자가 할 일: 이 가지를 push하고, Settings → Pages의 Source를 "GitHub Actions"로 두고, Settings → Environments → github-pages의 Deployment branches에 이 가지를 더한다(기본으로 기본 가지만 받는다). 손으로 돌리기(workflow_dispatch)는 기본 가지에 없는 워크플로라 단추가 생기지 않으므로 넣지 않았다.
 - 가지 이름을 바꾸면 워크플로의 `branches`도 같이 고친다.
-- 액션 판은 2026-12-01에 확인한 최신 메이저다(checkout v7, configure-pages v6, upload-pages-artifact v5, deploy-pages v5). 워크플로는 아직 GitHub에서 돌려 보지 않았다. YAML 구문과 올릴 파일 목록(절대 경로 링크 없음)만 로컬에서 확인했다.
+- 액션 판은 2026-12-01에 확인한 최신 메이저다(checkout v7, configure-pages v6, upload-pages-artifact v5, deploy-pages v5). 2026-12-01 사용자가 Pages를 켜고 첫 실행(run 46473136443)을 다시 돌려 배포에 성공했다(23초). https://yuldk.github.io/luil/ 에서 상세 문서의 #자리, 구문 강조, 미리보기, 웹 폰트가 모두 되는 것을 브라우저로 확인했다. `*.md`는 올라가지 않는다(404).
 
 ## 3. 도구
 
