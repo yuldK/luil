@@ -1,0 +1,52 @@
+# luil 설명서(docs/manual)를 GitHub Pages에 올린다. 주소는 https://yuldk.github.io/luil/ 이다.
+#
+# 처음 한 번: 저장소 Settings → Pages → Build and deployment의 Source를 "GitHub Actions"로 둔다.
+# 설명서는 상대 경로만 쓰는 정적 HTML이라 빌드 없이 그대로 올린다. 작성 도구(tools/)와 인계·발견 문서(*.md)는 뺀다.
+# github-pages 환경은 기본으로 기본 가지(main)에서만 배포를 받는다. 다른 가지에서 손으로 돌리려면
+# Settings → Environments → github-pages에서 그 가지를 허용한다.
+name: manual-pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "docs/manual/**"
+      - ".github/workflows/manual-pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# 배포가 겹치면 앞의 것을 끝까지 두고 다음 것을 기다리게 한다.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: docs/manual
+
+      - name: 올릴 폴더 만들기
+        run: |
+          mkdir _site
+          rsync -a --exclude 'tools/' --exclude '*.md' docs/manual/ _site/
+          test -f _site/index.html
+          echo "파일 $(find _site -type f | wc -l)개, $(du -sh _site | cut -f1)"
+
+      - uses: actions/configure-pages@v6
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+      - id: deploy
+        uses: actions/deploy-pages@v5

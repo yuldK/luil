@@ -92,6 +92,14 @@
 - 구문 강조는 `--hljs`로 준 highlight.js 묶음을 함께 싣는다. 이번에는 `~/work/cyella/assets/diff-viewer/vendor/highlight.min.js`(11.11.1, cpp·cmake·powershell 포함)를 썼다. Google Fonts는 빼서 대체 폰트로 보인다. kotlin 예제 하나는 강조 없이 보인다.
 - 다시 올리는 법: `python3 docs/manual/tools/make_embed.py ~/.lusain-homepage/posts/2026/2026-12-01-luil-manual/manual --hljs <highlight.min.js>` 다음 `node <homepage-post>/scripts/homepage-post.mjs post <그 글의 index.md> --json`. 같은 slug라 같은 글을 고친다.
 - 확인한 것: 로컬 정적 서버에서(최상위 창, sandbox 아님) 홈·카탈로그·상세가 그려지고, 링크 이동, `#자리`(탭 선택과 스크롤), 뒤로·앞으로, 주소의 쿼리 유지, 미리보기, 구문 강조가 된다. **확인하지 못한 것:** 출처 없는 sandbox에서의 동작(localStorage 대체물, pushState·reload). 앱의 브라우저 창이 sandbox 문서를 열지 않았고, 홈페이지 검토 화면은 로그인이 필요했다.
+- 사용자가 초안을 보고 "임배드로는 한계가 있네"라고 했다. 그래서 GitHub Pages로 옮긴다(§2.6). 홈페이지 글은 초안으로 남아 있고, 어떻게 할지(지우기, Pages 링크 글로 바꾸기)는 사용자가 정한다.
+
+### 2.6 GitHub Pages
+
+- 사용자의 말: ("GitHub wiki 같은 걸로 올릴 수 있을까?"에 Wiki는 스크립트가 빠져 맞지 않고 Pages가 맞다고 답한 뒤) "응, 만들어"
+- `.github/workflows/manual-pages.yml`이 `main`에 `docs/manual/**`가 바뀌어 push되면(또는 손으로 돌리면) `docs/manual/`에서 `tools/`와 `*.md`를 뺀 471개(24MB)를 그대로 Pages에 올린다. 빌드는 없다. 주소는 https://yuldk.github.io/luil/ 이 된다.
+- 사용자가 할 일: 이 가지를 `main`에 합쳐 push하고, Settings → Pages의 Source를 "GitHub Actions"로 둔다. github-pages 환경은 기본으로 `main`만 배포를 받는다.
+- 액션 판은 2026-12-01에 확인한 최신 메이저다(checkout v7, configure-pages v6, upload-pages-artifact v5, deploy-pages v5). 워크플로는 아직 GitHub에서 돌려 보지 않았다. YAML 구문과 올릴 파일 목록(절대 경로 링크 없음)만 로컬에서 확인했다.
 
 ## 3. 도구
 
