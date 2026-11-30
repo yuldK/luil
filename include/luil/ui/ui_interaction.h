@@ -436,7 +436,7 @@ namespace luil {
     // raw input을 tree로 hit test해 액션과 interaction snapshot으로 바꾸는 상태 기계다.
     // input thread가 소유하는 입력 정규화 상태다.
     // 시각은 이벤트에 담긴 timestamp만 사용하므로 test가 결정적이다.
-    // policy는 nullptr일 수 있고, 그 경우 텍스트 입력·휠·키 라우팅이 전부 꺼진다.
+    // policy는 nullptr일 수 있다. 그 경우 텍스트 입력과 앱 정책의 키 처리는 꺼지고, 휠은 표 없는 `route_wheel`이 맡는다.
     //
     // 포인터 이벤트는 surface 표식으로 어느 tree에 hit할지 고른다.
     // 키·문자는 OS 초점을 가진 창(주 또는 보조)이 보낸다 — popup만 초점을 받지 않아

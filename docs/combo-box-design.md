@@ -22,7 +22,7 @@ Home·End(Shift 포함)는 열려 있어도 글 칸의 caret을 옮긴다. 편�
 열린 콤보(`open`이 참이고 `set_open`이 있다)는 root에 `set_focus_leave_action`을 달아, 키보드 초점이 콤보의 가지를
 떠나면 `set_open(false)`를 보낸다. Tab·Shift+Tab·보조 기술의 초점 이동은 플랫폼의 popup 닫힘(`pointer_press_outside`)에
 오지 않아, 이전에는 후보 popup이 떠 있는 채 ↑↓·Enter가 새 칸으로 가고 행만 눌렸다. 초점은 입력 칸(`:input`)에 서지만
-훅은 root에 있어 칸에 선 초점이 떠나는 것을 받는다. 칸 안의 부품(펼침 단추)을 눌러도 초점은 칸에 남아 떠남이 아니다. 창의 비활성화(Alt+Tab)는 떠남이 아니라 popup이 남는다.
+훅은 root에 있어 칸에 선 초점이 떠나는 것을 받는다. 칸 안의 부품(펼침 단추)을 눌러도 초점은 칸에 남아 떠남이 아니다. 창의 비활성화(Alt+Tab)는 초점의 떠남이 아니라 이 훅은 서지 않는다. 그래도 후보는 닫힌다 — 활성 바뀜은 플랫폼 popup 닫힘(`activation_changed`)으로 오고 후보 popup의 `dismiss`는 계기를 가리지 않는다.
 주 창의 다른 자리를 누르면 플랫폼 닫힘과 이 훅이 함께 와 `set_open(false)`가 두 번 올 수 있다. 목표 상태를 나르는
 메시지라 거듭 와도 결과가 같다. 닫힌 콤보는 훅을 달지 않는다. 계약은 [keyboard-focus-design.md](keyboard-focus-design.md)의
 "초점이 가지를 떠날 때"에 있다.
