@@ -216,9 +216,9 @@ namespace demo {
         }
         if (const auto* const select { message.get<log_select_intent>() }; select != nullptr)
         {
-            // 고르는 것이 커서도 함께 옮긴다. 목록은 누름에 `select`만 내므로,
-            // 여기서 커서를 두고 오면 다음 화살표가 아까 서 있던 자리에서 이어져
-            // 방금 누른 줄에서 달아난다.
+            // 고르는 것이 커서도 함께 옮긴다. 누름은 `select`와 커서 메시지(`move`)를 함께 내지만,
+            // 고르기만 오는 길에서도 커서를 두고 오지 않게 여기서도 맞춘다 — 두고 오면 다음 화살표가
+            // 아까 서 있던 자리에서 이어져 방금 고른 줄에서 달아난다.
             log_selected_ = select->key;
             log_cursor_ = select->key;
             return true;

@@ -1,6 +1,6 @@
 # 작업 표시줄 점프 목록
 
-작업 표시줄 단추를 오른쪽 클릭하면 서는 점프 목록에 앱이 작업(task)을 싣는 길이다. 작업 하나는 "이 실행 파일을 이 인자로 띄운다"는 셸 링크다. 앱이 떠 있으면 새로 뜬 프로세스가 [인자 넘기기](single-instance-args-design.md)의 `single_instance::send_to_primary`로 첫째에 인자를 넘기고 끝난다. 앱은 `ui_frame::taskbar`의 새 칸 `jump_list`에 지금 바라는 목록을 싣고, UI thread가 바뀌었을 때만 `ICustomDestinationList`로 다시 짓는다. Win32 전용이고 Android는 `unsupported`다(받고 무시한다). 공개 형식은 [taskbar.h](../include/luil/app/taskbar.h)의 `taskbar_jump_task`·`taskbar_jump_list`·`taskbar_request::jump_list`와 [win32_window.h](../include/luil/win32/win32_window.h)의 `jump_list_report`·`window_delegate::make_jump_list_message`다.
+작업 표시줄 단추를 오른쪽 클릭하면 서는 점프 목록에 앱이 작업(task)을 싣는 길이다. 작업 하나는 "이 실행 파일을 이 인자로 띄운다"는 셸 링크다. 앱이 떠 있으면 새로 뜬 프로세스가 [인자 넘기기](single-instance-args-design.md)의 `single_instance::send_to_primary`로 첫째에 인자를 넘기고 끝난다. 앱은 `ui_frame::taskbar`의 새 칸 `jump_list`에 지금 바라는 목록을 싣고, UI thread가 바뀌었을 때만 `ICustomDestinationList`로 다시 짓는다. Win32와 macOS(Dock 메뉴, 아래 "macOS" 절)가 하고 Android·iOS는 `unsupported`다(받고 무시한다). 공개 형식은 [taskbar.h](../include/luil/app/taskbar.h)의 `taskbar_jump_task`·`taskbar_jump_list`·`taskbar_request::jump_list`와 [win32_window.h](../include/luil/win32/win32_window.h)의 `jump_list_report`·`window_delegate::make_jump_list_message`다.
 
 이 노드는 [인자 넘기기](single-instance-args-design.md) 결정 8의 길 a(2026-11-02 승인)다. [작업 표시줄](taskbar-design.md)이 "점프 목록" 약속과 범위 밖에서 G7과 앱 식별 뒤로 미룬 일이다. G7은 인자 넘기기로, 앱 식별은 [OS 알림](os-notification-design.md)의 `window_config::identity`로 섰다. 이 노드가 R1 파일 `taskbar.h`·`taskbar_sync`를 다시 연다.
 

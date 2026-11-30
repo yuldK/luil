@@ -1,6 +1,6 @@
 # 전역 단축키
 
-앱이 뒤에 있거나 창이 최소화·숨김이어도 받는 키 조합을 OS에 걸고, 눌림을 앱에 돌려주고, 못 걸었을 때 까닭을 알려 주는 길이다. 앱은 `ui_frame::hotkeys`에 지금 바라는 단축키 목록을 싣고, UI thread가 바뀐 것만 `RegisterHotKey`·`UnregisterHotKey`로 옮긴다. 조합은 앱 안 단축키와 같은 `key_chord`다. Win32 전용이고 Android는 unsupported다(받고 무시한다). 공개 형식은 새 헤더 `include/luil/app/global_hotkey.h`의 `global_hotkey`, `ui_frame::hotkeys`, `ui_platform_capabilities::global_hotkeys`, Win32의 `hotkey_status`·`hotkey_report`·`window_delegate::make_hotkey_message`다.
+앱이 뒤에 있거나 창이 최소화·숨김이어도 받는 키 조합을 OS에 걸고, 눌림을 앱에 돌려주고, 못 걸었을 때 까닭을 알려 주는 길이다. 앱은 `ui_frame::hotkeys`에 지금 바라는 단축키 목록을 싣고, UI thread가 바뀐 것만 `RegisterHotKey`·`UnregisterHotKey`로 옮긴다. 조합은 앱 안 단축키와 같은 `key_chord`다. Win32와 macOS가 하고 Android·iOS는 unsupported다(받고 무시한다). 공개 형식은 새 헤더 `include/luil/app/global_hotkey.h`의 `global_hotkey`, `ui_frame::hotkeys`, `ui_platform_capabilities::global_hotkeys`, Win32의 `hotkey_status`·`hotkey_report`·`window_delegate::make_hotkey_message`다.
 
 이 노드는 [알림 영역 아이콘](tray-icon-design.md)과 같은 줄에서 같은 주 창과 같은 꼬리 자리를 이어 쓴다. [작업 표시줄](taskbar-design.md)이 hotkey 몫으로 남긴 "`WM_HOTKEY`는 번호표에 넣지 않는다"(196줄)와 [실행 취소](undo-stack-design.md)가 R3로 미룬 "`key_chord`에 칸을 더할지"(185·226줄)를 이 문서가 닫는다.
 
@@ -196,6 +196,12 @@ namespace luil::win32 {
 - 주 창이 `hotkey_host` 하나(`hotkeys_`)를 쥐고 창을 만들 때 주 창 `HWND`와 OS 호출을 넘긴다. 거는 일은 `host_`가 선 뒤 frame이 올 때 한다. `RegisterHotKey`는 `user32`라 새로 링크할 것이 없다. 능력 플래그는 `publish_platform()`에 한 줄이고, 그 함수의 "이미 같으면 돌아간다" 조건에도 항을 더했다. 늘 참이다(`clipboard_image_copy`와 같다).
 - 레이어드 표시와 Direct3D 합성 주 창도 같다. 등록은 창 표면과 무관하다.
 - 알려진 한계(사람 확인): 관리자 권한 창이 앞일 때 낮은 권한 앱의 조합은 UIPI로 오지 않는다. 잠금 화면·UAC 보안 데스크톱·다른 세션에서는 오지 않는다. 다른 프로그램이 먼저 건 조합은 못 건다. 저수준 키 훅을 쓰는 프로그램이 먼저 가져갈 수 있다.
+
+### macOS
+
+- `RegisterEventHotKey`로 걸고 앱 event target의 `kEventHotKeyPressed`로 받는다 ([hotkey_macos.h](../src/macos/hotkey_macos.h)). 손쉬운 사용 권한이 들지 않는다. 어떤 호출을 할지는 Win32와 같은 core의 `hotkey_sync`가 고른다.
+- 조합은 Windows 식으로 옮긴다. Ctrl이 Command, Alt가 Option이다. 미리 거르는 조합(`reserved`)은 Windows의 표 그대로이고, macOS가 따로 쥔 조합(Command+Tab 등)은 Carbon이 `conflict`로 답한다.
+- 보고는 앱 delegate가 `win32::window_delegate`를 구현했을 때만 닿는다.
 
 ### Android
 
