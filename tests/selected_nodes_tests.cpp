@@ -494,6 +494,15 @@ TEST_CASE("dock: an element wires tab select, group edge drop, tab-bar drop, and
             , { 0.5f, 0.05f, luil::dock_placement::top }
             , { 0.5f, 0.95f, luil::dock_placement::bottom }
             , { 0.5f, 0.5f, luil::dock_placement::center }
+            // 경계는 가장 가까운 가장자리에서 25%다. 그 안쪽 바로 앞뒤로 판정이 갈린다.
+            , { 0.2f, 0.5f, luil::dock_placement::left }
+            , { 0.3f, 0.5f, luil::dock_placement::center }
+            , { 0.8f, 0.5f, luil::dock_placement::right }
+            , { 0.7f, 0.5f, luil::dock_placement::center }
+            , { 0.5f, 0.2f, luil::dock_placement::top }
+            , { 0.5f, 0.3f, luil::dock_placement::center }
+            , { 0.5f, 0.8f, luil::dock_placement::bottom }
+            , { 0.5f, 0.7f, luil::dock_placement::center }
         };
         for (const auto& p : probes)
         {
