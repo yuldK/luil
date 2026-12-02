@@ -1409,6 +1409,7 @@ namespace luil::macos {
                     .clipboard_image_copy = true,
                     .tray = true,
                     .global_hotkeys = true,
+                    .tray_text = true,
                 },
             });
             set_font_fallback(&font_resolver_);

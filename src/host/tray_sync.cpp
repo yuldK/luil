@@ -19,18 +19,41 @@ namespace luil {
         return icon.icon;
     }
 
+    void tray_sync::fill_label(tray_call& call, const tray_icon& wanted) const
+    {
+        if (text_ == false)
+            return;
+        call.label = true;
+        call.title = wanted.text;
+        // 빈 글에는 꼴이 없다. 꼴만 바뀌어도 그림만 보이는 항목은 그대로다.
+        call.layout = wanted.text.empty() ? tray_text_layout::beside_icon : wanted.text_layout;
+        call.accessibility_name = wanted.accessibility_name;
+    }
+
+    bool tray_sync::label_differs(const tray_call& call) const noexcept
+    {
+        return applied_title_ != call.title
+            || applied_layout_ != call.layout
+            || applied_accessibility_ != call.accessibility_name
+        ;
+    }
+
     void tray_sync::record(const tray_call& call)
     {
         applied_image_ = call.image;
         applied_size_ = call.icon_size;
         applied_text_ = call.text;
+        applied_title_ = call.title;
+        applied_layout_ = call.layout;
+        applied_accessibility_ = call.accessibility_name;
     }
 
-    bool tray_sync::differs(const ui_image& image, const int size, const std::u8string& text) const noexcept
+    bool tray_sync::differs(const tray_call& call) const noexcept
     {
-        return same_image(applied_image_, image) == false
-            || applied_size_ != size
-            || applied_text_ != text
+        return same_image(applied_image_, call.image) == false
+            || applied_size_ != call.icon_size
+            || applied_text_ != call.text
+            || label_differs(call)
         ;
     }
 
@@ -60,12 +83,13 @@ namespace luil {
             , .icon_size = appearance.icon_size
             , .text = wanted->tooltip
         };
+        fill_label(call, *wanted);
         switch (phase_)
         {
         case phase::absent:
             break;
         case phase::waiting_change:
-            if (differs(call.image, call.icon_size, call.text) == false)
+            if (differs(call) == false)
                 return std::nullopt;
             break;
         case phase::waiting_restart:
@@ -78,11 +102,13 @@ namespace luil {
         case phase::present: {
             const bool icon { same_image(applied_image_, call.image) == false || applied_size_ != call.icon_size };
             const bool tooltip { applied_text_ != call.text };
-            if (icon == false && tooltip == false)
+            const bool label { call.label && label_differs(call) };
+            if (icon == false && tooltip == false && label == false)
                 return std::nullopt;
             call.kind = tray_call_kind::modify;
             call.icon = icon;
             call.tooltip = tooltip;
+            call.label = label;
             record(call);
             return call;
         }
@@ -137,6 +163,9 @@ namespace luil {
         applied_image_ = {};
         applied_size_ = 0;
         applied_text_.clear();
+        applied_title_.clear();
+        applied_layout_ = tray_text_layout::beside_icon;
+        applied_accessibility_.clear();
     }
 
     bool tray_sync::added() const noexcept

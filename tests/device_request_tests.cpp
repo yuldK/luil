@@ -44,6 +44,7 @@ TEST_CASE("A platform does no device requests unless its host says it can", "[ui
     REQUIRE(luil::current_ui_platform().capabilities.notifications == false);
     REQUIRE(luil::current_ui_platform().capabilities.tray == false);
     REQUIRE(luil::current_ui_platform().capabilities.global_hotkeys == false);
+    REQUIRE(luil::current_ui_platform().capabilities.tray_text == false);
 
     const luil::ui_platform mobile {
         .form_factor = luil::ui_form_factor::mobile,

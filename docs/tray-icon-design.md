@@ -43,8 +43,14 @@ namespace luil {
         ui_image light_icon {};
         // 고대비에서 쓸 그림이다. 비면 위 규칙을 따른다.
         ui_image high_contrast_icon {};
-        // 툴팁이자 보조 기술이 읽는 이름이다. 비면 창 제목이다. 127 UTF-16 코드 단위에서 자른다.
+        // 툴팁이다. 비면 창 제목(macOS는 앱 이름)이다. 127 UTF-16 코드 단위에서 자른다 (Win32).
         std::u8string tooltip {};
+        // 그림과 함께 보이는 글이다. 비면 그림만 보인다. `capabilities::tray_text`가 거짓이면 무시한다 (결정 11).
+        std::u8string text {};
+        // 글을 그림 옆에 둘지(`beside_icon`) 글만 둘지(`text_only`)다. 글이 비면 무시한다.
+        tray_text_layout text_layout { tray_text_layout::beside_icon };
+        // 보조 기술이 읽는 이름이다. 비면 `tooltip` → `text` → 앱 이름이다. Win32는 쓰지 않는다 (셸이 툴팁을 읽는다).
+        std::u8string accessibility_name {};
         // 오른쪽 클릭 메뉴다. 있으면 라이브러리가 띄우고 고른 키를 `menu->select`로 낸다. 비면 `context` 사건이 온다.
         std::optional<menu_config> menu {};
         // 사건이다. UI thread에서 그 순간의 frame 것을 부른다. 비면 사건을 버린다.
@@ -53,6 +59,7 @@ namespace luil {
 
     // ui_frame 끝:  std::optional<tray_icon> tray {};          비면 아이콘이 없다 (기본)
     // ui_platform_capabilities 끝:  bool tray { false };      Win32에서 셸에 낼 수 있으면 참
+    //                              bool tray_text { false }; 글과 따로 선 보조 기술 이름을 하면 참 (macOS)
 }
 ```
 
@@ -85,7 +92,7 @@ namespace luil::win32 {
 
 ## 규칙
 
-**선언 모델.** [작업 표시줄](taskbar-design.md)과 같다. 앱은 frame마다 지금 바라는 아이콘을 싣는다. UI thread는 `snapshot_wake_message`에서 `synchronize_taskbar()` 다음에 마지막으로 적용한 것과 견주어 바뀐 것만 보낸다. 툴팁은 값, 그림은 `ui_image::backing()` 포인터로 견준다. 메뉴와 `activate`는 견주지 않는다. 사건이 올 때 그 순간의 frame에서 읽는다.
+**선언 모델.** [작업 표시줄](taskbar-design.md)과 같다. 앱은 frame마다 지금 바라는 아이콘을 싣는다. UI thread는 `snapshot_wake_message`에서 `synchronize_taskbar()` 다음에 마지막으로 적용한 것과 견주어 바뀐 것만 보낸다. 툴팁·글·보조 기술 이름은 값, 그림은 `ui_image::backing()` 포인터로 견준다. 글 칸은 `tray_sync { true }`(macOS)만 보고, Win32의 기본 `tray_sync`는 읽지 않는다. 메뉴와 `activate`는 견주지 않는다. 사건이 올 때 그 순간의 frame에서 읽는다.
 
 | 바뀐 것 | 셸 호출 |
 | --- | --- |
@@ -182,6 +189,7 @@ namespace luil::win32 {
 - 메뉴 막대의 상태 항목(`NSStatusItem`)으로 세운다 ([tray_icon_macos.h](../src/macos/tray_icon_macos.h)). 어떤 호출을 할지는 Win32와 같은 core의 `tray_sync`가 고른다.
 - 탐색기 재시작도 셸 시간 초과도 없어 보고는 `off`·`shown`·`failed`만 낸다(`waiting`이 없다). 보고는 앱 delegate가 `win32::window_delegate`를 구현했을 때만 닿는다.
 - 사건 규칙은 Win32와 같다. 메뉴가 있으면 오른쪽 클릭은 메뉴를 띄우고 `context`를 내지 않는다.
+- 글(`text`)과 따로 선 보조 기술 이름을 한다(`tray_text`가 참, 결정 11). 단추 꼴은 `tray_layout_of`, 이름의 물러섬은 `tray_accessibility_source`가 순수 함수로 고른다.
 
 ### Android
 

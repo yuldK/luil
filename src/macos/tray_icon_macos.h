@@ -10,6 +10,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 
 // 메뉴 막대의 상태 항목(NSStatusItem)으로 세우는 알림 영역 아이콘이다 (tray-icon-design.md의 macOS 갈래).
 //  - 어떤 호출을 할지는 core의 `tray_sync`가 고른다. 여기는 상태 항목을 세우고 그림·툴팁을 옮기고 결과를 되돌린다.
@@ -90,10 +91,54 @@ namespace luil::macos {
         return win32::tray_status::off;
     }
 
+    // 상태 항목 단추가 그림을 놓는 자리다 (`NSCellImagePosition`의 셋).
+    enum class tray_image_position
+    {
+        // 그림만 둔다 (`NSImageOnly`).
+        only,
+        // 그림을 글 앞에 둔다 (`NSImageLeading`).
+        leading,
+        // 그림을 감추고 글만 둔다 (`NSNoImage`).
+        none,
+    };
+
+    // 상태 항목 단추의 꼴이다. AppKit을 모르게 둔다 — 풀이를 core test로 돌린다.
+    struct tray_button_layout
+    {
+        // 너비를 글에 맞춰 OS가 재는가다 (`NSVariableStatusItemLength`). 거짓이면 정사각형(`NSSquareStatusItemLength`)이다.
+        bool variable_length { false };
+        tray_image_position image { tray_image_position::only };
+
+        [[nodiscard]] bool operator==(const tray_button_layout&) const noexcept = default;
+    };
+
+    // 보일 글이 있는가와 꼴로 단추의 꼴을 고른다. 글이 없으면 꼴과 상관없이 글이 없던 때의 정사각형 그림이다.
+    [[nodiscard]] inline tray_button_layout tray_layout_of(const bool has_text, const tray_text_layout layout) noexcept
+    {
+        if (has_text == false)
+            return {};
+        return { .variable_length = true, .image = layout == tray_text_layout::text_only ? tray_image_position::none : tray_image_position::leading };
+    }
+
+    // 보조 기술이 읽을 이름의 원천이다. 보조 기술 이름 → 툴팁 → 표시 글 순으로 처음 빈 것이 아닌 것이고, 다 비면 빈 값이다
+    // (부른 쪽이 앱 이름으로 채운다).
+    [[nodiscard]] inline std::u8string_view tray_accessibility_source(const std::u8string_view accessibility_name, const std::u8string_view tooltip, const std::u8string_view title) noexcept
+    {
+        if (accessibility_name.empty() == false)
+            return accessibility_name;
+        if (tooltip.empty() == false)
+            return tooltip;
+        return title;
+    }
+
     // 앱의 알림 영역 아이콘 하나다. UI thread(메인 thread)에서만 부르고, `NSApp`이 선 뒤에 만든다.
     //  - 그림은 `choose_tray_image`로 고른다. 메뉴 막대가 밝으면(상태 항목 단추의 모양이 Aqua 쪽이면) `light_icon`이다.
     //    비면 앱 아이콘(`NSApp.applicationIconImage`)이다. 템플릿 그림으로 두지 않는다 (앱 그림의 색을 그대로 보인다).
-    //  - 툴팁은 단추의 `toolTip`이자 보조 기술의 이름이다. 비면 앱 이름이다.
+    //  - 툴팁은 단추의 `toolTip`이다. 비면 앱 이름이다.
+    //  - 글(`tray_icon::text`)은 단추의 `title`이다. 메뉴 막대 글꼴로 쓰고 너비는 AppKit이 글에 맞춰 잰다. 색은 메뉴 막대의
+    //    밝기를 따르고 배율은 AppKit이 그릴 때 맞춘다. 비면 글이 없던 때의 정사각형 그림 단추다 (`tray_layout_of`).
+    //    글이 바뀌어도 상태 항목을 다시 만들지 않는다 (같은 `NSStatusItem`의 길이·제목·그림 자리만 바꾼다).
+    //  - 보조 기술 이름은 단추의 `accessibilityLabel`이다. `tray_accessibility_source`로 고르고 다 비면 앱 이름이다.
     //  - 사건은 마지막 `update`가 받은 요청의 `activate`·`menu`로 낸다 (메뉴와 `activate`는 견주지 않는다).
     //  - 메뉴 막대의 밝기와 화면 배율이 바뀌면 스스로 다시 맞춘다. 고대비는 부른 쪽이 `update`로 알린다.
     class tray_icon_host
@@ -120,6 +165,9 @@ namespace luil::macos {
 
         // 마지막으로 보고한 상태다.
         [[nodiscard]] const win32::tray_report& report() const noexcept;
+
+        // 지금 걸린 상태 항목이다 (`NSStatusItem*`, 없으면 nullptr). test가 같은 항목인지와 단추의 칸을 되읽는 길이다.
+        [[nodiscard]] void* native_item() const noexcept;
 
         struct impl;
 
