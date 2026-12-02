@@ -29,6 +29,8 @@
 //   doubleclick <x> <y>     — 두 번 누른다 (caption의 두 번 누르기)
 //   frame                   — 지금 창의 자리(화면 픽셀, 바깥 사각형)·키 창·층·공간·불투명·제목 막대와 앱의 활성·활성화 정책을 적는다
 //   popups                  — 떠 있는 popup 판마다 화면 자리·부모 창·키 창 여부를 적는다
+//   tray [press|click]      — 상태 항목의 자리를 적는다. press는 마우스 사건 없이 누르고, click은 실제 마우스 누름을 넣는다
+//   anchored <popup id>     — popup 판이 상태 항목의 어느 변에 얼마나 떨어져 섰는가, 오른쪽 끝 맞춤, 작업 영역 안인가를 적는다
 //   titlebar [<key>]        — 제목 막대에 선 앱 단추를 적는다. key를 주면 그 단추를 누른다
 //   tracking                — 지금 view의 포인터 추적이 앱이 비활성일 때도 도는가를 적는다
 //   deactivate | activate   — 앱을 뒤로 보내거나(Finder에 활성을 넘긴다) 앞으로 세운다 (`activateIgnoringOtherApps:`)

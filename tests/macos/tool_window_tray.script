@@ -1,0 +1,54 @@
+# 상태 항목(알림 영역 아이콘)에 붙은 popup이다 (popup-system-anchor-design.md, 도구 창 `--tray`).
+# 판은 항목 아래에 4점 띄우고 오른쪽 끝을 맞춘다. 자리는 대본이 `anchored`로 항목과 견준다 (항목 자리는 기계마다 다르다).
+wait 600
+# 1. 실제 마우스 누름으로 연다. 부모 창이 없고 메뉴 막대 위 층이다. 주 창이 키 창이라 판은 키 창이 되지 않는다.
+tray click
+wait 500
+popups
+anchored tray-panel
+# 2. Esc는 기존 닫힘 정책이다 (키 창인 주 창이 받는다).
+key 35
+wait 300
+popups
+# 3. 마우스 사건 없는 누름(키보드·VoiceOver)으로 열어도 같은 항목 사각형에 선다.
+tray press
+wait 500
+anchored tray-panel
+# 4. 주 창을 누르면 바깥 누름이다.
+click 250 150
+wait 300
+popups
+# 5. 판의 단추로 주 창을 숨긴다. 앱이 숨긴 것은 활성 전환이 아니라 판이 남고, 키 창이 사라졌으니 판이 키보드를 이어 받아 Esc에 닫힌다.
+tray press
+wait 500
+window tray-panel
+click 60 26
+wait 500
+window main
+frame
+popups
+window tray-panel
+key 35
+wait 300
+popups
+# 6. 앱이 뒤에 있고 주 창이 숨어도 열린다. 키 창이 없으니 판이 처음부터 키 창이다.
+deactivate
+wait 500
+tray press
+wait 500
+popups
+anchored tray-panel
+# 7. 항목 글을 늘이면 항목이 넓어지고 판이 닫힘 계기 없이 새 자리로 옮겨 다시 끝을 맞춘다.
+window tray-panel
+click 60 62
+wait 600
+anchored tray-panel
+popups
+# 8. 항목을 거두면 판이 사라지고 `anchor_closed`가 온다. 앱은 그 뒤 주 창을 되살린다.
+window tray-panel
+click 60 98
+wait 600
+popups
+window main
+frame
+quit

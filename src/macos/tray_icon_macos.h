@@ -158,6 +158,9 @@ namespace luil::macos {
         void set_report(std::function<void(const win32::tray_report&)> report);
         // `activate`·`select`가 던진 예외를 알리는 길이다 (영문 진단). 비면 조용히 버린다.
         void set_error_log(std::function<void(const std::u8string&)> log);
+        // 상태 항목 단추의 창이 움직이거나 크기가 바뀌었을 때 불린다 (다른 상태 항목이 늘었거나 글이 바뀌었다, 화면이 바뀌었다).
+        // 항목에 붙은 popup을 새 자리로 옮기는 길이다 (popup-system-anchor-design.md).
+        void set_anchor_moved(std::function<void()> moved);
 
         // 바라는 아이콘을 메뉴 막대에 맞춘다. frame이 바뀌거나 고대비가 바뀔 때 부른다. 바뀐 것이 없으면 아무 일도 없다.
         //  - 메뉴가 떠 있는 동안 아이콘이 빠지면 메뉴를 닫고, 맞추기는 메뉴가 닫힌 뒤에 한다.
@@ -166,7 +169,8 @@ namespace luil::macos {
         // 마지막으로 보고한 상태다.
         [[nodiscard]] const win32::tray_report& report() const noexcept;
 
-        // 지금 걸린 상태 항목이다 (`NSStatusItem*`, 없으면 nullptr). test가 같은 항목인지와 단추의 칸을 되읽는 길이다.
+        // 지금 걸린 상태 항목이다 (`NSStatusItem*`, 없으면 nullptr). popup의 앵커 자리를 읽는 길이자, test가 같은 항목인지와
+        // 단추의 칸을 되읽는 길이다.
         [[nodiscard]] void* native_item() const noexcept;
 
         struct impl;

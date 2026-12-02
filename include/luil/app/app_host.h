@@ -100,6 +100,49 @@ namespace luil {
         acrylic,
     };
 
+    // popup이 붙을 수 있는, 라이브러리가 관리하는 시스템 항목이다 (popup-system-anchor-design.md).
+    enum class popup_system_item
+    {
+        // 알림 영역 아이콘이다 (`ui_frame::tray`, macOS는 메뉴 막대의 상태 항목).
+        tray,
+    };
+
+    // 앵커 사각형의 어느 변 바깥에 popup을 놓는가다.
+    enum class popup_edge
+    {
+        bottom,
+        top,
+        left,
+        right,
+    };
+
+    // 놓는 변을 따라 어디에 맞추는가다. 위·아래 변에서는 가로(`start`가 왼쪽), 왼쪽·오른쪽 변에서는 세로(`start`가 위)다.
+    enum class popup_alignment
+    {
+        // popup의 시작 끝을 앵커의 시작 끝에 맞춘다.
+        start,
+        center,
+        // popup의 끝을 앵커의 끝에 맞춘다.
+        end,
+    };
+
+    // 시스템 항목을 앵커로 삼는 배치다 (`ui_popup::system_anchor`).
+    //  - 자리는 그 항목의 지금 화면 사각형과 그 항목이 선 화면의 작업 영역·배율로 UI thread가 셈한다. 앱은 화면을 모른다.
+    //  - 포인터로 열었든 키보드로 열었든 같은 항목 사각형에 선다 (사건의 `point`를 쓰지 않는다).
+    //  - 자리가 모자라면 먼저 반대 변을 보고(`flip`), 그 뒤 작업 영역 안으로 민다. 작업 영역보다 긴 popup은 그 높이로 줄고 흘린다.
+    struct popup_system_anchor
+    {
+        popup_system_item item { popup_system_item::tray };
+        popup_edge edge { popup_edge::bottom };
+        popup_alignment alignment { popup_alignment::start };
+        // 앵커 변과 popup 사이의 간격이다 (논리 픽셀).
+        float gap { 0.0f };
+        // 고른 변 쪽 자리가 popup보다 좁고 반대 변 쪽이 더 넓으면 반대 변에 놓는다. 거짓이면 변을 지키고 밀기만 한다.
+        bool flip { true };
+
+        [[nodiscard]] bool operator==(const popup_system_anchor&) const noexcept = default;
+    };
+
     // 주 창 위에 띄우는 가벼운 popup 하나다 (메뉴·드롭다운·앱이 짓는 판). tooltip은 표면 tree가 그린다.
     // 열림·닫힘은 앱 상태다: frame에 실으면 창이 생기고 빼면 사라진다.
     // 자리는 앵커 표면 client 좌표의 논리 픽셀이며, 화면 좌표 변환과 모니터 경계
@@ -157,7 +200,19 @@ namespace luil {
         // Win32에서 tree의 픽셀 알파로 창 모양과 입력 영역을 정한다.
         bool transparent { false };
         // 작업 영역에 맞춘 최종 자리다. x·y와 같은 앵커 기준 논리 픽셀이다.
+        //  - `system_anchor`가 있으면 그 항목 사각형의 왼쪽 위 기준이다.
         std::function<app_message(const rect_f&)> placed {};
+        // 창이 아니라 시스템 항목(알림 영역 아이콘)에 붙인다 (popup-system-anchor-design.md). 있으면 `anchor`·`x`·`y`를 쓰지 않는다.
+        //  - 할 수 있는 플랫폼은 `ui_platform_capabilities::system_item_popups`가 말한다 (macOS). 못 하는 플랫폼은 이 popup과
+        //    그것에 붙은 하위 popup을 만들지 않고 아무 메시지도 내지 않는다.
+        //  - 항목이 아직 없으면(트레이가 꺼졌거나 서지 않았다) 만들지 않고 다음 frame에 다시 본다. 선 뒤에 항목이 사라지면
+        //    판을 거두고 `dismiss`에 `anchor_closed`를 묻는다.
+        //  - 주 창이 숨어 있어도 선다. 주 창이 아니라 항목을 따라 서고, 항목이 움직이면(다른 상태 항목이 늘거나 글이 바뀌어
+        //    너비가 바뀌면) 닫힘 계기 없이 새 자리로 옮긴다.
+        //  - 바깥 누름(다른 앱 포함)은 `pointer_press_outside`, Esc는 `escape_key`, 다른 창·앱으로의 전환은 `activation_changed`다.
+        //    항목 자체를 누르는 것은 바깥 누름이 아니다 — 앱이 `tray_icon::activate`에서 열고 닫는다.
+        //  - 같은 id에서 `item`이 바뀌거나 이 칸이 서거나 빠지면 판을 다시 만든다. 변·맞춤·간격만 바뀌면 옮기기만 한다.
+        std::optional<popup_system_anchor> system_anchor {};
     };
 
     // 그 모서리 선택이 이 플랫폼에서 실제로 갖는 반지름이다 (논리 픽셀).

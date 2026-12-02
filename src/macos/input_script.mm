@@ -165,6 +165,41 @@ namespace {
         return text;
     }
 
+    // 이 앱의 메뉴 막대 상태 항목 단추다 (알림 영역 아이콘). 없으면 nil이다.
+    [[nodiscard]] NSStatusBarButton* find_status_button(NSView* const view)
+    {
+        if (view == nil)
+            return nil;
+        if ([view isKindOfClass:[NSStatusBarButton class]])
+            return (NSStatusBarButton*)view;
+        for (NSView* const child in view.subviews)
+            if (NSStatusBarButton* const found { find_status_button(child) }; found != nil)
+                return found;
+        return nil;
+    }
+
+    [[nodiscard]] NSStatusBarButton* status_button()
+    {
+        for (NSWindow* const candidate in NSApp.windows)
+            if (NSStatusBarButton* const found { find_status_button(candidate.contentView) }; found != nil && found.window != nil)
+                return found;
+        return nil;
+    }
+
+    // 상태 항목 단추의 화면 사각형이다 (AppKit 점).
+    [[nodiscard]] NSRect status_frame(NSStatusBarButton* const button)
+    {
+        return [button.window convertRectToScreen:[button convertRect:button.bounds toView:nil]];
+    }
+
+    [[nodiscard]] NSWindow* popup_panel(const std::string& id)
+    {
+        for (NSWindow* const candidate in NSApp.windows)
+            if ([NSStringFromClass([candidate class]) isEqualToString:@"LuilPopupPanel"] && candidate.visible && std::string { candidate.title.UTF8String ?: "" } == id)
+                return candidate;
+        return nil;
+    }
+
     // 제목 막대 부속 view 안의 단추들이다.
     void collect_buttons(NSView* const view, std::vector<NSButton*>& buttons)
     {
@@ -436,6 +471,58 @@ namespace {
             }
             std::fprintf(stderr, "luil script: popups %d key_window=%s active=%d\n", count, NSApp.keyWindow != nil ? screen_rect_text(NSApp.keyWindow.frame).c_str() : "none",
                 NSApp.active ? 1 : 0);
+        }
+        else if (command == "tray")
+        {
+            // 상태 항목의 자리를 적는다. `press`는 마우스 사건 없이 단추를 누르고(VoiceOver의 누름과 같은 길), `click`은 단추
+            // 가운데에 실제 마우스 누름·뗌을 상태 항목 창에 넣는다.
+            std::string action {};
+            words >> action;
+            NSStatusBarButton* const button { status_button() };
+            if (button == nil)
+                std::fprintf(stderr, "luil script: tray none\n");
+            else if (action == "press")
+                [button performClick:nil];
+            else if (action == "click")
+            {
+                const NSRect bounds { button.bounds };
+                for (const NSEventType type : { NSEventTypeLeftMouseDown, NSEventTypeLeftMouseUp })
+                    [NSApp postEvent:[NSEvent mouseEventWithType:type
+                                                        location:[button convertPoint:NSMakePoint(NSMidX(bounds), NSMidY(bounds)) toView:nil]
+                                                   modifierFlags:0
+                                                       timestamp:[[NSProcessInfo processInfo] systemUptime]
+                                                    windowNumber:button.window.windowNumber
+                                                         context:nil
+                                                     eventNumber:0
+                                                      clickCount:1
+                                                        pressure:type == NSEventTypeLeftMouseUp ? 0.0f : 1.0f]
+                             atStart:NO];
+            }
+            else
+                std::fprintf(stderr, "luil script: tray %s scale=%.1f\n", screen_rect_text(status_frame(button)).c_str(), button.window.backingScaleFactor);
+        }
+        else if (command == "anchored")
+        {
+            // popup 판이 상태 항목에 어떻게 붙었는가를 적는다 (popup-system-anchor-design.md). 점 단위다.
+            //  - edge: 판이 항목의 아래(`bottom`)·위(`top`)에 섰는가, gap: 항목 변과 판 사이, end: 항목 오른쪽 끝 − 판 오른쪽 끝,
+            //    inside: 판이 항목 화면의 작업 영역 안인가, scale: 판의 배율.
+            std::string id {};
+            words >> id;
+            NSStatusBarButton* const button { status_button() };
+            NSWindow* const panel { popup_panel(id) };
+            if (button == nil || panel == nil)
+                std::fprintf(stderr, "luil script: anchored %s missing\n", id.c_str());
+            else
+            {
+                const NSRect item { status_frame(button) };
+                const NSRect frame { panel.frame };
+                const bool below { NSMaxY(frame) <= NSMinY(item) + 0.5 };
+                const bool above { NSMinY(frame) >= NSMaxY(item) - 0.5 };
+                const CGFloat gap { below ? NSMinY(item) - NSMaxY(frame) : NSMinY(frame) - NSMaxY(item) };
+                NSScreen* const screen { button.window.screen != nil ? button.window.screen : [NSScreen mainScreen] };
+                std::fprintf(stderr, "luil script: anchored %s edge=%s gap=%ld end=%ld inside=%d scale=%.1f\n", id.c_str(), below ? "bottom" : (above ? "top" : "overlap"),
+                    std::lround(gap), std::lround(NSMaxX(item) - NSMaxX(frame)), NSContainsRect(screen.visibleFrame, frame) ? 1 : 0, panel.backingScaleFactor);
+            }
         }
         else if (command == "titlebar")
         {

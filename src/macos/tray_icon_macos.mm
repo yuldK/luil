@@ -236,6 +236,9 @@ namespace luil::macos {
         NSStatusItem* item { nil };
         // 화면 배율 변화의 알림 관찰자다.
         id screen_observer { nil };
+        // 단추 창의 이동·크기 변화의 알림 관찰자다 (항목에 붙은 popup을 옮긴다).
+        id move_observer { nil };
+        id resize_observer { nil };
         // 단추의 모양을 관찰하는가다 (KVO는 짝을 맞춰 거둔다).
         bool observing { false };
 
@@ -260,6 +263,7 @@ namespace luil::macos {
         std::function<void(input_action)> dispatch {};
         std::function<void(const win32::tray_report&)> report {};
         std::function<void(const std::u8string&)> log {};
+        std::function<void()> moved {};
 
         [[nodiscard]] tray_appearance read_appearance() const
         {
@@ -280,6 +284,14 @@ namespace luil::macos {
         {
             if (log != nullptr)
                 log(message);
+        }
+
+        // 단추의 창이 움직였다는 알림이 이 항목의 것이면 알린다.
+        void window_changed(NSNotification* const notification) const
+        {
+            if (moved == nullptr || item == nil || item.button == nil || notification.object != item.button.window)
+                return;
+            moved();
         }
 
         void deliver(input_action action) const
@@ -566,6 +578,19 @@ namespace luil::macos {
                                                                                usingBlock:^(NSNotification*) {
                                                                                    owner->refresh();
                                                                                }];
+        // 상태 항목의 창은 항목을 만든 뒤에야 서고 메뉴 막대가 다시 지을 수 있어, 모든 창의 알림을 받아 그 순간의 단추 창으로 거른다.
+        impl_->move_observer = [[NSNotificationCenter defaultCenter] addObserverForName:NSWindowDidMoveNotification
+                                                                                 object:nil
+                                                                                  queue:nil
+                                                                             usingBlock:^(NSNotification* notification) {
+                                                                                 owner->window_changed(notification);
+                                                                             }];
+        impl_->resize_observer = [[NSNotificationCenter defaultCenter] addObserverForName:NSWindowDidResizeNotification
+                                                                                   object:nil
+                                                                                    queue:nil
+                                                                               usingBlock:^(NSNotification* notification) {
+                                                                                   owner->window_changed(notification);
+                                                                               }];
     }
 
     tray_icon_host::~tray_icon_host()
@@ -573,6 +598,12 @@ namespace luil::macos {
         if (impl_->screen_observer != nil)
             [[NSNotificationCenter defaultCenter] removeObserver:impl_->screen_observer];
         impl_->screen_observer = nil;
+        if (impl_->move_observer != nil)
+            [[NSNotificationCenter defaultCenter] removeObserver:impl_->move_observer];
+        if (impl_->resize_observer != nil)
+            [[NSNotificationCenter defaultCenter] removeObserver:impl_->resize_observer];
+        impl_->move_observer = nil;
+        impl_->resize_observer = nil;
         if (impl_->open_menu != nil)
             [impl_->open_menu cancelTrackingWithoutAnimation];
         impl_->destroy();
@@ -592,6 +623,11 @@ namespace luil::macos {
     void tray_icon_host::set_error_log(std::function<void(const std::u8string&)> log)
     {
         impl_->log = std::move(log);
+    }
+
+    void tray_icon_host::set_anchor_moved(std::function<void()> moved)
+    {
+        impl_->moved = std::move(moved);
     }
 
     void tray_icon_host::update(const std::optional<tray_icon>& wanted, const bool high_contrast)
