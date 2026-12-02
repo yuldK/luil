@@ -9,6 +9,7 @@
 #include "host/overlay_input.h"
 #include "host/popup_dismiss.h"
 #include "host/popup_reconcile.h"
+#include "host/system_popup.h"
 #include "host/skia_renderer.h"
 #include "host/system_appearance_observer.h"
 #include "host/text_input_host.h"
@@ -83,6 +84,9 @@ namespace luil::macos {
 
 // popup 하나의 판이다 (`ui_frame::popups`). 키 창·주 창이 되지 않고 눌러도 앱을 활성화하지 않는다 (Win32 `WS_EX_NOACTIVATE`).
 @interface LuilPopupPanel : NSPanel
+// 키 창이 될 수 있는가다. 이 앱에 키 창이 없을 때 연 시스템 항목 판만 참이다 (주 창이 숨거나 앱이 뒤에 있어도 키보드를 받는다).
+//  - 키 창이 있을 때 연 판은 거짓이다. 그 판을 눌러 키를 가져가면 키 창이던 주 창이 키를 잃어 판에 `activation_changed`가 간다.
+@property(nonatomic, assign) BOOL keyable;
 @end
 
 // 시스템 제목 막대에 세운 caption 앱 단추의 누름을 C++ 앱으로 넘긴다 (`caption_config::app_buttons`).
@@ -236,6 +240,10 @@ namespace luil::macos {
     struct popup_state
     {
         std::u8string anchor {};
+        // 시스템 항목에 붙은 판이면 그 배치다 (`ui_popup::system_anchor`). 그때 `anchor`·`x`·`y`는 쓰지 않는다.
+        std::optional<popup_system_anchor> system {};
+        // 시스템 항목 판을 처음 보일 때 키 창으로 세울지 본 적이 있는가다 (한 번만 본다).
+        bool key_checked { false };
         // 앵커 표면 내용 기준의 자리와 크기다 (논리 픽셀 = 점).
         float x { 0.0f };
         float y { 0.0f };
@@ -364,6 +372,7 @@ namespace luil::macos {
             for (auto popup { popups_.rbegin() }; popup != popups_.rend(); ++popup)
                 destroy_popup(**popup);
             popups_.clear();
+            watch_outside_presses(false);
             for (std::unique_ptr<native_surface>& surface : secondary_)
                 destroy_window(*surface);
             secondary_.clear();
@@ -551,6 +560,13 @@ namespace luil::macos {
 
         void on_key_window(native_surface& surface, const bool key)
         {
+            // 시스템 항목 판은 키 창이 될 수 있다. 그 판이 키를 잃으면 다른 창·앱으로 옮긴 것이다.
+            if (host_ != nullptr && surface.popup.has_value() && surface.popup->system.has_value() && key == false)
+            {
+                static_cast<void>(dismiss_popups(popup_dismiss_reason::activation_changed));
+                pump();
+                return;
+            }
             if (host_ == nullptr || surface.popup.has_value())
                 return;
             if (key)
@@ -558,7 +574,8 @@ namespace luil::macos {
             else
             {
                 commit_composition();
-                static_cast<void>(dismiss_popups(popup_dismiss_reason::activation_changed));
+                // 앱이 주 창을 숨겨 키를 잃은 것은 사용자의 전환이 아니다. 주 창 없이 서는 시스템 항목 판에는 묻지 않는다.
+                static_cast<void>(dismiss_popups(popup_dismiss_reason::activation_changed, hiding_main_ == false));
                 host_->post_raw_input(surface_focus_lost_event { surface.id });
             }
             surface.dirty = true;
@@ -1410,6 +1427,7 @@ namespace luil::macos {
                     .tray = true,
                     .global_hotkeys = true,
                     .tray_text = true,
+                    .system_item_popups = true,
                 },
             });
             set_font_fallback(&font_resolver_);
@@ -2610,11 +2628,12 @@ namespace luil::macos {
                     surface->webviews->synchronize(webviews);
             apply_main_visibility(frame != nullptr && frame->main_hidden);
             apply_topmost(frame.get());
+            // 알림 영역 아이콘을 먼저 맞춘다. 그것에 붙은 popup이 이 frame의 항목을 앵커로 읽는다.
+            apply_shell(frame.get());
             update_popups(frame.get());
             update_titlebars();
             apply_backdrops(frame.get());
             report_displays(frame.get(), false);
-            apply_shell(frame.get());
             if (frame != nullptr && window_delegate_ != nullptr)
             {
                 try
@@ -2720,6 +2739,14 @@ namespace luil::macos {
             tray_->set_dispatch([this](input_action action) { dispatch(std::move(action)); });
             tray_->set_report([report](const win32::tray_report& value) { report([&value](win32::window_delegate& delegate) { return delegate.make_tray_message(value); }); });
             tray_->set_error_log([](const std::u8string& error) { log_error(error); });
+            // 상태 항목이 움직이면 거기 붙은 popup을 닫힘 계기 없이 새 자리로 옮긴다.
+            tray_->set_anchor_moved([this] {
+                if (std::ranges::any_of(popups_, [](const std::unique_ptr<native_surface>& popup) { return popup->popup->system.has_value(); }))
+                {
+                    place_popups();
+                    pump();
+                }
+            });
             dock_ = std::make_unique<dock_host>();
             dock_->set_report([report](const win32::taskbar_report& value) { report([&value](win32::window_delegate& delegate) { return delegate.make_taskbar_message(value); }); });
             dock_->set_jump_list_report(
@@ -3117,10 +3144,21 @@ namespace luil::macos {
             main_hidden_ = hidden;
             if (hidden)
             {
+                hiding_main_ = true;
                 [main_.window orderOut:nil];
                 for (std::unique_ptr<native_surface>& surface : secondary_)
                     if (surface->want.independent == false)
                         [surface->window orderOut:nil];
+                hiding_main_ = false;
+                // 키 창이 사라졌으면 떠 있는 시스템 항목 판(맨 위의 것)이 키보드를 이어 받는다.
+                if ([NSApp keyWindow] == nil)
+                    for (auto position { popups_.rbegin() }; position != popups_.rend(); ++position)
+                        if ((*position)->popup->system.has_value() && (*position)->window.visible)
+                        {
+                            ((LuilPopupPanel*)(*position)->window).keyable = YES;
+                            [(*position)->window makeKeyWindow];
+                            break;
+                        }
                 return;
             }
             [main_.window makeKeyAndOrderFront:nil];
@@ -3145,6 +3183,24 @@ namespace luil::macos {
             return find_popup(anchor);
         }
 
+        // 시스템 항목 popup의 앵커 단추다. 항목이 서지 않았으면 nil이다 (그 frame에는 판을 세우지 않는다).
+        [[nodiscard]] NSStatusBarButton* system_anchor_button(const popup_system_anchor& anchor) const
+        {
+            if (anchor.item != popup_system_item::tray || tray_ == nullptr)
+                return nil;
+            NSStatusItem* const item { (__bridge NSStatusItem*)tray_->native_item() };
+            if (item == nil || item.button == nil || item.button.window == nil)
+                return nil;
+            return item.button;
+        }
+
+        [[nodiscard]] static bool same_system_item(const std::optional<popup_system_anchor>& left, const std::optional<popup_system_anchor>& right) noexcept
+        {
+            if (left.has_value() != right.has_value())
+                return false;
+            return left.has_value() == false || left->item == right->item;
+        }
+
         [[nodiscard]] static popup_shape popup_shape_for(const ui_frame& frame, const ui_popup& popup) noexcept
         {
             const ui_style& style { frame.style != nullptr ? *frame.style : default_ui_style() };
@@ -3162,8 +3218,10 @@ namespace luil::macos {
             if (frame != nullptr)
             {
                 std::vector<popup_placement> logical {};
+                // 시스템 항목 popup은 창 사슬의 뿌리다 (주 창 자리에 세워 차례만 정한다). 그것에 붙은 하위 popup은 보통 규칙이다.
                 for (const ui_popup& popup : frame->popups)
-                    logical.push_back({ popup.id, 0, 0, popup.tree != nullptr && popup.width > 0.0f ? 1 : 0, popup.height > 0.0f ? 1 : 0, popup.anchor });
+                    logical.push_back({ popup.id, 0, 0, popup.tree != nullptr && popup.width > 0.0f ? 1 : 0, popup.height > 0.0f ? 1 : 0,
+                        popup.system_anchor.has_value() ? std::u8string {} : popup.anchor });
                 std::vector<std::u8string> roots { u8"" };
                 for (const std::unique_ptr<native_surface>& surface : secondary_)
                     roots.push_back(surface->id);
@@ -3178,7 +3236,11 @@ namespace luil::macos {
             for (auto position { popups_.begin() }; position != popups_.end();)
             {
                 const std::size_t index { wanted_index((*position)->id) };
-                const bool keep { index < wanted.size() && wanted[index]->anchor == (*position)->popup->anchor && wanted[index]->transparent == (*position)->popup->transparent };
+                const popup_state& alive { *(*position)->popup };
+                // 시스템 항목 판은 항목이 사라지면 거둔다 (아래에서 `anchor_closed`를 묻는다).
+                const bool keep { index < wanted.size() && same_system_item(wanted[index]->system_anchor, alive.system)
+                    && (alive.system.has_value() ? system_anchor_button(*alive.system) != nil : wanted[index]->anchor == alive.anchor)
+                    && wanted[index]->transparent == alive.transparent };
                 if (keep)
                 {
                     ++position;
@@ -3189,8 +3251,10 @@ namespace luil::macos {
             }
             for (const ui_popup* const want : wanted)
             {
-                native_surface* const anchor { anchor_surface(want->anchor) };
-                if (anchor == nullptr || anchor->window == nil)
+                // 시스템 항목 판은 창이 아니라 항목에 선다. 배율은 자리를 잡을 때 항목의 화면에서 읽으므로 만들 때는 주 창 것을 빌린다.
+                native_surface* const anchor { want->system_anchor.has_value() ? (system_anchor_button(*want->system_anchor) != nil ? &main_ : nullptr)
+                                                                               : anchor_surface(want->anchor) };
+                if (anchor == nullptr || (want->system_anchor.has_value() == false && anchor->window == nil))
                     continue;
                 native_surface* popup { find_popup(want->id) };
                 const bool created { popup == nullptr };
@@ -3200,9 +3264,12 @@ namespace luil::macos {
                     popup = popups_.back().get();
                     popup->id = want->id;
                     popup->popup = popup_state {};
-                    popup->popup->anchor = want->anchor;
+                    popup->popup->anchor = want->system_anchor.has_value() ? std::u8string {} : want->anchor;
+                    popup->popup->system = want->system_anchor;
                     popup->popup->transparent = want->transparent;
                 }
+                // 변·맞춤·간격은 옮기기만 한다 (같은 항목이면 판을 다시 만들지 않는다).
+                popup->popup->system = want->system_anchor;
                 popup_state& state { *popup->popup };
                 state.x = want->x;
                 state.y = want->y;
@@ -3227,7 +3294,9 @@ namespace luil::macos {
             for (std::unique_ptr<native_surface>& gone : removed)
             {
                 popup_state& state { *gone->popup };
-                if (state.anchor.empty() == false && anchor_surface(state.anchor) == nullptr)
+                const bool anchor_gone { state.system.has_value() ? system_anchor_button(*state.system) == nil
+                                                                  : state.anchor.empty() == false && anchor_surface(state.anchor) == nullptr };
+                if (anchor_gone)
                     if (auto action { take_popup_dismiss_action(state.dismiss, state.requested, popup_dismiss_reason::anchor_closed) }; action.has_value())
                         dispatch(std::move(*action));
             }
@@ -3235,6 +3304,28 @@ namespace luil::macos {
             for (auto position { removed.rbegin() }; position != removed.rend(); ++position)
                 destroy_popup(**position);
             place_popups();
+            watch_outside_presses(std::ranges::any_of(popups_, [](const std::unique_ptr<native_surface>& popup) { return popup->popup->system.has_value(); }));
+        }
+
+        // 시스템 항목 판이 떠 있는 동안 다른 앱·바탕화면의 누름을 바깥 누름으로 받는다.
+        //  - 이 앱의 창 누름은 원래 길(`post_events`)이 맡는다. 전역 감시는 다른 프로세스의 사건만 받는다.
+        //  - 마우스 사건의 전역 감시에는 손쉬운 사용 권한이 필요 없다.
+        //  - 상태 항목 자체의 누름은 이 앱의 사건이라 여기 오지 않는다. 그 누름은 `tray_icon::activate`로 가 앱이 열고 닫는다.
+        void watch_outside_presses(const bool on)
+        {
+            if (on == (outside_monitor_ != nil))
+                return;
+            if (on == false)
+            {
+                [NSEvent removeMonitor:outside_monitor_];
+                outside_monitor_ = nil;
+                return;
+            }
+            outside_monitor_ = [NSEvent addGlobalMonitorForEventsMatchingMask:NSEventMaskLeftMouseDown | NSEventMaskRightMouseDown | NSEventMaskOtherMouseDown
+                                                                      handler:^(NSEvent*) {
+                                                                          if (dismiss_popups(popup_dismiss_reason::pointer_press_outside))
+                                                                              pump();
+                                                                      }];
         }
 
         void create_popup(native_surface& popup, const native_surface& anchor)
@@ -3255,6 +3346,8 @@ namespace luil::macos {
             panel.acceptsMouseMovedEvents = YES;
             panel.collectionBehavior = NSWindowCollectionBehaviorTransient | NSWindowCollectionBehaviorIgnoresCycle | NSWindowCollectionBehaviorFullScreenAuxiliary;
             panel.title = make_ns_string(popup.id) ?: @"";
+            // 키 창이 될 수 있는가는 처음 보일 때 정한다 (`present_popup`).
+            panel.keyable = NO;
             popup.window = panel;
             // 판이 처음 보이는 순간(가림 상태가 풀리는 때) 그린다. 그 전의 그리기는 보이지 않는 창이라 건너뛴다 (`pump`).
             popup.delegate = [LuilWindowDelegate new];
@@ -3280,14 +3373,42 @@ namespace luil::macos {
                 place_popup(*popup);
         }
 
+        // 시스템 항목 판 하나를 항목의 화면 사각형 곁에 앉힌다 (core의 `place_system_popup`).
+        //  - 자리는 항목이 가장 많이 걸친 화면의 작업 영역 안이고, 그림은 그 화면의 배율로 그린다. 포인터로 열었든 키보드로
+        //    열었든 같은 단추 사각형을 쓴다.
+        //  - 부모 창이 없다. 주 창이 숨어도 메뉴 막대 위 층(`NSPopUpMenuWindowLevel`)에 선다.
+        void place_item_popup(native_surface& popup)
+        {
+            popup_state& state { *popup.popup };
+            NSStatusBarButton* const button { system_anchor_button(*state.system) };
+            if (button == nil || popup.window == nil)
+                return;
+            const CGFloat primary { primary_scale() };
+            const screen_rect anchor { window_bounds([button.window convertRectToScreen:[button convertRect:button.bounds toView:nil]]) };
+            std::vector<display_info> displays {};
+            NSArray<NSScreen*>* const screens { [NSScreen screens] };
+            for (NSScreen* const screen in screens)
+                displays.push_back({ .bounds = window_bounds(screen.frame), .work_area = window_bounds(screen.visibleFrame), .scale = static_cast<float>(screen.backingScaleFactor) });
+            const std::optional<std::size_t> display { display_for_anchor(anchor, displays) };
+            const screen_rect work { display.has_value() ? displays[*display].work_area : anchor };
+            // host의 화면 픽셀은 점 × 주 화면 배율이다. 논리 크기는 그 배율로 화면 자리에 옮기고, 그림은 그 화면의 배율로 그린다.
+            const system_popup_frame placed { place_system_popup(anchor, work, static_cast<float>(primary), state.width, state.height, *state.system) };
+            popup.scale = display.has_value() && displays[*display].scale > 0.0f ? displays[*display].scale : 1.0f;
+            present_popup(popup, { anchor.left, anchor.top }, { placed.x, placed.y, placed.width, placed.height }, nil);
+        }
+
         // popup 판 하나를 앵커 기준 자리에서 화면 자리로 옮겨 앉힌다. 앵커 창이 보이지 않으면 판도 숨긴다.
         void place_popup(native_surface& popup)
         {
             popup_state& state { *popup.popup };
+            if (state.system.has_value())
+            {
+                place_item_popup(popup);
+                return;
+            }
             native_surface* const anchor { anchor_surface(state.anchor) };
             if (anchor == nullptr || anchor->window == nil || popup.window == nil)
                 return;
-            NSWindow* const panel { popup.window };
             const CGFloat primary { primary_scale() };
             // 앵커 내용의 왼쪽 위다 (화면 픽셀). 앵커가 흘려 보이는 판이면 그 안의 자리는 흘린 만큼 올라가 있다.
             const NSRect content { [anchor->window contentRectForFrameRect:anchor->window.frame] };
@@ -3304,13 +3425,26 @@ namespace luil::macos {
             NSScreen* const screen { screen_for(NSMakeRect(desired.x, desired.y - height / primary, width / primary, height / primary)) };
             const screen_rect visible { window_bounds(screen != nil ? screen.visibleFrame : content) };
             const popup_screen_frame placed { place_popup_on_screen(origin, offset_x, offset_y, width, height, { visible.left, visible.top, visible.right, visible.bottom }, anchor_popup) };
+            // 판의 그림은 앵커의 배율로 그린다.
+            popup.scale = anchor->scale;
+            present_popup(popup, origin, placed, anchor->window);
+        }
+
+        // 판을 화면 자리(`placed`, 화면 픽셀)에 앉히고 그림 크기·흘림·모서리·보이기를 맞춘 뒤 최종 자리를 알린다.
+        //  - `origin`은 앵커 기준 자리의 원점이다 (`ui_popup::placed`가 알리는 자리의 기준).
+        //  - `parent`가 있으면 그 창의 자식 창으로 서고 그 창이 숨으면 숨는다. 없으면(시스템 항목 판) 메뉴 막대 위 층에 홀로 선다.
+        //  - 그림 배율(`popup.scale`)은 부른 쪽이 먼저 정한다.
+        void present_popup(native_surface& popup, const screen_point origin, const popup_screen_frame& placed, NSWindow* const parent)
+        {
+            popup_state& state { *popup.popup };
+            NSWindow* const panel { popup.window };
+            const CGFloat primary { primary_scale() };
             const NSPoint top_left { from_screen_pixels(placed.x, placed.y) };
             const NSRect frame { NSMakeRect(top_left.x, top_left.y - placed.height / primary, placed.width / primary, placed.height / primary) };
             if (NSEqualRects(panel.frame, frame) == NO)
                 [panel setFrame:frame display:NO];
 
-            // 판의 그림은 앵커의 배율로 그린다. 보이는 높이가 내용보다 짧으면 흘린다.
-            popup.scale = anchor->scale;
+            // 보이는 높이가 내용보다 짧으면 흘린다.
             const int physical_width { std::max(1, static_cast<int>(std::lround(state.width * popup.scale))) };
             const int physical_height { std::max(1, static_cast<int>(std::lround(placed.height / primary * popup.scale))) };
             const float content_height { static_cast<float>(std::lround(state.height * popup.scale)) };
@@ -3338,21 +3472,41 @@ namespace luil::macos {
             popup.router.set_areas({ overlay_area { popup.id, { 0.0f, 0.0f, static_cast<float>(popup.width), static_cast<float>(popup.height) }, state.scroll_y,
                 state.max_scroll_y, popup.want.tree.get(), popup.scale } });
 
-            // 앵커 창의 자식 창으로 그 위에 선다. 앵커 창이 숨었으면 판도 숨긴다.
-            panel.level = anchor->window.level;
-            if (anchor->window.visible)
+            if (parent == nil)
             {
-                if (panel.parentWindow != anchor->window)
-                {
-                    if (panel.parentWindow != nil)
-                        [panel.parentWindow removeChildWindow:panel];
-                    [anchor->window addChildWindow:panel ordered:NSWindowAbove];
-                }
+                // 시스템 항목 판은 부모가 없다. 메뉴 막대 위 층에 서고, 처음 보일 때 이 앱에 키 창이 없으면(앱이 뒤에 있거나
+                // 주 창이 숨었다) 키 창이 된다 — Esc와 키보드 탐색이 이 판으로 온다. 키 창이 있으면 원래 길대로 그 창이 받는다.
+                panel.level = NSPopUpMenuWindowLevel;
                 if (panel.visible == NO)
-                    [panel orderFront:nil];
+                {
+                    if (state.key_checked == false && [NSApp keyWindow] == nil)
+                    {
+                        ((LuilPopupPanel*)panel).keyable = YES;
+                        [panel makeKeyAndOrderFront:nil];
+                    }
+                    else
+                        [panel orderFront:nil];
+                }
+                state.key_checked = true;
             }
-            else if (panel.visible)
-                [panel orderOut:nil];
+            // 앵커 창의 자식 창으로 그 위에 선다. 앵커 창이 숨었으면 판도 숨긴다.
+            else
+            {
+                panel.level = parent.level;
+                if (parent.visible)
+                {
+                    if (panel.parentWindow != parent)
+                    {
+                        if (panel.parentWindow != nil)
+                            [panel.parentWindow removeChildWindow:panel];
+                        [parent addChildWindow:panel ordered:NSWindowAbove];
+                    }
+                    if (panel.visible == NO)
+                        [panel orderFront:nil];
+                }
+                else if (panel.visible)
+                    [panel orderOut:nil];
+            }
 
             // 작업 영역에 맞춘 최종 자리를 앵커 기준 논리 픽셀로 알린다 (`ui_popup::placed`).
             if (state.placed != nullptr && host_ != nullptr)
@@ -3407,7 +3561,8 @@ namespace luil::macos {
 
         // 닫힘 계기 하나를 popup들에 묻는다. 하나라도 닫자는 메시지를 냈으면 참이다.
         //  - Esc는 맨 위의 자식 popup 하나만 닫는다 (Android·Win32와 같다).
-        bool dismiss_popups(const popup_dismiss_reason reason)
+        //  - `system`이 거짓이면 시스템 항목 판과 그 사슬에는 묻지 않는다 (앱이 주 창을 숨긴 키 상실).
+        bool dismiss_popups(const popup_dismiss_reason reason, const bool system = true)
         {
             if (reason == popup_dismiss_reason::escape_key)
                 for (auto position { popups_.rbegin() }; position != popups_.rend(); ++position)
@@ -3424,12 +3579,27 @@ namespace luil::macos {
                 }
             bool dismissed { false };
             for (std::unique_ptr<native_surface>& popup : popups_)
-                if (std::optional<input_action> action { take_popup_dismiss_action(popup->popup->dismiss, popup->popup->requested, reason) }; action.has_value())
+                if (system == false && system_rooted(*popup))
+                    continue;
+                else if (std::optional<input_action> action { take_popup_dismiss_action(popup->popup->dismiss, popup->popup->requested, reason) }; action.has_value())
                 {
                     dispatch(std::move(*action));
                     dismissed = true;
                 }
             return dismissed;
+        }
+
+        // 그 판이 시스템 항목 판이거나 그것에 (사슬로) 붙은 판인가다.
+        [[nodiscard]] bool system_rooted(const native_surface& popup)
+        {
+            const native_surface* current { &popup };
+            for (std::size_t depth { 0 }; current != nullptr && current->popup.has_value() && depth <= popups_.size(); ++depth)
+            {
+                if (current->popup->system.has_value())
+                    return true;
+                current = find_popup(current->popup->anchor);
+            }
+            return false;
         }
 
         // 초점을 가진 텍스트 칸과 그것이 사는 tree, 그 tree의 표면 원점(물리 픽셀), 그 표면의 창이다.
@@ -3796,6 +3966,10 @@ namespace luil::macos {
         std::vector<std::unique_ptr<native_surface>> secondary_ {};
         // popup 판들이다. 부모가 먼저인 차례다.
         std::vector<std::unique_ptr<native_surface>> popups_ {};
+        // 시스템 항목 판이 떠 있는 동안 다른 앱의 누름을 받는 전역 감시다 (`watch_outside_presses`).
+        id outside_monitor_ { nil };
+        // 앱이 주 창을 숨기는 동안이다. 그 키 상실은 시스템 항목 판을 닫는 활성 전환이 아니다.
+        bool hiding_main_ { false };
         LuilApplicationDelegate* application_delegate_ { nil };
         NSTimer* timer_ { nil };
         std::optional<std::chrono::steady_clock::time_point> timer_deadline_ {};
@@ -3917,7 +4091,7 @@ namespace {
 
 - (BOOL)canBecomeKeyWindow
 {
-    return NO;
+    return self.keyable;
 }
 
 - (BOOL)canBecomeMainWindow

@@ -50,6 +50,9 @@ namespace luil {
         //  - 거짓인 플랫폼은 그 칸들을 받고 무시해 그림과 툴팁만 보인다. Win32 알림 영역은 글을 보일 자리가 없고 셸이
         //    툴팁을 이름으로 읽는다. Android·iOS는 `tray`부터 거짓이다.
         bool tray_text { false };
+        // popup을 시스템 항목(알림 영역 아이콘)에 붙일 수 있다 (`ui_popup::system_anchor`, popup-system-anchor-design.md).
+        //  - macOS가 참이다 (메뉴 막대의 상태 항목). 거짓인 플랫폼(Win32·Android·iOS)은 그런 popup을 만들지 않는다.
+        bool system_item_popups { false };
 
         [[nodiscard]] bool operator==(const ui_platform_capabilities&) const noexcept = default;
     };

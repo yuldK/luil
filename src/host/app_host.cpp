@@ -2,6 +2,7 @@
 
 #include "host/fail_fast.h"
 #include "host/font_registry.h"
+#include "host/system_popup.h"
 #include "luil/ui/draw_primitives.h"
 
 #include "include/core/SkFont.h"
@@ -677,7 +678,8 @@ namespace luil {
 
     void app_host::publish_frame()
     {
-        const std::shared_ptr<const ui_frame> frame { driver_.make_frame() };
+        // 이 플랫폼이 붙이지 못하는 시스템 항목 popup은 어느 소비자(UI thread·입력 표면 목록)에도 닿기 전에 뺀다.
+        const std::shared_ptr<const ui_frame> frame { drop_unsupported_system_popups(driver_.make_frame(), current_ui_platform().capabilities) };
         if (frame == nullptr)
             return;
         // wake 신호는 frame 게시에 붙어 있고 tree slot에는 신호가 없다.

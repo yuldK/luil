@@ -129,6 +129,7 @@
 - [OS 알림](os-notification-design.md): 앱 창 밖 알림을 올리고 바꾸고 거두며, 꺼진 앱도 눌림을 받는다
 - [Popup overlay 표면](popup-overlay-design.md)
 - [Popup 앵커 표면](popup-anchor-design.md)
+- [시스템 항목에 붙는 popup](popup-system-anchor-design.md): macOS, 알림 영역 아이콘 곁에 변·맞춤·간격으로 popup을 세운다. 주 창이 숨어도 선다
 - [Popup 안의 텍스트 입력과 IME](popup-ime-design.md)
 - [OS 파일 drag & drop](os-dragdrop-design.md)
 - [도킹 표면](docked-surface-design.md)

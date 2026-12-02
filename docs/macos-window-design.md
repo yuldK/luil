@@ -115,6 +115,7 @@ Skia view의 포인터 추적(`NSTrackingArea`)은 `inactive_hover`(기본 참)�
   | `luil_macos_window_caption` | 3·7. 끌기와 끌기 중 자리 고치기, 끝에 한 번 알림, 두 번 누르기·확대 단추와 그 보고, 앱 단추의 `topmost` |
   | `luil_macos_window_placement`, `_zoomed`, `_offscreen` | 5·6. 저장 배치로 열기, 처음 자리 한 번 알림, 화면 밖 배치 거르기 |
   | `luil_macos_window_titlebar` | 8. 제목 막대의 앱 단추(글리프·tooltip·이름·누름) |
+  | `luil_macos_window_tray_popup` | 상태 항목에 붙은 판(`--tray`): 항목 아래 끝 맞춤, 마우스·키보드 누름, Esc·바깥 누름·항목 사라짐, 숨은 주 창·비활성 앱, 항목 이동 ([설명](popup-system-anchor-design.md)) |
 
 - 기존 demo의 drop-down·카드 메뉴·메뉴 막대 메뉴를 대본으로 열어 판으로 서는 것, Esc·바깥 누름에 닫히는 것, 판 위 hover 강조를 `snapshot <png> <popup id>`로 확인했다.
 - 실제 커서로 확인한 것 (macOS 27.2, 레티나 화면, 예제 `luil_tool_window`):

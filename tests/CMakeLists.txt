@@ -78,6 +78,7 @@ add_executable(luil_core_tests
     pointer_sequence_tests.cpp
     popup_dismiss_tests.cpp
     popup_reconcile_tests.cpp
+    system_popup_tests.cpp
     docked_placement_tests.cpp
     progress_element_tests.cpp
     raster_draw_tests.cpp
@@ -648,6 +649,39 @@ if(LUIL_PLATFORM STREQUAL "macos")
                 "popup detail [0-9 -]+ parent=[0-9 -]+ key=0"
                 "popups 1 key_window=none active=0"
                 "frame [0-9 -]+ key=0 main=0 level=0 all_spaces=0 opaque=0 titled=0 visible=1 active=0")
+        # 상태 항목(알림 영역 아이콘)에 붙은 popup이다 (popup-system-anchor-design.md). 판은 부모 창 없이 메뉴 막대 위 층에 서고,
+        # 마우스로 열든 마우스 사건 없이 열든 항목 아래에 끝을 맞춰 선다. Esc·주 창 누름·항목 사라짐에 기존 닫힘 계기로 닫힌다.
+        # 앱이 주 창을 숨겨도 판은 남아 키보드를 이어 받고, 숨은 주 창·비활성 앱에서도 열리며, 항목이 넓어지면 따라 옮긴다.
+        #  - 다른 앱의 누름(전역 감시)은 대본이 앱 자신의 큐에만 사건을 넣을 수 있어 여기서 보지 않는다.
+        luil_add_window_script_test(luil_macos_window_tray_popup tool_window_tray.script
+            ARGUMENTS --tray
+            EXPECT
+                "tray select keyboard=0 open=1"
+                "popup tray-panel [0-9 -]+ parent=none key=0 level=101"
+                "anchored tray-panel edge=bottom gap=4 end=0 inside=1"
+                "tray dismissed escape_key"
+                "popups 0 "
+                "tray select keyboard=1 open=1"
+                "anchored tray-panel edge=bottom gap=4 end=0 inside=1"
+                "tray dismissed pointer_press_outside"
+                "tray main hidden"
+                "frame [0-9 -]+ key=0 main=0 level=0 all_spaces=0 opaque=0 titled=0 visible=0"
+                "popup tray-panel [0-9 -]+ parent=none key=1 level=101"
+                "tray dismissed escape_key"
+                "popups 0 "
+                "popup tray-panel [0-9 -]+ parent=none key=1 level=101"
+                "anchored tray-panel edge=bottom gap=4 end=0 inside=1"
+                "tray text longer"
+                "placed tray-panel "
+                "anchored tray-panel edge=bottom gap=4 end=0 inside=1"
+                "tray removed"
+                "tray dismissed anchor_closed"
+                "popups 0 "
+                "frame [0-9 -]+ key=[01] main=[01] level=0 all_spaces=0 opaque=0 titled=0 visible=1"
+            ABSENT
+                "tray dismissed activation_changed"
+                "anchored tray-panel missing"
+                "anchored tray-panel edge=(top|overlap)")
         # 2·4. 테두리 없고 비치는 주 창, 늘 위·모든 공간·accessory, 비활성 앱에서도 도는 포인터 추적이다. 끄면 앱이 활성일 때만이다.
         luil_add_window_script_test(luil_macos_window_look tool_window_look.script
             ARGUMENTS --topmost --all-spaces --accessory

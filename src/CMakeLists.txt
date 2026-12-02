@@ -487,6 +487,8 @@ luil_add_source_filter(luil_core_files "host"
     host/taskbar_sync.cpp
     host/taskbar_sync.h
     host/text_input_host.h
+    host/system_popup.cpp
+    host/system_popup.h
     host/tray_sync.cpp
     host/tray_sync.h
     host/caption_layout.cpp

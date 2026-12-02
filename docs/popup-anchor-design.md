@@ -116,6 +116,12 @@ TSF는 최상위 창의 session이 사슬 끝의 문서를 읽는다. Android는
 실행은 앱이 한다. focused는 window로 물러설 수 있고 modal은 window로 물러서지 않는다.
 `checkable`은 꺼진 체크 명령을 표시하는 데 필요하여 인계안의 `app_command` 끝에 추가했다.
 
+## 시스템 항목 앵커
+
+`ui_popup::system_anchor`가 있으면 popup은 창이 아니라 알림 영역 아이콘 같은 시스템 항목에 붙고 `anchor`·`x`·`y`를 쓰지 않는다.
+자리는 항목의 화면 사각형과 변·맞춤·간격으로 정하고, 주 창이 숨어도 선다. 이 문서의 규칙은 그런 popup에 붙은 하위 popup에 그대로다
+([popup-system-anchor-design.md](popup-system-anchor-design.md)). `system_anchor`가 없는 popup의 동작은 바뀌지 않는다.
+
 ## 메뉴 막대의 메뉴
 
 막대 항목의 메뉴도 이 문서의 popup 하나다. `make_menu_bar_popup`([menu_popup.h](../include/luil/app/menu_popup.h))이

@@ -283,7 +283,7 @@ namespace luil::win32 {
 
 ## 범위 밖
 
-- luil 테마 메뉴(결정 1의 길 b)와 화면 좌표 앵커 popup.
+- luil 테마 메뉴(결정 1의 길 b)와 화면 좌표 앵커 popup. 항목에 붙는 luil popup은 macOS가 [시스템 항목 앵커](popup-system-anchor-design.md)로 한다 (Win32는 아직이다).
 - 여러 아이콘(결정 6), `NIF_GUID`(결정 3).
 - 풍선(`NIF_INFO`)과 풍선 사건. 알림은 [OS 알림](os-notification-design.md)이다.
 - 툴팁 대신 앱이 그리는 풍부한 창(`NIN_POPUPOPEN`), 아이콘 깜빡임·움직임. 앱은 그림을 바꿔 상태를 보인다.
