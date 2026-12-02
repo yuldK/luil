@@ -26,7 +26,7 @@ namespace luil {
     {
         // 아이콘을 더한다. 플랫폼은 곧이어 콜백 판(NOTIFYICON_VERSION_4)을 건다.
         add,
-        // 선 아이콘의 그림이나 툴팁을 바꾼다. 바뀐 칸만 싣는다 (`icon`·`tooltip`).
+        // 선 아이콘의 그림·툴팁·글을 바꾼다. 바뀐 칸만 싣는다 (`icon`·`tooltip`·`label`).
         modify,
         // 아이콘을 지운다.
         remove,
@@ -38,11 +38,20 @@ namespace luil {
         // 그림 칸과 툴팁 칸을 싣는가다. 더하기는 둘 다 참이고 지우기는 둘 다 거짓이다.
         bool icon { false };
         bool tooltip { false };
+        // 글 칸(`title`·`layout`·`accessibility_name`)을 싣는가다. 글을 하는 sync의 더하기는 참이고, 글을 하지 않는 sync는
+        // 늘 거짓이다 (아래 셋도 늘 비어 있다).
+        bool label { false };
         // 고른 그림이다. 비면 창 아이콘이다.
         ui_image image {};
         int icon_size { 0 };
         // 앱이 준 툴팁이다. 비면 창 제목이다 (플랫폼이 채운다).
         std::u8string text {};
+        // 앱이 준 표시 글과 그 꼴이다. 글이 비면 꼴은 늘 `beside_icon`이다 (꼴만 바뀐 빈 글은 호출을 내지 않는다).
+        std::u8string title {};
+        tray_text_layout layout { tray_text_layout::beside_icon };
+        // 앱이 준 보조 기술 이름이다. 비면 플랫폼이 툴팁·글·앱 이름 순으로 물러선다.
+        std::u8string accessibility_name {};
+        //  - 플랫폼은 칸 표지와 상관없이 위 값들을 다 믿어도 된다. 늘 지금 요청의 온 값이 실린다.
     };
 
     // 플랫폼이 호출 하나를 낸 결과다.
@@ -67,10 +76,19 @@ namespace luil {
     //  - 작업 표시줄(`taskbar_sync`)과 달리 호출 결과가 다음 할 일을 바꾼다. 더하기가 실패하면 기다리고, 시간 초과면
     //    바꾸기로 섰는지 떠 본다. 그래서 플랫폼은 호출마다 `completed`로 결과를 되돌린다 (곧바로, 다음 `update` 전에).
     //  - 호출은 나가는 순간 낸 것으로 기록한다. 바꾸기·지우기가 실패해도 같은 요청으로 다시 하지 않는다.
-    //  - 그림은 몸통(`ui_image::backing`)과 크기로, 툴팁은 값으로 견준다.
+    //  - 그림은 몸통(`ui_image::backing`)과 크기로, 툴팁·글·보조 기술 이름은 값으로 견준다.
+    //  - 글(`tray_icon::text`·`text_layout`·`accessibility_name`)은 `text`를 켠 sync만 본다. 끈 sync(Win32)는 그 칸들을
+    //    읽지 않아 글만 바뀐 요청에 호출을 내지 않고, 낸 호출도 글이 없던 때와 같다.
     class tray_sync
     {
     public:
+        tray_sync() noexcept = default;
+        // `text`는 플랫폼이 글과 따로 선 보조 기술 이름을 하는가다 (`ui_platform_capabilities::tray_text`).
+        explicit tray_sync(bool text) noexcept
+            : text_ { text }
+        {
+        }
+
         // 지금 해야 할 호출이다. 없으면 빈 값이다.
         [[nodiscard]] std::optional<tray_call> update(const std::optional<tray_icon>& wanted, const tray_appearance& appearance);
 
@@ -106,8 +124,11 @@ namespace luil {
             waiting_change,
         };
 
+        // 요청의 글 칸을 호출에 옮긴다. 글을 하지 않으면 비워 둔다.
+        void fill_label(tray_call& call, const tray_icon& wanted) const;
+        [[nodiscard]] bool label_differs(const tray_call& call) const noexcept;
         void record(const tray_call& call);
-        [[nodiscard]] bool differs(const ui_image& image, int size, const std::u8string& text) const noexcept;
+        [[nodiscard]] bool differs(const tray_call& call) const noexcept;
 
         phase phase_ { phase::absent };
         tray_sync_state state_ { tray_sync_state::off };
@@ -115,5 +136,9 @@ namespace luil {
         ui_image applied_image_ {};
         int applied_size_ { 0 };
         std::u8string applied_text_ {};
+        std::u8string applied_title_ {};
+        tray_text_layout applied_layout_ { tray_text_layout::beside_icon };
+        std::u8string applied_accessibility_ {};
+        bool text_ { false };
     };
 }

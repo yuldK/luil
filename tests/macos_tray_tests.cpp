@@ -59,3 +59,27 @@ TEST_CASE("macOS tray reports have no waiting state", "[macos][tray]")
     CHECK(luil::macos::tray_status_of(luil::tray_sync_state::failed) == tray_status::failed);
     CHECK(luil::macos::tray_status_of(luil::tray_sync_state::waiting) == tray_status::failed);
 }
+
+TEST_CASE("macOS tray text decides the status button layout", "[macos][tray][text]")
+{
+    using luil::tray_text_layout;
+    using luil::macos::tray_button_layout;
+    using luil::macos::tray_image_position;
+
+    // 글이 없으면 꼴과 상관없이 글이 없던 때의 정사각형 그림이다.
+    CHECK(luil::macos::tray_layout_of(false, tray_text_layout::beside_icon) == tray_button_layout {});
+    CHECK(luil::macos::tray_layout_of(false, tray_text_layout::text_only) == tray_button_layout { .variable_length = false, .image = tray_image_position::only });
+    // 글이 있으면 너비를 글에 맞추고, 꼴에 따라 그림을 앞에 두거나 감춘다.
+    CHECK(luil::macos::tray_layout_of(true, tray_text_layout::beside_icon) == tray_button_layout { .variable_length = true, .image = tray_image_position::leading });
+    CHECK(luil::macos::tray_layout_of(true, tray_text_layout::text_only) == tray_button_layout { .variable_length = true, .image = tray_image_position::none });
+}
+
+TEST_CASE("macOS tray accessibility names fall back in order", "[macos][tray][text]")
+{
+    using luil::macos::tray_accessibility_source;
+    CHECK(tray_accessibility_source(u8"name", u8"tip", u8"text") == u8"name");
+    CHECK(tray_accessibility_source(u8"", u8"tip", u8"text") == u8"tip");
+    CHECK(tray_accessibility_source(u8"", u8"", u8"text") == u8"text");
+    // 다 비면 빈 값이다. 부른 쪽이 앱 이름으로 채운다.
+    CHECK(tray_accessibility_source(u8"", u8"", u8"").empty());
+}

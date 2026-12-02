@@ -45,6 +45,11 @@ namespace luil {
         // 조합이 실제로 걸렸는지는 Win32의 `hotkey_report`가 항목마다 말한다 (다른 프로그램이 쓰는 조합은 걸리지 않는다).
         //  - macOS도 참이다 (`RegisterEventHotKey`). Android·iOS는 거짓이다.
         bool global_hotkeys { false };
+        // 알림 영역 아이콘에 글(`tray_icon::text`)을 보이고, 툴팁과 따로 보조 기술 이름(`tray_icon::accessibility_name`)을
+        // 둘 수 있다. macOS(메뉴 막대의 상태 항목)가 참이다.
+        //  - 거짓인 플랫폼은 그 칸들을 받고 무시해 그림과 툴팁만 보인다. Win32 알림 영역은 글을 보일 자리가 없고 셸이
+        //    툴팁을 이름으로 읽는다. Android·iOS는 `tray`부터 거짓이다.
+        bool tray_text { false };
 
         [[nodiscard]] bool operator==(const ui_platform_capabilities&) const noexcept = default;
     };

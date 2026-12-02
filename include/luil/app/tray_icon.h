@@ -31,9 +31,18 @@ namespace luil {
         [[nodiscard]] bool operator==(const tray_icon_event&) const noexcept = default;
     };
 
+    // 상태 항목에 글(`tray_icon::text`)을 둘 때 그림과 놓는 꼴이다. 글이 비면 쓰지 않는다 (그림만 보인다).
+    enum class tray_text_layout
+    {
+        // 그림 뒤(오른쪽)에 글을 둔다.
+        beside_icon,
+        // 그림을 감추고 글만 둔다.
+        text_only,
+    };
+
     // 알림 영역의 아이콘 하나다. `ui_frame::tray`에 실으면 서고 빼면 사라진다.
     //  - 앱 상태다. 매 frame 지금 바라는 값을 싣고, UI thread가 바뀐 것만 셸에 옮긴다 (`taskbar_request`와 같다).
-    //  - 그림은 몸통(`ui_image::backing`)으로, 툴팁은 값으로 견준다. 같은 `ui_image` 복사본을 frame마다 실으면 되고,
+    //  - 그림은 몸통(`ui_image::backing`)으로, 툴팁·글·보조 기술 이름은 값으로 견준다. 같은 `ui_image` 복사본을 frame마다 실으면 되고,
     //    새로 지으면 새 그림이다. 메뉴와 `activate`는 견주지 않는다. 사건이 올 때 그 순간의 frame에서 읽는다.
     //  - 하지 못하는 플랫폼(Android)은 받고 무시한다. 무엇을 하는지는 `ui_platform::capabilities::tray`가 말한다.
     //  - 셸에 닿았는지는 Win32의 `tray_report`가 말한다.
@@ -46,8 +55,20 @@ namespace luil {
         ui_image light_icon {};
         // 고대비에서 쓸 그림이다. 비면 위 규칙을 따른다.
         ui_image high_contrast_icon {};
-        // 툴팁이자 보조 기술이 읽는 이름이다. 비면 창 제목이다. 127 UTF-16 코드 단위에서 자른다.
+        // 툴팁이다. 비면 창 제목(macOS는 앱 이름)이다. 127 UTF-16 코드 단위에서 자른다 (Win32).
+        //  - `accessibility_name`이 비면 보조 기술도 이것을 읽는다. Win32 셸은 늘 이것을 이름으로 읽는다.
         std::u8string tooltip {};
+        // 그림과 함께 보이는 글이다 (UTF-8). 비면 그림만 보이고 크기와 동작이 글이 없던 때와 같다.
+        //  - 하는 플랫폼은 `ui_platform_capabilities::tray_text`가 말한다 (macOS 메뉴 막대). 못하는 플랫폼(Win32 알림 영역)은
+        //    받고 무시한다. 그때 글·`text_layout`·`accessibility_name`을 바꿔도 셸 호출이 없다.
+        //  - 글꼴·크기·색은 시스템 것이고 화면 배율과 메뉴 막대의 밝기를 따른다. 항목 너비는 OS가 글에 맞춰 잰다.
+        //  - 글을 바꿔도 상태 항목을 다시 만들지 않는다. `activate`와 `menu`는 그대로 닿는다.
+        std::u8string text {};
+        // 글을 그림 옆에 둘지 글만 둘지다. 글이 비면 무시한다.
+        tray_text_layout text_layout { tray_text_layout::beside_icon };
+        // 보조 기술이 읽는 이름이다 (UTF-8). 비면 `tooltip`, 그것도 비면 `text`, 그것도 비면 앱 이름이다.
+        //  - `ui_platform_capabilities::tray_text`가 거짓인 플랫폼은 쓰지 않는다 (Win32는 `tooltip`을 읽는다).
+        std::u8string accessibility_name {};
         // 오른쪽 클릭 메뉴다. 있으면 라이브러리가 시스템 메뉴로 띄우고 고른 키를 `menu->select`로 낸다. 비면 `context`
         // 사건이 온다.
         //  - 라이브러리가 읽는 칸은 `items`(글·흐림·구분선·체크·라디오·하위 메뉴·단축키 글)와 `select`다. 항목 아이콘

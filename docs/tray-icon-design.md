@@ -43,8 +43,14 @@ namespace luil {
         ui_image light_icon {};
         // 고대비에서 쓸 그림이다. 비면 위 규칙을 따른다.
         ui_image high_contrast_icon {};
-        // 툴팁이자 보조 기술이 읽는 이름이다. 비면 창 제목이다. 127 UTF-16 코드 단위에서 자른다.
+        // 툴팁이다. 비면 창 제목(macOS는 앱 이름)이다. 127 UTF-16 코드 단위에서 자른다 (Win32).
         std::u8string tooltip {};
+        // 그림과 함께 보이는 글이다. 비면 그림만 보인다. `capabilities::tray_text`가 거짓이면 무시한다 (결정 11).
+        std::u8string text {};
+        // 글을 그림 옆에 둘지(`beside_icon`) 글만 둘지(`text_only`)다. 글이 비면 무시한다.
+        tray_text_layout text_layout { tray_text_layout::beside_icon };
+        // 보조 기술이 읽는 이름이다. 비면 `tooltip` → `text` → 앱 이름이다. Win32는 쓰지 않는다 (셸이 툴팁을 읽는다).
+        std::u8string accessibility_name {};
         // 오른쪽 클릭 메뉴다. 있으면 라이브러리가 띄우고 고른 키를 `menu->select`로 낸다. 비면 `context` 사건이 온다.
         std::optional<menu_config> menu {};
         // 사건이다. UI thread에서 그 순간의 frame 것을 부른다. 비면 사건을 버린다.
@@ -53,6 +59,7 @@ namespace luil {
 
     // ui_frame 끝:  std::optional<tray_icon> tray {};          비면 아이콘이 없다 (기본)
     // ui_platform_capabilities 끝:  bool tray { false };      Win32에서 셸에 낼 수 있으면 참
+    //                              bool tray_text { false }; 글과 따로 선 보조 기술 이름을 하면 참 (macOS)
 }
 ```
 
@@ -85,7 +92,7 @@ namespace luil::win32 {
 
 ## 규칙
 
-**선언 모델.** [작업 표시줄](taskbar-design.md)과 같다. 앱은 frame마다 지금 바라는 아이콘을 싣는다. UI thread는 `snapshot_wake_message`에서 `synchronize_taskbar()` 다음에 마지막으로 적용한 것과 견주어 바뀐 것만 보낸다. 툴팁은 값, 그림은 `ui_image::backing()` 포인터로 견준다. 메뉴와 `activate`는 견주지 않는다. 사건이 올 때 그 순간의 frame에서 읽는다.
+**선언 모델.** [작업 표시줄](taskbar-design.md)과 같다. 앱은 frame마다 지금 바라는 아이콘을 싣는다. UI thread는 `snapshot_wake_message`에서 `synchronize_taskbar()` 다음에 마지막으로 적용한 것과 견주어 바뀐 것만 보낸다. 툴팁·글·보조 기술 이름은 값, 그림은 `ui_image::backing()` 포인터로 견준다. 글 칸은 `tray_sync { true }`(macOS)만 보고, Win32의 기본 `tray_sync`는 읽지 않는다. 메뉴와 `activate`는 견주지 않는다. 사건이 올 때 그 순간의 frame에서 읽는다.
 
 | 바뀐 것 | 셸 호출 |
 | --- | --- |
@@ -204,6 +211,15 @@ namespace luil::win32 {
 - 길 b: 주 창 프로시저 길은 test하지 않고 `tray_icon_host`만 잰다. 되는 것: 전역 상태가 없다. 대가: `win32_window.cpp`의 배선(콜백 case, 닫을 때 지우기)이 test 밖에 남는다.
 - 권장: a. 대가: test 전용 전역 하나. **권장대로 진행.**
 
+**11. 상태 항목의 글.** 나중에 더했다. 질문: 메뉴 막대처럼 그림 옆에 글(사용량, 읽지 않은 수)을 둘 수 있는 셸에서 글을 어떻게 싣고, 못 하는 셸에서는 무엇을 하는가.
+
+- 공개 칸은 `tray_icon`의 `text`·`text_layout`·`accessibility_name`이고 지원 여부는 `ui_platform_capabilities::tray_text`다. 툴팁·글·보조 기술 이름이 따로 선다. 이름이 비면 툴팁 → 글 → 앱 이름으로 물러서서, 글이 없던 앱의 이름은 전과 같다(툴팁).
+- 글이 비면 `text_layout`도 보지 않는다. sync는 빈 글의 꼴을 늘 `beside_icon`으로 적어 꼴만 바뀐 빈 글이 호출을 내지 않고, macOS 단추는 글이 없던 때의 정사각형(`NSSquareStatusItemLength`, `NSImageOnly`)이다.
+- `tray_call`에 글 칸 표지 `label`과 `title`·`layout`·`accessibility_name`을 더한다. 바꾸기는 바뀐 칸의 표지만 켜지만 값은 늘 온 요청의 것이다(이름은 툴팁·글에 기대므로 플랫폼이 다시 고른다). 같은 값을 다시 실으면 호출이 없고, 글만 바뀌면 `modify+label` 하나다. 셸 재시작은 글까지 처음부터 더한다.
+- 글을 하지 않는 sync(기본 생성, Win32)는 글 칸을 읽지 않는다. 더하기는 전과 같은 `add+icon+tip`이고 글·꼴·이름만 바뀐 요청은 호출이 없다. Win32 알림 영역은 글을 보일 자리가 없고, 셸이 툴팁을 접근 이름으로 읽어 이름을 따로 둘 길도 없다.
+- macOS는 같은 `NSStatusItem`의 길이(`NSVariableStatusItemLength`)·`title`·`imagePosition`(`NSImageLeading`·`NSNoImage`)만 바꾼다. 항목을 다시 만들지 않아 단추의 target·action과 메뉴 걸기가 그대로다. 글꼴은 `menuBarFontOfSize:0`이고, 너비는 AppKit이 글에 맞춰 점 단위로 재고, 색은 메뉴 막대의 밝기를 따르며, 배율은 AppKit이 그릴 때 맞춘다. 올바르지 않은 UTF-8 글은 그림만 보이고 `failed`로 알린다.
+- 대가: Win32 앱은 같은 요청으로 글을 보이지 못한다. 앱은 `tray_text`가 거짓이면 글을 툴팁이나 그림(배지)으로 옮긴다.
+
 ## 플랫폼
 
 ### Win32
@@ -218,6 +234,7 @@ namespace luil::win32 {
 - 메뉴 막대의 상태 항목(`NSStatusItem`)으로 세운다 ([tray_icon_macos.h](../src/macos/tray_icon_macos.h)). 어떤 호출을 할지는 Win32와 같은 core의 `tray_sync`가 고른다.
 - 탐색기 재시작도 셸 시간 초과도 없어 보고는 `off`·`shown`·`failed`만 낸다(`waiting`이 없다). 보고는 앱 delegate가 `win32::window_delegate`를 구현했을 때만 닿는다.
 - 사건 규칙은 Win32와 같다. 메뉴가 있으면 오른쪽 클릭은 메뉴를 띄우고 `context`를 내지 않는다.
+- 글(`text`)과 따로 선 보조 기술 이름을 한다(`tray_text`가 참, 결정 11). 단추 꼴은 `tray_layout_of`, 이름의 물러섬은 `tray_accessibility_source`가 순수 함수로 고른다.
 
 ### Android
 
@@ -252,6 +269,9 @@ namespace luil::win32 {
 ## 확인
 
 - `tests/tray_sync_tests.cpp`(core, `luil_core_tests`): 비어 있음은 호출 없음. 처음 실으면 더하기(NOTIFYICON_VERSION_4는 Win32 test가 본다). 같은 요청은 호출 없음. 그림 고르기의 물러섬 순서. 툴팁만·그림만 바뀌면 그 칸의 바꾸기. 밝기·고대비가 바뀌어 고른 그림이 바뀌면 바꾸기, 같은 그림으로 물러서면 없음. 아이콘 크기가 바뀌면 바꾸기. 빼면 지우기. 더하기 실패는 `waiting`이고 다음 요청 변화에는 다시 더하지 않으며 `shell_restarted`에서 다시 더한다. 시간 초과 실패는 바꾸기를 한 번 해 보고, 그것도 실패하면 다음 요청 변화에서 다시 더한다. 재시작 때 요청이 없으면 호출 없음. 바꾸기 실패를 같은 요청으로 다시 하지 않음.
+- `tests/tray_sync_tests.cpp`의 `[text]`: 글을 하는 sync의 더하기가 글·꼴·이름을 싣는지, 빈 글은 꼴과 상관없이 같은 호출이고 꼴만 바뀐 빈 글은 호출이 없는지, 길이와 문자가 다른 글(한국어·일본어·아랍어·이모지)로 바꾸면 `modify+label`만 나가는지, 글을 빼면 그림으로 돌아가는지, 이름이 툴팁·글과 따로 서는지, 같은 값을 다시 실으면 호출이 없는지, 글을 하지 않는 sync가 글 칸을 무시하고 전과 같은 호출을 내는지, 셸 재시작 뒤 글까지 다시 더하는지.
+- `tests/macos_tray_tests.cpp`(core): `tray_layout_of`의 네 꼴과 `tray_accessibility_source`의 물러섬. `tests/device_request_tests.cpp`의 기본 능력 단언에 `tray_text == false`.
+- `tests/macos_tray_host_tests.mm`(`luil_macos_platform_tests`): 실제 `NSStatusItem`에 글을 걸고 되읽는다. 정사각형 → 글 옆 그림 → 더 긴 다국어 글(너비가 는다) → 글만 → 빈 글로 오가는 동안 `native_item()`이 같은 항목인지, 단추의 `length`·`imagePosition`·`title`·메뉴 막대 글꼴·`toolTip`·`accessibilityLabel`, 같은 값을 세 번 다시 실어도 항목·단추·보고가 그대로인지, 글을 바꾼 뒤에도 누름이 `activate`에 닿는지, 잘못된 UTF-8 글이 그림만 보이고 `failed`인지. 메뉴 막대가 없는 세션이면 건너뛴다.
 - `tests/tray_icon_tests.cpp`(새 파일, `luil_tests`): 가짜 `Shell_NotifyIconW`로 `NOTIFYICONDATAW`의 `cbSize`·`hWnd`·`uID`·플래그·콜백 번호·`uVersion`을 본다. 툴팁 127 자르기가 서로게이트 쌍을 가르지 않는지, 잘못된 UTF-8이 제목으로 물러서는지. `tray_event_of`의 표(다른 `uID`와 모르는 사건은 없음, 좌표). 겹친 `NIN_KEYSELECT` 버리기. `make_tray_menu`를 `GetMenuItemInfoW`로 되읽어 글·`&&`·탭 단축키·흐림·체크·라디오·구분선·하위 메뉴·번호 → 키를 본다. `access_key`가 든 항목의 `&` 자리와 `(&F)` 덧붙임은 menu_bar 뒤 통합 커밋이 더한다. 숨긴 주 창(`run_application_window`, `scoped_tray_shell`의 가짜 셸)에 진짜 `tray_callback_message`를 보내 `activate`와 앱 메시지에 닿는지, 다른 `uID`는 버리는지, 메뉴 없는 오른쪽 클릭이 `context`인지, 창이 닫힐 때 `NIM_DELETE`가 나가는지. 빈 그림이면 창 아이콘 리소스를 그 크기로 읽는지. 바꾸기·지우기·실패 보고·시간 초과의 떠 보기.
 - `tests/tray_icon_tests.cpp`의 `[.tray-live]`(ctest가 돌리지 않는다): 실제 `Shell_NotifyIconW`로 숨은 창에 아이콘을 더하고 결과와 상관없이 곧바로 지운 뒤, 같은 아이콘을 다시 지우면 실패하는지 본다. 사용자가 X-9 a로 승인해 한 번 돌린다.
 - `tests/window_messages_tests.cpp`(추가): +7이 다른 번호와 다르다. `allow_tray_callback`이 없는 창에도 조용하다. `tests/device_request_tests.cpp`의 기본 능력 단언에 `tray == false`를 더한다.

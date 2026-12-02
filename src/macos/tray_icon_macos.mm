@@ -144,6 +144,20 @@ namespace luil::macos {
             return result;
         }
 
+        [[nodiscard]] NSCellImagePosition image_position_of(const tray_image_position position) noexcept
+        {
+            switch (position)
+            {
+            case tray_image_position::leading:
+                return NSImageLeading;
+            case tray_image_position::none:
+                return NSNoImage;
+            case tray_image_position::only:
+                break;
+            }
+            return NSImageOnly;
+        }
+
         [[nodiscard]] NSString* menu_label(const std::u8string& text)
         {
             NSString* const label { make_ns_string(text) };
@@ -227,7 +241,8 @@ namespace luil::macos {
 
         std::optional<tray_icon> wanted {};
         bool high_contrast { false };
-        tray_sync sync {};
+        // 상태 항목은 글과 따로 선 보조 기술 이름을 한다 (`capabilities::tray_text`).
+        tray_sync sync { true };
         tray_appearance appearance {};
         // 마지막 호출 묶음의 첫 실패다. 다음 호출 묶음까지 남는다.
         std::u8string error {};
@@ -301,6 +316,8 @@ namespace luil::macos {
             [button sendActionOn:NSEventMaskLeftMouseUp | NSEventMaskRightMouseUp];
             button.imagePosition = NSImageOnly;
             button.imageScaling = NSImageScaleProportionallyDown;
+            // 글은 메뉴 막대의 시스템 글꼴과 크기다 (0은 시스템이 정한 크기).
+            button.font = [NSFont menuBarFontOfSize:0.0];
             observe(true);
             return tray_call_outcome::succeeded;
         }
@@ -362,13 +379,40 @@ namespace luil::macos {
                 if (text == nil || text.length == 0)
                     text = application_name();
                 button.toolTip = text;
-                button.accessibilityLabel = text;
                 applied = true;
             }
+            if (call.label)
+            {
+                NSString* title { call.title.empty() ? @"" : make_ns_string(call.title) };
+                if (title == nil)
+                {
+                    note(u8"The tray text is not valid UTF-8, so only the icon is shown.");
+                    title = @"";
+                }
+                const tray_button_layout layout { tray_layout_of(title.length > 0, call.layout) };
+                // 길이·제목·그림 자리만 바꾼다. 같은 항목이라 단추의 target·action과 메뉴 걸기가 그대로다.
+                item.length = layout.variable_length ? NSVariableStatusItemLength : NSSquareStatusItemLength;
+                button.title = title;
+                button.imagePosition = image_position_of(layout.image);
+                applied = true;
+            }
+            // 이름은 툴팁·글에 기대므로 셋 중 하나라도 실리면 다시 고른다. 호출에는 늘 온 값이 실린다.
+            if (call.tooltip || call.label)
+                button.accessibilityLabel = accessibility_label(call);
             // 그림만 바꾸려다 변환이 실패했다. 걸린 그림을 그대로 둔다.
             if (adding == false && applied == false)
                 return tray_call_outcome::failed;
             return tray_call_outcome::succeeded;
+        }
+
+        // 보조 기술 이름이다. 고른 원천이 올바른 UTF-8이 아니면 앱 이름이다 (툴팁·글의 진단이 따로 남는다).
+        [[nodiscard]] NSString* accessibility_label(const tray_call& call)
+        {
+            const std::u8string_view source { tray_accessibility_source(call.accessibility_name, call.text, call.title) };
+            NSString* const label { source.empty() ? nil : make_ns_string(source) };
+            if (source.empty() == false && label == nil && source.data() == call.accessibility_name.data())
+                note(u8"The tray accessibility name is not valid UTF-8, so the application name is read instead.");
+            return label != nil && label.length > 0 ? label : application_name();
         }
 
         void run(std::optional<tray_call> call)
@@ -562,6 +606,11 @@ namespace luil::macos {
     const win32::tray_report& tray_icon_host::report() const noexcept
     {
         return impl_->reported;
+    }
+
+    void* tray_icon_host::native_item() const noexcept
+    {
+        return (__bridge void*)impl_->item;
     }
 }
 

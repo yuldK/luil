@@ -56,7 +56,28 @@ namespace {
             text += "+icon";
         if (call->tooltip)
             text += "+tip";
+        if (call->label)
+            text += "+label";
         return text;
+    }
+
+    [[nodiscard]] tray_icon make_text_icon(const luil::ui_image& image, std::u8string text, const luil::tray_text_layout layout = luil::tray_text_layout::beside_icon)
+    {
+        tray_icon icon { make_icon(image) };
+        icon.text = std::move(text);
+        icon.text_layout = layout;
+        return icon;
+    }
+
+    // 글을 하는 sync에서 더하기를 성공시켰다.
+    [[nodiscard]] tray_sync shown_text_sync(const tray_icon& icon)
+    {
+        tray_sync sync { true };
+        const std::optional<tray_call> add { sync.update(icon, {}) };
+        REQUIRE(describe(add) == "add+icon+tip+label");
+        REQUIRE(sync.completed(*add, tray_call_outcome::succeeded).has_value() == false);
+        REQUIRE(sync.state() == tray_sync_state::shown);
+        return sync;
     }
 
     // 더하기를 성공시킨 sync다.
@@ -295,4 +316,137 @@ TEST_CASE("A frame carries no tray icon by default", "[tray][app]")
 {
     const luil::ui_frame frame {};
     REQUIRE(frame.tray.has_value() == false);
+}
+
+TEST_CASE("A text-capable tray adds its text, layout and accessibility name", "[tray][sync][text]")
+{
+    const luil::ui_image dot { make_dot() };
+    tray_icon icon { make_text_icon(dot, u8"CPU 42%", luil::tray_text_layout::text_only) };
+    icon.accessibility_name = u8"Processor load 42 percent";
+    tray_sync sync { true };
+    const std::optional<tray_call> add { sync.update(icon, {}) };
+    REQUIRE(describe(add) == "add+icon+tip+label");
+    REQUIRE(add->title == u8"CPU 42%");
+    REQUIRE(add->layout == luil::tray_text_layout::text_only);
+    REQUIRE(add->accessibility_name == u8"Processor load 42 percent");
+    // 툴팁은 글과 따로 선다.
+    REQUIRE(add->text == u8"luil tray");
+}
+
+TEST_CASE("An empty tray text keeps the icon-only call", "[tray][sync][text]")
+{
+    const luil::ui_image dot { make_dot() };
+    tray_sync sync { true };
+    // 빈 글에는 꼴이 없다. 글만 보이라고 해도 그림만 보이는 호출과 같다.
+    const std::optional<tray_call> add { sync.update(make_text_icon(dot, u8"", luil::tray_text_layout::text_only), {}) };
+    REQUIRE(describe(add) == "add+icon+tip+label");
+    REQUIRE(add->title.empty());
+    REQUIRE(add->layout == luil::tray_text_layout::beside_icon);
+    REQUIRE(sync.completed(*add, tray_call_outcome::succeeded).has_value() == false);
+
+    // 빈 글의 꼴만 바꿔도 호출이 없다.
+    REQUIRE(describe(sync.update(make_text_icon(dot, u8"", luil::tray_text_layout::beside_icon), {})) == "none");
+    REQUIRE(describe(sync.update(make_icon(dot), {})) == "none");
+}
+
+TEST_CASE("Changing only the tray text modifies only the label", "[tray][sync][text]")
+{
+    const luil::ui_image dot { make_dot() };
+    tray_sync sync { shown_text_sync(make_text_icon(dot, u8"1")) };
+
+    SECTION("Texts of other lengths and scripts pass through unchanged")
+    {
+        for (const std::u8string& text : { std::u8string { u8"12345678901234567890" }, std::u8string { u8"메모리 1.2 GB" },
+                 std::u8string { u8"日本語 · العربية · 🚀" }, std::u8string { u8"x" } })
+        {
+            const std::optional<tray_call> call { sync.update(make_text_icon(dot, text), {}) };
+            REQUIRE(describe(call) == "modify+label");
+            REQUIRE(call->title == text);
+            REQUIRE(sync.completed(*call, tray_call_outcome::succeeded).has_value() == false);
+            REQUIRE(sync.state() == tray_sync_state::shown);
+        }
+    }
+
+    SECTION("Removing the text returns to the icon")
+    {
+        const std::optional<tray_call> call { sync.update(make_icon(dot), {}) };
+        REQUIRE(describe(call) == "modify+label");
+        REQUIRE(call->title.empty());
+        REQUIRE(call->layout == luil::tray_text_layout::beside_icon);
+    }
+
+    SECTION("The layout alone is a label change")
+    {
+        const std::optional<tray_call> call { sync.update(make_text_icon(dot, u8"1", luil::tray_text_layout::text_only), {}) };
+        REQUIRE(describe(call) == "modify+label");
+        REQUIRE(call->layout == luil::tray_text_layout::text_only);
+    }
+
+    SECTION("The accessibility name is independent of the tooltip and the text")
+    {
+        tray_icon icon { make_text_icon(dot, u8"1") };
+        icon.accessibility_name = u8"One unread message";
+        std::optional<tray_call> call { sync.update(icon, {}) };
+        REQUIRE(describe(call) == "modify+label");
+        REQUIRE(call->accessibility_name == u8"One unread message");
+        REQUIRE(call->title == u8"1");
+        REQUIRE(sync.completed(*call, tray_call_outcome::succeeded).has_value() == false);
+
+        // 툴팁만 바꾸면 툴팁 칸만 실린다. 호출에는 지금의 글과 이름이 같이 실린다.
+        icon.tooltip = u8"Inbox";
+        call = sync.update(icon, {});
+        REQUIRE(describe(call) == "modify+tip");
+        REQUIRE(call->title == u8"1");
+        REQUIRE(call->accessibility_name == u8"One unread message");
+    }
+}
+
+TEST_CASE("Reapplying the same tray text asks for nothing", "[tray][sync][text]")
+{
+    const luil::ui_image dot { make_dot() };
+    tray_icon icon { make_text_icon(dot, u8"日本語 42%", luil::tray_text_layout::text_only) };
+    icon.accessibility_name = u8"name";
+    tray_sync sync { shown_text_sync(icon) };
+    // 같은 값을 새로 지은 요청이어도 값으로 견주므로 호출이 없다.
+    const luil::ui_image copy { dot };
+    tray_icon again { make_text_icon(copy, std::u8string { u8"日本語 42%" }, luil::tray_text_layout::text_only) };
+    again.accessibility_name = std::u8string { u8"name" };
+    for (int round { 0 }; round < 3; ++round)
+        REQUIRE(describe(sync.update(again, {})) == "none");
+    REQUIRE(sync.state() == tray_sync_state::shown);
+    REQUIRE(sync.added());
+}
+
+TEST_CASE("A tray without text support ignores the text fields", "[tray][sync][text]")
+{
+    const luil::ui_image dot { make_dot() };
+    tray_icon icon { make_text_icon(dot, u8"CPU 42%", luil::tray_text_layout::text_only) };
+    icon.accessibility_name = u8"ignored";
+    tray_sync sync {};
+    // 더하기는 글이 없던 때와 같다. 글 칸이 비어 있다.
+    const std::optional<tray_call> add { sync.update(icon, tray_appearance { .icon_size = 16 }) };
+    REQUIRE(describe(add) == "add+icon+tip");
+    REQUIRE(add->title.empty());
+    REQUIRE(add->layout == luil::tray_text_layout::beside_icon);
+    REQUIRE(add->accessibility_name.empty());
+    REQUIRE(sync.completed(*add, tray_call_outcome::succeeded).has_value() == false);
+
+    // 글·꼴·이름만 바뀌면 셸 호출이 없다.
+    REQUIRE(describe(sync.update(make_text_icon(dot, u8"CPU 99%"), tray_appearance { .icon_size = 16 })) == "none");
+    REQUIRE(describe(sync.update(make_icon(dot), tray_appearance { .icon_size = 16 })) == "none");
+    // 그림은 전처럼 바꾸고 글 칸은 싣지 않는다.
+    const std::optional<tray_call> resized { sync.update(make_text_icon(dot, u8"CPU 99%", luil::tray_text_layout::text_only), tray_appearance { .icon_size = 32 }) };
+    REQUIRE(describe(resized) == "modify+icon");
+    REQUIRE(resized->label == false);
+}
+
+TEST_CASE("A shell restart adds the tray text again", "[tray][sync][text]")
+{
+    const luil::ui_image dot { make_dot() };
+    const tray_icon icon { make_text_icon(dot, u8"42") };
+    tray_sync sync { shown_text_sync(icon) };
+    sync.shell_restarted();
+    const std::optional<tray_call> add { sync.update(icon, {}) };
+    REQUIRE(describe(add) == "add+icon+tip+label");
+    REQUIRE(add->title == u8"42");
 }
