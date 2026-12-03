@@ -1,6 +1,8 @@
 # 1. popup을 창 밖의 판으로 띄운다. 주 창의 키 상태와 앱의 활성은 그대로다.
 # 도구 창(320×200 점)의 "Details"는 창 오른쪽 곁(앵커 기준 x 328)에, "List"는 창 아래로 펼쳐진다.
+# 앱의 첫 활성화는 늦게 오기도 한다(앞 test의 앱이 막 끝났다). 카드를 연 뒤에 오면 `activation_changed`로 닫히므로 활성을 기다린다.
 wait 400
+settle active 5000
 click 60 62
 wait 400
 popups
@@ -16,7 +18,8 @@ wait 300
 popups
 # 앱이 뒤에 있어도 머무름 카드가 선다. 앱은 비활성인 채이고 키 창도 없다.
 deactivate
-wait 500
+settle inactive 5000
+wait 300
 move 60 134
 wait 800
 popups

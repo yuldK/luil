@@ -1,6 +1,7 @@
 #pragma once
 
 #include "host/popup_dismiss.h"
+#include "host/popup_metrics.h"
 #include "host/popup_reconcile.h"
 #include "win32/window_surface.h"
 
@@ -71,6 +72,10 @@ namespace luil::win32 {
 
         [[nodiscard]] app_message report_placement(const rect_f& bounds);
 
+        // 지금 크기·배율을 알린다 (`ui_popup::metrics`). 보이는 영역은 창의 보이는 높이(`viewport_height`), 내용은 자리의 크기다.
+        // 지난번 알린 값과 같거나 구독하지 않았으면 빈 메시지다.
+        [[nodiscard]] app_message report_metrics();
+
         // 창의 모서리를 DWM에 건다 (창을 만든 직후와 모서리가 바뀔 때).
         // 걸지 못하면(모서리 선택이 없는 OS) 직각으로 물러서 표면의 선을 다시 켠다.
         void apply_corner() noexcept;
@@ -136,6 +141,8 @@ namespace luil::win32 {
         bool transparent_ { false };
         std::function<app_message(const rect_f&)> placed_ {};
         std::optional<rect_f> reported_bounds_ {};
+        // 실제 크기·배율의 통지다. 창을 다시 만들면 새로 시작한다.
+        popup_metrics_report metrics_ {};
         int x_ { 0 };
         int y_ { 0 };
         int width_ { 0 };

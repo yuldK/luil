@@ -3,6 +3,7 @@
 #include "luil/theme/ui_theme.h"
 #include "luil/ui/menu_element.h"
 #include "luil/ui/ui_interaction.h"
+#include "win32/dpi_scale.h"
 
 #include <dwmapi.h>
 #include <windowsx.h>
@@ -363,6 +364,7 @@ namespace luil::win32 {
         placed_ = source.placed;
         if (placed_ == nullptr)
             reported_bounds_.reset();
+        metrics_.adopt(source.metrics);
         dismiss_ = source.dismiss;
         dismiss_requested_ = false;
         // 효과는 소유자가 OS 사정과 함께 맞춘다 (`refresh_backdrop`). 창을 다시 만들 일은 없다 — 표시 방식이 그대로다.
@@ -384,6 +386,19 @@ namespace luil::win32 {
             return {};
         reported_bounds_ = bounds;
         return placed_(bounds);
+    }
+
+    app_message popup_surface::report_metrics()
+    {
+        const float content_width { static_cast<float>(std::max(1, width_)) };
+        const float content_height { static_cast<float>(std::max(1, height_)) };
+        return metrics_.take(popup_metrics {
+            .width = content_width,
+            .height = static_cast<float>(std::max(1, std::min(viewport_height(), height_))),
+            .content_width = content_width,
+            .content_height = content_height,
+            .scale = dpi_scale(static_cast<int>(dpi())),
+        });
     }
 
     void popup_surface::apply_corner() noexcept

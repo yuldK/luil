@@ -2605,6 +2605,8 @@ namespace luil::win32 {
                 // 배율은 앵커 표면의 것이고, 앵커가 아직 없는 popup은 뺀다.
                 std::vector<popup_placement> wanted {};
                 std::vector<const ui_popup*> sources {};
+                // 그 popup을 그릴 배율이다 (사슬 뿌리 표면의 DPI). 앵커가 다른 배율의 모니터로 옮기면 살아 있는 popup도 따른다.
+                std::vector<std::uint32_t> wanted_dpi {};
                 if (frame != nullptr)
                 {
                     std::vector<popup_placement> logical {};
@@ -2634,6 +2636,7 @@ namespace luil::win32 {
                             scaled_pixels(popup.width, scale), scaled_pixels(popup.height, scale), popup.anchor, popup_shape_for(*frame, popup).rounded(), popup.transparent
                         });
                         sources.push_back(&popup);
+                        wanted_dpi.push_back(anchor->dpi());
                     }
                 }
 
@@ -2687,6 +2690,15 @@ namespace luil::win32 {
                     // 새 frame이 popup을 계속 실었다는 것은 앱이 상태를 유지하기로 했다는 뜻이다.
                     // adopt는 tree 말고도 닫힘 factory와 빗장을 갱신하므로 판정과 무관하게 부른다.
                     static_cast<void>(alive_popup->adopt(popup, popup_shape_for(*frame, popup)));
+                    // 앵커가 다른 배율의 모니터로 옮겼으면 popup도 그 배율로 그린다. 물리 자리·크기는 위의 대조가 새 배율로 옮겼다.
+                    if (const auto found { std::find_if(wanted.begin(), wanted.end(), [&popup](const popup_placement& item) { return item.id == popup.id; }) };
+                        found != wanted.end())
+                        if (const std::uint32_t dpi { wanted_dpi[static_cast<std::size_t>(found - wanted.begin())] }; alive_popup->dpi() != dpi)
+                        {
+                            alive_popup->set_dpi(dpi);
+                            InvalidateRect(alive_popup->window(), nullptr, FALSE);
+                        }
+                    report_popup_metrics(*alive_popup);
                     report_popup_placement(*alive_popup);
                 }
                 return contents;
@@ -2897,6 +2909,15 @@ namespace luil::win32 {
                 return { x, y, height };
             }
 
+            // popup의 실제 크기·배율을 알린다 (`ui_popup::metrics`). 같은 값이면 알리지 않는다.
+            void report_popup_metrics(popup_surface& popup)
+            {
+                if (host_ == nullptr)
+                    return;
+                if (app_message changed { popup.report_metrics() }; changed.empty() == false)
+                    host_->post_app_message(std::move(changed));
+            }
+
             void report_popup_placement(popup_surface& popup)
             {
                 if (host_ == nullptr || popup.reports_placement() == false)
@@ -3015,6 +3036,7 @@ namespace luil::win32 {
                         move_popup(popup->placement());
                     else
                         SetWindowPos(popup->window(), nullptr, screen.x, screen.y, 0, 0, SWP_NOACTIVATE | SWP_NOZORDER | SWP_NOSIZE);
+                    report_popup_metrics(*popup);
                     report_popup_placement(*popup);
                 }
             }

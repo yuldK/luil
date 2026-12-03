@@ -9,6 +9,7 @@
 #include "host/overlay_input.h"
 #include "host/pointer_sequence.h"
 #include "host/popup_dismiss.h"
+#include "host/popup_metrics.h"
 #include "host/popup_reconcile.h"
 #include "host/skia_renderer.h"
 #include "host/system_appearance_observer.h"
@@ -327,6 +328,9 @@ namespace luil::ios {
             std::optional<followed_focus> followed {};
             std::function<app_message(const rect_f&)> placed {};
             std::optional<rect_f> reported_bounds {};
+            // 실제 크기·배율과 그 통지다 (`ui_popup::metrics`). 같은 앵커로 이어 실린 popup은 지난 기록을 이어 받는다.
+            popup_metrics measured {};
+            popup_metrics_report metrics {};
 
             [[nodiscard]] float content_origin_y() const noexcept
             {
@@ -2252,6 +2256,12 @@ namespace luil::ios {
                     overlays_.push_back(overlay_entry {
                         popup.id, popup.tree, { 0, 0, width, height }, popup.border, popup.dismiss, false, popup.anchor, static_cast<int>(std::lround(popup.x * scale)),
                         static_cast<int>(std::lround(popup.y * scale)), offset, maximum, old != previous.end() ? old->followed : std::nullopt, popup.placed, reported_bounds });
+                    overlay_entry& added { overlays_.back() };
+                    if (old != previous.end() && old->anchor == popup.anchor)
+                        added.metrics = std::move(old->metrics);
+                    added.metrics.adopt(popup.metrics);
+                    added.measured = popup_metrics { static_cast<float>(width), static_cast<float>(height), static_cast<float>(std::lround(popup.width * scale)),
+                        static_cast<float>(full_height), scale };
                 }
                 if (frame->windows.empty() == false && warned_windows_ == false)
                 {
@@ -2307,6 +2317,9 @@ namespace luil::ios {
                             host_->post_app_message(std::move(message));
                     }
                 }
+                if (host_ != nullptr)
+                    if (app_message message { entry.metrics.take(entry.measured) }; message.empty() == false)
+                        host_->post_app_message(std::move(message));
             }
             router_.set_areas(std::move(areas));
         }

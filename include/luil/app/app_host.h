@@ -143,6 +143,28 @@ namespace luil {
         [[nodiscard]] bool operator==(const popup_system_anchor&) const noexcept = default;
     };
 
+    // popup이 실제로 선 내용 영역의 크기와 배율이다 (`ui_popup::metrics`, popup-metrics-design.md).
+    //  - 크기는 보조 창의 `metrics`처럼 물리 픽셀이고 `scale`은 그 popup을 그리는 배율이다 (창 앵커 popup은 앵커 표면의 배율,
+    //    시스템 항목 popup은 그 항목이 선 화면의 배율). 앱은 이 배율로 popup의 tree를 배치한다.
+    //  - `width`·`height`는 보이는 영역이다. `content_width`·`content_height`는 앱이 실은 논리 크기에 배율을 곱한 원래 내용이다.
+    //    보이는 영역이 화면(작업 영역)에 맞춰 줄었으면 내용이 더 크고, 그 차이만큼 popup이 흘려 보인다.
+    struct popup_metrics
+    {
+        float width { 0.0f };
+        float height { 0.0f };
+        float content_width { 0.0f };
+        float content_height { 0.0f };
+        float scale { 1.0f };
+
+        // 보이는 영역이 내용보다 작아 흘려 보이는가다.
+        [[nodiscard]] bool clipped() const noexcept
+        {
+            return width < content_width || height < content_height;
+        }
+
+        [[nodiscard]] bool operator==(const popup_metrics&) const noexcept = default;
+    };
+
     // 주 창 위에 띄우는 가벼운 popup 하나다 (메뉴·드롭다운·앱이 짓는 판). tooltip은 표면 tree가 그린다.
     // 열림·닫힘은 앱 상태다: frame에 실으면 창이 생기고 빼면 사라진다.
     // 자리는 앵커 표면 client 좌표의 논리 픽셀이며, 화면 좌표 변환과 모니터 경계
@@ -213,6 +235,11 @@ namespace luil {
         //    항목 자체를 누르는 것은 바깥 누름이 아니다 — 앱이 `tray_icon::activate`에서 열고 닫는다.
         //  - 같은 id에서 `item`이 바뀌거나 이 칸이 서거나 빠지면 판을 다시 만든다. 변·맞춤·간격만 바뀌면 옮기기만 한다.
         std::optional<popup_system_anchor> system_anchor {};
+        // popup이 처음 선 때와 실제 크기·배율이 바뀐 때 게시할 메시지다 (popup-metrics-design.md).
+        //  - 논리 자리와 크기가 같아도 배율이 다른 화면으로 옮기면(앵커 창이 옮겼다, 항목이 다른 화면으로 갔다) 알린다.
+        //  - 값이 지난번 알린 것과 같은 frame에는 알리지 않는다. 판을 다시 만들면(앵커가 바뀌었다, 닫혔다 다시 열렸다) 처음처럼 알린다.
+        //  - 비어 있으면 알리지 않는다 (지금까지의 popup). 비었다가 채우면 다음 배치에서 처음처럼 알린다.
+        std::function<app_message(const popup_metrics&)> metrics {};
     };
 
     // 그 모서리 선택이 이 플랫폼에서 실제로 갖는 반지름이다 (논리 픽셀).

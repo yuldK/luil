@@ -1,10 +1,12 @@
 #include "macos/input_script.h"
 
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
 #include <memory>
+#include <optional>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -38,6 +40,8 @@ namespace {
         NSView* __weak view { nil };
         // 주 창의 view다. 다른 창의 view를 묻는 창구다.
         NSView* __weak main_view { nil };
+        // `settle`이 기다리는 기한이다. 그 줄을 처음 돌 때 세우고, 바라는 상태가 되거나 기한이 지나면 지운다.
+        std::optional<std::chrono::steady_clock::time_point> settle_until {};
     };
 
     [[nodiscard]] NSPoint window_point(NSView* const view, const double x, const double y)
@@ -501,6 +505,18 @@ namespace {
             else
                 std::fprintf(stderr, "luil script: tray %s scale=%.1f\n", screen_rect_text(status_frame(button)).c_str(), button.window.backingScaleFactor);
         }
+        else if (command == "scale")
+        {
+            // 지금 창이 그 배율의 화면으로 옮긴 것처럼 한다 (0이면 실제 배율). 주 창·보조 창(`LuilWindow`)만 답한다.
+            double factor { 0.0 };
+            words >> factor;
+            if ([window respondsToSelector:@selector(luilSimulateBackingScale:)])
+            {
+                using simulate = void (*)(id, SEL, CGFloat);
+                reinterpret_cast<simulate>([window methodForSelector:@selector(luilSimulateBackingScale:)])(window, @selector(luilSimulateBackingScale:), static_cast<CGFloat>(factor));
+            }
+            std::fprintf(stderr, "luil script: scale %.2f\n", window.backingScaleFactor);
+        }
         else if (command == "anchored")
         {
             // popup 판이 상태 항목에 어떻게 붙었는가를 적는다 (popup-system-anchor-design.md). 점 단위다.
@@ -566,6 +582,29 @@ namespace {
         }
         else if (command == "activate")
             [NSApp activateIgnoringOtherApps:YES];
+        else if (command == "settle")
+        {
+            // 앱의 활성 전환은 비동기다 (막 뜬 앱의 첫 활성화, `deactivate`가 Finder에 넘긴 활성). 바라는 상태가 될 때까지 이 줄에
+            // 머문다. 기한이 지나도 오지 않으면 그렇다고 적고 넘어간다.
+            std::string want {};
+            double limit { 0.0 };
+            words >> want >> limit;
+            const bool reached { (want == "active") == (NSApp.active == YES) };
+            const std::chrono::steady_clock::time_point now { std::chrono::steady_clock::now() };
+            if (state.settle_until.has_value() == false)
+                state.settle_until = now + std::chrono::milliseconds { static_cast<long long>(limit) };
+            if (reached == false && now < *state.settle_until)
+            {
+                --state.next;
+                delay = 0.05;
+            }
+            else
+            {
+                if (reached == false)
+                    std::fprintf(stderr, "luil script: settle %s timed out\n", want.c_str());
+                state.settle_until.reset();
+            }
+        }
         else if (command == "quit")
         {
             // 닫기 단추가 없는 창(테두리 없는 창)은 `performClose:`가 소리만 낸다. 닫기 단추가 하는 일(delegate에 묻기)을 직접 밟는다.

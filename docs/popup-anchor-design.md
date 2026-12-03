@@ -29,7 +29,7 @@ UI thread는 앵커 표면을 찾아 다음 값을 사용한다.
 
 - 앵커 HWND를 popup owner로 설정한다.
 - 앵커 client 원점을 화면 좌표로 바꿔 popup 위치를 계산한다.
-- 앵커의 DPI scale로 논리 크기를 물리 크기로 변환한다.
+- 앵커의 DPI scale로 논리 크기를 물리 크기로 변환한다. 앵커가 다른 배율의 모니터로 옮기면 열린 popup도 새 배율을 따른다. 실제 크기와 배율은 `ui_popup::metrics`가 알린다 ([popup의 실제 크기와 배율](popup-metrics-design.md)).
 - popup이 어느 최상위 창의 keyboard focus와 TSF session을 공유하는지 결정한다.
 - 표면 이동 때 따라 움직일 popup을 고른다.
 

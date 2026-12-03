@@ -9,6 +9,7 @@
 #include "host/overlay_input.h"
 #include "host/popup_dismiss.h"
 #include "host/popup_reconcile.h"
+#include "host/popup_metrics.h"
 #include "host/system_popup.h"
 #include "host/skia_renderer.h"
 #include "host/system_appearance_observer.h"
@@ -80,6 +81,9 @@ namespace luil::macos {
 
 // 주 창과 독립 창이다. 테두리 없는 창(`application_config::borderless`, 앱이 스스로 바꾼 `styleMask`)도 키·주 창이 된다.
 @interface LuilWindow : NSWindow
+// 입력 대본 전용이다 (`scale` 명령). 창이 이 배율의 화면으로 옮긴 것처럼 `backingScaleFactor`를 바꾸고 배율 변경을 알린다.
+// 0이면 실제 화면의 배율로 돌아간다. 배율이 다른 화면이 없는 기계에서 화면 간 이동의 host 길을 밟아 보려는 것이다.
+- (void)luilSimulateBackingScale:(CGFloat)scale;
 @end
 
 // popup 하나의 판이다 (`ui_frame::popups`). 키 창·주 창이 되지 않고 눌러도 앱을 활성화하지 않는다 (Win32 `WS_EX_NOACTIVATE`).
@@ -259,6 +263,8 @@ namespace luil::macos {
         bool requested { false };
         std::function<app_message(const rect_f&)> placed {};
         std::optional<rect_f> reported_bounds {};
+        // 실제 크기·배율의 통지다 (`ui_popup::metrics`). 판을 다시 만들면 새로 시작한다.
+        popup_metrics_report metrics {};
         // 둥근 판의 테두리에 마지막으로 칠한 색이다.
         std::optional<ui_color> border_color {};
     };
@@ -1977,12 +1983,16 @@ namespace luil::macos {
         {
             const int previous_width { surface.width };
             const int previous_height { surface.height };
+            const float previous_scale { surface.scale };
             read_surface_size(surface);
             if (surface.width != previous_width || surface.height != previous_height)
             {
                 static_cast<void>(dismiss_popups(popup_dismiss_reason::surface_resized));
                 place_popups();
             }
+            // 배율이 다른 화면으로 옮겼다. 붙은 popup도 그 배율로 다시 세운다 (`ui_popup::metrics`가 새 배율을 알린다).
+            else if (surface.scale != previous_scale)
+                place_popups();
             if (surface.renderer != nullptr)
             {
                 std::u8string error {};
@@ -3283,6 +3293,7 @@ namespace luil::macos {
                 if (want->placed == nullptr)
                     state.reported_bounds.reset();
                 state.placed = want->placed;
+                state.metrics.adopt(want->metrics);
                 popup->want.id = want->id;
                 popup->want.tree = want->tree;
                 popup->dirty = true;
@@ -3444,11 +3455,12 @@ namespace luil::macos {
             if (NSEqualRects(panel.frame, frame) == NO)
                 [panel setFrame:frame display:NO];
 
-            // 보이는 높이가 내용보다 짧으면 흘린다.
-            const int physical_width { std::max(1, static_cast<int>(std::lround(state.width * popup.scale))) };
-            const int physical_height { std::max(1, static_cast<int>(std::lround(placed.height / primary * popup.scale))) };
-            const float content_height { static_cast<float>(std::lround(state.height * popup.scale)) };
-            state.max_scroll_y = std::max(0.0f, content_height - static_cast<float>(physical_height));
+            // 보이는 높이가 내용보다 짧으면 흘린다. 보이는 높이는 화면 자리(`placed`)가 작업 영역에 맞춰 줄인 것이다.
+            const popup_metrics measured { measure_popup(state.width, state.height, popup.scale, 0,
+                std::max(1, static_cast<int>(std::lround(placed.height / primary * popup.scale)))) };
+            const int physical_width { static_cast<int>(measured.width) };
+            const int physical_height { static_cast<int>(measured.height) };
+            state.max_scroll_y = std::max(0.0f, measured.content_height - measured.height);
             state.scroll_y = std::clamp(state.scroll_y, 0.0f, state.max_scroll_y);
             if (physical_width != popup.width || physical_height != popup.height)
             {
@@ -3508,6 +3520,10 @@ namespace luil::macos {
                     [panel orderOut:nil];
             }
 
+            // 실제 크기·배율을 알린다 (`ui_popup::metrics`). 같은 값이면 알리지 않는다 — 항목이 옮겨 자리만 바뀐 것은 알릴 일이 아니다.
+            if (host_ != nullptr)
+                if (app_message message { state.metrics.take(measured) }; message.empty() == false)
+                    host_->post_app_message(std::move(message));
             // 작업 영역에 맞춘 최종 자리를 앵커 기준 논리 픽셀로 알린다 (`ui_popup::placed`).
             if (state.placed != nullptr && host_ != nullptr)
             {
@@ -4072,7 +4088,25 @@ namespace {
 
 @end
 
-@implementation LuilWindow
+@implementation LuilWindow {
+    CGFloat _simulatedScale;
+}
+
+- (CGFloat)backingScaleFactor
+{
+    return _simulatedScale > 0 ? _simulatedScale : [super backingScaleFactor];
+}
+
+- (void)luilSimulateBackingScale:(CGFloat)scale
+{
+    const CGFloat previous { self.backingScaleFactor };
+    _simulatedScale = scale > 0 ? scale : 0;
+    if (previous == self.backingScaleFactor)
+        return;
+    [[NSNotificationCenter defaultCenter] postNotificationName:NSWindowDidChangeBackingPropertiesNotification
+                                                        object:self
+                                                      userInfo:@{ NSBackingPropertyOldScaleFactorKey : @(previous) }];
+}
 
 // 제목 막대가 없는 창도 키보드를 받고 주 창이 된다. `NSWindow`의 기본은 제목 막대(또는 크기 조절 막대)가 있는 창만 참이다.
 - (BOOL)canBecomeKeyWindow

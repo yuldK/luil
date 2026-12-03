@@ -1,6 +1,8 @@
 # 상태 항목(알림 영역 아이콘)에 붙은 popup이다 (popup-system-anchor-design.md, 도구 창 `--tray`).
 # 판은 항목 아래에 4점 띄우고 오른쪽 끝을 맞춘다. 자리는 대본이 `anchored`로 항목과 견준다 (항목 자리는 기계마다 다르다).
+# 앱의 첫 활성화는 늦게 오기도 한다(앞 test의 앱이 막 끝났다). 그 전에 판을 열면 키 창이 없어 판이 키 창이 되므로 활성을 기다린다.
 wait 600
+settle active 5000
 # 1. 실제 마우스 누름으로 연다. 부모 창이 없고 메뉴 막대 위 층이다. 주 창이 키 창이라 판은 키 창이 되지 않는다.
 tray click
 wait 500
@@ -32,19 +34,25 @@ key 35
 wait 300
 popups
 # 6. 앱이 뒤에 있고 주 창이 숨어도 열린다. 키 창이 없으니 판이 처음부터 키 창이다.
+#    활성 전환(Finder가 앞에 서는 것)은 늦게 끝나기도 한다. 판을 연 뒤에 끝나면 판이 `activation_changed`로 닫히므로 비활성을 기다린다.
 deactivate
-wait 500
+settle inactive 5000
+wait 300
 tray press
 wait 500
 popups
 anchored tray-panel
-# 7. 항목 글을 늘이면 항목이 넓어지고 판이 닫힘 계기 없이 새 자리로 옮겨 다시 끝을 맞춘다.
+# 7. 항목 글을 늘이면 항목이 넓어지고 판이 닫힘 계기 없이 새 자리로 옮겨 다시 끝을 맞춘다. 크기·배율은 그대로라 metrics는 다시 오지 않는다.
 window tray-panel
 click 60 62
 wait 600
 anchored tray-panel
 popups
-# 8. 항목을 거두면 판이 사라지고 `anchor_closed`가 온다. 앱은 그 뒤 주 창을 되살린다.
+# 8. 판을 어느 화면보다도 길게 늘인다. 보이는 높이는 작업 영역으로 줄고 내용은 그대로라, metrics가 둘을 갈라 한 번 알린다.
+window tray-panel
+click 60 134
+wait 600
+# 9. 항목을 거두면 판이 사라지고 `anchor_closed`가 온다. 앱은 그 뒤 주 창을 되살린다.
 window tray-panel
 click 60 98
 wait 600

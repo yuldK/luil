@@ -6,9 +6,11 @@
 //  - "Hover me"에 머무르면 곁에 미리보기 카드가 선다 (`hover_dwell`). 앱이 뒤에 있어도 선다.
 //  - `--tray`면 메뉴 막대에 상태 항목을 세우고, 누르면 그 항목 아래에 끝을 맞춘 popup이 선다 (`ui_popup::system_anchor`).
 //    판의 단추로 주 창을 숨기고, 항목 글을 늘이고, 항목을 거둔다 (popup-system-anchor-design.md).
-//  - 배치 보고·끌기 중 자리 고치기·popup 최종 자리를 stderr에 `luil tool:` 줄로 적는다. tests/macos의 입력 대본이 그 줄을 본다.
+//  - popup은 실제 크기·배율을 받아(`ui_popup::metrics`) 그 배율로 tree를 배치한다. 판의 "Taller"는 판을 화면보다 길게 늘여
+//    보이는 영역과 내용이 갈리게 한다 (popup-metrics-design.md).
+//  - 배치 보고·끌기 중 자리 고치기·popup 최종 자리·popup metrics를 stderr에 `luil tool:` 줄로 적는다. tests/macos의 입력 대본이 그 줄을 본다.
 //
-// 인자: --smoke-test, --tray, --titled(시스템 제목 막대), --opaque(불투명 바탕), --click-through(알파 0 자리의 누름을 뒤로), --topmost, --all-spaces, --accessory, --active-hover,
+// 인자: --smoke-test, --tray, --keep-popups(Details 카드가 활성 전환에 닫히지 않는다), --titled(시스템 제목 막대), --opaque(불투명 바탕), --click-through(알파 0 자리의 누름을 뒤로), --topmost, --all-spaces, --accessory, --active-hover,
 //       --placement=x,y,w,h[,max], --position=x,y, --clamp-top=<y>(끌기 중 창 위 끝의 하한)
 
 #include "luil/luil.h"
@@ -19,7 +21,9 @@
 #include <atomic>
 #include <chrono>
 #include <cstdio>
+#include <cmath>
 #include <cstdlib>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -85,6 +89,7 @@ namespace tool {
         hide_main,
         longer_text,
         remove_icon,
+        taller,
     };
 
     struct tray_command_intent
@@ -118,6 +123,20 @@ namespace tool {
     {
         std::u8string id {};
         luil::rect_f bounds {};
+    };
+
+    // popup 하나의 실제 크기·배율이다 (`ui_popup::metrics`).
+    struct popup_metrics_intent
+    {
+        std::u8string id {};
+        luil::popup_metrics metrics {};
+    };
+
+    // popup 하나가 열린 동안 받은 metrics다. 그 배율로 popup의 tree를 배치하고, 판을 열 때마다 처음부터 센다.
+    struct popup_metrics_seen
+    {
+        luil::popup_metrics last {};
+        int count { 0 };
     };
 
     void log(const std::string& line)
@@ -159,9 +178,10 @@ namespace tool {
     class tool_driver final : public luil::logic_driver
     {
     public:
-        tool_driver(const bool pinned, const bool tray)
+        tool_driver(const bool pinned, const bool tray, const bool keep_popups)
             : pinned_ { pinned }
             , tray_ { tray }
+            , keep_popups_ { keep_popups }
         {
         }
 
@@ -180,7 +200,11 @@ namespace tool {
                 log(std::string { "pinned " } + (pinned_ ? "1" : "0"));
             }
             else if (const auto* const detail { message.get<detail_intent>() }; detail != nullptr)
+            {
                 detail_ = detail->open;
+                if (detail_ == false)
+                    popup_metrics_.erase(u8"detail");
+            }
             else if (const auto* const list { message.get<list_intent>() }; list != nullptr)
                 list_ = list->open;
             else if (const auto* const dwell { message.get<dwell_intent>() }; dwell != nullptr)
@@ -196,12 +220,16 @@ namespace tool {
             else if (const auto* const select { message.get<tray_select_intent>() }; select != nullptr)
             {
                 tray_open_ = tray_open_ == false;
+                tray_tall_ = false;
+                popup_metrics_.erase(u8"tray-panel");
                 log(std::string { "tray select keyboard=" } + (select->keyboard ? "1" : "0") + " open=" + (tray_open_ ? "1" : "0"));
             }
             else if (const auto* const dismissed { message.get<tray_dismiss_intent>() }; dismissed != nullptr)
             {
                 // 남기는 계기는 빈 액션이라 여기 오지 않는다.
                 tray_open_ = false;
+                tray_tall_ = false;
+                popup_metrics_.erase(u8"tray-panel");
                 // 항목이 사라졌으면 숨은 주 창을 되살릴 길이 없어 보인다. 항목을 거둔 frame에 함께 보이면 주 창이 키 창이 되며
                 // 판에 `activation_changed`가 먼저 가므로, 닫힘 계기를 받은 뒤에 보인다.
                 if (dismissed->reason == luil::popup_dismiss_reason::anchor_closed)
@@ -223,7 +251,29 @@ namespace tool {
                     tray_ = false;
                     log("tray removed");
                     break;
+                case tray_command::taller:
+                    tray_tall_ = true;
+                    log("tray taller");
+                    break;
                 }
+            else if (const auto* const reported { message.get<popup_metrics_intent>() }; reported != nullptr)
+            {
+                // 같은 값은 host가 거른다. 여기 온 것은 판이 처음 선 것이거나 크기·배율이 바뀐 것이다.
+                popup_metrics_seen& seen { popup_metrics_[reported->id] };
+                seen.last = reported->metrics;
+                ++seen.count;
+                const luil::popup_metrics& value { reported->metrics };
+                const float logical_height { reported->id == u8"tray-panel" ? tray_panel_height() : 140.0f };
+                const float logical_width { reported->id == u8"tray-panel" ? 240.0f : 220.0f };
+                // 내용은 앱이 실은 논리 크기에 배율을 곱한 것이고, 보이는 영역은 그보다 크지 않다.
+                const bool match { value.content_width == std::round(logical_width * value.scale) && value.content_height == std::round(logical_height * value.scale)
+                    && value.width <= value.content_width && value.height <= value.content_height };
+                char scale[16] {};
+                std::snprintf(scale, sizeof(scale), "%.2f", static_cast<double>(value.scale));
+                log("popup metrics " + text(reported->id) + " n=" + std::to_string(seen.count) + " visible=" + std::to_string(static_cast<int>(value.width)) + "x"
+                    + std::to_string(static_cast<int>(value.height)) + " content=" + std::to_string(static_cast<int>(value.content_width)) + "x"
+                    + std::to_string(static_cast<int>(value.content_height)) + " scale=" + scale + " clipped=" + (value.clipped() ? "1" : "0") + " match=" + (match ? "1" : "0"));
+            }
             else if (const auto* const placed { message.get<placed_intent>() }; placed != nullptr)
                 log("placed " + text(placed->id) + " " + std::to_string(static_cast<int>(placed->bounds.x)) + " " + std::to_string(static_cast<int>(placed->bounds.y)) + " "
                     + std::to_string(static_cast<int>(placed->bounds.width)) + " " + std::to_string(static_cast<int>(placed->bounds.height)));
@@ -296,21 +346,27 @@ namespace tool {
                 popup.y = logical_caption;
                 popup.width = 220.0f;
                 popup.height = 140.0f;
+                const float popup_scale { scale_of(u8"detail", scale) };
                 auto lines { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"detail-lines" }, column_config) };
                 lines->add(make_label(u8"detail-title", dwell_ ? u8"Preview" : u8"Details"), 18.0f);
                 lines->add(make_label(u8"detail-body", u8"This card stands beside the window."), 18.0f);
-                popup.tree = make_popup_tree(popup.width, popup.height, scale, std::move(lines));
+                popup.tree = make_popup_tree(popup.width, popup.height, popup_scale, std::move(lines));
                 const bool from_dwell { dwell_ && detail_ == false };
+                const bool keep { keep_popups_ };
                 // 남기려면 빈 액션(std::monostate)을 돌려준다. 빈 `app_message`는 메시지 하나로 나가 그 frame에 "닫자고 했다"로
                 // 남고 Esc를 삼킨다 (`take_popup_dismiss_action`).
-                popup.dismiss = [from_dwell](const luil::popup_dismiss_reason reason) -> luil::input_action {
+                popup.dismiss = [from_dwell, keep](const luil::popup_dismiss_reason reason) -> luil::input_action {
                     if (from_dwell)
                         return {};
                     if (reason == luil::popup_dismiss_reason::surface_moved || reason == luil::popup_dismiss_reason::surface_resized)
                         return {};
+                    // 창 test가 돌 때 앱의 활성화는 늦게 오기도 한다. 그 전환에 닫히지 않게 할 수 있다.
+                    if (keep && reason == luil::popup_dismiss_reason::activation_changed)
+                        return {};
                     return luil::app_message { detail_intent { false } };
                 };
                 popup.placed = [](const luil::rect_f& bounds) { return luil::app_message { placed_intent { u8"detail", bounds } }; };
+                popup.metrics = [](const luil::popup_metrics& metrics) { return luil::app_message { popup_metrics_intent { u8"detail", metrics } }; };
                 frame->popups.push_back(std::move(popup));
             }
             // 작은 창 밖으로 펼쳐지는 목록이다.
@@ -353,7 +409,7 @@ namespace tool {
                 luil::ui_popup popup {};
                 popup.id = u8"tray-panel";
                 popup.width = 240.0f;
-                popup.height = 160.0f;
+                popup.height = tray_panel_height();
                 popup.system_anchor = luil::popup_system_anchor {
                     .item = luil::popup_system_item::tray,
                     .edge = luil::popup_edge::bottom,
@@ -364,7 +420,9 @@ namespace tool {
                 rows->add(make_button(u8"tray-hide", u8"Hide main", luil::make_message_action(tray_command_intent { tray_command::hide_main })), 28.0f);
                 rows->add(make_button(u8"tray-longer", u8"Longer text", luil::make_message_action(tray_command_intent { tray_command::longer_text })), 28.0f);
                 rows->add(make_button(u8"tray-remove", u8"Remove icon", luil::make_message_action(tray_command_intent { tray_command::remove_icon })), 28.0f);
-                popup.tree = make_popup_tree(popup.width, popup.height, scale, std::move(rows));
+                rows->add(make_button(u8"tray-taller", u8"Taller", luil::make_message_action(tray_command_intent { tray_command::taller })), 28.0f);
+                // 판은 주 창이 아니라 항목이 선 화면의 배율로 그린다. 처음 frame은 그 배율을 모르니 주 창 것을 빌리고, metrics가 오면 고친다.
+                popup.tree = make_popup_tree(popup.width, popup.height, scale_of(u8"tray-panel", scale), std::move(rows));
                 // 메뉴처럼 바깥 누름·Esc·활성 전환·항목 사라짐에 닫힌다. 주 창의 이동·크기는 남는다.
                 popup.dismiss = [](const luil::popup_dismiss_reason reason) -> luil::input_action {
                     if (reason == luil::popup_dismiss_reason::surface_moved || reason == luil::popup_dismiss_reason::surface_resized)
@@ -372,6 +430,7 @@ namespace tool {
                     return luil::app_message { tray_dismiss_intent { reason } };
                 };
                 popup.placed = [](const luil::rect_f& bounds) { return luil::app_message { placed_intent { u8"tray-panel", bounds } }; };
+                popup.metrics = [](const luil::popup_metrics& metrics) { return luil::app_message { popup_metrics_intent { u8"tray-panel", metrics } }; };
                 frame->popups.push_back(std::move(popup));
             }
             return frame;
@@ -388,6 +447,19 @@ namespace tool {
         }
 
     private:
+        // 그 popup을 그릴 배율이다. 아직 metrics를 받지 못했으면 주 창의 배율이다.
+        [[nodiscard]] float scale_of(const std::u8string& id, const float fallback) const
+        {
+            const auto found { popup_metrics_.find(id) };
+            return found != popup_metrics_.end() && found->second.last.scale > 0.0f ? found->second.last.scale : fallback;
+        }
+
+        // 항목 판의 높이다. "Taller"를 누르면 어느 화면보다도 길어 작업 영역에 맞춰 줄고 흘린다.
+        [[nodiscard]] float tray_panel_height() const noexcept
+        {
+            return tray_tall_ ? 4000.0f : 160.0f;
+        }
+
         metrics_intent metrics_ {};
         bool pinned_ { false };
         bool detail_ { false };
@@ -396,7 +468,10 @@ namespace tool {
         bool tray_ { false };
         bool tray_open_ { false };
         bool main_hidden_ { false };
+        bool tray_tall_ { false };
+        bool keep_popups_ { false };
         std::u8string tray_text_ { u8"tool" };
+        std::map<std::u8string, popup_metrics_seen> popup_metrics_ {};
         std::atomic<bool> closed_ { false };
     };
 
@@ -479,12 +554,15 @@ int main(const int argc, const char* const* const argv)
     config.corner_radius = 10.0f;
     std::optional<int> clamp_top {};
     bool tray { false };
+    bool keep_popups { false };
     for (const std::u8string& argument : luil::macos::command_line_arguments(argc, argv))
     {
         if (argument == u8"--smoke-test")
             config.smoke_test = true;
         else if (argument == u8"--tray")
             tray = true;
+        else if (argument == u8"--keep-popups")
+            keep_popups = true;
         else if (argument == u8"--titled")
         {
             config.borderless = false;
@@ -511,7 +589,7 @@ int main(const int argc, const char* const* const argv)
             clamp_top = std::atoi(reinterpret_cast<const char*>(argument.c_str()) + 12);
     }
 
-    tool::tool_driver driver { config.topmost, tray };
+    tool::tool_driver driver { config.topmost, tray, keep_popups };
     tool::tool_delegate delegate { clamp_top };
     luil::macos::application_environment environment {};
     environment.driver = &driver;
