@@ -30,10 +30,12 @@
 //   frame                   — 지금 창의 자리(화면 픽셀, 바깥 사각형)·키 창·층·공간·불투명·제목 막대와 앱의 활성·활성화 정책을 적는다
 //   popups                  — 떠 있는 popup 판마다 화면 자리·부모 창·키 창 여부를 적는다
 //   tray [press|click]      — 상태 항목의 자리를 적는다. press는 마우스 사건 없이 누르고, click은 실제 마우스 누름을 넣는다
+//   scale <배율>            — 지금 창(주 창·보조 창)이 그 배율의 화면으로 옮긴 것처럼 한다. 0이면 실제 배율이다
 //   anchored <popup id>     — popup 판이 상태 항목의 어느 변에 얼마나 떨어져 섰는가, 오른쪽 끝 맞춤, 작업 영역 안인가를 적는다
 //   titlebar [<key>]        — 제목 막대에 선 앱 단추를 적는다. key를 주면 그 단추를 누른다
 //   tracking                — 지금 view의 포인터 추적이 앱이 비활성일 때도 도는가를 적는다
 //   deactivate | activate   — 앱을 뒤로 보내거나(Finder에 활성을 넘긴다) 앞으로 세운다 (`activateIgnoringOtherApps:`)
+//   settle <active|inactive> <ms> — 앱이 그 활성 상태가 될 때까지 기다린다 (활성 전환은 비동기다). 기한이 지나면 그렇다고 적고 넘어간다
 //   quit                    — 지금 창의 닫기 길을 밟는다 (`performClose:`, 닫기 단추가 없는 창은 delegate의 `windowShouldClose:`)
 void luil_run_input_script(NSWindow* window, NSView* view);
 #endif

@@ -1,0 +1,31 @@
+# popup의 실제 크기·배율 통지다 (popup-metrics-design.md, `ui_popup::metrics`).
+# 배율이 다른 두 화면이 없는 기계에서도 돌도록 주 창의 배율을 `scale`로 흉내 낸다 — 창이 다른 배율의 화면으로 옮긴 때와 같은
+# host 길(`windowDidChangeBackingProperties:`)을 밟는다. 실제 배율은 기계마다 다르니(1 또는 2) 흉내 배율은 3과 1.5다.
+wait 400
+# 1. 실제 배율에서 "Details"(창 곁의 220×140 카드)를 연다. 처음 선 때 한 번 알린다.
+click 60 62
+wait 400
+# 2. 값이 그대로인 frame에는 다시 알리지 않는다 (포인터가 움직여 다시 그린다).
+move 100 100
+wait 200
+move 120 120
+wait 300
+# 3. 열린 채 주 창이 300% 화면으로 옮긴다. 논리 자리와 크기는 그대로지만 배율이 달라 알린다.
+scale 3
+wait 500
+popups
+# 4. 같은 배율을 다시 주면 아무 일도 없다.
+scale 3
+wait 300
+# 5. 열린 채 150% 화면으로 옮긴다.
+scale 1.5
+wait 500
+# 6. 닫고 150% 화면에서 처음 연다.
+click 60 62
+wait 400
+click 60 62
+wait 500
+# 7. 실제 배율로 돌아간다.
+scale 0
+wait 500
+quit

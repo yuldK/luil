@@ -77,6 +77,7 @@ add_executable(luil_core_tests
     pointer_modifier_tests.cpp
     pointer_sequence_tests.cpp
     popup_dismiss_tests.cpp
+    popup_metrics_tests.cpp
     popup_reconcile_tests.cpp
     system_popup_tests.cpp
     docked_placement_tests.cpp
@@ -623,8 +624,9 @@ if(LUIL_PLATFORM STREQUAL "macos")
         add_test(NAME luil_macos_tool_window_smoke COMMAND "$<TARGET_FILE:luil_tool_window>" --smoke-test)
         set_tests_properties(luil_macos_tool_window_smoke PROPERTIES LABELS smoke TIMEOUT 60)
         # 목록은 `%%`로 이어 건넨다 (명령 줄의 `;`는 인자를 가른다). 실행기가 다시 목록으로 푼다.
+        # SKIP의 정규식이 출력에 나오면 실패가 아니라 건너뜀이다 (그 세션에서는 검증할 수 없는 경우).
         function(luil_add_window_script_test name script)
-            cmake_parse_arguments(PARSE_ARGV 2 test "" "" "ARGUMENTS;EXPECT;ONCE;ABSENT")
+            cmake_parse_arguments(PARSE_ARGV 2 test "" "SKIP" "ARGUMENTS;EXPECT;ONCE;ABSENT")
             list(JOIN test_ARGUMENTS "%%" arguments)
             list(JOIN test_EXPECT "%%" expect)
             list(JOIN test_ONCE "%%" once)
@@ -633,6 +635,9 @@ if(LUIL_PLATFORM STREQUAL "macos")
                 COMMAND "${CMAKE_COMMAND}" "-DEXECUTABLE=$<TARGET_FILE:luil_tool_window>" "-DSCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/macos/${script}"
                     "-DARGUMENTS=${arguments}" "-DEXPECT=${expect}" "-DONCE=${once}" "-DABSENT=${absent}" -P "${CMAKE_CURRENT_SOURCE_DIR}/macos/run_window_script.cmake")
             set_tests_properties("${name}" PROPERTIES LABELS window TIMEOUT 90 RUN_SERIAL TRUE)
+            if(test_SKIP)
+                set_tests_properties("${name}" PROPERTIES SKIP_REGULAR_EXPRESSION "${test_SKIP}")
+            endif()
         endfunction()
         # 활성과 키 창은 test가 정할 수 없다 (macOS 14부터 앞에 있지 않은 프로세스는 스스로 활성을 가져오지 못한다). popup 판이 키
         # 창이 되지 않는 것(`key=0`)과 비활성 앱이 비활성인 채인 것만 본다.
@@ -653,10 +658,14 @@ if(LUIL_PLATFORM STREQUAL "macos")
         # 마우스로 열든 마우스 사건 없이 열든 항목 아래에 끝을 맞춰 선다. Esc·주 창 누름·항목 사라짐에 기존 닫힘 계기로 닫힌다.
         # 앱이 주 창을 숨겨도 판은 남아 키보드를 이어 받고, 숨은 주 창·비활성 앱에서도 열리며, 항목이 넓어지면 따라 옮긴다.
         #  - 다른 앱의 누름(전역 감시)은 대본이 앱 자신의 큐에만 사건을 넣을 수 있어 여기서 보지 않는다.
+        #  - 키 창 규칙은 앱이 활성일 때만 성립한다. 앞 test가 Finder에 활성을 넘긴 뒤라 이 앱이 활성을 얻지 못하면(macOS 14부터 앞에
+        #    있지 않은 프로세스는 스스로 활성을 가져오지 못한다) 건너뛴다.
         luil_add_window_script_test(luil_macos_window_tray_popup tool_window_tray.script
+            SKIP "luil script: settle active timed out"
             ARGUMENTS --tray
             EXPECT
                 "tray select keyboard=0 open=1"
+                "popup metrics tray-panel n=1 visible=[0-9]+x[0-9]+ content=[0-9]+x[0-9]+ scale=[0-9.]+ clipped=0 match=1"
                 "popup tray-panel [0-9 -]+ parent=none key=0 level=101"
                 "anchored tray-panel edge=bottom gap=4 end=0 inside=1"
                 "tray dismissed escape_key"
@@ -674,14 +683,38 @@ if(LUIL_PLATFORM STREQUAL "macos")
                 "tray text longer"
                 "placed tray-panel "
                 "anchored tray-panel edge=bottom gap=4 end=0 inside=1"
+                "tray taller"
+                "popup metrics tray-panel n=2 visible=[0-9]+x[0-9]+ content=[0-9]+x[0-9]+ scale=[0-9.]+ clipped=1 match=1"
                 "tray removed"
                 "tray dismissed anchor_closed"
                 "popups 0 "
                 "frame [0-9 -]+ key=[01] main=[01] level=0 all_spaces=0 opaque=0 titled=0 visible=1"
+            ONCE
+                "popup metrics tray-panel n=2 "
             ABSENT
                 "tray dismissed activation_changed"
                 "anchored tray-panel missing"
-                "anchored tray-panel edge=(top|overlap)")
+                "anchored tray-panel edge=(top|overlap)"
+                "popup metrics tray-panel n=3"
+                "match=0")
+        # popup의 실제 크기·배율 통지다 (popup-metrics-design.md). 처음 선 때 한 번, 값이 그대로인 frame에는 다시 없고, 열린 채
+        # 주 창이 배율이 다른 화면으로 옮기면(대본의 `scale`이 흉내 낸다) 논리 크기가 같아도 새 배율로 알린다. 닫고 다시 열면 그
+        # 화면의 배율로 처음부터 알린다. 같은 배율을 두 번 줘도 n은 늘지 않는다 (n=4가 없다).
+        #  - 대본의 `luil script:` 줄과 앱의 `luil tool:` 줄은 다른 thread가 적어 서로의 순서를 보지 않는다.
+        #  - 이 test는 닫힘을 보지 않는다. 앞 test가 남긴 활성 전환이 늦게 와도 카드가 닫히지 않게 `--keep-popups`로 돈다.
+        luil_add_window_script_test(luil_macos_window_popup_metrics tool_window_popup_metrics.script
+            ARGUMENTS --keep-popups
+            EXPECT
+                "popup metrics detail n=1 visible=[0-9]+x[0-9]+ content=[0-9]+x[0-9]+ scale=[0-9.]+ clipped=0 match=1"
+                "popup metrics detail n=2 visible=660x420 content=660x420 scale=3.00 clipped=0 match=1"
+                "popup metrics detail n=3 visible=330x210 content=330x210 scale=1.50 clipped=0 match=1"
+                "popup metrics detail n=1 visible=330x210 content=330x210 scale=1.50 clipped=0 match=1"
+                "popup metrics detail n=2 visible=[0-9]+x[0-9]+ content=[0-9]+x[0-9]+ scale=[12].00 clipped=0 match=1"
+            ONCE
+                "popup detail [0-9 -]+ parent=[0-9 -]+ key=0"
+            ABSENT
+                "popup metrics detail n=4"
+                "match=0")
         # 2·4. 테두리 없고 비치는 주 창, 늘 위·모든 공간·accessory, 비활성 앱에서도 도는 포인터 추적이다. 끄면 앱이 활성일 때만이다.
         luil_add_window_script_test(luil_macos_window_look tool_window_look.script
             ARGUMENTS --topmost --all-spaces --accessory

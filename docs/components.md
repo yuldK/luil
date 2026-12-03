@@ -63,6 +63,7 @@
 | 시각적 테마·강조색 선택 | theme_picker_element, accent_picker_element | [ui/theme_picker_element.h](../include/luil/ui/theme_picker_element.h) | [사용 예](demo-guide.md) |
 | 독립 토글 버튼·토글 칩 | check_style::toggle_button, check_style::toggle_chip | [ui/check_element.h](../include/luil/ui/check_element.h) | [사용 예](demo-guide.md) |
 | 메뉴 팝업 조립(필드 아래 앵커 `below` 포함) | make_menu_popup | [app/menu_popup.h](../include/luil/app/menu_popup.h) | [사용 예](demo-guide.md) |
+| popup의 실제 크기·배율 통지 (보이는 영역과 내용) | `ui_popup::metrics`, `popup_metrics` | [app/app_host.h](../include/luil/app/app_host.h) | [설명](popup-metrics-design.md) |
 | 시스템 항목(알림 영역 아이콘)에 붙는 popup | `ui_popup::system_anchor`, `popup_system_anchor`, `ui_platform_capabilities::system_item_popups` | [app/app_host.h](../include/luil/app/app_host.h) | [설명](popup-system-anchor-design.md) |
 | 선택 묶음(라디오 행·트랙 위에 판이 뜨는 segmented, 맞춤·채움 폭) | `choice_group_element`, `choice_width` | [ui/choice_group_element.h](../include/luil/ui/choice_group_element.h) | [설명](focus-group-design.md) |
 | 명령표·단축키 | `app_command`, `match_command` | [ui/commands.h](../include/luil/ui/commands.h) | [설명](popup-anchor-design.md) |

@@ -23,7 +23,8 @@ luil::ui_popup popup {
 };
 ```
 
-- `system_anchor`가 있으면 `anchor`·`x`·`y`는 쓰지 않는다. `width`·`height`·`tree`·`dismiss`·`border`·`corner`·`backdrop`·`transparent`·`placed`는 창 앵커 popup과 같다. `placed`는 항목 사각형 왼쪽 위 기준의 논리 픽셀이다.
+- `system_anchor`가 있으면 `anchor`·`x`·`y`는 쓰지 않는다. `width`·`height`·`tree`·`dismiss`·`border`·`corner`·`backdrop`·`transparent`·`placed`·`metrics`는 창 앵커 popup과 같다. `placed`는 항목 사각형 왼쪽 위 기준의 논리 픽셀이다.
+- 판은 항목이 선 화면의 배율로 그린다. 주 창과 배율이 다를 수 있으니, 앱은 `metrics`([popup의 실제 크기와 배율](popup-metrics-design.md))의 배율로 tree를 배치한다.
 - 이 popup에 다른 popup을 붙이는 사슬(`anchor`에 이 popup의 id)은 [popup 앵커](popup-anchor-design.md)의 사슬 규칙 그대로다.
 - 앱은 열림을 `tray_icon::activate`의 `select`에서 켜고 끈다. 항목을 다시 누르는 것은 바깥 누름이 아니다.
 

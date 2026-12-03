@@ -476,6 +476,8 @@ luil_add_source_filter(luil_core_files "host"
     host/pointer_sequence.h
     host/popup_dismiss.cpp
     host/popup_dismiss.h
+    host/popup_metrics.cpp
+    host/popup_metrics.h
     host/popup_reconcile.cpp
     host/popup_reconcile.h
     host/docked_placement.cpp
