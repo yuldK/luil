@@ -57,7 +57,6 @@
 #include <chrono>
 #include <cmath>
 #include <cstdio>
-#include <cstring>
 #include <map>
 #include <memory>
 #include <optional>
@@ -3992,14 +3991,6 @@ namespace {
     {
         return luil::macos::from_ns_string(plain_string_of(value));
     }
-
-    // NSString의 UTF-16 자리를 그 글의 UTF-8 byte 자리로 옮긴다.
-    [[nodiscard]] std::size_t utf8_offset(NSString* const text, const NSUInteger utf16)
-    {
-        const NSUInteger clamped { std::min<NSUInteger>(utf16, text.length) };
-        NSString* const prefix { [text substringToIndex:clamped] };
-        return std::strlen([prefix UTF8String]);
-    }
 }
 
 @implementation LuilDockPanel
@@ -4395,8 +4386,9 @@ namespace {
     static_cast<void>(replacementRange);
     if (self.owner == nullptr)
         return;
-    NSString* const text { plain_string_of(string) };
-    self.owner->set_marked_text(luil::macos::from_ns_string(text), utf8_offset(text, selectedRange.location + selectedRange.length));
+    // 선택 끝(UTF-16 자리)을 조합 글의 UTF-8 byte 자리로 옮긴다. 서로게이트 짝 가운데면 그 글자 앞으로 간다.
+    const std::u8string marked { luil::macos::from_ns_string(plain_string_of(string)) };
+    self.owner->set_marked_text(marked, luil::macos::ax_utf8_offset(marked, selectedRange.location + selectedRange.length));
 }
 
 - (void)unmarkText
