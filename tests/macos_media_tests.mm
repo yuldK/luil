@@ -400,9 +400,18 @@ TEST_CASE("media: open, muted play, pause, seek, end, rewind, and stop without l
     CHECK_FALSE(player->seek(std::chrono::milliseconds { -1 }, error));
     CHECK_FALSE(player->volume(1.5f, false, error));
     CHECK_FALSE(player->volume(std::numeric_limits<float>::quiet_NaN(), false, error));
+
+    // 끝에 선 채로 `play`하면 처음부터 다시 가서 다시 끝난다.
+    const auto before_restart { log.snapshot().size() };
+    REQUIRE(player->play(error));
+    REQUIRE(pump_until([&] { return log.snapshot().size() > before_restart && log.snapshot().back().state == media_state::playing; }));
+    REQUIRE(pump_until([&] { return player->snapshot().position.count() < ready.duration.count() - 100; }));
+    const auto ended_count = [&log] { return std::ranges::count_if(log.snapshot(), [](const luil::win32::media_event& event) { return event.state == media_state::ended; }); };
+    REQUIRE(pump_until([&] { return ended_count() == 2; }));
+
     REQUIRE(player->rewind(error));
     REQUIRE(pump_until([&] { return log.saw(media_state::stopped) && player->snapshot().position.count() == 0; }));
-    // 끝난 뒤의 재생은 처음부터 다시 간다.
+    // rewind 뒤의 재생도 처음부터 간다.
     const auto before_replay { log.snapshot().size() };
     REQUIRE(player->play(error));
     REQUIRE(pump_until([&] { return log.snapshot().size() > before_replay && log.snapshot().back().state == media_state::playing; }));
