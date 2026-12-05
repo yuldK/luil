@@ -2,11 +2,9 @@
 
 #include "luil/app/taskbar.h"
 
-#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
-#include <string_view>
 
 // Dock 타일과 Dock 메뉴의 AppKit을 모르는 계산이다 (dock_macos.mm이 쓴다). core test로 돈다.
 namespace luil::macos {
@@ -57,9 +55,6 @@ namespace luil::macos {
 
     // `box` 안에 비율을 지켜 가운데에 맞춘다. 그림 크기가 0 이하면 빈 사각형이다.
     [[nodiscard]] dock_rect fit_dock_rect(const dock_rect& box, float width, float height) noexcept;
-
-    // 작업 번호(0부터)를 붙인 진단 영문이다. Win32 점프 목록과 같은 `jump_task_error`(host/taskbar_sync.h)에 넘긴다.
-    [[nodiscard]] std::u8string dock_task_error(std::size_t index, std::u8string_view what);
 
     // 목록을 메뉴와 실행 인자로 옮길 수 없는 까닭이다. 옮길 수 있으면 비었다.
     //  - 제목이 비었거나 제목·설명·인자에 NUL이 있으면 규칙 밖이다 (argv에 NUL을 실을 수 없다).

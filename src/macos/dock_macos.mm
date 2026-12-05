@@ -287,7 +287,7 @@ namespace luil::macos {
             {
                 NSMenuItem* const item { make_item(call.list.tasks[index], target) };
                 if (item == nil)
-                    return win32::jump_list_report { .status = win32::jump_list_status::failed, .error = dock_task_error(index, u8"has text that is not valid UTF-8.") };
+                    return win32::jump_list_report { .status = win32::jump_list_status::failed, .error = jump_task_error(index, u8"has text that is not valid UTF-8.") };
                 [built addItem:item];
             }
             menu = built;

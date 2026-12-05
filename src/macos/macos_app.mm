@@ -4351,22 +4351,19 @@ namespace {
 
 - (void)mouseDragged:(NSEvent*)event
 {
-    if (self.owner != nullptr && self.surface != nullptr)
-        self.owner->mouse_moved(*self.surface, event);
+    [self mouseMoved:event];
 }
 
 - (void)rightMouseDragged:(NSEvent*)event
 {
-    if (self.owner != nullptr && self.surface != nullptr)
-        self.owner->mouse_moved(*self.surface, event);
+    [self mouseMoved:event];
 }
 
 // 가운데(와 그 밖의) 단추를 누른 채 움직이면 AppKit은 `mouseMoved:` 대신 이것만 보낸다.
 //  - 이동이 와야 가운데 누름의 끌기 문턱 취소와 hover·커서가 Win32 `WM_MOUSEMOVE`처럼 맞는다. 단추 번호로 거르지 않는다.
 - (void)otherMouseDragged:(NSEvent*)event
 {
-    if (self.owner != nullptr && self.surface != nullptr)
-        self.owner->mouse_moved(*self.surface, event);
+    [self mouseMoved:event];
 }
 
 - (void)mouseDown:(NSEvent*)event
