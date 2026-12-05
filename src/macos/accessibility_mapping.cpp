@@ -412,6 +412,23 @@ namespace luil::macos {
         return announced;
     }
 
+    int ax_disclosure_level(const ui_tree& tree, const ui_element_id& id)
+    {
+        if (const ui_element* const container { access_item_container_of(tree, id) }; container != nullptr)
+        {
+            const access_item_model* const items { container->access_items() };
+            if (const std::optional<std::size_t> index { items->access_item_index(id) }; index.has_value())
+                return items->access_item_position_of(*index).depth;
+        }
+        int level { 0 };
+        for (const ui_element* parent { access_parent(tree, id) }; parent != nullptr; parent = access_parent(tree, parent->id()))
+        {
+            if (parent->accessibility().role == access_role::tree_item)
+                ++level;
+        }
+        return level;
+    }
+
     std::vector<ax_notification> ax_notifications(const access_snapshot& previous, const access_snapshot& current)
     {
         std::vector<ax_notification> notifications {};
