@@ -122,10 +122,14 @@ namespace {
         }
     }
 
+    // 미국 배열의 글자 키 표다. 차례가 곧 Carbon 가상 키이고, 글자 키가 아닌 자리는 '\0'이다.
+    constexpr char us_layout[] { "asdfhgzxcv\0bqweryt123465=97-80]ou[ip\0lj'k;\\,/nm." };
+    constexpr unsigned short us_layout_size { 48 };
+    static_assert(sizeof(us_layout) == 49);
+
     // 미국 배열의 글자 하나를 가상 키로 옮긴다. 대문자는 Shift를 단다.
     [[nodiscard]] bool key_for_character(const unichar character, unsigned short& code, bool& shift)
     {
-        static const char* const lower { "asdfhgzxcv\0bqweryt123465=97-80]ou[ip\0lj'k;\\,/nm." };
         shift = false;
         unichar value { character };
         if (value >= 'A' && value <= 'Z')
@@ -133,8 +137,8 @@ namespace {
             shift = true;
             value = static_cast<unichar>(value - 'A' + 'a');
         }
-        for (unsigned short index { 0 }; index < 48; ++index)
-            if (lower[index] != '\0' && static_cast<unichar>(lower[index]) == value)
+        for (unsigned short index { 0 }; index < us_layout_size; ++index)
+            if (us_layout[index] != '\0' && static_cast<unichar>(us_layout[index]) == value)
             {
                 code = index;
                 return true;
@@ -150,10 +154,9 @@ namespace {
     // 글자 키의 소문자다. 글자 키가 아니면 비었다.
     [[nodiscard]] NSString* character_of_key(const unsigned short code)
     {
-        static const char* const lower { "asdfhgzxcv\0bqweryt123465=97-80]ou[ip\0lj'k;\\,/nm." };
-        if (code >= 48 || lower[code] == '\0')
+        if (code >= us_layout_size || us_layout[code] == '\0')
             return @"";
-        const unichar value { static_cast<unichar>(lower[code]) };
+        const unichar value { static_cast<unichar>(us_layout[code]) };
         return [NSString stringWithCharacters:&value length:1];
     }
 

@@ -15,7 +15,7 @@
 //   click <x> <y> [right]   — 누르고 뗀다 (right면 오른쪽 단추)
 //   drag <x1> <y1> <x2> <y2> — 누른 채 끌어 뗀다
 //   scroll <x> <y> <dy>     — 휠 줄 단위로 굴린다 (양수가 위)
-//   key <keycode> [cmd] [shift] [option] [control] — 가상 키 하나를 누르고 뗀다
+//   key <keycode(16진수, 예: 35=Esc)> [cmd] [shift] [option] [control] — 가상 키 하나를 누르고 뗀다
 //   type <글>               — 글자마다 키를 누른다 (입력기를 거친다)
 //   marked <글>             — 입력기의 조합 글을 세운다 (`setMarkedText:`)
 //   commit <글>             — 입력기가 글을 확정한다 (`insertText:`)

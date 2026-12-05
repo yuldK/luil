@@ -27,9 +27,6 @@ namespace luil::macos {
     //  - 영문자·숫자는 `base_character`가 ASCII면 그 글자로, 아니면(한글 배열 등) 자리로 고른다.
     [[nodiscard]] key_code named_key(const key_input& input) noexcept;
 
-    // 글자를 만드는 키인가 (영문자·숫자·구두점·키패드·Space). 수정자 없이는 글자 경로(`insertText:`)가 맡는다.
-    [[nodiscard]] bool character_key(std::uint16_t key_code) noexcept;
-
     // 키 누름 이벤트다. 보낼 것이 없으면 nullopt다.
     //  - Command가 주 단축키(`primary_shortcut`)이고 Option이 낱말 이동(`word_navigation`)이다. Control은 Control이다.
     //  - Command+←·→는 줄 처음·끝(Home·End), Command+↑·↓는 글 처음·끝(주 단축키를 단 Home·End)이다 (macOS의 글 편집 관례).
