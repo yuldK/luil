@@ -390,6 +390,7 @@ luil_add_source_filter(luil_core_files "ui/overlays"
     ui/menu_bar_element.cpp
     "${public_headers}/ui/menu_bar_element.h"
     ui/access_key.h
+    ui/ui_element_id_hash.h
     ui/message_box.cpp
     "${public_headers}/ui/message_box.h"
     ui/message_box_element.cpp

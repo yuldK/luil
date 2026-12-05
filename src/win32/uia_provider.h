@@ -4,6 +4,7 @@
 #include "luil/ui/ui_element.h"
 #include "luil/ui/ui_interaction.h"
 #include "luil/ui/ui_tree.h"
+#include "ui/ui_element_id_hash.h"
 
 #include <windows.h>
 
@@ -244,15 +245,6 @@ namespace luil::win32 {
         [[nodiscard]] ui_element_id embedding_element(HWND window) const;
 
     private:
-        struct id_hash
-        {
-            [[nodiscard]] std::size_t operator()(const ui_element_id& id) const noexcept
-            {
-                // `ui_tree`의 색인과 같은 섞음이다.
-                return std::hash<std::u8string> {}(id.owner) ^ (static_cast<std::size_t>(id.kind) * 1099511628211ull);
-            }
-        };
-
         // 문턱을 넘으면 지금 tree에 없는 id의 key를 비운다 (`keep`은 지금 물은
         // id라 남긴다). 정리 후 문턱을 크기의 두 배로 다시 잡아 물음당 상수
         // 비용으로 만든다 — 지도는 산 id 수의 상수 배에 머문다.
@@ -265,7 +257,7 @@ namespace luil::win32 {
         // 이벤트가 나가는 창구다. 기본은 `UiaRaise*`를 부르는 공용 sink 하나다.
         uia_event_sink* events_ { nullptr };
         ULONG references_ { 1 };
-        std::unordered_map<ui_element_id, int, id_hash> runtime_keys_ {};
+        std::unordered_map<ui_element_id, int, ui_element_id_hash> runtime_keys_ {};
         int next_runtime_key_ { 1 };
         std::size_t runtime_key_prune_threshold_ { runtime_key_prune_floor };
     };
