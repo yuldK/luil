@@ -95,9 +95,10 @@ namespace luil::macos {
         touch_gesture_config touch {};
     };
 
-    // 앱이 꽂는 세 조각이다. 셋 다 `run_application`이 돌아올 때까지 살아 있어야 한다.
-    //  - delegate는 플랫폼 중립 부분(`app_delegate`)만 불린다. Windows의 `win32::window_delegate`를 구현한 앱 delegate를
-    //    그대로 넘겨도 된다 (Android host와 같다).
+    // 앱이 꽂는 조각이다. driver·policy·delegate와 선택인 instance가 있고, 비어 있지 않은 것은 모두 `run_application`이
+    // 돌아올 때까지 살아 있어야 한다.
+    //  - delegate는 `app_delegate`로 불린다. `win32::window_delegate`도 구현했으면 Windows와 같은 훅(창 이동·배치·배경 효과
+    //    보고·파일 놓기·둘째 인스턴스 인자·네이티브 창)도 부른다. Windows용 앱 delegate를 그대로 넘기면 된다.
     struct application_environment
     {
         logic_driver* driver { nullptr };
