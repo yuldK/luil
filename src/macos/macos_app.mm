@@ -562,6 +562,11 @@ namespace luil::macos {
                 // 앱이 주 창을 숨겨 키를 잃은 것은 사용자의 전환이 아니다. 주 창 없이 서는 시스템 항목 판에는 묻지 않는다.
                 static_cast<void>(dismiss_popups(popup_dismiss_reason::activation_changed, hiding_main_ == false));
                 host_->post_raw_input(surface_focus_lost_event { surface.id });
+                // 닫힘을 물리치고 남은 popup(글을 치는 판)에 논리 초점이 서 있으면 함께 거둔다. 아니면 다른 창에서 친 글이
+                // 그 판의 칸으로 간다 (Win32 `surface_focus_lost`, active-surface-design.md). 얻음은 퍼뜨리지 않는다.
+                for (const std::unique_ptr<native_surface>& popup : popups_)
+                    if (anchored_to(*popup, surface.id))
+                        host_->post_raw_input(surface_focus_lost_event { popup->id });
             }
             surface.dirty = true;
             pump();
@@ -3555,6 +3560,23 @@ namespace luil::macos {
             for (std::size_t depth { 0 }; current != nullptr && current->popup.has_value() && depth <= popups_.size(); ++depth)
             {
                 if (current->popup->system.has_value())
+                    return true;
+                current = find_popup(current->popup->anchor);
+            }
+            return false;
+        }
+
+        // 그 판이 이 창에 (사슬로) 붙은 판인가다.
+        //  - 시스템 항목 판과 그 사슬은 아니다. 그 판의 앵커는 쓰지 않는 빈 값이라 주 창 id(빈 값)와 같아 보이고, 주 창을 숨긴
+        //    키 상실에서는 그 판이 키보드를 이어 받는다 (popup-system-anchor-design.md).
+        [[nodiscard]] bool anchored_to(const native_surface& popup, const std::u8string& surface_id)
+        {
+            const native_surface* current { &popup };
+            for (std::size_t depth { 0 }; current != nullptr && current->popup.has_value() && depth <= popups_.size(); ++depth)
+            {
+                if (current->popup->system.has_value())
+                    return false;
+                if (current->popup->anchor == surface_id)
                     return true;
                 current = find_popup(current->popup->anchor);
             }
