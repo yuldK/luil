@@ -27,8 +27,6 @@
 //    UTF-8과 frame은 시스템이 1002로 닫는다.
 namespace luil::net {
     namespace {
-        using namespace std::chrono_literals;
-
         // 상대가 닫았는데 코드가 아직 task에 적히지 않았을 때 task가 끝나기를 기다리는 상한이다.
         constexpr std::chrono::milliseconds close_settle_wait { 500 };
         // 연결 뒤의 쉼에 시스템 시한이 걸리지 않게 하는 값이다. 연결 상한은 `open`이 직접 잰다.
