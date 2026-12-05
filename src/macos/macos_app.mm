@@ -2917,7 +2917,7 @@ namespace luil::macos {
             return config_.presentation == win32::window_presentation::layered || config_.corner_radius > 0.0f;
         }
 
-        // 대비 늘리기와 투명도 줄이기가 함께 켜지면 `high_contrast`를 알린다 (Win32 `decide_backdrop`과 같은 순서).
+        // Win32 `decide_backdrop`처럼 대비 늘리기를 투명도 줄이기보다 먼저 본다. 둘 다 켜지면 `high_contrast`를 알린다.
         void apply_backdrop(native_surface& surface, const window_backdrop requested)
         {
             if (surface.window == nil)
@@ -3284,6 +3284,8 @@ namespace luil::macos {
         //  - 판은 앵커 표면의 배율을 쓴다. 판의 tree는 앱이 앵커의 배율로 배치했다 (Win32와 같다).
         //  - 키 창이 되지 않고 눌러도 앱을 활성화하지 않는다. 키보드는 앵커 쪽 키 창이 받고 논리 초점이 popup으로 보낸다
         //    (popup-ime-design.md와 같은 길이다).
+        //  - 예외는 부모 없이 `NSPopUpMenuWindowLevel`에 서는 시스템 항목 판이다. 이 앱에 키 창이 없을 때 처음 보이거나, 주 창이 숨어
+        //    키 창이 사라질 때 떠 있으면 `keyable`을 켜고 키 창이 되어 Esc와 키보드 탐색을 받는다 (macos-window-design.md).
 
         // 시스템 항목 popup의 앵커 단추다. 항목이 서지 않았으면 nil이다 (그 frame에는 판을 세우지 않는다).
         [[nodiscard]] NSStatusBarButton* system_anchor_button(const popup_system_anchor& anchor) const
