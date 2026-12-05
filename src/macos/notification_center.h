@@ -6,7 +6,7 @@
 #include <functional>
 
 // macOS OS 알림(UserNotifications)의 host 쪽 자리다 (os-notification-design.md의 "macOS"). 공개 함수는 notification.h에 있다.
-// AppKit host(macos_app.mm)가 아래 셋을 잇는다.
+// AppKit host(macos_app.mm)와 UIKit host(ios_app.mm)가 아래 셋을 잇는다.
 //  - 알림 센터는 앱 번들(번들 식별자가 있는 서명된 `.app`)에서만 선다. 맨 실행 파일이면 셋 모두 알림 센터를 건드리지 않는다
 //    (번들 없이 `UNUserNotificationCenter`를 부르면 예외가 난다). 그때 `notification_status()`는 `unsupported`다.
 namespace luil::macos {
