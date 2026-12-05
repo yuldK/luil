@@ -2334,8 +2334,8 @@ namespace luil::macos {
         {
             if (host_ == nullptr)
                 return;
-            for (const ui_command command : host_->take_ui_commands())
-                execute_command(command);
+            for (const app_host::ui_command_request& request : host_->take_ui_command_requests())
+                execute_command(request.command, request.from_app);
             for (const app_ui_command& command : host_->take_app_ui_commands())
                 if (environment_.delegate != nullptr)
                     environment_.delegate->execute_app_ui_command(*host_, command);
@@ -2378,12 +2378,14 @@ namespace luil::macos {
         }
 
         // 창 명령은 주 창의 것이다 (Win32와 같다). 닫기는 주 창의 닫힘 훅을 거친다.
-        void execute_command(const ui_command command)
+        //  - 앱이 낸 닫기(`from_app`)만 훅의 frame당 한 번 빗장을 비켜 간다. 사용자 입력(트리의 단추·단축키·메뉴·접근성)은
+        //    빗장을 따른다. 훅이 다시 닫기를 돌려주어도 되돌이가 빗장에서 끊긴다.
+        void execute_command(const ui_command command, const bool from_app = false)
         {
             switch (command)
             {
             case ui_command::window_close:
-                request_close(true);
+                request_close(from_app);
                 break;
             case ui_command::application_exit:
                 exiting_ = true;
