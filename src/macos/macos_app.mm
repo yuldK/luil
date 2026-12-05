@@ -127,6 +127,39 @@ namespace luil::macos {
             std::fprintf(stderr, "luil: %.*s\n", static_cast<int>(message.size()), reinterpret_cast<const char*>(message.data()));
         }
 
+        // AppleEvent의 네 글자 코드다. 사유 상수(`AERegistry.h`·`CarbonEvents.h`)의 헤더에 기대지 않으려고 글자로 적는다.
+        [[nodiscard]] constexpr std::uint32_t four_char_code(const char (&code)[5]) noexcept
+        {
+            return (static_cast<std::uint32_t>(static_cast<unsigned char>(code[0])) << 24)
+                | (static_cast<std::uint32_t>(static_cast<unsigned char>(code[1])) << 16)
+                | (static_cast<std::uint32_t>(static_cast<unsigned char>(code[2])) << 8)
+                | static_cast<std::uint32_t>(static_cast<unsigned char>(code[3]))
+            ;
+        }
+
+        // 지금 처리하는 종료 요청이 로그아웃·재시작·시스템 종료의 것인가다. loginwindow는 종료 AppleEvent에 사유('why?')를
+        // 싣는다: 'shut'(`kAEShutDown`), 'rest'(`kAERestart`), 'rlgo'(`kAEReallyLogOut`).
+        //  - 메뉴의 Command+Q는 AppleEvent가 없고 Dock 종료에는 사유가 없다. 사유를 읽지 못하면 거짓이라 그 종료는 지금처럼
+        //    닫힘 훅을 거친다.
+        [[nodiscard]] bool session_ending()
+        {
+            NSAppleEventDescriptor* const event { [[NSAppleEventManager sharedAppleEventManager] currentAppleEvent] };
+            if (event == nil)
+                return false;
+            constexpr std::uint32_t reason_keyword { four_char_code("why?") };
+            NSAppleEventDescriptor* reason { [event attributeDescriptorForKeyword:reason_keyword] };
+            if (reason == nil)
+                reason = [event paramDescriptorForKeyword:reason_keyword];
+            if (reason == nil)
+                return false;
+            const std::uint32_t type_code { [reason typeCodeValue] };
+            const std::uint32_t value { type_code != 0 ? type_code : static_cast<std::uint32_t>([reason enumCodeValue]) };
+            return value == four_char_code("shut")
+                || value == four_char_code("rest")
+                || value == four_char_code("rlgo")
+            ;
+        }
+
         [[nodiscard]] std::chrono::steady_clock::time_point now() noexcept
         {
             return std::chrono::steady_clock::now();
@@ -483,6 +516,20 @@ namespace luil::macos {
                 }
             }
             quit();
+        }
+
+        // 앱 종료 요청이다 (`applicationShouldTerminate:`). Command+Q와 Dock의 종료는 주 창의 닫기와 같은 길이다.
+        //  - 로그아웃·재시작·시스템 종료는 닫힘 훅을 거치지 않고 끝낸다 (app_host.h의 닫힘 훅 약속, Win32 `WM_ENDSESSION`).
+        //    훅이 확인 창을 띄우거나 주 창을 숨기면 앱이 남아 세션 종료가 멈춘다. `quit`이 `app_host::shutdown`을 마친다.
+        void request_terminate()
+        {
+            if (session_ending())
+            {
+                exiting_ = true;
+                quit();
+                return;
+            }
+            request_close(false);
         }
 
         // 보조 창의 닫기 단추다. 창을 없애는 것은 앱이 목록에서 빼는 것이다 (`ui_window::close`). 게시된 frame당 한 번만 낸다.
@@ -4708,12 +4755,13 @@ namespace {
         self.owner->on_appearance_changed();
 }
 
-// Command+Q와 Dock의 종료는 주 창의 닫기와 같은 길이다. 끝은 앱이 정한다.
+// Command+Q와 Dock의 종료는 주 창의 닫기와 같은 길이다. 끝은 앱이 정한다. 세션 종료는 훅 없이 끝낸다 (`request_terminate`).
+//  - 끝내는 경우도 취소로 답한다. 종료는 `quit`의 `[NSApp stop:]`이 맡아 `run_application`이 돌아온다.
 - (NSApplicationTerminateReply)applicationShouldTerminate:(NSApplication*)sender
 {
     static_cast<void>(sender);
     if (self.owner != nullptr)
-        self.owner->request_close(false);
+        self.owner->request_terminate();
     return NSTerminateCancel;
 }
 
