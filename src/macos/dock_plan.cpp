@@ -67,22 +67,17 @@ namespace luil::macos {
         };
     }
 
-    std::u8string dock_task_error(const std::size_t index, const std::u8string_view what)
-    {
-        return jump_task_error(index, what);
-    }
-
     std::optional<std::u8string> dock_menu_problem(const taskbar_jump_list& list)
     {
         for (std::size_t index = 0; index < list.tasks.size(); ++index)
         {
             const taskbar_jump_task& task { list.tasks[index] };
             if (task.title.empty())
-                return dock_task_error(index, u8"has an empty title.");
+                return jump_task_error(index, u8"has an empty title.");
             if (has_nul(task.title) || has_nul(task.description))
-                return dock_task_error(index, u8"has text that contains NUL.");
+                return jump_task_error(index, u8"has text that contains NUL.");
             if (std::ranges::any_of(task.arguments, has_nul))
-                return dock_task_error(index, u8"has an argument that contains NUL.");
+                return jump_task_error(index, u8"has an argument that contains NUL.");
         }
         return std::nullopt;
     }
