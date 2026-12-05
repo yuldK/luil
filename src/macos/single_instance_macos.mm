@@ -157,8 +157,8 @@ namespace luil {
             failed,
         };
 
-        // 막지 않는 소켓에 다 쓴다. `wake`가 읽을 수 있게 되면 멈춘다 (-1이면 보지 않는다).
-        [[nodiscard]] transfer write_all(const int socket, std::span<const std::byte> bytes, const clock::time_point deadline, const int wake)
+        // 막지 않는 소켓에 다 쓴다.
+        [[nodiscard]] transfer write_all(const int socket, std::span<const std::byte> bytes, const clock::time_point deadline)
         {
             while (bytes.empty() == false)
             {
@@ -174,12 +174,10 @@ namespace luil {
                     return transfer::closed;
                 if (written < 0 && errno != EAGAIN)
                     return transfer::failed;
-                pollfd descriptors[2] { { socket, POLLOUT, 0 }, { wake, POLLIN, 0 } };
-                const int ready { ::poll(descriptors, wake >= 0 ? 2 : 1, remaining_milliseconds(deadline)) };
+                pollfd descriptor { socket, POLLOUT, 0 };
+                const int ready { ::poll(&descriptor, 1, remaining_milliseconds(deadline)) };
                 if (ready < 0 && errno != EINTR)
                     return transfer::failed;
-                if (wake >= 0 && (descriptors[1].revents & POLLIN) != 0)
-                    return transfer::woken;
                 if (ready == 0)
                     return transfer::timed_out;
             }
@@ -514,8 +512,8 @@ namespace luil {
         std::string lock_path {};
         // 첫째만 쥔다.
         int lock_file { -1 };
-        bool primary { false };
         platform_result status {};
+        // 첫째만 쥔다. 이것이 있는지가 곧 첫째인지다.
         std::shared_ptr<primary_endpoint> endpoint {};
     };
 
@@ -575,7 +573,6 @@ namespace luil {
             const std::lock_guard lock { registry_mutex };
             registry()[self.name] = self.endpoint;
         }
-        self.primary = true;
         self.status = success();
     }
 
@@ -585,7 +582,7 @@ namespace luil {
 
     bool single_instance::primary() const noexcept
     {
-        return state_ != nullptr && state_->primary;
+        return state_ != nullptr && state_->endpoint != nullptr;
     }
 
     const platform_result& single_instance::status() const noexcept
@@ -615,7 +612,7 @@ namespace luil {
         const macos::instance_encode_result message { macos::encode_instance_message(arguments, macos::widen(directory.data()), options.activate) };
         if (message.ok() == false)
             return failure(std::u8string { macos::instance_message_error_text(message.error) });
-        if (state_->primary)
+        if (state_->endpoint != nullptr)
             return not_found();
 
         const clock::time_point deadline { clock::now() + std::max(options.timeout, std::chrono::milliseconds::zero()) };
@@ -657,7 +654,7 @@ namespace luil {
             // 첫째가 응답하지 않으면 시한까지 기다린다. 그동안 부른 thread는 다른 일을 하지 않는다.
             //  - 다 읽기 전에는 첫째가 답할 수 없으니 쓰기와 답 기다리기는 시한 하나를 나눠 쓴다. 적어도 1 ms는 기다린다.
             const clock::time_point wait_until { std::max(deadline, clock::now() + std::chrono::milliseconds { 1 }) };
-            transfer step { write_all(connection, message.bytes, wait_until, -1) };
+            transfer step { write_all(connection, message.bytes, wait_until) };
             std::array<std::byte, 1> reply {};
             if (step == transfer::done)
                 step = read_exact(connection, reply, wait_until, -1);
@@ -673,6 +670,7 @@ namespace luil {
                 if (pause() == false)
                     return not_found();
                 continue;
+            // `woken`은 `serve`가 `wake_`를 넘길 때만 나온다.
             case transfer::woken:
             case transfer::failed:
             default:
