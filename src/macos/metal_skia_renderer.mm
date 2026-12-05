@@ -26,6 +26,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <memory>
+#include <utility>
 
 namespace luil::macos {
     namespace {
@@ -67,13 +68,12 @@ namespace luil::macos {
         public:
             metal_skia_renderer(CALayer* const parent, id<MTLDevice> const device, id<MTLCommandQueue> const queue, sk_sp<GrDirectContext> context)
                 : parent_ { parent }
-                , device_ { device }
                 , queue_ { queue }
                 , context_ { std::move(context) }
                 , codicon_typeface_ { load_codicon_typeface() }
             {
                 layer_ = [CAMetalLayer layer];
-                layer_.device = device_;
+                layer_.device = device;
                 layer_.pixelFormat = MTLPixelFormatBGRA8Unorm;
                 // 갈무리가 drawable을 되읽으므로 표시 전용으로 묶지 않는다.
                 layer_.framebufferOnly = NO;
@@ -183,7 +183,6 @@ namespace luil::macos {
         private:
             CALayer* parent_ { nil };
             CAMetalLayer* layer_ { nil };
-            id<MTLDevice> device_ { nil };
             id<MTLCommandQueue> queue_ { nil };
             sk_sp<GrDirectContext> context_ {};
             sk_sp<SkTypeface> codicon_typeface_ {};

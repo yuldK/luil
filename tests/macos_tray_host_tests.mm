@@ -1,6 +1,7 @@
 #include "macos/tray_icon_macos.h"
 
 #include "luil/ui/image_element.h"
+#include "macos/macos_text.h"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -29,17 +30,6 @@ namespace {
     [[nodiscard]] NSStatusItem* status_item(const luil::macos::tray_icon_host& host)
     {
         return (__bridge NSStatusItem*)host.native_item();
-    }
-
-    [[nodiscard]] std::u8string read(NSString* const text)
-    {
-        if (text == nil)
-            return {};
-        const char* const bytes { [text UTF8String] };
-        std::u8string out {};
-        for (const char* at { bytes }; at != nullptr && *at != '\0'; ++at)
-            out.push_back(static_cast<char8_t>(*at));
-        return out;
     }
 }
 
@@ -73,8 +63,8 @@ TEST_CASE("macOS tray text is shown on the same status item", "[macos][tray][tex
     CHECK(item.length == NSSquareStatusItemLength);
     CHECK(item.button.imagePosition == NSImageOnly);
     CHECK(item.button.title.length == 0);
-    CHECK(read(item.button.toolTip) == u8"luil tray tooltip");
-    CHECK(read(item.button.accessibilityLabel) == u8"luil tray tooltip");
+    CHECK(luil::macos::from_ns_string(item.button.toolTip) == u8"luil tray tooltip");
+    CHECK(luil::macos::from_ns_string(item.button.accessibilityLabel) == u8"luil tray tooltip");
     CHECK(item.button.image != nil);
     const int first_reports { reports };
 
@@ -84,7 +74,7 @@ TEST_CASE("macOS tray text is shown on the same status item", "[macos][tray][tex
     REQUIRE(status_item(host) == item);
     CHECK(item.length == NSVariableStatusItemLength);
     CHECK(item.button.imagePosition == NSImageLeading);
-    CHECK(read(item.button.title) == u8"CPU 4%");
+    CHECK(luil::macos::from_ns_string(item.button.title) == u8"CPU 4%");
     CHECK([item.button.font.fontName isEqualToString:[NSFont menuBarFontOfSize:0.0].fontName]);
     CHECK(item.button.font.pointSize == [NSFont menuBarFontOfSize:0.0].pointSize);
     const CGFloat short_width { item.button.intrinsicContentSize.width };
@@ -93,24 +83,24 @@ TEST_CASE("macOS tray text is shown on the same status item", "[macos][tray][tex
     icon.text = u8"메모리 1.2 GB · 日本語 · العربية · 🚀";
     host.update(icon, false);
     REQUIRE(status_item(host) == item);
-    CHECK(read(item.button.title) == u8"메모리 1.2 GB · 日本語 · العربية · 🚀");
+    CHECK(luil::macos::from_ns_string(item.button.title) == u8"메모리 1.2 GB · 日本語 · العربية · 🚀");
     CHECK(item.button.intrinsicContentSize.width > short_width);
 
     // 툴팁·글·보조 기술 이름은 따로 선다. 이름이 비면 툴팁이다.
-    CHECK(read(item.button.toolTip) == u8"luil tray tooltip");
-    CHECK(read(item.button.accessibilityLabel) == u8"luil tray tooltip");
+    CHECK(luil::macos::from_ns_string(item.button.toolTip) == u8"luil tray tooltip");
+    CHECK(luil::macos::from_ns_string(item.button.accessibilityLabel) == u8"luil tray tooltip");
     icon.accessibility_name = u8"메모리 사용량 1.2기가바이트";
     host.update(icon, false);
     REQUIRE(status_item(host) == item);
-    CHECK(read(item.button.accessibilityLabel) == u8"메모리 사용량 1.2기가바이트");
-    CHECK(read(item.button.toolTip) == u8"luil tray tooltip");
-    CHECK(read(item.button.title) == u8"메모리 1.2 GB · 日本語 · العربية · 🚀");
+    CHECK(luil::macos::from_ns_string(item.button.accessibilityLabel) == u8"메모리 사용량 1.2기가바이트");
+    CHECK(luil::macos::from_ns_string(item.button.toolTip) == u8"luil tray tooltip");
+    CHECK(luil::macos::from_ns_string(item.button.title) == u8"메모리 1.2 GB · 日本語 · العربية · 🚀");
 
     // 툴팁도 이름도 비면 글을 읽는다.
     icon.tooltip.clear();
     icon.accessibility_name.clear();
     host.update(icon, false);
-    CHECK(read(item.button.accessibilityLabel) == u8"메모리 1.2 GB · 日本語 · العربية · 🚀");
+    CHECK(luil::macos::from_ns_string(item.button.accessibilityLabel) == u8"메모리 1.2 GB · 日本語 · العربية · 🚀");
 
     // 글만 둔다.
     icon.text = u8"42";
@@ -119,7 +109,7 @@ TEST_CASE("macOS tray text is shown on the same status item", "[macos][tray][tex
     REQUIRE(status_item(host) == item);
     CHECK(item.length == NSVariableStatusItemLength);
     CHECK(item.button.imagePosition == NSNoImage);
-    CHECK(read(item.button.title) == u8"42");
+    CHECK(luil::macos::from_ns_string(item.button.title) == u8"42");
 
     // 같은 값을 다시 실어도 항목도 보고도 그대로다.
     const NSStatusBarButton* const button { item.button };

@@ -27,6 +27,7 @@
 //  - 알림 센터의 답은 다른 thread로 온다. 공개 함수는 그 답을 잠깐 기다려 돌려준다 (어느 thread에서나 부른다).
 //  - 사용자의 눌림·닫음은 delegate가 받아 메인 thread에서 host의 받는 자리로 넘긴다 (notification_center.h).
 //  - 이 파일의 전역 상태는 정적 소멸을 하지 않는다. 끝나는 중에 늦게 온 응답이 사라진 개체를 만지지 않게 한다.
+//  - iOS(`TARGET_OS_IPHONE`)도 같은 길이다. 시작 마침 관찰만 다르다 (`UIApplicationDidFinishLaunchingNotification`).
 
 // 알림 센터의 delegate다. 앱이 앞에 있을 때도 배너를 띄우고, 사용자의 응답을 사건으로 옮긴다.
 @interface LuilNotificationDelegate : NSObject <UNUserNotificationCenterDelegate>

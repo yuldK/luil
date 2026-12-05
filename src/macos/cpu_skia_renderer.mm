@@ -15,7 +15,6 @@
 
 #include <CoreGraphics/CoreGraphics.h>
 
-
 #include <algorithm>
 #include <cstddef>
 #include <memory>

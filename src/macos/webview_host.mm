@@ -58,6 +58,15 @@ namespace {
         return static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count());
     }
 
+    // 점이 자리 안인가다. 왼쪽·위는 들고 오른쪽·아래는 뺀다. 포인터 좌표는 소수라 정수로 줄이지 않고 그대로 견준다.
+    [[nodiscard]] bool layout_contains(const luil::webview_layout& layout, const float x, const float y) noexcept
+    {
+        return x >= static_cast<float>(layout.x)
+            && y >= static_cast<float>(layout.y)
+            && x < static_cast<float>(layout.x + layout.width)
+            && y < static_cast<float>(layout.y + layout.height);
+    }
+
     // 프로필 자리 하나에 웹 자료 저장소 하나다 (macOS 14부터). 같은 자리는 늘 같은 식별자로 푼다.
     [[nodiscard]] NSUUID* store_identifier(const std::u8string& folder)
     {
@@ -85,7 +94,6 @@ namespace luil::macos {
         bool loaded { false };
         std::uint64_t navigated_revision { 0 };
         std::uint64_t posted_revision { 0 };
-        bool presentation_reported { false };
         webview_message_gate gate {};
         std::optional<std::chrono::steady_clock::time_point> last_render_failure {};
     };
@@ -192,7 +200,6 @@ namespace {
                         preferences:(WKWebpagePreferences*)preferences
                     decisionHandler:(void (^)(WKNavigationActionPolicy, WKWebpagePreferences*))decisionHandler
 {
-    static_cast<void>(webView);
     luil::macos::webview_host::entry* const target { self.entry };
     if (target == nullptr)
     {
@@ -512,10 +519,10 @@ namespace luil::macos {
         target.delegate = delegate;
         place(target);
 
-        if (target.want.report_presentation && target.presentation_reported == false)
+        // `create`는 새 entry마다 한 번만 불리므로 이 사건도 웹뷰마다 한 번이다.
+        if (target.want.report_presentation)
         {
             // 웹뷰는 창의 NSView라 CPU 렌더러 위에서도 늘 합성된다.
-            target.presentation_reported = true;
             webview_event event {};
             event.kind = webview_event_kind::presentation_changed;
             event.presentation_available = true;
@@ -619,7 +626,7 @@ namespace luil::macos {
             const webview_layout& layout { target->layout };
             if (target->view == nil || target->view.hidden || target->want.layer != webview_layer::underlay || layout.punch_hole() == false || target->loaded == false)
                 continue;
-            if (x >= static_cast<float>(layout.x) && y >= static_cast<float>(layout.y) && x < static_cast<float>(layout.x + layout.width) && y < static_cast<float>(layout.y + layout.height))
+            if (layout_contains(layout, x, y))
                 return true;
         }
         return false;
@@ -634,7 +641,7 @@ namespace luil::macos {
             const webview_layout& layout { target->layout };
             if (target->view == nil || target->view.hidden || target->want.layer != webview_layer::overlay)
                 continue;
-            if (x >= static_cast<float>(layout.x) && y >= static_cast<float>(layout.y) && x < static_cast<float>(layout.x + layout.width) && y < static_cast<float>(layout.y + layout.height))
+            if (layout_contains(layout, x, y))
                 return true;
         }
         return false;

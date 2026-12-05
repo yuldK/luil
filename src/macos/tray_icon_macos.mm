@@ -255,8 +255,8 @@ namespace luil::macos {
         NSMenu* open_menu { nil };
         bool pending { false };
         bool applying { false };
-        // 연 순간의 메뉴 설정 사본과 항목 번호 → 키다. 다음 메뉴를 열 때까지 쥔다 (선택이 닫힌 뒤에 와도 읽는다).
-        std::optional<menu_config> menu {};
+        // 연 순간의 메뉴 `select` 사본과 항목 번호 → 키다. 다음 메뉴를 열 때까지 쥔다 (선택이 닫힌 뒤에 와도 읽는다).
+        menu_message_factory select {};
         std::vector<std::u8string> keys {};
         std::optional<NSInteger> chosen {};
 
@@ -513,7 +513,7 @@ namespace luil::macos {
         {
             if (item == nil || item.button == nil)
                 return;
-            menu = config;
+            select = config.select;
             keys.clear();
             chosen.reset();
             NSMenu* const built { [[NSMenu alloc] initWithTitle:@""] };
@@ -550,13 +550,13 @@ namespace luil::macos {
 
         void choose(const NSInteger tag)
         {
-            if (menu.has_value() == false || tag <= 0 || static_cast<std::size_t>(tag) > keys.size() || menu->select == nullptr)
+            if (tag <= 0 || static_cast<std::size_t>(tag) > keys.size() || select == nullptr)
                 return;
-            const menu_message_factory select { menu->select };
+            const menu_message_factory factory { select };
             const std::u8string key { keys[static_cast<std::size_t>(tag) - 1] };
             try
             {
-                deliver(select(key));
+                deliver(factory(key));
             }
             catch (...)
             {
