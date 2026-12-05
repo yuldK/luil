@@ -44,6 +44,7 @@
 //  - 상태 줄의 이유 글(`http_response::reason`)을 내주지 않아 늘 비어 있다.
 //  - 답의 헤더는 사전으로 온다. 온 차례가 남지 않고, 같은 이름의 줄들은 쉼표로 이어 붙은 한 줄이다.
 //  - 구간 시한이 하나(`timeoutInterval`, 조각 사이의 쉼)뿐이라 연결·보내기·받기 상한 가운데 가장 긴 것을 건다.
+//    셋 가운데 하나라도 0 이하(걸지 않음)면 구간 시한을 걸지 않으므로 연결 구간의 상한도 함께 사라진다.
 //    `total_timeout`은 다른 백엔드처럼 pump가 잰다.
 //  - 몸 있는 GET·HEAD는 선을 건드리지 않고 실패한다 (`-1103`). 그 뜻이 드러나지 않아 Android처럼 `send`에서
 //    거절한다.
@@ -226,11 +227,15 @@ namespace luil::net {
         }
 
         // 구간 시한이다. 셋 가운데 가장 긴 것을 건다 — 짧은 것을 걸면 긴 상한을 허락한 구간이 그보다 먼저 끊긴다.
+        // 0 이하는 걸지 않는다는 뜻(Windows·Android와 같다)이라 가장 긴 값이므로, 하나라도 0 이하면 걸지 않는다.
         [[nodiscard]] NSTimeInterval idle_timeout(const http_request& request) noexcept
         {
-            const std::chrono::milliseconds longest { std::max({ request.connect_timeout, request.send_timeout, request.receive_timeout }) };
-            if (longest <= 0ms)
+            if (request.connect_timeout <= 0ms
+                || request.send_timeout <= 0ms
+                || request.receive_timeout <= 0ms)
                 return unlimited_seconds;
+
+            const std::chrono::milliseconds longest { std::max({ request.connect_timeout, request.send_timeout, request.receive_timeout }) };
             return std::min(unlimited_seconds, static_cast<NSTimeInterval>(longest.count()) / 1000.0);
         }
 
