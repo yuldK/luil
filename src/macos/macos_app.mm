@@ -10,10 +10,12 @@
 #include "host/popup_dismiss.h"
 #include "host/popup_reconcile.h"
 #include "host/popup_metrics.h"
+#include "host/registry_font_resolver.h"
 #include "host/system_popup.h"
 #include "host/skia_renderer.h"
 #include "host/system_appearance_observer.h"
 #include "host/text_input_host.h"
+#include "host/webview_layout.h"
 #include "luil/text/utf8_text.h"
 #include "luil/theme/ui_theme.h"
 #include "luil/ui/draw_primitives.h"
@@ -139,25 +141,6 @@ namespace luil::macos {
             std::atomic<bool> scheduled { false };
             // 메인 thread만 읽고 쓴다.
             application* target { nullptr };
-        };
-
-        // 가족 이름 → typeface와 글자 → 대체 typeface를 함께 맡는다 (Android·Win32 host와 같은 모양이다).
-        struct registry_font_resolver final : font_resolver, font_fallback
-        {
-            [[nodiscard]] SkTypeface* family(const std::u8string_view name) const override
-            {
-                return family_typeface(name).get();
-            }
-
-            [[nodiscard]] sk_sp<SkTypeface> for_codepoint(const char32_t codepoint) const override
-            {
-                return fallback_typeface(codepoint);
-            }
-
-            [[nodiscard]] sk_sp<SkTypeface> for_styled_codepoint(const char32_t codepoint, const font_style style) const override
-            {
-                return fallback_typeface(codepoint, style);
-            }
         };
 
         [[nodiscard]] std::optional<ui_color> color_of(NSColor* const color)
@@ -2571,14 +2554,7 @@ namespace luil::macos {
             if (file_dialog_gate_.try_begin(frame->file_dialog->id) == false)
                 return;
             // popup은 소유 창으로 쓰지 않고 그 사슬의 뿌리(주 창·보조 창)를 쓴다 (Win32와 같다). sheet가 열리면 popup은 초점을 잃어 닫힌다.
-            std::u8string owner_id { frame->file_dialog->owner_surface };
-            for (std::size_t depth { 0 }; depth < frame->popups.size(); ++depth)
-            {
-                const auto parent { std::find_if(frame->popups.begin(), frame->popups.end(), [&owner_id](const ui_popup& popup) { return popup.id == owner_id; }) };
-                if (parent == frame->popups.end())
-                    break;
-                owner_id = parent->anchor;
-            }
+            const std::u8string owner_id { file_dialog_owner_root(*frame) };
             const native_surface* const owner { find_surface(owner_id) };
             const std::shared_ptr<wake_state> state { wake_ };
             // 패널은 비동기다. 답은 run loop가 나중에 돌려준다 — 그 사이 앱이 끝났으면 버린다.
@@ -3211,14 +3187,6 @@ namespace luil::macos {
             return left.has_value() == false || left->item == right->item;
         }
 
-        [[nodiscard]] static popup_shape popup_shape_for(const ui_frame& frame, const ui_popup& popup) noexcept
-        {
-            const ui_style& style { frame.style != nullptr ? *frame.style : default_ui_style() };
-            if (popup.transparent)
-                return { .drop_shadow = false, .line = false };
-            return resolve_popup_shape(popup.corner.value_or(style.popup.corner), popup.border, true);
-        }
-
         // frame의 popup 목록에 판을 맞춘다. 빠진 id와 앵커·투명이 바뀐 id는 거두고, 새 id는 세우고, 있는 id는 tree와 훅을 바꿔 든다.
         //  - 앵커가 아직 없는 popup은 세우지 않는다 (`ui_popup::anchor`). 부모가 먼저인 차례로 세운다.
         //  - 거둔 popup의 앵커가 사라졌으면 그 popup에 `anchor_closed`를 묻는다.
@@ -3285,7 +3253,7 @@ namespace luil::macos {
                 state.y = want->y;
                 state.width = want->width;
                 state.height = want->height;
-                state.shape = popup_shape_for(*frame, *want);
+                state.shape = resolve_popup_shape_for(*frame, *want, true);
                 state.backdrop = want->backdrop;
                 // 새 frame이 popup을 계속 실었다는 것은 앱이 상태를 유지하기로 했다는 뜻이다. 닫힘 빗장을 푼다.
                 state.dismiss = want->dismiss;
@@ -3799,8 +3767,9 @@ namespace luil::macos {
                 const auto* const placeholder { tree != nullptr ? dynamic_cast<const webview_element*>(tree->find(placeholder_id)) : nullptr };
                 const std::optional<rect_f> visible { placeholder != nullptr ? tree->visible_bounds(*placeholder) : std::nullopt };
                 const float tree_scale { placeholder != nullptr ? placeholder->scale() : surface.scale };
+                // 가림은 이 tree만 본다. popup은 따로 선 판이라 웹뷰를 가리지 않는다 (판이 웹뷰 창 위에 선다).
                 const webview_layout layout {
-                    plan_webview_layout(visible, surface.width, surface.height, tree != nullptr && webview_occluded(*tree, placeholder, visible), tree_scale, want.layer),
+                    plan_webview_layout(visible, surface.width, surface.height, tree != nullptr && webview_placeholder_occluded(*tree, placeholder, visible), tree_scale, want.layer),
                 };
                 // 다른 배율로 배치된 tree(화면을 옮긴 직후)의 자리는 주지 않는다. 새 배율의 tree가 오면 크기와 배율을 함께 준다.
                 const bool arranged_for_surface { std::abs(tree_scale - surface.scale) < 0.001f };
@@ -3813,25 +3782,6 @@ namespace luil::macos {
             }
             surface.last_webview_focus = focused;
             return surface.webview_holes;
-        }
-
-        // popup은 따로 선 판이라 웹뷰를 가리지 않는다 (판이 웹뷰 창 위에 선다).
-        [[nodiscard]] static bool webview_occluded(const ui_tree& tree, const ui_element* const placeholder, const std::optional<rect_f>& visible)
-        {
-            if (placeholder == nullptr || visible.has_value() == false)
-                return true;
-            const float inset { 1.0f };
-            const std::array<std::pair<float, float>, 5> probes {
-                std::pair { visible->x + visible->width / 2.0f, visible->y + visible->height / 2.0f },
-                std::pair { visible->x + inset, visible->y + inset },
-                std::pair { visible->x + visible->width - inset, visible->y + inset },
-                std::pair { visible->x + inset, visible->y + visible->height - inset },
-                std::pair { visible->x + visible->width - inset, visible->y + visible->height - inset },
-            };
-            for (const auto& [x, y] : probes)
-                if (tree.hit_test(x, y) != placeholder)
-                    return true;
-            return false;
         }
 
         // 한 표면을 그릴 상태다. `state`가 가리키는 tree·popup 층·글꼴을 함께 쥔다.

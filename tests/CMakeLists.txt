@@ -108,6 +108,7 @@ add_executable(luil_core_tests
     stack_element_tests.cpp
     strip_element_tests.cpp
     style_raster_tests.cpp
+    screen_position_tests.cpp
     surface_invalidate_tests.cpp
     tab_bar_element_tests.cpp
     tab_bar_style_tests.cpp

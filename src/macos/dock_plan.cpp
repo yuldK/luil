@@ -69,8 +69,7 @@ namespace luil::macos {
 
     std::u8string dock_task_error(const std::size_t index, const std::u8string_view what)
     {
-        const std::string number { std::to_string(index + 1) };
-        return u8"Jump list task " + std::u8string { number.begin(), number.end() } + u8" " + std::u8string { what };
+        return jump_task_error(index, what);
     }
 
     std::optional<std::u8string> dock_menu_problem(const taskbar_jump_list& list)

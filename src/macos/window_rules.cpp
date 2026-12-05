@@ -1,30 +1,18 @@
 #include "macos/window_rules.h"
 
+#include "host/screen_position.h"
 #include "luil/ui/caption_element.h"
 #include "luil/ui/ui_tree.h"
 
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
-#include <limits>
 
 namespace luil::macos {
-    namespace {
-        // `win32::placement_in_screen_range`와 같은 규칙이다 (그 몸은 플랫폼 층에 있어 core test가 링크하지 않는다).
-        [[nodiscard]] bool in_screen_range(const window_placement& placement) noexcept
-        {
-            constexpr long long lowest { std::numeric_limits<std::int32_t>::min() };
-            constexpr long long highest { std::numeric_limits<std::int32_t>::max() };
-            const long long right { static_cast<long long>(placement.x) + placement.width };
-            const long long bottom { static_cast<long long>(placement.y) + placement.height };
-            return right >= lowest && right <= highest && bottom >= lowest && bottom <= highest;
-        }
-    }
-
     std::optional<window_placement> accepted_initial_placement(
         const window_placement& placement, const int minimum_width, const int minimum_height, const std::span<const display_info> displays) noexcept
     {
-        if (placement.valid() == false || in_screen_range(placement) == false)
+        if (placement.valid() == false || placement_end_in_range(placement) == false)
             return std::nullopt;
         if (placement.width < minimum_width || placement.height < minimum_height)
             return std::nullopt;

@@ -1,6 +1,7 @@
 #include "host/taskbar_sync.h"
 
 #include <cmath>
+#include <string>
 #include <utility>
 
 namespace luil {
@@ -111,5 +112,11 @@ namespace luil {
             return std::nullopt;
         applied_ = wanted;
         return jump_list_call { .kind = wanted->tasks.empty() ? jump_list_call_kind::remove : jump_list_call_kind::commit, .list = *wanted };
+    }
+
+    std::u8string jump_task_error(const std::size_t index, const std::u8string_view what)
+    {
+        const std::string number { std::to_string(index + 1) };
+        return u8"Jump list task " + std::u8string { number.begin(), number.end() } + u8" " + std::u8string { what };
     }
 }

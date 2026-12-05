@@ -449,6 +449,7 @@ luil_add_source_filter(luil_core_files "app"
 luil_add_source_filter(luil_core_files "host/fonts"
     host/font_registry.cpp
     host/font_registry.h
+    host/registry_font_resolver.h
     host/typeface_loading.cpp)
 
 luil_add_source_filter(luil_core_files "host"
@@ -482,6 +483,8 @@ luil_add_source_filter(luil_core_files "host"
     host/popup_reconcile.h
     host/docked_placement.cpp
     host/docked_placement.h
+    host/screen_position.cpp
+    host/screen_position.h
     host/skia_renderer.cpp
     host/skia_renderer.h
     host/surface_invalidate.cpp
@@ -840,9 +843,10 @@ if(LUIL_PLATFORM STREQUAL "windows")
             luil_options)
 endif()
 
-if(LUIL_PLATFORM STREQUAL "android")
-    # codicon 글꼴을 라이브러리 안에 싣는다. Android에는 실행 파일 resource가 없고,
-    # 앱이 APK assets에 따로 넣는 단계를 만들지 않으려는 것이다 (docs/android-port-plan.md).
+# codicon 글꼴을 라이브러리 안에 싣는다. Windows 밖에는 실행 파일 resource가 없다. Android는 앱이 APK assets에,
+# macOS·iOS는 앱 번들에 자원을 따로 넣는 단계를 만들지 않으려는 것이다 (docs/android-port-plan.md).
+#  - 플랫폼 블록마다 다시 적으면 한쪽만 고치게 된다. 세 블록은 `${luil_codicon_source}`만 소스에 더한다.
+if(NOT LUIL_PLATFORM STREQUAL "windows")
     set(luil_codicon_source "${LUIL_GENERATED_DIRECTORY}/codicon_font.cpp")
     add_custom_command(
         OUTPUT "${luil_codicon_source}"
@@ -856,7 +860,9 @@ if(LUIL_PLATFORM STREQUAL "android")
             "${LUIL_CMAKE_DIRECTORY}/embed_binary.cmake"
         COMMENT "Embedding the Codicons font"
         VERBATIM)
+endif()
 
+if(LUIL_PLATFORM STREQUAL "android")
     # android: GameActivity 위의 앱 host다.
     # 이벤트 루프·수명 주기·안전 영역·한 frame 조립, Vulkan·CPU 렌더러, 글꼴 자원과 내장 codicon이다.
     set(luil_android_files)
@@ -951,21 +957,6 @@ if(LUIL_PLATFORM STREQUAL "android")
 endif()
 
 if(LUIL_PLATFORM STREQUAL "macos")
-    # codicon 글꼴을 라이브러리 안에 싣는다. 앱 번들에 자원을 따로 넣는 단계를 만들지 않는다 (Android와 같다).
-    set(luil_codicon_source "${LUIL_GENERATED_DIRECTORY}/codicon_font.cpp")
-    add_custom_command(
-        OUTPUT "${luil_codicon_source}"
-        COMMAND "${CMAKE_COMMAND}"
-            "-DINPUT_FILE=${LUIL_ASSET_DIRECTORY}/codicon.ttf"
-            "-DOUTPUT_FILE=${luil_codicon_source}"
-            "-DSYMBOL=luil_codicon_font"
-            -P "${LUIL_CMAKE_DIRECTORY}/embed_binary.cmake"
-        DEPENDS
-            "${LUIL_ASSET_DIRECTORY}/codicon.ttf"
-            "${LUIL_CMAKE_DIRECTORY}/embed_binary.cmake"
-        COMMENT "Embedding the Codicons font"
-        VERBATIM)
-
     # macos: AppKit 위의 앱 host다.
     # 창 하나·popup overlay·입력과 입력기·Metal과 CPU 렌더러·웹뷰(WKWebView), CoreText 글꼴과 내장 codicon, 플랫폼 도구다.
     # OS 알림은 UserNotifications이고 앱 번들에서만 선다 (macos/notification_macos.mm).
@@ -1087,21 +1078,6 @@ if(LUIL_PLATFORM STREQUAL "macos")
 endif()
 
 if(LUIL_PLATFORM STREQUAL "ios")
-    # codicon 글꼴을 라이브러리 안에 싣는다. 앱 번들에 자원을 따로 넣는 단계를 만들지 않는다 (macOS·Android와 같다).
-    set(luil_codicon_source "${LUIL_GENERATED_DIRECTORY}/codicon_font.cpp")
-    add_custom_command(
-        OUTPUT "${luil_codicon_source}"
-        COMMAND "${CMAKE_COMMAND}"
-            "-DINPUT_FILE=${LUIL_ASSET_DIRECTORY}/codicon.ttf"
-            "-DOUTPUT_FILE=${luil_codicon_source}"
-            "-DSYMBOL=luil_codicon_font"
-            -P "${LUIL_CMAKE_DIRECTORY}/embed_binary.cmake"
-        DEPENDS
-            "${LUIL_ASSET_DIRECTORY}/codicon.ttf"
-            "${LUIL_CMAKE_DIRECTORY}/embed_binary.cmake"
-        COMMENT "Embedding the Codicons font"
-        VERBATIM)
-
     # ios: UIKit 위의 앱 host다 (iPhone·iPad). 장면 하나의 창·popup overlay·터치와 Apple Pencil·하드웨어 키보드·입력기(UITextInput),
     # 웹뷰(WKWebView)·VoiceOver(UIAccessibility)·문서 선택기·붙여넣기 판(UIPasteboard)이다.
     #  - AppKit을 모르는 macOS 파일을 그대로 쓴다: Metal·CPU 렌더러, CoreText 글꼴, 갈무리, Keychain 비밀 저장소, UserNotifications

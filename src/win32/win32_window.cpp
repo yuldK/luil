@@ -4,6 +4,8 @@
 #include "host/focus_request_tracker.h"
 #include "host/font_registry.h"
 #include "host/popup_reconcile.h"
+#include "host/registry_font_resolver.h"
+#include "host/screen_position.h"
 #include "host/surface_invalidate.h"
 #include "host/system_appearance_observer.h"
 #include "host/webview_layout.h"
@@ -63,50 +65,19 @@
 #include <variant>
 
 namespace luil::win32 {
-    namespace {
-        // 십진 정수 하나다. 부호와 숫자만 받고 남는 글자가 있으면 실패다.
-        // 화면 좌표라 백만을 넘는 값은 오타로 본다.
-        [[nodiscard]] std::optional<int> parse_screen_coordinate(const std::u8string_view text) noexcept
-        {
-            if (text.empty())
-                return std::nullopt;
-            const bool negative { text.front() == u8'-' };
-            const std::u8string_view digits { negative || text.front() == u8'+' ? text.substr(1) : text };
-            if (digits.empty())
-                return std::nullopt;
-            long long value { 0 };
-            for (const char8_t character : digits)
-            {
-                if (character < u8'0' || character > u8'9')
-                    return std::nullopt;
-                value = value * 10 + (character - u8'0');
-                if (value > 1'000'000)
-                    return std::nullopt;
-            }
-            return static_cast<int>(negative ? -value : value);
-        }
-    }
-
     std::optional<window_position> parse_window_position(const std::u8string_view text) noexcept
     {
-        const std::size_t comma { text.find(u8',') };
-        if (comma == std::u8string_view::npos)
+        const std::optional<std::pair<int, int>> position { parse_screen_position(text) };
+        if (position.has_value() == false)
             return std::nullopt;
-        const std::optional<int> x { parse_screen_coordinate(text.substr(0, comma)) };
-        const std::optional<int> y { parse_screen_coordinate(text.substr(comma + 1)) };
-        if (x.has_value() == false || y.has_value() == false)
-            return std::nullopt;
-        return window_position { *x, *y };
+        return window_position { position->first, position->second };
     }
 
     bool placement_in_screen_range(const window_placement& placement) noexcept
     {
-        // Win32 화면 좌표(LONG)와 int는 같은 32-bit라 상·하한 하나면 된다.
-        constexpr long long lowest { std::numeric_limits<LONG>::min() };
-        constexpr long long highest { std::numeric_limits<LONG>::max() };
-        const long long right { static_cast<long long>(placement.x) + placement.width };
-        const long long bottom { static_cast<long long>(placement.y) + placement.height };
-        return right >= lowest && right <= highest && bottom >= lowest && bottom <= highest;
+        // Win32 화면 좌표(LONG)와 int는 같은 32-bit라 host의 32-bit 범위 검사를 그대로 쓴다.
+        static_assert(sizeof(LONG) == sizeof(std::int32_t));
+        return placement_end_in_range(placement);
     }
 
     namespace {
@@ -574,7 +545,7 @@ namespace luil::win32 {
                     // 배율은 **자리표가 배치된 값**이다. 표면의 `dpi()`가 아니다 —
                     // 자리와 배율은 같은 tree에서 나온 한 쌍이라야 한다 (webview_layout.h).
                     const webview_layout layout {
-                        plan_webview_layout(visible, client_width, client_height, tree != nullptr && occluded(*tree, placeholder, visible), placeholder != nullptr ? placeholder->scale() : 1.0f, want.layer),
+                        plan_webview_layout(visible, client_width, client_height, tree != nullptr && webview_placeholder_occluded(*tree, placeholder, visible), placeholder != nullptr ? placeholder->scale() : 1.0f, want.layer),
                     };
                     // **이 표면의 배율로 배치된 tree만 자리를 준다.** `WM_DPICHANGED`
                     // 직후 아직 옛 배율의 tree를 **새 크기의 client**에 그리는 frame이
@@ -2475,13 +2446,10 @@ namespace luil::win32 {
                 set_ui_platform(platform);
             }
 
-            // frame의 스타일과 OS 지원으로 popup 하나의 모양을 푼다. popup이 모서리를 고르지 않았으면 앱 스타일이다.
+            // frame의 스타일과 OS 지원으로 popup 하나의 모양을 푼다 (host의 `resolve_popup_shape_for`).
             [[nodiscard]] popup_shape popup_shape_for(const ui_frame& frame, const ui_popup& popup) const noexcept
             {
-                const ui_style& style { frame.style != nullptr ? *frame.style : default_ui_style() };
-                if (popup.transparent)
-                    return { .drop_shadow = false, .line = false };
-                return resolve_popup_shape(popup.corner.value_or(style.popup.corner), popup.border, rounded_popups());
+                return resolve_popup_shape_for(frame, popup, rounded_popups());
             }
 
             // frame의 popup 목록과 살아 있는 창을 대조해 만들고·옮기고·없앤다.
@@ -2511,16 +2479,8 @@ namespace luil::win32 {
                 }
                 if (file_dialog_gate_.try_begin(frame->file_dialog->id) == false)
                     return;
-                // popup은 소유 창으로 쓰지 않고 그 사슬의 뿌리(주 창·보조 창)를 쓴다. 대화상자가 활성을 가져가면 popup은
-                // 활성 변화로 닫히므로, popup을 소유자로 주면 modal 도중에 소유 창이 사라져 대화상자가 함께 끝난다.
-                std::u8string owner_id { frame->file_dialog->owner_surface };
-                for (std::size_t depth { 0 }; depth < frame->popups.size(); ++depth)
-                {
-                    const auto parent { std::find_if(frame->popups.begin(), frame->popups.end(), [&owner_id](const ui_popup& popup) { return popup.id == owner_id; }) };
-                    if (parent == frame->popups.end())
-                        break;
-                    owner_id = parent->anchor;
-                }
+                // popup은 소유 창으로 쓰지 않고 그 사슬의 뿌리(주 창·보조 창)를 쓴다 (`file_dialog_owner_root`의 이유).
+                const std::u8string owner_id { file_dialog_owner_root(*frame) };
                 const auto* const owner { anchor_surface(owner_id) };
                 complete_file_dialog(run_file_dialog(owner != nullptr ? owner->window() : nullptr, *frame->file_dialog));
             }
@@ -3962,62 +3922,13 @@ namespace luil::win32 {
             bool main_hidden_ { false };
             // 창 밖으로 끌고 나간 항목의 그림이다.
             drag_ghost_window drag_ghost_ {};
-            // 가족 이름 → typeface(글꼴 미리 보기)와 글자 → 대체 typeface를 함께 맡는다.
-            // 둘 다 win32_fonts의 같은 cache를 보므로 나눌 이유가 없다.
-            struct registry_font_resolver final : font_resolver, font_fallback
-            {
-                [[nodiscard]] SkTypeface* family(const std::u8string_view name) const override
-                {
-                    return family_typeface(name).get();
-                }
-
-                [[nodiscard]] sk_sp<SkTypeface> for_codepoint(const char32_t codepoint) const override
-                {
-                    return fallback_typeface(codepoint);
-                }
-
-                [[nodiscard]] sk_sp<SkTypeface> for_styled_codepoint(const char32_t codepoint, const font_style style) const override
-                {
-                    return fallback_typeface(codepoint, style);
-                }
-            };
-
+            // 가족 이름 → typeface(글꼴 미리 보기)와 글자 → 대체 typeface를 함께 맡는다 (host/registry_font_resolver.h).
             registry_font_resolver font_resolver_ {};
             // 프로세스에 하나뿐인 DirectComposition device다.
             // 표면들이 `surface_context`로 빌려 가고, 창별 target·visual은 그
             // 표면의 렌더러가 든다 (webview-composition-design.md).
             //  - **표면들보다 오래 살아야 한다.** 렌더러 소멸자가 이 device로
             //    `Commit`을 부르므로 선언 순서가 곧 파괴 순서의 계약이다.
-            // 가림 판정이다. 자리표의 사각형 다섯 지점에서 hit test가 자기 자신을
-            // 돌려주면 아무것도 덮지 않은 것이다.
-            //
-            // 다섯 점은 **전부 아니면 전무**의 값싼 근사다. 걸치는 것을 rect
-            // 차집합으로 빼는 것은 오버레이가 여럿이면 layer가 되므로 짓지 않았다
-            // (webview-composition-design.md).
-            [[nodiscard]] static bool occluded(const ui_tree& tree, const ui_element* const placeholder, const std::optional<rect_f>& visible) noexcept
-            {
-                if (placeholder == nullptr || visible.has_value() == false)
-                    return true;
-                const float inset { 1.0f };
-                const float left { visible->x + inset };
-                const float top { visible->y + inset };
-                const float right { visible->x + visible->width - inset };
-                const float bottom { visible->y + visible->height - inset };
-                const float center_x { visible->x + visible->width / 2.0f };
-                const float center_y { visible->y + visible->height / 2.0f };
-                const std::array<std::pair<float, float>, 5> probes {
-                    std::pair { center_x, center_y },
-                    std::pair { left, top },
-                    std::pair { right, top },
-                    std::pair { left, bottom },
-                    std::pair { right, bottom },
-                };
-                for (const auto& [x, y] : probes)
-                    if (tree.hit_test(x, y) != placeholder)
-                        return true;
-                return false;
-            }
-
             composition_host composition_ {};
             // 살아 있는 웹뷰들이다. 창 하나에 하나이고 표면들이 나눠 쓴다.
             webview_host webviews_ {};

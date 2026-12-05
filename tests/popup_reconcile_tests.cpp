@@ -1,5 +1,7 @@
 #include "host/popup_reconcile.h"
 
+#include "luil/app/app_host.h"
+#include "luil/app/file_dialog.h"
 #include "luil/app/menu_popup.h"
 #include "luil/theme/ui_style.h"
 #include "luil/ui/font_scale.h"
@@ -381,8 +383,6 @@ TEST_CASE("Popup chains are ordered before their children and reject broken topo
         { u8"missing", 0, 0, 100, 100, u8"absent" }
     };
     REQUIRE(luil::order_popup_placements(wanted, roots) == std::vector<std::size_t> { 1, 2, 0 });
-    REQUIRE(luil::popup_is_descendant(wanted, u8"leaf", u8"window"));
-    REQUIRE(luil::popup_is_descendant(wanted, u8"parent", u8"leaf") == false);
 }
 
 TEST_CASE("Reparenting a popup recreates all of its owned descendants", "[host][popup]")
@@ -471,4 +471,60 @@ TEST_CASE("A menu popup without an anchor keeps the position it was given", "[ho
     const luil::ui_popup popup { luil::make_menu_popup(std::move(menu), std::move(config)) };
     REQUIRE(popup.x == 33.0f);
     REQUIRE(popup.y == 44.0f);
+}
+
+TEST_CASE("A frame popup's shape follows the style unless the popup picks a corner", "[host][popup]")
+{
+    const luil::ui_frame frame {};
+    luil::ui_popup popup {};
+    // 모서리를 고르지 않았고 frame에 스타일이 없으면 내장 스타일의 모서리다.
+    const luil::popup_corner builtin { luil::default_ui_style().popup.corner };
+    REQUIRE(luil::resolve_popup_shape_for(frame, popup, true) == luil::resolve_popup_shape(builtin, true, true));
+
+    popup.corner = luil::popup_corner::round;
+    REQUIRE(luil::resolve_popup_shape_for(frame, popup, true).corner == luil::popup_corner::round);
+    // 둥근 창을 못 쓰는 환경에서는 무엇을 골라도 직각이다.
+    REQUIRE(luil::resolve_popup_shape_for(frame, popup, false).corner == luil::popup_corner::square);
+
+    // 투명 popup은 tree의 픽셀 알파가 모양이라 그림자도 선도 없다.
+    popup.transparent = true;
+    const luil::popup_shape transparent { luil::resolve_popup_shape_for(frame, popup, true) };
+    REQUIRE(transparent.drop_shadow == false);
+    REQUIRE(transparent.line == false);
+}
+
+TEST_CASE("A file dialog owned by a popup is owned by the root of its chain", "[host][popup][file_dialog]")
+{
+    const auto popup_of = [](const std::u8string& id, const std::u8string& anchor) {
+        luil::ui_popup popup {};
+        popup.id = id;
+        popup.anchor = anchor;
+        return popup;
+    };
+    const auto owned_by = [](const std::u8string& owner) {
+        luil::file_dialog_request request {};
+        request.id = 1;
+        request.owner_surface = owner;
+        return request;
+    };
+
+    luil::ui_frame frame {};
+    // 요청이 없으면 주 창이다.
+    REQUIRE(luil::file_dialog_owner_root(frame).empty());
+
+    frame.file_dialog = owned_by(u8"window");
+    REQUIRE(luil::file_dialog_owner_root(frame) == u8"window");
+
+    // 여러 단계의 popup 사슬은 뿌리 창까지 오른다.
+    frame.popups = { popup_of(u8"leaf", u8"child"), popup_of(u8"parent", u8"window"), popup_of(u8"child", u8"parent") };
+    frame.file_dialog = owned_by(u8"leaf");
+    REQUIRE(luil::file_dialog_owner_root(frame) == u8"window");
+    frame.file_dialog = owned_by(u8"parent");
+    REQUIRE(luil::file_dialog_owner_root(frame) == u8"window");
+
+    // 고리는 popup 수만큼만 오르고 끝난다.
+    frame.popups = { popup_of(u8"a", u8"b"), popup_of(u8"b", u8"a") };
+    frame.file_dialog = owned_by(u8"a");
+    const std::u8string looped { luil::file_dialog_owner_root(frame) };
+    REQUIRE((looped == u8"a" || looped == u8"b"));
 }

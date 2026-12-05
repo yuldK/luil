@@ -9,6 +9,9 @@
 #include <vector>
 
 namespace luil {
+    struct ui_frame;
+    struct ui_popup;
+
     // popup 하나의 자리다 (물리 픽셀, 앵커 표면 client 기준).
     struct popup_placement
     {
@@ -53,12 +56,21 @@ namespace luil {
     [[nodiscard]] popup_corner resolve_popup_corner(popup_corner requested, bool rounded_supported) noexcept;
     // popup 하나의 모양을 정한다. `border`는 `ui_popup::border`다.
     [[nodiscard]] popup_shape resolve_popup_shape(popup_corner requested, bool border, bool rounded_supported) noexcept;
+    // frame의 popup 하나의 모양이다. popup이 모서리를 고르지 않았으면 frame의 앱 스타일(없으면 내장 스타일)을 쓴다.
+    //  - 투명 popup은 tree의 픽셀 알파가 모양이라 그림자도 선도 없다.
+    //  - `rounded_supported`는 이 OS·환경이 둥근 popup 창을 만들 수 있는가다 (Win32는 DWM 모서리, macOS는 늘 참).
+    [[nodiscard]] popup_shape resolve_popup_shape_for(const ui_frame& frame, const ui_popup& popup, bool rounded_supported) noexcept;
     // 풀린 모서리의 반지름이다 (논리 픽셀, Windows 11의 DWM 값 — 둥글게 8, 작게 4, 직각 0).
     [[nodiscard]] float popup_corner_logical_radius(popup_corner resolved) noexcept;
 
     // 부모가 먼저인 유효 popup 순서다. 없는 앵커·순환·중복 id는 내보내지 않는다.
     [[nodiscard]] std::vector<std::size_t> order_popup_placements(std::span<const popup_placement> wanted, std::span<const std::u8string> roots);
-    [[nodiscard]] bool popup_is_descendant(std::span<const popup_placement> placements, const std::u8string& child, const std::u8string& ancestor) noexcept;
+
+    // 파일 대화의 소유 표면이다. 요청이 popup을 소유자로 적었으면 그 사슬의 뿌리(주 창·보조 창)로 올린다.
+    //  - popup은 소유 창으로 쓰지 않는다. 대화상자가 활성·초점을 가져가면 popup은 그 변화로 닫히므로, popup을 소유자로
+    //    주면 modal 도중에 소유 창이 사라져 대화상자가 함께 끝난다.
+    //  - 사슬이 고리여도 popup 수만큼만 오른다. 요청이 없으면 비었다 (주 창).
+    [[nodiscard]] std::u8string file_dialog_owner_root(const ui_frame& frame);
 
     // 살아 있는 popup 창과 frame이 원하는 popup을 id로 대조한 결과다.
     // create·move의 index는 원하는 목록(wanted)의 자리다.

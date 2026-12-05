@@ -20,18 +20,6 @@ namespace luil {
         }
     }
 
-    bool popup_is_descendant(const std::span<const popup_placement> placements, const std::u8string& child, const std::u8string& ancestor) noexcept
-    {
-        const popup_placement* current { find_by_id(placements, child) };
-        for (std::size_t depth { 0 }; current != nullptr && depth < placements.size(); ++depth)
-        {
-            if (current->anchor == ancestor)
-                return true;
-            current = find_by_id(placements, current->anchor);
-        }
-        return false;
-    }
-
     std::vector<std::size_t> order_popup_placements(const std::span<const popup_placement> wanted, const std::span<const std::u8string> roots)
     {
         std::vector<std::size_t> result {};
@@ -79,6 +67,29 @@ namespace luil {
             .line = border && rounded == false,
             .system_border = border && rounded,
         };
+    }
+
+    popup_shape resolve_popup_shape_for(const ui_frame& frame, const ui_popup& popup, const bool rounded_supported) noexcept
+    {
+        const ui_style& style { frame.style != nullptr ? *frame.style : default_ui_style() };
+        if (popup.transparent)
+            return { .drop_shadow = false, .line = false };
+        return resolve_popup_shape(popup.corner.value_or(style.popup.corner), popup.border, rounded_supported);
+    }
+
+    std::u8string file_dialog_owner_root(const ui_frame& frame)
+    {
+        if (frame.file_dialog.has_value() == false)
+            return {};
+        std::u8string owner_id { frame.file_dialog->owner_surface };
+        for (std::size_t depth { 0 }; depth < frame.popups.size(); ++depth)
+        {
+            const auto parent { std::find_if(frame.popups.begin(), frame.popups.end(), [&owner_id](const ui_popup& popup) { return popup.id == owner_id; }) };
+            if (parent == frame.popups.end())
+                break;
+            owner_id = parent->anchor;
+        }
+        return owner_id;
     }
 
     float popup_corner_logical_radius(const popup_corner resolved) noexcept

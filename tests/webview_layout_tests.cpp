@@ -1,6 +1,12 @@
 #include "host/webview_layout.h"
 
+#include "luil/ui/ui_tree.h"
+#include "luil/ui/webview_element.h"
+
 #include <catch2/catch_test_macros.hpp>
+
+#include <memory>
+#include <optional>
 
 namespace {
     using luil::rect_f;
@@ -180,4 +186,27 @@ TEST_CASE("A webview place carries the scale it was arranged at", "[win32][webvi
     // 0 이하는 1로 본다 (element의 규칙과 같다).
     REQUIRE(plan_webview_layout(bounds, 800, 600, false, 0.0f).scale == 1.0f);
     REQUIRE(plan_webview_layout(bounds, 800, 600, false, -1.0f).scale == 1.0f);
+}
+
+TEST_CASE("A webview placeholder without a place counts as covered", "[host][webview]")
+{
+    const luil::ui_tree empty { nullptr };
+    REQUIRE(luil::webview_placeholder_occluded(empty, nullptr, rect_f { 0.0f, 0.0f, 100.0f, 100.0f }));
+    const luil::webview_element placeholder { luil::ui_element_id { luil::ui_element_kind::webview, u8"web" }, luil::webview_config { .webview = u8"web" } };
+    REQUIRE(luil::webview_placeholder_occluded(empty, &placeholder, std::nullopt));
+}
+
+TEST_CASE("A webview placeholder is uncovered only when all five probes hit it", "[host][webview]")
+{
+    const luil::ui_element_id id { luil::ui_element_kind::webview, u8"web" };
+    const luil::ui_tree tree {
+        luil::make_arranged_tree(std::make_unique<luil::webview_element>(id, luil::webview_config { .webview = u8"web" }), rect_f { 0.0f, 0.0f, 300.0f, 200.0f }, 1.0f)
+    };
+    const luil::ui_element* const placeholder { tree.find(id) };
+    REQUIRE(placeholder != nullptr);
+    const std::optional<rect_f> visible { tree.visible_bounds(*placeholder) };
+    REQUIRE(visible.has_value());
+    REQUIRE(luil::webview_placeholder_occluded(tree, placeholder, visible) == false);
+    // 사각형이 자리표 밖으로 넘으면 모서리 표본이 자리표에 닿지 않는다.
+    REQUIRE(luil::webview_placeholder_occluded(tree, placeholder, rect_f { 0.0f, 0.0f, 600.0f, 400.0f }));
 }
