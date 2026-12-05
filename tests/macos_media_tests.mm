@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
@@ -466,6 +467,46 @@ TEST_CASE("media: opening twice keeps only the latest source", "[macos][media]")
     const auto events { log.snapshot() };
     CHECK(std::ranges::count_if(events, [](const auto& e) { return e.state == media_state::ready; }) == 1);
     CHECK(player->snapshot().duration.count() == 250);
+    player->stop();
+}
+
+TEST_CASE("media: opening another source while playing stays ready until play", "[macos][media]")
+{
+    using luil::win32::media_state;
+    const scratch_folder folder {};
+    const std::filesystem::path first { folder.path() / "first.mp4" };
+    const std::filesystem::path second { folder.path() / "second.mp4" };
+    REQUIRE(write_video(first, 48));
+    REQUIRE(write_video(second, 12));
+    media_log log {};
+    std::u8string error {};
+    auto player { luil::win32::media_player::create(log.config(), error) };
+    REQUIRE(player != nullptr);
+    REQUIRE(player->open(text(first), error));
+    REQUIRE(pump_until([&] { return log.saw(media_state::ready) || log.saw(media_state::failed); }));
+    REQUIRE(log.saw(media_state::ready));
+    REQUIRE(player->volume(0.0f, true, error));
+    REQUIRE(player->play(error));
+    REQUIRE(pump_until([&] { return log.saw(media_state::playing); }));
+
+    // MFPlay처럼 재생 중에 연 새 원본도 앱이 `play`를 부를 때까지 ready에 머문다.
+    const auto before_open { static_cast<std::ptrdiff_t>(log.snapshot().size()) };
+    const auto is_ready = [](const luil::win32::media_event& event) { return event.state == media_state::ready; };
+    REQUIRE(player->open(text(second), error));
+    REQUIRE(pump_until([&] {
+        const auto events { log.snapshot() };
+        return std::ranges::any_of(events.begin() + before_open, events.end(), is_ready);
+    }));
+    static_cast<void>(pump_until([] { return false; }, 300ms));
+    const auto events { log.snapshot() };
+    const auto reopened { std::ranges::find_if(events.begin() + before_open, events.end(), is_ready) };
+    CHECK(std::ranges::none_of(reopened, events.end(), [](const luil::win32::media_event& event) { return event.state == media_state::playing; }));
+    CHECK(player->snapshot().state == media_state::ready);
+    CHECK(player->snapshot().duration.count() == 500);
+
+    // 그 뒤의 `play`는 새 원본을 재생한다.
+    REQUIRE(player->play(error));
+    REQUIRE(pump_until([&] { return log.snapshot().back().state == media_state::playing; }));
     player->stop();
 }
 
