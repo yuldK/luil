@@ -2590,10 +2590,20 @@ namespace luil::macos {
             const focus_request_tracker::step step { focus_tracker_.advance(published, time, ready) };
             if (step.fulfil.has_value())
             {
-                // 활성화를 함께 청하면 그 창을 앞으로 세운다.
-                if (native_surface* const surface { step.fulfil->surface.empty() ? &main_ : find_surface(step.fulfil->surface) }; surface != nullptr && surface->window != nil)
-                    if (surface->window.keyWindow == NO && surface->window.visible)
-                        [surface->window makeKeyAndOrderFront:nil];
+                // 활성화(`focus_request::activate`)를 청했을 때만 그 창을 앞으로 세우고 키 창으로 만든다 (Win32와 같다).
+                // popup 판은 `find_surface`에 잡히지 않아 활성화받지 않는다.
+                //  - 최소화된 창은 되살린다. 앱이 숨긴 창(`main_hidden`과 함께 숨는 주 창·소유 창, 자리가 없는 도킹 표면)은
+                //    보이게 하지 않는다.
+                if (native_surface* const surface { step.fulfil->surface.empty() ? &main_ : find_surface(step.fulfil->surface) }; step.fulfil->activate && surface != nullptr && surface->window != nil)
+                {
+                    NSWindow* const window { surface->window };
+                    const bool hidden_by_app { main_hidden_ && surface->want.independent == false };
+                    const bool miniaturized { window.miniaturized && hidden_by_app == false };
+                    if (miniaturized)
+                        [window deminiaturize:nil];
+                    if (window.keyWindow == NO && (window.visible || miniaturized))
+                        [window makeKeyAndOrderFront:nil];
+                }
                 if (step.fulfil->target != ui_element_id {})
                     host_->post_raw_input(access_focus_event { step.fulfil->target, step.fulfil->surface, time });
             }
