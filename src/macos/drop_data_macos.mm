@@ -10,7 +10,7 @@
 // OS 끌어 놓기의 원시 데이터(`ui_action_context::native_drop_data`)를 읽는 도우미의 macOS 갈래다 (os-dragdrop-design.md).
 //  - macOS에서 원시 데이터는 끌기의 `NSPasteboard*`다. `on_drop` 안의 메인 thread에서만 읽는다.
 //  - 형식 이름은 붙여넣기 판의 형식(UTI, `drag_payload::formats`에 실린 것)이다. 여러 플랫폼에서 같은 코드가 돌도록 흔한 Win32
-//    이름도 받아 같은 뜻의 형식으로 옮긴다: `CF_UNICODETEXT`·`CF_TEXT` → 글, `UniformResourceLocatorW`·`UniformResourceLocator`
+//    이름도 받아 같은 뜻의 형식으로 옮긴다: `CF_UNICODETEXT`·`CF_TEXT`·`CF_OEMTEXT` → 글, `UniformResourceLocatorW`·`UniformResourceLocator`
 //    → 주소, `HTML Format` → HTML, `PNG` → PNG.
 //  - 가상 파일은 파일 약속(`NSFilePromiseReceiver`)이다. 이름만 읽는다. 내용은 약속을 받아 폴더에 쓰는 비동기 일이라
 //    `FileContents`를 바이트로 읽지 못한다 (빈 값이다).

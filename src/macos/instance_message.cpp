@@ -79,7 +79,7 @@ namespace luil::macos {
         const auto append = [&result](const std::u8string_view text) -> instance_message_error {
             if (text.find(u8'\0') != std::u8string_view::npos)
                 return instance_message_error::embedded_nul;
-            if (text.size() > instance_message_max_bytes || result.bytes.size() - instance_header_bytes + text.size() + 1 > instance_message_max_bytes)
+            if (result.bytes.size() - instance_header_bytes + text.size() + 1 > instance_message_max_bytes)
                 return instance_message_error::too_large;
             if (text::utf8_is_valid(text) == false)
                 return instance_message_error::invalid_text;

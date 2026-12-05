@@ -11,7 +11,6 @@
 #include <algorithm>
 #include <atomic>
 #include <cassert>
-#include <cerrno>
 #include <chrono>
 #include <climits>
 #include <condition_variable>
@@ -101,7 +100,6 @@ namespace luil {
             std::deque<add_request*> adds {};
             std::vector<file_watch_ticket> removals {};
             bool stopping { false };
-            bool signalled { false };
             std::uint64_t next_ticket { 0 };
         };
 
@@ -223,7 +221,7 @@ namespace luil {
         void close_stream(watch& target);
         // FSEvents가 아직 건네지 않은 이벤트를 받아 처리한다. 끝 묶음에 그때까지의 변경이 실리게 한다.
         void flush(watch& target, clock::time_point now);
-        void handle_pending(clock::time_point now);
+        void dispatch_events(const std::vector<raw_event>& events, clock::time_point now);
         void lose(watch& target, std::u8string error, clock::time_point now);
         void fail_pending_adds();
         [[nodiscard]] std::optional<clock::time_point> nearest_due() const;
@@ -374,16 +372,16 @@ namespace luil {
             return;
         // fseventsd를 거쳐 오는 이벤트는 바쁠 때 수백 ms 늦는다. 그동안 쌓인 것을 콜백으로 받을 때까지 막힌다.
         FSEventStreamFlushSync(target.stream);
-        handle_pending(now);
-    }
-
-    void file_watcher::engine::handle_pending(const clock::time_point now)
-    {
         std::vector<raw_event> events {};
         {
             const std::lock_guard lock { shared->mutex };
             events.swap(shared->events);
         }
+        dispatch_events(events, now);
+    }
+
+    void file_watcher::engine::dispatch_events(const std::vector<raw_event>& events, const clock::time_point now)
+    {
         for (const raw_event& event : events)
         {
             const auto found { watches.find(event.ticket) };
@@ -520,26 +518,19 @@ namespace luil {
             std::vector<file_watch_ticket> new_removals {};
             {
                 std::unique_lock lock { state.mutex };
-                const auto ready = [&state] { return state.stopping || state.signalled || state.events.empty() == false || state.adds.empty() == false || state.removals.empty() == false; };
+                const auto ready = [&state] { return state.stopping || state.events.empty() == false || state.adds.empty() == false || state.removals.empty() == false; };
                 if (due.has_value())
                     state.wake.wait_until(lock, *due, ready);
                 else
                     state.wake.wait(lock, ready);
                 if (state.stopping)
                     return;
-                state.signalled = false;
                 events.swap(state.events);
                 new_adds.swap(state.adds);
                 new_removals.swap(state.removals);
             }
             const clock::time_point now { clock::now() };
-            for (const raw_event& event : events)
-            {
-                const auto found { watches.find(event.ticket) };
-                if (found != watches.end())
-                    handle(*found->second, event, now);
-            }
-            events.clear();
+            dispatch_events(events, now);
             for (add_request* const request : new_adds)
             {
                 std::u8string error {};
@@ -661,7 +652,6 @@ namespace luil {
             return {};
         }
         shared.adds.push_back(&request);
-        shared.signalled = true;
         shared.wake.notify_one();
         shared.answered.wait(lock, [&request] { return request.done; });
         if (request.ticket == file_watch_ticket {})
@@ -680,7 +670,6 @@ namespace luil {
             if (shared.stopping)
                 return;
             shared.removals.push_back(ticket);
-            shared.signalled = true;
         }
         catch (...)
         {

@@ -11,7 +11,6 @@
 #endif
 
 #include <cerrno>
-#include <cstring>
 #include <string>
 #include <utility>
 #include <vector>
@@ -22,7 +21,6 @@
 #include <spawn.h>
 #endif
 #include <sys/file.h>
-#include <sys/resource.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -33,7 +31,7 @@ extern char** environ;
 // 플랫폼 도구의 macOS·iOS 쪽이다 (platform-services-design.md).
 //  - iOS는 같은 파일을 쓰고 다른 것만 가른다: 파일 관리자에서 보이기와 프로그램 띄우기는 없다(샌드박스가 다른 프로세스를
 //    띄우지 못하게 한다). 주소 열기는 UIApplication이다.
-//  - 파일 바꾸기·잠금·우선순위는 Android와 같은 POSIX 호출이다.
+//  - 파일 바꾸기·잠금은 Android와 같은 POSIX 호출이다. 우선순위는 QoS(`pthread_set_qos_class_self_np`)다.
 //  - 주소 열기와 Finder에서 보이기는 NSWorkspace, 언어와 주의 첫날은 NSLocale·NSCalendar다.
 //  - 단일 인스턴스와 인자 넘기기는 single_instance_macos.mm이다.
 namespace luil {
