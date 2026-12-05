@@ -22,7 +22,7 @@ namespace {
     // 페이지에 WebView2와 같은 꼴의 다리를 세운다 (`window.chrome.webview`).
     //  - `postMessage(값)`은 값을 JSON으로 적어 보낸다. 앱은 WebView2처럼 JSON 글을 받는다.
     //  - 앱이 보낸 것은 `message` 사건의 `data`로 온다 (WebView2의 `PostWebMessageAsJson`과 같다 — 풀린 값이다).
-    //  - 주 문서에만 넣는다. iframe은 다리를 받지 않는다.
+    //  - 스크립트는 주 문서에만 넣는다. 처리기는 모든 frame에 보이므로 주 frame이 보낸 메시지만 받는다.
     NSString* const bridge_script { @"(function(){"
                                      "if(window.chrome&&window.chrome.webview)return;"
                                      "var handler=window.webkit&&window.webkit.messageHandlers&&window.webkit.messageHandlers.luilWebView;"
@@ -403,6 +403,9 @@ namespace {
 - (void)userContentController:(WKUserContentController*)controller didReceiveScriptMessage:(WKScriptMessage*)message
 {
     static_cast<void>(controller);
+    // 처리기는 iframe을 포함한 모든 frame에 보이므로 받는 쪽에서 주 frame만 받는다 (WebView2의 WebMessageReceived와 같다).
+    if (message.frameInfo.isMainFrame == NO)
+        return;
     if ([message.body isKindOfClass:[NSString class]] == NO)
         return;
     NSString* const json { (NSString*)message.body };
