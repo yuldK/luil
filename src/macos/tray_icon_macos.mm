@@ -255,6 +255,8 @@ namespace luil::macos {
         NSMenu* open_menu { nil };
         bool pending { false };
         bool applying { false };
+        // 맞추는 도중에 들어온 요청이 있다. 이번 맞추기가 끝나면 마지막 요청으로 한 번 더 돈다.
+        bool reapply { false };
         // 메뉴를 띄운 `show_menu`의 스택 표지다. 소멸자가 켜서 돌아온 `show_menu`가 해제된 impl을 만지지 않게 한다.
         bool* gone { nullptr };
         // 연 순간의 메뉴 `select` 사본과 항목 번호 → 키다. 다음 메뉴를 열 때까지 쥔다 (선택이 닫힌 뒤에 와도 읽는다).
@@ -448,21 +450,29 @@ namespace luil::macos {
                 return;
             }
             if (applying)
+            {
+                // 맞추는 도중에 다시 불렸다 (단추 창 크기 알림 → host의 pump → update). 그 요청을 버리지 않고 끝난 뒤 한 번 더 맞춘다.
+                reapply = true;
                 return;
+            }
             applying = true;
             pending = false;
-            appearance = read_appearance();
-            if (std::optional<tray_call> call { sync.update(wanted, appearance) }; call.has_value())
+            do
             {
-                error.clear();
-                run(std::move(call));
-                // 더하기로 단추가 서면 메뉴 막대의 모양을 처음으로 읽는다. 앱의 모양과 다르면 그림을 다시 고른다.
-                if (const tray_appearance next { read_appearance() }; next != appearance)
+                reapply = false;
+                appearance = read_appearance();
+                if (std::optional<tray_call> call { sync.update(wanted, appearance) }; call.has_value())
                 {
-                    appearance = next;
-                    run(sync.update(wanted, appearance));
+                    error.clear();
+                    run(std::move(call));
+                    // 더하기로 단추가 서면 메뉴 막대의 모양을 처음으로 읽는다. 앱의 모양과 다르면 그림을 다시 고른다.
+                    if (const tray_appearance next { read_appearance() }; next != appearance)
+                    {
+                        appearance = next;
+                        run(sync.update(wanted, appearance));
+                    }
                 }
-            }
+            } while (reapply);
             applying = false;
 
             win32::tray_report next { .status = tray_status_of(sync.state()) };
