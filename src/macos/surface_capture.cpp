@@ -59,7 +59,8 @@ namespace luil::macos {
             return false;
         }
         // 렌더러가 부르는 것과 같은 인자다. codicon 자리에 다른 typeface를 주면 글리프로 그리는 것만 조용히 사라진다.
-        const SkSurfaceProps properties { 0, kRGB_H_SkPixelGeometry };
+        //  - 레티나 화면은 서브픽셀 배치를 쓰지 않으므로 CPU·Metal 렌더러와 같은 회색조다.
+        const SkSurfaceProps properties { 0, kUnknown_SkPixelGeometry };
         SkCanvas canvas { image, properties };
         const sk_sp<SkTypeface> codicon { load_codicon_typeface() };
         const sk_sp<SkTypeface> ui { configured_ui_typeface() };
