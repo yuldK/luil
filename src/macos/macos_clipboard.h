@@ -22,7 +22,7 @@ namespace luil::macos {
     // 지금의 클립보드 번호다.
     [[nodiscard]] std::uint32_t clipboard_sequence();
 
-    // 파일 목록을 넣는다. 하나라도 절대 경로가 아니면 아무것도 넣지 않는다. 빈 목록은 클립보드를 비운다.
+    // 파일 목록을 넣는다. 하나라도 절대 경로나 UTF-8이 아니면 아무것도 넣지 않고 옛 내용을 둔다. 빈 목록은 클립보드를 비운다.
     //  - `expected_sequence`가 있고 지금 번호와 다르면 아무것도 하지 않는다.
     //  - 넣었으면 참이다.
     [[nodiscard]] bool write_clipboard_files(const clipboard_files_copy_request& request);
