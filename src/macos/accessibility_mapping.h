@@ -136,6 +136,11 @@ namespace luil::macos {
     //  - tree에 없으면 빈 id다.
     [[nodiscard]] ui_element_id ax_focus_of(const ui_tree& tree, const interaction_snapshot& interaction);
 
+    // 계층 행의 깊이다 (AXDisclosureLevel, 뿌리 줄이 0).
+    //  - 모델 container(가상 목록)의 행은 목록의 평평한 자식이라 깊이는 모델에만 있다. 모델의 깊이를 답한다 (UIA Level과 같은 원천).
+    //  - 모델이 없으면 앱이 감싸 세운 계층이다. 감싼 계층 항목(`tree_item`)을 센다.
+    [[nodiscard]] int ax_disclosure_level(const ui_tree& tree, const ui_element_id& id);
+
     // 보조 기술에 알릴 변화 하나다 (NSAccessibility 알림 하나).
     enum class ax_notification_kind
     {

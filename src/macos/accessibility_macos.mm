@@ -702,21 +702,13 @@ namespace luil::macos {
     [self setAccessibilityExpanded:disclosed];
 }
 
-// 계층의 깊이다 (뿌리 줄이 0). 감싼 계층 항목을 센다.
+// 계층의 깊이다 (뿌리 줄이 0). 모델 container의 행은 모델의 깊이를, 그 밖에는 감싼 계층 항목 수를 답한다.
 - (NSInteger)accessibilityDisclosureLevel
 {
     const auto found { [self luilResolve] };
     if (found.element == nullptr)
         return 0;
-    NSInteger level { 0 };
-    luil::ui_element_id walk { _identity };
-    while (const luil::ui_element* const parent { luil::access_parent(found.tree(), walk) })
-    {
-        if (parent->accessibility().role == luil::access_role::tree_item)
-            ++level;
-        walk = parent->id();
-    }
-    return level;
+    return luil::macos::ax_disclosure_level(found.tree(), _identity);
 }
 
 // --- 자리 ---

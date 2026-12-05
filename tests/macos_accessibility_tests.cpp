@@ -3,6 +3,7 @@
 #include "luil/ui/accessibility.h"
 #include "luil/ui/ui_element.h"
 #include "luil/ui/ui_tree.h"
+#include "luil/ui/virtual_list_element.h"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -357,6 +358,49 @@ TEST_CASE("macOS accessibility announces the logical focus of the tree")
     // 지금 tree에 없는 초점은 알릴 자리가 없다.
     interaction.focused = item(u8"gone");
     REQUIRE(luil::macos::ax_focus_of(tree, interaction) == luil::ui_element_id {});
+}
+
+TEST_CASE("macOS accessibility reads the disclosure level of hierarchy rows")
+{
+    SECTION("rows of a model container use the model depth")
+    {
+        // src/ ⊃ ui/, main.cpp — docs/ — README.md. 행은 목록의 평평한 자식이라 감싼 계층 항목이 없다.
+        const auto node = [](std::u8string key, const int depth) {
+            luil::virtual_list_item row {};
+            row.key = std::move(key);
+            row.label = row.key;
+            row.depth = depth;
+            return row;
+        };
+        luil::virtual_list_config config {};
+        config.owner = u8"files";
+        config.row_height = 20.0f;
+        config.role = access_role::tree;
+        config.row_role = access_role::tree_item;
+        config.items = { node(u8"src", 0), node(u8"src/ui", 1), node(u8"src/main.cpp", 1), node(u8"docs", 0), node(u8"README.md", 0) };
+        const luil::ui_tree tree { luil::make_arranged_tree(std::make_unique<luil::virtual_list_element>(std::move(config)), { 0.0f, 0.0f, 200.0f, 200.0f }, 1.0f) };
+        const auto level = [&tree](const std::u8string_view key) {
+            const luil::ui_element_id row { luil::virtual_list_row_id(u8"files", key) };
+            REQUIRE(tree.find(row) != nullptr);
+            return luil::macos::ax_disclosure_level(tree, row);
+        };
+        REQUIRE(level(u8"src") == 0);
+        REQUIRE(level(u8"src/ui") == 1);
+        REQUIRE(level(u8"src/main.cpp") == 1);
+        REQUIRE(level(u8"docs") == 0);
+        REQUIRE(level(u8"README.md") == 0);
+    }
+
+    SECTION("nested items without a model count the wrapping items")
+    {
+        auto root { std::make_unique<probe_element>(item(u8"outline"), info_of(access_role::tree)) };
+        auto branch { std::make_unique<probe_element>(item(u8"branch"), info_of(access_role::tree_item, u8"Branch")) };
+        branch->add(std::make_unique<probe_element>(item(u8"leaf"), info_of(access_role::tree_item, u8"Leaf")));
+        root->add(std::move(branch));
+        const luil::ui_tree tree { luil::make_arranged_tree(std::move(root), { 0.0f, 0.0f, 100.0f, 40.0f }, 1.0f) };
+        REQUIRE(luil::macos::ax_disclosure_level(tree, item(u8"branch")) == 0);
+        REQUIRE(luil::macos::ax_disclosure_level(tree, item(u8"leaf")) == 1);
+    }
 }
 
 TEST_CASE("macOS accessibility turns snapshot changes into notifications")
