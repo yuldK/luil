@@ -12,8 +12,9 @@
 //  - 형식 이름은 붙여넣기 판의 형식(UTI, `drag_payload::formats`에 실린 것)이다. 여러 플랫폼에서 같은 코드가 돌도록 흔한 Win32
 //    이름도 받아 같은 뜻의 형식으로 옮긴다: `CF_UNICODETEXT`·`CF_TEXT`·`CF_OEMTEXT` → 글, `UniformResourceLocatorW`·`UniformResourceLocator`
 //    → 주소, `HTML Format` → HTML, `PNG` → PNG.
-//  - 가상 파일은 파일 약속(`NSFilePromiseReceiver`)이다. 이름만 읽는다. 내용은 약속을 받아 폴더에 쓰는 비동기 일이라
-//    `FileContents`를 바이트로 읽지 못한다 (빈 값이다).
+//  - 가상 파일은 파일 약속(`NSFilePromiseReceiver`)이다. 약속의 이름은 약속을 받은(`receivePromisedFiles…`) 뒤에야 차므로
+//    `on_drop` 시점에 읽는 목록은 비어 있다. 끌기 형식에 약속 형식을 등록하지도 않아 약속만 실은 끌기는 오지 않는다.
+//    내용은 약속을 받아 폴더에 쓰는 비동기 일이라 `FileContents`를 바이트로 읽지 못한다 (빈 값이다).
 namespace luil::win32 {
     namespace {
         [[nodiscard]] NSPasteboard* pasteboard_of(void* const data)
