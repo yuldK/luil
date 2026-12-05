@@ -412,7 +412,7 @@ int WINAPI wWinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPWSTR, _In_ int)
 //  - 견본은 앱 번들의 `Contents/Resources/video`에 있다 (examples/macos.cmake).
 //  - 재생기는 AVFoundation이다. MP4(H.264/AAC)와 AVI(MJPEG/PCM) 견본은 장과 소리를 낸다. MPEG-TS 견본은 열리고 시계도
 //    가지만 장이 오지 않아 포스터를 보인다 (docs/video-playback-design.md의 macOS 절).
-//  - `--frame-log=`는 Windows의 QPC 기록이라 받지 않는다.
+//  - `--frame-log=`는 읽되 쓰지 않는다. Windows의 QPC 기록이라 읽은 뒤 비운다.
 int main(const int argc, const char* const* const argv)
 {
     std::uint32_t size { 0 };
