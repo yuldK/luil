@@ -619,7 +619,11 @@ if(LUIL_PLATFORM STREQUAL "macos")
         set_tests_properties(luil_macos_demo_smoke_gpu_exit luil_macos_demo_smoke_gpu_fallback_exit luil_macos_demo_smoke_cpu_renderer
             PROPERTIES LABELS smoke TIMEOUT 60)
         set_tests_properties(luil_macos_demo_smoke_cpu_renderer PROPERTIES PASS_REGULAR_EXPRESSION "renderer cpu")
-        set_tests_properties(luil_macos_demo_smoke_gpu_required PROPERTIES WILL_FAIL TRUE)
+        # gpu 필수 모드는 Metal 실패를 넣으면 CPU로 물러서지 않고 시작을 거절한다. WILL_FAIL은 시작 중 크래시나 다른 까닭의 실패도
+        # 통과로 바꾸므로 쓰지 않는다. 넣은 실패의 진단 줄이 나와야 하고, 렌더러를 세웠다는 줄(물러섬 포함)은 나오면 안 된다.
+        set_tests_properties(luil_macos_demo_smoke_gpu_required PROPERTIES
+            PASS_REGULAR_EXPRESSION "injected a Metal creation failure"
+            FAIL_REGULAR_EXPRESSION "luil: renderer ")
     endif()
     # 도구 창 예제(테두리 없는 작은 주 창)다. smoke는 창 없이 첫 frame을 그린다.
     #  - `window` 표지가 붙은 test는 창을 실제로 띄우고 입력 대본(LUIL_MACOS_INPUT_SCRIPT)을 돌린다. 대본이 앱 자신의 이벤트 큐에
