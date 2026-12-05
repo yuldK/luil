@@ -2891,6 +2891,7 @@ namespace luil::macos {
             return config_.presentation == win32::window_presentation::layered || config_.corner_radius > 0.0f;
         }
 
+        // 대비 늘리기와 투명도 줄이기가 함께 켜지면 `high_contrast`를 알린다 (Win32 `decide_backdrop`과 같은 순서).
         void apply_backdrop(native_surface& surface, const window_backdrop requested)
         {
             if (surface.window == nil)
@@ -2898,8 +2899,8 @@ namespace luil::macos {
             win32::backdrop_status status { win32::backdrop_status::off };
             if (requested != window_backdrop::none)
                 status = surface.popup.has_value() && requested != window_backdrop::acrylic ? win32::backdrop_status::unsupported_presentation
-                    : system_.transparency == false                                       ? win32::backdrop_status::transparency_disabled
                     : system_.high_contrast                                               ? win32::backdrop_status::high_contrast
+                    : system_.transparency == false                                       ? win32::backdrop_status::transparency_disabled
                                                                                           : win32::backdrop_status::applied;
             const bool applied { status == win32::backdrop_status::applied };
             if (applied)
