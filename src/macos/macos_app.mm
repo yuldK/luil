@@ -2994,7 +2994,11 @@ namespace luil::macos {
             });
             if (wanted.empty())
                 return;
-            const std::vector<display_info> displays { current_displays() };
+            // host의 화면 픽셀은 점 × 주 화면 배율이므로 가장자리의 논리 값(두께·길이·거리)은 주 화면 배율로 옮긴다
+            // (`place_item_popup`과 같다). 앱에 알리는 모니터 목록의 배율은 그 화면의 실제 값으로 둔다.
+            std::vector<display_info> displays { current_displays() };
+            for (display_info& display : displays)
+                display.scale = static_cast<float>(primary_scale());
             for (const ui_docked_surface* const docked : wanted)
             {
                 native_surface* surface { find_surface(docked->id) };
