@@ -275,7 +275,8 @@ namespace luil {
         @autoreleasepool
         {
             // NSCalendar는 일요일이 1이다. chrono의 weekday는 일요일이 0이다.
-            const NSUInteger first { [[NSCalendar currentCalendar] firstWeekday] };
+            //  - `currentCalendar`는 처음 읽은 설정에 머문다. 실행 중 바꾼 주의 첫날을 따르는 것은 autoupdating 쪽이다.
+            const NSUInteger first { [[NSCalendar autoupdatingCurrentCalendar] firstWeekday] };
             if (first < 1 || first > 7)
                 return std::nullopt;
             return std::chrono::weekday { static_cast<unsigned>(first - 1) };
