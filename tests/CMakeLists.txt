@@ -157,6 +157,33 @@ target_sources(luil_core_tests PRIVATE
     "${LUIL_SOURCE_DIRECTORY}/android/device_request.cpp"
     android_text_input_tests.cpp
     device_request_tests.cpp)
+# macOS·iOS host의 순수 층도 AppKit·UIKit 헤더를 쓰지 않아 Windows에서도 회귀를 실행할 수 있다.
+#  - macOS 키 변환, OS 알림의 규칙, Dock 타일·메뉴의 계산, 상태 항목 누름 풀이(macos_tray_tests는 헤더만 쓴다), 창·popup의 값 규칙이다.
+#  - 둘째 인스턴스가 보내는 글의 운반 형식, 동영상 재생기의 상태 짝과 시각 변환도 OS 호출이 없는 순수 변환이다.
+#  - VoiceOver 다리의 역할 표·값·실행 번역·좌표·UTF-16 offset·알림 대조도 같다.
+#  - iOS 하드웨어 키보드의 HID 자리 변환은 키 이름을 macOS 변환에 그대로 넘긴다.
+# Android 기기 test에는 넣지 않는다. NDK로 컴파일해 본 적이 없고 기기에서 돌릴 까닭도 없다.
+if(NOT LUIL_PLATFORM STREQUAL "android")
+    target_sources(luil_core_tests
+        PRIVATE
+            "${LUIL_SOURCE_DIRECTORY}/macos/accessibility_mapping.cpp"
+            "${LUIL_SOURCE_DIRECTORY}/macos/dock_plan.cpp"
+            "${LUIL_SOURCE_DIRECTORY}/macos/instance_message.cpp"
+            "${LUIL_SOURCE_DIRECTORY}/macos/macos_input.cpp"
+            "${LUIL_SOURCE_DIRECTORY}/macos/media_rules.cpp"
+            "${LUIL_SOURCE_DIRECTORY}/macos/notification_rules.cpp"
+            "${LUIL_SOURCE_DIRECTORY}/macos/window_rules.cpp"
+            "${LUIL_SOURCE_DIRECTORY}/ios/ios_input.cpp"
+            dock_plan_tests.cpp
+            ios_input_tests.cpp
+            macos_accessibility_tests.cpp
+            macos_input_tests.cpp
+            macos_instance_message_tests.cpp
+            macos_media_rules_tests.cpp
+            macos_notification_tests.cpp
+            macos_tray_tests.cpp
+            macos_window_rules_tests.cpp)
+endif()
 # WebSocket 닫기 경쟁을 전송 대역으로 고정 순서에서 재현한다.
 target_sources(luil_core_tests PRIVATE
     "${LUIL_SOURCE_DIRECTORY}/net/websocket_client.cpp"
@@ -498,39 +525,7 @@ endif()
 if(LUIL_PLATFORM STREQUAL "macos")
     # 빌드한 기계에서 그대로 돈다. 기기도 실행기도 없으므로 발견도 빌드 뒤에 바로 한다.
     #  - core만 링크하는 실행 파일 둘이다. AppKit host 자체는 예제의 smoke test(`--smoke-test`)가 띄워 본다.
-    # macOS 키 변환, OS 알림의 규칙, Dock 타일·메뉴의 계산, 상태 항목 누름 풀이, 창·popup의 값 규칙은 AppKit을 모르는 순수 층이라
-    # core test에 함께 넣는다 (Android 입력 변환과 같다).
-    target_sources(luil_core_tests
-        PRIVATE
-            "${LUIL_SOURCE_DIRECTORY}/macos/macos_input.cpp"
-            "${LUIL_SOURCE_DIRECTORY}/macos/notification_rules.cpp"
-            "${LUIL_SOURCE_DIRECTORY}/macos/dock_plan.cpp"
-            "${LUIL_SOURCE_DIRECTORY}/macos/window_rules.cpp"
-            macos_input_tests.cpp
-            macos_window_rules_tests.cpp
-            macos_notification_tests.cpp
-            dock_plan_tests.cpp
-            macos_tray_tests.cpp)
-    # 둘째 인스턴스가 보내는 글의 운반 형식도 OS 호출이 없는 순수 변환이라 core test에 넣는다.
-    target_sources(luil_core_tests
-        PRIVATE
-            "${LUIL_SOURCE_DIRECTORY}/macos/instance_message.cpp"
-            macos_instance_message_tests.cpp)
-    # 동영상 재생기의 상태 짝과 시각 변환도 AVFoundation을 모르는 순수 층이다.
-    target_sources(luil_core_tests
-        PRIVATE
-            "${LUIL_SOURCE_DIRECTORY}/macos/media_rules.cpp"
-            macos_media_rules_tests.cpp)
-    # VoiceOver 다리의 역할 표·값·실행 번역·좌표·UTF-16 offset·알림 대조도 AppKit을 모르는 층이라 core test에 넣는다.
-    target_sources(luil_core_tests
-        PRIVATE
-            "${LUIL_SOURCE_DIRECTORY}/macos/accessibility_mapping.cpp"
-            macos_accessibility_tests.cpp)
-    # iOS 하드웨어 키보드의 HID 자리 변환도 UIKit을 모르는 층이다. 키 이름은 macOS 변환을 그대로 거친다.
-    target_sources(luil_core_tests
-        PRIVATE
-            "${LUIL_SOURCE_DIRECTORY}/ios/ios_input.cpp"
-            ios_input_tests.cpp)
+    #  - AppKit·UIKit을 모르는 macOS·iOS 순수 층은 위에서 Android 밖의 모든 구성의 core test에 넣었다.
     catch_discover_tests(luil_core_tests PROPERTIES TIMEOUT 120)
     # HTTP client·charset 변환·WebSocket 전송은 NSURLSession·CoreFoundation 위에 서고 실제 되돌이 서버와 주고받는다.
     # Android의 luil_net_tests와 같은 묶음이다. 라이브러리(luil)는 AppKit host를 끌어오므로 링크하지 않고 net 소스를
