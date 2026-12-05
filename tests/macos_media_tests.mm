@@ -26,7 +26,7 @@
 
 // 동영상 재생기의 macOS 쪽을 실제 AVFoundation으로 본다 (video-playback-design.md의 "macOS").
 // Windows의 selected_nodes_tests.cpp가 OS 견본 파일로 보는 경우를, 여기서 AVAssetWriter로 그 자리에서 만든 짧은 영상으로 본다.
-//  - 영상은 단색 장 몇 개(H.264, 24 fps)라 1초 안에 끝난다. 소리는 없다.
+//  - 영상은 단색 장 몇 개(H.264, 24 fps)라 길어야 2초 안에 끝난다. 소리는 없다.
 //  - 메인 run loop를 돌려 AVFoundation의 알림을 받는다. `deliver`는 재생기의 직렬 queue에서 온다.
 namespace {
     using namespace std::chrono_literals;
@@ -516,6 +516,30 @@ TEST_CASE("media: opening another source while playing stays ready until play", 
     // 그 뒤의 `play`는 새 원본을 재생한다.
     REQUIRE(player->play(error));
     REQUIRE(pump_until([&] { return log.snapshot().back().state == media_state::playing; }));
+    player->stop();
+}
+
+TEST_CASE("media: play called while opening starts playback after ready", "[macos][media]")
+{
+    using luil::win32::media_state;
+    const scratch_folder folder {};
+    const std::filesystem::path clip { folder.path() / "clip.mp4" };
+    REQUIRE(write_video(clip, 12));
+    media_log log {};
+    std::u8string error {};
+    auto player { luil::win32::media_player::create(log.config(), error) };
+    REQUIRE(player != nullptr);
+    REQUIRE(player->open(text(clip), error));
+    REQUIRE(player->volume(0.0f, true, error));
+    // ready 전에 부른 `play`의 재생 신호는 ready보다 먼저 와서 버려진다. 재생기는 ready 뒤 그것을 다시 낸다.
+    REQUIRE(player->play(error));
+    REQUIRE(pump_until([&] { return log.saw(media_state::playing) || log.saw(media_state::failed); }));
+    const auto events { log.snapshot() };
+    const auto ready { std::ranges::find_if(events, [](const luil::win32::media_event& event) { return event.state == media_state::ready; }) };
+    const auto playing { std::ranges::find_if(events, [](const luil::win32::media_event& event) { return event.state == media_state::playing; }) };
+    REQUIRE(ready != events.end());
+    REQUIRE(playing != events.end());
+    CHECK(ready < playing);
     player->stop();
 }
 
