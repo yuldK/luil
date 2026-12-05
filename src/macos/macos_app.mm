@@ -2669,12 +2669,17 @@ namespace luil::macos {
                         host_->post_app_message(std::move(message));
         }
 
-        // frame이 바뀌면 창·popup·웹뷰를 거기에 맞춘다. 같은 frame이면 아무 일도 하지 않는다.
+        // frame이 바뀌면 창·popup·웹뷰를 거기에 맞춘다. 같은 frame이면 전역 단축키만 맞춘다.
+        //  - 키 잡기 칸의 초점 변화는 interaction 발행만 바꾸고 새 frame을 내지 않는다. 그 wake에서도 건 조합을 풀거나 다시 건다
+        //    (Win32 `synchronize_hotkeys`와 같다). 바뀐 것이 없으면 `hotkey_host::update`는 아무 호출도 내지 않는다.
         void reconcile_frame()
         {
             const std::shared_ptr<const ui_frame> frame { host_->acquire_frame() };
             if (frame == reconciled_frame_ && frame != nullptr)
+            {
+                apply_hotkeys(frame.get());
                 return;
+            }
             reconciled_frame_ = frame;
             const std::span<const ui_webview> webviews { frame != nullptr ? std::span<const ui_webview> { frame->webviews } : std::span<const ui_webview> {} };
             if (main_.webviews != nullptr)
