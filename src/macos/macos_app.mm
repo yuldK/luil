@@ -618,8 +618,10 @@ namespace luil::macos {
                 // 닫힘을 물리치고 남은 popup(글을 치는 판)에 논리 초점이 서 있으면 함께 거둔다. 아니면 다른 창에서 친 글이
                 // 그 판의 칸으로 간다 (Win32 `surface_focus_lost`, active-surface-design.md). 얻음은 퍼뜨리지 않는다.
                 for (const std::unique_ptr<native_surface>& popup : popups_)
+                {
                     if (anchored_to(*popup, surface.id))
                         host_->post_raw_input(surface_focus_lost_event { popup->id });
+                }
             }
             surface.dirty = true;
             pump();
