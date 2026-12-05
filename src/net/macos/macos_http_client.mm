@@ -76,7 +76,6 @@ namespace luil::net {
             http_ticket ticket {};
             std::uint64_t sequence { 0 };
             int status_code { 0 };
-            std::u8string reason {};
             std::u8string final_url {};
             std::vector<http_header> headers {};
             std::vector<std::uint8_t> body {};
@@ -324,8 +323,6 @@ namespace luil::net {
         struct request_state
         {
             std::uint64_t id { 0 };
-            http_ticket ticket {};
-            std::uint64_t sequence { 0 };
             http_request request {};
             // 검사를 마친 요청 헤더다 (Content-Type 기본값까지 들었다). 다른 출처로 옮기면 줄어든다.
             std::vector<http_header> headers {};
@@ -534,7 +531,7 @@ namespace luil::net {
 
         ~engine()
         {
-            static_cast<void>(stop());
+            stop();
         }
 
         [[nodiscard]] bool open(std::u8string& error)
@@ -717,14 +714,14 @@ namespace luil::net {
             return outstanding_.load();
         }
 
-        // 거짓이면 예산을 넘긴 것이다. 그래도 다리를 끊으므로 engine은 부술 수 있다.
-        [[nodiscard]] bool stop() noexcept
+        // 예산을 넘겨도 다리를 끊으므로 engine은 부술 수 있다. 그래서 예산 안에 끝났는지를 돌려주지 않는다.
+        void stop() noexcept
         {
             // `deliver` 안에서 부르면 자기 자신을 join하게 된다 (http_client.h의 계약).
             assert(std::this_thread::get_id() != pump_id_ && "http_client::stop must not be called from deliver");
             std::lock_guard serialize { stop_mutex_ };
             if (stopped_.load())
-                return true;
+                return;
 
             // 1. 새 요청을 거절한다.
             stopping_.store(true);
@@ -744,9 +741,9 @@ namespace luil::net {
             const http_error reason { make_http_error(http_error_kind::stopped, u8"The client was stopped.") };
             abort_all(reason);
             const auto limit { std::chrono::steady_clock::now() + configuration_.stop_budget };
-            bool finished_in_time { false };
             while (true)
             {
+                bool finished_in_time { false };
                 {
                     std::unique_lock lock { in_flight_mutex_ };
                     const auto now { std::chrono::steady_clock::now() };
@@ -770,7 +767,6 @@ namespace luil::net {
                 session_ = nil;
             }
             stopped_.store(true);
-            return finished_in_time;
         }
 
         // ---- delegate 큐의 자리다 (다리의 잠금 안에서 불린다) ----
@@ -1117,8 +1113,6 @@ namespace luil::net {
                 }
 
                 state->id = id;
-                state->ticket = ticket;
-                state->sequence = sequence;
                 state->method = request.method;
                 state->current_secure = origin.secure;
                 state->origin = std::move(origin);
@@ -1277,7 +1271,6 @@ namespace luil::net {
             response.sequence = finished.sequence;
             response.last = last;
             response.status_code = finished.status_code;
-            response.reason = std::move(finished.reason);
             response.final_url = std::move(finished.final_url);
             response.headers = std::move(finished.headers);
             response.content_type = parse_media_type(find_header(response.headers, u8"content-type"));
@@ -1450,6 +1443,6 @@ namespace luil::net {
     void http_client::stop() noexcept
     {
         if (engine_ != nullptr)
-            static_cast<void>(engine_->stop());
+            engine_->stop();
     }
 }
