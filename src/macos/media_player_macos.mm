@@ -281,6 +281,9 @@ namespace luil::win32 {
             error = u8"Media source is not a valid URL.";
             return false;
         }
+        // AVPlayer는 항목을 바꿔도 재생 의도(rate)를 이어 간다. MFPlay처럼 새 원본은 앱이 `play`를 부를 때까지 ready에 둔다.
+        //  - 관찰자는 재생 중일 때만 신호를 내므로 이 멈춤은 사건을 만들지 않는다.
+        [engine_->player pause];
         engine_->detach_item();
         const std::uint64_t generation { ++engine_->channel->generation };
         {
