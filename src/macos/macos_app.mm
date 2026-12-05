@@ -2090,23 +2090,30 @@ namespace luil::macos {
                     const NSRect visible { screen.visibleFrame };
                     frame_rect.origin = NSMakePoint(NSMidX(visible) - frame_rect.size.width / 2, NSMidY(visible) - frame_rect.size.height / 2);
                 }
-            // 전체 화면 안에서는 돌아갈 자리만 바꾼다. 나오면 그 자리로 간다.
+            // 전체 화면 안에서는 돌아갈 자리만 바꾼다. AppKit은 나올 때 들기 전의 자리로 되돌리므로, 다 나온 뒤
+            // `on_fullscreen_transition`이 이 자리로 옮긴다 (Win32 `set_fullscreen_restore`와 같다).
             if (fullscreen)
             {
                 normal_placement_ = content_placement_of(frame_rect, window);
                 zoomed_before_fullscreen_ = want.maximized;
+                pending_exit_frame_ = frame_rect;
+                pending_exit_zoomed_ = want.maximized;
             }
             else
-            {
-                set_zoomed(main_, false);
-                [window setFrame:frame_rect display:YES];
-                normal_placement_ = content_placement_of(window.frame, window);
-                if (want.maximized)
-                    set_zoomed(main_, true);
-            }
+                move_main_window(frame_rect, want.maximized);
             if (frame.fullscreen.has_value() == false && want.fullscreen != fullscreen)
                 set_fullscreen(want.fullscreen);
             report_placement(main_);
+        }
+
+        // 보통 상태의 주 창을 그 자리로 옮기고, 바라면 확대한다. 옮긴 자리가 돌아갈 자리다.
+        void move_main_window(const NSRect frame_rect, const bool maximized)
+        {
+            set_zoomed(main_, false);
+            [main_.window setFrame:frame_rect display:YES];
+            normal_placement_ = content_placement_of(main_.window.frame, main_.window);
+            if (maximized)
+                set_zoomed(main_, true);
         }
 
         [[nodiscard]] static window_placement content_placement_of(const NSRect frame_rect, NSWindow* const window)
@@ -2152,6 +2159,10 @@ namespace luil::macos {
                 return;
             }
             fullscreen_transition_ = false;
+            // 전체 화면 안에서 받은 배치 요청의 자리로 옮긴다. 나오기에 실패한 알림도 이 갈래로 오므로, 아직 전체 화면이면
+            // 옮기지도 비우지도 않는다.
+            if (entering == false && pending_exit_frame_.has_value() && (surface.window.styleMask & NSWindowStyleMaskFullScreen) == 0)
+                move_main_window(*std::exchange(pending_exit_frame_, std::nullopt), pending_exit_zoomed_);
             report_placement(surface);
             reconcile_fullscreen();
             pump();
@@ -3970,6 +3981,9 @@ namespace luil::macos {
         std::uint64_t applied_placement_revision_ { 0 };
         std::optional<window_placement> normal_placement_ {};
         bool zoomed_before_fullscreen_ { false };
+        // 전체 화면 안에서 받은 배치 요청의 창 사각형과 확대 여부다. 다 나온 뒤 그 자리로 옮긴다.
+        std::optional<NSRect> pending_exit_frame_ {};
+        bool pending_exit_zoomed_ { false };
         bool fullscreen_transition_ { false };
         bool displays_reported_ { false };
         bool zooming_in_ { false };
