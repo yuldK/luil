@@ -759,9 +759,11 @@ if(LUIL_PLATFORM STREQUAL "macos")
             ARGUMENTS --placement=200,300,700,500,max
             EXPECT "luil tool: placement 200 300 700 500 max=1"
             ONCE "luil tool: placement ")
+        # 화면 밖 배치를 거르면 `--position` 자리(화면 픽셀)에 예제의 처음 크기 320x200점으로 연다. 픽셀 크기는 주 화면 배율에
+        # 따르므로(배율 2면 640x400, 1이면 320x200) 둘 다 받는다.
         luil_add_window_script_test(luil_macos_window_placement_offscreen tool_window_placement.script
             ARGUMENTS --placement=90000,300,700,500 --position=120,140
-            EXPECT "luil tool: placement 120 140 640 400 max=0" "frame 120 140 640 400 "
+            EXPECT "luil tool: placement 120 140 (640 400|320 200) max=0" "frame 120 140 (640 400|320 200) "
             ONCE "luil tool: placement ")
         # 8. 시스템 제목 막대가 있는 창은 caption 앱 단추를 제목 막대에 세운다. 누르면 tree의 그 단추와 같은 액션이다.
         luil_add_window_script_test(luil_macos_window_titlebar tool_window_titled.script
