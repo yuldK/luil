@@ -116,7 +116,7 @@ cmake --build --preset android-arm64-release
 ctest --preset android-arm64-release
 ```
 
-macOS arm64(Apple Silicon, macOS 11 이상)에서도 세운다. AppKit host 위에서 hello와 데스크톱 demo가
+macOS arm64(Apple Silicon, macOS 11 이상)에서도 세운다. AppKit host 위에서 hello·도구 창·데스크톱 demo·video 예제가
 뜬다. Xcode와 Ninja가 필요하다 ([빌드 체계](docs/concepts/build-system.md#macos)).
 
 ```sh

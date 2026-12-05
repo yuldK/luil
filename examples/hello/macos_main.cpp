@@ -17,7 +17,8 @@ int main(const int argc, const char* const* const argv)
             config.smoke_test = true;
 
     hello::hello_driver driver {};
-    // Windows용 delegate지만 플랫폼 중립 부분(app_delegate)만 macOS host가 부른다.
+    // Windows용 delegate를 그대로 넘긴다. macOS host는 `app_delegate`로 부르고, `win32::window_delegate`의 훅(창 이동·배치·
+    // 배경 효과 보고·파일 놓기·둘째 인스턴스 인자 등)도 Windows처럼 부른다.
     hello::hello_delegate delegate {};
     luil::macos::application_environment environment {};
     environment.driver = &driver;
