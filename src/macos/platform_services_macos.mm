@@ -21,6 +21,7 @@
 #include <spawn.h>
 #endif
 #include <sys/file.h>
+#include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -199,6 +200,13 @@ namespace luil {
         posix_spawn_file_actions_destroy(&actions);
         if (spawned != 0)
         {
+            // 작업 폴더의 chdir 실패도 ENOENT로 온다. 프로그램이 없는 것과 가른다 (Win32도 없는 작업 폴더는 `failed`다).
+            if (spawned == ENOENT && directory.empty() == false)
+            {
+                struct stat info {};
+                if (::stat(directory.c_str(), &info) != 0)
+                    return { platform_status::failed, u8"The working directory does not exist.", std::nullopt };
+            }
             errno = spawned;
             return spawned == ENOENT ? platform_result { platform_status::not_found, u8"The program was not found.", std::nullopt } : errno_failure(u8"Failed to start the program");
         }
