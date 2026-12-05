@@ -61,7 +61,6 @@ namespace luil {
         void set_areas(std::vector<overlay_area> areas);
         void set_touch_config(const touch_gesture_config& config) noexcept;
         [[nodiscard]] routed_input route(raw_input_event event);
-        [[nodiscard]] bool has_areas() const noexcept;
 
     private:
         struct pending_pan

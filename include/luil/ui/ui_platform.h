@@ -27,9 +27,9 @@ namespace luil {
         // 껐으면 참이어도 요청이 조용하다. 거짓인 플랫폼도 요청은 받고 아무 일도 하지 않는다.
         bool haptics { false };
         // 작업 표시줄 단추에 진행률과 오버레이를 걸 수 있다 (`ui_frame::taskbar`, `ui_window::taskbar`). 참은 이 프로세스가
-        // 요청을 셸에 낼 수 있다는 뜻이다 — 단추가 실제로 섰는지는 Win32의 `taskbar_report`가 말한다.
+        // 요청을 셸에 낼 수 있다는 뜻이다 — 단추가 실제로 섰는지는 `win32::taskbar_report`(Win32·macOS)가 말한다.
         //  - Win32와 macOS(Dock 타일과 Dock 메뉴)가 참이다. Android·iOS는 거짓이다.
-        //  - 점프 목록(`taskbar_request::jump_list`)도 이 값을 따른다. 목록이 셸에 닿았는지는 Win32의 `jump_list_report`가 말한다.
+        //  - 점프 목록(`taskbar_request::jump_list`)도 이 값을 따른다. 목록이 셸에 닿았는지는 `win32::jump_list_report`(Win32·macOS)가 말한다.
         bool taskbar { false };
         // OS 알림을 올릴 수 있다 (`show_notification`). Windows는 앱 식별이 서고 알림 개체를 얻었을 때 참이다. 사용자가
         // 알림을 껐는지는 `notification_status`가 말한다.
@@ -38,11 +38,11 @@ namespace luil {
         // 거짓인 플랫폼(Android)은 글 칸만 넣으므로 앱이 "그림 복사"를 감춘다. 읽기는 모든 플랫폼이 한다.
         bool clipboard_image_copy { false };
         // 알림 영역에 아이콘을 세울 수 있다 (`ui_frame::tray`, tray-icon-design.md). Win32에서 주 창이 섰으면 참이다.
-        // 탐색기가 아직 없어도 참이고, 아이콘이 실제로 섰는지는 Win32의 `tray_report`가 말한다.
+        // 탐색기가 아직 없어도 참이고, 아이콘이 실제로 섰는지는 `win32::tray_report`(Win32·macOS)가 말한다.
         //  - macOS도 참이다 (메뉴 막대의 상태 항목). Android·iOS는 거짓이다.
         bool tray { false };
         // 앱이 뒤에 있어도 받는 전역 단축키를 걸 수 있다 (`ui_frame::hotkeys`, global-hotkey-design.md). Win32에서 주 창이 섰으면 참이다.
-        // 조합이 실제로 걸렸는지는 Win32의 `hotkey_report`가 항목마다 말한다 (다른 프로그램이 쓰는 조합은 걸리지 않는다).
+        // 조합이 실제로 걸렸는지는 `win32::hotkey_report`(Win32·macOS)가 항목마다 말한다 (다른 프로그램이 쓰는 조합은 걸리지 않는다).
         //  - macOS도 참이다 (`RegisterEventHotKey`). Android·iOS는 거짓이다.
         bool global_hotkeys { false };
         // 알림 영역 아이콘에 글(`tray_icon::text`)을 보이고, 툴팁과 따로 보조 기술 이름(`tray_icon::accessibility_name`)을
@@ -66,6 +66,7 @@ namespace luil {
         // 앱이 창의 caption(제목·최소화·최대화·닫기)을 직접 그리는가다.
         // 거짓이면 시스템이 상태 표시줄을 그리고 창 버튼이 없다. 그때 `caption_element`는
         // 자리를 차지하지 않는다 — 앱이 잊고 넣어도 모바일 화면에 데스크톱 chrome이 서지 않는다.
+        //  - macOS의 시스템 제목 막대 창도 거짓이다. 그때는 시스템이 제목 막대와 창 단추를 그린다.
         bool window_caption { true };
         // popup 창의 모서리를 OS가 둥글게 잘라 줄 수 있는가다 (Windows 11의 DWM 모서리 선택).
         //  - 거짓이면 모든 popup이 직각과 처음부터의 경계(창 그림자 + 1px 선)로 물러선다. Windows 10 이하와 원격 데스크톱

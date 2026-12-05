@@ -1,7 +1,11 @@
 #include "host/webview_layout.h"
 
+#include "luil/ui/ui_tree.h"
+
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <utility>
 
 namespace luil {
     namespace {
@@ -37,6 +41,30 @@ namespace luil {
             .scale = scale > 0.0f ? scale : 1.0f,
             .layer = layer,
         };
+    }
+
+    bool webview_placeholder_occluded(const ui_tree& tree, const ui_element* const placeholder, const std::optional<rect_f>& visible) noexcept
+    {
+        if (placeholder == nullptr || visible.has_value() == false)
+            return true;
+        const float inset { 1.0f };
+        const float left { visible->x + inset };
+        const float top { visible->y + inset };
+        const float right { visible->x + visible->width - inset };
+        const float bottom { visible->y + visible->height - inset };
+        const float center_x { visible->x + visible->width / 2.0f };
+        const float center_y { visible->y + visible->height / 2.0f };
+        const std::array<std::pair<float, float>, 5> probes {
+            std::pair { center_x, center_y },
+            std::pair { left, top },
+            std::pair { right, top },
+            std::pair { left, bottom },
+            std::pair { right, bottom },
+        };
+        for (const auto& [x, y] : probes)
+            if (tree.hit_test(x, y) != placeholder)
+                return true;
+        return false;
     }
 
     webview_pointer translate_webview_pointer(const webview_layout& layout, const int client_x, const int client_y, const bool captured) noexcept

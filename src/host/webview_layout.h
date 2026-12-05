@@ -6,6 +6,8 @@
 #include <optional>
 
 namespace luil {
+    class ui_tree;
+
     // 웹뷰 하나가 이번 frame에 차지할 자리와, 그 자리에 구멍을 뚫을지다.
     //
     // 자리는 표면 client의 **물리 픽셀**이다 — tree의 좌표가 이미 배율을 곱한
@@ -61,6 +63,14 @@ namespace luil {
     // 것이 아니다 (`webview_layout::scale`). 0 이하는 1로 본다.
     [[nodiscard]] webview_layout plan_webview_layout(
         const std::optional<rect_f>& visible, int client_width, int client_height, bool occluded, float scale, webview_layer layer = webview_layer::underlay) noexcept;
+
+    // 자리표 위에 무엇이 덮였는가다 (`plan_webview_layout`의 `occluded`). 자리표의 보이는 사각형 다섯 지점(가운데와 안쪽
+    // 1px의 네 모서리)에서 hit test가 모두 자리표 자신을 돌려주면 아무것도 덮지 않은 것이다.
+    //  - 다섯 점은 **전부 아니면 전무**의 값싼 근사다. 걸치는 것을 rect 차집합으로 빼는 것은 오버레이가 여럿이면 layer가
+    //    되므로 짓지 않았다 (webview-composition-design.md).
+    //  - 자리표가 없거나 보이는 사각형이 없으면 가려진 것으로 본다.
+    //  - tree를 받는 판정이라 `plan_webview_layout`과 따로 둔다. 그쪽은 tree도 창도 모른 채로 test된다.
+    [[nodiscard]] bool webview_placeholder_occluded(const ui_tree& tree, const ui_element* placeholder, const std::optional<rect_f>& visible) noexcept;
 
     // 표면 client의 포인터 하나를 웹뷰 자리에 비추어 본 것이다.
     struct webview_pointer

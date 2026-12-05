@@ -2,9 +2,11 @@
 
 #include "luil/app/taskbar.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace luil {
@@ -118,4 +120,7 @@ namespace luil {
         // 마지막으로 낸 목록이다. 낸 적이 없으면 비었다. 작업이 없는 목록은 지운 것이다.
         std::optional<taskbar_jump_list> applied_ {};
     };
+
+    // 작업 번호(0부터)를 붙인 점프 목록 진단 영문이다 ("Jump list task 2 has ..."). Win32 점프 목록과 macOS Dock 메뉴가 같은 꼴로 알린다.
+    [[nodiscard]] std::u8string jump_task_error(std::size_t index, std::u8string_view what);
 }

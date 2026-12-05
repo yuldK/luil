@@ -76,11 +76,6 @@ namespace luil {
         touch_ = config;
     }
 
-    bool overlay_input_router::has_areas() const noexcept
-    {
-        return areas_.empty() == false;
-    }
-
     const overlay_area* overlay_input_router::hit(const float x, const float y) const noexcept
     {
         for (auto area { areas_.rbegin() }; area != areas_.rend(); ++area)

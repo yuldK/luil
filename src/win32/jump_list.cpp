@@ -22,12 +22,6 @@ namespace luil::win32 {
             return utf8_to_utf16(text).value;
         }
 
-        [[nodiscard]] std::u8string task_error(const std::size_t index, const std::u8string_view what)
-        {
-            const std::string number { std::to_string(index + 1) };
-            return u8"Jump list task " + std::u8string { number.begin(), number.end() } + u8" " + std::u8string { what };
-        }
-
         // 제목 같은 문자열 속성 값을 짓는다. `InitPropVariantFromString`은 shlwapi를 부르므로 손수 짓는다.
         [[nodiscard]] HRESULT set_string_property(IPropertyStore& store, const PROPERTYKEY& key, const std::wstring& text)
         {
@@ -64,7 +58,7 @@ namespace luil::win32 {
             const taskbar_jump_task& task { list.tasks[index] };
             if (task.title.empty())
             {
-                error = task_error(index, u8"has an empty title.");
+                error = jump_task_error(index, u8"has an empty title.");
                 return std::nullopt;
             }
             jump_task_link link { .path = std::wstring { executable }, .icon_index = task.icon_index };
@@ -75,7 +69,7 @@ namespace luil::win32 {
                 || description.has_value() == false
                 || icon.has_value() == false)
             {
-                error = task_error(index, u8"has text that is not valid UTF-8 or contains NUL.");
+                error = jump_task_error(index, u8"has text that is not valid UTF-8 or contains NUL.");
                 return std::nullopt;
             }
             link.title = *title;
@@ -87,7 +81,7 @@ namespace luil::win32 {
                 const std::optional<std::wstring> wide { checked_text(argument) };
                 if (wide.has_value() == false)
                 {
-                    error = task_error(index, u8"has an argument that is not valid UTF-8 or contains NUL.");
+                    error = jump_task_error(index, u8"has an argument that is not valid UTF-8 or contains NUL.");
                     return std::nullopt;
                 }
                 if (link.arguments.empty() == false)
@@ -96,12 +90,12 @@ namespace luil::win32 {
             }
             if (link.arguments.size() > jump_task_text_limit || link.description.size() > jump_task_text_limit)
             {
-                error = task_error(index, u8"has arguments or a description longer than 1023 UTF-16 code units.");
+                error = jump_task_error(index, u8"has arguments or a description longer than 1023 UTF-16 code units.");
                 return std::nullopt;
             }
             if (link.icon_path.size() >= MAX_PATH)
             {
-                error = task_error(index, u8"has an icon path of MAX_PATH or more UTF-16 code units.");
+                error = jump_task_error(index, u8"has an icon path of MAX_PATH or more UTF-16 code units.");
                 return std::nullopt;
             }
             links.push_back(std::move(link));

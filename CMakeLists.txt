@@ -12,8 +12,8 @@ project(luil VERSION 0.1.0 LANGUAGES C CXX)
 
 # 대상 플랫폼이다. 플랫폼을 모르는 층(luil_core)은 어디서나 같고, 그 위의 조립과
 # 검사·Skia 계약이 여기서 갈린다 (docs/android-design.md).
-#  - Android는 지금 core와 그 test만 세운다 (2단계). 창·입력·렌더러는 다음 단계다.
-#  - macOS도 core와 그 test부터 세운다. 플랫폼 조립(AppKit·Metal)은 다음 단계다.
+#  - Android는 core·GameActivity 앱 host·예제를 세운다 (APK 포장은 examples/android의 Gradle).
+#  - macOS는 core·AppKit host(luil)·예제·test를 세운다.
 # 아래의 플랫폼 갈래는 모두 이 이름으로 가른다. "Windows가 아니면 Android"처럼 나머지로
 # 받는 갈래를 두지 않는다 — 플랫폼이 하나 더 늘 때 조용히 남의 설정을 받게 된다.
 if(CMAKE_SYSTEM_NAME STREQUAL "Android")
@@ -344,7 +344,7 @@ endif()
 #   -DLUIL_BUILD_TOOLING=ON      → 소스 style 검사 target 포함
 # 설치·Direct3D·웹뷰는 Windows의 것이라 다른 플랫폼에서는 일반 변수로 먼저 꺼 둔다.
 # 아래 option이 그 값을 따른다 (CMP0077).
-#  - macOS의 설치는 플랫폼 조립이 선 뒤에 정한다. 지금은 core만 서서 설치할 것이 없다.
+#  - macOS·iOS·Android의 설치 규칙은 아직 정하지 않았다(AppKit host는 서 있지만 설치 규칙이 없다).
 if(NOT LUIL_PLATFORM STREQUAL "windows")
     set(LUIL_ENABLE_DIRECT3D OFF)
     set(LUIL_ENABLE_WEBVIEW OFF)
@@ -537,7 +537,7 @@ if(LUIL_PLATFORM STREQUAL "windows")
         WARNINGS_AS_ERRORS "${LUIL_WARNINGS_AS_ERRORS}"
     )
 elseif(LUIL_PLATFORM STREQUAL "android" OR LUIL_PLATFORM STREQUAL "macos" OR LUIL_PLATFORM STREQUAL "ios")
-    # 셋이 같은 규율을 쓴다. 둘 다 clang 계열이고, 위의 갈래가 clang.cmake를 들였다.
+    # 셋이 같은 규율을 쓴다. 모두 clang 계열이고, 위의 갈래가 clang.cmake를 들였다.
     luil_apply_clang_options(
         luil_options
         WARNINGS_AS_ERRORS "${LUIL_WARNINGS_AS_ERRORS}"
@@ -587,7 +587,7 @@ if(LUIL_PLATFORM STREQUAL "windows" AND (LUIL_BUILD_EXAMPLES OR LUIL_BUILD_TESTS
 elseif(LUIL_PLATFORM STREQUAL "android" AND LUIL_BUILD_EXAMPLES)
     add_subdirectory(examples/android)
 elseif(LUIL_PLATFORM STREQUAL "macos" AND LUIL_BUILD_EXAMPLES)
-    # AppKit host 위의 hello와 데스크톱 demo다 (examples/macos.cmake).
+    # AppKit host 위의 hello·도구 창·데스크톱 demo·video 예제다 (examples/macos.cmake).
     include("${PROJECT_SOURCE_DIR}/examples/macos.cmake")
 elseif(LUIL_PLATFORM STREQUAL "ios" AND LUIL_BUILD_EXAMPLES)
     # UIKit host 위의 hello와 모바일 demo다 (examples/ios.cmake).

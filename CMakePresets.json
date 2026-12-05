@@ -170,7 +170,7 @@
         {
             "name": "macos-arm64",
             "displayName": "macOS arm64 library, examples and tests",
-            "description": "Needs Xcode and Ninja. Adds the hello and demo examples on the AppKit host.",
+            "description": "Needs Xcode and Ninja. Adds the hello, tool window, demo and video examples on the AppKit host.",
             "inherits": "macos-arm64-core",
             "binaryDir": "${sourceDir}/build/${presetName}",
             "cacheVariables": {
