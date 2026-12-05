@@ -2398,7 +2398,8 @@ namespace luil::macos {
                 toggle_zoom(main_);
                 break;
             case ui_command::window_toggle_fullscreen:
-                [main_.window toggleFullScreen:nil];
+                // `set_fullscreen`을 거쳐 드나드는 중·최소화·숨김이면 버린다 (Win32 `change_fullscreen`과 같다).
+                set_fullscreen((main_.window.styleMask & NSWindowStyleMaskFullScreen) == 0);
                 break;
             default:
                 break;
