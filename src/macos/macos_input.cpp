@@ -314,11 +314,12 @@ namespace luil::macos {
                 return key_code::none;
             }
         }
-    }
 
-    bool character_key(const std::uint16_t key_code) noexcept
-    {
-        return positional_key(key_code) != luil::key_code::none;
+        // 글자를 만드는 키인가 (영문자·숫자·구두점·키패드·Space). 수정자 없이는 글자 경로(`insertText:`)가 맡는다.
+        [[nodiscard]] bool character_key(const std::uint16_t key_code) noexcept
+        {
+            return positional_key(key_code) != luil::key_code::none;
+        }
     }
 
     key_code named_key(const key_input& input) noexcept

@@ -63,11 +63,6 @@ namespace luil::macos {
             return role == access_role::button || role == access_role::link || role == access_role::menu_item || role == access_role::header_item;
         }
 
-        [[nodiscard]] bool row_role(const access_role role) noexcept
-        {
-            return ax_row_role(role);
-        }
-
         // 선택 알림의 낱말이다. 목록·표·계층은 행(AXSelectedRows)으로, 그 밖은 자식(AXSelectedChildren)으로 읽힌다.
         [[nodiscard]] ax_notification_kind selection_kind_of(const access_role container) noexcept
         {
@@ -451,7 +446,7 @@ namespace luil::macos {
                 if (before.selected != after.selected)
                     announce_selection(change.id);
                 // 행의 펼침은 행이 알린다. 팝업 단추·메뉴 항목의 펼침은 popup이 들고 나는 구조 변화가 말한다.
-                if (before.expanded != after.expanded && row_role(after.role))
+                if (before.expanded != after.expanded && ax_row_role(after.role))
                     push_unique(notifications, { after.expanded == true ? ax_notification_kind::row_expanded : ax_notification_kind::row_collapsed, change.id });
                 // Narrator처럼 VoiceOver도 속성 변화만으로는 오류를 읽지 않는다. 새로 생기거나 바뀐 오류 글을 읽게 한다.
                 if (before.error != after.error && after.error.empty() == false)

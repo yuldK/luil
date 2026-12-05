@@ -17,22 +17,23 @@
 
 // VoiceOver(NSAccessibility)의 창구다 — Win32 UIA provider(win32/uia_provider.h)의 macOS 짝이다.
 //  - 창 표면(주 창·보조 창·도킹 판) 하나의 Skia view가 이 다리 하나를 쥔다. view의 접근 자식이 tree의 접근 요소다.
-//  - popup은 같은 view에 겹쳐 그리므로, 그 tree가 같은 view 아래 따로 선 가지가 된다 (자리는 그 판이다).
+//  - popup은 판마다 자기 view와 다리가 서고, 그 tree는 판 하나를 덮는 겹(`accessibility_overlay`)으로 건넨다. 겹 여러 개를
+//    한 view에 얹는 길도 열려 있다 (그 tree들은 같은 view 아래 따로 선 가지가 된다).
 //  - 요소는 element 포인터가 아니라 (표면, id)를 쥐고 물을 때마다 지금 tree에서 다시 찾는다. 같은 id는 frame을 넘어 같은
 //    NSAccessibilityElement 객체다 — VoiceOver가 쥔 자리가 tree 재빌드를 넘어 이어진다.
-//  - 실행은 UIA와 같은 원료를 낸다: 누름은 `access_click_event`, 초점은 `access_focus_event`, 그 밖은 계획된 액션이고 글은
-//    편집 요청이다. 모두 메인 thread의 다음 차례에 배분한다 (`accessibility_callbacks`).
+//  - 실행은 UIA와 같은 원료를 낸다: 누름은 `access_click_event`, 초점은 `access_focus_event`, 확정 키는 `key_pressed_event`로
+//    곧바로 input thread에 보내고, 그 밖의 계획된 액션과 글 편집은 메인 thread의 다음 차례에 배분한다 (`accessibility_callbacks`).
 //  - AppKit을 모르는 계산(역할 표·값·좌표·알림 대조)은 accessibility_mapping.h에 있다.
 namespace luil::macos {
-    // view에 겹쳐 그린 popup 하나다 (`overlay_entry`의 접근 몫).
+    // 판 하나를 덮는 겹이다 (popup 하나).
     struct accessibility_overlay
     {
         // popup의 표면 표식이다 (`ui_popup::id`). 상호작용 발행본이 이 표식으로 거른다.
         std::u8string surface {};
         std::shared_ptr<const ui_tree> tree {};
-        // 판의 자리다 (표면 물리 픽셀, `overlay_entry::bounds`).
+        // 판 안의 자리다 (표면 물리 픽셀).
         rect_f bounds {};
-        // 판 안에서 흘린 양이다 (물리 픽셀, `overlay_entry::scroll_y`).
+        // 판 안에서 흘린 양이다 (물리 픽셀).
         float scroll_y { 0.0f };
     };
 

@@ -28,15 +28,23 @@ namespace luil::macos {
             return std::chrono::steady_clock::now();
         }
 
+        // id의 글이다 (kind:owner). 요소 열쇠와 자동화 손잡이가 같은 꼴을 쓴다.
+        [[nodiscard]] std::u8string id_text(const ui_element_id& id)
+        {
+            std::u8string text {};
+            for (const char digit : std::to_string(static_cast<std::uint32_t>(id.kind)))
+                text.push_back(static_cast<char8_t>(digit));
+            text.push_back(u8':');
+            text += id.owner;
+            return text;
+        }
+
         // 요소 객체의 열쇠다. id는 tree 안에서만 유일하므로 표면 표식을 앞에 붙인다.
         [[nodiscard]] std::u8string key_of(const std::u8string& surface, const ui_element_id& id)
         {
             std::u8string key { surface };
             key.push_back(u8'\x1f');
-            for (const char digit : std::to_string(static_cast<std::uint32_t>(id.kind)))
-                key.push_back(static_cast<char8_t>(digit));
-            key.push_back(u8':');
-            key += id.owner;
+            key += id_text(id);
             return key;
         }
 
@@ -60,8 +68,6 @@ namespace luil::macos {
             std::size_t caret { 0 };
             std::size_t anchor { 0 };
             bool composing { false };
-            bool multiline { false };
-            bool read_only { false };
         };
 
         [[nodiscard]] std::optional<text_document> text_document_of(const ui_element& element)
@@ -70,13 +76,8 @@ namespace luil::macos {
             if (snapshot.has_value() == false || snapshot->secret)
                 return std::nullopt;
             if (snapshot->composing)
-                return text_document { snapshot->composition_text, snapshot->composition_caret, snapshot->composition_caret, true, snapshot->multiline, snapshot->read_only };
-            return text_document { snapshot->text, snapshot->caret, snapshot->anchor, false, snapshot->multiline, snapshot->read_only };
-        }
-
-        [[nodiscard]] bool row_role(const access_role role) noexcept
-        {
-            return ax_row_role(role);
+                return text_document { snapshot->composition_text, snapshot->composition_caret, snapshot->composition_caret, true };
+            return text_document { snapshot->text, snapshot->caret, snapshot->anchor, false };
         }
 
         // 글을 받는 칸인가 (Value·Text의 자리). 콤보도 글 칸이면 글을 받는다.
@@ -98,7 +99,6 @@ namespace luil::macos {
             // 알림 대조의 기준선이다 (직전에 알린 발행본).
             access_snapshot announced {};
             const ui_tree* announced_tree { nullptr };
-            bool announced_valid { false };
         };
 
         // 물음 하나가 지금 tree에서 찾은 자리다.
@@ -127,7 +127,6 @@ namespace luil::macos {
         bool attached { true };
         std::vector<surface_view> surfaces {};
         interaction_snapshot interaction {};
-        float scale { 1.0f };
         std::unordered_map<std::u8string, LuilAccessibilityElement*> elements {};
         std::u8string focus_key {};
         std::optional<text_selection> selection {};
@@ -562,10 +561,7 @@ namespace luil::macos {
     std::u8string identifier {};
     if (_state != nullptr && _state->surfaces.empty() == false && _surface != _state->surfaces.front().surface)
         identifier = _surface + u8"/";
-    for (const char digit : std::to_string(static_cast<std::uint32_t>(_identity.kind)))
-        identifier.push_back(static_cast<char8_t>(digit));
-    identifier.push_back(u8':');
-    identifier += _identity.owner;
+    identifier += luil::macos::id_text(_identity);
     return luil::macos::ns_string(identifier);
 }
 
@@ -789,7 +785,7 @@ namespace luil::macos {
         // 발행 순서를 지키도록 뒤에서부터 쌓는다.
         for (auto child { children.rbegin() }; child != children.rend(); ++child)
             stack.push_back(*child);
-        if (current != found.element && luil::macos::row_role(current->accessibility().role))
+        if (current != found.element && luil::macos::ax_row_role(current->accessibility().role))
         {
             rows.push_back(current);
             // 행의 자식은 행이 아니다 — 쌓은 것을 되돌린다.
@@ -1073,7 +1069,7 @@ namespace luil::macos {
     if (selector == @selector(setAccessibilitySelected:) || selector == @selector(isAccessibilitySelected))
         return info.selected.has_value() ? YES : NO;
     if (selector == @selector(setAccessibilityExpanded:) || selector == @selector(isAccessibilityExpanded))
-        return info.expanded.has_value() && luil::macos::row_role(info.role) == false ? YES : NO;
+        return info.expanded.has_value() && luil::macos::ax_row_role(info.role) == false ? YES : NO;
     if (selector == @selector(setAccessibilityDisclosed:) || selector == @selector(isAccessibilityDisclosed) || selector == @selector(accessibilityDisclosureLevel))
         return info.role == luil::access_role::tree_item ? YES : NO;
     if (selector == @selector(accessibilityMinValue) || selector == @selector(accessibilityMaxValue))
@@ -1087,7 +1083,7 @@ namespace luil::macos {
     if (selector == @selector(accessibilityRows) || selector == @selector(accessibilitySelectedRows))
         return luil::macos::ax_row_container_role(info.role) ? YES : NO;
     if (selector == @selector(accessibilityIndex))
-        return luil::macos::row_role(info.role) ? YES : NO;
+        return luil::macos::ax_row_role(info.role) ? YES : NO;
     if (selector == @selector(setAccessibilitySelectedTextRange:) || selector == @selector(setAccessibilitySelectedText:))
         return luil::macos::text_document_of(*found.element).has_value() && _state->edit_target(found).has_value() ? YES : NO;
     if (selector == @selector(accessibilityNumberOfCharacters) || selector == @selector(accessibilitySelectedTextRange) || selector == @selector(accessibilitySelectedText)
@@ -1125,7 +1121,6 @@ namespace luil::macos {
                 return false;
             entry.announced = std::move(old->announced);
             entry.announced_tree = old->announced_tree;
-            entry.announced_valid = old->announced_valid;
             return true;
         };
         surface_view main_view { next.surface, std::move(next.tree), ax_placement { 0.0f, 0.0f, std::nullopt, next_scale }, false };
@@ -1144,7 +1139,6 @@ namespace luil::macos {
             if (old.overlay && std::ranges::find(surfaces, old.surface, &surface_view::surface) == surfaces.end())
                 layout_root = true;
         interaction = std::move(next.interaction);
-        scale = next_scale;
 
         // 지금 tree에 없는 요소 객체를 놓는다. VoiceOver가 쥔 자리를 버리라고 알린다.
         for (auto entry { elements.begin() }; entry != elements.end();)
@@ -1165,20 +1159,19 @@ namespace luil::macos {
         {
             if (surface.tree == nullptr)
             {
-                surface.announced_valid = false;
                 surface.announced_tree = nullptr;
                 continue;
             }
             if (surface.announced_tree == surface.tree.get())
                 continue;
             access_snapshot current { make_access_snapshot(*surface.tree) };
-            if (surface.announced_valid)
+            // 기준선이 있으면(직전에 알린 tree가 있으면) 견주고, 없으면 처음 선 주 tree다.
+            if (surface.announced_tree != nullptr)
                 post_notifications(surface, ax_notifications(surface.announced, current));
-            else if (surface.overlay == false && surface.announced_tree == nullptr && current.entries.empty() == false)
+            else if (surface.overlay == false && current.entries.empty() == false)
                 layout_root = true;
             surface.announced = std::move(current);
             surface.announced_tree = surface.tree.get();
-            surface.announced_valid = true;
         }
         if (layout_root)
             post(root(), NSAccessibilityLayoutChangedNotification);

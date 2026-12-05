@@ -116,7 +116,7 @@ namespace luil::macos {
         [[nodiscard]] bool operator==(const ax_placement&) const = default;
     };
 
-    // popup 판(표면 물리 픽셀)과 그 안에서 흘린 양으로 자리를 짓는다 (`overlay_entry::content_origin_y`와 같은 식).
+    // popup 판(표면 물리 픽셀)과 그 안에서 흘린 양으로 자리를 짓는다 (ios·android의 `overlay_entry::content_origin_y`와 같은 식).
     [[nodiscard]] ax_placement ax_overlay_placement(const rect_f& bounds, float scroll_y, float scale) noexcept;
     // tree 사각형(물리 픽셀)을 view 사각형(점, 왼쪽 위 원점)으로 옮긴다. 판 밖으로 다 잘리면 nullopt다.
     [[nodiscard]] std::optional<rect_f> ax_view_rect(const rect_f& bounds, const ax_placement& placement) noexcept;
