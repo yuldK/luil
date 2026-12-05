@@ -23,6 +23,7 @@
 #include "luil/ui/webview_element.h"
 #include "luil/win32/win32_window.h"
 #include "macos/accessibility_macos.h"
+#include "macos/accessibility_mapping.h"
 #include "macos/cpu_skia_renderer.h"
 #include "macos/dock_macos.h"
 #include "macos/file_dialog_macos.h"
@@ -303,7 +304,7 @@ namespace luil::macos {
         // 배경 효과 view(창 내용 맨 아래)와 마지막으로 알린 상태다. 효과가 섰으면 바탕을 `backdrop_background`로 칠한다.
         NSVisualEffectView* effect { nil };
         bool backdrop_applied { false };
-        std::optional<std::pair<window_backdrop, int>> reported_backdrop {};
+        std::optional<win32::backdrop_report> reported_backdrop {};
         // 도킹 표면이다 (`ui_frame::docked_surfaces`). `want`에는 그 tree와 metrics만 옮겨 든다. 자리가 풀리지 않으면 숨는다.
         bool docked { false };
         std::optional<screen_rect> docked_bounds {};
@@ -400,16 +401,9 @@ namespace luil::macos {
             const text_location location { focused_text_location() };
             if (location.element == nullptr)
                 return std::nullopt;
-            const text_measurer measure = [](const std::u8string_view text, const float pixel_size) {
-                const SkFont font { configured_ui_typeface(), pixel_size };
-                return measure_text(text, font);
-            };
-            std::optional<rect_f> span { location.element->text_span_bounds(text_span_query { document.text, document.caret, begin, end }, measure) };
+            std::optional<rect_f> span { location.element->text_span_bounds(text_span_query { document.text, document.caret, begin, end }, default_text_measurer()) };
             if (span.has_value())
-            {
-                span->x += location.origin_x;
                 span->y += location.origin_y;
-            }
             return span;
         }
 
@@ -536,8 +530,11 @@ namespace luil::macos {
 
         // --- 창 알림 ---
 
-        // popup 판의 창 알림은 가림만 쓴다 (`on_occlusion_changed`). 판의 이동·크기는 host가 옮긴 것이라, 이 길로 다시 들어오면
-        // 판이 판을 닫고 옮기는 되돌이가 된다 (Win32 popup이 `WM_MOVE`를 타지 않는 것과 같다).
+        // popup 판은 이동·크기·끌기 알림을 무시한다. 판의 이동·크기는 host가 옮긴 것이라, 이 길로 다시 들어오면 판이 판을 닫고
+        // 옮기는 되돌이가 된다 (Win32 popup이 `WM_MOVE`를 타지 않는 것과 같다). 판이 쓰는 알림은 가림(`on_occlusion_changed`)과
+        // 시스템 항목 판의 키 상실(`on_key_window`)뿐이다.
+
+        // popup 판의 크기 알림은 무시한다.
         void on_resized(native_surface& surface)
         {
             if (surface.popup.has_value())
@@ -824,7 +821,7 @@ namespace luil::macos {
 
         [[nodiscard]] caption_hit caption_hit_at(const native_surface& surface, const NSPoint point) const
         {
-            return custom_caption_hit(surface_tree(surface), static_cast<float>(point.x), static_cast<float>(point.y), surface.width, surface.scale);
+            return custom_caption_hit(tree_of(surface).get(), static_cast<float>(point.x), static_cast<float>(point.y), surface.width, surface.scale);
         }
 
         void execute_caption_button(native_surface& surface, const caption_hit hit)
@@ -962,7 +959,7 @@ namespace luil::macos {
             const bool key_capture { interaction.key_capture || interaction.menu_keys };
 
             // Esc가 popup을 닫았으면 키를 삼킨다 (Win32·Android와 같다).
-            if (input.key_code == 0x35 && composition_.has_value() == false && dismiss_popups(popup_dismiss_reason::escape_key))
+            if (named_key(input) == key_code::escape && composition_.has_value() == false && dismiss_popups(popup_dismiss_reason::escape_key))
             {
                 pump();
                 return;
@@ -1088,12 +1085,12 @@ namespace luil::macos {
 
         [[nodiscard]] std::size_t marked_length_utf16() const
         {
-            return composition_.has_value() ? utf16_length(composition_->marked) : 0;
+            return composition_.has_value() ? ax_utf16_length(composition_->marked) : 0;
         }
 
         [[nodiscard]] std::size_t marked_begin_utf16() const
         {
-            return composition_.has_value() ? utf16_length(std::u8string_view { composition_->base.text }.substr(0, composition_->begin)) : 0;
+            return composition_.has_value() ? ax_utf16_offset(composition_->base.text, composition_->begin) : 0;
         }
 
         // 입력기가 조합을 그대로 확정해 달라고 했다 (`unmarkText`), 또는 누름·초점 이동이 조합을 끝낸다.
@@ -1204,19 +1201,14 @@ namespace luil::macos {
         // 창 id의 Skia view다 (개발용, 입력 대본의 `window <id>`). 없으면 nil이다.
         [[nodiscard]] NSView* view_of(const std::u8string& id)
         {
-            native_surface* surface { find_surface(id) };
-            if (surface == nullptr)
-                surface = find_popup(id);
+            native_surface* const surface { find_any_surface(id) };
             return surface != nullptr ? surface->view : nil;
         }
 
         // 보조 창이나 popup 판 하나의 Skia frame을 PNG로 적는다 (개발용, 입력 대본의 `snapshot <png> <창 id>`).
         void snapshot_surface(const std::u8string& id, NSString* const path)
         {
-            native_surface* surface { find_surface(id) };
-            if (surface == nullptr)
-                surface = find_popup(id);
-            if (surface != nullptr)
+            if (native_surface* const surface { find_any_surface(id) }; surface != nullptr)
                 snapshot_composite(*surface, path);
         }
 
@@ -1285,18 +1277,14 @@ namespace luil::macos {
             drag_payload payload { drag_payload_ };
             const float x { static_cast<float>(point.x) };
             const float y { static_cast<float>(point.y) };
-            const std::shared_ptr<const ui_tree> held { surface.main() && host_ != nullptr ? host_->acquire_ui_tree() : nullptr };
-            const ui_tree* const tree { surface.main() ? held.get() : surface.want.tree.get() };
+            const std::shared_ptr<const ui_tree> tree { tree_of(surface) };
             const drop_hit_result hit { tree != nullptr ? tree->drop_hit_test(x, y, payload) : drop_hit_result {} };
             const ui_element* const over { hit.target };
             if (over != nullptr && over->drop()->on_drop)
             {
-                // 놓는 순간의 수식 키다 (내부 끌기의 놓기와 같은 규약, Command가 Ctrl의 자리다).
+                // 놓는 순간의 수식 키다 (내부 끌기의 놓기와 같은 규약).
                 ui_action_context context { over->id(), x, y };
-                const NSEventModifierFlags flags { [NSEvent modifierFlags] };
-                context.control = (flags & (NSEventModifierFlagCommand | NSEventModifierFlagControl)) != 0;
-                context.shift = (flags & NSEventModifierFlagShift) != 0;
-                context.alt = (flags & NSEventModifierFlagOption) != 0;
+                apply_modifier_flags([NSEvent modifierFlags], context.control, context.shift, context.alt);
                 // 원시 데이터는 끌기의 `NSPasteboard*`다. 이 호출 동안만 유효하다.
                 context.native_drop_data = (__bridge void*)pasteboard;
                 for (input_action& action : over->drop()->on_drop(payload, context))
@@ -1305,7 +1293,7 @@ namespace luil::macos {
                 return true;
             }
             drag_left(surface);
-            // 불투명 표면(modal·메뉴·토스트)이 가렸거나, 파일 없는 끌기면 아무도 받지 않았다. popup 판은 끌기를 받지 않는다.
+            // 불투명 표면(modal·메뉴·토스트)이 가렸거나, 파일 없는 끌기면 아무도 받지 않았다.
             if (hit.blocked || payload.files.empty())
                 return false;
             // 수락 element가 없으면 창 전체의 물러섬이다 (`win32::window_delegate::on_file_dropped`, 경로 순서대로).
@@ -1325,11 +1313,6 @@ namespace luil::macos {
             return true;
         }
 
-        [[nodiscard]] bool accepts_file_drop() const noexcept
-        {
-            return config_.accept_file_drop;
-        }
-
         // 대기열의 OS 알림 사건을 앱에 낸다 (os-notification-design.md). 게시하지 못한 사건은 되돌려 다음 깨우기 때 다시 낸다.
         //  - 눌림을 냈으면 보이는 주 창을 앞으로 세운다. 숨은 주 창(`ui_frame::main_hidden`)은 보이게 하지 않는다.
         void deliver_notification_events()
@@ -1341,11 +1324,8 @@ namespace luil::macos {
             const notification_delivery delivery { luil::deliver_notification_events(notification_events_, make, post) };
             if (delivery.failed_calls > 0)
                 log_error(u8"The notification delegate threw an exception.");
-            if (delivery.activated && main_hidden_ == false && main_.window != nil)
-            {
-                [NSApp activateIgnoringOtherApps:YES];
-                [main_.window makeKeyAndOrderFront:nil];
-            }
+            if (delivery.activated)
+                bring_main_window_forward();
         }
 
         // 둘째 인스턴스가 보낸 인자다. 앱이 받았으면 참이다 (둘째의 `ok`).
@@ -1362,11 +1342,8 @@ namespace luil::macos {
             {
                 log_error(u8"The instance arguments delegate threw an exception.");
             }
-            if (activate && main_hidden_ == false && main_.window != nil)
-            {
-                [NSApp activateIgnoringOtherApps:YES];
-                [main_.window makeKeyAndOrderFront:nil];
-            }
+            if (activate)
+                bring_main_window_forward();
             return accepted;
         }
 
@@ -1428,7 +1405,6 @@ namespace luil::macos {
             application_delegate_.owner = this;
             [NSApp setDelegate:application_delegate_];
             install_menu();
-            main_.id.clear();
             create_window(main_, NSMakeSize(config_.initial_width, config_.initial_height), NSMakeSize(config_.minimum_width, config_.minimum_height), make_ns_string(config_.title), false);
             place_main_window();
             refresh_appearance();
@@ -1504,11 +1480,13 @@ namespace luil::macos {
                 environment_.delegate->on_started(*host_);
             // 둘째 인스턴스의 인자를 받는다. on_started 뒤, 창을 보이기 전에 단다.
             if (environment_.instance != nullptr && environment_.instance->primary())
-                if (const platform_result opened { set_instance_receiver(*environment_.instance, [state = wake_](const instance_arguments& arguments, const bool activate) {
-                        return state->target != nullptr && state->target->receive_instance_arguments(arguments, activate);
-                    }) };
-                    opened.status != platform_status::ok)
+            {
+                const auto receive = [state = wake](const instance_arguments& arguments, const bool activate) {
+                    return state->target != nullptr && state->target->receive_instance_arguments(arguments, activate);
+                };
+                if (const platform_result opened { set_instance_receiver(*environment_.instance, receive) }; opened.status != platform_status::ok)
                     log_error(u8"Single instance receiver: " + opened.error);
+            }
             return true;
         }
 
@@ -1677,8 +1655,7 @@ namespace luil::macos {
                 {
                     surface.container.layer.cornerRadius = config_.corner_radius;
                     surface.container.layer.masksToBounds = YES;
-                    if (@available(macOS 11.0, *))
-                        surface.container.layer.cornerCurve = kCACornerCurveContinuous;
+                    surface.container.layer.cornerCurve = kCACornerCurveContinuous;
                 }
                 // 알파 0인 자리의 누름도 이 창이 받는다 (Windows의 알파 1 올림과 같은 뜻). 정하지 않으면 시스템이 그 누름을 뒤 창으로 보낸다.
                 if (config_.presentation == win32::window_presentation::layered && config_.layered_click_through == false)
@@ -1693,15 +1670,15 @@ namespace luil::macos {
         // 소유된 보조 창의 층이다. 주 창보다 늘 위다.
         [[nodiscard]] NSWindowLevel owned_panel_level() const noexcept
         {
-            return applied_topmost_.value_or(config_.topmost) ? NSFloatingWindowLevel + 1 : NSFloatingWindowLevel;
+            return applied_topmost_ ? NSFloatingWindowLevel + 1 : NSFloatingWindowLevel;
         }
 
         // 앱이 frame에 실은 주 창의 층을 옮긴다 (`ui_frame::topmost`). 빈 값이면 그대로다.
         void apply_topmost(const ui_frame* const frame)
         {
-            if (frame == nullptr || frame->topmost.has_value() == false || frame->topmost == applied_topmost_ || main_.window == nil)
+            if (frame == nullptr || frame->topmost.has_value() == false || *frame->topmost == applied_topmost_ || main_.window == nil)
                 return;
-            applied_topmost_ = frame->topmost;
+            applied_topmost_ = *frame->topmost;
             main_.window.level = *frame->topmost ? NSFloatingWindowLevel : NSNormalWindowLevel;
             for (std::unique_ptr<native_surface>& surface : secondary_)
                 if (surface->docked == false && surface->want.independent == false)
@@ -1754,14 +1731,7 @@ namespace luil::macos {
                 NSRect frame { window.frame };
                 const NSPoint top_left { from_screen_pixels(config_.initial_position->x, config_.initial_position->y) };
                 frame.origin = NSMakePoint(top_left.x, top_left.y - frame.size.height);
-                // 화면 밖으로 나가지 않게 그 화면의 보이는 자리 안으로 민다 (보조 창의 처음 자리와 같은 규칙).
-                if (NSScreen* const screen { screen_for(frame) }; screen != nil)
-                {
-                    const NSRect visible { screen.visibleFrame };
-                    frame.origin.x = std::clamp(frame.origin.x, NSMinX(visible), std::max(NSMinX(visible), NSMaxX(visible) - frame.size.width));
-                    frame.origin.y = std::clamp(frame.origin.y, NSMinY(visible), std::max(NSMinY(visible), NSMaxY(visible) - frame.size.height));
-                }
-                [window setFrame:frame display:NO];
+                [window setFrame:frame_within_visible_screen(frame) display:NO];
                 return;
             }
             [window center];
@@ -1785,8 +1755,8 @@ namespace luil::macos {
             NSWindow* const window { surface.window };
             if (window == nil || surface.custom_caption || has_title_bar(window) == false)
                 return;
-            const ui_tree* const tree { surface_tree(surface) };
-            const auto* const caption { tree != nullptr ? dynamic_cast<const caption_element*>(tree->find(ui_element_id { ui_element_kind::caption })) : nullptr };
+            const std::shared_ptr<const ui_tree> tree { tree_of(surface) };
+            const caption_element* const caption { caption_in(tree.get()) };
             std::vector<std::tuple<std::u8string, char32_t, std::u8string, bool>> wanted {};
             if (caption != nullptr)
                 for (const caption_app_button& button : caption->config().app_buttons)
@@ -1840,8 +1810,8 @@ namespace luil::macos {
         // 제목 막대의 앱 단추를 눌렀다. 지금 게시된 tree의 같은 key 단추의 액션을 낸다 (그 단추를 tree에서 누른 것과 같다).
         void titlebar_pressed(native_surface& surface, const std::u8string& key)
         {
-            const ui_tree* const tree { surface_tree(surface) };
-            const auto* const caption { tree != nullptr ? dynamic_cast<const caption_element*>(tree->find(ui_element_id { ui_element_kind::caption })) : nullptr };
+            const std::shared_ptr<const ui_tree> tree { tree_of(surface) };
+            const caption_element* const caption { caption_in(tree.get()) };
             if (caption == nullptr)
                 return;
             for (const caption_app_button& button : caption->config().app_buttons)
@@ -2282,7 +2252,7 @@ namespace luil::macos {
                 {
                     surface.update_deadline.reset();
                     if (surface.dirty)
-                        update_accessibility(surface, surface.main() ? host_->acquire_ui_tree() : surface.want.tree);
+                        update_accessibility(surface, tree_of(surface));
                     return;
                 }
                 if (surface.dirty && surface.renderer != nullptr)
@@ -2345,19 +2315,12 @@ namespace luil::macos {
                 std::visit([this](auto&& value) { dispatch(input_action { std::move(value) }); }, std::move(request));
         }
 
-        // 표면 표식으로 찍을 창을 찾는다. 빈 표식은 주 창이다. popup은 그 판을 찍는다 (Win32와 같다).
-        [[nodiscard]] native_surface* surface_for_capture(const std::u8string& id)
-        {
-            if (native_surface* const surface { find_surface(id) }; surface != nullptr)
-                return surface;
-            return find_popup(id);
-        }
-
         // 찍기·녹화는 실패해도 창을 끝내지 않고 알리기만 한다 (Win32와 같다).
+        //  - 표면 표식으로 찍을 창을 찾는다. 빈 표식은 주 창이다. popup은 그 판을 찍는다 (Win32와 같다).
         void execute_capture(const capture_request& request)
         {
-            native_surface* const target { surface_for_capture(request.surface) };
-            if (target == nullptr || host_ == nullptr)
+            native_surface* const target { find_any_surface(request.surface) };
+            if (target == nullptr)
             {
                 log_error(u8"The capture target surface is gone.");
                 return;
@@ -2370,7 +2333,7 @@ namespace luil::macos {
 
         void execute_record(const record_request& request)
         {
-            native_surface* const target { surface_for_capture(request.surface) };
+            native_surface* const target { find_any_surface(request.surface) };
             if (target == nullptr)
             {
                 log_error(u8"The recording target surface is gone.");
@@ -2450,13 +2413,17 @@ namespace luil::macos {
             return NSMakePoint(local.x * surface.scale, local.y * surface.scale);
         }
 
-        static void apply_modifiers(NSEvent* const event, bool& control, bool& shift, bool& alt)
+        static void apply_modifier_flags(const NSEventModifierFlags flags, bool& control, bool& shift, bool& alt)
         {
-            const NSEventModifierFlags flags { [event modifierFlags] };
-            // macOS의 주 수정자는 Command다. Command+클릭은 Windows의 Ctrl+클릭(여럿 고르기)이다.
+            // macOS의 주 수정자는 Command다. Command+클릭은 Windows의 Ctrl+클릭(여럿 고르기)이다. 놓기의 수식 키도 같은 규약이다.
             control = (flags & (NSEventModifierFlagCommand | NSEventModifierFlagControl)) != 0;
             shift = (flags & NSEventModifierFlagShift) != 0;
             alt = (flags & NSEventModifierFlagOption) != 0;
+        }
+
+        static void apply_modifiers(NSEvent* const event, bool& control, bool& shift, bool& alt)
+        {
+            apply_modifier_flags([event modifierFlags], control, shift, alt);
         }
 
         [[nodiscard]] static key_input key_input_of(NSEvent* const event)
@@ -2486,19 +2453,26 @@ namespace luil::macos {
             return main_;
         }
 
-        [[nodiscard]] const ui_tree* surface_tree(const native_surface& surface) const
+        // 표면이 그리는 tree다. 주 창은 host가 준 tree, 보조 창·도킹 표면·popup 판은 frame의 그 tree다.
+        //  - 쓰는 동안 쥐고 있도록 shared_ptr로 돌려준다.
+        [[nodiscard]] std::shared_ptr<const ui_tree> tree_of(const native_surface& surface) const
         {
             if (surface.main())
-                return host_ != nullptr ? host_->acquire_ui_tree().get() : nullptr;
-            return surface.want.tree.get();
+                return host_ != nullptr ? host_->acquire_ui_tree() : nullptr;
+            return surface.want.tree;
+        }
+
+        // tree의 caption이다. 없으면 null이다.
+        [[nodiscard]] static const caption_element* caption_in(const ui_tree* const tree)
+        {
+            return tree != nullptr ? dynamic_cast<const caption_element*>(tree->find(ui_element_id { ui_element_kind::caption })) : nullptr;
         }
 
         // 그 자리에 놓으면 누가 받는가다. 놓기와 같은 탐색이다 — 커서가 "받음"을 보인 자리에서 놓기가 사라지지 않는다.
         //  - 받는 element가 없어도 파일이 실렸으면 창 전체가 받는다 (물러섬).
         [[nodiscard]] bool drop_open(const native_surface& surface, const float x, const float y)
         {
-            const std::shared_ptr<const ui_tree> held { surface.main() && host_ != nullptr ? host_->acquire_ui_tree() : nullptr };
-            const ui_tree* const tree { surface.main() ? held.get() : surface.want.tree.get() };
+            const std::shared_ptr<const ui_tree> tree { tree_of(surface) };
             if (tree == nullptr)
                 return drag_payload_.files.empty() == false;
             const drop_hit_result hit { tree->drop_hit_test(x, y, drag_payload_) };
@@ -2517,8 +2491,7 @@ namespace luil::macos {
             ui_cursor cursor { ui_cursor::inherit };
             // popup 판의 tree는 흘린 만큼 위로 올라가 있다.
             const float scroll { surface.popup.has_value() ? surface.popup->scroll_y : 0.0f };
-            const std::shared_ptr<const ui_tree> main_tree { surface.main() ? host_->acquire_ui_tree() : nullptr };
-            const ui_tree* const tree { surface.main() ? main_tree.get() : surface.want.tree.get() };
+            const std::shared_ptr<const ui_tree> tree { tree_of(surface) };
             if (tree != nullptr)
                 cursor = tree->cursor_at(x, y + scroll, interaction_for_surface(interaction, surface.id));
             if (cursor == ui_cursor::none)
@@ -2858,24 +2831,19 @@ namespace luil::macos {
                 surface.dirty = true;
             }
             // 상태가 바뀔 때 한 번 알린다. 보조 창은 효과를 고른 적이 없으면 알리지 않는다. popup 판은 알리지 않는다.
-            const std::pair<window_backdrop, int> key { requested, static_cast<int>(status) };
-            if (surface.popup.has_value() || surface.reported_backdrop == key || window_delegate_ == nullptr || host_ == nullptr)
+            const win32::backdrop_report report { requested, status, surface.id };
+            if (surface.popup.has_value() || surface.reported_backdrop == report || window_delegate_ == nullptr || host_ == nullptr)
                 return;
             if (surface.main() == false && surface.reported_backdrop.has_value() == false && requested == window_backdrop::none)
                 return;
-            surface.reported_backdrop = key;
-            if (app_message message { window_delegate_->make_backdrop_message(win32::backdrop_report { requested, status, surface.id }) }; message.empty() == false)
+            surface.reported_backdrop = report;
+            if (app_message message { window_delegate_->make_backdrop_message(report) }; message.empty() == false)
                 host_->post_app_message(std::move(message));
         }
 
         [[nodiscard]] static std::vector<display_info> current_displays()
         {
             std::vector<display_info> displays {};
-            const auto rect_of = [](const NSRect rect) {
-                const screen_point top_left { to_screen_pixels(NSMakePoint(NSMinX(rect), NSMaxY(rect))) };
-                const screen_point bottom_right { to_screen_pixels(NSMakePoint(NSMaxX(rect), NSMinY(rect))) };
-                return screen_rect { top_left.x, top_left.y, bottom_right.x, bottom_right.y };
-            };
             NSArray<NSScreen*>* const screens { [NSScreen screens] };
             for (NSUInteger index { 0 }; index < screens.count; ++index)
             {
@@ -2883,8 +2851,8 @@ namespace luil::macos {
                 NSNumber* const number { screen.deviceDescription[@"NSScreenNumber"] };
                 display_info display {};
                 display.id = from_ns_string([NSString stringWithFormat:@"display-%u", number != nil ? number.unsignedIntValue : static_cast<unsigned>(index)]);
-                display.bounds = rect_of(screen.frame);
-                display.work_area = rect_of(screen.visibleFrame);
+                display.bounds = window_bounds(screen.frame);
+                display.work_area = window_bounds(screen.visibleFrame);
                 display.scale = static_cast<float>(screen.backingScaleFactor);
                 display.primary = index == 0;
                 displays.push_back(std::move(display));
@@ -2927,7 +2895,6 @@ namespace luil::macos {
                     surface->docked = true;
                     surface->want.independent = true;
                 }
-                surface->want.id = docked->id;
                 surface->want.tree = docked->tree;
                 surface->want.metrics = docked->metrics;
                 if (created)
@@ -3059,15 +3026,7 @@ namespace luil::macos {
             if (top_left.has_value())
             {
                 const NSRect content_rect { NSMakeRect(top_left->x, top_left->y - content.height, content.width, content.height) };
-                NSRect frame { [surface.window frameRectForContentRect:content_rect] };
-                // 화면 밖으로 나가지 않게 그 화면의 보이는 자리 안으로 민다 (다른 초기 배치와 같은 규칙).
-                if (NSScreen* const screen { screen_for(frame) }; screen != nil)
-                {
-                    const NSRect visible { screen.visibleFrame };
-                    frame.origin.x = std::clamp(frame.origin.x, NSMinX(visible), std::max(NSMinX(visible), NSMaxX(visible) - frame.size.width));
-                    frame.origin.y = std::clamp(frame.origin.y, NSMinY(visible), std::max(NSMinY(visible), NSMaxY(visible) - frame.size.height));
-                }
-                [surface.window setFrame:frame display:NO];
+                [surface.window setFrame:frame_within_visible_screen([surface.window frameRectForContentRect:content_rect]) display:NO];
             }
             if (want.initial_placement.has_value() && want.initial_placement->maximized)
                 [surface.window zoom:nil];
@@ -3097,6 +3056,18 @@ namespace luil::macos {
             return best;
         }
 
+        // 처음 자리가 화면 밖으로 나가지 않게 그 화면의 보이는 자리 안으로 민다 (주 창의 `initial_position`과 보조 창이 같은 규칙이다).
+        [[nodiscard]] static NSRect frame_within_visible_screen(NSRect frame)
+        {
+            if (NSScreen* const screen { screen_for(frame) }; screen != nil)
+            {
+                const NSRect visible { screen.visibleFrame };
+                frame.origin.x = std::clamp(frame.origin.x, NSMinX(visible), std::max(NSMinX(visible), NSMaxX(visible) - frame.size.width));
+                frame.origin.y = std::clamp(frame.origin.y, NSMinY(visible), std::max(NSMinY(visible), NSMaxY(visible) - frame.size.height));
+            }
+            return frame;
+        }
+
         void destroy_window(native_surface& surface)
         {
             // 웹뷰 사건과 접근성 질문이 사라지는 창으로 가지 않게 먼저 거둔다.
@@ -3120,6 +3091,16 @@ namespace luil::macos {
             surface.view = nil;
             surface.container = nil;
             surface.delegate = nil;
+        }
+
+        // 보이는 주 창을 앞으로 세운다 (알림 눌림, 둘째 인스턴스의 활성화). 숨은 주 창(`ui_frame::main_hidden`)은 보이게 하지 않는다.
+        void bring_main_window_forward()
+        {
+            if (main_hidden_ == false && main_.window != nil)
+            {
+                [NSApp activateIgnoringOtherApps:YES];
+                [main_.window makeKeyAndOrderFront:nil];
+            }
         }
 
         // 앱이 주 창을 숨기자고 했는가를 창에 옮긴다 (`ui_frame::main_hidden`). 소유된 보조 창도 함께 숨는다.
@@ -3160,14 +3141,6 @@ namespace luil::macos {
         //  - 판은 앵커 표면의 배율을 쓴다. 판의 tree는 앱이 앵커의 배율로 배치했다 (Win32와 같다).
         //  - 키 창이 되지 않고 눌러도 앱을 활성화하지 않는다. 키보드는 앵커 쪽 키 창이 받고 논리 초점이 popup으로 보낸다
         //    (popup-ime-design.md와 같은 길이다).
-
-        // popup이 붙는 표면이다. 창(주 창·보조 창·도킹 표면)이거나 먼저 선 popup 판이다.
-        [[nodiscard]] native_surface* anchor_surface(const std::u8string& anchor)
-        {
-            if (native_surface* const surface { find_surface(anchor) }; surface != nullptr)
-                return surface;
-            return find_popup(anchor);
-        }
 
         // 시스템 항목 popup의 앵커 단추다. 항목이 서지 않았으면 nil이다 (그 frame에는 판을 세우지 않는다).
         [[nodiscard]] NSStatusBarButton* system_anchor_button(const popup_system_anchor& anchor) const
@@ -3231,7 +3204,7 @@ namespace luil::macos {
             {
                 // 시스템 항목 판은 창이 아니라 항목에 선다. 배율은 자리를 잡을 때 항목의 화면에서 읽으므로 만들 때는 주 창 것을 빌린다.
                 native_surface* const anchor { want->system_anchor.has_value() ? (system_anchor_button(*want->system_anchor) != nil ? &main_ : nullptr)
-                                                                               : anchor_surface(want->anchor) };
+                                                                               : find_any_surface(want->anchor) };
                 if (anchor == nullptr || (want->system_anchor.has_value() == false && anchor->window == nil))
                     continue;
                 native_surface* popup { find_popup(want->id) };
@@ -3243,7 +3216,6 @@ namespace luil::macos {
                     popup->id = want->id;
                     popup->popup = popup_state {};
                     popup->popup->anchor = want->system_anchor.has_value() ? std::u8string {} : want->anchor;
-                    popup->popup->system = want->system_anchor;
                     popup->popup->transparent = want->transparent;
                 }
                 // 변·맞춤·간격은 옮기기만 한다 (같은 항목이면 판을 다시 만들지 않는다).
@@ -3262,7 +3234,6 @@ namespace luil::macos {
                     state.reported_bounds.reset();
                 state.placed = want->placed;
                 state.metrics.adopt(want->metrics);
-                popup->want.id = want->id;
                 popup->want.tree = want->tree;
                 popup->dirty = true;
                 if (created)
@@ -3274,7 +3245,7 @@ namespace luil::macos {
             {
                 popup_state& state { *gone->popup };
                 const bool anchor_gone { state.system.has_value() ? system_anchor_button(*state.system) == nil
-                                                                  : state.anchor.empty() == false && anchor_surface(state.anchor) == nullptr };
+                                                                  : state.anchor.empty() == false && find_any_surface(state.anchor) == nullptr };
                 if (anchor_gone)
                     if (auto action { take_popup_dismiss_action(state.dismiss, state.requested, popup_dismiss_reason::anchor_closed) }; action.has_value())
                         dispatch(std::move(*action));
@@ -3364,10 +3335,7 @@ namespace luil::macos {
                 return;
             const CGFloat primary { primary_scale() };
             const screen_rect anchor { window_bounds([button.window convertRectToScreen:[button convertRect:button.bounds toView:nil]]) };
-            std::vector<display_info> displays {};
-            NSArray<NSScreen*>* const screens { [NSScreen screens] };
-            for (NSScreen* const screen in screens)
-                displays.push_back({ .bounds = window_bounds(screen.frame), .work_area = window_bounds(screen.visibleFrame), .scale = static_cast<float>(screen.backingScaleFactor) });
+            const std::vector<display_info> displays { current_displays() };
             const std::optional<std::size_t> display { display_for_anchor(anchor, displays) };
             const screen_rect work { display.has_value() ? displays[*display].work_area : anchor };
             // host의 화면 픽셀은 점 × 주 화면 배율이다. 논리 크기는 그 배율로 화면 자리에 옮기고, 그림은 그 화면의 배율로 그린다.
@@ -3385,7 +3353,7 @@ namespace luil::macos {
                 place_item_popup(popup);
                 return;
             }
-            native_surface* const anchor { anchor_surface(state.anchor) };
+            native_surface* const anchor { find_any_surface(state.anchor) };
             if (anchor == nullptr || anchor->window == nil || popup.window == nil)
                 return;
             const CGFloat primary { primary_scale() };
@@ -3543,6 +3511,14 @@ namespace luil::macos {
             return const_cast<application*>(this)->find_popup(id);
         }
 
+        // 창(주 창·보조 창·도킹 표면)이나 popup 판이다. 창을 먼저 찾는다 (popup의 앵커 표면, 찍기·녹화·입력 대본의 대상).
+        [[nodiscard]] native_surface* find_any_surface(const std::u8string& id)
+        {
+            if (native_surface* const surface { find_surface(id) }; surface != nullptr)
+                return surface;
+            return find_popup(id);
+        }
+
         // 닫힘 계기 하나를 popup들에 묻는다. 하나라도 닫자는 메시지를 냈으면 참이다.
         //  - Esc는 맨 위의 자식 popup 하나만 닫는다 (Android·Win32와 같다).
         //  - `system`이 거짓이면 시스템 항목 판과 그 사슬에는 묻지 않는다 (앱이 주 창을 숨긴 키 상실).
@@ -3586,12 +3562,12 @@ namespace luil::macos {
             return false;
         }
 
-        // 초점을 가진 텍스트 칸과 그것이 사는 tree, 그 tree의 표면 원점(물리 픽셀), 그 표면의 창이다.
+        // 초점을 가진 텍스트 칸과 그것이 사는 tree, 그 tree의 표면 세로 원점(물리 픽셀), 그 표면의 창이다.
+        //  - 가로 원점은 늘 0이다. popup 판의 view 좌표도 판 원점이라 흘린 만큼의 세로 보정만 있다.
         struct text_location
         {
             std::shared_ptr<const ui_tree> tree {};
             const ui_element* element { nullptr };
-            float origin_x { 0.0f };
             float origin_y { 0.0f };
             const native_surface* surface { nullptr };
         };
@@ -3807,7 +3783,7 @@ namespace luil::macos {
             const interaction_snapshot interaction { host_->acquire_interaction() };
             state.interaction = interaction_for_surface(interaction, surface.id);
             // 보조 창·popup 판은 frame의 그 tree를, 주 창은 host가 준 tree를 그린다.
-            prepared.tree = surface.main() ? host_->acquire_ui_tree() : surface.want.tree;
+            prepared.tree = tree_of(surface);
             state.tree = prepared.tree.get();
             // 창 상태다. caption이 확대 글리프를 고른다 (Win32 `caption_surface::prepare_frame`).
             state.maximized = is_zoomed(surface);
@@ -3915,14 +3891,6 @@ namespace luil::macos {
             return characters;
         }
 
-        [[nodiscard]] static std::size_t utf16_length(const std::u8string_view text)
-        {
-            std::size_t length { 0 };
-            for (const char32_t character : decode_utf8(text))
-                length += character > 0xFFFF ? 2 : 1;
-            return length;
-        }
-
         application_config config_;
         application_environment environment_;
         std::shared_ptr<wake_state> wake_ { std::make_shared<wake_state>() };
@@ -3977,8 +3945,8 @@ namespace luil::macos {
         // 제목 막대 단추의 글리프 그림과 그 서체다 (글리프·크기마다 한 번).
         std::map<std::pair<char32_t, int>, NSImage*> glyph_images_ {};
         sk_sp<SkTypeface> codicon_ {};
-        // 마지막으로 옮긴 주 창의 층이다 (`ui_frame::topmost`).
-        std::optional<bool> applied_topmost_ {};
+        // 마지막으로 옮긴 주 창의 층이다 (`ui_frame::topmost`). 주 창을 만들 때 `config_.topmost`로 채운다 (`apply_main_look`).
+        bool applied_topmost_ { false };
         bool stopped_ { false };
         bool quitting_ { false };
         bool exiting_ { false };
@@ -4014,10 +3982,15 @@ namespace luil::macos {
 }
 
 namespace {
+    // 입력기가 넘긴 글이다. `NSAttributedString`이면 그 글만 꺼낸다.
+    [[nodiscard]] NSString* plain_string_of(id const value)
+    {
+        return [value isKindOfClass:[NSAttributedString class]] ? [(NSAttributedString*)value string] : (NSString*)value;
+    }
+
     [[nodiscard]] std::u8string utf8_of(id const value)
     {
-        NSString* const text { [value isKindOfClass:[NSAttributedString class]] ? [(NSAttributedString*)value string] : (NSString*)value };
-        return luil::macos::from_ns_string(text);
+        return luil::macos::from_ns_string(plain_string_of(value));
     }
 
     // NSString의 UTF-16 자리를 그 글의 UTF-8 byte 자리로 옮긴다.
@@ -4124,6 +4097,8 @@ namespace {
     return YES;
 }
 
+// 레이어 내용(`layer.contents`)은 렌더러가 직접 채운다. `updateLayer` 길로 두고 그 몸통을 비워 두는 것은 view가 그 내용을
+// 다시 칠하지 않게 하려는 것이다.
 - (BOOL)wantsUpdateLayer
 {
     return YES;
@@ -4137,6 +4112,7 @@ namespace {
     return [super hitTest:point];
 }
 
+// 일부러 비워 둔다 (위 `wantsUpdateLayer` 참고). 빈 메서드라고 지우지 않는다.
 - (void)updateLayer
 {
 }
@@ -4326,22 +4302,28 @@ namespace {
 
 // --- 접근성: 요소는 다리가 세운다. view 자신은 접근 요소가 아니다 (`isAccessibilityElement`는 기본값 NO). ---
 
+// 이 view의 접근성 다리다. 앱이나 표면이 떨어졌으면 null이다.
+- (luil::macos::accessibility_bridge*)luilBridge
+{
+    return self.owner != nullptr && self.surface != nullptr ? self.surface->accessibility.get() : nullptr;
+}
+
 - (NSArray*)accessibilityChildren
 {
-    luil::macos::accessibility_bridge* const bridge { self.owner != nullptr && self.surface != nullptr ? self.surface->accessibility.get() : nullptr };
+    luil::macos::accessibility_bridge* const bridge { [self luilBridge] };
     return bridge != nullptr ? bridge->children() : @[];
 }
 
 - (id)accessibilityHitTest:(NSPoint)point
 {
-    luil::macos::accessibility_bridge* const bridge { self.owner != nullptr && self.surface != nullptr ? self.surface->accessibility.get() : nullptr };
+    luil::macos::accessibility_bridge* const bridge { [self luilBridge] };
     id const hit { bridge != nullptr ? bridge->hit_test(point) : nil };
     return hit != nil ? hit : [super accessibilityHitTest:point];
 }
 
 - (id)accessibilityFocusedUIElement
 {
-    luil::macos::accessibility_bridge* const bridge { self.owner != nullptr && self.surface != nullptr ? self.surface->accessibility.get() : nullptr };
+    luil::macos::accessibility_bridge* const bridge { [self luilBridge] };
     id const focused { bridge != nullptr ? bridge->focused_element() : nil };
     return focused != nil ? focused : [super accessibilityFocusedUIElement];
 }
@@ -4413,7 +4395,7 @@ namespace {
     static_cast<void>(replacementRange);
     if (self.owner == nullptr)
         return;
-    NSString* const text { [string isKindOfClass:[NSAttributedString class]] ? [(NSAttributedString*)string string] : (NSString*)string };
+    NSString* const text { plain_string_of(string) };
     self.owner->set_marked_text(luil::macos::from_ns_string(text), utf8_offset(text, selectedRange.location + selectedRange.length));
 }
 

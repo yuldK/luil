@@ -3,6 +3,7 @@
 #include "luil/text/utf8_text.h"
 #include "luil/ui/menu_bar_element.h"
 #include "luil/ui/ui_tree.h"
+#include "ui/ui_element_id_hash.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -15,16 +16,7 @@
 
 namespace luil::macos {
     namespace {
-        struct id_hash
-        {
-            [[nodiscard]] std::size_t operator()(const ui_element_id& id) const noexcept
-            {
-                // `ui_tree`의 색인과 같은 섞음이다.
-                return std::hash<std::u8string> {}(id.owner) ^ (static_cast<std::size_t>(id.kind) * 1099511628211ull);
-            }
-        };
-
-        using snapshot_index = std::unordered_map<ui_element_id, std::size_t, id_hash>;
+        using snapshot_index = std::unordered_map<ui_element_id, std::size_t, ui_element_id_hash>;
 
         [[nodiscard]] snapshot_index index_of(const access_snapshot& snapshot)
         {

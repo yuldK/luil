@@ -2,6 +2,7 @@
 
 #include "luil/ui/ui_element.h"
 #include "luil/ui/ui_tree.h"
+#include "ui/ui_element_id_hash.h"
 
 #include <algorithm>
 #include <array>
@@ -281,15 +282,6 @@ namespace luil {
     }
 
     namespace {
-        // `ui_tree`의 색인과 같은 섞음이다.
-        struct access_id_hash
-        {
-            [[nodiscard]] std::size_t operator()(const ui_element_id& id) const noexcept
-            {
-                return std::hash<std::u8string> {}(id.owner) ^ (static_cast<std::size_t>(id.kind) * 1099511628211ull);
-            }
-        };
-
         void collect_access_snapshot(const ui_element& element, const ui_element_id& parent, access_snapshot& snapshot)
         {
             for (const ui_element* const child : access_children(element))
@@ -300,9 +292,9 @@ namespace luil {
         }
 
         // 발행 순서를 지킨 부모별 자식 목록이다 (빈 id 부모가 표면 root다).
-        [[nodiscard]] std::unordered_map<ui_element_id, std::vector<ui_element_id>, access_id_hash> children_by_parent(const access_snapshot& snapshot)
+        [[nodiscard]] std::unordered_map<ui_element_id, std::vector<ui_element_id>, ui_element_id_hash> children_by_parent(const access_snapshot& snapshot)
         {
-            std::unordered_map<ui_element_id, std::vector<ui_element_id>, access_id_hash> children {};
+            std::unordered_map<ui_element_id, std::vector<ui_element_id>, ui_element_id_hash> children {};
             for (const access_snapshot_entry& entry : snapshot.entries)
                 children[entry.parent].push_back(entry.id);
             return children;
@@ -331,11 +323,11 @@ namespace luil {
     {
         std::vector<access_change> changes {};
 
-        std::unordered_map<ui_element_id, const access_snapshot_entry*, access_id_hash> previous_by_id {};
+        std::unordered_map<ui_element_id, const access_snapshot_entry*, ui_element_id_hash> previous_by_id {};
         previous_by_id.reserve(previous.entries.size());
         for (const access_snapshot_entry& entry : previous.entries)
             previous_by_id.emplace(entry.id, &entry);
-        std::unordered_map<ui_element_id, const access_snapshot_entry*, access_id_hash> current_by_id {};
+        std::unordered_map<ui_element_id, const access_snapshot_entry*, ui_element_id_hash> current_by_id {};
         current_by_id.reserve(current.entries.size());
         for (const access_snapshot_entry& entry : current.entries)
             current_by_id.emplace(entry.id, &entry);
@@ -438,8 +430,8 @@ namespace luil {
 
         // 자식 목록(순서 포함)이 달라진 부모마다 structure 하나다.
         // 현재 발행본에 있는 부모만 알린다 — 사라진 부모는 그 조상의 변화가 말한다.
-        const std::unordered_map<ui_element_id, std::vector<ui_element_id>, access_id_hash> before_children { children_by_parent(previous) };
-        const std::unordered_map<ui_element_id, std::vector<ui_element_id>, access_id_hash> after_children { children_by_parent(current) };
+        const std::unordered_map<ui_element_id, std::vector<ui_element_id>, ui_element_id_hash> before_children { children_by_parent(previous) };
+        const std::unordered_map<ui_element_id, std::vector<ui_element_id>, ui_element_id_hash> after_children { children_by_parent(current) };
         // 후보는 표면 root(빈 id — 최상위가 통째로 바뀌는 frame이 있다)와 현재
         // 발행본의 모든 요소다. 자식을 전부 잃은 부모도 여기서 잡힌다.
         std::vector<ui_element_id> parents { ui_element_id {} };
