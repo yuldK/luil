@@ -2903,6 +2903,27 @@ namespace luil::macos {
             return displays;
         }
 
+        // 조건에 맞는 보조 창·도킹 표면을 목록에서 먼저 빼고 그 뒤에 창을 없앤다 (`update_popups`의 `removed`와 같은 모양).
+        //  - 키 창을 내리면 AppKit이 같은 호출 안에서 다음 창의 키 알림을 보내고 `pump`가 `secondary_`를 돈다. 목록을 지우는
+        //    도중에 창을 없애면 그때 옮겨지고 남은 빈 칸을 밟는다.
+        template <typename predicate>
+        void remove_secondary(const predicate& gone)
+        {
+            std::vector<std::unique_ptr<native_surface>> removed {};
+            for (auto position { secondary_.begin() }; position != secondary_.end();)
+            {
+                if (gone(**position))
+                {
+                    removed.push_back(std::move(*position));
+                    position = secondary_.erase(position);
+                }
+                else
+                    ++position;
+            }
+            for (std::unique_ptr<native_surface>& surface : removed)
+                destroy_window(*surface);
+        }
+
         // frame의 도킹 표면 목록에 맞춘다 (docked-surface-design.md의 macOS 갈래). 새 id는 세우고, 빠진 id는 거두고, 있는 id는
         // tree·metrics를 바꿔 들고 자리를 다시 푼다.
         //  - 자리는 `resolve_docked_bounds`가 모니터 목록으로 푼 화면 사각형이다 (이 파일 첫머리의 화면 좌표 약속). 풀리지 않으면 숨긴다.
@@ -2915,11 +2936,8 @@ namespace luil::macos {
                 for (const ui_docked_surface& docked : frame->docked_surfaces)
                     if (docked.id.empty() == false && std::ranges::none_of(wanted, [&docked](const ui_docked_surface* const other) { return other->id == docked.id; }))
                         wanted.push_back(&docked);
-            std::erase_if(secondary_, [this, &wanted](std::unique_ptr<native_surface>& surface) {
-                if (surface->docked == false || std::ranges::any_of(wanted, [&surface](const ui_docked_surface* const docked) { return docked->id == surface->id; }))
-                    return false;
-                destroy_window(*surface);
-                return true;
+            remove_secondary([&wanted](const native_surface& surface) {
+                return surface.docked && std::ranges::none_of(wanted, [&surface](const ui_docked_surface* const docked) { return docked->id == surface.id; });
             });
             if (wanted.empty())
                 return;
@@ -3008,13 +3026,8 @@ namespace luil::macos {
                 for (const ui_window& window : frame->windows)
                     if (window.id.empty() == false && window.width > 0.0f && window.height > 0.0f)
                         wanted.push_back(&window);
-            std::erase_if(secondary_, [this, &wanted](std::unique_ptr<native_surface>& surface) {
-                if (surface->docked)
-                    return false;
-                if (std::ranges::any_of(wanted, [&surface](const ui_window* const window) { return window->id == surface->id; }))
-                    return false;
-                destroy_window(*surface);
-                return true;
+            remove_secondary([&wanted](const native_surface& surface) {
+                return surface.docked == false && std::ranges::none_of(wanted, [&surface](const ui_window* const window) { return window->id == surface.id; });
             });
             for (const ui_window* const window : wanted)
             {
