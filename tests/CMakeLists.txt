@@ -610,6 +610,15 @@ if(LUIL_PLATFORM STREQUAL "macos")
             PROPERTIES LABELS smoke TIMEOUT 60)
         set_tests_properties(luil_macos_demo_smoke_gpu_fallback PROPERTIES PASS_REGULAR_EXPRESSION "renderer cpu \\(fallback\\)")
         set_tests_properties(luil_macos_demo_smoke_gpu PROPERTIES PASS_REGULAR_EXPRESSION "renderer metal")
+        # PASS_REGULAR_EXPRESSION이 서면 CTest는 종료 코드를 보지 않는다. renderer 줄은 첫 frame을 그리기 전에 찍히므로, 같은 인자를
+        # 종료 코드로만 보는 짝을 둬 첫 frame 그리기 실패(`run()`이 1을 돌려준다)도 잡는다. `cpu`는 거꾸로 종료 코드만 보므로
+        # `--renderer=cpu`를 무시하고 Metal로 그려도 통과한다. 그 짝은 renderer 줄을 본다.
+        add_test(NAME luil_macos_demo_smoke_gpu_exit COMMAND "$<TARGET_FILE:luil_demo>" --smoke-test --renderer=gpu)
+        add_test(NAME luil_macos_demo_smoke_gpu_fallback_exit COMMAND "$<TARGET_FILE:luil_demo>" --smoke-test --simulate-direct3d-failure)
+        add_test(NAME luil_macos_demo_smoke_cpu_renderer COMMAND "$<TARGET_FILE:luil_demo>" --smoke-test --renderer=cpu)
+        set_tests_properties(luil_macos_demo_smoke_gpu_exit luil_macos_demo_smoke_gpu_fallback_exit luil_macos_demo_smoke_cpu_renderer
+            PROPERTIES LABELS smoke TIMEOUT 60)
+        set_tests_properties(luil_macos_demo_smoke_cpu_renderer PROPERTIES PASS_REGULAR_EXPRESSION "renderer cpu")
         set_tests_properties(luil_macos_demo_smoke_gpu_required PROPERTIES WILL_FAIL TRUE)
     endif()
     # 도구 창 예제(테두리 없는 작은 주 창)다. smoke는 창 없이 첫 frame을 그린다.
