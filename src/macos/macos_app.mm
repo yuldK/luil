@@ -3767,6 +3767,8 @@ namespace luil::macos {
                 execute_clipboard(std::move(*files));
             else if (const auto* const read { std::get_if<clipboard_files_paste_request>(&action) }; read != nullptr)
                 execute_clipboard(*read);
+            else if (const auto* const haptic { std::get_if<haptic_request>(&action) }; haptic != nullptr)
+                host_->perform_haptic(haptic->feedback);
             else if (const auto* const shot { std::get_if<capture_request>(&action) }; shot != nullptr)
                 execute_capture(*shot);
             else if (const auto* const record { std::get_if<record_request>(&action) }; record != nullptr)
