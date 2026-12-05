@@ -283,8 +283,9 @@ namespace luil::macos {
         std::optional<rect_f> reported_bounds {};
         // 실제 크기·배율의 통지다 (`ui_popup::metrics`). 판을 다시 만들면 새로 시작한다.
         popup_metrics_report metrics {};
-        // 둥근 판의 테두리에 마지막으로 칠한 색이다.
+        // 둥근 판의 테두리에 마지막으로 칠한 색과 그때의 배율이다. 배율이 다른 화면으로 따라 옮기면 1px 두께를 다시 맞춘다.
         std::optional<ui_color> border_color {};
+        float border_scale { 0.0f };
     };
 
     // 창 하나다. 주 창(`id`가 빈 것)과 보조 창(`ui_window::id`), 도킹 표면, popup 판이 같은 모양이다.
@@ -3961,9 +3962,11 @@ namespace luil::macos {
                 return;
             popup_state& popup { *surface.popup };
             const std::optional<ui_color> color { popup.shape.system_border ? std::optional<ui_color> { frame_palette(state).tooltip_border } : std::nullopt };
-            if (popup.border_color == color)
+            if (popup.border_color == color
+                && popup.border_scale == surface.scale)
                 return;
             popup.border_color = color;
+            popup.border_scale = surface.scale;
             CALayer* const layer { surface.container.layer };
             if (color.has_value() == false)
             {
