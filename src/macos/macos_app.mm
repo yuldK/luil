@@ -770,7 +770,9 @@ namespace luil::macos {
                 pump();
                 return true;
             }
-            if ([event clickCount] >= 2)
+            // 두 번째 누름에서만이다. `clickCount`는 이중 클릭 시간 안에 3, 4로 늘어나는데, 그 누름은 새 끌기로 본다
+            // (Win32는 두 번째 누름에만 `WM_NCLBUTTONDBLCLK`이 온다).
+            if ([event clickCount] == 2)
             {
                 switch (title_double_click_action())
                 {
