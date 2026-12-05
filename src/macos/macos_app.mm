@@ -187,6 +187,26 @@ namespace luil::macos {
             return make_ui_color(channel(rgb.redComponent), channel(rgb.greenComponent), channel(rgb.blueComponent));
         }
 
+        // 고대비 팔레트에 쓸 색이다. macOS는 대비 늘리기에도 Windows 같은 고대비 색 집합을 주지 않아 밝은 모양이면 흰 바탕,
+        // 어두운 모양이면 검정 바탕의 기본 색이다 (iOS·Android와 같은 값). 그대로 두면 밝은 모양에서도 검정 바탕이 된다.
+        [[nodiscard]] high_contrast_colors appearance_contrast_colors(const bool prefers_light) noexcept
+        {
+            high_contrast_colors colors {};
+            if (prefers_light == false)
+                return colors;
+            const ui_color black { make_ui_color(0, 0, 0) };
+            const ui_color white { make_ui_color(255, 255, 255) };
+            colors.window_background = white;
+            colors.window_foreground = black;
+            colors.highlight_background = black;
+            colors.highlight_foreground = white;
+            colors.emphasis = make_ui_color(0, 0, 160);
+            colors.button_background = white;
+            colors.button_foreground = black;
+            colors.disabled_foreground = make_ui_color(96, 96, 96);
+            return colors;
+        }
+
         [[nodiscard]] NSCursor* cursor_for(const ui_cursor cursor)
         {
             switch (cursor)
@@ -2271,6 +2291,7 @@ namespace luil::macos {
             system_.prefers_light = [match isEqualToString:NSAppearanceNameDarkAqua] == NO;
             NSWorkspace* const workspace { [NSWorkspace sharedWorkspace] };
             system_.high_contrast = workspace.accessibilityDisplayShouldIncreaseContrast;
+            system_.contrast_colors = appearance_contrast_colors(system_.prefers_light);
             system_.reduce_motion = workspace.accessibilityDisplayShouldReduceMotion;
             system_.transparency = workspace.accessibilityDisplayShouldReduceTransparency == NO;
             system_.accent = color_of([NSColor controlAccentColor]);
