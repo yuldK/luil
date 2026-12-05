@@ -242,8 +242,13 @@ namespace luil {
     platform_result set_background_priority(const bool background)
     {
         // QoS가 macOS의 thread 우선순위다. 배경은 utility, 되돌리면 기본이다.
-        if (::pthread_set_qos_class_self_np(background ? QOS_CLASS_UTILITY : QOS_CLASS_DEFAULT, 0) != 0)
+        //  - pthread 계열이라 errno를 세우지 않고 오류 번호를 돌려준다.
+        const int result { ::pthread_set_qos_class_self_np(background ? QOS_CLASS_UTILITY : QOS_CLASS_DEFAULT, 0) };
+        if (result != 0)
+        {
+            errno = result;
             return errno_failure(u8"Failed to change the thread priority");
+        }
         return success();
     }
 
