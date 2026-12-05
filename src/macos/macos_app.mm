@@ -3313,9 +3313,15 @@ namespace luil::macos {
             {
                 std::vector<popup_placement> logical {};
                 // 시스템 항목 popup은 창 사슬의 뿌리다 (주 창 자리에 세워 차례만 정한다). 그것에 붙은 하위 popup은 보통 규칙이다.
+                //  - 항목이 서 있지 않은 시스템 판은 사슬에서 뺀다. 그래야 그 판에 붙은 하위 popup도 함께 거둬지고 `anchor_closed`를
+                //    받는다 (Win32는 부모 popup을 거둘 때 붙은 popup도 거둔다).
                 for (const ui_popup& popup : frame->popups)
-                    logical.push_back({ popup.id, 0, 0, popup.tree != nullptr && popup.width > 0.0f ? 1 : 0, popup.height > 0.0f ? 1 : 0,
-                        popup.system_anchor.has_value() ? std::u8string {} : popup.anchor });
+                {
+                    const bool standing { popup.system_anchor.has_value() == false || system_anchor_button(*popup.system_anchor) != nil };
+                    logical.push_back({ popup.id, 0, 0, standing && popup.tree != nullptr && popup.width > 0.0f ? 1 : 0, popup.height > 0.0f ? 1 : 0
+                        , popup.system_anchor.has_value() ? std::u8string {} : popup.anchor
+                    });
+                }
                 std::vector<std::u8string> roots { u8"" };
                 for (const std::unique_ptr<native_surface>& surface : secondary_)
                     roots.push_back(surface->id);
