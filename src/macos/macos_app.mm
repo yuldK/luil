@@ -115,6 +115,8 @@ namespace luil::macos {
 // 앱 종료 요청(Command+Q, Dock의 종료)·앱 활성화·시스템 모양 변화를 C++ 앱으로 넘긴다.
 @interface LuilApplicationDelegate : NSObject <NSApplicationDelegate>
 @property(nonatomic, assign) luil::macos::application* owner;
+// 건 관찰(NSApp의 모양 KVO, 알림 셋)을 거두고 owner를 끊는다. 건 적이 없으면 관찰은 그대로 둔다.
+- (void)luilStopObserving;
 @end
 
 namespace luil::macos {
@@ -386,6 +388,10 @@ namespace luil::macos {
 
         ~application() override
         {
+            // 앱 delegate는 이 객체와 함께 놓인다. NSApp이 놓인 delegate로 KVO·위임을 보내지 않게 먼저 끊는다.
+            [application_delegate_ luilStopObserving];
+            if (application_delegate_ != nil && NSApp.delegate == application_delegate_)
+                [NSApp setDelegate:nil];
             wake_->target = nullptr;
             if (timer_ != nil)
                 [timer_ invalidate];
@@ -4691,7 +4697,12 @@ namespace {
 
 @end
 
-@implementation LuilApplicationDelegate
+// 관찰은 `applicationDidFinishLaunching:`에서 걸고 앱 객체가 사라질 때(`~application`) 거둔다. 종료는 `[NSApp stop:]`이라
+// `applicationWillTerminate:`는 오지 않는다. 걸었는가를 따로 드는 것은 smoke test가 run loop를 돌리지 않아 걸지 않은 채
+// 끝나기 때문이다 (걸지 않은 KVO를 빼면 예외가 난다).
+@implementation LuilApplicationDelegate {
+    BOOL _observing;
+}
 
 - (void)applicationDidFinishLaunching:(NSNotification*)notification
 {
@@ -4701,14 +4712,25 @@ namespace {
     [workspace addObserver:self selector:@selector(systemSettingsChanged:) name:NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification object:nil];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(systemSettingsChanged:) name:NSSystemColorsDidChangeNotification object:nil];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(screensChanged:) name:NSApplicationDidChangeScreenParametersNotification object:nil];
+    _observing = YES;
+}
+
+- (void)luilStopObserving
+{
+    if (_observing)
+    {
+        [NSApp removeObserver:self forKeyPath:@"effectiveAppearance"];
+        [[[NSWorkspace sharedWorkspace] notificationCenter] removeObserver:self];
+        [[NSNotificationCenter defaultCenter] removeObserver:self];
+        _observing = NO;
+    }
+    self.owner = nullptr;
 }
 
 - (void)applicationWillTerminate:(NSNotification*)notification
 {
     static_cast<void>(notification);
-    [NSApp removeObserver:self forKeyPath:@"effectiveAppearance"];
-    [[[NSWorkspace sharedWorkspace] notificationCenter] removeObserver:self];
-    [[NSNotificationCenter defaultCenter] removeObserver:self];
+    [self luilStopObserving];
 }
 
 - (void)applicationDidBecomeActive:(NSNotification*)notification
