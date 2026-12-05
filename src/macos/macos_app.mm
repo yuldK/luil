@@ -661,7 +661,9 @@ namespace luil::macos {
         {
             if (surface.dragging)
             {
-                drag_window(surface, event);
+                // 끄는 동안 전체 화면에 들었으면 창을 옮기지 않는다. 끌기는 뗄 때 풀리고 그 뗌은 tree에 가지 않는다.
+                if (in_fullscreen(surface) == false)
+                    drag_window(surface, event);
                 return;
             }
             const NSPoint point { surface_point(surface, event) };
@@ -747,11 +749,16 @@ namespace luil::macos {
                 if (surface.pressed_caption == caption_hit::client)
                     return false;
                 const caption_hit pressed_hit { std::exchange(surface.pressed_caption, caption_hit::client) };
-                if (caption_hit_at(surface, point) == pressed_hit)
+                // 전체 화면에 든 뒤의 뗌은 꼬리만 버린다. 단추를 실행하지 않고, tree에 짝 없는 뗌도 보내지 않는다.
+                if (caption_hit_at(surface, point) == pressed_hit && in_fullscreen(surface) == false)
                     execute_caption_button(surface, pressed_hit);
                 pump();
                 return true;
             }
+            // 전체 화면(드나드는 동안 포함)에서는 caption을 판정하지 않고 어디를 눌러도 tree에 넘긴다 (Win32 `hit_test_window`,
+            // caption-button-design.md). 창이 끌려 나가거나 확대가 돌아갈 자리를 덮지 않게 한다.
+            if (in_fullscreen(surface))
+                return false;
             const caption_hit hit { caption_hit_at(surface, point) };
             if (hit == caption_hit::client)
                 return false;
@@ -783,6 +790,12 @@ namespace luil::macos {
             surface.drag_start = window_bounds(surface.window.frame);
             surface.drag_pressed = event_screen_pixels(event);
             return true;
+        }
+
+        // 창이 전체 화면이거나 주 창이 전체 화면으로 드나드는 중인가다.
+        [[nodiscard]] bool in_fullscreen(const native_surface& surface) const
+        {
+            return (surface.window.styleMask & NSWindowStyleMaskFullScreen) != 0 || (surface.main() && fullscreen_transition_);
         }
 
         // caption 끌기 한 걸음이다. 주 창이면 앱이 갈 자리를 고친다 (`win32::window_delegate::on_window_moving`).
