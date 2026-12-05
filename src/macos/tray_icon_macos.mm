@@ -255,6 +255,8 @@ namespace luil::macos {
         NSMenu* open_menu { nil };
         bool pending { false };
         bool applying { false };
+        // 메뉴를 띄운 `show_menu`의 스택 표지다. 소멸자가 켜서 돌아온 `show_menu`가 해제된 impl을 만지지 않게 한다.
+        bool* gone { nullptr };
         // 연 순간의 메뉴 `select` 사본과 항목 번호 → 키다. 다음 메뉴를 열 때까지 쥔다 (선택이 닫힌 뒤에 와도 읽는다).
         menu_message_factory select {};
         std::vector<std::u8string> keys {};
@@ -294,10 +296,12 @@ namespace luil::macos {
             moved();
         }
 
+        // 전달이 host를 거둘 수 있어 (앱 끝내기) 멤버 std::function이 호출 도중 소멸되지 않게 사본으로 부른다.
         void deliver(input_action action) const
         {
-            if (dispatch != nullptr)
-                dispatch(std::move(action));
+            const std::function<void(input_action)> send { dispatch };
+            if (send != nullptr)
+                send(std::move(action));
         }
 
         void observe(const bool on)
@@ -521,9 +525,15 @@ namespace luil::macos {
             append_menu_items(built, config.items, keys, target);
             if (built.numberOfItems == 0)
                 return;
+            // 추적 루프 안의 끝내기나 고른 항목의 전달이 host를 거둘 수 있다. 그러면 돌아온 뒤 멤버를 하나도 만지지 않는다.
+            //  - 표지는 살아 있을 때만 되돌린다. 거둔 뒤에 되돌리면 해제된 impl에 쓴다.
+            bool gone_flag { false };
+            gone = &gone_flag;
             open_menu = built;
             item.menu = built;
             [item.button performClick:nil];
+            if (gone_flag)
+                return;
             if (item != nil)
                 item.menu = nil;
             open_menu = nil;
@@ -532,7 +542,10 @@ namespace luil::macos {
                 const NSInteger tag { *chosen };
                 chosen.reset();
                 choose(tag);
+                if (gone_flag)
+                    return;
             }
+            gone = nullptr;
             if (pending)
                 apply();
         }
@@ -595,6 +608,8 @@ namespace luil::macos {
 
     tray_icon_host::~tray_icon_host()
     {
+        if (impl_->gone != nullptr)
+            *impl_->gone = true;
         if (impl_->screen_observer != nil)
             [[NSNotificationCenter defaultCenter] removeObserver:impl_->screen_observer];
         impl_->screen_observer = nil;
