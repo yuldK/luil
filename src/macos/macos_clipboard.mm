@@ -111,11 +111,8 @@ namespace luil::macos {
             return false;
         if (std::ranges::all_of(request.paths, absolute) == false)
             return false;
-        NSPasteboard* const target { board() };
-        [target clearContents];
-        if (request.paths.empty())
-            return true;
         // 경로마다 항목 하나다 (Finder가 여러 파일을 싣는 꼴). 잘라내기의 뜻은 첫 항목에만 싣는다 — 없으면 받는 쪽이 복사로 본다.
+        //  - 항목을 다 지은 뒤에 비운다. 경로가 UTF-8이 아니면 옛 내용을 그대로 두고 거짓이다.
         NSMutableArray<NSPasteboardItem*>* const items { [NSMutableArray arrayWithCapacity:request.paths.size()] };
         for (const std::u8string& path : request.paths)
         {
@@ -128,6 +125,10 @@ namespace luil::macos {
                 [item setString:@"cut" forType:intent_type()];
             [items addObject:item];
         }
+        NSPasteboard* const target { board() };
+        [target clearContents];
+        if (request.paths.empty())
+            return true;
         return [target writeObjects:items];
     }
 
