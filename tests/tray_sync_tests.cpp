@@ -356,8 +356,8 @@ TEST_CASE("Changing only the tray text modifies only the label", "[tray][sync][t
 
     SECTION("Texts of other lengths and scripts pass through unchanged")
     {
-        for (const std::u8string& text : { std::u8string { u8"12345678901234567890" }, std::u8string { u8"메모리 1.2 GB" },
-                 std::u8string { u8"日本語 · العربية · 🚀" }, std::u8string { u8"x" } })
+        const std::array<std::u8string, 4> texts { u8"12345678901234567890", u8"메모리 1.2 GB", u8"日本語 · العربية · 🚀", u8"x" };
+        for (const std::u8string& text : texts)
         {
             const std::optional<tray_call> call { sync.update(make_text_icon(dot, text), {}) };
             REQUIRE(describe(call) == "modify+label");
