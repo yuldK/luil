@@ -266,8 +266,11 @@ namespace tool {
                 const float logical_height { reported->id == u8"tray-panel" ? tray_panel_height() : 140.0f };
                 const float logical_width { reported->id == u8"tray-panel" ? 240.0f : 220.0f };
                 // 내용은 앱이 실은 논리 크기에 배율을 곱한 것이고, 보이는 영역은 그보다 크지 않다.
-                const bool match { value.content_width == std::round(logical_width * value.scale) && value.content_height == std::round(logical_height * value.scale)
-                    && value.width <= value.content_width && value.height <= value.content_height };
+                const bool match { value.content_width == std::round(logical_width * value.scale)
+                    && value.content_height == std::round(logical_height * value.scale)
+                    && value.width <= value.content_width
+                    && value.height <= value.content_height
+                };
                 char scale[16] {};
                 std::snprintf(scale, sizeof(scale), "%.2f", static_cast<double>(value.scale));
                 log("popup metrics " + text(reported->id) + " n=" + std::to_string(seen.count) + " visible=" + std::to_string(static_cast<int>(value.width)) + "x"
