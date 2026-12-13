@@ -419,23 +419,18 @@ if(LUIL_PLATFORM STREQUAL "android")
 
     set(luil_jvm_runner_directory "${CMAKE_CURRENT_BINARY_DIR}/jvm_test_main")
     set(luil_jvm_runner_dex "${luil_jvm_runner_directory}/classes.dex")
-    set(luil_web_post_sources
-        "${LUIL_SOURCE_DIRECTORY}/android/java/io/github/yuldk/luil/LuilWebPosts.java"
-        "${CMAKE_CURRENT_SOURCE_DIR}/android/LuilWebPostsTest.java")
     add_custom_command(
         OUTPUT "${luil_jvm_runner_dex}"
         COMMAND "${CMAKE_COMMAND}" -E make_directory "${luil_jvm_runner_directory}/classes"
         COMMAND "${LUIL_JAVAC_EXECUTABLE}" -encoding UTF-8 --release 8 -nowarn
-            -d "${luil_jvm_runner_directory}/classes" "${CMAKE_CURRENT_SOURCE_DIR}/android/JvmTestMain.java" ${luil_web_post_sources}
+            -d "${luil_jvm_runner_directory}/classes" "${CMAKE_CURRENT_SOURCE_DIR}/android/JvmTestMain.java"
         COMMAND "${LUIL_JAVA_EXECUTABLE}" -cp "${luil_d8_jar}" com.android.tools.r8.D8
             --min-api 26 --lib "${luil_android_jar}" --output "${luil_jvm_runner_directory}"
             "${luil_jvm_runner_directory}/classes/luil/testing/JvmTestMain.class"
-        DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/android/JvmTestMain.java" ${luil_web_post_sources}
+        DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/android/JvmTestMain.java"
         COMMENT "Building the JVM test entry point"
         VERBATIM)
     add_custom_target(luil_jvm_test_main DEPENDS "${luil_jvm_runner_dex}")
-    add_test(NAME luil_android_web_posts
-        COMMAND "${LUIL_JAVA_EXECUTABLE}" -cp "${luil_jvm_runner_directory}/classes" io.github.yuldk.luil.LuilWebPostsTest)
     add_dependencies(luil_net_tests luil_jvm_test_main)
     set_target_properties(luil_net_tests PROPERTIES
         CROSSCOMPILING_EMULATOR

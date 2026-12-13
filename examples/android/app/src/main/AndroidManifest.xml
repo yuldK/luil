@@ -2,7 +2,8 @@
 <!--
     luil 예제의 Android 매니페스트다. 예제(flavor)마다 이름과 네이티브 라이브러리만 다르다
     (build.gradle.kts의 manifestPlaceholders).
-    LuilActivity가 GameActivity에 접근성·문서 선택기·웹뷰를 연결한다.
+    ExampleActivity는 GameActivity에 라이브러리 고지 화면(NoticesActivity)으로 가는 바로 가기만 더한다.
+    네이티브 라이브러리(luil_hello 등)의 android_main이 앱이다 (docs/android-port-plan.md).
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!--
