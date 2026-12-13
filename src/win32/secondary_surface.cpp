@@ -57,6 +57,15 @@ namespace luil::win32 {
         return DefWindowProcW(window, message, word_parameter, long_parameter);
     }
 
+    bool secondary_loses_activation(const HWND window, const WPARAM activation, const HWND next) noexcept
+    {
+        if (LOWORD(activation) != WA_INACTIVE)
+            return false;
+        return next == nullptr || GetWindow(next, GW_OWNER) != window
+            || (GetWindowLongPtrW(next, GWL_EXSTYLE) & WS_EX_NOACTIVATE) == 0
+        ;
+    }
+
     LRESULT secondary_surface::procedure(const UINT message, const WPARAM word_parameter, const LPARAM long_parameter)
     {
         if (handle_placement_message(message, word_parameter, long_parameter))
@@ -64,10 +73,8 @@ namespace luil::win32 {
         switch (message)
         {
         case WM_ACTIVATE:
-            // 보조 창 사이를 오갈 때는 주 창이 이미 inactive라
-            // 주 창의 WM_ACTIVATE가 오지 않는다. 활성 전환은 popup 밖
-            // 상호작용이므로 여기서도 닫는다.
-            if (LOWORD(word_parameter) != WA_INACTIVE)
+            // 주 창의 활성 상태는 이미 풀렸을 수 있다. 이 창을 떠나는 쪽에서 한 번만 닫는다.
+            if (secondary_loses_activation(window_, word_parameter, reinterpret_cast<HWND>(long_parameter)))
                 static_cast<void>(context_.dismiss_popups(popup_dismiss_reason::activation_changed));
             break;
         case WM_DPICHANGED: {
@@ -149,8 +156,15 @@ namespace luil::win32 {
         if (GetClientRect(window_, &client) == FALSE)
             return;
         const float scale { static_cast<float>(dpi_) / 96.0f };
-        if (app_message message { metrics_(static_cast<float>(client.right - client.left), static_cast<float>(client.bottom - client.top), scale) }; message.empty() == false)
-            host->post_app_message(std::move(message));
+        try
+        {
+            if (app_message message { metrics_(static_cast<float>(client.right - client.left), static_cast<float>(client.bottom - client.top), scale) }; message.empty() == false)
+                host->post_app_message(std::move(message));
+        }
+        catch (...)
+        {
+            context_.report_error(u8"The secondary window metrics factory threw an exception.");
+        }
     }
 
     void secondary_surface::post_placement() noexcept

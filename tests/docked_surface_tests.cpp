@@ -214,7 +214,7 @@ TEST_CASE("A docked surface window has no caption, no taskbar button and never a
     REQUIRE(IsWindow(window.handle()) != FALSE);
 }
 
-TEST_CASE("A docked surface recovers when Windows lowers its owned popup", "[win32][docked]")
+TEST_CASE("Lowering an owned popup leaves its dock topmost or schedules restoration", "[win32][docked][popup]")
 {
     fake_surface_context context {};
     luil::win32::docked_surface surface { context, u8"widget" };
@@ -223,18 +223,53 @@ TEST_CASE("A docked surface recovers when Windows lowers its owned popup", "[win
     const luil::screen_rect bounds { -25100, -25100, -25000, -25000 };
     surface.apply_bounds(bounds);
     const auto popup { create_test_popup(window.handle(), { bounds.left, bounds.top, bounds.left + 8, bounds.top + 8 }) };
-    const auto ordinary { create_test_popup(nullptr, bounds) };
     REQUIRE(popup.get() != nullptr);
-    REQUIRE(ordinary.get() != nullptr);
     ShowWindow(popup.get(), SW_SHOWNOACTIVATE);
 
-    // 소유 팝업을 내리면 Windows가 도킹 창까지 함께 내린다. 겹친 자리 중 팝업 바깥에서 어느 창이 앞인지 잰다.
-    const POINT overlap { bounds.left + 50, bounds.top + 50 };
+    // 소유자까지 내리는지는 Windows 환경마다 다르다. 함께 내린 경우에만 복구 예약이 필요하다.
     const UINT flags { SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE };
+    const HWND active { GetActiveWindow() };
     REQUIRE(SetWindowPos(popup.get(), HWND_NOTOPMOST, 0, 0, 0, 0, flags));
+    REQUIRE(GetActiveWindow() == active);
+    if ((GetWindowLongW(window.handle(), GWL_EXSTYLE) & WS_EX_TOPMOST) != 0)
+    {
+        SUCCEED("Windows kept the owner topmost");
+        return;
+    }
+    MSG message {};
+    const UINT restore { luil::win32::restore_docked_topmost_message };
+    REQUIRE(PeekMessageW(&message, window.handle(), restore, restore, PM_REMOVE) != FALSE);
+    DispatchMessageW(&message);
+    REQUIRE((GetWindowLongW(window.handle(), GWL_EXSTYLE) & WS_EX_TOPMOST) != 0);
+    REQUIRE(GetActiveWindow() == active);
+}
+
+TEST_CASE("A visible dock recovers its topmost position after direct demotion", "[win32][docked]")
+{
+    fake_surface_context context {};
+    luil::win32::docked_surface surface { context, u8"widget" };
+    docked_test_window window { surface };
+    REQUIRE(window.handle() != nullptr);
+    const luil::screen_rect bounds { -25100, -25100, -25000, -25000 };
+    surface.apply_bounds(bounds);
+    const auto ordinary { create_test_popup(nullptr, bounds) };
+    REQUIRE(ordinary.get() != nullptr);
+    const UINT flags { SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE };
+    REQUIRE((GetWindowLongW(window.handle(), GWL_EXSTYLE) & WS_EX_TOPMOST) != 0);
+    REQUIRE(SetWindowPos(window.handle(), HWND_NOTOPMOST, 0, 0, 0, 0, flags));
     REQUIRE((GetWindowLongW(window.handle(), GWL_EXSTYLE) & WS_EX_TOPMOST) == 0);
     REQUIRE(SetWindowPos(ordinary.get(), HWND_TOP, 0, 0, 0, 0, flags | SWP_SHOWWINDOW));
-    REQUIRE(WindowFromPoint(overlap) == ordinary.get());
+
+    // 화면 밖 점에서는 WindowFromPoint가 창을 찾지 못할 수 있다. 같은 자리에 겹친 두 창의 순서를 직접 본다.
+    const auto above = [](const HWND front, const HWND back) {
+        for (HWND next { GetWindow(front, GW_HWNDNEXT) }; next != nullptr; next = GetWindow(next, GW_HWNDNEXT))
+        {
+            if (next == back)
+                return true;
+        }
+        return false;
+    };
+    REQUIRE(above(ordinary.get(), window.handle()));
 
     const auto dispatch_restore = [&window] {
         MSG message {};
@@ -250,7 +285,7 @@ TEST_CASE("A docked surface recovers when Windows lowers its owned popup", "[win
         REQUIRE(GetActiveWindow() == active);
         REQUIRE((GetWindowLongW(window.handle(), GWL_EXSTYLE) & WS_EX_TOPMOST) != 0);
         REQUIRE((GetWindowLongW(ordinary.get(), GWL_EXSTYLE) & WS_EX_TOPMOST) == 0);
-        REQUIRE(WindowFromPoint(overlap) == window.handle());
+        REQUIRE(above(window.handle(), ordinary.get()));
     }
 
     SECTION("A queued restore keeps a subsequently hidden dock hidden")
@@ -259,7 +294,7 @@ TEST_CASE("A docked surface recovers when Windows lowers its owned popup", "[win
         dispatch_restore();
         REQUIRE(IsWindowVisible(window.handle()) == FALSE);
         REQUIRE((GetWindowLongW(window.handle(), GWL_EXSTYLE) & WS_EX_TOPMOST) == 0);
-        REQUIRE(WindowFromPoint(overlap) == ordinary.get());
+        REQUIRE(IsWindowVisible(ordinary.get()) != FALSE);
     }
 
     SECTION("An already restored dock keeps its place behind another topmost window")
@@ -267,7 +302,7 @@ TEST_CASE("A docked surface recovers when Windows lowers its owned popup", "[win
         REQUIRE(SetWindowPos(window.handle(), HWND_TOPMOST, 0, 0, 0, 0, flags));
         REQUIRE(SetWindowPos(ordinary.get(), HWND_TOPMOST, 0, 0, 0, 0, flags));
         dispatch_restore();
-        REQUIRE(WindowFromPoint(overlap) == ordinary.get());
+        REQUIRE(above(ordinary.get(), window.handle()));
     }
 }
 

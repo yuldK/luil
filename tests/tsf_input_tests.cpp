@@ -7,6 +7,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -236,7 +237,7 @@ namespace {
 
         HRESULT STDMETHODCALLTYPE OnLockGranted(DWORD) override
         {
-            return S_OK;
+            return on_lock ? on_lock() : S_OK;
         }
 
         HRESULT STDMETHODCALLTYPE OnStartEditTransaction() override
@@ -250,6 +251,7 @@ namespace {
         }
 
         ULONG references { 0 };
+        std::function<HRESULT()> on_lock {};
         int text_changes { 0 };
         int selection_changes { 0 };
         int layout_changes { 0 };
@@ -431,6 +433,52 @@ TEST_CASE("A password box detaches the window's IME context while it has focus",
         REQUIRE(has_ime_context(window.get()) == false);
     }
     REQUIRE(has_ime_context(window.get()));
+}
+
+TEST_CASE("TSF posts both UTF-8 ends of a changed selection exactly once", "[win32][tsf]")
+{
+    stub_host host {};
+    counting_sink sink {};
+    const store_pointer store { luil::win32::create_text_store_for_test(host) };
+    REQUIRE(store->AdviseSink(IID_ITextStoreACPSink, &sink, TS_AS_ALL_SINKS) == S_OK);
+    luil::win32::reset_text_store_document_for_test(*store, luil::text_input_target { 1 }, { u8"a한b", 0u, 0u });
+    bool replace { false };
+    SECTION("selection only")
+    {
+    }
+    SECTION("text and selection in the same lock")
+    {
+        replace = true;
+    }
+    TS_SELECTION_ACP selection { 1, 2, { TS_AE_START, FALSE } };
+    sink.on_lock = [&]() -> HRESULT {
+        if (replace)
+        {
+            TS_TEXTCHANGE change {};
+            const HRESULT result { store->SetText(0, 1, 2, L"글", 1, &change) };
+            if (FAILED(result))
+                return result;
+        }
+        return store->SetSelection(1, &selection);
+    };
+    const auto lock = [&] {
+        HRESULT result { E_FAIL };
+        REQUIRE(store->RequestLock(TS_LF_SYNC | TS_LF_READWRITE, &result) == S_OK);
+        REQUIRE(result == S_OK);
+    };
+    lock();
+    REQUIRE(host.edits.size() == 1u);
+    REQUIRE(host.edits[0].text == (replace ? u8"a글b" : u8"a한b"));
+    REQUIRE(host.edits[0].offset == 1u);
+    REQUIRE(host.edits[0].anchor == 4u);
+    replace = false;
+    lock();
+    REQUIRE(host.edits.size() == 1u);
+    selection.style.ase = TS_AE_END;
+    lock();
+    REQUIRE(host.edits.size() == 2u);
+    REQUIRE(host.edits[1].offset == 4u);
+    REQUIRE(host.edits[1].anchor == 1u);
 }
 
 // `ITextStoreACP2` 계약: sink는 하나만 살고, 같은 COM identity의

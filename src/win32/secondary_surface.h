@@ -16,6 +16,9 @@ namespace luil::win32 {
     // 독립 창(`ui_window::independent`)은 작업 표시줄에 따로 선다 — 소유자가 없어도 도구 창이 아닌 것을 분명히 한다.
     [[nodiscard]] DWORD secondary_extended_style(bool independent) noexcept;
 
+    // WM_ACTIVATE가 이 창의 메뉴를 벗어나는 전환인가.
+    [[nodiscard]] bool secondary_loses_activation(HWND window, WPARAM activation, HWND next) noexcept;
+
     // Win32가 기록한 배치(`GetWindowPlacement`)를 앱에 알릴 값으로 옮긴다.
     // 최대화·최소화 상태에서도 복원 사각형을 담는다. 보조 창은 전체 화면이 없어 `fullscreen`은 늘 거짓이다.
     [[nodiscard]] window_placement placement_from(const WINDOWPLACEMENT& placement) noexcept;
