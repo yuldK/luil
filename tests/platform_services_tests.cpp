@@ -1,5 +1,7 @@
 #include "luil/app/platform_services.h"
 
+#include "win32/atomic_file.h"
+#include "host/document_saves.h"
 #include "win32/command_line.h"
 #include "win32/instance_message.h"
 #include "win32/win32_locale.h"
@@ -81,6 +83,116 @@ namespace {
             ++count;
         return count;
     }
+}
+
+TEST_CASE("A failed write flush or rename discards only the temporary file", "[platform][atomic-file]")
+{
+    const scratch_folder folder {};
+    const auto path { folder.file(L"existing") };
+    REQUIRE(luil::replace_file_atomically(path, bytes_of("original")).ok());
+    luil::win32::file_operations operations {};
+    SECTION("write")
+    {
+        operations.write = [](HANDLE, LPCVOID, DWORD, LPDWORD, LPOVERLAPPED) -> BOOL {
+            SetLastError(ERROR_ACCESS_DENIED);
+            return FALSE;
+        };
+    }
+    SECTION("flush")
+    {
+        operations.flush = [](HANDLE) -> BOOL {
+            SetLastError(ERROR_ACCESS_DENIED);
+            return FALSE;
+        };
+    }
+    SECTION("replace")
+    {
+        operations.replace = [](LPCWSTR, LPCWSTR, DWORD) -> BOOL {
+            SetLastError(ERROR_ACCESS_DENIED);
+            return FALSE;
+        };
+    }
+    const auto result { luil::win32::replace_file(path, bytes_of("new contents"), operations) };
+    REQUIRE_FALSE(result.ok());
+    REQUIRE(result.error.find(u8"80070005") != std::u8string::npos);
+    REQUIRE(read_text(path) == "original");
+    REQUIRE(files_in(folder.path()) == 1u);
+}
+
+TEST_CASE("A second save between close and rename does not reuse the first temporary file", "[platform][atomic-file]")
+{
+    const scratch_folder folder {};
+    const auto path { folder.file(L"document") };
+    luil::win32::file_operations operations {};
+    operations.replace = [](LPCWSTR temporary, LPCWSTR target, DWORD flags) -> BOOL {
+        const auto nested { std::filesystem::path { target }.u8string() };
+        if (luil::replace_file_atomically(nested, bytes_of("nested")).ok() == false || read_text(nested) != "nested")
+            return FALSE;
+        return MoveFileExW(temporary, target, flags);
+    };
+    REQUIRE(luil::win32::replace_file(path, bytes_of("first"), operations).ok());
+    REQUIRE(read_text(path) == "first");
+    REQUIRE(files_in(folder.path()) == 1u);
+}
+
+TEST_CASE("A busy document serializes manual writes and combines pending automatic revisions", "[platform][atomic-file]")
+{
+    scratch_folder folder {};
+    const auto path { folder.file(L"queued.txt") };
+    const auto key { std::filesystem::weakly_canonical(std::filesystem::path { path }) };
+    luil::detail::document_saves saves {};
+    std::atomic<bool> release {};
+    std::atomic<int> successes {};
+    std::vector<std::uint8_t> written {};
+    const auto save = [&](const std::uint8_t revision, const bool automatic) {
+        const auto write = [&](auto, const auto bytes) {
+            while (release.load() == false)
+                std::this_thread::yield();
+            written.push_back(bytes.front());
+            return luil::platform_result { luil::platform_status::ok };
+        };
+        const auto result { saves.save(path, { &revision, 1 }, { revision, automatic }, write) };
+        if (result.ok())
+            ++successes;
+    };
+    const auto wait = [&](const std::uint64_t version) {
+        const auto end { std::chrono::steady_clock::now() + std::chrono::seconds { 5 } };
+        while (saves.latest_pending(key) != version && std::chrono::steady_clock::now() < end)
+            std::this_thread::yield();
+        CHECK(saves.latest_pending(key) == version);
+    };
+    std::thread first { save, 1, false };
+    wait(1);
+    std::thread second { save, 2, true };
+    wait(2);
+    std::thread third { save, 3, true };
+    wait(3);
+    std::thread last { save, 4, false };
+    wait(4);
+    release.store(true);
+    first.join();
+    second.join();
+    third.join();
+    last.join();
+    REQUIRE(successes.load() == 4);
+    REQUIRE(written == std::vector<std::uint8_t> { 1, 3, 4 });
+    save(3, true);
+    save(0, true);
+    REQUIRE(successes.load() == 4);
+    REQUIRE(saves.reset(path));
+    save(1, false);
+    REQUIRE(successes.load() == 5);
+    REQUIRE(written.back() == 1);
+}
+
+TEST_CASE("A late save cannot replace a newer published revision even after the queue drained", "[platform][atomic-file]")
+{
+    scratch_folder folder {};
+    const auto path { folder.file(L"document.txt") };
+    REQUIRE(luil::replace_file_atomically(path, bytes_of("new"), { 20, false }).ok());
+    REQUIRE_FALSE(luil::replace_file_atomically(path, bytes_of("old"), { 19, true }).ok());
+    REQUIRE(read_text(path) == "new");
+    REQUIRE(luil::reset_file_save_revision(path));
 }
 
 TEST_CASE("A file is replaced whole and leaves no temporary file behind", "[platform]")

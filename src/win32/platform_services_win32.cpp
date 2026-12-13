@@ -1,5 +1,7 @@
 #include "luil/app/platform_services.h"
+#include "host/document_saves.h"
 
+#include "win32/atomic_file.h"
 #include "win32/command_line.h"
 #include "win32/instance_message.h"
 #include "win32/owned_handle.h"
@@ -14,6 +16,7 @@
 #include <shlobj.h>
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <filesystem>
 #include <limits>
@@ -128,50 +131,82 @@ namespace luil {
         }
     }
 
+    bool reset_file_save_revision(const std::u8string_view path)
+    {
+        return detail::file_writes().reset(path);
+    }
+
     platform_result replace_file_atomically(const std::u8string_view path, const std::span<const std::uint8_t> contents)
+    {
+        return replace_file_atomically(path, contents, {});
+    }
+
+    platform_result replace_file_atomically(const std::u8string_view path, const std::span<const std::uint8_t> contents, const file_save_options options)
+    {
+        return detail::file_writes().save(path, contents, options, [](const auto name, const auto bytes) {
+            return win32::replace_file(name, bytes, {});
+        });
+    }
+
+    platform_result win32::replace_file(const std::u8string_view path, const std::span<const std::uint8_t> contents, const file_operations& operations)
     {
         const std::optional<std::wstring> target { wide(path) };
         if (target.has_value() == false || target->empty())
             return failure(u8"The file path is empty or not valid UTF-8.");
-        const std::filesystem::path target_path { *target };
-        std::wstring temporary { *target };
-        temporary += L"." + std::to_wstring(GetCurrentProcessId()) + L".tmp";
+
+        // PID가 재사용되어 이전 파일이 남았어도, 이번 호출이 직접 만든 파일만 지운다.
+        static std::atomic<std::uint64_t> serial { 0 };
+        const std::wstring prefix { *target + L"." + std::to_wstring(GetCurrentProcessId()) + L"." };
+        struct pending_file
+        {
+            std::wstring name {};
+            bool owned { false };
+            ~pending_file()
+            {
+                if (owned)
+                    static_cast<void>(DeleteFileW(name.c_str()));
+            }
+        };
+        pending_file temporary {};
 
         {
-            // write-through라 쓰기가 디스크 캐시를 지나 내려간다. 다 쓴 뒤 한 번 더 내려 보낸다.
-            const owned_handle file { CreateFileW(temporary.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL | FILE_FLAG_WRITE_THROUGH, nullptr) };
-            if (file.valid() == false)
+            // 오류 글을 먼저 만들고, 이 범위를 벗어나 핸들이 닫힌 뒤에만 삭제한다.
+            owned_handle file {};
+            for (int attempt { 0 }; attempt < 128; ++attempt)
             {
-                if (GetLastError() == ERROR_PATH_NOT_FOUND)
+                temporary.name = prefix + std::to_wstring(serial.fetch_add(1, std::memory_order_relaxed)) + L".tmp";
+                file = owned_handle { CreateFileW(temporary.name.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL | FILE_FLAG_WRITE_THROUGH, nullptr) };
+                if (file.valid())
+                {
+                    temporary.owned = true;
+                    break;
+                }
+                const DWORD code { GetLastError() };
+                if (code == ERROR_FILE_EXISTS || code == ERROR_ALREADY_EXISTS)
+                    continue;
+                if (code == ERROR_PATH_NOT_FOUND)
                     return failure(u8"The folder of the file does not exist.");
-                return last_error(u8"Failed to create the temporary file");
+                return failure(make_hresult_error(u8"Failed to create the temporary file", HRESULT_FROM_WIN32(code)));
             }
+            if (file.valid() == false)
+                return failure(u8"Could not reserve a unique temporary file.");
             std::size_t written_total { 0 };
             while (written_total < contents.size())
             {
                 const DWORD chunk { static_cast<DWORD>(std::min<std::size_t>(contents.size() - written_total, 1u << 30u)) };
                 DWORD written { 0 };
-                if (WriteFile(file.get(), contents.data() + written_total, chunk, &written, nullptr) == FALSE || written == 0)
-                {
-                    platform_result result { last_error(u8"Failed to write the temporary file") };
-                    static_cast<void>(DeleteFileW(temporary.c_str()));
-                    return result;
-                }
+                if (operations.write(file.get(), contents.data() + written_total, chunk, &written, nullptr) == FALSE)
+                    return last_error(u8"Failed to write the temporary file");
+                if (written == 0)
+                    return failure(u8"Writing the temporary file made no progress.");
                 written_total += written;
             }
-            if (FlushFileBuffers(file.get()) == FALSE)
-            {
-                platform_result result { last_error(u8"Failed to flush the temporary file") };
-                static_cast<void>(DeleteFileW(temporary.c_str()));
-                return result;
-            }
+            if (operations.flush(file.get()) == FALSE)
+                return last_error(u8"Failed to flush the temporary file");
         }
-        if (MoveFileExW(temporary.c_str(), target->c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) == FALSE)
-        {
-            platform_result result { last_error(u8"Failed to replace the file") };
-            static_cast<void>(DeleteFileW(temporary.c_str()));
-            return result;
-        }
+        if (operations.replace(temporary.name.c_str(), target->c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) == FALSE)
+            return last_error(u8"Failed to replace the file");
+        temporary.owned = false;
         return success();
     }
 

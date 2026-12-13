@@ -11,6 +11,7 @@
 #include <chrono>
 #include <cstdlib>
 #include <filesystem>
+#include <fstream>
 #include <functional>
 #include <mutex>
 #include <optional>
@@ -21,11 +22,43 @@
 
 #include <mach-o/dyld.h>
 #include <pthread.h>
+#include <signal.h>
 #include <spawn.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
 extern char** environ;
+
+TEST_CASE("Async child processes are reaped without consuming synchronous exit codes", "[macos][platform][child]")
+{
+    const auto folder { std::filesystem::temp_directory_path() / ("luil-reap-" + std::to_string(::getpid())) };
+    REQUIRE(std::filesystem::create_directory(folder));
+    for (int index { 0 }; index < 8; ++index)
+    {
+        const auto path { folder / std::to_string(index) };
+        const std::vector<std::u8string> args { u8"-c", u8"echo $$ > \"$1\"", u8"sh", path.u8string() };
+        REQUIRE(luil::launch_program(u8"/bin/sh", args).ok());
+    }
+    const std::vector<std::u8string> args { u8"-c", u8"exit 23" };
+    REQUIRE(luil::launch_program(u8"/bin/sh", args, { .wait = true }).exit_code == 23);
+    const auto end { std::chrono::steady_clock::now() + std::chrono::seconds { 5 } };
+    for (int index { 0 }; index < 8; ++index)
+    {
+        const auto path { folder / std::to_string(index) };
+        bool reaped {};
+        while (std::chrono::steady_clock::now() < end && reaped == false)
+        {
+            std::this_thread::sleep_for(std::chrono::milliseconds { 10 });
+            pid_t pid {};
+            std::ifstream input { path };
+            if (input >> pid && pid > 0)
+                reaped = ::kill(pid, 0) < 0 && errno == ESRCH;
+        }
+        CHECK(reaped);
+        std::filesystem::remove(path);
+    }
+    std::filesystem::remove(folder);
+}
 
 // 단일 인스턴스와 인자 넘기기의 macOS 쪽을 실제 잠금과 Unix 소켓으로 본다 (single-instance-args-design.md).
 // Windows의 platform_services_tests.cpp가 숨은 창으로 보는 경우를 첫째 객체의 받는 자리로 본다.
