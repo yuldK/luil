@@ -215,6 +215,7 @@ G4~G7은 이 노드와 닿지 않는다. 오류 글은 `platform_result`처럼 �
 - `inotify_init1(IN_NONBLOCK | IN_CLOEXEC)`과 정지용 `eventfd`를 `poll` 하나로 기다린다. 시한은 가장 가까운 묶음 시각이다. JNI도 Java도 쓰지 않는다. 감시 thread는 JVM에 붙지 않는다. Java 0줄 방침([android-port-plan.md](android-port-plan.md))과 부딪칠 것이 없다.
 - 거는 표시는 `IN_CREATE | IN_DELETE | IN_MODIFY | IN_CLOSE_WRITE | IN_MOVED_FROM | IN_MOVED_TO | IN_DELETE_SELF | IN_MOVE_SELF | IN_ONLYDIR`이다. 뿌리의 `IN_DELETE_SELF`·`IN_MOVE_SELF`·`IN_IGNORED`·`IN_UNMOUNT`는 `lost`다.
 - `subtree`는 폴더마다 watch를 건다. 새 폴더(`IN_CREATE | IN_ISDIR`, 들어온 `IN_MOVED_TO | IN_ISDIR`)는 watch를 먼저 걸고 그 안을 훑어 이미 있는 항목을 created로 낸다. watch를 걸기 전에 생긴 파일이 이렇게 잡히고, 겹친 것은 created+created로 합쳐진다. 안에서 옮긴 폴더는 watch 표의 경로를 고친다. 밖으로 나간 폴더는 그 아래 watch를 푼다. 같은 읽기 안에 `IN_MOVED_TO` 짝이 오지 않은 폴더가 밖으로 나간 것이다.
+- 생성 직후 이름이 바뀌어 처음 경로에 감시가 없을 수 있다. 이때는 이름 변경 쌍이 있어도 목적지에 새로 걸고 하위 폴더를 훑는다. `IN_Q_OVERFLOW`가 오면 이전 경로와 보류한 이름 변경 쌍을 버리고 살아 있는 모든 감시를 뿌리부터 다시 건다. 앱에는 `rescan`을 알리고 복구에 실패한 감시는 `lost`로 마친다.
 - 한 감시자 안에서 두 감시가 같은 폴더를 걸면 inotify는 같은 wd를 준다. wd마다 그것을 쓰는 감시를 세고 마지막 감시가 놓을 때만 푼다. 같은 폴더의 파일 둘을 `file`로 따로 거는 것이 흔한 모양이다.
 - watch 수가 `max_user_watches`를 넘으면(`ENOSPC`) `add`는 빈 표와 오류다. 이미 선 `subtree`가 새 폴더에서 넘으면 그 감시는 `lost`다. 일부만 보는 감시를 조용히 두지 않는다.
 - 앱 전용 저장소는 보장한다. 경로는 `android_app::activity->internalDataPath`(`GameActivity`)이고 `run_application`이 `set_files_directory`에 주는 값과 같다. 비공개 `android::files_directory()`는 앱이 부를 수 없고, 공개 접근자는 범위 밖이다. 앱은 자기 `android_main`이 받은 `android_app`에서 읽는다.
@@ -270,7 +271,7 @@ G4~G7은 이 노드와 닿지 않는다. 오류 글은 `platform_result`처럼 �
 - `tests/file_watcher_tests.cpp`(실제 폴더, [platform_services_tests.cpp](../tests/platform_services_tests.cpp)의 `scratch_folder` 관용구): 생성·수정·삭제·이름 바꿈, `subtree`의 하위 폴더 파일과 새로 만든 폴더 안의 파일, `file` 감시가 임시 파일 저장을 한 항목으로 받는지, `replace_file_atomically`로 쓴 파일, 감시 폴더 삭제의 `lost`, `remove`의 끝 묶음, 두 감시자 동시, 변경 없을 때와 폭주 중의 `stop`이 예산 안에 끝나는지, `stop` 뒤 `deliver`가 없는지, `deliver`가 거짓을 답한 뒤 다시 오는지.
   - Windows는 `luil_tests`다. 작은 버퍼를 test 손잡이로 주어 넘침을 일으켜 rescan을 본다.
   - macOS는 `luil_macos_platform_tests`다. `replace_file_atomically`도 본다. 넘침 test는 손잡이가 없어 빠지고, 대신 쌓인 표지 아래에서 만듦·이름 바꿈 뒤의 고침과 지우고 다시 만듦이 modified로 오는지 본다.
-  - Android는 `file_watcher_android.cpp`가 JVM이 필요 없어 `android_input.cpp`처럼 `luil_core_tests`에 소스를 넣어 기기 셸(`cmake/android/adb_run.cmake`)에서 돈다. 넘침은 감시 thread를 `deliver` 안에 묶어 둔 채 `max_queued_events`보다 많은 이벤트가 나도록 파일을 만들어 본다. `replace_file_atomically`는 `luil` 쪽이라 그 경우만 Windows에서 본다.
+  - Android는 `file_watcher_android.cpp`가 JVM이 필요 없어 `android_input.cpp`처럼 `luil_core_tests`에 소스를 넣어 기기 셸(`cmake/android/adb_run.cmake`)에서 돈다. 감시 thread가 `deliver`에 머무는 동안 폴더를 만들어 즉시 개명한 뒤 새 이름 아래의 변경을 확인한다. 넘침도 같은 방식으로 `max_queued_events`보다 많은 이벤트를 쌓고 만든 하위 폴더에 `rescan` 뒤 새 파일을 써서 확인한다. `replace_file_atomically`는 `luil` 쪽이라 그 경우만 Windows에서 본다.
 - 데스크톱 데모: `examples/demo/files_page.cpp`에 임시 폴더 하나를 감시하는 구역을 둔다. "파일 만들기"·"고치기"·"지우기"·"이름 바꾸기" 단추와 마지막 묶음을 그린 label(`변경: created a.txt` 같은 글, rescan·끝 표시 포함)이 있어 UIA로 되읽는다.
   - 감시자는 `files_page`가 쥔다. `deliver`는 `post_app_message_ticketed`로 보내야 하므로 host가 필요하다. `demo_main.cpp`의 `bind_host`가 `files_.bind_host(host)`로 host 포인터를 원자적 손잡이로 넘긴다.
   - 감시자는 감시 구역의 단추를 처음 누를 때 logic thread에서 세우고 `%TEMP%/luil-demo-watch-<pid>`를 `folder`로 건다. 파일을 바꾸기 전에 건다. 한 frame만 그리는 smoke 모드에서는 thread가 서지 않는다. 폴더는 페이지가 없어질 때 지운다.

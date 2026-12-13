@@ -602,6 +602,34 @@ TEST_CASE("Stop ends within the budget when idle and during a burst", "[file_wat
     REQUIRE(took < 1500ms);
 }
 
+#if defined(__ANDROID__)
+TEST_CASE("A subtree gains a watch when a new directory is renamed before delivery", "[file_watch][platform]")
+{
+    const scratch_folder folder {};
+    recorder sink {};
+    luil::file_watcher_config config { test_config(sink) };
+    const auto deliver { config.deliver };
+    std::atomic<bool> first { true };
+    // 감시 thread의 콜백 안에서 두 작업을 모두 마쳐 CREATE 처리 시점에 tmp가 없게 한다.
+    config.deliver = [&](file_change_batch batch) {
+        if (first.exchange(false))
+        {
+            std::filesystem::create_directories(folder.file(u8"tmp/sub"));
+            std::filesystem::rename(folder.file(u8"tmp"), folder.file(u8"final"));
+            write_file(folder.file(u8"ready.txt"), "ready");
+        }
+        return deliver(std::move(batch));
+    };
+    const auto watcher { make_watcher(std::move(config)) };
+    static_cast<void>(add(*watcher, folder.text(), luil::file_watch_scope::subtree));
+    write_file(folder.file(u8"trigger.txt"), "trigger");
+    REQUIRE(sink.wait_change(change(file_change_kind::created, u8"ready.txt")));
+    write_file(folder.file(u8"final/sub/later.txt"), "later");
+    REQUIRE(sink.wait_change(change(file_change_kind::created, u8"final/sub/later.txt")));
+    watcher->stop();
+}
+#endif
+
 // FSEvents는 이벤트를 버리게 할 손잡이가 없다. fseventsd가 사용자 공간에서 쌓아 두어 test 크기의 폭주로는 넘치지 않는다.
 //  - macOS의 넘침(`MustScanSubDirs`·`UserDropped`·`KernelDropped`)은 rescan으로 옮기는 줄만 있고 사람이 확인한다.
 #if defined(_WIN32) || defined(__ANDROID__)
@@ -633,12 +661,12 @@ TEST_CASE("An OS overflow becomes a rescan", "[file_watch][platform]")
             std::unique_lock lock { gate_mutex };
             held = true;
             gate.notify_all();
-            gate.wait(lock, [&open] { return open; });
+            gate.wait_for(lock, 60s, [&open] { return open; });
         }
         return inner(std::move(batch));
     };
     const auto watcher { make_watcher(std::move(config)) };
-    static_cast<void>(add(*watcher, folder.text(), luil::file_watch_scope::folder));
+    static_cast<void>(add(*watcher, folder.text(), luil::file_watch_scope::subtree));
     write_file(folder.file(u8"first.txt"), "x");
     {
         std::unique_lock lock { gate_mutex };
@@ -647,6 +675,8 @@ TEST_CASE("An OS overflow becomes a rescan", "[file_watch][platform]")
     // 파일 하나가 만들기·쓰기 닫기 두 이벤트다.
     for (std::size_t index { 0 }; index < queue_limit / 2 + 64; ++index)
         write_file(folder.file(u8"f" + number(index)), "");
+    std::error_code creation_error {};
+    std::filesystem::create_directories(folder.file(u8"missed/sub"), creation_error);
     {
         const std::lock_guard lock { gate_mutex };
         open = true;
@@ -657,6 +687,11 @@ TEST_CASE("An OS overflow becomes a rescan", "[file_watch][platform]")
         return std::any_of(batches.begin(), batches.end(), [](const file_change_batch& batch) { return batch.rescan; });
     };
     REQUIRE(sink.wait(rescan, 10s));
+#if defined(__ANDROID__)
+    REQUIRE_FALSE(creation_error);
+    write_file(folder.file(u8"missed/sub/later.txt"), "later");
+    REQUIRE(sink.wait_change(change(file_change_kind::created, u8"missed/sub/later.txt")));
+#endif
     watcher->stop();
 }
 #endif

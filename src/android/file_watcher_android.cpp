@@ -193,10 +193,25 @@ namespace luil {
 
         DIR* const directory { ::opendir(full.c_str()) };
         if (directory == nullptr)
-            return true;
-        std::vector<std::string> children {};
-        while (const dirent* const entry { ::readdir(directory) })
         {
+            if (relative.empty() == false && (errno == ENOENT || errno == ENOTDIR))
+                return true;
+            error = android::make_errno_error(u8"Failed to enumerate the watched folder");
+            return false;
+        }
+        std::vector<std::string> children {};
+        for (;;)
+        {
+            errno = 0;
+            const dirent* const entry { ::readdir(directory) };
+            if (entry == nullptr)
+            {
+                if (errno == 0)
+                    break;
+                error = android::make_errno_error(u8"Failed to read the watched folder");
+                ::closedir(directory);
+                return false;
+            }
             const std::string_view name { entry->d_name };
             if (name == "." || name == "..")
                 continue;
@@ -328,13 +343,25 @@ namespace luil {
 
     void file_watcher::engine::handle(const inotify_event& event, const clock::time_point now)
     {
-        // 큐가 넘쳤다. 어느 감시의 것이 빠졌는지 모르므로 모두 다시 훑게 한다.
+        // 큐가 넘치면 폴더를 만들거나 옮긴 알림도 빠진다. 사용자에게 다시 읽으라고 알리기 전에
+        // 같은 wd를 쓰는 감시까지 모두 놓고 현재 경로로 다시 건다. 이전 cookie도 함께 버린다.
         if ((event.mask & IN_Q_OVERFLOW) != 0)
         {
             for (auto& [ticket, target] : watches)
             {
                 static_cast<void>(ticket);
+                if (target->batch.ending() == false)
+                    release(*target);
+            }
+            for (auto& [ticket, target] : watches)
+            {
+                static_cast<void>(ticket);
+                if (target->batch.ending())
+                    continue;
                 target->batch.overflow(now);
+                std::u8string error {};
+                if (watch_folder(*target, {}, false, now, error) == false)
+                    lose(*target, std::move(error), now);
             }
             return;
         }
@@ -407,13 +434,16 @@ namespace luil {
                 const auto pair { std::find_if(target->moved.begin(), target->moved.end(), [&event](const watch::moved_folder& each) { return each.cookie == event.cookie; }) };
                 if (pair != target->moved.end())
                 {
-                    // 안에서 옮긴 폴더다. watch는 그대로 따라가므로 표의 경로만 고친다.
+                    // 안에서 옮긴 폴더다. watch가 걸려 있으면 그대로 따라가므로 표의 경로만 고친다.
                     //  - 아직 짝을 기다리는 그 아래의 나간 폴더도 같이 고친다. 읽기 끝에서 새 경로로 풀어야 한다.
                     const std::string from { pair->path };
                     target->moved.erase(pair);
+                    bool watched { false };
                     for (auto& [wd, folder_path] : target->folders)
                     {
                         static_cast<void>(wd);
+                        if (folder_path == from)
+                            watched = true;
                         if (below(folder_path, from))
                             folder_path = path + folder_path.substr(from.size());
                     }
@@ -422,6 +452,9 @@ namespace luil {
                         if (below(waiting.path, from))
                             waiting.path = path + waiting.path.substr(from.size());
                     }
+                    // CREATE를 처리하기 전에 이미 개명됐다면 원래 이름에는 감시를 걸 수 없었다.
+                    if (watched == false && watch_folder(*target, path, true, now, error) == false)
+                        lose(*target, std::move(error), now);
                 }
                 else if (watch_folder(*target, path, true, now, error) == false)
                     lose(*target, std::move(error), now);
