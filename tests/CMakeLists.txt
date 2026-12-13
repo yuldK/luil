@@ -319,6 +319,7 @@ if(LUIL_PLATFORM STREQUAL "android")
             android_notification_icon_tests.cpp)
     # 시스템 색·대비·막대·햅틱·권한, 앱 context 잡기, 클립보드, 주소 열기, 비밀 저장소, HTTP client의 JNI 흐름도 가짜 JNIEnv로 잠근다. 틀을 여는 첫 호출부터 지점마다 실패를 친다
     # (android_jni_order_tests.cpp). 자리 전체의 검사 순서는 호스트의 luil_jni_order가 본다. HTTP의 진짜 전송은 아래 luil_net_tests가 JVM 안에서 잰다.
+    target_compile_definitions(luil_core_tests PRIVATE LUIL_TESTS_ANDROID_WEBSOCKET=1)
     target_sources(luil_core_tests
         PRIVATE
             "${LUIL_SOURCE_DIRECTORY}/android/android_clipboard.cpp"
@@ -330,6 +331,7 @@ if(LUIL_PLATFORM STREQUAL "android")
             "${LUIL_SOURCE_DIRECTORY}/luil/url_scheme.cpp"
             "${LUIL_SOURCE_DIRECTORY}/net/android/android_http_client.cpp"
             "${LUIL_SOURCE_DIRECTORY}/net/android/android_text_transcode.cpp"
+            "${LUIL_SOURCE_DIRECTORY}/net/android/websocket_transport.cpp"
             "${LUIL_SOURCE_DIRECTORY}/net/http_body.cpp"
             "${LUIL_SOURCE_DIRECTORY}/net/http_media_type.cpp"
             "${LUIL_SOURCE_DIRECTORY}/net/http_message.cpp"
@@ -417,18 +419,23 @@ if(LUIL_PLATFORM STREQUAL "android")
 
     set(luil_jvm_runner_directory "${CMAKE_CURRENT_BINARY_DIR}/jvm_test_main")
     set(luil_jvm_runner_dex "${luil_jvm_runner_directory}/classes.dex")
+    set(luil_web_post_sources
+        "${LUIL_SOURCE_DIRECTORY}/android/java/io/github/yuldk/luil/LuilWebPosts.java"
+        "${CMAKE_CURRENT_SOURCE_DIR}/android/LuilWebPostsTest.java")
     add_custom_command(
         OUTPUT "${luil_jvm_runner_dex}"
         COMMAND "${CMAKE_COMMAND}" -E make_directory "${luil_jvm_runner_directory}/classes"
         COMMAND "${LUIL_JAVAC_EXECUTABLE}" -encoding UTF-8 --release 8 -nowarn
-            -d "${luil_jvm_runner_directory}/classes" "${CMAKE_CURRENT_SOURCE_DIR}/android/JvmTestMain.java"
+            -d "${luil_jvm_runner_directory}/classes" "${CMAKE_CURRENT_SOURCE_DIR}/android/JvmTestMain.java" ${luil_web_post_sources}
         COMMAND "${LUIL_JAVA_EXECUTABLE}" -cp "${luil_d8_jar}" com.android.tools.r8.D8
             --min-api 26 --lib "${luil_android_jar}" --output "${luil_jvm_runner_directory}"
             "${luil_jvm_runner_directory}/classes/luil/testing/JvmTestMain.class"
-        DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/android/JvmTestMain.java"
+        DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/android/JvmTestMain.java" ${luil_web_post_sources}
         COMMENT "Building the JVM test entry point"
         VERBATIM)
     add_custom_target(luil_jvm_test_main DEPENDS "${luil_jvm_runner_dex}")
+    add_test(NAME luil_android_web_posts
+        COMMAND "${LUIL_JAVA_EXECUTABLE}" -cp "${luil_jvm_runner_directory}/classes" io.github.yuldk.luil.LuilWebPostsTest)
     add_dependencies(luil_net_tests luil_jvm_test_main)
     set_target_properties(luil_net_tests PROPERTIES
         CROSSCOMPILING_EMULATOR
@@ -454,8 +461,10 @@ if(LUIL_PLATFORM STREQUAL "android")
             "${LUIL_SOURCE_DIRECTORY}/net/smb_client_libsmb2.cpp"
             "${LUIL_SOURCE_DIRECTORY}/net/smb_pool.cpp"
             "${LUIL_SOURCE_DIRECTORY}/net/smb_rules.cpp"
+            "${LUIL_SOURCE_DIRECTORY}/net/socket_no_sigpipe.cpp"
             mdns_query_tests.cpp
-            smb_client_tests.cpp)
+            smb_client_tests.cpp
+            socket_no_sigpipe_tests.cpp)
         target_include_directories(luil_smb_tests
             PRIVATE
                 "${LUIL_SOURCE_DIRECTORY}"
@@ -996,6 +1005,11 @@ add_test(NAME luil_jni_order
     COMMAND "${CMAKE_COMMAND}"
         "-DSOURCE_DIRECTORY=${LUIL_SOURCE_DIRECTORY}"
         -P "${LUIL_CMAKE_DIRECTORY}/verify_jni_order.cmake")
+add_test(NAME luil_jni_order_check
+    COMMAND "${CMAKE_COMMAND}"
+        "-DCMAKE_DIRECTORY=${LUIL_CMAKE_DIRECTORY}"
+        "-DBINARY_DIR=${PROJECT_BINARY_DIR}"
+        -P "${CMAKE_CURRENT_SOURCE_DIR}/jni_order_check_tests.cmake")
 
 # PowerShell은 script가 돌 때 PATH에서 찾는다 (run_style_check.cmake에 이유가 있다).
 add_test(NAME luil_source_style

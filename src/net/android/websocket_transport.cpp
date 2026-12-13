@@ -39,28 +39,52 @@ namespace luil::net {
                     if (context == nullptr)
                         return fail(error);
                     const auto context_class { env->GetObjectClass(context) };
+                    if (android::jni_failed(*env) || context_class == nullptr)
+                        return fail(error);
                     const auto loader_method { env->GetMethodID(context_class, "getClassLoader", "()Ljava/lang/ClassLoader;") };
+                    if (android::jni_failed(*env) || loader_method == nullptr)
+                        return fail(error);
                     const auto loader { env->CallObjectMethod(context, loader_method) };
+                    if (android::jni_failed(*env) || loader == nullptr)
+                        return fail(error);
                     const auto loader_class { env->FindClass("java/lang/ClassLoader") };
+                    if (android::jni_failed(*env) || loader_class == nullptr)
+                        return fail(error);
                     const auto load { env->GetMethodID(loader_class, "loadClass", "(Ljava/lang/String;)Ljava/lang/Class;") };
+                    if (android::jni_failed(*env) || load == nullptr)
+                        return fail(error);
                     const auto name { env->NewStringUTF("io.github.yuldk.luil.WebSocketTransport") };
+                    if (android::jni_failed(*env) || name == nullptr)
+                        return fail(error);
                     const auto local { env->CallObjectMethod(loader, load, name) };
                     if (android::jni_failed(*env) || local == nullptr)
                         return fail(error);
                     class_ = static_cast<jclass>(env->NewGlobalRef(local));
+                    if (android::jni_failed(*env) || class_ == nullptr)
+                        return fail(error);
                     const auto constructor { env->GetMethodID(class_, "<init>", "()V") };
+                    if (android::jni_failed(*env) || constructor == nullptr)
+                        return fail(error);
                     open_ = env->GetMethodID(class_, "open", "(Ljava/lang/String;II)V");
+                    if (android::jni_failed(*env) || open_ == nullptr)
+                        return fail(error);
                     receive_ = env->GetMethodID(class_, "receive", "()[B");
+                    if (android::jni_failed(*env) || receive_ == nullptr)
+                        return fail(error);
                     send_ = env->GetMethodID(class_, "send", "([BZ)V");
+                    if (android::jni_failed(*env) || send_ == nullptr)
+                        return fail(error);
                     close_ = env->GetMethodID(class_, "close", "(I[B)V");
+                    if (android::jni_failed(*env) || close_ == nullptr)
+                        return fail(error);
                     shutdown_ = env->GetMethodID(class_, "shutdown", "()V");
-                    if (android::jni_failed(*env) || constructor == nullptr || open_ == nullptr || receive_ == nullptr || send_ == nullptr || close_ == nullptr || shutdown_ == nullptr)
+                    if (android::jni_failed(*env) || shutdown_ == nullptr)
                         return fail(error);
                     const auto object { env->NewObject(class_, constructor) };
                     if (android::jni_failed(*env) || object == nullptr)
                         return fail(error);
                     object_ = env->NewGlobalRef(object);
-                    if (object_ == nullptr)
+                    if (android::jni_failed(*env) || object_ == nullptr)
                         return fail(error);
                 }
                 // URL은 URI 규칙대로 ASCII-escape한 값이다. Modified UTF-8의 보충 평면 차이를 피한다.
@@ -68,6 +92,8 @@ namespace luil::net {
                     if (character >= 128)
                         return fail(error);
                 const auto url { env->NewStringUTF(reinterpret_cast<const char*>(request.url.c_str())) };
+                if (android::jni_failed(*env) || url == nullptr)
+                    return fail(error);
                 env->CallVoidMethod(object_, open_, url, static_cast<jint>(request.connect_timeout.count()), static_cast<jint>(limit));
                 if (android::jni_failed(*env))
                     return fail(error);
@@ -87,14 +113,28 @@ namespace luil::net {
                 if (android::jni_failed(*env) || data == nullptr)
                     return fail(error);
                 const auto length { env->GetArrayLength(data) };
-                if (length < 1 || static_cast<std::size_t>(length - 1) > limit)
+                if (android::jni_failed(*env) || length < 1)
                     return fail(error);
                 jbyte kind {};
                 env->GetByteArrayRegion(data, 0, 1, &kind);
-                packet.bytes.resize(static_cast<std::size_t>(length - 1));
-                env->GetByteArrayRegion(data, 1, length - 1, reinterpret_cast<jbyte*>(packet.bytes.data()));
                 if (android::jni_failed(*env))
                     return fail(error);
+                // 종료 코드는 두 바이트다. 데이터가 한도까지 찼어도 종료 프레임은 별도로 받는다.
+                const auto size { static_cast<std::size_t>(length - 1) };
+                if (kind == 8)
+                {
+                    if (size == 1 || size > 125)
+                        return fail(error);
+                }
+                else if ((kind != 1 && kind != 2) || size > limit)
+                    return fail(error);
+                packet.bytes.resize(size);
+                if (size != 0)
+                {
+                    env->GetByteArrayRegion(data, 1, length - 1, reinterpret_cast<jbyte*>(packet.bytes.data()));
+                    if (android::jni_failed(*env))
+                        return fail(error);
+                }
                 packet.text = kind == 1;
                 packet.closed = kind == 8;
                 if (packet.closed)
@@ -139,11 +179,14 @@ namespace luil::net {
                 if (frame.pushed() == false)
                     return fail(error);
                 const auto data { env->NewByteArray(static_cast<jsize>(bytes.size())) };
-                if (data == nullptr || android::jni_failed(*env))
+                if (android::jni_failed(*env) || data == nullptr)
                     return fail(error);
-                env->SetByteArrayRegion(data, 0, static_cast<jsize>(bytes.size()), reinterpret_cast<const jbyte*>(bytes.data()));
-                if (android::jni_failed(*env))
-                    return fail(error);
+                if (bytes.empty() == false)
+                {
+                    env->SetByteArrayRegion(data, 0, static_cast<jsize>(bytes.size()), reinterpret_cast<const jbyte*>(bytes.data()));
+                    if (android::jni_failed(*env))
+                        return fail(error);
+                }
                 if (kind <= 2)
                     env->CallVoidMethod(object_, send_, data, static_cast<jboolean>(kind == 1));
                 else
@@ -167,7 +210,12 @@ namespace luil::net {
         };
     }
 
+#if defined(LUIL_TESTS_ANDROID_WEBSOCKET)
+    // 공통 클라이언트의 전송 대역과 같은 시험 파일에 연결한다.
+    std::unique_ptr<websocket_transport> make_android_websocket_transport()
+#else
     std::unique_ptr<websocket_transport> make_websocket_transport()
+#endif
     {
         return std::make_unique<android_websocket>();
     }
