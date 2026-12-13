@@ -180,6 +180,7 @@ namespace luil {
         // 복사·잘라내기·붙여넣기 키를 칸이 쓰지 않고 `key_handler`로 넘긴다 (`text_area_config::clipboard_keys_to_parent`).
         //  - 서식 칸이 서식째 주고받으려고 세운다 (docs/rich-edit-exchange-design.md). 암호 칸에는 뜻이 없다.
         bool clipboard_keys_to_parent { false };
+        std::uint64_t edit_revision {};
     };
 
     // 포인터 자리에 놓을 caret이다. `upstream`이면 그 offset의 앞 글자 쪽(넘겨 접은 윗줄의 끝)에 붙는다.
@@ -1255,6 +1256,8 @@ namespace luil {
         // tree 게시 후에는 호출하지 않는다.
         void set_bounds(const rect_f& bounds) noexcept;
         void set_enabled(bool value) noexcept;
+        // 복합 컨트롤의 배치 때 전달한다. 부모가 다시 켜져도 자식 고유의 잠금은 풀지 않는다.
+        void set_parent_enabled(bool value) noexcept;
         void set_visible(bool value) noexcept;
         // 후보 popup처럼 입력 칸의 논리 초점을 유지하는 표면에 쓴다.
         void set_preserve_pointer_focus(bool preserve) noexcept
@@ -1424,6 +1427,8 @@ namespace luil {
         // 창 좌표 (x, y)에 놓을 caret이다 — offset과, 넘겨 접은 자리면 어느 줄에 붙는가다.
         // 기본 구현은 offset_at_point를 감싸 언제나 아랫줄 쪽(`upstream == false`)이다.
         [[nodiscard]] virtual std::optional<text_caret_position> caret_at_point(float x, float y, const text_measurer& measurer) const;
+        // 표시된 줄의 글자 순서가 원문과 다를 때만 화살표의 도착점을 직접 답한다.
+        [[nodiscard]] virtual std::optional<text_caret_position> visual_caret_step(bool right, bool extend) const;
         // 텍스트 박스만 구현한다.
         // 글과 선택 범위를 그대로 내준다.
         [[nodiscard]] virtual std::optional<text_input_snapshot> text_input() const;
@@ -1511,6 +1516,7 @@ namespace luil {
         ui_element_id id_ {};
         rect_f bounds_ {};
         bool enabled_ { true };
+        bool parent_enabled_ { true };
         bool visible_ { true };
         bool arranged_ { false };
         std::u8string tooltip_ {};

@@ -32,6 +32,8 @@ namespace luil {
                 if (config_.matches ? config_.matches(item, query) : (answered || item.label.find(query) != std::u8string::npos))
                     visible_items_.push_back(item);
         auto input { config_.input };
+        if (config_.validation_message.empty() == false)
+            input.accessible_error = config_.validation_message;
         input.navigation_keys_to_parent = config_.open;
         if (input.clear == nullptr && config_.set_open)
         {
@@ -78,7 +80,7 @@ namespace luil {
 
     std::optional<std::vector<input_action>> combo_box_element::on_key(const key_pressed_event& event) const
     {
-        if (value_.composing || event.shortcut_modifier_down())
+        if (enabled() == false || value_.composing || event.shortcut_modifier_down())
             return std::nullopt;
         if (event.key == key_code::escape)
         {
@@ -131,7 +133,9 @@ namespace luil {
         }
         if (event.key != key_code::enter)
             return std::nullopt;
-        if (config_.open && items != nullptr)
+        const auto& suggestions { config_.suggestions };
+        const bool manual { suggestions.query == value_.displayed_text() && suggestions.manual_highlight == config_.highlighted };
+        if (config_.open && items != nullptr && (config_.allow_custom || suggestions.loading == false || manual))
             for (const auto& item : *items)
                 if (item.enabled && item.key == config_.highlighted && config_.select)
                     return std::vector<input_action> { config_.select(item.key) };
@@ -158,9 +162,9 @@ namespace luil {
         popup.x = bounds().x / scale_;
         popup.y = (input_->bounds().y + input_->bounds().height) / scale_;
         popup.width = bounds().width / scale_;
-        popup.height = config_.open ? config_.popup_height : 0.0f;
+        popup.height = config_.open && enabled() ? config_.popup_height : 0.0f;
         popup.dismiss = [close = config_.set_open](popup_dismiss_reason) { return close ? close(false) : input_action {}; };
-        if (config_.open == false)
+        if (config_.open == false || enabled() == false)
             return popup;
         auto root { std::make_unique<stack_element>(ui_element_id { ui_element_kind::none, popup.id }, stack_config {}) };
         if (config_.suggestions.loading)
@@ -185,6 +189,7 @@ namespace luil {
         set_bounds(context.slot);
         scale_ = context.scale > 0.0f ? context.scale : 1.0f;
         const float validation { validation_ != nullptr ? 20.0f * scale_ : 0.0f };
+        input_->set_parent_enabled(enabled());
         input_->arrange(context.for_child({ context.slot.x, context.slot.y, context.slot.width, std::max(0.0f, context.slot.height - validation) }));
         if (validation_ != nullptr)
             validation_->arrange(context.for_child({ context.slot.x, context.slot.y + context.slot.height - validation, context.slot.width, validation }));
@@ -199,10 +204,11 @@ namespace luil {
     {
         auto info { input_->accessibility() };
         info.role = access_role::combo_box;
+        info.mirrors_error = true;
         // 이름은 안쪽 칸의 것(placeholder)이다. 비었으면 콤보에 단 이름(`set_access_name` 등)으로 물러선다.
         if (info.name.empty())
             info.name = access_name();
-        info.expanded = config_.open;
+        info.expanded = config_.open && enabled();
         return info;
     }
 
@@ -213,7 +219,7 @@ namespace luil {
 
     std::optional<std::vector<input_action>> combo_box_element::access_actions(const access_request& request) const
     {
-        if ((request.command == access_command::expand || request.command == access_command::collapse) && config_.set_open)
+        if (enabled() && (request.command == access_command::expand || request.command == access_command::collapse) && config_.set_open)
             return std::vector<input_action> { config_.set_open(request.command == access_command::expand) };
         return ui_element::access_actions(request);
     }

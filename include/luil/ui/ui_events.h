@@ -612,9 +612,20 @@ namespace luil {
 
     // 초점을 가진 텍스트 박스의 선택 글을 클립보드에 넣는다.
     // 글은 입력 thread가 tree에서 읽어 담고, 실제 클립보드 접근은 UI thread의 몫이다.
+    struct text_cut_snapshot
+    {
+        text_input_target target {};
+        std::uint64_t request_id {};
+        std::uint64_t revision {};
+        std::size_t caret {};
+        std::size_t anchor {};
+        std::u8string original {};
+    };
+
     struct clipboard_copy_request
     {
         std::u8string text {};
+        std::shared_ptr<const text_cut_snapshot> cut {};
 
         [[nodiscard]] bool operator==(const clipboard_copy_request&) const noexcept = default;
     };

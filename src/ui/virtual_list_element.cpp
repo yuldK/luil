@@ -664,10 +664,13 @@ namespace luil {
                 return std::vector<input_action> { config_.set_expanded(item.key, true) };
             if (item.expansion != list_expansion::expanded)
                 return std::nullopt;
-            // 펼친 가지의 첫 자식이다. 자식이 없는 펼친 가지(빈 폴더)에서는 키만 삼킨다 — 가지 위의 →가 표를 가로로
-            // 흘리면 같은 키가 줄마다 다른 일을 한다.
-            if (index + 1u < model().size() && model()[index + 1u].depth > item.depth && moves_cursor())
-                return move_cursor(index + 1u, {});
+            // 로딩 행과 비활성 가지의 손자에는 서지 않는다. 첫 활성 직계 자식이 없으면 키만 삼킨다.
+            if (moves_cursor())
+            {
+                for (std::size_t child { index + 1u }; child < model().size() && model()[child].depth > item.depth; ++child)
+                    if (model()[child].depth == item.depth + 1 && model()[child].enabled)
+                        return move_cursor(child, {});
+            }
             return std::vector<input_action> {};
         }
         if (item.expansion == list_expansion::expanded)

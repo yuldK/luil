@@ -8,6 +8,7 @@
 #include "ui/access_key.h"
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cmath>
 #include <cstdint>
@@ -1178,6 +1179,13 @@ namespace luil {
 
     void apply_text_edit(text::text_edit_state& state, const text_edit_request& request, const text_insert_filter& filter)
     {
+        if (const auto& cut { request.cut }; cut != nullptr)
+        {
+            if (request.command != text::text_edit_command::cut || cut->target != request.target
+                || state.edit_revision != cut->revision || state.text != cut->original
+                || state.caret != cut->caret || state.anchor != cut->anchor)
+                return;
+        }
         if (request.sequence != 0)
             state.applied_sequence = request.sequence;
         // affinity는 caret 놓기만 세운다. 글을 바꾸거나 caret을 글자·낱말로 옮기면 그 자리는 윗줄 끝이 아니다.
@@ -1237,6 +1245,13 @@ namespace luil {
             text::text_edit_set_text(state, {}, false);
             return;
         case text::text_edit_command::replace_all:
+            if (const auto* const mapping { filter.target<text_selection_filter>() }; mapping != nullptr)
+            {
+                const auto result { mapping->transform(request.text, request.offset, request.anchor.value_or(request.offset)) };
+                text::text_edit_replace_all(state, result.text, result.caret);
+                state.anchor = text::text_edit_clamp_offset(state.text, result.anchor);
+                return;
+            }
             text::text_edit_replace_all(state, filtered(request.text), request.offset);
             if (request.anchor.has_value())
                 state.anchor = text::text_edit_clamp_offset(state.text, *request.anchor);
@@ -1256,6 +1271,7 @@ namespace luil {
         view.anchor = state.anchor;
         view.caret_upstream = state.caret_upstream;
         view.applied_sequence = state.applied_sequence;
+        view.edit_revision = state.edit_revision;
         if (composition.has_value() == false || composition->target != target)
             return view;
 
@@ -3395,6 +3411,31 @@ namespace luil {
         return element != nullptr ? element->text_input() : std::nullopt;
     }
 
+    clipboard_copy_request copy_text_selection(const text_input_target target, const text_input_snapshot& value, const bool erase)
+    {
+        const auto begin { std::min(value.caret, value.anchor) };
+        const auto end { std::max(value.caret, value.anchor) };
+        if (value.secret || begin == end || end > value.text.size())
+            return {};
+        clipboard_copy_request copy { std::u8string { value.text.substr(begin, end - begin) } };
+        if (erase && value.read_only == false && value.composing == false)
+        {
+            static std::atomic<std::uint64_t> next { 1 };
+            copy.cut = std::make_shared<const text_cut_snapshot>(text_cut_snapshot {
+                target, next.fetch_add(1, std::memory_order_relaxed), value.edit_revision
+                , value.caret, value.anchor, std::u8string { value.text }
+            });
+        }
+        return copy;
+    }
+
+    std::optional<text_edit_request> complete_text_copy(const clipboard_copy_request& copy, const bool success)
+    {
+        if (success == false || copy.cut == nullptr)
+            return std::nullopt;
+        return text_edit_request { .target = copy.cut->target, .command = text::text_edit_command::cut, .cut = copy.cut };
+    }
+
     std::vector<input_action> interaction_controller::copy_focused_selection(const text_input_target target, const bool erase) const
     {
         // 선택이 없으면 아무 일도 하지 않는다.
@@ -3404,13 +3445,10 @@ namespace luil {
         if (value.has_value() == false || value->secret || value->caret == value->anchor)
             return {};
 
-        const std::size_t begin { value->caret < value->anchor ? value->caret : value->anchor };
-        const std::size_t end { value->caret < value->anchor ? value->anchor : value->caret };
-        std::vector<input_action> actions {};
-        actions.push_back(input_action { clipboard_copy_request { std::u8string { value->text.substr(begin, end - begin) } } });
-        if (erase)
-            actions.push_back(text_edit_action(target, text::text_edit_command::cut));
-        return actions;
+        auto copy { copy_text_selection(target, *value, erase) };
+        if (copy.text.empty())
+            return {};
+        return { input_action { std::move(copy) } };
     }
 
     std::vector<input_action> interaction_controller::delete_word(const text_input_target target, const bool left) const
@@ -3469,6 +3507,26 @@ namespace luil {
         }
         // 암호 칸의 낱말 이동은 칸 끝으로 간다. 낱말 경계가 공백 자리를 알린다.
         const bool whole_line { word_navigation && value.secret };
+
+        if (policy_ != nullptr && !value.composing && !value.secret && !event.shortcut_modifier_down()
+            && (event.key == key_code::arrow_left || event.key == key_code::arrow_right))
+        {
+            const auto* const element { focused_text_element() };
+            if (element != nullptr)
+            {
+                const auto position { element->visual_caret_step(event.key == key_code::arrow_right, event.shift) };
+                if (position.has_value())
+                {
+                    text_edit_request request {};
+                    request.target = target;
+                    request.command = text::text_edit_command::place_caret;
+                    request.offset = position->offset;
+                    request.extend = event.shift;
+                    request.upstream = position->upstream;
+                    return std::vector<input_action> { policy_->make_text_edit_action(request) };
+                }
+            }
+        }
 
         // 여러 줄 칸에서는 줄을 다루는 키의 뜻이 바뀐다 (`text_area_element`). 나머지 키는 한 줄 칸과 같다.
         if (value.multiline)

@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cmath>
+#include <utility>
 
 namespace luil {
     namespace {
@@ -27,6 +28,11 @@ namespace luil {
             for (const auto at : boundaries)
             {
                 while (cluster + 1 < shaped.clusters.size() && shaped.clusters[cluster].end < at)
+                    ++cluster;
+                // 방향이 바뀌는 두 경계는 RTL 묶음의 양 끝으로 정한다. 같은 논리 위치가
+                // 시각상 두 자리에 걸릴 때 한쪽 끝이 겹쳐 화살표로 건너뛰지 않게 한다.
+                if (cluster + 1u < shaped.clusters.size() && shaped.clusters[cluster].rtl == false
+                    && shaped.clusters[cluster + 1u].rtl && shaped.clusters[cluster + 1u].begin == at)
                     ++cluster;
                 float x { at == 0 ? 0.0f : shaped.width };
                 if (cluster < shaped.clusters.size())
@@ -148,6 +154,31 @@ namespace luil {
         return { offset, row.wrapped && offset == row.end };
     }
 
+    std::optional<std::size_t> text_layout::visual_step(const std::size_t caret, const std::size_t anchor, const bool right, const bool extend) const noexcept
+    {
+        if (data_ == nullptr || data_->lines.empty())
+            return std::nullopt;
+        const auto index { line_at(caret) };
+        const auto& row { data_->lines[index] };
+        if (row.increasing || (extend == false && (anchor < row.begin || anchor > row.end)))
+            return std::nullopt;
+        const auto stops { caret_stops().subspan(row.stop_begin, row.stop_count) };
+        const auto point = [&](const std::size_t offset) { return std::pair { x_at(stops, offset), offset }; };
+        const auto here { point(caret) };
+        if (extend == false && anchor != caret)
+            return right ? std::max(here, point(anchor)).second : std::min(here, point(anchor)).second;
+
+        // 같은 x를 갖는 글자소도 건너뛰지 않도록 논리 위치로 동점을 푼다.
+        auto best { here };
+        for (const auto& stop : stops)
+        {
+            const auto next { std::pair { stop.x, stop.offset } };
+            if (right ? next > here && (best == here || next < best) : next < here && (best == here || next > best))
+                best = next;
+        }
+        return best.second;
+    }
+
     std::vector<rect_f> text_layout::selection_rects(std::size_t begin, std::size_t end) const
     {
         std::vector<rect_f> rects {};
@@ -170,7 +201,31 @@ namespace luil {
             const auto stops { std::span<const text_layout_stop> { data_->stops }.subspan(row.stop_begin, row.stop_count) };
             const auto from { std::max(begin, row.begin) };
             const auto to { std::min(end, row.end) };
-            // LTR 문단이 첫 배포 범위다. 후속 bidi 편집 단계에서 시각 구간을 분리한다.
+            if (row.increasing == false)
+            {
+                // 선택 구간은 논리 순서이고 칠할 조각은 시각 순서다. 경계의 caret 한 쌍만
+                // 쓰면 RTL에 인접한 무관한 글까지 칠해진다. 합자 안쪽만 caret 위치를 쓴다.
+                std::vector<std::pair<float, float>> parts {};
+                for (const auto& cluster : data_->clusters)
+                {
+                    if (cluster.line != index || cluster.end <= from || cluster.begin >= to)
+                        continue;
+                    const float first { from > cluster.begin ? x_at(stops, from) : (cluster.rtl ? cluster.right : cluster.left) };
+                    const float last { to < cluster.end ? x_at(stops, to) : (cluster.rtl ? cluster.left : cluster.right) };
+                    parts.emplace_back(std::min(first, last), std::max(first, last));
+                }
+                if (end > row.end && row.wrapped == false)
+                    parts.emplace_back(row.width, row.width + data_->font_size / 3.0f);
+                std::sort(parts.begin(), parts.end());
+                for (const auto& [left, right] : parts)
+                {
+                    if (rects.empty() || rects.back().y != row.top || rects.back().x + rects.back().width < left)
+                        rects.push_back({ left, row.top, right - left, row.height });
+                    else
+                        rects.back().width = std::max(rects.back().width, right - rects.back().x);
+                }
+                continue;
+            }
             float left { x_at(stops, from) };
             float right { x_at(stops, to) };
             if (left > right)

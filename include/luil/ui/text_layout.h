@@ -4,6 +4,7 @@
 #include "luil/ui/ui_element.h"
 
 #include <limits>
+#include <optional>
 
 class SkCanvas;
 class SkPaint;
@@ -115,7 +116,10 @@ namespace luil {
         [[nodiscard]] std::size_t line_at(std::size_t offset, bool upstream = false) const noexcept;
         [[nodiscard]] rect_f caret_rect(std::size_t offset, bool upstream = false) const noexcept;
         [[nodiscard]] text_caret_position hit_test(zoom_point point) const noexcept;
-        // 줄마다 사각형 하나다. 선택이 줄 바꿈 문자(\n)로 끝난 줄을 넘어가면 그 줄 끝에 글자 크기의 1/3을 더해
+        // RTL이 있는 줄에서만 시각적으로 이웃한 글자소의 원문 바이트 위치를 준다.
+        // 선택을 접을 때는 양 끝점의 화면 위치를 비교하고, 늘릴 때는 기준점을 바꾸지 않는다.
+        [[nodiscard]] std::optional<std::size_t> visual_step(std::size_t caret, std::size_t anchor, bool right, bool extend) const noexcept;
+        // 양방향 글은 한 줄의 선택도 여러 사각형으로 갈라진다. 선택이 줄 바꿈 문자(\n)로 끝난 줄을 넘어가면 그 줄 끝에 글자 크기의 1/3을 더해
         // 줄 바꿈을 골랐음을 보인다. 폭이 모자라 자동으로 바뀐 줄에는 더하지 않는다.
         [[nodiscard]] std::vector<rect_f> selection_rects(std::size_t begin, std::size_t end) const;
 

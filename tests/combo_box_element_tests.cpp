@@ -183,6 +183,53 @@ TEST_CASE("Combo requests suggestions with the query stored for the token", "[ui
     REQUIRE(query == u8"abc");
 }
 
+TEST_CASE("Combo reports validation on the input and mirrors it without a second announcement", "[ui][combo][accessibility]")
+{
+    luil::combo_box_config config {};
+    config.validation_message = u8"작성자를 확인하세요";
+    config.set_open = [](const bool value) { return luil::input_action { luil::app_message { value } }; };
+    luil::combo_box_element combo { { luil::application_element_kind(0), u8"author" }, {}, config };
+    const auto& input { *combo.children().front() };
+    REQUIRE(input.accessibility().invalid);
+    REQUIRE(input.accessibility().error == config.validation_message);
+    REQUIRE_FALSE(input.accessibility().mirrors_error);
+    REQUIRE(combo.accessibility().invalid);
+    REQUIRE(combo.accessibility().error == config.validation_message);
+    REQUIRE(combo.accessibility().mirrors_error);
+    combo.set_enabled(false);
+    combo.arrange({ { 0.0f, 0.0f, 180.0f, 50.0f }, 1.0f });
+    REQUIRE_FALSE(input.enabled());
+    REQUIRE_FALSE(input.children().front()->enabled());
+    combo.set_enabled(true);
+    combo.arrange({ { 0.0f, 0.0f, 180.0f, 50.0f }, 1.0f });
+    REQUIRE(input.enabled());
+    REQUIRE(input.children().front()->enabled());
+}
+
+TEST_CASE("Only a manual move in the current query accepts a partial match while loading", "[ui][combo][async]")
+{
+    luil::combo_box_config config {};
+    config.open = true;
+    config.allow_custom = false;
+    config.highlighted = u8"abc";
+    config.suggestions.items = std::make_shared<const std::vector<luil::combo_suggestion>>(std::vector<luil::combo_suggestion> { { u8"abc", u8"abc" } });
+    config.select = [](const std::u8string& key) { return luil::input_action { luil::app_message { key } }; };
+    config.invalid = [](const std::u8string&) { return luil::input_action { luil::app_message { false } }; };
+    luil::text_input_view value {};
+    value.text = u8"ab";
+    const auto enter = [&]() {
+        luil::combo_box_element combo { { luil::application_element_kind(0), u8"pending" }, value, config };
+        return combo.on_key({ luil::key_code::enter });
+    };
+    const auto token { luil::begin_combo_query(config.suggestions, value.text) };
+    REQUIRE(enter()->empty());
+    REQUIRE(luil::record_combo_move(config.suggestions, token, config.highlighted));
+    REQUIRE(enter()->size() == 1u);
+    static_cast<void>(luil::begin_combo_query(config.suggestions, value.text));
+    REQUIRE_FALSE(luil::record_combo_move(config.suggestions, token, config.highlighted));
+    REQUIRE(enter()->empty());
+}
+
 TEST_CASE("Combo keeps previous candidates for Enter while suggestions load", "[ui][combo][async]")
 {
     luil::combo_box_config config {};

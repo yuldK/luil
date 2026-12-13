@@ -225,6 +225,8 @@ namespace luil {
         dock_group,
         dock_split,
         dock_drop,
+        // 보조 기술에서 행과 열의 키로 찾는 표 칸이다.
+        table_cell,
         end_of_library_kinds,
         // 앱이 정의하는 kind는 이 값부터다 (`application_element_kind`).
         // 라이브러리 kind가 늘어도 앱 상수가 밀리지 않도록 예약 대역을 넉넉히 둔다 (지금 쓰는 것의 열 배 넘게).

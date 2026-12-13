@@ -175,6 +175,8 @@ namespace luil::text {
         // 종류가 같고 caret이 직전 편집이 끝난 자리에서 이어질 때만 묶어 기록을 남기지 않는다.
         void begin_edit(text_edit_state& state, const text_edit_group group)
         {
+            // 같은 실행 취소 덩어리 안에서도 이전 잘라내기 응답은 더 이상 유효하지 않다.
+            ++state.edit_revision;
             const bool joins { group != text_edit_group::replace && group == state.group && state.caret == state.group_caret && state.undo.empty() == false };
             state.redo.clear();
             if (joins == false)
@@ -198,6 +200,8 @@ namespace luil::text {
         // 다음 글자 서식도 그 자리의 것이 아니게 되어 비운다.
         void break_group(text_edit_state& state)
         {
+            // 선택을 원래대로 옮기거나 실행 취소로 같은 글을 복원해도 버전은 되돌리지 않는다.
+            ++state.edit_revision;
             state.group = text_edit_group::none;
             state.typing_marks.reset();
         }
@@ -529,6 +533,7 @@ namespace luil::text {
         {
             // 글이 같으면 caret 놓기다. caret이 움직였을 때만 다음 글자 서식을 비운다. IME가 같은 글을 다시 알려도
             // 조합 중에 누른 서식 명령이 살아 있어야 확정 글이 받는다.
+            ++state.edit_revision;
             const std::size_t placed { text_edit_clamp_offset(state.text, caret) };
             if (placed != state.caret || state.anchor != placed)
                 state.typing_marks.reset();

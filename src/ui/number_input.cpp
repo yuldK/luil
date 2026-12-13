@@ -171,8 +171,8 @@ namespace luil {
             parsed_number result {};
             const int decimals { decimals_of(range) };
             result.precise = fraction.size() <= static_cast<std::size_t>(decimals);
-            // 정수 자리가 unit 한도를 넘는 글은 정수로 옮기지 않는다 — 값만 어림하고 넘침으로 둔다.
-            result.overflow = whole.size() + static_cast<std::size_t>(decimals) > 15u;
+            // 10^15도 16자리다. 16자리까지 정수로 옮긴 뒤 실제 한도를 검사한다.
+            result.overflow = whole.size() + static_cast<std::size_t>(decimals) > 16u;
             double approximate { 0.0 };
             for (const char8_t digit : whole)
                 approximate = approximate * 10.0 + static_cast<double>(digit - u8'0');
@@ -285,15 +285,20 @@ namespace luil {
     {
         const bool signed_values { range.minimum < 0.0 };
         const bool fractions { decimals_of(range) > 0 };
-        return [signed_values, fractions](const std::u8string_view text) {
-            std::u8string kept {};
+        return text_selection_filter { [signed_values, fractions](const std::u8string_view text, const std::size_t caret, const std::size_t anchor) {
+            filtered_text kept {};
+            kept.text.reserve(text.size());
             for (std::size_t at { 0 }; at < text.size();)
             {
                 const char8_t character { ascii_of(next_code_point(text, at)) };
                 if ((character >= u8'0' && character <= u8'9') || (character == u8'.' && fractions) || ((character == u8'-' || character == u8'+') && signed_values))
-                    kept.push_back(character);
+                    kept.text.push_back(character);
+                if (at <= caret)
+                    kept.caret = kept.text.size();
+                if (at <= anchor)
+                    kept.anchor = kept.text.size();
             }
             return kept;
-        };
+        } };
     }
 }

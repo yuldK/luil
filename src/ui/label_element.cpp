@@ -113,7 +113,7 @@ namespace luil {
         {
             const label_wrap measured { measure_wrap(config_, context, available_width) };
             const bool broke { measured.lines.size() > 1 || measured.truncated };
-            const float width { broke ? available_width : std::ceil(measured.width) + config_.padding * 2.0f };
+            const float width { broke && std::isfinite(available_width) ? available_width : std::ceil(measured.width) + config_.padding * 2.0f };
             return size_f { width, std::max(measured.height, height_for(config_)) };
         }
         static_cast<void>(available_width);

@@ -156,6 +156,8 @@ namespace luil {
         bool invalid { false };
         // 입력 칸 아래의 오류 글이다. 새로 생기거나 바뀌면 platform이 그 글을 읽게 알린다 (number-input-design.md).
         std::u8string error {};
+        // 복합 입력의 바깥 노드는 오류를 조회할 수 있지만 알림은 실제 편집 칸 한 곳에서만 낸다.
+        bool mirrors_error { false };
         // 이 요소를 고르는 키다 ("Alt+F", 메뉴 안 항목은 "N"). 비면 없다. UIA에서는 AccessKey 속성이다.
         std::u8string access_key {};
         // 흘리는 창의 자리다 (UIA Scroll). 있으면 `access_command::set_scroll_percent`를 받는다.

@@ -68,7 +68,7 @@ namespace demo {
             // 열 때마다 빈 질의에서 시작한다 — 지난 질의가 남으면 첫 결과가 엉뚱한 명령이다.
             open_ = true;
             ++focus_revision_;
-            query_ = {};
+            query_ = { .edit_revision = query_.edit_revision + 1 };
             composition_.reset();
             return true;
         }
