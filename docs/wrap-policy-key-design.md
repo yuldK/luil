@@ -2,7 +2,7 @@
 
 > 코드에 있는 것은 스타일 칸 `ui_style::text.wrap_policy`와 그 값이 배치·그리기에 닿는 길이다. 스타일 파일(JSON)의 `text.wrapPolicy` 키와 실행 중에 스타일 파일을 읽는 기능은 없다. [빌드 생성기](../cmake/generate_style.cmake)의 `text_fields`는 `lineBreak`만 읽고, 파일의 `text` 절에 `wrapPolicy`를 적으면 낯선 키라 빌드가 멎는다. 앱은 정책을 `ui_style` 구조체 값으로 정한다.
 
-앱이 여러 줄 글의 줄 나눔 정책(`hangul_words`·`unicode`)을 스타일 파일 한 곳에서 고른다. 키는 `text.wrapPolicy`이고 값은 `hangulWords`·`unicode`다. label·markdown·여러 줄 칸의 config와 `text_block_style`의 `line_break`는 `std::optional`이 되어, 비어 있으면 앱 스타일의 `text.wrap_policy`를 따른다. 값이 배치와 그리기에 닿도록 `measure_context`는 앱 스타일 포인터를, `draw_context`는 정책 값을 든다. 키 이름·값, 네 칸의 optional, 두 문맥이 스타일을 나르는 것은 길 b가 정했으므로 다시 묻지 않는다. 이 문서가 [줄 나눔](line-break-design.md) 137·164행의 미룸을 닫는다.
+앱이 여러 줄 글의 줄 나눔 정책(`hangul_words`·`unicode`)을 앱 스타일 한 곳, `ui_style::text.wrap_policy`에서 고른다. label·markdown·여러 줄 칸의 config와 `text_block_style`의 `line_break`는 `std::optional`이고, 비어 있으면 이 값을 따른다. 값이 배치와 그리기에 닿도록 `measure_context`는 앱 스타일 포인터를, `draw_context`는 정책 값을 든다. 정책의 뜻은 [줄 나눔](line-break-design.md)에 있다.
 
 ## 문제
 
@@ -33,21 +33,6 @@ namespace luil {
 
         [[nodiscard]] bool operator==(const text_style&) const noexcept = default;
     };
-}
-```
-
-```cmake
-# cmake/style_keys.cmake: 한 행을 더한다. 생성기와 파서는 고치지 않는다.
-set(text_fields
-    "lineBreak|line_break|single_line_break|space,symbol,paragraphs"
-    "wrapPolicy|wrap_policy|line_break_policy|hangulWords,unicode")
-```
-
-```json
-// assets/style.json의 text 절
-"text": {
-    "lineBreak": "space",
-    "wrapPolicy": "hangulWords"
 }
 ```
 
@@ -115,10 +100,9 @@ luil::label_config title { .text = u8"설정을 저장했습니다", .wrap = tru
 
 **우선순위는 셋이다.** config에 적은 값, 문맥이 든 앱 스타일의 `text.wrap_policy`, 문맥이 비었을 때의 내장값 순이다(결정 2).
 
-- 측정 문맥이 비면(`style == nullptr`) 내장 스타일이다. `default_ui_style()`은 LUIL_STYLE로 구운 값이라 파일로 `unicode`를 구운 앱은 손으로 지은 빈 측정 문맥에서도 `unicode`다.
-- 그리기 문맥을 채우지 않으면 struct 기본값 `hangul_words`다. `draw_context::metrics`가 이미 이 규칙이다(결정 1의 대가).
-- 스타일 파일에서 `text.wrapPolicy`가 빠지면 struct 기본값 `hangul_words`다. 컴포넌트 칸과 같은 규칙이다([실행 중 스타일 읽기](style-sheet-design.md) 115행). 그래서 지금 있는 스타일 파일은 모두 받히고 뜻도 같다.
-- 아무것도 적지 않은 앱은 지금과 같다. config가 비고 스타일이 `hangul_words`라 접는 자리가 바뀌지 않는다.
+- 측정 문맥이 비면(`style == nullptr`) 내장 스타일(`default_ui_style()`)이다. 스타일 파일에 정책 키가 없으므로 내장 스타일의 정책은 struct 기본값 `hangul_words`다.
+- 그리기 문맥을 채우지 않으면 struct 기본값 `hangul_words`다. `draw_context::metrics`가 이미 이 규칙이다(결정 1).
+- 아무것도 적지 않은 앱은 어절에서 접는다. config가 비고 스타일이 `hangul_words`이기 때문이다.
 
 **정책을 푸는 자리는 넷이다.** 요소가 optional을 구체 값으로 풀어 `text_layout_request::line_break`에 싣는다. 이 밖에서는 풀지 않는다(결정 3).
 
@@ -139,15 +123,7 @@ luil::label_config title { .text = u8"설정을 저장했습니다", .wrap = tru
 - `text_area_wrap_cache::line_break_`는 푼 정책을 기억한다. 무효화 조건은 `config_.line_break`가 아니라 `resolved_line_break_`와 견준다. 그래서 config가 비어 있고 앱이 실행 중에 스타일을 바꿔 정책이 뒤집히면 다음 배치에서 `entries_`·`rows_`가 함께 비워진다. config가 같아도 그렇다.
 - `text_layout_request`의 cache key(`operator==`, `layout_key_hash`)는 구체 값이라 바뀌지 않는다. 풀린 값이 같으면 같은 항목이다.
 
-**두 자리에 같은 값을 준다.** 앱이 스타일을 `make_arranged_tree(..., style)`(배치·측정)와 `ui_frame::style`(그리기)에 같은 포인터로 주는 규칙([실행 중 스타일 읽기](style-sheet-design.md) 130행)이 그대로 정책에도 닿는다. 배치 쪽은 `arrange_context::style`이 이미 tree 끝까지 잇고(`for_child`) `measure()`가 이번에 넘긴다. 그리기 쪽은 host가 `draw_frame`에서 `frame_style(state).text.wrap_policy`를 채운다(통합 몫, 아래 약속). 그리기에서 줄을 접는 길은 다섯 인자 `draw_text_block` 하나뿐이라, 통합 전에는 그 길만 스타일이 `unicode`여도 `hangul_words`로 그린다.
-
-**키 표는 한 행이다.** 데이터 파일 `text_fields`의 `lineBreak` 뒤에 한 행을 더하고 생성기와 파서는 고치지 않는다(결정 4).
-
-- 형 이름은 `line_break_policy`이고 `ui_style.h`의 별칭으로 `luil` 이름공간에서 보인다. 생성 헤더는 `luil::generated::style_keys`와 `luil::generated` 안이라 바깥 이름공간의 별칭을 찾는다(`tab_bar_variant`를 찾는 것과 같다).
-- 값 이름은 생성기의 `luil_style_snake_case`가 `hangulWords`를 `hangul_words`로 바꾼다(`generate_style.cmake` 43~47행). `unicode`는 그대로다.
-- `text_style`의 선언 순서가 `line_break`, `wrap_policy`라 행도 그 순서다. 순서가 어긋나면 기본값 헤더의 지정 초기화가 컴파일에서 막히고, 행이 빠지면 키 표 자리 시험이 잡는다.
-- 허용 값 밖은 `Invalid value at text.wrapPolicy: keepAll (expected one of hangulWords, unicode)`로 두 쪽이 막는다. 낯선 키·형 오류도 기존 칸과 같은 글이다.
-- `assets/style.json`에 `"wrapPolicy": "hangulWords"`를 적는다. 내장 파일을 읽은 값이 `default_ui_style()`과 같다는 시험은 빠져도 통과하지만, 앱이 복사해 고치는 견본 파일에 키가 보여야 한다.
+**두 자리에 같은 값을 준다.** 앱이 스타일을 `make_arranged_tree(..., style)`(배치·측정)와 `ui_frame::style`(그리기)에 같은 포인터로 주는 규칙([테마와 글꼴](concepts/theming.md))이 그대로 정책에도 닿는다. 배치 쪽은 `arrange_context::style`이 이미 tree 끝까지 잇고(`for_child`) `measure()`가 측정 문맥으로 넘긴다. 그리기 쪽은 host가 `draw_frame`에서 `frame_style(state).text.wrap_policy`를 채운다. 한쪽에만 주면 다섯 인자 `draw_text_block`이 배치와 다른 정책으로 접는다.
 
 **닿지 않는 것.** 한 줄 도우미(`set_single_line_break`)와 `text.lineBreak`는 그대로다. 초점·입력·접근성 이름·UIA 글 범위는 원문이고, 화면 줄 단위 범위만 새 접은 줄을 따른다(지금과 같다). 배율·테마·고대비와 무관하다. 고대비에서 스타일의 색은 쓰이지 않지만 `text`·`metrics`처럼 색이 아닌 칸은 고대비에서도 앱의 값이다. 움직임이 없다.
 

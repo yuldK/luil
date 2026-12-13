@@ -101,14 +101,16 @@
 - 머리글 칸은 HeaderItem이고 이름은 열 머리글이다.
 - 화면 밖 행의 찾기·선택 읽기·위치·들이기는 본문 가상 목록이 모델로 답한다 (ItemContainer·VirtualizedItem, [virtual-list-design.md](virtual-list-design.md#모델로-답하는-접근성)). 지어지지 않은 행도 DataItem으로 읽힌다.
 - 고정 열이 있어도 접근 트리의 모양은 같다. 흐르는 열을 담는 레인은 구조(`none`)라 접히고, 고정이라는 사실은 알리지 않는다 ([고정 열](frozen-columns-design.md)).
-- Grid·Table 패턴(행·열 좌표, 칸 단위 탐색, 열 머리글 연결)은 아직 없다. 칸이 element가 아니라 행이 그리는 글이라 칸 provider의 자리가 먼저 필요하다 (뒤로 미룬 확장).
+- Windows 본문은 Grid·Table 패턴을 제공한다. `GetItem(row, column)`은 요청한 칸 하나만 만들고 행과 열의 키를 기억한다. 정렬과 열 이동 뒤에는 같은 키를 새 좌표에서 다시 찾는다. 키가 사라지면 `UIA_E_ELEMENTNOTAVAILABLE`이다.
+- 칸은 GridItem·TableItem으로 현재 좌표와 해당 열의 HeaderItem을 내준다. 칸의 이름은 `cell_text`, 없으면 행 이름이다. 직접 그리는 칸도 읽을 이름이 필요하면 `cell_text`를 제공한다. 행 머리글은 없다.
+- 화면 밖의 칸도 조회할 수 있다. `Realize`는 행을 세로로, 고정되지 않은 열을 가로로 들인다. 선택과 활성 상태는 본문 행의 상태를 따른다.
 
 ## 범위
 
 지금 없는 기능이다.
 
 - 키보드로 열 순서·폭 바꾸기와 정렬 (머리글 메뉴를 키보드로 여는 길이 없다)
-- 열 가상화, 셀 범위 선택, Grid·Table 패턴 (뒤로 미룬 확장)
+- 열 가상화와 셀 범위 선택
 - 오른쪽 고정과 고정 행. 앞 열 고정은 [고정 열](frozen-columns-design.md)에 있다
 
 ## 검증

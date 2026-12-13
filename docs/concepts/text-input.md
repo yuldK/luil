@@ -34,6 +34,12 @@ IME 조합 중에는 확정 `text`를 바꾸지 않고 화면에 표시할 전�
 
 앱은 `make_text_input_view(state, composition, target)`로 확정 초안과 해당 target의 조합 표시를 합칠 수 있다. `text_input_view::displayed_text()`는 조합 중 화면에 보이는 전체 문자열을 반환한다. 점진 검색은 `search_query(view, any_match)`를 사용하면 표시 문자열이 아무 결과도 맞히지 못하는 조합 단계에서 비어 있지 않은 확정 문자열로 물러설 수 있다. 확정 문자열이 비어 있으면 표시 문자열을 그대로 쓴다.
 
+### 잘라내기와 응답 순서
+
+일반 텍스트의 Ctrl+X와 Shift+Delete는 복사 요청 하나를 만든다. 복사에 성공했을 때만 선택을 지우는 편집이 앱으로 온다. 정책이 `text_edit_request`를 다른 메시지로 옮길 때는 `cut`을 포함해 요청 전체를 보존한다. 앱은 해당 대상의 초안에 `apply_text_edit`을 적용한다. 내용·버전·선택 방향 중 하나라도 달라졌으면 원문이 남는다.
+
+Android와 iOS에서 앱이 다른 칸에 초점을 요청하면 이전 칸의 조합을 먼저 확정한다. 앱이 해당 편집을 처리한 뒤 새 칸으로 옮긴다. 그 전에 원래 입력이 사라지거나 읽기 전용이 되면 대기를 중단한다.
+
 ## 여러 줄 칸
 
 [`text_area_element`](../../include/luil/ui/text_area_element.h)는 줄 바꿈·세로 스크롤·여러 줄 붙여넣기를 받는 칸이다. 한 줄 칸과 같은 초안(`text_edit_state`), 같은 view(`text_input_view`), 같은 편집 명령을 쓴다. 앱은 `text_target_of`에 그 kind를 이름 대고 `apply_text_edit`로 적용하면 된다. `text_input()`이 `multiline`을 참으로 답하므로 붙여넣기는 줄 바꿈과 탭을 보존한다.

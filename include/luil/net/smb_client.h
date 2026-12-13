@@ -10,8 +10,8 @@
 
 // SMB 공유를 읽는 client다 (docs/smb-client-design.md).
 //
-// **Android 전용이고 `LUIL_ENABLE_SMB`를 켠 구성에서만 선다.** libsmb2(LGPL-2.1, 따로 싼 `libsmb2.so`) 위에
-// 선다. 그 밖의 구성(Windows, 끈 Android)에서는 `create`가 nullptr로 답한다 — Windows는 운영체제의 SMB가 있다.
+// Android·iOS에서 `LUIL_ENABLE_SMB`를 켠 구성만 지원한다. 기본은 끔이다. libsmb2(LGPL-2.1)를
+// Android는 libsmb2.so로, iOS는 libsmb2.framework로 함께 싣는다. 나머지 구성은 `create`가 nullptr로 답한다.
 //
 // 계약은 `http_client`와 같은 모양이다: 받은 요청마다 표 하나와 답 하나, 답은 client의 thread 하나에서 차례로
 // 배달, 취소, `stop`. 같은 서버·공유·계정의 연결은 잠시 쉬게 두었다 다시 쓴다 (`smb_client_config::idle_timeout`).
@@ -242,8 +242,7 @@ namespace luil::net {
     class smb_client
     {
     public:
-        // 만든다. 실패하면 nullptr이고 `error`에 이유가 있다. SMB를 세우지 않은 구성(Windows, `LUIL_ENABLE_SMB`
-        // 끔)도 그렇다.
+        // 만든다. 지원하지 않는 구성이나 실패 때는 nullptr이고 `error`에 이유가 있다.
         [[nodiscard]] static std::unique_ptr<smb_client> create(smb_client_config config, std::u8string& error);
         // 이 구성에 SMB가 있는가.
         [[nodiscard]] static bool supported() noexcept;

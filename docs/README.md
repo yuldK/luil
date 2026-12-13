@@ -99,7 +99,6 @@
 - [확인 대화 상자](message-box-design.md): 제목·본문·표준 단추를 한 요소로 짓고 좁은 화면에서 단추를 쌓는다
 - [별점](rating-design.md): 별 단위·반 별 값과 보조 기술이 읽는 별 하나의 걸음
 - [실행 취소 stack](undo-stack-design.md): 앱 수준 되돌리기 걸음과 실행 취소 명령표
-- [실행 중 스타일 읽기](style-sheet-design.md): 스타일 JSON을 실행 중에 읽어 빌드 때와 같은 판정으로 받는다
 - [줄 나눔 정책 스타일 칸](wrap-policy-key-design.md): 앱 스타일의 칸 하나로 여러 줄 글의 기본 줄 나눔 정책을 고른다
 - [잉크 캔버스](ink-design.md): 펜으로 필압 획을 그리고 지우개로 지운다. 획은 앱 상태다
 - [잉크 입력](ink-input-design.md): 펜의 압력·기울기·지우개 표식과 합쳐 온 표본을 포인터 이벤트에 싣는다
@@ -147,6 +146,6 @@
 - [움직이는 이미지](image-anim-design.md)
 - [SVG와 Lottie](vector-image-design.md) — `LUIL_ENABLE_SVG`·`LUIL_ENABLE_LOTTIE`
 - [HTTP client](http-client-design.md)
-- [SMB client](smb-client-design.md) — Android 전용, `LUIL_ENABLE_SMB`
+- [SMB client](smb-client-design.md) — Android·iOS에서 `LUIL_ENABLE_SMB`를 켜면 사용한다. 기본은 끔이다.
 - [WebView2 composition hosting](webview-composition-design.md)
 - [Raster 그리기 test](raster-test-design.md)
