@@ -27,4 +27,7 @@ namespace luil::net {
         virtual void shutdown() noexcept = 0;
     };
     [[nodiscard]] std::unique_ptr<websocket_transport> make_websocket_transport();
+#if defined(LUIL_TESTS_ANDROID_WEBSOCKET)
+    [[nodiscard]] std::unique_ptr<websocket_transport> make_android_websocket_transport();
+#endif
 }

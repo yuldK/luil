@@ -11,6 +11,95 @@
 #include <utility>
 
 namespace luil::net {
+    namespace {
+        [[nodiscard]] bool decimal_in_range(const std::u8string_view digits, const unsigned maximum, const bool allow_zero) noexcept
+        {
+            unsigned value { 0 };
+            for (const char8_t digit : digits)
+            {
+                if (digit < u8'0' || digit > u8'9')
+                    return false;
+                value = value * 10u + static_cast<unsigned>(digit - u8'0');
+                if (value > maximum)
+                    return false;
+            }
+            return digits.empty() == false && (allow_zero || value != 0);
+        }
+
+        [[nodiscard]] bool ipv4_suffix(std::u8string_view address) noexcept
+        {
+            for (int index { 0 }; index < 4; ++index)
+            {
+                const auto dot { address.find(u8'.') };
+                const auto part { address.substr(0, dot) };
+                if (decimal_in_range(part, 255u, true) == false || (part.size() > 1 && part.front() == u8'0'))
+                    return false;
+                if (dot == std::u8string_view::npos)
+                    return index == 3;
+                address.remove_prefix(dot + 1);
+            }
+            return false;
+        }
+
+        [[nodiscard]] bool ipv6_literal(std::u8string_view address) noexcept
+        {
+            // 한 번의 ::는 한 칸 이상을 줄인다. 끝의 IPv4 표기는 두 칸을 쓴다.
+            bool compressed { address.starts_with(u8"::") };
+            if (compressed)
+                address.remove_prefix(2);
+            int groups { 0 };
+            while (address.empty() == false)
+            {
+                const auto colon { address.find(u8':') };
+                const auto part { address.substr(0, colon) };
+                if (colon == std::u8string_view::npos && part.find(u8'.') != std::u8string_view::npos)
+                {
+                    if (ipv4_suffix(part) == false)
+                        return false;
+                    groups += 2;
+                    break;
+                }
+                if (part.empty() || part.size() > 4 || part.find_first_not_of(u8"0123456789abcdefABCDEF") != std::u8string_view::npos)
+                    return false;
+                if (++groups > 8)
+                    return false;
+                if (colon == std::u8string_view::npos)
+                    break;
+                address.remove_prefix(colon + 1);
+                if (address.empty())
+                    return false;
+                if (address.front() == u8':')
+                {
+                    if (compressed)
+                        return false;
+                    compressed = true;
+                    address.remove_prefix(1);
+                }
+            }
+            return compressed ? groups < 8 : groups == 8;
+        }
+
+        [[nodiscard]] bool valid_authority(const std::u8string_view authority) noexcept
+        {
+            std::u8string_view suffix {};
+            if (authority.starts_with(u8'['))
+            {
+                const auto end { authority.find(u8']') };
+                if (end == std::u8string_view::npos || ipv6_literal(authority.substr(1, end - 1)) == false)
+                    return false;
+                suffix = authority.substr(end + 1);
+            }
+            else
+            {
+                const auto host { authority.substr(0, authority.find(u8':')) };
+                if (host.empty() || host.find_first_of(u8"[]\\") != std::u8string_view::npos)
+                    return false;
+                suffix = authority.substr(host.size());
+            }
+            return suffix.empty() || (suffix.front() == u8':' && decimal_in_range(suffix.substr(1), 65535u, false));
+        }
+    }
+
     bool websocket_utf8(const std::span<const std::uint8_t> bytes) noexcept
     {
         for (std::size_t at { 0 }; at < bytes.size();)
@@ -326,10 +415,16 @@ namespace luil::net {
                 error = u8"WebSocket URL must be ASCII-escaped.";
                 return nullptr;
             }
-        const auto authority { request.url.substr(request.url.find(u8"://") + 3) };
-        if (authority.substr(0, authority.find_first_of(u8"/?")).find(u8'@') != std::u8string::npos)
+        const auto rest { std::u8string_view { request.url }.substr(request.url.find(u8"://") + 3) };
+        const auto authority { rest.substr(0, rest.find_first_of(u8"/?")) };
+        if (authority.find(u8'@') != std::u8string_view::npos)
         {
             error = u8"WebSocket URL credentials are not supported.";
+            return nullptr;
+        }
+        if (valid_authority(authority) == false)
+        {
+            error = u8"Invalid WebSocket host or port.";
             return nullptr;
         }
         auto owned { std::make_unique<engine>() };

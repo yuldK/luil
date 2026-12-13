@@ -45,6 +45,7 @@ namespace {
     };
 
     thread_local transport_state* next_transport {};
+    thread_local int transport_creations { 0 };
 
     class fake_transport final : public websocket_transport
     {
@@ -138,7 +139,45 @@ namespace {
 namespace luil::net {
     std::unique_ptr<websocket_transport> make_websocket_transport()
     {
+        ++transport_creations;
+#if defined(LUIL_TESTS_ANDROID_WEBSOCKET)
+        if (next_transport == nullptr)
+            return make_android_websocket_transport();
+#endif
         return std::make_unique<fake_transport>(*next_transport);
+    }
+}
+
+TEST_CASE("WebSocket authority validation precedes transport creation", "[websocket][url]")
+{
+    for (const auto* url : { u8"ws://", u8"ws:///path", u8"wss://?q", u8"ws://:80", u8"ws://host:"
+        , u8"ws://host:0", u8"ws://host:65536", u8"ws://host:9x", u8"ws://host:80:2", u8"ws://user@host"
+        , u8"ws://::1", u8"ws://[]", u8"ws://[broken]", u8"ws://[::1", u8"ws://[::1]extra", u8"wss://[1::2::3]"
+        , u8"ws://[::ffff:192.168.0.256]", u8"ws://[::1]:", u8"ws://[::1]:-1"
+    })
+    {
+        transport_state state {};
+        next_transport = &state;
+        std::u8string error {};
+        const int before { transport_creations };
+        const auto client { websocket_client::create({ .url = url }, {}, error) };
+        next_transport = nullptr;
+        CHECK(client == nullptr);
+        CHECK_FALSE(error.empty());
+        CHECK(transport_creations == before);
+    }
+    for (const auto* url : { u8"ws://localhost", u8"wss://example.org:65535/path?email=a@b", u8"ws://[::1]:1/?q"
+        , u8"ws://[2001:db8::1]", u8"ws://[::ffff:192.0.2.1]", u8"ws://[0:0:0:0:0:0:0:1]"
+    })
+    {
+        transport_state state {};
+        next_transport = &state;
+        std::u8string error {};
+        const auto client { websocket_client::create({ .url = url }, {}, error) };
+        next_transport = nullptr;
+        REQUIRE(client != nullptr);
+        CHECK(error.empty());
+        client->stop();
     }
 }
 

@@ -7,6 +7,7 @@
 #include "luil/app/platform_services.h"
 #include "luil/app/secret_store.h"
 #include "luil/net/http_client.h"
+#include "net/websocket_transport.h"
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
@@ -14,6 +15,7 @@
 #include <jni.h>
 #include <unistd.h>
 
+#include <algorithm>
 #include <chrono>
 #include <condition_variable>
 #include <cstdarg>
@@ -54,6 +56,7 @@ namespace {
         int pushed { 0 };
         int popped { 0 };
         int calls_while_pending { 0 };
+        int null_method_calls { 0 };
         int void_calls { 0 };
         // `getColor`가 돌려주는 색과 `getContrast`가 돌려주는 값이다. 고대비는 1이 높음이다.
         jint color { static_cast<jint>(0xFF3A7BD5U) };
@@ -74,6 +77,9 @@ namespace {
         bool key_missing { false };
         // `NewByteArray`가 예외 없이 null이다.
         bool byte_array_missing { false };
+        bool bad_open_signature { false };
+        bool fail_allocation { false };
+        std::optional<std::vector<jbyte>> websocket_frame {};
         // 마지막 `NewByteArray`와 `KeyStore.getKey`의 지점 번호다. 그 자리만 골라 칠 때 쓴다.
         int byte_array_call { 0 };
         int get_key_call { 0 };
@@ -194,6 +200,11 @@ namespace {
     {
         if (step())
             return nullptr;
+        if (current->bad_open_signature && std::string_view { name } == "open")
+        {
+            current->pending = true;
+            return nullptr;
+        }
         return reinterpret_cast<jmethodID>(const_cast<char*>(name));
     }
 
@@ -265,6 +276,11 @@ namespace {
     {
         const bool failed { step() };
         current->byte_array_call = current->calls;
+        if (current->fail_allocation)
+        {
+            current->pending = true;
+            return nullptr;
+        }
         if (failed || current->byte_array_missing)
             return nullptr;
         return reinterpret_cast<jbyteArray>(&marker);
@@ -300,9 +316,17 @@ namespace {
     {
     }
 
-    void JNICALL get_byte_array_region(JNIEnv*, jbyteArray, const jsize, const jsize, jbyte*)
+    void JNICALL get_byte_array_region(JNIEnv*, jbyteArray, const jsize start, const jsize count, jbyte* output)
     {
-        static_cast<void>(step());
+        if (step() || current->websocket_frame.has_value() == false)
+            return;
+        const auto& frame { *current->websocket_frame };
+        if (start < 0 || count < 0 || static_cast<std::size_t>(start) + static_cast<std::size_t>(count) > frame.size())
+        {
+            current->pending = true;
+            return;
+        }
+        std::copy_n(frame.data() + start, count, output);
     }
 
     void JNICALL set_byte_array_region(JNIEnv*, jbyteArray, const jsize, const jsize, const jbyte*)
@@ -314,6 +338,8 @@ namespace {
     jsize JNICALL get_array_length(JNIEnv*, const jarray array)
     {
         note();
+        if (current->websocket_frame.has_value())
+            return static_cast<jsize>(current->websocket_frame->size());
         return reinterpret_cast<const int*>(array) == &iv_marker ? 12 : 16;
     }
 
@@ -328,6 +354,13 @@ namespace {
     {
         if (step())
             return nullptr;
+        // 조회 실패 뒤 잘못 넘긴 null을 글 주소로 읽지 않고 호출 위반으로 남긴다.
+        if (method == nullptr)
+        {
+            ++current->null_method_calls;
+            current->pending = true;
+            return nullptr;
+        }
         const std::string_view name { method_name(method) };
         if (name == "setData")
             current->notification_data.push_back(current->parsed_uri);
@@ -567,6 +600,7 @@ namespace {
         if (point == 1)
             CHECK(failing.state.calls == 1);
         CHECK(failing.state.calls_while_pending == 0);
+        CHECK(failing.state.null_method_calls == 0);
         CHECK(failing.state.popped == failing.state.pushed);
     }
 
@@ -975,6 +1009,95 @@ TEST_CASE("A clipboard image stream is closed when its read buffer cannot be mad
         CHECK(failing.state.void_calls == 1);
         check_clean(failing, buffer_call);
     }
+}
+
+TEST_CASE("WebSocket JNI checks every lookup before loading the next member", "[android][websocket][jni_order]")
+{
+    const fake_vm_scope vm {};
+    capture_app_context();
+    const auto run = [](JNIEnv&) {
+        const auto transport { luil::net::make_android_websocket_transport() };
+        luil::net::http_error error {};
+        return transport->open({ .url = u8"ws://test.invalid/" }, 1, error) ? 1 : 0;
+    };
+    const auto success { run_once(run) };
+    REQUIRE(success.answer == 1);
+    check_clean_failure_points(run, success);
+}
+
+TEST_CASE("Android WebSocket keeps Close separate from the data limit and clears JNI failures", "[android][websocket][jni_order]")
+{
+    using namespace luil::net;
+    const fake_vm_scope vm {};
+    capture_app_context();
+    fake_env scope {};
+    current->websocket_frame = std::vector<jbyte> { 8, 3, -24 };
+    bool clean { false };
+    std::u8string reason {};
+    SECTION("Close 1000")
+    {
+        clean = true;
+    }
+    SECTION("Close 1000 with reason")
+    {
+        clean = true;
+        current->websocket_frame->push_back('a');
+        reason = u8"a";
+    }
+    SECTION("two data bytes exceed the limit")
+    {
+        current->websocket_frame = std::vector<jbyte> { 2, 1, 2 };
+    }
+    SECTION("missing opcode")
+    {
+        current->websocket_frame->clear();
+    }
+    SECTION("invalid close reason")
+    {
+        current->websocket_frame->push_back(-1);
+    }
+    SECTION("invalid close code")
+    {
+        current->websocket_frame = std::vector<jbyte> { 8, 3, -18 };
+    }
+    SECTION("open method not found")
+    {
+        current->bad_open_signature = true;
+    }
+    SECTION("allocation failure during close reply")
+    {
+        current->fail_allocation = true;
+    }
+    std::mutex mutex {};
+    std::condition_variable changed {};
+    std::vector<websocket_event> closed {};
+    websocket_client_config config {};
+    config.max_message_bytes = 1;
+    config.deliver = [&](websocket_event event) {
+        if (event.kind != websocket_event_kind::closed)
+            return;
+        const std::scoped_lock lock { mutex };
+        closed.push_back(std::move(event));
+        changed.notify_all();
+    };
+    std::u8string error {};
+    const auto client { websocket_client::create({ .url = u8"ws://test.invalid/" }, std::move(config), error) };
+    REQUIRE(client != nullptr);
+    {
+        std::unique_lock lock { mutex };
+        REQUIRE(changed.wait_for(lock, std::chrono::seconds { 3 }, [&] { return closed.empty() == false; }));
+    }
+    client->stop();
+    REQUIRE(closed.size() == 1u);
+    CHECK(closed.front().error.empty() == clean);
+    CHECK(closed.front().close_code == (clean ? 1000 : 1006));
+    CHECK(closed.front().close_reason == reason);
+    CHECK_FALSE(scope.state().pending);
+    CHECK(scope.state().calls_while_pending == 0);
+    CHECK(scope.state().null_method_calls == 0);
+    CHECK(scope.state().popped == scope.state().pushed);
+    if (scope.state().fail_allocation)
+        CHECK(scope.state().byte_array_call > 0);
 }
 
 TEST_CASE("Opening a URL leaves no pending exception when any JNI call fails", "[android][jni_order]")
