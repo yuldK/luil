@@ -20,6 +20,7 @@ namespace luil {
         if (token != state.token)
             return false;
         state.manual_highlight = key;
+        state.records_moves = true;
         return true;
     }
 

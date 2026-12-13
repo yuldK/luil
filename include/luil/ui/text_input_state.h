@@ -30,6 +30,7 @@ namespace luil {
         std::size_t composing_end { 0 };
         // 마지막으로 적용된 비동기 편집 번호다. make_text_input_view가 초안에서 옮긴다.
         std::uint64_t applied_sequence { 0 };
+        // 초안의 판본이다. make_text_input_view가 옮긴다. 뷰를 손으로 지어 0으로 두면 잘라내기 응답은 글과 선택만 견준다.
         std::uint64_t edit_revision {};
 
         // 지금 화면에 보이는 글이다 (조합 중이면 조합 글이 섞인 쪽).

@@ -343,24 +343,31 @@ namespace luil {
 
     void file_watcher::engine::handle(const inotify_event& event, const clock::time_point now)
     {
-        // 큐가 넘치면 폴더를 만들거나 옮긴 알림도 빠진다. 사용자에게 다시 읽으라고 알리기 전에
-        // 같은 wd를 쓰는 감시까지 모두 놓고 현재 경로로 다시 건다. 이전 cookie도 함께 버린다.
+        // 큐가 넘치면 폴더를 만들거나 옮긴 알림도 빠진다. 사용자에게 다시 읽으라고 알리기 전에 지금의 폴더로 표를 다시 짓는다.
+        //  - 건 감시는 풀지 않는다. 풀면 감시마다 `IN_IGNORED`가 같은 큐에 쌓여, 폴더가 많을 때 복구가 다음 넘침을 만든다.
+        //    이미 건 폴더에 다시 걸면 inotify가 같은 wd를 돌려주므로 알림은 생기지 않고 표의 경로만 지금 것으로 바뀐다.
+        //  - 다시 훑어도 나오지 않은 wd(사라졌거나 밖으로 나간 폴더)만 푼다. 이전 cookie도 함께 버린다.
         if ((event.mask & IN_Q_OVERFLOW) != 0)
         {
-            for (auto& [ticket, target] : watches)
-            {
-                static_cast<void>(ticket);
-                if (target->batch.ending() == false)
-                    release(*target);
-            }
             for (auto& [ticket, target] : watches)
             {
                 static_cast<void>(ticket);
                 if (target->batch.ending())
                     continue;
                 target->batch.overflow(now);
+                const auto stale { std::exchange(target->folders, {}) };
+                target->moved.clear();
+                target->root_wd = -1;
                 std::u8string error {};
-                if (watch_folder(*target, {}, false, now, error) == false)
+                const bool watched { watch_folder(*target, {}, false, now, error) };
+                for (const auto& [wd, relative] : stale)
+                {
+                    static_cast<void>(relative);
+                    if (target->folders.contains(wd) == false)
+                        drop(*target, wd);
+                }
+                // 훑다가 실패했으면 그때까지 다시 건 것을 마저 놓는다.
+                if (watched == false)
                     lose(*target, std::move(error), now);
             }
             return;

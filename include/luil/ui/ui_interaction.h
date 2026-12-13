@@ -8,6 +8,7 @@
 #include "luil/ui/ui_tree.h"
 
 #include <chrono>
+#include <concepts>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -67,8 +68,10 @@ namespace luil {
         std::size_t anchor {};
     };
 
-    // 길이를 바꾸는 필터는 이 객체를 text_insert_filter에 담는다. 전체 교체는 원문 UTF-8
+    // 길이를 바꾸는 필터는 이 객체로 쓴다. 전체 교체는 원문 UTF-8
     // 두 끝점을 함께 옮기고, 단순 삽입은 같은 규칙으로 글만 받는다.
+    //  - `text_insert_filter`에 그대로 담아 넘겨도 `apply_text_edit`이 꺼내 쓴다. 다른 람다로 한 번 감싸면 글만 거르는
+    //    필터가 되어 끝점이 옮겨지지 않는다. 필터를 합칠 때는 이 타입으로 합쳐 `apply_text_edit`의 둘째 꼴에 넘긴다.
     struct text_selection_filter
     {
         std::function<filtered_text(std::u8string_view, std::size_t, std::size_t)> transform;
@@ -84,6 +87,15 @@ namespace luil {
     // 라이브러리의 것이라 이 다리도 라이브러리가 놓는다 — 앱 logic은
     // policy가 만든 요청을 자기 초안에 이 함수로 적용하기만 하면 된다.
     void apply_text_edit(text::text_edit_state& state, const text_edit_request& request, const text_insert_filter& filter = {});
+    // 선택 끝점을 함께 옮기는 필터로 적용한다. 앱이 합쳐 만든 필터도 타입으로 받으므로 끝점 사상이 빠지지 않는다.
+    //  - template으로 둔다. 셋째 인자를 `{}`로 적은 기존 호출이 위의 꼴 하나로만 풀려야 한다.
+    template<typename filter_type>
+        requires std::same_as<filter_type, text_selection_filter>
+    void apply_text_edit(text::text_edit_state& state, const text_edit_request& request, const filter_type& filter)
+    {
+        // 필터를 그대로 담아 넘긴다. 위의 꼴이 담긴 객체를 꺼내 전체 교체의 끝점까지 옮긴다.
+        apply_text_edit(state, request, filter.transform != nullptr ? text_insert_filter { filter } : text_insert_filter {});
+    }
 
     // 초안과 조합 표시 상태를 텍스트 박스가 그릴 view로 합친다.
     // 조합 이벤트가 없거나 다른 target의 것이면 확정 글만 담긴다.

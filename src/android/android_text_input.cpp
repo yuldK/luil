@@ -172,15 +172,15 @@ namespace luil::android {
     {
     }
 
-    bool ime_session::prepare_focus_change()
+    bool ime_session::prepare_focus_change(const std::chrono::steady_clock::time_point now)
     {
-        if (focus_ticket_ != 0 && host_->awaiting_focus_commit(focus_ticket_))
+        if (focus_ticket_ != 0 && now < focus_deadline_ && host_->awaiting_focus_commit(focus_ticket_))
             return false;
         focus_ticket_ = 0;
         if (target_ && composing_)
         {
-            // 새 칸의 읽기 전용 상태를 이전 칸에 적용하지 않는다. 거절된 전송은 다음 동기화에서 재시도한다.
-            if (observed_.read_only == false && host_->retained_input_editable())
+            // 새 칸의 읽기 전용 상태를 이전 칸에 적용하지 않는다. 이전 칸이 그 사이 읽기 전용이 됐을 때만 조합 글을 버린다.
+            if (observed_.read_only == false && host_->retained_input_read_only() == false)
             {
                 text_edit_request edit {};
                 edit.target = *target_;
@@ -189,10 +189,21 @@ namespace luil::android {
                 edit.offset = composed_.caret;
                 edit.anchor = composed_.anchor;
                 edit.sequence = edit_sequence.fetch_add(1, std::memory_order_relaxed) + 1;
-                const auto ticket { host_->post_focus_commit(std::move(edit)) };
-                if (ticket.has_value() == false)
-                    return false;
-                focus_ticket_ = *ticket;
+                if (host_->retained_input_editable())
+                {
+                    // 거절된 전송은 다음 동기화에서 재시도한다.
+                    const auto ticket { host_->post_focus_commit(std::move(edit)) };
+                    if (ticket.has_value() == false)
+                        return false;
+                    focus_ticket_ = *ticket;
+                    focus_deadline_ = now + focus_commit_wait;
+                }
+                else
+                {
+                    // 이전 칸이 화면에서 사라졌다. 앱의 초안은 남아 있으므로 조합 글을 한 번 확정해 보낸다.
+                    // 그 칸을 다시 그린 tree는 오지 않을 수 있어 처리를 기다리지 않는다.
+                    host_->post_edit(std::move(edit));
+                }
                 document_ = composed_;
             }
             composing_ = false;
@@ -203,10 +214,10 @@ namespace luil::android {
         return focus_ticket_ == 0;
     }
 
-    void ime_session::synchronize()
+    void ime_session::synchronize(const std::chrono::steady_clock::time_point now)
     {
         const std::optional<text_input_target> target { host_->focused_text_target() };
-        if ((target != target_ || focus_ticket_ != 0) && prepare_focus_change() == false)
+        if ((target != target_ || focus_ticket_ != 0) && prepare_focus_change(now) == false)
             return;
         if (target.has_value() && (target != target_ || composing_ == false))
         {

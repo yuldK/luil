@@ -283,6 +283,11 @@ namespace luil {
 
     text_insert_filter number_input_filter(const number_input_range& range)
     {
+        return number_selection_filter(range);
+    }
+
+    text_selection_filter number_selection_filter(const number_input_range& range)
+    {
         const bool signed_values { range.minimum < 0.0 };
         const bool fractions { decimals_of(range) > 0 };
         return text_selection_filter { [signed_values, fractions](const std::u8string_view text, const std::size_t caret, const std::size_t anchor) {
