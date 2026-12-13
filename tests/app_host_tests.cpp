@@ -1137,3 +1137,27 @@ TEST_CASE("Background work posted from many threads is released after each messa
     }));
     REQUIRE(driver.handled.load() == posters * per_poster);
 }
+
+TEST_CASE("Lifecycle grants survive saturation in order through expiry and shutdown", "[host][background]")
+{
+    blocking_driver driver {};
+    luil::app_host host { luil::app_host::config {}, driver, nullptr };
+    for (int index { 0 }; index < 2048; ++index)
+        host.post_app_message(luil::app_message { ping_intent { u8"flood" } });
+
+    const auto first { std::make_shared<counting_grant_state>() };
+    const auto second { std::make_shared<counting_grant_state>() };
+    const auto handled { [&driver] { return driver.handled.load(); } };
+    host.post_app_message_holding(luil::app_message { ping_intent { u8"save" } }, luil::background_work { std::make_unique<counting_grant>(first, handled) });
+    first->expired.store(true);
+    host.post_app_message_holding(luil::app_message { ping_intent { u8"resume" } }, luil::background_work { std::make_unique<counting_grant>(second, handled) });
+    CHECK(first->releases.load() == 0);
+    CHECK(second->releases.load() == 0);
+    driver.gate.store(true);
+    host.shutdown();
+    REQUIRE(first->releases.load() == 1);
+    REQUIRE(second->releases.load() == 1);
+    REQUIRE(first->handled_at_release.load() >= 1025);
+    REQUIRE(second->handled_at_release.load() == first->handled_at_release.load() + 1);
+    REQUIRE(driver.closed.load());
+}

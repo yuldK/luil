@@ -9,6 +9,7 @@
 #include "mobile_demo/inspector_page.h"
 #include "mobile_demo/lists_page.h"
 #include "mobile_demo/popups_page.h"
+#include "mobile_demo/save_dialog.h"
 #include "mobile_demo/sheets_page.h"
 #include "mobile_demo/smb_page.h"
 #include "mobile_demo/tabs_page.h"
@@ -46,6 +47,55 @@
 #include <utility>
 #include <variant>
 #include <vector>
+
+TEST_CASE("Mobile save waits for the exact confirmation and releases its folder on every exit", "[mobile][file_dialog][ios]")
+{
+    using mobile_demo::save_outcome;
+    mobile_demo::save_dialog dialog {};
+    REQUIRE(dialog.start(false));
+    REQUIRE_FALSE(dialog.start(true));
+    const auto id { dialog.request()->id };
+    luil::file_dialog_result result { id, luil::file_dialog_status::chosen, { u8"/folder/luil.txt" } };
+    result.access = std::make_shared<int>(1);
+    const std::weak_ptr<const void> access { result.access };
+    int replacements { 0 };
+    const auto publish = [&](const std::u8string& path, const bool replace) {
+        REQUIRE_FALSE(access.expired());
+        REQUIRE(path == u8"/folder/luil.txt");
+        if (replace == false)
+            return save_outcome::exists;
+        ++replacements;
+        return save_outcome::saved;
+    };
+    REQUIRE(dialog.selected(result, publish) == save_outcome::exists);
+    result = {};
+    REQUIRE_FALSE(access.expired());
+    REQUIRE(dialog.confirmation() != nullptr);
+    REQUIRE_FALSE(dialog.confirm({ id + 1, true }, publish).has_value());
+    REQUIRE(replacements == 0);
+    SECTION("cancel")
+    {
+        REQUIRE(dialog.confirm({ id, false }, publish) == save_outcome::cancelled);
+        REQUIRE(replacements == 0);
+    }
+    SECTION("replace exactly once")
+    {
+        REQUIRE(dialog.confirm({ id, true }, publish) == save_outcome::saved);
+        REQUIRE_FALSE(dialog.confirm({ id, true }, publish).has_value());
+        REQUIRE(replacements == 1);
+    }
+    SECTION("leave the page")
+    {
+        dialog.cancel();
+        REQUIRE_FALSE(dialog.confirm({ id, true }, publish).has_value());
+        REQUIRE(replacements == 0);
+    }
+    REQUIRE(access.expired());
+    REQUIRE(dialog.start(true));
+    REQUIRE(dialog.request()->id != id);
+    REQUIRE_FALSE(dialog.selected({ id }, publish).has_value());
+    REQUIRE(dialog.selected({ dialog.request()->id }, publish) == save_outcome::cancelled);
+}
 
 // 시험 실행 파일에 실은 assets/style.json이다 (tests/CMakeLists.txt). 스타일 파일 견본의 바탕으로 준다.
 

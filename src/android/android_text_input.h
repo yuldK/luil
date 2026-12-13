@@ -74,6 +74,8 @@ namespace luil::android {
         //  - 조합 중이면 글을 넘기지 않는다. 조합 도중 글이 밑에서 바뀌면 IME가 혼란에 빠진다.
         //  - 초점이 텍스트 칸에 서면 키보드를 띄우고, 떠나면 내린다.
         void synchronize();
+        // 앱이 지정한 다음 칸에 실제로 초점을 보내기 직전에 묻는다.
+        [[nodiscard]] bool prepare_focus_change();
         // IME가 고친 상태다.
         void accept(const ime_state& state);
         // 창이 사라진다. 조합 중이면 확정하고 키보드를 내린다.
@@ -113,6 +115,7 @@ namespace luil::android {
         text_input_document composed_ {};
         // 이 번호가 돌아오기 전의 snapshot은 이전 편집의 중간 결과다.
         std::uint64_t pending_sequence_ { 0 };
+        std::uint64_t focus_ticket_ {};
         bool composing_ { false };
         bool keyboard_shown_ { false };
         // 초점을 가진 칸이 암호 칸인가, 그리고 지금 키보드가 어느 종류로 섰는가다.

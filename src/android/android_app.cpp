@@ -6,6 +6,7 @@
 #include "android/android_settings.h"
 #include "android/android_system_theme.h"
 #include "android/android_text_input.h"
+#include "android/android_view_bridge.h"
 #include "android/android_window_control.h"
 #include "android/cpu_skia_renderer.h"
 #include "android/device_request.h"
@@ -504,6 +505,51 @@ namespace luil::android {
                     dispatch(environment_.policy->make_text_composition_action(event));
             }
 
+            void retain_ime_target() override
+            {
+                const auto interaction { host_->acquire_interaction() };
+                ime_surface_ = interaction.focused_surface;
+                ime_input_ = interaction.focused_input;
+            }
+
+            [[nodiscard]] bool retained_input_editable() const override
+            {
+                if (host_ == nullptr)
+                    return false;
+                auto tree { host_->acquire_ui_tree() };
+                if (ime_surface_.empty() == false)
+                {
+                    const auto* const overlay { find_overlay(ime_surface_) };
+                    if (overlay == nullptr)
+                        return false;
+                    tree = overlay->tree;
+                }
+                const auto* const input { tree != nullptr ? tree->find(ime_input_) : nullptr };
+                const auto value { input != nullptr ? input->text_input() : std::nullopt };
+                return value && value->read_only == false;
+            }
+
+            [[nodiscard]] std::optional<std::uint64_t> post_focus_commit(text_edit_request request) override
+            {
+                if (host_ == nullptr || environment_.policy == nullptr)
+                    return 0;
+                auto action { environment_.policy->make_text_edit_action(request) };
+                if (auto* message { std::get_if<app_message>(&action) })
+                {
+                    const auto ticket { host_->post_app_message_ticketed(std::move(*message)) };
+                    if (ticket == 0)
+                        return std::nullopt;
+                    return ticket;
+                }
+                dispatch(std::move(action));
+                return 0;
+            }
+
+            [[nodiscard]] bool awaiting_focus_commit(const std::uint64_t ticket) const override
+            {
+                return retained_input_editable() && host_->acquired_tree_ticket() < ticket;
+            }
+
             void post_edit(text_edit_request request) override
             {
                 if (environment_.policy != nullptr)
@@ -533,6 +579,15 @@ namespace luil::android {
                     }
 
                     update_overlays();
+                    process_android_events();
+                    // Activity가 새로 서면 앱과 요청 ID도 처음부터 시작한다.
+                    // 이전 선택기의 결과가 다음 앱에 넘어가지 않도록 여기서 끝낸다.
+                    if (app_->destroyRequested != 0)
+                    {
+                        if (pending_dialog_ != 0)
+                            complete_android_dialog({ .id = pending_dialog_, .status = file_dialog_status::cancelled });
+                        break;
+                    }
                     process_file_dialog();
                     process_focus_request();
                     process_input();
@@ -625,6 +680,7 @@ namespace luil::android {
                     return false;
                 }
 
+                views_.connect(jni_, app_->activity->javaGameActivity, wake_fd_);
                 const int wake_fd { wake_fd_ };
                 const auto signal = [wake_fd]() noexcept {
                     const std::uint64_t one { 1 };
@@ -1092,7 +1148,7 @@ namespace luil::android {
                 if (environment_.delegate == nullptr)
                     return;
                 if (app_message message { environment_.delegate->make_lifecycle_message(lifecycle) }; message.empty() == false)
-                    host_->post_app_message(std::move(message));
+                    host_->post_app_message_holding(std::move(message), {});
             }
 
             void finish()
@@ -1384,13 +1440,11 @@ namespace luil::android {
                 {
                     if (value->secret || value->caret == value->anchor || jni_ == nullptr)
                         return;
-                    const std::size_t begin { std::min({ value->caret, value->anchor, value->text.size() }) };
-                    const std::size_t end { std::min(std::max(value->caret, value->anchor), value->text.size()) };
-                    // 복사에 실패하면 잘라내기도 하지 않는다.
-                    if (copy_text_to_clipboard(*jni_, app_->activity->javaGameActivity, value->text.substr(begin, end - begin)) == false)
+                    const auto copy { copy_text_selection(*target, *value, key == u8"cut") };
+                    if (copy.text.empty() || copy_text_to_clipboard(*jni_, app_->activity->javaGameActivity, copy.text) == false)
                         return;
-                    if (key == u8"cut")
-                        dispatch(environment_.policy->make_text_edit_action(text_edit_request { .target = *target, .command = text::text_edit_command::cut }));
+                    if (const auto edit { complete_text_copy(copy, true) })
+                        dispatch(environment_.policy->make_text_edit_action(*edit));
                 }
                 else if (key == u8"paste")
                     execute_clipboard(clipboard_paste_request { *target, value->multiline });
@@ -1470,6 +1524,255 @@ namespace luil::android {
                 return false;
             }
 
+            void complete_android_dialog(const file_dialog_result& result)
+            {
+                pending_dialog_ = 0;
+                file_dialog_gate_.finish();
+                if (environment_.delegate != nullptr)
+                    host_->post_file_dialog_message(environment_.delegate->make_file_dialog_message(result));
+            }
+
+            void android_access_action(const bridge_data& event)
+            {
+                const auto surface { bridge_text(event.value("surface", "")) };
+                const ui_element_id id { static_cast<ui_element_kind>(event.value("kind", 0)), bridge_text(event.value("owner", "")) };
+                auto tree { host_->acquire_ui_tree() };
+                if (overlays_.empty() == false)
+                {
+                    if (surface != overlays_.back().id)
+                        return;
+                    tree = overlays_.back().tree;
+                }
+                else if (surface.empty() == false)
+                    return;
+                const auto* const element { tree != nullptr ? tree->find(id) : nullptr };
+                if (element == nullptr || element->enabled() == false || !access_reachable(*tree, id))
+                    return;
+
+                const auto action { event.value("action", "") };
+                const auto info { access_info_of(*element) };
+                const auto now { std::chrono::steady_clock::now() };
+                if (action == "focus" || (action == "click" && element->text_input()))
+                {
+                    if (element->focusable())
+                        host_->post_raw_input(access_focus_event { id, surface, now });
+                    return;
+                }
+                if (action == "text" || action == "selection")
+                {
+                    const auto value { element->text_input() };
+                    if (!value || value->read_only || value->composing || environment_.policy == nullptr)
+                        return;
+                    const auto target { environment_.policy->text_target_of(id.kind) };
+                    if (!target)
+                        return;
+                    text_edit_request edit {};
+                    edit.target = *target;
+                    edit.command = text::text_edit_command::replace_all;
+                    edit.text = action == "text" ? bridge_text(event.value("text", "")) : std::u8string { value->text };
+                    edit.offset = action == "text" ? edit.text.size() : utf8_offset_from_utf16(edit.text, event.value("end", 0));
+                    edit.anchor = action == "text" ? edit.offset : utf8_offset_from_utf16(edit.text, event.value("start", 0));
+                    host_->post_raw_input(access_focus_event { id, surface, now });
+                    post_edit(std::move(edit));
+                    return;
+                }
+                if (action == "next" || action == "previous")
+                {
+                    const bool forward { action == "next" };
+                    if (info.scroll && info.scroll->vertical_percent >= 0.0f)
+                    {
+                        access_request request { access_command::set_scroll_percent };
+                        const float step { std::max(1.0f, info.scroll->vertical_view_size) };
+                        request.vertical_percent = std::clamp(info.scroll->vertical_percent + (forward ? step : -step), 0.0f, 100.0f);
+                        if (auto plan { plan_access_request(*element, request) })
+                        {
+                            for (auto& item : *plan)
+                                dispatch(std::move(item));
+                            return;
+                        }
+                    }
+                    if (const auto* const items { element->access_items() })
+                    {
+                        const auto count { items->access_item_count() };
+                        std::size_t first { count };
+                        std::size_t last {};
+                        for (const auto* const child : access_children(*element))
+                        {
+                            const auto index { items->access_item_index(child->id()) };
+                            if (index && tree->visible_bounds(*child))
+                            {
+                                first = std::min(first, *index);
+                                last = std::max(last, *index);
+                            }
+                        }
+                        if (first == count || (forward ? last + 1 >= count : first == 0))
+                            return;
+                        if (auto plan { items->access_realize(forward ? last + 1 : first - 1) })
+                        {
+                            for (auto& item : *plan)
+                                dispatch(std::move(item));
+                        }
+                    }
+                    return;
+                }
+                access_request request {};
+                request.multiple_selection = access_multiple_selection(*tree, id);
+                if (action == "select")
+                    request.command = request.multiple_selection ? access_command::add_to_selection : access_command::select;
+                else if (action == "deselect")
+                    request.command = access_command::remove_from_selection;
+                else if (info.checked)
+                    request.command = access_command::toggle;
+                else if (info.selected)
+                    request.command = access_command::select;
+                else if (info.expanded)
+                    request.command = *info.expanded ? access_command::collapse : access_command::expand;
+                else if (action != "click")
+                    return;
+                auto plan { plan_access_request(*element, request) };
+                if (plan && plan->empty() == false)
+                    host_->post_raw_input(access_click_event { id, surface, now, std::move(*plan) });
+            }
+
+            void android_web_event(const bridge_data& event)
+            {
+                const auto frame { host_->acquire_frame() };
+                if (!frame)
+                    return;
+                const auto id { bridge_text(event.value("id", "")) };
+                const auto found { std::ranges::find(frame->webviews, id, &ui_webview::id) };
+                if (found == frame->webviews.end())
+                    return;
+                const auto action { event.value("action", "") };
+                if (action == "focus")
+                {
+                    host_->post_raw_input(access_focus_event { ui_element_id { ui_element_kind::webview, id }, {}, std::chrono::steady_clock::now() });
+                    return;
+                }
+                if (!found->on_event)
+                    return;
+                webview_event result {};
+                result.id = id;
+                result.url = bridge_text(event.value("url", ""));
+                result.error = bridge_text(event.value("error", ""));
+                if (action == "start")
+                    result.kind = webview_event_kind::navigation_started;
+                else if (action == "done")
+                    result.kind = webview_event_kind::navigation_completed;
+                else if (action == "block")
+                    result.kind = webview_event_kind::navigation_blocked;
+                else if (action == "download")
+                    result.kind = webview_event_kind::download_blocked;
+                else if (action == "denied")
+                    result.kind = webview_event_kind::permission_denied;
+                else if (action == "dropped")
+                    result.kind = webview_event_kind::events_dropped;
+                else if (action == "gone")
+                    result.kind = webview_event_kind::render_process_failed;
+                else if (action == "display")
+                {
+                    result.kind = webview_event_kind::presentation_changed;
+                    result.presentation_available = event.value("visible", false);
+                }
+                else if (action == "create")
+                {
+                    result.kind = webview_event_kind::creation_failed;
+                    result.failure = webview_creation_failure::environment_failed;
+                }
+                else
+                    result.kind = webview_event_kind::navigation_failed;
+                if (auto message { found->on_event(std::move(result)) }; !message.empty())
+                    host_->post_app_message(std::move(message));
+            }
+
+            void process_android_events()
+            {
+                if (host_ == nullptr || !views_.connected())
+                    return;
+                auto events { views_.poll() };
+                if (!events.is_array())
+                    return;
+                for (const auto& event : events)
+                {
+                    const auto type { event.value("type", "") };
+                    if (type == "access")
+                        accessibility_enabled_ = event.value("enabled", false);
+                    else if (type == "node" && accessibility_enabled_)
+                        android_access_action(event);
+                    else if (type == "web")
+                        android_web_event(event);
+                    else if (type == "pick" && pending_dialog_ != 0 && event.value("id", "") == std::to_string(pending_dialog_))
+                    {
+                        file_dialog_result result { .id = pending_dialog_ };
+                        result.error = bridge_text(event.value("error", ""));
+                        const auto status { event.value("status", "") };
+                        if (status == "chosen")
+                        {
+                            for (const auto& uri : event.at("uris"))
+                                result.paths.push_back(bridge_text(uri.get<std::string>()));
+                            result.status = result.paths.empty() ? file_dialog_status::failed : file_dialog_status::chosen;
+                        }
+                        else if (status == "unsupported")
+                            result.status = file_dialog_status::unsupported;
+                        else if (status != "cancelled")
+                            result.status = file_dialog_status::failed;
+                        complete_android_dialog(result);
+                    }
+                }
+            }
+
+            void publish_android_views(const ui_frame* const frame, const ui_tree* const tree, const interaction_snapshot& interaction)
+            {
+                if (!views_.connected())
+                    return;
+                auto nodes { bridge_data::array() };
+                if (accessibility_enabled_)
+                {
+                    if (!overlays_.empty())
+                    {
+                        const auto& top { overlays_.back() };
+                        if (top.tree)
+                            append_android_nodes(nodes, *top.tree, top.id, static_cast<float>(top.bounds.x), top.content_origin_y(), interaction_for_surface(interaction, top.id));
+                    }
+                    else if (tree)
+                        append_android_nodes(nodes, *tree, {}, static_cast<float>(insets_.left), static_cast<float>(insets_.top), interaction_for_surface(interaction, {}));
+                }
+                auto views { bridge_data::array() };
+                if (tree && frame)
+                {
+                    for (const auto& want : frame->webviews)
+                    {
+                        append_android_webview(views, want, *tree, insets_.left, insets_.top
+                            , window_width_, window_height_, !overlays_.empty() || edit_menu_.has_value(), interaction.focused
+                        );
+                    }
+                }
+                bridge_data data { { "type", "frame" }, { "nodes", std::move(nodes) }, { "views", std::move(views) } };
+                if (interaction.focused_input != ui_element_id {})
+                {
+                    const auto location { focused_text_location() };
+                    const auto input { location.element != nullptr ? location.element->text_input() : std::nullopt };
+                    if (input && !input->read_only)
+                    {
+                        auto document { committed_document() };
+                        if (input->composing)
+                        {
+                            document.text = input->composition_text;
+                            document.caret = document.anchor = input->composition_caret;
+                        }
+                        if (const auto box { text_rect(document, document.caret, document.caret) })
+                        {
+                            data["cursor"] = {
+                                { "x", box->x }, { "top", box->y }, { "bottom", box->y + box->height },
+                                { "start", utf16_offset_from_utf8(document.text, document.anchor) },
+                                { "end", utf16_offset_from_utf8(document.text, document.caret) },
+                            };
+                        }
+                    }
+                }
+                static_cast<void>(views_.present(data, true));
+            }
+
             void process_file_dialog()
             {
                 if (host_ == nullptr)
@@ -1488,21 +1791,20 @@ namespace luil::android {
                 {
                     if (file_dialog_gate_.try_begin(frame->file_dialog->id) == false)
                         return;
+                    if (views_.pick(*frame->file_dialog))
+                    {
+                        pending_dialog_ = frame->file_dialog->id;
+                        return;
+                    }
                     result.emplace(frame->file_dialog->id, file_dialog_status::unsupported);
+                    result->error = u8"Android document selection requires LuilActivity.";
                 }
-                if (environment_.delegate != nullptr)
-                {
-                    auto message { environment_.delegate->make_file_dialog_message(*result) };
-                    if (host_ != nullptr)
-                        host_->post_file_dialog_message(std::move(message));
-                }
-                file_dialog_gate_.finish();
+                complete_android_dialog(*result);
             }
 
             // 게시된 초점 요청을 받고, 대상이 섰으면 한 번 이행한다 (deferred-focus-design.md).
             //  - 창이 하나라 표면은 주 표면과 그 위의 popup뿐이다.
-            //  - 활성화는 지원하지 않는다. Activity를 앞으로 세우는 것은 앱의 Java 쪽 일이고 luil은 Java 코드를
-            //    싣지 않는다. 활성화만의 요청(대상이 빈 것)은 곧바로 이행한 것으로 알린다.
+            //  - Activity를 앞으로 세우는 것은 앱이 정한다. 대상이 빈 활성화 요청은 곧바로 이행한 것으로 알린다.
             void process_focus_request()
             {
                 if (host_ == nullptr)
@@ -1518,7 +1820,13 @@ namespace luil::android {
                         tree = frame != nullptr ? frame->tree.get() : nullptr;
                     else if (const overlay_entry* const overlay { find_overlay(request.surface) }; overlay != nullptr)
                         tree = overlay->tree.get();
-                    return tree != nullptr && focus_target_ready(*tree, request.target);
+                    if (tree == nullptr || focus_target_ready(*tree, request.target) == false)
+                        return false;
+                    const auto interaction { host_->acquire_interaction() };
+                    return ime_ == nullptr
+                        || (interaction.focused_input == request.target && interaction.focused_surface == request.surface)
+                        || ime_->prepare_focus_change()
+                    ;
                 };
                 const focus_request_tracker::step step { focus_tracker_.advance(published, now, ready) };
                 if (step.fulfil.has_value() && step.fulfil->target != ui_element_id {})
@@ -1913,6 +2221,8 @@ namespace luil::android {
                 {
                     if (copy_text_to_clipboard(*jni_, context, copy->text) == false)
                         log_error(u8"Failed to copy the text to the clipboard.");
+                    else if (const auto edit { complete_text_copy(*copy, true) }; edit && environment_.policy != nullptr)
+                        dispatch(environment_.policy->make_text_edit_action(*edit));
                     return;
                 }
                 // 그림은 넣지 못한다 (결정 7, Java 0줄). 글과 HTML 칸만 넣고 그림은 버린다 — `clipboard_image_copy`가 거짓이라 앱이 그림
@@ -1976,6 +2286,7 @@ namespace luil::android {
                     layers.push_back(overlay_layer { edit_menu_->tree.get(), edit_menu_->bounds, true, std::move(menu_interaction) });
                 }
                 state.overlays = layers;
+                publish_android_views(frame.get(), tree.get(), interaction);
                 const appearance_settings appearance { frame != nullptr ? frame->appearance : appearance_settings {} };
                 // 고대비는 시스템 대비 설정이 높음일 때다. Android는 시스템 고대비 색을 주지 않아 밝은
                 // 모드에 맞춘 기본 색을 쓴다.
@@ -2044,11 +2355,16 @@ namespace luil::android {
             // layer를 세운 frame이다. 바뀌면 다시 세운다.
             std::shared_ptr<const ui_frame> overlay_frame_ {};
             file_dialog_gate file_dialog_gate_ {};
+            android_view_bridge views_ {};
+            bool accessibility_enabled_ { false };
+            std::uint64_t pending_dialog_ { 0 };
             // 대상이 설 때까지 들고 있는 초점 요청이다 (`process_focus_request`).
             focus_request_tracker focus_tracker_ {};
             overlay_input_router router_ {};
             bool warned_windows_ { false };
             bool warned_docked_ { false };
+            std::u8string ime_surface_ {};
+            ui_element_id ime_input_ {};
             std::unique_ptr<ime_session> ime_ {};
             // 키보드가 올라와 줄어든 frame이 오면 초점 칸을 드러내 달라고 보낸다.
             bool reveal_pending_ { false };

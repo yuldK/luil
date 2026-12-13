@@ -18,6 +18,7 @@
 #include "mobile_demo/inspector_page.h"
 #include "mobile_demo/lists_page.h"
 #include "mobile_demo/popups_page.h"
+#include "mobile_demo/save_dialog.h"
 #include "mobile_demo/sheets_page.h"
 #include "mobile_demo/smb_page.h"
 #include "mobile_demo/tabs_page.h"
@@ -38,6 +39,9 @@
 #include <vector>
 
 namespace mobile_demo {
+#if defined(__APPLE__)
+    [[nodiscard]] save_outcome publish_sample(const std::u8string& path, std::u8string_view text, bool replace);
+#endif
     // 흘리는 창 하나를 끈 만큼 옮긴다 (논리 픽셀, +가 아래로). 어느 창인지는 owner가 말한다
     // (페이지 키, 또는 목록의 `navigation`).
     struct scroll_intent
@@ -71,6 +75,10 @@ namespace mobile_demo {
 
     private:
         void close_popups();
+#if defined(__APPLE__)
+        bool handle_save(const luil::app_message& message);
+        save_dialog save_ {};
+#endif
         // 지금 본문에서 `next` 페이지(빈 글은 목록)로 가는 전환이다. 떠나는 본문을 지난 frame의 자리와 배율로 따로 짓는다.
         [[nodiscard]] luil::page_transition make_page_motion(const std::u8string& next, luil::page_transition_direction direction);
         // 좁은 화면은 목록 또는 페이지 하나, 넓은 화면은 오른쪽 판의 페이지다.

@@ -870,6 +870,7 @@ if(LUIL_PLATFORM STREQUAL "android")
     luil_add_source_filter(luil_android_files "android"
         "${public_headers}/android/android_app.h"
         android/android_app.cpp
+        android/android_view_bridge.h
         android/android_assets.cpp
         android/android_clipboard.cpp
         android/android_clipboard.h

@@ -172,9 +172,42 @@ namespace luil::android {
     {
     }
 
+    bool ime_session::prepare_focus_change()
+    {
+        if (focus_ticket_ != 0 && host_->awaiting_focus_commit(focus_ticket_))
+            return false;
+        focus_ticket_ = 0;
+        if (target_ && composing_)
+        {
+            // 새 칸의 읽기 전용 상태를 이전 칸에 적용하지 않는다. 거절된 전송은 다음 동기화에서 재시도한다.
+            if (observed_.read_only == false && host_->retained_input_editable())
+            {
+                text_edit_request edit {};
+                edit.target = *target_;
+                edit.command = text::text_edit_command::replace_all;
+                edit.text = composed_.text;
+                edit.offset = composed_.caret;
+                edit.anchor = composed_.anchor;
+                edit.sequence = edit_sequence.fetch_add(1, std::memory_order_relaxed) + 1;
+                const auto ticket { host_->post_focus_commit(std::move(edit)) };
+                if (ticket.has_value() == false)
+                    return false;
+                focus_ticket_ = *ticket;
+                document_ = composed_;
+            }
+            composing_ = false;
+            text_composition_event clear {};
+            clear.target = *target_;
+            host_->post_composition(std::move(clear));
+        }
+        return focus_ticket_ == 0;
+    }
+
     void ime_session::synchronize()
     {
         const std::optional<text_input_target> target { host_->focused_text_target() };
+        if ((target != target_ || focus_ticket_ != 0) && prepare_focus_change() == false)
+            return;
         if (target.has_value() && (target != target_ || composing_ == false))
         {
             const text_input_options options { host_->input_options() };
@@ -191,11 +224,11 @@ namespace luil::android {
         if (target != target_)
         {
             // 초점이 옮겨 간다. 조합 중이었으면 옛 칸에 확정한다.
-            finish_composition();
             target_ = target;
             pending_sequence_ = 0;
             if (target_.has_value())
             {
+                host_->retain_ime_target();
                 observed_ = host_->committed_document();
                 document_ = observed_;
                 send(document_);
@@ -250,6 +283,8 @@ namespace luil::android {
 
     void ime_session::accept(const ime_state& original)
     {
+        if (focus_ticket_ != 0 || target_ != host_->focused_text_target())
+            return;
         if (host_->committed_document().read_only)
             return;
         if (target_.has_value() == false)
@@ -340,6 +375,7 @@ namespace luil::android {
 
     void ime_session::detach()
     {
+        focus_ticket_ = 0;
         finish_composition();
         target_.reset();
         update_keyboard(false);

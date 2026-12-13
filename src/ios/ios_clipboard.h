@@ -18,7 +18,7 @@ namespace luil::ios {
     [[nodiscard]] std::uint32_t clipboard_sequence();
 
     // 글 하나를 넣는다. 빈 글은 클립보드를 비운다.
-    void write_clipboard_text(const std::u8string& text);
+    bool write_clipboard_text(const std::u8string& text);
 
     // 붙여넣기 판의 평문이다. 없으면 비었다.
     [[nodiscard]] std::u8string read_clipboard_text();

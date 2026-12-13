@@ -9,11 +9,60 @@
 #include "mobile_demo/files_page.h"
 
 #include "luil/app/notification.h"
+#include "luil/app/platform_services.h"
 #include "luil/ios/ios_app.h"
 
+#include <stdio.h>
+#include <unistd.h>
+
+#include <cerrno>
 #include <cstdlib>
 #include <filesystem>
 #include <system_error>
+
+namespace mobile_demo {
+    save_outcome publish_sample(const std::u8string& path, const std::u8string_view text, const bool replace)
+    {
+        const std::filesystem::path destination { path };
+        std::error_code error {};
+        const auto status { std::filesystem::symlink_status(destination, error) };
+        if (std::filesystem::is_regular_file(status))
+        {
+            if (replace == false)
+                return save_outcome::exists;
+        }
+        else if (status.type() != std::filesystem::file_type::not_found)
+            return save_outcome::failed;
+
+        const std::span bytes { reinterpret_cast<const std::uint8_t*>(text.data()), text.size() };
+        if (replace)
+            return luil::replace_file_atomically(path, bytes).ok() ? save_outcome::saved : save_outcome::failed;
+
+        // 처음 살필 때 없었어도 선택 도중 다른 앱이 파일을 만들 수 있다.
+        // 옆에 다 쓴 뒤에만 이름을 걸고, 그 사이 생긴 파일은 교체를 다시 묻는다.
+        auto temporary { (destination.parent_path() / ".luil-save-XXXXXX").string() };
+        const int file { ::mkstemp(temporary.data()) };
+        if (file < 0)
+            return save_outcome::failed;
+        struct cleanup
+        {
+            const std::string& path;
+            bool active { true };
+            ~cleanup()
+            {
+                if (active)
+                    ::unlink(path.c_str());
+            }
+        };
+        cleanup discard { temporary };
+        if (::close(file) != 0 || luil::replace_file_atomically(std::filesystem::path { temporary }.u8string(), bytes).ok() == false)
+            return save_outcome::failed;
+        if (::renamex_np(temporary.c_str(), destination.c_str(), RENAME_EXCL) != 0)
+            return errno == EEXIST ? save_outcome::exists : save_outcome::failed;
+        discard.active = false;
+        return save_outcome::saved;
+    }
+}
 
 namespace {
     // 화면 크기·배율·폭 등급과 로컬 네트워크 권한을 앱에 알리고, SMB client와 파일 감시자를 세운다. 그 밖의 훅은 기본값이다.
@@ -111,6 +160,11 @@ namespace {
         [[nodiscard]] luil::app_message make_metrics_message(const luil::window_metrics& metrics) override
         {
             return mobile_demo::make_metrics_message(metrics);
+        }
+
+        [[nodiscard]] luil::app_message make_file_dialog_message(const luil::file_dialog_result& result) override
+        {
+            return luil::app_message { result };
         }
 
         // 클립보드의 글과 그림이다. 기본 페이지가 받아 logic thread에서 푼다. 서식 칸이 청한 답은 표식으로 가른다.

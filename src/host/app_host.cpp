@@ -110,6 +110,30 @@ namespace luil {
         // 표 순서대로 쌓인다.
         std::mutex held_work_mutex {};
         std::vector<std::pair<std::uint64_t, background_work>> held_work {};
+        std::deque<std::pair<app_message, background_work>> pending_work {};
+        bool closing { false };
+
+        // held_work_mutex를 쥔 채 호출한다. 앞선 전환이 막혀 있는 동안 복귀 신호도 앞지르지 못한다.
+        void flush_lifecycle()
+        {
+            while (pending_work.empty() == false)
+            {
+                auto& [message, work] { pending_work.front() };
+                std::uint64_t sequence {};
+                app_message copy { message };
+                const auto result { app_inbox.post(std::move(copy), sequence) };
+                if (result == messaging::post_result::channel_full)
+                    break;
+                if (result == messaging::post_result::channel_closed)
+                {
+                    pending_work.clear();
+                    break;
+                }
+                held_work.emplace_back(sequence + 1, std::move(work));
+                pending_work.pop_front();
+            }
+            holding_work.store(held_work.empty() == false || pending_work.empty() == false);
+        }
         // 쌓인 시간이 있을 수 있는가다. logic thread가 메시지마다 자물쇠를 잡지 않게 한다. 게시하는 쪽은 inbox에 넣기 **전에**
         // 세운다 — 넣은 뒤에 세우면 logic이 먼저 처리하고 비었다고 보아, 다음 메시지가 올 때까지 시간을 놓지 않는다.
         std::atomic<bool> holding_work { false };
@@ -343,6 +367,17 @@ namespace luil {
         bool close_posted { false };
         try
         {
+            // 종료 저장이 큐에 못 들어간 배경 저장을 앞지르지 않게 한다. 기존 종료 예산을 함께 쓴다.
+            {
+                std::unique_lock lock { assembly_->held_work_mutex };
+                assembly_->closing = true;
+                while (assembly_->pending_work.empty() == false && std::chrono::steady_clock::now() < assembly_->shutdown_deadline)
+                {
+                    lock.unlock();
+                    std::this_thread::sleep_for(std::chrono::milliseconds { 1 });
+                    lock.lock();
+                }
+            }
             close_posted = post_close_message(assembly_->app_inbox, driver_.make_close_message(), assembly_->shutdown_deadline);
         }
         catch (...)
@@ -383,6 +418,11 @@ namespace luil {
             if (assembly_->logic_thread_exited.load() == false)
                 platform_fail_fast();
             assembly_->logic_thread.join();
+        }
+        {
+            const std::lock_guard lock { assembly_->held_work_mutex };
+            assembly_->pending_work.clear();
+            assembly_->held_work.clear();
         }
 
         // 5. input을 닫고 join한 뒤 slot을 닫는다.
@@ -474,19 +514,19 @@ namespace luil {
         try
         {
             const std::lock_guard<std::mutex> lock { assembly_->held_work_mutex };
+            if (assembly_->closing)
+                return;
+            assembly_->pending_work.emplace_back(std::move(message), std::move(work));
             assembly_->holding_work.store(true);
-            std::uint64_t sequence { 0 };
-            const messaging::post_result result { assembly_->app_inbox.post(std::move(message), sequence) };
-            if (result == messaging::post_result::posted || result == messaging::post_result::posted_after_drop)
-                assembly_->held_work.emplace_back(sequence + 1, std::move(work));
-            assembly_->holding_work.store(assembly_->held_work.empty() == false);
+            if (assembly_->pending_work.size() == 1)
+                assembly_->flush_lifecycle();
         }
         catch (...)
         {
         }
     }
 
-    void app_host::release_handled_work() noexcept
+    void app_host::release_handled_work()
     {
         if (assembly_->holding_work.load() == false)
             return;
@@ -495,7 +535,7 @@ namespace luil {
         auto& held { assembly_->held_work };
         const auto end { std::find_if(held.begin(), held.end(), [handled = assembly_->handled_ticket](const auto& entry) { return entry.first > handled; }) };
         held.erase(held.begin(), end);
-        assembly_->holding_work.store(held.empty() == false);
+        assembly_->flush_lifecycle();
     }
 
     void app_host::post_clipboard_request(clipboard_request request) noexcept
@@ -723,6 +763,8 @@ namespace luil {
             }
             // 멈춘 logic은 쌓인 메시지를 처리하지 않는다. 그 메시지들이 쥔 배경 작업 시간도 돌려준다.
             const std::lock_guard<std::mutex> lock { assembly_->held_work_mutex };
+            assembly_->closing = true;
+            assembly_->pending_work.clear();
             assembly_->held_work.clear();
             assembly_->holding_work.store(false);
         }

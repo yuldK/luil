@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <utility>
 
 namespace luil {
     // 플랫폼 IME가 동기로 읽고 쓰는 그림자 문서다.
@@ -65,5 +66,21 @@ namespace luil {
         // logic으로 보낸다.
         virtual void post_composition(text_composition_event event) = 0;
         virtual void post_edit(text_edit_request request) = 0;
+
+        // 모바일은 이전 칸의 조합이 앱에 반영될 때까지 IME 연결을 바꾸지 않는다.
+        virtual void retain_ime_target() {}
+        [[nodiscard]] virtual bool retained_input_editable() const
+        {
+            return true;
+        }
+        [[nodiscard]] virtual std::optional<std::uint64_t> post_focus_commit(text_edit_request request)
+        {
+            post_edit(std::move(request));
+            return 0;
+        }
+        [[nodiscard]] virtual bool awaiting_focus_commit(std::uint64_t) const
+        {
+            return false;
+        }
     };
 }

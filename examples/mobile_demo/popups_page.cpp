@@ -118,7 +118,7 @@ namespace mobile_demo {
     {
         if (open_popup_ != owner)
         {
-            search_ = {};
+            search_ = { .edit_revision = search_.edit_revision + 1 };
             composition_.reset();
         }
         open_popup_ = std::move(owner);
@@ -299,6 +299,9 @@ namespace mobile_demo {
         // 분할 버튼과 드롭다운 단추다. 본체를 누르면 동작이 나가고, 화살표를 누르면 필드 아래에 메뉴가 뜬다.
         // 열림과 마지막 동작은 label로도 그려 접근성과 자동화가 되읽는다. 손가락으로 누르므로 높이와 화살표 폭을 키웠다.
         column.note(u8"split-label", u8"분할 버튼과 드롭다운 단추");
+#if defined(__APPLE__)
+        column.note(u8"split-save-help", u8"선택한 렌더러를 luil.txt에 저장합니다. 다른 이름으로 저장은 luil-copy.txt를 만듭니다.");
+#endif
         column.gap(4.0f);
         luil::split_button_config save {};
         save.owner = u8"save";
