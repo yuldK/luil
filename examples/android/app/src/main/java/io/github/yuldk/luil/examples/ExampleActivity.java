@@ -4,10 +4,10 @@ import android.content.Intent;
 import android.content.pm.ShortcutInfo;
 import android.content.pm.ShortcutManager;
 import android.os.Bundle;
-import io.github.yuldk.luil.LuilActivity;
+import com.google.androidgamesdk.GameActivity;
 import java.util.Collections;
 
-public final class ExampleActivity extends LuilActivity {
+public final class ExampleActivity extends GameActivity {
     @Override public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         ShortcutManager shortcuts = getSystemService(ShortcutManager.class);

@@ -25,7 +25,7 @@ val luilPackage = file("$luilBuildDirectory/luil-android.properties").let { sett
 // docs/concepts/rendering.md에 있다. 주지 않으면 싸지 않는다.
 val vulkanLayerDirectory = providers.gradleProperty("luil.vulkanLayerDirectory").orNull
 
-// 예제 하나가 APK 하나다. 앱 쪽 Java 코드를 공유하므로 예제끼리 다른 것은 이름과 네이티브
+// 예제 하나가 APK 하나다. 예제 쪽 Java는 고지 화면뿐이고 모두 같아서 예제끼리 다른 것은 이름과 네이티브
 // 라이브러리뿐이라, 모듈 하나에 flavor로 둔다. 네이티브 라이브러리 이름은 예제 CMake의
 // target 이름이다 (examples/android/CMakeLists.txt).
 val examples = mapOf(
