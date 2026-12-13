@@ -305,9 +305,10 @@ configure가 멈춘다. `NOTICE.json`이 없는 앞 판번은 전처럼 `NOTICE.
 
 ```powershell
 scripts\fetch_skia.ps1 -Configuration Debug,Release
-cmake --preset vs2026-tests
+cmake --preset vs2026-tests-debug
 cmake --build --preset vs2026-tests-debug
 ctest --preset vs2026-tests-debug
+cmake --preset vs2026-tests-release
 cmake --build --preset vs2026-tests-release
 ctest --preset vs2026-tests-release
 ```

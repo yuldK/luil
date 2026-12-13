@@ -340,7 +340,7 @@ endif()
 
 # 기본 구성에는 라이브러리 target만 둔다.
 # test와 개발 도구 target은 명시적으로 켤 때만 만들어진다.
-#   cmake --preset vs2026-tests     → test target과 CTest 등록 포함
+#   cmake --preset vs2026-tests-debug     → test target과 CTest 등록 포함
 #   -DLUIL_BUILD_TOOLING=ON      → 소스 style 검사 target 포함
 # 설치·Direct3D·웹뷰는 Windows의 것이라 다른 플랫폼에서는 일반 변수로 먼저 꺼 둔다.
 # 아래 option이 그 값을 따른다 (CMP0077).

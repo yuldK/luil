@@ -24,12 +24,12 @@ GPU가 필요 없는 앱은 `LUIL_ENABLE_DIRECT3D=OFF`로 CPU 렌더러만 넣�
 ## 최소 예제 실행
 
 ```powershell
-cmake --preset vs2026-examples
+cmake --preset vs2026-examples-debug
 cmake --build --preset vs2026-examples-debug
-build\vs2026-examples\examples\Debug\luil_hello.exe
+build\vs2026-examples-debug\examples\Debug\luil_hello.exe
 ```
 
-Visual Studio 2022에서는 `vs2022-examples`와 `vs2022-examples-debug`를 사용한다.
+Visual Studio 2022에서는 `vs2022-examples-debug`를 사용한다.
 
 | 예제 | 읽는 순서와 목적 |
 | --- | --- |
@@ -88,9 +88,9 @@ target_link_libraries(my_app PRIVATE luil::luil)
 라이브러리를 빌드한 구성과 같은 구성으로 설치한다.
 
 ```powershell
-cmake --preset vs2026
+cmake --preset vs2026-release
 cmake --build --preset vs2026-release
-cmake --install build/vs2026 --config Release --prefix build/package
+cmake --install build/vs2026-release --config Release --prefix build/package
 ```
 
 소비자는 설치 디렉터리를 `CMAKE_PREFIX_PATH`로 지정하고 아래 타깃을 사용한다.
