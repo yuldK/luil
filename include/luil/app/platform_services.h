@@ -36,10 +36,20 @@ namespace luil {
         }
     };
 
-    // 파일을 통째로 원자적으로 바꾼다. 읽는 쪽은 언제나 옛 파일 전체나 새 파일 전체를 본다.
-    //  - 같은 폴더의 임시 파일(`<이름>.<pid>.tmp`)에 다 쓰고 디스크까지 내린 뒤 이름을 바꾼다. 실패하면 임시 파일을 지운다.
+    struct file_save_options
+    {
+        // 같은 문서의 편집 번호다. 0이면 도착 순서를 쓴다. 번호를 쓰는 문서는 자동 저장에도 번호를 준다.
+        std::uint64_t revision {};
+        bool automatic { false };
+    };
+
+    // 같은 문서의 저장은 순서대로 실행한다. 뒤에 대기하는 연속 자동 저장은 최신본으로 합친다.
+    //  - 같은 폴더의 임시 파일에 다 쓰고 디스크까지 내린 뒤 이름을 바꾼다. 실패하면 임시 파일을 지운다.
     //  - 폴더가 없으면 `failed`다 (만들지 않는다).
     [[nodiscard]] platform_result replace_file_atomically(std::u8string_view path, std::span<const std::uint8_t> contents);
+    [[nodiscard]] platform_result replace_file_atomically(std::u8string_view path, std::span<const std::uint8_t> contents, file_save_options options);
+    // 마지막 쓰기를 마치고 문서를 닫을 때 판본 기록을 지운다. 진행 중인 저장이 있으면 거짓이다.
+    [[nodiscard]] bool reset_file_save_revision(std::u8string_view path);
 
     // 둘째가 첫째에 건넨 값이다 (single-instance-args-design.md). 라이브러리는 해석하지 않는다 (경로를 풀지도, 열지도 않는다).
     struct instance_arguments

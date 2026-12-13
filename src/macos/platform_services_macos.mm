@@ -1,4 +1,5 @@
 #include "luil/app/platform_services.h"
+#include "host/document_saves.h"
 
 #include "macos/macos_text.h"
 
@@ -11,7 +12,13 @@
 #endif
 
 #include <cerrno>
+#include <chrono>
+#include <condition_variable>
+#include <cstdlib>
+#include <list>
+#include <mutex>
 #include <string>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -37,6 +44,67 @@ extern char** environ;
 //  - 단일 인스턴스와 인자 넘기기는 single_instance_macos.mm이다.
 namespace luil {
     namespace {
+#if TARGET_OS_IPHONE == 0
+        // 동기 실행이나 앱이 직접 띄운 자식의 종료 상태는 가져가지 않는다.
+        class child_reaper
+        {
+        public:
+            child_reaper()
+                : worker_ { [this] { run(); } }
+            {
+            }
+
+            ~child_reaper()
+            {
+                {
+                    const std::lock_guard lock { mutex_ };
+                    stopping_ = true;
+                }
+                ready_.notify_one();
+                worker_.join();
+            }
+
+            void track(std::list<pid_t>& child)
+            {
+                const std::lock_guard lock { mutex_ };
+                children_.splice(children_.end(), child);
+                ready_.notify_one();
+            }
+
+        private:
+            void run()
+            {
+                std::unique_lock lock { mutex_ };
+                for (;;)
+                {
+                    if (children_.empty())
+                        ready_.wait(lock, [this] { return stopping_ || children_.empty() == false; });
+                    children_.remove_if([](const pid_t child) {
+                        const pid_t result { ::waitpid(child, nullptr, WNOHANG) };
+                        return result == child || (result < 0 && errno == ECHILD);
+                    });
+                    // 앱보다 오래 사는 프로그램을 기다리느라 종료를 붙들지 않는다.
+                    if (stopping_)
+                        return;
+                    if (children_.empty() == false)
+                        ready_.wait_for(lock, std::chrono::milliseconds { 50 });
+                }
+            }
+
+            std::mutex mutex_ {};
+            std::condition_variable ready_ {};
+            std::list<pid_t> children_ {};
+            bool stopping_ {};
+            std::thread worker_;
+        };
+
+        child_reaper& launched_children()
+        {
+            static child_reaper reaper {};
+            return reaper;
+        }
+#endif
+
         [[nodiscard]] platform_result success() noexcept
         {
             return { platform_status::ok, {}, std::nullopt };
@@ -67,19 +135,43 @@ namespace luil {
         }
     }
 
+    bool reset_file_save_revision(const std::u8string_view path)
+    {
+        return detail::file_writes().reset(path);
+    }
+
     platform_result replace_file_atomically(const std::u8string_view path, const std::span<const std::uint8_t> contents)
+    {
+        return replace_file_atomically(path, contents, {});
+    }
+
+    static platform_result write_document(std::u8string_view path, std::span<const std::uint8_t> contents);
+
+    platform_result replace_file_atomically(const std::u8string_view path, const std::span<const std::uint8_t> contents, const file_save_options options)
+    {
+        return detail::file_writes().save(path, contents, options, write_document);
+    }
+
+    static platform_result write_document(const std::u8string_view path, const std::span<const std::uint8_t> contents)
     {
         if (path.empty())
             return { platform_status::failed, u8"The file path is empty.", std::nullopt };
         const std::string target { macos::narrow(path) };
-        const std::string temporary { target + "." + std::to_string(::getpid()) + ".tmp" };
-        const int file { ::open(temporary.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600) };
+        std::string temporary { target + ".tmp.XXXXXX" };
+        const int file { ::mkstemp(temporary.data()) };
         if (file < 0)
             return errno == ENOENT ? platform_result { platform_status::failed, u8"The folder of the file does not exist.", std::nullopt } : errno_failure(u8"Failed to create the temporary file");
+        static_cast<void>(::fcntl(file, F_SETFD, FD_CLOEXEC));
         // macOS의 fsync는 장치 캐시까지 내리지 않는다. 이름을 바꾸기 전에 F_FULLFSYNC로 내린다.
         const bool written { write_all(file, contents) && (::fcntl(file, F_FULLFSYNC) == 0 || ::fsync(file) == 0) };
         const platform_result failed_write { written ? success() : errno_failure(u8"Failed to write the temporary file") };
-        ::close(file);
+        const int closed { ::close(file) };
+        if (closed != 0 && written)
+        {
+            const auto failure { errno_failure(u8"Failed to close the temporary file") };
+            ::unlink(temporary.c_str());
+            return failure;
+        }
         if (written == false)
         {
             ::unlink(temporary.c_str());
@@ -190,6 +282,11 @@ namespace luil {
             argv.push_back(argument.data());
         argv.push_back(nullptr);
 
+        // 생성 성공 뒤에는 메모리나 스레드 할당 실패로 PID를 잃지 않도록 먼저 준비한다.
+        std::list<pid_t> pending {};
+        child_reaper* const reaper { options.wait ? nullptr : &launched_children() };
+        if (reaper != nullptr)
+            pending.emplace_back();
         posix_spawn_file_actions_t actions {};
         posix_spawn_file_actions_init(&actions);
         const std::string directory { macos::narrow(options.working_directory) };
@@ -210,8 +307,12 @@ namespace luil {
             errno = spawned;
             return spawned == ENOENT ? platform_result { platform_status::not_found, u8"The program was not found.", std::nullopt } : errno_failure(u8"Failed to start the program");
         }
-        if (options.wait == false)
+        if (reaper != nullptr)
+        {
+            pending.front() = child;
+            reaper->track(pending);
             return success();
+        }
         int status { 0 };
         while (::waitpid(child, &status, 0) < 0)
             if (errno != EINTR)

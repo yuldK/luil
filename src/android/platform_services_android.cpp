@@ -1,4 +1,5 @@
 #include "luil/app/platform_services.h"
+#include "host/document_saves.h"
 
 #include "android/android_locale.h"
 #include "android/android_text_input.h"
@@ -9,6 +10,7 @@
 #include <jni.h>
 
 #include <cerrno>
+#include <cstdlib>
 #include <string>
 #include <utility>
 
@@ -110,19 +112,43 @@ namespace luil {
         }
     }
 
+    bool reset_file_save_revision(const std::u8string_view path)
+    {
+        return detail::file_writes().reset(path);
+    }
+
     platform_result replace_file_atomically(const std::u8string_view path, const std::span<const std::uint8_t> contents)
+    {
+        return replace_file_atomically(path, contents, {});
+    }
+
+    static platform_result write_document(std::u8string_view path, std::span<const std::uint8_t> contents);
+
+    platform_result replace_file_atomically(const std::u8string_view path, const std::span<const std::uint8_t> contents, const file_save_options options)
+    {
+        return detail::file_writes().save(path, contents, options, write_document);
+    }
+
+    static platform_result write_document(const std::u8string_view path, const std::span<const std::uint8_t> contents)
     {
         if (path.empty())
             return { platform_status::failed, u8"The file path is empty.", std::nullopt };
         const std::string target { narrow(path) };
-        const std::string temporary { target + "." + std::to_string(::getpid()) + ".tmp" };
-        const int file { ::open(temporary.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600) };
+        std::string temporary { target + ".tmp.XXXXXX" };
+        const int file { ::mkstemp(temporary.data()) };
         if (file < 0)
             return errno == ENOENT ? platform_result { platform_status::failed, u8"The folder of the file does not exist.", std::nullopt } : errno_failure(u8"Failed to create the temporary file");
+        static_cast<void>(::fcntl(file, F_SETFD, FD_CLOEXEC));
         // 다 쓰고 디스크까지 내린 뒤에만 이름을 바꾼다. 그 앞에서 끊기면 옛 파일이 그대로다.
         const bool written { write_all(file, contents) && ::fsync(file) == 0 };
         const platform_result failed_write { written ? success() : errno_failure(u8"Failed to write the temporary file") };
-        ::close(file);
+        const int closed { ::close(file) };
+        if (closed != 0 && written)
+        {
+            const auto failure { errno_failure(u8"Failed to close the temporary file") };
+            ::unlink(temporary.c_str());
+            return failure;
+        }
         if (written == false)
         {
             ::unlink(temporary.c_str());
