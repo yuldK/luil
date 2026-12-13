@@ -61,6 +61,8 @@ namespace luil::android {
     //    서면 IME(GameTextInput)를 붙이고 소프트 키보드를 띄운다. 키보드가 올라오면 안전 영역이
     //    그만큼 줄고, policy의 `on_focus_moved`로 초점 칸을 다시 드러낸다
     //    (docs/concepts/text-input.md). 클립보드는 JNI로 다룬다.
+    //  - Java의 LuilActivity를 쓰면 접근성 노드, 커서 위치, 웹뷰와 문서 선택기를 연결한다.
+    //    파일 선택 결과는 ContentResolver에 넘길 content:// URI다 (docs/file-dialog-design.md).
     //  - 시작하자마자 프로세스의 JavaVM을 적어 `net::http_client`가 JNI를 쓸 수 있게 한다. 앱의
     //    매니페스트에 INTERNET 권한이 있어야 한다 (http-client-design.md).
     //  - frame의 popup은 주 표면 위에 겹쳐 그린다 (popup-overlay-design.md). popup이 떠 있는

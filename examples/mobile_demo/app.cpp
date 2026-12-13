@@ -5,6 +5,7 @@
 #include "luil/text/string_table.h"
 #include "luil/ui/app_bar_element.h"
 #include "luil/ui/caption_element.h"
+#include "luil/ui/message_box.h"
 #include "luil/ui/page_transition_element.h"
 #include "luil/ui/scroll_view_element.h"
 #include "luil/ui/stack_element.h"
@@ -27,8 +28,59 @@ namespace mobile_demo {
             text_language_ = device_.language();
     }
 
+#if defined(__APPLE__)
+    bool mobile_driver::handle_save(const luil::app_message& message)
+    {
+        const auto* const menu { message.get<field_menu_select_intent>() };
+        if (message.get<split_invoke_intent>() != nullptr || (menu != nullptr && menu->owner == u8"save"))
+        {
+            if (page_ == page_popups && save_.start(menu != nullptr && menu->key == u8"save-as"))
+            {
+                popups_.close_popups();
+                popups_.set_save_status(u8"저장할 폴더를 골라 주세요.");
+            }
+            return true;
+        }
+        const auto publish = [this](const std::u8string& path, const bool replace) {
+            return publish_sample(path, popups_.sample_document(), replace);
+        };
+        std::optional<save_outcome> outcome {};
+        if (const auto* result { message.get<luil::file_dialog_result>() }; result != nullptr)
+            outcome = save_.selected(*result, publish);
+        else if (const auto* answer { message.get<confirm_save>() }; answer != nullptr)
+            outcome = save_.confirm(*answer, publish);
+        else
+            return false;
+        if (outcome.has_value())
+        {
+            switch (*outcome)
+            {
+            case save_outcome::saved:
+                popups_.set_save_status(u8"텍스트 파일을 저장했습니다.");
+                break;
+            case save_outcome::exists:
+                popups_.set_save_status(u8"기존 파일 교체 확인 중");
+                break;
+            case save_outcome::failed:
+                popups_.set_save_status(u8"저장하지 못했습니다. 파일 이름과 폴더 권한을 확인하세요.");
+                break;
+            case save_outcome::cancelled:
+                popups_.set_save_status(u8"저장을 취소했습니다.");
+                break;
+            }
+        }
+        return true;
+    }
+#endif
+
     void mobile_driver::handle(luil::app_message message)
     {
+#if defined(__APPLE__)
+        if (handle_save(message))
+            return;
+        if (message.get<close_intent>() != nullptr || message.get<back_intent>() != nullptr || message.get<navigate_intent>() != nullptr)
+            save_.cancel();
+#endif
         if (message.get<close_intent>() != nullptr)
         {
             closed_.store(true);
@@ -133,6 +185,9 @@ namespace mobile_demo {
 
     void mobile_driver::stop_workers()
     {
+#if defined(__APPLE__)
+        save_.cancel();
+#endif
         smb_.stop();
         files_.stop();
     }
@@ -283,6 +338,28 @@ namespace mobile_demo {
         }
 
         auto frame { std::make_shared<luil::ui_frame>() };
+#if defined(__APPLE__)
+        if (shown == page_popups)
+        {
+            frame->file_dialog = save_.request();
+            if (const auto* pending { save_.confirmation() }; pending != nullptr)
+            {
+                luil::message_box_config box {};
+                box.owner = u8"replace-sample";
+                box.title = u8"기존 파일을 교체할까요?";
+                box.body = pending->paths.front() + u8"\n교체하면 기존 내용이 사라집니다.";
+                box.severity = luil::ui_severity::warning;
+                box.control_size = touch_height;
+                box.buttons = { luil::message_box_cancel(), luil::message_box_button { .key = u8"replace", .text = u8"교체", .role = luil::message_box_role::destructive } };
+                box.result = [id = pending->id](const std::u8string_view key) {
+                    return luil::make_app_action(confirm_save { id, key == u8"replace" });
+                };
+                auto dialog { luil::make_message_box(std::move(box)) };
+                dialog->arrange({ .slot = { 0.0f, 0.0f, width, height }, .scale = scale, .surface = metrics_.surface });
+                root->add(std::move(dialog));
+            }
+        }
+#endif
         frame->tree = std::make_shared<const luil::ui_tree>(std::move(root));
         frame->appearance = theme_.appearance();
         // 위의 앱 바·본문 배치에 준 것과 같은 포인터다. 팔레트·그리기 치수는 이쪽에서 읽는다.
@@ -316,6 +393,10 @@ namespace mobile_demo {
             frame->back = [action = toasts_.back_action()] { return action; };
         else if (nested)
             frame->back = [] { return luil::make_app_action(back_intent {}); };
+#if defined(__APPLE__)
+        if (const auto* pending { save_.confirmation() }; pending != nullptr)
+            frame->back = [id = pending->id] { return luil::make_app_action(confirm_save { id, false }); };
+#endif
         return frame;
     }
 

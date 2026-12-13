@@ -432,6 +432,51 @@ namespace luil::ios {
                 dispatch(environment_.policy->make_text_composition_action(event));
         }
 
+        void retain_ime_target() override
+        {
+            const auto interaction { host_->acquire_interaction() };
+            ime_surface_ = interaction.focused_surface;
+            ime_input_ = interaction.focused_input;
+        }
+
+        [[nodiscard]] bool retained_input_editable() const override
+        {
+            if (host_ == nullptr)
+                return false;
+            auto tree { host_->acquire_ui_tree() };
+            if (ime_surface_.empty() == false)
+            {
+                const auto* const overlay { find_overlay(ime_surface_) };
+                if (overlay == nullptr)
+                    return false;
+                tree = overlay->tree;
+            }
+            const auto* const input { tree != nullptr ? tree->find(ime_input_) : nullptr };
+            const auto value { input != nullptr ? input->text_input() : std::nullopt };
+            return value && value->read_only == false;
+        }
+
+        [[nodiscard]] std::optional<std::uint64_t> post_focus_commit(text_edit_request request) override
+        {
+            if (host_ == nullptr || environment_.policy == nullptr)
+                return 0;
+            auto action { environment_.policy->make_text_edit_action(request) };
+            if (auto* message { std::get_if<app_message>(&action) })
+            {
+                const auto ticket { host_->post_app_message_ticketed(std::move(*message)) };
+                if (ticket == 0)
+                    return std::nullopt;
+                return ticket;
+            }
+            dispatch(std::move(action));
+            return 0;
+        }
+
+        [[nodiscard]] bool awaiting_focus_commit(const std::uint64_t ticket) const override
+        {
+            return retained_input_editable() && host_->acquired_tree_ticket() < ticket;
+        }
+
         void post_edit(text_edit_request request) override
         {
             if (environment_.policy != nullptr)
@@ -1430,7 +1475,7 @@ namespace luil::ios {
                 return;
             background_expired_ = true;
             if (app_message message { environment_.delegate->make_background_expired_message() }; message.empty() == false)
-                host_->post_app_message(std::move(message));
+                host_->post_app_message_holding(std::move(message), {});
         }
 
     private:
@@ -1641,8 +1686,11 @@ namespace luil::ios {
             }
             if (const auto* const copy { std::get_if<clipboard_copy_request>(&request) }; copy != nullptr)
             {
-                write_clipboard_text(copy->text);
+                if (write_clipboard_text(copy->text) == false)
+                    return;
                 note_clipboard_written();
+                if (const auto edit { complete_text_copy(*copy, true) }; edit && environment_.policy != nullptr)
+                    dispatch(environment_.policy->make_text_edit_action(*edit));
                 return;
             }
             if (const auto* const data { std::get_if<clipboard_data_copy_request>(&request) }; data != nullptr)
@@ -2137,12 +2185,7 @@ namespace luil::ios {
             {
                 if (value->secret || value->caret == value->anchor)
                     return;
-                const std::size_t begin { std::min({ value->caret, value->anchor, value->text.size() }) };
-                const std::size_t end { std::min(std::max(value->caret, value->anchor), value->text.size()) };
-                write_clipboard_text(std::u8string { value->text.substr(begin, end - begin) });
-                note_clipboard_written();
-                if (key == u8"cut")
-                    dispatch(environment_.policy->make_text_edit_action(text_edit_request { .target = *target, .command = text::text_edit_command::cut }));
+                execute_clipboard(copy_text_selection(*target, *value, key == u8"cut"));
             }
             else if (key == u8"paste")
                 execute_clipboard(clipboard_paste_request { *target, value->multiline });
@@ -2212,7 +2255,13 @@ namespace luil::ios {
                     tree = frame != nullptr ? frame->tree.get() : nullptr;
                 else if (const overlay_entry* const overlay { find_overlay(request.surface) }; overlay != nullptr)
                     tree = overlay->tree.get();
-                return tree != nullptr && focus_target_ready(*tree, request.target);
+                if (tree == nullptr || focus_target_ready(*tree, request.target) == false)
+                    return false;
+                const auto interaction { host_->acquire_interaction() };
+                return ime_ == nullptr
+                    || (interaction.focused_input == request.target && interaction.focused_surface == request.surface)
+                    || ime_->prepare_focus_change()
+                ;
             };
             const focus_request_tracker::step step { focus_tracker_.advance(published, time, ready) };
             if (step.fulfil.has_value() && step.fulfil->target != ui_element_id {})
@@ -2645,6 +2694,8 @@ namespace luil::ios {
         std::unordered_map<const void*, contact> contacts_ {};
         std::uint32_t next_pointer_id_ { 1 };
         CGPoint scroll_translation_ { CGPointZero };
+        std::u8string ime_surface_ {};
+        ui_element_id ime_input_ {};
         std::unique_ptr<android::ime_session> ime_ {};
         // 키보드가 올라와 줄어든 frame이 오면 초점 칸을 드러내 달라고 보낸다.
         bool reveal_pending_ { false };

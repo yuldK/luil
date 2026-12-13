@@ -9,6 +9,24 @@
 #  - 데스크톱 demo(창·트레이·전역 단축키를 보이는 것)는 세우지 않는다. 모바일 demo가 iPhone·iPad의 화면이다.
 set(luil_examples_directory "${CMAKE_CURRENT_LIST_DIR}")
 
+set(luil_notice "SMB is not included in this build.")
+if(TARGET luil_smb2)
+    set(license_file "${LUIL_LIBSMB2_ROOT}/LICENCE-LGPL-2.1.txt")
+    set(notice_file "${luil_examples_directory}/libsmb2-notice.txt")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${license_file}" "${notice_file}")
+    file(READ "${notice_file}" luil_notice)
+    file(READ "${license_file}" luil_license)
+    # LGPL 원문의 쪽 나눔(FF)은 XML 1.0에서 허용되지 않는다. 설정 화면에서만 빈 줄로 바꾼다.
+    string(ASCII 12 page_break)
+    string(REPLACE "${page_break}" "\n" luil_license "${luil_license}")
+    string(APPEND luil_notice "\n\n${luil_license}")
+    string(REPLACE "&" "&amp;" luil_notice "${luil_notice}")
+    string(REPLACE "<" "&lt;" luil_notice "${luil_notice}")
+    string(REPLACE ">" "&gt;" luil_notice "${luil_notice}")
+endif()
+set(luil_preferences "${CMAKE_CURRENT_BINARY_DIR}/Settings.bundle/Root.plist")
+configure_file("${luil_examples_directory}/ios/Settings.plist.in" "${luil_preferences}" @ONLY)
+
 set(LUIL_IOS_BUNDLE_PREFIX "io.github.yuldk.luil" CACHE STRING "Bundle identifier prefix of the iOS examples.")
 set(LUIL_IOS_CODE_SIGN_IDENTITY "" CACHE STRING "Code signing identity for the iOS device examples (empty: unsigned).")
 set(LUIL_IOS_PROVISIONING_PROFILE "" CACHE FILEPATH "Provisioning profile (.mobileprovision) for the iOS device examples.")
@@ -39,6 +57,19 @@ function(luil_add_ios_bundle target)
     set(identity "${LUIL_IOS_CODE_SIGN_IDENTITY}")
     if(LUIL_IOS_SIMULATOR)
         set(identity "-")
+    endif()
+    # 서명 전에 iOS 설정 앱에서 읽는 안내를 앱 번들에 넣는다.
+    set_property(TARGET "${target}" APPEND PROPERTY LINK_DEPENDS "${luil_preferences}")
+    add_custom_command(TARGET "${target}" POST_BUILD
+        COMMAND "${CMAKE_COMMAND}" -E make_directory "$<TARGET_BUNDLE_DIR:${target}>/Settings.bundle"
+        COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${luil_preferences}"
+            "$<TARGET_BUNDLE_DIR:${target}>/Settings.bundle/Root.plist"
+        VERBATIM)
+    if(NOT TARGET luil_smb2)
+        # 같은 예제를 ON에서 OFF로 바꾸면 이전 서명 때 넣은 프레임워크가 남아 있을 수 있다.
+        add_custom_command(TARGET "${target}" POST_BUILD
+            COMMAND "${CMAKE_COMMAND}" -E rm -rf "$<TARGET_BUNDLE_DIR:${target}>/Frameworks/libsmb2.framework"
+            VERBATIM)
     endif()
     luil_ios_embed_smb("${target}" CODE_SIGN_IDENTITY "${identity}")
     luil_ios_sign_bundle("${target}"

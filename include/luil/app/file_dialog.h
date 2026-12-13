@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -31,5 +32,8 @@ namespace luil {
         file_dialog_status status { file_dialog_status::cancelled };
         std::vector<std::u8string> paths {};
         std::u8string error {};
+        // iOS의 원본 폴더를 쓰는 동안 결과나 이 토큰을 함께 보관한다.
+        // 마지막 사본이 사라지면 문서 공급자가 준 접근 권한을 돌려준다.
+        std::shared_ptr<const void> access {};
     };
 }

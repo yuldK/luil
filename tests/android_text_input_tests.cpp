@@ -49,6 +49,24 @@ namespace {
         luil::text_input_options options {};
         std::vector<luil::text_composition_event> compositions {};
         std::vector<luil::text_edit_request> edits {};
+        std::uint64_t ticket {};
+        bool attached { true };
+
+        [[nodiscard]] bool retained_input_editable() const override
+        {
+            return attached;
+        }
+
+        [[nodiscard]] std::optional<std::uint64_t> post_focus_commit(luil::text_edit_request request) override
+        {
+            post_edit(std::move(request));
+            return ticket;
+        }
+
+        [[nodiscard]] bool awaiting_focus_commit(const std::uint64_t) const override
+        {
+            return ticket != 0 && attached;
+        }
     };
 
     struct fake_platform
@@ -352,6 +370,49 @@ TEST_CASE("Moving the focus mid composition commits it to the old box", "[androi
     // 새 칸의 글을 IME에 넘긴다. 키보드는 이미 떠 있다.
     REQUIRE(platform.sent.back().text == u8"other");
     REQUIRE(platform.keyboard == std::vector<bool> { true });
+}
+
+TEST_CASE("An IME focus transfer waits for one commit to the old editable box", "[android][ime]")
+{
+    fake_host host {};
+    fake_platform platform {};
+    luil::android::ime_session session { host, platform.hooks() };
+    host.target = note;
+    session.synchronize();
+    session.accept({ u8"가", { 1, 1 }, { 0, 1 } });
+    host.ticket = 17;
+    SECTION("Programmatic focus remains on the composing target until the edit is handled")
+    {
+        REQUIRE_FALSE(session.prepare_focus_change());
+        REQUIRE_FALSE(session.prepare_focus_change());
+        REQUIRE(host.target == note);
+        REQUIRE(host.edits.size() == 1);
+        host.ticket = 0;
+        REQUIRE(session.prepare_focus_change());
+        REQUIRE(host.edits.size() == 1);
+        return;
+    }
+    host.target = luil::text_input_target { 8 };
+    host.committed.read_only = true;
+    session.synchronize();
+    session.synchronize();
+    REQUIRE(session.target() == note);
+    REQUIRE(host.edits.size() == 1u);
+    REQUIRE(host.edits.front().target == note);
+    REQUIRE(host.edits.front().text == u8"가");
+    SECTION("Another focus request wins after acknowledgement")
+    {
+        host.target = luil::text_input_target { 9 };
+        host.ticket = 0;
+    }
+    SECTION("Removing the old screen cancels the wait")
+    {
+        host.attached = false;
+        host.target.reset();
+    }
+    session.synchronize();
+    REQUIRE(session.target() == host.target);
+    REQUIRE(host.edits.size() == 1u);
 }
 
 TEST_CASE("A newline from the IME becomes Enter in a single line box", "[android][ime]")

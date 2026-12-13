@@ -104,10 +104,15 @@ namespace luil::ios {
         return static_cast<std::uint32_t>(board().changeCount);
     }
 
-    void write_clipboard_text(const std::u8string& text)
+    bool write_clipboard_text(const std::u8string& text)
     {
         NSString* const value { macos::make_ns_string(text) };
-        board().items = value != nil && value.length > 0 ? @[ @{ UTTypeUTF8PlainText.identifier : value } ] : @[];
+        if (value == nil)
+            return false;
+        UIPasteboard* const pasteboard { board() };
+        const NSInteger before { pasteboard.changeCount };
+        pasteboard.items = value.length > 0 ? @[ @{ UTTypeUTF8PlainText.identifier : value } ] : @[];
+        return pasteboard.changeCount != before && [pasteboard.string isEqualToString:value];
     }
 
     std::u8string read_clipboard_text()

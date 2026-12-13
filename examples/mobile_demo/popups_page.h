@@ -112,6 +112,16 @@ namespace mobile_demo {
         popups_page() noexcept;
         explicit popups_page(std::chrono::year_month_day today) noexcept;
 
+        [[nodiscard]] std::u8string sample_document() const
+        {
+            return u8"luil 모바일 데모\n렌더러 선택: " + renderer_ + u8"\n";
+        }
+
+        void set_save_status(const std::u8string_view text)
+        {
+            last_action_ = text;
+        }
+
         // 이 기기의 지역 시각으로 본 오늘이다 (Android `localtime_r`, Windows에서 띄울 때는 `localtime_s`).
         [[nodiscard]] static std::chrono::year_month_day local_today() noexcept;
 

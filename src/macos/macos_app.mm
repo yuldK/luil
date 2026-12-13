@@ -1453,9 +1453,9 @@ namespace luil::macos {
         // 파일 대화 상자의 답이다. 앱에 알리고 다음 요청을 받을 수 있게 한다.
         void complete_file_dialog(const file_dialog_result& result)
         {
+            const file_dialog_completion completion { file_dialog_gate_, []() noexcept {} };
             if (host_ != nullptr && environment_.delegate != nullptr && stopped_ == false)
                 host_->post_file_dialog_message(environment_.delegate->make_file_dialog_message(result));
-            file_dialog_gate_.finish();
         }
 
         void on_timer()
@@ -2639,9 +2639,14 @@ namespace luil::macos {
             // popup은 소유 창으로 쓰지 않고 그 사슬의 뿌리(주 창·보조 창)를 쓴다 (Win32와 같다). sheet가 열리면 popup은 초점을 잃어 닫힌다.
             const std::u8string owner_id { file_dialog_owner_root(*frame) };
             const native_surface* const owner { find_surface(owner_id) };
+            if (owner == nullptr || owner->window == nil)
+            {
+                complete_file_dialog({ frame->file_dialog->id, file_dialog_status::failed, {}, u8"The owner window is no longer available." });
+                return;
+            }
             const std::shared_ptr<wake_state> state { wake_ };
             // 패널은 비동기다. 답은 run loop가 나중에 돌려준다 — 그 사이 앱이 끝났으면 버린다.
-            run_file_dialog(owner != nullptr ? owner->window : main_.window, *frame->file_dialog, [state](file_dialog_result result) {
+            run_file_dialog(owner->window, *frame->file_dialog, [state](file_dialog_result result) {
                 if (state->target != nullptr)
                     state->target->complete_file_dialog(result);
             });
@@ -3840,10 +3845,16 @@ namespace luil::macos {
             if (const auto* const copy { std::get_if<clipboard_copy_request>(&request) }; copy != nullptr)
             {
                 NSPasteboard* const board { [NSPasteboard generalPasteboard] };
-                [board clearContents];
                 if (NSString* const text { make_ns_string(copy->text) }; text != nil)
-                    [board setString:text forType:NSPasteboardTypeString];
-                note_clipboard_written();
+            {
+                [board clearContents];
+                if ([board setString:text forType:NSPasteboardTypeString])
+                {
+                    note_clipboard_written();
+                    if (const auto edit { complete_text_copy(*copy, true) }; edit && environment_.policy != nullptr)
+                        dispatch(environment_.policy->make_text_edit_action(*edit));
+                }
+            }
                 return;
             }
             if (const auto* const data { std::get_if<clipboard_data_copy_request>(&request) }; data != nullptr)

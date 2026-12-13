@@ -4,7 +4,9 @@
 
 #include <cstdint>
 #include <optional>
+#include <type_traits>
 #include <unordered_set>
+#include <utility>
 
 namespace luil {
     // OS modal loop가 재진입해도 같은 요청이나 다른 요청을 겹쳐 열지 않는다.
@@ -54,5 +56,30 @@ namespace luil {
         std::unordered_set<std::uint64_t> seen_ {};
         bool active_ { false };
         bool zero_reported_ { false };
+    };
+
+    // 결과를 만드는 동안에는 모달 재진입을 막고, 예외로 빠져도 다음 요청이 있는지 한 번 확인한다.
+    template<typename wake_type>
+    class file_dialog_completion
+    {
+    public:
+        file_dialog_completion(file_dialog_gate& gate, wake_type wake) noexcept
+            : gate_ { gate }
+            , wake_ { std::move(wake) }
+        {
+            static_assert(std::is_nothrow_move_constructible_v<wake_type>);
+            static_assert(std::is_nothrow_invocable_v<wake_type&>);
+        }
+        file_dialog_completion(const file_dialog_completion&) = delete;
+        file_dialog_completion& operator=(const file_dialog_completion&) = delete;
+        ~file_dialog_completion()
+        {
+            gate_.finish();
+            wake_();
+        }
+
+    private:
+        file_dialog_gate& gate_;
+        wake_type wake_;
     };
 }

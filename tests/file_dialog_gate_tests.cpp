@@ -1,7 +1,43 @@
 #include "host/file_dialog_gate.h"
+#include "ios/file_dialog_name.h"
 #include "luil/app/file_dialog.h"
 
 #include <catch2/catch_test_macros.hpp>
+
+#include <stdexcept>
+
+TEST_CASE("A throwing file dialog delegate releases both admission paths before the next wake", "[file_dialog]")
+{
+    luil::file_dialog_gate gate {};
+    SECTION("named request")
+    {
+        REQUIRE(gate.try_begin(7));
+    }
+    SECTION("rejection")
+    {
+        REQUIRE(gate.rejection({}).has_value());
+    }
+    int wakes { 0 };
+    int delivered { 0 };
+    const auto complete = [&](const bool fail) {
+        const auto wake = [&]() noexcept {
+            ++wakes;
+        };
+        const luil::file_dialog_completion completion { gate, wake };
+        REQUIRE_FALSE(gate.try_begin(9));
+        if (fail)
+            throw std::runtime_error("delegate");
+        ++delivered;
+    };
+    REQUIRE_THROWS_AS(complete(true), std::runtime_error);
+    REQUIRE(wakes == 1);
+    REQUIRE(gate.try_begin(8));
+    complete(false);
+    REQUIRE(wakes == 2);
+    REQUIRE(delivered == 1);
+    REQUIRE_FALSE(gate.try_begin(8));
+    REQUIRE(gate.try_begin(9));
+}
 
 TEST_CASE("File dialog requests are deduplicated across intervening IDs", "[file_dialog]")
 {
@@ -42,6 +78,38 @@ TEST_CASE("File dialog requests without an ID fail instead of opening once", "[f
     REQUIRE_FALSE(gate.try_begin(0));
     const luil::file_dialog_request named { .id = 10 };
     REQUIRE_FALSE(gate.rejection(named).has_value());
+}
+
+TEST_CASE("iOS save names stay inside the selected folder and append a missing extension", "[file_dialog][ios]")
+{
+    luil::file_dialog_request request { .kind = luil::file_dialog_kind::save };
+    REQUIRE(luil::ios::save_file_name(request) == u8"Untitled");
+    request.filters = { { u8"Text", { u8"*", u8"*.txt" } } };
+    REQUIRE(luil::ios::save_file_name(request) == u8"Untitled.txt");
+    request.default_name = u8"문서";
+    REQUIRE(luil::ios::save_file_name(request) == u8"문서.txt");
+    request.default_name = u8"문서.md";
+    REQUIRE(luil::ios::save_file_name(request) == u8"문서.md");
+    for (const auto* name : { u8".", u8"..", u8"../other", u8"bad\\name", u8"/outside" })
+    {
+        request.default_name = name;
+        REQUIRE_FALSE(luil::ios::save_file_name(request).has_value());
+    }
+    request.default_name.clear();
+    request.filters.front().extensions = { u8"*.txt/other" };
+    REQUIRE_FALSE(luil::ios::save_file_name(request).has_value());
+}
+
+TEST_CASE("File dialog consumers hold folder access until the last result copy is released", "[file_dialog][ios]")
+{
+    luil::file_dialog_result result {};
+    result.access = std::make_shared<int>(1);
+    const std::weak_ptr<const void> access { result.access };
+    auto pending { result };
+    result = {};
+    REQUIRE_FALSE(access.expired());
+    pending = {};
+    REQUIRE(access.expired());
 }
 
 TEST_CASE("File dialog results preserve UTF-8 paths and distinct outcomes", "[file_dialog]")

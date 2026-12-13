@@ -1,4 +1,5 @@
 #include "ios/file_dialog_ios.h"
+#include "ios/file_dialog_name.h"
 
 #include "macos/macos_text.h"
 
@@ -19,6 +20,27 @@ namespace luil::ios {
     namespace {
         // delegate를 선택기에 묶는 표식이다. 주소만 쓴다.
         char picker_delegate_key {};
+
+        class folder_access
+        {
+        public:
+            explicit folder_access(NSURL* const folder)
+                : folder_ { folder }
+                , acquired_ { [folder startAccessingSecurityScopedResource] == YES }
+            {
+            }
+            folder_access(const folder_access&) = delete;
+            folder_access& operator=(const folder_access&) = delete;
+            ~folder_access()
+            {
+                if (acquired_)
+                    [folder_ stopAccessingSecurityScopedResource];
+            }
+
+        private:
+            NSURL* __strong folder_;
+            bool acquired_;
+        };
 
         [[nodiscard]] NSArray<UTType*>* content_types(const std::vector<file_filter>& filters)
         {
@@ -91,17 +113,28 @@ namespace luil::ios {
     const bool folder { _kind == luil::file_dialog_kind::folder || _kind == luil::file_dialog_kind::save };
     for (NSURL* const url in urls)
     {
-        // 폴더는 원본이라 보안 범위를 열어 두고 닫지 않는다. 앱이 그 경로를 프로세스가 끝날 때까지 쓴다.
-        if (folder)
-            static_cast<void>([url startAccessingSecurityScopedResource]);
         std::u8string path { luil::ios::path_of(url) };
         if (path.empty())
             continue;
+        if (folder)
+        {
+            auto access { std::make_shared<luil::ios::folder_access>(url) };
+            // 앱 컨테이너 안의 폴더는 별도 권한 없이도 접근할 수 있다.
+            BOOL directory { NO };
+            if ([NSFileManager.defaultManager fileExistsAtPath:url.path isDirectory:&directory] == NO || directory == NO)
+            {
+                result.status = luil::file_dialog_status::failed;
+                result.error = u8"The selected folder is not accessible.";
+                [self luilComplete:std::move(result)];
+                return;
+            }
+            result.access = std::move(access);
+        }
         if (_kind == luil::file_dialog_kind::save)
         {
             if (path.back() != u8'/')
                 path.push_back(u8'/');
-            path += _name.empty() ? std::u8string { u8"Untitled" } : _name;
+            path += _name;
         }
         result.paths.push_back(std::move(path));
         if (_kind != luil::file_dialog_kind::open_multiple)
@@ -148,6 +181,17 @@ namespace luil::ios {
             return;
         }
 
+        std::u8string name {};
+        if (request.kind == file_dialog_kind::save)
+        {
+            auto selected { save_file_name(request) };
+            if (selected.has_value() == false || macos::make_ns_string(*selected) == nil)
+            {
+                fail(u8"The save name must be a valid file name without a directory.");
+                return;
+            }
+            name = std::move(*selected);
+        }
         const bool folder { request.kind == file_dialog_kind::folder || request.kind == file_dialog_kind::save };
         // 열기는 복사본이다 (보안 범위 없이 읽힌다). 폴더는 복사할 수 없어 원본이다.
         UIDocumentPickerViewController* const picker { folder ? [[UIDocumentPickerViewController alloc] initForOpeningContentTypes:@[ UTTypeFolder ]]
@@ -160,7 +204,7 @@ namespace luil::ios {
         picker.allowsMultipleSelection = request.kind == file_dialog_kind::open_multiple;
         if (NSString* const initial { macos::make_ns_string(request.initial_folder) }; initial != nil && initial.length > 0)
             picker.directoryURL = [NSURL fileURLWithPath:initial isDirectory:YES];
-        LuilDocumentPickerDelegate* const delegate { [[LuilDocumentPickerDelegate alloc] initWithFinish:finish id:request.id kind:request.kind name:request.default_name] };
+        LuilDocumentPickerDelegate* const delegate { [[LuilDocumentPickerDelegate alloc] initWithFinish:finish id:request.id kind:request.kind name:std::move(name)] };
         picker.delegate = delegate;
         objc_setAssociatedObject(picker, &picker_delegate_key, delegate, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         [target presentViewController:picker animated:YES completion:nil];

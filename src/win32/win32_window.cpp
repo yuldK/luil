@@ -2036,7 +2036,21 @@ namespace luil::win32 {
             {
                 if (const auto* const copy { std::get_if<clipboard_copy_request>(&request) }; copy != nullptr)
                 {
-                    static_cast<void>(copy_text_to_clipboard(window_, copy->text));
+                    if (copy_text_to_clipboard(window_, copy->text) == false)
+                    {
+                        if (copy->cut != nullptr)
+                            report_runtime_error(u8"Cut cancelled because the clipboard could not be written.");
+                        return;
+                    }
+                    try
+                    {
+                        if (const auto edit { complete_text_copy(*copy, true) }; edit && environment_.policy != nullptr)
+                            dispatch_action(environment_.policy->make_text_edit_action(*edit));
+                    }
+                    catch (...)
+                    {
+                        report_runtime_error(u8"The cut policy threw an exception.");
+                    }
                     return;
                 }
                 if (const auto* const files { std::get_if<clipboard_files_copy_request>(&request) }; files != nullptr)
@@ -2487,16 +2501,18 @@ namespace luil::win32 {
 
             void complete_file_dialog(const file_dialog_result& result)
             {
+                const auto wake = [this]() noexcept {
+                    // modal loop나 delegate가 새 frame의 wake를 이미 읽었을 수 있다.
+                    if (window_ != nullptr)
+                        PostMessageW(window_, snapshot_wake_message, 0, 0);
+                };
+                const file_dialog_completion completion { file_dialog_gate_, wake };
                 if (host_ != nullptr && environment_.delegate != nullptr)
                 {
                     auto message { environment_.delegate->make_file_dialog_message(result) };
                     if (host_ != nullptr)
                         host_->post_file_dialog_message(std::move(message));
                 }
-                file_dialog_gate_.finish();
-                // modal loop나 delegate가 새 frame의 wake를 이미 읽었을 수 있다.
-                if (window_ != nullptr)
-                    PostMessageW(window_, snapshot_wake_message, 0, 0);
             }
 
             void stop_native_delegate()

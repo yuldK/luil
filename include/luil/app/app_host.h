@@ -875,7 +875,7 @@ namespace luil {
         // (layered-presentation-design.md).
         [[nodiscard]] std::uint64_t post_app_message_ticketed(app_message message) noexcept;
         // `post_app_message`와 같고, logic이 이 메시지를 처리(`logic_driver::handle`이 돌아옴)할 때까지 `work`를 쥐고 있다가
-        // 놓는다. 메시지가 비었거나 버려졌으면 곧바로 놓는다. **어느 thread에서 불러도 된다.**
+        // 놓는다. 가득 찬 큐는 순서를 보존해 재시도하고, 빈 메시지와 종료 뒤 요청은 즉시 놓는다. **어느 thread에서 불러도 된다.**
         //  - iOS host가 뒤로 갈 때의 lifecycle 메시지를 이것으로 게시한다. 앱이 그 메시지를 받아 logic thread에서 저장하는
         //    동안 OS가 앱을 멈추지 않는다.
         void post_app_message_holding(app_message message, background_work work) noexcept;
@@ -951,7 +951,7 @@ namespace luil {
         void logic_loop();
         void publish_frame();
         // logic이 처리를 마친 메시지가 쥐고 있던 배경 작업 시간을 놓는다 (logic thread).
-        void release_handled_work() noexcept;
+        void release_handled_work();
         // logic이 종료 신호를 처리할 때까지 기다린다.
         // 한계를 넘으면 포기한다.
         void wait_for_logic_shutdown() noexcept;
