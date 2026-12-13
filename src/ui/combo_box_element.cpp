@@ -135,7 +135,9 @@ namespace luil {
             return std::nullopt;
         const auto& suggestions { config_.suggestions };
         const bool manual { suggestions.query == value_.displayed_text() && suggestions.manual_highlight == config_.highlighted };
-        if (config_.open && items != nullptr && (config_.allow_custom || suggestions.loading == false || manual))
+        // 이동을 적지 않는 앱의 강조는 직접 옮긴 것인지 가릴 수 없다. 그때는 받는 중에도 강조된 후보를 확정한다.
+        const bool trusted { suggestions.records_moves == false || manual };
+        if (config_.open && items != nullptr && (config_.allow_custom || suggestions.loading == false || trusted))
             for (const auto& item : *items)
                 if (item.enabled && item.key == config_.highlighted && config_.select)
                     return std::vector<input_action> { config_.select(item.key) };

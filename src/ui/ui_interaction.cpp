@@ -1181,8 +1181,11 @@ namespace luil {
     {
         if (const auto& cut { request.cut }; cut != nullptr)
         {
+            // 판본 0은 뷰가 판본을 싣지 않았다는 뜻이다 (초안의 판본은 1부터다). 그런 뷰에서 온 잘라내기는 글과 선택만
+            // 견준다 — 판본까지 견주면 초안이 한 번이라도 바뀐 뒤로는 잘라내기가 영영 듣지 않는다.
+            const bool tracked { cut->revision != 0 };
             if (request.command != text::text_edit_command::cut || cut->target != request.target
-                || state.edit_revision != cut->revision || state.text != cut->original
+                || (tracked && state.edit_revision != cut->revision) || state.text != cut->original
                 || state.caret != cut->caret || state.anchor != cut->anchor)
                 return;
         }
@@ -1245,7 +1248,7 @@ namespace luil {
             text::text_edit_set_text(state, {}, false);
             return;
         case text::text_edit_command::replace_all:
-            if (const auto* const mapping { filter.target<text_selection_filter>() }; mapping != nullptr)
+            if (const auto* const mapping { filter.target<text_selection_filter>() }; mapping != nullptr && mapping->transform != nullptr)
             {
                 const auto result { mapping->transform(request.text, request.offset, request.anchor.value_or(request.offset)) };
                 text::text_edit_replace_all(state, result.text, result.caret);

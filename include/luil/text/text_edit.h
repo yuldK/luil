@@ -81,7 +81,8 @@ namespace luil::text {
         std::optional<text_mark> typing_marks {};
         // 편집 뒤 같은 글로 되돌려도 그 전에 보낸 잘라내기 응답은 효력이 없다.
         // 같은 입력 대상의 글과 선택을 바꿀 때는 상태를 새로 대입하지 말고 text_edit_* 함수를 쓴다.
-        std::uint64_t edit_revision {};
+        //  - 1부터 센다. 0은 판본을 싣지 않은 뷰의 값이라 초안의 판본과 겹치지 않아야 한다 (`text_cut_snapshot::revision`).
+        std::uint64_t edit_revision { 1 };
     };
 
     enum class text_edit_motion

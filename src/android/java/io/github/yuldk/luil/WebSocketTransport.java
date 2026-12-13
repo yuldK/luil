@@ -41,12 +41,22 @@ public final class WebSocketTransport {
         if (!secure && !NetworkSecurityPolicy.getInstance().isCleartextTrafficPermitted(host))
             throw new IOException("Cleartext WebSocket is denied by the application policy");
         int port = uri.getPort() < 0 ? (secure ? 443 : 80) : uri.getPort();
+        String authority = uri.getRawAuthority();
+        String target = host;
+        // RFC 6874: the zone is written as %25 in the URL, passed to the socket as %, and never sent in Host.
+        int zone = host.startsWith("[") ? host.indexOf("%25") : -1;
+        if (zone >= 0) {
+            target = host.substring(0, zone) + "%" + host.substring(zone + 3);
+            host = host.substring(0, zone) + "]";
+            int mark = authority.indexOf("%25");
+            authority = authority.substring(0, mark) + authority.substring(authority.indexOf(']', mark));
+        }
         Socket raw = new Socket();
         synchronized (this) {
             if (stopped) { raw.close(); throw new IOException("WebSocket stopped"); }
             socket = raw;
         }
-        raw.connect(new InetSocketAddress(host, port), timeout);
+        raw.connect(new InetSocketAddress(target, port), timeout);
         raw.setSoTimeout(timeout);
         if (secure) {
             SSLSocket tls = (SSLSocket) ((SSLSocketFactory) SSLSocketFactory.getDefault())
@@ -69,7 +79,6 @@ public final class WebSocketTransport {
         String path = uri.getRawPath();
         if (path == null || path.isEmpty()) path = "/";
         if (uri.getRawQuery() != null) path += "?" + uri.getRawQuery();
-        String authority = uri.getRawAuthority();
         String request = "GET " + path + " HTTP/1.1\r\nHost: " + authority
                 + "\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Version: 13"
                 + "\r\nSec-WebSocket-Key: " + key + "\r\n\r\n";

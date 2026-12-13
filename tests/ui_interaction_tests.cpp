@@ -410,11 +410,30 @@ TEST_CASE("A focused text input consumes characters and editing keys through the
         REQUIRE(reply.has_value());
         REQUIRE(reply->target == query_target);
         luil::text::text_edit_state draft { u8"abcdef", 2u, 5u };
+        // 시험 칸은 뷰를 손으로 지어 판본이 0이다. 판본을 실은 뷰(`make_text_input_view`)의 응답은 초안의 판본으로 따로 짓는다.
+        REQUIRE(reply->cut->revision == 0u);
+        REQUIRE(draft.edit_revision != 0u);
+        auto tracked { *reply };
+        auto snapshot { *reply->cut };
+        snapshot.revision = draft.edit_revision;
+        tracked.cut = std::make_shared<const luil::text_cut_snapshot>(std::move(snapshot));
+
+        // 글이나 선택이 달라졌으면 어느 쪽 응답도 지우지 않는다.
+        const luil::text_edit_request* const answers[] { &*reply, &tracked };
+        for (const auto* const answer : answers)
+        {
+            auto edited { draft };
+            edited.text = u8"abcdefg";
+            luil::apply_text_edit(edited, *answer);
+            REQUIRE(edited.text == u8"abcdefg");
+            edited = draft;
+            edited.caret = 1;
+            luil::apply_text_edit(edited, *answer);
+            REQUIRE(edited.text == u8"abcdef");
+        }
+
+        // 판본을 실은 응답은 편집했다가 같은 글·같은 선택으로 돌아온 초안도 가려낸다.
         auto edited { draft };
-        edited.text = u8"abcdefg";
-        luil::apply_text_edit(edited, *reply);
-        REQUIRE(edited.text == u8"abcdefg");
-        edited = draft;
         luil::text::text_edit_insert(edited, u8"new");
         const auto inserted_revision { edited.edit_revision };
         REQUIRE(inserted_revision != draft.edit_revision);
@@ -423,30 +442,36 @@ TEST_CASE("A focused text input consumes characters and editing keys through the
         REQUIRE(edited.text == draft.text);
         REQUIRE(edited.caret == draft.caret);
         REQUIRE(edited.anchor == draft.anchor);
-        luil::apply_text_edit(edited, *reply);
+        luil::apply_text_edit(edited, tracked);
         REQUIRE(edited.text == draft.text);
+        // 판본이 없는 응답은 글과 선택만 견주므로 같은 초안으로 보고 지운다. 초안이 바뀐 적이 있어도 잘라내기가 듣는다.
+        luil::apply_text_edit(edited, *reply);
+        REQUIRE(edited.text == u8"abf");
         edited = draft;
         luil::text::text_edit_place_caret(edited, 5u, false);
         luil::text::text_edit_place_caret(edited, 2u, true);
         REQUIRE(edited.caret == draft.caret);
         REQUIRE(edited.anchor == draft.anchor);
-        luil::apply_text_edit(edited, *reply);
+        luil::apply_text_edit(edited, tracked);
         REQUIRE(edited.text == u8"abcdef");
         edited = draft;
         luil::text::text_edit_set_text(edited, u8"abcdef", false);
-        luil::apply_text_edit(edited, *reply);
+        luil::apply_text_edit(edited, tracked);
         REQUIRE(edited.text == draft.text);
-        edited = draft;
-        edited.caret = 1;
-        luil::apply_text_edit(edited, *reply);
-        REQUIRE(edited.text == u8"abcdef");
+
+        // 같은 응답이 두 번 와도 한 번만 지운다. 실행 취소로 되돌린 뒤 늦게 온 응답은 판본이 달라 듣지 않는다.
+        auto twice { draft };
+        luil::apply_text_edit(twice, tracked);
+        luil::apply_text_edit(twice, tracked);
+        REQUIRE(twice.text == u8"abf");
+        REQUIRE(twice.undo.size() == 1u);
+        REQUIRE(luil::text::text_edit_undo(twice));
+        luil::apply_text_edit(twice, tracked);
+        REQUIRE(twice.text == u8"abcdef");
         luil::apply_text_edit(draft, *reply);
         luil::apply_text_edit(draft, *reply);
         REQUIRE(draft.text == u8"abf");
         REQUIRE(draft.undo.size() == 1u);
-        REQUIRE(luil::text::text_edit_undo(draft));
-        luil::apply_text_edit(draft, *reply);
-        REQUIRE(draft.text == u8"abcdef");
     }
 
     // Ctrl+V는 대상 target의 붙여넣기 요청이다.

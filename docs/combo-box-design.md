@@ -16,6 +16,8 @@
 ↑↓·Page로 직접 강조한 경우에는 선택한다. 나머지는 `invalid` 없이 Enter를 삼킨다.
 앱은 `move` 메시지에 발행 당시의 token과 후보 키를 담고 `record_combo_move(state, token, key)`가
 참일 때만 강조를 옮긴다. 새 질의는 직전의 수동 이동을 잊는다. 자동 강조에는 이 함수를 쓰지 않는다.
+이동을 적는 앱은 `combo_suggestion_state::records_moves`를 처음부터 참으로 둔다(`record_combo_move`도 켠다).
+거짓이면 강조가 누구의 것인지 가릴 수 없어, 받는 중의 Enter도 열린 목록에서 강조된 후보를 확정한다.
 검증 글은 콤보의 오류 라벨에 그린다. 보조 기술에서는 `validation_message`가 내부 입력의 오류 글에 우선하며
 콤보와 편집 칸 양쪽에서 읽을 수 있다. 알림은 편집 칸에서 한 번 낸다.
 

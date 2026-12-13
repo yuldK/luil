@@ -34,6 +34,7 @@ namespace luil {
         std::u8string error {};
         // iOS의 원본 폴더를 쓰는 동안 결과나 이 토큰을 함께 보관한다.
         // 마지막 사본이 사라지면 문서 공급자가 준 접근 권한을 돌려준다.
+        //  - 경로만 보관하던 앱이 옮기는 법은 docs/file-dialog-design.md의 "이전 판에서 옮기기"에 있다.
         std::shared_ptr<const void> access {};
     };
 }

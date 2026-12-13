@@ -193,7 +193,9 @@ TEST_CASE("Immediate creation failure notifies each requested webview once", "[w
 }
 
 #if LUIL_TESTS_WEBVIEW
-TEST_CASE("WebView2 startup with an invalid profile notifies both requested IDs", "[win32][webview][webview-runtime-failure]")
+// 실제 WebView2 런타임을 띄운다. 프로필이 틀려 실패하면서 화면에 Edge 오류 창이 뜨므로 기본 실행에서 뺀다.
+//  - `luil_tests "[.webview-runtime-failure]"`로 따로 올린다. 대역으로 보는 같은 흐름은 위의 시험이 늘 돈다.
+TEST_CASE("WebView2 startup with an invalid profile notifies both requested IDs", "[win32][webview][.webview-runtime-failure]")
 {
     REQUIRE(SUCCEEDED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED)));
     struct apartment

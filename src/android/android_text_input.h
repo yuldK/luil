@@ -2,6 +2,7 @@
 
 #include "host/text_input_host.h"
 
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -68,14 +69,25 @@ namespace luil::android {
             std::function<void(const text_input_options&)> configure {};
         };
 
+        // 초점을 옮기기 전에 이전 칸의 확정 편집이 처리되기를 기다리는 한도다. 넘으면 그대로 옮긴다.
+        //  - 앱이 그 편집을 처리한 tree를 내지 않아도 새 칸의 입력이 끝없이 막히지 않는다.
+        static constexpr std::chrono::milliseconds focus_commit_wait { 500 };
+
         ime_session(text_input_host& host, platform platform);
 
         // 초점과 확정 글이 바뀌었을 수 있다. 바뀌었으면 IME에 넘긴다.
         //  - 조합 중이면 글을 넘기지 않는다. 조합 도중 글이 밑에서 바뀌면 IME가 혼란에 빠진다.
         //  - 초점이 텍스트 칸에 서면 키보드를 띄우고, 떠나면 내린다.
-        void synchronize();
+        void synchronize(std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now());
         // 앱이 지정한 다음 칸에 실제로 초점을 보내기 직전에 묻는다.
-        [[nodiscard]] bool prepare_focus_change();
+        //  - 조합 중이면 이전 칸에 확정해 보낸다. 칸이 화면에 남아 있으면 앱이 처리할 때까지(`focus_commit_wait` 한도)
+        //    거짓을 답하고, 사라졌으면 한 번 보내고 기다리지 않는다. 그 사이 읽기 전용이 된 칸에는 보내지 않는다.
+        [[nodiscard]] bool prepare_focus_change(std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now());
+        // 확정 편집의 처리를 기다리는 끝이다. 기다리지 않으면 값이 없다. host는 늦어도 이때 깨어 `synchronize`를 다시 부른다.
+        [[nodiscard]] std::optional<std::chrono::steady_clock::time_point> focus_wait_deadline() const noexcept
+        {
+            return focus_ticket_ != 0 ? std::optional { focus_deadline_ } : std::nullopt;
+        }
         // IME가 고친 상태다.
         void accept(const ime_state& state);
         // 창이 사라진다. 조합 중이면 확정하고 키보드를 내린다.
@@ -116,6 +128,8 @@ namespace luil::android {
         // 이 번호가 돌아오기 전의 snapshot은 이전 편집의 중간 결과다.
         std::uint64_t pending_sequence_ { 0 };
         std::uint64_t focus_ticket_ {};
+        // `focus_ticket_`을 기다리는 끝이다.
+        std::chrono::steady_clock::time_point focus_deadline_ {};
         bool composing_ { false };
         bool keyboard_shown_ { false };
         // 초점을 가진 칸이 암호 칸인가, 그리고 지금 키보드가 어느 종류로 섰는가다.

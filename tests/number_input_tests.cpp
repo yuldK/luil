@@ -8,6 +8,8 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
+#include <cstddef>
 #include <memory>
 #include <optional>
 #include <string>
@@ -258,6 +260,43 @@ TEST_CASE("Full replacements map both UTF-8 selection ends through number filter
     REQUIRE(state.text == u8"123");
     REQUIRE(state.caret == 1u);
     REQUIRE(state.anchor == 2u);
+}
+
+TEST_CASE("A composed selection filter maps both selection ends through the typed overload", "[number][input]")
+{
+    // 숫자 거르기 뒤에 네 글자로 자르는 필터를 앱이 합친다.
+    const auto digits { luil::number_selection_filter(seconds_range()) };
+    const auto cap = [digits](const std::u8string_view text, const std::size_t caret, const std::size_t anchor) {
+        auto kept { digits.transform(text, caret, anchor) };
+        kept.text.resize(std::min<std::size_t>(kept.text.size(), 4u));
+        kept.caret = std::min(kept.caret, kept.text.size());
+        kept.anchor = std::min(kept.anchor, kept.text.size());
+        return kept;
+    };
+    const luil::text_selection_filter capped { cap };
+    luil::text_edit_request edit { .command = luil::text::text_edit_command::replace_all, .offset = 9, .text = u8"가１초２3456" };
+    edit.anchor = 12;
+    luil::text::text_edit_state state {};
+    luil::apply_text_edit(state, edit, capped);
+    REQUIRE(state.text == u8"1234");
+    REQUIRE(state.caret == 1u);
+    REQUIRE(state.anchor == 2u);
+    // 단순 삽입은 같은 규칙으로 글만 받는다.
+    luil::apply_text_edit(state, { .text = u8"９" }, capped);
+    REQUIRE(state.text == u8"1934");
+
+    // 같은 필터를 글만 거르는 람다로 감싸면 끝점은 원문 offset 그대로라 글 끝으로 접힌다.
+    luil::text::text_edit_state wrapped {};
+    luil::apply_text_edit(wrapped, edit, [&capped](const std::u8string_view text) { return capped(text); });
+    REQUIRE(wrapped.text == u8"1234");
+    REQUIRE(wrapped.caret == 4u);
+    REQUIRE(wrapped.anchor == 4u);
+
+    // 빈 필터는 거르지 않는다. 셋째 인자를 `{}`로 적은 호출도 그대로 풀린다.
+    luil::text::text_edit_state plain {};
+    luil::apply_text_edit(plain, { .text = u8"가" }, luil::text_selection_filter {});
+    luil::apply_text_edit(plain, { .text = u8"나" }, {});
+    REQUIRE(plain.text == u8"가나");
 }
 
 TEST_CASE("Number field accepts both signed unit boundaries", "[number][input]")

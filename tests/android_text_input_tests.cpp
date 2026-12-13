@@ -3,6 +3,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <chrono>
 #include <optional>
 #include <string>
 #include <vector>
@@ -51,10 +52,16 @@ namespace {
         std::vector<luil::text_edit_request> edits {};
         std::uint64_t ticket {};
         bool attached { true };
+        bool locked { false };
 
         [[nodiscard]] bool retained_input_editable() const override
         {
-            return attached;
+            return attached && locked == false;
+        }
+
+        [[nodiscard]] bool retained_input_read_only() const override
+        {
+            return attached && locked;
         }
 
         [[nodiscard]] std::optional<std::uint64_t> post_focus_commit(luil::text_edit_request request) override
@@ -413,6 +420,55 @@ TEST_CASE("An IME focus transfer waits for one commit to the old editable box", 
     session.synchronize();
     REQUIRE(session.target() == host.target);
     REQUIRE(host.edits.size() == 1u);
+}
+
+TEST_CASE("An IME focus transfer commits once to a removed box and stops waiting at the limit", "[android][ime]")
+{
+    fake_host host {};
+    fake_platform platform {};
+    luil::android::ime_session session { host, platform.hooks() };
+    host.target = note;
+    session.synchronize();
+    session.accept({ u8"가", { 1, 1 }, { 0, 1 } });
+    host.ticket = 17;
+    SECTION("A box that left the screen still receives the composed text")
+    {
+        host.attached = false;
+        REQUIRE(session.prepare_focus_change());
+        REQUIRE(host.edits.size() == 1u);
+        REQUIRE(host.edits.front().target == note);
+        REQUIRE(host.edits.front().text == u8"가");
+        REQUIRE(host.compositions.back().target == note);
+        REQUIRE(host.compositions.back().composing == false);
+        // 한 번만 보낸다.
+        REQUIRE(session.prepare_focus_change());
+        REQUIRE(host.edits.size() == 1u);
+    }
+    SECTION("A box that became read-only drops the composition")
+    {
+        host.locked = true;
+        REQUIRE(session.prepare_focus_change());
+        REQUIRE(host.edits.empty());
+        REQUIRE(host.compositions.back().composing == false);
+    }
+    SECTION("The wait for the app ends at the limit")
+    {
+        const auto start { std::chrono::steady_clock::now() };
+        const auto limit { luil::android::ime_session::focus_commit_wait };
+        REQUIRE_FALSE(session.prepare_focus_change(start));
+        REQUIRE_FALSE(session.prepare_focus_change(start + limit - std::chrono::milliseconds { 1 }));
+        // 앱이 처리한 tree를 내지 않아도 한도에서 넘어간다. 확정은 다시 보내지 않는다.
+        REQUIRE(session.prepare_focus_change(start + limit));
+        REQUIRE(host.edits.size() == 1u);
+        // 새 칸으로 옮겨 가고 그 칸의 입력을 받는다.
+        host.target = luil::text_input_target { 8 };
+        host.committed = { u8"other", 5, 5 };
+        session.synchronize(start + limit);
+        REQUIRE(session.target() == host.target);
+        session.accept({ u8"others", { 6, 6 }, {} });
+        REQUIRE(host.edits.size() == 2u);
+        REQUIRE(host.edits.back().target == luil::text_input_target { 8 });
+    }
 }
 
 TEST_CASE("A newline from the IME becomes Enter in a single line box", "[android][ime]")

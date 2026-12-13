@@ -73,6 +73,12 @@ namespace luil {
         {
             return true;
         }
+        // 붙들어 둔 이전 칸이 아직 화면에 있고 그 사이 읽기 전용이 됐는가다.
+        //  - 사라진 칸은 거짓이다. 사라진 칸의 조합 글은 버리지 않고 앱의 초안에 한 번 확정해 보낸다.
+        [[nodiscard]] virtual bool retained_input_read_only() const
+        {
+            return false;
+        }
         [[nodiscard]] virtual std::optional<std::uint64_t> post_focus_commit(text_edit_request request)
         {
             post_edit(std::move(request));

@@ -221,7 +221,11 @@ TEST_CASE("Only a manual move in the current query accepts a partial match while
         luil::combo_box_element combo { { luil::application_element_kind(0), u8"pending" }, value, config };
         return combo.on_key({ luil::key_code::enter });
     };
-    const auto token { luil::begin_combo_query(config.suggestions, value.text) };
+    // 이동을 적지 않는 앱의 강조는 가릴 수 없어 받는 중에도 강조된 후보를 확정한다.
+    auto token { luil::begin_combo_query(config.suggestions, value.text) };
+    REQUIRE(enter()->size() == 1u);
+    // 이동을 적는 앱은 자동 강조를 확정하지 않는다.
+    config.suggestions.records_moves = true;
     REQUIRE(enter()->empty());
     REQUIRE(luil::record_combo_move(config.suggestions, token, config.highlighted));
     REQUIRE(enter()->size() == 1u);

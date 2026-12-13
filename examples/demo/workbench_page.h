@@ -450,7 +450,8 @@ namespace demo {
         luil::text::text_edit_state author_ {};
         std::optional<luil::text_composition_event> author_composition_ {};
         std::u8string author_committed_ {};
-        luil::combo_suggestion_state author_suggestions_ {};
+        // ↑↓·Page 이동을 `record_combo_move`로 적는다. 첫 이동 전의 자동 강조도 받는 중에는 확정하지 않는다.
+        luil::combo_suggestion_state author_suggestions_ { .records_moves = true };
         std::optional<pending_authors> author_pending_ {};
         std::u8string author_highlight_ {};
         std::u8string author_error_ {};

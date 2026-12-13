@@ -616,6 +616,8 @@ namespace luil {
     {
         text_input_target target {};
         std::uint64_t request_id {};
+        // 잘라내기를 누른 때의 초안 판본이다 (`text_input_view::edit_revision`). 0이면 뷰가 판본을 싣지 않은 것이라
+        // `apply_text_edit`이 글과 선택만 견준다.
         std::uint64_t revision {};
         std::size_t caret {};
         std::size_t anchor {};
