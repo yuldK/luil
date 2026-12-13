@@ -381,9 +381,9 @@ WebView 페이지는 `pointerType`, DOWN·UP·CANCEL과 짝 없는 종료를 호
 전용 대화형 Windows 테스트 환경에서 다음처럼 빌드·실행한다.
 
 ```powershell
-cmake --preset vs2026-tests -DLUIL_BUILD_POINTER_INTEGRATION_TESTS=ON -DLUIL_ENABLE_WEBVIEW=ON
+cmake --preset vs2026-tests-debug -DLUIL_BUILD_POINTER_INTEGRATION_TESTS=ON -DLUIL_ENABLE_WEBVIEW=ON
 cmake --build --preset vs2026-tests-debug --target luil_pointer_integration
-./build/vs2026-tests/tests/Debug/luil_pointer_integration.exe --interactive
+./build/vs2026-tests-debug/tests/Debug/luil_pointer_integration.exe --interactive
 ```
 
 빌드 옵션은 기본 OFF이고 `LUIL_BUILD_TESTS=ON`이 필요하다. 일반 `ctest`에는 등록하지

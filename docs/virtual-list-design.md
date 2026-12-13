@@ -340,7 +340,7 @@ auto list { std::make_unique<luil::virtual_list_element>(std::move(config)) };
 [virtual_list_benchmark_tests.cpp](../tests/virtual_list_benchmark_tests.cpp)가 10만·100만 줄(열 줄마다 두 배 높이)에서 세 함수와 "끝자락에서 frame 하나 짓고 배치하기"를 잰다. 기본 실행에서는 숨는 태그(`[.]`)라 Release 구성에서 따로 돌린다.
 
 ```powershell
-build\vs2026-tests\tests\Release\luil_core_tests.exe "[benchmark][list]" --benchmark-samples 20
+build\vs2026-tests-release\tests\Release\luil_core_tests.exe "[benchmark][list]" --benchmark-samples 20
 ```
 
 | 모델 | 내용 높이 | 끝자락 걸치는 구간 | 마지막 행 자리 | frame 하나 | 잰 날·기계 |

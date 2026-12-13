@@ -502,9 +502,10 @@ Codex가 기다리거나 만나는 지점을 알기 위한 요약이다.
 - 그리기는 raster 테스트(`docs/raster-test-design.md`), 키 동작은 창 없는 `interaction_controller` 시나리오로 잠근다.
 - 빌드와 실행:
   ```powershell
-  cmake --preset vs2026-tests
+  cmake --preset vs2026-tests-debug
   cmake --build --preset vs2026-tests-debug
   ctest --preset vs2026-tests-debug
+  cmake --preset vs2026-tests-release
   cmake --build --preset vs2026-tests-release
   ctest --preset vs2026-tests-release
   ```

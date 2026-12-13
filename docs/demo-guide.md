@@ -6,12 +6,12 @@ luil_demo를 열면 기능 색인에서 각 예제로 바로 이동할 수 있�
 
 프로젝트 README의 예제 프리셋으로 빌드한 뒤 실행한다.
 
-    build\vs2026-examples\examples\Debug\luil_demo.exe
-    build\vs2026-examples\examples\Debug\luil_demo.exe --page=controls
-    build\vs2026-examples\examples\Debug\luil_demo.exe --page=theme
-    build\vs2026-examples\examples\Debug\luil_demo.exe --page=tabs
-    build\vs2026-examples\examples\Debug\luil_demo.exe --page=windows --caption=bottom --presentation=layered
-    build\vs2026-examples\examples\Debug\luil_demo.exe --page=theme --backdrop=acrylic
+    build\vs2026-examples-debug\examples\Debug\luil_demo.exe
+    build\vs2026-examples-debug\examples\Debug\luil_demo.exe --page=controls
+    build\vs2026-examples-debug\examples\Debug\luil_demo.exe --page=theme
+    build\vs2026-examples-debug\examples\Debug\luil_demo.exe --page=tabs
+    build\vs2026-examples-debug\examples\Debug\luil_demo.exe --page=windows --caption=bottom --presentation=layered
+    build\vs2026-examples-debug\examples\Debug\luil_demo.exe --page=theme --backdrop=acrylic
 
 `--presentation=layered`는 주 창을 레이어드 표시로 띄운다([레이어드 표시](layered-presentation-design.md)).
 `--caption=bottom`은 캡션을 창 아래에 두고 시작한다. 창 페이지의 끝 옮기기 단추(위로 키우기·위에서 줄이기·

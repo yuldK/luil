@@ -90,9 +90,9 @@ host는 Windows와 같은 세 훅을 메인 thread에서 부른다 (`on_native_w
 저장소의 Windows 예제 빌드 의존성이 준비된 상태에서 다음 명령으로 실행한다. 인자가 없으면 MP4를 열고 **재생** 버튼을 기다린다. 다른 파일은 `--video=`로 지정하고, SRT는 기본으로 영상과 같은 경로·이름에서 읽는다. 별도 자막은 `--srt=`로 지정한다.
 
 ```powershell
-cmake --preset vs2026-examples
+cmake --preset vs2026-examples-release
 cmake --build --preset vs2026-examples-release --target luil_video
-$player = '.\build\vs2026-examples\examples\Release\luil_video.exe'
+$player = '.\build\vs2026-examples-release\examples\Release\luil_video.exe'
 & $player
 & $player '--video=examples/video/assets/motion.avi'
 & $player '--video=examples/video/assets/motion.ts' '--srt=examples/video/assets/motion.srt'

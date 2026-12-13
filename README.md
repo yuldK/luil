@@ -26,7 +26,7 @@ third_party 의존성과 Codicons 자산에는 각 원본의 라이선스와 고
 git submodule update --init third_party/nlohmann_json
 scripts\fetch_skia.ps1 -Configuration Debug,Release
 scripts\fetch_webview2.ps1
-cmake --preset vs2026
+cmake --preset vs2026-release
 cmake --build --preset vs2026-release
 ```
 
@@ -46,9 +46,9 @@ SVG·Lottie·AVIF·텍스트 모양 잡기(HarfBuzz)는 `LUIL_ENABLE_SVG`·`LUIL
 ## 예제 실행
 
 ```powershell
-cmake --preset vs2026-examples
+cmake --preset vs2026-examples-debug
 cmake --build --preset vs2026-examples-debug
-build\vs2026-examples\examples\Debug\luil_hello.exe
+build\vs2026-examples-debug\examples\Debug\luil_hello.exe
 ```
 
 | 예제 | 실행 파일 | 내용 |
@@ -86,22 +86,30 @@ C++20과 UTF-8 컴파일 요건은 타깃을 통해 전파된다.
 
 ```powershell
 git submodule update --init third_party/catch2
-cmake --preset vs2026-tests
+cmake --preset vs2026-tests-debug
 cmake --build --preset vs2026-tests-debug
 ctest --preset vs2026-tests-debug
+cmake --preset vs2026-tests-release
 cmake --build --preset vs2026-tests-release
 ctest --preset vs2026-tests-release
 ```
 
-Release 테스트에는 messaging의 AddressSanitizer 검증이 포함된다.
+Windows에서는 구성·빌드·테스트에 같은 이름을 쓴다. Debug와 Release의 Catch2
+실행 파일 목록이 섞이지 않도록 각각 `build/vs2026-tests-debug`와
+`build/vs2026-tests-release`에 구성한다. 이전 `build/vs2026-tests` 캐시의
+옵션은 새 폴더에서 다시 지정한다. Release에는 messaging의 AddressSanitizer 검증이 포함된다.
 `smoke` 레이블은 실제 창에서 CPU·Direct3D·fallback 경로를 확인하며,
 `package` 레이블은 설치 위치를 옮긴 뒤 외부 소비자 프로젝트를 빌드한다.
 소스 형식은 `scripts\check_source_style.ps1`로 검사한다. 줄 배치는 formatter가 아니라
-손으로 맞춘다 ([코드 컨벤션](docs/code-style.md)).
+손으로 맞춘다 ([코드 컨벤션](docs/code-style.md)). 문서의 저장소 상대 링크는
+`pwsh -File scripts/check_doc_links.ps1`로 검사한다.
 
 터치·펜의 실제 Win32 입력 경로는 선택적으로 빌드하는 `luil_pointer_integration`으로
 검증한다. 일반 `ctest`에는 포함하지 않으며, 전용 대화형 Windows 환경에서 명시적으로
 실행한다. 빌드·실행 방법과 검증 범위는 [터치·펜 입력 설계](docs/touch-pen-input-design.md#uia와-네이티브-입력-자동화의-역할)를 참조한다.
+
+Android와 iOS의 SMB client는 기본적으로 꺼져 있다. 필요한 구성에서 `-DLUIL_ENABLE_SMB=ON`을
+주고 [모바일 패키지와 고지](docs/concepts/consumer-contract.md#smb)를 함께 확인한다.
 
 Android arm64에서도 세운다. core test는 adb로 연결한 기기에서 돌고, 예제는 Gradle이
 APK로 싼다. Android Studio(SDK·JBR), NDK r27d, Ninja가 필요하다

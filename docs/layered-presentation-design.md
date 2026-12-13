@@ -118,7 +118,7 @@ UI thread는 "이 tree가 새 크기로 배치됐는가"를 앱의 협조 없이
 
 ```powershell
 $env:LUIL_SCREEN_TESTS = '1'
-build\vs2026-tests\tests\Debug\luil_layered_screen_check.exe --drag
+build\vs2026-tests-debug\tests\Debug\luil_layered_screen_check.exe --drag
 ```
 
 실기기(3840×2160 화면) 결과다. 크기 변경 하나마다 320ms를 캡처했다(끌기는 12px마다 16ms).

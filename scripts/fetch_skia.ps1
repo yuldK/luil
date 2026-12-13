@@ -453,7 +453,8 @@ Write-Output ''
 Write-Output ('Skia package ready: {0} ({1:N1} MB)' -f $Destination, ($size / 1MB))
 Write-Output 'Configure luil next - it checks the package on its own:'
 if ($Target -eq 'win-x64') {
-    Write-Output '  cmake --preset vs2026-tests'
+    Write-Output '  cmake --preset vs2026-tests-debug'
+    Write-Output '  cmake --preset vs2026-tests-release'
 } elseif ($Target -eq 'mac-arm64') {
     # preset 이름은 패키지 대상(mac-)이 아니라 플랫폼 이름(macos-)을 쓴다.
     Write-Output '  cmake --preset macos-arm64-core'

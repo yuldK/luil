@@ -27,18 +27,53 @@
         },
         {
             "name": "vs2022",
+            "hidden": true,
             "displayName": "Visual Studio 2022 x64",
             "inherits": "windows-common",
             "generator": "Visual Studio 17 2022"
         },
         {
+            "name": "vs2022-debug",
+            "displayName": "Visual Studio 2022 x64 Debug",
+            "inherits": "vs2022",
+            "cacheVariables": {
+                "CMAKE_CONFIGURATION_TYPES": "Debug"
+            }
+        },
+        {
+            "name": "vs2022-release",
+            "displayName": "Visual Studio 2022 x64 Release",
+            "inherits": "vs2022",
+            "cacheVariables": {
+                "CMAKE_CONFIGURATION_TYPES": "Release"
+            }
+        },
+        {
             "name": "vs2026",
+            "hidden": true,
             "displayName": "Visual Studio 2026 x64",
             "inherits": "windows-common",
             "generator": "Visual Studio 18 2026"
         },
         {
+            "name": "vs2026-debug",
+            "displayName": "Visual Studio 2026 x64 Debug",
+            "inherits": "vs2026",
+            "cacheVariables": {
+                "CMAKE_CONFIGURATION_TYPES": "Debug"
+            }
+        },
+        {
+            "name": "vs2026-release",
+            "displayName": "Visual Studio 2026 x64 Release",
+            "inherits": "vs2026",
+            "cacheVariables": {
+                "CMAKE_CONFIGURATION_TYPES": "Release"
+            }
+        },
+        {
             "name": "vs2022-tests",
+            "hidden": true,
             "displayName": "Visual Studio 2022 x64 with tests",
             "inherits": "vs2022",
             "binaryDir": "${sourceDir}/build/${presetName}",
@@ -53,7 +88,24 @@
             }
         },
         {
+            "name": "vs2022-tests-debug",
+            "displayName": "Visual Studio 2022 x64 with tests Debug",
+            "inherits": "vs2022-tests",
+            "cacheVariables": {
+                "CMAKE_CONFIGURATION_TYPES": "Debug"
+            }
+        },
+        {
+            "name": "vs2022-tests-release",
+            "displayName": "Visual Studio 2022 x64 with tests Release",
+            "inherits": "vs2022-tests",
+            "cacheVariables": {
+                "CMAKE_CONFIGURATION_TYPES": "Release"
+            }
+        },
+        {
             "name": "vs2026-tests",
+            "hidden": true,
             "displayName": "Visual Studio 2026 x64 with tests",
             "inherits": "vs2026",
             "binaryDir": "${sourceDir}/build/${presetName}",
@@ -68,7 +120,24 @@
             }
         },
         {
+            "name": "vs2026-tests-debug",
+            "displayName": "Visual Studio 2026 x64 with tests Debug",
+            "inherits": "vs2026-tests",
+            "cacheVariables": {
+                "CMAKE_CONFIGURATION_TYPES": "Debug"
+            }
+        },
+        {
+            "name": "vs2026-tests-release",
+            "displayName": "Visual Studio 2026 x64 with tests Release",
+            "inherits": "vs2026-tests",
+            "cacheVariables": {
+                "CMAKE_CONFIGURATION_TYPES": "Release"
+            }
+        },
+        {
             "name": "vs2022-examples",
+            "hidden": true,
             "displayName": "Visual Studio 2022 x64 with examples",
             "inherits": "vs2022",
             "binaryDir": "${sourceDir}/build/${presetName}",
@@ -82,7 +151,24 @@
             }
         },
         {
+            "name": "vs2022-examples-debug",
+            "displayName": "Visual Studio 2022 x64 with examples Debug",
+            "inherits": "vs2022-examples",
+            "cacheVariables": {
+                "CMAKE_CONFIGURATION_TYPES": "Debug"
+            }
+        },
+        {
+            "name": "vs2022-examples-release",
+            "displayName": "Visual Studio 2022 x64 with examples Release",
+            "inherits": "vs2022-examples",
+            "cacheVariables": {
+                "CMAKE_CONFIGURATION_TYPES": "Release"
+            }
+        },
+        {
             "name": "vs2026-examples",
+            "hidden": true,
             "displayName": "Visual Studio 2026 x64 with examples",
             "inherits": "vs2026",
             "binaryDir": "${sourceDir}/build/${presetName}",
@@ -93,6 +179,22 @@
                 "LUIL_ENABLE_TEXT_SHAPING_FALLBACK": "ON",
                 "LUIL_ENABLE_AVIF": "ON",
                 "LUIL_ENABLE_LOTTIE": "ON"
+            }
+        },
+        {
+            "name": "vs2026-examples-debug",
+            "displayName": "Visual Studio 2026 x64 with examples Debug",
+            "inherits": "vs2026-examples",
+            "cacheVariables": {
+                "CMAKE_CONFIGURATION_TYPES": "Debug"
+            }
+        },
+        {
+            "name": "vs2026-examples-release",
+            "displayName": "Visual Studio 2026 x64 with examples Release",
+            "inherits": "vs2026-examples",
+            "cacheVariables": {
+                "CMAKE_CONFIGURATION_TYPES": "Release"
             }
         },
         {
@@ -115,8 +217,8 @@
         },
         {
             "name": "android-arm64-core",
-            "displayName": "Android arm64 core library and device tests",
-            "description": "Needs ANDROID_NDK_HOME (NDK r27d), Ninja, and a JDK (Android Studio JBR or JAVA_HOME) with SDK build-tools for the JVM test entry. Tests run on the adb device.",
+            "displayName": "Android arm64 library and device tests without examples",
+            "description": "Needs ANDROID_NDK_HOME (NDK r27d), Ninja, Skia, GameActivity and a JDK (Android Studio JBR or JAVA_HOME) with SDK build-tools for the JVM test entry. Tests run on the adb device.",
             "generator": "Ninja Multi-Config",
             "binaryDir": "${sourceDir}/build/${presetName}",
             "toolchainFile": "$env{ANDROID_NDK_HOME}/build/cmake/android.toolchain.cmake",
@@ -136,7 +238,7 @@
         {
             "name": "android-arm64",
             "displayName": "Android arm64 library, examples and device tests",
-            "description": "Needs ANDROID_NDK_HOME (NDK r27d) and Ninja. Examples are packaged by examples/android (Gradle).",
+            "description": "Requires the same toolchain, Skia and GameActivity as android-arm64-core. Examples are packaged by examples/android (Gradle).",
             "inherits": "android-arm64-core",
             "binaryDir": "${sourceDir}/build/${presetName}",
             "cacheVariables": {
@@ -225,12 +327,12 @@
     "buildPresets": [
         {
             "name": "vs2022-debug",
-            "configurePreset": "vs2022",
+            "configurePreset": "vs2022-debug",
             "configuration": "Debug"
         },
         {
             "name": "vs2022-release",
-            "configurePreset": "vs2022",
+            "configurePreset": "vs2022-release",
             "configuration": "Release"
         },
         {
@@ -240,12 +342,12 @@
         },
         {
             "name": "vs2026-debug",
-            "configurePreset": "vs2026",
+            "configurePreset": "vs2026-debug",
             "configuration": "Debug"
         },
         {
             "name": "vs2026-release",
-            "configurePreset": "vs2026",
+            "configurePreset": "vs2026-release",
             "configuration": "Release"
         },
         {
@@ -255,42 +357,42 @@
         },
         {
             "name": "vs2022-examples-debug",
-            "configurePreset": "vs2022-examples",
+            "configurePreset": "vs2022-examples-debug",
             "configuration": "Debug"
         },
         {
             "name": "vs2022-examples-release",
-            "configurePreset": "vs2022-examples",
+            "configurePreset": "vs2022-examples-release",
             "configuration": "Release"
         },
         {
             "name": "vs2026-examples-debug",
-            "configurePreset": "vs2026-examples",
+            "configurePreset": "vs2026-examples-debug",
             "configuration": "Debug"
         },
         {
             "name": "vs2026-examples-release",
-            "configurePreset": "vs2026-examples",
+            "configurePreset": "vs2026-examples-release",
             "configuration": "Release"
         },
         {
             "name": "vs2022-tests-debug",
-            "configurePreset": "vs2022-tests",
+            "configurePreset": "vs2022-tests-debug",
             "configuration": "Debug"
         },
         {
             "name": "vs2022-tests-release",
-            "configurePreset": "vs2022-tests",
+            "configurePreset": "vs2022-tests-release",
             "configuration": "Release"
         },
         {
             "name": "vs2026-tests-debug",
-            "configurePreset": "vs2026-tests",
+            "configurePreset": "vs2026-tests-debug",
             "configuration": "Debug"
         },
         {
             "name": "vs2026-tests-release",
-            "configurePreset": "vs2026-tests",
+            "configurePreset": "vs2026-tests-release",
             "configuration": "Release"
         },
         {
@@ -357,7 +459,7 @@
     "testPresets": [
         {
             "name": "vs2022-tests-debug",
-            "configurePreset": "vs2022-tests",
+            "configurePreset": "vs2022-tests-debug",
             "configuration": "Debug",
             "output": {
                 "outputOnFailure": true
@@ -368,7 +470,7 @@
         },
         {
             "name": "vs2022-tests-release",
-            "configurePreset": "vs2022-tests",
+            "configurePreset": "vs2022-tests-release",
             "configuration": "Release",
             "output": {
                 "outputOnFailure": true
@@ -379,7 +481,7 @@
         },
         {
             "name": "vs2026-tests-debug",
-            "configurePreset": "vs2026-tests",
+            "configurePreset": "vs2026-tests-debug",
             "configuration": "Debug",
             "output": {
                 "outputOnFailure": true
@@ -390,7 +492,7 @@
         },
         {
             "name": "vs2026-tests-release",
-            "configurePreset": "vs2026-tests",
+            "configurePreset": "vs2026-tests-release",
             "configuration": "Release",
             "output": {
                 "outputOnFailure": true
