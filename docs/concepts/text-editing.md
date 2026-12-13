@@ -56,4 +56,6 @@ Backspace도 한 글자소를 지우되, 마지막 코드포인트가 Mn·Mc·Me
 텍스트 모양 잡기를 켠 UI는 [text_layout](../text-layout-design.md)의 같은 glyph·cluster 값에서
 caret·hit test·선택·줄 넘김을 계산한다. 합자 하나가 글자소 여러 개를 덮으면 그 advance를
 글자소 수로 나눈다. 편집 상태의 offset과 IME 조합 필드는 계속 원문 UTF-8 byte다.
-일괄 경계가 필요한 배치는 `grapheme_boundaries()`를 쓴다. 양방향 시각 편집은 후속 범위다.
+일괄 경계가 필요한 배치는 `grapheme_boundaries()`를 쓴다. 방향이 섞인 줄의 일반 좌우 키는
+`text_layout::visual_step`으로 가까운 화면 위치를 찾는다. Shift를 누르면 선택 기준점을 유지한다.
+낱말 이동과 삭제는 원문 순서대로 처리한다. 모양 잡기를 끈 구성은 원문 순서의 좌우 이동을 유지한다.

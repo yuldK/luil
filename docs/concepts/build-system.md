@@ -44,16 +44,23 @@ Skia 위치는 `LUIL_SKIA_ROOT`, Debug·Release 산출물 위치는 `LUIL_SKIA_B
 [프리셋](../../CMakePresets.json)은 일반·테스트·분석 구성을 제공한다.
 
 ```powershell
-cmake --preset vs2026
-cmake --preset vs2026-tests
+cmake --preset vs2026-release
+cmake --preset vs2026-tests-debug
+cmake --preset vs2026-tests-release
 cmake --preset vs2026-analysis
 ```
+
+Windows의 일반·테스트·예제 프리셋은 구성마다 `build/<프리셋 이름>`을 따로 쓴다.
+Visual Studio용 Catch2가 빌드 직후 기록한 실행 파일 경로를 다른 구성이 덮지 않게 한다.
+설치에도 같은 폴더를 넘긴다. 예를 들어 `cmake --build --preset vs2026-release` 뒤에
+`cmake --install build/vs2026-release --config Release --prefix build/package`를 쓴다.
+기존 스크립트의 구성 이름과 경로를 함께 바꾸고 두 폴더의 캐시와 중간 산출물이 차지할 공간을 확보한다.
 
 tooling을 켜면 소스 스타일 검사 타깃 `luil_style_check`가 생긴다. 검사는 돌 때마다 PATH에서 PowerShell을 찾으므로 구성 단계는 PowerShell이 없어도 계속된다. clang-format은 검사하지 않는다. 손으로 고른 줄바꿈을 formatter가 다시 채우기 때문이다. `.clang-format`은 줄 길이 제한 없이 편집기에서 고른 범위에 쓰는 선택 도구다. 실행 파일의 리소스 통합은 [소비자 계약](consumer-contract.md)을 따른다.
 
 ## Android
 
-Android에서는 플랫폼을 모르는 층(`luil_core`)과 그 test(`luil_core_tests`), GameActivity 위의 앱 host(`luil`), 예제를 세운다 ([Android 이식 계획](../android-port-plan.md)). 같은 CMake가 대상 플랫폼을 보고 갈린다. Windows에서는 RC 언어·Windows 검사·MSVC 옵션을, Android에서는 [`platform/android.cmake`](../../cmake/platform/android.cmake)의 검사와 [`compiler/clang.cmake`](../../cmake/compiler/clang.cmake)의 `-Wall -Wextra -Werror`를 쓴다. 설치·Direct3D·웹뷰는 Android 구성에서 꺼진다.
+Android에서는 플랫폼을 모르는 층(`luil_core`)과 그 test(`luil_core_tests`), GameActivity 위의 앱 host(`luil`), 예제를 세운다 ([Android 이식 계획](../android-port-plan.md)). 같은 CMake가 대상 플랫폼을 보고 갈린다. Windows에서는 RC 언어·Windows 검사·MSVC 옵션을, Android에서는 [`platform/android.cmake`](../../cmake/platform/android.cmake)의 검사와 [`compiler/clang.cmake`](../../cmake/compiler/clang.cmake)의 `-Wall -Wextra -Werror`를 쓴다. 설치·Direct3D·WebView2는 Android 구성에서 꺼진다. Android WebView는 [Java 호스트](../android-port-plan.md#android-네이티브-서비스)를 쓴다.
 
 | 준비 | 값 |
 | --- | --- |
@@ -64,7 +71,7 @@ Android에서는 플랫폼을 모르는 층(`luil_core`)과 그 test(`luil_core_
 | GameActivity | `scripts\fetch_game_activity.ps1`이 AAR의 헤더와 arm64-v8a 정적 라이브러리를 `third_party/game-activity-prep`에 푼다. Java 절반은 Gradle이 같은 판번을 받는다 |
 | 기기 | adb로 연결한다. Android SDK(`ANDROID_HOME`, 없으면 `%LOCALAPPDATA%\Android\Sdk`)의 `platform-tools`를 PATH보다 먼저 찾는다. 여럿이면 `ANDROID_SERIAL`로 정한다 |
 
-preset은 둘이다. `android-arm64-core`는 core와 그 test만, `android-arm64`는 앱 host와 예제까지 세운다.
+`android-arm64-core`와 `android-arm64` 모두 Skia와 GameActivity가 필요하다. 두 preset은 공통 코드와 Android 앱 호스트, 기기 시험을 구성한다. `android-arm64`는 예제와 16KB 페이지 정렬도 켠다. `LUIL_ENABLE_SMB`는 기본 OFF이며 예전 CMake 캐시에 저장된 값이 있으면 그 값을 사용한다.
 
 ```powershell
 $env:ANDROID_NDK_HOME = "$env:LOCALAPPDATA\Android\Sdk\ndk\27.3.13750724"
@@ -77,13 +84,13 @@ NDK 경로와 Ninja 위치는 사람마다 다르므로 저장소의 preset에 �
 
 ### 예제 APK
 
-예제의 네이티브 절반은 luil의 CMake가 공유 라이브러리(`luil_<예제>`)로 세워 `<빌드>/jniLibs/<예제>/<구성>/arm64-v8a`에 둔다. [`examples/android`](../../examples/android/)의 Gradle 프로젝트는 그것을 GameActivity의 Java 절반과 함께 APK로 싸고 서명만 한다. 앱 쪽 Java 코드는 없다. 예제끼리는 이름과 네이티브 라이브러리만 다르므로 `app` 모듈 하나에 예제마다 flavor(`hello`, `widgets`, `mobile_demo`)를 둔다. Gradle은 Android Studio의 JBR로 돌리며, 시스템의 `JAVA_HOME`을 바꿀 필요는 없다. `examples/android/local.properties`(Git에서 빠진다)에 `sdk.dir`을 적는다.
+CMake는 예제의 공유 라이브러리(`luil_<예제>`)를 `<빌드>/jniLibs/<smb 또는 plain>/<예제>/<구성>/arm64-v8a`에 둔다. CMake 구성 단계가 `<빌드>/luil-android.properties`에 `package=smb` 또는 `package=plain`을 기록한다. 옵션을 바꾸면 같은 구성으로 네이티브 대상을 다시 빌드한 뒤 [`examples/android`](../../examples/android/)에서 Gradle을 실행한다. Gradle은 선택한 디렉터리만 읽고, 세 flavor(`hello`, `widgets`, `mobile_demo`)에 GameActivity와 [공통 Java 호스트](../../src/android/java/io/github/yuldk/luil/LuilActivity.java)를 넣는다. Android Studio의 JBR을 쓰며 `examples/android/local.properties`에 `sdk.dir`을 적는다.
 
 ```powershell
 $env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
 examples\android\gradlew.bat -p examples\android :app:assembleHelloDebug :app:assembleWidgetsDebug
 adb install -r examples\android\app\build\outputs\apk\hello\debug\app-hello-debug.apk
-adb shell am start -n io.github.yuldk.luil.hello/com.google.androidgamesdk.GameActivity
+adb shell am start -n io.github.yuldk.luil.hello/io.github.yuldk.luil.examples.ExampleActivity
 ```
 
 다른 빌드 디렉터리를 쓰면 `-Pluil.buildDirectory=<path>`로 준다. Vulkan 검증 레이어를 debug APK에 함께 싸려면 `-Pluil.vulkanLayerDirectory=<dir>`을 준다 ([렌더링](rendering.md#android의-vulkan)). 네이티브 라이브러리는 16KB 페이지로 정렬한다 (`ANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES`).
@@ -215,7 +222,7 @@ xcrun simctl launch --console booted io.github.yuldk.luil.mobile-demo
 | popup·편집 메뉴 | popup은 표면 위에 겹쳐 그린다. 텍스트 칸을 길게 누르면 시스템 편집 메뉴(`UIEditMenuInteraction`, iOS 15는 `UIMenuController` — 최소 판이 16 이상인 구성에는 들지 않는다)다. 시스템 메뉴의 붙여넣기만 다른 앱이 넣은 글을 묻지 않고 읽는다 — 앱이 그린 메뉴에서 읽으면 iOS가 거절한다(`PBErrorDomain` 13). 링크 안이면 링크 열기·주소 복사가 붙는다 |
 | 웹뷰 | WKWebView. Skia view의 형제 UIView로 위층·아래층에 선다 |
 | 클립보드 | UIPasteboard의 글·HTML·그림. 파일 목록 클립보드는 없다. 바뀜 알림은 내용을 읽지 않는 질문으로 짓는다 (붙여넣음 알림이 뜨지 않게) |
-| 파일 대화 상자 | 문서 선택기. 열기는 임시 폴더의 복사본, 폴더는 원본(보안 범위를 열어 둔다), 저장은 폴더를 골라 그 안의 기본 이름이다 |
+| 파일 대화 상자 | 문서 선택기. 열기는 임시 복사본이고 폴더와 저장은 결과의 `access`가 원본 폴더의 접근 권한을 보관한다. 저장은 기본 이름에 빠진 확장자를 보완하고 [앱에서 교체 동의를 받는다](../file-dialog-design.md#ios) |
 | 기기 요청 | 화면 방향(view controller의 방향 묶음), 몰입 모드(상태 표시줄·홈 표시줄 숨김), 노치 밑 그리기를 옮긴다. 볼륨 키는 받을 길이 없다 |
 | 햅틱 | `UIFeedbackGenerator`. `ui_platform_capabilities::haptics`는 기기에 진동 장치가 있을 때만 참이다 (Core Haptics `CHHapticEngine.capabilitiesForHardware.supportsHaptics`). iPhone은 참, iPad와 시뮬레이터는 거짓이다 |
 | 접근성 | VoiceOver 다리가 tree와 popup의 요소를 `UIAccessibilityElement`로 세운다. 역할 표·값·알림 대조는 macOS와 같은 `accessibility_mapping` 층이다 |

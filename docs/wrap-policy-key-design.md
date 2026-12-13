@@ -2,7 +2,9 @@
 
 > 선택 이식 범위: 이 문서의 차트·마크업·업데이트·실행 중 스타일·핫 리로드 교차 참조는 원래 전체 통합 브랜치의 설계 기록이다. 현재 main의 채택 범위와 보존 위치는 [선택 기능 이식 기록](selected-adoption.md)에 적었다.
 
-앱이 여러 줄 글의 줄 나눔 정책(`hangul_words`·`unicode`)을 스타일 파일 한 곳에서 고른다. 키는 `text.wrapPolicy`이고 값은 `hangulWords`·`unicode`다. label·markdown·여러 줄 칸의 config와 `text_block_style`의 `line_break`는 `std::optional`이 되어, 비어 있으면 앱 스타일의 `text.wrap_policy`를 따른다. 값이 배치와 그리기에 닿도록 `measure_context`는 앱 스타일 포인터를, `draw_context`는 정책 값을 든다. [실행 중 스타일 읽기](style-sheet-design.md) 결정 5에서 사용자가 길 b를 골랐고(2026-11-02, 권장 a와 다름), 이 문서는 그 길의 모양을 정한다. 키 이름·값, 네 칸의 optional, 두 문맥이 스타일을 나르는 것은 길 b가 정했으므로 다시 묻지 않는다. 이 문서가 [줄 나눔](line-break-design.md) 137·164행의 미룸을 닫는다.
+> 이 문서는 [실행 중 스타일 읽기 · 보존](selected-adoption.md#구현-완료-후-보존한-항목)을 전제로 쓴 설계 기록이다. 현재 [빌드 생성기](../cmake/generate_style.cmake)의 `text_fields`는 `lineBreak`만 읽는다. 아래 `wrapPolicy`와 관련 견본은 현재 공개 API의 동작을 보장하지 않는다.
+
+앱이 여러 줄 글의 줄 나눔 정책(`hangul_words`·`unicode`)을 스타일 파일 한 곳에서 고른다. 키는 `text.wrapPolicy`이고 값은 `hangulWords`·`unicode`다. label·markdown·여러 줄 칸의 config와 `text_block_style`의 `line_break`는 `std::optional`이 되어, 비어 있으면 앱 스타일의 `text.wrap_policy`를 따른다. 값이 배치와 그리기에 닿도록 `measure_context`는 앱 스타일 포인터를, `draw_context`는 정책 값을 든다. 보존한 스타일 설계의 결정 5에서 사용자가 길 b를 골랐고(2026-11-02, 권장 a와 다름), 이 문서는 그 길의 모양을 정한다. 키 이름·값, 네 칸의 optional, 두 문맥이 스타일을 나르는 것은 길 b가 정했으므로 다시 묻지 않는다. 이 문서가 [줄 나눔](line-break-design.md) 137·164행의 미룸을 닫는다.
 
 ## 문제
 
@@ -38,7 +40,7 @@ namespace luil {
 ```
 
 ```cmake
-# cmake/style_keys.cmake: 한 행을 더한다. 생성기와 파서는 고치지 않는다.
+# 보존한 설계의 키 표에 한 행을 더한다. 생성기와 파서는 고치지 않는다.
 set(text_fields
     "lineBreak|line_break|single_line_break|space,symbol,paragraphs"
     "wrapPolicy|wrap_policy|line_break_policy|hangulWords,unicode")
@@ -119,7 +121,7 @@ luil::label_config title { .text = u8"설정을 저장했습니다", .wrap = tru
 
 - 측정 문맥이 비면(`style == nullptr`) 내장 스타일이다. `default_ui_style()`은 LUIL_STYLE로 구운 값이라 파일로 `unicode`를 구운 앱은 손으로 지은 빈 측정 문맥에서도 `unicode`다.
 - 그리기 문맥을 채우지 않으면 struct 기본값 `hangul_words`다. `draw_context::metrics`가 이미 이 규칙이다(결정 1의 대가).
-- 스타일 파일에서 `text.wrapPolicy`가 빠지면 struct 기본값 `hangul_words`다. 컴포넌트 칸과 같은 규칙이다([실행 중 스타일 읽기](style-sheet-design.md) 115행). 그래서 지금 있는 스타일 파일은 모두 받히고 뜻도 같다.
+- 스타일 파일에서 `text.wrapPolicy`가 빠지면 struct 기본값 `hangul_words`다. 컴포넌트 칸과 같은 규칙이다([스타일 생성기](../cmake/generate_style.cmake)). 그래서 지금 있는 스타일 파일은 모두 받히고 뜻도 같다.
 - 아무것도 적지 않은 앱은 지금과 같다. config가 비고 스타일이 `hangul_words`라 접는 자리가 바뀌지 않는다.
 
 **정책을 푸는 자리는 넷이다.** 요소가 optional을 구체 값으로 풀어 `text_layout_request::line_break`에 싣는다. 이 밖에서는 풀지 않는다(결정 3).
@@ -141,7 +143,7 @@ luil::label_config title { .text = u8"설정을 저장했습니다", .wrap = tru
 - `text_area_wrap_cache::line_break_`는 푼 정책을 기억한다. 무효화 조건(548행)은 `config_.line_break`가 아니라 `resolved_line_break_`와 견준다. 그래서 config가 비어 있고 앱이 실행 중에 스타일을 바꿔 정책이 뒤집히면 다음 배치에서 `entries_`·`rows_`가 함께 비워진다. config가 같아도 그렇다.
 - `text_layout_request`의 cache key(`operator==`, `layout_key_hash`)는 구체 값이라 바뀌지 않는다. 풀린 값이 같으면 같은 항목이다.
 
-**두 자리에 같은 값을 준다.** 앱이 스타일을 `make_arranged_tree(..., style)`(배치·측정)와 `ui_frame::style`(그리기)에 같은 포인터로 주는 규칙([실행 중 스타일 읽기](style-sheet-design.md) 130행)이 그대로 정책에도 닿는다. 배치 쪽은 `arrange_context::style`이 이미 tree 끝까지 잇고(`for_child`) `measure()`가 이번에 넘긴다. 그리기 쪽은 host가 `draw_frame`에서 `frame_style(state).text.wrap_policy`를 채운다(통합 몫, 아래 약속). 그리기에서 줄을 접는 길은 다섯 인자 `draw_text_block` 하나뿐이라, 통합 전에는 그 길만 스타일이 `unicode`여도 `hangul_words`로 그린다.
+**두 자리에 같은 값을 준다.** 앱이 스타일을 `make_arranged_tree(..., style)`(배치·측정)와 `ui_frame::style`(그리기)에 같은 포인터로 주는 규칙([테마와 글꼴](concepts/theming.md))이 그대로 정책에도 닿는다. 배치 쪽은 `arrange_context::style`이 이미 tree 끝까지 잇고(`for_child`) `measure()`가 이번에 넘긴다. 그리기 쪽은 host가 `draw_frame`에서 `frame_style(state).text.wrap_policy`를 채운다(통합 몫, 아래 약속). 그리기에서 줄을 접는 길은 다섯 인자 `draw_text_block` 하나뿐이라, 통합 전에는 그 길만 스타일이 `unicode`여도 `hangul_words`로 그린다.
 
 **키 표는 한 행이다.** 데이터 파일 `text_fields`의 `lineBreak` 뒤에 한 행을 더하고 생성기와 파서는 고치지 않는다(결정 4).
 
@@ -180,7 +182,7 @@ luil::label_config title { .text = u8"설정을 저장했습니다", .wrap = tru
 
 **4. 키 표의 enum 형 이름.** 질문: `text` 이름공간의 enum을 생성기를 고치지 않고 어떻게 표에 적는가.
 
-- 길 a: `ui_style.h`에 `using line_break_policy = text::line_break_policy;`를 두고 행에 `line_break_policy`를 적는다. 되는 것: 생성기와 파서를 고치지 않는다는 [실행 중 스타일 읽기](style-sheet-design.md) 결정 5의 약속을 지킨다. 대가: 공개 이름 `luil::line_break_policy`가 하나 는다. 같은 enum이라 두 이름이 섞여도 형이 같다. `ui_style.h`가 `luil/text/line_break.h`를 include한다(core 헤더끼리라 이식성 검사와 무관하다).
+- 길 a: `ui_style.h`에 `using line_break_policy = text::line_break_policy;`를 두고 행에 `line_break_policy`를 적는다. 되는 것: 생성기와 파서를 고치지 않는다는 [실행 중 스타일 읽기 · 보존](selected-adoption.md#구현-완료-후-보존한-항목) 결정 5의 약속을 지킨다. 대가: 공개 이름 `luil::line_break_policy`가 하나 는다. 같은 enum이라 두 이름이 섞여도 형이 같다. `ui_style.h`가 `luil/text/line_break.h`를 include한다(core 헤더끼리라 이식성 검사와 무관하다).
 - 길 b: 생성기가 형 글의 `::`를 `_`로 바꿔 표 이름을 짓는다. 되는 것: 새 공개 이름이 없다. 대가: 생성기를 고치고 생성기 시험에 사례를 더한다. 앞 노드와의 약속을 어긴다.
 - 길 c: enum을 `luil` 이름공간으로 옮긴다. 대가: `luil::text::line_break_policy`를 쓰는 코드가 모두 깨진다. 길 b가 말하지 않은 공개 이름 삭제다.
 - 권장: a. 대가: 위의 별칭 하나다. 권장대로 진행.
@@ -249,7 +251,7 @@ config를 값으로 읽는 라이브러리 자리는 이 노드가 고친다. `l
 - **같은 라운드 다른 줄**: 이 노드는 `modal_host_element.*`, `zoom_view_element.*`, `ink_canvas_element.*`, `src/host/frame_state.*`, `src/win32/win32_window.cpp`, `src/android/android_app.cpp`, `src/ui/ui_interaction.*`, `include/luil/ui/ui_events.h`를 고치지 않는다. 그 파일의 문맥 자리는 새 칸의 기본값으로 그대로 컴파일된다. `ui_element.h`는 줄 3(ink)이 `zoom_source`(508행) 뒤 구역에 덧붙이고, 이 노드는 문맥 구조체 구역(`measure_context` 649행부터 `derive_draw_context` 선언까지)만 고친다. `ui_element.cpp`는 `derive_draw_context`와 새 `measure_context::app_style`·`line_break_for`(`arrange_context::app_style` 옆)만 고친다. 이 노드는 라이브러리 kind를 더하지 않는다.
 - **통합 몫**: `frame_state.cpp`의 `draw_frame`에 `.wrap_policy = frame_style(state).text.wrap_policy`를 `.metrics` 뒤에 잇는다. 다른 줄이 R2에 새로 짓는 측정·그리기 문맥(modal_host·ink가 여러 줄 글을 잰다면)에 `style`·`wrap_policy`를 잇는다. 색인(`docs/README.md`)에 이 문서 줄을 더한다. 줄 1과 합칠 때 `draw_frame`의 한 칸과 색인 줄을 더했고, modal host가 내용에게 높이를 묻는 측정 문맥에 `style`을 실어 확인 대화 상자의 본문이 앱 스타일의 정책으로 줄 수를 잰다. ink는 줄 3과 합칠 때 본다.
 - **데모는 따로 커밋한다.** 라이브러리 커밋(헤더, 소스, 데이터 파일, `assets/style.json`, 사례 표, test, 문서)을 먼저 내고 데모 커밋을 뒤에 쌓는다.
-- 구현 때 함께 고치는 문서: [줄 나눔](line-break-design.md) 136·137·164·166행과 공개 형식 절의 네 칸, [여러 줄 라벨](label-wrap-design.md)·[직접 그리는 글](text-block-design.md)·[자동 줄 넘김](text-area-wrap-design.md)의 칸 서술, [실행 중 스타일 읽기](style-sheet-design.md) 결정 5와 범위 밖의 "더하지 않는다" 서술(이 노드가 더했다로), [테마](concepts/theming.md)의 스타일 절, `ui_style.h`의 `text_style`·`ui_style::text` 주석(지금은 한 줄 도우미만 말한다).
+- 구현 때 함께 고치는 문서: [줄 나눔](line-break-design.md) 136·137·164·166행과 공개 형식 절의 네 칸, [여러 줄 라벨](label-wrap-design.md)·[직접 그리는 글](text-block-design.md)·[자동 줄 넘김](text-area-wrap-design.md)의 칸 서술, [실행 중 스타일 읽기 · 보존](selected-adoption.md#구현-완료-후-보존한-항목) 결정 5와 범위 밖의 "더하지 않는다" 서술(이 노드가 더했다로), [테마](concepts/theming.md)의 스타일 절, `ui_style.h`의 `text_style`·`ui_style::text` 주석(지금은 한 줄 도우미만 말한다).
 
 ## 확인
 
@@ -273,7 +275,7 @@ config를 값으로 읽는 라이브러리 자리는 이 노드가 고친다. `l
 
 데모. 상태를 label로 그려 UIA Name과 화면으로 되읽는다.
 
-- 데스크톱 테마 페이지의 "스타일 파일" 묶음에 견본 단추 `theme-style-sample-wrap`("견본: 줄 나눔 unicode")을 더한다. 내장 파일 글의 `text.wrapPolicy`를 `unicode`로 바꿔 칸에 싣고 곧바로 읽는다(`style_sheet_sample.h`에 동작 하나). 그 아래에 칸이 빈 여러 줄 label `theme-wrap-label`(견본 글과 폭은 `line_break_sample.h`의 것)과 상태 label `theme-wrap-status`를 둔다. 상태는 "스타일 정책 unicode · 라벨 N줄 · 첫 줄 끝 'X'"이고 build에서 `measure_wrap(label, { .scale, .measurer, .style = 지금 스타일 })`로 잰 값이다. 주 tree는 `make_frame`이 본문 `arrange_context`에 `.style`을 이미 실어([실행 중 스타일 읽기](style-sheet-design.md) 234행) 화면의 label도 같은 정책으로 접힌다. 처음과 `theme-style-reset` 뒤에는 "스타일 정책 hangul_words"다. 거부(낯선 키 견본) 뒤에는 앞서 적용한 정책이 남는다.
+- 데스크톱 테마 페이지의 "스타일 파일" 묶음에 견본 단추 `theme-style-sample-wrap`("견본: 줄 나눔 unicode")을 더한다. 내장 파일 글의 `text.wrapPolicy`를 `unicode`로 바꿔 칸에 싣고 곧바로 읽는다(`style_sheet_sample.h`에 동작 하나). 그 아래에 칸이 빈 여러 줄 label `theme-wrap-label`(견본 글과 폭은 `line_break_sample.h`의 것)과 상태 label `theme-wrap-status`를 둔다. 상태는 "스타일 정책 unicode · 라벨 N줄 · 첫 줄 끝 'X'"이고 build에서 `measure_wrap(label, { .scale, .measurer, .style = 지금 스타일 })`로 잰 값이다. 주 tree는 `make_frame`이 본문 `arrange_context`에 `.style`을 이미 실어([보존 기록](selected-adoption.md#구현-완료-후-보존한-항목)) 화면의 label도 같은 정책으로 접힌다. 처음과 `theme-style-reset` 뒤에는 "스타일 정책 hangul_words"다. 거부(낯선 키 견본) 뒤에는 앞서 적용한 정책이 남는다.
 - 모바일 데모 테마 페이지에 같은 견본 단추와 두 label을 둔다. 상태 label은 폭에서 줄을 바꾼다.
 - 새 데모 kind는 없다. 단추는 기존 스타일 단추와 같은 kind(데스크톱 `kind_tool_toggle`, 모바일 `kind_style_sheet_button`)이고 두 label은 `kind_text`다. test·UIA 스크립트는 이름으로 찾는다. `tests/mobile_demo_page_tests.cpp`가 고정 폭 측정기(ASCII는 글자 크기의 0.6배, 그 밖은 0.9배)로 두 정책의 상태 글("라벨 5줄 · 첫 줄 끝 '낱말'"과 "'한가'")을 잠그고, `tests/demo_gallery_tests.cpp`는 견본·거부·되돌림 뒤의 정책 낱말과, 상태 줄이 같은 도우미로 잰 글과 같은지를 본다. core test는 글꼴이 없어 페이지가 잰 줄 수는 화면과 다르다. 화면의 값은 실제 글꼴로 잰 값이라 다를 수 있어 검증 때 UIA와 화면으로 되읽는다.
 - UIA(격리 데스크톱): `theme-style-sample-wrap`을 Invoke해 `theme-wrap-status`가 `unicode`와 첫 줄 끝을 말하는지, 낯선 키 견본 뒤에도 `unicode`가 남는지, `theme-style-reset` 뒤 `hangul_words`인지 읽는다. 기본 페이지의 줄 나눔 칸(`line-break-status`)은 스위치가 적은 정책을 그대로 말해 스타일에 닿지 않는지 읽는다. 모바일 데모(Windows 창)도 같은 label을 읽는다. Android에는 접근성 계층이 없어 사람이 화면으로 읽는다.

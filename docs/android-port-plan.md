@@ -5,7 +5,7 @@ luil을 Android(arm64-v8a)에서 돌게 만드는 작업의 단계 계획이다.
 
 **모든 단계의 공통 조건은 "Windows 동작이 그대로"다.** 단계의 모든 커밋에서 다음이 통과해야 한다.
 
-- `vs2026-tests` 구성의 Release·Debug CTest 전부 (smoke 5개 포함)
+- `vs2026-tests-release`·`vs2026-tests-debug` 구성의 CTest 전부 (smoke 5개 포함)
 - `LUIL_ENABLE_DIRECT3D=OFF`로 구성한 CPU 전용 빌드의 CTest
 - 예제(`luil_hello`, `luil_widgets`, `luil_demo`)의 소스를 고치지 않은 빌드
 - `luil_installed_consumer`(설치본 소비자)와 `luil_source_style`
@@ -472,8 +472,8 @@ Windows는 지금의 HWND 방식 그대로다. 이 일은 core의 hit test 경�
 
 | 기능 | Android 처음 판 | 나중 |
 | --- | --- | --- |
-| WebView2 | 빌드하지 않는다 (`LUIL_ENABLE_WEBVIEW=OFF`). `webview_element`가 placeholder를 그리고, `ui_frame::webviews`는 무시한다. | Android WebView를 별도 View로 겹치는 방식. 따로 계획한다. |
-| UI Automation | 빌드하지 않는다. | `AccessibilityNodeProvider`를 이식 가능한 `make_access_snapshot`·`diff_access_snapshots` 위에 올린다. 따로 계획한다. |
+| 웹뷰 | Windows용 WebView2를 빌드하지 않는다. | [Android 네이티브 서비스](#android-네이티브-서비스)에서 Android WebView를 연결한다. |
+| 화면 읽기 | Windows용 UI Automation을 빌드하지 않는다. | `make_access_snapshot`의 정보를 `AccessibilityNodeProvider`로 옮긴다. |
 | DirectComposition | 해당 없다. | — |
 | caption과 창 모드 | `platform_info.caption = false`로 알려 앱이 `caption_element`를 빼게 한다. `window_minimize`, `toggle_maximize`는 무시한다. `toggle_fullscreen`은 immersive 모드로 옮길 수 있다. | — |
 | 보조 창 `ui_window` | 지원하지 않는다. frame에 있으면 무시하고 한 번 경고를 남긴다. | 전체 화면 layer로 보여 줄지 검토한다. |
@@ -1295,4 +1295,19 @@ Android 전용으로 더했다 ([SMB client](smb-client-design.md)). 같은 네�
 
 Android 실기기에서 공통 C++ 테스트 689개와 JVM의 HTTP·문자 변환 테스트 117개가 통과했다. 숫자 키보드·다음 칸 이동, 일반 칸의 복사·잘라내기·붙여넣기, 암호 칸의 복사 제한을 확인했다. 글자 크기를 2.0으로 바꾸면 데모의 글·입력 칸·탐색 행이 커지고, 길게 누름을 2초로 바꾸면 700ms에는 메뉴가 열리지 않고 2.3초에는 열렸다. 시험 뒤 기기 설정은 원래 값으로 복원했다. Windows Debug·Release는 각각 활성 테스트 969개가 통과했다.
 
-Android WebView 호스트와 IME 후보·커서 위치 전달은 보류다. 현재 GameActivity의 Java InputConnection 및 WebView의 Java callback 클래스를 확장해야 하므로 이번 C++ 범위에 넣지 않았다. 접근성은 제외하며 마우스·펜 커서도 별도 논의 사항이다.
+## Android 네이티브 서비스
+
+[LuilActivity](../src/android/java/io/github/yuldk/luil/LuilActivity.java)는 GameActivity를 상속한다. 예제의 [ExampleActivity](../examples/android/app/src/main/java/io/github/yuldk/luil/examples/ExampleActivity.java)가 이를 확장한다. 앱에 같은 기능을 넣을 때는 Gradle Java 소스에 `src/android/java`를 추가하고 매니페스트의 Activity를 LuilActivity 또는 그 하위 클래스로 지정한다. 이름 축소를 쓰면 [JNI 진입점 규칙](../src/android/java/luil-websocket.pro)을 포함한다. 기본 GameActivity를 그대로 쓰면 아래 네 기능이 연결되지 않는다.
+
+앱 호스트는 그릴 때 접근성·웹뷰·편집 위치를 함께 보낸다. Android 메인 스레드에서 최신 프레임을 반영하고 조작·선택 결과는 Activity별 대기열과 복제한 eventfd로 호스트에 돌려준다. 문서 선택은 프레임 병합 대상에서 제외한다.
+
+- **화면 읽기**는 보이는 요소를 표면과 요소 ID로 식별한다. 가상 목록을 넘기면 다음 행이 노출되고 팝업을 열면 맨 위 팝업을 탐색한다. 암호 텍스트는 노드에 넣지 않는다. TalkBack에서 버튼 실행, 행 선택, 텍스트 교체·선택 범위와 팝업 닫기 전후를 확인한다.
+- **문서 선택**은 [Android 문서 선택기](file-dialog-design.md#android)를 쓴다. 단일·복수 선택, 저장, 폴더, 사용자가 취소하고 돌아온 뒤 새 요청을 여는 흐름을 점검한다.
+- **웹뷰**는 주 표면의 자리표에 Android WebView를 겹친다. 팝업이 열리거나 자리표가 가려지면 터치를 가로채지 않도록 감춘다. 기본은 HTTPS이며 정책에서 허용한 HTTP도 쓸 수 있다. 앱에 INTERNET 권한이 필요하다. 별도 프로필 요청은 `creation_failed`로 답한다. 페이지에서 앱으로 보내는 메시지와 실제 하부 합성은 지원하지 않는다. 회전·스크롤 때 자리표와 웹뷰 위치, 웹뷰를 떠날 때 입력 초점 복원을 확인한다.
+- **IME**는 선택 범위와 조합 중 커서의 위치를 `CursorAnchorInfo`로 전달한다. 후보 창을 어디에 표시할지는 입력기가 정한다. 한글 조합 중 스크롤과 팝업 전환, 키보드가 차지하는 높이 변경 뒤의 커서 위치를 확인한다.
+
+Activity 종료 시 네이티브 앱은 남은 선택 요청을 취소한다. 재생성한 Activity는 다음 요청 번호만 이어받아 이전 선택 결과가 새 요청에 섞이지 않게 한다. 언어 변경 등으로 Activity를 다시 만든 뒤 이전 선택기의 응답과 새 선택 결과를 구별하는지 확인한다.
+
+웹뷰 탐색과 같은 프레임에 보낸 메시지는 해당 주 문서의 로딩이 끝날 때까지 보관한다. 새 탐색, 로딩 실패, 스크립트 비활성화 또는 웹뷰 폐기 때 대기열을 비운다. 호스트 JDK에서 도는 `luil_android_web_posts`가 메시지 순서와 취소를 검사한다.
+
+위 기기 확인 항목은 과거 기기 시험 집계에는 포함되지 않는다.

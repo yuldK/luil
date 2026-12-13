@@ -46,7 +46,7 @@ Modal dialog(`modal_host_config::name`)와 선택 묶음(`choice_group_config::n
 
 선택 묶음(`choice_group_element`)은 그리는 style과 무관하게 `radio_group`이다. Radio 행이든 toggle 칸이든 하는 일은 여럿 가운데 하나를 고르는 것이라, 항목은 `radio_button`으로 서고 묶음이 그 선택 container가 된다. Toggle 칸은 트랙 위에 고른 칸만 판이 뜨는 자기 element라, radio 행처럼 `selected`로 자기 선택을 싣는다. 상태를 든 것은 그 상태의 패턴으로 실행하므로([접근성 동작](accessibility-action-design.md)의 `invokable`) toggle 칸의 자리도 Invoke가 아니라 Select다.
 
-`tree`와 `table`은 `list`처럼 항목의 선택 container다(`access_selection_container`). 표는 행을 고르는 컨트롤이라 읽기만 하는 정적 Table이 아니라 DataGrid로 선다. Grid·Table 패턴(행·열 위치)은 표 컴포넌트가 들어올 때 함께 붙는다.
+`tree`와 `table`은 `list`처럼 항목의 선택 container다(`access_selection_container`). 표의 본문은 행을 고르는 DataGrid로 선다. Windows의 `table_element` 본문에는 Grid·Table 패턴도 붙는다.
 
 UIA에는 toggle switch, radio group, alert 전용 control type이 없다. 이 구분은 상태와 pattern 동작으로 표현한다. `AutomationId`는 element id에서 `kind:owner` 형식으로 만든다. Automation client, focus, frame 간 identity가 이 id에 의존하므로 application은 안정적이고 고유한 element id를 사용해야 한다.
 
@@ -102,7 +102,7 @@ Clip되거나 hidden인 element의 rectangle은 비어 있다. Scroll viewport �
 
 Provider는 Name, ControlType, AutomationId, IsEnabled, IsKeyboardFocusable, HasKeyboardFocus, IsControlElement, IsContentElement를 제공한다. Model container의 항목은 PositionInSet, SizeOfSet을, 계층 항목은 Level도 제공한다. 상태별 값은 해당 UIA pattern을 통해 제공한다.
 
-Model container는 ItemContainer pattern을 제공한다. `FindItemByProperty`는 property 없음(다음 항목), Name, SelectionItemIsSelected, AutomationId로 model 전체를 찾고, 그 밖의 property는 `E_INVALIDARG`로 거절한다. 그 항목은 VirtualizedItem pattern을 제공하며 `Realize`는 그 행을 창 안으로 흘리는 scroll 동작을 dispatch한다. Container의 `GetSelection`은 model의 선택 전체를 반환한다. Grid·Table pattern(행·열 좌표와 열 머리글 연결)은 아직 없다.
+Model container는 ItemContainer pattern을 제공한다. `FindItemByProperty`는 property 없음(다음 항목), Name, SelectionItemIsSelected, AutomationId로 model 전체를 찾고, 그 밖의 property는 `E_INVALIDARG`로 거절한다. 그 항목은 VirtualizedItem pattern을 제공하며 `Realize`는 그 행을 창 안으로 흘리는 scroll 동작을 dispatch한다. Container의 `GetSelection`은 model의 선택 전체를 반환한다. 칸 좌표와 열 머리글은 [표의 접근성](table-design.md#접근성)을 따른다.
 
 Text-input document가 있는 editable text element는 Value와 Text pattern을 제공한다. Text range는 내부에서 UTF-8 byte offset을 쓰고 COM 경계에서 UTF-16으로 변환한다. Document와 selection range, text 읽기, character·line·paragraph·document 단위의 넓히기와 이동, point-to-range 조회, screen rectangle을 지원한다. Line은 요소가 내주는 화면 줄이다(`ui_element::text_line_starts`) — 여러 줄 칸은 넘겨 접은 줄도 한 줄로 내주고, 한 줄 칸은 답하지 않아 문서 하나가 한 줄이다. Paragraph는 줄 바꿈 뒤에서 시작한다. 지원하지 않는 단위는 다음 큰 단위로 물러선다: format·word는 line으로, page는 document로 간다. `Move`는 품은 단위의 처음에서 옮기고 그 단위로 넓힌다. 뒤로 옮길 때 단위 가운데에 있었으면 그 처음까지가 한 걸음이다.
 
