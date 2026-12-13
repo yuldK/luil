@@ -16,18 +16,13 @@ modal 도중에 소유 창이 사라진다.
 `png`, `.png`, `*.png`, `*` 형식을 받는다. 저장은 OS 덮어쓰기 확인을 사용하고, 확장자 없이 쓴 이름에는
 첫 필터의 첫 확장자(`*` 제외)를 붙인다. 처음 폴더가 없거나 열 수 없으면 무시하고 OS가 고른 폴더로 연다.
 
-`chosen`은 UTF-8 경로 목록, `cancelled`는 사용자 취소, `failed`는 오류 설명을 담는다.
+`chosen`은 UTF-8 절대 경로 목록, `cancelled`는 사용자 취소, `failed`는 오류 설명을 담는다.
+Android는 UI를 열지 않고 `unsupported`를 같은 ID로 한 번 반환한다.
 데모 이미지 페이지는 플랫폼 코드를 직접 실행하지 않고 이 요청·결과 API를 쓴다.
 
 중복 ID·재진입은 플랫폼 독립 gate 테스트로, 메시지 포화 후 재전달은 app host 테스트로 확인한다.
 Windows의 modal 실행, 보조 창 소유권,
 취소·복수 경로·저장과 Android의 결과 전달은 해당 플랫폼에서 실행 검증해야 한다.
-
-## Android
-
-[LuilActivity](../src/android/java/io/github/yuldk/luil/LuilActivity.java)는 문서 선택기의 한 번의 실행을 요청 ID와 연결한다. 단일·복수 열기는 `ACTION_OPEN_DOCUMENT`, 저장은 `ACTION_CREATE_DOCUMENT`, 폴더는 `ACTION_OPEN_DOCUMENT_TREE`를 쓴다. 처음 폴더는 문서 공급자의 `content://` URI일 때만 넘긴다. 결과의 `paths`에도 문서 공급자가 부여한 URI가 담긴다. 앱은 Java의 `ContentResolver`로 이를 읽고 쓴다. 파일 시스템 경로나 원자적 파일 교체 API에 넘길 수 없다. 앱을 다시 연 뒤에도 읽을 권한이 필요하면 앱에서 별도로 유지한다.
-
-기본 GameActivity나 문서 선택기가 없는 기기에는 `unsupported`와 이유가 담긴다. 사용자 취소는 `cancelled`로 한 번 알리고 그 뒤 다음 ID를 받는다.
 
 ## macOS
 
