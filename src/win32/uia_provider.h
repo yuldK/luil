@@ -284,6 +284,10 @@ namespace luil::win32 {
         public IScrollItemProvider,
         public IItemContainerProvider,
         public IVirtualizedItemProvider,
+        public IGridProvider,
+        public IGridItemProvider,
+        public ITableProvider,
+        public ITableItemProvider,
         public IScrollProvider
     {
     public:
@@ -389,6 +393,21 @@ namespace luil::win32 {
         // IVirtualizedItemProvider다 (지어지지 않은 모델 항목 — 창 안으로 흘려 짓게 한다).
         HRESULT STDMETHODCALLTYPE Realize() override;
 
+        // 표는 열과 행을 키로 다시 찾는다. 좌표는 요청마다 최신 발행본의 순서를 쓴다.
+        HRESULT STDMETHODCALLTYPE GetItem(int row, int column, IRawElementProviderSimple** result) override;
+        HRESULT STDMETHODCALLTYPE get_RowCount(int* result) override;
+        HRESULT STDMETHODCALLTYPE get_ColumnCount(int* result) override;
+        HRESULT STDMETHODCALLTYPE get_Row(int* result) override;
+        HRESULT STDMETHODCALLTYPE get_Column(int* result) override;
+        HRESULT STDMETHODCALLTYPE get_RowSpan(int* result) override;
+        HRESULT STDMETHODCALLTYPE get_ColumnSpan(int* result) override;
+        HRESULT STDMETHODCALLTYPE get_ContainingGrid(IRawElementProviderSimple** result) override;
+        HRESULT STDMETHODCALLTYPE GetRowHeaders(SAFEARRAY** result) override;
+        HRESULT STDMETHODCALLTYPE GetColumnHeaders(SAFEARRAY** result) override;
+        HRESULT STDMETHODCALLTYPE get_RowOrColumnMajor(RowOrColumnMajor* result) override;
+        HRESULT STDMETHODCALLTYPE GetRowHeaderItems(SAFEARRAY** result) override;
+        HRESULT STDMETHODCALLTYPE GetColumnHeaderItems(SAFEARRAY** result) override;
+
         // IScrollProvider다 (흘리는 창 — `access_info::scroll`).
         // 자리는 백분율이고 100이 끝이다. 쓰기는 `access_command::set_scroll_percent` 하나로 간다 — `Scroll`의 칸·쪽
         // 단위도 지금 자리에서 백분율로 옮겨 그 명령으로 낸다.
@@ -418,6 +437,8 @@ namespace luil::win32 {
         // 선택 명령(Select·AddToSelection·RemoveFromSelection)이다. 항목의 container가 다중 선택인지 실어
         // `perform`으로 넘긴다.
         [[nodiscard]] HRESULT perform_selection(access_command command);
+        [[nodiscard]] HRESULT grid_number(int* result, bool row, bool count, bool span = false) const;
+        [[nodiscard]] HRESULT grid_headers(SAFEARRAY** result, bool cell, bool row) const;
         // 지금 흘림 자리다. 흘리는 창이 아니면 nullopt다.
         [[nodiscard]] std::optional<access_scroll_state> scroll_state() const;
 

@@ -458,7 +458,7 @@ namespace luil::macos {
                 if (before.expanded != after.expanded && ax_row_role(after.role))
                     push_unique(notifications, { after.expanded == true ? ax_notification_kind::row_expanded : ax_notification_kind::row_collapsed, change.id });
                 // Narrator처럼 VoiceOver도 속성 변화만으로는 오류를 읽지 않는다. 새로 생기거나 바뀐 오류 글을 읽게 한다.
-                if (before.error != after.error && after.error.empty() == false)
+                if (before.error != after.error && after.error.empty() == false && after.mirrors_error == false)
                     push_unique(notifications, { ax_notification_kind::announcement, change.id, after.error, ax_priority::high });
                 break;
             }

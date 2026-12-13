@@ -4,6 +4,7 @@
 #include "luil/text/text_edit.h"
 #include "luil/text/utf8_text.h"
 #include "luil/ui/dialog_elements.h"
+#include "luil/ui/table_element.h"
 #include "luil/ui/text_area_element.h"
 #include "luil/ui/text_document.h"
 #include "luil/ui/ui_interaction.h"
@@ -20,6 +21,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <limits>
 #include <new>
 #include <optional>
 #include <string>
@@ -697,7 +699,7 @@ namespace luil::win32 {
             // 도움말은 보조 기술이 읽는 글(오류 글이 먼저다)이 바뀐 때 알린다. 비활성 단추가 까닭을 바꾸는 것도 이 길이다.
             if (help_text_of(before) != help_text_of(after))
                 raise_property(*events_, *provider, UIA_HelpTextPropertyId, variant_from_utf8(help_text_of(before)), variant_from_utf8(help_text_of(after)));
-            if (before.error != after.error && after.error.empty() == false)
+            if (before.error != after.error && after.error.empty() == false && after.mirrors_error == false)
                 events_->notification(*provider, after.error);
             // 활성이 바뀌면 알린다. 비활성 단추는 tree에 남으므로 "이제 누를 수 있다"는 이 알림으로만 들린다.
             if (before.enabled != after.enabled)
@@ -951,6 +953,41 @@ namespace luil::win32 {
         });
     }
 
+    namespace {
+        struct grid_position
+        {
+            const table_element* table {};
+            std::size_t row {};
+            std::size_t column {};
+        };
+
+        // 가상 목록의 본문만 DataGrid다. 같은 owner로 실제 표를 찾고 행과 열을 현재 순서에 대입한다.
+        [[nodiscard]] grid_position grid_at(const ui_tree* const tree, const ui_element_id& id, const ui_element_id& container = {})
+        {
+            const bool cell { id.kind == ui_element_kind::table_cell };
+            const auto& grid { cell ? container : id };
+            if (tree == nullptr || grid.kind != ui_element_kind::virtual_list || tree->visibly_contains(grid) == false)
+                return {};
+            const auto* const table { dynamic_cast<const table_element*>(tree->find({ ui_element_kind::table, grid.owner })) };
+            if (table == nullptr || &table->body() != tree->find(grid))
+                return {};
+            if (cell == false)
+                return { table };
+            const auto split { id.owner.rfind(u8'\u001f') };
+            if (split == std::u8string::npos)
+                return {};
+            const auto row { table->body().access_item_index({ ui_element_kind::virtual_list_row, id.owner.substr(0, split) }) };
+            if (row.has_value() == false)
+                return {};
+            const auto key { std::u8string_view { id.owner }.substr(split + 1u) };
+            const auto& columns { table->config().columns };
+            for (std::size_t column { 0 }; column < columns.size(); ++column)
+                if (columns[column].key == key)
+                    return { table, *row, column };
+            return {};
+        }
+    }
+
     // --- uia_element_provider ---
 
     uia_element_provider::uia_element_provider(uia_root_provider& root, ui_element_id id, ui_element_id container) noexcept
@@ -996,6 +1033,15 @@ namespace luil::win32 {
         }
         if (tree != nullptr)
             *tree = current;
+        if (id_.kind == ui_element_kind::table_cell)
+        {
+            const auto cell { grid_at(current, id_, container_) };
+            if (cell.table == nullptr)
+                return nullptr;
+            // 선택과 활성 상태는 행의 것이다. 셀 참조가 행의 수명을 늘리지 않는다.
+            probe = cell.table->body().access_item_probe(cell.row);
+            return probe.get();
+        }
         // 지어지지 않은 모델 항목이다. 숨은 container의 항목은 읽을 자리가 아니다 (`access_children`과 같은 답).
         if (container_ == ui_element_id {} || current->visibly_contains(container_) == false)
             return nullptr;
@@ -1012,6 +1058,15 @@ namespace luil::win32 {
 
     const ui_element* uia_element_provider::item_container(const ui_tree& tree, std::size_t* index) const
     {
+        if (id_.kind == ui_element_kind::table_cell)
+        {
+            const auto cell { grid_at(&tree, id_, container_) };
+            if (cell.table == nullptr)
+                return nullptr;
+            if (index != nullptr)
+                *index = cell.row;
+            return &cell.table->body();
+        }
         // 지어진 행은 감싼 선택 container가, 지어지지 않은 항목은 쥔 container가 모델이다.
         const ui_element* container { tree.find(id_) != nullptr ? access_item_container_of(tree, id_) : tree.find(container_) };
         const access_item_model* const items { container != nullptr ? container->access_items() : nullptr };
@@ -1095,6 +1150,14 @@ namespace luil::win32 {
             *object = static_cast<IItemContainerProvider*>(this);
         else if (riid == __uuidof(IVirtualizedItemProvider))
             *object = static_cast<IVirtualizedItemProvider*>(this);
+        else if (riid == __uuidof(IGridProvider))
+            *object = static_cast<IGridProvider*>(this);
+        else if (riid == __uuidof(IGridItemProvider))
+            *object = static_cast<IGridItemProvider*>(this);
+        else if (riid == __uuidof(ITableProvider))
+            *object = static_cast<ITableProvider*>(this);
+        else if (riid == __uuidof(ITableItemProvider))
+            *object = static_cast<ITableItemProvider*>(this);
         else if (riid == __uuidof(IScrollProvider))
             *object = static_cast<IScrollProvider*>(this);
         else
@@ -1146,10 +1209,30 @@ namespace luil::win32 {
             const ui_element* const element { resolve_item(&tree, probe) };
             if (element == nullptr)
                 return S_OK;
+            // 칸의 가상 행은 선택만 대신한다. 행의 펼침이나 실행을 각 칸의 동작으로 내보내지 않는다.
+            if (id_.kind == ui_element_kind::table_cell && pattern != UIA_GridItemPatternId && pattern != UIA_TableItemPatternId
+                && pattern != UIA_SelectionItemPatternId && pattern != UIA_ScrollItemPatternId && pattern != UIA_VirtualizedItemPatternId)
+                return S_OK;
             // 값이 있는 것만 패턴이 된다 — "없는 것은 두지 않는다".
             const access_info info { element->accessibility() };
             switch (pattern)
             {
+            case UIA_GridPatternId:
+                if (info.role == access_role::table && grid_at(tree, id_).table != nullptr)
+                    *result = static_cast<IGridProvider*>(this);
+                break;
+            case UIA_TablePatternId:
+                if (info.role == access_role::table && grid_at(tree, id_).table != nullptr)
+                    *result = static_cast<ITableProvider*>(this);
+                break;
+            case UIA_GridItemPatternId:
+                if (id_.kind == ui_element_kind::table_cell)
+                    *result = static_cast<IGridItemProvider*>(this);
+                break;
+            case UIA_TableItemPatternId:
+                if (id_.kind == ui_element_kind::table_cell)
+                    *result = static_cast<ITableItemProvider*>(this);
+                break;
             case UIA_InvokePatternId:
                 if (invokable(info) && plan_access_request(*element, access_request { access_command::invoke }).has_value())
                     *result = static_cast<IInvokeProvider*>(this);
@@ -1257,7 +1340,19 @@ namespace luil::win32 {
             }
             case UIA_NamePropertyId:
                 result->vt = VT_BSTR;
-                result->bstrVal = bstr_from_utf8(element->accessibility().name);
+                if (id_.kind == ui_element_kind::table_cell)
+                {
+                    const auto cell { grid_at(tree, id_, container_) };
+                    if (cell.table == nullptr)
+                        return UIA_E_ELEMENTNOTAVAILABLE;
+                    const auto& config { cell.table->config() };
+                    const auto& item { cell.table->body().model()[cell.row] };
+                    const auto& column { config.columns[cell.column] };
+                    const auto value { config.cell_text ? config.cell_text(item, cell.row, column) : item.label };
+                    result->bstrVal = bstr_from_utf8(value);
+                }
+                else
+                    result->bstrVal = bstr_from_utf8(element->accessibility().name);
                 break;
             case UIA_HelpTextPropertyId: {
                 // 커스텀 콘텐츠는 접근 tree에 들지 않으므로 원래 문자열이 설명을 맡는다.
@@ -1283,7 +1378,7 @@ namespace luil::win32 {
                 break;
             }
             case UIA_IsDataValidForFormPropertyId:
-                if (element->accessibility().role == access_role::edit)
+                if (element->accessibility().role == access_role::edit || element->accessibility().role == access_role::combo_box)
                     set_bool(*result, element->accessibility().invalid == false);
                 break;
             case UIA_ControlTypePropertyId:
@@ -1441,13 +1536,17 @@ namespace luil::win32 {
             if (result == nullptr)
                 return E_POINTER;
             *result = nullptr;
-            const int identifiers[2] { UiaAppendRuntimeId, root_->runtime_key(id_) };
-            SAFEARRAY* const array { SafeArrayCreateVector(VT_I4, 0, 2) };
+            // 가상 칸은 런타임 지도에서 정리될 수 있다. 본문 키와 행·열 키 자체로 안정된 ID를 만든다.
+            const bool cell { id_.kind == ui_element_kind::table_cell };
+            std::vector<int> identifiers { UiaAppendRuntimeId, root_->runtime_key(cell ? container_ : id_) };
+            if (cell)
+                identifiers.insert(identifiers.end(), id_.owner.begin(), id_.owner.end());
+            SAFEARRAY* const array { SafeArrayCreateVector(VT_I4, 0, static_cast<ULONG>(identifiers.size())) };
             if (array == nullptr)
                 return E_OUTOFMEMORY;
-            for (LONG index = 0; index < 2; ++index)
+            for (LONG index = 0; index < static_cast<LONG>(identifiers.size()); ++index)
             {
-                int value { identifiers[index] };
+                int value { identifiers[static_cast<std::size_t>(index)] };
                 if (FAILED(SafeArrayPutElement(array, &index, &value)))
                 {
                     static_cast<void>(SafeArrayDestroy(array));
@@ -1470,11 +1569,23 @@ namespace luil::win32 {
         if (element == nullptr)
             return UIA_E_ELEMENTNOTAVAILABLE;
         // 지어지지 않은 항목은 자리가 없다 (빈 사각형 — 화면 밖).
-        if (probe != nullptr)
-            return S_OK;
+        std::optional<rect_f> bounds {};
+        if (id_.kind == ui_element_kind::table_cell)
+        {
+            const auto cell { grid_at(tree, id_, container_) };
+            if (cell.table == nullptr)
+                return UIA_E_ELEMENTNOTAVAILABLE;
+            const auto* const row { tree->find(cell.table->body().access_item_id(cell.row)) };
+            if (row != nullptr)
+            {
+                if (const auto visible { tree->visible_bounds(*row) }; visible.has_value())
+                    bounds = cell.table->visible_cell_bounds(*visible, cell.column);
+            }
+        }
+        else if (probe == nullptr)
+            bounds = tree->visible_bounds(*element);
         // 조상의 잘라내기를 거친 사각형이다 — 스크롤로 잘린 행이 화면 밖
         // 사각형을 내면 안 된다 (accessibility-design.md).
-        std::optional<rect_f> bounds { tree->visible_bounds(*element) };
         const uia_surface_host* const host { root_->host() };
         if (bounds.has_value() && host != nullptr)
             bounds = host->accessibility_client_bounds(*bounds);
@@ -2185,6 +2296,165 @@ namespace luil::win32 {
         });
     }
 
+    HRESULT uia_element_provider::GetItem(const int row, const int column, IRawElementProviderSimple** result)
+    {
+        return guarded([&]() -> HRESULT {
+            if (result == nullptr)
+                return E_POINTER;
+            *result = nullptr;
+            const ui_tree* tree {};
+            if (resolve(&tree) == nullptr)
+                return UIA_E_ELEMENTNOTAVAILABLE;
+            const auto* const table { grid_at(tree, id_).table };
+            if (table == nullptr)
+                return UIA_E_INVALIDOPERATION;
+            if (row < 0 || column < 0 || static_cast<std::size_t>(row) >= table->body().model().size()
+                || static_cast<std::size_t>(column) >= table->config().columns.size())
+                return E_INVALIDARG;
+
+            const auto& key { table->config().columns[static_cast<std::size_t>(column)].key };
+            auto owner { table->body().access_item_id(static_cast<std::size_t>(row)).owner };
+            owner += u8'\u001f';
+            owner += key;
+            *result = root_->make_element_provider({ ui_element_kind::table_cell, std::move(owner) }, id_);
+            return S_OK;
+        });
+    }
+
+    HRESULT uia_element_provider::grid_number(int* result, const bool row, const bool count, const bool span) const
+    {
+        return guarded([&]() -> HRESULT {
+            if (result == nullptr)
+                return E_POINTER;
+            *result = 0;
+            if ((id_.kind == ui_element_kind::table_cell) == count)
+                return UIA_E_INVALIDOPERATION;
+            const auto* const host { root_->host() };
+            const auto grid { grid_at(host != nullptr ? host->accessibility_tree() : nullptr, id_, container_) };
+            if (grid.table == nullptr)
+                return UIA_E_ELEMENTNOTAVAILABLE;
+            const auto size { row ? grid.table->body().model().size() : grid.table->config().columns.size() };
+            const auto value { count ? size : (row ? grid.row : grid.column) };
+            if (value > static_cast<std::size_t>(std::numeric_limits<int>::max()))
+                return E_FAIL;
+            *result = span ? 1 : static_cast<int>(value);
+            return S_OK;
+        });
+    }
+
+    HRESULT uia_element_provider::get_RowCount(int* result)
+    {
+        return grid_number(result, true, true);
+    }
+
+    HRESULT uia_element_provider::get_ColumnCount(int* result)
+    {
+        return grid_number(result, false, true);
+    }
+
+    HRESULT uia_element_provider::get_Row(int* result)
+    {
+        return grid_number(result, true, false);
+    }
+
+    HRESULT uia_element_provider::get_Column(int* result)
+    {
+        return grid_number(result, false, false);
+    }
+
+    HRESULT uia_element_provider::get_RowSpan(int* result)
+    {
+        return grid_number(result, true, false, true);
+    }
+
+    HRESULT uia_element_provider::get_ColumnSpan(int* result)
+    {
+        return grid_number(result, false, false, true);
+    }
+
+    HRESULT uia_element_provider::get_ContainingGrid(IRawElementProviderSimple** result)
+    {
+        return guarded([&]() -> HRESULT {
+            if (result == nullptr)
+                return E_POINTER;
+            *result = nullptr;
+            int row {};
+            const HRESULT valid { get_Row(&row) };
+            if (FAILED(valid))
+                return valid;
+            *result = root_->make_element_provider(container_);
+            return S_OK;
+        });
+    }
+
+    HRESULT uia_element_provider::get_RowOrColumnMajor(RowOrColumnMajor* result)
+    {
+        if (result == nullptr)
+            return E_POINTER;
+        *result = RowOrColumnMajor_RowMajor;
+        int count {};
+        return get_RowCount(&count);
+    }
+
+    HRESULT uia_element_provider::grid_headers(SAFEARRAY** result, const bool cell, const bool row) const
+    {
+        return guarded([&]() -> HRESULT {
+            if (result == nullptr)
+                return E_POINTER;
+            *result = nullptr;
+            if ((id_.kind == ui_element_kind::table_cell) != cell)
+                return UIA_E_INVALIDOPERATION;
+            const auto* const host { root_->host() };
+            const auto* const tree { host != nullptr ? host->accessibility_tree() : nullptr };
+            const auto grid { grid_at(tree, id_, container_) };
+            if (grid.table == nullptr)
+                return UIA_E_ELEMENTNOTAVAILABLE;
+            // 행 머리글은 없는 표다. 열 머리글은 원래의 정렬 단추를 돌려준다.
+            const auto& config { grid.table->config() };
+            const auto count { row ? 0u : (cell ? 1u : config.columns.size()) };
+            std::unique_ptr<SAFEARRAY, decltype(&SafeArrayDestroy)> array {
+                SafeArrayCreateVector(VT_UNKNOWN, 0, static_cast<ULONG>(count)), &SafeArrayDestroy
+            };
+            if (array == nullptr)
+                return E_OUTOFMEMORY;
+            for (std::size_t index { 0 }; index < count; ++index)
+            {
+                const auto& key { config.columns[cell ? grid.column : index].key };
+                ui_element_id header { ui_element_kind::table_header_cell, config.owner + u8"\u001f" + key };
+                if (tree->find(header) == nullptr)
+                    return UIA_E_ELEMENTNOTAVAILABLE;
+                auto* const provider { root_->make_element_provider(std::move(header)) };
+                LONG at { static_cast<LONG>(index) };
+                const HRESULT saved { SafeArrayPutElement(array.get(), &at, static_cast<IRawElementProviderSimple*>(provider)) };
+                provider->Release();
+                if (FAILED(saved))
+                    return saved;
+            }
+            *result = array.release();
+            return S_OK;
+        });
+    }
+
+    HRESULT uia_element_provider::GetRowHeaders(SAFEARRAY** result)
+    {
+        return grid_headers(result, false, true);
+    }
+
+    HRESULT uia_element_provider::GetColumnHeaders(SAFEARRAY** result)
+    {
+        return grid_headers(result, false, false);
+    }
+
+    HRESULT uia_element_provider::GetRowHeaderItems(SAFEARRAY** result)
+    {
+        return grid_headers(result, true, true);
+    }
+
+    HRESULT uia_element_provider::GetColumnHeaderItems(SAFEARRAY** result)
+    {
+        return grid_headers(result, true, false);
+    }
+
     HRESULT uia_element_provider::Realize()
     {
         return guarded([&]() -> HRESULT {
@@ -2201,8 +2471,32 @@ namespace luil::win32 {
             if (access_reachable(*tree, container->id()) == false)
                 return UIA_E_ELEMENTNOTENABLED;
             std::optional<std::vector<input_action>> actions { container->access_items()->access_realize(index) };
+            // 세로 이동이 없는 짧은 표라도 가로로 밀린 열은 들일 수 있다.
+            if (actions.has_value() == false && id_.kind == ui_element_kind::table_cell)
+            {
+                const auto* const row { tree->find(container->access_items()->access_item_id(index)) };
+                if (row != nullptr && tree->visible_bounds(*row).has_value())
+                    actions.emplace();
+            }
             if (actions.has_value() == false)
                 return UIA_E_INVALIDOPERATION;
+            if (id_.kind == ui_element_kind::table_cell)
+            {
+                const auto cell { grid_at(tree, id_, container_) };
+                if (cell.table == nullptr)
+                    return UIA_E_ELEMENTNOTAVAILABLE;
+                const auto& table { *cell.table };
+                if (cell.column >= table.frozen_columns())
+                {
+                    const float delta { table_reveal_delta(table.spans()[cell.column], table.scroll_x(), table.frozen_width(), table.viewport_width()) };
+                    if (delta != 0.0f)
+                    {
+                        if (!table.config().scroll_horizontal)
+                            return UIA_E_INVALIDOPERATION;
+                        actions->push_back(table.config().scroll_horizontal(delta));
+                    }
+                }
+            }
             // 이미 창 안이면 빈 목록이다. "이미 그 상태"는 S_OK다 (`ScrollIntoView`와 같은 규약).
             if (actions->empty() == false)
                 host->accessibility_dispatch(std::move(*actions));
