@@ -1,5 +1,6 @@
 #include "demo/workbench_page.h"
 
+#include "luil/ui/accessibility.h"
 #include "luil/ui/grid_element.h"
 #include "luil/ui/scroll_area_element.h"
 #include "luil/ui/table_element.h"
@@ -68,6 +69,36 @@ namespace {
         request.target = demo::target_workbench_summary;
         request.text = std::move(text);
         return luil::app_message { demo::edit_intent { request } };
+    }
+
+    TEST_CASE("Workbench applies duplicate selection requests from one publication only once", "[workbench][accessibility][multi-select]")
+    {
+        demo::workbench_page page {};
+        const auto initial { published(page) };
+        const auto& rows { changes(initial).body().model() };
+        REQUIRE(rows.size() >= 2u);
+        const auto key { rows[1].key };
+        const auto id { luil::virtual_list_row_id(u8"workbench-changes", key) };
+        for (const auto command : { luil::access_command::add_to_selection, luil::access_command::remove_from_selection })
+        {
+            const auto tree { published(page) };
+            const auto* const row { tree.find(id) };
+            REQUIRE(row != nullptr);
+            luil::access_request request { command };
+            request.multiple_selection = true;
+            for (int attempt = 0; attempt < 2; ++attempt)
+            {
+                const auto actions { luil::plan_access_request(*row, request) };
+                REQUIRE(actions.has_value());
+                REQUIRE(actions->size() == 1u);
+                const auto* const message { std::get_if<luil::app_message>(&actions->front()) };
+                REQUIRE(message != nullptr);
+                REQUIRE(page.handle(*message));
+            }
+            const auto after { published(page) };
+            REQUIRE(after.find(id) != nullptr);
+            REQUIRE(after.find(id)->accessibility().selected == (command == luil::access_command::add_to_selection));
+        }
     }
 
     [[nodiscard]] std::chrono::steady_clock::time_point later()

@@ -22,9 +22,12 @@ namespace luil {
         std::u8string query {};
         std::shared_ptr<const std::vector<combo_suggestion>> items {};
         bool loading { false };
+        // 이 질의의 ↑↓·Page 이동으로 고른 키다. 자동 강조는 기록하지 않는다.
+        std::optional<std::u8string> manual_highlight {};
     };
 
     [[nodiscard]] std::uint64_t begin_combo_query(combo_suggestion_state& state, std::u8string query);
+    [[nodiscard]] bool record_combo_move(combo_suggestion_state& state, std::uint64_t token, const std::u8string& key);
     [[nodiscard]] bool accept_combo_suggestions(combo_suggestion_state& state, std::uint64_t token, std::shared_ptr<const std::vector<combo_suggestion>> items);
 
     struct combo_box_config

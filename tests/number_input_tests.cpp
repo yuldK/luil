@@ -240,6 +240,46 @@ TEST_CASE("A number filter keeps only what a number of the range can contain", "
     REQUIRE(state.text == u8"12");
 }
 
+TEST_CASE("Full replacements map both UTF-8 selection ends through number filtering", "[number][input]")
+{
+    luil::text::text_edit_state state {};
+    const auto filter { luil::number_input_filter(seconds_range()) };
+    luil::text_edit_request edit { .command = luil::text::text_edit_command::replace_all, .offset = 3, .text = u8"１234" };
+    luil::apply_text_edit(state, edit, filter);
+    REQUIRE(state.caret == 1u);
+    REQUIRE(state.anchor == 1u);
+    luil::apply_text_edit(state, { .text = u8"９" }, filter);
+    REQUIRE(state.text == u8"19234");
+
+    edit.text = u8"가１초２3";
+    edit.offset = 9;
+    edit.anchor = 12;
+    luil::apply_text_edit(state, edit, filter);
+    REQUIRE(state.text == u8"123");
+    REQUIRE(state.caret == 1u);
+    REQUIRE(state.anchor == 2u);
+}
+
+TEST_CASE("Number field accepts both signed unit boundaries", "[number][input]")
+{
+    for (const auto& sign : { std::u8string {}, std::u8string { u8"-" } })
+    {
+        const bool negative { !sign.empty() };
+        const auto step { negative ? value_step::decrease : value_step::increase };
+        for (const int decimals : { 0, 9 })
+        {
+            const luil::number_input_range range { .step = decimals ? 0.000000001 : 1.0, .decimals = decimals };
+            const auto inside { sign + (decimals ? u8"999999.999999999" : u8"999999999999999") };
+            const auto boundary { sign + (decimals ? u8"1000000.000000000" : u8"1000000000000000") };
+            const auto outside { sign + (decimals ? u8"1000000.000000001" : u8"1000000000000001") };
+            REQUIRE(stepped(inside, range, step) == boundary);
+            REQUIRE(luil::check_number_input(boundary, range).valid());
+            REQUIRE(luil::check_number_input(sign + std::u8string(128u, u8'0') + boundary.substr(sign.size()), range).valid());
+            REQUIRE_FALSE(luil::check_number_input(outside, range).valid());
+        }
+    }
+}
+
 TEST_CASE("A number field steps with up and down arrows and keeps left and right for the caret", "[number][input]")
 {
     focused_number field { make_number_input(u8"10", number_config(false)) };
@@ -286,6 +326,32 @@ TEST_CASE("A plain text field keeps up and down away from number steps", "[numbe
     const auto input { make_number_input(u8"10", std::move(config)) };
     REQUIRE(input->key_step() == nullptr);
     REQUIRE(input->children().empty());
+}
+
+TEST_CASE("Disabled inputs keep their clear and spin actions inactive", "[number][input]")
+{
+    auto config { number_config(true) };
+    config.clear = [](const luil::ui_action_context&) { return std::vector<luil::input_action> { luil::app_message { edit_intent {} } }; };
+    const auto input { make_number_input(u8"10", std::move(config)) };
+    const auto& children { input->children() };
+    REQUIRE(children.size() == 3u);
+    children[2]->set_enabled(false);
+    input->set_enabled(false);
+    input->arrange({ { 0.0f, 0.0f, 160.0f, 28.0f }, 1.0f });
+    REQUIRE(input->key_step()->on_step(value_step::increase)->empty());
+    for (const auto& child : children)
+    {
+        REQUIRE_FALSE(child->enabled());
+        const auto* const click { child->action(luil::ui_trigger::left_click) };
+        REQUIRE(click != nullptr);
+        REQUIRE((*click)(luil::ui_action_context { child->id() }).empty());
+    }
+    input->set_enabled(true);
+    input->arrange({ { 0.0f, 0.0f, 160.0f, 28.0f }, 1.0f });
+    REQUIRE(children[0]->enabled());
+    REQUIRE(children[1]->enabled());
+    REQUIRE_FALSE(children[2]->enabled());
+    REQUIRE(stepped_text(*input->key_step()->on_step(value_step::increase)) == u8"15");
 }
 
 TEST_CASE("Spin buttons step the number and stay out of the tab order", "[number][input]")

@@ -469,7 +469,7 @@ namespace demo {
     void windows_page::close_tool_menu() noexcept
     {
         tool_menu_open_ = false;
-        menu_search_ = {};
+        menu_search_ = { .edit_revision = menu_search_.edit_revision + 1 };
     }
 
     std::optional<luil::focus_request> windows_page::make_focus_request() const

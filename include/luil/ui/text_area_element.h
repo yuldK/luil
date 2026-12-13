@@ -223,6 +223,7 @@ namespace luil {
         [[nodiscard]] std::optional<std::size_t> offset_at_point(float x, float y, const text_measurer& measurer) const override;
         // 누른 화면 줄이 접은 줄이고 답한 offset이 그 줄의 끝이면 윗줄 쪽(`upstream`)이다.
         [[nodiscard]] std::optional<text_caret_position> caret_at_point(float x, float y, const text_measurer& measurer) const override;
+        [[nodiscard]] std::optional<text_caret_position> visual_caret_step(bool right, bool extend) const override;
         [[nodiscard]] std::optional<text_input_snapshot> text_input() const override;
         // 구간이 시작하는 줄에서의 자리다. 여러 줄에 걸치면 그 줄의 끝까지다 — IME 후보 창이 조합 글자 밑에 앉는다.
         [[nodiscard]] std::optional<rect_f> text_span_bounds(const text_span_query& query, const text_measurer& measurer) const override;

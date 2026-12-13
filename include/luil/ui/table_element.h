@@ -229,6 +229,8 @@ namespace luil {
         // 가로 창 폭이다 (논리 픽셀, 세로 막대를 뺀 본문의 폭). `arrange` 뒤에 유효하다.
         //  - 고정 열의 폭 끌기가 한도(`창 - 48 - 고정 폭`)를 잰다.
         [[nodiscard]] float viewport_width() const noexcept;
+        // 잘린 행 사각형과 고정 열 경계를 모두 적용한 물리 픽셀 좌표다.
+        [[nodiscard]] std::optional<rect_f> visible_cell_bounds(rect_f row, std::size_t column) const noexcept;
 
         void arrange(const arrange_context& context) override;
         void draw(draw_context& context, const interaction_snapshot& interaction) const override;

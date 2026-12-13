@@ -776,6 +776,7 @@ namespace luil {
             value_.applied_sequence,
         };
         snapshot.multiline = true;
+        snapshot.edit_revision = value_.edit_revision;
         snapshot.read_only = config_.read_only;
         snapshot.caret_upstream = value_.caret_upstream;
         snapshot.spans = config_.spans.get();
@@ -795,6 +796,44 @@ namespace luil {
             }
         }
         return snapshot;
+    }
+
+    std::optional<text_caret_position> text_area_element::visual_caret_step(const bool right, const bool extend) const
+    {
+        if (value_.composing || native_layout_ == false || lines_.empty())
+            return std::nullopt;
+        const auto index { caret_line_of(lines_, value_.caret, value_.caret_upstream) };
+        const auto& row { lines_[index] };
+        if (extend == false && (value_.anchor < row.begin || value_.anchor > row.end))
+            return std::nullopt;
+        const auto layout { row_layout(value_.text, row) };
+        const auto anchor { extend ? value_.caret : value_.anchor };
+        const auto at { layout.visual_step(value_.caret - row.begin, anchor - row.begin, right, extend) };
+        if (at.has_value() == false)
+            return std::nullopt;
+        const auto offset { row.begin + *at };
+        if (offset == value_.caret && (extend || value_.anchor == value_.caret))
+        {
+            // RTL 줄은 왼쪽 끝에서 다음 줄로 넘어간다. 이웃 줄도 그 줄의 시각적 시작·끝에 놓는다.
+            const auto reversed = [](const auto stops) { return !stops.empty() && stops.front().x > stops.back().x; };
+            const bool forward { right != reversed(layout.caret_stops()) };
+            if (forward ? index + 1u < lines_.size() : index > 0u)
+            {
+                const auto& adjacent { lines_[forward ? index + 1u : index - 1u] };
+                const auto other { row_layout(value_.text, adjacent) };
+                const auto stops { other.caret_stops() };
+                if (stops.empty())
+                    return text_caret_position { adjacent.begin };
+                const auto before = [](const auto& a, const auto& b) {
+                    return std::pair { a.x, a.offset } < std::pair { b.x, b.offset };
+                };
+                const auto edges { std::minmax_element(stops.begin(), stops.end(), before) };
+                const auto edge { forward != reversed(stops) ? edges.first : edges.second };
+                const auto next { adjacent.begin + edge->offset };
+                return text_caret_position { next, adjacent.wrapped && next == adjacent.end };
+            }
+        }
+        return text_caret_position { offset, row.wrapped && offset == row.end };
     }
 
     std::optional<rect_f> text_area_element::text_span_bounds(const text_span_query& query, const text_measurer& measurer) const
@@ -821,7 +860,7 @@ namespace luil {
         const auto position { [&](const std::size_t at) { return layout.valid() ? layout.caret_rect(at).x : measure(content.substr(0, at)); } };
         const float from { text_left() + position(std::min(begin, row.end) - row.begin) };
         const float to { text_left() + position(std::min(end, row.end) - row.begin) };
-        return rect_f { from, top, to - from, line_height };
+        return rect_f { std::min(from, to), top, std::abs(to - from), line_height };
     }
 
     std::vector<std::size_t> text_area_element::text_line_starts() const
@@ -999,17 +1038,25 @@ namespace luil {
                     if (from < to)
                         row_links.push_back({ { from, to }, link_element(static_cast<std::size_t>(&link - config_.links->data())) });
                 }
-            std::optional<SkRect> selection {};
+            std::vector<SkRect> selection {};
             if (selection_begin != selection_end && touches(row, selection_begin, selection_end))
             {
                 const std::size_t from_offset { std::max(selection_begin, row.begin) - row.begin };
                 const std::size_t to_offset { std::min(selection_end, row.end) - row.begin };
-                const float from { left + position(from_offset) };
-                float to { left + position(to_offset) };
+                if (layout.valid() && from_offset != to_offset)
+                {
+                    for (const auto& piece : layout.selection_rects(from_offset, to_offset))
+                        selection.push_back(SkRect::MakeXYWH(left + piece.x, row_top, piece.width, line_height));
+                }
+                else if (from_offset != to_offset)
+                {
+                    const float from { position(from_offset) };
+                    selection.push_back(SkRect::MakeXYWH(left + from, row_top, position(to_offset) - from, line_height));
+                }
                 if (selection_end > row.end && row.wrapped == false)
-                    to += newline_width;
-                selection = SkRect::MakeXYWH(from, row_top, to - from, line_height);
-                context.canvas.drawRect(*selection, solid_paint(context.palette.selection_background));
+                    selection.push_back(SkRect::MakeXYWH(left + (layout.valid() ? layout.size().width : position(to_offset)), row_top, newline_width, line_height));
+                for (const auto& piece : selection)
+                    context.canvas.drawRect(piece, solid_paint(context.palette.selection_background));
             }
             if (content.empty() == false)
             {
@@ -1044,11 +1091,14 @@ namespace luil {
                 // 그려 두면 같은 글자가 한 번 더 그려져 글자 가장자리의 반투명 픽셀에 먼저 그린 색이 비치고 글자가 굵어 보인다.
                 // 그래서 앞의 글자 그리기는 고른 구간을 뺀 자리에만 그린다. 이 줄에 링크가 있어도 같다. 링크가 있는 줄은 고른 글자의
                 // 색이 본문색과 같아도 링크색이 고른 구간에 비치지 않게 덧그림이 선다.
-                const bool selected_text { selection.has_value() && enabled() && (styled.empty() == false || highlights.empty() == false || row_links.empty() == false || context.palette.selection_foreground != context.palette.primary_foreground) };
+                const bool selected_text { !selection.empty() && enabled() && (styled.empty() == false || highlights.empty() == false || row_links.empty() == false || context.palette.selection_foreground != context.palette.primary_foreground) };
                 const auto draw_outside_selection = [&](const std::optional<ui_color> override_color) {
                     context.canvas.save();
                     if (selected_text)
-                        context.canvas.clipRect(*selection, SkClipOp::kDifference);
+                    {
+                        for (const auto& piece : selection)
+                            context.canvas.clipRect(piece, SkClipOp::kDifference);
+                    }
                     draw_content(override_color);
                     context.canvas.restore();
                 };
@@ -1091,10 +1141,12 @@ namespace luil {
                 }
                 // 고른 구간의 글자는 그 바탕의 짝이다 (한 줄 칸과 같은 규칙으로 고대비에서만 본문색과 다르다). 밑줄과 링크 밑줄은
                 // 고른 구간 안에서도 남고, 링크색·검색색 글자는 이 글자색이 대신한다.
-                if (selected_text)
+                for (const auto& piece : selection)
                 {
+                    if (selected_text == false)
+                        break;
                     context.canvas.save();
-                    context.canvas.clipRect(*selection);
+                    context.canvas.clipRect(piece);
                     draw_content(context.palette.selection_foreground);
                     context.canvas.restore();
                 }

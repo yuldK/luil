@@ -11,6 +11,7 @@
 #include "include/core/SkTypeface.h"
 
 #include <algorithm>
+#include <cmath>
 #include <span>
 #include <string>
 #include <utility>
@@ -95,7 +96,8 @@ namespace luil {
                 // 마지막 보이는 줄이 남은 글 전체를 맡고 그리기가 끝을 줄인다.
                 result.lines.back().end = text.size();
                 result.truncated = true;
-                result.width = width;
+                if (std::isfinite(width))
+                    result.width = width;
             }
             return result;
         }
@@ -264,7 +266,7 @@ namespace luil {
         const text_measurer measure { layout_measurer(context, style.font) };
         text_block_layout result { style.wrap ? wrap_lines(text, style, context.line_break_for(style.line_break), width * scale, pixel_size, line_height * scale, measure) : single_line(text, width * scale, pixel_size, measure) };
         // 줄였으면 받은 폭 그대로다 — 나눗셈 잔차로 받은 폭과 어긋나지 않게 한다.
-        result.width = result.truncated ? width : result.width / scale;
+        result.width = result.truncated && std::isfinite(width) ? width : result.width / scale;
         result.height = static_cast<float>(result.lines.size()) * line_height;
         return result;
     }

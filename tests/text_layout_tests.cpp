@@ -167,6 +167,38 @@ TEST_CASE("The selected newline marker follows the physical font size", "[ui][te
     REQUIRE(selection[0].width == Catch::Approx(18.0f));
 }
 
+TEST_CASE("Korean Latin and Arabic text use visual arrows and logical selection ends", "[ui][text-layout][bidi]")
+{
+    const auto shape = [](std::u8string_view, std::size_t) {
+        luil::text_layout_segment segment {};
+        segment.height = 18.0f;
+        segment.baseline = 12.0f;
+        segment.width = 60.0f;
+        segment.clusters = {
+            { 0, 3, 0, 0.0f, 10.0f },
+            { 3, 4, 0, 10.0f, 20.0f },
+            { 4, 6, 0, 40.0f, 50.0f, true },
+            { 6, 8, 0, 30.0f, 40.0f, true },
+            { 8, 10, 0, 20.0f, 30.0f, true },
+            { 10, 11, 0, 50.0f, 60.0f },
+        };
+        return segment;
+    };
+    const auto layout { luil::build_text_layout({ .text = u8"한AابجB" }, luil::text_layout_backend::harfbuzz, shape) };
+    REQUIRE(layout.visual_step(8, 8, true, false) == 6u);
+    REQUIRE(layout.visual_step(6, 6, false, false) == 8u);
+    REQUIRE(layout.visual_step(6, 10, false, true) == 8u);
+    REQUIRE(layout.visual_step(6, 10, false, false) == 10u);
+    REQUIRE(layout.visual_step(10, 6, true, false) == 6u);
+    REQUIRE(layout.hit_test({ layout.caret_rect(6).x, 1.0f }).offset == 6u);
+    const auto rects { layout.selection_rects(6, 3) };
+    REQUIRE(rects.size() == 2u);
+    REQUIRE(rects[0].x == 10.0f);
+    REQUIRE(rects[0].width == 10.0f);
+    REQUIRE(rects[1].x == 40.0f);
+    REQUIRE(rects[1].width == 10.0f);
+}
+
 TEST_CASE("Synthetic ligature clusters divide carets without measuring prefixes", "[ui][text-layout][ligature]")
 {
     int calls { 0 };

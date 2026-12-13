@@ -157,7 +157,7 @@ namespace demo {
             // 없다. 임자가 바뀌는 자리에서 초안을 확정해 닫는 길마다 같은 값이 남는다.
             if (open_popup_ == color_owner)
                 commit_color_hex();
-            search_ = {};
+            search_ = { .edit_revision = search_.edit_revision + 1 };
             composition_.reset();
         }
         open_popup_ = std::move(owner);
@@ -174,7 +174,7 @@ namespace demo {
         if (open_popup_ == color_owner)
             commit_color_hex();
         open_popup_.clear();
-        search_ = {};
+        search_ = { .edit_revision = search_.edit_revision + 1 };
         composition_.reset();
     }
 

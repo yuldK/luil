@@ -336,7 +336,9 @@ namespace luil {
             // Tab이 칸과 지우기를 번갈아 지난다 — 탭의 닫기 버튼과 같은 판정이다.
             clear->set_tab_stop(false);
             clear->set_tooltip(config_.clear_tooltip);
-            clear->set_action(ui_trigger::left_click, config_.clear);
+            clear->set_action(ui_trigger::left_click, [this](const ui_action_context& context) {
+                return enabled() ? config_.clear(context) : std::vector<input_action> {};
+            });
             clear_ = clear.get();
             add_child(std::move(clear));
         }
@@ -378,7 +380,7 @@ namespace luil {
     {
         // 조합 중의 걸음은 삼킨다 — 확정되지 않은 글을 바꾸면 IME와 초안이 어긋난다.
         // 끝에 닿은 걸음도 삼킨다. 흘려보내면 PageDown이 바깥 스크롤로 새어 화면이 함께 뛴다.
-        if (value_.composing || config_.number.has_value() == false || config_.number->change_to == nullptr)
+        if (enabled() == false || value_.composing || config_.number.has_value() == false || config_.number->change_to == nullptr)
             return {};
         std::optional<std::u8string> next { stepped_number_input(value_.text, config_.number->range, step) };
         if (next.has_value() == false)
@@ -416,7 +418,7 @@ namespace luil {
 
     bool text_input_element::invalid() const noexcept
     {
-        return config_.invalid || config_.error.empty() == false;
+        return config_.invalid || config_.error.empty() == false || config_.accessible_error.empty() == false;
     }
 
     rect_f text_input_element::box() const noexcept
@@ -498,6 +500,16 @@ namespace luil {
         return scroll;
     }
 
+    std::optional<text_caret_position> text_input_element::visual_caret_step(const bool right, const bool extend) const
+    {
+        if (value_.composing || config_.secret || layout_.valid() == false)
+            return std::nullopt;
+        const auto at { layout_.visual_step(value_.caret, value_.anchor, right, extend) };
+        if (at.has_value() == false)
+            return std::nullopt;
+        return text_caret_position { *at };
+    }
+
     text_layout text_input_element::layout_for(const std::u8string_view text) const
     {
         if (layout_.valid() && layout_.text() == text)
@@ -533,6 +545,8 @@ namespace luil {
         float right { area.x + area.width - inset };
         if (increase_ != nullptr && decrease_ != nullptr)
         {
+            increase_->set_parent_enabled(enabled());
+            decrease_->set_parent_enabled(enabled());
             // 위·아래 단추가 상자 높이를 반씩 나눈다. 테두리 안쪽 한 픽셀씩은 비운다.
             const float width { text_input_spin_width * scale_ };
             const float half { std::max(0.0f, area.height - 2.0f * scale_) / 2.0f };
@@ -542,6 +556,7 @@ namespace luil {
         }
         if (clear_ != nullptr)
         {
+            clear_->set_parent_enabled(enabled());
             const float size { text_input_clear_size * scale_ };
             clear_->arrange(context.for_child({ right - size, area.y + (area.height - size) / 2.0f, size, size }));
         }
@@ -581,6 +596,7 @@ namespace luil {
             config_.input,
         };
         snapshot.navigation_keys_to_parent = config_.navigation_keys_to_parent;
+        snapshot.edit_revision = value_.edit_revision;
         // caret이 링크 안이거나 바로 뒤면 그 링크다 (`text_area_element`와 같은 규칙).
         if (config_.links != nullptr && config_.secret == false && value_.composing == false)
         {
@@ -731,13 +747,24 @@ namespace luil {
 
         context.canvas.save();
         context.canvas.clipRect(SkRect::MakeXYWH(left, box.y, visible, box.height));
-        std::optional<SkRect> selection {};
+        std::vector<SkRect> selection {};
         if (selection_begin != selection_end)
         {
-            const float from { left - scroll + position(selection_begin) };
-            const float to { left - scroll + position(selection_end) };
-            selection = SkRect::MakeXYWH(from, box.y + 3.0f * scale, to - from, box.height - 6.0f * scale);
-            context.canvas.drawRect(*selection, solid_paint(context.palette.selection_background));
+            const auto add = [&](const float from, const float width) {
+                selection.push_back(SkRect::MakeXYWH(left - scroll + from, box.y + 3.0f * scale, width, box.height - 6.0f * scale));
+            };
+            if (layout.valid())
+            {
+                for (const auto& piece : layout.selection_rects(selection_begin, selection_end))
+                    add(piece.x, piece.width);
+            }
+            else
+            {
+                const float from { position(selection_begin) };
+                add(from, position(selection_end) - from);
+            }
+            for (const auto& piece : selection)
+                context.canvas.drawRect(piece, solid_paint(context.palette.selection_background));
         }
         if (text.empty() == false)
         {
@@ -745,11 +772,14 @@ namespace luil {
             // 같은 글자가 한 번 더 그려져 글자 가장자리의 반투명 픽셀에 먼저 그린 색이 비치므로, 그 둘은 고른 구간을 뺀 자리에만 그린다.
             // 링크가 놓인 칸은 고른 글자의 색이 본문색과 같아도 링크색이 고른 구간에 비치지 않게 덧그림이 선다.
             const bool linked { std::any_of(link_elements_.begin(), link_elements_.end(), [](const auto& item) { return item.second->bounds().width > 0.0f; }) };
-            const bool selected_text { selection.has_value() && enabled() && (linked || context.palette.selection_foreground != context.palette.primary_foreground) };
+            const bool selected_text { !selection.empty() && enabled() && (linked || context.palette.selection_foreground != context.palette.primary_foreground) };
             const SkPaint foreground { solid_paint(enabled() ? context.palette.primary_foreground : context.palette.disabled_foreground) };
             context.canvas.save();
             if (selected_text)
-                context.canvas.clipRect(*selection, SkClipOp::kDifference);
+            {
+                for (const auto& piece : selection)
+                    context.canvas.clipRect(piece, SkClipOp::kDifference);
+            }
             if (layout.valid())
                 draw_text_layout(context.canvas, layout, { left - scroll, box.y }, foreground);
             else
@@ -766,7 +796,10 @@ namespace luil {
                     context.canvas.save();
                     context.canvas.clipRect(SkRect::MakeXYWH(part.x, part.y, part.width, part.height));
                     if (selected_text)
-                        context.canvas.clipRect(*selection, SkClipOp::kDifference);
+                    {
+                        for (const auto& piece : selection)
+                            context.canvas.clipRect(piece, SkClipOp::kDifference);
+                    }
                     if (layout.valid())
                         draw_text_layout(context.canvas, layout, { left - scroll, box.y }, solid_paint(context.palette.accent));
                     else
@@ -778,10 +811,12 @@ namespace luil {
             }
             // 고른 구간의 글자는 그 바탕의 짝이다. 링크가 없는 칸은 옅은 바탕에서 본문 글자와 같은 값이라 덧그리지 않고,
             // 고대비에서만 highlight 글자로 바뀐다. 링크 밑줄은 고른 구간 안에서도 남는다.
-            if (selected_text)
+            for (const auto& piece : selection)
             {
+                if (selected_text == false)
+                    break;
                 context.canvas.save();
-                context.canvas.clipRect(*selection);
+                context.canvas.clipRect(piece);
                 if (layout.valid())
                     draw_text_layout(context.canvas, layout, { left - scroll, box.y }, solid_paint(context.palette.selection_foreground));
                 else
@@ -854,7 +889,7 @@ namespace luil {
             .role = access_role::edit, .name = access_name().empty() ? config_.placeholder : access_name(), .value = masked() ? masked_text(value_.text) : value_.text, .secret = config_.secret
         };
         info.invalid = invalid();
-        info.error = config_.error;
+        info.error = config_.accessible_error.empty() ? config_.error : config_.accessible_error;
         return info;
     }
 

@@ -454,8 +454,7 @@ namespace demo {
 
     void workbench_page::set_author(std::u8string text)
     {
-        author_ = {};
-        author_.text = std::move(text);
+        author_ = { .text = std::move(text), .edit_revision = author_.edit_revision + 1 };
         author_.caret = author_.text.size();
         author_.anchor = author_.caret;
         author_committed_ = author_.text;
@@ -651,6 +650,12 @@ namespace demo {
             selection_ = luil::selection_toggle(selection_, change_items(), toggle->key);
             return true;
         }
+        if (const auto* const set { message.get<workbench_change_selection_intent>() }; set != nullptr)
+        {
+            if (luil::selection_contains(selection_, set->key) != set->selected)
+                selection_ = luil::selection_toggle(selection_, change_items(), set->key);
+            return true;
+        }
         if (message.get<workbench_change_select_all_intent>() != nullptr)
         {
             selection_ = luil::selection_select_all(selection_, change_items());
@@ -780,7 +785,7 @@ namespace demo {
             const std::vector<luil::virtual_list_item> previous { change_items() };
             std::erase_if(changes_, [](const change& item) { return item.staged; });
             last_commit_ = summary_.text + u8" · 파일 " + to_u8(static_cast<int>(staged)) + u8"개";
-            summary_ = {};
+            summary_ = { .edit_revision = summary_.edit_revision + 1 };
             composition_.reset();
             reconcile(previous);
             // 커밋한 행은 저장소로 넘어가 되돌림 메시지가 가리킬 대상이 사라진다. 밖에서 상태가 바뀔 때의 규칙대로 비운다.
@@ -910,7 +915,8 @@ namespace demo {
         }
         if (const auto* const move { message.get<workbench_author_move_intent>() }; move != nullptr)
         {
-            author_highlight_ = move->key;
+            if (luil::record_combo_move(author_suggestions_, move->token, move->key))
+                author_highlight_ = move->key;
             return true;
         }
         if (const auto* const select { message.get<workbench_author_select_intent>() }; select != nullptr)
@@ -1228,6 +1234,8 @@ namespace demo {
         rows.move_with = [](const std::u8string& key, const luil::virtual_list_move_context& context) { return luil::make_app_action(workbench_change_move_intent { key, context }); };
         rows.toggle_at_cursor = [](const std::u8string& key) { return luil::make_app_action(workbench_change_toggle_intent { key }); };
         rows.select_all = []() { return luil::make_app_action(workbench_change_select_all_intent {}); };
+        rows.add_to_selection = [](const std::u8string& key) { return luil::make_app_action(workbench_change_selection_intent { key, true }); };
+        rows.remove_from_selection = [](const std::u8string& key) { return luil::make_app_action(workbench_change_selection_intent { key, false }); };
         rows.double_click = [](const std::u8string& key) { return luil::make_app_action(workbench_change_check_intent { key }); };
         rows.context_menu = [](const std::u8string& key, const luil::ui_action_context& context) { return luil::make_app_action(workbench_menu_intent { key, context.x, context.y }); };
 
@@ -1390,7 +1398,7 @@ namespace demo {
         combo.open = author_open_;
         combo.popup_height = author_popup_height;
         combo.set_open = [](const bool open) { return luil::make_app_action(workbench_author_open_intent { open }); };
-        combo.move = [](const std::u8string& key) { return luil::make_app_action(workbench_author_move_intent { key }); };
+        combo.move = [token = combo.suggestions.token](const std::u8string& key) { return luil::make_app_action(workbench_author_move_intent { key, token }); };
         combo.select = [](const std::u8string& key) { return luil::make_app_action(workbench_author_select_intent { key }); };
         combo.commit = [](const std::u8string& text) { return luil::make_app_action(workbench_author_commit_intent { text }); };
         combo.restore = luil::make_message_action(workbench_author_restore_intent {});

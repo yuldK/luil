@@ -1105,6 +1105,21 @@ namespace luil {
         context.canvas.drawRect(SkRect::MakeXYWH(edge - scale_, rows.y, scale_, rows.height), solid_paint(context.palette.divider));
     }
 
+    std::optional<rect_f> table_element::visible_cell_bounds(const rect_f row, const std::size_t column) const noexcept
+    {
+        if (column >= spans_.size())
+            return std::nullopt;
+        const bool frozen { column < frozen_columns() };
+        const auto& span { spans_[column] };
+        const float start { bounds().x + (span.begin - (frozen ? 0.0f : scroll_x_)) * scale_ };
+        const float lane { bounds().x + (frozen ? 0.0f : frozen_width_) * scale_ };
+        const float left { std::max({ row.x, lane, start }) };
+        const float right { std::min({ row.x + row.width, bounds().x + viewport_width_ * scale_, start + span.width * scale_ }) };
+        if (left >= right)
+            return std::nullopt;
+        return rect_f { left, row.y, right - left, row.height };
+    }
+
     access_info table_element::accessibility() const
     {
         // 구조다. 머리글(Header)과 본문(DataGrid)이 이 자리로 올라온다.

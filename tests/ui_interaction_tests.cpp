@@ -399,6 +399,56 @@ TEST_CASE("A focused text input consumes characters and editing keys through the
     REQUIRE(copy != nullptr);
     REQUIRE(copy->text == u8"cde");
 
+    for (const auto& key : { luil::key_pressed_event { luil::key_code::key_x, true, false }, luil::key_pressed_event { luil::key_code::delete_forward, false, true } })
+    {
+        const auto cut { controller.process(key) };
+        REQUIRE(cut.size() == 1);
+        const auto& requested { std::get<luil::clipboard_copy_request>(cut.front()) };
+        REQUIRE(requested.text == u8"cde");
+        REQUIRE_FALSE(luil::complete_text_copy(requested, false).has_value());
+        const auto reply { luil::complete_text_copy(requested, true) };
+        REQUIRE(reply.has_value());
+        REQUIRE(reply->target == query_target);
+        luil::text::text_edit_state draft { u8"abcdef", 2u, 5u };
+        auto edited { draft };
+        edited.text = u8"abcdefg";
+        luil::apply_text_edit(edited, *reply);
+        REQUIRE(edited.text == u8"abcdefg");
+        edited = draft;
+        luil::text::text_edit_insert(edited, u8"new");
+        const auto inserted_revision { edited.edit_revision };
+        REQUIRE(inserted_revision != draft.edit_revision);
+        REQUIRE(luil::text::text_edit_undo(edited));
+        REQUIRE(edited.edit_revision != inserted_revision);
+        REQUIRE(edited.text == draft.text);
+        REQUIRE(edited.caret == draft.caret);
+        REQUIRE(edited.anchor == draft.anchor);
+        luil::apply_text_edit(edited, *reply);
+        REQUIRE(edited.text == draft.text);
+        edited = draft;
+        luil::text::text_edit_place_caret(edited, 5u, false);
+        luil::text::text_edit_place_caret(edited, 2u, true);
+        REQUIRE(edited.caret == draft.caret);
+        REQUIRE(edited.anchor == draft.anchor);
+        luil::apply_text_edit(edited, *reply);
+        REQUIRE(edited.text == u8"abcdef");
+        edited = draft;
+        luil::text::text_edit_set_text(edited, u8"abcdef", false);
+        luil::apply_text_edit(edited, *reply);
+        REQUIRE(edited.text == draft.text);
+        edited = draft;
+        edited.caret = 1;
+        luil::apply_text_edit(edited, *reply);
+        REQUIRE(edited.text == u8"abcdef");
+        luil::apply_text_edit(draft, *reply);
+        luil::apply_text_edit(draft, *reply);
+        REQUIRE(draft.text == u8"abf");
+        REQUIRE(draft.undo.size() == 1u);
+        REQUIRE(luil::text::text_edit_undo(draft));
+        luil::apply_text_edit(draft, *reply);
+        REQUIRE(draft.text == u8"abcdef");
+    }
+
     // Ctrl+V는 대상 target의 붙여넣기 요청이다.
     actions = controller.process(luil::key_pressed_event { luil::key_code::key_v, true, false });
     REQUIRE(actions.size() == 1u);

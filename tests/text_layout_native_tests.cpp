@@ -482,6 +482,65 @@ TEST_CASE("An underline span draws a line under its glyphs in the span color", "
     REQUIRE(lined > plain + 40);
 }
 
+TEST_CASE("Shaped Korean Latin and Arabic inputs move in visual order and preserve reversed selection", "[ui][text-layout][native][bidi]")
+{
+    if (!luil::ui_text_shaping_enabled())
+        SKIP("Text shaping is disabled");
+
+    const std::u8string text { u8"한A ابجد B" };
+    const auto first { text.find(u8"ب") };
+    const auto second { text.find(u8"ج") };
+    const luil::text_input_view value { .text = text, .caret = second, .anchor = first };
+    const luil::ui_element_id id { luil::application_element_kind(1), u8"mixed" };
+    luil::text_input_element field { id, value, {} };
+    field.arrange({ .slot = { 0.0f, 0.0f, 500.0f, 32.0f } });
+    const auto right { field.visual_caret_step(true, true) };
+    REQUIRE(right.has_value());
+    REQUIRE(right->offset == first);
+    REQUIRE(field.visual_caret_step(false, false)->offset == second);
+    REQUIRE(field.visual_caret_step(true, false)->offset == first);
+    luil::text_area_element area { id, value, {} };
+    area.arrange({ .slot = { 0.0f, 0.0f, 500.0f, 100.0f } });
+    REQUIRE(area.visual_caret_step(true, true) == right);
+    const auto left { area.visual_caret_step(false, true) };
+    REQUIRE(left.has_value());
+    REQUIRE(left->offset == text.find(u8"د"));
+}
+
+TEST_CASE("RTL arrows cross explicit and wrapped rows from their visual edges", "[ui][text-layout][native][bidi]")
+{
+    if (luil::ui_text_shaping_enabled() == false)
+        SKIP("Text shaping is disabled");
+
+    for (const bool wrap : { false, true })
+    {
+        const std::u8string text { wrap ? u8"אבגדאבגדאבגדאבגדאבגדאבגדאבגדאבגד" : u8"אבגד\nהוזח" };
+        const luil::ui_element_id id { luil::application_element_kind(1), u8"rtl" };
+        luil::text_area_config config {};
+        config.font_size = 20.0f;
+        config.wrap = wrap;
+        const float width { wrap ? 100.0f : 500.0f };
+        luil::text_area_element start { id, { .text = text }, config };
+        start.arrange({ .slot = { 0.0f, 0.0f, width, 200.0f } });
+        const auto rows { start.text_line_starts() };
+        REQUIRE(rows.size() > 1u);
+        REQUIRE(start.visual_caret_step(true, false) == luil::text_caret_position {});
+        const luil::text_caret_position end { wrap ? rows[1] : rows[1] - 1u, wrap };
+        const luil::text_caret_position next { rows[1] };
+        const auto step = [&](const luil::text_caret_position from, const bool right, const bool extend) {
+            const luil::text_input_view value { .text = text, .caret = from.offset, .anchor = from.offset, .caret_upstream = from.upstream };
+            luil::text_area_element area { id, value, config };
+            area.arrange({ .slot = { 0.0f, 0.0f, width, 200.0f } });
+            return area.visual_caret_step(right, extend);
+        };
+        for (const bool extend : { false, true })
+        {
+            REQUIRE(step(end, false, extend) == next);
+            REQUIRE(step(next, true, extend) == end);
+        }
+    }
+}
+
 TEST_CASE("Visible native text ranges preserve gaps in bidirectional rows", "[ui][text-layout][native][bidi]")
 {
     if (luil::ui_text_shaping_enabled() == false)

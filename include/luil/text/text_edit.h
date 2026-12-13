@@ -79,6 +79,9 @@ namespace luil::text {
         //  - 넣은 글이 받고 나면 비운다. 글을 바꾸는 편집, caret 이동·놓기, 선택, 실행 취소, `set_text`도 비운다.
         //  - IME 조합 중에 세우면 확정 글이 받는다 (조합 중의 글은 편집이 아니라 이 값을 지우지 않는다).
         std::optional<text_mark> typing_marks {};
+        // 편집 뒤 같은 글로 되돌려도 그 전에 보낸 잘라내기 응답은 효력이 없다.
+        // 같은 입력 대상의 글과 선택을 바꿀 때는 상태를 새로 대입하지 말고 text_edit_* 함수를 쓴다.
+        std::uint64_t edit_revision {};
     };
 
     enum class text_edit_motion

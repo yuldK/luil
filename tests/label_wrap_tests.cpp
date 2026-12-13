@@ -1,4 +1,6 @@
 #include "luil/ui/label_element.h"
+#include "luil/ui/grid_element.h"
+#include "luil/ui/stack_element.h"
 
 #include "luil/text/grapheme.h"
 #include "luil/text/utf8_text.h"
@@ -6,6 +8,9 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
+#include <cmath>
+#include <limits>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -69,6 +74,37 @@ TEST_CASE("A wrapping label breaks at spaces first", "[ui][label][wrap]")
     const std::optional<luil::size_f> wide { label.preferred_size(context_at(1.0f), 400.0f) };
     REQUIRE(wide->height == luil::label_element::height_for(config));
     REQUIRE(wide->width == 22.0f * 6.0f);
+}
+
+TEST_CASE("An unbounded wrapping label returns a finite natural size for auto tracks", "[ui][label][wrap]")
+{
+    for (const float scale : { 1.0f, 2.0f })
+    {
+        for (const auto limit : { 0u, 1u })
+        {
+            auto config { wrapping(u8"verylongword\nsecond", limit) };
+            config.padding = 3.0f;
+            const luil::label_element label { { luil::application_element_kind(1), u8"label" }, config };
+            const auto size { label.preferred_size(context_at(scale), std::numeric_limits<float>::infinity()) };
+            REQUIRE(size.has_value());
+            REQUIRE(std::isfinite(size->width));
+            REQUIRE(size->width == 78.0f);
+            const auto child = [](const std::u8string& name, const luil::label_config& style) {
+                return std::make_unique<luil::label_element>(luil::ui_element_id { luil::application_element_kind(1), name }, style);
+            };
+            const luil::arrange_context context { .slot = { 0.0f, 0.0f, 400.0f * scale, 90.0f * scale }, .scale = scale, .measurer = &half_size_measurer };
+            luil::stack_element stack { { luil::application_element_kind(2) }, { .direction = luil::stack_direction::row } };
+            stack.add_fit(child(u8"title", config));
+            stack.add(child(u8"save", wrapping(u8"Save")), 50.0f);
+            stack.arrange(context);
+            REQUIRE(stack.children()[1]->bounds().x == 78.0f * scale);
+            luil::grid_element grid { { luil::application_element_kind(3) }, {} };
+            grid.add(child(u8"title", config), { .column = 0 });
+            grid.add(child(u8"save", wrapping(u8"Save")), { .column = 1 });
+            grid.arrange(context);
+            REQUIRE(grid.children()[1]->bounds().x == 78.0f * scale);
+        }
+    }
 }
 
 TEST_CASE("A line break and max lines are honoured", "[ui][label][wrap]")

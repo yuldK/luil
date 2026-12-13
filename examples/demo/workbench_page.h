@@ -98,6 +98,12 @@ namespace demo {
     {
     };
 
+    struct workbench_change_selection_intent
+    {
+        std::u8string key {};
+        bool selected { false };
+    };
+
     // 체크 칸을 눌렀다 (그 행의 스테이지를 뒤집는다).
     struct workbench_change_check_intent
     {
@@ -221,6 +227,7 @@ namespace demo {
     struct workbench_author_move_intent
     {
         std::u8string key {};
+        std::uint64_t token {};
     };
 
     struct workbench_author_select_intent

@@ -104,6 +104,27 @@ namespace {
     }
 }
 
+TEST_CASE("Right enters only an enabled direct child of the expanded branch", "[ui][list][tree]")
+{
+    auto config { make_config(u8"src") };
+    config.items[1].enabled = false;
+    config.items[2].depth = 2;
+    luil::interaction_controller controller {};
+    controller.set_tree(published(config));
+    static_cast<void>(controller.process(luil::key_pressed_event { luil::key_code::tab }));
+    REQUIRE(controller.process(luil::key_pressed_event { luil::key_code::arrow_right }).empty());
+    config.items[2].depth = 1;
+    controller.set_tree(published(config));
+    const auto moved { controller.process(luil::key_pressed_event { luil::key_code::arrow_right }) };
+    REQUIRE(message_at<move_intent>(moved, 0) != nullptr);
+    REQUIRE(message_at<move_intent>(moved, 0)->key == u8"src/main.cpp");
+    config.items[1].enabled = true;
+    controller.set_tree(published(config));
+    const auto retry { controller.process(luil::key_pressed_event { luil::key_code::arrow_right }) };
+    REQUIRE(message_at<move_intent>(retry, 0) != nullptr);
+    REQUIRE(message_at<move_intent>(retry, 0)->key == u8"src/ui");
+}
+
 TEST_CASE("A tree list indents rows and puts a triangle only on branches", "[ui][list][tree]")
 {
     const std::shared_ptr<const luil::ui_tree> tree { published(make_config(u8"src")) };

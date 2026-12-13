@@ -140,7 +140,7 @@ namespace luil {
 
     bool ui_element::enabled() const noexcept
     {
-        return enabled_;
+        return enabled_ && parent_enabled_;
     }
 
     bool ui_element::visible() const noexcept
@@ -294,6 +294,11 @@ namespace luil {
     void ui_element::set_enabled(const bool value) noexcept
     {
         enabled_ = value;
+    }
+
+    void ui_element::set_parent_enabled(const bool value) noexcept
+    {
+        parent_enabled_ = value;
     }
 
     void ui_element::set_visible(const bool value) noexcept
@@ -465,7 +470,7 @@ namespace luil {
 
     bool ui_element::focusable() const noexcept
     {
-        return enabled_ && visible_ && arranged_ && tab_stop();
+        return enabled() && visible_ && arranged_ && tab_stop();
     }
 
     bool ui_element::hit_opaque() const noexcept
@@ -643,7 +648,7 @@ namespace luil {
 
         // 일반 hit test와 달리 drop 대상이 아닌 element는 조용히 지나친다.
         // 자리로 가르는 대상(`accepts_at`)이 거절한 자리는 받지 않은 것이라 아래로 내려간다.
-        if (enabled_ && bounds_.contains(x, y) && drop_target_.has_value() && drop_target_->accepts && drop_target_->accepts(payload)
+        if (enabled() && bounds_.contains(x, y) && drop_target_.has_value() && drop_target_->accepts && drop_target_->accepts(payload)
             && (drop_target_->accepts_at == nullptr || drop_target_->accepts_at(payload, x, y)))
             return { this, false };
         if (hit_opaque_ && bounds_.contains(x, y))
@@ -677,6 +682,11 @@ namespace luil {
     }
 
     std::optional<text_input_snapshot> ui_element::text_input() const
+    {
+        return std::nullopt;
+    }
+
+    std::optional<text_caret_position> ui_element::visual_caret_step(bool, bool) const
     {
         return std::nullopt;
     }

@@ -278,6 +278,8 @@ namespace luil {
         std::function<input_action(std::u8string_view destination)> activate_link {};
         // 링크 tooltip에서 주소 뒤에 붙는 안내다 (예: "Ctrl+클릭하여 열기").
         std::u8string link_hint {};
+        // 콤보처럼 오류를 칸 밖에 그리면서 같은 안내를 편집 칸에 연결할 때 쓴다.
+        std::u8string accessible_error {};
     };
 
     // 앞 글리프와 지우기 버튼의 크기, 그리고 글과의 간격이다 (논리 픽셀).
@@ -330,6 +332,7 @@ namespace luil {
         [[nodiscard]] std::optional<std::size_t> offset_at(float x, const text_measurer& measurer) const override;
         [[nodiscard]] std::optional<text_input_snapshot> text_input() const override;
         [[nodiscard]] std::optional<rect_f> text_span_bounds(const text_span_query& query, const text_measurer& measurer) const override;
+        [[nodiscard]] std::optional<text_caret_position> visual_caret_step(bool right, bool extend) const override;
         [[nodiscard]] access_info accessibility() const override;
         // 초점 테는 입력 상자만 두른다 — 오류 줄은 칸의 몸이 아니다.
         [[nodiscard]] std::optional<rect_f> focus_ring_bounds() const override;

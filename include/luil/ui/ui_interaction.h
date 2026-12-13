@@ -35,7 +35,11 @@ namespace luil {
         bool upstream { false };
         // IME가 발번한다. apply_text_edit와 make_text_input_view가 처리 완료 번호를 되돌린다.
         std::uint64_t sequence { 0 };
+        std::shared_ptr<const text_cut_snapshot> cut {};
     };
+
+    [[nodiscard]] clipboard_copy_request copy_text_selection(text_input_target target, const text_input_snapshot& value, bool erase);
+    [[nodiscard]] std::optional<text_edit_request> complete_text_copy(const clipboard_copy_request& copy, bool success);
 
     // IME 조합의 표시 상태다.
     // TSF session이 만들고 policy가 앱 메시지로 바꾼다.
@@ -55,6 +59,25 @@ namespace luil {
     // insert·replace 전에 글을 다듬는 앱 훅이다 (숫자만 남기기, 길이 제한 등).
     // 비어 있으면 그대로 넣는다.
     using text_insert_filter = std::function<std::u8string(std::u8string_view)>;
+
+    struct filtered_text
+    {
+        std::u8string text {};
+        std::size_t caret {};
+        std::size_t anchor {};
+    };
+
+    // 길이를 바꾸는 필터는 이 객체를 text_insert_filter에 담는다. 전체 교체는 원문 UTF-8
+    // 두 끝점을 함께 옮기고, 단순 삽입은 같은 규칙으로 글만 받는다.
+    struct text_selection_filter
+    {
+        std::function<filtered_text(std::u8string_view, std::size_t, std::size_t)> transform;
+
+        [[nodiscard]] std::u8string operator()(const std::u8string_view text) const
+        {
+            return transform(text, text.size(), text.size()).text;
+        }
+    };
 
     // 편집 명령 하나를 초안 상태에 적용한다.
     // 명령 enum(text_edit_command)과 상태 기계 함수(text_edit_*)가 둘 다

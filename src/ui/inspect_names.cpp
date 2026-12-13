@@ -249,6 +249,8 @@ namespace luil {
             return u8"dock";
         case ui_element_kind::dock_group:
             return u8"dock_group";
+        case ui_element_kind::table_cell:
+            return u8"table_cell";
         case ui_element_kind::dock_split:
             return u8"dock_split";
         case ui_element_kind::dock_drop:
