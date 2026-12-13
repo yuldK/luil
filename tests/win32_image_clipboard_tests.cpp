@@ -135,7 +135,29 @@ TEST_CASE("A DIBV5 block is a bottom-up straight alpha bitfield bitmap", "[win32
     REQUIRE(green[3] == 128);
 }
 
-TEST_CASE("An SVG image becomes a DIBV5 block at its own size", "[win32][clipboard][image]")
+TEST_CASE("A six by four raster becomes a DIBV5 block at its own size", "[win32][clipboard][image]")
+{
+    std::array<std::uint8_t, 6 * 4 * 4> pixels {};
+    for (std::size_t offset { 0 }; offset < pixels.size(); offset += 4)
+    {
+        pixels[offset + 2] = 255;
+        pixels[offset + 3] = 255;
+    }
+    const auto image { luil::make_rgba_image(6, 4, pixels) };
+    REQUIRE(image.valid());
+    std::u8string error {};
+    const auto block { luil::win32::dibv5_block(image, error) };
+    REQUIRE(block.has_value());
+    REQUIRE(block->size() == sizeof(BITMAPV5HEADER) + pixels.size());
+    const auto header { header_of(*block) };
+    REQUIRE(header.bV5Width == 6);
+    REQUIRE(header.bV5Height == 4);
+    REQUIRE(stored_pixel(*block, 6, 0, 0) == std::array<std::uint8_t, 4> { 255, 0, 0, 255 });
+    REQUIRE(stored_pixel(*block, 6, 3, 5) == std::array<std::uint8_t, 4> { 255, 0, 0, 255 });
+}
+
+#if LUIL_TESTS_SVG
+TEST_CASE("An SVG image becomes a DIBV5 block at its own size", "[win32][clipboard][image][svg]")
 {
     constexpr std::string_view svg { R"(<svg xmlns="http://www.w3.org/2000/svg" width="6" height="4"><rect width="6" height="4" fill="#0000ff"/></svg>)" };
     luil::image_decode_error decode_error {};
@@ -149,6 +171,8 @@ TEST_CASE("An SVG image becomes a DIBV5 block at its own size", "[win32][clipboa
     REQUIRE(header.bV5Height == 4);
     REQUIRE(stored_pixel(*block, 6, 0, 0) == std::array<std::uint8_t, 4> { 255, 0, 0, 255 });
 }
+
+#endif
 
 TEST_CASE("Clipboard data blocks put PNG first and drop bytes that are not PNG", "[win32][clipboard][image]")
 {

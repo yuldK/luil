@@ -107,11 +107,10 @@ TEST_CASE("A ready webview reports surface transitions even with a zero page eve
 }
 #endif
 
-TEST_CASE("The configured host reports one creation failure per requested webview", "[win32][webview][webview-failure-once]")
-{
-    REQUIRE(SUCCEEDED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED)));
+namespace {
+    void verify_failures(const bool runtime)
     {
-        // 실행 파일 자체는 프로필 디렉터리가 될 수 없다. 실제 host는 환경 생성에서, stub은 즉시 실패한다.
+        // 실행 파일 아래에는 프로필을 만들 수 없다. 실제 런타임도 환경 생성에서 멈춘다.
         wchar_t executable[MAX_PATH] {};
         REQUIRE(GetModuleFileNameW(nullptr, executable, MAX_PATH) > 0);
         luil::ui_webview first {};
@@ -124,14 +123,42 @@ TEST_CASE("The configured host reports one creation failure per requested webvie
         const luil::win32::webview_target views[] { { &first, GetDesktopWindow() }, { &second, GetDesktopWindow() } };
         std::vector<std::u8string> failed {};
         luil::win32::webview_host host {};
+        using host_type = luil::win32::webview_host;
+        struct startup
+        {
+            int attempts { 0 };
+            int finished { 0 };
+            HRESULT result { E_PENDING };
+        };
+        // 시간 초과 뒤에 도착하는 콜백도 관측 값을 안전하게 쓸 수 있어야 한다.
+        const auto status { std::make_shared<startup>() };
+        host.set_environment_factory([status, runtime](const wchar_t* folder, host_type::environment_completion complete) -> HRESULT {
+            ++status->attempts;
+            if (runtime == false)
+                return E_ACCESSDENIED;
+            const auto observed = [status, complete = std::move(complete)](const HRESULT result, ICoreWebView2Environment* environment) {
+                ++status->finished;
+                status->result = result;
+                complete(result, environment);
+            };
+            const HRESULT begun { host_type::start_environment(folder, observed) };
+            if (FAILED(begun))
+            {
+                ++status->finished;
+                status->result = begun;
+            }
+            return begun;
+        });
         host.set_deliver([&](luil::app_message message) {
             if (const auto* event { message.get<luil::webview_event>() }; event != nullptr && event->kind == luil::webview_event_kind::creation_failed)
                 failed.push_back(event->id);
         });
         const auto check_requests = [&] {
             host.synchronize(views, nullptr);
+            // 어떤 런타임은 환경을 만든 뒤 컨트롤러 생성 시점에 프로필 오류를 돌려준다.
+            // 이때 두 번째 요청은 이미 성공한 환경을 재사용한다.
             const auto deadline { std::chrono::steady_clock::now() + std::chrono::seconds { 10 } };
-            while (failed.size() < 2 && std::chrono::steady_clock::now() < deadline)
+            while (runtime && failed.size() < 2 && std::chrono::steady_clock::now() < deadline)
             {
                 pump_messages();
                 host.synchronize(views, nullptr);
@@ -139,6 +166,16 @@ TEST_CASE("The configured host reports one creation failure per requested webvie
             }
             host.synchronize(views, nullptr);
             host.synchronize(views, nullptr);
+            CAPTURE(status->attempts, status->finished, status->result);
+#if LUIL_TESTS_WEBVIEW
+            REQUIRE(status->attempts > 0);
+#endif
+            if (runtime)
+            {
+                INFO("WebView2 environment startup timed out before the controller stage");
+                REQUIRE(status->finished == status->attempts);
+            }
+            INFO("Expected exactly one creation_failed notification per requested ID");
             std::sort(failed.begin(), failed.end());
             REQUIRE(failed == std::vector<std::u8string> { u8"first", u8"second" });
         };
@@ -148,8 +185,28 @@ TEST_CASE("The configured host reports one creation failure per requested webvie
         check_requests();
         host.shutdown();
     }
-    CoUninitialize();
 }
+
+TEST_CASE("Immediate creation failure notifies each requested webview once", "[win32][webview][webview-failure-once]")
+{
+    verify_failures(false);
+}
+
+#if LUIL_TESTS_WEBVIEW
+TEST_CASE("WebView2 startup with an invalid profile notifies both requested IDs", "[win32][webview][webview-runtime-failure]")
+{
+    REQUIRE(SUCCEEDED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED)));
+    struct apartment
+    {
+        ~apartment()
+        {
+            CoUninitialize();
+        }
+    };
+    const apartment cleanup {};
+    verify_failures(true);
+}
+#endif
 
 TEST_CASE("The loader's file-not-found result means the WebView2 runtime is missing", "[win32][webview]")
 {

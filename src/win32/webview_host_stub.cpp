@@ -21,6 +21,11 @@ namespace luil::win32 {
     webview_host::webview_host() = default;
     webview_host::~webview_host() = default;
 
+    HRESULT webview_host::start_environment(const wchar_t*, environment_completion)
+    {
+        return E_NOTIMPL;
+    }
+
     void webview_host::set_deliver(std::function<void(app_message)> deliver)
     {
         deliver_ = std::move(deliver);

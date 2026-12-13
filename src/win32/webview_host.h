@@ -62,6 +62,16 @@ namespace luil::win32 {
     class webview_host
     {
     public:
+        using environment_completion = std::function<void(HRESULT, ICoreWebView2Environment*)>;
+        using environment_factory = std::function<HRESULT(const wchar_t*, environment_completion)>;
+
+        // 로더의 동기 실패와 비동기 완료를 같은 전달 경로에서 따로 검증할 수 있다.
+        static HRESULT start_environment(const wchar_t* folder, environment_completion complete);
+        void set_environment_factory(environment_factory factory)
+        {
+            environment_factory_ = std::move(factory);
+        }
+
         // 웹뷰가 낸 일을 앱으로 나르는 배출구다. 비어 있으면 알리지 않는다.
         //  - `http_client_config::deliver`와 같은 자리다: 사건은 입력이 아니라
         //    앱 메시지이고, 받는 곳은 logic thread다.
@@ -210,6 +220,7 @@ namespace luil::win32 {
         // `synchronize`가 매 게시마다 다시 준다.
         IDCompositionDevice* composition_ { nullptr };
         std::function<void(app_message)> deliver_ {};
+        environment_factory environment_factory_ {};
         std::function<void(const std::u8string&, const std::u8string&)> structure_reporter_ {};
         std::function<void(const std::u8string&, const std::u8string&, webview_focus_signal)> focus_reporter_ {};
         // 브라우저의 기본과 같은 흰색에서 시작한다. 창이 첫 frame에서 팔레트 값으로 바꾼다.

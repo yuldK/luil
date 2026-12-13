@@ -199,13 +199,13 @@ namespace luil::win32 {
                     return;
                 dirty_ = false;
 
-                // 조합 없이 TIP이 곧바로 쓴 글이다.
-                // 확정된 글이므로 초안으로 보낸다.
+                // 선택만 바뀐 잠금에서도 두 끝점을 함께 보내야 앱이 방향까지 복원한다.
                 text_edit_request edit {};
                 edit.target = *target_;
                 edit.command = text::text_edit_command::replace_all;
                 edit.text = document_.text;
                 edit.offset = document_.caret;
+                edit.anchor = document_.anchor;
                 host_->post_edit(std::move(edit));
             }
 
@@ -395,16 +395,14 @@ namespace luil::win32 {
 
                 const std::size_t start { utf8_from_acp(document_.text, pSelection[0].acpStart) };
                 const std::size_t end { utf8_from_acp(document_.text, pSelection[0].acpEnd) };
-                if (pSelection[0].style.ase == TS_AE_START)
-                {
-                    document_.anchor = end;
-                    document_.caret = start;
-                }
-                else
-                {
-                    document_.anchor = start;
-                    document_.caret = end;
-                }
+                const bool backward { pSelection[0].style.ase == TS_AE_START };
+                const std::size_t anchor { backward ? end : start };
+                const std::size_t caret { backward ? start : end };
+                if (document_.anchor == anchor && document_.caret == caret)
+                    return S_OK;
+                document_.anchor = anchor;
+                document_.caret = caret;
+                dirty_ = true;
                 return S_OK;
             }
 

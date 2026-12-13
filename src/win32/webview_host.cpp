@@ -251,7 +251,21 @@ namespace luil::win32 {
         webview_message_gate gate {};
     };
 
-    webview_host::webview_host() = default;
+    webview_host::webview_host()
+        : environment_factory_ { &start_environment }
+    {
+    }
+
+    HRESULT webview_host::start_environment(const wchar_t* const folder, environment_completion complete)
+    {
+        const auto callback { Callback<ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler>(
+            [complete = std::move(complete)](const HRESULT result, ICoreWebView2Environment* const created) -> HRESULT {
+                complete(result, created);
+                return S_OK;
+            })
+        };
+        return CreateCoreWebView2EnvironmentWithOptions(nullptr, folder, nullptr, callback.Get());
+    }
 
     void webview_host::set_deliver(std::function<void(app_message)> deliver)
     {
@@ -423,15 +437,11 @@ namespace luil::win32 {
         const std::shared_ptr<bool> alive { alive_ };
         webview_host* const self { this };
         const std::u8string key { user_data_folder };
-        const HRESULT begun {
-            CreateCoreWebView2EnvironmentWithOptions(nullptr, folder.value->c_str(), nullptr,
-                Callback<ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler>([alive, self, key](const HRESULT result, ICoreWebView2Environment* const created_environment) -> HRESULT {
-                    if (*alive == false)
-                        return S_OK;
-                    self->finish_environment(key, result, created_environment);
-                    return S_OK;
-                }).Get()),
+        const auto complete = [alive, self, key](const HRESULT result, ICoreWebView2Environment* const created_environment) {
+            if (*alive)
+                self->finish_environment(key, result, created_environment);
         };
+        const HRESULT begun { environment_factory_(folder.value->c_str(), complete) };
         if (FAILED(begun))
         {
             // 런타임이 없으면 여기서 곧바로 돌아온다 (로더가 런타임을 찾지 못한다).

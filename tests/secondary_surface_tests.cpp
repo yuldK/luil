@@ -16,6 +16,7 @@
 #include <chrono>
 #include <cwchar>
 #include <memory>
+#include <stdexcept>
 #include <thread>
 #include <utility>
 #include <vector>
@@ -32,6 +33,8 @@ namespace {
         }
 
         luil::app_host* input_host { nullptr };
+        int activation_dismissals { 0 };
+        int reports { 0 };
         bool capture_active { false };
         std::vector<std::u8string> canceled_surfaces {};
         std::vector<std::u8string> scrolled_surfaces {};
@@ -78,8 +81,10 @@ namespace {
             return nullptr;
         }
 
-        bool dismiss_popups(luil::win32::popup_dismiss_reason) override
+        bool dismiss_popups(const luil::win32::popup_dismiss_reason reason) override
         {
+            if (reason == luil::popup_dismiss_reason::activation_changed)
+                ++activation_dismissals;
             return false;
         }
 
@@ -128,6 +133,7 @@ namespace {
 
         void report_error(const std::u8string&) noexcept override
         {
+            ++reports;
         }
 
     private:
@@ -244,6 +250,33 @@ namespace {
         root->arrange({ { 0.0f, 0.0f, 200.0f, 120.0f }, 1.0f });
         return std::make_shared<const luil::ui_tree>(std::move(root));
     }
+}
+
+TEST_CASE("Only leaving a secondary window and its popup dismisses menus", "[win32][secondary-activation]")
+{
+    fake_surface_context context {};
+    luil::win32::secondary_surface first { context, u8"first" };
+    luil::win32::secondary_surface second { context, u8"second" };
+    const test_window a { first, true };
+    const test_window b { second, true };
+    REQUIRE(a.handle() != nullptr);
+    REQUIRE(b.handle() != nullptr);
+    // 활성화 메시지를 직접 보내면 DefWindowProc가 실제 초점 이동과 추가 비활성 통지를 만든다.
+    // 활성화 쪽은 같은 판정 함수로만 묻고 비활성화 쪽은 직접 메시지를 보낸다.
+    REQUIRE_FALSE(luil::win32::secondary_loses_activation(a.handle(), WA_ACTIVE, nullptr));
+    REQUIRE(context.activation_dismissals == 0);
+    const HWND popup { CreateWindowExW(WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW, L"STATIC", L"", WS_POPUP
+        , 0, 0, 1, 1, a.handle(), nullptr, GetModuleHandleW(nullptr), nullptr)
+    };
+    REQUIRE(popup != nullptr);
+    SendMessageW(a.handle(), WM_ACTIVATE, WA_INACTIVE, reinterpret_cast<LPARAM>(popup));
+    DestroyWindow(popup);
+    REQUIRE(context.activation_dismissals == 0);
+    SendMessageW(a.handle(), WM_ACTIVATE, WA_INACTIVE, reinterpret_cast<LPARAM>(b.handle()));
+    REQUIRE_FALSE(luil::win32::secondary_loses_activation(b.handle(), WA_ACTIVE, a.handle()));
+    REQUIRE(context.activation_dismissals == 1);
+    SendMessageW(b.handle(), WM_ACTIVATE, WA_INACTIVE, 0);
+    REQUIRE(context.activation_dismissals == 2);
 }
 
 TEST_CASE("Windows routes the painted and clear pixels of a layered popup", "[.screen][popup-alpha]")
@@ -456,6 +489,8 @@ namespace {
         {
             if (message.get<capture_close>() != nullptr)
                 closed.store(true);
+            if (message.get<int>() != nullptr)
+                ++measurements;
         }
         [[nodiscard]] std::shared_ptr<const luil::ui_frame> make_frame() override
         {
@@ -474,6 +509,7 @@ namespace {
         }
         std::shared_ptr<const luil::ui_tree> tree {};
         std::atomic<int> clicks { 0 };
+        std::atomic<int> measurements { 0 };
         std::atomic<int> drops { 0 };
         std::atomic<int> drag_starts { 0 };
         std::atomic<int> drag_releases { 0 };
@@ -505,6 +541,38 @@ namespace {
         REQUIRE(policy.fences.load() == expected);
         REQUIRE_FALSE(host.faulted());
     }
+}
+
+TEST_CASE("Secondary metrics recover after a throwing factory", "[win32][secondary-metrics]")
+{
+    capture_driver driver { false };
+    capture_policy policy {};
+    luil::app_host host { {}, driver, &policy };
+    fake_surface_context context {};
+    context.input_host = &host;
+    luil::win32::secondary_surface surface { context, u8"tool" };
+    const test_window window { surface, true };
+    REQUIRE(window.handle() != nullptr);
+    int calls { 0 };
+    luil::ui_window source { .id = u8"tool", .tree = driver.tree };
+    source.metrics = [&](float, float, float) {
+        if (++calls == 1)
+            throw std::runtime_error("metrics");
+        return luil::app_message { calls };
+    };
+    static_cast<void>(surface.adopt(source));
+    const int previous_reports { context.reports };
+    surface.post_metrics();
+    REQUIRE(context.reports == previous_reports + 1);
+    SendMessageW(window.handle(), WM_SIZE, SIZE_RESTORED, MAKELPARAM(200, 100));
+    input_fence(host, policy);
+    REQUIRE(driver.measurements.load() == 1);
+    const RECT bounds { 0, 0, 400, 300 };
+    SendMessageW(window.handle(), WM_DPICHANGED, MAKEWPARAM(144, 144), reinterpret_cast<LPARAM>(&bounds));
+    input_fence(host, policy);
+    REQUIRE(driver.measurements.load() >= 2);
+    REQUIRE(context.reports == previous_reports + 1);
+    host.shutdown();
 }
 
 TEST_CASE("Releasing over a popup scroll strip cancels the press and releases capture", "[win32][capture][popup]")
