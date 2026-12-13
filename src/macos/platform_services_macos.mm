@@ -13,12 +13,9 @@
 
 #include <cerrno>
 #include <chrono>
-#include <condition_variable>
+#include <cstdint>
 #include <cstdlib>
-#include <list>
-#include <mutex>
 #include <string>
-#include <thread>
 #include <utility>
 #include <vector>
 
@@ -45,57 +42,38 @@ extern char** environ;
 namespace luil {
     namespace {
 #if TARGET_OS_IPHONE == 0
-        // 동기 실행이나 앱이 직접 띄운 자식의 종료 상태는 가져가지 않는다.
+        // 기다리지 않고 띄운 자식이 끝나면 종료 상태를 거둔다. 동기 실행이나 앱이 직접 띄운 자식의 것은 가져가지 않는다.
+        //  - 자식마다 프로세스 종료 알림(dispatch source)을 건다. 끝났을 때만 깨어나므로 오래 사는 프로그램을 띄워도
+        //    그동안 도는 것이 없다. 앱보다 오래 사는 프로그램을 기다리느라 종료를 붙들지도 않는다.
+        //  - 알림은 source의 queue에서 걸린다. 같은 직렬 queue의 그 뒤에 확인을 한 번 넣어, 걸리기 전에 이미 끝난 자식도 거둔다.
         class child_reaper
         {
         public:
             child_reaper()
-                : worker_ { [this] { run(); } }
+                : queue_ { dispatch_queue_create("luil.child-reaper", DISPATCH_QUEUE_SERIAL) }
             {
             }
 
-            ~child_reaper()
+            void track(const pid_t child) const
             {
-                {
-                    const std::lock_guard lock { mutex_ };
-                    stopping_ = true;
-                }
-                ready_.notify_one();
-                worker_.join();
-            }
-
-            void track(std::list<pid_t>& child)
-            {
-                const std::lock_guard lock { mutex_ };
-                children_.splice(children_.end(), child);
-                ready_.notify_one();
+                dispatch_source_t const source { dispatch_source_create(DISPATCH_SOURCE_TYPE_PROC, static_cast<uintptr_t>(child), DISPATCH_PROC_EXIT, queue_) };
+                // 알림을 걸지 못하면 거둘 길이 없다. 그 자식의 종료 상태는 앱이 끝날 때까지 남는다.
+                if (source == nil)
+                    return;
+                const dispatch_block_t reap = ^{
+                    const pid_t result { ::waitpid(child, nullptr, WNOHANG) };
+                    // 다른 곳이 먼저 거뒀으면 ECHILD다. 아직 살아 있으면 종료 알림을 기다린다.
+                    //  - source를 거두면 dispatch가 이 block을 놓아 source와 block이 서로 붙들던 고리가 풀린다.
+                    if (result == child || (result < 0 && errno == ECHILD))
+                        dispatch_source_cancel(source);
+                };
+                dispatch_source_set_event_handler(source, reap);
+                dispatch_resume(source);
+                dispatch_async(queue_, reap);
             }
 
         private:
-            void run()
-            {
-                std::unique_lock lock { mutex_ };
-                for (;;)
-                {
-                    if (children_.empty())
-                        ready_.wait(lock, [this] { return stopping_ || children_.empty() == false; });
-                    children_.remove_if([](const pid_t child) {
-                        const pid_t result { ::waitpid(child, nullptr, WNOHANG) };
-                        return result == child || (result < 0 && errno == ECHILD);
-                    });
-                    // 앱보다 오래 사는 프로그램을 기다리느라 종료를 붙들지 않는다.
-                    if (stopping_)
-                        return;
-                    if (children_.empty() == false)
-                        ready_.wait_for(lock, std::chrono::milliseconds { 50 });
-                }
-            }
-
-            std::mutex mutex_ {};
-            std::condition_variable ready_ {};
-            std::list<pid_t> children_ {};
-            bool stopping_ {};
-            std::thread worker_;
+            dispatch_queue_t queue_;
         };
 
         child_reaper& launched_children()
@@ -282,11 +260,8 @@ namespace luil {
             argv.push_back(argument.data());
         argv.push_back(nullptr);
 
-        // 생성 성공 뒤에는 메모리나 스레드 할당 실패로 PID를 잃지 않도록 먼저 준비한다.
-        std::list<pid_t> pending {};
-        child_reaper* const reaper { options.wait ? nullptr : &launched_children() };
-        if (reaper != nullptr)
-            pending.emplace_back();
+        // 거두는 쪽의 queue는 띄우기 전에 세워 둔다.
+        const child_reaper* const reaper { options.wait ? nullptr : &launched_children() };
         posix_spawn_file_actions_t actions {};
         posix_spawn_file_actions_init(&actions);
         const std::string directory { macos::narrow(options.working_directory) };
@@ -309,8 +284,7 @@ namespace luil {
         }
         if (reaper != nullptr)
         {
-            pending.front() = child;
-            reaper->track(pending);
+            reaper->track(child);
             return success();
         }
         int status { 0 };

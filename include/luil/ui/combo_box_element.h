@@ -24,6 +24,10 @@ namespace luil {
         bool loading { false };
         // 이 질의의 ↑↓·Page 이동으로 고른 키다. 자동 강조는 기록하지 않는다.
         std::optional<std::u8string> manual_highlight {};
+        // 앱이 ↑↓·Page 이동을 `record_combo_move`로 적는다는 표시다. `record_combo_move`가 켠다.
+        //  - 참이면 받는 중의 Enter는 직접 옮긴 강조만 확정한다. 거짓이면 강조가 누구의 것인지 알 길이 없어 강조된 후보를 확정한다.
+        //  - 이동을 적는 앱은 처음부터 참으로 둔다. 첫 이동 전의 자동 강조도 그래야 가려진다.
+        bool records_moves { false };
     };
 
     [[nodiscard]] std::uint64_t begin_combo_query(combo_suggestion_state& state, std::u8string query);

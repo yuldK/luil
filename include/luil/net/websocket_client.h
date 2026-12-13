@@ -22,6 +22,7 @@ namespace luil::net {
 
     struct websocket_request
     {
+        // `ws://`·`wss://` 주소다. 사용자 정보는 받지 않는다. 링크 로컬 IPv6는 영역을 `[fe80::1%25eth0]`처럼 `%25`로 적는다 (RFC 6874).
         std::u8string url {};
         std::chrono::milliseconds connect_timeout { 10000 };
     };

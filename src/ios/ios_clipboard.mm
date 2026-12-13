@@ -112,6 +112,9 @@ namespace luil::ios {
         UIPasteboard* const pasteboard { board() };
         const NSInteger before { pasteboard.changeCount };
         pasteboard.items = value.length > 0 ? @[ @{ UTTypeUTF8PlainText.identifier : value } ] : @[];
+        // 빈 글은 클립보드를 비우는 것이라 되읽을 글이 없다 (`string`이 nil이다). 바뀐 횟수만 본다.
+        if (value.length == 0)
+            return pasteboard.changeCount != before;
         return pasteboard.changeCount != before && [pasteboard.string isEqualToString:value];
     }
 

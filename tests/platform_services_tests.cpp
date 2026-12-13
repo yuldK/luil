@@ -195,6 +195,23 @@ TEST_CASE("A late save cannot replace a newer published revision even after the 
     REQUIRE(luil::reset_file_save_revision(path));
 }
 
+TEST_CASE("A path that is not valid UTF-8 fails a save instead of throwing", "[platform][atomic-file]")
+{
+    const scratch_folder folder {};
+    // 0xFF는 UTF-8의 어느 자리에도 오지 못한다.
+    std::u8string path { folder.file(L"broken") };
+    path.push_back(static_cast<char8_t>(0xFF));
+    luil::platform_result result {};
+    REQUIRE_NOTHROW(result = luil::replace_file_atomically(path, bytes_of("x")));
+    REQUIRE(result.status == luil::platform_status::failed);
+    REQUIRE_NOTHROW(result = luil::replace_file_atomically(path, bytes_of("x"), { 1, false }));
+    REQUIRE(result.status == luil::platform_status::failed);
+    bool reset { true };
+    REQUIRE_NOTHROW(reset = luil::reset_file_save_revision(path));
+    REQUIRE_FALSE(reset);
+    REQUIRE(files_in(folder.path()) == 0u);
+}
+
 TEST_CASE("A file is replaced whole and leaves no temporary file behind", "[platform]")
 {
     const scratch_folder folder {};

@@ -79,13 +79,30 @@ namespace luil::net {
             return compressed ? groups < 8 : groups == 8;
         }
 
+        // 영역 이름이다 (RFC 6874). 예약되지 않은 글자만 받는다.
+        [[nodiscard]] bool zone_name(const std::u8string_view zone) noexcept
+        {
+            return zone.empty() == false
+                && zone.find_first_not_of(u8"0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ-._~") == std::u8string_view::npos;
+        }
+
         [[nodiscard]] bool valid_authority(const std::u8string_view authority) noexcept
         {
             std::u8string_view suffix {};
             if (authority.starts_with(u8'['))
             {
                 const auto end { authority.find(u8']') };
-                if (end == std::u8string_view::npos || ipv6_literal(authority.substr(1, end - 1)) == false)
+                if (end == std::u8string_view::npos)
+                    return false;
+                auto address { authority.substr(1, end - 1) };
+                // 링크 로컬 주소는 어느 인터페이스의 것인지를 `%25<영역>`으로 덧붙인다. URI 안의 `%`는 `%25`로만 적는다.
+                if (const auto zone { address.find(u8'%') }; zone != std::u8string_view::npos)
+                {
+                    if (address.substr(zone).starts_with(u8"%25") == false || zone_name(address.substr(zone + 3)) == false)
+                        return false;
+                    address = address.substr(0, zone);
+                }
+                if (ipv6_literal(address) == false)
                     return false;
                 suffix = authority.substr(end + 1);
             }

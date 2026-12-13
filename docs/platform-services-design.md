@@ -37,7 +37,7 @@ const auto result = luil::replace_file_atomically(path, bytes, { .revision = ver
 
 ## macOS에서 기다리지 않는 실행
 
-`launch_program`에서 `wait = false`이면 이 함수가 시작한 자식 PID를 전용 목록에서 관리한다. 작업자가 종료된 자식만 회수한다. `wait = true`인 호출은 해당 자식의 종료 코드를 직접 받는다. 앱 종료를 이유로 다른 프로그램을 강제 종료하지 않는다.
+`launch_program`에서 `wait = false`이면 이 함수가 시작한 자식마다 프로세스 종료 알림(dispatch source)을 건다. 자식이 끝났을 때만 깨어나 그 자식의 종료 상태를 회수한다. `wait = true`인 호출은 해당 자식의 종료 코드를 직접 받는다. 앱 종료를 이유로 다른 프로그램을 강제 종료하지 않는다.
 
 ## 단일 인스턴스·파일 잠금
 

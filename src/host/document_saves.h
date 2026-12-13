@@ -5,9 +5,14 @@
 #include <algorithm>
 #include <condition_variable>
 #include <deque>
+#include <exception>
 #include <filesystem>
 #include <map>
+#include <memory>
 #include <mutex>
+#include <optional>
+#include <span>
+#include <system_error>
 #include <utility>
 
 namespace luil::detail {
@@ -25,14 +30,13 @@ namespace luil::detail {
     public:
         bool reset(const std::u8string_view path)
         {
-            std::error_code error {};
-            const auto key { std::filesystem::weakly_canonical(std::filesystem::path { path }, error) };
-            if (error || path.empty() || path.find(char8_t {}) != path.npos)
+            const auto key { key_of(path) };
+            if (key.has_value() == false)
                 return false;
             const std::lock_guard lock { mutex_ };
-            if (queues_.contains(key))
+            if (queues_.contains(*key))
                 return false;
-            committed_.erase(key);
+            committed_.erase(*key);
             return true;
         }
 
@@ -41,10 +45,10 @@ namespace luil::detail {
         {
             if (path.empty() || path.find(char8_t {}) != path.npos)
                 return { platform_status::failed, u8"Invalid document path." };
-            std::error_code error {};
-            const auto key { std::filesystem::weakly_canonical(std::filesystem::path { path }, error) };
-            if (error)
+            const auto resolved { key_of(path) };
+            if (resolved.has_value() == false)
                 return { platform_status::failed, u8"Cannot resolve document path." };
+            const auto& key { *resolved };
 
             std::unique_lock lock { mutex_ };
             const auto published { committed_.find(key) };
@@ -103,6 +107,27 @@ namespace luil::detail {
         }
 
     private:
+        // 문서를 가리는 열쇠다. 경로를 풀지 못하면 비어 있다.
+        //  - 잘못된 UTF-8은 `std::filesystem::path`의 생성자가 던진다(Windows의 UTF-16 변환). 저장을 부른 쪽은 실패를
+        //    `platform_result`로 받으므로, 쓰는 함수의 검사에 닿기 전인 여기서 그 예외를 실패로 바꾼다.
+        [[nodiscard]] static std::optional<std::filesystem::path> key_of(const std::u8string_view path)
+        {
+            if (path.empty() || path.find(char8_t {}) != path.npos)
+                return std::nullopt;
+            try
+            {
+                std::error_code error {};
+                auto key { std::filesystem::weakly_canonical(std::filesystem::path { path }, error) };
+                if (error)
+                    return std::nullopt;
+                return key;
+            }
+            catch (const std::exception&)
+            {
+                return std::nullopt;
+            }
+        }
+
         std::mutex mutex_ {};
         std::condition_variable ready_ {};
         std::map<std::filesystem::path, std::uint64_t> committed_ {};

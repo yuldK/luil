@@ -154,6 +154,9 @@ TEST_CASE("WebSocket authority validation precedes transport creation", "[websoc
         , u8"ws://host:0", u8"ws://host:65536", u8"ws://host:9x", u8"ws://host:80:2", u8"ws://user@host"
         , u8"ws://::1", u8"ws://[]", u8"ws://[broken]", u8"ws://[::1", u8"ws://[::1]extra", u8"wss://[1::2::3]"
         , u8"ws://[::ffff:192.168.0.256]", u8"ws://[::1]:", u8"ws://[::1]:-1"
+        // 영역 표시는 `%25`로 적은 것만 받고, 이름이 비거나 예약 글자가 끼면 받지 않는다.
+        , u8"ws://[fe80::1%eth0]", u8"ws://[fe80::1%25]", u8"ws://[%25eth0]", u8"ws://[fe80::1%25eth0%25x]", u8"ws://[fe80::1%25eth:0]"
+        , u8"ws://[fe80::zz%25eth0]", u8"ws://host%25eth0:80:1"
     })
     {
         transport_state state {};
@@ -168,6 +171,7 @@ TEST_CASE("WebSocket authority validation precedes transport creation", "[websoc
     }
     for (const auto* url : { u8"ws://localhost", u8"wss://example.org:65535/path?email=a@b", u8"ws://[::1]:1/?q"
         , u8"ws://[2001:db8::1]", u8"ws://[::ffff:192.0.2.1]", u8"ws://[0:0:0:0:0:0:0:1]"
+        , u8"ws://[fe80::1%25eth0]", u8"wss://[fe80::1%2512]:8443/path", u8"ws://[fe80::1%25wlan-0.1_a~]:1/?q"
     })
     {
         transport_state state {};

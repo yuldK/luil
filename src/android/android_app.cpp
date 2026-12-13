@@ -511,21 +511,34 @@ namespace luil::android {
                 ime_input_ = interaction.focused_input;
             }
 
-            [[nodiscard]] bool retained_input_editable() const override
+            // 붙들어 둔 이전 칸이 지금 tree에서 읽기 전용인가다. 칸이 없으면 값이 없다.
+            [[nodiscard]] std::optional<bool> retained_input_locked() const
             {
                 if (host_ == nullptr)
-                    return false;
+                    return std::nullopt;
                 auto tree { host_->acquire_ui_tree() };
                 if (ime_surface_.empty() == false)
                 {
                     const auto* const overlay { find_overlay(ime_surface_) };
                     if (overlay == nullptr)
-                        return false;
+                        return std::nullopt;
                     tree = overlay->tree;
                 }
                 const auto* const input { tree != nullptr ? tree->find(ime_input_) : nullptr };
                 const auto value { input != nullptr ? input->text_input() : std::nullopt };
-                return value && value->read_only == false;
+                if (value.has_value() == false)
+                    return std::nullopt;
+                return value->read_only;
+            }
+
+            [[nodiscard]] bool retained_input_editable() const override
+            {
+                return retained_input_locked() == false;
+            }
+
+            [[nodiscard]] bool retained_input_read_only() const override
+            {
+                return retained_input_locked() == true;
             }
 
             [[nodiscard]] std::optional<std::uint64_t> post_focus_commit(text_edit_request request) override
@@ -1264,9 +1277,11 @@ namespace luil::android {
                     return -1;
                 if (dirty_ && renderer_ != nullptr)
                     return 0;
-                // 그림의 예고와 초점 요청의 기한 가운데 이른 쪽까지만 잔다.
+                // 그림의 예고, 초점 요청의 기한, IME 확정을 기다리는 끝 가운데 이른 쪽까지만 잔다.
                 std::optional<std::chrono::steady_clock::time_point> wake { update_deadline_ };
                 if (const auto deadline { focus_tracker_.deadline() }; deadline.has_value())
+                    wake = wake.has_value() ? std::min(*wake, *deadline) : *deadline;
+                if (const auto deadline { ime_ != nullptr ? ime_->focus_wait_deadline() : std::nullopt }; deadline.has_value())
                     wake = wake.has_value() ? std::min(*wake, *deadline) : *deadline;
                 if (wake.has_value() == false)
                     return -1;

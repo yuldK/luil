@@ -34,6 +34,35 @@ Windows의 modal 실행, 보조 창 소유권,
 `file_dialog_result` 전체 또는 `access` 사본을 쥔다. 경로만 남기면 마지막 사본이 사라질 때 문서 공급자의
 접근 권한이 끝난다. 경로를 나중에 다시 쓰려면 폴더를 다시 선택해야 할 수 있다.
 
+### 이전 판에서 옮기기
+
+이전 판은 폴더와 저장 결과의 접근 권한을 프로세스가 끝날 때까지 열어 두었다. 지금은 `file_dialog_result::access`의
+마지막 사본이 사라질 때 돌려준다. 결과에서 `paths`만 꺼내 보관하던 앱은 결과 메시지를 처리한 뒤 그 경로를 읽거나 쓰면
+실패한다. 컴파일 오류나 경고가 나지 않으므로 아래를 직접 확인한다.
+
+- 고른 폴더를 나중에도 쓰는 자리(작업 폴더, 저장 대상)를 찾는다. `file_dialog_result`에서 `paths`만 복사하는 코드가 그 자리다.
+- 경로와 함께 `access`를 보관한다. 경로를 쓰는 동안 그 사본을 쥐고 다 쓰면 놓는다. 다른 thread에서 읽고 쓰면 그 작업이 끝날 때까지 사본을 함께 넘긴다.
+- 열기 결과는 임시 복사본이라 `access`가 비어 있다. 다른 플랫폼의 결과도 비어 있어 같은 코드를 그대로 쓴다.
+- 접근 권한은 앱을 다시 켠 뒤로 이어지지 않는다. 경로만 저장해 두었다가 다음 실행에서 쓰는 앱은 전에도 실패했고 지금도 같다. 폴더를 다시 고르게 한다.
+
+```cpp
+struct work_folder
+{
+    std::u8string path {};
+    // 이 폴더를 쓰는 동안 쥔다. 놓으면 iOS가 접근 권한을 거둔다.
+    std::shared_ptr<const void> access {};
+};
+
+void on_folder_chosen(const luil::file_dialog_result& result)
+{
+    if (result.status != luil::file_dialog_status::chosen || result.paths.empty())
+        return;
+    folder_ = { result.paths.front(), result.access };
+}
+```
+
+### 저장
+
 저장 이름은 단일 파일명만 받고, 비면 `Untitled`를 쓴다. 확장자가 없으면 첫 번째 구체적인 필터 확장자를 붙인다.
 교체 동의는 앱이 처리한다. 모바일 데모의 팝업 페이지에서 **저장**을 누르면 선택한 렌더러를 `luil.txt`에 기록한다.
 같은 이름이 있으면 취소가 기본인 확인창을 띄우며, 새 파일을 쓰는 동안 다른 앱이 그 이름을 먼저 쓰면 교체를 다시 묻는다.

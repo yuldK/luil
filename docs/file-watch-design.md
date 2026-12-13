@@ -190,7 +190,7 @@ namespace luil {
 - `inotify_init1(IN_NONBLOCK | IN_CLOEXEC)`과 정지용 `eventfd`를 `poll` 하나로 기다린다. 시한은 가장 가까운 묶음 시각이다. JNI도 Java도 쓰지 않는다. 감시 thread는 JVM에 붙지 않는다. Java 0줄 방침([android-design.md](android-design.md))과 부딪칠 것이 없다.
 - 거는 표시는 `IN_CREATE | IN_DELETE | IN_MODIFY | IN_CLOSE_WRITE | IN_MOVED_FROM | IN_MOVED_TO | IN_DELETE_SELF | IN_MOVE_SELF | IN_ONLYDIR`이다. 뿌리의 `IN_DELETE_SELF`·`IN_MOVE_SELF`·`IN_IGNORED`·`IN_UNMOUNT`는 `lost`다.
 - `subtree`는 폴더마다 watch를 건다. 새 폴더(`IN_CREATE | IN_ISDIR`, 들어온 `IN_MOVED_TO | IN_ISDIR`)는 watch를 먼저 걸고 그 안을 훑어 이미 있는 항목을 created로 낸다. watch를 걸기 전에 생긴 파일이 이렇게 잡히고, 겹친 것은 created+created로 합쳐진다. 안에서 옮긴 폴더는 watch 표의 경로를 고친다. 밖으로 나간 폴더는 그 아래 watch를 푼다. 같은 읽기 안에 `IN_MOVED_TO` 짝이 오지 않은 폴더가 밖으로 나간 것이다.
-- 생성 직후 이름이 바뀌어 처음 경로에 감시가 없을 수 있다. 이때는 이름 변경 쌍이 있어도 목적지에 새로 걸고 하위 폴더를 훑는다. `IN_Q_OVERFLOW`가 오면 이전 경로와 보류한 이름 변경 쌍을 버리고 살아 있는 모든 감시를 뿌리부터 다시 건다. 앱에는 `rescan`을 알리고 복구에 실패한 감시는 `lost`로 마친다.
+- 생성 직후 이름이 바뀌어 처음 경로에 감시가 없을 수 있다. 이때는 이름 변경 쌍이 있어도 목적지에 새로 걸고 하위 폴더를 훑는다. `IN_Q_OVERFLOW`가 오면 이전 경로와 보류한 이름 변경 쌍을 버리고 살아 있는 모든 감시를 뿌리부터 다시 훑는다. 건 감시는 풀지 않는다. 풀면 감시마다 `IN_IGNORED`가 같은 큐에 쌓여 복구가 다음 넘침을 만든다. 이미 건 폴더는 같은 wd로 돌아와 경로만 고쳐지고, 다시 훑어도 나오지 않은 wd만 푼다. 앱에는 `rescan`을 알리고 복구에 실패한 감시는 `lost`로 마친다.
 - 한 감시자 안에서 두 감시가 같은 폴더를 걸면 inotify는 같은 wd를 준다. wd마다 그것을 쓰는 감시를 세고 마지막 감시가 놓을 때만 푼다. 같은 폴더의 파일 둘을 `file`로 따로 거는 것이 흔한 모양이다.
 - watch 수가 `max_user_watches`를 넘으면(`ENOSPC`) `add`는 빈 표와 오류다. 이미 선 `subtree`가 새 폴더에서 넘으면 그 감시는 `lost`다. 일부만 보는 감시를 조용히 두지 않는다.
 - 앱 전용 저장소는 보장한다. 경로는 `android_app::activity->internalDataPath`(`GameActivity`)이고 `run_application`이 `set_files_directory`에 주는 값과 같다. 비공개 `android::files_directory()`는 앱이 부를 수 없고, 공개 접근자는 범위 밖이다. 앱은 자기 `android_main`이 받은 `android_app`에서 읽는다.

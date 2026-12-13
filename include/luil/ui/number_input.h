@@ -66,4 +66,6 @@ namespace luil {
     //  - 숫자, 최솟값이 음수면 부호, `decimals`가 있으면 마침표를 남긴다. 전각 글자는 ASCII로 바꾼다.
     //  - 조각만 보므로 이어 붙여 틀린 글("1..2")은 막지 못한다 — 그것은 `check_number_input`이 잡는다.
     [[nodiscard]] text_insert_filter number_input_filter(const number_input_range& range);
+    // 같은 거르기를 선택 끝점까지 옮기는 꼴로 준다. 다른 필터와 합쳐 `apply_text_edit`의 `text_selection_filter` 꼴에 넘길 때 쓴다.
+    [[nodiscard]] text_selection_filter number_selection_filter(const number_input_range& range);
 }
