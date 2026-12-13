@@ -6,6 +6,7 @@
 #include "luil/ui/choice_group_element.h"
 #include "luil/ui/color_picker_element.h"
 #include "luil/ui/dialog_elements.h"
+#include "luil/ui/combo_box_element.h"
 #include "luil/ui/group_element.h"
 #include "luil/ui/info_bar_element.h"
 #include "luil/ui/label_element.h"
@@ -17,6 +18,7 @@
 #include "luil/ui/slider_element.h"
 #include "luil/ui/split_button_element.h"
 #include "luil/ui/teaching_tip_element.h"
+#include "luil/ui/table_element.h"
 #include "luil/ui/text_area_element.h"
 #include "luil/ui/text_input_state.h"
 #include "luil/ui/ui_element.h"
@@ -3042,6 +3044,105 @@ namespace {
     }
 }
 
+TEST_CASE("A grid cell keeps its keys and column header after sorting a virtual table", "[win32][uia][grid]")
+{
+    const auto table = [](const bool reordered, const std::size_t count) {
+        luil::table_config config {};
+        config.owner = u8"review";
+        config.columns = { { u8"path", u8"Path", 90.0f }, { u8"size", u8"Size", 90.0f } };
+        config.rows.row_height = 20.0f;
+        config.rows.multiple_selection = true;
+        config.rows.selection = { u8"row900" };
+        config.rows.scroll = [](const float delta) { return luil::make_app_action(long_list_intent { u8"scroll", {}, delta }); };
+        for (std::size_t index { 0 }; index < count; ++index)
+            config.rows.items.push_back({ numbered_owner(u8"row", index), u8"entry" });
+        if (reordered)
+        {
+            std::swap(config.columns[0], config.columns[1]);
+            std::swap(config.rows.items[0], config.rows.items[900]);
+        }
+        config.cell_text = [](const luil::virtual_list_item& item, std::size_t, const luil::table_column& column) { return item.key + u8"/" + column.key; };
+        return std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::make_unique<luil::table_element>(std::move(config)), { 0.0f, 0.0f, 240.0f, 180.0f }, 1.0f));
+    };
+    fake_uia_host host {};
+    host.tree = table(false, 1000u);
+    auto* const root { new luil::win32::uia_root_provider { host } };
+    auto* const grid { root->make_element_provider({ luil::ui_element_kind::virtual_list, u8"review" }) };
+    REQUIRE(serves_pattern(*grid, UIA_GridPatternId));
+    REQUIRE(serves_pattern(*grid, UIA_TablePatternId));
+    int value {};
+    REQUIRE(grid->get_RowCount(&value) == S_OK);
+    REQUIRE(value == 1000);
+    REQUIRE(grid->get_ColumnCount(&value) == S_OK);
+    REQUIRE(value == 2);
+    IRawElementProviderSimple* raw {};
+    REQUIRE(grid->GetItem(-1, 1, &raw) == E_INVALIDARG);
+    REQUIRE(grid->GetItem(900, 1, &raw) == S_OK);
+    auto* const cell { static_cast<luil::win32::uia_element_provider*>(raw) };
+    REQUIRE(serves_pattern(*cell, UIA_GridItemPatternId));
+    REQUIRE(serves_pattern(*cell, UIA_TableItemPatternId));
+    REQUIRE(read_text_property(*cell, UIA_NamePropertyId) == L"row900/size");
+    SAFEARRAY* headers {};
+    REQUIRE(cell->GetColumnHeaderItems(&headers) == S_OK);
+    LONG at {};
+    IRawElementProviderSimple* header {};
+    REQUIRE(SafeArrayGetElement(headers, &at, &header) == S_OK);
+    REQUIRE(read_text_property(*static_cast<luil::win32::uia_element_provider*>(header), UIA_NamePropertyId) == L"Size");
+    header->Release();
+    SafeArrayDestroy(headers);
+    REQUIRE(cell->Realize() == S_OK);
+    REQUIRE(dispatched_long_list(host).delta > 0.0f);
+    host.tree = table(true, 1000u);
+    REQUIRE(cell->get_Row(&value) == S_OK);
+    REQUIRE(value == 0);
+    REQUIRE(cell->get_Column(&value) == S_OK);
+    REQUIRE(value == 0);
+    REQUIRE(read_text_property(*cell, UIA_NamePropertyId) == L"row900/size");
+    BOOL selected {};
+    REQUIRE(cell->get_IsSelected(&selected) == S_OK);
+    REQUIRE(selected == TRUE);
+    host.tree = table(false, 3u);
+    REQUIRE(cell->get_Row(&value) == UIA_E_ELEMENTNOTAVAILABLE);
+    cell->Release();
+    grid->Release();
+    root->Release();
+}
+
+TEST_CASE("A grid with one row reveals a clipped column without vertical scrolling", "[win32][uia][grid]")
+{
+    const auto publish = [](const float scroll) {
+        luil::table_config config {};
+        config.owner = u8"wide";
+        config.columns = { { u8"name", u8"Name", 120.0f }, { u8"path", u8"Path", 160.0f }, { u8"size", u8"Size", 80.0f } };
+        config.rows.items = { { u8"key", u8"entry" } };
+        config.rows.row_height = 20.0f;
+        config.scroll_x = scroll;
+        config.frozen_columns = 1;
+        config.scroll_horizontal = [](const float delta) { return luil::make_app_action(long_list_intent { u8"horizontal", {}, delta }); };
+        return std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::make_unique<luil::table_element>(std::move(config)), { 0.0f, 0.0f, 480.0f, 360.0f }, 2.0f));
+    };
+    fake_uia_host host {};
+    host.tree = publish(0.0f);
+    auto* const root { new luil::win32::uia_root_provider { host } };
+    auto* const grid { root->make_element_provider({ luil::ui_element_kind::virtual_list, u8"wide" }) };
+    IRawElementProviderSimple* raw {};
+    REQUIRE(grid->GetItem(0, 2, &raw) == S_OK);
+    auto* const cell { static_cast<luil::win32::uia_element_provider*>(raw) };
+    UiaRect box {};
+    REQUIRE(cell->get_BoundingRectangle(&box) == S_OK);
+    REQUIRE(box.width == 0.0);
+    REQUIRE(cell->Realize() == S_OK);
+    const auto& move { dispatched_long_list(host) };
+    REQUIRE(move.command == u8"horizontal");
+    REQUIRE(move.delta == 120.0f);
+    host.tree = publish(move.delta);
+    REQUIRE(cell->get_BoundingRectangle(&box) == S_OK);
+    REQUIRE(box.width == 160.0);
+    cell->Release();
+    grid->Release();
+    root->Release();
+}
+
 TEST_CASE("A long list finds a row it did not build and answers for it from the model", "[win32][uia][virtual]")
 {
     fake_uia_host host {};
@@ -3169,6 +3270,45 @@ TEST_CASE("Finding items by selection, automation id and order walks the whole m
     for (luil::win32::uia_element_provider* const item : { first, second, plain, next, by_id, last })
         item->Release();
     list->Release();
+    root->Release();
+}
+
+TEST_CASE("Combo validation has two readable nodes and one notification", "[win32][uia][combo]")
+{
+    const auto publish = [](const std::u8string& error) {
+        luil::combo_box_config config {};
+        config.validation_message = error;
+        auto combo { std::make_unique<luil::combo_box_element>(luil::ui_element_id { kind_item, u8"author" }, luil::text_input_view {}, std::move(config)) };
+        return std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::move(combo), { 0.0f, 0.0f, 200.0f, 80.0f }, 1.0f));
+    };
+    fake_uia_host host {};
+    host.tree = publish(u8"");
+    const auto before { luil::make_access_snapshot(*host.tree) };
+    auto* const root { new luil::win32::uia_root_provider { host } };
+    recording_event_sink sink {};
+    sink.root = static_cast<IRawElementProviderSimple*>(root);
+    root->set_event_sink_for_test(sink);
+    host.tree = publish(u8"Check author");
+    const auto invalid { luil::make_access_snapshot(*host.tree) };
+    root->announce_changes(luil::diff_access_snapshots(before, invalid));
+    const auto notifications = [&]() {
+        return std::count_if(sink.records.begin(), sink.records.end(), [](const auto& item) { return item.kind == u8"notification"; });
+    };
+    REQUIRE(notifications() == 1);
+    for (const auto* const owner : { u8"author", u8"author:input" })
+    {
+        auto* const provider { root->make_element_provider({ kind_item, owner }) };
+        REQUIRE(read_text_property(*provider, UIA_HelpTextPropertyId) == L"Check author");
+        VARIANT valid {};
+        REQUIRE(provider->GetPropertyValue(UIA_IsDataValidForFormPropertyId, &valid) == S_OK);
+        REQUIRE(valid.vt == VT_BOOL);
+        REQUIRE(valid.boolVal == VARIANT_FALSE);
+        provider->Release();
+    }
+    sink.records.clear();
+    host.tree = publish(u8"");
+    root->announce_changes(luil::diff_access_snapshots(invalid, luil::make_access_snapshot(*host.tree)));
+    REQUIRE(notifications() == 0);
     root->Release();
 }
 

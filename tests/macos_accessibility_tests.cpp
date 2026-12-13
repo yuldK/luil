@@ -468,6 +468,20 @@ TEST_CASE("macOS accessibility turns snapshot changes into notifications")
         REQUIRE(notifications == std::vector<ax_notification> { { ax_notification_kind::announcement, item(u8"port"), u8"Out of range", ax_priority::high } });
     }
 
+    SECTION("a combo error is announced only by its input")
+    {
+        const luil::access_snapshot before { { entry(u8"author", {}, info_of(access_role::combo_box)), entry(u8"input", u8"author", info_of(access_role::edit)) } };
+        auto after { before };
+        for (auto& node : after.entries)
+        {
+            node.info.invalid = true;
+            node.info.error = u8"Check author";
+        }
+        after.entries.front().info.mirrors_error = true;
+        const auto notices { luil::macos::ax_notifications(before, after) };
+        REQUIRE(notices == std::vector<ax_notification> { { ax_notification_kind::announcement, item(u8"input"), u8"Check author", ax_priority::high } });
+    }
+
     SECTION("a live region reads its text")
     {
         access_info region { info_of(access_role::status_bar) };
