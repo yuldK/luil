@@ -340,14 +340,18 @@ namespace luil {
         }
 
         // 구분선은 항목 사이 여백의 한가운데를 지난다.
-        const SkPaint divider { solid_paint(context.palette.divider) };
+        //  - 물리 픽셀 줄에 맞춰 안티앨리어싱 없이 긋는다 (`draw_scroll_edges`의 구분선과 같다). 여백(9)의 반은
+        //    배율 1에서 반 픽셀이라, 그대로 그으면 선이 두 줄에 반씩 번진다. 두께는 `round(scale)` 줄(적어도 하나)이다.
+        SkPaint divider { solid_paint(context.palette.divider) };
+        divider.setAntiAlias(false);
+        const float thickness { std::max(1.0f, std::round(scale)) };
         for (std::size_t index = 0; index < children().size(); ++index)
         {
             if (config_.items[index].separator_above == false)
                 continue;
             const rect_f item_box { children()[index]->bounds() };
-            const float line_y { item_box.y - (menu_separator_height * scale) / 2.0f };
-            context.canvas.drawRect(SkRect::MakeXYWH(item_box.x, line_y, item_box.width, 1.0f * scale), divider);
+            const float line_y { std::round(item_box.y - (menu_separator_height * scale + thickness) / 2.0f) };
+            context.canvas.drawRect(SkRect::MakeXYWH(item_box.x, line_y, item_box.width, thickness), divider);
         }
         draw_children(context, interaction);
     }

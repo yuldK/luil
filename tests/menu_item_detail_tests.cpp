@@ -210,3 +210,33 @@ TEST_CASE("Access keys and the default key never pick a menu header", "[ui][menu
         if (const auto* const message { std::get_if<luil::app_message>(&action) }; message != nullptr)
             REQUIRE(message->get<select_intent>() == nullptr);
 }
+
+TEST_CASE("A menu separator covers whole physical rows at every scale", "[ui][menu][raster][menu-separator]")
+{
+    for (const float scale : { 1.0f, 1.25f, 1.5f, 2.0f })
+    {
+        CAPTURE(scale);
+        luil::menu_config config {};
+        config.owner = u8"menu";
+        config.items.push_back({ .key = u8"a", .label = u8"" });
+        config.items.push_back({ .key = u8"b", .label = u8"", .separator_above = true });
+        const auto tree { make_tree(std::move(config), scale) };
+        const luil::ui_element* const b { tree->find({ luil::ui_element_kind::menu_item, u8"b" }) };
+        REQUIRE(b != nullptr);
+        luil::testing::raster_frame frame { static_cast<int>(std::ceil(220.0f * scale)), static_cast<int>(std::ceil(b->bounds().y + b->bounds().height)) + 2,
+            luil::color_palette_for(luil::color_theme::dark), scale };
+        frame.draw(*tree, {});
+        // 구분선 줄(논리 9)의 위 끝은 바탕이다. 그 줄 안에서 바탕과 다른 픽셀 줄을 센다.
+        const int x { static_cast<int>(110.0f * scale) };
+        const int top { static_cast<int>(std::ceil(b->bounds().y - luil::menu_separator_height * scale)) };
+        const luil::ui_color background { frame.pixel_at(x, top) };
+        std::vector<luil::ui_color> rows {};
+        for (int y = top; y < static_cast<int>(b->bounds().y); ++y)
+            if (frame.pixel_at(x, y) != background)
+                rows.push_back(frame.pixel_at(x, y));
+        REQUIRE(rows.size() == static_cast<std::size_t>(std::max(1.0f, std::round(scale))));
+        // 반쯤 덮인 줄이 없다 — 모든 줄이 같은 색이다.
+        for (const luil::ui_color color : rows)
+            REQUIRE(color == rows.front());
+    }
+}
