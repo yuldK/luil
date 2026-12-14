@@ -38,6 +38,10 @@ input 스레드의 [`interaction_controller`](../../include/luil/ui/ui_interacti
 메뉴가 없을 때의 우선순위는 다음과 같다. 각 단계가 `nullopt`를 반환하면 다음으로 진행하고, 빈 액션 목록은 처리한 키라는 뜻이다.
 
 1. 컨텍스트 메뉴 키(Shift+F10·`key_code::context_menu`): 초점 element부터 바깥으로 올라가 처음 만나는 `right_click` 액션을 그 element 가운데 좌표로 실행한다
+   - 올라가는 길의 element가 `keyboard_context_menu_target`에 답하면 그 자리(행·칸)의 `right_click`을 답한 좌표로 실행하고 찾기를 끝낸다. 답한 요소가 없거나 꺼졌거나 `right_click`이 없으면 아무 일도 없다 — 목록 밖의 메뉴로 새지 않는다.
+   - 가상 목록(과 그 위의 표 본문)은 `context_menu`가 있으면 커서 행을 답한다. 좌표는 행이 창에 보이는 몫의 가운데이고, 창 밖이면 목록 창의 가운데다. 커서가 없거나 꺼진 행이면 아무 일도 없다. 고르기·커서·초점은 바뀌지 않는다.
+   - 문맥의 `origin`은 `action_origin::keyboard_context_menu`다. 같은 `right_click` 액션이 오른쪽 클릭과 키를 가른다.
+   - 검증: [keyboard_context_menu_tests.cpp](../../tests/keyboard_context_menu_tests.cpp) (배율 1·1.5·2의 행 가운데, 창 밖·반쯤 보이는 행, 꺼진 커서 행, 메뉴 없는 목록, 표 본문).
 2. 초점 컨트롤의 Space·Enter 실행
 3. Tab·Shift+Tab 초점 이동
 4. 초점 텍스트 입력의 편집 키

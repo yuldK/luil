@@ -853,6 +853,37 @@ namespace luil {
         return realized_;
     }
 
+    std::optional<context_menu_target> virtual_list_element::keyboard_context_menu_target() const
+    {
+        if (config_.context_menu == nullptr)
+            return std::nullopt;
+        const rect_f view { area_ != nullptr ? area_->bounds() : bounds() };
+        // 커서가 없으면 목록 자신(`right_click`이 없다)을 답해 아무 일도 없게 한다.
+        context_menu_target target { .x = view.x + view.width / 2.0f, .y = view.y + view.height / 2.0f };
+        if (cursor_.has_value() == false || *cursor_ >= model().size())
+            return target;
+        target.element = virtual_list_row_id(config_.owner, model()[*cursor_].key);
+        if (lane_ == nullptr)
+            return target;
+        for (const std::unique_ptr<ui_element>& row : lane_->children())
+        {
+            if (row->id() != target.element)
+                continue;
+            const rect_f box { row->bounds() };
+            const float left { std::max(box.x, view.x) };
+            const float top { std::max(box.y, view.y) };
+            const float right { std::min(box.x + box.width, view.x + view.width) };
+            const float bottom { std::min(box.y + box.height, view.y + view.height) };
+            if (right > left && bottom > top)
+            {
+                target.x = (left + right) / 2.0f;
+                target.y = (top + bottom) / 2.0f;
+            }
+            break;
+        }
+        return target;
+    }
+
     const std::optional<std::size_t>& virtual_list_element::cursor() const noexcept
     {
         return cursor_;

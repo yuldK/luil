@@ -454,6 +454,12 @@ namespace luil {
         // 실행이 된다 — 누른 자리와 실행된 자리가 다른, 설명할 수 없는 클릭이다.
         [[nodiscard]] const ui_element* hit_test(float x, float y) const override;
         [[nodiscard]] float scroll_delta_to_reveal(const rect_f& target) const override;
+        // 키보드 컨텍스트 메뉴는 커서 행을 겨냥한다 (`context_menu`가 있을 때만).
+        //  - 좌표는 행이 창에 보이는 몫의 가운데다. 행이 창 밖으로 흘러 가려졌으면 목록 창의 가운데다.
+        //  - 커서가 없거나, 비활성·제목 줄 행이면 아무 일도 없다 (목록 바깥의 메뉴로 새지 않는다).
+        //  - 고르기·커서·초점은 바뀌지 않는다. 행 메뉴(`context_menu`)가 그대로 불리고 문맥의 `origin`이
+        //    `action_origin::keyboard_context_menu`다.
+        [[nodiscard]] std::optional<context_menu_target> keyboard_context_menu_target() const override;
 
         void arrange(const arrange_context& context) override;
         void draw(draw_context& context, const interaction_snapshot& interaction) const override;
