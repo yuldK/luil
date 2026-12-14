@@ -271,7 +271,8 @@ $candidates = @(Get-ChildItem -LiteralPath $resolved_root -Recurse -File -Force 
         $is_excluded = $true
     }
     (-not $is_excluded) -and
-        (($_.Extension -in $checked_extensions) -or ($_.Name -in $special_names))
+        (($_.Extension -in $checked_extensions) -or ($_.Name -in $special_names) -or
+            ($relative -match '^docs[\\/]reviews[\\/].+\.html$'))
 })
 
 $ignored_keys = Get-IgnoredKeys -root $resolved_root -keys @($candidates | ForEach-Object { Get-RelativeKey -root $resolved_root -path $_.FullName })
@@ -290,6 +291,15 @@ foreach ($file in $files) {
     }
     catch {
         $errors.Add("$relative`: Invalid UTF-8.")
+        continue
+    }
+
+    # 실패 로그에 남은 개인 작업 경로나 세션 주소를 공개 보고서와 함께 배포하지 않는다.
+    if ($relative -match '^docs[\\/]reviews[\\/]' -and
+        $text -match '(?i)(?<![a-z0-9])[a-z]:[\\/]|/(?:Users|home)/[^/\s]+/|\bsession_[a-z0-9_-]{12,}\b') {
+        $errors.Add("$relative`: Local path or session identifier found in review report.")
+    }
+    if ($file.Extension -eq '.html') {
         continue
     }
 
