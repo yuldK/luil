@@ -1010,6 +1010,19 @@ namespace luil {
         [[nodiscard]] bool operator==(const tooltip_interaction&) const = default;
     };
 
+    // 요소 하나 안의 칸이다 (`ui_element::region_at`). 트리맵·히트맵·달력 격자처럼 칸마다 자식 요소를 짓지 않는 요소가 답한다.
+    struct ui_region
+    {
+        // 요소 안에서 칸을 가르는 키다. 키가 바뀌면 hover가 새로 시작한다 (tooltip 시계와 자리).
+        std::u8string key {};
+        // 칸의 자리다 (표면 좌표, 물리 픽셀). tooltip이 이 자리에 붙는다. 비면(폭·높이 0) 요소의 자리다.
+        rect_f bounds {};
+        // 칸의 tooltip 글이다. 비면 요소의 tooltip이다.
+        std::u8string tooltip {};
+
+        [[nodiscard]] bool operator==(const ui_region&) const = default;
+    };
+
     struct interaction_snapshot
     {
         ui_element_id hovered {};
@@ -1039,6 +1052,9 @@ namespace luil {
         //  - 누름을 통과시키는 tooltip 칸은 hit가 되지 않으므로 `hovered`는 그 아래 요소(행)이고, 설명은 이 칸의 것이다.
         //  - `hovered`와 같은 표면이다 (`hovered_surface`). 함께 세우고 함께 비운다.
         ui_element_id tooltip_owner {};
+        // `hovered`가 칸을 답하는 요소(`ui_element::set_regions`)일 때 포인터 아래의 칸이다. 그 밖에는 비어 있다.
+        //  - 요소는 그리기에서 이 키로 칸의 hover를 그린다. tooltip은 칸의 글과 자리로 뜬다.
+        std::optional<ui_region> hovered_region {};
         std::optional<drag_visual> drag {};
         // 키보드 초점이다 (element라면 무엇이든).
         // Tab이 옮기고, 자리인 element를 누르면 그리로 간다
@@ -1336,6 +1352,16 @@ namespace luil {
         //  - 기본은 거짓이다. tooltip이 있는 요소는 지금처럼 hit가 되어 누름을 흡수한다.
         void set_tooltip_passthrough(bool passthrough) noexcept;
         [[nodiscard]] bool tooltip_passthrough() const noexcept;
+        // 참이면 이 요소는 칸으로 나뉜다 — 포인터가 움직일 때마다 `region_at`으로 칸을 묻고, 칸이 바뀌면 hover가 새로
+        // 시작하며(`interaction_snapshot::hovered_region`) tooltip은 칸의 글과 자리로 뜬다.
+        //  - 칸마다 자식 요소·id를 짓지 않는다. 칸 수천 개를 담는 요소의 자리다.
+        //  - 켜면 요소가 hit가 된다 (tooltip이 있는 요소와 같다). 누름은 요소의 것이고, 어느 칸인지는 액션 문맥의 좌표로 안다.
+        //  - 보조 기술의 칸 항목은 아직 없다 — 요소 하나로 읽힌다 (docs/region-hover-design.md).
+        void set_regions(bool enabled) noexcept;
+        [[nodiscard]] bool regions() const noexcept;
+        // 그 자리(표면 좌표, 물리 픽셀)의 칸이다. 칸이 아닌 자리는 nullopt다. 기본은 늘 nullopt다.
+        //  - `set_regions(true)`인 요소에만 묻는다. 게시된 tree의 요소가 답하므로 const이고 tree를 바꾸지 않는다.
+        [[nodiscard]] virtual std::optional<ui_region> region_at(float x, float y) const;
         // 커스텀 내용이 문자열 대신 표시된다. 빈 content로 지우면 문자열 표시로 돌아간다.
         // 게시 후에는 내용 tree도 불변이다. 화면 밖으로 넘치는 내용은 표면 안에서 잘린다.
         void set_tooltip_content(tooltip_config config);
@@ -1605,6 +1631,7 @@ namespace luil {
         std::unique_ptr<tooltip_config> tooltip_content_ {};
         bool preserve_pointer_focus_ { false };
         bool tooltip_passthrough_ { false };
+        bool regions_ { false };
         std::u8string search_label_ {};
         std::u8string access_name_ {};
         // 정하지 않았으면 역할에서 고른다 (`access_info_of`).
