@@ -83,6 +83,15 @@
   - 보조 기술에는 도움말(`help`)로 읽힌다. 바뀌면 platform이 알린다.
   - 오류(`invalid`·`error`·`accessible_error`)와 함께면 오류가 이긴다 — 테두리, 아래 줄, 도움말 모두 경고를 쓰지 않는다(`warned()`가 거짓).
 
+## 진행 막대의 구간과 심각도 색
+
+- `progress_config::segments`: `{ value, color, label }` 목록이다. 비면 지금처럼 `value` 하나이고 그리는 길도 그대로다.
+  - 있으면 `value`를 읽지 않는다. 앞 구간부터 이어 그리고 합이 1을 넘으면 넘는 몫을 자른다(`segment_extents`). 음수·NaN은 0이다.
+  - 구간 전체를 트랙 모양으로 잘라 그린다 — 양 끝만 둥글다. 경계는 픽셀에 맞추고, 이웃 구간 사이에 트랙 색 틈 1px을 남긴다. 고대비에서 구간 색이 같게 접혀도 경계가 보인다.
+  - `color`는 팔레트 선택 함수 포인터다(배지의 `tone_color`와 같은 까닭 — 설정이 literal로 남아 `height_for`가 상수식이다). 비면 막대의 채움 색이다.
+  - 보조 기술의 값은 자른 몫의 합(`total_value`)이다. 이름(`label`)이 있는 구간은 "Used 40%, Free 30%"처럼 도움말(`help`)로 읽힌다.
+- `progress_config::tone`: 채움 색의 심각도다. 비거나 `info`면 `accent`, `success`·`warning`·`error`는 그 역할색(토스트·정보 막대와 같은 `severity_color`)이다. 색 없는 구간도 따른다.
+
 ## 확인
 
 - `tests/caption_glyph_segment_padding_tests.cpp`: 캡션 글리프가 접근 이름에 들지 않는지, 칸 여백이 맞춤 폭과 배치를 정하는지(0은 값, 음수·NaN은 기본).
@@ -91,4 +100,5 @@
 - `tests/small_control_tests.cpp`: 글자 단추의 글자 크기·아이콘 크기·여백·최소 폭·꼬리 글이 맞춤 폭에 들어가는지와 꼬리 글이 접근 이름에 없는지, 체크 상자 크기 12가 표시 폭과 그림을 정하는지, 모서리 0은 각지고 기본·큰 값은 둥근지, 칩의 앞 글리프·견본 폭이 켜고 끈 상태에서 같은지와 견본 자리, 범주 색이 중립 배지에만 입혀지는지.
 - `tests/toast_layout_tests.cpp`: 가운데 모서리 스택의 자리(배율 1·1.5, 최대 개수·margin·간격), 단추 폭 설정과 기본값·라벨 맞춤 폭, 줄 수에 따른 높이(기본 40, 줄 높이 배수 + 20, 단추 폭만큼 줄어든 글 폭), 높이가 다른 장을 쌓는 배치와 단추의 세로 가운데.
 - `tests/text_input_trailing_warning_tests.cpp`: 꼬리 글 폭이 두 인자 `trailing_width_for`에 들고 한 인자 판은 그대로인지, 안쪽 폭이 줄어 마지막 글자 자리(IME 구간)와 누른 자리가 같은 스크롤로 풀리는지, 꼬리 글이 값에 없는지, 경고 줄 높이·`warned()`·도움말과 오류가 이기는 규칙, 경고·오류 테두리 색.
+- `tests/progress_segment_tests.cpp`: 합이 1을 넘는 구간 자르기와 음수·NaN, 합계 값과 도움말, 구간이 차례로 그려지고 사이에 트랙 색 틈이 남는지, 색 없는 구간과 `tone`의 색.
 - `tests/dialog_caption_glyph_tests.cpp`(Windows test 묶음, 글꼴을 싣는다): 배율 1·1.5·2에서 글리프가 14..30 칸의 세로 가운데에 서고, 제목이 24만큼 밀려 겹치지 않으며, 색이 팔레트 선택자의 색인지.
