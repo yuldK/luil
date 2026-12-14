@@ -42,6 +42,12 @@ namespace luil {
         int depth { 0 };
         // 잎·접힘·펼침이다. 삼각형과 ←·→, 보조 기술의 펼침 상태가 이 값을 읽는다.
         list_expansion expansion { list_expansion::none };
+        // 행 위에 머물면 뜨는 설명이다. 비어 있으면 뜨지 않는다.
+        //  - 행 **전체**의 것이다. 칸마다 다른 설명은 `build_row`가 칸에 `set_tooltip`으로 단다 —
+        //    칸이 누름을 가로채지 않게 하려면 그 칸에 `set_tooltip_passthrough(true)`를 함께 준다.
+        //  - 흐린 행에도 뜬다. 왜 고를 수 없는지 알려 주는 자리가 바로 여기다.
+        //  - 보조 기술은 이 글을 도움말(HelpText)로 읽는다 (`access_info::help`의 규약).
+        std::u8string tooltip {};
     };
 
     // 행 하나를 앱이 짓는다.

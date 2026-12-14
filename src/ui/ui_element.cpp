@@ -61,6 +61,16 @@ namespace luil {
         return bands;
     }
 
+    void ui_element::set_tooltip_passthrough(const bool passthrough) noexcept
+    {
+        tooltip_passthrough_ = passthrough;
+    }
+
+    bool ui_element::tooltip_passthrough() const noexcept
+    {
+        return tooltip_passthrough_;
+    }
+
     interaction_snapshot interaction_for_surface(interaction_snapshot view, const std::u8string& surface)
     {
         // 값마다 자기 표식이 있고, 표식이 이 표면을 가리키지 않으면 그 값은
@@ -72,6 +82,7 @@ namespace luil {
         {
             view.hovered = {};
             view.hovered_surface.clear();
+            view.tooltip_owner = {};
             // tooltip 지연의 기준 시각과 놓을 자리도 그 hover의 것이다.
             view.hover_started_at.reset();
             view.hover_point.reset();
@@ -593,7 +604,8 @@ namespace luil {
 
         // hit_opaque는 상호작용 없이도 hit를 흡수한다.
         // 위에 뜬 표면의 빈 자리 클릭이 아래로 새지 않는다.
-        if ((interactive() || hit_opaque_) && bounds_.contains(x, y))
+        //  - tooltip만 보이는 칸(`tooltip_passthrough`)은 hit가 되지 않는다. 누름은 그 아래 요소로 간다.
+        if (tooltip_passthrough_ == false && (interactive() || hit_opaque_) && bounds_.contains(x, y))
             return this;
         return nullptr;
     }

@@ -909,6 +909,8 @@ namespace luil {
         const virtual_list_item& item { model()[index] };
         const bool at_cursor { cursor_.has_value() && *cursor_ == index };
         auto row { std::make_unique<virtual_row_element>(virtual_list_row_id(config_.owner, item.key), id(), item.key, item.label, item.enabled, selected, at_cursor, config_.row_role) };
+        if (item.tooltip.empty() == false)
+            row->set_tooltip(item.tooltip);
         if ((config_.select != nullptr || config_.pick != nullptr || moves_cursor()) && item.enabled)
         {
             // 누른 행은 **고르는 것이자 커서가 서는 곳**이다.

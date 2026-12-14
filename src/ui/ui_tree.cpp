@@ -122,6 +122,40 @@ namespace luil {
         return root_ != nullptr ? root_->hit_test(x, y) : nullptr;
     }
 
+    namespace {
+        // tooltip만 보이는 칸을 hit test의 순서로 찾는다. `blocked`는 그 칸보다 먼저(위에서) 누름을 받는 것이 걸렸다는 뜻이다.
+        struct passthrough_hit
+        {
+            const ui_element* tip { nullptr };
+            bool blocked { false };
+        };
+
+        [[nodiscard]] passthrough_hit find_passthrough(const ui_element& element, const float x, const float y)
+        {
+            if (element.visible() == false)
+                return {};
+            const bool inside { element.bounds().contains(x, y) };
+            if (element.clip_children() && inside == false)
+                return {};
+            const std::span<const std::unique_ptr<ui_element>> children { element.children() };
+            for (std::size_t index = children.size(); index > 0; --index)
+                if (const passthrough_hit found { find_passthrough(*children[index - 1], x, y) }; found.tip != nullptr || found.blocked)
+                    return found;
+            if (inside == false)
+                return {};
+            if (element.tooltip_passthrough())
+                return { element.has_tooltip() ? &element : nullptr, false };
+            if (element.interactive() || element.hit_opaque())
+                return { nullptr, true };
+            return {};
+        }
+    } // namespace
+
+    const ui_element* ui_tree::tooltip_passthrough_at(const float x, const float y) const
+    {
+        return root_ != nullptr ? find_passthrough(*root_, x, y).tip : nullptr;
+    }
+
     std::optional<tooltip_placement> ui_tree::place_tooltip(const ui_element_id& owner, const float requested_scale, const std::optional<point_f>& pointer) const
     {
         const ui_element* const target { find(owner) };
@@ -761,7 +795,8 @@ namespace luil {
         // 숨거나 완전히 잘린 대상은 이전 snapshot에 hover가 남아 있어도 설명을 세우지 않는다.
         if (root_ == nullptr || root_->bounds().width <= 0.0f || root_->bounds().height <= 0.0f || interaction.drag.has_value() || interaction.hover_started_at.has_value() == false)
             return nullptr;
-        const ui_element* const hovered { find(interaction.hovered) };
+        // 누름을 통과시키는 칸이 자리의 tooltip을 쥐었으면 그것이 대상이다 (`interaction_snapshot::tooltip_owner`).
+        const ui_element* const hovered { find(interaction.tooltip_owner != ui_element_id {} ? interaction.tooltip_owner : interaction.hovered) };
         return hovered != nullptr && hovered->has_tooltip() && visibly_contains(hovered->id()) && visible_bounds(*hovered).has_value() ? hovered : nullptr;
     }
 
