@@ -12,7 +12,7 @@
 
 - 모든 표면(주 창·보조 창·도킹 창·popup)의 배율은 `window_surface::set_dpi` 한 곳을 지나고, 거기서 재정의를 적용한다(`dpi_with_override`). 시스템이 알린 DPI 대신 `96 × 재정의`다. 그래서 그리기, `metrics` 메시지의 `scale`, caption 띠와 창 버튼의 비클라이언트 판정, popup 자리 계산이 모두 같은 배율을 본다.
 - 모니터를 옮기거나 시스템 배율이 바뀌어도 그대로다. 주 창과 보조 창은 재정의가 있으면 `WM_DPICHANGED`의 제안 사각형을 쓰지 않는다 — 배율이 그대로이니 물리 크기도 그대로다. 도킹 창은 원래 제안 사각형을 쓰지 않는다.
-- 첫 크기(`initial_width`·`initial_height`, 논리 픽셀)는 재정의 배율로 물리 크기가 된다. 400×300에 1.5면 600×450이다. 저장한 배치(`initial_placement`)는 물리 픽셀이라 그대로다.
+- 첫 크기(`initial_width`·`initial_height`, 논리 픽셀)는 재정의 배율로 물리 크기가 된다. 최소 크기를 300×200으로 정한 창에서 400×300에 1.5면 600×450이다. 저장한 배치(`initial_placement`)는 물리 픽셀이라 그대로다. 단, 재정의한 배율로 환산한 최소 크기보다 작으면 저장한 배치를 쓰지 않는다.
 - OS가 그리는 것(작업 표시줄 아이콘 크기, 알림 영역 아이콘, 끌기 유령 창)은 모니터 배율을 따른다. 앱의 tree가 아니라서다.
 
 ## 범위 밖
@@ -23,4 +23,4 @@
 ## 확인
 
 - `tests/scale_override_tests.cpp`: 배수·백분율 읽기와 잘못된 글, 설정이 환경 변수보다 앞서는 것, 재정의가 시스템 DPI를 대신하는 것.
-- `tests/win32_window_tests.cpp`(Windows test 묶음): `scale_override = 1.5`로 만든 창의 첫 `metrics` 배율이 1.5이고 논리 400×300이 600×450 물리 픽셀인지.
+- `tests/win32_window_tests.cpp`(Windows test 묶음): `scale_override = 1.5`로 만든 창의 첫 `metrics` 배율이 1.5이고 논리 400×300이 600×450 물리 픽셀인지, 저장한 배치의 유효성을 재정의 배율로 판정하는지.
