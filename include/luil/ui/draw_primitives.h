@@ -70,6 +70,8 @@ namespace luil {
     // 등록하지 않으면 대체 없이 기본 typeface로만 그린다.
     //  - test가 이 경로다.
     void set_font_fallback(const font_fallback* fallback) noexcept;
+    // 지금 등록된 대체 해석기다. 없으면 nullptr다. 잠시 바꾼 해석기를 되돌릴 때 쓴다 (`scoped_registry_font_fallback`).
+    [[nodiscard]] const font_fallback* installed_font_fallback() noexcept;
 
     // 글자를 그리는 방식이다.
     // `grayscale`은 회색조 anti-alias, `subpixel_lcd`는 LCD 서브픽셀(ClearType 계열)이다.

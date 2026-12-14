@@ -309,6 +309,11 @@ namespace luil {
             invalidate_text_layouts();
     }
 
+    const font_fallback* installed_font_fallback() noexcept
+    {
+        return installed_fallback.load(std::memory_order_relaxed);
+    }
+
     void set_text_render_quality(const text_render_quality quality) noexcept
     {
         // 정책이 앞서면 저장만 한다. 그리는 품질이 바뀔 때만 배치 cache를 비운다.

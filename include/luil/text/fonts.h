@@ -10,6 +10,8 @@
 #include <vector>
 
 namespace luil {
+    struct font_fallback;
+
     // OS에 설치하지 않고 글꼴을 읽는다. 실패하거나 face_index가 잘못되면 nullptr다.
     // 반환값이 데이터를 소유하므로 원본 바이트·파일은 이후 유지할 필요가 없다.
     // 앱에서 한 번 읽어 보관하고 SkFont나 glyph_config에 공유한다.
@@ -39,4 +41,27 @@ namespace luil {
     void register_font_family(std::u8string family, std::vector<sk_sp<SkTypeface>> faces);
     // 등록을 지운다. 없는 이름이면 아무 일도 하지 않는다.
     void unregister_font_family(std::u8string_view family);
+
+    // 창과 같은 글자 대체(글꼴 registry의 해석기)를 이 수명 동안 세운다. 사라지면 앞의 해석기로 되돌린다.
+    // 창은 만들 때 같은 해석기를 세우므로, 창 없이 배치·그리기를 하는 프로세스(`render_frame`, 미리 보기 생성기, test)가
+    // 이것으로 창과 같은 글자 폭·대체 face를 얻는다.
+    //  - **배치 전에 세운다.** 글 폭은 배치가 재므로, 그리기에만 세우면 잰 폭과 그린 글이 어긋난다.
+    //  - 세우고 되돌릴 때 글 배치 cache를 비운다 (`set_font_fallback`). 쌓아 써도 되며, 안쪽이 먼저 사라져야 한다.
+    //  - 해석기는 등록부의 공유 cache를 보므로 굵기·기울임을 맞춘 대체(`for_styled_codepoint`)도 창과 같다.
+    class scoped_registry_font_fallback
+    {
+    public:
+        scoped_registry_font_fallback() noexcept;
+        ~scoped_registry_font_fallback();
+        scoped_registry_font_fallback(const scoped_registry_font_fallback&) = delete;
+        scoped_registry_font_fallback(scoped_registry_font_fallback&&) = delete;
+        scoped_registry_font_fallback& operator=(const scoped_registry_font_fallback&) = delete;
+        scoped_registry_font_fallback& operator=(scoped_registry_font_fallback&&) = delete;
+
+        // 세운 해석기다 (등록부 하나를 모든 범위가 함께 쓴다).
+        [[nodiscard]] static const font_fallback& resolver() noexcept;
+
+    private:
+        const font_fallback* previous_ { nullptr };
+    };
 }

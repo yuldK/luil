@@ -141,6 +141,7 @@
 #include "luil/app/date_picker_popup.h"
 #include "luil/app/file_dialog.h"
 #include "luil/app/file_watcher.h"
+#include "luil/app/frame_render.h"
 #include "luil/app/menu_popup.h"
 #include "luil/app/notification.h"
 #include "luil/app/platform_services.h"
