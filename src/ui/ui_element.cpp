@@ -517,6 +517,16 @@ namespace luil {
         hit_opaque_ = value;
     }
 
+    bool ui_element::drop_transparent() const noexcept
+    {
+        return drop_transparent_;
+    }
+
+    void ui_element::set_drop_transparent(const bool value) noexcept
+    {
+        drop_transparent_ = value;
+    }
+
     bool ui_element::hover_only() const noexcept
     {
         return hover_only_;
@@ -686,7 +696,8 @@ namespace luil {
         if (enabled() && bounds_.contains(x, y) && drop_target_.has_value() && drop_target_->accepts && drop_target_->accepts(payload)
             && (drop_target_->accepts_at == nullptr || drop_target_->accepts_at(payload, x, y)))
             return { this, false };
-        if (hit_opaque_ && bounds_.contains(x, y))
+        // 끌어 놓기를 통과시키는 불투명 element는 막지 않는다 (`drop_transparent`).
+        if (hit_opaque_ && drop_transparent_ == false && bounds_.contains(x, y))
             return { nullptr, true };
         return {};
     }

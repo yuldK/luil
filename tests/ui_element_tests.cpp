@@ -200,6 +200,48 @@ TEST_CASE("An opaque overlay blocks drop targets below it", "[ui][element][drop]
     REQUIRE(opaque.drop_hit_test(70.0f, 70.0f, payload).blocked == false);
 }
 
+TEST_CASE("A drop transparent opaque card lets a drop reach the target around it", "[ui][element][drop][drop-transparent]")
+{
+    // 창 전체가 drop 대상(파일 놓기)이고, 그 위에 클릭을 흡수하는 카드가 있다. 카드 안에는 또 다른 drop 대상이 있다.
+    const auto build = [](const bool transparent) {
+        auto root { std::make_unique<test_panel>(card_id(kind_card_list, u8"window")) };
+        root->arrange({ { 0.0f, 0.0f, 100.0f, 100.0f }, 1.0f });
+        luil::drop_target window_drop {};
+        window_drop.accepts = [](const luil::drag_payload&) { return true; };
+        root->set_drop_target(std::move(window_drop));
+
+        auto card { std::make_unique<test_panel>(card_id(kind_card_refresh, u8"card")) };
+        card->arrange({ { 10.0f, 10.0f, 60.0f, 60.0f }, 1.0f });
+        card->set_hit_opaque(true);
+        card->set_drop_transparent(transparent);
+        auto slot { std::make_unique<test_panel>(card_id(kind_card_body, u8"slot")) };
+        slot->arrange({ { 50.0f, 50.0f, 20.0f, 20.0f }, 1.0f });
+        luil::drop_target slot_drop {};
+        slot_drop.accepts = [](const luil::drag_payload&) { return true; };
+        slot->set_drop_target(std::move(slot_drop));
+        card->add(std::move(slot));
+        root->add(std::move(card));
+        return luil::ui_tree { std::move(root) };
+    };
+    const luil::drag_payload payload {};
+
+    // 기본은 지금처럼 막는다.
+    REQUIRE(test_panel { card_id(kind_card_body, u8"x") }.drop_transparent() == false);
+    const luil::ui_tree blocking { build(false) };
+    REQUIRE(blocking.drop_hit_test(20.0f, 20.0f, payload).blocked);
+    REQUIRE(blocking.drop_hit_test(20.0f, 20.0f, payload).target == nullptr);
+    // 카드 안의 drop 대상은 먼저 받는다.
+    REQUIRE(blocking.drop_hit_test(55.0f, 55.0f, payload).target == blocking.find(card_id(kind_card_body, u8"slot")));
+
+    const luil::ui_tree passing { build(true) };
+    REQUIRE(passing.drop_hit_test(20.0f, 20.0f, payload).blocked == false);
+    REQUIRE(passing.drop_hit_test(20.0f, 20.0f, payload).target == passing.find(card_id(kind_card_list, u8"window")));
+    REQUIRE(passing.find_drop_target(20.0f, 20.0f, payload) == passing.root());
+    REQUIRE(passing.drop_hit_test(55.0f, 55.0f, payload).target == passing.find(card_id(kind_card_body, u8"slot")));
+    // 포인터 hit는 그대로 카드가 흡수한다.
+    REQUIRE(passing.hit_test(20.0f, 20.0f) == passing.find(card_id(kind_card_refresh, u8"card")));
+}
+
 TEST_CASE("The tree finds elements by identity and enumerates kinds in draw order", "[ui][element]")
 {
     auto root { std::make_unique<test_panel>(luil::ui_element_id { luil::ui_element_kind::root }) };

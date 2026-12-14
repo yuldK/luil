@@ -41,6 +41,8 @@ Win32 adapter는 `IDropTarget`을 구현한다. source가 copy를 허용하고 �
 
 받기로 한 끌기라도 포인터 자리를 `hit_opaque` 표면(modal scrim·dialog 내용·메뉴·토스트)이 가리고 그 위에 수락 element가 없으면 `DROPEFFECT_NONE`을 답한다. 그 자리에 놓아도 받는 이가 없으므로 커서도 "받지 않음"을 보인다. 끌기 자체는 계속 쥐고 있어 가린 것 밖으로 옮기면 다시 `DROPEFFECT_COPY`가 된다. `Drop`은 아무도 받지 않았을 때만 `DROPEFFECT_NONE`을 답한다.
 
+이 막음은 `hit_opaque`의 뜻 그대로다. 메뉴·scrim·토스트처럼 "위에 떠서 아래를 가리는" 표면에는 맞지만, 클릭을 흡수하려고 `hit_opaque`를 켠 평범한 카드·패널까지 막으면 조상에 단 파일 놓기가 그 자리에서만 거절된다. 그런 요소는 `set_drop_transparent(true)`로 끌어 놓기만 통과시킨다 — 자식의 drop 대상은 먼저 받고, 받는 것이 없으면 그 아래(형제·조상의 drop 대상, 그다음 창 전체 fallback)로 내려간다. 포인터 hit는 그대로 흡수한다. 기본은 거짓이라 막는다.
+
 경로 목록은 1,024개(`max_dropped_paths`), 형식 목록은 256개(`max_drag_formats`)로 제한한다. 밖에서 온 data object가 무한한 메모리 작업을 정하지 못하게 그 뒤의 항목은 무시한다. 형식 열거자는 같은 형식을 매체마다 거듭 답할 수 있어 상한의 네 배까지만 묻고, 같은 이름은 한 번만 싣는다.
 
 OLE의 `DragEnter`, `DragOver`, `DragLeave`, `Drop`은 UI STA에서 동기로 온다. 화면 좌표는 대상 표면의 물리 client 좌표로 한 번 바꾼다.

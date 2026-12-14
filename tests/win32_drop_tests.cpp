@@ -615,6 +615,42 @@ TEST_CASE("An opaque overlay prevents a file drop from reaching the window fallb
     REQUIRE(context.fallbacks.empty());
 }
 
+TEST_CASE("A drop transparent card lets a file drop reach what lies below it and the window fallback", "[win32][drop][drop-transparent]")
+{
+    fake_surface_context context {};
+    luil::win32::window_surface surface { context };
+    auto root { std::make_unique<drop_panel>(luil::ui_element_id { luil::ui_element_kind::root }) };
+    root->arrange({ { 0.0f, 0.0f, 200.0f, 200.0f }, 1.0f });
+
+    auto target { std::make_unique<drop_panel>(luil::ui_element_id { luil::application_element_kind(0), u8"files" }) };
+    target->arrange({ { 100.0f, 100.0f, 50.0f, 50.0f }, 1.0f });
+    luil::drop_target accepting {};
+    accepting.accepts = [](const luil::drag_payload& payload) { return payload.files.empty() == false; };
+    accepting.on_drop
+        = [](const luil::drag_payload& payload, const luil::ui_action_context&) -> std::vector<luil::input_action> { return { luil::make_app_action(drop_intent { payload.files.front() }) }; };
+    target->set_drop_target(std::move(accepting));
+    root->add(std::move(target));
+
+    // 클릭을 흡수하는 평범한 카드다. 끌어 놓기만 통과시킨다.
+    auto card { std::make_unique<drop_panel>(luil::ui_element_id { luil::application_element_kind(1), u8"card" }) };
+    card->arrange({ { 0.0f, 0.0f, 200.0f, 200.0f }, 1.0f });
+    card->set_hit_opaque(true);
+    card->set_drop_transparent(true);
+    root->add(std::move(card));
+    static_cast<void>(surface.set_tree(std::make_shared<const luil::ui_tree>(std::move(root))));
+
+    luil::win32::drop_target_host& drops { surface };
+    // 카드 아래의 받는 element가 받는다.
+    REQUIRE(drops.file_drag_entered(120.0f, 120.0f, luil::win32::os_drag_data { { u8"C:\\a.txt" }, { u8"CF_HDROP" } }));
+    REQUIRE(drops.file_drag_dropped(120.0f, 120.0f, luil::win32::os_drag_data { { u8"C:\\a.txt" }, { u8"CF_HDROP" } }, nullptr, 0));
+    REQUIRE(context.dispatched.size() == 1u);
+    REQUIRE(context.fallbacks.empty());
+    // 받는 element가 없는 자리는 창 전체 처리로 물러선다.
+    REQUIRE(drops.file_drag_entered(10.0f, 10.0f, luil::win32::os_drag_data { { u8"C:\\b.txt" }, { u8"CF_HDROP" } }));
+    REQUIRE(drops.file_drag_dropped(10.0f, 10.0f, luil::win32::os_drag_data { { u8"C:\\b.txt" }, { u8"CF_HDROP" } }, nullptr, 0));
+    REQUIRE(context.fallbacks.size() == 1u);
+}
+
 namespace {
     // 파일 없이 형식만 싣는 source다 — 브라우저가 그림을 끌 때처럼 가상 파일(`FileGroupDescriptorW` + `FileContents`)과
     // URL만 준다. 형식 열거는 셸의 표준 열거자에 맡긴다.
