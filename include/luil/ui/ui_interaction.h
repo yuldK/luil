@@ -573,7 +573,8 @@ namespace luil {
             return { event.control, event.shift, event.alt };
         }
 
-        [[nodiscard]] static ui_action_context action_context(const ui_element_id& element, float x, float y, modifier_keys modifiers);
+        // 실행 문맥이다. 지금의 키보드 초점(`ui_action_context::focused`)을 함께 싣는다.
+        [[nodiscard]] ui_action_context action_context(const ui_element_id& element, float x, float y, modifier_keys modifiers, action_origin origin = action_origin::pointer) const;
 
         // 터치 접촉 하나의 판정 단계다.
         enum class touch_phase
@@ -856,7 +857,7 @@ namespace luil {
         // 메뉴 container가 있는 자리다.
         // 주 tree와 popup tree를 차례로 보고 없으면 tree가 nullptr다 (메뉴가 닫혀 있다).
         [[nodiscard]] menu_location find_menu(const menu_kinds& kinds) const;
-        [[nodiscard]] std::vector<input_action> run_trigger(const ui_element& element, ui_trigger trigger, float x, float y, modifier_keys modifiers);
+        [[nodiscard]] std::vector<input_action> run_trigger(const ui_element& element, ui_trigger trigger, float x, float y, modifier_keys modifiers, action_origin origin = action_origin::pointer);
         // 누른 element가 펼쳐 있고 누를 수 있으면 그 표면의 tree다 (`pressed_open_tree_`). 아니면 비어 있다.
         //  - 누름이 popup을 닫았고(`pointer_pressed_event::closed_popup`) element가 지금 tree에서 접혀 있으면, 직전 tree
         //    (`prior_tree_`)에서 같은 element가 펼쳐 있고 누를 수 있을 때 그 tree다. 닫힌 frame이 누름보다 먼저 온 경우다.

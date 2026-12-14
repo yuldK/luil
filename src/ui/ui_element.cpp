@@ -747,9 +747,12 @@ namespace luil {
         if (pressed == nullptr)
             return std::nullopt;
         // 클릭과 같은 액션을 같은 규칙으로 낸다.
-        // 좌표는 요소의 한가운데다 (포인터가 관여하지 않았다).
+        // 좌표는 요소의 한가운데다 (포인터가 관여하지 않았다). 입력은 보조 기술이다.
         const rect_f box { bounds() };
-        return (*pressed)(ui_action_context { id(), box.x + box.width / 2.0f, box.y + box.height / 2.0f, false });
+        ui_action_context context { id(), box.x + box.width / 2.0f, box.y + box.height / 2.0f, false };
+        context.origin = action_origin::assistive_technology;
+        context.focused = request.focused;
+        return (*pressed)(context);
     }
 
     std::optional<size_f> ui_element::preferred_size(const measure_context& context, const float available_width) const

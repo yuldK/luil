@@ -844,7 +844,7 @@ namespace luil {
     {
         // 본문 목록이 쓰지 않은 키가 여기로 올라온다 (key-propagation-design.md).
         //  - ←·→는 셀 탐색이 켜졌으면 열 이동, 아니면 가로 스크롤이다. 계층 목록의 ←·→는 본문이 먼저 쓴다.
-        //  - Space는 커서 행의 체크다. 본문이 Space를 실행 키로 쓰면(`rows.activate`) 여기까지 오지 않는다.
+        //  - Space는 커서 행의 체크다. 본문이 Space를 실행 키로 쓰면(`rows.activate`·`activate_with`) 여기까지 오지 않는다.
         //  - F2는 커서 칸의 편집이다.
         if (event.shortcut_modifier_down() || event.shift)
             return std::nullopt;

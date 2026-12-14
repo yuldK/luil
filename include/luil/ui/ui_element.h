@@ -88,6 +88,23 @@ namespace luil {
 
     inline constexpr std::size_t ui_trigger_count { 4 };
 
+    // 액션을 실행한 입력이다 (`ui_action_context::origin`).
+    // 한 요소의 같은 액션을 Enter·Space·누름·보조 기술이 함께 부르므로, "열기"와 "체크 뒤집기"처럼 입력마다 뜻이 다른
+    // 요소가 이것으로 가른다.
+    enum class action_origin
+    {
+        // 포인터(마우스·펜·터치)의 누름이다. 터치의 길게 누르기·두 번 탭도 여기다.
+        pointer,
+        // 초점 컨트롤·기본 버튼·메뉴 강조 항목을 Enter로 실행했다.
+        keyboard_enter,
+        // 초점 컨트롤을 Space로 실행했다.
+        keyboard_space,
+        // 그 밖의 키다 (Shift+F10·메뉴 키의 컨텍스트 메뉴, 메뉴의 접근 키, 가둠의 Esc).
+        keyboard,
+        // 보조 기술이 시켰다 (UIA Invoke·Toggle·Select·ShowContextMenu 등).
+        assistive_technology,
+    };
+
     // 액션 실행 시점의 문맥이다.
     // 좌표는 물리 픽셀(창 좌표)이다.
     //
@@ -114,6 +131,17 @@ namespace luil {
         //    메시지에 담아 돌려준다. 포인터를 쥐어 두거나 다른 thread로 넘기지 않는다. 참조 수는 넘기지 않는다.
         //  - UI thread에서만 온다. 꺼내는 도우미는 `luil/win32/drop_data.h`에 있다.
         void* native_drop_data { nullptr };
+        // 이 액션을 실행한 입력이다. 기본값은 포인터다 (지금까지 손으로 지은 문맥이 그 경우였다).
+        action_origin origin { action_origin::pointer };
+        // 이 액션이 실행되던 순간 키보드 초점이 있던 요소와 그 표면이다 (`interaction_snapshot::focused`·
+        // `focused_surface`). 초점이 없었으면 빈 id다.
+        //  - 메뉴 막대·메뉴처럼 누르는 동안 초점을 옮기지 않는 자리(`preserves_pointer_focus`)에서는 명령을 시킨 자리다 —
+        //    "목록에 초점을 둔 채 메뉴의 삭제"가 목록을 대상으로 삼는 근거다. 키 단축키 경로가 정책에서 보는 초점과 같다.
+        //  - 누르면 초점을 받는 요소(단추·행)는 누름이 이미 초점을 옮겼으므로 그 요소(또는 그 초점 대상) 자신이다.
+        //  - interaction controller가 실행한 액션(포인터·키보드)에서 채운다. 보조 기술이 시킨 기본 실행은 그 요소의
+        //    표면에서 초점이 선 요소만 싣고 표면은 비운다 (그 요소와 같은 표면이다). 앱이 손으로 부른 것은 비어 있다.
+        ui_element_id focused {};
+        std::u8string focused_surface {};
     };
 
     // 글자 폭을 재는 함수다.

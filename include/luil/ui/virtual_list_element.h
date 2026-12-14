@@ -175,6 +175,10 @@ namespace luil {
         //    않는다 — 목록의 빈 자리를 눌러 커서 행이 실행되는 일은 없다
         //    (`hit_test`가 목록 자신을 답하지 않는다).
         virtual_list_message_factory activate {};
+        // `activate`에 실행 문맥을 더한 짝이다. 있으면 `activate` 대신 쓴다.
+        //  - 문맥의 `origin`이 Enter(`keyboard_enter`)·Space(`keyboard_space`)·보조 기술(`assistive_technology`)을 가른다 —
+        //    Enter는 "열기", Space는 "체크 뒤집기"인 목록이 이것으로 선다. 수식 키(Shift+Space)도 함께 온다.
+        virtual_list_pick_factory activate_with {};
         // 행을 두 번 눌렀을 때다 (마우스 더블 클릭·두 번 탭). 그 행의 키를 받는다.
         //  - 첫 누름은 평소처럼 `select`·`pick`이다. 같은 자리의 두 번째 누름이 이것이 되고, 그 누름은 다시 고르지
         //    않는다 — 이미 첫 누름이 골랐다.
@@ -191,6 +195,10 @@ namespace luil {
         //  - `build_row`가 지은 내용 중 **누를 수 있는 것**(단추 같은 것) 위의 우클릭은 그것의 몫이다. 우클릭은
         //    부모로 올라가지 않는다. 그 위에서도 행의 메뉴를 열려면 앱이 그 요소에 같은 우클릭 동작을 단다.
         virtual_list_context_message_factory context_menu {};
+        // 행을 가운데 버튼으로 눌렀을 때다 (같은 행 위에서 누르고 뗌 — "새 탭에서 열기"·"닫기"). 그 행의 키를 받는다.
+        //  - 고르기·커서·초점은 바뀌지 않는다. 비활성 행에서는 나지 않는다. 터치에는 가운데 버튼이 없다.
+        //  - `build_row`가 지은 내용 중 그 버튼의 액션을 든 것 위의 누름은 그것의 몫이다 (우클릭과 같은 규칙).
+        virtual_list_message_factory middle_click {};
         // 보조 기술이 이 항목을 고른 것에 더하라·빼라고 했다 (UIA AddToSelection·RemoveFromSelection).
         // `multiple_selection`일 때만 쓴다. 고르기(Select)는 행의 누름과 같다.
         //  - 없으면 `pick`을 Ctrl+누름의 문맥(`control` 참, 좌표 없음)으로 부른다 — 포인터로 하나 더 고르거나 빼는 몸짓과
