@@ -20,6 +20,47 @@
 
 namespace luil {
     namespace {
+        // 막대 판정의 입력이다. 표 config의 값이거나, 배치에서는 지은 표가 쥔 값이다 (행 모델은 본문으로 옮겨 갔다).
+        struct table_scrollbar_inputs
+        {
+            scrollbar_visibility vertical { scrollbar_visibility::never };
+            bool horizontal_present { false };
+            scrollbar_visibility horizontal { scrollbar_visibility::never };
+        };
+
+        [[nodiscard]] table_scrollbars decide_table_scrollbars(
+            const table_scrollbar_inputs& inputs, const std::span<const table_column> columns, const float body_content_height, const float width, const float height, float scale)
+        {
+            scale = scale > 0.0f ? scale : 1.0f;
+            const float header_height { std::min(table_header_height * scale, height) };
+            const float rows_height { height - header_height };
+            const float vertical_width { std::min(scroll_area_bar_width * scale, width) };
+            const float horizontal_full { std::min(scroll_area_bar_width * scale, rows_height) };
+            const bool weighted { std::ranges::any_of(columns, [](const table_column& column) { return column.weight > 0.0f && std::isfinite(column.weight); }) };
+            const auto content_width = [&](const float view_width) {
+                if (weighted == false)
+                    return table_content_width(columns);
+                float total { 0.0f };
+                for (const float column : table_column_widths(columns, view_width / scale, scale))
+                    total += column;
+                return total;
+            };
+            const auto vertical_over = [&](const float rows) {
+                return inputs.vertical == scrollbar_visibility::always || (inputs.vertical == scrollbar_visibility::automatic && body_content_height > rows / scale);
+            };
+            const auto horizontal_over = [&](const float view_width) {
+                return inputs.horizontal_present && (inputs.horizontal == scrollbar_visibility::always || content_width(view_width) > view_width / scale);
+            };
+            // 막대가 서면 상대의 자리는 줄기만 하므로 넘치던 쪽이 다시 들어가는 일은 없다. 두 번이면 정해진다.
+            //  - 세로 막대가 뒤늦게 서면 비율 열은 줄어든 창으로 다시 재지만, 최소 폭으로 넘친 배치는 창이 줄어도 넘치므로
+            //    가로의 판정은 그대로다.
+            bool vertical { vertical_over(rows_height) };
+            const bool horizontal { horizontal_over(width - (vertical ? vertical_width : 0.0f)) };
+            if (horizontal && vertical == false)
+                vertical = vertical_over(rows_height - horizontal_full);
+            return { vertical, horizontal };
+        }
+
         // 표의 부품 자리표다. 표 owner와 부품 키 사이에 단위 구분자(U+001F)를 둔다 — 앱의 키에 들 수 없는
         // 글자라, 같은 화면의 다른 표나 같은 키의 다른 열과 겹치지 않는다.
         [[nodiscard]] std::u8string part_owner(const std::u8string& table, const std::u8string& part)
@@ -1218,25 +1259,15 @@ namespace luil {
         //  - 세로의 판정은 본문 영역이 막대를 세우는 식(`scroll_area_element::bar_takes_space`)과 같다. 어긋나면 구석이
         //    비었는데 세로 막대가 없거나, 세로 막대 밑으로 가로 막대가 지난다.
         //  - 막대가 서면 상대의 자리는 줄기만 하므로 넘치던 쪽이 다시 들어가는 일은 없다. 두 번이면 정해진다.
+        //  - 판정은 공개 순수 함수(`table_scrollbars_for`)와 같은 식이다. 앱이 미리 셈한 답과 배치가 어긋나지 않는다.
         const float vertical_width { std::min(scroll_area_bar_width * scale, context.slot.width) };
         const float horizontal_full { std::min(scroll_area_bar_width * scale, rows_height) };
-        const auto vertical_over = [this, scale](const float height) {
-            return vertical_bar_ == scrollbar_visibility::always || (vertical_bar_ == scrollbar_visibility::automatic && body_->content_height() > height / scale);
-        };
-        const auto horizontal_over = [this, scale](const float width) {
-            return horizontal_bar_ != nullptr && (config_.horizontal_bar == scrollbar_visibility::always || content_width_ > width / scale);
-        };
-        bool vertical { vertical_over(rows_height) };
-        // 비율 열은 가로 창 폭을 나눠 가지므로 가로 넘침을 가리기 전에 잰다. 세로 막대가 뒤늦게 서면 줄어든 창으로 다시 잰다 —
-        // 최소 폭으로 넘친 배치는 창이 줄어도 넘치므로 가로 막대의 판정은 그대로다.
+        const table_scrollbars bars { decide_table_scrollbars(
+            { vertical_bar_, horizontal_bar_ != nullptr, config_.horizontal_bar }, config_.columns, body_->content_height(), context.slot.width, context.slot.height, scale) };
+        const bool vertical { bars.vertical };
+        const bool horizontal { bars.horizontal };
+        // 비율 열은 세로 막대를 뺀 가로 창 폭을 나눠 가진다.
         resolve_columns((context.slot.width - (vertical ? vertical_width : 0.0f)) / scale, scale);
-        const bool horizontal { horizontal_over(context.slot.width - (vertical ? vertical_width : 0.0f)) };
-        if (horizontal && vertical == false)
-        {
-            vertical = vertical_over(rows_height - horizontal_full);
-            if (vertical)
-                resolve_columns((context.slot.width - vertical_width) / scale, scale);
-        }
         const float horizontal_height { horizontal ? horizontal_full : 0.0f };
         // 가로 창은 본문이 실제로 글을 보이는 폭이다. 세로 막대 밑으로 들어간 열은 보이지 않으므로 창이 아니다.
         const float view_width { context.slot.width - (vertical ? vertical_width : 0.0f) };
@@ -1300,6 +1331,16 @@ namespace luil {
         horizontal_bar_->set_metrics(content_width_, viewport_width_, scroll_x_);
         // 세로 막대의 폭만큼 짧게 세워 구석을 비운다. 두 막대의 끝이 겹치면 구석의 누름이 어느 막대의 것인지 모른다.
         horizontal_bar_->arrange(context.for_child({ context.slot.x, context.slot.y + header_height + body_height, view_width, horizontal_height }));
+    }
+
+    table_scrollbars table_scrollbars_for(const table_config& config, const float body_content_height, const float width, const float height, const float scale)
+    {
+        const table_scrollbar_inputs inputs {
+            .vertical = config.rows.scroll != nullptr ? config.rows.bar : scrollbar_visibility::never,
+            .horizontal_present = config.scroll_horizontal != nullptr && config.horizontal_bar != scrollbar_visibility::never,
+            .horizontal = config.horizontal_bar,
+        };
+        return decide_table_scrollbars(inputs, config.columns, body_content_height, width, height, scale);
     }
 
     void table_element::resolve_columns(const float available, const float scale)
