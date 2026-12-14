@@ -269,7 +269,8 @@ namespace luil {
     [[nodiscard]] float table_content_width(std::span<const table_column> columns) noexcept;
     // 가로 창 폭이 `available`(논리 픽셀)일 때 열마다 차지하는 폭이다 (논리 픽셀).
     //  - 고정 열(`weight` 0)은 `width`(음수면 0)다. 비율 열은 남는 폭을 `weight` 비율로 나누고 `min_width` 밑으로는 줄지 않는다.
-    //  - 비율 열의 오른쪽 경계는 물리 픽셀(`scale`)에 맞춘다. 비율 열이 없으면 `table_column_spans`와 같은 폭이다.
+    //  - 비율 열의 내부 경계는 최소 폭을 지키는 범위에서 물리 픽셀에 맞춘다. 마지막 비율 열은 남은 폭을 채운다.
+    //  - 비율 열이 없으면 `table_column_spans`와 같은 폭이다.
     [[nodiscard]] std::vector<float> table_column_widths(std::span<const table_column> columns, float available, float scale = 1.0f);
     // 끈 변화량에서 최소 폭 아래로 가는 몫을 잘라 낸 값이다.
     [[nodiscard]] float table_resize_delta(const table_column& column, float delta) noexcept;
