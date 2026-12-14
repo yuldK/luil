@@ -4099,3 +4099,42 @@ TEST_CASE("A disabled choice reads as disabled and refuses Select", "[win32][uia
     mocha->Release();
     root->Release();
 }
+
+TEST_CASE("A container with a structural role reads as a named pane above its children and explicit names win", "[win32][uia][access-role]")
+{
+    fake_uia_host host {};
+    auto page { std::make_unique<test_panel>(luil::ui_element_id { kind_panel, u8"root" }) };
+    auto area { std::make_unique<test_panel>(luil::ui_element_id { kind_panel, u8"nav" }) };
+    area->set_access_role(luil::access_role::pane);
+    area->set_access_name(u8"탐색");
+    auto close { std::make_unique<luil::text_button_element>(luil::ui_element_id { kind_item, u8"close" }, luil::text_button_config { .text = u8"닫기" }) };
+    close->set_action(luil::ui_trigger::left_click, tagged_action(u8"close"));
+    close->set_access_name(u8"패널 닫기");
+    area->add(std::move(close));
+    page->add(std::move(area));
+    host.tree = std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::move(page), { 0.0f, 0.0f, 200.0f, 100.0f }, 1.0f));
+    auto* const root { new luil::win32::uia_root_provider { host } };
+
+    luil::win32::uia_element_provider* const pane { root->make_element_provider({ kind_panel, u8"nav" }) };
+    VARIANT type {};
+    REQUIRE(pane->GetPropertyValue(UIA_ControlTypePropertyId, &type) == S_OK);
+    REQUIRE(type.lVal == UIA_PaneControlTypeId);
+    REQUIRE(read_text_property(*pane, UIA_NamePropertyId) == L"탐색");
+
+    // 단추는 판 아래에 서고, 이름은 보이는 글이 아니라 앱이 단 이름이다.
+    luil::win32::uia_element_provider* const button { root->make_element_provider({ kind_item, u8"close" }) };
+    REQUIRE(read_text_property(*button, UIA_NamePropertyId) == L"패널 닫기");
+    IRawElementProviderFragment* parent { nullptr };
+    REQUIRE(button->Navigate(NavigateDirection_Parent, &parent) == S_OK);
+    REQUIRE(parent != nullptr);
+    REQUIRE(static_cast<luil::win32::uia_element_provider*>(parent)->element_id() == luil::ui_element_id { kind_panel, u8"nav" });
+    parent->Release();
+    IRawElementProviderFragment* first { nullptr };
+    REQUIRE(root->Navigate(NavigateDirection_FirstChild, &first) == S_OK);
+    REQUIRE(static_cast<luil::win32::uia_element_provider*>(first)->element_id() == luil::ui_element_id { kind_panel, u8"nav" });
+    first->Release();
+
+    button->Release();
+    pane->Release();
+    root->Release();
+}

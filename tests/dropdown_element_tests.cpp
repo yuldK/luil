@@ -33,11 +33,13 @@ TEST_CASE("A dropdown without a placeholder is named by the name the app gives i
     REQUIRE(dropdown.accessibility().name == u8"문서 표시 방식");
     REQUIRE(dropdown.accessibility().value == u8"목록");
 
-    // placeholder가 있으면 그것이 이름이다 (전과 같다).
+    // placeholder가 있으면 그것이 이름이다. 앱이 이름을 달았으면 그것이 앞서고 placeholder는 도움말로 물러선다.
     config.placeholder = u8"표시 방식 고르기";
     luil::dropdown_element named { config };
-    named.set_access_name(u8"문서 표시 방식");
     REQUIRE(named.accessibility().name == u8"표시 방식 고르기");
+    named.set_access_name(u8"문서 표시 방식");
+    REQUIRE(named.accessibility().name == u8"문서 표시 방식");
+    REQUIRE(luil::access_info_of(named).help == u8"표시 방식 고르기");
 }
 
 TEST_CASE("A dropdown toggles only when the config gives an action", "[ui][dropdown]")

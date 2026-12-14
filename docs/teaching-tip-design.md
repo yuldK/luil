@@ -74,6 +74,7 @@ struct teaching_tip_config
     std::function<input_action(teaching_tip_dismiss_reason)> dismiss {};  // 비면 닫기 단추가 없다. 덮개는 누름만 흡수하고 Esc는 앱으로 흐른다(가둠에 dismiss 액션이 없을 때의 controller 규칙)
     std::u8string name {};  // 접근 이름. 비면 title, 둘 다 비면 기본 문구 (안내)
     std::u8string close_tooltip {};  // 닫기 단추의 툴팁이자 이름. 비면 기본 문구 (닫기)
+    std::u8string close_access_name {};  // 닫기 단추의 접근 이름. 비면 툴팁 글
     ui_element_id focus_return {};  // modal이 닫힌 뒤 돌아갈 바깥 자리 (modal_host_config와 같다)
     std::chrono::steady_clock::time_point opened_at {};  // 비면 나타남 움직임이 없다 (결정 5)
     float width { teaching_tip_default_width };

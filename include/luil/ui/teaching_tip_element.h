@@ -67,6 +67,8 @@ namespace luil {
         std::u8string name {};
         // 닫기 단추의 툴팁이자 이름이다. 비면 기본 문구(닫기)다.
         std::u8string close_tooltip {};
+        // 닫기 단추의 접근 이름이다. 비면 툴팁 글이 이름이다 (`dialog_caption_config::close_access_name`과 같다).
+        std::u8string close_access_name {};
         // modal이 닫힌 뒤 초점이 돌아갈 바깥 자리다 (`modal_host_config::focus_return`과 같다). 비modal에서는 쓰이지 않는다.
         ui_element_id focus_return {};
         // 연 시각이다. 비면(시계의 처음) 나타남 움직임이 없다 (결정 5).

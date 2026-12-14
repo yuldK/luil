@@ -176,8 +176,10 @@ TEST_CASE("An icon-only text button is named by its access name or tooltip", "[u
     tipped.set_tooltip(u8"다음 찾은 곳");
     REQUIRE(tipped.accessibility().name == u8"다음 찾은 곳");
 
-    // 적힌 글이 있으면 그 글이 이름이다.
+    // 적힌 글이 있으면 그 글이 이름이다. tooltip은 적힌 글보다 앞서지 않고, 앱이 단 이름은 앞선다.
     luil::text_button_element texted { { kind_button, u8"texted" }, luil::text_button_config { .text = u8"열기", .glyph = luil::codicons::icon_add } };
-    texted.set_access_name(u8"다른 이름");
+    texted.set_tooltip(u8"파일 열기");
     REQUIRE(texted.accessibility().name == u8"열기");
+    texted.set_access_name(u8"다른 이름");
+    REQUIRE(texted.accessibility().name == u8"다른 이름");
 }

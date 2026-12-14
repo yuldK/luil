@@ -16,6 +16,7 @@ add_executable(luil_core_tests
     context_menu_access_tests.cpp
     ui_foundation_tests.cpp
     access_multiple_selection_tests.cpp
+    access_name_role_tests.cpp
     action_origin_tests.cpp
     accessibility_tests.cpp
     app_bar_element_tests.cpp

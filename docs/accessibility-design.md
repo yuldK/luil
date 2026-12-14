@@ -21,6 +21,10 @@ Application element는 가장 가까운 semantic role과 실제로 유지할 수
 
 **이름의 원천은 한 술어다.** 자기 글을 그리는 element(button, label, list row)는 그 글이 곧 이름이다. 글을 세우지 않는 element(list, grouped list, menu, tab bar, scroll bar, slider, progress, split handle, 라벨 없는 check)는 `ui_element::access_name()`이 답한다. `set_access_name` → `search_label` → tooltip 순서다. Tooltip을 이름으로 쓰려면 화면에 글 상자가 떠야 하므로, 화면에 뜨지 않는 이름의 자리를 따로 둔다. Container가 자기 안에 세우는 부품(list와 scroll area의 막대, table의 머리글·본문·두 막대, text area의 두 막대)은 application이 손댈 수 없으므로 container의 이름을 물려받는다. Text area는 이름이 없으면 안내 글로 읽히므로 막대도 그 글을 읽고, 둘 다 없으면 빈 이름이다. 사이드바의 폭 손잡이는 물려받을 이름이 없어 `sidebar_config::handle_access_name`이 이름이다. 비면 빈 이름이고 기본 문구를 넣지 않는다. 키보드 초점을 받는 부품이므로 `resize`를 주는 앱은 이름도 준다.
 
+**앱이 단 이름은 보이는 글보다 앞선다.** 보이는 글이 줄었거나("a-rea…view ×") 맥락 없이 짧을 때("체크", "열기") 보조 기술에는 완전한 이름("a-area-review 필터 풀기", "파일 3 선택")을 준다. 글자 단추·체크·라디오·토글·드롭다운은 `set_access_name`이 있으면 그것을 이름으로 쓰고(`ui_element::explicit_access_name`), 없으면 지금처럼 보이는 글이다. 물러서는 원천(`search_label`·tooltip)은 보이는 글보다 앞서지 않는다. 드롭다운은 이름을 받으면 안내 글(placeholder)을 도움말로 물린다 — tooltip이 있으면 그것이 도움말이다. 안에 닫기 단추를 짓는 합성 요소(dialog 캡션·info bar·teaching tip)는 `close_access_name`으로 단추의 이름을 툴팁과 따로 받는다. "이름은 동작, 툴팁은 이름 + 단축키"(이름 "설정 닫기", 툴팁 "닫기 (Esc)")를 지키는 자리다.
+
+**구조 요소는 역할을 받아 영역으로 선다.** `ui_element::set_access_role`은 레이아웃 컨테이너(stack·panel·layer·sidebar)를 "탐색 영역"·"필터 도구 모음" 같은 자리로 세운다. 받는 역할은 구조를 말하는 `pane`·`group`·`navigation`·`tool_bar`·`list`·`status_bar`뿐이고, 상태와 동작이 있는 역할(단추·체크 등)은 받지 않고 `none`으로 둔다 — 상태를 싣지 않는 거짓 컨트롤이 된다. 이름은 `set_access_name`이고 자식은 그 아래 접근 tree에 그대로 선다. 기본 `accessibility()`가 읽으므로 자기 역할을 답하는 element에는 뜻이 없다. 누를 수 있고 이름이 있어 단추로 승격되던 컨테이너도 역할을 받으면 그 역할이 앞선다.
+
 Modal dialog(`modal_host_config::name`)와 선택 묶음(`choice_group_config::name`)의 이름도 application이 준다. 화면 읽기는 dialog가 뜨는 순간 그 이름을 말하고, 묶음의 이름이 "무엇을 고르는 중인가"를 답한다 — 항목의 "선택됨"만으로는 반쪽이다. Library가 지어낼 수 있는 말이 아니라 비면 이름 없이 선다.
 
 ## Role과 UIA control type
