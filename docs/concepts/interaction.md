@@ -10,11 +10,13 @@ input 스레드의 [`interaction_controller`](../../include/luil/ui/ui_interacti
 
 포인터 이벤트는 장치(`pointer_device`)를 싣는다. 마우스와 펜은 위 경로를 그대로 쓰고, 펜의 배럴 버튼 접촉은 우클릭이다. 끌어 스크롤하기와 길게 누르기는 터치에만 붙는다. 터치는 한 접촉이 한 조작을 하며, 누른 뒤 시간 창 안의 빠른 쓸기는 그 축으로 흐르는 가장 안쪽 컨테이너(`interaction_policy::pan_target_at`, 기본은 `route_pan`)를 흘리고, 오래 잡았다 옮기면 일반 drag가 된다. 움직이지 않고 오래 눌렀다 떼면 우클릭 액션을 실행한다. 터치 탭의 초점과 caret은 탭이 확정된 뗌에서 옮긴다. 정상적인 뗌 없이 끝난 터치·펜 접촉은 `pointer_cancelled_event`로 액션 없이 거둔다. `interaction_policy::on_press`는 활성 element를 누른 순간의 관찰 hook이다. 세부 계약과 런타임 설정은 [터치 제스처와 펜 입력](../touch-pen-input-design.md)에 있다.
 
+가운데 단추(`ui_trigger::middle_click`)와 마우스의 뒤로·앞으로 단추(`pointer_button::back`·`forward`, `ui_trigger::back_click`·`forward_click`)는 선택·초점·끌기·연타 판정을 건드리지 않는다. 같은 element 위에서 누르고 떼야 클릭이고, 끌기 문턱을 넘어 움직이거나 다른 element 위에서 떼면 취소된다. 다른 단추의 뗌은 그 누름을 끝내지 않고, 진행 중인 왼쪽 누름도 바꾸지 않는다. 가운데 클릭은 누른 그 element의 것이고(탭 닫기), 뒤로·앞으로는 화면 단위의 동작이라 누른 element부터 조상으로 올라가며 그 액션을 가진 첫 활성 element가 받는다 — 화면(페이지) 하나에 걸어 두면 그 안의 단추·목록 위에서 눌러도 "뒤로"다. 아무도 갖지 않으면 아무 일도 없다. 액션을 건 element는 누름 대상(`interactive`)이 된다. Win32는 `WM_XBUTTON*`의 X1을 뒤로, X2를 앞으로 옮기고 `TRUE`를 돌려줘 기본 처리가 같은 뗌을 `WM_APPCOMMAND`로 다시 보내지 않게 한다. macOS는 단추 번호 3·4다. 키보드의 브라우저 뒤로·앞으로 키(`WM_APPCOMMAND`의 키보드 출처)와 Android의 마우스 뒤로 단추는 아직 옮기지 않는다.
+
 포인터 동작은 그 순간에 눌려 있던 수식 키(`ui_action_context`의 `control`·`shift`·`alt`)를 액션에 싣는다. 앱은 이 값으로 Ctrl+클릭(하나 더 고르기), Shift+클릭(범위 고르기), 놓는 순간의 Ctrl(복사·이동)을 가른다. 값을 읽는 순간은 콜백마다 다음과 같다.
 
 | 콜백 | 수식 키의 순간 |
 | --- | --- |
-| `left_click`·`double_click`·`right_click` | 뗀 순간 (`pointer_released_event`) |
+| `left_click`·`double_click`·`right_click`·`middle_click`·`back_click`·`forward_click` | 뗀 순간 (`pointer_released_event`) |
 | 터치 길게 누르기의 `right_click` | 시간이 찬 순간까지의 마지막 이벤트 |
 | `pointer_drag_target::on_press` | 누른 순간 |
 | `pointer_drag_target::on_move` | 그 이동의 순간 (앞 문맥은 앞 순간) |

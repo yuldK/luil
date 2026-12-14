@@ -101,6 +101,24 @@ TEST_CASE("Wheel delta arrives in WHEEL_DELTA units", "[surface-input]")
     REQUIRE(std::get<mouse_wheel_event>(*down).delta == -static_cast<float>(WHEEL_DELTA));
 }
 
+TEST_CASE("The X buttons become back and forward presses", "[surface-input]")
+{
+    // X1이 뒤로, X2가 앞으로다. 수식 키는 wparam의 낮은 낱말이다.
+    const auto back { translate_pointer_message(make_message(WM_XBUTTONDOWN, MAKEWPARAM(MK_XBUTTON1 | MK_CONTROL, XBUTTON1))) };
+    REQUIRE(back.has_value());
+    REQUIRE(std::get<pointer_pressed_event>(*back).button == pointer_button::back);
+    REQUIRE(std::get<pointer_pressed_event>(*back).control);
+    const auto forward { translate_pointer_message(make_message(WM_XBUTTONUP, MAKEWPARAM(0, XBUTTON2))) };
+    REQUIRE(forward.has_value());
+    REQUIRE(std::get<pointer_released_event>(*forward).button == pointer_button::forward);
+    const auto twice { translate_pointer_message(make_message(WM_XBUTTONDBLCLK, MAKEWPARAM(MK_XBUTTON2, XBUTTON2))) };
+    REQUIRE(twice.has_value());
+    REQUIRE(std::get<pointer_pressed_event>(*twice).button == pointer_button::forward);
+    REQUIRE(pointer_button_of(WM_XBUTTONUP, MAKEWPARAM(0, XBUTTON1)) == pointer_button::back);
+    // 가운데 단추는 그대로다.
+    REQUIRE(pointer_button_of(WM_MBUTTONUP) == pointer_button::middle);
+}
+
 TEST_CASE("Unknown messages are left to the window", "[surface-input]")
 {
     REQUIRE(translate_pointer_message(make_message(WM_MOUSELEAVE)).has_value() == false);

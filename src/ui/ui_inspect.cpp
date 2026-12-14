@@ -262,6 +262,10 @@ namespace luil {
                 handles.add(u8"double_click");
             if (element.action(ui_trigger::middle_click) != nullptr)
                 handles.add(u8"middle_click");
+            if (element.action(ui_trigger::back_click) != nullptr)
+                handles.add(u8"back_click");
+            if (element.action(ui_trigger::forward_click) != nullptr)
+                handles.add(u8"forward_click");
             if (element.has_tooltip())
                 handles.add(u8"tooltip");
             if (element.drag() != nullptr)

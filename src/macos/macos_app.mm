@@ -4255,6 +4255,22 @@ namespace {
 
 @end
 
+// 단추 번호 2가 가운데, 3·4가 뒤로·앞으로다 (Windows의 X1·X2와 같은 단추).
+static luil::pointer_button luil_other_mouse_button(NSEvent* event) noexcept
+{
+    switch ([event buttonNumber])
+    {
+    case 2:
+        return luil::pointer_button::middle;
+    case 3:
+        return luil::pointer_button::back;
+    case 4:
+        return luil::pointer_button::forward;
+    default:
+        return luil::pointer_button::none;
+    }
+}
+
 @implementation LuilView {
     BOOL secondaryPress;
 }
@@ -4413,14 +4429,16 @@ namespace {
 
 - (void)otherMouseDown:(NSEvent*)event
 {
-    if (self.owner != nullptr && self.surface != nullptr && [event buttonNumber] == 2)
-        self.owner->mouse_button(*self.surface, event, luil::pointer_button::middle, true);
+    const luil::pointer_button button { luil_other_mouse_button(event) };
+    if (self.owner != nullptr && self.surface != nullptr && button != luil::pointer_button::none)
+        self.owner->mouse_button(*self.surface, event, button, true);
 }
 
 - (void)otherMouseUp:(NSEvent*)event
 {
-    if (self.owner != nullptr && self.surface != nullptr && [event buttonNumber] == 2)
-        self.owner->mouse_button(*self.surface, event, luil::pointer_button::middle, false);
+    const luil::pointer_button button { luil_other_mouse_button(event) };
+    if (self.owner != nullptr && self.surface != nullptr && button != luil::pointer_button::none)
+        self.owner->mouse_button(*self.surface, event, button, false);
 }
 
 - (void)mouseExited:(NSEvent*)event
