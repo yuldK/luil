@@ -48,7 +48,23 @@ namespace luil {
         //  - 흐린 행에도 뜬다. 왜 고를 수 없는지 알려 주는 자리가 바로 여기다.
         //  - 보조 기술은 이 글을 도움말(HelpText)로 읽는다 (`access_info::help`의 규약).
         std::u8string tooltip {};
+        // 이 줄이 항목이 아닐 때 그 역할이다. 비면(기본) `virtual_list_config::row_role`의 항목이다.
+        //  - `header`(묶음 제목)·`group`·`static_text`·`separator`(구분 줄)만 받는다. 다른 값은 비운 것과 같다
+        //    (`virtual_list_item_role`) — 항목의 역할을 바꾸는 자리는 목록의 `row_role`이다.
+        //  - 그 줄은 **항목이 아니다**: 고를 수 없고 키보드·글자 탐색이 건너뛰며(`enabled = false`와 같은 규약),
+        //    누름·두 번 누름·우클릭·끌기·놓기가 없다. 보조 기술은 그 역할로 읽고 "n개 중 m번째"의 수와 자리,
+        //    선택(SelectionItem)에서 뺀다. 흐리게 그리지는 않는다 — 고를 수 없어서가 아니라 항목이 아니어서다.
+        //  - 기본 행(`build_row`가 없거나 nullptr)은 제목을 보조 글 색으로, 구분 줄은 가운데 가로선으로 그린다.
+        //  - 높이는 `height`로 따로 준다. 구분 줄이 행만큼 높을 까닭이 없다.
+        std::optional<access_role> role {};
     };
+
+    // 그 줄이 보조 기술에 서는 역할이다. 받는 역할(`virtual_list_item::role`)이 아니면 `row_role`이다.
+    [[nodiscard]] access_role virtual_list_item_role(const virtual_list_item& item, access_role row_role) noexcept;
+    // 그 줄이 항목인가다 (흐린 항목도 항목이다). 제목·구분 줄은 아니다 — "n개 중 m번째"가 세는 것이 이것이다.
+    [[nodiscard]] bool virtual_list_item_is_entry(const virtual_list_item& item) noexcept;
+    // 그 줄이 고르고 키보드가 설 수 있는 항목인가. 활성(`enabled`)인 항목이다.
+    [[nodiscard]] bool virtual_list_item_selectable(const virtual_list_item& item) noexcept;
 
     // 행 하나를 앱이 짓는다.
     //

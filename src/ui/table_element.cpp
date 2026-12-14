@@ -221,7 +221,8 @@ namespace luil {
                                 column, part_kind::expander);
                     }
                     // 체크 칸이다. 눌러도 초점은 본문에 남는다 — 체크박스가 초점을 가져가면 그 뒤의 ↓가 표의 것이 아니다.
-                    if (config.check_column.empty() == false && info.key == config.check_column && config.check_state_of != nullptr)
+                    //  - 항목이 아닌 줄(`virtual_list_item::role`)에는 서지 않는다.
+                    if (config.check_column.empty() == false && info.key == config.check_column && config.check_state_of != nullptr && virtual_list_item_is_entry(item))
                     {
                         const check_state state { config.check_state_of(item, index) };
                         check_config check {};
@@ -913,7 +914,7 @@ namespace luil {
         if (event.key == key_code::space && config_.check_column.empty() == false && config_.toggle_check != nullptr)
         {
             const std::optional<std::size_t>& cursor { body_->cursor() };
-            if (cursor.has_value() == false || *cursor >= body_->model().size() || body_->model()[*cursor].enabled == false)
+            if (cursor.has_value() == false || *cursor >= body_->model().size() || virtual_list_item_selectable(body_->model()[*cursor]) == false)
                 return std::vector<input_action> {};
             return std::vector<input_action> { config_.toggle_check(body_->model()[*cursor].key) };
         }
@@ -961,7 +962,7 @@ namespace luil {
         if (config_.begin_edit == nullptr)
             return std::nullopt;
         const std::optional<std::size_t>& cursor { body_->cursor() };
-        if (cursor.has_value() == false || *cursor >= body_->model().size() || body_->model()[*cursor].enabled == false)
+        if (cursor.has_value() == false || *cursor >= body_->model().size() || virtual_list_item_selectable(body_->model()[*cursor]) == false)
             return std::nullopt;
         // 셀 커서가 있으면 그 열, 없으면 첫 편집 가능 열이다.
         std::optional<std::size_t> column { column_index(config_.cell_column) };

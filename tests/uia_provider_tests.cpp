@@ -4252,3 +4252,45 @@ TEST_CASE("Menu items expose mixed checks, accelerator keys, details and caption
     header->Release();
     root->Release();
 }
+
+TEST_CASE("A list header row reads as a header with no selection and no place in the set", "[win32][uia][virtual][item-role]")
+{
+    luil::virtual_list_config config {};
+    config.owner = u8"groups";
+    config.row_height = 20.0f;
+    config.items = { { u8"recent", u8"Recent" }, { u8"a", u8"a" }, { u8"rule", u8"" }, { u8"b", u8"b" } };
+    config.items[0].role = luil::access_role::header;
+    config.items[2].role = luil::access_role::separator;
+    config.select = [](const std::u8string& key) { return luil::make_app_action(long_list_intent { u8"select", key }); };
+    fake_uia_host host {};
+    host.tree = std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::make_unique<luil::virtual_list_element>(std::move(config)), { 0.0f, 0.0f, 200.0f, 200.0f }, 1.0f));
+    auto* const root { new luil::win32::uia_root_provider { host } };
+    auto* const header { root->make_element_provider(luil::virtual_list_row_id(u8"groups", u8"recent")) };
+    auto* const rule { root->make_element_provider(luil::virtual_list_row_id(u8"groups", u8"rule")) };
+    auto* const b { root->make_element_provider(luil::virtual_list_row_id(u8"groups", u8"b")) };
+
+    REQUIRE(read_int_property(*header, UIA_ControlTypePropertyId) == UIA_HeaderControlTypeId);
+    REQUIRE(read_text_property(*header, UIA_NamePropertyId) == L"Recent");
+    REQUIRE_FALSE(serves_pattern(*header, UIA_SelectionItemPatternId));
+    REQUIRE_FALSE(serves_pattern(*header, UIA_InvokePatternId));
+    VARIANT position {};
+    REQUIRE(header->GetPropertyValue(UIA_PositionInSetPropertyId, &position) == S_OK);
+    REQUIRE(position.vt == VT_EMPTY);
+    VARIANT size {};
+    REQUIRE(header->GetPropertyValue(UIA_SizeOfSetPropertyId, &size) == S_OK);
+    REQUIRE(size.vt == VT_EMPTY);
+
+    REQUIRE(read_int_property(*rule, UIA_ControlTypePropertyId) == UIA_SeparatorControlTypeId);
+    REQUIRE_FALSE(serves_pattern(*rule, UIA_SelectionItemPatternId));
+
+    // 항목은 항목만 센다 — 넷 중 넷째가 아니라 둘 중 둘째다.
+    REQUIRE(read_int_property(*b, UIA_ControlTypePropertyId) == UIA_ListItemControlTypeId);
+    REQUIRE(serves_pattern(*b, UIA_SelectionItemPatternId));
+    REQUIRE(read_int_property(*b, UIA_PositionInSetPropertyId) == 2);
+    REQUIRE(read_int_property(*b, UIA_SizeOfSetPropertyId) == 2);
+
+    b->Release();
+    rule->Release();
+    header->Release();
+    root->Release();
+}
