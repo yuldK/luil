@@ -194,6 +194,12 @@ sidebar.resize_finish = split.finish;
 
 포인터를 놓거나 캡처를 잃어 끌기가 끝나면 그때까지의 폭을 한 번 저장한다. 키보드 조절은 각 키의 변화량 직후에 끝을 알린다.
 
+### 두 번 눌러 되돌리기와 키 한 칸
+
+`split_handle_config::reset`을 주면 손잡이를 움직이지 않고 두 번 누를 때 기본 폭으로 되돌리라는 메시지가 한 번 나간다. 손잡이는 끌기 대상이라 뗌이 클릭이 아니지만, 컨트롤러가 두 번 누르기 거리(`double_click_distance`) 안에서 뗀 손잡이 누름 둘이 두 번 누르기 시간 안에 이어지면 손잡이의 두 번 누르기 액션을 낸다 — OS의 두 번 누르기 시간·거리를 그대로 따른다. `finish`는 지금처럼 누름마다 나가고, 되돌리기는 둘째 `finish` 뒤에 붙는다. 그 거리를 넘어 움직였다 돌아온 누름은 짝이 되지 않는다. 초점이 선 손잡이의 Enter·Space도 `reset`이다. Home·End는 "끝"이라 지금처럼 흐른다.
+
+화살표와 Page 키가 옮기는 거리는 `key_step`·`key_page_step`으로 정한다 (0 이하·무한이면 `split_handle_key_step` 8·`split_handle_key_page_step` 64).
+
 ## 조합 패턴
 
 - 고정 sidebar와 유연 content: 가로 stack에 고정 `length`와 `add_flexible`
@@ -218,4 +224,4 @@ sidebar.resize_finish = split.finish;
 
 ## 검증 지침
 
-[stack_element_tests.cpp](../tests/stack_element_tests.cpp)는 고정 및 유연 길이, minimum, 정렬, 교차축, gap, visibility를 검증한다. [content_layout_tests.cpp](../tests/content_layout_tests.cpp)는 label·버튼·체크·글리프의 원하는 크기(배율과 스타일 글자 크기 포함), stack의 맞춤 항목과 상한·재분배, 맞춤과 상한이 없는 stack의 기존 결과, 폼 grid의 라벨 열·칸 정렬·걸친 자식·모자란 줄, layer의 자리와 위쪽 hit을 고정 폭 측정기로 확인한다. [strip_element_tests.cpp](../tests/strip_element_tests.cpp)와 [wrap_element_tests.cpp](../tests/wrap_element_tests.cpp)는 clamp, reveal, 열 수, 높이, overflow를 확인한다.
+[stack_element_tests.cpp](../tests/stack_element_tests.cpp)는 고정 및 유연 길이, minimum, 정렬, 교차축, gap, visibility를 검증한다. [content_layout_tests.cpp](../tests/content_layout_tests.cpp)는 label·버튼·체크·글리프의 원하는 크기(배율과 스타일 글자 크기 포함), stack의 맞춤 항목과 상한·재분배, 맞춤과 상한이 없는 stack의 기존 결과, 폼 grid의 라벨 열·칸 정렬·걸친 자식·모자란 줄, layer의 자리와 위쪽 hit을 고정 폭 측정기로 확인한다. [split_handle_element_tests.cpp](../tests/split_handle_element_tests.cpp)는 두 번 눌러 되돌리기(끝 알림과의 순서, 움직인 누름·늦은 누름·비운 설정), Enter의 되돌리기, 키 한 칸 설정과 대체값을 확인한다. [strip_element_tests.cpp](../tests/strip_element_tests.cpp)와 [wrap_element_tests.cpp](../tests/wrap_element_tests.cpp)는 clamp, reveal, 열 수, 높이, overflow를 확인한다.

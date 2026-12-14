@@ -756,6 +756,8 @@ namespace luil {
         // 마우스·펜이 쥔 손잡이 끌기가 끝난다 (뗌·취소·입력 큐 유실). 손잡이의 `on_release`다. 끝 상태를 지우기 전에
         // 부른다 — 누른 표면으로 손잡이를 찾는다.
         [[nodiscard]] std::vector<input_action> end_pointer_drag(float x, float y, drag_velocity velocity, modifier_keys modifiers) const;
+        // 마우스·펜 손잡이 끌기의 뗌이 손잡이의 두 번 누르기를 이루면 그 액션이다. 짝 상태(`last_click_*`)를 갱신한다.
+        [[nodiscard]] std::vector<input_action> pointer_drag_double_click(const pointer_released_event& event);
         // 보기에 보낸 이동 하나와 그 시각의 자리를 경계 기록에 더한다.
         static void record_view_pan(view_edge_track& edge, zoom_point delta, std::chrono::steady_clock::time_point time, float x, float y);
         // 접촉이 끝났다. 경계 쓸기의 기준을 넘었으면 보기의 메시지를 돌려준다.
@@ -997,6 +999,9 @@ namespace luil {
         float pointer_drag_y_ { 0.0f };
         // 마지막으로 보낸 위치의 수식 키다. 다음 `on_move`의 앞 문맥과 취소의 `on_release`가 쓴다.
         modifier_keys pointer_drag_modifiers_ {};
+        // 마우스·펜 손잡이 끌기가 누른 자리에서 두 번 누르기 거리(`double_click_distance`)를 넘어 움직였다. 넘지 않고 뗀
+        // 누름 둘은 손잡이의 두 번 누르기(`ui_trigger::double_click`)다.
+        bool pointer_drag_wandered_ { false };
         // 시작 거리를 둔 끌기 손잡이(`pointer_drag_target::start_distance`)를 마우스·펜으로 눌렀고 아직 그 거리를
         // 넘지 않았다. 대상은 `pressed_id_`다. 그 사이는 보통 누름이라 떼면 클릭이다. `clear_press`가 함께 지운다.
         bool pointer_drag_pending_ { false };
