@@ -11,6 +11,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <unordered_set>
 #include <vector>
 
 namespace luil {
@@ -109,6 +110,25 @@ namespace luil {
     //  - 창 밖의 고른 행을 고름에서 빼면 그 행은 tree에서 빠질 뿐 "골라지지 않음"으로 바뀌지 않는다. 그래서
     //    그 행의 빠짐 알림(`ElementRemovedFromSelection`)은 나지 않는다.
     inline constexpr std::size_t virtual_list_offscreen_selection_limit { 64 };
+
+    // 큰 다중 선택을 묻는 값이다 (`virtual_list_config::selection_view`, virtual-list-design.md의 "큰 선택").
+    //  - `selection` vector는 frame마다 키 전체로 찾기 표를 새로 짓는다. 십만 줄을 모두 고르면 그것이 frame 비용이 된다.
+    //    이 값은 앱이 이미 쥔 구조(키 집합, "모두 고름에서 빠진 키")에 묻기만 한다.
+    struct virtual_list_selection_view
+    {
+        // 그 키의 항목을 골랐는가. 행을 지을 때와 보조 기술이 항목을 물을 때마다 부르므로 O(1)이어야 한다.
+        //  - 게시된 tree는 여러 thread가 읽는다. 불변인 상태(공유 포인터로 쥔 집합)에서만 답한다.
+        std::function<bool(const std::u8string& key)> contains {};
+        // 고른 항목의 수다. 0이면 아무것도 묻지 않는다. 창 밖에서 고른 행을 그만큼 찾으면 훑기를 멈춘다.
+        //  - 실제보다 크면 훑기가 덜 일찍 멈출 뿐이다. 작으면 창 밖의 고른 행을 덜 짓는다.
+        std::size_t count { 0 };
+    };
+
+    // 키 집합 하나로 답하는 선택이다. `count`는 집합의 크기다.
+    [[nodiscard]] virtual_list_selection_view virtual_list_selection_of(std::shared_ptr<const std::unordered_set<std::u8string>> keys);
+    // "모두 고름"에서 `excluded`의 키를 뺀 선택이다. `total`은 모델에서 고를 수 있는 항목 수다 (`count`는 그 차다).
+    //  - Ctrl+A가 모델 크기와 무관한 상태로 남는다. 앱은 빼는 키만 모은다.
+    [[nodiscard]] virtual_list_selection_view virtual_list_selection_all_except(std::shared_ptr<const std::unordered_set<std::u8string>> excluded, std::size_t total);
 
     // 커서를 창 안으로 들이는 자리다 (`virtual_list_config::reveal`).
     enum class virtual_list_reveal
@@ -288,6 +308,12 @@ namespace luil {
         float minimum_column_width { 0.0f };
         // 키보드가 커서를 창 밖으로 옮겼을 때 들이는 자리다. `center`는 커서 항목을 창 가운데로 들인다.
         virtual_list_reveal reveal { virtual_list_reveal::nearest };
+        // 큰 다중 선택이다 (`multiple_selection`일 때만 읽는다). 있으면 `selection` 대신 이것에 묻는다.
+        //  - 행을 지을 때 모델 전체를 훑지 않는다. 창 밖의 고른 행은 창에서 바깥으로 훑어 가까운 것부터 찾고
+        //    `virtual_list_offscreen_selection_limit`개나 `count`에 닿으면 멈춘다. 모두 고른 목록의 frame 비용이 고르지 않은
+        //    목록과 같은 자릿수다.
+        //  - `selected`(단일 키)는 지금처럼 함께 고른 것으로 본다.
+        std::optional<virtual_list_selection_view> selection_view {};
     };
 
     // 이 설정이 내용 폭 `width`(논리 픽셀)에서 쓰는 열 수다. 격자 모드가 아니면 1이다.
@@ -466,7 +492,14 @@ namespace luil {
         // 격자의 화살표·Page·Home/End가 커서를 옮길 자리다. 옮길 수 없으면 빈 값이다.
         [[nodiscard]] std::optional<std::size_t> grid_step_target(value_step step, bool sideways) const noexcept;
 
+        // 그 항목을 골랐는가 (`selected`, `selection`·`selection_view`). 비활성·제목 줄은 아니다.
+        [[nodiscard]] bool chosen(const virtual_list_item& item) const;
+        // 고른 항목 수의 상한이다. 0이면 고른 것이 없다.
+        [[nodiscard]] std::size_t chosen_count() const noexcept;
+
         virtual_list_config config_ {};
+        // `selection` vector의 찾기 표다 (`selection_view`가 없을 때). element마다 한 번 짓는다.
+        std::unordered_set<std::u8string_view> selection_keys_ {};
         scroll_area_element* area_ { nullptr };
         ui_element* lane_ { nullptr };
         float content_height_ { 0.0f };

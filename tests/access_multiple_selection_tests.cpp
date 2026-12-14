@@ -12,6 +12,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <unordered_set>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -340,4 +341,97 @@ TEST_CASE("Many selection changes at once invalidate the selection", "[ui][acces
     REQUIRE(changes.size() == 1u);
     REQUIRE(changes[0].kind == luil::access_change_kind::selection_invalidated);
     REQUIRE(changes[0].id == luil::ui_element_id { luil::ui_element_kind::virtual_list, u8"files" });
+}
+
+TEST_CASE("Selecting all of a large list through a selection view costs about the same as selecting nothing", "[ui][accessibility][multi-select][large-selection]")
+{
+    // 10만 줄(20px) 목록의 창은 400px(20줄)이다.
+    constexpr std::size_t total { 100000 };
+    auto model { std::make_shared<std::vector<luil::virtual_list_item>>() };
+    model->reserve(total);
+    for (std::size_t index = 0; index < total; ++index)
+    {
+        const std::string digits { std::to_string(index) };
+        const std::u8string key { u8"k" + std::u8string { digits.begin(), digits.end() } };
+        model->push_back({ key, key });
+    }
+    const std::shared_ptr<const std::vector<luil::virtual_list_item>> shared { model };
+    const auto key_of = [](const std::size_t index) {
+        const std::string digits { std::to_string(index) };
+        return u8"k" + std::u8string { digits.begin(), digits.end() };
+    };
+    // 묻는 횟수를 세는 view다.
+    const auto counted = [](luil::virtual_list_selection_view view, const std::shared_ptr<std::size_t>& calls) {
+        view.contains = [inner = std::move(view.contains), calls](const std::u8string& key) {
+            ++*calls;
+            return inner(key);
+        };
+        return view;
+    };
+    const auto make = [&shared](std::optional<luil::virtual_list_selection_view> view, const float scroll) {
+        luil::virtual_list_config config {};
+        config.owner = u8"files";
+        config.row_height = 20.0f;
+        config.shared_items = shared;
+        config.multiple_selection = true;
+        config.selection_view = std::move(view);
+        config.scroll_offset = scroll;
+        config.scroll = [](const float) { return luil::input_action {}; };
+        config.pick = [](const std::u8string& key, const luil::ui_action_context&) { return luil::make_app_action(pick_intent { key }); };
+        return luil::make_arranged_tree(std::make_unique<luil::virtual_list_element>(std::move(config)), { 0.0f, 0.0f, 200.0f, 400.0f }, 1.0f);
+    };
+    const auto list_of = [](const luil::ui_tree& tree) -> const luil::virtual_list_element& {
+        return static_cast<const luil::virtual_list_element&>(*tree.find({ luil::ui_element_kind::virtual_list, u8"files" }));
+    };
+
+    SECTION("모두 고름은 창 곁에서 상한을 채우고 멈춘다")
+    {
+        // k50010만 뺀 모두 고름이다. 가운데로 흘려 위아래 모두 창 밖이 있다.
+        auto excluded { std::make_shared<std::unordered_set<std::u8string>>() };
+        excluded->insert(key_of(50010));
+        const auto calls { std::make_shared<std::size_t>(0u) };
+        const luil::ui_tree tree { make(counted(luil::virtual_list_selection_all_except(excluded, total), calls), 50000.0f * 20.0f) };
+        // 창의 20여 줄과 창 밖 상한(64)만큼 묻는다. 모델 크기(10만)와 무관하다.
+        REQUIRE(*calls <= 3u * (25u + luil::virtual_list_offscreen_selection_limit));
+
+        // 선택 읽기는 창(과 앞뒤 여유 줄) 안의 고른 행과 창 밖의 가까운 64줄이다. 뺀 키는 골라지지 않았다.
+        std::vector<std::u8string> keys {};
+        for (const luil::ui_element* const item : luil::access_selected_items(list_of(tree)))
+            keys.push_back(item->id().owner.substr(item->id().owner.find(u8'\u001f') + 1u));
+        REQUIRE(keys.size() >= 20u + luil::virtual_list_offscreen_selection_limit - 2u);
+        REQUIRE(keys.size() <= 30u + luil::virtual_list_offscreen_selection_limit);
+        REQUIRE(std::find(keys.begin(), keys.end(), key_of(50010)) == keys.end());
+        REQUIRE(std::find(keys.begin(), keys.end(), key_of(49999)) != keys.end());
+        REQUIRE(std::find(keys.begin(), keys.end(), key_of(50030)) != keys.end());
+
+        // 모델이 답하는 선택 읽기(UIA GetSelection)는 고른 것 전부다. 질의마다 한 번 묻는다.
+        *calls = 0u;
+        const std::vector<std::size_t> indices { list_of(tree).access_selected_indices() };
+        REQUIRE(indices.size() == total - 1u);
+        REQUIRE(*calls == total);
+        // 항목 물음도 그 키 하나만 묻는다 (선택 크기를 훑지 않는다).
+        *calls = 0u;
+        REQUIRE(list_of(tree).access_item_probe(99999u)->accessibility().selected == true);
+        REQUIRE(list_of(tree).access_item_probe(50010u)->accessibility().selected == false);
+        REQUIRE(*calls <= 2u);
+    }
+
+    SECTION("고른 것이 없으면 묻지 않는다")
+    {
+        const auto calls { std::make_shared<std::size_t>(0u) };
+        const luil::ui_tree tree { make(counted(luil::virtual_list_selection_of(std::make_shared<std::unordered_set<std::u8string>>()), calls), 0.0f) };
+        REQUIRE(*calls == 0u);
+        REQUIRE(luil::access_selected_items(list_of(tree)).empty());
+        REQUIRE(list_of(tree).access_selected_indices().empty());
+    }
+
+    SECTION("멀리 하나만 고른 선택도 창 밖 행으로 지어진다")
+    {
+        auto keys { std::make_shared<std::unordered_set<std::u8string>>() };
+        keys->insert(key_of(99990));
+        const luil::ui_tree tree { make(luil::virtual_list_selection_of(keys), 0.0f) };
+        const std::vector<const luil::ui_element*> read { luil::access_selected_items(list_of(tree)) };
+        REQUIRE(read.size() == 1u);
+        REQUIRE(read.front()->id() == luil::virtual_list_row_id(u8"files", key_of(99990)));
+    }
 }
