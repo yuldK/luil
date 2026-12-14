@@ -518,18 +518,20 @@ namespace luil {
         // 목록이 Tab의 자리다 — 안의 행이 아니다.
         // `tab_stop`의 기본값("누를 수 있으면 자리")은 여기서 답이 될 수 없다.
         // 목록에는 누를 것이 없고, 누를 수 있는 행은 tree에서 나고 사라진다.
-        set_tab_stop(moves_cursor() || config_.activate != nullptr);
+        set_tab_stop(moves_cursor() || config_.activate != nullptr || config_.activate_with != nullptr);
 
         // Space·Enter가 커서 행을 실행한다.
         //
         // controller는 초점을 가진 element의 `left_click`을 그 두 키로 실행한다
         // (`process_activation_key`). 그래서 이 액션은 **키보드의 문**이고,
         // 포인터로는 닿지 않는다 — `hit_test`가 목록 자신을 답하지 않는다.
-        if (config_.activate != nullptr)
-            set_action(ui_trigger::left_click, [this](const ui_action_context&) -> std::vector<input_action> {
+        //  - `activate_with`가 있으면 그 문맥(어느 키였는지 — Enter·Space·보조 기술)까지 넘긴다.
+        if (config_.activate != nullptr || config_.activate_with != nullptr)
+            set_action(ui_trigger::left_click, [this](const ui_action_context& context) -> std::vector<input_action> {
                 if (cursor_.has_value() == false || *cursor_ >= model().size() || model()[*cursor_].enabled == false)
                     return {};
-                return { config_.activate(model()[*cursor_].key) };
+                const std::u8string& key { model()[*cursor_].key };
+                return { config_.activate_with != nullptr ? config_.activate_with(key, context) : config_.activate(key) };
             });
 
         // Ctrl+A와 Ctrl+Space다. 둘 다 **목록의 키**라 초점이 행 안의 부품에 있어도 그 부품이 쓰지 않으면
@@ -942,6 +944,11 @@ namespace luil {
         if (config_.double_click != nullptr && item.enabled)
             row->set_action(ui_trigger::double_click, [key = item.key, double_click = config_.double_click](const ui_action_context&) -> std::vector<input_action> {
                 return { double_click(key) };
+            });
+        // 가운데 누름은 그 행의 키로 앱에 간다. 고르기·커서·초점은 건드리지 않는다 (가운데 버튼의 규약).
+        if (config_.middle_click != nullptr && item.enabled)
+            row->set_action(ui_trigger::middle_click, [key = item.key, middle_click = config_.middle_click](const ui_action_context&) -> std::vector<input_action> {
+                return { middle_click(key) };
             });
         // 우클릭은 그 행의 키와 문맥으로 앱에 간다. 누름과 같은 까닭으로 factory를 값으로 담는다.
         if (config_.context_menu != nullptr && item.enabled)

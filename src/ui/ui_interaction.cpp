@@ -3700,7 +3700,7 @@ namespace luil {
                     if (element->enabled() == false || element->action(ui_trigger::right_click) == nullptr)
                         continue;
                     const rect_f box { element->bounds() };
-                    return run_trigger(*element, ui_trigger::right_click, box.x + box.width / 2.0f, box.y + box.height / 2.0f, modifiers_of(event));
+                    return run_trigger(*element, ui_trigger::right_click, box.x + box.width / 2.0f, box.y + box.height / 2.0f, modifiers_of(event), action_origin::keyboard);
                 }
         }
 
@@ -3821,7 +3821,7 @@ namespace luil {
         const rect_f box { button->bounds() };
         if (policy_ != nullptr)
             policy_->on_click(*button);
-        return run_trigger(*button, ui_trigger::left_click, box.x + box.width / 2.0f, box.y + box.height / 2.0f, modifiers_of(event));
+        return run_trigger(*button, ui_trigger::left_click, box.x + box.width / 2.0f, box.y + box.height / 2.0f, modifiers_of(event), action_origin::keyboard_enter);
     }
 
     std::optional<std::vector<input_action>> interaction_controller::process_dismiss_key(const key_pressed_event& event)
@@ -3841,7 +3841,7 @@ namespace luil {
 
         // 좌표는 가둠의 한가운데다 (포인터가 관여하지 않았다 — Space와 같은 규칙).
         const rect_f box { trap->bounds() };
-        return (*dismiss)(ui_action_context { trap->id(), box.x + box.width / 2.0f, box.y + box.height / 2.0f });
+        return (*dismiss)(action_context(trap->id(), box.x + box.width / 2.0f, box.y + box.height / 2.0f, {}, action_origin::keyboard));
     }
 
     const menu_element* interaction_controller::hovered_menu() const noexcept
@@ -3997,7 +3997,7 @@ namespace luil {
             if (item == nullptr || item->enabled() == false)
                 return std::vector<input_action> {};
             const rect_f box { item->bounds() };
-            return run_trigger(*item, ui_trigger::left_click, box.x + box.width / 2.0f, box.y + box.height / 2.0f, modifiers_of(event));
+            return run_trigger(*item, ui_trigger::left_click, box.x + box.width / 2.0f, box.y + box.height / 2.0f, modifiers_of(event), action_origin::keyboard_enter);
         }
         case key_code::escape:
             return policy_ != nullptr ? policy_->close_menu() : std::vector<input_action> {};
@@ -4047,7 +4047,7 @@ namespace luil {
         if (item == nullptr || item->enabled() == false)
             return std::vector<input_action> {};
         const rect_f box { item->bounds() };
-        return run_trigger(*item, ui_trigger::left_click, box.x + box.width / 2.0f, box.y + box.height / 2.0f, modifiers_of(event));
+        return run_trigger(*item, ui_trigger::left_click, box.x + box.width / 2.0f, box.y + box.height / 2.0f, modifiers_of(event), action_origin::keyboard);
     }
 
     interaction_controller::menu_bar_location interaction_controller::key_menu_bar(const std::u8string& surface) const
@@ -4099,12 +4099,12 @@ namespace luil {
         return result;
     }
 
-    std::vector<input_action> interaction_controller::run_trigger(const ui_element& element, const ui_trigger trigger, const float x, const float y, const modifier_keys modifiers)
+    std::vector<input_action> interaction_controller::run_trigger(const ui_element& element, const ui_trigger trigger, const float x, const float y, const modifier_keys modifiers, const action_origin origin)
     {
         const ui_action* const action { element.action(trigger) };
         if (action == nullptr)
             return {};
-        return (*action)(action_context(element.id(), x, y, modifiers));
+        return (*action)(action_context(element.id(), x, y, modifiers, origin));
     }
 
     std::shared_ptr<const ui_tree> interaction_controller::open_press_tree(const pointer_pressed_event& event, const ui_element& hit) const
@@ -4151,9 +4151,13 @@ namespace luil {
         return run_trigger(pressed != nullptr ? *pressed : hit, ui_trigger::left_click, x, y, modifiers);
     }
 
-    ui_action_context interaction_controller::action_context(const ui_element_id& element, const float x, const float y, const modifier_keys modifiers)
+    ui_action_context interaction_controller::action_context(const ui_element_id& element, const float x, const float y, const modifier_keys modifiers, const action_origin origin) const
     {
-        return ui_action_context { element, x, y, modifiers.control, modifiers.shift, modifiers.alt };
+        ui_action_context context { element, x, y, modifiers.control, modifiers.shift, modifiers.alt };
+        context.origin = origin;
+        context.focused = snapshot_.focused;
+        context.focused_surface = snapshot_.focused_surface;
+        return context;
     }
 
     void interaction_controller::dismiss_tooltip() noexcept
@@ -4405,7 +4409,9 @@ namespace luil {
         const rect_f box { element->bounds() };
         if (policy_ != nullptr)
             policy_->on_click(*element);
-        return run_trigger(*element, ui_trigger::left_click, box.x + box.width / 2.0f, box.y + box.height / 2.0f, modifiers_of(event));
+        // 두 키는 같은 액션을 부르지만 문맥이 어느 키였는지 싣는다 (Enter는 열기, Space는 체크처럼 가르는 요소).
+        return run_trigger(*element, ui_trigger::left_click, box.x + box.width / 2.0f, box.y + box.height / 2.0f, modifiers_of(event),
+            space ? action_origin::keyboard_space : action_origin::keyboard_enter);
     }
 
     std::vector<input_action> interaction_controller::process_access_focus(const access_focus_event& event)
