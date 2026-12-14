@@ -4666,6 +4666,20 @@ TEST_CASE("F6 cycles focus regions when region keys are on", "[ui][interaction][
         REQUIRE(controller.snapshot().focused == button(u8"m2"));
     }
 
+    SECTION("첫 자리가 안쪽 영역에 있어도 바깥 영역은 제 자리로 돌아간다")
+    {
+        auto outer { make_region(u8"outer", 0.0f) };
+        auto inner { make_region(u8"inner", 0.0f) };
+        inner->add(make_stop(u8"i1", 0.0f));
+        outer->add(std::move(inner));
+        outer->add(make_stop(u8"o1", 20.0f));
+        const luil::ui_tree tree { std::move(outer) };
+        REQUIRE(tree.focus_order() == std::vector { button(u8"i1"), button(u8"o1") });
+        REQUIRE(tree.next_focus_region({}, true) == button(u8"o1"));
+        REQUIRE(tree.next_focus_region(button(u8"o1"), true) == button(u8"i1"));
+        REQUIRE(tree.next_focus_region(button(u8"i1"), false) == button(u8"o1"));
+    }
+
     SECTION("Ctrl+F6과 돌 영역이 없는 tree는 앱으로 흐른다")
     {
         controller.set_tree(build(false, false));

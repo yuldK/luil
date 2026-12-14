@@ -244,11 +244,12 @@ namespace luil {
     private:
         // `in_leaf`는 접근 잎(`ui_element::access_leaf`) 아래다 — 색인에는 서되 접근 형제 줄에는 서지 않는다.
         void index_element(const ui_element& element, const ui_element* scroll_container, const ui_element* access_parent, bool visible_path, bool in_leaf = false);
-        static void collect_focus_stops(const ui_element& element, std::vector<ui_element_id>& order);
+        // F6 진입점을 고를 때만 영역을 넘긴다. 중첩된 영역의 자리는 그 영역이 직접 센다.
+        static void collect_focus_stops(const ui_element& element, std::vector<ui_element_id>& order, const ui_element* region = nullptr);
         // 묶음의 항목들이다 (그리기 순서). 안에 든 다른 묶음은 접힌다.
-        static void collect_group_members(const ui_element& group, std::vector<ui_element_id>& members);
+        static void collect_group_members(const ui_element& group, std::vector<ui_element_id>& members, const ui_element* region = nullptr);
         // 묶음에 들어올 때 서는 자리다. 항목이 하나도 없으면 nullopt다.
-        [[nodiscard]] static std::optional<ui_element_id> group_entry(const ui_element& group);
+        [[nodiscard]] static std::optional<ui_element_id> group_entry(const ui_element& group, const ui_element* region = nullptr);
         // 그 id를 감싸는 가장 안쪽 묶음이다.
         // nullopt는 "찾지 못했다", 값이 nullptr이면 "찾았으나 묶음 밖"이다.
         [[nodiscard]] static std::optional<const ui_element*> find_focus_group(const ui_element& element, const ui_element_id& id, const ui_element* group);

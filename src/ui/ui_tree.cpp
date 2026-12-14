@@ -319,8 +319,10 @@ namespace luil {
         // 설 자리가 없는 영역(비었거나 전부 비활성)은 순환에서 빠진다.
         std::vector<std::pair<const ui_element*, ui_element_id>> stops {};
         for (const ui_element* const region : regions)
-            if (const std::optional<ui_element_id> entry { group_entry(*region) }; entry.has_value())
+        {
+            if (const std::optional<ui_element_id> entry { group_entry(*region, region) }; entry.has_value())
                 stops.emplace_back(region, *entry);
+        }
         if (stops.empty())
             return std::nullopt;
         // pre-order에서 뒤에 오는 것이 안쪽이라 마지막으로 담은 영역이 가장 안쪽이다.
@@ -473,24 +475,24 @@ namespace luil {
         return false;
     }
 
-    void ui_tree::collect_focus_stops(const ui_element& element, std::vector<ui_element_id>& order)
+    void ui_tree::collect_focus_stops(const ui_element& element, std::vector<ui_element_id>& order, const ui_element* const region)
     {
         // 보이지 않는 가지는 그 안까지 통째로 건너뛴다.
         // 색인(index_)은 보이지 않는 자식도 담으므로 여기서는 tree를 직접 걷는다.
-        if (element.visible() == false)
+        if (element.visible() == false || (region != nullptr && element.focus_region()))
             return;
         // 묶음은 자리 하나로 접고 그 안으로 내려가지 않는다.
         // 중첩된 묶음도 같은 규칙으로 접히므로 훑기는 이 함수 하나다.
         if (element.focus_group() != focus_axis::none)
         {
-            if (const std::optional<ui_element_id> entry { group_entry(element) }; entry.has_value())
+            if (const std::optional<ui_element_id> entry { group_entry(element, region) }; entry.has_value())
                 order.push_back(*entry);
             return;
         }
         if (element.focusable())
             order.push_back(element.id());
         for (const std::unique_ptr<ui_element>& child : element.children())
-            collect_focus_stops(*child, order);
+            collect_focus_stops(*child, order, region);
     }
 
     focus_group_scope ui_tree::focus_group_of(const ui_element_id& id) const
@@ -539,17 +541,20 @@ namespace luil {
         return std::nullopt;
     }
 
-    void ui_tree::collect_group_members(const ui_element& group, std::vector<ui_element_id>& members)
+    void ui_tree::collect_group_members(const ui_element& group, std::vector<ui_element_id>& members, const ui_element* const region)
     {
         // 묶음 자신은 접지 않고 자식부터 훑는다.
         for (const std::unique_ptr<ui_element>& child : group.children())
-            collect_focus_stops(*child, members);
+            collect_focus_stops(*child, members, region);
     }
 
-    std::optional<ui_element_id> ui_tree::group_entry(const ui_element& group)
+    std::optional<ui_element_id> ui_tree::group_entry(const ui_element& group, const ui_element* const region)
     {
         std::vector<ui_element_id> members {};
-        collect_group_members(group, members);
+        // 가상 목록처럼 영역 자신이 Tab 자리일 수 있다. 가둠·묶음은 Tab처럼 자식부터 센다.
+        if (&group == region && group.focus_trap() == false && group.focus_group() == focus_axis::none && group.focusable())
+            members.push_back(group.id());
+        collect_group_members(group, members, region);
         if (members.empty())
             return std::nullopt;
         // 앱이 이름 붙인 항목(통상 "선택된 것")이 지금 초점을 받을 수 있으면 그것이다.
