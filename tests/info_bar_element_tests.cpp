@@ -1,15 +1,18 @@
 #include "luil/ui/info_bar_element.h"
 
+#include "luil/ui/accessibility.h"
 #include "luil/ui/app_message.h"
 #include "luil/ui/dialog_elements.h"
 #include "luil/ui/text_block.h"
 #include "luil/ui/ui_element.h"
+#include "luil/ui/ui_interaction.h"
 #include "luil/ui/ui_tree.h"
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstddef>
 #include <limits>
@@ -17,6 +20,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace {
@@ -432,4 +436,47 @@ TEST_CASE("The buttons of an info bar read as buttons named by the action label 
     config.close_tooltip = u8"Dismiss";
     const luil::info_bar_element named { config };
     REQUIRE(child_of(named, close_id).accessibility().name == u8"Dismiss");
+}
+
+TEST_CASE("A disabled info bar action keeps its place and its tooltip but does nothing", "[ui][info-bar][action-enabled]")
+{
+    luil::info_bar_config config { actionable() };
+    config.action_tooltip = u8"Sign in to retry";
+    REQUIRE(config.action_enabled);
+    luil::info_bar_config disabled { config };
+    disabled.action_enabled = false;
+
+    const std::shared_ptr<const luil::ui_tree> on { std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::make_unique<luil::info_bar_element>(config), { 0.0f, 0.0f, 400.0f, 60.0f }, 1.0f)) };
+    const std::shared_ptr<const luil::ui_tree> off { std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::make_unique<luil::info_bar_element>(disabled), { 0.0f, 0.0f, 400.0f, 60.0f }, 1.0f)) };
+    const luil::ui_element& action { *off->find(action_id) };
+
+    // 배치는 같다 — 꺼진 단추도 자리를 지킨다.
+    REQUIRE(action.bounds() == on->find(action_id)->bounds());
+    // 꺼진 모양, Tab 밖, 접근 비활성(요소의 `enabled`), 도움말은 그대로다.
+    REQUIRE(action.enabled() == false);
+    REQUIRE(action.focusable() == false);
+    REQUIRE(off->focus_order() == std::vector<luil::ui_element_id> { close_id });
+    REQUIRE(luil::access_info_of(action).help == u8"Sign in to retry");
+    REQUIRE(action.tooltip() == u8"Sign in to retry");
+
+    // hover는 단추에 닿아 tooltip이 서지만, 누름은 메시지를 내지 않는다.
+    const luil::rect_f box { action.bounds() };
+    const float x { box.x + box.width / 2.0f };
+    const float y { box.y + box.height / 2.0f };
+    REQUIRE(off->hit_test(x, y)->id() == action_id);
+    const auto press = [&](const std::shared_ptr<const luil::ui_tree>& tree) {
+        luil::interaction_controller controller {};
+        controller.set_tree(tree);
+        const auto time = std::chrono::steady_clock::time_point {};
+        std::vector<luil::input_action> actions { controller.process(luil::pointer_pressed_event { x, y, luil::pointer_button::left, time }) };
+        std::vector<luil::input_action> released { controller.process(luil::pointer_released_event { x, y, luil::pointer_button::left, time + std::chrono::milliseconds { 50 } }) };
+        actions.insert(actions.end(), std::make_move_iterator(released.begin()), std::make_move_iterator(released.end()));
+        std::size_t retries { 0 };
+        for (const luil::input_action& value : actions)
+            if (const auto* const message { std::get_if<luil::app_message>(&value) }; message != nullptr && message->get<retry_intent>() != nullptr)
+                ++retries;
+        return retries;
+    };
+    REQUIRE(press(on) == 1u);
+    REQUIRE(press(off) == 0u);
 }

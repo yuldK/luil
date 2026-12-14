@@ -196,6 +196,8 @@ namespace luil {
             if (config_.action_tooltip.empty() == false)
                 action->set_tooltip(config_.action_tooltip);
             action->set_action(ui_trigger::left_click, config_.action);
+            // 꺼진 단추도 자리는 같다 — 배치가 상태에 따라 흔들리지 않는다.
+            action->set_enabled(config_.action_enabled);
             action_ = action.get();
             add_child(std::move(action));
         }
