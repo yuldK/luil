@@ -534,6 +534,7 @@ namespace luil {
                 , align_ { column.align }
                 , padding_ { table_column_padding(column) }
                 , sort_ { column.sort }
+                , sort_glyph_ { table_sort_glyph(config.sort_glyphs, column.sort) }
                 , separator_ { config.header_separators == table_header_separators::all
                     || (config.header_separators == table_header_separators::resizable_only && column.resizable && config.resize_column != nullptr) }
             {
@@ -604,7 +605,7 @@ namespace luil {
                     const float glyph { 14.0f * scale };
                     const rect_f mark { box.x + box.width - padding_ * scale - glyph, box.y, glyph, box.height };
                     const SkFont glyph_font { sk_ref_sp(context.codicon_typeface), glyph };
-                    draw_centered_glyph(context.canvas, sort_ == sort_direction::ascending ? codicons::icon_arrow_up : codicons::icon_arrow_down, mark, glyph_font,
+                    draw_centered_glyph(context.canvas, sort_glyph_, mark, glyph_font,
                         solid_paint(context.palette.primary_foreground));
                     text_box.width -= glyph + 4.0f * scale;
                 }
@@ -630,6 +631,7 @@ namespace luil {
             column_align align_ { column_align::start };
             float padding_ { table_cell_padding };
             sort_direction sort_ { sort_direction::none };
+            char32_t sort_glyph_ { 0 };
             bool separator_ { true };
         };
 
@@ -792,6 +794,20 @@ namespace luil {
     const std::u8string& table_column_access_name(const table_column& column) noexcept
     {
         return column.access_name.empty() ? column.header : column.access_name;
+    }
+
+    char32_t table_sort_glyph(const table_sort_glyphs& glyphs, const sort_direction direction) noexcept
+    {
+        switch (direction)
+        {
+        case sort_direction::ascending:
+            return glyphs.ascending != 0 ? glyphs.ascending : codicons::icon_arrow_up;
+        case sort_direction::descending:
+            return glyphs.descending != 0 ? glyphs.descending : codicons::icon_arrow_down;
+        case sort_direction::none:
+            break;
+        }
+        return 0;
     }
 
     float table_cell_text_left(const column_align align, const float cell_x, const float cell_width, const float padding, const float text_width) noexcept

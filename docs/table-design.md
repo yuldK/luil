@@ -29,6 +29,10 @@
 
 앞 열 몇 개는 가로 스크롤에서 제자리에 세울 수 있다 (`table_config::frozen_columns`). 나머지 열만 `scroll_x`를 따라 흐르고 머리글과 본문이 같은 경계를 쓴다. 스크롤 값과 범위, 가로 막대는 고정 유무와 상관없이 같다. 규칙과 결정은 [고정 열](frozen-columns-design.md)에 있다.
 
+정렬 방향은 머리글 칸 끝의 글리프로 보인다. 기본은 위·아래 화살표(codicon `arrow-up`·`arrow-down`)이고,
+`table_config::sort_glyphs`로 꺾쇠(`chevron-up`·`chevron-down`)나 삼각형처럼 디자인 체계의 모양을 고른다. 0인 쪽은 기본
+화살표다(`table_sort_glyph`). 자리(여백 안쪽 끝의 14 칸)·크기·색(`primary_foreground`, 고대비에서도 같은 규약)은 바뀌지 않는다.
+
 머리글 칸 사이의 세로 구분선은 `table_config::header_separators`가 정한다. 기본(`all`)은 모든 칸의 오른쪽이다. `resizable_only`는 끌 수 있는 경계(열이 `resizable`이고 표에 `resize_column`이 있다)에만 그어 선이 "여기를 끌 수 있다"는 뜻만 갖게 하고, `none`은 머리글 아래 가로선 하나로 끝나는 모양이다. 선은 모양일 뿐이라 어느 값에서도 손잡이의 끌기·커서·접근성은 그대로다.
 
 `scroll_horizontal`이 있으면 열이 창보다 넓을 때 표 아래에 가로 막대가 선다 (`horizontal_bar`, 기본 `automatic`).
