@@ -145,6 +145,13 @@ TEST_CASE("A parent check aggregates its children", "[ui][check]")
     REQUIRE(luil::aggregate_check(nested) == check_state::mixed);
     const std::vector<check_state> lone_mixed { check_state::mixed };
     REQUIRE(luil::aggregate_check(lone_mixed) == check_state::mixed);
+    // 상자가 없는 자식은 세지 않는다. 모두 없으면 자식이 없는 것과 같다.
+    const std::vector<check_state> with_none { check_state::none, check_state::checked, check_state::none, check_state::checked };
+    REQUIRE(luil::aggregate_check(with_none) == check_state::checked);
+    const std::vector<check_state> none_then_mixed { check_state::none, check_state::checked, check_state::unchecked };
+    REQUIRE(luil::aggregate_check(none_then_mixed) == check_state::mixed);
+    const std::vector<check_state> only_none { check_state::none, check_state::none };
+    REQUIRE(luil::aggregate_check(only_none) == check_state::unchecked);
 }
 
 TEST_CASE("Independent toggle buttons expose Toggle state and keep button sizing", "[ui][check]")

@@ -44,6 +44,15 @@ namespace luil {
         none,
     };
 
+    // 체크 열이 있는 표에서 Space를 어떻게 쓰는가다 (`table_config::check_space`).
+    enum class table_check_space
+    {
+        // 본문이 Space를 쓰지 않으면 커서 행의 체크다 (지금과 같다).
+        toggle,
+        // 표가 Space를 쓰지 않고 위로 흘린다 (`key_handler`·앱 단축키 — 미리 보기·열기). 상자 클릭은 그대로 `toggle_check`다.
+        ignore,
+    };
+
     // 머리글이 정렬 방향을 보이는 글리프다 (`table_config::sort_glyphs`). 0이면 기본 화살표(codicon `arrow-up`·`arrow-down`)다.
     //  - 코드 포인트는 codicon 글꼴에서 찾는다. 꺾쇠(`chevron-up`·`chevron-down`)나 삼각형(`triangle-up`·`triangle-down`)처럼
     //    디자인 체계의 모양을 고르는 자리다. 자리·크기·색은 그대로다.
@@ -183,7 +192,8 @@ namespace luil {
         //  - 칸 앞에 체크박스가 서고, 상태는 `check_state_of`가 답한다. 폴더처럼 일부만 고른 행은 `mixed`다
         //    (`aggregate_check`). 트리 열과 같은 열이면 삼각형 뒤에 선다.
         //  - 누르거나, 본문이 Space를 쓰지 않을 때(`rows.activate`·`activate_with`가 비었을 때) Space가 `toggle_check(행 키)`를 낸다.
-        //    다음 상태는 앱이 정한다.
+        //    다음 상태는 앱이 정한다. Space를 다른 명령에 쓰려면 `check_space`를 `ignore`로 둔다.
+        //  - `check_state::none`인 행에는 상자가 서지 않고 칸 자리만 빈다 (글이 다른 행과 줄을 맞춘다). Space·클릭이 아무 일도 하지 않는다.
         std::u8string check_column {};
         std::function<check_state(const virtual_list_item& row, std::size_t index)> check_state_of {};
         std::function<input_action(const std::u8string& row)> toggle_check {};
@@ -224,6 +234,8 @@ namespace luil {
         //  - 참이면 지은 칸의 왼쪽이 같은 열 글의 왼쪽과 같다 (트리 열의 들여쓰기·삼각형, 체크 칸 뒤도 같다). 오른쪽도 같은 여백만큼 준다.
         //  - 편집기(`build_editor`)는 지금처럼 칸 전체를 받는다.
         bool inset_built_cells { false };
+        // 체크 열이 있을 때 Space의 쓰임이다. 기본은 지금처럼 체크다 (`table_check_space`).
+        table_check_space check_space { table_check_space::toggle };
     };
 
     // 열 하나가 차지하는 가로 자리다 (논리 픽셀, 가로 스크롤 전).
