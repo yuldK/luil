@@ -330,3 +330,16 @@ TEST_CASE("Region tooltip text suppresses the element tooltip button", "[ui][reg
         CHECK_FALSE(controller.snapshot().tooltip.has_value());
     }
 }
+
+TEST_CASE("A different surface has no hovered cell", "[ui][region-hover][multi-window]")
+{
+    luil::interaction_controller controller {};
+    controller.set_tree(make_tree(std::make_unique<region_grid>(), 1.0f));
+    static_cast<void>(controller.process(luil::pointer_moved_event { 45.0f, 14.0f, at(0) }));
+    REQUIRE(controller.snapshot().hovered_region.has_value());
+    const auto current { luil::interaction_for_surface(controller.snapshot(), {}) };
+    CHECK(current.hovered_region == controller.snapshot().hovered_region);
+    const auto other { luil::interaction_for_surface(controller.snapshot(), u8"secondary") };
+    REQUIRE(other.hovered == luil::ui_element_id {});
+    CHECK_FALSE(other.hovered_region.has_value());
+}
