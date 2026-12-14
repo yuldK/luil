@@ -4,6 +4,8 @@
 #include "luil/ui/ui_element.h"
 #include "luil/ui/ui_tree.h"
 
+#include <chrono>
+#include <optional>
 #include <span>
 #include <string>
 
@@ -127,6 +129,8 @@ namespace luil {
         const inspector_config* inspector { nullptr };
         bool transparent { false };
         bool prefer_latest_presentation { false };
+        // 그림의 시각이다. 비우면 지금이다 (창). 창 없는 그리기(`render_frame`)는 정한 시각으로 같은 그림을 낸다.
+        std::optional<std::chrono::steady_clock::time_point> now {};
     };
 
     // frame이 쓸 스타일이다 — 실린 것이 없으면 내장 스타일이다.

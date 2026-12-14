@@ -431,6 +431,7 @@ luil_add_source_filter(luil_core_files "app"
     host/file_dialog_gate.h
     "${public_headers}/app/file_watcher.h"
     "${public_headers}/app/app_host.h"
+    "${public_headers}/app/frame_render.h"
     host/fail_fast.h
     host/renderer_policy.cpp
     "${public_headers}/app/renderer_policy.h"
@@ -452,6 +453,7 @@ luil_add_source_filter(luil_core_files "host/fonts"
     host/font_registry.cpp
     host/font_registry.h
     host/registry_font_resolver.h
+    host/font_fallback_scope.cpp
     host/typeface_loading.cpp)
 
 luil_add_source_filter(luil_core_files "host"
@@ -461,6 +463,7 @@ luil_add_source_filter(luil_core_files "host"
     host/file_watch_batch.h
     host/focus_request_tracker.cpp
     host/focus_request_tracker.h
+    host/frame_render.cpp
     host/frame_state.cpp
     host/frame_state.h
     host/hotkey_sync.cpp

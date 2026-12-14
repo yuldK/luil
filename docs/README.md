@@ -33,6 +33,7 @@
 - [글꼴 굵기와 기울임](font-style-design.md)
 - [글자 그리기 품질 정책](text-render-policy-design.md): 회색조·LCD를 앱이 고정한다
 - [요소 안 칸의 hover와 tooltip](region-hover-design.md): 칸마다 자식 요소 없이 칸 단위 설명을 낸다 (`set_regions`, `region_at`)
+- [창 없는 frame 그리기](frame-render-design.md): `ui_frame` 한 장을 창·GPU 없이 창과 같은 글꼴·팔레트로 그린다 (`render_frame`, `scoped_registry_font_fallback`)
 - [화면 배율 재정의](scale-override-design.md): 시스템 설정 없이 150%·200%로 그려 본다 (`scale_override`, `LUIL_SCALE`)
 - [스레드 모델](concepts/threading-model.md)
 - [TSF와 IME 입력](concepts/tsf-input.md)
