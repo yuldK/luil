@@ -1023,6 +1023,10 @@ namespace luil {
         //  - tooltip을 세우는 hover는 마우스·펜 이동과 Windows 창 버튼 hover뿐이다. 키보드 초점·보조 기술·터치는
         //    hover 시계를 세우지 않으므로 tooltip이 서지 않는다.
         std::optional<point_f> hover_point {};
+        // 포인터 자리의 tooltip을 보일 요소다 (`ui_element::set_tooltip_passthrough`). 비어 있으면 `hovered`의 tooltip이다.
+        //  - 누름을 통과시키는 tooltip 칸은 hit가 되지 않으므로 `hovered`는 그 아래 요소(행)이고, 설명은 이 칸의 것이다.
+        //  - `hovered`와 같은 표면이다 (`hovered_surface`). 함께 세우고 함께 비운다.
+        ui_element_id tooltip_owner {};
         std::optional<drag_visual> drag {};
         // 키보드 초점이다 (element라면 무엇이든).
         // Tab이 옮기고, 자리인 element를 누르면 그리로 간다
@@ -1297,6 +1301,14 @@ namespace luil {
             return preserve_pointer_focus_;
         }
         void set_tooltip(std::u8string text);
+        // 참이면 이 요소는 tooltip을 보이기만 하고 포인터 입력은 받지 않는다 — hit가 되지 않아 누름·두 번 누름·우클릭·
+        // 끌기·길게 누름이 그 아래 요소(행)로 간다. hover는 아래 요소에 서고, tooltip은 이 요소의 것이 뜬다
+        // (`interaction_snapshot::tooltip_owner`).
+        //  - 행 안의 잘린 이름·상태 아이콘 같은 칸에 설명을 다는 자리다. 비활성 행 안에서도 뜬다.
+        //  - 그 칸 위에 그 칸보다 위에 그려진 누를 수 있는 것이 있으면 그것의 hover다 (hit test와 같은 순서).
+        //  - 기본은 거짓이다. tooltip이 있는 요소는 지금처럼 hit가 되어 누름을 흡수한다.
+        void set_tooltip_passthrough(bool passthrough) noexcept;
+        [[nodiscard]] bool tooltip_passthrough() const noexcept;
         // 커스텀 내용이 문자열 대신 표시된다. 빈 content로 지우면 문자열 표시로 돌아간다.
         // 게시 후에는 내용 tree도 불변이다. 화면 밖으로 넘치는 내용은 표면 안에서 잘린다.
         void set_tooltip_content(tooltip_config config);
@@ -1550,6 +1562,7 @@ namespace luil {
         std::u8string tooltip_ {};
         std::unique_ptr<tooltip_config> tooltip_content_ {};
         bool preserve_pointer_focus_ { false };
+        bool tooltip_passthrough_ { false };
         std::u8string search_label_ {};
         std::u8string access_name_ {};
         // 정하지 않았으면 역할에서 고른다 (`access_info_of`).

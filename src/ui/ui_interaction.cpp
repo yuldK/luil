@@ -329,6 +329,7 @@ namespace luil {
                     if (snapshot_.hovered_surface == value.surface)
                     {
                         snapshot_.hovered = {};
+                        snapshot_.tooltip_owner = {};
                         snapshot_.hovered_surface.clear();
                         snapshot_.hover_started_at.reset();
                         snapshot_.hover_point.reset();
@@ -4160,6 +4161,11 @@ namespace luil {
         return context;
     }
 
+    const ui_element_id& interaction_controller::tooltip_owner_id() const noexcept
+    {
+        return snapshot_.tooltip_owner != ui_element_id {} ? snapshot_.tooltip_owner : snapshot_.hovered;
+    }
+
     void interaction_controller::dismiss_tooltip() noexcept
     {
         snapshot_.tooltip.reset();
@@ -4172,7 +4178,7 @@ namespace luil {
     {
         const ui_tree* const tree { surface_tree(surface) };
         const bool open { snapshot_.tooltip.has_value() };
-        const ui_element_id owner { open ? snapshot_.tooltip->owner : snapshot_.hovered };
+        const ui_element_id owner { open ? snapshot_.tooltip->owner : tooltip_owner_id() };
         const std::u8string owner_surface { open ? snapshot_.tooltip->surface : snapshot_.hovered_surface };
         const ui_element* const target { tree != nullptr ? tree->find(owner) : nullptr };
         const tooltip_config* const config { target != nullptr ? target->tooltip_content() : nullptr };
@@ -4296,7 +4302,7 @@ namespace luil {
                 else if constexpr (std::is_same_v<event_type, key_pressed_event>)
                 {
                     const auto* const tree { surface_tree(value.surface) };
-                    const auto* const hovered { tree != nullptr ? tree->find(snapshot_.hovered) : nullptr };
+                    const auto* const hovered { tree != nullptr ? tree->find(tooltip_owner_id()) : nullptr };
                     const bool dismiss { snapshot_.tooltip.has_value() || (hovered != nullptr && hovered->tooltip_content() != nullptr && snapshot_.hover_started_at.has_value()) };
                     if (dismiss)
                     {
@@ -4314,7 +4320,7 @@ namespace luil {
                     else if (snapshot_.hovered_surface == value.surface)
                     {
                         const auto* const tree { surface_tree(value.surface) };
-                        const auto* const target { tree != nullptr ? tree->find(snapshot_.hovered) : nullptr };
+                        const auto* const target { tree != nullptr ? tree->find(tooltip_owner_id()) : nullptr };
                         if (target != nullptr && target->tooltip_content() != nullptr)
                             dismiss_tooltip();
                     }
@@ -4331,11 +4337,16 @@ namespace luil {
         const ui_tree* const tree { surface_tree(last_pointer_surface_) };
         const ui_element* const hit { tree != nullptr ? tree->hit_test(x, y) : nullptr };
         const ui_element_id hovered { hit != nullptr ? hit->id() : ui_element_id {} };
+        // 누름을 통과시키는 tooltip 칸은 hit가 아니다. hover는 그 아래(행)에 서고 tooltip은 그 칸의 것이다.
+        //  - 찾은 칸은 언제나 hit보다 위에 있다 (찾기가 hit test의 순서로 가다 누름을 받는 것에서 멈춘다).
+        //    그래서 행에 tooltip이 있어도 칸의 것이 이긴다 — 더 좁은 자리의 설명이다.
+        const ui_element* const tip { tree != nullptr ? tree->tooltip_passthrough_at(x, y) : nullptr };
+        const ui_element_id tooltip_owner { tip != nullptr ? tip->id() : ui_element_id {} };
         // **표면도 함께 본다.** 두 표면에 같은 id가 사는 것이 유효하므로(같은
         // 목록을 보이는 두 창) id만 비교하면 A창의 행에서 B창의 같은 키 행으로
         // 옮겨 간 것을 "그대로"로 읽어 표식만 낡는다.
-        const bool none { hovered == ui_element_id {} };
-        if (hovered == snapshot_.hovered && (none || last_pointer_surface_ == snapshot_.hovered_surface))
+        const bool none { hovered == ui_element_id {} && tooltip_owner == ui_element_id {} };
+        if (hovered == snapshot_.hovered && tooltip_owner == snapshot_.tooltip_owner && (none || last_pointer_surface_ == snapshot_.hovered_surface))
         {
             const auto* const menu { hovered_menu() };
             if (moved && menu != nullptr && menu->config().opened_key.empty() == false && menu->config().opened_key != hovered.owner)
@@ -4344,10 +4355,11 @@ namespace luil {
             // 움직이면 그때부터 잰다 — 사람이 그 자리를 가리켰다는 첫 증거다.
             if (moved && none == false && snapshot_.hover_started_at.has_value() == false)
                 snapshot_.hover_started_at = time;
-            record_hover_point(hit, x, y, time, moved);
+            record_hover_point(tip != nullptr ? tip : hit, x, y, time, moved);
             return;
         }
         snapshot_.hovered = hovered;
+        snapshot_.tooltip_owner = tooltip_owner;
         if (none)
         {
             snapshot_.hovered_surface.clear();
@@ -4365,7 +4377,7 @@ namespace luil {
             else
                 snapshot_.hover_started_at.reset();
         }
-        record_hover_point(hit, x, y, time, moved);
+        record_hover_point(tip != nullptr ? tip : hit, x, y, time, moved);
     }
 
     void interaction_controller::record_hover_point(const ui_element* const hit, const float x, const float y, const std::chrono::steady_clock::time_point time, const bool moved)

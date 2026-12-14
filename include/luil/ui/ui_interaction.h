@@ -899,6 +899,8 @@ namespace luil {
         [[nodiscard]] bool update_tooltip(float x, float y, std::chrono::steady_clock::time_point time, const std::u8string& surface, float scale);
         [[nodiscard]] std::optional<std::vector<input_action>> process_tooltip_event(const raw_input_event& event);
         void dismiss_tooltip() noexcept;
+        // 지금 포인터 자리의 tooltip 임자다. 누름을 통과시키는 칸이 쥐었으면 그것, 아니면 hover다.
+        [[nodiscard]] const ui_element_id& tooltip_owner_id() const noexcept;
         std::shared_ptr<const ui_tree> tooltip_pressed_content_ {};
         pointer_button tooltip_pressed_button_ { pointer_button::left };
         void clear_press() noexcept;

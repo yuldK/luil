@@ -79,6 +79,10 @@ namespace luil {
         // 허용하므로 다른 질의(find·hit_test)와 같은 규칙으로 답한다.
         [[nodiscard]] const ui_element* root() const noexcept;
         [[nodiscard]] const ui_element* hit_test(float x, float y) const;
+        // 좌표에서 tooltip을 보일, 누름을 통과시키는 요소다 (`ui_element::set_tooltip_passthrough`). 없으면 nullptr다.
+        //  - hit test와 같은 순서(위에 그려진 것 먼저, 자르는 컨테이너 밖은 보지 않는다)로 훑어, 그 칸보다 위에서 누름을
+        //    받는 것(또는 흡수하는 것)이 먼저 걸리면 없다.
+        [[nodiscard]] const ui_element* tooltip_passthrough_at(float x, float y) const;
         // 커스텀 tooltip의 상자 자리다. 그리기·hit test·커서가 모두 이 답을 쓴다.
         //  - `pointer`(`interaction_snapshot::hover_point`)가 있으면 그 커서 그림 아래에, 없으면 대상의 보이는 영역 아래에 놓는다.
         [[nodiscard]] std::optional<tooltip_placement> place_tooltip(const ui_element_id& owner, float scale, const std::optional<point_f>& pointer = std::nullopt) const;
@@ -222,6 +226,11 @@ namespace luil {
         // nullopt면 시간이 흘러도 그대로라 platform이 timer를 걸지 않는다.
         [[nodiscard]] std::optional<std::chrono::steady_clock::time_point> next_update(const update_context& context, const interaction_snapshot& interaction) const;
 
+        // 지금 tooltip을 보일 요소다 (hover 지연이 시작된 대상). 없으면 nullptr다.
+        //  - 누름을 통과시키는 칸이 자리를 쥐었으면 `hovered`가 아니라 그 칸이다 (`interaction_snapshot::tooltip_owner`).
+        //  - 숨거나 완전히 잘린 대상, 끌기 중에는 없다. 그리기가 이 답으로 상자를 세운다.
+        [[nodiscard]] const ui_element* tooltip_target(const interaction_snapshot& interaction) const;
+
         // root와 자식을 그린 뒤 초점 테·tooltip·drag 표시를 최상위에 얹는다.
         void draw(draw_context& context, const interaction_snapshot& interaction) const;
 
@@ -244,7 +253,6 @@ namespace luil {
         // element에서 그 id까지의 경로를 path에 쌓는다 (root 쪽이 앞). 찾지 못하면 path는 그대로다.
         [[nodiscard]] static bool find_path(const ui_element& element, const ui_element_id& id, std::vector<const ui_element*>& path);
         void draw_focus_ring(draw_context& context, const interaction_snapshot& interaction) const;
-        [[nodiscard]] const ui_element* tooltip_target(const interaction_snapshot& interaction) const;
         void draw_tooltip(draw_context& context, const interaction_snapshot& interaction) const;
         void draw_drag_visual(draw_context& context, const drag_visual& drag) const;
 

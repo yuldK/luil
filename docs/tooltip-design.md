@@ -80,6 +80,29 @@ root의 `bounds()`를 내용 크기로 쓴다. 원점은 자유이며 같은 tre
 - 보조 기술이 읽을 요약은 대상의 `set_tooltip`에 둔다. Windows UIA는 이 문자열을 `HelpText`로 제공한다.
   기존 접근성 이름의 우선순위는 바뀌지 않는다.
 
+## 누름을 통과시키는 칸
+
+표의 상태 아이콘처럼 **설명만 보이고 누름은 행의 것**이어야 하는 칸이 있다. 칸에 tooltip을 달면 그 칸이 hit가
+되어 행의 누름·두 번 누름·우클릭·길게 누르기를 가로챈다. `set_tooltip_passthrough(true)`는 그 칸을 hit test에서
+빼고 tooltip만 남긴다.
+
+```cpp
+auto status { std::make_unique<icon_element>(status_id, icon) };
+status->set_tooltip(u8"빌드 산출물이 오래되었습니다");
+status->set_tooltip_passthrough(true);
+```
+
+- 포인터 아래의 hit는 칸 아래의 행이다. hover·누름·커서·끌기는 모두 행의 것이다.
+- `ui_tree::tooltip_passthrough_at`이 hit test와 같은 순서(뒤에 그린 것부터, 자르는 컨테이너 존중)로 칸을 찾는다.
+  칸보다 위에서 누름을 받는 것이 먼저 걸리면 칸의 tooltip은 없다 — 위에 겹친 단추의 자리를 칸이 설명하지 않는다.
+- 찾은 칸은 `interaction_snapshot::tooltip_owner`에 실린다. tooltip을 세우는 것·지연·포인터 자리·Esc 닫기는
+  `hovered` 대신 이 값을 쓴다. 칸이 없으면 비어 있고 이전처럼 `hovered`의 tooltip이다.
+- 행에 tooltip이 있어도 칸 위에서는 칸의 것이 이긴다. 더 좁은 자리의 설명이다.
+- 칸은 자기 tooltip만 뜻이 있다. tooltip이 없는 통과 칸은 아무것도 아니다.
+
+가상 목록 행의 설명은 `virtual_list_item::tooltip`이다. 행 전체의 것이며 흐린 행에도 뜬다 — 왜 고를 수 없는지
+알리는 자리다. 보조 기술은 이 글을 행의 도움말(UIA `HelpText`)로 읽는다.
+
 ## 검증
 
 [markdown_element_tests.cpp](../tests/markdown_element_tests.cpp)가 CommonMark·엔티티·참조 링크·강조가 섞인 링크,
@@ -87,4 +110,6 @@ root의 `bounds()`를 내용 크기로 쓴다. 원점은 자유이며 같은 tre
 [tooltip_tests.cpp](../tests/tooltip_tests.cpp)는 모양·지연·애니메이션·경계 배치·잘라내기와 100%·150%·200%의
 포인터 자리 배치·가장자리 밀기·뒤집기·포인터 자리 기록 규칙을,
 [uia_provider_tests.cpp](../tests/uia_provider_tests.cpp)는 HelpText 요약을 검증한다.
+[tooltip_passthrough_tests.cpp](../tests/tooltip_passthrough_tests.cpp)는 통과 칸 위의 누름·두 번 누름·우클릭·터치
+길게 누르기가 행에 가는 것, 칸·행·흐린 행의 tooltip 대상과 도움말, 위에 겹친 단추가 칸을 가리는 것을 확인한다.
 MD4C 원본·버전·SHA-256은 [third_party/md4c/version.json](../third_party/md4c/version.json)에 고정하고 MIT 고지를 함께 설치한다.
