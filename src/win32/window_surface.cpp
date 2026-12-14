@@ -1,6 +1,7 @@
 #include "win32/window_surface.h"
 
 #include "host/font_registry.h"
+#include "host/scale_override.h"
 #include "luil/ui/draw_primitives.h"
 #include "luil/ui/menu_bar_element.h"
 #include "luil/ui/webview_element.h"
@@ -536,7 +537,9 @@ namespace luil::win32 {
 
     void window_surface::set_dpi(const std::uint32_t dpi) noexcept
     {
-        dpi_ = dpi;
+        // 배율 재정의가 있으면 시스템이 알린 값 대신 그 배율이다. 모든 표면이 여기를 지나므로 주 창·보조 창·popup이
+        // 한 배율을 본다 (scale-override-design.md).
+        dpi_ = dpi_with_override(dpi, context_.config().scale_override);
     }
 
     void window_surface::create_text_input()
