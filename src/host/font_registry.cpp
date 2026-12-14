@@ -75,6 +75,7 @@ namespace luil {
             // 글자 하나를 그릴 대체 typeface다. 굵기·기울임마다 따로 고른다.
             // 찾지 못한 글자도 nullptr로 남겨 같은 글자를 매 frame 다시 뒤지지 않는다.
             std::map<fallback_key, sk_sp<SkTypeface>> fallback_cache {};
+            std::vector<std::u8string> fallback_families {};
             std::map<SkTypefaceID, system_origin> system_origins {};
             std::map<styled_key, styled_entry> styled_cache {};
             std::u8string ui_family {};
@@ -104,27 +105,6 @@ namespace luil {
         {
             static ui_typeface_preference instance {};
             return instance;
-        }
-
-        // 글자 대체에서 시스템보다 먼저 볼 가족들이다 (`set_ui_fallback_families`).
-        //  - 대체 조회가 registry 자물쇠를 쥐기 **전에** 복사해 읽는다. 두 자물쇠를 함께 쥐지 않는다.
-        struct fallback_family_preference
-        {
-            std::mutex mutex {};
-            std::vector<std::u8string> families {};
-        };
-
-        fallback_family_preference& fallback_preference()
-        {
-            static fallback_family_preference instance {};
-            return instance;
-        }
-
-        [[nodiscard]] std::vector<std::u8string> fallback_families_snapshot()
-        {
-            fallback_family_preference& state { fallback_preference() };
-            const std::lock_guard<std::mutex> lock { state.mutex };
-            return state.families;
         }
 
         // 앱이 등록한 가족이다 (`register_font_family`).
@@ -422,15 +402,14 @@ namespace luil {
     void set_ui_fallback_families(std::vector<std::u8string> families)
     {
         std::erase_if(families, [](const std::u8string& family) { return usable_family_name(family) == false || text::utf8_is_valid(family) == false; });
-        {
-            fallback_family_preference& state { fallback_preference() };
-            const std::lock_guard<std::mutex> lock { state.mutex };
-            if (state.families == families)
-                return;
-            state.families = std::move(families);
-        }
-        // 이미 답한 대체가 낡았다. 다음 배치부터 새 순서다.
-        clear_font_caches();
+        // 조회와 같은 잠금 안에서 목록과 캐시를 함께 바꾼다. 이전 순서로 고른 글꼴을 비운 캐시에 다시 넣지 못하게 한다.
+        font_registry& state { registry() };
+        const std::lock_guard<std::mutex> lock { state.mutex };
+        if (state.fallback_families == families)
+            return;
+        state.fallback_families = std::move(families);
+        state.fallback_cache.clear();
+        invalidate_text_layouts();
     }
 
     void register_font_family(std::u8string family, std::vector<sk_sp<SkTypeface>> faces)
@@ -612,7 +591,6 @@ namespace luil {
 
     sk_sp<SkTypeface> fallback_typeface(const char32_t codepoint, const font_style style)
     {
-        const std::vector<std::u8string> preferred { fallback_families_snapshot() };
         font_registry& state { registry() };
         const std::lock_guard<std::mutex> lock { state.mutex };
         const fallback_key key { codepoint, font_weight_value(style.weight), style.slant };
@@ -623,7 +601,7 @@ namespace luil {
         // 앱이 정한 대체 가족을 앞에서부터 본다 (`set_ui_fallback_families`). 그 글자를 담은 첫 가족의, 굵기·기울임이
         // 가장 가까운 face다. 같은 이름이면 앱 가족이 설치된 가족보다 앞선다 (기본 UI 글꼴 목록과 같은 규칙).
         //  - 시스템 관리자의 가족 고르기는 그 글자가 없어도 그 가족의 face를 주므로 글자를 직접 확인한다.
-        for (const std::u8string& family : preferred)
+        for (const std::u8string& family : state.fallback_families)
         {
             sk_sp<SkTypeface> face {};
             if (const std::vector<sk_sp<SkTypeface>> faces { app_family_faces(family) }; faces.empty() == false)
