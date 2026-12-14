@@ -52,6 +52,7 @@ add_executable(luil_core_tests
     image_element_tests.cpp
     image_encode_tests.cpp
     info_bar_element_tests.cpp
+    info_bar_inline_tests.cpp
     ink_canvas_tests.cpp
     ink_stroke_tests.cpp
     inspector_overlay_tests.cpp
