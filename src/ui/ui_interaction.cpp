@@ -556,8 +556,15 @@ namespace luil {
         //    변화이지 사람이 옮긴 초점이 아니다.
         //  - tree는 `process` 안에서 바뀌지 않으므로 옛 초점의 조상은 지금의 표면 tree에서 찾으면 그것이 옮긴 순간의 tree다.
         if (std::holds_alternative<surface_focus_lost_event>(event) == false)
-            for (input_action& action : focus_leave_actions(focused_before, focused_surface_before))
+        {
+            action_origin origin { action_origin::pointer };
+            if (key_event || std::holds_alternative<character_typed_event>(event))
+                origin = action_origin::keyboard;
+            else if (std::holds_alternative<access_focus_event>(event))
+                origin = action_origin::assistive_technology;
+            for (input_action& action : focus_leave_actions(focused_before, focused_surface_before, origin))
                 actions.push_back(std::move(action));
+        }
 
         // 머무름과 hover 영역은 처리한 **뒤의** hover·누름 상태로 본다. 누름·끌기·떠남을 갈래마다 심지 않고 여기 한
         // 곳에서 전후를 센다 (hover-dwell-design.md).
@@ -2404,8 +2411,10 @@ namespace luil {
                 return;
             dwell_->fired = false;
             if (dwell_->on_end != nullptr)
-                for (input_action& action : dwell_->on_end(ui_action_context { dwell_->owner, last_pointer_x_, last_pointer_y_ }))
+            {
+                for (input_action& action : dwell_->on_end(action_context(dwell_->owner, last_pointer_x_, last_pointer_y_, {})))
                     actions.push_back(std::move(action));
+            }
         };
 
         // 임자는 포인터 아래 element에서 root 쪽으로 처음 만나는 머무름 역할이다. 터치는 hover를 남기지 않아 임자가 없다.
@@ -2568,7 +2577,7 @@ namespace luil {
         if (const auto deadline { dwell_deadline() }; deadline.has_value() && now >= *deadline)
         {
             dwell_->fired = true;
-            for (input_action& action : dwell_->on_dwell(ui_action_context { dwell_->owner, last_pointer_x_, last_pointer_y_ }))
+            for (input_action& action : dwell_->on_dwell(action_context(dwell_->owner, last_pointer_x_, last_pointer_y_, {})))
                 actions.push_back(std::move(action));
         }
         if (const auto deadline { submenu_deadline() }; deadline.has_value() && now >= *deadline)
@@ -2588,7 +2597,7 @@ namespace luil {
                 if (auto opened { menu->open_submenu(snapshot_.hovered.owner) }; opened.has_value())
                     more = std::move(*opened);
                 else if (const auto* const child { open_child_menu(*menu, snapshot_.hovered_surface) }; child != nullptr && child->config().close_submenu)
-                    more = child->config().close_submenu(ui_action_context { snapshot_.hovered, last_pointer_x_, last_pointer_y_ });
+                    more = child->config().close_submenu(action_context(snapshot_.hovered, last_pointer_x_, last_pointer_y_, {}));
                 for (auto& action : more)
                     actions.push_back(std::move(action));
             }
@@ -4089,7 +4098,9 @@ namespace luil {
                 snapshot_.menu_highlight = { kinds.item, menu->config().anchor_key };
                 snapshot_.menu_surface = menu->config().parent_surface;
                 const auto* const close { &menu->config().close_submenu };
-                return *close ? (*close)({ snapshot_.menu_highlight }) : std::vector<input_action> {};
+                if (*close == nullptr)
+                    return std::vector<input_action> {};
+                return (*close)(action_context(snapshot_.menu_highlight, 0.0f, 0.0f, {}, action_origin::keyboard));
             }
             // 막대가 연 메뉴의 깊이 0에서 메뉴가 쓰지 않은 ←/→는 이웃 메뉴로, Esc는 앱 정책의 `close_menu` 대신 막대로 간다.
             // 막대가 열린 동안 깊이 0 메뉴는 막대의 것으로 본다 (한 번에 하나만).
@@ -5191,7 +5202,7 @@ namespace luil {
         snapshot_.focus_visible = false;
     }
 
-    std::vector<input_action> interaction_controller::focus_leave_actions(const ui_element_id& before, const std::u8string& before_surface) const
+    std::vector<input_action> interaction_controller::focus_leave_actions(const ui_element_id& before, const std::u8string& before_surface, const action_origin origin) const
     {
         if (before == ui_element_id {} || (before == snapshot_.focused && before_surface == snapshot_.focused_surface))
             return {};
@@ -5219,7 +5230,7 @@ namespace luil {
                 continue;
             // 좌표는 그 element의 한가운데다 (포인터가 관여하지 않은 실행의 통상 규칙 — 가둠의 Esc와 같다).
             const rect_f box { element->bounds() };
-            for (input_action& action : (*leave)(ui_action_context { element->id(), box.x + box.width / 2.0f, box.y + box.height / 2.0f }))
+            for (input_action& action : (*leave)(action_context(element->id(), box.x + box.width / 2.0f, box.y + box.height / 2.0f, {}, origin)))
                 actions.push_back(std::move(action));
         }
         return actions;
