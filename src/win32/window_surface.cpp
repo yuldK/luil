@@ -2,6 +2,7 @@
 
 #include "host/font_registry.h"
 #include "host/scale_override.h"
+#include "luil/ui/accessibility.h"
 #include "luil/ui/draw_primitives.h"
 #include "luil/ui/menu_bar_element.h"
 #include "luil/ui/webview_element.h"
@@ -237,7 +238,9 @@ namespace luil::win32 {
             return {};
         // 그리기와 같은 필터를 지난 초점이다 — id는 tree 안에서만 안정적이라
         // 남의 표면의 초점을 자기 것으로 답하면 안 된다 (multi-window-design.md).
-        return interaction_for_surface(host->acquire_interaction(), id_).focused;
+        //  - 접근 잎 안의 초점은 그 잎이 받는다 (`access_focus_target`).
+        const ui_element_id focused { interaction_for_surface(host->acquire_interaction(), id_).focused };
+        return tree_ != nullptr ? access_focus_target(*tree_, focused) : focused;
     }
 
     void window_surface::accessibility_dispatch(std::vector<input_action> actions)
@@ -359,8 +362,10 @@ namespace luil::win32 {
         return ui_element_id { ui_element_kind::webview, webview };
     }
 
-    void window_surface::announce_accessibility_focus(const ui_element_id& focused)
+    void window_surface::announce_accessibility_focus(const ui_element_id& logical)
     {
+        // 접근 잎 안의 초점은 그 잎으로 알린다 (`access_focus_target`).
+        const ui_element_id focused { tree_ != nullptr ? access_focus_target(*tree_, logical) : logical };
         if (focused == announced_focus_)
             return;
         announced_focus_ = focused;

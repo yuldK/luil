@@ -242,7 +242,8 @@ namespace luil {
         void draw(draw_context& context, const interaction_snapshot& interaction) const;
 
     private:
-        void index_element(const ui_element& element, const ui_element* scroll_container, const ui_element* access_parent, bool visible_path);
+        // `in_leaf`는 접근 잎(`ui_element::access_leaf`) 아래다 — 색인에는 서되 접근 형제 줄에는 서지 않는다.
+        void index_element(const ui_element& element, const ui_element* scroll_container, const ui_element* access_parent, bool visible_path, bool in_leaf = false);
         static void collect_focus_stops(const ui_element& element, std::vector<ui_element_id>& order);
         // 묶음의 항목들이다 (그리기 순서). 안에 든 다른 묶음은 접힌다.
         static void collect_group_members(const ui_element& group, std::vector<ui_element_id>& members);
