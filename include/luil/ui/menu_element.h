@@ -8,7 +8,25 @@
 
 namespace luil {
     // 메뉴 항목 하나의 설정이다.
-    enum class menu_item_kind { action, check, radio };
+    //  - `header`는 누르지 않는 묶음 제목 줄이다 ("최근 항목"). 강조·↑↓·접근 키·기본 항목이 건너뛰고, 보조 기술에는
+    //    메뉴 항목이 아니라 이름만 있는 글(`static_text`)로 읽혀 항목 수·위치에 들지 않는다. 흐리게 그리지 않는다 —
+    //    꺼진 항목이 아니라 제목이다.
+    enum class menu_item_kind
+    {
+        action,
+        check,
+        radio,
+        header
+    };
+
+    // 항목 오른쪽 글(`menu_item_config::shortcut_text`)의 뜻이다.
+    enum class menu_trailing_kind
+    {
+        // 단축키다 ("Ctrl+O"). 보조 기술에는 단축키(UIA AcceleratorKey)로 알린다.
+        shortcut,
+        // 부가 정보다 ("12개 · 1.2 GB"). 단축키로 알리면 오답이라 도움말(UIA HelpText)로 알린다.
+        detail,
+    };
 
     struct menu_item_config
     {
@@ -23,8 +41,18 @@ namespace luil {
         bool separator_above { false };
         menu_item_kind kind { menu_item_kind::action };
         bool checked { false };
-        // 표시만 하는 열이다. 실행의 일치 판정은 명령표가 맡는다.
+        // 일부 켜짐이다 ("모두 선택" 아래 일부만 켜진 것). `check`에서만 뜻이 있다.
+        //  - 참이면 `checked`보다 앞서 가운데 줄로 그리고, 보조 기술에는 일부 상태(UIA ToggleState_Indeterminate)로 읽힌다.
+        //  - 누름의 결과(다음 상태)는 앱이 정한다.
+        bool mixed { false };
+        // 오른쪽에 그리는 글이다 (단축키나 부가 정보, `trailing_kind`). 표시만 하는 열이다. 실행의 일치 판정은 명령표가 맡는다.
         std::u8string shortcut_text {};
+        menu_trailing_kind trailing_kind { menu_trailing_kind::shortcut };
+        // 항목 글 아래에 흐리게 그리는 한 줄이다 — 꺼진 이유("먼저 폴더를 열어야 합니다")나 한 줄 안내.
+        //  - 비면 줄을 만들지 않는다. 있으면 그 항목의 줄이 `menu_description_height`만큼 높아진다 (`menu_item_height_for`).
+        //  - 보조 기술에는 도움말(UIA HelpText)로 나간다. 꺼진 항목에서도 읽힌다. 키보드가 꺼진 항목을 건너뛰는 규약은 그대로다.
+        //  - 묶음 제목(`header`)에는 쓰지 않는다.
+        std::u8string description {};
         std::vector<menu_item_config> children {};
         // 접근 키다. 영문자나 숫자 하나이고 대소문자를 가리지 않는다. 0이면 없다 (docs/menu-bar-design.md).
         //  - 메뉴 막대에서 연 메뉴(하위 메뉴 포함)만 받는다. 수식 키 없는 그 글자 키가 이 항목을 고른다. 맞는 항목이
@@ -63,15 +91,31 @@ namespace luil {
         std::u8string default_key {};
         // 끝 항목(하위 메뉴가 없는 것)을 고르면 `select` 다음에 함께 내는 메시지다 (고르면 닫히는 메뉴).
         ui_action after_select {};
+        // 참이면 체크·라디오 표식 칸을 아이콘 칸과 따로 둔다. 체크·라디오 항목이 표식과 자기 아이콘(`icon`)을 함께 보인다.
+        //  - 메뉴 전체의 열 구성이라 모든 항목의 글 시작 자리가 같다. 표식 칸만큼 메뉴가 넓어진다 (`width_for`).
+        //  - 거짓(기본)이면 지금처럼 한 칸이다. 체크는 표식만, 라디오는 점만 그리고 아이콘을 그리지 않는다.
+        bool separate_mark_column { false };
     };
+
+    // 고를 수 있는 항목인가다. 꺼진 항목과 묶음 제목은 강조·↑↓·접근 키가 건너뛴다.
+    [[nodiscard]] constexpr bool menu_item_selectable(const menu_item_config& item) noexcept
+    {
+        return item.enabled && item.kind != menu_item_kind::header;
+    }
 
     // 항목 한 줄의 높이, 구분선 줄의 높이, 메뉴 둘레 여백이다 (논리 픽셀).
     inline constexpr float menu_item_height { 26.0f };
     inline constexpr float menu_separator_height { 9.0f };
     inline constexpr float menu_padding { 4.0f };
+    // 설명 줄(`menu_item_config::description`)이 항목에 더하는 높이다 (논리 픽셀, 글자 크기에 따라 `menu_row_height`처럼 큰다).
+    inline constexpr float menu_description_height { 16.0f };
+    // 글 앞의 칸 하나(표식 또는 아이콘 16과 간격 6)의 폭이다 (논리 픽셀). 표식 칸을 따로 두면 두 칸이다.
+    inline constexpr float menu_mark_column { 22.0f };
     // 지금 글자 크기에서 항목 한 줄의 높이다 (논리 픽셀). 시스템이 글자를 키운 만큼 `menu_item_height`를 키운다.
     //  - 줄을 그대로 두면 키운 글자가 줄을 넘어 이웃 항목에 닿는다. 메뉴 자리를 세는 쪽은 상수가 아니라 이것을 쓴다.
     [[nodiscard]] float menu_row_height() noexcept;
+    // 항목 하나의 높이다 (논리 픽셀). 설명 줄이 있으면 그만큼 높다. 높이·배치·popup 크기가 모두 이것을 쓴다.
+    [[nodiscard]] float menu_item_height_for(const menu_item_config& item) noexcept;
 
     // 컨텍스트 메뉴·드롭다운 목록의 본체다.
     // 통상 popup tree의 root로 두고, 정책의 menu_kinds가

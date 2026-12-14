@@ -27,16 +27,19 @@ namespace luil {
         {
         public:
             menu_item_element(menu_item_config item, const menu_config& config)
-                : ui_element { ui_element_id { ui_element_kind::menu_item, item.key } }
+                : ui_element { ui_element_id { item.kind == menu_item_kind::header ? ui_element_kind::menu_header : ui_element_kind::menu_item, item.key } }
                 , item_ { std::move(item) }
-                , opened_ { item_.children.empty() == false && config.opened_key == item_.key }
+                , opened_ { item_.kind != menu_item_kind::header && item_.children.empty() == false && config.opened_key == item_.key }
                 , open_submenu_ { &config.open_submenu }
                 , menu_ { &config }
             {
-                set_enabled(item_.enabled);
                 // 메뉴가 열려 있으면 키보드는 메뉴의 것이다 (↑/↓/Enter/Esc).
                 // Tab이 항목에 서면 메뉴는 열린 채로 초점만 밖으로 달아난다.
                 set_tab_stop(false);
+                // 묶음 제목은 누르지 않는 글이다. 꺼진 것이 아니라 흐리지 않고, 메뉴 항목 kind가 아니라 ↑↓·강조가 세지 않는다.
+                if (item_.kind == menu_item_kind::header)
+                    return;
+                set_enabled(item_.enabled);
                 const auto& select { item_.children.empty() ? config.select : config.open_submenu };
                 if (select == nullptr)
                     return;
@@ -73,35 +76,62 @@ namespace luil {
                 }
 
                 const float inset { 8.0f * scale };
+                // 글·표식·단축키는 위 줄(`menu_row_height`)에 서고, 설명 줄은 그 아래에 선다.
+                const rect_f line { box.x, box.y, box.width, item_.description.empty() || item_.kind == menu_item_kind::header ? box.height : menu_row_height() * scale };
                 float text_left { box.x + inset };
+                const SkFont glyph_font { sk_ref_sp(context.codicon_typeface), 13.0f * scale };
+                const SkPaint glyph { solid_paint(enabled() ? context.palette.secondary_foreground : context.palette.disabled_foreground) };
+                const bool marked { item_.kind == menu_item_kind::check || item_.kind == menu_item_kind::radio };
+                // 표식 칸이다. 따로 두는 메뉴(`separate_mark_column`)면 아이콘은 다음 칸에 선다.
                 if (item_.kind == menu_item_kind::radio && item_.checked)
                 {
-                    context.canvas.drawCircle(text_left + 8.0f * scale, box.y + box.height * 0.5f, 3.0f * scale,
+                    context.canvas.drawCircle(text_left + 8.0f * scale, line.y + line.height * 0.5f, 3.0f * scale,
                         solid_paint(enabled() ? context.palette.primary_foreground : context.palette.disabled_foreground));
                 }
-                const char32_t icon { item_.kind == menu_item_kind::check
-                    ? (item_.checked ? codicons::icon_check : 0) : (item_.kind == menu_item_kind::radio ? 0 : item_.icon)
-                };
-                if (icon != 0)
-                {
-                    const SkFont glyph_font { sk_ref_sp(context.codicon_typeface), 13.0f * scale };
-                    const SkPaint glyph { solid_paint(enabled() ? context.palette.secondary_foreground : context.palette.disabled_foreground) };
-                    draw_centered_glyph(context.canvas, icon, { text_left, box.y, 16.0f * scale, box.height }, glyph_font, glyph);
-                }
+                // 일부 켜짐은 켬보다 앞서 가운데 줄이다.
+                const char32_t mark { item_.kind == menu_item_kind::check ? (item_.mixed ? codicons::icon_dash : (item_.checked ? codicons::icon_check : 0)) : 0 };
+                if (mark != 0)
+                    draw_centered_glyph(context.canvas, mark, { text_left, line.y, 16.0f * scale, line.height }, glyph_font, glyph);
+                const bool separate { menu_->separate_mark_column };
+                const float icon_left { separate ? text_left + menu_mark_column * scale : text_left };
+                // 아이콘이다. 한 칸 메뉴에서는 표식이 아이콘 자리를 쓴다 (지금과 같다).
+                if (item_.kind != menu_item_kind::header && item_.icon != 0 && (separate || marked == false))
+                    draw_centered_glyph(context.canvas, item_.icon, { icon_left, line.y, 16.0f * scale, line.height }, glyph_font, glyph);
                 // 아이콘 유무와 무관하게 글자 시작을 맞춰 목록이 줄지어 보이게 한다.
-                text_left += 22.0f * scale;
+                text_left = icon_left + menu_mark_column * scale;
+
+                if (item_.kind == menu_item_kind::header)
+                {
+                    // 묶음 제목은 흐린 글 한 줄이다. 누르지 않으니 강조·단축키·화살표가 없다.
+                    const SkFont font { make_text_font(context, { .size = context.metrics.body_font_size, .weight = context.metrics.font_weights.body_text }) };
+                    const float width { box.x + box.width - inset - text_left };
+                    if (width > 0.0f)
+                        static_cast<void>(draw_text_within(context.canvas, item_.label, text_left, line.y + centered_text_baseline(font, line.height), width, font,
+                            solid_paint(context.palette.secondary_foreground)));
+                    return;
+                }
+                if (item_.description.empty() == false)
+                {
+                    // 설명 줄은 글과 같은 자리에서 시작해 메뉴 끝까지 쓴다. 꺼진 항목의 까닭이라 흐린 글이지만 꺼진 색이 아니다.
+                    const SkFont font { make_text_font(context, { .size = context.metrics.small_font_size, .weight = context.metrics.font_weights.small_text }) };
+                    const float top { line.y + line.height };
+                    const float width { box.x + box.width - inset - text_left };
+                    if (width > 0.0f)
+                        static_cast<void>(draw_text_within(context.canvas, item_.description, text_left, top + centered_text_baseline(font, box.y + box.height - top), width, font,
+                            solid_paint(context.palette.secondary_foreground)));
+                }
 
                 const SkFont shortcut_font { make_text_font(context, { .size = context.metrics.body_font_size, .weight = context.metrics.font_weights.body_text }) };
                 const float arrow_width { item_.children.empty() ? 0.0f : 18.0f * scale };
                 if (arrow_width > 0.0f)
                     draw_centered_glyph(context.canvas, codicons::icon_chevron_right,
-                        { box.x + box.width - inset - arrow_width, box.y, arrow_width, box.height },
+                        { box.x + box.width - inset - arrow_width, line.y, arrow_width, line.height },
                         SkFont { sk_ref_sp(context.codicon_typeface), 13.0f * scale }, solid_paint(context.palette.primary_foreground));
                 const float shortcut_width { measure_text(item_.shortcut_text, shortcut_font) };
                 const float shortcut_gap { item_.shortcut_text.empty() ? 0.0f : 16.0f * scale };
                 if (shortcut_width > 0.0f)
                     draw_text(context.canvas, item_.shortcut_text, box.x + box.width - inset - arrow_width - shortcut_width,
-                        box.y + centered_text_baseline(shortcut_font, box.height), shortcut_font,
+                        line.y + centered_text_baseline(shortcut_font, line.height), shortcut_font,
                         solid_paint(enabled() ? context.palette.secondary_foreground : context.palette.disabled_foreground));
                 const float text_width { box.x + box.width - inset - text_left - shortcut_width - shortcut_gap - arrow_width };
                 if (text_width > 0.0f)
@@ -110,7 +140,7 @@ namespace luil {
                     const SkPaint foreground { solid_paint(enabled() ? context.palette.primary_foreground : context.palette.disabled_foreground) };
                     // 접근 키 글자가 라벨에 없으면 "(N)"을 붙여 그린다. 폭(`width_for`)도 같은 글로 잰다.
                     const std::u8string text { access_key_display(item_.label, item_.access_key) };
-                    const float baseline { box.y + centered_text_baseline(font, box.height) };
+                    const float baseline { line.y + centered_text_baseline(font, line.height) };
                     const float drawn { draw_text_within(context.canvas, text, text_left, baseline, text_width, font, foreground) };
                     // 밑줄은 메뉴 막대가 선 동안만 긋는다 (`menu_keys`). 그때만 수식 키 없는 글자가 항목을 고른다.
                     const std::optional<std::size_t> offset { access_key_underline(item_.label, item_.access_key) };
@@ -127,9 +157,15 @@ namespace luil {
 
             [[nodiscard]] access_info accessibility() const override
             {
+                // 묶음 제목은 이름만 있는 글이다. 메뉴 항목이 아니라 항목 수·위치에 들지 않는다.
+                if (item_.kind == menu_item_kind::header)
+                    return { .role = access_role::static_text, .name = item_.label };
                 access_info info { .role = access_role::menu_item, .name = item_.label };
                 if (item_.kind == menu_item_kind::check)
+                {
                     info.checked = item_.checked;
+                    info.mixed = item_.mixed;
+                }
                 if (item_.kind == menu_item_kind::radio)
                     info.selected = item_.checked;
                 // 자식이 있는 항목은 펼침 상태를 알린다 (UIA ExpandCollapse). 보조 기술이 하위 메뉴가 열렸는지 읽는다.
@@ -138,6 +174,13 @@ namespace luil {
                 // 메뉴 안 접근 키는 수식 키 없는 글자다 (막대 항목은 "Alt+F").
                 if (const char32_t glyph { access_key_glyph(item_.access_key) }; glyph != 0)
                     info.access_key = std::u8string(1, static_cast<char8_t>(glyph));
+                // 오른쪽 글은 단축키면 단축키로, 부가 정보면 도움말로 알린다. 설명 줄도 도움말이다 (둘이면 설명이 먼저다).
+                if (item_.trailing_kind == menu_trailing_kind::shortcut)
+                    info.accelerator_key = item_.shortcut_text;
+                std::u8string help { item_.description };
+                if (item_.trailing_kind == menu_trailing_kind::detail && item_.shortcut_text.empty() == false)
+                    help += (help.empty() ? u8"" : u8" ") + item_.shortcut_text;
+                info.help = std::move(help);
                 return info;
             }
 
@@ -147,7 +190,7 @@ namespace luil {
             {
                 if (request.command != access_command::expand)
                     return ui_element::access_actions(request);
-                if (item_.children.empty() || item_.enabled == false || *open_submenu_ == nullptr)
+                if (item_.children.empty() || menu_item_selectable(item_) == false || *open_submenu_ == nullptr)
                     return std::nullopt;
                 return std::vector<input_action> { (*open_submenu_)(item_.key) };
             }
@@ -157,7 +200,7 @@ namespace luil {
             //  - 질의가 바뀌어 강조한 항목이 사라진 자리도 "없다"다. 그때 Enter가 기본 항목을 고르는 것과 같은 판정이다.
             [[nodiscard]] bool shown_as_default(const interaction_snapshot& interaction) const noexcept
             {
-                if (item_.enabled == false || menu_->default_key.empty() || menu_->default_key != item_.key)
+                if (menu_item_selectable(item_) == false || menu_->default_key.empty() || menu_->default_key != item_.key)
                     return false;
                 if (interaction.menu_highlight.kind != ui_element_kind::menu_item)
                     return true;
@@ -195,7 +238,7 @@ namespace luil {
     {
         for (const auto& item : config_.items)
             if (item.key == key)
-                return item.enabled && item.children.empty() == false && config_.open_submenu != nullptr;
+                return menu_item_selectable(item) && item.children.empty() == false && config_.open_submenu != nullptr;
         return false;
     }
 
@@ -215,15 +258,22 @@ namespace luil {
         return menu_item_height * std::max(1.0f, scaled_font_size(12.0f) / 12.0f);
     }
 
-    float menu_element::height_for(const menu_config& config) noexcept
+    float menu_item_height_for(const menu_item_config& item) noexcept
     {
         const float row { menu_row_height() };
+        if (item.description.empty() || item.kind == menu_item_kind::header)
+            return row;
+        return row + menu_description_height * (row / menu_item_height);
+    }
+
+    float menu_element::height_for(const menu_config& config) noexcept
+    {
         float height { 2.0f * menu_padding };
         for (const menu_item_config& item : config.items)
         {
             if (item.separator_above)
                 height += menu_separator_height;
-            height += row;
+            height += menu_item_height_for(item);
         }
         return height;
     }
@@ -242,10 +292,19 @@ namespace luil {
         float width { 0.0f };
         for (const auto& item : config.items)
         {
+            if (item.kind == menu_item_kind::header)
+            {
+                width = std::max(width, logical_width(item.label));
+                continue;
+            }
             const float shortcut { item.shortcut_text.empty() ? 0.0f : 16.0f + logical_width(item.shortcut_text) };
             width = std::max(width, logical_width(access_key_display(item.label, item.access_key)) + shortcut + (item.children.empty() ? 0.0f : 18.0f));
+            // 설명 줄은 글 자리에서 메뉴 끝까지 쓴다. 본문 크기로 재므로 작은 글자로 그리는 줄에는 조금 넉넉하다.
+            if (item.description.empty() == false)
+                width = std::max(width, logical_width(item.description));
         }
-        return width + 2.0f * menu_padding + 16.0f + 22.0f;
+        // 둘레 여백, 글 앞뒤 여백(8씩), 글 앞 칸(표식·아이콘 한 칸, 따로 두면 두 칸)이다.
+        return width + 2.0f * menu_padding + 16.0f + menu_mark_column * (config.separate_mark_column ? 2.0f : 1.0f);
     }
 
     void menu_element::arrange(const arrange_context& context)
@@ -253,12 +312,12 @@ namespace luil {
         set_bounds(context.slot);
         const float scale { context.scale > 0.0f ? context.scale : 1.0f };
         const float padding { menu_padding * scale };
-        const float row { menu_row_height() * scale };
         float y { context.slot.y + padding };
         for (std::size_t index = 0; index < children().size(); ++index)
         {
             if (config_.items[index].separator_above)
                 y += menu_separator_height * scale;
+            const float row { menu_item_height_for(config_.items[index]) * scale };
             children()[index]->arrange(context.for_child({ context.slot.x + padding, y, context.slot.width - 2.0f * padding, row }));
             y += row;
         }

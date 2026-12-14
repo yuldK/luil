@@ -94,7 +94,9 @@ namespace luil::win32 {
                 information.cbSize = sizeof(information);
                 information.fMask = MIIM_FTYPE | MIIM_STATE | MIIM_STRING | MIIM_ID;
                 information.fType = MFT_STRING | (item.kind == menu_item_kind::radio ? MFT_RADIOCHECK : 0u);
-                information.fState = (item.enabled ? MFS_ENABLED : MFS_GRAYED) | (item.kind != menu_item_kind::action && item.checked ? MFS_CHECKED : 0u);
+                // 묶음 제목은 고를 수 없는 글이다 (OS 메뉴에는 제목 줄이 없어 흐린 항목으로 선다). 일부 켜짐은 켬으로 보인다.
+                const bool marked { item.kind == menu_item_kind::check || item.kind == menu_item_kind::radio };
+                information.fState = (menu_item_selectable(item) ? MFS_ENABLED : MFS_GRAYED) | (marked && (item.checked || item.mixed) ? MFS_CHECKED : 0u);
                 information.wID = static_cast<UINT>(keys.size());
                 information.dwTypeData = text.data();
                 HMENU submenu { nullptr };

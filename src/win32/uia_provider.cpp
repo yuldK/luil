@@ -1491,6 +1491,16 @@ namespace luil::win32 {
                 }
                 break;
             }
+            case UIA_AcceleratorKeyPropertyId: {
+                // 메뉴 항목의 단축키다 ("Ctrl+O"). 부가 정보 글은 여기 오지 않는다 (`menu_trailing_kind::detail`).
+                const access_info info { element->accessibility() };
+                if (info.accelerator_key.empty() == false)
+                {
+                    result->vt = VT_BSTR;
+                    result->bstrVal = bstr_from_utf8(info.accelerator_key);
+                }
+                break;
+            }
             case UIA_AccessKeyPropertyId: {
                 // 메뉴 막대 항목의 "Alt+F"다. 없는 요소는 비워 UIA 기본(빈 글)을 따른다.
                 const access_info info { element->accessibility() };

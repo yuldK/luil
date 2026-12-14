@@ -168,6 +168,9 @@ namespace luil {
         bool mirrors_error { false };
         // 이 요소를 고르는 키다 ("Alt+F", 메뉴 안 항목은 "N"). 비면 없다. UIA에서는 AccessKey 속성이다.
         std::u8string access_key {};
+        // 이 요소를 실행하는 단축키다 ("Ctrl+O"). 비면 없다. UIA에서는 AcceleratorKey 속성이다.
+        //  - 접근 키(`access_key`)와 다르다. 저쪽은 메뉴 안에서 고르는 글자, 이쪽은 메뉴를 열지 않고도 실행하는 조합이다.
+        std::u8string accelerator_key {};
         // 흘리는 창의 자리다 (UIA Scroll). 있으면 `access_command::set_scroll_percent`를 받는다.
         std::optional<access_scroll_state> scroll {};
         // 눌러서 정렬하는 머리글 칸의 지금 정렬이다. 없으면 정렬할 수 없는 칸이다.

@@ -4203,3 +4203,52 @@ TEST_CASE("A sortable header item serves Invoke with its sort status and a colum
     header->Release();
     root->Release();
 }
+
+TEST_CASE("Menu items expose mixed checks, accelerator keys, details and captions", "[win32][uia][menu-detail]")
+{
+    fake_uia_host host {};
+    luil::menu_config config {};
+    config.owner = u8"view";
+    luil::menu_item_config caption { .key = u8"columns", .label = u8"표시할 열" };
+    caption.kind = luil::menu_item_kind::header;
+    config.items.push_back(std::move(caption));
+    config.items.push_back({ .key = u8"all", .label = u8"모두 선택", .kind = luil::menu_item_kind::check, .mixed = true, .shortcut_text = u8"Ctrl+A" });
+    config.items.push_back({ .key = u8"size", .label = u8"크기", .shortcut_text = u8"12개", .trailing_kind = luil::menu_trailing_kind::detail });
+    luil::menu_item_config locked { .key = u8"locked", .label = u8"잠긴 열", .enabled = false };
+    locked.description = u8"먼저 폴더를 열어야 합니다";
+    config.items.push_back(std::move(locked));
+    config.select = [](const std::u8string& key) { return luil::make_app_action(probe_intent { key }); };
+    host.tree = std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::make_unique<luil::menu_element>(std::move(config)), { 0.0f, 0.0f, 240.0f, 160.0f }, 1.0f));
+    auto* const root { new luil::win32::uia_root_provider { host } };
+
+    // 묶음 제목은 메뉴 항목이 아니라 글이다.
+    luil::win32::uia_element_provider* const header { root->make_element_provider({ luil::ui_element_kind::menu_header, u8"columns" }) };
+    VARIANT type {};
+    REQUIRE(header->GetPropertyValue(UIA_ControlTypePropertyId, &type) == S_OK);
+    REQUIRE(type.lVal == UIA_TextControlTypeId);
+    REQUIRE(read_text_property(*header, UIA_NamePropertyId) == L"표시할 열");
+
+    // 일부 켜진 체크는 Indeterminate이고, 오른쪽 글은 단축키다.
+    luil::win32::uia_element_provider* const all { root->make_element_provider({ luil::ui_element_kind::menu_item, u8"all" }) };
+    ToggleState state { ToggleState_Off };
+    REQUIRE(all->get_ToggleState(&state) == S_OK);
+    REQUIRE(state == ToggleState_Indeterminate);
+    REQUIRE(read_text_property(*all, UIA_AcceleratorKeyPropertyId) == L"Ctrl+A");
+
+    // 부가 정보는 단축키가 아니라 도움말이다.
+    luil::win32::uia_element_provider* const size { root->make_element_provider({ luil::ui_element_kind::menu_item, u8"size" }) };
+    VARIANT accelerator {};
+    REQUIRE(size->GetPropertyValue(UIA_AcceleratorKeyPropertyId, &accelerator) == S_OK);
+    REQUIRE(accelerator.vt == VT_EMPTY);
+    REQUIRE(read_text_property(*size, UIA_HelpTextPropertyId) == L"12개");
+
+    // 설명은 꺼진 항목에서도 도움말로 읽힌다.
+    luil::win32::uia_element_provider* const disabled { root->make_element_provider({ luil::ui_element_kind::menu_item, u8"locked" }) };
+    REQUIRE(read_text_property(*disabled, UIA_HelpTextPropertyId) == L"먼저 폴더를 열어야 합니다");
+
+    disabled->Release();
+    size->Release();
+    all->Release();
+    header->Release();
+    root->Release();
+}

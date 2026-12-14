@@ -3904,7 +3904,7 @@ namespace luil {
             if (event.key == key_code::arrow_right && event.shortcut_modifier_down() == false)
             {
                 for (const auto& item : menu->config().items)
-                    if (item.enabled)
+                    if (menu_item_selectable(item))
                     {
                         snapshot_.menu_highlight = { kinds.item, item.key };
                         break;
@@ -4018,7 +4018,7 @@ namespace luil {
             return std::nullopt;
         std::vector<ui_element_id> matches {};
         for (const menu_item_config& item : menu->config().items)
-            if (item.enabled && access_key_code(item.access_key) == event.key)
+            if (menu_item_selectable(item) && access_key_code(item.access_key) == event.key)
                 matches.push_back({ kinds.item, item.key });
         if (matches.empty())
             return std::nullopt;
@@ -4835,7 +4835,7 @@ namespace luil {
         {
             submenu_opened_by_key_ = false;
             for (const auto& item : deepest.menu->config().items)
-                if (item.enabled)
+                if (menu_item_selectable(item))
                 {
                     snapshot_.menu_highlight = { menu->item, item.key };
                     snapshot_.menu_surface = deepest.surface;
@@ -4878,7 +4878,7 @@ namespace luil {
         if (bar_state->keyboard == false)
             return;
         for (const auto& item : bar_menu->config().items)
-            if (item.enabled)
+            if (menu_item_selectable(item))
             {
                 snapshot_.menu_highlight = { menu->item, item.key };
                 snapshot_.menu_surface = bar_menu_surface;
