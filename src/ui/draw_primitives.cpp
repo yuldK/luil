@@ -26,6 +26,15 @@
 
 namespace luil {
     namespace {
+        // 고른 행의 채움 자리다. 좌우 2px·위아래 1px 들이고 `row_corner_radius`로 둥글린다.
+        [[nodiscard]] SkRRect row_fill_rrect(const draw_context& context, const rect_f& box)
+        {
+            const float scale { context.scale > 0.0f ? context.scale : 1.0f };
+            const float radius { context.metrics.row_corner_radius * scale };
+            const SkRect fill { SkRect::MakeXYWH(box.x + 2.0f * scale, box.y + scale, std::max(0.0f, box.width - 4.0f * scale), std::max(0.0f, box.height - 2.0f * scale)) };
+            return SkRRect::MakeRectXY(fill, radius, radius);
+        }
+
         // 자를 수 있는 위치, 즉 UTF-8 이어지는 바이트(10xxxxxx)가 아닌 지점들이다.
         // 끝 위치(size)를 포함해 오름차순으로 담는다.
         std::vector<std::size_t> character_boundaries(const std::u8string_view text)
@@ -568,6 +577,16 @@ namespace luil {
             context.canvas.drawRect(SkRect::MakeXYWH(box.x, box.y + box.height - scale, box.width, scale), rule);
     }
 
+    void draw_row_fill(draw_context& context, const rect_f& box, const SkPaint& paint, const row_fill_shape shape)
+    {
+        if (box.width <= 0.0f || box.height <= 0.0f)
+            return;
+        if (shape == row_fill_shape::full)
+            context.canvas.drawRect(SkRect::MakeXYWH(box.x, box.y, box.width, box.height), paint);
+        else
+            context.canvas.drawRRect(row_fill_rrect(context, box), paint);
+    }
+
     void draw_row_selection(draw_context& context, const rect_f& box)
     {
         if (box.width <= 0.0f || box.height <= 0.0f)
@@ -575,10 +594,8 @@ namespace luil {
         const float scale { context.scale > 0.0f ? context.scale : 1.0f };
         // `row_selection_background`는 `accent_soft`에 낮은 알파를 얹은 파생 역할이다
         // (양은 `accent_tones::row_selection`). 온전한 색으로 깔면 밝은 띠가 되어 그 위의
-        // 글이 읽히지 않는다. 좌우 2px·위아래 1px 들여 이웃 행과 hover 채움에서 갈린다.
-        const float radius { context.metrics.row_corner_radius * scale };
-        const SkRect fill { SkRect::MakeXYWH(box.x + 2.0f * scale, box.y + scale, std::max(0.0f, box.width - 4.0f * scale), std::max(0.0f, box.height - 2.0f * scale)) };
-        context.canvas.drawRRect(SkRRect::MakeRectXY(fill, radius, radius), solid_paint(context.palette.row_selection_background));
+        // 글이 읽히지 않는다. 좌우 2px·위아래 1px 들여 이웃 행과 갈린다 (hover 채움도 기본은 같은 자리다 — `row_fill_shape`).
+        context.canvas.drawRRect(row_fill_rrect(context, box), solid_paint(context.palette.row_selection_background));
         // 왼쪽 표식은 고대비 팔레트가 `accent_soft`를 접어도 어느 행인지 남긴다
         // (배지가 tone에 글리프를 딸려 보낸 것과 같은 규칙이다).
         // 길이는 행에서 위아래 6px씩 뺀 값이고, 행이 그보다 얕으면 행의 절반이다.

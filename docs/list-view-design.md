@@ -77,6 +77,8 @@ Tree 모델과 펼침 상태는 앱이 소유한다. 앱은 현재 보이는 노
 
 고른 행의 그림은 [draw_row_selection()](../include/luil/ui/draw_primitives.h) 하나다 — 행 안쪽의 둥근 옅은 채움(`accent_soft`의 낮은 알파)과 왼쪽 가장자리의 키 컬러 표식이다. [가상 목록](virtual-list-design.md)의 행과 앱이 지은 행이 같은 함수를 부르므로 한 화면의 고름이 한 모양이다. 표식은 고대비 팔레트가 옅은 채움을 접어도 어느 행인지 남긴다.
 
+hover·눌림 채움도 기본은 고른 행의 채움과 같은 자리다 — 좌우 2·위아래 1을 들이고 `row_corner_radius`로 둥글린다 ([draw_row_fill()](../include/luil/ui/draw_primitives.h), `row_fill_shape::selection`). 예전에는 행 전체를 모서리 없이 채워서, 둥근 행 디자인에서 같은 행이 hover일 때와 고른 때 모양이 달랐다. 두 목록 모두 `hover_shape = row_fill_shape::full`로 예전 모양을 고를 수 있다. 고른 행 위에는 지금처럼 hover 채움이 없고, 놓을 자리 표시는 행 전체다.
+
 ## 스크롤 구성
 
 목록 내부는 두 칸으로 배치된다.
@@ -141,6 +143,6 @@ Reorder는 평평한 목록에서 `moved` 항목을 `target` 자리로 옮기라
 
 ## 검증 지침
 
-[list_element_tests.cpp](../tests/list_element_tests.cpp)는 행 배치, 선택, tree 들여쓰기와 expander, 스크롤 값, group entry, disabled 행, reorder를 검증한다. [ui_interaction_tests.cpp](../tests/ui_interaction_tests.cpp)는 방향키, Home/End, typeahead, focus reveal을 확인한다. [raster_draw_tests.cpp](../tests/raster_draw_tests.cpp)는 목록과 가상 목록의 고른 행이 같은 자리에 같은 표식을 두는 것을 픽셀로 잠근다.
+[list_element_tests.cpp](../tests/list_element_tests.cpp)는 행 배치, 선택, tree 들여쓰기와 expander, 스크롤 값, group entry, disabled 행, reorder를 검증한다. [ui_interaction_tests.cpp](../tests/ui_interaction_tests.cpp)는 방향키, Home/End, typeahead, focus reveal을 확인한다. [raster_draw_tests.cpp](../tests/raster_draw_tests.cpp)는 목록과 가상 목록의 고른 행이 같은 자리에 같은 표식을 두는 것과, 두 목록의 hover·눌림 채움이 두 모양(`selection`·`full`)대로 서는 것을 픽셀로 잠근다.
 
 사용 예는 [lists_page.cpp](../examples/demo/lists_page.cpp)에서 볼 수 있다.

@@ -116,6 +116,11 @@ namespace luil {
                 set_search_label(label_);
             }
 
+            void set_hover_shape(const row_fill_shape shape) noexcept
+            {
+                hover_shape_ = shape;
+            }
+
             void set_content(std::unique_ptr<ui_element> content)
             {
                 if (content == nullptr)
@@ -199,7 +204,11 @@ namespace luil {
                     // 고르지 않은 행 하나를 끌어도 제자리에 흐리게 남는다 (끄는 동안 hover가 그 행에 머문다).
                     if (dragged && drop_here == false)
                         paint.setAlphaf(0.35f);
-                    context.canvas.drawRect(shape, paint);
+                    // 놓을 자리는 행 전체이고, hover·눌림은 목록이 고른 모양이다 (`row_fill_shape`).
+                    if (drop_here)
+                        context.canvas.drawRect(shape, paint);
+                    else
+                        draw_row_fill(context, box, paint, hover_shape_);
                 }
 
                 // 커서는 **초점이 목록에 있을 때만** 보인다.
@@ -265,6 +274,7 @@ namespace luil {
             bool cursor_ { false };
             // 고를 수 있는 항목 자리인가다. 제목·구분 줄은 거짓이다 (`virtual_list_item::role`).
             bool entry_ { true };
+            row_fill_shape hover_shape_ { row_fill_shape::selection };
             // 앱이 지은 내용과 삼각형이다 (없으면 nullptr).
             ui_element* content_ { nullptr };
             ui_element* expander_ { nullptr };
@@ -947,6 +957,7 @@ namespace luil {
         const bool at_cursor { cursor_.has_value() && *cursor_ == index };
         auto row { std::make_unique<virtual_row_element>(virtual_list_row_id(config_.owner, item.key), id(), item.key, item.label, item.enabled, selected, at_cursor,
             virtual_list_item_role(item, config_.row_role), selectable(item)) };
+        row->set_hover_shape(config_.hover_shape);
         if (item.tooltip.empty() == false)
             row->set_tooltip(item.tooltip);
         if ((config_.select != nullptr || config_.pick != nullptr || moves_cursor()) && selectable(item))

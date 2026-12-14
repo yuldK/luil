@@ -1,6 +1,7 @@
 #include "raster_probe.h"
 
 #include "luil/theme/ui_theme.h"
+#include "luil/ui/app_message.h"
 #include "luil/ui/calendar_element.h"
 #include "luil/ui/check_element.h"
 #include "luil/ui/color_picker_element.h"
@@ -785,6 +786,100 @@ TEST_CASE("A selected row wears the shared selection mark in both lists", "[ui][
         config.selected = u8"b";
         const luil::ui_tree tree { luil::make_arranged_tree(std::make_unique<luil::virtual_list_element>(std::move(config)), slot, raster_scale) };
         check(probe(tree));
+    }
+}
+
+TEST_CASE("A hovered row fills the same inset rounded shape as a selected row in both lists", "[ui][raster][list][row-hover]")
+{
+    // 행은 20 논리 픽셀이다. 둘째 행(물리 y 40..80)에 포인터가 있다. 고른 행의 채움은 좌우 2·위아래 1을 들인
+    // 둥근 사각형(`row_corner_radius` 4)이다.
+    struct row_hover_intent
+    {
+    };
+    const luil::ui_color_palette palette { luil::color_palette_for(luil::color_theme::dark) };
+    constexpr float row_height { 20.0f };
+    const luil::rect_f slot { 0.0f, 0.0f, 400.0f, 200.0f };
+
+    const auto probe = [&palette](const luil::ui_tree& tree, const luil::ui_element_id& hovered, const bool pressed) {
+        luil::testing::raster_frame frame { 400, 200, palette, raster_scale };
+        luil::interaction_snapshot interaction {};
+        interaction.hovered = hovered;
+        if (pressed)
+            interaction.pressed = hovered;
+        frame.draw(tree, interaction);
+        // 들인 가장자리 · 채움 안 · 들인 상자의 모서리 · 위 들임이다.
+        return std::array<luil::ui_color, 4> { frame.pixel_at(1, 60), frame.pixel_at(200, 60), frame.pixel_at(4, 42), frame.pixel_at(200, 40) };
+    };
+    // 알파를 얹은 색은 채널당 하나쯤 반올림이 갈린다.
+    const auto near = [](const luil::ui_color actual, const luil::ui_color expected) {
+        for (const std::uint32_t shift : { 0U, 8U, 16U })
+        {
+            const int difference { static_cast<int>((actual >> shift) & 0xFFU) - static_cast<int>((expected >> shift) & 0xFFU) };
+            if (difference > 2 || difference < -2)
+                return false;
+        }
+        return true;
+    };
+    const auto check_inset = [&palette, &near](const std::array<luil::ui_color, 4>& pixels, const luil::ui_color fill) {
+        REQUIRE(pixels[0] == palette.window_background);
+        REQUIRE(near(pixels[1], fill));
+        // 모서리가 둥글어 들인 상자의 구석은 온전한 채움이 아니다.
+        REQUIRE_FALSE(near(pixels[2], fill));
+        REQUIRE(pixels[3] == palette.window_background);
+    };
+    const auto check_full = [&near](const std::array<luil::ui_color, 4>& pixels, const luil::ui_color fill) {
+        for (const luil::ui_color pixel : pixels)
+            REQUIRE(near(pixel, fill));
+    };
+
+    const auto opaque = [&palette](const luil::ui_color color) {
+        // hover 바탕은 알파가 있을 수 있어 창 바탕 위에 얹은 색으로 견준다.
+        const std::uint32_t alpha { color >> 24U };
+        const auto channel = [&](const std::uint32_t shift) {
+            const std::uint32_t top { (color >> shift) & 0xFFU };
+            const std::uint32_t bottom { (palette.window_background >> shift) & 0xFFU };
+            return (top * alpha + bottom * (255U - alpha) + 127U) / 255U;
+        };
+        return 0xFF000000U | (channel(16U) << 16U) | (channel(8U) << 8U) | channel(0U);
+    };
+    const luil::ui_color hover { opaque(palette.button_hover_background) };
+    const luil::ui_color press { opaque(palette.button_pressed_background) };
+
+    for (const luil::row_fill_shape shape : { luil::row_fill_shape::selection, luil::row_fill_shape::full })
+    {
+        CAPTURE(static_cast<int>(shape));
+        const auto check = [&](const std::array<luil::ui_color, 4>& pixels, const luil::ui_color fill) {
+            if (shape == luil::row_fill_shape::selection)
+                check_inset(pixels, fill);
+            else
+                check_full(pixels, fill);
+        };
+        {
+            luil::list_config config {};
+            config.owner = u8"list";
+            config.row_height = row_height;
+            config.hover_shape = shape;
+            for (const char8_t* key : { u8"a", u8"b", u8"c" })
+                config.items.push_back(luil::list_item { .key = key });
+            config.select = [](const std::u8string&) { return luil::make_app_action(row_hover_intent {}); };
+            const luil::ui_tree tree { luil::make_arranged_tree(std::make_unique<luil::list_element>(std::move(config)), slot, raster_scale) };
+            const luil::ui_element_id row { luil::ui_element_kind::list_row, u8"b" };
+            check(probe(tree, row, false), hover);
+            check(probe(tree, row, true), press);
+        }
+        {
+            luil::virtual_list_config config {};
+            config.owner = u8"virtual";
+            config.row_height = row_height;
+            config.hover_shape = shape;
+            for (const char8_t* key : { u8"a", u8"b", u8"c" })
+                config.items.push_back(luil::virtual_list_item { .key = key });
+            config.select = [](const std::u8string&) { return luil::make_app_action(row_hover_intent {}); };
+            const luil::ui_tree tree { luil::make_arranged_tree(std::make_unique<luil::virtual_list_element>(std::move(config)), slot, raster_scale) };
+            const luil::ui_element_id row { luil::virtual_list_row_id(u8"virtual", u8"b") };
+            check(probe(tree, row, false), hover);
+            check(probe(tree, row, true), press);
+        }
     }
 }
 

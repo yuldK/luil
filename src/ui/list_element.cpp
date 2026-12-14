@@ -93,6 +93,7 @@ namespace luil {
                 , selected_ { selected }
                 , reserve_expander_ { reserve_expander }
                 , handle_ { config.reorder != nullptr }
+                , hover_shape_ { config.hover_shape }
                 , list_ { ui_element_kind::list, config.owner }
             {
                 const list_message_factory& select { config.select };
@@ -217,7 +218,11 @@ namespace luil {
                     // 끌려 나간 행은 제자리에 흐리게 남는다.
                     if (dragged)
                         paint.setAlphaf(0.35f);
-                    context.canvas.drawRect(shape, paint);
+                    // 놓을 자리는 행 전체이고, hover·눌림은 목록이 고른 모양이다 (`row_fill_shape`).
+                    if (drop_here)
+                        context.canvas.drawRect(shape, paint);
+                    else
+                        draw_row_fill(context, box, paint, hover_shape_);
                 }
 
                 // 잡는 손잡이는 깊이 밖의 칸이다 — 행의 것이지 tree 계층의 것이 아니다.
@@ -283,6 +288,7 @@ namespace luil {
             bool selected_ { false };
             bool reserve_expander_ { false };
             bool handle_ { false };
+            row_fill_shape hover_shape_ { row_fill_shape::selection };
             // 이 행이 속한 목록이다 (끌기 payload의 `container`).
             ui_element_id list_ {};
             // 잎이거나 목록이 접힘을 쓰지 않으면 nullptr다.
