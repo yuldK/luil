@@ -82,7 +82,7 @@
 | 아래 시트·옆 시트·서랍 | `sheet_host_element` | [ui/sheet_host_element.h](../include/luil/ui/sheet_host_element.h) | [설명](sheet-design.md) |
 | 값 하나를 목표로 스프링처럼 움직이기 (놓은 속도에서 이어 출발) | `spring`, `spring_to`, `spring_release`, `spring_rest_time` | [ui/spring.h](../include/luil/ui/spring.h) | [설명](spring-design.md) |
 | 화면 전환(밀기·옅어짐·확대, 길이·스프링 곡선, 도는 동안 포인터 막기) | `page_transition_element`, `start_page_transition`, `page_transition_end` | [ui/page_transition_element.h](../include/luil/ui/page_transition_element.h) · [ui/page_transition.h](../include/luil/ui/page_transition.h) | [설명](page-transition-design.md) |
-| 창 캡션 | `caption_element` | [ui/caption_element.h](../include/luil/ui/caption_element.h) | [설명](caption-button-design.md) |
+| 창 캡션 | `caption_element` | [ui/caption_element.h](../include/luil/ui/caption_element.h) | [설명](caption-button-design.md) · [아이콘 색·보조 글](caption-button-design.md#앱-아이콘-색과-제목의-보조-글) |
 | 모바일 앱 바 | `app_bar_element` | [ui/app_bar_element.h](../include/luil/ui/app_bar_element.h) | [설명](app-bar-design.md) |
 | 플랫폼 성질 | `ui_platform`, `current_ui_platform` | [ui/ui_platform.h](../include/luil/ui/ui_platform.h) | [설명](app-bar-design.md) |
 | 알림과 만료 | `toast_stack_element` | [ui/toast_element.h](../include/luil/ui/toast_element.h) | [설명](concepts/ui-element.md) · [가운데 자리·단추 폭·줄 수](control-detail-design.md#토스트의-가운데-자리-단추-폭-줄-수) |

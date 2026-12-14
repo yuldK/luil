@@ -1,9 +1,11 @@
 #pragma once
 
+#include "luil/theme/ui_theme.h"
 #include "luil/ui/caption_metrics.h"
 #include "luil/ui/ui_element.h"
 #include "luil/ui/ui_tree.h"
 
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -46,8 +48,16 @@ namespace luil {
         // 그 창 스타일(`WS_MINIMIZEBOX`·`WS_MAXIMIZEBOX`)도 함께 빠진다.
         caption_buttons buttons { default_caption_buttons };
         // 창 버튼 바로 왼쪽에 서는 앱 단추다. 목록 차례대로 왼쪽에서 오른쪽으로 서고,
-        // 폭은 창 버튼과 같다 (`caption_ui_metrics::button_width`). 제목은 그 앞에서 잘린다.
+        // 폭은 `caption_ui_metrics::app_button_width`이고 비면 창 버튼과 같다 (`button_width`). 제목은 그 앞에서 잘린다.
         std::vector<caption_app_button> app_buttons {};
+        // 앱 아이콘 색을 팔레트에서 고르는 선택자다 (브랜드 색). 비어 있으면 caption 글자색이다.
+        //  - 팔레트에서 고르므로 고대비에서는 앱이 고대비 색(`caption.foreground` 같은 것)을 돌려준다.
+        std::function<ui_color(const ui_color_palette&)> application_icon_color {};
+        // 제목 바로 뒤에 이어 그리는 흐린 글이다 (열린 문서·폴더 이름). 비어 있으면 그리지 않는다.
+        //  - 구분(" — ")은 호출하는 쪽이 글에 넣는다. 제목과 같은 글꼴에 보조 글자색이다.
+        //  - 폭이 모자라면 보조 글을 먼저 `…`로 줄이고, 그래도 모자라면 제목을 줄인다.
+        //  - 보조 기술이 읽는 caption 이름은 제목 + 공백 + 보조 글이다 (보조 글이 공백으로 시작하면 공백을 더하지 않는다).
+        std::u8string subtitle {};
     };
 
     // custom caption 막대다.

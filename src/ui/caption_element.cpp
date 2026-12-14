@@ -136,19 +136,20 @@ namespace luil {
         set_bounds({ context.slot.x, context.slot.y, context.slot.width, caption_height });
 
         const float button_width { static_cast<float>(config_.metrics.button_width) * scale };
+        const float app_button_width { static_cast<float>(config_.metrics.app_button_width > 0 ? config_.metrics.app_button_width : config_.metrics.button_width) * scale };
         float edge { context.slot.x + context.slot.width };
-        const auto place = [&edge, &context, button_width, caption_height](ui_element* const button) {
+        const auto place = [&edge, &context, caption_height](ui_element* const button, const float width) {
             if (button == nullptr)
                 return;
-            edge -= button_width;
-            button->arrange(context.for_child({ edge, context.slot.y, button_width, caption_height }));
+            edge -= width;
+            button->arrange(context.for_child({ edge, context.slot.y, width, caption_height }));
         };
-        place(close_);
-        place(maximize_);
-        place(minimize_);
+        place(close_, button_width);
+        place(maximize_, button_width);
+        place(minimize_, button_width);
         // 앱 단추는 목록 차례대로 왼쪽에서 오른쪽이다. 오른쪽부터 놓으므로 거꾸로 돈다.
         for (auto app { app_buttons_.rbegin() }; app != app_buttons_.rend(); ++app)
-            place(*app);
+            place(*app, app_button_width);
     }
 
     void caption_element::draw(draw_context& context, const interaction_snapshot& interaction) const
@@ -169,7 +170,8 @@ namespace luil {
         {
             const SkFont icon_font { sk_ref_sp(context.codicon_typeface), static_cast<float>(config_.metrics.application_icon_size) * scale };
             const rect_f icon_slot { box.x, box.y, static_cast<float>(config_.metrics.application_icon_slot_width) * scale, box.height };
-            draw_centered_glyph(context.canvas, config_.application_icon, icon_slot, icon_font, foreground);
+            const SkPaint icon_paint { config_.application_icon_color != nullptr ? solid_paint(config_.application_icon_color(context.palette)) : foreground };
+            draw_centered_glyph(context.canvas, config_.application_icon, icon_slot, icon_font, icon_paint);
             title_left = box.x + static_cast<float>(config_.metrics.application_icon_slot_width + config_.metrics.title_icon_gap) * scale;
         }
         // 제목이 창 버튼을 침범하지 않도록 버튼 왼쪽까지만 그린다.
@@ -177,7 +179,17 @@ namespace luil {
         const ui_element* const leftmost { leftmost_button() };
         const float title_right { leftmost != nullptr ? leftmost->bounds().x - static_cast<float>(config_.metrics.title_icon_gap) * scale : box.x + box.width };
         const float title_limit { title_right - title_left };
-        static_cast<void>(draw_text_within(context.canvas, config_.title, title_left, box.y + centered_text_baseline(title_font, box.height), title_limit, title_font, foreground));
+        const float baseline { box.y + centered_text_baseline(title_font, box.height) };
+        // 제목이 먼저 자리를 갖고 보조 글은 남은 자리다 — 모자라면 보조 글이 먼저 줄고, 제목이 다 차면 보조 글은 그리지 않는다.
+        const float title_drawn { draw_text_within(context.canvas, config_.title, title_left, baseline, title_limit, title_font, foreground) };
+        const float subtitle_limit { title_limit - title_drawn };
+        // 줄인 제목 뒤에는 보조 글을 잇지 않는다 — "luil d… — 문서"처럼 남은 몇 픽셀에 `…`가 붙지 않게 한다.
+        if (config_.subtitle.empty() == false && subtitle_limit >= 1.0f * scale && measure_text(config_.title, title_font) <= title_limit)
+        {
+            const SkFont subtitle_font { make_text_font(context, { .size = static_cast<float>(config_.metrics.title_font_size), .weight = context.metrics.font_weights.body_text }) };
+            const SkPaint dim { solid_paint(context.palette.secondary_foreground) };
+            static_cast<void>(draw_text_within(context.canvas, config_.subtitle, title_left + title_drawn, baseline, subtitle_limit, subtitle_font, dim));
+        }
 
         draw_children(context, interaction);
     }
@@ -199,6 +211,10 @@ namespace luil {
     }
     access_info caption_element::accessibility() const
     {
-        return { .role = access_role::title_bar, .name = config_.title };
+        if (config_.subtitle.empty())
+            return { .role = access_role::title_bar, .name = config_.title };
+        // 제목 + 공백 + 보조 글이다. 보조 글이 이미 공백(" — 문서")으로 시작하면 하나를 더하지 않는다.
+        const bool spaced { config_.title.empty() || config_.subtitle.front() == u8' ' };
+        return { .role = access_role::title_bar, .name = config_.title + (spaced ? u8"" : u8" ") + config_.subtitle };
     }
 }

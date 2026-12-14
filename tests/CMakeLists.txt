@@ -33,6 +33,7 @@ add_executable(luil_core_tests
     toast_layout_tests.cpp
     text_input_trailing_warning_tests.cpp
     progress_segment_tests.cpp
+    caption_subtitle_tests.cpp
     choice_group_element_tests.cpp
     clipboard_image_tests.cpp
     color_picker_element_tests.cpp
@@ -846,6 +847,7 @@ add_executable(luil_tests
     caption_layout_tests.cpp
     app_identity_tests.cpp
     dialog_caption_glyph_tests.cpp
+    caption_subtitle_native_tests.cpp
     dpi_scale_tests.cpp
     embedded_assets_tests.cpp
     file_watcher_tests.cpp
