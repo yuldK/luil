@@ -82,7 +82,7 @@ std::vector<luil::ui_element_id> order_focus(
 
 다음 컴포넌트는 group 의미를 자체 구성에 포함한다.
 
-- `choice_group_element`: 선택 항목 사이의 탐색
+- `choice_group_element`: 선택 항목 사이의 탐색. `choice_item::enabled`가 거짓인 칸은 구성원이 아니라(`focusable()` 거짓) 방향키·글자 탐색·진입이 건너뛰고, 눌리지 않으며 흐리게 그려진다. 묶음을 끄면(`set_enabled(false)`) 칸이 모두 꺼지고, 다시 켜도 칸 고유의 잠금은 남는다
 - `tab_bar_element`: 탭 사이의 가로 탐색
 - `list_element`: 보이는 행 사이의 세로 탐색
 - `grouped_list_element`: 그룹과 항목을 포함한 목록 탐색

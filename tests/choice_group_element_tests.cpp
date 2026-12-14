@@ -3,11 +3,13 @@
 #include "luil/theme/ui_theme.h"
 #include "luil/ui/app_message.h"
 #include "luil/ui/ui_element.h"
+#include "luil/ui/ui_interaction.h"
 #include "luil/ui/ui_tree.h"
 #include "raster_probe.h"
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <chrono>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -188,4 +190,117 @@ TEST_CASE("A choice group is one tab stop that enters at the selected value", "[
     const luil::ui_tree tree { luil::make_arranged_tree(std::move(group), { 0.0f, 0.0f, 300.0f, 200.0f }, 1.0f) };
     // 묶음은 자리 하나로 접히고, 그 자리는 선택된 값이다.
     REQUIRE(tree.focus_order() == std::vector<luil::ui_element_id> { luil::ui_element_id { luil::ui_element_kind::choice, u8"mocha" } });
+}
+
+namespace {
+    [[nodiscard]] std::chrono::steady_clock::time_point at(const int milliseconds)
+    {
+        return std::chrono::steady_clock::time_point {} + std::chrono::milliseconds { milliseconds };
+    }
+
+    [[nodiscard]] const select_intent* selected_of(const std::vector<luil::input_action>& actions)
+    {
+        for (const luil::input_action& action : actions)
+            if (const auto* const message { std::get_if<luil::app_message>(&action) }; message != nullptr)
+                if (const select_intent* const intent { message->get<select_intent>() }; intent != nullptr)
+                    return intent;
+        return nullptr;
+    }
+} // namespace
+
+TEST_CASE("A disabled choice cannot be pressed and keyboard navigation skips it", "[ui][choice][choice-enabled]")
+{
+    for (const luil::choice_style style : { luil::choice_style::radio, luil::choice_style::toggle })
+    {
+        luil::choice_group_config config { make_config(style) };
+        config.width = luil::choice_width::fill;
+        // 가운데 칸(고른 칸)을 끈다. 꺼진 칸이 골라져 있어도 고른 값은 앱 상태 그대로다.
+        config.items[1].enabled = false;
+        config.selected = u8"latte";
+        const std::shared_ptr<const luil::ui_tree> tree { std::make_shared<const luil::ui_tree>(
+            luil::make_arranged_tree(std::make_unique<luil::choice_group_element>(std::move(config)), { 0.0f, 0.0f, 308.0f, 300.0f }, 1.0f)) };
+        const luil::ui_element& mocha { *tree->find({ luil::ui_element_kind::choice, u8"mocha" }) };
+        REQUIRE(mocha.enabled() == false);
+        REQUIRE(mocha.focusable() == false);
+        REQUIRE(tree->find({ luil::ui_element_kind::choice, u8"latte" })->enabled());
+
+        luil::interaction_controller controller {};
+        controller.set_tree(tree);
+        const luil::rect_f box { mocha.bounds() };
+        static_cast<void>(controller.process(luil::pointer_pressed_event { box.x + 5.0f, box.y + 5.0f, luil::pointer_button::left, at(0) }));
+        REQUIRE(controller.process(luil::pointer_released_event { box.x + 5.0f, box.y + 5.0f, luil::pointer_button::left, at(10) }).empty());
+
+        // 첫 칸을 눌러 초점을 세우고 다음 칸으로 가면 꺼진 칸을 건너뛴다.
+        const luil::rect_f first { tree->find({ luil::ui_element_kind::choice, u8"latte" })->bounds() };
+        static_cast<void>(controller.process(luil::pointer_pressed_event { first.x + 5.0f, first.y + 5.0f, luil::pointer_button::left, at(100) }));
+        static_cast<void>(controller.process(luil::pointer_released_event { first.x + 5.0f, first.y + 5.0f, luil::pointer_button::left, at(110) }));
+        REQUIRE(controller.snapshot().focused == luil::ui_element_id { luil::ui_element_kind::choice, u8"latte" });
+        luil::key_pressed_event next { style == luil::choice_style::radio ? luil::key_code::arrow_down : luil::key_code::arrow_right };
+        next.time = at(200);
+        static_cast<void>(controller.process(next));
+        REQUIRE(controller.snapshot().focused == luil::ui_element_id { luil::ui_element_kind::choice, u8"drip" });
+
+        // 보조 기술의 고르기도 꺼진 칸에는 나가지 않는다 (활성은 부르는 쪽이 본다 — provider가 거절한다).
+        REQUIRE(mocha.accessibility().role == luil::access_role::radio_button);
+    }
+}
+
+TEST_CASE("Disabling the group disables every choice and the item lock outlives it", "[ui][choice][choice-enabled]")
+{
+    luil::choice_group_config config { make_config(luil::choice_style::radio) };
+    config.items[2].enabled = false;
+    luil::choice_group_element group { std::move(config) };
+    group.set_enabled(false);
+    group.arrange({ { 0.0f, 0.0f, 300.0f, 999.0f }, 1.0f });
+    for (const auto& child : group.children())
+        REQUIRE(child->enabled() == false);
+    // 다시 켜도 칸 고유의 잠금은 남는다.
+    group.set_enabled(true);
+    group.arrange({ { 0.0f, 0.0f, 300.0f, 999.0f }, 1.0f });
+    REQUIRE(group.children()[0]->enabled());
+    REQUIRE(group.children()[1]->enabled());
+    REQUIRE(group.children()[2]->enabled() == false);
+}
+
+TEST_CASE("A disabled radio draws its ring, dot and label in the disabled color", "[ui][choice][choice-enabled][raster]")
+{
+    for (const luil::color_theme theme : { luil::color_theme::dark, luil::color_theme::light })
+    {
+        const luil::ui_color_palette palette { luil::color_palette_for(theme) };
+        const auto draw = [&palette](const bool enabled) {
+            luil::choice_group_config config { make_config(luil::choice_style::radio) };
+            config.items.resize(1);
+            config.items[0].label.clear();
+            config.items[0].enabled = enabled;
+            config.selected = u8"latte";
+            // 배율 2: 행 48px, 고리는 (8, 10)–(36, 38)이다.
+            const luil::ui_tree tree { luil::make_arranged_tree(std::make_unique<luil::choice_group_element>(std::move(config)), { 0.0f, 0.0f, 200.0f, 48.0f }, 2.0f) };
+            luil::testing::raster_frame frame { 200, 48, palette };
+            frame.draw(tree, luil::interaction_snapshot {});
+            // 고리 둘레와 안쪽 점(가운데 (22, 24))이다. 비활성 색은 반투명일 수 있어 섞인 색으로 남는다.
+            const luil::rect_f ring { 6.0f, 8.0f, 32.0f, 32.0f };
+            return std::pair { frame.count_color(ring, palette.accent), frame.pixel_at(22, 24) };
+        };
+        const auto [active_accent, active_dot] { draw(true) };
+        REQUIRE(active_accent > 0);
+        REQUIRE(active_dot == palette.accent);
+        const auto [off_accent, off_dot] { draw(false) };
+        REQUIRE(off_accent == 0);
+        // 점은 남되 강조색이 아니다.
+        REQUIRE(off_dot != palette.accent);
+        REQUIRE(off_dot != palette.window_background);
+    }
+}
+
+TEST_CASE("A radio group answers a width that fits its longest label", "[ui][choice][choice-enabled]")
+{
+    const luil::text_measurer half_width { [](const std::u8string_view text, const float pixel_size) { return static_cast<float>(text.size()) * pixel_size * 0.5f; } };
+    luil::choice_group_config config { make_config(luil::choice_style::radio) };
+    config.items[0].label = u8"카페라떼";
+    const luil::choice_group_element group { config };
+    const auto preferred { group.preferred_size({ .scale = 1.0f, .measurer = &half_width }, 999.0f) };
+    REQUIRE(preferred.has_value());
+    // 여백 4 · 고리 14 · 간격 8 · 「카페라떼」(12바이트 → 72) · 여백 4다.
+    REQUIRE(preferred->width == luil::choice_radio_inset * 2.0f + luil::choice_radio_ring_size + luil::choice_radio_label_gap + 72.0f);
+    REQUIRE(preferred->height == luil::choice_group_element::height_for(config));
 }
