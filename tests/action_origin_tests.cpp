@@ -64,22 +64,30 @@ namespace {
         };
     }
 
-    [[nodiscard]] const ran* ran_of(const std::vector<luil::input_action>& actions)
+    [[nodiscard]] std::optional<ran> ran_of(const std::vector<luil::input_action>& actions)
     {
         for (const luil::input_action& action : actions)
-            if (const auto* const message { std::get_if<luil::app_message>(&action) }; message != nullptr)
-                if (const ran* const value { message->get<ran>() }; value != nullptr)
-                    return value;
-        return nullptr;
+        {
+            const auto* const message { std::get_if<luil::app_message>(&action) };
+            if (message == nullptr)
+                continue;
+            if (const ran* const value { message->get<ran>() }; value != nullptr)
+                return *value;
+        }
+        return std::nullopt;
     }
 
-    [[nodiscard]] const row_message* row_of(const std::vector<luil::input_action>& actions)
+    [[nodiscard]] std::optional<row_message> row_of(const std::vector<luil::input_action>& actions)
     {
         for (const luil::input_action& action : actions)
-            if (const auto* const message { std::get_if<luil::app_message>(&action) }; message != nullptr)
-                if (const row_message* const value { message->get<row_message>() }; value != nullptr)
-                    return value;
-        return nullptr;
+        {
+            const auto* const message { std::get_if<luil::app_message>(&action) };
+            if (message == nullptr)
+                continue;
+            if (const row_message* const value { message->get<row_message>() }; value != nullptr)
+                return *value;
+        }
+        return std::nullopt;
     }
 
     [[nodiscard]] std::chrono::steady_clock::time_point at(const int milliseconds)
@@ -127,24 +135,24 @@ TEST_CASE("The action context tells Enter, Space and the pointer apart", "[ui][i
     luil::interaction_controller controller {};
     controller.set_tree(make_tree());
 
-    const ran* const clicked { ran_of(click(controller, 20.0f, 20.0f, 0)) };
-    REQUIRE(clicked != nullptr);
+    const auto clicked { ran_of(click(controller, 20.0f, 20.0f, 0)) };
+    REQUIRE(clicked.has_value());
     REQUIRE(clicked->context.origin == luil::action_origin::pointer);
     REQUIRE(controller.snapshot().focused == luil::ui_element_id { kind_button, u8"open" });
 
-    const ran* const entered { ran_of(key(controller, luil::key_code::enter, 100)) };
-    REQUIRE(entered != nullptr);
+    const auto entered { ran_of(key(controller, luil::key_code::enter, 100)) };
+    REQUIRE(entered.has_value());
     REQUIRE(entered->name == u8"open");
     REQUIRE(entered->context.origin == luil::action_origin::keyboard_enter);
 
-    const ran* const spaced { ran_of(key(controller, luil::key_code::space, 200, true)) };
-    REQUIRE(spaced != nullptr);
+    const auto spaced { ran_of(key(controller, luil::key_code::space, 200, true)) };
+    REQUIRE(spaced.has_value());
     REQUIRE(spaced->context.origin == luil::action_origin::keyboard_space);
     REQUIRE(spaced->context.shift);
 
     // 컨텍스트 메뉴 키는 그 출처를 따로 싣는다 — 같은 액션이 오른쪽 클릭과 키를 가른다.
-    const ran* const menu { ran_of(key(controller, luil::key_code::f10, 300, true)) };
-    REQUIRE(menu != nullptr);
+    const auto menu { ran_of(key(controller, luil::key_code::f10, 300, true)) };
+    REQUIRE(menu.has_value());
     REQUIRE(menu->name == u8"menu");
     REQUIRE(menu->context.origin == luil::action_origin::keyboard_context_menu);
 }
@@ -156,8 +164,8 @@ TEST_CASE("Assistive technology runs carry their origin and the surface focus", 
     request.focused = luil::ui_element_id { kind_button, u8"open" };
     const std::optional<std::vector<luil::input_action>> planned { luil::plan_access_request(*tree->find({ kind_tool, u8"delete" }), request) };
     REQUIRE(planned.has_value());
-    const ran* const invoked { ran_of(*planned) };
-    REQUIRE(invoked != nullptr);
+    const auto invoked { ran_of(*planned) };
+    REQUIRE(invoked.has_value());
     REQUIRE(invoked->context.origin == luil::action_origin::assistive_technology);
     REQUIRE(invoked->context.focused == luil::ui_element_id { kind_button, u8"open" });
 }
@@ -168,21 +176,21 @@ TEST_CASE("A command from a place that keeps focus knows where the focus was", "
     controller.set_tree(make_tree());
 
     // 초점이 없던 창에서는 빈 id다.
-    const ran* const before { ran_of(click(controller, 210.0f, 20.0f, 0)) };
-    REQUIRE(before != nullptr);
+    const auto before { ran_of(click(controller, 210.0f, 20.0f, 0)) };
+    REQUIRE(before.has_value());
     REQUIRE(before->context.focused == luil::ui_element_id {});
 
     // 단추에 초점을 둔 채 초점을 옮기지 않는 도구 막대의 단추를 누르면 그 단추가 명령을 시킨 자리다.
     static_cast<void>(click(controller, 20.0f, 20.0f, 1000));
-    const ran* const command { ran_of(click(controller, 210.0f, 20.0f, 2000)) };
-    REQUIRE(command != nullptr);
+    const auto command { ran_of(click(controller, 210.0f, 20.0f, 2000)) };
+    REQUIRE(command.has_value());
     REQUIRE(command->name == u8"delete");
     REQUIRE(command->context.focused == luil::ui_element_id { kind_button, u8"open" });
     REQUIRE(command->context.focused_surface.empty());
     REQUIRE(controller.snapshot().focused == luil::ui_element_id { kind_button, u8"open" });
 
     // 누르면 초점을 받는 단추는 자기 자신이다.
-    const ran* const self { ran_of(click(controller, 20.0f, 20.0f, 3000)) };
+    const auto self { ran_of(click(controller, 20.0f, 20.0f, 3000)) };
     REQUIRE(self->context.focused == luil::ui_element_id { kind_button, u8"open" });
 }
 
@@ -215,20 +223,20 @@ TEST_CASE("A virtual list hands Enter and Space apart to activate_with", "[ui][i
     static_cast<void>(click(controller, 50.0f, 10.0f, 0));
     REQUIRE(controller.snapshot().focused == luil::ui_element_id { luil::ui_element_kind::virtual_list, u8"files" });
 
-    const row_message* const opened { row_of(key(controller, luil::key_code::enter, 100)) };
-    REQUIRE(opened != nullptr);
+    const auto opened { row_of(key(controller, luil::key_code::enter, 100)) };
+    REQUIRE(opened.has_value());
     REQUIRE(opened->what == u8"open");
     REQUIRE(opened->key == u8"a");
     REQUIRE(opened->origin == luil::action_origin::keyboard_enter);
-    const row_message* const checked { row_of(key(controller, luil::key_code::space, 200)) };
-    REQUIRE(checked != nullptr);
+    const auto checked { row_of(key(controller, luil::key_code::space, 200)) };
+    REQUIRE(checked.has_value());
     REQUIRE(checked->what == u8"check");
 
     // 짝이 없으면 지금처럼 키만 받는다.
     luil::interaction_controller plain {};
     plain.set_tree(make_list(false));
     static_cast<void>(click(plain, 50.0f, 10.0f, 0));
-    REQUIRE(row_of(key(plain, luil::key_code::enter, 100))->what == u8"activate");
+    REQUIRE(row_of(key(plain, luil::key_code::enter, 100)).value().what == u8"activate");
 }
 
 TEST_CASE("A middle press on a virtual list row reaches the app without selecting", "[ui][interaction][action-origin]")
@@ -241,8 +249,10 @@ TEST_CASE("A middle press on a virtual list row reaches the app without selectin
     };
     const std::vector<luil::input_action> actions { middle(30.0f, 0) };
     REQUIRE(actions.size() == 1u);
-    REQUIRE(row_of(actions)->what == u8"middle");
-    REQUIRE(row_of(actions)->key == u8"b");
+    const auto delivered { row_of(actions) };
+    REQUIRE(delivered.has_value());
+    REQUIRE(delivered->what == u8"middle");
+    REQUIRE(delivered->key == u8"b");
     // 고르기도 커서도 초점도 바뀌지 않았다.
     REQUIRE(controller.snapshot().focused == luil::ui_element_id {});
     // 비활성 행에서는 나지 않는다.
