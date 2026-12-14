@@ -1636,8 +1636,16 @@ namespace luil {
         //  - **표면도 같아야 한다.** id는 tree 안에서만 안정적이고 좌표는 표면마다
         //    자기 client 기준이라, 표면을 빼면 A창을 누른 직후 B창의 같은 id를 같은
         //    자리에서 누르는 것이 연타가 된다 (multi-window-design.md).
+        //  - 수식 키를 세지 않는 설정이면 수식 키가 눌린 누름은 짝을 이루지도, 다음 누름의 짝이 되지도 않는다
+        //    (`interaction_config::double_click_with_modifiers`).
         ui_trigger trigger { event.button == pointer_button::right ? ui_trigger::right_click : ui_trigger::left_click };
-        if (trigger == ui_trigger::left_click && hit->id() == last_click_id_ && event.surface == last_click_surface_ && event.device == last_click_device_
+        const bool pairs { config_.double_click_with_modifiers || (event.control == false && event.shift == false && event.alt == false) };
+        if (trigger == ui_trigger::left_click && pairs == false)
+        {
+            last_click_id_ = {};
+            last_click_surface_.clear();
+        }
+        else if (trigger == ui_trigger::left_click && hit->id() == last_click_id_ && event.surface == last_click_surface_ && event.device == last_click_device_
             && event.time - last_click_time_ <= config_.double_click_time && distance_between(last_click_x_, last_click_y_, event.x, event.y) <= config_.double_click_distance
             && hit->action(ui_trigger::double_click) != nullptr)
         {

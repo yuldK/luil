@@ -445,6 +445,11 @@ namespace luil {
         // test는 고정값을 쓴다.
         std::chrono::milliseconds double_click_time { 500 };
         float double_click_distance { 4.0f };
+        // 거짓이면 Ctrl·Shift·Alt가 눌린 누름은 두 번 누르기로 세지 않는다 — 각각 `left_click`이고, 다음 누름의 짝도 되지
+        //  않는다. Ctrl+누르기가 "고르기에 더하기"이고 두 번 누르기가 "열기"인 목록에서 빠른 Ctrl+누르기 둘이 열기로
+        //  둔갑하지 않게 한다. 기본(참)은 지금처럼 수식 키를 보지 않고 결과 액션의 문맥(`ui_action_context`)으로만 넘긴다.
+        //  - 마우스·펜의 누름에 쓰인다. 터치의 탭에는 수식 키가 없다. 텍스트 칸의 낱말 고르기(두 번 누름)는 그대로다.
+        bool double_click_with_modifiers { true };
         // 이 거리만큼 끌면 클릭 대신 drag다. 창 좌표(물리 픽셀)로 견주고 배율을 곱하지 않는다 —
         // 배율이 2인 화면에서 6은 논리 3픽셀이다.
         float drag_start_distance { 6.0f };

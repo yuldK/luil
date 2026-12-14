@@ -1088,6 +1088,53 @@ TEST_CASE("A double click fires only when a double click action is registered", 
     REQUIRE(double_clicks == 1);
 }
 
+TEST_CASE("A modified click can be kept out of double click pairing", "[ui][interaction][double-click-modifiers]")
+{
+    REQUIRE(luil::interaction_config {}.double_click_with_modifiers);
+    const auto run = [](const bool with_modifiers, const std::vector<std::pair<bool, int>>& clicks) {
+        int singles { 0 };
+        int doubles { 0 };
+        auto root { std::make_unique<test_panel>(luil::ui_element_id { luil::ui_element_kind::root }) };
+        root->arrange({ { 0.0f, 0.0f, 200.0f, 200.0f }, 1.0f });
+        auto row { std::make_unique<test_panel>(luil::ui_element_id { kind_button, u8"row" }) };
+        row->arrange({ { 0.0f, 0.0f, 50.0f, 50.0f }, 1.0f });
+        row->set_action(luil::ui_trigger::left_click, [&singles](const luil::ui_action_context&) -> std::vector<luil::input_action> {
+            ++singles;
+            return {};
+        });
+        row->set_action(luil::ui_trigger::double_click, [&doubles](const luil::ui_action_context&) -> std::vector<luil::input_action> {
+            ++doubles;
+            return {};
+        });
+        root->add(std::move(row));
+        luil::interaction_config config {};
+        config.double_click_time = 500ms;
+        config.double_click_with_modifiers = with_modifiers;
+        luil::interaction_controller controller { nullptr, config };
+        controller.set_tree(std::make_shared<const luil::ui_tree>(std::move(root)));
+        for (const auto& [control, time] : clicks)
+        {
+            luil::pointer_pressed_event press { 10.0f, 10.0f, luil::pointer_button::left, at(time) };
+            press.control = control;
+            luil::pointer_released_event release { 10.0f, 10.0f, luil::pointer_button::left, at(time + 20) };
+            release.control = control;
+            static_cast<void>(controller.process(press));
+            static_cast<void>(controller.process(release));
+        }
+        return std::pair { singles, doubles };
+    };
+
+    // 기본은 지금처럼 빠른 Ctrl+누르기 둘이 두 번 누르기다.
+    REQUIRE(run(true, { { true, 0 }, { true, 200 } }) == std::pair { 1, 1 });
+    // 끄면 각각 누르기다.
+    REQUIRE(run(false, { { true, 0 }, { true, 200 } }) == std::pair { 2, 0 });
+    // Ctrl+누르기는 다음 누름의 짝도 되지 않고, 수식 키 없는 누름의 짝이 되지도 않는다.
+    REQUIRE(run(false, { { true, 0 }, { false, 200 } }) == std::pair { 2, 0 });
+    REQUIRE(run(false, { { false, 0 }, { true, 200 } }) == std::pair { 2, 0 });
+    // 수식 키 없는 두 번 누르기는 그대로다.
+    REQUIRE(run(false, { { false, 0 }, { false, 200 } }) == std::pair { 1, 1 });
+}
+
 namespace {
     constexpr luil::ui_element_kind kind_popup_item { luil::application_element_kind(5) };
 
