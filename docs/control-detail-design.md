@@ -24,6 +24,10 @@
 
 `choice_group_config::segment_padding`은 선택 묶음 칸 안의 좌우 여백이다. 음수거나 유한하지 않으면 `choice_segment_padding`(14)이다. 맞춤 폭(`preferred_size`)과 그림이 같은 값을 쓰고 글은 칸 안 가운데에 선다. 좁은 칸 디자인(4~8)이나 칸 폭이 좁은 설정 화면에서 줄인다.
 
+## 탭의 내용 맞춤 폭과 배지 자리
+
+`tab_bar_config::width_mode = fit_content`와 `badge_placement = after_label`이다. 규칙은 [탭 막대 스타일](tab-bar-style-design.md#내용-맞춤-폭과-배지-자리)에 있다.
+
 ## 확인
 
 - `tests/caption_glyph_segment_padding_tests.cpp`: 캡션 글리프가 접근 이름에 들지 않는지, 칸 여백이 맞춤 폭과 배치를 정하는지(0은 값, 음수·NaN은 기본).

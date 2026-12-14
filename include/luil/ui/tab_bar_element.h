@@ -15,8 +15,8 @@ namespace luil {
     // 탭 이름 뒤에 붙는 작은 표시다.
     //
     // 그림은 `badge_element`와 한 벌이다 — 테와 심각도 글리프가 고대비에서도 뜻을 남긴다.
-    //  - 탭 폭은 고정(`tab_bar_config::tab_width`)이라 배지가 자리를 먼저 갖고 이름이 남는 자리에서 잘린다.
-    //    배지까지 잘리면 개수가 틀린 값으로 읽히므로 이름 쪽을 줄인다.
+    //  - 탭 폭이 모자라면 배지가 자리를 먼저 갖고 이름이 남는 자리에서 잘린다.
+    //    배지까지 잘리면 개수가 틀린 값으로 읽히므로 이름 쪽을 줄인다. 자리는 `tab_bar_config::badge_placement`다.
     struct tab_badge
     {
         // 적을 글이다 ("3", "99+" 같은 것).
@@ -81,6 +81,27 @@ namespace luil {
         std::optional<tab_badge> badge {};
         // 상태 표시다. 없으면 표시가 없다.
         std::optional<tab_indicator> indicator {};
+    };
+
+    // 탭 폭을 정하는 방식이다.
+    enum class tab_width_mode
+    {
+        // 모든 탭이 같은 폭이다 (`tab_width`, 모자라면 `min_tab_width`까지 함께 준다). 처음부터의 동작이다.
+        fixed,
+        // 탭마다 아이콘·이름·배지·닫기 자리·여백을 더한 폭이다. `min_tab_width`·`max_tab_width` 사이로 다듬는다.
+        //  - 모자라면 탭마다 `min_tab_width`까지의 여유에 비례해 줄고(`min_tab_width`가 0이면 줄지 않는다), 그래도 넘칠
+        //    때만 넘침(흘림·앞뒤 단추·넘침 메뉴)이 시작된다.
+        //  - 이름의 폭은 고른 탭의 굵기와 보통 굵기 중 넓은 쪽으로 잰다 — 선택이 바뀌어도 탭이 들썩이지 않는다.
+        fit_content,
+    };
+
+    // 배지가 서는 자리다.
+    enum class tab_badge_placement
+    {
+        // 탭의 오른쪽 끝(닫기 자리 앞)이다. 처음부터의 동작이다.
+        end,
+        // 이름 바로 뒤다. 이름이 짧은 탭에서 글과 배지가 벌어지지 않는다. 자리가 모자라면 이름이 먼저 줄고 배지는 남는다.
+        after_label,
     };
 
     // 넘칠 때 탭을 어떻게 넘기는가다.
@@ -214,6 +235,12 @@ namespace luil {
         tab_release_message_factory unclaimed_drop {};
         // 탭을 끌어 창 밖으로 나갔을 때의 포인터 모양이다 (`drag_payload::outside_cursor`).
         ui_cursor outside_cursor { ui_cursor::inherit };
+        // 탭 폭을 정하는 방식이다. `fit_content`면 탭마다 내용의 폭이다.
+        tab_width_mode width_mode { tab_width_mode::fixed };
+        // `fit_content`의 상한이다 (논리 픽셀). 0이면 `tab_width`다.
+        float max_tab_width { 0.0f };
+        // 배지가 서는 자리다.
+        tab_badge_placement badge_placement { tab_badge_placement::end };
     };
 
     // 넘침 메뉴 버튼의 폭이다 (논리 픽셀). 앞·뒤 단추도 같은 폭이다.
@@ -253,6 +280,7 @@ namespace luil {
         // arrange가 범위 안으로 다듬은 스크롤 값이다 (논리 픽셀).
         [[nodiscard]] float scroll_offset() const noexcept;
         // 지금 실제 탭 폭이다 (논리 픽셀). arrange 뒤에 유효하다 (`min_tab_width`로 줄었을 수 있다).
+        //  - `fit_content`에서는 가장 넓은 탭의 폭이다. 탭마다의 폭은 그 탭의 bounds다.
         [[nodiscard]] float tab_width() const noexcept;
         // 넘치고 있는가다. arrange 뒤에 유효하다.
         [[nodiscard]] bool overflowing() const noexcept;
@@ -286,6 +314,8 @@ namespace luil {
         tab_bar_style style_ {};
         float maximum_scroll_ { 0.0f };
         float tab_width_ { 0.0f };
+        // 탭마다의 폭이다 (논리 픽셀). 한 탭씩 넘기기가 이 경계를 쓴다.
+        std::vector<float> tab_widths_ {};
         // 띠의 폭이다 (논리 픽셀).
         float viewport_ { 0.0f };
         bool overflowing_ { false };
