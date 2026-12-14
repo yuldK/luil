@@ -1512,3 +1512,117 @@ TEST_CASE("A frozen column grip widens only as far as a drag can", "[ui][table][
     const std::optional<std::vector<luil::input_action>> narrowed { luil::plan_access_request(grip, { luil::access_command::set_value, 70.0f }) };
     REQUIRE(message_at<width_intent>(*narrowed, 0)->width == 70.0f);
 }
+
+TEST_CASE("Header separators stand on every column, only on draggable edges, or nowhere", "[ui][table][raster][table-look]")
+{
+    REQUIRE(luil::table_config {}.header_separators == luil::table_header_separators::all);
+    // 열 경계는 논리 160·250·320이다. 표가 400 폭이라 모두 보인다. 작성자 열은 끌 수 없다.
+    const auto separators = [](const luil::table_header_separators mode, const bool resizable_table, const float scale) {
+        luil::table_config config { make_config() };
+        config.columns[1].resizable = false;
+        config.header_separators = mode;
+        if (!resizable_table)
+            config.resize_column = nullptr;
+        const table_view view { arrange_table(std::move(config), 400.0f, scale) };
+        luil::testing::raster_frame frame { static_cast<int>(400.0f * scale), static_cast<int>(300.0f * scale), luil::color_palette_for(luil::color_theme::dark), scale };
+        frame.draw(*view.tree, {});
+        // 선은 칸 오른쪽 끝 한 획이고 칸 높이에서 위아래 4씩 비운다. 세 칸 왼쪽 바탕과 다른 줄을 센다.
+        std::vector<bool> drawn {};
+        for (const float edge : { 160.0f, 250.0f, 320.0f })
+        {
+            const int x { static_cast<int>(edge * scale) - 1 };
+            int lines { 0 };
+            for (int y = static_cast<int>(6.0f * scale); y < static_cast<int>(22.0f * scale); ++y)
+                if (frame.pixel_at(x, y) != frame.pixel_at(x - static_cast<int>(3.0f * scale), y))
+                    ++lines;
+            drawn.push_back(lines == static_cast<int>(16.0f * scale));
+            REQUIRE((lines == 0 || lines == static_cast<int>(16.0f * scale)));
+        }
+        return drawn;
+    };
+    for (const float scale : { 1.0f, 1.5f, 2.0f })
+    {
+        CAPTURE(scale);
+        REQUIRE(separators(luil::table_header_separators::all, true, scale) == std::vector<bool> { true, true, true });
+        REQUIRE(separators(luil::table_header_separators::resizable_only, true, scale) == std::vector<bool> { true, false, true });
+        // 표가 끌기를 받지 않으면 끌 수 있는 경계가 없다.
+        REQUIRE(separators(luil::table_header_separators::resizable_only, false, scale) == std::vector<bool> { false, false, false });
+        REQUIRE(separators(luil::table_header_separators::none, true, scale) == std::vector<bool> { false, false, false });
+    }
+
+    // 선이 없어도 손잡이는 그대로 끌 수 있다.
+    luil::table_config config { make_config() };
+    config.header_separators = luil::table_header_separators::none;
+    const std::shared_ptr<const luil::ui_tree> tree { published(std::move(config)) };
+    REQUIRE(find(*tree, { luil::ui_element_kind::table_column_grip, part(u8"name") }).pointer_drag() != nullptr);
+}
+
+TEST_CASE("A column access name reads on its header cell and grip instead of the visible header", "[ui][table][accessibility][table-access]")
+{
+    luil::table_config config { make_config() };
+    config.columns[0].header = u8"";
+    config.columns[0].access_name = u8"선택";
+    config.columns[1].access_name = u8"올린 사람";
+    const std::shared_ptr<const luil::ui_tree> tree { published(std::move(config)) };
+    REQUIRE(find(*tree, { luil::ui_element_kind::table_header_cell, part(u8"name") }).accessibility().name == u8"선택");
+    REQUIRE(find(*tree, { luil::ui_element_kind::table_column_grip, part(u8"name") }).accessibility().name == u8"선택");
+    REQUIRE(find(*tree, { luil::ui_element_kind::table_header_cell, part(u8"author") }).accessibility().name == u8"올린 사람");
+    // 비우면 머리글 글이다.
+    REQUIRE(find(*tree, { luil::ui_element_kind::table_header_cell, part(u8"revision") }).accessibility().name == u8"리비전");
+
+    luil::table_column column {};
+    column.header = u8"상태";
+    REQUIRE(luil::table_column_access_name(column) == u8"상태");
+    column.access_name = u8"빌드 상태";
+    REQUIRE(luil::table_column_access_name(column) == u8"빌드 상태");
+}
+
+TEST_CASE("A column padding replaces the shared cell padding and bad values fall back", "[ui][table][table-look]")
+{
+    luil::table_column column {};
+    REQUIRE(luil::table_column_padding(column) == luil::table_cell_padding);
+    column.cell_padding = 4.0f;
+    REQUIRE(luil::table_column_padding(column) == 4.0f);
+    column.cell_padding = 0.0f;
+    REQUIRE(luil::table_column_padding(column) == 0.0f);
+    column.cell_padding = -3.0f;
+    REQUIRE(luil::table_column_padding(column) == luil::table_cell_padding);
+    column.cell_padding = std::numeric_limits<float>::infinity();
+    REQUIRE(luil::table_column_padding(column) == luil::table_cell_padding);
+    column.cell_padding = std::numeric_limits<float>::quiet_NaN();
+    REQUIRE(luil::table_column_padding(column) == luil::table_cell_padding);
+
+    // 폭 22인 글은 30 폭 칸에 여백 4로는 들어가고 8로는 넘친다 — 넘치면 시작에 서서 잘린다.
+    REQUIRE(luil::table_cell_text_left(luil::column_align::center, 0.0f, 30.0f, 4.0f, 22.0f) == 4.0f);
+    REQUIRE(luil::table_cell_text_left(luil::column_align::end, 0.0f, 30.0f, 4.0f, 22.0f) == 4.0f);
+    REQUIRE(luil::table_cell_text_left(luil::column_align::end, 0.0f, 30.0f, 8.0f, 22.0f) == 8.0f);
+    REQUIRE(luil::table_cell_text_left(luil::column_align::center, 0.0f, 30.0f, 8.0f, 22.0f) == 8.0f);
+}
+
+TEST_CASE("Center alignment puts fitting text in the middle of the padded cell and overflow at the start", "[ui][table][table-look]")
+{
+    for (const float scale : { 1.0f, 1.5f, 2.0f })
+    {
+        CAPTURE(scale);
+        const float padding { luil::table_cell_padding * scale };
+        const float cell_x { 100.0f * scale };
+        const float cell_width { 60.0f * scale };
+        const float text { 10.0f * scale };
+        // 글 자리(여백 안쪽) 가운데다.
+        REQUIRE(luil::table_cell_text_left(luil::column_align::center, cell_x, cell_width, padding, text) == cell_x + (cell_width - text) / 2.0f);
+        REQUIRE(luil::table_cell_text_left(luil::column_align::start, cell_x, cell_width, padding, text) == cell_x + padding);
+        REQUIRE(luil::table_cell_text_left(luil::column_align::end, cell_x, cell_width, padding, text) == cell_x + cell_width - padding - text);
+        REQUIRE(luil::table_cell_text_left(luil::column_align::center, cell_x, cell_width, padding, cell_width) == cell_x + padding);
+    }
+
+    // 가운데 정렬 열과 머리글이 그리기 끝까지 돈다 (글꼴이 없어 픽셀은 보지 않는다).
+    luil::table_config config { make_config() };
+    config.columns[1].align = luil::column_align::center;
+    config.columns[1].cell_padding = 2.0f;
+    config.columns[2].align = luil::column_align::center;
+    config.columns[2].elide = luil::text_elide::middle;
+    const table_view view { arrange_table(std::move(config), 400.0f, 1.5f) };
+    luil::testing::raster_frame frame { 600, 450, luil::color_palette_for(luil::color_theme::dark), 1.5f };
+    frame.draw(*view.tree, {});
+    REQUIRE(view.tree->unarranged().empty());
+}
