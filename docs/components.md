@@ -65,7 +65,7 @@
 | 메뉴 팝업 조립(필드 아래 앵커 `below` 포함) | make_menu_popup | [app/menu_popup.h](../include/luil/app/menu_popup.h) | [사용 예](demo-guide.md) |
 | popup의 실제 크기·배율 통지 (보이는 영역과 내용) | `ui_popup::metrics`, `popup_metrics` | [app/app_host.h](../include/luil/app/app_host.h) | [설명](popup-metrics-design.md) |
 | 시스템 항목(알림 영역 아이콘)에 붙는 popup | `ui_popup::system_anchor`, `popup_system_anchor`, `ui_platform_capabilities::system_item_popups` | [app/app_host.h](../include/luil/app/app_host.h) | [설명](popup-system-anchor-design.md) |
-| 선택 묶음(라디오 행·트랙 위에 판이 뜨는 segmented, 맞춤·채움 폭, 칸별 비활성 `choice_item::enabled`) | `choice_group_element`, `choice_width` | [ui/choice_group_element.h](../include/luil/ui/choice_group_element.h) | [설명](focus-group-design.md) |
+| 선택 묶음(라디오 행·트랙 위에 판이 뜨는 segmented, 맞춤·채움 폭, 칸별 비활성 `choice_item::enabled`, 칸 여백 `segment_padding`) | `choice_group_element`, `choice_width` | [ui/choice_group_element.h](../include/luil/ui/choice_group_element.h) | [설명](focus-group-design.md) · [칸 여백](control-detail-design.md) |
 | 명령표·단축키 | `app_command`, `match_command` | [ui/commands.h](../include/luil/ui/commands.h) | [설명](popup-anchor-design.md) |
 | 앱 수준 실행 취소·다시 실행 (되돌림 메시지 쌍, 합치기, 묶음, 저장 지점, 명령표) | `undo_stack`, `undo_macro`, `make_undo_commands` | [ui/undo_stack.h](../include/luil/ui/undo_stack.h), [ui/undo_commands.h](../include/luil/ui/undo_commands.h) | [설명](undo-stack-design.md) |
 | 메뉴 | `menu_element` | [ui/menu_element.h](../include/luil/ui/menu_element.h) | [설명](popup-overlay-design.md) |

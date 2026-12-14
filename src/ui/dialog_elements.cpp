@@ -26,6 +26,10 @@
 
 namespace luil {
     namespace {
+        // 캡션 글리프의 칸(글자 크기와 같다)과 제목까지의 간격이다 (논리 픽셀).
+        constexpr float caption_glyph_cell { 16.0f };
+        constexpr float caption_glyph_gap { 8.0f };
+
         // 꺼진 글자가 이 바탕 위에서 읽히지 않는가. 알파로 얹은 바탕은 표면이 비쳐 판정하지 않는다.
         //  - 3:1은 WCAG의 큰 글자·그래픽 기준이다. 꺼진 글자는 대비 기준에서 빠지지만 읽혀야 한다.
         [[nodiscard]] bool disabled_label_unreadable_on(const ui_color background, const ui_color label) noexcept
@@ -145,13 +149,26 @@ namespace luil {
         const float scale { context.scale > 0.0f ? context.scale : 1.0f };
         const rect_f box { bounds() };
         const float inset { 14.0f * scale };
+        float title_left { box.x + inset };
+        if (config_.glyph != 0)
+        {
+            // 제목 앞 16px 칸의 가운데에 선다. 제목은 칸과 간격만큼 밀린다.
+            const float cell { caption_glyph_cell * scale };
+            if (context.codicon_typeface != nullptr)
+            {
+                const ui_color color { config_.glyph_color != nullptr ? config_.glyph_color(context.palette) : context.palette.primary_foreground };
+                const SkFont glyph_font { sk_ref_sp(context.codicon_typeface), caption_glyph_cell * scale };
+                draw_centered_glyph(context.canvas, config_.glyph, { title_left, box.y, cell, box.height }, glyph_font, solid_paint(color));
+            }
+            title_left += cell + caption_glyph_gap * scale;
+        }
         if (config_.title.empty() == false)
         {
             // 닫기 버튼과 겹치지 않도록 오른쪽을 비운다.
             const float reserved { close_ != nullptr ? 40.0f * scale : inset };
             const SkFont font { make_text_font(context, { .size = config_.title_font_size, .weight = context.metrics.font_weights.title }) };
             const SkPaint foreground { solid_paint(context.palette.primary_foreground) };
-            static_cast<void>(draw_text_within(context.canvas, config_.title, box.x + inset, box.y + centered_text_baseline(font, box.height), box.width - inset - reserved, font, foreground));
+            static_cast<void>(draw_text_within(context.canvas, config_.title, title_left, box.y + centered_text_baseline(font, box.height), box.x + box.width - reserved - title_left, font, foreground));
         }
 
         // 본문과의 경계다.

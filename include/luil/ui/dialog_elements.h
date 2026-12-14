@@ -50,6 +50,12 @@ namespace luil {
         // 캡션 높이와 제목 글자 크기다 (논리 픽셀).
         float height { 34.0f };
         float title_font_size { 12.0f };
+        // 제목 앞에 서는 16px 글리프다 (codicon 코드포인트 — 톱니·물음표·경고). 0이면 없다.
+        //  - 글리프는 캡션의 세로 가운데에 서고 제목 시작이 글리프 칸(16)과 간격(8)만큼 밀린다.
+        //  - 꾸밈이다. 접근 이름(제목)에 들지 않는다.
+        char32_t glyph { 0 };
+        // 글리프의 색이다. 팔레트를 받으므로 고대비에서는 그 역할 색을 고른다. 비면 제목 글자색(`primary_foreground`)이다.
+        std::function<ui_color(const ui_color_palette& palette)> glyph_color {};
     };
 
     // in-app dialog의 캡션 바다.

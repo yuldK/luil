@@ -100,10 +100,11 @@ namespace luil {
         class toggle_segment_element final : public ui_element
         {
         public:
-            toggle_segment_element(choice_item item, const bool selected, const choice_message_factory& select)
+            toggle_segment_element(choice_item item, const bool selected, const choice_message_factory& select, const float padding)
                 : ui_element { ui_element_id { ui_element_kind::choice, item.value } }
                 , item_ { std::move(item) }
                 , selected_ { selected }
+                , padding_ { padding }
             {
                 set_search_label(item_.label);
                 set_enabled(item_.enabled);
@@ -155,7 +156,7 @@ namespace luil {
                 const ui_font_weights& weights { context.metrics.font_weights };
                 const SkFont font { make_text_font(context, { .size = context.metrics.body_font_size, .weight = selected_ ? weights.selected_choice : weights.body_text }) };
                 const SkPaint foreground { solid_paint(text_color) };
-                const float inset { std::min(choice_segment_padding * scale, box.width / 2.0f) };
+                const float inset { std::min(padding_ * scale, box.width / 2.0f) };
                 const float text_room { box.width - inset * 2.0f };
                 const float text_width { std::min(measure_text(item_.label, font), text_room) };
                 static_cast<void>(draw_text_within(
@@ -170,7 +171,15 @@ namespace luil {
         private:
             choice_item item_ {};
             bool selected_ { false };
+            // 칸 안의 좌우 여백이다 (논리 픽셀).
+            float padding_ { choice_segment_padding };
         };
+
+        // 칸 안의 좌우 여백이다 (논리 픽셀). 정하지 않았거나 잘못된 값이면 기본 14다.
+        [[nodiscard]] float segment_padding_of(const choice_group_config& config) noexcept
+        {
+            return std::isfinite(config.segment_padding) && config.segment_padding >= 0.0f ? config.segment_padding : choice_segment_padding;
+        }
 
         // 선택 묶음 칸 하나의 맞춤 폭이다 (논리 픽셀). 가장 긴 글에 좌우 여백을 더한다.
         [[nodiscard]] float fitted_segment_width(const choice_group_config& config, const measure_context& context)
@@ -182,7 +191,7 @@ namespace luil {
                 widest = std::max(widest, context.text_width(item.label, metrics.body_font_size, { metrics.font_weights.body_text }));
                 widest = std::max(widest, context.text_width(item.label, metrics.body_font_size, { metrics.font_weights.selected_choice }));
             }
-            return std::ceil(widest) + choice_segment_padding * 2.0f;
+            return std::ceil(widest) + segment_padding_of(config) * 2.0f;
         }
 
         // 칸 수에 맞춘 트랙 전체의 폭이다 (논리 픽셀).
@@ -210,7 +219,7 @@ namespace luil {
             if (config_.style == choice_style::radio)
                 add_child(std::make_unique<radio_choice_element>(item, selected, config_.select));
             else
-                add_child(std::make_unique<toggle_segment_element>(item, selected, config_.select));
+                add_child(std::make_unique<toggle_segment_element>(item, selected, config_.select, segment_padding_of(config_)));
         }
     }
 

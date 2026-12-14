@@ -27,6 +27,7 @@ add_executable(luil_core_tests
     calendar_element_tests.cpp
     check_element_tests.cpp
     theme_picker_tests.cpp
+    caption_glyph_segment_padding_tests.cpp
     choice_group_element_tests.cpp
     clipboard_image_tests.cpp
     color_picker_element_tests.cpp
@@ -838,6 +839,7 @@ add_executable(luil_tests
     breadcrumb_tests.cpp
     caption_layout_tests.cpp
     app_identity_tests.cpp
+    dialog_caption_glyph_tests.cpp
     dpi_scale_tests.cpp
     embedded_assets_tests.cpp
     file_watcher_tests.cpp
