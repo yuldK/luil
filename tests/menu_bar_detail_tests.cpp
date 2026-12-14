@@ -68,7 +68,8 @@ namespace {
         luil::menu_item_config export_item { .key = u8"export", .label = u8"Export", .separator_above = true };
         for (int index = 0; index < 60; ++index)
             export_item.children.push_back({ .key = u8"x" + std::u8string(1, static_cast<char8_t>(u8'0' + index % 10)) + std::u8string(1, static_cast<char8_t>(u8'a' + index / 10)),
-                .label = u8"형식" });
+                .label = u8"형식"
+            });
         menu.items.push_back(std::move(export_item));
         menu.select = [](const std::u8string& key) { return luil::make_app_action(pick_intent { key }); };
         menu.open_submenu = [](const std::u8string& key) { return luil::make_app_action(pick_intent { key }); };
@@ -118,7 +119,8 @@ TEST_CASE("A menu bar item inset shrinks only the painted background", "[ui][men
             REQUIRE(item->bounds().y == 0.0f);
             REQUIRE(item->bounds().height == Catch::Approx(luil::menu_bar_height * scale));
             luil::testing::raster_frame frame { static_cast<int>(300.0f * scale), static_cast<int>(std::ceil(luil::menu_bar_height * scale)),
-                luil::color_palette_for(luil::color_theme::dark), scale };
+                luil::color_palette_for(luil::color_theme::dark), scale
+            };
             frame.draw(*tree, {});
             const int x { static_cast<int>(item->bounds().x + item->bounds().width / 2.0f) };
             const luil::ui_color outside { frame.pixel_at(static_cast<int>(290.0f * scale), static_cast<int>(item->bounds().height / 2.0f)) };

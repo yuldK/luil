@@ -469,7 +469,8 @@ namespace luil {
         // 이름은 적힌 글이다. 아이콘만 있는 단추는 글이 없으므로 앱이 단 이름(없으면 툴팁)으로 읽힌다.
         //  - 앱이 `set_access_name`을 달았으면 그것이 적힌 글보다 앞선다 ("닫기" → "패널 닫기").
         const std::u8string& name { explicit_access_name().empty() == false ? explicit_access_name() : config_.text.empty() ? access_name()
-                                                                                                                            : config_.text };
+            : config_.text
+        };
         if (config_.selected.has_value())
             return { .role = access_role::radio_button, .name = name, .selected = config_.selected };
         // link는 글 흐름 안의 자리라 역할도 갈린다.
@@ -821,7 +822,8 @@ namespace luil {
         const bool warned { this->warned() };
         // 테는 상자 안으로 든다 (`draw_inset_border`) — 모든 배율에서 한 줄이고 이웃에 번지지 않는다.
         const ui_color border { invalid ? context.palette.error_accent : warned ? context.palette.warning_accent
-                                                                                : (focused ? context.palette.accent : context.palette.input_border) };
+            : (focused ? context.palette.accent : context.palette.input_border)
+        };
         draw_inset_border(context.canvas, box, radius, ((invalid || warned) && focused ? 2.0f : 1.0f) * scale, border);
 
         // 앞 글리프는 글의 일부가 아니라 칸의 표식이라 흐린 보조색이다.

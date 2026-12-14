@@ -953,7 +953,8 @@ TEST_CASE("App UI commands and capture requests posted from the logic thread sha
             host.post_app_ui_command(luil::app_ui_command { 9u, u8"C:\\out\\build.log" });
             host.post_capture_command(luil::capture_request { u8"done.webp", u8"tool" });
             host.post_capture_command(luil::record_request { luil::record_command::stop, {}, u8"tool" });
-        } };
+        }
+    };
         logic.join();
         REQUIRE(command_wakes.load() == 2);
         REQUIRE(capture_wakes.load() == 3);

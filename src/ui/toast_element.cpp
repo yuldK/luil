@@ -232,7 +232,8 @@ namespace luil {
         const bool at_center { corner == toast_corner::top_center || corner == toast_corner::bottom_center };
         const bool at_top { corner == toast_corner::top_left || corner == toast_corner::top_right || corner == toast_corner::top_center };
         const float x { at_center ? context.slot.x + (context.slot.width - width) / 2.0f : at_left ? context.slot.x + margin
-                                                                                                   : context.slot.x + context.slot.width - margin - width };
+            : context.slot.x + context.slot.width - margin - width
+        };
 
         // 높이는 장마다 다를 수 있다 (`max_lines`). 모서리에서부터 높이와 간격을 더해 간다.
         const measure_context measure { context.measure() };

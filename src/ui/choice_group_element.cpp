@@ -58,7 +58,8 @@ namespace luil {
                 const float ring_size { choice_radio_ring_size * scale };
                 const float ring_top { box.y + (box.height - ring_size) / 2.0f };
                 SkPaint ring { solid_paint(active == false ? context.palette.disabled_foreground : selected_ ? context.palette.accent
-                                                                                                             : context.palette.control_border) };
+                    : context.palette.control_border)
+                };
                 ring.setStyle(SkPaint::kStroke_Style);
                 ring.setStrokeWidth(1.5f * scale);
                 ring.setAntiAlias(true);

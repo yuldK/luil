@@ -80,7 +80,8 @@ namespace {
                 return std::nullopt;
             return luil::ui_region { .key = cell_key(row, column),
                 .bounds = { box.x + static_cast<float>(column) * cell_width * scale_, box.y + static_cast<float>(row) * cell_height * scale_, cell_width * scale_, cell_height * scale_ },
-                .tooltip = cell_tooltip(row, column) };
+                .tooltip = cell_tooltip(row, column)
+            };
         }
 
     private:
@@ -113,7 +114,8 @@ namespace {
             for (int row = 0; row < rows; ++row)
                 for (int column = 0; column < columns; ++column)
                     children()[static_cast<std::size_t>(row * columns + column)]->arrange(context.for_child({ context.slot.x + static_cast<float>(column) * cell_width * scale,
-                        context.slot.y + static_cast<float>(row) * cell_height * scale, cell_width * scale, cell_height * scale }));
+                        context.slot.y + static_cast<float>(row) * cell_height * scale, cell_width * scale, cell_height * scale
+                    }));
         }
 
         void draw(luil::draw_context& context, const luil::interaction_snapshot& interaction) const override

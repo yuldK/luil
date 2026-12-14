@@ -71,7 +71,8 @@ TEST_CASE("A text button elides at the end by default and keeps its full access 
 {
     REQUIRE(luil::text_button_config {}.elide == luil::text_elide::end);
     const luil::text_button_element button { luil::ui_element_id { luil::application_element_kind(0), u8"open" },
-        luil::text_button_config { .text = u8"C:/work/reports/2026/summary.txt", .elide = luil::text_elide::start } };
+        luil::text_button_config { .text = u8"C:/work/reports/2026/summary.txt", .elide = luil::text_elide::start }
+    };
     // 화면은 줄여도 보조 기술에는 온전한 글이다.
     REQUIRE(luil::access_info_of(button).name == u8"C:/work/reports/2026/summary.txt");
 }
