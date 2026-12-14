@@ -1269,6 +1269,12 @@ namespace luil {
         // 위에 떠 있는 표면(메뉴·토스트·scrim)의 빈 자리 클릭이 아래
         // element로 새지 않게 한다 — 흡수만 하고 아무 일도 하지 않는다.
         [[nodiscard]] bool hit_opaque() const noexcept;
+        //  - 끌어 놓기(`drop_hit_test`)도 막는다 — 그 자리는 "막힌 자리"라 조상의 drop 대상까지 가지 않고, OS 파일
+        //    놓기는 창 전체 처리로 물러서지 않고 거절된다. 메뉴·scrim·toast에 맞는 규약이다.
+        //  - 클릭을 흡수하려고 켠 평범한 카드·패널은 `drop_transparent`로 끌어 놓기만 통과시킨다.
+        // 참이면 `hit_opaque`여도 끌어 놓기는 막지 않는다. 자식의 drop 대상은 그대로 먼저 받고, 받는 것이 없으면
+        // 아래(조상의 drop 대상, 그다음 창 전체 처리)로 내려간다. 포인터 hit에는 영향이 없다. 기본은 거짓이다.
+        [[nodiscard]] bool drop_transparent() const noexcept;
         // 참이면 포인터가 올라가 있을 때만 그려지는 부품이다 (탭의 숨은 닫기 단추).
         //  - 마우스·펜은 누르기 전에 늘 올라가므로 보이는 것을 누른다. 터치에는 올림이 없어 손가락이 보이지 않는
         //    부품을 누르게 되므로, 터치의 탭은 이것을 지나 **감싼 가장 가까운 누를 수 있는 조상**이 받는다.
@@ -1384,6 +1390,7 @@ namespace luil {
         void set_pointer_focus_target(ui_element_id target);
         void set_clip_children(bool value) noexcept;
         void set_hit_opaque(bool value) noexcept;
+        void set_drop_transparent(bool value) noexcept;
         // 포인터를 올려야 그려지는 부품이다 (`hover_only`).
         void set_hover_only(bool value) noexcept;
         // 텍스트 칸 안의 링크다 (`inline_link`).
@@ -1603,6 +1610,7 @@ namespace luil {
         ui_element_id pointer_focus_target_ {};
         bool clip_children_ { false };
         bool hit_opaque_ { false };
+        bool drop_transparent_ { false };
         bool hover_only_ { false };
         bool inline_link_ { false };
         bool caption_client_ { false };
