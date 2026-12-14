@@ -41,6 +41,8 @@ Win32 adapter는 `IDropTarget`을 구현한다. source가 copy를 허용하고 �
 
 받기로 한 끌기라도 포인터 자리를 `hit_opaque` 표면(modal scrim·dialog 내용·메뉴·토스트)이 가리고 그 위에 수락 element가 없으면 `DROPEFFECT_NONE`을 답한다. 그 자리에 놓아도 받는 이가 없으므로 커서도 "받지 않음"을 보인다. 끌기 자체는 계속 쥐고 있어 가린 것 밖으로 옮기면 다시 `DROPEFFECT_COPY`가 된다. `Drop`은 아무도 받지 않았을 때만 `DROPEFFECT_NONE`을 답한다.
 
+이 막음은 `hit_opaque`의 뜻 그대로다. 메뉴·scrim·토스트처럼 "위에 떠서 아래를 가리는" 표면에는 맞지만, 클릭을 흡수하려고 `hit_opaque`를 켠 평범한 카드·패널까지 막으면 조상에 단 파일 놓기가 그 자리에서만 거절된다. 그런 요소는 `set_drop_transparent(true)`로 끌어 놓기만 통과시킨다 — 자식의 drop 대상은 먼저 받고, 받는 것이 없으면 그 아래(형제·조상의 drop 대상, 그다음 창 전체 fallback)로 내려간다. 포인터 hit는 그대로 흡수한다. 기본은 거짓이라 지금까지의 막음과 같다.
+
 경로 목록은 1,024개(`max_dropped_paths`), 형식 목록은 256개(`max_drag_formats`)로 제한한다. 밖에서 온 data object가 무한한 메모리 작업을 정하지 못하게 그 뒤의 항목은 무시한다. 형식 열거자는 같은 형식을 매체마다 거듭 답할 수 있어 상한의 네 배까지만 묻고, 같은 이름은 한 번만 싣는다.
 
 OLE의 `DragEnter`, `DragOver`, `DragLeave`, `Drop`은 UI STA에서 동기로 온다. 화면 좌표는 대상 표면의 물리 client 좌표로 한 번 바꾼다.
@@ -136,7 +138,7 @@ drag event에는 표면 id가 실린다. 보조 창은 자기 tree에서 대상�
 
 ## 검증
 
-[`tests/win32_drop_tests.cpp`](../tests/win32_drop_tests.cpp)는 경로 순서와 상한, 빈 payload, COM 전달, copy-only 협상, copy를 허락하지 않은 source의 거절, 가린 자리의 NONE 답, element 액션, fallback과 불투명 표면이 막은 fallback을 확인한다. 형식 이름과 표준 상수의 왕복, 가상 파일만 실은 source의 형식 목록(같은 형식 한 번), host로 가는 형식과 `Drop`의 객체, 링크만 허락한 source의 거절, 형식만 실린 끌기가 받는 element 위에서만 받히는 것과 그 `on_drop`이 원시 객체로 가상 파일 이름·`FileContents`(되감은 흐름)·URL을 꺼내는 것, 도우미의 상한과 없는 형식도 같은 파일이다. 실제 브라우저 끌기와 끄는 그림은 사람 손으로 확인한다 (데모 창 페이지의 도킹 표면). [`tests/raster_draw_tests.cpp`](../tests/raster_draw_tests.cpp)는 OS가 drag visual을 소유해도 대상 강조가 남는지 확인한다. 자리마다 받기를 가르는 대상이 거절한 자리에서 아래 대상이 답하는 것과, 안에서 시작한 끌기의 받는 대상 없는 놓기·취소·불투명 표면 규칙은 [`tests/ui_interaction_tests.cpp`](../tests/ui_interaction_tests.cpp)가 확인한다.
+[`tests/win32_drop_tests.cpp`](../tests/win32_drop_tests.cpp)는 경로 순서와 상한, 빈 payload, COM 전달, copy-only 협상, copy를 허락하지 않은 source의 거절, 가린 자리의 NONE 답, element 액션, fallback과 불투명 표면이 막은 fallback, 끌어 놓기를 통과시키는 카드 아래의 element와 fallback을 확인한다. 형식 이름과 표준 상수의 왕복, 가상 파일만 실은 source의 형식 목록(같은 형식 한 번), host로 가는 형식과 `Drop`의 객체, 링크만 허락한 source의 거절, 형식만 실린 끌기가 받는 element 위에서만 받히는 것과 그 `on_drop`이 원시 객체로 가상 파일 이름·`FileContents`(되감은 흐름)·URL을 꺼내는 것, 도우미의 상한과 없는 형식도 같은 파일이다. 실제 브라우저 끌기와 끄는 그림은 사람 손으로 확인한다 (데모 창 페이지의 도킹 표면). [`tests/raster_draw_tests.cpp`](../tests/raster_draw_tests.cpp)는 OS가 drag visual을 소유해도 대상 강조가 남는지 확인한다. 자리마다 받기를 가르는 대상이 거절한 자리에서 아래 대상이 답하는 것과, 안에서 시작한 끌기의 받는 대상 없는 놓기·취소·불투명 표면 규칙은 [`tests/ui_interaction_tests.cpp`](../tests/ui_interaction_tests.cpp)가 확인한다.
 
 ## macOS
 
