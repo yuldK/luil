@@ -450,6 +450,10 @@ namespace luil {
         //  둔갑하지 않게 한다. 기본(참)은 지금처럼 수식 키를 보지 않고 결과 액션의 문맥(`ui_action_context`)으로만 넘긴다.
         //  - 마우스·펜의 누름에 쓰인다. 터치의 탭에는 수식 키가 없다. 텍스트 칸의 낱말 고르기(두 번 누름)는 그대로다.
         bool double_click_with_modifiers { true };
+        // 참이면 F6·Shift+F6이 `focus_region`으로 표시한 영역을 tree 순서로 돈다 (focus-region-design.md).
+        //  - 기본(거짓)은 F6을 지금처럼 앱 정책의 키 라우팅으로 흘린다. 라이브러리는 키를 예약하지 않는다.
+        //  - Ctrl·Alt가 함께면 돌지 않는다 (Ctrl+F6은 흔히 문서 창 순환이다). 돌 영역이 없어도 앱으로 흐른다.
+        bool region_cycle_keys { false };
         // 이 거리만큼 끌면 클릭 대신 drag다. 창 좌표(물리 픽셀)로 견주고 배율을 곱하지 않는다 —
         // 배율이 2인 화면에서 6은 논리 3픽셀이다.
         float drag_start_distance { 6.0f };
@@ -956,6 +960,7 @@ namespace luil {
         //    시작점이고, 초점이 있으면 그 초점의 표면에서 돈다
         //    (key-surface-routing-design.md).
         [[nodiscard]] bool move_focus(bool forward, const std::u8string& key_surface, std::chrono::steady_clock::time_point time);
+        [[nodiscard]] bool move_focus_region(bool forward, const std::u8string& key_surface, std::chrono::steady_clock::time_point time);
         void clear_focus() noexcept;
         void update_focus();
         // 옛 초점(`before`, `before_surface`)이 떠난 가지들의 `focus_leave_action`이다 (안쪽부터).

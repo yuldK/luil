@@ -3768,6 +3768,11 @@ namespace luil {
         if (event.key == key_code::tab && event.shortcut_modifier_down() == false && focus_takes_tab() == false && move_focus(event.shift == false, event.surface, event.time))
             return {};
 
+        // F6은 켜 두었을 때만 영역을 돈다 (focus-region-design.md).
+        //  - Tab처럼 텍스트 박스보다 먼저 본다. 칸 안에서도 "다음 영역으로 나간다"는 뜻이다.
+        if (config_.region_cycle_keys && event.key == key_code::f6 && event.shortcut_modifier_down() == false && move_focus_region(event.shift == false, event.surface, event.time))
+            return {};
+
         // 초점을 가진 텍스트 박스가 먼저 가져간다.
         // 소비하지 않은 키만 앱 정책의 키 라우팅으로 흐른다.
         if (std::optional<std::vector<input_action>> handled { process_text_input_key(event) }; handled.has_value())
@@ -4526,6 +4531,22 @@ namespace luil {
         }
 
         set_keyboard_focus(surface, order[next], time);
+        return true;
+    }
+
+    bool interaction_controller::move_focus_region(const bool forward, const std::u8string& key_surface, const std::chrono::steady_clock::time_point time)
+    {
+        // 표면을 고르는 규칙은 `move_focus`와 같다 — 초점이 있으면 그 표면, 없으면 키가 온 표면이다.
+        const bool has_focus { snapshot_.focused != ui_element_id {} };
+        const std::u8string surface { has_focus ? snapshot_.focused_surface : key_surface };
+        const ui_tree* const tree { surface_tree(surface) };
+        if (tree == nullptr)
+            return false;
+        const std::optional<ui_element_id> target { tree->next_focus_region(has_focus ? snapshot_.focused : ui_element_id {}, forward) };
+        if (target.has_value() == false)
+            return false;
+        // 키보드로 옮긴 초점이라 테를 그린다.
+        set_keyboard_focus(surface, *target, time);
         return true;
     }
 
