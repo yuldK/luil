@@ -350,14 +350,12 @@ namespace luil {
             return {};
         }
 
-        // 휠 라우팅이다.
+        // 휠 라우팅이다. 재정의하지 않으면 정책이 없을 때처럼 요소의 scroll_source를 따른다.
+        //  - 앱이 재정의하여 빈 목록을 돌려주면 그 입력은 소비된 것이다.
         // scroll_delta는 논리 픽셀로 변환된 값이다 (위로 굴리면 음수 — 내용이 위로 돌아간다).
         [[nodiscard]] virtual std::vector<input_action> on_wheel(const ui_tree& tree, const mouse_wheel_event& event, float scroll_delta)
         {
-            static_cast<void>(tree);
-            static_cast<void>(event);
-            static_cast<void>(scroll_delta);
-            return {};
+            return route_wheel(tree, event, scroll_delta);
         }
 
         // 키보드가 초점을 옮긴 직후다 (Tab·화살표·Home/End·글자 탐색).
