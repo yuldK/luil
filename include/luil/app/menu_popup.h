@@ -40,6 +40,11 @@ namespace luil {
         //  - 폭을 스스로 재는 곳이 `make_menu_popup`이라, 크기를 잰 뒤에 자리를 정한다. 앱이 같은 식을 되풀이하지 않는다.
         //  - `scale`은 앵커의 물리 픽셀을 논리 좌표로 옮기는 배율이기도 하다.
         std::optional<field_popup_anchor> below {};
+        // 참이고 `below`가 있으면 메뉴가 `limit` 안에 서도록 높이 상한(`menu_config::maximum_height`)을 스스로 정한다
+        // (docs/menu-scroll-design.md).
+        //  - 아래에도 위에도 다 들지 않을 때만 정한다. 더 넓은 쪽의 높이가 상한이고, 메뉴는 그쪽에 서서 앵커를 덮지 않는다.
+        //  - 앱이 `maximum_height`를 이미 주었으면 그대로 둔다. 상한이 선 메뉴는 안쪽이 흐르므로 `menu_config::scroll`을 함께 준다.
+        bool fit_to_limit { false };
     };
 
     // 메뉴 높이·배율·분리 tree를 한곳에서 조립한다. 열림 상태와 명령 실행은 앱의 몫이다.

@@ -1,8 +1,11 @@
 #include "luil/ui/menu_element.h"
 
+#include "luil/generated/codicons.h"
+#include "luil/theme/ui_theme.h"
 #include "luil/ui/draw_primitives.h"
 #include "luil/ui/font_scale.h"
-#include "luil/generated/codicons.h"
+#include "luil/ui/layout_metrics.h"
+#include "luil/ui/scrollbar_element.h"
 #include "luil/ui/text_block.h"
 #include "ui/access_key.h"
 
@@ -268,6 +271,20 @@ namespace luil {
 
     float menu_element::height_for(const menu_config& config) noexcept
     {
+        const float content { content_height_for(config) };
+        // 상한이 있으면 그 안에 선다. 넘치는 몫은 메뉴 안쪽이 흐른다.
+        if (std::isfinite(config.maximum_height) && config.maximum_height > 0.0f)
+            return std::min(content, config.maximum_height);
+        return content;
+    }
+
+    float menu_element::maximum_scroll_for(const menu_config& config) noexcept
+    {
+        return std::max(0.0f, content_height_for(config) - height_for(config));
+    }
+
+    float menu_element::content_height_for(const menu_config& config) noexcept
+    {
         float height { 2.0f * menu_padding };
         for (const menu_item_config& item : config.items)
         {
@@ -312,7 +329,24 @@ namespace luil {
         set_bounds(context.slot);
         const float scale { context.scale > 0.0f ? context.scale : 1.0f };
         const float padding { menu_padding * scale };
-        float y { context.slot.y + padding };
+        // 넘치는 몫만 흘린다. 창은 실제로 받은 높이라 popup 크기와 상한이 어긋나도 항목이 그 안에서 흐른다.
+        //  - 둘레 여백도 항목과 함께 흐른다. 맨 위·맨 아래에 서면 여백이 그대로 보인다.
+        scale_ = scale;
+        content_height_ = content_height_for(config_);
+        maximum_scroll_ = std::max(0.0f, content_height_ - context.slot.height / scale);
+        scroll_offset_ = std::isfinite(config_.scroll_offset) ? std::clamp(config_.scroll_offset, 0.0f, maximum_scroll_) : 0.0f;
+        // 넘치면 창 밖의 항목을 자르고 누름도 받지 않는다 (hit test가 자르는 컨테이너를 지킨다).
+        set_clip_children(maximum_scroll_ > 0.0f);
+        if (maximum_scroll_ > 0.0f && config_.scroll != nullptr)
+            set_scroll_source(scroll_source {
+                .scroll = config_.scroll,
+                .scale = scale,
+                .at_start = scroll_offset_ <= 0.0f,
+                .at_end = scroll_offset_ >= maximum_scroll_,
+            });
+        else
+            set_scroll_source(std::nullopt);
+        float y { context.slot.y + padding - scroll_offset_ * scale };
         for (std::size_t index = 0; index < children().size(); ++index)
         {
             if (config_.items[index].separator_above)
@@ -345,6 +379,13 @@ namespace luil {
         SkPaint divider { solid_paint(context.palette.divider) };
         divider.setAntiAlias(false);
         const float thickness { std::max(1.0f, std::round(scale)) };
+        // 흐르는 메뉴의 구분선은 항목과 같이 창 안에서만 보인다.
+        const bool overflowing { maximum_scroll_ > 0.0f };
+        if (overflowing)
+        {
+            context.canvas.save();
+            context.canvas.clipRect(body);
+        }
         for (std::size_t index = 0; index < children().size(); ++index)
         {
             if (config_.items[index].separator_above == false)
@@ -353,11 +394,68 @@ namespace luil {
             const float line_y { std::round(item_box.y - (menu_separator_height * scale + thickness) / 2.0f) };
             context.canvas.drawRect(SkRect::MakeXYWH(item_box.x, line_y, item_box.width, thickness), divider);
         }
+        if (overflowing)
+            context.canvas.restore();
         draw_children(context, interaction);
+        if (overflowing == false)
+            return;
+        // 흐르는 메뉴는 오른쪽 둘레 여백 안에 얇은 막대로 지금 자리를 보인다. 누르지 않는 표시다 — 흘리기는 휠·터치·키의 것이다.
+        const float padding { menu_padding * scale };
+        const float track_top { box.y + padding };
+        const float track { box.height - 2.0f * padding };
+        if (track <= 0.0f || content_height_ <= 0.0f)
+            return;
+        const float width { 3.0f * scale };
+        const float length { std::min(track, std::max(scrollbar_minimum_thumb * scale, track * (box.height / scale) / content_height_)) };
+        const float top { track_top + (track - length) * (scroll_offset_ / maximum_scroll_) };
+        const SkRect thumb { SkRect::MakeXYWH(box.x + box.width - 1.0f * scale - width, top, width, length) };
+        context.canvas.drawRRect(SkRRect::MakeRectXY(thumb, width * 0.5f, width * 0.5f), solid_paint(with_alpha(context.palette.primary_foreground, 0.35f)));
+    }
+
+    float menu_element::scroll_delta_to_reveal(const rect_f& target) const
+    {
+        if (maximum_scroll_ <= 0.0f)
+            return 0.0f;
+        // 창은 둘레 여백 안이다. 맨 위·맨 아래 항목을 들이면 흘린 양이 꼭 0과 끝이 된다.
+        const rect_f box { bounds() };
+        const float padding { menu_padding * scale_ };
+        return luil::scroll_delta_to_reveal(target.y, target.height, box.y + padding, box.height - 2.0f * padding) / scale_;
+    }
+
+    float menu_element::scroll_offset() const noexcept
+    {
+        return scroll_offset_;
+    }
+
+    float menu_element::maximum_scroll() const noexcept
+    {
+        return maximum_scroll_;
+    }
+
+    std::optional<std::vector<input_action>> menu_element::access_actions(const access_request& request) const
+    {
+        if (request.command != access_command::set_scroll_percent || config_.scroll_to_percent == nullptr)
+            return ui_element::access_actions(request);
+        // 가로 축은 없다. 세로를 그대로 두라면 할 일이 없다.
+        if (request.vertical_percent < 0.0f)
+            return std::vector<input_action> {};
+        return std::vector<input_action> { config_.scroll_to_percent(std::clamp(request.vertical_percent, 0.0f, 100.0f)) };
     }
     access_info menu_element::accessibility() const
     {
         const bool radio { std::any_of(config_.items.begin(), config_.items.end(), [](const auto& item) { return item.kind == menu_item_kind::radio; }) };
-        return { .role = access_role::menu, .name = access_name(), .selection_container = radio };
+        access_info info { .role = access_role::menu, .name = access_name(), .selection_container = radio };
+        // 자리를 정할 길(`scroll_to_percent`)이 있으면 흘리는 메뉴다. 넘치지 않으면 세로로 흘리지 않는 창이다 (`scroll_area_element`와 같다).
+        if (config_.scroll_to_percent != nullptr)
+        {
+            access_scroll_state state {};
+            if (maximum_scroll_ > 0.0f)
+            {
+                state.vertical_percent = std::clamp(scroll_offset_ / maximum_scroll_ * 100.0f, 0.0f, 100.0f);
+                state.vertical_view_size = std::clamp((bounds().height / scale_) / content_height_ * 100.0f, 0.0f, 100.0f);
+            }
+            info.scroll = state;
+        }
+        return info;
     }
 }
