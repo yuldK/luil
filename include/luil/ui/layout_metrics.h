@@ -7,6 +7,16 @@ namespace luil {
     // **여럿이 같은 식을 써야 하는 것**만 온다 — 식이 두 벌이 되면 그 둘은
     // 반드시 어긋난다.
 
+    // 행의 hover·눌림 채움 모양이다 (`list_config::hover_shape`·`virtual_list_config::hover_shape`).
+    enum class row_fill_shape
+    {
+        // 고른 행의 채움과 같은 들임(좌우 2·위아래 1)과 모서리(`row_corner_radius`)다. 한 행이 hover일 때와 고른 때의
+        // 모양이 같다.
+        selection,
+        // 행 전체를 모서리 없이 채운다 (예전 모양).
+        full,
+    };
+
     // 창 폭의 등급이다 (Material의 창 크기 구간, device-request-design.md의 창 폭 등급).
     // 배치를 기기 방향이 아니라 창 폭으로 고르면 화면 분할·접는 기기·태블릿·데스크톱 창을 한 규칙으로 다룬다.
     enum class window_width_class

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "luil/ui/layout_metrics.h"
 #include "luil/ui/scroll_view_element.h"
 #include "luil/ui/scrollbar_element.h"
 #include "luil/ui/ui_element.h"
@@ -104,6 +105,8 @@ namespace luil {
         // 창의 위·아래 가장자리 표시다 (구분선과 흘린 쪽의 그림자).
         // `scroll_area_config::edges`와 같은 설정·같은 그림이다. 기본값은 전부 거짓이다.
         scroll_edges edges {};
+        // 행의 hover·눌림 채움 모양이다. 기본은 고른 행과 같은 들임·모서리다 (`row_fill_shape`). `full`이 예전 모양이다.
+        row_fill_shape hover_shape { row_fill_shape::selection };
     };
 
     // 목록 오른쪽에 서는 스크롤 막대의 폭이다 (논리 픽셀).
