@@ -39,6 +39,7 @@ add_executable(luil_core_tests
     tooltip_fields_tests.cpp
     table_sort_glyph_tests.cpp
     region_hover_tests.cpp
+    keyboard_context_menu_tests.cpp
     choice_group_element_tests.cpp
     clipboard_image_tests.cpp
     color_picker_element_tests.cpp

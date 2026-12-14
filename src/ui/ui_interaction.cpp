@@ -3800,10 +3800,20 @@ namespace luil {
                 {
                     if (focused_tree->within_focus_trap(element->id()) == false)
                         break;
+                    // 속에 "지금 칸"을 쥔 요소(가상 목록의 커서 행)는 그 칸을 답한다. 답하면 거기서 끝난다.
+                    if (const std::optional<context_menu_target> target { element->keyboard_context_menu_target() }; target.has_value())
+                    {
+                        const ui_element* const chosen { target->element == ui_element_id {} ? element : focused_tree->find(target->element) };
+                        if (chosen == nullptr || chosen->enabled() == false || chosen->action(ui_trigger::right_click) == nullptr
+                            || focused_tree->within_focus_trap(chosen->id()) == false)
+                            return {};
+                        return run_trigger(*chosen, ui_trigger::right_click, target->x, target->y, modifiers_of(event), action_origin::keyboard_context_menu);
+                    }
                     if (element->enabled() == false || element->action(ui_trigger::right_click) == nullptr)
                         continue;
                     const rect_f box { element->bounds() };
-                    return run_trigger(*element, ui_trigger::right_click, box.x + box.width / 2.0f, box.y + box.height / 2.0f, modifiers_of(event), action_origin::keyboard);
+                    return run_trigger(*element, ui_trigger::right_click, box.x + box.width / 2.0f, box.y + box.height / 2.0f, modifiers_of(event),
+                        action_origin::keyboard_context_menu);
                 }
         }
 
