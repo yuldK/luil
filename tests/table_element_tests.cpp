@@ -1862,3 +1862,84 @@ TEST_CASE("Center alignment puts fitting text in the middle of the padded cell a
     frame.draw(*view.tree, {});
     REQUIRE(view.tree->unarranged().empty());
 }
+
+TEST_CASE("The scrollbar decision a table publishes matches the bars its arrange stands", "[ui][table][scrollbar][table-scrollbars]")
+{
+    struct shape
+    {
+        std::size_t rows { 20u };
+        float columns { 0.0f };
+        bool scroll_rows { true };
+        bool scroll_columns { true };
+        bool weighted { false };
+        float width { 200.0f };
+        luil::table_scrollbars expected {};
+    };
+    const std::vector<shape> shapes {
+        // 행(400)이 본문(272)보다 길고, 열(320)이 세로 막대를 뺀 창(184)보다 넓다.
+        { .expected = { true, true } },
+        // 열 150·행 200은 둘 다 들어간다.
+        { .rows = 10u, .columns = 150.0f, .expected = { false, false } },
+        // 행만 넘친다.
+        { .columns = 150.0f, .expected = { true, false } },
+        // 열만 넘쳐 가로 막대가 서고, 그 막대가 본문을 낮춰 행(260)이 넘친다.
+        { .rows = 13u, .expected = { true, true } },
+        // 열(310)이 넘쳐도 행(200)은 막대가 선 본문(256)에 들어간다.
+        { .rows = 10u, .columns = 310.0f, .expected = { false, true } },
+        // 열 190은 창(200)에 들어가지만, 행이 넘쳐 세로 막대가 서면 창(184)을 넘친다.
+        { .columns = 190.0f, .expected = { true, true } },
+        { .rows = 10u, .columns = 190.0f, .expected = { false, false } },
+        // 흘릴 메시지가 없으면 그 막대는 서지 않는다.
+        { .scroll_rows = false, .expected = { false, true } },
+        { .scroll_columns = false, .expected = { true, false } },
+        // 비율 열은 창을 나눠 가지므로 최소 폭(80 + 160) 밑으로 눌릴 때만 넘친다.
+        { .weighted = true, .expected = { true, true } },
+        { .weighted = true, .width = 400.0f, .expected = { true, false } },
+    };
+    for (const shape& entry : shapes)
+    {
+        for (const float scale : { 1.0f, 1.5f, 2.0f })
+        {
+            luil::table_config config { make_config() };
+            config.rows.items.resize(entry.rows);
+            // 열 폭의 합을 바꾼다 (뒤 두 열 50씩, 나머지는 첫 열). 0이면 기본 열(320)이다.
+            if (entry.columns > 0.0f)
+            {
+                config.columns[0].width = entry.columns - 100.0f;
+                config.columns[1].width = 50.0f;
+                config.columns[2].width = 50.0f;
+            }
+            if (entry.weighted)
+                config.columns[0].weight = 1.0f;
+            if (entry.scroll_rows == false)
+                config.rows.scroll = {};
+            if (entry.scroll_columns == false)
+                config.scroll_horizontal = {};
+            const float body_height { static_cast<float>(entry.rows) * config.rows.row_height };
+            const luil::table_scrollbars decided { luil::table_scrollbars_for(config, body_height, entry.width * scale, 300.0f * scale, scale) };
+            CAPTURE(entry.rows, entry.columns, entry.scroll_rows, entry.scroll_columns, entry.weighted, entry.width, scale);
+            REQUIRE(decided == entry.expected);
+
+            auto owned { std::make_unique<luil::table_element>(std::move(config)) };
+            const luil::table_element* const table { owned.get() };
+            const luil::ui_tree tree { luil::make_arranged_tree(std::move(owned), { 0.0f, 0.0f, entry.width * scale, 300.0f * scale }, scale) };
+            REQUIRE(tree.unarranged().empty());
+            const bool horizontal { table->horizontal_bar() != nullptr && table->horizontal_bar()->visible() };
+            const luil::ui_element* const vertical { tree.find({ luil::ui_element_kind::scroll_area_bar, u8"files" }) };
+            REQUIRE(horizontal == decided.horizontal);
+            REQUIRE((vertical != nullptr && vertical->visible()) == decided.vertical);
+        }
+    }
+
+    // 막대를 끈 표는 가로 막대를 세우지 않고, 늘 세우는 표는 열이 들어가도 세운다.
+    luil::table_config never { make_config() };
+    never.horizontal_bar = luil::scrollbar_visibility::never;
+    REQUIRE(luil::table_scrollbars_for(never, 400.0f, 200.0f, 300.0f).horizontal == false);
+    luil::table_config always { make_config() };
+    always.columns[0].width = 20.0f;
+    always.horizontal_bar = luil::scrollbar_visibility::always;
+    always.rows.bar = luil::scrollbar_visibility::always;
+    REQUIRE(luil::table_scrollbars_for(always, 0.0f, 200.0f, 300.0f) == luil::table_scrollbars { true, true });
+    always.rows.bar = luil::scrollbar_visibility::never;
+    REQUIRE(luil::table_scrollbars_for(always, 4000.0f, 200.0f, 300.0f) == luil::table_scrollbars { false, true });
+}
