@@ -480,3 +480,69 @@ TEST_CASE("A disabled info bar action keeps its place and its tooltip but does n
     REQUIRE(press(on) == 1u);
     REQUIRE(press(off) == 0u);
 }
+
+TEST_CASE("A disabled info bar close button keeps its place and name and says why", "[ui][info-bar][close-enabled]")
+{
+    luil::info_bar_config config { actionable() };
+    config.close_access_name = u8"Dismiss";
+    REQUIRE(config.close_enabled);
+    luil::info_bar_config disabled { config };
+    disabled.close_enabled = false;
+    disabled.close_disabled_tooltip = u8"You can close this after the sync ends";
+
+    const std::shared_ptr<const luil::ui_tree> on { std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::make_unique<luil::info_bar_element>(config), { 0.0f, 0.0f, 400.0f, 60.0f }, 1.0f)) };
+    const std::shared_ptr<const luil::ui_tree> off { std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::make_unique<luil::info_bar_element>(disabled), { 0.0f, 0.0f, 400.0f, 60.0f }, 1.0f)) };
+    const luil::ui_element& close { *off->find(close_id) };
+
+    // 막대 높이·동작 단추·닫기 자리가 켜졌을 때와 같다.
+    REQUIRE(off->root()->bounds() == on->root()->bounds());
+    REQUIRE(close.bounds() == on->find(close_id)->bounds());
+    REQUIRE(off->find(action_id)->bounds() == on->find(action_id)->bounds());
+
+    // 꺼진 모양, Tab 밖, 접근 비활성이다. 이름은 그대로이고 까닭은 툴팁·도움말이다.
+    REQUIRE(close.enabled() == false);
+    REQUIRE(close.focusable() == false);
+    REQUIRE(off->focus_order() == std::vector<luil::ui_element_id> { action_id });
+    const luil::access_info info { luil::access_info_of(close) };
+    REQUIRE(info.enabled == false);
+    REQUIRE(info.name == u8"Dismiss");
+    REQUIRE(info.help == u8"You can close this after the sync ends");
+    REQUIRE(close.tooltip() == u8"You can close this after the sync ends");
+    // 켜진 동안에는 까닭 글을 쓰지 않는다.
+    luil::info_bar_config enabled_with_reason { config };
+    enabled_with_reason.close_disabled_tooltip = u8"unused";
+    luil::info_bar_element enabled_bar { std::move(enabled_with_reason) };
+    REQUIRE(child_of(enabled_bar, close_id).tooltip() != u8"unused");
+
+    // hover는 단추에 닿지만 손 모양이 아니고, 누름은 `close`를 내지 않는다.
+    const luil::rect_f box { close.bounds() };
+    const float x { box.x + box.width / 2.0f };
+    const float y { box.y + box.height / 2.0f };
+    REQUIRE(off->hit_test(x, y)->id() == close_id);
+    REQUIRE(on->cursor_at(x, y, {}) == luil::ui_cursor::hand);
+    REQUIRE(off->cursor_at(x, y, {}) != luil::ui_cursor::hand);
+    const auto dismissals = [&](const std::shared_ptr<const luil::ui_tree>& tree) {
+        luil::interaction_controller controller {};
+        controller.set_tree(tree);
+        const auto time = std::chrono::steady_clock::time_point {};
+        std::vector<luil::input_action> actions { controller.process(luil::pointer_pressed_event { x, y, luil::pointer_button::left, time }) };
+        std::vector<luil::input_action> released { controller.process(luil::pointer_released_event { x, y, luil::pointer_button::left, time + std::chrono::milliseconds { 50 } }) };
+        actions.insert(actions.end(), std::make_move_iterator(released.begin()), std::make_move_iterator(released.end()));
+        std::size_t count { 0 };
+        for (const luil::input_action& value : actions)
+            if (const auto* const message { std::get_if<luil::app_message>(&value) }; message != nullptr && message->get<dismiss_intent>() != nullptr)
+                ++count;
+        return count;
+    };
+    REQUIRE(dismissals(on) == 1u);
+    REQUIRE(dismissals(off) == 0u);
+
+
+    // 까닭 글이 없으면 툴팁은 `close_tooltip`(또는 기본 문구)이다.
+    luil::info_bar_config plain { config };
+    plain.close_enabled = false;
+    plain.close_tooltip = u8"Close the notice";
+    luil::info_bar_element plain_bar { std::move(plain) };
+    REQUIRE(child_of(plain_bar, close_id).tooltip() == u8"Close the notice");
+    REQUIRE(child_of(plain_bar, close_id).enabled() == false);
+}

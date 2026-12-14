@@ -206,10 +206,14 @@ namespace luil {
         {
             auto close { std::make_unique<button_element>(ui_element_id { ui_element_kind::info_bar_close, config_.owner }, button_config { .glyph = codicons::icon_close, .role = button_visual_role::toolbar }) };
             const std::u8string name { default_text::text_or_default(config_.close_tooltip, default_text::info_bar_close()) };
-            close->set_tooltip(name);
+            // 꺼진 동안의 까닭 글은 툴팁(접근 도움말)으로만 읽힌다. 이름은 "무엇을 하는 단추인지"로 남는다.
+            const bool reason { config_.close_enabled == false && config_.close_disabled_tooltip.empty() == false };
+            close->set_tooltip(reason ? config_.close_disabled_tooltip : name);
             close->set_access_name(config_.close_access_name.empty() ? name : config_.close_access_name);
             close->set_cursor(ui_cursor::hand);
             close->set_action(ui_trigger::left_click, config_.close);
+            // 꺼진 단추도 자리는 같다 (동작 단추의 `action_enabled`와 같다). 손 모양은 꺼진 동안 서지 않는다 (`ui_tree::cursor_at`).
+            close->set_enabled(config_.close_enabled);
             close_ = close.get();
             add_child(std::move(close));
         }

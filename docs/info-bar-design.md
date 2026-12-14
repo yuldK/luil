@@ -67,6 +67,9 @@ struct info_bar_config
     // 거짓이면 동작 단추가 같은 자리에 꺼진 모양으로 선다. 누름·Enter가 없고 Tab이 건너뛰며 접근 비활성이다.
     // 툴팁은 그대로 떠 쓸 수 없는 까닭을 말할 수 있다.
     bool action_enabled { true };
+    // 거짓이면 닫기 단추가 같은 자리에 꺼진 모양으로 선다. 누름·Enter·Space가 `close`를 내지 않고 Tab이 건너뛰며 접근 비활성이다.
+    bool close_enabled { true };
+    std::u8string close_disabled_tooltip {};  // 닫기가 꺼진 동안의 툴팁(도움말). 비면 `close_tooltip`. 이름은 그대로
 };
 
 struct info_bar_size
@@ -106,6 +109,7 @@ column.add_fit(std::make_unique<luil::info_bar_element>(std::move(bar)));  // �
 - `info_bar_action`: `text_button_element`(normal). `action_label`과 `action`이 둘 다 있을 때만 만든다. 하나만 있으면 눌러도 아무 일 없는 단추라 만들지 않는다.
 - `info_bar_close`: `button_element(codicons::icon_close, button_visual_role::toolbar)`. `close`가 있을 때만 만든다.
 - 둘 다 손 모양 커서이고 **Tab 자리다.** 토스트가 비운 까닭(곧 사라지는 알림)이 상주 알림에는 없다.
+- 두 단추는 각각 끌 수 있다(`action_enabled`, `close_enabled`). 꺼진 단추도 자리·크기가 같아 막대의 높이와 글 폭이 흔들리지 않는다. 손 모양은 꺼진 동안 서지 않는다(`ui_tree::cursor_at`). 닫기가 꺼진 동안 `close_disabled_tooltip`이 툴팁과 접근 도움말로 까닭을 말하고, 접근 이름은 `close_access_name`(없으면 `close_tooltip` 또는 기본 문구)로 남는다.
 - kind 셋은 `ui_element_id.h`의 `end_of_library_kinds` 바로 위에 더한다.
 
 **그리기.** 치수는 논리 픽셀이고 그릴 때 배율을 곱한다.

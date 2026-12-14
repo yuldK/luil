@@ -62,6 +62,13 @@ namespace luil {
         // 동작 단추가 지금 쓸 수 있는가다. 거짓이면 꺼진 모양으로 같은 자리에 서고, 누름·Enter가 아무것도 하지 않으며
         // Tab이 건너뛰고 보조 기술에 비활성으로 읽힌다. 툴팁(`action_tooltip`)은 그대로 떠 "왜 못 쓰는가"를 말할 수 있다.
         bool action_enabled { true };
+        // 닫기 단추가 지금 쓸 수 있는가다 (`close`가 있을 때). 거짓이면 꺼진 모양으로 같은 자리에 서고, 누름·Enter·Space가
+        // `close`를 내지 않으며 Tab이 건너뛰고 보조 기술에 비활성으로 읽힌다. 막대의 높이·글 폭·단추 자리는 켜졌을 때와 같다.
+        bool close_enabled { true };
+        // 닫기 단추가 꺼진 동안의 툴팁이다 ("작업이 끝난 뒤에 닫을 수 있습니다"). 보조 기술에는 도움말로 읽힌다.
+        //  - 비면 `close_tooltip`(또는 기본 문구)이다. 켜진 동안에는 쓰이지 않는다.
+        //  - 접근 이름은 바뀌지 않는다 — `close_access_name`, 없으면 `close_tooltip`(또는 기본 문구)이다.
+        std::u8string close_disabled_tooltip {};
     };
 
     // 그 폭에서 막대가 차지할 크기다.
