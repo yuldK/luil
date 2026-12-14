@@ -8,7 +8,7 @@
 
 앱이 화면 안에 남는 알림을 만들려면 토스트를 흉내 내거나 전부 직접 짓는다.
 
-- `toast_element`는 상주형으로 쓸 수 없다. `toast_stack_element`가 높이를 `toast_height`(40)로 고정하고 본문은 한 줄로 줄인다(`draw_text_within`). 닫기 단추가 없고, 동작 단추는 `set_tab_stop(false)`라 키보드로 누를 수 없다([toast_element.cpp](../src/ui/toast_element.cpp)). 스스로 사라지는 알림에 초점이 얹혀 증발하지 않게 한 선택이다.
+- `toast_element`는 상주형으로 쓸 수 없다. `toast_stack_element`가 높이를 `toast_height`(40)로 고정하고 본문은 한 줄로 줄인다(`draw_text_within`). 닫기 단추가 없고, 동작 단추는 `set_tab_stop(false)`라 키보드로 누를 수 없다([toast_element.cpp](../src/ui/toast_element.cpp)). 스스로 사라지는 알림에 초점이 얹혀 증발하지 않게 한 선택이다. (뒤에 `toast_config::max_lines`로 여러 줄 토스트가 생겼다 — [컨트롤의 작은 표현 칸](control-detail-design.md#토스트의-가운데-자리-단추-폭-줄-수).)
 - 심각도 색·글리프가 `toast_element.cpp`의 익명 namespace 함수 `severity_color`·`severity_glyph`에 갇혀 있다. 배지는 두 심각도의 글리프를 `badge_paint.cpp`의 `tone_glyph`에 따로 적었다. 같은 경고가 자리마다 달라지고, 고대비 규칙을 한쪽만 지킬 수 있다.
 - 줄이 바뀌는 본문의 높이를 행 stack이 답하지 못한다. 가로 stack은 자식에게 폭 제한 없이 크기를 묻는다([stack_element.cpp](../src/ui/stack_element.cpp)의 `preferred_size`). 글리프·`wrap` label·단추를 행으로 묶으면 label은 한 줄 높이를 답하고, 담는 쪽의 `add_fit`이 그 높이로 자리를 잡아 줄 바뀐 글이 넘친다. 앱은 `measure_text_block`으로 폭을 빼 가며 높이를 직접 센다.
 - 접근 이름에 심각도가 없다. 토스트의 이름은 본문뿐이라 화면을 보지 않는 사용자는 경고와 정보를 가를 수 없다.

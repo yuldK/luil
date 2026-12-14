@@ -4,6 +4,7 @@
 #include "luil/ui/draw_primitives.h"
 #include "luil/ui/text_block.h"
 #include "ui/severity_paint.h"
+#include "ui/text_button_paint.h"
 
 #include "include/core/SkCanvas.h"
 #include "include/core/SkFont.h"
@@ -12,11 +13,54 @@
 #include "include/core/SkRect.h"
 #include "include/core/SkTypeface.h"
 
+#include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <memory>
 #include <utility>
 
 namespace luil {
+    namespace {
+        // 몸통 안쪽 여백, 글리프 칸, 글리프와 글 사이, 글과 단추 사이다 (논리 픽셀).
+        constexpr float toast_inset { 10.0f };
+        constexpr float toast_glyph_size { 16.0f };
+        constexpr float toast_glyph_gap { 8.0f };
+        constexpr float toast_action_reserve { 16.0f };
+        // 여러 줄 토스트의 위아래 여백이다.
+        constexpr float toast_vertical_padding { 10.0f };
+
+        [[nodiscard]] bool has_action(const toast_config& config) noexcept
+        {
+            return config.action_label.empty() == false && config.action != nullptr;
+        }
+
+        [[nodiscard]] float action_width_of(const toast_config& config) noexcept
+        {
+            return std::isfinite(config.action_width) && config.action_width > 0.0f ? config.action_width : toast_action_width;
+        }
+
+        [[nodiscard]] std::size_t max_lines_of(const toast_config& config) noexcept
+        {
+            return config.max_lines > 0 ? config.max_lines : 1;
+        }
+
+        // 글이 쓰는 폭이다 (논리 픽셀). 그리기와 높이 재기가 같은 식을 쓴다.
+        [[nodiscard]] float text_width_of(const toast_config& config, const float width) noexcept
+        {
+            const float reserved { has_action(config) ? action_width_of(config) + toast_action_reserve : toast_inset };
+            return width - toast_inset - toast_glyph_size - toast_glyph_gap - reserved;
+        }
+
+        [[nodiscard]] text_block_style wrapped_style(const ui_metrics& metrics, const std::size_t max_lines) noexcept
+        {
+            return text_block_style {
+                .font = { .size = metrics.body_font_size, .weight = metrics.font_weights.body_text },
+                .wrap = true,
+                .max_lines = max_lines,
+            };
+        }
+    }
+
     toast_element::toast_element(toast_config config)
         : ui_element { ui_element_id { ui_element_kind::toast, config.id } }
         , config_ { std::move(config) }
@@ -48,6 +92,28 @@ namespace luil {
         add_child(std::move(action));
     }
 
+    float toast_element::action_width_for(const measure_context& context, const std::u8string_view label)
+    {
+        return std::max(toast_action_width, text_button_preferred_width(text_button_config { .text = std::u8string { label } }, context));
+    }
+
+    float toast_element::height_for(const toast_config& config, const measure_context& context, const float width)
+    {
+        const std::size_t max_lines { max_lines_of(config) };
+        if (max_lines <= 1)
+            return toast_height;
+        const float text_width { text_width_of(config, width) };
+        if (text_width <= 0.0f || config.text.empty())
+            return toast_height;
+        const text_block_layout layout { measure_text_block(context, config.text, wrapped_style(context.style_metrics(), max_lines), text_width) };
+        return std::max(toast_height, std::ceil(layout.height) + 2.0f * toast_vertical_padding);
+    }
+
+    std::optional<size_f> toast_element::preferred_size(const measure_context& context, const float available_width) const
+    {
+        return size_f { available_width, height_for(config_, context, available_width) };
+    }
+
     float toast_element::opacity_at(const std::chrono::steady_clock::time_point now) const noexcept
     {
         if (config_.duration.count() <= 0)
@@ -67,7 +133,7 @@ namespace luil {
             return;
 
         const float scale { context.scale > 0.0f ? context.scale : 1.0f };
-        const float button_width { toast_action_width * scale };
+        const float button_width { action_width_of(config_) * scale };
         const float button_height { 24.0f * scale };
         const float inset { 8.0f * scale };
         action_->arrange(context.for_child({ context.slot.x + context.slot.width - inset - button_width, context.slot.y + (context.slot.height - button_height) / 2.0f, button_width, button_height }));
@@ -95,16 +161,23 @@ namespace luil {
         border.setStrokeWidth(1.0f * scale);
         context.canvas.drawRRect(SkRRect::MakeRectXY(body, radius, radius), border);
 
-        const float inset { 10.0f * scale };
-        const float glyph_size { 16.0f * scale };
+        const float inset { toast_inset * scale };
+        const float glyph_size { toast_glyph_size * scale };
         const SkFont glyph_font { sk_ref_sp(context.codicon_typeface), 14.0f * scale };
         const SkPaint severity { solid_paint(severity_color(context.palette, config_.severity)) };
         draw_centered_glyph(context.canvas, severity_glyph(config_.severity), { box.x + inset, box.y, glyph_size, box.height }, glyph_font, severity);
 
-        const float text_left { box.x + inset + glyph_size + 8.0f * scale };
-        const float reserved { action_ != nullptr ? (toast_action_width + 16.0f) * scale : inset };
-        const float text_width { box.x + box.width - reserved - text_left };
-        if (text_width > 0.0f)
+        const float text_left { box.x + inset + glyph_size + toast_glyph_gap * scale };
+        const float text_width { text_width_of(config_, box.width / scale) * scale };
+        const std::size_t max_lines { max_lines_of(config_) };
+        if (text_width > 0.0f && max_lines > 1)
+        {
+            // 여러 줄 글은 위아래 여백 안에서 세로 가운데에 선다. 한 줄로 들어가는 글도 같은 자리다.
+            const float padding { toast_vertical_padding * scale };
+            const SkPaint foreground { solid_paint(context.palette.primary_foreground) };
+            static_cast<void>(draw_text_block(context, config_.text, { text_left, box.y + padding, text_width, std::max(0.0f, box.height - 2.0f * padding) }, wrapped_style(context.metrics, max_lines), foreground));
+        }
+        else if (text_width > 0.0f)
         {
             const SkFont font { make_text_font(context, { .size = context.metrics.body_font_size, .weight = context.metrics.font_weights.body_text }) };
             const SkPaint foreground { solid_paint(context.palette.primary_foreground) };
@@ -153,18 +226,25 @@ namespace luil {
         set_bounds(context.slot);
         const float scale { context.scale > 0.0f ? context.scale : 1.0f };
         const float width { config_.width * scale };
-        const float height { toast_height * scale };
         const float margin { config_.margin * scale };
-        const float stride { (toast_height + config_.spacing) * scale };
-        const bool at_left { config_.corner == toast_corner::top_left || config_.corner == toast_corner::bottom_left };
-        const bool at_top { config_.corner == toast_corner::top_left || config_.corner == toast_corner::top_right };
-        const float x { at_left ? context.slot.x + margin : context.slot.x + context.slot.width - margin - width };
+        const float spacing { config_.spacing * scale };
+        const toast_corner corner { config_.corner };
+        const bool at_left { corner == toast_corner::top_left || corner == toast_corner::bottom_left };
+        const bool at_center { corner == toast_corner::top_center || corner == toast_corner::bottom_center };
+        const bool at_top { corner == toast_corner::top_left || corner == toast_corner::top_right || corner == toast_corner::top_center };
+        const float x { at_center ? context.slot.x + (context.slot.width - width) / 2.0f : at_left ? context.slot.x + margin
+                                                                                                   : context.slot.x + context.slot.width - margin - width };
 
-        for (std::size_t index = 0; index < toasts_.size(); ++index)
+        // 높이는 장마다 다를 수 있다 (`max_lines`). 모서리에서부터 높이와 간격을 더해 간다.
+        const measure_context measure { context.measure() };
+        float offset { margin };
+        for (toast_element* toast : toasts_)
         {
-            const float offset { margin + static_cast<float>(index) * stride };
+            const std::optional<size_f> size { toast->preferred_size(measure, config_.width) };
+            const float height { (size.has_value() ? size->height : toast_height) * scale };
             const float y { at_top ? context.slot.y + offset : context.slot.y + context.slot.height - offset - height };
-            toasts_[index]->arrange(context.for_child({ x, y, width, height }));
+            toast->arrange(context.for_child({ x, y, width, height }));
+            offset += height + spacing;
         }
     }
 
