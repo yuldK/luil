@@ -694,7 +694,7 @@ TEST_CASE("Weighted columns share the room left by fixed columns", "[ui][table][
     // 비율 열이 없으면 지금의 폭이다.
     const std::vector<luil::table_column> fixed { column(100.0f, 0.0f), column(-5.0f, 0.0f), column(30.0f, 0.0f) };
     REQUIRE(luil::table_column_widths(fixed, 1000.0f) == std::vector<float> { 100.0f, 0.0f, 30.0f });
-    // 비율 열의 오른쪽 경계는 물리 픽셀에 선다.
+    // 안쪽 경계는 물리 픽셀에 선다. 창 끝이 반 픽셀에 있어도 마지막 열은 그 끝과 일치한다.
     for (const float scale : { 1.0f, 1.5f, 2.0f })
     {
         const std::vector<float> widths { luil::table_column_widths(columns, 401.0f, scale) };
@@ -702,10 +702,10 @@ TEST_CASE("Weighted columns share the room left by fixed columns", "[ui][table][
         for (std::size_t index = 0; index < widths.size(); ++index)
         {
             end += widths[index];
-            if (index > 0u)
+            if (index > 0u && index + 1u < widths.size())
                 REQUIRE(std::abs(end * scale - std::round(end * scale)) < 0.001f);
         }
-        REQUIRE(std::abs(end - 401.0f) <= 1.0f / scale);
+        REQUIRE(end == 401.0f);
     }
 }
 
@@ -1725,6 +1725,27 @@ TEST_CASE("A column grip reads its width as a range and sets an absolute width",
     REQUIRE(set(160.0f)->empty());
     REQUIRE_FALSE(set(std::numeric_limits<float>::quiet_NaN()).has_value());
 
+    // 최소 폭보다 작게 시작한 열도 지금 폭을 읽고 최소 폭으로 넓힐 수 있다.
+    luil::table_config narrow { make_config() };
+    narrow.columns.front().width = 20.0f;
+    narrow.columns.front().min_width = 40.0f;
+    narrow.resize_column_to = [](const std::u8string& column, const float width) {
+        return luil::make_app_action(width_intent { column, width });
+    };
+    const auto narrow_tree { published(std::move(narrow)) };
+    const auto& narrow_grip { find(*narrow_tree, { luil::ui_element_kind::table_column_grip, part(u8"name") }) };
+    const auto range { narrow_grip.accessibility().range };
+    REQUIRE(range.has_value());
+    REQUIRE(range->minimum == 20.0f);
+    REQUIRE(range->value == 20.0f);
+    const auto restore { luil::plan_access_request(narrow_grip, { luil::access_command::set_value, 40.0f }) };
+    REQUIRE(restore.has_value());
+    REQUIRE(message_at<width_intent>(*restore, 0) != nullptr);
+    REQUIRE(message_at<width_intent>(*restore, 0)->width == 40.0f);
+    const auto shrink { luil::plan_access_request(narrow_grip, { luil::access_command::set_value, 10.0f }) };
+    REQUIRE(shrink.has_value());
+    REQUIRE(shrink->empty());
+
     // 절대 메시지가 없으면 폭은 읽기 전용이다. 범위는 그대로 읽힌다.
     const std::shared_ptr<const luil::ui_tree> plain { published(make_config()) };
     const luil::ui_element& fixed { find(*plain, { luil::ui_element_kind::table_column_grip, part(u8"name") }) };
@@ -1943,4 +1964,47 @@ TEST_CASE("The scrollbar decision a table publishes matches the bars its arrange
     REQUIRE(luil::table_scrollbars_for(always, 0.0f, 200.0f, 300.0f) == luil::table_scrollbars { true, true });
     always.rows.bar = luil::scrollbar_visibility::never;
     REQUIRE(luil::table_scrollbars_for(always, 4000.0f, 200.0f, 300.0f) == luil::table_scrollbars { false, true });
+}
+
+TEST_CASE("Three equal columns divide the available width without an extra bar", "[ui][table][column-weight][scrollbar]")
+{
+    auto config { make_config() };
+    REQUIRE(config.columns.size() == 3u);
+    for (auto& column : config.columns)
+    {
+        column.weight = 1.0f;
+        column.min_width = 40.0f;
+    }
+    config.rows.items.resize(16);
+    config.rows.row_height = 17.0f;
+    for (const float scale : { 1.0f, 1.25f, 1.5f, 2.0f })
+    {
+        for (const float available : { 301.0f, 302.0f })
+        {
+            const auto widths { luil::table_column_widths(config.columns, available, scale) };
+            const auto bars { luil::table_scrollbars_for(config, 272.0f, available * scale, 300.0f * scale, scale) };
+            CAPTURE(available, scale, widths, bars.horizontal, bars.vertical);
+            REQUIRE(widths.size() == 3u);
+            CHECK(widths[0] == std::round(available * scale / 3.0f) / scale);
+            CHECK(widths[0] + widths[1] == std::round(2.0f * available * scale / 3.0f) / scale);
+            CHECK(widths[0] + widths[1] + widths[2] == available);
+            CHECK_FALSE(bars.horizontal);
+            CHECK_FALSE(bars.vertical);
+            const table_view view { arrange_table(config, available, scale) };
+            CHECK(view.table->viewport_width() == available);
+            CHECK(view.table->content_width() == available);
+            CHECK_FALSE(view.table->horizontal_bar()->visible());
+        }
+    }
+
+    // 소수인 최소 폭과 뒤의 고정 폭도 앞 경계를 반올림할 때 남겨 둔다.
+    config.columns[0].min_width = 40.25f;
+    config.columns[1].min_width = 40.75f;
+    config.columns[2].weight = 0.0f;
+    config.columns[2].width = 19.5f;
+    const std::vector<float> minimum { 40.25f, 40.75f, 19.5f };
+    REQUIRE(luil::table_column_widths(config.columns, 100.5f) == minimum);
+    REQUIRE(luil::table_column_widths(config.columns, 100.0f) == minimum);
+    REQUIRE(luil::table_scrollbars_for(config, 272.0f, 100.5f, 300.0f) == luil::table_scrollbars { false, false });
+    REQUIRE(luil::table_scrollbars_for(config, 272.0f, 100.0f, 300.0f) == luil::table_scrollbars { true, true });
 }
