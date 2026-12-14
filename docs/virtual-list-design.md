@@ -54,8 +54,19 @@
 | `label` | 글자 탐색이 읽는 이름. 비어 있으면 글자로 찾을 수 없다 |
 | `height` | 이 행의 높이. 0이면 `row_height` |
 | `enabled` | 거짓이면 흐리게 그리고 키보드도 건너뛴다 |
+| `role` | 비면 항목이다. `header`·`group`·`static_text`·`separator`면 항목이 아닌 줄(묶음 제목·구분 줄)이다 |
 
 `height`가 0이 "없음"인 것은 `stack_item`과 같은 규칙이다. 값이 섞여 있어도 되고, 그때 창에 걸치는 범위는 앞에서부터 더한 합으로 찾는다. 항목 수에 비례한 일이 한 번 생기지만 그것은 **더하기뿐**이라 행을 짓는 것과 견줄 비용이 아니다.
+
+### 제목 줄과 구분 줄
+
+"최근"·"고정" 같은 묶음 제목이나 구분 줄은 모델 한가운데 서지만 항목이 아니다. `virtual_list_item::role`이 그 역할을 준다.
+
+- 받는 역할은 `header`·`group`·`static_text`·`separator` 넷이다 (`virtual_list_item_role`). 다른 값은 비운 것과 같다 — 항목의 역할을 바꾸는 자리는 목록의 `row_role`이고, 행마다 섞인 항목 역할은 보조 기술에 한 목록을 두 종류로 보이게 할 뿐이다.
+- 키보드·글자 탐색·고르기는 `enabled = false`와 같은 규약으로 건너뛴다 (`virtual_list_item_selectable`). 누름·두 번 누름·가운데 누름·우클릭·끌기·놓기도 없다. 앱이 제목 키를 골랐다고 주어도 골라진 것이 아니다.
+- 흐리게 그리지는 않는다. 고를 수 없어서가 아니라 항목이 아니어서다. 기본 행은 제목을 보조 글 색으로, 구분 줄을 좌우 8을 비운 가운데 가로선 한 획으로 그린다. 높이는 `height`로 따로 준다.
+- 보조 기술에는 그 역할로 읽힌다 (UIA Header·Group·Text·Separator). 고름 상태를 싣지 않아 SelectionItem이 서지 않고, "n개 중 m번째"의 수와 자리에서 빠진다 (`virtual_list_item_is_entry`). 그 줄 자신은 자리가 없어 PositionInSet·SizeOfSet를 답하지 않는다 — 구분 줄이 이름 없는 목록 항목으로 읽히지 않는다.
+- 표의 본문도 같다. 체크 열은 그 줄에 체크 칸을 세우지 않는다.
 
 ### 라이브러리가 쥐는 것과 `build_row`가 쥐는 것
 
@@ -363,6 +374,8 @@ build\vs2026-tests-release\tests\Release\luil_core_tests.exe "[benchmark][list]"
 [virtual_list_element_tests.cpp](../tests/virtual_list_element_tests.cpp)는 다섯 순수 함수(내용 높이·행 자리·걸치는 구간·걸음·글자 탐색)를 창도 tree도 없이 검증하고, 그 위에서 만 줄 모델의 실현 범위, 창 밖 커서 행, 막대까지 뺀 단일 Tab 자리(`activate`만 든 목록이 자리인 것과 둘 다 없으면 자리가 아닌 것을 함께), 커스텀 행의 소유 경계, 방향키·Page·Home/End의 메시지 짝, Space·Enter가 내는 커서 행의 실행과 행 아래 빈 자리를 누른 것이 아무것도 내지 않는 것, 행 누름이 내는 `select`+`move` 짝, 모델 전체를 도는 글자 탐색과 한글 이름에서 같은 글자가 후보를 도는 것, 범위 밖 스크롤의 다듬기를 확인한다.
 
 [virtual_list_access_tests.cpp](../tests/virtual_list_access_tests.cpp)는 천 줄 모델에서 지어지지 않은 항목의 id·색인·이름, 창 밖 상한보다 많은 선택 읽기, 따로 지은 행의 상태·실행과 `build_row`를 부르지 않는 것, 들이기의 스크롤 양, 평평한 목록과 계층의 형제 자리, 같은 키를 보이는 두 목록의 행 자리표가 갈리고 각 모델이 제 행만 아는 것을 확인한다. UIA 쪽(찾기·읽기·들이기와 들인 뒤 같은 provider가 tree의 행으로 답하는 것)은 [uia_provider_tests.cpp](../tests/uia_provider_tests.cpp)다.
+
+[virtual_list_item_role_tests.cpp](../tests/virtual_list_item_role_tests.cpp)는 받는 역할과 그 밖의 값, 걸음·글자 탐색·실물 ↓가 제목을 건너뛰는 것, 제목·구분 줄의 역할·고름 없음·액션 없음, 항목만 세는 자리와 창 밖 대리 행, 기본 구분선의 raster(배율 1·1.5·2)를 확인한다. UIA의 Header·Separator 형식과 SelectionItem·자리 없음은 [uia_provider_tests.cpp](../tests/uia_provider_tests.cpp)다.
 
 키 처리 순서(값 step이 묶음보다 앞이라는 것)와 글자 탐색의 질의 규칙은 [ui_interaction_tests.cpp](../tests/ui_interaction_tests.cpp)가 함께 확인한다.
 

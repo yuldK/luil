@@ -1368,6 +1368,9 @@ namespace luil::win32 {
                 if (container == nullptr)
                     break;
                 const access_item_position position { container->access_items()->access_item_position_of(index) };
+                // 자리가 없는 줄(가상 목록의 제목·구분 줄)은 수와 자리를 답하지 않는다.
+                if (position.size == 0u && property != UIA_LevelPropertyId)
+                    break;
                 if (property == UIA_PositionInSetPropertyId)
                     set_int(*result, static_cast<int>(position.position));
                 else if (property == UIA_SizeOfSetPropertyId)

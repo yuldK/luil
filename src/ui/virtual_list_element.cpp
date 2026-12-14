@@ -31,7 +31,13 @@ namespace luil {
         // 그 항목이 키보드가 설 수 있는 자리인가.
         [[nodiscard]] bool selectable(const virtual_list_item& item) noexcept
         {
-            return item.enabled;
+            return virtual_list_item_selectable(item);
+        }
+
+        // 항목이 아닌 줄의 역할인가 (`virtual_list_item::role`이 받는 값).
+        [[nodiscard]] constexpr bool structural_item_role(const access_role role) noexcept
+        {
+            return role == access_role::header || role == access_role::group || role == access_role::static_text || role == access_role::separator;
         }
 
         // `from`에서 시작해 `direction` 방향으로 `count`칸 옮긴 활성 항목이다.
@@ -92,7 +98,7 @@ namespace luil {
         {
         public:
             virtual_row_element(ui_element_id id, ui_element_id list, std::u8string key, std::u8string label, const bool enabled, const bool selected, const bool cursor,
-                const access_role role)
+                const access_role role, const bool entry)
                 : ui_element { std::move(id) }
                 , list_ { std::move(list) }
                 , key_ { std::move(key) }
@@ -100,6 +106,7 @@ namespace luil {
                 , role_ { role }
                 , selected_ { selected }
                 , cursor_ { cursor }
+                , entry_ { entry }
             {
                 set_enabled(enabled);
                 // 행은 Tab의 자리가 아니다. 자리는 목록 자신이다 — 창에 걸치지
@@ -176,12 +183,12 @@ namespace luil {
                     if (dragged)
                         context.canvas.restore();
                 }
-                else if (enabled() && interaction.pressed == id())
+                else if (enabled() && entry_ && interaction.pressed == id())
                 {
                     background = context.palette.button_pressed_background;
                     fill = true;
                 }
-                else if (enabled() && interaction.hovered == id())
+                else if (enabled() && entry_ && interaction.hovered == id())
                 {
                     background = context.palette.button_hover_background;
                     fill = true;
@@ -211,10 +218,20 @@ namespace luil {
                 // 앱이 내용을 짓지 않았으면 이름 한 줄이 기본 행이다.
                 // 안쪽 여백은 `list_row_element`의 글 자리와 같은 값이라, 두 목록을
                 // 나란히 놓아도 글의 왼쪽 끝이 맞는다.
-                if (content_ == nullptr)
+                //  - 구분 줄은 가운데 가로선이고, 제목 같은 항목 아닌 줄은 보조 글 색이다.
+                if (content_ == nullptr && role_ == access_role::separator)
+                {
+                    const float inset { 8.0f * scale };
+                    const float line_y { box.y + std::floor((box.height - scale) / 2.0f) };
+                    if (box.width > inset * 2.0f)
+                        context.canvas.drawRect(SkRect::MakeXYWH(box.x + inset, line_y, box.width - inset * 2.0f, scale), solid_paint(context.palette.divider));
+                }
+                else if (content_ == nullptr)
                 {
                     const SkFont font { make_text_font(context, { .size = context.metrics.body_font_size, .weight = context.metrics.font_weights.body_text }) };
-                    const SkPaint foreground { solid_paint(enabled() ? context.palette.primary_foreground : context.palette.disabled_foreground) };
+                    const SkPaint foreground { solid_paint(enabled() == false ? context.palette.disabled_foreground
+                            : entry_                                          ? context.palette.primary_foreground
+                                                                              : context.palette.secondary_foreground) };
                     const float text_left { box.x + (8.0f + indent_) * scale };
                     if (const float text_width { box.x + box.width - 8.0f * scale - text_left }; text_width > 0.0f)
                         static_cast<void>(draw_text_within(context.canvas, label_, text_left, box.y + centered_text_baseline(font, box.height), text_width, font, foreground));
@@ -225,7 +242,10 @@ namespace luil {
 
             [[nodiscard]] access_info accessibility() const override
             {
-                access_info info { .role = role_, .name = label_, .selected = selected_ };
+                // 항목이 아닌 줄은 고름 상태를 싣지 않는다 — 실으면 SelectionItem이 서서 고를 수 있는 것처럼 읽힌다.
+                access_info info { .role = role_, .name = label_ };
+                if (entry_)
+                    info.selected = selected_;
                 // 가지만 펼침 상태가 있다. 잎에 "접힘"을 알리면 화면 읽기가 펼칠 수 있는 것처럼 말한다.
                 if (expansion_ != list_expansion::none)
                     info.expanded = expansion_ == list_expansion::expanded;
@@ -243,6 +263,8 @@ namespace luil {
             access_role role_ { access_role::list_item };
             bool selected_ { false };
             bool cursor_ { false };
+            // 고를 수 있는 항목 자리인가다. 제목·구분 줄은 거짓이다 (`virtual_list_item::role`).
+            bool entry_ { true };
             // 앱이 지은 내용과 삼각형이다 (없으면 nullptr).
             ui_element* content_ { nullptr };
             ui_element* expander_ { nullptr };
@@ -352,6 +374,21 @@ namespace luil {
         for (const virtual_list_item& item : items)
             total += item_height(item, row_height);
         return total;
+    }
+
+    access_role virtual_list_item_role(const virtual_list_item& item, const access_role row_role) noexcept
+    {
+        return item.role.has_value() && structural_item_role(*item.role) ? *item.role : row_role;
+    }
+
+    bool virtual_list_item_is_entry(const virtual_list_item& item) noexcept
+    {
+        return item.role.has_value() == false || structural_item_role(*item.role) == false;
+    }
+
+    bool virtual_list_item_selectable(const virtual_list_item& item) noexcept
+    {
+        return item.enabled && virtual_list_item_is_entry(item);
     }
 
     ui_element_id virtual_list_row_id(const std::u8string_view list_owner, const std::u8string_view key)
@@ -528,7 +565,7 @@ namespace luil {
         //  - `activate_with`가 있으면 그 문맥(어느 키였는지 — Enter·Space·보조 기술)까지 넘긴다.
         if (config_.activate != nullptr || config_.activate_with != nullptr)
             set_action(ui_trigger::left_click, [this](const ui_action_context& context) -> std::vector<input_action> {
-                if (cursor_.has_value() == false || *cursor_ >= model().size() || model()[*cursor_].enabled == false)
+                if (cursor_.has_value() == false || *cursor_ >= model().size() || selectable(model()[*cursor_]) == false)
                     return {};
                 const std::u8string& key { model()[*cursor_].key };
                 return { config_.activate_with != nullptr ? config_.activate_with(key, context) : config_.activate(key) };
@@ -563,7 +600,7 @@ namespace luil {
                 if (event.key == key_code::space && event.control && event.shift == false && config_.toggle_at_cursor != nullptr)
                 {
                     // 커서가 없거나 비활성 항목이면 삼키기만 한다 — 그 자리에서 앱 단축키가 대신 실행되면 안 된다.
-                    if (cursor_.has_value() == false || *cursor_ >= model().size() || model()[*cursor_].enabled == false)
+                    if (cursor_.has_value() == false || *cursor_ >= model().size() || selectable(model()[*cursor_]) == false)
                         return std::vector<input_action> {};
                     return std::vector<input_action> { config_.toggle_at_cursor(model()[*cursor_].key) };
                 }
@@ -648,7 +685,7 @@ namespace luil {
             if (used > viewport_height_)
                 break;
             // stepped()도 활성 행만 이동 칸으로 센다. 높이는 모든 행이 차지한다.
-            if (model()[index].enabled)
+            if (selectable(model()[index]))
                 ++rows;
         }
         return rows > 0 ? rows : 1;
@@ -670,7 +707,7 @@ namespace luil {
             if (moves_cursor())
             {
                 for (std::size_t child { index + 1u }; child < model().size() && model()[child].depth > item.depth; ++child)
-                    if (model()[child].depth == item.depth + 1 && model()[child].enabled)
+                    if (model()[child].depth == item.depth + 1 && selectable(model()[child]))
                         return move_cursor(child, {});
             }
             return std::vector<input_action> {};
@@ -908,10 +945,11 @@ namespace luil {
     {
         const virtual_list_item& item { model()[index] };
         const bool at_cursor { cursor_.has_value() && *cursor_ == index };
-        auto row { std::make_unique<virtual_row_element>(virtual_list_row_id(config_.owner, item.key), id(), item.key, item.label, item.enabled, selected, at_cursor, config_.row_role) };
+        auto row { std::make_unique<virtual_row_element>(virtual_list_row_id(config_.owner, item.key), id(), item.key, item.label, item.enabled, selected, at_cursor,
+            virtual_list_item_role(item, config_.row_role), selectable(item)) };
         if (item.tooltip.empty() == false)
             row->set_tooltip(item.tooltip);
-        if ((config_.select != nullptr || config_.pick != nullptr || moves_cursor()) && item.enabled)
+        if ((config_.select != nullptr || config_.pick != nullptr || moves_cursor()) && selectable(item))
         {
             // 누른 행은 **고르는 것이자 커서가 서는 곳**이다.
             //
@@ -943,21 +981,21 @@ namespace luil {
                 });
         }
         // 두 번 누름은 그 행의 키로 앱에 간다. 누름과 같은 까닭으로 factory를 값으로 담는다.
-        if (config_.double_click != nullptr && item.enabled)
+        if (config_.double_click != nullptr && selectable(item))
             row->set_action(ui_trigger::double_click, [key = item.key, double_click = config_.double_click](const ui_action_context&) -> std::vector<input_action> {
                 return { double_click(key) };
             });
         // 가운데 누름은 그 행의 키로 앱에 간다. 고르기·커서·초점은 건드리지 않는다 (가운데 버튼의 규약).
-        if (config_.middle_click != nullptr && item.enabled)
+        if (config_.middle_click != nullptr && selectable(item))
             row->set_action(ui_trigger::middle_click, [key = item.key, middle_click = config_.middle_click](const ui_action_context&) -> std::vector<input_action> {
                 return { middle_click(key) };
             });
         // 우클릭은 그 행의 키와 문맥으로 앱에 간다. 누름과 같은 까닭으로 factory를 값으로 담는다.
-        if (config_.context_menu != nullptr && item.enabled)
+        if (config_.context_menu != nullptr && selectable(item))
             row->set_action(ui_trigger::right_click,
                 [key = item.key, context_menu = config_.context_menu](const ui_action_context& context) -> std::vector<input_action> { return { context_menu(key, context) }; });
         // 행을 끌고 행에 놓는 것은 앱의 factory다 (여러 항목을 함께 끄는 drag & drop).
-        if (config_.drag != nullptr && item.enabled)
+        if (config_.drag != nullptr && selectable(item))
         {
             drag_source source {};
             source.make_payload = [key = item.key, list = id(), drag = config_.drag](const ui_action_context& context) {
@@ -971,7 +1009,7 @@ namespace luil {
             };
             row->set_drag_source(std::move(source));
         }
-        if (config_.accepts_drop != nullptr && config_.drop != nullptr && item.enabled)
+        if (config_.accepts_drop != nullptr && config_.drop != nullptr && selectable(item))
             row->set_drop_target(drop_target {
                 [key = item.key, accepts = config_.accepts_drop](const drag_payload& payload) { return accepts(key, payload); },
                 [key = item.key, drop = config_.drop](const drag_payload& payload, const ui_action_context& context) -> std::vector<input_action> { return { drop(key, payload, context) }; },
@@ -986,7 +1024,7 @@ namespace luil {
         const virtual_list_message_factory remove { config_.remove_from_selection };
         const virtual_list_pick_factory pick { config_.pick };
         //  - 가지의 펼치기·접기도 여기서 절대 메시지(`set_expanded`)로 간다.
-        const bool selection_access { config_.multiple_selection && item.enabled && (add != nullptr || remove != nullptr || pick != nullptr) };
+        const bool selection_access { config_.multiple_selection && selectable(item) && (add != nullptr || remove != nullptr || pick != nullptr) };
         const bool expand_access { config_.set_expanded != nullptr && item.expansion != list_expansion::none };
         if (selection_access || expand_access)
             row->set_access_handler([key = item.key, row_id = row->id(), add, remove, pick, selection_access,
@@ -1047,7 +1085,7 @@ namespace luil {
             chosen.insert(config_.selection.begin(), config_.selection.end());
         const auto realize = [this, lane, &chosen](const std::size_t index, const float begin) {
             const virtual_list_item& item { model()[index] };
-            const bool selected { item.enabled && (item.key == config_.selected || chosen.contains(item.key)) };
+            const bool selected { selectable(item) && (item.key == config_.selected || chosen.contains(item.key)) };
             // 격자는 줄 안의 칸 자리를 함께 준다. 줄의 위는 색인에서 바로 나온다.
             if (grid())
                 lane->add_row(make_row(index, selected, true), span_of(index), index % columns_, columns_);
@@ -1075,7 +1113,7 @@ namespace luil {
                 if (outside_window_cursor && index == *cursor_)
                     continue;
                 const virtual_list_item& item { model()[index] };
-                if (item.enabled && (item.key == config_.selected || chosen.contains(item.key)))
+                if (selectable(item) && (item.key == config_.selected || chosen.contains(item.key)))
                     selected.push_back(index);
             }
             if (selected.size() > virtual_list_offscreen_selection_limit)
@@ -1176,7 +1214,7 @@ namespace luil {
         for (std::size_t index = 0; index < items.size(); ++index)
         {
             const virtual_list_item& item { items[index] };
-            if (item.enabled && (item.key == config_.selected || chosen.contains(item.key)))
+            if (selectable(item) && (item.key == config_.selected || chosen.contains(item.key)))
                 selected.push_back(index);
         }
         return selected;
@@ -1189,14 +1227,17 @@ namespace luil {
             return {};
         // 형제는 같은 부모 아래 같은 깊이의 줄이다. 평탄화한 모델에서 부모는 앞쪽의 더 얕은 첫 줄이고, 형제 범위는
         // 다음의 더 얕은 줄 앞에서 끝난다 (`step_tree`가 부모를 찾는 것과 같은 규칙).
+        //  - 항목이 아닌 줄(제목·구분 줄)은 세지 않고, 그 줄 자신은 자리가 없다 (`size` 0).
         const int depth { items[index].depth };
+        access_item_position position { .depth = depth };
+        if (virtual_list_item_is_entry(items[index]) == false)
+            return position;
         std::size_t first { index };
         while (first > 0u && items[first - 1u].depth >= depth)
             --first;
-        access_item_position position { .depth = depth };
         for (std::size_t at = first; at < items.size() && items[at].depth >= depth; ++at)
         {
-            if (items[at].depth != depth)
+            if (items[at].depth != depth || virtual_list_item_is_entry(items[at]) == false)
                 continue;
             ++position.size;
             if (at <= index)
@@ -1210,8 +1251,8 @@ namespace luil {
         if (index >= model().size())
             return nullptr;
         const virtual_list_item& item { model()[index] };
-        bool selected { item.enabled && item.key == config_.selected };
-        if (item.enabled && selected == false && config_.multiple_selection)
+        bool selected { selectable(item) && item.key == config_.selected };
+        if (selectable(item) && selected == false && config_.multiple_selection)
             selected = std::find(config_.selection.begin(), config_.selection.end(), item.key) != config_.selection.end();
         return make_row(index, selected, false);
     }
