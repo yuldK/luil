@@ -13,6 +13,8 @@
 #include "include/core/SkTypeface.h"
 
 #include <algorithm>
+#include <cmath>
+#include <functional>
 #include <unordered_map>
 #include <utility>
 
@@ -436,10 +438,14 @@ namespace luil {
         {
         public:
             table_column_grip_element(ui_element_id id, const std::u8string& table, const table_column& column, const table_resize_message_factory& resize,
-                const table_column_message_factory& finish, const table_element* const frozen_table)
+                const table_column_message_factory& finish, std::function<input_action(const std::u8string&, float)> resize_to, const table_element* const frozen_table)
                 : ui_element { std::move(id) }
                 , body_ { body_id(table) }
                 , header_ { column.header }
+                , key_ { column.key }
+                , width_ { column.width }
+                , min_width_ { column.min_width }
+                , resize_to_ { std::move(resize_to) }
                 , frozen_table_ { frozen_table }
             {
                 set_tab_stop(false);
@@ -482,12 +488,37 @@ namespace luil {
 
             [[nodiscard]] access_info accessibility() const override
             {
-                return { .role = access_role::handle, .name = header_ };
+                // 폭의 범위다. 아래 끝은 최소 폭, 값은 지금 폭이다. 위 끝은 알리는 값일 뿐이다 (`table_access_max_width`).
+                const float width { std::max(width_, min_width_) };
+                return { .role = access_role::handle,
+                    .name = header_,
+                    .range = access_range { .minimum = min_width_, .maximum = std::max(width, table_access_max_width), .value = width } };
+            }
+
+            [[nodiscard]] std::optional<std::vector<input_action>> access_actions(const access_request& request) const override
+            {
+                if (request.command != access_command::set_value)
+                    return ui_element::access_actions(request);
+                // 값 정하기는 절대 메시지만 탄다 (`table_config::resize_column_to`). 없으면 폭이 읽기 전용이다.
+                if (resize_to_ == nullptr || std::isfinite(request.value) == false)
+                    return std::nullopt;
+                const float current { std::max(width_, min_width_) };
+                float target { std::max(request.value, min_width_) };
+                // 고정 열은 끌기와 같은 한도까지만 넓힌다 (끌기의 `on_move`와 같은 식).
+                if (frozen_table_ != nullptr && frozen_table_->frozen_columns() > 0u && target > current)
+                    target = std::min(target, current + std::max(0.0f, frozen_table_->viewport_width() - table_key_scroll_step - frozen_table_->frozen_width()));
+                if (target == current)
+                    return std::vector<input_action> {};
+                return std::vector<input_action> { resize_to_(key_, target) };
             }
 
         private:
             ui_element_id body_ {};
             std::u8string header_ {};
+            std::u8string key_ {};
+            float width_ { 0.0f };
+            float min_width_ { 0.0f };
+            std::function<input_action(const std::u8string&, float)> resize_to_ {};
             // 고정 열의 손잡이면 표다. 아니면 nullptr이다.
             const table_element* frozen_table_ { nullptr };
             float scale_ { 1.0f };
@@ -581,7 +612,12 @@ namespace luil {
 
             [[nodiscard]] access_info accessibility() const override
             {
-                return { .role = access_role::header_item, .name = header_ };
+                // 눌러서 정렬하는 칸이면 지금 정렬을 싣는다. 실행(Invoke)이 정렬을 청하는 누름이다.
+                std::optional<access_sort> sort {};
+                if (action(ui_trigger::left_click) != nullptr)
+                    sort = sort_ == sort_direction::ascending ? access_sort::ascending : sort_ == sort_direction::descending ? access_sort::descending
+                                                                                                                             : access_sort::none;
+                return { .role = access_role::header_item, .name = header_, .sort = sort };
             }
 
         private:
@@ -645,7 +681,7 @@ namespace luil {
                     if (column.resizable == false || config.resize_column == nullptr)
                         continue;
                     place(std::make_unique<table_column_grip_element>(ui_element_id { ui_element_kind::table_column_grip, part_owner(config.owner, column.key) }, config.owner, column,
-                              config.resize_column, config.resize_column_end, index < frozen ? &table : nullptr),
+                              config.resize_column, config.resize_column_end, config.resize_column_to, index < frozen ? &table : nullptr),
                         index, true);
                 }
                 for (std::unique_ptr<ui_element>& part : fixed_cells)

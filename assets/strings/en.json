@@ -118,6 +118,8 @@
         "calendar_unavailable": "Unavailable",
         "teaching_tip_name": "Tip",
         "teaching_tip_close": "Close",
+        "table_sorted_ascending": "Sorted ascending",
+        "table_sorted_descending": "Sorted descending",
         "tab_close_name": "Close {label}",
         "text_edit_menu_copy": "Copy",
         "text_edit_menu_cut": "Cut",

@@ -18,6 +18,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <string>
@@ -1427,4 +1428,87 @@ TEST_CASE("The frozen zone shows no flowing cell and the edge line stands", "[ui
     REQUIRE(plain_frame.count_color(line, flowing_color) == 2 * 512);
     // 고정 없는 표에서는 흐르는 칸이 같은 자리에 비친다 (레인이 자르는 것이다).
     REQUIRE(plain_frame.count_color(fixed_zone, flowing_color) > 0);
+}
+
+TEST_CASE("A sortable header cell carries its sort and runs the sort request when assistive technology invokes it", "[ui][table][accessibility][table-access]")
+{
+    luil::table_config config { make_config() };
+    config.columns[0].sort = luil::sort_direction::ascending;
+    const std::shared_ptr<const luil::ui_tree> tree { published(std::move(config)) };
+
+    const luil::ui_element& name { find(*tree, { luil::ui_element_kind::table_header_cell, part(u8"name") }) };
+    REQUIRE(name.accessibility().sort == luil::access_sort::ascending);
+    REQUIRE(find(*tree, { luil::ui_element_kind::table_header_cell, part(u8"author") }).accessibility().sort == luil::access_sort::none);
+    const std::optional<std::vector<luil::input_action>> invoked { luil::plan_access_request(name, { luil::access_command::invoke }) };
+    REQUIRE(invoked.has_value());
+    REQUIRE(message_at<sort_intent>(*invoked, 0) != nullptr);
+    REQUIRE(message_at<sort_intent>(*invoked, 0)->column == u8"name");
+
+    // 정렬할 수 없는 열은 방향이 그려져 있어도 정렬 상태를 싣지 않고 실행이 없다.
+    const luil::ui_element& revision { find(*tree, { luil::ui_element_kind::table_header_cell, part(u8"revision") }) };
+    REQUIRE_FALSE(revision.accessibility().sort.has_value());
+    REQUIRE_FALSE(luil::plan_access_request(revision, { luil::access_command::invoke }).has_value());
+
+    // 표가 정렬을 받지 않으면(`sort_request`가 없으면) 어느 칸도 정렬할 수 없다.
+    luil::table_config unsorted { make_config() };
+    unsorted.sort_request = nullptr;
+    const std::shared_ptr<const luil::ui_tree> plain { published(std::move(unsorted)) };
+    REQUIRE_FALSE(find(*plain, { luil::ui_element_kind::table_header_cell, part(u8"name") }).accessibility().sort.has_value());
+}
+
+TEST_CASE("A column grip reads its width as a range and sets an absolute width", "[ui][table][accessibility][table-access]")
+{
+    struct width_intent
+    {
+        std::u8string column {};
+        float width { 0.0f };
+    };
+    luil::table_config config { make_config() };
+    config.resize_column_to = [](const std::u8string& column, const float width) { return luil::make_app_action(width_intent { column, width }); };
+    const std::shared_ptr<const luil::ui_tree> tree { published(std::move(config)) };
+    const luil::ui_element& grip { find(*tree, { luil::ui_element_kind::table_column_grip, part(u8"name") }) };
+
+    const luil::access_info info { grip.accessibility() };
+    REQUIRE(info.role == luil::access_role::handle);
+    REQUIRE(info.name == u8"이름");
+    REQUIRE(info.range.has_value());
+    REQUIRE(info.range->minimum == 80.0f);
+    REQUIRE(info.range->value == 160.0f);
+    REQUIRE(info.range->maximum == luil::table_access_max_width);
+
+    const auto set = [&grip](const float value) { return luil::plan_access_request(grip, { luil::access_command::set_value, value }); };
+    const std::optional<std::vector<luil::input_action>> widened { set(220.0f) };
+    REQUIRE(widened.has_value());
+    REQUIRE(message_at<width_intent>(*widened, 0) != nullptr);
+    REQUIRE(message_at<width_intent>(*widened, 0)->column == u8"name");
+    REQUIRE(message_at<width_intent>(*widened, 0)->width == 220.0f);
+    // 최소 폭 아래는 최소 폭이다. 지금 폭과 같으면 할 일이 없다 (값을 정할 수 있다는 답이다).
+    REQUIRE(message_at<width_intent>(*set(10.0f), 0)->width == 80.0f);
+    REQUIRE(set(160.0f).has_value());
+    REQUIRE(set(160.0f)->empty());
+    REQUIRE_FALSE(set(std::numeric_limits<float>::quiet_NaN()).has_value());
+
+    // 절대 메시지가 없으면 폭은 읽기 전용이다. 범위는 그대로 읽힌다.
+    const std::shared_ptr<const luil::ui_tree> plain { published(make_config()) };
+    const luil::ui_element& fixed { find(*plain, { luil::ui_element_kind::table_column_grip, part(u8"name") }) };
+    REQUIRE(fixed.accessibility().range.has_value());
+    REQUIRE_FALSE(luil::plan_access_request(fixed, { luil::access_command::set_value, 200.0f }).has_value());
+}
+
+TEST_CASE("A frozen column grip widens only as far as a drag can", "[ui][table][accessibility][table-access][frozen]")
+{
+    struct width_intent
+    {
+        std::u8string column {};
+        float width { 0.0f };
+    };
+    luil::table_config config { frozen_config() };
+    config.resize_column_to = [](const std::u8string& column, const float width) { return luil::make_app_action(width_intent { column, width }); };
+    const table_view view { arrange_table(std::move(config)) };
+    const luil::ui_element& grip { find(*view.tree, { luil::ui_element_kind::table_column_grip, part(u8"name") }) };
+    // 고정 100, 가로 창 184라 흐르는 창이 한 걸음(48)까지 좁아지는 폭 136이 한도다. 줄이는 것은 막지 않는다.
+    const std::optional<std::vector<luil::input_action>> widened { luil::plan_access_request(grip, { luil::access_command::set_value, 300.0f }) };
+    REQUIRE(message_at<width_intent>(*widened, 0)->width == 136.0f);
+    const std::optional<std::vector<luil::input_action>> narrowed { luil::plan_access_request(grip, { luil::access_command::set_value, 70.0f }) };
+    REQUIRE(message_at<width_intent>(*narrowed, 0)->width == 70.0f);
 }
