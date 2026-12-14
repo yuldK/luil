@@ -9,6 +9,7 @@
 
 #include <chrono>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <variant>
@@ -76,13 +77,17 @@ namespace {
         };
     };
 
-    [[nodiscard]] const row_message* row_of(const std::vector<luil::input_action>& actions)
+    [[nodiscard]] std::optional<row_message> row_of(const std::vector<luil::input_action>& actions)
     {
         for (const luil::input_action& action : actions)
-            if (const auto* const message { std::get_if<luil::app_message>(&action) }; message != nullptr)
-                if (const row_message* const value { message->get<row_message>() }; value != nullptr)
-                    return value;
-        return nullptr;
+        {
+            const auto* const message { std::get_if<luil::app_message>(&action) };
+            if (message == nullptr)
+                continue;
+            if (const row_message* const value { message->get<row_message>() }; value != nullptr)
+                return *value;
+        }
+        return std::nullopt;
     }
 
     [[nodiscard]] std::chrono::steady_clock::time_point at(const int milliseconds)
@@ -145,19 +150,19 @@ TEST_CASE("A tooltip passthrough cell is not a hit and its presses reach the row
     // 칸 밖은 칸의 것이 아니다.
     REQUIRE(tree->tooltip_passthrough_at(100.0f, 30.0f) == nullptr);
 
-    const row_message* const selected { row_of(press_release(controller, 10.0f, 30.0f, 0)) };
-    REQUIRE(selected != nullptr);
+    const auto selected { row_of(press_release(controller, 10.0f, 30.0f, 0)) };
+    REQUIRE(selected.has_value());
     REQUIRE(selected->what == u8"select");
     REQUIRE(selected->key == u8"b");
 
     static_cast<void>(press_release(controller, 10.0f, 30.0f, 1000));
-    const row_message* const doubled { row_of(press_release(controller, 10.0f, 30.0f, 1100)) };
-    REQUIRE(doubled != nullptr);
+    const auto doubled { row_of(press_release(controller, 10.0f, 30.0f, 1100)) };
+    REQUIRE(doubled.has_value());
     REQUIRE(doubled->what == u8"double");
     REQUIRE(doubled->key == u8"b");
 
-    const row_message* const menu { row_of(press_release(controller, 10.0f, 30.0f, 3000, luil::pointer_button::right)) };
-    REQUIRE(menu != nullptr);
+    const auto menu { row_of(press_release(controller, 10.0f, 30.0f, 3000, luil::pointer_button::right)) };
+    REQUIRE(menu.has_value());
     REQUIRE(menu->what == u8"menu");
     REQUIRE(menu->key == u8"b");
 
@@ -165,8 +170,8 @@ TEST_CASE("A tooltip passthrough cell is not a hit and its presses reach the row
     luil::pointer_pressed_event touch { 10.0f, 30.0f, luil::pointer_button::left, at(5000) };
     touch.device = luil::pointer_device::touch;
     static_cast<void>(controller.process(touch));
-    const row_message* const held { row_of(controller.advance(at(5700))) };
-    REQUIRE(held != nullptr);
+    const auto held { row_of(controller.advance(at(5700))) };
+    REQUIRE(held.has_value());
     REQUIRE(held->what == u8"menu");
     REQUIRE(held->key == u8"b");
     luil::pointer_released_event lift { 10.0f, 30.0f, luil::pointer_button::left, at(5800) };
@@ -221,8 +226,8 @@ TEST_CASE("A pressable element above a tooltip passthrough cell keeps the press 
     REQUIRE(tree->tooltip_passthrough_at(10.0f, 70.0f) == nullptr);
     move(controller, 10.0f, 70.0f, 0);
     REQUIRE(controller.snapshot().tooltip_owner == luil::ui_element_id {});
-    const row_message* const pressed { row_of(press_release(controller, 10.0f, 70.0f, 100)) };
-    REQUIRE(pressed != nullptr);
+    const auto pressed { row_of(press_release(controller, 10.0f, 70.0f, 100)) };
+    REQUIRE(pressed.has_value());
     REQUIRE(pressed->what == u8"button");
 }
 
@@ -233,7 +238,7 @@ TEST_CASE("A virtual list row tooltip shows even on a disabled row and becomes i
     controller.set_tree(tree);
 
     // 흐린 행은 고를 수 없지만 tooltip으로 까닭을 말한다.
-    REQUIRE(row_of(press_release(controller, 100.0f, 50.0f, 0)) == nullptr);
+    REQUIRE_FALSE(row_of(press_release(controller, 100.0f, 50.0f, 0)).has_value());
     move(controller, 100.0f, 50.0f, 1000);
     REQUIRE(controller.snapshot().hovered == row(u8"c"));
     const luil::ui_element* const shown { tree->tooltip_target(controller.snapshot()) };

@@ -67,13 +67,17 @@ namespace {
             luil::make_arranged_tree(std::make_unique<luil::virtual_list_element>(std::move(config)), { 0.0f, 0.0f, 200.0f * scale, 100.0f * scale }, scale));
     }
 
-    [[nodiscard]] const menu_intent* menu_of(const std::vector<luil::input_action>& actions)
+    [[nodiscard]] std::optional<menu_intent> menu_of(const std::vector<luil::input_action>& actions)
     {
         for (const luil::input_action& action : actions)
-            if (const auto* const message { std::get_if<luil::app_message>(&action) }; message != nullptr)
-                if (const menu_intent* const value { message->get<menu_intent>() }; value != nullptr)
-                    return value;
-        return nullptr;
+        {
+            const auto* const message { std::get_if<luil::app_message>(&action) };
+            if (message == nullptr)
+                continue;
+            if (const menu_intent* const value { message->get<menu_intent>() }; value != nullptr)
+                return *value;
+        }
+        return std::nullopt;
     }
 
     [[nodiscard]] std::vector<luil::input_action> shift_f10(luil::interaction_controller& controller, const int time)
@@ -100,8 +104,8 @@ TEST_CASE("Shift+F10 opens the cursor row's menu at the row's center", "[ui][lis
         const luil::interaction_snapshot before { controller.snapshot() };
 
         const std::vector<luil::input_action> actions { shift_f10(controller, 10) };
-        const menu_intent* const menu { menu_of(actions) };
-        REQUIRE(menu != nullptr);
+        const auto menu { menu_of(actions) };
+        REQUIRE(menu.has_value());
         REQUIRE(menu->key == u8"row-3");
         REQUIRE(menu->origin == luil::action_origin::keyboard_context_menu);
         const luil::rect_f row { tree->find(luil::virtual_list_row_id(u8"files", u8"row-3"))->bounds() };
@@ -113,8 +117,8 @@ TEST_CASE("Shift+F10 opens the cursor row's menu at the row's center", "[ui][lis
         REQUIRE(controller.snapshot().focused == before.focused);
 
         // 메뉴 키도 같다.
-        const menu_intent* const by_key { menu_of(controller.process(luil::key_pressed_event { .key = luil::key_code::context_menu, .time = at(20) })) };
-        REQUIRE(by_key != nullptr);
+        const auto by_key { menu_of(controller.process(luil::key_pressed_event { .key = luil::key_code::context_menu, .time = at(20) })) };
+        REQUIRE(by_key.has_value());
         REQUIRE(by_key->key == u8"row-3");
     }
 }
@@ -125,16 +129,16 @@ TEST_CASE("A cursor row scrolled out of view opens its menu at the list's center
     luil::interaction_controller controller {};
     controller.set_tree(publish(make_config(u8"row-19")));
     focus_list(controller);
-    const menu_intent* const menu { menu_of(shift_f10(controller, 10)) };
-    REQUIRE(menu != nullptr);
+    const auto menu { menu_of(shift_f10(controller, 10)) };
+    REQUIRE(menu.has_value());
     REQUIRE(menu->key == u8"row-19");
     REQUIRE(menu->x == 100.0f);
     REQUIRE(menu->y == 50.0f);
 
     // 반쯤 보이는 행은 보이는 몫의 가운데다 (스크롤 10이면 첫 행의 아래 절반 0..10).
     controller.set_tree(publish(make_config(u8"row-0", 10.0f)));
-    const menu_intent* const half { menu_of(shift_f10(controller, 20)) };
-    REQUIRE(half != nullptr);
+    const auto half { menu_of(shift_f10(controller, 20)) };
+    REQUIRE(half.has_value());
     REQUIRE(half->key == u8"row-0");
     REQUIRE(half->y == 5.0f);
 }
@@ -145,7 +149,7 @@ TEST_CASE("Without a usable cursor row the key opens nothing", "[ui][list][keybo
     luil::interaction_controller controller {};
     controller.set_tree(publish(make_config(u8"row-2")));
     focus_list(controller);
-    REQUIRE(menu_of(shift_f10(controller, 10)) == nullptr);
+    REQUIRE_FALSE(menu_of(shift_f10(controller, 10)).has_value());
 
     // 메뉴가 없는 목록은 지금처럼 조상을 찾는다 (여기는 조상이 없어 아무 일도 없다).
     luil::virtual_list_config plain { make_config(u8"row-3") };
@@ -171,8 +175,8 @@ TEST_CASE("A table body opens the cursor row's menu from the keyboard", "[ui][ta
     controller.set_tree(tree);
     static_cast<void>(controller.process(luil::key_pressed_event { .key = luil::key_code::tab, .time = at(1) }));
     REQUIRE(controller.snapshot().focused == luil::ui_element_id { luil::ui_element_kind::virtual_list, u8"grid" });
-    const menu_intent* const menu { menu_of(shift_f10(controller, 10)) };
-    REQUIRE(menu != nullptr);
+    const auto menu { menu_of(shift_f10(controller, 10)) };
+    REQUIRE(menu.has_value());
     REQUIRE(menu->key == u8"row-1");
     // 머리글(28) 아래 둘째 행의 가운데다.
     REQUIRE(menu->y == luil::table_header_height + 30.0f);

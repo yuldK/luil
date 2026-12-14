@@ -58,12 +58,15 @@ namespace {
         };
     }
 
-    [[nodiscard]] const opened* opened_of(const std::optional<std::vector<luil::input_action>>& actions)
+    [[nodiscard]] std::optional<opened> opened_of(const std::optional<std::vector<luil::input_action>>& actions)
     {
         if (actions.has_value() == false || actions->size() != 1u)
-            return nullptr;
+            return std::nullopt;
         const auto* const value { std::get_if<luil::app_message>(&actions->front()) };
-        return value != nullptr ? value->get<opened>() : nullptr;
+        const opened* const menu { value != nullptr ? value->get<opened>() : nullptr };
+        if (menu != nullptr)
+            return *menu;
+        return std::nullopt;
     }
 
     // 행 (0,0)–(200,40) 안에 초점을 받는 부품 단추가 있다. 행만 컨텍스트 메뉴를 든다.
@@ -109,7 +112,7 @@ TEST_CASE("An icon toggle reports its on and off state only when marked as a tog
     REQUIRE(info.checked == true);
     REQUIRE(make(true, false)->accessibility().checked == false);
     // 켬끔은 클릭 액션이다.
-    REQUIRE(opened_of(luil::plan_access_request(*on, luil::access_request { luil::access_command::toggle }))->name == u8"bold");
+    REQUIRE(opened_of(luil::plan_access_request(*on, luil::access_request { luil::access_command::toggle })).value().name == u8"bold");
 
     // 거짓(기본)이면 active는 모양뿐이라 지금처럼 상태 없는 단추다.
     const auto plain { make(false, true) };
@@ -121,8 +124,8 @@ TEST_CASE("Show context menu runs the element's right click at its center", "[ui
 {
     const std::shared_ptr<const luil::ui_tree> tree { make_tree() };
     const luil::ui_element& row { *tree->find({ kind_row, u8"row" }) };
-    const opened* const menu { opened_of(luil::plan_access_request(row, luil::access_request { luil::access_command::show_context_menu })) };
-    REQUIRE(menu != nullptr);
+    const auto menu { opened_of(luil::plan_access_request(row, luil::access_request { luil::access_command::show_context_menu })) };
+    REQUIRE(menu.has_value());
     REQUIRE(menu->name == u8"menu");
     REQUIRE(menu->x == 100.0f);
     REQUIRE(menu->y == 20.0f);
@@ -138,7 +141,7 @@ TEST_CASE("Show context menu runs the element's right click at its center", "[ui
             return std::vector<luil::input_action> { luil::make_app_action(opened { u8"handler" }) };
         return std::nullopt;
     });
-    REQUIRE(opened_of(luil::plan_access_request(handled, luil::access_request { luil::access_command::show_context_menu }))->name == u8"handler");
+    REQUIRE(opened_of(luil::plan_access_request(handled, luil::access_request { luil::access_command::show_context_menu })).value().name == u8"handler");
 }
 
 TEST_CASE("The context menu key opens the nearest menu like Shift+F10", "[ui][interaction][context-menu]")
@@ -152,18 +155,17 @@ TEST_CASE("The context menu key opens the nearest menu like Shift+F10", "[ui][in
 
     const auto opened_by = [&controller](luil::key_pressed_event event) {
         event.time = at(100);
-        const std::vector<luil::input_action> actions { controller.process(event) };
-        return opened_of(std::optional<std::vector<luil::input_action>> { actions });
+        return opened_of(controller.process(event));
     };
-    const opened* const by_key { opened_by(luil::key_pressed_event { luil::key_code::context_menu }) };
-    REQUIRE(by_key != nullptr);
+    const auto by_key { opened_by(luil::key_pressed_event { luil::key_code::context_menu }) };
+    REQUIRE(by_key.has_value());
     REQUIRE(by_key->name == u8"menu");
     REQUIRE(by_key->x == 100.0f);
-    const opened* const by_shift_f10 { opened_by(luil::key_pressed_event { luil::key_code::f10, false, true }) };
-    REQUIRE(by_shift_f10 != nullptr);
+    const auto by_shift_f10 { opened_by(luil::key_pressed_event { luil::key_code::f10, false, true }) };
+    REQUIRE(by_shift_f10.has_value());
     REQUIRE(by_shift_f10->name == u8"menu");
     // Ctrl과 함께면 앱 단축키다.
-    REQUIRE(opened_by(luil::key_pressed_event { luil::key_code::context_menu, true }) == nullptr);
+    REQUIRE_FALSE(opened_by(luil::key_pressed_event { luil::key_code::context_menu, true }).has_value());
 }
 
 TEST_CASE("The context menu key maps from Win32 and Android and has a label", "[ui][keys][context-menu]")
