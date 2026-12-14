@@ -934,6 +934,47 @@ TEST_CASE("Accessibility capture and recording actions reach the UI thread queue
     REQUIRE(host.take_capture_requests().empty());
 }
 
+TEST_CASE("App UI commands and capture requests posted from the logic thread share the action queues in order", "[win32][host][capture][app-ui-command]")
+{
+    counting_driver driver {};
+    std::atomic<int> command_wakes { 0 };
+    std::atomic<int> capture_wakes { 0 };
+    luil::app_host::config config {};
+    config.wake.app_ui_command = [&] { ++command_wakes; };
+    config.wake.capture = [&] { ++capture_wakes; };
+    {
+        luil::app_host host { std::move(config), driver, nullptr };
+        // 요소 액션이 낸 것이 먼저 오고, 그다음 logic thread가 게시한 것이 같은 큐에 붙는다.
+        luil::access_click_event click {};
+        click.actions = { luil::app_ui_command { 4u, u8"from-element" }, luil::capture_request { u8"element.webp" } };
+        host.post_raw_input(std::move(click));
+        REQUIRE(wait_until([&] { return command_wakes.load() == 1 && capture_wakes.load() == 1; }));
+        std::thread logic { [&host] {
+            host.post_app_ui_command(luil::app_ui_command { 9u, u8"C:\\out\\build.log" });
+            host.post_capture_command(luil::capture_request { u8"done.webp", u8"tool" });
+            host.post_capture_command(luil::record_request { luil::record_command::stop, {}, u8"tool" });
+        } };
+        logic.join();
+        REQUIRE(command_wakes.load() == 2);
+        REQUIRE(capture_wakes.load() == 3);
+        REQUIRE(host.take_app_ui_commands() == std::vector<luil::app_ui_command> { { 4u, u8"from-element" }, { 9u, u8"C:\\out\\build.log" } });
+        REQUIRE(host.take_capture_requests() == std::vector<luil::capture_command> {
+                    luil::capture_request { u8"element.webp" },
+                    luil::capture_request { u8"done.webp", u8"tool" },
+                    luil::record_request { luil::record_command::stop, {}, u8"tool" },
+                });
+    }
+    REQUIRE(driver.pings.load() == 0);
+
+    // 길이 없는 플랫폼에서는 아무 일도 없다.
+    counting_driver quiet {};
+    luil::app_host host { luil::app_host::config {}, quiet, nullptr };
+    host.post_app_ui_command(luil::app_ui_command { 1u });
+    host.post_capture_command(luil::capture_request { u8"x.webp" });
+    REQUIRE(host.take_app_ui_commands().empty());
+    REQUIRE(host.take_capture_requests().empty());
+}
+
 TEST_CASE("A key carrying a report ticket comes back with whether anyone took it", "[win32][host][key]")
 {
     counting_driver driver {};
