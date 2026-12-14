@@ -288,6 +288,24 @@ namespace luil {
     [[nodiscard]] float table_frozen_width(std::span<const table_column> columns, std::size_t count) noexcept;
     // 고정 폭을 두고도 흐르는 창이 `table_key_scroll_step`(48) 이상 남는가.
     [[nodiscard]] bool table_frozen_fits(float frozen_width, float viewport_width) noexcept;
+
+    // 표의 두 스크롤 막대가 서는가다 (`table_scrollbars_for`).
+    struct table_scrollbars
+    {
+        bool vertical { false };
+        bool horizontal { false };
+
+        [[nodiscard]] bool operator==(const table_scrollbars&) const noexcept = default;
+    };
+    // 그 자리에서 표의 막대가 서는가 — 배치(`table_element::arrange`)가 쓰는 판정 그대로다.
+    // 앱이 표를 짓기 전에 행 수나 열 폭, 막대 자리를 셈할 때 쓴다.
+    //  - `width`·`height`는 표의 자리(물리 픽셀, 머리글 포함), `body_content_height`는 본문 행 높이의 합(논리 픽셀)이다.
+    //  - 세로 막대는 `rows.scroll`이 있을 때만 `rows.bar`를 따르고, 가로 막대는 `scroll_horizontal`이 있고
+    //    `horizontal_bar`가 `never`가 아닐 때만 선다.
+    //  - 두 막대는 서로의 자리를 줄인다: 세로 막대가 서면 가로 창이 좁아져 열이 넘치고, 가로 막대가 서면 본문이 낮아져
+    //    행이 넘친다. 비율 열(`table_column::weight`)은 세로 막대를 뺀 창 폭으로 잰 내용 폭이라, 최소 폭 밑으로
+    //    눌릴 때만 가로로 넘친다.
+    [[nodiscard]] table_scrollbars table_scrollbars_for(const table_config& config, float body_content_height, float width, float height, float scale = 1.0f);
     // 그 열을 흐르는 창 [frozen_width + scroll_x, scroll_x + viewport_width]로 들이는 가로 스크롤 변화량이다 (이미 보이면 0).
     //  - 창보다 넓은 열은 시작을 창의 시작에 맞춘다.
     //  - frozen_width가 0이면 창이 [scroll_x, scroll_x + viewport_width]라 고정 없는 표의 들이기와 같은 값이다.
