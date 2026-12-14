@@ -60,6 +60,16 @@ list->set_key_handler([](const luil::key_pressed_event& event) -> std::optional<
 - 가둠의 Esc보다 앞인 이유는 dialog 안의 콤보 때문이다. 콤보가 Esc로 후보 목록만 닫으면 dialog는 남아야 한다. 콤보가 소비하지 않은 Esc만 dialog로 간다.
 - 끌기 취소보다 뒤인 이유는 잡고 있는 손이 언제나 먼저이기 때문이다.
 
+## 키 힌트
+
+처리기는 함수라 어떤 키를 받는지 밖에서 알 수 없다. 그래서 element가 받는 수정자 조합을 따로 답한다 (`ui_element::key_hints()`, `key_hint{keys, identifier}`).
+
+- 기본은 빈 목록이다. 지금 config로 처리기가 실제로 받는 조합만 답한다.
+- 가상 목록은 다중 선택이면 Ctrl+A(`select-all`, `select_all`이 있을 때)와 Ctrl+Space(`toggle-selection`, `toggle_at_cursor`가 있을 때)를 답한다.
+- 화살표·Home·End·Enter·Space처럼 컨트롤이면 늘 쓰는 수정자 없는 키는 싣지 않는다.
+- 초점이 있는 자리에서 쓰이는 키는 `ancestry_of`의 element들이 답한 목록을 합친 것이다. 앱은 그 목록으로 단축키 충돌을 알리거나 도움말에 보인다.
+- `key_chord::control`은 주 단축키다(macOS는 Command). 가상 목록의 Ctrl+Space는 macOS에서도 물리 Control을 보므로, 그 플랫폼에서 이 힌트를 단축키 글로 그대로 쓰면 ⌘Space로 잘못 읽힌다.
+
 ## 검증
 
 [key_propagation_tests.cpp](../tests/key_propagation_tests.cpp)가 다음을 잠근다.
@@ -70,4 +80,6 @@ list->set_key_handler([](const luil::key_pressed_event& event) -> std::optional<
 - 아무도 소비하지 않은 키는 앱 정책이 받는다.
 - 비활성 조상은 건너뛰고 그 위는 묻는다.
 - 초점 텍스트 칸이 Ctrl+A를 목록보다 먼저 가진다.
+
+[keyboard_selection_tests.cpp](../tests/keyboard_selection_tests.cpp)의 `[key-hints]`가 가상 목록의 힌트가 config를 따르고, 답한 조합이 실제로 목록에서 소비되는 것을 잠근다.
 - 읽기 전용 칸에 초점이 있어도 Ctrl+Z·Ctrl+Y·Ctrl+Shift+Z가 목록과 앱 정책의 `on_key`에 닿고, 글을 바꾸는 나머지 키는 칸에서 끝난다. 편집 칸은 같은 키에 자기 되돌리기·다시 실행을 내고 앱 정책까지 가지 않는다.
