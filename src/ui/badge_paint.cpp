@@ -107,13 +107,16 @@ namespace luil {
         return badge_pill_width_for(text_width, text.empty() == false, tone, font_size, glyph != 0) * scale;
     }
 
-    void draw_badge_pill(draw_context& context, const rect_f& box, const std::u8string_view text, const badge_tone tone, const float font_size, const char32_t app_glyph, const bool spinning)
+    void draw_badge_pill(draw_context& context, const rect_f& box, const std::u8string_view text, const badge_tone tone, const float font_size, const char32_t app_glyph, const bool spinning,
+        const std::optional<ui_color> category)
     {
         if (box.width <= 0.0f || box.height <= 0.0f)
             return;
 
         const float scale { positive_scale(context) };
-        const ui_color color { tone_color(context.palette, tone) };
+        // 범주 색은 중립 배지에만 입힌다 — 테와 글자가 그 색이다.
+        const bool categorized { category.has_value() && tone == badge_tone::neutral };
+        const ui_color color { categorized ? *category : tone_color(context.palette, tone) };
         const bool emphasized { tone == badge_tone::accent };
         const float radius { box.height / 2.0f };
         const SkRect shape { SkRect::MakeXYWH(box.x, box.y, box.width, box.height) };
@@ -134,7 +137,7 @@ namespace luil {
             return;
 
         const SkFont font { sk_ref_sp(context.ui_typeface), scaled_font_size(font_size, scale) };
-        const SkPaint foreground { solid_paint(tone_foreground(context.palette, tone)) };
+        const SkPaint foreground { solid_paint(categorized ? *category : tone_foreground(context.palette, tone)) };
         const float padding { badge_padding * scale };
         float text_left { box.x + padding };
 

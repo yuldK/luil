@@ -3,6 +3,7 @@
 #include "luil/ui/badge_element.h"
 #include "luil/ui/ui_element.h"
 
+#include <optional>
 #include <string_view>
 
 namespace luil {
@@ -22,7 +23,9 @@ namespace luil {
     // 그 자리에 알약을 그린다. 폭이 좁으면 글이 잘린다.
     //  - `glyph`는 neutral·accent 배지의 글 앞 글리프다 (0이면 없다). 심각도 tone은 심각도 글리프가 정한다.
     //  - `spinning`이면 그 글리프가 진행 중이라 돈다. 움직임 줄이기(`draw_context::reduce_motion`)면 멈춘 그림이다.
-    void draw_badge_pill(draw_context& context, const rect_f& box, std::u8string_view text, badge_tone tone, float font_size, char32_t glyph = 0, bool spinning = false);
+    //  - `category`가 있으면 중립 배지의 테와 글자가 그 색이다 (`badge_config::tone_color`). 다른 tone에서는 읽지 않는다.
+    void draw_badge_pill(draw_context& context, const rect_f& box, std::u8string_view text, badge_tone tone, float font_size, char32_t glyph = 0, bool spinning = false,
+        std::optional<ui_color> category = std::nullopt);
 
     // tone이 나르는 색이다 (알약과 점의 테). 탭 상태 표시도 같은 색이다.
     [[nodiscard]] ui_color badge_tone_color(const ui_color_palette& palette, badge_tone tone) noexcept;

@@ -20,7 +20,7 @@
 | 아이콘 버튼 | `button_element` | [ui/button_element.h](../include/luil/ui/button_element.h) | [설명](concepts/ui-element.md) |
 | 폰트 아이콘 표시 | `glyph_element` | [ui/glyph_element.h](../include/luil/ui/glyph_element.h) | [설명](concepts/fonts.md) |
 | 폰트 파일·바이트 로딩 | `load_typeface_file`, `load_typeface_bytes` | [text/fonts.h](../include/luil/text/fonts.h) | [설명](concepts/fonts.md) |
-| 글자 버튼·텍스트 입력 | `text_button_element`, `text_input_element` | [ui/dialog_elements.h](../include/luil/ui/dialog_elements.h) | [설명](concepts/text-input.md) · [숫자 칸](number-input-design.md) · [링크](text-link-design.md) |
+| 글자 버튼·텍스트 입력 | `text_button_element`, `text_input_element` | [ui/dialog_elements.h](../include/luil/ui/dialog_elements.h) | [설명](concepts/text-input.md) · [숫자 칸](number-input-design.md) · [링크](text-link-design.md) · [단추 치수·꼬리 글](control-detail-design.md#글자-단추의-치수와-꼬리-글) |
 | 직접 그리는 글(정렬·줄 바꿈·테두리) | `draw_text_block`, `measure_text_block`, `make_text_font` | [ui/text_block.h](../include/luil/ui/text_block.h) | [설명](text-block-design.md) |
 | 텍스트 배치·caret·선택 질의 | `text_layout` | [ui/text_layout.h](../include/luil/ui/text_layout.h) | [설명](text-layout-design.md) |
 | 여러 줄 텍스트 입력 | `text_area_element` | [ui/text_area_element.h](../include/luil/ui/text_area_element.h) | [설명](concepts/text-input.md) · [링크](text-link-design.md) |
@@ -30,10 +30,10 @@
 | 두 글의 바뀐 구간 | `text::text_change_between` | [text/text_change.h](../include/luil/text/text_change.h) | [설명](syntax-highlight-design.md) |
 | 줄 나눔 자리(UAX #14, 한국어 어절 우선) | `text::line_break_opportunities`, `text::line_break_policy`, `text_layout_request::line_break` | [text/line_break.h](../include/luil/text/line_break.h) | [설명](line-break-design.md) |
 | 앱 전체의 여러 줄 정책(스타일 키 `text.wrapPolicy`, config가 비면 따른다) | `text_style::wrap_policy`, `measure_context::line_break_for`, `draw_context::wrap_policy` | [theme/ui_style.h](../include/luil/theme/ui_style.h) | [설명](wrap-policy-key-design.md) |
-| 체크(삼상 포함)·라디오·스위치 | `check_element`, `aggregate_check` | [ui/check_element.h](../include/luil/ui/check_element.h) | [설명](keyboard-focus-design.md) |
+| 체크(삼상 포함)·라디오·스위치 | `check_element`, `aggregate_check` | [ui/check_element.h](../include/luil/ui/check_element.h) | [설명](keyboard-focus-design.md) · [상자 크기·모서리](control-detail-design.md#체크-상자의-크기와-모서리) |
 | 불확정 진행 | `spinner_element` | [ui/spinner_element.h](../include/luil/ui/spinner_element.h) | [설명](concepts/ui-element.md) |
 | 진행률 | `progress_element` | [ui/progress_element.h](../include/luil/ui/progress_element.h) | [설명](value-step-design.md) |
-| 상태 배지 | `badge_element` | [ui/badge_element.h](../include/luil/ui/badge_element.h) | [설명](concepts/ui-element.md) |
+| 상태 배지 | `badge_element` | [ui/badge_element.h](../include/luil/ui/badge_element.h) | [설명](concepts/ui-element.md) · [범주 색](control-detail-design.md#배지의-범주-색) |
 | 값 조절 | `slider_element` | [ui/slider_element.h](../include/luil/ui/slider_element.h) | [설명](value-step-design.md) · [자석](slider-magnet-design.md) |
 | 별점(별 몇 개로 점수 매기기, 같은 모양으로 평균 보이기) | `rating_element`, `rating_config`, `rating_precision` | [ui/rating_element.h](../include/luil/ui/rating_element.h) | [설명](rating-design.md) |
 | 색 고르기(채도·명도 판, 색상·알파 막대, 견본, 16진 칸, 닫힌 색 칸과 popup) | `color_picker_element`, `color_field_element`, `make_color_picker_popup` | [ui/color_picker_element.h](../include/luil/ui/color_picker_element.h) · [app/color_picker_popup.h](../include/luil/app/color_picker_popup.h) | [설명](color-picker-design.md) |
@@ -61,7 +61,7 @@
 | 탭 선택·닫기·재정렬·컨텍스트 메뉴 | `tab_bar_element` | [ui/tab_bar_element.h](../include/luil/ui/tab_bar_element.h) | [설명](focus-group-design.md) |
 | 탭 모양·상태 표시·가운데 버튼 닫기·줄이기·한 탭씩 넘기기·견본 | `tab_bar_style`, `tab_indicator`, `tab_bar_preview` | [ui/tab_bar_element.h](../include/luil/ui/tab_bar_element.h) | [설명](tab-bar-style-design.md) |
 | 시각적 테마·강조색 선택 | theme_picker_element, accent_picker_element | [ui/theme_picker_element.h](../include/luil/ui/theme_picker_element.h) | [사용 예](demo-guide.md) |
-| 독립 토글 버튼·토글 칩 | check_style::toggle_button, check_style::toggle_chip | [ui/check_element.h](../include/luil/ui/check_element.h) | [사용 예](demo-guide.md) |
+| 독립 토글 버튼·토글 칩 | check_style::toggle_button, check_style::toggle_chip | [ui/check_element.h](../include/luil/ui/check_element.h) | [사용 예](demo-guide.md) · [칩 앞 표시](control-detail-design.md#토글-칩의-앞-글리프와-색-견본) |
 | 메뉴 팝업 조립(필드 아래 앵커 `below` 포함) | make_menu_popup | [app/menu_popup.h](../include/luil/app/menu_popup.h) | [사용 예](demo-guide.md) |
 | popup의 실제 크기·배율 통지 (보이는 영역과 내용) | `ui_popup::metrics`, `popup_metrics` | [app/app_host.h](../include/luil/app/app_host.h) | [설명](popup-metrics-design.md) |
 | 시스템 항목(알림 영역 아이콘)에 붙는 popup | `ui_popup::system_anchor`, `popup_system_anchor`, `ui_platform_capabilities::system_item_popups` | [app/app_host.h](../include/luil/app/app_host.h) | [설명](popup-system-anchor-design.md) |

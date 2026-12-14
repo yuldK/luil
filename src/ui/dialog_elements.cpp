@@ -209,7 +209,7 @@ namespace luil {
 
     float text_button_element::icon_width_for(const text_button_config& config) noexcept
     {
-        return config.glyph != 0 ? text_button_icon_size + text_button_icon_gap : 0.0f;
+        return config.glyph != 0 ? text_button_glyph_size_of(config) + text_button_icon_gap : 0.0f;
     }
 
     text_button_element::text_button_element(const ui_element_id id, text_button_config config)
@@ -276,19 +276,72 @@ namespace luil {
         return state.enabled ? label_color : palette.disabled_foreground;
     }
 
+    float text_button_font_size_of(const text_button_config& config, const ui_metrics& metrics) noexcept
+    {
+        return std::isfinite(config.font_size) && config.font_size > 0.0f ? config.font_size : metrics.body_font_size;
+    }
+
+    float text_button_glyph_size_of(const text_button_config& config) noexcept
+    {
+        return std::isfinite(config.glyph_size) && config.glyph_size > 0.0f ? config.glyph_size : text_button_icon_size;
+    }
+
+    float text_button_padding_of(const text_button_config& config) noexcept
+    {
+        return std::isfinite(config.padding) && config.padding >= 0.0f ? config.padding : text_button_padding;
+    }
+
+    float text_button_minimum_width_of(const text_button_config& config) noexcept
+    {
+        return std::isfinite(config.minimum_width) && config.minimum_width >= 0.0f ? config.minimum_width : text_button_minimum_width;
+    }
+
+    float text_button_preferred_width(const text_button_config& config, const measure_context& context)
+    {
+        const ui_metrics& metrics { context.style_metrics() };
+        const float size { text_button_font_size_of(config, metrics) };
+        float content { text_button_element::icon_width_for(config) + std::ceil(context.text_width(config.text, size, { metrics.font_weights.button_text })) };
+        if (config.trailing_text.empty() == false)
+            content += text_button_trailing_gap + std::ceil(context.text_width(config.trailing_text, size, { metrics.font_weights.body_text }));
+        if (config.visual == text_button_visual::link)
+            return content;
+        return std::max(text_button_minimum_width_of(config), content + text_button_padding_of(config) * 2.0f);
+    }
+
     void draw_text_button_label(draw_context& context, const text_button_config& config, const text_button_fill fill, const text_button_state& state, const rect_f& box)
     {
         const float scale { context.scale > 0.0f ? context.scale : 1.0f };
         const bool link { config.visual == text_button_visual::link };
 
-        const SkFont font { make_text_font(context, { .size = context.metrics.body_font_size, .weight = context.metrics.font_weights.button_text }) };
+        const float size { text_button_font_size_of(config, context.metrics) };
+        const SkFont font { make_text_font(context, { .size = size, .weight = context.metrics.font_weights.button_text }) };
         const SkPaint foreground { solid_paint(text_button_label_color(config, fill, state, context.palette)) };
+        const float baseline { box.y + centered_text_baseline(font, box.height) };
 
-        // 아이콘과 글자를 **한 덩어리로** 가운데에 둔다.
+        // 꼬리 글은 오른쪽 안쪽 여백에 붙는다. 덩어리는 그 왼쪽 자리 안에 선다.
+        const float padding { link ? 0.0f : text_button_padding_of(config) * scale };
+        float area_left { box.x };
+        float area_right { box.x + box.width };
+        if (config.trailing_text.empty() == false)
+        {
+            const SkFont trailing_font { make_text_font(context, { .size = size, .weight = context.metrics.font_weights.body_text }) };
+            const float trailing_width { std::min(measure_text(config.trailing_text, trailing_font), std::max(0.0f, box.width - 2.0f * padding)) };
+            const float trailing_left { box.x + box.width - padding - trailing_width };
+            SkPaint dim { solid_paint(state.enabled ? context.palette.secondary_foreground : context.palette.disabled_foreground) };
+            static_cast<void>(draw_text_within(context.canvas, config.trailing_text, trailing_left, baseline, trailing_width, trailing_font, dim));
+            area_right = std::max(area_left, trailing_left - text_button_trailing_gap * scale);
+        }
+
+        // 아이콘과 글자를 **한 덩어리로** 둔다 (기본 가운데).
         // 아이콘만 왼쪽 끝에 붙이면 글이 짧을 때 버튼이 한쪽으로 쏠려 보인다.
         const float icon { text_button_element::icon_width_for(config) * scale };
         const float text_width { measure_text(config.text, font) };
-        float left { box.x + (box.width - icon - text_width) / 2.0f };
+        const float group { icon + text_width };
+        float left { area_left + (area_right - area_left - group) / 2.0f };
+        if (config.content_align == text_button_content_align::start)
+            left = area_left + padding;
+        else if (config.content_align == text_button_content_align::end)
+            left = (config.trailing_text.empty() ? area_right - padding : area_right) - group;
         // 덩어리가 버튼보다 넓으면 왼쪽 끝에서 시작해 글을 잘라 낸다.
         // 가운데 정렬을 그대로 두면 아이콘이 버튼 밖으로 나간다.
         if (left < box.x)
@@ -296,12 +349,12 @@ namespace luil {
 
         if (config.glyph != 0)
         {
-            const SkFont glyph_font { sk_ref_sp(context.codicon_typeface), text_button_icon_size * scale };
-            draw_centered_glyph(context.canvas, config.glyph, { left, box.y, text_button_icon_size * scale, box.height }, glyph_font, foreground);
+            const float glyph { text_button_glyph_size_of(config) * scale };
+            const SkFont glyph_font { sk_ref_sp(context.codicon_typeface), glyph };
+            draw_centered_glyph(context.canvas, config.glyph, { left, box.y, glyph, box.height }, glyph_font, foreground);
             left += icon;
         }
-        const float baseline { box.y + centered_text_baseline(font, box.height) };
-        const float drawn { draw_text_within(context.canvas, config.text, left, baseline, box.x + box.width - left, font, foreground) };
+        const float drawn { draw_text_within(context.canvas, config.text, left, baseline, std::max(0.0f, area_right - left), font, foreground) };
 
         // 밑줄은 **실제로 그려진 폭**만큼이다. 잘린 글 뒤로 밑줄만 뻗지 않는다.
         if (link && drawn > 0.0f)
@@ -922,9 +975,6 @@ namespace luil {
     std::optional<size_f> text_button_element::preferred_size(const measure_context& context, const float available_width) const
     {
         static_cast<void>(available_width);
-        const float content { icon_width_for(config_) + std::ceil(context.text_width(config_.text, context.style_metrics().body_font_size, { context.style_metrics().font_weights.button_text })) };
-        if (config_.visual == text_button_visual::link)
-            return size_f { content, text_button_height };
-        return size_f { std::max(text_button_minimum_width, content + text_button_padding * 2.0f), text_button_height };
+        return size_f { text_button_preferred_width(config_, context), text_button_height };
     }
 }

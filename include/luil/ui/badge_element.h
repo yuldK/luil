@@ -25,6 +25,11 @@ namespace luil {
         std::u8string text {};
         badge_tone tone { badge_tone::neutral };
         float font_size { 11.0f };
+        // 범주 이름표(태그·분류)의 색이다. `neutral`일 때만 읽는다 — 테와 글자가 이 색이고 바탕은 중립이다.
+        //  - 심각도가 아니므로 글리프는 붙지 않는다. 테는 늘 둘러 고대비에서도 배지가 남는다.
+        //  - 팔레트를 받으므로 고대비에서는 그 역할 색(보통 글자색)을 고른다. 비면 지금의 중립 배지다.
+        //  - 잡는 것 없는 함수(람다)다. `std::function`이 아니어야 설정이 literal로 남아 `height_for`가 상수식이다.
+        ui_color (*tone_color)(const ui_color_palette& palette) { nullptr };
     };
 
     // 알약 모양의 작은 상태 표시다. 액션도 커서도 갖지 않는다.
