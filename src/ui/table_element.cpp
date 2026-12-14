@@ -564,6 +564,12 @@ namespace luil {
                     || (config.header_separators == table_header_separators::resizable_only && column.resizable && config.resize_column != nullptr) }
             {
                 set_tab_stop(false);
+                if (config.build_header != nullptr)
+                    if (std::unique_ptr<ui_element> built { config.build_header(column) }; built != nullptr)
+                    {
+                        built_ = built.get();
+                        add_child(std::move(built));
+                    }
                 const ui_element_id header { ui_element_kind::table_header, config.owner };
                 // 머리글 칸을 끌어 다른 칸에 놓으면 열 순서를 바꾸자는 메시지다. 규칙은 탭·목록 행과 한 벌이다
                 // (reorder_drop.h) — 같은 표의 머리글 칸만 받고, 자기 자리는 받지 않는다. 고정 열이 있으면 거기에
@@ -610,6 +616,14 @@ namespace luil {
             void arrange(const arrange_context& context) override
             {
                 set_bounds(context.slot);
+                if (built_ == nullptr)
+                    return;
+                // 지은 요소는 글과 같은 여백 안쪽이다. 정렬 화살표가 서면 그 몫(14 + 간격 4)만큼 좁아진다.
+                const float scale { context.scale > 0.0f ? context.scale : 1.0f };
+                const float trailing { sort_ != sort_direction::none ? (14.0f + 4.0f) * scale : 0.0f };
+                const float padding { padding_ * scale };
+                built_->arrange(context.for_child(
+                    { context.slot.x + padding, context.slot.y, std::max(0.0f, context.slot.width - padding * 2.0f - trailing), context.slot.height }));
             }
 
             void draw(draw_context& context, const interaction_snapshot& interaction) const override
@@ -633,6 +647,11 @@ namespace luil {
                     draw_centered_glyph(context.canvas, sort_glyph_, mark, glyph_font,
                         solid_paint(context.palette.primary_foreground));
                     text_box.width -= glyph + 4.0f * scale;
+                }
+                if (built_ != nullptr)
+                {
+                    draw_children(context, interaction);
+                    return;
                 }
                 const SkFont font { make_text_font(context, { .size = context.metrics.small_font_size, .weight = context.metrics.font_weights.small_text }) };
                 const SkPaint foreground { solid_paint(sort_ != sort_direction::none ? context.palette.primary_foreground : context.palette.secondary_foreground) };
@@ -658,6 +677,8 @@ namespace luil {
             sort_direction sort_ { sort_direction::none };
             char32_t sort_glyph_ { 0 };
             bool separator_ { true };
+            // 앱이 지은 내용이다 (`table_config::build_header`). 없으면 머리글 글을 그린다.
+            ui_element* built_ { nullptr };
         };
 
         // 머리글 줄이다. 칸과 경계 손잡이를 열 자리에 앉힌다.
