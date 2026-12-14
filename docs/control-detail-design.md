@@ -77,6 +77,7 @@
 
 - `text_input_config::trailing_text`: 글 오른쪽, 지우기·스핀 단추 앞에 흐린 색(`secondary_foreground`, 비활성이면 `disabled_foreground`)으로 그리는 꼬리 글이다(단위 "MB", 안내 "Enter").
   - 폭은 배치에서 UI 글꼴 11로 재고 간격 5를 더한다. 글이 보이는 안쪽 폭(`inner_width`)이 그만큼 줄고 그리기·caret·스크롤·누른 자리(`offset_at`)·IME 구간(`text_span_bounds`)·링크 자리가 모두 그 폭을 쓴다.
+  - 본문을 표시할 폭이 0이 되어도 꼬리 글은 지우기·스핀 단추와 테두리 앞에서 줄인다. 간격을 빼고 자리가 남지 않으면 꼬리 글을 그리지 않는다.
   - 칸 폭을 정하는 쪽은 `trailing_width_for(config, context)`를 쓴다. 한 인자 판은 측정 문맥이 없어 지금처럼 단추 몫만이다 — 기존 호출이 그대로 맞는다.
   - 값이 아니라 칸의 표식이라 보조 기술의 값에 들지 않는다. 코드 글꼴 칸에서도 UI 글꼴이다.
 - `text_input_config::warning`·`warning_text`: 경고 상태다. 경고 글이 있으면 `warning`으로도 본다(오류 글과 같은 규칙).
@@ -101,6 +102,7 @@
 - `tests/code_face_native_tests.cpp`(Windows test 묶음): 배율 1·1.5·2에서 한글·영문·기호가 섞인 코드 label이 잰 폭에서 줄지 않고 3 좁으면 주는지(잰 폭 = 그린 폭), 코드 글꼴 폭이 고정폭인지, 코드 입력 칸의 누른 자리와 IME 구간이 코드 글꼴 폭인지.
 - `tests/small_control_tests.cpp`: 글자 단추의 글자 크기·아이콘 크기·여백·최소 폭·꼬리 글이 맞춤 폭에 들어가는지와 꼬리 글이 접근 이름에 없는지, 체크 상자 크기 12가 표시 폭과 그림을 정하는지, 모서리 0은 각지고 기본·큰 값은 둥근지, 칩의 앞 글리프·견본 폭이 켜고 끈 상태에서 같은지와 견본 자리, 범주 색이 중립 배지에만 입혀지는지.
 - `tests/toast_layout_tests.cpp`: 가운데 모서리 스택의 자리(배율 1·1.5, 최대 개수·margin·간격), 단추 폭 설정과 기본값·라벨 맞춤 폭, 줄 수에 따른 높이(기본 40, 줄 높이 배수 + 20, 단추 폭만큼 줄어든 글 폭), 높이가 다른 장을 쌓는 배치와 단추의 세로 가운데.
+- `tests/raster_draw_tests.cpp`에서 좁은 입력 칸의 꼬리 글이 단추와 테두리를 침범하지 않는지, 빈 자리가 없으면 생략되는지 픽셀을 비교한다.
 - `tests/text_input_trailing_warning_tests.cpp`: 꼬리 글 폭이 두 인자 `trailing_width_for`에 들고 한 인자 판은 그대로인지, 안쪽 폭이 줄어 마지막 글자 자리(IME 구간)와 누른 자리가 같은 스크롤로 풀리는지, 꼬리 글이 값에 없는지, 경고 줄 높이·`warned()`·도움말과 오류가 이기는 규칙, 경고·오류 테두리 색.
 - `tests/progress_segment_tests.cpp`: 합이 1을 넘는 구간 자르기와 음수·NaN, 합계 값과 도움말, 구간이 차례로 그려지고 사이에 트랙 색 틈이 남는지, 색 없는 구간과 `tone`의 색.
 - `tests/dialog_caption_glyph_tests.cpp`(Windows test 묶음, 글꼴을 싣는다): 배율 1·1.5·2에서 글리프가 14..30 칸의 세로 가운데에 서고, 제목이 24만큼 밀려 겹치지 않으며, 색이 팔레트 선택자의 색인지.

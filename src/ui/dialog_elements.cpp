@@ -491,6 +491,7 @@ namespace luil {
     namespace {
         // 꼬리 글의 글자 크기다 (논리 픽셀). 입력 글과 같다.
         constexpr float text_input_font_size { 11.0f };
+        constexpr float text_input_inset { 7.0f };
 
         [[nodiscard]] bool input_invalid(const text_input_config& config) noexcept
         {
@@ -546,14 +547,14 @@ namespace luil {
 
     float text_input_element::text_left() const noexcept
     {
-        return bounds().x + (7.0f + leading_width_for(config_)) * scale_;
+        return bounds().x + (text_input_inset + leading_width_for(config_)) * scale_;
     }
 
     float text_input_element::inner_width() const noexcept
     {
         // 그리기·offset_at·IME 질의가 전부 이 하나를 쓴다.
         // 아이콘이 먹은 폭을 여기서 빼야 셋이 함께 맞는다.
-        const float width { bounds().width - (14.0f + leading_width_for(config_) + trailing_width_for(config_) + trailing_text_width_) * scale_ };
+        const float width { bounds().width - (2.0f * text_input_inset + leading_width_for(config_) + trailing_width_for(config_) + trailing_text_width_) * scale_ };
         return width > 0.0f ? width : 0.0f;
     }
 
@@ -832,7 +833,7 @@ namespace luil {
             const float glyph_size { text_input_glyph_size * scale };
             const SkFont glyph_font { sk_ref_sp(context.codicon_typeface), glyph_size };
             const SkPaint dim { solid_paint(context.palette.secondary_foreground) };
-            draw_centered_glyph(context.canvas, config_.leading_glyph, { box.x + 7.0f * scale, box.y, glyph_size, box.height }, glyph_font, dim);
+            draw_centered_glyph(context.canvas, config_.leading_glyph, { box.x + text_input_inset * scale, box.y, glyph_size, box.height }, glyph_font, dim);
         }
 
         const SkFont font { sk_ref_sp(config_.face == text_layout_face::code && context.code_typeface != nullptr ? context.code_typeface : context.ui_typeface), font_size() };
@@ -994,14 +995,23 @@ namespace luil {
             static_cast<void>(draw_text_within(context.canvas, config_.warning_text, warning_left, warning_baseline, std::max(0.0f, box.x + box.width - warning_left), warning_font, warning_paint));
         }
 
-        // 꼬리 글은 글이 보이는 자리 오른쪽, 단추들 앞이다. 칸의 표식이라 흐린 색이다.
-        if (config_.trailing_text.empty() == false && trailing_text_width_ > 0.0f)
+        // 본문 폭을 0까지 줄인 뒤에도 꼬리 글이 넘칠 수 있다. 단추와 테두리 앞까지 남은 자리에서만 그린다.
+        if (config_.trailing_text.empty() == false && trailing_text_width_ > text_input_icon_gap)
         {
-            const SkFont trailing_font { sk_ref_sp(context.ui_typeface), font_size() };
-            const float trailing_left { text_left() + inner_width() + text_input_icon_gap * scale };
-            const float trailing_width { (trailing_text_width_ - text_input_icon_gap) * scale };
-            const SkPaint trailing_paint { solid_paint(enabled() ? context.palette.secondary_foreground : context.palette.disabled_foreground) };
-            static_cast<void>(draw_text_within(context.canvas, config_.trailing_text, trailing_left, box.y + centered_text_baseline(trailing_font, box.height), trailing_width, trailing_font, trailing_paint));
+            const float trailing_left { left + visible + text_input_icon_gap * scale };
+            const float trailing_right { box.x + box.width - (text_input_inset + trailing_width_for(config_)) * scale };
+            const float trailing_width { trailing_right - trailing_left };
+            if (trailing_width > 0.0f)
+            {
+                const SkFont trailing_font { sk_ref_sp(context.ui_typeface), font_size() };
+                const SkPaint trailing_paint { solid_paint(enabled() ? context.palette.secondary_foreground : context.palette.disabled_foreground) };
+                context.canvas.save();
+                context.canvas.clipRect(SkRect::MakeXYWH(trailing_left, box.y, trailing_width, box.height));
+                static_cast<void>(draw_text_within(context.canvas, config_.trailing_text, trailing_left
+                    , box.y + centered_text_baseline(trailing_font, box.height), trailing_width, trailing_font, trailing_paint
+                ));
+                context.canvas.restore();
+            }
         }
 
         // 지우기 버튼은 글의 clip 밖이다 — 글이 길어도 버튼이 잘리지 않는다.
