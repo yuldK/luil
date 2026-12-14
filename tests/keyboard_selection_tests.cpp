@@ -314,3 +314,39 @@ TEST_CASE("The selection helpers turn list messages into the next selection", "[
     REQUIRE(selection.anchor == u8"item-2");
     REQUIRE(selection.cursor == u8"item-4");
 }
+
+TEST_CASE("A list's key hints name exactly the selection keys it takes", "[ui][list][selection][key-hints]")
+{
+    // 기본 element는 아무 키도 답하지 않는다.
+    const row_button plain { u8"plain" };
+    REQUIRE(plain.key_hints().empty());
+
+    // 다중 선택 목록은 받는 두 조합을 답하고, 답한 조합은 실제로 목록이 받는다 (앱 정책에 닿지 않는다).
+    const luil::virtual_list_element list { selecting_config() };
+    const std::vector<luil::key_hint> expected {
+        { { .key = luil::key_code::key_a, .control = true }, u8"select-all" },
+        { { .key = luil::key_code::space, .control = true }, u8"toggle-selection" },
+    };
+    REQUIRE(list.key_hints() == expected);
+
+    recording_policy policy {};
+    luil::interaction_controller controller { &policy };
+    controller.set_tree(published(selecting_config()));
+    focus_list(controller);
+    int milliseconds { 10 };
+    for (const luil::key_hint& hint : list.key_hints())
+    {
+        static_cast<void>(controller.process(key(hint.keys.key, hint.keys.control, hint.keys.shift, milliseconds)));
+        milliseconds += 10;
+    }
+    REQUIRE(policy.keys == 0);
+
+    // 메시지가 없는 키는 답하지 않는다. 단일 선택이면 둘 다 없다.
+    luil::virtual_list_config toggle_only { selecting_config() };
+    toggle_only.select_all = {};
+    REQUIRE(luil::virtual_list_element { std::move(toggle_only) }.key_hints() == std::vector<luil::key_hint> { expected[1] });
+    luil::virtual_list_config single { selecting_config() };
+    single.multiple_selection = false;
+    REQUIRE(luil::virtual_list_element { std::move(single) }.key_hints().empty());
+    REQUIRE(luil::virtual_list_element { base_config() }.key_hints().empty());
+}

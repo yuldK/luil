@@ -8,14 +8,7 @@
 #include <vector>
 
 namespace luil {
-    struct key_chord
-    {
-        key_code key { key_code::none };
-        bool control { false };
-        bool shift { false };
-        bool alt { false };
-        [[nodiscard]] bool operator==(const key_chord&) const = default;
-    };
+    // `key_chord`는 element도 쓰므로(`ui_element::key_hints`) ui_events.h에 있다.
 
     enum class command_scope { window, focused, modal };
 

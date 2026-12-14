@@ -91,6 +91,11 @@ namespace luil {
         return std::nullopt;
     }
 
+    std::vector<key_hint> ui_element::key_hints() const
+    {
+        return {};
+    }
+
     interaction_snapshot interaction_for_surface(interaction_snapshot view, const std::u8string& surface)
     {
         // 값마다 자기 표식이 있고, 표식이 이 표면을 가리키지 않으면 그 값은
