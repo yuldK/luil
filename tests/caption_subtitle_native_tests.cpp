@@ -5,6 +5,8 @@
 #include "luil/text/fonts.h"
 #include "luil/theme/ui_theme.h"
 
+#include "host/font_registry.h"
+
 #include "include/core/SkBitmap.h"
 #include "include/core/SkCanvas.h"
 #include "include/core/SkColor.h"
@@ -41,6 +43,8 @@ namespace {
 
     [[nodiscard]] inks render(luil::caption_config config, const float width, const luil::ui_color_palette& palette)
     {
+        const sk_sp<SkTypeface> ui { luil::configured_ui_typeface() };
+        REQUIRE(ui != nullptr);
         const sk_sp<SkTypeface> codicons { luil::load_codicon_typeface() };
         REQUIRE(codicons != nullptr);
         luil::caption_element caption { std::move(config) };
@@ -52,7 +56,7 @@ namespace {
         bitmap.allocN32Pixels(static_cast<int>(width), 36);
         SkCanvas canvas { bitmap };
         canvas.clear(SK_ColorWHITE);
-        luil::draw_context context { .canvas = canvas, .codicon_typeface = codicons.get(), .palette = palette, .scale = 1.0f };
+        luil::draw_context context { .canvas = canvas, .codicon_typeface = codicons.get(), .ui_typeface = ui.get(), .palette = palette, .scale = 1.0f };
         caption.draw(context, {});
 
         inks found {};

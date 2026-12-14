@@ -69,6 +69,18 @@ TEST_CASE("A code face label measures the width it draws", "[ui][label][code-fac
 
 TEST_CASE("The code face width is fixed pitch where the UI face is not", "[ui][code-face][native]")
 {
+    struct restore_fonts
+    {
+        std::u8string ui { luil::configured_ui_family() };
+        std::u8string code { luil::configured_code_family() };
+
+        ~restore_fonts()
+        {
+            luil::set_configured_fonts(ui, code);
+        }
+    };
+    const restore_fonts restore {};
+    luil::set_configured_fonts(u8"Segoe UI", u8"Consolas");
     const luil::measure_context context { .scale = 1.0f };
     const float narrow_code { context.text_width(u8"iiii", 12.0f, {}, luil::text_layout_face::code) };
     const float wide_code { context.text_width(u8"MMMM", 12.0f, {}, luil::text_layout_face::code) };
