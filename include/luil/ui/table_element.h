@@ -24,11 +24,24 @@ namespace luil {
         descending,
     };
 
-    // 칸 안에서 글이 붙는 쪽이다. 숫자·날짜 열은 끝(`end`)에 붙인다.
+    // 칸 안에서 글이 붙는 쪽이다. 숫자·날짜 열은 끝(`end`)에, 상태·점수·순위처럼 한두 글자인 좁은 열은 가운데(`center`)에 둔다.
+    //  - 넘치면 어느 쪽이든 시작에서 잘라 그린다 (`end`와 같은 까닭 — 넘친 글을 끝이나 가운데에 붙이면 앞이 잘린다).
     enum class column_align
     {
         start,
         end,
+        center,
+    };
+
+    // 머리글 칸 사이의 세로 구분선을 어디에 긋는가다 (`table_config::header_separators`).
+    enum class table_header_separators
+    {
+        // 모든 칸의 오른쪽이다 (지금과 같다).
+        all,
+        // 경계를 끌 수 있는 열(`resizable`이고 표에 `resize_column`이 있다)의 오른쪽에만 — 선이 "끌 수 있는 경계"를 알린다.
+        resizable_only,
+        // 긋지 않는다. 머리글 아래 가로선 하나로 끝나는 모양이다. 손잡이의 끌기·커서는 그대로다.
+        none,
     };
 
     // 표의 열 하나다 (table-design.md).
@@ -39,6 +52,10 @@ namespace luil {
         std::u8string key {};
         // 머리글의 글이자 보조 기술이 읽는 열 이름이다.
         std::u8string header {};
+        // 보조 기술이 읽는 열 이름이다. 비어 있으면 `header`다.
+        //  - 머리글에 보일 글이 없거나 한두 글자뿐인 열(선택 상자·아이콘·상태 점)이 "선택"·"상태"로 읽히는 자리다.
+        //  - 머리글 칸(HeaderItem)과 열 경계 손잡이의 이름이 이것이다. 화면에는 그리지 않는다.
+        std::u8string access_name {};
         // 폭이다 (논리 픽셀). 끌어서 바꾸는 것은 `resize_column`이 알린다.
         float width { 120.0f };
         // 끌어도 이 아래로는 줄지 않는다 (논리 픽셀).
@@ -48,6 +65,11 @@ namespace luil {
         //  - `end`는 지금처럼 뒤를 잘라 그린다. 머리글은 이 값과 무관하게 `end`다.
         //  - 표가 그리는 글(`cell_text`)에만 쓰인다. 앱이 지은 칸(`build_cell`)은 그 칸이 정한다.
         text_elide elide { text_elide::end };
+        // 칸 글의 좌우 안쪽 여백이다 (논리 픽셀). 음수(기본)면 `table_cell_padding`이다 (`table_column_padding`).
+        //  - 머리글과 본문이 같은 값을 써서 글의 끝이 맞는다. 정렬 화살표도 이 여백 안쪽에 선다.
+        //  - 표가 그리는 글(`cell_text`)과 머리글에만 쓰인다. 앱이 지은 칸(`build_cell`)은 칸 전체를 받고, 트리 열의
+        //    삼각형·체크 칸 자리는 그대로 `table_cell_padding`이다.
+        float cell_padding { -1.0f };
         sort_direction sort { sort_direction::none };
         // 거짓이면 오른쪽 경계를 끌 수 없다.
         bool resizable { true };
@@ -124,6 +146,8 @@ namespace luil {
         // 열 경계를 끌었다. 끄는 동안 이어서 오고, 끝나면 `resize_column_end`가 한 번 온다.
         table_resize_message_factory resize_column {};
         table_column_message_factory resize_column_end {};
+        // 머리글 칸 사이 세로 구분선이다. 기본은 모든 칸이다 (`table_header_separators`).
+        table_header_separators header_separators { table_header_separators::all };
         // 열 폭을 **이 값으로** 하라는 절대 메시지다 (논리 픽셀). 열 경계 손잡이의 보조 기술 값 정하기(UIA RangeValue `SetValue`)가
         // 낸다.
         //  - 손잡이는 폭의 범위(최솟값 `min_width`, 값은 지금 폭)를 싣는다. 이 factory가 없으면 그 값이 읽기 전용이다.
@@ -197,6 +221,13 @@ namespace luil {
     [[nodiscard]] float table_content_width(std::span<const table_column> columns) noexcept;
     // 끈 변화량에서 최소 폭 아래로 가는 몫을 잘라 낸 값이다.
     [[nodiscard]] float table_resize_delta(const table_column& column, float delta) noexcept;
+    // 그 열의 칸 글 여백이다 (논리 픽셀). `cell_padding`이 음수거나 유한하지 않으면 `table_cell_padding`이다.
+    [[nodiscard]] float table_column_padding(const table_column& column) noexcept;
+    // 보조 기술이 읽는 그 열의 이름이다. `access_name`이 비면 `header`다.
+    [[nodiscard]] const std::u8string& table_column_access_name(const table_column& column) noexcept;
+    // 칸 글이 시작하는 x다 (물리 픽셀). `padding`도 물리 값이다.
+    //  - 글(`text_width`)이 여백 안쪽에 들어가면 `align`대로 서고, 넘치면 정렬과 무관하게 시작(`cell_x + padding`)이다.
+    [[nodiscard]] float table_cell_text_left(column_align align, float cell_x, float cell_width, float padding, float text_width) noexcept;
     // 가로 스크롤을 범위 안으로 다듬는다. 내용이 창보다 좁으면 0이다.
     [[nodiscard]] float table_clamp_scroll(float scroll_x, float content_width, float viewport_width) noexcept;
     // 앞 count개 열의 폭 합이다 (논리 픽셀). count가 열 수보다 크면 열 수로 다듬고, 폭이 음수인 열은 0으로 본다.
