@@ -538,7 +538,7 @@ namespace luil {
             return layout_;
         if (layout_.valid() == false)
             return {};
-        return remake_text_layout(layout_, { .text = std::u8string { text }, .font_size = font_size(), .line_height = box().height });
+        return remake_text_layout(layout_, { .text = std::u8string { text }, .font_size = font_size(), .face = config_.face, .line_height = box().height });
     }
 
     float text_input_element::scroll_for(const text_layout& layout, const std::size_t caret) const
@@ -552,12 +552,13 @@ namespace luil {
         set_bounds(context.slot);
         scale_ = context.scale > 0.0f ? context.scale : 1.0f;
         font_size_ = scaled_font_size(11.0f, scale_);
-        layout_measurer_ = context.measure_text();
+        // 코드 글꼴 칸은 코드 글꼴로 잰다. 문맥에 넣은 측정기(test)는 글꼴보다 앞선다.
+        layout_measurer_ = config_.face == text_layout_face::code && context.measurer == nullptr ? default_code_text_measurer() : context.measure_text();
         layout_ = {};
         const rect_f area { box() };
         if (ui_text_shaping_enabled() && context.measurer == nullptr)
         {
-            auto layout { make_text_layout({ .text = std::u8string { displayed_text() }, .font_size = font_size(), .line_height = area.height }) };
+            auto layout { make_text_layout({ .text = std::u8string { displayed_text() }, .font_size = font_size(), .face = config_.face, .line_height = area.height }) };
             if (layout.backend() != text_layout_backend::unavailable)
                 layout_ = std::move(layout);
         }
@@ -588,7 +589,7 @@ namespace luil {
         const rect_f clip { text_left(), area.y, inner_width(), area.height };
         const std::u8string_view text { displayed_text() };
         const float size { font_size() };
-        const text_measurer& measurer { context.measure_text() };
+        const text_measurer& measurer { layout_measurer_ };
         const auto measure = [&measurer, size](const std::u8string_view value) { return measurer != nullptr ? measurer(value, size) : 0.0f; };
         const auto layout { layout_for(text) };
         const auto position = [&](const std::size_t at) { return layout.valid() ? layout.caret_rect(at).x : measure(text.substr(0, at)); };
@@ -639,8 +640,10 @@ namespace luil {
         return snapshot;
     }
 
-    std::optional<rect_f> text_input_element::text_span_bounds(const text_span_query& query, const text_measurer& measurer) const
+    std::optional<rect_f> text_input_element::text_span_bounds(const text_span_query& query, const text_measurer& given) const
     {
+        // host는 UI 측정기를 넘긴다. 코드 글꼴 칸은 배치에서 고른 코드 측정기로 잰다.
+        const text_measurer& measurer { config_.face == text_layout_face::code && layout_measurer_ != nullptr ? layout_measurer_ : given };
         if (measurer == nullptr)
             return std::nullopt;
 
@@ -672,8 +675,9 @@ namespace luil {
         return rect_f { from, box().y, to - from, box().height };
     }
 
-    std::optional<std::size_t> text_input_element::offset_at(const float x, const text_measurer& measurer) const
+    std::optional<std::size_t> text_input_element::offset_at(const float x, const text_measurer& given) const
     {
+        const text_measurer& measurer { config_.face == text_layout_face::code && layout_measurer_ != nullptr ? layout_measurer_ : given };
         // 조합 중에도 그려진 글(조합 글 포함)에서 찾는다.
         //  - 누름은 host가 조합을 먼저 확정한 뒤에 오고, 확정된 글이 곧 이 글이다.
         // 가린 칸은 그려진 점들 위에서 경계를 찾고 원래 글의 경계로 돌린다 (가린 칸은 조합하지 않는다).
@@ -737,7 +741,7 @@ namespace luil {
             draw_centered_glyph(context.canvas, config_.leading_glyph, { box.x + 7.0f * scale, box.y, glyph_size, box.height }, glyph_font, dim);
         }
 
-        const SkFont font { sk_ref_sp(context.ui_typeface), font_size() };
+        const SkFont font { sk_ref_sp(config_.face == text_layout_face::code && context.code_typeface != nullptr ? context.code_typeface : context.ui_typeface), font_size() };
         const float left { text_left() };
         const float baseline { box.y + (layout_.valid() ? layout_.lines().front().baseline : centered_text_baseline(font, box.height)) };
         const float visible { inner_width() };

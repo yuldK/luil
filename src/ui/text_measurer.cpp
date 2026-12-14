@@ -70,6 +70,19 @@ namespace luil {
         return measure_text()(text, scaled_font_size(font_size, ratio)) / ratio;
     }
 
+    float measure_context::text_width(const std::u8string_view text, const float font_size, const font_style face_style, const text_layout_face face) const
+    {
+        if (face == text_layout_face::ui || measurer != nullptr)
+            return text_width(text, font_size, face_style);
+        if (text.empty())
+            return 0.0f;
+        // 그리기(`make_text_font`)와 같은 face·크기·모양이다.
+        const float ratio { scale > 0.0f ? scale : 1.0f };
+        SkFont font { configured_code_typeface(), scaled_font_size(font_size, ratio) };
+        apply_font_style(font, face_style);
+        return luil::measure_text(text, font) / ratio;
+    }
+
     float measure_context::text_width(const std::u8string_view text, const float font_size, const font_style face_style) const
     {
         if (face_style == font_style {} || measurer != nullptr)

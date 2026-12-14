@@ -48,6 +48,9 @@ namespace luil {
         std::optional<text::line_break_policy> line_break {};
         // 바꾼 줄의 최대 수다. 0이면 무제한이다. 넘치면 마지막 줄의 끝을 `…`로 줄인다.
         std::size_t max_lines { 0 };
+        // 글꼴 종류다. `code`면 경로·해시·식별자를 고정폭 코드 글꼴로 그리고 그 글꼴로 잰다 (`preferred_size`·`measure_wrap`).
+        //  - 문맥에 코드 글꼴이 없으면 UI 글꼴이다.
+        text_layout_face face { text_layout_face::ui };
     };
 
     // 줄을 바꾼 결과다 (`label_element::measure_wrap`). 직접 그리는 글과 같은 값이다 (`measure_text_block`).
