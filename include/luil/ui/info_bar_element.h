@@ -16,6 +16,16 @@ namespace luil {
     // 동작 단추를 옆에 둘 때 글에 남아야 하는 폭이다. 모자라면 단추가 글 아래로 간다.
     inline constexpr float info_bar_side_action_minimum_text { 200.0f };
 
+    // 제목과 본문을 놓는 배치다.
+    enum class info_bar_layout
+    {
+        // 제목 아래에 본문이 선다 (기본). 본문은 폭에서 줄을 바꾼다.
+        stacked,
+        // 제목 뒤에 본문이 같은 줄에 선다. 본문은 흐린 색이고 줄을 바꾸지 않는다(`max_lines`는 읽지 않는다).
+        //  - 폭이 모자라면 본문의 끝부터 줄이고, 본문이 다 사라진 뒤에야 제목의 끝을 줄인다.
+        inline_text,
+    };
+
     struct info_bar_config
     {
         // 막대와 두 단추의 owner다.
@@ -41,6 +51,12 @@ namespace luil {
         std::u8string severity_name {};
         // 닫기 단추의 한 변과 동작 단추의 높이다 (논리 픽셀). 0이면 `info_bar_close_size`와 `text_button_height`다.
         float control_size { 0.0f };
+        info_bar_layout layout { info_bar_layout::stacked };
+        // 막대의 최소 높이다 (논리 픽셀). 0이면 `info_bar_minimum_height`다.
+        //  - 정하면 위·아래 여백의 바닥이 4다. 값은 첫 줄에 선 것(한 줄 글, 닫기, 옆에 선 동작 단추) 중 가장 큰 높이에
+        //    그 바닥 둘을 더한 값보다 작아지지 않는다 — 기본 글 크기와 `control_size` 24에서 32까지 낮출 수 있다.
+        //  - `control_size`가 더 크면 그것을 따라 오른다.
+        float minimum_height { 0.0f };
     };
 
     // 그 폭에서 막대가 차지할 크기다.
@@ -48,6 +64,10 @@ namespace luil {
     {
         float height { 0.0f };  // 논리 픽셀
         bool action_below { false };  // 동작 단추가 글 아래 줄에 서는가
+        // `inline_text`에서 제목과 본문이 그려지는 폭이다 (논리 픽셀). 줄였으면 받은 폭이고, 본문 폭이 0이면 본문이 서지
+        // 않는다. `stacked`에서는 0이다.
+        float title_width { 0.0f };
+        float message_width { 0.0f };
     };
 
     // 화면 안에 남아 있는 상태 알림이다. 토스트는 시간이 지나면 사라지지만 막대는 사용자가 닫거나 앱이 지울 때까지 남는다.
@@ -88,6 +108,9 @@ namespace luil {
             float text_width { 0.0f };
             float title_height { 0.0f };
             text_block_layout message {};
+            // `inline_text`에서 제목과 본문의 폭이다.
+            float inline_title_width { 0.0f };
+            float inline_message_width { 0.0f };
         };
 
         info_bar_config config_ {};
