@@ -4,9 +4,44 @@
 #include "luil/ui/ui_element.h"
 
 #include <optional>
+#include <string>
+#include <unordered_map>
 
 namespace luil {
     class ui_tree;
+
+    // 논리 초점과 페이지가 실제로 받은 초점을 구별한다. 아직 준비되지 않은 페이지는 다음 배치 때 다시 시도한다.
+    class webview_focus_history
+    {
+    public:
+        template <typename Move>
+        void deliver(const std::u8string& surface, const std::u8string& id, Move&& move)
+        {
+            if (id.empty())
+            {
+                forget(surface);
+                return;
+            }
+            if (const auto found { delivered_.find(surface) }; found != delivered_.end() && found->second == id)
+                return;
+            forget(surface);
+            if (move(id))
+                entered(surface, id);
+        }
+
+        void entered(const std::u8string& surface, const std::u8string& id)
+        {
+            delivered_.insert_or_assign(surface, id);
+        }
+
+        void forget(const std::u8string& surface)
+        {
+            delivered_.erase(surface);
+        }
+
+    private:
+        std::unordered_map<std::u8string, std::u8string> delivered_ {};
+    };
 
     // 웹뷰 하나가 이번 frame에 차지할 자리와, 그 자리에 구멍을 뚫을지다.
     //
