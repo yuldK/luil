@@ -40,7 +40,7 @@ namespace {
         config.items.push_back({ .key = u8"a", .label = u8"a.txt", .access_key = U'A' });
         config.items.push_back({ .key = u8"b", .label = u8"b.txt", .shortcut_text = u8"12개 · 1.2 GB", .trailing_kind = luil::menu_trailing_kind::detail });
         config.items.push_back(header(u8"view", u8"보기", true));
-        luil::menu_item_config all { .key = u8"all", .label = u8"모두 선택", .icon = 0xEA60, .kind = luil::menu_item_kind::check, .mixed = true, .shortcut_text = u8"Ctrl+A" };
+        luil::menu_item_config all { .key = u8"all", .label = u8"모두 선택", .icon = 0xEA60, .kind = luil::menu_item_kind::check, .shortcut_text = u8"Ctrl+A", .mixed = true };
         config.items.push_back(std::move(all));
         luil::menu_item_config locked { .key = u8"locked", .label = u8"잠긴 열", .enabled = false, .kind = luil::menu_item_kind::check, .checked = true };
         locked.description = u8"먼저 폴더를 열어야 합니다";
@@ -240,4 +240,15 @@ TEST_CASE("A menu separator covers whole physical rows at every scale", "[ui][me
         for (const luil::ui_color color : rows)
             REQUIRE(color == rows.front());
     }
+}
+
+TEST_CASE("Existing positional initializers keep their distance and shortcut", "[ui][menu][compatibility]")
+{
+    const luil::interaction_config config { std::chrono::milliseconds { 520 }, 3.0f, 7.0f };
+    REQUIRE(config.drag_start_distance == 7.0f);
+    REQUIRE(config.double_click_with_modifiers);
+    const luil::menu_item_config item { u8"open", u8"Open", 0, true, false, luil::menu_item_kind::action, false, u8"Ctrl+O", {}, U'O' };
+    REQUIRE(item.shortcut_text == u8"Ctrl+O");
+    REQUIRE(item.access_key == U'O');
+    REQUIRE_FALSE(item.mixed);
 }

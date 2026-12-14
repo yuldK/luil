@@ -1073,13 +1073,6 @@ namespace luil {
         //  - tooltip을 세우는 hover는 마우스·펜 이동과 Windows 창 버튼 hover뿐이다. 키보드 초점·보조 기술·터치는
         //    hover 시계를 세우지 않으므로 tooltip이 서지 않는다.
         std::optional<point_f> hover_point {};
-        // 포인터 자리의 tooltip을 보일 요소다 (`ui_element::set_tooltip_passthrough`). 비어 있으면 `hovered`의 tooltip이다.
-        //  - 누름을 통과시키는 tooltip 칸은 hit가 되지 않으므로 `hovered`는 그 아래 요소(행)이고, 설명은 이 칸의 것이다.
-        //  - `hovered`와 같은 표면이다 (`hovered_surface`). 함께 세우고 함께 비운다.
-        ui_element_id tooltip_owner {};
-        // `hovered`가 칸을 답하는 요소(`ui_element::set_regions`)일 때 포인터 아래의 칸이다. 그 밖에는 비어 있다.
-        //  - 요소는 그리기에서 이 키로 칸의 hover를 그린다. tooltip은 칸의 글과 자리로 뜬다.
-        std::optional<ui_region> hovered_region {};
         std::optional<drag_visual> drag {};
         // 키보드 초점이다 (element라면 무엇이든).
         // Tab이 옮기고, 자리인 element를 누르면 그리로 간다
@@ -1127,6 +1120,13 @@ namespace luil {
         //    문자 입력은 controller가 버린다.
         //  - 막대 상태는 tree로 오므로 tree를 받을 때도 다시 센다.
         bool menu_keys { false };
+        // 포인터 자리의 tooltip을 보일 요소다 (`ui_element::set_tooltip_passthrough`). 비어 있으면 `hovered`의 tooltip이다.
+        //  - 누름을 통과시키는 tooltip 칸은 hit가 되지 않으므로 `hovered`는 그 아래 요소(행)이고, 설명은 이 칸의 것이다.
+        //  - `hovered`와 같은 표면이다 (`hovered_surface`). 함께 세우고 함께 비운다.
+        ui_element_id tooltip_owner {};
+        // `hovered`가 칸을 답하는 요소(`ui_element::set_regions`)일 때 포인터 아래의 칸이다. 그 밖에는 비어 있다.
+        //  - 요소는 그리기에서 이 키로 칸의 hover를 그린다. tooltip은 칸의 글과 자리로 뜬다.
+        std::optional<ui_region> hovered_region {};
 
         [[nodiscard]] bool operator==(const interaction_snapshot&) const = default;
     };

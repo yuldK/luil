@@ -67,8 +67,6 @@ namespace luil {
         std::u8string name {};
         // 닫기 단추의 툴팁이자 이름이다. 비면 기본 문구(닫기)다.
         std::u8string close_tooltip {};
-        // 닫기 단추의 접근 이름이다. 비면 툴팁 글이 이름이다 (`dialog_caption_config::close_access_name`과 같다).
-        std::u8string close_access_name {};
         // modal이 닫힌 뒤 초점이 돌아갈 바깥 자리다 (`modal_host_config::focus_return`과 같다). 비modal에서는 쓰이지 않는다.
         ui_element_id focus_return {};
         // 연 시각이다. 비면(시계의 처음) 나타남 움직임이 없다 (결정 5).
@@ -77,6 +75,8 @@ namespace luil {
         float width { teaching_tip_default_width };
         // 행동 단추의 높이와 닫기 단추의 한 변이다. 0이면 `text_button_height`와 24다. 터치 앱이 올린다.
         float control_size { 0.0f };
+        // 닫기 단추의 접근 이름이다. 비면 툴팁 글이 이름이다 (`dialog_caption_config::close_access_name`과 같다).
+        std::u8string close_access_name {};
         // `focus_return`을 쓸 수 없을 때(그 사이에 꺼졌거나, 숨었거나, 사라졌다) 차례로 볼 대체 자리다.
         //  - 앞에서부터 처음으로 초점을 받을 수 있는 것에 세운다. 모두 쓸 수 없으면 지금처럼 초점 없음이다.
         //  - 비modal에서는 쓰이지 않는다. 바깥에 다른 가둠이 서 있으면 `focus_return`과 함께 쓰이지 않는다.
