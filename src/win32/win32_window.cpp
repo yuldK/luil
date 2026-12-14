@@ -64,6 +64,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <unordered_map>
 #include <utility>
 #include <variant>
 
@@ -545,9 +546,13 @@ namespace luil::win32 {
 
                 // 지금 논리 초점이 어디인가. 자리표에 **닿는 순간**에만 페이지로
                 // 넘기려면 직전 값과 견줘야 한다.
+                //  - 견줄 값은 **이 표면의** 직전 초점이다. 표면마다 이 함수가 불리므로 기록이 하나뿐이면 toast·popup·보조 창을
+                //    그릴 때 (그 표면에는 초점이 없어) 기록이 비고, 다음 주 창 frame이 초점이 막 닿은 것으로 보고 페이지 안에서
+                //    옮긴 초점을 첫 자리로 되돌린다.
                 ui_element_id state_focus {};
                 if (app_host* const focus_host { host_.get() }; focus_host != nullptr)
                     state_focus = interaction_for_surface(focus_host->acquire_interaction(), surface).focused;
+                const ui_element_id previous_focus { last_focus_[surface] };
 
                 for (const ui_webview& want : last_frame_->webviews)
                 {
@@ -582,7 +587,7 @@ namespace luil::win32 {
                     // 페이지 안으로 들여보내야 그 다음 Tab이 페이지 안을 돈다.
                     //  - 웹뷰가 이미 쥐고 있으면 다시 넘기지 않는다. 매 frame 부르면
                     //    페이지 안에서 옮긴 초점이 첫 자리로 되돌아간다.
-                    if (last_focus_ != placeholder_id && placeholder_id == state_focus)
+                    if (previous_focus != placeholder_id && placeholder_id == state_focus)
                         static_cast<void>(webviews_.move_focus_in(want.id, false));
                     // **웹뷰가 실제로 서 있을 때만 비운다.** 서지 않은 자리를 비우면
                     // 그 아래에 아무것도 없어 바탕 화면이 비친다 — 자리표의
@@ -590,7 +595,11 @@ namespace luil::win32 {
                     if (layout.punch_hole() && webviews_.opens_hole(want.id))
                         webview_holes_.push_back(pixel_rect { layout.x, layout.y, layout.width, layout.height });
                 }
-                last_focus_ = state_focus;
+                // 초점이 없는 표면은 기록을 지운다 — 없는 기록은 빈 id로 읽히므로 뜻은 같고, 닫힌 popup의 기록이 쌓이지 않는다.
+                if (state_focus == ui_element_id {})
+                    last_focus_.erase(surface);
+                else
+                    last_focus_[surface] = state_focus;
                 return webview_holes_;
             }
 
@@ -3973,9 +3982,10 @@ namespace luil::win32 {
             bool webview_deliver_bound_ { false };
             // 이번 표면에서 비울 자리들이다. 표면 하나를 그리는 동안만 유효하다.
             std::vector<pixel_rect> webview_holes_ {};
-            // 직전 frame의 논리 초점이다. 자리표에 **닿는 순간**을 가리기 위한 것이고,
+            // 표면별 직전 frame의 논리 초점이다 (표면 id → 초점). 자리표에 **닿는 순간**을 가리기 위한 것이고,
             // 매 frame 넘기면 페이지 안에서 옮긴 초점이 첫 자리로 되돌아간다.
-            ui_element_id last_focus_ {};
+            //  - 표면마다 따로 둔다. 다른 표면을 그린 frame이 주 창의 기록을 비우면 안 된다.
+            std::unordered_map<std::u8string, ui_element_id> last_focus_ {};
             // 마지막으로 본 게시본이다. 자리 계산이 그리기 시점에 목록을 다시 본다.
             file_dialog_gate file_dialog_gate_ {};
             std::shared_ptr<const ui_frame> last_frame_ {};

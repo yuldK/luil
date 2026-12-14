@@ -88,7 +88,7 @@ Visible WebView는 half-open rectangle 안의 pointer input을 소비해 뒤의 
 
 ## Keyboard focus와 text input
 
-`webview_element`는 tab stop이며 hit-opaque지만 Luil focus trap은 아니다. Logical focus가 처음 slot에 오면 host가 `MoveFocus`를 호출해 page focus sequence에 진입한다.
+`webview_element`는 tab stop이며 hit-opaque지만 Luil focus trap은 아니다. Logical focus가 처음 slot에 오면 host가 `MoveFocus`를 호출해 page focus sequence에 진입한다. "처음"은 표면마다 직전 frame의 logical focus와 견줘 가린다. toast·popup·보조 창을 그린 frame이 주 창의 기록을 비우지 않으므로, page 안에서 옮긴 focus가 다른 표면이 그려진 뒤 첫 자리로 되돌아가지 않는다.
 
 Page 안에서는 WebView2가 keyboard, character, accessibility, IME를 소유한다. Luil은 일반 key를 재전송하지 않는다. `GotFocus`와 `LostFocus`는 pointer로 진입한 경우까지 browser controller와 slot의 logical focus를 동기화한다.
 
