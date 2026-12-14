@@ -714,6 +714,9 @@ namespace luil {
         // 읽은 순간의 클립보드 번호다 (Win32 `GetClipboardSequenceNumber`). 붙여 넣어 옮긴 뒤 클립보드를 비울 때
         // `clipboard_files_copy_request::expected_sequence`로 돌려준다. 지원하지 않는 플랫폼은 0이다.
         std::uint32_t sequence { 0 };
+        // Win32에서 파일 목록이 있었지만 전부 읽지 못했다. 일부만 옮기지 않도록 paths는 비우고 intent는 copy로 둔다.
+        //  - 이때는 붙여넣거나 클립보드를 비우지 않는다. 파일이 없는 정상 응답과는 이 값으로 구별한다.
+        bool incomplete { false };
 
         [[nodiscard]] bool operator==(const file_clipboard_content&) const noexcept = default;
     };

@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | `clipboard_files_copy_request { paths, intent, expected_sequence }` | 앱 → 클립보드 | UTF-8 절대 경로 목록과 `file_clipboard_intent::copy`·`cut`을 넣는다. 빈 목록은 클립보드를 비운다. `expected_sequence`가 있으면 클립보드가 그 번호일 때만 쓴다 |
 | `clipboard_files_paste_request { tag }` | 앱 → 클립보드 | 클립보드의 파일 목록을 읽어 달라는 요청이다 |
-| `file_clipboard_content { paths, intent, supported, tag, sequence }` | 클립보드 → 앱 | 읽은 답과 읽은 순간의 클립보드 번호다. `app_delegate::make_file_clipboard_message`가 앱 메시지로 짓는다 |
+| `file_clipboard_content { paths, intent, supported, tag, sequence, incomplete }` | 클립보드 → 앱 | 읽은 답과 읽은 순간의 클립보드 번호다. `app_delegate::make_file_clipboard_message`가 앱 메시지로 짓는다 |
 | `clipboard_change { owned, sequence, has_files, has_image }` | 클립보드 → 앱 | 클립보드가 바뀌었다. `app_delegate::make_clipboard_changed_message`가 앱 메시지로 짓는다. `has_image`는 [그림 클립보드](image-clipboard-design.md)의 칸이다 |
 
 두 요청은 `input_action`이라 element 액션이나 정책(`interaction_policy::on_key`의 Ctrl+X·C·V)이 돌려줄 수 있다. logic thread가 앱 상태에서 정한 순간에는 `app_host::post_clipboard_request`로 넣는다 — 어느 thread에서 불러도 된다. 실제 클립보드 접근은 언제나 UI thread의 몫이다.
@@ -25,6 +25,8 @@
 경로는 드라이브 절대 경로(`C:\`)나 UNC(`\\server\share`)여야 한다. 긴 경로 접두어가 붙은 그 둘(`\\?\C:\…`, `\\?\UNC\…`)도 받는다. 장치 경로(`\\.\…`)와 드라이브·UNC가 아닌 긴 경로(`\\?\Volume{…}`)는 파일로 붙여 넣을 수 없어 받지 않는다. 하나라도 아니면 아무것도 넣지 않는다 — 탐색기는 상대 경로를 붙여 넣는 사람의 현재 폴더로 읽는다. 둘째 형식을 넣지 못하면 첫째도 거둔다. 뜻이 빠진 잘라내기는 복사로 읽혀 원본이 남는다.
 
 읽기는 `CF_HDROP`의 목록(파일 끌기와 같은 상한 `max_dropped_paths`)과 `Preferred DropEffect`를 읽는다. 값이 없으면 복사다. 이동만 있으면 잘라내기이고, 복사와 함께 있으면(탐색기의 복사는 복사+링크다) 복사다 — 원본을 옮겨 버리는 쪽으로 추측하지 않는다.
+
+Win32에서 파일 목록을 열지 못했거나 1,024개 상한을 넘었거나 경로를 하나라도 읽고 변환하는 데 실패하면 `incomplete`가 참이다. 복사·잘라내기 모두 `paths`는 비우고 `intent`는 `copy`로 돌려준다. 앱은 붙여넣기와 클립보드 비우기를 중단하고 사용자에게 목록 전체를 읽지 못했다고 알릴 수 있다. 파일 형식이 없으면 빈 목록에 `incomplete`는 거짓이다. 일반 끌어 놓기는 기존대로 상한 안에서 읽은 경로를 전달한다.
 
 주 창은 시작할 때 `AddClipboardFormatListener`로 클립보드를 듣고, `WM_CLIPBOARDUPDATE`마다 `clipboard_change`를 알린다. `owned`는 지금 클립보드의 임자가 이 앱의 주 창인가(`GetClipboardOwner`)이고 `sequence`는 `GetClipboardSequenceNumber`, `has_files`는 지금 `CF_HDROP`이 있는가, `has_image`는 지금 등록 형식 "PNG"나 `CF_DIB`가 있는가다. 앱이 넣은 직후에도 한 번 온다(`owned` 참).
 

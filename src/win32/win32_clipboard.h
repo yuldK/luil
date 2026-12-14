@@ -5,6 +5,8 @@
 
 #include <windows.h>
 
+#include <shellapi.h>
+
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -116,8 +118,11 @@ namespace luil::win32 {
     //  - `expected_sequence`가 있으면 클립보드를 연 뒤 번호가 그것일 때만 쓴다. 다르면 아무것도 하지 않고 거짓이다.
     [[nodiscard]] bool copy_files_to_clipboard(HWND owner, std::span<const std::u8string> paths, file_clipboard_intent intent, std::optional<std::uint32_t> expected_sequence = std::nullopt) noexcept;
 
+    // 빌린 CF_HDROP을 한 목록으로 읽는다. 파일을 끌어 온 경우와 달리 항목이 하나라도 빠지면 붙여넣지 않는다.
+    [[nodiscard]] file_clipboard_content file_clipboard_from_drop(HDROP drop, std::optional<DWORD> effect);
+
     // 클립보드의 파일 목록과 뜻, 읽은 순간의 번호다. 파일 목록이 없거나 읽지 못하면 빈 목록이고, 뜻이 없으면 복사다.
-    // 목록은 `max_dropped_paths`까지 읽는다 (파일 끌기와 같은 상한).
+    // 목록이 max_dropped_paths를 넘거나 일부라도 읽지 못하면 incomplete다.
     [[nodiscard]] file_clipboard_content read_files_from_clipboard(HWND owner) noexcept;
 
     // 한 클립에 넣을 형식 하나다 (형식 번호와 블록 바이트, image-clipboard-design.md).
