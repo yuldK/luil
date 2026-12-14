@@ -14,6 +14,10 @@ namespace luil {
         int title_font_size { 14 };
         int application_icon_size { 16 };
         int button_icon_size { 14 };
+        // 앱 단추(`caption_config::app_buttons`) 한 칸의 폭이다. 0 이하면 `button_width`다.
+        //  - 창 버튼보다 좁고 촘촘한 명령 단추 줄을 둘 때 쓴다. 창 버튼의 폭과 비클라이언트 판정(`caption_layout`)은
+        //    `button_width` 그대로다 — 앱 단추의 자리는 판정이 게시된 tree에서 읽는다.
+        int app_button_width { 0 };
     };
 
     inline constexpr caption_ui_metrics default_caption_ui_metrics {};
