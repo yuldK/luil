@@ -345,6 +345,12 @@ namespace luil {
         return access_index_.contains(id);
     }
 
+    bool ui_tree::access_contains(const ui_element_id& id) const
+    {
+        const auto found { access_index_.find(id) };
+        return found != access_index_.end() && found->second.position != no_access_position;
+    }
+
     const std::vector<const ui_element*>& ui_tree::access_top_level() const noexcept
     {
         return access_top_;

@@ -794,7 +794,7 @@ namespace luil::win32 {
             return {};
         // 표면이 답하고 tree가 확인한다. 지금 tree에 없는 요소는 대신 설 수 없다 (그 창은 기본 provider대로 선다).
         const ui_element_id element { host_->accessibility_window_element(window) };
-        const ui_element* const found { element != ui_element_id {} ? tree->find(element) : nullptr };
+        const ui_element* const found { element != ui_element_id {} && tree->access_contains(element) ? tree->find(element) : nullptr };
         if (found == nullptr || host_->accessibility_embedded_window(*found) != window)
             return {};
         return element;
@@ -980,7 +980,7 @@ namespace luil::win32 {
             if (focused == ui_element_id {})
                 return S_OK;
             const ui_tree* const tree { host_->accessibility_tree() };
-            if (tree == nullptr || tree->find(focused) == nullptr)
+            if (tree == nullptr || tree->access_contains(focused) == false)
                 return S_OK;
             *result = make_element_provider(focused);
             return S_OK;
@@ -1000,10 +1000,10 @@ namespace luil::win32 {
         {
             const bool cell { id.kind == ui_element_kind::table_cell };
             const auto& grid { cell ? container : id };
-            if (tree == nullptr || grid.kind != ui_element_kind::virtual_list || tree->visibly_contains(grid) == false)
+            if (tree == nullptr || grid.kind != ui_element_kind::virtual_list || tree->access_contains(grid) == false)
                 return {};
             const auto* const table { dynamic_cast<const table_element*>(tree->find({ ui_element_kind::table, grid.owner })) };
-            if (table == nullptr || &table->body() != tree->find(grid))
+            if (table == nullptr || &table->body() != tree->find(grid) || table->body().access_leaf())
                 return {};
             if (cell == false)
                 return { table };
@@ -1053,7 +1053,7 @@ namespace luil::win32 {
             return nullptr;
         if (tree != nullptr)
             *tree = current;
-        return current->find(id_);
+        return current->access_contains(id_) ? current->find(id_) : nullptr;
     }
 
     const ui_element* uia_element_provider::resolve_item(const ui_tree** tree, std::unique_ptr<ui_element>& probe) const
@@ -1067,6 +1067,9 @@ namespace luil::win32 {
         }
         if (tree != nullptr)
             *tree = current;
+        // 접근 tree에서 빠진 실제 자식을 가상 항목으로 되살리지 않는다.
+        if (current->find(id_) != nullptr)
+            return nullptr;
         if (id_.kind == ui_element_kind::table_cell)
         {
             const auto cell { grid_at(current, id_, container_) };
@@ -1077,10 +1080,12 @@ namespace luil::win32 {
             return probe.get();
         }
         // 지어지지 않은 모델 항목이다. 숨은 container의 항목은 읽을 자리가 아니다 (`access_children`과 같은 답).
-        if (container_ == ui_element_id {} || current->visibly_contains(container_) == false)
+        if (container_ == ui_element_id {} || current->access_contains(container_) == false)
             return nullptr;
         const ui_element* const container { current->find(container_) };
-        const access_item_model* const items { container != nullptr ? container->access_items() : nullptr };
+        if (container == nullptr || container->access_leaf())
+            return nullptr;
+        const access_item_model* const items { container->access_items() };
         if (items == nullptr)
             return nullptr;
         const std::optional<std::size_t> index { items->access_item_index(id_) };
@@ -1123,6 +1128,9 @@ namespace luil::win32 {
             std::unique_ptr<ui_element> probe {};
             const ui_element* const element { resolve_item(&tree, probe) };
             uia_surface_host* const host { root_->host() };
+            // 잠시 숨은 가지의 명령 거절은 종전처럼 비활성으로 답한다.
+            if (element == nullptr && tree != nullptr && tree->find(id_) != nullptr && tree->visibly_contains(id_) == false)
+                return UIA_E_ELEMENTNOTENABLED;
             if (element == nullptr || tree == nullptr || host == nullptr)
                 return UIA_E_ELEMENTNOTAVAILABLE;
             // 비활성과 "손이 닿지 않는 자리"(가둠 뒤·숨은 것)는 클라이언트에게 같은
@@ -1309,7 +1317,7 @@ namespace luil::win32 {
                 break;
             case UIA_ItemContainerPatternId:
                 // 창 밖 항목까지 찾는 container만이다 — tree의 자식이 전부인 container는 형제 순회로 충분하다.
-                if (probe == nullptr && element->access_items() != nullptr)
+                if (probe == nullptr && element->access_leaf() == false && element->access_items() != nullptr)
                     *result = static_cast<IItemContainerProvider*>(this);
                 break;
             case UIA_VirtualizedItemPatternId:
@@ -1690,6 +1698,8 @@ namespace luil::win32 {
             const ui_tree* tree { nullptr };
             const ui_element* const element { resolve(&tree) };
             uia_surface_host* const host { root_->host() };
+            if (element == nullptr && tree != nullptr && tree->find(id_) != nullptr && tree->visibly_contains(id_) == false)
+                return UIA_E_INVALIDOPERATION;
             if (element == nullptr || tree == nullptr || host == nullptr)
                 return UIA_E_ELEMENTNOTAVAILABLE;
             // 자리가 아니거나 손이 닿지 않으면 청하지 않는다. 청해도 서지 않을 것을
@@ -2287,7 +2297,7 @@ namespace luil::win32 {
             const ui_element* const element { resolve() };
             if (element == nullptr)
                 return UIA_E_ELEMENTNOTAVAILABLE;
-            const access_item_model* const items { element->access_items() };
+            const access_item_model* const items { element->access_leaf() ? nullptr : element->access_items() };
             if (items == nullptr)
                 return UIA_E_INVALIDOPERATION;
             const std::size_t count { items->access_item_count() };
@@ -2762,7 +2772,7 @@ namespace luil::win32 {
             const ui_tree* const tree { host->accessibility_tree() };
             if (tree == nullptr)
                 return nullptr;
-            return tree->find(id);
+            return tree->access_contains(id) ? tree->find(id) : nullptr;
         }
 
         // 문자 아닌 단위를 이 저장소가 아는 단위로 모은다. 모르는 단위는 다음 큰 단위로 물러선다 (UIA의 규칙):
@@ -3116,6 +3126,9 @@ namespace luil::win32 {
         return guarded([&]() -> HRESULT {
             if (result == nullptr)
                 return E_POINTER;
+            *result = nullptr;
+            if (resolve_text_element(*root_, id_) == nullptr)
+                return UIA_E_ELEMENTNOTAVAILABLE;
             *result = root_->make_element_provider(id_);
             return S_OK;
         });

@@ -183,6 +183,8 @@ namespace luil {
         // 질문이다 — 조상만 숨은 자식이 여기서 걸러진다 (hit test와 같은 규칙).
         // 접근 색인이 보이는 경로 위의 것만 담으므로 답은 색인에서 O(1)이다.
         [[nodiscard]] bool visibly_contains(const ui_element_id& id) const;
+        // 접근 tree에 실제로 선 자리인가. 화면에 보여도 구조 요소와 접근 잎의 자손은 빠진다.
+        [[nodiscard]] bool access_contains(const ui_element_id& id) const;
         // 최상위 접근 요소들이다 (생성 때 한 번 지은 색인).
         // root가 구조(`none`)면 접혀 그 자식들이고, 접근 요소면 root 하나다 —
         // 접근 tree의 통상 규칙 그대로다. 빈 tree(null root)면 비어 있다.

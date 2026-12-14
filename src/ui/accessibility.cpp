@@ -145,9 +145,8 @@ namespace luil {
 
     bool access_reachable(const ui_tree& tree, const ui_element_id& id)
     {
-        // root부터 대상까지의 경로 전체가 보여야 한다 — 색인(find)은 숨은 부모
-        // 아래 자식도 담으므로 대상 자신의 visible()만으로는 부족하다.
-        if (tree.visibly_contains(id) == false)
+        // 보이는 자리도 접근 잎의 자손이면 보조 기술이 따로 실행할 수 없다.
+        if (tree.access_contains(id) == false)
             return false;
         // 가둠이 없으면 어디든 안이다 (`within_focus_trap`의 규약).
         if (tree.within_focus_trap(id))
@@ -286,6 +285,8 @@ namespace luil {
     std::vector<ui_element_id> access_selected_ids(const ui_element& container)
     {
         std::vector<ui_element_id> ids {};
+        if (container.access_leaf())
+            return ids;
         if (const access_item_model* const items { container.access_items() }; items != nullptr)
         {
             for (const std::size_t index : items->access_selected_indices())
