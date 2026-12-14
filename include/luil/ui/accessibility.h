@@ -96,6 +96,14 @@ namespace luil {
 
     enum class access_orientation { horizontal, vertical };
 
+    // 정렬할 수 있는 머리글 칸의 지금 정렬이다 (`access_info::sort`).
+    enum class access_sort
+    {
+        none,
+        ascending,
+        descending,
+    };
+
     // 글이 바뀌면 보조 기술이 저절로 읽는 자리(live region)인가다 (UIA LiveSetting).
     enum class access_live
     {
@@ -162,6 +170,10 @@ namespace luil {
         std::u8string access_key {};
         // 흘리는 창의 자리다 (UIA Scroll). 있으면 `access_command::set_scroll_percent`를 받는다.
         std::optional<access_scroll_state> scroll {};
+        // 눌러서 정렬하는 머리글 칸의 지금 정렬이다. 없으면 정렬할 수 없는 칸이다.
+        //  - 값이 있는 머리글 칸(`header_item`)은 실행(UIA Invoke)을 받는다 — 정렬을 청하는 누름이다.
+        //  - platform은 방향을 상태 글(UIA ItemStatus)과 ARIA 정렬(`AriaProperties`의 `sort=`)로 알린다.
+        std::optional<access_sort> sort {};
         // 실행을 받는가다 (UIA IsEnabled). `access_info_of`가 `ui_element::enabled()`로 채운다.
         //  - 비활성 단추도 이름과 까닭(`help`)을 지닌 채 tree에 남는다. 활성이 바뀌면 platform이 알린다.
         bool enabled { true };

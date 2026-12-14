@@ -102,6 +102,9 @@ namespace luil::default_text {
     // 요소마다 함수를 둔다.
     [[nodiscard]] std::u8string_view teaching_tip_name() noexcept;  // 안내
     [[nodiscard]] std::u8string_view teaching_tip_close() noexcept;  // 닫기
+    // 정렬한 표 머리글 칸의 상태 글이다 (UIA ItemStatus, docs/table-design.md).
+    [[nodiscard]] std::u8string_view table_sorted_ascending() noexcept;  // 오름차순 정렬됨
+    [[nodiscard]] std::u8string_view table_sorted_descending() noexcept; // 내림차순 정렬됨
     // 탭 닫기 단추의 툴팁이자 접근 이름이다 ("문서 닫기"). 글리프뿐인 단추라 이름이 없으면 접근 tree에서 빠지고, 탭마다
     // 단추가 서므로 어느 탭의 단추인지 이름에 든다. 어순은 표의 문장이다 (`split_button_arrow_name`과 같은 꼴).
     [[nodiscard]] std::u8string tab_close_name(std::u8string_view tab_label);

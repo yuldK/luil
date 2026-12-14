@@ -99,6 +99,8 @@
 - 본문은 가상 목록의 역할 재지정(`virtual_list_config::role`·`row_role`)으로 DataGrid와 DataItem이 된다. `table`은 `list`처럼 선택 container라 고른 행을 읽는다.
 - 본문 행의 자리표는 `virtual_list_row_id(표 owner, 행 키)`다. 같은 화면의 다른 목록이 같은 키를 보여도 겹치지 않는다 ([행 자리표](virtual-list-design.md#행-자리표)).
 - 머리글 칸은 HeaderItem이고 이름은 열 머리글이다.
+- 눌러서 정렬하는 머리글 칸(열이 `sortable`이고 표에 `sort_request`가 있다)은 지금 정렬(`access_info::sort`)을 싣고 Invoke를 받는다. Invoke는 머리글 누름과 같은 `sort_request`다. 방향은 상태 글(UIA ItemStatus, "오름차순 정렬됨"·"내림차순 정렬됨")과 ARIA 정렬(AriaProperties `sort=ascending`·`descending`·`none`)로 알리고, 방향이 바뀌면 ItemStatus 변화를 알린다. 정렬할 수 없는 열은 방향이 그려져 있어도 둘 다 없다.
+- 열 경계 손잡이는 Thumb이고 이름은 열 머리글이다. 폭의 범위(RangeValue)를 싣는다 — 최솟값은 `min_width`, 값은 지금 폭, 위 끝은 알리는 값(`table_access_max_width`, 지금 폭이 더 넓으면 그 폭)이다. 값 정하기는 절대 폭 메시지 `resize_column_to`다. 변화량(`resize_column`)으로 환산하지 않는 이유는 `scroll_horizontal_to`와 같다. 없으면 값이 읽기 전용이다. 최소 폭 아래는 최소 폭으로 다듬고, 고정 열은 끌기와 같은 한도까지만 넓힌다.
 - 화면 밖 행의 찾기·선택 읽기·위치·들이기는 본문 가상 목록이 모델로 답한다 (ItemContainer·VirtualizedItem, [virtual-list-design.md](virtual-list-design.md#모델로-답하는-접근성)). 지어지지 않은 행도 DataItem으로 읽힌다.
 - 고정 열이 있어도 접근 트리의 모양은 같다. 흐르는 열을 담는 레인은 구조(`none`)라 접히고, 고정이라는 사실은 알리지 않는다 ([고정 열](frozen-columns-design.md)).
 - Windows 본문은 Grid·Table 패턴을 제공한다. `GetItem(row, column)`은 요청한 칸 하나만 만들고 행과 열의 키를 기억한다. 정렬과 열 이동 뒤에는 같은 키를 새 좌표에서 다시 찾는다. 키가 사라지면 `UIA_E_ELEMENTNOTAVAILABLE`이다.
