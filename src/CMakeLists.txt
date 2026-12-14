@@ -145,6 +145,7 @@ luil_add_source_filter(luil_core_files "ui/foundation"
     ui/text_layout_internal.h
     ui/text_layout_skia.h
     "${public_headers}/ui/text_layout.h"
+    "${public_headers}/ui/text_layout_face.h"
     "${public_headers}/ui/ui_element_id.h"
     ui/ui_platform.cpp
     "${public_headers}/ui/ui_platform.h"

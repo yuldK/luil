@@ -289,6 +289,11 @@ namespace luil {
         std::u8string link_hint {};
         // 콤보처럼 오류를 칸 밖에 그리면서 같은 안내를 편집 칸에 연결할 때 쓴다.
         std::u8string accessible_error {};
+        // 글을 그리는 글꼴이다. `code`면 경로·해시·식별자·패턴을 고정폭 코드 글꼴로 그린다 (`text_area_config::face`와 같다).
+        //  - 그리기·caret·누른 자리(`offset_at`)·IME 질의(`text_span_bounds`)가 모두 그 글꼴로 잰다. host가 넘긴 UI 측정기
+        //    대신 코드 측정기를 쓴다. 문맥에 넣은 측정기(test)는 글꼴보다 앞선다.
+        //  - 문맥에 코드 글꼴이 없으면 UI 글꼴이다. 가린 칸(`secret`)의 점도 같은 글꼴이다.
+        text_layout_face face { text_layout_face::ui };
     };
 
     // 앞 글리프와 지우기 버튼의 크기, 그리고 글과의 간격이다 (논리 픽셀).
