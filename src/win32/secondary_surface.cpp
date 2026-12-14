@@ -80,6 +80,9 @@ namespace luil::win32 {
         case WM_DPICHANGED: {
             // 보조 창은 실제로 다른 배율의 모니터로 옮겨 다닌다.
             set_dpi(HIWORD(word_parameter));
+            // 배율을 재정의한 창은 시스템 배율을 따르지 않는다 — 배율도 크기도 그대로다.
+            if (context_.config().scale_override > 0.0f)
+                return 0;
             const auto* suggested { reinterpret_cast<const RECT*>(long_parameter) };
             SetWindowPos(window_, nullptr, suggested->left, suggested->top, suggested->right - suggested->left, suggested->bottom - suggested->top, SWP_NOACTIVATE | SWP_NOZORDER);
             // 새 크기는 이어지는 WM_SIZE가 renderer로 옮긴다. **배율은 여기서 직접

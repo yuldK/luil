@@ -1,10 +1,12 @@
 #include "luil/win32/win32_window.h"
 
+#include "host/docked_placement.h"
 #include "host/file_dialog_gate.h"
 #include "host/focus_request_tracker.h"
 #include "host/font_registry.h"
 #include "host/popup_reconcile.h"
 #include "host/registry_font_resolver.h"
+#include "host/scale_override.h"
 #include "host/screen_position.h"
 #include "host/surface_invalidate.h"
 #include "host/system_appearance_observer.h"
@@ -16,13 +18,12 @@
 #include "win32/backdrop.h"
 #include "win32/caption_surface.h"
 #include "win32/composition_device.h"
+#include "win32/docked_surface.h"
 #include "win32/dpi_scale.h"
 #include "win32/drag_ghost_window.h"
 #include "win32/embedded_assets.h"
 #include "win32/file_dialog.h"
 #include "win32/hotkey_win32.h"
-#include "host/docked_placement.h"
-#include "win32/docked_surface.h"
 #include "win32/instance_message.h"
 #include "win32/jump_list.h"
 #include "win32/layered_placement.h"
@@ -32,14 +33,14 @@
 #include "win32/skia_renderer.h"
 #include "win32/surface_input.h"
 #include "win32/taskbar_button.h"
-#include "win32/tray_icon_win32.h"
 #include "win32/text_scale.h"
+#include "win32/tray_icon_win32.h"
 #include "win32/utf8.h"
 #include "win32/webview_host.h"
 #include "win32/win32_clipboard.h"
-#include "win32/win32_image_clipboard.h"
 #include "win32/win32_drop.h"
 #include "win32/win32_error.h"
+#include "win32/win32_image_clipboard.h"
 #include "win32/window_messages.h"
 #include "win32/window_mode.h"
 #include "win32/window_surface.h"
@@ -58,9 +59,11 @@
 #include <chrono>
 #include <cmath>
 #include <cstdint>
+#include <iterator>
 #include <limits>
 #include <memory>
 #include <optional>
+#include <string>
 #include <utility>
 #include <variant>
 
@@ -81,6 +84,19 @@ namespace luil::win32 {
     }
 
     namespace {
+        // 환경 변수 `LUIL_SCALE`의 글이다. 없거나 너무 길면 빈 글이다. 값은 숫자와 `.`·`%`라 ASCII로 옮긴다.
+        [[nodiscard]] std::string scale_override_environment()
+        {
+            wchar_t buffer[32] {};
+            const DWORD length { GetEnvironmentVariableW(L"LUIL_SCALE", buffer, static_cast<DWORD>(std::size(buffer))) };
+            if (length == 0 || length >= std::size(buffer))
+                return {};
+            std::string text {};
+            for (DWORD index = 0; index < length; ++index)
+                text.push_back(buffer[index] < 0x80 ? static_cast<char>(buffer[index]) : '?');
+            return text;
+        }
+
         struct initial_window_placement
         {
             window_placement placement {};
@@ -628,8 +644,9 @@ namespace luil::win32 {
             // 표면과 popup 자리 계산이 같은 값을 봐야 하므로 한 곳에서 바꾼다.
             void set_dpi(const std::uint32_t dpi) noexcept
             {
-                dpi_ = dpi;
+                // 표면이 배율 재정의를 적용한다. 주 창의 값은 그 결과를 따른다.
                 main_.set_dpi(dpi);
+                dpi_ = main_.dpi();
             }
 
             [[nodiscard]] bool create(std::u8string& error)
@@ -641,6 +658,8 @@ namespace luil::win32 {
                     error = u8"The touch gesture configuration is invalid.";
                     return false;
                 }
+                // 배율 재정의는 설정이 먼저이고, 없으면 환경 변수다. 표면이 이 값을 읽으므로 창을 만들기 전에 정한다.
+                config_.scale_override = effective_scale_override(config_.scale_override, scale_override_environment());
                 WNDCLASSEXW window_class {};
                 window_class.cbSize = sizeof(window_class);
                 window_class.style = CS_HREDRAW | CS_VREDRAW | CS_DBLCLKS;
@@ -1232,6 +1251,9 @@ namespace luil::win32 {
                     return 0;
                 case WM_DPICHANGED: {
                     set_dpi(HIWORD(word_parameter));
+                    // 배율을 재정의한 창은 시스템 배율을 따르지 않는다. 배율이 그대로이니 크기도 그대로 둔다.
+                    if (config_.scale_override > 0.0f)
+                        return 0;
                     // **전체 화면 창에는 제안 사각형을 쓰지 않는다.** OS가 주는 것은
                     // 지금 창 사각형에 배율 비를 곱한 값이라, 1920x1080 모니터가
                     // 100%에서 150%로 바뀌면 모니터는 그대로인데 창만 2880x1620이

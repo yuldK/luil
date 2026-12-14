@@ -14,6 +14,7 @@
 #include <atomic>
 #include <chrono>
 #include <cmath>
+#include <cstdint>
 #include <cwchar>
 #include <filesystem>
 #include <limits>
@@ -458,7 +459,8 @@ namespace {
         return bounds;
     }
 
-    [[nodiscard]] placement_probe run_placement_probe(luil::win32::window_config config, const bool send_setting_change = false)
+    // `expected_dpi`가 0이 아니면 metrics의 배율을 그 값으로 견준다 (배율 재정의). 0이면 창의 시스템 DPI다.
+    [[nodiscard]] placement_probe run_placement_probe(luil::win32::window_config config, const bool send_setting_change = false, const std::uint32_t expected_dpi = 0)
     {
         luil::win32::enable_per_monitor_dpi_awareness();
         const luil::win32::com_sta_scope com {};
@@ -479,7 +481,7 @@ namespace {
         REQUIRE(driver.first_metrics.has_value());
         REQUIRE(driver.first_metrics->width == static_cast<float>(probe.before_show.right - probe.before_show.left));
         REQUIRE(driver.first_metrics->height == static_cast<float>(probe.before_show.bottom - probe.before_show.top));
-        REQUIRE(driver.first_metrics->scale == static_cast<float>(probe.dpi) / 96.0f);
+        REQUIRE(driver.first_metrics->scale == static_cast<float>(expected_dpi != 0 ? expected_dpi : probe.dpi) / 96.0f);
         return probe;
     }
 }
@@ -905,6 +907,20 @@ TEST_CASE("Invalid initial placements use the complete default placement", "[win
         REQUIRE(probe.before_show.right - probe.before_show.left == MulDiv(config.initial_width, static_cast<int>(probe.dpi), 96));
         REQUIRE(probe.before_show.bottom - probe.before_show.top == MulDiv(config.initial_height, static_cast<int>(probe.dpi), 96));
     }
+}
+
+TEST_CASE("A window with a scale override draws at that scale whatever the monitor says", "[win32][window][scale-override]")
+{
+    // 시스템 배율을 바꾸지 않고 1.5로 본다. 첫 metrics의 scale이 1.5이고 논리 크기 400x300이 600x450 물리 픽셀이다.
+    const MONITORINFO monitor { test_monitor() };
+    luil::win32::window_config config {};
+    config.initial_position = luil::win32::window_position { monitor.rcWork.left + 80, monitor.rcWork.top + 80 };
+    config.initial_width = 400;
+    config.initial_height = 300;
+    config.scale_override = 1.5f;
+    const placement_probe probe { run_placement_probe(config, false, 144) };
+    REQUIRE(probe.before_show.right - probe.before_show.left == 600);
+    REQUIRE(probe.before_show.bottom - probe.before_show.top == 450);
 }
 
 TEST_CASE("A first run without a saved placement reports where the window landed", "[win32][window]")
