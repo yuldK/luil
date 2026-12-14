@@ -742,7 +742,8 @@ namespace luil {
             || request.command == access_command::add_to_selection || request.command == access_command::remove_from_selection
             || request.command == access_command::set_scroll_percent)
             return std::nullopt;
-        const ui_action* const pressed { action(ui_trigger::left_click) };
+        // 컨텍스트 메뉴는 오른쪽 클릭의 액션이다 (키보드의 Shift+F10·메뉴 키와 같다). 없으면 할 수 없는 일이다.
+        const ui_action* const pressed { action(request.command == access_command::show_context_menu ? ui_trigger::right_click : ui_trigger::left_click) };
         if (pressed == nullptr)
             return std::nullopt;
         // 클릭과 같은 액션을 같은 규칙으로 낸다.

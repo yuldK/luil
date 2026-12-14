@@ -40,6 +40,8 @@ namespace luil {
             return key_code::numpad_decimal;
         case 0x6F: // VK_DIVIDE
             return key_code::numpad_divide;
+        case 0x5D: // VK_APPS
+            return key_code::context_menu;
         default:
             break;
         }
@@ -88,6 +90,8 @@ namespace luil {
             return key_code::numpad_add;
         case 158: // AKEYCODE_NUMPAD_DOT
             return key_code::numpad_decimal;
+        case 82: // AKEYCODE_MENU
+            return key_code::context_menu;
         default:
             break;
         }
@@ -137,6 +141,8 @@ namespace luil {
             return 0x28; // VK_DOWN
         case key_code::insert:
             return 0x2D; // VK_INSERT
+        case key_code::context_menu:
+            return 0x5D; // VK_APPS
         case key_code::delete_forward:
             return 0x2E; // VK_DELETE
         case key_code::numpad_multiply:

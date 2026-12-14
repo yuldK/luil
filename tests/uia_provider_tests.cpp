@@ -1,12 +1,13 @@
 #include "win32/uia_provider.h"
 
 #include "luil/ui/app_message.h"
+#include "luil/ui/button_element.h"
 #include "luil/ui/calendar_element.h"
 #include "luil/ui/check_element.h"
 #include "luil/ui/choice_group_element.h"
 #include "luil/ui/color_picker_element.h"
-#include "luil/ui/dialog_elements.h"
 #include "luil/ui/combo_box_element.h"
+#include "luil/ui/dialog_elements.h"
 #include "luil/ui/group_element.h"
 #include "luil/ui/info_bar_element.h"
 #include "luil/ui/label_element.h"
@@ -17,8 +18,8 @@
 #include "luil/ui/scroll_area_element.h"
 #include "luil/ui/slider_element.h"
 #include "luil/ui/split_button_element.h"
-#include "luil/ui/teaching_tip_element.h"
 #include "luil/ui/table_element.h"
+#include "luil/ui/teaching_tip_element.h"
 #include "luil/ui/text_area_element.h"
 #include "luil/ui/text_input_state.h"
 #include "luil/ui/ui_element.h"
@@ -4014,5 +4015,57 @@ TEST_CASE("A scroll area serves the Scroll pattern in percent with 100 as the en
     REQUIRE(provider->SetScrollPercent(UIA_ScrollPatternNoScroll, 120.0) == E_INVALIDARG);
 
     provider->Release();
+    root->Release();
+}
+
+TEST_CASE("An icon toggle exposes Toggle instead of Invoke and rows open their context menu", "[win32][uia][context-menu]")
+{
+    fake_uia_host host {};
+    auto page { std::make_unique<test_panel>(luil::ui_element_id { kind_panel, u8"root" }) };
+    luil::button_config bold_config {};
+    bold_config.glyph = 0xEA60;
+    bold_config.toggle = true;
+    bold_config.active = true;
+    auto bold { std::make_unique<luil::button_element>(luil::ui_element_id { kind_item, u8"bold" }, std::move(bold_config)) };
+    bold->set_tooltip(u8"굵게");
+    bold->set_action(luil::ui_trigger::left_click, tagged_action(u8"bold"));
+    page->add(std::move(bold));
+    auto row { std::make_unique<luil::text_button_element>(luil::ui_element_id { kind_item, u8"row" }, luil::text_button_config { .text = u8"행" }) };
+    row->set_action(luil::ui_trigger::left_click, tagged_action(u8"open"));
+    row->set_action(luil::ui_trigger::right_click, tagged_action(u8"menu"));
+    page->add(std::move(row));
+    host.tree = std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::move(page), { 0.0f, 0.0f, 200.0f, 100.0f }, 1.0f));
+    auto* const root { new luil::win32::uia_root_provider { host } };
+
+    // 켜고 끄는 아이콘 단추는 Toggle이고 켜짐이다. 상태를 든 단추라 Invoke는 내걸지 않는다.
+    luil::win32::uia_element_provider* const toggle { root->make_element_provider({ kind_item, u8"bold" }) };
+    IUnknown* pattern { nullptr };
+    REQUIRE(toggle->GetPatternProvider(UIA_TogglePatternId, &pattern) == S_OK);
+    REQUIRE(pattern != nullptr);
+    pattern->Release();
+    IUnknown* none { nullptr };
+    REQUIRE(toggle->GetPatternProvider(UIA_InvokePatternId, &none) == S_OK);
+    REQUIRE(none == nullptr);
+    ToggleState state { ToggleState_Off };
+    REQUIRE(toggle->get_ToggleState(&state) == S_OK);
+    REQUIRE(state == ToggleState_On);
+    REQUIRE(toggle->Toggle() == S_OK);
+    REQUIRE(dispatched_tag(host) == u8"bold");
+    host.dispatched.clear();
+
+    // ShowContextMenu는 요소의 오른쪽 클릭이다 (Shift+F10과 같은 액션).
+    IRawElementProviderSimple2* simple2 { nullptr };
+    luil::win32::uia_element_provider* const opener { root->make_element_provider({ kind_item, u8"row" }) };
+    REQUIRE(opener->QueryInterface(__uuidof(IRawElementProviderSimple2), reinterpret_cast<void**>(&simple2)) == S_OK);
+    REQUIRE(simple2->ShowContextMenu() == S_OK);
+    REQUIRE(dispatched_tag(host) == u8"menu");
+    simple2->Release();
+    host.dispatched.clear();
+    // 오른쪽 클릭이 없는 요소에서는 할 수 없는 일이다.
+    REQUIRE(toggle->ShowContextMenu() == static_cast<HRESULT>(UIA_E_INVALIDOPERATION));
+    REQUIRE(host.dispatched.empty());
+
+    opener->Release();
+    toggle->Release();
     root->Release();
 }

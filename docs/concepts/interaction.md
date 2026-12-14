@@ -33,16 +33,17 @@ input 스레드의 [`interaction_controller`](../../include/luil/ui/ui_interacti
 
 메뉴가 없을 때의 우선순위는 다음과 같다. 각 단계가 `nullopt`를 반환하면 다음으로 진행하고, 빈 액션 목록은 처리한 키라는 뜻이다.
 
-1. 초점 컨트롤의 Space·Enter 실행
-2. Tab·Shift+Tab 초점 이동
-3. 초점 텍스트 입력의 편집 키
-4. 초점 값 컨트롤의 화살표·Page·Home·End
-5. focus group 내부 탐색
-6. 진행 중인 drag의 Esc 취소
-7. 초점 element부터 root까지의 `key_handler` ([키 조상 전파](../key-propagation-design.md))
-8. focus trap의 Esc dismiss
-9. 기본 버튼의 Enter 실행
-10. 앱 정책의 `on_key()`
+1. 컨텍스트 메뉴 키(Shift+F10·`key_code::context_menu`): 초점 element부터 바깥으로 올라가 처음 만나는 `right_click` 액션을 그 element 가운데 좌표로 실행한다
+2. 초점 컨트롤의 Space·Enter 실행
+3. Tab·Shift+Tab 초점 이동
+4. 초점 텍스트 입력의 편집 키
+5. 초점 값 컨트롤의 화살표·Page·Home·End
+6. focus group 내부 탐색
+7. 진행 중인 drag의 Esc 취소
+8. 초점 element부터 root까지의 `key_handler` ([키 조상 전파](../key-propagation-design.md))
+9. focus trap의 Esc dismiss
+10. 기본 버튼의 Enter 실행
+11. 앱 정책의 `on_key()`
 
 텍스트 초점에서 Space 키 이벤트는 소비하고 실제 글자는 문자 이벤트로 받는다. Enter는 기본 버튼 경로까지 흐를 수 있다. Tab은 초점 element가 `takes_tab`을 선언하지 않았고 이동할 자리가 있을 때 이동으로 소비한다. 그렇지 않으면 뒤의 라우팅이 이어진다. Shift가 아닌 수정자를 동반한 Enter는 기본 버튼 실행 대상에서 제외한다.
 

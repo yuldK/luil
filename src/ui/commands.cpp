@@ -87,6 +87,7 @@ namespace luil {
             key_name { key_code::numpad_multiply, u8"Num*" },
             key_name { key_code::numpad_divide, u8"Num/" },
             key_name { key_code::numpad_decimal, u8"Num." },
+            key_name { key_code::context_menu, u8"Menu" },
         };
 
         // 해석만 받는 다른 이름이다. 라벨은 늘 위 표의 글을 쓴다.
