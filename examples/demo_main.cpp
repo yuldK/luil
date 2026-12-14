@@ -264,8 +264,15 @@ namespace demo {
         [[nodiscard]] luil::caption_config make_caption_config(const bool primary_instance = true)
         {
             luil::caption_config caption {};
-            caption.title = primary_instance ? u8"luil demo" : u8"luil demo — 둘째 인스턴스";
+            // 둘째 인스턴스라는 사실은 제목 뒤의 흐린 보조 글이다. 좁은 창에서는 보조 글이 먼저 준다.
+            caption.title = u8"luil demo";
+            if (primary_instance == false)
+                caption.subtitle = u8" — 둘째 인스턴스";
             caption.application_icon = luil::codicons::icon_rocket;
+            // 앱 아이콘은 브랜드 색이다. 팔레트에서 고르므로 고대비에서는 고대비의 강조색이다.
+            caption.application_icon_color = [](const luil::ui_color_palette& palette) { return palette.accent; };
+            // 앱 단추는 창 버튼보다 좁은 칸이다. 창 버튼의 자리와 판정은 그대로다.
+            caption.metrics.app_button_width = 36;
             caption.minimize_tooltip = u8"Minimize";
             caption.maximize_tooltip = u8"Maximize or restore";
             caption.close_tooltip = u8"Close";

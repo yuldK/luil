@@ -189,6 +189,30 @@ TEST_CASE("The caption drag strip answers client over an app button", "[caption]
     REQUIRE(luil::win32::caption_client_at(&plain, settings_x, 18) == false);
 }
 
+TEST_CASE("Narrow caption app buttons keep the window button hit areas and answer client over themselves", "[caption][window-mode]")
+{
+    luil::caption_config config {};
+    config.metrics.app_button_width = 28;
+    config.app_buttons = { make_app_button(u8"search"), make_app_button(u8"settings") };
+    const auto tree = luil::make_caption_tree(1000.0f, 1.0f, config);
+    const auto layout = luil::make_caption_layout(1000, 96, config.metrics, config.buttons);
+
+    // 창 버튼의 그림과 판정은 `button_width` 그대로 맞물린다.
+    REQUIRE(layout.button_width == 42);
+    const luil::ui_element* const minimize = tree.find(luil::ui_element_id { luil::ui_element_kind::caption_minimize });
+    REQUIRE(static_cast<int>(minimize->bounds().x) == layout.minimize_left);
+    const luil::ui_element* const settings = tree.find(luil::ui_element_id { luil::ui_element_kind::caption_app_button, u8"settings" });
+    REQUIRE(static_cast<int>(settings->bounds().x) == layout.minimize_left - 28);
+    REQUIRE(static_cast<int>(settings->bounds().width) == 28);
+
+    // 앱 단추 위는 client, 그 왼쪽(넓은 단추라면 단추였을 자리)은 끌기다.
+    const int search_x { layout.minimize_left - 2 * 28 + 14 };
+    REQUIRE(luil::win32::caption_client_at(&tree, search_x, 18));
+    const int beyond { layout.minimize_left - 2 * 28 - 10 };
+    REQUIRE(luil::win32::caption_client_at(&tree, beyond, 18) == false);
+    REQUIRE(luil::hit_test_caption(layout, beyond, 18) == luil::caption_hit::drag);
+}
+
 namespace {
     // 자식을 자기 bounds 안으로 자르는 칸이다 (흘려 감춘 자리를 본다).
     class clipping_panel final : public luil::ui_element

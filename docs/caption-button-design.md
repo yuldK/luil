@@ -63,7 +63,7 @@ Custom caption의 비클라이언트 hit test는 다음 우선순위를 사용�
 
 ## 앱 단추
 
-`caption_config::app_buttons`는 창 버튼 바로 왼쪽에 앱의 단추(설정 같은 창 전체의 명령)를 세운다. 목록 차례대로 왼쪽에서 오른쪽으로 서고 폭은 창 버튼과 같다. 제목은 가장 왼쪽 앱 단추 앞에서 잘린다. 액션이 없는 항목은 단추를 만들지 않는다.
+`caption_config::app_buttons`는 창 버튼 바로 왼쪽에 앱의 단추(설정 같은 창 전체의 명령)를 세운다. 목록 차례대로 왼쪽에서 오른쪽으로 서고 폭은 `caption_ui_metrics::app_button_width`다. 0이면 창 버튼과 같다(`button_width`). 창 버튼보다 좁고 촘촘한 명령 줄을 둘 때 줄인다 — 창 버튼의 폭과 `caption_layout`의 판정은 `button_width` 그대로이고, 앱 단추의 자리는 판정이 게시된 tree에서 읽으므로 따로 맞출 것이 없다. 제목은 가장 왼쪽 앱 단추 앞에서 잘린다. 액션이 없는 항목은 단추를 만들지 않는다.
 
 앱 단추의 자리는 끌기 자리가 아니라 client다. 앱 단추는 아래 "제목 표시줄 안의 client 자리" 표시를 단 element라, 비클라이언트 판정이 그 자리를 `HTCLIENT`로 답한다. 그래서 그 자리의 누름·hover·tooltip은 평소의 단추처럼 tree가 받는다. 비활성 단추 위도 끌기가 아니다. 눌러도 아무 일이 없는 단추를 잡고 창이 딸려 가면 안 되기 때문이다.
 
@@ -72,6 +72,14 @@ Custom caption의 비클라이언트 hit test는 다음 우선순위를 사용�
 창 버튼과 달리 앱 단추는 Tab의 자리다. 창 버튼은 Alt+Space의 시스템 메뉴가 키보드의 길이지만, 앱 단추에는 다른 길이 없다. 보조 기술에는 title bar 아래의 단추로 보이고 이름은 tooltip이다. 앱 단추가 창 버튼보다 먼저 담기므로 형제를 읽는 차례가 화면의 차례와 같다.
 
 `window_style_for()`는 `minimize`가 꺼지면 `WS_MINIMIZEBOX`를, `maximize`가 꺼지면 `WS_MAXIMIZEBOX`를 제거한다. 크기 조절과 시스템 메뉴에 필요한 스타일은 유지한다.
+
+## 앱 아이콘 색과 제목의 보조 글
+
+- `caption_config::application_icon_color`는 앱 아이콘 색을 팔레트에서 고르는 선택자다(브랜드 색). 비면 지금처럼 caption 글자색이다. 팔레트에서 고르므로 고대비에서는 앱이 고대비 역할 색을 돌려준다.
+- `caption_config::subtitle`은 제목 바로 뒤에 이어 그리는 흐린 글(보조 글자색, 본문 굵기)이다. "프로그램 — 문서" 모양의 구분(" — ")은 호출하는 쪽이 글에 넣는다.
+  - 폭이 모자라면 보조 글이 먼저 `…`로 준다. 제목이 다 들어가지 않으면 보조 글은 그리지 않고 제목을 줄인다 — 줄인 제목 뒤에 남은 몇 픽셀로 `…`를 잇지 않는다.
+  - 보조 기술의 caption 이름은 제목 + 공백 + 보조 글이다. 보조 글이 공백으로 시작하면(" — 문서") 공백을 더하지 않는다. 보조 글이 비면 지금처럼 제목이다.
+- 데모의 주 창 caption이 셋을 쓴다(강조색 아이콘, 둘째 인스턴스 표시를 보조 글로, 36 폭 앱 단추).
 
 ## macOS
 
@@ -144,6 +152,6 @@ luil::ui_window inspector {
 
 ## 검증 지침
 
-[caption_layout_tests.cpp](../tests/caption_layout_tests.cpp)는 전체 버튼, 일부 버튼, 버튼 없음의 경계와 hit 결과를 검증한다. 또한 `caption_element` bounds와 `make_caption_layout()`의 일치, 버튼 opt-out과 창 style의 일치, caption 자리 계산이 비클라이언트 판정과 하나임을 확인한다. 앱 단추가 창 버튼 왼쪽에 목록 차례로 서는 것과, 그 자리가 비활성이어도 끌기가 아니라 client로 답해지는 것도 확인한다. caption을 창 아래·창 일부·반 픽셀 자리·높은 배율에 세운 tree에서 띠와 버튼이 그린 자리를 따르는 것, 숨긴 caption에 띠가 없는 것, tree나 caption이 없으면 맨 위 띠인 것도 확인한다. [win32_window_tests.cpp](../tests/win32_window_tests.cpp)는 실제 창의 판정 경로가 tree의 띠를 읽는지 확인한다. 모드별 스타일과 hit 결과는 [window_mode_tests.cpp](../tests/window_mode_tests.cpp)가 창 없이 검증한다.
+[caption_layout_tests.cpp](../tests/caption_layout_tests.cpp)는 전체 버튼, 일부 버튼, 버튼 없음의 경계와 hit 결과를 검증한다. 또한 `caption_element` bounds와 `make_caption_layout()`의 일치, 버튼 opt-out과 창 style의 일치, caption 자리 계산이 비클라이언트 판정과 하나임을 확인한다. 앱 단추가 창 버튼 왼쪽에 목록 차례로 서는 것과, 그 자리가 비활성이어도 끌기가 아니라 client로 답해지는 것, 앱 단추 폭을 줄여도 창 버튼의 그림과 판정이 맞물리고 넓은 단추였을 자리가 끌기로 돌아오는 것도 확인한다. [caption_subtitle_tests.cpp](../tests/caption_subtitle_tests.cpp)는 배율 1·1.5의 앱 단추 폭과 caption 이름을, [caption_subtitle_native_tests.cpp](../tests/caption_subtitle_native_tests.cpp)(Windows test 묶음, 글꼴을 싣는다)는 밝은·어두운 팔레트의 아이콘 색과 보조 글이 먼저 줄고 제목이 뒤에 주는 것을 확인한다. caption을 창 아래·창 일부·반 픽셀 자리·높은 배율에 세운 tree에서 띠와 버튼이 그린 자리를 따르는 것, 숨긴 caption에 띠가 없는 것, tree나 caption이 없으면 맨 위 띠인 것도 확인한다. [win32_window_tests.cpp](../tests/win32_window_tests.cpp)는 실제 창의 판정 경로가 tree의 띠를 읽는지 확인한다. 모드별 스타일과 hit 결과는 [window_mode_tests.cpp](../tests/window_mode_tests.cpp)가 창 없이 검증한다.
 
 버튼 자리와 띠 판정은 플랫폼을 모르는 [caption_layout.cpp](../src/host/caption_layout.cpp)에 있다. Win32 구현 경계는 [caption_surface.cpp](../src/win32/caption_surface.cpp), [caption_surface.h](../src/win32/caption_surface.h), [window_mode.h](../src/win32/window_mode.h)에 있다.
