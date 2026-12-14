@@ -166,7 +166,10 @@ namespace {
 TEST_CASE("A focus leave action runs once when focus leaves its subtree", "[ui][interaction][focus]")
 {
     std::vector<std::u8string> left {};
-    const auto record = [&left](const luil::ui_action_context& context) {
+    luil::ui_action_context last_leave {};
+    const auto record = [&left, &last_leave](const luil::ui_action_context& context)
+    {
+        last_leave = context;
         left.push_back(context.element.owner);
         return std::vector<luil::input_action> {};
     };
@@ -195,6 +198,8 @@ TEST_CASE("A focus leave action runs once when focus leaves its subtree", "[ui][
     // inner만 떠나고 outer에는 남는다.
     static_cast<void>(controller.process(tab));
     REQUIRE(left == std::vector<std::u8string> { u8"inner" });
+    CHECK(last_leave.origin == luil::action_origin::keyboard);
+    CHECK(last_leave.focused.owner == u8"c");
     // c에서 d로 나가면 outer가 떠난다. inner는 이미 떠났으므로 다시 오지 않는다.
     static_cast<void>(controller.process(tab));
     REQUIRE(left == std::vector<std::u8string> { u8"inner", u8"outer" });
@@ -209,10 +214,18 @@ TEST_CASE("A focus leave action runs once when focus leaves its subtree", "[ui][
     REQUIRE(controller.snapshot().focused.owner == u8"d");
     REQUIRE(left == std::vector<std::u8string> { u8"inner", u8"outer" });
 
+    // 보조 기술로 초점을 옮겨도 떠난 자리에서 입력의 출처와 새 초점을 받는다.
+    static_cast<void>(controller.process(tab));
+    static_cast<void>(controller.process(luil::access_focus_event { luil::ui_element_id { luil::application_element_kind(2), u8"d" } }));
+    CHECK(last_leave.origin == luil::action_origin::assistive_technology);
+    CHECK(last_leave.focused.owner == u8"d");
+
     // 빈 곳을 눌러 초점이 사라진 것도 떠남이다.
     left.clear();
     static_cast<void>(controller.process(luil::access_focus_event { luil::ui_element_id { luil::application_element_kind(2), u8"b" } }));
     static_cast<void>(controller.process(luil::pointer_pressed_event { 250.0f, 280.0f, luil::pointer_button::left }));
+    CHECK(last_leave.origin == luil::action_origin::pointer);
+    CHECK(last_leave.focused == luil::ui_element_id {});
     REQUIRE(controller.snapshot().focused == luil::ui_element_id {});
     REQUIRE(left == std::vector<std::u8string> { u8"inner", u8"outer" });
 

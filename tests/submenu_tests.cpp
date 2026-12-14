@@ -162,6 +162,37 @@ TEST_CASE("The deepest submenu handles Escape and restores its parent highlight"
     REQUIRE(controller.snapshot().menu_highlight == item_id(item_key(1)));
 }
 
+TEST_CASE("Closing a submenu by key preserves the focused control in the action context", "[ui][menu][submenu][action-origin]")
+{
+    const luil::ui_element_id id { luil::application_element_kind(0), u8"editor" };
+    auto editor { std::make_unique<test_panel>(id) };
+    editor->set_tab_stop(true);
+    editor->arrange({ { 0.0f, 0.0f, 180.0f, 60.0f }, 1.0f });
+    submenu_policy policy {};
+    luil::interaction_controller controller { &policy };
+    controller.set_tree(std::make_shared<const luil::ui_tree>(std::move(editor)));
+    static_cast<void>(controller.process(key(luil::key_code::tab)));
+    REQUIRE(controller.snapshot().focused == id);
+
+    auto config { submenu_config(1) };
+    config.close_submenu = [](const luil::ui_action_context& context)
+    {
+        return std::vector<luil::input_action> { luil::app_message { context } };
+    };
+    const auto child { std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::make_unique<luil::menu_element>(std::move(config)), { 0.0f, 0.0f, 180.0f, 60.0f }, 1.0f)) };
+    controller.set_surface_trees({ { u8"child", child } });
+    for (const auto code : { luil::key_code::escape, luil::key_code::arrow_left })
+    {
+        const auto actions { controller.process(key(code)) };
+        REQUIRE(actions.size() == 1u);
+        const auto* const context { message_of<luil::ui_action_context>(actions.front()) };
+        REQUIRE(context != nullptr);
+        CHECK(context->origin == luil::action_origin::keyboard);
+        CHECK(context->focused == id);
+        CHECK(context->element == item_id(item_key(0)));
+    }
+}
+
 TEST_CASE("A submenu closed outside the key path still restores its parent highlight", "[ui][menu][submenu]")
 {
     // 플랫폼은 Esc를 가장 깊은 popup의 닫힘으로 삼킨다. controller가 보는 것은 tree가 사라진 것뿐이다.
