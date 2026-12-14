@@ -152,9 +152,9 @@ namespace luil {
                     {
                         const std::u8string_view view { text };
                         const float left { text_left + measure_text(view.substr(0, *offset), font) };
-                        const float glyph { measure_text(view.substr(*offset, 1), font) };
-                        if (left + glyph <= text_left + drawn)
-                            context.canvas.drawRect(SkRect::MakeXYWH(left, baseline + 2.0f * scale, glyph, 1.0f * scale), foreground);
+                        const float glyph_width { measure_text(view.substr(*offset, 1), font) };
+                        if (left + glyph_width <= text_left + drawn)
+                            context.canvas.drawRect(SkRect::MakeXYWH(left, baseline + 2.0f * scale, glyph_width, 1.0f * scale), foreground);
                     }
                 }
             }
