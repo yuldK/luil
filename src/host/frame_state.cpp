@@ -93,7 +93,7 @@ namespace luil {
             .fonts = state.fonts,
             .palette = colors,
             .scale = scale,
-            .now = std::chrono::steady_clock::now(),
+            .now = state.now.value_or(std::chrono::steady_clock::now()),
             .maximized = state.maximized,
             .fullscreen = state.fullscreen,
             .metrics = frame_style(state).metrics,
