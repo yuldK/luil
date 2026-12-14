@@ -355,7 +355,7 @@ namespace luil {
             draw_centered_glyph(context.canvas, config.glyph, { left, box.y, glyph, box.height }, glyph_font, foreground);
             left += icon;
         }
-        const float drawn { draw_text_within(context.canvas, config.text, left, baseline, std::max(0.0f, area_right - left), font, foreground) };
+        const float drawn { draw_text_within(context.canvas, config.text, left, baseline, std::max(0.0f, area_right - left), font, foreground, config.elide) };
 
         // 밑줄은 **실제로 그려진 폭**만큼이다. 잘린 글 뒤로 밑줄만 뻗지 않는다.
         if (link && drawn > 0.0f)
