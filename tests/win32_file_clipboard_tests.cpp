@@ -1,3 +1,5 @@
+#include "win32_clipboard_test.h"
+
 #include "win32/win32_clipboard.h"
 #include "win32/win32_drop.h"
 
@@ -12,7 +14,7 @@
 #include <vector>
 
 // 파일 목록 클립보드다 (`CF_HDROP` + `Preferred DropEffect`, file-clipboard-design.md).
-// 실제 클립보드를 쓰는 test는 이 프로세스의 메시지 전용 창을 임자로 삼고, 끝나면 클립보드를 비운다.
+// 실제 클립보드를 쓰는 test는 이 프로세스의 메시지 전용 창을 임자로 삼고, 끝날 때도 이 창이 임자면 비운다.
 namespace {
     // 클립보드의 임자가 될 창이다. 창 없이 연 클립보드에는 `SetClipboardData`가 실패한다.
     class clipboard_window final
@@ -29,7 +31,8 @@ namespace {
         {
             if (OpenClipboard(window_) != FALSE)
             {
-                EmptyClipboard();
+                if (GetClipboardOwner() == window_)
+                    EmptyClipboard();
                 CloseClipboard();
             }
             DestroyWindow(window_);
@@ -202,6 +205,7 @@ TEST_CASE("The preferred drop effect becomes cut only for a pure move", "[win32]
 
 TEST_CASE("Files written to the clipboard read back with their intent", "[win32][clipboard][files][system]")
 {
+    luil_test::require_system_clipboard();
     const clipboard_window window {};
     const std::vector<std::u8string> paths { u8"C:\\자료\\보고서.txt", u8"C:\\자료\\그림" };
 
@@ -233,6 +237,7 @@ TEST_CASE("Files written to the clipboard read back with their intent", "[win32]
 
 TEST_CASE("Clearing after a move only clears the clipboard that was read", "[win32][clipboard][files][system]")
 {
+    luil_test::require_system_clipboard();
     const clipboard_window window {};
     const std::vector<std::u8string> paths { u8"C:\\자료\\보고서.txt" };
     put_explorer_files(window.handle(), std::wstring { L"C:\\자료\\보고서.txt" } + L'\0' + L'\0', DROPEFFECT_MOVE);
@@ -256,6 +261,7 @@ TEST_CASE("Clearing after a move only clears the clipboard that was read", "[win
 
 TEST_CASE("Files put on the clipboard the way Explorer does are read", "[win32][clipboard][files][system]")
 {
+    luil_test::require_system_clipboard();
     const clipboard_window window {};
     const std::wstring list { std::wstring { L"C:\\Users\\Public\\a.txt" } + L'\0' + L"\\\\nas\\share\\b" + L'\0' + L'\0' };
 
@@ -274,6 +280,7 @@ TEST_CASE("Files put on the clipboard the way Explorer does are read", "[win32][
 
 TEST_CASE("A text-only clipboard has no files", "[win32][clipboard][files][system]")
 {
+    luil_test::require_system_clipboard();
     const clipboard_window window {};
     REQUIRE(luil::win32::copy_text_to_clipboard(window.handle(), u8"C:\\looks\\like\\a\\path.txt"));
     const luil::file_clipboard_content content { luil::win32::read_files_from_clipboard(window.handle()) };
@@ -286,6 +293,7 @@ TEST_CASE("A text-only clipboard has no files", "[win32][clipboard][files][syste
 
 TEST_CASE("Multiline clipboard reads preserve line breaks and tabs when requested", "[win32][clipboard][system][multiline]")
 {
+    luil_test::require_system_clipboard();
     const clipboard_window window {};
     for (const auto text : { u8"첫 줄\r\n둘째 줄\t끝\n", u8"\n둘째 줄", u8"\t첫 칸" })
     {

@@ -52,3 +52,24 @@ Android는 파일 경로를 클립보드로 주고받는 관례가 없다(conten
 ## macOS
 
 일반 붙여넣기 판에 경로마다 파일 URL 항목 하나를 싣는다 ([`macos_clipboard.mm`](../src/macos/macos_clipboard.mm)). 잘라내기의 뜻은 첫 항목의 이 라이브러리 형식 `org.luil.file-clipboard-intent`("cut")에 싣는다 — Finder에는 잘라내기 클립보드가 없어 Finder는 늘 복사로 붙인다. 번호는 붙여넣기 판의 `changeCount`이고, 바뀜(`clipboard_change`)은 앱이 앞에 있는 동안 반 초마다·앞으로 올 때·넣은 뒤에 번호를 견줘 알린다. 붙여넣기 판은 디스크에 없는 파일의 URL을 다른 프로세스에 건네지 않는다.
+
+## Win32 클립보드 테스트
+
+`luil_tests`의 `[win32][clipboard][system]` 테스트는 시스템 클립보드를 덮어쓰거나 비운다. 이전 내용을 모두 복구할 수 없으므로 평소에는 건너뛰고, 격리된 데스크톱에서 환경 변수 `LUIL_CLIPBOARD_TESTS`를 정확히 `1`로 설정한 경우에만 실행한다. 파일·텍스트·이미지·HTML 테스트에 같은 기준을 적용한다. 동시에 여러 프로세스로 실행하면 서로의 결과를 바꿀 수 있다.
+
+| Catch2 필터 | 범위 |
+| --- | --- |
+| `[win32][clipboard]~[system]` | 시스템 클립보드 접근 없이 메모리에서 실행한다. 가짜 HDROP으로 상한과 UTF-16 변환 실패를 검증한다. |
+| `[win32][clipboard][system]` | 실제 클립보드에 쓰는 테스트만 선택한다. 필터만으로는 쓰기를 허용하지 않는다. |
+
+격리된 데스크톱에서 별도의 PowerShell 세션으로 테스트 실행 파일이 있는 폴더에서 다음과 같이 실행한다.
+
+```powershell
+$env:LUIL_CLIPBOARD_TESTS = '1'
+try {
+    .\luil_tests.exe '[win32][clipboard][system]'
+}
+finally {
+    Remove-Item -LiteralPath Env:LUIL_CLIPBOARD_TESTS
+}
+```

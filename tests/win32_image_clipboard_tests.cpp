@@ -1,3 +1,5 @@
+#include "win32_clipboard_test.h"
+
 #include "win32/win32_clipboard.h"
 #include "win32/win32_image_clipboard.h"
 
@@ -21,7 +23,7 @@
 #include <vector>
 
 // 그림 클립보드다 (`CF_DIBV5` + "PNG" + 글, image-clipboard-design.md).
-// 실제 클립보드를 쓰는 test는 이 프로세스의 메시지 전용 창을 임자로 삼고, 끝나면 클립보드를 비운다.
+// 실제 클립보드를 쓰는 test는 이 프로세스의 메시지 전용 창을 임자로 삼고, 끝날 때도 이 창이 임자면 비운다.
 namespace {
     // 클립보드의 임자가 될 창이다. 창 없이 연 클립보드에는 `SetClipboardData`가 실패한다.
     class image_clipboard_window final
@@ -38,7 +40,8 @@ namespace {
         {
             if (luil::win32::open_clipboard(window_))
             {
-                EmptyClipboard();
+                if (GetClipboardOwner() == window_)
+                    EmptyClipboard();
                 CloseClipboard();
             }
             DestroyWindow(window_);
@@ -213,6 +216,7 @@ TEST_CASE("Clipboard data blocks put PNG first and drop bytes that are not PNG",
 
 TEST_CASE("An image put on the clipboard reads back with its text and pixels", "[win32][clipboard][image][system]")
 {
+    luil_test::require_system_clipboard();
     const image_clipboard_window owner {};
     std::u8string error {};
     luil::clipboard_data_copy_request request {};
@@ -239,6 +243,7 @@ TEST_CASE("An image put on the clipboard reads back with its text and pixels", "
 
 TEST_CASE("An image without PNG reads back as a DIB with the same pixels", "[win32][clipboard][image][system]")
 {
+    luil_test::require_system_clipboard();
     const image_clipboard_window owner {};
     luil::clipboard_data_copy_request request {};
     request.image = make_sample_image();
@@ -268,6 +273,7 @@ TEST_CASE("An image without PNG reads back as a DIB with the same pixels", "[win
 
 TEST_CASE("A text-only clipboard has no image", "[win32][clipboard][image][system]")
 {
+    luil_test::require_system_clipboard();
     const image_clipboard_window owner {};
     REQUIRE(luil::win32::copy_text_to_clipboard(owner.handle(), u8"글만 있다"));
     REQUIRE(luil::win32::clipboard_has_image() == false);
@@ -280,6 +286,7 @@ TEST_CASE("A text-only clipboard has no image", "[win32][clipboard][image][syste
 
 TEST_CASE("A bitmap-only clipboard counts as an image", "[win32][clipboard][image][system]")
 {
+    luil_test::require_system_clipboard();
     const image_clipboard_window owner {};
     const std::array<std::uint32_t, 4> bits { 0xFF0000FFu, 0xFF00FF00u, 0xFFFF0000u, 0xFFFFFFFFu };
     const HBITMAP bitmap { CreateBitmap(2, 2, 1, 32, bits.data()) };
@@ -301,6 +308,7 @@ TEST_CASE("A bitmap-only clipboard counts as an image", "[win32][clipboard][imag
 
 TEST_CASE("A failed block takes the blocks before it off the clipboard", "[win32][clipboard][image][system]")
 {
+    luil_test::require_system_clipboard();
     const image_clipboard_window owner {};
     std::u8string error {};
     luil::clipboard_data_copy_request request {};
@@ -328,6 +336,7 @@ TEST_CASE("A failed block takes the blocks before it off the clipboard", "[win32
 
 TEST_CASE("PNG is read before DIB when both were put by hand", "[win32][clipboard][image][system]")
 {
+    luil_test::require_system_clipboard();
     const image_clipboard_window owner {};
     std::u8string error {};
     // 순서를 거꾸로 넣어도 읽는 순서는 "PNG"가 먼저다.
@@ -395,7 +404,7 @@ namespace {
         HWND handle_ { nullptr };
     };
 
-    // 시작 전 클립보드의 글과 HTML을 쥐었다가 끝에 되돌린다. 사용자의 클립보드를 test가 지우지 않는다.
+    // 시작 전 클립보드의 글과 HTML을 쥐었다가 끝에 되돌린다. 글과 HTML 외의 형식은 복원할 수 없다.
     //  - 다른 test 창이 끝에 클립보드를 비운 뒤에 되돌려야 하므로 그 창보다 먼저 짓는다.
     class clipboard_backup final
     {
@@ -516,6 +525,7 @@ TEST_CASE("Clipboard data blocks put HTML between the image and the text", "[win
 
 TEST_CASE("Text and HTML put on the clipboard read back together", "[win32][clipboard][rich-text][system]")
 {
+    luil_test::require_system_clipboard();
     // 되돌리기가 test 창의 비우기보다 뒤에 서도록 먼저 짓는다.
     const clipboard_backup backup {};
     const image_clipboard_window owner {};
