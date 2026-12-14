@@ -55,6 +55,22 @@ namespace luil {
         // platform이 OS 설정에서 읽어 둔 글자 그리기 방식이다.
         // 그리기 thread와 입력 thread(측정)가 함께 읽으므로 atomic이다.
         std::atomic<text_render_quality> installed_quality { text_render_quality::grayscale };
+        // 앱이 정한 정책이다. `follow_system`이 아니면 platform이 읽은 값보다 앞선다.
+        std::atomic<text_render_policy> installed_policy { text_render_policy::follow_system };
+
+        [[nodiscard]] text_render_quality quality_in_effect() noexcept
+        {
+            switch (installed_policy.load(std::memory_order_relaxed))
+            {
+            case text_render_policy::grayscale:
+                return text_render_quality::grayscale;
+            case text_render_policy::subpixel_lcd:
+                return text_render_quality::subpixel_lcd;
+            case text_render_policy::follow_system:
+                break;
+            }
+            return installed_quality.load(std::memory_order_relaxed);
+        }
 
         // 측정과 그리기가 같은 품질 설정을 쓰도록 하는 관문이다.
         // 서브픽셀 배치를 켜지 않으면 글리프가 정수 픽셀에 스냅돼
@@ -63,7 +79,7 @@ namespace luil {
         {
             SkFont adjusted { font };
             adjusted.setSubpixel(true);
-            adjusted.setEdging(installed_quality.load(std::memory_order_relaxed) == text_render_quality::subpixel_lcd ? SkFont::Edging::kSubpixelAntiAlias : SkFont::Edging::kAntiAlias);
+            adjusted.setEdging(quality_in_effect() == text_render_quality::subpixel_lcd ? SkFont::Edging::kSubpixelAntiAlias : SkFont::Edging::kAntiAlias);
             return adjusted;
         }
 
@@ -282,8 +298,29 @@ namespace luil {
 
     void set_text_render_quality(const text_render_quality quality) noexcept
     {
-        if (installed_quality.exchange(quality, std::memory_order_relaxed) != quality)
+        // 정책이 앞서면 저장만 한다. 그리는 품질이 바뀔 때만 배치 cache를 비운다.
+        const text_render_quality before { quality_in_effect() };
+        installed_quality.store(quality, std::memory_order_relaxed);
+        if (quality_in_effect() != before)
             invalidate_text_layouts();
+    }
+
+    void set_text_render_policy(const text_render_policy policy) noexcept
+    {
+        const text_render_quality before { quality_in_effect() };
+        installed_policy.store(policy, std::memory_order_relaxed);
+        if (quality_in_effect() != before)
+            invalidate_text_layouts();
+    }
+
+    text_render_policy text_render_policy_mode() noexcept
+    {
+        return installed_policy.load(std::memory_order_relaxed);
+    }
+
+    text_render_quality effective_text_render_quality() noexcept
+    {
+        return quality_in_effect();
     }
 
     void set_single_line_break(const single_line_break mode) noexcept
