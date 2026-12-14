@@ -57,6 +57,8 @@ namespace luil {
         //    그 바닥 둘을 더한 값보다 작아지지 않는다 — 기본 글 크기와 `control_size` 24에서 32까지 낮출 수 있다.
         //  - `control_size`가 더 크면 그것을 따라 오른다.
         float minimum_height { 0.0f };
+        // 동작 단추의 툴팁이다. 비면 없다. 보조 기술에는 도움말로 읽히고 이름은 그대로 `action_label`이다.
+        std::u8string action_tooltip {};
     };
 
     // 그 폭에서 막대가 차지할 크기다.

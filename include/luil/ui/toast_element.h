@@ -43,6 +43,8 @@ namespace luil {
         //  - 2 이상이면 글 폭에서 줄을 바꾸고 높이가 줄 수만큼 늘어난다 (위아래 여백 10). 넘치는 마지막 줄은 끝을 줄인다.
         //  - 쌓는 배치(`toast_stack_element`)와 만료 흐림이 그 높이를 쓴다. 글리프와 동작 단추는 세로 가운데에 선다.
         std::size_t max_lines { 1 };
+        // 동작 단추의 툴팁이다. 비면 없다. 보조 기술에는 도움말로 읽히고 이름은 그대로 `action_label`이다.
+        std::u8string action_tooltip {};
     };
 
     // 토스트를 쌓을 모서리다.

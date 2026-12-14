@@ -193,6 +193,8 @@ namespace luil {
             auto action { std::make_unique<text_button_element>(ui_element_id { ui_element_kind::info_bar_action, config_.owner }, text_button_config { .text = config_.action_label }) };
             // 토스트와 달리 상주 알림이다. 곧 사라지지 않으므로 초점이 얹혀도 증발하지 않는다.
             action->set_cursor(ui_cursor::hand);
+            if (config_.action_tooltip.empty() == false)
+                action->set_tooltip(config_.action_tooltip);
             action->set_action(ui_trigger::left_click, config_.action);
             action_ = action.get();
             add_child(std::move(action));

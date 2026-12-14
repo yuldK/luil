@@ -103,6 +103,18 @@ status->set_tooltip_passthrough(true);
 가상 목록 행의 설명은 `virtual_list_item::tooltip`이다. 행 전체의 것이며 흐린 행에도 뜬다 — 왜 고를 수 없는지
 알리는 자리다. 보조 기술은 이 글을 행의 도움말(UIA `HelpText`)로 읽는다.
 
+## 컨트롤 설정의 툴팁
+
+안쪽 요소를 앱이 만들지 않는 컨트롤은 그 요소에 `set_tooltip`을 부를 길이 없다. 그래서 설정에 글을 둔다.
+
+- `tab_item::tooltip`: 탭 한 개의 툴팁이다. 줄어든 긴 이름의 전체나 아이콘만 보이는 탭의 이름을 보인다.
+- `info_bar_config::action_tooltip`, `toast_config::action_tooltip`: 동작 단추의 툴팁이다 (단축키·결과 설명).
+- `markdown_config::link_tooltip`: 도착 주소에서 링크의 툴팁을 짓는다. 빈 글을 돌려주면 그 링크는 툴팁이 없다 —
+  앱 안 링크(`app:`)는 비우고 바깥 주소만 보이는 식이다.
+
+모두 비면 툴팁이 없고, 있으면 다른 툴팁과 같은 길(지연·배치·hover 수명)이다. 보조 기술에는 도움말(`help`)로 읽히고
+이름은 그대로 보이는 글(탭 이름·단추 라벨·링크 글)이다.
+
 ## 검증
 
 [markdown_element_tests.cpp](../tests/markdown_element_tests.cpp)가 CommonMark·엔티티·참조 링크·강조가 섞인 링크,
@@ -112,4 +124,6 @@ status->set_tooltip_passthrough(true);
 [uia_provider_tests.cpp](../tests/uia_provider_tests.cpp)는 HelpText 요약을 검증한다.
 [tooltip_passthrough_tests.cpp](../tests/tooltip_passthrough_tests.cpp)는 통과 칸 위의 누름·두 번 누름·우클릭·터치
 길게 누르기가 행에 가는 것, 칸·행·흐린 행의 tooltip 대상과 도움말, 위에 겹친 단추가 칸을 가리는 것을 확인한다.
+[tooltip_fields_tests.cpp](../tests/tooltip_fields_tests.cpp)는 탭·정보 막대·토스트의 설정 툴팁과 마크다운 링크의
+지은 툴팁이 요소에 붙고 도움말로 읽히는지, 이름이 그대로인지, 빈 값은 툴팁이 없는지를 확인한다.
 MD4C 원본·버전·SHA-256은 [third_party/md4c/version.json](../third_party/md4c/version.json)에 고정하고 MIT 고지를 함께 설치한다.
