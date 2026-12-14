@@ -64,6 +64,10 @@ namespace luil {
         std::u8string name {};
         // 선택 묶음이 받은 폭을 쓰는 방식이다. 라디오에는 뜻이 없다.
         choice_width width { choice_width::fit };
+        // 선택 묶음 칸 안의 좌우 여백이다 (논리 픽셀). 음수거나 유한하지 않으면 `choice_segment_padding`(14)이다.
+        //  - 맞춤 폭(`preferred_size`)과 그림이 같은 값을 쓴다. 좁은 칸 디자인(4~8)이나 칸 폭이 좁은 설정 화면에서 줄인다.
+        //  - 라디오에는 뜻이 없다.
+        float segment_padding { -1.0f };
     };
 
     // 라디오 행 하나의 높이, 선택 묶음 전체(트랙)의 높이다 (논리 픽셀).
