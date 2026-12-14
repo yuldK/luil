@@ -3720,8 +3720,16 @@ namespace luil {
         if (menu.has_value())
             if (const menu_location host { find_menu(*menu) }; host.tree != nullptr)
             {
+                const ui_element_id highlight_before { snapshot_.menu_highlight };
                 if (std::optional<std::vector<input_action>> handled { process_menu_key(event, *menu, host, open_bar) }; handled.has_value())
+                {
+                    // 키가 강조를 이 메뉴 안에서 옮겼으면 흐르는 메뉴가 그 항목을 창 안으로 들인다 (docs/menu-scroll-design.md).
+                    //  - 전부 보이면 빈 목록이라 흐르지 않는 메뉴는 메시지를 내지 않는다 (`route_reveal`의 방벽).
+                    if (snapshot_.menu_highlight != highlight_before && snapshot_.menu_highlight != ui_element_id {} && snapshot_.menu_surface == host.surface)
+                        for (input_action& action : route_reveal(*host.tree, snapshot_.menu_highlight))
+                            handled->push_back(std::move(action));
                     return std::move(*handled);
+                }
                 // 메뉴가 갖지 않은 키는 그 안에 초점을 가진 텍스트 박스까지만 간다
                 // (검색 칸이 있는 메뉴). 메뉴가 전부 삼키면 caret도 옮길 수 없다.
                 //  - 앱 정책으로는 여전히 흐르지 않는다. 메뉴 뒤의 목록이

@@ -1,0 +1,307 @@
+#include "luil/app/menu_popup.h"
+#include "luil/theme/ui_theme.h"
+#include "luil/ui/accessibility.h"
+#include "luil/ui/app_message.h"
+#include "luil/ui/menu_element.h"
+#include "luil/ui/ui_interaction.h"
+#include "luil/ui/ui_tree.h"
+
+#include "raster_probe.h"
+
+#include <catch2/catch_approx.hpp>
+#include <catch2/catch_test_macros.hpp>
+
+#include <chrono>
+#include <cmath>
+#include <memory>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+
+// 긴 메뉴: 높이 상한, 안쪽 흘리기, 강조 따라가기, 화면 안에 놓기 (docs/menu-scroll-design.md).
+namespace {
+    struct scroll_intent
+    {
+        float delta { 0.0f };
+    };
+
+    struct percent_intent
+    {
+        float percent { 0.0f };
+    };
+
+    struct select_intent
+    {
+        std::u8string key {};
+    };
+
+    // 항목 `count`개(i0, i1, ...)의 메뉴다. 상한이 있으면 흘리는 메시지도 함께 준다.
+    [[nodiscard]] luil::menu_config make_config(const std::size_t count, const float maximum_height = 0.0f, const float offset = 0.0f)
+    {
+        luil::menu_config config {};
+        config.owner = u8"long";
+        for (std::size_t index = 0; index < count; ++index)
+        {
+            const std::u8string key { u8"i" + std::u8string { reinterpret_cast<const char8_t*>(std::to_string(index).c_str()) } };
+            config.items.push_back({ .key = key, .label = key, .separator_above = index == 3u });
+        }
+        config.select = [](const std::u8string& key) { return luil::input_action { luil::app_message { select_intent { key } } }; };
+        config.maximum_height = maximum_height;
+        config.scroll_offset = offset;
+        config.scroll = [](const float delta) { return luil::input_action { luil::app_message { scroll_intent { delta } } }; };
+        config.scroll_to_percent = [](const float percent) { return luil::input_action { luil::app_message { percent_intent { percent } } }; };
+        return config;
+    }
+
+    [[nodiscard]] std::shared_ptr<const luil::ui_tree> make_tree(luil::menu_config config, const float scale = 1.0f)
+    {
+        const float height { luil::menu_element::height_for(config) };
+        return std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::make_unique<luil::menu_element>(std::move(config)), { 0.0f, 0.0f, 220.0f * scale, height * scale }, scale));
+    }
+
+    [[nodiscard]] const luil::menu_element& menu_of(const luil::ui_tree& tree)
+    {
+        return static_cast<const luil::menu_element&>(*tree.root());
+    }
+
+    [[nodiscard]] luil::ui_element_id item(const std::size_t index)
+    {
+        return { luil::ui_element_kind::menu_item, u8"i" + std::u8string { reinterpret_cast<const char8_t*>(std::to_string(index).c_str()) } };
+    }
+
+    class menu_policy final : public luil::interaction_policy
+    {
+    public:
+        [[nodiscard]] std::optional<luil::menu_kinds> menu() const override
+        {
+            return luil::menu_kinds { luil::ui_element_kind::menu, luil::ui_element_kind::menu_item };
+        }
+    };
+
+    [[nodiscard]] std::vector<luil::input_action> key(luil::interaction_controller& controller, const luil::key_code code, const int ms)
+    {
+        luil::key_pressed_event event { code };
+        event.time = std::chrono::steady_clock::time_point {} + std::chrono::milliseconds { ms };
+        return controller.process(event);
+    }
+
+    [[nodiscard]] std::optional<float> scrolled(const std::vector<luil::input_action>& actions)
+    {
+        for (const luil::input_action& action : actions)
+            if (const auto* const message { std::get_if<luil::app_message>(&action) }; message != nullptr)
+                if (const auto* const intent { message->get<scroll_intent>() }; intent != nullptr)
+                    return intent->delta;
+        return std::nullopt;
+    }
+} // namespace
+
+TEST_CASE("A menu height limit caps height_for and leaves the content height", "[ui][menu][menu-scroll]")
+{
+    const float row { luil::menu_row_height() };
+    const float content { 2.0f * luil::menu_padding + 100.0f * row + luil::menu_separator_height };
+
+    // 상한이 없으면 지금과 같다.
+    REQUIRE(luil::menu_element::height_for(make_config(100)) == Catch::Approx(content));
+    REQUIRE(luil::menu_element::content_height_for(make_config(100)) == Catch::Approx(content));
+    REQUIRE(luil::menu_element::maximum_scroll_for(make_config(100)) == 0.0f);
+
+    REQUIRE(luil::menu_element::height_for(make_config(100, 200.0f)) == 200.0f);
+    REQUIRE(luil::menu_element::content_height_for(make_config(100, 200.0f)) == Catch::Approx(content));
+    REQUIRE(luil::menu_element::maximum_scroll_for(make_config(100, 200.0f)) == Catch::Approx(content - 200.0f));
+    // 상한보다 짧은 메뉴는 제 높이다.
+    REQUIRE(luil::menu_element::height_for(make_config(3, 200.0f)) == Catch::Approx(2.0f * luil::menu_padding + 3.0f * row));
+    REQUIRE(luil::menu_element::maximum_scroll_for(make_config(3, 200.0f)) == 0.0f);
+}
+
+TEST_CASE("An overflowing menu lays its items under the scroll offset and clips them", "[ui][menu][menu-scroll]")
+{
+    const float row { luil::menu_row_height() };
+    for (const float scale : { 1.0f, 1.5f, 2.0f })
+    {
+        CAPTURE(scale);
+        // 두 줄(구분선 뒤라 그만큼 더) 흘렸다. i4가 맨 위 여백 바로 아래에 선다.
+        const float offset { 4.0f * row + luil::menu_separator_height };
+        const auto tree { make_tree(make_config(100, 200.0f, offset), scale) };
+        const luil::menu_element& menu { menu_of(*tree) };
+        REQUIRE(menu.scroll_offset() == Catch::Approx(offset));
+        REQUIRE(menu.clip_children());
+        REQUIRE(tree->find(item(4))->bounds().y == Catch::Approx(luil::menu_padding * scale));
+        REQUIRE(tree->find(item(3))->bounds().y < 0.0f);
+        // 처음도 끝도 아니다.
+        const luil::scroll_source* const source { menu.scroll() };
+        REQUIRE(source != nullptr);
+        REQUIRE(source->scale == scale);
+        REQUIRE_FALSE(source->at_start);
+        REQUIRE_FALSE(source->at_end);
+        // 창 밖의 항목은 누를 수 없다.
+        const luil::ui_element* const hit { tree->hit_test(110.0f * scale, 200.0f * scale - 1.0f) };
+        REQUIRE(hit != nullptr);
+        REQUIRE(hit->bounds().y < 200.0f * scale);
+
+        // 범위 밖 값은 끝으로 다듬는다. 마지막 항목의 아래 여백까지 창 안이다.
+        const auto end { make_tree(make_config(100, 200.0f, 1.0e6f), scale) };
+        REQUIRE(menu_of(*end).scroll_offset() == Catch::Approx(luil::menu_element::maximum_scroll_for(make_config(100, 200.0f))));
+        REQUIRE(menu_of(*end).scroll()->at_end);
+        const luil::rect_f last { end->find(item(99))->bounds() };
+        REQUIRE(last.y + last.height == Catch::Approx((200.0f - luil::menu_padding) * scale).margin(0.01));
+    }
+
+    // 넘치지 않는 메뉴는 자르지도 흘리지도 않는다 (지금과 같다).
+    const auto plain { make_tree(make_config(3, 200.0f, 30.0f)) };
+    REQUIRE_FALSE(menu_of(*plain).clip_children());
+    REQUIRE(menu_of(*plain).scroll() == nullptr);
+    REQUIRE(menu_of(*plain).scroll_offset() == 0.0f);
+    REQUIRE(plain->find(item(0))->bounds().y == luil::menu_padding);
+}
+
+TEST_CASE("Arrow keys bring the highlighted item of an overflowing menu into view", "[ui][menu][menu-scroll][interaction]")
+{
+    const float row { luil::menu_row_height() };
+    menu_policy policy {};
+    luil::interaction_controller controller { &policy };
+    controller.set_tree(make_tree(make_config(100, 200.0f)));
+
+    // 창(둘레 여백 안 192) 안의 항목으로 옮기는 동안은 흐르지 않는다.
+    int ms { 0 };
+    std::size_t index { 0 };
+    for (; index < 100u; ++index)
+    {
+        const float bottom { luil::menu_padding + static_cast<float>(index + 1u) * row + (index >= 3u ? luil::menu_separator_height : 0.0f) };
+        if (bottom > 200.0f - luil::menu_padding)
+            break;
+        REQUIRE(key(controller, luil::key_code::arrow_down, ms += 10).empty());
+        REQUIRE(controller.snapshot().menu_highlight == item(index));
+    }
+    // 창 아래로 넘는 첫 항목이면 그 아래 끝을 창 끝에 맞추는 만큼 흐른다.
+    const float bottom { luil::menu_padding + static_cast<float>(index + 1u) * row + luil::menu_separator_height };
+    const std::optional<float> delta { scrolled(key(controller, luil::key_code::arrow_down, ms += 10)) };
+    REQUIRE(controller.snapshot().menu_highlight == item(index));
+    REQUIRE(delta.has_value());
+    REQUIRE(*delta == Catch::Approx(bottom - (200.0f - luil::menu_padding)));
+
+    // 강조가 없을 때 ↑는 마지막 항목이다. 처음에 선 메뉴는 끝까지 흐른다.
+    luil::interaction_controller fresh { &policy };
+    fresh.set_tree(make_tree(make_config(100, 200.0f), 2.0f));
+    const std::optional<float> to_end { scrolled(key(fresh, luil::key_code::arrow_up, 0)) };
+    REQUIRE(fresh.snapshot().menu_highlight == item(99));
+    REQUIRE(to_end.has_value());
+    REQUIRE(*to_end == Catch::Approx(luil::menu_element::maximum_scroll_for(make_config(100, 200.0f))).margin(0.01));
+
+    // 끝까지 흘린 메뉴에서 강조 없는 ↓는 첫 항목이라 처음까지 거슬러 흐른다 (음수).
+    luil::interaction_controller scrolled_down { &policy };
+    scrolled_down.set_tree(make_tree(make_config(100, 200.0f, 1.0e6f), 2.0f));
+    const std::optional<float> back { scrolled(key(scrolled_down, luil::key_code::arrow_down, 0)) };
+    REQUIRE(scrolled_down.snapshot().menu_highlight == item(0));
+    REQUIRE(back.has_value());
+    REQUIRE(*back == Catch::Approx(-luil::menu_element::maximum_scroll_for(make_config(100, 200.0f))).margin(0.01));
+
+    // 흐르지 않는 메뉴는 강조를 옮겨도 메시지가 없다.
+    luil::interaction_controller short_menu { &policy };
+    short_menu.set_tree(make_tree(make_config(3, 200.0f)));
+    REQUIRE(key(short_menu, luil::key_code::arrow_up, 0).empty());
+    REQUIRE(short_menu.snapshot().menu_highlight == item(2));
+}
+
+TEST_CASE("The wheel scrolls an overflowing menu without an app wheel table", "[ui][menu][menu-scroll][interaction]")
+{
+    luil::interaction_controller controller {};
+    controller.set_tree(make_tree(make_config(100, 200.0f)));
+    luil::mouse_wheel_event wheel { .x = 100.0f, .y = 100.0f, .delta = -120.0f };
+    const std::optional<float> delta { scrolled(controller.process(wheel)) };
+    REQUIRE(delta.has_value());
+    REQUIRE(*delta == luil::input_wheel_scroll_step);
+
+    // 넘치지 않는 메뉴는 휠을 받지 않는다.
+    luil::interaction_controller plain {};
+    plain.set_tree(make_tree(make_config(3, 200.0f)));
+    REQUIRE_FALSE(scrolled(plain.process(wheel)).has_value());
+}
+
+TEST_CASE("A popup that fits to its limit stays inside it and off its anchor", "[ui][menu][menu-scroll][popup]")
+{
+    const float content { luil::menu_element::content_height_for(make_config(100)) };
+    for (const float scale : { 1.0f, 1.5f, 2.0f })
+    {
+        CAPTURE(scale);
+        const luil::rect_f limit { 0.0f, 0.0f, 800.0f * scale, 600.0f * scale };
+        const auto popup_at = [&](const float field_y, const bool fit) {
+            luil::menu_popup_config popup { .id = u8"menu", .width = 200.0f, .scale = scale };
+            popup.below = luil::field_popup_anchor { .field = { 10.0f * scale, field_y * scale, 100.0f * scale, 24.0f * scale }, .limit = limit };
+            popup.fit_to_limit = fit;
+            return luil::make_menu_popup(make_config(100), std::move(popup));
+        };
+
+        // 앵커가 위에 있으면 아래 자리(44~600)에 꼭 맞게 선다.
+        const luil::ui_popup top { popup_at(20.0f, true) };
+        REQUIRE(top.y * scale >= 44.0f * scale - 0.01f);
+        REQUIRE((top.y + top.height) * scale <= limit.height + 0.01f);
+        REQUIRE(top.height < content);
+        REQUIRE(menu_of(*top.tree).maximum_scroll() > 0.0f);
+
+        // 앵커가 아래에 있으면 위로 뒤집혀 앵커 위 끝(500)을 넘지 않는다.
+        const luil::ui_popup bottom { popup_at(500.0f, true) };
+        REQUIRE(bottom.y >= 0.0f);
+        REQUIRE((bottom.y + bottom.height) * scale <= 500.0f * scale + 0.01f);
+
+        // 끄면 지금과 같다 — 제 높이 그대로 아래에 두어 host가 민다.
+        const luil::ui_popup unfitted { popup_at(20.0f, false) };
+        REQUIRE(unfitted.height == Catch::Approx(content));
+        REQUIRE(menu_of(*unfitted.tree).maximum_scroll() == 0.0f);
+    }
+
+    // 다 드는 메뉴에는 상한을 두지 않는다.
+    luil::menu_popup_config popup { .id = u8"menu", .width = 200.0f };
+    popup.below = luil::field_popup_anchor { .field = { 10.0f, 20.0f, 100.0f, 24.0f }, .limit = { 0.0f, 0.0f, 800.0f, 600.0f } };
+    popup.fit_to_limit = true;
+    const luil::ui_popup fits { luil::make_menu_popup(make_config(5), std::move(popup)) };
+    REQUIRE(fits.height == Catch::Approx(luil::menu_element::content_height_for(make_config(5))));
+    REQUIRE(menu_of(*fits.tree).config().maximum_height == 0.0f);
+}
+
+TEST_CASE("An overflowing menu reports and takes its scroll position for assistive technology", "[ui][menu][menu-scroll][accessibility]")
+{
+    const float maximum { luil::menu_element::maximum_scroll_for(make_config(100, 200.0f)) };
+    const auto tree { make_tree(make_config(100, 200.0f, maximum / 2.0f)) };
+    const luil::access_info info { tree->root()->accessibility() };
+    REQUIRE(info.role == luil::access_role::menu);
+    REQUIRE(info.scroll.has_value());
+    REQUIRE(info.scroll->vertical_percent == Catch::Approx(50.0f));
+    REQUIRE(info.scroll->vertical_view_size == Catch::Approx(200.0f / luil::menu_element::content_height_for(make_config(100)) * 100.0f));
+
+    luil::access_request request { .command = luil::access_command::set_scroll_percent };
+    request.vertical_percent = 30.0f;
+    const std::optional<std::vector<luil::input_action>> actions { tree->root()->access_actions(request) };
+    REQUIRE(actions.has_value());
+    REQUIRE(actions->size() == 1u);
+    REQUIRE(std::get<luil::app_message>(actions->front()).get<percent_intent>()->percent == 30.0f);
+
+    // 자리를 정할 길이 없으면 지금처럼 흘리지 않는 메뉴다.
+    luil::menu_config plain { make_config(100, 200.0f) };
+    plain.scroll_to_percent = nullptr;
+    REQUIRE_FALSE(make_tree(std::move(plain))->root()->accessibility().scroll.has_value());
+    // 넘치지 않으면 세로로 흘리지 않는 창이다.
+    REQUIRE(make_tree(make_config(3, 200.0f))->root()->accessibility().scroll->vertical_percent < 0.0f);
+}
+
+TEST_CASE("An overflowing menu draws a thin position bar and clips separators", "[ui][menu][menu-scroll][raster]")
+{
+    for (const float scale : { 1.0f, 2.0f })
+    {
+        CAPTURE(scale);
+        const auto tree { make_tree(make_config(100, 200.0f), scale) };
+        luil::testing::raster_frame frame { static_cast<int>(220.0f * scale), static_cast<int>(200.0f * scale), luil::color_palette_for(luil::color_theme::dark), scale };
+        frame.draw(*tree, {});
+        // 막대는 오른쪽 둘레 여백 안, 맨 위(처음)에 선다. 그 아래 끝 너머 같은 열은 바탕이다.
+        const int x { static_cast<int>(220.0f * scale - 2.5f * scale) };
+        const luil::ui_color background { frame.pixel_at(x, static_cast<int>(199.0f * scale) - 2) };
+        REQUIRE(frame.pixel_at(x, static_cast<int>(10.0f * scale)) != background);
+
+        // 막대가 없는 메뉴의 같은 자리는 바탕이다.
+        const auto plain { make_tree(make_config(5), scale) };
+        luil::testing::raster_frame plain_frame { static_cast<int>(220.0f * scale), static_cast<int>(luil::menu_element::height_for(make_config(5)) * scale),
+            luil::color_palette_for(luil::color_theme::dark), scale };
+        plain_frame.draw(*plain, {});
+        REQUIRE(plain_frame.pixel_at(x, static_cast<int>(10.0f * scale)) == plain_frame.pixel_at(x, static_cast<int>(30.0f * scale)));
+    }
+}

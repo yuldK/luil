@@ -2,6 +2,7 @@
 
 #include "luil/ui/ui_tree.h"
 
+#include <algorithm>
 #include <cmath>
 #include <functional>
 #include <memory>
@@ -24,6 +25,18 @@ namespace luil {
         popup.width = std::isfinite(config.width) && config.width > 0.0f
             ? config.width
             : menu_element::width_for(menu, config.measurer ? config.measurer : styled_text_measurer({ weight }), font_size, scale);
+        // 아래에도 위에도 다 들지 않는 메뉴는 넓은 쪽 높이에 상한을 둔다. 자리 계산(`place_field_popup`)이 그쪽을 고른다.
+        if (config.fit_to_limit && config.below.has_value() && (std::isfinite(menu.maximum_height) == false || menu.maximum_height <= 0.0f))
+        {
+            const field_popup_anchor& anchor { *config.below };
+            const float gap { std::isfinite(anchor.gap) ? std::max(0.0f, anchor.gap) * scale : 0.0f };
+            const float below { anchor.limit.y + anchor.limit.height - (anchor.field.y + anchor.field.height + gap) };
+            const float above { anchor.field.y - gap - anchor.limit.y };
+            const float content { menu_element::content_height_for(menu) * scale };
+            if (content > below && content > above)
+                // 내림이라 배율을 곱해도 그 쪽 자리를 넘지 않는다. 적어도 항목 한 줄은 보인다.
+                menu.maximum_height = std::max(menu_row_height() + 2.0f * menu_padding, std::floor(std::max(below, above) / scale));
+        }
         popup.height = menu_element::height_for(menu);
         // 크기를 안 뒤에 필드 아래의 자리를 정한다. 아래가 모자라면 위로 뒤집힌다.
         if (config.below.has_value())

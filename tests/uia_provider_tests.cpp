@@ -13,6 +13,7 @@
 #include "luil/ui/label_element.h"
 #include "luil/ui/list_element.h"
 #include "luil/ui/menu_bar_element.h"
+#include "luil/ui/menu_element.h"
 #include "luil/ui/page_transition_element.h"
 #include "luil/ui/rating_element.h"
 #include "luil/ui/scroll_area_element.h"
@@ -4014,6 +4015,48 @@ TEST_CASE("A scroll area serves the Scroll pattern in percent with 100 as the en
     REQUIRE(requested == std::vector<float> { 100.0f });
     REQUIRE(provider->SetScrollPercent(50.0, UIA_ScrollPatternNoScroll) == UIA_E_INVALIDOPERATION);
     REQUIRE(provider->SetScrollPercent(UIA_ScrollPatternNoScroll, 120.0) == E_INVALIDARG);
+
+    provider->Release();
+    root->Release();
+}
+
+TEST_CASE("A menu with a height limit serves the Scroll pattern in percent", "[win32][uia][scroll][menu-scroll]")
+{
+    std::vector<float> requested {};
+    luil::menu_config config {};
+    config.owner = u8"recent";
+    for (int index = 0; index < 40; ++index)
+        config.items.push_back({ .key = u8"item" + std::u8string(1, static_cast<char8_t>(u8'a' + index % 26)) + std::u8string(1, static_cast<char8_t>(u8'0' + index / 26)), .label = u8"항목" });
+    config.maximum_height = 120.0f;
+    config.scroll_offset = luil::menu_element::maximum_scroll_for(config);
+    config.scroll = [](const float) { return luil::input_action {}; };
+    config.scroll_to_percent = [&requested](const float percent) {
+        requested.push_back(percent);
+        return luil::input_action { luil::ui_command::window_minimize };
+    };
+    const float height { luil::menu_element::height_for(config) };
+    fake_uia_host host {};
+    host.tree = std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::make_unique<luil::menu_element>(std::move(config)), { 0.0f, 0.0f, 200.0f, height }, 1.0f));
+    auto* const root { new luil::win32::uia_root_provider { host } };
+    auto* const provider { root->make_element_provider({ luil::ui_element_kind::menu, u8"recent" }) };
+
+    // 메뉴는 메뉴로 읽히면서 흘리는 창이기도 하다. 끝까지 흘려 둔 자리라 100이다.
+    VARIANT type {};
+    REQUIRE(provider->GetPropertyValue(UIA_ControlTypePropertyId, &type) == S_OK);
+    REQUIRE(type.lVal == UIA_MenuControlTypeId);
+    IUnknown* pattern { nullptr };
+    REQUIRE(provider->GetPatternProvider(UIA_ScrollPatternId, &pattern) == S_OK);
+    REQUIRE(pattern != nullptr);
+    pattern->Release();
+    double percent { -2.0 };
+    REQUIRE(provider->get_VerticalScrollPercent(&percent) == S_OK);
+    REQUIRE(percent == 100.0);
+    BOOL scrollable { FALSE };
+    REQUIRE(provider->get_VerticallyScrollable(&scrollable) == S_OK);
+    REQUIRE(scrollable == TRUE);
+
+    REQUIRE(provider->SetScrollPercent(UIA_ScrollPatternNoScroll, 0.0) == S_OK);
+    REQUIRE(requested == std::vector<float> { 0.0f });
 
     provider->Release();
     root->Release();

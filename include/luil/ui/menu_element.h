@@ -95,6 +95,17 @@ namespace luil {
         //  - 메뉴 전체의 열 구성이라 모든 항목의 글 시작 자리가 같다. 표식 칸만큼 메뉴가 넓어진다 (`width_for`).
         //  - 거짓(기본)이면 지금처럼 한 칸이다. 체크는 표식만, 라디오는 점만 그리고 아이콘을 그리지 않는다.
         bool separate_mark_column { false };
+        // 메뉴 높이의 상한이다 (논리 픽셀). 0이면 제한이 없다 — 지금과 같다 (docs/menu-scroll-design.md).
+        //  - 항목이 상한보다 길면 메뉴 안쪽이 흐른다. `height_for`가 상한을 반영하고 `content_height_for`가 전체 높이다.
+        float maximum_height { 0.0f };
+        // 흘러간 양이다 (논리 픽셀, 앱 상태). `arrange`가 [0, `maximum_scroll_for`]로 다듬는다.
+        float scroll_offset { 0.0f };
+        // 메뉴 안쪽을 흘리자는 메시지다 (delta는 논리 픽셀, 휠과 같은 부호 — 양수면 아래 항목이 드러난다).
+        //  - 휠·터치 끌기와, ↑↓·접근 키가 옮긴 강조를 창 안으로 들이는 따라가기가 이것을 쓴다.
+        //  - 없으면 넘치는 메뉴도 흐르지 않고 아래가 잘린다. 상한을 둔 앱은 이것을 함께 준다.
+        std::function<input_action(float delta)> scroll {};
+        // 흘린 자리를 이 백분율로 하라는 절대 메시지다 (0~100, 100은 끝). 있으면 보조 기술에 흘리는 메뉴(UIA Scroll 패턴)로 선다.
+        std::function<input_action(float percent)> scroll_to_percent {};
     };
 
     // 고를 수 있는 항목인가다. 꺼진 항목과 묶음 제목은 강조·↑↓·접근 키가 건너뛴다.
@@ -131,7 +142,12 @@ namespace luil {
 
         // 이 설정의 전체 높이다 (논리 픽셀).
         // 담는 쪽이 popup 크기에 같은 값을 쓴다.
+        //  - `maximum_height`가 있으면 그것을 넘지 않는다.
         [[nodiscard]] static float height_for(const menu_config& config) noexcept;
+        // 상한 없이 모든 항목을 담는 높이다 (논리 픽셀, 둘레 여백 포함).
+        [[nodiscard]] static float content_height_for(const menu_config& config) noexcept;
+        // 흘릴 수 있는 가장 큰 양이다 (논리 픽셀). 넘치지 않으면 0이다. 앱이 `scroll_offset` 상태를 다듬을 때 쓴다.
+        [[nodiscard]] static float maximum_scroll_for(const menu_config& config) noexcept;
         // 이 설정의 폭이다 (논리 픽셀). 담는 쪽이 popup 크기에 같은 값을 쓴다.
         //  - 글은 그릴 때와 같은 물리 크기(`scaled_font_size(font_size, scale)`)로 재고 `scale`로 나눈다. 글자 advance를
         //    정수로 맞추는 글꼴은 `폭(12 * 1.1)`이 `폭(12) * 1.1`과 달라, 논리 크기로 재면 배율 1.1 이상에서 가장 긴 항목이
@@ -143,8 +159,20 @@ namespace luil {
         void arrange(const arrange_context& context) override;
         void draw(draw_context& context, const interaction_snapshot& interaction) const override;
         [[nodiscard]] access_info accessibility() const override;
+        // `set_scroll_percent`를 `scroll_to_percent`로 낸다.
+        [[nodiscard]] std::optional<std::vector<input_action>> access_actions(const access_request& request) const override;
+        // 항목을 메뉴 안쪽(둘레 여백 안)으로 들이는 스크롤 변화량이다 (논리 픽셀). 넘치지 않으면 0이다.
+        [[nodiscard]] float scroll_delta_to_reveal(const rect_f& target) const override;
+
+        // `arrange`가 다듬은 흘린 양과 흘릴 수 있는 가장 큰 양이다 (논리 픽셀).
+        [[nodiscard]] float scroll_offset() const noexcept;
+        [[nodiscard]] float maximum_scroll() const noexcept;
 
     private:
         menu_config config_ {};
+        float scale_ { 1.0f };
+        float content_height_ { 0.0f };
+        float scroll_offset_ { 0.0f };
+        float maximum_scroll_ { 0.0f };
     };
 }
