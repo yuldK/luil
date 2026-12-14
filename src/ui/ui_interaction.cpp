@@ -612,6 +612,8 @@ namespace luil {
                 return {};
             }
 
+            if (distance_between(pressed_x_, pressed_y_, event.x, event.y) > config_.double_click_distance)
+                pointer_drag_wandered_ = true;
             const ui_action_context previous { action_context(pointer_drag_id_, pointer_drag_x_, pointer_drag_y_, pointer_drag_modifiers_) };
             const ui_action_context current { action_context(pointer_drag_id_, event.x, event.y, modifiers_of(event)) };
             pointer_drag_x_ = event.x;
@@ -659,6 +661,7 @@ namespace luil {
                 pointer_drag_y_ = pressed_y_;
                 pointer_drag_modifiers_ = pressed_modifiers_;
                 pointer_drag_motion_ = {};
+                pointer_drag_wandered_ = true;
                 // 끌기는 클릭이 아니다. 앞 클릭의 연타 기록을 지워 끌기 뒤의 클릭이 그것과 더블 클릭으로 묶이지 않게 한다.
                 last_click_id_ = {};
                 last_click_surface_.clear();
@@ -1448,6 +1451,7 @@ namespace luil {
             pointer_drag_y_ = event.y;
             pointer_drag_modifiers_ = modifiers_of(event);
             pointer_drag_motion_ = {};
+            pointer_drag_wandered_ = false;
             if (handler->on_press)
                 return with_press(handler->on_press(action_context(pointer_drag_id_, event.x, event.y, pointer_drag_modifiers_)));
         }
@@ -1579,7 +1583,11 @@ namespace luil {
             if (event.cancelled)
                 actions = end_pointer_drag(pointer_drag_x_, pointer_drag_y_, {}, pointer_drag_modifiers_);
             else
+            {
                 actions = end_pointer_drag(event.x, event.y, pointer_drag_motion_.velocity_at(event.time), modifiers_of(event));
+                for (input_action& action : pointer_drag_double_click(event))
+                    actions.push_back(std::move(action));
+            }
             pointer_drag_id_ = {};
             clear_press();
             return actions;
@@ -3221,6 +3229,38 @@ namespace luil {
         if (handler == nullptr || handler->on_release == nullptr)
             return {};
         return handler->on_release(action_context(contact.target, x, y, contact.modifiers), velocity);
+    }
+
+    std::vector<input_action> interaction_controller::pointer_drag_double_click(const pointer_released_event& event)
+    {
+        // 움직이지 않은(두 번 누르기 거리 안의) 손잡이 누름 둘이 두 번 누르기 시간·거리 안에 이어지면 손잡이의 두 번
+        // 누르기다. 끝 알림(`on_release`)은 누름마다 그대로 나가고, 이것은 그 뒤에 한 번 더 붙는다.
+        //  - 두 번 누르기 액션이 없는 손잡이(스크롤 막대)는 짝을 세지 않는다. 일반 클릭과 같은 짝 상태를 쓰므로
+        //    손잡이와 다른 element의 누름은 짝이 되지 않는다.
+        const ui_tree* const tree { surface_tree(event.surface) };
+        const ui_element* const handle { tree != nullptr ? tree->find(pointer_drag_id_) : nullptr };
+        const bool modified { event.control || event.shift || event.alt };
+        if (handle == nullptr || handle->enabled() == false || handle->action(ui_trigger::double_click) == nullptr || pointer_drag_wandered_
+            || (config_.double_click_with_modifiers == false && modified))
+        {
+            last_click_id_ = {};
+            last_click_surface_.clear();
+            return {};
+        }
+        if (handle->id() == last_click_id_ && event.surface == last_click_surface_ && event.device == last_click_device_ && event.time - last_click_time_ <= config_.double_click_time
+            && distance_between(last_click_x_, last_click_y_, event.x, event.y) <= config_.double_click_distance)
+        {
+            last_click_id_ = {};
+            last_click_surface_.clear();
+            return run_trigger(*handle, ui_trigger::double_click, event.x, event.y, modifiers_of(event));
+        }
+        last_click_id_ = handle->id();
+        last_click_device_ = event.device;
+        last_click_surface_ = event.surface;
+        last_click_time_ = event.time;
+        last_click_x_ = event.x;
+        last_click_y_ = event.y;
+        return {};
     }
 
     std::vector<input_action> interaction_controller::end_pointer_drag(const float x, const float y, const drag_velocity velocity, const modifier_keys modifiers) const

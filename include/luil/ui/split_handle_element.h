@@ -58,6 +58,18 @@ namespace luil {
         //    자리에서 켜면 선이 두 겹이 된다.
         //  - hover·누름 동안의 강조(`accent` 2 px)는 그대로다.
         bool resting_divider { false };
+        // 길이를 기본값으로 되돌리라는 메시지다 (사이드바·패널 크기 되돌리기, 내용에 맞추기). 비어 있으면 지금과 같다.
+        //  - 손잡이를 움직이지 않고(두 번 누르기 거리 안에서) 두 번 누르면 낸다. 두 번 누르기 시간·거리는
+        //    `interaction_config::double_click_time`·`double_click_distance`(OS 설정)를 따른다. `finish`는 지금처럼 각
+        //    누름의 뗌에서 나가고, 둘째 뗌의 `finish` 뒤에 이것이 한 번 붙는다. 그 거리를 넘어 움직인 누름은 짝이 되지
+        //    않는다.
+        //  - 초점이 선 손잡이의 Enter·Space도 이것이다. Home·End는 지금처럼 흐른다 — "끝"이 아니라 "기본"이라서다.
+        //  - `resize`가 없으면 듣지 않는다.
+        split_finish_message_factory reset {};
+        // 키 한 번(←·→ 또는 ↑·↓)과 Page 키가 옮기는 거리다 (논리 픽셀). 0 이하이거나 유한하지 않으면
+        // `split_handle_key_step`·`split_handle_key_page_step`이다.
+        float key_step { 0.0f };
+        float key_page_step { 0.0f };
     };
 
     // 끌어서 옆 판의 길이를 바꾸는 손잡이다.
