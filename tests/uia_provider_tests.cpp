@@ -4255,7 +4255,7 @@ TEST_CASE("Menu items expose mixed checks, accelerator keys, details and caption
     luil::menu_item_config caption { .key = u8"columns", .label = u8"표시할 열" };
     caption.kind = luil::menu_item_kind::header;
     config.items.push_back(std::move(caption));
-    config.items.push_back({ .key = u8"all", .label = u8"모두 선택", .kind = luil::menu_item_kind::check, .mixed = true, .shortcut_text = u8"Ctrl+A" });
+    config.items.push_back({ .key = u8"all", .label = u8"모두 선택", .kind = luil::menu_item_kind::check, .shortcut_text = u8"Ctrl+A", .mixed = true });
     config.items.push_back({ .key = u8"size", .label = u8"크기", .shortcut_text = u8"12개", .trailing_kind = luil::menu_trailing_kind::detail });
     luil::menu_item_config locked { .key = u8"locked", .label = u8"잠긴 열", .enabled = false };
     locked.description = u8"먼저 폴더를 열어야 합니다";

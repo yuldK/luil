@@ -177,15 +177,6 @@ namespace luil {
         // 열 경계를 끌었다. 끄는 동안 이어서 오고, 끝나면 `resize_column_end`가 한 번 온다.
         table_resize_message_factory resize_column {};
         table_column_message_factory resize_column_end {};
-        // 머리글 칸 사이 세로 구분선이다. 기본은 모든 칸이다 (`table_header_separators`).
-        table_header_separators header_separators { table_header_separators::all };
-        // 열 폭을 **이 값으로** 하라는 절대 메시지다 (논리 픽셀). 열 경계 손잡이의 보조 기술 값 정하기(UIA RangeValue `SetValue`)가
-        // 낸다.
-        //  - 손잡이는 폭의 범위(최솟값 `min_width`, 값은 지금 폭)를 싣는다. 이 factory가 없으면 그 값이 읽기 전용이다.
-        //  - 최소 폭 아래 값은 최소 폭으로 다듬는다. 고정 열의 손잡이는 끌기와 같은 한도까지만 넓힌다.
-        //  - 변화량(`resize_column`)으로 환산하지 않는 이유는 `scroll_horizontal_to`와 같다 — 오래된 발행본 기준의
-        //    변화량은 다음 frame 전에 같은 목표가 두 번 오면 두 배로 움직인다.
-        std::function<input_action(const std::u8string& column, float width)> resize_column_to {};
         // 머리글 칸을 끌어 다른 머리글 칸에 놓았다. `moved` 열을 `target` 열 자리로 옮기자는 메시지다 (탭 재배치와 같은
         // 규약). 끌기는 누른 채 시작 거리를 넘겨야 서므로 머리글 누름(정렬)과 함께 산다.
         std::function<input_action(const std::u8string& moved, const std::u8string& target)> reorder_column {};
@@ -236,6 +227,15 @@ namespace luil {
         //  - 앞 열을 숨기거나 옮기는 앱이 이 수를 함께 맞춘다. 표는 끌어서 고정 집합을 바꾸지 않는다 —
         //    머리글 칸을 끌어 놓는 일은 같은 구역 안에서만 받는다.
         std::size_t frozen_columns { 0 };
+        // 머리글 칸 사이 세로 구분선이다. 기본은 모든 칸이다 (`table_header_separators`).
+        table_header_separators header_separators { table_header_separators::all };
+        // 열 폭을 **이 값으로** 하라는 절대 메시지다 (논리 픽셀). 열 경계 손잡이의 보조 기술 값 정하기(UIA RangeValue `SetValue`)가
+        // 낸다.
+        //  - 손잡이는 폭의 범위(최솟값 `min_width`, 값은 지금 폭)를 싣는다. 이 factory가 없으면 그 값이 읽기 전용이다.
+        //  - 최소 폭 아래 값은 최소 폭으로 다듬는다. 고정 열의 손잡이는 끌기와 같은 한도까지만 넓힌다.
+        //  - 변화량(`resize_column`)으로 환산하지 않는 이유는 `scroll_horizontal_to`와 같다 — 오래된 발행본 기준의
+        //    변화량은 다음 frame 전에 같은 목표가 두 번 오면 두 배로 움직인다.
+        std::function<input_action(const std::u8string& column, float width)> resize_column_to {};
         // 정렬 방향을 보이는 글리프다. 비면(0) 지금의 화살표다 (`table_sort_glyph`).
         table_sort_glyphs sort_glyphs {};
         // 참이면 앱이 지은 칸(`build_cell`)도 표가 그리는 글과 같은 여백(`table_column_padding`) 안쪽에 선다.

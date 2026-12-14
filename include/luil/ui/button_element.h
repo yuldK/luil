@@ -32,11 +32,6 @@ namespace luil {
         // 토글 버튼이 켜진 상태다.
         // hover가 아니어도 배경과 강조색으로 표시한다.
         bool active { false };
-        // 참이면 켜고 끄는 단추다 — 보조 기술이 `active`를 켜짐·꺼짐으로 읽는다 (UIA Toggle 패턴과 `ToggleState`).
-        //  - 상태를 든 단추라 실행도 그 상태의 패턴(Toggle)으로 한다. Invoke는 내걸지 않는다 (글자 토글
-        //    `check_style::toggle_button`과 같은 규약). Toggle은 클릭 액션을 실행한다.
-        //  - 거짓(기본)이면 `active`는 모양뿐이다 — 지금까지의 아이콘 단추 그대로다.
-        bool toggle { false };
         // 팔레트에서 이 자리의 색을 직접 고른다.
         // 비어 있으면 `role`이 정한 색 그대로다 — 그것이 다섯 줄 모두의 기본값이고,
         // 지금까지의 아이콘 버튼이 전부 그 특수 경우다.
@@ -62,6 +57,11 @@ namespace luil {
         // 비어 있으면 지금처럼 아무것도 깔지 않는다. 다만 `active`가 켜져 있으면 그 자리를
         // 켜진 토글의 옅은 강조 바탕이 먼저 채우고, 선택자는 그 위에 얹힌다.
         std::function<ui_color(const ui_color_palette&)> rest_background {};
+        // 참이면 켜고 끄는 단추다 — 보조 기술이 `active`를 켜짐·꺼짐으로 읽는다 (UIA Toggle 패턴과 `ToggleState`).
+        //  - 상태를 든 단추라 실행도 그 상태의 패턴(Toggle)으로 한다. Invoke는 내걸지 않는다 (글자 토글
+        //    `check_style::toggle_button`과 같은 규약). Toggle은 클릭 액션을 실행한다.
+        //  - 거짓(기본)이면 `active`는 모양뿐이다 — 지금까지의 아이콘 단추 그대로다.
+        bool toggle { false };
     };
 
     // 한 버튼이 상태별로 쓰는 색이다.

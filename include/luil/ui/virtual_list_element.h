@@ -217,10 +217,6 @@ namespace luil {
         //    않는다 — 목록의 빈 자리를 눌러 커서 행이 실행되는 일은 없다
         //    (`hit_test`가 목록 자신을 답하지 않는다).
         virtual_list_message_factory activate {};
-        // `activate`에 실행 문맥을 더한 짝이다. 있으면 `activate` 대신 쓴다.
-        //  - 문맥의 `origin`이 Enter(`keyboard_enter`)·Space(`keyboard_space`)·보조 기술(`assistive_technology`)을 가른다 —
-        //    Enter는 "열기", Space는 "체크 뒤집기"인 목록이 이것으로 선다. 수식 키(Shift+Space)도 함께 온다.
-        virtual_list_pick_factory activate_with {};
         // 행을 두 번 눌렀을 때다 (마우스 더블 클릭·두 번 탭). 그 행의 키를 받는다.
         //  - 첫 누름은 평소처럼 `select`·`pick`이다. 같은 자리의 두 번째 누름이 이것이 되고, 그 누름은 다시 고르지
         //    않는다 — 이미 첫 누름이 골랐다.
@@ -237,10 +233,6 @@ namespace luil {
         //  - `build_row`가 지은 내용 중 **누를 수 있는 것**(단추 같은 것) 위의 우클릭은 그것의 몫이다. 우클릭은
         //    부모로 올라가지 않는다. 그 위에서도 행의 메뉴를 열려면 앱이 그 요소에 같은 우클릭 동작을 단다.
         virtual_list_context_message_factory context_menu {};
-        // 행을 가운데 버튼으로 눌렀을 때다 (같은 행 위에서 누르고 뗌 — "새 탭에서 열기"·"닫기"). 그 행의 키를 받는다.
-        //  - 고르기·커서·초점은 바뀌지 않는다. 비활성 행에서는 나지 않는다. 터치에는 가운데 버튼이 없다.
-        //  - `build_row`가 지은 내용 중 그 버튼의 액션을 든 것 위의 누름은 그것의 몫이다 (우클릭과 같은 규칙).
-        virtual_list_message_factory middle_click {};
         // 보조 기술이 이 항목을 고른 것에 더하라·빼라고 했다 (UIA AddToSelection·RemoveFromSelection).
         // `multiple_selection`일 때만 쓴다. 고르기(Select)는 행의 누름과 같다.
         //  - 없으면 `pick`을 Ctrl+누름의 문맥(`control` 참, 좌표 없음)으로 부른다 — 포인터로 하나 더 고르거나 빼는 몸짓과
@@ -285,8 +277,6 @@ namespace luil {
         //    고른 행을 읽는다 (`list`·`tree`·`table`).
         access_role role { access_role::list };
         access_role row_role { access_role::list_item };
-        // 행의 hover·눌림 채움 모양이다. 기본은 고른 행과 같은 들임·모서리다 (`row_fill_shape`). `full`이 예전 모양이다.
-        row_fill_shape hover_shape { row_fill_shape::selection };
         // 가지를 이 상태로 하라는 절대 메시지다 (`list_config::set_expanded`와 같다). 있으면 목록이 계층이 된다.
         //  - 행 앞에 깊이만큼 들여쓰고 가지에는 삼각형을 세운다. 잎도 삼각형 자리를 비워 글이 줄을 맞춘다.
         //  - ←는 펼친 가지를 접고, 접혔거나 잎이면 부모로 간다. →는 접힌 가지를 펴고, 펼친 가지면 첫 자식으로 간다.
@@ -308,6 +298,16 @@ namespace luil {
         float minimum_column_width { 0.0f };
         // 키보드가 커서를 창 밖으로 옮겼을 때 들이는 자리다. `center`는 커서 항목을 창 가운데로 들인다.
         virtual_list_reveal reveal { virtual_list_reveal::nearest };
+        // `activate`에 실행 문맥을 더한 짝이다. 있으면 `activate` 대신 쓴다.
+        //  - 문맥의 `origin`이 Enter(`keyboard_enter`)·Space(`keyboard_space`)·보조 기술(`assistive_technology`)을 가른다 —
+        //    Enter는 "열기", Space는 "체크 뒤집기"인 목록이 이것으로 선다. 수식 키(Shift+Space)도 함께 온다.
+        virtual_list_pick_factory activate_with {};
+        // 행을 가운데 버튼으로 눌렀을 때다 (같은 행 위에서 누르고 뗌 — "새 탭에서 열기"·"닫기"). 그 행의 키를 받는다.
+        //  - 고르기·커서·초점은 바뀌지 않는다. 비활성 행에서는 나지 않는다. 터치에는 가운데 버튼이 없다.
+        //  - `build_row`가 지은 내용 중 그 버튼의 액션을 든 것 위의 누름은 그것의 몫이다 (우클릭과 같은 규칙).
+        virtual_list_message_factory middle_click {};
+        // 행의 hover·눌림 채움 모양이다. 기본은 고른 행과 같은 들임·모서리다 (`row_fill_shape`). `full`이 예전 모양이다.
+        row_fill_shape hover_shape { row_fill_shape::selection };
         // 큰 다중 선택이다 (`multiple_selection`일 때만 읽는다). 있으면 `selection` 대신 이것에 묻는다.
         //  - 행을 지을 때 모델 전체를 훑지 않는다. 창 밖의 고른 행은 창에서 바깥으로 훑어 가까운 것부터 찾고
         //    `virtual_list_offscreen_selection_limit`개나 `count`에 닿으면 멈춘다. 모두 고른 목록의 frame 비용이 고르지 않은

@@ -42,15 +42,15 @@ namespace luil {
         // 비어 있으면 닫기 버튼을 두지 않는다.
         ui_action close {};
         std::u8string close_tooltip {};
-        // 닫기 단추의 접근 이름이다. 비면 툴팁이 이름이다.
-        //  - "이름은 동작, 툴팁은 이름 + 단축키"를 지키는 자리다 (이름 "대화상자 닫기", 툴팁 "닫기 (Esc)").
-        std::u8string close_access_name {};
         // 캡션을 잡아 끄는 동안의 이동량을 메시지로 바꾼다.
         // 비어 있으면 캡션을 잡아도 dialog가 움직이지 않는다.
         dialog_move_message_factory move {};
         // 캡션 높이와 제목 글자 크기다 (논리 픽셀).
         float height { 34.0f };
         float title_font_size { 12.0f };
+        // 닫기 단추의 접근 이름이다. 비면 툴팁이 이름이다.
+        //  - "이름은 동작, 툴팁은 이름 + 단축키"를 지키는 자리다 (이름 "대화상자 닫기", 툴팁 "닫기 (Esc)").
+        std::u8string close_access_name {};
         // 제목 앞에 서는 16px 글리프다 (codicon 코드포인트 — 톱니·물음표·경고). 0이면 없다.
         //  - 글리프는 캡션의 세로 가운데에 서고 제목 시작이 글리프 칸(16)과 간격(8)만큼 밀린다.
         //  - 꾸밈이다. 접근 이름(제목)에 들지 않는다.

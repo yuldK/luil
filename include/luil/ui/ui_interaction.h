@@ -457,17 +457,6 @@ namespace luil {
         // test는 고정값을 쓴다.
         std::chrono::milliseconds double_click_time { 500 };
         float double_click_distance { 4.0f };
-        // 거짓이면 Ctrl·Shift·Alt가 눌린 누름은 두 번 누르기로 세지 않는다 — 각각 `left_click`이고, 다음 누름의 짝도 되지
-        //  않는다. Ctrl+누르기가 "고르기에 더하기"이고 두 번 누르기가 "열기"인 목록에서 빠른 Ctrl+누르기 둘이 열기로
-        //  둔갑하지 않게 한다. 기본(참)은 지금처럼 수식 키를 보지 않고 결과 액션의 문맥(`ui_action_context`)으로만 넘긴다.
-        //  - 마우스·펜의 누름에 쓰인다. 터치의 탭에는 수식 키가 없다. 텍스트 칸의 낱말 고르기(두 번 누름)는 그대로다.
-        bool double_click_with_modifiers { true };
-        // 참이면 F6·Shift+F6이 `focus_region`으로 표시한 영역을 tree 순서로 돈다 (focus-region-design.md).
-        //  - 기본(거짓)은 F6을 지금처럼 앱 정책의 키 라우팅으로 흘린다. 라이브러리는 키를 예약하지 않는다.
-        //  - Ctrl·Alt가 함께면 돌지 않는다 (Ctrl+F6은 흔히 문서 창 순환이다). 돌 영역이 없어도 앱으로 흐른다.
-        bool region_cycle_keys { false };
-        // 초점을 쥔 요소가 빠지거나, 숨거나, 꺼졌을 때 할 일이다. 기본은 지금처럼 거둔다 (`focus_removal`).
-        focus_removal focus_on_removal { focus_removal::clear };
         // 이 거리만큼 끌면 클릭 대신 drag다. 창 좌표(물리 픽셀)로 견주고 배율을 곱하지 않는다 —
         // 배율이 2인 화면에서 6은 논리 3픽셀이다.
         float drag_start_distance { 6.0f };
@@ -484,6 +473,17 @@ namespace luil {
         bool text_edit_menu { false };
         // 끄는 동안의 가장자리 자동 스크롤이다.
         drag_auto_scroll_config auto_scroll {};
+        // 거짓이면 Ctrl·Shift·Alt가 눌린 누름은 두 번 누르기로 세지 않는다 — 각각 `left_click`이고, 다음 누름의 짝도 되지
+        //  않는다. Ctrl+누르기가 "고르기에 더하기"이고 두 번 누르기가 "열기"인 목록에서 빠른 Ctrl+누르기 둘이 열기로
+        //  둔갑하지 않게 한다. 기본(참)은 지금처럼 수식 키를 보지 않고 결과 액션의 문맥(`ui_action_context`)으로만 넘긴다.
+        //  - 마우스·펜의 누름에 쓰인다. 터치의 탭에는 수식 키가 없다. 텍스트 칸의 낱말 고르기(두 번 누름)는 그대로다.
+        bool double_click_with_modifiers { true };
+        // 참이면 F6·Shift+F6이 `focus_region`으로 표시한 영역을 tree 순서로 돈다 (focus-region-design.md).
+        //  - 기본(거짓)은 F6을 지금처럼 앱 정책의 키 라우팅으로 흘린다. 라이브러리는 키를 예약하지 않는다.
+        //  - Ctrl·Alt가 함께면 돌지 않는다 (Ctrl+F6은 흔히 문서 창 순환이다). 돌 영역이 없어도 앱으로 흐른다.
+        bool region_cycle_keys { false };
+        // 초점을 쥔 요소가 빠지거나, 숨거나, 꺼졌을 때 할 일이다. 기본은 지금처럼 거둔다 (`focus_removal`).
+        focus_removal focus_on_removal { focus_removal::clear };
     };
 
     // 주 창 밖 표면(popup·보조 창)들의 tree다.

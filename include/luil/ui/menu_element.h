@@ -43,18 +43,8 @@ namespace luil {
         bool separator_above { false };
         menu_item_kind kind { menu_item_kind::action };
         bool checked { false };
-        // 일부 켜짐이다 ("모두 선택" 아래 일부만 켜진 것). `check`에서만 뜻이 있다.
-        //  - 참이면 `checked`보다 앞서 가운데 줄로 그리고, 보조 기술에는 일부 상태(UIA ToggleState_Indeterminate)로 읽힌다.
-        //  - 누름의 결과(다음 상태)는 앱이 정한다.
-        bool mixed { false };
         // 오른쪽에 그리는 글이다 (단축키나 부가 정보, `trailing_kind`). 표시만 하는 열이다. 실행의 일치 판정은 명령표가 맡는다.
         std::u8string shortcut_text {};
-        menu_trailing_kind trailing_kind { menu_trailing_kind::shortcut };
-        // 항목 글 아래에 흐리게 그리는 한 줄이다 — 꺼진 이유("먼저 폴더를 열어야 합니다")나 한 줄 안내.
-        //  - 비면 줄을 만들지 않는다. 있으면 그 항목의 줄이 `menu_description_height`만큼 높아진다 (`menu_item_height_for`).
-        //  - 보조 기술에는 도움말(UIA HelpText)로 나간다. 꺼진 항목에서도 읽힌다. 키보드가 꺼진 항목을 건너뛰는 규약은 그대로다.
-        //  - 묶음 제목(`header`)에는 쓰지 않는다.
-        std::u8string description {};
         std::vector<menu_item_config> children {};
         // 접근 키다. 영문자나 숫자 하나이고 대소문자를 가리지 않는다. 0이면 없다 (docs/menu-bar-design.md).
         //  - 메뉴 막대에서 연 메뉴(하위 메뉴 포함)만 받는다. 수식 키 없는 그 글자 키가 이 항목을 고른다. 맞는 항목이
@@ -63,6 +53,16 @@ namespace luil {
         //  - 글자가 라벨에 없으면 라벨 뒤에 "(N)"을 붙여 그린다 (폭에도 든다). 밑줄은 막대가 선 동안
         //    (`interaction_snapshot::menu_keys`)만 그 글자 아래에 긋는다. 접근 이름에는 붙이지 않는다.
         char32_t access_key { 0 };
+        // 일부 켜짐이다 ("모두 선택" 아래 일부만 켜진 것). `check`에서만 뜻이 있다.
+        //  - 참이면 `checked`보다 앞서 가운데 줄로 그리고, 보조 기술에는 일부 상태(UIA ToggleState_Indeterminate)로 읽힌다.
+        //  - 누름의 결과(다음 상태)는 앱이 정한다.
+        bool mixed { false };
+        menu_trailing_kind trailing_kind { menu_trailing_kind::shortcut };
+        // 항목 글 아래에 흐리게 그리는 한 줄이다 — 꺼진 이유("먼저 폴더를 열어야 합니다")나 한 줄 안내.
+        //  - 비면 줄을 만들지 않는다. 있으면 그 항목의 줄이 `menu_description_height`만큼 높아진다 (`menu_item_height_for`).
+        //  - 보조 기술에는 도움말(UIA HelpText)로 나간다. 꺼진 항목에서도 읽힌다. 키보드가 꺼진 항목을 건너뛰는 규약은 그대로다.
+        //  - 묶음 제목(`header`)에는 쓰지 않는다.
+        std::u8string description {};
     };
 
     // 고른 항목의 키를 담은 메시지다.
