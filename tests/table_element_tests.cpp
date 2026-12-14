@@ -592,6 +592,71 @@ TEST_CASE("The tree column indents its cells and holds the triangles", "[ui][tab
     REQUIRE(find(*tree, luil::virtual_list_row_id(u8"files", u8"row-b")).accessibility().expanded == false);
 }
 
+TEST_CASE("Weighted columns share the room left by fixed columns", "[ui][table][column-weight]")
+{
+    const auto column = [](const float width, const float weight, const float min_width = 40.0f) {
+        luil::table_column made {};
+        made.width = width;
+        made.weight = weight;
+        made.min_width = min_width;
+        return made;
+    };
+    const std::vector<luil::table_column> columns { column(100.0f, 0.0f), column(999.0f, 1.0f), column(999.0f, 2.0f) };
+    // 고정 100을 뺀 300을 1:2로 나눈다. 비율 열의 `width`는 읽지 않는다.
+    REQUIRE(luil::table_column_widths(columns, 400.0f) == std::vector<float> { 100.0f, 100.0f, 200.0f });
+    // 몫이 최소 폭에 못 미치면 최소 폭에 묶이고 남은 열끼리 다시 나눈다.
+    REQUIRE(luil::table_column_widths(columns, 220.0f) == std::vector<float> { 100.0f, 40.0f, 80.0f });
+    // 모두 최소 폭이면 창보다 넓어 가로로 넘친다.
+    REQUIRE(luil::table_column_widths(columns, 160.0f) == std::vector<float> { 100.0f, 40.0f, 40.0f });
+    // 비율 열이 없으면 지금의 폭이다.
+    const std::vector<luil::table_column> fixed { column(100.0f, 0.0f), column(-5.0f, 0.0f), column(30.0f, 0.0f) };
+    REQUIRE(luil::table_column_widths(fixed, 1000.0f) == std::vector<float> { 100.0f, 0.0f, 30.0f });
+    // 비율 열의 오른쪽 경계는 물리 픽셀에 선다.
+    for (const float scale : { 1.0f, 1.5f, 2.0f })
+    {
+        const std::vector<float> widths { luil::table_column_widths(columns, 401.0f, scale) };
+        float end { 0.0f };
+        for (std::size_t index = 0; index < widths.size(); ++index)
+        {
+            end += widths[index];
+            if (index > 0u)
+                REQUIRE(std::abs(end * scale - std::round(end * scale)) < 0.001f);
+        }
+        REQUIRE(std::abs(end - 401.0f) <= 1.0f / scale);
+    }
+}
+
+TEST_CASE("A weighted column follows the table width in the same arrange", "[ui][table][column-weight]")
+{
+    for (const float scale : { 1.0f, 1.5f, 2.0f })
+        for (const float width : { 400.0f, 300.0f })
+        {
+            luil::table_config config { make_config(true) };
+            config.columns[0].weight = 1.0f;
+            // 좁은 쪽은 비율 열을 고정 열로 세운다. 고정 폭도 차지한 폭이다.
+            config.frozen_columns = width < 400.0f ? 1u : 0u;
+            const std::shared_ptr<const luil::ui_tree> tree { std::make_shared<const luil::ui_tree>(
+                luil::make_arranged_tree(std::make_unique<luil::table_element>(std::move(config)), { 0.0f, 0.0f, width * scale, 300.0f * scale }, scale)) };
+            // 스무 행이 넘쳐 세로 막대가 선다. 이름 열은 창(폭 - 16)에서 고정 열 160을 뺀 나머지다.
+            const float name { width - luil::scroll_area_bar_width - 160.0f };
+            const auto& table { static_cast<const luil::table_element&>(*tree->root()) };
+            REQUIRE(table.spans()[0].width == name);
+            REQUIRE(table.content_width() == table.viewport_width());
+            REQUIRE(table.horizontal_bar()->visible() == false);
+            REQUIRE(table.frozen_width() == (width < 400.0f ? name : 0.0f));
+            // 머리글과 본문의 경계가 같다.
+            const luil::rect_f header { find(*tree, { luil::ui_element_kind::table_header_cell, part(u8"name") }).bounds() };
+            REQUIRE(header.width == name * scale);
+            REQUIRE(find(*tree, { kind_cell, u8"row-a/name" }).bounds().width == name * scale);
+            REQUIRE(find(*tree, { luil::ui_element_kind::table_header_cell, part(u8"author") }).bounds().x == name * scale);
+            REQUIRE(find(*tree, { kind_cell, u8"row-a/author" }).bounds().x == name * scale);
+            // 경계 손잡이는 차지한 폭을 알린다.
+            const luil::access_info grip { find(*tree, { luil::ui_element_kind::table_column_grip, part(u8"name") }).accessibility() };
+            REQUIRE(grip.range.has_value());
+            REQUIRE(grip.range->value == name);
+        }
+}
+
 TEST_CASE("Built cells can sit inside the same padding as the table's text", "[ui][table][tree][inset-built-cells]")
 {
     for (const float scale : { 1.0f, 1.5f, 2.0f })

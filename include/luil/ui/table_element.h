@@ -99,6 +99,12 @@ namespace luil {
         //    참이면 이 여백 안쪽이다), 트리 열의
         //    삼각형·체크 칸 자리는 그대로 `table_cell_padding`이다.
         float cell_padding { -1.0f };
+        // 남는 폭을 나눠 갖는 비율이다. 0(기본)이면 `width`의 고정 폭이다 (지금과 같다).
+        //  - 0보다 큰 열은 표의 가로 창(세로 막대를 뺀 본문의 폭)에서 고정 폭 열을 뺀 나머지를 `weight` 비율로 나눠 갖고,
+        //    `min_width` 밑으로는 줄지 않는다 (`table_column_widths`). 그때 `width`는 읽지 않는다.
+        //  - 표 폭이 바뀌면 같은 배치에서 따라간다. 최소 폭의 합이 나머지보다 크면 최소 폭으로 서고 가로로 넘친다.
+        //  - 경계를 끌면 `resize_column`이 지금처럼 변화량을 알린다 (지금 차지한 폭 기준). 그 열을 고정 폭으로 바꿀지는 앱이 정한다.
+        float weight { 0.0f };
     };
 
     // 칸 하나다. 행 키와 열 키다.
@@ -247,10 +253,15 @@ namespace luil {
         [[nodiscard]] bool operator==(const table_column_span&) const = default;
     };
 
-    // 열들의 가로 자리다. 폭이 음수인 열은 0으로 본다.
+    // 열들의 가로 자리다. 폭이 음수인 열은 0으로 본다. 비율 열(`weight`)도 `width`로 본다 — 표는 배치에서 창 폭으로
+    // 다시 잰다 (`table_column_widths`).
     [[nodiscard]] std::vector<table_column_span> table_column_spans(std::span<const table_column> columns);
     // 열 폭의 합이다 (가로로 흐를 내용의 폭).
     [[nodiscard]] float table_content_width(std::span<const table_column> columns) noexcept;
+    // 가로 창 폭이 `available`(논리 픽셀)일 때 열마다 차지하는 폭이다 (논리 픽셀).
+    //  - 고정 열(`weight` 0)은 `width`(음수면 0)다. 비율 열은 남는 폭을 `weight` 비율로 나누고 `min_width` 밑으로는 줄지 않는다.
+    //  - 비율 열의 오른쪽 경계는 물리 픽셀(`scale`)에 맞춘다. 비율 열이 없으면 `table_column_spans`와 같은 폭이다.
+    [[nodiscard]] std::vector<float> table_column_widths(std::span<const table_column> columns, float available, float scale = 1.0f);
     // 끈 변화량에서 최소 폭 아래로 가는 몫을 잘라 낸 값이다.
     [[nodiscard]] float table_resize_delta(const table_column& column, float delta) noexcept;
     // 그 열의 칸 글 여백이다 (논리 픽셀). `cell_padding`이 음수거나 유한하지 않으면 `table_cell_padding`이다.
@@ -337,6 +348,10 @@ namespace luil {
         // 그 열을 창 안으로 들이는 가로 스크롤 변화량이다 (이미 보이면 0).
         [[nodiscard]] float reveal_delta(std::size_t column) const noexcept;
         [[nodiscard]] std::optional<std::size_t> column_index(std::u8string_view key) const noexcept;
+        // 가로 창 폭(논리 픽셀)에서 열 자리와 내용 폭을 다시 잰다. 비율 열(`table_column::weight`)이 없으면 바뀌지 않는다.
+        void resolve_columns(float available, float scale);
+        // 비율 열이 하나라도 있는가다.
+        bool weighted_ { false };
         ui_element* header_ { nullptr };
         virtual_list_element* body_ { nullptr };
         scrollbar_element* horizontal_bar_ { nullptr };
