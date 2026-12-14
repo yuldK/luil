@@ -65,6 +65,39 @@ namespace {
         std::u8string key {};
     };
 
+    struct select_all_intent
+    {
+    };
+
+    // 앱이 지은 머리글 내용이다. 받은 자리의 앞 20(논리)만 차지하고, 누르면 전체 선택을 청한다.
+    class header_probe final : public luil::ui_element
+    {
+    public:
+        explicit header_probe(std::u8string owner)
+            : ui_element { luil::ui_element_id { kind_cell, std::move(owner) } }
+        {
+            set_action(luil::ui_trigger::left_click, luil::make_message_action(select_all_intent {}));
+            set_tab_stop(false);
+        }
+
+        void arrange(const luil::arrange_context& context) override
+        {
+            set_bounds({ context.slot.x, context.slot.y, 20.0f * context.scale, context.slot.height });
+            slot_ = context.slot;
+        }
+
+        void draw(luil::draw_context&, const luil::interaction_snapshot&) const override
+        {
+        }
+
+        [[nodiscard]] luil::access_info accessibility() const override
+        {
+            return { .role = luil::access_role::check_box, .name = u8"Select all" };
+        }
+
+        luil::rect_f slot_ {};
+    };
+
     // 앱이 지은 칸이다. 자리표에 행과 열을 함께 담는다.
     class cell_probe final : public luil::ui_element
     {
@@ -491,6 +524,56 @@ TEST_CASE("Pressing a header asks the app to sort and keeps focus on the body", 
     const luil::table_config config { make_config() };
     const std::shared_ptr<const luil::ui_tree> tree { published(config) };
     REQUIRE(find(*tree, { luil::ui_element_kind::table_header_cell, part(u8"revision") }).action(luil::ui_trigger::left_click) == nullptr);
+}
+
+TEST_CASE("A header cell can hold app content and still sort outside it", "[ui][table][build-header]")
+{
+    for (const float scale : { 1.0f, 1.5f, 2.0f })
+    {
+        luil::table_config config { make_config() };
+        config.columns[0].sort = luil::sort_direction::ascending;
+        config.build_header = [](const luil::table_column& column) -> std::unique_ptr<luil::ui_element> {
+            if (column.key != u8"name")
+                return nullptr;
+            return std::make_unique<header_probe>(u8"select-all");
+        };
+        const std::shared_ptr<const luil::ui_tree> tree { published(config, scale) };
+        REQUIRE(tree->duplicate_ids().empty());
+
+        // 칸 여백 안쪽에 서고, 정렬 화살표 몫(14 + 4)만큼 좁다.
+        const luil::ui_element& cell { find(*tree, { luil::ui_element_kind::table_header_cell, part(u8"name") }) };
+        const auto& probe { static_cast<const header_probe&>(find(*tree, { kind_cell, u8"select-all" })) };
+        REQUIRE(probe.slot_.x == cell.bounds().x + luil::table_cell_padding * scale);
+        REQUIRE(probe.slot_.width == (160.0f - 2.0f * luil::table_cell_padding - 18.0f) * scale);
+        REQUIRE(probe.slot_.height == cell.bounds().height);
+
+        // 보조 기술은 머리글 칸 아래에 그 요소를 읽는다. 칸 이름은 열 이름이다.
+        REQUIRE(cell.accessibility().name == u8"이름");
+        const std::vector<const luil::ui_element*> children { tree->access_children_of(cell) };
+        REQUIRE(children.size() == 1u);
+        REQUIRE(children.front()->id() == luil::ui_element_id { kind_cell, u8"select-all" });
+
+        luil::interaction_controller controller {};
+        controller.set_tree(tree);
+        // 요소 안의 누름은 그것의 동작이고 정렬을 청하지 않는다.
+        const float inside { probe.bounds().x + 10.0f * scale };
+        const float y { 14.0f * scale };
+        static_cast<void>(controller.process(luil::pointer_pressed_event { inside, y, luil::pointer_button::left, at(0) }));
+        const auto selected { controller.process(luil::pointer_released_event { inside, y, luil::pointer_button::left, at(5) }) };
+        REQUIRE(message_at<select_all_intent>(selected, 0) != nullptr);
+        REQUIRE(message_at<sort_intent>(selected, 0) == nullptr);
+        REQUIRE(selected.size() == 1u);
+
+        // 요소 밖 자리는 지금처럼 정렬이다.
+        const float outside { 100.0f * scale };
+        static_cast<void>(controller.process(luil::pointer_pressed_event { outside, y, luil::pointer_button::left, at(400) }));
+        const auto sorted { controller.process(luil::pointer_released_event { outside, y, luil::pointer_button::left, at(405) }) };
+        REQUIRE(message_at<sort_intent>(sorted, 0) != nullptr);
+        REQUIRE(message_at<sort_intent>(sorted, 0)->column == u8"name");
+
+        // 짓지 않은 열은 그대로다.
+        REQUIRE(find(*tree, { luil::ui_element_kind::table_header_cell, part(u8"author") }).children().empty());
+    }
 }
 
 TEST_CASE("Dragging a column boundary reports width changes without going below the minimum", "[ui][table]")

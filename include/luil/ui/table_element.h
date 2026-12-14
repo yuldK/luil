@@ -123,6 +123,9 @@ namespace luil {
     //  - **자리표는 앱이 정하고 표 안에서 유일해야 한다.** 행 키와 열 키를 함께 담는 것이 보통이다.
     //  - tree를 짓는 동안 불린다 (`virtual_row_builder`와 같은 규약). 앱 상태를 바꾸지 않는 순수한 함수여야 한다.
     using table_cell_builder = std::function<std::unique_ptr<ui_element>(const virtual_list_item& row, std::size_t index, const table_column& column, bool selected)>;
+    // 머리글 칸 하나의 내용을 앱이 짓는다 (전체 선택 체크 상자·거르기 단추·아이콘). nullptr이면 지금처럼 글 한 줄이다.
+    //  - 자리표는 앱이 정하고 표 안에서 유일해야 한다. tree를 짓는 동안 불린다 — 순수한 함수여야 한다.
+    using table_header_builder = std::function<std::unique_ptr<ui_element>(const table_column& column)>;
     using table_column_message_factory = std::function<input_action(const std::u8string& column)>;
     using table_cell_message_factory = std::function<input_action(const table_cell_ref& cell)>;
     // 편집 중인 칸의 편집기를 앱이 짓는다 (보통 `text_input_element`). 자리표는 앱이 정하고 표 안에서 유일해야 한다.
@@ -242,6 +245,12 @@ namespace luil {
         bool inset_built_cells { false };
         // 체크 열이 있을 때 Space의 쓰임이다. 기본은 지금처럼 체크다 (`table_check_space`).
         table_check_space check_space { table_check_space::toggle };
+        // 머리글 칸의 내용을 앱이 짓는다 (`table_header_builder`). 비면 지금처럼 머리글 글 한 줄이다.
+        //  - 지은 요소는 칸의 여백(`table_column_padding`) 안쪽에 선다. 정렬 화살표가 서면 그 몫만큼 좁아진다. 머리글 글은 그리지 않는다.
+        //  - 요소 밖 자리의 누름은 지금처럼 정렬 요청이고, 열 경계 끌기·끌어 옮기기·우클릭 메뉴도 그대로다.
+        //    요소 안의 누를 수 있는 것(단추·체크 상자)을 누르면 그것의 동작이고 정렬은 청하지 않는다.
+        //  - 보조 기술은 머리글 칸(HeaderItem) 아래에 그 요소를 자식으로 읽는다. 칸의 이름은 그대로 열 이름이다.
+        table_header_builder build_header {};
     };
 
     // 열 하나가 차지하는 가로 자리다 (논리 픽셀, 가로 스크롤 전).
