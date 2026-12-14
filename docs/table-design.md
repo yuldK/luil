@@ -29,6 +29,8 @@
 
 앞 열 몇 개는 가로 스크롤에서 제자리에 세울 수 있다 (`table_config::frozen_columns`). 나머지 열만 `scroll_x`를 따라 흐르고 머리글과 본문이 같은 경계를 쓴다. 스크롤 값과 범위, 가로 막대는 고정 유무와 상관없이 같다. 규칙과 결정은 [고정 열](frozen-columns-design.md)에 있다.
 
+머리글 칸 사이의 세로 구분선은 `table_config::header_separators`가 정한다. 기본(`all`)은 모든 칸의 오른쪽이다. `resizable_only`는 끌 수 있는 경계(열이 `resizable`이고 표에 `resize_column`이 있다)에만 그어 선이 "여기를 끌 수 있다"는 뜻만 갖게 하고, `none`은 머리글 아래 가로선 하나로 끝나는 모양이다. 선은 모양일 뿐이라 어느 값에서도 손잡이의 끌기·커서·접근성은 그대로다.
+
 `scroll_horizontal`이 있으면 열이 창보다 넓을 때 표 아래에 가로 막대가 선다 (`horizontal_bar`, 기본 `automatic`).
 
 - 막대가 서면 그 높이만큼 본문의 창이 준다. 마지막 행이 막대 밑에 숨지 않는다.
@@ -59,6 +61,8 @@
 - `build_cell`이 element를 돌려주면 그것이 칸이다. 자리표는 앱이 정하고 표 안에서 유일해야 한다. 행 키와 열 키를 함께 담는 것이 보통이다.
 - nullptr이면 표가 `cell_text`의 글을 한 줄로 그린다. 칸마다 label element를 두지 않는다. 그러면 자리표가 행 수 × 열 수만큼 필요하기 때문이다.
 - 끝 정렬(`column_align::end`)은 글이 들어갈 때만 오른쪽에 붙는다. 넘치면 시작에서 잘라 그린다. 넘친 숫자를 오른쪽에 붙이면 앞자리가 잘려 다른 숫자로 읽힌다.
+- 가운데 정렬(`column_align::center`)은 상태·점수·순위처럼 한두 글자인 좁은 열의 자리다. 글이 들어갈 때만 여백 안쪽 가운데에 서고, 넘치면 끝 정렬과 같은 까닭으로 시작에서 잘라 그린다. 글이 서는 x는 순수 함수 `table_cell_text_left`가 정한다.
+- 칸 글의 좌우 여백은 열마다 바꿀 수 있다 (`table_column::cell_padding`, 논리 픽셀). 음수(기본)·무한·NaN은 공통 값 `table_cell_padding`이다. 머리글 글과 정렬 화살표도 같은 여백을 써서 머리글과 본문 글의 끝이 맞는다. 좁은 열에 두 글자를 넣으려고 열을 넓히지 않아도 된다. 앱이 지은 칸은 칸 전체를 받으므로 상관이 없고, 트리 열의 삼각형·체크 칸 자리는 그대로 공통 값이다 — 계층의 들여쓰기가 열마다 달라지면 안 된다.
 - 넘친 글은 뒤를 줄인다. 경로처럼 앞뒤가 다 중요한 열은 `table_column::elide`를 `text_elide::middle`로 두어 가운데를 줄인다. label과 같은 도우미(`elide_text_middle`)라 자르는 자리의 규칙도 같다. 줄인 글은 언제나 들어가므로 끝 정렬이면 오른쪽에 붙는다. 머리글은 언제나 뒤를 줄인다.
 - `cell_text`가 없으면 첫 열에 행 이름(`label`)을 보인다.
 
@@ -98,9 +102,9 @@
 - 표 자신은 구조(`none`)다. 그 자리로 머리글(Header)과 본문(DataGrid)이 올라온다.
 - 본문은 가상 목록의 역할 재지정(`virtual_list_config::role`·`row_role`)으로 DataGrid와 DataItem이 된다. `table`은 `list`처럼 선택 container라 고른 행을 읽는다.
 - 본문 행의 자리표는 `virtual_list_row_id(표 owner, 행 키)`다. 같은 화면의 다른 목록이 같은 키를 보여도 겹치지 않는다 ([행 자리표](virtual-list-design.md#행-자리표)).
-- 머리글 칸은 HeaderItem이고 이름은 열 머리글이다.
+- 머리글 칸은 HeaderItem이고 이름은 열 이름(`table_column_access_name`)이다. `table_column::access_name`이 있으면 그것, 없으면 머리글 글이다. 머리글에 보일 글이 없거나 한두 글자뿐인 열(선택 상자·아이콘·상태 점)이 "선택"·"상태"로 읽히는 자리다. 화면에는 그리지 않는다.
 - 눌러서 정렬하는 머리글 칸(열이 `sortable`이고 표에 `sort_request`가 있다)은 지금 정렬(`access_info::sort`)을 싣고 Invoke를 받는다. Invoke는 머리글 누름과 같은 `sort_request`다. 방향은 상태 글(UIA ItemStatus, "오름차순 정렬됨"·"내림차순 정렬됨")과 ARIA 정렬(AriaProperties `sort=ascending`·`descending`·`none`)로 알리고, 방향이 바뀌면 ItemStatus 변화를 알린다. 정렬할 수 없는 열은 방향이 그려져 있어도 둘 다 없다.
-- 열 경계 손잡이는 Thumb이고 이름은 열 머리글이다. 폭의 범위(RangeValue)를 싣는다 — 최솟값은 `min_width`, 값은 지금 폭, 위 끝은 알리는 값(`table_access_max_width`, 지금 폭이 더 넓으면 그 폭)이다. 값 정하기는 절대 폭 메시지 `resize_column_to`다. 변화량(`resize_column`)으로 환산하지 않는 이유는 `scroll_horizontal_to`와 같다. 없으면 값이 읽기 전용이다. 최소 폭 아래는 최소 폭으로 다듬고, 고정 열은 끌기와 같은 한도까지만 넓힌다.
+- 열 경계 손잡이는 Thumb이고 이름은 머리글 칸과 같은 열 이름이다. 폭의 범위(RangeValue)를 싣는다 — 최솟값은 `min_width`, 값은 지금 폭, 위 끝은 알리는 값(`table_access_max_width`, 지금 폭이 더 넓으면 그 폭)이다. 값 정하기는 절대 폭 메시지 `resize_column_to`다. 변화량(`resize_column`)으로 환산하지 않는 이유는 `scroll_horizontal_to`와 같다. 없으면 값이 읽기 전용이다. 최소 폭 아래는 최소 폭으로 다듬고, 고정 열은 끌기와 같은 한도까지만 넓힌다.
 - 화면 밖 행의 찾기·선택 읽기·위치·들이기는 본문 가상 목록이 모델로 답한다 (ItemContainer·VirtualizedItem, [virtual-list-design.md](virtual-list-design.md#모델로-답하는-접근성)). 지어지지 않은 행도 DataItem으로 읽힌다.
 - 고정 열이 있어도 접근 트리의 모양은 같다. 흐르는 열을 담는 레인은 구조(`none`)라 접히고, 고정이라는 사실은 알리지 않는다 ([고정 열](frozen-columns-design.md)).
 - Windows 본문은 Grid·Table 패턴을 제공한다. `GetItem(row, column)`은 요청한 칸 하나만 만들고 행과 열의 키를 기억한다. 정렬과 열 이동 뒤에는 같은 키를 새 좌표에서 다시 찾는다. 키가 사라지면 `UIA_E_ELEMENTNOTAVAILABLE`이다.

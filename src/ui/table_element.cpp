@@ -106,12 +106,14 @@ namespace luil {
         //  - 가운데 말줄임은 label과 같은 도우미(`elide_text_middle`)로 줄인 뒤 그린다. 줄인 글은 언제나 들어가므로
         //    끝 정렬이면 오른쪽에 붙는다.
         //  - 뒤 말줄임은 지금까지의 `draw_text_within` 길 그대로다. 글리프 자리와 raster가 바뀌지 않는다.
+        //  - 가운데 정렬은 글이 들어갈 때만 가운데에 서고, 넘치면 끝 정렬과 같이 시작에서 잘라 그린다.
+        //  - `logical_padding`은 그 열의 여백이다 (`table_column_padding`).
         void draw_cell_text(SkCanvas& canvas, const std::u8string_view text, const rect_f& cell, const column_align align, const text_elide elide, const float scale,
-            const SkFont& font, const SkPaint& paint)
+            const SkFont& font, const SkPaint& paint, const float logical_padding)
         {
             if (text.empty())
                 return;
-            const float padding { table_cell_padding * scale };
+            const float padding { logical_padding * scale };
             const float available { cell.width - padding * 2.0f };
             if (available <= 0.0f)
                 return;
@@ -121,16 +123,11 @@ namespace luil {
                 const std::u8string drawn { elide == text_elide::middle ? elide_text_middle(text, available, font) : elide_text_start(text, available, font) };
                 if (drawn.empty())
                     return;
-                const float width { measure_text(drawn, font) };
-                const float left { align == column_align::end ? cell.x + cell.width - padding - width : cell.x + padding };
-                draw_text(canvas, drawn, left, baseline, font, paint);
+                draw_text(canvas, drawn, table_cell_text_left(align, cell.x, cell.width, padding, measure_text(drawn, font)), baseline, font, paint);
                 return;
             }
-            float left { cell.x + padding };
-            if (align == column_align::end)
-                if (const float width { measure_text(text, font) }; width <= available)
-                    left = cell.x + cell.width - padding - width;
-            static_cast<void>(draw_text_within(canvas, text, left, baseline, available, font, paint));
+            const float width { align == column_align::start ? 0.0f : measure_text(text, font) };
+            static_cast<void>(draw_text_within(canvas, text, table_cell_text_left(align, cell.x, cell.width, padding, width), baseline, available, font, paint));
         }
 
         // 편집 중인 칸의 자리다. 앱의 편집기를 담고 초점을 그 안에 가둔다.
@@ -330,7 +327,7 @@ namespace luil {
                         const float lead { leads_[column] * scale };
                         cell.x += lead;
                         cell.width = std::max(0.0f, cell.width - lead);
-                        draw_cell_text(context.canvas, texts_[column], cell, columns[column].align, columns[column].elide, scale, font, foreground);
+                        draw_cell_text(context.canvas, texts_[column], cell, columns[column].align, columns[column].elide, scale, font, foreground, table_column_padding(columns[column]));
                     }
                     context.canvas.restore();
                 };
@@ -441,7 +438,7 @@ namespace luil {
                 const table_column_message_factory& finish, std::function<input_action(const std::u8string&, float)> resize_to, const table_element* const frozen_table)
                 : ui_element { std::move(id) }
                 , body_ { body_id(table) }
-                , header_ { column.header }
+                , header_ { table_column_access_name(column) }
                 , key_ { column.key }
                 , width_ { column.width }
                 , min_width_ { column.min_width }
@@ -532,8 +529,12 @@ namespace luil {
                 : ui_element { std::move(id) }
                 , body_ { body_id(config.owner) }
                 , header_ { column.header }
+                , access_name_ { table_column_access_name(column) }
                 , align_ { column.align }
+                , padding_ { table_column_padding(column) }
                 , sort_ { column.sort }
+                , separator_ { config.header_separators == table_header_separators::all
+                    || (config.header_separators == table_header_separators::resizable_only && column.resizable && config.resize_column != nullptr) }
             {
                 set_tab_stop(false);
                 const ui_element_id header { ui_element_kind::table_header, config.owner };
@@ -591,15 +592,16 @@ namespace luil {
                 if (action(ui_trigger::left_click) != nullptr)
                     draw_hover_fill(context, box, id(), interaction, enabled());
 
-                // 열 사이의 세로 선이다. 끌 수 있는 경계가 어디인지 보인다.
-                context.canvas.drawRect(SkRect::MakeXYWH(box.x + box.width - scale, box.y + 4.0f * scale, scale, box.height - 8.0f * scale), solid_paint(context.palette.divider));
+                // 열 사이의 세로 선이다. 끌 수 있는 경계가 어디인지 보인다 (`table_config::header_separators`).
+                if (separator_)
+                    context.canvas.drawRect(SkRect::MakeXYWH(box.x + box.width - scale, box.y + 4.0f * scale, scale, box.height - 8.0f * scale), solid_paint(context.palette.divider));
 
                 // 정렬 화살표는 칸의 끝에 선다. 그만큼 글 자리가 준다.
                 rect_f text_box { box };
                 if (sort_ != sort_direction::none)
                 {
                     const float glyph { 14.0f * scale };
-                    const rect_f mark { box.x + box.width - table_cell_padding * scale - glyph, box.y, glyph, box.height };
+                    const rect_f mark { box.x + box.width - padding_ * scale - glyph, box.y, glyph, box.height };
                     const SkFont glyph_font { sk_ref_sp(context.codicon_typeface), glyph };
                     draw_centered_glyph(context.canvas, sort_ == sort_direction::ascending ? codicons::icon_arrow_up : codicons::icon_arrow_down, mark, glyph_font,
                         solid_paint(context.palette.primary_foreground));
@@ -607,7 +609,7 @@ namespace luil {
                 }
                 const SkFont font { make_text_font(context, { .size = context.metrics.small_font_size, .weight = context.metrics.font_weights.small_text }) };
                 const SkPaint foreground { solid_paint(sort_ != sort_direction::none ? context.palette.primary_foreground : context.palette.secondary_foreground) };
-                draw_cell_text(context.canvas, header_, text_box, align_, text_elide::end, scale, font, foreground);
+                draw_cell_text(context.canvas, header_, text_box, align_, text_elide::end, scale, font, foreground, padding_);
             }
 
             [[nodiscard]] access_info accessibility() const override
@@ -617,14 +619,17 @@ namespace luil {
                 if (action(ui_trigger::left_click) != nullptr)
                     sort = sort_ == sort_direction::ascending ? access_sort::ascending : sort_ == sort_direction::descending ? access_sort::descending
                                                                                                                              : access_sort::none;
-                return { .role = access_role::header_item, .name = header_, .sort = sort };
+                return { .role = access_role::header_item, .name = access_name_, .sort = sort };
             }
 
         private:
             ui_element_id body_ {};
             std::u8string header_ {};
+            std::u8string access_name_ {};
             column_align align_ { column_align::start };
+            float padding_ { table_cell_padding };
             sort_direction sort_ { sort_direction::none };
+            bool separator_ { true };
         };
 
         // 머리글 줄이다. 칸과 경계 손잡이를 열 자리에 앉힌다.
@@ -776,6 +781,25 @@ namespace luil {
         for (const table_column& column : columns)
             total += column.width > 0.0f ? column.width : 0.0f;
         return total;
+    }
+
+    float table_column_padding(const table_column& column) noexcept
+    {
+        return column.cell_padding >= 0.0f && std::isfinite(column.cell_padding) ? column.cell_padding : table_cell_padding;
+    }
+
+    const std::u8string& table_column_access_name(const table_column& column) noexcept
+    {
+        return column.access_name.empty() ? column.header : column.access_name;
+    }
+
+    float table_cell_text_left(const column_align align, const float cell_x, const float cell_width, const float padding, const float text_width) noexcept
+    {
+        const float start { cell_x + padding };
+        const float available { cell_width - padding * 2.0f };
+        if (align == column_align::start || !(text_width <= available))
+            return start;
+        return align == column_align::end ? cell_x + cell_width - padding - text_width : start + (available - text_width) / 2.0f;
     }
 
     float table_resize_delta(const table_column& column, const float delta) noexcept
