@@ -63,17 +63,21 @@ namespace luil {
         std::function<ui_color(const ui_color_palette& palette)> chip_swatch {};
     };
 
-    // 체크 하나의 세 상태다.
+    // 체크 하나의 상태다.
     enum class check_state
     {
         unchecked,
         checked,
         mixed,
+        // 체크할 것이 없다. 표의 체크 열(`table_config::check_state_of`)에서 상자를 세우지 않고 칸 자리만 비운다
+        // (묶음 머리 행·잠긴 행). 상자·접근 항목이 없고 Space·클릭이 아무 일도 하지 않는다.
+        none,
     };
 
     // 자식들의 상태를 모은 부모의 상태다 (폴더의 체크).
     //  - 모두 켜졌으면 켜짐, 모두 꺼졌으면 꺼짐, 그 밖(섞였거나 일부 상태인 자식이 있다)은 일부다.
-    //  - 자식이 없으면 꺼짐이다.
+    //  - 상자가 없는 자식(`none`)은 세지 않는다.
+    //  - 자식이 없으면(셀 자식이 없으면) 꺼짐이다.
     [[nodiscard]] check_state aggregate_check(std::span<const check_state> children) noexcept;
 
     // 컨트롤 한 줄의 높이와 표시 부분의 크기다 (논리 픽셀).

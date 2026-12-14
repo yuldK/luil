@@ -79,6 +79,8 @@
 - ←·→는 본문 목록이 계층으로 먼저 쓰고(접기·부모로·펴기·첫 자식으로), 갈 곳이 없을 때만 표의 가로 스크롤이 된다.
 - `check_column`의 칸 앞에 체크박스가 선다. 상태는 `check_state_of`가 답하고(일부 상태는 `aggregate_check`로 계산), 누르면 `toggle_check(행 키)`다. 체크박스를 눌러도 초점은 본문에 남는다(`set_pointer_focus_target`).
 - 본문이 Space를 실행 키로 쓰지 않으면(`rows.activate`가 비었으면) Space가 커서 행의 체크다.
+  - Space를 미리 보기·열기 같은 다른 명령에 쓰는 표는 `check_space`를 `ignore`로 둔다. 표가 Space를 쓰지 않아 `key_handler`·앱 단축키로 흐르고, 상자 클릭은 그대로 `toggle_check`다.
+- `check_state_of`가 `check_state::none`을 돌려준 행(묶음 머리 행·잠긴 행)에는 상자가 서지 않고 칸 자리만 빈다. 글과 지은 칸은 다른 행과 줄을 맞춘다. 상자·접근 항목이 없고, 그 행이 커서일 때의 Space는 키만 삼킨다. 부모 상태를 모으는 `aggregate_check`는 `none`을 세지 않는다.
 - 트리 열과 체크 열이 같으면 삼각형, 체크박스, 글 순서다.
 
 ## 셀 커서와 편집

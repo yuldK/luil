@@ -225,21 +225,25 @@ namespace luil {
                     if (config.check_column.empty() == false && info.key == config.check_column && config.check_state_of != nullptr && virtual_list_item_is_entry(item))
                     {
                         const check_state state { config.check_state_of(item, index) };
-                        check_config check {};
-                        check.owner = part_owner(config.owner, item.key);
-                        check.checked = state == check_state::checked;
-                        check.mixed = state == check_state::mixed;
-                        // 라벨이 칸 밖(행)에 있으므로 보조 기술의 이름은 행 이름이다.
-                        check.tooltip = item.label;
-                        if (config.toggle_check != nullptr && item.enabled)
-                            check.toggle = [key = item.key, toggle = config.toggle_check](const ui_action_context&) -> std::vector<input_action> { return { toggle(key) }; };
-                        auto box { std::make_unique<check_element>(std::move(check)) };
-                        box->set_enabled(item.enabled);
-                        box->set_tab_stop(false);
-                        box->set_pointer_focus_target(body);
                         check_lead_[column] = leads_[column];
                         leads_[column] += check_slot_width;
-                        add_part(std::move(box), column, part_kind::check);
+                        // 상자가 없는 행은 칸 자리만 비운다. 글과 지은 칸이 다른 행과 줄을 맞춘다.
+                        if (state != check_state::none)
+                        {
+                            check_config check {};
+                            check.owner = part_owner(config.owner, item.key);
+                            check.checked = state == check_state::checked;
+                            check.mixed = state == check_state::mixed;
+                            // 라벨이 칸 밖(행)에 있으므로 보조 기술의 이름은 행 이름이다.
+                            check.tooltip = item.label;
+                            if (config.toggle_check != nullptr && item.enabled)
+                                check.toggle = [key = item.key, toggle = config.toggle_check](const ui_action_context&) -> std::vector<input_action> { return { toggle(key) }; };
+                            auto box { std::make_unique<check_element>(std::move(check)) };
+                            box->set_enabled(item.enabled);
+                            box->set_tab_stop(false);
+                            box->set_pointer_focus_target(body);
+                            add_part(std::move(box), column, part_kind::check);
+                        }
                     }
                     // 편집 중인 칸이면 그 자리에 편집기가 선다. 글과 앱의 칸은 그리지 않는다.
                     if (config.editing.has_value() && config.editing->row == item.key && config.editing->column == info.key && config.build_editor != nullptr)
@@ -916,7 +920,7 @@ namespace luil {
             add_child(std::move(element));
         }
 
-        const bool checks { config_.check_column.empty() == false && config_.toggle_check != nullptr };
+        const bool checks { config_.check_column.empty() == false && config_.toggle_check != nullptr && config_.check_space == table_check_space::toggle };
         if (config_.scroll_horizontal != nullptr || checks || config_.move_column != nullptr || config_.begin_edit != nullptr)
             set_key_handler([this](const key_pressed_event& event) { return handle_key(event); });
     }
@@ -931,10 +935,13 @@ namespace luil {
             return std::nullopt;
         if (event.key == key_code::f2)
             return start_edit();
-        if (event.key == key_code::space && config_.check_column.empty() == false && config_.toggle_check != nullptr)
+        if (event.key == key_code::space && config_.check_column.empty() == false && config_.toggle_check != nullptr && config_.check_space == table_check_space::toggle)
         {
             const std::optional<std::size_t>& cursor { body_->cursor() };
             if (cursor.has_value() == false || *cursor >= body_->model().size() || virtual_list_item_selectable(body_->model()[*cursor]) == false)
+                return std::vector<input_action> {};
+            // 상자가 없는 행은 체크할 것이 없다. 키는 삼킨다 — 같은 표의 Space가 행마다 다른 일을 하지 않는다.
+            if (config_.check_state_of != nullptr && config_.check_state_of(body_->model()[*cursor], *cursor) == check_state::none)
                 return std::vector<input_action> {};
             return std::vector<input_action> { config_.toggle_check(body_->model()[*cursor].key) };
         }
