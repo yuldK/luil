@@ -77,6 +77,10 @@ namespace luil {
         float width { teaching_tip_default_width };
         // 행동 단추의 높이와 닫기 단추의 한 변이다. 0이면 `text_button_height`와 24다. 터치 앱이 올린다.
         float control_size { 0.0f };
+        // `focus_return`을 쓸 수 없을 때(그 사이에 꺼졌거나, 숨었거나, 사라졌다) 차례로 볼 대체 자리다.
+        //  - 앞에서부터 처음으로 초점을 받을 수 있는 것에 세운다. 모두 쓸 수 없으면 지금처럼 초점 없음이다.
+        //  - 비modal에서는 쓰이지 않는다. 바깥에 다른 가둠이 서 있으면 `focus_return`과 함께 쓰이지 않는다.
+        std::vector<ui_element_id> focus_return_fallbacks {};
     };
 
     // 풍선이 설 자리다 (물리 픽셀). 배치·그리기·test가 같은 답을 쓴다.

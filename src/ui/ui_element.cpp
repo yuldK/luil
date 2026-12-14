@@ -512,6 +512,11 @@ namespace luil {
         return focus_return_;
     }
 
+    const std::vector<ui_element_id>& ui_element::focus_return_fallbacks() const noexcept
+    {
+        return focus_return_fallbacks_;
+    }
+
     const ui_action* ui_element::dismiss_action() const noexcept
     {
         return dismiss_action_ ? &dismiss_action_ : nullptr;
@@ -625,6 +630,11 @@ namespace luil {
     void ui_element::set_focus_return(ui_element_id id)
     {
         focus_return_ = std::move(id);
+    }
+
+    void ui_element::set_focus_return_fallbacks(std::vector<ui_element_id> ids)
+    {
+        focus_return_fallbacks_ = std::move(ids);
     }
 
     void ui_element::set_default_button(const bool value) noexcept

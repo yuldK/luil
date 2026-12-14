@@ -78,6 +78,10 @@ namespace luil {
         float control_size { 0.0f };
         // 접근 이름 앞에 붙는 심각도 낱말이다. 비면 기본 문구(정보·성공·경고·오류)다.
         std::u8string severity_name {};
+        // `focus_return`을 쓸 수 없을 때(그 사이에 꺼졌거나, 숨었거나, 사라졌다) 차례로 볼 대체 자리다.
+        //  - 앞에서부터 처음으로 초점을 받을 수 있는 것에 세운다. 모두 쓸 수 없으면 지금처럼 초점 없음이다.
+        //  - 바깥에 다른 가둠이 서 있으면 `focus_return`과 함께 쓰이지 않는다.
+        std::vector<ui_element_id> focus_return_fallbacks {};
     };
 
     // 제목, 본문, 단추 행을 담은 확인 대화 상자를 한 번에 짓는다 (scrim, 초점 가둠, Esc까지 host가 맡는다).

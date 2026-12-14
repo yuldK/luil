@@ -439,6 +439,18 @@ namespace luil {
         }
     };
 
+    // 키보드 초점을 쥔 요소가 tree에서 빠지거나, 숨거나, 꺼졌을 때 할 일이다 (`interaction_config::focus_on_removal`).
+    enum class focus_removal
+    {
+        // 초점을 거둔다 (지금과 같다). 다음 Tab은 처음부터다.
+        clear,
+        // 옛 자리에서 가장 가까운 초점 가능 요소로 옮긴다 — 앞 형제, 뒤 형제, 조상 순으로 한 층씩 올라간다.
+        //  - 형제는 그 가지 안의 초점 가능 요소를 본다 (앞 형제는 가지의 마지막, 뒤 형제는 첫 자리). 조상은 그 자신이다.
+        //  - 같은 표면의 새 tree에 있고 가둠 안인 것만이다. 가둠 밖이 되어 거둔 초점은 지금처럼 거둔다.
+        //  - 초점 테(`focus_visible`)는 직전 상태 그대로다.
+        nearest,
+    };
+
     struct interaction_config
     {
         // Win32에서는 GetDoubleClickTime()을 주입한다.
@@ -454,6 +466,8 @@ namespace luil {
         //  - 기본(거짓)은 F6을 지금처럼 앱 정책의 키 라우팅으로 흘린다. 라이브러리는 키를 예약하지 않는다.
         //  - Ctrl·Alt가 함께면 돌지 않는다 (Ctrl+F6은 흔히 문서 창 순환이다). 돌 영역이 없어도 앱으로 흐른다.
         bool region_cycle_keys { false };
+        // 초점을 쥔 요소가 빠지거나, 숨거나, 꺼졌을 때 할 일이다. 기본은 지금처럼 거둔다 (`focus_removal`).
+        focus_removal focus_on_removal { focus_removal::clear };
         // 이 거리만큼 끌면 클릭 대신 drag다. 창 좌표(물리 픽셀)로 견주고 배율을 곱하지 않는다 —
         // 배율이 2인 화면에서 6은 논리 3픽셀이다.
         float drag_start_distance { 6.0f };
@@ -1036,7 +1050,8 @@ namespace luil {
         //    사본이라 낡지 않는다. tree가 올 때마다 다시 읽는다
         //    (focus-group-design.md이 거절한 "묶음별 기억"과 갈리는 지점이다).
         //  - 같은 성격의 선례가 `context_menu_open_`과 `ui_tree::trap_`이다.
-        ui_element_id focus_return_ {};
+        // `focus_return` 다음에 대체 자리(`focus_return_fallbacks`)가 차례로 선다.
+        std::vector<ui_element_id> focus_return_ {};
         // 그 자리가 사는 표면이다. 되돌리기는 **적어 둔 표면이 지금 활성일 때만**
         // 발화한다 — 없으면 보조 창으로 넘어간 순간 "활성 표면에 가둠이 없다"가
         // 참이 되어, 아직 서 있는 주 창 가둠의 되돌리기가 터진다

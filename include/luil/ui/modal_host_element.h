@@ -95,6 +95,10 @@ namespace luil {
         //  - 좁은 화면이나 키 큰 글자에서 대화가 자리 밖으로 나가지 않는다. 높이를 자르면 내용이 그 높이를 받는다.
         //  - 앱 상태인 `offset_x`·`offset_y`는 자르지 않는다 (위 설명과 같다).
         float edge_margin { 0.0f };
+        // `focus_return`을 쓸 수 없을 때(그 사이에 꺼졌거나, 숨었거나, 사라졌다) 차례로 볼 대체 자리다.
+        //  - 앞에서부터 처음으로 초점을 받을 수 있는 것에 세운다. 모두 쓸 수 없으면 지금처럼 초점 없음이다.
+        //  - 바깥에 다른 가둠이 서 있으면 `focus_return`과 함께 쓰이지 않는다.
+        std::vector<ui_element_id> focus_return_fallbacks {};
     };
 
     // scrim으로 뒤를 덮고 내용을 가운데에 놓는 modal dialog host다.

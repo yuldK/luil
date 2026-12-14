@@ -276,6 +276,7 @@ namespace luil {
                 set_dismiss_action([dismiss = config_.dismiss](const ui_action_context&) { return as_list(dismiss(sheet_dismiss_reason::escape)); });
             set_focus_entry(config_.focus_entry);
             set_focus_return(config_.focus_return);
+            set_focus_return_fallbacks(config_.focus_return_fallbacks);
 
             panel_config scrim {};
             scrim.background = [opacity = config_.scrim_opacity](const ui_color_palette& palette) { return with_alpha(palette.content_shadow, opacity); };
