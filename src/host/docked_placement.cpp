@@ -1,4 +1,5 @@
 #include "host/docked_placement.h"
+#include "host/scale_override.h"
 
 #include <algorithm>
 #include <cmath>
@@ -21,7 +22,7 @@ namespace luil {
             return nullptr;
         }
 
-        [[nodiscard]] std::optional<screen_rect> resolve_edge(const docked_edge_placement& placement, const std::span<const display_info> displays) noexcept
+        [[nodiscard]] std::optional<screen_rect> resolve_edge(const docked_edge_placement& placement, const std::span<const display_info> displays, const float scale_override) noexcept
         {
             const display_info* const display { find_display(placement.monitor, displays) };
             if (display == nullptr)
@@ -29,7 +30,12 @@ namespace luil {
             const screen_rect area { placement.work_area ? display->work_area : display->bounds };
             if (area.empty())
                 return std::nullopt;
-            const float scale { display->scale > 0.0f ? display->scale : 1.0f };
+            // 물리 화면 좌표는 유지하고 논리 길이만 창과 같은 정수 DPI로 환산한다.
+            const float monitor_scale { display->scale > 0.0f ? display->scale : 1.0f };
+            const float scale { valid_scale_override(scale_override) > 0.0f
+                ? static_cast<float>(dpi_with_override(96, scale_override)) / 96.0f
+                : monitor_scale
+            };
             const int thickness { physical(placement.thickness, scale) };
             if (thickness <= 0)
                 return std::nullopt;
@@ -69,7 +75,7 @@ namespace luil {
         }
     }
 
-    std::optional<screen_rect> resolve_docked_bounds(const std::variant<screen_rect, docked_edge_placement>& placement, const std::span<const display_info> displays) noexcept
+    std::optional<screen_rect> resolve_docked_bounds(const std::variant<screen_rect, docked_edge_placement>& placement, const std::span<const display_info> displays, const float scale_override) noexcept
     {
         if (const screen_rect* const rectangle { std::get_if<screen_rect>(&placement) }; rectangle != nullptr)
         {
@@ -77,6 +83,6 @@ namespace luil {
                 return std::nullopt;
             return *rectangle;
         }
-        return resolve_edge(std::get<docked_edge_placement>(placement), displays);
+        return resolve_edge(std::get<docked_edge_placement>(placement), displays, scale_override);
     }
 }
