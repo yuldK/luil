@@ -908,6 +908,15 @@ namespace luil {
         //  - `ui_command::window_close`는 사용자가 닫기를 누른 것과 같다 — 훅이 있으면 훅을 다시 거친다.
         //  - 플랫폼이 창 명령의 길을 꽂지 않았으면(`wake_signals::ui_command`가 비었다) 아무 일도 없다.
         void post_ui_command(ui_command command) noexcept;
+        // 앱 정의 UI 명령(`app_ui_command` — 셸 실행·파일 대화상자 같은 것)을 UI thread에 넘긴다. **어느 thread에서 불러도
+        // 된다.** 오래 걸리는 작업이 끝난 순간 logic thread가 앱 상태에서 정한 명령을 내는 길이다. element 액션이 같은
+        // 명령을 돌려주면 같은 큐로 가서, 둘이 섞여도 낸 차례대로 `app_delegate::execute_app_ui_command`에 간다.
+        //  - 플랫폼이 길을 꽂지 않았으면(`wake_signals::app_ui_command`가 비었다) 아무 일도 없다.
+        void post_app_ui_command(app_ui_command command) noexcept;
+        // 화면 남기기·녹화 요청(`capture_command`)을 UI thread에 넘긴다. **어느 thread에서 불러도 된다.** element 액션이
+        // 돌려준 요청과 같은 큐·같은 처리다 (`post_app_ui_command`와 같은 규약).
+        //  - 플랫폼이 길을 꽂지 않았으면(`wake_signals::capture`가 비었다) 아무 일도 없다.
+        void post_capture_command(capture_command command) noexcept;
         // 권한의 지금 상태다. **어느 thread에서 불러도 된다.**
         [[nodiscard]] permission_state permission(app_permission permission) const noexcept;
         // 사용자에게 권한을 묻는다. **어느 thread에서 불러도 된다.**

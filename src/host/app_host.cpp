@@ -151,6 +151,8 @@ namespace luil {
         // 창 메시지는 인자를 담지 못하므로 내용은 여기로 나른다.
         std::mutex app_ui_command_mutex {};
         std::vector<app_ui_command> app_ui_commands {};
+        // 큐에 넣고 UI thread를 깨우는 길이다. input thread와 `post_app_ui_command`가 함께 쓴다.
+        std::function<void(app_ui_command)> execute_app_ui_command {};
 
         // 클립보드 요청 큐다.
         // 앱 UI 명령과 같은 방식으로 나른다.
@@ -162,6 +164,8 @@ namespace luil {
         // 그림을 남기는 일도 UI thread의 것이다. 입력 훅 뒤의 액션이 이 큐로 간다.
         std::mutex capture_mutex {};
         std::vector<capture_command> capture_requests {};
+        // 큐에 넣고 UI thread를 깨우는 길이다. input thread와 `post_capture_command`가 함께 쓴다.
+        std::function<void(capture_command)> execute_capture {};
 
         // shutdown()이 정한 종료 예산의 마감시각이다.
         // 종료 신호 게시와 logic 처리 대기가 이 하나를 나눠 본다.
@@ -272,6 +276,7 @@ namespace luil {
                 wake();
             };
         }
+        parts.execute_app_ui_command = execute_app_ui_command;
 
         std::function<void(clipboard_request)> execute_clipboard {};
         if (configuration.wake.clipboard != nullptr)
@@ -297,6 +302,7 @@ namespace luil {
                 wake();
             };
         }
+        parts.execute_capture = execute_capture;
 
         parts.initial_messages = std::move(configuration.initial_messages);
         assembly_->logic_thread = std::thread { &app_host::logic_thread_main, this };
@@ -558,6 +564,32 @@ namespace luil {
         try
         {
             assembly_->forward_ui_command(command);
+        }
+        catch (...)
+        {
+        }
+    }
+
+    void app_host::post_app_ui_command(app_ui_command command) noexcept
+    {
+        if (assembly_->execute_app_ui_command == nullptr)
+            return;
+        try
+        {
+            assembly_->execute_app_ui_command(std::move(command));
+        }
+        catch (...)
+        {
+        }
+    }
+
+    void app_host::post_capture_command(capture_command command) noexcept
+    {
+        if (assembly_->execute_capture == nullptr)
+            return;
+        try
+        {
+            assembly_->execute_capture(std::move(command));
         }
         catch (...)
         {
