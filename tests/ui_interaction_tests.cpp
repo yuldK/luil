@@ -4537,3 +4537,187 @@ TEST_CASE("focus_stop_of answers the stop that stands for a spot in the Tab orde
         REQUIRE(tree.focus_stop_of(stop_id(u8"c")) == std::nullopt);
     }
 }
+
+TEST_CASE("F6 cycles focus regions when region keys are on", "[ui][interaction][focus][focus-region]")
+{
+    recording_policy policy {};
+    const auto make_stop = [](const std::u8string_view name, const float y) {
+        auto stop { std::make_unique<test_panel>(luil::ui_element_id { kind_button, std::u8string { name } }) };
+        stop->set_action(luil::ui_trigger::left_click, [](const luil::ui_action_context&) -> std::vector<luil::input_action> { return {}; });
+        stop->arrange({ { 0.0f, y, 100.0f, 10.0f }, 1.0f });
+        return stop;
+    };
+    const auto make_region = [](const std::u8string_view name, const float y) {
+        auto region { std::make_unique<test_panel>(luil::ui_element_id { kind_card, std::u8string { name } }) };
+        region->arrange({ { 0.0f, y, 200.0f, 40.0f }, 1.0f });
+        region->set_focus_region(true);
+        return region;
+    };
+    // 탐색(a1, a2)·목록(c1, c2 — 들어올 자리는 c2)·빈 상태 줄·상세(d1) 영역과 영역 밖의 자리 하나다.
+    //  - `modal`이면 상세 뒤에 가둠을 세우고 그 안에 영역 둘(m1 / m2)을 둔다.
+    const auto build = [&make_stop, &make_region](const bool modal, const bool hide_list) {
+        auto root { std::make_unique<test_panel>(luil::ui_element_id { luil::ui_element_kind::root }) };
+        root->arrange({ { 0.0f, 0.0f, 200.0f, 400.0f }, 1.0f });
+        root->add(make_stop(u8"loose", 0.0f));
+        auto nav { make_region(u8"nav", 20.0f) };
+        nav->add(make_stop(u8"a1", 20.0f));
+        nav->add(make_stop(u8"a2", 30.0f));
+        root->add(std::move(nav));
+        auto list { make_region(u8"list", 60.0f) };
+        list->set_focus_entry(luil::ui_element_id { kind_button, u8"c2" });
+        list->set_visible(hide_list == false);
+        list->add(make_stop(u8"c1", 60.0f));
+        list->add(make_stop(u8"c2", 70.0f));
+        root->add(std::move(list));
+        root->add(make_region(u8"status", 100.0f));
+        auto detail { make_region(u8"detail", 140.0f) };
+        detail->add(make_stop(u8"d1", 140.0f));
+        root->add(std::move(detail));
+        if (modal)
+        {
+            auto trap { std::make_unique<test_panel>(luil::ui_element_id { kind_card, u8"modal" }) };
+            trap->arrange({ { 0.0f, 200.0f, 200.0f, 200.0f }, 1.0f });
+            trap->set_focus_trap(true);
+            auto first { make_region(u8"m-first", 200.0f) };
+            first->add(make_stop(u8"m1", 200.0f));
+            trap->add(std::move(first));
+            auto second { make_region(u8"m-second", 250.0f) };
+            second->add(make_stop(u8"m2", 250.0f));
+            trap->add(std::move(second));
+            root->add(std::move(trap));
+        }
+        return std::make_shared<const luil::ui_tree>(std::move(root));
+    };
+    const auto f6 = [](const bool shift, const bool control = false) { return luil::key_pressed_event { luil::key_code::f6, control, shift, false, false, at(0) }; };
+    const auto button = [](const std::u8string_view name) { return luil::ui_element_id { kind_button, std::u8string { name } }; };
+
+    SECTION("기본값에서는 F6이 앱 정책으로 흐른다")
+    {
+        luil::interaction_controller controller { &policy };
+        controller.set_tree(build(false, false));
+        static_cast<void>(controller.process(f6(false)));
+        REQUIRE(controller.snapshot().focused == luil::ui_element_id {});
+        REQUIRE(policy.last_key == luil::key_code::f6);
+    }
+
+    luil::interaction_config config {};
+    config.region_cycle_keys = true;
+    luil::interaction_controller controller { &policy, config };
+
+    SECTION("영역을 tree 순서로 돌고 Shift+F6은 반대다")
+    {
+        controller.set_tree(build(false, false));
+        // 초점이 없으면 첫 영역의 첫 자리다. 키보드로 옮긴 초점이라 테를 그린다.
+        REQUIRE(controller.process(f6(false)).empty());
+        REQUIRE(controller.snapshot().focused == button(u8"a1"));
+        REQUIRE(controller.snapshot().focus_visible);
+        REQUIRE(policy.last_key == luil::key_code::none);
+        // 목록은 `focus_entry`에 선다. 자리가 없는 상태 줄은 건너뛴다.
+        static_cast<void>(controller.process(f6(false)));
+        REQUIRE(controller.snapshot().focused == button(u8"c2"));
+        static_cast<void>(controller.process(f6(false)));
+        REQUIRE(controller.snapshot().focused == button(u8"d1"));
+        static_cast<void>(controller.process(f6(false)));
+        REQUIRE(controller.snapshot().focused == button(u8"a1"));
+        static_cast<void>(controller.process(f6(true)));
+        REQUIRE(controller.snapshot().focused == button(u8"d1"));
+        static_cast<void>(controller.process(f6(true)));
+        REQUIRE(controller.snapshot().focused == button(u8"c2"));
+    }
+
+    SECTION("영역 안 어느 자리에서든 다음 영역으로 간다")
+    {
+        controller.set_tree(build(false, false));
+        // Tab으로 a2까지 간다 (loose → a1 → a2).
+        for (int step { 0 }; step < 3; ++step)
+            static_cast<void>(controller.process(luil::key_pressed_event { luil::key_code::tab, false, false, false, false, at(0) }));
+        REQUIRE(controller.snapshot().focused == button(u8"a2"));
+        static_cast<void>(controller.process(f6(false)));
+        REQUIRE(controller.snapshot().focused == button(u8"c2"));
+    }
+
+    SECTION("영역 밖의 초점에서는 앞으로면 첫 영역, 뒤로면 마지막 영역이다")
+    {
+        controller.set_tree(build(false, false));
+        static_cast<void>(controller.process(luil::key_pressed_event { luil::key_code::tab, false, false, false, false, at(0) }));
+        REQUIRE(controller.snapshot().focused == button(u8"loose"));
+        static_cast<void>(controller.process(f6(true)));
+        REQUIRE(controller.snapshot().focused == button(u8"d1"));
+    }
+
+    SECTION("숨은 영역은 돌지 않는다")
+    {
+        controller.set_tree(build(false, true));
+        static_cast<void>(controller.process(f6(false)));
+        static_cast<void>(controller.process(f6(false)));
+        REQUIRE(controller.snapshot().focused == button(u8"d1"));
+    }
+
+    SECTION("가둠이 서면 가둠 안의 영역만 돈다")
+    {
+        controller.set_tree(build(true, false));
+        static_cast<void>(controller.process(f6(false)));
+        REQUIRE(controller.snapshot().focused == button(u8"m1"));
+        static_cast<void>(controller.process(f6(false)));
+        REQUIRE(controller.snapshot().focused == button(u8"m2"));
+        static_cast<void>(controller.process(f6(false)));
+        REQUIRE(controller.snapshot().focused == button(u8"m1"));
+        static_cast<void>(controller.process(f6(true)));
+        REQUIRE(controller.snapshot().focused == button(u8"m2"));
+    }
+
+    SECTION("Ctrl+F6과 돌 영역이 없는 tree는 앱으로 흐른다")
+    {
+        controller.set_tree(build(false, false));
+        static_cast<void>(controller.process(f6(false, true)));
+        REQUIRE(controller.snapshot().focused == luil::ui_element_id {});
+        REQUIRE(policy.last_key == luil::key_code::f6);
+
+        policy.last_key = luil::key_code::none;
+        auto root { std::make_unique<test_panel>(luil::ui_element_id { luil::ui_element_kind::root }) };
+        root->arrange({ { 0.0f, 0.0f, 200.0f, 200.0f }, 1.0f });
+        root->add(make_stop(u8"alone", 0.0f));
+        controller.set_tree(std::make_shared<const luil::ui_tree>(std::move(root)));
+        static_cast<void>(controller.process(f6(false)));
+        REQUIRE(controller.snapshot().focused == luil::ui_element_id {});
+        REQUIRE(policy.last_key == luil::key_code::f6);
+    }
+}
+
+TEST_CASE("Nested focus regions count the innermost region holding focus", "[ui][interaction][focus][focus-region]")
+{
+    // outer(o1, inner(i1), o2): 초점이 inner 안이면 다음은 inner 뒤, outer 바로 안이면 다음은 inner다.
+    auto root { std::make_unique<test_panel>(luil::ui_element_id { luil::ui_element_kind::root }) };
+    root->arrange({ { 0.0f, 0.0f, 200.0f, 200.0f }, 1.0f });
+    const auto make_stop = [](const std::u8string_view name, const float y) {
+        auto stop { std::make_unique<test_panel>(luil::ui_element_id { kind_button, std::u8string { name } }) };
+        stop->set_action(luil::ui_trigger::left_click, [](const luil::ui_action_context&) -> std::vector<luil::input_action> { return {}; });
+        stop->arrange({ { 0.0f, y, 100.0f, 10.0f }, 1.0f });
+        return stop;
+    };
+    auto outer { std::make_unique<test_panel>(luil::ui_element_id { kind_card, u8"outer" }) };
+    outer->arrange({ { 0.0f, 0.0f, 200.0f, 100.0f }, 1.0f });
+    outer->set_focus_region(true);
+    outer->add(make_stop(u8"o1", 0.0f));
+    auto inner { std::make_unique<test_panel>(luil::ui_element_id { kind_card, u8"inner" }) };
+    inner->arrange({ { 0.0f, 20.0f, 200.0f, 40.0f }, 1.0f });
+    inner->set_focus_region(true);
+    inner->add(make_stop(u8"i1", 20.0f));
+    outer->add(std::move(inner));
+    outer->add(make_stop(u8"o2", 70.0f));
+    root->add(std::move(outer));
+    auto last { std::make_unique<test_panel>(luil::ui_element_id { kind_card, u8"last" }) };
+    last->arrange({ { 0.0f, 120.0f, 200.0f, 40.0f }, 1.0f });
+    last->set_focus_region(true);
+    last->add(make_stop(u8"l1", 120.0f));
+    root->add(std::move(last));
+    const luil::ui_tree tree { std::move(root) };
+    const auto button = [](const std::u8string_view name) { return luil::ui_element_id { kind_button, std::u8string { name } }; };
+
+    REQUIRE(tree.next_focus_region({}, true) == button(u8"o1"));
+    REQUIRE(tree.next_focus_region(button(u8"o1"), true) == button(u8"i1"));
+    REQUIRE(tree.next_focus_region(button(u8"o2"), true) == button(u8"i1"));
+    REQUIRE(tree.next_focus_region(button(u8"i1"), true) == button(u8"l1"));
+    REQUIRE(tree.next_focus_region(button(u8"i1"), false) == button(u8"o1"));
+    REQUIRE(tree.next_focus_region(button(u8"l1"), true) == button(u8"o1"));
+}

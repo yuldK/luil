@@ -171,6 +171,13 @@ namespace luil {
         // 그 id가 가둠 안에 있는가.
         // 가둠이 없으면 언제나 참이다 — "가두는 것이 없으면 어디든 안이다".
         [[nodiscard]] bool within_focus_trap(const ui_element_id& id) const;
+        // F6 순환이 옮겨 갈 자리다 (없으면 nullopt, focus-region-design.md).
+        //  - 영역은 `focus_region`이 참인 보이는 element이고 순서는 tree 순서(pre-order)다.
+        //  - 가둠이 있으면 가둠 안(가둠 자신 포함)의 영역만 센다. 밖의 영역으로는 나가지 않는다.
+        //  - 초점이 든 영역은 그것을 담은 **가장 안쪽** 영역이다. 앞으로면 다음, 뒤로면 앞 영역이며 끝에서 돈다.
+        //    초점이 어느 영역에도 없으면 앞으로는 첫 영역, 뒤로는 마지막 영역이다.
+        //  - 서는 자리는 영역의 `focus_entry`가 지금 자리면 그것, 아니면 첫 Tab 자리다. 자리가 없는 영역은 건너뛴다.
+        [[nodiscard]] std::optional<ui_element_id> next_focus_region(const ui_element_id& focused, bool forward) const;
         // root부터 그 id까지의 경로가 전부 보이는가 (대상 자신의 표시도 포함).
         // 색인(lookup_)은 보이지 않는 가지도 담으므로 find로는 답할 수 없는
         // 질문이다 — 조상만 숨은 자식이 여기서 걸러진다 (hit test와 같은 규칙).
@@ -246,6 +253,7 @@ namespace luil {
         [[nodiscard]] static std::optional<const ui_element*> find_focus_group(const ui_element& element, const ui_element_id& id, const ui_element* group);
         // 보이는 가지에서 가장 뒤의 가둠을 찾는다 (그리기 순서).
         static void find_focus_trap(const ui_element& element, const ui_element*& trap);
+        static void collect_focus_regions(const ui_element& element, std::vector<const ui_element*>& regions);
         // 보이는 가지에서 가장 뒤의 기본 버튼을 찾는다 (그리기 순서).
         static void find_default_button(const ui_element& element, const ui_element*& button);
         // element 아래에 그 id가 있는가 (보이지 않는 가지는 세지 않는다).

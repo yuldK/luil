@@ -1227,6 +1227,10 @@ namespace luil {
         //  - 포인터를 막는 것은 이 값이 아니라 `hit_opaque`인 scrim이다. 둘은
         //    각자 하나씩만 한다.
         [[nodiscard]] bool focus_trap() const noexcept;
+        // 참이면 이 element가 F6 순환의 한 영역이다 (탐색·목록·상세·상태 줄, focus-region-design.md).
+        //  - `interaction_config::region_cycle_keys`가 켜져 있을 때만 키가 돈다. 표시만으로는 아무것도 바뀌지 않는다.
+        //  - 영역에 들어올 때 서는 자리는 `focus_entry`이고, 비었거나 지금 자리가 아니면 첫 Tab 자리다 (묶음과 같은 규칙).
+        [[nodiscard]] bool focus_region() const noexcept;
         // 가둠이 사라지면 초점이 돌아갈 **바깥** 자리다.
         // 비어 있으면 되돌리지 않는다. 가둠이 아닌 element에서는 아무 뜻이 없다.
         //  - `focus_entry`와 나란히 선다. 자동 초점만 켜려면 두 줄 중 하나만 적게
@@ -1412,6 +1416,8 @@ namespace luil {
         //    같은 규칙이라, scrim이 클릭을 흡수하느라 액션을 갖고 있어도 Tab이
         //    거기 서지 않는다.
         void set_focus_trap(bool value) noexcept;
+        // 이 element를 F6 순환의 한 영역으로 표시한다 (`focus_region`).
+        void set_focus_region(bool region) noexcept;
         // 가둠이 사라졌을 때 초점이 돌아갈 바깥 자리다 (통상 가둠을 연 그 자리).
         // 앱은 추측하지 않고 손에 쥔다 — 여는 계기가 클릭이나 Space라 그때의
         // 초점이 곧 그 자리이고, 액션이 `ui_action_context::element`로 자기 id를 받는다.
@@ -1620,6 +1626,7 @@ namespace luil {
         ui_element_id focus_entry_ {};
         bool takes_tab_ { false };
         bool focus_trap_ { false };
+        bool focus_region_ { false };
         ui_element_id focus_return_ {};
         ui_action dismiss_action_ {};
         ui_action focus_leave_action_ {};

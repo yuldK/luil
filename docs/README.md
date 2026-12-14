@@ -54,6 +54,7 @@
 - [키보드 초점과 Tab 순회](keyboard-focus-design.md)
 - [Focus group과 Tab 순서](focus-group-design.md)
 - [초점 진입과 복귀](focus-entry-design.md)
+- [초점 영역과 F6 순환](focus-region-design.md)
 - [키보드 초점 자동 스크롤](focus-reveal-design.md)
 - [나중에 서는 초점과 창 활성화](deferred-focus-design.md)
 - [커서 감추기와 멈춘 커서 자동 감추기](cursor-idle-design.md)
