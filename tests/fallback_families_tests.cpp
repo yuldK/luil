@@ -9,6 +9,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <string>
+#include <thread>
 #include <vector>
 
 // 앱이 정한 대체 가족(`set_ui_fallback_families`)이 시스템의 대체 고르기보다 앞선다.
@@ -34,6 +35,7 @@ namespace {
         {
             luil::set_ui_fallback_families({});
             luil::unregister_font_family(u8"luil-test-ascii");
+            luil::unregister_font_family(u8"luil-test-second");
         }
     };
 }
@@ -76,4 +78,26 @@ TEST_CASE("Fallback families answer before the system", "[text][fonts][fallback-
     // 비우면 지금과 같다.
     luil::set_ui_fallback_families({});
     REQUIRE(luil::fallback_typeface(U'A').get() != regular.get());
+}
+
+TEST_CASE("Parallel fallback queries cannot restore a superseded family", "[text][fonts][fallback-families]")
+{
+    const family_guard guard {};
+    const auto first { ascii_face(SkFontStyle::Normal()) };
+    const auto second { ascii_face(SkFontStyle::Normal()) };
+    luil::register_font_family(u8"luil-test-ascii", { first });
+    luil::register_font_family(u8"luil-test-second", { second });
+    luil::set_ui_fallback_families({ u8"luil-test-ascii" });
+    std::jthread reader { [](const std::stop_token stop) {
+        while (stop.stop_requested() == false)
+            static_cast<void>(luil::fallback_typeface(U'A'));
+    }
+    };
+    for (int index { 0 }; index < 100; ++index)
+    {
+        luil::set_ui_fallback_families({ u8"luil-test-second" });
+        REQUIRE(luil::fallback_typeface(U'A').get() == second.get());
+        luil::set_ui_fallback_families({ u8"luil-test-ascii" });
+        REQUIRE(luil::fallback_typeface(U'A').get() == first.get());
+    }
 }
