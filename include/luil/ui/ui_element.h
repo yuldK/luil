@@ -1242,6 +1242,8 @@ namespace luil {
         // `inherit`이면 지정하지 않았다는 뜻이라 `cursor_at`이 역할에서 고른다.
         [[nodiscard]] ui_cursor cursor() const noexcept;
         [[nodiscard]] ui_cursor active_cursor() const noexcept;
+        // 꺼진 동안의 포인터 모양이다 (`set_disabled_cursor`). 기본 `inherit`는 창의 기본 모양(화살표)이다.
+        [[nodiscard]] ui_cursor disabled_cursor() const noexcept;
         // 액션·drag·drop·tooltip·커서·머무름 중 하나라도 있으면 hit test의 대상이 된다 (hover 영역은 아니다).
         //  - 포인터 모양도 tooltip처럼 hover에만 필요한 것이라 hit가 되어야 뜻이 생긴다.
         // 비활성 element도 tooltip 표시를 위해 hit는 되고 액션 실행만 막는다.
@@ -1537,6 +1539,13 @@ namespace luil {
         // 지정하지 않으면 element의 역할에서 고른다 (`cursor_at`).
         void set_cursor(ui_cursor cursor) noexcept;
         void set_active_cursor(ui_cursor cursor) noexcept;
+        // 꺼진(`enabled() == false`) 동안의 포인터 모양이다. 기본은 `inherit`(창의 기본 모양, 화살표)다.
+        //  - 꺼진 element 위에서는 `set_cursor`·역할·`cursor_at` 재정의가 고른 모양 대신 이 값이다 (`ui_tree::cursor_at`).
+        //    지을 때 손 모양을 건 단추를 끄면 손 모양이 사라진다. 툴팁 hover와 접근 도움말은 그대로다.
+        //  - 묶음째 끈 칸처럼 부모가 끈 element(`set_parent_enabled`)도 꺼진 것이다. 끈 container의 켜진 자식은 누름을
+        //    받으므로 모양도 그 자식의 것이다.
+        //  - 금지 모양을 보이려면 `ui_cursor::not_allowed`를 준다.
+        void set_disabled_cursor(ui_cursor cursor) noexcept;
         // 포인터가 이 element 위에서 `delay` 동안 움직이지 않으면 커서를 감춘다 (전체 화면 영상·그림 보기).
         // 0이면 감추지 않는다 (기본).
         //  - 움직이거나 누르면 곧바로 되돌린다. 창을 떠나거나, 창이 초점을 잃거나, 정책이 빠지면 되돌린다.
@@ -1730,6 +1739,7 @@ namespace luil {
         ui_cursor cursor_ { ui_cursor::inherit };
         ui_cursor active_cursor_ { ui_cursor::inherit };
         std::chrono::milliseconds cursor_idle_hide_ { 0 };
+        ui_cursor disabled_cursor_ { ui_cursor::inherit };
         std::vector<std::unique_ptr<ui_element>> children_ {};
     };
 }

@@ -54,4 +54,6 @@ element는 테마·DPI·폰트 선택을 소유하지 않고 draw context로 받
 
 `interaction_snapshot`에는 hover, press, focus, menu highlight, drag 표시가 값으로 들어 있다. element는 자신의 id와 비교하기만 하며 표면 선택은 window 계층이 한다. `ui_tree::cursor_at()`은 현재 잡고 있는 element 또는 hit 대상의 cursor를 조회하고, 결과가 `inherit`이면 창 기본값을 사용한다. drag 중에는 시작 element가 cursor를 계속 결정한다.
 
+꺼진 element(`enabled() == false`, 부모가 끈 칸 포함) 위에서는 `set_cursor`·역할·`cursor_at` 재정의가 고른 모양 대신 `disabled_cursor()`다. 기본은 `inherit`(창 기본 모양, 화살표)이고, `set_disabled_cursor`로 `not_allowed` 같은 모양을 줄 수 있다. 지을 때 손 모양을 건 단추·메뉴 항목·목록 행·분할 단추를 끄면 손 모양이 사라지지만, hit는 그대로라 툴팁과 접근 도움말은 선다. 누름과 같은 판정이라, 끈 container 안의 켜진 자식은 누름도 모양도 그 자식의 것이다. 이미 잡은 끌기·눌림의 모양은 이 판정보다 앞이다.
+
 게시된 element는 수정하지 않는다. setter는 tree 게시 전에만 사용하고, 변경은 다음 frame에서 새 element를 만든다.

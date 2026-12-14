@@ -910,6 +910,16 @@ namespace luil {
         active_cursor_ = cursor;
     }
 
+    ui_cursor ui_element::disabled_cursor() const noexcept
+    {
+        return disabled_cursor_;
+    }
+
+    void ui_element::set_disabled_cursor(const ui_cursor cursor) noexcept
+    {
+        disabled_cursor_ = cursor;
+    }
+
     void ui_element::add_child(std::unique_ptr<ui_element> child)
     {
         children_.push_back(std::move(child));

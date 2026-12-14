@@ -232,6 +232,8 @@ namespace luil {
             if (const auto placement { place_tooltip(state.owner, state.scale, interaction.hover_point) }; placement.has_value() && placement->box.contains(x, y))
             {
                 const auto* const hit { hit_tooltip(state.owner, *placement, state.scale, x, y, state.scroll_offset) };
+                if (hit != nullptr && hit->enabled() == false)
+                    return hit->disabled_cursor();
                 return hit != nullptr ? hit->cursor_at(0.0f, 0.0f, {}) : ui_cursor::arrow;
             }
         }
@@ -261,7 +263,14 @@ namespace luil {
         }
 
         const ui_element* const hit { hit_test(x, y) };
-        return hit != nullptr ? hit->cursor_at(x, y, interaction) : ui_cursor::inherit;
+        if (hit == nullptr)
+            return ui_cursor::inherit;
+        // 꺼진 element는 누름을 받지 않으므로 누를 수 있다는 모양(지을 때 건 손 모양 등)을 보이지 않는다.
+        //  - 툴팁을 보이려고 hit는 된다. 그 자리의 모양은 element가 정한 꺼진 모양이다 (기본 inherit, `set_disabled_cursor`).
+        //  - 누름과 같은 판정(`enabled()`, 부모가 끈 것 포함)이다. 위의 끌기·눌림 갈래는 이미 잡은 쪽이라 그대로다.
+        if (hit->enabled() == false)
+            return hit->disabled_cursor();
+        return hit->cursor_at(x, y, interaction);
     }
 
     std::vector<ui_element_id> ui_tree::ids_of_kind(const ui_element_kind kind) const
