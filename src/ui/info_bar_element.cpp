@@ -32,6 +32,10 @@ namespace luil {
         constexpr float part_gap { 8.0f };
         // 위·아래 여백의 하한이다. 글이 큰 막대도 글이 테에 붙지 않는다.
         constexpr float vertical_padding_floor { 8.0f };
+        // 막대별 최소 높이(`minimum_height`)를 정한 막대의 위·아래 여백 하한이다. 낮은 한 줄 막대(32)가 서도록 작다.
+        constexpr float compact_padding_floor { 4.0f };
+        // `inline_text`에서 제목과 본문 사이다.
+        constexpr float inline_gap { 6.0f };
         constexpr float corner_radius { 6.0f };
         // 토스트와 같은 글리프 크기다.
         constexpr float glyph_font_size { 14.0f };
@@ -66,6 +70,17 @@ namespace luil {
             };
         }
 
+        [[nodiscard]] float minimum_height_of(const info_bar_config& config) noexcept
+        {
+            return std::isfinite(config.minimum_height) && config.minimum_height > 0.0f ? config.minimum_height : 0.0f;
+        }
+
+        // `inline_text`의 본문이다. 한 줄이고 끝을 줄인다.
+        [[nodiscard]] text_block_style inline_message_style(const ui_metrics& metrics) noexcept
+        {
+            return text_block_style { .font = { .size = metrics.body_font_size, .weight = metrics.font_weights.body_text } };
+        }
+
         // 동작 단추가 원하는 폭이다. 단추의 식을 옮겨 적지 않고 단추에게 묻는다.
         [[nodiscard]] float action_width_of(const info_bar_config& config, const measure_context& context)
         {
@@ -89,21 +104,21 @@ namespace luil {
             float action_width { 0.0f };
             float action_height { 0.0f };
             float close_size { 0.0f };
+            float inline_title_width { 0.0f };
+            float inline_message_width { 0.0f };
         };
 
         [[nodiscard]] bar_plan plan_bar(const info_bar_config& config, const measure_context& context, const float width)
         {
             const ui_metrics& metrics { context.style_metrics() };
             const float control { control_size_of(config) };
-            const float minimum_height { std::max(info_bar_minimum_height, control) };
             const bool has_close { config.close != nullptr };
+            const bool inline_text { config.layout == info_bar_layout::inline_text };
 
             bar_plan plan {};
             plan.close_size = control > 0.0f ? control : info_bar_close_size;
             plan.action_height = control > 0.0f ? control : text_button_height;
             plan.line_height = text_block_line_height(message_style(metrics, 0));
-            // 한 줄 막대는 최소 높이이고(한 줄 높이가 24 이하일 때) 첫 줄이 가운데 선다.
-            plan.top_padding = std::max(vertical_padding_floor, (minimum_height - plan.line_height) / 2.0f);
 
             // 맨 오른쪽 부품은 오른쪽 가장자리에서 part_gap을 띄우고, 부품이 없으면 글이 horizontal_padding을 비운다.
             const float usable { std::isfinite(width) ? std::max(0.0f, width) : 0.0f };
@@ -119,13 +134,45 @@ namespace luil {
             }
             plan.text_width = std::max(0.0f, text_width);
 
-            plan.title_height = config.title.empty() ? 0.0f : plan.line_height;
-            // 글이 설 폭이 없으면 재지 않는다. 한 글자 폭으로 접어 막대가 끝없이 길어지는 것을 막는다.
-            if (config.message.empty() == false && plan.text_width > 0.0f)
-                plan.message = measure_text_block(context, config.message, message_style(metrics, config.max_lines), plan.text_width);
+            // 최소 높이와 위·아래 여백이다. 한 줄 막대는 최소 높이이고 첫 줄이 가운데 선다.
+            //  - 막대별 최소 높이는 첫 줄에 선 것 중 가장 큰 높이와 작은 여백 하한 둘보다 낮아지지 않는다.
+            float minimum_height { info_bar_minimum_height };
+            float padding_floor { vertical_padding_floor };
+            if (const float chosen { minimum_height_of(config) }; chosen > 0.0f)
+            {
+                float row { plan.line_height };
+                if (has_close)
+                    row = std::max(row, plan.close_size);
+                if (has_action(config) && plan.action_below == false)
+                    row = std::max(row, plan.action_height);
+                minimum_height = std::max(chosen, row + 2.0f * compact_padding_floor);
+                padding_floor = compact_padding_floor;
+            }
+            minimum_height = std::max(minimum_height, control);
+            plan.top_padding = std::max(padding_floor, (minimum_height - plan.line_height) / 2.0f);
 
-            // 글이 없어도 첫 줄은 있다. 글리프와 단추가 그 줄에 선다.
-            plan.rows = std::max(plan.line_height, plan.title_height + plan.message.height);
+            if (inline_text)
+            {
+                // 제목은 끝까지 남는다. 본문은 제목 뒤 남은 폭에 서고, 남은 폭이 없으면 서지 않는다.
+                const float title_full { config.title.empty() ? 0.0f : context.text_width(config.title, metrics.body_font_size, font_style { .weight = font_weight::semibold }) };
+                plan.inline_title_width = std::min(title_full, plan.text_width);
+                if (config.message.empty() == false)
+                {
+                    const float gap { config.title.empty() ? 0.0f : inline_gap };
+                    plan.inline_message_width = std::max(0.0f, plan.text_width - plan.inline_title_width - gap);
+                }
+                plan.rows = plan.line_height;
+            }
+            else
+            {
+                plan.title_height = config.title.empty() ? 0.0f : plan.line_height;
+                // 글이 설 폭이 없으면 재지 않는다. 한 글자 폭으로 접어 막대가 끝없이 길어지는 것을 막는다.
+                if (config.message.empty() == false && plan.text_width > 0.0f)
+                    plan.message = measure_text_block(context, config.message, message_style(metrics, config.max_lines), plan.text_width);
+
+                // 글이 없어도 첫 줄은 있다. 글리프와 단추가 그 줄에 선다.
+                plan.rows = std::max(plan.line_height, plan.title_height + plan.message.height);
+            }
             float content { plan.rows };
             if (plan.action_below)
                 content += part_gap + plan.action_height;
@@ -167,7 +214,7 @@ namespace luil {
     info_bar_size info_bar_element::measure(const info_bar_config& config, const measure_context& context, const float width)
     {
         const bar_plan plan { plan_bar(config, context, width) };
-        return { plan.height, plan.action_below };
+        return { plan.height, plan.action_below, plan.inline_title_width, plan.inline_message_width };
     }
 
     void info_bar_element::arrange(const arrange_context& context)
@@ -180,6 +227,8 @@ namespace luil {
         placement_.text_width = plan.text_width;
         placement_.title_height = plan.title_height;
         placement_.message = plan.message;
+        placement_.inline_title_width = plan.inline_title_width;
+        placement_.inline_message_width = plan.inline_message_width;
 
         // 글리프와 닫기 단추, 옆에 선 동작 단추는 첫 줄의 가운데에 맞춘다. 여러 줄이면 막대 가운데가 아니라 첫 줄에 붙는다.
         const rect_f slot { context.slot };
@@ -235,7 +284,20 @@ namespace luil {
 
         const float text_left { box.x + leading_width * scale };
         const float text_width { placement_.text_width * scale };
-        if (text_width > 0.0f)
+        if (text_width > 0.0f && config_.layout == info_bar_layout::inline_text)
+        {
+            // 제목과 본문이 첫 줄에 잇따라 선다. 본문은 흐린 색이고 남은 폭에서 끝을 줄인다.
+            const float title_width { placement_.inline_title_width * scale };
+            if (title_width > 0.0f)
+                static_cast<void>(draw_text_block(context, config_.title, { text_left, row_top, title_width, line_height }, title_style(context.metrics), solid_paint(context.palette.primary_foreground)));
+            const float message_width { placement_.inline_message_width * scale };
+            if (message_width > 0.0f)
+            {
+                const float left { text_left + text_width - message_width };
+                static_cast<void>(draw_text_block(context, config_.message, { left, row_top, message_width, line_height }, inline_message_style(context.metrics), solid_paint(context.palette.secondary_foreground)));
+            }
+        }
+        else if (text_width > 0.0f)
         {
             const SkPaint foreground { solid_paint(context.palette.primary_foreground) };
             static_cast<void>(draw_text_block(context, config_.title, { text_left, row_top, text_width, line_height }, title_style(context.metrics), foreground));
