@@ -388,6 +388,12 @@ namespace luil::win32 {
         // 앱 식별이다. 비어 있으면 지금처럼 세우지 않고, OS 알림은 `unsupported`다.
         //  - smoke test(`smoke_test`)는 id를 검사만 하고 적용하지 않는다.
         app_identity identity {};
+        // 화면 배율 재정의다. 0이면 시스템 배율(`GetDpiForWindow`)이다 (docs/scale-override-design.md).
+        //  - 0.5..4 안의 값이면 모든 표면(주 창·보조 창·도킹 창·popup)이 시스템 배율 대신 `96 × 값`의 DPI로 그리고,
+        //    `metrics` 메시지의 `scale`도 그 값이다. 모니터를 옮기거나 시스템 배율이 바뀌어도 그대로다.
+        //  - 0이면 환경 변수 `LUIL_SCALE`("1.5" 또는 "150%")을 읽는다. 설정 값이 환경 변수보다 앞선다.
+        //  - 문서 캡처·시각 검증·자동 test에서 시스템 설정을 바꾸지 않고 큰 배율의 모양을 보는 용도다.
+        float scale_override { 0.0f };
     };
 
     // 앱이 UI thread에 꽂는 훅이다.

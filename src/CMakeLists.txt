@@ -500,6 +500,8 @@ luil_add_source_filter(luil_core_files "host"
     host/tray_sync.h
     host/caption_layout.cpp
     host/caption_layout.h
+    host/scale_override.cpp
+    host/scale_override.h
     host/webview_layout.cpp
     host/webview_layout.h
     host/webview_message_gate.cpp
