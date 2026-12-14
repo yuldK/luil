@@ -21,7 +21,10 @@ namespace luil {
     void badge_element::draw(draw_context& context, const interaction_snapshot&) const
     {
         // 그림은 탭의 배지와 한 벌이다 (badge_paint.h).
-        draw_badge_pill(context, bounds(), config_.text, config_.tone, config_.font_size);
+        std::optional<ui_color> category {};
+        if (config_.tone_color != nullptr)
+            category = config_.tone_color(context.palette);
+        draw_badge_pill(context, bounds(), config_.text, config_.tone, config_.font_size, 0, false, category);
     }
     access_info badge_element::accessibility() const
     {

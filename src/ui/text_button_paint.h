@@ -26,6 +26,15 @@ namespace luil {
     //  - 분할 버튼의 chevron이 본체 글과 같은 색을 쓰려고 따로 꺼냈다.
     [[nodiscard]] ui_color text_button_label_color(const text_button_config& config, text_button_fill fill, const text_button_state& state, const ui_color_palette& palette);
 
+    // 설정을 다듬은 치수다 (논리 픽셀). 0·음수는 기본값이다.
+    [[nodiscard]] float text_button_font_size_of(const text_button_config& config, const ui_metrics& metrics) noexcept;
+    [[nodiscard]] float text_button_glyph_size_of(const text_button_config& config) noexcept;
+    [[nodiscard]] float text_button_padding_of(const text_button_config& config) noexcept;
+    [[nodiscard]] float text_button_minimum_width_of(const text_button_config& config) noexcept;
+    // 상자가 원하는 폭이다 (논리 픽셀) — 아이콘 칸, 글, 꼬리 글과 간격, 양옆 여백, 최소 폭이다. link는 덩어리 폭뿐이다.
+    //  - 글자 버튼과 분할 버튼의 본체가 같은 식을 쓴다.
+    [[nodiscard]] float text_button_preferred_width(const text_button_config& config, const measure_context& context);
+
     // `box` 안에 아이콘과 글을 한 덩어리로 가운데 놓아 그린다. 글 색은 채움 종류와 상태가 정한다.
     //  - 좌표는 물리 픽셀이다 (`draw_context::scale`로 글꼴과 아이콘을 곱한다).
     void draw_text_button_label(draw_context& context, const text_button_config& config, text_button_fill fill, const text_button_state& state, const rect_f& box);

@@ -266,8 +266,9 @@ namespace luil {
     std::optional<size_f> split_button_element::preferred_size(const measure_context& context, const float available_width) const
     {
         static_cast<void>(available_width);
-        const ui_metrics& metrics { context.style_metrics() };
-        const float content { text_button_element::icon_width_for(config_.look) + std::ceil(context.text_width(config_.look.text, metrics.body_font_size, { metrics.font_weights.button_text })) };
-        return size_f { std::max(text_button_minimum_width, content + text_button_padding * 2.0f) + arrow_width_of(config_), text_button_height };
+        // 본체는 글자 버튼과 같은 식이다 (글 크기·여백·최소 폭·꼬리 글까지).
+        text_button_config body { config_.look };
+        body.visual = body.visual == text_button_visual::link ? text_button_visual::normal : body.visual;
+        return size_f { text_button_preferred_width(body, context) + arrow_width_of(config_), text_button_height };
     }
 }

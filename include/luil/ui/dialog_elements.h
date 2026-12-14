@@ -105,6 +105,14 @@ namespace luil {
         danger,
     };
 
+    // 글자 버튼 안에서 아이콘과 글 덩어리가 서는 쪽이다.
+    enum class text_button_content_align
+    {
+        center,
+        start,
+        end,
+    };
+
     // 글자 버튼의 설정이다.
     //
     // 지정 초기화로 `text`와 `visual`을 이름 있는 필드에 전달한다.
@@ -158,6 +166,20 @@ namespace luil {
         //    그대로 정하고 hover의 색 변화도 함께 잠긴다.
         std::function<ui_color(const ui_color_palette&)> fill {};
         std::function<ui_color(const ui_color_palette&)> label_color {};
+        // 글 크기다 (논리 픽셀). 0이면 스타일의 본문 크기다. 메뉴 줄 오른쪽의 작은 단추·밀집 도구 막대에서 줄인다.
+        float font_size { 0.0f };
+        // 아이콘 칸의 한 변이다 (논리 픽셀). 0이면 `text_button_icon_size`(14)다.
+        float glyph_size { 0.0f };
+        // 양옆 안쪽 여백과 상자가 있는 버튼의 최소 폭이다 (논리 픽셀). 음수면 `text_button_padding`(12)·
+        // `text_button_minimum_width`(64)다. link는 상자가 없어 둘 다 읽지 않는다.
+        float padding { -1.0f };
+        float minimum_width { -1.0f };
+        // 아이콘과 글 덩어리를 놓는 쪽이다. `start`·`end`는 안쪽 여백에서 시작하고 끝난다.
+        text_button_content_align content_align { text_button_content_align::center };
+        // 오른쪽 안쪽 여백에 붙는 흐린 글이다 (단축키·개수 같은 것). 비면 없다.
+        //  - 폭(`preferred_size`)에 들고(덩어리 뒤 간격 12), 아이콘과 글 덩어리는 그 왼쪽 자리 안에서 `content_align`을 따른다.
+        //  - 접근 이름에 들지 않는다. 단축키를 읽히려면 앱이 단축키 속성으로 따로 싣는다.
+        std::u8string trailing_text {};
     };
 
     // 글자 버튼이 자기 상자를 어떻게 칠하는가.
@@ -186,6 +208,8 @@ namespace luil {
     // 아이콘 칸의 폭과 글자 사이의 간격이다 (논리 픽셀).
     inline constexpr float text_button_icon_size { 14.0f };
     inline constexpr float text_button_icon_gap { 6.0f };
+    // 꼬리 글(`trailing_text`)과 덩어리 사이의 간격이다 (논리 픽셀).
+    inline constexpr float text_button_trailing_gap { 12.0f };
     // 글자 버튼이 원하는 크기를 답할 때의 값이다 (논리 픽셀, `text_button_element::preferred_size`).
     //  - 양옆 안쪽 여백, 상자가 있는 버튼의 최소 폭(짧은 글 "확인"·"취소"도 누를 만한 폭), 높이다.
     inline constexpr float text_button_padding { 12.0f };
