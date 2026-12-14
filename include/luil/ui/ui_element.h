@@ -1280,6 +1280,7 @@ namespace luil {
         //    되고, 그 어색함이 "둘은 함께 온다"를 어휘로 말한다
         //    (focus-entry-design.md).
         [[nodiscard]] const ui_element_id& focus_return() const noexcept;
+        [[nodiscard]] const std::vector<ui_element_id>& focus_return_fallbacks() const noexcept;
         // 가둠이 떠 있는 동안 Esc가 실행할 액션이다 (없으면 nullptr).
         // 가둠이 아닌 element에서는 아무 뜻이 없다.
         //  - **빈 액션이 "Esc로는 닫지 않는다"다.** popup 닫힘 계기와 같은
@@ -1482,6 +1483,8 @@ namespace luil {
         // 앱은 추측하지 않고 손에 쥔다 — 여는 계기가 클릭이나 Space라 그때의
         // 초점이 곧 그 자리이고, 액션이 `ui_action_context::element`로 자기 id를 받는다.
         void set_focus_return(ui_element_id id);
+        // `focus_return`을 쓸 수 없을 때 차례로 볼 대체 자리다. 앞에서부터 처음으로 초점을 받을 수 있는 것에 선다.
+        void set_focus_return_fallbacks(std::vector<ui_element_id> ids);
         // 가둠이 떠 있는 동안의 Esc를 이 액션으로 받는다.
         // 무엇을 닫을지는 앱이 정한다 — element는 메시지만 만든다.
         void set_dismiss_action(ui_action action);
@@ -1689,6 +1692,7 @@ namespace luil {
         bool focus_trap_ { false };
         bool focus_region_ { false };
         ui_element_id focus_return_ {};
+        std::vector<ui_element_id> focus_return_fallbacks_ {};
         ui_action dismiss_action_ {};
         ui_action focus_leave_action_ {};
         bool default_button_ { false };

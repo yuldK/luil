@@ -48,6 +48,7 @@ namespace luil {
         host.owner = config.owner;
         host.name = host_name_of(config);
         host.focus_return = config.focus_return;
+        host.focus_return_fallbacks = config.focus_return_fallbacks;
         // 뜨는 순간 초점이 서는 단추가 Enter의 대상과 같다. 초점이 이기므로 어긋나면 채움이 Enter의 자리를 잘못 말한다.
         if (const std::optional<std::size_t> entry { message_box_entry_index(config.buttons) }; entry.has_value())
             host.focus_entry = message_box_button_id(config.owner, config.buttons[*entry].key);

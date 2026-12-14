@@ -26,6 +26,7 @@ namespace luil {
         // 빈 이름을 그대로 넘긴다 — 그것이 "자동 초점 없음"·"되돌리지 않음"이다.
         set_focus_entry(config_.focus_entry);
         set_focus_return(config_.focus_return);
+        set_focus_return_fallbacks(config_.focus_return_fallbacks);
 
         // scrim은 언제나 만든다.
         // 진하기 0은 "보이지 않게 막는다"이지 "막지 않는다"가 아니다 — 포인터를
