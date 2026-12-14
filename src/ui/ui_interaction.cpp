@@ -664,14 +664,14 @@ namespace luil {
                 cancel_pointer_gesture();
                 return {};
             }
+            if (distance_between(pressed_x_, pressed_y_, event.x, event.y) > config_.double_click_distance)
+                pointer_drag_wandered_ = true;
             if (handler->on_move == nullptr)
             {
                 track_auto_scroll(pressed_surface_, event.x, event.y, event.time);
                 return {};
             }
 
-            if (distance_between(pressed_x_, pressed_y_, event.x, event.y) > config_.double_click_distance)
-                pointer_drag_wandered_ = true;
             const ui_action_context previous { action_context(pointer_drag_id_, pointer_drag_x_, pointer_drag_y_, pointer_drag_modifiers_) };
             const ui_action_context current { action_context(pointer_drag_id_, event.x, event.y, modifiers_of(event)) };
             pointer_drag_x_ = event.x;
@@ -3304,9 +3304,12 @@ namespace luil {
         //  - 두 번 누르기 액션이 없는 손잡이(스크롤 막대)는 짝을 세지 않는다. 일반 클릭과 같은 짝 상태를 쓰므로
         //    손잡이와 다른 element의 누름은 짝이 되지 않는다.
         const ui_tree* const tree { surface_tree(event.surface) };
-        const ui_element* const handle { tree != nullptr ? tree->find(pointer_drag_id_) : nullptr };
+        // 끌기 종료와 같은 조건으로 손잡이를 다시 찾는다. 클릭은 뗀 자리에서도 그 손잡이가 보여야 한다.
+        const ui_element* const handle { tree != nullptr ? live_touch_handle(*tree, pointer_drag_id_, pressed_x_, pressed_y_) : nullptr };
         const bool modified { event.control || event.shift || event.alt };
-        if (handle == nullptr || handle->enabled() == false || handle->action(ui_trigger::double_click) == nullptr || pointer_drag_wandered_
+        if (handle == nullptr || handle->pointer_drag() == nullptr || handle->action(ui_trigger::double_click) == nullptr
+            || tree->hit_test(event.x, event.y) != handle || pointer_drag_wandered_
+            || distance_between(pressed_x_, pressed_y_, event.x, event.y) > config_.double_click_distance
             || (config_.double_click_with_modifiers == false && modified))
         {
             last_click_id_ = {};

@@ -1,3 +1,4 @@
+#include "luil/ui/modal_host_element.h"
 #include "luil/ui/split_handle_element.h"
 
 #include "luil/ui/app_message.h"
@@ -431,4 +432,38 @@ TEST_CASE("A split handle takes its key and page steps from the config", "[ui][s
     const luil::split_handle_element fallback { luil::ui_element_id { kind_handle }, config };
     require_delta(*fallback.key_step()->on_step(luil::value_step::increase), luil::split_handle_key_step);
     require_delta(*fallback.key_step()->on_step(luil::value_step::increase_page), luil::split_handle_key_page_step);
+}
+
+TEST_CASE("A modal appearing during the second press prevents split reset", "[ui][split][interaction][split-reset][modal]")
+{
+    luil::interaction_config config {};
+    config.double_click_time = std::chrono::milliseconds { 500 };
+    luil::interaction_controller controller { nullptr, config };
+    controller.set_tree(make_reset_tree(true));
+    static_cast<void>(click_handle(controller, 104.0f, 0));
+    static_cast<void>(controller.process(luil::pointer_pressed_event { 104.0f, 300.0f, luil::pointer_button::left, at(100) }));
+    auto root { std::make_unique<pane>(luil::ui_element_id { luil::ui_element_kind::root }) };
+    root->arrange({ { 0.0f, 0.0f, 800.0f, 600.0f }, 1.0f });
+    luil::split_handle_config split {};
+    split.resize = make_resize_factory();
+    split.finish = make_finish_factory();
+    split.reset = []()
+    {
+        return luil::input_action { luil::app_message { reset_intent {} } };
+    };
+    auto handle { std::make_unique<luil::split_handle_element>(luil::ui_element_id { kind_handle }, split) };
+    handle->arrange({ { 100.0f, 0.0f, 8.0f, 600.0f }, 1.0f });
+    root->add(std::move(handle));
+    auto modal { std::make_unique<luil::modal_host_element>(luil::modal_host_config { .owner = u8"modal" }) };
+    modal->arrange({ { 0.0f, 0.0f, 800.0f, 600.0f }, 1.0f });
+    root->add(std::move(modal));
+    const auto tree { std::make_shared<const luil::ui_tree>(std::move(root)) };
+    REQUIRE_FALSE(tree->within_focus_trap({ kind_handle }));
+    controller.set_tree(tree);
+    const auto actions { controller.process(luil::pointer_released_event { 104.0f, 300.0f, luil::pointer_button::left, at(120) }) };
+    CHECK(count_finish(actions) == 0u);
+    CHECK(count_reset(actions) == 0u);
+    controller.set_tree(make_reset_tree(true));
+    CHECK(count_reset(click_handle(controller, 104.0f, 200)) == 0u);
+    CHECK(count_reset(click_handle(controller, 104.0f, 300)) == 1u);
 }
