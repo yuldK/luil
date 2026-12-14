@@ -108,6 +108,7 @@ namespace luil {
             view.hovered = {};
             view.hovered_surface.clear();
             view.tooltip_owner = {};
+            view.hovered_region.reset();
             // tooltip 지연의 기준 시각과 놓을 자리도 그 hover의 것이다.
             view.hover_started_at.reset();
             view.hover_point.reset();
