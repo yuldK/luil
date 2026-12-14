@@ -371,6 +371,7 @@ namespace luil {
                     {
                         snapshot_.hovered = {};
                         snapshot_.tooltip_owner = {};
+                        snapshot_.hovered_region.reset();
                         snapshot_.hovered_surface.clear();
                         snapshot_.hover_started_at.reset();
                         snapshot_.hover_point.reset();
@@ -4448,8 +4449,33 @@ namespace luil {
         // 목록을 보이는 두 창) id만 비교하면 A창의 행에서 B창의 같은 키 행으로
         // 옮겨 간 것을 "그대로"로 읽어 표식만 낡는다.
         const bool none { hovered == ui_element_id {} && tooltip_owner == ui_element_id {} };
+        // 칸으로 나뉜 요소면 포인터 아래의 칸이다 (`ui_element::set_regions`). 통과 칸이 tooltip을 쥐었으면 그 칸이 더 좁은 자리다.
+        std::optional<ui_region> region {};
+        if (tip == nullptr && hit != nullptr && hit->regions())
+            region = hit->region_at(x, y);
+        const auto region_key = [](const std::optional<ui_region>& value) -> std::optional<std::u8string_view> {
+            return value.has_value() ? std::optional<std::u8string_view> { value->key } : std::nullopt;
+        };
+        const bool same_region { region_key(region) == region_key(snapshot_.hovered_region) };
+        if (hovered == snapshot_.hovered && tooltip_owner == snapshot_.tooltip_owner && (none || last_pointer_surface_ == snapshot_.hovered_surface) && same_region == false)
+        {
+            // 같은 요소 안에서 칸만 바뀌었다. 칸마다 자식 요소가 있을 때 요소가 바뀐 것과 같게 hover를 새로 시작한다.
+            snapshot_.hovered_region = std::move(region);
+            // 뜬 커스텀 상자는 옛 칸의 것이다.
+            if (snapshot_.tooltip.has_value())
+                dismiss_tooltip();
+            if (moved)
+                snapshot_.hover_started_at = time;
+            else
+                snapshot_.hover_started_at.reset();
+            snapshot_.hover_point.reset();
+            record_hover_point(hit, x, y, time, moved);
+            return;
+        }
         if (hovered == snapshot_.hovered && tooltip_owner == snapshot_.tooltip_owner && (none || last_pointer_surface_ == snapshot_.hovered_surface))
         {
+            // 같은 칸이다. 배치가 바뀌었을 수 있어 자리는 새 답을 든다.
+            snapshot_.hovered_region = std::move(region);
             const auto* const menu { hovered_menu() };
             if (moved && menu != nullptr && menu->config().opened_key.empty() == false && menu->config().opened_key != hovered.owner)
                 snapshot_.hover_started_at = time;
@@ -4462,6 +4488,7 @@ namespace luil {
         }
         snapshot_.hovered = hovered;
         snapshot_.tooltip_owner = tooltip_owner;
+        snapshot_.hovered_region = std::move(region);
         if (none)
         {
             snapshot_.hovered_surface.clear();
@@ -4484,7 +4511,8 @@ namespace luil {
 
     void interaction_controller::record_hover_point(const ui_element* const hit, const float x, const float y, const std::chrono::steady_clock::time_point time, const bool moved)
     {
-        if (hit == nullptr || hit->has_tooltip() == false || snapshot_.hover_started_at.has_value() == false)
+        const bool region_tip { snapshot_.hovered_region.has_value() && snapshot_.hovered_region->tooltip.empty() == false };
+        if (hit == nullptr || (hit->has_tooltip() == false && region_tip == false) || snapshot_.hover_started_at.has_value() == false)
         {
             snapshot_.hover_point.reset();
             return;

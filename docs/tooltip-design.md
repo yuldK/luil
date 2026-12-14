@@ -103,6 +103,12 @@ status->set_tooltip_passthrough(true);
 가상 목록 행의 설명은 `virtual_list_item::tooltip`이다. 행 전체의 것이며 흐린 행에도 뜬다 — 왜 고를 수 없는지
 알리는 자리다. 보조 기술은 이 글을 행의 도움말(UIA `HelpText`)로 읽는다.
 
+## 요소 안의 칸
+
+트리맵·히트맵처럼 칸이 많은 요소는 칸마다 자식 요소를 짓지 않고 칸 단위 tooltip을 낸다 (`ui_element::set_regions`,
+`region_at`). 칸이 바뀌면 hover가 새로 시작하고, 칸의 글이 요소의 tooltip보다 앞선다. 규칙은
+[요소 안 칸의 hover와 tooltip](region-hover-design.md)에 있다.
+
 ## 컨트롤 설정의 툴팁
 
 안쪽 요소를 앱이 만들지 않는 컨트롤은 그 요소에 `set_tooltip`을 부를 길이 없다. 그래서 설정에 글을 둔다.
