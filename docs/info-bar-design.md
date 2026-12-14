@@ -57,6 +57,7 @@ struct info_bar_config
     ui_action close {};
     // 닫기 단추의 툴팁이자 접근 이름이다. 비면 기본 문구("닫기")다.
     std::u8string close_tooltip {};
+    std::u8string close_access_name {};  // 닫기 단추의 접근 이름. 비면 툴팁 글
     // 접근 이름 앞에 붙는 심각도 낱말이다. 비면 기본 문구(정보·성공·경고·오류)다.
     std::u8string severity_name {};
     // 닫기 단추의 한 변과 동작 단추의 높이다(논리 픽셀). 0이면 `info_bar_close_size`와 `text_button_height`다.
@@ -130,7 +131,7 @@ column.add_fit(std::make_unique<luil::info_bar_element>(std::move(bar)));  // �
 **접근성.**
 
 - root는 `alert`이고 이름은 심각도 낱말, 제목, 본문을 공백으로 이은 글이다(빈 것은 건너뛴다). 줄인 것과 상관없이 전체 글이다.
-- 단추 둘은 `button`이다. 이름은 `action_label`과 `close_tooltip`이고 Invoke를 낸다. UIA에서는 Text 아래에 Button이 선다(토스트와 같은 모양).
+- 단추 둘은 `button`이다. 이름은 `action_label`과 `close_tooltip`(`close_access_name`이 있으면 그것)이고 Invoke를 낸다. UIA에서는 Text 아래에 Button이 선다(토스트와 같은 모양).
 - 닫으면 앱이 막대를 짓지 않고, 막대 안에 있던 초점은 거둬진다([keyboard-focus-design.md](keyboard-focus-design.md)). 다음 Tab은 처음부터다. 어디로 옮길지는 앱이 `ui_frame::focus`로 정한다([deferred-focus-design.md](deferred-focus-design.md)).
 - Esc는 처리하지 않는다. 막대는 초점 밖에서도 남는 글이다.
 

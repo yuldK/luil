@@ -156,7 +156,7 @@ namespace luil {
             auto close { std::make_unique<button_element>(ui_element_id { ui_element_kind::info_bar_close, config_.owner }, button_config { .glyph = codicons::icon_close, .role = button_visual_role::toolbar }) };
             const std::u8string name { default_text::text_or_default(config_.close_tooltip, default_text::info_bar_close()) };
             close->set_tooltip(name);
-            close->set_access_name(name);
+            close->set_access_name(config_.close_access_name.empty() ? name : config_.close_access_name);
             close->set_cursor(ui_cursor::hand);
             close->set_action(ui_trigger::left_click, config_.close);
             close_ = close.get();
