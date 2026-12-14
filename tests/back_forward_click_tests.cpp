@@ -1,3 +1,4 @@
+#include "luil/ui/modal_host_element.h"
 #include "luil/ui/app_message.h"
 #include "luil/ui/label_element.h"
 #include "luil/ui/ui_element.h"
@@ -155,4 +156,47 @@ TEST_CASE("Back and forward presses leave selection, focus and a left press alon
     luil::pointer_released_event touch_release { .x = 150.0f, .y = 150.0f, .button = luil::pointer_button::back, .time = at(400010) };
     touch_release.device = luil::pointer_device::touch;
     REQUIRE(controller.process(touch_release).empty());
+}
+
+TEST_CASE("Back and forward cannot navigate the page behind a modal", "[ui][pointer][back-forward][modal]")
+{
+    auto root { std::make_unique<page>() };
+    root->set_bounds({ 0.0f, 0.0f, 200.0f, 200.0f });
+    root->set_action(luil::ui_trigger::back_click, message_action(1));
+    root->set_action(luil::ui_trigger::forward_click, message_action(2));
+    auto modal { std::make_unique<luil::modal_host_element>(luil::modal_host_config { .owner = u8"dialog" }) };
+    modal->arrange({ { 0.0f, 0.0f, 200.0f, 200.0f }, 1.0f });
+    root->add(std::move(modal));
+    const auto tree { std::make_shared<const luil::ui_tree>(std::move(root)) };
+    REQUIRE_FALSE(tree->within_focus_trap(tree->root()->id()));
+    REQUIRE(tree->hit_test(10.0f, 10.0f) != nullptr);
+    REQUIRE(tree->hit_test(10.0f, 10.0f)->id().kind == luil::ui_element_kind::modal_scrim);
+    luil::interaction_controller controller {};
+    controller.set_tree(tree);
+    for (const auto button : { luil::pointer_button::back, luil::pointer_button::forward })
+    {
+        CHECK(click(controller, button, 10.0f, 10.0f, 10.0f, 10.0f).empty());
+        controller.set_tree(make_tree());
+        static_cast<void>(controller.process(luil::pointer_pressed_event { 10.0f, 10.0f, button, at(10) }));
+        controller.set_tree(tree);
+        controller.set_tree(make_tree());
+        CHECK(controller.process(luil::pointer_released_event { 10.0f, 10.0f, button, at(30) }).empty());
+        controller.set_tree(tree);
+    }
+}
+
+TEST_CASE("Only the innermost modal receives navigation buttons", "[ui][pointer][back-forward][modal]")
+{
+    auto outer { std::make_unique<luil::modal_host_element>(luil::modal_host_config { .owner = u8"outer" }) };
+    outer->set_action(luil::ui_trigger::back_click, message_action(1));
+    outer->set_action(luil::ui_trigger::forward_click, message_action(2));
+    auto inner { std::make_unique<luil::modal_host_element>(luil::modal_host_config { .owner = u8"inner" }) };
+    inner->set_action(luil::ui_trigger::forward_click, message_action(3));
+    outer->set_content(std::move(inner));
+    outer->arrange({ { 0.0f, 0.0f, 500.0f, 400.0f }, 1.0f });
+    luil::interaction_controller controller {};
+    controller.set_tree(std::make_shared<const luil::ui_tree>(std::move(outer)));
+    CHECK(click(controller, luil::pointer_button::back, 250.0f, 200.0f, 250.0f, 200.0f).empty());
+    CHECK(message_of(click(controller, luil::pointer_button::forward, 250.0f, 200.0f, 250.0f, 200.0f)) == 3);
+    CHECK(click(controller, luil::pointer_button::back, 5.0f, 5.0f, 5.0f, 5.0f).empty());
 }
