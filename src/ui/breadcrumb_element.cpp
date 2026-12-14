@@ -184,7 +184,8 @@ namespace luil {
             if (current && config_.current_label.empty() == false)
                 name += u8" · " + config_.current_label;
             auto item { std::make_unique<breadcrumb_item>(breadcrumb_segment_id(config_.owner, segment.key), segment.label, std::move(name), config_.font_size, current, segment.glyph,
-                current ? config_.current_background : std::function<ui_color(const ui_color_palette&)> {}) };
+                current ? config_.current_background : std::function<ui_color(const ui_color_palette&)> {})
+            };
             if (current == false && config_.navigate != nullptr)
             {
                 item->set_cursor(ui_cursor::hand);

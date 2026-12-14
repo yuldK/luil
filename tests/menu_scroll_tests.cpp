@@ -300,7 +300,8 @@ TEST_CASE("An overflowing menu draws a thin position bar and clips separators", 
         // 막대가 없는 메뉴의 같은 자리는 바탕이다.
         const auto plain { make_tree(make_config(5), scale) };
         luil::testing::raster_frame plain_frame { static_cast<int>(220.0f * scale), static_cast<int>(luil::menu_element::height_for(make_config(5)) * scale),
-            luil::color_palette_for(luil::color_theme::dark), scale };
+            luil::color_palette_for(luil::color_theme::dark), scale
+        };
         plain_frame.draw(*plain, {});
         REQUIRE(plain_frame.pixel_at(x, static_cast<int>(10.0f * scale)) == plain_frame.pixel_at(x, static_cast<int>(30.0f * scale)));
     }

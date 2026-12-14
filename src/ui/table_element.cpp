@@ -545,7 +545,8 @@ namespace luil {
                 const float width { std::max(this->width(), min_width_) };
                 return { .role = access_role::handle,
                     .name = header_,
-                    .range = access_range { .minimum = min_width_, .maximum = std::max(width, table_access_max_width), .value = width } };
+                    .range = access_range { .minimum = min_width_, .maximum = std::max(width, table_access_max_width), .value = width }
+                };
             }
 
             [[nodiscard]] std::optional<std::vector<input_action>> access_actions(const access_request& request) const override
@@ -602,7 +603,8 @@ namespace luil {
                 , sort_ { column.sort }
                 , sort_glyph_ { table_sort_glyph(config.sort_glyphs, column.sort) }
                 , separator_ { config.header_separators == table_header_separators::all
-                    || (config.header_separators == table_header_separators::resizable_only && column.resizable && config.resize_column != nullptr) }
+                    || (config.header_separators == table_header_separators::resizable_only && column.resizable && config.resize_column != nullptr)
+                }
             {
                 set_tab_stop(false);
                 if (config.build_header != nullptr)
@@ -1263,7 +1265,8 @@ namespace luil {
         const float vertical_width { std::min(scroll_area_bar_width * scale, context.slot.width) };
         const float horizontal_full { std::min(scroll_area_bar_width * scale, rows_height) };
         const table_scrollbars bars { decide_table_scrollbars(
-            { vertical_bar_, horizontal_bar_ != nullptr, config_.horizontal_bar }, config_.columns, body_->content_height(), context.slot.width, context.slot.height, scale) };
+            { vertical_bar_, horizontal_bar_ != nullptr, config_.horizontal_bar }, config_.columns, body_->content_height(), context.slot.width, context.slot.height, scale)
+        };
         const bool vertical { bars.vertical };
         const bool horizontal { bars.horizontal };
         // 비율 열은 세로 막대를 뺀 가로 창 폭을 나눠 가진다.

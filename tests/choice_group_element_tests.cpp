@@ -218,7 +218,8 @@ TEST_CASE("A disabled choice cannot be pressed and keyboard navigation skips it"
         config.items[1].enabled = false;
         config.selected = u8"latte";
         const std::shared_ptr<const luil::ui_tree> tree { std::make_shared<const luil::ui_tree>(
-            luil::make_arranged_tree(std::make_unique<luil::choice_group_element>(std::move(config)), { 0.0f, 0.0f, 308.0f, 300.0f }, 1.0f)) };
+            luil::make_arranged_tree(std::make_unique<luil::choice_group_element>(std::move(config)), { 0.0f, 0.0f, 308.0f, 300.0f }, 1.0f))
+        };
         const luil::ui_element& mocha { *tree->find({ luil::ui_element_kind::choice, u8"mocha" }) };
         REQUIRE(mocha.enabled() == false);
         REQUIRE(mocha.focusable() == false);

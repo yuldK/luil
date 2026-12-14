@@ -224,7 +224,8 @@ TEST_CASE("A menu separator covers whole physical rows at every scale", "[ui][me
         const luil::ui_element* const b { tree->find({ luil::ui_element_kind::menu_item, u8"b" }) };
         REQUIRE(b != nullptr);
         luil::testing::raster_frame frame { static_cast<int>(std::ceil(220.0f * scale)), static_cast<int>(std::ceil(b->bounds().y + b->bounds().height)) + 2,
-            luil::color_palette_for(luil::color_theme::dark), scale };
+            luil::color_palette_for(luil::color_theme::dark), scale
+        };
         frame.draw(*tree, {});
         // 구분선 줄(논리 9)의 위 끝은 바탕이다. 그 줄 안에서 바탕과 다른 픽셀 줄을 센다.
         const int x { static_cast<int>(110.0f * scale) };

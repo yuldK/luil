@@ -165,7 +165,8 @@ TEST_CASE("A table body opens the cursor row's menu from the keyboard", "[ui][ta
     config.rows = make_config(u8"row-1");
     config.rows.owner = u8"grid";
     const std::shared_ptr<const luil::ui_tree> tree { std::make_shared<const luil::ui_tree>(
-        luil::make_arranged_tree(std::make_unique<luil::table_element>(std::move(config)), { 0.0f, 0.0f, 200.0f, 200.0f }, 1.0f)) };
+        luil::make_arranged_tree(std::make_unique<luil::table_element>(std::move(config)), { 0.0f, 0.0f, 200.0f, 200.0f }, 1.0f))
+    };
     luil::interaction_controller controller {};
     controller.set_tree(tree);
     static_cast<void>(controller.process(luil::key_pressed_event { .key = luil::key_code::tab, .time = at(1) }));

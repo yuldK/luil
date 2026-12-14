@@ -719,7 +719,8 @@ TEST_CASE("A weighted column follows the table width in the same arrange", "[ui]
             // 좁은 쪽은 비율 열을 고정 열로 세운다. 고정 폭도 차지한 폭이다.
             config.frozen_columns = width < 400.0f ? 1u : 0u;
             const std::shared_ptr<const luil::ui_tree> tree { std::make_shared<const luil::ui_tree>(
-                luil::make_arranged_tree(std::make_unique<luil::table_element>(std::move(config)), { 0.0f, 0.0f, width * scale, 300.0f * scale }, scale)) };
+                luil::make_arranged_tree(std::make_unique<luil::table_element>(std::move(config)), { 0.0f, 0.0f, width * scale, 300.0f * scale }, scale))
+            };
             // 스무 행이 넘쳐 세로 막대가 선다. 이름 열은 창(폭 - 16)에서 고정 열 160을 뺀 나머지다.
             const float name { width - luil::scroll_area_bar_width - 160.0f };
             const auto& table { static_cast<const luil::table_element&>(*tree->root()) };

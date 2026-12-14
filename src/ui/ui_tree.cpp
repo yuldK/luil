@@ -852,7 +852,8 @@ namespace luil {
         // 칸의 글이 있으면 그것이 이긴다 — 요소의 설명보다 좁은 자리의 설명이다. 상자는 칸의 자리에 붙는다.
         const ui_region* const region { interaction.tooltip_owner == ui_element_id {} && interaction.hovered_region.has_value() && interaction.hovered_region->tooltip.empty() == false
                 ? &*interaction.hovered_region
-                : nullptr };
+                : nullptr
+            };
         if (const tooltip_config* const config { hovered->tooltip_content() }; config != nullptr && region == nullptr)
         {
             // 입력 쪽(`hit_tooltip`·간격 건너기)과 같은 자리라야 보이는 링크와 눌리는 링크가 같다.

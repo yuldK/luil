@@ -241,7 +241,8 @@ namespace luil {
                     const SkFont font { make_text_font(context, { .size = context.metrics.body_font_size, .weight = context.metrics.font_weights.body_text }) };
                     const SkPaint foreground { solid_paint(enabled() == false ? context.palette.disabled_foreground
                             : entry_                                          ? context.palette.primary_foreground
-                                                                              : context.palette.secondary_foreground) };
+                            : context.palette.secondary_foreground)
+                        };
                     const float text_left { box.x + (8.0f + indent_) * scale };
                     if (const float text_width { box.x + box.width - 8.0f * scale - text_left }; text_width > 0.0f)
                         static_cast<void>(draw_text_within(context.canvas, label_, text_left, box.y + centered_text_baseline(font, box.height), text_width, font, foreground));
@@ -1004,7 +1005,8 @@ namespace luil {
         const virtual_list_item& item { model()[index] };
         const bool at_cursor { cursor_.has_value() && *cursor_ == index };
         auto row { std::make_unique<virtual_row_element>(virtual_list_row_id(config_.owner, item.key), id(), item.key, item.label, item.enabled, selected, at_cursor,
-            virtual_list_item_role(item, config_.row_role), selectable(item)) };
+            virtual_list_item_role(item, config_.row_role), selectable(item))
+        };
         row->set_hover_shape(config_.hover_shape);
         if (item.tooltip.empty() == false)
             row->set_tooltip(item.tooltip);
@@ -1342,7 +1344,8 @@ namespace luil {
     {
         const std::size_t left_out { excluded != nullptr ? excluded->size() : 0u };
         return { [excluded = std::move(excluded)](const std::u8string& key) { return excluded == nullptr || excluded->contains(key) == false; },
-            total > left_out ? total - left_out : 0u };
+            total > left_out ? total - left_out : 0u
+        };
     }
 
     std::optional<std::vector<input_action>> virtual_list_element::access_realize(const std::size_t index) const
