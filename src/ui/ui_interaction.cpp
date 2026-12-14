@@ -4850,6 +4850,61 @@ namespace luil {
         return std::vector<input_action> {};
     }
 
+    namespace {
+        // 새 tree에서 초점이 설 수 있는가 — 초점을 쥐고 있는 동안의 조건(`update_focus`)과 같다.
+        [[nodiscard]] bool focus_candidate(const ui_tree& tree, const ui_element_id& id)
+        {
+            const ui_element* const element { tree.find(id) };
+            return element != nullptr && element->focusable() && tree.visibly_contains(id) && tree.within_focus_trap(id);
+        }
+
+        // 옛 가지(`subtree`, 직전 tree의 것)에서 새 tree에 초점이 설 수 있는 첫 자리 또는 마지막 자리다 (pre-order).
+        void collect_focus_candidates(const ui_tree& tree, const ui_element& subtree, std::vector<ui_element_id>& found)
+        {
+            if (subtree.visible() == false)
+                return;
+            if (subtree.id() != ui_element_id {} && focus_candidate(tree, subtree.id()))
+                found.push_back(subtree.id());
+            for (const std::unique_ptr<ui_element>& child : subtree.children())
+                collect_focus_candidates(tree, *child, found);
+        }
+
+        // 사라진 초점의 가장 가까운 자리다 (`focus_removal::nearest`).
+        //  - 옛 자리의 부모부터 root까지 한 층씩 올라가며, 그 층에서 앞 형제(가까운 것부터, 가지의 마지막 자리),
+        //    뒤 형제(가까운 것부터, 가지의 첫 자리), 부모 자신 순으로 본다.
+        //  - 후보는 옛 tree의 id이고 판정은 새 tree에서 한다 — 같은 id가 새 tree에서 초점을 받을 수 있어야 한다.
+        [[nodiscard]] std::optional<ui_element_id> nearest_focusable(const ui_tree& now, const ui_tree& before, const ui_element_id& gone)
+        {
+            const std::vector<const ui_element*> path { before.ancestry_of(gone) };
+            for (std::size_t level { 0 }; level + 1 < path.size(); ++level)
+            {
+                const ui_element* const child { path[level] };
+                const ui_element* const parent { path[level + 1] };
+                const std::span<const std::unique_ptr<ui_element>> siblings { parent->children() };
+                std::size_t index { 0 };
+                while (index < siblings.size() && siblings[index].get() != child)
+                    ++index;
+                for (std::size_t back { index }; back > 0; --back)
+                {
+                    std::vector<ui_element_id> found {};
+                    collect_focus_candidates(now, *siblings[back - 1], found);
+                    if (found.empty() == false)
+                        return found.back();
+                }
+                for (std::size_t next { index + 1 }; next < siblings.size(); ++next)
+                {
+                    std::vector<ui_element_id> found {};
+                    collect_focus_candidates(now, *siblings[next], found);
+                    if (found.empty() == false)
+                        return found.front();
+                }
+                if (parent->id() != ui_element_id {} && focus_candidate(now, parent->id()))
+                    return parent->id();
+            }
+            return std::nullopt;
+        }
+    }
+
     void interaction_controller::update_focus()
     {
         // 초점은 누르거나 Tab으로 옮겨야 생기고, **자리가 자기를 이름 지을 때**도
@@ -4876,9 +4931,29 @@ namespace luil {
         {
             const ui_tree* const focused_tree { surface_tree(snapshot_.focused_surface) };
             const ui_element* const focused_element { focused_tree != nullptr ? focused_tree->find(snapshot_.focused) : nullptr };
-            if (focused_element == nullptr || focused_element->enabled() == false || focused_tree->visibly_contains(snapshot_.focused) == false
-                || focused_tree->within_focus_trap(snapshot_.focused) == false)
+            const bool trapped_out { focused_element != nullptr && focused_tree->within_focus_trap(snapshot_.focused) == false };
+            if (focused_element == nullptr || focused_element->enabled() == false || focused_tree->visibly_contains(snapshot_.focused) == false || trapped_out)
+            {
+                // 가까운 자리로 옮기는 선택이다 (`focus_removal::nearest`). 가둠 밖이 되어 거두는 초점은 옮기지 않는다 —
+                // scrim 뒤로 초점이 새지 않게 하는 규약이 앞선다.
+                std::optional<ui_element_id> successor {};
+                if (config_.focus_on_removal == focus_removal::nearest && trapped_out == false && focused_tree != nullptr)
+                {
+                    // 옛 자리는 그 표면의 직전 tree에서 읽는다 — 거기서는 초점이 서 있었으니 보이는 가지 위다.
+                    // 지금 tree는 숨긴 가지의 길을 답하지 않는다 (`ancestry_of`). 직전 tree가 없으면 지금 tree로 버틴다.
+                    const std::shared_ptr<const ui_tree> prior { prior_surface_tree(snapshot_.focused_surface) };
+                    const ui_tree& before { prior != nullptr ? *prior : *focused_tree };
+                    successor = nearest_focusable(*focused_tree, before, snapshot_.focused);
+                }
+                const std::u8string surface { snapshot_.focused_surface };
+                const bool visible { snapshot_.focus_visible };
                 clear_focus();
+                if (successor.has_value())
+                {
+                    set_keyboard_focus(surface, *successor, std::nullopt);
+                    snapshot_.focus_visible = visible;
+                }
+            }
         }
 
         // 가둠은 **활성 표면**의 것이다 — 사용자가 보고 있는 창의 가둠이 임자다.
@@ -4899,7 +4974,12 @@ namespace luil {
         //    터지지 않게 하는 유일한 근거다 (3.4).
         if (trap != nullptr)
         {
-            focus_return_ = trap->focus_return();
+            focus_return_.clear();
+            if (trap->focus_return() != ui_element_id {})
+            {
+                focus_return_.push_back(trap->focus_return());
+                focus_return_.insert(focus_return_.end(), trap->focus_return_fallbacks().begin(), trap->focus_return_fallbacks().end());
+            }
             focus_return_surface_ = active_surface_;
         }
 
@@ -4937,13 +5017,20 @@ namespace luil {
         //  - **적어 둔 표면이 지금 활성일 때만** 발화한다. 그 조건이 없으면 보조
         //    창으로 넘어간 순간 "활성 표면에 가둠이 없다"가 참이 되어, 아직 서
         //    있는 주 창 가둠의 되돌리기가 터진다 (active-surface-design.md).
-        if (trap == nullptr && focus_return_ != ui_element_id {} && focus_return_surface_ == active_surface_)
+        //  - 첫 자리를 쓸 수 없으면 대체 자리(`focus_return_fallbacks`)를 앞에서부터 본다.
+        if (trap == nullptr && focus_return_.empty() == false && focus_return_surface_ == active_surface_)
         {
-            const ui_element_id target { std::exchange(focus_return_, ui_element_id {}) };
+            const std::vector<ui_element_id> targets { std::exchange(focus_return_, {}) };
             focus_return_surface_.clear();
-            const ui_element* const element { active_tree != nullptr ? active_tree->find(target) : nullptr };
-            if (element != nullptr && element->focusable())
-                set_keyboard_focus(active_surface_, target, std::nullopt);
+            for (const ui_element_id& target : targets)
+            {
+                const ui_element* const element { active_tree != nullptr ? active_tree->find(target) : nullptr };
+                if (element != nullptr && element->focusable() && active_tree->visibly_contains(target))
+                {
+                    set_keyboard_focus(active_surface_, target, std::nullopt);
+                    break;
+                }
+            }
         }
 
         // 메뉴 막대가 선 동안은 플랫폼이 글자 키를 키로 보낸다 (`menu_keys`). 막대 상태는 tree로 오므로 여기서 센다 —

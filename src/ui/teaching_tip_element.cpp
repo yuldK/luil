@@ -576,6 +576,7 @@ namespace luil {
                 entry = close_id(config_.owner);
             set_focus_entry(std::move(entry));
             set_focus_return(config_.focus_return);
+            set_focus_return_fallbacks(config_.focus_return_fallbacks);
 
             // 덮개는 투명하다. 누름과 휠을 흡수해 대상을 눌러도 대상은 눌리지 않는다.
             //  - panel의 빈 선택자는 `surface_background`라 알파 0인 색을 고른다.

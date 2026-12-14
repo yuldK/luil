@@ -99,7 +99,7 @@ modal.surface = surface;
 
 Dialog가 나타날 때 바깥 element가 초점을 갖고 있으면 controller가 그 초점을 거둔다. `focus_entry`가 있으면 지정한 내부 element에 자동 진입하고, 없으면 초점 없이 기다렸다가 첫 Tab에서 내부 순회를 시작한다.
 
-`focus_return`은 host가 사라진 뒤 복귀할 바깥 element다. 진입과 복귀의 자세한 수명은 [focus-entry-design.md](focus-entry-design.md)를 따른다.
+`focus_return`은 host가 사라진 뒤 복귀할 바깥 element다. 그 element가 그 사이에 꺼지거나 사라질 수 있으면 `focus_return_fallbacks`에 차례로 볼 대체 자리를 둔다. 진입과 복귀의 자세한 수명은 [focus-entry-design.md](focus-entry-design.md)를 따른다.
 
 여러 modal이 겹치면 그리기 순서에서 가장 뒤의 보이는 trap이 유효하다. 위에 그린 dialog가 keyboard를 갖는다.
 

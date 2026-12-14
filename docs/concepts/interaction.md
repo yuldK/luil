@@ -63,7 +63,7 @@ input 스레드의 [`interaction_controller`](../../include/luil/ui/ui_interacti
 
 Tab의 기본 순서는 보이는 tree의 그리기 순서이며 `order_focus()`로 조정한다. `tab_stop`이 false인 element는 순회에서 제외한다. focus group은 Tab에서 한 자리로 접히고 내부 화살표는 초점만 이동한다. 텍스트 caret과 값 조절이 group보다 먼저 키를 처리한다. group의 문자 탐색은 이벤트 시각과 `typeahead_reset_time`으로 연속 질의를 묶는다.
 
-`set_focus_trap()`은 같은 표면의 초점을 trap 안으로 제한하고, 포인터 차단은 scrim의 `hit_opaque`가 맡는다. `focus_entry`를 지정하면 trap 진입 시 초점을 세울 수 있고, 유효하지 않은 entry는 trap의 첫 초점 자리로 물러선다. `focus_return`은 trap이 사라졌을 때 되돌릴 id다. tree 갱신에 따른 진입과 복귀는 활성 표면을 기준으로 판정한다.
+`set_focus_trap()`은 같은 표면의 초점을 trap 안으로 제한하고, 포인터 차단은 scrim의 `hit_opaque`가 맡는다. `focus_entry`를 지정하면 trap 진입 시 초점을 세울 수 있고, 유효하지 않은 entry는 trap의 첫 초점 자리로 물러선다. `focus_return`은 trap이 사라졌을 때 되돌릴 id이고, `focus_return_fallbacks`는 그 자리를 쓸 수 없을 때 차례로 볼 대체 자리다. 초점을 쥔 요소가 사라질 때 초점을 거두는 대신 가까운 자리로 옮기려면 `interaction_config::focus_on_removal`을 `focus_removal::nearest`로 둔다. tree 갱신에 따른 진입과 복귀는 활성 표면을 기준으로 판정한다.
 
 상태 기계는 이벤트 timestamp를 사용한다. 새 tree를 받으면 마지막 포인터 좌표로 hover를 재판정하며, 표면이 사라지면 그곳에서 시작한 press·drag를 거둔다. input 큐의 sequence가 건너뛰면 유실된 뗌 이벤트에 대비해 `cancel_dropped_gestures()`로 진행 중인 몸짓과 터치 접촉을 취소한다. 끝을 듣는 손잡이(`pointer_drag_target::on_release`)와 넘겨받은 컨테이너에는 끝을 알리고, 그 액션은 pump가 앱에 보낸다.
 

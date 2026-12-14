@@ -67,6 +67,24 @@ Controller는 유효한 trap이 있는 동안 그 trap의 `focus_return`과 활�
 
 대상이 현재 tree에서 `focusable()`이면 초점을 두고 `focus_visible`을 켠다. 대상이 없거나 비활성이면 복귀하지 않는다. 저장된 return 값은 성공 여부와 관계없이 한 번 소비한다.
 
+### 대체 자리
+
+dialog가 떠 있는 동안 그 dialog가 연 단추가 꺼지거나 사라질 수 있다 (삭제 확인 뒤 선택이 비어 "삭제"가 꺼진다). `focus_return_fallbacks`(`ui_element::set_focus_return_fallbacks`, 그리고 `modal_host_config`·`sheet_host_config`·`teaching_tip_config`·`message_box_config`의 같은 이름 필드)는 그때 차례로 볼 대체 자리다.
+
+- Controller는 `focus_return` 다음에 대체 목록을 이어 한 목록으로 저장한다. 앞에서부터 현재 tree에서 `focusable()`이고 보이는 첫 자리에 초점을 둔다. 테는 첫 자리 복귀와 같이 켠다.
+- 모두 쓸 수 없으면 지금처럼 초점 없음이다. 목록은 한 번 소비한다.
+- `focus_return`이 비어 있으면 대체 목록도 쓰지 않는다 — "돌려보내지 않는다"는 뜻이 앞선다.
+
+## 사라진 초점의 가까운 자리
+
+초점을 쥔 요소가 tree에서 빠지거나, 숨거나, 꺼지면 controller는 기본으로 초점을 거둔다 (`focus_removal::clear`). 화면 밖 지시 없이 툴바 단추가 사라지는 앱에서는 다음 Tab이 처음부터 시작해 키보드 사용자가 자리를 잃는다. `interaction_config::focus_on_removal = focus_removal::nearest`는 그때 옛 자리에서 가장 가까운 초점 자리로 옮긴다.
+
+- 옛 자리는 그 표면의 **직전 tree**에서 읽는다. 거기서는 초점이 서 있었으니 보이는 가지 위이고, 지금 tree는 숨긴 가지의 길(`ancestry_of`)을 답하지 않는다.
+- 부모부터 root까지 한 층씩 올라가며 앞 형제(가까운 것부터, 그 가지의 마지막 자리), 뒤 형제(가까운 것부터, 그 가지의 첫 자리), 부모 자신 순으로 본다. Shift+Tab 한 번이 닿을 자리를 먼저 고르는 순서다.
+- 후보는 같은 id가 새 tree에서 `focusable()`이고, 보이며, 가둠 안이어야 한다. 새로 생긴 요소는 후보가 아니다.
+- 가둠이 서서 밖이 된 초점은 옮기지 않고 거둔다. scrim 뒤로 초점이 새지 않는 규약이 앞서고, 가둠의 진입(`focus_entry`)이 그 뒤를 맡는다.
+- 초점 테(`focus_visible`)는 직전 상태를 그대로 둔다. 누름으로 잡은 초점은 옮겨도 테가 없다.
+
 ## 중첩 trap과 여러 표면
 
 여러 trap이 보이면 그리기 순서에서 마지막 trap이 유효하다. 안쪽 dialog가 사라지면 바깥 trap이 다시 유효해지고 바깥 trap의 `focus_entry`가 적용된다. 최종 trap이 사라졌을 때 그 trap이 제공한 바깥 return 지점으로 복귀한다.
@@ -85,4 +103,4 @@ Controller는 유효한 trap이 있는 동안 그 trap의 `focus_return`과 활�
 
 ## 검증 지침
 
-[ui_interaction_tests.cpp](../tests/ui_interaction_tests.cpp)에서 진입점 성공, fallback, 빈 진입점, 사용자 선점, 숨김·비활성화, 중첩 trap, 복귀 성공과 실패, 여러 표면을 검증한다. [modal_host_element_tests.cpp](../tests/modal_host_element_tests.cpp)는 host의 trap, entry, return 속성을 확인한다.
+[focus_fallback_tests.cpp](../tests/focus_fallback_tests.cpp)는 대체 자리의 순서·모두 실패·빈 목록과 `focus_removal::nearest`의 앞 형제·뒤 형제·한 층 위·숨김과 비활성·가둠 밖·테 보존을 검증한다. [ui_interaction_tests.cpp](../tests/ui_interaction_tests.cpp)에서 진입점 성공, fallback, 빈 진입점, 사용자 선점, 숨김·비활성화, 중첩 trap, 복귀 성공과 실패, 여러 표면을 검증한다. [modal_host_element_tests.cpp](../tests/modal_host_element_tests.cpp)는 host의 trap, entry, return 속성을 확인한다.
