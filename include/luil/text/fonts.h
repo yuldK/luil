@@ -31,6 +31,16 @@ namespace luil {
     // 앱이 이미 쥔 SkTypeface·SkFont 객체는 바뀌지 않는다.
     void set_ui_typeface_families(std::vector<std::u8string> families);
 
+    // 고른 글꼴에 없는 글자(한글·한자·이모지)를 그릴 대체 가족을 앞에서부터 정한다.
+    // 그 글자를 담은 첫 가족이 답이고, 모두 없으면 지금처럼 시스템이 고른다 (사용자 언어의 자형).
+    //  - 한 화면의 한글이 PC마다 다른 대체 글꼴로 나오지 않게 앱이 실어 온 글꼴(`register_font_family`)이나
+    //    설치된 가족을 고정하는 자리다. 앱 가족이 같은 이름의 설치된 가족보다 앞선다.
+    //  - 굵기·기울임은 요청대로 가족 안에서 가장 가까운 face를 고른다 — 굵은 글 속 한글도 같은 가족의 굵은 face다.
+    //  - 빈 목록이면 지금과 같다. 같은 목록이면 아무 일도 하지 않는다. 바꾸면 글꼴 cache와 글 배치 cache를 비워
+    //    다음 배치부터 새 순서로 재고 그린다 — 폭과 caret이 그린 글과 맞는다.
+    //  - 빈 이름이나 NUL이 든 이름은 버린다.
+    void set_ui_fallback_families(std::vector<std::u8string> families);
+
     // 파일·바이트로 읽은 face 여럿을 OS에 설치하지 않고 한 가족 이름으로 등록한다.
     // 등록한 이름은 설치된 가족처럼 쓰인다 — 기본 UI 글꼴 목록, 설정의 글꼴 가족(`font_settings`), 설치 목록
     // (`installed_font_families`)에 나오고, 굵기·기울임(`font_weight`·`font_slant`)을 요청하면 가족 안에서 가장 가까운
