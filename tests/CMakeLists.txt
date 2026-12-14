@@ -126,6 +126,7 @@ add_executable(luil_core_tests
     text_edit_tests.cpp
     markdown_element_tests.cpp
     tooltip_tests.cpp
+    tooltip_passthrough_tests.cpp
     toast_element_tests.cpp
     touch_input_tests.cpp
     transition_tests.cpp
