@@ -263,6 +263,7 @@ namespace luil {
                 , place_ { place }
                 , style_override_ { bar.style }
                 , gaps_ { bar.preview.has_value() == false && (bar.move != nullptr || bar.receive != nullptr) }
+                , badge_placement_ { bar.badge_placement }
             {
                 // 견본은 그림만 남는다. 동작·끌기·놓기·닫기 단추를 하나도 세우지 않고 접근 tree에서도 접힌다.
                 if (bar.preview.has_value())
@@ -417,6 +418,26 @@ namespace luil {
                     button->set_action(ui_trigger::middle_click, std::move(close_now));
                 close_ = button.get();
                 add_child(std::move(button));
+            }
+
+            // 내용이 원하는 탭 폭이다 (논리 픽셀, `tab_width_mode::fit_content`). 그리기의 자리 규칙과 같은 식이다:
+            // 여백 + 아이콘 칸 + 이름 + 배지와 간격 + 닫기 자리(없으면 여백).
+            //  - 이름은 두 굵기(보통·고른 탭) 중 넓은 쪽이다. 스타일은 막대가 이 배치에서 고른 것이다.
+            [[nodiscard]] float natural_width(const measure_context& context, const tab_bar_style& style) const
+            {
+                const ui_metrics& metrics { context.style_metrics() };
+                const bool indicator_corner { item_.indicator.has_value() && style.indicator_placement == tab_indicator_placement::icon_corner };
+                const bool indicator_close { item_.indicator.has_value() && style.indicator_placement == tab_indicator_placement::close_slot };
+                float width { tab_padding };
+                if (item_.icon != 0 || indicator_corner)
+                    width += tab_icon_advance;
+                const float regular { context.text_width(item_.label, metrics.body_font_size, { metrics.font_weights.body_text }) };
+                const float bold { context.text_width(item_.label, metrics.body_font_size, { metrics.font_weights.selected_tab }) };
+                width += std::ceil(std::max(regular, bold));
+                if (item_.badge.has_value())
+                    width += badge_width(context) + tab_badge_gap;
+                width += (close_ != nullptr || preview_closable_ || indicator_close) ? tab_close_reserved : tab_padding;
+                return width;
             }
 
             void arrange(const arrange_context& context) override
@@ -651,13 +672,23 @@ namespace luil {
                 // 닫기 단추 자리와 겹치지 않게 오른쪽을 비운다. 단추가 숨어도 자리는 지킨다 — 이름이 들썩이지 않는다.
                 const float reserved { (has_close_slot() ? tab_close_reserved : tab_padding) * scale };
                 float text_right { box.x + box.width - reserved };
+                const SkFont label_font { make_text_font(context, { .size = context.metrics.body_font_size, .weight = selected ? context.metrics.font_weights.selected_tab : context.metrics.font_weights.body_text }) };
                 // 배지가 이름보다 먼저 자리를 갖는다 — 잘린 개수는 틀린 개수로 읽힌다.
+                //  - 이름 뒤에 붙이면 배지의 오른쪽 끝은 이름 끝 + 간격 + 배지 폭이다. 자리가 모자라면 끝에 붙인 것과 같다.
                 if (item_.badge.has_value() && text_right > text_left)
-                    text_right = draw_badge(context, text_left, text_right, box, scale) - tab_badge_gap * scale;
+                {
+                    float badge_right { text_right };
+                    if (badge_placement_ == tab_badge_placement::after_label)
+                    {
+                        const float label { item_.label.empty() ? 0.0f : measure_text(item_.label, label_font) + tab_badge_gap * scale };
+                        badge_right = std::min(text_right, text_left + label + badge_width(context, scale));
+                    }
+                    text_right = draw_badge(context, text_left, badge_right, box, scale) - tab_badge_gap * scale;
+                }
                 const float text_width { text_right - text_left };
                 if (text_width > 0.0f)
                 {
-                    const SkFont font { make_text_font(context, { .size = context.metrics.body_font_size, .weight = selected ? context.metrics.font_weights.selected_tab : context.metrics.font_weights.body_text }) };
+                    const SkFont& font { label_font };
                     SkPaint foreground { solid_paint(context.palette.primary_foreground) };
                     if (selected == false)
                         foreground.setAlphaf(0.75f);
@@ -750,6 +781,34 @@ namespace luil {
                 return label;
             }
 
+            // 배지가 그리는 폭이다. 점이면 지름, 알약이면 알약 폭이다.
+            [[nodiscard]] bool badge_is_dot() const noexcept
+            {
+                const tab_badge& badge { *item_.badge };
+                const char32_t glyph { badge_element::shows_glyph(badge.tone) ? char32_t { 0 } : badge.glyph };
+                return badge.text.empty() && glyph == 0 && badge_element::shows_glyph(badge.tone) == false;
+            }
+
+            // 물리 픽셀이다 (그리기).
+            [[nodiscard]] float badge_width(const draw_context& context, const float scale) const
+            {
+                if (badge_is_dot())
+                    return 2.0f * tab_badge_dot_radius * scale;
+                const tab_badge& badge { *item_.badge };
+                return badge_pill_width(context, badge.text, badge.tone, tab_badge_font_size, badge_element::shows_glyph(badge.tone) ? char32_t { 0 } : badge.glyph);
+            }
+
+            // 논리 픽셀이다 (배치). 알약의 글은 그리기와 같은 UI 글꼴·크기로 잰다.
+            [[nodiscard]] float badge_width(const measure_context& context) const
+            {
+                if (badge_is_dot())
+                    return 2.0f * tab_badge_dot_radius;
+                const tab_badge& badge { *item_.badge };
+                const bool glyph { badge_element::shows_glyph(badge.tone) == false && badge.glyph != 0 };
+                const float text { std::ceil(context.text_width(badge.text, tab_badge_font_size)) };
+                return badge_pill_width_for(text, badge.text.empty() == false, badge.tone, tab_badge_font_size, glyph);
+            }
+
             // 배지를 `right`에 붙여 그리고, 그 왼쪽 끝을 답한다 (물리 픽셀).
             //  - `left`보다 왼쪽으로는 나가지 않는다. 그만큼도 없으면 배지가 잘린다.
             [[nodiscard]] float draw_badge(draw_context& context, const float left, const float right, const rect_f& box, const float scale) const
@@ -775,6 +834,7 @@ namespace luil {
             tab_bar_style style_ {};
             // 앞·뒤 틈으로 받는다 (`tab_bar_config::move`·`receive`).
             bool gaps_ { false };
+            tab_badge_placement badge_placement_ { tab_badge_placement::end };
             // 견본이면 고정한 상태다.
             std::optional<pinned_state> pinned_ {};
             // 견본의 닫을 수 있는 탭이다 (단추 element 없이 그림만 그린다).
@@ -782,7 +842,8 @@ namespace luil {
             ui_element* close_ { nullptr };
         };
 
-        // 탭을 같은 폭으로 늘어놓는 레인이다. 폭은 막대가 배치 직전에 정한다 (`min_tab_width`로 줄 수 있다).
+        // 탭을 늘어놓는 레인이다. 폭은 막대가 배치 직전에 탭마다 정한다 (`min_tab_width`로 줄 수 있고, `fit_content`면
+        // 탭마다 다르다).
         class tab_lane_element final : public ui_element
         {
         public:
@@ -796,20 +857,23 @@ namespace luil {
                 add_child(std::move(tab));
             }
 
-            void set_tab_width(const float width) noexcept
+            void set_tab_widths(std::vector<float> widths) noexcept
             {
-                tab_width_ = width;
+                tab_widths_ = std::move(widths);
             }
 
             void arrange(const arrange_context& context) override
             {
                 set_bounds(context.slot);
-                const float width { tab_width_ * positive_scale(context.scale) };
+                const float scale { positive_scale(context.scale) };
                 float x { context.slot.x };
+                std::size_t index { 0 };
                 for (const std::unique_ptr<ui_element>& child : children())
                 {
+                    const float width { (index < tab_widths_.size() ? tab_widths_[index] : 0.0f) * scale };
                     child->arrange(context.for_child({ x, context.slot.y, width, context.slot.height }));
                     x += width;
+                    ++index;
                 }
             }
 
@@ -819,8 +883,102 @@ namespace luil {
             }
 
         private:
-            float tab_width_ { 0.0f };
+            std::vector<float> tab_widths_ {};
         };
+
+        // `fit_content`의 탭 폭과 넘침이다 (논리 픽셀).
+        struct fit_content_plan
+        {
+            std::vector<float> widths {};
+            bool overflowing { false };
+        };
+
+        // 탭마다 내용의 폭을 `min_tab_width`·상한 사이로 다듬고, 모자라면 `min_tab_width`까지의 여유에 비례해 줄인다.
+        //  - `available`은 꼬리를 뗀 막대 폭이다. 다 줄여도 넘치면(꼬리까지 더해 `total`을 넘으면) 넘침이고 탭은 줄인 폭이다.
+        [[nodiscard]] fit_content_plan plan_fit_content(const ui_element& lane, const tab_bar_config& config, const tab_bar_style& style, const measure_context& context,
+            const float available, const float trailing, const float total)
+        {
+            const float upper { config.max_tab_width > 0.0f ? config.max_tab_width : config.tab_width };
+            const float lower { std::max(0.0f, config.min_tab_width) };
+            fit_content_plan plan {};
+            std::vector<float> floors {};
+            float wanted { 0.0f };
+            float smallest { 0.0f };
+            for (const std::unique_ptr<ui_element>& child : lane.children())
+            {
+                const float natural { static_cast<const tab_element&>(*child).natural_width(context, style) };
+                float width { upper > 0.0f ? std::min(natural, upper) : natural };
+                width = std::max(width, lower);
+                const float floor { lower > 0.0f ? std::min(width, lower) : width };
+                plan.widths.push_back(width);
+                floors.push_back(floor);
+                wanted += width;
+                smallest += floor;
+            }
+            plan.overflowing = smallest + trailing > total;
+            if (plan.overflowing)
+            {
+                plan.widths = std::move(floors);
+                return plan;
+            }
+            // 모자란 만큼을 여유에 비례해 나눠 낸다.
+            const float deficit { wanted - available };
+            const float slack { wanted - smallest };
+            if (deficit > 0.0f && slack > 0.0f)
+            {
+                const float ratio { std::min(1.0f, deficit / slack) };
+                for (std::size_t index { 0 }; index < plan.widths.size(); ++index)
+                    plan.widths[index] -= (plan.widths[index] - floors[index]) * ratio;
+            }
+            return plan;
+        }
+
+        // 탭마다 폭이 다를 때 한 탭씩 넘기는 스크롤 값이다 (`tab_step_offset`과 같은 규칙을 탭 경계로 푼다).
+        [[nodiscard]] float tab_step_offset_by_widths(const float offset, const std::vector<float>& widths, const float viewport, const float maximum, const int steps) noexcept
+        {
+            const float upper { std::max(0.0f, maximum) };
+            float target { std::clamp(offset, 0.0f, upper) };
+            if (widths.empty() || steps == 0)
+                return target;
+            constexpr float epsilon { 0.5f };
+            const int count { steps > 0 ? steps : -steps };
+            for (int step = 0; step < count; ++step)
+            {
+                float next { target };
+                if (steps > 0)
+                {
+                    // 오른쪽 끝에 걸쳤거나 그 바로 뒤의 탭의 오른쪽 경계가 띠 끝에 오는 자리다.
+                    float left { 0.0f };
+                    for (const float width : widths)
+                    {
+                        const float right { left + width };
+                        if (right > target + viewport + epsilon)
+                        {
+                            next = std::min(upper, std::max(target, right - viewport));
+                            break;
+                        }
+                        left = right;
+                    }
+                }
+                else
+                {
+                    // 왼쪽 끝에 걸쳤거나 그 바로 앞의 탭의 왼쪽 경계가 띠 처음에 오는 자리다.
+                    float left { 0.0f };
+                    float found { 0.0f };
+                    for (const float width : widths)
+                    {
+                        if (left < target - epsilon)
+                            found = left;
+                        left += width;
+                    }
+                    next = std::max(0.0f, std::min(target, found));
+                }
+                if (next == target)
+                    break;
+                target = next;
+            }
+            return target;
+        }
 
         // 막대 끝의 단추(넘침 메뉴·앞·뒤)가 함께 쓰는 바탕이다.
         // 아래로 지나가는 탭을 가리도록 막대 바탕으로 불투명하게 칠하고, 막대 바닥의 경계선을 그 밑에서도 잇는다.
@@ -1114,6 +1272,8 @@ namespace luil {
 
     float tab_bar_element::step_delta(const int steps) const noexcept
     {
+        if (config_.width_mode == tab_width_mode::fit_content)
+            return tab_step_offset_by_widths(config_.scroll_offset, tab_widths_, viewport_, maximum_scroll_, steps) - config_.scroll_offset;
         return tab_step_offset(config_.scroll_offset, tab_width_, viewport_, maximum_scroll_, steps) - config_.scroll_offset;
     }
 
@@ -1129,10 +1289,25 @@ namespace luil {
         // 다 들어가지 않으면 먼저 탭을 같은 폭으로 줄이고, 최소 폭으로도 넘칠 때만 넘침이다.
         //  - 판정은 단추 폭을 떼기 **전**의 slot 폭으로 한다. 뗀 뒤에 재면
         //    "버튼이 있어서 넘친다"가 되어 자기참조다.
-        const float smallest { fitted_tab_width(count, config_.tab_width, config_.min_tab_width, 0.0f) };
-        overflowing_ = static_cast<float>(count) * smallest * scale + trailing_width > total;
-        tab_width_ = overflowing_ ? smallest : fitted_tab_width(count, config_.tab_width, config_.min_tab_width, (total - trailing_width) / scale);
-        const float lane_width { static_cast<float>(count) * tab_width_ * scale };
+        float content { 0.0f };
+        if (config_.width_mode == tab_width_mode::fit_content)
+        {
+            fit_content_plan plan { plan_fit_content(*lane_, config_, style_, context.measure(), (total - trailing_width) / scale, trailing_width / scale, total / scale) };
+            overflowing_ = plan.overflowing;
+            tab_widths_ = std::move(plan.widths);
+            tab_width_ = tab_widths_.empty() ? 0.0f : *std::max_element(tab_widths_.begin(), tab_widths_.end());
+            for (const float width : tab_widths_)
+                content += width;
+        }
+        else
+        {
+            const float smallest { fitted_tab_width(count, config_.tab_width, config_.min_tab_width, 0.0f) };
+            overflowing_ = static_cast<float>(count) * smallest * scale + trailing_width > total;
+            tab_width_ = overflowing_ ? smallest : fitted_tab_width(count, config_.tab_width, config_.min_tab_width, (total - trailing_width) / scale);
+            tab_widths_.assign(count, tab_width_);
+            content = static_cast<float>(count) * tab_width_;
+        }
+        const float lane_width { content * scale };
 
         // 넘칠 때만 끝의 단추들이 자리를 가져간다: [앞] 띠 [뒤] [넘침 메뉴] [꼬리].
         float left { context.slot.x };
@@ -1166,8 +1341,8 @@ namespace luil {
 
         // 남는 자리를 띠가 통째로 받는다. 흘리기·잘라내기·다듬기는 그 안에서 끝난다.
         //  - 레인이 실제로 좁아지므로 **마지막 탭이 버튼 밑을 지나지 않는다.**
-        static_cast<tab_lane_element*>(lane_)->set_tab_width(tab_width_);
-        strip_->set_content_width(static_cast<float>(count) * tab_width_);
+        static_cast<tab_lane_element*>(lane_)->set_tab_widths(tab_widths_);
+        strip_->set_content_width(content);
         strip_->arrange(context.for_child({ left, context.slot.y, std::max(0.0f, right - left), context.slot.height }));
         viewport_ = std::max(0.0f, right - left) / scale;
         // 다듬은 값을 그대로 물려받아 앱이 같은 값을 상태에 되돌릴 수 있게 한다.

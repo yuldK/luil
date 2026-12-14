@@ -119,6 +119,7 @@ add_executable(luil_core_tests
     surface_invalidate_tests.cpp
     tab_bar_element_tests.cpp
     tab_bar_style_tests.cpp
+    tab_fit_content_tests.cpp
     taskbar_sync_tests.cpp
     tray_sync_tests.cpp
     hotkey_sync_tests.cpp
