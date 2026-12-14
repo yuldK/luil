@@ -318,6 +318,17 @@ namespace luil {
         //    대신 코드 측정기를 쓴다. 문맥에 넣은 측정기(test)는 글꼴보다 앞선다.
         //  - 문맥에 코드 글꼴이 없으면 UI 글꼴이다. 가린 칸(`secret`)의 점도 같은 글꼴이다.
         text_layout_face face { text_layout_face::ui };
+        // 글 오른쪽, 지우기·스핀 단추 앞에 흐린 색으로 그리는 꼬리 글이다 (단위 "MB", 안내 "Enter", 글자 수).
+        //  - 글이 보이는 안쪽 폭이 그만큼 줄고, 그리기·caret·누른 자리·IME 질의가 같은 폭을 쓴다.
+        //  - 칸 폭을 정할 때는 `trailing_width_for(config, context)`가 이 글의 폭까지 더한다.
+        //  - 값이 아니라 칸의 표식이라 보조 기술의 값에 들지 않는다.
+        std::u8string trailing_text {};
+        // "저장할 수 있지만 확인이 필요하다"는 경고 상태다. 테두리를 경고색으로 그린다.
+        //  - 오류(`invalid`·`error`·`accessible_error`)와 함께면 오류가 이긴다 — 테두리도 아래 줄도 오류의 것이다.
+        bool warning { false };
+        // 칸 아래 줄에 경고 글리프와 함께 그리는 경고 글이다. 비어 있지 않으면 `warning`으로도 본다.
+        //  - 오류 줄과 같은 자리·높이다 (`error_height_for`). 보조 기술에는 도움말(`help`)로 읽힌다.
+        std::u8string warning_text {};
     };
 
     // 앞 글리프와 지우기 버튼의 크기, 그리고 글과의 간격이다 (논리 픽셀).
@@ -356,11 +367,15 @@ namespace luil {
         //  - `constexpr`이 아닌 이유는 설정이 `std::function`을 담아 상수 평가
         //    안에서 지을 수 없어서다.
         [[nodiscard]] static float leading_width_for(const text_input_config& config) noexcept;
+        //  - 한 인자 판은 단추 몫만이다. 꼬리 글(`trailing_text`)의 폭은 글을 재는 문맥이 있는 두 인자 판이 더한다.
         [[nodiscard]] static float trailing_width_for(const text_input_config& config) noexcept;
-        // 칸 아래 오류 줄의 높이다 (논리 픽셀). 오류 글이 없으면 0이다.
+        [[nodiscard]] static float trailing_width_for(const text_input_config& config, const measure_context& context);
+        // 칸 아래 줄의 높이다 (논리 픽셀). 오류 글이 없고 보이는 경고 글도 없으면 0이다.
         [[nodiscard]] static float error_height_for(const text_input_config& config) noexcept;
         // 오류 상태다 (`invalid`이거나 오류 글이 있다).
         [[nodiscard]] bool invalid() const noexcept;
+        // 경고 상태다 (`warning`이거나 경고 글이 있고, 오류가 아니다).
+        [[nodiscard]] bool warned() const noexcept;
 
         void arrange(const arrange_context& context) override;
         void draw(draw_context& context, const interaction_snapshot& interaction) const override;
@@ -413,6 +428,8 @@ namespace luil {
         std::u8string masked_ {};
         // 지우기 액션이 없으면 nullptr다.
         ui_element* clear_ { nullptr };
+        // 꼬리 글과 그 앞 간격의 폭이다 (논리 픽셀). arrange가 잰다.
+        float trailing_text_width_ { 0.0f };
         // 스핀 단추가 없으면 nullptr다.
         ui_element* increase_ { nullptr };
         ui_element* decrease_ { nullptr };

@@ -71,6 +71,18 @@
   - 스택은 장마다 그 높이를 재서 쌓는다. 만료 흐림은 몸통 상자를 쓰므로 같은 높이다.
   - 글리프·글 덩어리·동작 단추는 토스트의 세로 가운데에 선다.
 
+## 입력 칸의 꼬리 글과 경고 상태
+
+- `text_input_config::trailing_text`: 글 오른쪽, 지우기·스핀 단추 앞에 흐린 색(`secondary_foreground`, 비활성이면 `disabled_foreground`)으로 그리는 꼬리 글이다(단위 "MB", 안내 "Enter").
+  - 폭은 배치에서 UI 글꼴 11로 재고 간격 5를 더한다. 글이 보이는 안쪽 폭(`inner_width`)이 그만큼 줄고 그리기·caret·스크롤·누른 자리(`offset_at`)·IME 구간(`text_span_bounds`)·링크 자리가 모두 그 폭을 쓴다.
+  - 칸 폭을 정하는 쪽은 `trailing_width_for(config, context)`를 쓴다. 한 인자 판은 측정 문맥이 없어 지금처럼 단추 몫만이다 — 기존 호출이 그대로 맞는다.
+  - 값이 아니라 칸의 표식이라 보조 기술의 값에 들지 않는다. 코드 글꼴 칸에서도 UI 글꼴이다.
+- `text_input_config::warning`·`warning_text`: 경고 상태다. 경고 글이 있으면 `warning`으로도 본다(오류 글과 같은 규칙).
+  - 테두리가 `warning_accent`다. 초점을 받으면 오류처럼 두께만 2로 늘린다.
+  - 경고 글은 오류 줄과 같은 자리(`error_height_for`, 16)에 경고 글리프(`warning_accent`)를 앞세워 보조 글자색으로 그린다. 노란 계열 경고색은 밝은 바탕의 글로 읽히지 않아서다.
+  - 보조 기술에는 도움말(`help`)로 읽힌다. 바뀌면 platform이 알린다.
+  - 오류(`invalid`·`error`·`accessible_error`)와 함께면 오류가 이긴다 — 테두리, 아래 줄, 도움말 모두 경고를 쓰지 않는다(`warned()`가 거짓).
+
 ## 확인
 
 - `tests/caption_glyph_segment_padding_tests.cpp`: 캡션 글리프가 접근 이름에 들지 않는지, 칸 여백이 맞춤 폭과 배치를 정하는지(0은 값, 음수·NaN은 기본).
@@ -78,4 +90,5 @@
 - `tests/code_face_native_tests.cpp`(Windows test 묶음): 배율 1·1.5·2에서 한글·영문·기호가 섞인 코드 label이 잰 폭에서 줄지 않고 3 좁으면 주는지(잰 폭 = 그린 폭), 코드 글꼴 폭이 고정폭인지, 코드 입력 칸의 누른 자리와 IME 구간이 코드 글꼴 폭인지.
 - `tests/small_control_tests.cpp`: 글자 단추의 글자 크기·아이콘 크기·여백·최소 폭·꼬리 글이 맞춤 폭에 들어가는지와 꼬리 글이 접근 이름에 없는지, 체크 상자 크기 12가 표시 폭과 그림을 정하는지, 모서리 0은 각지고 기본·큰 값은 둥근지, 칩의 앞 글리프·견본 폭이 켜고 끈 상태에서 같은지와 견본 자리, 범주 색이 중립 배지에만 입혀지는지.
 - `tests/toast_layout_tests.cpp`: 가운데 모서리 스택의 자리(배율 1·1.5, 최대 개수·margin·간격), 단추 폭 설정과 기본값·라벨 맞춤 폭, 줄 수에 따른 높이(기본 40, 줄 높이 배수 + 20, 단추 폭만큼 줄어든 글 폭), 높이가 다른 장을 쌓는 배치와 단추의 세로 가운데.
+- `tests/text_input_trailing_warning_tests.cpp`: 꼬리 글 폭이 두 인자 `trailing_width_for`에 들고 한 인자 판은 그대로인지, 안쪽 폭이 줄어 마지막 글자 자리(IME 구간)와 누른 자리가 같은 스크롤로 풀리는지, 꼬리 글이 값에 없는지, 경고 줄 높이·`warned()`·도움말과 오류가 이기는 규칙, 경고·오류 테두리 색.
 - `tests/dialog_caption_glyph_tests.cpp`(Windows test 묶음, 글꼴을 싣는다): 배율 1·1.5·2에서 글리프가 14..30 칸의 세로 가운데에 서고, 제목이 24만큼 밀려 겹치지 않으며, 색이 팔레트 선택자의 색인지.
