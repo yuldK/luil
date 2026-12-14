@@ -360,6 +360,7 @@ auto list { std::make_unique<luil::virtual_list_element>(std::move(config)) };
 - `virtual_list_config::selection_view`는 앱이 이미 쥔 구조에 묻기만 한다. `contains(key)`는 O(1)이어야 하고, `count`는 고른 항목 수다. 게시된 tree는 여러 thread가 읽으므로 불변 상태(공유 포인터로 쥔 집합)에서만 답한다.
 - 만드는 도우미가 둘이다. `virtual_list_selection_of(keys)`는 키 집합 하나로, `virtual_list_selection_all_except(excluded, total)`는 "모두 고름에서 빠진 키"로 답한다. Ctrl+A가 모델 크기와 무관한 상태로 남는다.
 - 창 밖의 고른 행은 창에서 바깥으로 가까운 쪽부터 훑는다 (위아래 거리가 같으면 위가 먼저). 상한(64)이나 `count`에서 창 안과 커서의 고른 행을 뺀 수에 닿으면 멈춘다. 모두 고른 목록은 창 곁에서 바로 상한을 채운다.
+- `selected`가 다중 선택에도 들어 있으면 한 번만 센다. 커서를 찾으면서 이미 없거나 비활성인 것으로 확인한 단일 키도 다시 찾지 않는다.
 - 고른 것이 없으면(`count` 0, `selected` 빔) 묻지 않는다.
 - 모델이 답하는 선택 읽기(`access_selected_indices`, UIA `GetSelection`)는 답이 곧 고른 항목 전부라 모델을 한 번 훑는다. 항목마다 O(1)로 묻고, 선택 크기는 곱해지지 않는다. 항목 물음(`access_item_probe`)은 그 키 하나만 묻는다.
 - `count`가 실제보다 크면 훑기가 덜 일찍 멈출 뿐이다. 작으면 창 밖의 고른 행을 덜 짓는다.
