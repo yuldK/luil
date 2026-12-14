@@ -1128,6 +1128,14 @@ namespace luil {
         //  - 요소는 그리기에서 이 키로 칸의 hover를 그린다. tooltip은 칸의 글과 자리로 뜬다.
         std::optional<ui_region> hovered_region {};
 
+        // 칸의 글이 보일 때는 요소의 커스텀 상자가 입력도 받지 않는다. 그리기와 입력이 같은 우선순위를 쓴다.
+        [[nodiscard]] const ui_region* tooltip_region() const noexcept
+        {
+            if (tooltip_owner != ui_element_id {} || hovered_region.has_value() == false || hovered_region->tooltip.empty())
+                return nullptr;
+            return &*hovered_region;
+        }
+
         [[nodiscard]] bool operator==(const interaction_snapshot&) const = default;
     };
 

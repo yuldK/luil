@@ -281,3 +281,52 @@ TEST_CASE("Elements that do not answer regions keep their hover as before", "[ui
     REQUIRE(controller.snapshot().hover_started_at == at(0));
     REQUIRE(tree->tooltip_target(controller.snapshot()) != nullptr);
 }
+
+TEST_CASE("Region tooltip text suppresses the element tooltip button", "[ui][region-hover][tooltip]")
+{
+    int calls { 0 };
+    auto button { std::make_unique<plain>(luil::ui_element_id { kind_cell, u8"custom" }) };
+    button->set_action(luil::ui_trigger::left_click, [&calls](const luil::ui_action_context&) -> std::vector<luil::input_action> {
+        ++calls;
+        return {};
+    });
+    auto grid { std::make_unique<region_grid>() };
+    const auto content { std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::move(button), { 0.0f, 0.0f, 80.0f, 40.0f }, 1.0f)) };
+    grid->set_tooltip_content({ .content = content, .delay = std::chrono::milliseconds { 200 } });
+    const auto tree { make_tree(std::move(grid), 1.0f) };
+    luil::interaction_controller controller {};
+    controller.set_tree(tree);
+    static_cast<void>(controller.process(luil::pointer_moved_event { 45.0f, 14.0f, at(0) }));
+    const auto view { controller.snapshot() };
+    REQUIRE(view.hovered_region.has_value());
+    REQUIRE(view.hovered_region->tooltip == u8"cell 0,2");
+    const auto placement { tree->place_tooltip(view.hovered, 1.0f, view.hover_point) };
+    REQUIRE(placement.has_value());
+    const float x { placement->content.x + 40.0f };
+    const float y { placement->content.y + 20.0f };
+    SECTION("The invisible box cannot intercept a click")
+    {
+        static_cast<void>(controller.process(luil::pointer_moved_event { x, y, at(900) }));
+        static_cast<void>(controller.process(luil::pointer_pressed_event { x, y, luil::pointer_button::left, at(910) }));
+        static_cast<void>(controller.process(luil::pointer_released_event { x, y, luil::pointer_button::left, at(920) }));
+        CHECK(calls == 0);
+    }
+    SECTION("Moving to a neighbor restarts the tooltip clock even after the delay")
+    {
+        static_cast<void>(controller.process(luil::pointer_moved_event { 55.0f, 14.0f, at(900) }));
+        REQUIRE(controller.snapshot().hovered_region.has_value());
+        CHECK(controller.snapshot().hovered_region->tooltip == u8"cell 0,3");
+        CHECK(controller.snapshot().hover_started_at == at(900));
+        CHECK_FALSE(controller.snapshot().tooltip.has_value());
+    }
+    SECTION("An empty cell keeps the custom tooltip until the next cell")
+    {
+        static_cast<void>(controller.process(luil::pointer_moved_event { 25.0f, 14.0f, at(100) }));
+        static_cast<void>(controller.process(luil::pointer_moved_event { 25.0f, 14.0f, at(400) }));
+        REQUIRE(controller.snapshot().tooltip.has_value());
+        static_cast<void>(controller.process(luil::pointer_moved_event { 45.0f, 14.0f, at(410) }));
+        REQUIRE(controller.snapshot().hovered_region.has_value());
+        CHECK(controller.snapshot().hovered_region->tooltip == u8"cell 0,2");
+        CHECK_FALSE(controller.snapshot().tooltip.has_value());
+    }
+}

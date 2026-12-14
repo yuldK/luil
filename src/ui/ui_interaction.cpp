@@ -4299,7 +4299,7 @@ namespace luil {
         const std::u8string owner_surface { open ? snapshot_.tooltip->surface : snapshot_.hovered_surface };
         const ui_element* const target { tree != nullptr ? tree->find(owner) : nullptr };
         const tooltip_config* const config { target != nullptr ? target->tooltip_content() : nullptr };
-        if (owner_surface != surface || config == nullptr || snapshot_.drag.has_value() || snapshot_.pressed != ui_element_id {}
+        if (owner_surface != surface || config == nullptr || snapshot_.tooltip_region() != nullptr || snapshot_.drag.has_value() || snapshot_.pressed != ui_element_id {}
             || (open == false && (snapshot_.hover_started_at.has_value() == false || time - *snapshot_.hover_started_at < config->delay)))
         {
             snapshot_.tooltip.reset();
@@ -4311,6 +4311,18 @@ namespace luil {
         {
             snapshot_.tooltip.reset();
             return false;
+        }
+        // 설명이 없는 칸에서 요소의 상자가 열려도 이웃 칸으로 가는 이동은 hover가 받아야 한다.
+        // 상자 안에서는 버튼이 먼저다. 상자와 요소가 겹치는 경우에도 그 밑의 칸으로 가지 않는다.
+        if (target->regions() && snapshot_.tooltip_owner == ui_element_id {} && placement->anchor.contains(x, y) && placement->box.contains(x, y) == false)
+        {
+            const std::optional<ui_region> region { target->region_at(x, y) };
+            if (region.has_value() != snapshot_.hovered_region.has_value()
+                || (region.has_value() && (region->key != snapshot_.hovered_region->key || region->tooltip.empty() == false)))
+            {
+                dismiss_tooltip();
+                return false;
+            }
         }
         if (open == false)
             snapshot_.tooltip = tooltip_interaction { .owner = owner, .surface = surface, .scale = scale };
@@ -4521,7 +4533,7 @@ namespace luil {
 
     void interaction_controller::record_hover_point(const ui_element* const hit, const float x, const float y, const std::chrono::steady_clock::time_point time, const bool moved)
     {
-        const bool region_tip { snapshot_.hovered_region.has_value() && snapshot_.hovered_region->tooltip.empty() == false };
+        const bool region_tip { snapshot_.tooltip_region() != nullptr };
         if (hit == nullptr || (hit->has_tooltip() == false && region_tip == false) || snapshot_.hover_started_at.has_value() == false)
         {
             snapshot_.hover_point.reset();
