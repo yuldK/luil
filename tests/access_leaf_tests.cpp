@@ -149,3 +149,14 @@ TEST_CASE("A structural access leaf drops its whole branch", "[ui][accessibility
     REQUIRE(ids_of(luil::access_children(*tree->root())) == std::vector { part_id(u8"next") });
     REQUIRE(luil::access_element_at(*tree, 160.0f, 20.0f) == nullptr);
 }
+
+TEST_CASE("Focus cannot name a structural leaf absent from the access tree", "[ui][accessibility][access-leaf]")
+{
+    const auto tree { build(true, true) };
+    REQUIRE(ids_of(tree->access_top_level()) == std::vector { part_id(u8"next") });
+    CHECK(luil::access_focus_target(*tree, part_id(u8"delete")) == luil::ui_element_id {});
+    CHECK(luil::access_focus_target(*tree, { kind_card, u8"card" }) == luil::ui_element_id {});
+    CHECK(luil::access_focus_target(*tree, part_id(u8"gone")) == luil::ui_element_id {});
+    const auto nested { build(true, true, true) };
+    CHECK(luil::access_focus_target(*nested, part_id(u8"glyph")) == luil::ui_element_id {});
+}

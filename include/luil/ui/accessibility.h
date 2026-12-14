@@ -289,7 +289,7 @@ namespace luil {
     [[nodiscard]] bool access_reachable(const ui_tree& tree, const ui_element_id& id);
 
     // 보조 기술에 알릴 초점 자리다.
-    // 키보드 초점이 접근 잎(`ui_element::set_access_leaf`) 안에 있으면 가장 바깥 잎의 id이고, 아니면 그 id 그대로다.
+    // 접근 tree에 선 자리면 그 id 그대로다. 접근 잎 안에 있으면 가장 바깥 잎의 id, 그 잎도 노출되지 않으면 빈 id다.
     // 잎의 자식은 접근 tree에 없으므로 그 id를 초점으로 알리면 클라이언트가 부모·형제를 되물을 자리가 없다.
     [[nodiscard]] ui_element_id access_focus_target(const ui_tree& tree, const ui_element_id& id);
 
