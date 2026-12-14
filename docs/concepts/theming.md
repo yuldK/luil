@@ -39,6 +39,8 @@ high contrast는 이 파생 역할도 알파 없이 highlight 짝으로 접는�
 
 accent 카탈로그는 `assets/accents.json`에서 빌드 시 생성된다. `system` accent는 OS key color를 실행 시점에 `make_system_accent()`로 합성하고 `set_system_accent()`의 atomic 값으로 교체한다. 정적 `accent_catalog()`에는 넣지 않고 `system_accent()`가 optional 값으로 반환한다. `accent_for()`는 값으로 반환하므로 정적 카탈로그나 실행 시점 합성 결과의 수명이 호출자에게 새지 않는다. 항목의 이름은 `accent_label()`이 라이브러리 언어(`set_text_languages`)로 고른다.
 
+입력 칸과 컨트롤의 경계(`input_border`·`control_border`)는 반투명 색이다. 두 내장 테마에서 그 색을 `surface_background`·`window_background` 위에 합성한 값은 바탕과 3:1 이상이다 (WCAG 1.4.11 비글자 대비, `tests/ui_theme_tests.cpp`의 `[border-contrast]`). 라이트의 `inputBorder`는 `#1f1f1f80`이다.
+
 ## 스타일 — 앱이 정하는 중립 색과 치수
 
 키 컬러는 사용자 설정이지만 바탕·표면·글자·구분선 같은 **중립 색**은 앱의 것이다. [`ui_style`](../../include/luil/theme/ui_style.h)이 그 자리다: 두 테마의 `neutral_color_palette`, `accent_tones`, 그리고 그리기 안에 박혀 있던 치수 `ui_metrics`(본문·작은 글자 크기, 컨트롤·행 모서리, 컴포넌트 글의 굵기 `font_weights`)다. 굵기는 JSON의 `metrics.fontWeights`이고 빠져도 된다 ([글꼴 굵기와 기울임](../font-style-design.md)).
