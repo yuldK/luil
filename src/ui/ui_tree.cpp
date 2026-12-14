@@ -886,10 +886,7 @@ namespace luil {
         const SkRect box { SkRect::MakeXYWH(placed.x, placed.y, placed.width, placed.height) };
         const SkPaint background { solid_paint(context.palette.tooltip_background) };
         context.canvas.drawRRect(SkRRect::MakeRectXY(box, 2.0f * scale, 2.0f * scale), background);
-        SkPaint border { solid_paint(context.palette.tooltip_border) };
-        border.setStyle(SkPaint::kStroke_Style);
-        border.setStrokeWidth(1.0f * scale);
-        context.canvas.drawRRect(SkRRect::MakeRectXY(box, 2.0f * scale, 2.0f * scale), border);
+        draw_inset_border(context.canvas, placed, 2.0f * scale, scale, context.palette.tooltip_border);
         const SkPaint foreground { solid_paint(context.palette.primary_foreground) };
         draw_text(context.canvas, text, box_x + padding, box_y + centered_text_baseline(font, box_height), font, foreground);
     }

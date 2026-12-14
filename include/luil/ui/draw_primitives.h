@@ -182,6 +182,12 @@ namespace luil {
     // 스크롤된 내용이 상단 막대 아래로 지나간다는 것을 보여 준다.
     // 셰이더 없이 알파를 낮춘 띠를 쌓는다.
     void draw_downward_shadow(SkCanvas& canvas, const rect_f& area, ui_color color, float strength);
+    // 상자 **안에** 드는 둥근 테다. 획의 중심을 반 획 안으로 들여, 획 전체가 상자 안의 물리 픽셀을 덮는다.
+    //  - 가운데에 그린 1 px 획은 상자 가장자리의 두 픽셀에 반씩 번져 배율 1·1.25·1.5에서 흐린 두 줄이 되고,
+    //    반은 상자 밖(이웃 요소의 자리)에 떨어진다. panel·info bar와 같은 규칙을 입력 칸·toast·group·tooltip이 함께 쓴다.
+    //  - `radius`는 상자의 바깥 반지름이다. 안쪽으로 든 획의 반지름은 그만큼 줄인다 (0 아래로는 가지 않는다).
+    //  - `width`는 물리 픽셀 획 두께다 (보통 `scale`, 초점 오류 테는 `2 * scale`).
+    void draw_inset_border(SkCanvas& canvas, const rect_f& box, float radius, float width, ui_color color);
 
     // `area` 아래쪽 경계에서 위로 옅어지는 그림자다.
     // 흘린 내용이 바닥 아래로 더 이어진다는 것을 보여 준다 — `draw_downward_shadow`의 짝이다.
