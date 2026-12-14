@@ -382,7 +382,7 @@ namespace luil::win32 {
                 // 한 번 등록하고 이 창이 사라질 때 되돌린다.
                 set_font_fallback(&font_resolver_);
                 // 글자 그리기 품질은 OS의 글꼴 다듬기 설정을 따른다.
-                // 바뀌면 WM_SETTINGCHANGE가 다시 읽는다.
+                // 바뀌면 WM_SETTINGCHANGE가 다시 읽는다. 앱이 정책(`set_text_render_policy`)을 정했으면 그것이 앞선다.
                 set_text_render_quality(read_text_render_quality());
                 // OS accent로 시스템 키 컬러 항목을 세운다.
                 // 바뀌면 WM_DWMCOLORIZATIONCOLORCHANGED가 다시 세운다.

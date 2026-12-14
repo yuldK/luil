@@ -84,7 +84,29 @@ namespace luil {
     // platform이 시작할 때와 OS 설정이 바뀔 때 OS의 글꼴 다듬기 설정을 읽어 정한다.
     // 정하지 않으면 회색조다 — LCD 서브픽셀은 표면의 픽셀 배치를 알아야 해서
     // 렌더러가 그 정보를 준 표면에서만 실제로 켜진다.
+    //  - 앱이 정책(`set_text_render_policy`)을 `follow_system` 밖으로 정했으면 이 값은 저장만 되고 그리기는 정책을
+    //    따른다. 정책을 `follow_system`으로 되돌리면 마지막으로 읽은 이 값이 다시 선다.
     void set_text_render_quality(text_render_quality quality) noexcept;
+
+    // 앱이 정하는 글자 그리기 품질의 정책이다 (docs/text-render-policy-design.md).
+    enum class text_render_policy
+    {
+        // platform이 읽은 OS 설정을 따른다 (기본).
+        follow_system,
+        // OS 설정과 무관하게 회색조다 — 화면 캡처, 반투명 합성, 회전·확대, 모양이 늘 같아야 하는 제품.
+        grayscale,
+        // OS 설정과 무관하게 LCD 서브픽셀을 청한다. 픽셀 배치를 모르는 표면(투명 합성, WebView 구멍이 있는 frame,
+        // 끌기 그림자)은 지금처럼 회색조로 낮아진다.
+        subpixel_lcd,
+    };
+
+    // 앱이 시작할 때 한 번 정한다. platform이 OS 설정을 다시 읽어도(`WM_SETTINGCHANGE`) 이 정책이 앞선다.
+    //  - 소수 위치 글리프 배치(픽셀 격자에 스냅하지 않음)는 정책과 무관하다 — 자간과 caret 자리가 같다.
+    //  - 바뀌어 그리는 품질이 달라지면 글 배치 cache를 비운다.
+    void set_text_render_policy(text_render_policy policy) noexcept;
+    [[nodiscard]] text_render_policy text_render_policy_mode() noexcept;
+    // 지금 글자를 그리는 품질이다. 정책이 `follow_system`이면 platform이 읽은 값, 아니면 정책의 값이다.
+    [[nodiscard]] text_render_quality effective_text_render_quality() noexcept;
 
     // 한 줄 도우미(`draw_text`·`measure_text`)가 글 안의 줄바꿈을 다루는 방식이다 (`single_line_break`).
     // 도우미에 문맥 인자가 없어 그리기 품질처럼 프로세스에 하나다. host가 frame의 외양을 옮길 때마다

@@ -87,6 +87,7 @@ add_executable(luil_core_tests
     docked_placement_tests.cpp
     progress_element_tests.cpp
     raster_draw_tests.cpp
+    text_render_policy_tests.cpp
     rating_element_tests.cpp
     renderer_host_tests.cpp
     renderer_policy_tests.cpp
@@ -863,6 +864,7 @@ add_executable(luil_tests
     secret_store_tests.cpp
     surface_input_tests.cpp
     taskbar_button_tests.cpp
+    text_render_policy_raster_tests.cpp
     toast_payload_tests.cpp
     tray_icon_tests.cpp
     tsf_input_tests.cpp
