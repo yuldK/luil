@@ -98,3 +98,19 @@ TEST_CASE("An edge placement hides the surface without a monitor or thickness", 
     REQUIRE(luil::resolve_docked_bounds(first, unmarked) == luil::screen_rect { -1920, 1070, 0, 1080 });
     REQUIRE(luil::resolve_docked_bounds(first, {}).has_value() == false);
 }
+
+TEST_CASE("Docked logical lengths use the surface override and physical rectangles stay fixed", "[docked][scale-override]")
+{
+    const auto displays { two_displays() };
+    luil::docked_edge_placement widget {};
+    widget.edge = luil::screen_edge::top;
+    widget.alignment = luil::edge_alignment::start;
+    widget.thickness = 40.0f;
+    widget.length = 200.0f;
+    widget.inset = 4.0f;
+    REQUIRE(luil::resolve_docked_bounds(widget, displays, 2.0f) == luil::screen_rect { 0, 8, 400, 88 });
+    widget.monitor = displays.front().id;
+    REQUIRE(luil::resolve_docked_bounds(widget, displays, 2.0f) == luil::screen_rect { -1920, 8, -1520, 88 });
+    const luil::screen_rect fixed { 20, 40, 70, 90 };
+    REQUIRE(luil::resolve_docked_bounds(fixed, displays, 2.0f) == fixed);
+}

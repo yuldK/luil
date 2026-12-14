@@ -3486,7 +3486,7 @@ namespace luil::win32 {
                         UINT dpi_x { 96 };
                         UINT dpi_y { 96 };
                         if (SUCCEEDED(GetDpiForMonitor(MonitorFromPoint(point, MONITOR_DEFAULTTONEAREST), MDT_EFFECTIVE_DPI, &dpi_x, &dpi_y)))
-                            dpi = dpi_x;
+                            dpi = dpi_with_override(dpi_x, config_.scale_override);
                         bounds = anchored_client_bounds(*source.screen_anchor, source.width, source.height, dpi);
                     }
                     else
@@ -3665,7 +3665,7 @@ namespace luil::win32 {
                 {
                     if (source.id.empty())
                         continue;
-                    const std::optional<screen_rect> bounds { resolve_docked_bounds(source.placement, displays_) };
+                    const std::optional<screen_rect> bounds { resolve_docked_bounds(source.placement, displays_, config_.scale_override) };
                     docked_surface* alive { find_docked(source.id) };
                     bool fresh { false };
                     if (alive == nullptr)
@@ -3763,7 +3763,7 @@ namespace luil::win32 {
                 if (frame != nullptr)
                     for (const ui_docked_surface& source : frame->docked_surfaces)
                         if (docked_surface* const docked { find_docked(source.id) }; docked != nullptr)
-                            docked->apply_bounds(resolve_docked_bounds(source.placement, displays_));
+                            docked->apply_bounds(resolve_docked_bounds(source.placement, displays_, config_.scale_override));
                 report_displays(frame.get());
             }
 

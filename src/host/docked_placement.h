@@ -14,5 +14,5 @@ namespace luil {
     //    빈 값이다 (표면을 숨긴다).
     //  - 가장자리를 따라 잰 길이는 가장자리 길이로 줄이고, 띄운 거리 때문에 가장자리 밖으로 나가는 것은 막지 않는다 —
     //    앱이 바란 자리다.
-    [[nodiscard]] std::optional<screen_rect> resolve_docked_bounds(const std::variant<screen_rect, docked_edge_placement>& placement, std::span<const display_info> displays) noexcept;
+    [[nodiscard]] std::optional<screen_rect> resolve_docked_bounds(const std::variant<screen_rect, docked_edge_placement>& placement, std::span<const display_info> displays, float scale_override = 0.0f) noexcept;
 }
