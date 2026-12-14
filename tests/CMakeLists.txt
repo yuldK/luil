@@ -31,6 +31,7 @@ add_executable(luil_core_tests
     code_face_tests.cpp
     small_control_tests.cpp
     toast_layout_tests.cpp
+    text_input_trailing_warning_tests.cpp
     choice_group_element_tests.cpp
     clipboard_image_tests.cpp
     color_picker_element_tests.cpp

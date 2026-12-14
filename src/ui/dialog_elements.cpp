@@ -6,6 +6,7 @@
 #include "luil/ui/button_element.h"
 #include "luil/ui/draw_primitives.h"
 #include "luil/ui/text_block.h"
+#include "ui/severity_paint.h"
 #include "ui/text_button_paint.h"
 #include "ui/text_layout_internal.h"
 #include "ui/text_link_element.h"
@@ -486,14 +487,48 @@ namespace luil {
         return (config.clear != nullptr ? text_input_clear_size + text_input_icon_gap : 0.0f) + (spin ? text_input_spin_width + text_input_icon_gap : 0.0f);
     }
 
+    namespace {
+        // 꼬리 글의 글자 크기다 (논리 픽셀). 입력 글과 같다.
+        constexpr float text_input_font_size { 11.0f };
+
+        [[nodiscard]] bool input_invalid(const text_input_config& config) noexcept
+        {
+            return config.invalid || config.error.empty() == false || config.accessible_error.empty() == false;
+        }
+
+        [[nodiscard]] bool input_warned(const text_input_config& config) noexcept
+        {
+            return input_invalid(config) == false && (config.warning || config.warning_text.empty() == false);
+        }
+
+        [[nodiscard]] float trailing_text_width(const text_input_config& config, const measure_context& context)
+        {
+            if (config.trailing_text.empty())
+                return 0.0f;
+            return std::ceil(context.text_width(config.trailing_text, text_input_font_size)) + text_input_icon_gap;
+        }
+    }
+
+    float text_input_element::trailing_width_for(const text_input_config& config, const measure_context& context)
+    {
+        return trailing_width_for(config) + trailing_text_width(config, context);
+    }
+
     float text_input_element::error_height_for(const text_input_config& config) noexcept
     {
-        return config.error.empty() ? 0.0f : text_input_error_height;
+        if (config.error.empty() == false)
+            return text_input_error_height;
+        return input_warned(config) && config.warning_text.empty() == false ? text_input_error_height : 0.0f;
     }
 
     bool text_input_element::invalid() const noexcept
     {
-        return config_.invalid || config_.error.empty() == false || config_.accessible_error.empty() == false;
+        return input_invalid(config_);
+    }
+
+    bool text_input_element::warned() const noexcept
+    {
+        return input_warned(config_);
     }
 
     rect_f text_input_element::box() const noexcept
@@ -517,7 +552,7 @@ namespace luil {
     {
         // 그리기·offset_at·IME 질의가 전부 이 하나를 쓴다.
         // 아이콘이 먹은 폭을 여기서 빼야 셋이 함께 맞는다.
-        const float width { bounds().width - (14.0f + leading_width_for(config_) + trailing_width_for(config_)) * scale_ };
+        const float width { bounds().width - (14.0f + leading_width_for(config_) + trailing_width_for(config_) + trailing_text_width_) * scale_ };
         return width > 0.0f ? width : 0.0f;
     }
 
@@ -607,6 +642,8 @@ namespace luil {
         font_size_ = scaled_font_size(11.0f, scale_);
         // 코드 글꼴 칸은 코드 글꼴로 잰다. 문맥에 넣은 측정기(test)는 글꼴보다 앞선다.
         layout_measurer_ = config_.face == text_layout_face::code && context.measurer == nullptr ? default_code_text_measurer() : context.measure_text();
+        // 꼬리 글은 UI 글꼴이다 — 코드 칸에서도 칸의 표식이지 값이 아니다.
+        trailing_text_width_ = trailing_text_width(config_, context.measure());
         layout_ = {};
         const rect_f area { box() };
         if (ui_text_shaping_enabled() && context.measurer == nullptr)
@@ -779,10 +816,13 @@ namespace luil {
         context.canvas.drawRRect(SkRRect::MakeRectXY(body, radius, radius), solid_paint(context.palette.input_background));
         // 초점을 받은 칸은 테두리를 강조해 입력이 이곳으로 간다는 것을 보인다.
         // 오류 상태는 초점을 받아도 오류색을 지키고 두께만 늘린다 — 고치는 동안 오류 표시가 사라지지 않는다.
+        // 경고는 오류와 같은 규칙에 경고색이다. 둘이 함께면 `warned`가 거짓이라 오류가 이긴다.
         const bool invalid { this->invalid() };
-        SkPaint border { solid_paint(invalid ? context.palette.error_accent : (focused ? context.palette.accent : context.palette.input_border)) };
+        const bool warned { this->warned() };
+        SkPaint border { solid_paint(invalid ? context.palette.error_accent : warned ? context.palette.warning_accent
+                                                                                     : (focused ? context.palette.accent : context.palette.input_border)) };
         border.setStyle(SkPaint::kStroke_Style);
-        border.setStrokeWidth((invalid && focused ? 2.0f : 1.0f) * scale);
+        border.setStrokeWidth(((invalid || warned) && focused ? 2.0f : 1.0f) * scale);
         context.canvas.drawRRect(SkRRect::MakeRectXY(body, radius, radius), border);
 
         // 앞 글리프는 글의 일부가 아니라 칸의 표식이라 흐린 보조색이다.
@@ -938,6 +978,30 @@ namespace luil {
             const SkPaint error_paint { solid_paint(context.palette.error_accent) };
             static_cast<void>(draw_text_within(context.canvas, config_.error, box.x + 2.0f * scale, error_baseline, box.width - 2.0f * scale, error_font, error_paint));
         }
+        else if (warned && config_.warning_text.empty() == false)
+        {
+            // 경고 글은 같은 줄에 경고 글리프를 앞세운다. 노란 계열 경고색은 밝은 바탕의 글로 읽히지 않아 글은 보조 글자색이고,
+            // 상태는 글리프와 테두리의 색이 말한다.
+            const float line { bounds().y + bounds().height - box.y - box.height };
+            const float glyph_size { 12.0f * scale };
+            const SkFont glyph_font { sk_ref_sp(context.codicon_typeface), glyph_size };
+            draw_centered_glyph(context.canvas, severity_glyph(ui_severity::warning), { box.x + 2.0f * scale, box.y + box.height, glyph_size, line }, glyph_font, solid_paint(severity_color(context.palette, ui_severity::warning)));
+            const SkFont warning_font { sk_ref_sp(context.ui_typeface), scaled_font_size(10.0f, scale) };
+            const float warning_baseline { box.y + box.height + centered_text_baseline(warning_font, line) };
+            const float warning_left { box.x + 2.0f * scale + glyph_size + 4.0f * scale };
+            const SkPaint warning_paint { solid_paint(context.palette.secondary_foreground) };
+            static_cast<void>(draw_text_within(context.canvas, config_.warning_text, warning_left, warning_baseline, std::max(0.0f, box.x + box.width - warning_left), warning_font, warning_paint));
+        }
+
+        // 꼬리 글은 글이 보이는 자리 오른쪽, 단추들 앞이다. 칸의 표식이라 흐린 색이다.
+        if (config_.trailing_text.empty() == false && trailing_text_width_ > 0.0f)
+        {
+            const SkFont trailing_font { sk_ref_sp(context.ui_typeface), font_size() };
+            const float trailing_left { text_left() + inner_width() + text_input_icon_gap * scale };
+            const float trailing_width { (trailing_text_width_ - text_input_icon_gap) * scale };
+            const SkPaint trailing_paint { solid_paint(enabled() ? context.palette.secondary_foreground : context.palette.disabled_foreground) };
+            static_cast<void>(draw_text_within(context.canvas, config_.trailing_text, trailing_left, box.y + centered_text_baseline(trailing_font, box.height), trailing_width, trailing_font, trailing_paint));
+        }
 
         // 지우기 버튼은 글의 clip 밖이다 — 글이 길어도 버튼이 잘리지 않는다.
         draw_children(context, interaction);
@@ -969,6 +1033,8 @@ namespace luil {
         };
         info.invalid = invalid();
         info.error = config_.accessible_error.empty() ? config_.error : config_.accessible_error;
+        if (warned())
+            info.help = config_.warning_text;
         return info;
     }
 
