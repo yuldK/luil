@@ -31,6 +31,8 @@ namespace luil {
             {
                 // 묶음 안에서 글자로 찾을 때 보는 글이다 (보이는 라벨과 같은 것).
                 set_search_label(item_.label);
+                // 꺼진 칸은 눌리지 않고 초점·글자 찾기가 건너뛴다 (`focusable`이 활성을 본다).
+                set_enabled(item_.enabled);
                 if (select == nullptr)
                     return;
                 const std::u8string value { item_.value };
@@ -50,10 +52,13 @@ namespace luil {
                 draw_hover_fill(context, box, id(), interaction, enabled(), context.metrics.control_corner_radius);
 
                 // 바깥 고리와, 선택되었을 때만 채우는 안쪽 점이다.
-                const float inset { 4.0f * scale };
-                const float ring_size { 14.0f * scale };
+                // 꺼진 칸은 고리·점·글자가 모두 비활성 색이다 (선택 묶음의 칸과 같은 팔레트 역할 하나).
+                const bool active { enabled() };
+                const float inset { choice_radio_inset * scale };
+                const float ring_size { choice_radio_ring_size * scale };
                 const float ring_top { box.y + (box.height - ring_size) / 2.0f };
-                SkPaint ring { solid_paint(selected_ ? context.palette.accent : context.palette.control_border) };
+                SkPaint ring { solid_paint(active == false ? context.palette.disabled_foreground : selected_ ? context.palette.accent
+                                                                                                             : context.palette.control_border) };
                 ring.setStyle(SkPaint::kStroke_Style);
                 ring.setStrokeWidth(1.5f * scale);
                 ring.setAntiAlias(true);
@@ -62,17 +67,17 @@ namespace luil {
                 {
                     const float dot_size { 6.0f * scale };
                     const float dot_inset { (ring_size - dot_size) / 2.0f };
-                    SkPaint dot { solid_paint(context.palette.accent) };
+                    SkPaint dot { solid_paint(active ? context.palette.accent : context.palette.disabled_foreground) };
                     dot.setAntiAlias(true);
                     context.canvas.drawOval(SkRect::MakeXYWH(box.x + inset + dot_inset, ring_top + dot_inset, dot_size, dot_size), dot);
                 }
 
-                const float text_left { box.x + inset + ring_size + 8.0f * scale };
+                const float text_left { box.x + inset + ring_size + choice_radio_label_gap * scale };
                 const float text_width { box.x + box.width - inset - text_left };
                 if (text_width > 0.0f)
                 {
                     const SkFont font { make_text_font(context, { .size = context.metrics.body_font_size, .weight = context.metrics.font_weights.body_text }) };
-                    const SkPaint foreground { solid_paint(context.palette.primary_foreground) };
+                    const SkPaint foreground { solid_paint(active ? context.palette.primary_foreground : context.palette.disabled_foreground) };
                     static_cast<void>(draw_text_within(context.canvas, item_.label, text_left, box.y + centered_text_baseline(font, box.height), text_width, font, foreground));
                 }
             }
@@ -101,6 +106,7 @@ namespace luil {
                 , selected_ { selected }
             {
                 set_search_label(item_.label);
+                set_enabled(item_.enabled);
                 if (select == nullptr)
                     return;
                 const std::u8string value { item_.value };
@@ -218,6 +224,9 @@ namespace luil {
     void choice_group_element::arrange(const arrange_context& context)
     {
         const float scale { context.scale > 0.0f ? context.scale : 1.0f };
+        // 묶음을 끄면 모든 칸이 꺼진다. 칸 고유의 잠금(`choice_item::enabled`)은 묶음이 다시 켜져도 남는다.
+        for (const std::unique_ptr<ui_element>& item : children())
+            item->set_parent_enabled(enabled());
         if (config_.style == choice_style::radio)
         {
             set_bounds({ context.slot.x, context.slot.y, context.slot.width, height_for(config_) * scale });
@@ -271,7 +280,14 @@ namespace luil {
     std::optional<size_f> choice_group_element::preferred_size(const measure_context& context, const float available_width) const
     {
         if (config_.style == choice_style::radio)
-            return std::nullopt;
+        {
+            // 그리기와 같은 자리 셈이다: 여백 · 고리 · 간격 · 가장 긴 라벨 · 여백.
+            const ui_metrics& metrics { context.style_metrics() };
+            float widest { 0.0f };
+            for (const choice_item& item : config_.items)
+                widest = std::max(widest, context.text_width(item.label, metrics.body_font_size, { metrics.font_weights.body_text }));
+            return size_f { choice_radio_inset * 2.0f + choice_radio_ring_size + choice_radio_label_gap + std::ceil(widest), height_for(config_) };
+        }
         if (config_.width == choice_width::fill)
             return size_f { available_width, choice_toggle_height };
         return size_f { track_width_for(fitted_segment_width(config_, context), config_.items.size()), choice_toggle_height };
