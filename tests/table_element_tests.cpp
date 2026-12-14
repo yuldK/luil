@@ -592,6 +592,39 @@ TEST_CASE("The tree column indents its cells and holds the triangles", "[ui][tab
     REQUIRE(find(*tree, luil::virtual_list_row_id(u8"files", u8"row-b")).accessibility().expanded == false);
 }
 
+TEST_CASE("Built cells can sit inside the same padding as the table's text", "[ui][table][tree][inset-built-cells]")
+{
+    for (const float scale : { 1.0f, 1.5f, 2.0f })
+    {
+        luil::table_config config { make_config(true) };
+        config.tree_column = u8"name";
+        config.check_column = u8"name";
+        config.check_state_of = [](const luil::virtual_list_item&, std::size_t) { return luil::check_state::unchecked; };
+        config.rows.items[2].depth = 2;
+        config.columns[1].cell_padding = 4.0f;
+
+        // 기본은 지금처럼 칸 전체다. 들여쓰기·삼각형·체크 칸 뒤에서 바로 선다.
+        const float lead { 2.0f * luil::list_indent_step + luil::list_expander_width + luil::check_box_size + 8.0f };
+        const std::shared_ptr<const luil::ui_tree> plain { published(config, scale) };
+        REQUIRE(find(*plain, { kind_cell, u8"row-c/name" }).bounds().x == lead * scale);
+        REQUIRE(find(*plain, { kind_cell, u8"row-c/author" }).bounds().x == 160.0f * scale);
+
+        // 참이면 같은 열 글의 왼쪽(칸 + 앞 자리 + 열 여백)에 서고, 오른쪽도 여백만큼 준다.
+        config.inset_built_cells = true;
+        const std::shared_ptr<const luil::ui_tree> inset { published(config, scale) };
+        const luil::rect_f name { find(*inset, { kind_cell, u8"row-c/name" }).bounds() };
+        REQUIRE(name.x == (lead + luil::table_cell_padding) * scale);
+        REQUIRE(name.width == (160.0f - lead - 2.0f * luil::table_cell_padding) * scale);
+        const luil::rect_f author { find(*inset, { kind_cell, u8"row-c/author" }).bounds() };
+        REQUIRE(author.x == (160.0f + 4.0f) * scale);
+        REQUIRE(author.width == (90.0f - 8.0f) * scale);
+        // 글이 서는 자리와 같다 (시작 정렬).
+        REQUIRE(author.x == luil::table_cell_text_left(luil::column_align::start, 160.0f * scale, 90.0f * scale, 4.0f * scale, 10.0f));
+        // 체크 칸과 삼각형은 그대로다.
+        REQUIRE(find(*inset, { luil::ui_element_kind::check, part(u8"row-c") }).bounds() == find(*plain, { luil::ui_element_kind::check, part(u8"row-c") }).bounds());
+    }
+}
+
 TEST_CASE("The check column shows each row's state and toggles without stealing focus", "[ui][table][check]")
 {
     luil::table_config config { make_config() };

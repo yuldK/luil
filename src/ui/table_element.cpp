@@ -254,6 +254,8 @@ namespace luil {
                     if (cell != nullptr)
                     {
                         add_part(std::move(cell), column, part_kind::cell);
+                        if (config.inset_built_cells)
+                            places_.back().inset = table_column_padding(info);
                         continue;
                     }
                     if (config.cell_text != nullptr)
@@ -302,8 +304,8 @@ namespace luil {
                         break;
                     }
                     case part_kind::cell: {
-                        const float lead { leads_[place.column] * scale };
-                        place.part->arrange(context.for_child({ cell.x + lead, cell.y, std::max(0.0f, cell.width - lead), cell.height }));
+                        const float lead { (leads_[place.column] + place.inset) * scale };
+                        place.part->arrange(context.for_child({ cell.x + lead, cell.y, std::max(0.0f, cell.width - lead - place.inset * scale), cell.height }));
                         break;
                     }
                     }
@@ -360,6 +362,8 @@ namespace luil {
                 ui_element* part { nullptr };
                 std::size_t column { 0 };
                 part_kind kind { part_kind::cell };
+                // 칸 글과 같은 여백 안쪽에 앉힐 지은 칸이다 (`table_config::inset_built_cells`). 논리 픽셀.
+                float inset { 0.0f };
             };
 
             // 열이 앉는 구역의 물리 사각형이다. 레인이 없으면 행 전체다.
