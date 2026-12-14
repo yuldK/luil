@@ -271,7 +271,7 @@ namespace luil::win32 {
     // 계획해 표면에 넘긴다 — 마우스로 누를 수 없는 것은 보조 기술로도 누를 수
     // 없다 (accessibility-action-design.md). 글을 넣는 쓰기(`IValueProvider`)만
     // 아직 없다.
-    class uia_element_provider final : public IRawElementProviderSimple,
+    class uia_element_provider final : public IRawElementProviderSimple2,
         public IRawElementProviderFragment,
         public IInvokeProvider,
         public IRangeValueProvider,
@@ -313,6 +313,9 @@ namespace luil::win32 {
         HRESULT STDMETHODCALLTYPE GetPatternProvider(PATTERNID pattern, IUnknown** result) override;
         HRESULT STDMETHODCALLTYPE GetPropertyValue(PROPERTYID property, VARIANT* result) override;
         HRESULT STDMETHODCALLTYPE get_HostRawElementProvider(IRawElementProviderSimple** result) override;
+
+        // IRawElementProviderSimple2다. 요소의 컨텍스트 메뉴를 연다 (`access_command::show_context_menu`).
+        HRESULT STDMETHODCALLTYPE ShowContextMenu() override;
 
         // IRawElementProviderFragment다.
         HRESULT STDMETHODCALLTYPE Navigate(NavigateDirection direction, IRawElementProviderFragment** result) override;

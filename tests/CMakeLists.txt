@@ -13,6 +13,7 @@ add_executable(luil_core_tests
     text_document_tests.cpp
     submenu_tests.cpp
     command_tests.cpp
+    context_menu_access_tests.cpp
     ui_foundation_tests.cpp
     access_multiple_selection_tests.cpp
     accessibility_tests.cpp

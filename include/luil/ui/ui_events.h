@@ -391,6 +391,10 @@ namespace luil {
         //  - 가상 키가 없고 라벨도 없다. 단축키로 적거나 잡을 수 없다 (`shortcut_label`이 빈 글이다).
         //  - Android는 Alt 뗌을 보지 않아 보내지 않는다.
         alt_tap,
+        // 컨텍스트 메뉴 키다 (Win32 `VK_APPS`, Android `AKEYCODE_MENU`). Shift+F10과 같은 길을 탄다 — 초점이 선 요소부터
+        // 바깥으로 올라가 처음 만나는 `right_click` 액션을 요소 가운데 좌표로 실행한다.
+        //  - 예전에는 Win32에서 플랫폼 대역(`platform_key_code(0x5D)`)으로 왔다.
+        context_menu,
         first_platform_key = 0x1000,
     };
 

@@ -1126,6 +1126,8 @@ namespace luil::win32 {
             return E_POINTER;
         if (riid == IID_IUnknown || riid == __uuidof(IRawElementProviderSimple))
             *object = static_cast<IRawElementProviderSimple*>(this);
+        else if (riid == __uuidof(IRawElementProviderSimple2))
+            *object = static_cast<IRawElementProviderSimple2*>(this);
         else if (riid == __uuidof(IRawElementProviderFragment))
             *object = static_cast<IRawElementProviderFragment*>(this);
         else if (riid == __uuidof(IInvokeProvider))
@@ -1638,6 +1640,12 @@ namespace luil::win32 {
         if (result == nullptr)
             return E_POINTER;
         return root_->get_FragmentRoot(result);
+    }
+
+    HRESULT uia_element_provider::ShowContextMenu()
+    {
+        // 키보드의 Shift+F10·메뉴 키와 같은 액션이다 (요소의 `right_click`). 없으면 할 수 없는 일이다.
+        return perform(access_request { access_command::show_context_menu });
     }
 
     HRESULT uia_element_provider::Invoke()

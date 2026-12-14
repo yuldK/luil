@@ -112,6 +112,9 @@ namespace luil {
             if (info.scroll.has_value() == false)
                 return std::nullopt;
             break;
+        case access_command::show_context_menu:
+            // 메뉴를 여는 것에는 "이미"가 없다. 열 메뉴가 있는지는 요소가 답한다 (`right_click` 액션).
+            break;
         }
         return element.access_actions(request);
     }

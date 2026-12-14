@@ -207,6 +207,10 @@ namespace luil {
         // 흘리는 창의 자리를 백분율로 하라 (`access_request::horizontal_percent`·`vertical_percent`, 100은 끝).
         // 목표 자리를 나르는 절대 명령이라 기본 실행(클릭)이 없다. 요소가 답해야 한다 (`scroll_area_config::scroll_to_percent`).
         set_scroll_percent,
+        // 요소의 컨텍스트 메뉴를 열어라 (UIA `ShowContextMenu`).
+        // 기본은 요소의 `right_click` 액션을 요소 가운데 좌표로 실행하는 것이다 — 키보드의 Shift+F10·메뉴 키와 같은 액션이다.
+        // 그 액션이 없으면 할 수 없는 일이다. 클릭(`left_click`)으로 대신하지 않는다.
+        show_context_menu,
     };
 
     struct access_request
