@@ -2290,9 +2290,10 @@ TEST_CASE("Structure changes and focus reach the UIA sink once each", "[win32][u
 namespace {
     // 텍스트 칸 하나가 든 화면이다.
     // 문서는 u8"a가b😀c" — 1·3·1·4·1 byte라 문자 경계와 surrogate 쌍을 함께 잰다.
-    [[nodiscard]] std::shared_ptr<const luil::ui_tree> make_note_tree(luil::text_input_view value)
+    [[nodiscard]] std::shared_ptr<const luil::ui_tree> make_note_tree(luil::text_input_view value, const bool leaf = false)
     {
         auto page { std::make_unique<test_panel>(luil::ui_element_id { kind_panel, u8"root" }) };
+        page->set_access_leaf(leaf);
         page->add(std::make_unique<luil::text_input_element>(luil::ui_element_id { kind_item, u8"note" }, std::move(value), luil::text_input_config { .placeholder = u8"메모" }));
         return std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::move(page), { 0.0f, 0.0f, 200.0f, 100.0f }, 1.0f));
     }
@@ -2977,7 +2978,7 @@ namespace {
 
     // 천 줄짜리 다중 선택 목록이다. 다섯 줄마다 하나가 골라져 있다 (모두 이백 줄 — 창 밖에 짓는 한계보다 많다).
     // 창은 이백 픽셀이라 지어지는 행은 흘린 자리 근처의 열 줄 남짓과 창에 가까운 고른 행뿐이다.
-    [[nodiscard]] std::shared_ptr<const luil::ui_tree> make_long_list_tree(const float scroll_offset = 0.0f)
+    [[nodiscard]] std::shared_ptr<const luil::ui_tree> make_long_list_tree(const float scroll_offset = 0.0f, const bool leaf = false)
     {
         luil::virtual_list_config config {};
         config.owner = u8"files";
@@ -2991,7 +2992,9 @@ namespace {
         config.select = [](const std::u8string& key) { return luil::make_app_action(long_list_intent { u8"select", key }); };
         config.add_to_selection = [](const std::u8string& key) { return luil::make_app_action(long_list_intent { u8"add", key }); };
         config.scroll = [](const float delta) { return luil::make_app_action(long_list_intent { u8"scroll", {}, delta }); };
-        return std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::make_unique<luil::virtual_list_element>(std::move(config)), { 0.0f, 0.0f, 200.0f, 200.0f }, 1.0f));
+        auto list { std::make_unique<luil::virtual_list_element>(std::move(config)) };
+        list->set_access_leaf(leaf);
+        return std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::move(list), { 0.0f, 0.0f, 200.0f, 200.0f }, 1.0f));
     }
 
     [[nodiscard]] const long_list_intent& dispatched_long_list(const fake_uia_host& host)
@@ -4351,5 +4354,89 @@ TEST_CASE("A list header row reads as a header with no selection and no place in
     b->Release();
     rule->Release();
     header->Release();
+    root->Release();
+}
+
+TEST_CASE("A cached child cannot be invoked after its parent becomes an access leaf", "[win32][uia][access-leaf]")
+{
+    fake_uia_host host {};
+    host.tree = make_section_tree(false);
+    auto* const root { new luil::win32::uia_root_provider { host } };
+    auto* const child { root->make_element_provider({ kind_item, u8"child" }) };
+    REQUIRE(child->Invoke() == S_OK);
+    host.dispatched.clear();
+
+    auto section { std::make_unique<test_panel>(luil::ui_element_id { kind_panel, u8"section" }) };
+    section->set_access_leaf(true);
+    auto button { std::make_unique<luil::text_button_element>(luil::ui_element_id { kind_item, u8"child" }, luil::text_button_config { .text = u8"Child" }) };
+    button->set_action(luil::ui_trigger::left_click, tagged_action(u8"child"));
+    section->add(std::move(button));
+    host.tree = std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::move(section), { 0.0f, 0.0f, 200.0f, 100.0f }, 1.0f));
+    REQUIRE(host.tree->access_children_of(*host.tree->root()).empty());
+    CHECK(child->Invoke() == static_cast<HRESULT>(UIA_E_ELEMENTNOTAVAILABLE));
+    CHECK(child->SetFocus() == static_cast<HRESULT>(UIA_E_ELEMENTNOTAVAILABLE));
+    VARIANT value {};
+    CHECK(child->GetPropertyValue(UIA_NamePropertyId, &value) == static_cast<HRESULT>(UIA_E_ELEMENTNOTAVAILABLE));
+    CHECK(host.dispatched.empty());
+    CHECK(host.focus_requested == luil::ui_element_id {});
+    child->Release();
+    root->Release();
+}
+
+TEST_CASE("A folded child cannot be rediscovered through its text range or child window", "[win32][uia][access-leaf]")
+{
+    fake_uia_host host {};
+    host.tree = make_note_tree({ .text = u8"note" });
+    host.embedding = { kind_item, u8"note" };
+    host.embedded_window = HWND_MESSAGE;
+    auto* const root { new luil::win32::uia_root_provider { host } };
+    auto* const note { root->make_element_provider(host.embedding) };
+    ITextRangeProvider* range { nullptr };
+    REQUIRE(note->get_DocumentRange(&range) == S_OK);
+    REQUIRE(range != nullptr);
+    REQUIRE(range_text(*range) == L"note");
+
+    host.tree = make_note_tree({ .text = u8"note" }, true);
+    IRawElementProviderSimple* enclosing { nullptr };
+    CHECK(range->GetEnclosingElement(&enclosing) == static_cast<HRESULT>(UIA_E_ELEMENTNOTAVAILABLE));
+    CHECK(enclosing == nullptr);
+    BSTR text { nullptr };
+    CHECK(range->GetText(-1, &text) == static_cast<HRESULT>(UIA_E_ELEMENTNOTAVAILABLE));
+    CHECK(text == nullptr);
+    IRawElementProviderSimple* overridden { nullptr };
+    CHECK(root->GetOverrideProviderForHwnd(host.embedded_window, &overridden) == S_OK);
+    CHECK(overridden == nullptr);
+    range->Release();
+    note->Release();
+    root->Release();
+}
+
+TEST_CASE("Folding an accessible list also hides its unbuilt rows", "[win32][uia][virtual][access-leaf]")
+{
+    fake_uia_host host {};
+    host.tree = make_long_list_tree();
+    auto* const root { new luil::win32::uia_root_provider { host } };
+    auto* const list { root->make_element_provider({ luil::ui_element_kind::virtual_list, u8"files" }) };
+    VARIANT name { text_variant(L"item503") };
+    auto* const distant { find_item(*list, nullptr, UIA_NamePropertyId, name) };
+    static_cast<void>(VariantClear(&name));
+    REQUIRE(distant != nullptr);
+    REQUIRE(host.tree->find(distant->element_id()) == nullptr);
+    REQUIRE(read_text_property(*distant, UIA_NamePropertyId) == L"item503");
+
+    // 같은 키가 새 모델에 있어도 목록이 잎이 되면 기존 참조로 읽거나 실행할 수 없다.
+    host.tree = make_long_list_tree(0.0f, true);
+    REQUIRE_FALSE(serves_pattern(*list, UIA_ItemContainerPatternId));
+    REQUIRE(read_selection(*list).empty());
+    VARIANT value {};
+    CHECK(distant->GetPropertyValue(UIA_NamePropertyId, &value) == static_cast<HRESULT>(UIA_E_ELEMENTNOTAVAILABLE));
+    CHECK(distant->Select() == static_cast<HRESULT>(UIA_E_ELEMENTNOTAVAILABLE));
+    CHECK(distant->Realize() == static_cast<HRESULT>(UIA_E_ELEMENTNOTAVAILABLE));
+    CHECK(host.dispatched.empty());
+
+    host.tree = make_long_list_tree();
+    CHECK(read_text_property(*distant, UIA_NamePropertyId) == L"item503");
+    distant->Release();
+    list->Release();
     root->Release();
 }

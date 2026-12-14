@@ -115,6 +115,10 @@ TEST_CASE("An access leaf hides its children from the accessibility tree", "[ui]
     // 화면과 사람의 손은 그대로다 — hit test는 안쪽 단추를 찾고, 자식은 보이는 자리다.
     REQUIRE(tree->hit_test(185.0f, 25.0f)->id() == part_id(u8"more"));
     REQUIRE(tree->visibly_contains(part_id(u8"delete")));
+    REQUIRE(tree->access_contains(card));
+    REQUIRE_FALSE(tree->access_contains(part_id(u8"delete")));
+    REQUIRE_FALSE(luil::access_reachable(*tree, part_id(u8"delete")));
+    REQUIRE(luil::access_reachable(*plain, part_id(u8"delete")));
 }
 
 TEST_CASE("Focus inside an access leaf is reported on the leaf", "[ui][accessibility][access-leaf]")
