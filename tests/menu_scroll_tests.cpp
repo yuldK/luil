@@ -329,3 +329,63 @@ TEST_CASE("Menu keyboard support does not swallow ordinary wheel scrolling", "[u
     custom.set_tree(make_tree(make_config(100, 200.0f)));
     CHECK(custom.process(wheel).empty());
 }
+
+TEST_CASE("Enter does not dispatch a scrolled out command", "[ui][menu][menu-scroll][keyboard]")
+{
+    menu_policy policy {};
+    luil::interaction_controller controller { &policy };
+    controller.set_tree(make_tree(make_config(100, 200.0f)));
+    static_cast<void>(key(controller, luil::key_code::arrow_down, 10));
+    REQUIRE(controller.snapshot().menu_highlight == item(0));
+    const auto tree { make_tree(make_config(100, 200.0f, 300.0f)) };
+    controller.set_tree(tree);
+    const auto bounds { tree->find(item(0))->bounds() };
+    CAPTURE(bounds.y, bounds.height);
+    REQUIRE(bounds.y + bounds.height <= 0.0f);
+    const auto reveal { key(controller, luil::key_code::enter, 30) };
+    REQUIRE(reveal.size() == 1u);
+    REQUIRE(scrolled(reveal).has_value());
+    CHECK(*scrolled(reveal) == Catch::Approx(-300.0f));
+    controller.set_tree(make_tree(make_config(100, 200.0f)));
+    const auto selected { key(controller, luil::key_code::enter, 50) };
+    REQUIRE(selected.size() == 1u);
+    const auto* const message { std::get_if<luil::app_message>(&selected.front()) };
+    REQUIRE(message != nullptr);
+    REQUIRE(message->get<select_intent>() != nullptr);
+    CHECK(message->get<select_intent>()->key == u8"i0");
+}
+
+TEST_CASE("Default and submenu commands must be revealed before activation", "[ui][menu][menu-scroll][keyboard]")
+{
+    menu_policy policy {};
+    luil::interaction_controller controller { &policy };
+    auto config { make_config(100, 200.0f, 300.0f) };
+    config.default_key = u8"i0";
+    SECTION("A default command is outside the viewport")
+    {
+        controller.set_tree(make_tree(config));
+        const auto actions { key(controller, luil::key_code::enter, 10) };
+        REQUIRE(actions.size() == 1u);
+        CHECK(scrolled(actions).has_value());
+    }
+    SECTION("A submenu anchor is outside the viewport")
+    {
+        config.items.front().children.push_back({ .key = u8"child", .label = u8"Child" });
+        config.open_submenu = config.select;
+        controller.set_tree(make_tree(config));
+        static_cast<void>(key(controller, luil::key_code::arrow_down, 10));
+        REQUIRE(controller.snapshot().menu_highlight == item(0));
+        for (const auto code : { luil::key_code::arrow_right, luil::key_code::enter })
+        {
+            const auto actions { key(controller, code, 20) };
+            REQUIRE(actions.size() == 1u);
+            CHECK(scrolled(actions).has_value());
+        }
+    }
+    SECTION("Without a scroll action the invisible command remains unavailable")
+    {
+        config.scroll = {};
+        controller.set_tree(make_tree(config));
+        CHECK(key(controller, luil::key_code::enter, 10).empty());
+    }
+}
