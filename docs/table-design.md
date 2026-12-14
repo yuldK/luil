@@ -79,6 +79,8 @@
 - ←·→는 본문 목록이 계층으로 먼저 쓰고(접기·부모로·펴기·첫 자식으로), 갈 곳이 없을 때만 표의 가로 스크롤이 된다.
 - `check_column`의 칸 앞에 체크박스가 선다. 상태는 `check_state_of`가 답하고(일부 상태는 `aggregate_check`로 계산), 누르면 `toggle_check(행 키)`다. 체크박스를 눌러도 초점은 본문에 남는다(`set_pointer_focus_target`).
 - 본문이 Space를 실행 키로 쓰지 않으면(`rows.activate`가 비었으면) Space가 커서 행의 체크다.
+  - Space를 미리 보기·열기 같은 다른 명령에 쓰는 표는 `check_space`를 `ignore`로 둔다. 표가 Space를 쓰지 않아 `key_handler`·앱 단축키로 흐르고, 상자 클릭은 그대로 `toggle_check`다.
+- `check_state_of`가 `check_state::none`을 돌려준 행(묶음 머리 행·잠긴 행)에는 상자가 서지 않고 칸 자리만 빈다. 글과 지은 칸은 다른 행과 줄을 맞춘다. 상자·접근 항목이 없고, 그 행이 커서일 때의 Space는 키만 삼킨다. 부모 상태를 모으는 `aggregate_check`는 `none`을 세지 않는다.
 - 트리 열과 체크 열이 같으면 삼각형, 체크박스, 글 순서다.
 
 ## 셀 커서와 편집
@@ -149,5 +151,6 @@
 - [table_sort_glyph_tests.cpp](../tests/table_sort_glyph_tests.cpp): 정렬 글리프의 기본값·고른 값·한쪽만 고른 값.
   [table_sort_glyph_native_tests.cpp](../tests/table_sort_glyph_native_tests.cpp)(Windows test 묶음, 글꼴을 싣는다)는 배율 1·1.5·2에서
   기본 화살표를 고른 그림이 비운 그림과 같고 꺾쇠가 같은 자리·색에 서는지 확인한다.
+- 상자가 없는 행(`check_state::none`)의 빈 자리·접근 항목 없음·Space 삼킴, `check_space = ignore`에서 Space가 체크를 내지 않고 상자 클릭은 체크인 것
 - 지은 칸의 여백(`inset_built_cells`): 기본은 칸 전체, 참이면 배율 1·1.5·2에서 트리 열·체크 칸 뒤와 열 여백까지 글의 왼쪽과 같은 자리.
 - 열의 가운데 말줄임 값이 그리기까지 닿는 것. 이 실행 파일은 글꼴이 없어 줄인 글의 앞뒤는 `elide_text_middle`의 몫이다

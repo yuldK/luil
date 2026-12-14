@@ -659,6 +659,61 @@ TEST_CASE("The check column shows each row's state and toggles without stealing 
     REQUIRE(message_at<resize_end_intent>(spaced, 0)->column == u8"row-c");
 }
 
+TEST_CASE("Rows without a check box keep the slot and ignore Space", "[ui][table][check][check-none]")
+{
+    luil::table_config config { make_config(true) };
+    config.check_column = u8"name";
+    config.check_state_of = [](const luil::virtual_list_item& row, std::size_t) { return row.key == u8"row-b" ? luil::check_state::none : luil::check_state::checked; };
+    config.toggle_check = [](const std::u8string& row) { return luil::make_app_action(resize_end_intent { row }); };
+    config.rows.cursor = u8"row-b";
+    const std::shared_ptr<const luil::ui_tree> tree { published(config) };
+    REQUIRE(tree->duplicate_ids().empty());
+
+    // 상자도 접근 항목도 없다. 칸 자리는 비어 지은 칸이 다른 행과 같은 자리에 선다.
+    REQUIRE(tree->find({ luil::ui_element_kind::check, part(u8"row-b") }) == nullptr);
+    REQUIRE(tree->find({ luil::ui_element_kind::check, part(u8"row-a") }) != nullptr);
+    REQUIRE(find(*tree, { kind_cell, u8"row-b/name" }).bounds().x == find(*tree, { kind_cell, u8"row-a/name" }).bounds().x);
+    REQUIRE(find(*tree, { kind_cell, u8"row-b/name" }).bounds().x == luil::check_box_size + 8.0f);
+
+    // Space는 아무 일도 하지 않는다 (키는 삼킨다).
+    luil::interaction_controller controller {};
+    controller.set_tree(tree);
+    focus_body(controller);
+    REQUIRE(controller.process(press(luil::key_code::space, 10)).empty());
+
+    // 상자가 있는 행은 지금처럼 Space가 체크다.
+    config.rows.cursor = u8"row-a";
+    controller.set_tree(published(config));
+    const auto toggled { controller.process(press(luil::key_code::space, 20)) };
+    REQUIRE(message_at<resize_end_intent>(toggled, 0) != nullptr);
+    REQUIRE(message_at<resize_end_intent>(toggled, 0)->column == u8"row-a");
+}
+
+TEST_CASE("A table can leave Space to other commands and still toggle by click", "[ui][table][check][check-space]")
+{
+    luil::table_config config { make_config() };
+    config.check_column = u8"name";
+    config.check_state_of = [](const luil::virtual_list_item&, std::size_t) { return luil::check_state::unchecked; };
+    config.toggle_check = [](const std::u8string& row) { return luil::make_app_action(resize_end_intent { row }); };
+    config.check_space = luil::table_check_space::ignore;
+    config.rows.cursor = u8"row-c";
+    const std::shared_ptr<const luil::ui_tree> tree { published(config) };
+
+    luil::interaction_controller controller {};
+    controller.set_tree(tree);
+    focus_body(controller);
+    // 표가 Space를 쓰지 않는다. 위(앱 단축키)로 흐른다.
+    const auto spaced { controller.process(press(luil::key_code::space, 10)) };
+    REQUIRE(message_at<resize_end_intent>(spaced, 0) == nullptr);
+
+    // 상자 클릭은 지금처럼 체크다.
+    const luil::rect_f box { find(*tree, { luil::ui_element_kind::check, part(u8"row-c") }).bounds() };
+    static_cast<void>(controller.process(luil::pointer_pressed_event { box.x + 10.0f, box.y + box.height / 2.0f, luil::pointer_button::left, at(20) }));
+    const auto clicked { controller.process(luil::pointer_released_event { box.x + 10.0f, box.y + box.height / 2.0f, luil::pointer_button::left, at(25) }) };
+    REQUIRE(message_at<resize_end_intent>(clicked, 0) != nullptr);
+    REQUIRE(message_at<resize_end_intent>(clicked, 0)->column == u8"row-c");
+}
+
 TEST_CASE("With cell navigation left and right move the cell cursor and reveal it", "[ui][table][cells]")
 {
     luil::interaction_controller controller {};

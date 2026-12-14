@@ -142,15 +142,16 @@ namespace luil {
 
     check_state aggregate_check(const std::span<const check_state> children) noexcept
     {
-        if (children.empty())
-            return check_state::unchecked;
-        const check_state first { children.front() };
-        if (first == check_state::mixed)
-            return check_state::mixed;
+        std::optional<check_state> first {};
         for (const check_state state : children)
-            if (state != first)
+        {
+            if (state == check_state::none)
+                continue;
+            if (state == check_state::mixed || (first.has_value() && state != *first))
                 return check_state::mixed;
-        return first;
+            first = state;
+        }
+        return first.value_or(check_state::unchecked);
     }
 
     check_element::check_element(check_config config)
