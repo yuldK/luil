@@ -142,11 +142,11 @@ TEST_CASE("The action context tells Enter, Space and the pointer apart", "[ui][i
     REQUIRE(spaced->context.origin == luil::action_origin::keyboard_space);
     REQUIRE(spaced->context.shift);
 
-    // 컨텍스트 메뉴 키는 그 밖의 키다.
+    // 컨텍스트 메뉴 키는 그 출처를 따로 싣는다 — 같은 액션이 오른쪽 클릭과 키를 가른다.
     const ran* const menu { ran_of(key(controller, luil::key_code::f10, 300, true)) };
     REQUIRE(menu != nullptr);
     REQUIRE(menu->name == u8"menu");
-    REQUIRE(menu->context.origin == luil::action_origin::keyboard);
+    REQUIRE(menu->context.origin == luil::action_origin::keyboard_context_menu);
 }
 
 TEST_CASE("Assistive technology runs carry their origin and the surface focus", "[ui][accessibility][action-origin]")

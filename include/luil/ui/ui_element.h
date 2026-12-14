@@ -107,10 +107,12 @@ namespace luil {
         keyboard_enter,
         // 초점 컨트롤을 Space로 실행했다.
         keyboard_space,
-        // 그 밖의 키다 (Shift+F10·메뉴 키의 컨텍스트 메뉴, 메뉴의 접근 키, 가둠의 Esc).
+        // 그 밖의 키다 (메뉴의 접근 키, 가둠의 Esc).
         keyboard,
         // 보조 기술이 시켰다 (UIA Invoke·Toggle·Select·ShowContextMenu 등).
         assistive_technology,
+        // 키보드의 컨텍스트 메뉴다 (Shift+F10·메뉴 키). 좌표는 겨냥한 자리(`keyboard_context_menu_target`)의 가운데다.
+        keyboard_context_menu,
     };
 
     // 액션 실행 시점의 문맥이다.
@@ -1010,6 +1012,19 @@ namespace luil {
         [[nodiscard]] bool operator==(const tooltip_interaction&) const = default;
     };
 
+    // 키보드 컨텍스트 메뉴가 겨냥할 자리다 (`ui_element::keyboard_context_menu_target`).
+    struct context_menu_target
+    {
+        // `right_click` 액션을 실행할 요소다 (보통 지금 행·칸). 비면 답한 요소 자신이다.
+        //  - 그 요소가 tree에 없거나, 꺼졌거나, `right_click` 액션이 없으면 아무 일도 없다 (키는 쓰인 것이다).
+        ui_element_id element {};
+        // 액션 문맥의 좌표다 (표면 좌표, 물리 픽셀). 메뉴가 놓일 자리이기도 하다.
+        float x { 0.0f };
+        float y { 0.0f };
+
+        [[nodiscard]] bool operator==(const context_menu_target&) const = default;
+    };
+
     // 요소 하나 안의 칸이다 (`ui_element::region_at`). 트리맵·히트맵·달력 격자처럼 칸마다 자식 요소를 짓지 않는 요소가 답한다.
     struct ui_region
     {
@@ -1362,6 +1377,13 @@ namespace luil {
         // 그 자리(표면 좌표, 물리 픽셀)의 칸이다. 칸이 아닌 자리는 nullopt다. 기본은 늘 nullopt다.
         //  - `set_regions(true)`인 요소에만 묻는다. 게시된 tree의 요소가 답하므로 const이고 tree를 바꾸지 않는다.
         [[nodiscard]] virtual std::optional<ui_region> region_at(float x, float y) const;
+        // 키보드 컨텍스트 메뉴(Shift+F10·메뉴 키)가 이 요소 안에서 겨냥할 자리다. 기본은 nullopt다.
+        //  - 초점이 이 요소나 그 자손에 있을 때, 조상을 찾아 올라가는 길에서 이 요소에 닿으면 묻는다.
+        //  - 값이 있으면 그 요소의 `right_click` 액션을 그 좌표로 실행하고 찾기를 끝낸다. 비면 지금처럼 이 요소의
+        //    `right_click`을 보고 위로 찾는다.
+        //  - 행·칸을 자식으로 짓되 초점은 자기가 쥐는 컨트롤(가상 목록·표·달력 격자)이 "지금 칸"을 답하는 자리다.
+        //    가상 목록은 커서 행을 답한다.
+        [[nodiscard]] virtual std::optional<context_menu_target> keyboard_context_menu_target() const;
         // 커스텀 내용이 문자열 대신 표시된다. 빈 content로 지우면 문자열 표시로 돌아간다.
         // 게시 후에는 내용 tree도 불변이다. 화면 밖으로 넘치는 내용은 표면 안에서 잘린다.
         void set_tooltip_content(tooltip_config config);
