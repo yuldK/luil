@@ -192,12 +192,13 @@ namespace luil {
 
     ui_element_id access_focus_target(const ui_tree& tree, const ui_element_id& id)
     {
-        // 바깥 잎이 이긴다 — 잎 안의 잎도 보조 기술에는 바깥 잎 하나다. 길은 자신이 맨 앞, root가 맨 뒤다.
-        const std::vector<const ui_element*> path { tree.ancestry_of(id) };
-        for (auto element { path.rbegin() }; element != path.rend(); ++element)
-            if ((*element)->access_leaf())
-                return (*element)->id();
-        return id;
+        if (tree.access_contains(id))
+            return id;
+        // 잎 아래에서는 접근 부모가 바깥 잎에서 멈춘다. 구조 잎은 그 자신도 줄에 서지 않는다.
+        const ui_element* const parent { tree.access_parent_of(id) };
+        if (parent != nullptr && parent->access_leaf())
+            return parent->id();
+        return {};
     }
 
     const ui_element* access_parent(const ui_tree& tree, const ui_element_id& id)
