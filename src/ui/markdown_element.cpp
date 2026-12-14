@@ -248,6 +248,9 @@ namespace luil {
                 // 열 수 있는 링크는 Tab의 자리다. 초점 element의 Enter·Space가 클릭과 같은 길로 열고, 초점 테는 tree가 두른다.
                 // 표시만 하는 링크는 누를 것이 없어 자리도 없다.
                 set_tab_stop(config.activate_link != nullptr);
+                if (config.link_tooltip != nullptr)
+                    if (std::u8string tooltip { config.link_tooltip(destination) }; tooltip.empty() == false)
+                        set_tooltip(std::move(tooltip));
             }
             void place(std::vector<rect_f> fragments)
             {

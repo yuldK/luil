@@ -42,6 +42,9 @@ namespace luil {
         // 블록을 폭에서 접는 자리를 고르는 규칙이다 (line_break.h). 비면 앱 스타일의 `text.wrap_policy`다
         // (배치 문맥의 `style`, docs/wrap-policy-key-design.md). 적은 값이 스타일보다 앞선다.
         std::optional<text::line_break_policy> line_break {};
+        // 링크에 머무를 때 뜨는 툴팁을 도착 주소로 짓는다 (보통 주소 그대로나 "주소 — Ctrl+클릭"). 비거나 빈 글을 돌려주면 없다.
+        //  - 보조 기술에는 링크의 도움말로 읽힌다. 링크의 이름은 그대로 보이는 글이다.
+        std::function<std::u8string(std::u8string_view destination)> link_tooltip {};
     };
 
     // 선택·편집 상태가 없는 마크다운 본문이다. 링크는 자식 접근 요소이자 클릭 대상이다.
