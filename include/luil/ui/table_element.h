@@ -86,7 +86,8 @@ namespace luil {
         std::u8string access_name {};
         // 칸 글의 좌우 안쪽 여백이다 (논리 픽셀). 음수(기본)면 `table_cell_padding`이다 (`table_column_padding`).
         //  - 머리글과 본문이 같은 값을 써서 글의 끝이 맞는다. 정렬 화살표도 이 여백 안쪽에 선다.
-        //  - 표가 그리는 글(`cell_text`)과 머리글에만 쓰인다. 앱이 지은 칸(`build_cell`)은 칸 전체를 받고, 트리 열의
+        //  - 표가 그리는 글(`cell_text`)과 머리글에만 쓰인다. 앱이 지은 칸(`build_cell`)은 칸 전체를 받고(`inset_built_cells`가
+        //    참이면 이 여백 안쪽이다), 트리 열의
         //    삼각형·체크 칸 자리는 그대로 `table_cell_padding`이다.
         float cell_padding { -1.0f };
     };
@@ -218,6 +219,11 @@ namespace luil {
         std::size_t frozen_columns { 0 };
         // 정렬 방향을 보이는 글리프다. 비면(0) 지금의 화살표다 (`table_sort_glyph`).
         table_sort_glyphs sort_glyphs {};
+        // 참이면 앱이 지은 칸(`build_cell`)도 표가 그리는 글과 같은 여백(`table_column_padding`) 안쪽에 선다.
+        //  - 거짓(기본)이면 지금처럼 칸 전체를 받는다 — 지은 칸이 스스로 여백을 둔다.
+        //  - 참이면 지은 칸의 왼쪽이 같은 열 글의 왼쪽과 같다 (트리 열의 들여쓰기·삼각형, 체크 칸 뒤도 같다). 오른쪽도 같은 여백만큼 준다.
+        //  - 편집기(`build_editor`)는 지금처럼 칸 전체를 받는다.
+        bool inset_built_cells { false };
     };
 
     // 열 하나가 차지하는 가로 자리다 (논리 픽셀, 가로 스크롤 전).
