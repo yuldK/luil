@@ -70,10 +70,19 @@ namespace luil {
             const ui_element* const hit { tree.hit_test(x, y) };
             if (hit == nullptr || button == pointer_button::middle)
                 return hit;
+            // 모달을 덮은 가림막이 맞았어도 조상에는 가려진 페이지가 들어 있다. 가장 안쪽 모달까지만 묻는다.
             const ui_trigger trigger { trigger_of(button) };
-            for (const ui_element* const element : tree.ancestry_of(hit->id()))
+            const ui_element* const trap { tree.focus_trap() };
+            const auto path { tree.ancestry_of(hit->id()) };
+            if (trap != nullptr && std::find(path.begin(), path.end(), trap) == path.end())
+                return nullptr;
+            for (const ui_element* const element : path)
+            {
                 if (element->enabled() && element->action(trigger) != nullptr)
                     return element;
+                if (element == trap)
+                    break;
+            }
             return nullptr;
         }
     }
@@ -268,6 +277,13 @@ namespace luil {
             cancel_touch();
         if (inertia_.has_value() && surface_tree(inertia_->surface) == nullptr)
             inertia_.reset();
+        if (middle_press_.has_value())
+        {
+            const ui_tree* const tree { surface_tree(middle_press_->surface) };
+            const ui_element* const trap { tree != nullptr ? tree->focus_trap() : nullptr };
+            if (tree == nullptr || (trap != nullptr) != middle_press_->trap.has_value() || (trap != nullptr && trap->id() != *middle_press_->trap))
+                middle_press_.reset();
+        }
         // 사라진 표면의 접촉은 이벤트가 더 오지 않는다. 쥔 잉크 접촉은 `refresh_hover_tracking`이 `cancel`로 닫는다.
         std::erase_if(swallowed_, [this](const swallowed_contact& value) { return surface_tree(value.surface) == nullptr; });
         if (pointer_contact_.has_value() && surface_tree(pointer_contact_->surface) == nullptr)
@@ -1355,7 +1371,11 @@ namespace luil {
             const ui_tree* const tree { event.device == pointer_device::touch ? nullptr : surface_tree(event.surface) };
             const ui_element* const hit { tree != nullptr ? auxiliary_target(*tree, event.button, event.x, event.y) : nullptr };
             if (hit != nullptr && hit->enabled())
+            {
                 middle_press_ = middle_press { event.button, hit->id(), event.surface, event.device, event.pointer_id, event.x, event.y };
+                if (const ui_element* const trap { tree->focus_trap() }; trap != nullptr)
+                    middle_press_->trap = trap->id();
+            }
             return {};
         }
         // 마우스·펜의 새 누름은 진행 중인 잉크 접촉을 거둔다 (손바닥이 먼저 닿아 시작한 터치 획도 펜이 닿는 순간 `cancel`이다).

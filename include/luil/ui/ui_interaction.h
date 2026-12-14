@@ -1093,6 +1093,8 @@ namespace luil {
             std::uint32_t pointer_id { 0 };
             float x { 0.0f };
             float y { 0.0f };
+            // 누른 뒤 모달이 열렸다가 닫혀도 옛 페이지로 누름을 돌려보내지 않는다.
+            std::optional<ui_element_id> trap {};
         };
         std::optional<middle_press> middle_press_ {};
         // 잉크 캔버스가 쥔 접촉이다 (`ink_source`, ink-design.md). 펜·마우스·손가락 모두 이 하나가 든다.
