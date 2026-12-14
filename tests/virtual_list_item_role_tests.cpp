@@ -236,3 +236,19 @@ TEST_CASE("A virtual list can be its own focus region stop", "[ui][list][focus-r
     CHECK(tree.next_focus_region({}, true) == id);
     CHECK(tree.next_focus_region({}, false) == id);
 }
+
+TEST_CASE("A disabled entry retains its selection property", "[ui][list][item-role][accessibility]")
+{
+    auto config { grouped_config() };
+    config.items[1].enabled = false;
+    config.selected = u8"a";
+    const auto tree { published(std::move(config)) };
+    const auto info { luil::access_info_of(row(*tree, u8"a")) };
+    REQUIRE(info.role == luil::access_role::list_item);
+    CHECK_FALSE(info.enabled);
+    CHECK(info.selected == false);
+    const auto probe { list_of(*tree).access_item_probe(1u) };
+    REQUIRE(probe != nullptr);
+    CHECK(probe->accessibility().selected == false);
+    CHECK(list_of(*tree).access_selected_indices().empty());
+}

@@ -2343,6 +2343,10 @@ namespace luil::win32 {
                         ++next_selected;
                         continue;
                     }
+                    // 제목과 구분 줄은 고름 속성이 없어 '고르지 않음'에도 해당하지 않는다.
+                    const auto candidate { items->access_item_probe(index) };
+                    if (candidate == nullptr || candidate->accessibility().selected.has_value() == false)
+                        continue;
                     found = index;
                     break;
                 }

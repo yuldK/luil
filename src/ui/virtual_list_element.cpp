@@ -1004,8 +1004,8 @@ namespace luil {
     {
         const virtual_list_item& item { model()[index] };
         const bool at_cursor { cursor_.has_value() && *cursor_ == index };
-        auto row { std::make_unique<virtual_row_element>(virtual_list_row_id(config_.owner, item.key), id(), item.key, item.label, item.enabled, selected, at_cursor,
-            virtual_list_item_role(item, config_.row_role), selectable(item))
+        auto row { std::make_unique<virtual_row_element>(virtual_list_row_id(config_.owner, item.key), id(), item.key, item.label, item.enabled, selected, at_cursor
+            , virtual_list_item_role(item, config_.row_role), virtual_list_item_is_entry(item))
         };
         row->set_hover_shape(config_.hover_shape);
         if (item.tooltip.empty() == false)
