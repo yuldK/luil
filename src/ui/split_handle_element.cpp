@@ -6,6 +6,7 @@
 #include "include/core/SkPaint.h"
 #include "include/core/SkRect.h"
 
+#include <cmath>
 #include <utility>
 
 namespace luil {
@@ -15,6 +16,12 @@ namespace luil {
         constexpr float handle_line_width { 2.0f };
         // 쉬는 동안의 구분선 두께다 (판을 가르는 다른 1 px 선과 같다).
         constexpr float resting_divider_width { 1.0f };
+
+        // 앱이 준 키 거리, 없으면 기본 상수다.
+        [[nodiscard]] float step_or(const float value, const float fallback) noexcept
+        {
+            return value > 0.0f && std::isfinite(value) ? value : fallback;
+        }
     }
 
     split_handle_element::split_handle_element(const ui_element_id id, split_handle_config config)
@@ -43,25 +50,35 @@ namespace luil {
             target.on_release = [this](const ui_action_context&, drag_velocity) -> std::vector<input_action> { return { config_.finish() }; };
         set_pointer_drag_target(std::move(target));
 
+        // 움직이지 않은 두 번 누르기와 Enter·Space가 기본 길이로 되돌린다. 컨트롤러가 손잡이의 뗌 둘을 두 번 누르기로 잇는다.
+        if (config_.reset != nullptr)
+        {
+            const auto reset = [this](const ui_action_context&) -> std::vector<input_action> { return { config_.reset() }; };
+            set_action(ui_trigger::double_click, reset);
+            set_action(ui_trigger::left_click, reset);
+        }
+
         set_tab_stop(true);
         key_step_target steps {};
         // 커서를 고르는 그 값이 화살표의 축도 고른다.
         steps.axis = config_.axis == split_axis::horizontal ? focus_axis::horizontal : focus_axis::vertical;
         steps.on_step = [this](const value_step step) -> std::optional<std::vector<input_action>> {
             float moved { 0.0f };
+            const float one { step_or(config_.key_step, split_handle_key_step) };
+            const float page { step_or(config_.key_page_step, split_handle_key_page_step) };
             switch (step)
             {
             case value_step::decrease:
-                moved = -split_handle_key_step;
+                moved = -one;
                 break;
             case value_step::increase:
-                moved = split_handle_key_step;
+                moved = one;
                 break;
             case value_step::decrease_page:
-                moved = -split_handle_key_page_step;
+                moved = -page;
                 break;
             case value_step::increase_page:
-                moved = split_handle_key_page_step;
+                moved = page;
                 break;
             case value_step::minimum:
             case value_step::maximum:

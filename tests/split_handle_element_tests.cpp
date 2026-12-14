@@ -8,6 +8,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <chrono>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <variant>
@@ -309,4 +310,125 @@ TEST_CASE("A split handle does not answer Home and End", "[ui][split][focus]")
     const auto handle { make_handle(luil::split_axis::horizontal, luil::split_grows::toward_end, 1.0f) };
     REQUIRE(handle->key_step()->on_step(luil::value_step::minimum).has_value() == false);
     REQUIRE(handle->key_step()->on_step(luil::value_step::maximum).has_value() == false);
+}
+
+namespace {
+    struct reset_intent
+    {
+    };
+
+    [[nodiscard]] std::size_t count_reset(const std::vector<luil::input_action>& actions)
+    {
+        std::size_t count { 0 };
+        for (const luil::input_action& action : actions)
+            if (const auto* const message { std::get_if<luil::app_message>(&action) }; message != nullptr && message->get<reset_intent>() != nullptr)
+                ++count;
+        return count;
+    }
+
+    // 손잡이 하나만 선 화면이다 (x 100..108).
+    [[nodiscard]] std::shared_ptr<const luil::ui_tree> make_reset_tree(const bool with_reset)
+    {
+        auto root { std::make_unique<pane>(luil::ui_element_id { luil::ui_element_kind::root }) };
+        root->arrange({ { 0.0f, 0.0f, 800.0f, 600.0f }, 1.0f });
+        luil::split_handle_config config {};
+        config.resize = make_resize_factory();
+        config.finish = make_finish_factory();
+        if (with_reset)
+            config.reset = []() { return luil::input_action { luil::app_message { reset_intent {} } }; };
+        auto handle { std::make_unique<luil::split_handle_element>(luil::ui_element_id { kind_handle }, config) };
+        handle->arrange({ { 100.0f, 0.0f, 8.0f, 600.0f }, 1.0f });
+        root->add(std::move(handle));
+        return std::make_shared<const luil::ui_tree>(std::move(root));
+    }
+
+    // 누르고(움직임 `wander`만큼 갔다 돌아와) 뗀 액션이다.
+    [[nodiscard]] std::vector<luil::input_action> click_handle(luil::interaction_controller& controller, const float x, const int time, const float wander = 0.0f)
+    {
+        static_cast<void>(controller.process(luil::pointer_pressed_event { x, 300.0f, luil::pointer_button::left, at(time) }));
+        if (wander != 0.0f)
+        {
+            static_cast<void>(controller.process(luil::pointer_moved_event { x + wander, 300.0f, at(time + 5) }));
+            static_cast<void>(controller.process(luil::pointer_moved_event { x, 300.0f, at(time + 10) }));
+        }
+        return controller.process(luil::pointer_released_event { x, 300.0f, luil::pointer_button::left, at(time + 20) });
+    }
+}
+
+TEST_CASE("Two still presses on a split handle reset it after each release still finishes", "[ui][split][interaction][split-reset]")
+{
+    luil::interaction_config config {};
+    config.double_click_time = std::chrono::milliseconds { 500 };
+    config.double_click_distance = 4.0f;
+    {
+        luil::interaction_controller controller { nullptr, config };
+        controller.set_tree(make_reset_tree(true));
+        const std::vector<luil::input_action> first { click_handle(controller, 104.0f, 0) };
+        REQUIRE(count_finish(first) == 1u);
+        REQUIRE(count_reset(first) == 0u);
+        const std::vector<luil::input_action> second { click_handle(controller, 105.0f, 200) };
+        REQUIRE(count_finish(second) == 1u);
+        REQUIRE(count_reset(second) == 1u);
+        // 끝 알림이 먼저, 되돌리기가 그 뒤다.
+        REQUIRE(std::get<luil::app_message>(second.back()).get<reset_intent>() != nullptr);
+        // 셋째 누름은 새 짝의 첫째다.
+        REQUIRE(count_reset(click_handle(controller, 105.0f, 400)) == 0u);
+    }
+    // 두 번 누르기 거리를 넘어 움직인 누름은 짝이 되지 않는다 (돌아와 떼도).
+    {
+        luil::interaction_controller controller { nullptr, config };
+        controller.set_tree(make_reset_tree(true));
+        static_cast<void>(click_handle(controller, 104.0f, 0, 5.0f));
+        REQUIRE(count_reset(click_handle(controller, 104.0f, 200)) == 0u);
+        REQUIRE(count_reset(click_handle(controller, 104.0f, 400, 5.0f)) == 0u);
+    }
+    // 시간이 지나면 짝이 아니다.
+    {
+        luil::interaction_controller controller { nullptr, config };
+        controller.set_tree(make_reset_tree(true));
+        static_cast<void>(click_handle(controller, 104.0f, 0));
+        REQUIRE(count_reset(click_handle(controller, 104.0f, 900)) == 0u);
+    }
+    // 비우면 지금과 같다 — 두 번 눌러도 끝 알림뿐이다.
+    {
+        luil::interaction_controller controller { nullptr, config };
+        controller.set_tree(make_reset_tree(false));
+        static_cast<void>(click_handle(controller, 104.0f, 0));
+        const std::vector<luil::input_action> second { click_handle(controller, 104.0f, 200) };
+        REQUIRE(count_finish(second) == 1u);
+        REQUIRE(count_reset(second) == 0u);
+    }
+}
+
+TEST_CASE("Enter and Space on a focused split handle reset it", "[ui][split][focus][split-reset]")
+{
+    const std::shared_ptr<const luil::ui_tree> tree { make_reset_tree(true) };
+    luil::interaction_controller controller {};
+    controller.set_tree(tree);
+    static_cast<void>(controller.process(luil::key_pressed_event { luil::key_code::tab, false, false, false, false, at(0) }));
+    REQUIRE(controller.snapshot().focused == luil::ui_element_id { kind_handle });
+    REQUIRE(count_reset(controller.process(luil::key_pressed_event { luil::key_code::enter, false, false, false, false, at(10) })) == 1u);
+
+    // 비운 손잡이는 Enter에 할 일이 없다.
+    const std::shared_ptr<const luil::ui_tree> plain { make_reset_tree(false) };
+    REQUIRE(plain->find(luil::ui_element_id { kind_handle })->action(luil::ui_trigger::left_click) == nullptr);
+    REQUIRE(plain->find(luil::ui_element_id { kind_handle })->action(luil::ui_trigger::double_click) == nullptr);
+}
+
+TEST_CASE("A split handle takes its key and page steps from the config", "[ui][split][focus]")
+{
+    luil::split_handle_config config {};
+    config.resize = make_resize_factory();
+    config.key_step = 2.0f;
+    config.key_page_step = 20.0f;
+    const luil::split_handle_element handle { luil::ui_element_id { kind_handle }, config };
+    require_delta(*handle.key_step()->on_step(luil::value_step::increase), 2.0f);
+    require_delta(*handle.key_step()->on_step(luil::value_step::decrease_page), -20.0f);
+
+    // 0 이하·무한은 기본 상수다.
+    config.key_step = -1.0f;
+    config.key_page_step = std::numeric_limits<float>::infinity();
+    const luil::split_handle_element fallback { luil::ui_element_id { kind_handle }, config };
+    require_delta(*fallback.key_step()->on_step(luil::value_step::increase), luil::split_handle_key_step);
+    require_delta(*fallback.key_step()->on_step(luil::value_step::increase_page), luil::split_handle_key_page_step);
 }
