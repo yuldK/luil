@@ -134,7 +134,7 @@ namespace luil {
         // 체크 칸을 둘 열이다 (열 키). 비어 있으면 체크 칸이 없다.
         //  - 칸 앞에 체크박스가 서고, 상태는 `check_state_of`가 답한다. 폴더처럼 일부만 고른 행은 `mixed`다
         //    (`aggregate_check`). 트리 열과 같은 열이면 삼각형 뒤에 선다.
-        //  - 누르거나, 본문이 Space를 쓰지 않을 때(`rows.activate`가 비었을 때) Space가 `toggle_check(행 키)`를 낸다.
+        //  - 누르거나, 본문이 Space를 쓰지 않을 때(`rows.activate`·`activate_with`가 비었을 때) Space가 `toggle_check(행 키)`를 낸다.
         //    다음 상태는 앱이 정한다.
         std::u8string check_column {};
         std::function<check_state(const virtual_list_item& row, std::size_t index)> check_state_of {};

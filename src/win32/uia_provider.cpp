@@ -1098,7 +1098,10 @@ namespace luil::win32 {
             const ui_element_id& reached { probe != nullptr ? container_ : id_ };
             if (element->enabled() == false || access_reachable(*tree, reached) == false)
                 return UIA_E_ELEMENTNOTENABLED;
-            std::optional<std::vector<input_action>> planned { plan_access_request(*element, request) };
+            // 실행 문맥이 그 표면의 키보드 초점을 싣는다 (`ui_action_context::focused`).
+            access_request located { request };
+            located.focused = host->accessibility_focus();
+            std::optional<std::vector<input_action>> planned { plan_access_request(*element, located) };
             if (planned.has_value() == false)
                 return UIA_E_INVALIDOPERATION;
             // 빈 계획은 "이미 그 상태"다. 누름에는 그 뜻이 없으므로 거절이 된다 —
