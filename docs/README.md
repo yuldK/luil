@@ -94,6 +94,7 @@
 - [메뉴 초점 고침](menu-focus-fixes-design.md): 묶음 안 Tab이 다음 자리로 가고, 열린 popup을 연 요소를 다시 누르면 닫힌다
 - [메뉴 막대](menu-bar-design.md): 창 위 메뉴 줄을 Alt·F10·접근 키로 세우고 이웃 메뉴로 옮긴다
 - [메뉴 항목의 표현력](menu-item-detail-design.md): 표식과 아이콘을 함께 두는 칸, 일부 켜짐, 설명 줄, 묶음 제목, 단축키와 부가 정보
+- [긴 메뉴](menu-scroll-design.md): 높이 상한, 안쪽 흘리기, 강조 따라가기, 화면 안에 놓기
 - [정보 막대](info-bar-design.md): 닫을 때까지 남는 상태 알림과 토스트가 함께 쓰는 심각도
 - [라이브러리 기본 문구](default-text-design.md): 요소가 스스로 놓는 한국어 글을 한 헤더에 모으고 앱 글이 비었을 때만 쓴다
 - [문자열 표](i18n-design.md): 언어마다 JSON 파일 하나를 빌드 때 헤더로 바꾸고 실행 중에 고른 언어의 문장을 찾는다
