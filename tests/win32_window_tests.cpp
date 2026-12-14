@@ -915,6 +915,9 @@ TEST_CASE("A window with a scale override draws at that scale whatever the monit
     const MONITORINFO monitor { test_monitor() };
     luil::win32::window_config config {};
     config.initial_position = luil::win32::window_position { monitor.rcWork.left + 80, monitor.rcWork.top + 80 };
+    // 기본 최소 크기(480×320)가 이 시험의 요청 크기보다 크므로 최소 크기 보정과 배율 검사를 분리한다.
+    config.minimum_client_width = 300;
+    config.minimum_client_height = 200;
     config.initial_width = 400;
     config.initial_height = 300;
     config.scale_override = 1.5f;
