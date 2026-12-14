@@ -156,6 +156,9 @@ namespace luil {
             stack_item item {};
         };
 
+        // 맞춤 항목은 배치와 부모의 크기 질의에서 같은 폭으로 다시 잰다.
+        [[nodiscard]] std::vector<size_f> fitted_sizes(const measure_context& context, float width, float height) const;
+
         stack_config config_ {};
         std::vector<entry> entries_ {};
     };

@@ -44,11 +44,11 @@ namespace luil {
             return config.max_lines > 0 ? config.max_lines : 1;
         }
 
-        // 글이 쓰는 폭이다 (논리 픽셀). 그리기와 높이 재기가 같은 식을 쓴다.
-        [[nodiscard]] float text_width_of(const toast_config& config, const float width) noexcept
+        // 글을 뺀 나머지 폭이다. 맞춤 폭을 잴 때 더하고 높이를 재거나 그릴 때 뺀다.
+        [[nodiscard]] float reserved_width(const toast_config& config) noexcept
         {
-            const float reserved { has_action(config) ? action_width_of(config) + toast_action_reserve : toast_inset };
-            return width - toast_inset - toast_glyph_size - toast_glyph_gap - reserved;
+            const float trailing { has_action(config) ? action_width_of(config) + toast_action_reserve : toast_inset };
+            return toast_inset + toast_glyph_size + toast_glyph_gap + trailing;
         }
 
         [[nodiscard]] text_block_style wrapped_style(const ui_metrics& metrics, const std::size_t max_lines) noexcept
@@ -104,7 +104,7 @@ namespace luil {
         const std::size_t max_lines { max_lines_of(config) };
         if (max_lines <= 1)
             return toast_height;
-        const float text_width { text_width_of(config, width) };
+        const float text_width { width - reserved_width(config) };
         if (text_width <= 0.0f || config.text.empty())
             return toast_height;
         const text_block_layout layout { measure_text_block(context, config.text, wrapped_style(context.style_metrics(), max_lines), text_width) };
@@ -113,7 +113,17 @@ namespace luil {
 
     std::optional<size_f> toast_element::preferred_size(const measure_context& context, const float available_width) const
     {
-        return size_f { available_width, height_for(config_, context, available_width) };
+        float width { std::max(0.0f, available_width) };
+        if (std::isfinite(available_width) == false)
+        {
+            // 가로 맞춤 항목은 폭 제한 없이 묻는다. 글 한 줄과 양옆 부품이 들어갈 자리를 먼저 알린다.
+            const ui_metrics& metrics { context.style_metrics() };
+            const float text { context.text_width(config_.text, metrics.body_font_size, { metrics.font_weights.body_text }) };
+            width = std::ceil(text) + reserved_width(config_);
+            if (std::isfinite(width) == false)
+                return std::nullopt;
+        }
+        return size_f { width, height_for(config_, context, width) };
     }
 
     float toast_element::opacity_at(const std::chrono::steady_clock::time_point now) const noexcept
@@ -167,7 +177,7 @@ namespace luil {
         draw_centered_glyph(context.canvas, severity_glyph(config_.severity), { box.x + inset, box.y, glyph_size, box.height }, glyph_font, severity);
 
         const float text_left { box.x + inset + glyph_size + toast_glyph_gap * scale };
-        const float text_width { text_width_of(config_, box.width / scale) * scale };
+        const float text_width { box.width - reserved_width(config_) * scale };
         const std::size_t max_lines { max_lines_of(config_) };
         if (text_width > 0.0f && max_lines > 1)
         {

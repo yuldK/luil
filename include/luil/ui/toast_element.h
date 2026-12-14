@@ -101,7 +101,7 @@ namespace luil {
         void draw(draw_context& context, const interaction_snapshot& interaction) const override;
         [[nodiscard]] std::optional<std::chrono::steady_clock::time_point> next_update(const update_context& context, const interaction_snapshot& interaction) const override;
         [[nodiscard]] access_info accessibility() const override;
-        // 받은 폭 전체와 그 폭의 높이(`height_for`)다.
+        // 받은 폭 전체와 그 폭의 높이(`height_for`)다. 폭 제한이 없으면 글 한 줄과 양옆 부품이 차지하는 폭이다.
         [[nodiscard]] std::optional<size_f> preferred_size(const measure_context& context, float available_width) const override;
 
     private:
