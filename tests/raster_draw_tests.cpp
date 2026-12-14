@@ -2407,6 +2407,56 @@ TEST_CASE("A selected styled run is painted once in the selection color", "[ui][
     }
 }
 
+TEST_CASE("A narrow field keeps its trailing text out of the clear button and border", "[ui][raster][text-field][trailing-text]")
+{
+    const auto typeface { make_block_typeface() };
+    const luil::text_measurer measure = [](const std::u8string_view text, const float size) {
+        return 0.5f * size * static_cast<float>(text.size());
+    };
+    const auto draw_field = [&](const int width, const bool with_unit) {
+        luil::text_input_config config {};
+        config.leading_glyph = U'a';
+        config.clear = [](const luil::ui_action_context&) -> std::vector<luil::input_action> {
+            return {};
+        };
+        if (with_unit)
+            config.trailing_text = u8"abcdefghijklmnop";
+        const luil::ui_element_id id { luil::application_element_kind(2), u8"unit" };
+        auto field { std::make_unique<luil::text_input_element>(id, luil::text_input_view {}, std::move(config)) };
+        field->arrange({ .slot = { 12.0f, 0.0f, static_cast<float>(width), 56.0f }, .scale = raster_scale, .measurer = &measure });
+        const luil::ui_tree tree { std::move(field) };
+        luil::testing::raster_frame frame { selection_frame_width, selection_frame_height, luil::color_palette_for(luil::color_theme::dark), raster_scale };
+        frame.set_typeface(typeface);
+        frame.draw(tree, {});
+        return frame;
+    };
+
+    // 배율 2에서 앞 여백·아이콘·간격 둘은 62, 뒤 여백·지우기 단추·간격은 60이다.
+    // 첫 폭은 말줄임할 자리가 남고, 둘째 폭은 글을 놓을 자리가 전혀 없다.
+    for (const int width : { 188, 122 })
+    {
+        const auto plain { draw_field(width, false) };
+        const auto unit { draw_field(width, true) };
+        int inside { 0 };
+        int outside { 0 };
+        for (int y = 0; y < 56; ++y)
+        {
+            for (int x = 0; x < selection_frame_width; ++x)
+            {
+                if (plain.pixel_at(x, y) == unit.pixel_at(x, y))
+                    continue;
+                if (x >= 12 + 62 && x < 12 + width - 60)
+                    ++inside;
+                else
+                    ++outside;
+            }
+        }
+        CAPTURE(width);
+        REQUIRE(outside == 0);
+        REQUIRE((inside > 0) == (width > 122));
+    }
+}
+
 TEST_CASE("A selected single line run is painted once in the selection color", "[ui][raster][text-field][selection]")
 {
     // 고대비는 고른 글자색이 본문색과 달라 칸이 고른 구간에 글자를 다시 그린다. 본문색으로 한 번 그린 위에 얹지 않고
