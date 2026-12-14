@@ -59,6 +59,9 @@ namespace luil {
         float minimum_height { 0.0f };
         // 동작 단추의 툴팁이다. 비면 없다. 보조 기술에는 도움말로 읽히고 이름은 그대로 `action_label`이다.
         std::u8string action_tooltip {};
+        // 동작 단추가 지금 쓸 수 있는가다. 거짓이면 꺼진 모양으로 같은 자리에 서고, 누름·Enter가 아무것도 하지 않으며
+        // Tab이 건너뛰고 보조 기술에 비활성으로 읽힌다. 툴팁(`action_tooltip`)은 그대로 떠 "왜 못 쓰는가"를 말할 수 있다.
+        bool action_enabled { true };
     };
 
     // 그 폭에서 막대가 차지할 크기다.

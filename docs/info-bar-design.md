@@ -62,6 +62,11 @@ struct info_bar_config
     std::u8string severity_name {};
     // 닫기 단추의 한 변과 동작 단추의 높이다(논리 픽셀). 0이면 `info_bar_close_size`와 `text_button_height`다.
     float control_size { 0.0f };
+    float minimum_height { 0.0f };       // 막대의 최소 높이. 0이면 `info_bar_minimum_height`
+    std::u8string action_tooltip {};     // 동작 단추의 툴팁(보조 기술에는 도움말)
+    // 거짓이면 동작 단추가 같은 자리에 꺼진 모양으로 선다. 누름·Enter가 없고 Tab이 건너뛰며 접근 비활성이다.
+    // 툴팁은 그대로 떠 쓸 수 없는 까닭을 말할 수 있다.
+    bool action_enabled { true };
 };
 
 struct info_bar_size
