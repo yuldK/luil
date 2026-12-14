@@ -30,6 +30,7 @@
 
 #include "host/frame_state.h"
 #include "luil/ui/ui_inspect.h"
+#include "ui/default_text.h"
 
 #include "include/core/SkBitmap.h"
 #include "include/core/SkCanvas.h"
@@ -4136,5 +4137,69 @@ TEST_CASE("A container with a structural role reads as a named pane above its ch
 
     button->Release();
     pane->Release();
+    root->Release();
+}
+
+TEST_CASE("A sortable header item serves Invoke with its sort status and a column grip sets an absolute width", "[win32][uia][table-access]")
+{
+    fake_uia_host host {};
+    luil::table_config config {};
+    config.owner = u8"files";
+    luil::table_column name {};
+    name.key = u8"name";
+    name.header = u8"이름";
+    name.width = 120.0f;
+    name.min_width = 50.0f;
+    name.sort = luil::sort_direction::descending;
+    luil::table_column size {};
+    size.key = u8"size";
+    size.header = u8"크기";
+    size.sortable = false;
+    config.columns = { name, size };
+    config.rows.items = { { .key = u8"a", .label = u8"a" } };
+    config.cell_text = [](const luil::virtual_list_item& row, std::size_t, const luil::table_column&) { return row.label; };
+    config.sort_request = [](const std::u8string& column) { return luil::make_app_action(probe_intent { column }); };
+    config.resize_column = [](const std::u8string&, const float delta) { return luil::make_app_action(probe_delta_intent { delta }); };
+    config.resize_column_to = [](const std::u8string&, const float width) { return luil::make_app_action(probe_value_intent { width }); };
+    host.tree = std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::make_unique<luil::table_element>(std::move(config)), { 0.0f, 0.0f, 300.0f, 200.0f }, 1.0f));
+    auto* const root { new luil::win32::uia_root_provider { host } };
+    const std::u8string unit { u8"\u001f" };
+
+    luil::win32::uia_element_provider* const header { root->make_element_provider({ luil::ui_element_kind::table_header_cell, u8"files" + unit + u8"name" }) };
+    IUnknown* pattern { nullptr };
+    REQUIRE(header->GetPatternProvider(UIA_InvokePatternId, &pattern) == S_OK);
+    REQUIRE(pattern != nullptr);
+    pattern->Release();
+    REQUIRE(read_text_property(*header, UIA_ItemStatusPropertyId) == luil::win32::utf8_to_utf16(luil::default_text::table_sorted_descending()).value.value());
+    REQUIRE(read_text_property(*header, UIA_AriaPropertiesPropertyId) == L"sort=descending");
+    REQUIRE(header->Invoke() == S_OK);
+    REQUIRE(dispatched_tag(host) == u8"name");
+    host.dispatched.clear();
+
+    // 정렬할 수 없는 열의 머리글은 Invoke가 없다.
+    luil::win32::uia_element_provider* const fixed { root->make_element_provider({ luil::ui_element_kind::table_header_cell, u8"files" + unit + u8"size" }) };
+    IUnknown* none { nullptr };
+    REQUIRE(fixed->GetPatternProvider(UIA_InvokePatternId, &none) == S_OK);
+    REQUIRE(none == nullptr);
+
+    // 열 경계 손잡이는 폭의 범위다. 값 정하기는 절대 폭 메시지다.
+    luil::win32::uia_element_provider* const grip { root->make_element_provider({ luil::ui_element_kind::table_column_grip, u8"files" + unit + u8"name" }) };
+    REQUIRE(grip->GetPatternProvider(UIA_RangeValuePatternId, &pattern) == S_OK);
+    REQUIRE(pattern != nullptr);
+    pattern->Release();
+    double value { 0.0 };
+    REQUIRE(grip->get_Value(&value) == S_OK);
+    REQUIRE(value == 120.0);
+    REQUIRE(grip->get_Minimum(&value) == S_OK);
+    REQUIRE(value == 50.0);
+    BOOL read_only { TRUE };
+    REQUIRE(grip->get_IsReadOnly(&read_only) == S_OK);
+    REQUIRE(read_only == FALSE);
+    REQUIRE(grip->SetValue(180.0) == S_OK);
+    REQUIRE(dispatched_value(host) == 180.0f);
+
+    grip->Release();
+    fixed->Release();
+    header->Release();
     root->Release();
 }

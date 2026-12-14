@@ -20,10 +20,10 @@ namespace {
 TEST_CASE("Every default text is a non-empty Korean word, the same as the ones the elements wrote themselves", "[ui][default-text]")
 {
     // 요소마다 박혀 있던 낱말을 옮긴 것이라 글자가 전과 같아야 한다. 열다섯 낱말에 확인 대화 상자의 표준 단추 넷과 별점의 이름,
-    // 실행 취소 명령표의 두 이름, 잉크 캔버스의 이름, 색 고르기의 이름 다섯, 서식 명령표의 여섯 이름, 메뉴 막대의 이름을 더한 서른다섯이다.
+    // 실행 취소 명령표의 두 이름, 잉크 캔버스의 이름, 색 고르기의 이름 다섯, 서식 명령표의 여섯 이름, 메뉴 막대의 이름, 표 머리글의 정렬 상태 둘을 더한 서른일곱이다.
     // 분할 버튼의 이름은 문자열을 새로 짓는다. view로 들기 전에 수명을 잡아 둔다.
     const std::u8string arrow_name { luil::default_text::split_button_arrow_name(u8"저장") };
-    const std::array<std::pair<std::u8string_view, std::u8string_view>, 35> words {
+    const std::array<std::pair<std::u8string_view, std::u8string_view>, 37> words {
         std::pair { luil::default_text::info_bar_close(), std::u8string_view { u8"닫기" } },
         std::pair { luil::default_text::severity_name(luil::ui_severity::info), std::u8string_view { u8"정보" } },
         std::pair { luil::default_text::severity_name(luil::ui_severity::success), std::u8string_view { u8"성공" } },
@@ -59,6 +59,8 @@ TEST_CASE("Every default text is a non-empty Korean word, the same as the ones t
         std::pair { luil::default_text::rich_text_link(), std::u8string_view { u8"링크" } },
         std::pair { luil::default_text::rich_text_clear_format(), std::u8string_view { u8"서식 지우기" } },
         std::pair { luil::default_text::menu_bar_name(), std::u8string_view { u8"메뉴 막대" } },
+        std::pair { luil::default_text::table_sorted_ascending(), std::u8string_view { u8"오름차순 정렬됨" } },
+        std::pair { luil::default_text::table_sorted_descending(), std::u8string_view { u8"내림차순 정렬됨" } },
     };
     for (const auto& [text, expected] : words)
     {
@@ -199,6 +201,8 @@ TEST_CASE("The words and sentences follow the library language and come back the
 
     guard.use(u8"en");
     CHECK(luil::default_text::info_bar_close() == u8"Close");
+    CHECK(luil::default_text::table_sorted_ascending() == u8"Sorted ascending");
+    CHECK(luil::default_text::table_sorted_descending() == u8"Sorted descending");
     CHECK(luil::default_text::severity_name(luil::ui_severity::warning) == u8"Warning");
     CHECK(luil::default_text::theme_picker_name() == u8"Theme");
     CHECK(luil::default_text::theme_picker_label(luil::theme_preference::light) == u8"Light");

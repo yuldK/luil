@@ -410,6 +410,16 @@ namespace luil::default_text {
         return word(key::teaching_tip_close);
     }
 
+    std::u8string_view table_sorted_ascending() noexcept
+    {
+        return word(key::table_sorted_ascending);
+    }
+
+    std::u8string_view table_sorted_descending() noexcept
+    {
+        return word(key::table_sorted_descending);
+    }
+
     std::u8string tab_close_name(const std::u8string_view tab_label)
     {
         const std::array<string_argument, 1> arguments { { { u8"label", tab_label } } };

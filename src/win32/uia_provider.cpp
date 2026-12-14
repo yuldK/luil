@@ -8,6 +8,7 @@
 #include "luil/ui/text_area_element.h"
 #include "luil/ui/text_document.h"
 #include "luil/ui/ui_interaction.h"
+#include "ui/default_text.h"
 #include "ui/line_fold.h"
 #include "ui/visible_text_ranges.h"
 #include "win32/utf8.h"
@@ -138,7 +139,37 @@ namespace luil::win32 {
         {
             if (info.checked.has_value() || info.selected.has_value() || info.expanded.has_value() || info.range.has_value())
                 return false;
+            // 눌러서 정렬하는 머리글 칸도 실행이다 (`access_info::sort`). 정렬은 앱이 다시 그려 알리는 결과라 상태 패턴이 없다.
+            if (info.role == access_role::header_item)
+                return info.sort.has_value();
             return info.role == access_role::button || info.role == access_role::link || info.role == access_role::menu_item;
+        }
+
+        // 머리글 칸의 정렬 상태 글이다 (UIA ItemStatus). 정렬하지 않았거나 정렬할 수 없으면 비어 있다.
+        [[nodiscard]] std::u8string_view sort_status_of(const access_info& info) noexcept
+        {
+            if (info.sort == access_sort::ascending)
+                return default_text::table_sorted_ascending();
+            if (info.sort == access_sort::descending)
+                return default_text::table_sorted_descending();
+            return {};
+        }
+
+        // ARIA의 정렬 낱말이다 (UIA AriaProperties의 `sort=`). 언어와 무관한 기계 어휘라 자동화 script가 읽는다.
+        [[nodiscard]] std::u8string_view aria_sort_of(const access_info& info) noexcept
+        {
+            if (info.sort.has_value() == false)
+                return {};
+            switch (*info.sort)
+            {
+            case access_sort::ascending:
+                return u8"sort=ascending";
+            case access_sort::descending:
+                return u8"sort=descending";
+            case access_sort::none:
+                break;
+            }
+            return u8"sort=none";
         }
 
         [[nodiscard]] BSTR bstr_from_utf8(const std::u8string_view text)
@@ -716,6 +747,9 @@ namespace luil::win32 {
                     raise_property(*events_, *provider, UIA_ScrollHorizontalScrollPercentPropertyId, variant_from_double(static_cast<double>(before.scroll->horizontal_percent)),
                         variant_from_double(static_cast<double>(after.scroll->horizontal_percent)));
             }
+            // 정렬 방향이 바뀐 머리글 칸은 상태 글의 변화를 알린다. 표가 다시 그려 방향이 바뀐 것을 보조 기술이 듣는 길이다.
+            if (sort_status_of(before) != sort_status_of(after))
+                raise_property(*events_, *provider, UIA_ItemStatusPropertyId, variant_from_utf8(sort_status_of(before)), variant_from_utf8(sort_status_of(after)));
             if (before.range.has_value() && after.range.has_value() && before.range->value != after.range->value)
                 raise_property(*events_, *provider, UIA_RangeValueValuePropertyId, variant_from_double(range_number(before.range->value)), variant_from_double(range_number(after.range->value)));
             provider->Release();
@@ -1439,6 +1473,24 @@ namespace luil::win32 {
                 if (element->accessibility().role == access_role::navigation)
                     set_int(*result, UIA_NavigationLandmarkTypeId);
                 break;
+            case UIA_ItemStatusPropertyId: {
+                const access_info info { element->accessibility() };
+                if (const std::u8string_view status { sort_status_of(info) }; status.empty() == false)
+                {
+                    result->vt = VT_BSTR;
+                    result->bstrVal = bstr_from_utf8(status);
+                }
+                break;
+            }
+            case UIA_AriaPropertiesPropertyId: {
+                const access_info info { element->accessibility() };
+                if (const std::u8string_view aria { aria_sort_of(info) }; aria.empty() == false)
+                {
+                    result->vt = VT_BSTR;
+                    result->bstrVal = bstr_from_utf8(aria);
+                }
+                break;
+            }
             case UIA_AccessKeyPropertyId: {
                 // 메뉴 막대 항목의 "Alt+F"다. 없는 요소는 비워 UIA 기본(빈 글)을 따른다.
                 const access_info info { element->accessibility() };
