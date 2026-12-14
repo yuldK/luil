@@ -740,6 +740,16 @@ namespace luil {
         std::function<std::optional<std::vector<input_action>>(std::u8string_view query, bool first)> on_search {};
     };
 
+    // element가 초점을 가진 동안(또는 초점이 그 안에 있는 동안) 스스로 쓰는 키 조합 하나다 (`ui_element::key_hints`).
+    //  - `identifier`는 그 키의 뜻을 가리키는 고정 이름이다 (`u8"select-all"`처럼). 글은 정적 문자열이라 element보다 오래 산다.
+    struct key_hint
+    {
+        key_chord keys {};
+        std::u8string_view identifier {};
+
+        [[nodiscard]] bool operator==(const key_hint&) const noexcept = default;
+    };
+
     // 초점을 가진 동안 **다음 키 입력을 모두** 받는 역할이다 (단축키 편집 칸 — keyboard-shortcut-design.md).
     //  - Tab·Esc·Enter·화살표·Alt 조합·앱 단축키보다 먼저 이것이 받는다. 초점 이동도, 대화 상자의 Esc도, 명령도
     //    일어나지 않는다. 빠져나가는 길(취소 단추·포인터)은 앱이 둔다.
@@ -1385,6 +1395,14 @@ namespace luil {
         //  - 행·칸을 자식으로 짓되 초점은 자기가 쥐는 컨트롤(가상 목록·표·달력 격자)이 "지금 칸"을 답하는 자리다.
         //    가상 목록은 커서 행을 답한다.
         [[nodiscard]] virtual std::optional<context_menu_target> keyboard_context_menu_target() const;
+        // 이 element가 지금 config로 스스로 쓰는 수정자 키 조합이다. 기본은 빈 목록이다.
+        //  - 앱 단축키와 겹치는지 보거나(겹치면 초점이 그 안에 있는 동안 element가 먼저 받는다) 도움말에 보이려는 것이다.
+        //  - 키는 초점에서 조상으로 올라가므로, 초점이 있는 자리에서 쓰이는 키는 `ui_tree::ancestry_of`의 각 element가
+        //    답한 목록을 합친 것이다.
+        //  - 화살표·Home·End·Enter·Space처럼 컨트롤이면 늘 쓰는 수정자 없는 키는 싣지 않는다.
+        //  - 가상 목록은 다중 선택이면 Ctrl+A(`u8"select-all"`, `select_all`이 있을 때)와
+        //    Ctrl+Space(`u8"toggle-selection"`, `toggle_at_cursor`가 있을 때)를 답한다.
+        [[nodiscard]] virtual std::vector<key_hint> key_hints() const;
         // 커스텀 내용이 문자열 대신 표시된다. 빈 content로 지우면 문자열 표시로 돌아간다.
         // 게시 후에는 내용 tree도 불변이다. 화면 밖으로 넘치는 내용은 표면 안에서 잘린다.
         void set_tooltip_content(tooltip_config config);

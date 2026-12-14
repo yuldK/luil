@@ -853,6 +853,19 @@ namespace luil {
         return realized_;
     }
 
+    std::vector<key_hint> virtual_list_element::key_hints() const
+    {
+        // 키 처리기(`set_key_handler`의 선택 키)와 같은 조건이다. 처리기가 받는 키만 답한다.
+        std::vector<key_hint> hints {};
+        if (config_.multiple_selection == false)
+            return hints;
+        if (config_.select_all != nullptr)
+            hints.push_back({ { .key = key_code::key_a, .control = true }, u8"select-all" });
+        if (config_.toggle_at_cursor != nullptr)
+            hints.push_back({ { .key = key_code::space, .control = true }, u8"toggle-selection" });
+        return hints;
+    }
+
     std::optional<context_menu_target> virtual_list_element::keyboard_context_menu_target() const
     {
         if (config_.context_menu == nullptr)

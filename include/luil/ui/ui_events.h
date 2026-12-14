@@ -476,6 +476,17 @@ namespace luil {
         return value >= first ? value - first : 0u;
     }
 
+    // 키 조합이다 — 명령의 단축키(`app_command::shortcut`)와 element가 스스로 쓰는 키(`ui_element::key_hints`)가 쓴다.
+    //  - `control`은 주 단축키다. 주 단축키가 Command인 플랫폼(macOS)에서는 Command다 (`ui_platform::command_key_shortcuts`).
+    struct key_chord
+    {
+        key_code key { key_code::none };
+        bool control { false };
+        bool shift { false };
+        bool alt { false };
+        [[nodiscard]] bool operator==(const key_chord&) const = default;
+    };
+
     struct key_pressed_event
     {
         key_code key { key_code::none };

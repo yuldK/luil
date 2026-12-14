@@ -460,6 +460,7 @@ namespace luil {
         //  - 고르기·커서·초점은 바뀌지 않는다. 행 메뉴(`context_menu`)가 그대로 불리고 문맥의 `origin`이
         //    `action_origin::keyboard_context_menu`다.
         [[nodiscard]] std::optional<context_menu_target> keyboard_context_menu_target() const override;
+        [[nodiscard]] std::vector<key_hint> key_hints() const override;
 
         void arrange(const arrange_context& context) override;
         void draw(draw_context& context, const interaction_snapshot& interaction) const override;
