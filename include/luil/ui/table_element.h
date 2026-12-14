@@ -52,10 +52,6 @@ namespace luil {
         std::u8string key {};
         // 머리글의 글이자 보조 기술이 읽는 열 이름이다.
         std::u8string header {};
-        // 보조 기술이 읽는 열 이름이다. 비어 있으면 `header`다.
-        //  - 머리글에 보일 글이 없거나 한두 글자뿐인 열(선택 상자·아이콘·상태 점)이 "선택"·"상태"로 읽히는 자리다.
-        //  - 머리글 칸(HeaderItem)과 열 경계 손잡이의 이름이 이것이다. 화면에는 그리지 않는다.
-        std::u8string access_name {};
         // 폭이다 (논리 픽셀). 끌어서 바꾸는 것은 `resize_column`이 알린다.
         float width { 120.0f };
         // 끌어도 이 아래로는 줄지 않는다 (논리 픽셀).
@@ -65,11 +61,6 @@ namespace luil {
         //  - `end`는 지금처럼 뒤를 잘라 그린다. 머리글은 이 값과 무관하게 `end`다.
         //  - 표가 그리는 글(`cell_text`)에만 쓰인다. 앱이 지은 칸(`build_cell`)은 그 칸이 정한다.
         text_elide elide { text_elide::end };
-        // 칸 글의 좌우 안쪽 여백이다 (논리 픽셀). 음수(기본)면 `table_cell_padding`이다 (`table_column_padding`).
-        //  - 머리글과 본문이 같은 값을 써서 글의 끝이 맞는다. 정렬 화살표도 이 여백 안쪽에 선다.
-        //  - 표가 그리는 글(`cell_text`)과 머리글에만 쓰인다. 앱이 지은 칸(`build_cell`)은 칸 전체를 받고, 트리 열의
-        //    삼각형·체크 칸 자리는 그대로 `table_cell_padding`이다.
-        float cell_padding { -1.0f };
         sort_direction sort { sort_direction::none };
         // 거짓이면 오른쪽 경계를 끌 수 없다.
         bool resizable { true };
@@ -77,6 +68,16 @@ namespace luil {
         bool sortable { true };
         // 참이면 F2로 이 열의 칸을 편집할 수 있다 (`table_config::begin_edit`).
         bool editable { false };
+        // 아래 둘은 끝에 둔다 — `{ 키, 머리글, 폭 }`처럼 앞에서부터 채우는 앱 코드가 그대로 산다.
+        // 보조 기술이 읽는 열 이름이다. 비어 있으면 `header`다.
+        //  - 머리글에 보일 글이 없거나 한두 글자뿐인 열(선택 상자·아이콘·상태 점)이 "선택"·"상태"로 읽히는 자리다.
+        //  - 머리글 칸(HeaderItem)과 열 경계 손잡이의 이름이 이것이다. 화면에는 그리지 않는다.
+        std::u8string access_name {};
+        // 칸 글의 좌우 안쪽 여백이다 (논리 픽셀). 음수(기본)면 `table_cell_padding`이다 (`table_column_padding`).
+        //  - 머리글과 본문이 같은 값을 써서 글의 끝이 맞는다. 정렬 화살표도 이 여백 안쪽에 선다.
+        //  - 표가 그리는 글(`cell_text`)과 머리글에만 쓰인다. 앱이 지은 칸(`build_cell`)은 칸 전체를 받고, 트리 열의
+        //    삼각형·체크 칸 자리는 그대로 `table_cell_padding`이다.
+        float cell_padding { -1.0f };
     };
 
     // 칸 하나다. 행 키와 열 키다.
