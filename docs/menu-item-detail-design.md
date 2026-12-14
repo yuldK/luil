@@ -47,10 +47,13 @@ struct menu_config
   메뉴에서는 흐린 항목으로 선다.
 - **오른쪽 글의 뜻.** `shortcut`(기본)이면 `access_info::accelerator_key`(UIA AcceleratorKey)로, `detail`이면
   도움말로 알린다. 설명 줄과 부가 정보가 함께 있으면 도움말은 설명, 부가 정보 순서다. 그림은 둘 다 같다.
+- **구분선은 물리 픽셀 줄에 선다.** 구분선 여백(`menu_separator_height`, 9)의 한가운데는 배율 1에서 반 픽셀이라
+  안티앨리어싱으로 그으면 두 줄에 반씩 번졌다. 안티앨리어싱 없이 `round(scale)` 줄(적어도 하나)을 반올림한 자리에
+  긋는다. 스크롤 영역 가장자리 구분선과 같은 그리기다.
 
 ## 확인
 
 [menu_item_detail_tests.cpp](../tests/menu_item_detail_tests.cpp)가 제목의 kind·역할·↑↓ 건너뛰기·접근 키와 기본 항목,
 일부 켜짐·단축키·부가 정보·설명의 접근 정보, 배율 1·1.5·2에서 설명 줄의 높이·배치·폭 일치, 표식 칸을 따로 둔
-폭과 라디오 점 자리(raster)를 확인한다. [uia_provider_tests.cpp](../tests/uia_provider_tests.cpp)는 Text 제목·
+폭과 라디오 점 자리(raster), 배율 1·1.25·1.5·2에서 구분선이 온전한 `round(scale)` 줄인 것(raster)을 확인한다. [uia_provider_tests.cpp](../tests/uia_provider_tests.cpp)는 Text 제목·
 Indeterminate·AcceleratorKey·HelpText를 확인한다.
