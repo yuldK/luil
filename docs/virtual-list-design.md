@@ -105,7 +105,7 @@
 1. `clamp_scroll()`로 다듬은 offset과 창 높이로 `virtual_list_visible_range()`를 부른다.
 2. 그 반열린 구간 `[begin, end)`의 행을 짓는다.
 3. 커서 행이 그 구간 밖이면 **그 행도 따로 짓는다.**
-4. 고른 행(`selected`, 다중 선택이면 `selection`)이 그 구간 밖이면 창에 가까운 것부터 `virtual_list_offscreen_selection_limit`(64)개까지 짓는다.
+4. 고른 행(`selected`, 다중 선택이면 `selection`이나 `selection_view`)이 그 구간 밖이면 창에 가까운 것부터 `virtual_list_offscreen_selection_limit`(64)개까지 짓는다. 창에서 바깥으로 가까운 쪽부터 훑고, 상한이나 고른 항목 수에 닿으면 멈춘다 (아래 [큰 선택](#큰-선택)).
 
 행은 모두 **모델 차례로** 레인에 선다. 창 앞의 커서 행은 창의 행들보다 앞이다. 보조 기술이 형제를 따라 읽는 차례가 화면의 차례와 같아야 하기 때문이다.
 
@@ -351,6 +351,28 @@ auto list { std::make_unique<luil::virtual_list_element>(std::move(config)) };
 - 항목 key는 목록 안에서 유일하고 frame 간 안정적이다. 행 자리표는 `virtual_list_row_id(목록 owner, 키)`라 다른 목록과 키가 겹쳐도 된다.
 - 보조 기술의 항목 찾기·선택 읽기·위치는 모델이 답하고, 그 항목의 id는 행이 지어지면 서는 자리표와 같다.
 - 게시된 뒤 모델로 답할 때는 `build_row`를 부르지 않는다.
+
+## 큰 선택
+
+행이 수만~수십만 줄인 목록에서 모두 고르기를 해도 frame 비용이 선택 크기에 비례하지 않아야 한다.
+
+- `selection` vector는 element마다 한 번 키 전체로 찾기 표를 짓는다. 행 짓기·선택 읽기·항목 물음이 그 표를 함께 쓴다. 표를 짓는 일 자체는 선택 크기에 비례한다.
+- `virtual_list_config::selection_view`는 앱이 이미 쥔 구조에 묻기만 한다. `contains(key)`는 O(1)이어야 하고, `count`는 고른 항목 수다. 게시된 tree는 여러 thread가 읽으므로 불변 상태(공유 포인터로 쥔 집합)에서만 답한다.
+- 만드는 도우미가 둘이다. `virtual_list_selection_of(keys)`는 키 집합 하나로, `virtual_list_selection_all_except(excluded, total)`는 "모두 고름에서 빠진 키"로 답한다. Ctrl+A가 모델 크기와 무관한 상태로 남는다.
+- 창 밖의 고른 행은 창에서 바깥으로 가까운 쪽부터 훑는다 (위아래 거리가 같으면 위가 먼저). 상한(64)이나 `count`에서 창 안과 커서의 고른 행을 뺀 수에 닿으면 멈춘다. 모두 고른 목록은 창 곁에서 바로 상한을 채운다.
+- 고른 것이 없으면(`count` 0, `selected` 빔) 묻지 않는다.
+- 모델이 답하는 선택 읽기(`access_selected_indices`, UIA `GetSelection`)는 답이 곧 고른 항목 전부라 모델을 한 번 훑는다. 항목마다 O(1)로 묻고, 선택 크기는 곱해지지 않는다. 항목 물음(`access_item_probe`)은 그 키 하나만 묻는다.
+- `count`가 실제보다 크면 훑기가 덜 일찍 멈출 뿐이다. 작으면 창 밖의 고른 행을 덜 짓는다.
+
+```cpp
+auto excluded { std::make_shared<const std::unordered_set<std::u8string>>(state.deselected) };
+config.multiple_selection = true;
+config.selection_view = state.all_selected
+    ? luil::virtual_list_selection_all_except(excluded, state.selectable_count)
+    : luil::virtual_list_selection_of(state.selected_keys);
+```
+
+[access_multiple_selection_tests.cpp](../tests/access_multiple_selection_tests.cpp)의 `[large-selection]`이 10만 줄 모두 고르기에서 묻는 횟수가 창과 상한만큼임을 본다.
 
 ## 모델 크기와 비용
 

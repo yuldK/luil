@@ -12,6 +12,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <string_view>
@@ -519,6 +520,9 @@ namespace luil {
         : ui_element(ui_element_id { ui_element_kind::virtual_list, config.owner })
         , config_(std::move(config))
     {
+        // 찾기 표는 element마다 한 번 짓는다. 행 짓기·선택 읽기·항목 물음이 같은 표를 쓴다.
+        if (config_.multiple_selection && config_.selection_view.has_value() == false)
+            selection_keys_.insert(config_.selection.begin(), config_.selection.end());
         // 격자는 칸이 모두 한 줄 높이라 줄 수로 잰다. 폭으로 열을 정하는 격자는 배치가 다시 잰다.
         if (grid())
         {
@@ -1090,13 +1094,9 @@ namespace luil {
     void virtual_list_element::build_rows()
     {
         auto* const lane { static_cast<virtual_lane_element*>(lane_) };
-        // 다중 선택의 키들이다. 모델 전체가 골라져 있어도 지어지는 행만 묻는다.
-        std::unordered_set<std::u8string_view> chosen {};
-        if (config_.multiple_selection)
-            chosen.insert(config_.selection.begin(), config_.selection.end());
-        const auto realize = [this, lane, &chosen](const std::size_t index, const float begin) {
+        const auto realize = [this, lane](const std::size_t index, const float begin) {
             const virtual_list_item& item { model()[index] };
-            const bool selected { selectable(item) && (item.key == config_.selected || chosen.contains(item.key)) };
+            const bool selected { chosen(item) };
             // 격자는 줄 안의 칸 자리를 함께 준다. 줄의 위는 색인에서 바로 나온다.
             if (grid())
                 lane->add_row(make_row(index, selected, true), span_of(index), index % columns_, columns_);
@@ -1114,27 +1114,34 @@ namespace luil {
         std::vector<std::size_t> offscreen {};
         if (outside_window_cursor)
             offscreen.push_back(*cursor_);
-        if (config_.selected.empty() == false || chosen.empty() == false)
+        if (const std::size_t total { chosen_count() }; total > 0u)
         {
-            std::vector<std::size_t> selected {};
-            for (std::size_t index = 0; index < model().size(); ++index)
+            // 창 안(과 커서)에서 이미 찾은 만큼은 바깥에서 찾지 않는다. 다 찾으면 훑기를 멈춘다.
+            std::size_t found { 0 };
+            for (std::size_t index = realized_.begin; index < realized_.end && index < model().size(); ++index)
+                if (chosen(model()[index]))
+                    ++found;
+            if (outside_window_cursor && chosen(model()[*cursor_]))
+                ++found;
+            const std::size_t wanted { std::min(virtual_list_offscreen_selection_limit, total > found ? total - found : std::size_t { 0 }) };
+            // 창에서 바깥으로, 가까운 쪽부터 훑는다. 위아래가 같은 거리면 위가 먼저다.
+            //  - 모두 고른 목록은 창 바로 곁에서 상한을 채우고 멈춘다. 모델 전체를 훑지 않는다.
+            std::size_t above { std::min(realized_.begin, model().size()) };
+            std::size_t below { std::min(std::max(realized_.end, realized_.begin), model().size()) };
+            std::size_t taken { 0 };
+            while (taken < wanted && (above > 0u || below < model().size()))
             {
-                if (index >= realized_.begin && index < realized_.end)
-                    continue;
+                const std::size_t up_distance { above > 0u ? realized_.begin - (above - 1u) : std::numeric_limits<std::size_t>::max() };
+                const std::size_t down_distance { below < model().size() ? below + 1u - realized_.end : std::numeric_limits<std::size_t>::max() };
+                const std::size_t index { up_distance <= down_distance ? --above : below++ };
                 if (outside_window_cursor && index == *cursor_)
                     continue;
-                const virtual_list_item& item { model()[index] };
-                if (selectable(item) && (item.key == config_.selected || chosen.contains(item.key)))
-                    selected.push_back(index);
+                if (chosen(model()[index]))
+                {
+                    offscreen.push_back(index);
+                    ++taken;
+                }
             }
-            if (selected.size() > virtual_list_offscreen_selection_limit)
-            {
-                const auto distance = [this](const std::size_t index) { return index < realized_.begin ? realized_.begin - index : index + 1u - realized_.end; };
-                const auto nearer = [&distance](const std::size_t left, const std::size_t right) { return distance(left) < distance(right); };
-                std::nth_element(selected.begin(), selected.begin() + static_cast<std::ptrdiff_t>(virtual_list_offscreen_selection_limit), selected.end(), nearer);
-                selected.resize(virtual_list_offscreen_selection_limit);
-            }
-            offscreen.insert(offscreen.end(), selected.begin(), selected.end());
         }
         std::sort(offscreen.begin(), offscreen.end());
 
@@ -1215,19 +1222,14 @@ namespace luil {
     std::vector<std::size_t> virtual_list_element::access_selected_indices() const
     {
         // 행을 지을 때와 같은 술어다 (`build_rows`) — 비활성 항목은 키가 있어도 골라진 것이 아니다.
-        std::unordered_set<std::u8string_view> chosen {};
-        if (config_.multiple_selection)
-            chosen.insert(config_.selection.begin(), config_.selection.end());
+        //  - 답이 곧 고른 항목 전부라 모델을 한 번 훑는다. 묻는 것은 O(1)이라 선택 크기가 곱해지지 않는다.
         std::vector<std::size_t> selected {};
-        if (config_.selected.empty() && chosen.empty())
+        if (chosen_count() == 0u)
             return selected;
         const std::vector<virtual_list_item>& items { model() };
         for (std::size_t index = 0; index < items.size(); ++index)
-        {
-            const virtual_list_item& item { items[index] };
-            if (selectable(item) && (item.key == config_.selected || chosen.contains(item.key)))
+            if (chosen(items[index]))
                 selected.push_back(index);
-        }
         return selected;
     }
 
@@ -1262,10 +1264,41 @@ namespace luil {
         if (index >= model().size())
             return nullptr;
         const virtual_list_item& item { model()[index] };
-        bool selected { selectable(item) && item.key == config_.selected };
-        if (selectable(item) && selected == false && config_.multiple_selection)
-            selected = std::find(config_.selection.begin(), config_.selection.end(), item.key) != config_.selection.end();
-        return make_row(index, selected, false);
+        return make_row(index, chosen(item), false);
+    }
+
+    bool virtual_list_element::chosen(const virtual_list_item& item) const
+    {
+        if (selectable(item) == false)
+            return false;
+        if (config_.selected.empty() == false && item.key == config_.selected)
+            return true;
+        if (config_.multiple_selection == false)
+            return false;
+        if (config_.selection_view.has_value())
+            return config_.selection_view->count > 0u && config_.selection_view->contains != nullptr && config_.selection_view->contains(item.key);
+        return selection_keys_.contains(item.key);
+    }
+
+    std::size_t virtual_list_element::chosen_count() const noexcept
+    {
+        std::size_t count { config_.selected.empty() ? 0u : 1u };
+        if (config_.multiple_selection)
+            count += config_.selection_view.has_value() ? config_.selection_view->count : selection_keys_.size();
+        return count;
+    }
+
+    virtual_list_selection_view virtual_list_selection_of(std::shared_ptr<const std::unordered_set<std::u8string>> keys)
+    {
+        const std::size_t count { keys != nullptr ? keys->size() : 0u };
+        return { [keys = std::move(keys)](const std::u8string& key) { return keys != nullptr && keys->contains(key); }, count };
+    }
+
+    virtual_list_selection_view virtual_list_selection_all_except(std::shared_ptr<const std::unordered_set<std::u8string>> excluded, const std::size_t total)
+    {
+        const std::size_t left_out { excluded != nullptr ? excluded->size() : 0u };
+        return { [excluded = std::move(excluded)](const std::u8string& key) { return excluded == nullptr || excluded->contains(key) == false; },
+            total > left_out ? total - left_out : 0u };
     }
 
     std::optional<std::vector<input_action>> virtual_list_element::access_realize(const std::size_t index) const
