@@ -1,11 +1,15 @@
 #include "luil/ui/toast_element.h"
 
+#include "luil/ui/stack_element.h"
 #include "luil/ui/text_block.h"
 #include "luil/ui/ui_element.h"
 
+#include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
 #include <cmath>
+#include <limits>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -142,5 +146,47 @@ TEST_CASE("A toast stack lays out taller toasts and centers their action buttons
 
         const luil::rect_f button { stack.children()[0]->children()[0]->bounds() };
         REQUIRE(button.y + button.height / 2.0f == first.y + first.height / 2.0f);
+    }
+}
+
+TEST_CASE("A toast measured without a width fits its text and controls", "[ui][toast][toast-layout]")
+{
+    const float unlimited { std::numeric_limits<float>::infinity() };
+    for (const float scale : { 1.0f, 1.5f, 2.0f })
+    {
+        const luil::measure_context context { .scale = scale, .measurer = &half_width };
+        const luil::toast_element toast { make_toast(u8"status") };
+        const luil::toast_element action { with_action(make_toast(u8"action")) };
+        // 본문 30에 앞 여백·글리프·간격 34, 뒤 여백 10 또는 단추와 간격 80이다.
+        REQUIRE(toast.preferred_size(context, unlimited) == luil::size_f { 74.0f, luil::toast_height });
+        REQUIRE(action.preferred_size(context, unlimited) == luil::size_f { 144.0f, luil::toast_height });
+    }
+}
+
+TEST_CASE("A shrinking row measures and arranges a wrapped toast at its new height", "[ui][toast][toast-layout][stack]")
+{
+    luil::toast_config config { make_toast(u8"message", long_text) };
+    config.max_lines = 3;
+    for (const float scale : { 1.0f, 1.5f, 2.0f })
+    {
+        const luil::measure_context context { .scale = scale, .measurer = &half_width };
+        const float height { luil::toast_element::height_for(config, context, 320.0f) };
+        REQUIRE(height > luil::toast_height);
+        const luil::stack_config options { .direction = luil::stack_direction::row, .cross_alignment = luil::stack_alignment::center };
+        luil::stack_element row { { luil::ui_element_kind::root }, options };
+        row.add(std::make_unique<luil::toast_element>(config), luil::stack_item { .fit = true, .shrink = true });
+        row.add(std::make_unique<luil::toast_element>(make_toast(u8"tail")), 48.0f);
+        // 부모가 물은 높이와 실제 배치가 같아야 다음 줄을 덮지 않는다.
+        const auto wanted { row.preferred_size(context, 368.0f) };
+        REQUIRE(wanted.has_value());
+        REQUIRE(wanted->width == Catch::Approx(368.0f));
+        REQUIRE(wanted->height == height);
+
+        row.arrange({ .slot = { 0.0f, 0.0f, 368.0f * scale, 128.0f * scale }, .scale = scale, .measurer = &half_width });
+        const auto first { row.children()[0]->bounds() };
+        REQUIRE(first.width == Catch::Approx(320.0f * scale));
+        REQUIRE(first.height == height * scale);
+        REQUIRE(first.y == (128.0f - height) * scale / 2.0f);
+        REQUIRE(row.children()[1]->bounds().x == first.width);
     }
 }

@@ -3,6 +3,7 @@
 #include "ui/flexible_lengths.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <limits>
 #include <utility>
@@ -10,11 +11,13 @@
 
 namespace luil {
     namespace {
-        // 맞춤 항목이 원하는 크기다 (논리 픽셀). 답하지 않는 자식은 0이다.
-        [[nodiscard]] size_f fitted_size(const ui_element& child, const measure_context& context, const float available_width)
+        // 제한 없는 폭을 그대로 답하는 자식이 있어도 뒤 항목의 위치나 축소 비율에 무한대가 섞이지 않게 한다.
+        [[nodiscard]] std::optional<size_f> measured_size(const ui_element& child, const measure_context& context, const float available_width)
         {
-            const std::optional<size_f> size { child.preferred_size(context, available_width) };
-            return size.has_value() ? *size : size_f {};
+            const auto size { child.preferred_size(context, available_width) };
+            if (size.has_value() && std::isfinite(size->width) && std::isfinite(size->height))
+                return size;
+            return std::nullopt;
         }
     }
 
@@ -58,6 +61,59 @@ namespace luil {
         entries_.push_back(entry { nullptr, stack_item { .weight = weight > 0.0f ? weight : 1.0f } });
     }
 
+    std::vector<size_f> stack_element::fitted_sizes(const measure_context& context, const float width, const float height) const
+    {
+        const bool row { config_.direction == stack_direction::row };
+        const float fit_width { row ? std::numeric_limits<float>::infinity() : std::max(0.0f, width) };
+        std::vector<size_f> fitted(entries_.size());
+        float wanted { entries_.empty() ? 0.0f : config_.spacing * static_cast<float>(entries_.size() - 1) };
+        float slack { 0.0f };
+        for (std::size_t index = 0; index < entries_.size(); ++index)
+        {
+            const entry& current { entries_[index] };
+            const float minimum { std::max(0.0f, current.item.minimum) };
+            if (current.item.fit == false)
+            {
+                wanted += current.item.weight > 0.0f ? minimum : current.item.length;
+                continue;
+            }
+            if (current.child == nullptr)
+                continue;
+            fitted[index] = measured_size(*current.child, context, fit_width).value_or(size_f {});
+            const float length { row ? fitted[index].width : fitted[index].height };
+            wanted += length;
+            if (current.item.shrink)
+                slack += std::max(0.0f, length - minimum);
+        }
+
+        // 고정 길이와 유연 항목의 하한까지 넣고, 모자란 만큼을 줄일 수 있는 길이에 비례해 나눈다.
+        const float deficit { wanted - (row ? width : height) };
+        if (deficit <= 0.0f || slack <= 0.0f)
+            return fitted;
+        const float ratio { std::min(1.0f, deficit / slack) };
+        for (std::size_t index = 0; index < entries_.size(); ++index)
+        {
+            const entry& current { entries_[index] };
+            if (current.item.fit == false || current.item.shrink == false || current.child == nullptr)
+                continue;
+            const float minimum { std::max(0.0f, current.item.minimum) };
+            float& length { row ? fitted[index].width : fitted[index].height };
+            if (length <= minimum)
+                continue;
+            length -= (length - minimum) * ratio;
+            if (row == false)
+                continue;
+            // 접는 막대는 폭을 더 돌려줄 수 있고, 줄을 바꾼 글은 그 폭에서 높이가 늘어난다.
+            if (const auto again { measured_size(*current.child, context, length) }; again.has_value())
+            {
+                if (again->width > 0.0f && again->width < length)
+                    length = std::max(again->width, minimum);
+                fitted[index].height = again->height;
+            }
+        }
+        return fitted;
+    }
+
     void stack_element::arrange(const arrange_context& context)
     {
         set_bounds(context.slot);
@@ -73,72 +129,25 @@ namespace luil {
         const float main_total { row ? inner_width : inner_height };
         const float cross_total { row ? inner_height : inner_width };
 
-        // 맞춤 항목에게 원하는 크기를 한 번씩 묻는다. 맞춤 항목이 없으면 아무에게도 묻지 않는다.
-        //  - 가로 stack의 폭은 제한 없이, 세로 stack의 높이는 교차 폭에서 묻는다 (여러 줄 글이 그 폭에서 접힌다).
-        std::vector<size_f> fitted(entries_.size());
-        const measure_context measure { context.measure() };
-        const float fit_width { row ? std::numeric_limits<float>::infinity() : std::max(0.0f, cross_total / scale) };
-        for (std::size_t index = 0; index < entries_.size(); ++index)
-            if (entries_[index].item.fit && entries_[index].child != nullptr)
-                fitted[index] = fitted_size(*entries_[index].child, measure, fit_width);
-        const auto flexible = [this](const std::size_t index) { return entries_[index].item.fit == false && entries_[index].item.weight > 0.0f; };
-
-        // 맞춤 항목의 주축 길이다 (물리 픽셀). 줄어드는 항목(`shrink`)은 아래에서 모자란 만큼 줄인다.
-        std::vector<float> fit_lengths(entries_.size(), 0.0f);
-        for (std::size_t index = 0; index < entries_.size(); ++index)
-            if (entries_[index].item.fit)
-                fit_lengths[index] = (row ? fitted[index].width : fitted[index].height) * scale;
+        const std::vector<size_f> fitted { fitted_sizes(context.measure(), inner_width / scale, inner_height / scale) };
+        const auto flexible = [this](const std::size_t index) {
+            return entries_[index].item.fit == false && entries_[index].item.weight > 0.0f;
+        };
+        const auto fit_length = [&](const std::size_t index) {
+            return (row ? fitted[index].width : fitted[index].height) * scale;
+        };
 
         // 고정 길이와 간격을 뺀 나머지를 비율대로 나눈다.
         const float spacing { config_.spacing * scale };
         float fixed { spacing * static_cast<float>(entries_.size() - 1) };
         float weights { 0.0f };
-        float flexible_minimums { 0.0f };
         for (std::size_t index = 0; index < entries_.size(); ++index)
-            if (flexible(index))
-            {
-                weights += entries_[index].item.weight;
-                flexible_minimums += std::max(0.0f, entries_[index].item.minimum) * scale;
-            }
-            else if (entries_[index].item.fit == false)
-                fixed += entries_[index].item.length * scale;
-
-        // 모자라면 줄어드는 맞춤 항목이 `minimum`까지의 여유에 비례해 나눠 낸다.
         {
-            float wanted { fixed + flexible_minimums };
-            float slack { 0.0f };
-            for (std::size_t index = 0; index < entries_.size(); ++index)
-            {
-                wanted += fit_lengths[index];
-                if (entries_[index].item.fit && entries_[index].item.shrink)
-                    slack += std::max(0.0f, fit_lengths[index] - std::max(0.0f, entries_[index].item.minimum) * scale);
-            }
-            const float deficit { wanted - main_total };
-            if (deficit > 0.0f && slack > 0.0f)
-            {
-                const float ratio { std::min(1.0f, deficit / slack) };
-                for (std::size_t index = 0; index < entries_.size(); ++index)
-                {
-                    const entry& current { entries_[index] };
-                    if (current.item.fit == false || current.item.shrink == false)
-                        continue;
-                    const float minimum { std::max(0.0f, current.item.minimum) * scale };
-                    const float room { std::max(0.0f, fit_lengths[index] - minimum) };
-                    if (room <= 0.0f)
-                        continue;
-                    fit_lengths[index] -= room * ratio;
-                    // 가로 stack은 줄어든 폭으로 다시 묻는다. 접는 막대는 접힌 폭을 답한다 (더 크면 쓰지 않는다).
-                    if (row && current.child != nullptr)
-                    {
-                        const float again { fitted_size(*current.child, measure, fit_lengths[index] / scale).width * scale };
-                        if (again > 0.0f && again < fit_lengths[index])
-                            fit_lengths[index] = std::max(again, minimum);
-                    }
-                }
-            }
+            if (flexible(index))
+                weights += entries_[index].item.weight;
+            else
+                fixed += entries_[index].item.fit ? fit_length(index) : entries_[index].item.length * scale;
         }
-        for (std::size_t index = 0; index < entries_.size(); ++index)
-            fixed += fit_lengths[index];
         float remaining { main_total - fixed };
         if (remaining < 0.0f)
             remaining = 0.0f;
@@ -181,7 +190,7 @@ namespace luil {
             const entry& current { entries_[index] };
             float length { lengths[index] };
             if (current.item.fit)
-                length = fit_lengths[index];
+                length = fit_length(index);
             else if (flexible(index) == false)
                 length = current.item.length * scale;
             if (current.child != nullptr)
@@ -219,22 +228,22 @@ namespace luil {
         const bool row { config_.direction == stack_direction::row };
         const float padding_width { config_.padding.left + config_.padding.right };
         const float padding_height { config_.padding.top + config_.padding.bottom };
-        // 세로 stack의 자식은 여백을 뺀 폭에서 높이를 정한다. 가로 stack의 자식은 폭에 제한이 없다.
-        const float child_width { row ? std::numeric_limits<float>::infinity() : std::max(0.0f, available_width - padding_width) };
+        const float width { std::max(0.0f, available_width - padding_width) };
+        const float unlimited { std::numeric_limits<float>::infinity() };
+        const std::vector<size_f> fitted { fitted_sizes(context, width, unlimited) };
         float main { entries_.empty() ? 0.0f : config_.spacing * static_cast<float>(entries_.size() - 1) };
         float cross { 0.0f };
         bool answered { false };
-        for (const entry& current : entries_)
+        for (std::size_t index = 0; index < entries_.size(); ++index)
         {
+            const entry& current { entries_[index] };
             std::optional<size_f> size {};
-            if (current.child != nullptr)
-                size = current.child->preferred_size(context, child_width);
             if (current.item.fit)
-            {
-                answered = true;
-                if (size.has_value())
-                    main += row ? size->width : size->height;
-            }
+                size = fitted[index];
+            else if (current.child != nullptr)
+                size = measured_size(*current.child, context, row ? unlimited : width);
+            if (current.item.fit)
+                main += row ? size->width : size->height;
             else if (current.item.weight > 0.0f)
                 main += current.item.minimum;
             else
