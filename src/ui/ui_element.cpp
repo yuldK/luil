@@ -71,6 +71,21 @@ namespace luil {
         return tooltip_passthrough_;
     }
 
+    void ui_element::set_regions(const bool enabled) noexcept
+    {
+        regions_ = enabled;
+    }
+
+    bool ui_element::regions() const noexcept
+    {
+        return regions_;
+    }
+
+    std::optional<ui_region> ui_element::region_at(float, float) const
+    {
+        return std::nullopt;
+    }
+
     interaction_snapshot interaction_for_surface(interaction_snapshot view, const std::u8string& surface)
     {
         // 값마다 자기 표식이 있고, 표식이 이 표면을 가리키지 않으면 그 값은
@@ -280,7 +295,7 @@ namespace luil {
 
     bool ui_element::interactive() const noexcept
     {
-        if (has_tooltip() || cursor_ != ui_cursor::inherit || drag_source_.has_value() || drop_target_.has_value() || pointer_drag_target_.has_value())
+        if (has_tooltip() || regions_ || cursor_ != ui_cursor::inherit || drag_source_.has_value() || drop_target_.has_value() || pointer_drag_target_.has_value())
             return true;
         // 잉크 캔버스는 액션 없이 펜 접촉만 받는다. hit가 되지 않으면 누름 대상 찾기가 그 뒤의 것을 집는다.
         if (ink_source_.has_value())
