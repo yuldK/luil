@@ -4303,6 +4303,7 @@ TEST_CASE("A list header row reads as a header with no selection and no place in
     config.row_height = 20.0f;
     config.items = { { u8"recent", u8"Recent" }, { u8"a", u8"a" }, { u8"rule", u8"" }, { u8"b", u8"b" } };
     config.items[0].role = luil::access_role::header;
+    config.items[1].enabled = false;
     config.items[2].role = luil::access_role::separator;
     config.select = [](const std::u8string& key) { return luil::make_app_action(long_list_intent { u8"select", key }); };
     fake_uia_host host {};
@@ -4325,6 +4326,21 @@ TEST_CASE("A list header row reads as a header with no selection and no place in
 
     REQUIRE(read_int_property(*rule, UIA_ControlTypePropertyId) == UIA_SeparatorControlTypeId);
     REQUIRE_FALSE(serves_pattern(*rule, UIA_SelectionItemPatternId));
+
+    // 비활성 항목은 고름 상태가 거짓이다. 속성이 없는 제목과 구분 줄은 이 검색에서 빠진다.
+    auto* const list { root->make_element_provider({ luil::ui_element_kind::virtual_list, u8"groups" }) };
+    auto* const disabled { find_item(*list, nullptr, UIA_SelectionItemIsSelectedPropertyId, bool_variant(false)) };
+    REQUIRE(disabled != nullptr);
+    REQUIRE(disabled->element_id() == luil::virtual_list_row_id(u8"groups", u8"a"));
+    REQUIRE(serves_pattern(*disabled, UIA_SelectionItemPatternId));
+    REQUIRE(disabled->Select() == static_cast<HRESULT>(UIA_E_ELEMENTNOTENABLED));
+    REQUIRE(host.dispatched.empty());
+    auto* const next { find_item(*list, disabled, UIA_SelectionItemIsSelectedPropertyId, bool_variant(false)) };
+    REQUIRE(next != nullptr);
+    REQUIRE(next->element_id() == b->element_id());
+    next->Release();
+    disabled->Release();
+    list->Release();
 
     // 항목은 항목만 센다 — 넷 중 넷째가 아니라 둘 중 둘째다.
     REQUIRE(read_int_property(*b, UIA_ControlTypePropertyId) == UIA_ListItemControlTypeId);
