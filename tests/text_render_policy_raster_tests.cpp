@@ -16,6 +16,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <cstdlib>
 #include <utility>
 
@@ -34,6 +35,10 @@ namespace {
     struct ink
     {
         int pixels { 0 };
+        int left { 48 };
+        int right { -1 };
+        int top { 48 };
+        int bottom { -1 };
         // 세 채널이 서로 다른(색 번짐) 픽셀의 수다.
         int fringed { 0 };
     };
@@ -65,6 +70,10 @@ namespace {
                 if (color == background)
                     continue;
                 ++counted.pixels;
+                counted.left = std::min(counted.left, x);
+                counted.right = std::max(counted.right, x);
+                counted.top = std::min(counted.top, y);
+                counted.bottom = std::max(counted.bottom, y);
                 const int red { static_cast<int>(SkColorGetR(color)) };
                 const int green { static_cast<int>(SkColorGetG(color)) };
                 const int blue { static_cast<int>(SkColorGetB(color)) };
@@ -98,10 +107,15 @@ TEST_CASE("A follow-system policy keeps LCD on a surface that knows its pixel la
     const ink unknown { render_glyph(SK_ColorWHITE, SK_ColorBLACK, kUnknown_SkPixelGeometry) };
     REQUIRE(unknown.pixels > 0);
     REQUIRE(unknown.fringed == 0);
-    // 같은 글리프의 그려지는 자리는 정책과 무관하다 (소수 위치).
+    // LCD에서 회색으로 낮춘 마스크는 경계 픽셀의 농도가 다를 수 있다. 색 번짐과 실제 위치를 견준다.
     luil::set_text_render_policy(luil::text_render_policy::grayscale);
     const ink gray { render_glyph(SK_ColorWHITE, SK_ColorBLACK) };
-    REQUIRE(gray.pixels == unknown.pixels);
+    REQUIRE(gray.pixels > 0);
+    REQUIRE(gray.fringed == 0);
+    REQUIRE(std::abs(gray.left - unknown.left) <= 1);
+    REQUIRE(std::abs(gray.right - unknown.right) <= 1);
+    REQUIRE(std::abs(gray.top - unknown.top) <= 1);
+    REQUIRE(std::abs(gray.bottom - unknown.bottom) <= 1);
     // 픽셀 배치를 아는 표면은 LCD로 그려 색이 번진다.
     luil::set_text_render_policy(luil::text_render_policy::follow_system);
     const ink lcd { render_glyph(SK_ColorWHITE, SK_ColorBLACK) };
