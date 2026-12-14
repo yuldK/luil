@@ -35,6 +35,47 @@ namespace luil {
                     return menu;
             return nullptr;
         }
+
+        // 선택·초점·끌기를 건드리지 않는 버튼이다 (가운데·뒤로·앞으로).
+        [[nodiscard]] bool auxiliary_button(const pointer_button button) noexcept
+        {
+            return button == pointer_button::middle || button == pointer_button::back || button == pointer_button::forward;
+        }
+
+        // 버튼이 부르는 클릭이다. 왼쪽·가운데·뒤로·앞으로가 아니면 오른쪽 클릭이다 (지금까지의 규칙).
+        [[nodiscard]] ui_trigger trigger_of(const pointer_button button) noexcept
+        {
+            switch (button)
+            {
+            case pointer_button::left:
+                return ui_trigger::left_click;
+            case pointer_button::middle:
+                return ui_trigger::middle_click;
+            case pointer_button::back:
+                return ui_trigger::back_click;
+            case pointer_button::forward:
+                return ui_trigger::forward_click;
+            case pointer_button::none:
+            case pointer_button::right:
+                break;
+            }
+            return ui_trigger::right_click;
+        }
+
+        // 가운데·뒤로·앞으로 누름을 받을 element다.
+        //  - 가운데 클릭은 누른 그 element의 것이다 (탭 닫기처럼 자리의 부가 동작).
+        //  - 뒤로·앞으로는 화면 단위의 동작이라, 누른 element부터 조상으로 올라가며 그 액션을 가진 첫 활성 element다.
+        [[nodiscard]] const ui_element* auxiliary_target(const ui_tree& tree, const pointer_button button, const float x, const float y)
+        {
+            const ui_element* const hit { tree.hit_test(x, y) };
+            if (hit == nullptr || button == pointer_button::middle)
+                return hit;
+            const ui_trigger trigger { trigger_of(button) };
+            for (const ui_element* const element : tree.ancestry_of(hit->id()))
+                if (element->enabled() && element->action(trigger) != nullptr)
+                    return element;
+            return nullptr;
+        }
     }
 
     namespace {
@@ -1305,15 +1346,15 @@ namespace luil {
 
     std::vector<input_action> interaction_controller::process_press(const pointer_pressed_event& event)
     {
-        // 가운데 버튼은 선택·초점·끌기 상태를 바꾸지 않는다. 누른 자리만 적어 두었다가 같은 자리에서 떼면
-        // 가운데 클릭이다 (`ui_trigger::middle_click`).
-        if (event.button == pointer_button::middle)
+        // 가운데·뒤로·앞으로 버튼은 선택·초점·끌기 상태를 바꾸지 않는다. 누른 자리만 적어 두었다가 같은 자리에서 떼면
+        // 그 클릭이다 (`ui_trigger::middle_click`·`back_click`·`forward_click`).
+        if (auxiliary_button(event.button))
         {
             middle_press_.reset();
             const ui_tree* const tree { event.device == pointer_device::touch ? nullptr : surface_tree(event.surface) };
-            const ui_element* const hit { tree != nullptr ? tree->hit_test(event.x, event.y) : nullptr };
+            const ui_element* const hit { tree != nullptr ? auxiliary_target(*tree, event.button, event.x, event.y) : nullptr };
             if (hit != nullptr && hit->enabled())
-                middle_press_ = middle_press { hit->id(), event.surface, event.device, event.pointer_id, event.x, event.y };
+                middle_press_ = middle_press { event.button, hit->id(), event.surface, event.device, event.pointer_id, event.x, event.y };
             return {};
         }
         // 마우스·펜의 새 누름은 진행 중인 잉크 접촉을 거둔다 (손바닥이 먼저 닿아 시작한 터치 획도 펜이 닿는 순간 `cancel`이다).
@@ -1498,19 +1539,23 @@ namespace luil {
 
     std::vector<input_action> interaction_controller::process_release(const pointer_released_event& event)
     {
-        // 가운데 버튼은 선택·초점·끌기 상태를 바꾸지 않는다.
+        // 가운데·뒤로·앞으로 버튼은 선택·초점·끌기 상태를 바꾸지 않는다.
         //  - 클릭은 누른 그 element 위에서 뗀 것이다 (왼쪽 클릭과 같은 규칙). 끌기 문턱을 넘은 누름은 이미 거둬졌다.
-        if (event.button == pointer_button::middle)
+        //  - 다른 버튼의 뗌은 이 누름을 끝내지 않는다 — 뒤로 단추를 쥔 채 가운데 단추를 떼도 뒤로 누름은 남는다.
+        if (auxiliary_button(event.button))
         {
+            if (middle_press_.has_value() && middle_press_->button != event.button)
+                return {};
             const std::optional<middle_press> pressed { std::move(middle_press_) };
             middle_press_.reset();
             if (pressed.has_value() == false || event.cancelled || pressed->surface != event.surface || pressed->device != event.device || pressed->pointer_id != event.pointer_id)
                 return {};
             const ui_tree* const tree { surface_tree(event.surface) };
-            const ui_element* const hit { tree != nullptr ? tree->hit_test(event.x, event.y) : nullptr };
-            if (hit == nullptr || hit->enabled() == false || hit->id() != pressed->id || hit->action(ui_trigger::middle_click) == nullptr)
+            const ui_element* const hit { tree != nullptr ? auxiliary_target(*tree, event.button, event.x, event.y) : nullptr };
+            const ui_trigger trigger { trigger_of(event.button) };
+            if (hit == nullptr || hit->enabled() == false || hit->id() != pressed->id || hit->action(trigger) == nullptr)
                 return {};
-            return run_trigger(*hit, ui_trigger::middle_click, event.x, event.y, modifiers_of(event));
+            return run_trigger(*hit, trigger, event.x, event.y, modifiers_of(event));
         }
         if (ink_contact_.has_value() && ink_contact_->device == event.device && ink_contact_->pointer_id == event.pointer_id && ink_contact_->surface == event.surface
             && event.button == pointer_button::left)
@@ -3038,7 +3083,7 @@ namespace luil {
         if (const auto* const released { std::get_if<pointer_released_event>(&event) }; released != nullptr)
         {
             const auto found { find(released->device, released->pointer_id, released->surface) };
-            if (found == swallowed_.end() || released->button == pointer_button::middle)
+            if (found == swallowed_.end() || auxiliary_button(released->button))
                 return false;
             swallowed_.erase(found);
             return true;
@@ -4322,11 +4367,7 @@ namespace luil {
                                 if (const auto* const hit { tree->hit_tooltip(state.owner, *placement, state.scale, value.x, value.y, state.scroll_offset) };
                                     hit != nullptr && hit->enabled() && hit->id() == state.pressed)
                                 {
-                                    ui_trigger trigger { ui_trigger::right_click };
-                                    if (value.button == pointer_button::left)
-                                        trigger = ui_trigger::left_click;
-                                    else if (value.button == pointer_button::middle)
-                                        trigger = ui_trigger::middle_click;
+                                    const ui_trigger trigger { trigger_of(value.button) };
                                     if (const auto* const action { hit->action(trigger) }; action != nullptr)
                                     {
                                         const auto origin { tree->find(state.owner)->tooltip_content()->content->root()->bounds() };

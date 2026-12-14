@@ -97,7 +97,8 @@ namespace luil::win32 {
     // 버튼 메시지가 아니면 none이다.
     //  - 두 번째 누름(`WM_xBUTTONDBLCLK`)도 같은 누름으로 본다.
     //    더블 클릭 판정은 interaction controller의 몫이다.
-    [[nodiscard]] pointer_button pointer_button_of(UINT message) noexcept;
+    //  - X 단추(`WM_XBUTTON*`)는 wparam의 높은 낱말이 어느 단추인지 말한다 — X1이 뒤로, X2가 앞으로다.
+    [[nodiscard]] pointer_button pointer_button_of(UINT message, WPARAM word_parameter = 0) noexcept;
 
     // 이름 붙은 키다.
     // 없으면 none이고 수정자 조합은 `modified_key_from_virtual`이 본다.
