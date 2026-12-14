@@ -26,6 +26,12 @@ Application element는 가장 가까운 semantic role과 실제로 유지할 수
 **구조 요소는 역할을 받아 영역으로 선다.** `ui_element::set_access_role`은 레이아웃 컨테이너(stack·panel·layer·sidebar)를 "탐색 영역"·"필터 도구 모음" 같은 자리로 세운다. 받는 역할은 구조를 말하는 `pane`·`group`·`navigation`·`tool_bar`·`list`·`status_bar`뿐이고, 상태와 동작이 있는 역할(단추·체크 등)은 받지 않고 `none`으로 둔다 — 상태를 싣지 않는 거짓 컨트롤이 된다. 이름은 `set_access_name`이고 자식은 그 아래 접근 tree에 그대로 선다. 기본 `accessibility()`가 읽으므로 자기 역할을 답하는 element에는 뜻이 없다. 누를 수 있고 이름이 있어 단추로 승격되던 컨테이너도 역할을 받으면 그 역할이 앞선다.
 
 Modal dialog(`modal_host_config::name`)와 선택 묶음(`choice_group_config::name`)의 이름도 application이 준다. 화면 읽기는 dialog가 뜨는 순간 그 이름을 말하고, 묶음의 이름이 "무엇을 고르는 중인가"를 답한다 — 항목의 "선택됨"만으로는 반쪽이다. Library가 지어낼 수 있는 말이 아니라 비면 이름 없이 선다.
+**자식으로 지은 컨트롤은 잎으로 접는다.** 이름표·아이콘·꼬리 글을 자식 element로 지어 그린 카드나 단추는 기본으로 그 자식들이 접근 tree에 함께 서서, 보조 기술이 "단추 하나"를 여러 조각으로 읽는다. `ui_element::set_access_leaf(true)`는 그 요소를 접근 tree의 잎으로 세운다.
+
+- 접근 자식(`access_children`·`ui_tree::access_children_of`)이 비고, 자식 id는 형제 줄(`access_sibling_of`)에 서지 않는다. 좌표 질의(`access_element_at`)는 잎 안의 어느 점이든 잎에서 멈춘다.
+- 화면·hit test·키보드 초점은 그대로다. 안쪽 자식이 초점을 쥐면 보조 기술에는 가장 바깥 잎이 초점으로 보인다 (`access_focus_target` — Windows의 `GetFocus`·`HasKeyboardFocus`·초점 이벤트가 이 답을 쓴다).
+- 요소 자신의 역할은 그대로다. 구조(`none`)인 요소를 잎으로 두면 접혀 올라올 자식이 없으므로 가지가 통째로 접근 tree에서 빠진다 — 장식 묶음을 숨기는 자리다.
+- 보이는 경로의 색인(`visibly_contains`)에는 자식이 그대로 남는다. 초점 유효성과 hit test가 같은 색인을 읽기 때문이다.
 
 ## Role과 UIA control type
 

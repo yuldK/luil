@@ -373,6 +373,11 @@ namespace luil {
         live_region_ = live;
     }
 
+    void ui_element::set_access_leaf(const bool value) noexcept
+    {
+        access_leaf_ = value;
+    }
+
     void ui_element::set_access_role(const access_role role) noexcept
     {
         switch (role)

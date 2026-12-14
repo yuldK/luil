@@ -1402,6 +1402,18 @@ namespace luil {
         //  - 기본 `accessibility()`가 읽는다. 자기 역할을 답하는 요소(재정의한 것)에는 뜻이 없다 — stack·panel·
         //    layer·sidebar 같은 컨테이너의 자리다.
         void set_access_role(access_role role) noexcept;
+        // 이 요소를 접근 tree의 **잎**으로 세운다 — 자식들은 보조 기술에 보이지 않는다.
+        // 이름표·아이콘·꼬리 글을 자식으로 지어 그린 단추·카드가 "단추 하나"로 읽히게 하는 자리다.
+        //  - 접근 자식(`access_children`·`ui_tree::access_children_of`)이 비고, 좌표 질의(`access_element_at`)는 그 안의
+        //    어느 점이든 이 요소에서 멈춘다. 자식의 id는 접근 형제 줄에 서지 않는다.
+        //  - 화면·hit test·키보드 초점은 그대로다. 안쪽 자식이 초점을 쥐면 보조 기술에는 이 요소가 초점으로 보인다
+        //    (`access_focus_target`).
+        //  - 요소 자신의 역할은 그대로다. 구조(`none`)인 요소를 잎으로 두면 그 가지가 통째로 접근 tree에서 빠진다.
+        void set_access_leaf(bool value) noexcept;
+        [[nodiscard]] bool access_leaf() const noexcept
+        {
+            return access_leaf_;
+        }
         [[nodiscard]] access_role structural_access_role() const noexcept
         {
             return access_role_;
@@ -1662,6 +1674,7 @@ namespace luil {
         // 정하지 않았으면 역할에서 고른다 (`access_info_of`).
         std::optional<access_live> live_region_ {};
         access_role access_role_ { access_role::none };
+        bool access_leaf_ { false };
         std::array<ui_action, ui_trigger_count> actions_ {};
         std::optional<drag_source> drag_source_ {};
         std::optional<drop_target> drop_target_ {};
