@@ -5,6 +5,7 @@
 #include "luil/ui/ui_tree.h"
 #include "luil/win32/drop_data.h"
 #include "luil/win32/win32_window.h"
+#include "win32/win32_clipboard.h"
 #include "win32/window_surface.h"
 
 #include <catch2/catch_test_macros.hpp>
@@ -510,6 +511,51 @@ TEST_CASE("A huge drop block is read up to the cap", "[win32][drop]")
     REQUIRE(loaded.size() == luil::win32::max_dropped_paths);
     // 자르는 쪽은 뒤다 — 첫 항목이 그대로 남는다.
     REQUIRE(loaded.front() == u8"C:\\many\\0.txt");
+}
+
+TEST_CASE("A clipboard file list at the cap is complete and one extra path blocks the whole paste", "[win32][clipboard][files][drop]")
+{
+    // 기존의 위치 초기화는 마지막에 더한 incomplete를 기본값으로 둔다.
+    const luil::file_clipboard_content previous { {}, luil::file_clipboard_intent::copy, true, 7u, 11u };
+    CHECK(previous.sequence == 11u);
+    CHECK_FALSE(previous.incomplete);
+    std::vector<std::wstring> paths {};
+    for (UINT index { 0 }; index < luil::win32::max_dropped_paths; ++index)
+        paths.push_back(L"C:\\many\\" + std::to_wstring(index) + L".txt");
+
+    const drop_handle complete { paths };
+    const auto valid { luil::win32::file_clipboard_from_drop(complete.get(), DROPEFFECT_MOVE) };
+    CHECK_FALSE(valid.incomplete);
+    CHECK(valid.paths.size() == paths.size());
+    CHECK(valid.intent == luil::file_clipboard_intent::cut);
+
+    paths.push_back(L"C:\\many\\extra.txt");
+    const drop_handle extra { paths };
+    for (const DWORD effect : { DROPEFFECT_MOVE, DROPEFFECT_COPY })
+    {
+        const auto partial { luil::win32::file_clipboard_from_drop(extra.get(), effect) };
+        CHECK(partial.incomplete);
+        CHECK(partial.paths.empty());
+        CHECK(partial.intent == luil::file_clipboard_intent::copy);
+    }
+}
+
+TEST_CASE("An unreadable clipboard path cannot turn the remaining paths into a cut", "[win32][clipboard][files][drop]")
+{
+    // 잘못된 UTF-16 한 개를 가운데에 끼운다. 두 이웃이 모두 변환돼도 이동은 하나도 허용하지 않는다.
+    std::wstring invalid { L"C:\\bad" };
+    invalid.push_back(static_cast<wchar_t>(0xD800));
+    const drop_handle drop { { L"C:\\first.txt", invalid, L"C:\\last.txt" } };
+    const auto result { luil::win32::file_clipboard_from_drop(drop.get(), DROPEFFECT_MOVE) };
+    CHECK(result.incomplete);
+    CHECK(result.paths.empty());
+    CHECK(result.intent == luil::file_clipboard_intent::copy);
+    CHECK(luil::win32::dropped_file_paths(drop.get()) == std::vector<std::u8string> { u8"C:\\first.txt", u8"C:\\last.txt" });
+
+    const auto missing { luil::win32::file_clipboard_from_drop(nullptr, DROPEFFECT_MOVE) };
+    CHECK(missing.incomplete);
+    CHECK(missing.paths.empty());
+    CHECK(missing.intent == luil::file_clipboard_intent::copy);
 }
 
 TEST_CASE("A dropped file runs the accepting element or falls back", "[win32][drop]")

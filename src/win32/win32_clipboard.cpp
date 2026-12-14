@@ -333,6 +333,19 @@ namespace luil::win32 {
         }
     }
 
+    file_clipboard_content file_clipboard_from_drop(const HDROP drop, const std::optional<DWORD> effect)
+    {
+        // 끌어 놓기는 읽을 수 있는 경로만 받는다. 잘라내기에서는 부분 목록을 옮기고 나머지까지 클립보드에서 지울 수 있다.
+        // 상한을 넘으면 개별 경로를 읽기 전에 거절하고, 그 안에서도 원래 개수와 UTF-8로 읽은 개수가 같아야 한다.
+        const UINT count { drop != nullptr ? DragQueryFileW(drop, 0xFFFFFFFFU, nullptr, 0) : 0u };
+        if (count == 0 || count > max_dropped_paths)
+            return { .incomplete = true };
+        std::vector<std::u8string> paths { dropped_file_paths(drop) };
+        if (paths.size() != count)
+            return { .incomplete = true };
+        return { .paths = std::move(paths), .intent = file_clipboard_intent_of(effect) };
+    }
+
     file_clipboard_content read_files_from_clipboard(const HWND owner) noexcept
     {
         file_clipboard_content content {};
@@ -343,11 +356,12 @@ namespace luil::win32 {
                 return content;
             const scoped_clipboard clipboard { owner };
             if (clipboard.open == false)
+            {
+                content.incomplete = true;
                 return content;
+            }
             // 연 동안에는 바뀌지 않으므로 읽는 내용과 짝이 맞는 번호다.
             content.sequence = static_cast<std::uint32_t>(GetClipboardSequenceNumber());
-            if (const HANDLE handle { GetClipboardData(CF_HDROP) }; handle != nullptr)
-                content.paths = dropped_file_paths(static_cast<HDROP>(handle));
 
             std::optional<DWORD> effect {};
             if (const UINT format { RegisterClipboardFormatW(preferred_drop_effect_format) }; format != 0 && IsClipboardFormatAvailable(format) != FALSE)
@@ -362,13 +376,13 @@ namespace luil::win32 {
                         effect = value;
                     }
                 }
-            content.intent = file_clipboard_intent_of(effect);
-            return content;
+            file_clipboard_content files { file_clipboard_from_drop(static_cast<HDROP>(GetClipboardData(CF_HDROP)), effect) };
+            files.sequence = content.sequence;
+            return files;
         }
         catch (...)
         {
-            content.paths.clear();
-            content.intent = file_clipboard_intent::copy;
+            content.incomplete = true;
             return content;
         }
     }
