@@ -4069,3 +4069,33 @@ TEST_CASE("An icon toggle exposes Toggle instead of Invoke and rows open their c
     toggle->Release();
     root->Release();
 }
+
+TEST_CASE("A disabled choice reads as disabled and refuses Select", "[win32][uia][choice-enabled]")
+{
+    fake_uia_host host {};
+    auto page { std::make_unique<test_panel>(luil::ui_element_id { kind_panel, u8"root" }) };
+    page->add(std::make_unique<luil::choice_group_element>(luil::choice_group_config {
+        .owner = u8"coffee",
+        .items = { { u8"latte", u8"라떼" }, { u8"mocha", u8"모카", false } },
+        .selected = u8"latte",
+        .select = [](const std::u8string& value) { return luil::make_app_action(probe_intent { value }); },
+    }));
+    host.tree = std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::move(page), { 0.0f, 0.0f, 200.0f, 100.0f }, 1.0f));
+    auto* const root { new luil::win32::uia_root_provider { host } };
+
+    luil::win32::uia_element_provider* const mocha { root->make_element_provider({ luil::ui_element_kind::choice, u8"mocha" }) };
+    VARIANT enabled {};
+    REQUIRE(mocha->GetPropertyValue(UIA_IsEnabledPropertyId, &enabled) == S_OK);
+    REQUIRE(enabled.vt == VT_BOOL);
+    REQUIRE(enabled.boolVal == VARIANT_FALSE);
+    REQUIRE(mocha->Select() == static_cast<HRESULT>(UIA_E_ELEMENTNOTENABLED));
+    REQUIRE(host.dispatched.empty());
+
+    luil::win32::uia_element_provider* const latte { root->make_element_provider({ luil::ui_element_kind::choice, u8"latte" }) };
+    REQUIRE(latte->GetPropertyValue(UIA_IsEnabledPropertyId, &enabled) == S_OK);
+    REQUIRE(enabled.boolVal == VARIANT_TRUE);
+
+    latte->Release();
+    mocha->Release();
+    root->Release();
+}

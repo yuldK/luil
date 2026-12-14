@@ -33,6 +33,11 @@ namespace luil {
         // 선택지를 가리키는 앱 정의 값이다 (ui_element_id::owner 규약).
         std::u8string value {};
         std::u8string label {};
+        // 거짓이면 이 칸은 고를 수 없다 (조건이 안 맞거나 아직 준비 중인 선택지).
+        //  - 눌리지 않고, 방향키·글자 찾기·Tab 진입이 건너뛰며, 골라져 있어도 흐리게 그린다.
+        //  - 보조 기술에는 비활성으로 읽힌다 (UIA IsEnabled 거짓 — 고르기도 거절된다).
+        //  - 묶음 자체를 끄면(`set_enabled(false)`) 모든 칸이 이렇게 선다.
+        bool enabled { true };
     };
 
     // 고른 값을 담은 메시지다.
@@ -70,6 +75,10 @@ namespace luil {
     inline constexpr float choice_track_padding { 2.0f };
     inline constexpr float choice_segment_gap { 2.0f };
     inline constexpr float choice_segment_padding { 14.0f };
+    // 라디오 행의 좌우 여백, 고리의 지름, 고리와 라벨 사이다 (논리 픽셀).
+    inline constexpr float choice_radio_inset { 4.0f };
+    inline constexpr float choice_radio_ring_size { 14.0f };
+    inline constexpr float choice_radio_label_gap { 8.0f };
 
     // 서로 배타적인 선택을 묶는다.
     // 어느 값이 선택인지는 앱 상태고, element는 값 목록을 그리고 선택 메시지만 낸다.
@@ -89,7 +98,8 @@ namespace luil {
         // 그리는 모양만 갈릴 뿐 하는 일이 같아, 선택 묶음의 칸도 라디오처럼 자기 선택을 말한다
         // (accessibility-design.md).
         [[nodiscard]] access_info accessibility() const override;
-        // 선택 묶음은 `height_for` 높이와, `choice_width::fit`이면 트랙 폭, `fill`이면 받은 폭이다. 라디오는 답하지 않는다.
+        // 선택 묶음은 `height_for` 높이와, `choice_width::fit`이면 트랙 폭, `fill`이면 받은 폭이다.
+        // 라디오는 `height_for` 높이와 가장 긴 라벨에 고리·여백을 더한 폭이다 (`add_fit`으로 담아도 라벨이 잘리지 않는다).
         //  - 칸 글은 스타일의 본문 글자로 잰다 (`measure_context::style_metrics`). 그리기와 같은 글꼴이다.
         [[nodiscard]] std::optional<size_f> preferred_size(const measure_context& context, float available_width) const override;
 
