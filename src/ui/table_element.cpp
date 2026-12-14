@@ -444,7 +444,8 @@ namespace luil {
         {
         public:
             table_column_grip_element(ui_element_id id, const std::u8string& table, const table_column& column, const table_resize_message_factory& resize,
-                const table_column_message_factory& finish, std::function<input_action(const std::u8string&, float)> resize_to, const table_element* const frozen_table)
+                const table_column_message_factory& finish, std::function<input_action(const std::u8string&, float)> resize_to, const table_element* const frozen_table,
+                const table_element& owner, const std::size_t index)
                 : ui_element { std::move(id) }
                 , body_ { body_id(table) }
                 , header_ { table_column_access_name(column) }
@@ -453,6 +454,8 @@ namespace luil {
                 , min_width_ { column.min_width }
                 , resize_to_ { std::move(resize_to) }
                 , frozen_table_ { frozen_table }
+                , weighted_ { column.weight > 0.0f && std::isfinite(column.weight) ? &owner : nullptr }
+                , index_ { index }
             {
                 set_tab_stop(false);
                 set_cursor(ui_cursor::resize_horizontal);
@@ -460,7 +463,10 @@ namespace luil {
                 // 끄는 동안 머리글이 다시 배치되며 손잡이가 경계를 따라 옮겨 간다.
                 target.follows_pointer = true;
                 target.on_move = [this, column, resize](const ui_action_context& previous, const ui_action_context& current) -> std::vector<input_action> {
-                    float delta { table_resize_delta(column, (current.x - previous.x) / scale_) };
+                    // 비율 열은 지금 차지한 폭을 기준으로 최소 폭을 잰다.
+                    table_column measured { column };
+                    measured.width = width();
+                    float delta { table_resize_delta(measured, (current.x - previous.x) / scale_) };
                     if (frozen_table_ != nullptr && frozen_table_->frozen_columns() > 0u)
                         delta = std::min(delta, std::max(0.0f, frozen_table_->viewport_width() - table_key_scroll_step - frozen_table_->frozen_width()));
                     if (delta == 0.0f)
@@ -495,7 +501,7 @@ namespace luil {
             [[nodiscard]] access_info accessibility() const override
             {
                 // 폭의 범위다. 아래 끝은 최소 폭, 값은 지금 폭이다. 위 끝은 알리는 값일 뿐이다 (`table_access_max_width`).
-                const float width { std::max(width_, min_width_) };
+                const float width { std::max(this->width(), min_width_) };
                 return { .role = access_role::handle,
                     .name = header_,
                     .range = access_range { .minimum = min_width_, .maximum = std::max(width, table_access_max_width), .value = width } };
@@ -508,7 +514,7 @@ namespace luil {
                 // 값 정하기는 절대 메시지만 탄다 (`table_config::resize_column_to`). 없으면 폭이 읽기 전용이다.
                 if (resize_to_ == nullptr || std::isfinite(request.value) == false)
                     return std::nullopt;
-                const float current { std::max(width_, min_width_) };
+                const float current { std::max(width(), min_width_) };
                 float target { std::max(request.value, min_width_) };
                 // 고정 열은 끌기와 같은 한도까지만 넓힌다 (끌기의 `on_move`와 같은 식).
                 if (frozen_table_ != nullptr && frozen_table_->frozen_columns() > 0u && target > current)
@@ -527,7 +533,18 @@ namespace luil {
             std::function<input_action(const std::u8string&, float)> resize_to_ {};
             // 고정 열의 손잡이면 표다. 아니면 nullptr이다.
             const table_element* frozen_table_ { nullptr };
+            // 비율 열의 손잡이면 표다. 폭을 배치가 잰 자리(`spans`)에서 읽는다. 고정 폭 열은 nullptr이다.
+            const table_element* weighted_ { nullptr };
+            std::size_t index_ { 0 };
             float scale_ { 1.0f };
+
+            // 지금 열의 폭이다 (논리 픽셀). 고정 폭 열은 앱이 준 값 그대로다.
+            [[nodiscard]] float width() const noexcept
+            {
+                if (weighted_ != nullptr && index_ < weighted_->spans().size())
+                    return weighted_->spans()[index_].width;
+                return width_;
+            }
         };
 
         // 머리글 칸이다. 눌러서 정렬을 청하고, 지금 정렬 방향을 화살표로 보인다.
@@ -697,7 +714,7 @@ namespace luil {
                     if (column.resizable == false || config.resize_column == nullptr)
                         continue;
                     place(std::make_unique<table_column_grip_element>(ui_element_id { ui_element_kind::table_column_grip, part_owner(config.owner, column.key) }, config.owner, column,
-                              config.resize_column, config.resize_column_end, config.resize_column_to, index < frozen ? &table : nullptr),
+                              config.resize_column, config.resize_column_end, config.resize_column_to, index < frozen ? &table : nullptr, table, index),
                         index, true);
                 }
                 for (std::unique_ptr<ui_element>& part : fixed_cells)
@@ -784,6 +801,73 @@ namespace luil {
             begin += width;
         }
         return spans;
+    }
+
+    std::vector<float> table_column_widths(const std::span<const table_column> columns, const float available, const float scale)
+    {
+        std::vector<float> widths(columns.size(), 0.0f);
+        const auto weighted = [](const table_column& column) { return column.weight > 0.0f && std::isfinite(column.weight); };
+        float fixed { 0.0f };
+        bool any { false };
+        for (std::size_t index = 0; index < columns.size(); ++index)
+        {
+            if (weighted(columns[index]))
+            {
+                any = true;
+                continue;
+            }
+            widths[index] = columns[index].width > 0.0f ? columns[index].width : 0.0f;
+            fixed += widths[index];
+        }
+        if (any == false)
+            return widths;
+        // 나머지를 비율로 나눈다. 몫이 최소 폭에 못 미치는 열은 최소 폭에 묶고 남은 열끼리 다시 나눈다.
+        const float room { std::isfinite(available) ? std::max(0.0f, available - fixed) : 0.0f };
+        std::vector<bool> pinned(columns.size(), false);
+        for (;;)
+        {
+            float weights { 0.0f };
+            float taken { 0.0f };
+            for (std::size_t index = 0; index < columns.size(); ++index)
+                if (weighted(columns[index]))
+                {
+                    if (pinned[index])
+                        taken += widths[index];
+                    else
+                        weights += columns[index].weight;
+                }
+            if (weights <= 0.0f)
+                break;
+            const float rest { std::max(0.0f, room - taken) };
+            bool pinned_now { false };
+            for (std::size_t index = 0; index < columns.size(); ++index)
+            {
+                if (weighted(columns[index]) == false || pinned[index])
+                    continue;
+                const float floor { columns[index].min_width > 0.0f ? columns[index].min_width : 0.0f };
+                const float share { rest * columns[index].weight / weights };
+                if (share < floor)
+                {
+                    widths[index] = floor;
+                    pinned[index] = true;
+                    pinned_now = true;
+                }
+                else
+                    widths[index] = share;
+            }
+            if (pinned_now == false)
+                break;
+        }
+        // 비율 열의 오른쪽 경계를 물리 픽셀에 맞춘다. 고정 열은 앱이 준 폭 그대로다.
+        const float physical { scale > 0.0f && std::isfinite(scale) ? scale : 1.0f };
+        float begin { 0.0f };
+        for (std::size_t index = 0; index < columns.size(); ++index)
+        {
+            if (weighted(columns[index]))
+                widths[index] = std::max(0.0f, std::round((begin + widths[index]) * physical) / physical - begin);
+            begin += widths[index];
+        }
+        return widths;
     }
 
     float table_content_width(const std::span<const table_column> columns) noexcept
@@ -874,6 +958,10 @@ namespace luil {
     {
         spans_ = table_column_spans(config_.columns);
         content_width_ = table_content_width(config_.columns);
+        weighted_ = std::ranges::any_of(config_.columns, [](const table_column& column) { return column.weight > 0.0f && std::isfinite(column.weight); });
+        // 비율 열은 창 폭을 모르는 지금 최소 폭으로 둔다. 배치가 창 폭으로 다시 잰다.
+        if (weighted_)
+            resolve_columns(0.0f, 1.0f);
         configured_frozen_ = clamped_frozen(config_);
 
         auto header { std::make_unique<table_header_element>(*this) };
@@ -1118,9 +1206,16 @@ namespace luil {
             return horizontal_bar_ != nullptr && (config_.horizontal_bar == scrollbar_visibility::always || content_width_ > width / scale);
         };
         bool vertical { vertical_over(rows_height) };
+        // 비율 열은 가로 창 폭을 나눠 가지므로 가로 넘침을 가리기 전에 잰다. 세로 막대가 뒤늦게 서면 줄어든 창으로 다시 잰다 —
+        // 최소 폭으로 넘친 배치는 창이 줄어도 넘치므로 가로 막대의 판정은 그대로다.
+        resolve_columns((context.slot.width - (vertical ? vertical_width : 0.0f)) / scale, scale);
         const bool horizontal { horizontal_over(context.slot.width - (vertical ? vertical_width : 0.0f)) };
         if (horizontal && vertical == false)
+        {
             vertical = vertical_over(rows_height - horizontal_full);
+            if (vertical)
+                resolve_columns((context.slot.width - vertical_width) / scale, scale);
+        }
         const float horizontal_height { horizontal ? horizontal_full : 0.0f };
         // 가로 창은 본문이 실제로 글을 보이는 폭이다. 세로 막대 밑으로 들어간 열은 보이지 않으므로 창이 아니다.
         const float view_width { context.slot.width - (vertical ? vertical_width : 0.0f) };
@@ -1133,7 +1228,13 @@ namespace luil {
         //  - 스크롤 값(`config_.scroll_x`)은 앱 상태 그대로다. 창이 넓어지면 고정이 돌아온다.
         frozen_columns_ = 0u;
         frozen_width_ = 0.0f;
-        const float frozen_width { table_frozen_width(config_.columns, configured_frozen_) };
+        float frozen_width { table_frozen_width(config_.columns, configured_frozen_) };
+        if (weighted_)
+        {
+            frozen_width = 0.0f;
+            for (std::size_t index = 0; index < configured_frozen_ && index < spans_.size(); ++index)
+                frozen_width += spans_[index].width;
+        }
         if (configured_frozen_ > 0u && table_frozen_fits(frozen_width, viewport_width_))
         {
             frozen_columns_ = configured_frozen_;
@@ -1178,6 +1279,21 @@ namespace luil {
         horizontal_bar_->set_metrics(content_width_, viewport_width_, scroll_x_);
         // 세로 막대의 폭만큼 짧게 세워 구석을 비운다. 두 막대의 끝이 겹치면 구석의 누름이 어느 막대의 것인지 모른다.
         horizontal_bar_->arrange(context.for_child({ context.slot.x, context.slot.y + header_height + body_height, view_width, horizontal_height }));
+    }
+
+    void table_element::resolve_columns(const float available, const float scale)
+    {
+        if (weighted_ == false)
+            return;
+        const std::vector<float> widths { table_column_widths(config_.columns, available, scale) };
+        spans_.clear();
+        float begin { 0.0f };
+        for (const float width : widths)
+        {
+            spans_.push_back({ begin, width });
+            begin += width;
+        }
+        content_width_ = begin;
     }
 
     void table_element::draw(draw_context& context, const interaction_snapshot& interaction) const
