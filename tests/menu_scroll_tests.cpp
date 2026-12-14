@@ -306,3 +306,26 @@ TEST_CASE("An overflowing menu draws a thin position bar and clips separators", 
         REQUIRE(plain_frame.pixel_at(x, static_cast<int>(10.0f * scale)) == plain_frame.pixel_at(x, static_cast<int>(30.0f * scale)));
     }
 }
+
+TEST_CASE("Menu keyboard support does not swallow ordinary wheel scrolling", "[ui][menu][menu-scroll][wheel]")
+{
+    menu_policy policy {};
+    luil::interaction_controller controller { &policy };
+    controller.set_tree(make_tree(make_config(100, 200.0f)));
+    const luil::mouse_wheel_event wheel { .x = 100.0f, .y = 100.0f, .delta = -120.0f };
+    CHECK(scrolled(controller.process(wheel)).has_value());
+
+    class consuming_policy final : public luil::interaction_policy
+    {
+    public:
+        [[nodiscard]] std::vector<luil::input_action> on_wheel(const luil::ui_tree&, const luil::mouse_wheel_event&, float) override
+        {
+            return {};
+        }
+    };
+
+    consuming_policy consuming {};
+    luil::interaction_controller custom { &consuming };
+    custom.set_tree(make_tree(make_config(100, 200.0f)));
+    CHECK(custom.process(wheel).empty());
+}

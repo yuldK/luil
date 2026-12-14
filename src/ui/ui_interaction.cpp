@@ -461,8 +461,7 @@ namespace luil {
                     if (std::optional<std::vector<input_action>> stepped { step_wheel(*tree, value) }; stepped.has_value())
                         return std::move(*stepped);
                     const ui_element* const owner { tree->root() != nullptr ? wheel_owner_at(*tree->root(), value.x, value.y) : nullptr };
-                    // 보기 안의 스크롤도 공통 라우팅을 탄다. 텍스트 정책만 가진 앱이
-                    // 빈 on_wheel 기본값 때문에 안쪽 창의 휠을 잃으면 안 된다.
+                    // 확대 보기 안에서는 앱이 바깥 휠을 별도로 처리해도 안쪽 창이 먼저 받는다.
                     if (owner != nullptr && within_zoom_view(*tree->root(), owner->id()))
                         return route_wheel(*tree, value, delta);
                     return policy_ != nullptr ? policy_->on_wheel(*tree, value, delta) : route_wheel(*tree, value, delta);
