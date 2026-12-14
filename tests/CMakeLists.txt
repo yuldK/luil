@@ -28,6 +28,7 @@ add_executable(luil_core_tests
     check_element_tests.cpp
     theme_picker_tests.cpp
     caption_glyph_segment_padding_tests.cpp
+    code_face_tests.cpp
     choice_group_element_tests.cpp
     clipboard_image_tests.cpp
     color_picker_element_tests.cpp
@@ -845,6 +846,7 @@ add_executable(luil_tests
     file_watcher_tests.cpp
     font_fallback_tests.cpp
     font_style_native_tests.cpp
+    code_face_native_tests.cpp
     global_hotkey_tests.cpp
     glyph_element_tests.cpp
     http_body_tests.cpp

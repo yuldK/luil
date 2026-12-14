@@ -1,6 +1,7 @@
 #pragma once
 
 #include "luil/text/line_break.h"
+#include "luil/ui/text_layout_face.h"
 #include "luil/ui/ui_element.h"
 
 #include <limits>
@@ -10,11 +11,6 @@ class SkCanvas;
 class SkPaint;
 
 namespace luil {
-    enum class text_layout_face
-    {
-        ui,
-        code
-    };
     enum class text_layout_backend
     {
         unavailable,

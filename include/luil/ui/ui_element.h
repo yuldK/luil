@@ -3,6 +3,7 @@
 #include "luil/text/font_style.h"
 #include "luil/ui/font_scale.h"
 #include "luil/ui/text_input_options.h"
+#include "luil/ui/text_layout_face.h"
 
 #include "luil/theme/ui_style.h"
 #include "luil/theme/ui_theme.h"
@@ -800,6 +801,10 @@ namespace luil {
         // 굵기·기울임을 건 UI 글꼴로 잰 폭이다 (그리기의 `make_text_font`와 같은 face).
         //  - 넣은 측정기(`measurer`)는 굵기보다 앞선다 — test의 고정 폭 측정기가 그대로 잰다.
         [[nodiscard]] float text_width(std::u8string_view text, float font_size, font_style face_style) const;
+        // 글꼴 종류(`face`)까지 고른 폭이다. `code`면 코드 글꼴(그리기의 `text_font::face`와 같은 face)로 잰다.
+        //  - 경로·해시처럼 고정폭으로 그리는 label·입력 칸의 폭을 배치에서 잴 때 쓴다. 한글·기호가 섞여도 그린 폭과 같다.
+        //  - 넣은 측정기(`measurer`)는 글꼴보다 앞선다.
+        [[nodiscard]] float text_width(std::u8string_view text, float font_size, font_style face_style, text_layout_face face) const;
     };
 
     // 배치 문맥이다.
