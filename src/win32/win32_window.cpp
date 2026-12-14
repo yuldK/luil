@@ -105,8 +105,8 @@ namespace luil::win32 {
         };
 
         // 저장 배치를 만들 창의 화면 사각형으로 옮긴다. 주 창과 보조 창이 같은 규칙을 쓴다.
-        //  - 최소 크기는 논리 픽셀이고 대상 모니터의 DPI로 견준다.
-        [[nodiscard]] std::optional<initial_window_placement> resolve_initial_placement(const window_placement& placement, const int minimum_width, const int minimum_height) noexcept
+        //  - 최소 크기는 논리 픽셀이고 창에 실제 적용할 DPI로 견준다.
+        [[nodiscard]] std::optional<initial_window_placement> resolve_initial_placement(const window_placement& placement, const int minimum_width, const int minimum_height, const float scale_override) noexcept
         {
             if (placement.valid() == false || placement_in_screen_range(placement) == false)
                 return std::nullopt;
@@ -118,6 +118,7 @@ namespace luil::win32 {
             UINT dpi_y { 96 };
             if (monitor == nullptr || GetMonitorInfoW(monitor, &information) == FALSE || FAILED(GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &dpi_x, &dpi_y)))
                 return std::nullopt;
+            dpi_x = dpi_with_override(dpi_x, scale_override);
             if (placement.width < MulDiv(minimum_width, static_cast<int>(dpi_x), 96) || placement.height < MulDiv(minimum_height, static_cast<int>(dpi_x), 96))
                 return std::nullopt;
 
@@ -143,7 +144,7 @@ namespace luil::win32 {
         {
             if (config.initial_placement.has_value() == false)
                 return std::nullopt;
-            return resolve_initial_placement(*config.initial_placement, config.minimum_client_width, config.minimum_client_height);
+            return resolve_initial_placement(*config.initial_placement, config.minimum_client_width, config.minimum_client_height, config.scale_override);
         }
 
         constexpr int direct3d_unavailable_exit_code { 77 };
@@ -3459,7 +3460,7 @@ namespace luil::win32 {
                 // 저장 배치가 있으면 그것이 먼저다. 값은 앱이 `placement`로 받은 그대로라 이미 물리 픽셀의 창 사각형이다.
                 const std::optional<initial_window_placement> restored {
                     source.initial_placement.has_value()
-                        ? resolve_initial_placement(*source.initial_placement, static_cast<int>(std::ceil(source.minimum_width)), static_cast<int>(std::ceil(source.minimum_height)))
+                        ? resolve_initial_placement(*source.initial_placement, static_cast<int>(std::ceil(source.minimum_width)), static_cast<int>(std::ceil(source.minimum_height)), config_.scale_override)
                         : std::nullopt,
                 };
                 int x { 0 };

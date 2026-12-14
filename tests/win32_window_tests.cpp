@@ -926,6 +926,30 @@ TEST_CASE("A window with a scale override draws at that scale whatever the monit
     REQUIRE(probe.before_show.bottom - probe.before_show.top == 450);
 }
 
+TEST_CASE("Restoring physical bounds checks logical minimums at the overridden scale", "[win32][window][scale-override]")
+{
+    const MONITORINFO monitor { test_monitor() };
+    luil::win32::window_config config {};
+    config.minimum_client_width = 300;
+    config.minimum_client_height = 200;
+    config.initial_width = 400;
+    config.initial_height = 300;
+    config.scale_override = 1.5f;
+    luil::window_placement saved { saved_test_placement(monitor) };
+    saved.width = 420;
+    saved.height = 360;
+    config.initial_placement = saved;
+    const auto rejected { run_placement_probe(config, false, 144) };
+    REQUIRE(rejected.before_show.right - rejected.before_show.left == 600);
+    REQUIRE(rejected.before_show.bottom - rejected.before_show.top == 450);
+
+    saved.width = 520;
+    config.initial_placement = saved;
+    const auto restored { run_placement_probe(config, false, 144) };
+    REQUIRE(restored.before_show.right - restored.before_show.left == saved.width);
+    REQUIRE(restored.before_show.bottom - restored.before_show.top == saved.height);
+}
+
 TEST_CASE("A first run without a saved placement reports where the window landed", "[win32][window]")
 {
     // 저장한 배치가 없어도 첫 표시 직후 실제 배치를 한 번 알린다. 닫힘이 알리는 것을 기다리지 않는다.
