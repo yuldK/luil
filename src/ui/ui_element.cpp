@@ -197,6 +197,11 @@ namespace luil {
         return search_label_.empty() ? tooltip_ : search_label_;
     }
 
+    const std::u8string& ui_element::explicit_access_name() const noexcept
+    {
+        return access_name_;
+    }
+
     const ui_action* ui_element::action(const ui_trigger trigger) const noexcept
     {
         const ui_action& stored { actions_[static_cast<std::size_t>(trigger)] };
@@ -346,6 +351,24 @@ namespace luil {
     void ui_element::set_live_region(const access_live live) noexcept
     {
         live_region_ = live;
+    }
+
+    void ui_element::set_access_role(const access_role role) noexcept
+    {
+        switch (role)
+        {
+        case access_role::pane:
+        case access_role::group:
+        case access_role::navigation:
+        case access_role::tool_bar:
+        case access_role::list:
+        case access_role::status_bar:
+            access_role_ = role;
+            break;
+        default:
+            access_role_ = access_role::none;
+            break;
+        }
     }
 
     void ui_element::set_action(const ui_trigger trigger, ui_action action)
@@ -727,6 +750,9 @@ namespace luil {
 
     access_info ui_element::accessibility() const
     {
+        // 앱이 구조의 자리로 세운 요소다 (`set_access_role`). 누를 수 있어도 그 역할이 앞선다 — 앱이 말한 것이다.
+        if (access_role_ != access_role::none)
+            return { .role = access_role_, .name = access_name() };
         // 누를 수 있고 이름이 있으면 단추로 읽힌다.
         // 이름 없는 단추는 스크린 리더에 소음이라(scrim의 바깥 클릭 액션이 그렇다)
         // 이름이 있는 것만 승격한다.

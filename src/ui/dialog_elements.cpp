@@ -116,6 +116,9 @@ namespace luil {
         // dialog 안에서 Tab이 도는 것은 내용의 컨트롤들이다.
         close->set_tab_stop(false);
         close->set_tooltip(config_.close_tooltip);
+        // 이름은 동작이고 툴팁은 이름 + 단축키일 수 있다. 이름을 따로 주지 않으면 툴팁이 이름이다.
+        if (config_.close_access_name.empty() == false)
+            close->set_access_name(config_.close_access_name);
         close->set_action(ui_trigger::left_click, config_.close);
         // 자식이라 hit test에서 캡션보다 먼저 걸린다.
         //  - 닫기 버튼 위에서 눌러도 이동이 시작되지 않는다.
@@ -393,7 +396,9 @@ namespace luil {
         // 고른 값을 싣고 있으면 라디오 항목이다 — 그리는 모양이 글자 버튼일 뿐
         // 하는 일은 여럿 가운데 하나를 고르는 것이다 (`choice_group`의 토글 스타일).
         // 이름은 적힌 글이다. 아이콘만 있는 단추는 글이 없으므로 앱이 단 이름(없으면 툴팁)으로 읽힌다.
-        const std::u8string& name { config_.text.empty() ? access_name() : config_.text };
+        //  - 앱이 `set_access_name`을 달았으면 그것이 적힌 글보다 앞선다 ("닫기" → "패널 닫기").
+        const std::u8string& name { explicit_access_name().empty() == false ? explicit_access_name() : config_.text.empty() ? access_name()
+                                                                                                                            : config_.text };
         if (config_.selected.has_value())
             return { .role = access_role::radio_button, .name = name, .selected = config_.selected };
         // link는 글 흐름 안의 자리라 역할도 갈린다.

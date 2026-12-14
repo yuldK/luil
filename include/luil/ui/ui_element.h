@@ -1156,6 +1156,11 @@ namespace luil {
         //  - `accessibility()`를 재정의한 element도 이 술어를 그대로 쓴다. 이름의
         //    원천이 자리마다 갈리면 앱이 어디에 무엇을 적어야 할지 알 수 없다.
         [[nodiscard]] const std::u8string& access_name() const noexcept;
+        // `set_access_name`으로 단 이름 그대로다. 달지 않았으면 비어 있다.
+        //  - 보이는 글을 이름으로 쓰는 컨트롤(글자 단추·체크·드롭다운)이 **앱이 단 이름을 보이는 글보다 앞세우는** 자리다.
+        //    보이는 글이 줄었거나("열기") 맥락이 없을 때("체크") 보조 기술에 완전한 이름을 준다.
+        //  - 물러서는 이름(`search_label`·tooltip)은 담지 않는다. 그것은 보이는 글보다 앞서지 않는다.
+        [[nodiscard]] const std::u8string& explicit_access_name() const noexcept;
         [[nodiscard]] const ui_action* action(ui_trigger trigger) const noexcept;
         [[nodiscard]] const drag_source* drag() const noexcept;
         [[nodiscard]] const drop_target* drop() const noexcept;
@@ -1318,6 +1323,18 @@ namespace luil {
         // 글을 세우지 않는 컨테이너(목록·탭 막대·스크롤 막대)에 이름을 주는 자리다.
         // 그리기에도 글자 탐색에도 쓰이지 않으므로 화면은 그대로다.
         void set_access_name(std::u8string text);
+        // 이 요소를 보조 기술에 **구조의 자리**로 세운다 — "탐색 영역"·"필터 도구 모음"·"목록 영역"처럼.
+        // 이름은 `set_access_name`이고, 자식은 그대로 그 아래 접근 tree에 남는다. 화면은 그대로다.
+        //  - 구조를 말하는 역할만 받는다: `pane`·`group`·`navigation`·`tool_bar`·`list`·`status_bar`. 다른 역할(단추·
+        //    체크처럼 상태와 동작이 있는 것)은 받지 않고 `none`으로 둔다 — 상태를 싣지 않는 거짓 컨트롤이 된다.
+        //  - `none`이 기본이고, 기본의 접근 정보는 지금과 같다 (누를 수 있고 이름이 있으면 단추, 아니면 구조).
+        //  - 기본 `accessibility()`가 읽는다. 자기 역할을 답하는 요소(재정의한 것)에는 뜻이 없다 — stack·panel·
+        //    layer·sidebar 같은 컨테이너의 자리다.
+        void set_access_role(access_role role) noexcept;
+        [[nodiscard]] access_role structural_access_role() const noexcept
+        {
+            return access_role_;
+        }
         // 글이 바뀌면 보조 기술이 저절로 읽는 자리로 둔다 (`access_info::live`, UIA LiveSetting·LiveRegionChanged).
         //  - 상태 글을 바꾸는 단추는 `polite`, 입력 거절 사유는 `assertive`다. 경고 역할(`access_role::alert`)은 정하지
         //    않아도 `assertive`다.
@@ -1567,6 +1584,7 @@ namespace luil {
         std::u8string access_name_ {};
         // 정하지 않았으면 역할에서 고른다 (`access_info_of`).
         std::optional<access_live> live_region_ {};
+        access_role access_role_ { access_role::none };
         std::array<ui_action, ui_trigger_count> actions_ {};
         std::optional<drag_source> drag_source_ {};
         std::optional<drop_target> drop_target_ {};
