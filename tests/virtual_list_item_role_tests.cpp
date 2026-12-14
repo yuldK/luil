@@ -225,3 +225,14 @@ TEST_CASE("A default separator row draws a centered divider and a header stays u
         REQUIRE(lines <= (scale == 1.5f ? 2 : static_cast<int>(scale)));
     }
 }
+
+TEST_CASE("A virtual list can be its own focus region stop", "[ui][list][focus-region]")
+{
+    auto list { std::make_unique<luil::virtual_list_element>(grouped_config()) };
+    const auto id { list->id() };
+    list->set_focus_region(true);
+    const auto tree { luil::make_arranged_tree(std::move(list), { 0.0f, 0.0f, 200.0f, 300.0f }, 1.0f) };
+    REQUIRE(tree.focus_order() == std::vector { id });
+    CHECK(tree.next_focus_region({}, true) == id);
+    CHECK(tree.next_focus_region({}, false) == id);
+}
