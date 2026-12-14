@@ -81,6 +81,9 @@ namespace luil {
         std::optional<tab_badge> badge {};
         // 상태 표시다. 없으면 표시가 없다.
         std::optional<tab_indicator> indicator {};
+        // 탭에 머무를 때 뜨는 툴팁이다 (줄어든 긴 이름의 전체, 아이콘 탭의 이름). 비면 없다.
+        //  - 보조 기술에는 도움말(`help`)로 읽힌다. 탭의 이름은 그대로 `label`이다.
+        std::u8string tooltip {};
     };
 
     // 탭 폭을 정하는 방식이다.

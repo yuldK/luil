@@ -287,6 +287,8 @@ namespace luil {
                 const std::size_t index { place.index };
                 // 묶음 안에서 글자로 찾을 때 보는 글이다 (탭에 적힌 이름과 같은 것).
                 set_search_label(item_.label);
+                if (item_.tooltip.empty() == false)
+                    set_tooltip(item_.tooltip);
                 if (select != nullptr)
                 {
                     const std::u8string key { item_.key };

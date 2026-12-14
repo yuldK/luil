@@ -76,6 +76,8 @@ namespace luil {
         // Tab이 여기 서면 다음 Tab이 갈 곳을 잃는다.
         action->set_tab_stop(false);
         action->set_cursor(ui_cursor::hand);
+        if (config_.action_tooltip.empty() == false)
+            action->set_tooltip(config_.action_tooltip);
         // 다 흐려진 토스트는 앱이 목록에서 지울 때까지 tree에 남는다. 그동안 보이지 않는 단추가 눌려 동작을 내면 유령이므로,
         // 만료 시각이 지난 누름은 아무것도 내지 않는다.
         //  - 누름에는 시각이 실리지 않아(`ui_action_context`) 누름을 처리하는 순간의 시계로 견준다.
