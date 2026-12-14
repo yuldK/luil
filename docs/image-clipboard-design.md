@@ -212,7 +212,7 @@ inline constexpr std::size_t max_clipboard_image_bytes { 256u * 1024u * 1024u };
 ## 확인
 
 - `tests/clipboard_image_tests.cpp`(`luil_core_tests`, Windows와 Android 기기에서 돈다): 24·32비트 `BI_RGB`와 V5 `BI_BITFIELDS`의 아래에서 위로·위에서 아래로 블록이 같은 RGBA가 되는지, 행 4바이트 정렬, 모든 알파 0이 불투명이 되는지, 머리가 말하는 크기보다 짧은 블록과 음수·0 크기의 거절, 픽셀 상한이 메모리 전에 걸리는지, 8비트 팔레트 블록이 BMP 길로 풀리는지, `encoded`의 PNG가 `decode_image_bytes`와 같은 픽셀인지(`sample_image_bytes.h`), `none`이 빈 그림과 오류인지.
-- `tests/win32_image_clipboard_tests.cpp`(`luil_tests`): `CF_DIBV5` 블록의 머리 크기·마스크·`LCS_sRGB`·양수 높이·곱하지 않은 픽셀, SVG 그림이 제 크기로 펴지는지, PNG 서명이 아니면 "PNG"를 넣지 않는지. `[system]` 태그 test는 파일 클립보드 test처럼 메시지 전용 창을 임자로 실제 클립보드에 쓰고 끝에 비운다. 넣고 되읽은 픽셀이 같은지, 읽는 순서(PNG가 DIB보다 먼저), 글만 든 클립보드는 `none`인지, `CF_BITMAP`만 넣어도 `has_image`가 참인지, 둘째 블록이 실패하면 첫 블록도 남지 않는지(실패하는 블록을 주입한다).
+- `tests/win32_image_clipboard_tests.cpp`(`luil_tests`): `CF_DIBV5` 블록의 머리 크기·마스크·`LCS_sRGB`·양수 높이·곱하지 않은 픽셀, SVG 그림이 제 크기로 펴지는지, PNG 서명이 아니면 "PNG"를 넣지 않는지. `[system]` 태그 test는 실제 클립보드에 쓰므로 [파일 클립보드 테스트](file-clipboard-design.md#win32-클립보드-테스트)와 같이 격리된 데스크톱에서 `LUIL_CLIPBOARD_TESTS=1`로 허용할 때만 실행한다. 넣고 되읽은 픽셀이 같은지, 읽는 순서(PNG가 DIB보다 먼저), 글만 든 클립보드는 `none`인지, `CF_BITMAP`만 넣어도 `has_image`가 참인지, 둘째 블록이 실패하면 첫 블록도 남지 않는지(실패하는 블록을 주입한다).
 - `tests/app_host_tests.cpp`(추가): 새 두 요청이 `post_clipboard_request`로 들어가 `take_clipboard_requests`로 나오는지.
 - `luil_umbrella_header`(기존 검사): 새 헤더 둘이 `luil.h`에 있어야 통과한다.
 - Android JNI 읽기는 `.cpp`를 묶은 확인 프로그램을 `run-as`로 실기기에서 돌린다(`platform_services_android`와 같은 길). 확인 프로그램이 넣은 글을 되읽고, 사람이 갤러리 앱에서 복사해 둔 그림을 읽어 `read_clipboard_data`의 꼴과 바이트 수를 적는다. Android 확인 프로그램은 초점이 없어 클립보드를 못 읽을 수 있다(실측). 막히면 모바일 데모의 label로 본다.
