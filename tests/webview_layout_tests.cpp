@@ -210,3 +210,27 @@ TEST_CASE("A webview placeholder is uncovered only when all five probes hit it",
     // 사각형이 자리표 밖으로 넘으면 모서리 표본이 자리표에 닿지 않는다.
     REQUIRE(luil::webview_placeholder_occluded(tree, placeholder, rect_f { 0.0f, 0.0f, 600.0f, 400.0f }));
 }
+
+TEST_CASE("Webview focus retries until ready and stays put across other surfaces", "[win32][webview][focus]")
+{
+    luil::webview_focus_history history {};
+    int calls { 0 };
+    const auto move = [&calls](const std::u8string&) {
+        return ++calls > 1;
+    };
+    history.deliver(u8"main", u8"page", move);
+    history.deliver(u8"main", u8"page", move);
+    REQUIRE(calls == 2);
+    history.deliver(u8"popup", u8"", move);
+    history.deliver(u8"main", u8"page", move);
+    REQUIRE(calls == 2);
+    history.entered(u8"second", u8"other");
+    history.deliver(u8"second", u8"other", move);
+    REQUIRE(calls == 2);
+    history.forget(u8"main");
+    history.deliver(u8"main", u8"page", move);
+    REQUIRE(calls == 3);
+    history.deliver(u8"main", u8"", move);
+    history.deliver(u8"main", u8"page", move);
+    REQUIRE(calls == 4);
+}
