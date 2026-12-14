@@ -15,6 +15,11 @@ namespace luil {
         std::u8string label {};
         // 아래 단계가 있다. 참이면 조각 뒤에 그것을 여는 꺾쇠 단추가 선다.
         bool has_children { false };
+        // 글 앞에 서는 글리프다 (codicon 코드포인트, 0이면 없음 — 집·드라이브·폴더). 폭·접힘·누르는 자리가 그만큼 넓다.
+        //  - 글리프는 접근 이름에 넣지 않는다.
+        char32_t glyph { 0 };
+        // 보조 기술이 읽는 이름이다. 비면 `label`이다 — 글리프만 있고 라벨이 빈 조각("홈")은 이것을 준다.
+        std::u8string access_name {};
     };
 
     // 경로 조각 막대다 (breadcrumb-design.md).
@@ -44,6 +49,14 @@ namespace luil {
         std::u8string children_label {};
         // 접은 단추의 tooltip이자 이름이다 ("앞 경로").
         std::u8string collapsed_label {};
+        // 앞에서 이만큼의 조각은 접지 않는다 (작업 공간·드라이브). 0이면 지금처럼 맨 앞부터 접는다.
+        //  - 접기는 그 다음 조각부터이고 "…" 단추는 고정 조각 바로 뒤에 선다. 지금 자리는 고정하지 않아도 접지 않는다.
+        //  - 고정 조각과 지금 자리마저 들지 않으면 지금처럼 끝 쪽 글을 줄인다.
+        std::size_t pinned_leading { 0 };
+        // 지금 자리(마지막 조각) 뒤에 늘 칠하는 바탕 칩의 색이다. 비면 바탕이 없다 (지금과 같다).
+        //  - 모양은 지나온 조각의 hover 바탕과 같은 모서리다. 역할·이름·hover는 그대로다.
+        //  - 팔레트를 받으므로 고대비 팔레트에서는 그 역할 색을 고른다.
+        std::function<ui_color(const ui_color_palette& palette)> current_background {};
     };
 
     // 꺾쇠·접은 단추의 id다. 메뉴의 앵커로 그 자리를 찾을 때 쓴다.
@@ -66,12 +79,17 @@ namespace luil {
         [[nodiscard]] static float height_for(const breadcrumb_config& config) noexcept;
         // 폭 `available_width`(논리 픽셀)에서 앞에서부터 접을 조각의 수다. 배치와 같은 규칙이다.
         //  - 조각이 하나면 0이다. 지금 자리는 접지 않는다.
+        //  - 고정 조각(`pinned_leading`)은 세지 않는다. 접히는 것은 그 뒤 조각부터다.
         [[nodiscard]] static std::size_t collapsed_count(const breadcrumb_config& config, const measure_context& context, float available_width);
+        // 폭 `available_width`(논리 픽셀)에서 배치한 막대가 실제로 쓰는 폭이다 (접은 뒤의 폭, 논리 픽셀).
+        //  - 다 접어도 넘치면 `available_width`다 (끝 글을 줄인다). 무한이면 접지 않은 폭이다.
+        [[nodiscard]] static float width_for(const breadcrumb_config& config, const measure_context& context, float available_width);
 
         void arrange(const arrange_context& context) override;
         void draw(draw_context& context, const interaction_snapshot& interaction) const override;
         [[nodiscard]] access_info accessibility() const override;
-        // 접지 않은 모든 조각을 늘어놓은 폭과 한 줄 높이다.
+        // 그 폭에서 접은 막대의 폭(`width_for`)과 한 줄 높이다. 폭 제한이 없으면 접지 않은 모든 조각의 폭이다.
+        //  - 맞춤 항목이 줄어든 폭으로 다시 물을 때 접힌 폭을 답한다 (`stack_item::shrink`).
         [[nodiscard]] std::optional<size_f> preferred_size(const measure_context& context, float available_width) const override;
 
         // 지난 배치가 접은 조각의 수다.

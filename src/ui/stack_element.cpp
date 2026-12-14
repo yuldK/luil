@@ -83,17 +83,62 @@ namespace luil {
                 fitted[index] = fitted_size(*entries_[index].child, measure, fit_width);
         const auto flexible = [this](const std::size_t index) { return entries_[index].item.fit == false && entries_[index].item.weight > 0.0f; };
 
+        // 맞춤 항목의 주축 길이다 (물리 픽셀). 줄어드는 항목(`shrink`)은 아래에서 모자란 만큼 줄인다.
+        std::vector<float> fit_lengths(entries_.size(), 0.0f);
+        for (std::size_t index = 0; index < entries_.size(); ++index)
+            if (entries_[index].item.fit)
+                fit_lengths[index] = (row ? fitted[index].width : fitted[index].height) * scale;
+
         // 고정 길이와 간격을 뺀 나머지를 비율대로 나눈다.
         const float spacing { config_.spacing * scale };
         float fixed { spacing * static_cast<float>(entries_.size() - 1) };
         float weights { 0.0f };
+        float flexible_minimums { 0.0f };
         for (std::size_t index = 0; index < entries_.size(); ++index)
             if (flexible(index))
+            {
                 weights += entries_[index].item.weight;
-            else if (entries_[index].item.fit)
-                fixed += (row ? fitted[index].width : fitted[index].height) * scale;
-            else
+                flexible_minimums += std::max(0.0f, entries_[index].item.minimum) * scale;
+            }
+            else if (entries_[index].item.fit == false)
                 fixed += entries_[index].item.length * scale;
+
+        // 모자라면 줄어드는 맞춤 항목이 `minimum`까지의 여유에 비례해 나눠 낸다.
+        {
+            float wanted { fixed + flexible_minimums };
+            float slack { 0.0f };
+            for (std::size_t index = 0; index < entries_.size(); ++index)
+            {
+                wanted += fit_lengths[index];
+                if (entries_[index].item.fit && entries_[index].item.shrink)
+                    slack += std::max(0.0f, fit_lengths[index] - std::max(0.0f, entries_[index].item.minimum) * scale);
+            }
+            const float deficit { wanted - main_total };
+            if (deficit > 0.0f && slack > 0.0f)
+            {
+                const float ratio { std::min(1.0f, deficit / slack) };
+                for (std::size_t index = 0; index < entries_.size(); ++index)
+                {
+                    const entry& current { entries_[index] };
+                    if (current.item.fit == false || current.item.shrink == false)
+                        continue;
+                    const float minimum { std::max(0.0f, current.item.minimum) * scale };
+                    const float room { std::max(0.0f, fit_lengths[index] - minimum) };
+                    if (room <= 0.0f)
+                        continue;
+                    fit_lengths[index] -= room * ratio;
+                    // 가로 stack은 줄어든 폭으로 다시 묻는다. 접는 막대는 접힌 폭을 답한다 (더 크면 쓰지 않는다).
+                    if (row && current.child != nullptr)
+                    {
+                        const float again { fitted_size(*current.child, measure, fit_lengths[index] / scale).width * scale };
+                        if (again > 0.0f && again < fit_lengths[index])
+                            fit_lengths[index] = std::max(again, minimum);
+                    }
+                }
+            }
+        }
+        for (std::size_t index = 0; index < entries_.size(); ++index)
+            fixed += fit_lengths[index];
         float remaining { main_total - fixed };
         if (remaining < 0.0f)
             remaining = 0.0f;
@@ -136,7 +181,7 @@ namespace luil {
             const entry& current { entries_[index] };
             float length { lengths[index] };
             if (current.item.fit)
-                length = (row ? fitted[index].width : fitted[index].height) * scale;
+                length = fit_lengths[index];
             else if (flexible(index) == false)
                 length = current.item.length * scale;
             if (current.child != nullptr)

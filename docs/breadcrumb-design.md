@@ -28,6 +28,20 @@ path.current_label = u8"현재 위치";
 - 접을 수는 배치가 정한다(`collapsed_count`) — 들어가는 가장 작은 수다. 같은 설정이라도 폭이 바뀌면 다시 접는다.
 - 지금 자리는 끝까지 남는다. 그마저 들어가지 않으면 그 글의 끝을 줄인다.
 - 조각 하나를 접어도 "…" 단추가 같은 폭을 차지해 줄지 않으면 그다음 수로 간다. 폭이 줄지 않는 접기는 하지 않는다.
+- **앞 조각 고정**(`pinned_leading`): 앞에서 그만큼의 조각(작업 공간·드라이브)은 접지 않는다. 접기는 그 다음 조각부터이고 "…" 단추는 고정 조각 바로 뒤에 선다 — "C: › … › docs › report". `collapsed_count`와 `open_collapsed`가 내는 키는 고정 조각을 세지 않는다. 고정 조각과 지금 자리마저 들지 않으면 지금처럼 끝 글을 줄인다.
+- **접힌 폭**(`width_for`): 그 폭에서 접은 막대가 실제로 쓰는 폭이다. `preferred_size`도 받은 폭에서 이 값을 답한다(폭 제한이 없으면 접지 않은 폭). 그래서 막대를 맞춤 항목으로 담고 `stack_item::shrink`를 켜면, 옆의 단추·검색 칸과 자리를 나눌 때 막대가 접힌 폭에 서고 남는 자리는 다른 항목이 쓴다. 막대를 유연 항목으로 담아 늘 남는 자리를 다 차지하게 할 필요가 없다.
+
+```cpp
+path.pinned_leading = 1;   // 드라이브는 접지 않는다
+row->add(std::make_unique<luil::breadcrumb_element>(path), luil::stack_item { .minimum = 120.0f, .fit = true, .shrink = true });
+row->add(std::move(search), luil::stack_item { .length = 200.0f });
+```
+
+### 글리프와 지금 자리 칩
+
+- 조각은 글 앞에 글리프(`glyph`, codicon 코드포인트)를 둘 수 있다 — 집·드라이브·폴더. 폭·접힘·누르는 자리가 그만큼 넓다. 글리프는 접근 이름에 넣지 않는다.
+- 글리프만 있고 라벨이 빈 조각("홈")은 `access_name`으로 읽을 이름을 준다. 비면 `label`이다.
+- `current_background`는 지금 자리 뒤에 늘 칠하는 바탕 칩의 색이다. 모양은 지나온 조각의 hover 바탕과 같은 모서리이고, 역할·이름·hover는 그대로다. 팔레트를 받으므로 고대비 팔레트에서는 그 역할 색을 고른다. 비면 바탕이 없다.
 
 ### 키보드와 보조 기술
 
@@ -43,5 +57,6 @@ path.current_label = u8"현재 위치";
 ## 검증
 
 - `tests/breadcrumb_tests.cpp`: 폭에 따른 접기 수(줄지 않는 접기를 건너뜀, 지금 자리만 남김), 숨은 조각과 "…" 단추가 내는 접힌 키, 조각·꺾쇠의 메시지, 지금 자리의 이름·누를 것 없음, navigation 역할과 가로 묶음, 앞쪽 말줄임의 끝 보존과 글자소 경계.
+- `tests/breadcrumb_detail_tests.cpp`: 고정 조각이 접히지 않고 "…" 단추가 그 뒤에 서는 것, 접힌 키가 고정 조각을 빼는 것, `width_for`·`preferred_size`의 접힌 폭, 줄어드는 맞춤 항목 안에서 막대가 접힌 폭에 서는 것, 글리프의 폭과 접근 이름, 지금 자리 칩의 칠.
 - `tests/uia_provider_tests.cpp`: navigation 역할의 Group과 랜드마크.
 - 데모 "버튼과 컨트롤" 페이지의 경로 막대(창 폭을 줄이면 앞부터 접힌다).
