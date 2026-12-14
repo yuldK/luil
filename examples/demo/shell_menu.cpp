@@ -238,43 +238,29 @@ namespace demo {
         luil::ui_popup top { luil::make_menu_bar_popup(bar, std::move(menu), std::move(config), limit) };
 
         if (submenu_.empty() == false)
-        {
-            // 하위 메뉴는 부모 popup 기준 자리에 선다. 붙는 항목의 위 끝까지의 높이를 앞 항목들로 센다.
-            float submenu_y { luil::menu_padding };
             for (const luil::menu_item_config& item : items)
             {
-                if (item.separator_above)
-                    submenu_y += luil::menu_separator_height;
-                if (item.key == submenu_ && item.children.empty() == false)
-                {
-                    const std::u8string popup_id { submenu_popup_id(item.key) };
-                    luil::menu_config child {};
-                    child.owner = popup_id;
-                    child.items = item.children;
-                    child.select = select;
-                    // 고르면 하위 메뉴와 막대가 함께 닫힌다.
-                    child.after_select = luil::make_message_action(shell_menu_state_intent {});
-                    child.close_submenu = luil::make_message_action(shell_menu_submenu_intent {});
-                    child.depth = 1;
-                    child.parent_surface = std::u8string { bar_popup_id };
-                    child.anchor_key = item.key;
-                    luil::menu_popup_config child_popup {};
-                    child_popup.id = popup_id;
-                    child_popup.anchor = std::u8string { bar_popup_id };
-                    child_popup.x = top.width;
-                    child_popup.y = submenu_y - luil::menu_padding;
-                    child_popup.scale = scale;
-                    // Esc는 하위 메뉴만 닫는다. 그 밖의 닫힘은 막대도 쉬게 한다.
-                    child_popup.dismiss = [](const luil::popup_dismiss_reason reason) {
-                        return reason == luil::popup_dismiss_reason::escape_key ? luil::make_app_action(shell_menu_submenu_intent {}) : luil::make_app_action(shell_menu_state_intent {});
-                    };
-                    popups.push_back(std::move(top));
-                    popups.push_back(luil::make_menu_popup(std::move(child), std::move(child_popup)));
-                    return popups;
-                }
-                submenu_y += luil::menu_row_height();
+                if (item.key != submenu_ || item.children.empty())
+                    continue;
+                // 하위 메뉴는 부모 popup의 그 항목 옆에 선다. 자리·깊이·앵커·항목은 도우미가 부모에서 읽는다.
+                luil::menu_config child {};
+                child.select = select;
+                // 고르면 하위 메뉴와 막대가 함께 닫힌다.
+                child.after_select = luil::make_message_action(shell_menu_state_intent {});
+                child.close_submenu = luil::make_message_action(shell_menu_submenu_intent {});
+                luil::menu_popup_config child_popup {};
+                child_popup.id = submenu_popup_id(item.key);
+                child_popup.scale = scale;
+                child_popup.fit_to_limit = true;
+                // Esc는 하위 메뉴만 닫는다. 그 밖의 닫힘은 막대도 쉬게 한다.
+                child_popup.dismiss = [](const luil::popup_dismiss_reason reason) {
+                    return reason == luil::popup_dismiss_reason::escape_key ? luil::make_app_action(shell_menu_submenu_intent {}) : luil::make_app_action(shell_menu_state_intent {});
+                };
+                luil::ui_popup child_menu { luil::make_submenu_popup(top, item.key, std::move(child), std::move(child_popup), limit) };
+                popups.push_back(std::move(top));
+                popups.push_back(std::move(child_menu));
+                return popups;
             }
-        }
         popups.push_back(std::move(top));
         return popups;
     }

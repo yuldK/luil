@@ -58,4 +58,17 @@ namespace luil {
     //    막대에 `set_state`가 없으면 둘 다 건드리지 않는다.
     //  - `menu.owner`는 항목 키다. 나머지는 `make_menu_popup`이다.
     [[nodiscard]] ui_popup make_menu_bar_popup(const menu_bar_element& bar, menu_config menu, menu_popup_config popup, rect_f limit);
+
+    // 부모 메뉴 popup의 `key` 항목 옆에 하위 메뉴 popup을 놓는다 (docs/menu-bar-design.md의 "하위 메뉴 놓기").
+    //  - 항목의 자리는 부모 popup의 배치된 tree에서 읽는다. 둘레 여백·앞 항목 높이·설명 줄·구분선과 흘린 양을 앱이
+    //    다시 세지 않는다. 하위 메뉴의 첫 항목 위 끝이 부모 항목의 위 끝과 같다.
+    //  - 오른쪽에 들면 오른쪽, 아니면 왼쪽으로 뒤집는다. 둘 다 안 들면 오른쪽에 두고 `limit` 안으로 민다. 세로도
+    //    `limit` 안으로 민다.
+    //  - `limit`은 **부모 popup의 앵커 표면** 좌표(물리 픽셀)다 — 최상위 메뉴에 준 그 값이다. 하위 메뉴는 부모 popup에
+    //    앵커하므로 안에서 옮겨 쓴다. 손주 메뉴에는 `limit`을 부모 popup의 자리(`x`·`y` × 배율)만큼 빼서 준다.
+    //  - `popup.anchor`는 부모 popup id, `child.depth`·`parent_surface`·`anchor_key`는 부모를 따라 채운다. `child.items`가
+    //    비었으면 부모 항목의 `children`이고, `child.owner`가 비었으면 `popup.id`, `show_access_underline`이 비었으면 부모 값이다.
+    //  - `popup.fit_to_limit`이 참이고 하위 메뉴가 `limit`보다 길면 높이 상한을 둔다 (`maximum_height`, 안쪽이 흐른다).
+    //  - `popup.x`·`y`·`below`는 쓰지 않는다. 부모 tree에 그 항목이 없으면 부모 오른쪽 위에 놓는다.
+    [[nodiscard]] ui_popup make_submenu_popup(const ui_popup& parent, std::u8string_view key, menu_config child, menu_popup_config popup, rect_f limit);
 }

@@ -83,7 +83,7 @@ public:
 - `menu_bar_element`는 `preferred_size`(항목 폭의 합과 `menu_bar_height`)를 낸다. 항목과 막대는 `set_preserve_pointer_focus(true)`라 눌러도 텍스트 칸의 초점을 가져가지 않는다.
 - `handle_key`의 `menu_shown`이 참이면 막대는 메뉴가 쓰지 않은 ←/→와 깊이 0의 Esc, 그리고 언제나 받는 Alt 단독·F10·Alt+접근 키만 받는다. 거짓이면 선 막대의 표 전부다. 열렸다고 했는데 메뉴가 아직 서지 않은 사이(게시 사이)의 키도 거짓으로 받는다.
 - `make_menu_bar_popup`은 `popup.below`의 간격을 0으로 둬 메뉴가 항목 바로 아래에 붙는다. 막대에 `set_state`가 없으면 dismiss와 `after_select`를 건드리지 않는다.
-- 메뉴 항목도 라벨에 접근 키 글자가 없으면 "(N)"을 붙여 그리고 폭(`menu_element::width_for`)에 넣는다. 밑줄은 `interaction_snapshot::menu_keys`일 때만 긋고, `access_info::access_key`는 수식 키 없는 글자("N")다(결정 8).
+- 메뉴 항목도 라벨에 접근 키 글자가 없으면 "(N)"을 붙여 그리고 폭(`menu_element::width_for`)에 넣는다. 밑줄은 `menu_config::show_access_underline`이 정하고, 비어 있으면 `interaction_snapshot::menu_keys`일 때 긋는다. `make_menu_bar_popup`은 그 칸을 `state.keyboard`로 채운다. `access_info::access_key`는 수식 키 없는 글자("N")다(결정 8).
 - 접근 키 글자 규칙(대문자로 올림, 라벨 안 자리, 덧붙임)은 내부 header `src/ui/access_key.h` 하나가 막대·메뉴 항목·controller에 준다.
 
 ## 규칙
@@ -91,6 +91,7 @@ public:
 **자리와 그리기.** 막대는 앱이 caption 아래 줄에 놓는 요소다. 높이는 `menu_bar_height`에 배율을 곱한 값이고 항목은 왼쪽부터 선다. 항목 폭은 글 폭(접근 키 덧붙임 포함)에 양옆 `menu_bar_item_padding`이다. 넘치면 오른쪽이 잘리고 키보드로는 닿는다. 글자 크기와 굵기는 메뉴 항목과 같다(`metrics.body_font_size`, `font_weights.body_text`).
 
 - 줄 바탕은 칠하지 않는다. 항목 바탕은 hover·키보드로 선 항목·열린 항목에서만 서고 색은 `text_button_background`([text_button_paint.h](../src/ui/text_button_paint.h))가 정한다. hover와 키보드로 선 항목은 hover 바탕, 열린 항목은 눌림 바탕이다.
+- `menu_bar_config::item_inset`(논리 픽셀, 기본 0)만큼 바탕의 위아래를 줄인다. 칸(눌리는 자리, 접근성 bounds)은 줄 전체 그대로이고 글은 줄 가운데에 선다. caption 바로 아래 붙는 막대에서 바탕이 줄 끝까지 닿지 않고 떠 있는 알약 모양이 된다. 기본 0이면 지금과 같다.
 - 밑줄은 `state.keyboard`일 때만 1 논리 픽셀 선으로 긋는다. "(F)" 덧붙임은 늘 그린다. 폭이 상태마다 흔들리지 않는다.
 - 색은 팔레트 역할만 써서 고대비가 따라온다. 움직임이 없어 움직임 줄이기와 무관하다.
 
@@ -123,6 +124,17 @@ public:
 6. 막대가 쉬지 않는 동안 `snapshot_.menu_keys`가 참이고 글자 입력(`character_typed_event`)은 버린다. 같은 키가 키로 온다(아래 Win32). 열리지 않고 선 막대(`open == false`)의 밖 누름과, 열림과 상관없이 막대 표면의 `surface_focus_lost_event`(결정 9)는 그 액션 앞에 `{}`를 더한다. 열린 동안의 바깥 누름은 popup dismiss의 몫이고 popup 표면 안의 누름은 메뉴의 것이라 더하지 않는다. 더하면 하위 메뉴가 있는 항목의 누름이 메뉴를 닫는다.
 
 **접근 키.** 막대 항목과 막대에서 연 메뉴의 항목(`menu_item_config::access_key`)이 받는다. 맞추기는 `key_code`(`key_a`…`key_z`, `key_0`…`key_9`)로 한다. 이름은 미국 배열 자리라 한국어 입력기가 켜져 있어도 같은 키가 맞는다. 메뉴 안에서 맞는 항목이 하나면 실행하고(하위 메뉴가 있으면 연다) 여럿이면 다음 것으로 강조만 옮긴다. 메뉴 안 접근 키는 `menu_keys` 동안만 받고, 그리기는 결정 8이다.
+
+**하위 메뉴 놓기.** `make_submenu_popup(parent, key, child, popup, limit)`(`include/luil/app/menu_popup.h`)이 부모 popup의 `key` 항목 옆에 하위 메뉴를 놓는다.
+
+- 항목 자리는 부모 popup의 배치된 tree에서 읽는다. 둘레 여백·앞 항목 높이·설명 줄·구분선·흘린 양을 앱이 다시 세지 않아, 라이브러리의 높이 규약이 바뀌어도 어긋나지 않는다. 하위 메뉴의 첫 항목 위 끝이 부모 항목의 위 끝과 같다.
+- 오른쪽에 들면 오른쪽, 아니면 왼쪽으로 뒤집는다. 둘 다 안 들면 오른쪽에 두고 `limit` 안으로 민다. 세로도 `limit` 안으로 민다. 오른쪽·왼쪽은 화면 방향이다.
+- `limit`은 부모 popup의 앵커 표면 좌표(물리 픽셀)라 최상위 메뉴에 준 값을 그대로 준다. 손주 메뉴에는 부모 popup의 자리(`x`·`y` × 배율)만큼 뺀다.
+- 하위 메뉴는 부모 popup에 앵커한다. `depth`·`parent_surface`·`anchor_key`를 부모에서 채우고, 앱이 비워 둔 `items`(부모 항목의 `children`)·`owner`(popup id)·`show_access_underline`(부모 값)도 채운다. 그래서 밑줄 여부가 하위 메뉴로 그대로 내려간다.
+- `popup.fit_to_limit`이면 `limit`보다 긴 하위 메뉴에 높이 상한을 둔다([menu-scroll-design.md](menu-scroll-design.md)).
+- 같은 계산을 순수 함수로도 낸다: `menu_element::item_top(config, key)`는 항목 위 끝(논리 픽셀, 흘린 양 반영)이다.
+
+데모(`examples/demo/shell_menu.cpp`)는 이 도우미를 쓴다.
 
 **접근성.** 막대는 `access_role::menu_bar`로 UIA MenuBar다. 이름은 `access_name`, 비면 기본 문구다. 항목은 `menu_item`이고 `expanded`가 `current == key && open`이다. `invokable()`이 `expanded`를 가진 요소의 Invoke를 빼므로 ExpandCollapse만 서고, expand는 `{ key, true, false }`, collapse는 `{}`다. `access_info::access_key`("Alt+F")를 UIA AccessKey 속성으로 낸다. 라벨의 "(F)"는 이름에 넣지 않는다.
 

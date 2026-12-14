@@ -3,7 +3,9 @@
 #include "luil/ui/ui_element.h"
 
 #include <functional>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace luil {
@@ -106,6 +108,12 @@ namespace luil {
         std::function<input_action(float delta)> scroll {};
         // 흘린 자리를 이 백분율로 하라는 절대 메시지다 (0~100, 100은 끝). 있으면 보조 기술에 흘리는 메뉴(UIA Scroll 패턴)로 선다.
         std::function<input_action(float percent)> scroll_to_percent {};
+        // 접근 키 밑줄을 긋는가 (docs/menu-bar-design.md의 결정 8).
+        //  - 비어 있으면 지금처럼 메뉴 막대가 선 동안(`interaction_snapshot::menu_keys`) 긋는다.
+        //  - `make_menu_bar_popup`이 `menu_bar_state::keyboard`로 채운다 — 포인터로 연 막대 메뉴에는 밑줄이 없고 Alt·F10으로
+        //    연 메뉴에는 선다. `make_submenu_popup`은 하위 메뉴가 비워 두면 부모 값을 물려준다.
+        //  - 그리기만 바꾼다. "(N)" 덧붙임과 폭(`width_for`), 글자 키의 고르기는 그대로다.
+        std::optional<bool> show_access_underline {};
     };
 
     // 고를 수 있는 항목인가다. 꺼진 항목과 묶음 제목은 강조·↑↓·접근 키가 건너뛴다.
@@ -148,6 +156,9 @@ namespace luil {
         [[nodiscard]] static float content_height_for(const menu_config& config) noexcept;
         // 흘릴 수 있는 가장 큰 양이다 (논리 픽셀). 넘치지 않으면 0이다. 앱이 `scroll_offset` 상태를 다듬을 때 쓴다.
         [[nodiscard]] static float maximum_scroll_for(const menu_config& config) noexcept;
+        // `key` 항목의 위 끝이다 (메뉴 위 끝에서 잰 논리 픽셀). 둘레 여백·앞 항목 높이·구분선 줄과 다듬은 흘린 양을 반영한다.
+        //  - 항목이 없으면 nullopt다. 하위 메뉴를 놓는 쪽(`make_submenu_popup`)과 같은 계산이다.
+        [[nodiscard]] static std::optional<float> item_top(const menu_config& config, std::u8string_view key) noexcept;
         // 이 설정의 폭이다 (논리 픽셀). 담는 쪽이 popup 크기에 같은 값을 쓴다.
         //  - 글은 그릴 때와 같은 물리 크기(`scaled_font_size(font_size, scale)`)로 재고 `scale`로 나눈다. 글자 advance를
         //    정수로 맞추는 글꼴은 `폭(12 * 1.1)`이 `폭(12) * 1.1`과 달라, 논리 크기로 재면 배율 1.1 이상에서 가장 긴 항목이

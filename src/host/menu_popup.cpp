@@ -74,6 +74,62 @@ namespace luil {
         }
         if (const std::optional<rect_f> item { bar.item_bounds(state.current) }; item.has_value())
             popup.below = field_popup_anchor { .field = *item, .limit = limit, .gap = 0.0f };
+        // 접근 키 밑줄은 막대를 연 방법을 따른다 — 포인터로 연 메뉴에는 긋지 않는다 (결정 8).
+        if (menu.show_access_underline.has_value() == false)
+            menu.show_access_underline = state.keyboard;
         return make_menu_popup(std::move(menu), std::move(popup));
+    }
+
+    ui_popup make_submenu_popup(const ui_popup& parent, const std::u8string_view key, menu_config child, menu_popup_config popup, const rect_f limit)
+    {
+        const float scale { std::isfinite(popup.scale) && popup.scale > 0.0f ? popup.scale : 1.0f };
+        const menu_element* const parent_menu { parent.tree != nullptr ? dynamic_cast<const menu_element*>(parent.tree->root()) : nullptr };
+        const ui_element* const item { parent.tree != nullptr ? parent.tree->find({ ui_element_kind::menu_item, std::u8string { key } }) : nullptr };
+
+        // 부모를 따라 채우는 칸이다. 앱이 이미 준 값은 그대로 둔다.
+        child.anchor_key = std::u8string { key };
+        child.parent_surface = parent.id;
+        if (child.owner.empty())
+            child.owner = popup.id;
+        if (parent_menu != nullptr)
+        {
+            const menu_config& config { parent_menu->config() };
+            child.depth = config.depth + 1u;
+            if (child.show_access_underline.has_value() == false)
+                child.show_access_underline = config.show_access_underline;
+            if (child.items.empty())
+                for (const menu_item_config& candidate : config.items)
+                    if (candidate.key == key)
+                    {
+                        child.items = candidate.children;
+                        break;
+                    }
+        }
+
+        // 하위 메뉴는 부모 popup에 앵커한다. `limit`을 부모 popup 좌표로 옮긴다.
+        const rect_f area { limit.x - parent.x * scale, limit.y - parent.y * scale, limit.width, limit.height };
+        if (popup.fit_to_limit && (std::isfinite(child.maximum_height) == false || child.maximum_height <= 0.0f)
+            && menu_element::content_height_for(child) * scale > area.height)
+            child.maximum_height = std::max(menu_row_height() + 2.0f * menu_padding, std::floor(area.height / scale));
+        popup.anchor = parent.id;
+        popup.below.reset();
+        popup.fit_to_limit = false;
+        ui_popup placed { make_menu_popup(std::move(child), std::move(popup)) };
+
+        // 첫 항목의 위 끝(둘레 여백 아래)이 부모 항목의 위 끝에 선다.
+        const float width { placed.width * scale };
+        const float height { placed.height * scale };
+        const float top { (item != nullptr ? item->bounds().y : 0.0f) - menu_padding * scale };
+        const float right { parent.width * scale };
+        const float left { -width };
+        float x { right };
+        if (right + width > area.x + area.width && left >= area.x)
+            x = left;
+        else if (right + width > area.x + area.width)
+            x = std::max(std::min(right, area.x + area.width - width), area.x);
+        const float y { std::max(std::min(top, area.y + area.height - height), area.y) };
+        placed.x = x / scale;
+        placed.y = y / scale;
+        return placed;
     }
 }
