@@ -8,9 +8,13 @@
 #include "include/core/SkCanvas.h"
 #include "include/core/SkFont.h"
 #include "include/core/SkPaint.h"
+#include "include/core/SkRRect.h"
+#include "include/core/SkRect.h"
 #include "include/core/SkTypeface.h"
 
 #include <algorithm>
+#include <cmath>
+#include <functional>
 #include <memory>
 #include <string>
 #include <utility>
@@ -24,6 +28,8 @@ namespace luil {
         constexpr float overflow_width { 24.0f };
         constexpr float row_height { 24.0f };
         constexpr float glyph_size { 12.0f };
+        // 조각 글 앞 글리프 칸이다 (글리프 12와 글까지의 간격, 논리 픽셀). 라벨이 비면 글리프만큼이다.
+        constexpr float segment_glyph_width { 16.0f };
 
         [[nodiscard]] std::u8string child_owner(const std::u8string_view owner, const std::u8string_view key)
         {
@@ -37,12 +43,15 @@ namespace luil {
         class breadcrumb_item final : public ui_element
         {
         public:
-            breadcrumb_item(ui_element_id id, std::u8string label, std::u8string access_name, const float font_size, const bool current)
+            breadcrumb_item(ui_element_id id, std::u8string label, std::u8string access_name, const float font_size, const bool current, const char32_t glyph,
+                std::function<ui_color(const ui_color_palette&)> background)
                 : ui_element { std::move(id) }
                 , label_ { std::move(label) }
                 , access_name_ { std::move(access_name) }
                 , font_size_ { font_size }
                 , current_ { current }
+                , glyph_ { glyph }
+                , background_ { std::move(background) }
             {
                 // 지금 자리도 Tab·화살표로 서서 이름을 읽는다.
                 set_tab_stop(true);
@@ -59,11 +68,25 @@ namespace luil {
                 const float scale { context.scale > 0.0f ? context.scale : 1.0f };
                 if (current_ == false)
                     draw_hover_fill(context, box, id(), interaction, enabled(), 3.0f * scale);
+                // 지금 자리의 칩은 hover 바탕과 같은 모서리다.
+                else if (background_ != nullptr && box.width > 0.0f)
+                    context.canvas.drawRRect(SkRRect::MakeRectXY(SkRect::MakeXYWH(box.x, box.y, box.width, box.height), 3.0f * scale, 3.0f * scale),
+                        solid_paint(background_(context.palette)));
                 const SkFont font { sk_ref_sp(context.ui_typeface), scaled_font_size(font_size_, scale) };
                 // 지금 자리는 진한 글, 지나온 조각은 흐린 글이다.
                 const SkPaint paint { solid_paint(current_ ? context.palette.primary_foreground : context.palette.secondary_foreground) };
                 const float padding { item_padding * scale };
-                static_cast<void>(draw_text_within(context.canvas, label_, box.x + padding, box.y + centered_text_baseline(font, box.height), box.width - padding * 2.0f, font, paint));
+                float left { box.x + padding };
+                if (glyph_ != 0)
+                {
+                    // 글리프 칸은 글 앞이다. 칸이 다 들지 않으면 그리지 않는다 (조각이 잘린 자리).
+                    const float cell { glyph_size * scale };
+                    if (context.codicon_typeface != nullptr && left + cell <= box.x + box.width)
+                        draw_centered_glyph(context.canvas, glyph_, { left, box.y, cell, box.height }, SkFont { sk_ref_sp(context.codicon_typeface), glyph_size * scale }, paint);
+                    left += (label_.empty() ? glyph_size : segment_glyph_width) * scale;
+                }
+                if (label_.empty() == false)
+                    static_cast<void>(draw_text_within(context.canvas, label_, left, box.y + centered_text_baseline(font, box.height), box.x + box.width - padding - left, font, paint));
             }
 
             [[nodiscard]] access_info accessibility() const override
@@ -76,6 +99,8 @@ namespace luil {
             std::u8string access_name_ {};
             float font_size_ { 12.0f };
             bool current_ { false };
+            char32_t glyph_ { 0 };
+            std::function<ui_color(const ui_color_palette&)> background_ {};
         };
 
         // 조각 뒤에 꺾쇠 칸을 두는가 — 아래 단계가 있거나 다음 조각이 있으면 둔다.
@@ -86,15 +111,26 @@ namespace luil {
 
         [[nodiscard]] float item_width(const breadcrumb_config& config, const measure_context& context, const std::size_t index)
         {
-            return context.text_width(config.segments[index].label, config.font_size) + item_padding * 2.0f;
+            const breadcrumb_segment& segment { config.segments[index] };
+            const float text { segment.label.empty() ? 0.0f : context.text_width(segment.label, config.font_size) };
+            const float glyph { segment.glyph == 0 ? 0.0f : (segment.label.empty() ? glyph_size : segment_glyph_width) };
+            return text + glyph + item_padding * 2.0f;
         }
 
-        // 앞에서 `collapsed`개를 접었을 때의 폭이다 (논리 픽셀).
+        // 접지 않는 앞 조각의 수다. 지금 자리는 따로 접지 않으므로 마지막 조각 앞까지다.
+        [[nodiscard]] std::size_t pinned_count(const breadcrumb_config& config) noexcept
+        {
+            return config.segments.empty() ? 0u : std::min(config.pinned_leading, config.segments.size() - 1u);
+        }
+
+        // 고정 조각 뒤에서 `collapsed`개를 접었을 때의 폭이다 (논리 픽셀).
         [[nodiscard]] float total_width(const breadcrumb_config& config, const measure_context& context, const std::size_t collapsed)
         {
+            const std::size_t pinned { pinned_count(config) };
             float width { collapsed > 0 ? overflow_width + separator_width : 0.0f };
-            for (std::size_t index { collapsed }; index < config.segments.size(); ++index)
-                width += item_width(config, context, index) + (has_separator(config, index) ? separator_width : 0.0f);
+            for (std::size_t index { 0 }; index < config.segments.size(); ++index)
+                if (index < pinned || index >= pinned + collapsed)
+                    width += item_width(config, context, index) + (has_separator(config, index) ? separator_width : 0.0f);
             return width;
         }
     }
@@ -121,25 +157,34 @@ namespace luil {
         // 막대 전체가 Tab의 한 자리이고 ←/→가 그 안을 돈다.
         set_focus_group(focus_axis::horizontal);
 
-        // 접은 단추가 맨 앞이다 — 화면의 차례가 보조 기술의 차례다.
-        button_config overflow_config {};
-        overflow_config.glyph = codicons::icon_ellipsis;
-        overflow_config.icon_size = glyph_size;
-        auto overflow { std::make_unique<button_element>(breadcrumb_collapsed_id(config_.owner), std::move(overflow_config)) };
-        overflow->set_tooltip(config_.collapsed_label);
-        overflow->set_tab_stop(true);
-        overflow->set_visible(false);
-        overflow_ = overflow.get();
-        add_child(std::move(overflow));
+        // 접은 단추는 고정 조각 바로 뒤(고정이 없으면 맨 앞)다 — 화면의 차례가 보조 기술의 차례다.
+        const std::size_t pinned { pinned_count(config_) };
+        const auto add_overflow = [this] {
+            button_config overflow_config {};
+            overflow_config.glyph = codicons::icon_ellipsis;
+            overflow_config.icon_size = glyph_size;
+            auto overflow { std::make_unique<button_element>(breadcrumb_collapsed_id(config_.owner), std::move(overflow_config)) };
+            overflow->set_tooltip(config_.collapsed_label);
+            overflow->set_tab_stop(true);
+            overflow->set_visible(false);
+            overflow_ = overflow.get();
+            add_child(std::move(overflow));
+        };
+        if (pinned == 0u)
+            add_overflow();
 
         for (std::size_t index { 0 }; index < config_.segments.size(); ++index)
         {
+            if (index == pinned && pinned > 0u)
+                add_overflow();
             const breadcrumb_segment& segment { config_.segments[index] };
             const bool current { index + 1 == config_.segments.size() };
-            std::u8string name { segment.label };
+            const std::u8string& label_name { segment.access_name.empty() ? segment.label : segment.access_name };
+            std::u8string name { label_name };
             if (current && config_.current_label.empty() == false)
                 name += u8" · " + config_.current_label;
-            auto item { std::make_unique<breadcrumb_item>(breadcrumb_segment_id(config_.owner, segment.key), segment.label, std::move(name), config_.font_size, current) };
+            auto item { std::make_unique<breadcrumb_item>(breadcrumb_segment_id(config_.owner, segment.key), segment.label, std::move(name), config_.font_size, current, segment.glyph,
+                current ? config_.current_background : std::function<ui_color(const ui_color_palette&)> {}) };
             if (current == false && config_.navigate != nullptr)
             {
                 item->set_cursor(ui_cursor::hand);
@@ -159,7 +204,7 @@ namespace luil {
                 chevron_config.glyph = codicons::icon_chevron_right;
                 chevron_config.icon_size = glyph_size;
                 auto chevron { std::make_unique<button_element>(breadcrumb_chevron_id(config_.owner, segment.key), std::move(chevron_config)) };
-                chevron->set_tooltip(config_.children_label.empty() ? segment.label : segment.label + u8" · " + config_.children_label);
+                chevron->set_tooltip(config_.children_label.empty() ? label_name : label_name + u8" · " + config_.children_label);
                 chevron->set_tab_stop(true);
                 chevron->set_action(
                     ui_trigger::left_click, [key = segment.key, open = config_.open_children](const ui_action_context& context) -> std::vector<input_action> { return { open(key, context) }; });
@@ -173,7 +218,8 @@ namespace luil {
         if (config_.open_collapsed != nullptr)
             overflow_->set_action(ui_trigger::left_click, [this, open = config_.open_collapsed](const ui_action_context& context) -> std::vector<input_action> {
                 std::vector<std::u8string> keys {};
-                for (std::size_t index { 0 }; index < collapsed_ && index < config_.segments.size(); ++index)
+                const std::size_t first { pinned_count(config_) };
+                for (std::size_t index { first }; index < first + collapsed_ && index < config_.segments.size(); ++index)
                     keys.push_back(config_.segments[index].key);
                 return { open(keys, context) };
             });
@@ -188,11 +234,18 @@ namespace luil {
     {
         if (config.segments.size() <= 1)
             return 0;
-        // 앞에서부터 하나씩 접어 들어가는 첫 수다. 지금 자리 하나만 남겨도 안 되면 그만큼 접고 그 글을 줄인다.
-        for (std::size_t collapsed { 0 }; collapsed < config.segments.size() - 1; ++collapsed)
+        // 고정 조각 뒤에서부터 하나씩 접어 들어가는 첫 수다. 지금 자리(와 고정 조각)만 남겨도 안 되면 그만큼 접고 끝 글을 줄인다.
+        const std::size_t foldable { config.segments.size() - 1 - pinned_count(config) };
+        for (std::size_t collapsed { 0 }; collapsed < foldable; ++collapsed)
             if (total_width(config, context, collapsed) <= available_width)
                 return collapsed;
-        return config.segments.size() - 1;
+        return foldable;
+    }
+
+    float breadcrumb_element::width_for(const breadcrumb_config& config, const measure_context& context, const float available_width)
+    {
+        const float full { total_width(config, context, collapsed_count(config, context, available_width)) };
+        return std::isfinite(available_width) ? std::min(full, std::max(0.0f, available_width)) : full;
     }
 
     std::size_t breadcrumb_element::collapsed() const noexcept
@@ -215,16 +268,22 @@ namespace luil {
             child.arrange({ { x, box.y, clipped, box.height }, scale });
             x += clipped;
         };
+        const std::size_t pinned { pinned_count(config_) };
         overflow_->set_visible(collapsed_ > 0);
-        if (collapsed_ > 0)
-        {
+        const auto place_overflow = [&] {
+            if (collapsed_ == 0)
+                return;
             place(*overflow_, overflow_width * scale);
             // 접은 단추 뒤의 꺾쇠는 그리기만 하는 칸이다.
             x += separator_width * scale;
-        }
+        };
+        if (pinned == 0u)
+            place_overflow();
         for (std::size_t index { 0 }; index < items_.size(); ++index)
         {
-            const bool shown { index >= collapsed_ };
+            if (index == pinned && pinned > 0u)
+                place_overflow();
+            const bool shown { index < pinned || index >= pinned + collapsed_ };
             items_[index]->set_visible(shown);
             if (chevrons_[index] != nullptr)
                 chevrons_[index]->set_visible(shown);
@@ -257,8 +316,8 @@ namespace luil {
             };
             if (collapsed_ > 0)
                 separator_after(overflow_->bounds());
-            for (std::size_t index { collapsed_ }; index < items_.size(); ++index)
-                if (chevrons_[index] == nullptr && has_separator(config_, index))
+            for (std::size_t index { 0 }; index < items_.size(); ++index)
+                if (items_[index]->visible() && chevrons_[index] == nullptr && has_separator(config_, index))
                     separator_after(items_[index]->bounds());
         }
         draw_children(context, interaction);
@@ -271,7 +330,7 @@ namespace luil {
 
     std::optional<size_f> breadcrumb_element::preferred_size(const measure_context& context, const float available_width) const
     {
-        static_cast<void>(available_width);
-        return size_f { total_width(config_, context, 0), row_height };
+        // 폭 제한이 없으면(맞춤 항목의 첫 물음) 접지 않은 폭이다.
+        return size_f { width_for(config_, context, available_width), row_height };
     }
 }
