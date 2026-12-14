@@ -35,6 +35,7 @@ add_executable(luil_core_tests
     progress_segment_tests.cpp
     caption_subtitle_tests.cpp
     scale_override_tests.cpp
+    back_forward_click_tests.cpp
     choice_group_element_tests.cpp
     clipboard_image_tests.cpp
     color_picker_element_tests.cpp

@@ -1067,10 +1067,11 @@ namespace luil {
             pointer_button button { pointer_button::none };
         };
         std::optional<pointer_contact> pointer_contact_ {};
-        // 가운데 버튼의 누름이다. 왼쪽·오른쪽 누름(`pressed_id_`)과 따로 둔다 — 가운데 버튼은 선택·초점·끌기를
+        // 가운데·뒤로·앞으로 버튼의 누름이다. 왼쪽·오른쪽 누름(`pressed_id_`)과 따로 둔다 — 이 버튼들은 선택·초점·끌기를
         // 바꾸지 않으므로, 같은 칸에 두면 그 상태들을 함께 거두거나 덮어쓴다.
         struct middle_press
         {
+            pointer_button button { pointer_button::middle };
             ui_element_id id {};
             std::u8string surface {};
             pointer_device device { pointer_device::mouse };

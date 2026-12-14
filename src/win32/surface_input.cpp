@@ -29,11 +29,13 @@ namespace luil::win32 {
         case WM_RBUTTONDOWN:
         case WM_RBUTTONDBLCLK:
         case WM_MBUTTONDOWN:
-        case WM_MBUTTONDBLCLK: {
+        case WM_MBUTTONDBLCLK:
+        case WM_XBUTTONDOWN:
+        case WM_XBUTTONDBLCLK: {
             pointer_pressed_event pressed {};
             pressed.x = message.x;
             pressed.y = message.y;
-            pressed.button = pointer_button_of(message.message);
+            pressed.button = pointer_button_of(message.message, message.word_parameter);
             pressed.time = message.time;
             // Shift+클릭은 텍스트 박스에서 선택을 그 자리까지 늘린다.
             pressed.shift = (message.word_parameter & MK_SHIFT) != 0;
@@ -45,11 +47,12 @@ namespace luil::win32 {
         }
         case WM_LBUTTONUP:
         case WM_RBUTTONUP:
-        case WM_MBUTTONUP: {
+        case WM_MBUTTONUP:
+        case WM_XBUTTONUP: {
             pointer_released_event released {};
             released.x = message.x;
             released.y = message.y;
-            released.button = pointer_button_of(message.message);
+            released.button = pointer_button_of(message.message, message.word_parameter);
             released.time = message.time;
             released.surface = message.surface;
             // 클릭은 뗀 순간의 수식 키로 실행한다.
@@ -141,10 +144,13 @@ namespace luil::win32 {
         return order;
     }
 
-    pointer_button pointer_button_of(const UINT message) noexcept
+    pointer_button pointer_button_of(const UINT message, const WPARAM word_parameter) noexcept
     {
         if (message == WM_MBUTTONDOWN || message == WM_MBUTTONDBLCLK || message == WM_MBUTTONUP)
             return pointer_button::middle;
+        // X1이 뒤로, X2가 앞으로다. 어느 단추인지는 wparam의 높은 낱말이다.
+        if (message == WM_XBUTTONDOWN || message == WM_XBUTTONDBLCLK || message == WM_XBUTTONUP)
+            return GET_XBUTTON_WPARAM(word_parameter) == XBUTTON2 ? pointer_button::forward : pointer_button::back;
         switch (message)
         {
         case WM_LBUTTONDOWN:

@@ -19,6 +19,10 @@ namespace luil {
         left,
         right,
         middle,
+        // 마우스의 뒤로(X1)·앞으로(X2) 단추다. 가운데 단추처럼 선택·초점·끌기를 바꾸지 않고, 같은 자리에서 누르고 떼면
+        // `ui_trigger::back_click`·`forward_click`이다.
+        back,
+        forward,
     };
 
     // 포인터를 낸 장치다 (touch-pen-input-design.md).

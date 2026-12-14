@@ -609,7 +609,7 @@ namespace luil::win32 {
         }
         // 마우스·펜·터치의 누름은 Alt 단독의 무장을 푼다. Alt를 쥔 채 누른 것은 Alt 단독이 아니다.
         if (message == WM_POINTERDOWN || message == WM_LBUTTONDOWN || message == WM_RBUTTONDOWN || message == WM_MBUTTONDOWN || message == WM_LBUTTONDBLCLK
-            || message == WM_RBUTTONDBLCLK || message == WM_MBUTTONDBLCLK)
+            || message == WM_RBUTTONDBLCLK || message == WM_MBUTTONDBLCLK || message == WM_XBUTTONDOWN || message == WM_XBUTTONDBLCLK)
             alt_tap_.cancel();
         switch (message)
         {
@@ -685,6 +685,24 @@ namespace luil::win32 {
                 release_pointer_capture();
             if (post_pointer_message(message, word_parameter, long_parameter, captured))
                 return LRESULT { 0 };
+            return std::nullopt;
+        }
+        case WM_XBUTTONDOWN:
+        case WM_XBUTTONDBLCLK:
+        case WM_XBUTTONUP: {
+            // 뒤로·앞으로 단추다. 캡처를 쥐지 않는다 — 선택·끌기를 바꾸지 않는 부가 단추라, 창 밖에서 떼면 누름이 그대로
+            // 사라질 뿐이다 (같은 자리에서 떼야 클릭이다).
+            //  - **TRUE를 돌려준다.** 기본 처리(`DefWindowProc`)가 이 뗌을 `WM_APPCOMMAND`(브라우저 뒤로·앞으로)로 다시 보내므로,
+            //    여기서 끝내야 같은 동작이 두 번 오지 않는다.
+            if (duplicate_pointer_mouse_message())
+                return LRESULT { TRUE };
+            const bool press { message != WM_XBUTTONUP };
+            if (press)
+                commit_composition_before_press();
+            note_pointer_activity(POINT { GET_X_LPARAM(long_parameter), GET_Y_LPARAM(long_parameter) }, true);
+            const bool closed_popup { press && input_dismisses_popups() && context_.dismiss_popups(popup_dismiss_reason::pointer_press_outside) };
+            if (post_pointer_message(message, word_parameter, long_parameter, std::nullopt, closed_popup))
+                return LRESULT { TRUE };
             return std::nullopt;
         }
         case WM_MOUSEHWHEEL:

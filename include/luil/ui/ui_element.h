@@ -85,9 +85,16 @@ namespace luil {
         //  - 선택·초점·끌기·연타 판정을 건드리지 않는다 — 가운데 버튼은 그 자리의 부가 동작(탭 닫기)이다.
         //  - 터치에는 가운데 버튼이 없다.
         middle_click,
+        // 마우스의 뒤로(X1)·앞으로(X2) 단추 클릭이다. 가운데 클릭과 같은 규약이다 — 같은 element 위에서 누르고 떼야 서고,
+        // 끌기 문턱을 넘으면 취소되며, 선택·초점·끌기·연타 판정을 건드리지 않는다.
+        //  - 누른 자리의 element부터 조상으로 올라가며 이 액션을 가진 첫 element가 받는다 — 화면(페이지) 하나에 걸어 두면
+        //    그 안의 단추·목록 위에서 눌러도 "뒤로"다. 아무도 갖지 않으면 아무 일도 없다.
+        //  - 터치에는 없다.
+        back_click,
+        forward_click,
     };
 
-    inline constexpr std::size_t ui_trigger_count { 4 };
+    inline constexpr std::size_t ui_trigger_count { 6 };
 
     // 액션을 실행한 입력이다 (`ui_action_context::origin`).
     // 한 요소의 같은 액션을 Enter·Space·누름·보조 기술이 함께 부르므로, "열기"와 "체크 뒤집기"처럼 입력마다 뜻이 다른
