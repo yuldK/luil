@@ -435,3 +435,29 @@ TEST_CASE("Selecting all of a large list through a selection view costs about th
         REQUIRE(read.front()->id() == luil::virtual_list_row_id(u8"files", key_of(99990)));
     }
 }
+
+TEST_CASE("The Ctrl pick fallback preserves assistive origin and focus", "[ui][accessibility][multi-select][action-origin]")
+{
+    luil::virtual_list_config config {};
+    config.owner = u8"files";
+    config.row_height = 20.0f;
+    config.items = items(3u);
+    config.multiple_selection = true;
+    config.selection = { u8"a" };
+    config.pick = [](const std::u8string&, const luil::ui_action_context& context) {
+        return luil::make_app_action(luil::ui_action_context { context });
+    };
+    const auto tree { luil::make_arranged_tree(std::make_unique<luil::virtual_list_element>(std::move(config)), { 0.0f, 0.0f, 200.0f, 200.0f }, 1.0f) };
+    const auto check_pick = [&tree](const std::u8string& key, const luil::access_command command) {
+        auto change { request(command) };
+        change.focused = { luil::ui_element_kind::virtual_list, u8"files" };
+        const auto picked { intent_of<luil::ui_action_context>(luil::plan_access_request(row(tree, key), change)) };
+        REQUIRE(picked.has_value());
+        REQUIRE(picked->control);
+        CHECK(picked->origin == luil::action_origin::assistive_technology);
+        CHECK(picked->focused == change.focused);
+        CHECK(picked->element == luil::virtual_list_row_id(u8"files", key));
+    };
+    check_pick(u8"b", luil::access_command::add_to_selection);
+    check_pick(u8"a", luil::access_command::remove_from_selection);
+}
