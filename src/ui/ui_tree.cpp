@@ -308,6 +308,34 @@ namespace luil {
         return contains_id(*trap_, id);
     }
 
+    std::optional<ui_element_id> ui_tree::next_focus_region(const ui_element_id& focused, const bool forward) const
+    {
+        // 훑기의 시작점은 `focus_order`와 같다 — 가둠이 있으면 그 밖의 영역은 없는 것이다.
+        const ui_element* const start { trap_ != nullptr ? trap_ : root_.get() };
+        if (start == nullptr)
+            return std::nullopt;
+        std::vector<const ui_element*> regions {};
+        collect_focus_regions(*start, regions);
+        // 설 자리가 없는 영역(비었거나 전부 비활성)은 순환에서 빠진다.
+        std::vector<std::pair<const ui_element*, ui_element_id>> stops {};
+        for (const ui_element* const region : regions)
+            if (const std::optional<ui_element_id> entry { group_entry(*region) }; entry.has_value())
+                stops.emplace_back(region, *entry);
+        if (stops.empty())
+            return std::nullopt;
+        // pre-order에서 뒤에 오는 것이 안쪽이라 마지막으로 담은 영역이 가장 안쪽이다.
+        std::optional<std::size_t> current {};
+        if (focused != ui_element_id {})
+            for (std::size_t index { 0u }; index < stops.size(); ++index)
+                if (contains_id(*stops[index].first, focused))
+                    current = index;
+        const std::size_t count { stops.size() };
+        std::size_t next { forward ? 0u : count - 1u };
+        if (current.has_value())
+            next = forward ? (*current + 1u) % count : (*current + count - 1u) % count;
+        return stops[next].second;
+    }
+
     bool ui_tree::visibly_contains(const ui_element_id& id) const
     {
         // 접근 색인은 보이는 경로 위의 것만 담는다 — 담겨 있음이 곧 답이다.
@@ -405,6 +433,17 @@ namespace luil {
             trap = &element;
         for (const std::unique_ptr<ui_element>& child : element.children())
             find_focus_trap(*child, trap);
+    }
+
+    void ui_tree::collect_focus_regions(const ui_element& element, std::vector<const ui_element*>& regions)
+    {
+        // 보이지 않는 가지의 영역은 없는 것이다 (`find_focus_trap`과 같은 규칙).
+        if (element.visible() == false)
+            return;
+        if (element.focus_region())
+            regions.push_back(&element);
+        for (const std::unique_ptr<ui_element>& child : element.children())
+            collect_focus_regions(*child, regions);
     }
 
     bool ui_tree::contains_id(const ui_element& element, const ui_element_id& id)

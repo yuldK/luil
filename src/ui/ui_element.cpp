@@ -482,6 +482,11 @@ namespace luil {
         return focus_trap_;
     }
 
+    bool ui_element::focus_region() const noexcept
+    {
+        return focus_region_;
+    }
+
     const ui_element_id& ui_element::focus_return() const noexcept
     {
         return focus_return_;
@@ -590,6 +595,11 @@ namespace luil {
     void ui_element::set_focus_trap(const bool value) noexcept
     {
         focus_trap_ = value;
+    }
+
+    void ui_element::set_focus_region(const bool region) noexcept
+    {
+        focus_region_ = region;
     }
 
     void ui_element::set_focus_return(ui_element_id id)
