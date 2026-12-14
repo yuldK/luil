@@ -265,6 +265,8 @@ namespace luil {
         //    고른 행을 읽는다 (`list`·`tree`·`table`).
         access_role role { access_role::list };
         access_role row_role { access_role::list_item };
+        // 행의 hover·눌림 채움 모양이다. 기본은 고른 행과 같은 들임·모서리다 (`row_fill_shape`). `full`이 예전 모양이다.
+        row_fill_shape hover_shape { row_fill_shape::selection };
         // 가지를 이 상태로 하라는 절대 메시지다 (`list_config::set_expanded`와 같다). 있으면 목록이 계층이 된다.
         //  - 행 앞에 깊이만큼 들여쓰고 가지에는 삼각형을 세운다. 잎도 삼각형 자리를 비워 글이 줄을 맞춘다.
         //  - ←는 펼친 가지를 접고, 접혔거나 잎이면 부모로 간다. →는 접힌 가지를 펴고, 펼친 가지면 첫 자식으로 간다.

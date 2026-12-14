@@ -197,6 +197,9 @@ namespace luil {
     //  - 안쪽으로 조금 들여 그린다. 진행 막대나 hover 채움이 같은 행에 겹쳐도 각각의 경계가 남는다.
     void draw_row_selection(draw_context& context, const rect_f& box);
 
+    // 행의 hover·눌림 채움이다. 놓을 자리 표시는 이것을 쓰지 않는다 (행 전체다).
+    void draw_row_fill(draw_context& context, const rect_f& box, const SkPaint& paint, row_fill_shape shape);
+
     // target 중앙에 글리프 하나를 그린다.
     // 글리프가 없으면 아무것도 그리지 않는다.
     void draw_centered_glyph(SkCanvas& canvas, char32_t codepoint, const rect_f& target, const SkFont& font, const SkPaint& paint);
