@@ -510,10 +510,7 @@ namespace luil {
         else if (enabled() && interaction.hovered == id())
             background = context.palette.button_hover_background;
         context.canvas.drawRRect(SkRRect::MakeRectXY(body, radius, radius), solid_paint(background));
-        SkPaint border { solid_paint(config_.open ? context.palette.accent : context.palette.input_border) };
-        border.setStyle(SkPaint::kStroke_Style);
-        border.setStrokeWidth(scale);
-        context.canvas.drawRRect(SkRRect::MakeRectXY(body, radius, radius), border);
+        draw_inset_border(context.canvas, box, radius, scale, config_.open ? context.palette.accent : context.palette.input_border);
 
         // 오른쪽의 달력 아이콘이다. 열림은 테두리가 알리므로 아이콘은 바꾸지 않는다.
         const float icon_width { field_icon_width * scale };

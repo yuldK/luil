@@ -4,6 +4,10 @@ UI 스레드는 logic이 게시한 `ui_frame`과 input의 `interaction_snapshot`
 
 `frame_palette()`가 스타일·테마·accent에서 팔레트 하나를 만든다. [`draw_frame()`](../../src/host/frame_state.cpp)이 그것과 스타일의 치수로 `draw_context`를 구성하고, 창은 같은 팔레트로 DWM 테두리와 웹뷰의 바닥색을 정한다. tree가 없으면 배경만 그린다. tree가 있으면 element와 초점 테·tooltip·drag 표시를 그린 뒤 `holes`의 물리 픽셀 사각형을 알파 0으로 비운다.
 
+## 테두리는 상자 안에 든다
+
+모든 그리기는 안티에일리어싱이 켜져 있어(`solid_paint`), 상자 가장자리에 **가운데로** 그린 1 논리 픽셀 획은 경계의 양쪽 픽셀에 반씩 번진다. 배율 1·1.25·1.5에서 흐린 두 줄이 되고 반은 이웃 요소의 자리에 떨어진다. 테두리는 `draw_inset_border(canvas, box, radius, width, color)`로 그린다 — 획의 중심을 반 획 안으로 들여 획 전체가 상자 안의 물리 픽셀을 덮고, 바깥 반지름에서 반 획을 뺀 반지름으로 모서리를 맞춘다. 한 줄 입력·여러 줄 입력·dropdown·날짜·색 칸·toast·group·글 tooltip이 이것을 쓰고, panel·info bar·rich tooltip은 같은 규칙을 직접 그린다. `tests/inset_border_tests.cpp`가 배율 1·1.25·1.5·2에서 가장자리 바깥 픽셀이 바탕 그대로인지 본다.
+
 ## Backend와 실패 처리
 
 내부 [`skia_renderer`](../../src/host/skia_renderer.h)의 가상 함수는 `backend()`, `resize()`, `render()`다. 제시는 각 backend의 `render()` 안에서 처리한다. 이 interface와 실패 물러섬 정책인 `renderer_host`는 플랫폼을 모른다. 플랫폼은 GPU·CPU 렌더러를 만드는 함수와 오류 글에 쓸 GPU 이름을 `renderer_factories`로 넘긴다. Win32에서 CPU backend는 Skia raster 결과를 GDI로 제시하고, Direct3D backend는 D3D12와 Skia Ganesh로 그린 swap chain을 DirectComposition에 붙인다. 웹뷰가 놓이는 합성 자리(`underlay()`)는 Win32 확장인 [`composition_renderer`](../../src/win32/skia_renderer.h)가 낸다. Android에서 CPU backend는 네이티브 창의 버퍼를 잠가 그 메모리에 그리고, Vulkan backend는 Skia Ganesh로 그린 스왑체인 이미지를 표시한다 ([아래](#android의-vulkan)).

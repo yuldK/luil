@@ -204,6 +204,19 @@ namespace luil {
         return paint;
     }
 
+    void draw_inset_border(SkCanvas& canvas, const rect_f& box, const float radius, const float width, const ui_color color)
+    {
+        if (width <= 0.0f || box.width <= 0.0f || box.height <= 0.0f)
+            return;
+        SkPaint border { solid_paint(color) };
+        border.setStyle(SkPaint::kStroke_Style);
+        border.setStrokeWidth(width);
+        const float inset { width / 2.0f };
+        const SkRect shape { SkRect::MakeXYWH(box.x + inset, box.y + inset, std::max(0.0f, box.width - width), std::max(0.0f, box.height - width)) };
+        const float inner_radius { std::max(0.0f, radius - inset) };
+        canvas.drawRRect(SkRRect::MakeRectXY(shape, inner_radius, inner_radius), border);
+    }
+
     std::u8string_view drawable_text(const std::u8string_view text, std::u8string& storage)
     {
         if (text::utf8_is_valid(text))

@@ -819,11 +819,10 @@ namespace luil {
         // 경고는 오류와 같은 규칙에 경고색이다. 둘이 함께면 `warned`가 거짓이라 오류가 이긴다.
         const bool invalid { this->invalid() };
         const bool warned { this->warned() };
-        SkPaint border { solid_paint(invalid ? context.palette.error_accent : warned ? context.palette.warning_accent
-                                                                                     : (focused ? context.palette.accent : context.palette.input_border)) };
-        border.setStyle(SkPaint::kStroke_Style);
-        border.setStrokeWidth(((invalid || warned) && focused ? 2.0f : 1.0f) * scale);
-        context.canvas.drawRRect(SkRRect::MakeRectXY(body, radius, radius), border);
+        // 테는 상자 안으로 든다 (`draw_inset_border`) — 모든 배율에서 한 줄이고 이웃에 번지지 않는다.
+        const ui_color border { invalid ? context.palette.error_accent : warned ? context.palette.warning_accent
+                                                                                : (focused ? context.palette.accent : context.palette.input_border) };
+        draw_inset_border(context.canvas, box, radius, ((invalid || warned) && focused ? 2.0f : 1.0f) * scale, border);
 
         // 앞 글리프는 글의 일부가 아니라 칸의 표식이라 흐린 보조색이다.
         if (config_.leading_glyph != 0)

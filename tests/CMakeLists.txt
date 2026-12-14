@@ -42,6 +42,7 @@ add_executable(luil_core_tests
     keyboard_context_menu_tests.cpp
     focus_fallback_tests.cpp
     access_leaf_tests.cpp
+    inset_border_tests.cpp
     choice_group_element_tests.cpp
     clipboard_image_tests.cpp
     color_picker_element_tests.cpp

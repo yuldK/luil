@@ -66,10 +66,7 @@ namespace luil {
         else if (enabled() && interaction.hovered == id())
             background = context.palette.button_hover_background;
         context.canvas.drawRRect(SkRRect::MakeRectXY(body, radius, radius), solid_paint(background));
-        SkPaint border { solid_paint(config_.open ? context.palette.accent : context.palette.input_border) };
-        border.setStyle(SkPaint::kStroke_Style);
-        border.setStrokeWidth(1.0f * scale);
-        context.canvas.drawRRect(SkRRect::MakeRectXY(body, radius, radius), border);
+        draw_inset_border(context.canvas, box, radius, scale, config_.open ? context.palette.accent : context.palette.input_border);
 
         // 오른쪽의 펼침 화살표다.
         // 떠 있는 동안은 뒤집어 닫는 쪽을 가리킨다.
