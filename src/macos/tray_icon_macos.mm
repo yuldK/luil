@@ -205,8 +205,12 @@ namespace luil::macos {
                 NSMenuItem* const entry { [[NSMenuItem alloc] initWithTitle:label action:leaf ? @selector(menuItemChosen:) : nil keyEquivalent:@""] };
                 entry.target = leaf ? target : nil;
                 entry.tag = static_cast<NSInteger>(keys.size());
-                entry.enabled = item.enabled;
-                entry.state = item.kind != menu_item_kind::action && item.checked ? NSControlStateValueOn : NSControlStateValueOff;
+                // 묶음 제목은 고를 수 없는 글이다. 일부 켜짐은 macOS 메뉴의 섞임 표시다.
+                entry.enabled = menu_item_selectable(item);
+                const bool marked { item.kind == menu_item_kind::check || item.kind == menu_item_kind::radio };
+                entry.state = marked && item.mixed && item.kind == menu_item_kind::check ? NSControlStateValueMixed
+                    : marked && item.checked                                          ? NSControlStateValueOn
+                                                                                      : NSControlStateValueOff;
                 if (tab > 0.0 && item.shortcut_text.empty() == false)
                 {
                     NSMutableParagraphStyle* const paragraph { [[NSMutableParagraphStyle alloc] init] };
