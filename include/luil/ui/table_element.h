@@ -44,6 +44,17 @@ namespace luil {
         none,
     };
 
+    // 머리글이 정렬 방향을 보이는 글리프다 (`table_config::sort_glyphs`). 0이면 기본 화살표(codicon `arrow-up`·`arrow-down`)다.
+    //  - 코드 포인트는 codicon 글꼴에서 찾는다. 꺾쇠(`chevron-up`·`chevron-down`)나 삼각형(`triangle-up`·`triangle-down`)처럼
+    //    디자인 체계의 모양을 고르는 자리다. 자리·크기·색은 그대로다.
+    struct table_sort_glyphs
+    {
+        char32_t ascending { 0 };
+        char32_t descending { 0 };
+
+        [[nodiscard]] bool operator==(const table_sort_glyphs&) const = default;
+    };
+
     // 표의 열 하나다 (table-design.md).
     // 폭·순서·정렬 표시는 전부 **앱 상태**다. 표는 그것을 그리고, 바꾸자는 메시지만 낸다.
     struct table_column
@@ -205,6 +216,8 @@ namespace luil {
         //  - 앞 열을 숨기거나 옮기는 앱이 이 수를 함께 맞춘다. 표는 끌어서 고정 집합을 바꾸지 않는다 —
         //    머리글 칸을 끌어 놓는 일은 같은 구역 안에서만 받는다.
         std::size_t frozen_columns { 0 };
+        // 정렬 방향을 보이는 글리프다. 비면(0) 지금의 화살표다 (`table_sort_glyph`).
+        table_sort_glyphs sort_glyphs {};
     };
 
     // 열 하나가 차지하는 가로 자리다 (논리 픽셀, 가로 스크롤 전).
@@ -226,6 +239,8 @@ namespace luil {
     [[nodiscard]] float table_column_padding(const table_column& column) noexcept;
     // 보조 기술이 읽는 그 열의 이름이다. `access_name`이 비면 `header`다.
     [[nodiscard]] const std::u8string& table_column_access_name(const table_column& column) noexcept;
+    // 그 정렬 방향에 머리글이 그리는 글리프다. `none`이면 0(그리지 않는다), 고른 값이 0이면 기본 화살표다.
+    [[nodiscard]] char32_t table_sort_glyph(const table_sort_glyphs& glyphs, sort_direction direction) noexcept;
     // 칸 글이 시작하는 x다 (물리 픽셀). `padding`도 물리 값이다.
     //  - 글(`text_width`)이 여백 안쪽에 들어가면 `align`대로 서고, 넘치면 정렬과 무관하게 시작(`cell_x + padding`)이다.
     [[nodiscard]] float table_cell_text_left(column_align align, float cell_x, float cell_width, float padding, float text_width) noexcept;
