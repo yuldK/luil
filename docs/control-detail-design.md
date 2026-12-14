@@ -63,10 +63,19 @@
 - 심각도 tone(`accent`·`success`·`warning`·`error`)에는 입히지 않는다 — 심각도 색은 테마가 정한다.
 - `std::function`이 아니라 함수 포인터다. `badge_config`는 literal 형이어서 `height_for`가 상수식이고, 이 성질을 지킨다. 캡처가 필요한 색은 팔레트 칸을 고르는 함수로 바꿔 쓴다.
 
+## 토스트의 가운데 자리, 단추 폭, 줄 수
+
+- `toast_corner::top_center`·`bottom_center`: 스택이 slot 가로 가운데에 선다. `margin`은 위·아래 가장자리에만 쓰고 `spacing`·`maximum_count`·쌓는 차례(첫 장이 모서리 쪽)는 네 모서리와 같다.
+- `toast_config::action_width`: 동작 단추 폭이다. 0·음수·NaN이면 `toast_action_width`(64)다. 배치와 글 폭 예약(단추 폭 + 16)이 같은 값을 쓴다. 라벨에 맞춘 폭은 `toast_element::action_width_for(context, label)`가 글자 단추의 맞춤 폭 식으로 잰다(64보다 작지 않다).
+- `toast_config::max_lines`: 1(기본)이면 지금처럼 높이 40의 한 줄이고 넘치는 글은 끝을 줄인다 — 그리는 길도 그대로라 raster가 같다. 2 이상이면 글 폭에서 줄을 바꾸고(넘치는 마지막 줄은 끝을 줄인다) 높이는 `max(40, 줄 높이 합 + 20)`이다(`toast_element::height_for`, `preferred_size`).
+  - 스택은 장마다 그 높이를 재서 쌓는다. 만료 흐림은 몸통 상자를 쓰므로 같은 높이다.
+  - 글리프·글 덩어리·동작 단추는 토스트의 세로 가운데에 선다.
+
 ## 확인
 
 - `tests/caption_glyph_segment_padding_tests.cpp`: 캡션 글리프가 접근 이름에 들지 않는지, 칸 여백이 맞춤 폭과 배치를 정하는지(0은 값, 음수·NaN은 기본).
 - `tests/code_face_tests.cpp`: 코드 칸이 host의 UI 측정기 대신 배치의 측정기로 누른 자리와 IME 구간을 재는지(UI 칸은 지금처럼), 넣은 측정기가 글꼴보다 앞서는지, 코드 label의 맞춤 폭.
 - `tests/code_face_native_tests.cpp`(Windows test 묶음): 배율 1·1.5·2에서 한글·영문·기호가 섞인 코드 label이 잰 폭에서 줄지 않고 3 좁으면 주는지(잰 폭 = 그린 폭), 코드 글꼴 폭이 고정폭인지, 코드 입력 칸의 누른 자리와 IME 구간이 코드 글꼴 폭인지.
 - `tests/small_control_tests.cpp`: 글자 단추의 글자 크기·아이콘 크기·여백·최소 폭·꼬리 글이 맞춤 폭에 들어가는지와 꼬리 글이 접근 이름에 없는지, 체크 상자 크기 12가 표시 폭과 그림을 정하는지, 모서리 0은 각지고 기본·큰 값은 둥근지, 칩의 앞 글리프·견본 폭이 켜고 끈 상태에서 같은지와 견본 자리, 범주 색이 중립 배지에만 입혀지는지.
+- `tests/toast_layout_tests.cpp`: 가운데 모서리 스택의 자리(배율 1·1.5, 최대 개수·margin·간격), 단추 폭 설정과 기본값·라벨 맞춤 폭, 줄 수에 따른 높이(기본 40, 줄 높이 배수 + 20, 단추 폭만큼 줄어든 글 폭), 높이가 다른 장을 쌓는 배치와 단추의 세로 가운데.
 - `tests/dialog_caption_glyph_tests.cpp`(Windows test 묶음, 글꼴을 싣는다): 배율 1·1.5·2에서 글리프가 14..30 칸의 세로 가운데에 서고, 제목이 24만큼 밀려 겹치지 않으며, 색이 팔레트 선택자의 색인지.
