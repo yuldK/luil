@@ -116,10 +116,7 @@ namespace luil {
         const float scale { context.scale > 0.0f ? context.scale : 1.0f };
         const rect_f box { bounds() };
         const float radius { context.metrics.row_corner_radius * scale };
-        SkPaint border { solid_paint(context.palette.group_border) };
-        border.setStyle(SkPaint::kStroke_Style);
-        border.setStrokeWidth(1.0f * scale);
-        context.canvas.drawRRect(SkRRect::MakeRectXY(SkRect::MakeXYWH(box.x, box.y, box.width, box.height), radius, radius), border);
+        draw_inset_border(context.canvas, box, radius, scale, context.palette.group_border);
         draw_children(context, interaction);
     }
     access_info group_element::accessibility() const
