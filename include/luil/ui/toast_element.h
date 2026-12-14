@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace luil {
@@ -34,6 +35,14 @@ namespace luil {
         // duration이 0이면 흐려지지 않고 계속 남는다 (앱이 직접 지울 때까지).
         std::chrono::steady_clock::time_point shown_at {};
         std::chrono::milliseconds duration { 0 };
+        // 동작 단추의 폭이다 (논리 픽셀). 0·음수·NaN이면 `toast_action_width`(64)다.
+        //  - 라벨 폭에 맞춘 값은 `toast_element::action_width_for`로 묻는다 ("실행 취소"처럼 긴 라벨).
+        //  - 배치와 글 폭 예약이 같은 값을 쓴다.
+        float action_width { 0.0f };
+        // 글의 최대 줄 수다. 1(기본)이면 지금처럼 높이 40의 한 줄이고 넘치는 글은 끝을 줄인다.
+        //  - 2 이상이면 글 폭에서 줄을 바꾸고 높이가 줄 수만큼 늘어난다 (위아래 여백 10). 넘치는 마지막 줄은 끝을 줄인다.
+        //  - 쌓는 배치(`toast_stack_element`)와 만료 흐림이 그 높이를 쓴다. 글리프와 동작 단추는 세로 가운데에 선다.
+        std::size_t max_lines { 1 };
     };
 
     // 토스트를 쌓을 모서리다.
@@ -43,6 +52,9 @@ namespace luil {
         top_right,
         bottom_left,
         bottom_right,
+        // slot 가로 가운데다. `margin`은 위·아래 가장자리에만 쓴다.
+        top_center,
+        bottom_center,
     };
 
     struct toast_stack_config
@@ -73,6 +85,11 @@ namespace luil {
     public:
         explicit toast_element(toast_config config);
 
+        // 라벨 `label`이 잘리지 않는 동작 단추 폭이다 (논리 픽셀). 글자 단추의 맞춤 폭과 같은 식이라 64보다 작지 않다.
+        [[nodiscard]] static float action_width_for(const measure_context& context, std::u8string_view label);
+        // 폭 `width`(논리 픽셀)에서 토스트 한 장의 높이다. `max_lines`가 1이면 늘 `toast_height`다.
+        [[nodiscard]] static float height_for(const toast_config& config, const measure_context& context, float width);
+
         // `now` 시점의 불투명도다 [0, 1].
         // duration이 0이면 항상 1이고, 남은 시간이 toast_fade 아래로 내려가면 비례해 줄어든다.
         // 시각만의 함수라 어느 frame에 그려도 같은 값이 나온다 (spinner와 같은 규칙).
@@ -82,6 +99,8 @@ namespace luil {
         void draw(draw_context& context, const interaction_snapshot& interaction) const override;
         [[nodiscard]] std::optional<std::chrono::steady_clock::time_point> next_update(const update_context& context, const interaction_snapshot& interaction) const override;
         [[nodiscard]] access_info accessibility() const override;
+        // 받은 폭 전체와 그 폭의 높이(`height_for`)다.
+        [[nodiscard]] std::optional<size_f> preferred_size(const measure_context& context, float available_width) const override;
 
     private:
         toast_config config_ {};
