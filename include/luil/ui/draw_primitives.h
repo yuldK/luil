@@ -19,6 +19,8 @@ class SkPaint;
 class SkTypeface;
 
 namespace luil {
+    enum class text_elide;
+
     // element 구현들이 공유하는 Skia 그리기 조각이다.
     // canvas 상태를 저장·복원하지 않으므로 호출자가 paint를 소유한다.
     [[nodiscard]] SkPaint solid_paint(ui_color color);
@@ -179,6 +181,10 @@ namespace luil {
     // 좁은 창에서 글자가 옆 UI를 침범하지 않게 하는 공통 경로다.
     // 반환값은 실제로 그린 폭이다.
     float draw_text_within(SkCanvas& canvas, std::u8string_view text, float x, float y, float max_width, const SkFont& font, const SkPaint& paint);
+    // 줄이는 쪽을 고른다 (`text_elide`: 끝·가운데·앞). 넘치지 않으면 그대로 그린다.
+    float draw_text_within(SkCanvas& canvas, std::u8string_view text, float x, float y, float max_width, const SkFont& font, const SkPaint& paint, text_elide elide);
+    // `max_width` 안에 들도록 `elide` 쪽을 줄인 글이다 (`elide_text`·`elide_text_middle`·`elide_text_start`).
+    [[nodiscard]] std::u8string elide_text_as(std::u8string_view text, float max_width, const SkFont& font, text_elide elide);
 
     // `area` 위쪽 경계에서 아래로 옅어지는 그림자다.
     // 스크롤된 내용이 상단 막대 아래로 지나간다는 것을 보여 준다.

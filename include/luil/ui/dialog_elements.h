@@ -1,6 +1,7 @@
 #pragma once
 
 #include "luil/ui/number_input.h"
+#include "luil/ui/text_block.h"
 #include "luil/ui/text_document.h"
 #include "luil/ui/text_input_state.h"
 #include "luil/ui/text_layout.h"
@@ -180,6 +181,9 @@ namespace luil {
         //  - 폭(`preferred_size`)에 들고(덩어리 뒤 간격 12), 아이콘과 글 덩어리는 그 왼쪽 자리 안에서 `content_align`을 따른다.
         //  - 접근 이름에 들지 않는다. 단축키를 읽히려면 앱이 단축키 속성으로 따로 싣는다.
         std::u8string trailing_text {};
+        // 글이 버튼보다 길 때 줄이는 쪽이다 (끝·가운데·앞). 경로를 단 버튼은 `start`로 파일 이름을 남긴다.
+        //  - 접근 이름은 언제나 온전한 글이다. link의 밑줄은 실제로 그린(줄인) 폭만큼이다.
+        text_elide elide { text_elide::end };
     };
 
     // 글자 버튼이 자기 상자를 어떻게 칠하는가.

@@ -40,6 +40,7 @@
 | `minimum_width` | 64 | 맞춤 폭의 최소. 0이면 내용 폭이 그대로 맞춤 폭이다. |
 | `content_align` | `center` | 아이콘+글 묶음을 여백 안의 남은 자리에서 가운데·앞·끝에 둔다. 목록처럼 늘린 단추에서 `start`. |
 | `trailing_text` | 없음 | 오른쪽 끝에 흐린 색(`secondary_foreground`)으로 그리는 꼬리 글(단축키·개수). 글과 12 떨어진다. |
+| `elide` | `end` | 글이 넘칠 때 줄이는 쪽(`text_elide`: 끝·가운데·앞). 경로를 단 단추는 `start`로 파일 이름을 남긴다. 접근 이름은 언제나 온전한 글이고, link 밑줄은 줄여 그린 폭만큼이다. 그리기는 `draw_text_within(..., elide)`·`elide_text_as`를 쓴다. |
 
 - 맞춤 폭은 `여백 + 아이콘 + 글 + (꼬리 글이 있으면 12 + 꼬리 글) + 여백`과 최소 폭 중 큰 값이다. 분할 단추의 주 부분도 같은 식(`text_button_preferred_width`)을 쓴다.
 - 꼬리 글은 접근 이름에 들지 않는다 — 읽는 이름은 `text`(또는 `access_name`)다. 단축키를 접근성 속성으로 알리는 일은 이 칸이 하지 않는다.

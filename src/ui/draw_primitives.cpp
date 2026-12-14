@@ -1,5 +1,6 @@
 #include "luil/ui/draw_primitives.h"
 #include "luil/text/grapheme.h"
+#include "luil/ui/text_block.h"
 #include "ui/font_synthesis.h"
 #include "ui/single_line_text.h"
 #include "ui/text_layout_skia.h"
@@ -511,7 +512,26 @@ namespace luil {
 
     float draw_text_within(SkCanvas& canvas, const std::u8string_view text, const float x, const float y, const float max_width, const SkFont& font, const SkPaint& paint)
     {
-        const std::u8string drawn { elide_text(text, max_width, font) };
+        return draw_text_within(canvas, text, x, y, max_width, font, paint, text_elide::end);
+    }
+
+    std::u8string elide_text_as(const std::u8string_view text, const float max_width, const SkFont& font, const text_elide elide)
+    {
+        switch (elide)
+        {
+        case text_elide::middle:
+            return elide_text_middle(text, max_width, font);
+        case text_elide::start:
+            return elide_text_start(text, max_width, font);
+        case text_elide::end:
+            break;
+        }
+        return elide_text(text, max_width, font);
+    }
+
+    float draw_text_within(SkCanvas& canvas, const std::u8string_view text, const float x, const float y, const float max_width, const SkFont& font, const SkPaint& paint, const text_elide elide)
+    {
+        const std::u8string drawn { elide_text_as(text, max_width, font, elide) };
         if (drawn.empty())
             return 0.0f;
         draw_text(canvas, drawn, x, y, font, paint);
