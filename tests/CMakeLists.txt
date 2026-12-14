@@ -130,6 +130,7 @@ add_executable(luil_core_tests
     tooltip_passthrough_tests.cpp
     menu_item_detail_tests.cpp
     menu_scroll_tests.cpp
+    menu_bar_detail_tests.cpp
     virtual_list_item_role_tests.cpp
     toast_element_tests.cpp
     touch_input_tests.cpp

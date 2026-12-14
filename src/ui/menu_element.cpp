@@ -147,7 +147,8 @@ namespace luil {
                     const float drawn { draw_text_within(context.canvas, text, text_left, baseline, text_width, font, foreground) };
                     // 밑줄은 메뉴 막대가 선 동안만 긋는다 (`menu_keys`). 그때만 수식 키 없는 글자가 항목을 고른다.
                     const std::optional<std::size_t> offset { access_key_underline(item_.label, item_.access_key) };
-                    if (interaction.menu_keys && offset.has_value() && *offset < text.size())
+                    //  - 메뉴가 정했으면 그 값이다 (`show_access_underline`, 막대를 연 방법).
+                    if (menu_->show_access_underline.value_or(interaction.menu_keys) && offset.has_value() && *offset < text.size())
                     {
                         const std::u8string_view view { text };
                         const float left { text_left + measure_text(view.substr(0, *offset), font) };
@@ -281,6 +282,22 @@ namespace luil {
     float menu_element::maximum_scroll_for(const menu_config& config) noexcept
     {
         return std::max(0.0f, content_height_for(config) - height_for(config));
+    }
+
+    std::optional<float> menu_element::item_top(const menu_config& config, const std::u8string_view key) noexcept
+    {
+        // `arrange`와 같은 차례로 센다. 흘린 양은 `arrange`처럼 다듬는다.
+        const float offset { std::isfinite(config.scroll_offset) ? std::clamp(config.scroll_offset, 0.0f, maximum_scroll_for(config)) : 0.0f };
+        float y { menu_padding };
+        for (const menu_item_config& item : config.items)
+        {
+            if (item.separator_above)
+                y += menu_separator_height;
+            if (item.key == key)
+                return y - offset;
+            y += menu_item_height_for(item);
+        }
+        return std::nullopt;
     }
 
     float menu_element::content_height_for(const menu_config& config) noexcept

@@ -36,6 +36,7 @@ namespace luil {
                 , current_ { config.state.current == item_.key }
                 , open_ { config.state.current == item_.key && config.state.open }
                 , keyboard_ { config.state.keyboard }
+                , inset_ { std::isfinite(config.item_inset) ? std::max(0.0f, config.item_inset) : 0.0f }
                 , set_state_ { config.set_state }
             {
                 set_enabled(config.enabled && item_.enabled);
@@ -76,7 +77,9 @@ namespace luil {
                 {
                     const text_button_state state { .enabled = true, .hovered = hovered, .pressed = pressed };
                     const float radius { context.metrics.control_corner_radius * scale };
-                    context.canvas.drawRRect(SkRRect::MakeRectXY(SkRect::MakeXYWH(box.x, box.y, box.width, box.height), radius, radius),
+                    // 위아래 여백(`item_inset`)만큼 바탕만 줄인다. 줄보다 크면 높이 0에서 멈춘다.
+                    const float inset { std::min(inset_ * scale, box.height / 2.0f) };
+                    context.canvas.drawRRect(SkRRect::MakeRectXY(SkRect::MakeXYWH(box.x, box.y + inset, box.width, box.height - 2.0f * inset), radius, radius),
                         solid_paint(text_button_background(text_button_fill::plain, state, context.palette)));
                 }
 
@@ -131,6 +134,7 @@ namespace luil {
             bool current_ { false };
             bool open_ { false };
             bool keyboard_ { false };
+            float inset_ { 0.0f };
             std::function<input_action(const menu_bar_state&)> set_state_ {};
         };
 
