@@ -501,8 +501,9 @@ namespace luil {
 
         // 그 항목을 골랐는가 (`selected`, `selection`·`selection_view`). 비활성·제목 줄은 아니다.
         [[nodiscard]] bool chosen(const virtual_list_item& item) const;
-        // 고른 항목 수의 상한이다. 0이면 고른 것이 없다.
-        [[nodiscard]] std::size_t chosen_count() const noexcept;
+        [[nodiscard]] bool in_multiple_selection(const std::u8string& key) const;
+        // 단일 키와 다중 선택의 합집합 크기다. 모델에서 사라진 키가 섞이면 상한이다.
+        [[nodiscard]] std::size_t chosen_count() const;
 
         virtual_list_config config_ {};
         // `selection` vector의 찾기 표다 (`selection_view`가 없을 때). element마다 한 번 짓는다.

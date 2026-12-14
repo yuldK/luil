@@ -461,3 +461,41 @@ TEST_CASE("The Ctrl pick fallback preserves assistive origin and focus", "[ui][a
     check_pick(u8"b", luil::access_command::add_to_selection);
     check_pick(u8"a", luil::access_command::remove_from_selection);
 }
+
+TEST_CASE("An overlapping visible selection avoids a full model scan", "[ui][accessibility][multi-select][large-selection]")
+{
+    luil::virtual_list_config config {};
+    config.owner = u8"files";
+    config.row_height = 20.0f;
+    auto model { std::make_shared<std::vector<luil::virtual_list_item>>() };
+    model->reserve(100000u);
+    for (int index = 0; index < 100000; ++index)
+    {
+        const auto digits { std::to_string(index) };
+        const std::u8string key { digits.begin(), digits.end() };
+        model->push_back({ key, key });
+    }
+    config.shared_items = model;
+    config.multiple_selection = true;
+    std::size_t calls { 0u };
+    config.selection_view = luil::virtual_list_selection_view {
+        [&calls](const std::u8string& key) {
+            ++calls;
+            return key == u8"0";
+        }
+        , 1u
+    };
+    const auto read = [&config, &calls](const std::u8string& selected) {
+        calls = 0u;
+        config.selected = selected;
+        const auto tree { luil::make_arranged_tree(std::make_unique<luil::virtual_list_element>(config), { 0.0f, 0.0f, 200.0f, 400.0f }, 1.0f) };
+        REQUIRE(tree.root() != nullptr);
+        CHECK(calls < 300u);
+        return luil::access_selected_items(*tree.root()).size();
+    };
+    CHECK(read(u8"0") == 1u);
+    CHECK(read(u8"gone") == 1u);
+    // 겹치지 않는 단일 키는 실제로 창 밖에 있어도 함께 읽힌다.
+    config.cursor = u8"0";
+    CHECK(read(u8"60") == 2u);
+}

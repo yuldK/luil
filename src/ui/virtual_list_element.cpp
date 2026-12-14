@@ -1321,19 +1321,36 @@ namespace luil {
             return false;
         if (config_.selected.empty() == false && item.key == config_.selected)
             return true;
+        return in_multiple_selection(item.key);
+    }
+
+    bool virtual_list_element::in_multiple_selection(const std::u8string& key) const
+    {
         if (config_.multiple_selection == false)
             return false;
         if (config_.selection_view.has_value())
-            return config_.selection_view->count > 0u && config_.selection_view->contains != nullptr && config_.selection_view->contains(item.key);
-        return selection_keys_.contains(item.key);
+            return config_.selection_view->count > 0u && config_.selection_view->contains != nullptr && config_.selection_view->contains(key);
+        return selection_keys_.contains(key);
     }
 
-    std::size_t virtual_list_element::chosen_count() const noexcept
+    std::size_t virtual_list_element::chosen_count() const
     {
-        std::size_t count { config_.selected.empty() ? 0u : 1u };
-        if (config_.multiple_selection)
-            count += config_.selection_view.has_value() ? config_.selection_view->count : selection_keys_.size();
-        return count;
+        std::size_t count { selection_keys_.size() };
+        if (config_.multiple_selection && config_.selection_view.has_value() && config_.selection_view->contains != nullptr)
+            count = config_.selection_view->count;
+
+        // 커서를 찾을 때 이미 확인한 누락·비활성 키를 창 밖에서 또 찾지 않는다.
+        if (config_.selected.empty())
+            return count;
+        if (config_.cursor.empty() || config_.cursor == config_.selected)
+        {
+            if (cursor_.has_value() == false || model()[*cursor_].key != config_.selected || selectable(model()[*cursor_]) == false)
+                return count;
+        }
+        // 고름 판정과 같은 합집합이다. 겹친 키를 또 세면 없는 행 하나를 찾느라 끝까지 훑는다.
+        if (count >= model().size() || in_multiple_selection(config_.selected))
+            return count;
+        return count + 1u;
     }
 
     virtual_list_selection_view virtual_list_selection_of(std::shared_ptr<const std::unordered_set<std::u8string>> keys)
