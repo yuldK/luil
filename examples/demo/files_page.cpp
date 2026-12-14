@@ -417,6 +417,8 @@ namespace demo {
             const luil::file_clipboard_content& content { read->content };
             if (content.supported == false)
                 clipboard_text_ = u8"이 플랫폼은 파일 클립보드를 다루지 않는다";
+            else if (content.incomplete)
+                clipboard_text_ = u8"파일 목록을 모두 읽지 못해 붙여넣기를 중단했다";
             else if (content.paths.empty())
                 clipboard_text_ = u8"붙일 파일이 없다";
             else
@@ -427,7 +429,7 @@ namespace demo {
             }
             // 잘라 온 것을 옮겼으면 클립보드를 비울 차례다. 읽은 번호를 들고 있다가 그 번호일 때만 비운다.
             pasted_sequence_.reset();
-            if (content.intent == luil::file_clipboard_intent::cut && content.paths.empty() == false)
+            if (content.incomplete == false && content.intent == luil::file_clipboard_intent::cut && content.paths.empty() == false)
                 pasted_sequence_ = content.sequence;
             return true;
         }
