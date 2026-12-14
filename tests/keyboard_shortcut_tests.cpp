@@ -158,8 +158,8 @@ TEST_CASE("Every named key survives a label and parse round trip", "[shortcut]")
         if (luil::shortcut_label(key_chord { code }).empty() == false)
             keys.push_back(code);
     }
-    // 영문자 26 · 숫자 10 · F 키 12 · 탐색·편집 15 · 구두점 11 · 키패드 15다.
-    REQUIRE(keys.size() == 89u);
+    // 영문자 26 · 숫자 10 · F 키 12 · 탐색·편집 15 · 구두점 11 · 키패드 15 · 메뉴 키 1이다.
+    REQUIRE(keys.size() == 90u);
     for (const key_code code : keys)
         for (int modifiers { 0 }; modifiers < 8; ++modifiers)
         {

@@ -80,6 +80,15 @@ namespace luil {
         set_bounds(context.slot);
     }
 
+    access_info button_element::accessibility() const
+    {
+        access_info info { ui_element::accessibility() };
+        // 켜고 끄는 단추는 이름이 있는 단추일 때만 상태를 싣는다 — 이름 없는 단추는 구조로 접힌다 (기본 규약).
+        if (config_.toggle && info.role == access_role::button)
+            info.checked = config_.active;
+        return info;
+    }
+
     void button_element::draw(draw_context& context, const interaction_snapshot& interaction) const
     {
         const float scale { context.scale > 0.0f ? context.scale : 1.0f };

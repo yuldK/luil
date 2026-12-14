@@ -38,6 +38,10 @@ Element는 `access_actions(request)`를 override하고 일반 입력과 같은 c
 
 상태를 공개하는 것만으로 쓰기가 허용되지는 않는다. Progress bar는 range를 공개하면서 set-value 동작을 반환하지 않아 읽기 전용일 수 있다. Dropdown은 일반 toggle click과 별도로 절대 open/close 동작을 제공해야 신뢰할 수 있는 Expand와 Collapse를 공개할 수 있다.
 
+글 없는 아이콘 토글(`button_config::toggle`)은 `active`를 `checked`로 싣는다. 글자 토글(`check_style::toggle_button`)과 같이 Toggle 패턴으로 읽히고 Invoke는 내걸지 않으며, Toggle은 단추의 클릭 액션이다. `toggle`이 거짓이면 `active`는 모양뿐이다.
+
+컨텍스트 메뉴는 보조 기술(`ShowContextMenu`)·Shift+F10·메뉴 키(`key_code::context_menu`, Win32 `VK_APPS`)가 같은 액션을 연다 — 요소의 `right_click`이다. 접근 명령은 그 요소 자신의 액션을 묻고, 키는 초점부터 바깥으로 올라가 가장 가까운 메뉴 임자를 찾는다. 클릭(`left_click`)으로 대신하지 않는다.
+
 Radio button과 list 또는 tab item은 toggle이 아니라 selection 의미를 사용한다. 이를 포함하는 list, tab list, radio group은 Selection을 제공한다. 기본은 단일 선택이다. `CanSelectMultiple`은 false이고, 선택 항목 제거와 현재 선택을 대체하지 않는 항목 추가는 유효하지 않다.
 
 ### 다중 선택
@@ -62,6 +66,7 @@ Provider는 element의 현재 semantic 정보가 지원하는 pattern만 공개�
 | --- | --- | --- |
 | Invoke | invoke 계획이 있는 상태 없는 button, link, menu item | `invoke` |
 | Toggle | `checked`가 있음 | `toggle` |
+| (`IRawElementProviderSimple2::ShowContextMenu`) | 모든 요소 | `show_context_menu` — 요소의 `right_click`, 없으면 `UIA_E_INVALIDOPERATION` |
 | SelectionItem | `selected`가 있음 | `select` |
 | Selection | role이 list, tab list, radio group | 선택된 child 조회 |
 | ExpandCollapse | `expanded`가 있음 | `expand` / `collapse` |

@@ -3687,9 +3687,9 @@ namespace luil {
         if (open_bar != nullptr)
             return open_bar->handle_key(event, false).value_or(std::vector<input_action> {});
 
-        // 키보드의 컨텍스트 메뉴도 오른쪽 클릭과 같은 액션을 실행한다.
+        // 키보드의 컨텍스트 메뉴(Shift+F10·메뉴 키)도 오른쪽 클릭과 같은 액션을 실행한다.
         // 초점이 자식 단추에 있어도 가장 가까운 메뉴 임자를 찾는다.
-        if (event.key == key_code::f10 && event.shift && event.shortcut_modifier_down() == false)
+        if (((event.key == key_code::f10 && event.shift) || event.key == key_code::context_menu) && event.shortcut_modifier_down() == false)
         {
             const ui_tree* const focused_tree { surface_tree(snapshot_.focused_surface) };
             if (focused_tree != nullptr)
