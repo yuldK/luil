@@ -606,7 +606,7 @@ namespace luil {
         draw_tooltip(context, interaction);
     }
 
-    void ui_tree::index_element(const ui_element& element, const ui_element* const scroll_container, const ui_element* access_parent, const bool visible_path)
+    void ui_tree::index_element(const ui_element& element, const ui_element* const scroll_container, const ui_element* access_parent, const bool visible_path, const bool in_leaf)
     {
         index_.push_back(&element);
         kinds_[static_cast<std::uint32_t>(element.id().kind)].push_back(element.id());
@@ -635,7 +635,8 @@ namespace luil {
             if (element.hover_region() != nullptr)
                 hover_regions_.push_back(&element);
             std::size_t position { no_access_position };
-            if (element.accessibility().role != access_role::none && owns_id)
+            //  - 잎(`access_leaf`) 아래는 줄에 서지 않는다. 보이는 경로의 색인(`visibly_contains`)에는 남는다.
+            if (in_leaf == false && element.accessibility().role != access_role::none && owns_id)
             {
                 std::vector<const ui_element*>& siblings { access_parent != nullptr ? access_children_[access_parent] : access_top_ };
                 position = siblings.size();
@@ -649,7 +650,7 @@ namespace luil {
         const scroll_source* const source { element.scroll() };
         const ui_element* const next_scroll_container { source != nullptr && source->scroll != nullptr ? &element : scroll_container };
         for (const std::unique_ptr<ui_element>& child : element.children())
-            index_element(*child, next_scroll_container, next_access_parent, visible_path && child->visible());
+            index_element(*child, next_scroll_container, next_access_parent, visible_path && child->visible(), in_leaf || element.access_leaf());
     }
 
     namespace {

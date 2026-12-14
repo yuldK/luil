@@ -22,10 +22,11 @@ namespace luil {
             {
                 if (child->visible() == false)
                     continue;
-                // 구조는 접히고 그 자식이 이 자리로 승격된다.
+                // 구조는 접히고 그 자식이 이 자리로 승격된다. 잎(`access_leaf`)인 구조는 가지째 빠진다.
                 if (child->accessibility().role == access_role::none)
                 {
-                    collect_access_children(*child, children);
+                    if (child->access_leaf() == false)
+                        collect_access_children(*child, children);
                     continue;
                 }
                 children.push_back(child.get());
@@ -46,7 +47,8 @@ namespace luil {
                 return std::nullopt;
 
             // 뒤에 추가된 자식이 위에 그려지므로 역순으로 검사한다.
-            const std::span<const std::unique_ptr<ui_element>> children { element.children() };
+            // 잎(`access_leaf`)은 안을 보지 않는다 — 그 안의 어느 점이든 이 요소의 자리다.
+            const std::span<const std::unique_ptr<ui_element>> children { element.access_leaf() ? std::span<const std::unique_ptr<ui_element>> {} : element.children() };
             for (std::size_t index = children.size(); index > 0; --index)
             {
                 if (const std::optional<const ui_element*> found { find_access_at(*children[index - 1], x, y) }; found.has_value())
@@ -136,7 +138,8 @@ namespace luil {
     std::vector<const ui_element*> access_children(const ui_element& element)
     {
         std::vector<const ui_element*> children {};
-        collect_access_children(element, children);
+        if (element.access_leaf() == false)
+            collect_access_children(element, children);
         return children;
     }
 
@@ -186,6 +189,16 @@ namespace luil {
             }
         }
         return false;
+    }
+
+    ui_element_id access_focus_target(const ui_tree& tree, const ui_element_id& id)
+    {
+        // 바깥 잎이 이긴다 — 잎 안의 잎도 보조 기술에는 바깥 잎 하나다. 길은 자신이 맨 앞, root가 맨 뒤다.
+        const std::vector<const ui_element*> path { tree.ancestry_of(id) };
+        for (auto element { path.rbegin() }; element != path.rend(); ++element)
+            if ((*element)->access_leaf())
+                return (*element)->id();
+        return id;
     }
 
     const ui_element* access_parent(const ui_tree& tree, const ui_element_id& id)
