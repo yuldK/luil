@@ -4057,14 +4057,33 @@ namespace luil {
         //  - 반복된 Space는 그대로 글 칸으로 간다 — 공백을 이어 치는 것은 실행이 아니다.
         if (event.repeat && event.key == key_code::enter)
             return std::vector<input_action> {};
+        // 키보드로 연 메뉴의 첫 강조도, 휠로 흘려 보낸 강조도 화면 밖에 남을 수 있다.
+        // 명령과 하위 메뉴 모두 먼저 그 자리를 보여 주고, 보이는 tree에서 다시 눌러야 실행한다.
+        const ui_element* activation { nullptr };
+        if ((event.key == key_code::enter || event.key == key_code::arrow_right) && event.shortcut_modifier_down() == false)
+        {
+            if (snapshot_.menu_highlight != ui_element_id {})
+                activation = tree.find(snapshot_.menu_highlight);
+            if (activation == nullptr && event.key == key_code::enter && menu != nullptr && menu->config().default_key.empty() == false)
+                activation = tree.find({ kinds.item, menu->config().default_key });
+            if (activation != nullptr && (event.key == key_code::enter || (menu != nullptr && menu->has_submenu(activation->id().owner))))
+            {
+                if (activation->enabled() == false || tree.visibly_contains(activation->id()) == false)
+                    return std::vector<input_action> {};
+                if (tree.visible_bounds(*activation).has_value() == false)
+                    return route_reveal(tree, activation->id());
+            }
+        }
         if (menu != nullptr && event.shortcut_modifier_down() == false)
         {
-            if (event.key == key_code::arrow_right || event.key == key_code::enter)
-                if (auto opened { menu->open_submenu(snapshot_.menu_highlight.owner) }; opened.has_value())
+            if (activation != nullptr)
+            {
+                if (auto opened { menu->open_submenu(activation->id().owner) }; opened.has_value())
                 {
                     submenu_opened_by_key_ = true;
                     return opened;
                 }
+            }
             if ((event.key == key_code::arrow_left || event.key == key_code::escape) && menu->config().depth > 0)
             {
                 snapshot_.menu_highlight = { kinds.item, menu->config().anchor_key };
@@ -4130,14 +4149,10 @@ namespace luil {
             // Ctrl·Alt가 눌린 Enter는 앱 단축키다 — 실행 키가 되는 것은 Shift뿐이다 (Space·Enter 실행과 같은 규약).
             if (event.shortcut_modifier_down())
                 return std::nullopt;
-            const ui_element* item { snapshot_.menu_highlight == ui_element_id {} ? nullptr : tree.find(snapshot_.menu_highlight) };
-            // 강조가 없거나 강조한 항목이 사라졌으면(질의가 바뀌었다) 메뉴가 정한 기본 항목이다 (명령 팔레트의 첫 결과).
-            if (item == nullptr && menu != nullptr && menu->config().default_key.empty() == false)
-                item = tree.find({ kinds.item, menu->config().default_key });
-            if (item == nullptr || item->enabled() == false)
+            if (activation == nullptr)
                 return std::vector<input_action> {};
-            const rect_f box { item->bounds() };
-            return run_trigger(*item, ui_trigger::left_click, box.x + box.width / 2.0f, box.y + box.height / 2.0f, modifiers_of(event), action_origin::keyboard_enter);
+            const rect_f box { activation->bounds() };
+            return run_trigger(*activation, ui_trigger::left_click, box.x + box.width / 2.0f, box.y + box.height / 2.0f, modifiers_of(event), action_origin::keyboard_enter);
         }
         case key_code::escape:
             return policy_ != nullptr ? policy_->close_menu() : std::vector<input_action> {};
@@ -4176,16 +4191,20 @@ namespace luil {
 
         // 하나면 고른다. 하위 메뉴가 있으면 키보드로 연 것처럼 열고(첫 항목 강조), 없으면 클릭과 같은 길로 실행한다.
         const ui_element_id& id { matches.front() };
+        const ui_element* const item { host.tree->find(id) };
+        if (item == nullptr || item->enabled() == false || host.tree->visibly_contains(id) == false)
+            return std::vector<input_action> {};
+        // 강조를 옮기면 호출자가 스크롤한다. 같은 강조를 다시 가리킨 때만 직접 보낸다.
+        const bool same { snapshot_.menu_highlight == id };
         snapshot_.menu_highlight = id;
         snapshot_.menu_surface = host.surface;
+        if (host.tree->visible_bounds(*item).has_value() == false)
+            return same ? route_reveal(*host.tree, id) : std::vector<input_action> {};
         if (std::optional<std::vector<input_action>> opened { menu->open_submenu(id.owner) }; opened.has_value())
         {
             submenu_opened_by_key_ = true;
             return opened;
         }
-        const ui_element* const item { host.tree->find(id) };
-        if (item == nullptr || item->enabled() == false)
-            return std::vector<input_action> {};
         const rect_f box { item->bounds() };
         return run_trigger(*item, ui_trigger::left_click, box.x + box.width / 2.0f, box.y + box.height / 2.0f, modifiers_of(event), action_origin::keyboard);
     }

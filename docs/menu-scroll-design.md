@@ -36,6 +36,8 @@ menu.scroll_to_percent = [](float percent) { return luil::make_app_action(scroll
 
 ↑↓·접근 키가 강조를 이 메뉴 안에서 옮기면 controller가 그 항목을 창 안으로 들이는 `scroll` 메시지를 함께 낸다 (`route_reveal`, [focus-reveal-design.md](focus-reveal-design.md)). 창은 둘레 여백 안이라 첫 항목을 들이면 흘린 양이 꼭 0이고 마지막 항목을 들이면 끝이다. 이미 보이는 항목이면 메시지가 없다. 흐르지 않는 메뉴는 지금처럼 빈 답이다. 포인터 hover는 보이는 항목 위에서만 일어나므로 따라가지 않는다.
 
+휠로 강조를 창 밖까지 흘리거나 키보드로 연 메뉴의 첫 활성 항목이 창 밖에 있으면, 처음 누른 Enter나 하위 메뉴 열기 키는 항목을 보이게 하는 메시지만 낸다. 기본 항목과 접근 키도 같다. 앱이 새 배치를 게시해 항목이 보인 뒤 다시 눌러야 명령을 실행한다. 스크롤을 처리할 수 없어 항목이 계속 가려져 있으면 실행하지 않는다.
+
 ## popup을 화면 안에 놓기
 
 `menu_popup_config::fit_to_limit`이 참이고 `below`(닫힌 필드·막대 항목 아래 놓기)가 있으면 `make_menu_popup`이 상한을 스스로 정한다.
