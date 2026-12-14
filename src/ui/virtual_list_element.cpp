@@ -1111,6 +1111,8 @@ namespace luil {
                 // 보조 기술이 시킨 것이라 좌표는 없다.
                 ui_action_context context { row_id };
                 context.control = true;
+                context.origin = action_origin::assistive_technology;
+                context.focused = request.focused;
                 return std::vector<input_action> { pick(key, context) };
             });
         // 기본 행의 글은 행이 **직접** 그린다.
