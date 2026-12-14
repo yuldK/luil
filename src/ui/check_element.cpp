@@ -27,6 +27,58 @@ namespace luil {
         constexpr float chip_mark { 12.0f };
         constexpr float chip_mark_gap { 6.0f };
         constexpr float chip_trailing { 12.0f };
+        // 칩의 글 앞 글리프·색 견본의 크기와 그 뒤 간격이다 (논리 픽셀).
+        constexpr float chip_glyph_size { 14.0f };
+        constexpr float chip_swatch_size { 8.0f };
+        constexpr float chip_lead_gap { 6.0f };
+
+        // 칩 글 앞의 글리프·색 견본이 차지하는 폭이다 (논리 픽셀, 뒤 간격 포함). 없으면 0이다.
+        [[nodiscard]] float chip_lead_width(const check_config& config) noexcept
+        {
+            float width { 0.0f };
+            if (config.chip_swatch != nullptr)
+                width += chip_swatch_size + chip_lead_gap;
+            if (config.chip_glyph != 0)
+                width += chip_glyph_size + chip_lead_gap;
+            return width;
+        }
+
+        // 체크박스·라디오 표시의 한 변이다 (논리 픽셀).
+        [[nodiscard]] float box_size_of(const check_config& config) noexcept
+        {
+            return std::isfinite(config.box_size) && config.box_size > 0.0f ? config.box_size : check_box_size;
+        }
+
+        // 칩 글 앞의 색 견본·글리프를 `left`부터 그리고 글이 설 자리를 답한다 (물리 픽셀).
+        [[nodiscard]] float draw_chip_lead(draw_context& context, const check_config& config, const rect_f& box, float left, const SkPaint& foreground)
+        {
+            const float scale { context.scale > 0.0f ? context.scale : 1.0f };
+            if (config.chip_swatch != nullptr)
+            {
+                const float radius { chip_swatch_size * scale / 2.0f };
+                const float center_x { left + radius };
+                const float center_y { box.y + box.height / 2.0f };
+                SkPaint fill { solid_paint(config.chip_swatch(context.palette)) };
+                fill.setAntiAlias(true);
+                context.canvas.drawCircle(center_x, center_y, radius, fill);
+                SkPaint edge { solid_paint(context.palette.group_border) };
+                edge.setStyle(SkPaint::kStroke_Style);
+                edge.setStrokeWidth(scale);
+                edge.setAntiAlias(true);
+                context.canvas.drawCircle(center_x, center_y, std::max(0.0f, radius - scale / 2.0f), edge);
+                left += (chip_swatch_size + chip_lead_gap) * scale;
+            }
+            if (config.chip_glyph != 0)
+            {
+                if (context.codicon_typeface != nullptr)
+                {
+                    const SkFont glyph_font { sk_ref_sp(context.codicon_typeface), chip_glyph_size * scale };
+                    draw_centered_glyph(context.canvas, config.chip_glyph, { left, box.y, chip_glyph_size * scale, box.height }, glyph_font, foreground);
+                }
+                left += (chip_glyph_size + chip_lead_gap) * scale;
+            }
+            return left;
+        }
 
         [[nodiscard]] bool button_like(const check_style style) noexcept
         {
@@ -69,19 +121,22 @@ namespace luil {
             const SkFont font { make_text_font(context, { .size = context.metrics.body_font_size, .weight = context.metrics.font_weights.body_text }) };
             const float baseline { box.y + centered_text_baseline(font, box.height) };
             const float content_left { box.x + (chip_leading + chip_mark + chip_mark_gap) * scale };
-            const float content_width { std::max(0.0f, box.x + box.width - chip_trailing * scale - content_left) };
+            const float right { box.x + box.width - chip_trailing * scale };
             if (config.checked)
             {
                 const SkFont glyph_font { sk_ref_sp(context.codicon_typeface), chip_mark * scale };
                 draw_centered_glyph(context.canvas, codicons::icon_check, { box.x + chip_leading * scale, box.y, chip_mark * scale, box.height }, glyph_font, foreground);
-                static_cast<void>(draw_text_within(context.canvas, config.label, content_left, baseline, content_width, font, foreground));
+                const float text_left { draw_chip_lead(context, config, box, content_left, foreground) };
+                static_cast<void>(draw_text_within(context.canvas, config.label, text_left, baseline, std::max(0.0f, right - text_left), font, foreground));
                 return;
             }
-            // 꺼진 칩은 체크 자리까지 합친 안쪽 폭의 가운데에 글을 둔다.
+            // 꺼진 칩은 체크 자리까지 합친 안쪽 폭의 가운데에 앞 요소와 글을 함께 둔다.
             const float inner_left { box.x + chip_leading * scale };
             const float inner_width { std::max(0.0f, box.width - (chip_leading + chip_trailing) * scale) };
-            const float text_width { std::min(measure_text(config.label, font), inner_width) };
-            static_cast<void>(draw_text_within(context.canvas, config.label, inner_left + (inner_width - text_width) / 2.0f, baseline, inner_width, font, foreground));
+            const float lead { chip_lead_width(config) * scale };
+            const float group { std::min(lead + measure_text(config.label, font), inner_width) };
+            const float text_left { draw_chip_lead(context, config, box, inner_left + (inner_width - group) / 2.0f, foreground) };
+            static_cast<void>(draw_text_within(context.canvas, config.label, text_left, baseline, std::max(0.0f, right - text_left), font, foreground));
         }
     }
 
@@ -119,7 +174,7 @@ namespace luil {
     {
         if (button_like(config.style))
             return 0.0f;
-        return config.style == check_style::toggle_switch ? check_switch_width : check_box_size;
+        return config.style == check_style::toggle_switch ? check_switch_width : box_size_of(config);
     }
 
     void check_element::arrange(const arrange_context& context)
@@ -132,7 +187,7 @@ namespace luil {
     {
         const rect_f box { bounds() };
         const float width { indicator_width_for(config_) * scale };
-        const float height { (config_.style == check_style::toggle_switch ? check_switch_height : check_box_size) * scale };
+        const float height { (config_.style == check_style::toggle_switch ? check_switch_height : box_size_of(config_)) * scale };
         return { box.x + check_inset * scale, box.y + (box.height - height) / 2.0f, width, height };
     }
 
@@ -186,7 +241,9 @@ namespace luil {
             break;
         case check_style::checkbox: {
             const SkRect shape { SkRect::MakeXYWH(mark.x, mark.y, mark.width, mark.height) };
-            const float radius { context.metrics.control_corner_radius * scale };
+            // 상자별 모서리가 테마 값보다 앞선다. 한 변의 절반을 넘지 않는다.
+            const float chosen { std::isfinite(config_.corner_radius) && config_.corner_radius >= 0.0f ? config_.corner_radius : context.metrics.control_corner_radius };
+            const float radius { std::min(chosen * scale, mark.width / 2.0f) };
             if (mixed)
             {
                 // 채운 네모 위의 가운데 줄이다. 켜짐과 같은 채움이라 "무언가 켜져 있다"가 보이고, 표시가 달라
@@ -311,7 +368,7 @@ namespace luil {
         {
             // 켬/끔과 무관하게 체크 자리를 넣어 잰다 — 그리기의 자리와 같다.
             const float text { std::ceil(context.text_width(config_.label, context.style_metrics().body_font_size, { context.style_metrics().font_weights.body_text })) };
-            return size_f { chip_leading + chip_mark + chip_mark_gap + text + chip_trailing, height_for(config_) };
+            return size_f { chip_leading + chip_mark + chip_mark_gap + chip_lead_width(config_) + text + chip_trailing, height_for(config_) };
         }
         // 그리기의 자리와 같다 — 안쪽 여백, 표시 부분, 간격과 글, 오른쪽 안쪽 여백이다.
         float width { check_inset + indicator_width_for(config_) + check_inset };

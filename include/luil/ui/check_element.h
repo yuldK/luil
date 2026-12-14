@@ -2,6 +2,7 @@
 
 #include "luil/ui/ui_element.h"
 
+#include <functional>
 #include <span>
 #include <string>
 
@@ -46,6 +47,20 @@ namespace luil {
         // 바꿀 수 없는 자리에 바꾸는 시늉을 두지 않는다.
         ui_action toggle {};
         std::u8string tooltip {};
+        // 체크박스·라디오 표시의 한 변이다 (논리 픽셀). 0이면 `check_box_size`(14)다.
+        //  - 밀집한 목록·표(행 24 이하)에서 조금 작게 쓴다. 체크 표시·일부 상태 줄·라디오 점은 비율대로 준다.
+        //  - `indicator_width_for`·`preferred_size`·그리기가 같은 값을 쓴다.
+        float box_size { 0.0f };
+        // 체크박스 모서리다 (논리 픽셀). 음수면 테마의 `control_corner_radius`다. 0은 각진 상자이고, 큰 값은 한 변의
+        // 절반을 넘지 않게 다듬는다.
+        float corner_radius { -1.0f };
+        // 토글 칩의 글 앞 글리프다 (codicon, 0이면 없다). 켜면 서는 체크 표시는 그대로다.
+        //  - 칩의 폭(`preferred_size`)에 들고 켬/끔과 무관하게 같다.
+        char32_t chip_glyph { 0 };
+        // 토글 칩의 글 앞 색 견본(작은 점)의 색이다. 비면 없다. 범주 색을 보이는 거르기 칩에 쓴다.
+        //  - 색만으로 뜻을 말하지 않는다 — 글은 그대로 필요하다. 고대비가 색을 접어도 칩의 테와 글이 남는다.
+        //  - 점은 1px 테(`group_border`)를 둘러 바탕과 같은 색이어도 보인다.
+        std::function<ui_color(const ui_color_palette& palette)> chip_swatch {};
     };
 
     // 체크 하나의 세 상태다.

@@ -29,6 +29,7 @@ add_executable(luil_core_tests
     theme_picker_tests.cpp
     caption_glyph_segment_padding_tests.cpp
     code_face_tests.cpp
+    small_control_tests.cpp
     choice_group_element_tests.cpp
     clipboard_image_tests.cpp
     color_picker_element_tests.cpp

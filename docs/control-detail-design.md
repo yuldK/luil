@@ -28,9 +28,45 @@
 
 `tab_bar_config::width_mode = fit_content`와 `badge_placement = after_label`이다. 규칙은 [탭 막대 스타일](tab-bar-style-design.md#내용-맞춤-폭과-배지-자리)에 있다.
 
+## 글자 단추의 치수와 꼬리 글
+
+`text_button_config`의 끝에 붙은 칸이다. 비우면(0·음수·NaN) 지금 모양이다.
+
+| 칸 | 기본 | 뜻 |
+| --- | --- | --- |
+| `font_size` | 12 | 글자 크기. 메뉴 단추·밀도 높은 도구 막대에서 줄인다. |
+| `glyph_size` | 14 | 아이콘 크기. 아이콘 폭은 이 값 + 간격 6이다(`icon_width_for`). |
+| `padding` | 12 | 좌우 안쪽 여백. 0은 값이다. |
+| `minimum_width` | 64 | 맞춤 폭의 최소. 0이면 내용 폭이 그대로 맞춤 폭이다. |
+| `content_align` | `center` | 아이콘+글 묶음을 여백 안의 남은 자리에서 가운데·앞·끝에 둔다. 목록처럼 늘린 단추에서 `start`. |
+| `trailing_text` | 없음 | 오른쪽 끝에 흐린 색(`secondary_foreground`)으로 그리는 꼬리 글(단축키·개수). 글과 12 떨어진다. |
+
+- 맞춤 폭은 `여백 + 아이콘 + 글 + (꼬리 글이 있으면 12 + 꼬리 글) + 여백`과 최소 폭 중 큰 값이다. 분할 단추의 주 부분도 같은 식(`text_button_preferred_width`)을 쓴다.
+- 꼬리 글은 접근 이름에 들지 않는다 — 읽는 이름은 `text`(또는 `access_name`)다. 단축키를 접근성 속성으로 알리는 일은 이 칸이 하지 않는다.
+- 꼬리 글이 늘 오른쪽 끝을 차지하므로 `content_align`은 꼬리 글을 뺀 자리 안에서 정렬한다.
+
+## 체크 상자의 크기와 모서리
+
+- `check_config::box_size`는 체크 상자와 라디오 표시의 한 변이다. 0이면 `check_box_size`(14)다. 표시 폭(`indicator_width_for`)·맞춤 폭·누를 자리가 같은 값을 쓰고, 체크 표시와 라디오 점은 그 크기에 비례해 그린다.
+- `check_config::corner_radius`는 체크 상자 모서리 반지름이다. 음수면 테마의 `control_corner_radius`(3)다. 0은 각진 상자이고, 한 변의 절반보다 크면 절반으로 다듬어 상자 밖으로 나가지 않는다. 라디오는 늘 원이라 쓰지 않는다.
+
+## 토글 칩의 앞 글리프와 색 견본
+
+- `check_config::chip_glyph`(codicon)와 `chip_swatch`(팔레트 선택자)는 토글 칩의 체크 자리 뒤, 글 앞에 선다. 견본은 8 원 + 간격 6, 글리프는 14 + 간격 6이다. 둘 다 있으면 견본, 글리프 차례다.
+- 맞춤 폭은 켠 칩과 끈 칩이 같다 — 켜고 끌 때 칩 줄이 흔들리지 않는다. 끈 칩은 앞 표시와 글 묶음을 가운데에 둔다.
+- 견본은 `group_border` 테두리를 둘러 밝은 색도 배경에서 보인다. 고대비에서는 선택자가 받은 팔레트로 색을 고르므로 앱이 고대비 색을 돌려줄 수 있다.
+
+## 배지의 범주 색
+
+`badge_config::tone_color`는 중립(`neutral`) 배지의 테두리와 글 색을 정하는 팔레트 선택 함수 포인터다(`ui_color (*)(const ui_color_palette&)`). 태그 범주처럼 심각도가 아닌 색 구분에 쓴다.
+
+- 심각도 tone(`accent`·`success`·`warning`·`error`)에는 입히지 않는다 — 심각도 색은 테마가 정한다.
+- `std::function`이 아니라 함수 포인터다. `badge_config`는 literal 형이어서 `height_for`가 상수식이고, 이 성질을 지킨다. 캡처가 필요한 색은 팔레트 칸을 고르는 함수로 바꿔 쓴다.
+
 ## 확인
 
 - `tests/caption_glyph_segment_padding_tests.cpp`: 캡션 글리프가 접근 이름에 들지 않는지, 칸 여백이 맞춤 폭과 배치를 정하는지(0은 값, 음수·NaN은 기본).
 - `tests/code_face_tests.cpp`: 코드 칸이 host의 UI 측정기 대신 배치의 측정기로 누른 자리와 IME 구간을 재는지(UI 칸은 지금처럼), 넣은 측정기가 글꼴보다 앞서는지, 코드 label의 맞춤 폭.
 - `tests/code_face_native_tests.cpp`(Windows test 묶음): 배율 1·1.5·2에서 한글·영문·기호가 섞인 코드 label이 잰 폭에서 줄지 않고 3 좁으면 주는지(잰 폭 = 그린 폭), 코드 글꼴 폭이 고정폭인지, 코드 입력 칸의 누른 자리와 IME 구간이 코드 글꼴 폭인지.
+- `tests/small_control_tests.cpp`: 글자 단추의 글자 크기·아이콘 크기·여백·최소 폭·꼬리 글이 맞춤 폭에 들어가는지와 꼬리 글이 접근 이름에 없는지, 체크 상자 크기 12가 표시 폭과 그림을 정하는지, 모서리 0은 각지고 기본·큰 값은 둥근지, 칩의 앞 글리프·견본 폭이 켜고 끈 상태에서 같은지와 견본 자리, 범주 색이 중립 배지에만 입혀지는지.
 - `tests/dialog_caption_glyph_tests.cpp`(Windows test 묶음, 글꼴을 싣는다): 배율 1·1.5·2에서 글리프가 14..30 칸의 세로 가운데에 서고, 제목이 24만큼 밀려 겹치지 않으며, 색이 팔레트 선택자의 색인지.
