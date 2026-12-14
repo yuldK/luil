@@ -550,3 +550,18 @@ TEST_CASE("An empty accent override follows the app setting", "[theme]")
     REQUIRE(overrides.empty() == false);
     REQUIRE(luil::apply_overrides(base, overrides).accent_id == u8"blue");
 }
+
+TEST_CASE("Input and control borders keep 3:1 against the surfaces they sit on", "[theme][border-contrast]")
+{
+    // WCAG 1.4.11 비글자 대비: 입력 칸·컨트롤의 경계는 이웃 색과 3:1 이상이어야 칸이 보인다.
+    for (const luil::color_theme theme : { luil::color_theme::dark, luil::color_theme::light })
+    {
+        const luil::ui_color_palette palette { luil::color_palette_for(theme) };
+        for (const luil::ui_color background : { palette.surface_background, palette.window_background })
+        {
+            INFO("theme " << static_cast<int>(theme) << " background " << background);
+            CHECK(contrast_ratio(composite_over(palette.input_border, background), background) >= 3.0f);
+            CHECK(contrast_ratio(composite_over(palette.control_border, background), background) >= 3.0f);
+        }
+    }
+}
