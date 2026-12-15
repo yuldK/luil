@@ -554,6 +554,7 @@ namespace luil::win32 {
                 if (app_host* const focus_host { host_.get() }; focus_host != nullptr)
                     state_focus = interaction_for_surface(focus_host->acquire_interaction(), surface).focused;
                 std::u8string focused_webview {};
+                bool focused_webview_shown { false };
                 bool focused_webview_reachable { false };
 
                 for (const ui_webview& want : last_frame_->webviews)
@@ -589,12 +590,13 @@ namespace luil::win32 {
                     // 페이지 안으로 들여보내야 그 다음 Tab이 페이지 안을 돈다.
                     //  - 웹뷰가 이미 쥐고 있으면 다시 넘기지 않는다. 매 frame 부르면
                     //    페이지 안에서 옮긴 초점이 첫 자리로 되돌아간다.
-                    //  - 보이지 않거나 가려진 동안에는 넘기지 않되, 이미 넘긴 기록은 지우지 않는다
+                    //  - 가려진 동안에는 넘기지 않되 이미 넘긴 기록은 둔다. 감춰지면 기록을 지워 돌아올 때 다시 넘긴다
                     //    (`webview_focus_history::deliver`).
                     if (placeholder_id == state_focus)
                     {
                         focused_webview = want.id;
-                        focused_webview_reachable = layout.visible() && layout.uncovered;
+                        focused_webview_shown = layout.visible();
+                        focused_webview_reachable = focused_webview_shown && layout.uncovered;
                     }
                     // **웹뷰가 실제로 서 있을 때만 비운다.** 서지 않은 자리를 비우면
                     // 그 아래에 아무것도 없어 바탕 화면이 비친다 — 자리표의
@@ -602,7 +604,7 @@ namespace luil::win32 {
                     if (layout.punch_hole() && webviews_.opens_hole(want.id))
                         webview_holes_.push_back(pixel_rect { layout.x, layout.y, layout.width, layout.height });
                 }
-                webview_focus_.deliver(surface, focused_webview, focused_webview_reachable, [this](const std::u8string& id) {
+                webview_focus_.deliver(surface, focused_webview, focused_webview_shown, focused_webview_reachable, [this](const std::u8string& id) {
                     return webviews_.move_focus_in(id, false);
                 });
                 return webview_holes_;
