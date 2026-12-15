@@ -218,19 +218,42 @@ TEST_CASE("Webview focus retries until ready and stays put across other surfaces
     const auto move = [&calls](const std::u8string&) {
         return ++calls > 1;
     };
-    history.deliver(u8"main", u8"page", move);
-    history.deliver(u8"main", u8"page", move);
+    history.deliver(u8"main", u8"page", true, move);
+    history.deliver(u8"main", u8"page", true, move);
     REQUIRE(calls == 2);
-    history.deliver(u8"popup", u8"", move);
-    history.deliver(u8"main", u8"page", move);
+    history.deliver(u8"popup", u8"", false, move);
+    history.deliver(u8"main", u8"page", true, move);
     REQUIRE(calls == 2);
     history.entered(u8"second", u8"other");
-    history.deliver(u8"second", u8"other", move);
+    history.deliver(u8"second", u8"other", true, move);
     REQUIRE(calls == 2);
     history.forget(u8"main");
-    history.deliver(u8"main", u8"page", move);
+    history.deliver(u8"main", u8"page", true, move);
     REQUIRE(calls == 3);
-    history.deliver(u8"main", u8"", move);
-    history.deliver(u8"main", u8"page", move);
+    history.deliver(u8"main", u8"", false, move);
+    history.deliver(u8"main", u8"page", true, move);
     REQUIRE(calls == 4);
+}
+
+TEST_CASE("Webview focus is not delivered again after the page was covered for a while", "[win32][webview][focus]")
+{
+    luil::webview_focus_history history {};
+    int calls { 0 };
+    const auto move = [&calls](const std::u8string&) {
+        ++calls;
+        return true;
+    };
+    history.deliver(u8"main", u8"page", true, move);
+    REQUIRE(calls == 1);
+    // 토스트가 자리표를 덮거나 스크롤로 자리표가 밖에 나간 frame이다. 논리 초점은 그대로 자리표에 있다.
+    history.deliver(u8"main", u8"page", false, move);
+    history.deliver(u8"main", u8"page", true, move);
+    REQUIRE(calls == 1);
+
+    // 넘긴 적이 없는 웹뷰는 닿지 않는 동안 넘기지 않고, 닿으면 한 번 넘긴다.
+    history.deliver(u8"main", u8"other", false, move);
+    REQUIRE(calls == 1);
+    history.deliver(u8"main", u8"other", true, move);
+    history.deliver(u8"main", u8"other", true, move);
+    REQUIRE(calls == 2);
 }

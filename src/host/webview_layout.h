@@ -14,8 +14,12 @@ namespace luil {
     class webview_focus_history
     {
     public:
+        // `id`는 논리 초점이 선 웹뷰이고(없으면 빈 글), `reachable`은 그 웹뷰가 지금 보이고 가려지지 않았는가다.
+        //  - 이미 넘긴 웹뷰는 닿지 않는 동안에도 기억한다. 잠깐 가려지거나 스크롤 밖으로 나갔다 돌아왔다고
+        //    다시 넘기면 페이지 안에서 옮긴 초점이 첫 자리로 되돌아간다.
+        //  - 아직 넘기지 못한 웹뷰는 닿을 때까지 기다린다. 감춘 페이지로는 넘기지 않는다.
         template <typename Move>
-        void deliver(const std::u8string& surface, const std::u8string& id, Move&& move)
+        void deliver(const std::u8string& surface, const std::u8string& id, const bool reachable, Move&& move)
         {
             if (id.empty())
             {
@@ -25,7 +29,7 @@ namespace luil {
             if (const auto found { delivered_.find(surface) }; found != delivered_.end() && found->second == id)
                 return;
             forget(surface);
-            if (move(id))
+            if (reachable && move(id))
                 entered(surface, id);
         }
 
