@@ -410,7 +410,16 @@ TEST_CASE("Enter and Space on a focused split handle reset it", "[ui][split][foc
     REQUIRE(controller.snapshot().focused == luil::ui_element_id { kind_handle });
     REQUIRE(count_reset(controller.process(luil::key_pressed_event { luil::key_code::enter, false, false, false, false, at(10) })) == 1u);
 
-    // 비운 손잡이는 Enter에 할 일이 없다.
+    // Space도 같은 실행 키다. 앞의 Enter에 기대지 않도록 새 컨트롤러로 본다.
+    luil::interaction_controller spaced {};
+    spaced.set_tree(tree);
+    static_cast<void>(spaced.process(luil::key_pressed_event { luil::key_code::tab, false, false, false, false, at(0) }));
+    REQUIRE(spaced.snapshot().focused == luil::ui_element_id { kind_handle });
+    REQUIRE(count_reset(spaced.process(luil::key_pressed_event { luil::key_code::space, false, false, false, false, at(10) })) == 1u);
+    // 수정자와 함께면 앱 단축키라 되돌리지 않는다 (Ctrl+Space).
+    REQUIRE(count_reset(spaced.process(luil::key_pressed_event { luil::key_code::space, true, false, false, false, at(20) })) == 0u);
+
+    // 비운 손잡이는 Enter·Space에 할 일이 없다.
     const std::shared_ptr<const luil::ui_tree> plain { make_reset_tree(false) };
     REQUIRE(plain->find(luil::ui_element_id { kind_handle })->action(luil::ui_trigger::left_click) == nullptr);
     REQUIRE(plain->find(luil::ui_element_id { kind_handle })->action(luil::ui_trigger::double_click) == nullptr);
