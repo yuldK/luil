@@ -604,6 +604,7 @@ namespace luil::win32 {
         [[nodiscard]] int accessibility_content_offset_y() const noexcept override;
         [[nodiscard]] std::optional<rect_f> accessibility_viewport() const noexcept override;
         [[nodiscard]] ui_element_id accessibility_focus() const override;
+        [[nodiscard]] ui_element_id accessibility_action_focus() const override;
         void accessibility_dispatch(std::vector<input_action> actions) override;
         void accessibility_request_focus(const ui_element_id& id) override;
         void accessibility_clicked(const ui_element_id& id, std::vector<input_action> actions) override;

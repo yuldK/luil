@@ -150,6 +150,8 @@ namespace luil {
         //  - 누르면 초점을 받는 요소(단추·행)는 누름이 이미 초점을 옮겼으므로 그 요소(또는 그 초점 대상) 자신이다.
         //  - interaction controller가 실행한 액션(포인터·키보드)에서 채운다. 보조 기술이 시킨 기본 실행은 그 요소의
         //    표면에서 초점이 선 요소만 싣고 표면은 비운다 (그 요소와 같은 표면이다). 앱이 손으로 부른 것은 비어 있다.
+        //  - 보조 기술의 실행에 초점을 싣는 것은 Windows(UIA)뿐이다 (`access_request::focused`). 그 밖의 플랫폼에서는
+        //    초점이 있어도 둘 다 비어 있으므로, 빈 id를 "초점 없음"으로 읽지 않는다.
         ui_element_id focused {};
         std::u8string focused_surface {};
     };

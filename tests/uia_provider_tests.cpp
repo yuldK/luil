@@ -1,5 +1,6 @@
 #include "win32/uia_provider.h"
 
+#include "luil/ui/accessibility.h"
 #include "luil/ui/app_message.h"
 #include "luil/ui/button_element.h"
 #include "luil/ui/calendar_element.h"
@@ -112,8 +113,15 @@ namespace {
     public:
         std::shared_ptr<const luil::ui_tree> tree {};
         luil::ui_element_id focus {};
+        // 실제 표면은 보고용 초점과 날 초점을 따로 답한다. 정하지 않으면 `focus`와 같다.
+        std::optional<luil::ui_element_id> action_focus {};
         int content_offset_y { 0 };
         std::optional<luil::rect_f> viewport {};
+
+        [[nodiscard]] luil::ui_element_id accessibility_action_focus() const override
+        {
+            return action_focus.value_or(focus);
+        }
 
         [[nodiscard]] const luil::ui_tree* accessibility_tree() const noexcept override
         {
@@ -801,6 +809,29 @@ TEST_CASE("Invoking through UIA runs the element's click", "[win32][uia]")
     hint->Release();
     off->Release();
     confirm->Release();
+    root->Release();
+}
+
+TEST_CASE("Invoking through UIA carries the keyboard focus, not the focus reported to clients", "[win32][uia][action-origin]")
+{
+    fake_uia_host host {};
+    auto page { std::make_unique<test_panel>(luil::ui_element_id { kind_panel, u8"root" }) };
+    auto button { std::make_unique<luil::text_button_element>(luil::ui_element_id { kind_item, u8"delete" }, luil::text_button_config { .text = u8"삭제" }) };
+    button->set_action(luil::ui_trigger::left_click, [](const luil::ui_action_context& context) -> std::vector<luil::input_action> {
+        return { luil::make_app_action(probe_intent { context.focused.owner }) };
+    });
+    page->add(std::move(button));
+    host.tree = std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::move(page), { 0.0f, 0.0f, 200.0f, 100.0f }, 1.0f));
+    auto* const root { new luil::win32::uia_root_provider { host } };
+    luil::win32::uia_element_provider* const target { root->make_element_provider({ kind_item, u8"delete" }) };
+
+    // 초점이 접근 tree에 없는 구조 요소에 서면 클라이언트에게는 초점이 없다고 답한다. 명령은 그래도 그 초점을 받는다.
+    host.focus = {};
+    host.action_focus = luil::ui_element_id { kind_panel, u8"root" };
+    REQUIRE(target->Invoke() == S_OK);
+    REQUIRE(dispatched_tag(host) == u8"root");
+
+    target->Release();
     root->Release();
 }
 
@@ -4359,27 +4390,113 @@ TEST_CASE("A list header row reads as a header with no selection and no place in
 
 TEST_CASE("A cached child cannot be invoked after its parent becomes an access leaf", "[win32][uia][access-leaf]")
 {
+    // 구조인 부모 아래 단추 하나다. 두 tree는 부모가 잎인지만 다르다.
+    const auto make_leaf_tree = [](const bool leaf) {
+        auto section { std::make_unique<test_panel>(luil::ui_element_id { kind_panel, u8"section" }) };
+        section->set_access_leaf(leaf);
+        auto button { std::make_unique<luil::text_button_element>(luil::ui_element_id { kind_item, u8"child" }, luil::text_button_config { .text = u8"Child" }) };
+        button->set_action(luil::ui_trigger::left_click, tagged_action(u8"child"));
+        section->add(std::move(button));
+        return std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::move(section), { 0.0f, 0.0f, 200.0f, 100.0f }, 1.0f));
+    };
     fake_uia_host host {};
-    host.tree = make_section_tree(false);
+    host.tree = make_leaf_tree(false);
     auto* const root { new luil::win32::uia_root_provider { host } };
     auto* const child { root->make_element_provider({ kind_item, u8"child" }) };
+    // 잎이 아니면 구조인 부모가 접혀 자식이 표면 root 바로 아래에 선다.
+    REQUIRE(walk_children(*root, true) == std::vector<std::u8string> { u8"child" });
     REQUIRE(child->Invoke() == S_OK);
     host.dispatched.clear();
 
-    auto section { std::make_unique<test_panel>(luil::ui_element_id { kind_panel, u8"section" }) };
-    section->set_access_leaf(true);
-    auto button { std::make_unique<luil::text_button_element>(luil::ui_element_id { kind_item, u8"child" }, luil::text_button_config { .text = u8"Child" }) };
-    button->set_action(luil::ui_trigger::left_click, tagged_action(u8"child"));
-    section->add(std::move(button));
-    host.tree = std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::move(section), { 0.0f, 0.0f, 200.0f, 100.0f }, 1.0f));
-    REQUIRE(host.tree->access_children_of(*host.tree->root()).empty());
+    // 구조 잎은 가지째 빠진다 — 클라이언트가 표면 root에서 내려가 닿을 자식이 없다.
+    host.tree = make_leaf_tree(true);
+    REQUIRE(walk_children(*root, true).empty());
     CHECK(child->Invoke() == static_cast<HRESULT>(UIA_E_ELEMENTNOTAVAILABLE));
     CHECK(child->SetFocus() == static_cast<HRESULT>(UIA_E_ELEMENTNOTAVAILABLE));
     VARIANT value {};
     CHECK(child->GetPropertyValue(UIA_NamePropertyId, &value) == static_cast<HRESULT>(UIA_E_ELEMENTNOTAVAILABLE));
     CHECK(host.dispatched.empty());
     CHECK(host.focus_requested == luil::ui_element_id {});
+
+    // 잎을 풀면 쥐고 있던 provider가 다시 선다 — 막은 것은 잎 표식 하나다.
+    host.tree = make_leaf_tree(false);
+    CHECK(walk_children(*root, true) == std::vector<std::u8string> { u8"child" });
+    CHECK(child->Invoke() == S_OK);
     child->Release();
+    root->Release();
+}
+
+TEST_CASE("An access leaf with a role exposes no children and takes the focus of its descendants", "[win32][uia][access-leaf]")
+{
+    // 이름 있고 누를 수 있는 카드(기본 역할이 단추다) 안에 단추 하나, 카드 옆에 단추 하나다.
+    const auto make_card_tree = [](const bool leaf) {
+        auto page { std::make_unique<test_panel>(luil::ui_element_id { kind_panel, u8"root" }) };
+        auto card { std::make_unique<test_panel>(luil::ui_element_id { kind_panel, u8"card" }) };
+        card->set_access_name(u8"Card");
+        card->set_action(luil::ui_trigger::left_click, tagged_action(u8"card"));
+        card->set_access_leaf(leaf);
+        card->add(std::make_unique<luil::text_button_element>(luil::ui_element_id { kind_item, u8"inner" }, luil::text_button_config { .text = u8"Inner" }));
+        page->add(std::move(card));
+        page->add(std::make_unique<luil::text_button_element>(luil::ui_element_id { kind_item, u8"next" }, luil::text_button_config { .text = u8"Next" }));
+        return std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::move(page), { 0.0f, 0.0f, 200.0f, 100.0f }, 1.0f));
+    };
+    // 표면 root가 답하는 초점 요소의 owner다. 초점이 없으면 비어 있다.
+    const auto focused_owner = [](luil::win32::uia_root_provider& provider) {
+        IRawElementProviderFragment* focused { nullptr };
+        REQUIRE(provider.GetFocus(&focused) == S_OK);
+        if (focused == nullptr)
+            return std::u8string {};
+        auto* const element { static_cast<luil::win32::uia_element_provider*>(focused) };
+        std::u8string owner { element->element_id().owner };
+        element->Release();
+        return owner;
+    };
+    const auto has_keyboard_focus = [](luil::win32::uia_element_provider& provider) {
+        VARIANT value {};
+        REQUIRE(provider.GetPropertyValue(UIA_HasKeyboardFocusPropertyId, &value) == S_OK);
+        REQUIRE(value.vt == VT_BOOL);
+        return value.boolVal == VARIANT_TRUE;
+    };
+    const luil::ui_element_id inner { kind_item, u8"inner" };
+
+    fake_uia_host host {};
+    host.tree = make_card_tree(false);
+    auto* const root { new luil::win32::uia_root_provider { host } };
+    auto* const card { root->make_element_provider({ kind_panel, u8"card" }) };
+
+    // 잎이 아니면 안쪽 단추가 카드의 자식이고 초점도 그 단추의 것이다.
+    //  - 실제 표면은 논리 초점을 이 매핑에 통과시켜 답한다 (`window_surface::accessibility_focus`). 대역도 같은 길로 정한다.
+    REQUIRE(walk_children(*root, true) == std::vector<std::u8string> { u8"card", u8"next" });
+    REQUIRE(walk_children(*card, true) == std::vector<std::u8string> { u8"inner" });
+    host.focus = luil::access_focus_target(*host.tree, inner);
+    REQUIRE(focused_owner(*root) == u8"inner");
+    REQUIRE_FALSE(has_keyboard_focus(*card));
+
+    // 잎이면 카드는 제자리에 서고 그 아래로는 내려갈 수 없다.
+    host.tree = make_card_tree(true);
+    REQUIRE(walk_children(*root, true) == std::vector<std::u8string> { u8"card", u8"next" });
+    IRawElementProviderFragment* first { nullptr };
+    REQUIRE(card->Navigate(NavigateDirection_FirstChild, &first) == S_OK);
+    REQUIRE(first == nullptr);
+    IRawElementProviderFragment* last { nullptr };
+    REQUIRE(card->Navigate(NavigateDirection_LastChild, &last) == S_OK);
+    REQUIRE(last == nullptr);
+
+    // 안쪽 단추에 선 논리 초점은 잎이 받는다. 클라이언트는 초점 요소로 카드를 받고 카드가 초점을 가졌다고 읽는다.
+    host.focus = luil::access_focus_target(*host.tree, inner);
+    REQUIRE(focused_owner(*root) == u8"card");
+    REQUIRE(has_keyboard_focus(*card));
+    // 매핑 없이 안쪽 id를 그대로 답하면 클라이언트에게는 초점이 사라진다 — 표면이 매핑을 거쳐야 하는 까닭이다.
+    host.focus = inner;
+    REQUIRE(focused_owner(*root).empty());
+    REQUIRE_FALSE(has_keyboard_focus(*card));
+
+    // 접힌 구조 요소에 선 초점은 알릴 자리가 없다.
+    host.focus = luil::access_focus_target(*host.tree, { kind_panel, u8"root" });
+    REQUIRE(host.focus == luil::ui_element_id {});
+    REQUIRE(focused_owner(*root).empty());
+
+    card->Release();
     root->Release();
 }
 

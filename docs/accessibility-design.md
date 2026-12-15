@@ -30,7 +30,7 @@ Modal dialog(`modal_host_config::name`)와 선택 묶음(`choice_group_config::n
 
 - 접근 자식(`access_children`·`ui_tree::access_children_of`)이 비고, 자식 id는 형제 줄(`access_sibling_of`)에 서지 않는다. 좌표 질의(`access_element_at`)는 잎 안의 어느 점이든 잎에서 멈춘다.
 - 화면·hit test·키보드 초점은 그대로다. 안쪽 자식이 초점을 쥐면 보조 기술에는 가장 바깥 잎이 초점으로 보인다 (`access_focus_target` — Windows의 `GetFocus`·`HasKeyboardFocus`·초점 이벤트가 이 답을 쓴다).
-- 요소 자신의 역할은 그대로다. 구조(`none`)인 요소를 잎으로 두면 접혀 올라올 자식이 없으므로 가지가 통째로 접근 tree에서 빠진다. 이 안의 키보드 초점은 보조 기술에 빈 초점으로 알린다.
+- 요소 자신의 역할은 그대로다. 구조(`none`)인 요소를 잎으로 두면 접혀 올라올 자식이 없으므로 가지가 통째로 접근 tree에서 빠진다. 키보드 초점이 이 안이나 잎 밖의 역할 없는 구조 요소처럼 받아 줄 잎이 없는 자리로 가면, 초점을 묻는 질의에는 없다고 답하고(`GetFocus`는 빈 답, `HasKeyboardFocus`는 어디서도 거짓) 초점 이벤트는 보내지 않는다. 접근 tree에 알릴 요소가 없기 때문이다. 클라이언트는 다음 초점 이벤트가 올 때까지 직전 요소를 마지막 초점으로 기억한다.
 - 보이는 경로의 색인(`visibly_contains`)에는 자식이 그대로 남는다. 초점 유효성과 hit test가 같은 색인을 읽기 때문이다.
 - 접근 tree에 실제로 선 자리(`access_contains`)만 기존 UIA 참조로 다시 읽고 실행할 수 있다. 화면 밖의 가상 항목은 목록이 접근 tree에 남아 있고 잎이 아닐 때만 모델로 답한다.
 
