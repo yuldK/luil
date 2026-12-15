@@ -350,7 +350,10 @@ namespace luil {
         //  - 둘레 여백도 항목과 함께 흐른다. 맨 위·맨 아래에 서면 여백이 그대로 보인다.
         scale_ = scale;
         content_height_ = content_height_for(config_);
-        maximum_scroll_ = std::max(0.0f, content_height_ - context.slot.height / scale);
+        //  - 물리 픽셀로 견주고 한 픽셀이 안 되는 차이는 넘침으로 보지 않는다. 받은 높이를 배율로 나눠 논리로 되돌리면
+        //    float 오차로 내용 높이보다 한 끗 작아져(배율 1.2의 높이 60 등), 꼭 맞는 메뉴에 막대가 서고 자르기가 켜진다.
+        const float overflow { content_height_ * scale - context.slot.height };
+        maximum_scroll_ = overflow >= 1.0f ? overflow / scale : 0.0f;
         scroll_offset_ = std::isfinite(config_.scroll_offset) ? std::clamp(config_.scroll_offset, 0.0f, maximum_scroll_) : 0.0f;
         // 넘치면 창 밖의 항목을 자르고 누름도 받지 않는다 (hit test가 자르는 컨테이너를 지킨다).
         set_clip_children(maximum_scroll_ > 0.0f);

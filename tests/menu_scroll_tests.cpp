@@ -11,6 +11,7 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <memory>
@@ -114,6 +115,32 @@ TEST_CASE("A menu height limit caps height_for and leaves the content height", "
     REQUIRE(luil::menu_element::maximum_scroll_for(make_config(3, 200.0f)) == 0.0f);
 }
 
+TEST_CASE("A menu that exactly fits its popup never overflows at a fractional scale", "[ui][menu][menu-scroll]")
+{
+    // popup은 `height_for × 배율`로 서고 메뉴는 그 높이를 배율로 나눠 넘침을 본다. 나눈 값이 float 오차로 한 끗 작아도
+    // (배율 1.2에서 항목 둘의 높이 60) 넘치는 메뉴가 되어서는 안 된다.
+    for (const float scale : { 1.1f, 1.2f, 1.25f, 1.5f, 1.75f, 2.25f })
+    {
+        for (std::size_t count = 1; count <= 40u; ++count)
+        {
+            CAPTURE(scale, count);
+            const auto tree { make_tree(make_config(count), scale) };
+            const luil::menu_element& menu { menu_of(*tree) };
+            REQUIRE(menu.maximum_scroll() == 0.0f);
+            REQUIRE_FALSE(menu.clip_children());
+            REQUIRE(menu.scroll() == nullptr);
+        }
+    }
+
+    // 한 픽셀이 넘게 모자라면 그만큼 흐른다.
+    const float scale { 1.2f };
+    luil::menu_config config { make_config(2) };
+    const float content { luil::menu_element::content_height_for(config) };
+    const auto tree { std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::make_unique<luil::menu_element>(std::move(config)), { 0.0f, 0.0f, 220.0f * scale, (content - 10.0f) * scale }, scale)) };
+    REQUIRE(menu_of(*tree).maximum_scroll() == Catch::Approx(10.0f));
+    REQUIRE(menu_of(*tree).clip_children());
+}
+
 TEST_CASE("An overflowing menu lays its items under the scroll offset and clips them", "[ui][menu][menu-scroll]")
 {
     const float row { luil::menu_row_height() };
@@ -134,10 +161,24 @@ TEST_CASE("An overflowing menu lays its items under the scroll offset and clips 
         REQUIRE(source->scale == scale);
         REQUIRE_FALSE(source->at_start);
         REQUIRE_FALSE(source->at_end);
-        // 창 밖의 항목은 누를 수 없다.
-        const luil::ui_element* const hit { tree->hit_test(110.0f * scale, 200.0f * scale - 1.0f) };
+        // 창 밖의 항목은 누를 수 없다. 자르는 메뉴는 제 자리 밖의 점을 자식에게 묻지 않는다 (`ui_element::hit_test`).
+        //  - i2는 위로 다 흘러 나갔고, i3은 위 끝에 걸쳐 가운데가 창 밖이다. i20은 아래로 넘쳤다.
+        for (const std::size_t index : { 2u, 3u, 20u })
+        {
+            CAPTURE(index);
+            const luil::rect_f gone { tree->find(item(index))->bounds() };
+            const float center { gone.y + gone.height / 2.0f };
+            REQUIRE((center < 0.0f || center >= 200.0f * scale));
+            REQUIRE(tree->hit_test(gone.x + gone.width / 2.0f, center) == nullptr);
+        }
+        // 창 안쪽 아래 끝의 점은 그 점을 품은 항목이 받는다. 그 항목이 창 아래로 걸쳐 있어도 창 끝부터는 받지 않는다.
+        const float edge_x { 110.0f * scale };
+        const float edge_y { 200.0f * scale - 1.0f };
+        const luil::ui_element* const hit { tree->hit_test(edge_x, edge_y) };
         REQUIRE(hit != nullptr);
-        REQUIRE(hit->bounds().y < 200.0f * scale);
+        REQUIRE(hit->id().kind == luil::ui_element_kind::menu_item);
+        REQUIRE(hit->bounds().contains(edge_x, edge_y));
+        REQUIRE(tree->hit_test(edge_x, 200.0f * scale) == nullptr);
 
         // 범위 밖 값은 끝으로 다듬는다. 마지막 항목의 아래 여백까지 창 안이다.
         const auto end { make_tree(make_config(100, 200.0f, 1.0e6f), scale) };
@@ -304,6 +345,41 @@ TEST_CASE("An overflowing menu draws a thin position bar and clips separators", 
         };
         plain_frame.draw(*plain, {});
         REQUIRE(plain_frame.pixel_at(x, static_cast<int>(10.0f * scale)) == plain_frame.pixel_at(x, static_cast<int>(30.0f * scale)));
+
+        // 구분선은 자식이 아니라 메뉴가 긋는 선이라 메뉴가 따로 자른다. 메뉴를 그림 영역의 위 끝에서 띄워 세워 메뉴 밖을 본다.
+        //  - 둘레 선은 끈다. 선이 메뉴 끝에서 반 굵기만큼 밖으로 번져, 켜 두면 메뉴 밖에 닿는 것이 구분선만이 아니다.
+        const float top { 40.0f * scale };
+        const int column { static_cast<int>(110.0f * scale) };
+        const auto shifted = [&](const float offset) {
+            luil::menu_config config { make_config(100, 200.0f, offset) };
+            config.border = false;
+            return std::make_shared<const luil::ui_tree>(
+                luil::make_arranged_tree(std::make_unique<luil::menu_element>(std::move(config)), { 0.0f, top, 220.0f * scale, 200.0f * scale }, scale));
+        };
+        // `from` 줄의 바탕과 다른 픽셀 줄의 수다 (`from` 이상 `to` 미만).
+        const auto painted_rows = [&](const luil::ui_tree& shown, const int from, const int to) {
+            luil::testing::raster_frame shifted_frame { static_cast<int>(220.0f * scale), static_cast<int>(top + 200.0f * scale),
+                luil::color_palette_for(luil::color_theme::dark), scale
+            };
+            shifted_frame.draw(shown, {});
+            int rows { 0 };
+            for (int y = from; y < to; ++y)
+                if (shifted_frame.pixel_at(column, y) != shifted_frame.pixel_at(column, from))
+                    ++rows;
+            return rows;
+        };
+        // 창 안에 선 구분선은 제 줄(i3 위의 여백)에서 제 굵기로 보인다 — 이 보기가 선을 볼 수 있다.
+        const float gap { luil::menu_separator_height * scale };
+        const auto inside { shifted(0.0f) };
+        const float inside_top { inside->find(item(3))->bounds().y };
+        REQUIRE(inside_top - gap >= top);
+        REQUIRE(painted_rows(*inside, static_cast<int>(std::round(inside_top - gap)), static_cast<int>(std::round(inside_top)))
+            == static_cast<int>(std::max(1.0f, std::round(scale))));
+        // i3의 위 끝이 창의 위 끝에 오게 흘리면 구분선 줄은 통째로 메뉴 위다. 선은 메뉴 밖에 그려지지 않는다.
+        const auto outside { shifted(luil::menu_padding + 3.0f * luil::menu_row_height() + luil::menu_separator_height) };
+        REQUIRE(menu_of(*outside).maximum_scroll() > 0.0f);
+        REQUIRE(outside->find(item(3))->bounds().y == Catch::Approx(top));
+        REQUIRE(painted_rows(*outside, 0, static_cast<int>(top)) == 0);
     }
 }
 
