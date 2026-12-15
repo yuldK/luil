@@ -6,7 +6,9 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include <limits>
 #include <memory>
+#include <optional>
 #include <utility>
 
 namespace {
@@ -24,6 +26,34 @@ namespace {
         void draw(luil::draw_context&, const luil::interaction_snapshot&) const override
         {
         }
+    };
+
+    // 받은 폭을 그대로 폭으로, 정해 둔 값을 높이로 답한다 (줄 채움 선택 묶음과 여러 줄 글이 이렇게 답한다).
+    class width_filling_probe final : public luil::ui_element
+    {
+    public:
+        width_filling_probe(const luil::ui_element_id id, const float height)
+            : ui_element { id }
+            , height_ { height }
+        {
+        }
+
+        void arrange(const luil::arrange_context& context) override
+        {
+            set_bounds(context.slot);
+        }
+
+        void draw(luil::draw_context&, const luil::interaction_snapshot&) const override
+        {
+        }
+
+        [[nodiscard]] std::optional<luil::size_f> preferred_size(const luil::measure_context&, const float available_width) const override
+        {
+            return luil::size_f { available_width, height_ };
+        }
+
+    private:
+        float height_ { 0.0f };
     };
 
     [[nodiscard]] std::unique_ptr<slot_probe> make_probe(const std::u8string& name)
@@ -557,4 +587,32 @@ TEST_CASE("A labelled input row keeps its flexible field when the window narrows
     // 좁아져도 하한 밑으로는 줄지 않는다 — 하한이 없으면 116이 되고, 더 좁으면 0이 된다.
     REQUIRE(place(300.0f) == 160.0f);
     REQUIRE(place(100.0f) == 160.0f);
+}
+
+TEST_CASE("A row stack keeps the height of a child that answers the unlimited width", "[ui][stack]")
+{
+    const luil::measure_context context {};
+    const auto filling = [](const std::u8string& name, const float height) {
+        return std::make_unique<width_filling_probe>(luil::ui_element_id { luil::application_element_kind(30), name }, height);
+    };
+    luil::stack_config config {};
+    config.direction = luil::stack_direction::row;
+    config.spacing = 8.0f;
+
+    // 유연 항목은 폭을 스택에게서 받으니 무한 폭 답에서 높이만 읽는다.
+    luil::stack_element flexible { luil::ui_element_id { luil::application_element_kind(49), u8"flexible" }, config };
+    flexible.add(make_probe(u8"label"), 100.0f);
+    flexible.add_flexible(filling(u8"fill", 28.0f));
+    REQUIRE(flexible.preferred_size(context, 400.0f) == luil::size_f { 108.0f, 28.0f });
+
+    // 맞춤 항목은 무한 폭을 주축에 넣지 않고(0으로 본다) 높이는 교차 길이로 남긴다.
+    luil::stack_element fitted { luil::ui_element_id { luil::application_element_kind(49), u8"fitted" }, config };
+    fitted.add(make_probe(u8"label"), 100.0f);
+    fitted.add_fit(filling(u8"fill", 28.0f));
+    REQUIRE(fitted.preferred_size(context, 400.0f) == luil::size_f { 108.0f, 28.0f });
+
+    // 두 축이 다 무한이면 답이 없는 자식과 같다.
+    luil::stack_element unanswered { luil::ui_element_id { luil::application_element_kind(49), u8"unanswered" }, config };
+    unanswered.add_flexible(filling(u8"fill", std::numeric_limits<float>::infinity()));
+    REQUIRE(unanswered.preferred_size(context, 400.0f).has_value() == false);
 }

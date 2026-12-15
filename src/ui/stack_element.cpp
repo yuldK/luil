@@ -12,12 +12,18 @@
 namespace luil {
     namespace {
         // 제한 없는 폭을 그대로 답하는 자식이 있어도 뒤 항목의 위치나 축소 비율에 무한대가 섞이지 않게 한다.
+        //  - 축마다 따로 본다. 폭만 무한인 답(가로 stack에 든 줄 채움 선택 묶음, 여러 줄 글)의 높이는 교차 길이로 그대로 쓰인다.
+        //  - 무한인 축은 0으로 답한다. 두 축이 다 무한이면 답이 없는 것과 같다.
         [[nodiscard]] std::optional<size_f> measured_size(const ui_element& child, const measure_context& context, const float available_width)
         {
             const auto size { child.preferred_size(context, available_width) };
-            if (size.has_value() && std::isfinite(size->width) && std::isfinite(size->height))
-                return size;
-            return std::nullopt;
+            if (size.has_value() == false)
+                return std::nullopt;
+            const bool finite_width { std::isfinite(size->width) };
+            const bool finite_height { std::isfinite(size->height) };
+            if (finite_width == false && finite_height == false)
+                return std::nullopt;
+            return size_f { finite_width ? size->width : 0.0f, finite_height ? size->height : 0.0f };
         }
     }
 
