@@ -29,7 +29,9 @@ namespace luil {
         }
 
         // 주 창 사슬의 popup들을 부모 먼저 순서로 놓고, 앵커를 따라 더한 그림 좌표의 자리를 매긴다.
-        [[nodiscard]] std::vector<overlay_layer> popup_layers(const ui_frame& frame, const render_options& options)
+        //  - `scale`은 주 tree를 그리는 배율과 같은 값이다. `options.scale`을 그대로 쓰면 0 이하일 때 주 tree는 배율 1로
+        //    그려지는데 popup만 크기 0이 되어 사라진다.
+        [[nodiscard]] std::vector<overlay_layer> popup_layers(const ui_frame& frame, const render_options& options, const float scale)
         {
             std::vector<popup_placement> wanted {};
             wanted.reserve(frame.popups.size());
@@ -39,10 +41,10 @@ namespace luil {
                 const bool system { popup.system_anchor.has_value() };
                 wanted.push_back(popup_placement {
                     .id = popup.id,
-                    .x = physical(popup.x, options.scale),
-                    .y = physical(popup.y, options.scale),
-                    .width = system ? 0 : physical(popup.width, options.scale),
-                    .height = system ? 0 : physical(popup.height, options.scale),
+                    .x = physical(popup.x, scale),
+                    .y = physical(popup.y, scale),
+                    .width = system ? 0 : physical(popup.width, scale),
+                    .height = system ? 0 : physical(popup.height, scale),
                     .anchor = popup.anchor,
                 });
             }
@@ -78,10 +80,12 @@ namespace luil {
     {
         if (options.width <= 0 || options.height <= 0)
             return {};
+        // 0 이하(와 NaN)는 배율 1이다. 주 tree와 popup이 이 한 값을 쓴다.
+        const float scale { options.scale > 0.0f ? options.scale : 1.0f };
         frame_state state {};
         state.width = options.width;
         state.height = options.height;
-        state.dpi_scale = options.scale > 0.0f ? options.scale : 1.0f;
+        state.dpi_scale = scale;
         state.theme = options.theme.value_or(resolve_color_theme(frame.appearance.theme, false, false));
         state.accent_id = frame.appearance.accent_id;
         state.high_contrast = options.high_contrast;
@@ -93,7 +97,7 @@ namespace luil {
         state.code_typeface = code.get();
         state.fonts = &shared_resolver;
         state.now = options.now;
-        const std::vector<overlay_layer> layers { options.popups ? popup_layers(frame, options) : std::vector<overlay_layer> {} };
+        const std::vector<overlay_layer> layers { options.popups ? popup_layers(frame, options, scale) : std::vector<overlay_layer> {} };
         state.overlays = layers;
 
         SkBitmap bitmap {};
