@@ -1,5 +1,6 @@
 #include "luil/ui/accessibility.h"
 #include "luil/ui/app_message.h"
+#include "luil/ui/menu_bar_element.h"
 #include "luil/ui/menu_element.h"
 #include "luil/ui/ui_interaction.h"
 #include "luil/ui/ui_tree.h"
@@ -22,6 +23,17 @@ namespace {
     struct select_intent
     {
         std::u8string key {};
+    };
+
+    // 하위 메뉴를 연 메시지와 막대가 낸 상태 메시지다. 고른 항목(`select_intent`)과 섞이지 않게 따로 둔다.
+    struct submenu_intent
+    {
+        std::u8string key {};
+    };
+
+    struct bar_intent
+    {
+        luil::menu_bar_state state {};
     };
 
     [[nodiscard]] luil::menu_item_config header(std::u8string key, std::u8string label, const bool separator_above = false)
@@ -74,6 +86,16 @@ namespace {
         luil::key_pressed_event event { code };
         event.time = std::chrono::steady_clock::time_point {} + std::chrono::milliseconds { ms };
         return controller.process(event);
+    }
+
+    // 액션 목록에서 고른 항목의 키다. 고른 것이 없으면 nullopt다.
+    [[nodiscard]] std::optional<std::u8string> picked(const std::vector<luil::input_action>& actions)
+    {
+        for (const luil::input_action& action : actions)
+            if (const auto* const message { std::get_if<luil::app_message>(&action) }; message != nullptr)
+                if (const auto* const intent { message->get<select_intent>() }; intent != nullptr)
+                    return intent->key;
+        return std::nullopt;
     }
 } // namespace
 
@@ -193,22 +215,52 @@ TEST_CASE("A separate mark column widens the menu by one column and keeps every 
 
 TEST_CASE("Access keys and the default key never pick a menu header", "[ui][menu][menu-detail]")
 {
+    // 제목 "최근 항목"에 그 아래 항목 a와 같은 접근 키 A를 주고 기본 항목으로도 세운다. 하위 메뉴까지 달아, 제목이 고를 수
+    // 있는 항목으로 세어지면 어느 길에서든 드러나게 한다.
     luil::menu_config config { make_config() };
     config.items[0].access_key = U'A';
+    config.items[0].children.push_back({ .key = u8"child", .label = u8"child.txt" });
+    config.open_submenu = [](const std::u8string& key) { return luil::input_action { luil::app_message { submenu_intent { key } } }; };
     config.default_key = u8"recent";
-    const auto tree { make_tree(std::move(config)) };
+    const auto tree { make_tree(config) };
     const luil::menu_element* const menu { static_cast<const luil::menu_element*>(tree->find({ luil::ui_element_kind::menu, u8"menu" })) };
     REQUIRE(menu != nullptr);
+    // 자식을 달고 여는 메시지가 있어도 제목은 하위 메뉴를 열지 않는다.
     REQUIRE_FALSE(menu->has_submenu(u8"recent"));
 
-    // 기본 항목이 제목이면 강조 없는 Enter는 아무것도 고르지 않는다.
+    // 기본 항목이 제목이면 강조 없는 Enter는 아무것도 고르지 않는다. 제목은 메뉴 항목 kind가 아니라 Enter가 찾지 못한다.
     menu_policy policy {};
     luil::interaction_controller controller { &policy };
     controller.set_tree(tree);
-    const std::vector<luil::input_action> entered { key(controller, luil::key_code::enter, 0) };
-    for (const luil::input_action& action : entered)
-        if (const auto* const message { std::get_if<luil::app_message>(&action) }; message != nullptr)
-            REQUIRE(message->get<select_intent>() == nullptr);
+    REQUIRE(key(controller, luil::key_code::enter, 0).empty());
+    REQUIRE(controller.snapshot().menu_highlight == luil::ui_element_id {});
+    // 같은 Enter가 고를 수 있는 기본 항목은 고른다 — 위의 빈 답은 Enter가 닿지 않아서가 아니다.
+    luil::menu_config plain { config };
+    plain.default_key = u8"a";
+    luil::interaction_controller defaulted { &policy };
+    defaulted.set_tree(make_tree(std::move(plain)));
+    const std::vector<luil::input_action> entered { key(defaulted, luil::key_code::enter, 0) };
+    REQUIRE(entered.size() == 1u);
+    REQUIRE(picked(entered) == u8"a");
+
+    // 접근 키는 메뉴 막대가 선 동안(`menu_keys`)만 받는다. 막대를 주 tree에, 메뉴를 그 막대 항목의 popup 표면에 세운다.
+    //  - 포인터로 연 막대다. 키보드로 연 막대는 첫 항목을 미리 강조해, 아래의 강조 단언이 접근 키의 것인지 가릴 수 없다.
+    luil::menu_bar_config bar {};
+    bar.owner = u8"bar";
+    bar.items = { { .key = u8"menu", .label = u8"Menu" } };
+    bar.state = { u8"menu", true, false };
+    bar.set_state = [](const luil::menu_bar_state& next) { return luil::input_action { luil::app_message { bar_intent { next } } }; };
+    luil::interaction_controller barred { &policy };
+    barred.set_tree(std::make_shared<const luil::ui_tree>(
+        luil::make_arranged_tree(std::make_unique<luil::menu_bar_element>(std::move(bar)), { 0.0f, 0.0f, 300.0f, luil::menu_bar_height }, 1.0f)));
+    barred.set_surface_trees({ { u8"popup", tree } });
+    REQUIRE(barred.snapshot().menu_keys);
+    REQUIRE(barred.snapshot().menu_highlight == luil::ui_element_id {});
+    // A를 누르면 a 하나만 맞아 바로 실행한다. 제목까지 세면 맞는 것이 둘이라 실행하지 않고 강조만 제목으로 옮긴다.
+    const std::vector<luil::input_action> pressed { key(barred, luil::key_code::key_a, 0) };
+    REQUIRE(pressed.size() == 1u);
+    REQUIRE(picked(pressed) == u8"a");
+    REQUIRE(barred.snapshot().menu_highlight == item(u8"a"));
 }
 
 TEST_CASE("A menu separator covers whole physical rows at every scale", "[ui][menu][raster][menu-separator]")

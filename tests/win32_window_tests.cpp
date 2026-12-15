@@ -226,6 +226,9 @@ namespace {
         int metrics_calls { 0 };
         // `on_started`에서 `WM_SETTINGCHANGE`를 보냈다면 그 사이에 지은 metrics 메시지 수다.
         std::optional<int> metrics_calls_during_setting_change {};
+        // `on_started`에서 `WM_DPICHANGED`를 보냈다면 그 뒤의 창 사각형과, 그 뒤에 다시 받은 metrics의 배율이다.
+        std::optional<RECT> bounds_after_dpi_change {};
+        std::optional<float> scale_after_dpi_change {};
         bool hidden { false };
         bool maximized { false };
         bool shown { false };
@@ -309,9 +312,10 @@ namespace {
     class placement_delegate final : public luil::win32::window_delegate
     {
     public:
-        explicit placement_delegate(placement_probe& probe, const bool send_setting_change = false)
+        explicit placement_delegate(placement_probe& probe, const bool send_setting_change = false, const std::uint32_t announced_dpi = 0)
             : probe_ { probe }
             , send_setting_change_ { send_setting_change }
+            , announced_dpi_ { announced_dpi }
         {
         }
         [[nodiscard]] luil::app_message make_metrics_message(const luil::window_metrics& metrics) override
@@ -350,12 +354,32 @@ namespace {
                 SendMessageW(window, WM_SETTINGCHANGE, 0, 0);
                 probe_.metrics_calls_during_setting_change = probe_.metrics_calls - before;
             }
+            if (announced_dpi_ != 0)
+            {
+                // OS 배율을 바꾸지 않고 메시지만 보낸다. 제안 사각형은 OS가 주듯 지금 창을 새 배율의 비로 바꾼 것이다 —
+                // 시스템 배율을 따르는 창이면 이 크기가 된다. 숨은 창이고 바로 닫으므로 어느 쪽이든 test 밖에 남지 않는다.
+                RECT suggested { probe_.before_show };
+                suggested.right = suggested.left + MulDiv(suggested.right - suggested.left, static_cast<int>(announced_dpi_), static_cast<int>(probe_.dpi));
+                suggested.bottom = suggested.top + MulDiv(suggested.bottom - suggested.top, static_cast<int>(announced_dpi_), static_cast<int>(probe_.dpi));
+                SendMessageW(window, WM_DPICHANGED, MAKEWPARAM(announced_dpi_, announced_dpi_), reinterpret_cast<LPARAM>(&suggested));
+                RECT bounds {};
+                GetWindowRect(window, &bounds);
+                probe_.bounds_after_dpi_change = bounds;
+                // 배율을 재정의한 창은 이 알림에 metrics를 다시 내지 않는다. 지금 창이 쥔 배율을 보려고 같은 크기의
+                // `WM_SIZE`로 metrics를 한 번 더 받는다 — 크기가 같아 창은 그대로다.
+                RECT client {};
+                GetClientRect(window, &client);
+                SendMessageW(window, WM_SIZE, SIZE_RESTORED, MAKELPARAM(client.right, client.bottom));
+                probe_.scale_after_dpi_change = probe_.metrics.scale;
+            }
             PostMessageW(window, WM_CLOSE, 0, 0);
         }
 
     private:
         placement_probe& probe_;
         bool send_setting_change_ { false };
+        // 0이 아니면 `on_started`에서 이 DPI로 바뀌었다고 알린다 (`WM_DPICHANGED`).
+        std::uint32_t announced_dpi_ { 0 };
     };
 
     [[nodiscard]] MONITORINFO test_monitor()
@@ -459,14 +483,39 @@ namespace {
         return bounds;
     }
 
+    // 배율 재정의 test가 쓸 재정의다. 주 모니터의 시스템 배율과 **다른** 값을 고른다.
+    // 같으면 재정의를 무시하는 창도 같은 크기·같은 배율을 내어 test가 아무것도 가르지 못한다 (150% 모니터의 1.5).
+    struct scale_override_choice
+    {
+        float scale { 0.0f };
+        // 재정의가 만드는 DPI다 (`96 × scale`).
+        std::uint32_t dpi { 0 };
+        // 주 모니터의 시스템 DPI다.
+        std::uint32_t system_dpi { 0 };
+    };
+
+    [[nodiscard]] scale_override_choice choose_scale_override()
+    {
+        luil::win32::enable_per_monitor_dpi_awareness();
+        const POINT origin {};
+        UINT dpi_x { 96 };
+        UINT dpi_y { 96 };
+        REQUIRE(SUCCEEDED(GetDpiForMonitor(MonitorFromPoint(origin, MONITOR_DEFAULTTOPRIMARY), MDT_EFFECTIVE_DPI, &dpi_x, &dpi_y)));
+        if (dpi_x == 144)
+            return { 1.25f, 120, dpi_x };
+        return { 1.5f, 144, dpi_x };
+    }
+
     // `expected_dpi`가 0이 아니면 metrics의 배율을 그 값으로 견준다 (배율 재정의). 0이면 창의 시스템 DPI다.
-    [[nodiscard]] placement_probe run_placement_probe(luil::win32::window_config config, const bool send_setting_change = false, const std::uint32_t expected_dpi = 0)
+    // `announced_dpi`가 0이 아니면 시작 직후 그 DPI로 바뀌었다고 창에 알린다 (`WM_DPICHANGED`).
+    [[nodiscard]] placement_probe run_placement_probe(
+        luil::win32::window_config config, const bool send_setting_change = false, const std::uint32_t expected_dpi = 0, const std::uint32_t announced_dpi = 0)
     {
         luil::win32::enable_per_monitor_dpi_awareness();
         const luil::win32::com_sta_scope com {};
         placement_probe probe {};
         placement_driver driver {};
-        placement_delegate delegate { probe, send_setting_change };
+        placement_delegate delegate { probe, send_setting_change, announced_dpi };
         config.class_name = placement_class_name;
         config.caption.title = u8"initial placement";
         config.renderer = luil::renderer_mode::cpu;
@@ -911,8 +960,10 @@ TEST_CASE("Invalid initial placements use the complete default placement", "[win
 
 TEST_CASE("A window with a scale override draws at that scale whatever the monitor says", "[win32][window][scale-override]")
 {
-    // 시스템 배율을 바꾸지 않고 1.5로 본다. 첫 metrics의 scale이 1.5이고 논리 크기 400x300이 600x450 물리 픽셀이다.
+    // 시스템 배율을 바꾸지 않고 재정의한 배율로 본다. 첫 metrics의 scale이 그 값이고 논리 크기 400x300이 그 배율의 물리 픽셀이다
+    // (1.5면 600x450).
     const MONITORINFO monitor { test_monitor() };
+    const scale_override_choice choice { choose_scale_override() };
     luil::win32::window_config config {};
     config.initial_position = luil::win32::window_position { monitor.rcWork.left + 80, monitor.rcWork.top + 80 };
     // 기본 최소 크기(480×320)가 이 시험의 요청 크기보다 크므로 최소 크기 보정과 배율 검사를 분리한다.
@@ -920,32 +971,51 @@ TEST_CASE("A window with a scale override draws at that scale whatever the monit
     config.minimum_client_height = 200;
     config.initial_width = 400;
     config.initial_height = 300;
-    config.scale_override = 1.5f;
-    const placement_probe probe { run_placement_probe(config, false, 144) };
-    REQUIRE(probe.before_show.right - probe.before_show.left == 600);
-    REQUIRE(probe.before_show.bottom - probe.before_show.top == 450);
+    config.scale_override = choice.scale;
+    // 시스템이 다른 배율로 바뀌었다고 알려도 그대로여야 한다. 시스템 배율·재정의 어느 쪽과도 다른 DPI를 알린다.
+    const std::uint32_t announced_dpi { choice.system_dpi == 192 ? 168u : 192u };
+    const placement_probe probe { run_placement_probe(config, false, choice.dpi, announced_dpi) };
+    // 전제: 이 창의 시스템 배율이 재정의와 다르다. 같으면 아래 단언은 재정의가 없어도 참이다.
+    REQUIRE(probe.dpi != choice.dpi);
+    REQUIRE(probe.before_show.right - probe.before_show.left == MulDiv(config.initial_width, static_cast<int>(choice.dpi), 96));
+    REQUIRE(probe.before_show.bottom - probe.before_show.top == MulDiv(config.initial_height, static_cast<int>(choice.dpi), 96));
+
+    // 배율 변경 알림은 크기도 배율도 바꾸지 않는다.
+    REQUIRE(probe.bounds_after_dpi_change.has_value());
+    REQUIRE(EqualRect(&*probe.bounds_after_dpi_change, &probe.before_show));
+    REQUIRE(probe.scale_after_dpi_change.has_value());
+    REQUIRE(*probe.scale_after_dpi_change == static_cast<float>(choice.dpi) / 96.0f);
 }
 
 TEST_CASE("Restoring physical bounds checks logical minimums at the overridden scale", "[win32][window][scale-override]")
 {
     const MONITORINFO monitor { test_monitor() };
+    const scale_override_choice choice { choose_scale_override() };
     luil::win32::window_config config {};
+    // 물리친 배치는 이 자리로 물러선다. 배율을 잰 주 모니터에 뜨도록 자리를 정해 둔다.
+    config.initial_position = luil::win32::window_position { monitor.rcWork.left + 80, monitor.rcWork.top + 80 };
     config.minimum_client_width = 300;
     config.minimum_client_height = 200;
     config.initial_width = 400;
     config.initial_height = 300;
-    config.scale_override = 1.5f;
+    config.scale_override = choice.scale;
+    // 최소 폭의 물리 픽셀은 재정의한 배율로 센다 (1.5면 450). 경계의 양쪽을 본다 — 시스템 배율로 세는 창은
+    // 그 배율이 더 작으면 한 픽셀 모자란 폭을 받아들이고, 더 크면 꼭 맞는 폭을 물리친다.
+    const int minimum_width { MulDiv(config.minimum_client_width, static_cast<int>(choice.dpi), 96) };
     luil::window_placement saved { saved_test_placement(monitor) };
-    saved.width = 420;
+    saved.width = minimum_width - 1;
     saved.height = 360;
     config.initial_placement = saved;
-    const auto rejected { run_placement_probe(config, false, 144) };
-    REQUIRE(rejected.before_show.right - rejected.before_show.left == 600);
-    REQUIRE(rejected.before_show.bottom - rejected.before_show.top == 450);
+    const auto rejected { run_placement_probe(config, false, choice.dpi) };
+    // 전제: 이 창의 시스템 배율이 재정의와 다르다. 같으면 두 배율의 최소 크기가 같아 아래 단언이 아무것도 가르지 못한다.
+    REQUIRE(rejected.dpi != choice.dpi);
+    REQUIRE(rejected.before_show.right - rejected.before_show.left == MulDiv(config.initial_width, static_cast<int>(choice.dpi), 96));
+    REQUIRE(rejected.before_show.bottom - rejected.before_show.top == MulDiv(config.initial_height, static_cast<int>(choice.dpi), 96));
 
-    saved.width = 520;
+    saved.width = minimum_width;
     config.initial_placement = saved;
-    const auto restored { run_placement_probe(config, false, 144) };
+    const auto restored { run_placement_probe(config, false, choice.dpi) };
+    REQUIRE(restored.dpi != choice.dpi);
     REQUIRE(restored.before_show.right - restored.before_show.left == saved.width);
     REQUIRE(restored.before_show.bottom - restored.before_show.top == saved.height);
 }

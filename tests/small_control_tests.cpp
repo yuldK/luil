@@ -7,6 +7,12 @@
 #include "include/core/SkBitmap.h"
 #include "include/core/SkCanvas.h"
 #include "include/core/SkColor.h"
+#include "include/core/SkFontMetrics.h"
+#include "include/core/SkPath.h"
+#include "include/core/SkRect.h"
+#include "include/core/SkRefCnt.h"
+#include "include/core/SkTypeface.h"
+#include "include/utils/SkCustomTypeface.h"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -35,16 +41,59 @@ namespace {
         return SkColorGetR(color) > 200 && SkColorGetG(color) < 90 && SkColorGetB(color) < 90;
     }
 
+    // `typeface`는 글을 그릴 UI 글꼴이다. 비면 글은 그려지지 않는다 — core test에는 OS 글꼴이 없다.
     template<typename Element>
-    [[nodiscard]] SkBitmap render(const Element& element, const int width, const int height, luil::ui_color_palette palette)
+    [[nodiscard]] SkBitmap render(const Element& element, const int width, const int height, luil::ui_color_palette palette, SkTypeface* const typeface = nullptr)
     {
         SkBitmap bitmap {};
         bitmap.allocN32Pixels(width, height);
         SkCanvas canvas { bitmap };
         canvas.clear(SK_ColorWHITE);
-        luil::draw_context draw { .canvas = canvas, .palette = palette, .scale = 1.0f };
+        luil::draw_context draw { .canvas = canvas, .ui_typeface = typeface, .palette = palette, .scale = 1.0f };
         element.draw(draw, {});
         return bitmap;
+    }
+
+    // 글자마다 같은 직사각형인 메모리 글꼴이다 (ASCII, 한 글자 0.5em). 글자색이 실제로 칠해졌는지 픽셀로 본다.
+    //  - 사용자 typeface는 글자 값이 곧 글리프 번호다.
+    [[nodiscard]] sk_sp<SkTypeface> block_typeface()
+    {
+        SkFontMetrics metrics {};
+        metrics.fAscent = -0.8f;
+        metrics.fDescent = 0.2f;
+        const SkPath block { SkPath::Rect(SkRect::MakeLTRB(0.1f, -0.7f, 0.45f, 0.0f)) };
+        SkCustomTypefaceBuilder builder {};
+        builder.setMetrics(metrics);
+        for (SkGlyphID glyph { 0 }; glyph < 128; ++glyph)
+            builder.setGlyph(glyph, 0.5f, block);
+        return builder.detach();
+    }
+
+    // 40×18 자리에 그린 배지에서 표시 색 픽셀의 수다. `text`는 테가 닿지 않는 안쪽 글 자리, `border`는 그 밖이다.
+    struct badge_ink
+    {
+        int border { 0 };
+        int text { 0 };
+    };
+
+    [[nodiscard]] badge_ink badge_ink_of(const luil::badge_config& config, SkTypeface* const typeface)
+    {
+        luil::badge_element badge { {}, config };
+        badge.arrange({ .slot = { 0.0f, 0.0f, 40.0f, 18.0f }, .scale = 1.0f });
+        const SkBitmap bitmap { render(badge, 40, 18, luil::color_palette_for(luil::color_theme::light), typeface) };
+        badge_ink ink {};
+        for (int y { 0 }; y < bitmap.height(); ++y)
+            for (int x { 0 }; x < bitmap.width(); ++x)
+            {
+                if (marked(bitmap.getColor(x, y)) == false)
+                    continue;
+                // 테는 맨 위·아래 줄과 둥근 양 끝에만 선다. 안쪽 여백(6)부터의 가운데 줄들에는 글만 선다.
+                if (x >= 6 && x < 34 && y >= 3 && y < 15)
+                    ++ink.text;
+                else
+                    ++ink.border;
+            }
+        return ink;
     }
 
     [[nodiscard]] ink_box ink_of(const SkBitmap& bitmap)
@@ -180,21 +229,31 @@ TEST_CASE("A neutral badge takes a category color on its border and text", "[ui]
     // 설정은 literal로 남는다 — 높이가 상수식이다.
     STATIC_REQUIRE(luil::badge_element::height_for(luil::badge_config {}) == 18.0f);
 
-    luil::badge_config tag { .text = u8"" };
+    const sk_sp<SkTypeface> face { block_typeface() };
+
+    // 글이 있는 범주 배지는 테와 글자가 둘 다 범주 색이다.
+    luil::badge_config tag { .text = u8"ab" };
     tag.tone_color = [](const luil::ui_color_palette&) { return marker; };
-    luil::badge_element categorized { {}, tag };
-    categorized.arrange({ .slot = { 0.0f, 0.0f, 40.0f, 18.0f }, .scale = 1.0f });
-    REQUIRE(ink_of(render(categorized, 40, 18, luil::color_palette_for(luil::color_theme::light))).count > 0);
+    const badge_ink categorized { badge_ink_of(tag, face.get()) };
+    REQUIRE(categorized.border > 0);
+    REQUIRE(categorized.text > 0);
 
-    // 비우면 지금의 중립 배지다.
-    luil::badge_element plain { {}, luil::badge_config {} };
-    plain.arrange({ .slot = { 0.0f, 0.0f, 40.0f, 18.0f }, .scale = 1.0f });
-    REQUIRE(ink_of(render(plain, 40, 18, luil::color_palette_for(luil::color_theme::light))).count == 0);
+    // 글을 비우면 테만 남는다. 글 자리의 범주 색은 테가 아니라 글자의 것이다.
+    luil::badge_config empty { tag };
+    empty.text.clear();
+    const badge_ink outline { badge_ink_of(empty, face.get()) };
+    REQUIRE(outline.border > 0);
+    REQUIRE(outline.text == 0);
 
-    // 심각도 tone에는 입히지 않는다.
+    // 선택자를 비우면 지금의 중립 배지다. 같은 글도 팔레트의 글자색이다.
+    const badge_ink plain { badge_ink_of(luil::badge_config { .text = u8"ab" }, face.get()) };
+    REQUIRE(plain.border == 0);
+    REQUIRE(plain.text == 0);
+
+    // 심각도 tone에는 입히지 않는다. 테도 글자도 tone의 색이다.
     luil::badge_config warning { tag };
     warning.tone = luil::badge_tone::warning;
-    luil::badge_element severe { {}, warning };
-    severe.arrange({ .slot = { 0.0f, 0.0f, 40.0f, 18.0f }, .scale = 1.0f });
-    REQUIRE(ink_of(render(severe, 40, 18, luil::color_palette_for(luil::color_theme::light))).count == 0);
+    const badge_ink severe { badge_ink_of(warning, face.get()) };
+    REQUIRE(severe.border == 0);
+    REQUIRE(severe.text == 0);
 }
