@@ -54,6 +54,14 @@ namespace luil::win32 {
         // OS focus가 아니다 — popup의 초점은 OS focus로는 영영 보이지 않는다
         // (accessibility-design.md).
         [[nodiscard]] virtual ui_element_id accessibility_focus() const = 0;
+        // 실행 문맥에 실을 키보드 초점이다 (`ui_action_context::focused`). 접근 tree에 맞춰 바꾸지 않은 날 초점이다.
+        //  - `accessibility_focus`는 접근 tree에 없는 자리를 빈 id로, 접근 잎 안의 자리를 그 잎으로 바꿔 답한다.
+        //    그 값을 문맥에 실으면 같은 명령이 포인터·키보드로 실행한 것과 다른 초점을 앱에 준다.
+        //  - 기본은 보고용 초점과 같다. 둘을 구별하지 않는 test 대역이 그대로 선다.
+        [[nodiscard]] virtual ui_element_id accessibility_action_focus() const
+        {
+            return accessibility_focus();
+        }
 
         // 접근 실행이 낸 액션을 통상 규칙대로 배분한다 (앱 메시지·창 명령·클립보드).
         // caption 버튼·파일 놓기와 같은 자리다 — 실행할 것은 tree에 이미 있고

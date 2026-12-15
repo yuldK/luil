@@ -243,6 +243,15 @@ namespace luil::win32 {
         return tree_ != nullptr ? access_focus_target(*tree_, focused) : focused;
     }
 
+    ui_element_id window_surface::accessibility_action_focus() const
+    {
+        app_host* const host { context_.host() };
+        if (host == nullptr)
+            return {};
+        // 포인터·키보드 실행이 문맥에 싣는 그 초점이다 (`interaction_snapshot::focused`). 접근 tree에 맞춰 바꾸지 않는다.
+        return interaction_for_surface(host->acquire_interaction(), id_).focused;
+    }
+
     void window_surface::accessibility_dispatch(std::vector<input_action> actions)
     {
         // 창이 없으면 배분할 자리도 없다 (죽는 중인 표면).

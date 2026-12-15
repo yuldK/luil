@@ -242,7 +242,7 @@ namespace luil {
         float horizontal_percent { access_no_scroll };
         float vertical_percent { access_no_scroll };
         // 그 요소의 표면에서 지금 키보드 초점이 있는 요소다 (부르는 쪽이 아는 만큼). 기본 실행의 문맥
-        // (`ui_action_context::focused`)으로 넘어간다 — 비어 있으면 모른다.
+        // (`ui_action_context::focused`)으로 넘어간다 — 비어 있으면 모른다. 채우는 것은 Windows(UIA) provider뿐이다.
         ui_element_id focused {};
 
         [[nodiscard]] bool operator==(const access_request&) const = default;

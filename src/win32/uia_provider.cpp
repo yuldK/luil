@@ -1142,7 +1142,7 @@ namespace luil::win32 {
                 return UIA_E_ELEMENTNOTENABLED;
             // 실행 문맥이 그 표면의 키보드 초점을 싣는다 (`ui_action_context::focused`).
             access_request located { request };
-            located.focused = host->accessibility_focus();
+            located.focused = host->accessibility_action_focus();
             std::optional<std::vector<input_action>> planned { plan_access_request(*element, located) };
             if (planned.has_value() == false)
                 return UIA_E_INVALIDOPERATION;

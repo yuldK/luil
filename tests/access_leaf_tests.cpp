@@ -159,4 +159,8 @@ TEST_CASE("Focus cannot name a structural leaf absent from the access tree", "[u
     CHECK(luil::access_focus_target(*tree, part_id(u8"gone")) == luil::ui_element_id {});
     const auto nested { build(true, true, true) };
     CHECK(luil::access_focus_target(*nested, part_id(u8"glyph")) == luil::ui_element_id {});
+    // 잎이 아니어도 구조 요소는 접근 tree에 서지 않는다. 접혀 올라온 그 자식은 제 id 그대로다.
+    const auto folded { build(false, true) };
+    CHECK(luil::access_focus_target(*folded, { kind_card, u8"card" }) == luil::ui_element_id {});
+    CHECK(luil::access_focus_target(*folded, part_id(u8"delete")) == part_id(u8"delete"));
 }
