@@ -115,6 +115,7 @@
 #include "luil/ui/text_input_options.h"
 #include "luil/ui/text_input_state.h"
 #include "luil/ui/text_layout.h"
+#include "luil/ui/text_layout_face.h"
 #include "luil/ui/theme_picker_element.h"
 #include "luil/ui/toast_element.h"
 #include "luil/ui/transition.h"
