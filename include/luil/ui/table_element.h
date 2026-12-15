@@ -265,7 +265,9 @@ namespace luil {
     // 열들의 가로 자리다. 폭이 음수인 열은 0으로 본다. 비율 열(`weight`)도 `width`로 본다 — 표는 배치에서 창 폭으로
     // 다시 잰다 (`table_column_widths`).
     [[nodiscard]] std::vector<table_column_span> table_column_spans(std::span<const table_column> columns);
-    // 열 폭의 합이다 (가로로 흐를 내용의 폭).
+    // 열 `width`의 합이다 (가로로 흐를 내용의 폭). 폭이 음수인 열은 0으로 본다.
+    //  - 비율 열(`weight`)도 `width`로 센다 (`table_column_spans`와 같다). 창 폭을 모르는 함수라 차지한 폭이 아니다 —
+    //    배치된 표의 내용 폭은 창 폭으로 다시 잰 `table_element::content_width`다.
     [[nodiscard]] float table_content_width(std::span<const table_column> columns) noexcept;
     // 가로 창 폭이 `available`(논리 픽셀)일 때 열마다 차지하는 폭이다 (논리 픽셀).
     //  - 고정 열(`weight` 0)은 `width`(음수면 0)다. 비율 열은 남는 폭을 `weight` 비율로 나누고 `min_width` 밑으로는 줄지 않는다.
@@ -286,6 +288,7 @@ namespace luil {
     // 가로 스크롤을 범위 안으로 다듬는다. 내용이 창보다 좁으면 0이다.
     [[nodiscard]] float table_clamp_scroll(float scroll_x, float content_width, float viewport_width) noexcept;
     // 앞 count개 열의 폭 합이다 (논리 픽셀). count가 열 수보다 크면 열 수로 다듬고, 폭이 음수인 열은 0으로 본다.
+    //  - 비율 열(`weight`)도 `width`로 센다. 배치된 표의 고정 폭은 차지한 폭으로 다시 잰 `table_element::frozen_width`다.
     [[nodiscard]] float table_frozen_width(std::span<const table_column> columns, std::size_t count) noexcept;
     // 고정 폭을 두고도 흐르는 창이 `table_key_scroll_step`(48) 이상 남는가.
     [[nodiscard]] bool table_frozen_fits(float frozen_width, float viewport_width) noexcept;

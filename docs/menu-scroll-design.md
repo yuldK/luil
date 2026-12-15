@@ -45,6 +45,7 @@ menu.scroll_to_percent = [](float percent) { return luil::make_app_action(scroll
 - 메뉴가 앵커 아래에도 위에도 다 들지 않을 때만 정한다. 더 넓은 쪽의 높이(논리 픽셀로 내림)가 상한이다. `place_field_popup`이 그쪽을 고르므로 메뉴는 `limit` 안에 서고 앵커를 덮지 않는다.
 - 적어도 항목 한 줄과 둘레 여백만큼은 높다.
 - 앱이 `maximum_height`를 이미 주었으면 그대로 둔다.
+- 이렇게 정한 상한은 popup이 든 메뉴에만 적히고 앱이 쥔 `menu_config`에는 없다. 앱의 config로 부른 `maximum_scroll_for`는 0이라 그것으로 다듬으면 흘린 양이 0에 묶인다. 흘린 양의 끝은 돌려받은 popup의 tree 뿌리(`menu_element`)에서 `maximum_scroll()`로 읽는다.
 - 기본은 거짓이다. 그때는 지금처럼 아래에 두어 host가 민다.
 
 ## 접근성

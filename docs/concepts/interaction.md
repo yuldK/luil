@@ -27,7 +27,7 @@ input 스레드의 [`interaction_controller`](../../include/luil/ui/ui_interacti
 
 플랫폼은 누름·이동·뗌 이벤트에 수식 키를 싣는다. Win32 마우스는 wparam의 `MK_CONTROL`·`MK_SHIFT`와 `GetKeyState(VK_MENU)`, 터치·펜은 `POINTER_MOD_CTRL`·`POINTER_MOD_SHIFT`와 `GetKeyState(VK_MENU)`, Android는 하드웨어 키보드의 meta state를 쓰고 키보드가 없으면 모두 거짓이다. 텍스트 칸의 Shift+클릭 선택 확장은 지금처럼 누른 순간의 `shift`로 정한다. OS 파일 drop의 `on_drop`도 놓는 순간의 키 상태를 받지만 OLE에 답하는 효과는 그대로 복사다.
 
-액션 문맥은 그 액션을 부른 입력(`ui_action_context::origin`)과 실행 순간의 키보드 초점(`focused`·`focused_surface`)도 싣는다. 한 요소의 `left_click`을 누름(`pointer`)·Enter(`keyboard_enter`)·Space(`keyboard_space`)·보조 기술(`assistive_technology`)이 함께 부르므로, Enter는 열기이고 Space는 체크인 요소가 이 값으로 가른다. 컨텍스트 메뉴 키와 Shift+F10은 `keyboard_context_menu`, 메뉴 접근 키와 가둠·하위 메뉴를 닫는 키는 `keyboard`다. 초점이 가지를 떠날 때 호출되는 액션은 초점을 옮긴 입력의 출처와 옮긴 뒤의 초점을 받는다. 초점은 실행 순간의 것이라, 누르는 동안 초점을 옮기지 않는 메뉴 막대·메뉴·도구 막대(`set_preserve_pointer_focus`)에서는 명령을 시킨 자리다 — 키 단축키 경로가 정책에서 보는 초점과 같은 값이다. 보조 기술이 시킨 기본 실행은 그 표면의 초점 id만 싣는다.
+액션 문맥은 그 액션을 부른 입력(`ui_action_context::origin`)과 실행 순간의 키보드 초점(`focused`·`focused_surface`)도 싣는다. 한 요소의 `left_click`을 누름(`pointer`)·Enter(`keyboard_enter`)·Space(`keyboard_space`)·보조 기술(`assistive_technology`)이 함께 부르므로, Enter는 열기이고 Space는 체크인 요소가 이 값으로 가른다. 컨텍스트 메뉴 키와 Shift+F10은 `keyboard_context_menu`, 메뉴 접근 키와 가둠·하위 메뉴를 닫는 키는 `keyboard`다. 초점이 가지를 떠날 때 호출되는 액션은 초점을 옮긴 입력의 출처와 옮긴 뒤의 초점을 받는다. 초점은 실행 순간의 것이라, 누르는 동안 초점을 옮기지 않는 메뉴 막대·메뉴·도구 막대(`set_preserve_pointer_focus`)에서는 명령을 시킨 자리다 — 키 단축키 경로가 정책에서 보는 초점과 같은 값이다. 보조 기술이 시킨 기본 실행은 Windows(UIA)에서만 그 표면의 초점 id를 싣고 표면은 비운다. 다른 플랫폼에서는 둘 다 비어 있다.
 
 포인터는 이벤트의 surface id로 tree를 선택한다. key는 논리 초점이 있으면 `focused_surface`를 사용하고, 없으면 키 이벤트가 온 표면을 Tab·기본 버튼·modal dismiss의 시작점으로 사용한다. popup은 OS 초점을 받지 않으므로 anchor 창이 전달한 키가 popup의 논리 초점으로 갈 수 있다.
 
@@ -44,14 +44,15 @@ input 스레드의 [`interaction_controller`](../../include/luil/ui/ui_interacti
    - 검증: [keyboard_context_menu_tests.cpp](../../tests/keyboard_context_menu_tests.cpp) (배율 1·1.5·2의 행 가운데, 창 밖·반쯤 보이는 행, 꺼진 커서 행, 메뉴 없는 목록, 표 본문).
 2. 초점 컨트롤의 Space·Enter 실행
 3. Tab·Shift+Tab 초점 이동
-4. 초점 텍스트 입력의 편집 키
-5. 초점 값 컨트롤의 화살표·Page·Home·End
-6. focus group 내부 탐색
-7. 진행 중인 drag의 Esc 취소
-8. 초점 element부터 root까지의 `key_handler` ([키 조상 전파](../key-propagation-design.md))
-9. focus trap의 Esc dismiss
-10. 기본 버튼의 Enter 실행
-11. 앱 정책의 `on_key()`
+4. F6·Shift+F6 초점 영역 이동: `interaction_config::region_cycle_keys`를 켰고 옮길 영역이 있을 때만이다 ([초점 영역과 F6 순환](../focus-region-design.md))
+5. 초점 텍스트 입력의 편집 키
+6. 초점 값 컨트롤의 화살표·Page·Home·End
+7. focus group 내부 탐색
+8. 진행 중인 drag의 Esc 취소
+9. 초점 element부터 root까지의 `key_handler` ([키 조상 전파](../key-propagation-design.md))
+10. focus trap의 Esc dismiss
+11. 기본 버튼의 Enter 실행
+12. 앱 정책의 `on_key()`
 
 텍스트 초점에서 Space 키 이벤트는 소비하고 실제 글자는 문자 이벤트로 받는다. Enter는 기본 버튼 경로까지 흐를 수 있다. Tab은 초점 element가 `takes_tab`을 선언하지 않았고 이동할 자리가 있을 때 이동으로 소비한다. 그렇지 않으면 뒤의 라우팅이 이어진다. Shift가 아닌 수정자를 동반한 Enter는 기본 버튼 실행 대상에서 제외한다.
 

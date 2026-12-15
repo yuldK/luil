@@ -61,7 +61,7 @@
 
 `badge_config::tone_color`는 중립(`neutral`) 배지의 테두리와 글 색을 정하는 팔레트 선택 함수 포인터다(`ui_color (*)(const ui_color_palette&)`). 태그 범주처럼 심각도가 아닌 색 구분에 쓴다.
 
-- 심각도 tone(`accent`·`success`·`warning`·`error`)에는 입히지 않는다 — 심각도 색은 테마가 정한다.
+- 중립이 아닌 tone(`accent`·`warning`·`error`)에는 입히지 않는다 — 강조색과 심각도 색은 테마가 정한다.
 - `std::function`이 아니라 함수 포인터다. `badge_config`는 literal 형이어서 `height_for`가 상수식이고, 이 성질을 지킨다. 캡처가 필요한 색은 팔레트 칸을 고르는 함수로 바꿔 쓴다.
 
 ## 토스트의 가운데 자리, 단추 폭, 줄 수
