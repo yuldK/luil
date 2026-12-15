@@ -677,17 +677,24 @@ namespace luil {
                 const SkFont label_font { make_text_font(context, { .size = context.metrics.body_font_size, .weight = selected ? context.metrics.font_weights.selected_tab : context.metrics.font_weights.body_text }) };
                 // 배지가 이름보다 먼저 자리를 갖는다 — 잘린 개수는 틀린 개수로 읽힌다.
                 //  - 이름 뒤에 붙이면 배지의 오른쪽 끝은 이름 끝 + 간격 + 배지 폭이다. 자리가 모자라면 끝에 붙인 것과 같다.
+                float fitted_label { 0.0f };
                 if (item_.badge.has_value() && text_right > text_left)
                 {
                     float badge_right { text_right };
                     if (badge_placement_ == tab_badge_placement::after_label)
                     {
-                        const float label { item_.label.empty() ? 0.0f : measure_text(item_.label, label_font) + tab_badge_gap * scale };
-                        badge_right = std::min(text_right, text_left + label + badge_width(context, scale));
+                        const float name { item_.label.empty() ? 0.0f : measure_text(item_.label, label_font) };
+                        const float label { item_.label.empty() ? 0.0f : name + tab_badge_gap * scale };
+                        const float wanted { text_left + label + badge_width(context, scale) };
+                        badge_right = std::min(text_right, wanted);
+                        if (wanted <= text_right)
+                            fitted_label = name;
                     }
                     text_right = draw_badge(context, text_left, badge_right, box, scale) - tab_badge_gap * scale;
                 }
-                const float text_width { text_right - text_left };
+                // 이름 끝에 맞춰 선 배지에서 되돌린 폭은 float 오차로 잰 폭보다 한 끗 좁을 수 있다. 그러면 자리가 남는데도
+                // 이름이 말줄임된다. 이름 폭대로 선 배지라면 잰 폭을 그대로 쓴다.
+                const float text_width { std::max(text_right - text_left, fitted_label) };
                 if (text_width > 0.0f)
                 {
                     const SkFont& font { label_font };
