@@ -730,10 +730,18 @@ namespace luil {
         if (item.expansion == list_expansion::expanded)
             return std::vector<input_action> { config_.set_expanded(item.key, false) };
         // 접혔거나 잎이면 부모로 간다. 부모는 앞쪽에서 처음 만나는 더 얕은 항목이다 (평탄화의 순서).
+        //  - 제목·구분 줄과 흐린 가지에는 서지 않는다 (→가 그런 자식에 서지 않는 것과 같다). 그 부모는 갈 곳이 아니다.
         if (item.depth > 0 && moves_cursor())
+        {
             for (std::size_t parent = index; parent > 0u; --parent)
-                if (model()[parent - 1u].depth < item.depth)
-                    return move_cursor(parent - 1u, {});
+            {
+                if (model()[parent - 1u].depth >= item.depth)
+                    continue;
+                if (selectable(model()[parent - 1u]) == false)
+                    break;
+                return move_cursor(parent - 1u, {});
+            }
+        }
         return std::nullopt;
     }
 
