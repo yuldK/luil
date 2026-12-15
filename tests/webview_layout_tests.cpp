@@ -218,20 +218,20 @@ TEST_CASE("Webview focus retries until ready and stays put across other surfaces
     const auto move = [&calls](const std::u8string&) {
         return ++calls > 1;
     };
-    history.deliver(u8"main", u8"page", true, move);
-    history.deliver(u8"main", u8"page", true, move);
+    history.deliver(u8"main", u8"page", true, true, move);
+    history.deliver(u8"main", u8"page", true, true, move);
     REQUIRE(calls == 2);
-    history.deliver(u8"popup", u8"", false, move);
-    history.deliver(u8"main", u8"page", true, move);
+    history.deliver(u8"popup", u8"", false, false, move);
+    history.deliver(u8"main", u8"page", true, true, move);
     REQUIRE(calls == 2);
     history.entered(u8"second", u8"other");
-    history.deliver(u8"second", u8"other", true, move);
+    history.deliver(u8"second", u8"other", true, true, move);
     REQUIRE(calls == 2);
     history.forget(u8"main");
-    history.deliver(u8"main", u8"page", true, move);
+    history.deliver(u8"main", u8"page", true, true, move);
     REQUIRE(calls == 3);
-    history.deliver(u8"main", u8"", false, move);
-    history.deliver(u8"main", u8"page", true, move);
+    history.deliver(u8"main", u8"", false, false, move);
+    history.deliver(u8"main", u8"page", true, true, move);
     REQUIRE(calls == 4);
 }
 
@@ -243,17 +243,25 @@ TEST_CASE("Webview focus is not delivered again after the page was covered for a
         ++calls;
         return true;
     };
-    history.deliver(u8"main", u8"page", true, move);
+    history.deliver(u8"main", u8"page", true, true, move);
     REQUIRE(calls == 1);
-    // 토스트가 자리표를 덮거나 스크롤로 자리표가 밖에 나간 frame이다. 논리 초점은 그대로 자리표에 있다.
-    history.deliver(u8"main", u8"page", false, move);
-    history.deliver(u8"main", u8"page", true, move);
+    // 토스트가 아래층 웹뷰의 귀퉁이를 덮은 frame이다. 웹뷰는 여전히 보이고 페이지가 초점을 쥐고 있다.
+    history.deliver(u8"main", u8"page", true, false, move);
+    history.deliver(u8"main", u8"page", true, true, move);
     REQUIRE(calls == 1);
 
-    // 넘긴 적이 없는 웹뷰는 닿지 않는 동안 넘기지 않고, 닿으면 한 번 넘긴다.
-    history.deliver(u8"main", u8"other", false, move);
+    // 스크롤 밖으로 나가 감춰진 웹뷰는 페이지가 초점을 놓는다. 돌아오면 다시 넘긴다.
+    history.deliver(u8"main", u8"page", false, false, move);
     REQUIRE(calls == 1);
-    history.deliver(u8"main", u8"other", true, move);
-    history.deliver(u8"main", u8"other", true, move);
+    history.deliver(u8"main", u8"page", true, true, move);
+    history.deliver(u8"main", u8"page", true, true, move);
+    REQUIRE(calls == 2);
+    calls = 1;
+
+    // 넘긴 적이 없는 웹뷰는 닿지 않는 동안 넘기지 않고, 닿으면 한 번 넘긴다.
+    history.deliver(u8"main", u8"other", true, false, move);
+    REQUIRE(calls == 1);
+    history.deliver(u8"main", u8"other", true, true, move);
+    history.deliver(u8"main", u8"other", true, true, move);
     REQUIRE(calls == 2);
 }
