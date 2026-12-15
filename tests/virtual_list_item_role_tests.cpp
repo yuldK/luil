@@ -226,6 +226,37 @@ TEST_CASE("A default separator row draws a centered divider and a header stays u
     }
 }
 
+TEST_CASE("The left key of a tree list never parks the cursor on a header or dimmed parent", "[ui][list][item-role]")
+{
+    // 0 "최근"(제목) 1 a(가지) 2 a1 3 b(흐린 가지) 4 b1 — 제목 아래 항목은 한 단 깊다.
+    const auto tree_config = [](const std::u8string& cursor) {
+        luil::virtual_list_config config {};
+        config.owner = u8"groups";
+        config.row_height = 20.0f;
+        config.items = { entry(u8"최근", luil::access_role::header), entry(u8"a"), entry(u8"a1"), entry(u8"b"), entry(u8"b1") };
+        config.items[1].depth = 1;
+        config.items[1].expansion = luil::list_expansion::collapsed;
+        config.items[2].depth = 2;
+        config.items[3].depth = 1;
+        config.items[3].enabled = false;
+        config.items[4].depth = 2;
+        config.cursor = cursor;
+        config.move = [](const std::u8string& key) { return luil::make_app_action(move_intent { key }); };
+        config.set_expanded = [](const std::u8string& key, bool) { return luil::make_app_action(select_intent { key }); };
+        return config;
+    };
+
+    // 항목인 부모로는 간다.
+    const auto to_entry { list_of(*published(tree_config(u8"a1"))).step_tree(false) };
+    REQUIRE(to_entry.has_value());
+    REQUIRE(message_at<move_intent>(*to_entry, 0) != nullptr);
+    REQUIRE(message_at<move_intent>(*to_entry, 0)->key == u8"a");
+    // 부모가 제목 줄이면 갈 곳이 없다. 커서 메시지를 내지 않는다.
+    REQUIRE_FALSE(list_of(*published(tree_config(u8"a"))).step_tree(false).has_value());
+    // 흐린 가지도 설 자리가 아니다.
+    REQUIRE_FALSE(list_of(*published(tree_config(u8"b1"))).step_tree(false).has_value());
+}
+
 TEST_CASE("A virtual list can be its own focus region stop", "[ui][list][focus-region]")
 {
     auto list { std::make_unique<luil::virtual_list_element>(grouped_config()) };
