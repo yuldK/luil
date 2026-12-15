@@ -44,6 +44,8 @@ namespace luil {
         // (docs/menu-scroll-design.md).
         //  - 아래에도 위에도 다 들지 않을 때만 정한다. 더 넓은 쪽의 높이가 상한이고, 메뉴는 그쪽에 서서 앵커를 덮지 않는다.
         //  - 앱이 `maximum_height`를 이미 주었으면 그대로 둔다. 상한이 선 메뉴는 안쪽이 흐르므로 `menu_config::scroll`을 함께 준다.
+        //  - 여기서 정한 상한은 앱이 쥔 `menu_config`에 적히지 않는다. 흘린 양의 끝은 `menu_element::maximum_scroll_for(config)`가
+        //    아니라 돌려받은 popup의 tree 뿌리(`menu_element::maximum_scroll()`)에서 읽는다.
         bool fit_to_limit { false };
     };
 
