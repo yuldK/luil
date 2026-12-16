@@ -1195,15 +1195,17 @@ if(LUIL_PLATFORM STREQUAL "ios")
     endif()
 endif()
 
-# CommonMark 파서는 원본 C로 컴파일해 core 정적 라이브러리에 담는다.
-target_sources(luil_core PRIVATE
+# Visual Studio는 한 target의 C와 C++에 같은 경고 수준을 쓴다.
+# 외부 C 소스만 따로 컴파일하고 객체는 기존 core 정적 라이브러리에 담는다.
+add_library(luil_md4c OBJECT
     "${LUIL_THIRD_PARTY_DIRECTORY}/md4c/md4c.c"
     "${LUIL_THIRD_PARTY_DIRECTORY}/md4c/entity.c")
+target_compile_options(luil_md4c PRIVATE
+    $<$<C_COMPILER_ID:MSVC>:/W0>
+    $<$<C_COMPILER_ID:Clang,AppleClang>:-w>)
+luil_set_ide_folder("Libraries" luil_md4c)
+target_sources(luil_core PRIVATE $<TARGET_OBJECTS:luil_md4c>)
 target_include_directories(luil_core SYSTEM PRIVATE "${LUIL_THIRD_PARTY_DIRECTORY}/md4c")
-set_source_files_properties(
-    "${LUIL_THIRD_PARTY_DIRECTORY}/md4c/md4c.c"
-    "${LUIL_THIRD_PARTY_DIRECTORY}/md4c/entity.c"
-    PROPERTIES COMPILE_OPTIONS "$<IF:$<C_COMPILER_ID:MSVC>,/w,-w>")
 
 # 원본의 줄 끝을 유지한 채 고정 릴리스의 체크섬을 확인한다.
 file(READ "${LUIL_THIRD_PARTY_DIRECTORY}/md4c/version.json" md4c_manifest)
