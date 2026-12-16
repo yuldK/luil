@@ -274,6 +274,19 @@ target_sources(luil_core_tests PRIVATE
     "${PROJECT_SOURCE_DIR}/examples/demo/toasts_page.cpp"
     "${PROJECT_SOURCE_DIR}/examples/demo/zoom_page.cpp"
     demo_gallery_tests.cpp)
+
+# MSBuild는 동명 소스의 객체 경로가 달라도 모듈 스캔 결과를 같은 파일에 쓴다.
+# 두 demo의 소스 목록에서 디렉터리 이름을 가져와 새 페이지도 서로 덮어쓰지 않게 한다.
+if(CMAKE_GENERATOR MATCHES "^Visual Studio")
+    get_target_property(core_test_sources luil_core_tests SOURCES)
+    foreach(source IN LISTS core_test_sources)
+        if(source MATCHES "/examples/(demo|mobile_demo)/([^/]+[.]cpp)$")
+            set_property(SOURCE "${source}" APPEND PROPERTY VS_SETTINGS
+                "ModuleDependenciesFile=$(IntDir)${CMAKE_MATCH_1}.${CMAKE_MATCH_2}.module.json")
+        endif()
+    endforeach()
+endif()
+
 target_include_directories(luil_core_tests
     PRIVATE
         "${LUIL_SOURCE_DIRECTORY}"
