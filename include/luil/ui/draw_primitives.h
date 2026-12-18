@@ -245,6 +245,7 @@ namespace luil {
     inline constexpr std::chrono::milliseconds spinner_period { 1000 };
 
     // `target` 중앙을 축으로 글리프를 돌려 그린다.
+    // 윤곽선이 있는 글리프는 글꼴의 가로 진행 폭과 위아래 메트릭이 정한 칸의 중심을 축에 맞춘다.
     // 각도는 `now`만의 함수라 어느 frame에 그려도 위상이 같다.
     //  - caret 깜빡임과 같은 규칙이다.
     void draw_spinning_glyph(SkCanvas& canvas, char32_t codepoint, const rect_f& target, const SkFont& font, const SkPaint& paint, std::chrono::steady_clock::time_point now);

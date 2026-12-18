@@ -11,6 +11,7 @@
 #include "include/core/SkFont.h"
 #include "include/core/SkFontMetrics.h"
 #include "include/core/SkPaint.h"
+#include "include/core/SkPath.h"
 #include "include/core/SkPoint.h"
 #include "include/core/SkRRect.h"
 #include "include/core/SkRect.h"
@@ -711,9 +712,27 @@ namespace luil {
 
     void draw_spinning_glyph(SkCanvas& canvas, const char32_t codepoint, const rect_f& target, const SkFont& font, const SkPaint& paint, const std::chrono::steady_clock::time_point now)
     {
+        const SkGlyphID glyph { font.unicharToGlyph(static_cast<SkUnichar>(codepoint)) };
+        if (glyph == 0)
+            return;
+
         const SkAutoCanvasRestore restore { &canvas, true };
         canvas.rotate(spinner_angle(now), target.x + target.width / 2.0f, target.y + target.height / 2.0f);
-        draw_centered_glyph(canvas, codepoint, target, font, paint);
+        const auto path { font.getPath(glyph) };
+        if (path.has_value() == false)
+        {
+            draw_centered_glyph(canvas, codepoint, target, font, paint);
+            return;
+        }
+
+        // 로딩 글리프는 윗반원이라 잉크의 가운데를 축에 맞추면 원의 중심이 축 둘레를 돈다.
+        // 글꼴이 정한 칸을 맞추고, 각도마다 픽셀에 맞춰지는 글자 대신 윤곽선을 돌린다.
+        SkFont metrics { font };
+        metrics.setLinearMetrics(true);
+        canvas.translate(target.x + (target.width - metrics.getWidth(glyph)) / 2.0f
+            , target.y + centered_text_baseline(metrics, target.height)
+        );
+        canvas.drawPath(*path, paint);
     }
 
     float centered_text_baseline(const SkFont& font, const float target_height)

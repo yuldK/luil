@@ -2,6 +2,7 @@
 
 #include "luil/generated/codicons.h"
 #include "luil/ui/draw_primitives.h"
+#include "luil/ui/spinner_element.h"
 #include "luil/ui/tab_bar_element.h"
 #include "luil/ui/ui_tree.h"
 #include "win32/embedded_assets.h"
@@ -17,10 +18,12 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <cmath>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <limits>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -139,6 +142,59 @@ TEST_CASE("Glyph elements use Codicons by default and retain a custom font", "[u
     // 같은 폰트를 일반 텍스트 API에서도 그대로 사용할 수 있다.
     const SkFont text_font { custom.typeface, 24.0f };
     REQUIRE(luil::measure_text(u8"\uEA60", text_font) > 0.0f);
+}
+
+TEST_CASE("The loading arc stays on one circle as the spinner turns", "[ui][glyph][spinner]")
+{
+    const auto face { luil::load_codicon_typeface() };
+    REQUIRE(face != nullptr);
+    const auto palette { luil::color_palette_for(luil::color_theme::dark) };
+    constexpr luil::rect_f box { 2.25f, 3.5f, 36.0f, 32.0f };
+    SkBitmap bitmap {};
+    bitmap.allocN32Pixels(40, 40);
+    SkCanvas canvas { bitmap };
+
+    for (const auto [size, scale] : { std::pair { 11.0f, 1.25f }, std::pair { 16.0f, 1.0f }, std::pair { 16.0f, 1.5f } })
+    {
+        luil::spinner_element spinner { {}, { .size = size } };
+        spinner.arrange({ .slot = box, .scale = scale });
+        const float unit { size * scale / 16.0f };
+        for (int step = 0; step < 8; ++step)
+        {
+            CAPTURE(size, scale, step);
+            canvas.clear(SK_ColorTRANSPARENT);
+            const auto now { std::chrono::steady_clock::time_point {} + luil::spinner_period * step / 8 };
+            luil::draw_context context { .canvas = canvas, .codicon_typeface = face.get(), .palette = palette, .scale = scale, .now = now };
+            spinner.draw(context, {});
+
+            // 반원은 돌면서 잉크의 무게중심이 바뀌므로 칸 가운데에서 획까지의 거리를 잰다.
+            float inner { size * scale };
+            float outer {};
+            float vertical_sum {};
+            for (int y = 0; y < bitmap.height(); ++y)
+            {
+                for (int x = 0; x < bitmap.width(); ++x)
+                {
+                    if (SkColorGetA(bitmap.getColor(x, y)) < 128)
+                        continue;
+                    const float dx { static_cast<float>(x) + 0.5f - (box.x + box.width / 2.0f) };
+                    const float dy { static_cast<float>(y) + 0.5f - (box.y + box.height / 2.0f) };
+                    const float radius { std::hypot(dx, dy) };
+                    inner = std::min(inner, radius);
+                    outer = std::max(outer, radius);
+                    vertical_sum += dy;
+                }
+            }
+            // Codicon의 16칸 중 5~6칸에 든 획에 래스터 오차를 반 픽셀 허용한다.
+            REQUIRE(inner <= outer);
+            REQUIRE(inner >= 5.0f * unit - 0.5f);
+            REQUIRE(outer <= 6.0f * unit + 0.5f);
+            if (step == 0)
+                REQUIRE(vertical_sum < 0.0f);
+            if (step == 4)
+                REQUIRE(vertical_sum > 0.0f);
+        }
+    }
 }
 
 TEST_CASE("A preview paints a spinning badge as a stationary Codicon", "[ui][tab][preview][glyph]")
