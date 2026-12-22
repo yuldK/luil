@@ -21,7 +21,33 @@ UI 스레드는 logic이 게시한 `ui_frame`과 input의 `interaction_snapshot`
 | `gpu` | 이 플랫폼의 GPU 경로다. Windows에서는 `direct3d`와 같고 Android에서는 Vulkan이다. 앱이 플랫폼마다 다른 값을 쓰지 않도록 둔다. |
 | `automatic` | GPU(Windows는 Direct3D, Android는 Vulkan)를 우선하며 생성·resize·render 실패 시 CPU로 전환한다. |
 
+**제출하지 못한 frame은 render 실패다.** 표시 호출의 결과만으로는 모자란다. Skia는 GPU에 일을 내지 못하면 장치가 멀쩡해도 자기 컨텍스트를 스스로 버리고, 그 뒤의 호출은 조용히 지나간다. 이때 `Present`는 성공하고 창은 빈 채로 남는다. 그래서 렌더러는 표시하기 **전에** 셋을 함께 본다.
+
+- flush 결과가 실패다 (`FlushResult::fSuccess`).
+- `submit()`이 `false`를 돌려준다.
+- 제출한 뒤 컨텍스트가 버려져 있다 (`GrDirectContext::abandoned()`).
+
+하나라도 해당하면 그 frame을 표시하지 않고 `render()`가 `false`를 돌려준다. 이후는 위 표의 정책 그대로다. `automatic`은 같은 호출 안에서 CPU로 그 frame을 다시 그리고, GPU를 요구한 모드는 오류를 호출자에게 돌려준다. Direct3D는 크기 변경과 글자 픽셀 배치 변경 앞의 제출도 같은 기준으로 본다. 오류 글은 제출 실패라고 적고, Direct3D 장치를 실제로 잃었을 때만 `GetDeviceRemovedReason()`의 HRESULT를 붙인다.
+
 CPU 전환도 실패하면 오류를 반환한다. CPU로 전환한 host가 다음 frame에서 자동으로 Direct3D를 다시 시도하지는 않는다. 전환 시 이전 DirectComposition target을 해제해야 GDI 결과가 화면에 드러난다.
+
+### GPU 실패를 재현하는 주입점
+
+내부 [`renderer_fault_injection`](../../src/host/skia_renderer.h)에 세 자리가 있다. 표면마다 따로 준다.
+
+| 필드 | 실패하는 자리 | 보는 것 |
+| --- | --- | --- |
+| `at_creation` | GPU 렌더러를 만들 때 | 처음부터 CPU로 시작하는 길 |
+| `after_frames` | 이만큼 그린 뒤. 렌더러를 부르지 않고 host가 실패로 친다 | 제시에 붙은 창을 놓고 물러서는 순서 |
+| `abandon_context_after_frames` | 이만큼 그린 뒤의 frame **안에서**, 그림을 다 그리고 제출하기 바로 앞. Skia 컨텍스트만 버리고 장치는 그대로 둔다 | 렌더러가 제출 실패를 스스로 알아채는가 |
+
+앞의 둘은 창 설정(`simulate_direct3d_failure`, `simulate_direct3d_loss_after_frames`와 다른 플랫폼의 `simulate_gpu_*`)으로도 켠다. 셋째는 라이브러리 시험 전용이라 공개 설정에 없다. 렌더러를 직접 세우는 시험에서 이렇게 준다.
+
+```cpp
+const auto host { luil::win32::create_renderer_host(window, luil::renderer_mode::automatic, { .abandon_context_after_frames = 1 }, composition_device, {}, error) };
+```
+
+첫 frame은 GPU로 표시되고, 둘째 `render()`는 안에서 실패를 알아채 CPU로 그린다. 예는 [`tests/direct3d_submit_failure_tests.cpp`](../../tests/direct3d_submit_failure_tests.cpp)에 있다. 하드웨어 어댑터가 없으면 건너뛴다. Direct3D와 Metal 렌더러가 이 주입을 받고, Vulkan 렌더러는 제출 결과를 이미 보고 있어 주입점을 두지 않았다.
 
 ## CPU 전용 빌드
 

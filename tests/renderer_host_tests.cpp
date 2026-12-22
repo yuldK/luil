@@ -4,6 +4,7 @@
 
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -51,12 +52,23 @@ namespace {
         [[nodiscard]] bool render(const luil::frame_state& state, std::u8string& error) override
         {
             log_.events.push_back(name() + " rendered" + (state.used_fallback ? " after fallback" : ""));
+            if (std::exchange(abandon_pending_, false))
+            {
+                error = u8"submit failed.";
+                return false;
+            }
             if (fail_render_)
             {
                 error = u8"render failed.";
                 return false;
             }
             return true;
+        }
+
+        void abandon_context_in_next_frame() noexcept override
+        {
+            log_.events.push_back(name() + " told to abandon");
+            abandon_pending_ = true;
         }
 
     private:
@@ -69,6 +81,7 @@ namespace {
         luil::renderer_backend backend_;
         bool fail_render_;
         bool fail_resize_;
+        bool abandon_pending_ { false };
     };
 
     struct factory_plan
@@ -220,6 +233,42 @@ TEST_CASE("Injected device loss names the platform GPU and falls back", "[render
     REQUIRE(host->render({}, error));
     REQUIRE(host->backend() == luil::renderer_backend::cpu);
     REQUIRE(error == u8"The smoke test injected a Fake GPU device loss.");
+}
+
+TEST_CASE("An injected context abandonment happens once inside the GPU renderer", "[renderer]")
+{
+    renderer_log log {};
+    factory_plan plan {};
+    std::u8string error {};
+    {
+        const auto host { luil::renderer_host::create(luil::renderer_mode::gpu, { .abandon_context_after_frames = 2 }, make_factories(log, plan), error) };
+        REQUIRE(host != nullptr);
+        REQUIRE(host->render({}, error));
+        REQUIRE(host->render({}, error));
+        // 실패는 host가 아니라 렌더러가 낸다. GPU를 요구한 모드는 그 글을 그대로 돌려준다.
+        REQUIRE_FALSE(host->render({}, error));
+        REQUIRE(error == u8"submit failed.");
+        REQUIRE(host->backend() == luil::renderer_backend::direct3d);
+        REQUIRE(host->render({}, error));
+    }
+    const std::vector<std::string> expected {
+        "gpu created", "gpu rendered", "gpu rendered", "gpu told to abandon", "gpu rendered", "gpu rendered", "gpu destroyed"
+    };
+    REQUIRE(log.events == expected);
+}
+
+TEST_CASE("An injected context abandonment falls back within the same frame", "[renderer]")
+{
+    renderer_log log {};
+    factory_plan plan {};
+    std::u8string error {};
+    const auto host { luil::renderer_host::create(luil::renderer_mode::automatic, { .abandon_context_after_frames = 1 }, make_factories(log, plan), error) };
+    REQUIRE(host != nullptr);
+    REQUIRE(host->render({}, error));
+    REQUIRE(host->backend() == luil::renderer_backend::direct3d);
+    REQUIRE(host->render({}, error));
+    REQUIRE(host->backend() == luil::renderer_backend::cpu);
+    REQUIRE(log.events.back() == "cpu rendered after fallback");
 }
 
 TEST_CASE("Losing both renderers reports both", "[renderer]")

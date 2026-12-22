@@ -961,6 +961,8 @@ luil_disable_automatic_windows_manifest(luil_tests)
 # 렌더러를 뺀 구성에는 그 문맥을 세울 Ganesh Direct3D가 없다.
 if(LUIL_ENABLE_DIRECT3D)
     target_sources(luil_tests PRIVATE gpu_image_tiling_tests.cpp)
+    # 제출하지 못한 frame을 렌더러가 스스로 알아채는지 본다.
+    target_sources(luil_tests PRIVATE direct3d_submit_failure_tests.cpp)
 endif()
 
 # messaging의 ASan 검증이다.

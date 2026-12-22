@@ -31,6 +31,9 @@ namespace luil::win32 {
     public:
         // 이 표면에서 웹뷰가 선택한 층의 부모 visual이다.
         [[nodiscard]] virtual IDCompositionVisual* webview_parent(webview_layer layer) noexcept = 0;
+        // 스왑체인이 지금까지 받은 표시 횟수다. 읽지 못하면 nullopt다 (시험 전용).
+        // 제출하지 못한 frame이 화면에 닿지 않았음을 밖에서 볼 길이 이것뿐이다.
+        [[nodiscard]] virtual std::optional<unsigned int> present_count() const noexcept = 0;
     };
 
     // 레이어드 창에 `UpdateLayeredWindow`로 내는 렌더러다 (CPU).

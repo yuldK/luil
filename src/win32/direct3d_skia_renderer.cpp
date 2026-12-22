@@ -23,6 +23,7 @@
 #include <algorithm>
 #include <array>
 #include <memory>
+#include <optional>
 #include <utility>
 
 namespace luil::win32 {
@@ -204,6 +205,19 @@ namespace luil::win32 {
                 return layer == webview_layer::overlay ? overlay_ : underlay_;
             }
 
+            [[nodiscard]] std::optional<unsigned int> present_count() const noexcept override
+            {
+                UINT count { 0 };
+                if (FAILED(swap_chain_->GetLastPresentCount(&count)))
+                    return std::nullopt;
+                return count;
+            }
+
+            void abandon_context_in_next_frame() noexcept override
+            {
+                abandon_context_pending_ = true;
+            }
+
             [[nodiscard]] bool resize(const int width, const int height, std::u8string& error) override
             {
                 const int safe_width { std::max(1, width) };
@@ -212,12 +226,15 @@ namespace luil::win32 {
                     return true;
                 if (wait_for_gpu() == false)
                 {
-                    error = fence_wait_error(u8"Failed to wait for the GPU before resizing Direct3D resources");
+                    error = gpu_failure_error(u8"Failed to wait for the GPU before resizing Direct3D resources");
                     return false;
                 }
 
-                context_->flush();
-                context_->submit(GrSyncCpu::kYes);
+                if (submit_pending_work() == false)
+                {
+                    error = gpu_failure_error(u8"Skia failed to submit pending work before resizing Direct3D resources");
+                    return false;
+                }
                 release_surfaces();
                 const HRESULT result {
                     swap_chain_->ResizeBuffers(static_cast<UINT>(frame_count), static_cast<UINT>(safe_width), static_cast<UINT>(safe_height), DXGI_FORMAT_R8G8B8A8_UNORM, 0),
@@ -245,11 +262,14 @@ namespace luil::win32 {
                     subpixel_text_ = subpixel;
                     if (wait_for_gpu() == false)
                     {
-                        error = fence_wait_error(u8"Failed to wait for the GPU before changing the text pixel geometry");
+                        error = gpu_failure_error(u8"Failed to wait for the GPU before changing the text pixel geometry");
                         return false;
                     }
-                    context_->flush();
-                    context_->submit(GrSyncCpu::kYes);
+                    if (submit_pending_work() == false)
+                    {
+                        error = gpu_failure_error(u8"Skia failed to submit pending work before changing the text pixel geometry");
+                        return false;
+                    }
                     release_surfaces();
                     if (setup_surfaces(error) == false)
                         return false;
@@ -261,7 +281,7 @@ namespace luil::win32 {
                     return true;
                 if (wait_for_fence(frame_fence_values_[frame_index]) == false)
                 {
-                    error = fence_wait_error(u8"Failed to wait for the Direct3D back buffer fence");
+                    error = gpu_failure_error(u8"Failed to wait for the Direct3D back buffer fence");
                     return false;
                 }
 
@@ -269,9 +289,16 @@ namespace luil::win32 {
                 // registry가 cache하므로 매 frame 물어도 된다.
                 const sk_sp<SkTypeface> ui { configured_ui_typeface() };
                 draw_frame(*surfaces_[frame_index]->getCanvas(), codicon_typeface_.get(), ui.get(), state);
-                GrFlushInfo flush_info {};
-                context_->flush(surfaces_[frame_index].get(), SkSurfaces::BackendSurfaceAccess::kPresent, flush_info);
-                context_->submit();
+                if (std::exchange(abandon_context_pending_, false))
+                    context_->releaseResourcesAndAbandonContext();
+                // 제출하지 못한 frame은 백버퍼에 아무것도 그려지지 않았거나 일부만 그려졌다. 그대로 표시하면
+                // `Present`는 성공하고 창은 빈 채로 남으므로 표시하기 전에 실패로 돌린다.
+                const GrFlushInfo flush_info {};
+                if (submit_flushed(context_->flush(surfaces_[frame_index].get(), SkSurfaces::BackendSurfaceAccess::kPresent, flush_info), GrSyncCpu::kNo) == false)
+                {
+                    error = gpu_failure_error(u8"Skia failed to submit the Direct3D frame");
+                    return false;
+                }
 
                 const UINT present_flags { state.prefer_latest_presentation ? DXGI_PRESENT_DO_NOT_WAIT : 0u };
                 HRESULT result { swap_chain_->Present(state.prefer_latest_presentation ? 0 : 1, present_flags) };
@@ -411,9 +438,22 @@ namespace luil::win32 {
                 }
             }
 
-            // 대기 실패의 글을 만든다. device removal이면 removal의 HRESULT
-            // (DXGI_ERROR_DEVICE_HUNG 등)가 진짜 원인이므로 그것을 붙인다.
-            [[nodiscard]] std::u8string fence_wait_error(const std::u8string_view message) const
+            // flush한 일을 제출하고, 셋을 함께 본다: flush 결과, submit 결과, 그 뒤 컨텍스트가 버려졌는가.
+            // Skia는 제출하지 못하면 장치가 멀쩡해도 컨텍스트를 스스로 버리고, 버려진 컨텍스트의 호출은 조용히 지나간다.
+            [[nodiscard]] bool submit_flushed(const GrDirectContext::FlushResult flushed, const GrSyncCpu sync)
+            {
+                const bool submitted { context_->submit(sync) };
+                return flushed.fSuccess && submitted && context_->abandoned() == false;
+            }
+
+            [[nodiscard]] bool submit_pending_work()
+            {
+                return submit_flushed(context_->flush(GrFlushInfo {}), GrSyncCpu::kYes);
+            }
+
+            // GPU 대기·제출 실패의 글을 만든다. device removal이면 removal의 HRESULT
+            // (DXGI_ERROR_DEVICE_HUNG 등)가 진짜 원인이므로 그것을 붙인다. 장치가 멀쩡하면 붙이지 않는다.
+            [[nodiscard]] std::u8string gpu_failure_error(const std::u8string_view message) const
             {
                 const HRESULT removed_reason { device_->GetDeviceRemovedReason() };
                 if (removed_reason != S_OK)
@@ -486,6 +526,8 @@ namespace luil::win32 {
             // 지금 표면이 LCD 서브픽셀 글자를 켜고 감싸졌는가. 구멍을 뚫는 frame은 끈다
             // (`render`).
             bool subpixel_text_ { true };
+            // 다음 frame을 제출하기 앞에서 컨텍스트를 버린다 (`abandon_context_in_next_frame`).
+            bool abandon_context_pending_ { false };
             sk_sp<GrDirectContext> context_ {};
             sk_sp<SkTypeface> codicon_typeface_ {};
             sk_sp<SkTypeface> ui_typeface_ {};

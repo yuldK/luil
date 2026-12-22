@@ -113,6 +113,11 @@ namespace luil::macos {
                 return renderer_backend::metal;
             }
 
+            void abandon_context_in_next_frame() noexcept override
+            {
+                abandon_context_pending_ = true;
+            }
+
             [[nodiscard]] bool resize(const int width, const int height, std::u8string& error) override
             {
                 static_cast<void>(error);
@@ -133,7 +138,7 @@ namespace luil::macos {
                     return true;
                 if (context_ == nullptr || context_->abandoned())
                 {
-                    error = u8"The Metal device was lost.";
+                    error = u8"The Skia Metal context was abandoned.";
                     return false;
                 }
 
@@ -166,11 +171,15 @@ namespace luil::macos {
                 draw_frame(*surface->getCanvas(), codicon_typeface_.get(), ui.get(), state);
                 if (frame_readback_wanted())
                     publish_readback(*surface, width, height);
-                static_cast<void>(context_->flushAndSubmit(surface.get(), GrSyncCpu::kNo));
+                if (std::exchange(abandon_context_pending_, false))
+                    context_->releaseResourcesAndAbandonContext();
+                // flush·submit 결과와 그 뒤 컨텍스트가 버려졌는지를 함께 본다. 제출하지 못한 frame을 표시하면 빈 화면이 남는다.
+                // Skia는 장치가 멀쩡해도 컨텍스트를 스스로 버리므로 장치를 잃었다고 적지 않는다.
+                const bool submitted { context_->flushAndSubmit(surface.get(), GrSyncCpu::kNo).fSuccess };
                 surface.reset();
-                if (context_->abandoned())
+                if (submitted == false || context_->abandoned())
                 {
-                    error = u8"The Metal device was lost while drawing.";
+                    error = u8"Skia failed to submit the Metal frame.";
                     return false;
                 }
 
@@ -188,6 +197,8 @@ namespace luil::macos {
             sk_sp<SkTypeface> codicon_typeface_ {};
             int width_ { 0 };
             int height_ { 0 };
+            // 다음 frame을 제출하기 앞에서 컨텍스트를 버린다 (`abandon_context_in_next_frame`).
+            bool abandon_context_pending_ { false };
         };
     }
 

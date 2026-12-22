@@ -24,6 +24,13 @@ namespace luil {
         [[nodiscard]] virtual renderer_backend backend() const noexcept = 0;
         [[nodiscard]] virtual bool resize(int width, int height, std::u8string& error) = 0;
         [[nodiscard]] virtual bool render(const frame_state& state, std::u8string& error) = 0;
+        // 다음 `render`가 그림을 다 그린 뒤, 제출하기 바로 앞에서 Skia GPU 컨텍스트를 버리게 한다 (시험 전용).
+        //  - 장치는 멀쩡한데 Skia가 컨텍스트를 스스로 버리는 실패를 진짜 렌더러 안에서 재현한다. 제출 결과를 보지
+        //    않는 렌더러는 이 주입을 지나쳐 빈 화면을 표시한다.
+        //  - Direct3D와 Metal 렌더러가 받는다. 버릴 컨텍스트가 없는 CPU 렌더러와 Vulkan 렌더러는 아무 일도 하지 않는다.
+        virtual void abandon_context_in_next_frame() noexcept
+        {
+        }
     };
 
     struct renderer_factory_result
@@ -32,8 +39,8 @@ namespace luil {
         std::u8string error {};
     };
 
-    // 렌더러 경로를 재현하기 위한 주입점이다 (smoke test 전용).
-    // 두 실패는 화면에서 하는 일이 달라 갈라 둔다 — win32_window.h의
+    // 렌더러 경로를 재현하기 위한 주입점이다 (smoke test와 시험 전용).
+    // 생성 실패와 그린 뒤의 실패는 화면에서 하는 일이 달라 갈라 둔다 — win32_window.h의
     // `simulate_direct3d_loss_after_frames`에 그 이유가 있다.
     struct renderer_fault_injection
     {
@@ -42,7 +49,11 @@ namespace luil {
         // 자리에서 실패해야 재현이 된다.
         bool at_creation { false };
         // 이만큼 그린 뒤 다음 `render`를 실패시킨다 (0이면 하지 않는다).
+        // 렌더러를 부르지 않고 실패로 치므로 물러섬 정책만 재현한다.
         int after_frames { 0 };
+        // 이만큼 그린 뒤 다음 `render` 안에서 Skia 컨텍스트를 버린다 (0이면 하지 않는다).
+        // 렌더러가 그 실패를 **스스로 알아채야** 물러섬이 시작된다 (`skia_renderer::abandon_context_in_next_frame`).
+        int abandon_context_after_frames { 0 };
     };
 
     // 플랫폼이 넘기는 렌더러 생성 함수들이다.
@@ -81,12 +92,13 @@ namespace luil {
         [[nodiscard]] skia_renderer& current() noexcept;
 
     private:
-        renderer_host(renderer_mode mode, renderer_factories factories, std::unique_ptr<skia_renderer> renderer, bool used_fallback, int loss_after_frames) noexcept;
+        renderer_host(renderer_mode mode, renderer_factories factories, std::unique_ptr<skia_renderer> renderer, bool used_fallback, renderer_fault_injection fault) noexcept;
 
         [[nodiscard]] bool switch_to_cpu(std::u8string& error);
         // 주입된 device loss가 이번 frame에 오는가.
         // GPU로 그리는 동안에만 세고, 세는 값에 닿으면 실제 렌더를 부르지
         // 않고 실패로 친다 — device lost가 그리는 도중에 나는 것과 같은 자리다.
+        // 컨텍스트 폐기를 주입할 frame이면 렌더러에 알리고 거짓을 답한다. 실패는 렌더러가 낸다.
         [[nodiscard]] bool injected_loss_due() noexcept;
 
         renderer_mode mode_ { renderer_mode::automatic };
@@ -95,7 +107,7 @@ namespace luil {
         bool used_fallback_ { false };
         int width_ { 1 };
         int height_ { 1 };
-        int loss_after_frames_ { 0 };
+        renderer_fault_injection fault_ {};
         int frames_drawn_ { 0 };
     };
 }

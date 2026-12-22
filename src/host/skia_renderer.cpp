@@ -1,5 +1,6 @@
 #include "host/skia_renderer.h"
 
+#include <algorithm>
 #include <utility>
 
 namespace luil {
@@ -23,12 +24,12 @@ namespace luil {
                 return nullptr;
             }
 
-            return std::unique_ptr<renderer_host>(new renderer_host { mode, std::move(factories), std::move(cpu_result.renderer), false, 0 });
+            return std::unique_ptr<renderer_host>(new renderer_host { mode, std::move(factories), std::move(cpu_result.renderer), false, {} });
         }
 
         renderer_factory_result gpu_result { create_with(factories.create_gpu, factories.gpu_name) };
         if (gpu_result.renderer != nullptr)
-            return std::unique_ptr<renderer_host>(new renderer_host { mode, std::move(factories), std::move(gpu_result.renderer), false, fault.after_frames });
+            return std::unique_ptr<renderer_host>(new renderer_host { mode, std::move(factories), std::move(gpu_result.renderer), false, fault });
         if (renderer_mode_requires_gpu(mode))
         {
             error = std::move(gpu_result.error);
@@ -43,28 +44,30 @@ namespace luil {
             return nullptr;
         }
 
-        return std::unique_ptr<renderer_host>(new renderer_host { mode, std::move(factories), std::move(cpu_result.renderer), true, 0 });
+        return std::unique_ptr<renderer_host>(new renderer_host { mode, std::move(factories), std::move(cpu_result.renderer), true, {} });
     }
 
-    renderer_host::renderer_host(const renderer_mode mode, renderer_factories factories, std::unique_ptr<skia_renderer> renderer, const bool used_fallback, const int loss_after_frames) noexcept
+    renderer_host::renderer_host(const renderer_mode mode, renderer_factories factories, std::unique_ptr<skia_renderer> renderer, const bool used_fallback, const renderer_fault_injection fault) noexcept
         : mode_ { mode }
         , factories_ { std::move(factories) }
         , renderer_ { std::move(renderer) }
         , used_fallback_ { used_fallback }
-        , loss_after_frames_ { loss_after_frames }
+        , fault_ { fault }
     {
     }
 
     bool renderer_host::injected_loss_due() noexcept
     {
-        if (loss_after_frames_ <= 0 || renderer_->backend() == renderer_backend::cpu)
+        if (renderer_->backend() == renderer_backend::cpu)
             return false;
-        if (frames_drawn_ < loss_after_frames_)
-        {
+        if (fault_.after_frames > 0 && frames_drawn_ >= fault_.after_frames)
+            return true;
+        if (fault_.abandon_context_after_frames > 0 && frames_drawn_ == fault_.abandon_context_after_frames)
+            renderer_->abandon_context_in_next_frame();
+        // 주입할 자리를 지나면 더 세지 않는다. 오래 켜 둔 창에서 값이 넘치지 않게 한다.
+        if (frames_drawn_ <= std::max(fault_.after_frames, fault_.abandon_context_after_frames))
             ++frames_drawn_;
-            return false;
-        }
-        return true;
+        return false;
     }
 
     skia_renderer& renderer_host::current() noexcept
