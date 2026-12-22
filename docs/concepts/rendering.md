@@ -47,7 +47,7 @@ CPU 전환도 실패하면 오류를 반환한다. CPU로 전환한 host가 다�
 const auto host { luil::win32::create_renderer_host(window, luil::renderer_mode::automatic, { .abandon_context_after_frames = 1 }, composition_device, {}, error) };
 ```
 
-첫 frame은 GPU로 표시되고, 둘째 `render()`는 안에서 실패를 알아채 CPU로 그린다. 예는 [`tests/direct3d_submit_failure_tests.cpp`](../../tests/direct3d_submit_failure_tests.cpp)에 있다. 하드웨어 어댑터가 없으면 건너뛴다. Direct3D와 Metal 렌더러가 이 주입을 받고, Vulkan 렌더러는 제출 결과를 이미 보고 있어 주입점을 두지 않았다.
+첫 frame은 GPU로 표시되고, 둘째 `render()`는 안에서 실패를 알아채 CPU로 그린다. 예는 [`tests/direct3d_submit_failure_tests.cpp`](../../tests/direct3d_submit_failure_tests.cpp)와 [`tests/macos_metal_submit_failure_tests.mm`](../../tests/macos_metal_submit_failure_tests.mm)에 있다. 하드웨어 어댑터나 Metal device가 없으면 건너뛴다. Direct3D와 Metal 렌더러가 이 주입을 받고, Vulkan 렌더러는 제출 결과를 이미 보고 있어 주입점을 두지 않았다.
 
 ## CPU 전용 빌드
 

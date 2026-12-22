@@ -622,6 +622,7 @@ if(LUIL_PLATFORM STREQUAL "macos")
     # 플랫폼 서비스를 실제 OS로 본다. Keychain에 쓰고 지우는 비밀 저장소, 임시 폴더를 보는 FSEvents 파일 감시,
     # 잠금과 Unix 소켓의 단일 인스턴스다 (둘째 프로세스는 이 실행 파일을 숨은 test 하나로 다시 띄운다).
     # 동영상 재생기 둘(AVPlayer)은 AVAssetWriter로 그 자리에서 만든 짧은 영상을 연다 (macos_media_tests.mm).
+    # Metal 렌더러가 제출하지 못한 frame을 알아채 CPU로 물러서는지 본다 (macos_metal_submit_failure_tests.mm).
     # 메뉴 막대의 상태 항목에 글을 걸고 같은 항목인지와 단추의 칸을 되읽는다 (macos_tray_host_tests.mm).
     #  - 플랫폼 층(luil)을 링크하므로 core test와 따로 선다 (Windows의 luil_tests 자리다).
     add_executable(luil_macos_platform_tests
@@ -629,6 +630,7 @@ if(LUIL_PLATFORM STREQUAL "macos")
         macos_app_menu_tests.mm
         macos_drop_data_tests.mm
         macos_media_tests.mm
+        macos_metal_submit_failure_tests.mm
         macos_single_instance_tests.cpp
         macos_tray_host_tests.mm
         secret_store_tests.cpp)
