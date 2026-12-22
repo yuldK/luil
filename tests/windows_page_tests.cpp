@@ -6,6 +6,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <memory>
@@ -130,6 +131,53 @@ namespace {
         }
         return nullptr;
     }
+
+    // 누름이 popup을 닫은 뒤의 클릭이 싣는 목표다. 닫힌 frame은 누름의 앞이나 누름과 뗌 사이에 온다 (menu-focus-fixes-design.md의 X-4).
+    [[nodiscard]] std::optional<bool> repress_target(const std::shared_ptr<const luil::ui_tree>& before, const std::shared_ptr<const luil::ui_tree>& after, const luil::ui_element_id& button, const bool closed_popup, const bool published_first)
+    {
+        const luil::ui_element* const element { before->find(button) };
+        REQUIRE(element != nullptr);
+        const luil::rect_f box { element->bounds() };
+        const float x { box.x + box.width / 2.0f };
+        const float y { box.y + box.height / 2.0f };
+        const std::chrono::steady_clock::time_point start {};
+        luil::interaction_controller controller {};
+        controller.set_tree(before);
+        if (published_first)
+            controller.set_tree(after);
+        luil::pointer_pressed_event press { x, y, luil::pointer_button::left, start };
+        press.closed_popup = closed_popup;
+        static_cast<void>(controller.process(press));
+        controller.set_tree(after);
+        for (const luil::input_action& action : controller.process(luil::pointer_released_event { x, y, luil::pointer_button::left, start + std::chrono::milliseconds { 50 } }))
+            if (const auto* const message { std::get_if<luil::app_message>(&action) }; message != nullptr)
+                if (const auto* const toggle { message->get<demo::tool_menu_toggle_intent>() }; toggle != nullptr)
+                    return toggle->open;
+        return std::nullopt;
+    }
+}
+
+TEST_CASE("Re-pressing the menu button of the tool window leaves the menu closed", "[windows-page][reopen]")
+{
+    demo::windows_page page {};
+    deliver(page, demo::tool_window_toggle_intent { true });
+    const auto tool_tree = [&page] {
+        const std::vector<luil::win32::ui_window> windows { page.make_windows() };
+        const luil::win32::ui_window* const tool { find_window(windows, u8"tool") };
+        REQUIRE(tool != nullptr);
+        return tool->tree;
+    };
+    const luil::ui_element_id button { luil::ui_element_kind::split_button_arrow, u8"tool-menu" };
+    const auto closed { tool_tree() };
+    REQUIRE(page.make_popups().empty());
+    deliver(page, demo::tool_menu_toggle_intent { true });
+    const auto opened { tool_tree() };
+    REQUIRE(page.make_popups().size() == 1u);
+
+    REQUIRE(repress_target(opened, closed, button, true, false) == false);
+    REQUIRE(repress_target(opened, closed, button, true, true) == false);
+    // 닫힌 단추의 누름은 그대로 연다.
+    REQUIRE(repress_target(closed, closed, button, false, false) == true);
 }
 
 TEST_CASE("The taskbar section reads its capability, request and report as three lines", "[windows-page][taskbar]")

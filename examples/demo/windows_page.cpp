@@ -9,6 +9,7 @@
 #include "luil/ui/menu_element.h"
 #include "luil/ui/scroll_area_element.h"
 #include "luil/ui/slider_element.h"
+#include "luil/ui/split_button_element.h"
 #include "luil/ui/stack_element.h"
 #include "luil/ui/ui_platform.h"
 #include "luil/ui/ui_tree.h"
@@ -1466,14 +1467,13 @@ namespace demo {
 
         // 이 창에 앵커를 둔 메뉴다.
         // popup은 이 창 기준 자리에 이 창 위로 뜨고, 창을 옮기면 따라온다.
-        luil::text_button_config menu_config {};
-        menu_config.text = u8"메뉴 열기";
-        menu_config.visual = tool_menu_open_ ? luil::text_button_visual::accent : luil::text_button_visual::normal;
-        auto menu_button { std::make_unique<luil::text_button_element>(luil::ui_element_id { kind_tool_menu }, std::move(menu_config)) };
-        menu_button->set_cursor(luil::ui_cursor::hand);
-        const bool menu_open { tool_menu_open_ };
-        menu_button->set_action(luil::ui_trigger::left_click,
-            [menu_open](const luil::ui_action_context&) -> std::vector<luil::input_action> { return { luil::make_app_action(tool_menu_toggle_intent { menu_open == false }) }; });
+        // 펼침을 알리는 드롭다운 단추여야 열린 채 다시 눌렀을 때 닫힌다.
+        luil::split_button_config menu_config {};
+        menu_config.owner = u8"tool-menu";
+        menu_config.look.text = u8"메뉴 열기";
+        menu_config.open = tool_menu_open_;
+        menu_config.set_open = [](const bool open) { return luil::make_app_action(tool_menu_toggle_intent { open }); };
+        auto menu_button { std::make_unique<luil::split_button_element>(std::move(menu_config)) };
         tool_menu_button_ = menu_button.get();
         column->add(std::move(menu_button), { .length = 26.0f, .cross_length = 140.0f });
         column->arrange({ { 0.0f, caption_height, width, height - caption_height }, scale });

@@ -72,7 +72,6 @@ namespace demo {
     constexpr luil::ui_element_kind kind_tool_toggle { luil::application_element_kind(22) };
     constexpr luil::ui_element_kind kind_tool_note_input { luil::application_element_kind(23) };
     constexpr luil::ui_element_kind kind_tool_toast { luil::application_element_kind(24) };
-    constexpr luil::ui_element_kind kind_tool_menu { luil::application_element_kind(25) };
     // popup 안의 검색 칸이다 (드롭다운 목록·도구 창 메뉴).
     // popup마다 kind가 달라야 policy가 서로 다른 대상으로 나른다.
     constexpr luil::ui_element_kind kind_dropdown_search_input { luil::application_element_kind(26) };

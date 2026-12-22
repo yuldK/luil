@@ -5,6 +5,7 @@
 #include "luil/ui/caption_element.h"
 #include "luil/ui/choice_group_element.h"
 #include "luil/ui/dialog_elements.h"
+#include "luil/ui/split_button_element.h"
 #include "luil/ui/theme_picker_element.h"
 
 #include <algorithm>
@@ -302,12 +303,13 @@ namespace demo {
         page.add(std::move(window_button), { .length = 26.0f, .cross_length = 140.0f });
         page.gap(8.0f);
 
-        luil::text_button_config menu_config {};
-        menu_config.text = u8"견본 메뉴 열기";
-        menu_config.visual = sample_menu_open_ ? luil::text_button_visual::accent : luil::text_button_visual::normal;
-        auto menu_button { std::make_unique<luil::text_button_element>(luil::ui_element_id { kind_tool_menu, u8"backdrop-menu" }, std::move(menu_config)) };
-        menu_button->set_cursor(luil::ui_cursor::hand);
-        menu_button->set_action(luil::ui_trigger::left_click, luil::make_message_action(sample_menu_toggle_intent { sample_menu_open_ == false }));
+        // 메뉴를 여닫는 드롭다운 단추다. 펼침을 알려야 열린 채 다시 눌렀을 때 닫힌다.
+        luil::split_button_config menu_config {};
+        menu_config.owner = u8"backdrop-menu";
+        menu_config.look.text = u8"견본 메뉴 열기";
+        menu_config.open = sample_menu_open_;
+        menu_config.set_open = [](const bool open) { return luil::make_app_action(sample_menu_toggle_intent { open }); };
+        auto menu_button { std::make_unique<luil::split_button_element>(std::move(menu_config)) };
         sample_menu_button_ = menu_button.get();
         page.add(std::move(menu_button), { .length = 26.0f, .cross_length = 140.0f });
         page.end_card();

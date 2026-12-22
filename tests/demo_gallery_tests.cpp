@@ -96,6 +96,30 @@ namespace {
         const auto* const tab { tree.find({ luil::ui_element_kind::tab, key }) };
         return tab != nullptr && tab->accessibility().selected == true;
     }
+
+    // 누름이 popup을 닫은 뒤의 클릭이 싣는 목표다. 닫힌 frame은 누름의 앞이나 누름과 뗌 사이에 온다 (menu-focus-fixes-design.md의 X-4).
+    [[nodiscard]] std::optional<bool> repress_target(const std::shared_ptr<const luil::ui_tree>& before, const std::shared_ptr<const luil::ui_tree>& after, const luil::ui_element_id& button, const bool closed_popup, const bool published_first)
+    {
+        const luil::ui_element* const element { before->find(button) };
+        REQUIRE(element != nullptr);
+        const luil::rect_f box { element->bounds() };
+        const float x { box.x + box.width / 2.0f };
+        const float y { box.y + box.height / 2.0f };
+        const std::chrono::steady_clock::time_point start {};
+        luil::interaction_controller controller {};
+        controller.set_tree(before);
+        if (published_first)
+            controller.set_tree(after);
+        luil::pointer_pressed_event press { x, y, luil::pointer_button::left, start };
+        press.closed_popup = closed_popup;
+        static_cast<void>(controller.process(press));
+        controller.set_tree(after);
+        for (const luil::input_action& action : controller.process(luil::pointer_released_event { x, y, luil::pointer_button::left, start + std::chrono::milliseconds { 50 } }))
+            if (const auto* const message { std::get_if<luil::app_message>(&action) }; message != nullptr)
+                if (const auto* const toggle { message->get<demo::sample_menu_toggle_intent>() }; toggle != nullptr)
+                    return toggle->open;
+        return std::nullopt;
+    }
 }
 
 TEST_CASE("Gallery toggles retain independent state and reset to usable defaults", "[demo][gallery]")
@@ -122,6 +146,26 @@ TEST_CASE("Theme demo uses shared visual pickers and publishes the selected appe
     REQUIRE(page.appearance().theme == luil::theme_preference::light);
     REQUIRE(tree.find({ luil::ui_element_kind::choice, u8"theme/light" })->accessibility().selected == true);
     REQUIRE(tree.find({ luil::ui_element_kind::choice_group, u8"accent" })->accessibility().role == luil::access_role::radio_group);
+}
+
+TEST_CASE("Re-pressing the sample menu button of the theme page leaves the menu closed", "[demo][gallery][reopen]")
+{
+    demo::theme_page page {};
+    // 카드가 모두 보이도록 넉넉히 잡는다. 누름은 보이는 자리에만 닿는다.
+    const auto build = [&page] { return std::make_shared<const luil::ui_tree>(arranged(page.build(800.0f, 2000.0f, 1.0f), 800.0f, 2000.0f)); };
+    const luil::ui_element_id button { luil::ui_element_kind::split_button_arrow, u8"backdrop-menu" };
+    const auto closed { build() };
+    REQUIRE(arrow_open(*closed, button) == false);
+    REQUIRE(page.make_popups(1.0f).empty());
+    send(page, demo::sample_menu_toggle_intent { true });
+    const auto opened { build() };
+    REQUIRE(arrow_open(*opened, button));
+    REQUIRE(page.make_popups(1.0f).size() == 1u);
+
+    REQUIRE(repress_target(opened, closed, button, true, false) == false);
+    REQUIRE(repress_target(opened, closed, button, true, true) == false);
+    // 닫힌 단추의 누름은 그대로 연다.
+    REQUIRE(repress_target(closed, closed, button, false, false) == true);
 }
 
 TEST_CASE("Tab moves insert before or after targets and stale selections cannot select a closed tab", "[demo][tabs]")
