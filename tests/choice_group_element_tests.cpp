@@ -197,15 +197,6 @@ namespace {
     {
         return std::chrono::steady_clock::time_point {} + std::chrono::milliseconds { milliseconds };
     }
-
-    [[nodiscard]] const select_intent* selected_of(const std::vector<luil::input_action>& actions)
-    {
-        for (const luil::input_action& action : actions)
-            if (const auto* const message { std::get_if<luil::app_message>(&action) }; message != nullptr)
-                if (const select_intent* const intent { message->get<select_intent>() }; intent != nullptr)
-                    return intent;
-        return nullptr;
-    }
 } // namespace
 
 TEST_CASE("A disabled choice cannot be pressed and keyboard navigation skips it", "[ui][choice][choice-enabled]")

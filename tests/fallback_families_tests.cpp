@@ -8,6 +8,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <atomic>
 #include <string>
 #include <thread>
 #include <vector>
@@ -80,6 +81,30 @@ TEST_CASE("Fallback families answer before the system", "[text][fonts][fallback-
     REQUIRE(luil::fallback_typeface(U'A').get() != regular.get());
 }
 
+namespace {
+    // 사라질 때까지 다른 thread에서 대체 글꼴을 묻는다. NDK의 libc++에는 `std::jthread`가 없어 멈춤과 join을 직접 한다.
+    class fallback_reader
+    {
+    public:
+        fallback_reader() = default;
+        fallback_reader(const fallback_reader&) = delete;
+        fallback_reader& operator=(const fallback_reader&) = delete;
+        ~fallback_reader()
+        {
+            stop_.store(true);
+            thread_.join();
+        }
+
+    private:
+        std::atomic<bool> stop_ { false };
+        std::thread thread_ { [this] {
+            while (stop_.load() == false)
+                static_cast<void>(luil::fallback_typeface(U'A'));
+        }
+        };
+    };
+} // namespace
+
 TEST_CASE("Parallel fallback queries cannot restore a superseded family", "[text][fonts][fallback-families]")
 {
     const family_guard guard {};
@@ -88,11 +113,7 @@ TEST_CASE("Parallel fallback queries cannot restore a superseded family", "[text
     luil::register_font_family(u8"luil-test-ascii", { first });
     luil::register_font_family(u8"luil-test-second", { second });
     luil::set_ui_fallback_families({ u8"luil-test-ascii" });
-    std::jthread reader { [](const std::stop_token stop) {
-        while (stop.stop_requested() == false)
-            static_cast<void>(luil::fallback_typeface(U'A'));
-    }
-    };
+    const fallback_reader reader {};
     for (int index { 0 }; index < 100; ++index)
     {
         luil::set_ui_fallback_families({ u8"luil-test-second" });
