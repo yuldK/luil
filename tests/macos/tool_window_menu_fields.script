@@ -1,0 +1,44 @@
+# 9. 초점이 글 칸·키 잡기 칸에 있거나 popup이 열려 있어도 메뉴가 단축키를 먼저 받는다 (--fields, 테두리 없는 창).
+wait 400
+settle active 5000
+wait 300
+# 글 칸이다. 조합 중인 글은 확정되고 남는다.
+click 60 196
+wait 300
+marked 하
+wait 200
+key 04 cmd hangul
+wait 1000
+frame
+unhide
+activate
+settle active 5000
+wait 700
+# 키 잡기 칸이다. 메뉴의 것이 아닌 조합은 칸이 받는다.
+click 60 232
+wait 300
+key 28 cmd
+key 2E cmd caps
+wait 1500
+frame
+deminiaturize
+wait 1500
+# popup이 열린 채 가리고 내린다. 판이 화면에 홀로 남지 않는다.
+click 60 62
+wait 500
+popups
+key 04 cmd
+wait 1000
+popups
+unhide
+activate
+settle active 5000
+wait 700
+popups
+key 2E cmd
+wait 1500
+popups
+deminiaturize
+wait 1500
+popups
+quit

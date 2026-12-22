@@ -127,6 +127,14 @@
         "text_edit_menu_select_all": "Select all",
         "text_edit_menu_open_link": "Open link",
         "text_edit_menu_copy_link": "Copy link",
+        "app_menu_hide": "Hide {title}",
+        "app_menu_hide_others": "Hide Others",
+        "app_menu_show_all": "Show All",
+        "app_menu_quit": "Quit {title}",
+        "app_menu_edit": "Edit",
+        "app_menu_window": "Window",
+        "app_menu_minimize": "Minimize",
+        "app_menu_zoom": "Zoom",
         "system_accent_label": "System"
     }
 }

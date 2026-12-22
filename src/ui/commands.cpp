@@ -273,6 +273,15 @@ namespace luil {
 
     bool system_reserved_chord(const key_chord& chord) noexcept
     {
+        // macOS의 시스템·메뉴 조합이다. 같은 Command 단축키를 쓰는 iOS는 넣지 않는다 (데스크톱만).
+        const ui_platform platform { current_ui_platform() };
+        if (platform.command_key_shortcuts && platform.form_factor == ui_form_factor::desktop && chord.control && chord.shift == false)
+        {
+            if (chord.alt == false && (chord.key == key_code::key_q || chord.key == key_code::tab))
+                return true;
+            if (platform.standard_menu_shortcuts && (chord.key == key_code::key_h || (chord.key == key_code::key_m && chord.alt == false)))
+                return true;
+        }
         if (chord.alt && chord.control == false && chord.shift == false)
             return chord.key == key_code::f4 || chord.key == key_code::tab || chord.key == key_code::escape || chord.key == key_code::space;
         if (chord.alt && chord.control && chord.key == key_code::delete_forward)

@@ -66,6 +66,8 @@ namespace luil {
     // OS가 예약한 조합인가 (Alt+F4·Alt+Tab·Alt+Esc·Ctrl+Esc·Alt+Space·Ctrl+Alt+Delete).
     // 키 잡기 칸(`key_capture_target`)이 받아도 단축키로 정하지 말고 예약 키라고 보여 준다. 그 가운데 일부는
     // OS가 먼저 가져가 아예 오지 않는다.
+    //  - 주 단축키가 Command인 데스크톱(macOS)에서는 Command+Q·Command+Tab도 예약이고, 표준 메뉴가 서 있으면
+    //    (`ui_platform::standard_menu_shortcuts`) Command+H·Option+Command+H·Command+M도 예약이다. 다른 플랫폼의 답은 그대로다.
     [[nodiscard]] bool system_reserved_chord(const key_chord& chord) noexcept;
     // 키 이벤트의 단축키다 (잡은 키를 저장할 때).
     //  - 조합의 `control`은 주 단축키 수정자다 (`key_pressed_event::primary_shortcut_down`). macOS의 Command+S는 Ctrl+S로 잡힌다.

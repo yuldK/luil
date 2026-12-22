@@ -8,9 +8,12 @@
 //    판의 단추로 주 창을 숨기고, 항목 글을 늘이고, 항목을 거둔다 (popup-system-anchor-design.md).
 //  - popup은 실제 크기·배율을 받아(`ui_popup::metrics`) 그 배율로 tree를 배치한다. 판의 "Taller"는 판을 화면보다 길게 늘여
 //    보이는 영역과 내용이 갈리게 한다 (popup-metrics-design.md).
+//  - `--fields`면 글 칸과 단축키 잡기 칸을 더하고, `--windows`면 독립 보조 창(`free`)과 소유된 보조 창(`owned`)을 함께 연다.
+//    둘 다 메뉴 막대의 단축키(가리기·최소화)를 볼 때 쓴다. 앱에 온 키(`key …`)와 주 창의 닫힘 훅(`close hook`)도 적는다.
 //  - 배치 보고·끌기 중 자리 고치기·popup 최종 자리·popup metrics를 stderr에 `luil tool:` 줄로 적는다. tests/macos의 입력 대본이 그 줄을 본다.
 //
 // 인자: --smoke-test, --tray, --keep-popups(Details 카드가 활성 전환에 닫히지 않는다), --titled(시스템 제목 막대), --opaque(불투명 바탕), --click-through(알파 0 자리의 누름을 뒤로), --topmost, --all-spaces, --accessory, --active-hover,
+//       --fields, --windows, --no-standard-menu(가리기·최소화 항목과 단축키를 끈다), --language=<태그>(라이브러리 글의 언어. Command+L이 ko와 en을 바꾼다),
 //       --placement=x,y,w,h[,max], --position=x,y, --clamp-top=<y>(끌기 중 창 위 끝의 하한)
 
 #include "luil/luil.h"
@@ -34,6 +37,8 @@ namespace tool {
     constexpr luil::ui_element_kind kind_layout { luil::application_element_kind(0) };
     constexpr luil::ui_element_kind kind_button { luil::application_element_kind(1) };
     constexpr luil::ui_element_kind kind_label { luil::application_element_kind(2) };
+    constexpr luil::ui_element_kind kind_note { luil::application_element_kind(3) };
+    constexpr luil::text_input_target target_note { static_cast<luil::text_input_target>(1) };
 
     struct metrics_intent
     {
@@ -43,6 +48,22 @@ namespace tool {
     };
 
     struct close_intent
+    {
+    };
+
+    // 글 칸의 편집과 조합 표시다.
+    struct edit_intent
+    {
+        luil::text_edit_request request {};
+    };
+
+    struct composition_intent
+    {
+        luil::text_composition_event event {};
+    };
+
+    // 라이브러리 글의 언어를 ko와 en 사이에서 바꾼다.
+    struct language_intent
     {
     };
 
@@ -157,6 +178,51 @@ namespace tool {
         return button;
     }
 
+    // 앱에 온 키 하나를 적는다. 메뉴가 먼저 받은 단축키는 여기 오지 않는다.
+    void log_key(const char* const where, const luil::key_pressed_event& event)
+    {
+        log(std::string { where } + " " + text(luil::shortcut_label({ event.key })) + " cmd=" + (event.meta ? "1" : "0") + " option=" + (event.alt ? "1" : "0")
+            + " shift=" + (event.shift ? "1" : "0") + " control=" + (event.control ? "1" : "0"));
+    }
+
+    class tool_policy final : public luil::interaction_policy
+    {
+    public:
+        [[nodiscard]] std::optional<luil::text_input_target> text_target_of(const luil::ui_element_kind kind) const override
+        {
+            return kind == kind_note ? std::optional { target_note } : std::nullopt;
+        }
+
+        [[nodiscard]] luil::input_action make_text_edit_action(const luil::text_edit_request& request) const override
+        {
+            return luil::make_app_action(edit_intent { request });
+        }
+
+        [[nodiscard]] luil::input_action make_text_composition_action(const luil::text_composition_event& event) const override
+        {
+            return luil::make_app_action(composition_intent { event });
+        }
+
+        [[nodiscard]] std::vector<luil::input_action> on_key(const luil::ui_tree* tree, const luil::key_pressed_event& event, const luil::interaction_snapshot& snapshot) override
+        {
+            static_cast<void>(tree);
+            static_cast<void>(snapshot);
+            log_key("key", event);
+            if (luil::chord_of(event) == luil::key_chord { luil::key_code::key_l, true })
+                return { luil::make_app_action(language_intent {}) };
+            return {};
+        }
+    };
+
+    struct tool_options
+    {
+        bool pinned { false };
+        bool tray { false };
+        bool keep_popups { false };
+        bool fields { false };
+        bool windows { false };
+    };
+
     // popup을 여닫는 단추다 (본체 없는 분할 버튼).
     //  - 글자 단추는 펼침을 알리지 않아, 열린 popup의 단추를 다시 누르면 바깥 누름에 닫혔다가 뗌에 도로 열린다
     //    (menu-focus-fixes-design.md의 X-4).
@@ -192,10 +258,12 @@ namespace tool {
     class tool_driver final : public luil::logic_driver
     {
     public:
-        tool_driver(const bool pinned, const bool tray, const bool keep_popups)
-            : pinned_ { pinned }
-            , tray_ { tray }
-            , keep_popups_ { keep_popups }
+        explicit tool_driver(const tool_options& options)
+            : pinned_ { options.pinned }
+            , tray_ { options.tray }
+            , keep_popups_ { options.keep_popups }
+            , fields_ { options.fields }
+            , windows_ { options.windows }
         {
         }
 
@@ -208,6 +276,21 @@ namespace tool {
             }
             if (const auto* const metrics { message.get<metrics_intent>() }; metrics != nullptr)
                 metrics_ = *metrics;
+            else if (const auto* const edit { message.get<edit_intent>() }; edit != nullptr)
+            {
+                luil::apply_text_edit(note_, edit->request);
+                log("note \"" + text(note_.text) + "\"");
+            }
+            else if (const auto* const composition { message.get<composition_intent>() }; composition != nullptr)
+                composition_ = composition->event.composing ? std::optional { composition->event } : std::nullopt;
+            else if (message.get<language_intent>() != nullptr)
+            {
+                const auto current { luil::text_languages() };
+                const bool korean { current.has_value() && current->empty() == false && current->front() == u8"ko" };
+                const std::vector<std::u8string> next { korean ? u8"en" : u8"ko" };
+                luil::set_text_languages(next);
+                log("language " + text(next.front()));
+            }
             else if (const auto* const pin { message.get<pin_intent>() }; pin != nullptr)
             {
                 pinned_ = pin->pinned;
@@ -344,10 +427,34 @@ namespace tool {
             });
             column->add(std::move(hover), { .length = 28.0f, .cross_length = 140.0f });
             column->add(make_label(u8"status", pinned_ ? u8"on top" : u8"normal level"), 18.0f);
+            if (fields_)
+            {
+                column->add(std::make_unique<luil::text_input_element>(luil::ui_element_id { kind_note }, luil::make_text_input_view(note_, composition_, target_note), luil::text_input_config {}),
+                    { .length = 28.0f, .cross_length = 140.0f });
+                auto capture { make_button(u8"capture", u8"Shortcut", [](const luil::ui_action_context&) -> std::vector<luil::input_action> { return {}; }) };
+                capture->set_key_capture(luil::key_capture_target {
+                    .on_key = [](const luil::key_pressed_event& event) -> std::vector<luil::input_action> {
+                        log_key("capture", event);
+                        return {};
+                    },
+                });
+                column->add(std::move(capture), { .length = 28.0f, .cross_length = 140.0f });
+            }
             column->arrange({ { 0.0f, caption_height, width, height - caption_height }, scale });
             root->add(std::move(column));
 
             auto frame { std::make_shared<luil::ui_frame>() };
+            if (windows_)
+            {
+                frame->windows.push_back(make_window(u8"free", u8"free tool", 40.0f, true, scale));
+                frame->windows.push_back(make_window(u8"owned", u8"owned tool", 260.0f, false, scale));
+            }
+            // 불린 것을 적고 곧바로 끝낸다.
+            if (fields_ || windows_)
+                frame->close = [] {
+                    log("close hook");
+                    return luil::input_action { luil::ui_command::application_exit };
+                };
             frame->tree = std::make_shared<const luil::ui_tree>(std::move(root));
             frame->topmost = pinned_;
             const float logical_width { width / scale };
@@ -464,6 +571,30 @@ namespace tool {
         }
 
     private:
+        // 보조 창 하나다. 직접 그린 caption과 글 한 줄이다. 주 창 아래에 나란히 연다.
+        [[nodiscard]] luil::ui_window make_window(const std::u8string& id, const std::u8string& title, const float x, const bool independent, const float scale) const
+        {
+            luil::ui_window window {};
+            window.id = id;
+            window.caption.title = title;
+            window.x = x;
+            window.y = 340.0f;
+            window.width = 200.0f;
+            window.height = 120.0f;
+            window.independent = independent;
+            auto root { std::make_unique<luil::root_element>() };
+            root->arrange({ { 0.0f, 0.0f, window.width * scale, window.height * scale }, scale });
+            const float caption_height { luil::caption_element::height_for(window.caption) * scale };
+            auto caption { std::make_unique<luil::caption_element>(window.caption) };
+            caption->arrange({ { 0.0f, 0.0f, window.width * scale, caption_height }, scale });
+            root->add(std::move(caption));
+            auto label { make_label(id, title) };
+            label->arrange({ { 12.0f * scale, caption_height, (window.width - 24.0f) * scale, 24.0f * scale }, scale });
+            root->add(std::move(label));
+            window.tree = std::make_shared<const luil::ui_tree>(std::move(root));
+            return window;
+        }
+
         // 그 popup을 그릴 배율이다. 아직 metrics를 받지 못했으면 주 창의 배율이다.
         [[nodiscard]] float scale_of(const std::u8string& id, const float fallback) const
         {
@@ -487,6 +618,10 @@ namespace tool {
         bool main_hidden_ { false };
         bool tray_tall_ { false };
         bool keep_popups_ { false };
+        bool fields_ { false };
+        bool windows_ { false };
+        luil::text::text_edit_state note_ {};
+        std::optional<luil::text_composition_event> composition_ {};
         std::u8string tray_text_ { u8"tool" };
         std::map<std::u8string, popup_metrics_seen> popup_metrics_ {};
         std::atomic<bool> closed_ { false };
@@ -570,16 +705,26 @@ int main(const int argc, const char* const* const argv)
     config.presentation = luil::win32::window_presentation::layered;
     config.corner_radius = 10.0f;
     std::optional<int> clamp_top {};
-    bool tray { false };
-    bool keep_popups { false };
+    tool::tool_options options {};
     for (const std::u8string& argument : luil::macos::command_line_arguments(argc, argv))
     {
         if (argument == u8"--smoke-test")
             config.smoke_test = true;
         else if (argument == u8"--tray")
-            tray = true;
+            options.tray = true;
         else if (argument == u8"--keep-popups")
-            keep_popups = true;
+            options.keep_popups = true;
+        else if (argument == u8"--fields")
+        {
+            options.fields = true;
+            config.initial_height = 300;
+        }
+        else if (argument == u8"--windows")
+            options.windows = true;
+        else if (argument == u8"--no-standard-menu")
+            config.standard_menu_items = false;
+        else if (argument.starts_with(u8"--language="))
+            luil::set_text_languages(std::vector<std::u8string> { argument.substr(11) });
         else if (argument == u8"--titled")
         {
             config.borderless = false;
@@ -606,10 +751,15 @@ int main(const int argc, const char* const* const argv)
             clamp_top = std::atoi(reinterpret_cast<const char*>(argument.c_str()) + 12);
     }
 
-    tool::tool_driver driver { config.topmost, tray, keep_popups };
+    options.pinned = config.topmost;
+    tool::tool_driver driver { options };
+    tool::tool_policy policy {};
     tool::tool_delegate delegate { clamp_top };
     luil::macos::application_environment environment {};
     environment.driver = &driver;
+    // 다른 구성은 정책 없이 도는 앱의 모양 그대로 둔다.
+    if (options.fields || options.windows)
+        environment.policy = &policy;
     environment.delegate = &delegate;
     return luil::macos::run_application(config, environment);
 }

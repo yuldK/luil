@@ -150,7 +150,7 @@ namespace luil::win32 {
 ### macOS
 
 - `RegisterEventHotKey`로 걸고 앱 event target의 `kEventHotKeyPressed`로 받는다 ([hotkey_macos.h](../src/macos/hotkey_macos.h)). 손쉬운 사용 권한이 들지 않는다. 어떤 호출을 할지는 Win32와 같은 core의 `hotkey_sync`가 고른다.
-- 조합은 Windows 식으로 옮긴다. Ctrl이 Command, Alt가 Option이다. 미리 거르는 조합(`reserved`)은 Windows의 표 그대로이고, macOS가 따로 쥔 조합(Command+Tab 등)은 Carbon이 `conflict`로 답한다.
+- 조합은 Windows 식으로 옮긴다. Ctrl이 Command, Alt가 Option이다. 미리 거르는 조합(`reserved`)은 Windows의 표에 Command+Q·Command+Tab을 더하고, host가 표준 메뉴 항목을 세웠으면(`application_config::standard_menu_items`) Command+H·Option+Command+H·Command+M도 더한 것이다. 표를 따로 두지 않고 가상 키를 이름 키로 되돌려 `system_reserved_chord`에 묻는다. macOS가 따로 쥔 나머지 조합은 Carbon이 `conflict`로 답한다.
 - 보고는 앱 delegate가 `win32::window_delegate`를 구현했을 때만 닿는다.
 
 ### Android

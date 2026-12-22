@@ -1,0 +1,37 @@
+# 9. 윈도우 메뉴는 키 창을 겨눈다 (--windows). 소유된 보조 창은 최소화를 받지 않고, 독립 보조 창은 혼자 내려간다.
+wait 600
+settle active 5000
+wait 300
+window owned
+click 100 70
+wait 300
+frame
+menu
+key 2E cmd
+wait 1000
+frame
+window free
+click 100 70
+wait 300
+frame
+key 2E cmd
+wait 1500
+frame
+window main
+frame
+# 내려간 창은 가렸다 다시 보여도 내려간 채다.
+key 04 cmd
+wait 1000
+frame
+unhide
+activate
+settle active 5000
+wait 700
+frame
+window free
+frame
+deminiaturize
+wait 1500
+frame
+window main
+quit

@@ -12,8 +12,12 @@ namespace luil {
 
         // `system_reserved_chord`와 같은 표를 가상 키로 적은 것이다. 플랫폼 대역의 값으로 쓴 같은 키를 놓치지 않는다.
         //  - F12는 디버거 몫이라 수정자와 상관없이 막는다 (`RegisterHotKey` 문서).
+        //  - macOS의 조합(Command+Q·H·M·Tab)은 플랫폼에 달려 있어 표를 따로 두지 않고, 이름 키로 되돌려 같은 함수에 묻는다.
         [[nodiscard]] bool reserved_virtual_key(const key_chord& chord, const std::uint32_t virtual_key) noexcept
         {
+            const key_code named { virtual_key == 0x09 ? key_code::tab : platform_key_code(virtual_key) }; // VK_TAB
+            if (system_reserved_chord({ named, chord.control, chord.shift, chord.alt }))
+                return true;
             if (virtual_key == 0x7B) // VK_F12
                 return true;
             if (chord.alt && chord.control == false && chord.shift == false)

@@ -4,6 +4,7 @@
 #include "luil/ui/commands.h"
 #include "luil/ui/ui_element.h"
 #include "luil/ui/ui_interaction.h"
+#include "luil/ui/ui_platform.h"
 #include "luil/ui/ui_tree.h"
 
 #include <catch2/catch_test_macros.hpp>
@@ -291,6 +292,48 @@ TEST_CASE("System reserved chords are recognised", "[shortcut]")
     REQUIRE(luil::system_reserved_chord({ key_code::delete_forward, true, false, true }));
     REQUIRE(luil::system_reserved_chord({ key_code::f4, true }) == false);
     REQUIRE(luil::system_reserved_chord({ key_code::key_w, true }) == false);
+}
+
+TEST_CASE("macOS reserves its system and menu chords on the desktop only", "[shortcut]")
+{
+    const luil::ui_platform previous { luil::current_ui_platform() };
+    const auto reserved = [&previous](const luil::ui_form_factor form_factor, const bool command_keys, const bool standard_menu, const luil::key_chord& chord) {
+        luil::ui_platform platform { previous };
+        platform.form_factor = form_factor;
+        platform.command_key_shortcuts = command_keys;
+        platform.standard_menu_shortcuts = standard_menu;
+        luil::set_ui_platform(platform);
+        const bool result { luil::system_reserved_chord(chord) };
+        luil::set_ui_platform(previous);
+        return result;
+    };
+    constexpr auto desktop { luil::ui_form_factor::desktop };
+    const luil::key_chord quit { key_code::key_q, true };
+    const luil::key_chord switcher { key_code::tab, true };
+    const luil::key_chord hide { key_code::key_h, true };
+    const luil::key_chord hide_others { key_code::key_h, true, false, true };
+    const luil::key_chord minimize { key_code::key_m, true };
+
+    for (const luil::key_chord& chord : { quit, switcher, hide, hide_others, minimize })
+    {
+        CHECK(reserved(desktop, true, true, chord));
+        // Windows와 iOS의 답은 그대로다.
+        CHECK(reserved(desktop, false, false, chord) == false);
+        CHECK(reserved(luil::ui_form_factor::mobile, true, false, chord) == false);
+    }
+    // 표준 항목을 끈 앱에서는 가리기·최소화가 앱의 키다.
+    CHECK(reserved(desktop, true, false, quit));
+    CHECK(reserved(desktop, true, false, switcher));
+    CHECK(reserved(desktop, true, false, hide) == false);
+    CHECK(reserved(desktop, true, false, hide_others) == false);
+    CHECK(reserved(desktop, true, false, minimize) == false);
+    // 항목이 없는 조합은 예약이 아니다.
+    CHECK(reserved(desktop, true, true, { key_code::key_m, true, false, true }) == false);
+    CHECK(reserved(desktop, true, true, { key_code::key_h, true, true }) == false);
+    CHECK(reserved(desktop, true, true, { key_code::key_m, true, true }) == false);
+    CHECK(reserved(desktop, true, true, { key_code::key_h }) == false);
+    // 이미 있던 예약은 남는다.
+    CHECK(reserved(desktop, true, true, { key_code::escape, true }));
 }
 
 TEST_CASE("A capturing element receives Tab, Esc and shortcuts before anything else", "[shortcut][capture]")

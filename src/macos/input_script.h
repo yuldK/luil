@@ -15,7 +15,8 @@
 //   click <x> <y> [right]   — 누르고 뗀다 (right면 오른쪽 단추)
 //   drag <x1> <y1> <x2> <y2> — 누른 채 끌어 뗀다
 //   scroll <x> <y> <dy>     — 휠 줄 단위로 굴린다 (양수가 위)
-//   key <keycode(16진수, 예: 35=Esc)> [cmd] [shift] [option] [control] — 가상 키 하나를 누르고 뗀다
+//   key <keycode(16진수, 예: 35=Esc)> [cmd] [shift] [option] [control] [caps] [hangul] — 가상 키 하나를 누르고 뗀다
+//                             (caps는 Caps Lock이 켜진 것처럼, hangul은 두벌식 입력 소스처럼 수정자를 뺀 글자를 낱자로 싣는다)
 //   type <글>               — 글자마다 키를 누른다 (입력기를 거친다)
 //   marked <글>             — 입력기의 조합 글을 세운다 (`setMarkedText:`)
 //   commit <글>             — 입력기가 글을 확정한다 (`insertText:`)
@@ -27,7 +28,9 @@
 //   drop <x> <y> <경로>      — 파일 하나를 그 자리에 끌어 와 놓는다 (view의 끌어 놓기 길을 밟는다)
 //   sheet [cancel|name <이름>|folder <경로>] — 창에 붙은 sheet(파일 패널)를 다룬다. 키 명령은 sheet가 있으면 그리로 간다
 //   doubleclick <x> <y>     — 두 번 누른다 (caption의 두 번 누르기)
-//   frame                   — 지금 창의 자리(화면 픽셀, 바깥 사각형)·키 창·층·공간·불투명·제목 막대와 앱의 활성·활성화 정책을 적는다
+//   frame                   — 지금 창의 자리(화면 픽셀, 바깥 사각형)·키 창·층·공간·불투명·제목 막대와 앱의 활성·활성화 정책, 창의 최소화와 앱의 가림을 적는다
+//   menu [<selector>]       — 메뉴 막대의 항목(글·단축키·켜짐)을 적는다. selector를 주면 켜진 그 항목을 고른다
+//   unhide | deminiaturize  — 가린 앱을 다시 보이거나(`unhide:`) 지금 창을 최소화에서 되살린다
 //   popups                  — 떠 있는 popup 판마다 화면 자리·부모 창·키 창 여부를 적는다
 //   tray [press|click]      — 상태 항목의 자리를 적는다. press는 마우스 사건 없이 누르고, click은 실제 마우스 누름을 넣는다
 //   scale <배율>            — 지금 창(주 창·보조 창)이 그 배율의 화면으로 옮긴 것처럼 한다. 0이면 실제 배율이다

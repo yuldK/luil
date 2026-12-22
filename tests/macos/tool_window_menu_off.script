@@ -1,0 +1,11 @@
+# 9. 표준 항목을 끈 앱이다 (--no-standard-menu). 가리기와 최소화 단축키가 앱의 키로 온다.
+wait 400
+settle active 5000
+wait 300
+menu
+key 04 cmd
+key 04 cmd option
+key 2E cmd
+wait 700
+frame
+quit

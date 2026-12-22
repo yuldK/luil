@@ -4,6 +4,7 @@
 #include "luil/app/global_hotkey.h"
 #include "luil/ui/commands.h"
 #include "luil/ui/ui_events.h"
+#include "luil/ui/ui_platform.h"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -363,6 +364,38 @@ TEST_CASE("Every chord the shortcut capture shows as reserved is reserved here",
             REQUIRE(luil::classify_hotkey_chord(chord) == hotkey_state::reserved);
         }
     }
+}
+
+TEST_CASE("macOS menu chords cannot be registered as global hotkeys", "[hotkey][sync]")
+{
+    const luil::ui_platform previous { luil::current_ui_platform() };
+    luil::ui_platform mac { previous };
+    mac.command_key_shortcuts = true;
+    mac.standard_menu_shortcuts = true;
+    luil::set_ui_platform(mac);
+    const std::optional<hotkey_state> quit { luil::classify_hotkey_chord(with(key_code::key_q, true, false, false)) };
+    const std::optional<hotkey_state> hide { luil::classify_hotkey_chord(with(key_code::key_h, true, false, false)) };
+    const std::optional<hotkey_state> hide_others { luil::classify_hotkey_chord(with(key_code::key_h, true, false, true)) };
+    const std::optional<hotkey_state> minimize { luil::classify_hotkey_chord(with(key_code::key_m, true, false, false)) };
+    // 플랫폼 대역으로 적은 같은 키도 막는다.
+    const std::optional<hotkey_state> banded_quit { luil::classify_hotkey_chord(with(band(0x51), true, false, false)) };
+    const std::optional<hotkey_state> banded_tab { luil::classify_hotkey_chord(with(band(0x09), true, false, false)) };
+    const std::optional<hotkey_state> shifted { luil::classify_hotkey_chord(with(key_code::key_h, true, true, false)) };
+    mac.standard_menu_shortcuts = false;
+    luil::set_ui_platform(mac);
+    const std::optional<hotkey_state> app_hide { luil::classify_hotkey_chord(with(key_code::key_h, true, false, false)) };
+    luil::set_ui_platform(previous);
+
+    CHECK(quit == hotkey_state::reserved);
+    CHECK(hide == hotkey_state::reserved);
+    CHECK(hide_others == hotkey_state::reserved);
+    CHECK(minimize == hotkey_state::reserved);
+    CHECK(banded_quit == hotkey_state::reserved);
+    CHECK(banded_tab == hotkey_state::reserved);
+    CHECK(shifted == std::nullopt);
+    CHECK(app_hide == std::nullopt);
+    // 다른 플랫폼에서는 걸 수 있는 조합이다.
+    CHECK(luil::classify_hotkey_chord(with(key_code::key_q, true, false, false)) == std::nullopt);
 }
 
 TEST_CASE("Keys that make text or move the caret need Ctrl or Alt", "[hotkey][sync]")

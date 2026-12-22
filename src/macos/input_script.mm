@@ -160,6 +160,58 @@ namespace {
         return [NSString stringWithCharacters:&value length:1];
     }
 
+    // 두벌식 배열이 그 자리에서 내는 낱자다. 메뉴 단축키를 보는 세 글자 밖은 모두 ㅇ이다.
+    [[nodiscard]] NSString* hangul_of_key(const unsigned short code)
+    {
+        switch (code)
+        {
+        case 0x04:
+            return @"ㅗ";
+        case 0x0C:
+            return @"ㅂ";
+        case 0x2E:
+            return @"ㅡ";
+        default:
+            return @"ㅇ";
+        }
+    }
+
+    // 메뉴 막대의 항목마다 한 줄이다. 열 때처럼 글과 켜짐을 먼저 맞춘다.
+    //  - `action`이 비어 있지 않으면 적지 않고 그 selector의 켜진 항목을 고른다.
+    void dump_menu(const std::string& action)
+    {
+        for (NSMenuItem* const top in NSApp.mainMenu.itemArray)
+        {
+            NSMenu* const menu { top.submenu };
+            if ([menu.delegate respondsToSelector:@selector(menuNeedsUpdate:)])
+                [menu.delegate menuNeedsUpdate:menu];
+            [menu update];
+            for (NSInteger index { 0 }; index < menu.numberOfItems; ++index)
+            {
+                NSMenuItem* const item { [menu itemAtIndex:index] };
+                const std::string selector { item.action != nullptr ? sel_getName(item.action) : "" };
+                if (action.empty() == false)
+                {
+                    if (selector != action)
+                        continue;
+                    if (item.enabled)
+                        [menu performActionForItemAtIndex:index];
+                    return;
+                }
+                if (item.separatorItem || item.hidden)
+                    continue;
+                const NSEventModifierFlags flags { item.keyEquivalentModifierMask };
+                std::string shortcut {};
+                if (item.keyEquivalent.length > 0)
+                    shortcut = std::string { (flags & NSEventModifierFlagControl) != 0 ? "control+" : "" } + ((flags & NSEventModifierFlagOption) != 0 ? "option+" : "")
+                        + ((flags & NSEventModifierFlagShift) != 0 ? "shift+" : "") + ((flags & NSEventModifierFlagCommand) != 0 ? "cmd+" : "") + (item.keyEquivalent.UTF8String ?: "");
+                std::fprintf(stderr, "luil script: menu [%s] \"%s\" key=%s enabled=%d action=%s\n", menu.title.UTF8String ?: "", item.title.UTF8String ?: "", shortcut.c_str(),
+                    item.enabled ? 1 : 0, selector.c_str());
+            }
+        }
+        std::fprintf(stderr, "luil script: menu end\n");
+    }
+
     // 창 사각형을 host의 화면 좌표 약속(주 화면 왼쪽 위 원점, 점 × 주 화면 배율)으로 적는다.
     [[nodiscard]] std::string screen_rect_text(const NSRect frame)
     {
@@ -291,6 +343,7 @@ namespace {
             unsigned code { 0 };
             words >> std::hex >> code >> std::dec;
             NSEventModifierFlags flags { 0 };
+            bool hangul { false };
             for (std::string modifier {}; words >> modifier;)
             {
                 if (modifier == "cmd")
@@ -301,12 +354,16 @@ namespace {
                     flags |= NSEventModifierFlagOption;
                 else if (modifier == "control")
                     flags |= NSEventModifierFlagControl;
+                else if (modifier == "caps")
+                    flags |= NSEventModifierFlagCapsLock;
+                else if (modifier == "hangul")
+                    hangul = true;
             }
             NSString* characters { key_characters(static_cast<unsigned short>(code)) };
             // 글자 키면 그 글자를 싣는다 (Command+Shift+G 같은 단축키가 글자로 맞춰진다).
             if (characters.length == 0)
                 characters = character_of_key(static_cast<unsigned short>(code));
-            post_key(window, static_cast<unsigned short>(code), characters, characters, flags);
+            post_key(window, static_cast<unsigned short>(code), characters, hangul ? hangul_of_key(static_cast<unsigned short>(code)) : characters, flags);
         }
         else if (command == "type")
         {
@@ -460,10 +517,10 @@ namespace {
                     : NSApp.activationPolicy == NSApplicationActivationPolicyAccessory                ? "accessory"
                                                                                                      : "prohibited" };
             const NSWindowCollectionBehavior behavior { window.collectionBehavior };
-            std::fprintf(stderr, "luil script: frame %s key=%d main=%d level=%ld all_spaces=%d opaque=%d titled=%d visible=%d active=%d policy=%s\n",
+            std::fprintf(stderr, "luil script: frame %s key=%d main=%d level=%ld all_spaces=%d opaque=%d titled=%d visible=%d active=%d policy=%s miniaturized=%d hidden=%d\n",
                 screen_rect_text(window.frame).c_str(), window.keyWindow ? 1 : 0, window.mainWindow ? 1 : 0, static_cast<long>(window.level),
                 (behavior & NSWindowCollectionBehaviorCanJoinAllSpaces) != 0 ? 1 : 0, window.opaque ? 1 : 0, (window.styleMask & NSWindowStyleMaskTitled) != 0 ? 1 : 0,
-                window.visible ? 1 : 0, NSApp.active ? 1 : 0, policy);
+                window.visible ? 1 : 0, NSApp.active ? 1 : 0, policy, window.miniaturized ? 1 : 0, NSApp.hidden ? 1 : 0);
         }
         else if (command == "popups")
         {
@@ -479,6 +536,16 @@ namespace {
             std::fprintf(stderr, "luil script: popups %d key_window=%s active=%d\n", count, NSApp.keyWindow != nil ? screen_rect_text(NSApp.keyWindow.frame).c_str() : "none",
                 NSApp.active ? 1 : 0);
         }
+        else if (command == "menu")
+        {
+            std::string action {};
+            words >> action;
+            dump_menu(action);
+        }
+        else if (command == "unhide")
+            [NSApp unhide:nil];
+        else if (command == "deminiaturize")
+            [window deminiaturize:nil];
         else if (command == "tray")
         {
             // 상태 항목의 자리를 적는다. `press`는 마우스 사건 없이 단추를 누르고(VoiceOver의 누름과 같은 길), `click`은 단추

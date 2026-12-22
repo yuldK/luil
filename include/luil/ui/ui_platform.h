@@ -76,6 +76,9 @@ namespace luil {
         // 주 단축키가 Command인 플랫폼이다 (macOS). 단축키 글(`shortcut_label`)을 그 OS의 꼴(⌥⇧⌘ 기호, 수정자 뒤에 키)로 쓴다.
         //  - 조합의 값은 그대로다 (`key_chord::control`이 Command다). `parse_shortcut`은 두 꼴을 모두 읽어 저장한 값은 어느 플랫폼에서나 읽힌다.
         bool command_key_shortcuts { false };
+        // 시스템 메뉴가 표준 단축키(Command+H, Option+Command+H, Command+M)를 앱보다 먼저 가져간다. macOS만 참일 수 있다
+        // (`macos::application_config::standard_menu_items`). `system_reserved_chord`가 그 조합을 예약으로 답한다.
+        bool standard_menu_shortcuts { false };
         ui_platform_capabilities capabilities {};
 
         [[nodiscard]] bool operator==(const ui_platform&) const noexcept = default;

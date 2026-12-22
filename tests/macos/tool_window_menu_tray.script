@@ -1,0 +1,33 @@
+# 9. 앱이 숨긴 주 창과 시스템 항목 판에서의 가리기다 (--tray).
+wait 600
+settle active 5000
+# 판의 단추로 주 창을 숨긴다. 판이 키 창이다.
+tray press
+wait 500
+window tray-panel
+click 60 26
+wait 500
+window main
+frame
+popups
+# 키 창인 판에서도 Command+H가 메뉴로 간다. 판이 화면에 홀로 남지 않는다.
+window tray-panel
+key 04 cmd
+wait 1000
+window main
+frame
+popups
+# 다시 보여도 앱이 숨긴 주 창은 나타나지 않는다. 보일 창이 없어 활성은 기다리지 않는다.
+unhide
+wait 1000
+frame
+popups
+# 가린 채로 항목을 누르면 앱이 다시 보이고 판이 열린다. 주 창은 여전히 숨은 채다.
+menu hide:
+wait 1000
+frame
+tray press
+wait 700
+frame
+popups
+quit

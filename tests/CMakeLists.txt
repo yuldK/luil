@@ -203,6 +203,7 @@ if(NOT LUIL_PLATFORM STREQUAL "android")
             "${LUIL_SOURCE_DIRECTORY}/macos/instance_message.cpp"
             "${LUIL_SOURCE_DIRECTORY}/macos/macos_input.cpp"
             "${LUIL_SOURCE_DIRECTORY}/macos/media_rules.cpp"
+            "${LUIL_SOURCE_DIRECTORY}/macos/menu_rules.cpp"
             "${LUIL_SOURCE_DIRECTORY}/macos/notification_rules.cpp"
             "${LUIL_SOURCE_DIRECTORY}/macos/window_rules.cpp"
             "${LUIL_SOURCE_DIRECTORY}/ios/ios_input.cpp"
@@ -212,6 +213,7 @@ if(NOT LUIL_PLATFORM STREQUAL "android")
             macos_input_tests.cpp
             macos_instance_message_tests.cpp
             macos_media_rules_tests.cpp
+            macos_menu_rules_tests.cpp
             macos_notification_tests.cpp
             macos_tray_tests.cpp
             macos_window_rules_tests.cpp)
@@ -624,6 +626,7 @@ if(LUIL_PLATFORM STREQUAL "macos")
     #  - 플랫폼 층(luil)을 링크하므로 core test와 따로 선다 (Windows의 luil_tests 자리다).
     add_executable(luil_macos_platform_tests
         file_watcher_tests.cpp
+        macos_app_menu_tests.mm
         macos_drop_data_tests.mm
         macos_media_tests.mm
         macos_single_instance_tests.cpp
@@ -632,7 +635,8 @@ if(LUIL_PLATFORM STREQUAL "macos")
     target_include_directories(luil_macos_platform_tests
         PRIVATE
             "${LUIL_SOURCE_DIRECTORY}"
-            "${LUIL_TEST_DIRECTORY}")
+            "${LUIL_TEST_DIRECTORY}"
+            "${LUIL_GENERATED_PRIVATE_INCLUDE_DIRECTORY}")
     target_compile_options(luil_macos_platform_tests PRIVATE "$<$<COMPILE_LANGUAGE:OBJCXX>:-fobjc-arc>")
     target_compile_definitions(luil_macos_platform_tests PRIVATE "LUIL_VIDEO_SAMPLES=\"${PROJECT_SOURCE_DIR}/examples/video/assets\"")
     target_link_libraries(luil_macos_platform_tests
@@ -823,6 +827,112 @@ if(LUIL_PLATFORM STREQUAL "macos")
                 "titlebar pin tooltip=\"Unpin\" name=\"Unpin\" enabled=1 image=1"
                 "frame [0-9 -]+ key=[01] main=[01] level=3 all_spaces=0 opaque=1 titled=1"
                 "ax AXButton \"Unpin\"")
+        # 9. 메뉴 막대다. 가리기·최소화가 메뉴로 가고 앱에는 키가 오지 않는다. 시스템 제목 막대 창, 테두리 없는 창, accessory 앱이 같다.
+        #  - 키 창에 닿는 단축키라 앱이 활성을 얻지 못하면 건너뛴다. 기타 가리기는 다른 앱을 가리므로 실행하지 않는다.
+        set(menu_keys
+            "frame [^\n]* key=1 [^\n]* miniaturized=0 hidden=0"
+            "key H cmd=1 option=0 shift=1 control=0"
+            "key M cmd=1 option=0 shift=1 control=0"
+            "key M cmd=1 option=1 shift=0 control=0"
+            "key H cmd=0 option=0 shift=0 control=1"
+            "frame [^\n]* miniaturized=1 hidden=0"
+            "frame [^\n]* visible=1 [^\n]* miniaturized=0 hidden=0"
+            "key K cmd=1 "
+            "frame [^\n]* visible=0 [^\n]* hidden=1"
+            "frame [^\n]* visible=1 [^\n]* miniaturized=0 hidden=0"
+            "key J cmd=1 "
+            "language ko"
+            "menu [^\n]*\"luil tool 가리기\" key=cmd\\+h enabled=1"
+            "\"기타 가리기\" key=option\\+cmd\\+h enabled=1"
+            "\"모두 보기\" key= "
+            "\"luil tool 종료\" key=cmd\\+q enabled=1"
+            "menu \\[편집\\] \"실행 취소\""
+            "menu \\[윈도우\\] \"최소화\" key=cmd\\+m enabled=1"
+            "menu \\[윈도우\\] \"확대/축소\" key= enabled=1"
+            "max=1"
+            "max=0"
+            "close hook")
+        set(menu_absent "key [HMQ] cmd=1 option=0 shift=0" "key H cmd=1 option=1")
+        foreach(shape IN ITEMS borderless titled accessory)
+            set(shape_arguments --fields --language=en)
+            if(NOT shape STREQUAL "borderless")
+                list(APPEND shape_arguments "--${shape}")
+            endif()
+            luil_add_window_script_test(luil_macos_window_menu_${shape} tool_window_menu.script
+                SKIP "luil script: settle active timed out"
+                ARGUMENTS ${shape_arguments}
+                EXPECT
+                    "\"Hide luil tool\" key=cmd\\+h enabled=1 action=hide:"
+                    "\"Hide Others\" key=option\\+cmd\\+h enabled=1 action=hideOtherApplications:"
+                    "\"Show All\" key= "
+                    "\"Quit luil tool\" key=cmd\\+q enabled=1 action=terminate:"
+                    "menu \\[Window\\] \"Minimize\" key=cmd\\+m enabled=1"
+                    "menu \\[Window\\] \"Zoom\" key= enabled=1"
+                    ${menu_keys}
+                ONCE "close hook"
+                ABSENT ${menu_absent})
+        endforeach()
+        # 글 칸(조합 중), 키 잡기 칸, 열린 popup에서도 같다. 닫힘을 물리치는 popup도 앱·앵커 창과 함께 숨는다.
+        luil_add_window_script_test(luil_macos_window_menu_fields tool_window_menu_fields.script
+            SKIP "luil script: settle active timed out"
+            ARGUMENTS --fields
+            EXPECT
+                "note \"하\""
+                "frame [^\n]* hidden=1"
+                "capture K cmd=1 "
+                "frame [^\n]* miniaturized=1 hidden=0"
+                "popups 1 "
+                "popups 0 "
+                "popups 0 "
+                "popups 0 "
+                "popups 0 "
+            ABSENT ${menu_absent} "capture [HM]")
+        luil_add_window_script_test(luil_macos_window_menu_kept_popup tool_window_menu_fields.script
+            SKIP "luil script: settle active timed out"
+            ARGUMENTS --fields --keep-popups
+            EXPECT "popups 1 " "popups 0 " "popups 1 " "popups 0 " "popups 1 "
+            ABSENT ${menu_absent} "capture [HM]")
+        luil_add_window_script_test(luil_macos_window_menu_windows tool_window_menu_windows.script
+            SKIP "luil script: settle active timed out"
+            ARGUMENTS --windows --language=en
+            EXPECT
+                "frame [^\n]* key=1 "
+                "menu \\[Window\\] \"Minimize\" key=cmd\\+m enabled=0"
+                "menu \\[Window\\] \"Zoom\" key= enabled=1"
+                "frame [^\n]* key=1 [^\n]* miniaturized=0 hidden=0"
+                "frame [^\n]* key=1 [^\n]* miniaturized=0 hidden=0"
+                "frame [^\n]* miniaturized=1 hidden=0"
+                "frame [^\n]* visible=1 [^\n]* miniaturized=0 hidden=0"
+                "frame [^\n]* hidden=1"
+                "frame [^\n]* visible=1 [^\n]* miniaturized=0 hidden=0"
+                "frame [^\n]* miniaturized=1 hidden=0"
+                "frame [^\n]* visible=1 [^\n]* miniaturized=0 hidden=0"
+            ABSENT ${menu_absent})
+        # 앱이 숨긴 주 창(`ui_frame::main_hidden`)은 가렸다 다시 보여도 나타나지 않는다.
+        luil_add_window_script_test(luil_macos_window_menu_tray tool_window_menu_tray.script
+            SKIP "luil script: settle active timed out"
+            ARGUMENTS --tray
+            EXPECT
+                "tray main hidden"
+                "frame [^\n]* visible=0 [^\n]* hidden=0"
+                "popups 1 "
+                "frame [^\n]* visible=0 [^\n]* hidden=1"
+                "popups 0 "
+                "frame [^\n]* visible=0 [^\n]* hidden=0"
+                "popups 0 "
+                "frame [^\n]* visible=0 [^\n]* hidden=1"
+                "frame [^\n]* visible=0 [^\n]* hidden=0"
+                "popups 1 ")
+        luil_add_window_script_test(luil_macos_window_menu_off tool_window_menu_off.script
+            SKIP "luil script: settle active timed out"
+            ARGUMENTS --fields --no-standard-menu --language=en
+            EXPECT
+                "\"Quit luil tool\" key=cmd\\+q enabled=1"
+                "key H cmd=1 option=0 shift=0 control=0"
+                "key H cmd=1 option=1 shift=0 control=0"
+                "key M cmd=1 option=0 shift=0 control=0"
+                "frame [^\n]* visible=1 [^\n]* miniaturized=0 hidden=0"
+            ABSENT "menu \\[Window\\]" "Hide luil tool")
     endif()
     # 장 재생기 예제는 견본을 열고 첫 frame을 그린 뒤 끝난다.
     if(TARGET luil_video)

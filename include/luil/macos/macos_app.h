@@ -29,7 +29,7 @@ namespace luil::macos {
     // macOS 앱 하나의 설정이다. 길이는 논리 픽셀(점)이다 — 화면 배율(레티나 2배)을 곱한 값이 물리 픽셀이다.
     struct application_config
     {
-        // 창 제목이다. 앱 메뉴의 "… 종료" 항목에도 쓴다.
+        // 창 제목이다. 앱 메뉴의 "… 가리기"·"… 종료" 항목에도 쓴다.
         std::u8string title { u8"luil" };
         int initial_width { 1280 };
         int initial_height { 720 };
@@ -71,6 +71,11 @@ namespace luil::macos {
         bool all_spaces { false };
         // Dock과 앱 전환기에 서는가다 (`activation_policy`).
         activation_policy activation { activation_policy::automatic };
+        // 가리기·최소화 같은 표준 메뉴 항목과 그 단축키(Command+H, Option+Command+H, Command+M)를 host가 세운다.
+        //  - 그 단축키는 메뉴가 먼저 받아 앱의 키로 오지 않는다. macOS에서 Ctrl+H·Ctrl+Alt+H·Ctrl+M은 Command 조합이므로
+        //    그 조합의 명령은 불리지 않는다. 수정자가 더 있는 조합(Shift+Command+H 등)은 그대로 앱에 온다.
+        //  - 거짓이면 종료와 편집 메뉴만 세우고 그 단축키는 앱의 키로 온다. `ui_platform::standard_menu_shortcuts`가 이 값이다.
+        bool standard_menu_items { true };
         // 앱이 앞에 있지 않아도 보이는 창이 포인터 이동·hover·`hover_dwell`을 받는다 (Windows처럼). 거짓이면 앱이 활성일 때만 받는다.
         //  - 누름은 이 값과 상관없이 늘 받는다 (첫 누름도 그 자리의 element에 간다).
         bool inactive_hover { true };
@@ -116,9 +121,13 @@ namespace luil::macos {
     // input과 logic thread는 `app_host`가 세운다 (docs/concepts/threading-model.md).
     //  - 제목 막대와 창 단추는 시스템의 것이라 `caption_element`는 자리를 차지하지 않는다
     //    (`ui_platform::window_caption`이 거짓이다). 주 창 제목은 `application_config::title`이고
-    //    보조 창 제목은 `ui_window::caption.title`이다. 앱 메뉴(종료)는 host가 세운다.
+    //    보조 창 제목은 `ui_window::caption.title`이다.
     //    `caption_element`의 앱 단추(`caption_config::app_buttons`)는 그 창 제목 막대의 오른쪽 끝에 같은 글리프·tooltip·접근성
     //    이름·동작·켬 상태의 단추로 선다 (`NSTitlebarAccessoryViewController`). `borderless`면 앱이 caption 전체를 그린다.
+    //  - 메뉴 막대는 host가 세운다: 앱(가리기·기타 가리기·모두 보기·종료), 편집, 윈도우(최소화·확대/축소와 시스템의 창 목록)다.
+    //    최소화와 확대/축소는 키 창의 것이고, 할 수 없는 창(소유된 보조 창의 최소화, 전체 화면 창)이면 꺼진다. 글은
+    //    `set_text_languages`의 언어를 따르고 정하지 않았으면 OS 언어다. 가리기와 최소화는 닫힘 훅을 부르지 않는다.
+    //    `application_config::standard_menu_items`가 거짓이면 종료와 편집 메뉴만 세운다.
     //  - 크기와 배율은 창 내용 영역의 것을 `app_delegate::make_metrics_message`로 알린다. 배율은 창이 놓인 화면의
     //    `backingScaleFactor`다. 다른 배율의 화면으로 옮기면 다시 알린다.
     //  - 보조 창(`ui_frame::windows`)을 창으로 세운다. 소유된 창은 주 창 위에 뜨는 판(`NSPanel`)이고 앱이 뒤로 가면 함께 숨는다.

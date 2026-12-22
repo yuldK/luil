@@ -132,6 +132,14 @@
         "text_edit_menu_select_all": "전체 선택",
         "text_edit_menu_open_link": "링크 열기",
         "text_edit_menu_copy_link": "주소 복사",
+        "app_menu_hide": "{title} 가리기",
+        "app_menu_hide_others": "기타 가리기",
+        "app_menu_show_all": "모두 보기",
+        "app_menu_quit": "{title} 종료",
+        "app_menu_edit": "편집",
+        "app_menu_window": "윈도우",
+        "app_menu_minimize": "최소화",
+        "app_menu_zoom": "확대/축소",
         "system_accent_label": "시스템"
     }
 }

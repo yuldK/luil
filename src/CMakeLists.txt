@@ -986,6 +986,10 @@ if(LUIL_PLATFORM STREQUAL "macos")
         macos/macos_fonts.cpp
         macos/macos_input.cpp
         macos/macos_input.h
+        macos/menu_rules.cpp
+        macos/menu_rules.h
+        macos/app_menu_macos.h
+        macos/app_menu_macos.mm
         macos/macos_clipboard.h
         macos/macos_clipboard.mm
         macos/surface_capture.h

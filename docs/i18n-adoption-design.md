@@ -67,6 +67,7 @@ std::u8string_view info_bar_close() noexcept
 | `calendar_day_name(day)` | 같은 이름 | 날짜 넷과 `{weekday}` |
 | 날짜 문장이 쓰는 낱말 묶음 | `calendar_month_name_january` … `_december`, `calendar_weekday_long_sunday` … `_saturday` | 없음 |
 | 편집 메뉴 여섯 | `text_edit_menu_copy`·`_cut`·`_paste`·`_select_all`·`_open_link`·`_copy_link` | 없음 |
+| macOS 메뉴 막대 (편집 메뉴와 같은 언어 규칙) | `app_menu_hide`·`_hide_others`·`_show_all`·`_quit`·`_edit`·`_window`·`_minimize`·`_zoom` | `_hide`·`_quit`은 앱 제목 |
 | 시스템 강조색 | `system_accent_label` | 없음 |
 
 - enum 값을 받는 함수는 `<함수>_<값 이름>`이다. 낱말 묶음은 함수가 아니고 `default_text.cpp` 안에서만 찾는다. 이름은 `<요소>_<부품>` 규칙이다.

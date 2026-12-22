@@ -24,6 +24,7 @@
 #include "luil/win32/win32_window.h"
 #include "macos/accessibility_macos.h"
 #include "macos/accessibility_mapping.h"
+#include "macos/app_menu_macos.h"
 #include "macos/cpu_skia_renderer.h"
 #include "macos/dock_macos.h"
 #include "macos/file_dialog_macos.h"
@@ -33,6 +34,7 @@
 #include "macos/macos_clipboard.h"
 #include "macos/macos_input.h"
 #include "macos/macos_text.h"
+#include "macos/menu_rules.h"
 #include "macos/metal_skia_renderer.h"
 #include "macos/notification_center.h"
 #include "macos/single_instance_receiver.h"
@@ -78,7 +80,9 @@ namespace luil::macos {
 @property(nonatomic, assign) luil::macos::native_surface* surface;
 @end
 
-// 도킹 표면과 테두리 없는 소유 보조 창의 판이다. 테두리가 없어도 활성화를 청하면(`focus_request::activate`) 키보드를 받는다.
+// 메뉴의 단축키(Command+Q·H·M)는 창이 내용(Skia view·웹뷰)보다 먼저 본다. host가 세우는 세 창 class가 모두 이 규칙이다.
+
+// 도킹 표면과 소유 보조 창의 판이다. 테두리가 없어도 활성화를 청하면(`focus_request::activate`) 키보드를 받는다.
 @interface LuilDockPanel : NSPanel
 @end
 
@@ -113,8 +117,8 @@ namespace luil::macos {
 @property(nonatomic, assign) luil::macos::native_surface* surface;
 @end
 
-// 앱 종료 요청(Command+Q, Dock의 종료)·앱 활성화·시스템 모양 변화를 C++ 앱으로 넘긴다.
-@interface LuilApplicationDelegate : NSObject <NSApplicationDelegate>
+// 앱 종료 요청(Command+Q, Dock의 종료)·앱 활성화·가리기·시스템 모양 변화와 윈도우 메뉴의 항목을 C++ 앱으로 넘긴다.
+@interface LuilApplicationDelegate : NSObject <NSApplicationDelegate, LuilWindowMenuTarget>
 @property(nonatomic, assign) luil::macos::application* owner;
 // 건 관찰(NSApp의 모양 KVO, 알림 셋)을 거두고 owner를 끊는다. 건 적이 없으면 관찰은 그대로 둔다.
 - (void)luilStopObserving;
@@ -1314,6 +1318,49 @@ namespace luil::macos {
             return surface.webviews != nullptr && surface.webviews->passes_through(static_cast<float>(point.x * surface.scale), static_cast<float>(point.y * surface.scale));
         }
 
+        // 키 누름이 메뉴의 단축키면 메뉴에 넘기고 참이다. 창이 내용보다 먼저 부른다 (`performKeyEquivalent:`).
+        //  - 항목이 꺼져 있어도 참이다. 그 키는 앱의 키로 가지 않는다.
+        //  - 조합 중인 글은 다른 Command 조합처럼 먼저 확정한다.
+        bool menu_key(NSEvent* const event)
+        {
+            if (host_ == nullptr || menu_ == nullptr)
+                return false;
+            const menu_shortcut shortcut { menu_shortcut_of(key_input_of(event), config_.standard_menu_items) };
+            if (shortcut == menu_shortcut::none)
+                return false;
+            commit_composition();
+            menu_->perform(shortcut, event);
+            pump();
+            return true;
+        }
+
+        // 윈도우 메뉴의 두 항목이 켜지는가와 그 실행이다. 키 창을 겨눈다.
+        [[nodiscard]] bool can_minimize_key_window()
+        {
+            return menu_can_minimize(menu_state(menu_surface()));
+        }
+
+        [[nodiscard]] bool can_zoom_key_window()
+        {
+            return menu_can_zoom(menu_state(menu_surface()));
+        }
+
+        void minimize_key_window()
+        {
+            if (can_minimize_key_window() == false)
+                return;
+            [menu_surface()->window miniaturize:nil];
+            pump();
+        }
+
+        void zoom_key_window()
+        {
+            if (can_zoom_key_window() == false)
+                return;
+            toggle_zoom(*menu_surface());
+            pump();
+        }
+
         // 메뉴의 편집 명령이다 (오려 두기·복사하기·붙여넣기·전체 선택). Command 단축키와 같은 키로, 키 창에 보낸다.
         void menu_edit(const key_code key, const bool shift)
         {
@@ -1481,6 +1528,7 @@ namespace luil::macos {
                 .window_caption = config_.borderless,
                 .rounded_popup_corners = true,
                 .command_key_shortcuts = true,
+                .standard_menu_shortcuts = config_.standard_menu_items,
                 .capabilities = {
                     .haptics = true,
                     .taskbar = true,
@@ -1625,28 +1673,29 @@ namespace luil::macos {
 
         void install_menu()
         {
-            NSMenu* const bar { [NSMenu new] };
-            NSMenuItem* const app_item { [NSMenuItem new] };
-            [bar addItem:app_item];
-            NSMenu* const app_menu { [NSMenu new] };
-            NSString* const title { make_ns_string(config_.title) };
-            NSString* const quit_title { [@"Quit " stringByAppendingString:title != nil ? title : @"luil"] };
-            [app_menu addItemWithTitle:quit_title action:@selector(terminate:) keyEquivalent:@"q"];
-            [app_item setSubmenu:app_menu];
+            menu_ = std::make_unique<app_menu>(config_.title, config_.standard_menu_items, application_delegate_);
+            menu_->install();
+        }
 
-            // 편집 메뉴는 메뉴 막대의 자리만 세운다. 단축키는 view가 직접 받는다 (Command 조합은 입력기를 거치지 않는다).
-            NSMenuItem* const edit_item { [NSMenuItem new] };
-            [bar addItem:edit_item];
-            NSMenu* const edit_menu { [[NSMenu alloc] initWithTitle:@"Edit"] };
-            [edit_menu addItemWithTitle:@"Undo" action:@selector(luilUndo:) keyEquivalent:@""];
-            [edit_menu addItemWithTitle:@"Redo" action:@selector(luilRedo:) keyEquivalent:@""];
-            [edit_menu addItem:[NSMenuItem separatorItem]];
-            [edit_menu addItemWithTitle:@"Cut" action:@selector(luilCut:) keyEquivalent:@""];
-            [edit_menu addItemWithTitle:@"Copy" action:@selector(luilCopy:) keyEquivalent:@""];
-            [edit_menu addItemWithTitle:@"Paste" action:@selector(luilPaste:) keyEquivalent:@""];
-            [edit_menu addItemWithTitle:@"Select All" action:@selector(luilSelectAll:) keyEquivalent:@""];
-            [edit_item setSubmenu:edit_menu];
-            [NSApp setMainMenu:bar];
+        // 윈도우 메뉴가 겨누는 창이다. 이 앱의 키 창이 주 창이나 보조 창일 때만이다 (주 창으로 물러서지 않는다).
+        [[nodiscard]] native_surface* menu_surface()
+        {
+            NSWindow* const key { [NSApp keyWindow] };
+            if (key == nil)
+                return nullptr;
+            if (main_.window == key)
+                return &main_;
+            for (std::unique_ptr<native_surface>& surface : secondary_)
+                if (surface->window == key && surface->docked == false)
+                    return surface.get();
+            return nullptr;
+        }
+
+        [[nodiscard]] menu_window_state menu_state(const native_surface* const surface) const
+        {
+            if (surface == nullptr)
+                return {};
+            return { true, (surface->window.styleMask & NSWindowStyleMaskMiniaturizable) != 0, in_fullscreen(*surface) };
         }
 
         // 창 하나와 그 view를 세운다 (자리는 부르는 쪽이 정한다).
@@ -1672,6 +1721,7 @@ namespace luil::macos {
                 window.level = NSStatusWindowLevel;
                 window.becomesKeyOnlyIfNeeded = YES;
                 window.hidesOnDeactivate = NO;
+                window.excludedFromWindowsMenu = YES;
                 window.collectionBehavior = NSWindowCollectionBehaviorCanJoinAllSpaces | NSWindowCollectionBehaviorStationary | NSWindowCollectionBehaviorIgnoresCycle
                     | NSWindowCollectionBehaviorFullScreenAuxiliary;
                 surface.window = window;
@@ -1679,8 +1729,7 @@ namespace luil::macos {
             else if (panel)
             {
                 // 테두리 없는 판은 키 창이 되게 한다 (기본 `NSPanel`은 제목 막대가 없으면 키 창이 되지 않는다).
-                NSPanel* const window { borderless ? [[LuilDockPanel alloc] initWithContentRect:frame styleMask:style backing:NSBackingStoreBuffered defer:NO]
-                                                   : [[NSPanel alloc] initWithContentRect:frame styleMask:style backing:NSBackingStoreBuffered defer:NO] };
+                LuilDockPanel* const window { [[LuilDockPanel alloc] initWithContentRect:frame styleMask:style backing:NSBackingStoreBuffered defer:NO] };
                 window.floatingPanel = YES;
                 // 주 창이 늘 위에 뜨면 소유된 판은 그 위의 층이다.
                 window.level = owned_panel_level();
@@ -2266,12 +2315,36 @@ namespace luil::macos {
             report_placement(main_);
         }
 
-        // 최소화에서 되살아났다. 그동안 미룬 전체 화면 대조를 한다.
+        // 최소화됐다. 닫히지 않고 남은 popup은 앵커 창과 함께 숨긴다 (`present_popup`).
+        void on_miniaturized(native_surface& surface)
+        {
+            if (surface.popup.has_value())
+                return;
+            place_popups();
+            pump();
+        }
+
+        // 가렸던 앱이 다시 보인다. 가려진 동안 미룬 일을 한다.
+        //  - AppKit은 가릴 때 보이던 창을 되돌린다. 그 사이 앱이 숨긴 창(`ui_frame::main_hidden`)은 되돌리지 않는다.
+        void on_unhidden()
+        {
+            if (host_ == nullptr)
+                return;
+            if (main_hidden_)
+                order_out_main_windows();
+            place_popups();
+            reconcile_fullscreen();
+            mark_all_dirty();
+            pump();
+        }
+
+        // 최소화에서 되살아났다. 그동안 미룬 전체 화면 대조를 하고, 함께 숨긴 popup을 다시 세운다.
         void on_deminiaturized(native_surface& surface)
         {
             if (surface.popup.has_value())
                 return;
             report_placement(surface);
+            place_popups();
             if (surface.main())
                 reconcile_fullscreen();
             pump();
@@ -2708,6 +2781,9 @@ namespace luil::macos {
                 return;
             }
             reconciled_frame_ = frame;
+            // 앱이 언어를 바꿨으면 막대에 늘 보이는 메뉴 제목도 함께 바꾼다. 항목의 글은 열 때도 다시 맞춘다.
+            if (menu_ != nullptr)
+                menu_->refresh_texts();
             const std::span<const ui_webview> webviews { frame != nullptr ? std::span<const ui_webview> { frame->webviews } : std::span<const ui_webview> {} };
             if (main_.webviews != nullptr)
                 main_.webviews->synchronize(webviews);
@@ -3252,6 +3328,17 @@ namespace luil::macos {
             }
         }
 
+        // 주 창과 소유된 보조 창을 숨긴다. 사용자의 전환이 아니라 앱이 숨긴 것이다 (`on_key_window`).
+        void order_out_main_windows()
+        {
+            hiding_main_ = true;
+            [main_.window orderOut:nil];
+            for (std::unique_ptr<native_surface>& surface : secondary_)
+                if (surface->want.independent == false)
+                    [surface->window orderOut:nil];
+            hiding_main_ = false;
+        }
+
         // 앱이 주 창을 숨기자고 했는가를 창에 옮긴다 (`ui_frame::main_hidden`). 소유된 보조 창도 함께 숨는다.
         void apply_main_visibility(const bool hidden)
         {
@@ -3260,12 +3347,7 @@ namespace luil::macos {
             main_hidden_ = hidden;
             if (hidden)
             {
-                hiding_main_ = true;
-                [main_.window orderOut:nil];
-                for (std::unique_ptr<native_surface>& surface : secondary_)
-                    if (surface->want.independent == false)
-                        [surface->window orderOut:nil];
-                hiding_main_ = false;
+                order_out_main_windows();
                 // 키 창이 사라졌으면 떠 있는 시스템 항목 판(맨 위의 것)이 키보드를 이어 받는다.
                 if ([NSApp keyWindow] == nil)
                     for (auto position { popups_.rbegin() }; position != popups_.rend(); ++position)
@@ -3446,6 +3528,7 @@ namespace luil::macos {
             panel.hidesOnDeactivate = NO;
             panel.becomesKeyOnlyIfNeeded = YES;
             panel.worksWhenModal = YES;
+            panel.excludedFromWindowsMenu = YES;
             panel.opaque = NO;
             panel.backgroundColor = [NSColor clearColor];
             // 그림자는 판이 그린 모양(둥근 모서리)을 따른다. 투명 popup은 모양을 스스로 그리므로 그림자도 없다 (Win32와 같다).
@@ -4096,6 +4179,7 @@ namespace luil::macos {
         // 지금 들어와 있는 OS 끌기의 내용이다 (들어올 때 한 번 읽는다).
         drag_payload drag_payload_ {};
         notification_queue notification_events_ {};
+        std::unique_ptr<app_menu> menu_ {};
         std::unique_ptr<tray_icon_host> tray_ {};
         std::unique_ptr<dock_host> dock_ {};
         std::unique_ptr<hotkey_host> hotkeys_ {};
@@ -4183,7 +4267,22 @@ namespace {
     }
 }
 
+// 메뉴의 단축키면 메뉴에 넘기고 YES다. 창마다 내용보다 먼저 부른다.
+static BOOL luil_perform_menu_key(NSWindow* window, NSEvent* event)
+{
+    id const delegate { window.delegate };
+    if ([event type] != NSEventTypeKeyDown || [delegate isKindOfClass:[LuilWindowDelegate class]] == NO)
+        return NO;
+    luil::macos::application* const owner { ((LuilWindowDelegate*)delegate).owner };
+    return owner != nullptr && owner->menu_key(event) ? YES : NO;
+}
+
 @implementation LuilDockPanel
+
+- (BOOL)performKeyEquivalent:(NSEvent*)event
+{
+    return luil_perform_menu_key(self, event) || [super performKeyEquivalent:event];
+}
 
 - (BOOL)canBecomeKeyWindow
 {
@@ -4194,6 +4293,11 @@ namespace {
 
 @implementation LuilWindow {
     CGFloat _simulatedScale;
+}
+
+- (BOOL)performKeyEquivalent:(NSEvent*)event
+{
+    return luil_perform_menu_key(self, event) || [super performKeyEquivalent:event];
 }
 
 - (CGFloat)backingScaleFactor
@@ -4226,6 +4330,11 @@ namespace {
 @end
 
 @implementation LuilPopupPanel
+
+- (BOOL)performKeyEquivalent:(NSEvent*)event
+{
+    return luil_perform_menu_key(self, event) || [super performKeyEquivalent:event];
+}
 
 - (BOOL)canBecomeKeyWindow
 {
@@ -4463,16 +4572,12 @@ static luil::pointer_button luil_other_mouse_button(NSEvent* event) noexcept
         self.owner->key_down(*self.surface, event, self);
 }
 
-// Command 조합은 메뉴보다 먼저 view가 받는다. 앱 메뉴의 Command+Q만 메뉴에 남긴다.
+// Command·Control 조합은 메뉴보다 먼저 view가 받는다. 메뉴의 단축키는 창이 이보다 먼저 가져갔다 (`luil_perform_menu_key`).
 - (BOOL)performKeyEquivalent:(NSEvent*)event
 {
     if (self.owner == nullptr || self.surface == nullptr || [self.window firstResponder] != self)
         return NO;
-    const NSEventModifierFlags flags { [event modifierFlags] };
-    NSString* const base { [event charactersIgnoringModifiers] };
-    if ((flags & NSEventModifierFlagCommand) != 0 && [base isEqualToString:@"q"])
-        return NO;
-    if ((flags & (NSEventModifierFlagCommand | NSEventModifierFlagControl)) == 0)
+    if (([event modifierFlags] & (NSEventModifierFlagCommand | NSEventModifierFlagControl)) == 0)
         return NO;
     self.owner->key_down(*self.surface, event, self);
     return YES;
@@ -4757,6 +4862,13 @@ static luil::pointer_button luil_other_mouse_button(NSEvent* event) noexcept
     return YES;
 }
 
+- (void)windowDidMiniaturize:(NSNotification*)notification
+{
+    static_cast<void>(notification);
+    if (self.owner != nullptr && self.surface != nullptr)
+        self.owner->on_miniaturized(*self.surface);
+}
+
 - (void)windowDidDeminiaturize:(NSNotification*)notification
 {
     static_cast<void>(notification);
@@ -4828,6 +4940,36 @@ static luil::pointer_button luil_other_mouse_button(NSEvent* event) noexcept
     static_cast<void>(notification);
     if (self.owner != nullptr)
         self.owner->on_active(false);
+}
+
+- (void)applicationDidUnhide:(NSNotification*)notification
+{
+    static_cast<void>(notification);
+    if (self.owner != nullptr)
+        self.owner->on_unhidden();
+}
+
+- (void)luilMinimizeKeyWindow:(id)sender
+{
+    static_cast<void>(sender);
+    if (self.owner != nullptr)
+        self.owner->minimize_key_window();
+}
+
+- (void)luilZoomKeyWindow:(id)sender
+{
+    static_cast<void>(sender);
+    if (self.owner != nullptr)
+        self.owner->zoom_key_window();
+}
+
+- (BOOL)validateMenuItem:(NSMenuItem*)item
+{
+    if (item.action == @selector(luilMinimizeKeyWindow:))
+        return self.owner != nullptr && self.owner->can_minimize_key_window();
+    if (item.action == @selector(luilZoomKeyWindow:))
+        return self.owner != nullptr && self.owner->can_zoom_key_window();
+    return YES;
 }
 
 - (void)observeValueForKeyPath:(NSString*)keyPath ofObject:(id)object change:(NSDictionary<NSKeyValueChangeKey, id>*)change context:(void*)context

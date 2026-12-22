@@ -19,6 +19,7 @@ macOS host([`macos_app.mm`](../src/macos/macos_app.mm))가 Windows host와 같�
 | `activation` | 없다 | Dock과 앱 전환기에 서는가다 (`automatic`·`regular`·`accessory`) |
 | `inactive_hover` | 기본 동작 | 앱이 뒤에 있어도 보이는 창이 hover를 받는다 |
 | `initial_position`, `initial_placement` | 같은 이름 | 처음 자리, 저장해 둔 배치로 열기 |
+| `standard_menu_items` | 없다 | 가리기·최소화 같은 표준 메뉴 항목과 그 단축키를 host가 세운다 (기본 참, [메뉴 막대](#9-메뉴-막대)) |
 
 ## 1. popup 판
 
@@ -97,8 +98,34 @@ Skia view의 포인터 추적(`NSTrackingArea`)은 `inactive_hover`(기본 참)�
 
 `borderless`면 앱이 caption 전체(제목·창 단추·앱 단추)를 그린다. 어느 쪽이든 앱은 같은 `caption_element`를 tree에 둔다. 플랫폼마다 갈라 그리지 않는다.
 
+## 9. 메뉴 막대
+
+메뉴 막대는 host가 세운다 ([`app_menu_macos.mm`](../src/macos/app_menu_macos.mm)). 차례는 앱, 편집, 윈도우다. 앱이 자기 항목을 넣는 공개 API는 없다.
+
+| 메뉴 | 항목 | 단축키 | 동작 |
+| --- | --- | --- | --- |
+| 앱 | <제목> 가리기 | ⌘H | `hide:` |
+| 앱 | 기타 가리기 | ⌥⌘H | `hideOtherApplications:` |
+| 앱 | 모두 보기 | 없음 | `unhideAllApplications:` |
+| 앱 | <제목> 종료 | ⌘Q | `terminate:`. 닫힘 훅(`ui_frame::close`)을 거친다 |
+| 편집 | 실행 취소 … 전체 선택 | 메뉴에 없음 | first responder로 간다. 단축키는 view가 직접 받는다 |
+| 윈도우 | 최소화 | ⌘M | 키 창을 `miniaturize:`로 내린다 |
+| 윈도우 | 확대/축소 | 없음 | 키 창을 확대한다 ([7](#7-확대-보고)과 같은 길) |
+
+- **키 전달.** AppKit은 Command 조합을 메뉴보다 키 창에 먼저 준다. 그래서 창 class(`performKeyEquivalent:`)가 view와 웹뷰보다 앞에서 ⌘Q·⌘H·⌥⌘H·⌘M을 골라 메뉴에 준다. 초점이 글 칸, 키 잡기 칸, 열린 popup, 웹뷰 어디에 있어도 같다. 앱에는 키 이벤트로 가지 않는다.
+- **조합 판정**은 AppKit을 모르는 순수 함수 [`menu_shortcut_of`](../src/macos/menu_rules.h)다. 수정자가 정확히 맞아야 한다. ⇧⌘H, ⇧⌘M, ⌃H, ⌥⌘M은 앱에 간다. 키 이름은 앱 단축키와 같은 변환(`named_key`)을 쓴다. 한글 입력 소스와 Caps Lock에서도 듣는다. `charactersIgnoringModifiers`를 `q`와 견주면 한글 입력 소스가 `ㅂ`을 실을 때 놓친다.
+- **꺼진 항목의 키도 삼킨다.** 최소화는 키 창이 없거나, 소유된 보조 창(`NSPanel`)이거나, 전체 화면이면 꺼진다. 그때의 ⌘M은 앱 단축키나 글자 입력으로 새지 않는다. 키를 누르고 있어 되풀이되는 ⌘H·⌘M은 한 번만 듣는다.
+- **`performMiniaturize:`를 쓰지 않는다.** 제목 막대의 단추를 누르는 것이라 `borderless` 창에서는 소리만 난다. `miniaturize:`는 그런 창도 내린다.
+- **accessory 앱.** `NSApp`은 Dock에 없는 앱의 `hide:` 항목을 꺼진 것으로 답한다. 가리기 자체는 그 앱에서도 된다. 그래서 항목의 대상을 host의 객체로 두고 `[NSApp hide:]`로 넘긴다.
+- **되살아날 때.** 앱이 숨긴 주 창(`ui_frame::main_hidden`)은 가렸다 다시 보여도 나타나지 않고, 가리기 전에 내려간 창은 내려간 채다. 닫히지 않고 남은 popup은 앵커 창과 함께 숨었다가 함께 돌아온다. 가리기와 최소화는 닫힘 훅을 부르지 않는다.
+- **글의 언어**는 텍스트 편집 메뉴와 같다 ([결정 1](i18n-adoption-design.md)). 앱이 정한 언어(`set_text_languages`), 없으면 OS 언어다. 실행 중에 바꾸면 다음 frame이나 메뉴를 여는 때에 새 글이 선다. 문자열 키는 `app_menu_*`이고 편집 항목은 `text_edit_menu_*`·`undo_command_*`를 다시 쓴다.
+- **창 목록**은 시스템이 윈도우 메뉴(`NSApp.windowsMenu`)에 붙인다. popup 판과 도킹 표면은 넣지 않는다. 시스템은 제목 막대가 없는 창도 넣지 않으므로 `borderless` 주 창은 목록에 없다.
+- **끄기.** `standard_menu_items`가 거짓이면 종료와 편집 메뉴만 선다. ⌘H·⌥⌘H·⌘M은 앱의 키로 간다. macOS에서 `Ctrl+H`나 `Ctrl+M`(주 단축키가 Command로 옮겨진다)을 명령에 묶은 앱이 쓴다.
+- **예약 조합.** 데스크톱의 `system_reserved_chord`는 ⌘Q와 ⌘Tab을 늘, ⌘H·⌥⌘H·⌘M을 `standard_menu_items`가 참일 때만 예약으로 답한다 (`ui_platform::standard_menu_shortcuts`). 전역 단축키도 같은 답을 쓴다.
+
 ## 아직 없는 것
 
+- "<제목>에 관하여", 설정(⌘,), 서비스, 모두 최소화(⌥⌘M), 모두 앞으로 가져오기는 메뉴에 없다. ⌘W는 앱이 정한다.
 - Win32는 `ui_frame::topmost`를 읽지 않고 `on_window_moving`을 부르지 않는다.
 - popup 판의 위·아래 화살표 칸(Win32 `scroll_up_strip`)은 없다. 작업 영역보다 긴 판은 휠로만 흘린다.
 - 판이 실제로 그려졌는가는 대본으로 보지 못한다 (`snapshot`은 다시 그려 찍는다). 화면을 읽으려면 화면 기록 권한이 필요하다.
@@ -106,6 +133,7 @@ Skia view의 포인터 추적(`NSTrackingArea`)은 `inactive_hover`(기본 참)�
 ## 검증
 
 - core test [`macos_window_rules_tests.cpp`](../tests/macos_window_rules_tests.cpp): 저장 배치 거르기, caption 판정(창 단추·앱 단추·끌기 띠·caption이 아래에 선 tree·caption 없는 tree), 두 번 누르기 설정, 끌기 걸음과 앱이 고친 자리, popup의 화면 자리(창 밖·화면 끝 밀기·하위 메뉴 뒤집기·긴 판).
+- core test [`macos_menu_rules_tests.cpp`](../tests/macos_menu_rules_tests.cpp): 메뉴가 받는 조합과 앱에 가는 조합(`standard_menu_items`가 거짓인 경우 포함), 최소화·확대를 켜는 조건, 한국어·영어 메뉴 글. 플랫폼 test [`macos_app_menu_tests.mm`](../tests/macos_app_menu_tests.mm): 창 없이 세운 실제 `NSMenu`의 차례·단축키·언어 전환과 ⌘M 실행.
 - 창 test(CTest 표지 `window`): 예제 `luil_tool_window`를 띄워 [입력 대본](../tests/macos)을 돌린다. [`run_window_script.cmake`](../tests/macos/run_window_script.cmake)가 앱의 `luil tool:`·`luil script:` 줄을 차례대로 본다.
 
   | test | 항목 |
@@ -117,6 +145,13 @@ Skia view의 포인터 추적(`NSTrackingArea`)은 `inactive_hover`(기본 참)�
   | `luil_macos_window_titlebar` | 8. 제목 막대의 앱 단추(글리프·tooltip·이름·누름) |
   | `luil_macos_window_tray_popup` | 상태 항목에 붙은 판(`--tray`): 항목 아래 끝 맞춤, 마우스·키보드 누름, Esc·바깥 누름·항목 사라짐, 숨은 주 창·비활성 앱, 항목 이동, 화면보다 긴 판의 metrics ([설명](popup-system-anchor-design.md)) |
   | `luil_macos_window_popup_metrics` | popup의 실제 크기·배율 통지: 처음 한 번, 같은 값은 생략, 열린 채 배율 변경(대본 `scale`로 흉내), 다른 배율에서 다시 열기 ([설명](popup-metrics-design.md)) |
+  | `luil_macos_window_menu_borderless`, `_titled`, `_accessory` | 9. 메뉴 글(영어·한국어), ⌘H·⌘M·⌘Q와 앱에 가는 이웃 조합, 되살아난 창의 키 입력 |
+  | `luil_macos_window_menu_fields`, `_kept_popup` | 9. 글 칸의 한글 조합 중, 키 잡기 칸, 열린 popup에서의 ⌘H·⌘M |
+  | `luil_macos_window_menu_windows` | 9. 소유된 보조 창(꺼진 최소화)과 독립 보조 창, 내려간 창이 가리기 뒤에도 내려가 있음 |
+  | `luil_macos_window_menu_tray` | 9. 앱이 숨긴 주 창과 상태 항목 판에서의 ⌘H |
+  | `luil_macos_window_menu_off` | 9. `standard_menu_items = false`면 키가 앱에 감 |
+
+- ⌥⌘H는 다른 앱을 실제로 가리므로 창 test가 누르지 않는다. 항목과 판정만 test가 본다. 웹뷰에 초점이 있을 때와 전체 화면 창의 꺼진 최소화도 창 test에는 없다.
 
 - 테두리 없는 창의 가장자리 크기 조절은 시스템이 하고, 배치는 끌기 끝에 한 번 알린다 (`windowDidEndLiveResize`, Win32 `WM_EXITSIZEMOVE`와 같다).
 - popup 판은 가려진 상태로 처음 서서 첫 그리기를 건너뛴다. 그래서 판도 창 delegate로 가림 알림을 받아 보이게 된 뒤 다시 그린다 (이동·크기 알림은 판에서 쓰지 않는다).
