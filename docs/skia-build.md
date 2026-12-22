@@ -4,8 +4,7 @@ luil은 Skia 헤더와 정적 라이브러리를 사용한다. 제공된 취득 
 패키지를 설치하거나, 요구 사항에 맞게 직접 빌드한 Skia를 지정할 수 있다.
 CMake configure는 준비된 파일을 검사하고 연결한다.
 
-현재 핀은 `mac-arm64`·`ios-arm64`·`ios-arm64-simulator`·`android-arm64`가 **Skia 160(`55ad93ee3cf7`), 패키지 r1**이고,
-`win-x64`는 **Skia 157(`b94213a11b3a`), 패키지 r1**이다. 160의 `win-x64` 패키지는 아직 없다.
+현재 핀은 다섯 대상 모두 **Skia 160(`55ad93ee3cf7`), 패키지 r1**이다.
 
 ## 패키지 설치
 

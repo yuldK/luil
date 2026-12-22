@@ -1,29 +1,29 @@
 {
     "schema": 2,
     "source": "https://github.com/yuldK/skia-prep",
-    "tag": "skia-157-b94213a11b3a-r1",
-    "asset_base_url": "https://github.com/yuldK/skia-prep/releases/download/skia-157-b94213a11b3a-r1",
+    "tag": "skia-160-55ad93ee3cf7-r1",
+    "asset_base_url": "https://github.com/yuldK/skia-prep/releases/download/skia-160-55ad93ee3cf7-r1",
     "target": "win-x64",
     "png_codec": "rust",
-    "skia_commit": "b94213a11b3a2edadfae89f0c57a7f4ab72772c9",
-    "skia_milestone": "157",
+    "skia_commit": "55ad93ee3cf7868fa1c93d0f079962eca852615f",
+    "skia_milestone": "160",
     "package_revision": 1,
     "toolchain": "clang-cl",
     "assets": {
         "Release": {
-            "file": "skia-prep-b94213a11b3a-r1-win-x64-release.zip",
-            "size": 22127677,
-            "sha256": "cb0c0b91e9ae427c0f3fed84a0e81d44202a1fc77240c44f037eed72cf172291"
+            "file": "skia-prep-55ad93ee3cf7-r1-win-x64-release.zip",
+            "size": 22191228,
+            "sha256": "fbf439cb7a0c83f72ddc75bd3af0a6e3cffe060c6431160597832168a19ab92a"
         },
         "Debug": {
-            "file": "skia-prep-b94213a11b3a-r1-win-x64-debug.zip",
-            "size": 155444189,
-            "sha256": "d4496ce2eb745e6ed4281cb3e9737671e7addd823198dd77ac23f9dd0919cb16"
+            "file": "skia-prep-55ad93ee3cf7-r1-win-x64-debug.zip",
+            "size": 158306842,
+            "sha256": "1e775959df9ddbca6e1951da6f99977cf98e520863959450eeb04c98a7f91907"
         },
         "ReleaseSymbols": {
-            "file": "skia-prep-b94213a11b3a-r1-win-x64-release-symbols.zip",
-            "size": 88979256,
-            "sha256": "66c488ac1a456920de242d6464e77c623b8bf3d284dd154f15304a87e20693d5"
+            "file": "skia-prep-55ad93ee3cf7-r1-win-x64-release-symbols.zip",
+            "size": 90233977,
+            "sha256": "92022fe5e1602d91fb0ba97646cacc20ef79d7d526ba492fc66671354d74007f"
         }
     }
 }
