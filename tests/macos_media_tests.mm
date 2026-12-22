@@ -80,8 +80,10 @@ namespace {
                     return false;
                 std::this_thread::sleep_for(1ms);
             }
+            // 버퍼는 직접 만든다. `adaptor.pixelBufferPool`은 붙들지 않은 포인터인데, 첫 장을 받은 인코더가 자기 thread에서 pool을 새로
+            // 지으며 옛 것을 놓는다. 그 사이에 꺼내 쓰면 해제된 pool을 읽어 드물게 죽는다.
             CVPixelBufferRef buffer { nullptr };
-            if (CVPixelBufferPoolCreatePixelBuffer(nullptr, adaptor.pixelBufferPool, &buffer) != kCVReturnSuccess || buffer == nullptr)
+            if (CVPixelBufferCreate(nullptr, static_cast<std::size_t>(width), static_cast<std::size_t>(height), kCVPixelFormatType_32BGRA, (__bridge CFDictionaryRef)pixels, &buffer) != kCVReturnSuccess || buffer == nullptr)
                 return false;
             CVPixelBufferLockBaseAddress(buffer, 0);
             auto* const base { static_cast<std::uint8_t*>(CVPixelBufferGetBaseAddress(buffer)) };
