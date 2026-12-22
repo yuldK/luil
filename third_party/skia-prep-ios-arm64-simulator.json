@@ -1,24 +1,24 @@
 {
     "schema": 2,
     "source": "https://github.com/yuldK/skia-prep",
-    "tag": "skia-157-b94213a11b3a-ios-arm64-simulator-r1",
-    "asset_base_url": "https://github.com/yuldK/skia-prep/releases/download/skia-157-b94213a11b3a-ios-arm64-simulator-r1",
+    "tag": "skia-160-55ad93ee3cf7-ios-arm64-simulator-r1",
+    "asset_base_url": "https://github.com/yuldK/skia-prep/releases/download/skia-160-55ad93ee3cf7-ios-arm64-simulator-r1",
     "target": "ios-arm64-simulator",
     "png_codec": "rust",
-    "skia_commit": "b94213a11b3a2edadfae89f0c57a7f4ab72772c9",
-    "skia_milestone": "157",
+    "skia_commit": "55ad93ee3cf7868fa1c93d0f079962eca852615f",
+    "skia_milestone": "160",
     "package_revision": 1,
     "toolchain": "clang",
     "assets": {
         "Release": {
-            "file": "skia-prep-b94213a11b3a-r1-ios-arm64-simulator-release.zip",
-            "size": 12065997,
-            "sha256": "0a6bc622d4eba48d58b6596461704b339163050c476c24d9aa6b658931d85ec2"
+            "file": "skia-prep-55ad93ee3cf7-r1-ios-arm64-simulator-release.zip",
+            "size": 12110046,
+            "sha256": "692018b095fc7c314dbadc7b202b2b5d852ca43d3f37c36c4b91dc6c6ced308e"
         },
         "Debug": {
-            "file": "skia-prep-b94213a11b3a-r1-ios-arm64-simulator-debug.zip",
-            "size": 185857407,
-            "sha256": "b3989f1d39d96b0a36c37085c9f931eff822d24563ad27a2fdfc99d13ee2def2"
+            "file": "skia-prep-55ad93ee3cf7-r1-ios-arm64-simulator-debug.zip",
+            "size": 190412651,
+            "sha256": "0684454cbd60d199d88f5a4166ca8520a455e5115370453b0a0f9b5d8ff08c24"
         }
     }
 }

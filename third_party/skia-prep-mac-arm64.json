@@ -1,24 +1,24 @@
 {
     "schema": 2,
     "source": "https://github.com/yuldK/skia-prep",
-    "tag": "skia-157-b94213a11b3a-mac-arm64-r1",
-    "asset_base_url": "https://github.com/yuldK/skia-prep/releases/download/skia-157-b94213a11b3a-mac-arm64-r1",
+    "tag": "skia-160-55ad93ee3cf7-mac-arm64-r1",
+    "asset_base_url": "https://github.com/yuldK/skia-prep/releases/download/skia-160-55ad93ee3cf7-mac-arm64-r1",
     "target": "mac-arm64",
     "png_codec": "rust",
-    "skia_commit": "b94213a11b3a2edadfae89f0c57a7f4ab72772c9",
-    "skia_milestone": "157",
+    "skia_commit": "55ad93ee3cf7868fa1c93d0f079962eca852615f",
+    "skia_milestone": "160",
     "package_revision": 1,
     "toolchain": "clang",
     "assets": {
         "Release": {
-            "file": "skia-prep-b94213a11b3a-r1-mac-arm64-release.zip",
-            "size": 12066441,
-            "sha256": "f679a503c443a492f0dc65772ce390c86c8d4980c4ffdf2793d386e2c63471f3"
+            "file": "skia-prep-55ad93ee3cf7-r1-mac-arm64-release.zip",
+            "size": 12120419,
+            "sha256": "8295ab09b7abce4692e5894fc71d786e5ff4b82fb1771d2cc10094048eb64063"
         },
         "Debug": {
-            "file": "skia-prep-b94213a11b3a-r1-mac-arm64-debug.zip",
-            "size": 185865196,
-            "sha256": "66c552952c2455236adad437c91c94b4a36ff9cd8ba11713e5ef88eb311cb2d2"
+            "file": "skia-prep-55ad93ee3cf7-r1-mac-arm64-debug.zip",
+            "size": 190457778,
+            "sha256": "b8c51048b95882fbd07d540f455658d055e59ed9398c3a96e0cf0fe16e952f53"
         }
     }
 }

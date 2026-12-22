@@ -4,7 +4,8 @@ luil은 Skia 헤더와 정적 라이브러리를 사용한다. 제공된 취득 
 패키지를 설치하거나, 요구 사항에 맞게 직접 빌드한 Skia를 지정할 수 있다.
 CMake configure는 준비된 파일을 검사하고 연결한다.
 
-현재 핀은 두 대상 모두 **Skia 157(`b94213a11b3a`), 패키지 r1**이다.
+현재 핀은 `mac-arm64`·`ios-arm64`·`ios-arm64-simulator`·`android-arm64`가 **Skia 160(`55ad93ee3cf7`), 패키지 r1**이고,
+`win-x64`는 **Skia 157(`b94213a11b3a`), 패키지 r1**이다. 160의 `win-x64` 패키지는 아직 없다.
 
 ## 패키지 설치
 
@@ -197,7 +198,7 @@ Apple의 링커는 아카이브를 순서와 무관하게 풀므로 Android의 �
 - `-landroid -llog`를 링크한다. 그 밖의 시스템 라이브러리는 libc·libm·libdl뿐이다.
 - 최저 API 수준은 26이다 (8.4). C++ 런타임은 NDK의 `c++_static`이다. skia-prep의 기기 검증(`tools/android_probe.cpp`)이 그 조합이었다.
 - FreeType은 FTL로 고른다. 앱 문서에 FreeType을 밝힌다 (8.5).
-- Vulkan 메모리 할당기는 소비자가 넘긴다 (8.5). 만드는 함수 `skgpu::VulkanMemoryAllocators::Make`가 Skia 내부 헤더에만 있어, luil은 같은 서명을 비공개 헤더 [`vulkan_memory_allocator.h`](../src/android/vulkan_memory_allocator.h)에 선언해 쓴다. 내부 API이므로 Skia milestone을 올릴 때마다 두 구성의 `libskia.a`에 그 기호가 있는지 다시 확인한다 (M157 r1의 Debug·Release에서 확인했다).
+- Vulkan 메모리 할당기는 소비자가 넘긴다 (8.5). 만드는 함수 `skgpu::VulkanMemoryAllocators::Make`가 Skia 내부 헤더에만 있어, luil은 같은 서명을 비공개 헤더 [`vulkan_memory_allocator.h`](../src/android/vulkan_memory_allocator.h)에 선언해 쓴다. 내부 API이므로 Skia milestone을 올릴 때마다 두 구성의 `libskia.a`에 그 기호가 있는지 다시 확인한다 (M160 r1의 Debug·Release에서 확인했다).
 
 ## iOS 패키지와 링크 계약
 

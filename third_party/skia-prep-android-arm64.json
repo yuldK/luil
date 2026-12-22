@@ -1,24 +1,24 @@
 {
     "schema": 2,
     "source": "https://github.com/yuldK/skia-prep",
-    "tag": "skia-157-b94213a11b3a-android-arm64-r1",
-    "asset_base_url": "https://github.com/yuldK/skia-prep/releases/download/skia-157-b94213a11b3a-android-arm64-r1",
+    "tag": "skia-160-55ad93ee3cf7-android-arm64-r1",
+    "asset_base_url": "https://github.com/yuldK/skia-prep/releases/download/skia-160-55ad93ee3cf7-android-arm64-r1",
     "target": "android-arm64",
     "png_codec": "rust",
-    "skia_commit": "b94213a11b3a2edadfae89f0c57a7f4ab72772c9",
-    "skia_milestone": "157",
+    "skia_commit": "55ad93ee3cf7868fa1c93d0f079962eca852615f",
+    "skia_milestone": "160",
     "package_revision": 1,
     "toolchain": "clang",
     "assets": {
         "Release": {
-            "file": "skia-prep-b94213a11b3a-r1-android-arm64-release.zip",
-            "size": 19434001,
-            "sha256": "68d9cd6e25dd045eccb34025a83b90190f7cc347235bdbee25d2306788d63c9c"
+            "file": "skia-prep-55ad93ee3cf7-r1-android-arm64-release.zip",
+            "size": 19509801,
+            "sha256": "21d527a501e3a37116dbc0c827b1a54f510a143b6f73721c59de224c72c0906b"
         },
         "Debug": {
-            "file": "skia-prep-b94213a11b3a-r1-android-arm64-debug.zip",
-            "size": 59933129,
-            "sha256": "65667fbe131a0fd1e66c7bbbf958be68757678e7ace566e14bebb906b2e431e9"
+            "file": "skia-prep-55ad93ee3cf7-r1-android-arm64-debug.zip",
+            "size": 60673481,
+            "sha256": "f5a3538755dcee503c04351db3da5e4422db2b03550f733198f05c8a79ee788f"
         }
     }
 }
