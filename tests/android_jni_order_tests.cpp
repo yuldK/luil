@@ -83,10 +83,11 @@ namespace {
         // 마지막 `NewByteArray`와 `KeyStore.getKey`의 지점 번호다. 그 자리만 골라 칠 때 쓴다.
         int byte_array_call { 0 };
         int get_key_call { 0 };
-        // 알림 Intent에 붙인 data다. 요청 번호가 충돌해도 원래 id로 갈리는지 본다.
-        std::string last_string {};
-        std::string parsed_uri {};
-        std::vector<std::string> notification_data {};
+        // 알림 Intent를 바꾼 호출과 그 값이다. 비교에 드는 칸을 더 바꾸지 않는지 본다.
+        std::vector<std::string> intent_changes {};
+        // `getActiveNotifications`가 주는 알림이다. tag가 null일 수 있고 번호를 적지 않은 알림도 있다.
+        std::vector<std::pair<const char*, std::optional<jint>>> posted {};
+        std::size_t posted_index { 0 };
     };
 
     fake_state* current { nullptr };
@@ -95,6 +96,9 @@ namespace {
     // `getType`의 답과 그 `toString`이다. 어느 글을 읽는지 가른다.
     int mime_marker { 0 };
     int mime_text_marker { 0 };
+    // `getActiveNotifications`의 답과 지금 보는 알림의 tag다.
+    int posted_marker { 0 };
+    int tag_marker { 0 };
     // `Cipher.getIV`의 답이다. 길이가 12바이트다.
     int iv_marker { 0 };
 
@@ -252,11 +256,10 @@ namespace {
         return object();
     }
 
-    jstring JNICALL new_string_utf(JNIEnv*, const char* text)
+    jstring JNICALL new_string_utf(JNIEnv*, const char*)
     {
         if (step())
             return nullptr;
-        current->last_string = text;
         return reinterpret_cast<jstring>(&marker);
     }
 
@@ -264,6 +267,8 @@ namespace {
     {
         if (step())
             return nullptr;
+        if (reinterpret_cast<const int*>(text) == &tag_marker)
+            return current->posted[current->posted_index].first;
         return reinterpret_cast<const int*>(text) == &mime_text_marker ? current->mime : "hello";
     }
 
@@ -338,6 +343,8 @@ namespace {
     jsize JNICALL get_array_length(JNIEnv*, const jarray array)
     {
         note();
+        if (reinterpret_cast<const int*>(array) == &posted_marker)
+            return static_cast<jsize>(current->posted.size());
         if (current->websocket_frame.has_value())
             return static_cast<jsize>(current->websocket_frame->size());
         return reinterpret_cast<const int*>(array) == &iv_marker ? 12 : 16;
@@ -350,7 +357,22 @@ namespace {
         return reinterpret_cast<jobjectArray>(&marker);
     }
 
-    jobject JNICALL call_object_v(JNIEnv*, const jobject receiver, const jmethodID method, va_list)
+    jobject JNICALL get_object_array_element(JNIEnv*, jobjectArray, const jsize index)
+    {
+        if (step())
+            return nullptr;
+        current->posted_index = static_cast<std::size_t>(index);
+        return object();
+    }
+
+    // 필드 읽기는 예외를 내지 않는다.
+    jobject JNICALL get_object_field(JNIEnv*, jobject, jfieldID)
+    {
+        note();
+        return object();
+    }
+
+    jobject JNICALL call_object_v(JNIEnv*, const jobject receiver, const jmethodID method, va_list arguments)
     {
         if (step())
             return nullptr;
@@ -362,8 +384,16 @@ namespace {
             return nullptr;
         }
         const std::string_view name { method_name(method) };
-        if (name == "setData")
-            current->notification_data.push_back(current->parsed_uri);
+        if (name == "setPackage")
+            current->intent_changes.push_back(va_arg(arguments, jobject) == nullptr ? "setPackage null" : "setPackage value");
+        else if (name == "addFlags")
+            current->intent_changes.push_back("addFlags " + std::to_string(va_arg(arguments, jint)));
+        else if (name.starts_with("set") || name.starts_with("add"))
+            current->intent_changes.emplace_back(name);
+        if (name == "getActiveNotifications")
+            return reinterpret_cast<jobject>(&posted_marker);
+        if (name == "getTag")
+            return current->posted[current->posted_index].first == nullptr ? nullptr : reinterpret_cast<jobject>(&tag_marker);
         if (name == "getText" && current->clip_text_missing)
             return nullptr;
         if (name == "getType")
@@ -382,16 +412,14 @@ namespace {
         return object();
     }
 
-    jobject JNICALL call_static_object_v(JNIEnv*, jclass, const jmethodID method, va_list)
+    jobject JNICALL call_static_object_v(JNIEnv*, jclass, jmethodID, va_list)
     {
         if (step())
             return nullptr;
-        if (method_name(method) == "parse")
-            current->parsed_uri = current->last_string;
         return object();
     }
 
-    jint JNICALL call_int_v(JNIEnv*, jobject, const jmethodID method, va_list)
+    jint JNICALL call_int_v(JNIEnv*, jobject, const jmethodID method, va_list arguments)
     {
         if (step())
             return 0;
@@ -400,6 +428,11 @@ namespace {
             return current->color;
         if (name == "checkSelfPermission")
             return current->permission;
+        if (name == "getInt")
+        {
+            static_cast<void>(va_arg(arguments, jobject));
+            return current->posted[current->posted_index].second.value_or(va_arg(arguments, jint));
+        }
         if (name == "getItemCount")
             return 1;
         if (name == "read")
@@ -472,6 +505,8 @@ namespace {
         table.SetByteArrayRegion = set_byte_array_region;
         table.GetArrayLength = get_array_length;
         table.NewObjectArray = new_object_array;
+        table.GetObjectArrayElement = get_object_array_element;
+        table.GetObjectField = get_object_field;
         table.CallObjectMethodV = call_object_v;
         table.CallStaticObjectMethodV = call_static_object_v;
         table.CallIntMethodV = call_int_v;
@@ -704,31 +739,24 @@ namespace {
     }
 }
 
-TEST_CASE("Notification intent data distinguishes colliding request codes and stays stable per id", "[android][jni_order][notification]")
+TEST_CASE("Notification launch intent matches the home icon intent and reuses the running activity", "[android][jni_order][notification]")
 {
-    constexpr std::u8string_view first { u8"job-2654638162" };
-    constexpr std::u8string_view second { u8"job-2883736789" };
-    REQUIRE(luil::notification_request_code(first) == luil::notification_request_code(second));
     fake_env scope {};
-    REQUIRE(luil::android::set_notification_intent_identity(scope.env(), object(), first));
-    REQUIRE(luil::android::set_notification_intent_identity(scope.env(), object(), second));
-    REQUIRE(luil::android::set_notification_intent_identity(scope.env(), object(), first));
-    const std::vector<std::string> expected { "luil-notification:job-2654638162", "luil-notification:job-2883736789", "luil-notification:job-2654638162" };
-    REQUIRE(scope.state().notification_data == expected);
-    CHECK_FALSE(scope.state().pending);
-    CHECK(scope.state().calls_while_pending == 0);
-    CHECK(scope.state().pushed == scope.state().popped);
+    REQUIRE(luil::android::reuse_running_activity(scope.env(), object()));
+    // data·identifier·category를 넣으면 시스템이 다른 intent로 보고 Activity를 하나 더 세운다. 부르는 것은 이 둘뿐이어야 한다.
+    const std::vector<std::string> expected { "setPackage null", "addFlags 536870912" };
+    CHECK(scope.state().intent_changes == expected);
+    check_clean(outcome { scope.state(), 1 }, 0);
 }
 
-TEST_CASE("Notification intent identity stops cleanly at every failed JNI call", "[android][jni_order][notification]")
+TEST_CASE("Notification launch intent stops cleanly at every failed JNI call", "[android][jni_order][notification]")
 {
     const auto run = [](JNIEnv& env)
     {
-        return luil::android::set_notification_intent_identity(env, object(), u8"job-2654638162") ? 1 : 0;
+        return luil::android::reuse_running_activity(env, object()) ? 1 : 0;
     };
     const outcome success { run_once(run) };
     REQUIRE(success.answer == 1);
-    REQUIRE(success.state.notification_data.size() == 1u);
     check_failure_points(run, success, 0);
     for (int point { 1 }; point <= success.state.calls; ++point)
     {
@@ -736,6 +764,40 @@ TEST_CASE("Notification intent identity stops cleanly at every failed JNI call",
         const outcome missing { run_once_null(run, point) };
         CHECK(missing.answer == 0);
         check_clean(missing, point);
+    }
+}
+
+TEST_CASE("Posted notifications give their ids and request codes", "[android][jni_order][notification]")
+{
+    constexpr std::u8string_view first { u8"job-2654638162" };
+    constexpr std::u8string_view second { u8"job-2883736789" };
+    REQUIRE(luil::notification_request_code(first) == luil::notification_request_code(second));
+    fake_env scope {};
+    // tag가 없는 알림은 라이브러리가 올린 것이 아니다. 번호가 없는 알림은 id의 해시로 본다.
+    current->posted = { { "job-2654638162", 7 }, { nullptr, 8 }, { "plain", std::nullopt } };
+    const std::vector<luil::notification_request> requests { luil::android::read_notification_requests(scope.env(), object()) };
+    REQUIRE(requests.size() == 2u);
+    CHECK(requests[0].id == first);
+    CHECK(requests[0].code == 7);
+    CHECK(requests[1].id == u8"plain");
+    CHECK(requests[1].code == luil::notification_request_code(u8"plain"));
+    check_clean(outcome { scope.state(), 1 }, 0);
+}
+
+TEST_CASE("Reading posted notifications leaves no pending exception when any JNI call fails", "[android][jni_order][notification]")
+{
+    const auto run = [](JNIEnv& env)
+    {
+        current->posted = { { "one", 1 }, { "two", 2 } };
+        return static_cast<int>(luil::android::read_notification_requests(env, object()).size());
+    };
+    const outcome success { run_once(run) };
+    REQUIRE(success.answer == 2);
+    check_clean_failure_points(run, success);
+    for (int point { 1 }; point <= success.state.calls; ++point)
+    {
+        INFO("null point " << point);
+        check_clean(run_once_null(run, point), point);
     }
 }
 

@@ -197,3 +197,25 @@ TEST_CASE("The pending intent request code is stable per id and differs between 
     REQUIRE(luil::notification_request_code(u8"demo-1") == luil::notification_request_code(u8"demo-1"));
     REQUIRE(luil::notification_request_code(u8"demo-1") != luil::notification_request_code(u8"demo-2"));
 }
+
+TEST_CASE("A colliding notification id takes the next free pending intent request code", "[notification][rules]")
+{
+    constexpr std::u8string_view first { u8"job-2654638162" };
+    constexpr std::u8string_view second { u8"job-2883736789" };
+    const std::int32_t hash { luil::notification_request_code(first) };
+    const std::int32_t next { static_cast<std::int32_t>(static_cast<std::uint32_t>(hash) + 1u) };
+    REQUIRE(luil::notification_request_code(second) == hash);
+    REQUIRE(luil::choose_notification_request_code(second, {}) == hash);
+
+    // 같은 id를 다시 올리면 제 번호를 그대로 쓴다.
+    std::vector<luil::notification_request> active { { std::u8string { first }, hash } };
+    REQUIRE(luil::choose_notification_request_code(first, active) == hash);
+    REQUIRE(luil::choose_notification_request_code(second, active) == next);
+    active.push_back({ std::u8string { second }, next });
+    REQUIRE(luil::choose_notification_request_code(second, active) == next);
+    REQUIRE(luil::choose_notification_request_code(first, active) == hash);
+
+    // 옮겨 간 번호를 다른 id가 이미 쓰면 그다음 번호다.
+    active.back() = { u8"other", next };
+    REQUIRE(luil::choose_notification_request_code(second, active) == static_cast<std::int32_t>(static_cast<std::uint32_t>(hash) + 2u));
+}

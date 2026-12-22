@@ -334,19 +334,19 @@ namespace luil {
             return calls.static_object(calls.find_class("android/graphics/Bitmap"), "createBitmap", "([IIILandroid/graphics/Bitmap$Config;)Landroid/graphics/Bitmap;", array, width, height, config);
         }
 
-        // 누르면 런처 Activity를 세운다. extra는 PendingIntent 비교에 들지 않으므로 data에도 id를 넣는다.
-        [[nodiscard]] jobject launch_intent(jni_calls& calls, const jobject context, const std::u8string& id)
+        // 누르면 런처 Activity를 앞으로 세운다. id는 extra에만 있고 알림마다 다른 `request_code`가 PendingIntent를 가른다 (notification_intent.h).
+        [[nodiscard]] jobject launch_intent(jni_calls& calls, const jobject context, const std::u8string& id, const jint request_code)
         {
             const jobject package_manager { calls.object(context, "getPackageManager", "()Landroid/content/pm/PackageManager;") };
             const jobject package_name { calls.object(context, "getPackageName", "()Ljava/lang/String;") };
             const jobject intent { calls.object(package_manager, "getLaunchIntentForPackage", "(Ljava/lang/String;)Landroid/content/Intent;", package_name) };
-            if (calls.failed() || android::set_notification_intent_identity(calls.env(), intent, id) == false)
+            if (calls.failed() || android::reuse_running_activity(calls.env(), intent) == false)
                 return nullptr;
             const jstring name { calls.string(extra_name) };
             const jstring value { calls.string(id) };
             static_cast<void>(calls.object(intent, "putExtra", "(Ljava/lang/String;Ljava/lang/String;)Landroid/content/Intent;", name, value));
             const jclass pending_type { calls.find_class("android/app/PendingIntent") };
-            return calls.static_object(pending_type, "getActivity", "(Landroid/content/Context;ILandroid/content/Intent;I)Landroid/app/PendingIntent;", context, notification_request_code(id), intent, pending_intent_flags);
+            return calls.static_object(pending_type, "getActivity", "(Landroid/content/Context;ILandroid/content/Intent;I)Landroid/app/PendingIntent;", context, request_code, intent, pending_intent_flags);
         }
 
         constexpr const char* builder_signature_text { "(Ljava/lang/CharSequence;)Landroid/app/Notification$Builder;" };
@@ -429,9 +429,13 @@ namespace luil {
             if (const jobject bitmap { make_bitmap(calls, value.image) }; bitmap != nullptr)
                 static_cast<void>(calls.object(builder, "setLargeIcon", "(Landroid/graphics/Bitmap;)Landroid/app/Notification$Builder;", bitmap));
         }
-        const jobject pending { launch_intent(calls, context, value.id) };
+        const jint request_code { choose_notification_request_code(value.id, android::read_notification_requests(calls.env(), manager)) };
+        const jobject pending { launch_intent(calls, context, value.id, request_code) };
         if (pending == nullptr)
             return failure(u8"Failed to create the notification launch intent.");
+        const jobject extras { calls.object(builder, "getExtras", "()Landroid/os/Bundle;") };
+        const jstring request_name { calls.string(android::notification_request_extra) };
+        calls.call(extras, "putInt", "(Ljava/lang/String;I)V", request_name, request_code);
         static_cast<void>(calls.object(builder, "setContentIntent", "(Landroid/app/PendingIntent;)Landroid/app/Notification$Builder;", pending));
         const jobject built { calls.object(builder, "build", "()Landroid/app/Notification;") };
         const jstring tag { calls.string(value.id) };

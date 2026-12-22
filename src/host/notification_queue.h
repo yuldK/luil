@@ -9,6 +9,7 @@
 #include <functional>
 #include <mutex>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 
@@ -41,8 +42,19 @@ namespace luil {
     // id와 글을 검사하고 상한에 맞춰 자른다. 규칙 밖이면 빈 값과 `error`(진단 영문)다.
     [[nodiscard]] std::optional<notification_text> prepare_notification_text(const notification& value, std::u8string& error);
 
-    // Android `PendingIntent`의 요청 번호다. 같은 id면 늘 같은 FNV-1a 해시다. 충돌은 Intent의 data에 든 id 전체로 가른다.
+    // Android `PendingIntent`의 첫 요청 번호다. 같은 id면 늘 같은 FNV-1a 해시다. 다른 id와 겹칠 수 있다.
     [[nodiscard]] std::int32_t notification_request_code(std::u8string_view id) noexcept;
+
+    // 올라 있는 Android 알림 하나의 id와 그 `PendingIntent`의 요청 번호다.
+    struct notification_request
+    {
+        std::u8string id {};
+        std::int32_t code { 0 };
+    };
+
+    // `id`를 올릴 때 쓸 요청 번호다. 해시부터 하나씩 올려 다른 id의 알림(`active`)이 쓰지 않는 첫 번호를 고른다.
+    //  - 번호가 같으면 나중 알림이 먼저 알림의 `PendingIntent`를 덮어, 먼저 알림을 눌러도 나중 id가 온다.
+    [[nodiscard]] std::int32_t choose_notification_request_code(std::u8string_view id, std::span<const notification_request> active) noexcept;
 
     // OS가 낸 사건을 UI thread가 앱에 낼 때까지 쥐는 대기열이다. 어느 thread에서나 부른다.
     //  - 64개를 넘으면 가장 오래된 것을 버리고 남은 가장 오래된 사건의 `lost_before`에 센다.

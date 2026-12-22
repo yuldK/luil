@@ -2,6 +2,7 @@
 
 #include "luil/text/utf8_text.h"
 
+#include <algorithm>
 #include <limits>
 #include <utility>
 
@@ -85,6 +86,14 @@ namespace luil {
             hash *= 16777619u;
         }
         return static_cast<std::int32_t>(hash);
+    }
+
+    std::int32_t choose_notification_request_code(const std::u8string_view id, const std::span<const notification_request> active) noexcept
+    {
+        std::int32_t code { notification_request_code(id) };
+        while (std::ranges::any_of(active, [&](const notification_request& other) { return other.code == code && other.id != id; }))
+            code = static_cast<std::int32_t>(static_cast<std::uint32_t>(code) + 1u);
+        return code;
     }
 
     void notification_queue::push(notification_event event)
