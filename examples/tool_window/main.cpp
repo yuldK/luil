@@ -23,6 +23,7 @@
 #include <cstdio>
 #include <cmath>
 #include <cstdlib>
+#include <functional>
 #include <map>
 #include <memory>
 #include <optional>
@@ -154,6 +155,19 @@ namespace tool {
         auto button { std::make_unique<luil::text_button_element>(luil::ui_element_id { kind_button, owner }, luil::text_button_config { .text = std::move(label) }) };
         button->set_action(luil::ui_trigger::left_click, std::move(action));
         return button;
+    }
+
+    // popup을 여닫는 단추다 (본체 없는 분할 버튼).
+    //  - 글자 단추는 펼침을 알리지 않아, 열린 popup의 단추를 다시 누르면 바깥 누름에 닫혔다가 뗌에 도로 열린다
+    //    (menu-focus-fixes-design.md의 X-4).
+    [[nodiscard]] std::unique_ptr<luil::split_button_element> make_opener(const std::u8string& owner, std::u8string label, const bool open, std::function<luil::input_action(bool open)> set_open)
+    {
+        luil::split_button_config config {};
+        config.owner = owner;
+        config.look.text = std::move(label);
+        config.open = open;
+        config.set_open = std::move(set_open);
+        return std::make_unique<luil::split_button_element>(std::move(config));
     }
 
     [[nodiscard]] std::unique_ptr<luil::label_element> make_label(const std::u8string& owner, std::u8string value)
@@ -320,8 +334,8 @@ namespace tool {
             column_config.padding = luil::edge_insets::all(12.0f);
             column_config.spacing = 8.0f;
             auto column { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"column" }, column_config) };
-            column->add(make_button(u8"details", u8"Details", luil::make_message_action(detail_intent { detail_ == false })), { .length = 28.0f, .cross_length = 140.0f });
-            column->add(make_button(u8"list", u8"List", luil::make_message_action(list_intent { list_ == false })), { .length = 28.0f, .cross_length = 140.0f });
+            column->add(make_opener(u8"details", u8"Details", detail_, [](const bool open) -> luil::input_action { return luil::app_message { detail_intent { open } }; }), { .length = 28.0f, .cross_length = 140.0f });
+            column->add(make_opener(u8"list", u8"List", list_, [](const bool open) -> luil::input_action { return luil::app_message { list_intent { open } }; }), { .length = 28.0f, .cross_length = 140.0f });
             auto hover { make_button(u8"hover", u8"Hover me", luil::make_message_action(dwell_intent { false })) };
             hover->set_hover_dwell(luil::hover_dwell_target {
                 .delay = std::chrono::milliseconds { 300 },

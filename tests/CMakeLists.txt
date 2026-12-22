@@ -758,7 +758,8 @@ if(LUIL_PLATFORM STREQUAL "macos")
         # 주 창이 배율이 다른 화면으로 옮기면(대본의 `scale`이 흉내 낸다) 논리 크기가 같아도 새 배율로 알린다. 닫고 다시 열면 그
         # 화면의 배율로 처음부터 알린다. 같은 배율을 두 번 줘도 n은 늘지 않는다 (n=4가 없다).
         #  - 대본의 `luil script:` 줄과 앱의 `luil tool:` 줄은 다른 thread가 적어 서로의 순서를 보지 않는다.
-        #  - 이 test는 닫힘을 보지 않는다. 앞 test가 남긴 활성 전환이 늦게 와도 카드가 닫히지 않게 `--keep-popups`로 돈다.
+        #  - 앞 test가 남긴 활성 전환이 늦게 와도 카드가 닫히지 않게 `--keep-popups`로 돈다.
+        #  - 판을 적는 `popups`는 두 번이다. 300%로 옮긴 뒤에는 판이 있고, "Details"를 다시 눌러 닫은 뒤에는 없다. 그래서 판 줄은 한 번이다.
         luil_add_window_script_test(luil_macos_window_popup_metrics tool_window_popup_metrics.script
             ARGUMENTS --keep-popups
             EXPECT
