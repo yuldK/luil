@@ -1,6 +1,7 @@
 #include "win32/embedded_assets.h"
 
 #include "luil/text/fonts.h"
+#include "text/skia_setup.h"
 #include "win32/resource_ids.h"
 
 #include "include/core/SkData.h"
@@ -38,6 +39,7 @@ namespace luil::win32 {
         if (font_resource.data == nullptr)
             return nullptr;
 
+        prepare_skia();
         sk_sp<SkData> font_data { SkData::MakeWithCopy(font_resource.data, font_resource.size) };
         sk_sp<SkFontMgr> font_manager { SkFontMgr_New_DirectWrite() };
         if (font_manager == nullptr || font_data == nullptr)

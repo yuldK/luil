@@ -1,5 +1,7 @@
 #include "host/skia_renderer.h"
 
+#include "text/skia_setup.h"
+
 #include <algorithm>
 #include <utility>
 
@@ -15,6 +17,8 @@ namespace luil {
 
     std::unique_ptr<renderer_host> renderer_host::create(const renderer_mode mode, const renderer_fault_injection fault, renderer_factories factories, std::u8string& error)
     {
+        // 어느 플랫폼의 어느 백엔드든 렌더러가 Skia를 처음 부르기 전에 세운다.
+        prepare_skia();
         if (mode == renderer_mode::cpu)
         {
             renderer_factory_result cpu_result { create_with(factories.create_cpu, u8"CPU rendering") };

@@ -1,6 +1,7 @@
 #include "luil/ui/ink.h"
 
 #include "luil/ui/draw_primitives.h"
+#include "text/skia_setup.h"
 #include "ui/image_backing.h"
 #include "ui/ink_backing.h"
 
@@ -211,6 +212,7 @@ namespace luil {
 
     ink_stroke make_ink_stroke(const std::uint64_t id, std::vector<ink_point> points, ink_style style)
     {
+        prepare_skia();
         std::erase_if(points, [](const ink_point& point) { return finite_point(point) == false; });
         for (ink_point& point : points)
             point.pressure = fold_pressure(point.pressure);
@@ -363,6 +365,7 @@ namespace luil {
             return {};
         const int width { static_cast<int>(std::ceil(size.width * scale)) };
         const int height { static_cast<int>(std::ceil(size.height * scale)) };
+        prepare_skia();
         sk_sp<SkSurface> surface { SkSurfaces::Raster(SkImageInfo::MakeN32Premul(width, height)) };
         if (surface == nullptr)
             return {};

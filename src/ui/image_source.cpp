@@ -1,5 +1,7 @@
 #include "ui/image_source.h"
 
+#include "text/skia_setup.h"
+
 #include "include/core/SkData.h"
 #include "include/core/SkRefCnt.h"
 
@@ -61,6 +63,8 @@ namespace luil {
         // 사라지고 잘못된 경로는 "열지 못했다"로 떨어진다.
         [[nodiscard]] sk_sp<SkData> read_image_file(const std::u8string_view path, const image_decode_options& options, image_decode_error& error)
         {
+            // 디코딩은 형식과 thread를 가리지 않고 이 함수나 `borrow_image_bytes`로 바이트를 얻는다.
+            prepare_skia();
             if (path.empty())
             {
                 error = make_error(image_decode_error_kind::path_empty, u8"The image path is empty.");
@@ -156,6 +160,7 @@ namespace luil {
 
         [[nodiscard]] sk_sp<SkData> borrow_image_bytes(const std::span<const std::uint8_t> bytes, const image_decode_options& options, image_decode_error& error)
         {
+            prepare_skia();
             if (bytes.empty())
             {
                 error = make_error(image_decode_error_kind::file_empty, u8"The image bytes are empty.");

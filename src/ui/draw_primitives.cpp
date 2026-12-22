@@ -1,6 +1,7 @@
 #include "luil/ui/draw_primitives.h"
 #include "luil/text/grapheme.h"
 #include "luil/ui/text_block.h"
+#include "text/skia_setup.h"
 #include "ui/font_synthesis.h"
 #include "ui/single_line_text.h"
 #include "ui/text_layout_skia.h"
@@ -77,8 +78,10 @@ namespace luil {
         // 측정과 그리기가 같은 품질 설정을 쓰도록 하는 관문이다.
         // 서브픽셀 배치를 켜지 않으면 글리프가 정수 픽셀에 스냅돼
         // 분수 배율에서 caret 자리와 글자가 미세하게 어긋난다.
+        //  - 글을 재고 배치하고 그리는 길이 모두 지난다. 앱이 직접 세운 글꼴은 글꼴 등록부를 거치지 않으므로 여기서도 Skia를 세운다.
         [[nodiscard]] SkFont quality_font(const SkFont& font)
         {
+            prepare_skia();
             SkFont adjusted { font };
             adjusted.setSubpixel(true);
             adjusted.setEdging(quality_in_effect() == text_render_quality::subpixel_lcd ? SkFont::Edging::kSubpixelAntiAlias : SkFont::Edging::kAntiAlias);

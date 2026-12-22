@@ -1,5 +1,7 @@
 #include "text/grapheme_internal.h"
 
+#include "text/skia_setup.h"
+
 #include "modules/skshaper/utils/FactoryHelpers.h"
 #include "modules/skunicode/include/SkUnicode.h"
 
@@ -11,6 +13,7 @@ namespace luil::text {
     {
         if (text.size() > static_cast<std::size_t>(std::numeric_limits<int>::max()))
             return std::nullopt;
+        prepare_skia();
         static const sk_sp<SkUnicode> unicode { SkShapers::BestAvailableUnicode() };
         if (unicode == nullptr)
             return std::nullopt;
@@ -62,6 +65,7 @@ namespace luil::text {
             return std::nullopt;
         try
         {
+            prepare_skia();
             static const sk_sp<SkUnicode> unicode { SkShapers::BestAvailableUnicode() };
             if (unicode == nullptr)
                 return std::nullopt;

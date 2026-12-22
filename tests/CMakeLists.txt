@@ -1058,6 +1058,12 @@ add_test(NAME luil_jni_order_check
         "-DBINARY_DIR=${PROJECT_BINARY_DIR}"
         -P "${CMAKE_CURRENT_SOURCE_DIR}/jni_order_check_tests.cmake")
 
+# 플랫폼 진입점의 첫 문장이 Skia 초기화인지 소스에서 본다. 다른 플랫폼의 host는 여기서 돌려 볼 수 없다.
+add_test(NAME luil_skia_init_order
+    COMMAND "${CMAKE_COMMAND}"
+        "-DSOURCE_DIRECTORY=${LUIL_SOURCE_DIRECTORY}"
+        -P "${LUIL_CMAKE_DIRECTORY}/verify_skia_init_order.cmake")
+
 # PowerShell은 script가 돌 때 PATH에서 찾는다 (run_style_check.cmake에 이유가 있다).
 add_test(NAME luil_source_style
     COMMAND "${CMAKE_COMMAND}"
@@ -1101,6 +1107,33 @@ luil_set_ide_folder("Tests"
     luil_tests)
 
 # 옛 판·새 판으로 띄우고, 도우미 실행은 `run_update_helper`가 평소 길보다 먼저 가른다. luil_tests 옆에 놓여 test가 거기서 찾는다.
+
+# 어느 진입점으로 들어와도 `SkGraphics::Init()`이 Skia의 첫 사용보다 앞서는지 본다 (docs/skia-build.md).
+# 한 프로세스에서는 처음 부른 진입점만 뜻이 있어 이름마다 새 프로세스로 띄운다. AVX2가 없는 기계에서는 건너뜀(77)이다.
+add_executable(luil_skia_init_check
+    "${luil_tests_resource}"
+    skia_init_check.cpp)
+target_link_libraries(luil_skia_init_check PRIVATE luil::luil luil_options)
+luil_disable_automatic_windows_manifest(luil_skia_init_check)
+luil_set_ide_folder("Tests" luil_skia_init_check)
+set(luil_skia_init_entries
+    decode_image decode_image_on_worker load_image make_rgba make_bgrx render_ink
+    list_fonts load_font_file load_codicons measure_default_text measure_with_own_font lay_out_text
+    render_frame run_window)
+# 기능을 끈 구성의 이 진입점들은 Skia를 부르지 않고 돌아와 볼 순서가 없다.
+if(LUIL_ENABLE_SVG)
+    list(APPEND luil_skia_init_entries decode_svg)
+endif()
+if(LUIL_ENABLE_LOTTIE)
+    list(APPEND luil_skia_init_entries decode_lottie)
+endif()
+if(LUIL_ENABLE_TEXT_SHAPING)
+    list(APPEND luil_skia_init_entries split_graphemes)
+endif()
+foreach(entry IN LISTS luil_skia_init_entries)
+    add_test(NAME "luil_skia_init_${entry}" COMMAND luil_skia_init_check "${entry}")
+    set_tests_properties("luil_skia_init_${entry}" PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 60 LABELS "skia_init")
+endforeach()
 
 # 위·왼쪽 끝 크기 변경에서 아래·오른쪽 내용이 한 합성이라도 튀는지 합성된 화면을 캡처해 본다
 # (layered-presentation-design.md). 사람의 입력 데스크톱에 창을 띄우므로 LUIL_SCREEN_TESTS=1일 때만 돌고,

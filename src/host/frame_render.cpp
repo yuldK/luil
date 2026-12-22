@@ -4,6 +4,7 @@
 #include "host/frame_state.h"
 #include "host/popup_reconcile.h"
 #include "host/registry_font_resolver.h"
+#include "text/skia_setup.h"
 
 #include "include/core/SkBitmap.h"
 #include "include/core/SkCanvas.h"
@@ -80,6 +81,7 @@ namespace luil {
     {
         if (options.width <= 0 || options.height <= 0)
             return {};
+        prepare_skia();
         // 0 이하(와 NaN)는 배율 1이다. 주 tree와 popup이 이 한 값을 쓴다.
         const float scale { options.scale > 0.0f ? options.scale : 1.0f };
         frame_state state {};

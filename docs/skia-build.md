@@ -165,6 +165,34 @@ configure는 패키지가 적어 둔 파일을 읽을 뿐 컴파일러를 찾지
 같은 형이 서로 다른 ABI가 되고, 링크가 성립한 채 런타임에 깨진다. MSVC로 세우던
 동안에는 값이 무엇이든 무해했으므로 계약이 아니었다.
 
+## 전역 초기화 순서
+
+Skia 160은 전역 컨텍스트를 처음 만든 호출이 `SkGraphics::Init()`일 때만 CPU에 맞는 SIMD 경로(`SkOpts`)를 켠다. 글꼴 cache·glyph cache·리소스 cache가 먼저 전역 컨텍스트를 만들면 그 뒤의 `Init()`은 아무 일도 하지 않는다. 오류도 경고도 없고 그림도 맞으며, 래스터만 기본 경로(x64는 SSE2)로 남는다.
+
+그래서 luil은 **Skia를 처음 부를 수 있는 자리마다 그 앞에서** `Init()`을 부르는 내부 함수 [`prepare_skia()`](../src/text/skia_setup.h)를 부른다. 여러 번, 여러 thread에서 불러도 첫 호출만 일한다.
+
+| 자리 | 덮는 길 |
+| --- | --- |
+| 네 플랫폼의 `run_application*` 첫 문장 | 앱 host |
+| `renderer_host::create`, `render_frame` | 모든 렌더러, 창 없이 그리기 |
+| `platform_font_source()`, Codicons 글꼴 읽기 | 글꼴 조회·등록·파일 읽기 |
+| `read_image_file`, `borrow_image_bytes` | 그림·애니메이션·SVG·Lottie 디코딩 (작업 스레드 포함) |
+| `make_rgba_image`, `make_bgrx_image`, 잉크 | 픽셀·획에서 그림 만들기 |
+| 글 재기·배치의 글꼴 준비, 모양 잡기 공장, 글자소 나누기 | 글꼴 등록부를 거치지 않는 글 |
+
+- **앱은 따로 부르지 않는다.** 예외는 luil의 어떤 함수보다 먼저 Skia를 직접 부르는 앱이다. 그 호출은 luil을 지나지 않으므로 앱이 프로세스 시작에서 `SkGraphics::Init()`을 먼저 부른다.
+- 정적 초기화에서 Skia를 부르지 않는다. namespace 범위에 `SkFont`·`SkPaint`·`sk_sp` 같은 Skia 객체를 두지 않는다. 순서를 정할 수 없고 `Init()`보다 앞선다.
+- Skia를 처음 부를 수 있는 공개 함수를 더하면 그 앞에서 `prepare_skia()`를 부르고, [`tests/skia_init_check.cpp`](../tests/skia_init_check.cpp)의 표와 `tests/CMakeLists.txt`의 이름 목록에 함께 더한다.
+
+검사는 둘이다. `luil_skia_init_<진입점>`은 진입점마다 새 프로세스를 띄워 래스터 파이프라인이 한 번에 다루는 픽셀 수(SSE2 4, AVX2 8)를 읽는다. AVX2가 없는 기계에서는 건너뛰고, 기능을 끈 구성에서는 그 기능의 진입점을 등록하지 않는다. `luil_skia_init_order`는 이 기계에서 돌릴 수 없는 host까지, 진입 함수의 첫 문장이 `prepare_skia()`인지 소스에서 본다.
+
+```powershell
+ctest --test-dir build/vs2026-tests-release -C Release -L skia_init
+ctest --test-dir build/vs2026-tests-release -C Release -R luil_skia_init_order
+```
+
+`luil_skia_init_check --frame-time`은 CPU 렌더러의 frame 시간을 잰다. `--frame-time-late`는 cache 함수를 먼저 불러 `Init()`이 듣지 않는 상태를 만들고 같은 그림을 잰다.
+
 ## Android 패키지와 링크 계약
 
 `android-arm64` 패키지는 NDK r27d의 clang으로 세운 정적 아카이브 15개다. GPU는 Vulkan(Ganesh)이고 글꼴은 FreeType·expat으로 읽으며 코덱은 Windows와 같다. configure는 Windows와 같은 방식으로 `args.gn`과 `toolchain.json`을 읽되, 대상에 맞는 값을 본다.

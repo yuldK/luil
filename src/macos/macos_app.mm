@@ -42,6 +42,7 @@
 #include "macos/window_rules.h"
 #include "luil/text/fonts.h"
 #include "luil/ui/caption_element.h"
+#include "text/skia_setup.h"
 
 #include "include/core/SkCanvas.h"
 #include "include/core/SkFont.h"
@@ -4140,6 +4141,8 @@ namespace luil::macos {
 
     int run_application(const application_config& config, const application_environment& environment)
     {
+        // Skia의 첫 사용보다 앞이어야 한다 (skia_setup.h). 이 줄보다 앞에 아무것도 두지 않는다.
+        prepare_skia();
         @autoreleasepool
         {
             if ([NSThread isMainThread] == NO)

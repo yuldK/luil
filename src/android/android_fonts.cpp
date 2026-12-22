@@ -1,6 +1,7 @@
 #include "android/android_fonts.h"
 
 #include "host/font_registry.h"
+#include "text/skia_setup.h"
 
 #include "include/core/SkFontMgr.h"
 #include "include/core/SkTypeface.h"
@@ -64,6 +65,8 @@ namespace luil {
 
     const font_source& platform_font_source() noexcept
     {
+        // 글꼴 관리자를 얻는 길은 모두 여기를 지난다.
+        prepare_skia();
         static const android_font_source source {};
         return source;
     }

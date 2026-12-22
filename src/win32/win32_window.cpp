@@ -14,6 +14,7 @@
 #include "luil/ui/draw_primitives.h"
 #include "luil/ui/font_scale.h"
 #include "luil/ui/webview_element.h"
+#include "text/skia_setup.h"
 #include "win32/app_identity.h"
 #include "win32/backdrop.h"
 #include "win32/caption_surface.h"
@@ -4102,6 +4103,8 @@ namespace luil::win32 {
 
     int run_application_window(const window_config& config, const window_environment& environment)
     {
+        // Skia의 첫 사용보다 앞이어야 한다 (skia_setup.h). 이 줄보다 앞에 아무것도 두지 않는다.
+        prepare_skia();
         std::u8string error {};
         if (verify_embedded_resources(error) == false)
         {

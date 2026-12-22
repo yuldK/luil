@@ -1,5 +1,6 @@
 #include "luil/ui/image_element.h"
 
+#include "text/skia_setup.h"
 #include "ui/image_backing.h"
 
 #include "include/core/SkBitmap.h"
@@ -62,6 +63,7 @@ namespace luil {
         if (pixels.size() != expected)
             return {};
 
+        prepare_skia();
         // straight alpha 입력을 premul로 여기서 한 번 변환한다 (image-design.md).
         // `writePixels`가 형식 사이 변환을 맡는다.
         SkBitmap bitmap {};
@@ -85,6 +87,7 @@ namespace luil {
         if (width <= 0 || height <= 0)
             return {};
 
+        prepare_skia();
         const auto info { SkImageInfo::Make(width, height, kBGRA_8888_SkColorType, kOpaque_SkAlphaType, SkColorSpace::MakeSRGB()) };
         const auto used { info.minRowBytes64() };
         if (used > row_bytes || used > pixels.size()

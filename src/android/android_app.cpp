@@ -29,6 +29,7 @@
 #include "luil/ui/dialog_elements.h"
 #include "luil/ui/draw_primitives.h"
 #include "luil/ui/ui_platform.h"
+#include "text/skia_setup.h"
 
 #include "include/core/SkFont.h"
 #include "include/core/SkTypeface.h"
@@ -2204,6 +2205,8 @@ namespace luil::android {
 
     int run_application(android_app* const app, const application_config& config, const application_environment& environment)
     {
+        // Skia의 첫 사용보다 앞이어야 한다 (skia_setup.h). 이 줄보다 앞에 아무것도 두지 않는다.
+        prepare_skia();
         if (app == nullptr)
             return 1;
         // JNI를 쓰는 층(HTTP client)이 Activity 없이 JavaVM을 얻는 자리다. 앱이 `on_started`에서

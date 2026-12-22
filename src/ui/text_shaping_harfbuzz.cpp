@@ -1,5 +1,7 @@
 #include "ui/text_shaping.h"
 
+#include "text/skia_setup.h"
+
 #include "modules/skshaper/include/SkShaper_factory.h"
 #include "modules/skshaper/utils/FactoryHelpers.h"
 #include "modules/skunicode/include/SkUnicode.h"
@@ -12,6 +14,7 @@ namespace luil {
     namespace {
         [[nodiscard]] sk_sp<SkShapers::Factory> make_text_shaping_factory()
         {
+            prepare_skia();
             // 플랫폼 ICU를 먼저 열고, fallback을 켠 구성은 없을 때 libgrapheme을 쓴다.
             // 둘 다 없으면 null인 SkUnicode를 HarfBuzz에 넘기지 않고 primitive로 물러선다.
             sk_sp<SkUnicode> unicode { SkShapers::BestAvailableUnicode() };
