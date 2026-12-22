@@ -1278,7 +1278,14 @@ namespace luil::ios {
                         log_error(u8"Metal renderer: " + result.error);
                     return result;
                 };
-            factories.create_cpu = [layer] { return macos::create_cpu_skia_renderer((__bridge void*)layer); };
+            // 그리다 물러서면 `renderer_host`가 새 렌더러에 크기를 알리지 않고 곧바로 그 frame을 그린다. 크기를 모르는 CPU 렌더러는
+            // 아래쪽 안전 영역을 뺀 버퍼를 지어 layer가 그림을 세로로 늘린다. 만들 때 표면 크기를 알린다.
+            factories.create_cpu = [this, layer]() -> renderer_factory_result {
+                renderer_factory_result result { macos::create_cpu_skia_renderer((__bridge void*)layer) };
+                if (result.renderer != nullptr && result.renderer->resize(width_, height_, result.error) == false)
+                    result.renderer.reset();
+                return result;
+            };
             const renderer_fault_injection fault { .at_creation = false, .after_frames = config_.simulate_gpu_loss_after_frames };
             std::u8string error {};
             renderer_ = renderer_host::create(config_.renderer, fault, std::move(factories), error);
