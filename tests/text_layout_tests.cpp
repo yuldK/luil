@@ -8,7 +8,9 @@
 
 #include <algorithm>
 #include <atomic>
+#include <string>
 #include <thread>
+#include <vector>
 
 namespace {
     const luil::text_measurer cells { [](const std::u8string_view text, float) {
@@ -197,6 +199,60 @@ TEST_CASE("Korean Latin and Arabic text use visual arrows and logical selection 
     REQUIRE(rects[0].width == 10.0f);
     REQUIRE(rects[1].x == 40.0f);
     REQUIRE(rects[1].width == 10.0f);
+}
+
+TEST_CASE("Right to left paragraphs fold by logical advance and hang their trailing spaces", "[ui][text-layout][bidi][line-break]")
+{
+    // 글자소마다 10px이고 히브리 글자의 이어진 구간은 화면 순서가 뒤집힌다. 문단 방향은 왼쪽에서 오른쪽이라 줄 끝 공백은
+    // 오른쪽 끝에 선다.
+    std::size_t calls { 0 };
+    const auto shape = [&calls](const std::u8string_view text, std::size_t) {
+        ++calls;
+        luil::text_layout_segment segment {};
+        segment.height = 10.0f;
+        const auto boundaries { luil::text::grapheme_boundaries(text) };
+        const std::size_t count { boundaries.size() - 1 };
+        const auto hebrew = [&](const std::size_t index) { return static_cast<unsigned char>(text[boundaries[index]]) >= 0xD6; };
+        for (std::size_t index { 0 }; index < count;)
+        {
+            std::size_t end { index + 1 };
+            if (hebrew(index))
+            {
+                // 히브리 글자 사이의 공백은 그 구간에 든다.
+                for (std::size_t next { end }; next < count && (hebrew(next) || text[boundaries[next]] == u8' '); ++next)
+                    if (hebrew(next))
+                        end = next + 1;
+            }
+            for (std::size_t at { index }; at < end; ++at)
+            {
+                const bool rtl { hebrew(index) };
+                const auto cell { static_cast<float>(rtl ? index + end - 1 - at : at) };
+                segment.clusters.push_back({ boundaries[at], boundaries[at + 1], 0, cell * 10.0f, (cell + 1.0f) * 10.0f, rtl });
+            }
+            index = end;
+        }
+        segment.width = static_cast<float>(count) * 10.0f;
+        return segment;
+    };
+    const auto rows_of = [&](const std::u8string_view text, const float width) {
+        calls = 0;
+        const auto layout { luil::build_text_layout({ .text = std::u8string { text }, .width = width, .wrap = true }, luil::text_layout_backend::harfbuzz, shape) };
+        std::vector<std::u8string> rows {};
+        for (const auto& row : layout.lines())
+        {
+            CAPTURE(row.begin, row.end);
+            CHECK(row.width <= width);
+            rows.emplace_back(layout.text().substr(row.begin, row.end - row.begin));
+        }
+        CHECK(layout.size().width <= width);
+        // 문단 한 번과 줄마다 한 번이다. 글자소마다 다시 shape하며 물러서지 않는다.
+        CHECK(calls == rows.size() + 1);
+        return rows;
+    };
+    CHECK(rows_of(u8"אבג דהו זחט יכל", 70.0f) == std::vector<std::u8string> { u8"אבג דהו ", u8"זחט יכל" });
+    CHECK(rows_of(u8"אבג דהו זחט", 30.0f) == std::vector<std::u8string> { u8"אבג ", u8"דהו ", u8"זחט" });
+    CHECK(rows_of(u8"אבגדהוזחט", 40.0f) == std::vector<std::u8string> { u8"אבגד", u8"הוזח", u8"ט" });
+    CHECK(rows_of(u8"ab אבג דהו cd זחט", 60.0f) == std::vector<std::u8string> { u8"ab אבג ", u8"דהו cd ", u8"זחט" });
 }
 
 TEST_CASE("Synthetic ligature clusters divide carets without measuring prefixes", "[ui][text-layout][ligature]")
