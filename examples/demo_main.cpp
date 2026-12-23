@@ -167,8 +167,6 @@ namespace demo {
         //  - 앱 식별은 Windows의 것이라 다른 플랫폼에서는 쓰지 않는다.
         [[maybe_unused]] constexpr std::u8string_view demo_app_identity { u8"luil.Demo" };
 
-        // 읽지 못하면 빈 경로이고 감시가 서지 않는다.
-
         // --- 창 배치의 저장·복원 ---
         // 라이브러리는 배치를 보고하고(placement_intent) 다음 실행에 받은 것을 창을 만들 때 되돌릴 뿐
         // (`window_config::initial_placement` — 너무 작은 값·화면 밖은 그쪽이 거른다),
@@ -753,8 +751,6 @@ namespace demo {
                 if (message.get<gallery_reset_intent>() != nullptr)
                     apply_text_language(u8"system");
 
-                // 테마 페이지 파일 감시 묶음의 단추다. 쓰기만 하고 화면은 감시를 거쳐서만 바뀐다. 실패는 감시로 오지 않아 페이지에 알린다.
-
                 // 페이지들의 메시지다. 타입이 겹치지 않아 처음 받는 쪽이 임자다.
                 // 편집 메시지(edit_intent)만 타입이 같고 target으로 나뉜다 — 남의 target이면 handle이 거짓을 돌려준다.
                 if (gallery_.handle(message) || basics_.handle(message) || lists_.handle(message) || files_.handle(message) || tabs_.handle(message) || groups_.handle(message)
@@ -1334,7 +1330,6 @@ namespace demo {
             std::u8string client_error_ {};
             // 배출구가 답을 나를 자리다. `demo_delegate::on_started`가 채운다.
             std::atomic<luil::win32::app_host*> host_ { nullptr };
-            // 테마 페이지 파일 감시 묶음의 도우미다. `bind_host`가 세우고 `stop_workers`가 멈춘다.
             // 셸이 아는 표 둘이다 (취소가 겨눌 자리 — 페이지의 것과 같은 값이다).
             luil::net::http_ticket network_pending_ {};
             luil::net::http_ticket network_heartbeat_ {};
