@@ -92,7 +92,7 @@ namespace luil {
         //  - 그려진 자리로 하는 판정(`ui_element::hit_test`)이 먼저다. 맞은 것이 있으면 이웃의 넓힌 자리에 빼앗기지 않는다.
         //  - 아무것도 맞지 않았거나 작은 요소의 조상(행, 입력 칸)만 맞았으면, 최소 누름 자리까지 넓힌 자리에 좌표가 든
         //    요소 중 그려진 자리가 가장 가까운 것이다. 거리가 같으면 위에 그려진 쪽이다
-        //    (theme-preset-design.md의 "최소 누름 자리").
+        //    (theme-preset-design.md의 "최소 누름 자리"). 꺼진 요소의 그려진 자리에서는 이웃을 넓히지 않는다.
         [[nodiscard]] const ui_element* hit_test(float x, float y) const;
         // 좌표에서 tooltip을 보일, 누름을 통과시키는 요소다 (`ui_element::set_tooltip_passthrough`). 없으면 nullptr다.
         //  - hit test와 같은 순서(위에 그려진 것 먼저, 자르는 컨테이너 밖은 보지 않는다)로 훑어, 그 칸보다 위에서 누름을
@@ -286,7 +286,7 @@ namespace luil {
         [[nodiscard]] static bool contains_id(const ui_element& element, const ui_element_id& id);
         // element에서 그 id까지의 경로를 path에 쌓는다 (root 쪽이 앞). 찾지 못하면 path는 그대로다.
         [[nodiscard]] static bool find_path(const ui_element& element, const ui_element_id& id, std::vector<const ui_element*>& path);
-        // `minimum`(물리 픽셀)까지 넓힐 요소를 그리기 순서로 모은다. `clip`은 조상이 자른 자리다 (없으면 자르지 않는다).
+        // `minimum`(물리 픽셀)까지 넓힐 요소와 꺼진 요소의 자리를 그리기 순서로 모은다. `clip`은 조상이 자른 자리다 (없으면 자르지 않는다).
         // 가둠이 있으면 그 안의 것만 모은다.
         void collect_hit_targets(const ui_element& element, float minimum, std::optional<rect_f> clip, bool inside_trap);
         void draw_focus_ring(draw_context& context, const interaction_snapshot& interaction) const;
@@ -339,6 +339,8 @@ namespace luil {
         std::vector<const ui_element*> hover_regions_ {};
         // 최소 누름 자리보다 작아 넓힌 요소들이다 (그리기 순서). 넓히지 않는 tree에서는 비어 있어 `hit_test`가 지는 값이 없다.
         std::vector<hit_target> hit_targets_ {};
+        // 꺼진 요소의 보이는 자리다. 넓히지 않는 tree에서는 비어 있다.
+        std::vector<rect_f> disabled_areas_ {};
         // id → element 해시 색인이다. find가 문자열 선형 비교 대신 이것을 쓴다.
         // 같은 id는 첫 등록이 이긴다.
         std::unordered_map<ui_element_id, const ui_element*, id_hash> lookup_ {};

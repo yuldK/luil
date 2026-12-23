@@ -187,6 +187,18 @@ TEST_CASE("Hidden, disabled and opted-out elements are not widened", "[ui][hit-s
     REQUIRE(owner_at(tree, 295.0f, 110.0f).empty());
 }
 
+TEST_CASE("A press on a disabled row does not reach its widened neighbor", "[ui][hit-size]")
+{
+    auto root { page() };
+    root->put(u8"first", { 0.0f, 100.0f, 400.0f, 20.0f }).press();
+    // 꺼지면서 액션까지 비운 행이다.
+    root->put(u8"disabled", { 0.0f, 120.0f, 400.0f, 20.0f }).set_enabled(false);
+    const luil::ui_tree tree { tree_of(std::move(root)) };
+
+    REQUIRE(owner_at(tree, 50.0f, 95.0f) == u8"first");
+    REQUIRE(owner_at(tree, 50.0f, 125.0f).empty());
+}
+
 TEST_CASE("Only the trapped surface widens while a modal is up", "[ui][hit-size]")
 {
     auto root { page() };
