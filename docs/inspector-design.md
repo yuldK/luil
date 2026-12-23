@@ -129,7 +129,7 @@ elements 214  dup 0  unarranged 0
 - 첫 줄은 `<kind 이름>:<owner>`와 클래스 이름이다. 둘째 줄의 bounds는 논리 픽셀이다. 가려졌으면 `visible x,y WxH`(완전히 가려졌으면 `visible none`)가 붙는다. `inset`은 위, 오른쪽, 아래, 왼쪽 차례(CSS와 같다)이고 배치된 보이는 자식들의 bounds 합집합을 요소 bounds로 자른 자리에서 잰다. 마지막 줄은 tree 전체의 요소 수와 `duplicate_ids()`·`unarranged()` 수이고 0이 아니면 뒤에 `!`가 붙는다.
 - 낱말은 고정이다. `flags`는 `enabled`·`disabled`, 숨은 가지의 `hidden`, 배치되지 않은 `unarranged`, `opaque`(`hit_opaque`), `tab`(`tab_stop`), `clip`(`clip_children`), `group`, `trap`, `default` 차례다. `handles`는 액션과 역할 포인터의 유무로, `click`·`right_click`·`double_click`·`middle_click`·`back_click`·`forward_click`, `tooltip`, `drag`, `drop`, `pointer_drag`, `key_step`, `scroll`, `zoom`, `ink`, `pan_handoff`, `key_search`, `key_capture`, `dwell`, `region`, `key_handler`, `cursor` 차례이고 하나도 없으면 `-`다. 접근 역할을 모르면 `role#<수>`다.
 - 자리는 tree root bounds의 왼쪽 위 모서리다(가장자리에서 논리 4). 집은 요소의 보이는 영역과 겹치면 왼쪽 아래로 간다. 폭이 논리 240 미만이거나 높이가 140 미만인 표면(메뉴 popup)은 상자 없이 윤곽만 긋는다. 글꼴은 `make_text_font`의 고정폭 글꼴(11, 줄 높이 15, 안쪽 여백 6)이다. 폭은 가장 긴 줄을 따르되 줄이 바뀔 때마다 흔들리지 않도록 최소 논리 200이고 표면 안에 든다. 바탕은 `tooltip_background`, 테는 `tooltip_border`, 글은 `primary_foreground`다.
-- `show_palette`는 root의 오른쪽 위에 견본 판을 그린다. 전 역할(61개)을 두 열로 31줄씩 쓰고, 줄은 첫 열을 위에서 아래로 채운 뒤 둘째 열로 넘어간다. 12px 사각, 역할 이름, `#AARRGGBB`다. 두 열이 표면 폭에 들지 않으면(세로로 선 폰) 한 열로 선다. 표면의 높이가 모자라면 열마다 들어가는 줄까지만 쓴다. 색은 `context.palette`, 곧 `frame_palette`가 합성한 지금 팔레트라 테마·키 컬러·고대비를 따른다.
+- `show_palette`는 root의 오른쪽 위에 견본 판을 그린다. 전 역할(64개)을 두 열로 32줄씩 쓰고, 줄은 첫 열을 위에서 아래로 채운 뒤 둘째 열로 넘어간다. 12px 사각, 역할 이름, `#AARRGGBB`다. 두 열이 표면 폭에 들지 않으면(세로로 선 폰) 한 열로 선다. 표면의 높이가 모자라면 열마다 들어가는 줄까지만 쓴다. 색은 `context.palette`, 곧 `frame_palette`가 합성한 지금 팔레트라 테마·키 컬러·고대비를 따른다.
 
 **좌표.**
 
@@ -156,7 +156,7 @@ elements 214  dup 0  unarranged 0
 
 **6. kind 이름.** 라이브러리 kind는 열거자 이름 그대로인 이름표가, 앱 kind는 frame의 값(`kind_names`)이 이름을 준다. 클래스 이름만으로는 컴파일러마다 다르고, 한 클래스가 여러 kind를 맡는 요소(분할 버튼, 정보 막대)에서 kind가 보이지 않아 둘을 함께 보인다. 이름표는 `default` 없는 `switch`이고, 누락 경고가 꺼진 구성에서도 전수 test가 빠진 이름을 막는다. 라이브러리 kind를 더하면 같은 커밋에 이름 한 줄도 더한다.
 
-**7. 팔레트 견본.** `ui_color_palette`의 전 역할(`ui_color` 54개와 `caption` 7개)을 선언 차례로 내고, 판을 두 열로 그려 기본 창에서 모두 보인다. 읽는 것은 `context.palette` 하나라 accent·selection 같은 합성 역할까지 지금의 테마·고대비 색으로 보인다. 빌드를 막는 `static_assert`는 두지 않는다. `tests/ui_inspect_tests.cpp`가 견본 수를 `sizeof(ui_color_palette) / sizeof(ui_color)`와 견주므로, 팔레트에 역할을 더하면 이 표도 고친다.
+**7. 팔레트 견본.** `ui_color_palette`의 전 역할(`ui_color` 57개와 `caption` 7개)을 선언 차례로 내고, 판을 두 열로 그려 기본 창에서 모두 보인다. 읽는 것은 `context.palette` 하나라 accent·selection 같은 합성 역할까지 지금의 테마·고대비 색으로 보인다. 빌드를 막는 `static_assert`는 두지 않는다. `tests/ui_inspect_tests.cpp`가 견본 수를 `sizeof(ui_color_palette) / sizeof(ui_color)`와 견주므로, 팔레트에 역할을 더하면 이 표도 고친다.
 
 **8. 안쪽 여백을 재는 자리.** 비공개 헤더 `src/ui/inspect_geometry.h`의 함수 하나가 배치된 보이는 자식들의 bounds 합집합을 요소 bounds로 자른 자리를 준다. 정보 상자의 `inset` 수치와 overlay의 띠가 같은 함수를 써서 어긋나지 않는다. 넓이 없는 자식(일부러 0인 자리)은 합집합을 끌어당기지 않는다. 쓸 앱이 없어 공개 형식으로 내지 않는다.
 

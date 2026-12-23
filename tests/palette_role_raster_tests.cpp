@@ -257,6 +257,51 @@ TEST_CASE("High contrast draws what sits on a hover fill in the highlight pair",
         CHECK(frame.count_color(area, colors.window_foreground) == 0);
         CHECK(frame.count_color(area, colors.emphasis) == 0);
     }
+
+    SECTION("a soft danger button")
+    {
+        luil::text_button_config config {};
+        config.text = u8"drop";
+        config.trailing_text = u8"ctrl";
+        config.visual = luil::text_button_visual::danger;
+        auto button { std::make_unique<luil::text_button_element>(subject, std::move(config)) };
+        button->set_action(luil::ui_trigger::left_click, nothing());
+        const luil::ui_tree tree { arranged(std::move(button), { 0.0f, 0.0f, 300.0f, 56.0f }) };
+        require_hover_pair(tree, subject);
+    }
+}
+
+TEST_CASE("The soft danger button label reads the role of its state", "[ui][raster][danger]")
+{
+    constexpr luil::ui_color third_marker { luil::make_ui_color(0, 0, 255) };
+    luil::ui_color_palette palette { luil::color_palette_for(luil::color_theme::dark) };
+    palette.danger_button_foreground = marker;
+    palette.danger_button_hover_foreground = second_marker;
+    palette.danger_button_pressed_foreground = third_marker;
+    const luil::rect_f slot { 0.0f, 0.0f, 300.0f, 56.0f };
+    luil::text_button_config config {};
+    config.text = u8"drop";
+    config.visual = luil::text_button_visual::danger;
+    auto button { std::make_unique<luil::text_button_element>(subject, std::move(config)) };
+    button->set_action(luil::ui_trigger::left_click, nothing());
+    const luil::ui_tree tree { arranged(std::move(button), slot) };
+    luil::interaction_snapshot hovering {};
+    hovering.hovered = subject;
+    luil::interaction_snapshot pressing {};
+    pressing.pressed = subject;
+
+    CHECK(draw_tree(tree, palette, luil::color_theme::dark, {}).count_color(slot, marker) > 0);
+    CHECK(draw_tree(tree, palette, luil::color_theme::dark, hovering).count_color(slot, second_marker) > 0);
+    CHECK(draw_tree(tree, palette, luil::color_theme::dark, pressing).count_color(slot, third_marker) > 0);
+
+    // 합성 없이 손으로 채워 역할이 빈 팔레트는 오류색으로 그린다.
+    palette.danger_button_foreground = 0;
+    palette.danger_button_hover_foreground = 0;
+    palette.danger_button_pressed_foreground = 0;
+    palette.error_accent = marker;
+    CHECK(draw_tree(tree, palette, luil::color_theme::dark, {}).count_color(slot, marker) > 0);
+    CHECK(draw_tree(tree, palette, luil::color_theme::dark, hovering).count_color(slot, marker) > 0);
+    CHECK(draw_tree(tree, palette, luil::color_theme::dark, pressing).count_color(slot, marker) > 0);
 }
 
 TEST_CASE("High contrast outlines the progress and slider tracks", "[ui][raster][high-contrast]")

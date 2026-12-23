@@ -333,6 +333,13 @@ namespace luil {
         ui_color placeholder_foreground { 0 };
         // 성공 알림과 추가된 줄의 색이다. 고대비는 시스템의 링크 색이다.
         ui_color success_accent { 0 };
+        // --- 옅은 위험 단추의 글자다 ---
+        // 쉼·hover·눌림의 바탕(`danger_button_*_background`)마다 따로 선다. 합성은 오류색을 본문색 쪽으로 필요한 만큼만
+        // 옮겨, 그 바탕을 창·표면·올라온 바탕에 얹은 색과 4.5:1 이상이 되게 한다. 고대비는 채움의 짝 글자색이다.
+        //  - 0이면 단추는 오류색(`error_accent`)으로 그린다. 합성 없이 손으로 채운 팔레트의 길이다.
+        ui_color danger_button_foreground { 0 };
+        ui_color danger_button_hover_foreground { 0 };
+        ui_color danger_button_pressed_foreground { 0 };
 
         [[nodiscard]] bool operator==(const ui_color_palette&) const noexcept = default;
     };

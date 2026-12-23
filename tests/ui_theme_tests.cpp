@@ -9,12 +9,14 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <iterator>
 #include <optional>
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -728,6 +730,87 @@ TEST_CASE("Text on a hover fill keeps the pair the elements rely on", "[theme]")
     CHECK(palette.button_hover_background == colors.highlight_background);
     CHECK(palette.button_pressed_background == colors.highlight_background);
     CHECK(palette.button_hover_foreground == colors.highlight_foreground);
+}
+
+TEST_CASE("The soft danger label keeps 4.5:1 on its fill in every state and on every surface", "[theme][text-contrast][danger]")
+{
+    for (const luil::color_theme theme : { luil::color_theme::dark, luil::color_theme::light })
+    {
+        const luil::ui_color_palette palette { luil::color_palette_for(theme) };
+        const std::pair<luil::ui_color, luil::ui_color> states[] {
+            { palette.danger_button_foreground, palette.danger_button_background },
+            { palette.danger_button_hover_foreground, palette.danger_button_hover_background },
+            { palette.danger_button_pressed_foreground, palette.danger_button_pressed_background },
+        };
+        for (const auto& [label, fill] : states)
+        {
+            INFO("theme " << static_cast<int>(theme) << " label " << label << " fill " << fill);
+            REQUIRE(opaque(label));
+            // 본문색 쪽으로 옮겨도 붉은 색조는 남는다.
+            CHECK(channel(label, 16) > channel(label, 8));
+            CHECK(channel(label, 16) > channel(label, 0));
+            for (const luil::ui_color background : text_surfaces(palette))
+            {
+                INFO("surface " << background);
+                CHECK(contrast_ratio(label, composite_over(fill, background)) >= 4.5f);
+            }
+        }
+    }
+}
+
+TEST_CASE("The soft danger label moves toward the body color only as far as its fill needs", "[theme][text-contrast][danger]")
+{
+    luil::neutral_color_palette neutral {};
+    neutral.window_background = luil::make_ui_color(0, 0, 0);
+    neutral.surface_background = luil::make_ui_color(0, 0, 0);
+    neutral.raised_background = luil::make_ui_color(40, 40, 40);
+    neutral.primary_foreground = luil::make_ui_color(255, 255, 255);
+    const luil::accent_color_set accent { luil::accent_for(u8"blue").dark };
+    const auto passes = [&neutral](const luil::ui_color label, const luil::ui_color fill) {
+        return std::ranges::all_of(std::array { neutral.window_background, neutral.raised_background },
+            [label, fill](const luil::ui_color background) { return contrast_ratio(label, composite_over(fill, background)) >= 4.5f; });
+    };
+
+    // 오류색이 그대로 읽히면 옮기지 않는다.
+    neutral.error_accent = luil::make_ui_color(255, 190, 190);
+    CHECK(luil::compose_palette(neutral, accent).danger_button_foreground == neutral.error_accent);
+
+    // 모자라면 8분의 1씩 옮긴 색 가운데 처음 통과하는 색이다.
+    neutral.error_accent = luil::make_ui_color(200, 60, 60);
+    const luil::ui_color_palette moved { luil::compose_palette(neutral, accent) };
+    luil::ui_color expected { 0 };
+    for (int step { 0 }; step <= 8; ++step)
+    {
+        expected = composite_over(luil::with_alpha(neutral.primary_foreground, static_cast<float>(step) / 8.0f), neutral.error_accent);
+        if (passes(expected, moved.danger_button_background))
+            break;
+    }
+    CHECK(moved.danger_button_foreground == expected);
+    CHECK(moved.danger_button_foreground != neutral.error_accent);
+    CHECK(moved.danger_button_foreground != neutral.primary_foreground);
+
+    // 어느 색도 넘지 못하면 마지막 후보인 본문색이다.
+    neutral.primary_foreground = luil::make_ui_color(90, 90, 90);
+    neutral.error_accent = luil::make_ui_color(80, 20, 20);
+    CHECK(luil::compose_palette(neutral, accent).danger_button_foreground == neutral.primary_foreground);
+}
+
+TEST_CASE("High contrast pairs the soft danger label with the fill it sits on", "[theme][text-contrast][danger]")
+{
+    luil::high_contrast_colors colors {};
+    colors.window_background = luil::make_ui_color(255, 255, 255);
+    colors.window_foreground = luil::make_ui_color(0, 0, 0);
+    colors.highlight_background = luil::make_ui_color(55, 0, 110);
+    colors.highlight_foreground = luil::make_ui_color(255, 255, 0);
+    colors.button_background = luil::make_ui_color(20, 20, 20);
+    colors.button_foreground = luil::make_ui_color(240, 240, 240);
+    const luil::ui_color_palette palette { luil::high_contrast_palette_for(colors) };
+    CHECK(palette.danger_button_foreground == colors.button_foreground);
+    CHECK(palette.danger_button_hover_foreground == colors.highlight_foreground);
+    CHECK(palette.danger_button_pressed_foreground == colors.highlight_foreground);
+    CHECK(contrast_ratio(palette.danger_button_foreground, palette.danger_button_background) >= 4.5f);
+    CHECK(contrast_ratio(palette.danger_button_hover_foreground, palette.danger_button_hover_background) >= 4.5f);
+    CHECK(contrast_ratio(palette.danger_button_pressed_foreground, palette.danger_button_pressed_background) >= 4.5f);
 }
 
 TEST_CASE("Input and control borders keep 3:1 against the surfaces they sit on", "[theme][border-contrast]")
