@@ -169,9 +169,9 @@ Destructor는 `stop()`을 호출한다. `deliver`가 참조하는 resource를 �
 
 HTTPS는 지원되는 환경에서 TLS 1.2 또는 1.3을 사용하고 WinHTTP certificate validation을 유지한다. Certificate error 무시와 HTTPS-to-HTTP redirect 허용 API는 없다. Proxy 사용은 configuration에서 명시하며, system proxy 비활성화는 통제된 loopback test에 유용하다. `use_system_proxy = false`는 session뿐 아니라 request handle마다 `WINHTTP_OPTION_PROXY`로 직접 연결을 지정한다. Session만 `NO_PROXY`로 열면 WinHTTP가 요청마다 process 밖 proxy 해석 RPC를 띄우기 때문이다.
 
-### 앱이 적지 않은 것은 나가지 않는다
+Windows의 HTTP client와 [WebSocket](selected-nodes.md#websocket-연결) 전송은 session을 여는 함수 하나([`winhttp_session.cpp`](../src/net/winhttp/winhttp_session.cpp))를 함께 쓴다. TLS 하한, 자동 proxy를 모르는 OS에서 시스템 설정으로 여는 것, 아래의 자격 규칙이 둘에서 갈리지 않는다. TLS를 묶지 못하면 session을 열지 않는다.
 
-Windows의 HTTP client와 [WebSocket](selected-nodes.md#websocket-연결) 전송은 아래 설정을 거는 함수 하나([`winhttp_session.cpp`](../src/net/winhttp/winhttp_session.cpp))를 함께 쓴다.
+### 앱이 적지 않은 것은 나가지 않는다
 
 기본에서는 앱이 적은 header가 요청에 실리는 자격의 전부다. 그렇지 않으면 한 계정의 로그인 상태가 다음 요청에 따라붙고, OS에 로그온한 사용자의 신원이 앱도 모르게 서버로 나간다.
 
