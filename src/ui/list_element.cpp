@@ -1,5 +1,6 @@
 #include "luil/ui/list_element.h"
 
+#include "ui/lateral_focus.h"
 #include "ui/reorder_drop.h"
 
 #include "luil/generated/codicons.h"
@@ -83,14 +84,50 @@ namespace luil {
             std::function<input_action(const std::u8string& key, bool expanded)> set_expanded_ {};
         };
 
+        // 행에서 ←·→가 초점을 옮길 자리의 키다. 설 수 없는 부모·자식은 담지 않는다.
+        struct list_row_links
+        {
+            std::optional<std::u8string> parent {};
+            std::optional<std::u8string> first_child {};
+        };
+
+        // 평탄화한 순서에서 부모와 편 가지의 첫 활성 직계 자식을 읽는다.
+        //  - 부모는 앞쪽에서 처음 만나는 더 얕은 항목이다. 흐린 부모는 갈 곳이 아니다 (`virtual_list_element`와 같다).
+        [[nodiscard]] std::vector<list_row_links> tree_links(const std::vector<list_item>& items)
+        {
+            std::vector<list_row_links> links(items.size());
+            // 지금 항목의 조상들의 자리다 (얕은 것부터). 더 얕거나 같은 항목이 오면 뒤에서부터 닫힌다.
+            std::vector<std::size_t> ancestors {};
+            for (std::size_t index { 0 }; index < items.size(); ++index)
+            {
+                const list_item& item { items[index] };
+                while (ancestors.empty() == false && items[ancestors.back()].depth >= item.depth)
+                    ancestors.pop_back();
+                if (ancestors.empty() == false)
+                {
+                    const list_item& parent { items[ancestors.back()] };
+                    std::optional<std::u8string>& first_child { links[ancestors.back()].first_child };
+                    if (parent.enabled)
+                        links[index].parent = parent.key;
+                    if (first_child.has_value() == false && item.enabled && item.depth == parent.depth + 1 && parent.expansion == list_expansion::expanded)
+                        first_child = item.key;
+                }
+                ancestors.push_back(index);
+            }
+            return links;
+        }
+
         // 목록의 줄 하나다.
         // 누르면 고르자는 메시지를 내고, 삼각형을 누르면 접었다 펴자는 메시지를 낸다.
-        class list_row_element final : public ui_element
+        class list_row_element final
+            : public ui_element
+            , public lateral_focus_source
         {
         public:
-            list_row_element(list_item item, const bool selected, const bool reserve_expander, const list_config& config)
+            list_row_element(list_item item, list_row_links links, const bool selected, const bool reserve_expander, const list_config& config)
                 : ui_element { ui_element_id { ui_element_kind::list_row, item.key } }
                 , item_ { std::move(item) }
+                , links_ { std::move(links) }
                 , selected_ { selected }
                 , reserve_expander_ { reserve_expander }
                 , handle_ { config.reorder != nullptr }
@@ -162,6 +199,35 @@ namespace luil {
                 const std::u8string key { item_.key };
                 set_cursor(ui_cursor::hand);
                 set_action(ui_trigger::left_click, [key, &select](const ui_action_context&) -> std::vector<input_action> { return { select(key) }; });
+
+                // → 접힌 가지는 펴고 ← 편 가지는 접는다. 부모·자식으로 가는 걸음은 `lateral_focus_target`이 답한다.
+                if (config.set_expanded == nullptr || item_.expansion == list_expansion::none)
+                    return;
+                const list_expansion expansion { item_.expansion };
+                const auto& set_expanded { config.set_expanded };
+                set_key_handler([key, expansion, &set_expanded](const key_pressed_event& event) -> std::optional<std::vector<input_action>> {
+                    if (event.shortcut_modifier_down() || event.shift)
+                        return std::nullopt;
+                    if (event.key == key_code::arrow_right)
+                    {
+                        if (expansion == list_expansion::collapsed)
+                            return std::vector<input_action> { set_expanded(key, true) };
+                        // 편 가지에 설 자식이 없으면 키만 삼킨다 (`virtual_list_element`와 같다).
+                        return std::vector<input_action> {};
+                    }
+                    if (event.key == key_code::arrow_left && expansion == list_expansion::expanded)
+                        return std::vector<input_action> { set_expanded(key, false) };
+                    return std::nullopt;
+                });
+            }
+
+            [[nodiscard]] std::optional<ui_element_id> lateral_focus_target(const bool forward) const override
+            {
+                // 편 가지의 ←는 접기다. 부모로 가는 것은 접혔거나 잎일 때다.
+                const std::optional<std::u8string>& key { forward ? links_.first_child : links_.parent };
+                if (key.has_value() == false || (forward == false && item_.expansion == list_expansion::expanded))
+                    return std::nullopt;
+                return ui_element_id { ui_element_kind::list_row, *key };
             }
 
             void arrange(const arrange_context& context) override
@@ -286,6 +352,7 @@ namespace luil {
             }
 
             list_item item_ {};
+            list_row_links links_ {};
             bool selected_ { false };
             bool reserve_expander_ { false };
             bool handle_ { false };
@@ -313,10 +380,15 @@ namespace luil {
         auto lane { std::make_unique<stack_element>(ui_element_id { ui_element_kind::list_lane, config_.owner }, lane_config) };
         // 접힘을 쓰는 목록이면 잎도 삼각형 자리를 비운다 (글이 줄을 맞춘다).
         const bool reserve_expander { config_.toggle != nullptr || config_.set_expanded != nullptr };
-        for (list_item& item : config_.items)
+        // ←·→가 갈 자리는 항목을 행으로 옮기기 전에 읽는다. 펼침의 절대 메시지가 없는 목록은 두 키를 쓰지 않는다.
+        std::vector<list_row_links> links(config_.items.size());
+        if (config_.set_expanded != nullptr)
+            links = tree_links(config_.items);
+        for (std::size_t index { 0 }; index < config_.items.size(); ++index)
         {
+            list_item& item { config_.items[index] };
             const bool selected { item.enabled && item.key == config_.selected };
-            lane->add(std::make_unique<list_row_element>(std::move(item), selected, reserve_expander, config_), config_.row_height);
+            lane->add(std::make_unique<list_row_element>(std::move(item), std::move(links[index]), selected, reserve_expander, config_), config_.row_height);
         }
         content_height_ = static_cast<float>(config_.items.size()) * config_.row_height;
 

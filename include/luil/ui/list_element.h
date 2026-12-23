@@ -79,6 +79,9 @@ namespace luil {
         //  - 토글로 흘리면 오래된 발행본을 본 같은 명령 둘이 두 번 뒤집는다 —
         //    그룹의 `set_collapsed`와 같은 갈래다.
         //  - 이것만 있으면 삼각형의 클릭도 여기서 나온다 (지금 상태의 반대를 담아).
+        //  - 키보드의 ←·→도 이것이 있어야 선다 (`virtual_list_config::set_expanded`와 같다). → 접힌 가지는 펴고
+        //    편 가지에서는 첫 활성 자식으로, ← 편 가지는 접고 접혔거나 잎이면 부모 행으로 간다. 삼각형은 Tab의
+        //    자리가 아니라, `toggle`만 채운 목록은 키보드로 펼치지 못한다.
         std::function<input_action(const std::u8string& key, bool expanded)> set_expanded {};
         // 끌어 놓아 순서를 바꿀 때다.
         //  - **없으면 잡는 손잡이도 drag도 drop도 만들지 않는다.** 손잡이를 따로

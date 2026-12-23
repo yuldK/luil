@@ -67,6 +67,19 @@ Tree 모델과 펼침 상태는 앱이 소유한다. 앱은 현재 보이는 노
 
 두 factory가 모두 없으면 펼침 삼각형을 만들지 않는다. 하나라도 있으면 잎 행도 expander 폭을 비워 label 열을 맞춘다.
 
+### 키보드
+
+삼각형은 Tab의 자리가 아니라, 펼치고 접는 키는 초점이 선 행이 받는다. `set_expanded`가 있는 목록에서 선다. [가상 목록의 계층](virtual-list-design.md)과 같은 규칙이고, 여기서는 커서 대신 초점이 옮겨 간다.
+
+| 키 | 접힌 가지 | 펼친 가지 | 잎 |
+| --- | --- | --- | --- |
+| → | 편다 | 첫 활성 직계 자식으로 간다. 그런 자식이 없으면 키만 삼킨다 | 위로 흐른다 |
+| ← | 부모 행으로 간다 | 접는다 | 부모 행으로 간다 |
+
+갈 부모가 없거나 부모가 비활성이면 ←는 소비하지 않는다 ([키 조상 전파](key-propagation-design.md)). Shift와 함께한 화살표도 그렇다. `toggle`만 채운 목록은 두 키를 쓰지 않는다 — 목표 상태를 말할 수 없는 뒤집기를 키에 걸면 오래된 frame을 본 눌림 둘이 두 번 뒤집는다.
+
+세로 focus group의 화살표와 `key_handler`는 앱 메시지만 낼 수 있다. 그래서 부모·자식으로 초점을 옮기는 걸음은 행이 `lateral_focus_source`(`src/ui/lateral_focus.h`)로 자리를 답하고 `interaction_controller`가 옮긴다. 옮긴 행은 ↑↓로 옮길 때와 같이 화면 안으로 든다.
+
 ## 선택과 focus group
 
 `select` factory가 있는 행은 `left_click` action을 가지므로 기본 `tab_stop()` 규칙에 따라 focusable하다. Factory가 없으면 목록은 표시 전용이며 행이 Tab 순서에 들어가지 않는다.
