@@ -991,6 +991,10 @@ namespace luil::win32 {
         code = context_.apply_frame_appearance(state, frame.get());
         state.tree = tree_.get();
         prepare_frame(state);
+        // `apply_frame_appearance`는 tree를 싣기 전이라 frame의 스타일을 본다. 표면마다 갈리는 값은 이 표면 tree의 것으로
+        // 다시 건다 (`frame_style`의 차례). 줄바꿈 처리는 프로세스에 하나라 그리는 표면이 저마다 건다.
+        set_single_line_break(frame_style(state).text.line_break);
+        context_.apply_surface_appearance(id_, state);
         return true;
     }
 
