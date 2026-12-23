@@ -140,7 +140,8 @@ request.subprotocols = { u8"chat.v2", u8"chat.v1" };
 ```
 
 - 검사는 플랫폼 밖의 한 자리(`net/http_request_rules.h`)가 `create`에서 한다. 어긴 요청은 선을 건드리기 전에 실패하고,
-  세 전송은 검사를 지난 헤더를 그대로 싣는다.
+  세 전송은 검사를 지난 헤더를 그대로 싣는다. 다만 macOS·iOS의 NSURLRequest는 `Authorization`을 예약 헤더로 두어, 앱이 적은
+  값이 그대로 나가는 것을 보장하지 않는다. 헤더를 적는 다른 공식 길이 없어 전송은 그래도 요청에 적는다.
 - 헤더 이름은 RFC 9110의 token, 값은 보이는 ASCII와 공백·탭만이다. ASCII 밖의 글자는 전송마다 옮기는 법이 달라 받지
   않는다. 그런 값은 앱이 서버와 약속한 방식(percent·Base64 같은 것)으로 적는다.
 - `Host`·`Upgrade`·`Connection`·`Content-Length`·`Transfer-Encoding`·`Sec-WebSocket-*`는 핸드셰이크와 메시지 틀을
