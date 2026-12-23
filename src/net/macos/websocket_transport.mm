@@ -84,6 +84,21 @@ namespace luil::net {
     _state->changed.notify_all();
 }
 
+// upgrade의 3xx는 따라가지 않는다. 따라가면 앱의 헤더가 앱이 지정하지 않은 서버로 나가고, 다른 전송과 연결 결과가
+// 갈린다. nil로 답하면 그 3xx가 task의 답이 되어 `open`이 거절로 읽는다.
+- (void)URLSession:(NSURLSession*)session
+                          task:(NSURLSessionTask*)task
+    willPerformHTTPRedirection:(NSHTTPURLResponse*)response
+                    newRequest:(NSURLRequest*)request
+             completionHandler:(void (^)(NSURLRequest*))completionHandler
+{
+    static_cast<void>(session);
+    static_cast<void>(task);
+    static_cast<void>(response);
+    static_cast<void>(request);
+    completionHandler(nil);
+}
+
 - (void)URLSession:(NSURLSession*)session task:(NSURLSessionTask*)task didCompleteWithError:(NSError*)error
 {
     static_cast<void>(session);
