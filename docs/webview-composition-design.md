@@ -86,7 +86,7 @@ Visible WebView는 half-open rectangle 안의 pointer input을 소비해 뒤의 
 
 누른 button이 없으면 pointer leave를 전달한다. Win32 pointer capture는 계속 Luil surface가 소유하므로 native tree interaction과 composition content에 capture mechanism 하나를 쓴다.
 
-커서도 같은 이유로 Luil이 건다. Composition controller는 원하는 모양을 `get_Cursor`와 `CursorChanged`로 알릴 뿐 걸지 않는다. Surface는 커서를 걸 때 그 자리의 포인터를 갖는 웹뷰가 있으면 페이지의 모양을 쓰고, 없으면 tree의 모양을 쓴다. 자리 판정은 pointer를 보내는 것과 한 함수라 누가 입력을 받는지와 어긋나지 않는다. Tree에서 시작한 끌기가 웹뷰 위를 지날 때는 tree의 모양이 남는다. 페이지의 모양은 pointer를 보낸 뒤에 바뀌므로 `CursorChanged`가 오면 surface가 다시 건다.
+커서도 같은 이유로 Luil이 건다. Composition controller는 원하는 모양을 `get_Cursor`와 `CursorChanged`로 알릴 뿐 걸지 않는다. Surface는 커서를 걸 때 그 자리의 포인터를 갖는 웹뷰가 있으면 페이지의 모양을 쓰고, 없으면 tree의 모양을 쓴다. 자리 판정은 pointer를 보내는 것과 한 함수라 누가 입력을 받는지와 어긋나지 않는다. Tree에서 시작한 끌기가 웹뷰 위를 지날 때는 tree의 모양이 남는다. 페이지의 모양은 pointer를 보낸 뒤에 바뀌므로 `CursorChanged`가 오면 surface가 다시 건다. `CursorChanged`가 한 번도 오지 않은 웹뷰에서는 tree의 모양을 둔다 — 그때의 `get_Cursor`가 비어 있으면 커서가 사라진다.
 
 ## Keyboard focus와 text input
 

@@ -225,6 +225,9 @@ namespace luil::win32 {
         webview_layer layer { webview_layer::underlay };
         std::optional<bool> reported_presentation {};
         UINT pressed_buttons { 0 };
+        // `CursorChanged`를 한 번이라도 받았다. 받기 전의 `get_Cursor`가 무엇을 주는지는 문서에 없어, 그동안은
+        // tree의 모양을 둔다 — nullptr을 걸면 막 선 페이지 위에서 커서가 사라진다.
+        bool cursor_reported { false };
         // 이 웹뷰가 쥔 터치·펜 접촉이다 (DOWN을 받은 웹뷰가 끝까지 갖는다).
         // 종류를 함께 든다 — 취소를 보낼 때는 그 접촉의 원본이 더 없다.
         std::vector<std::pair<UINT32, POINTER_INPUT_TYPE>> pointer_contacts {};
@@ -833,7 +836,11 @@ namespace luil::win32 {
             Callback<ICoreWebView2CursorChangedEventHandler>([alive, self, key](ICoreWebView2CompositionController*, IUnknown*) -> HRESULT {
                 if (*alive == false)
                     return S_OK;
-                if (const entry* const target_entry { self->find(key) }; target_entry != nullptr && self->cursor_reporter_ != nullptr)
+                entry* const target_entry { self->find(key) };
+                if (target_entry == nullptr)
+                    return S_OK;
+                target_entry->cursor_reported = true;
+                if (self->cursor_reporter_ != nullptr)
                     self->cursor_reporter_(target_entry->anchor);
                 return S_OK;
             }).Get(),
@@ -1409,7 +1416,7 @@ namespace luil::win32 {
     {
         webview_pointer local {};
         const entry* const target { pointer_target(anchor, client_x, client_y, local) };
-        if (target == nullptr || (surface_captured && target->pressed_buttons == 0))
+        if (target == nullptr || target->cursor_reported == false || (surface_captured && target->pressed_buttons == 0))
             return std::nullopt;
         // 걸 때마다 묻는다. 손잡이의 임자는 WebView2라 쥐고 있지 않는다.
         HCURSOR cursor { nullptr };
