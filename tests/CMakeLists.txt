@@ -614,7 +614,8 @@ if(LUIL_PLATFORM STREQUAL "macos")
         loopback_http_server_tests.cpp
         loopback_socket_posix.cpp
         macos_charset_tests.cpp
-        macos_websocket_tests.cpp)
+        macos_websocket_tests.cpp
+        websocket_upgrade_tests.cpp)
     target_include_directories(luil_net_tests
         PRIVATE
             "${LUIL_SOURCE_DIRECTORY}"

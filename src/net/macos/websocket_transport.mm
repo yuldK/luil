@@ -41,6 +41,8 @@ namespace luil::net {
             bool completed { false };
             bool stopped { false };
             NSError* failure { nil };
+            // 서버가 upgrade 답에서 고른 subprotocol이다. 고르지 않았으면 비어 있다.
+            std::u8string subprotocol {};
         };
 
         // 받기·보내기 하나의 결말이다.
@@ -74,9 +76,9 @@ namespace luil::net {
 {
     static_cast<void>(session);
     static_cast<void>(task);
-    static_cast<void>(protocol);
     {
         const std::scoped_lock lock { _state->mutex };
+        _state->subprotocol = luil::macos::from_ns_string(protocol);
         _state->opened = true;
     }
     _state->changed.notify_all();
@@ -162,6 +164,18 @@ namespace luil::net {
 
                     NSMutableURLRequest* const upgrade { [NSMutableURLRequest requestWithURL:url cachePolicy:NSURLRequestReloadIgnoringLocalCacheData timeoutInterval:unlimited_seconds] };
                     [upgrade setValue:@"luil" forHTTPHeaderField:@"User-Agent"];
+                    // 공용 검사를 지난 헤더다. subprotocol 줄도 여기에 들어 있고, 앱의 `User-Agent`는 위의 것을 갈아 끼운다.
+                    for (const http_header& header : request.headers)
+                    {
+                        NSString* const name { macos::make_ns_string(header.name) };
+                        NSString* const value { macos::make_ns_string(header.value) };
+                        if (name == nil || value == nil)
+                        {
+                            error = { .kind = http_error_kind::invalid_header, .message = u8"A request header is not valid UTF-8." };
+                            return false;
+                        }
+                        [upgrade setValue:value forHTTPHeaderField:name];
+                    }
 
                     NSURLSessionWebSocketTask* task { nil };
                     {
@@ -202,6 +216,12 @@ namespace luil::net {
                     }
                     return native(error, u8"NSURLSession WebSocket connection failed.", failure);
                 }
+            }
+
+            [[nodiscard]] std::u8string subprotocol() const override
+            {
+                const std::scoped_lock lock { state_->mutex };
+                return state_->subprotocol;
             }
 
             bool receive(websocket_packet& packet, const std::size_t limit, http_error& error) override
