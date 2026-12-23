@@ -270,7 +270,8 @@ namespace luil::net {
         void cancel(smb_ticket ticket) noexcept;
         void cancel_all() noexcept;
         // 받기를 닫고 진행 중인 요청을 끊고 thread를 거둔다. 돌아온 뒤에는 `deliver`가 불리지 않는다. 여러 번 불러도
-        // 된다.
+        // 되고 여러 thread에서 겹쳐 불러도 된다 — 뒤에 온 호출도 앞의 정리가 끝난 뒤 돌아온다. `deliver` 안에서는 부르지
+        // 않는다.
         void stop() noexcept;
         // 받았지만 답의 배달이 끝나지 않은 요청의 수다.
         [[nodiscard]] std::size_t in_flight() const noexcept;
