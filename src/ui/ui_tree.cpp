@@ -860,7 +860,7 @@ namespace luil {
                 hover_regions_.push_back(&element);
             std::size_t position { no_access_position };
             //  - 잎(`access_leaf`) 아래는 줄에 서지 않는다. 보이는 경로의 색인(`visibly_contains`)에는 남는다.
-            //  - 가둠이 덮어 막은 것(`blocked_by_trap`)도 줄에 서지 않는다. 보이는 경로의 색인에는 남는다.
+            //  - 가둠이 덮어 막은 것(`blocked_by_traps`)도 줄에 서지 않는다. 보이는 경로의 색인에는 남는다.
             if (in_leaf == false && element.accessibility().role != access_role::none && owns_id && blocked.contains(&element) == false)
             {
                 std::vector<const ui_element*>& siblings { access_parent != nullptr ? access_children_[access_parent] : access_top_ };
