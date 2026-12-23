@@ -86,6 +86,16 @@ namespace luil::win32 {
         // 참이면 우리 tree는 그것을 보지 않는다 — 같은 포인터를 양쪽에 주면 웹뷰
         // 위에서 굴린 휠이 뒤의 목록도 함께 스크롤한다.
         [[nodiscard]] virtual bool relay_webview_pointer(const std::u8string& surface, UINT message, WPARAM word_parameter, int client_x, int client_y) = 0;
+        // 이 표면의 이 자리에서 웹뷰가 원하는 커서다 (`webview_host::cursor_at`). 값이 없으면 tree가 정한다.
+        //  - 기본은 없다 — 웹뷰를 모르는 test 대역이 그대로 선다.
+        [[nodiscard]] virtual std::optional<HCURSOR> webview_cursor(const std::u8string& surface, int client_x, int client_y, bool surface_captured)
+        {
+            static_cast<void>(surface);
+            static_cast<void>(client_x);
+            static_cast<void>(client_y);
+            static_cast<void>(surface_captured);
+            return std::nullopt;
+        }
         // 포인터가 이 표면을 떠났다.
         virtual void webview_pointer_left(const std::u8string& surface) = 0;
         virtual void cancel_webview_pointer(const std::u8string& surface) = 0;

@@ -127,6 +127,15 @@ namespace luil::win32 {
         return false;
     }
 
+    std::optional<HCURSOR> webview_host::cursor_at(const std::u8string& anchor, const int client_x, const int client_y, const bool surface_captured) const
+    {
+        static_cast<void>(anchor);
+        static_cast<void>(client_x);
+        static_cast<void>(client_y);
+        static_cast<void>(surface_captured);
+        return std::nullopt;
+    }
+
     void webview_host::relay_pointer_left(const std::u8string& anchor)
     {
         static_cast<void>(anchor);

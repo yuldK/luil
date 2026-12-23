@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <vector>
@@ -147,6 +148,19 @@ namespace luil::win32 {
         //    포인터는 지금 거기 그려진 우리 tree의 것이다.
         [[nodiscard]] bool relay_pointer(const std::u8string& anchor, UINT message, WPARAM word_parameter, int client_x, int client_y);
 
+        // 이 표면의 이 자리에서 페이지가 원하는 커서다. 웹뷰의 자리가 아니면 값이 없고 tree가 정한다.
+        //  - 합성 호스팅의 WebView2는 커서를 스스로 걸지 않는다. 걸어 주지 않으면 링크와 입력 칸 위에서도
+        //    창의 모양이 남는다.
+        //  - 자리의 판정은 `relay_pointer`와 같다. `surface_captured`인데 누름을 쥔 웹뷰가 없으면 tree의 끌기라
+        //    답하지 않는다.
+        //  - 값이 nullptr이면 페이지가 커서를 감춘 것이다 (`cursor: none`).
+        [[nodiscard]] std::optional<HCURSOR> cursor_at(const std::u8string& anchor, int client_x, int client_y, bool surface_captured) const;
+        // 페이지가 커서를 바꾸면 그 웹뷰의 앵커를 알린다. 거는 것은 창이 `cursor_at`으로 한다.
+        void set_cursor_reporter(std::function<void(const std::u8string& anchor)> reporter)
+        {
+            cursor_reporter_ = std::move(reporter);
+        }
+
         // 이 표면의 웹뷰들에 포인터가 떠났음을 알린다.
         void relay_pointer_left(const std::u8string& anchor);
         void cancel_pointer(const std::u8string& anchor);
@@ -170,6 +184,9 @@ namespace luil::win32 {
 
         // 취소는 감춰진 뒤에도 전송해야 하므로 hit test·가시성 라우팅과 분리한다.
         void send_pointer_input(entry& target, const webview_pointer_input& input, UINT event_kind);
+        // 이 표면의 그 자리에서 마우스 포인터를 갖는 웹뷰다. 없으면 nullptr이고, 있으면 `local`에 웹뷰 기준 자리를
+        // 담는다. 보내는 것과 커서를 묻는 것이 같은 답을 쓴다.
+        [[nodiscard]] entry* pointer_target(const std::u8string& anchor, int client_x, int client_y, webview_pointer& local) const;
 
         [[nodiscard]] environment* acquire_environment(const std::u8string& user_data_folder);
         void begin_controller(entry& target, HWND window);
@@ -223,6 +240,7 @@ namespace luil::win32 {
         environment_factory environment_factory_ {};
         std::function<void(const std::u8string&, const std::u8string&)> structure_reporter_ {};
         std::function<void(const std::u8string&, const std::u8string&, webview_focus_signal)> focus_reporter_ {};
+        std::function<void(const std::u8string&)> cursor_reporter_ {};
         // 브라우저의 기본과 같은 흰색에서 시작한다. 창이 첫 frame에서 팔레트 값으로 바꾼다.
         ui_color default_background_ { make_ui_color(255, 255, 255) };
         void apply_default_background(entry& target) const;

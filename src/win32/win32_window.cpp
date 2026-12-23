@@ -504,6 +504,11 @@ namespace luil::win32 {
                 return webviews_.relay_pointer(surface, message, word_parameter, client_x, client_y);
             }
 
+            [[nodiscard]] std::optional<HCURSOR> webview_cursor(const std::u8string& surface, const int client_x, const int client_y, const bool surface_captured) override
+            {
+                return webviews_.cursor_at(surface, client_x, client_y, surface_captured);
+            }
+
             void webview_pointer_left(const std::u8string& surface) override
             {
                 webviews_.relay_pointer_left(surface);
@@ -2054,8 +2059,8 @@ namespace luil::win32 {
                 return deferred_placements_.take_ready(tree_ticket, std::chrono::steady_clock::now(), layered_placement_timeout);
             }
 
-            // `UpdateLayeredWindow`는 위치·크기를 바꿔도 `WM_WINDOWPOSCHANGED`·`WM_SIZE`·`WM_MOVE`를 보내지 않는다
-            // (실측). 그 메시지들이 하던 뒤처리를 여기서 한다. 렌더러 크기와 metrics는 이미 새 값이다.
+            // `UpdateLayeredWindow`는 위치·크기를 바꿔도 `WM_WINDOWPOSCHANGED`·`WM_SIZE`·`WM_MOVE`를 보내지 않는다.
+            // 그 메시지들이 하던 뒤처리를 여기서 한다. 렌더러 크기와 metrics는 이미 새 값이다.
             void layered_placement_presented(const screen_bounds& previous, const screen_bounds& bounds) override
             {
                 layered_frame_size_ = SIZE { bounds.width, bounds.height };
@@ -2585,6 +2590,15 @@ namespace luil::win32 {
                             surface->announce_webview_structure(id);
                     });
                     webviews_.set_focus_reporter([this](const std::u8string& id, const std::u8string& anchor, const webview_focus_signal signal) { report_webview_focus(id, anchor, signal); });
+                    // 페이지의 커서는 포인터를 넘긴 뒤 늦게 바뀐다. 가만히 있는 포인터에는 `WM_SETCURSOR`가 오지 않는다.
+                    webviews_.set_cursor_reporter([this](const std::u8string& anchor) {
+                        if (auto* const surface { anchor_surface(anchor) }; surface != nullptr)
+                        {
+                            // 잡지 않은 창과 잡은 창 가운데 맞는 쪽만 일한다.
+                            surface->refresh_hover_cursor();
+                            surface->refresh_captured_cursor();
+                        }
+                    });
                     webview_deliver_bound_ = true;
                 }
 

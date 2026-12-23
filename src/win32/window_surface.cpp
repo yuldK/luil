@@ -1716,22 +1716,25 @@ namespace luil::win32 {
             SetCursor(nullptr);
             return;
         }
-        // 흘려 보이는 표면이면 tree의 자리로 묻는다 (`content_offset_y`).
         std::optional<POINT> position { client_position };
-        const int offset { content_offset_y() };
-        const std::optional<rect_f> viewport { content_viewport() };
-        if (offset != 0 || viewport.has_value())
+        POINT cursor {};
+        if (position.has_value() == false && GetCursorPos(&cursor) != FALSE && ScreenToClient(window_, &cursor) != FALSE)
+            position = cursor;
+        if (position.has_value())
         {
-            POINT cursor {};
-            if (position.has_value() == false && GetCursorPos(&cursor) != FALSE && ScreenToClient(window_, &cursor) != FALSE)
-                position = cursor;
-            if (position.has_value() && viewport.has_value() && viewport->contains(static_cast<float>(position->x), static_cast<float>(position->y)) == false)
+            if (const std::optional<rect_f> viewport { content_viewport() }; viewport.has_value() && viewport->contains(static_cast<float>(position->x), static_cast<float>(position->y)) == false)
             {
                 SetCursor(LoadCursorW(nullptr, IDC_ARROW));
                 return;
             }
-            if (position.has_value())
-                position->y += offset;
+            // 웹뷰 위에서는 페이지가 정한 모양이다. 자리는 웹뷰로 포인터를 넘길 때처럼 표면 client 좌표다.
+            if (const std::optional<HCURSOR> page { context_.webview_cursor(id_, position->x, position->y, GetCapture() == window_) }; page.has_value())
+            {
+                SetCursor(*page);
+                return;
+            }
+            // 흘려 보이는 표면이면 tree의 자리로 묻는다 (`content_offset_y`).
+            position->y += content_offset_y();
         }
         apply_surface_cursor(window_, tree_.get(), context_.host(), context_.config(), id_, position);
     }

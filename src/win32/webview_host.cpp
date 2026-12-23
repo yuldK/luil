@@ -828,6 +828,17 @@ namespace luil::win32 {
                 }).Get(),
                 &token));
 
+        // 합성 호스팅은 커서를 스스로 걸지 않는다. 바뀌었다는 것만 알려 오고 거는 것은 창이다 (`cursor_at`).
+        static_cast<void>(target->composition_controller->add_CursorChanged(
+            Callback<ICoreWebView2CursorChangedEventHandler>([alive, self, key](ICoreWebView2CompositionController*, IUnknown*) -> HRESULT {
+                if (*alive == false)
+                    return S_OK;
+                if (const entry* const target_entry { self->find(key) }; target_entry != nullptr && self->cursor_reporter_ != nullptr)
+                    self->cursor_reporter_(target_entry->anchor);
+                return S_OK;
+            }).Get(),
+            &token));
+
         // 페이지가 `window.chrome.webview.postMessage`로 보낸 것이다. 다리는 이것
         // 하나다 (호스트 객체는 닫혀 있다 — `apply_settings`).
         //  - 크기는 UTF-8로 잰다. UTF-16 단위 수가 이미 상한을 넘으면(UTF-8 바이트는
@@ -1345,7 +1356,33 @@ namespace luil::win32 {
         if (kind.has_value() == false)
             return false;
 
-        entry* captured { nullptr };
+        webview_pointer local {};
+        entry* const target { pointer_target(anchor, client_x, client_y, local) };
+        if (target == nullptr)
+            return false;
+
+        // 휠은 delta가, 나머지는 0이 mouseData다.
+        const UINT32 data { message == WM_MOUSEWHEEL || message == WM_MOUSEHWHEEL ? static_cast<UINT32>(GET_WHEEL_DELTA_WPARAM(word_parameter)) : 0 };
+        const POINT point { local.x, local.y };
+        static_cast<void>(target->composition_controller->SendMouseInput(*kind, mouse_keys(message, word_parameter), data, point));
+        if (message == WM_LBUTTONDOWN || message == WM_LBUTTONDBLCLK)
+            target->pressed_buttons |= MK_LBUTTON;
+        if (message == WM_RBUTTONDOWN || message == WM_RBUTTONDBLCLK)
+            target->pressed_buttons |= MK_RBUTTON;
+        if (message == WM_MBUTTONDOWN || message == WM_MBUTTONDBLCLK)
+            target->pressed_buttons |= MK_MBUTTON;
+        if (message == WM_LBUTTONUP)
+            target->pressed_buttons &= ~static_cast<UINT>(MK_LBUTTON);
+        if (message == WM_RBUTTONUP)
+            target->pressed_buttons &= ~static_cast<UINT>(MK_RBUTTON);
+        if (message == WM_MBUTTONUP)
+            target->pressed_buttons &= ~static_cast<UINT>(MK_MBUTTON);
+        return true;
+    }
+
+    webview_host::entry* webview_host::pointer_target(const std::u8string& anchor, const int client_x, const int client_y, webview_pointer& local) const
+    {
+        const entry* captured { nullptr };
         for (const std::unique_ptr<entry>& candidate : entries_)
             if (candidate->anchor == anchor && candidate->pressed_buttons != 0)
                 captured = candidate.get();
@@ -1361,29 +1398,24 @@ namespace luil::win32 {
                 continue;
             if (captured != nullptr && captured != candidate.get())
                 continue;
-            const webview_pointer local { translate_webview_pointer(candidate->applied, client_x, client_y, captured == candidate.get()) };
-            if (local.inside == false)
-                continue;
-
-            // 휠은 delta가, 나머지는 0이 mouseData다.
-            const UINT32 data { message == WM_MOUSEWHEEL || message == WM_MOUSEHWHEEL ? static_cast<UINT32>(GET_WHEEL_DELTA_WPARAM(word_parameter)) : 0 };
-            const POINT point { local.x, local.y };
-            static_cast<void>(candidate->composition_controller->SendMouseInput(*kind, mouse_keys(message, word_parameter), data, point));
-            if (message == WM_LBUTTONDOWN || message == WM_LBUTTONDBLCLK)
-                candidate->pressed_buttons |= MK_LBUTTON;
-            if (message == WM_RBUTTONDOWN || message == WM_RBUTTONDBLCLK)
-                candidate->pressed_buttons |= MK_RBUTTON;
-            if (message == WM_MBUTTONDOWN || message == WM_MBUTTONDBLCLK)
-                candidate->pressed_buttons |= MK_MBUTTON;
-            if (message == WM_LBUTTONUP)
-                candidate->pressed_buttons &= ~static_cast<UINT>(MK_LBUTTON);
-            if (message == WM_RBUTTONUP)
-                candidate->pressed_buttons &= ~static_cast<UINT>(MK_RBUTTON);
-            if (message == WM_MBUTTONUP)
-                candidate->pressed_buttons &= ~static_cast<UINT>(MK_MBUTTON);
-            return true;
+            local = translate_webview_pointer(candidate->applied, client_x, client_y, captured == candidate.get());
+            if (local.inside)
+                return candidate.get();
         }
-        return false;
+        return nullptr;
+    }
+
+    std::optional<HCURSOR> webview_host::cursor_at(const std::u8string& anchor, const int client_x, const int client_y, const bool surface_captured) const
+    {
+        webview_pointer local {};
+        const entry* const target { pointer_target(anchor, client_x, client_y, local) };
+        if (target == nullptr || (surface_captured && target->pressed_buttons == 0))
+            return std::nullopt;
+        // 걸 때마다 묻는다. 손잡이의 임자는 WebView2라 쥐고 있지 않는다.
+        HCURSOR cursor { nullptr };
+        if (FAILED(target->composition_controller->get_Cursor(&cursor)))
+            return std::nullopt;
+        return cursor;
     }
 
     void webview_host::relay_pointer_left(const std::u8string& anchor)
