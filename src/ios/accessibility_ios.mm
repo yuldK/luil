@@ -590,6 +590,15 @@ namespace luil::ios {
             return true;
         }
 
+        // 글 칸의 키보드를 청한다. 초점이 바뀌지 않는 두 번 탭에는 host의 IME 연결이 스스로 띄우지 않는다.
+        void request_keyboard(const std::u8string& surface, const ui_element_id& id)
+        {
+            defer([this, surface, id] {
+                if (callbacks.request_keyboard)
+                    callbacks.request_keyboard(surface, id);
+            });
+        }
+
         // 편집이 갈 대상이다. 편집 파이프라인에 이어지지 않았거나 읽기 전용·비활성·닿지 않는 칸이면 nullopt다.
         [[nodiscard]] std::optional<text_input_target> edit_target(const resolved& found) const
         {
@@ -834,7 +843,7 @@ namespace luil::ios {
 // --- 실행 ---
 
 // 두 번 탭이다. 상태를 든 것은 그 상태의 명령, 누르는 역할은 누름이다 (macOS AXPress와 같은 갈래).
-//  - 편집 파이프라인에 이어진 글 칸은 논리 초점을 청한다 — host가 키보드를 올린다.
+//  - 편집 파이프라인에 이어진 글 칸은 논리 초점과 키보드를 청한다. 이미 초점인 칸의 내려 둔 키보드도 다시 뜬다 (손가락 탭과 같다).
 //  - 할 명령이 없거나 거절이면 NO다. UIKit이 그 자리에 탭을 흉내 내 보낸다 — 사람이 그 자리를 누른 것과 같다.
 - (BOOL)accessibilityActivate
 {
@@ -842,7 +851,12 @@ namespace luil::ios {
     if (found.element == nullptr)
         return NO;
     if (luil::ios::text_role(found.element->accessibility().role) && _state->edit_target(found).has_value())
-        return _state->request_focus(_surface, _identity) ? YES : NO;
+    {
+        if (_state->request_focus(_surface, _identity) == false)
+            return NO;
+        _state->request_keyboard(_surface, _identity);
+        return YES;
+    }
     return [self luilPerform:luil::macos::ax_action::press];
 }
 

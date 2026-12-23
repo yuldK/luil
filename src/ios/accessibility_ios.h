@@ -67,6 +67,9 @@ namespace luil::ios {
         // popup에 Esc 닫힘을 묻는다 (host의 `dismiss_popups`). 닫자는 메시지를 냈으면 참이고, 그때는 Esc 키를 보내지 않는다.
         //  - 앱을 부르므로 `dispatch`처럼 메인 큐의 다음 차례에 부른다.
         std::function<bool()> dismiss_popups {};
+        // 내려 둔 소프트 키보드를 다시 띄워 달라는 청이다. VoiceOver가 글 칸을 두 번 탭하면 부른다.
+        //  - 그 칸이 이미 논리 초점일 때만 띄운다. 아니면 초점이 옮겨 가며 host의 IME 연결이 띄운다.
+        std::function<void(const std::u8string& surface, const ui_element_id& id)> request_keyboard {};
         // 계획된 액션을 통상 규칙대로 배분한다 (host의 `dispatch` — 앱 메시지·창 명령·클립보드).
         //  - 보조 기술의 호출 안에서 부르지 않는다. 다리가 메인 큐의 다음 차례로 미룬다.
         std::function<void(std::vector<input_action>)> dispatch {};
