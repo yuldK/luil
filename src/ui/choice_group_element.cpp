@@ -304,6 +304,8 @@ namespace luil {
             SkPaint track { solid_paint(context.palette.input_background) };
             track.setAntiAlias(true);
             context.canvas.drawRRect(SkRRect::MakeRectXY(SkRect::MakeXYWH(box.x, box.y, box.width, box.height), radius, radius), track);
+            // 트랙 채움은 바탕과 거의 같다. 테를 둘러야 묶음의 자리가 보인다. 고른 판은 안쪽 여백 안에 선다.
+            draw_inset_border(context.canvas, box, radius, scale, enabled() ? context.palette.control_border : context.palette.disabled_foreground);
         }
         draw_children(context, interaction);
     }

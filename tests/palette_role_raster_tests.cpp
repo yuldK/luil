@@ -25,6 +25,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <chrono>
 #include <memory>
 #include <string>
@@ -318,7 +319,7 @@ TEST_CASE("High contrast outlines the progress and slider tracks", "[ui][raster]
         const luil::testing::raster_frame outlined { draw_tree(tree, contrast, luil::color_theme::high_contrast, {}) };
         CHECK(outlined.count_color(slot, colors.window_foreground) > 0);
         const luil::testing::raster_frame plain { draw_tree(tree, dark, luil::color_theme::dark, {}) };
-        CHECK(plain.count_color(slot, marker) == 0);
+        CHECK(plain.count_color(slot, marker) > 0);
     }
 
     SECTION("slider")
@@ -327,7 +328,7 @@ TEST_CASE("High contrast outlines the progress and slider tracks", "[ui][raster]
         const luil::testing::raster_frame outlined { draw_tree(tree, contrast, luil::color_theme::high_contrast, {}) };
         CHECK(outlined.count_color(slot, colors.window_foreground) > 0);
         const luil::testing::raster_frame plain { draw_tree(tree, dark, luil::color_theme::dark, {}) };
-        CHECK(plain.count_color(slot, marker) == 0);
+        CHECK(plain.count_color(slot, marker) > 0);
     }
 }
 
@@ -490,4 +491,64 @@ TEST_CASE("The keyboard focus ring reads the focus ring role", "[ui][raster][foc
     focused.focus_visible = true;
     const luil::testing::raster_frame frame { draw_tree(tree, palette, luil::color_theme::dark, focused) };
     CHECK(frame.count_color({ 0.0f, 0.0f, 300.0f, 140.0f }, marker) > 0);
+}
+
+TEST_CASE("Empty tracks stand out from every background and the value stays apart", "[ui][raster][track]")
+{
+    for (const luil::color_theme theme : { luil::color_theme::dark, luil::color_theme::light })
+    {
+        const luil::ui_color_palette built { luil::color_palette_for(theme) };
+        for (const luil::ui_color layer : { built.window_background, built.surface_background, built.raised_background })
+        {
+            // 프레임의 바탕색이 창 바탕이라, 다른 바탕은 그 색을 창 바탕 자리에 둔다. 내장 바탕은 모두 불투명하다.
+            luil::ui_color_palette palette { built };
+            palette.window_background = layer;
+            INFO("theme " << static_cast<int>(theme) << " background " << layer);
+            const auto apart = [layer](const luil::ui_color pixel) {
+                const float a { luil::relative_luminance(pixel) };
+                const float b { luil::relative_luminance(layer) };
+                return (std::max(a, b) + 0.05f) / (std::min(a, b) + 0.05f) >= 3.0f;
+            };
+            const luil::rect_f slot { 20.0f, 20.0f, 200.0f, 48.0f };
+
+            luil::slider_config slider {};
+            slider.value = 0.5f;
+            const luil::ui_tree slid { arranged(std::make_unique<luil::slider_element>(subject, slider), slot) };
+            const luil::testing::raster_frame slid_frame { draw_tree(slid, palette, theme, {}) };
+            // 트랙의 윗줄과 가운뎃줄이다. 채운 쪽은 왼쪽 4분의 1, 빈 쪽은 오른쪽 4분의 1 자리다.
+            const int track_top { static_cast<int>(slot.y + (slot.height - luil::slider_track_thickness * raster_scale) / 2.0f) };
+            const int track_middle { static_cast<int>(slot.y + slot.height / 2.0f) };
+            const int filled_x { static_cast<int>(slot.x + slot.width / 4.0f) };
+            const int empty_x { static_cast<int>(slot.x + slot.width * 3.0f / 4.0f) };
+            CHECK(apart(slid_frame.pixel_at(empty_x, track_top)));
+            CHECK(slid_frame.pixel_at(filled_x, track_top) == palette.accent);
+            CHECK(slid_frame.pixel_at(filled_x, track_middle) == palette.accent);
+            CHECK(slid_frame.pixel_at(empty_x, track_middle) != palette.accent);
+
+            // 비활성 채움은 비치는 색이다. 테가 겹쳐 채운 쪽의 가장자리만 진해지지 않는다.
+            auto off { std::make_unique<luil::slider_element>(subject, slider) };
+            off->set_enabled(false);
+            const luil::ui_tree off_tree { arranged(std::move(off), slot) };
+            const luil::testing::raster_frame off_frame { draw_tree(off_tree, palette, theme, {}) };
+            CHECK(off_frame.pixel_at(filled_x, track_top) == off_frame.pixel_at(filled_x, track_middle));
+            CHECK(off_frame.pixel_at(empty_x, track_top) != off_frame.pixel_at(empty_x, track_middle));
+
+            const luil::progress_config progress {};
+            const luil::ui_tree bar { arranged(std::make_unique<luil::progress_element>(subject, progress), slot) };
+            const luil::testing::raster_frame bar_frame { draw_tree(bar, palette, theme, {}) };
+            const int bar_top { static_cast<int>(slot.y + (slot.height - luil::progress_element::height_for(progress) * raster_scale) / 2.0f) };
+            CHECK(apart(bar_frame.pixel_at(empty_x, bar_top)));
+
+            luil::choice_group_config group {};
+            group.owner = u8"pick";
+            group.style = luil::choice_style::toggle;
+            group.width = luil::choice_width::fill;
+            group.items = { { .value = u8"one" }, { .value = u8"two" } };
+            group.selected = u8"one";
+            const luil::ui_tree choices { arranged(std::make_unique<luil::choice_group_element>(std::move(group)), slot) };
+            const luil::testing::raster_frame choice_frame { draw_tree(choices, palette, theme, {}) };
+            const luil::rect_f track { choices.root()->bounds() };
+            CHECK(apart(choice_frame.pixel_at(empty_x, static_cast<int>(track.y))));
+        }
+    }
 }
