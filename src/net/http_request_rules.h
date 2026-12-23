@@ -21,6 +21,8 @@ namespace luil::net {
     // 실제로 실을 요청 헤더다. 앱이 적은 헤더를 차례대로 두고, 몸이 있으면 Content-Type을 더한다.
     //  - 헤더 이름은 토큰 문자만, 값에는 줄바꿈과 NUL이 없어야 한다 (RFC 9110). 어기면
     //    `invalid_header`이고 아무것도 보내지 않는다.
+    //  - `Host`·`Content-Length`는 전송이 URL과 몸에서 채운다. 앱이 적으면(대소문자를 가리지 않는다)
+    //    `invalid_header`다.
     //  - 몸의 형식은 `content_type`이 말하고, 비어 있으면 앱이 `headers`에 직접 적은 Content-Type을
     //    존중한다. 둘 다 없을 때만 `application/octet-stream`이다.
     [[nodiscard]] bool collect_request_headers(const http_request& request, std::vector<http_header>& headers, http_error& failure);

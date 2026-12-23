@@ -99,8 +99,8 @@ namespace luil::net {
         // 더 붙일 헤더다. 같은 이름이 있으면 갈아 끼운다.
         //  - 이름·값에 CR·LF·NUL이 있으면 요청 전체가 거절된다 (`invalid_header`).
         //    헤더 주입은 밖에서 온 값이 그대로 실리는 앱이 부르는 사고다.
-        //  - `Host`·`Content-Length`는 넣지 않는다. 전송이 채우는 것이라 우리 것이
-        //    이기지 못한다.
+        //  - `Host`·`Content-Length`는 넣지 못한다 (대소문자를 가리지 않는다). 전송이 URL과 몸에서
+        //    채우는 것이라, 적으면 요청 전체가 거절된다 (`invalid_header`).
         std::vector<http_header> headers {};
         // 보낼 몸이다. 비어 있으면 몸 없는 요청이다.
         //  - Android·macOS는 GET·HEAD에 몸을 실을 수 없어 그 요청을 선을 건드리기 전에 거절한다
@@ -162,7 +162,7 @@ namespace luil::net {
         invalid_url,
         // http·https가 아니다 (선을 건드리지 않았다).
         unsupported_scheme,
-        // 헤더 이름·값이 규칙에 맞지 않는다 (선을 건드리지 않았다).
+        // 헤더 이름·값이 규칙에 맞지 않거나 앱이 넣지 못하는 헤더다 (선을 건드리지 않았다).
         invalid_header,
         // 확장 메서드의 이름이 token이 아니거나 `method`와 어긋난다 (선을 건드리지 않았다).
         invalid_method,
