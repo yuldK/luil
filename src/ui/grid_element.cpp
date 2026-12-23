@@ -95,7 +95,7 @@ namespace luil {
         add_child(std::move(child));
     }
 
-    std::vector<float> grid_element::measure_columns(const measure_context& context, const float inner_width) const
+    std::vector<float> grid_element::measure_columns(const measure_context& context, const float inner_width, std::vector<float>* const natural) const
     {
         std::size_t used { config_.columns.size() };
         for (const entry& current : entries_)
@@ -110,6 +110,9 @@ namespace luil {
             if (const std::optional<size_f> size { current.child->preferred_size(context, std::numeric_limits<float>::infinity()) }; size.has_value())
                 wanted[current.cell.column] = std::max(wanted[current.cell.column], size->width);
         }
+        // 자식을 다시 재지 않고 같은 잰 값으로 두 벌을 푼다.
+        if (natural != nullptr)
+            *natural = resolve_tracks(tracks, wanted, std::numeric_limits<float>::infinity(), config_.column_spacing);
         return resolve_tracks(tracks, wanted, inner_width, config_.column_spacing);
     }
 
@@ -189,12 +192,18 @@ namespace luil {
     {
         if (entries_.empty())
             return std::nullopt;
-        // 폭이 주어져도 유연 열은 남는 자리를 나누지 않고 잰 폭이다 — 원하는 크기는 "얼마면 다 들어가는가"다.
-        static_cast<void>(available_width);
-        const std::vector<float> columns { measure_columns(context, std::numeric_limits<float>::infinity()) };
+        // 폭 답은 유연 열도 남는 자리를 나누지 않은 잰 폭이다 — "얼마면 다 들어가는가"다.
+        // 높이 답은 주어진 폭에서 `arrange`가 쓸 열 폭으로 잰다. 그러지 않으면 좁은 열에서 접히는 글의 높이가 모자라
+        // grid를 그 높이로 세운 부모 안에서 다음 형제와 겹친다.
+        std::vector<float> natural_columns {};
+        const float inner_width { std::isfinite(available_width)
+            ? std::max(0.0f, available_width - config_.padding.left - config_.padding.right)
+            : std::numeric_limits<float>::infinity()
+        };
+        const std::vector<float> columns { measure_columns(context, inner_width, &natural_columns) };
         const std::vector<float> rows { measure_rows(context, columns, std::numeric_limits<float>::infinity()) };
         return size_f {
-            sum_with_spacing(columns, config_.column_spacing) + config_.padding.left + config_.padding.right,
+            sum_with_spacing(natural_columns, config_.column_spacing) + config_.padding.left + config_.padding.right,
             sum_with_spacing(rows, config_.row_spacing) + config_.padding.top + config_.padding.bottom,
         };
     }

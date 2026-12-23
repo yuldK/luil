@@ -94,7 +94,10 @@ namespace luil {
 
         void arrange(const arrange_context& context) override;
         void draw(draw_context& context, const interaction_snapshot& interaction) const override;
-        // 유연 줄도 맞춤처럼 잰 크기다 (하한과 자식의 원하는 크기 중 큰 것). 자식이 하나도 없으면 답하지 않는다.
+        // 원하는 크기다. 자식이 하나도 없으면 답하지 않는다.
+        //  - 폭은 유연 열도 맞춤처럼 잰 크기다 (하한과 자식의 원하는 크기 중 큰 것).
+        //  - 높이는 `available_width`가 유한하면 그 폭에서 `arrange`가 쓸 열 폭으로 잰다. 좁아진 열에서 접힌 글의
+        //    높이가 담긴다. 무한대면 위의 잰 폭에서 잰다. 유연 행은 언제나 맞춤처럼 잰다.
         [[nodiscard]] std::optional<size_f> preferred_size(const measure_context& context, float available_width) const override;
 
         // `arrange`가 정한 열 폭과 행 높이다 (논리 픽셀). test와 진단이 읽는다.
@@ -109,7 +112,8 @@ namespace luil {
         };
 
         // 열 폭이다 (논리 픽셀). `inner_width`가 무한대면 유연 열도 맞춤으로 잰다.
-        [[nodiscard]] std::vector<float> measure_columns(const measure_context& context, float inner_width) const;
+        // `natural`을 주면 `inner_width`가 무한대일 때의 열 폭도 함께 담는다.
+        [[nodiscard]] std::vector<float> measure_columns(const measure_context& context, float inner_width, std::vector<float>* natural = nullptr) const;
         // 그 열 폭에서의 행 높이다 (논리 픽셀). `inner_height`가 무한대면 유연 행도 맞춤으로 잰다.
         [[nodiscard]] std::vector<float> measure_rows(const measure_context& context, const std::vector<float>& columns, float inner_height) const;
 
