@@ -114,6 +114,17 @@ TEST_CASE("macOS accessibility roles follow AppKit controls")
     REQUIRE(luil::macos::ax_role_of(info_of(access_role::progress)) == names { "AXProgressIndicator" });
     REQUIRE(luil::macos::ax_role_of(info_of(access_role::dialog)) == names { "AXGroup", "AXApplicationDialog" });
 
+    SECTION("a button that stays pressed is a toggle")
+    {
+        access_info toggle { info_of(access_role::button) };
+        toggle.checked = false;
+        REQUIRE(luil::macos::ax_role_of(toggle) == names { "AXCheckBox", "AXToggle" });
+        // 메뉴 항목은 체크가 있어도 메뉴 항목이다.
+        access_info entry_info { info_of(access_role::menu_item) };
+        entry_info.checked = true;
+        REQUIRE(luil::macos::ax_role_of(entry_info) == names { "AXMenuItem" });
+    }
+
     SECTION("text fields split by secrecy and line count")
     {
         access_info edit { info_of(access_role::edit) };
@@ -156,6 +167,33 @@ TEST_CASE("macOS accessibility values follow the AppKit conventions")
         check.mixed = true;
         REQUIRE(luil::macos::ax_value_of(check) == luil::macos::ax_value { ax_value_kind::number, 2.0 });
         REQUIRE(luil::macos::ax_label_of(check) == u8"Bold");
+    }
+
+    SECTION("toggle buttons and check menu items read on, off, and mixed")
+    {
+        for (const access_role role : { access_role::button, access_role::menu_item })
+        {
+            CAPTURE(static_cast<int>(role));
+            access_info toggle { info_of(role, u8"Bold") };
+            // 상태가 없는 단추와 항목은 값이 없다.
+            REQUIRE(luil::macos::ax_value_of(toggle).kind == ax_value_kind::none);
+            toggle.checked = false;
+            REQUIRE(luil::macos::ax_value_of(toggle) == luil::macos::ax_value { ax_value_kind::number, 0.0 });
+            toggle.checked = true;
+            REQUIRE(luil::macos::ax_value_of(toggle) == luil::macos::ax_value { ax_value_kind::number, 1.0 });
+            toggle.mixed = true;
+            REQUIRE(luil::macos::ax_value_of(toggle) == luil::macos::ax_value { ax_value_kind::number, 2.0 });
+            REQUIRE(luil::macos::ax_label_of(toggle) == u8"Bold");
+        }
+    }
+
+    SECTION("radio menu items read their selection")
+    {
+        access_info radio { info_of(access_role::menu_item, u8"By name") };
+        radio.selected = false;
+        REQUIRE(luil::macos::ax_value_of(radio) == luil::macos::ax_value { ax_value_kind::number, 0.0 });
+        radio.selected = true;
+        REQUIRE(luil::macos::ax_value_of(radio) == luil::macos::ax_value { ax_value_kind::number, 1.0 });
     }
 
     SECTION("radio items and tabs read their selection")
