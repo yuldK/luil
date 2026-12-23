@@ -19,6 +19,7 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
+#include <atomic>
 #include <chrono>
 #include <condition_variable>
 #include <cstdint>
@@ -650,6 +651,39 @@ TEST_CASE("Overlapping requests create and tear down their contexts safely", "[n
     REQUIRE(sink.wait_for(requests, 60s));
     for (const smb_response& response : sink.snapshot())
         CHECK(response.error.kind == smb_error_kind::cannot_connect);
+}
+
+TEST_CASE("A second stop waits for the delivery the first one is waiting for", "[net][smb][android]")
+{
+    // 배달이 도는 동안 두 thread가 `stop`을 부른다. 둘 다 배달이 끝난 뒤에 돌아와야 한다.
+    std::atomic<bool> delivering { false };
+    std::atomic<bool> delivered { false };
+    luil::net::smb_client_config config {};
+    config.deliver = [&delivering, &delivered](smb_response) {
+        delivering = true;
+        std::this_thread::sleep_for(500ms);
+        delivered = true;
+    };
+    std::u8string error {};
+    const auto client { smb_client::create(std::move(config), error) };
+    REQUIRE(client != nullptr);
+    REQUIRE(static_cast<bool>(client->send(list_on(closed_server(), 5s), error)));
+    const auto deadline { std::chrono::steady_clock::now() + 10s };
+    while (delivering == false && std::chrono::steady_clock::now() < deadline)
+        std::this_thread::sleep_for(1ms);
+    REQUIRE(delivering);
+    bool delivered_before_first { false };
+    const auto stop_first = [&client, &delivered, &delivered_before_first] {
+        client->stop();
+        delivered_before_first = delivered;
+    };
+    std::thread first { stop_first };
+    std::this_thread::sleep_for(100ms);
+    client->stop();
+    const bool delivered_before_second { delivered };
+    first.join();
+    CHECK(delivered_before_first);
+    CHECK(delivered_before_second);
 }
 
 TEST_CASE("Stopping answers nothing more and returns within its budget", "[net][smb][android]")

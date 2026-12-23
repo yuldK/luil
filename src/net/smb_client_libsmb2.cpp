@@ -230,6 +230,9 @@ namespace luil::net {
 
         std::shared_ptr<state> shared { std::make_shared<state>() };
         std::thread delivery {};
+        // `stop`을 줄 세운다. 겹쳐 부른 쪽도 앞의 정리(배달 thread의 join까지)가 끝난 뒤에야 돌아온다.
+        std::mutex stop_mutex {};
+        // `stop_mutex` 안에서만 만진다.
         bool stopped { false };
 
         // 배달 thread다. 답을 하나씩 꺼내 잠금 밖에서 넘기고, 넘긴 뒤에야 그 요청을 셈에서 뺀다. 그 사이에 쉬는 시간이 지난
@@ -984,7 +987,10 @@ namespace luil::net {
 
     void smb_client::stop() noexcept
     {
-        if (engine_ == nullptr || engine_->stopped)
+        if (engine_ == nullptr)
+            return;
+        const std::lock_guard stop_lock { engine_->stop_mutex };
+        if (engine_->stopped)
             return;
         engine_->stopped = true;
         engine::state& shared { *engine_->shared };
