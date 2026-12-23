@@ -691,3 +691,30 @@ TEST_CASE("A text box that hands clipboard keys to its parent lets them reach th
         REQUIRE(list_calls == 1);
     }
 }
+
+// AltGr는 Ctrl+Alt로 온다. 글자 편집 단축키가 되면 글자를 치는 것만으로 글이 바뀐다.
+TEST_CASE("A text box does not treat a letter typed with Ctrl and Alt as an editing shortcut", "[ui][interaction][keys]")
+{
+    for (const bool read_only : { false, true })
+    {
+        int list_calls { 0 };
+        recording_policy policy {};
+        luil::interaction_controller controller { &policy };
+        controller.set_tree(clipboard_box_tree(false, false, read_only, &list_calls));
+        focus_text_box(controller);
+        int expected { 0 };
+        for (const luil::key_code code : { luil::key_code::key_z, luil::key_code::key_y, luil::key_code::key_a, luil::key_code::key_c, luil::key_code::key_x, luil::key_code::key_v })
+            for (const bool shift : { false, true })
+            {
+                luil::key_pressed_event chord { ctrl_key(code, 10, shift) };
+                chord.alt = true;
+                const std::vector<luil::input_action> actions { controller.process(chord) };
+                ++expected;
+                // 클립보드 요청도 편집 요청도 없이 칸 밖의 처리기에 닿는다.
+                REQUIRE(actions.size() == 1u);
+                REQUIRE(intent_at(actions, 0) != nullptr);
+                REQUIRE(intent_at(actions, 0)->by != u8"text");
+                REQUIRE(list_calls == expected);
+            }
+    }
+}
