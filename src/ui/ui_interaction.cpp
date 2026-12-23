@@ -2642,6 +2642,11 @@ namespace luil {
             contact.long_press = long_press_state::unavailable;
             return actions;
         }
+        // 손잡이는 여기서 끌기가 끝난다. 뗌은 손잡이에 가지 않으므로 지금 알린다 — 쥐어 둔 handler와 누름을 거두기
+        // 전이어야 한다.
+        if (contact.phase == touch_phase::handle)
+            for (input_action& action : end_touch_drag(contact, contact.last_x, contact.last_y, {}))
+                actions.push_back(std::move(action));
         contact.long_press = long_press_state::fired;
         // 메뉴가 열리면 누름 표시는 거둔다. 접촉은 뗄 때까지 쥐고 있는다.
         clear_press();
@@ -3317,7 +3322,8 @@ namespace luil {
             const float scale { positive_scale(target->scale) };
             return { target->release(final_delta / scale, along / scale) };
         }
-        if (contact.phase != touch_phase::handle)
+        // 길게 누르기가 손잡이를 넘겨받았으면 그때 끝을 알렸다 (`advance`). 뒤이은 취소·유실·인계에 다시 알리지 않는다.
+        if (contact.phase != touch_phase::handle || contact.long_press == long_press_state::fired)
             return {};
         const pointer_drag_target* const handler { live_drag_handler(tree, contact.target, contact.start_x, contact.start_y) };
         if (handler == nullptr || handler->on_release == nullptr)
