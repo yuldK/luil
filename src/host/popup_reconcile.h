@@ -114,6 +114,8 @@ namespace luil {
         // 이 웹뷰가 앉는 표면이다 (`ui_window::id`와 같은 이름 공간).
         // 비어 있으면 주 창이다.
         std::u8string anchor {};
+        // 브라우저 프로필이 사는 자리다 (`ui_webview::user_data_folder`).
+        std::u8string user_data_folder {};
 
         [[nodiscard]] bool operator==(const webview_placement&) const = default;
     };
@@ -132,8 +134,10 @@ namespace luil {
     //  - 같은 id라도 **앵커가 다르면** 없앴다가 다시 만든다. 웹뷰는 그 표면의
     //    합성 visual과 `parentWindow`에 함께 매여 있어, 옮기려면 둘을 같이 옮겨야
     //    한다 — popup의 소유자와 같은 판정이다 (popup-anchor-design.md).
-    //  - 페이지 상태가 날아가는 것이 그 대가다. 표면을 옮기는 것은 앱이 목록에서
-    //    앵커를 바꿔 적었을 때뿐이라 드물고, 조용히 옮기는 것보다 낫다.
+    //  - **프로필 자리가 다르면** 그것도 다시 만든다. 프로필은 컨트롤러를 세울 때 정해지고,
+    //    옛 것을 두면 앱이 계정을 바꾼 뒤에도 앞 계정의 cookie로 읽는다.
+    //  - 페이지 상태가 날아가는 것이 그 대가다. 둘 다 앱이 목록의 값을 바꿔 적었을 때뿐이라
+    //    드물고, 조용히 옮기거나 옛 프로필로 도는 것보다 낫다.
     [[nodiscard]] webview_reconcile_result reconcile_webviews(std::span<const webview_placement> alive, std::span<const webview_placement> wanted);
 
     // 화면의 한 영역이다 (물리 픽셀, 반열림).

@@ -192,16 +192,15 @@ namespace luil {
         for (std::size_t index = 0; index < wanted.size(); ++index)
         {
             const webview_placement* const existing { find(alive, wanted[index].id) };
-            // 앵커가 바뀌면 합성 visual과 parentWindow를 함께 옮겨야 하므로 다시 만든다.
-            // 없애는 쪽은 아래 순회가 같은 판정으로 낸다.
-            if (existing == nullptr || existing->anchor != wanted[index].anchor)
+            // 앵커나 프로필 자리가 바뀌면 다시 만든다. 없애는 쪽은 아래 순회가 같은 판정으로 낸다.
+            if (existing == nullptr || *existing != wanted[index])
                 result.create.push_back(index);
         }
 
         for (const webview_placement& current : alive)
         {
             const webview_placement* const still { find(wanted, current.id) };
-            if (still == nullptr || still->anchor != current.anchor)
+            if (still == nullptr || *still != current)
                 result.destroy.push_back(current.id);
         }
         return result;
