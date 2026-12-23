@@ -4,6 +4,8 @@
 
 #include <functional>
 
+struct GameActivity;
+
 namespace luil::android {
     // Activity의 Java UI thread(메인 thread)에서 돌릴 일이다. 그 thread의 JNIEnv와 Activity를 받는다.
     using main_thread_work = std::function<void(JNIEnv& env, jobject activity)>;
@@ -18,4 +20,10 @@ namespace luil::android {
     //    주석은 NativeActivity에서 남은 것이다). 그래서 링크로 돌린다.
     //  - 다리가 서지 않았으면(luil 밖에서 GameActivity를 링크한 경우) 일을 버리고 거짓을 돌려준다.
     bool post_to_main_thread(main_thread_work work);
+
+    // `activity`가 앞의 Activity가 살아 있는데 또 선 둘째인가. 참은 한 번만 돌려준다.
+    //  - 다리와 입력·키 상태가 프로세스에 하나라 luil은 Activity를 하나만 둔다 (android_app.h의 `singleTask`).
+    //    둘째에는 다리를 놓지 않으므로 일은 앞의 Activity에 계속 간다.
+    //  - 앞의 Activity가 끝나는 중이면 둘째가 아니다. 새 Activity가 다리를 넘겨받는다.
+    [[nodiscard]] bool consume_duplicate_activity(const GameActivity* activity);
 }

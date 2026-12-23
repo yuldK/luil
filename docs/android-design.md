@@ -55,6 +55,9 @@ GPU API가 플랫폼마다 달라도 앱이 같은 값을 쓰도록 `renderer_mo
 - 창은 홈, 화면 끄기, 다른 앱으로 갈 때마다 사라졌다 다시 생긴다. 창이 사라지면 표면만 버리고 logic과 GPU 장치는 남긴다.
 - 회전·크기·밀도·어두운 모드 변경은 매니페스트의 `configChanges`로 받아 Activity를 다시 만들지 않는다. 다시 만들면 네이티브 상태가 처음부터 다시 선다.
 - 시스템은 `onDestroy` 없이 프로세스를 끝낼 수 있다. 앱은 종료가 아니라 수명 주기 메시지에서 저장한다.
+- **프로세스에 Activity는 하나다.** 메인 thread 다리, IME 깨우기, popup·뒤로 가기·볼륨 키 상태가 프로세스에 하나라, 앱의 Activity에는 `android:launchMode="singleTask"`가 있어야 한다. `launchMode` 없이 파일 열기·공유를 받는 intent-filter를 더하면 다른 앱의 task에 둘째 Activity가 선다. 상태를 Activity마다 나누는 것보다 하나로 요구하는 쪽이 작고 섞일 일이 없다. 대신 같은 앱을 여러 창으로 띄울 수 없고, 홈 아이콘으로 다시 열면 그 task에서 Activity 위에 올렸던 화면(예제의 라이브러리 고지 화면)은 닫힌다.
+  - 둘째가 서면 [`main_thread.cpp`](../src/android/main_thread.cpp)가 다리를 놓지 않고 적어 두며, 둘째의 `run_application`이 아무것도 세우지 않고 끝낸다. glue의 생성은 거르지 않으므로 앱의 `android_main`은 `run_application` 앞까지 돈다.
+  - 앞 Activity가 끝나는 중(`isFinishing`)이면 둘째로 보지 않고 새 Activity가 다리를 넘겨받는다.
 - 끝낸 Activity의 `android_main`은 `onDestroy`를 받을 때까지 살아 있어, 곧바로 다시 띄우면 새 Activity와 겹친다. 프로세스에 하나뿐인 값(IME 깨우기 fd, 키 차지, 대체 글꼴, 강조색)은 뒤에 선 application이 주인이고, 주인이 아닌 application은 그 값을 쓰지도 거두지도 않는다.
 
 ### Java 소스 방침

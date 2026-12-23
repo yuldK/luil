@@ -80,6 +80,21 @@ namespace luil::android {
             __android_log_print(ANDROID_LOG_ERROR, log_tag, "%.*s", static_cast<int>(message.size()), reinterpret_cast<const char*>(message.data()));
         }
 
+        // 서기 전에 Activity를 끝낸다. glue는 `onDestroy`가 올 때까지 이 thread가 looper를 돌기를 기다린다.
+        void finish_before_start(android_app& app)
+        {
+            GameActivity_finish(app.activity);
+            while (app.destroyRequested == 0)
+            {
+                int events { 0 };
+                android_poll_source* source { nullptr };
+                if (ALooper_pollOnce(-1, nullptr, &events, reinterpret_cast<void**>(&source)) == ALOOPER_POLL_ERROR)
+                    return;
+                if (source != nullptr)
+                    source->process(&app, source);
+            }
+        }
+
         // 시스템 속성 하나를 읽는다. 없거나 비었으면 빈 문자열이다.
         [[nodiscard]] std::string read_property(const char* const name)
         {
@@ -2268,6 +2283,13 @@ namespace luil::android {
         prepare_skia();
         if (app == nullptr)
             return 1;
+        // 프로세스에 Activity는 하나다. 둘째는 프로세스 값을 건드리기 전에 끝낸다.
+        if (consume_duplicate_activity(app->activity))
+        {
+            log_error(u8"A second Activity was started while one is running. Finishing it; declare android:launchMode=\"singleTask\" on the activity.");
+            finish_before_start(*app);
+            return 1;
+        }
         // JNI를 쓰는 층(HTTP client)이 Activity 없이 JavaVM을 얻는 자리다. 앱이 `on_started`에서
         // client를 세울 수 있도록 무엇보다 먼저 적는다.
         set_java_vm(app->activity->vm);
