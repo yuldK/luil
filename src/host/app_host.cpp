@@ -3,6 +3,7 @@
 #include "host/fail_fast.h"
 #include "host/font_registry.h"
 #include "host/system_popup.h"
+#include "luil/text/utf8_text.h"
 #include "luil/ui/draw_primitives.h"
 
 #include "include/core/SkFont.h"
@@ -12,17 +13,92 @@
 #include <atomic>
 #include <chrono>
 #include <deque>
+#include <exception>
 #include <mutex>
+#include <string>
+#include <string_view>
 #include <thread>
 #include <utility>
 
 namespace luil {
     namespace {
+        // 던져진 글은 앱과 표준 라이브러리의 것이라 인코딩을 믿을 수 없다. 앱에 건네기 전에 올바른 UTF-8로 만든다.
+        [[nodiscard]] std::u8string exception_text(const std::exception& error)
+        {
+            const char* const what { error.what() };
+            const std::string_view bytes { what != nullptr ? what : "" };
+            const std::u8string raw { bytes.begin(), bytes.end() };
+            return text::utf8_is_valid(raw) ? raw : text::utf8_replace_invalid(raw);
+        }
+
+        // worker thread(logic·input) 하나라도 예외로 멈췄는가와 그 내용이다.
+        struct fault_state
+        {
+            std::atomic<bool> raised { false };
+            // 내용만 지킨다. **다른 자물쇠를 쥔 채 잡지도, 이것을 쥔 채 다른 것을 잡지도 않는다.**
+            std::mutex text_mutex {};
+            std::u8string text {};
+            // UI thread를 깨우는 길이다. 만든 뒤로 바뀌지 않아 두 thread가 그대로 부른다. 비어 있으면 깨우지 않는다.
+            std::function<bool()> wake {};
+
+            // 지금 처리 중인 예외를 적는다. **catch 안에서만** 부른다.
+            //  - 처음 멈춘 thread의 것을 남긴다. 뒤의 것은 앞의 실패가 낳은 것이기 쉽다.
+            //  - 내용을 적다 메모리가 모자라도 멈췄다는 사실은 남는다.
+            void record(const std::u8string_view thread) noexcept
+            {
+                try
+                {
+                    std::u8string description { thread };
+                    try
+                    {
+                        throw;
+                    }
+                    catch (const std::exception& error)
+                    {
+                        description += u8" stopped on an exception: ";
+                        description += exception_text(error);
+                    }
+                    catch (...)
+                    {
+                        description += u8" stopped on an exception of an unknown type.";
+                    }
+                    const std::lock_guard<std::mutex> lock { text_mutex };
+                    if (text.empty())
+                        text = std::move(description);
+                }
+                catch (...)
+                {
+                }
+                raised.store(true);
+            }
+
+            // UI thread를 깨운다. 멈춘 thread는 더 게시하지 않으므로 놓친 신호를 다음 게시가 메우지 못한다 — 메시지 큐가
+            // 가득 찼으면 잠깐 물러났다 다시 보낸다.
+            //  - 상한이 있다. 창이 이미 사라졌으면 끝내 실패하고, 그때는 알릴 상대도 없다.
+            void signal() const noexcept
+            {
+                if (wake == nullptr)
+                    return;
+                try
+                {
+                    for (int attempt = 0; attempt < 20; ++attempt)
+                    {
+                        if (wake())
+                            return;
+                        std::this_thread::sleep_for(std::chrono::milliseconds { 10 });
+                    }
+                }
+                catch (...)
+                {
+                }
+            }
+        };
+
         void input_thread_main(messaging::channel<raw_input_event>& input_inbox, messaging::latest_slot<std::shared_ptr<const ui_tree>>& tree_slot,
             messaging::latest_slot<surface_tree_list>& surface_tree_slot, messaging::channel<app_message>& app_inbox, messaging::latest_slot<interaction_snapshot>& interaction_slot,
             const std::function<void(ui_command)> wake_ui_command, interaction_policy* const policy, interaction_config config, const std::function<void(app_ui_command)> execute_app_ui_command,
             const std::function<void(clipboard_request)> execute_clipboard, messaging::latest_slot<touch_gesture_config>& touch_slot, const std::function<void(haptic_feedback)> haptic,
-            const std::function<void(std::uint64_t, bool)> key_report, const std::function<void(capture_command)> execute_capture, std::atomic<bool>& faulted)
+            const std::function<void(std::uint64_t, bool)> key_report, const std::function<void(capture_command)> execute_capture, fault_state& fault)
         {
             // policy·wake callback의 예외는 계약 밖 입력이다.
             // 스레드 진입 함수를 벗어난 예외는 곧 terminate라, 여기서 삼키고
@@ -46,8 +122,9 @@ namespace luil {
             }
             catch (...)
             {
-                faulted.store(true);
+                fault.record(u8"The input thread");
                 input_inbox.close();
+                fault.signal();
             }
         }
 
@@ -172,8 +249,8 @@ namespace luil {
         // shutdown() 안에서만 쓰지만 두 함수가 함께 읽으므로 조립체가 들고 있다.
         std::chrono::steady_clock::time_point shutdown_deadline {};
 
-        // 스레드 최상단 예외 가드가 세운다 (`app_host::faulted()`가 읽는다).
-        std::atomic<bool> faulted { false };
+        // 스레드 최상단 예외 가드가 적는다 (`app_host::faulted()`와 `fault_message()`가 읽는다).
+        fault_state fault {};
         // logic thread가 진입 함수를 벗어나기 직전에 세운다.
         // shutdown()이 무기한 join에 들어가기 전에 이 값을 유한 시간만 기다린다.
         std::atomic<bool> logic_thread_exited { false };
@@ -232,6 +309,8 @@ namespace luil {
             // hover·tooltip·drag 표시가 바뀌면 다시 그린다.
             // wake 신호는 frame과 같다.
             assembly_->interaction_slot.set_signal_callback(configuration.wake.snapshot);
+            // worker가 예외로 멈춘 것도 같은 신호로 알린다. UI thread는 깨어나 `faulted()`를 본다.
+            assembly_->fault.wake = configuration.wake.snapshot;
         }
 
         assembly& parts { *assembly_ };
@@ -325,7 +404,7 @@ namespace luil {
                 parts.haptic,
                 configuration.wake.key_report,
                 std::move(execute_capture),
-                std::ref(parts.faulted),
+                std::ref(parts.fault),
             };
         }
         catch (...)
@@ -472,7 +551,18 @@ namespace luil {
 
     bool app_host::faulted() const noexcept
     {
-        return assembly_->faulted.load();
+        return assembly_->fault.raised.load();
+    }
+
+    std::u8string app_host::fault_message() const
+    {
+        if (faulted() == false)
+            return {};
+        const std::lock_guard<std::mutex> lock { assembly_->fault.text_mutex };
+        // 내용을 적지 못했어도(메모리 부족) 빈 글로 답하지 않는다. 멈추지 않은 것과 가려야 한다.
+        if (assembly_->fault.text.empty())
+            return u8"A worker thread stopped on an exception.";
+        return assembly_->fault.text;
     }
 
     messaging::channel_statistics app_host::app_inbox_statistics() const
@@ -787,7 +877,7 @@ namespace luil {
         }
         catch (...)
         {
-            assembly_->faulted.store(true);
+            assembly_->fault.record(u8"The logic thread");
             {
                 const std::scoped_lock lock { assembly_->file_dialog_mutex };
                 assembly_->app_inbox.close();
@@ -801,6 +891,9 @@ namespace luil {
             assembly_->holding_work.store(false);
         }
         assembly_->logic_thread_exited.store(true);
+        // 자물쇠를 모두 놓고 정리를 마친 뒤에 깨운다. 깨어난 UI thread가 곧바로 `shutdown()`을 불러도 기다릴 것이 없다.
+        if (assembly_->fault.raised.load())
+            assembly_->fault.signal();
     }
 
     void app_host::logic_loop()
