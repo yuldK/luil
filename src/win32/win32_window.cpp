@@ -2458,11 +2458,13 @@ namespace luil::win32 {
                 state.reduce_motion = system_.reduce_motion;
                 if (state.theme == color_theme::high_contrast)
                     state.high_contrast = system_.contrast_colors;
-                // 그리기와 창 테두리·웹뷰 바닥이 **같은 팔레트**를 본다.
+                // 여기서는 `state`에 tree가 없어 팔레트가 frame의 스타일(게시 때 주 tree의 것에 맞춘 값)에서 온다.
+                // 창 테두리는 주 창 하나에 거는 값이라 어느 표면을 그리는 중이든 이 팔레트다.
                 const ui_color_palette palette { frame_palette(state) };
                 apply_frame_theme(state.theme, palette);
                 // 페이지가 배경을 정하기 전의 바닥은 창 바탕이다 — 흰색을 깔면 어두운
-                // 화면에서 페이지가 뜨는 동안 흰 판이 번쩍인다.
+                // 화면에서 페이지가 뜨는 동안 흰 판이 번쩍인다. 표면이 자기 값을 걸기 전(`apply_surface_appearance`)의
+                // 웹뷰가 이 값을 쓴다.
                 webviews_.set_default_background(palette.window_background);
 
                 // 글꼴은 앱 선호가 정한다.
@@ -2473,6 +2475,12 @@ namespace luil::win32 {
                 state.code_typeface = code.get();
                 state.fonts = &font_resolver_;
                 return code;
+            }
+
+            // 웹뷰의 바닥은 그 웹뷰가 선 표면의 창 바탕이다. 보조 창의 tree가 다른 스타일을 들면 바닥도 따른다.
+            void apply_surface_appearance(const std::u8string& surface, const frame_state& state) override
+            {
+                webviews_.set_surface_background(surface, frame_palette(state).window_background);
             }
 
             // 창 테두리를 팔레트에 맞춘다.

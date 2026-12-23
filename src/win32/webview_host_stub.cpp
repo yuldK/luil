@@ -41,6 +41,12 @@ namespace luil::win32 {
         default_background_ = color;
     }
 
+    void webview_host::set_surface_background(const std::u8string& anchor, const ui_color color)
+    {
+        static_cast<void>(anchor);
+        static_cast<void>(color);
+    }
+
     void webview_host::apply_default_background(entry& target) const
     {
         static_cast<void>(target);

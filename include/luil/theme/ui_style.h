@@ -291,8 +291,8 @@ namespace luil {
     struct text_style
     {
         // 한 줄 도우미의 줄바꿈 처리다 (JSON `text.lineBreak`).
-        //  - popup처럼 host가 frame의 스타일(`ui_frame::style`)에서 읽어 한 줄 도우미에 건다(`set_single_line_break`).
-        //    도우미에는 문맥 인자가 없어 배치 문맥으로는 닿지 않는다.
+        //  - host가 그리는 표면의 스타일(그 tree의 것, `ui_frame::style`, 내장의 차례)에서 읽어 한 줄 도우미에
+        //    건다(`set_single_line_break`). 도우미에는 문맥 인자가 없어 배치 문맥으로는 닿지 않는다.
         single_line_break line_break { single_line_break::space };
         // 여러 줄 글이 config에 정책을 적지 않았을 때의 정책이다 (docs/wrap-policy-key-design.md).
         //  - label·markdown·여러 줄 칸·`text_block_style`의 `line_break`가 비면 이 값이다. 배치·측정은
@@ -319,10 +319,10 @@ namespace luil {
         // 컴포넌트 스타일이다. 컴포넌트마다 한 칸이고, 그 컴포넌트가 그리기에서 읽는다
         // (`arrange_context::app_style`). 막대 config의 `style`이 비어 있으면 이 값이다.
         tab_bar_style tab_bar {};
-        // popup 창의 모양이다. popup은 tree가 아니라 host가 만드는 창이라 배치 문맥이 아니라 frame의 스타일
-        // (`ui_frame::style`)에서 읽는다.
+        // popup 창의 모양이다. popup은 tree가 아니라 host가 만드는 창이라 배치 문맥이 아니라 host가 읽는다.
+        // 차례는 그리기와 같다 (그 popup tree의 스타일, `ui_frame::style`).
         popup_style popup {};
-        // 글의 스타일이다. 한 줄 도우미의 줄바꿈 처리(`line_break`)는 popup과 같이 host가 frame의 스타일에서 읽고,
+        // 글의 스타일이다. 한 줄 도우미의 줄바꿈 처리(`line_break`)는 host가 그리는 표면의 스타일에서 읽고,
         // 여러 줄 글의 정책(`wrap_policy`)은 배치 문맥(`arrange_context::style`)과 그리기 문맥(`draw_context::wrap_policy`)으로 닿는다.
         text_style text {};
 

@@ -249,7 +249,14 @@ namespace luil::win32 {
             if (tree_ != nullptr && ScreenToClient(window_, &client) != FALSE && strip_at(client.y) == 0
                 && wheel_taken_inside(*tree_, static_cast<float>(client.x), static_cast<float>(client.y + scroll_), notches > 0))
                 return std::nullopt;
-            const int step { MulDiv(wheel_menu_rows * static_cast<int>(menu_row_height()), static_cast<int>(dpi_), 96) };
+            // 한 칸은 이 popup을 그리는 스타일의 메뉴 줄 몇 개다. 읽는 차례도 그리기와 같다 (`frame_style`).
+            std::shared_ptr<const ui_frame> frame {};
+            if (app_host* const host { context_.host() }; host != nullptr)
+                frame = host->acquire_frame();
+            frame_state appearance {};
+            appearance.tree = tree_.get();
+            appearance.style = frame != nullptr ? frame->style.get() : nullptr;
+            const int step { MulDiv(wheel_menu_rows * static_cast<int>(menu_row_height(frame_style(appearance).metrics)), static_cast<int>(dpi_), 96) };
             const int delta { -MulDiv(notches, step, WHEEL_DELTA) };
             // 흘릴 것이 남은 쪽이면 popup이 흘리고, 끝이면 지금처럼 tree에 간다.
             if (scroll_by(delta))

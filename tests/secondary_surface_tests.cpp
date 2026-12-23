@@ -1,6 +1,9 @@
 #include "win32/secondary_surface.h"
 #include "win32/popup_surface.h"
 
+#include "host/frame_state.h"
+#include "luil/theme/ui_style.h"
+#include "luil/ui/draw_primitives.h"
 #include "luil/ui/ui_element.h"
 #include "luil/ui/menu_element.h"
 #include "luil/ui/ui_tree.h"
@@ -16,8 +19,11 @@
 #include <atomic>
 #include <chrono>
 #include <cwchar>
+#include <filesystem>
 #include <memory>
 #include <stdexcept>
+#include <string>
+#include <system_error>
 #include <thread>
 #include <utility>
 #include <vector>
@@ -86,6 +92,12 @@ namespace {
         [[nodiscard]] sk_sp<SkTypeface> apply_frame_appearance(luil::frame_state&, const luil::win32::ui_frame*) override
         {
             return nullptr;
+        }
+
+        std::vector<std::pair<std::u8string, luil::ui_color>> surface_backgrounds {};
+        void apply_surface_appearance(const std::u8string& surface, const luil::frame_state& state) override
+        {
+            surface_backgrounds.emplace_back(surface, luil::frame_palette(state).window_background);
         }
 
         bool dismiss_popups(const luil::win32::popup_dismiss_reason reason) override
@@ -601,6 +613,7 @@ namespace {
             auto frame { std::make_shared<luil::ui_frame>() };
             // 끌기는 주 tree가 아닌 이름 있는 보조 표면에 속한다.
             frame->windows.push_back(luil::ui_window { .id = u8"tool", .tree = tree });
+            frame->style = style;
             return frame;
         }
         [[nodiscard]] luil::app_message make_close_message() override
@@ -612,6 +625,8 @@ namespace {
             return closed.load();
         }
         std::shared_ptr<const luil::ui_tree> tree {};
+        // frame에 싣는 스타일이다. host를 세우기 전에 넣는다.
+        std::shared_ptr<const luil::ui_style> style {};
         std::atomic<int> clicks { 0 };
         std::atomic<int> measurements { 0 };
         std::atomic<int> drops { 0 };
@@ -863,6 +878,83 @@ TEST_CASE("A wheel over a popup's inner scroller goes to the scroller until it r
     static_cast<void>(adopt());
     SendMessageW(window.handle(), WM_MOUSEWHEEL, MAKEWPARAM(0, static_cast<WORD>(-WHEEL_DELTA)), point);
     REQUIRE(surface.scroll_offset() == 78);
+}
+
+TEST_CASE("A popup's wheel notch follows the row height of the style that draws it", "[win32][popup][tree-style]")
+{
+    const auto style_with_rows = [](const float height) {
+        auto style { std::make_shared<luil::ui_style>(luil::default_ui_style()) };
+        style->metrics.controls.menu_item_height = height;
+        return std::shared_ptr<const luil::ui_style> { std::move(style) };
+    };
+    const auto frame_rows { style_with_rows(30.0f) };
+    capture_driver driver { false };
+    driver.style = frame_rows;
+    capture_policy policy {};
+    luil::app_host host { {}, driver, &policy };
+    fake_surface_context context {};
+    context.input_host = &host;
+    const auto deadline { std::chrono::steady_clock::now() + std::chrono::seconds { 3 } };
+    while (host.acquire_frame() == nullptr && std::chrono::steady_clock::now() < deadline)
+        std::this_thread::sleep_for(std::chrono::milliseconds { 1 });
+    REQUIRE(host.acquire_frame() != nullptr);
+
+    // 흘릴 수 있는 길이(300 - 100)보다 짧은 한 칸으로 재야 끝에서 잘리지 않는다.
+    const auto wheel_once = [&context](std::shared_ptr<const luil::ui_style> style) {
+        luil::win32::popup_surface surface { context, u8"tool", {} };
+        const popup_test_window window { surface };
+        REQUIRE(window.handle() != nullptr);
+        luil::ui_popup source {};
+        source.tree = std::make_shared<const luil::ui_tree>(std::make_unique<tool_panel>(luil::ui_element_id { luil::ui_element_kind::root, u8"tool" }), std::move(style));
+        REQUIRE(surface.adopt(source, {}));
+        SendMessageW(window.handle(), WM_MOUSEWHEEL, MAKEWPARAM(0, static_cast<WORD>(-WHEEL_DELTA)), 0);
+        return surface.scroll_offset();
+    };
+    // popup tree의 스타일이 frame의 것보다 앞선다. 싣지 않은 tree는 frame의 것이다.
+    REQUIRE(wheel_once(style_with_rows(40.0f)) == 120);
+    REQUIRE(wheel_once({}) == 90);
+    host.shutdown();
+}
+
+TEST_CASE("A surface draws with the line break and the floor color of its own tree's style", "[win32][window][tree-style]")
+{
+    struct line_break_scope
+    {
+        ~line_break_scope()
+        {
+            luil::set_single_line_break(luil::single_line_break::space);
+        }
+    } const restore {};
+    constexpr luil::ui_color tree_window { luil::make_ui_color(1, 2, 3) };
+    auto style { std::make_shared<luil::ui_style>(luil::default_ui_style()) };
+    style->text.line_break = luil::single_line_break::symbol;
+    style->dark.window_background = tree_window;
+    style->light.window_background = tree_window;
+
+    fake_surface_context context {};
+    luil::win32::popup_surface surface { context, u8"tool", {} };
+    const popup_test_window window { surface };
+    REQUIRE(window.handle() != nullptr);
+    const std::filesystem::path path { std::filesystem::temp_directory_path() / (L"luil-surface-style-" + std::to_wstring(GetCurrentProcessId()) + L".webp") };
+    const auto draw = [&](std::shared_ptr<const luil::ui_style> own) {
+        luil::ui_popup source {};
+        source.tree = std::make_shared<const luil::ui_tree>(std::make_unique<tool_panel>(luil::ui_element_id { luil::ui_element_kind::root, u8"tool" }), std::move(own));
+        REQUIRE(surface.adopt(source, {}));
+        luil::set_single_line_break(luil::single_line_break::paragraphs);
+        std::u8string error {};
+        REQUIRE(surface.capture(path.u8string(), error));
+    };
+
+    draw(style);
+    REQUIRE(luil::single_line_break_mode() == luil::single_line_break::symbol);
+    REQUIRE(context.surface_backgrounds.back() == std::pair<std::u8string, luil::ui_color> { u8"tool", tree_window });
+
+    // 싣지 않은 tree는 앞 표면이 건 값을 물려받지 않는다.
+    draw({});
+    REQUIRE(luil::single_line_break_mode() == luil::default_ui_style().text.line_break);
+    REQUIRE(context.surface_backgrounds.back().second != tree_window);
+    std::error_code ignored {};
+    std::filesystem::remove(path, ignored);
 }
 
 TEST_CASE("Popup scrolling notifies its owner when wheel movement or clamping moves anchors", "[win32][popup]")

@@ -132,6 +132,14 @@ namespace luil::win32 {
         // frame의 외양 선호를 `frame_state`로 옮긴다 (테마·고대비·글꼴).
         // 돌려준 typeface는 그 frame을 그리는 동안 살아 있어야 한다.
         [[nodiscard]] virtual sk_sp<SkTypeface> apply_frame_appearance(frame_state& state, const ui_frame* frame) = 0;
+        // 표면에 tree를 실은 뒤의 외양이다. 그 표면 tree의 스타일에서 오는 값을 창 쪽 자원에 건다.
+        //  - `state`에는 tree가 실려 있어 `frame_style`·`frame_palette`가 그 표면의 답을 낸다.
+        //  - 기본은 아무것도 하지 않는다 — 웹뷰를 모르는 test 대역이 그대로 선다.
+        virtual void apply_surface_appearance(const std::u8string& surface, const frame_state& state)
+        {
+            static_cast<void>(surface);
+            static_cast<void>(state);
+        }
 
         // 닫힘 계기 하나를 모든 popup에 알린다.
         // 무엇 하나라도 냈으면 참이다.
