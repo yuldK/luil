@@ -125,6 +125,8 @@ Text-input document가 있는 editable text element는 Value와 Text pattern을 
 가로로 잘린 여러 행은 구간이 나뉠 수 있다. 줄 접기, 편집기와 팝업의 스크롤, 조상 요소의 잘라내기,
 IME 조합 중에 보이는 글을 반영하며, 표시할 글이 없으면 빈 구간 하나를 돌려준다.
 
+글의 caret과 선택은 접근 snapshot에 없다. Win32 root는 논리 초점이 선 편집 칸(Text pattern을 내거는 자리)의 문서·caret·anchor를 기억하고 표면을 그릴 때마다 견준다. 같은 칸에서 글이 바뀌면 `Text_TextChanged` 다음에 `Text_TextSelectionChanged`를, caret이나 선택만 옮겨 가면 뒤의 것만 낸다. 초점이 옮겨 간 것은 focus event가 말하므로 처음 본 칸은 기억만 하고, 암호 칸처럼 문서를 내주지 않는 자리에서는 기억을 비운다. 조합 중에는 Text pattern이 답하는 것과 같은 조합 문서로 견준다. 알릴 초점이 아니라 논리 초점을 따르는 까닭은 메뉴 강조를 알리는 동안에도 글은 초점 칸에 들어가기 때문이다.
+
 Surface는 직전 published tree의 접근성 snapshot을 보관한다. `make_access_snapshot`은 accessible element를 preorder로 기록하고 `diff_access_snapshots`은 다음 변경을 만든다.
 
 - semantic value가 바뀌면 property change

@@ -419,7 +419,10 @@ namespace luil::win32 {
     {
         // 이미 선 기준선은 덮지 않는다 — 아직 그리지 않은 새 발행본의 diff가
         // 여기서 지워지면 그 변화가 통째로 사라진다.
-        if (uia_root_ == nullptr || tree_ == nullptr || announced_access_valid_)
+        if (uia_root_ == nullptr || tree_ == nullptr)
+            return;
+        uia_root_->seed_text(accessibility_action_focus());
+        if (announced_access_valid_)
             return;
         announced_access_ = make_access_snapshot(*tree_);
         announced_access_tree_ = tree_.get();
@@ -1019,6 +1022,9 @@ namespace luil::win32 {
         // 값·상태·구조 변경을 prepare_frame 뒤에 직전 접근성 발행본과 비교한다.
         // prepare_frame 전에 비교하면 주 표면이 이전 tree를 사용해 변경 알림을 놓친다.
         announce_accessibility_changes();
+        // 글·caret·선택은 접근 발행본에 없어 따로 견준다. tree가 그대로여도 초점이 옮겨 가면 기준선이 바뀌므로 매번 부른다.
+        if (uia_root_ != nullptr)
+            uia_root_->announce_text(accessibility_action_focus());
 
         // 이 표면의 초점과 확정된 글이 바뀌었을 수 있다.
         // 조합 중이면 session이 미룬다.

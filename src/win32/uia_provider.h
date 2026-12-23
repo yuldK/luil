@@ -177,6 +177,17 @@ namespace luil::win32 {
         {
             static_cast<void>(provider);
         }
+        // 이 글 칸의 글이 바뀌었다 (Text_TextChanged).
+        //  - 아래 둘도 기본은 아무것도 쏘지 않는다.
+        virtual void text_changed(uia_element_provider& provider)
+        {
+            static_cast<void>(provider);
+        }
+        // 이 글 칸의 caret이나 선택이 옮겨 갔다 (Text_TextSelectionChanged).
+        virtual void text_selection_changed(uia_element_provider& provider)
+        {
+            static_cast<void>(provider);
+        }
     };
 
     // 표면 하나의 UIA fragment root다.
@@ -213,6 +224,13 @@ namespace luil::win32 {
         // 어느 property가 어떻게 바뀌었는지는 여기서 짝(previous·current)을 견줘
         // 정한다 — 어휘(ui 계층)는 platform 낱말을 모른다.
         void announce_changes(const std::vector<access_change>& changes);
+        // 논리 초점이 선 글 칸의 글·caret·선택을 지난번에 본 것과 견줘 Text 이벤트를 낸다. 그릴 때마다 부른다.
+        //  - 같은 칸에서 바뀐 것만 알린다. 초점이 옮겨 간 것은 초점 이벤트가 말하므로 처음 본 칸은 기억만 한다.
+        //  - 글이 바뀌면 TextChanged 뒤에 TextSelectionChanged를 낸다. caret이나 선택만 옮겨 가면 뒤의 것만 낸다.
+        //  - 문서를 내주지 않는 자리(글 칸이 아닌 것, 암호 칸)에서는 기억을 비운다.
+        void announce_text(const ui_element_id& focused);
+        // 기억이 없을 때만 지금 글을 기준선으로 세운다. 이미 선 기억은 덮지 않는다 — 아직 알리지 않은 변화가 지워진다.
+        void seed_text(const ui_element_id& focused);
         // 이벤트 창구를 mock으로 바꾼다 (test 전용 — 기본은 `UiaRaise*`다).
         // sink는 이 provider보다 오래 살아야 한다.
         void set_event_sink_for_test(uia_event_sink& sink) noexcept;
@@ -250,6 +268,24 @@ namespace luil::win32 {
         [[nodiscard]] ui_element_id embedding_element(HWND window) const;
 
     private:
+        // 지금 글 칸의 글과 자리다. 글은 tree의 것을 가리킨다.
+        struct seen_text
+        {
+            std::u8string_view text {};
+            std::size_t caret { 0 };
+            std::size_t anchor { 0 };
+        };
+        // 마지막으로 본 글 칸이다. 글은 tree보다 오래 쥐므로 사본이다.
+        struct observed_text
+        {
+            ui_element_id id {};
+            std::u8string text {};
+            std::size_t caret { 0 };
+            std::size_t anchor { 0 };
+        };
+        [[nodiscard]] std::optional<seen_text> observe_text(const ui_element_id& focused) const;
+
+        std::optional<observed_text> observed_text_ {};
         uia_surface_host* host_ { nullptr };
         // 이벤트가 나가는 창구다. 기본은 `UiaRaise*`를 부르는 공용 sink 하나다.
         uia_event_sink* events_ { nullptr };
