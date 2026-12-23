@@ -172,8 +172,8 @@ namespace luil::net {
         cannot_connect,
         // 답을 받는 중에 연결이 끊겼다 (몸이 잘렸다).
         connection_lost,
-        // TLS가 성립하지 않았다 (인증서·프로토콜·https에서 http로 내려가는 재지정).
-        // `message`에 자세한 이유가 있다.
+        // TLS가 성립하지 않았다 (인증서·프로토콜). `message`에 자세한 이유가 있다.
+        // https에서 http로 내려가는 재지정은 오류가 아니라 그 3xx가 답이다 (`http_redirect_policy::follow`).
         secure_failure,
         // 구간 상한이나 `total_timeout`을 넘겼다.
         timed_out,
