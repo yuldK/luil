@@ -5,6 +5,8 @@
 #include "luil/ui/font_scale.h"
 #include "ui/font_synthesis.h"
 #include "ui/line_fold.h"
+#include "ui/text_layout_internal.h"
+#include "ui/text_layout_skia.h"
 
 #include "include/core/SkFont.h"
 #include "include/core/SkPaint.h"
@@ -12,9 +14,11 @@
 
 #include <algorithm>
 #include <cmath>
+#include <optional>
 #include <span>
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace luil {
     namespace {
@@ -31,31 +35,19 @@ namespace luil {
             return (color >> 24U) != 0U;
         }
 
-        // 굵기·앱 글꼴은 기본 측정기가 모르므로 그리기와 같은 글꼴을 지어 잰다.
-        //  - face는 한 번만 고른다. 측정기는 줄을 바꾸는 동안 여러 번 불린다.
-        [[nodiscard]] text_measurer typeface_measurer(sk_sp<SkTypeface> typeface, const font_style style)
+        // 배치가 잴 글꼴이다. 그리기가 `make_text_font`로 짓는 글꼴과 같다.
+        //  - 문맥에 측정기를 넣었으면(test·앱 측정기) 앱 글꼴이 아닌 한 그것으로 재므로 글꼴이 없다.
+        [[nodiscard]] std::optional<SkFont> layout_font(const measure_context& context, const text_font& font, const float pixel_size)
         {
-            SkFont styled { std::move(typeface) };
-            apply_font_style(styled, style);
-            return [styled](const std::u8string_view text, const float size) {
-                SkFont font { styled };
-                font.setSize(size);
-                return measure_text(text, font);
-            };
-        }
-
-        // 배치가 쓸 측정기다. 그리기가 `make_text_font`로 짓는 글꼴과 같은 글꼴로 잰다.
-        //  - 문맥에 측정기를 넣었으면(test·앱 측정기) 앱 글꼴이 아닌 한 그것이다 — 지금까지 label이 재던 길이다.
-        [[nodiscard]] text_measurer layout_measurer(const measure_context& context, const text_font& font)
-        {
-            if (font.typeface != nullptr)
-                return typeface_measurer(font.typeface, font.style());
-            if (context.measurer != nullptr)
-                return *context.measurer;
-            const bool code { font.face == text_layout_face::code };
-            if (font.style() != font_style {})
-                return typeface_measurer(code ? configured_code_typeface() : configured_ui_typeface(), font.style());
-            return code ? default_code_text_measurer() : default_text_measurer();
+            if (font.typeface == nullptr && context.measurer != nullptr)
+                return std::nullopt;
+            sk_sp<SkTypeface> typeface { font.typeface };
+            if (typeface == nullptr)
+                typeface = font.face == text_layout_face::code ? configured_code_typeface() : configured_ui_typeface();
+            SkFont result { std::move(typeface), pixel_size };
+            if (font.typeface != nullptr || font.style() != font_style {})
+                apply_font_style(result, font.style());
+            return result;
         }
 
         // 그릴 글꼴 그대로 크기만 바꿔 잰다.
@@ -70,8 +62,10 @@ namespace luil {
 
         // `width`·`line_height`와 같은 단위(물리 픽셀)로 줄을 바꾼다. 폭은 그 단위 그대로 돌려준다.
         //  - 정책은 부르는 쪽이 푼 값이다. 스타일의 칸이 비었을 때 측정은 측정 문맥의 스타일, 그리기는 그리기 문맥의 정책이다.
+        //  - `font`가 있으면 `measure`가 그 글꼴로 재는 것과 같다. 셰이핑을 켠 구성은 그 글꼴로 문단을 한 번 shape해 접는다.
+        //    결과가 배치 cache의 한 항목이라 같은 글을 되풀이해 접지 않고, 앞부분마다 배치를 지어 다른 글을 밀어내지 않는다.
         [[nodiscard]] text_block_layout wrap_lines(const std::u8string_view text, const text_block_style& style, const text::line_break_policy policy, const float width, const float pixel_size
-            , const float line_height, const text_measurer& measure)
+            , const float line_height, const std::optional<SkFont>& font, const text_measurer& measure)
         {
             text_block_layout result {};
             // 여러 줄 칸과 같은 배치다 — UAX #14의 후보에서 바꾸고, 후보가 없는 긴 낱말은 글자소 경계에서 바꾼다.
@@ -83,8 +77,14 @@ namespace luil {
                 .line_height = line_height,
                 .line_break = policy,
             };
-            const text_layout layout { make_text_layout(std::move(request), measure) };
-            const std::span<const text_layout_line> lines { layout.lines() };
+            text_layout shaped {};
+            if (ui_text_shaping_enabled() && font.has_value())
+                shaped = make_font_text_layout(request, *font);
+            // 글자가 하나도 없는 글꼴은 배치가 폭을 답하지 못한다. 측정기로 돌아간다.
+            std::vector<text_layout_line> measured {};
+            if (shaped.backend() == text_layout_backend::unavailable)
+                measured = measure_text_lines(std::move(request), measure);
+            const std::span<const text_layout_line> lines { measured.empty() ? shaped.lines() : std::span<const text_layout_line> { measured } };
             const std::size_t shown { style.max_lines > 0 ? std::min(style.max_lines, lines.size()) : lines.size() };
             for (std::size_t index { 0 }; index < shown; ++index)
             {
@@ -263,8 +263,9 @@ namespace luil {
         const float width { std::max(1.0f, available_width) };
         const float pixel_size { scaled_font_size(style.font.size, scale) };
         const float line_height { text_block_line_height(style) };
-        const text_measurer measure { layout_measurer(context, style.font) };
-        text_block_layout result { style.wrap ? wrap_lines(text, style, context.line_break_for(style.line_break), width * scale, pixel_size, line_height * scale, measure) : single_line(text, width * scale, pixel_size, measure) };
+        const std::optional<SkFont> font { layout_font(context, style.font, pixel_size) };
+        const text_measurer measure { font.has_value() ? font_measurer(*font) : *context.measurer };
+        text_block_layout result { style.wrap ? wrap_lines(text, style, context.line_break_for(style.line_break), width * scale, pixel_size, line_height * scale, font, measure) : single_line(text, width * scale, pixel_size, measure) };
         // 줄였으면 받은 폭 그대로다 — 나눗셈 잔차로 받은 폭과 어긋나지 않게 한다.
         result.width = result.truncated && std::isfinite(width) ? width : result.width / scale;
         result.height = static_cast<float>(result.lines.size()) * line_height;
@@ -281,7 +282,7 @@ namespace luil {
         {
             const float scale { positive_scale(context.scale) };
             // 배치한 줄이 없어 그리기에서 접는 유일한 길이다. 칸이 비면 그리기 문맥의 정책이다.
-            layout = wrap_lines(text, style, style.line_break.value_or(context.wrap_policy), std::max(1.0f, box.width), font.getSize(), text_block_line_height(style) * scale, font_measurer(font));
+            layout = wrap_lines(text, style, style.line_break.value_or(context.wrap_policy), std::max(1.0f, box.width), font.getSize(), text_block_line_height(style) * scale, font, font_measurer(font));
         }
         else
         {

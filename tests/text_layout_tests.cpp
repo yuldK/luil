@@ -1,6 +1,7 @@
 #include "luil/ui/text_layout.h"
 
 #include "luil/text/grapheme.h"
+#include "ui/line_fold.h"
 #include "ui/text_layout_internal.h"
 
 #include <catch2/catch_test_macros.hpp>
@@ -8,6 +9,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <limits>
 #include <string>
 #include <thread>
 #include <vector>
@@ -253,6 +255,99 @@ TEST_CASE("Right to left paragraphs fold by logical advance and hang their trail
     CHECK(rows_of(u8"אבג דהו זחט", 30.0f) == std::vector<std::u8string> { u8"אבג ", u8"דהו ", u8"זחט" });
     CHECK(rows_of(u8"אבגדהוזחט", 40.0f) == std::vector<std::u8string> { u8"אבגד", u8"הוזח", u8"ט" });
     CHECK(rows_of(u8"ab אבג דהו cd זחט", 60.0f) == std::vector<std::u8string> { u8"ab אבג ", u8"דהו cd ", u8"זחט" });
+}
+
+TEST_CASE("Measured wrapping keeps the prefix scan result while its work grows with the length", "[ui][text-layout][line-break]")
+{
+    // 줄마다 처음부터 글자소를 하나씩 더해 가며 재는 가장 단순한 접기다.
+    struct row
+    {
+        std::size_t begin { 0 };
+        std::size_t end { 0 };
+        float width { 0.0f };
+        [[nodiscard]] bool operator==(const row&) const = default;
+    };
+    // 글자마다 폭이 다르고 앞부분의 폭이 더해진다.
+    const auto varied = [](const std::u8string_view text, float) {
+        float width { 0.0f };
+        for (const char8_t unit : text)
+            width += (unit & 0xC0u) == 0x80u ? 0.0f : static_cast<float>(3 + unit % 7);
+        return width;
+    };
+    const auto scan = [&](const std::u8string_view text, const float width, const luil::text::line_break_policy policy) {
+        std::vector<row> rows {};
+        const auto boundaries { luil::text::grapheme_boundaries(text) };
+        const auto opportunities { luil::text::line_break_opportunities(text, policy) };
+        for (std::size_t first { 0 }; first + 1 < boundaries.size();)
+        {
+            const auto start { boundaries[first] };
+            const auto measured = [&](const std::size_t end) { return varied(text.substr(start, end - start), 0.0f); };
+            std::size_t fit { first + 1 };
+            while (fit + 1 < boundaries.size() && measured(boundaries[fit + 1]) <= width)
+                ++fit;
+            const auto fold { luil::choose_line_fold(text, boundaries, opportunities, start, boundaries[fit]) };
+            rows.push_back({ start, fold.cut, measured(fold.visible) });
+            first = static_cast<std::size_t>(std::lower_bound(boundaries.begin(), boundaries.end(), fold.cut) - boundaries.begin());
+        }
+        return rows;
+    };
+    for (const auto policy : { luil::text::line_break_policy::hangul_words, luil::text::line_break_policy::unicode })
+        for (const std::u8string& text : {
+                 std::u8string { u8"alpha-beta gamma/delta 東京「大阪」です。そして名古屋。 epsilon   zeta" },
+                 std::u8string { u8"설정을 저장했습니다 그리고 다시 열었습니다 가나다라마바사아자차카타파하" },
+                 std::u8string { u8"ab \u0301cdef ghij  \u0301k aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa   " },
+                 std::u8string { u8"w" },
+             })
+            for (const float width : { 4.0f, 20.0f, 45.0f, 90.0f, 1000.0f })
+            {
+                CAPTURE(static_cast<int>(policy), width);
+                const luil::text_layout_request request { .text = text, .width = width, .wrap = true, .line_height = 10.0f, .line_break = policy };
+                const auto expected { scan(text, width, policy) };
+                const auto rows_of = [](const auto& lines) {
+                    std::vector<row> rows {};
+                    for (const auto& line : lines)
+                        rows.push_back({ line.begin, line.end, line.width });
+                    return rows;
+                };
+                const auto layout { luil::make_text_layout(request, varied) };
+                CHECK(rows_of(layout.lines()) == expected);
+                // caret은 그 줄 처음부터의 폭이다.
+                for (const auto& line : layout.lines())
+                    for (const auto& stop : layout.caret_stops().subspan(line.stop_begin, line.stop_count))
+                        CHECK(stop.x == varied(layout.text().substr(line.begin, stop.offset - line.begin), 0.0f));
+                CHECK(rows_of(luil::measure_text_lines(request, varied)) == expected);
+            }
+
+    // 잰 byte 수로 일의 양을 센다. 글이 네 배면 일도 네 배 남짓이다.
+    std::size_t measured { 0 };
+    const luil::text_measurer counting { [&](const std::u8string_view text, const float size) {
+        measured += text.size();
+        return varied(text, size);
+    }
+    };
+    const auto text_of = [](const std::size_t words) {
+        std::u8string text {};
+        for (std::size_t index { 0 }; index < words; ++index)
+            text += u8"alpha beta ";
+        return text;
+    };
+    const auto work = [&](const std::size_t words, const bool carets, const float width) {
+        const luil::text_layout_request request { .text = text_of(words), .width = width, .wrap = true, .line_height = 10.0f };
+        measured = 0;
+        if (carets)
+            static_cast<void>(luil::make_text_layout(request, counting));
+        else
+            static_cast<void>(luil::measure_text_lines(request, counting));
+        return measured;
+    };
+    for (const bool carets : { true, false })
+    {
+        const auto small { work(100, carets, 200.0f) };
+        CHECK(small > 0);
+        CHECK(work(400, carets, 200.0f) < small * 5);
+    }
+    // 폭 제한 없이 물으면 줄의 폭만 잰다.
+    CHECK(work(400, false, std::numeric_limits<float>::infinity()) <= text_of(400).size() * 2);
 }
 
 TEST_CASE("Synthetic ligature clusters divide carets without measuring prefixes", "[ui][text-layout][ligature]")

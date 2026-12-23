@@ -2,6 +2,7 @@
 
 #include "host/font_registry.h"
 #include "luil/ui/draw_primitives.h"
+#include "luil/ui/text_layout.h"
 
 #include "include/core/SkBitmap.h"
 #include "include/core/SkCanvas.h"
@@ -15,7 +16,9 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <limits>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <utility>
 
@@ -221,4 +224,61 @@ TEST_CASE("A wrapped line aligns without the space that hangs at its end", "[ui]
         if (align == luil::text_align::end)
             REQUIRE(static_cast<float>(first->second) >= box.x + box.width - space * 0.5f - 2.0f);
     }
+}
+
+TEST_CASE("A long wrapped text block shapes its paragraph once and leaves the layout cache to others", "[ui][text-block][native][cache]")
+{
+    if (luil::ui_text_shaping_enabled() == false)
+        SKIP("Text shaping is disabled");
+
+    std::u8string text {};
+    for (int index { 0 }; index < 60; ++index)
+        text += u8"alpha beta 설정을 저장했습니다 ";
+    const luil::text_block_style style { .font = { .size = 14.0f }, .vertical = luil::text_vertical_align::top, .wrap = true, .max_lines = 2 };
+    luil::clear_text_layout_cache();
+    const auto measured { luil::measure_text_block(luil::measure_context {}, text, style, 200.0f) };
+    REQUIRE(measured.lines.size() == 2u);
+    REQUIRE(measured.truncated);
+    // 앞부분마다 배치를 지으면 항목 상한을 넘겨 다른 글의 배치를 밀어낸다.
+    REQUIRE(luil::text_layout_cache_usage().entries == 1u);
+    REQUIRE(luil::text_layout_cache_usage().misses == 1u);
+    static_cast<void>(luil::measure_text_block(luil::measure_context {}, text, style, 200.0f));
+    REQUIRE(luil::text_layout_cache_usage().misses == 1u);
+
+    // 배치한 줄 없이 되풀이해 그려도 다시 접지 않는다.
+    text_canvas surface {};
+    auto context { surface.context() };
+    const luil::rect_f box { 10.0f, 10.0f, 200.0f, 100.0f };
+    static_cast<void>(luil::draw_text_block(context, text, box, style, luil::solid_paint(SK_ColorBLACK)));
+    const auto drawn { luil::text_layout_cache_usage().misses };
+    static_cast<void>(luil::draw_text_block(context, text, box, style, luil::solid_paint(SK_ColorBLACK)));
+    REQUIRE(luil::text_layout_cache_usage().misses == drawn);
+}
+
+TEST_CASE("A shaped text block wraps like the measured one", "[ui][text-block][native][line-break]")
+{
+    const luil::measure_context shaped {};
+    const luil::measure_context measured { .measurer = &luil::default_text_measurer() };
+    for (const std::u8string_view text : {
+             std::u8string_view { u8"alpha-beta gamma/delta 東京「大阪」です。 office   AVAVAV To We" },
+             std::u8string_view { u8"설정을 저장했습니다\n그리고 다시 열었습니다\r\n\r\n가나다라마바사아자차카타파하" },
+             std::u8string_view { u8"https://example.com/luil/docs/line-break-design.md?query=1,234.5&x=100" },
+         })
+        for (const std::size_t max_lines : { std::size_t { 0 }, std::size_t { 2 } })
+            for (const float width : { 40.0f, 90.0f, 170.0f, 5000.0f, std::numeric_limits<float>::infinity() })
+            {
+                CAPTURE(max_lines, width);
+                const luil::text_block_style style { .font = { .size = 14.0f }, .wrap = true, .max_lines = max_lines };
+                const auto left { luil::measure_text_block(shaped, text, style, width) };
+                const auto right { luil::measure_text_block(measured, text, style, width) };
+                REQUIRE(left.lines.size() == right.lines.size());
+                for (std::size_t index { 0 }; index < left.lines.size(); ++index)
+                {
+                    CHECK(left.lines[index].begin == right.lines[index].begin);
+                    CHECK(left.lines[index].end == right.lines[index].end);
+                }
+                CHECK(left.truncated == right.truncated);
+                CHECK(left.height == right.height);
+                CHECK(left.width == Catch::Approx(right.width));
+            }
 }

@@ -125,7 +125,11 @@ namespace luil {
     };
 
     [[nodiscard]] text_layout make_text_layout(text_layout_request request);
-    // 주입한 측정기의 기하만 만든다. native glyph payload·전역 cache를 섞지 않는다.
+    // 주입한 측정기의 기하만 만든다. native glyph payload를 만들지 않고 결과를 전역 cache에 넣지 않는다.
+    //  - 줄마다 글자소 경계까지의 폭을 잰다. 접는 요청은 줄 처음부터의 폭만 재므로 잰 양이 문단 길이에 비례하고, 접지 않는
+    //    긴 줄은 그 줄 길이의 제곱에 비례한다.
+    //  - 기본 측정기(`default_text_measurer`)는 셰이핑을 켜면 잴 때마다 native 배치를 전역 cache에 넣는다. 기본 글꼴로 재는
+    //    글은 측정기 없는 overload가 문단을 한 번만 shape한다.
     [[nodiscard]] text_layout make_text_layout(text_layout_request request, const text_measurer& measurer);
     [[nodiscard]] bool ui_text_shaping_enabled() noexcept;
     // 글꼴·언어·fallback·품질 변경을 다음 배치에 반영한다. 발행된 값은 바꾸지 않는다.

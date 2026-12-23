@@ -90,7 +90,7 @@ struct text_area_config { /* ... */ std::optional<text::line_break_policy> line_
 - 깨진 UTF-8은 byte 하나를 U+FFFD(CB) 하나로 본다. 자리는 글의 범위를 벗어나지 않는다.
 
 **접기**
-1. 줄 처음에서 폭에 드는 가장 먼 글자소 경계(`fit`)를 찾는다. native 배치는 문단을 한 번 shape한 cluster의 폭을 원문 순서로 더해 찾는다. RTL의 caret x는 원문 순서로 줄어들어 그 차를 폭으로 쓸 수 없다.
+1. 줄 처음에서 폭에 드는 가장 먼 글자소 경계(`fit`)를 찾는다. native 배치는 문단을 한 번 shape한 cluster의 폭을 원문 순서로 더해 찾는다. RTL의 caret x는 원문 순서로 줄어들어 그 차를 폭으로 쓸 수 없다. 측정기 길은 줄 처음부터의 폭을 재며 찾는다(결정 4).
 2. `fit`에서 매달리는 공백(`line_break_hangs`)을 글자소 단위로 건넌다. 건넌 자리가 후보이거나 문단 끝이면 거기서 자른다. 지금 "넘치는 자리가 공백이면 이어진 공백을 윗줄에 매단다"와 같다.
 3. 아니면 줄 처음 뒤, `fit` 이하의 마지막 후보에서 자른다.
 4. 그런 후보가 없으면 `fit`에서 자른다(비상 분할). URL·긴 숫자·칸보다 긴 한국어 어절이 이 길이다. 한 글자소도 들지 않으면 한 글자소는 둔다.
@@ -125,7 +125,7 @@ struct text_area_config { /* ... */ std::optional<text::line_break_policy> line_
 
 **3. 정책의 자리.** `text_layout_request` 필드와 네 컨트롤 config의 같은 칸이다. 배치가 정책을 알아 cache key가 맞고 컨트롤마다 고를 수 있다. 프로세스 단일 값으로 두면 바꿀 때 모든 배치 cache를 비워야 하고 한 창 안에서 섞을 수 없다. config의 칸이 비면 앱 스타일의 `text.wrap_policy`를 따른다([줄 나눔 정책 스타일 키](wrap-policy-key-design.md)).
 
-**4. 두 접기의 통합.** 자리 고르기만 `line_fold`로 모으고 `fit` 찾기는 각자 둔다. `make_text_layout(request, measurer)`는 글자소마다 문단 처음부터의 앞부분을 재서 문단 길이의 제곱에 비례하므로, `wrap_paragraph`의 걸음 늘리기와 이분 탐색([자동 줄 넘김](text-area-wrap-design.md))을 대신하지 못한다. 두 길의 측정이 다르면(측정기의 앞부분 차이와 부분 문자열 폭) 드물게 다른 `fit`이 나온다.
+**4. 두 접기의 통합.** 자리 고르기만 `line_fold`로 모으고 `fit` 찾기는 각자 둔다. `make_text_layout(request, measurer)`도 `wrap_paragraph`처럼 줄 처음부터 걸음을 늘리고 이분 탐색해([자동 줄 넘김](text-area-wrap-design.md)) 잰 양이 문단 길이에 비례하지만, 줄마다 글자소의 caret 자리까지 잰다. 접은 자리만 쓰는 `wrap_paragraph`는 그 몫을 재지 않는다. native 배치는 문단 전체를 shape한 폭으로 찾으므로, 줄 경계에서 글자 모양이나 커닝이 바뀌면 드물게 측정기 길과 다른 `fit`이 나온다.
 
 **5. 문단 안의 BK·NL.** 바꿀 수 있는 후보로만 쓴다. 문단 모델(CR·LF)이 그대로라 `text_edit`·한 줄 도우미·구문 강조의 줄 규칙과 어긋나지 않는다. U+2028을 줄 바꿈으로 쓰는 글은 줄이 강제로 바뀌지 않는다.
 
@@ -145,7 +145,7 @@ struct text_area_config { /* ... */ std::optional<text::line_break_policy> line_
 ## 확인
 
 - `tests/line_break_tests.cpp`(`luil_core_tests`): 하이픈·슬래시·닫는 부호·NBSP·숫자·이모지·결합 부호의 대표 사례, 두 정책의 차이, 반드시 바꾸는 자리, ASCII 빠른 길이 해독 길과 같은지, `line_break_hangs`, 깨진 UTF-8. 환경 변수 `LUIL_UCD_DIRECTORY`가 가리키는 UCD의 `auxiliary/LineBreakTest.txt`를 `unicode` 정책으로 모두 돌린다. 판이 16.0.0이 아니면 실패하고, 변수가 없으면 건너뛴다(`SKIP`). 원본은 저장소에 넣지 않는다.
-- `tests/label_wrap_tests.cpp`·`tests/text_layout_tests.cpp`(`luil_core_tests`, 고정 폭 측정기): 공백 우선, 하이픈·슬래시 뒤, 닫는 부호 앞 금지, 어절 보존과 `unicode`의 음절 접기, 비상 분할, 전각 공백이 줄 폭에서 빠지는지, 자른 자리가 글자소 경계인지, RTL 구간의 접기.
+- `tests/label_wrap_tests.cpp`·`tests/text_layout_tests.cpp`(`luil_core_tests`, 고정 폭 측정기): 공백 우선, 하이픈·슬래시 뒤, 닫는 부호 앞 금지, 어절 보존과 `unicode`의 음절 접기, 비상 분할, 전각 공백이 줄 폭에서 빠지는지, 자른 자리가 글자소 경계인지, RTL 구간의 접기, 측정기 길의 줄이 한 글자소씩 재는 접기와 같고 잰 양이 길이에 비례하는지.
 - `tests/text_area_element_tests.cpp`(`luil_core_tests`): 측정기 길의 `lines()`가 `make_text_layout(request, measurer)`의 줄과 같은지, 정책을 바꾸면 `text_area_wrap_cache`가 비워지는지.
 - `tests/text_layout_native_tests.cpp`(`luil_tests`, Windows 실제 글꼴): 정책만 다른 두 요청이 cache에서 갈리는지, 접지 않는 요청은 한 항목인지, 접은 자리가 후보이거나 비상 분할 자리인지, RTL·혼합 문단의 줄이 칸 폭 안에서 후보에 접히는지.
 - 생성기는 판이 다른 UCD를 받으면 멈춘다.
