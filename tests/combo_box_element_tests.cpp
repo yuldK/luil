@@ -1,6 +1,7 @@
 #include "luil/ui/combo_box_element.h"
 #include "luil/ui/ui_interaction.h"
 #include "luil/ui/ui_tree.h"
+#include "luil/ui/virtual_list_element.h"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -259,6 +260,54 @@ TEST_CASE("Combo keeps previous candidates for Enter while suggestions load", "[
     REQUIRE(swallowed.has_value());
     REQUIRE(swallowed->empty());
     REQUIRE(invalid == false);
+}
+
+TEST_CASE("The suggestion popup is as tall as its rows and says when there are none", "[ui][combo]")
+{
+    const auto suggestions = [](const std::size_t count) {
+        std::vector<luil::combo_suggestion> items {};
+        for (std::size_t index { 0 }; index < count; ++index)
+            items.push_back({ std::u8string(index + 1u, u8'a'), std::u8string(index + 1u, u8'a') });
+        return std::make_shared<const std::vector<luil::combo_suggestion>>(std::move(items));
+    };
+    const auto popup_of = [](const luil::combo_box_config& config) {
+        luil::combo_box_element combo { { luil::application_element_kind(0), u8"repo" }, {}, config };
+        combo.arrange({ { 0.0f, 0.0f, 200.0f, 24.0f }, 1.0f });
+        return combo.suggestion_popup();
+    };
+    const luil::ui_element_id empty_row { luil::virtual_list_row_id(u8"repo:suggestions", u8"repo:suggestions:empty") };
+
+    luil::combo_box_config config {};
+    config.open = true;
+    config.popup_height = 100.0f;
+    config.suggestions.items = suggestions(1);
+    REQUIRE(popup_of(config).height == 24.0f);
+    config.suggestions.items = suggestions(3);
+    REQUIRE(popup_of(config).height == 72.0f);
+    // 상한을 넘는 후보는 흘린다.
+    config.suggestions.items = suggestions(10);
+    REQUIRE(popup_of(config).height == 100.0f);
+
+    // 다 받았는데 없고 알릴 글도 없으면 popup이 서지 않는다.
+    config.suggestions.items = suggestions(0);
+    REQUIRE(popup_of(config).height == 0.0f);
+    REQUIRE(popup_of(config).tree == nullptr);
+
+    config.empty_label = u8"결과 없음";
+    const luil::ui_popup none { popup_of(config) };
+    REQUIRE(none.height == 24.0f);
+    REQUIRE(none.tree != nullptr);
+    const luil::ui_element* const row { none.tree->find(empty_row) };
+    REQUIRE(row != nullptr);
+    REQUIRE(row->enabled() == false);
+    REQUIRE(row->accessibility().name == u8"결과 없음");
+
+    // 받는 중에는 진행 표시만 서고 없다고 말하지 않는다.
+    config.suggestions.loading = true;
+    const luil::ui_popup loading { popup_of(config) };
+    REQUIRE(loading.height == 24.0f);
+    REQUIRE(loading.tree != nullptr);
+    REQUIRE(loading.tree->find(empty_row) == nullptr);
 }
 
 TEST_CASE("The loading indicator of the suggestions is named in the default language unless the app names it", "[ui][combo][default-text]")
