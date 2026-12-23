@@ -329,6 +329,64 @@ TEST_CASE("macOS accessibility actions become the same commands as UI Automation
     }
 }
 
+TEST_CASE("VoiceOver on iOS reads mixed and disclosure states as value text")
+{
+    const luil::macos::ax_state_words words { u8"mixed", u8"expanded", u8"collapsed" };
+
+    SECTION("an element without those states keeps its value")
+    {
+        access_info combo { info_of(access_role::button) };
+        REQUIRE(luil::macos::ax_spoken_value(u8"Seoul", combo, words) == u8"Seoul");
+        REQUIRE(luil::macos::ax_spoken_value({}, combo, words).empty());
+        // 켜짐과 꺼짐은 trait가 말한다. 일부만 덧붙인다.
+        combo.checked = true;
+        REQUIRE(luil::macos::ax_spoken_value({}, combo, words).empty());
+        combo.checked = false;
+        REQUIRE(luil::macos::ax_spoken_value({}, combo, words).empty());
+    }
+
+    SECTION("a mixed check is told apart from an unchecked one")
+    {
+        access_info check { info_of(access_role::check_box) };
+        check.checked = false;
+        check.mixed = true;
+        REQUIRE(luil::macos::ax_spoken_value({}, check, words) == u8"mixed");
+        // `checked`가 없는 요소의 `mixed`는 뜻이 없다.
+        check.checked.reset();
+        REQUIRE(luil::macos::ax_spoken_value({}, check, words).empty());
+    }
+
+    SECTION("the disclosure state follows the value")
+    {
+        access_info combo { info_of(access_role::combo_box) };
+        combo.expanded = false;
+        REQUIRE(luil::macos::ax_spoken_value(u8"Seoul", combo, words) == u8"Seoul, collapsed");
+        combo.expanded = true;
+        REQUIRE(luil::macos::ax_spoken_value({}, combo, words) == u8"expanded");
+    }
+
+    SECTION("rows offer the opposite disclosure as a separate action")
+    {
+        for (const access_role role : { access_role::list_item, access_role::tree_item, access_role::data_item })
+        {
+            CAPTURE(static_cast<int>(role));
+            access_info row { info_of(role) };
+            REQUIRE_FALSE(luil::macos::ax_row_disclosure(row).has_value());
+            row.selected = true;
+            row.expanded = false;
+            REQUIRE(luil::macos::ax_row_disclosure(row) == true);
+            row.expanded = true;
+            REQUIRE(luil::macos::ax_row_disclosure(row) == false);
+            row.enabled = false;
+            REQUIRE_FALSE(luil::macos::ax_row_disclosure(row).has_value());
+        }
+        // 행이 아닌 것의 펼침은 누름이 맡는다.
+        access_info combo { info_of(access_role::combo_box) };
+        combo.expanded = false;
+        REQUIRE_FALSE(luil::macos::ax_row_disclosure(combo).has_value());
+    }
+}
+
 TEST_CASE("macOS accessibility places tree rectangles in view points")
 {
     SECTION("the main tree divides physical pixels by the backing scale")

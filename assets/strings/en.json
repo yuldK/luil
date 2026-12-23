@@ -135,6 +135,11 @@
         "app_menu_window": "Window",
         "app_menu_minimize": "Minimize",
         "app_menu_zoom": "Zoom",
+        "accessibility_mixed": "Mixed",
+        "accessibility_expanded": "Expanded",
+        "accessibility_collapsed": "Collapsed",
+        "accessibility_expand": "Expand",
+        "accessibility_collapse": "Collapse",
         "system_accent_label": "System"
     }
 }

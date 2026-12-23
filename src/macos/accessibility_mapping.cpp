@@ -309,6 +309,30 @@ namespace luil::macos {
         return access_request { expand ? access_command::expand : access_command::collapse };
     }
 
+    std::optional<bool> ax_row_disclosure(const access_info& info) noexcept
+    {
+        if (ax_row_role(info.role) == false || info.expanded.has_value() == false || info.enabled == false)
+            return std::nullopt;
+        return info.expanded == false;
+    }
+
+    std::u8string ax_spoken_value(const std::u8string_view value, const access_info& info, const ax_state_words& words)
+    {
+        std::u8string text { value };
+        const auto append = [&text](const std::u8string_view word) {
+            if (word.empty())
+                return;
+            if (text.empty() == false)
+                text += u8", ";
+            text += word;
+        };
+        if (info.checked.has_value() && info.mixed)
+            append(words.mixed);
+        if (info.expanded.has_value())
+            append(info.expanded == true ? words.expanded : words.collapsed);
+        return text;
+    }
+
     std::optional<access_request> ax_selection_request(const access_info& info, const bool select, const bool multiple_selection) noexcept
     {
         if (info.selected.has_value() == false)
