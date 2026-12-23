@@ -53,6 +53,8 @@ const std::array routes {
 
 같은 `scroll_route` 형식은 `route_wheel()`에도 쓰인다. 휠과 reveal의 route 목록은 서로 달라도 된다. 예를 들어 탭 막대의 휠은 바깥 컨테이너를, focus reveal은 실제 탭 lane을 대상으로 할 수 있다.
 
+휠의 표는 포인터가 닿는 줄만 고른다. 좌표가 element를 덮어도 숨겼거나 비활성이거나 자르는 조상 밖이거나 위에 뜬 `hit_opaque`(modal scrim)에 가렸으면 그 줄을 건너뛴다. 좌표만 견주면 대화 상자 위에서 굴린 휠이 뒤의 목록을 흘리고, 표 없는 짝이나 `route_pan`의 표와 답이 갈린다. 표에 적은 element 안의 `hit_opaque`는 그 element를 막지 않는다. Reveal의 표는 좌표를 묻지 않는다. 가둠 밖으로는 초점이 가지 않는다.
+
 ## 표 없는 짝
 
 컨테이너가 `ui_element::set_scroll_source()`로 자기 스크롤 메시지를 들고 있으면 표가 필요 없다. `route_wheel(tree, x, y, delta)`와 `route_reveal(tree, focused)`는 표 대신 `ui_element::scroll()`에서 임자를 찾는다.

@@ -10,6 +10,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <memory>
 #include <optional>
@@ -649,6 +650,30 @@ TEST_CASE("A modal scrim swallows the wheel that would scroll the page behind it
     REQUIRE(scrim->hit_opaque());
     REQUIRE(luil::route_wheel(blocked, 100.0f, 100.0f, 48.0f).empty());
     REQUIRE(blocked.unarranged().empty());
+}
+
+TEST_CASE("The wheel table skips targets the pointer cannot reach", "[ui][scroll][interaction]")
+{
+    const auto to_page = [](const float delta) {
+        return luil::make_app_action(scroll_intent { u8"page", delta });
+    };
+    const auto page = [](const bool modal, const bool visible, const bool enabled) {
+        auto panel { std::make_unique<overlay_panel>(luil::ui_element_id { kind_overlay }) };
+        auto area { make_area(make_config(u8"notes", 10), 10) };
+        area->set_visible(visible);
+        area->set_enabled(enabled);
+        panel->add(std::move(area));
+        if (modal)
+            panel->add(std::make_unique<luil::modal_host_element>(luil::modal_host_config { .owner = u8"confirm" }));
+        return luil::make_arranged_tree(std::move(panel), { 0.0f, 0.0f, 200.0f, 300.0f }, 1.0f);
+    };
+    const std::array<luil::scroll_route, 1> routes { luil::scroll_route { { luil::ui_element_kind::scroll_area, u8"notes" }, to_page } };
+
+    const luil::ui_tree open { page(false, true, true) };
+    REQUIRE(single_message<scroll_intent>(luil::route_wheel(open, 100.0f, 100.0f, 48.0f, routes)) != nullptr);
+    REQUIRE(luil::route_wheel(page(true, true, true), 100.0f, 100.0f, 48.0f, routes).empty());
+    REQUIRE(luil::route_wheel(page(false, false, true), 100.0f, 100.0f, 48.0f, routes).empty());
+    REQUIRE(luil::route_wheel(page(false, true, false), 100.0f, 100.0f, 48.0f, routes).empty());
 }
 
 TEST_CASE("An opaque row inside a scroll area still lets the area take the wheel", "[ui][scroll][interaction]")
