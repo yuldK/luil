@@ -103,6 +103,8 @@ namespace luil {
 
         // 대상에 따로 준 접근 규칙이나 상속을 끊은 표시가 있으면 임시 파일에 옮긴다. 옮기지 못해도 저장은 한다.
         //  - 물려받은 규칙뿐이면 손대지 않는다. 같은 폴더의 임시 파일이 같은 규칙을 물려받는다.
+        //  - 내용을 쓰기 전에, 임시 파일을 아무와도 나누지 않는 핸들로 쥔 동안 부른다. 좁혀 둔 파일의 새 내용이
+        //    폴더의 규칙으로 읽히는 틈이 없다. 이미 연 핸들의 쓰기는 좁은 규칙에 막히지 않는다.
         void carry_access_rules(const wchar_t* const temporary, const wchar_t* const target) noexcept
         {
             ACL* rules { nullptr };
@@ -435,6 +437,7 @@ namespace luil {
             }
             if (file.valid() == false)
                 return failure(u8"Could not reserve a unique temporary file.");
+            carry_access_rules(temporary.name.c_str(), target->c_str());
             std::size_t written_total { 0 };
             while (written_total < contents.size())
             {
@@ -450,7 +453,6 @@ namespace luil {
                 return last_error(u8"Failed to flush the temporary file");
             carry_basic_information(file.get(), target->c_str());
         }
-        carry_access_rules(temporary.name.c_str(), target->c_str());
         if (const DWORD code { publish_file(temporary.name.c_str(), target->c_str(), operations) }; code != ERROR_SUCCESS)
             return failure(win32::make_hresult_error(u8"Failed to replace the file", HRESULT_FROM_WIN32(code)));
         temporary.owned = false;
