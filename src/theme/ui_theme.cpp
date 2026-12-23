@@ -144,6 +144,39 @@ namespace luil {
         // 하위 32비트가 색, 그 위 1비트가 "서 있음"이다.
         constexpr std::uint64_t system_accent_present_bit { std::uint64_t { 1 } << 32U };
         std::atomic<std::uint64_t> system_accent_key { 0 };
+
+        // --- 대비 ---
+
+        // `top`을 불투명한 `bottom`에 알파만큼 얹은 불투명 색이다.
+        [[nodiscard]] ui_color composite(const ui_color top, const ui_color bottom) noexcept
+        {
+            const std::uint32_t alpha { top >> 24U };
+            const auto mix = [top, bottom, alpha](const std::uint32_t shift) {
+                return static_cast<std::uint8_t>((((top >> shift) & 0xFFU) * alpha + ((bottom >> shift) & 0xFFU) * (255U - alpha) + 127U) / 255U);
+            };
+            return make_ui_color(mix(16U), mix(8U), mix(0U));
+        }
+
+        [[nodiscard]] float contrast_between(const ui_color first, const ui_color second) noexcept
+        {
+            const float a { relative_luminance(first) };
+            const float b { relative_luminance(second) };
+            return (std::max(a, b) + 0.05f) / (std::min(a, b) + 0.05f);
+        }
+
+        // 초점 테의 색이다. 강조색, hover, 강조 글자 차례로 세 바탕 모두와 3:1 이상인 첫 색이고, 없으면 마지막이다.
+        //  - 테마 이름으로 고르지 않는다. 합성은 자기가 어두운 쪽인지 모르고, 앱은 `dark`에 밝은 바탕을 둘 수 있다.
+        [[nodiscard]] ui_color focus_ring_for(const neutral_color_palette& neutral, const accent_color_set& accent) noexcept
+        {
+            const ui_color window { neutral.window_background };
+            const std::array backgrounds { window, composite(neutral.surface_background, window), composite(neutral.raised_background, window) };
+            for (const ui_color candidate : { accent.accent, accent.hover })
+            {
+                if (std::ranges::all_of(backgrounds, [candidate](const ui_color background) { return contrast_between(candidate, background) >= 3.0f; }))
+                    return candidate;
+            }
+            return accent.emphasis_foreground;
+        }
     }
 
     float relative_luminance(const ui_color color) noexcept
@@ -169,6 +202,9 @@ namespace luil {
 
     ui_color_palette compose_palette(const neutral_color_palette& neutral, const accent_color_set& accent, const accent_tones& tones) noexcept
     {
+        // 빠진 중립 색(0)은 여기서 물러선다. 생성기가 아니라 합성이 하므로 JSON과 손으로 채운 `ui_style`이 같은 규칙이다.
+        const ui_color success { neutral.success_accent != 0 ? neutral.success_accent : accent.accent };
+        const ui_color placeholder { neutral.placeholder_foreground != 0 ? neutral.placeholder_foreground : with_alpha(neutral.primary_foreground, 0.5f) };
         return ui_color_palette {
             .window_background = neutral.window_background,
             .surface_background = neutral.surface_background,
@@ -213,10 +249,10 @@ namespace luil {
             .thumb_background = neutral.thumb_background,
             .backdrop_background = neutral.backdrop_background,
             .caption = neutral.caption,
-            .document_added_background = with_alpha(accent.accent, 0.12f),
-            .document_removed_background = with_alpha(neutral.error_accent, 0.12f),
-            .document_changed_background = with_alpha(neutral.warning_accent, 0.12f),
-            .document_search_background = with_alpha(accent.soft, 0.35f),
+            .document_added_background = with_alpha(success, tones.document_change),
+            .document_removed_background = with_alpha(neutral.error_accent, tones.document_change),
+            .document_changed_background = with_alpha(neutral.warning_accent, tones.document_change),
+            .document_search_background = with_alpha(accent.soft, tones.document_search),
             .document_search_foreground = neutral.primary_foreground,
             // 구문 색
             .syntax_keyword = neutral.syntax_keyword,
@@ -225,6 +261,10 @@ namespace luil {
             .syntax_number = neutral.syntax_number,
             .syntax_type = neutral.syntax_type,
             .syntax_function = neutral.syntax_function,
+            .link_foreground = accent.emphasis_foreground,
+            .focus_ring = focus_ring_for(neutral, accent),
+            .placeholder_foreground = placeholder,
+            .success_accent = success,
         };
     }
 
@@ -305,6 +345,12 @@ namespace luil {
             .syntax_number = colors.window_foreground,
             .syntax_type = colors.window_foreground,
             .syntax_function = colors.window_foreground,
+            // 링크와 성공은 hotlight, 초점 테는 선택과 같은 highlight, 자리 표시 글은 GRAYTEXT다.
+            // `accent_emphasis_foreground`는 highlight 글자라 창 바탕에 그으면 보이지 않는다.
+            .link_foreground = colors.emphasis,
+            .focus_ring = colors.highlight_background,
+            .placeholder_foreground = colors.disabled_foreground,
+            .success_accent = colors.emphasis,
         };
     }
 

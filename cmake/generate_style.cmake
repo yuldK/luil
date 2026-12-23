@@ -109,6 +109,11 @@ set(neutral_optional_fields
     "syntaxNumber|syntax_number|primaryForeground"
     "syntaxType|syntax_type|primaryForeground"
     "syntaxFunction|syntax_function|primaryForeground")
+# 빠지면 적지 않는 중립 역할이다. 값은 struct의 0으로 남고 팔레트 합성이 물러설 색을 정한다 —
+# 손으로 채운 `ui_style`도 같은 규칙을 따른다. struct에서는 위의 뒤, `caption`의 앞에 이 순서로 선다.
+set(neutral_composed_fields
+    "placeholderForeground|placeholder_foreground"
+    "successAccent|success_accent")
 set(tone_fields
     "pressed|pressed"
     "softButton|soft_button"
@@ -120,6 +125,10 @@ set(tone_fields
     "dangerButton|danger_button"
     "dangerButtonHover|danger_button_hover"
     "dangerButtonPressed|danger_button_pressed")
+# 빠져도 되는 tone이다. 빠진 칸은 `accent_tones`의 기본값이다. struct에서는 `tone_fields`의 뒤에 이 순서로 선다.
+set(tone_optional_fields
+    "documentChange|document_change"
+    "documentSearch|document_search")
 set(metric_fields
     "bodyFontSize|body_font_size"
     "smallFontSize|small_font_size"
@@ -152,7 +161,8 @@ function(luil_style_neutral output_variable theme_key)
     luil_style_keys_of(neutral_keys "${neutral_fields}")
     list(APPEND neutral_keys "caption")
     luil_style_keys_of(optional_keys "${neutral_optional_fields}")
-    luil_style_expect_keys("${theme_json}" "${theme_key}" "${neutral_keys}" ${optional_keys})
+    luil_style_keys_of(composed_keys "${neutral_composed_fields}")
+    luil_style_expect_keys("${theme_json}" "${theme_key}" "${neutral_keys}" ${optional_keys} ${composed_keys})
 
     set(text "        .${theme_key} = {\n")
     foreach(pair IN LISTS neutral_fields)
@@ -174,6 +184,15 @@ function(luil_style_neutral output_variable theme_key)
         luil_style_color(color "${theme_key}.${key}" "${color_text}")
         string(APPEND text "            .${field} = ${color},\n")
     endforeach()
+    foreach(pair IN LISTS neutral_composed_fields)
+        luil_style_split_pair("${pair}" key field)
+        string(JSON color_text ERROR_VARIABLE absent GET "${theme_json}" "${key}")
+        if(absent)
+            continue()
+        endif()
+        luil_style_color(color "${theme_key}.${key}" "${color_text}")
+        string(APPEND text "            .${field} = ${color},\n")
+    endforeach()
 
     string(JSON caption_json GET "${theme_json}" "caption")
     luil_style_keys_of(caption_keys "${caption_fields}")
@@ -190,19 +209,25 @@ function(luil_style_neutral output_variable theme_key)
 endfunction()
 
 # 숫자 객체(tones·metrics)를 지정 초기화로 적는다.
-#  - 여섯째 인자부터는 숫자가 아닌, 빠져도 되는 칸이다 (metrics의 `fontWeights`). 낯선 키 검사만 통과시키고 따로 적는다.
-function(luil_style_numbers output_variable object_key field_pairs minimum maximum)
+#  - `optional_pairs`는 빠져도 되는 숫자 칸이다. 있으면 `field_pairs` 뒤에 적고, 없으면 struct의 기본값이다.
+#  - 일곱째 인자부터는 숫자가 아닌, 빠져도 되는 칸이다 (metrics의 `fontWeights`). 낯선 키 검사만 통과시키고 따로 적는다.
+function(luil_style_numbers output_variable object_key field_pairs optional_pairs minimum maximum)
     string(JSON object_json ERROR_VARIABLE object_error GET "${style_json}" "${object_key}")
     if(object_error)
         message(FATAL_ERROR "The style file has no ${object_key} object: ${object_error}")
     endif()
     luil_style_keys_of(keys "${field_pairs}")
-    luil_style_expect_keys("${object_json}" "${object_key}" "${keys}" ${ARGN})
+    luil_style_keys_of(optional_keys "${optional_pairs}")
+    luil_style_expect_keys("${object_json}" "${object_key}" "${keys}" ${optional_keys} ${ARGN})
     set(text "        .${object_key} = {\n")
-    foreach(pair IN LISTS field_pairs)
+    foreach(pair IN LISTS field_pairs optional_pairs)
         luil_style_split_pair("${pair}" key field)
         # GET은 문자열 "0.5"와 숫자 0.5를 같은 글로 돌려주므로 형을 따로 본다.
-        string(JSON number_type TYPE "${object_json}" "${key}")
+        string(JSON number_type ERROR_VARIABLE absent TYPE "${object_json}" "${key}")
+        if(absent)
+            # 필수 칸은 위의 키 검사가 이미 지켰다. 여기서 없는 것은 선택 칸뿐이다.
+            continue()
+        endif()
         if(NOT number_type STREQUAL "NUMBER")
             message(FATAL_ERROR "Expected a number at ${object_key}.${key}, got ${number_type}")
         endif()
@@ -325,8 +350,8 @@ luil_style_expect_keys("${style_json}" "root" "${root_keys}")
 luil_style_neutral(dark_text "dark")
 luil_style_neutral(light_text "light")
 # tone은 알파라 0~1이고, 치수는 논리 픽셀이라 위가 열려 있다 (상한은 실수 방지용이다).
-luil_style_numbers(tones_text "tones" "${tone_fields}" 0 1)
-luil_style_numbers(metrics_text "metrics" "${metric_fields}" 0 1000 "fontWeights")
+luil_style_numbers(tones_text "tones" "${tone_fields}" "${tone_optional_fields}" 0 1)
+luil_style_numbers(metrics_text "metrics" "${metric_fields}" "" 0 1000 "fontWeights")
 # 굵기 묶음은 metrics의 마지막 칸이다 (struct 선언 순서). 닫는 줄 앞에 끼운다.
 string(JSON metrics_json GET "${style_json}" "metrics")
 luil_style_enum_section(weights_text "${metrics_json}" "metrics.fontWeights" "fontWeights" "font_weights" "${font_weight_fields}" "            ")

@@ -551,6 +551,169 @@ TEST_CASE("An empty accent override follows the app setting", "[theme]")
     REQUIRE(luil::apply_overrides(base, overrides).accent_id == u8"blue");
 }
 
+namespace {
+    // 글과 선이 서는 바탕 셋이다. 알파가 있는 바탕은 창 바탕에 얹어 잰다.
+    [[nodiscard]] std::vector<luil::ui_color> text_surfaces(const luil::ui_color_palette& palette)
+    {
+        return {
+            palette.window_background,
+            composite_over(palette.surface_background, palette.window_background),
+            composite_over(palette.raised_background, palette.window_background),
+        };
+    }
+
+    // 내장 카탈로그와 시스템 강조색 표본이다.
+    [[nodiscard]] std::vector<luil::accent_definition> checked_accents()
+    {
+        std::vector<luil::accent_definition> accents { luil::accent_catalog().begin(), luil::accent_catalog().end() };
+        for (const luil::ui_color key : { luil::make_ui_color(0x00, 0x78, 0xd4), luil::make_ui_color(0xe8, 0x11, 0x23), luil::make_ui_color(0xff, 0xb9, 0x00),
+            luil::make_ui_color(0x10, 0x7c, 0x10), luil::make_ui_color(0x80, 0x80, 0x80)
+        })
+            accents.push_back(luil::make_system_accent(key));
+        return accents;
+    }
+}
+
+TEST_CASE("Link, placeholder, error and success text stay readable on every surface in every accent", "[theme][text-contrast]")
+{
+    for (const luil::accent_definition& accent : checked_accents())
+    {
+        for (const luil::color_theme theme : { luil::color_theme::dark, luil::color_theme::light })
+        {
+            const luil::ui_color_palette palette { luil::color_palette_for(theme, accent) };
+            const std::string name { reinterpret_cast<const char*>(accent.id.data()), accent.id.size() };
+            INFO(name << (theme == luil::color_theme::light ? " light" : " dark") << " key " << accent.dark.accent);
+            for (const luil::ui_color background : text_surfaces(palette))
+            {
+                INFO("surface " << background);
+                CHECK(contrast_ratio(palette.link_foreground, background) >= 4.5f);
+                CHECK(contrast_ratio(palette.error_accent, background) >= 4.5f);
+                CHECK(contrast_ratio(palette.success_accent, background) >= 4.5f);
+                // 자리 표시 글은 바탕 셋에 놓인 입력 칸의 채움 위에 선다.
+                const luil::ui_color field { composite_over(palette.input_background, background) };
+                CHECK(contrast_ratio(composite_over(palette.placeholder_foreground, field), field) >= 4.5f);
+            }
+            // 밝힌 오류색 위의 채움 글자도 그대로 읽힌다.
+            CHECK(contrast_ratio(palette.error_foreground, palette.error_accent) >= 4.5f);
+        }
+    }
+}
+
+TEST_CASE("The focus ring keeps 3:1 against every surface in every accent", "[theme][focus-ring]")
+{
+    for (const luil::accent_definition& accent : checked_accents())
+    {
+        for (const luil::color_theme theme : { luil::color_theme::dark, luil::color_theme::light })
+        {
+            const luil::ui_color_palette palette { luil::color_palette_for(theme, accent) };
+            const std::string name { reinterpret_cast<const char*>(accent.id.data()), accent.id.size() };
+            INFO(name << (theme == luil::color_theme::light ? " light" : " dark") << " key " << accent.dark.accent);
+            for (const luil::ui_color background : text_surfaces(palette))
+            {
+                INFO("surface " << background);
+                CHECK(contrast_ratio(palette.focus_ring, background) >= 3.0f);
+            }
+            // 밝은 테마의 강조색은 그대로 테가 된다. 규칙이 기본 모양을 바꾸는 것은 강조색이 모자란 자리뿐이다.
+            if (theme == luil::color_theme::light)
+                CHECK(palette.focus_ring == palette.accent);
+        }
+    }
+}
+
+TEST_CASE("The focus ring takes the first accent role that clears the surfaces", "[theme][focus-ring]")
+{
+    luil::neutral_color_palette neutral {};
+    neutral.window_background = luil::make_ui_color(0, 0, 0);
+    neutral.surface_background = luil::make_ui_color(0, 0, 0);
+    neutral.raised_background = luil::make_ui_color(0, 0, 0);
+    neutral.primary_foreground = luil::make_ui_color(255, 255, 255);
+    const luil::ui_color bright { luil::make_ui_color(200, 200, 200) };
+    const luil::ui_color dim { luil::make_ui_color(40, 40, 40) };
+
+    CHECK(luil::compose_palette(neutral, { .accent = bright, .hover = dim, .soft = dim, .emphasis_foreground = dim }).focus_ring == bright);
+    CHECK(luil::compose_palette(neutral, { .accent = dim, .hover = bright, .soft = dim, .emphasis_foreground = dim }).focus_ring == bright);
+    CHECK(luil::compose_palette(neutral, { .accent = dim, .hover = dim, .soft = dim, .emphasis_foreground = bright }).focus_ring == bright);
+    // 셋 다 모자라면 마지막 후보다.
+    CHECK(luil::compose_palette(neutral, { .accent = dim, .hover = dim, .soft = dim, .emphasis_foreground = dim }).focus_ring == dim);
+}
+
+TEST_CASE("Composition falls back when the placeholder and success colors are left out", "[theme]")
+{
+    luil::neutral_color_palette neutral { luil::default_ui_style().dark };
+    neutral.placeholder_foreground = 0;
+    neutral.success_accent = 0;
+    const luil::accent_color_set accent { luil::accent_for(u8"blue").dark };
+    const luil::ui_color_palette palette { luil::compose_palette(neutral, accent) };
+    CHECK(palette.placeholder_foreground == luil::with_alpha(neutral.primary_foreground, 0.5f));
+    CHECK(palette.success_accent == accent.accent);
+    CHECK(palette.link_foreground == accent.emphasis_foreground);
+    CHECK(palette.document_added_background == luil::with_alpha(accent.accent, 0.12f));
+
+    neutral.placeholder_foreground = luil::make_ui_color(1, 2, 3, 200);
+    neutral.success_accent = luil::make_ui_color(4, 5, 6);
+    luil::accent_tones tones {};
+    tones.document_change = 0.5f;
+    tones.document_search = 0.25f;
+    const luil::ui_color_palette chosen { luil::compose_palette(neutral, accent, tones) };
+    CHECK(chosen.placeholder_foreground == neutral.placeholder_foreground);
+    CHECK(chosen.success_accent == neutral.success_accent);
+    CHECK(chosen.document_added_background == luil::with_alpha(neutral.success_accent, 0.5f));
+    CHECK(chosen.document_removed_background == luil::with_alpha(neutral.error_accent, 0.5f));
+    CHECK(chosen.document_changed_background == luil::with_alpha(neutral.warning_accent, 0.5f));
+    CHECK(chosen.document_search_background == luil::with_alpha(accent.soft, 0.25f));
+}
+
+TEST_CASE("Added and removed lines stay apart whatever the accent", "[theme]")
+{
+    // 추가는 초록, 삭제는 빨강이다. 강조색이 붉은 계열이어도 두 바탕의 우세한 채널이 갈린다.
+    for (const luil::accent_definition& accent : checked_accents())
+    {
+        for (const luil::color_theme theme : { luil::color_theme::dark, luil::color_theme::light })
+        {
+            const luil::ui_color_palette palette { luil::color_palette_for(theme, accent) };
+            const std::string name { reinterpret_cast<const char*>(accent.id.data()), accent.id.size() };
+            INFO(name << (theme == luil::color_theme::light ? " light" : " dark"));
+            CHECK(channel(palette.document_added_background, 8) > channel(palette.document_added_background, 16));
+            CHECK(channel(palette.document_removed_background, 16) > channel(palette.document_removed_background, 8));
+        }
+    }
+}
+
+TEST_CASE("High contrast gives the text and line roles the system colors", "[theme]")
+{
+    luil::high_contrast_colors colors {};
+    colors.window_background = luil::make_ui_color(255, 255, 255);
+    colors.window_foreground = luil::make_ui_color(0, 0, 0);
+    colors.highlight_background = luil::make_ui_color(55, 0, 110);
+    colors.highlight_foreground = luil::make_ui_color(255, 255, 255);
+    colors.emphasis = luil::make_ui_color(0, 0, 159);
+    colors.disabled_foreground = luil::make_ui_color(96, 96, 96);
+    const luil::ui_color_palette palette { luil::high_contrast_palette_for(colors) };
+    CHECK(palette.link_foreground == colors.emphasis);
+    CHECK(palette.focus_ring == colors.highlight_background);
+    CHECK(palette.placeholder_foreground == colors.disabled_foreground);
+    CHECK(palette.success_accent == colors.emphasis);
+}
+
+TEST_CASE("Text on a hover fill keeps the pair the elements rely on", "[theme]")
+{
+    // 요소는 hover·눌림 채움 위의 본문 글자를 `button_hover_foreground`로 그린다. 내장 테마에서는 본문색과 같아 그림이
+    // 그대로이고, 고대비에서는 highlight 짝이다.
+    for (const luil::color_theme theme : { luil::color_theme::dark, luil::color_theme::light })
+    {
+        const luil::ui_color_palette palette { luil::color_palette_for(theme) };
+        CHECK(palette.button_hover_foreground == palette.primary_foreground);
+    }
+
+    luil::high_contrast_colors colors {};
+    colors.highlight_background = luil::make_ui_color(55, 0, 110);
+    colors.highlight_foreground = luil::make_ui_color(255, 255, 0);
+    const luil::ui_color_palette palette { luil::high_contrast_palette_for(colors) };
+    CHECK(palette.button_hover_background == colors.highlight_background);
+    CHECK(palette.button_pressed_background == colors.highlight_background);
+    CHECK(palette.button_hover_foreground == colors.highlight_foreground);
+}
+
 TEST_CASE("Input and control borders keep 3:1 against the surfaces they sit on", "[theme][border-contrast]")
 {
     // WCAG 1.4.11 비글자 대비: 입력 칸·컨트롤의 경계는 이웃 색과 3:1 이상이어야 칸이 보인다.

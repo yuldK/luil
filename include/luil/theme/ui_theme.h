@@ -185,6 +185,12 @@ namespace luil {
         ui_color syntax_number { 0 };
         ui_color syntax_type { 0 };
         ui_color syntax_function { 0 };
+        // 입력 칸의 자리 표시 글이다. 보조 글자보다 옅되 입력 칸의 바탕 위에서 대비 4.5:1 이상이어야 한다.
+        //  - 비우면(0) 합성이 `primary_foreground`에 알파 0.5를 얹는다.
+        ui_color placeholder_foreground { 0 };
+        // 성공 알림과 추가된 줄의 색이다. 키 컬러가 붉어도 추가와 삭제가 갈린다.
+        //  - 바탕 위에서 대비 4.5:1 이상이어야 한다. 비우면(0) 합성이 `accent`를 쓴다.
+        ui_color success_accent { 0 };
         caption_color_palette caption {};
 
         [[nodiscard]] bool operator==(const neutral_color_palette&) const noexcept = default;
@@ -213,6 +219,10 @@ namespace luil {
         float danger_button { 0.20f };
         float danger_button_hover { 0.32f };
         float danger_button_pressed { 0.42f };
+        // 문서의 추가·삭제·변경 줄 바탕이다 (`success_accent`·`error_accent`·`warning_accent`에 얹는다).
+        float document_change { 0.12f };
+        // 문서에서 찾은 자리의 바탕이다 (`soft`에 얹는다).
+        float document_search { 0.35f };
 
         [[nodiscard]] bool operator==(const accent_tones&) const noexcept = default;
     };
@@ -238,8 +248,7 @@ namespace luil {
         ui_color control_border { 0 };
         // 접히는 그룹의 둘레 선이다.
         ui_color group_border { 0 };
-        // 키 컬러의 네 역할이다.
-        // 상태 표시(정상)도 이 색을 쓴다.
+        // 키 컬러의 네 역할이다. 채움·테두리·표시의 색이고, 글자로 읽는 링크는 `link_foreground`다.
         ui_color accent { 0 };
         ui_color accent_hover { 0 };
         ui_color accent_soft { 0 };
@@ -310,6 +319,17 @@ namespace luil {
         ui_color syntax_number { 0 };
         ui_color syntax_type { 0 };
         ui_color syntax_function { 0 };
+        // --- 글자와 선을 위한 역할이다 ---
+        // 아래 넷은 합성(`compose_palette`·`high_contrast_palette_for`)이 값을 정한다.
+        // 팔레트를 합성 없이 손으로 채우는 코드는 이 넷도 채워야 한다 (0은 투명이다).
+        // 링크 글자와 밑줄, 강조 글 구간(`text_color_role::accent`)이다. 고대비는 시스템의 링크 색이다.
+        ui_color link_foreground { 0 };
+        // 키보드 초점 테다. 창·표면·올라온 바탕 모두와 3:1 이상이 되는 강조색이고, 고대비는 highlight 바탕색이다.
+        ui_color focus_ring { 0 };
+        // 입력 칸의 자리 표시 글이다. 알파를 이미 실었으므로 그리는 쪽이 더 낮추지 않는다. 고대비는 비활성 글자색이다.
+        ui_color placeholder_foreground { 0 };
+        // 성공 알림과 추가된 줄의 색이다. 고대비는 시스템의 링크 색이다.
+        ui_color success_accent { 0 };
 
         [[nodiscard]] bool operator==(const ui_color_palette&) const noexcept = default;
     };
