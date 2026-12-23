@@ -1,10 +1,13 @@
 #include "luil/theme/ui_style.h"
+#include "luil/app/menu_popup.h"
 #include "luil/ui/accessibility.h"
 #include "luil/ui/app_message.h"
 #include "luil/ui/dialog_elements.h"
+#include "luil/ui/menu_element.h"
 #include "luil/ui/root_element.h"
 #include "luil/ui/scrollbar_element.h"
 #include "luil/ui/ui_element.h"
+#include "luil/ui/ui_interaction.h"
 #include "luil/ui/ui_tree.h"
 
 #include <catch2/catch_test_macros.hpp>
@@ -13,6 +16,7 @@
 #include <memory>
 #include <string>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace {
@@ -278,6 +282,78 @@ TEST_CASE("Input buttons are pressed over the field and scrollbars keep their ow
     // 막대 옆에서 시작한 손가락 밀기는 내용의 것이다.
     REQUIRE(owner_at(tree, 385.0f, 100.0f) == u8"bar");
     REQUIRE(tree.hit_test(375.0f, 100.0f) == nullptr);
+}
+
+TEST_CASE("A widened area carries the press through to the action for a mouse and a finger", "[ui][interaction][hit-size]")
+{
+    struct pressed_part
+    {
+        std::u8string owner {};
+    };
+    const auto start { std::chrono::steady_clock::time_point {} + 1s };
+    const auto reports = [](part& target) {
+        target.set_action(luil::ui_trigger::left_click, [owner = target.id().owner](const luil::ui_action_context&) {
+            return std::vector<luil::input_action> { luil::input_action { luil::app_message { pressed_part { owner } } } };
+        });
+    };
+    const auto click = [&](const luil::pointer_device device, const float x, const float y) {
+        auto root { page() };
+        reports(root->put(u8"dot", { 100.0f, 100.0f, 20.0f, 20.0f }));
+        reports(root->put(u8"near", { 130.0f, 100.0f, 20.0f, 20.0f }));
+        part& row { root->put(u8"row", { 0.0f, 200.0f, 400.0f, 60.0f }) };
+        reports(row);
+        reports(row.put(u8"close", { 300.0f, 220.0f, 20.0f, 20.0f }));
+        luil::interaction_controller controller {};
+        controller.set_tree(std::make_shared<const luil::ui_tree>(tree_of(std::move(root))));
+
+        luil::pointer_pressed_event press { x, y, luil::pointer_button::left, start };
+        press.device = device;
+        luil::pointer_released_event release { x, y, luil::pointer_button::left, start + 50ms };
+        release.device = device;
+        std::vector<luil::input_action> actions { controller.process(press) };
+        for (luil::input_action& action : controller.process(release))
+            actions.push_back(std::move(action));
+
+        std::u8string owners {};
+        for (const luil::input_action& action : actions)
+            if (const auto* const message { std::get_if<luil::app_message>(&action) }; message != nullptr)
+                if (const auto* const sent { message->get<pressed_part>() }; sent != nullptr)
+                    owners += sent->owner + u8";";
+        return owners;
+    };
+    for (const luil::pointer_device device : { luil::pointer_device::mouse, luil::pointer_device::touch })
+    {
+        CAPTURE(device);
+        REQUIRE(click(device, 90.0f, 90.0f) == u8"dot;");
+        // 겹친 곳은 그려진 자리가 가까운 쪽이다.
+        REQUIRE(click(device, 124.0f, 110.0f) == u8"dot;");
+        REQUIRE(click(device, 126.0f, 110.0f) == u8"near;");
+        // 행 안의 부품은 행보다 앞서고, 넓힌 자리 밖은 행의 것이다.
+        REQUIRE(click(device, 290.0f, 230.0f) == u8"close;");
+        REQUIRE(click(device, 280.0f, 230.0f) == u8"row;");
+        REQUIRE(click(device, 60.0f, 60.0f).empty());
+    }
+}
+
+TEST_CASE("A popup tree widens by its own display scale", "[ui][hit-size][menu]")
+{
+    auto style { std::make_shared<luil::ui_style>(luil::default_ui_style()) };
+    style->metrics.controls = luil::desktop_control_sizes();
+    style->metrics.controls.min_hit_size = 44.0f;
+    luil::menu_config menu {};
+    menu.owner = u8"menu";
+    menu.items.push_back({ .key = u8"first", .label = u8"First" });
+    menu.select = [](const std::u8string&) { return luil::input_action { luil::app_message { 0 } }; };
+    luil::menu_popup_config config {};
+    config.id = u8"popup";
+    config.width = 200.0f;
+    config.scale = 2.0f;
+    config.style = style;
+    const luil::ui_popup popup { luil::make_menu_popup(std::move(menu), config) };
+    // 항목은 물리 52라 배율을 모르면 넓히지 않는다. 배율 2에서는 88까지 넓어져 위 여백(물리 8)도 항목의 것이다.
+    const luil::ui_element* const hit { popup.tree->hit_test(200.0f, 2.0f) };
+    REQUIRE(hit != nullptr);
+    REQUIRE(hit->id().kind == luil::ui_element_kind::menu_item);
 }
 
 TEST_CASE("Widening leaves cursor hiding and covered access alone", "[ui][hit-size][accessibility]")

@@ -146,7 +146,8 @@ namespace luil {
         std::u8string name {};
     };
 
-    // 달력을 popup으로 여는 닫힌 날짜 칸이다 (`ui_element_kind::date_field`). 높이는 `dropdown_height`(28)다.
+    // 달력을 popup으로 여는 닫힌 날짜 칸이다 (`ui_element_kind::date_field`). 높이는 앱이 준 자리이고
+    // 데스크톱의 기본은 `dropdown_height`다.
     // 표시 글과 달력 아이콘을 그린다. 닫힌 필드 popup 규약(field_popup.h)을 따르고 글을 받지 않는다.
     //  - 클릭은 `set_open(!open)`, 키는 Alt+↓·F4·↓가 연다. 열린 동안 키보드 초점이 칸을 같은 표면 안에서 떠나면 닫는다.
     //  - 열 때 앱은 커서를 시작 커서로 두고 popup 표면의 `calendar_element::day_id(owner, 커서)`로 초점 요청을 싣는다.
