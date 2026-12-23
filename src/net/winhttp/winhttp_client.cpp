@@ -116,6 +116,24 @@ namespace luil::net {
             return true;
         }
 
+        // WinHTTP가 재지정 실패로 끝낸 걸음의 3xx를 문맥에 담는다. 따라가지 않는 걸음의 답이면 참이고, 아니면 문맥을
+        // 비워 실패가 그대로 남게 한다 (`refused_redirect_is_answer`). 이때는 몸을 읽을 수 없어 상태 줄과 헤더만 담긴다.
+        [[nodiscard]] bool capture_refused_redirect(request_context& current)
+        {
+            // 3xx를 준 주소다. 헤더를 담으며 바뀌지 않게 되돌린다.
+            const std::u8string from { current.final_url };
+            http_error ignored {};
+            const bool captured { capture_response_head(current, ignored) };
+            current.final_url = from;
+            if (captured && refused_redirect_is_answer(from, current.status_code, find_header(current.headers, u8"location")))
+                return true;
+
+            current.status_code = 0;
+            current.reason.clear();
+            current.headers.clear();
+            return false;
+        }
+
         void read_next_chunk(request_context& current)
         {
             // 손잡이를 잠금 안에서 꺼내 잠금 **밖에서** 쓴다. 그 사이 다른 thread가
@@ -250,6 +268,12 @@ namespace luil::net {
                 unsigned long code { static_cast<unsigned long>(ERROR_WINHTTP_INTERNAL_ERROR) };
                 if (information != nullptr && length >= sizeof(WINHTTP_ASYNC_RESULT))
                     code = static_cast<const WINHTTP_ASYNC_RESULT*>(information)->dwError;
+                // 따라가지 않는 걸음은 오류가 아니라 그 3xx가 답이다. http·https가 아닌 곳은 WinHTTP가 실패로 끝낸다.
+                if (code == static_cast<unsigned long>(ERROR_WINHTTP_REDIRECT_FAILED) && capture_refused_redirect(current))
+                {
+                    finish_and_close(current, http_error {});
+                    return;
+                }
                 // 취소로 온 것이면 걸쇠에 이미 적힌 사유가 이긴다 (걸쇠가 스스로 그렇게 한다).
                 finish_and_close(current, make_winhttp_error(code, current.secure_flags));
                 return;
@@ -804,6 +828,8 @@ namespace luil::net {
 
             // 몸이 있으면 정책과 무관하게 따라가지 않는다 — WinHTTP가 재지정된 요청에
             // 몸을 다시 실어 주지 않아 몸 없는 요청이 조용히 대신 나간다.
+            //  - https에서 http로 가는 걸음은 이 정책이 막는다. WinHTTP는 그 3xx를 재지정 알림 없이 보통의 답으로
+            //    넘기므로 (`HEADERS_AVAILABLE`) 따로 판정하지 않는다.
             DWORD policy { WINHTTP_OPTION_REDIRECT_POLICY_NEVER };
             if (context->upload.empty() && context->request.redirects == http_redirect_policy::follow)
                 policy = WINHTTP_OPTION_REDIRECT_POLICY_DISALLOW_HTTPS_TO_HTTP;
