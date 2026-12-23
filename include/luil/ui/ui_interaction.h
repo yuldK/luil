@@ -298,8 +298,8 @@ namespace luil {
     // 모든 기본 구현은 "아무 일도 하지 않음"이라 필요한 것만 재정의한다.
     //
     // 구현은 대부분 input thread에서 불린다.
-    //  - `text_target_of`·`make_text_edit_action`·`make_text_composition_action`은 host가 UI thread에서도 부른다
-    //    (IME·편집 메뉴·키보드 확정). 이 셋은 어느 thread에서 불려도 되게 짓는다.
+    //  - `text_target_of`·`make_text_edit_action`·`make_text_composition_action`·`paste_limit_of`는 host가 UI thread에서도
+    //    부른다 (IME·편집 메뉴·키보드 확정·붙여넣기). 이 넷은 어느 thread에서 불려도 되게 짓는다.
     // tree는 게시된 불변 tree다.
     class interaction_policy
     {
@@ -325,6 +325,17 @@ namespace luil {
         {
             static_cast<void>(request);
             return {};
+        }
+
+        // 그 대상의 칸에 한 번에 붙여넣는 글의 상한이다 (UTF-16 코드 단위 수). 붙여넣기 요청이 `max_units`를 비웠을 때
+        // UI thread가 묻는다. 지금은 Win32만 묻는다.
+        //  - 큰 글을 받는 칸은 올리거나 `unlimited_paste_units`를, 짧은 값의 칸은 낮춘다. 대상을 가리지 않고 같은 값을
+        //    답하면 앱 전체의 상한이다.
+        //  - 넘는 글은 넣지 않고 `app_delegate::make_paste_rejected_message`로 알린다.
+        [[nodiscard]] virtual std::size_t paste_limit_of(text_input_target target) const
+        {
+            static_cast<void>(target);
+            return default_max_paste_units;
         }
 
         // IME 조합 표시를 앱 메시지로 바꾼다.

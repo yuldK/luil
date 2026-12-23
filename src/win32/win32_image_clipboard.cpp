@@ -277,7 +277,7 @@ namespace luil::win32 {
         }
     }
 
-    clipboard_data read_clipboard_data(const HWND owner) noexcept
+    clipboard_data read_clipboard_data(const HWND owner, const std::size_t max_text_units) noexcept
     {
         clipboard_data data {};
         data.sequence = static_cast<std::uint32_t>(GetClipboardSequenceNumber());
@@ -297,11 +297,18 @@ namespace luil::win32 {
                     // 다른 프로세스가 만든 블록이다 — NUL 종단을 믿지 않고 `GlobalSize`의 범위 안에서만 읽는다.
                     const scoped_global_lock lock { handle };
                     if (lock.memory != nullptr)
-                        if (utf_conversion_result<std::u8string> converted { text_from_utf16_block(lock.memory, GlobalSize(handle)) }; converted.value.has_value())
+                    {
+                        std::size_t rejected_units { 0 };
+                        if (utf_conversion_result<std::u8string> converted { text_from_utf16_block(lock.memory, GlobalSize(handle), max_text_units, false, &rejected_units) };
+                            converted.value.has_value())
                             data.text = std::move(*converted.value);
+                        data.text_too_large = rejected_units != 0;
+                        data.text_units = rejected_units;
+                    }
                 }
 
-            if (html_format != 0 && IsClipboardFormatAvailable(html_format) != FALSE)
+            // 글을 거절했으면 그 글의 서식 조각도 싣지 않는다 (`rich_text_paste`가 조각만 넣지 않게 한다).
+            if (data.text_too_large == false && html_format != 0 && IsClipboardFormatAvailable(html_format) != FALSE)
                 if (const HANDLE handle { GetClipboardData(html_format) }; handle != nullptr)
                 {
                     const scoped_global_lock lock { handle };
@@ -349,6 +356,8 @@ namespace luil::win32 {
             data.image.reset();
             data.image_format = clipboard_image_format::none;
             data.image_too_large = false;
+            data.text_too_large = false;
+            data.text_units = 0;
             return data;
         }
     }

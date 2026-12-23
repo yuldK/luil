@@ -5,7 +5,9 @@
 #include "luil/ui/ui_image.h"
 
 #include <chrono>
+#include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <string>
@@ -651,6 +653,16 @@ namespace luil {
         [[nodiscard]] bool operator==(const clipboard_copy_request&) const noexcept = default;
     };
 
+    // 붙여넣기 한 번이 받는 글의 기본 상한이다 (UTF-16 코드 단위 수, 줄 끝 CRLF는 둘이다). 넘는 글은 일부만 넣지 않고
+    // 통째로 받지 않는다.
+    //  - 클립보드의 크기는 다른 프로세스가 정하고 붙여넣기는 UI thread에서 글을 옮겨 담는다. 긴 로그·문서·자료는 들어오고,
+    //    잘못 복사한 수백 MB가 앱을 멈추지 않는 크기다.
+    //  - 네 플랫폼의 클립보드 글이 모두 이 단위로 길이를 답할 수 있어 UTF-16으로 센다.
+    //  - 지금은 Win32만 상한을 지킨다. macOS·iOS·Android의 붙여넣기는 상한 없이 넣는다.
+    inline constexpr std::size_t default_max_paste_units { 1024u * 1024u };
+    // 상한을 두지 않는다.
+    inline constexpr std::size_t unlimited_paste_units { std::numeric_limits<std::size_t>::max() };
+
     // 클립보드의 글을 그 텍스트 박스에 넣으라는 요청이다.
     // UI thread가 클립보드를 읽어 대상 target의 insert 메시지를 앱 경계에서 만들어 logic에 보낸다.
     struct clipboard_paste_request
@@ -658,8 +670,23 @@ namespace luil {
         text_input_target target { text_input_target::none };
         // 참이면 줄바꿈과 탭을 포함한 글을 자르지 않는다.
         bool multiline { false };
+        // 이 붙여넣기의 상한이다 (`default_max_paste_units`와 같은 단위). 비면 `interaction_policy::paste_limit_of`가 정한다.
+        //  - 거절된 붙여넣기를 앱이 그래도 받으려 할 때 올려 `app_host::post_clipboard_request`에 넣는다.
+        std::optional<std::size_t> max_units {};
 
         [[nodiscard]] bool operator==(const clipboard_paste_request&) const noexcept = default;
+    };
+
+    // 붙여넣으려던 글이 상한을 넘어 아무것도 넣지 않았다 (`app_delegate::make_paste_rejected_message`).
+    struct clipboard_paste_rejection
+    {
+        text_input_target target { text_input_target::none };
+        bool multiline { false };
+        // 넣으려던 글의 길이와 그때의 상한이다 (UTF-16 코드 단위 수). 한 줄 칸은 첫 줄의 길이다.
+        std::size_t units { 0 };
+        std::size_t max_units { 0 };
+
+        [[nodiscard]] bool operator==(const clipboard_paste_rejection&) const noexcept = default;
     };
 
     // 파일 목록을 클립보드에 넣는 뜻이다 (탐색기의 잘라내기·복사와 같은 규약).
@@ -779,6 +806,9 @@ namespace luil {
     {
         // 요청을 가르는 앱 정의 표식이다. 답에 그대로 실린다.
         std::uint32_t tag { 0 };
+        // 글(`clipboard_data::text`)의 상한이다 (`default_max_paste_units`와 같은 단위). 상한을 넘는 글을 직접 처리하려는
+        // 앱이 올리거나 `unlimited_paste_units`를 적는다. 지금은 Win32만 지킨다.
+        std::size_t max_units { default_max_paste_units };
 
         [[nodiscard]] bool operator==(const clipboard_data_paste_request&) const noexcept = default;
     };
@@ -801,6 +831,10 @@ namespace luil {
         // 클립의 HTML 조각이다 (Win32 "HTML Format"의 조각, Android 항목의 `getHtmlText`). 비면 없었거나 읽지 못했다.
         //  - 거르지 않은 남의 HTML이다. 서식으로 읽을 때는 `rich_text_from_html`이 거른다.
         std::u8string html {};
+        // 글이 요청의 `max_units`를 넘어 받지 않았다. `text`와 `html`은 비었다 (서식 조각만 넣는 일도 없게 한다).
+        bool text_too_large { false };
+        // `text_too_large`일 때 그 글의 길이다 (UTF-16 코드 단위 수).
+        std::size_t text_units { 0 };
 
         [[nodiscard]] bool operator==(const clipboard_data&) const noexcept = default;
     };

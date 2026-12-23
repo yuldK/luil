@@ -56,22 +56,62 @@ TEST_CASE("Empty clipboard block becomes empty text", "[win32][clipboard]")
     REQUIRE(sub_unit.value->empty());
 }
 
-TEST_CASE("Oversized clipboard block is truncated at the cap", "[win32][clipboard]")
+TEST_CASE("A clipboard block over the limit is refused whole", "[win32][clipboard]")
 {
-    // 상한을 넘으면 앞에서부터 그만큼만 남는다.
-    const std::wstring huge(luil::win32::max_clipboard_text_chars + 16, L'a');
-    const auto converted { luil::win32::text_from_utf16_block(huge.data(), huge.size() * sizeof(wchar_t)) };
-    REQUIRE(converted.value.has_value());
-    REQUIRE(converted.value->size() == luil::win32::max_clipboard_text_chars);
+    const wchar_t block[] { L'a', L'b', L'c', L'd' };
+    std::size_t rejected { 99 };
 
-    // 자른 자리가 surrogate 쌍의 가운데면 앞쪽 반쪽도 버린다 —
-    // 반쪽이 남으면 변환이 블록 전체를 거절한다.
-    std::wstring split(luil::win32::max_clipboard_text_chars - 1, L'a');
-    split.push_back(static_cast<wchar_t>(0xD83Du));
-    split.push_back(static_cast<wchar_t>(0xDE00u));
-    const auto trimmed { luil::win32::text_from_utf16_block(split.data(), split.size() * sizeof(wchar_t)) };
-    REQUIRE(trimmed.value.has_value());
-    REQUIRE(trimmed.value->size() == luil::win32::max_clipboard_text_chars - 1);
+    // 상한과 같은 길이는 받는다.
+    const auto fits { luil::win32::text_from_utf16_block(block, sizeof(block), 4, false, &rejected) };
+    REQUIRE(fits.value.has_value());
+    REQUIRE(*fits.value == u8"abcd");
+    REQUIRE(rejected == 0);
+
+    // 하나라도 넘으면 앞부분을 남기지 않고 넘은 글의 길이를 알린다.
+    const auto over { luil::win32::text_from_utf16_block(block, sizeof(block), 3, false, &rejected) };
+    REQUIRE(over.value.has_value());
+    REQUIRE(over.value->empty());
+    REQUIRE(rejected == 4);
+
+    // 상한은 UTF-8 바이트가 아니라 UTF-16 코드 단위로 센다.
+    const wchar_t pair[] { static_cast<wchar_t>(0xD83Du), static_cast<wchar_t>(0xDE00u) };
+    REQUIRE(*luil::win32::text_from_utf16_block(pair, sizeof(pair), 2, false, &rejected).value == u8"\U0001F600");
+    REQUIRE(rejected == 0);
+    REQUIRE(luil::win32::text_from_utf16_block(pair, sizeof(pair), 1, false, &rejected).value->empty());
+    REQUIRE(rejected == 2);
+}
+
+TEST_CASE("A one-line paste measures only the first line", "[win32][clipboard]")
+{
+    const wchar_t block[] { L'a', L'b', L'\r', L'\n', L'c', L'd', L'e' };
+    std::size_t rejected { 0 };
+    const auto first { luil::win32::text_from_utf16_block(block, sizeof(block), 2, true, &rejected) };
+    REQUIRE(first.value.has_value());
+    REQUIRE(*first.value == u8"ab");
+    REQUIRE(rejected == 0);
+
+    REQUIRE(luil::win32::text_from_utf16_block(block, sizeof(block), 1, true, &rejected).value->empty());
+    REQUIRE(rejected == 2);
+    REQUIRE(luil::win32::text_from_utf16_block(block, sizeof(block), 2, false, &rejected).value->empty());
+    REQUIRE(rejected == 7);
+}
+
+TEST_CASE("The default paste limit takes large texts", "[win32][clipboard]")
+{
+    // 긴 로그처럼 수십만 자를 넘는 글이 그대로 들어온다.
+    const std::wstring large(luil::default_max_paste_units, L'a');
+    std::size_t rejected { 0 };
+    const auto accepted { luil::win32::text_from_utf16_block(large.data(), large.size() * sizeof(wchar_t), luil::default_max_paste_units, false, &rejected) };
+    REQUIRE(accepted.value.has_value());
+    REQUIRE(accepted.value->size() == luil::default_max_paste_units);
+    REQUIRE(rejected == 0);
+
+    const std::wstring huge(luil::default_max_paste_units + 1, L'a');
+    REQUIRE(luil::win32::text_from_utf16_block(huge.data(), huge.size() * sizeof(wchar_t)).value->empty());
+    const auto unlimited { luil::win32::text_from_utf16_block(huge.data(), huge.size() * sizeof(wchar_t), luil::unlimited_paste_units, false, &rejected) };
+    REQUIRE(unlimited.value.has_value());
+    REQUIRE(unlimited.value->size() == huge.size());
+    REQUIRE(rejected == 0);
 }
 
 TEST_CASE("Invalid UTF-16 in a clipboard block returns a structured error", "[win32][clipboard]")

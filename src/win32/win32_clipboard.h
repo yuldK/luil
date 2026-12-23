@@ -26,13 +26,6 @@ namespace luil::win32 {
     inline constexpr int clipboard_open_attempts { 5 };
     inline constexpr int clipboard_open_retry_ms { 10 };
 
-    // 한 번에 읽을 클립보드 텍스트의 상한이다 (UTF-16 코드 단위 수).
-    // 블록 크기는 다른 프로세스가 정한다 — 상한이 없으면 붙여넣기 한 번이 변환
-    // 중간 버퍼로 그 몇 배를 UI thread에서 잡는다. `max_dropped_paths`처럼
-    // 앞에서부터 이만큼만 읽고 나머지는 버린다.
-    // 가장 긴 합법 경로(약 32K자)도 여유 있게 들어오는 크기다.
-    inline constexpr std::size_t max_clipboard_text_chars { 64u * 1024u };
-
     // 클립보드를 잡는다. 다른 프로세스가 쥐고 있으면 잠깐 물러났다 다시 잡는다 (`clipboard_open_attempts`).
     // 끝내 못 잡으면 거짓이고, 부르는 쪽은 아무것도 바꾸지 않고 돌아간다.
     [[nodiscard]] bool open_clipboard(HWND owner) noexcept;
@@ -75,11 +68,14 @@ namespace luil::win32 {
     // 다른 프로세스가 만든 블록은 NUL 종단이 보장되지 않는다 — wchar_t 단위로
     // 내림한 범위 안에서 첫 NUL까지, NUL이 없으면 범위 전체를 읽고 경계 밖은
     // 읽지 않는다. 홀수 꼬리 바이트는 글자가 못 되니 버린다.
-    // `max_clipboard_text_chars`를 넘으면 앞에서부터 그만큼만 남긴다.
-    //  - 자른 자리가 surrogate 쌍의 가운데면 앞쪽 반쪽도 버린다 — 반쪽이 남으면
-    //    변환이 블록 전체를 거절해 붙여넣기가 통째로 빈 값이 된다.
+    // `first_line`이면 첫 줄 구분(`first_clipboard_line`과 같은 글자) 앞까지만 읽는다.
+    // 읽을 글이 `max_units`(UTF-16 코드 단위 수)를 넘으면 잘라 읽지 않고 빈 글을 주며, `rejected_units`에 그 길이를
+    // 둔다. 넘지 않으면 0을 둔다.
+    //  - 블록 크기는 다른 프로세스가 정하므로 옮기기 전에 길이를 본다 — 상한을 넘는 글의 중간 버퍼를 잡지 않는다.
     //  - 순수 계산이라 test가 직접 확인한다.
-    [[nodiscard]] utf_conversion_result<std::u8string> text_from_utf16_block(const void* data, std::size_t bytes) noexcept;
+    [[nodiscard]] utf_conversion_result<std::u8string> text_from_utf16_block(const void* data, std::size_t bytes, std::size_t max_units = default_max_paste_units, bool first_line = false,
+        std::size_t* rejected_units = nullptr
+    ) noexcept;
 
     // 클립보드의 UTF-8 텍스트다.
     // 텍스트가 없거나 읽지 못하면 빈 값이다. multiline이 거짓이면 첫 줄만 돌려준다.
@@ -90,7 +86,10 @@ namespace luil::win32 {
     // 조용히 아무 일도 하지 않는다.
     //  - 여러 개를 복사했어도 **첫 경로 하나**다. 여럿을 어떻게 잇는지
     //    (줄바꿈·쉼표·따옴표)는 앱마다 다른 정책이다.
-    [[nodiscard]] std::u8string read_text_from_clipboard(HWND owner, bool multiline = false) noexcept;
+    //
+    // 넣을 글이 `max_units`(UTF-16 코드 단위 수)를 넘으면 빈 값이고 `rejected_units`에 그 길이를 둔다. 넘지 않으면
+    // 0을 둔다. 부르는 쪽은 빈 값과 거절을 이 값으로 가른다.
+    [[nodiscard]] std::u8string read_text_from_clipboard(HWND owner, bool multiline = false, std::size_t max_units = default_max_paste_units, std::size_t* rejected_units = nullptr) noexcept;
 
     // 파일 목록의 뜻을 싣는 셸 클립보드 형식의 이름이다 (`CFSTR_PREFERREDDROPEFFECT`).
     // 잘라내기는 `DROPEFFECT_MOVE`, 복사는 `DROPEFFECT_COPY`다 (file-clipboard-design.md).

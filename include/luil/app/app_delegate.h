@@ -213,6 +213,18 @@ namespace luil {
             return {};
         }
 
+        // 텍스트 칸에 붙여넣으려던 글이 상한을 넘어 아무것도 넣지 않았다. 반환 메시지는 app inbox로 간다. 빈 메시지는
+        // 게시하지 않는다. 지금은 Win32만 부른다.
+        //  - 이 훅을 다루지 않으면 사용자에게는 붙여넣기가 아무 일도 하지 않은 것으로 보인다. 앱이 까닭을 알린다.
+        //  - 그래도 받으려면 logic thread에서 `app_host::post_clipboard_request`에 `max_units`를 올린
+        //    `clipboard_paste_request`를 넣거나, `clipboard_data_paste_request`로 글을 직접 읽어 앱이 다룬다.
+        //  - UI thread에서 불린다. 메시지만 짓는다.
+        [[nodiscard]] virtual app_message make_paste_rejected_message(const clipboard_paste_rejection& rejection)
+        {
+            static_cast<void>(rejection);
+            return {};
+        }
+
         // 클립보드의 글과 그림을 읽었다 (`clipboard_data_paste_request`의 답, image-clipboard-design.md). 반환 메시지는 app inbox로 간다.
         // 빈 메시지는 게시하지 않는다. 그림이 없거나 읽지 못해도 답은 온다. 그림은 풀지 않은 바이트라 앱이 logic thread에서
         // `decode_clipboard_image`로 푼다 — 이 훅은 UI thread에서 불리므로 여기서 풀지 않는다.
