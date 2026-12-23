@@ -104,6 +104,8 @@ namespace luil::macos {
 @interface LuilWebView : WKWebView
 @property(nonatomic, assign) luil::macos::webview_host::entry* entry;
 @property(nonatomic, assign) std::shared_ptr<std::function<void(const std::u8string&)>>* focusReporter;
+// 이 페이지의 `<input type=file>`이 띄운 파일 패널이다. 웹뷰를 거둘 때 취소로 닫는다.
+@property(nonatomic, weak) NSOpenPanel* openPanel;
 @end
 
 // 항해·UI·다리 사건을 받아 정책을 집행하고 앱에 알린다.
@@ -385,6 +387,31 @@ namespace {
     [alert beginSheetModalForWindow:webView.window
                   completionHandler:^(NSModalResponse response) {
                     completionHandler(response == NSAlertFirstButtonReturn ? field.stringValue : nil);
+                  }];
+}
+
+// `<input type=file>`이다. 구현이 없으면 WKWebView는 아무것도 띄우지 않는다. 모든 길에서 `completionHandler`를 한 번 부른다
+// (부르지 않고 놓으면 WebKit이 예외를 던진다).
+- (void)webView:(WKWebView*)webView
+    runOpenPanelWithParameters:(WKOpenPanelParameters*)parameters
+              initiatedByFrame:(WKFrameInfo*)frame
+             completionHandler:(void (^)(NSArray<NSURL*>* URLs))completionHandler
+{
+    static_cast<void>(frame);
+    if (self.entry == nullptr || webView.window == nil)
+    {
+        completionHandler(nil);
+        return;
+    }
+    NSOpenPanel* const panel { [NSOpenPanel openPanel] };
+    const BOOL directories { parameters.allowsDirectories };
+    panel.canChooseDirectories = directories;
+    panel.canChooseFiles = directories == NO;
+    panel.allowsMultipleSelection = parameters.allowsMultipleSelection;
+    ((LuilWebView*)webView).openPanel = panel;
+    [panel beginSheetModalForWindow:webView.window
+                  completionHandler:^(NSModalResponse response) {
+                    completionHandler(response == NSModalResponseOK ? panel.URLs : nil);
                   }];
 }
 
@@ -713,6 +740,9 @@ namespace luil::macos {
         [view stopLoading];
         view.navigationDelegate = nil;
         view.UIDelegate = nil;
+        // 페이지가 사라지는데 파일 패널만 남지 않게 취소로 닫는다. 닫히면 패널의 completion handler가 답한다.
+        if (NSOpenPanel* const panel { view.openPanel }; panel != nil && panel.sheetParent != nil)
+            [panel cancel:nil];
         if (view.window != nil)
         {
             NSResponder* const responder { view.window.firstResponder };

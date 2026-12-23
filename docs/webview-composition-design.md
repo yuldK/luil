@@ -219,6 +219,7 @@ macOS host는 같은 공개 계약(`ui_webview`, `webview_element`, `webview_pol
 | 개발자 도구 | `inspectable`(13.3) |
 | 기본 메뉴 | 정책이 닫으면 `willOpenMenu:`에서 항목을 비운다 |
 | 대화상자 | `alert`·`confirm`·`prompt`를 창의 sheet로 낸다. 정책이 닫으면 곧바로 취소로 답한다 |
+| 파일 고르기 | `<input type=file>`은 `NSOpenPanel`을 창의 sheet로 연다 (`runOpenPanelWithParameters:`). 여러 개·폴더 고르기는 페이지의 요청을 따른다. 대화상자 정책(`default_script_dialogs_enabled`)과는 상관없다. 웹뷰를 거두면 패널을 취소로 닫는다. iOS는 WebKit이 스스로 연다 |
 | 확대·스와이프 | `allowsMagnification`, `allowsBackForwardNavigationGestures` |
 | 브라우저 단축키 | WKWebView에는 F12·Ctrl+F 같은 브라우저 단축키가 없어 다룰 것이 없다 |
 
