@@ -56,6 +56,7 @@
 #include <cmath>
 #include <cstdint>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <string>
 #include <utility>
@@ -128,6 +129,7 @@ namespace luil::android {
         // glue는 IME 상태가 바뀌면 표시만 세우고 looper를 깨우지 않는다. 우리는 이벤트가
         // 없으면 잠들어 있으므로, 알림을 가로채 glue의 처리기를 부른 뒤 깨운다.
         //  - 알림은 Java 메인 thread에서 온다. 그래서 값을 원자로 둔다.
+        //  - 처리기는 glue의 함수 하나라 Activity마다 같다. 한 번 적으면 거두지 않는다.
         std::atomic<void (*)(GameActivity*, const GameTextInputState*)> glue_text_input_handler { nullptr };
         std::atomic<int> text_input_wake_fd { -1 };
 
@@ -186,6 +188,12 @@ namespace luil::android {
         std::atomic<bool> popups_visible { false };
         std::atomic<bool> back_claimed { false };
         std::atomic<bool> volume_keys_claimed { false };
+
+        // 프로세스에 하나뿐인 값(IME 깨우기 fd, 키 차지, 대체 글꼴, 강조색)의 주인인 application이다.
+        //  - 끝낸 Activity의 `android_main`은 `onDestroy`를 받을 때까지 살아 있어, 그 사이 앱을 다시 띄우면 새
+        //    Activity의 application과 겹친다. 뒤에 선 쪽이 주인이고, 주인이 아니면 그 값들을 쓰지도 거두지도 않는다.
+        std::mutex process_state_mutex {};
+        const void* process_state_owner { nullptr };
 
         // 시스템이 맡는 키는 Activity에 남긴다. 거짓을 돌려주면 Activity의 기본 처리를 받는다
         // (`app_takes_key`). 뒤로 가기를 남기면 Activity가 앱을 끝내고 `app_host::shutdown()`이 돈다.
@@ -344,11 +352,8 @@ namespace luil::android {
             ~application() override
             {
                 // IME 알림이 더는 이 객체를 깨우지 않게 먼저 떼어 낸다.
-                text_input_wake_fd.store(-1);
-                // 다음 Activity가 볼륨 키를 처음부터 시스템에 두고 시작한다.
-                volume_keys_claimed.store(false);
-                if (auto* const glue { glue_text_input_handler.exchange(nullptr) }; glue != nullptr)
-                    app_->activity->callbacks->onTextInputEvent = glue;
+                if (glue_text_input_ != nullptr)
+                    app_->activity->callbacks->onTextInputEvent = glue_text_input_;
                 ime_.reset();
                 // 렌더러가 창보다, 그리고 그것이 빌려 쓰는 Vulkan 장치보다 먼저 사라진다.
                 // 창은 glue가 쥐고 있다.
@@ -359,8 +364,7 @@ namespace luil::android {
                     ALooper_removeFd(app_->looper, wake_fd_);
                     close(wake_fd_);
                 }
-                set_font_fallback(nullptr);
-                set_system_accent(std::nullopt);
+                release_process_state();
                 app_->userData = nullptr;
                 app_->onAppCmd = nullptr;
                 if (jni_attached_)
@@ -617,6 +621,40 @@ namespace luil::android {
             }
 
         private:
+            // 프로세스 값의 주인이 된다. 앞 application이 남긴 값은 처음 값으로 돌린다.
+            void claim_process_state() const
+            {
+                const std::lock_guard lock { process_state_mutex };
+                process_state_owner = this;
+                text_input_wake_fd.store(-1);
+                popups_visible.store(false);
+                back_claimed.store(false);
+                volume_keys_claimed.store(false);
+            }
+
+            // 아직 주인이면 프로세스 값을 거둔다. 뒤에 선 application이 있으면 그 값을 건드리지 않는다.
+            void release_process_state() const
+            {
+                const std::lock_guard lock { process_state_mutex };
+                if (process_state_owner != this)
+                    return;
+                process_state_owner = nullptr;
+                text_input_wake_fd.store(-1);
+                // 다음 Activity가 볼륨 키를 처음부터 시스템에 두고 시작한다.
+                volume_keys_claimed.store(false);
+                set_font_fallback(nullptr);
+                set_system_accent(std::nullopt);
+            }
+
+            // 주인일 때만 프로세스 값을 쓴다.
+            template<typename value_type>
+            void publish_process_value(std::atomic<value_type>& target, const value_type value) const
+            {
+                const std::lock_guard lock { process_state_mutex };
+                if (process_state_owner == this)
+                    target.store(value);
+            }
+
             [[nodiscard]] bool start()
             {
                 if (environment_.driver == nullptr)
@@ -639,6 +677,7 @@ namespace luil::android {
                 });
                 system_.prefers_light = read_prefers_light(app_->activity);
                 scale_ = read_scale(app_->config);
+                claim_process_state();
                 set_font_fallback(&font_resolver_);
 
                 // 클립보드와 시스템 테마는 JNI로 다룬다. glue는 이 thread를 JVM에 붙이지 않으므로 여기서
@@ -745,8 +784,9 @@ namespace luil::android {
                         .configure = [this](const text_input_options&) { configure_keyboard(committed_document().secret); },
                         .over_limit = [this](const text_input_target target) { report_text_input_limit(target); },
                     });
-                glue_text_input_handler.store(app_->activity->callbacks->onTextInputEvent);
-                text_input_wake_fd.store(wake_fd_);
+                glue_text_input_ = app_->activity->callbacks->onTextInputEvent;
+                glue_text_input_handler.store(glue_text_input_);
+                publish_process_value(text_input_wake_fd, wake_fd_);
                 app_->activity->callbacks->onTextInputEvent = &on_text_input_event;
 
                 app_->userData = this;
@@ -1389,7 +1429,7 @@ namespace luil::android {
             void close_edit_menu()
             {
                 edit_menu_.reset();
-                popups_visible.store(overlays_.empty() == false);
+                publish_process_value(popups_visible, overlays_.empty() == false);
                 dirty_ = true;
             }
 
@@ -1432,7 +1472,7 @@ namespace luil::android {
                 const int above { static_cast<int>(std::lround(location.origin_y + anchor.y - static_cast<float>(height) - 4.0f * scale_)) };
                 edit_menu_->bounds = { std::clamp(left, insets_.left, insets_.left + content_width() - width),
                     std::clamp(below + height <= insets_.top + content_height() ? below : above, insets_.top, insets_.top + content_height() - height), width, height };
-                popups_visible.store(true);
+                publish_process_value(popups_visible, true);
             }
 
             void execute_edit_menu(const std::u8string& key)
@@ -1657,8 +1697,8 @@ namespace luil::android {
                         if (auto action { take_popup_dismiss_action(old.dismiss, old.requested, popup_dismiss_reason::anchor_closed) }; action.has_value())
                             dispatch(std::move(*action));
                 place_overlays();
-                popups_visible.store(overlays_.empty() == false || edit_menu_.has_value());
-                back_claimed.store(frame != nullptr && frame->back != nullptr);
+                publish_process_value(popups_visible, overlays_.empty() == false || edit_menu_.has_value());
+                publish_process_value(back_claimed, frame != nullptr && frame->back != nullptr);
                 apply_device_request(frame != nullptr ? frame->device : device_request {});
                 dirty_ = true;
             }
@@ -1791,7 +1831,7 @@ namespace luil::android {
             // 키 필터가 볼륨 키를 앱에 줄지를 정한다. 앱이 받겠다고 했고 보이는 동안만이다.
             void update_volume_keys() const
             {
-                volume_keys_claimed.store(applied_device_.volume_keys && visible_);
+                publish_process_value(volume_keys_claimed, applied_device_.volume_keys && visible_);
             }
 
             // 몰입 모드를 다시 건다. 시스템이 다시 보인 막대를 앱의 요청대로 되돌린다.
@@ -2111,6 +2151,8 @@ namespace luil::android {
             application_config config_;
             application_environment environment_;
             int wake_fd_ { -1 };
+            // 이 Activity의 IME 알림에 glue가 단 처리기다. 우리 것으로 바꾸기 전 값이라 끝날 때 되돌린다.
+            void (*glue_text_input_)(GameActivity*, const GameTextInputState*) { nullptr };
             std::unique_ptr<app_host> host_ {};
             std::unique_ptr<renderer_host> renderer_ {};
             input_translator input_ {};
