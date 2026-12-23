@@ -553,42 +553,6 @@ namespace luil::win32 {
         return new uia_element_provider { *this, std::move(id), std::move(container) };
     }
 
-    int uia_root_provider::runtime_key(const ui_element_id& id)
-    {
-        const auto [entry, inserted] { runtime_keys_.try_emplace(id, next_runtime_key_) };
-        if (inserted)
-            ++next_runtime_key_;
-        const int key { entry->second };
-        prune_runtime_keys(id);
-        return key;
-    }
-
-    void uia_root_provider::prune_runtime_keys(const ui_element_id& keep)
-    {
-        if (runtime_keys_.size() < runtime_key_prune_threshold_)
-            return;
-        // tree가 없으면(첫 frame 전·detach 후) 산 id를 알 수 없다 — 비우지
-        // 않는다. 그동안 지도는 새로 물어 온 id만큼만 자란다.
-        const ui_tree* const tree { host_ != nullptr ? host_->accessibility_tree() : nullptr };
-        if (tree == nullptr)
-            return;
-        for (auto entry { runtime_keys_.begin() }; entry != runtime_keys_.end();)
-        {
-            // 지금 tree에 있는 id는 절대 비우지 않는다 — 산 요소의 RuntimeId가
-            // 흔들리면 클라이언트의 같음 비교가 깨진다. 지금 물은 id도 남긴다.
-            if (entry->first != keep && tree->find(entry->first) == nullptr)
-                entry = runtime_keys_.erase(entry);
-            else
-                ++entry;
-        }
-        runtime_key_prune_threshold_ = std::max(runtime_key_prune_floor, runtime_keys_.size() * 2);
-    }
-
-    std::size_t uia_root_provider::runtime_key_count() const noexcept
-    {
-        return runtime_keys_.size();
-    }
-
     void uia_root_provider::announce_focus(const ui_element_id& id)
     {
         uia_element_provider* const provider { make_element_provider(id) };
@@ -1042,7 +1006,7 @@ namespace luil::win32 {
         , id_ { std::move(id) }
         , container_ { std::move(container) }
     {
-        // root가 host·runtime 색인을 들고 있어 요소보다 오래 살아야 한다.
+        // root가 host를 들고 있어 요소보다 오래 살아야 한다.
         root_->AddRef();
     }
 
@@ -1631,11 +1595,17 @@ namespace luil::win32 {
             if (result == nullptr)
                 return E_POINTER;
             *result = nullptr;
-            // 가상 칸은 런타임 지도에서 정리될 수 있다. 본문 키와 행·열 키 자체로 안정된 ID를 만든다.
-            const bool cell { id_.kind == ui_element_kind::table_cell };
-            std::vector<int> identifiers { UiaAppendRuntimeId, root_->runtime_key(cell ? container_ : id_) };
-            if (cell)
-                identifiers.insert(identifiers.end(), id_.owner.begin(), id_.owner.end());
+            // id만으로 짓는다. 지어지지 않은 모델 항목은 tree에 없으므로, root가 번호를 나눠 주고 사라진 것을 거두면
+            // 살아 있는 항목의 값이 바뀐다.
+            //  - [표식, kind, owner의 code unit]이다. 칸의 id(행 키·열 키)는 표를 담지 않아, kind 뒤에 본문 owner의 길이와
+            //    code unit을 앞세운다. 길이가 있어 두 문자열의 경계가 섞이지 않고, 칸이 아닌 id와는 kind가 다르다.
+            std::vector<int> identifiers { UiaAppendRuntimeId, static_cast<int>(id_.kind) };
+            if (id_.kind == ui_element_kind::table_cell)
+            {
+                identifiers.push_back(static_cast<int>(container_.owner.size()));
+                identifiers.insert(identifiers.end(), container_.owner.begin(), container_.owner.end());
+            }
+            identifiers.insert(identifiers.end(), id_.owner.begin(), id_.owner.end());
             SAFEARRAY* const array { SafeArrayCreateVector(VT_I4, 0, static_cast<ULONG>(identifiers.size())) };
             if (array == nullptr)
                 return E_OUTOFMEMORY;

@@ -411,20 +411,24 @@ namespace {
         return owners;
     }
 
-    [[nodiscard]] int runtime_key_of(luil::win32::uia_element_provider& provider)
+    [[nodiscard]] std::vector<int> runtime_id_of(luil::win32::uia_element_provider& provider)
     {
         SAFEARRAY* array { nullptr };
         REQUIRE(provider.GetRuntimeId(&array) == S_OK);
         REQUIRE(array != nullptr);
-        LONG index { 0 };
-        int marker { 0 };
-        REQUIRE(SafeArrayGetElement(array, &index, &marker) == S_OK);
-        REQUIRE(marker == UiaAppendRuntimeId);
-        index = 1;
-        int key { 0 };
-        REQUIRE(SafeArrayGetElement(array, &index, &key) == S_OK);
+        LONG last { -1 };
+        REQUIRE(SafeArrayGetUBound(array, 1u, &last) == S_OK);
+        std::vector<int> identifiers {};
+        for (LONG index { 0 }; index <= last; ++index)
+        {
+            int value { 0 };
+            REQUIRE(SafeArrayGetElement(array, &index, &value) == S_OK);
+            identifiers.push_back(value);
+        }
         static_cast<void>(SafeArrayDestroy(array));
-        return key;
+        REQUIRE(identifiers.size() >= 2u);
+        REQUIRE(identifiers.front() == UiaAppendRuntimeId);
+        return identifiers;
     }
 
     // 나간 이벤트를 그대로 적는 mock 창구다.
@@ -1879,9 +1883,9 @@ TEST_CASE("UIA runtime ids stay stable per element and differ between elements",
     luil::win32::uia_element_provider* const slider { root->make_element_provider({ kind_item, u8"volume" }) };
     luil::win32::uia_element_provider* const button { root->make_element_provider({ kind_item, u8"confirm" }) };
 
-    const int first { runtime_key_of(*slider) };
-    REQUIRE(runtime_key_of(*slider) == first);
-    REQUIRE(runtime_key_of(*button) != first);
+    const std::vector<int> first { runtime_id_of(*slider) };
+    REQUIRE(runtime_id_of(*slider) == first);
+    REQUIRE(runtime_id_of(*button) != first);
 
     button->Release();
     slider->Release();
@@ -2121,52 +2125,6 @@ TEST_CASE("A full UIA sibling traversal of thousands of items stays flat", "[win
 
     const std::chrono::milliseconds elapsed { std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started) };
     REQUIRE(elapsed < std::chrono::milliseconds { 2000 });
-
-    root->Release();
-}
-
-TEST_CASE("Runtime keys of vanished dynamic ids are pruned while live ids stay stable", "[win32][uia]")
-{
-    // 세대마다 동적 id가 전부 갈리는 목록이다 (가상화된 행처럼). 고정 id
-    // 하나가 모든 세대에 함께 산다.
-    constexpr std::size_t generation_count { 40 };
-    constexpr std::size_t row_count { 50 };
-    fake_uia_host host {};
-    auto* const root { new luil::win32::uia_root_provider { host } };
-    const luil::ui_element_id anchor_id { kind_item, u8"anchor" };
-    int anchor_key { 0 };
-
-    for (std::size_t generation = 0; generation < generation_count; ++generation)
-    {
-        auto page { std::make_unique<test_panel>(luil::ui_element_id { kind_panel, u8"root" }) };
-        page->add(std::make_unique<luil::label_element>(anchor_id, luil::label_config { .text = u8"고정" }));
-        for (std::size_t row = 0; row < row_count; ++row)
-            page->add(std::make_unique<luil::label_element>(luil::ui_element_id { kind_item, numbered_owner(u8"row", generation * 1000 + row) }, luil::label_config { .text = u8"행" }));
-        host.tree = std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::move(page), { 0.0f, 0.0f, 200.0f, 1000.0f }, 1.0f));
-
-        luil::win32::uia_element_provider* const first { root->make_element_provider({ kind_item, numbered_owner(u8"row", generation * 1000) }) };
-        const int first_key { runtime_key_of(*first) };
-        for (std::size_t row = 1; row < row_count; ++row)
-        {
-            luil::win32::uia_element_provider* const provider { root->make_element_provider({ kind_item, numbered_owner(u8"row", generation * 1000 + row) }) };
-            static_cast<void>(runtime_key_of(*provider));
-            provider->Release();
-        }
-        // 산 id의 key는 같은 세대 안에서 정리를 지나도 그대로다.
-        REQUIRE(runtime_key_of(*first) == first_key);
-        first->Release();
-
-        luil::win32::uia_element_provider* const anchor { root->make_element_provider(anchor_id) };
-        if (generation == 0)
-            anchor_key = runtime_key_of(*anchor);
-        else
-            REQUIRE(runtime_key_of(*anchor) == anchor_key);
-        anchor->Release();
-    }
-
-    // id가 2천 개 넘게 지나갔지만 지도는 산 id 수의 상수 배에 머문다 —
-    // 사라진 세대의 key는 문턱에서 정리된다.
-    REQUIRE(root->runtime_key_count() < 512);
 
     root->Release();
 }
@@ -4618,4 +4576,63 @@ TEST_CASE("A surface speaks its focus again after lending it to a menu highlight
     REQUIRE(luil::win32::take_focus_announcement(announced, item, false) == item);
     REQUIRE(luil::win32::take_focus_announcement(announced, {}, false) == luil::ui_element_id {});
     REQUIRE(luil::win32::take_focus_announcement(announced, item, false) == item);
+}
+
+TEST_CASE("An unbuilt row keeps its runtime id however many other ids are asked about", "[win32][uia][virtual]")
+{
+    fake_uia_host host {};
+    host.tree = make_long_list_tree();
+    auto* const root { new luil::win32::uia_root_provider { host } };
+    auto* const list { root->make_element_provider({ luil::ui_element_kind::virtual_list, u8"files" }) };
+    VARIANT name { text_variant(L"item503") };
+    auto* const distant { find_item(*list, nullptr, UIA_NamePropertyId, name) };
+    static_cast<void>(VariantClear(&name));
+    REQUIRE(distant != nullptr);
+    const luil::ui_element_id id { distant->element_id() };
+    REQUIRE(host.tree->find(id) == nullptr);
+    const std::vector<int> first { runtime_id_of(*distant) };
+
+    for (std::size_t row { 0 }; row < 1000u; ++row)
+    {
+        auto* const other { root->make_element_provider({ luil::ui_element_kind::virtual_list_row, numbered_owner(u8"item", row) }) };
+        static_cast<void>(runtime_id_of(*other));
+        other->Release();
+    }
+    REQUIRE(runtime_id_of(*distant) == first);
+
+    // 스크롤해 그 행이 지어진 뒤에 container 없이 만든 provider도 같은 요소라고 답한다.
+    host.tree = make_long_list_tree(503.0f * 20.0f);
+    REQUIRE(host.tree->find(id) != nullptr);
+    auto* const built { root->make_element_provider(id) };
+    REQUIRE(runtime_id_of(*built) == first);
+    REQUIRE(runtime_id_of(*distant) == first);
+
+    built->Release();
+    distant->Release();
+    list->Release();
+    root->Release();
+}
+
+TEST_CASE("Runtime ids of cells are told apart by their table and from rows", "[win32][uia][grid]")
+{
+    fake_uia_host host {};
+    auto* const root { new luil::win32::uia_root_provider { host } };
+    const luil::ui_element_id cell { luil::ui_element_kind::table_cell, u8"row1\u001fpath" };
+    const auto id_of = [&](const luil::ui_element_id& id, const luil::ui_element_id& container) {
+        auto* const provider { root->make_element_provider(id, container) };
+        std::vector<int> identifiers { runtime_id_of(*provider) };
+        provider->Release();
+        return identifiers;
+    };
+    const luil::ui_element_id first { luil::ui_element_kind::virtual_list, u8"first" };
+    const luil::ui_element_id second { luil::ui_element_kind::virtual_list, u8"second" };
+
+    REQUIRE(id_of(cell, first) == id_of(cell, first));
+    REQUIRE(id_of(cell, first) != id_of(cell, second));
+    REQUIRE(id_of(cell, first) != id_of({ luil::ui_element_kind::virtual_list_row, cell.owner }, {}));
+    // 표 이름과 칸 키의 경계가 옮겨 가도 같은 값이 되지 않는다.
+    REQUIRE(id_of({ luil::ui_element_kind::table_cell, u8"bc" }, { luil::ui_element_kind::virtual_list, u8"a" })
+        != id_of({ luil::ui_element_kind::table_cell, u8"c" }, { luil::ui_element_kind::virtual_list, u8"ab" }));
+
+    root->Release();
 }

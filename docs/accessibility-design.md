@@ -89,7 +89,7 @@ Id가 더 이상 없으면 동작 query는 `UIA_E_ELEMENTNOTAVAILABLE`을 반환
 
 Model container의 항목 provider는 그 container의 id를 함께 보관한다. 현재 tree에 항목 id가 없으면 container의 model이 따로 지은 행(`access_item_probe`)으로 Name, ControlType, 선택·펼침 상태, 실행에 답하고, `IsOffscreen`은 참, rectangle은 비어 있으며, navigation은 parent(container)만 있다. 항목이 지어지면 같은 provider가 tree의 행으로 답한다. 항목 id가 행의 element id와 같기 때문이다.
 
-Element id가 root에 계속 존재하는 동안 runtime id는 안정적이다. Root map이 커지면 현재 tree에서 사라진 key를 정리해 일시적인 id가 메모리를 계속 차지하지 않게 한다. 사라졌다가 다시 나타난 id는 새 runtime key를 받을 수 있다.
+Runtime id는 element id의 kind와 owner를 그대로 늘어놓은 정수 배열이다. 가상 cell은 id가 table을 담지 않으므로 본문 owner의 길이와 글을 앞세운다. 값이 id에서만 나오므로 tree가 바뀌어도, 지어지지 않은 model item이어도, 사라졌다가 다시 나타나도 같은 id는 같은 runtime id를 답한다. Root가 번호를 나눠 주고 tree에 없는 것을 거두는 방식은 지어지지 않은 item을 가려낼 수 없어 살아 있는 item의 runtime id를 바꾼다.
 
 Provider는 `ProviderOptions_ServerSideProvider | ProviderOptions_UseComThreading`을 선언한다. UI Automation이 호출을 window STA로 marshal하므로 surface 상태는 UI thread가 소유할 수 있다. 따라서 접근성 runtime에는 `com_sta_scope`가 필요하다.
 
