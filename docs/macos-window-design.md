@@ -130,6 +130,15 @@ Skia view의 포인터 추적(`NSTrackingArea`)은 `inactive_hover`(기본 참)�
 
 **편집 메뉴는 표준 selector다** (`undo:`·`redo:`·`cut:`·`copy:`·`paste:`·`selectAll:`). 대상을 두지 않아 첫 응답자에게 간다. 그래서 웹뷰의 입력 칸, 저장 패널의 이름 칸, 대화상자의 입력 칸에서 Command+C·V가 듣는다. luil view는 같은 selector를 구현해, 항목을 눌렀을 때 tree에 그 단축키를 보낸다.
 
+## 10. 실행 중 실패와 종료
+
+worker 예외, 그리기 실패, 화면 남기기 실패는 [실행 중 실패](concepts/threading-model.md#실행-중-실패)의 규칙대로 `app_delegate::on_runtime_failure`에 알린다. 쌓고 내는 차례는 AppKit을 모르는 [`runtime_failure_queue`](../src/macos/runtime_failures.h)이고 iOS host도 같은 것을 쓴다.
+
+- **때.** 통지는 run loop의 기본 모드에서만 울리는 시계가 낸다. 창 크기 끌기, 메뉴, modal 창(`runModal`)은 다른 모드로 돌므로 그것이 끝난 뒤에 알린다. 그 루프 안에서 앱을 끝내면 루프를 부른 쪽이 거둔 앱으로 돌아온다. 파일 패널은 sheet라 도는 루프가 없어 떠 있어도 기다리지 않는다.
+- **닫기.** 훅과 알림 창이 도는 동안의 닫기·Command+Q·`application_exit`는 미뤘다가 다시 낸다. worker가 멈춘 뒤의 닫기는 앱에 먼저 알리고 끝낸다. 로그아웃·재시작·시스템 종료는 미루지 않는다.
+- **끝내기.** 치명적인 실패는 앱이 받지 않았으면 알림 창(`NSAlert`)을 보인 뒤, 받았으면 바로 끝낸다. 끝내는 길은 보통의 종료와 같다. `run_application`은 1을 돌려준다.
+- **smoke 구동**은 알리지 않고 진단과 종료 코드만 낸다. 사람이 누를 창이 뜨면 시험이 멈춘다.
+
 ## 아직 없는 것
 
 - "<제목>에 관하여", 설정(⌘,), 서비스, 모두 최소화(⌥⌘M), 모두 앞으로 가져오기는 메뉴에 없다. ⌘W는 앱이 정한다.
@@ -141,6 +150,7 @@ Skia view의 포인터 추적(`NSTrackingArea`)은 `inactive_hover`(기본 참)�
 
 - core test [`macos_window_rules_tests.cpp`](../tests/macos_window_rules_tests.cpp): 저장 배치 거르기, caption 판정(창 단추·앱 단추·끌기 띠·caption이 아래에 선 tree·caption 없는 tree), 두 번 누르기 설정, 끌기 걸음과 앱이 고친 자리, popup의 화면 자리(창 밖·화면 끝 밀기·하위 메뉴 뒤집기·긴 판).
 - core test [`macos_menu_rules_tests.cpp`](../tests/macos_menu_rules_tests.cpp): 메뉴가 받는 조합과 앱에 가는 조합(`standard_menu_items`가 거짓인 경우 포함), 최소화·확대를 켜는 조건, 한국어·영어 메뉴 글. 플랫폼 test [`macos_app_menu_tests.mm`](../tests/macos_app_menu_tests.mm): 창 없이 세운 실제 `NSMenu`의 차례·단축키·언어 전환과 ⌘M 실행.
+- core test [`macos_runtime_failures_tests.cpp`](../tests/macos_runtime_failures_tests.cpp): 치명적인 실패의 판정, 하나씩 난 차례대로 내기, 도는 동안 난 실패와 닫기의 미룸, 치명적인 실패 뒤와 끝난 앱의 버림.
 - 창 test(CTest 표지 `window`, `LUIL_ENABLE_APPLE_DEVELOPMENT_HOOKS`를 켠 구성): 예제 `luil_tool_window`를 띄워 [입력 대본](../tests/macos)을 돌린다. [`run_window_script.cmake`](../tests/macos/run_window_script.cmake)가 앱의 `luil tool:`·`luil script:` 줄을 차례대로 본다.
 
   | test | 항목 |

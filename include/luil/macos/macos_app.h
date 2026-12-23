@@ -151,7 +151,9 @@ namespace luil::macos {
     //  - 창의 닫기 단추와 Command+Q는 앱이 frame에 실은 닫힘 훅(`ui_frame::close`)을 먼저 부른다. 훅이 없으면
     //    (또는 `ui_command::application_exit`이면) `app_host::shutdown`이 종료 신호를 돌린 뒤 창이 사라지고 이 함수가 돌아온다.
     //    로그아웃·재시작·시스템 종료는 훅을 거치지 않고 같은 길로 끝낸다.
-    // 반환값은 0이면 정상 종료, 아니면 시작에 실패한 것이다.
+    //  - 실행 중 실패는 `app_delegate::on_runtime_failure`로 알린다. 앱이 받지 않은 치명적인 실패는 알림 창(NSAlert)으로 보인 뒤
+    //    닫힘 훅 없이 끝낸다. 창 크기를 끌거나 메뉴·modal 창이 떠 있는 동안은 그것이 끝난 뒤에 알린다 (macos-window-design.md).
+    // 반환값은 0이면 정상 종료, 1이면 시작에 실패했거나 치명적인 실행 중 실패로 끝난 것이다.
     int run_application(const application_config& config, const application_environment& environment);
 
     // 기본 매핑의 시스템 커서다 (`NSCursor*`, 맨 포인터). 앱 정의 모양을 시스템 모양으로 보일 때 `resolve_cursor`에서 쓴다.

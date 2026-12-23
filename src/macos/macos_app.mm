@@ -38,6 +38,7 @@
 #include "macos/menu_rules.h"
 #include "macos/metal_skia_renderer.h"
 #include "macos/notification_center.h"
+#include "macos/runtime_failures.h"
 #include "macos/secret_keyboard.h"
 #include "macos/single_instance_receiver.h"
 #include "macos/surface_capture.h"
@@ -382,6 +383,8 @@ namespace luil::macos {
         std::unique_ptr<accessibility_bridge> accessibility {};
         // 이 표면의 녹화다 (`record_request`).
         frame_recorder recorder {};
+        // 그리지 못한 것을 이미 알렸다. 다시 그려지면 푼다 (`surface_render_failed`).
+        bool render_failing { false };
         // 닫힘 요청을 낸 frame이다. 같은 frame에 거듭 온 요청은 삼킨다.
         std::shared_ptr<const ui_frame> close_requested_frame {};
 
@@ -528,7 +531,7 @@ namespace luil::macos {
             if (quitting_ == false)
                 [NSApp run];
             stop();
-            return 0;
+            return exit_code_;
         }
 
         // 다른 thread가 깨웠다.
@@ -544,7 +547,9 @@ namespace luil::macos {
         // 주 창의 닫기 단추·Command+Q다. 앱이 닫힘을 받아 가면(`ui_frame::close`) 그 동작만 낸다.
         void request_close(const bool from_app)
         {
-            if (exiting_ == false && host_ != nullptr && host_->faulted() == false)
+            if (hold_close(from_app ? deferred_close::app : deferred_close::user))
+                return;
+            if (exiting_ == false && host_ != nullptr)
             {
                 const std::shared_ptr<const ui_frame> frame { host_->acquire_frame() };
                 if (frame != nullptr && frame->close != nullptr)
@@ -1488,7 +1493,7 @@ namespace luil::macos {
             if (path == nil)
                 return;
             // 바탕은 Skia가 그린 frame이다. Metal은 GPU에서 되읽어야 하므로 한 frame을 되읽기로 다시 그린다.
-            if (surface.renderer != nullptr && host_ != nullptr)
+            if (surface.renderer != nullptr && host_ != nullptr && drawing_ended(surface) == false)
             {
                 request_frame_readback();
                 surface.dirty = true;
@@ -1891,6 +1896,12 @@ namespace luil::macos {
             if (stopped_ || host_ == nullptr)
                 return;
             stopped_ = true;
+            failures_.finish();
+            if (failure_timer_ != nil)
+            {
+                [failure_timer_ invalidate];
+                failure_timer_ = nil;
+            }
             // 멈춘 뒤에는 `pump`가 돌지 않는다. 켠 채로 두면 다른 앱의 키 감시와 단축키 도구가 멈춰 있다.
             secret_keyboard_.protect(false);
             if (timer_ != nil)
@@ -1923,6 +1934,9 @@ namespace luil::macos {
                 if (surface->webviews != nullptr)
                     surface->webviews->shutdown();
             host_->shutdown();
+            // 종료 저장이 던졌을 수 있다. 앱은 이미 정리에 들어갔으므로 진단만 남긴다.
+            if (host_->faulted() && failures_.first_worker_stop())
+                log_error(host_->fault_message());
         }
 
         void install_menu()
@@ -2301,11 +2315,15 @@ namespace luil::macos {
             surface.renderer = renderer_host::create(config_.renderer, fault, std::move(factories), error);
             if (surface.renderer == nullptr)
             {
-                log_error(error);
+                // 주 창의 렌더러를 세우지 못한 것은 시작 실패다. 앱에 알리지 않고 `start`가 거짓을 돌려준다.
+                if (surface.main())
+                    log_error(error);
+                else
+                    surface_render_failed(surface, error);
                 return;
             }
             if (surface.renderer->resize(surface.width, surface.height, error) == false)
-                log_error(error);
+                surface_render_failed(surface, error);
             report_renderer(surface);
         }
 
@@ -2349,7 +2367,7 @@ namespace luil::macos {
             {
                 std::u8string error {};
                 if (surface.renderer->resize(surface.width, surface.height, error) == false)
-                    log_error(error);
+                    surface_render_failed(surface, error);
             }
             surface.dirty = true;
             post_metrics(surface);
@@ -2662,6 +2680,141 @@ namespace luil::macos {
                 popup->dirty = true;
         }
 
+        // --- 실행 중 실패 (`app_delegate::on_runtime_failure`) ---
+        //
+        // 실패는 그리기나 크기 변경 한가운데서 난다. 그 자리에서 앱의 훅을 부르면 앱이 띄운 대화상자의 루프가 같은 자리로 다시
+        // 들어온다. 난 자리에서는 쌓기만 하고 run loop의 한 차례를 따로 얻어 낸다 (runtime_failures.h).
+
+        // 실패 하나를 쌓는다. 진단은 앱이 받든 말든 남긴다.
+        //  - smoke 구동은 `[NSApp run]`을 돌지 않고 결과를 종료 코드로 낸다. 거둔 앱에는 알릴 곳이 없다.
+        void queue_failure(runtime_failure failure)
+        {
+            log_error(failure.message);
+            if (config_.smoke_test || stopped_ || host_ == nullptr)
+                return;
+            failures_.push(std::move(failure));
+            request_failure_delivery(0.0);
+        }
+
+        // logic이나 input thread가 멈췄으면 한 번만 쌓는다.
+        void queue_worker_failure()
+        {
+            if (host_ != nullptr && host_->faulted() && failures_.first_worker_stop())
+                queue_failure(make_runtime_failure(runtime_failure_kind::worker_stopped, host_->fault_message()));
+        }
+
+        // 표면을 그리지 못했거나 새 크기로 맞추지 못했다. 이어지는 실패는 다시 그려질 때까지 한 번만 알린다.
+        void surface_render_failed(native_surface& surface, const std::u8string& error)
+        {
+            if (std::exchange(surface.render_failing, true))
+                log_error(error);
+            else
+                queue_failure(make_runtime_failure(runtime_failure_kind::render_failed, error, surface.id));
+        }
+
+        // 쌓인 실패를 낼 차례를 청한다. run loop의 기본 모드에서만 울리는 시계다.
+        //  - 창 크기 끌기, 메뉴, modal 세션은 다른 모드로 돈다. 그것이 끝난 뒤에 울리므로, 통지와 종료가 그 루프를 부른 쪽의
+        //    stack 안에서 일어나지 않는다. 파일 패널은 sheet라 도는 루프가 없고, 떠 있어도 기다리지 않는다.
+        //  - 블록(`CFRunLoopPerformBlock`)으로 청하지 않는다. run loop는 블록 목록을 떼어 내 돌리므로, 훅이 블록 안에서
+        //    대화상자의 루프를 돌리면 같은 목록의 뒤에 있던 깨우기 블록이 훅이 끝날 때까지 갇힌다.
+        void request_failure_delivery(const double seconds)
+        {
+            if (failure_timer_ != nil || failures_.ready() == false)
+                return;
+            const std::shared_ptr<wake_state> state { wake_ };
+            failure_timer_ = [NSTimer timerWithTimeInterval:seconds
+                                                    repeats:NO
+                                                      block:^(NSTimer*) {
+                                                        if (state->target != nullptr)
+                                                            state->target->deliver_failure();
+                                                      }];
+            [[NSRunLoop mainRunLoop] addTimer:failure_timer_ forMode:NSDefaultRunLoopMode];
+        }
+
+        // 앱에 알리고, 받지 않은 치명 실패면 사용자에게 알린다. 도는 동안 닫기와 다른 통지는 기다린다.
+        void notify_failure(const runtime_failure& failure)
+        {
+            try
+            {
+                if (environment_.delegate != nullptr && environment_.delegate->on_runtime_failure(*host_, failure))
+                    return;
+            }
+            catch (...)
+            {
+                log_error(u8"The runtime failure handler threw an exception.");
+            }
+            // 훅이 도는 동안 세션이 끝났으면 알릴 창이 없다.
+            if (failure.fatal == false || stopped_)
+                return;
+            NSAlert* const alert { [NSAlert new] };
+            alert.alertStyle = NSAlertStyleCritical;
+            NSString* const title { make_ns_string(config_.title) };
+            alert.messageText = title.length > 0 ? title : @"luil error";
+            alert.informativeText = make_ns_string(failure.message) ?: @"An error occurred, but its description could not be read.";
+            // 로그아웃·재시작·시스템 종료는 이 창을 기다리지 않는다. 종료 요청이 `request_terminate`까지 오게 한다.
+            alert.window.preventsApplicationTerminationWhenModal = NO;
+            [alert runModal];
+        }
+
+        // 쌓인 실패 하나를 낸다. 한 차례에 하나씩이라 사이사이 다른 이벤트가 돈다.
+        void deliver_failure()
+        {
+            failure_timer_ = nil;
+            // modal 세션 안에서 기본 모드가 돌 수도 있다. 그때 끝내면 세션을 부른 쪽이 거둔 앱으로 돌아온다. 잠시 뒤 다시 본다.
+            if (stopped_ == false && [NSApp modalWindow] != nil)
+            {
+                request_failure_delivery(0.1);
+                return;
+            }
+            const std::optional<runtime_failure> failure { failures_.begin() };
+            if (failure.has_value() == false)
+                return;
+            // 훅 안에서 세션이 끝나도 종료 코드는 실패를 말한다.
+            if (failure->fatal)
+                exit_code_ = 1;
+            notify_failure(*failure);
+            const deferred_close close { failures_.end(failure->fatal) };
+            if (stopped_)
+                return;
+            if (failure->fatal)
+            {
+                // 앱의 닫힘 훅(`ui_frame::close`)을 거치지 않는다. 그 동작을 받을 logic이 없을 수 있다.
+                exiting_ = true;
+                quit();
+                return;
+            }
+            request_failure_delivery(0.0);
+            if (close == deferred_close::exit)
+                exit_application();
+            else if (close != deferred_close::none)
+                request_close(close == deferred_close::app);
+        }
+
+        // 닫기를 지금 하지 않는가다.
+        //  - 통지가 도는 동안의 닫기는 미룬다. 훅이 쥔 host를 그 안에서 거두지 않는다. 훅이 돌아오면 다시 낸다.
+        //  - worker가 멈췄으면 누가 어떤 까닭으로 닫든 앱에 먼저 알린다. 저장하지 않은 일을 지킬 마지막 자리다. 통지가 끝나면
+        //    앱이 끝난다. 닫힘 훅의 동작은 받을 logic이 없어 거치지 않는다.
+        [[nodiscard]] bool hold_close(const deferred_close close)
+        {
+            if (stopped_ || host_ == nullptr)
+                return false;
+            if (failures_.defer(close))
+                return true;
+            if (host_->faulted() == false)
+                return false;
+            queue_worker_failure();
+            return true;
+        }
+
+        // 닫힘 훅을 거치지 않고 끝낸다 (`ui_command::application_exit`).
+        void exit_application()
+        {
+            if (hold_close(deferred_close::exit))
+                return;
+            exiting_ = true;
+            quit();
+        }
+
         // 그릴 것과 다음에 깰 시각을 정리한다. 이벤트·깨우기·시계가 모두 여기로 온다.
         void pump()
         {
@@ -2671,12 +2824,7 @@ namespace luil::macos {
             process_file_dialog();
             process_focus_request();
             synchronize_text_input();
-            if (host_->faulted() && quitting_ == false)
-            {
-                log_error(u8"The logic or input thread stopped on an exception. Closing the window.");
-                quit();
-                return;
-            }
+            queue_worker_failure();
             const auto time { now() };
             const auto paint = [this, time](native_surface& surface) {
                 if (surface.update_deadline.has_value() && time >= *surface.update_deadline)
@@ -2684,7 +2832,7 @@ namespace luil::macos {
                 // 보이지 않는 창(최소화, 다른 창이 다 가림)에는 그리지 않는다. Metal의 `nextDrawable`이 그동안 최대 1초를 막고,
                 // caret 깜빡임 같은 예고가 그 막힘을 frame마다 되풀이한다. 다시 보이면 `on_occlusion_changed`가 그린다.
                 //  - 접근성 계층은 그리지 않아도 맞춘다. 보조 기술과 자동화 도구는 가려진 창도 읽는다.
-                if (window_visible(surface) == false)
+                if (window_visible(surface) == false || drawing_ended(surface))
                 {
                     surface.update_deadline.reset();
                     if (surface.dirty)
@@ -2708,7 +2856,7 @@ namespace luil::macos {
         //  - smoke 구동은 창의 가림을 보지 않는다 (`window_visible`).
         void report_lifecycle()
         {
-            // 그리다가 끝낸 `pump`다. 거두며 내린 창은 앱에 알리지 않는다.
+            // `pump`가 낸 동작이 앱을 끝냈다. 거두며 내린 창은 앱에 알리지 않는다.
             if (stopped_)
                 return;
             const auto presence = [](const native_surface& surface) -> window_presence {
@@ -2783,32 +2931,65 @@ namespace luil::macos {
         //  - 표면 표식으로 찍을 창을 찾는다. 빈 표식은 주 창이다. popup은 그 판을 찍는다 (Win32와 같다).
         void execute_capture(const capture_request& request)
         {
-            native_surface* const target { find_any_surface(request.surface) };
-            if (target == nullptr)
+            std::u8string error {};
+            try
             {
-                log_error(u8"The capture target surface is gone.");
-                return;
+                native_surface* const target { find_any_surface(request.surface) };
+                if (target == nullptr)
+                    error = u8"The capture target surface is gone.";
+                else
+                {
+                    prepared_frame prepared {};
+                    prepare(*target, prepared, false);
+                    if (write_capture(prepared.state, request.path, error))
+                        return;
+                }
             }
-            prepared_frame prepared {};
-            prepare(*target, prepared, false);
-            if (std::u8string error {}; write_capture(prepared.state, request.path, error) == false)
-                log_error(error);
+            catch (...)
+            {
+                // 앱의 요소가 그리다 던졌다. 여기서 거두지 않으면 어느 요청이 실패했는지 잃는다.
+                error = u8"The capture threw an exception.";
+            }
+            queue_failure(make_runtime_failure(runtime_failure_kind::capture_failed, std::move(error), request.surface, request.path));
         }
 
         void execute_record(const record_request& request)
         {
-            native_surface* const target { find_any_surface(request.surface) };
-            if (target == nullptr)
-            {
-                log_error(u8"The recording target surface is gone.");
-                return;
-            }
+            std::u8string path { request.path };
             std::u8string error {};
-            const bool done { request.command == record_command::start ? target->recorder.start(request.path, error) : target->recorder.stop(error) };
+            bool done { false };
+            try
+            {
+                native_surface* const target { find_any_surface(request.surface) };
+                if (request.command == record_command::start)
+                {
+                    done = target != nullptr && target->recorder.start(request.path, error);
+                    if (done)
+                        recording_paths_[request.surface] = request.path;
+                }
+                else
+                {
+                    // 멈추는 요청에는 경로가 없다. 저장하지 못한 파일을 앱이 알게 시작할 때의 경로를 찾는다. 표면이 녹화 도중에
+                    // 사라졌어도 찾을 수 있게 표면이 아니라 여기에 둔다.
+                    if (const auto found { recording_paths_.find(request.surface) }; found != recording_paths_.end())
+                    {
+                        path = std::move(found->second);
+                        recording_paths_.erase(found);
+                    }
+                    done = target != nullptr && target->recorder.stop(error);
+                }
+                if (target == nullptr)
+                    error = u8"The recording target surface is gone.";
+                // 녹화는 그리는 장을 모은다. 시작하면 바로 한 장을 그린다.
+                else
+                    target->dirty = true;
+            }
+            catch (...)
+            {
+                error = u8"The recording threw an exception.";
+            }
             if (done == false)
-                log_error(error);
-            // 녹화는 그리는 장을 모은다. 시작하면 바로 한 장을 그린다.
-            target->dirty = true;
+                queue_failure(make_runtime_failure(runtime_failure_kind::capture_failed, std::move(error), request.surface, std::move(path)));
         }
 
         // 창 명령은 주 창의 것이다 (Win32와 같다). 닫기는 주 창의 닫힘 훅을 거친다.
@@ -2822,8 +3003,7 @@ namespace luil::macos {
                 request_close(from_app);
                 break;
             case ui_command::application_exit:
-                exiting_ = true;
-                quit();
+                exit_application();
                 break;
             case ui_command::window_minimize:
                 [main_.window miniaturize:nil];
@@ -3930,7 +4110,7 @@ namespace luil::macos {
                 {
                     std::u8string error {};
                     if (popup.renderer->resize(popup.width, popup.height, error) == false)
-                        log_error(error);
+                        surface_render_failed(popup, error);
                 }
             }
             const CGFloat radius { state.shape.rounded() ? popup_corner_logical_radius(state.shape.corner) : 0.0 };
@@ -4492,6 +4672,12 @@ namespace luil::macos {
             layer.borderWidth = 1.0 / std::max(1.0f, surface.scale);
         }
 
+        // 주 창을 그리지 못했다. 앱이 끝날 때까지 다시 그리지 않는다. 다른 표면은 계속 그려 본다.
+        [[nodiscard]] static bool drawing_ended(const native_surface& surface) noexcept
+        {
+            return surface.main() && surface.render_failing;
+        }
+
         [[nodiscard]] bool render(native_surface& surface)
         {
             prepared_frame prepared {};
@@ -4503,8 +4689,15 @@ namespace luil::macos {
 
             std::u8string error {};
             const bool drawn { surface.renderer->render(state, error) };
-            if (drawn == false || error.empty() == false)
-                log_error(error);
+            // 그리는 도중이다. 앱에 알리고 끝내는 일은 다음 차례가 한다.
+            if (drawn == false)
+                surface_render_failed(surface, error);
+            else
+            {
+                surface.render_failing = false;
+                if (error.empty() == false)
+                    log_error(error);
+            }
             report_renderer(surface);
             // 녹화 중이면 같은 상태를 한 장 더 태워 모은다.
             if (drawn && surface.recorder.recording())
@@ -4515,9 +4708,6 @@ namespace luil::macos {
                 surface.shadow_stale = false;
                 [surface.window invalidateShadow];
             }
-            // GPU를 요구한 모드는 물러서지 않는다. 그릴 길이 없으므로 끝낸다 (Android와 같다).
-            if (drawn == false && renderer_mode_requires_gpu(config_.renderer) && quitting_ == false)
-                quit();
             surface.dirty = false;
 
             // 시간이 흘러야 바뀌는 그림(애니메이션·tooltip 지연·caret 깜빡임)의 다음 시각이다.
@@ -4571,6 +4761,12 @@ namespace luil::macos {
         std::optional<std::uint32_t> owned_clipboard_sequence_ {};
         std::optional<std::uint32_t> reported_clipboard_sequence_ {};
         NSTimer* clipboard_timer_ { nil };
+        // 쌓인 실행 중 실패와 그것을 낼 시계다 (`queue_failure`). 치명적인 실패로 끝나면 `run`이 1을 돌려준다.
+        runtime_failure_queue failures_ {};
+        NSTimer* failure_timer_ { nil };
+        int exit_code_ { 0 };
+        // 녹화를 시작한 표면과 그 파일 경로다. 멈추다 실패하면 앱에 알린다.
+        std::map<std::u8string, std::u8string> recording_paths_ {};
         // 앱 delegate가 Windows의 창 delegate도 구현했으면 그것이다. 플랫폼 중립 밖의 훅(파일 놓기의 물러섬 등)을 그리로 부른다.
         win32::window_delegate* window_delegate_ { nullptr };
         focus_request_tracker focus_tracker_ {};
