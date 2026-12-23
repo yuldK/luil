@@ -43,6 +43,7 @@ input 스레드의 [`interaction_controller`](../../include/luil/ui/ui_interacti
    - 문맥의 `origin`은 `action_origin::keyboard_context_menu`다. 같은 `right_click` 액션이 오른쪽 클릭과 키를 가른다.
    - 검증: [keyboard_context_menu_tests.cpp](../../tests/keyboard_context_menu_tests.cpp) (배율 1·1.5·2의 행 가운데, 창 밖·반쯤 보이는 행, 꺼진 커서 행, 메뉴 없는 목록, 표 본문).
 2. 초점 컨트롤의 Space·Enter 실행
+   - 누른 채 둔 키의 반복도 실행한다. `set_ignores_key_repeat`를 단 가지의 반복은 여기 앞에서 삼킨다 ([Enter와 기본 버튼](../enter-default-design.md#누른-채-둔-키의-반복)).
 3. Tab·Shift+Tab 초점 이동
 4. F6·Shift+F6 초점 영역 이동: `interaction_config::region_cycle_keys`를 켰고 옮길 영역이 있을 때만이다 ([초점 영역과 F6 순환](../focus-region-design.md))
 5. 초점 텍스트 입력의 편집 키

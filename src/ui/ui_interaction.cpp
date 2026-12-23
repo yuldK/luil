@@ -1783,6 +1783,12 @@ namespace luil {
             return target;
         }
 
+        // 그 요소나 조상이 누른 채 둔 실행 키의 반복을 삼키는가다 (`ui_element::set_ignores_key_repeat`).
+        [[nodiscard]] bool key_repeat_ignored(const ui_tree& tree, const ui_element_id& id)
+        {
+            return std::ranges::any_of(tree.ancestry_of(id), [](const ui_element* const element) { return element->ignores_key_repeat(); });
+        }
+
         // 손가락이 축 방향으로 움직인 만큼 그 컨테이너를 흘린다.
         // 손가락을 위로 올리면 내용도 따라 올라간다 — offset 증가다 (휠의 양수와 같다).
         [[nodiscard]] std::vector<input_action> pan_step(const pan_target& pan, const float from_x, const float from_y, const float to_x, const float to_y)
@@ -3869,6 +3875,19 @@ namespace luil {
                 }
         }
 
+        // 반복을 삼키기로 한 가지에 초점이 있으면 누른 채 둔 Enter·Space는 여기서 끝난다. 실행 키만 거르면 같은 반복이
+        // 키 처리기·기본 버튼·앱 정책으로 새어 다른 것을 실행한다.
+        //  - 여러 줄 칸의 Enter는 줄 바꿈이라는 글자다. 거르지 않는다.
+        //  - 초점이 없으면 그 키가 온 화면의 root를 본다.
+        if (event.repeat && (event.key == key_code::enter || event.key == key_code::space) && event.shortcut_modifier_down() == false)
+        {
+            const bool newline { event.key == key_code::enter && focused_text_input().value_or(text_input_snapshot {}).multiline };
+            const bool focused { snapshot_.focused != ui_element_id {} };
+            const ui_tree* const tree { surface_tree(focused ? snapshot_.focused_surface : event.surface) };
+            if (newline == false && tree != nullptr && tree->root() != nullptr && key_repeat_ignored(*tree, focused ? snapshot_.focused : tree->root()->id()))
+                return {};
+        }
+
         // Space와 Enter는 초점을 가진 컨트롤을 실행한다.
         //  - **초점이 이긴다.** Enter가 초점 테와 다른 자리를 실행하면 테가
         //    거짓말을 한다 (enter-default-design.md). 기본 버튼은 초점이
@@ -3986,6 +4005,9 @@ namespace luil {
         // 없거나 지금 실행할 수 없으면 Enter는 그대로 앱으로 흐른다.
         if (button == nullptr || button->enabled() == false || button->action(ui_trigger::left_click) == nullptr)
             return std::nullopt;
+        // 누른 채 둔 Enter의 반복이다 (대화를 연 키를 아직 떼지 않았다). 삼키기로 한 버튼이면 앱 정책으로도 보내지 않는다.
+        if (event.repeat && key_repeat_ignored(*tree, button->id()))
+            return std::vector<input_action> {};
 
         // 클릭과 같은 경로로 낸다 — 좌표는 그 버튼의 한가운데다 (Space·Esc와 같은 규칙).
         const rect_f box { button->bounds() };
