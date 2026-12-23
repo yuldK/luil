@@ -1,3 +1,5 @@
+#include "desktop_controls.h"
+
 #include "luil/ui/message_box.h"
 
 #include "luil/ui/accessibility.h"
@@ -28,6 +30,8 @@
 #include <vector>
 
 namespace {
+    using luil_test::desktop_metrics;
+
     // 코드포인트가 아니라 byte마다 글자 크기의 절반 폭이다 (12px 글이면 6px). 그래서 geometry를 보는 글은 ASCII로 쓴다.
     // 배율이 2여도 논리 폭은 같아 줄이 바뀌는 자리가 같다.
     [[nodiscard]] float half_size_width(const std::u8string_view text, const float pixel_size)
@@ -135,7 +139,7 @@ namespace {
     [[nodiscard]] std::shared_ptr<const luil::ui_tree> shown(luil::message_box_config config, const luil::rect_f& slot = { 0.0f, 0.0f, 800.0f, 600.0f }, const float scale = 1.0f)
     {
         std::unique_ptr<luil::modal_host_element> host { luil::make_message_box(std::move(config)) };
-        host->arrange({ .slot = slot, .scale = scale, .measurer = &half_size_measurer });
+        host->arrange({ .slot = slot, .scale = scale, .measurer = &half_size_measurer, .metrics = &desktop_metrics() });
         return std::make_shared<const luil::ui_tree>(std::move(host));
     }
 
@@ -497,7 +501,7 @@ TEST_CASE("A message box is as tall as its title, body, and buttons need", "[ui]
 
     SECTION("글자 크기를 키우면 높이가 따라온다")
     {
-        luil::ui_metrics metrics { luil::default_ui_style().metrics };
+        luil::ui_metrics metrics { desktop_metrics() };
         metrics.body_font_size += 4.0f;
         std::unique_ptr<luil::modal_host_element> host { luil::make_message_box(sample()) };
         host->arrange({ .slot = { 0.0f, 0.0f, 800.0f, 600.0f }, .scale = 1.0f, .measurer = &half_size_measurer, .metrics = &metrics });

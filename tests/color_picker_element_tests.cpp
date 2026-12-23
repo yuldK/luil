@@ -1,3 +1,5 @@
+#include "desktop_controls.h"
+
 #include "luil/ui/color_picker_element.h"
 
 #include "luil/app/color_picker_popup.h"
@@ -24,6 +26,9 @@
 // 색 고르기다 (docs/color-picker-design.md). 부분의 자리와 값 규칙은 요소를 직접 배치해 보고, 누름·끌기·키·초점은 controller에
 // 실제 이벤트를 넣어 본다.
 namespace {
+    using luil_test::desktop_metrics;
+    using luil_test::desktop_slot;
+
     constexpr luil::ui_element_kind kind_hex { luil::application_element_kind(0) };
 
     struct color_intent
@@ -87,7 +92,7 @@ namespace {
     [[nodiscard]] std::unique_ptr<luil::color_picker_element> make_picker(luil::color_picker_config config, const luil::rect_f& area = slot, const float scale = 1.0f)
     {
         auto picker { std::make_unique<luil::color_picker_element>(std::move(config)) };
-        picker->arrange({ area, scale });
+        picker->arrange(desktop_slot(area, scale));
         return picker;
     }
 
@@ -95,7 +100,7 @@ namespace {
     {
         // 내용은 이미 배치했다. root는 자리만 잡고 자식을 다시 배치하지 않는다.
         auto root { std::make_unique<panel>(luil::ui_element_id { luil::ui_element_kind::root }) };
-        root->arrange({ { 0.0f, 0.0f, 600.0f, 700.0f }, 1.0f });
+        root->arrange(desktop_slot({ 0.0f, 0.0f, 600.0f, 700.0f }, 1.0f));
         root->add(std::move(content));
         return std::make_shared<const luil::ui_tree>(std::move(root));
     }
@@ -248,19 +253,19 @@ TEST_CASE("The picker builds its parts with owners under the picker owner", "[ui
 TEST_CASE("The logical size is the plane, the bars, the swatch line and the preset rows", "[ui][color-picker]")
 {
     // 200 + 8 + 16 + 8 + 32다.
-    REQUIRE(luil::color_picker_element::size_for(make_config(false)) == luil::size_f { 200.0f, 264.0f });
+    REQUIRE(luil::color_picker_element::size_for(make_config(false), desktop_metrics()) == luil::size_f { 200.0f, 264.0f });
     // 알파 막대가 8 + 16을 더한다.
-    REQUIRE(luil::color_picker_element::size_for(make_config()) == luil::size_f { 200.0f, 288.0f });
+    REQUIRE(luil::color_picker_element::size_for(make_config(), desktop_metrics()) == luil::size_f { 200.0f, 288.0f });
     // 폭 200에 견본 칸 24와 간격 8이면 한 줄에 여섯이다. 넷은 한 줄이다.
-    REQUIRE(luil::color_picker_element::size_for(make_full_config()) == luil::size_f { 200.0f, 320.0f });
+    REQUIRE(luil::color_picker_element::size_for(make_full_config(), desktop_metrics()) == luil::size_f { 200.0f, 320.0f });
     luil::color_picker_config many { make_full_config() };
     many.presets.resize(7u);
-    REQUIRE(luil::color_picker_element::size_for(many) == luil::size_f { 200.0f, 352.0f });
+    REQUIRE(luil::color_picker_element::size_for(many, desktop_metrics()) == luil::size_f { 200.0f, 352.0f });
     // 판과 막대의 크기를 앱이 바꾼다.
     luil::color_picker_config touch { make_config() };
     touch.plane_size = 100.0f;
     touch.bar_height = 32.0f;
-    REQUIRE(luil::color_picker_element::size_for(touch) == luil::size_f { 100.0f, 100.0f + 40.0f + 40.0f + 40.0f });
+    REQUIRE(luil::color_picker_element::size_for(touch, desktop_metrics()) == luil::size_f { 100.0f, 100.0f + 40.0f + 40.0f + 40.0f });
 }
 
 TEST_CASE("The parts are stacked with the gap and the slot narrows the plane", "[ui][color-picker]")
@@ -678,6 +683,7 @@ TEST_CASE("The popup is the picker size plus padding placed under the field", "[
     luil::color_picker_popup_config config {};
     config.id = u8"color-popup";
     config.scale = 2.0f;
+    config.style = luil_test::desktop_style();
     config.below = luil::field_popup_anchor { .field = { 100.0f, 50.0f, 160.0f, 56.0f }, .limit = { 0.0f, 0.0f, 1600.0f, 1600.0f } };
     config.dismiss = [](const luil::popup_dismiss_reason) { return luil::make_app_action(open_intent { false }); };
     const luil::ui_popup popup { luil::make_color_picker_popup(make_full_config(), config) };

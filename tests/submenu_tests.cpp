@@ -1,3 +1,5 @@
+#include "desktop_controls.h"
+
 #include "luil/ui/menu_element.h"
 #include "luil/ui/ui_interaction.h"
 #include "luil/ui/ui_tree.h"
@@ -11,6 +13,9 @@
 #include <variant>
 
 namespace {
+    using luil_test::desktop_metrics;
+    using luil_test::desktop_slot;
+
     class submenu_policy final : public luil::interaction_policy
     {
     public:
@@ -56,7 +61,7 @@ namespace {
     std::shared_ptr<const luil::ui_tree> submenu_tree(const std::size_t depth, std::u8string opened = {})
     {
         return std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(
-            std::make_unique<luil::menu_element>(submenu_config(depth, std::move(opened))), { 0.0f, 0.0f, 180.0f, 60.0f }, 1.0f));
+            std::make_unique<luil::menu_element>(submenu_config(depth, std::move(opened))), { 0.0f, 0.0f, 180.0f, 60.0f }, 1.0f, {}, &desktop_metrics()));
     }
 
     // 깊이 0 메뉴에 자식이 있는 형제 `other`를 셋째 줄로 더한다. 여는 메시지가 연 항목의 키를 싣는다.
@@ -65,7 +70,7 @@ namespace {
         auto config { submenu_config(0, std::move(opened)) };
         config.items.push_back({ .key = u8"other", .label = u8"Other", .children = { { u8"nested", u8"Nested" } } });
         config.open_submenu = [](const std::u8string& key) { return luil::input_action { luil::app_message { key } }; };
-        return std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::make_unique<luil::menu_element>(std::move(config)), { 0.0f, 0.0f, 180.0f, 90.0f }, 1.0f));
+        return std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::make_unique<luil::menu_element>(std::move(config)), { 0.0f, 0.0f, 180.0f, 90.0f }, 1.0f, {}, &desktop_metrics()));
     }
 
     template<typename message_type>

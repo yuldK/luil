@@ -1,3 +1,5 @@
+#include "desktop_controls.h"
+
 #include "luil/ui/accessibility.h"
 #include "luil/ui/app_message.h"
 #include "luil/ui/ui_element.h"
@@ -17,6 +19,9 @@
 
 // 액션 문맥이 싣는 입력의 출처(`origin`)와 실행 순간의 키보드 초점(`focused`), 가상 목록 행의 가운데 누름이다.
 namespace {
+    using luil_test::desktop_metrics;
+    using luil_test::desktop_slot;
+
     constexpr luil::ui_element_kind kind_panel { luil::application_element_kind(0) };
     constexpr luil::ui_element_kind kind_button { luil::application_element_kind(1) };
     constexpr luil::ui_element_kind kind_tool { luil::application_element_kind(2) };
@@ -101,19 +106,19 @@ namespace {
     {
         auto root { std::make_unique<panel>(luil::ui_element_id { kind_panel, u8"root" }) };
         auto open { std::make_unique<panel>(luil::ui_element_id { kind_button, u8"open" }) };
-        open->arrange({ { 10.0f, 10.0f, 100.0f, 30.0f }, 1.0f });
+        open->arrange(desktop_slot({ 10.0f, 10.0f, 100.0f, 30.0f }, 1.0f));
         open->set_action(luil::ui_trigger::left_click, record(u8"open"));
         open->set_action(luil::ui_trigger::right_click, record(u8"menu"));
         root->add(std::move(open));
         auto toolbar { std::make_unique<panel>(luil::ui_element_id { kind_panel, u8"toolbar" }) };
-        toolbar->arrange({ { 190.0f, 0.0f, 100.0f, 50.0f }, 1.0f });
+        toolbar->arrange(desktop_slot({ 190.0f, 0.0f, 100.0f, 50.0f }, 1.0f));
         auto remove { std::make_unique<panel>(luil::ui_element_id { kind_tool, u8"delete" }) };
-        remove->arrange({ { 200.0f, 10.0f, 60.0f, 30.0f }, 1.0f });
+        remove->arrange(desktop_slot({ 200.0f, 10.0f, 60.0f, 30.0f }, 1.0f));
         remove->set_action(luil::ui_trigger::left_click, record(u8"delete"));
         remove->set_preserve_pointer_focus(true);
         toolbar->add(std::move(remove));
         root->add(std::move(toolbar));
-        return std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::move(root), { 0.0f, 0.0f, 400.0f, 300.0f }, 1.0f));
+        return std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::move(root), { 0.0f, 0.0f, 400.0f, 300.0f }, 1.0f, {}, &desktop_metrics()));
     }
 
     [[nodiscard]] std::vector<luil::input_action> click(luil::interaction_controller& controller, const float x, const float y, const int time)

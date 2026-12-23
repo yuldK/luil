@@ -5,6 +5,7 @@
 #include "luil/ui/ui_element.h"
 #include "luil/ui/ui_interaction.h"
 #include "luil/ui/ui_tree.h"
+#include "desktop_controls.h"
 #include "raster_probe.h"
 
 #include <catch2/catch_test_macros.hpp>
@@ -17,6 +18,9 @@
 #include <vector>
 
 namespace {
+    using luil_test::desktop_metrics;
+    using luil_test::desktop_slot;
+
     struct select_intent
     {
         std::u8string value {};
@@ -36,10 +40,10 @@ namespace {
 TEST_CASE("A radio choice group stacks one row per value", "[ui][choice]")
 {
     luil::choice_group_config config { make_config(luil::choice_style::radio) };
-    REQUIRE(luil::choice_group_element::height_for(config) == 3.0f * luil::choice_radio_row_height);
+    REQUIRE(luil::choice_group_element::height_for(config, desktop_metrics()) == 3.0f * luil::choice_radio_row_height);
 
     luil::choice_group_element group { std::move(config) };
-    group.arrange({ { 0.0f, 100.0f, 300.0f, 999.0f }, 2.0f });
+    group.arrange(desktop_slot({ 0.0f, 100.0f, 300.0f, 999.0f }, 2.0f));
     REQUIRE(group.children().size() == 3);
     REQUIRE(group.bounds().height == 3.0f * luil::choice_radio_row_height * 2.0f);
 
@@ -57,10 +61,10 @@ TEST_CASE("A filled toggle choice group splits the slot width evenly inside its 
 {
     luil::choice_group_config config { make_config(luil::choice_style::toggle) };
     config.width = luil::choice_width::fill;
-    REQUIRE(luil::choice_group_element::height_for(config) == luil::choice_toggle_height);
+    REQUIRE(luil::choice_group_element::height_for(config, desktop_metrics()) == luil::choice_toggle_height);
 
     luil::choice_group_element group { std::move(config) };
-    group.arrange({ { 0.0f, 0.0f, 308.0f, 999.0f }, 1.0f });
+    group.arrange(desktop_slot({ 0.0f, 0.0f, 308.0f, 999.0f }, 1.0f));
     // 트랙은 받은 폭 전부이고, 안쪽 여백 2와 칸 사이 2를 뺀 자리를 세 칸이 나눈다: (308 - 2*2 - 2*2) / 3 = 100.
     REQUIRE(group.bounds().width == 308.0f);
     REQUIRE(group.bounds().height == luil::choice_toggle_height);
@@ -86,7 +90,7 @@ TEST_CASE("A fitted toggle choice group sizes every segment to the longest label
     // 가장 긴 글 「카페라떼」(12바이트 → 72)에 좌우 여백 14씩을 더한 100이 모든 칸의 폭이다.
     const float segment { 72.0f + luil::choice_segment_padding * 2.0f };
     const float track { segment * 3.0f + luil::choice_segment_gap * 2.0f + luil::choice_track_padding * 2.0f };
-    const auto preferred { group.preferred_size({ .scale = 1.0f, .measurer = &half_width }, 999.0f) };
+    const auto preferred { group.preferred_size({ .scale = 1.0f, .measurer = &half_width, .metrics = &desktop_metrics() }, 999.0f) };
     REQUIRE(preferred.has_value());
     REQUIRE(preferred->width == track);
     REQUIRE(preferred->height == luil::choice_toggle_height);
@@ -266,7 +270,7 @@ TEST_CASE("A disabled radio draws its ring, dot and label in the disabled color"
             config.items[0].enabled = enabled;
             config.selected = u8"latte";
             // 배율 2: 행 48px, 고리는 (8, 10)–(36, 38)이다.
-            const luil::ui_tree tree { luil::make_arranged_tree(std::make_unique<luil::choice_group_element>(std::move(config)), { 0.0f, 0.0f, 200.0f, 48.0f }, 2.0f) };
+            const luil::ui_tree tree { luil::make_arranged_tree(std::make_unique<luil::choice_group_element>(std::move(config)), { 0.0f, 0.0f, 200.0f, 48.0f }, 2.0f, {}, &desktop_metrics()) };
             luil::testing::raster_frame frame { 200, 48, palette };
             frame.draw(tree, luil::interaction_snapshot {});
             // 고리 둘레와 안쪽 점(가운데 (22, 24))이다. 비활성 색은 반투명일 수 있어 섞인 색으로 남는다.
@@ -290,9 +294,9 @@ TEST_CASE("A radio group answers a width that fits its longest label", "[ui][cho
     luil::choice_group_config config { make_config(luil::choice_style::radio) };
     config.items[0].label = u8"카페라떼";
     const luil::choice_group_element group { config };
-    const auto preferred { group.preferred_size({ .scale = 1.0f, .measurer = &half_width }, 999.0f) };
+    const auto preferred { group.preferred_size({ .scale = 1.0f, .measurer = &half_width, .metrics = &desktop_metrics() }, 999.0f) };
     REQUIRE(preferred.has_value());
     // 여백 4 · 고리 14 · 간격 8 · 「카페라떼」(12바이트 → 72) · 여백 4다.
     REQUIRE(preferred->width == luil::choice_radio_inset * 2.0f + luil::choice_radio_ring_size + luil::choice_radio_label_gap + 72.0f);
-    REQUIRE(preferred->height == luil::choice_group_element::height_for(config));
+    REQUIRE(preferred->height == luil::choice_group_element::height_for(config, desktop_metrics()));
 }

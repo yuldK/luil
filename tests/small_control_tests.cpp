@@ -1,3 +1,5 @@
+#include "desktop_controls.h"
+
 #include "luil/ui/badge_element.h"
 #include "luil/ui/check_element.h"
 #include "luil/ui/dialog_elements.h"
@@ -20,6 +22,9 @@
 #include <string_view>
 
 namespace {
+    using luil_test::desktop_metrics;
+    using luil_test::desktop_slot;
+
     // 글 한 바이트가 글자 크기의 절반 폭이다 (12px에서 6, 10px에서 5).
     const luil::text_measurer half_width { [](const std::u8string_view text, const float pixel_size) { return static_cast<float>(text.size()) * pixel_size * 0.5f; } };
     const luil::measure_context context { .scale = 1.0f, .measurer = &half_width };
@@ -157,11 +162,11 @@ TEST_CASE("A smaller check box sizes and draws from its box size", "[ui][check][
     luil::check_config config {};
     config.checked = true;
     config.box_size = 12.0f;
-    REQUIRE(luil::check_element::indicator_width_for(config) == 12.0f);
+    REQUIRE(luil::check_element::indicator_width_for(config, desktop_metrics()) == 12.0f);
     REQUIRE(luil::check_element { config }.preferred_size(context, 999.0f)->width == 4.0f + 12.0f + 4.0f);
 
     luil::check_element box { config };
-    box.arrange({ .slot = { 0.0f, 0.0f, 40.0f, 24.0f }, .scale = 1.0f });
+    box.arrange({ .slot = { 0.0f, 0.0f, 40.0f, 24.0f }, .scale = 1.0f, .metrics = &desktop_metrics() });
     const ink_box filled { ink_of(render(box, 40, 24, red_accent())) };
     // 상자는 (4, 6)에서 12×12다. 체크 표시가 상자 밖으로 나가지 않는다.
     REQUIRE(filled.left >= 4);
@@ -171,11 +176,11 @@ TEST_CASE("A smaller check box sizes and draws from its box size", "[ui][check][
     REQUIRE(filled.right - filled.left >= 10);
 
     // 기본 크기는 그대로 14다.
-    REQUIRE(luil::check_element::indicator_width_for(luil::check_config {}) == luil::check_box_size);
+    REQUIRE(luil::check_element::indicator_width_for(luil::check_config {}, desktop_metrics()) == luil::check_box_size);
     // 라디오도 같은 크기를 쓴다.
     luil::check_config radio { config };
     radio.style = luil::check_style::radio;
-    REQUIRE(luil::check_element::indicator_width_for(radio) == 12.0f);
+    REQUIRE(luil::check_element::indicator_width_for(radio, desktop_metrics()) == 12.0f);
 }
 
 TEST_CASE("A check box corner radius can square or round the box", "[ui][check][small-control]")
@@ -185,7 +190,7 @@ TEST_CASE("A check box corner radius can square or round the box", "[ui][check][
         config.checked = true;
         config.corner_radius = radius;
         luil::check_element box { config };
-        box.arrange({ .slot = { 0.0f, 0.0f, 40.0f, 24.0f }, .scale = 1.0f });
+        box.arrange({ .slot = { 0.0f, 0.0f, 40.0f, 24.0f }, .scale = 1.0f, .metrics = &desktop_metrics() });
         const SkBitmap bitmap { render(box, 40, 24, red_accent()) };
         // 상자 (4, 5) 14×14의 왼쪽 위 모서리 픽셀이다.
         return marked(bitmap.getColor(4, 5));

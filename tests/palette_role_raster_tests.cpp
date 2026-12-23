@@ -14,6 +14,7 @@
 #include "luil/ui/text_area_element.h"
 #include "luil/ui/ui_element.h"
 #include "luil/ui/ui_tree.h"
+#include "desktop_controls.h"
 #include "raster_probe.h"
 
 #include "include/core/SkFontMetrics.h"
@@ -32,6 +33,9 @@
 
 // 글자·선·성공에 쓰는 팔레트 역할이 실제 그림에 닿는지 본다. 고대비는 기본 테마와 팔레트의 짝이 갈리므로 두 쪽을 함께 건다.
 namespace {
+    using luil_test::desktop_metrics;
+    using luil_test::desktop_slot;
+
     constexpr float raster_scale { 2.0f };
     constexpr int frame_width { 480 };
     constexpr int frame_height { 200 };
@@ -80,7 +84,7 @@ namespace {
 
     [[nodiscard]] luil::ui_tree arranged(std::unique_ptr<luil::ui_element> element, const luil::rect_f& slot)
     {
-        return luil::make_arranged_tree(std::move(element), slot, raster_scale);
+        return luil::make_arranged_tree(std::move(element), slot, raster_scale, {}, &desktop_metrics());
     }
 
     [[nodiscard]] luil::rect_f inner(const luil::rect_f& box, const float inset)
@@ -236,7 +240,7 @@ TEST_CASE("High contrast draws what sits on a hover fill in the highlight pair",
         config.cursor = day_of(9);
         config.today = day_of(9);
         config.select = [](std::chrono::year_month_day) -> luil::input_action { return luil::make_app_action(0); };
-        const luil::ui_tree tree { luil::make_arranged_tree(std::make_unique<luil::calendar_element>(std::move(config)), { 0.0f, 0.0f, 450.0f, 500.0f }, raster_scale) };
+        const luil::ui_tree tree { luil::make_arranged_tree(std::make_unique<luil::calendar_element>(std::move(config)), { 0.0f, 0.0f, 450.0f, 500.0f }, raster_scale, {}, &desktop_metrics()) };
         const luil::high_contrast_colors colors { system_colors() };
         const luil::ui_element_id id { luil::calendar_element::day_id(u8"cal", day_of(9)) };
         const luil::ui_element* const day { tree.find(id) };

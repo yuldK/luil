@@ -1,3 +1,5 @@
+#include "desktop_controls.h"
+
 #include "luil/ui/badge_element.h"
 #include "luil/ui/check_element.h"
 #include "luil/ui/dialog_elements.h"
@@ -21,6 +23,9 @@
 #include <vector>
 
 namespace {
+    using luil_test::desktop_metrics;
+    using luil_test::desktop_slot;
+
     // 글자 하나가 글꼴 크기의 절반 폭인 측정기다 (ASCII만 쓴다). 12px 글 네 자가 24px이다.
     const luil::text_measurer half_width { [](const std::u8string_view text, const float pixel_size) { return static_cast<float>(text.size()) * pixel_size * 0.5f; } };
 
@@ -28,7 +33,7 @@ namespace {
 
     [[nodiscard]] luil::measure_context measuring(const float scale = 1.0f, const luil::ui_metrics* const metrics = nullptr)
     {
-        return { scale, &half_width, metrics };
+        return { scale, &half_width, metrics != nullptr ? metrics : &desktop_metrics() };
     }
 
     [[nodiscard]] luil::ui_element_id named(const char8_t* const owner)
@@ -52,7 +57,7 @@ namespace {
     // 고정 폭 측정기로 배치한 tree다.
     [[nodiscard]] luil::ui_tree arranged(std::unique_ptr<luil::ui_element> root, const luil::rect_f& slot, const float scale = 1.0f)
     {
-        root->arrange({ .slot = slot, .scale = scale, .measurer = &half_width });
+        root->arrange({ .slot = slot, .scale = scale, .measurer = &half_width, .metrics = &desktop_metrics() });
         return luil::ui_tree { std::move(root) };
     }
 

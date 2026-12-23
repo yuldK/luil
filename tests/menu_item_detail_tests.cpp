@@ -5,6 +5,7 @@
 #include "luil/ui/ui_interaction.h"
 #include "luil/ui/ui_tree.h"
 
+#include "desktop_controls.h"
 #include "raster_probe.h"
 
 #include <catch2/catch_test_macros.hpp>
@@ -20,6 +21,9 @@
 
 // 메뉴 항목의 표현력이다: 표식과 아이콘을 함께 두는 칸, 일부 켜짐, 설명 줄, 묶음 제목, 오른쪽 글의 뜻.
 namespace {
+    using luil_test::desktop_metrics;
+    using luil_test::desktop_slot;
+
     struct select_intent
     {
         std::u8string key {};
@@ -63,8 +67,8 @@ namespace {
 
     [[nodiscard]] std::shared_ptr<const luil::ui_tree> make_tree(luil::menu_config config, const float scale = 1.0f)
     {
-        const float height { luil::menu_element::height_for(config) };
-        return std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::make_unique<luil::menu_element>(std::move(config)), { 0.0f, 0.0f, 220.0f * scale, height * scale }, scale));
+        const float height { luil::menu_element::height_for(config, desktop_metrics()) };
+        return std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::make_unique<luil::menu_element>(std::move(config)), { 0.0f, 0.0f, 220.0f * scale, height * scale }, scale, {}, &desktop_metrics()));
     }
 
     class menu_policy final : public luil::interaction_policy
@@ -162,13 +166,13 @@ TEST_CASE("A description line raises its row and the menu height, layout and wid
     const luil::menu_config config { make_config() };
     const float row { luil::menu_item_height };
     const float described { row + luil::menu_description_height };
-    REQUIRE(luil::menu_item_height_for(config.items[5]) == described);
-    REQUIRE(luil::menu_item_height_for(config.items[1]) == row);
+    REQUIRE(luil::menu_item_height_for(config.items[5], desktop_metrics()) == described);
+    REQUIRE(luil::menu_item_height_for(config.items[1], desktop_metrics()) == row);
     // 제목에 설명을 달아도 줄은 늘지 않는다 (제목에는 설명이 없다).
     luil::menu_item_config titled { header(u8"t", u8"t") };
     titled.description = u8"쓰지 않는다";
-    REQUIRE(luil::menu_item_height_for(titled) == row);
-    REQUIRE(luil::menu_element::height_for(config) == 2.0f * luil::menu_padding + 5.0f * row + described + luil::menu_separator_height);
+    REQUIRE(luil::menu_item_height_for(titled, desktop_metrics()) == row);
+    REQUIRE(luil::menu_element::height_for(config, desktop_metrics()) == 2.0f * luil::menu_padding + 5.0f * row + described + luil::menu_separator_height);
 
     for (const float scale : { 1.0f, 1.5f, 2.0f })
     {
@@ -176,7 +180,7 @@ TEST_CASE("A description line raises its row and the menu height, layout and wid
         const luil::ui_element* const locked { tree->find(item(u8"locked")) };
         REQUIRE(locked->bounds().height == described * scale);
         // 마지막 항목의 끝이 메뉴의 아래 여백에 닿는다 — 높이와 배치가 같은 값을 쓴다.
-        REQUIRE(std::abs(locked->bounds().y + locked->bounds().height - (luil::menu_element::height_for(config) - luil::menu_padding) * scale) < 0.01f);
+        REQUIRE(std::abs(locked->bounds().y + locked->bounds().height - (luil::menu_element::height_for(config, desktop_metrics()) - luil::menu_padding) * scale) < 0.01f);
     }
 
     // 폭은 설명 줄도 담는다. 한 글자 10 폭의 측정기에서 가장 긴 것은 설명이다.

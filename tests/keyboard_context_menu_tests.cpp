@@ -1,3 +1,5 @@
+#include "desktop_controls.h"
+
 #include "luil/ui/app_message.h"
 #include "luil/ui/table_element.h"
 #include "luil/ui/ui_element.h"
@@ -17,6 +19,9 @@
 
 // 키보드 컨텍스트 메뉴(Shift+F10·메뉴 키)가 초점 요소 안의 "지금 칸"을 겨냥한다 (`ui_element::keyboard_context_menu_target`).
 namespace {
+    using luil_test::desktop_metrics;
+    using luil_test::desktop_slot;
+
     struct menu_intent
     {
         std::u8string key {};
@@ -64,7 +69,7 @@ namespace {
     [[nodiscard]] std::shared_ptr<const luil::ui_tree> publish(luil::virtual_list_config config, const float scale = 1.0f)
     {
         return std::make_shared<const luil::ui_tree>(
-            luil::make_arranged_tree(std::make_unique<luil::virtual_list_element>(std::move(config)), { 0.0f, 0.0f, 200.0f * scale, 100.0f * scale }, scale));
+            luil::make_arranged_tree(std::make_unique<luil::virtual_list_element>(std::move(config)), { 0.0f, 0.0f, 200.0f * scale, 100.0f * scale }, scale, {}, &desktop_metrics()));
     }
 
     [[nodiscard]] std::optional<menu_intent> menu_of(const std::vector<luil::input_action>& actions)
@@ -169,7 +174,7 @@ TEST_CASE("A table body opens the cursor row's menu from the keyboard", "[ui][ta
     config.rows = make_config(u8"row-1");
     config.rows.owner = u8"grid";
     const std::shared_ptr<const luil::ui_tree> tree { std::make_shared<const luil::ui_tree>(
-        luil::make_arranged_tree(std::make_unique<luil::table_element>(std::move(config)), { 0.0f, 0.0f, 200.0f, 200.0f }, 1.0f))
+        luil::make_arranged_tree(std::make_unique<luil::table_element>(std::move(config)), { 0.0f, 0.0f, 200.0f, 200.0f }, 1.0f, {}, &desktop_metrics()))
     };
     luil::interaction_controller controller {};
     controller.set_tree(tree);

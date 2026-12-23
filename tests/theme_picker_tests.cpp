@@ -3,6 +3,7 @@
 #include "luil/ui/theme_picker_element.h"
 #include "luil/ui/ui_tree.h"
 
+#include "desktop_controls.h"
 #include "text_languages_guard.h"
 
 #include <catch2/catch_test_macros.hpp>
@@ -19,6 +20,9 @@
 #include <vector>
 
 namespace {
+    using luil_test::desktop_metrics;
+    using luil_test::desktop_slot;
+
     struct selected_theme
     {
         luil::theme_preference value {};
@@ -109,9 +113,9 @@ TEST_CASE("Accent swatches split evenly across the rows they need", "[ui][theme-
     config.include_system = false;
     // 32px 견본 17개가 드는 폭이다. 카탈로그를 두 줄에 고르게 나누면 둘째 줄이 한두 개로 남지 않는다.
     const float width { 17.0f * 40.0f - 8.0f };
-    const float height { luil::accent_picker_element::height_for(config, width) };
+    const float height { luil::accent_picker_element::height_for(config, width, desktop_metrics()) };
     REQUIRE(height == 2.0f * 40.0f - 8.0f);
-    const luil::ui_tree tree { luil::make_arranged_tree(std::make_unique<luil::accent_picker_element>(config), { 0.0f, 0.0f, width, height }, 1.0f) };
+    const luil::ui_tree tree { luil::make_arranged_tree(std::make_unique<luil::accent_picker_element>(config), { 0.0f, 0.0f, width, height }, 1.0f, {}, &desktop_metrics()) };
     std::size_t first_row { 0 };
     for (const auto& child : tree.root()->children())
         if (child->bounds().y == 0.0f)

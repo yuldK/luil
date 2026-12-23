@@ -1,3 +1,4 @@
+#include "desktop_controls.h"
 #include "raster_probe.h"
 
 #include "luil/theme/ui_theme.h"
@@ -58,6 +59,9 @@
 #include <vector>
 
 namespace {
+    using luil_test::desktop_metrics;
+    using luil_test::desktop_slot;
+
     constexpr float raster_scale { 2.0f };
 
     // 자식을 실제로 그리는 컨테이너다.
@@ -90,7 +94,7 @@ namespace {
     [[nodiscard]] std::unique_ptr<luil::ui_element> make_button(const luil::ui_element_id& id, const luil::rect_f& slot, const bool default_button)
     {
         auto button { std::make_unique<luil::text_button_element>(id, luil::text_button_config { .default_button = default_button }) };
-        button->arrange({ slot, raster_scale });
+        button->arrange(desktop_slot(slot, raster_scale));
         return button;
     }
 
@@ -111,7 +115,7 @@ namespace {
     [[nodiscard]] luil::ui_tree tree_with(std::unique_ptr<luil::ui_element> element)
     {
         auto root { std::make_unique<raster_group>(luil::ui_element_id { luil::ui_element_kind::root }) };
-        root->arrange({ { 0.0f, 0.0f, 200.0f, 80.0f }, raster_scale });
+        root->arrange(desktop_slot({ 0.0f, 0.0f, 200.0f, 80.0f }, raster_scale));
         root->add(std::move(element));
         return luil::ui_tree { std::move(root) };
     }
@@ -128,7 +132,7 @@ namespace {
     [[nodiscard]] luil::testing::raster_frame draw_split(luil::split_button_config config, const luil::ui_color_palette& palette, const luil::interaction_snapshot& interaction = {})
     {
         auto split { std::make_unique<luil::split_button_element>(std::move(config)) };
-        split->arrange({ split_box, raster_scale });
+        split->arrange(desktop_slot(split_box, raster_scale));
         const luil::ui_tree tree { tree_with(std::move(split)) };
         luil::testing::raster_frame frame { 200, 80, palette, raster_scale };
         frame.draw(tree, interaction);
@@ -140,7 +144,7 @@ namespace {
     {
         const luil::ui_element_id id { luil::application_element_kind(1), u8"reference" };
         auto button { std::make_unique<luil::text_button_element>(id, look) };
-        button->arrange({ split_box, raster_scale });
+        button->arrange(desktop_slot(split_box, raster_scale));
         button->set_enabled(enabled);
         const luil::ui_tree tree { tree_with(std::move(button)) };
         luil::interaction_snapshot interaction {};
@@ -1250,7 +1254,7 @@ TEST_CASE("Slider magnets paint a mark and a ring while the knob holds on", "[ui
         config.change = [](const float) { return luil::input_action {}; };
         // 0.1은 채운 쪽(x 32), 0.75는 빈 쪽(x 162)이다.
         config.magnets = { 0.1f, 0.75f };
-        return luil::make_arranged_tree(std::make_unique<luil::slider_element>(id, std::move(config)), slot, raster_scale);
+        return luil::make_arranged_tree(std::make_unique<luil::slider_element>(id, std::move(config)), slot, raster_scale, {}, &desktop_metrics());
     };
 
     SECTION("marks")
@@ -1494,7 +1498,7 @@ namespace {
     {
         config.owner = u8"bar";
         auto bar { std::make_unique<luil::info_bar_element>(std::move(config)) };
-        bar->arrange({ slot, raster_scale });
+        bar->arrange(desktop_slot(slot, raster_scale));
         auto root { std::make_unique<raster_group>(luil::ui_element_id { luil::ui_element_kind::root }) };
         root->arrange({ { 0.0f, 0.0f, 840.0f, 200.0f }, raster_scale });
         root->add(std::move(bar));
@@ -1663,7 +1667,7 @@ namespace {
         config.buttons = std::move(buttons);
         config.result = [](const std::u8string_view) { return luil::input_action {}; };
         std::unique_ptr<luil::modal_host_element> host { luil::make_message_box(std::move(config)) };
-        host->arrange({ { 0.0f, 0.0f, 800.0f, 400.0f }, raster_scale });
+        host->arrange(desktop_slot({ 0.0f, 0.0f, 800.0f, 400.0f }, raster_scale));
         const luil::ui_tree tree { std::move(host) };
         luil::testing::raster_frame frame { 800, 400, palette, raster_scale };
         frame.draw(tree, luil::interaction_snapshot {});
