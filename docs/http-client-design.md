@@ -86,7 +86,7 @@ Connect, send, receive timeout은 각 단계의 inactivity를 제한한다. `rec
 
 Total deadline은 단일 processing thread가 검사하므로 긴 parsing이나 다른 callback이 관측을 조금 늦출 수 있다. 이는 실시간 interrupt가 아니라 deadline policy다.
 
-Body 없는 request는 기본적으로 `max_redirects`까지 redirect를 따른다. HTTPS에서 HTTP로의 downgrade는 따르지 않는다. `http_redirect_policy::none`은 `Location` header를 포함한 3xx response를 반환한다.
+Body 없는 request는 기본적으로 `max_redirects`까지 redirect를 따른다. HTTPS에서 HTTP로의 downgrade는 따르지 않는다. 계약은 그 한 걸음을 `none`과 같이 다루는 것이다. 3xx가 답이고 `Location`에 `http` 주소가 남으며 `error`가 아니다. 서버의 답은 온전히 왔고 무엇을 할지는 앱이 정한다. Android와 macOS·iOS backend는 직접 판정하고, Windows backend는 이 판정을 WinHTTP의 `WINHTTP_OPTION_REDIRECT_POLICY_DISALLOW_HTTPS_TO_HTTP`에 맡긴다. `http_redirect_policy::none`은 `Location` header를 포함한 3xx response를 반환한다.
 
 Upload body가 하나라도 있으면 policy와 관계없이 redirect를 따르지 않는다. WinHTTP가 redirect request에 body를 신뢰성 있게 재전송하지 못하므로 application이 3xx와 `Location`을 확인해 새 request 여부를 결정해야 한다.
 
