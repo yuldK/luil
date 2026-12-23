@@ -165,8 +165,10 @@ namespace {
     class test_server
     {
     public:
-        test_server()
+        // `signing`이면 서명을 할 수 있다고 알리는 서버를 띄운다.
+        explicit test_server(const bool signing = false)
             : port_ { silent_server {}.port() }
+            , signing_ { signing }
         {
             start();
         }
@@ -186,7 +188,8 @@ namespace {
             program = program.substr(0, program.rfind('/') + 1) + "luil_smb_test_server";
             static_cast<void>(::chmod(program.c_str(), 0755));
             std::string port { std::to_string(port_) };
-            char* const arguments[] { program.data(), port.data(), nullptr };
+            std::string signing { "signing" };
+            char* const arguments[] { program.data(), port.data(), signing_ ? signing.data() : nullptr, nullptr };
             process_ = ::fork();
             if (process_ == 0)
             {
@@ -245,6 +248,7 @@ namespace {
 
     private:
         std::uint16_t port_ { 0 };
+        bool signing_ { false };
         pid_t process_ { -1 };
     };
 
@@ -262,7 +266,7 @@ namespace {
         request.location.share = u8"photos";
         request.location.user = u8"reader";
         request.location.password = u8"secret";
-        // 시험 서버는 서명을 할 수 있다고 알리지 않는다. 계정의 기본값(서명 요구)으로는 붙지 않는다.
+        // 보통의 시험 서버는 서명을 할 수 있다고 알리지 않는다. 계정의 기본값(서명 요구)으로는 붙지 않는다.
         request.location.signing = luil::net::smb_signing::follow_server;
         request.timeout = timeout;
         return request;
@@ -326,6 +330,38 @@ TEST_CASE("A wrong password answers logon_failure", "[net][smb][android][server]
     const smb_response response { sink.snapshot().at(0) };
     CHECK(response.error.kind == smb_error_kind::logon_failure);
     CHECK(response.error.message.find(u8"wrong") == std::u8string::npos);
+}
+
+TEST_CASE("An account with the default signing policy lists and reads on a server that can sign", "[net][smb][android][server]")
+{
+    // 양쪽이 서명 열쇠를 따로 짓고 로그온 뒤의 요청과 답을 서로 검증한다. 열쇠나 서명이 어긋나면 연결이나 요청이 실패한다.
+    test_server server { true };
+    collector sink {};
+    const auto client { make_client(sink) };
+    smb_request request { list_on(server.server(), 10s) };
+    request.location.signing = luil::net::smb_location {}.signing;
+    std::u8string error {};
+    REQUIRE(static_cast<bool>(client->send(request, error)));
+    REQUIRE(sink.wait_for(1, 15s));
+    const smb_response listed { sink.snapshot().at(0) };
+    INFO(describe(listed));
+    REQUIRE(listed.ok());
+    CHECK(listed.entries.size() == 5u);
+
+    request.operation = luil::net::smb_operation::read;
+    request.path = u8"big.bin";
+    request.offset = 1000;
+    request.length = 5000;
+    REQUIRE(static_cast<bool>(client->send(request, error)));
+    REQUIRE(sink.wait_for(2, 15s));
+    const smb_response chunk { sink.snapshot().at(1) };
+    INFO(describe(chunk));
+    REQUIRE(chunk.ok());
+    CHECK(chunk.connection == luil::net::smb_connection_use::reused);
+    REQUIRE(chunk.data.size() == 5000u);
+    CHECK(chunk.data.front() == static_cast<std::uint8_t>(1000 & 0xff));
+    CHECK(chunk.data.back() == static_cast<std::uint8_t>(5999 & 0xff));
+    CHECK(server.alive());
 }
 
 TEST_CASE("An account that requires signing refuses a server that cannot sign", "[net][smb][android][server]")
