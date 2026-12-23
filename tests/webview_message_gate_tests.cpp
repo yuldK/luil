@@ -76,6 +76,46 @@ TEST_CASE("A per-second limit of zero drops every web message", "[win32][webview
     REQUIRE(decision.notify);
 }
 
+TEST_CASE("A webview event address within the limit is left as it is", "[win32][webview]")
+{
+    std::u8string short_url { u8"https://example.com/path?query#fragment" };
+    luil::bound_webview_url(short_url);
+    REQUIRE(short_url == u8"https://example.com/path?query#fragment");
+
+    std::u8string at_limit { u8"https://a/" };
+    at_limit.append(luil::maximum_webview_url_bytes - at_limit.size(), u8'x');
+    const std::u8string expected { at_limit };
+    luil::bound_webview_url(at_limit);
+    REQUIRE(at_limit == expected);
+}
+
+TEST_CASE("A webview event address beyond the limit keeps only its beginning", "[win32][webview]")
+{
+    std::u8string url { u8"https://example.com/" };
+    url.append(luil::maximum_webview_url_bytes, u8'x');
+    const std::u8string whole { url };
+    luil::bound_webview_url(url);
+    REQUIRE(url == whole.substr(0, luil::maximum_webview_url_bytes));
+
+    // 상한에 걸친 여러 바이트 글자는 통째로 뺀다.
+    std::u8string wide { u8"data:," };
+    wide.append(luil::maximum_webview_url_bytes - wide.size() - 1, u8'x');
+    const std::size_t before { wide.size() };
+    wide += u8"가나";
+    luil::bound_webview_url(wide);
+    REQUIRE(wide.size() == before);
+}
+
+TEST_CASE("A webview event address cut inside its authority is dropped", "[win32][webview]")
+{
+    // 앞부분만 남기면 믿는 host로 읽힐 수 있는 주소다.
+    std::u8string url { u8"https://trusted.example:" };
+    url.append(luil::maximum_webview_url_bytes, u8'x');
+    url += u8"@other.example/";
+    luil::bound_webview_url(url);
+    REQUIRE(url.empty());
+}
+
 TEST_CASE("A clock that runs backwards opens a new web message window", "[win32][webview]")
 {
     // 시각이 되돌아가면 창을 다시 연다 — 영영 닫히지 않는 창보다 낫다.

@@ -2,8 +2,19 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <string>
 
 namespace luil {
+    // 사건에 싣는 주소의 상한이다 (UTF-8 바이트).
+    //  - 건수 상한과 message 크기 상한만으로는 inbox에 쌓이는 크기가 묶이지 않는다. 주소는 페이지가 정하고
+    //    (`history.replaceState`, `data:`) 브라우저가 받는 길이는 수 MiB다.
+    inline constexpr std::size_t maximum_webview_url_bytes { 8 * 1024 };
+
+    // 사건의 주소를 상한에 맞춘다. UTF-8 글자 경계에서 앞부분만 남긴다.
+    //  - **자른 자리가 authority 안이면 주소를 비운다.** 앱은 이 값으로 origin을 가리는데, 잘린 authority는
+    //    다른 host로 읽힐 수 있다 (`https://믿는곳:…@다른곳/`).
+    void bound_webview_url(std::u8string& url) noexcept;
+
     // 페이지가 보낸 web message 하나에 내린 판정이다.
     enum class webview_message_verdict
     {
