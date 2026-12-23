@@ -569,6 +569,8 @@ namespace luil::macos {
         // 앱 종료 요청이다 (`applicationShouldTerminate:`). Command+Q와 Dock의 종료는 주 창의 닫기와 같은 길이다.
         //  - 로그아웃·재시작·시스템 종료는 닫힘 훅을 거치지 않고 끝낸다 (app_host.h의 닫힘 훅 약속, Win32 `WM_ENDSESSION`).
         //    훅이 확인 창을 띄우거나 주 창을 숨기면 앱이 남아 세션 종료가 멈춘다. `quit`이 `app_host::shutdown`을 마친다.
+        //  - modal 창이나 sheet가 떠 있으면 AppKit이 이 물음 없이 종료를 막는다 (`NSWindow.preventsApplicationTerminationWhenModal`의
+        //    기본값).
         void request_terminate()
         {
             // 거두었는데 run이 아직 돈다. 다시 끝낸다.
