@@ -23,7 +23,7 @@ Config의 길이, 간격, padding, scroll offset은 논리 픽셀이다. `arrang
 | `stack_element`·`grid_element`·`layer_element` | 자식의 원하는 크기를 쌓거나 겹친 크기 |
 
 - 측정은 그리기와 **같은 글자 크기**로 한다. `measure_context::text_width`가 `scaled_font_size`(시스템 글자 크기 설정 포함)와 배율로 물리 크기를 재서 논리로 되돌린다. 글꼴의 힌팅이 크기마다 달라 논리 크기로 재면 그린 폭과 어긋난다.
-- 버튼·체크 라벨처럼 스타일의 본문 글자로 그리는 element는 `measure_context::style_metrics()`로 잰다. 비어 있으면 내장 스타일이다. 스타일을 바꾼 앱은 `make_arranged_tree(..., &style.metrics)`로 그리기와 같은 치수를 넘긴다(`arrange_context::metrics`).
+- 버튼·체크 라벨처럼 스타일의 본문 글자로 그리는 element는 `measure_context::style_metrics()`로 잰다. 비어 있으면 내장 스타일이다. 스타일을 바꾼 앱은 `make_arranged_tree`에 스타일을 `shared_ptr`로 넘긴다. 그 치수가 `arrange_context::metrics`가 되고, tree가 스타일을 들어 그리기도 같은 치수를 쓴다.
 - 측정기는 배치 문맥의 것이다(`arrange_context::measurer`, 비면 UI 글꼴의 기본 측정기). Test는 고정 폭 가짜를 넣는다.
 - `available_width`는 줄 수가 폭에 달린 내용이 높이를 정하는 폭이다. 한 줄 내용은 무시한다. 여러 줄 label은 label 정렬·말줄임 위에 더한다.
 - arrange 전에 config만으로 답한다. 배치 결과(bounds)를 읽지 않는다.

@@ -90,8 +90,8 @@ struct draw_context
 luil::ui_style style { luil::default_ui_style() };
 style.text.wrap_policy = luil::line_break_policy::unicode;
 style_ = std::make_shared<const luil::ui_style>(std::move(style));
-frame->style = style_;  // 그리기의 `draw_context::wrap_policy`
-frame->tree = make_tree(luil::make_arranged_tree(std::move(root), slot, scale, {}, nullptr, style_.get()));  // 배치·측정
+// 배치·측정이 읽고, tree가 들어 그리기의 `draw_context::wrap_policy`도 같은 값이다.
+frame->tree = make_tree(luil::make_arranged_tree(std::move(root), slot, scale, {}, style_));
 // 한 칸만 어절로 두려면 그 config에 적는다. 적은 값이 스타일보다 앞선다.
 luil::label_config title { .text = u8"설정을 저장했습니다", .wrap = true, .line_break = luil::text::line_break_policy::hangul_words };
 ```
@@ -123,7 +123,7 @@ luil::label_config title { .text = u8"설정을 저장했습니다", .wrap = tru
 - `text_area_wrap_cache::line_break_`는 푼 정책을 기억한다. 무효화 조건은 `config_.line_break`가 아니라 `resolved_line_break_`와 견준다. 그래서 config가 비어 있고 앱이 실행 중에 스타일을 바꿔 정책이 뒤집히면 다음 배치에서 `entries_`·`rows_`가 함께 비워진다. config가 같아도 그렇다.
 - `text_layout_request`의 cache key(`operator==`, `layout_key_hash`)는 구체 값이라 바뀌지 않는다. 풀린 값이 같으면 같은 항목이다.
 
-**두 자리에 같은 값을 준다.** 앱이 스타일을 `make_arranged_tree(..., style)`(배치·측정)와 `ui_frame::style`(그리기)에 같은 포인터로 주는 규칙([테마와 글꼴](concepts/theming.md))이 그대로 정책에도 닿는다. 배치 쪽은 `arrange_context::style`이 이미 tree 끝까지 잇고(`for_child`) `measure()`가 측정 문맥으로 넘긴다. 그리기 쪽은 host가 `draw_frame`에서 `frame_style(state).text.wrap_policy`를 채운다. 한쪽에만 주면 다섯 인자 `draw_text_block`이 배치와 다른 정책으로 접는다.
+**한 곳에 준다.** 앱이 스타일을 `make_arranged_tree`에 `shared_ptr`로 넘기면 tree가 그 값을 든다([테마와 글꼴](concepts/theming.md)). 배치 쪽은 `arrange_context::style`이 tree 끝까지 잇고(`for_child`) `measure()`가 측정 문맥으로 넘긴다. 그리기 쪽은 host가 `draw_frame`에서 `frame_style(state).text.wrap_policy`를 채우고, `frame_style`은 tree의 스타일을 먼저 읽는다. 그래서 다섯 인자 `draw_text_block`이 배치와 같은 정책으로 접는다. tree에 스타일을 싣지 않은 앱은 `ui_frame::style`에 같은 값을 주어야 한다.
 
 **닿지 않는 것.** 한 줄 도우미(`set_single_line_break`)와 `text.lineBreak`는 그대로다. 초점·입력·접근성 이름·UIA 글 범위는 원문이고, 화면 줄 단위 범위만 새 접은 줄을 따른다(지금과 같다). 배율·테마·고대비와 무관하다. 고대비에서 스타일의 색은 쓰이지 않지만 `text`·`metrics`처럼 색이 아닌 칸은 고대비에서도 앱의 값이다. 움직임이 없다.
 

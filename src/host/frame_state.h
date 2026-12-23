@@ -5,6 +5,7 @@
 #include "luil/ui/ui_tree.h"
 
 #include <chrono>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string>
@@ -14,6 +15,7 @@ class SkTypeface;
 
 namespace luil {
     struct inspector_config;
+    struct ui_frame;
 
     // 물리 픽셀 사각형이다 (창 client 기준).
     struct pixel_rect
@@ -65,7 +67,7 @@ namespace luil {
         // theme이 고대비일 때 팔레트를 합성할 시스템 색이다.
         // platform이 OS에서 읽어 채운다 (기본값은 검정 바탕 fallback).
         high_contrast_colors high_contrast {};
-        // 앱이 frame에 실은 스타일이다 (`ui_frame::style`). 없으면 내장 스타일이다.
+        // 앱이 frame에 실은 스타일이다 (`ui_frame::style`). 그리는 `tree`가 스타일을 들면 그쪽이 앞선다 (`frame_style`).
         // 포인터는 렌더 호출 동안만 유효하면 된다 (tree와 같은 규칙).
         const ui_style* style { nullptr };
         // 시스템의 움직임 줄이기 설정이다 (`draw_context::reduce_motion`). platform이 OS에서 읽어 채운다.
@@ -133,8 +135,15 @@ namespace luil {
         std::optional<std::chrono::steady_clock::time_point> now {};
     };
 
-    // frame이 쓸 스타일이다 — 실린 것이 없으면 내장 스타일이다.
+    // frame이 쓸 스타일이다. 그리는 tree의 스타일(`ui_tree::style`), frame에 실은 스타일, 내장 스타일의 차례로 읽는다.
     [[nodiscard]] const ui_style& frame_style(const frame_state& state) noexcept;
+    // 게시하는 frame이 실어야 할 스타일이다. 주 tree의 스타일이 `ui_frame::style`과 값이 다르면 tree의 것이고,
+    // 아니면 `ui_frame::style` 그대로다. 두 포인터가 같으면 값을 비교하지 않는다.
+    //  - 창 테두리, 웹뷰 바닥색, popup 모서리, 한 줄 글의 줄바꿈 처리처럼 플랫폼이 frame에서 읽는 자리가 이 값으로
+    //    tree를 따른다.
+    [[nodiscard]] const std::shared_ptr<const ui_style>& published_style(const ui_frame& frame) noexcept;
+    // `published_style`을 실은 frame이다. 바꿀 것이 없으면 받은 포인터를 그대로, 있으면 사본을 돌려준다.
+    [[nodiscard]] std::shared_ptr<const ui_frame> with_tree_style(std::shared_ptr<const ui_frame> frame);
     // frame의 팔레트다.
     // 고대비는 시스템 색으로, 나머지는 스타일의 중립 색 위에 키 컬러를 얹어 합성한다.
     // 그리기(`draw_frame`)와 창 테두리(DWM)가 **같은 함수**로 같은 팔레트를 본다.

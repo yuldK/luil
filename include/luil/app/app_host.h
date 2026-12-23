@@ -578,6 +578,8 @@ namespace luil {
         // 같은 포인터를 실으면 되고, 바꾸면 다음 frame부터 새 값이다.
         //  - 선호(`appearance`)가 아니라 여기 있는 이유: 사용자 설정이 아니라 **앱의
         //    것**이라 계층이 다르다 (ui_style.h).
+        //  - tree에 스타일을 싣지 않는 앱의 길이다. tree가 스타일을 들면(`ui_tree::style`) 그 표면은 그 값으로 그리고,
+        //    주 tree의 것이 이 칸과 다르면 host가 게시하는 frame의 이 칸에 tree의 것을 싣는다.
         std::shared_ptr<const ui_style> style {};
         // 주 창의 배경 효과다. 테마처럼 frame마다 실으며, 바뀐 frame에서 UI thread가 다시 건다.
         // 보조 창과 popup은 각자 고른다 (`ui_window::backdrop`·`ui_popup::backdrop`).

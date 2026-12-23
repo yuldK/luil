@@ -1,6 +1,7 @@
 #include "host/frame_state.h"
 
 #include "host/inspector_overlay.h"
+#include "luil/app/app_host.h"
 #include "luil/theme/ui_style.h"
 #include "luil/theme/ui_theme.h"
 #include "luil/generated/codicons.h"
@@ -18,23 +19,55 @@
 #include <chrono>
 
 namespace luil {
+    namespace {
+        // 한 표면의 팔레트를 그 표면이 쓸 스타일로 합성한다.
+        [[nodiscard]] ui_color_palette palette_for(const frame_state& state, const ui_style& style) noexcept
+        {
+            // 고대비는 사용자가 고른 시스템 색으로 합성한다 — 앱의 스타일보다 세다.
+            // 키 컬러 경로는 스타일의 중립 색 위에 accent를 얹는 나머지 두 테마의 것이다.
+            if (state.theme == color_theme::high_contrast)
+                return high_contrast_palette_for(state.high_contrast);
+            ui_color_palette palette { color_palette_for(style, state.theme, accent_for(state.accent_id)) };
+            // 캡션도 효과를 비춘다. 창 바탕 역할(`window_background`) 자체는 그대로 둔다 — 체크 표시처럼 그 색을 대비로
+            // 쓰는 자리가 있어 옅게 하면 표시가 흐려진다. 옅어지는 것은 창 전체를 칠하는 바탕(`draw_frame`)과 캡션뿐이다.
+            if (state.backdrop)
+                palette.caption.background = palette.backdrop_background;
+            return palette;
+        }
+    }
+
     const ui_style& frame_style(const frame_state& state) noexcept
     {
+        if (state.tree != nullptr && state.tree->style() != nullptr)
+            return *state.tree->style();
         return state.style != nullptr ? *state.style : default_ui_style();
     }
 
     ui_color_palette frame_palette(const frame_state& state) noexcept
     {
-        // 고대비는 사용자가 고른 시스템 색으로 합성한다 — 앱의 스타일보다 세다.
-        // 키 컬러 경로는 스타일의 중립 색 위에 accent를 얹는 나머지 두 테마의 것이다.
-        if (state.theme == color_theme::high_contrast)
-            return high_contrast_palette_for(state.high_contrast);
-        ui_color_palette palette { color_palette_for(frame_style(state), state.theme, accent_for(state.accent_id)) };
-        // 캡션도 효과를 비춘다. 창 바탕 역할(`window_background`) 자체는 그대로 둔다 — 체크 표시처럼 그 색을 대비로
-        // 쓰는 자리가 있어 옅게 하면 표시가 흐려진다. 옅어지는 것은 창 전체를 칠하는 바탕(`draw_frame`)과 캡션뿐이다.
-        if (state.backdrop)
-            palette.caption.background = palette.backdrop_background;
-        return palette;
+        return palette_for(state, frame_style(state));
+    }
+
+    const std::shared_ptr<const ui_style>& published_style(const ui_frame& frame) noexcept
+    {
+        if (frame.tree == nullptr)
+            return frame.style;
+        const std::shared_ptr<const ui_style>& carried { frame.tree->style() };
+        if (carried == nullptr || carried == frame.style || (frame.style != nullptr && *carried == *frame.style))
+            return frame.style;
+        return carried;
+    }
+
+    std::shared_ptr<const ui_frame> with_tree_style(std::shared_ptr<const ui_frame> frame)
+    {
+        if (frame == nullptr)
+            return frame;
+        const std::shared_ptr<const ui_style>& style { published_style(*frame) };
+        if (style == frame->style)
+            return frame;
+        auto copy { std::make_shared<ui_frame>(*frame) };
+        copy->style = style;
+        return copy;
     }
 
     namespace {
@@ -123,7 +156,20 @@ namespace luil {
         //  - 주 tree의 tooltip·끌기 표시는 위에서 이미 그렸으므로 popup이 그 위를 덮는다. 터치
         //    화면에는 주 tree의 hover tooltip이 서지 않아 겹칠 일이 드물다.
         for (const overlay_layer& layer : state.overlays)
-            draw_overlay(canvas, context, colors, scale, layer, state.inspector);
+        {
+            // popup은 자기 tree가 든 스타일로 그린다. 싣지 않았거나 주 표면과 같은 값이면 위의 문맥 그대로다.
+            const ui_style* const own { layer.tree != nullptr ? layer.tree->style().get() : nullptr };
+            if (own == nullptr || own == &frame_style(state))
+            {
+                draw_overlay(canvas, context, colors, scale, layer, state.inspector);
+                continue;
+            }
+            const ui_color_palette own_colors { palette_for(state, *own) };
+            draw_context own_context { derive_draw_context(context, own_colors, scale) };
+            own_context.metrics = own->metrics;
+            own_context.wrap_policy = own->text.wrap_policy;
+            draw_overlay(canvas, own_context, own_colors, scale, layer, state.inspector);
+        }
 
         // 흘리는 popup의 화살표 칸이다. 내용 위에 판을 깔고 그 가운데 화살표를 둔다.
         //  - 효과가 선 popup이면 판도 효과를 비춘다 (메뉴 몸통이 바탕을 칠하지 않는 것과 같다).

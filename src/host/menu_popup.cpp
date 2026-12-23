@@ -19,8 +19,10 @@ namespace luil {
         popup.anchor = std::move(config.anchor);
         popup.x = config.x;
         popup.y = config.y;
-        const float font_size { config.font_size.value_or(default_ui_style().metrics.body_font_size) };
-        const font_weight weight { config.weight.value_or(default_ui_style().metrics.font_weights.body_text) };
+        // 재는 값과 그리는 값의 근원이 같아야 하므로 둘 다 tree에 실을 스타일에서 읽는다.
+        const ui_style& style { config.style != nullptr ? *config.style : default_ui_style() };
+        const float font_size { config.font_size.value_or(style.metrics.body_font_size) };
+        const font_weight weight { config.weight.value_or(style.metrics.font_weights.body_text) };
         // 폭은 아래에서 tree를 배치하는 `scale`과 같은 배율로 잰다. 항목은 그 배율의 물리 글자 크기로 그려지기 때문이다.
         popup.width = std::isfinite(config.width) && config.width > 0.0f
             ? config.width
@@ -46,14 +48,14 @@ namespace luil {
             popup.y = position.y;
         }
         popup.dismiss = std::move(config.dismiss);
-        const popup_corner corner { config.corner.value_or(default_ui_style().popup.corner) };
+        const popup_corner corner { config.corner.value_or(style.popup.corner) };
         popup.corner = corner;
         popup.border = config.border;
         popup.backdrop = config.backdrop;
         // 둥근 창이면 메뉴의 사각 선이 모서리에서 튀어나온다. 경계는 OS 테두리가 긋는다.
         menu.border = config.border && popup_corner_radius(corner) <= 0.0f;
         auto root { std::make_unique<menu_element>(std::move(menu)) };
-        popup.tree = std::make_shared<const ui_tree>(make_arranged_tree(std::move(root), { 0.0f, 0.0f, popup.width * scale, popup.height * scale }, scale));
+        popup.tree = std::make_shared<const ui_tree>(make_arranged_tree(std::move(root), { 0.0f, 0.0f, popup.width * scale, popup.height * scale }, scale, {}, std::move(config.style)));
         return popup;
     }
 
@@ -112,6 +114,9 @@ namespace luil {
             && menu_element::content_height_for(child) * scale > area.height)
             child.maximum_height = std::max(menu_row_height() + 2.0f * menu_padding, std::floor(area.height / scale));
         popup.anchor = parent.id;
+        // 하위 메뉴는 부모의 스타일을 잇는다.
+        if (popup.style == nullptr && parent.tree != nullptr)
+            popup.style = parent.tree->style();
         popup.below.reset();
         popup.fit_to_limit = false;
         ui_popup placed { make_menu_popup(std::move(child), std::move(popup)) };

@@ -69,7 +69,9 @@ namespace luil {
     class ui_tree
     {
     public:
-        explicit ui_tree(std::unique_ptr<ui_element> root);
+        // `style`은 이 tree를 배치한 앱 스타일이다 (`style()`). 손으로 배치한 tree는 뿌리의 `arrange_context::style`에
+        // 준 것과 같은 값을 싣는다. 비우면 싣지 않는다.
+        explicit ui_tree(std::unique_ptr<ui_element> root, std::shared_ptr<const ui_style> style = {});
         ui_tree(ui_tree&&) noexcept = default;
         ui_tree& operator=(ui_tree&&) noexcept = default;
         ui_tree(const ui_tree&) = delete;
@@ -79,6 +81,10 @@ namespace luil {
         // root element다. 빈 tree(null root)면 nullptr다 — 생성자가 null을
         // 허용하므로 다른 질의(find·hit_test)와 같은 규칙으로 답한다.
         [[nodiscard]] const ui_element* root() const noexcept;
+        // 이 tree를 배치한 앱 스타일이다. 싣지 않았으면 빈 포인터다.
+        //  - host는 이 tree를 이 스타일의 팔레트와 치수로 그린다. 비었으면 `ui_frame::style`, 그것도 비었으면 내장
+        //    스타일이다 (theme-preset-design.md의 "스타일이 닿는 길").
+        [[nodiscard]] const std::shared_ptr<const ui_style>& style() const noexcept;
         [[nodiscard]] const ui_element* hit_test(float x, float y) const;
         // 좌표에서 tooltip을 보일, 누름을 통과시키는 요소다 (`ui_element::set_tooltip_passthrough`). 없으면 nullptr다.
         //  - hit test와 같은 순서(위에 그려진 것 먼저, 자르는 컨테이너 밖은 보지 않는다)로 훑어, 그 칸보다 위에서 누름을
@@ -301,6 +307,8 @@ namespace luil {
         static constexpr std::size_t no_access_position { static_cast<std::size_t>(-1) };
 
         std::unique_ptr<ui_element> root_ {};
+        // 배치에 쓴 앱 스타일이다 (`style()`).
+        std::shared_ptr<const ui_style> style_ {};
         // 그리기 순서로 평탄화한 색인이다.
         // 화면에 걸친 element만 담기므로 작다.
         std::vector<const ui_element*> index_ {};
@@ -343,10 +351,18 @@ namespace luil {
     //    tree는 지금처럼 생성자를 그대로 쓴다. 조립 방식이 실제로 다르고,
     //    빠뜨린 배치는 어느 쪽이든 `unarranged()`가 드러낸다.
     //  - `surface`는 그릴 수 있는 표면 전체다 (`arrange_context::surface`). 비우면 자리 밖을 모른다.
-    //  - `metrics`는 내용 크기를 재는 스타일 치수다 (`arrange_context::metrics`). 비우면 내장 스타일이다. 스타일을
-    //    바꾼 앱이 그리기와 같은 치수를 준다.
+    //  - `metrics`는 내용 크기를 재는 스타일 치수다 (`arrange_context::metrics`). 비우면 내장 스타일이다.
     //  - `style`은 컴포넌트가 배치에서 읽는 앱 스타일이다 (`arrange_context::style`). `metrics`를 비우고 `style`을 주면
     //    그 스타일의 치수를 쓴다 — 스타일 하나를 넘기면 둘이 맞는다.
+    //  - `style`을 주면 그 **사본**을 tree에 싣는다 (`ui_tree::style`). `metrics`를 함께 주면 치수를 그것으로 바꾼 사본이다.
+    //    `metrics`만 주면 싣지 않는다 — 치수만 넘긴 앱의 색이 바뀌지 않는다. 그 tree의 그리기 치수는 `ui_frame::style`이
+    //    정하므로 앱이 둘을 맞춘다.
     [[nodiscard]] ui_tree make_arranged_tree(
         std::unique_ptr<ui_element> root, const rect_f& slot, float scale, const rect_f& surface = {}, const ui_metrics* metrics = nullptr, const ui_style* style = nullptr);
+
+    // 스타일을 `shared_ptr`로 넘기는 길이다. 복사하지 않고 그 포인터를 tree에 싣는다. 배치·그리기·popup이 이 한 값을
+    // 보므로 앱은 스타일을 여기 한 곳에만 넘긴다.
+    //  - 비었으면 내장 스타일로 배치하고 싣지 않는다.
+    //  - `style`에 기본값이 없는 것은 `surface` 자리에 `{}`를 주는 호출이 모호해지지 않게 하기 위해서다.
+    [[nodiscard]] ui_tree make_arranged_tree(std::unique_ptr<ui_element> root, const rect_f& slot, float scale, const rect_f& surface, std::shared_ptr<const ui_style> style);
 }
