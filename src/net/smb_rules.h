@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <string>
 #include <string_view>
+#include <vector>
 
 // SMB client의 순수 규칙이다. libsmb2를 모르므로 어느 구성에서나 세우고 Windows의 core test에서도 돈다.
 namespace luil::net {
@@ -51,6 +52,15 @@ namespace luil::net {
     // (-errno: 연결 재설정·끊긴 파이프·닿지 않는 망 등) 서버가 세션·트리를 잃었다(NT 상태). 로그온 실패·접근 거부·없는
     // 경로처럼 서버가 요청에 답한 실패는 아니다.
     [[nodiscard]] bool smb_connection_lost(int status, std::uint32_t nt_status) noexcept;
+
+    // 서버가 준 항목·공유 이름을 앱에 넘겨도 되는가. 비었거나 `.`·`..`이거나, 경로 구분자(`/`·`\`)나 제어 문자가 있으면
+    // 안 된다 — SMB의 이름에는 올 수 없는 글자이고, 앱이 폴더 경로 뒤에 이어 붙이면 그 폴더 밖을 가리킨다. 공백은 이름의
+    // 일부다.
+    [[nodiscard]] bool smb_safe_name(std::u8string_view name) noexcept;
+
+    // 찾은 서버의 호스트 이름과 주소를 같은 규칙으로 거른다. 호스트 이름이 어긴 서버는 빼고, 어긴 주소만 있으면 그 주소를
+    // 뺀다. 표시 이름은 사람이 읽는 글이라 그대로 둔다.
+    void smb_filter_found_servers(std::vector<smb_server_found>& servers);
 
     // 요청이 붙을 공유다. 공유 목록은 같은 계정의 `IPC$`에 붙는다 (연결의 열쇠와 여는 공유가 같은 값을 쓴다).
     [[nodiscard]] std::u8string_view smb_connection_share(const smb_request& request) noexcept;
