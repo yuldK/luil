@@ -1,3 +1,5 @@
+#include "desktop_controls.h"
+
 #include "luil/ui/number_input.h"
 
 #include "luil/ui/app_message.h"
@@ -20,6 +22,9 @@
 // 숫자 칸은 글을 읽고 재는 순수 함수와, 그것으로 증감·오류를 보이는 칸으로 나뉜다 (number-input-design.md).
 
 namespace {
+    using luil_test::desktop_metrics;
+    using luil_test::desktop_slot;
+
     using luil::number_input_problem;
     using luil::value_step;
 
@@ -87,7 +92,7 @@ namespace {
         view.anchor = text.size();
         view.text = std::move(text);
         auto input { std::make_unique<luil::text_input_element>(luil::ui_element_id { kind_number, u8"seconds" }, std::move(view), std::move(config)) };
-        input->arrange({ { 0.0f, 0.0f, 160.0f, 28.0f + luil::text_input_element::error_height_for(input->config()) }, 1.0f });
+        input->arrange(desktop_slot({ 0.0f, 0.0f, 160.0f, 28.0f + luil::text_input_element::error_height_for(input->config()) }, 1.0f));
         return input;
     }
 
@@ -413,7 +418,7 @@ TEST_CASE("Spin buttons step the number and stay out of the tab order", "[number
     REQUIRE(stepped_text((*up)(luil::ui_action_context { increase.id() })) == u8"15");
     REQUIRE(stepped_text((*down)(luil::ui_action_context { decrease.id() })) == u8"5");
     // 글이 차지하는 폭에서 스핀 기둥을 뺀다.
-    REQUIRE(luil::text_input_element::trailing_width_for(input->config()) == luil::text_input_spin_width + luil::text_input_icon_gap);
+    REQUIRE(luil::text_input_element::trailing_width_for(input->config(), desktop_metrics()) == luil::text_input_spin_width + luil::text_input_icon_gap);
 }
 
 TEST_CASE("An error line sits under the box and the field reads as invalid", "[number][input][accessibility]")

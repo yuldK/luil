@@ -1,3 +1,5 @@
+#include "desktop_controls.h"
+
 #include "luil/ui/info_bar_element.h"
 
 #include "luil/ui/app_message.h"
@@ -15,6 +17,8 @@
 #include <string_view>
 
 namespace {
+    using luil_test::desktop_metrics;
+
     // 코드포인트마다 글자 크기의 절반 폭이다 (12px 글이면 6px). 굵기와 무관하다.
     [[nodiscard]] float half_size_width(const std::u8string_view text, const float pixel_size)
     {
@@ -25,7 +29,7 @@ namespace {
 
     [[nodiscard]] luil::measure_context context_at(const float scale)
     {
-        return luil::measure_context { .scale = scale, .measurer = &half_size_measurer };
+        return luil::measure_context { .scale = scale, .measurer = &half_size_measurer, .metrics = &desktop_metrics() };
     }
 
     struct retry_intent

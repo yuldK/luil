@@ -1,3 +1,5 @@
+#include "desktop_controls.h"
+
 #include "luil/ui/group_element.h"
 
 #include "luil/ui/app_message.h"
@@ -11,6 +13,9 @@
 #include <vector>
 
 namespace {
+    using luil_test::desktop_metrics;
+    using luil_test::desktop_slot;
+
     struct toggle_intent
     {
         bool open { false };
@@ -41,14 +46,14 @@ TEST_CASE("A group's height follows its collapse state", "[ui][group]")
 {
     luil::group_config config {};
     config.content_height = 120.0f;
-    REQUIRE(luil::group_element::height_for(config) == luil::group_header_height + 120.0f);
+    REQUIRE(luil::group_element::height_for(config, desktop_metrics()) == luil::group_header_height + 120.0f);
 
     config.collapsed = true;
-    REQUIRE(luil::group_element::height_for(config) == luil::group_header_height);
+    REQUIRE(luil::group_element::height_for(config, desktop_metrics()) == luil::group_header_height);
 
     // slot 높이가 아니라 자기 상태의 높이를 갖는다.
     luil::group_element group { config };
-    group.arrange({ { 0.0f, 10.0f, 400.0f, 999.0f }, 2.0f });
+    group.arrange(desktop_slot({ 0.0f, 10.0f, 400.0f, 999.0f }, 2.0f));
     REQUIRE(group.bounds().height == luil::group_header_height * 2.0f);
 }
 
@@ -67,7 +72,7 @@ TEST_CASE("A collapsed group leaves its content out of the tree", "[ui][group]")
     auto content { make_content() };
     const content_probe* const probe { content.get() };
     luil::group_element open { expanded, std::move(content) };
-    open.arrange({ { 0.0f, 0.0f, 400.0f, 200.0f }, 1.0f });
+    open.arrange(desktop_slot({ 0.0f, 0.0f, 400.0f, 200.0f }, 1.0f));
     REQUIRE(open.children().size() == 2);
     // 내용은 제목 줄 바로 아래에 놓인다.
     REQUIRE(probe->bounds().y == luil::group_header_height);

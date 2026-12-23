@@ -1,3 +1,4 @@
+#include "desktop_controls.h"
 #include "raster_probe.h"
 
 #include "ui/badge_paint.h"
@@ -23,6 +24,9 @@
 #include <vector>
 
 namespace {
+    using luil_test::desktop_metrics;
+    using luil_test::desktop_slot;
+
     constexpr float raster_scale { 2.0f };
 
     struct select_intent
@@ -128,7 +132,7 @@ namespace {
         luil::tab_bar_config config { make_config(4) };
         config.selected = u8"tab-b";
         config.style = style_of(variant);
-        const luil::ui_tree tree { luil::make_arranged_tree(std::make_unique<luil::tab_bar_element>(std::move(config)), { 0.0f, 0.0f, 1280.0f, 72.0f }, raster_scale) };
+        const luil::ui_tree tree { luil::make_arranged_tree(std::make_unique<luil::tab_bar_element>(std::move(config)), { 0.0f, 0.0f, 1280.0f, 72.0f }, raster_scale, {}, &desktop_metrics()) };
         luil::testing::raster_frame frame { 1280, 72, luil::color_palette_for(theme), raster_scale };
         frame.draw(tree, interaction);
         return frame;
@@ -565,7 +569,7 @@ TEST_CASE("A close slot indicator turns into the close button under the pointer"
         luil::tab_bar_style style {};
         style.indicator_placement = placement;
         config.style = style;
-        const luil::ui_tree tree { luil::make_arranged_tree(std::make_unique<luil::tab_bar_element>(std::move(config)), { 0.0f, 0.0f, 640.0f, 72.0f }, raster_scale) };
+        const luil::ui_tree tree { luil::make_arranged_tree(std::make_unique<luil::tab_bar_element>(std::move(config)), { 0.0f, 0.0f, 640.0f, 72.0f }, raster_scale, {}, &desktop_metrics()) };
         luil::testing::raster_frame frame { 640, 72, palette, raster_scale };
         frame.draw(tree, interaction);
         return frame;

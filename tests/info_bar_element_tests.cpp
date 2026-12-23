@@ -1,3 +1,5 @@
+#include "desktop_controls.h"
+
 #include "luil/ui/info_bar_element.h"
 
 #include "luil/ui/accessibility.h"
@@ -24,6 +26,8 @@
 #include <vector>
 
 namespace {
+    using luil_test::desktop_metrics;
+
     // 코드포인트마다 글자 크기의 절반 폭이다 (12px 글이면 6px). 배율이 2면 폭도 두 배가 되어 줄이 바뀌는 자리가 같다.
     // 공백으로만 나뉜 ASCII 글을 쓰면 줄을 나누는 규칙(uax14가 나중에 바꾼다)과 무관하게 줄 수가 정해진다.
     [[nodiscard]] float half_size_width(const std::u8string_view text, const float pixel_size)
@@ -35,12 +39,12 @@ namespace {
 
     [[nodiscard]] luil::measure_context context_at(const float scale)
     {
-        return luil::measure_context { .scale = scale, .measurer = &half_size_measurer };
+        return luil::measure_context { .scale = scale, .measurer = &half_size_measurer, .metrics = &desktop_metrics() };
     }
 
     [[nodiscard]] luil::arrange_context arrange_at(const luil::rect_f& slot, const float scale)
     {
-        return luil::arrange_context { .slot = slot, .scale = scale, .measurer = &half_size_measurer };
+        return luil::arrange_context { .slot = slot, .scale = scale, .measurer = &half_size_measurer, .metrics = &desktop_metrics() };
     }
 
     struct retry_intent

@@ -1,3 +1,5 @@
+#include "desktop_controls.h"
+
 #include "luil/ui/menu_element.h"
 
 #include "luil/ui/app_message.h"
@@ -14,6 +16,9 @@
 #include <vector>
 
 namespace {
+    using luil_test::desktop_metrics;
+    using luil_test::desktop_slot;
+
     struct select_intent
     {
         std::u8string key {};
@@ -52,16 +57,16 @@ namespace {
 TEST_CASE("A menu stacks its items and counts separators into its height", "[ui][menu]")
 {
     const luil::menu_config config { make_config() };
-    REQUIRE(luil::menu_row_height() == luil::menu_item_height);
+    REQUIRE(luil::menu_row_height(desktop_metrics()) == luil::menu_item_height);
     // 시스템이 글자를 키우면 줄도 같은 배율로 커진다. 키운 글자가 이웃 항목에 닿지 않는다.
     REQUIRE(luil::set_system_font_sizes({ 0.0f, 2.0f }));
-    REQUIRE(luil::menu_row_height() == 2.0f * luil::menu_item_height);
-    REQUIRE(luil::menu_element::height_for(config) == 2.0f * luil::menu_padding + 6.0f * luil::menu_item_height + luil::menu_separator_height);
+    REQUIRE(luil::menu_row_height(desktop_metrics()) == 2.0f * luil::menu_item_height);
+    REQUIRE(luil::menu_element::height_for(config, desktop_metrics()) == 2.0f * luil::menu_padding + 6.0f * luil::menu_item_height + luil::menu_separator_height);
     REQUIRE(luil::set_system_font_sizes({}));
-    REQUIRE(luil::menu_element::height_for(config) == 2.0f * luil::menu_padding + 3.0f * luil::menu_item_height + luil::menu_separator_height);
+    REQUIRE(luil::menu_element::height_for(config, desktop_metrics()) == 2.0f * luil::menu_padding + 3.0f * luil::menu_item_height + luil::menu_separator_height);
 
     luil::menu_element menu { make_config() };
-    menu.arrange({ { 0.0f, 0.0f, 160.0f, luil::menu_element::height_for(config) }, 1.0f });
+    menu.arrange(desktop_slot({ 0.0f, 0.0f, 160.0f, luil::menu_element::height_for(config) }, 1.0f));
     REQUIRE(menu.children().size() == 3);
     // 첫 항목은 여백 아래에서 시작하고, 구분선 있는 항목은 그만큼 더 내려간다.
     REQUIRE(menu.children()[0]->bounds().y == luil::menu_padding);
@@ -89,7 +94,7 @@ TEST_CASE("A menu absorbs hits on its padding and separators", "[ui][menu][hit]"
 {
     // 배치: padding 4 + open(26) + rename(26) + 구분선(9) + delete(26).
     luil::menu_element menu { make_config() };
-    menu.arrange({ { 0.0f, 0.0f, 160.0f, luil::menu_element::height_for(make_config()) }, 1.0f });
+    menu.arrange(desktop_slot({ 0.0f, 0.0f, 160.0f, luil::menu_element::height_for(make_config()) }, 1.0f));
 
     // 항목 위에서는 그 항목이 임자다 (open: y 4..30).
     const luil::ui_element* const item { menu.hit_test(80.0f, 10.0f) };

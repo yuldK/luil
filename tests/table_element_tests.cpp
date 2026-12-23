@@ -7,6 +7,7 @@
 #include "luil/ui/ui_element.h"
 #include "luil/ui/ui_interaction.h"
 #include "luil/ui/ui_tree.h"
+#include "desktop_controls.h"
 #include "raster_probe.h"
 
 #include "include/core/SkCanvas.h"
@@ -27,6 +28,9 @@
 #include <vector>
 
 namespace {
+    using luil_test::desktop_metrics;
+    using luil_test::desktop_slot;
+
     constexpr luil::ui_element_kind kind_cell { luil::application_element_kind(0) };
 
     struct sort_intent
@@ -188,7 +192,7 @@ namespace {
 
     [[nodiscard]] std::shared_ptr<const luil::ui_tree> published(luil::table_config config, const float scale = 1.0f)
     {
-        return std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::make_unique<luil::table_element>(std::move(config)), { 0.0f, 0.0f, 200.0f * scale, 300.0f * scale }, scale));
+        return std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::make_unique<luil::table_element>(std::move(config)), { 0.0f, 0.0f, 200.0f * scale, 300.0f * scale }, scale, {}, &desktop_metrics()));
     }
 
     constexpr luil::ui_element_kind kind_editor { luil::application_element_kind(1) };
@@ -363,7 +367,7 @@ namespace {
     {
         auto owned { std::make_unique<luil::table_element>(std::move(config)) };
         const luil::table_element* const table { owned.get() };
-        return { std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::move(owned), { 0.0f, 0.0f, width * scale, 300.0f * scale }, scale)), table };
+        return { std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::move(owned), { 0.0f, 0.0f, width * scale, 300.0f * scale }, scale, {}, &desktop_metrics())), table };
     }
 
     [[nodiscard]] std::vector<luil::ui_element_id> child_ids(const luil::ui_element& element)
@@ -1003,7 +1007,7 @@ TEST_CASE("A horizontal bar stands under the rows only while the columns overflo
     config.scroll_horizontal_to = [](const float offset) { return luil::make_app_action(scroll_x_to_intent { offset }); };
     auto owned { std::make_unique<luil::table_element>(std::move(config)) };
     const luil::table_element* const table { owned.get() };
-    const luil::ui_tree tree { luil::make_arranged_tree(std::move(owned), { 0.0f, 0.0f, 200.0f, 300.0f }, 1.0f) };
+    const luil::ui_tree tree { luil::make_arranged_tree(std::move(owned), { 0.0f, 0.0f, 200.0f, 300.0f }, 1.0f, {}, &desktop_metrics()) };
     REQUIRE(tree.duplicate_ids().empty());
     REQUIRE(tree.unarranged().empty());
 
@@ -1043,7 +1047,7 @@ TEST_CASE("A horizontal bar stands under the rows only while the columns overflo
     narrow_config.columns[2].width = 40.0f;
     auto narrow_owned { std::make_unique<luil::table_element>(std::move(narrow_config)) };
     const luil::table_element* const narrow { narrow_owned.get() };
-    const luil::ui_tree narrow_tree { luil::make_arranged_tree(std::move(narrow_owned), { 0.0f, 0.0f, 200.0f, 300.0f }, 1.0f) };
+    const luil::ui_tree narrow_tree { luil::make_arranged_tree(std::move(narrow_owned), { 0.0f, 0.0f, 200.0f, 300.0f }, 1.0f, {}, &desktop_metrics()) };
     REQUIRE(narrow_tree.unarranged().empty());
     REQUIRE(narrow->horizontal_bar() != nullptr);
     REQUIRE(narrow->horizontal_bar()->visible() == false);
@@ -1991,7 +1995,7 @@ TEST_CASE("Three equal columns divide the available width without an extra bar",
         for (const float available : { 301.0f, 302.0f })
         {
             const auto widths { luil::table_column_widths(config.columns, available, scale) };
-            const auto bars { luil::table_scrollbars_for(config, 272.0f, available * scale, 300.0f * scale, scale) };
+            const auto bars { luil::table_scrollbars_for(config, 272.0f, available * scale, 300.0f * scale, scale, desktop_metrics()) };
             CAPTURE(available, scale, widths, bars.horizontal, bars.vertical);
             REQUIRE(widths.size() == 3u);
             CHECK(widths[0] == std::round(available * scale / 3.0f) / scale);
@@ -2014,6 +2018,6 @@ TEST_CASE("Three equal columns divide the available width without an extra bar",
     const std::vector<float> minimum { 40.25f, 40.75f, 19.5f };
     REQUIRE(luil::table_column_widths(config.columns, 100.5f) == minimum);
     REQUIRE(luil::table_column_widths(config.columns, 100.0f) == minimum);
-    REQUIRE(luil::table_scrollbars_for(config, 272.0f, 100.5f, 300.0f) == luil::table_scrollbars { false, false });
-    REQUIRE(luil::table_scrollbars_for(config, 272.0f, 100.0f, 300.0f) == luil::table_scrollbars { true, true });
+    REQUIRE(luil::table_scrollbars_for(config, 272.0f, 100.5f, 300.0f, 1.0f, desktop_metrics()) == luil::table_scrollbars { false, false });
+    REQUIRE(luil::table_scrollbars_for(config, 272.0f, 100.0f, 300.0f, 1.0f, desktop_metrics()) == luil::table_scrollbars { true, true });
 }

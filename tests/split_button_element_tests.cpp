@@ -1,3 +1,5 @@
+#include "desktop_controls.h"
+
 #include "luil/ui/split_button_element.h"
 
 #include "luil/ui/app_message.h"
@@ -18,6 +20,9 @@
 #include <vector>
 
 namespace {
+    using luil_test::desktop_metrics;
+    using luil_test::desktop_slot;
+
     constexpr luil::ui_element_kind kind_other { luil::application_element_kind(0) };
 
     const luil::ui_element_id root_id { luil::ui_element_kind::split_button, u8"save" };
@@ -70,12 +75,12 @@ namespace {
     [[nodiscard]] std::shared_ptr<const luil::ui_tree> make_tree(luil::split_button_config config, const float width = 160.0f)
     {
         auto root { std::make_unique<luil::root_element>() };
-        root->arrange({ { 0.0f, 0.0f, 400.0f, 100.0f }, 1.0f });
+        root->arrange(desktop_slot({ 0.0f, 0.0f, 400.0f, 100.0f }, 1.0f));
         auto split { std::make_unique<luil::split_button_element>(std::move(config)) };
-        split->arrange({ { 10.0f, 10.0f, width, 28.0f }, 1.0f });
+        split->arrange(desktop_slot({ 10.0f, 10.0f, width, 28.0f }, 1.0f));
         root->add(std::move(split));
         auto other { std::make_unique<luil::text_button_element>(other_id, luil::text_button_config { .text = u8"다른" }) };
-        other->arrange({ { 300.0f, 10.0f, 80.0f, 28.0f }, 1.0f });
+        other->arrange(desktop_slot({ 300.0f, 10.0f, 80.0f, 28.0f }, 1.0f));
         other->set_action(luil::ui_trigger::left_click, [](const luil::ui_action_context&) { return std::vector<luil::input_action> {}; });
         root->add(std::move(other));
         return std::make_shared<const luil::ui_tree>(std::move(root));
@@ -214,7 +219,7 @@ TEST_CASE("A split button scales the arrow with the surface and keeps its width 
 
 TEST_CASE("A split button wants the body's width plus the arrow", "[ui][split-button][layout]")
 {
-    const luil::measure_context measure { 1.0f, &half_width, nullptr };
+    const luil::measure_context measure { 1.0f, &half_width, &desktop_metrics() };
     constexpr float infinite { std::numeric_limits<float>::infinity() };
 
     // 짧은 글은 글자 버튼의 최소 폭이다.

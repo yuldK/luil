@@ -1,3 +1,5 @@
+#include "desktop_controls.h"
+
 #include "luil/ui/grouped_list_element.h"
 
 #include "luil/ui/app_message.h"
@@ -15,6 +17,9 @@
 #include <vector>
 
 namespace {
+    using luil_test::desktop_metrics;
+    using luil_test::desktop_slot;
+
     struct activate_intent
     {
         std::u8string key {};
@@ -67,10 +72,10 @@ namespace {
 TEST_CASE("A grouped list stacks headers and contents and sums its height", "[ui][grouped-list]")
 {
     luil::grouped_list_element list { luil::grouped_list_config {}, make_groups() };
-    REQUIRE(list.content_height() == 2.0f * luil::list_header_height + 500.0f);
+    REQUIRE(list.content_height(desktop_metrics()) == 2.0f * luil::list_header_height + 500.0f);
 
     // 흘리지 않았을 때는 모두 제자리다.
-    list.arrange({ { 0.0f, 0.0f, 300.0f, list.content_height() }, 1.0f });
+    list.arrange(desktop_slot({ 0.0f, 0.0f, 300.0f, list.content_height(desktop_metrics()) }, 1.0f));
     const luil::ui_element* const recent { header_of(list, u8"recent") };
     const luil::ui_element* const old { header_of(list, u8"old") };
     REQUIRE(recent->bounds().y == 0.0f);
@@ -83,7 +88,7 @@ TEST_CASE("A grouped list pins the passing header to the viewport top", "[ui][gr
     // scroll view가 하듯 흘러간 만큼 올린 slot과 스크롤 값을 준다.
     // 창은 y=0에서 시작하고 100만큼 흘렀다.
     luil::grouped_list_element list { luil::grouped_list_config {}, make_groups() };
-    list.arrange({ { 0.0f, -100.0f, 300.0f, list.content_height() }, 1.0f, 100.0f });
+    list.arrange({ .slot = { 0.0f, -100.0f, 300.0f, list.content_height(desktop_metrics()) }, .scale = 1.0f, .scroll_offset = 100.0f, .metrics = &desktop_metrics() });
 
     // 첫 그룹(0~224)을 지나는 중이라 그 머리행이 창 위(y=0)에 붙는다.
     const luil::ui_element* const recent { header_of(list, u8"recent") };
@@ -96,7 +101,7 @@ TEST_CASE("A grouped list pins the passing header to the viewport top", "[ui][gr
 
     // 배율이 있어도 논리 값 계산은 같다.
     luil::grouped_list_element scaled { luil::grouped_list_config {}, make_groups() };
-    scaled.arrange({ { 0.0f, -200.0f, 600.0f, scaled.content_height() * 2.0f }, 2.0f, 100.0f });
+    scaled.arrange({ .slot = { 0.0f, -200.0f, 600.0f, scaled.content_height(desktop_metrics()) * 2.0f }, .scale = 2.0f, .scroll_offset = 100.0f, .metrics = &desktop_metrics() });
     REQUIRE(header_of(scaled, u8"recent")->bounds().y == 0.0f);
 }
 
@@ -104,7 +109,7 @@ TEST_CASE("A grouped list header is pushed out by the next group's arrival", "[u
 {
     // 첫 그룹 끝(224)이 창 위로 다가오도록 210만큼 흘린다.
     luil::grouped_list_element list { luil::grouped_list_config {}, make_groups() };
-    list.arrange({ { 0.0f, -210.0f, 300.0f, list.content_height() }, 1.0f, 210.0f });
+    list.arrange({ .slot = { 0.0f, -210.0f, 300.0f, list.content_height(desktop_metrics()) }, .scale = 1.0f, .scroll_offset = 210.0f, .metrics = &desktop_metrics() });
 
     // 머리행 바닥이 그룹 끝(14)에 걸려 위로 밀려난다.
     const luil::ui_element* const recent { header_of(list, u8"recent") };
@@ -128,7 +133,7 @@ TEST_CASE("A sticky header wins the hit test over the row scrolled beneath it", 
 
     // 100만큼 흘러 recent 머리행이 창 위(y 0..24)에 붙고,
     // recent 내용(-76..124)이 그 아래를 지나간다.
-    list.arrange({ { 0.0f, -100.0f, 300.0f, list.content_height() }, 1.0f, 100.0f });
+    list.arrange({ .slot = { 0.0f, -100.0f, 300.0f, list.content_height(desktop_metrics()) }, .scale = 1.0f, .scroll_offset = 100.0f, .metrics = &desktop_metrics() });
 
     // 겹치는 자리(10, 10): 머리행이 임자다.
     const luil::ui_element* const on_header { list.hit_test(10.0f, 10.0f) };
@@ -147,7 +152,7 @@ TEST_CASE("A grouped list works as scroll view content", "[ui][grouped-list]")
     auto list { std::make_unique<luil::grouped_list_element>(luil::grouped_list_config {}, make_groups()) };
     const luil::grouped_list_element* const probe { list.get() };
     luil::scroll_view_config config {};
-    config.content_height = probe->content_height();
+    config.content_height = probe->content_height(desktop_metrics());
     config.scroll_offset = 100.0f;
     luil::scroll_view_element view { luil::ui_element_id { luil::application_element_kind(71) }, config };
     view.set_content(std::move(list));
@@ -182,7 +187,7 @@ TEST_CASE("Sticky headers survive several layers between the scroll view and the
     // (tree-arrange-design.md).
     auto list { std::make_unique<luil::grouped_list_element>(luil::grouped_list_config {}, make_groups()) };
     const luil::grouped_list_element* const list_view { list.get() };
-    const float content_height { list_view->content_height() };
+    const float content_height { list_view->content_height(desktop_metrics()) };
 
     luil::sidebar_config sidebar {};
     sidebar.expanded_width = 300.0f;
@@ -197,7 +202,7 @@ TEST_CASE("Sticky headers survive several layers between the scroll view and the
     view.scroll_offset = 100.0f;
     luil::scroll_view_element scroller { luil::ui_element_id { luil::application_element_kind(72) }, view };
     scroller.set_content(std::move(stack));
-    scroller.arrange({ { 0.0f, 0.0f, 300.0f, 200.0f }, 1.0f });
+    scroller.arrange(desktop_slot({ 0.0f, 0.0f, 300.0f, 200.0f }, 1.0f));
 
     // 100만큼 흘렀으므로 첫 그룹의 머리행이 창 위(y=0)에 붙어 있어야 한다.
     const luil::ui_element* const recent { header_of(*list_view, u8"recent") };

@@ -1,3 +1,5 @@
+#include "desktop_controls.h"
+
 #include "luil/ui/dialog_elements.h"
 
 #include "luil/generated/codicons.h"
@@ -164,13 +166,13 @@ TEST_CASE("A text input reserves room for the glyph and the clear button", "[ui]
 {
     // 담는 쪽이 칸 폭을 정하므로(측정 단계가 없다) 아이콘이 먹는 폭을 알려 준다.
     REQUIRE(luil::text_input_element::leading_width_for(luil::text_input_config {}) == 0.0f);
-    REQUIRE(luil::text_input_element::trailing_width_for(luil::text_input_config {}) == 0.0f);
+    REQUIRE(luil::text_input_element::trailing_width_for(luil::text_input_config {}, luil_test::desktop_metrics()) == 0.0f);
 
     luil::text_input_config searchable {};
     searchable.leading_glyph = luil::codicons::icon_search;
     searchable.clear = [](const luil::ui_action_context&) -> std::vector<luil::input_action> { return {}; };
     REQUIRE(luil::text_input_element::leading_width_for(searchable) == luil::text_input_glyph_size + luil::text_input_icon_gap);
-    REQUIRE(luil::text_input_element::trailing_width_for(searchable) == luil::text_input_clear_size + luil::text_input_icon_gap);
+    REQUIRE(luil::text_input_element::trailing_width_for(searchable, luil_test::desktop_metrics()) == luil::text_input_clear_size + luil::text_input_icon_gap);
 }
 
 TEST_CASE("A text input makes the clear button only when the app gives an action", "[ui][dialog]")

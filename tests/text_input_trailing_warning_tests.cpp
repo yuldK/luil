@@ -1,3 +1,5 @@
+#include "desktop_controls.h"
+
 #include "luil/ui/dialog_elements.h"
 
 #include "luil/theme/ui_theme.h"
@@ -15,6 +17,9 @@
 #include <vector>
 
 namespace {
+    using luil_test::desktop_metrics;
+    using luil_test::desktop_slot;
+
     // byte마다 10이다.
     const luil::text_measurer ten { [](const std::u8string_view text, float) { return static_cast<float>(text.size()) * 10.0f; } };
 
@@ -53,12 +58,12 @@ namespace {
 
 TEST_CASE("A text input trailing text takes width from the visible text", "[ui][dialog][text-input][trailing-text]")
 {
-    const luil::measure_context context { .scale = 1.0f, .measurer = &ten };
+    const luil::measure_context context { .scale = 1.0f, .measurer = &ten, .metrics = &desktop_metrics() };
     luil::text_input_config config {};
     config.trailing_text = u8"MB";
     // "MB"(20) + 간격 5. 한 인자 판은 단추 몫만이다.
     REQUIRE(luil::text_input_element::trailing_width_for(config, context) == 25.0f);
-    REQUIRE(luil::text_input_element::trailing_width_for(config) == 0.0f);
+    REQUIRE(luil::text_input_element::trailing_width_for(config, desktop_metrics()) == 0.0f);
     config.clear = [](const luil::ui_action_context&) -> std::vector<luil::input_action> { return {}; };
     REQUIRE(luil::text_input_element::trailing_width_for(config, context) == luil::text_input_clear_size + luil::text_input_icon_gap + 25.0f);
 

@@ -1,3 +1,5 @@
+#include "desktop_controls.h"
+
 #include "luil/ui/slider_element.h"
 
 #include "luil/ui/app_message.h"
@@ -12,6 +14,9 @@
 #include <vector>
 
 namespace {
+    using luil_test::desktop_metrics;
+    using luil_test::desktop_slot;
+
     constexpr luil::ui_element_kind kind_slider { luil::application_element_kind(0) };
 
     // 값 변화 메시지의 앱 쪽 정의다.
@@ -32,7 +37,7 @@ namespace {
         config.value = value;
         config.change = make_change_factory();
         auto slider { std::make_unique<luil::slider_element>(luil::ui_element_id { kind_slider }, config) };
-        slider->arrange({ { 100.0f, 40.0f, width, 20.0f * scale }, scale });
+        slider->arrange(desktop_slot({ 100.0f, 40.0f, width, 20.0f * scale }, scale));
         return slider;
     }
 
@@ -53,7 +58,7 @@ namespace {
             config.change_to = [](const float target) { return luil::input_action { luil::app_message { target_intent { target } } }; };
         config.magnets = std::move(magnets);
         auto slider { std::make_unique<luil::slider_element>(luil::ui_element_id { kind_slider }, config) };
-        slider->arrange({ { 100.0f, 40.0f, width, 20.0f * scale }, scale });
+        slider->arrange(desktop_slot({ 100.0f, 40.0f, width, 20.0f * scale }, scale));
         return slider;
     }
 
@@ -102,7 +107,7 @@ TEST_CASE("A slider clamps the value it is given", "[ui][slider]")
     REQUIRE(luil::slider_element::clamp_value(luil::slider_config { .value = 4.0f }) == 1.0f);
     // 범위가 뒤집혀 있으면 값이 곧 최소다.
     REQUIRE(luil::slider_element::clamp_value(luil::slider_config { .minimum = 5.0f, .maximum = 5.0f, .value = 9.0f }) == 5.0f);
-    REQUIRE(luil::slider_element::height_for(luil::slider_config {}) == luil::slider_row_height);
+    REQUIRE(luil::slider_element::height_for(luil::slider_config {}, desktop_metrics()) == luil::slider_row_height);
 }
 
 TEST_CASE("A slider turns a drag into value deltas", "[ui][slider]")

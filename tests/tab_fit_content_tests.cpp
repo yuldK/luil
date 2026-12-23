@@ -1,3 +1,5 @@
+#include "desktop_controls.h"
+
 #include "luil/ui/tab_bar_element.h"
 
 #include "luil/theme/ui_theme.h"
@@ -20,6 +22,8 @@
 #include <vector>
 
 namespace {
+    using luil_test::desktop_metrics;
+
     // 글 한 바이트가 글자 크기의 절반 폭이다 (12px에서 6, 10px에서 5).
     const luil::text_measurer half_width { [](const std::u8string_view text, const float pixel_size) { return static_cast<float>(text.size()) * pixel_size * 0.5f; } };
 
@@ -52,7 +56,7 @@ namespace {
 
     void arrange(luil::tab_bar_element& bar, const float width, const float scale = 1.0f)
     {
-        bar.arrange({ .slot = { 0.0f, 0.0f, width * scale, 36.0f * scale }, .scale = scale, .measurer = &half_width });
+        bar.arrange({ .slot = { 0.0f, 0.0f, width * scale, 36.0f * scale }, .scale = scale, .measurer = &half_width, .metrics = &desktop_metrics() });
     }
 
     [[nodiscard]] std::vector<float> widths_of(const luil::tab_bar_element& bar)

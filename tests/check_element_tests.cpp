@@ -5,6 +5,7 @@
 #include "luil/ui/dialog_elements.h"
 #include "luil/ui/ui_element.h"
 #include "luil/ui/ui_tree.h"
+#include "desktop_controls.h"
 #include "raster_probe.h"
 
 #include <catch2/catch_test_macros.hpp>
@@ -16,6 +17,9 @@
 #include <vector>
 
 namespace {
+    using luil_test::desktop_metrics;
+    using luil_test::desktop_slot;
+
     struct toggle_intent
     {
         std::u8string owner {};
@@ -33,10 +37,10 @@ TEST_CASE("A check control fills the slot width and its configured row height", 
     config.owner = u8"wrap";
     config.label = u8"줄 바꿈";
     config.toggle = make_toggle(u8"wrap");
-    REQUIRE(luil::check_element::height_for(config) == luil::check_row_height);
+    REQUIRE(luil::check_element::height_for(config, desktop_metrics()) == luil::check_row_height);
 
     luil::check_element control { config };
-    control.arrange({ { 10.0f, 20.0f, 200.0f, 101.0f }, 2.0f });
+    control.arrange(desktop_slot({ 10.0f, 20.0f, 200.0f, 101.0f }, 2.0f));
 
     // 높이는 설정이 정하고 폭은 slot을 다 쓴다 — 라벨까지 줄 전체가 눌린다.
     // 남는 높이는 위아래로 나눈다. 높은 행에 이웃한 글·단추와 가운데가 맞고, 홀수 픽셀은 아래에 남는다.
@@ -51,7 +55,7 @@ TEST_CASE("A check control in a slot no taller than its row keeps the top edge",
     luil::check_element control { luil::check_config {} };
     for (const float height : { 0.0f, 10.0f, luil::check_row_height, luil::check_row_height + 1.0f })
     {
-        control.arrange({ { 0.0f, 20.0f, 200.0f, height }, 1.0f });
+        control.arrange(desktop_slot({ 0.0f, 20.0f, 200.0f, height }, 1.0f));
         CAPTURE(height);
         REQUIRE(control.bounds() == luil::rect_f { 0.0f, 20.0f, 200.0f, luil::check_row_height });
     }
@@ -105,15 +109,15 @@ TEST_CASE("The indicator width follows the style", "[ui][check]")
 {
     // 라벨 없이 여럿을 줄 맞춰 놓을 때 담는 쪽이 이 값을 쓴다.
     luil::check_config box {};
-    REQUIRE(luil::check_element::indicator_width_for(box) == luil::check_box_size);
+    REQUIRE(luil::check_element::indicator_width_for(box, desktop_metrics()) == luil::check_box_size);
 
     luil::check_config radio {};
     radio.style = luil::check_style::radio;
-    REQUIRE(luil::check_element::indicator_width_for(radio) == luil::check_box_size);
+    REQUIRE(luil::check_element::indicator_width_for(radio, desktop_metrics()) == luil::check_box_size);
 
     luil::check_config knob {};
     knob.style = luil::check_style::toggle_switch;
-    REQUIRE(luil::check_element::indicator_width_for(knob) == luil::check_switch_width);
+    REQUIRE(luil::check_element::indicator_width_for(knob, desktop_metrics()) == luil::check_switch_width);
 }
 
 TEST_CASE("A mixed checkbox reads as partly checked and other styles ignore it", "[ui][check]")
@@ -181,7 +185,7 @@ TEST_CASE("Independent toggle buttons expose Toggle state and keep button sizing
     REQUIRE(info.checked == true);
     REQUIRE(info.selected.has_value() == false);
     REQUIRE(info.mixed == false);
-    REQUIRE(luil::check_element::height_for(config) == 28.0f);
+    REQUIRE(luil::check_element::height_for(config, desktop_metrics()) == 28.0f);
     const auto actions { (*control.action(luil::ui_trigger::left_click))({}) };
     REQUIRE(std::get<luil::app_message>(actions.front()).get<toggle_intent>()->owner == u8"pin");
     REQUIRE(control.accessibility().checked == true);
@@ -197,8 +201,8 @@ TEST_CASE("A toggle chip keeps button sizing and draws its accent edge only when
     config.style = luil::check_style::toggle_chip;
     config.mixed = true;
     config.toggle = make_toggle(u8"bold");
-    REQUIRE(luil::check_element::height_for(config) == luil::text_button_height);
-    REQUIRE(luil::check_element::indicator_width_for(config) == 0.0f);
+    REQUIRE(luil::check_element::height_for(config, desktop_metrics()) == luil::text_button_height);
+    REQUIRE(luil::check_element::indicator_width_for(config, desktop_metrics()) == 0.0f);
 
     // 칩도 독립 토글 버튼과 같은 계약이다 — 눌린 상태를 Toggle로 알리고 일부 상태는 없다.
     config.checked = true;
@@ -210,7 +214,7 @@ TEST_CASE("A toggle chip keeps button sizing and draws its accent edge only when
     // 자리는 물리 픽셀이다 (raster_probe.h의 규약). 테는 위 가장자리 가운데에서 본다.
     const luil::ui_color_palette palette { luil::color_palette_for(luil::color_theme::dark) };
     const auto draw = [&palette](luil::check_config chip) {
-        const luil::ui_tree tree { luil::make_arranged_tree(std::make_unique<luil::check_element>(std::move(chip)), { 0.0f, 0.0f, 200.0f, 56.0f }, 2.0f) };
+        const luil::ui_tree tree { luil::make_arranged_tree(std::make_unique<luil::check_element>(std::move(chip)), { 0.0f, 0.0f, 200.0f, 56.0f }, 2.0f, {}, &desktop_metrics()) };
         luil::testing::raster_frame frame { 200, 56, palette };
         frame.draw(tree, luil::interaction_snapshot {});
         return frame;
