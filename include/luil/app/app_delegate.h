@@ -26,7 +26,7 @@ namespace luil {
     {
         // logic이나 input thread가 예외로 멈췄다 (`app_host::faulted`). 새 frame도 입력 처리도 더는 없다.
         worker_stopped,
-        // 표면을 그리지 못했다.
+        // 표면을 그리지 못했다. 보조 창·popup·도킹 표면의 렌더러를 세우지 못했거나 새 크기로 맞추지 못한 것도 이것이다.
         render_failed,
         // 화면 남기기나 녹화(`capture_request`·`record_request`)를 하지 못했다. 녹화는 저장됐지만 frame을 흘린 때도 온다.
         capture_failed,

@@ -44,6 +44,9 @@ namespace luil::win32 {
     // 주 창·보조 창. 한 차례의 이동·크기 변경을 모아 최종 배치를 읽는다.
     inline constexpr UINT placement_changed_message { WM_APP + 13 };
 
+    // 주 창. 앱에 알릴 실행 중 실패가 쌓였다는 신호다 (`app_delegate::on_runtime_failure`).
+    inline constexpr UINT runtime_failure_message { WM_APP + 14 };
+
     // 번호가 서로 다르고 앱이 쓸 수 있는 대역(`WM_APP`~0xBFFF) 안인가다.
     [[nodiscard]] constexpr bool app_message_numbers_valid() noexcept
     {
@@ -61,6 +64,7 @@ namespace luil::win32 {
             app_close_message,
             restore_docked_topmost_message,
             placement_changed_message,
+            runtime_failure_message,
         };
         for (std::size_t index = 0; index < std::size(numbers); ++index)
         {

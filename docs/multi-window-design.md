@@ -106,7 +106,7 @@ Caption close button과 Alt+F4는 `ui_window::close`를 호출한다. UI thread�
 - 앱은 나머지 창을 남기려면 `ui_frame::main_hidden`으로 주 창을 숨긴다. 숨은 주 창은 작업 표시줄에서도 빠지고, 앱은 독립 창만으로 계속 돈다. 주 창이 소유한 창과 주 창에 앵커한 popup은 함께 숨지 않으므로 같은 frame에서 뺀다. 다시 보이려면 값을 거짓으로 돌린다.
 - 끝내려면 `ui_command::application_exit`를 낸다. 닫힘 훅을 거치지 않는 유일한 길이다. 숨은 주 창으로 돌다가 마지막 독립 창을 닫을 때 이것을 내는 것도 앱의 몫이다 — 내지 않으면 보이는 창 없이 프로세스가 남는다.
 - 세션 종료(로그오프·재시작)는 훅을 거치지 않고 끝낸다. 저장은 지금처럼 종료 메시지가 한다.
-- logic이나 input thread가 멈췄으면(`app_host::faulted`) 훅을 부르지 않고 끝낸다. 훅이 낸 메시지를 받을 logic이 없어, 훅을 단 앱의 창이 영영 닫히지 않는다.
+- logic이나 input thread가 멈췄으면(`app_host::faulted`) 훅을 부르지 않고 끝낸다. 훅이 낸 메시지를 받을 logic이 없어, 훅을 단 앱의 창이 영영 닫히지 않는다. 앱에는 `app_delegate::on_runtime_failure`로 먼저 알린다 ([실행 중 실패](concepts/threading-model.md#실행-중-실패)).
 - logic thread도 창 명령을 낼 수 있다(`app_host::post_ui_command`, 어느 thread에서나). 비동기 작업의 결과를 기다렸다가 끝내는 앱은 작업이 끝난 뒤 `application_exit`(훅을 거치지 않는다)를 낸다. 사용자가 닫기를 다시 누른 것처럼 훅을 다시 거치려면 `window_close`를 낸다. 이 닫기는 훅의 frame당 한 번 빗장에 걸리지 않는다 — 작업이 frame 게시보다 먼저 끝나도 사라지지 않는다.
 - 앱 정의 UI 명령(`app_ui_command` — 셸 실행·파일 대화상자)과 화면 남기기·녹화(`capture_command`)도 logic thread가 직접 낸다(`app_host::post_app_ui_command`·`post_capture_command`, 어느 thread에서나). 오래 걸리는 작업이 끝난 순간 "결과 파일을 열어라"·"지금 화면을 남겨라"를 내는 길이다. element 액션이 돌려준 것과 **같은 큐**라 둘이 섞여도 낸 차례대로 UI thread의 `execute_app_ui_command`·캡처 경로에 간다. 플랫폼이 그 길(`wake_signals::app_ui_command`·`capture`)을 꽂지 않았으면 아무 일도 없다 — 클립보드 요청(`post_clipboard_request`)과 같은 규약이다.
 

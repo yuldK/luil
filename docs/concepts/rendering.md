@@ -17,7 +17,7 @@ UI 스레드는 logic이 게시한 `ui_frame`과 input의 `interaction_snapshot`
 | 모드 | 동작 |
 | --- | --- |
 | `cpu` | CPU renderer만 생성한다. |
-| `direct3d` | Direct3D 생성·resize·render 실패를 호출자에게 반환한다. |
+| `direct3d` | Direct3D 생성·resize·render 실패를 호출자에게 반환한다. 창을 띄운 뒤의 실패는 앱에 알린 뒤 창을 닫는다 ([실행 중 실패](threading-model.md#실행-중-실패)). |
 | `gpu` | 이 플랫폼의 GPU 경로다. Windows에서는 `direct3d`와 같고 Android에서는 Vulkan이다. 앱이 플랫폼마다 다른 값을 쓰지 않도록 둔다. |
 | `automatic` | GPU(Windows는 Direct3D, Android는 Vulkan)를 우선하며 생성·resize·render 실패 시 CPU로 전환한다. |
 

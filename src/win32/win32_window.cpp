@@ -61,8 +61,10 @@
 #include <chrono>
 #include <cmath>
 #include <cstdint>
+#include <deque>
 #include <iterator>
 #include <limits>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -161,6 +163,10 @@ namespace luil::win32 {
         // 레이어드 표시에서 미룬 배치가 새 tree를 기다리는 기한이다 (`layered_placement_timeout`).
         //  - 3은 표면의 커서 숨김 timer다 (window_surface.cpp). 같은 창에 걸리므로 겹치지 않게 둔다.
         constexpr UINT_PTR layered_placement_timer_id { 4 };
+        // 실행 중 실패의 통지를 다시 해 보는 timer다. 메시지 큐가 가득 차 `runtime_failure_message`를 게시하지 못했거나 OS의
+        // 모달 루프가 돌고 있을 때 건다. popup의 timer(5)와도 겹치지 않는다.
+        constexpr UINT_PTR runtime_failure_timer_id { 6 };
+        constexpr UINT runtime_failure_retry_milliseconds { 100 };
         // 현재 이하의 시각을 예고한 표면의 지연이다. 회전 표시의 16ms 미래 예고는 여유 15ms를 더한 31ms다.
         constexpr std::chrono::milliseconds continuous_repaint_interval { 33 };
 
@@ -273,6 +279,15 @@ namespace luil::win32 {
             return L"An error occurred, but its description could not be read.";
         }
 
+        // 이 thread가 OS의 끌기·크기 조절이나 메뉴 루프 안에 있는가다. 그 루프는 주 창을 막지 않는다.
+        [[nodiscard]] bool in_system_modal_loop() noexcept
+        {
+            GUITHREADINFO information {};
+            information.cbSize = sizeof(information);
+            constexpr DWORD loops { GUI_INMOVESIZE | GUI_INMENUMODE | GUI_POPUPMENUMODE | GUI_SYSTEMMENUMODE };
+            return GetGUIThreadInfo(GetCurrentThreadId(), &information) != FALSE && (information.flags & loops) != 0;
+        }
+
         // 창을 앞으로 세운다. 최소화는 되살린다.
         //  - 앞 창을 빼앗지 않는 OS 규칙을 넘지 않는다: 이 프로세스가 앞 창이 아니면 OS가 막고 작업 표시줄 단추만 깜빡인다.
         //    초점 요청(`advance_focus_request`)과 둘째 인스턴스의 인자(`receive_instance_message`)가 같은 규칙을 쓴다.
@@ -340,14 +355,6 @@ namespace luil::win32 {
                 state.tree = tree_.get();
                 caption_surface::prepare_frame(state);
                 context_.schedule_update_repaint(id_, state.interaction);
-            }
-
-            // 주 창의 그리기 실패는 프로세스의 실패다.
-            // 다른 표면은 알리기만 하고 계속 산다.
-            void on_render_failed(const std::u8string& error) override
-            {
-                context_.report_error(error);
-                PostQuitMessage(1);
             }
 
             // 비클라이언트 클릭을 tree 안 caption 버튼에 등록된 액션으로 실행한다.
@@ -1006,6 +1013,8 @@ namespace luil::win32 {
                 switch (message)
                 {
                 case snapshot_wake_message: {
+                    // 멈춘 worker도 이 신호로 깨운다 (`app_host::faulted`).
+                    queue_worker_failure();
                     apply_main_visibility();
                     apply_requested_window_placement();
                     // 창을 먼저 맞춘다.
@@ -1106,7 +1115,29 @@ namespace luil::win32 {
                         for (const clipboard_request& request : host_->take_clipboard_requests())
                             execute_clipboard_request(request);
                     return 0;
+                case WM_PAINT:
+                    // 그리지 못하는 주 창은 닫히기를 기다리는 중이다. 앱의 훅이나 상자가 도는 동안 같은 실패를 되풀이하지 않는다.
+                    if (main_render_failed_)
+                    {
+                        ValidateRect(window_, nullptr);
+                        return 0;
+                    }
+                    break;
+                case runtime_failure_message:
+                    deliver_failure();
+                    return 0;
+                case WM_ENABLE:
+                    // 주 창을 막던 모달 대화상자가 닫혔다. 그동안 미룬 통지를 낸다.
+                    if (word_parameter != FALSE)
+                        signal_failures();
+                    break;
                 case WM_TIMER:
+                    if (word_parameter == runtime_failure_timer_id)
+                    {
+                        KillTimer(window_, word_parameter);
+                        deliver_failure();
+                        return 0;
+                    }
                     if (word_parameter == focus_request_timer_id)
                     {
                         KillTimer(window_, word_parameter);
@@ -1152,6 +1183,23 @@ namespace luil::win32 {
                     break;
                 case app_close_message:
                 case WM_CLOSE:
+                    // 앱의 통지 훅이나 오류 상자가 돌고 있다. 지금 닫으면 훅이 쥔 host가 사라진다. 훅이 돌아온 뒤에 다시 낸다.
+                    if (notifying_failure_)
+                    {
+                        // 앱이 낸 닫기는 빗장을 비켜 가므로 사용자의 것에 묻히지 않게 한다.
+                        if (deferred_close_ != app_close_message)
+                            deferred_close_ = message;
+                        return 0;
+                    }
+                    // logic이나 input thread가 멈췄다. 누가 어떤 까닭으로 닫든 앱에 먼저 알린다 — 저장하지 않은 일을 지킬 마지막
+                    // 자리다. 통지가 끝나면 창이 닫힌다 (`deliver_failure`).
+                    //  - 앱의 닫힘 훅은 거치지 않는다. 낸 메시지를 받을 logic이 없어 창이 영영 닫히지 않는다.
+                    if (closing_after_failure_ == false && host_ != nullptr && host_->faulted())
+                    {
+                        queue_worker_failure();
+                        signal_failures();
+                        return 0;
+                    }
                     // 앱이 주 창의 닫힘을 받아 가면(`ui_frame::close`) 그 동작만 내고 아무것도 닫지 않는다. 나머지 창을
                     // 어떻게 할지는 앱이 정한다 — 끝내기로 했으면 `ui_command::application_exit`가 이 길을 비켜 온다.
                     if (exiting_ == false && request_main_close(message == app_close_message))
@@ -1171,9 +1219,7 @@ namespace luil::win32 {
                         // 끝나는 창이 미뤄 둔 배치는 내지 않는다. 화면에 있는 그대로의 배치를 알린다.
                         deferred_placements_.clear();
                         post_window_placement();
-                        stop_native_delegate();
-                        host_->shutdown();
-                        host_.reset();
+                        stop_host();
                     }
                     break;
                 case WM_QUERYENDSESSION:
@@ -1193,9 +1239,7 @@ namespace luil::win32 {
                         detach_notification_window(window_);
                         deferred_placements_.clear();
                         post_window_placement();
-                        stop_native_delegate();
-                        host_->shutdown();
-                        host_.reset();
+                        stop_host();
                     }
                     return 0;
                 case WM_ACTIVATE:
@@ -1250,11 +1294,8 @@ namespace luil::win32 {
                         // 크기 변경도 popup의 닫힘 계기다.
                         static_cast<void>(dismiss_popups(popup_dismiss_reason::surface_resized));
                         std::u8string error {};
-                        if (main_.resize_renderer(LOWORD(long_parameter), HIWORD(long_parameter), error) == false)
-                        {
-                            report_runtime_error(error);
-                            PostQuitMessage(1);
-                        }
+                        if (main_render_failed_ == false && main_.resize_renderer(LOWORD(long_parameter), HIWORD(long_parameter), error) == false)
+                            main_.report_render_failure(error);
                         post_window_metrics();
                         InvalidateRect(window_, nullptr, FALSE);
                     }
@@ -1381,9 +1422,7 @@ namespace luil::win32 {
                     {
                         clear_instance_mark();
                         detach_notification_window(window_);
-                        stop_native_delegate();
-                        host_->shutdown();
-                        host_.reset();
+                        stop_host();
                     }
                     // 닫기를 거치지 않은 파괴 경로에서도 알림 영역 아이콘을 지우고 전역 단축키를 푼다. 이미 했으면 할 일이 없다.
                     static_cast<void>(tray_.remove());
@@ -1397,7 +1436,7 @@ namespace luil::win32 {
                     drag_ghost_.destroy();
                     main_.detach_window();
                     if (quit_on_destroy_)
-                        PostQuitMessage(0);
+                        PostQuitMessage(exit_code_);
                     return 0;
                 case WM_NCDESTROY: {
                     // 창의 마지막 메시지다.
@@ -1492,30 +1531,59 @@ namespace luil::win32 {
             // 찍기와 같은 자리다 — 실패해도 창을 끝내지 않고 알리기만 한다.
             void execute_record(const record_request& request)
             {
-                window_surface* const target { surface_for_capture(request.surface) };
-                if (target == nullptr)
-                {
-                    report_runtime_error(u8"The recording target surface is gone.");
-                    return;
-                }
+                std::u8string path { request.path };
                 std::u8string error {};
-                const bool done { request.command == record_command::start ? target->start_recording(request.path, error) : target->stop_recording(error) };
+                bool done { false };
+                try
+                {
+                    window_surface* const target { surface_for_capture(request.surface) };
+                    if (request.command == record_command::start)
+                    {
+                        done = target != nullptr && target->start_recording(request.path, error);
+                        if (done)
+                            recording_paths_[request.surface] = request.path;
+                    }
+                    else
+                    {
+                        // 멈추는 요청에는 경로가 없다. 저장하지 못한 파일을 앱이 알게 시작할 때의 경로를 찾는다. 표면이 녹화
+                        // 도중에 사라졌어도 찾을 수 있게 표면이 아니라 여기에 둔다.
+                        if (const auto found { recording_paths_.find(request.surface) }; found != recording_paths_.end())
+                        {
+                            path = std::move(found->second);
+                            recording_paths_.erase(found);
+                        }
+                        done = target != nullptr && target->stop_recording(error);
+                    }
+                    if (target == nullptr)
+                        error = u8"The recording target surface is gone.";
+                }
+                catch (...)
+                {
+                    error = u8"The recording threw an exception.";
+                }
                 if (done == false)
-                    report_runtime_error(error);
+                    queue_capture_failure(request.surface, path, error);
             }
 
             // 찍기는 실패해도 창을 끝내지 않는다. 화면을 남기려던 것이지
             // 화면을 세우려던 것이 아니라, 못 남겼다고 앱이 죽으면 손해가 크다.
             void execute_capture(const capture_request& request)
             {
-                window_surface* const target { surface_for_capture(request.surface) };
-                if (target == nullptr)
+                std::u8string error {};
+                try
                 {
-                    report_runtime_error(u8"The capture target surface is gone.");
-                    return;
+                    window_surface* const target { surface_for_capture(request.surface) };
+                    if (target == nullptr)
+                        error = u8"The capture target surface is gone.";
+                    else if (target->capture(request.path, error))
+                        return;
                 }
-                if (std::u8string error {}; target->capture(request.path, error) == false)
-                    report_runtime_error(error);
+                catch (...)
+                {
+                    // 앱의 요소가 그리다 던졌다. 화면에서와 달리 여기서 거두지 않으면 어느 요청이 실패했는지 잃는다.
+                    error = u8"The capture threw an exception.";
+                }
+                queue_capture_failure(request.surface, request.path, error);
             }
 
             // 빈 표식은 주 창이다. 보조 창과 popup은 자기 id로 찾는다.
@@ -1616,12 +1684,8 @@ namespace luil::win32 {
             //  - 게시된 frame당 한 번만 낸다 (보조 창의 `close`와 같은 빗장). 같은 frame에 거듭 온 요청은 삼킨다.
             //    앱이 낸 닫기(`app_host::post_ui_command`)는 빗장을 비켜 간다 — 사용자의 거듭된 입력이 아니고, 삼키면 다시 낼
             //    주체가 없다.
-            //  - logic이나 input thread가 멈췄으면(`app_host::faulted`) 훅을 부르지 않고 닫는다. 훅이 낸 메시지를 받을
-            //    logic이 없어 창이 영영 닫히지 않는다.
             [[nodiscard]] bool request_main_close(const bool from_app)
             {
-                if (host_ != nullptr && host_->faulted())
-                    return false;
                 const std::shared_ptr<const ui_frame> frame { host_ != nullptr ? host_->acquire_frame() : nullptr };
                 if (frame == nullptr || frame->close == nullptr)
                     return false;
@@ -2557,6 +2621,193 @@ namespace luil::win32 {
                 }
             }
 
+            // 스레드를 정리하고 host를 놓는다. 닫기, 세션 종료, 창 파괴가 함께 쓴다.
+            void stop_host()
+            {
+                stop_native_delegate();
+                host_->shutdown();
+                // 종료 저장이 던졌을 수 있다. 앱의 훅은 이미 정리에 들어갔으므로 진단만 남긴다.
+                if (host_->faulted() && worker_failure_queued_ == false)
+                    report_runtime_error(host_->fault_message());
+                // 통지 훅이 이 host를 쥐고 있으면 훅이 돌아온 뒤에 놓는다 (`deliver_failure`).
+                if (notifying_failure_)
+                    host_stopped_ = true;
+                else
+                    host_.reset();
+            }
+
+            // --- 실행 중 실패 (`app_delegate::on_runtime_failure`) ---
+            //
+            // 실패는 그리기, 크기 변경, 앱의 factory 한가운데서 난다. 그 자리에서 앱의 훅이나 메시지 상자를 부르면 모달 루프가
+            // 돌며 같은 자리로 다시 들어온다. 그래서 난 자리에서는 쌓기만 하고, 창이 자기 메시지를 처리하는 차례에 낸다.
+
+            // 실패 하나를 쌓는다. 진단은 앱이 받든 말든 남긴다.
+            void queue_failure(runtime_failure failure) noexcept
+            {
+                report_runtime_error(failure.message);
+                const bool fatal { failure.fatal };
+                try
+                {
+                    // host가 없으면(smoke, 세션 종료 뒤) 알릴 앱도 없다.
+                    if (host_ != nullptr && host_stopped_ == false)
+                    {
+                        pending_failures_.push_back(std::move(failure));
+                        signal_failures();
+                        return;
+                    }
+                }
+                catch (...)
+                {
+                    // 쌓을 메모리도 없다. 알리지 못해도 멈춘 창은 남기지 않는다.
+                }
+                if (fatal)
+                {
+                    exit_code_ = 1;
+                    exiting_ = true;
+                    closing_after_failure_ = true;
+                    if (host_ == nullptr || PostMessageW(window_, WM_CLOSE, 0, 0) == FALSE)
+                        PostQuitMessage(exit_code_);
+                }
+            }
+
+            // logic이나 input thread가 멈췄으면 한 번만 쌓는다.
+            void queue_worker_failure() noexcept
+            {
+                if (worker_failure_queued_ || host_ == nullptr || host_->faulted() == false)
+                    return;
+                worker_failure_queued_ = true;
+                try
+                {
+                    runtime_failure failure { .kind = runtime_failure_kind::worker_stopped, .fatal = true };
+                    failure.message = host_->fault_message();
+                    queue_failure(std::move(failure));
+                }
+                catch (...)
+                {
+                    // 글을 베낄 메모리도 없다. 빈 글은 옮길 것이 없어 던지지 않는다.
+                    queue_failure({ .kind = runtime_failure_kind::worker_stopped, .fatal = true });
+                }
+            }
+
+            void queue_capture_failure(const std::u8string& surface, const std::u8string& path, const std::u8string& error)
+            {
+                runtime_failure failure { .kind = runtime_failure_kind::capture_failed };
+                failure.message = error;
+                failure.surface = surface;
+                failure.path = path;
+                queue_failure(std::move(failure));
+            }
+
+            void surface_render_failed(const std::u8string& surface, const std::u8string& error) noexcept override
+            {
+                // 주 창을 그리지 못하면 앱을 계속 돌릴 수 없다. 다른 표면은 알리기만 하고 계속 산다.
+                const bool main_window { surface.empty() };
+                if (main_window)
+                    main_render_failed_ = true;
+                try
+                {
+                    runtime_failure failure { .kind = runtime_failure_kind::render_failed, .fatal = main_window };
+                    failure.message = error;
+                    failure.surface = surface;
+                    queue_failure(std::move(failure));
+                }
+                catch (...)
+                {
+                    // 글을 베낄 메모리도 없다. 빈 글은 옮길 것이 없어 던지지 않는다.
+                    queue_failure({ .kind = runtime_failure_kind::render_failed, .fatal = main_window });
+                }
+            }
+
+            // 쌓인 실패가 있으면 창의 다음 차례를 청한다.
+            void signal_failures() noexcept
+            {
+                if (window_ == nullptr || notifying_failure_ || pending_failures_.empty())
+                    return;
+                if (PostMessageW(window_, runtime_failure_message, 0, 0) == FALSE)
+                    SetTimer(window_, runtime_failure_timer_id, runtime_failure_retry_milliseconds, nullptr);
+            }
+
+            // 앱에 알리고, 받지 않은 치명 실패면 사용자에게 상자로 알린다. 도는 동안 닫기와 다른 통지는 기다린다.
+            void notify_failure(const runtime_failure& failure) noexcept
+            {
+                notifying_failure_ = true;
+                try
+                {
+                    bool accepted { false };
+                    try
+                    {
+                        accepted = environment_.delegate != nullptr && environment_.delegate->on_runtime_failure(*host_, failure);
+                    }
+                    catch (...)
+                    {
+                        report_runtime_error(u8"The runtime failure handler threw an exception.");
+                    }
+                    // 훅의 모달 루프에서 창이 사라졌거나 세션이 끝났으면 상자를 띄울 자리가 없다.
+                    if (failure.fatal && accepted == false && window_ != nullptr && host_stopped_ == false)
+                    {
+                        std::wstring title { L"luil error" };
+                        if (auto caption { utf8_to_utf16(config_.caption.title) }; config_.caption.title.empty() == false && caption.value.has_value())
+                            title = std::move(*caption.value);
+                        show_error_box(window_, diagnostic_text(failure.message), title);
+                    }
+                }
+                catch (...)
+                {
+                    // 상자를 띄울 메모리도 없다. 진단은 이미 남겼고 닫기는 부르는 쪽이 잇는다.
+                }
+                notifying_failure_ = false;
+            }
+
+            // 쌓인 실패 하나를 낸다. 메시지 하나에 하나씩이라 사이사이 다른 메시지가 돈다.
+            void deliver_failure()
+            {
+                if (notifying_failure_ || pending_failures_.empty())
+                    return;
+                if (host_ == nullptr)
+                {
+                    pending_failures_.clear();
+                    return;
+                }
+                // 앱이나 OS의 모달 대화상자가 주 창을 막고 있다. 그 루프 안에서 닫으면 대화상자를 부른 쪽이 사라진 창으로
+                // 돌아온다. 대화상자가 닫힐 때(`WM_ENABLE`) 다시 온다.
+                if (IsWindowEnabled(window_) == FALSE)
+                    return;
+                // 창을 끌거나 메뉴를 연 채다. 까닭은 같지만 끝났다는 알림이 한 가지가 아니라 잠시 뒤 다시 본다.
+                if (in_system_modal_loop())
+                {
+                    SetTimer(window_, runtime_failure_timer_id, runtime_failure_retry_milliseconds, nullptr);
+                    return;
+                }
+                const runtime_failure failure { std::move(pending_failures_.front()) };
+                pending_failures_.pop_front();
+                // 훅 안에서 창이 사라져도 종료 코드는 실패를 말한다.
+                if (failure.fatal)
+                    exit_code_ = 1;
+                notify_failure(failure);
+
+                const UINT close { std::exchange(deferred_close_, 0u) };
+                if (host_stopped_)
+                {
+                    host_stopped_ = false;
+                    host_.reset();
+                }
+                if (window_ == nullptr)
+                    return;
+                if (failure.fatal)
+                {
+                    // 앱의 닫힘 훅(`ui_frame::close`)을 거치지 않는다. 배치 보고와 종료 저장은 닫기의 정리 길이 한다.
+                    //  - 남은 통지는 버린다. 진단은 쌓을 때 남겼다.
+                    pending_failures_.clear();
+                    exiting_ = true;
+                    closing_after_failure_ = true;
+                    SendMessageW(window_, WM_CLOSE, 0, 0);
+                    return;
+                }
+                signal_failures();
+                if (close != 0)
+                    PostMessageW(window_, close, 0, 0);
+            }
+
             void synchronize_webviews()
             {
                 if (host_ == nullptr)
@@ -2992,7 +3243,7 @@ namespace luil::win32 {
                     popup->set_cpu_presentation({ .layered = true, .click_through = true });
                 if (popup->create_renderer(renderer_mode::cpu, {}, placement.width, screen.height, error) == false)
                 {
-                    report_runtime_error(error);
+                    popup->report_render_failure(error);
                     DestroyWindow(handle);
                     failed_popups_.push_back(placement.id);
                     return;
@@ -3026,7 +3277,7 @@ namespace luil::win32 {
                 {
                     std::u8string error {};
                     if (popup->resize_renderer(placement.width, screen.height, error) == false)
-                        report_runtime_error(error);
+                        popup->report_render_failure(error);
                     InvalidateRect(popup->window(), nullptr, FALSE);
                 }
             }
@@ -3573,7 +3824,7 @@ namespace luil::win32 {
                 GetClientRect(handle, &client);
                 if (secondary->create_renderer(config_.renderer, {}, client.right - client.left, client.bottom - client.top, error) == false)
                 {
-                    report_runtime_error(error);
+                    secondary->report_render_failure(error);
                     DestroyWindow(handle);
                     failed_windows_.push_back(source.id);
                     return;
@@ -3732,7 +3983,7 @@ namespace luil::win32 {
                 std::u8string error {};
                 if (docked->create_renderer(config_.renderer, {}, std::max<LONG>(client.right - client.left, 1), std::max<LONG>(client.bottom - client.top, 1), error) == false)
                 {
-                    report_runtime_error(error);
+                    docked->report_render_failure(error);
                     DestroyWindow(handle);
                     failed_docks_.push_back(source.id);
                     return nullptr;
@@ -3898,12 +4149,15 @@ namespace luil::win32 {
 
             void report_runtime_error(const std::u8string& error) const noexcept
             {
-                const auto wide_error { utf8_to_utf16(error) };
-                if (wide_error.value.has_value())
+                try
                 {
-                    OutputDebugStringW(wide_error.value->c_str());
-                    OutputDebugStringW(L"\n");
+                    OutputDebugStringW(diagnostic_text(error).c_str());
                 }
+                catch (...)
+                {
+                    OutputDebugStringW(L"An error occurred, but there was no memory to describe it.");
+                }
+                OutputDebugStringW(L"\n");
             }
 
             HINSTANCE instance_ { nullptr };
@@ -3985,8 +4239,26 @@ namespace luil::win32 {
             // 자기 ReleaseCapture가 낳는 WM_CAPTURECHANGED와 진짜 캡처 상실을
             // 구분하는 근거다 — 뗌 처리기가 ReleaseCapture 직전에 내린다.
             bool pointer_capture_active_ { false };
-            // 앱이 끝내자고 했다 (`ui_command::application_exit`). 주 창의 닫힘 훅을 더는 거치지 않는다.
+            // 앱이 끝내자고 했거나(`ui_command::application_exit`) 계속할 수 없는 실패가 났다. 주 창의 닫힘 훅을 더는 거치지 않는다.
             bool exiting_ { false };
+            // 메시지 루프가 돌려줄 종료 코드다. 계속할 수 없는 실패로 끝나면 1이다.
+            int exit_code_ { 0 };
+            // 앱에 알리지 못한 실행 중 실패다 (`queue_failure`).
+            std::deque<runtime_failure> pending_failures_ {};
+            // 앱의 통지 훅이나 오류 상자가 돌고 있다. 그동안 새 통지와 닫기를 미루고 host를 놓지 않는다.
+            bool notifying_failure_ { false };
+            // 그동안 미룬 닫기 메시지다. 0이면 없다.
+            UINT deferred_close_ { 0 };
+            // 그동안 host가 멈췄다 (세션 종료, 창 파괴). 훅이 돌아오면 놓는다.
+            bool host_stopped_ { false };
+            // 계속할 수 없는 실패를 알렸고 이제 닫는다. 멈춘 worker가 있어도 닫기를 다시 붙들지 않는다.
+            bool closing_after_failure_ { false };
+            // 멈춘 worker를 이미 쌓았다.
+            bool worker_failure_queued_ { false };
+            // 녹화 중인 표면과 그 파일 경로다. 멈추다 실패하면 이 경로를 앱에 알린다.
+            std::map<std::u8string, std::u8string> recording_paths_ {};
+            // 주 창을 그리지 못했다. 닫힐 때까지 그리기와 크기 변경을 건너뛴다.
+            bool main_render_failed_ { false };
             // 닫힘 훅을 마지막으로 낸 frame이다. 같은 frame에 거듭 온 요청은 삼킨다.
             std::shared_ptr<const ui_frame> close_requested_frame_ {};
             // 주 창을 숨겨 두었다 (`ui_frame::main_hidden`).

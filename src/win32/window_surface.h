@@ -228,6 +228,15 @@ namespace luil::win32 {
         virtual void displays_changed()
         {
         }
+
+        // 표면을 그리지 못했다. 소유자가 앱에 알리고, 주 창이면 앱을 끝낸다 (`app_delegate::on_runtime_failure`).
+        //  - 실패가 이어지면 처음 한 번만 부른다. 다시 그려진 뒤의 실패는 새 실패다 (`window_surface::report_render_failure`).
+        //  - 기본은 진단만 남긴다 — 앱을 모르는 test 대역이 그대로 선다.
+        virtual void surface_render_failed(const std::u8string& surface, const std::u8string& error) noexcept
+        {
+            static_cast<void>(surface);
+            report_error(error);
+        }
     };
 
     // 창 프로시저의 본체를 부르고, 예외가 User32 경계를 넘지 못하게 막는다.
@@ -356,6 +365,8 @@ namespace luil::win32 {
         // 창을 붙인 뒤(`WM_NCCREATE`) 한 번 부른다.
         [[nodiscard]] bool create_renderer(renderer_mode mode, renderer_fault_injection fault, int width, int height, std::u8string& error);
         [[nodiscard]] bool resize_renderer(int width, int height, std::u8string& error);
+        // 그리지 못했거나 그릴 자리를 새 크기로 맞추지 못했다. 소유자에게 알린다 (`surface_context::surface_render_failed`).
+        void report_render_failure(const std::u8string& error);
         [[nodiscard]] bool has_webview_layer(const webview_layer layer) const noexcept
         {
             auto* const composition { renderer_ != nullptr ? renderer_composition(*renderer_) : nullptr };
@@ -544,11 +555,10 @@ namespace luil::win32 {
         // 크기가 달라 담지 못한 frame 수다. 멈출 때 알린다 — 조용히 흘리지 않는다.
         std::size_t recording_dropped_ { 0 };
         std::vector<recorded_frame> recorded_ {};
+        // 마지막 그리기가 실패했고 이미 알렸다. 실패가 frame마다 이어져도 앱에는 한 번만 간다.
+        bool render_failing_ { false };
 
     protected:
-        // 그리기가 실패했다.
-        // 기본은 알리기만 하고, 주 창은 프로세스를 끝낸다.
-        virtual void on_render_failed(const std::u8string& error);
 
         // 포인터·휠 메시지 하나를 번역해 같은 pump에 넣는다.
         // 번역이 됐으면 참이라 호출자가 메시지를 삼킨다.

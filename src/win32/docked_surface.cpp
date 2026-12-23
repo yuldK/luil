@@ -128,7 +128,7 @@ namespace luil::win32 {
             {
                 std::u8string error {};
                 if (resize_renderer(static_cast<int>(LOWORD(long_parameter)), static_cast<int>(HIWORD(long_parameter)), error) == false)
-                    context_.report_error(error);
+                    report_render_failure(error);
                 post_metrics();
                 InvalidateRect(window_, nullptr, FALSE);
                 return 0;
