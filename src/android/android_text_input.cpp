@@ -322,7 +322,7 @@ namespace luil::android {
         // 상한을 넘는 칸의 IME 상태는 그 칸의 글이 아니다. 받아 덮으면 글이 사라진다.
         if (over_limit_)
             return;
-        if (modified_utf8_size(original.text) > ime_text_limit)
+        if (modified_utf8_size(original.text) > platform_.text_limit)
         {
             reject_oversized();
             return;
@@ -510,7 +510,7 @@ namespace luil::android {
     {
         if (platform_.set_state == nullptr)
             return;
-        if (modified_utf8_size(document.text) > ime_text_limit)
+        if (modified_utf8_size(document.text) > platform_.text_limit)
         {
             if (over_limit_ == false)
             {

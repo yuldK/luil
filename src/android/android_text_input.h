@@ -60,8 +60,8 @@ namespace luil::android {
     // 상태가 오면 조합 중이면 `post_composition`(화면에만), 조합이 없으면 `post_edit`의
     // `replace_all` 하나로 확정한다. 앱이 글을 바꾸면(하드웨어 키, 붙여넣기) 다음
     // `synchronize`가 IME에 다시 넘긴다.
-    //  - 글이 `ime_text_limit`을 넘는 칸은 IME에 넘기지 않고 그 칸의 IME 편집을 받지 않는다. 키보드를 내리고 IME의
-    //    상태를 비운다. 글이 상한 안으로 돌아오면 다시 넘긴다.
+    //  - 글이 platform의 상한(`platform::text_limit`)을 넘는 칸은 IME에 넘기지 않고 그 칸의 IME 편집을 받지 않는다.
+    //    키보드를 내리고 IME의 상태를 비운다. 글이 상한 안으로 돌아오면 다시 넘긴다.
     //  - GameActivity를 모른다. 상태를 넘기고 키보드를 띄우는 일은 `platform`이 한다.
     //  - UI thread에서만 쓴다. GameTextInput의 상태도 그 thread에서 읽는다.
     class ime_session
@@ -78,9 +78,12 @@ namespace luil::android {
             std::function<void()> submit {};
             // 설정이 바뀌면 키보드가 떠 있는 중에도 적용하고 연결을 다시 세운다.
             std::function<void(const text_input_options&)> configure {};
-            // 이 칸은 상한(`ime_text_limit`) 때문에 IME 입력을 받지 못한다. 상한을 넘는 칸에 초점이 섰거나 칸의 글이
+            // 이 칸은 상한(`text_limit`) 때문에 IME 입력을 받지 못한다. 상한을 넘는 칸에 초점이 섰거나 칸의 글이
             // 상한을 넘게 됐을 때, 그리고 상한을 넘기는 IME 입력을 버렸을 때 부른다. 읽기 전용 칸은 알리지 않는다.
             std::function<void(text_input_target)> over_limit {};
+            // 이 platform이 주고받을 수 있는 글의 상한이다 (modified UTF-8 byte). 기본값은 GameTextInput의 버퍼에서 온다.
+            // 글을 버퍼에 담지 않는 platform(iOS)은 막지 않는 값을 준다.
+            std::size_t text_limit { ime_text_limit };
         };
 
         // 초점을 옮기기 전에 이전 칸의 확정 편집이 처리되기를 기다리는 한도다. 넘으면 그대로 옮긴다.
