@@ -29,6 +29,7 @@
 - [텍스트 편집](concepts/text-editing.md)
 - [텍스트 입력](concepts/text-input.md)
 - [테마와 글꼴](concepts/theming.md)
+- [색 테마, 모양 세트, 강조색](theme-preset-design.md): 셋을 따로 고르는 프리셋, 테마별 강조색 목록, 색 규칙, 컨트롤 크기의 계약
 - [설치 글꼴 목록과 기본 UI 글꼴 API](concepts/fonts.md)
 - [글꼴 굵기와 기울임](font-style-design.md)
 - [글자 그리기 품질 정책](text-render-policy-design.md): 회색조·LCD를 앱이 고정한다
