@@ -26,6 +26,7 @@ add_executable(luil_core_tests
     calendar_date_tests.cpp
     calendar_element_tests.cpp
     check_element_tests.cpp
+    control_sizes_tests.cpp
     theme_picker_tests.cpp
     caption_glyph_segment_padding_tests.cpp
     code_face_tests.cpp

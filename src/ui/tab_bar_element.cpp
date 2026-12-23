@@ -1,10 +1,12 @@
 #include "luil/ui/tab_bar_element.h"
 
 #include "ui/badge_paint.h"
+#include "ui/control_fit.h"
 #include "ui/default_text.h"
 #include "ui/reorder_drop.h"
 
 #include "luil/generated/codicons.h"
+#include "luil/theme/ui_style.h"
 #include "luil/ui/button_element.h"
 #include "luil/ui/draw_primitives.h"
 #include "luil/ui/text_block.h"
@@ -36,10 +38,11 @@ namespace luil {
         constexpr float tab_icon_slot { 16.0f };
         constexpr float tab_icon_advance { 22.0f };
         constexpr float tab_icon_size { 13.0f };
-        // 닫기 단추의 크기와 오른쪽 여백, 그 단추가 이름에서 떼어 가는 자리다 (논리 픽셀).
+        // 닫기 단추의 데스크톱 기본 크기와 오른쪽 여백, 단추와 이름 사이다 (논리 픽셀). 단추의 크기는 스타일이 정한다
+        // (`ui_control_sizes::tab_close_size`).
         constexpr float tab_close_size { 18.0f };
         constexpr float tab_close_inset { 6.0f };
-        constexpr float tab_close_reserved { 28.0f };
+        constexpr float tab_close_gap { 4.0f };
         // 이어진 탭의 위 틈, 위 모서리, 아래 끝의 바깥 휨이다 (논리 픽셀).
         //  - 휨은 탭 자리 **안**에서 끝난다. 탭은 맞붙어 차례로 그려지므로 자리 밖으로 휘면 다음 탭이 덮는다.
         //  - 휨이 작아 글·단추의 자리는 다른 모양과 같다. 모양이 배치를 흔들지 않는다.
@@ -438,7 +441,7 @@ namespace luil {
                 width += std::ceil(std::max(regular, bold));
                 if (item_.badge.has_value())
                     width += badge_width(context) + tab_badge_gap;
-                width += (close_ != nullptr || preview_closable_ || indicator_close) ? tab_close_reserved : tab_padding;
+                width += (close_ != nullptr || preview_closable_ || indicator_close) ? tab_close_inset + metrics.controls.tab_close_size + tab_close_gap : tab_padding;
                 return width;
             }
 
@@ -446,6 +449,7 @@ namespace luil {
             {
                 set_bounds(context.slot);
                 style_ = style_override_.has_value() ? *style_override_ : context.app_style().tab_bar;
+                close_size_ = fitted_extent(context.measure().style_metrics().controls.tab_close_size, tab_close_size, context.slot.height / positive_scale(context.scale));
                 if (close_ == nullptr)
                     return;
                 // 숨을 수 있는 단추는 포인터가 올라가야 보인다. 터치에는 올림이 없어 손가락이 보이지 않는 단추를 누르게
@@ -531,9 +535,9 @@ namespace luil {
                 return close_ != nullptr || preview_closable_ || indicator_in_close_slot();
             }
 
-            [[nodiscard]] static rect_f close_box(const rect_f& slot, const float scale) noexcept
+            [[nodiscard]] rect_f close_box(const rect_f& slot, const float scale) const noexcept
             {
-                const float size { tab_close_size * scale };
+                const float size { close_size_ * scale };
                 const float inset { tab_close_inset * scale };
                 return { slot.x + slot.width - inset - size, slot.y + (slot.height - size) / 2.0f, size, size };
             }
@@ -672,7 +676,7 @@ namespace luil {
                 }
 
                 // 닫기 단추 자리와 겹치지 않게 오른쪽을 비운다. 단추가 숨어도 자리는 지킨다 — 이름이 들썩이지 않는다.
-                const float reserved { (has_close_slot() ? tab_close_reserved : tab_padding) * scale };
+                const float reserved { (has_close_slot() ? tab_close_inset + close_size_ + tab_close_gap : tab_padding) * scale };
                 float text_right { box.x + box.width - reserved };
                 const SkFont label_font { make_text_font(context, { .size = context.metrics.body_font_size, .weight = selected ? context.metrics.font_weights.selected_tab : context.metrics.font_weights.body_text }) };
                 // 배지가 이름보다 먼저 자리를 갖는다 — 잘린 개수는 틀린 개수로 읽힌다.
@@ -841,6 +845,8 @@ namespace luil {
             std::optional<tab_bar_style> style_override_ {};
             // 배치가 고른 스타일이다. 그리기는 이것을 본다 — 한 tree가 한 스타일로 자리를 잡고 그린다.
             tab_bar_style style_ {};
+            // 배치가 정한 닫기 단추의 한 변이다 (논리 픽셀).
+            float close_size_ { tab_close_size };
             // 앞·뒤 틈으로 받는다 (`tab_bar_config::move`·`receive`).
             bool gaps_ { false };
             tab_badge_placement badge_placement_ { tab_badge_placement::end };

@@ -2,10 +2,13 @@
 #include "luil/text/grapheme.h"
 
 #include "luil/generated/codicons.h"
+#include "luil/theme/ui_style.h"
 #include "luil/theme/ui_theme.h"
 #include "luil/ui/button_element.h"
 #include "luil/ui/draw_primitives.h"
+#include "luil/ui/font_scale.h"
 #include "luil/ui/text_block.h"
+#include "ui/control_fit.h"
 #include "ui/hover_ink.h"
 #include "ui/severity_paint.h"
 #include "ui/text_button_paint.h"
@@ -491,10 +494,23 @@ namespace luil {
         return config.leading_glyph != 0 ? text_input_glyph_size + text_input_icon_gap : 0.0f;
     }
 
+    namespace {
+        // 글의 오른쪽에 서는 단추들과 그 간격의 폭이다 (논리 픽셀).
+        [[nodiscard]] float input_buttons_width(const text_input_config& config, const float clear_size, const float spin_width) noexcept
+        {
+            const bool spin { config.number.has_value() && config.number->spin_buttons && config.number->change_to != nullptr };
+            return (config.clear != nullptr ? clear_size + text_input_icon_gap : 0.0f) + (spin ? spin_width + text_input_icon_gap : 0.0f);
+        }
+    }
+
     float text_input_element::trailing_width_for(const text_input_config& config) noexcept
     {
-        const bool spin { config.number.has_value() && config.number->spin_buttons && config.number->change_to != nullptr };
-        return (config.clear != nullptr ? text_input_clear_size + text_input_icon_gap : 0.0f) + (spin ? text_input_spin_width + text_input_icon_gap : 0.0f);
+        return trailing_width_for(config, default_ui_style().metrics);
+    }
+
+    float text_input_element::trailing_width_for(const text_input_config& config, const ui_metrics& metrics) noexcept
+    {
+        return input_buttons_width(config, metrics.controls.input_clear_size, metrics.controls.input_spin_width);
     }
 
     namespace {
@@ -522,7 +538,7 @@ namespace luil {
 
     float text_input_element::trailing_width_for(const text_input_config& config, const measure_context& context)
     {
-        return trailing_width_for(config) + trailing_text_width(config, context);
+        return trailing_width_for(config, context.style_metrics()) + trailing_text_width(config, context);
     }
 
     float text_input_element::error_height_for(const text_input_config& config) noexcept
@@ -563,7 +579,7 @@ namespace luil {
     {
         // 그리기·offset_at·IME 질의가 전부 이 하나를 쓴다.
         // 아이콘이 먹은 폭을 여기서 빼야 셋이 함께 맞는다.
-        const float width { bounds().width - (2.0f * text_input_inset + leading_width_for(config_) + trailing_width_for(config_) + trailing_text_width_) * scale_ };
+        const float width { bounds().width - (2.0f * text_input_inset + leading_width_for(config_) + buttons_width_ + trailing_text_width_) * scale_ };
         return width > 0.0f ? width : 0.0f;
     }
 
@@ -655,8 +671,14 @@ namespace luil {
         layout_measurer_ = config_.face == text_layout_face::code && context.measurer == nullptr ? default_code_text_measurer() : context.measure_text();
         // 꼬리 글은 UI 글꼴이다 — 코드 칸에서도 칸의 표식이지 값이 아니다.
         trailing_text_width_ = trailing_text_width(config_, context.measure());
-        layout_ = {};
         const rect_f area { box() };
+        // 지우기 단추는 테두리 안쪽 한 픽셀을 비운 상자 안에 선다. 낮은 칸에서도 위아래 이웃을 덮지 않는다.
+        const measure_context measured { context.measure() };
+        const ui_control_sizes& sizes { measured.style_metrics().controls };
+        clear_size_ = fitted_extent(sizes.input_clear_size, text_input_clear_size, area.height / scale_ - 2.0f);
+        spin_width_ = sizes.input_spin_width;
+        buttons_width_ = input_buttons_width(config_, clear_size_, spin_width_);
+        layout_ = {};
         if (ui_text_shaping_enabled() && context.measurer == nullptr)
         {
             auto layout { make_text_layout({ .text = std::u8string { displayed_text() }, .font_size = font_size(), .face = config_.face, .line_height = area.height }) };
@@ -672,7 +694,7 @@ namespace luil {
             increase_->set_parent_enabled(enabled());
             decrease_->set_parent_enabled(enabled());
             // 위·아래 단추가 상자 높이를 반씩 나눈다. 테두리 안쪽 한 픽셀씩은 비운다.
-            const float width { text_input_spin_width * scale_ };
+            const float width { spin_width_ * scale_ };
             const float half { std::max(0.0f, area.height - 2.0f * scale_) / 2.0f };
             increase_->arrange(context.for_child({ right - width, area.y + scale_, width, half }));
             decrease_->arrange(context.for_child({ right - width, area.y + scale_ + half, width, half }));
@@ -681,7 +703,7 @@ namespace luil {
         if (clear_ != nullptr)
         {
             clear_->set_parent_enabled(enabled());
-            const float size { text_input_clear_size * scale_ };
+            const float size { clear_size_ * scale_ };
             clear_->arrange(context.for_child({ right - size, area.y + (area.height - size) / 2.0f, size, size }));
         }
         if (link_elements_.empty())
@@ -1007,7 +1029,7 @@ namespace luil {
         if (config_.trailing_text.empty() == false && trailing_text_width_ > text_input_icon_gap)
         {
             const float trailing_left { left + visible + text_input_icon_gap * scale };
-            const float trailing_right { box.x + box.width - (text_input_inset + trailing_width_for(config_)) * scale };
+            const float trailing_right { box.x + box.width - (text_input_inset + buttons_width_) * scale };
             const float trailing_width { trailing_right - trailing_left };
             if (trailing_width > 0.0f)
             {
@@ -1060,6 +1082,6 @@ namespace luil {
     std::optional<size_f> text_button_element::preferred_size(const measure_context& context, const float available_width) const
     {
         static_cast<void>(available_width);
-        return size_f { text_button_preferred_width(config_, context), text_button_height };
+        return size_f { text_button_preferred_width(config_, context), scaled_control_height(context.style_metrics().controls.control_height) };
     }
 }

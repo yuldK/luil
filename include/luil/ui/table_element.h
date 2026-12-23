@@ -133,6 +133,7 @@ namespace luil {
     // 열 폭 변화량이다 (논리 픽셀, + = 넓어진다). 최소 폭 아래로 가는 몫은 표가 미리 잘라 낸다.
     using table_resize_message_factory = std::function<input_action(const std::u8string& column, float delta)>;
 
+    // 머리글의 데스크톱 기본 높이다 (논리 픽셀). 실제 높이는 스타일이 정한다 (`ui_control_sizes::header_height`).
     inline constexpr float table_header_height { 28.0f };
     // 칸 글의 좌우 여백이다 (논리 픽셀). 머리글과 본문이 같은 값을 써서 글의 끝이 맞는다.
     inline constexpr float table_cell_padding { 8.0f };
@@ -309,7 +310,9 @@ namespace luil {
     //  - 두 막대는 서로의 자리를 줄인다: 세로 막대가 서면 가로 창이 좁아져 열이 넘치고, 가로 막대가 서면 본문이 낮아져
     //    행이 넘친다. 비율 열(`table_column::weight`)은 세로 막대를 뺀 창 폭으로 잰 내용 폭이라, 최소 폭 밑으로
     //    눌릴 때만 가로로 넘친다.
+    //  - `metrics`는 배치에 쓸 스타일의 치수다 (머리글의 높이). 주지 않으면 내장 스타일의 것이다.
     [[nodiscard]] table_scrollbars table_scrollbars_for(const table_config& config, float body_content_height, float width, float height, float scale = 1.0f);
+    [[nodiscard]] table_scrollbars table_scrollbars_for(const table_config& config, float body_content_height, float width, float height, float scale, const ui_metrics& metrics);
     // 그 열을 흐르는 창 [frozen_width + scroll_x, scroll_x + viewport_width]로 들이는 가로 스크롤 변화량이다 (이미 보이면 0).
     //  - 창보다 넓은 열은 시작을 창의 시작에 맞춘다.
     //  - frozen_width가 0이면 창이 [scroll_x, scroll_x + viewport_width]라 고정 없는 표의 들이기와 같은 값이다.

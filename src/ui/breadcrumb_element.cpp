@@ -1,6 +1,7 @@
 #include "luil/ui/breadcrumb_element.h"
 
 #include "luil/generated/codicons.h"
+#include "luil/theme/ui_style.h"
 #include "luil/ui/button_element.h"
 #include "luil/ui/draw_primitives.h"
 #include "luil/ui/font_scale.h"
@@ -22,11 +23,10 @@
 
 namespace luil {
     namespace {
-        // 조각 글 양옆의 여백·꺾쇠 칸·접은 단추 칸·한 줄 높이다 (논리 픽셀).
+        // 조각 글 양옆의 여백·꺾쇠 칸·접은 단추 칸이다 (논리 픽셀).
         constexpr float item_padding { 6.0f };
         constexpr float separator_width { 16.0f };
         constexpr float overflow_width { 24.0f };
-        constexpr float row_height { 24.0f };
         constexpr float glyph_size { 12.0f };
         // 조각 글 앞 글리프 칸이다 (글리프 12와 글까지의 간격, 논리 픽셀). 라벨이 비면 글리프만큼이다.
         constexpr float segment_glyph_width { 16.0f };
@@ -226,9 +226,14 @@ namespace luil {
             });
     }
 
-    float breadcrumb_element::height_for(const breadcrumb_config&) noexcept
+    float breadcrumb_element::height_for(const breadcrumb_config& config) noexcept
     {
-        return row_height;
+        return height_for(config, default_ui_style().metrics);
+    }
+
+    float breadcrumb_element::height_for(const breadcrumb_config&, const ui_metrics& metrics) noexcept
+    {
+        return scaled_control_height(metrics.controls.row_height);
     }
 
     std::size_t breadcrumb_element::collapsed_count(const breadcrumb_config& config, const measure_context& context, const float available_width)
@@ -332,6 +337,6 @@ namespace luil {
     std::optional<size_f> breadcrumb_element::preferred_size(const measure_context& context, const float available_width) const
     {
         // 폭 제한이 없으면(맞춤 항목의 첫 물음) 접지 않은 폭이다.
-        return size_f { width_for(config_, context, available_width), row_height };
+        return size_f { width_for(config_, context, available_width), height_for(config_, context.style_metrics()) };
     }
 }

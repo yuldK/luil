@@ -1,5 +1,6 @@
 #include "luil/ui/theme_picker_element.h"
 
+#include "luil/theme/ui_style.h"
 #include "luil/theme/ui_theme.h"
 #include "luil/ui/draw_primitives.h"
 #include "luil/ui/text_block.h"
@@ -49,17 +50,38 @@ namespace luil {
             return std::min(fit, preferences.size());
         }
 
-        constexpr float swatch_size { 32.0f };
-        constexpr float swatch_gap { 8.0f };
+        // 견본의 한 변과 사이다 (논리 픽셀, `ui_control_sizes`).
+        struct swatch_layout
+        {
+            float size { ui_control_sizes {}.accent_swatch_size };
+            float gap { ui_control_sizes {}.accent_swatch_gap };
+
+            [[nodiscard]] float pitch() const noexcept
+            {
+                return size + gap;
+            }
+        };
+
+        [[nodiscard]] swatch_layout swatch_layout_of(const ui_metrics& metrics) noexcept
+        {
+            return { metrics.controls.accent_swatch_size, metrics.controls.accent_swatch_gap };
+        }
 
         // 한 줄에 놓이는 견본 수다. 드는 만큼으로 줄 수를 정한 뒤 그 줄 수에 고르게 나눈다.
-        [[nodiscard]] std::size_t swatch_columns(const float width, const std::size_t count) noexcept
+        [[nodiscard]] std::size_t swatch_columns(const swatch_layout& layout, const float width, const std::size_t count) noexcept
         {
-            const auto fit { static_cast<std::size_t>(std::max(1.0f, std::floor((width + swatch_gap) / (swatch_size + swatch_gap)))) };
+            const auto fit { static_cast<std::size_t>(std::max(1.0f, std::floor((width + layout.gap) / layout.pitch()))) };
             if (count == 0u)
                 return fit;
             const std::size_t rows { (count + fit - 1u) / fit };
             return (count + rows - 1u) / rows;
+        }
+
+        [[nodiscard]] float swatches_height(const swatch_layout& layout, const float width, const std::size_t count) noexcept
+        {
+            const std::size_t columns { swatch_columns(layout, width, count) };
+            const std::size_t rows { (count + columns - 1u) / columns };
+            return rows == 0 ? 0.0f : static_cast<float>(rows) * layout.pitch() - layout.gap;
         }
 
         class accent_swatch final : public ui_element
@@ -300,27 +322,36 @@ namespace luil {
 
     float accent_picker_element::height_for(const accent_picker_config& config, const float width) noexcept
     {
+        return height_for(config, width, default_ui_style().metrics);
+    }
+
+    float accent_picker_element::height_for(const accent_picker_config& config, const float width, const ui_metrics& metrics) noexcept
+    {
         const std::size_t count { accent_catalog().size() + (config.include_system && system_accent().has_value() ? 1u : 0u) };
-        const std::size_t columns { swatch_columns(width, count) };
-        const std::size_t rows { (count + columns - 1u) / columns };
-        return rows == 0 ? 0.0f : static_cast<float>(rows) * (swatch_size + swatch_gap) - swatch_gap;
+        return swatches_height(swatch_layout_of(metrics), width, count);
     }
 
     void accent_picker_element::arrange(const arrange_context& context)
     {
         const float scale { context.scale > 0.0f ? context.scale : 1.0f };
-        const std::size_t columns { swatch_columns(context.slot.width / scale, children().size()) };
-        const std::size_t rows { (children().size() + columns - 1u) / columns };
-        const float height { rows == 0 ? 0.0f : static_cast<float>(rows) * (swatch_size + swatch_gap) - swatch_gap };
-        set_bounds({ context.slot.x, context.slot.y, context.slot.width, height * scale });
-        const float pitch { (swatch_size + swatch_gap) * scale };
-        const float side { std::min(swatch_size * scale, context.slot.width) };
+        const float width { context.slot.width / scale };
+        swatch_layout layout { swatch_layout_of(context.measure().style_metrics()) };
+        // 스타일이 키운 견본이 받은 높이에 들지 않으면 기본 크기로 줄인다. 아래 이웃을 덮지 않는다.
+        if (context.slot.height > 0.0f && swatches_height(layout, width, children().size()) * scale > context.slot.height + 0.5f)
+        {
+            const swatch_layout base {};
+            layout = { std::min(layout.size, base.size), std::min(layout.gap, base.gap) };
+        }
+        const std::size_t columns { swatch_columns(layout, width, children().size()) };
+        set_bounds({ context.slot.x, context.slot.y, context.slot.width, swatches_height(layout, width, children().size()) * scale });
+        const float pitch { layout.pitch() * scale };
+        const float side { std::min(layout.size * scale, context.slot.width) };
         for (std::size_t index = 0; index < children().size(); ++index)
         {
             const float x { context.slot.x + static_cast<float>(index % columns) * pitch };
             const float y { context.slot.y + static_cast<float>(index / columns) * pitch };
             children()[index]->set_parent_enabled(enabled());
-            children()[index]->arrange(context.for_child({ x, y, side, swatch_size * scale }));
+            children()[index]->arrange(context.for_child({ x, y, side, layout.size * scale }));
         }
     }
 

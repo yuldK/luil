@@ -1,6 +1,8 @@
 #include "luil/ui/menu_bar_element.h"
 
+#include "luil/theme/ui_style.h"
 #include "luil/ui/draw_primitives.h"
+#include "luil/ui/font_scale.h"
 #include "luil/ui/text_block.h"
 #include "luil/ui/ui_tree.h"
 #include "ui/access_key.h"
@@ -337,7 +339,7 @@ namespace luil {
         float width { 0.0f };
         for (const menu_bar_item_config& item : config_.items)
             width += std::ceil(context.text_width(access_key_display(item.label, item.access_key), metrics.body_font_size, { metrics.font_weights.body_text })) + 2.0f * menu_bar_item_padding;
-        return size_f { width, menu_bar_height };
+        return size_f { width, scaled_control_height(metrics.controls.control_height) };
     }
 
     access_info menu_bar_element::accessibility() const

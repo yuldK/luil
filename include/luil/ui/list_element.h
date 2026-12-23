@@ -120,7 +120,8 @@ namespace luil {
     // 목록 오른쪽에 서는 스크롤 막대의 폭이다 (논리 픽셀).
     // 막대의 보이는 폭에 좌우 여백을 더한 값이다.
     inline constexpr float list_scrollbar_width { scrollbar_visual_width + 8.0f };
-    // 깊이 한 칸의 들여쓰기와 펼침 삼각형이 차지하는 폭이다 (논리 픽셀).
+    // 깊이 한 칸의 들여쓰기와 펼침 삼각형이 차지하는 데스크톱 기본 폭이다 (논리 픽셀). 삼각형의 실제 폭은 스타일이 정한다
+    // (`ui_control_sizes::expander_width`).
     inline constexpr float list_indent_step { 14.0f };
     inline constexpr float list_expander_width { 16.0f };
     // 잡는 손잡이가 차지하는 폭이다 (논리 픽셀).

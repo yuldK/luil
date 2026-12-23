@@ -47,7 +47,7 @@ namespace luil {
         std::u8string close_tooltip {};
         // 접근 이름 앞에 붙는 심각도 낱말이다. 비면 기본 문구(정보·성공·경고·오류)다.
         std::u8string severity_name {};
-        // 닫기 단추의 한 변과 동작 단추의 높이다 (논리 픽셀). 0이면 `info_bar_close_size`와 `text_button_height`다.
+        // 닫기 단추의 한 변과 동작 단추의 높이다 (논리 픽셀). 0이면 `info_bar_close_size`와 스타일의 `control_height`다 (`ui_control_sizes`).
         float control_size { 0.0f };
         // 닫기 단추의 접근 이름이다. 비면 툴팁 글이 이름이다 (`dialog_caption_config::close_access_name`과 같다).
         std::u8string close_access_name {};

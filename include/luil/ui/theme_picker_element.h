@@ -62,7 +62,10 @@ namespace luil {
     {
     public:
         explicit accent_picker_element(accent_picker_config config);
+        // 이 폭에서 견본이 차지하는 높이다 (논리 픽셀).
+        //  - `metrics`는 배치에 쓸 스타일의 치수다. 주지 않으면 내장 스타일의 것이다.
         [[nodiscard]] static float height_for(const accent_picker_config& config, float width) noexcept;
+        [[nodiscard]] static float height_for(const accent_picker_config& config, float width, const ui_metrics& metrics) noexcept;
         void arrange(const arrange_context& context) override;
         void draw(draw_context& context, const interaction_snapshot& interaction) const override;
         [[nodiscard]] access_info accessibility() const override;

@@ -2,6 +2,8 @@
 
 #include "luil/generated/codicons.h"
 #include "luil/text/case_fold.h"
+#include "luil/theme/ui_style.h"
+#include "luil/ui/font_scale.h"
 #include "luil/ui/menu_element.h"
 #include "luil/ui/panel_element.h"
 #include "luil/ui/stack_element.h"
@@ -124,13 +126,23 @@ namespace luil {
 
     float command_palette_height(const command_palette_config& config)
     {
-        return 3.0f * command_palette_padding + command_palette_field_height + menu_element::height_for(palette_menu(config));
+        return command_palette_height(config, default_ui_style().metrics);
+    }
+
+    float command_palette_height(const command_palette_config& config, const ui_metrics& metrics)
+    {
+        return 3.0f * command_palette_padding + scaled_control_height(metrics.controls.control_height) + menu_element::height_for(palette_menu(config), metrics);
     }
 
     std::unique_ptr<ui_element> make_command_palette(command_palette_config config)
     {
+        return make_command_palette(std::move(config), default_ui_style().metrics);
+    }
+
+    std::unique_ptr<ui_element> make_command_palette(command_palette_config config, const ui_metrics& metrics)
+    {
         menu_config menu { palette_menu(config) };
-        const float menu_height { menu_element::height_for(menu) };
+        const float menu_height { menu_element::height_for(menu, metrics) };
 
         stack_config column_config {};
         column_config.padding = edge_insets::all(command_palette_padding);
@@ -141,7 +153,7 @@ namespace luil {
         search.leading_glyph = codicons::icon_search;
         auto field { std::make_unique<text_input_element>(ui_element_id { ui_element_kind::command_palette_search, config.owner }, std::move(config.query), std::move(search)) };
         field->set_access_name(field->config().placeholder);
-        column->add(std::move(field), command_palette_field_height);
+        column->add(std::move(field), scaled_control_height(metrics.controls.control_height));
         column->add(std::make_unique<menu_element>(std::move(menu)), menu_height);
 
         // popup 창 전체를 칠한다. 메뉴는 자기 바탕과 테두리를 그 위에 그린다. 여백을 눌러도 아래로 새지 않는다.

@@ -13,7 +13,8 @@
 namespace luil {
     class ui_tree;
 
-    // 막대 한 줄의 높이와 항목 글 양옆의 여백이다 (논리 픽셀).
+    // 막대 한 줄의 데스크톱 기본 높이와 항목 글 양옆의 여백이다 (논리 픽셀). 실제 높이는 스타일이 정한다
+    // (`ui_control_sizes::control_height`).
     inline constexpr float menu_bar_height { 28.0f };
     inline constexpr float menu_bar_item_padding { 10.0f };
 
@@ -87,7 +88,7 @@ namespace luil {
         // 항목을 왼쪽부터 세운다. 넘치면 오른쪽이 잘리고 키보드로는 닿는다.
         void arrange(const arrange_context& context) override;
         void draw(draw_context& context, const interaction_snapshot& interaction) const override;
-        // 항목 폭의 합과 `menu_bar_height`다.
+        // 항목 폭의 합과 스타일의 `control_height`다.
         [[nodiscard]] std::optional<size_f> preferred_size(const measure_context& context, float available_width) const override;
         [[nodiscard]] access_info accessibility() const override;
 

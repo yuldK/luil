@@ -74,7 +74,7 @@ namespace luil {
         // 닫힌 뒤 초점이 돌아갈 바깥 자리다 (`modal_host_config::focus_return`과 같다).
         ui_element_id focus_return {};
         float width { message_box_default_width };
-        // 단추 높이다 (논리 픽셀). 0이면 `text_button_height`다. 터치 앱이 올린다.
+        // 단추 높이다 (논리 픽셀). 0이면 스타일의 `control_height`다 (`ui_control_sizes`).
         float control_size { 0.0f };
         // 접근 이름 앞에 붙는 심각도 낱말이다. 비면 기본 문구(정보·성공·경고·오류)다.
         std::u8string severity_name {};

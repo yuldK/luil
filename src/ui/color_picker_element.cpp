@@ -1,10 +1,13 @@
 #include "luil/ui/color_picker_element.h"
 
 #include "luil/generated/codicons.h"
+#include "luil/theme/ui_style.h"
 #include "luil/ui/dialog_elements.h"
 #include "luil/ui/draw_primitives.h"
 #include "luil/ui/field_popup.h"
+#include "luil/ui/font_scale.h"
 #include "luil/ui/text_block.h"
+#include "ui/control_fit.h"
 #include "ui/default_text.h"
 #include "ui/hover_ink.h"
 
@@ -80,6 +83,12 @@ namespace luil {
         [[nodiscard]] float plane_size_of(const color_picker_config& config) noexcept
         {
             return config.plane_size > 0.0f && std::isfinite(config.plane_size) ? config.plane_size : color_picker_plane_size;
+        }
+
+        // 견본 줄의 높이다 (논리 픽셀). 16진 칸이 견본보다 높으면 칸이 정한다.
+        [[nodiscard]] float swatch_row_height(const color_picker_config& config, const float hex_height) noexcept
+        {
+            return config.hex.has_value() ? std::max(color_picker_swatch_size, hex_height) : color_picker_swatch_size;
         }
 
         [[nodiscard]] float bar_height_of(const color_picker_config& config) noexcept
@@ -401,12 +410,17 @@ namespace luil {
 
     size_f color_picker_element::size_for(const color_picker_config& config) noexcept
     {
+        return size_for(config, default_ui_style().metrics);
+    }
+
+    size_f color_picker_element::size_for(const color_picker_config& config, const ui_metrics& metrics) noexcept
+    {
         const float width { plane_size_of(config) };
         const float bar { bar_height_of(config) };
         float height { width + color_picker_gap + bar };
         if (config.alpha)
             height += color_picker_gap + bar;
-        height += color_picker_gap + color_picker_swatch_size;
+        height += color_picker_gap + swatch_row_height(config, scaled_control_height(metrics.controls.control_height));
         if (config.presets.empty() == false)
             height += color_picker_gap + presets_height(config.presets.size(), width, color_picker_preset_size, color_picker_gap);
         return { width, height };
@@ -571,9 +585,15 @@ namespace luil {
             alpha_box_ = { slot.x, y, width, bar };
             y += bar + gap;
         }
+        // 견본 줄을 뺀 나머지는 config가 정한 크기다. 받은 높이가 모자라면 16진 칸이 줄어든다.
+        const float presets { presets_ != nullptr ? gap + presets_height(presets_->children().size(), width, color_picker_preset_size * scale_, gap) : 0.0f };
+        const float available { (slot.height - (y - slot.y) - presets) / scale_ };
+        const float hex_height { fitted_extent(scaled_control_height(context.measure().style_metrics().controls.control_height), color_picker_hex_height, available) };
+        const float row { swatch_row_height(config_, hex_height) * scale_ };
         const float swatch { color_picker_swatch_size * scale_ };
-        swatch_box_ = { slot.x, y, std::min(swatch, width), swatch };
-        y += swatch;
+        swatch_box_ = { slot.x, y + (row - swatch) / 2.0f, std::min(swatch, width), swatch };
+        const float hex_top { y + (row - hex_height * scale_) / 2.0f };
+        y += row;
 
         // 비활성은 root의 것이므로 부분이 따라간다.
         const auto place = [this, &context](ui_element* const part, const rect_f& box) {
@@ -587,9 +607,8 @@ namespace luil {
         place(alpha_bar_, alpha_box_);
         if (hex_ != nullptr)
         {
-            const float hex_height { color_picker_hex_height * scale_ };
             const float hex_width { std::min(color_picker_hex_width * scale_, std::max(0.0f, width - swatch - gap)) };
-            place(hex_, { slot.x + swatch + gap, swatch_box_.y + (swatch - hex_height) / 2.0f, hex_width, hex_height });
+            place(hex_, { slot.x + swatch + gap, hex_top, hex_width, hex_height * scale_ });
         }
         if (presets_ != nullptr)
         {

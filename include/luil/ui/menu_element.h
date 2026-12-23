@@ -124,7 +124,8 @@ namespace luil {
         return item.enabled && item.kind != menu_item_kind::header;
     }
 
-    // 항목 한 줄의 높이, 구분선 줄의 높이, 메뉴 둘레 여백이다 (논리 픽셀).
+    // 항목 한 줄의 데스크톱 기본 높이, 구분선 줄의 높이, 메뉴 둘레 여백이다 (논리 픽셀). 실제 줄 높이는 스타일이 정한다
+    // (`ui_control_sizes::menu_item_height`).
     inline constexpr float menu_item_height { 26.0f };
     inline constexpr float menu_separator_height { 9.0f };
     inline constexpr float menu_padding { 4.0f };
@@ -132,11 +133,14 @@ namespace luil {
     inline constexpr float menu_description_height { 16.0f };
     // 글 앞의 칸 하나(표식 또는 아이콘 16과 간격 6)의 폭이다 (논리 픽셀). 표식 칸을 따로 두면 두 칸이다.
     inline constexpr float menu_mark_column { 22.0f };
-    // 지금 글자 크기에서 항목 한 줄의 높이다 (논리 픽셀). 시스템이 글자를 키운 만큼 `menu_item_height`를 키운다.
+    // 지금 글자 크기에서 항목 한 줄의 높이다 (논리 픽셀). 시스템이 글자를 키운 만큼 스타일의 줄 높이를 키운다.
+    //  - 이 줄과 아래 높이 함수들의 `metrics`는 메뉴를 배치할 스타일의 치수다. 주지 않으면 내장 스타일의 것이다.
     //  - 줄을 그대로 두면 키운 글자가 줄을 넘어 이웃 항목에 닿는다. 메뉴 자리를 세는 쪽은 상수가 아니라 이것을 쓴다.
     [[nodiscard]] float menu_row_height() noexcept;
+    [[nodiscard]] float menu_row_height(const ui_metrics& metrics) noexcept;
     // 항목 하나의 높이다 (논리 픽셀). 설명 줄이 있으면 그만큼 높다. 높이·배치·popup 크기가 모두 이것을 쓴다.
     [[nodiscard]] float menu_item_height_for(const menu_item_config& item) noexcept;
+    [[nodiscard]] float menu_item_height_for(const menu_item_config& item, const ui_metrics& metrics) noexcept;
 
     // 컨텍스트 메뉴·드롭다운 목록의 본체다.
     // 통상 popup tree의 root로 두고, 정책의 menu_kinds가
@@ -154,13 +158,17 @@ namespace luil {
         // 담는 쪽이 popup 크기에 같은 값을 쓴다.
         //  - `maximum_height`가 있으면 그것을 넘지 않는다.
         [[nodiscard]] static float height_for(const menu_config& config) noexcept;
+        [[nodiscard]] static float height_for(const menu_config& config, const ui_metrics& metrics) noexcept;
         // 상한 없이 모든 항목을 담는 높이다 (논리 픽셀, 둘레 여백 포함).
         [[nodiscard]] static float content_height_for(const menu_config& config) noexcept;
+        [[nodiscard]] static float content_height_for(const menu_config& config, const ui_metrics& metrics) noexcept;
         // 흘릴 수 있는 가장 큰 양이다 (논리 픽셀). 넘치지 않으면 0이다. 앱이 `scroll_offset` 상태를 다듬을 때 쓴다.
         [[nodiscard]] static float maximum_scroll_for(const menu_config& config) noexcept;
+        [[nodiscard]] static float maximum_scroll_for(const menu_config& config, const ui_metrics& metrics) noexcept;
         // `key` 항목의 위 끝이다 (메뉴 위 끝에서 잰 논리 픽셀). 둘레 여백·앞 항목 높이·구분선 줄과 다듬은 흘린 양을 반영한다.
         //  - 항목이 없으면 nullopt다. 하위 메뉴를 놓는 쪽(`make_submenu_popup`)과 같은 계산이다.
         [[nodiscard]] static std::optional<float> item_top(const menu_config& config, std::u8string_view key) noexcept;
+        [[nodiscard]] static std::optional<float> item_top(const menu_config& config, std::u8string_view key, const ui_metrics& metrics) noexcept;
         // 이 설정의 폭이다 (논리 픽셀). 담는 쪽이 popup 크기에 같은 값을 쓴다.
         //  - 글은 그릴 때와 같은 물리 크기(`scaled_font_size(font_size, scale)`)로 재고 `scale`로 나눈다. 글자 advance를
         //    정수로 맞추는 글꼴은 `폭(12 * 1.1)`이 `폭(12) * 1.1`과 달라, 논리 크기로 재면 배율 1.1 이상에서 가장 긴 항목이

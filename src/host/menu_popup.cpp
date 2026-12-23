@@ -34,12 +34,12 @@ namespace luil {
             const float gap { std::isfinite(anchor.gap) ? std::max(0.0f, anchor.gap) * scale : 0.0f };
             const float below { anchor.limit.y + anchor.limit.height - (anchor.field.y + anchor.field.height + gap) };
             const float above { anchor.field.y - gap - anchor.limit.y };
-            const float content { menu_element::content_height_for(menu) * scale };
+            const float content { menu_element::content_height_for(menu, style.metrics) * scale };
             if (content > below && content > above)
                 // 내림이라 배율을 곱해도 그 쪽 자리를 넘지 않는다. 적어도 항목 한 줄은 보인다.
-                menu.maximum_height = std::max(menu_row_height() + 2.0f * menu_padding, std::floor(std::max(below, above) / scale));
+                menu.maximum_height = std::max(menu_row_height(style.metrics) + 2.0f * menu_padding, std::floor(std::max(below, above) / scale));
         }
-        popup.height = menu_element::height_for(menu);
+        popup.height = menu_element::height_for(menu, style.metrics);
         // 크기를 안 뒤에 필드 아래의 자리를 정한다. 아래가 모자라면 위로 뒤집힌다.
         if (config.below.has_value())
         {
@@ -108,15 +108,17 @@ namespace luil {
                     }
         }
 
+        // 하위 메뉴는 부모의 스타일을 잇는다. 아래의 높이 셈도 그 스타일의 줄 높이를 쓴다.
+        if (popup.style == nullptr && parent.tree != nullptr)
+            popup.style = parent.tree->style();
+        const ui_metrics& metrics { (popup.style != nullptr ? *popup.style : default_ui_style()).metrics };
+
         // 하위 메뉴는 부모 popup에 앵커한다. `limit`을 부모 popup 좌표로 옮긴다.
         const rect_f area { limit.x - parent.x * scale, limit.y - parent.y * scale, limit.width, limit.height };
         if (popup.fit_to_limit && (std::isfinite(child.maximum_height) == false || child.maximum_height <= 0.0f)
-            && menu_element::content_height_for(child) * scale > area.height)
-            child.maximum_height = std::max(menu_row_height() + 2.0f * menu_padding, std::floor(area.height / scale));
+            && menu_element::content_height_for(child, metrics) * scale > area.height)
+            child.maximum_height = std::max(menu_row_height(metrics) + 2.0f * menu_padding, std::floor(area.height / scale));
         popup.anchor = parent.id;
-        // 하위 메뉴는 부모의 스타일을 잇는다.
-        if (popup.style == nullptr && parent.tree != nullptr)
-            popup.style = parent.tree->style();
         popup.below.reset();
         popup.fit_to_limit = false;
         ui_popup placed { make_menu_popup(std::move(child), std::move(popup)) };

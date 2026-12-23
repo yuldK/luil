@@ -32,7 +32,7 @@ namespace luil {
         list_group_message_factory activate {};
     };
 
-    // 머리행의 높이다 (논리 픽셀).
+    // 머리행의 데스크톱 기본 높이다 (논리 픽셀). 실제 높이는 스타일이 정한다 (`ui_control_sizes::row_height`).
     inline constexpr float list_header_height { 24.0f };
 
     // 그룹으로 나뉜 목록의 내용 컨테이너다.
@@ -46,7 +46,9 @@ namespace luil {
 
         // 전체 내용 높이다 (논리 픽셀).
         // 담는 쪽이 scroll view의 content_height에 같은 값을 쓴다.
+        //  - `metrics`는 배치에 쓸 스타일의 치수다. 주지 않으면 내장 스타일의 것이다.
         [[nodiscard]] float content_height() const noexcept;
+        [[nodiscard]] float content_height(const ui_metrics& metrics) const noexcept;
 
         void arrange(const arrange_context& context) override;
         void draw(draw_context& context, const interaction_snapshot& interaction) const override;
@@ -55,8 +57,7 @@ namespace luil {
     private:
         struct entry
         {
-            // 내용 원점에서 이 그룹이 시작하는 자리다 (논리 픽셀).
-            float begin { 0.0f };
+            // 그룹 내용의 높이다 (논리 픽셀).
             float content_height { 0.0f };
             ui_element* header { nullptr };
             ui_element* content { nullptr };
@@ -64,6 +65,7 @@ namespace luil {
 
         grouped_list_config config_ {};
         std::vector<entry> entries_ {};
-        float content_height_ { 0.0f };
+        // 그룹 내용의 높이를 더한 값이다 (머리행을 뺀 논리 픽셀).
+        float groups_height_ { 0.0f };
     };
 }

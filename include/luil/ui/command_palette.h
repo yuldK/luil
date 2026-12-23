@@ -39,7 +39,7 @@ namespace luil {
         std::size_t maximum_rows { 12 };
     };
 
-    // 검색 칸의 높이와 둘레 여백이다 (논리 픽셀).
+    // 검색 칸의 데스크톱 기본 높이와 둘레 여백이다 (논리 픽셀). 실제 높이는 스타일의 `ui_control_sizes::control_height`다.
     inline constexpr float command_palette_field_height { 28.0f };
     inline constexpr float command_palette_padding { 6.0f };
 
@@ -47,10 +47,13 @@ namespace luil {
     //  - IME 조합 중에는 `search_query`의 규칙으로 질의를 고른다 (조합 글이 아무것도 맞히지 못하면 확정 글로 물러선다).
     [[nodiscard]] std::vector<menu_item_config> command_palette_items(const command_palette_config& config);
     // 팔레트 전체의 높이다 (논리 픽셀). 줄 수에 따라 달라지므로 popup 크기를 잡을 때 쓴다.
+    //  - 두 함수의 `metrics`는 팔레트를 배치할 스타일의 치수다. 주지 않으면 내장 스타일의 것이다. 둘에 같은 값을 준다.
     [[nodiscard]] float command_palette_height(const command_palette_config& config);
+    [[nodiscard]] float command_palette_height(const command_palette_config& config, const ui_metrics& metrics);
     // 팔레트를 짓는다. 메뉴의 `default_key`는 첫 결과라 강조가 없으면 Enter가 그것을 실행하고, `after_select`는 `close`다.
     //  - 키보드 탐색은 정책의 `menu()`가 `{ menu, menu_item }`을 답할 때 붙는다 (검색 메뉴와 같다).
     [[nodiscard]] std::unique_ptr<ui_element> make_command_palette(command_palette_config config);
+    [[nodiscard]] std::unique_ptr<ui_element> make_command_palette(command_palette_config config, const ui_metrics& metrics);
 
     // 제목 표시줄 가운데에 두는 팔레트 진입 단추다.
     struct command_palette_entry_config

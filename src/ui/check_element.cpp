@@ -1,9 +1,12 @@
 #include "luil/ui/check_element.h"
 
 #include "luil/generated/codicons.h"
+#include "luil/theme/ui_style.h"
 #include "luil/ui/dialog_elements.h"
 #include "luil/ui/draw_primitives.h"
+#include "luil/ui/font_scale.h"
 #include "luil/ui/text_block.h"
+#include "ui/control_fit.h"
 #include "ui/hover_ink.h"
 
 #include "include/core/SkCanvas.h"
@@ -45,9 +48,9 @@ namespace luil {
         }
 
         // 체크박스·라디오 표시의 한 변이다 (논리 픽셀).
-        [[nodiscard]] float box_size_of(const check_config& config) noexcept
+        [[nodiscard]] float box_size_of(const check_config& config, const ui_metrics& metrics) noexcept
         {
-            return std::isfinite(config.box_size) && config.box_size > 0.0f ? config.box_size : check_box_size;
+            return std::isfinite(config.box_size) && config.box_size > 0.0f ? config.box_size : metrics.controls.check_size;
         }
 
         // 칩 글 앞의 색 견본·글리프를 `left`부터 그리고 글이 설 자리를 답한다 (물리 픽셀).
@@ -170,28 +173,58 @@ namespace luil {
 
     float check_element::height_for(const check_config& config) noexcept
     {
-        return button_like(config.style) ? text_button_height : check_row_height;
+        return height_for(config, default_ui_style().metrics);
+    }
+
+    float check_element::height_for(const check_config& config, const ui_metrics& metrics) noexcept
+    {
+        return scaled_control_height(button_like(config.style) ? metrics.controls.control_height : metrics.controls.row_height);
     }
 
     float check_element::indicator_width_for(const check_config& config) noexcept
     {
+        return indicator_width_for(config, default_ui_style().metrics);
+    }
+
+    float check_element::indicator_width_for(const check_config& config, const ui_metrics& metrics) noexcept
+    {
         if (button_like(config.style))
             return 0.0f;
-        return config.style == check_style::toggle_switch ? check_switch_width : box_size_of(config);
+        return config.style == check_style::toggle_switch ? metrics.controls.switch_width : box_size_of(config, metrics);
     }
 
     void check_element::arrange(const arrange_context& context)
     {
         const float scale { context.scale > 0.0f ? context.scale : 1.0f };
-        set_bounds({ context.slot.x, context.slot.y, context.slot.width, height_for(config_) * scale });
+        const measure_context measure { context.measure() };
+        const ui_metrics& metrics { measure.style_metrics() };
+        const float base { button_like(config_.style) ? text_button_height : check_row_height };
+        const float height { fitted_extent(height_for(config_, metrics), base, context.slot.height / scale) };
+        set_bounds({ context.slot.x, context.slot.y, context.slot.width, height * scale });
+
+        indicator_ = {};
+        if (button_like(config_.style))
+            return;
+        // 줄이 줄었으면 표시도 줄 안에 든다. 앱이 정한 상자 크기(`box_size`)는 그대로다.
+        const float width { indicator_width_for(config_, metrics) };
+        if (config_.style == check_style::toggle_switch)
+        {
+            const float own { metrics.controls.switch_height };
+            const float fitted { fitted_extent(own, check_switch_height, height) };
+            indicator_ = { own > 0.0f ? width * (fitted / own) : width, fitted };
+        }
+        else
+        {
+            const float side { config_.box_size > 0.0f ? width : fitted_extent(width, check_box_size, height) };
+            indicator_ = { side, side };
+        }
     }
 
     rect_f check_element::indicator_bounds(const float scale) const noexcept
     {
         const rect_f box { bounds() };
-        const float width { indicator_width_for(config_) * scale };
-        const float height { (config_.style == check_style::toggle_switch ? check_switch_height : box_size_of(config_)) * scale };
-        return { box.x + check_inset * scale, box.y + (box.height - height) / 2.0f, width, height };
+        const float height { indicator_.height * scale };
+        return { box.x + check_inset * scale, box.y + (box.height - height) / 2.0f, indicator_.width * scale, height };
     }
 
     void check_element::draw(draw_context& context, const interaction_snapshot& interaction) const
@@ -376,12 +409,12 @@ namespace luil {
         {
             // 켬/끔과 무관하게 체크 자리를 넣어 잰다 — 그리기의 자리와 같다.
             const float text { std::ceil(context.text_width(config_.label, context.style_metrics().body_font_size, { context.style_metrics().font_weights.body_text })) };
-            return size_f { chip_leading + chip_mark + chip_mark_gap + chip_lead_width(config_) + text + chip_trailing, height_for(config_) };
+            return size_f { chip_leading + chip_mark + chip_mark_gap + chip_lead_width(config_) + text + chip_trailing, height_for(config_, context.style_metrics()) };
         }
         // 그리기의 자리와 같다 — 안쪽 여백, 표시 부분, 간격과 글, 오른쪽 안쪽 여백이다.
-        float width { check_inset + indicator_width_for(config_) + check_inset };
+        float width { check_inset + indicator_width_for(config_, context.style_metrics()) + check_inset };
         if (config_.label.empty() == false)
             width += check_gap + std::ceil(context.text_width(config_.label, context.style_metrics().body_font_size, { context.style_metrics().font_weights.body_text }));
-        return size_f { width, height_for(config_) };
+        return size_f { width, height_for(config_, context.style_metrics()) };
     }
 }

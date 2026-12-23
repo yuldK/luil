@@ -73,7 +73,7 @@ namespace luil {
         std::chrono::steady_clock::time_point opened_at {};
         // 풍선의 폭이다. 자리 폭에서 여백 둘을 뺀 값보다 넓으면 그 값으로 줄인다.
         float width { teaching_tip_default_width };
-        // 행동 단추의 높이와 닫기 단추의 한 변이다. 0이면 `text_button_height`와 24다. 터치 앱이 올린다.
+        // 행동 단추의 높이와 닫기 단추의 한 변이다. 0이면 스타일의 `control_height`와 24다.
         float control_size { 0.0f };
         // 닫기 단추의 접근 이름이다. 비면 툴팁 글이 이름이다 (`dialog_caption_config::close_access_name`과 같다).
         std::u8string close_access_name {};

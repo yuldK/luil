@@ -76,7 +76,9 @@ namespace luil {
         explicit breadcrumb_element(breadcrumb_config config);
 
         // 한 줄의 높이다 (논리 픽셀).
+        //  - `metrics`는 배치에 쓸 스타일의 치수다. 주지 않으면 내장 스타일의 것이다.
         [[nodiscard]] static float height_for(const breadcrumb_config& config) noexcept;
+        [[nodiscard]] static float height_for(const breadcrumb_config& config, const ui_metrics& metrics) noexcept;
         // 폭 `available_width`(논리 픽셀)에서 앞에서부터 접을 조각의 수다. 배치와 같은 규칙이다.
         //  - 조각이 하나면 0이다. 지금 자리는 접지 않는다.
         //  - 고정 조각(`pinned_leading`)은 세지 않는다. 접히는 것은 그 뒤 조각부터다.

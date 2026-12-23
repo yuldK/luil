@@ -1,8 +1,10 @@
 #include "luil/ui/split_button_element.h"
 
 #include "luil/generated/codicons.h"
+#include "luil/theme/ui_style.h"
 #include "luil/ui/draw_primitives.h"
 #include "luil/ui/field_popup.h"
+#include "luil/ui/font_scale.h"
 #include "ui/default_text.h"
 #include "ui/text_button_paint.h"
 
@@ -269,6 +271,6 @@ namespace luil {
         // 본체는 글자 버튼과 같은 식이다 (글 크기·여백·최소 폭·꼬리 글까지).
         text_button_config body { config_.look };
         body.visual = body.visual == text_button_visual::link ? text_button_visual::normal : body.visual;
-        return size_f { text_button_preferred_width(body, context) + arrow_width_of(config_), text_button_height };
+        return size_f { text_button_preferred_width(body, context) + arrow_width_of(config_), scaled_control_height(context.style_metrics().controls.control_height) };
     }
 }

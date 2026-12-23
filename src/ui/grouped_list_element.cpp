@@ -1,7 +1,10 @@
 #include "luil/ui/grouped_list_element.h"
 
+#include "luil/theme/ui_style.h"
 #include "luil/ui/draw_primitives.h"
+#include "luil/ui/font_scale.h"
 #include "luil/ui/text_block.h"
+#include "ui/control_fit.h"
 
 #include "include/core/SkCanvas.h"
 #include "include/core/SkFont.h"
@@ -9,6 +12,7 @@
 #include "include/core/SkRect.h"
 #include "include/core/SkTypeface.h"
 
+#include <algorithm>
 #include <memory>
 #include <utility>
 
@@ -80,7 +84,6 @@ namespace luil {
         for (list_group& group : groups)
         {
             entry item {};
-            item.begin = content_height_;
             item.content_height = group.content_height > 0.0f ? group.content_height : 0.0f;
 
             // 내용을 먼저, 머리행을 나중에 담는다.
@@ -95,26 +98,36 @@ namespace luil {
             add_child(std::move(header));
 
             entries_.push_back(item);
-            content_height_ += list_header_height + item.content_height;
+            groups_height_ += item.content_height;
         }
     }
 
     float grouped_list_element::content_height() const noexcept
     {
-        return content_height_;
+        return content_height(default_ui_style().metrics);
+    }
+
+    float grouped_list_element::content_height(const ui_metrics& metrics) const noexcept
+    {
+        return static_cast<float>(entries_.size()) * scaled_control_height(metrics.controls.row_height) + groups_height_;
     }
 
     void grouped_list_element::arrange(const arrange_context& context)
     {
         const float scale { context.scale > 0.0f ? context.scale : 1.0f };
-        set_bounds({ context.slot.x, context.slot.y, context.slot.width, content_height_ * scale });
+        // 받은 높이에 머리행이 다 들지 않으면 머리행을 줄인다. 그룹 내용의 높이는 앱이 정한 것이라 그대로다.
+        const float count { static_cast<float>(entries_.size()) };
+        const float available { count > 0.0f ? (context.slot.height / scale - groups_height_) / count : 0.0f };
+        const float header { fitted_extent(scaled_control_height(context.measure().style_metrics().controls.row_height), list_header_height, available) };
+        set_bounds({ context.slot.x, context.slot.y, context.slot.width, (count * header + groups_height_) * scale });
 
         // slot은 흘러간 만큼 위로 올라가 있으므로 창의 윗변은 여기서 되짚을 수 있다.
         const float viewport_top { context.slot.y + context.scroll_offset * scale };
-        const float header_height { list_header_height * scale };
+        const float header_height { header * scale };
+        float begin { 0.0f };
         for (const entry& item : entries_)
         {
-            const float begin_y { context.slot.y + item.begin * scale };
+            const float begin_y { context.slot.y + begin * scale };
             const float end_y { begin_y + header_height + item.content_height * scale };
             if (item.content != nullptr)
                 item.content->arrange(context.for_child({ context.slot.x, begin_y + header_height, context.slot.width, item.content_height * scale }));
@@ -127,6 +140,7 @@ namespace luil {
             if (header_y > end_y - header_height)
                 header_y = end_y - header_height;
             item.header->arrange(context.for_child({ context.slot.x, header_y, context.slot.width, header_height }));
+            begin += header + item.content_height;
         }
     }
 

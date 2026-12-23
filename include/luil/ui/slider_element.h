@@ -46,8 +46,8 @@ namespace luil {
     // 지점에서 이 거리 안이면 손잡이가 지점에 머물고, 풀리는 거리까지 포인터를
     // 따라잡는다 (논리 픽셀). 그 밖에서는 포인터 그대로다.
     // 거리를 앱이 정하지 않는 이유는 키 걸음과 같다 — 손에 닿는 느낌이 앱마다 갈리지 않는다.
-    //  - 붙는 거리는 손잡이 반지름이다. 포인터가 이 안이면 손잡이가 표식을 덮는다.
-    //  - 풀리는 거리는 손잡이 지름이다. 붙는 거리에서 바로 포인터로 건너뛰면 손잡이가
+    //  - 붙는 거리는 기본 손잡이의 반지름이다. 포인터가 이 안이면 손잡이가 표식을 덮는다.
+    //  - 풀리는 거리는 기본 손잡이의 지름이다. 붙는 거리에서 바로 포인터로 건너뛰면 손잡이가
     //    튀므로, 그 사이를 따라잡는 구간으로 이어 붙인다.
     //  - 둘 다 이웃 지점까지 간격의 절반을 넘지 않는다. 가까운 두 지점이 서로 당기지 않는다.
     inline constexpr float slider_magnet_stick_distance { 6.0f };
@@ -64,7 +64,8 @@ namespace luil {
     inline constexpr float slider_key_step_ratio { 0.01f };
     inline constexpr float slider_key_page_ratio { 0.1f };
 
-    // 한 줄 높이와 손잡이·트랙의 크기다 (논리 픽셀).
+    // 한 줄 높이와 손잡이의 데스크톱 기본 크기, 트랙의 두께다 (논리 픽셀). 실제 높이와 손잡이는 스타일이 정한다
+    // (`ui_metrics::controls`).
     inline constexpr float slider_row_height { 20.0f };
     inline constexpr float slider_knob_size { 12.0f };
     inline constexpr float slider_track_thickness { 4.0f };
@@ -99,10 +100,9 @@ namespace luil {
         slider_element(ui_element_id id, slider_config config);
 
         // 이 설정으로 막대가 차지할 높이다 (논리 픽셀).
-        [[nodiscard]] static constexpr float height_for(const slider_config&) noexcept
-        {
-            return slider_row_height;
-        }
+        //  - `metrics`는 배치에 쓸 스타일의 치수다. 주지 않으면 내장 스타일의 것이다.
+        [[nodiscard]] static float height_for(const slider_config& config) noexcept;
+        [[nodiscard]] static float height_for(const slider_config& config, const ui_metrics& metrics) noexcept;
 
         // 범위 안으로 자른 값이다. 그리기와 test가 같은 함수를 쓴다.
         //  - 범위가 뒤집혀 있으면(최대 <= 최소) 값이 곧 최소다.
@@ -142,5 +142,7 @@ namespace luil {
 
         slider_config config_ {};
         float scale_ { 1.0f };
+        // 배치가 정한 손잡이의 지름이다 (논리 픽셀). 그리기와 끌기가 같은 값을 쓴다.
+        float knob_size_ { slider_knob_size };
     };
 }

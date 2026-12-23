@@ -12,7 +12,7 @@ namespace luil {
     ui_popup make_color_picker_popup(color_picker_config picker, color_picker_popup_config config)
     {
         const float scale { std::isfinite(config.scale) && config.scale > 0.0f ? config.scale : 1.0f };
-        const size_f body { color_picker_element::size_for(picker) };
+        const size_f body { color_picker_element::size_for(picker, (config.style != nullptr ? *config.style : default_ui_style()).metrics) };
         ui_popup popup {};
         popup.id = std::move(config.id);
         popup.anchor = std::move(config.anchor);

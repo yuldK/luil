@@ -4,6 +4,12 @@
 #include "luil/text/line_break.h"
 #include "luil/theme/ui_theme.h"
 
+#include <optional>
+
+#if defined(__APPLE__)
+    #include <TargetConditionals.h>
+#endif
+
 namespace luil {
     // 여러 줄 글의 줄 나눔 정책이다 (`text::line_break_policy`). 같은 형을 두 이름공간에서 쓸 수 있다.
     using line_break_policy = text::line_break_policy;
@@ -33,14 +39,129 @@ namespace luil {
         [[nodiscard]] bool operator==(const ui_font_weights&) const noexcept = default;
     };
 
+    // 컨트롤 크기의 내장 기본을 가르는 플랫폼이다.
+    enum class control_platform
+    {
+        desktop,
+        ios,
+        android,
+    };
+
+    // 이 빌드가 도는 플랫폼이다.
+    [[nodiscard]] constexpr control_platform current_control_platform() noexcept
+    {
+#if defined(__ANDROID__)
+        return control_platform::android;
+#elif defined(__APPLE__) && TARGET_OS_IPHONE
+        return control_platform::ios;
+#else
+        return control_platform::desktop;
+#endif
+    }
+
+    // 컨트롤의 크기다 (`ui_metrics::controls`, docs/theme-preset-design.md의 "컨트롤 크기"). 값은 논리 픽셀이다.
+    //  - 칸의 기본값은 데스크톱 크기이고 요소 헤더의 공개 상수(`text_button_height` 같은 것)와 같다. 플랫폼에 맞는
+    //    기본은 `default_control_sizes`가 답한다.
+    //  - 글이 서는 줄의 높이(`control_height`·`choice_height`·`row_height`·`header_height`·`menu_item_height`)는 시스템 글자
+    //    배율을 따라 커진다 (`scaled_control_height`). 그림인 칸은 그대로이고 줄의 가운데 선다.
+    //  - 앱이 config로 준 크기는 언제나 이 값보다 앞선다.
+    struct ui_control_sizes
+    {
+        // 글자 단추·드롭다운·분리 단추·메뉴 막대·색 고르기와 명령표의 입력 칸이다.
+        float control_height { 28.0f };
+        // 선택 묶음의 칸이다.
+        float choice_height { 26.0f };
+        // 체크·라디오 줄과 breadcrumb, 목록 머리다.
+        float row_height { 24.0f };
+        // 묶음 머리와 표 머리다.
+        float header_height { 28.0f };
+        float menu_item_height { 26.0f };
+        float slider_row_height { 20.0f };
+        // 체크 상자와 라디오 고리의 한 변이다.
+        float check_size { 14.0f };
+        float switch_width { 30.0f };
+        float switch_height { 16.0f };
+        // 슬라이더 손잡이의 지름이다.
+        float knob_size { 12.0f };
+        // 입력 칸 안의 지우기 단추와 스핀 단추 기둥이다.
+        float input_clear_size { 18.0f };
+        float input_spin_width { 14.0f };
+        float tab_close_size { 18.0f };
+        // 목록과 표의 펼침 삼각형이 서는 칸이다.
+        float expander_width { 16.0f };
+        float accent_swatch_size { 32.0f };
+        float accent_swatch_gap { 8.0f };
+        // 최소 누름 자리다 (`ui_tree::hit_test`). 비면 플랫폼의 기본(`default_min_hit_size`)이고, 0이면 넓히지 않는다.
+        std::optional<float> min_hit_size {};
+
+        [[nodiscard]] bool operator==(const ui_control_sizes&) const noexcept = default;
+    };
+
+    // 플랫폼이 권하는 누름 자리의 한 변이다. 포인터로 겨누는 데스크톱은 0(넓히지 않음)이다.
+    [[nodiscard]] constexpr float default_min_hit_size(const control_platform platform) noexcept
+    {
+        switch (platform)
+        {
+        case control_platform::ios:
+            return 44.0f;
+        case control_platform::android:
+            return 48.0f;
+        case control_platform::desktop:
+            break;
+        }
+        return 0.0f;
+    }
+
+    // 손가락으로 쓰는 크기다. 줄의 높이는 `minimum_height`이고, 표시 부분은 그 줄에 어울리게 키운 값이다.
+    // 터치에 맞는 값은 이 함수 한 곳에만 둔다.
+    [[nodiscard]] constexpr ui_control_sizes touch_control_sizes(const float minimum_height) noexcept
+    {
+        return {
+            .control_height = minimum_height,
+            .choice_height = minimum_height,
+            .row_height = minimum_height,
+            .header_height = minimum_height,
+            .menu_item_height = minimum_height,
+            .slider_row_height = minimum_height,
+            .check_size = 22.0f,
+            .switch_width = 48.0f,
+            .switch_height = 28.0f,
+            .knob_size = 22.0f,
+            .input_clear_size = 32.0f,
+            .input_spin_width = 32.0f,
+            .tab_close_size = 28.0f,
+            .expander_width = 28.0f,
+            .accent_swatch_size = 40.0f,
+            .accent_swatch_gap = 8.0f,
+        };
+    }
+
+    // 마우스로 쓰는 크기다. 모바일에서 데스크톱 크기를 쓰려는 앱은 이 값을 스타일의 `metrics.controls`에 넣는다.
+    //  - 그림만 작아지고 누름 자리는 플랫폼의 기본을 지킨다. 그것까지 끄려면 `min_hit_size`에 0을 준다.
+    [[nodiscard]] constexpr ui_control_sizes desktop_control_sizes() noexcept
+    {
+        return {};
+    }
+
+    // 스타일이 정하지 않은 크기의 내장 기본이다.
+    [[nodiscard]] constexpr ui_control_sizes default_control_sizes(const control_platform platform = current_control_platform()) noexcept
+    {
+        return platform == control_platform::desktop ? desktop_control_sizes() : touch_control_sizes(default_min_hit_size(platform));
+    }
+
+    // 이 크기로 배치한 tree가 지키는 최소 누름 자리다 (논리 픽셀). 0이면 넓히지 않는다.
+    [[nodiscard]] constexpr float min_hit_size_of(const ui_control_sizes& sizes, const control_platform platform = current_control_platform()) noexcept
+    {
+        const float size { sizes.min_hit_size.value_or(default_min_hit_size(platform)) };
+        return size > 0.0f ? size : 0.0f;
+    }
+
     // 라이브러리가 그리기 안에 박아 두었던 논리 픽셀 치수다.
     // element config에 이미 열린 값(`label_config::font_size`·`button_config::corner_radius`
     // 같은 것)은 앱이 element마다 정하므로 여기 담지 않는다 — 여기 담는 것은 config에
     // 자리가 없어 앱이 손댈 수 없던 값들이다.
-    //  - 배치 상수(행 높이·간격, `check_row_height` 같은 `inline constexpr`)는 담지 않는다.
-    //    앱이 tree를 짓는 산수에 쓰는 값이라 실행 시점 값이 되면 그 산수가 전부 함수 호출이 된다.
-    //  - 텍스트 입력의 글꼴 크기도 담지 않는다. 포인터 자리를 caret으로 옮기는 계산이
-    //    그리기 밖에서 같은 글꼴을 재므로 draw context가 닿지 않는다.
+    //  - 입력 칸의 글자 크기는 앱이 config로 준다 (`text_input_config::font_size`). 칸의 높이를 앱이 정하므로 스타일만
+    //    바뀌었을 때 글이 칸을 넘치지 않게 한다.
     struct ui_metrics
     {
         // 목록 행·메뉴·탭·버튼·드롭다운·체크 라벨의 본문 글자다.
@@ -53,6 +174,8 @@ namespace luil {
         float row_corner_radius { 4.0f };
         // 컴포넌트 글의 굵기다. JSON에서 빠져도 된다 — 빠진 칸은 이 기본값이다.
         ui_font_weights font_weights {};
+        // 컨트롤의 크기다. JSON(`metrics.controls`)에서 빠진 칸은 이 빌드 플랫폼의 내장 기본이다.
+        ui_control_sizes controls { default_control_sizes() };
 
         [[nodiscard]] bool operator==(const ui_metrics&) const noexcept = default;
     };

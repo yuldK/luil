@@ -263,6 +263,27 @@ set(font_weight_fields
     "selectedChoice|selected_choice|font_weight|${font_weight_names}"
     "title|title|font_weight|${font_weight_names}")
 
+# `metrics.controls`다 (`ui_control_sizes`). 짝은 `key|field|최솟값`이다. 간격과 최소 누름 자리는 0이 뜻을 갖고, 나머지는
+# 크기라 1보다 작을 수 없다.
+set(control_size_fields
+    "controlHeight|control_height|1"
+    "choiceHeight|choice_height|1"
+    "rowHeight|row_height|1"
+    "headerHeight|header_height|1"
+    "menuItemHeight|menu_item_height|1"
+    "sliderRowHeight|slider_row_height|1"
+    "checkSize|check_size|1"
+    "switchWidth|switch_width|1"
+    "switchHeight|switch_height|1"
+    "knobSize|knob_size|1"
+    "inputClearSize|input_clear_size|1"
+    "inputSpinWidth|input_spin_width|1"
+    "tabCloseSize|tab_close_size|1"
+    "expanderWidth|expander_width|1"
+    "accentSwatchSize|accent_swatch_size|1"
+    "accentSwatchGap|accent_swatch_gap|0"
+    "minHitSize|min_hit_size|0")
+
 # 컴포넌트 칸의 JSON 키와 C++ 필드, 그 필드 표다. 순서가 곧 지정 초기화의 순서라 struct 선언과 같아야 한다.
 set(component_sections
     "tabBar|tab_bar|tab_bar_fields"
@@ -332,6 +353,43 @@ function(luil_style_component output_variable json_key cpp_field field_specs)
     set(${output_variable} "${text}" PARENT_SCOPE)
 endfunction()
 
+# 컨트롤 크기를 플랫폼의 내장 기본 위에 덮는 함수로 적는다. 칸이 없으면 아무것도 적지 않는다.
+#  - 지정 초기화로 적으면 빠진 칸이 데스크톱 값이 된다. 기본은 컴파일하는 플랫폼이 정하므로 준 칸만 고쳐 적는다.
+function(luil_style_control_sizes output_variable metrics_json)
+    set(path "metrics.controls")
+    set(${output_variable} "" PARENT_SCOPE)
+    string(JSON section_type ERROR_VARIABLE missing TYPE "${metrics_json}" "controls")
+    if(missing)
+        return()
+    endif()
+    if(NOT section_type STREQUAL "OBJECT")
+        message(FATAL_ERROR "${path} must be an object, got ${section_type}")
+    endif()
+    string(JSON section_json GET "${metrics_json}" "controls")
+    luil_style_keys_of(known_keys "${control_size_fields}")
+    luil_style_expect_keys("${section_json}" "${path}" "" ${known_keys})
+    set(text "    [[nodiscard]] constexpr ui_control_sizes default_style_controls() noexcept\n    {\n")
+    string(APPEND text "        ui_control_sizes sizes { default_control_sizes() };\n")
+    foreach(spec IN LISTS control_size_fields)
+        string(REPLACE "|" ";" parts "${spec}")
+        list(GET parts 0 key)
+        list(GET parts 1 field)
+        list(GET parts 2 minimum)
+        string(JSON number_type ERROR_VARIABLE absent TYPE "${section_json}" "${key}")
+        if(absent)
+            continue()
+        endif()
+        if(NOT number_type STREQUAL "NUMBER")
+            message(FATAL_ERROR "Expected a number at ${path}.${key}, got ${number_type}")
+        endif()
+        string(JSON number_text GET "${section_json}" "${key}")
+        luil_style_number(number "${path}.${key}" "${number_text}" ${minimum} 1000)
+        string(APPEND text "        sizes.${field} = ${number};\n")
+    endforeach()
+    string(APPEND text "        return sizes;\n    }\n\n")
+    set(${output_variable} "${text}" PARENT_SCOPE)
+endfunction()
+
 set(root_keys "dark;light;tones;metrics")
 set(components_text "")
 foreach(section IN LISTS component_sections)
@@ -351,12 +409,16 @@ luil_style_neutral(dark_text "dark")
 luil_style_neutral(light_text "light")
 # tone은 알파라 0~1이고, 치수는 논리 픽셀이라 위가 열려 있다 (상한은 실수 방지용이다).
 luil_style_numbers(tones_text "tones" "${tone_fields}" "${tone_optional_fields}" 0 1)
-luil_style_numbers(metrics_text "metrics" "${metric_fields}" "" 0 1000 "fontWeights")
-# 굵기 묶음은 metrics의 마지막 칸이다 (struct 선언 순서). 닫는 줄 앞에 끼운다.
+luil_style_numbers(metrics_text "metrics" "${metric_fields}" "" 0 1000 "fontWeights" "controls")
+# 굵기 묶음과 컨트롤 크기는 metrics의 마지막 두 칸이다 (struct 선언 순서). 닫는 줄 앞에 끼운다.
 string(JSON metrics_json GET "${style_json}" "metrics")
 luil_style_enum_section(weights_text "${metrics_json}" "metrics.fontWeights" "fontWeights" "font_weights" "${font_weight_fields}" "            ")
 if(NOT weights_text STREQUAL "")
     string(REGEX REPLACE "        },\n$" "${weights_text}        },\n" metrics_text "${metrics_text}")
+endif()
+luil_style_control_sizes(controls_text "${metrics_json}")
+if(NOT controls_text STREQUAL "")
+    string(REGEX REPLACE "        },\n$" "            .controls = default_style_controls(),\n        },\n" metrics_text "${metrics_text}")
 endif()
 
 set(output_text "#pragma once\n\n")
@@ -364,6 +426,7 @@ string(APPEND output_text "// 스타일 JSON에서 생성된 파일이다. 직�
 string(APPEND output_text "// 원본: ${INPUT_FILE}\n\n")
 string(APPEND output_text "#include \"luil/theme/ui_style.h\"\n\n")
 string(APPEND output_text "namespace luil::generated {\n")
+string(APPEND output_text "${controls_text}")
 string(APPEND output_text "    inline constexpr ui_style default_style {\n")
 string(APPEND output_text "${dark_text}${light_text}${tones_text}${metrics_text}${components_text}")
 string(APPEND output_text "    };\n}\n")

@@ -1,8 +1,10 @@
 #include "ui/message_box_element.h"
 
+#include "luil/theme/ui_style.h"
 #include "luil/ui/check_element.h"
 #include "luil/ui/dialog_elements.h"
 #include "luil/ui/draw_primitives.h"
+#include "luil/ui/font_scale.h"
 #include "ui/severity_paint.h"
 
 #include "include/core/SkFont.h"
@@ -105,7 +107,7 @@ namespace luil {
             plan.body = measure_body(0);
 
             // 단추: 폭의 합이 안쪽 폭을 넘으면 모두 안쪽 폭 전체로 쌓는다.
-            plan.button_height = control > 0.0f ? control : text_button_height;
+            plan.button_height = control > 0.0f ? control : scaled_control_height(metrics.controls.control_height);
             plan.stacked = natural_widths.empty() == false && message_box_stacks_buttons(natural_widths, inner_width);
             if (plan.stacked)
                 plan.button_widths.assign(natural_widths.size(), inner_width);
@@ -118,7 +120,7 @@ namespace luil {
 
             if (config.check.has_value())
             {
-                plan.check_own_height = check_element::height_for(check_config { .label = config.check->label });
+                plan.check_own_height = check_element::height_for(check_config { .label = config.check->label }, metrics);
                 plan.check_height = std::max(plan.check_own_height, control);
             }
 
