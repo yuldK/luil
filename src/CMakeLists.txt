@@ -1028,6 +1028,8 @@ if(LUIL_PLATFORM STREQUAL "macos")
         "${public_headers}/app/webview.h"
         macos/webview_host.h
         macos/webview_host.mm
+        macos/webview_post.h
+        macos/webview_post.cpp
         macos/window_rules.cpp
         macos/window_rules.h
         "${public_headers}/app/platform_services.h"
@@ -1164,7 +1166,9 @@ if(LUIL_PLATFORM STREQUAL "ios")
         macos/media_rules.h
         macos/video_frame_player_macos.mm
         macos/accessibility_mapping.cpp
-        macos/accessibility_mapping.h)
+        macos/accessibility_mapping.h
+        macos/webview_post.h
+        macos/webview_post.cpp)
     # net: macOS와 같은 NSURLSession 위의 `http_client`와 WebSocket 전송이다.
     #  - SMB client는 LUIL_ENABLE_SMB를 켠 구성이 libsmb2(따로 싼 libsmb2.framework) 위에 세우고, 끈 구성은 "지원 안 함"으로 답한다.
     list(APPEND luil_ios_files ${luil_net_files})
