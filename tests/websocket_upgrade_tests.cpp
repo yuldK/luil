@@ -265,6 +265,57 @@ TEST_CASE("WebSocket upgrade sends the app's headers and reports the selected su
     CHECK(header_values(requests[0], "upgrade").size() == 1u);
 }
 
+TEST_CASE("WebSocket upgrade sends a header whose value is empty", "[net][websocket]")
+{
+    upgrade_server server { [](const std::string& request) { return switching_protocols(request); } };
+    REQUIRE(server.port() != 0);
+
+    // 빈 줄이 앞뒤 헤더를 밀어내지 않는다. 빈칸만 있는 값도 선 위에서는 빈 값이다.
+    const websocket_request request {
+        .url = server.url(),
+        .headers = { { u8"X-Before", u8"1" }, { u8"X-Trace", u8"" }, { u8"X-Blank", u8" " }, { u8"X-After", u8"2" } },
+    };
+    connection socket { request };
+    const websocket_event event { socket.first() };
+    CHECK(event.kind == websocket_event_kind::opened);
+
+    const std::vector<std::string> requests { server.requests() };
+    REQUIRE(requests.size() == 1u);
+    CHECK(header_values(requests[0], "x-before") == std::vector<std::string> { "1" });
+    const std::vector<std::string> empty { header_values(requests[0], "x-trace") };
+    REQUIRE(empty.size() == 1u);
+    CHECK(empty[0].empty());
+    const std::vector<std::string> blank { header_values(requests[0], "x-blank") };
+    REQUIRE(blank.size() == 1u);
+    CHECK(blank[0].find_first_not_of(' ') == std::string::npos);
+    CHECK(header_values(requests[0], "x-after") == std::vector<std::string> { "2" });
+}
+
+#if defined(_WIN32)
+// WinHTTP는 `User-Agent`를 스스로 채우고 빈 값을 "지워라"로 읽는다. 기본값이 다시 끼어들지 않는지 본다.
+TEST_CASE("WebSocket upgrade replaces the default User-Agent with an empty one", "[net][websocket]")
+{
+    std::u8string agent {};
+    SECTION("nothing")
+    {
+    }
+    SECTION("only a space and a tab")
+    {
+        agent = u8" \t";
+    }
+    upgrade_server server { [](const std::string& request) { return switching_protocols(request); } };
+    REQUIRE(server.port() != 0);
+    connection socket { { .url = server.url(), .headers = { { u8"User-Agent", agent } } } };
+    CHECK(socket.first().kind == websocket_event_kind::opened);
+    const std::vector<std::string> requests { server.requests() };
+    REQUIRE(requests.size() == 1u);
+    INFO(requests[0]);
+    const std::vector<std::string> sent { header_values(requests[0], "user-agent") };
+    REQUIRE(sent.size() == 1u);
+    CHECK(sent[0].find_first_not_of(" \t") == std::string::npos);
+}
+#endif
+
 TEST_CASE("WebSocket upgrade without app headers offers no subprotocol", "[net][websocket]")
 {
     upgrade_server server { [](const std::string& request) { return switching_protocols(request); } };

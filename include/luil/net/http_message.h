@@ -96,7 +96,7 @@ namespace luil::net {
         //  - `extension`이 아닌데 비어 있지 않거나, 표준 동사(GET·HEAD·POST·PUT·PATCH·DELETE·OPTIONS)나
         //    CONNECT를 적어도 거절된다. 표준 동사는 `method`의 값으로 적고, CONNECT는 전송의 몫이다.
         std::u8string method_name {};
-        // 더 붙일 헤더다. 같은 이름이 있으면 갈아 끼운다.
+        // 더 붙일 헤더다. 같은 이름이 있으면 갈아 끼운다. 값은 비어도 되고, 그 줄은 이름만 있는 채로 나간다.
         //  - 이름·값에 CR·LF·NUL이 있으면 요청 전체가 거절된다 (`invalid_header`).
         //    헤더 주입은 밖에서 온 값이 그대로 실리는 앱이 부르는 사고다.
         //  - `Host`·`Content-Length`는 넣지 못한다 (대소문자를 가리지 않는다). 전송이 URL과 몸에서

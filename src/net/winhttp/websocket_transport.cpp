@@ -133,14 +133,11 @@ namespace luil::net {
                     text += header.value;
                     text += u8"\r\n";
                 }
-                if (text.empty())
-                    return true;
                 const auto wide { win32::utf8_to_utf16(text) };
                 if (wide.value.has_value() == false)
                     return fail(error, wide.error.has_value() ? wide.error->native_error : 0ul);
-                // `REPLACE`라 앱의 `User-Agent`는 세션의 것을 갈아 끼운다.
-                return WinHttpAddRequestHeaders(request_, wide.value->c_str(), static_cast<DWORD>(wide.value->size()), WINHTTP_ADDREQ_FLAG_ADD | WINHTTP_ADDREQ_FLAG_REPLACE) != FALSE
-                    || fail(error);
+                // 앱의 `User-Agent`는 세션의 것을 갈아 끼운다.
+                return add_winhttp_request_headers(request_, *wide.value) || fail(error);
             }
 
             // 답에 `Sec-WebSocket-Protocol`이 없으면 빈 글로 둔다. 여러 줄이면 쉼표로 이어, 청한 것 하나와
