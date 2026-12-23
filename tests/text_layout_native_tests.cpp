@@ -701,3 +701,44 @@ TEST_CASE("Partial drawing splits a ligature at its caret in either direction", 
             }
         }
 }
+
+TEST_CASE("Wrapped right to left and mixed paragraphs stay within the requested width", "[ui][text-layout][native][bidi][line-break]")
+{
+    if (luil::ui_text_shaping_enabled() == false)
+        SKIP("Text shaping is disabled");
+
+    for (const std::u8string& text : {
+             std::u8string { u8"אבג דהוז חטי כלמנ סעפ צקרש תאב גדה וזחט יכל" },
+             std::u8string { u8"السلام عليكم ورحمة الله وبركاته هذا نص عربي طويل" },
+             std::u8string { u8"alpha אבג דהוז beta חטי כלמנ gamma סעפ 123 צקרש" },
+             std::u8string { u8"אבגדהוזחטיכלמנסעפצקרשתאבגדהוזחטיכלמנ" },
+         })
+        for (const float width : { 60.0f, 110.0f, 200.0f })
+        {
+            const auto layout { luil::make_text_layout({ .text = text, .font_size = 20.0f, .width = width, .wrap = true }) };
+            const auto opportunities { luil::text::line_break_opportunities(text) };
+            CAPTURE(text.size(), width);
+            CHECK(layout.lines().size() > 1);
+            CHECK(layout.size().width <= width);
+            for (const auto& row : layout.lines())
+            {
+                CAPTURE(row.begin, row.end);
+                CHECK(row.width <= width);
+                CHECK(row.width > 0.0f);
+                // 줄 안에 후보가 있으면 후보에서 자른다.
+                const bool at_opportunity { std::any_of(opportunities.begin(), opportunities.end(), [&row](const auto& item) { return item.offset == row.end; }) };
+                const bool has_opportunity { std::any_of(opportunities.begin(), opportunities.end(), [&row](const auto& item) { return item.offset > row.begin && item.offset < row.end; }) };
+                CHECK((at_opportunity || has_opportunity == false));
+                // 다음 낱말이 들 자리를 남기고 접지 않는다.
+                if (row.wrapped && at_opportunity)
+                {
+                    const auto next { std::upper_bound(opportunities.begin(), opportunities.end(), row.end, [](const auto at, const auto& item) { return at < item.offset; }) };
+                    REQUIRE(next != opportunities.end());
+                    std::u8string longer { text.substr(row.begin, next->offset - row.begin) };
+                    while (longer.ends_with(u8' '))
+                        longer.pop_back();
+                    CHECK(luil::make_text_layout({ .text = longer, .font_size = 20.0f }).size().width > width - 1.0f);
+                }
+            }
+        }
+}

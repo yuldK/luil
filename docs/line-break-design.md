@@ -90,7 +90,7 @@ struct text_area_config { /* ... */ std::optional<text::line_break_policy> line_
 - 깨진 UTF-8은 byte 하나를 U+FFFD(CB) 하나로 본다. 자리는 글의 범위를 벗어나지 않는다.
 
 **접기**
-1. 줄 처음에서 폭에 드는 가장 먼 글자소 경계(`fit`)를 찾는다. 찾는 방법은 두 접기가 지금 쓰는 그대로다.
+1. 줄 처음에서 폭에 드는 가장 먼 글자소 경계(`fit`)를 찾는다. native 배치는 문단을 한 번 shape한 cluster의 폭을 원문 순서로 더해 찾는다. RTL의 caret x는 원문 순서로 줄어들어 그 차를 폭으로 쓸 수 없다.
 2. `fit`에서 매달리는 공백(`line_break_hangs`)을 글자소 단위로 건넌다. 건넌 자리가 후보이거나 문단 끝이면 거기서 자른다. 지금 "넘치는 자리가 공백이면 이어진 공백을 윗줄에 매단다"와 같다.
 3. 아니면 줄 처음 뒤, `fit` 이하의 마지막 후보에서 자른다.
 4. 그런 후보가 없으면 `fit`에서 자른다(비상 분할). URL·긴 숫자·칸보다 긴 한국어 어절이 이 길이다. 한 글자소도 들지 않으면 한 글자소는 둔다.
@@ -145,9 +145,9 @@ struct text_area_config { /* ... */ std::optional<text::line_break_policy> line_
 ## 확인
 
 - `tests/line_break_tests.cpp`(`luil_core_tests`): 하이픈·슬래시·닫는 부호·NBSP·숫자·이모지·결합 부호의 대표 사례, 두 정책의 차이, 반드시 바꾸는 자리, ASCII 빠른 길이 해독 길과 같은지, `line_break_hangs`, 깨진 UTF-8. 환경 변수 `LUIL_UCD_DIRECTORY`가 가리키는 UCD의 `auxiliary/LineBreakTest.txt`를 `unicode` 정책으로 모두 돌린다. 판이 16.0.0이 아니면 실패하고, 변수가 없으면 건너뛴다(`SKIP`). 원본은 저장소에 넣지 않는다.
-- `tests/label_wrap_tests.cpp`·`tests/text_layout_tests.cpp`(`luil_core_tests`, 고정 폭 측정기): 공백 우선, 하이픈·슬래시 뒤, 닫는 부호 앞 금지, 어절 보존과 `unicode`의 음절 접기, 비상 분할, 전각 공백이 줄 폭에서 빠지는지, 자른 자리가 글자소 경계인지.
+- `tests/label_wrap_tests.cpp`·`tests/text_layout_tests.cpp`(`luil_core_tests`, 고정 폭 측정기): 공백 우선, 하이픈·슬래시 뒤, 닫는 부호 앞 금지, 어절 보존과 `unicode`의 음절 접기, 비상 분할, 전각 공백이 줄 폭에서 빠지는지, 자른 자리가 글자소 경계인지, RTL 구간의 접기.
 - `tests/text_area_element_tests.cpp`(`luil_core_tests`): 측정기 길의 `lines()`가 `make_text_layout(request, measurer)`의 줄과 같은지, 정책을 바꾸면 `text_area_wrap_cache`가 비워지는지.
-- `tests/text_layout_native_tests.cpp`(`luil_tests`, Windows 실제 글꼴): 정책만 다른 두 요청이 cache에서 갈리는지, 접지 않는 요청은 한 항목인지, 접은 자리가 후보이거나 비상 분할 자리인지.
+- `tests/text_layout_native_tests.cpp`(`luil_tests`, Windows 실제 글꼴): 정책만 다른 두 요청이 cache에서 갈리는지, 접지 않는 요청은 한 항목인지, 접은 자리가 후보이거나 비상 분할 자리인지, RTL·혼합 문단의 줄이 칸 폭 안에서 후보에 접히는지.
 - 생성기는 판이 다른 UCD를 받으면 멈춘다.
 - 두 데모의 "줄 나눔" 칸과 page test(`tests/mobile_demo_page_tests.cpp`)는 견본 글·폭·상태 글을 [examples/demo/line_break_sample.h](../examples/demo/line_break_sample.h) 하나에서 가져온다. label과 여러 줄 칸을 같은 폭과 같은 글자 크기로 그린다. 크기가 다르면 접는 자리가 달라 두 접기를 견줄 수 없다.
 
@@ -156,5 +156,5 @@ struct text_area_config { /* ... */ std::optional<text::line_break_policy> line_
 - 한 줄 도우미(`draw_text`·`measure_text`·`src/ui/single_line_text.h`). 줄을 바꾸지 않는다.
 - 사전 나눔(태국어 등)과 하이픈 넣기.
 - `keep-all`(결정 2).
-- 양방향 문단의 줄 나눔 순서. [텍스트 레이아웃 설계](text-layout-design.md)가 양방향 편집과 함께 미뤘다.
+- 양방향 문단의 기본 방향. 줄마다 왼쪽에서 오른쪽을 바탕으로 배치한다([텍스트 레이아웃 설계](text-layout-design.md)). 줄은 원문 순서로 나누고 칸 폭을 지킨다.
 - 낱말 이동(Ctrl+←·→)과 더블 클릭 선택의 낱말 경계(UAX #29 word).

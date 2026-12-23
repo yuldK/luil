@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cmath>
+#include <iterator>
 #include <utility>
 
 namespace luil {
@@ -66,6 +67,33 @@ namespace luil {
                 [](const auto at, const auto& stop) { return at < stop.offset; })
             };
             return found == stops.begin() ? found->x : std::prev(found)->x;
+        }
+
+        // 글자소 경계마다 문단 처음부터 그 앞까지의 advance 합이다. 두 값의 차가 그 사이 글의 폭이다.
+        //  - RTL이 있으면 caret x가 원문 순서로 줄어들어 그 차가 폭이 아니다. cluster의 폭을 원문 순서로 더한다.
+        //  - RTL이 없으면 caret x가 곧 그 합이다.
+        std::vector<float> advances_of(const std::span<const text_layout_stop> stops, const text_layout_segment& shaped)
+        {
+            std::vector<float> advances {};
+            advances.reserve(stops.size());
+            if (std::ranges::none_of(shaped.clusters, &text_layout_cluster::rtl))
+            {
+                std::ranges::transform(stops, std::back_inserter(advances), &text_layout_stop::x);
+                return advances;
+            }
+
+            std::size_t cluster { 0 };
+            float before { 0.0f };
+            for (const auto& stop : stops)
+            {
+                for (; cluster < shaped.clusters.size() && shaped.clusters[cluster].end <= stop.offset; ++cluster)
+                    before += shaped.clusters[cluster].right - shaped.clusters[cluster].left;
+                float inside { 0.0f };
+                if (cluster < shaped.clusters.size() && shaped.clusters[cluster].begin < stop.offset)
+                    inside = std::abs(stop.x - (shaped.clusters[cluster].rtl ? shaped.clusters[cluster].right : shaped.clusters[cluster].left));
+                advances.push_back(before + inside);
+            }
+            return advances;
         }
     }
 
@@ -269,6 +297,15 @@ namespace luil {
             float width { segment.width };
             if (visible < end && increasing && stops.empty() == false)
                 width = std::min(width, x_at(stops, visible - begin));
+            else if (visible < end && increasing == false)
+            {
+                // 방향이 섞인 줄은 보이는 끝의 caret이 줄의 오른쪽 끝이 아니다. 보이는 글이 닿는 가장 오른쪽까지다.
+                float reach { 0.0f };
+                for (const auto& cluster : segment.clusters)
+                    if (cluster.begin < visible - begin)
+                        reach = std::max(reach, cluster.right);
+                width = std::min(width, reach);
+            }
             data->lines.push_back({ begin, end, logical, wrapped, width, data->size.height, height, segment.baseline, data->stops.size(), stops.size(), increasing });
             data->lines.back().ascent = segment.ascent;
             data->lines.back().descent = segment.descent;
@@ -309,7 +346,7 @@ namespace luil {
             else
             {
                 bool approximate { false };
-                const auto stops { stops_of(content, full, approximate) };
+                const auto advances { advances_of(stops_of(content, full, approximate), full) };
                 const auto boundaries { boundaries_of(content) };
                 // 접어야 하는 문단에서만 후보를 구한다. 자리 고르기는 여러 줄 칸의 측정기 길과 같은 함수다.
                 const auto opportunities { text::line_break_opportunities(content, request.line_break) };
@@ -317,7 +354,7 @@ namespace luil {
                 while (first + 1 < boundaries.size())
                 {
                     std::size_t fit { first + 1 };
-                    while (fit + 1 < boundaries.size() && stops[fit + 1].x - stops[first].x <= request.width)
+                    while (fit + 1 < boundaries.size() && advances[fit + 1] - advances[first] <= request.width)
                         ++fit;
                     const std::size_t start { boundaries[first] };
                     line_fold fold { choose_line_fold(content, boundaries, opportunities, start, boundaries[fit]) };

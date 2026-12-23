@@ -128,7 +128,7 @@ shaper나 run iterator를 만들지 못하면 예외 대신 배치 전체를 pri
 잘못된 UTF-8은 고친 사본으로 shape하지 않고 원문 byte offset 그대로 primitive로 잰다. 옵션 ON의
 `measure_text`·`draw_text`도 원문을 넘겨 같은 글의 폭이 배치와 같다.
 접은 줄 끝의 공백은 그 줄의 범위와 caret stop에 남지만 줄 폭과 `size()`에는 들어가지 않는다.
-접지 않은 마지막 줄의 공백은 폭에 남는다. 자르는 자리는 언제나 글자소 경계다.
+RTL이 섞인 줄의 폭은 보이는 글이 닿는 가장 오른쪽까지다. 접지 않은 마지막 줄의 공백은 폭에 남는다. 자르는 자리는 언제나 글자소 경계다.
 접는 자리는 `text_layout_request::line_break` 정책의 UAX #14 후보에서 고르고, 매다는 공백은
 `text::line_break_hangs`(U+0020·U+3000 등)다([줄 나눔 규칙](line-break-design.md)).
 `remake_text_layout`은 기준 배치의 글꼴을 빌리되 요청한 `font_size`로 다시 잰다.
