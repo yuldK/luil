@@ -378,7 +378,7 @@ frame.tree = std::make_shared<const luil::ui_tree>(std::move(tree));
 | popup의 스타일 | `include/luil/app/`의 세 popup 헤더, `src/host/menu_popup.cpp`, `src/host/color_picker_popup.cpp`, `src/host/date_picker_popup.cpp` |
 | 팔레트 역할, tone, 물러서는 값 | `include/luil/theme/ui_theme.h`, `src/theme/ui_theme.cpp`, `assets/style.json`, `cmake/generate_style.cmake` |
 | 컨트롤 크기와 높이 함수 | `include/luil/theme/ui_style.h`, 표의 요소 헤더와 `src/ui/`의 구현 |
-| 최소 누름 자리 | `src/ui/ui_tree.cpp`, `include/luil/ui/ui_element.h` |
+| 최소 누름 자리 | `src/ui/ui_tree.cpp`, `include/luil/ui/ui_element.h`, `include/luil/ui/root_element.h` |
 | 입력 칸의 글자 | `include/luil/ui/dialog_elements.h`, `src/ui/dialog_elements.cpp` |
 | 색 테마·모양 세트의 형과 합성 | `include/luil/theme/ui_style.h`, `src/theme/ui_style.cpp` |
 | 강조색 목록, 사다리, 보정, 검사 | `include/luil/theme/ui_theme.h`, `src/theme/` |
