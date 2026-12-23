@@ -108,7 +108,7 @@ Skia view의 포인터 추적(`NSTrackingArea`)은 `inactive_hover`(기본 참)�
 | 앱 | 기타 가리기 | ⌥⌘H | `hideOtherApplications:` |
 | 앱 | 모두 보기 | 없음 | `unhideAllApplications:` |
 | 앱 | <제목> 종료 | ⌘Q | `terminate:`. 닫힘 훅(`ui_frame::close`)을 거친다 |
-| 편집 | 실행 취소 … 전체 선택 | 메뉴에 없음 | first responder로 간다. 단축키는 view가 직접 받는다 |
+| 편집 | 실행 취소 … 전체 선택 | ⌘Z·⇧⌘Z·⌘X·⌘C·⌘V·⌘A | 표준 selector로 first responder에 간다. luil view가 첫 응답자면 view가 조합을 먼저 받는다 |
 | 윈도우 | 최소화 | ⌘M | 키 창을 `miniaturize:`로 내린다 |
 | 윈도우 | 확대/축소 | 없음 | 키 창을 확대한다 ([7](#7-확대-보고)과 같은 길) |
 
@@ -122,6 +122,13 @@ Skia view의 포인터 추적(`NSTrackingArea`)은 `inactive_hover`(기본 참)�
 - **창 목록**은 시스템이 윈도우 메뉴(`NSApp.windowsMenu`)에 붙인다. popup 판과 도킹 표면은 넣지 않는다. 시스템은 제목 막대가 없는 창도 넣지 않으므로 `borderless` 주 창은 목록에 없다.
 - **끄기.** `standard_menu_items`가 거짓이면 종료와 편집 메뉴만 선다. ⌘H·⌥⌘H·⌘M은 앱의 키로 간다. macOS에서 `Ctrl+H`나 `Ctrl+M`(주 단축키가 Command로 옮겨진다)을 명령에 묶은 앱이 쓴다.
 - **예약 조합.** 데스크톱의 `system_reserved_chord`는 ⌘Q와 ⌘Tab을 늘, ⌘H·⌥⌘H·⌘M을 `standard_menu_items`가 참일 때만 예약으로 답한다 (`ui_platform::standard_menu_shortcuts`). 전역 단축키도 같은 답을 쓴다.
+
+**그 밖의 조합은 앱이 먼저다.** 위의 메뉴 단축키가 아닌 Command·Control 조합은 luil view가 첫 응답자면 메뉴보다 먼저 받아 tree에 보낸다. 누가 그 조합을 갖는지는 input thread의 tree와 `interaction_policy::on_key`가 정하므로, view는 키에 표(`key_pressed_event::report_ticket`)를 달아 보내고 NSEvent를 쥔다. 아무도 갖지 않았다는 답(`app_host::wake_signals::key_report`)이 오면 그 이벤트를 `[NSApp sendEvent:]`에 다시 태운다. 그래서 앱이 더한 메뉴의 키 등가물과 시스템 단축키가 그대로 듣는다. 되넘긴 이벤트는 view가 다시 받지 않는다.
+
+- 키 잡기 칸(`interaction_snapshot::key_capture`)과 선 메뉴 막대(`menu_keys`)는 모든 키를 갖는다. 그동안은 되넘기지 않는다.
+- 답이 오기 전에 키 창이 바뀌었으면 그 이벤트는 버린다.
+
+**편집 메뉴는 표준 selector다** (`undo:`·`redo:`·`cut:`·`copy:`·`paste:`·`selectAll:`). 대상을 두지 않아 첫 응답자에게 간다. 그래서 웹뷰의 입력 칸, 저장 패널의 이름 칸, 대화상자의 입력 칸에서 Command+C·V가 듣는다. luil view는 같은 selector를 구현해, 항목을 눌렀을 때 tree에 그 단축키를 보낸다.
 
 ## 아직 없는 것
 
