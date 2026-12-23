@@ -68,9 +68,21 @@ namespace {
         return text;
     }
 
+    // 사건의 주소를 옮긴다. 주소는 페이지가 정해 수 MiB일 수 있어 상한을 넘는 뒤쪽은 옮기지 않는다 (Windows와 같다).
+    //  - UTF-16 단위 하나는 UTF-8 한 바이트 이상이라, 이만큼 옮기면 넘친 주소는 옮긴 뒤에도 상한을 넘는다.
+    //    자르는 규칙은 `report`의 `bound_webview_url` 한 곳이다.
     [[nodiscard]] std::u8string url_text(NSURL* const url)
     {
-        return url != nil ? from_ns_string(url.absoluteString) : std::u8string {};
+        NSString* const text { url.absoluteString };
+        if (text == nil)
+            return {};
+        NSUInteger units { luil::maximum_webview_url_bytes + 2 };
+        if (text.length <= units)
+            return from_ns_string(text);
+        // surrogate 짝의 앞쪽만 남기지 않는다.
+        if (([text characterAtIndex:units - 1] & 0xFC00) == 0xD800)
+            --units;
+        return from_ns_string([text substringToIndex:units]);
     }
 
     [[nodiscard]] std::uint64_t now_ms() noexcept
@@ -222,6 +234,7 @@ namespace {
     {
         if (target == nullptr || deliver == nullptr || *deliver == nullptr || **deliver == nullptr || target->want.on_event == nullptr)
             return;
+        luil::bound_webview_url(event.url);
         if (gated)
         {
             const luil::webview_policy& policy { target->want.policy };
@@ -589,12 +602,20 @@ namespace {
         return;
     if ([message.body isKindOfClass:[NSString class]] == NO)
         return;
+    if (self.entry == nullptr)
+        return;
     NSString* const json { (NSString*)message.body };
     webview_event event {};
     event.kind = webview_event_kind::web_message_received;
     event.url = url_text(message.frameInfo.request.URL);
-    event.message = from_ns_string(json);
-    const std::size_t bytes { event.message.size() };
+    // 크기는 UTF-8로 잰다. UTF-16 단위 수가 이미 상한을 넘으면(UTF-8 바이트는 단위 수보다 적을 수 없다) 옮기지 않고 그 수로
+    // 버린다. 큰 메시지를 옮기는 값을 페이지가 우리에게 물리지 못하게 한다.
+    std::size_t bytes { json.length };
+    if (bytes <= self.entry->want.policy.maximum_message_bytes)
+    {
+        event.message = from_ns_string(json);
+        bytes = event.message.size();
+    }
     report(self.entry, self.deliver, std::move(event), bytes, true, u8"web message");
 }
 
