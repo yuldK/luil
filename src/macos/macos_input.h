@@ -6,6 +6,7 @@
 #include <chrono>
 #include <cstdint>
 #include <optional>
+#include <string_view>
 
 namespace luil::macos {
     // 키 이벤트 하나에서 복사해 둔 값이다. AppKit을 모르게 둔다 — 변환을 core test로 돌린다.
@@ -36,6 +37,9 @@ namespace luil::macos {
     // 글자를 내는 키인가 (Space 포함). 이름표에 없는 키(ISO·JIS 자판의 덧키)도 글자로 본다. Command·Control은 보지 않는다.
     //  - 입력기를 거치지 않는 칸에서 글자 경로와 키 경로를 가른다. 입력기를 거치면 `insertText:`와 `doCommandBySelector:`가 가른다.
     [[nodiscard]] bool text_key(const key_input& input) noexcept;
+
+    // 모든 글자가 눈에 보이는 ASCII(공백 포함)인가. 빈 글은 아니다.
+    [[nodiscard]] bool printable_ascii(std::u8string_view text) noexcept;
 
     // Backspace(⌫)와 그 글자다. Option+⌫는 낱말 지우기(U+007F, Windows의 Ctrl+Backspace)다.
     [[nodiscard]] bool backspace_key(std::uint16_t key_code) noexcept;

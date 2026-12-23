@@ -139,6 +139,18 @@ TEST_CASE("macOS keys split into text and command keys without an input method",
         CHECK(luil::macos::text_key(key(code)) == false);
 }
 
+TEST_CASE("macOS secret fields take printable ASCII as typed and translate the rest", "[macos][input]")
+{
+    CHECK(luil::macos::printable_ascii(u8"a"));
+    CHECK(luil::macos::printable_ascii(u8" ~"));
+    // 죽은 키의 첫 누름은 빈 글로 온다. 한글 배열은 자모를 낸다.
+    CHECK(luil::macos::printable_ascii(u8"") == false);
+    CHECK(luil::macos::printable_ascii(u8"ㅁ") == false);
+    CHECK(luil::macos::printable_ascii(u8"aé") == false);
+    CHECK(luil::macos::printable_ascii(u8"\x7F") == false);
+    CHECK(luil::macos::printable_ascii(u8"\x10") == false);
+}
+
 TEST_CASE("AppKit function key characters are not text", "[macos][input]")
 {
     CHECK(luil::macos::function_key_character(char32_t { 0xF708 }));

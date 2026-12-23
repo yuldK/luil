@@ -1,5 +1,6 @@
 #include "macos/macos_input.h"
 
+#include <algorithm>
 #include <array>
 
 namespace luil::macos {
@@ -386,6 +387,11 @@ namespace luil::macos {
     bool text_key(const key_input& input) noexcept
     {
         return control_key(input.key_code) == key_code::none;
+    }
+
+    bool printable_ascii(const std::u8string_view text) noexcept
+    {
+        return text.empty() == false && std::ranges::all_of(text, [](const char8_t value) { return value >= u8' ' && value <= u8'~'; });
     }
 
     bool backspace_key(const std::uint16_t key_code) noexcept

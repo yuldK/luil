@@ -138,6 +138,7 @@ view의 `NSTextInputClient`가 입력기의 창구다 ([`macos_app.mm`](../../sr
 | 낱말 단위 | Ctrl+←·→는 칸 끝으로, Ctrl+Backspace·Delete는 고른 구간 또는 그쪽 끝까지, 더블 클릭은 칸 전체다. 낱말 경계가 공백 자리를 알리기 때문이다 |
 | Android 키보드 | `TYPE_TEXT_VARIATION_PASSWORD`와 `IME_FLAG_NO_PERSONALIZED_LEARNING`으로 띄워 키보드가 추천 줄에 글을 띄우지 않고 배우지 않는다. 키보드가 떠 있는 채로 일반 칸과 암호 칸 사이를 옮기면 키보드를 다시 세운다. 보이기는 다시 세우지 않는다 |
 | Windows IME | TSF에 문서를 넘기지 않고(초점이 없을 때처럼 빈 document가 초점을 받는다) 창의 IME 문맥도 떼어 낸다 (`ImmAssociateContextEx`). 빈 document만으로는 한글 모드의 IME가 IMM 호환 층으로 자기 조합 창을 띄운다. 그래서 한글 모드여도 IME 창이 뜨지 않고 키는 영문 그대로 `WM_CHAR`로 칸에 간다. 칸을 떠나거나 창이 초점을 잃으면 기본 문맥으로 되돌려 사용자의 한/영 상태가 그대로다 |
+| macOS 입력기 | 키를 입력기에 넘기지 않고 자판 배열로 글자를 얻는다 ([`secret_keyboard`](../../src/macos/secret_keyboard.h)). 한글 등 입력기의 자판이 골라져 있으면 마지막에 쓴 영문 배열로 옮기므로 후보 창이 뜨지 않고 영문이 들어간다. 죽은 키(´ 다음 e)는 배열대로 합쳐진다. 암호 칸이 키보드를 받는 동안에는 보안 입력(`EnableSecureEventInput`)을 켜 다른 프로세스의 키 감시를 막는다. 칸을 떠나거나, 창이 키를 잃거나, 앱이 뒤로 가면 끈다. 사용자의 한/영 상태는 그대로다 |
 | 보조 기술 | 값은 화면과 같은 점이고 UIA `IsPassword`가 참이다. Text pattern은 내주지 않는다 |
 
 - 결합 문자도 점 하나로 세어, 점이 보이는 글자보다 많을 수 있다.

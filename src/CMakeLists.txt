@@ -997,6 +997,8 @@ if(LUIL_PLATFORM STREQUAL "macos")
         macos/menu_rules.h
         macos/app_menu_macos.h
         macos/app_menu_macos.mm
+        macos/secret_keyboard.h
+        macos/secret_keyboard.mm
         macos/macos_clipboard.h
         macos/macos_clipboard.mm
         macos/surface_capture.h
