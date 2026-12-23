@@ -44,7 +44,10 @@ namespace luil {
     {
         // OS나 브라우저가 공백·제어 문자를 걸러 읽으면 여기서 본 scheme과 열리는 scheme이 달라진다
         // (` javascript:`, `java\tscript:`). 고쳐 읽지 않고 막는다.
-        if (url.empty() || url.front() == u8' ' || url.back() == u8' ' || has_control(url))
+        // 빈칸·따옴표·`<`·`>`·백틱은 URI에 올 수 없는 글자다. 처리기의 명령 줄은 보통 `"%1"` 꼴이고 셸은 주소를 그대로
+        // 끼우므로, 따옴표가 그 인용을 닫으면 뒤의 글이 처리기의 다른 인자가 된다.
+        constexpr std::u8string_view excluded { u8" \"<>`" };
+        if (url.empty() || url.find_first_of(excluded) != std::u8string_view::npos || has_control(url))
             return false;
         if (ascii_alpha(url.front()) == false)
             return false;

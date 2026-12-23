@@ -90,7 +90,8 @@ const auto result = luil::replace_file_atomically(path, bytes, { .revision = ver
 
 - scheme은 RFC 3986대로 읽는다: 알파벳 하나, 그 뒤 알파벳·숫자·`+`·`-`·`.`, 그리고 `:`. 대소문자를 가리지 않는다(목록 쪽도).
 - scheme이 없거나 깨졌으면, `:` 뒤가 비었으면 거짓이다. `example.com/a:b`는 `/`가 먼저 나와 scheme이 없다.
-- 공백으로 시작·끝나거나 제어 문자(C0·DEL·C1)가 섞이면 거짓이다. 브라우저와 OS는 이런 글자를 걸러 읽어 ` javascript:`·`java\tscript:`가 되살아난다. 고쳐 읽지 않고 막는다.
+- 제어 문자(C0·DEL·C1)가 섞이면 거짓이다. 브라우저와 OS는 이런 글자를 걸러 읽어 ` javascript:`·`java\tscript:`가 되살아난다. 고쳐 읽지 않고 막는다.
+- 빈칸·`"`·`<`·`>`·백틱이 어디든 있으면 거짓이다. 모두 URI에 그대로 올 수 없는 글자다. Windows에 등록된 처리기의 명령 줄은 보통 `"처리기.exe" "%1"` 꼴이고 셸은 주소를 이스케이프하지 않고 끼운다. 주소 속 따옴표가 그 인용을 닫으면 뒤의 글이 처리기의 별도 인자(스위치)가 된다. HTML의 `&quot;`나 마크다운의 `<…>` 목적지로 그런 주소가 들어올 수 있다. 빈칸이나 따옴표를 실어야 하는 앱은 percent-encode해 넘긴다. 라이브러리가 대신 바꾸지 않는 것은 위와 같이 고쳐 읽지 않기 위해서다.
 
 허용되지 않은 주소는 열지 않고 `failed`다. 열 앱이 없으면 `not_found`다.
 
@@ -142,7 +143,7 @@ JNI로 `new Intent(Intent.ACTION_VIEW, Uri.parse(url))`을 짓고 `FLAG_ACTIVITY
   - 명령 줄 따옴표 규칙, `cmd /c exit 3`의 종료 코드(창 없이);
   - 배치 파일의 판정과 `cmd` 명령 줄(명령 줄을 짓는 함수만 본다. 배치 파일을 띄우지 않는다), `PATH` 칸 거르기와 이름 찾기, 지금 폴더에 놓은 파일을 맨 이름으로 띄우지 않는 것;
   - 없는 경로의 보이기(탐색기를 열지 않는 갈래만);
-  - `url_scheme_allowed` 표(허용·대소문자·`javascript:`·`file:`·경로·scheme 없음·앞뒤 공백·제어 문자·사용자 지정 목록·빈 목록), 막힌 주소의 `open_url`이 열지 않고 `failed`인 것(허용된 주소를 실제로 여는 갈래는 브라우저가 떠서 보지 않는다);
+  - `url_scheme_allowed` 표(허용·대소문자·`javascript:`·`file:`·경로·scheme 없음·빈칸·따옴표·제어 문자·사용자 지정 목록·빈 목록), 막힌 주소의 `open_url`이 열지 않고 `failed`인 것(허용된 주소를 실제로 여는 갈래는 브라우저가 떠서 보지 않는다);
   - 배경 우선순위 왕복, 파이프 읽기에 막힌 thread의 취소와 막힌 것이 없을 때의 `not_found`.
 - `tests/android_jni_order_tests.cpp`(Android 기기 test): `open_url`의 JNI 호출이 어느 지점에서 실패해도 예외가 남지 않는 것, 여는 앱이 없으면 `not_found`인 것. 나머지 Android 구현을 보는 test는 없다.
 - 데모:

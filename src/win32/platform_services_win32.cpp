@@ -674,7 +674,7 @@ namespace luil {
     platform_result open_url(const std::u8string_view url, const open_url_options& options)
     {
         if (url_scheme_allowed(url, options.schemes) == false)
-            return failure(u8"The URL has no scheme or its scheme is not allowed.");
+            return failure(u8"The URL has no allowed scheme or holds a character that a URL cannot carry.");
         const std::optional<std::wstring> target { wide(url) };
         if (target.has_value() == false)
             return failure(u8"The URL is not valid UTF-8.");
