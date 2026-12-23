@@ -274,9 +274,15 @@ namespace luil {
         else if (config.visual == text_button_visual::accent)
             label_color = palette.accent_emphasis_foreground;
         else if (config.visual == text_button_visual::danger)
-            // 옅은 바탕이라 뜻을 나르는 것은 글자다 — 오류색 그대로 쓴다. 위험 채움이 hover 채움과 같은 팔레트(고대비)만
-            // 그 짝을 쓴다.
-            label_color = on_hover_fill && palette.danger_button_hover_background == palette.button_hover_background ? palette.button_hover_foreground : palette.error_accent;
+        {
+            // 옅은 바탕이라 뜻을 나르는 것은 글자다. 채움이 쉼·hover·눌림으로 갈리므로 글자도 그 채움에 맞춘 역할을 읽는다.
+            ui_color role { palette.danger_button_foreground };
+            if (on_hover_fill)
+                role = state.pressed ? palette.danger_button_pressed_foreground : palette.danger_button_hover_foreground;
+            // 합성 없이 손으로 채운 팔레트는 이 역할이 비어 있다. 오류색을 쓰고, 위험 채움이 hover 채움과 같으면 그 짝을 쓴다.
+            const bool paired { on_hover_fill && palette.danger_button_hover_background == palette.button_hover_background };
+            label_color = role != 0 ? role : (paired ? palette.button_hover_foreground : palette.error_accent);
+        }
         else if (config.visual == text_button_visual::link)
             // 바탕이 없으니 hover를 글자 색이 말한다. 채움용 `accent_hover`는 글로 읽히지 않아 본문색으로 바꾼다.
             label_color = hot ? palette.primary_foreground : palette.link_foreground;

@@ -774,6 +774,9 @@ namespace luil {
             { u8"focus_ring", palette.focus_ring },
             { u8"placeholder_foreground", palette.placeholder_foreground },
             { u8"success_accent", palette.success_accent },
+            { u8"danger_button_foreground", palette.danger_button_foreground },
+            { u8"danger_button_hover_foreground", palette.danger_button_hover_foreground },
+            { u8"danger_button_pressed_foreground", palette.danger_button_pressed_foreground },
         };
     }
 }

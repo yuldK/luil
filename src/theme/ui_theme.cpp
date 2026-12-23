@@ -164,12 +164,35 @@ namespace luil {
             return (std::max(a, b) + 0.05f) / (std::min(a, b) + 0.05f);
         }
 
+        // 글과 선이 서는 바탕 셋이다. 알파가 있는 바탕은 창 바탕에 얹는다.
+        [[nodiscard]] std::array<ui_color, 3> text_backgrounds(const neutral_color_palette& neutral) noexcept
+        {
+            const ui_color window { neutral.window_background };
+            return { window, composite(neutral.surface_background, window), composite(neutral.raised_background, window) };
+        }
+
+        // 옅은 위험 단추의 글자색이다. 오류색에서 본문색 쪽으로 8분의 1씩 옮겨, 채움 `fill`을 세 바탕에 얹은 색 모두와
+        // 4.5:1 이상인 첫 색이고, 없으면 본문색이다.
+        //  - 색조를 지키려고 필요한 만큼만 옮긴다. 테마 이름으로 고르지 않는 것은 초점 테와 같다.
+        [[nodiscard]] ui_color danger_foreground_for(const neutral_color_palette& neutral, const ui_color fill) noexcept
+        {
+            constexpr int steps { 8 };
+            const std::array backgrounds { text_backgrounds(neutral) };
+            ui_color candidate { 0 };
+            for (int step = 0; step <= steps; ++step)
+            {
+                candidate = composite(with_alpha(neutral.primary_foreground, static_cast<float>(step) / static_cast<float>(steps)), neutral.error_accent);
+                if (std::ranges::all_of(backgrounds, [candidate, fill](const ui_color background) { return contrast_between(candidate, composite(fill, background)) >= 4.5f; }))
+                    break;
+            }
+            return candidate;
+        }
+
         // 초점 테의 색이다. 강조색, hover, 강조 글자 차례로 세 바탕 모두와 3:1 이상인 첫 색이고, 없으면 마지막이다.
         //  - 테마 이름으로 고르지 않는다. 합성은 자기가 어두운 쪽인지 모르고, 앱은 `dark`에 밝은 바탕을 둘 수 있다.
         [[nodiscard]] ui_color focus_ring_for(const neutral_color_palette& neutral, const accent_color_set& accent) noexcept
         {
-            const ui_color window { neutral.window_background };
-            const std::array backgrounds { window, composite(neutral.surface_background, window), composite(neutral.raised_background, window) };
+            const std::array backgrounds { text_backgrounds(neutral) };
             for (const ui_color candidate : { accent.accent, accent.hover })
             {
                 if (std::ranges::all_of(backgrounds, [candidate](const ui_color background) { return contrast_between(candidate, background) >= 3.0f; }))
@@ -209,6 +232,9 @@ namespace luil {
         if (caption.inactive_foreground == 0)
             caption.inactive_foreground = neutral.disabled_foreground;
 
+        const ui_color danger { with_alpha(neutral.error_accent, tones.danger_button) };
+        const ui_color danger_hover { with_alpha(neutral.error_accent, tones.danger_button_hover) };
+        const ui_color danger_pressed { with_alpha(neutral.error_accent, tones.danger_button_pressed) };
         return ui_color_palette {
             .window_background = neutral.window_background,
             .surface_background = neutral.surface_background,
@@ -237,9 +263,9 @@ namespace luil {
             .selection_foreground = neutral.primary_foreground,
             .row_selection_background = with_alpha(accent.soft, tones.row_selection),
             .drop_target_background = with_alpha(accent.accent, tones.drop_target),
-            .danger_button_background = with_alpha(neutral.error_accent, tones.danger_button),
-            .danger_button_hover_background = with_alpha(neutral.error_accent, tones.danger_button_hover),
-            .danger_button_pressed_background = with_alpha(neutral.error_accent, tones.danger_button_pressed),
+            .danger_button_background = danger,
+            .danger_button_hover_background = danger_hover,
+            .danger_button_pressed_background = danger_pressed,
             .warning_accent = neutral.warning_accent,
             .error_accent = neutral.error_accent,
             .button_hover_background = neutral.button_hover_background,
@@ -269,6 +295,9 @@ namespace luil {
             .focus_ring = focus_ring_for(neutral, accent),
             .placeholder_foreground = placeholder,
             .success_accent = success,
+            .danger_button_foreground = danger_foreground_for(neutral, danger),
+            .danger_button_hover_foreground = danger_foreground_for(neutral, danger_hover),
+            .danger_button_pressed_foreground = danger_foreground_for(neutral, danger_pressed),
         };
     }
 
@@ -356,6 +385,10 @@ namespace luil {
             .focus_ring = colors.highlight_background,
             .placeholder_foreground = colors.disabled_foreground,
             .success_accent = colors.emphasis,
+            // 쉼의 위험 단추는 단추 표면이라 그 짝 글자색이고, hover·눌림은 highlight 짝이다.
+            .danger_button_foreground = colors.button_foreground,
+            .danger_button_hover_foreground = colors.highlight_foreground,
+            .danger_button_pressed_foreground = colors.highlight_foreground,
         };
     }
 
