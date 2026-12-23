@@ -36,13 +36,25 @@ TEST_CASE("A check control fills the slot width and its configured row height", 
     REQUIRE(luil::check_element::height_for(config) == luil::check_row_height);
 
     luil::check_element control { config };
-    control.arrange({ { 10.0f, 20.0f, 200.0f, 999.0f }, 2.0f });
+    control.arrange({ { 10.0f, 20.0f, 200.0f, 101.0f }, 2.0f });
 
     // 높이는 설정이 정하고 폭은 slot을 다 쓴다 — 라벨까지 줄 전체가 눌린다.
+    // 남는 높이는 위아래로 나눈다. 높은 행에 이웃한 글·단추와 가운데가 맞고, 홀수 픽셀은 아래에 남는다.
     REQUIRE(control.bounds().x == 10.0f);
-    REQUIRE(control.bounds().y == 20.0f);
+    REQUIRE(control.bounds().y == 46.0f);
     REQUIRE(control.bounds().width == 200.0f);
     REQUIRE(control.bounds().height == luil::check_row_height * 2.0f);
+}
+
+TEST_CASE("A check control in a slot no taller than its row keeps the top edge", "[ui][check]")
+{
+    luil::check_element control { luil::check_config {} };
+    for (const float height : { 0.0f, 10.0f, luil::check_row_height, luil::check_row_height + 1.0f })
+    {
+        control.arrange({ { 0.0f, 20.0f, 200.0f, height }, 1.0f });
+        CAPTURE(height);
+        REQUIRE(control.bounds() == luil::rect_f { 0.0f, 20.0f, 200.0f, luil::check_row_height });
+    }
 }
 
 TEST_CASE("A check control without a toggle action is not interactive", "[ui][check]")

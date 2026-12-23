@@ -105,7 +105,7 @@ namespace luil {
         [[nodiscard]] static float indicator_width_for(const check_config& config) noexcept;
         [[nodiscard]] static float indicator_width_for(const check_config& config, const ui_metrics& metrics) noexcept;
 
-        // 자리가 자기 높이보다 작으면 `check_row_height`까지 자리에 맞춰 줄어든다.
+        // 자리가 자기 높이보다 크면 세로 가운데에 서고, 작으면 `check_row_height`까지 자리에 맞춰 줄어든다.
         void arrange(const arrange_context& context) override;
         void draw(draw_context& context, const interaction_snapshot& interaction) const override;
         [[nodiscard]] access_info accessibility() const override;

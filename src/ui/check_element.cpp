@@ -200,7 +200,9 @@ namespace luil {
         const ui_metrics& metrics { measure.style_metrics() };
         const float base { button_like(config_.style) ? text_button_height : check_row_height };
         const float height { fitted_extent(height_for(config_, metrics), base, context.slot.height / scale) };
-        set_bounds({ context.slot.x, context.slot.y, context.slot.width, height * scale });
+        // 가운데 자리는 내린 정수 픽셀이다. 홀수 픽셀이 남아도 표시의 선이 두 줄에 걸치지 않는다.
+        const float offset { std::max(0.0f, std::floor((context.slot.height - height * scale) / 2.0f)) };
+        set_bounds({ context.slot.x, context.slot.y + offset, context.slot.width, height * scale });
 
         indicator_ = {};
         if (button_like(config_.style))
