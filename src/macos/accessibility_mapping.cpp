@@ -87,7 +87,10 @@ namespace luil::macos {
     {
         switch (info.role)
         {
+        // 켜고 끄는 단추(글자 단추·칩)는 NSButton의 누름 유지 단추와 같다 — 체크 상자에 토글 하위 역할을 단다. VoiceOver가 켬을 읽는다.
         case access_role::button:
+            if (info.checked.has_value())
+                return { "AXCheckBox", "AXToggle" };
             return { "AXButton" };
         case access_role::link:
             return { "AXLink" };
@@ -194,6 +197,12 @@ namespace luil::macos {
     {
         switch (info.role)
         {
+        // 라디오 메뉴 항목은 켬이 아니라 골라짐(`selected`)을 싣는다.
+        case access_role::menu_item:
+            if (info.selected.has_value())
+                return { ax_value_kind::number, info.selected == true ? 1.0 : 0.0 };
+            [[fallthrough]];
+        case access_role::button:
         case access_role::check_box:
         case access_role::toggle_switch:
             if (info.checked.has_value() == false)

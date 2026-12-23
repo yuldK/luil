@@ -58,7 +58,7 @@ namespace luil::macos {
         text,
     };
 
-    // AXValue다. 체크는 0·1·2(일부), 라디오·탭은 0·1, 범위는 지금 값, 글은 글이다.
+    // AXValue다. 체크(토글 단추·체크 메뉴 항목 포함)는 0·1·2(일부), 라디오(메뉴 항목 포함)·탭은 0·1, 범위는 지금 값, 글은 글이다.
     struct ax_value
     {
         ax_value_kind kind { ax_value_kind::none };
