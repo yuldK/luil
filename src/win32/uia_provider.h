@@ -4,7 +4,6 @@
 #include "luil/ui/ui_element.h"
 #include "luil/ui/ui_interaction.h"
 #include "luil/ui/ui_tree.h"
-#include "ui/ui_element_id_hash.h"
 
 #include <windows.h>
 
@@ -18,7 +17,6 @@
 #include <memory>
 #include <optional>
 #include <string_view>
-#include <unordered_map>
 #include <vector>
 
 namespace luil::win32 {
@@ -208,13 +206,6 @@ namespace luil::win32 {
         // id의 요소 provider를 만든다 (참조 수 1 — 부르는 쪽이 놓는다).
         // `container`는 그 id가 지어지지 않은 모델 항목일 때 답하는 모델 container다 (`access_item_model`).
         [[nodiscard]] uia_element_provider* make_element_provider(ui_element_id id, ui_element_id container = {});
-        // RuntimeId의 둘째 칸이다 (이 root 안에서 id마다 유일, **지금 tree에
-        // 있는 동안** 안정). 동적 id가 갈릴 때마다 지도가 자라므로 문턱을 넘으면
-        // 지금 tree에 없는 id의 key를 비운다 — 사라진 id가 되돌아오면 새 key를
-        // 받지만, 그 사이 그 요소의 다른 질문은 이미 "없다"로 낡아 있었다.
-        [[nodiscard]] int runtime_key(const ui_element_id& id);
-        // 들고 있는 runtime key 수다 (test와 진단이 본다 — 정리 정책의 관찰 창).
-        [[nodiscard]] std::size_t runtime_key_count() const noexcept;
         // 초점 이동을 UIA 클라이언트에 알린다.
         void announce_focus(const ui_element_id& id);
         // 접근 발행본의 대조(`diff_access_snapshots`)가 편 변화들을 UIA 이벤트로
@@ -259,21 +250,10 @@ namespace luil::win32 {
         [[nodiscard]] ui_element_id embedding_element(HWND window) const;
 
     private:
-        // 문턱을 넘으면 지금 tree에 없는 id의 key를 비운다 (`keep`은 지금 물은
-        // id라 남긴다). 정리 후 문턱을 크기의 두 배로 다시 잡아 물음당 상수
-        // 비용으로 만든다 — 지도는 산 id 수의 상수 배에 머문다.
-        void prune_runtime_keys(const ui_element_id& keep);
-
-        // 이 크기 전에는 정리를 생각하지 않는다 — 작은 지도는 자라게 둔다.
-        static constexpr std::size_t runtime_key_prune_floor { 256 };
-
         uia_surface_host* host_ { nullptr };
         // 이벤트가 나가는 창구다. 기본은 `UiaRaise*`를 부르는 공용 sink 하나다.
         uia_event_sink* events_ { nullptr };
         ULONG references_ { 1 };
-        std::unordered_map<ui_element_id, int, ui_element_id_hash> runtime_keys_ {};
-        int next_runtime_key_ { 1 };
-        std::size_t runtime_key_prune_threshold_ { runtime_key_prune_floor };
     };
 
     // 요소 하나의 provider다.
