@@ -56,8 +56,10 @@
 #include <charconv>
 #include <chrono>
 #include <cmath>
+#include <cstddef>
 #include <cstdio>
 #include <cstring>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <string>
@@ -625,6 +627,8 @@ namespace luil::ios {
                     .show_keyboard = [this](const bool show, const bool secret) { show_keyboard(show, secret); },
                     .submit = [this] { submit_text(); },
                     .configure = [this](const text_input_options&) { configure_keyboard(); },
+                    // 글은 view의 NSString 문서로 넘어가고 크기가 정해진 버퍼를 거치지 않는다.
+                    .text_limit = std::numeric_limits<std::size_t>::max(),
                 });
 
             // 알림의 눌림·닫음이다. 꺼진 앱을 띄운 눌림도 받도록 시작을 마치기 전에 건다.
