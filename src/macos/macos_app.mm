@@ -401,6 +401,10 @@ namespace luil::macos {
             std::size_t begin { 0 };
             std::size_t end { 0 };
             std::u8string marked {};
+            // 조합 글 안의 선택이다 (UTF-8 byte). 끝이 caret이다.
+            text_span selected {};
+            // 입력기가 정한 구간을 바꾸는 조합이다 (재변환). 앱의 선택과 다른 자리라 확정도 그 구간을 바꾸는 편집이다.
+            bool replaces { false };
         };
 
     public:
@@ -1109,7 +1113,7 @@ namespace luil::macos {
         void type_key(native_surface& surface, const key_input& input, const std::u8string& characters)
         {
             if (text_key(input))
-                insert_text(surface, characters);
+                insert_text(surface, characters, NSMakeRange(NSNotFound, 0));
             else
                 do_command();
         }
@@ -1130,9 +1134,15 @@ namespace luil::macos {
             post_events(*key_surface_, std::move(events));
         }
 
-        // 입력기가 확정한 글이다 (`insertText:`).
-        void insert_text(native_surface& surface, const std::u8string& text)
+        // 입력기가 확정한 글이다 (`insertText:`). `replacement`는 그 글이 대신할 구간이다 (UTF-16, 없으면 `NSNotFound`).
+        void insert_text(native_surface& surface, const std::u8string& text, const NSRange replacement)
         {
+            const std::optional<text_input_target> target { focused_text_target() };
+            if (const std::optional<text_span> span { replacement_span(replacement) }; span.has_value() && target.has_value())
+            {
+                post_replacement(*target, focused_field(), replace_text(input_document(), span->begin, span->end, text));
+                return;
+            }
             if (composition_.has_value())
             {
                 finish_composition(text);
@@ -1167,8 +1177,8 @@ namespace luil::macos {
             post_events(surface, std::move(events));
         }
 
-        // 입력기의 조합 글이다 (`setMarkedText:`). `selected`는 조합 글 안의 caret이다 (UTF-8 byte).
-        void set_marked_text(const std::u8string& marked, const std::size_t selected)
+        // 입력기의 조합 글이다 (`setMarkedText:`). `selected`는 조합 글 안의 선택이고 `replacement`는 조합 글이 대신할 구간이다 (`insert_text`).
+        void set_marked_text(const std::u8string& marked, const text_span selected, const NSRange replacement)
         {
             if (current_key_.has_value())
                 key_handled_ = true;
@@ -1187,12 +1197,19 @@ namespace luil::macos {
             }
             if (composition_.has_value() == false || composition_->target != *target)
             {
+                const std::optional<text_span> span { replacement_span(replacement) };
                 composition_state state {};
                 state.target = *target;
                 state.field = focused_field();
                 state.base = std::move(document);
                 state.begin = std::min({ state.base.caret, state.base.anchor, state.base.text.size() });
                 state.end = std::min(std::max(state.base.caret, state.base.anchor), state.base.text.size());
+                if (span.has_value())
+                {
+                    state.begin = span->begin;
+                    state.end = span->end;
+                    state.replaces = true;
+                }
                 composition_ = std::move(state);
             }
             if (marked.empty())
@@ -1203,6 +1220,7 @@ namespace luil::macos {
                 return;
             }
             composition_->marked = marked;
+            composition_->selected = { std::min(selected.begin, marked.size()), std::min(selected.end, marked.size()) };
             const std::u8string& text { composition_->base.text };
             std::u8string shown { text.substr(0, composition_->begin) };
             shown += marked;
@@ -1210,7 +1228,7 @@ namespace luil::macos {
             text_composition_event event {};
             event.target = composition_->target;
             event.text = std::move(shown);
-            event.caret = composition_->begin + std::min(selected, marked.size());
+            event.caret = composition_->begin + composition_->selected.end;
             event.composing_begin = composition_->begin;
             event.composing_end = composition_->begin + marked.size();
             event.composing = true;
@@ -1230,6 +1248,37 @@ namespace luil::macos {
         [[nodiscard]] std::size_t marked_begin_utf16() const
         {
             return composition_.has_value() ? ax_utf16_offset(composition_->base.text, composition_->begin) : 0;
+        }
+
+        // 입력기가 보는 글의 선택이다 (UTF-16). 조합 중이면 조합 글 안의 선택이고, 보일 글이 없으면 `NSNotFound`다.
+        [[nodiscard]] NSRange selected_range() const
+        {
+            const std::optional<text_input_document> document { visible_document() };
+            if (document.has_value() == false)
+                return NSMakeRange(NSNotFound, 0);
+            const std::size_t begin { ax_utf16_offset(document->text, std::min(document->caret, document->anchor)) };
+            const std::size_t end { ax_utf16_offset(document->text, std::max(document->caret, document->anchor)) };
+            return NSMakeRange(begin, end - begin);
+        }
+
+        // 입력기가 읽는 주변 글이다. 글을 넘는 끝은 자르고 실제 구간을 `actual`에 적는다. 줄 글이 없으면 nil이다.
+        [[nodiscard]] NSAttributedString* text_in_range(const NSRange range, const NSRangePointer actual) const
+        {
+            const std::optional<text_input_document> document { visible_document() };
+            if (document.has_value() == false)
+                return nil;
+            const std::size_t total { ax_utf16_length(document->text) };
+            if (range.location >= total)
+                return nil;
+            const std::optional<text_span> span { utf8_span(document->text, range.location, std::min<std::size_t>(range.length, total - range.location)) };
+            if (span.has_value() == false || span->begin == span->end)
+                return nil;
+            NSString* const text { make_ns_string(std::u8string_view { document->text }.substr(span->begin, span->end - span->begin)) };
+            if (text == nil)
+                return nil;
+            if (actual != nullptr)
+                *actual = NSMakeRange(ax_utf16_offset(document->text, span->begin), text.length);
+            return [[NSAttributedString alloc] initWithString:text];
         }
 
         // 입력기가 조합을 그대로 확정해 달라고 했다 (`unmarkText`), 또는 누름·초점 이동이 조합을 끝낸다.
@@ -3934,6 +3983,53 @@ namespace luil::macos {
             return shadow_.resolve(focused_field(), committed_document(), now());
         }
 
+        // 입력기가 보는 글이다. 조합 중이면 조합 글을 넣은 글과 그 안의 선택이다.
+        //  - 텍스트 칸에 초점이 없거나 암호 칸이면 없다. 암호는 입력기에 보이지 않는다.
+        [[nodiscard]] std::optional<text_input_document> visible_document() const
+        {
+            if (focused_text_target().has_value() == false)
+                return std::nullopt;
+            text_input_document document { input_document() };
+            if (document.secret)
+                return std::nullopt;
+            if (composition_.has_value() && composition_->field == focused_field())
+            {
+                document = replace_text(composition_->base, composition_->begin, composition_->end, composition_->marked);
+                document.anchor = composition_->begin + composition_->selected.begin;
+                document.caret = composition_->begin + composition_->selected.end;
+            }
+            return document;
+        }
+
+        // 입력기가 바꾸라고 한 구간이다 (`replacementRange`, 입력기가 보는 글의 자리).
+        //  - 구간이 없거나, 글을 넘거나, 어차피 바뀔 자리(선택)면 nullopt다. 그때는 보통의 넣기가 맡는다.
+        //  - 조합 중에는 보지 않고 늘 조합 글을 바꾼다. 그때의 구간을 글의 처음부터 세는지 조합 글의 처음부터 세는지가 입력기마다
+        //    갈릴 수 있어, 잘못 읽으면 엉뚱한 글을 지운다.
+        [[nodiscard]] std::optional<text_span> replacement_span(const NSRange range) const
+        {
+            if (range.location == NSNotFound || composition_.has_value())
+                return std::nullopt;
+            const std::optional<text_input_document> document { visible_document() };
+            if (document.has_value() == false || document->read_only)
+                return std::nullopt;
+            const std::optional<text_span> span { utf8_span(document->text, range.location, range.length) };
+            const text_span selected { std::min(document->caret, document->anchor), std::max(document->caret, document->anchor) };
+            return span != selected ? span : std::nullopt;
+        }
+
+        // 구간을 바꾼 글을 보낸다. 구간만 바꾸는 편집 명령이 없어 글 전체를 바꾼다 (Win32 TSF의 확정과 같다). 실행 취소는 한 번이다.
+        void post_replacement(const text_input_target target, text_field field, text_input_document document)
+        {
+            text_edit_request request {};
+            request.target = target;
+            request.command = text::text_edit_command::replace_all;
+            request.text = document.text;
+            request.offset = document.caret;
+            request.anchor = document.anchor;
+            request.sequence = shadow_.record(std::move(field), std::move(document), now());
+            post_edit(std::move(request));
+        }
+
         // 조합을 끝내고 확정 글을 칸에 넣는다. 조합이 대신하던 구간(시작할 때의 선택)을 확정 글로 바꾼다.
         void finish_composition(const std::u8string& text)
         {
@@ -3944,11 +4040,17 @@ namespace luil::macos {
             post_composition(text_composition_event { state.target, {}, 0, 0, 0, false });
             if (text.empty())
                 return;
+            text_input_document document { replace_text(state.base, state.begin, state.end, text) };
+            if (state.replaces)
+            {
+                post_replacement(state.target, state.field, std::move(document));
+                return;
+            }
             text_edit_request request {};
             request.target = state.target;
             request.command = text::text_edit_command::insert;
             request.text = text;
-            request.sequence = shadow_.record(state.field, replace_text(state.base, state.begin, state.end, text), now());
+            request.sequence = shadow_.record(state.field, std::move(document), now());
             post_edit(std::move(request));
         }
 
@@ -4775,19 +4877,19 @@ static luil::pointer_button luil_other_mouse_button(NSEvent* event) noexcept
 
 - (void)insertText:(id)string replacementRange:(NSRange)replacementRange
 {
-    static_cast<void>(replacementRange);
     if (self.owner != nullptr && self.surface != nullptr)
-        self.owner->insert_text(*self.surface, utf8_of(string));
+        self.owner->insert_text(*self.surface, utf8_of(string), replacementRange);
 }
 
 - (void)setMarkedText:(id)string selectedRange:(NSRange)selectedRange replacementRange:(NSRange)replacementRange
 {
-    static_cast<void>(replacementRange);
     if (self.owner == nullptr)
         return;
-    // 선택 끝(UTF-16 자리)을 조합 글의 UTF-8 byte 자리로 옮긴다. 서로게이트 짝 가운데면 그 글자 앞으로 간다.
+    // 선택(UTF-16 자리)을 조합 글의 UTF-8 byte 자리로 옮긴다. 서로게이트 짝 가운데면 그 글자 앞으로 간다.
     const std::u8string marked { luil::macos::from_ns_string(plain_string_of(string)) };
-    self.owner->set_marked_text(marked, luil::macos::ax_utf8_offset(marked, selectedRange.location + selectedRange.length));
+    const luil::macos::text_span selected { luil::macos::ax_utf8_offset(marked, selectedRange.location),
+        luil::macos::ax_utf8_offset(marked, selectedRange.location + selectedRange.length) };
+    self.owner->set_marked_text(marked, selected, replacementRange);
 }
 
 - (void)unmarkText
@@ -4798,7 +4900,7 @@ static luil::pointer_button luil_other_mouse_button(NSEvent* event) noexcept
 
 - (NSRange)selectedRange
 {
-    return NSMakeRange(NSNotFound, 0);
+    return self.owner != nullptr ? self.owner->selected_range() : NSMakeRange(NSNotFound, 0);
 }
 
 - (NSRange)markedRange
@@ -4815,9 +4917,7 @@ static luil::pointer_button luil_other_mouse_button(NSEvent* event) noexcept
 
 - (NSAttributedString*)attributedSubstringForProposedRange:(NSRange)range actualRange:(NSRangePointer)actualRange
 {
-    static_cast<void>(range);
-    static_cast<void>(actualRange);
-    return nil;
+    return self.owner != nullptr ? self.owner->text_in_range(range, actualRange) : nil;
 }
 
 - (NSArray<NSAttributedStringKey>*)validAttributesForMarkedText

@@ -21,6 +21,19 @@ namespace luil::macos {
         [[nodiscard]] bool operator==(const text_field&) const = default;
     };
 
+    // 글 안의 구간이다 (UTF-8 byte, `end`는 뺀다).
+    struct text_span
+    {
+        std::size_t begin { 0 };
+        std::size_t end { 0 };
+
+        [[nodiscard]] bool operator==(const text_span&) const noexcept = default;
+    };
+
+    // AppKit의 구간(`NSRange`, UTF-16)을 옮긴다. 글을 넘으면 nullopt다. "없음"(`NSNotFound`)은 글보다 커서 함께 걸린다.
+    //  - 서로게이트 짝 가운데를 가리키는 끝은 그 글자 앞으로 간다.
+    [[nodiscard]] std::optional<text_span> utf8_span(std::u8string_view text, std::size_t location, std::size_t length) noexcept;
+
     // `[begin, end)`를 `text`로 바꾼 문서다 (UTF-8 byte). caret은 넣은 글의 끝에 서고 선택은 없다. 글을 넘는 자리는 끝으로 자른다.
     [[nodiscard]] text_input_document replace_text(const text_input_document& document, std::size_t begin, std::size_t end, std::u8string_view text);
 
