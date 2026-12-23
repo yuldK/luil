@@ -152,6 +152,9 @@ namespace luil {
     {
         if (thumb_height_ <= 0.0f || track_height_ <= 0.0f)
             return;
+        // 흘릴 것이 없으면 그리지 않는다. 길이를 다 채운 thumb은 잡을 수 있는 것으로 읽히는데 끌리지 않는다.
+        if (config_.content_height <= config_.viewport_height)
+            return;
 
         const float scale { context.scale > 0.0f ? context.scale : 1.0f };
         const rect_f box { bounds() };

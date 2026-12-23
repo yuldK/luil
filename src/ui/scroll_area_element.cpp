@@ -134,7 +134,7 @@ namespace luil {
         bar_->set_visible(takes_space);
         bar_->set_enabled(takes_space);
         // **흘릴 것이 없으면 자리가 아니다.** `always`로 자리를 지키는 막대는
-        // 짧은 내용에서도 보이지만 끌 수도 누를 수도 없다 (`draggable()`이 거짓).
+        // 짧은 내용에서 자리만 비워 두고 그리지 않으며, 끌 수도 누를 수도 없다 (`draggable()`이 거짓).
         // 그것이 Tab의 자리로 남으면 사용자는 아무 일도 하지 않는 자리를 한 번
         // 더 지나고, 거기서 누른 키는 조용히 사라진다.
         bar_->set_tab_stop(config_.bar_tab_stop && metrics_.overflowing());

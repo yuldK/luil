@@ -20,6 +20,7 @@
 #include "luil/ui/panel_element.h"
 #include "luil/ui/rating_element.h"
 #include "luil/ui/scroll_area_element.h"
+#include "luil/ui/scrollbar_element.h"
 #include "luil/ui/sheet_host_element.h"
 #include "luil/ui/slider_element.h"
 #include "luil/ui/split_button_element.h"
@@ -1699,6 +1700,31 @@ TEST_CASE("A message box stands on the surface color inside a one pixel divider 
         REQUIRE(scrim != palette.surface_background);
         REQUIRE(scrim != palette.window_background);
         REQUIRE(frame.pixel_at(30, 200) == scrim);
+    }
+}
+
+TEST_CASE("A scrollbar with nothing to scroll draws no thumb", "[ui][raster][scrollbar]")
+{
+    const luil::ui_color_palette palette { luil::color_palette_for(luil::color_theme::dark) };
+    const luil::rect_f slot { 0.0f, 0.0f, 28.0f, 200.0f };
+    const auto painted = [&](const float content, const luil::scrollbar_axis axis) {
+        luil::scrollbar_config config {};
+        config.axis = axis;
+        config.scroll = [](const float) { return luil::input_action {}; };
+        config.content_height = content;
+        config.viewport_height = 100.0f;
+        const luil::ui_tree tree { luil::make_arranged_tree(std::make_unique<luil::scrollbar_element>(luil::ui_element_id { luil::application_element_kind(1), u8"bar" }, std::move(config)), slot, raster_scale) };
+        luil::testing::raster_frame frame { 28, 200, palette, raster_scale };
+        frame.draw(tree, luil::interaction_snapshot {});
+        return frame.count_color(slot, palette.window_background) < 28 * 200;
+    };
+    for (const luil::scrollbar_axis axis : { luil::scrollbar_axis::vertical, luil::scrollbar_axis::horizontal })
+    {
+        CAPTURE(axis);
+        REQUIRE_FALSE(painted(50.0f, axis));
+        REQUIRE_FALSE(painted(100.0f, axis));
+        REQUIRE(painted(101.0f, axis));
+        REQUIRE(painted(400.0f, axis));
     }
 }
 
