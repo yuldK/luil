@@ -2,6 +2,7 @@
 
 #include "luil/ui/app_message.h"
 #include "luil/ui/ui_element.h"
+#include "luil/ui/ui_interaction.h"
 #include "luil/ui/ui_tree.h"
 
 #include <catch2/catch_test_macros.hpp>
@@ -443,4 +444,159 @@ TEST_CASE("A list hides its scrollbar and keeps the full width when nothing over
     REQUIRE(row_at(*never, 0).bounds().width == 200.0f);
     // 막대를 숨겨도 흘릴 것이 있으면 목록이 그 창이다.
     REQUIRE(never->scroll() != nullptr);
+}
+
+namespace {
+    struct expand_intent
+    {
+        std::u8string key {};
+        bool expanded { false };
+    };
+
+    // item-a(폄) 아래 item-b(접힘)·item-c(잎)가 있고 item-d는 뿌리의 잎이다.
+    [[nodiscard]] luil::list_config make_tree_config(const std::u8string& selected)
+    {
+        luil::list_config config { make_config(4) };
+        config.items[0].expansion = luil::list_expansion::expanded;
+        config.items[1].depth = 1;
+        config.items[1].expansion = luil::list_expansion::collapsed;
+        config.items[2].depth = 1;
+        config.selected = selected;
+        config.select = [](const std::u8string& key) { return luil::input_action { luil::app_message { select_intent { key } } }; };
+        config.set_expanded = [](const std::u8string& key, const bool expanded) { return luil::input_action { luil::app_message { expand_intent { key, expanded } } }; };
+        return config;
+    }
+
+    // 목록을 세우고 Tab으로 고른 행에 초점을 둔다.
+    void focus_list(luil::interaction_controller& controller, luil::list_config config, const float height = 200.0f)
+    {
+        controller.set_tree(std::make_shared<luil::ui_tree>(luil::make_arranged_tree(std::make_unique<luil::list_element>(std::move(config)), { 0.0f, 0.0f, 200.0f, height }, 1.0f)));
+        static_cast<void>(controller.process(luil::key_pressed_event { luil::key_code::tab }));
+    }
+}
+
+TEST_CASE("The arrows beside a tree list open, close and walk its branches", "[ui][list][tree][keyboard]")
+{
+    const auto press = [](luil::interaction_controller& controller, const luil::key_code key) {
+        return controller.process(luil::key_pressed_event { key });
+    };
+
+    luil::interaction_controller controller {};
+    focus_list(controller, make_tree_config(u8"item-a"));
+    REQUIRE(controller.snapshot().focused == row_id(u8"item-a"));
+
+    // 편 가지의 →는 첫 자식이다.
+    CHECK(press(controller, luil::key_code::arrow_right).empty());
+    CHECK(controller.snapshot().focused == row_id(u8"item-b"));
+    // 접힌 가지의 →는 편다.
+    auto opened { press(controller, luil::key_code::arrow_right) };
+    const auto* open_message { single_message<expand_intent>(opened) };
+    REQUIRE(open_message != nullptr);
+    CHECK(open_message->key == u8"item-b");
+    CHECK(open_message->expanded);
+    CHECK(controller.snapshot().focused == row_id(u8"item-b"));
+    // 접힌 가지의 ←는 부모다.
+    CHECK(press(controller, luil::key_code::arrow_left).empty());
+    CHECK(controller.snapshot().focused == row_id(u8"item-a"));
+    // 편 가지의 ←는 접는다.
+    auto closed { press(controller, luil::key_code::arrow_left) };
+    const auto* close_message { single_message<expand_intent>(closed) };
+    REQUIRE(close_message != nullptr);
+    CHECK(close_message->key == u8"item-a");
+    CHECK(close_message->expanded == false);
+    CHECK(controller.snapshot().focused == row_id(u8"item-a"));
+
+    // 잎의 →는 이 목록의 것이 아니고, ←는 부모다.
+    focus_list(controller, make_tree_config(u8"item-c"));
+    REQUIRE(controller.snapshot().focused == row_id(u8"item-c"));
+    CHECK(press(controller, luil::key_code::arrow_right).empty());
+    CHECK(controller.last_key_handled() == false);
+    CHECK(controller.snapshot().focused == row_id(u8"item-c"));
+    CHECK(press(controller, luil::key_code::arrow_left).empty());
+    CHECK(controller.snapshot().focused == row_id(u8"item-a"));
+
+    // 뿌리의 잎은 갈 부모가 없다.
+    focus_list(controller, make_tree_config(u8"item-d"));
+    REQUIRE(controller.snapshot().focused == row_id(u8"item-d"));
+    CHECK(press(controller, luil::key_code::arrow_left).empty());
+    CHECK(controller.last_key_handled() == false);
+    CHECK(controller.snapshot().focused == row_id(u8"item-d"));
+}
+
+TEST_CASE("The arrows of a tree list skip disabled rows", "[ui][list][tree][keyboard]")
+{
+    const auto press = [](luil::interaction_controller& controller, const luil::key_code key) {
+        return controller.process(luil::key_pressed_event { key });
+    };
+
+    // 흐린 첫 자식은 건너뛴다.
+    luil::list_config skipped { make_tree_config(u8"item-a") };
+    skipped.items[1].enabled = false;
+    luil::interaction_controller controller {};
+    focus_list(controller, std::move(skipped));
+    CHECK(press(controller, luil::key_code::arrow_right).empty());
+    CHECK(controller.snapshot().focused == row_id(u8"item-c"));
+
+    // 설 자식이 없는 편 가지는 →를 삼키기만 한다.
+    luil::list_config empty_branch { make_tree_config(u8"item-a") };
+    empty_branch.items[1].enabled = false;
+    empty_branch.items[2].enabled = false;
+    focus_list(controller, std::move(empty_branch));
+    CHECK(press(controller, luil::key_code::arrow_right).empty());
+    CHECK(controller.last_key_handled());
+    CHECK(controller.snapshot().focused == row_id(u8"item-a"));
+
+    // 흐린 부모로는 가지 않는다.
+    luil::list_config dim_parent { make_tree_config(u8"item-c") };
+    dim_parent.items[0].enabled = false;
+    focus_list(controller, std::move(dim_parent));
+    REQUIRE(controller.snapshot().focused == row_id(u8"item-c"));
+    CHECK(press(controller, luil::key_code::arrow_left).empty());
+    CHECK(controller.last_key_handled() == false);
+    CHECK(controller.snapshot().focused == row_id(u8"item-c"));
+}
+
+TEST_CASE("A tree list brings the parent row into view when the arrow moves to it", "[ui][list][tree][keyboard]")
+{
+    // 초점이 옮겨 가면 그 자리를 들이는 policy다 (focus-reveal-design.md).
+    class reveal_policy final : public luil::interaction_policy
+    {
+    public:
+        [[nodiscard]] std::vector<luil::input_action> on_focus_moved(const luil::ui_tree& tree, const luil::ui_element_id& focused) override
+        {
+            return luil::route_reveal(tree, focused);
+        }
+    };
+
+    luil::list_config config { make_tree_config(u8"item-c") };
+    config.scroll = [](const float delta) { return luil::input_action { luil::app_message { scroll_intent { delta } } }; };
+    config.scroll_offset = 40.0f;
+    reveal_policy policy {};
+    luil::interaction_controller controller { &policy };
+    // 두 줄만 보이는 창이라 item-a는 위로 밀려 있다.
+    focus_list(controller, std::move(config), 40.0f);
+    REQUIRE(controller.snapshot().focused == row_id(u8"item-c"));
+
+    auto revealed { controller.process(luil::key_pressed_event { luil::key_code::arrow_left }) };
+    CHECK(controller.snapshot().focused == row_id(u8"item-a"));
+    const auto* const message { single_message<scroll_intent>(revealed) };
+    REQUIRE(message != nullptr);
+    CHECK(message->delta == -40.0f);
+}
+
+TEST_CASE("A list without the absolute expand message leaves the side arrows alone", "[ui][list][tree][keyboard]")
+{
+    luil::list_config config { make_tree_config(u8"item-a") };
+    config.set_expanded = {};
+    config.toggle = [](const std::u8string& key) { return luil::input_action { luil::app_message { toggle_intent { key } } }; };
+    luil::interaction_controller controller {};
+    focus_list(controller, std::move(config));
+    REQUIRE(controller.snapshot().focused == row_id(u8"item-a"));
+
+    for (const luil::key_code key : { luil::key_code::arrow_left, luil::key_code::arrow_right })
+    {
+        CHECK(controller.process(luil::key_pressed_event { key }).empty());
+        CHECK(controller.last_key_handled() == false);
+        CHECK(controller.snapshot().focused == row_id(u8"item-a"));
+    }
 }

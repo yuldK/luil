@@ -6,6 +6,7 @@
 #include "luil/ui/menu_bar_element.h"
 #include "luil/ui/zoom_view_element.h"
 #include "ui/access_key.h"
+#include "ui/lateral_focus.h"
 
 #include <algorithm>
 #include <atomic>
@@ -4887,6 +4888,18 @@ namespace luil {
         // 방향이 맞지 않는 화살표는 묶음의 것이 아니다 — 그대로 앱으로 흐른다.
         const bool matching_axis { scope.axis == focus_axis::both || (horizontal && scope.axis == focus_axis::horizontal) || (vertical && scope.axis == focus_axis::vertical) };
         const bool mine { jump ? scope.axis != focus_axis::none : matching_axis };
+        // 세로 묶음에 남는 ←·→는 항목이 정한 자리로 간다 (접는 목록의 부모·첫 자식). 답이 없으면 그대로 흐른다.
+        if (horizontal && matching_axis == false && event.shift == false)
+        {
+            if (const auto* const source { dynamic_cast<const lateral_focus_source*>(tree->find(snapshot_.focused)) }; source != nullptr)
+            {
+                if (const std::optional<ui_element_id> target { source->lateral_focus_target(event.key == key_code::arrow_right) }; target.has_value())
+                {
+                    set_keyboard_focus(snapshot_.focused_surface, *target, event.time);
+                    return std::vector<input_action> {};
+                }
+            }
+        }
         if (mine == false)
             return std::nullopt;
 
