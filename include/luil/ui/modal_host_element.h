@@ -124,6 +124,8 @@ namespace luil {
         //  - 내용은 자기 자리의 누름을 흡수하도록 세워진다. 그러지 않으면 dialog의
         //    빈 자리를 누른 것이 뒤의 scrim으로 새어 dialog가 닫힌다.
         //  - 설정에 `surface`가 있으면 그 표면 **안에** 놓인다. 자리도 흡수도 그대로다.
+        //  - nullptr은 담지 않는다. 조건부 내용을 그대로 넘겨도 되고, 앞서 담은 것이 있으면 그대로 남는다.
+        //  - 다시 부르면 앞의 내용을 갈아 끼운다 (`panel_element::set_content`와 같다).
         void set_content(std::unique_ptr<ui_element> content);
 
         void arrange(const arrange_context& context) override;
