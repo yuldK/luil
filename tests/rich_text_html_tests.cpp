@@ -120,6 +120,52 @@ TEST_CASE("Reading HTML keeps only web and mail links", "[ui][rich-text][html]")
     REQUIRE(read(u8"<a href=\"https://a.example/\">a<a href=\"javascript:x\">b</a></a>") == marked(u8"ab", {}, { { 0, 1, u8"https://a.example/" } }));
 }
 
+TEST_CASE("A link whose marks change is written as one anchor and read back as one link", "[ui][rich-text][html]")
+{
+    luil::text::text_format format {};
+    format.runs = { { 0, 1, text_mark::bold }, { 2, 3, text_mark::italic } };
+    format.links = { { 0, 3, u8"https://x.example/" } };
+    REQUIRE(narrow(luil::rich_text_to_html(u8"abc", format))
+        == narrow(u8"<span style=\"white-space: pre-wrap;\"><a href=\"https://x.example/\"><b>a</b>b<i>c</i></a></span>"));
+    require_round_trip(u8"abc", format);
+    // 주소가 같은 맞닿은 `<a>`는 한 링크다. 주소가 다르면 둘이다.
+    REQUIRE(read(u8"<a href=\"https://a.example/\">a</a><a href=\"https://a.example/\">b</a><a href=\"https://b.example/\">c</a>")
+        == marked(u8"abc", {}, { { 0, 2, u8"https://a.example/" }, { 2, 3, u8"https://b.example/" } }));
+}
+
+TEST_CASE("Reading HTML keeps a link as text when its address is over a limit", "[ui][rich-text][html]")
+{
+    // 주소 하나의 상한은 앞뒤 공백을 뺀 바이트다.
+    luil::rich_text_html_limits one {};
+    one.max_link_bytes = 10;
+    REQUIRE(luil::rich_text_from_html(u8"<a href=' http:12345 '>a</a><a href='http:123456'>b</a>", one) == marked(u8"ab", {}, { { 0, 1, u8"http:12345" } }));
+
+    // 합의 상한은 구간마다 센다. 한 링크 안에서 서식이 바뀌어도 구간은 하나다.
+    luil::rich_text_html_limits total {};
+    total.max_total_link_bytes = 20;
+    REQUIRE(luil::rich_text_from_html(u8"<a href='http:12345'><b>a</b>b</a> <a href='http:67890'>c</a> <a href='http:abcde'>d</a>", total)
+        == marked(u8"ab c d", { { 0, 1, text_mark::bold } }, { { 0, 2, u8"http:12345" }, { 3, 4, u8"http:67890" } }));
+}
+
+TEST_CASE("A small HTML cannot multiply a long link address", "[ui][rich-text][html]")
+{
+    // `href` 없는 안쪽 `<a>`가 링크를 끊고 닫히면 바깥 주소가 되살아난다. 글자마다 새 구간이 생긴다.
+    const std::u8string address { u8"http:" + std::u8string(8000, u8'a') };
+    std::u8string html { u8"<a href=\"" + address + u8"\">" };
+    for (int index = 0; index < 20000; ++index)
+        html += u8"x<a>y</a>";
+    const luil::rich_text_fragment fragment { read(html) };
+    REQUIRE(fragment.text.size() == 40000);
+    std::size_t held { 0 };
+    for (const luil::text::text_format_link& link : fragment.format.links)
+        held += link.destination.size();
+    REQUIRE(held <= luil::rich_text_html_limits {}.max_total_link_bytes);
+    REQUIRE(fragment.format.links.empty() == false);
+
+    // 상한을 넘는 주소는 링크가 아니다.
+    REQUIRE(read(u8"<a href=\"http:" + std::u8string(9000, u8'a') + u8"\">a</a>") == plain(u8"a"));
+}
+
 TEST_CASE("Reading HTML drops scripts, styles, heads, images and comments with their content", "[ui][rich-text][html]")
 {
     REQUIRE(read(u8"a<script>document.write('<b>x</b>')</script>b") == plain(u8"ab"));

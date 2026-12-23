@@ -29,6 +29,8 @@ struct rich_text_html_limits
 {
     std::size_t max_bytes { std::size_t { 16 } * 1024 * 1024 };  // 넘으면 HTML을 버리고 글로 물러선다
     std::size_t max_depth { 256 };                               // 더 깊은 요소는 서식 없이 글만 읽는다
+    std::size_t max_link_bytes { std::size_t { 8 } * 1024 };     // 주소 하나의 상한. 넘는 링크는 글만 남는다
+    std::size_t max_total_link_bytes { std::size_t { 4 } * 1024 * 1024 };  // 링크 구간들이 쥐는 주소의 합
 };
 // 글을 조각 HTML로 쓴다. 문서 머리 없이 바깥 `<span>` 하나와 `<b>`·`<i>`·`<u>`·`<code>`·`<a href>`·`<br>`만 쓴다.
 [[nodiscard]] std::u8string rich_text_to_html(std::u8string_view text, const text::text_format& format);
@@ -61,9 +63,9 @@ bool clipboard_keys_to_parent { false };
 
 **쓰기(복사·저장).**
 
-- 서식이 같은 조각마다 끊어 태그를 열고 닫는다. 바깥부터 `<a href>`, `<code>`, `<b>`, `<i>`, `<u>` 차례다. 겹침을 다시 짜지 않으므로 늘 바르게 닫힌다.
+- `<a href>`는 링크마다 한 번, 서식 태그는 서식이 같은 조각마다 끊어 열고 닫는다. 바깥부터 `<a href>`, `<code>`, `<b>`, `<i>`, `<u>` 차례다. 겹침을 다시 짜지 않으므로 늘 바르게 닫힌다. `<a>`를 조각마다 열면 긴 주소의 링크 안에서 서식이 자주 바뀔 때 HTML이 주소 길이에 조각 수를 곱한 크기가 된다.
 - 글의 `&`·`<`·`>`, 속성의 `"`를 이스케이프하고 줄 바꿈은 `<br>`이다. CR은 `&#13;`로 써서 읽기가 글자 그대로 되돌린다(Windows 붙여넣기가 남긴 CR LF도 왕복한다). 공백 여럿과 탭은 `white-space: pre-wrap`을 건 바깥 `<span>` 하나로 지킨다. 빈 글은 빈 HTML이다.
-- 왕복: `rich_text_from_html(rich_text_to_html(t, f))`는 1단계 서식에서 `{ t, f }`와 같다.
+- 왕복: `rich_text_from_html(rich_text_to_html(t, f))`는 1단계 서식에서 `{ t, f }`와 같다. 링크는 읽기가 받는 scheme이고 주소 한도 안이어야 한다. 한도를 넘는 링크를 담은 글을 저장 형식으로 쓰는 앱은 읽을 때 더 큰 `rich_text_html_limits`를 준다.
 
 **읽기(붙여넣기·불러오기).**
 
@@ -73,6 +75,7 @@ bool clipboard_keys_to_parent { false };
 - 버림: `script`·`style`·`head`·`title`·`template`·`noscript`·`svg`·`math`·`iframe`·`object`는 내용째 버린다. 내용이 글인 `script`·`style`·`title`·`iframe`·`noscript`(와 `xmp`·`noembed`·`noframes`)는 닫는 태그까지 글자 그대로 건너뛰고, 내용이 markup인 `head`·`template`·`svg`·`math`·`object`는 숨긴 채 짝을 맞춘다. `body`가 열리면 닫지 않은 `head`를 닫는다. `img`는 버린다(대체 글도 넣지 않는다). 주석, `<!doctype>`, CDATA, 처리 지시는 버린다. 그 밖의 모르는 요소는 태그만 버리고 글을 남긴다(`style`은 읽는다). 스스로 닫은 태그(`<b/>`)는 열지 않는다.
 - 글: 문자 참조는 숫자 꼴과 `amp`·`lt`·`gt`·`quot`·`apos`·`nbsp`(U+00A0)를 푼다. 모르는 이름과 `;` 없는 이름은 글 그대로이고, 0·surrogate·`U+10FFFF` 밖의 숫자는 U+FFFD다. 참조가 낸 글자는 공백 접기를 받지 않는다. `pre`와 공백을 지키는 `white-space` 밖의 공백 여럿은 하나로 접고(처음 만난 공백 자리의 서식과 링크를 받는다) 줄 처음과 블록 가장자리의 공백은 버린다. 지키는 공백의 CR LF와 CR은 줄 바꿈 하나다.
 - 한도: `max_bytes`를 넘거나 깨진 UTF-8이면 HTML을 버리고 `clipboard_data::text`로 물러선다. `max_depth`보다 깊은 요소는 서식 없이 글만 읽는다. 그런 요소는 스택에 올리지 않고 수만 세며(닫는 태그 하나가 하나를 지운다), 숨길 요소는 닫는 태그까지 건너뛴다. 끝나지 않은 태그·따옴표를 만나면 거기서 멈춘다. 읽기는 바깥 주소를 풀거나 가져오지 않는다.
+- 링크 한도: 주소 하나가 `max_link_bytes`(8 KiB)를 넘으면 링크를 버린다. `text_format`은 링크 구간마다 주소를 쥐는데, `href` 없는 안쪽 `<a>`나 블록 경계가 한 링크를 여러 구간으로 끊을 수 있어 작은 HTML이 주소 길이에 구간 수를 곱한 메모리를 요구한다. 그래서 구간들이 쥐는 주소의 합도 `max_total_link_bytes`(4 MiB)로 묶고, 넘기는 구간은 글만 남긴다. 파서 안에서는 주소를 표에 한 번 두고 요소와 공백이 번호로 가리킨다.
 - 붙여넣은 조각은 자기 서식을 그대로 가진다(`text_edit_insert_formatted`, 실행 취소 한 덩어리). 주변 서식과 섞지 않는다. 서식 없이 붙이는 길은 `paste_plain`이다.
 
 **그림.** `clipboard_data`에 그림만 있으면 `rich_text_paste`는 거짓을 돌려주고 아무것도 넣지 않는다. 글과 그림이 함께 오면 글만 넣는다. 그림이 필요한 앱은 같은 답에서 `decode_clipboard_image`로 따로 읽는다. 인라인 그림은 1단계에 없다.
