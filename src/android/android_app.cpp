@@ -2129,7 +2129,7 @@ namespace luil::android {
                 {
                     if (environment_.delegate == nullptr)
                         return;
-                    clipboard_data data { jni_ != nullptr ? read_clipboard_data(*jni_, app_->activity->javaGameActivity) : clipboard_data {} };
+                    clipboard_data data { jni_ != nullptr ? read_clipboard_data(*jni_, app_->activity->javaGameActivity, read->max_units) : clipboard_data {} };
                     data.tag = read->tag;
                     if (app_message message { environment_.delegate->make_clipboard_data_message(data) }; message.empty() == false)
                         host_->post_app_message(std::move(message));
@@ -2157,7 +2157,24 @@ namespace luil::android {
                 const auto* const paste { std::get_if<clipboard_paste_request>(&request) };
                 if (paste == nullptr || environment_.policy == nullptr)
                     return;
-                std::optional<std::u8string> text { read_text_from_clipboard(*jni_, context) };
+                std::size_t max_units { default_max_paste_units };
+                try
+                {
+                    max_units = paste->max_units.has_value() ? *paste->max_units : environment_.policy->paste_limit_of(paste->target);
+                }
+                catch (...)
+                {
+                    log_error(u8"The text edit policy threw an exception.");
+                    return;
+                }
+                // 길이는 글을 옮기기 전에 Java 쪽에 묻는다. 거기서 답하는 것은 글 전체의 길이라 한 줄 칸도 전체로 잰다.
+                std::size_t rejected_units { 0 };
+                std::optional<std::u8string> text { read_text_from_clipboard(*jni_, context, max_units, &rejected_units) };
+                if (rejected_units != 0)
+                {
+                    reject_paste({ paste->target, paste->multiline, rejected_units, max_units });
+                    return;
+                }
                 // 한 줄 칸에는 첫 줄만 넣는다.
                 if (text.has_value() && paste->multiline == false)
                     text->resize(single_line_paste_text(*text).size());
@@ -2168,6 +2185,22 @@ namespace luil::android {
                 edit.command = text::text_edit_command::insert;
                 edit.text = std::move(*text);
                 dispatch(environment_.policy->make_text_edit_action(edit));
+            }
+
+            // 상한을 넘은 글은 일부만 넣지 않는다. 넣지 않은 까닭은 앱이 알린다.
+            void reject_paste(const clipboard_paste_rejection& rejection)
+            {
+                if (environment_.delegate == nullptr)
+                    return;
+                try
+                {
+                    if (app_message message { environment_.delegate->make_paste_rejected_message(rejection) }; message.empty() == false)
+                        host_->post_app_message(std::move(message));
+                }
+                catch (...)
+                {
+                    log_error(u8"The clipboard paste delegate threw an exception.");
+                }
             }
 
             void render()

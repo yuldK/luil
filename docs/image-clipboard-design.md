@@ -108,7 +108,7 @@ inline constexpr std::size_t max_clipboard_image_bytes { 256u * 1024u * 1024u };
 
 **변화 알림.** Win32 `post_clipboard_change`(win32_window.cpp 1866~1870줄)가 `has_image`를 채운다. 등록 형식 "PNG"나 `CF_DIB`가 있으면 참이다. `CF_BITMAP`만 넣은 앱도 OS가 `CF_DIB`를 지어 주므로 잡힌다. Android는 지금처럼 알림이 없다. `OnPrimaryClipChangedListener`는 인터페이스라 Java 구현이 든다.
 
-**Android 읽기.** `getPrimaryClip`의 항목을 차례로 본다. 첫 `getText()`가 글이다. `getUri()`가 있고 `ContentResolver.getType`이 `image/`로 시작하는 첫 항목을 `openInputStream`으로 연다. 64 KiB `byte[]` 하나로 `read`를 되풀이해 `GetByteArrayRegion`으로 옮기고 256 MiB에서 멈춘다. 형식은 `encoded`다. 다른 앱이 넣은 URI의 읽기 권한은 `getPrimaryClip`이 내준다고 알려져 있다. 읽기는 `android_main` thread에서 하고, 다른 프로세스의 provider가 느리면 그만큼 멈춘다.
+**Android 읽기.** `getPrimaryClip`의 항목을 차례로 본다. 첫 `getText()`가 글이다. 글을 네이티브로 옮기기 전에 `CharSequence.length()`를 물어, 요청의 `max_units`를 넘으면 옮기지 않고 `text_too_large`로 답하며 `html`도 읽지 않는다. 그림은 그대로 읽는다. `getUri()`가 있고 `ContentResolver.getType`이 `image/`로 시작하는 첫 항목을 `openInputStream`으로 연다. 64 KiB `byte[]` 하나로 `read`를 되풀이해 `GetByteArrayRegion`으로 옮기고 256 MiB에서 멈춘다. 형식은 `encoded`다. 다른 앱이 넣은 URI의 읽기 권한은 `getPrimaryClip`이 내준다고 알려져 있다. 읽기는 `android_main` thread에서 하고, 다른 프로세스의 provider가 느리면 그만큼 멈춘다.
 
 **Android 넣기.** 글 칸만 `newPlainText`로 넣고 그림은 버린다. `clipboard_image_copy`가 거짓이라 앱이 "그림 복사"를 감출 수 있다(결정 7).
 
