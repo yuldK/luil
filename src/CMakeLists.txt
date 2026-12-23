@@ -1051,6 +1051,7 @@ if(LUIL_PLATFORM STREQUAL "macos")
         macos/tray_icon_macos.h
         macos/tray_icon_macos.mm
         macos/macos_text.h
+        macos/runtime_failures.h
         macos/cpu_skia_renderer.h
         macos/cpu_skia_renderer.mm
         macos/dock_macos.h
@@ -1191,6 +1192,7 @@ if(LUIL_PLATFORM STREQUAL "ios")
         macos/macos_input.cpp
         macos/macos_input.h
         macos/macos_text.h
+        macos/runtime_failures.h
         macos/surface_capture.h
         macos/surface_capture.cpp
         macos/cpu_skia_renderer.h
