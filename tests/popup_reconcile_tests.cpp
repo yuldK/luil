@@ -11,6 +11,7 @@
 
 #include <cmath>
 #include <limits>
+#include <memory>
 #include <optional>
 #include <vector>
 
@@ -510,6 +511,28 @@ TEST_CASE("A frame popup's shape follows the style unless the popup picks a corn
     const luil::popup_shape transparent { luil::resolve_popup_shape_for(frame, popup, true) };
     REQUIRE(transparent.drop_shadow == false);
     REQUIRE(transparent.line == false);
+}
+
+TEST_CASE("A popup that leaves the corner empty takes it from its own tree's style first", "[host][popup][tree-style]")
+{
+    const auto style_with = [](const luil::popup_corner corner) {
+        auto style { std::make_shared<luil::ui_style>(luil::default_ui_style()) };
+        style->popup.corner = corner;
+        return std::shared_ptr<const luil::ui_style> { std::move(style) };
+    };
+    luil::ui_frame frame {};
+    frame.style = style_with(luil::popup_corner::round);
+    luil::ui_popup popup {};
+    // 스타일을 싣지 않은 popup tree는 frame의 스타일이다.
+    popup.tree = std::make_shared<const luil::ui_tree>(std::unique_ptr<luil::ui_element> {});
+    REQUIRE(luil::resolve_popup_shape_for(frame, popup, true).corner == luil::popup_corner::round);
+
+    popup.tree = std::make_shared<const luil::ui_tree>(std::unique_ptr<luil::ui_element> {}, style_with(luil::popup_corner::square));
+    REQUIRE(luil::resolve_popup_shape_for(frame, popup, true).corner == luil::popup_corner::square);
+
+    // popup이 고른 모서리는 어느 스타일보다 앞선다.
+    popup.corner = luil::popup_corner::round_small;
+    REQUIRE(luil::resolve_popup_shape_for(frame, popup, true).corner == luil::popup_corner::round_small);
 }
 
 TEST_CASE("A file dialog owned by a popup is owned by the root of its chain", "[host][popup][file_dialog]")

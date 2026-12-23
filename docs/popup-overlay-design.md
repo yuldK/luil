@@ -60,7 +60,7 @@ Tool window 확장 스타일 때문에 taskbar와 Alt+Tab의 독립 창으로 �
 
 ## 모서리·그림자·테두리
 
-Popup 창은 지금 OS의 모양을 따른다. Windows 11처럼 DWM이 창 모서리 선택을 받는 판에서는 둥근 창이고, 그렇지 않으면 처음부터의 직각 창이다. 앱이 popup마다 고를 수 있고, 고르지 않으면 앱 스타일(`ui_style::popup.corner`, JSON의 `popup.corner`)이며 그 기본은 OS 기본이다.
+Popup 창은 지금 OS의 모양을 따른다. Windows 11처럼 DWM이 창 모서리 선택을 받는 판에서는 둥근 창이고, 그렇지 않으면 처음부터의 직각 창이다. 앱이 popup마다 고를 수 있고, 고르지 않으면 앱 스타일(`ui_style::popup.corner`, JSON의 `popup.corner`)이며 그 기본은 OS 기본이다. 스타일은 그 popup을 그리는 것과 같은 차례(popup tree의 스타일, `ui_frame::style`, 내장 스타일)로 읽어, 창의 모서리와 안에 그린 색·치수가 한 스타일에서 온다.
 
 | `popup_corner` | Windows 11 | 그 밖 |
 | --- | --- | --- |
