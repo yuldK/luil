@@ -34,6 +34,7 @@
 #include "macos/macos_text.h"
 #include "macos/metal_skia_renderer.h"
 #include "macos/notification_center.h"
+#include "macos/runtime_failures.h"
 #include "macos/surface_capture.h"
 #include "text/skia_setup.h"
 
@@ -650,6 +651,12 @@ namespace luil::ios {
             if (stopped_ || host_ == nullptr)
                 return;
             stopped_ = true;
+            failures_.finish();
+            if (failure_timer_ != nil)
+            {
+                [failure_timer_ invalidate];
+                failure_timer_ = nil;
+            }
             cancel_key_repeat();
             if (timer_ != nil)
             {
@@ -665,6 +672,9 @@ namespace luil::ios {
             if (accessibility_ != nullptr)
                 accessibility_->detach();
             host_->shutdown();
+            // 종료 저장이 던졌을 수 있다. 앱은 이미 정리에 들어갔으므로 진단만 남긴다.
+            if (host_->faulted() && failures_.first_worker_stop())
+                log_error(host_->fault_message());
             wake_->target = nullptr;
         }
 
@@ -729,6 +739,7 @@ namespace luil::ios {
             {
                 refresh_appearance(controller_ != nil ? controller_.traitCollection : nil);
                 post_appearance();
+                show_failure_alert();
                 dirty_ = true;
             }
             else
@@ -1287,7 +1298,7 @@ namespace luil::ios {
 
         void create_renderer()
         {
-            if (view_ == nil || renderer_ != nullptr || width_ <= 0 || height_ <= 0)
+            if (view_ == nil || renderer_ != nullptr || drawing_ended_ || width_ <= 0 || height_ <= 0)
                 return;
             CALayer* const layer { view_.layer };
             renderer_factories factories {};
@@ -1315,11 +1326,11 @@ namespace luil::ios {
             renderer_ = renderer_host::create(config_.renderer, fault, std::move(factories), error);
             if (renderer_ == nullptr)
             {
-                log_error(error);
+                surface_render_failed(error);
                 return;
             }
             if (renderer_->resize(width_, height_, error) == false)
-                log_error(error);
+                surface_render_failed(error);
             report_renderer();
         }
 
@@ -1380,8 +1391,8 @@ namespace luil::ios {
             else if (width_ != previous_window_width || height_ != previous_window_height)
             {
                 std::u8string error {};
-                if (renderer_->resize(width_, height_, error) == false)
-                    log_error(error);
+                if (drawing_ended_ == false && renderer_->resize(width_, height_, error) == false)
+                    surface_render_failed(error);
             }
             dirty_ = true;
             post_metrics();
@@ -1549,6 +1560,114 @@ namespace luil::ios {
                 log_error(u8"The notification delegate threw an exception.");
         }
 
+        // --- 실행 중 실패 (`app_delegate::on_runtime_failure`) ---
+        //
+        // 실패는 그리기나 크기 변경 한가운데서 난다. 난 자리에서는 쌓기만 하고 run loop의 한 차례를 따로 얻어 낸다
+        // (macos/runtime_failures.h, macOS host와 같은 규칙이다).
+        //  - iOS 앱은 스스로 끝나지 않는다. 치명적인 실패가 나면 그리기를 멈추고 마지막 화면을 남긴다. 사용자가 앱 전환기에서 거둔다.
+
+        // 실패 하나를 쌓는다. 진단은 앱이 받든 말든 남긴다.
+        void queue_failure(runtime_failure failure)
+        {
+            log_error(failure.message);
+            if (failure.fatal)
+                drawing_ended_ = true;
+            if (stopped_ || host_ == nullptr)
+                return;
+            failures_.push(std::move(failure));
+            request_failure_delivery();
+        }
+
+        // logic이나 input thread가 멈췄으면 한 번만 쌓는다.
+        void queue_worker_failure()
+        {
+            if (host_ != nullptr && host_->faulted() && failures_.first_worker_stop())
+                queue_failure(macos::make_runtime_failure(runtime_failure_kind::worker_stopped, host_->fault_message()));
+        }
+
+        // 표면을 그리지 못했거나 새 크기로 맞추지 못했다. 표면이 하나라 늘 치명적이고, 그 뒤로는 그리지 않아 되풀이되지 않는다.
+        void surface_render_failed(const std::u8string& error)
+        {
+            queue_failure(macos::make_runtime_failure(runtime_failure_kind::render_failed, error));
+        }
+
+        // 쌓인 실패를 낼 차례를 청한다. run loop의 기본 모드에서만 울리는 시계다.
+        void request_failure_delivery()
+        {
+            if (failure_timer_ != nil || failures_.ready() == false)
+                return;
+            const std::shared_ptr<wake_state> state { wake_ };
+            failure_timer_ = [NSTimer timerWithTimeInterval:0.0
+                                                    repeats:NO
+                                                      block:^(NSTimer*) {
+                                                        if (state->target != nullptr)
+                                                            state->target->deliver_failure();
+                                                      }];
+            [[NSRunLoop mainRunLoop] addTimer:failure_timer_ forMode:NSDefaultRunLoopMode];
+        }
+
+        // 쌓인 실패 하나를 낸다. 한 차례에 하나씩이라 사이사이 다른 이벤트가 돈다.
+        void deliver_failure()
+        {
+            failure_timer_ = nil;
+            const std::optional<runtime_failure> failure { failures_.begin() };
+            if (failure.has_value() == false)
+                return;
+            bool accepted { false };
+            try
+            {
+                // 뒤에 있는 동안 난 실패다. 훅이 저장하는 사이 iOS가 앱을 멈추지 않게 한다.
+                const background_work work { visible_ ? background_work {} : host_->hold_background_work() };
+                accepted = environment_.delegate != nullptr && environment_.delegate->on_runtime_failure(*host_, *failure);
+            }
+            catch (...)
+            {
+                log_error(u8"The runtime failure handler threw an exception.");
+            }
+            // 미룰 닫기가 없다. 이 host는 닫기와 끝내기를 받지 않는다 (`execute_command`).
+            static_cast<void>(failures_.end(failure->fatal));
+            if (stopped_)
+                return;
+            if (failure->fatal && accepted == false)
+            {
+                failure_alert_ = failure->message;
+                show_failure_alert();
+            }
+            request_failure_delivery();
+        }
+
+        // 앱이 받지 않은 치명 실패를 사용자에게 알린다.
+        //  - 뒤에 있거나 장면이 없으면 앞으로 올 때(`on_foreground`) 띄운다.
+        //  - 다른 화면을 띄우거나 거두는 중이면 UIKit이 새로 띄우기를 거절하므로 잠시 뒤 다시 본다.
+        void show_failure_alert()
+        {
+            if (failure_alert_.empty() || stopped_ || visible_ == false || controller_ == nil)
+                return;
+            UIViewController* presenter { controller_ };
+            while (presenter.presentedViewController != nil)
+                presenter = presenter.presentedViewController;
+            bool moving { false };
+            for (UIViewController* at { presenter }; at != nil; at = at.presentingViewController)
+                moving = moving || at.isBeingPresented || at.isBeingDismissed;
+            if (moving)
+            {
+                const std::shared_ptr<wake_state> state { wake_ };
+                dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 500 * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{
+                  if (state->target != nullptr)
+                      state->target->show_failure_alert();
+                });
+                return;
+            }
+            NSString* const title { [[NSBundle mainBundle] objectForInfoDictionaryKey:@"CFBundleDisplayName"] };
+            NSString* const message { macos::make_ns_string(failure_alert_) };
+            UIAlertController* const alert { [UIAlertController alertControllerWithTitle:title ?: @"luil error"
+                                                                                message:message ?: @"An error occurred, but its description could not be read."
+                                                                         preferredStyle:UIAlertControllerStyleAlert] };
+            [alert addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
+            [presenter presentViewController:alert animated:YES completion:nil];
+            failure_alert_.clear();
+        }
+
         // 그릴 것과 다음에 깰 시각을 정리한다. 이벤트·깨우기·시계가 모두 여기로 온다.
         void pump()
         {
@@ -1574,17 +1693,13 @@ namespace luil::ios {
                     open_edit_menu();
                 }
             }
-            if (host_->faulted() && fault_reported_ == false)
-            {
-                // iOS 앱은 스스로 끝나지 않는다. 남기고 그리기를 멈춘다.
-                fault_reported_ = true;
-                log_error(u8"The logic or input thread stopped on an exception.");
-            }
+            queue_worker_failure();
             const auto time { now() };
             if (update_deadline_.has_value() && time >= *update_deadline_)
                 dirty_ = true;
             // 뒤에 있는 동안은 그리지 않는다. GPU를 쓸 수 없고 보이지도 않는다. 접근성 계층은 그래도 맞춘다.
-            if (visible_ == false || renderer_ == nullptr)
+            // 치명적인 실패 뒤에도 그리지 않는다. 시계도 걸지 않아 caret 깜빡임 같은 예고가 마지막 화면을 다시 그리지 않는다.
+            if (visible_ == false || renderer_ == nullptr || drawing_ended_)
             {
                 update_deadline_.reset();
                 if (dirty_)
@@ -1663,23 +1778,53 @@ namespace luil::ios {
         // 찍기·녹화는 실패해도 알리기만 한다 (Win32와 같다).
         void execute_capture(const capture_request& request)
         {
-            if (host_ == nullptr || (request.surface.empty() == false && find_overlay(request.surface) == nullptr))
+            std::u8string error {};
+            try
             {
-                log_error(u8"The capture target surface is gone.");
-                return;
+                if (host_ == nullptr || (request.surface.empty() == false && find_overlay(request.surface) == nullptr))
+                    error = u8"The capture target surface is gone.";
+                else
+                {
+                    prepared_frame prepared {};
+                    prepare(prepared, false);
+                    if (macos::write_capture(prepared.state, request.path, error))
+                        return;
+                }
             }
-            prepared_frame prepared {};
-            prepare(prepared, false);
-            if (std::u8string error {}; macos::write_capture(prepared.state, request.path, error) == false)
-                log_error(error);
+            catch (...)
+            {
+                // 앱의 요소가 그리다 던졌다. 여기서 거두지 않으면 어느 요청이 실패했는지 잃는다.
+                error = u8"The capture threw an exception.";
+            }
+            queue_failure(macos::make_runtime_failure(runtime_failure_kind::capture_failed, std::move(error), request.surface, request.path));
         }
 
         void execute_record(const record_request& request)
         {
+            std::u8string path { request.path };
             std::u8string error {};
-            const bool done { request.command == record_command::start ? recorder_.start(request.path, error) : recorder_.stop(error) };
+            bool done { false };
+            try
+            {
+                if (request.command == record_command::start)
+                {
+                    done = recorder_.start(request.path, error);
+                    if (done)
+                        recording_path_ = request.path;
+                }
+                else
+                {
+                    // 멈추는 요청에는 경로가 없다. 저장하지 못한 파일을 앱이 알게 시작할 때의 경로를 싣는다.
+                    path = std::exchange(recording_path_, std::u8string {});
+                    done = recorder_.stop(error);
+                }
+            }
+            catch (...)
+            {
+                error = u8"The recording threw an exception.";
+            }
             if (done == false)
-                log_error(error);
+                queue_failure(macos::make_runtime_failure(runtime_failure_kind::capture_failed, std::move(error), request.surface, std::move(path)));
             dirty_ = true;
         }
 
@@ -2742,14 +2887,14 @@ namespace luil::ios {
 
             std::u8string error {};
             const bool drawn { renderer_->render(state, error) };
-            if (drawn == false || error.empty() == false)
+            // 그리는 도중이다. 앱에 알리는 일은 다음 차례가 한다. 렌더러는 놓지 않는다. 놓으면 마지막 화면을 든 layer가 사라진다.
+            if (drawn == false)
+                surface_render_failed(error);
+            else if (error.empty() == false)
                 log_error(error);
             report_renderer();
             if (drawn && recorder_.recording())
                 recorder_.collect(state);
-            // GPU를 요구한 모드는 물러서지 않는다. 그릴 길이 없으므로 렌더러를 놓는다 (앱은 끝나지 않는다).
-            if (drawn == false && renderer_mode_requires_gpu(config_.renderer))
-                renderer_.reset();
             dirty_ = false;
 
             // 시간이 흘러야 바뀌는 그림(애니메이션·tooltip 지연·caret 깜빡임)의 다음 시각이다.
@@ -2817,6 +2962,8 @@ namespace luil::ios {
         ui_element_id last_webview_focus_ {};
         std::unique_ptr<accessibility_bridge> accessibility_ {};
         macos::frame_recorder recorder_ {};
+        // 녹화를 시작한 파일 경로다. 멈추다 실패하면 앱에 알린다.
+        std::u8string recording_path_ {};
         registry_font_resolver font_resolver_ {};
         system_appearance system_ {};
         system_appearance_observer appearance_observer_ {};
@@ -2840,7 +2987,12 @@ namespace luil::ios {
         bool dirty_ { true };
         bool visible_ { false };
         bool stopped_ { false };
-        bool fault_reported_ { false };
+        // 쌓인 실행 중 실패와 그것을 낼 시계, 아직 띄우지 못한 알림의 글이다 (`queue_failure`).
+        macos::runtime_failure_queue failures_ {};
+        NSTimer* failure_timer_ { nil };
+        std::u8string failure_alert_ {};
+        // 치명적인 실패가 났다. 마지막 화면을 남기고 더 그리지 않는다.
+        bool drawing_ended_ { false };
         // 이번에 뒤에 머문 동안 배경 작업 시간의 만료를 앱에 알렸는가다 (`on_background_expired`).
         bool background_expired_ { false };
         bool warned_windows_ { false };
