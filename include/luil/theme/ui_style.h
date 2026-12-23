@@ -6,10 +6,6 @@
 
 #include <optional>
 
-#if defined(__APPLE__)
-    #include <TargetConditionals.h>
-#endif
-
 namespace luil {
     // 여러 줄 글의 줄 나눔 정책이다 (`text::line_break_policy`). 같은 형을 두 이름공간에서 쓸 수 있다.
     using line_break_policy = text::line_break_policy;
@@ -52,8 +48,13 @@ namespace luil {
     {
 #if defined(__ANDROID__)
         return control_platform::android;
-#elif defined(__APPLE__) && TARGET_OS_IPHONE
+#elif defined(__APPLE__)
+        // core는 플랫폼 SDK의 헤더를 들이지 않으므로 컴파일러에게 대상 OS를 묻는다.
+    #if __is_target_os(ios)
         return control_platform::ios;
+    #else
+        return control_platform::desktop;
+    #endif
 #else
         return control_platform::desktop;
 #endif
