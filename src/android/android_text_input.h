@@ -36,10 +36,19 @@ namespace luil::android {
         [[nodiscard]] bool operator==(const ime_state&) const = default;
     };
 
+    // GameTextInput의 상태 버퍼다. GameActivity는 `GameTextInput_init`에 크기를 주지 않아 65,536바이트다.
+    inline constexpr std::size_t ime_buffer_bytes { 65536 };
+    // IME와 주고받는 글의 상한이다 (modified UTF-8 byte, 끝의 NUL은 세지 않는다).
+    //  - 버퍼에서 끝의 NUL과 여유를 뺀 값이다. 버퍼에 다 들지 못해 잘린 상태는 길이가 버퍼 끝에 붙어 온다.
+    //    여유가 있어야 온전한 글과 그것을 길이만 보고 가를 수 있다.
+    inline constexpr std::size_t ime_text_limit { ime_buffer_bytes - 16 };
+
     // Java가 쓰는 modified UTF-8과 표준 UTF-8을 오간다.
     // BMP 밖 글자는 modified UTF-8에서 surrogate 쌍(3바이트씩)으로, U+0000은 `C0 80`으로 온다.
     [[nodiscard]] std::u8string utf8_from_modified_utf8(std::string_view text);
     [[nodiscard]] std::string modified_utf8_from_utf8(std::u8string_view text);
+    // `modified_utf8_from_utf8`이 낼 byte 수다.
+    [[nodiscard]] std::size_t modified_utf8_size(std::u8string_view text) noexcept;
     // UTF-16 코드 단위 index와 UTF-8 byte offset을 오간다. 범위 밖은 끝으로 자른다.
     // surrogate 쌍 가운데를 가리키는 index는 글자 시작으로 돌린다.
     [[nodiscard]] std::size_t utf8_offset_from_utf16(std::u8string_view text, std::int32_t index) noexcept;
@@ -51,6 +60,8 @@ namespace luil::android {
     // 상태가 오면 조합 중이면 `post_composition`(화면에만), 조합이 없으면 `post_edit`의
     // `replace_all` 하나로 확정한다. 앱이 글을 바꾸면(하드웨어 키, 붙여넣기) 다음
     // `synchronize`가 IME에 다시 넘긴다.
+    //  - 글이 `ime_text_limit`을 넘는 칸은 IME에 넘기지 않고 그 칸의 IME 편집을 받지 않는다. 키보드를 내리고 IME의
+    //    상태를 비운다. 글이 상한 안으로 돌아오면 다시 넘긴다.
     //  - GameActivity를 모른다. 상태를 넘기고 키보드를 띄우는 일은 `platform`이 한다.
     //  - UI thread에서만 쓴다. GameTextInput의 상태도 그 thread에서 읽는다.
     class ime_session
@@ -67,6 +78,9 @@ namespace luil::android {
             std::function<void()> submit {};
             // 설정이 바뀌면 키보드가 떠 있는 중에도 적용하고 연결을 다시 세운다.
             std::function<void(const text_input_options&)> configure {};
+            // 이 칸은 상한(`ime_text_limit`) 때문에 IME 입력을 받지 못한다. 상한을 넘는 칸에 초점이 섰거나 칸의 글이
+            // 상한을 넘게 됐을 때, 그리고 상한을 넘기는 IME 입력을 버렸을 때 부른다. 읽기 전용 칸은 알리지 않는다.
+            std::function<void(text_input_target)> over_limit {};
         };
 
         // 초점을 옮기기 전에 이전 칸의 확정 편집이 처리되기를 기다리는 한도다. 넘으면 그대로 옮긴다.
@@ -90,6 +104,9 @@ namespace luil::android {
         }
         // IME가 고친 상태다.
         void accept(const ime_state& state);
+        // IME의 상태가 상한을 넘었다. 그 상태는 버려질 만큼 잘렸을 수 있어 읽지 않는다. 조합 중이었으면 마지막으로
+        // 받은 조합 글을 확정하고, IME를 상한 안의 마지막 글로 되돌린다.
+        void reject_oversized();
         // 창이 사라진다. 조합 중이면 확정하고 키보드를 내린다.
         void detach();
         // 시스템이 알린 키보드 표시 여부다. 사용자가 키보드를 내렸을 수 있다.
@@ -114,6 +131,7 @@ namespace luil::android {
         // 조합을 지금 글로 확정하고 조합 표시를 거둔다.
         void finish_composition();
         void send(const text_input_document& document);
+        void report_over_limit();
         void post_document(const text_input_document& document);
 
         text_input_host* host_;
@@ -139,6 +157,9 @@ namespace luil::android {
         bool multiline_ { false };
         // 키보드를 마지막으로 세울 때의 그 값이다 (`configure`를 다시 부를 계기).
         bool configured_multiline_ { false };
+        // 초점 칸의 글이 상한을 넘어 IME에 넘기지 않은 상태인가, 그리고 그것을 알렸는가다.
+        bool over_limit_ { false };
+        bool over_limit_reported_ { false };
         std::optional<text_input_options> options_ {};
     };
 }

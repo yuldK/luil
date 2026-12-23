@@ -134,6 +134,23 @@ namespace luil::android {
         return output;
     }
 
+    std::size_t modified_utf8_size(const std::u8string_view text) noexcept
+    {
+        std::size_t size { 0 };
+        for (std::size_t index { 0 }; index < text.size();)
+        {
+            const auto lead { static_cast<unsigned char>(text[index]) };
+            const std::size_t length { std::min(sequence_length(lead), text.size() - index) };
+            // U+0000은 2바이트, BMP 밖 글자는 surrogate 쌍이라 6바이트다.
+            if (lead == 0u)
+                size += 2;
+            else
+                size += length == 4 ? 6 : length;
+            index += length;
+        }
+        return size;
+    }
+
     std::size_t utf8_offset_from_utf16(const std::u8string_view text, const std::int32_t index) noexcept
     {
         if (index <= 0)
@@ -237,6 +254,8 @@ namespace luil::android {
             // 초점이 옮겨 간다. 조합 중이었으면 옛 칸에 확정한다.
             target_ = target;
             pending_sequence_ = 0;
+            over_limit_ = false;
+            over_limit_reported_ = false;
             if (target_.has_value())
             {
                 host_->retain_ime_target();
@@ -300,6 +319,14 @@ namespace luil::android {
             return;
         if (target_.has_value() == false)
             return;
+        // 상한을 넘는 칸의 IME 상태는 그 칸의 글이 아니다. 받아 덮으면 글이 사라진다.
+        if (over_limit_)
+            return;
+        if (modified_utf8_size(original.text) > ime_text_limit)
+        {
+            reject_oversized();
+            return;
+        }
         // 여러 줄 칸은 IME가 넣은 줄 바꿈이 곧 글이다 (안드로이드의 여러 줄 EditText와 같다).
         if (multiline_)
         {
@@ -318,6 +345,17 @@ namespace luil::android {
             if (platform_.submit)
                 platform_.submit();
         }
+    }
+
+    void ime_session::reject_oversized()
+    {
+        if (focus_ticket_ != 0 || target_.has_value() == false || target_ != host_->focused_text_target())
+            return;
+        if (over_limit_ || host_->committed_document().read_only)
+            return;
+        finish_composition();
+        report_over_limit();
+        send(document_);
     }
 
     void ime_session::accept_clean(const ime_state& state)
@@ -406,7 +444,7 @@ namespace luil::android {
 
     void ime_session::update_keyboard(const bool requested)
     {
-        const bool show { requested && host_->committed_document().read_only == false };
+        const bool show { requested && over_limit_ == false && host_->committed_document().read_only == false };
         if (show == keyboard_shown_ && (show == false || secret_ == keyboard_secret_))
             return;
         keyboard_shown_ = show;
@@ -462,10 +500,34 @@ namespace luil::android {
         host_->post_edit(std::move(edit));
     }
 
+    void ime_session::report_over_limit()
+    {
+        if (platform_.over_limit && target_.has_value())
+            platform_.over_limit(*target_);
+    }
+
     void ime_session::send(const text_input_document& document)
     {
         if (platform_.set_state == nullptr)
             return;
+        if (modified_utf8_size(document.text) > ime_text_limit)
+        {
+            if (over_limit_ == false)
+            {
+                over_limit_ = true;
+                // 앞 칸의 글이나 이 칸의 옛 글을 IME에 남기지 않는다.
+                platform_.set_state({});
+                update_keyboard(false);
+            }
+            if (over_limit_reported_ == false && document.read_only == false)
+            {
+                over_limit_reported_ = true;
+                report_over_limit();
+            }
+            return;
+        }
+        over_limit_ = false;
+        over_limit_reported_ = false;
         ime_state state {};
         state.text = document.text;
         state.selection = { utf16_offset_from_utf8(document.text, document.anchor), utf16_offset_from_utf8(document.text, document.caret) };

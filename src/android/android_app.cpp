@@ -743,6 +743,7 @@ namespace luil::android {
                             },
                         .submit = [this] { submit_text(); },
                         .configure = [this](const text_input_options&) { configure_keyboard(committed_document().secret); },
+                        .over_limit = [this](const text_input_target target) { report_text_input_limit(target); },
                     });
                 glue_text_input_handler.store(app_->activity->callbacks->onTextInputEvent);
                 text_input_wake_fd.store(wake_fd_);
@@ -1869,8 +1870,24 @@ namespace luil::android {
                 ime_->synchronize();
             }
 
+            // IME 입력을 받지 못하는 칸을 로그에 남기고 앱에 알린다.
+            void report_text_input_limit(const text_input_target target)
+            {
+                __android_log_print(ANDROID_LOG_WARN, log_tag, "the text field is over the %zu byte limit of the keyboard connection; keyboard input is not applied", ime_text_limit);
+                if (environment_.delegate == nullptr)
+                    return;
+                if (app_message message { environment_.delegate->make_text_input_limit_message(target) }; message.empty() == false)
+                    host_->post_app_message(std::move(message));
+            }
+
             void accept_ime_state(const GameTextInputState& state)
             {
+                // 상한을 넘는 길이는 버퍼에 다 담기지 못한 상태일 수 있다. 그 길이만큼 읽지 않는다.
+                if (state.text_length > static_cast<std::int32_t>(ime_text_limit))
+                {
+                    ime_->reject_oversized();
+                    return;
+                }
                 ime_state value {};
                 // Java의 글은 modified UTF-8로 온다.
                 value.text = utf8_from_modified_utf8(std::string_view { state.text_UTF8, static_cast<std::size_t>(std::max(0, state.text_length)) });
