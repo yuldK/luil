@@ -72,6 +72,10 @@ namespace luil {
     void time_picker_element::arrange(const arrange_context& context)
     {
         set_bounds(context.slot);
+        // 비활성은 저절로 번지지 않아 조립한 부품에 전한다. 칸 안의 스핀 단추는 칸이 자기 배치에서 잇는다.
+        row_->set_parent_enabled(enabled());
+        for (const auto& part : row_->children())
+            part->set_parent_enabled(enabled());
         row_->arrange(context);
     }
 
