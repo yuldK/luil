@@ -3639,6 +3639,22 @@ namespace luil {
             if (clipboard_letter || clipboard_insert || clipboard_cut)
                 return std::nullopt;
         }
+        // Alt를 든 이동 키는 앱 단축키다 (Alt+← "뒤로"). Alt가 낱말 이동을 맡는 자리(macOS의 Option)만 칸의 caret 이동이다.
+        if (event.alt && word_navigation == false)
+            switch (event.key)
+            {
+            case key_code::arrow_left:
+            case key_code::arrow_right:
+            case key_code::arrow_up:
+            case key_code::arrow_down:
+            case key_code::home:
+            case key_code::end:
+            case key_code::page_up:
+            case key_code::page_down:
+                return std::nullopt;
+            default:
+                break;
+            }
         // 암호 칸의 낱말 이동은 칸 끝으로 간다. 낱말 경계가 공백 자리를 알린다.
         const bool whole_line { word_navigation && value.secret };
 

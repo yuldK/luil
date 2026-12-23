@@ -718,3 +718,34 @@ TEST_CASE("A text box does not treat a letter typed with Ctrl and Alt as an edit
             }
     }
 }
+
+// Alt+← 같은 조합은 앱의 "뒤로"다. 칸이 caret 이동으로 삼키면 칸에 초점이 있는 동안 그 단축키가 죽는다.
+TEST_CASE("A text box lets navigation keys held with Alt reach the shortcuts around it", "[ui][interaction][keys]")
+{
+    int list_calls { 0 };
+    recording_policy policy {};
+    luil::interaction_controller controller { &policy };
+    controller.set_tree(clipboard_box_tree(false, false, false, &list_calls));
+    focus_text_box(controller);
+    int expected { 0 };
+    constexpr luil::key_code navigation[] {
+        luil::key_code::arrow_left,
+        luil::key_code::arrow_right,
+        luil::key_code::arrow_up,
+        luil::key_code::arrow_down,
+        luil::key_code::home,
+        luil::key_code::end,
+        luil::key_code::page_up,
+        luil::key_code::page_down,
+    };
+    for (const luil::key_code code : navigation)
+        for (const bool shift : { false, true })
+        {
+            const luil::key_pressed_event chord { .key = code, .shift = shift, .alt = true, .time = at(10) };
+            const std::vector<luil::input_action> actions { controller.process(chord) };
+            ++expected;
+            REQUIRE(intent_at(actions, 0) != nullptr);
+            REQUIRE(intent_at(actions, 0)->by == u8"policy");
+            REQUIRE(policy.keys == expected);
+        }
+}
