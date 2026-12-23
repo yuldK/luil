@@ -211,6 +211,75 @@ TEST_CASE("A server without addresses asks for them and uses its host name meanw
     CHECK(servers[0].server() == u8"backup.local:4445");
 }
 
+TEST_CASE("Responses are gathered without duplicates, queries and TXT records", "[net][dns]")
+{
+    std::vector<luil::net::dns_record> records {};
+    // 응답 비트가 없는 패킷(누군가의 질의)과 깨진 패킷은 버린다.
+    dns_test::packet question { 1, 0x0000 };
+    question.ptr("_smb._tcp.local", "Fake._smb._tcp.local");
+    luil::net::add_dns_response(question.finish(), "wlan0", records);
+    const std::vector<std::uint8_t> broken { 0, 1, 0x84, 0, 0, 0, 0, 5 };
+    luil::net::add_dns_response(broken, "wlan0", records);
+    CHECK(records.empty());
+
+    // PTR·SRV·A·AAAA만 남는다. 같은 답이 또 와도 늘지 않는다.
+    luil::net::add_dns_response(dns_test::nas_response(), "wlan0", records);
+    REQUIRE(records.size() == 4u);
+    CHECK(records[0].scope == "wlan0");
+    luil::net::add_dns_response(dns_test::nas_response(), "wlan0", records);
+    CHECK(records.size() == 4u);
+    // 받은 인터페이스가 다르면 다른 레코드다 (링크 로컬 주소가 그 인터페이스의 것이다).
+    luil::net::add_dns_response(dns_test::nas_response(), "eth0", records);
+    CHECK(records.size() == 8u);
+}
+
+TEST_CASE("A flood of answers stops at the record limit", "[net][dns]")
+{
+    std::vector<luil::net::dns_record> records {};
+    for (std::size_t round { 0 }; round * 200 <= luil::net::dns_record_limit + 200; ++round)
+    {
+        dns_test::packet response {};
+        for (std::size_t index { 0 }; index < 200; ++index)
+            response.a("junk.local", { 10, static_cast<std::uint8_t>(round), 0, static_cast<std::uint8_t>(index) });
+        luil::net::add_dns_response(response.finish(), "", records);
+    }
+    CHECK(records.size() == luil::net::dns_record_limit);
+    luil::net::add_dns_response(dns_test::nas_response(), "", records);
+    CHECK(records.size() == luil::net::dns_record_limit);
+}
+
+TEST_CASE("Servers, addresses and follow-up questions are bounded", "[net][dns][smb]")
+{
+    const auto instance = [](const std::size_t index) { return "Server " + std::to_string(index) + "._smb._tcp.local"; };
+
+    // SRV가 없는 인스턴스가 앞에 많아도 SRV를 준 서버의 자리를 차지하지 않는다.
+    dns_test::packet servers_packet {};
+    for (std::size_t index { 0 }; index < luil::net::smb_server_limit; ++index)
+        servers_packet.ptr("_smb._tcp.local", "Silent " + std::to_string(index) + "._smb._tcp.local");
+    for (std::size_t index { 0 }; index < luil::net::smb_server_limit + 10; ++index)
+    {
+        servers_packet.ptr("_smb._tcp.local", instance(index));
+        servers_packet.srv(instance(index), 445, "nas.local");
+    }
+    for (std::uint8_t index { 0 }; index < 40; ++index)
+        servers_packet.a("nas.local", { 10, 0, 0, index });
+    const std::vector<luil::net::dns_record> records { parse(servers_packet.finish())->records };
+    const std::vector<luil::net::smb_server_found> servers { luil::net::collect_smb_servers(records) };
+    REQUIRE(servers.size() == luil::net::smb_server_limit);
+    CHECK(servers.front().addresses.size() == luil::net::smb_address_limit);
+
+    // 빠진 것이 아무리 많아도 둘째 질의는 패킷 하나에 든다.
+    dns_test::packet silent {};
+    for (std::size_t index { 0 }; index < 1000; ++index)
+        silent.ptr("_smb._tcp.local", instance(index));
+    const std::vector<luil::net::dns_question> missing { luil::net::missing_smb_questions(parse(silent.finish())->records) };
+    CHECK(missing.size() > 100u);
+    CHECK(missing.size() < 1000u);
+    const std::vector<std::uint8_t> query { luil::net::make_dns_query(1, missing) };
+    CHECK(query.empty() == false);
+    CHECK(query.size() <= luil::net::dns_packet_limit);
+}
+
 TEST_CASE("Names from the network reach the app as valid UTF-8 without control characters", "[net][dns][smb]")
 {
     using namespace std::string_view_literals;

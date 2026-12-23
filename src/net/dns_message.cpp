@@ -219,6 +219,23 @@ namespace luil::net {
         {
             return record.type == type && same_dns_name(record.name, name);
         }
+
+        // TTL과 TXT를 빼고 같은 것을 말하는 레코드인가다.
+        [[nodiscard]] bool same_record(const dns_record& left, const dns_record& right) noexcept
+        {
+            return left.type == right.type && left.priority == right.priority && left.weight == right.weight && left.port == right.port
+                && left.address_size == right.address_size && left.address == right.address && left.scope == right.scope
+                && same_dns_name(left.name, right.name) && same_dns_name(left.target, right.target);
+        }
+
+        // 질의에서 질문 하나가 차지하는 바이트다 (이름, 종류, 클래스).
+        [[nodiscard]] std::size_t question_size(const dns_name& name) noexcept
+        {
+            std::size_t size { 1 + 4 };
+            for (const std::string& label : name)
+                size += label.size() + 1;
+            return size;
+        }
     }
 
     dns_name make_dns_name(const std::string_view dotted)
@@ -366,6 +383,25 @@ namespace luil::net {
         return result;
     }
 
+    void add_dns_response(const std::span<const std::uint8_t> packet, const std::string_view scope, std::vector<dns_record>& records)
+    {
+        if (records.size() >= dns_record_limit)
+            return;
+        std::optional<dns_message> message { parse_dns_message(packet) };
+        if (message.has_value() == false || message->response() == false)
+            return;
+        for (dns_record& record : message->records)
+        {
+            if (records.size() >= dns_record_limit)
+                return;
+            if (record.type == dns_type_txt)
+                continue;
+            record.scope = scope;
+            if (std::ranges::none_of(records, [&record](const dns_record& seen) { return same_record(seen, record); }))
+                records.push_back(std::move(record));
+        }
+    }
+
     std::vector<smb_server_found> collect_smb_servers(const std::span<const dns_record> records)
     {
         std::vector<smb_server_found> servers {};
@@ -375,6 +411,9 @@ namespace luil::net {
                 instances.push_back(record.target);
         for (const dns_name& instance : instances)
         {
+            // SRV가 없는 인스턴스는 상한에 세지 않는다. PTR만 쏟아내는 응답자가 다른 서버의 자리를 차지하지 않는다.
+            if (servers.size() >= smb_server_limit)
+                break;
             const auto service { std::ranges::find_if(records, [&instance](const dns_record& record) { return is_type(record, dns_type_srv, instance); }) };
             if (service == records.end() || instance.empty())
                 continue;
@@ -388,6 +427,8 @@ namespace luil::net {
             for (const std::uint16_t type : { dns_type_a, dns_type_aaaa })
                 for (const dns_record& record : records)
                 {
+                    if (server.addresses.size() >= smb_address_limit)
+                        break;
                     if (is_type(record, type, service->target) == false)
                         continue;
                     const std::string text { dns_address_text(record) };
@@ -407,6 +448,15 @@ namespace luil::net {
         const auto asked = [&questions](const dns_name& name, const std::uint16_t type) {
             return std::ranges::any_of(questions, [&](const dns_question& question) { return question.type == type && same_dns_name(question.name, name); });
         };
+        // 질의가 패킷 하나에 드는 만큼만 묻는다. 머리부터 센다.
+        std::size_t query_size { header_size };
+        const auto fits = [&query_size](const dns_name& name, const std::size_t count) {
+            const std::size_t size { question_size(name) * count };
+            if (query_size + size > dns_packet_limit)
+                return false;
+            query_size += size;
+            return true;
+        };
         for (const dns_record& pointer : records)
         {
             if (is_type(pointer, dns_type_ptr, smb_service_name()) == false)
@@ -414,13 +464,13 @@ namespace luil::net {
             const auto service { std::ranges::find_if(records, [&pointer](const dns_record& record) { return is_type(record, dns_type_srv, pointer.target); }) };
             if (service == records.end())
             {
-                if (asked(pointer.target, dns_type_srv) == false)
+                if (asked(pointer.target, dns_type_srv) == false && fits(pointer.target, 1))
                     questions.push_back({ pointer.target, dns_type_srv });
                 continue;
             }
             const auto address_of = [&service](const dns_record& record) { return (record.type == dns_type_a || record.type == dns_type_aaaa) && same_dns_name(record.name, service->target); };
             const bool addressed { std::ranges::any_of(records, address_of) };
-            if (addressed == false && asked(service->target, dns_type_a) == false)
+            if (addressed == false && asked(service->target, dns_type_a) == false && fits(service->target, 2))
             {
                 questions.push_back({ service->target, dns_type_a });
                 questions.push_back({ service->target, dns_type_aaaa });
