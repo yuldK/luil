@@ -3,7 +3,6 @@
 #include "luil/app/app_host.h"
 #include "luil/theme/appearance.h"
 #include "luil/ui/app_message.h"
-#include "luil/ui/label_element.h"
 #include "luil/ui/menu_bar_element.h"
 
 #include <memory>
@@ -31,7 +30,7 @@ namespace demo {
         std::u8string key {};
     };
 
-    // 셸이 실행할 명령의 키다. 나머지 명령은 마지막 명령 label만 바꾼다.
+    // 셸이 실행할 명령의 키다. 나머지 명령은 마지막 명령 글만 바꾼다.
     inline constexpr std::u8string_view shell_menu_sidebar { u8"view.sidebar" };
     inline constexpr std::u8string_view shell_menu_theme_light { u8"theme.light" };
     inline constexpr std::u8string_view shell_menu_theme_system { u8"theme.system" };
@@ -46,7 +45,7 @@ namespace demo {
 
     // 창 위의 "파일(F)·편집(E)·보기(V)" 막대다 (docs/menu-bar-design.md의 확인 절).
     //  - 열림·선 자리·하위 메뉴는 이 상태가 든다. 막대와 popup은 frame마다 이 상태로 새로 짓는다.
-    //  - 막대 오른쪽 label 둘이 상태("파일 · 키보드")와 마지막 명령을 그려 UIA가 이름으로 되읽는다.
+    //  - 상태("파일 · 키보드")와 마지막 명령의 글은 검사기 페이지가 label로 그려 UIA가 이름으로 되읽는다 (inspector_page).
     //  - 고른 명령 중 셸의 것(사이드바, 테마, 페이지 전환)은 `take_command`로 넘긴다. 이 상태는 셸을 모른다.
     class shell_menu
     {
@@ -67,9 +66,6 @@ namespace demo {
         [[nodiscard]] std::u8string state_text() const;
         // "마지막 메뉴 명령: 새로 만들기"다. 고른 적이 없으면 "없음"이다.
         [[nodiscard]] std::u8string last_command_text() const;
-        // 막대 오른쪽의 label 둘이다 (owner `shell-menu-state`·`shell-menu-last`).
-        [[nodiscard]] std::unique_ptr<luil::label_element> make_state_label() const;
-        [[nodiscard]] std::unique_ptr<luil::label_element> make_last_label() const;
 
         // 열린 메뉴와 하위 메뉴다. `bar`는 이번 frame에 배치한 막대이고 `limit`은 주 창 client(물리 픽셀)다.
         //  - 보기 메뉴의 체크와 라디오는 셸 상태(`sidebar_visible`, `theme`, `page_transition`)를 그대로 그린다.

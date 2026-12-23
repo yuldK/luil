@@ -2,8 +2,6 @@
 
 #include "luil/ui/commands.h"
 
-#include "demo/common.h"
-
 #include "luil/app/menu_popup.h"
 #include "luil/ui/menu_element.h"
 
@@ -201,16 +199,6 @@ namespace demo {
     std::u8string shell_menu::last_command_text() const
     {
         return u8"마지막 메뉴 명령: " + (last_command_.empty() ? std::u8string { u8"없음" } : std::u8string { label_of(last_command_) });
-    }
-
-    std::unique_ptr<luil::label_element> shell_menu::make_state_label() const
-    {
-        return make_label({ kind_text, u8"shell-menu-state" }, state_text(), 11.0f, luil::label_color_role::dim);
-    }
-
-    std::unique_ptr<luil::label_element> shell_menu::make_last_label() const
-    {
-        return make_label({ kind_text, u8"shell-menu-last" }, last_command_text(), 11.0f, luil::label_color_role::dim);
     }
 
     std::vector<luil::ui_popup> shell_menu::make_popups(
