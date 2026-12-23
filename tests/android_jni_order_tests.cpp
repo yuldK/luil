@@ -69,6 +69,10 @@ namespace {
         jboolean performed { JNI_TRUE };
         // 클립 항목의 `getText`가 null이다 (글 없는 URI 항목).
         bool clip_text_missing { false };
+        // `CharSequence.length`의 답이다. 읽는 글 "hello"의 길이다.
+        jint text_length { 5 };
+        // 글을 네이티브로 옮긴 수다 (`GetStringUTFChars`).
+        int texts_copied { 0 };
         // `ContentResolver.getType`의 답이다.
         const char* mime { "image/png" };
         // `InputStream.read`를 부른 수다. 첫 번은 네 바이트, 그 뒤는 끝(-1)이다.
@@ -267,6 +271,7 @@ namespace {
     {
         if (step())
             return nullptr;
+        ++current->texts_copied;
         if (reinterpret_cast<const int*>(text) == &tag_marker)
             return current->posted[current->posted_index].first;
         return reinterpret_cast<const int*>(text) == &mime_text_marker ? current->mime : "hello";
@@ -435,6 +440,8 @@ namespace {
         }
         if (name == "getItemCount")
             return 1;
+        if (name == "length")
+            return current->text_length;
         if (name == "read")
             return ++current->reads == 1 ? 4 : -1;
         if (name == "getResponseCode")
@@ -983,12 +990,34 @@ TEST_CASE("Reading clipboard text leaves no pending exception when any JNI call 
 {
     const auto run = [](JNIEnv& env)
     {
-        return luil::android::read_text_from_clipboard(env, object()).has_value() ? 1 : 0;
+        return luil::android::read_text_from_clipboard(env, object(), luil::default_max_paste_units).has_value() ? 1 : 0;
     };
     const outcome success { run_once(run) };
     CHECK(success.answer == 1);
     CHECK(success.state.popped == 1);
     check_failure_points(run, success, 0);
+}
+
+TEST_CASE("Clipboard text over the limit is refused with its length before it is copied", "[android][clipboard_limit][jni_order]")
+{
+    const auto read = [](JNIEnv& env, const std::size_t max_units)
+    {
+        std::size_t rejected { 99 };
+        const bool has_text { luil::android::read_text_from_clipboard(env, object(), max_units, &rejected).has_value() };
+        return static_cast<int>(rejected) * 2 + (has_text ? 1 : 0);
+    };
+    // 상한과 같은 길이는 받는다.
+    const outcome exact { run_once([&read](JNIEnv& env) { return read(env, 5); }) };
+    CHECK(exact.answer == 1);
+    CHECK(exact.state.texts_copied == 1);
+
+    const auto refuse = [&read](JNIEnv& env) { return read(env, 4); };
+    const outcome over { run_once(refuse) };
+    CHECK(over.answer == 10);
+    CHECK(over.state.texts_copied == 0);
+    CHECK(over.state.popped == 1);
+    // 길이를 읽지 못하면 넘었다고도, 읽었다고도 하지 않는다.
+    check_failure_points(refuse, over, 0);
 }
 
 TEST_CASE("Reading a text URI item leaves no pending exception when any JNI call fails", "[android][jni_order]")
@@ -997,7 +1026,7 @@ TEST_CASE("Reading a text URI item leaves no pending exception when any JNI call
     {
         current->clip_text_missing = true;
         current->mime = "text/plain";
-        return luil::android::read_text_from_clipboard(env, object()).has_value() ? 1 : 0;
+        return luil::android::read_text_from_clipboard(env, object(), luil::default_max_paste_units).has_value() ? 1 : 0;
     };
     const outcome success { run_once(run) };
     CHECK(success.answer == 1);
@@ -1010,7 +1039,7 @@ TEST_CASE("An image URI item reads as no text and leaves no pending exception", 
     const auto run = [](JNIEnv& env)
     {
         current->clip_text_missing = true;
-        return luil::android::read_text_from_clipboard(env, object()).has_value() ? 1 : 0;
+        return luil::android::read_text_from_clipboard(env, object(), luil::default_max_paste_units).has_value() ? 1 : 0;
     };
     const outcome success { run_once(run) };
     CHECK(success.answer == 0);
@@ -1022,7 +1051,7 @@ TEST_CASE("Reading clipboard data leaves no pending exception when any JNI call 
 {
     const auto run = [](JNIEnv& env)
     {
-        const luil::clipboard_data data { luil::android::read_clipboard_data(env, object()) };
+        const luil::clipboard_data data { luil::android::read_clipboard_data(env, object(), luil::default_max_paste_units) };
         const bool has_image { data.image != nullptr && data.image->size() == 4 };
         return (data.text.empty() ? 0 : 1) + (data.html.empty() ? 0 : 2) + (has_image ? 4 : 0);
     };
@@ -1034,11 +1063,40 @@ TEST_CASE("Reading clipboard data leaves no pending exception when any JNI call 
     check_clean_failure_points(run, success);
 }
 
+TEST_CASE("Clipboard data over the limit answers its length without text or HTML", "[android][clipboard_limit][jni_order]")
+{
+    const auto run = [](JNIEnv& env)
+    {
+        const luil::clipboard_data data { luil::android::read_clipboard_data(env, object(), 4) };
+        CHECK(data.text.empty());
+        CHECK(data.html.empty());
+        const bool has_image { data.image != nullptr && data.image->size() == 4 };
+        return (data.text_too_large && data.text_units == 5 ? 1 : 0) + (has_image ? 2 : 0);
+    };
+    const outcome over { run_once(run) };
+    // 그림은 상한과 상관없이 온다. 네이티브로 옮긴 글은 그림의 형식 하나다.
+    CHECK(over.answer == 3);
+    CHECK(over.state.texts_copied == 1);
+    CHECK(over.state.popped == over.state.pushed);
+
+    const auto accept = [](JNIEnv& env)
+    {
+        const luil::clipboard_data data { luil::android::read_clipboard_data(env, object(), 5) };
+        return data.text.empty() == false && data.text_too_large == false && data.text_units == 0 ? 1 : 0;
+    };
+    CHECK(run_once(accept).answer == 1);
+    for (int point { 1 }; point <= over.state.calls; ++point)
+    {
+        INFO("failure point " << point);
+        check_clean(run_once(run, point), point);
+    }
+}
+
 TEST_CASE("A clipboard image stream is closed when its read buffer cannot be made", "[android][jni_order]")
 {
     const auto read = [](JNIEnv& env)
     {
-        return luil::android::read_clipboard_data(env, object()).image != nullptr ? 1 : 0;
+        return luil::android::read_clipboard_data(env, object(), luil::default_max_paste_units).image != nullptr ? 1 : 0;
     };
     const outcome success { run_once(read) };
     REQUIRE(success.answer == 1);

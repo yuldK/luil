@@ -4,6 +4,7 @@
 #include "android/java_vm.h"
 #include "luil/ui/clipboard_image.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -67,6 +68,21 @@ namespace luil::android {
             std::u8string result { utf8_from_modified_utf8(characters) };
             env.ReleaseStringUTFChars(string, characters);
             return result;
+        }
+
+        // `CharSequence`의 길이다 (UTF-16 코드 단위 수). 글을 옮기기 전에 상한을 보려고 따로 묻는다.
+        [[nodiscard]] std::optional<std::size_t> length_of(JNIEnv& env, const jobject sequence)
+        {
+            const jclass sequence_class { env.FindClass("java/lang/CharSequence") };
+            if (jni_failed(env) || sequence_class == nullptr)
+                return std::nullopt;
+            const jmethodID length { env.GetMethodID(sequence_class, "length", "()I") };
+            if (jni_failed(env) || length == nullptr)
+                return std::nullopt;
+            const jint units { env.CallIntMethod(sequence, length) };
+            if (jni_failed(env))
+                return std::nullopt;
+            return static_cast<std::size_t>(std::max<jint>(units, 0));
         }
 
         // `ClipData.Item`을 묻는 자리들이다.
@@ -267,8 +283,10 @@ namespace luil::android {
         return jni_failed(env) == false;
     }
 
-    std::optional<std::u8string> read_text_from_clipboard(JNIEnv& env, const jobject context)
+    std::optional<std::u8string> read_text_from_clipboard(JNIEnv& env, const jobject context, const std::size_t max_units, std::size_t* const rejected_units)
     {
+        if (rejected_units != nullptr)
+            *rejected_units = 0;
         const jni_local_frame frame { env };
         if (frame.pushed() == false)
             return std::nullopt;
@@ -309,12 +327,21 @@ namespace luil::android {
 
         // 글이 아닌 항목(글 URI·intent)도 글로 바꿔 준다.
         const jobject sequence { env.CallObjectMethod(item, methods->coerce_to_text, context) };
-        if (jni_failed(env))
+        if (jni_failed(env) || sequence == nullptr)
             return std::nullopt;
+        const std::optional<std::size_t> units { length_of(env, sequence) };
+        if (units.has_value() == false)
+            return std::nullopt;
+        if (*units > max_units)
+        {
+            if (rejected_units != nullptr)
+                *rejected_units = *units;
+            return std::nullopt;
+        }
         return string_of(env, sequence);
     }
 
-    clipboard_data read_clipboard_data(JNIEnv& env, const jobject context)
+    clipboard_data read_clipboard_data(JNIEnv& env, const jobject context, const std::size_t max_text_units)
     {
         clipboard_data data {};
         const jni_local_frame frame { env };
@@ -352,7 +379,15 @@ namespace luil::android {
             if (has_text == false)
             {
                 const jobject text { env.CallObjectMethod(item, methods->get_text) };
-                if (jni_failed(env) == false && text != nullptr)
+                const std::optional<std::size_t> units { jni_failed(env) == false && text != nullptr ? length_of(env, text) : std::nullopt };
+                if (units.has_value() && *units > max_text_units)
+                {
+                    // 이 글이 붙일 글이다. 넘었다고 다음 항목의 글로 대신하지 않고, 서식 조각도 읽지 않는다.
+                    has_text = true;
+                    data.text_too_large = true;
+                    data.text_units = *units;
+                }
+                else if (units.has_value())
                     if (std::optional<std::u8string> value { string_of(env, text) }; value.has_value())
                     {
                         data.text = std::move(*value);
