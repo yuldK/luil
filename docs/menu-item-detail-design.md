@@ -35,7 +35,7 @@ struct menu_config
 - **일부 켜짐.** `check`의 `mixed`는 `checked`보다 앞서 가운데 줄(대시)로 그리고, 접근 정보는 `checked`와 함께
   `mixed`를 싣는다(UIA `ToggleState_Indeterminate`). 다음 상태는 앱이 정한다. OS 트레이 메뉴는 macOS에서 섞임
   표시, Win32에서는 켬으로 보인다(Win32 메뉴에는 일부 상태가 없다).
-- **설명 줄.** 글 아래에 작은 글자로 한 줄 그린다. 그 항목의 줄이 `menu_description_height`(16, 글자 크기에 따라
+- **설명 줄.** 글 아래에 작은 글자로 한 줄 그린다. 그 항목의 줄이 스타일의 메뉴 줄(`menu_item_height`)에서 `menu_description_height`(16, 글자 크기에 따라
   `menu_row_height`처럼 큰다)만큼 높아지고, 높이(`height_for`)·배치·popup 크기가 모두 `menu_item_height_for`를 쓴다.
   글·표식·단축키·화살표는 위 줄에 그대로 선다. 꺼진 항목의 까닭이라 꺼진 색이 아니라 `secondary_foreground`로
   그린다(고대비에서는 창 글자색이다). 보조 기술에는 도움말(UIA HelpText)로 나가고 꺼진 항목에서도 읽힌다. 키보드가
