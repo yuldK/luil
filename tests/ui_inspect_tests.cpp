@@ -634,6 +634,10 @@ TEST_CASE("The palette swatches name every palette role with its own color in de
         role(u8"syntax_number", &luil::ui_color_palette::syntax_number),
         role(u8"syntax_type", &luil::ui_color_palette::syntax_type),
         role(u8"syntax_function", &luil::ui_color_palette::syntax_function),
+        role(u8"link_foreground", &luil::ui_color_palette::link_foreground),
+        role(u8"focus_ring", &luil::ui_color_palette::focus_ring),
+        role(u8"placeholder_foreground", &luil::ui_color_palette::placeholder_foreground),
+        role(u8"success_accent", &luil::ui_color_palette::success_accent),
     };
     // 역할 수를 구조체 크기로 잰다. 역할을 더하고 견본 표(와 이 표)를 잊으면 여기서 실패한다.
     STATIC_REQUIRE(sizeof(luil::ui_color_palette) % sizeof(luil::ui_color) == 0u);

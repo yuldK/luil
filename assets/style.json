@@ -11,7 +11,7 @@
         "controlBorder": "#ffffff8c",
         "groupBorder": "#ffffff40",
         "warningAccent": "#dcaa2d",
-        "errorAccent": "#e06c75",
+        "errorAccent": "#e8878f",
         "buttonHoverBackground": "#ffffff1a",
         "buttonHoverForeground": "#ffffff",
         "buttonPressedBackground": "#ffffff2d",
@@ -28,6 +28,8 @@
         "syntaxNumber": "#b5cea8",
         "syntaxType": "#4ec9b0",
         "syntaxFunction": "#dcdcaa",
+        "placeholderForeground": "#ffffffa6",
+        "successAccent": "#4cc38a",
         "caption": {
             "background": "#252526",
             "foreground": "#ffffff",
@@ -66,6 +68,8 @@
         "syntaxNumber": "#0a6b4a",
         "syntaxType": "#1d6c84",
         "syntaxFunction": "#6e5320",
+        "placeholderForeground": "#1f1f1fad",
+        "successAccent": "#17784a",
         "caption": {
             "background": "#f0f0f0",
             "foreground": "#1f1f1f",
@@ -85,7 +89,9 @@
         "dropTarget": 0.30,
         "dangerButton": 0.20,
         "dangerButtonHover": 0.32,
-        "dangerButtonPressed": 0.42
+        "dangerButtonPressed": 0.42,
+        "documentChange": 0.12,
+        "documentSearch": 0.35
     },
     "metrics": {
         "bodyFontSize": 12,

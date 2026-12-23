@@ -767,6 +767,10 @@ namespace luil {
             { u8"syntax_number", palette.syntax_number },
             { u8"syntax_type", palette.syntax_type },
             { u8"syntax_function", palette.syntax_function },
+            { u8"link_foreground", palette.link_foreground },
+            { u8"focus_ring", palette.focus_ring },
+            { u8"placeholder_foreground", palette.placeholder_foreground },
+            { u8"success_accent", palette.success_accent },
         };
     }
 }
