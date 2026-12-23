@@ -94,19 +94,26 @@ namespace luil {
         std::size_t max_bytes { std::size_t { 16 } * 1024 * 1024 };
         // 더 깊은 요소는 서식 없이 글만 읽는다. 깊이를 세는 데 메모리를 쓰지 않는다.
         std::size_t max_depth { 256 };
+        // 링크 주소 하나의 상한이다 (문자 참조를 풀고 앞뒤 공백을 뺀 바이트). 넘는 링크는 글만 남는다.
+        std::size_t max_link_bytes { std::size_t { 8 } * 1024 };
+        // 조각의 링크 구간들이 쥐는 주소 바이트의 합이다. 넘기는 구간은 글만 남는다.
+        //  - 구간마다 주소의 사본을 쥐므로, 이 합이 없으면 긴 주소의 링크를 잘게 끊은 작은 HTML이 그 곱만큼 메모리를 쓴다.
+        std::size_t max_total_link_bytes { std::size_t { 4 } * 1024 * 1024 };
     };
 
     // 글을 조각 HTML로 쓴다 (복사·저장, docs/rich-edit-exchange-design.md).
     //  - 문서 머리 없이 `white-space: pre-wrap`을 건 바깥 `<span>` 하나와 `<b>`·`<i>`·`<u>`·`<code>`·`<a href>`·`<br>`만 쓴다.
-    //  - 서식이 같은 조각마다 태그를 열고 닫는다. 바깥부터 `<a>`, `<code>`, `<b>`, `<i>`, `<u>` 차례라 늘 바르게 닫힌다.
+    //  - `<a>`는 링크마다, 서식 태그는 서식이 같은 조각마다 열고 닫는다. 바깥부터 `<a>`, `<code>`, `<b>`, `<i>`, `<u>`
+    //    차례라 늘 바르게 닫힌다.
     //  - 글의 `&`·`<`·`>`, 주소의 `&`·`<`·`>`·`"`를 이스케이프한다. 줄 바꿈은 `<br>`이다. 빈 글은 빈 HTML이다.
-    //  - `rich_text_from_html(rich_text_to_html(t, f))`는 `{ t, f }`다 (`f`가 `text_format`의 불변식을 지킬 때).
+    //  - `rich_text_from_html(rich_text_to_html(t, f))`는 `{ t, f }`다 (`f`가 `text_format`의 불변식을 지키고, 링크가
+    //    읽기가 받는 scheme이며 `rich_text_html_limits`의 한도 안일 때).
     [[nodiscard]] std::u8string rich_text_to_html(std::u8string_view text, const text::text_format& format);
 
     // HTML을 걸러 서식 있는 글로 읽는다 (붙여넣기·불러오기). 허용 밖의 요소는 버리거나 글만 남기고, 바깥 자원을 읽지 않는다.
     //  - 서식은 굵게·기울임·밑줄·코드와 `http:`·`https:`·`mailto:` 링크뿐이다. `style`의 굵기·기울임·밑줄·공백 규칙이 태그보다 앞선다.
     //  - 블록은 줄 바꿈, 표 칸 사이는 탭이다. 스크립트·스타일·문서 머리 같은 요소는 내용째, 그림·주석은 버린다.
-    //  - `max_bytes`를 넘거나 깨진 UTF-8이면 빈 조각이다.
+    //  - `max_bytes`를 넘거나 깨진 UTF-8이면 빈 조각이다. 링크 한도를 넘는 링크는 글만 남는다.
     [[nodiscard]] rich_text_fragment rich_text_from_html(std::u8string_view html, const rich_text_html_limits& limits = {});
 
     // 고른 구간의 글과 HTML을 한 클립에 넣는 요청이다 (`app_host::post_clipboard_request`). 고른 구간이 없으면 빈 요청이다.

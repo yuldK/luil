@@ -385,8 +385,9 @@ namespace luil {
         {
             std::u8string name {};
             text_mark marks { text_mark::none };
-            // 실효 링크다. 비면 링크가 아니다.
-            std::u8string link {};
+            // 실효 링크의 주소 번호다 (`html_reader::destinations_`의 자리 더하기 1). 0이면 링크가 아니다.
+            //  - 주소를 요소마다 옮겨 담지 않는다. 긴 주소의 링크 안에 요소가 많으면 작은 입력이 메모리를 다 쓴다.
+            std::size_t link { 0 };
             bool preserve { false };
             bool hidden { false };
             bool block { false };
@@ -430,7 +431,7 @@ namespace luil {
                 return fragment_.text.empty() || fragment_.text.back() == u8'\n';
             }
 
-            void append(const std::u8string_view piece, const text_mark marks, const std::u8string_view link)
+            void append(const std::u8string_view piece, const text_mark marks, const std::size_t link)
             {
                 if (piece.empty())
                     return;
@@ -445,13 +446,27 @@ namespace luil {
                     else
                         fragment_.format.runs.push_back({ begin, end, marks });
                 }
-                if (link.empty() == false)
+                if (link != 0)
+                    append_link(begin, end, link);
+            }
+
+            void append_link(const std::size_t begin, const std::size_t end, const std::size_t link)
+            {
+                std::vector<text::text_format_link>& links { fragment_.format.links };
+                const std::u8string& destination { destinations_[link - 1] };
+                // 번호가 같으면 주소를 견주지 않는다. 번호가 달라도 주소가 같은 맞닿은 `<a>`는 한 링크다.
+                if (links.empty() == false && links.back().end == begin && (last_link_ == link || links.back().destination == destination))
                 {
-                    if (fragment_.format.links.empty() == false && fragment_.format.links.back().end == begin && fragment_.format.links.back().destination == link)
-                        fragment_.format.links.back().end = end;
-                    else
-                        fragment_.format.links.push_back({ begin, end, std::u8string { link } });
+                    links.back().end = end;
+                    last_link_ = link;
+                    return;
                 }
+                // 새 구간은 주소의 사본을 쥔다. 합의 상한을 넘기면 그 구간은 글만 남는다.
+                if (destination.size() > limits_.max_total_link_bytes - link_bytes_)
+                    return;
+                link_bytes_ += destination.size();
+                links.push_back({ begin, end, destination });
+                last_link_ = link;
             }
 
             // 미뤄 둔 블록 줄 바꿈과 공백을 내보낸다. 글이 이어질 때만 나오므로 끝의 블록·공백은 남지 않는다.
@@ -459,7 +474,7 @@ namespace luil {
             {
                 if (break_pending_)
                 {
-                    append(u8"\n", text_mark::none, {});
+                    append(u8"\n", text_mark::none, 0);
                     break_pending_ = false;
                     space_pending_ = false;
                     return;
@@ -508,7 +523,7 @@ namespace luil {
                     return;
                 if (break_pending_)
                 {
-                    append(u8"\n", text_mark::none, {});
+                    append(u8"\n", text_mark::none, 0);
                     break_pending_ = false;
                 }
                 // 줄 끝의 공백은 접혀 사라진다.
@@ -522,7 +537,7 @@ namespace luil {
                 space_pending_ = false;
                 if (break_pending_ || at_line_start())
                     return;
-                append(u8"\t", text_mark::none, {});
+                append(u8"\t", text_mark::none, 0);
             }
 
             // ---- 글 ----
@@ -797,7 +812,7 @@ namespace luil {
                 else if (name == u8"pre")
                     element.preserve = true;
                 else if (name == u8"a")
-                    element.link = tag.href.has_value() ? allowed_link(*tag.href) : std::u8string {};
+                    element.link = tag.href.has_value() ? add_destination(allowed_link(*tag.href)) : 0;
                 // `style`이 태그보다 앞선다. 문서 편집기는 굵게를 `style`로만 싣거나 감싸는 `<b>`를 `font-weight: normal`로 끈다.
                 if (tag.style.empty() == false)
                 {
@@ -808,6 +823,15 @@ namespace luil {
                         element.preserve = *style.preserve;
                 }
                 stack_.push_back(std::move(element));
+            }
+
+            // 주소를 표에 두고 번호를 돌려준다. 허용하지 않았거나 상한을 넘는 주소는 링크가 아니다 (0).
+            [[nodiscard]] std::size_t add_destination(std::u8string destination)
+            {
+                if (destination.empty() || destination.size() > limits_.max_link_bytes)
+                    return 0;
+                destinations_.push_back(std::move(destination));
+                return destinations_.size();
             }
 
             void close_element(const std::u8string_view name)
@@ -848,10 +872,15 @@ namespace luil {
             // 깊이 한도 밖에서 열린 요소의 수다. 스택에 올리지 않고 세기만 한다.
             std::size_t overflow_ { 0 };
             rich_text_fragment fragment_ {};
+            // 읽은 링크 주소다. 요소와 공백은 번호로 가리킨다.
+            std::vector<std::u8string> destinations_ {};
+            // 조각의 마지막 링크 구간을 낸 주소 번호와, 구간들이 쥔 주소 바이트의 합이다.
+            std::size_t last_link_ { 0 };
+            std::size_t link_bytes_ { 0 };
             bool break_pending_ { false };
             bool space_pending_ { false };
             text_mark space_marks_ { text_mark::none };
-            std::u8string space_link_ {};
+            std::size_t space_link_ { 0 };
         };
     }
 
@@ -879,6 +908,8 @@ namespace luil {
         html.reserve(html.size() + text.size() + text.size() / 4 + 16);
         std::size_t run_index { 0 };
         std::size_t link_index { 0 };
+        // `<a>`는 링크마다 한 번 연다. 서식 조각마다 열면 긴 주소가 조각 수만큼 되풀이된다.
+        const text::text_format_link* open_link { nullptr };
         for (std::size_t index = 0; index + 1 < cuts.size(); ++index)
         {
             const std::size_t begin { cuts[index] };
@@ -890,11 +921,17 @@ namespace luil {
             const text_mark marks { run_index < format.runs.size() && format.runs[run_index].begin <= begin ? format.runs[run_index].marks : text_mark::none };
             const text::text_format_link* const link { link_index < format.links.size() && format.links[link_index].begin <= begin ? &format.links[link_index] : nullptr };
 
-            if (link != nullptr)
+            if (link != open_link)
             {
-                html += u8"<a href=\"";
-                append_attribute(html, link->destination);
-                html += u8"\">";
+                if (open_link != nullptr)
+                    html += u8"</a>";
+                if (link != nullptr)
+                {
+                    html += u8"<a href=\"";
+                    append_attribute(html, link->destination);
+                    html += u8"\">";
+                }
+                open_link = link;
             }
             for (const mark_tag& tag : mark_tags)
             {
@@ -907,9 +944,9 @@ namespace luil {
                 if (text::has_mark(marks, tag->mark))
                     html += tag->close;
             }
-            if (link != nullptr)
-                html += u8"</a>";
         }
+        if (open_link != nullptr)
+            html += u8"</a>";
         html += u8"</span>";
         return html;
     }
