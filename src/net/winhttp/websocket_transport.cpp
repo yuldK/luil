@@ -27,7 +27,7 @@ namespace luil::net {
                 const auto parsed { parse_http_url(url, error) };
                 if (parsed.has_value() == false)
                     return false;
-                if (store(session_, WinHttpOpen(L"luil", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0)) == false)
+                if (store(session_, open_winhttp_session(L"luil", true, 0)) == false)
                     return fail(error);
                 const auto timeout { static_cast<int>(request.connect_timeout.count()) };
                 (void)WinHttpSetTimeouts(session_, timeout, timeout, timeout, timeout);

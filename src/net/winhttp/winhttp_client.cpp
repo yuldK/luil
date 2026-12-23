@@ -337,25 +337,11 @@ namespace luil::net {
                 return false;
             }
 
-            const DWORD access { configuration_.use_system_proxy ? static_cast<DWORD>(WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY) : static_cast<DWORD>(WINHTTP_ACCESS_TYPE_NO_PROXY) };
-            session_ = WinHttpOpen(agent.value->c_str(), access, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, WINHTTP_FLAG_ASYNC);
-            if (session_ == nullptr && access == static_cast<DWORD>(WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY) && GetLastError() == static_cast<unsigned long>(ERROR_INVALID_PARAMETER))
-            {
-                // 자동 proxy 값이 없는 OS가 있다. 그때는 시스템 설정을 그대로 쓴다.
-                session_ = WinHttpOpen(agent.value->c_str(), WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, WINHTTP_FLAG_ASYNC);
-            }
+            session_ = open_winhttp_session(agent.value->c_str(), configuration_.use_system_proxy, WINHTTP_FLAG_ASYNC);
             if (session_ == nullptr)
             {
                 error = make_winhttp_error(GetLastError(), 0).message;
                 return false;
-            }
-
-            // TLS는 1.2·1.3만이다. 인증서 검증을 끄는 손잡이는 어디에도 없다.
-            DWORD protocols { WINHTTP_FLAG_SECURE_PROTOCOL_TLS1_2 | WINHTTP_FLAG_SECURE_PROTOCOL_TLS1_3 };
-            if (WinHttpSetOption(session_, WINHTTP_OPTION_SECURE_PROTOCOLS, &protocols, static_cast<DWORD>(sizeof(protocols))) == FALSE)
-            {
-                protocols = WINHTTP_FLAG_SECURE_PROTOCOL_TLS1_2;
-                static_cast<void>(WinHttpSetOption(session_, WINHTTP_OPTION_SECURE_PROTOCOLS, &protocols, static_cast<DWORD>(sizeof(protocols))));
             }
 
             // 세션에 한 번 건다 — 자식 손잡이가 물려받는다.

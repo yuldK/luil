@@ -5,8 +5,14 @@
 #include <winhttp.h>
 
 namespace luil::net {
-    // HTTP client와 WebSocket 전송이 함께 쓰는 손잡이 설정이다. 두 https 계열 연결의 자격 규칙이 갈리지 않게 한
-    // 자리에 둔다.
+    // HTTP client와 WebSocket 전송이 함께 쓰는 손잡이 설정이다. 두 https 계열 연결의 proxy, TLS, 자격 규칙이 갈리지
+    // 않게 한 자리에 둔다.
+
+    // 세션을 열고 TLS를 1.2·1.3으로 묶는다. 인증서 검증을 끄는 손잡이는 어디에도 없다.
+    //  - 시스템 proxy를 따르는데 자동 proxy 값이 없는 OS에서는 시스템 설정을 그대로 쓰는 값으로 다시 연다.
+    //  - TLS를 묶지 못하면 열지 않는다.
+    //  - 실패하면 null이고 `GetLastError`에 까닭이 남는다.
+    [[nodiscard]] HINTERNET open_winhttp_session(const wchar_t* user_agent, bool use_system_proxy, DWORD flags) noexcept;
 
     // 앱이 적지 않은 것이 요청에 실리지 않게 한다. `WinHttpSendRequest` 전의 요청 손잡이에 건다.
     //  - cookie를 저장하지도 다시 보내지도 않는다.
