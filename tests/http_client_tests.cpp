@@ -4,6 +4,7 @@
 #include "luil/net/http_body.h"
 #include "luil/net/http_media_type.h"
 #include "luil/net/http_message.h"
+#include "luil/net/websocket_client.h"
 #include "net/http_request_rules.h"
 #include "sample_image_bytes.h"
 
@@ -1022,6 +1023,178 @@ TEST_CASE("http client clears app headers before a cross origin redirect", "[net
     CHECK(destination_requests[0].header("accept").value_or("") == "text/plain");
     CHECK(destination_requests[0].header("if-none-match").value_or("") == "\"v1\"");
 }
+
+TEST_CASE("http client does not carry cookies from one request to the next", "[net][client]")
+{
+    loopback_http_server server {};
+    REQUIRE(server.port() != 0);
+    server.set_handler([](const loopback_request& received) {
+        loopback_response response {};
+        if (received.target == "/login")
+            response.headers.emplace_back("Set-Cookie", "session=first; Path=/");
+        return response;
+    });
+
+    collector sink {};
+    const std::unique_ptr<http_client> client { make_client(sink) };
+
+    static_cast<void>(send_to(*client, server.url("/login")));
+    REQUIRE(sink.wait_for(1, 10000ms));
+    // 받은 `Set-Cookie`는 답의 헤더에 남아 앱이 읽는다.
+    CHECK(luil::net::find_header(sink.at(0).headers, u8"set-cookie").empty() == false);
+
+    static_cast<void>(send_to(*client, server.url("/next")));
+    REQUIRE(sink.wait_for(2, 10000ms));
+
+    const std::vector<loopback_request> requests { server.requests() };
+    REQUIRE(requests.size() == 2);
+    CHECK(header_count(requests[1], "cookie") == 0);
+
+    // 앱이 직접 적은 `Cookie`와 `Authorization`은 적은 그대로 한 줄씩 나간다.
+    http_request request {};
+    request.url = server.url("/explicit");
+    request.headers.push_back({ u8"Cookie", u8"session=second" });
+    request.headers.push_back({ u8"Authorization", u8"Bearer app-token" });
+    std::u8string error {};
+    CHECK(client->send(std::move(request), error).value != 0);
+    REQUIRE(sink.wait_for(3, 10000ms));
+    const std::vector<loopback_request> all { server.requests() };
+    REQUIRE(all.size() == 3);
+    CHECK(header_count(all[2], "cookie") == 1);
+    CHECK(all[2].header("cookie").value_or("") == "session=second");
+    CHECK(all[2].header("authorization").value_or("") == "Bearer app-token");
+}
+
+TEST_CASE("http client does not replay a cookie along a redirect chain", "[net][client]")
+{
+    loopback_http_server server {};
+    REQUIRE(server.port() != 0);
+    server.set_handler([&server](const loopback_request& received) {
+        loopback_response response {};
+        if (received.target == "/start")
+        {
+            response.status = 302;
+            const std::u8string target { server.url("/final") };
+            response.headers.emplace_back("Location", std::string { reinterpret_cast<const char*>(target.c_str()) });
+            response.headers.emplace_back("Set-Cookie", "session=first; Path=/");
+        }
+        return response;
+    });
+
+    collector sink {};
+    const std::unique_ptr<http_client> client { make_client(sink) };
+
+    static_cast<void>(send_to(*client, server.url("/start")));
+    REQUIRE(sink.wait_for(1, 10000ms));
+    CHECK(sink.at(0).status_code == 200);
+
+    const std::vector<loopback_request> requests { server.requests() };
+    REQUIRE(requests.size() == 2);
+    CHECK(header_count(requests[1], "cookie") == 0);
+}
+
+// 자동 로그온은 Windows의 것이다. 다른 플랫폼 구현은 켜는 칸을 읽지 않는다.
+//  - 가장 높은 자동 로그온 등급은 `localhost`와 IP 주소에 듣지 않으므로, 이 두 주소가 끈 손잡이를 확인하는 자리다.
+//  - 켠 쪽의 기대는 OS 정책이 NTLM 송신을 막지 않는다는 전제에 선다. challenge를 주지 않으므로 선에 실리는 것은
+//    협상 메시지뿐이고 암호에서 지은 값은 나가지 않는다.
+#if defined(_WIN32)
+namespace {
+    // 늘 401 NTLM으로 답하는 서버로 만든다.
+    void challenge_with_ntlm(loopback_http_server& server)
+    {
+        server.set_handler([](const loopback_request&) {
+            loopback_response response {};
+            response.status = 401;
+            response.headers.emplace_back("WWW-Authenticate", "NTLM");
+            return response;
+        });
+    }
+
+    [[nodiscard]] std::u8string challenge_url(const std::string_view scheme, const std::string_view host, const std::uint16_t port)
+    {
+        std::string url { scheme };
+        url += "://";
+        url += host;
+        url += ":" + std::to_string(port) + "/secure";
+        return std::u8string { reinterpret_cast<const char8_t*>(url.data()), url.size() };
+    }
+
+    // 자격 증명 값은 찍지 않는다 — 있는지만 센다.
+    [[nodiscard]] std::size_t authorized_requests(const std::vector<loopback_request>& requests)
+    {
+        std::size_t count { 0 };
+        for (const loopback_request& request : requests)
+            count += header_count(request, "authorization");
+        return count;
+    }
+}
+
+TEST_CASE("http client answers an NTLM challenge with the logon credentials only when asked", "[net][client]")
+{
+    const char* const host { GENERATE("127.0.0.1", "localhost") };
+    const bool enabled { GENERATE(false, true) };
+    loopback_http_server server {};
+    REQUIRE(server.port() != 0);
+    challenge_with_ntlm(server);
+
+    collector sink {};
+    http_client_config configuration {};
+    configuration.use_system_proxy = false;
+    configuration.use_integrated_authentication = enabled;
+    configuration.deliver = [&sink](http_response response) { sink.add(std::move(response)); };
+    std::u8string error {};
+    const std::unique_ptr<http_client> client { http_client::create(std::move(configuration), error) };
+    REQUIRE(client != nullptr);
+
+    static_cast<void>(send_to(*client, challenge_url("http", host, server.port())));
+    REQUIRE(sink.wait_for(1, 20000ms));
+    CHECK(sink.at(0).status_code == 401);
+
+    const std::vector<loopback_request> requests { server.requests() };
+    CAPTURE(host, enabled, requests.size());
+    CHECK((authorized_requests(requests) != 0) == enabled);
+    CHECK((requests.size() == 1) == (enabled == false));
+}
+
+TEST_CASE("a WebSocket upgrade answers an NTLM challenge with the logon credentials only when asked", "[net][client][websocket]")
+{
+    const char* const host { GENERATE("127.0.0.1", "localhost") };
+    const bool enabled { GENERATE(false, true) };
+    loopback_http_server server {};
+    REQUIRE(server.port() != 0);
+    challenge_with_ntlm(server);
+
+    std::mutex mutex {};
+    std::condition_variable signal {};
+    bool closed { false };
+    std::u8string error {};
+    luil::net::websocket_request request {};
+    request.url = challenge_url("ws", host, server.port());
+    request.use_integrated_authentication = enabled;
+    luil::net::websocket_client_config configuration {};
+    configuration.deliver = [&](const luil::net::websocket_event& event) {
+        if (event.kind != luil::net::websocket_event_kind::closed)
+            return;
+        {
+            std::lock_guard<std::mutex> lock { mutex };
+            closed = true;
+        }
+        signal.notify_all();
+    };
+    const auto client { luil::net::websocket_client::create(std::move(request), std::move(configuration), error) };
+    REQUIRE(client != nullptr);
+    {
+        std::unique_lock<std::mutex> lock { mutex };
+        REQUIRE(signal.wait_for(lock, 20000ms, [&closed] { return closed; }));
+    }
+    client->stop();
+
+    const std::vector<loopback_request> requests { server.requests() };
+    CAPTURE(host, enabled, requests.size());
+    CHECK((authorized_requests(requests) != 0) == enabled);
+    CHECK((requests.size() == 1) == (enabled == false));
+}
+#endif
 
 TEST_CASE("Only headers that carry no secret cross origins on a redirect", "[net][message]")
 {
