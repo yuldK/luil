@@ -927,6 +927,13 @@ namespace luil::net {
                 return;
             }
             const smb_request& request { work.request };
+            // 서명이나 암호화를 요구했는데 로그온에 열쇠가 없는 요청이다. libsmb2는 암호화하는 연결에서 이것을 거절하지 않는다.
+            // 연결을 빌리기 전에 답해 쉬는 연결을 비우지도, 서버에 닿지도 않는다.
+            if (smb_error keyless { smb_keyless_refusal(request.location) }; keyless.empty() == false)
+            {
+                response.error = std::move(keyless);
+                return;
+            }
             const std::optional<std::chrono::steady_clock::time_point> deadline { request.timeout.count() > 0 ? std::optional { std::chrono::steady_clock::now() + request.timeout } : std::nullopt };
             const std::u8string_view share { smb_connection_share(request) };
             // 연결의 열쇠는 적은 이름이고, 붙는 곳은 푼 주소다. 주소는 새로 열 때만 한 번 푼다 — 쉬던 연결은 풀지 않고

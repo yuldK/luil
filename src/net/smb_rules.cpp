@@ -52,6 +52,19 @@ namespace luil::net {
             }
             return result;
         }
+
+        // 사용자 계정으로 하는 로그온인가. guest와 암호가 빈 로그온은 서명 열쇠가 있다고 보지 않는다.
+        [[nodiscard]] bool has_account(const smb_location& location) noexcept
+        {
+            if (location.user.empty() || location.password.empty())
+                return false;
+            constexpr std::u8string_view guest { u8"guest" };
+            const auto same_letter = [](const char8_t left, const char8_t right) {
+                const char8_t folded { left >= u8'A' && left <= u8'Z' ? static_cast<char8_t>(left - u8'A' + u8'a') : left };
+                return folded == right;
+            };
+            return std::ranges::equal(location.user, guest, same_letter) == false;
+        }
     }
 
     bool check_smb_request(const smb_request& request, const std::size_t max_read_bytes, smb_error& failure)
@@ -113,14 +126,16 @@ namespace luil::net {
     {
         if (location.signing != smb_signing::automatic)
             return location.signing == smb_signing::required;
-        if (location.user.empty() || location.password.empty())
-            return false;
-        constexpr std::u8string_view guest { u8"guest" };
-        const auto same_letter = [](const char8_t left, const char8_t right) {
-            const char8_t folded { left >= u8'A' && left <= u8'Z' ? static_cast<char8_t>(left - u8'A' + u8'a') : left };
-            return folded == right;
-        };
-        return std::ranges::equal(location.user, guest, same_letter) == false;
+        return has_account(location);
+    }
+
+    smb_error smb_keyless_refusal(const smb_location& location)
+    {
+        if (smb_signing_required(location) && has_account(location) == false)
+            return smb_error { smb_error_kind::signing_failed, u8"Signing is required but a guest or anonymous logon has no signing key.", 0 };
+        if (location.encrypt && location.password.empty())
+            return smb_error { smb_error_kind::invalid_request, u8"Encryption is required but a logon without a password has no encryption key.", 0 };
+        return {};
     }
 
     bool smb_signing_refused(const std::u8string_view message) noexcept

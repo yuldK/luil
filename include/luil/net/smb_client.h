@@ -21,12 +21,14 @@ namespace luil::net {
     // 연결이 SMB 서명을 요구하는가다. 요구하면 요청에 서명하고, 서명을 못 하는 서버에는 붙지 않는다
     // (`smb_error_kind::signing_failed`). **서명 표시가 없는 답까지 거절하지는 못한다** — libsmb2가 그런 답을 그대로 받는다
     // (docs/smb-client-design.md의 "서명").
-    //  - 암호화하는 연결(`smb_location::encrypt`)은 요청에 서명하는 대신 요청을 암호화한다. 그때는 서명 열쇠가 없는 로그온도 거절하지 않는다.
+    //  - 암호화하는 연결(`smb_location::encrypt`)은 요청에 서명하는 대신 요청을 암호화한다. 열쇠가 없는 로그온을 거절하는 것은
+    //    암호화를 켜도 같다.
+    //  - 서버가 계정을 받고 세션만 guest로 낮춘 것은 알아내지 못한다.
     enum class smb_signing
     {
         // 사용자 계정(비지 않은 사용자 이름과 암호, `guest` 밖)이면 요구하고, 그 밖(guest·익명)은 서버를 따른다.
         automatic,
-        // 늘 요구한다. 서명에 쓸 열쇠가 없는 연결(guest·익명)은 실패한다.
+        // 늘 요구한다. 서명에 쓸 열쇠가 없는 요청(guest·익명 — 위의 계정이 아닌 것)은 연결하지 않고 `signing_failed`로 답한다.
         required,
         // 서버가 요구할 때만 서명한다. 서명을 못 하는 서버에 계정으로 붙을 때 고른다.
         follow_server,
@@ -50,6 +52,8 @@ namespace luil::net {
         // 암호다. **client는 이것을 기록에 남기지 않는다** (오류 글·logcat에도).
         std::u8string password {};
         // SMB3 암호화를 요구한다. 서버가 하지 못하면 연결이 실패한다.
+        //  - 암호가 있어야 한다. 암호가 빈 로그온의 암호화 열쇠는 누구나 지을 수 있어 아무것도 가리지 못한다. 그런 요청은 연결하지
+        //    않고 `invalid_request`로 답한다 (서명도 요구하면 `signing_failed`).
         bool encrypt { false };
         // 서명을 요구하는가다. 기본은 계정이 있으면 요구한다.
         smb_signing signing { smb_signing::automatic };
@@ -153,7 +157,8 @@ namespace luil::net {
     {
         // 오류가 없다.
         none,
-        // 요청이 규칙에 맞지 않는다 (선을 건드리지 않았다).
+        // 요청이 규칙에 맞지 않는다 (선을 건드리지 않았다). 대개는 `send`가 받지 않아 답이 없고, 암호 없이 암호화를 요구한
+        // 요청은 답으로 온다.
         invalid_request,
         // 이 구성에는 SMB가 없다.
         unsupported,

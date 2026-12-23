@@ -273,6 +273,37 @@ namespace {
     }
 }
 
+TEST_CASE("A keyless logon that requires signing or encryption is answered without connecting", "[net][smb][android]")
+{
+    // 닫힌 포트다. 연결을 걸었으면 `cannot_connect`로 끝난다.
+    const std::u8string server { closed_server() };
+    collector sink {};
+    const auto client { make_client(sink) };
+    const auto answer = [&](const bool encrypt, const luil::net::smb_signing signing) {
+        smb_request request { list_on(server, 10s) };
+        request.location.user.clear();
+        request.location.password.clear();
+        request.location.encrypt = encrypt;
+        request.location.signing = signing;
+        const std::size_t index { sink.snapshot().size() };
+        std::u8string error {};
+        REQUIRE(static_cast<bool>(client->send(request, error)));
+        REQUIRE(sink.wait_for(index + 1, 15s));
+        return sink.snapshot().at(index);
+    };
+    for (const bool encrypt : { false, true })
+    {
+        const smb_response unsigned_logon { answer(encrypt, luil::net::smb_signing::required) };
+        INFO(describe(unsigned_logon));
+        CHECK(unsigned_logon.error.kind == smb_error_kind::signing_failed);
+        CHECK(unsigned_logon.connection == luil::net::smb_connection_use::none);
+    }
+    const smb_response unsealed { answer(true, luil::net::smb_signing::automatic) };
+    INFO(describe(unsealed));
+    CHECK(unsealed.error.kind == smb_error_kind::invalid_request);
+    CHECK(unsealed.connection == luil::net::smb_connection_use::none);
+}
+
 TEST_CASE("A test server exchange lists a folder and reads ranges of a file", "[net][smb][android][server]")
 {
     test_server server {};

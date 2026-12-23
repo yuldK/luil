@@ -42,6 +42,13 @@ namespace luil::net {
     // `guest`(ASCII 대소문자를 접는다)가 아닐 때 요구한다. 암호가 빈 로그온은 서명 열쇠가 없어 요구할 수 없다.
     [[nodiscard]] bool smb_signing_required(const smb_location& location) noexcept;
 
+    // 로그온에 열쇠가 없어 이 위치에 연결하지 않아야 하면 그 오류다. 연결해도 되면 빈 오류다. 연결을 빌리기 전에 본다.
+    //  - 서명을 요구하는데 계정(`smb_signing_required`의 `automatic`이 보는 것)이 없으면 `signing_failed`다. libsmb2도 열쇠 없는
+    //    로그온을 거절하지만 서명할 때만 본다. 암호화하면 서명을 꺼서 그대로 이어진다.
+    //  - 암호화를 요구하는데 암호가 비었으면 `invalid_request`다. libsmb2는 모두 0인 세션 열쇠에서 지은 열쇠로 암호화해 보낸다.
+    //  - 둘 다면 `signing_failed`다.
+    [[nodiscard]] smb_error smb_keyless_refusal(const smb_location& location);
+
     // 연결·로그온 단계의 실패 글이 서명 때문인가. libsmb2는 이 실패를 errno로 가릴 수 없게 알려(-ENOMEM, -EACCES) 글을
     // 본다. 글은 submodule이 고정한 판의 것이고, 판을 올릴 때 함께 맞춘다.
     [[nodiscard]] bool smb_signing_refused(std::u8string_view message) noexcept;

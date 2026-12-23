@@ -273,6 +273,57 @@ TEST_CASE("Signing is required for an account and follows the server for guest a
     CHECK_FALSE(smb_signing_required(location));
 }
 
+TEST_CASE("A logon without a key is refused before connecting when signing is required", "[net][smb]")
+{
+    using luil::net::smb_error_kind;
+    using luil::net::smb_keyless_refusal;
+    using luil::net::smb_signing;
+    for (const bool encrypt : { false, true })
+    {
+        INFO("encrypt " << encrypt);
+        luil::net::smb_location location { list_request().location };
+        location.encrypt = encrypt;
+        location.signing = smb_signing::required;
+        CHECK(smb_keyless_refusal(location).empty());
+        for (const std::u8string_view user : { u8"", u8"guest", u8"Guest", u8"GUEST" })
+        {
+            location.user = user;
+            const luil::net::smb_error refusal { smb_keyless_refusal(location) };
+            CHECK(refusal.kind == smb_error_kind::signing_failed);
+            CHECK(refusal.message.find(u8"secret") == std::u8string::npos);
+        }
+        location.user = u8"reader";
+        location.password.clear();
+        CHECK(smb_keyless_refusal(location).kind == smb_error_kind::signing_failed);
+        // 계정의 기본값도 서명을 요구하지만 열쇠가 있다.
+        location = list_request().location;
+        location.encrypt = encrypt;
+        CHECK(smb_keyless_refusal(location).empty());
+    }
+}
+
+TEST_CASE("Encryption without a password is refused before connecting", "[net][smb]")
+{
+    using luil::net::smb_error_kind;
+    using luil::net::smb_keyless_refusal;
+    using luil::net::smb_signing;
+    for (const smb_signing signing : { smb_signing::automatic, smb_signing::follow_server })
+        for (const std::u8string_view user : { u8"", u8"guest", u8"reader" })
+        {
+            luil::net::smb_location location { list_request().location };
+            location.signing = signing;
+            location.user = user;
+            location.encrypt = true;
+            // 암호가 있으면 guest라도 암호에서 지은 열쇠가 있다.
+            CHECK(smb_keyless_refusal(location).empty());
+            location.password.clear();
+            CHECK(smb_keyless_refusal(location).kind == smb_error_kind::invalid_request);
+            // 서명도 암호화도 요구하지 않는 guest·익명은 그대로 붙는다.
+            location.encrypt = false;
+            CHECK(smb_keyless_refusal(location).empty());
+        }
+}
+
 TEST_CASE("libsmb2 signing refusals are told apart from other connect failures", "[net][smb]")
 {
     CHECK(luil::net::smb_signing_refused(u8"Signing requested but server does not support signing."));
