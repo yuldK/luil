@@ -115,7 +115,8 @@ namespace luil::android {
     //    버튼은 우클릭, 지우개 끝은 표식을 단 접촉(일반 컨트롤은 controller가 삼킨다), 펜 호버는 접촉 없는 이동이다.
     //    펜은 압력(0~1로 접는다)과 기울기(`pen_tilt_of`)를 싣는다.
     //  - 마우스는 버튼 동작(`ACTION_BUTTON_PRESS`·`RELEASE`)으로 누름을 만들고 휠은 120 단위로
-    //    옮긴다.
+    //    옮긴다. 터치패드의 커서(마우스 source의 손가락 도구)도 마우스다. 터치패드에서 버튼 없이 시작한 접촉(두 손가락
+    //    쓸기·집기 몸짓)은 터치다.
     //  - 창도 시계도 모른다. UI thread에서만 쓴다.
     class input_translator
     {
@@ -135,6 +136,7 @@ namespace luil::android {
 
     private:
         void accept(const pointer_sample& sample, std::vector<raw_input_event>& events);
+        [[nodiscard]] bool routes_to_mouse(const motion_input& input) noexcept;
         void translate_mouse(const motion_input& input, const surface_mapping& mapping, std::vector<raw_input_event>& events);
 
         pointer_sequence_tracker tracker_ {};
@@ -144,6 +146,8 @@ namespace luil::android {
         bool mouse_left_ { false };
         bool mouse_right_ { false };
         bool mouse_inside_ { false };
+        // 터치패드의 지금 접촉은 버튼 없이 시작해 터치로 다룬다. 뗄 때까지 길을 바꾸지 않는다.
+        bool touchpad_contact_is_touch_ { false };
         char32_t pending_accent_ {};
         dead_key_combiner combine_dead_key_ {};
         bool key_capture_ { false };

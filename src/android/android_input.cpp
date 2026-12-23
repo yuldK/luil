@@ -170,8 +170,8 @@ namespace luil::android {
         std::vector<raw_input_event> events {};
         if (input.current.pointers.empty())
             return events;
-        // 한 이벤트의 포인터는 한 도구다. 마우스는 접촉이 아니라 버튼으로 다룬다.
-        if (input.current.pointers.front().tool_type == AMOTION_EVENT_TOOL_TYPE_MOUSE)
+        // 마우스는 접촉이 아니라 버튼으로 다룬다.
+        if (routes_to_mouse(input))
         {
             translate_mouse(input, mapping, events);
             return events;
@@ -272,6 +272,27 @@ namespace luil::android {
             contacts_.push_back(sample.pointer_id);
         else if (was_in_contact && now_in_contact == false)
             std::erase(contacts_, sample.pointer_id);
+    }
+
+    // 버튼으로 다루는 이벤트인가다. 한 이벤트의 포인터는 한 도구다.
+    //  - 캡처하지 않은 터치패드의 커서는 마우스 source에 손가락 도구로 온다. 그 이동은 hover이고 클릭은 버튼을 싣는다.
+    //  - 두 손가락 쓸기와 집기는 화면의 손가락을 흉내 낸 접촉이라 버튼 없이 시작한다. 터치로 다뤄야 스크롤과 확대가
+    //    된다 — 마우스로 보면 쓸기가 왼쪽 끌기가 된다. 몸짓을 알려 주는 `classification`은 옛 판에 없어 버튼으로
+    //    가른다. 누른 때 정한 길을 뗄 때까지 지킨다.
+    bool input_translator::routes_to_mouse(const motion_input& input) noexcept
+    {
+        const std::int32_t tool_type { input.current.pointers.front().tool_type };
+        if (tool_type == AMOTION_EVENT_TOOL_TYPE_MOUSE)
+            return true;
+        if (tool_type != AMOTION_EVENT_TOOL_TYPE_FINGER || (input.source & AINPUT_SOURCE_MOUSE) != AINPUT_SOURCE_MOUSE)
+            return false;
+        const std::int32_t action { input.action & AMOTION_EVENT_ACTION_MASK };
+        if (action == AMOTION_EVENT_ACTION_DOWN)
+            touchpad_contact_is_touch_ = input.button_state == 0;
+        const bool touch { touchpad_contact_is_touch_ };
+        if (action == AMOTION_EVENT_ACTION_UP || action == AMOTION_EVENT_ACTION_CANCEL)
+            touchpad_contact_is_touch_ = false;
+        return touch == false;
     }
 
     void input_translator::translate_mouse(const motion_input& input, const surface_mapping& mapping, std::vector<raw_input_event>& events)
@@ -528,6 +549,7 @@ namespace luil::android {
     std::vector<raw_input_event> input_translator::cancel_all(const std::chrono::steady_clock::time_point time)
     {
         pending_accent_ = {};
+        touchpad_contact_is_touch_ = false;
         std::vector<raw_input_event> events {};
         for (const std::uint32_t id : contacts_)
             for (raw_input_event& event : tracker_.cancel(id, time, {}))

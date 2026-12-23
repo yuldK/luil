@@ -300,6 +300,73 @@ TEST_CASE("A mouse presses with buttons and scrolls in wheel detents", "[android
     REQUIRE(std::holds_alternative<luil::pointer_left_event>(events[1]));
 }
 
+TEST_CASE("A touchpad cursor hovers, right clicks and drags like a mouse", "[android][input][touchpad]")
+{
+    luil::android::input_translator translator {};
+    // 캡처하지 않은 터치패드는 마우스 source에 손가락 도구다.
+    const auto pad = [](const std::int32_t action, const float x, const std::int32_t button_state = 0, const std::int32_t action_button = 0) {
+        luil::android::motion_input input { motion(action, 0, { finger(0, x, 160.0f) }) };
+        input.source = AINPUT_SOURCE_MOUSE;
+        input.button_state = button_state;
+        input.action_button = action_button;
+        return input;
+    };
+    auto events { translator.translate(pad(AMOTION_EVENT_ACTION_HOVER_MOVE, 60.0f), phone) };
+    REQUIRE(events.size() == 1u);
+    REQUIRE(as<luil::pointer_moved_event>(events[0]).device == luil::pointer_device::mouse);
+
+    // 두 손가락 클릭은 보조 버튼이다.
+    events = translator.translate(pad(AMOTION_EVENT_ACTION_DOWN, 60.0f, AMOTION_EVENT_BUTTON_SECONDARY), phone);
+    REQUIRE(events.size() == 1u);
+    REQUIRE(as<luil::pointer_pressed_event>(events[0]).button == luil::pointer_button::right);
+    REQUIRE(as<luil::pointer_pressed_event>(events[0]).device == luil::pointer_device::mouse);
+    events = translator.translate(pad(AMOTION_EVENT_ACTION_UP, 60.0f), phone);
+    REQUIRE(as<luil::pointer_released_event>(events[0]).button == luil::pointer_button::right);
+
+    // 누른 채 끌면 마우스의 끌기다.
+    static_cast<void>(translator.translate(pad(AMOTION_EVENT_ACTION_DOWN, 60.0f, AMOTION_EVENT_BUTTON_PRIMARY), phone));
+    events = translator.translate(pad(AMOTION_EVENT_ACTION_MOVE, 200.0f, AMOTION_EVENT_BUTTON_PRIMARY), phone);
+    REQUIRE(events.size() == 1u);
+    REQUIRE(as<luil::pointer_moved_event>(events[0]).device == luil::pointer_device::mouse);
+    REQUIRE(as<luil::pointer_moved_event>(events[0]).x == 200.0f);
+    events = translator.translate(pad(AMOTION_EVENT_ACTION_UP, 200.0f), phone);
+    REQUIRE(as<luil::pointer_released_event>(events[0]).button == luil::pointer_button::left);
+}
+
+TEST_CASE("A touchpad contact without a button stays a touch contact", "[android][input][touchpad]")
+{
+    luil::android::input_translator translator {};
+    // 두 손가락 쓸기는 버튼 없이 눌러 끄는 흉내 손가락이다.
+    const auto pad = [](const std::int32_t action, const float y, const std::int32_t button_state = 0) {
+        luil::android::motion_input input { motion(action, 0, { finger(0, 60.0f, y) }) };
+        input.source = AINPUT_SOURCE_MOUSE;
+        input.button_state = button_state;
+        return input;
+    };
+    auto events { translator.translate(pad(AMOTION_EVENT_ACTION_DOWN, 300.0f), phone) };
+    REQUIRE(events.size() == 1u);
+    REQUIRE(as<luil::pointer_pressed_event>(events[0]).device == luil::pointer_device::touch);
+    events = translator.translate(pad(AMOTION_EVENT_ACTION_MOVE, 200.0f), phone);
+    REQUIRE(events.size() == 1u);
+    REQUIRE(as<luil::pointer_moved_event>(events[0]).device == luil::pointer_device::touch);
+    events = translator.translate(pad(AMOTION_EVENT_ACTION_UP, 200.0f), phone);
+    REQUIRE(as<luil::pointer_released_event>(events[0]).device == luil::pointer_device::touch);
+
+    // 뗀 다음의 hover와 클릭은 다시 마우스다.
+    events = translator.translate(pad(AMOTION_EVENT_ACTION_HOVER_MOVE, 200.0f), phone);
+    REQUIRE(as<luil::pointer_moved_event>(events[0]).device == luil::pointer_device::mouse);
+    events = translator.translate(pad(AMOTION_EVENT_ACTION_DOWN, 200.0f, AMOTION_EVENT_BUTTON_PRIMARY), phone);
+    REQUIRE(as<luil::pointer_pressed_event>(events[0]).device == luil::pointer_device::mouse);
+    events = translator.translate(pad(AMOTION_EVENT_ACTION_UP, 200.0f), phone);
+    REQUIRE(as<luil::pointer_released_event>(events[0]).device == luil::pointer_device::mouse);
+
+    // 취소도 누른 때의 길로 간다.
+    static_cast<void>(translator.translate(pad(AMOTION_EVENT_ACTION_DOWN, 300.0f), phone));
+    events = translator.translate(pad(AMOTION_EVENT_ACTION_CANCEL, 300.0f), phone);
+    REQUIRE(events.size() == 1u);
+    REQUIRE(as<luil::pointer_cancelled_event>(events[0]).device == luil::pointer_device::touch);
+}
+
 TEST_CASE("Leaving the window cancels a held touch", "[android][input]")
 {
     luil::android::input_translator translator {};
