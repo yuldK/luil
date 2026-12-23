@@ -142,7 +142,7 @@ if (instance.primary() == false)
 
 - OS가 앱마다 프로세스를 하나로 묶는다([platform-services-design.md](platform-services-design.md)). 둘째 프로세스가 생기지 않고, 앱을 다시 여는 요청은 Activity의 Intent로 온다.
 - 살아 있는 Activity가 새 Intent를 받으려면 `onNewIntent`가 필요하다. `GameActivityCallbacks`([GameActivity.h](../third_party/game-activity-prep/include/game-activity/GameActivity.h) 162~298줄)에 새 Intent 콜백이 없다. 4.4.2 AAR의 `GameActivity.class`도 `getIntent`만 있고 `onNewIntent`가 없다.
-- 재정의하려면 Activity 하위 클래스(Java)가 든다. [Java 0줄 방침](android-design.md#java-소스-방침)과 부딪히므로 하지 않는다. 매니페스트도 `launchMode`를 정하지 않고 앱 쪽 Java 코드가 없다([AndroidManifest.xml](../examples/android/app/src/main/AndroidManifest.xml) 21줄).
+- 재정의하려면 Activity 하위 클래스(Java)가 든다. [Java 0줄 방침](android-design.md#java-소스-방침)과 부딪히므로 하지 않는다. 매니페스트의 `singleTask`([Android 플랫폼 구조](android-design.md))는 Activity를 하나로 묶을 뿐 새 Intent를 네이티브에 건네지 않는다.
 
 시작할 때의 Intent(`Activity.getIntent()`)는 JNI로 읽을 수 있다. 이 문서의 길이 아니라 [OS 알림](os-notification-design.md)의 콜드 스타트 몫이다.
 

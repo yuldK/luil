@@ -49,6 +49,12 @@ namespace luil::android {
 
     // GameActivity 앱을 돌린다. 앱의 `android_main`에서 부르고, Activity가 끝날 때 돌아온다.
     //
+    // **이 Activity의 매니페스트에는 `android:launchMode="singleTask"`가 있어야 한다.** 메인 thread 다리와 입력·키
+    // 상태가 프로세스에 하나라 Activity 둘을 함께 둘 수 없다. 같은 앱을 여러 창으로 띄우는 것은 지원하지 않는다.
+    //  - 앞의 Activity가 살아 있는데 둘째가 서면 둘째의 `run_application`은 아무것도 세우지 않고 Activity를
+    //    끝낸 뒤 1을 돌려준다.
+    //  - 끝낸 직후 다시 띄워 앞 Activity가 아직 지지 않은 것은 둘째가 아니다.
+    //
     // 부른 thread(native_app_glue의 `android_main` thread)가 luil의 UI thread다. input과
     // logic thread는 `app_host`가 세운다 (docs/concepts/threading-model.md).
     //  - 표면은 하나다. 크기와 배율은 시스템 막대·컷아웃을 뺀 안전 영역의 것을
