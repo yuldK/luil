@@ -6,6 +6,7 @@
 #include "luil/ui/field_popup.h"
 #include "luil/ui/text_block.h"
 #include "ui/default_text.h"
+#include "ui/hover_ink.h"
 
 #include "include/core/SkCanvas.h"
 #include "include/core/SkColor.h"
@@ -756,7 +757,8 @@ namespace luil {
 
         const float arrow_width { field_arrow_width * scale };
         const SkFont glyph_font { sk_ref_sp(context.codicon_typeface), 12.0f * scale };
-        const SkPaint glyph { solid_paint(enabled() ? context.palette.secondary_foreground : context.palette.disabled_foreground) };
+        const bool filled { hover_fill_shown(interaction, id(), enabled()) };
+        const SkPaint glyph { solid_paint(ink_over_hover_fill(context, filled, enabled() ? context.palette.secondary_foreground : context.palette.disabled_foreground)) };
         draw_centered_glyph(context.canvas, config_.open ? codicons::icon_chevron_up : codicons::icon_chevron_down, { box.x + box.width - arrow_width - 4.0f * scale, box.y, arrow_width, box.height }, glyph_font,
             glyph
         );
@@ -775,14 +777,14 @@ namespace luil {
         context.canvas.drawRect(sk_rect(swatch), solid_paint(color));
         if (dim)
             context.canvas.restore();
-        draw_outline(context.canvas, swatch, context.palette.control_border, scale);
+        draw_outline(context.canvas, swatch, ink_over_hover_fill(context, filled, context.palette.control_border), scale);
 
         const float text_x { swatch.x + swatch.width + inset };
         const float text_width { box.x + box.width - arrow_width - 8.0f * scale - text_x };
         if (text_width <= 0.0f)
             return;
         const SkFont font { make_text_font(context, { .size = context.metrics.body_font_size, .weight = context.metrics.font_weights.body_text }) };
-        const SkPaint foreground { solid_paint(enabled() ? context.palette.primary_foreground : context.palette.disabled_foreground) };
+        const SkPaint foreground { solid_paint(ink_over_hover_fill(context, filled, enabled() ? context.palette.primary_foreground : context.palette.disabled_foreground)) };
         static_cast<void>(draw_text_within(context.canvas, format_hex_color(color, config_.alpha), text_x, box.y + centered_text_baseline(font, box.height), text_width, font, foreground));
     }
 

@@ -232,15 +232,16 @@ TEST_CASE("The default button is painted as a fill and the focus ring as a ring"
         frame.draw(tree, interaction);
 
         // 테는 몸 **밖**에 선다 (여백 1×배율, 굵기 2×배율 — 획 중심이 몸에서 2×배율).
-        REQUIRE(frame.pixel_at(216, 40) == palette.accent);
+        REQUIRE(frame.pixel_at(216, 40) == palette.focus_ring);
         // 몸의 가장자리 안쪽은 테가 아니다 — 몸과 테 사이가 띄어져 띠로 읽힌다.
-        REQUIRE(frame.pixel_at(221, 40) != palette.accent);
+        REQUIRE(frame.pixel_at(221, 40) != palette.focus_ring);
         // 그리고 안쪽은 그대로다. 이 한 줄이 "채움과 테가 갈렸다"의 전부다.
+        REQUIRE(frame.pixel_at(300, 40) != palette.focus_ring);
         REQUIRE(frame.pixel_at(300, 40) != palette.accent);
 
-        // 넓이로도 갈린다. 같은 색이어도 덮는 양이 다르다.
+        // 넓이로도 갈린다. 덮는 양이 다르다.
         const int filled { frame.count_color(primary_box, palette.accent) };
-        const int ringed { frame.count_color(secondary_ring_box, palette.accent) };
+        const int ringed { frame.count_color(secondary_ring_box, palette.focus_ring) };
         REQUIRE(ringed > 0);
         REQUIRE(filled > ringed * 3);
     }
@@ -254,7 +255,7 @@ TEST_CASE("The default button is painted as a fill and the focus ring as a ring"
 
         luil::testing::raster_frame frame { 400, 120, palette, raster_scale };
         frame.draw(tree, interaction);
-        REQUIRE(frame.count_color(secondary_ring_box, palette.accent) == 0);
+        REQUIRE(frame.count_color(secondary_ring_box, palette.focus_ring) == 0);
     }
 }
 
@@ -1509,7 +1510,7 @@ namespace {
         switch (severity)
         {
         case luil::ui_severity::success:
-            return palette.accent;
+            return palette.success_accent;
         case luil::ui_severity::warning:
             return palette.warning_accent;
         case luil::ui_severity::error:
@@ -2293,7 +2294,7 @@ TEST_CASE("A selected styled run is painted once in the selection color", "[ui][
     palette.primary_foreground = white;
     palette.selection_foreground = white;
     palette.syntax_keyword = red;
-    palette.accent = red;
+    palette.link_foreground = red;
     palette.document_search_foreground = red;
     // 검색 결과의 바탕은 비워 둔다. 고른 바탕은 반투명이라 위에 한 번 더 깔면 색이 달라진다.
     palette.document_search_background = 0x00000000u;
@@ -2497,7 +2498,7 @@ TEST_CASE("A selected single line link is painted once in the selection color", 
     luil::ui_color_palette palette { luil::color_palette_for(luil::color_theme::dark) };
     palette.primary_foreground = white;
     palette.selection_foreground = white;
-    palette.accent = red;
+    palette.link_foreground = red;
     REQUIRE(palette.selection_foreground == palette.primary_foreground);
     const luil::ui_element_id field { luil::application_element_kind(2), u8"field" };
     luil::text_input_view all_selected {};

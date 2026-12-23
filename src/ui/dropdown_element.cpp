@@ -3,6 +3,7 @@
 #include "luil/generated/codicons.h"
 #include "luil/ui/draw_primitives.h"
 #include "luil/ui/text_block.h"
+#include "ui/hover_ink.h"
 
 #include "include/core/SkCanvas.h"
 #include "include/core/SkFont.h"
@@ -72,7 +73,8 @@ namespace luil {
         // 떠 있는 동안은 뒤집어 닫는 쪽을 가리킨다.
         const float arrow_width { 18.0f * scale };
         const SkFont glyph_font { sk_ref_sp(context.codicon_typeface), 12.0f * scale };
-        const SkPaint glyph { solid_paint(enabled() ? context.palette.secondary_foreground : context.palette.disabled_foreground) };
+        const bool filled { hover_fill_shown(interaction, id(), enabled()) };
+        const SkPaint glyph { solid_paint(ink_over_hover_fill(context, filled, enabled() ? context.palette.secondary_foreground : context.palette.disabled_foreground)) };
         draw_centered_glyph(context.canvas, config_.open ? codicons::icon_chevron_up : codicons::icon_chevron_down, { box.x + box.width - arrow_width - 4.0f * scale, box.y, arrow_width, box.height },
             glyph_font, glyph);
 
@@ -84,12 +86,13 @@ namespace luil {
         const bool empty { config_.text.empty() };
         if (empty && config_.placeholder.empty())
             return;
+        // 꺼진 칸은 값이 없는 안내 글도 비활성 색이다.
         ui_color text_color { context.palette.primary_foreground };
-        if (empty)
-            text_color = context.palette.secondary_foreground;
-        else if (enabled() == false)
+        if (enabled() == false)
             text_color = context.palette.disabled_foreground;
-        const SkPaint foreground { solid_paint(text_color) };
+        else if (empty)
+            text_color = context.palette.secondary_foreground;
+        const SkPaint foreground { solid_paint(ink_over_hover_fill(context, filled, text_color)) };
         static_cast<void>(draw_text_within(context.canvas, empty ? config_.placeholder : config_.text, box.x + inset, box.y + centered_text_baseline(font, box.height), text_width, font, foreground));
     }
     access_info dropdown_element::accessibility() const

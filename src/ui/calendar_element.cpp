@@ -5,6 +5,7 @@
 #include "luil/ui/field_popup.h"
 #include "luil/ui/text_block.h"
 #include "ui/default_text.h"
+#include "ui/hover_ink.h"
 
 #include "include/core/SkCanvas.h"
 #include "include/core/SkFont.h"
@@ -117,6 +118,7 @@ namespace luil {
                 const bool pressable { enabled() && action(ui_trigger::left_click) != nullptr };
 
                 // 고른 날은 강조색 채움이다. 누를 수 있는 날만 hover·눌림을 칠한다.
+                const bool filled { look_.selected == false && hover_fill_shown(interaction, id(), pressable) };
                 if (look_.selected)
                     context.canvas.drawRRect(SkRRect::MakeRectXY(face, radius, radius), solid_paint(context.palette.accent));
                 else if (pressable && interaction.pressed == id())
@@ -128,7 +130,7 @@ namespace luil {
                 if (look_.today)
                 {
                     const float ring { today_ring_width * scale };
-                    SkPaint outer { solid_paint(context.palette.accent) };
+                    SkPaint outer { solid_paint(ink_over_hover_fill(context, filled, context.palette.accent)) };
                     outer.setStyle(SkPaint::kStroke_Style);
                     outer.setStrokeWidth(ring);
                     outer.setAntiAlias(true);
@@ -153,7 +155,7 @@ namespace luil {
                 else if (look_.in_month == false)
                     text_color = context.palette.secondary_foreground;
                 const SkFont font { make_text_font(context, { .size = context.metrics.body_font_size, .weight = context.metrics.font_weights.body_text }) };
-                draw_centered_text(context.canvas, day_number(look_.day), box, font, solid_paint(text_color));
+                draw_centered_text(context.canvas, day_number(look_.day), box, font, solid_paint(ink_over_hover_fill(context, filled, text_color)));
             }
 
             [[nodiscard]] access_info accessibility() const override
@@ -190,7 +192,9 @@ namespace luil {
                 const float inset { day_inset * scale };
                 draw_hover_fill(context, { box.x + inset, box.y + inset, box.width - 2.0f * inset, box.height - 2.0f * inset }, id(), interaction, enabled(), context.metrics.control_corner_radius);
                 const SkFont glyph_font { sk_ref_sp(context.codicon_typeface), nav_glyph_size * scale };
-                draw_centered_glyph(context.canvas, glyph_, box, glyph_font, solid_paint(enabled() ? context.palette.primary_foreground : context.palette.disabled_foreground));
+                const bool filled { hover_fill_shown(interaction, id(), enabled()) };
+                draw_centered_glyph(context.canvas, glyph_, box, glyph_font,
+                    solid_paint(ink_over_hover_fill(context, filled, enabled() ? context.palette.primary_foreground : context.palette.disabled_foreground)));
             }
 
             [[nodiscard]] access_info accessibility() const override
@@ -515,7 +519,8 @@ namespace luil {
         // 오른쪽의 달력 아이콘이다. 열림은 테두리가 알리므로 아이콘은 바꾸지 않는다.
         const float icon_width { field_icon_width * scale };
         const SkFont glyph_font { sk_ref_sp(context.codicon_typeface), field_icon_size * scale };
-        const SkPaint glyph { solid_paint(enabled() ? context.palette.secondary_foreground : context.palette.disabled_foreground) };
+        const bool filled { hover_fill_shown(interaction, id(), enabled()) };
+        const SkPaint glyph { solid_paint(ink_over_hover_fill(context, filled, enabled() ? context.palette.secondary_foreground : context.palette.disabled_foreground)) };
         draw_centered_glyph(context.canvas, codicons::icon_calendar, { box.x + box.width - icon_width - 4.0f * scale, box.y, icon_width, box.height }, glyph_font, glyph);
 
         const float inset { field_inset * scale };
@@ -525,13 +530,15 @@ namespace luil {
         const std::u8string text { value_text() };
         const bool empty { text.empty() };
         const std::u8string_view shown { empty ? default_text::text_or_default(config_.placeholder, default_text::date_field_placeholder()) : std::u8string_view { text } };
+        // 꺼진 칸은 값이 없는 안내 글도 비활성 색이다.
         ui_color text_color { context.palette.primary_foreground };
-        if (empty)
-            text_color = context.palette.secondary_foreground;
-        else if (enabled() == false)
+        if (enabled() == false)
             text_color = context.palette.disabled_foreground;
+        else if (empty)
+            text_color = context.palette.secondary_foreground;
         const SkFont font { make_text_font(context, { .size = context.metrics.body_font_size, .weight = context.metrics.font_weights.body_text }) };
-        static_cast<void>(draw_text_within(context.canvas, shown, box.x + inset, box.y + centered_text_baseline(font, box.height), text_width, font, solid_paint(text_color)));
+        static_cast<void>(
+            draw_text_within(context.canvas, shown, box.x + inset, box.y + centered_text_baseline(font, box.height), text_width, font, solid_paint(ink_over_hover_fill(context, filled, text_color))));
     }
 
     access_info date_field_element::accessibility() const

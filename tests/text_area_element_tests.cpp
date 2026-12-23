@@ -870,9 +870,11 @@ TEST_CASE("Each text color role reads its own palette slot", "[ui][text-area][sy
     palette.syntax_number = 0xFF000009u;
     palette.syntax_type = 0xFF00000Au;
     palette.syntax_function = 0xFF00000Bu;
+    // 강조 글은 채움용 `accent`가 아니라 글로 읽히는 `link_foreground`다.
+    palette.link_foreground = 0xFF00000Cu;
     REQUIRE(luil::span_foreground(luil::text_color_role::primary, palette) == palette.primary_foreground);
     REQUIRE(luil::span_foreground(luil::text_color_role::secondary, palette) == palette.secondary_foreground);
-    REQUIRE(luil::span_foreground(luil::text_color_role::accent, palette) == palette.accent);
+    REQUIRE(luil::span_foreground(luil::text_color_role::accent, palette) == palette.link_foreground);
     REQUIRE(luil::span_foreground(luil::text_color_role::warning, palette) == palette.warning_accent);
     REQUIRE(luil::span_foreground(luil::text_color_role::error, palette) == palette.error_accent);
     REQUIRE(luil::span_foreground(luil::text_color_role::keyword, palette) == palette.syntax_keyword);

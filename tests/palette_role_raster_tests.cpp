@@ -1,0 +1,444 @@
+#include "luil/theme/ui_theme.h"
+#include "luil/ui/calendar_element.h"
+#include "luil/ui/check_element.h"
+#include "luil/ui/choice_group_element.h"
+#include "luil/ui/color_picker_element.h"
+#include "luil/ui/dialog_elements.h"
+#include "luil/ui/dropdown_element.h"
+#include "luil/ui/markdown_element.h"
+#include "luil/ui/menu_bar_element.h"
+#include "luil/ui/menu_element.h"
+#include "luil/ui/progress_element.h"
+#include "luil/ui/scrollbar_element.h"
+#include "luil/ui/slider_element.h"
+#include "luil/ui/text_area_element.h"
+#include "luil/ui/ui_element.h"
+#include "luil/ui/ui_tree.h"
+#include "raster_probe.h"
+
+#include "include/core/SkFontMetrics.h"
+#include "include/core/SkPath.h"
+#include "include/core/SkRect.h"
+#include "include/core/SkTypeface.h"
+#include "include/utils/SkCustomTypeface.h"
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <chrono>
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
+
+// 글자·선·성공에 쓰는 팔레트 역할이 실제 그림에 닿는지 본다. 고대비는 기본 테마와 팔레트의 짝이 갈리므로 두 쪽을 함께 건다.
+namespace {
+    constexpr float raster_scale { 2.0f };
+    constexpr int frame_width { 480 };
+    constexpr int frame_height { 200 };
+
+    constexpr luil::ui_color marker { luil::make_ui_color(255, 0, 0) };
+    constexpr luil::ui_color second_marker { luil::make_ui_color(0, 200, 0) };
+
+    // 서로 겹치지 않는 시스템 색이다. 어느 색이 남았는지로 어느 역할로 그렸는지 안다.
+    [[nodiscard]] luil::high_contrast_colors system_colors()
+    {
+        luil::high_contrast_colors colors {};
+        colors.window_background = luil::make_ui_color(255, 255, 255);
+        colors.window_foreground = luil::make_ui_color(0, 0, 0);
+        colors.highlight_background = luil::make_ui_color(55, 0, 110);
+        colors.highlight_foreground = luil::make_ui_color(255, 255, 0);
+        colors.emphasis = luil::make_ui_color(0, 0, 159);
+        colors.disabled_foreground = luil::make_ui_color(96, 96, 96);
+        colors.button_background = luil::make_ui_color(255, 255, 255);
+        colors.button_foreground = luil::make_ui_color(0, 0, 0);
+        return colors;
+    }
+
+    // 글자마다 같은 직사각형인 글꼴이다. core test에는 OS 글꼴이 없어 글자색을 보려면 직접 지어야 한다.
+    [[nodiscard]] sk_sp<SkTypeface> block_typeface()
+    {
+        SkFontMetrics metrics {};
+        metrics.fAscent = -0.8f;
+        metrics.fDescent = 0.2f;
+        const SkPath block { SkPath::Rect(SkRect::MakeLTRB(0.05f, -0.65f, 0.45f, 0.0f)) };
+        SkCustomTypefaceBuilder builder {};
+        builder.setMetrics(metrics);
+        for (SkGlyphID glyph { 0 }; glyph < 128; ++glyph)
+            builder.setGlyph(glyph, 0.5f, block);
+        return builder.detach();
+    }
+
+    [[nodiscard]] luil::testing::raster_frame draw_tree(
+        const luil::ui_tree& tree, const luil::ui_color_palette& palette, const luil::color_theme theme, const luil::interaction_snapshot& interaction)
+    {
+        luil::testing::raster_frame frame { frame_width, frame_height, palette, raster_scale };
+        frame.set_theme(theme);
+        frame.set_typeface(block_typeface());
+        frame.draw(tree, interaction);
+        return frame;
+    }
+
+    [[nodiscard]] luil::ui_tree arranged(std::unique_ptr<luil::ui_element> element, const luil::rect_f& slot)
+    {
+        return luil::make_arranged_tree(std::move(element), slot, raster_scale);
+    }
+
+    [[nodiscard]] luil::rect_f inner(const luil::rect_f& box, const float inset)
+    {
+        return { box.x + inset, box.y + inset, box.width - 2.0f * inset, box.height - 2.0f * inset };
+    }
+
+    // `id`에 포인터를 올린 고대비 그림에서 채움은 highlight이고 그 위에는 창 글자색도 hotlight도 남지 않는다.
+    void require_hover_pair(const luil::ui_tree& tree, const luil::ui_element_id& id)
+    {
+        const luil::high_contrast_colors colors { system_colors() };
+        const luil::ui_element* const element { tree.find(id) };
+        REQUIRE(element != nullptr);
+        luil::interaction_snapshot interaction {};
+        interaction.hovered = id;
+        const luil::testing::raster_frame frame { draw_tree(tree, luil::high_contrast_palette_for(colors), luil::color_theme::high_contrast, interaction) };
+        // 테는 채움의 바깥 경계라 안쪽만 본다.
+        const luil::rect_f area { inner(element->bounds(), 4.0f) };
+        REQUIRE(frame.count_color(area, colors.highlight_background) > 0);
+        CHECK(frame.count_color(area, colors.highlight_foreground) > 0);
+        CHECK(frame.count_color(area, colors.window_foreground) == 0);
+        CHECK(frame.count_color(area, colors.emphasis) == 0);
+    }
+
+    [[nodiscard]] luil::ui_action nothing()
+    {
+        return [](const luil::ui_action_context&) -> std::vector<luil::input_action> { return {}; };
+    }
+
+    [[nodiscard]] std::chrono::year_month_day day_of(const int day)
+    {
+        return std::chrono::year { 2000 } / std::chrono::March / std::chrono::day { static_cast<unsigned>(day) };
+    }
+
+    const luil::ui_element_id subject { luil::application_element_kind(0), u8"subject" };
+}
+
+TEST_CASE("High contrast draws what sits on a hover fill in the highlight pair", "[ui][raster][high-contrast]")
+{
+    SECTION("menu items")
+    {
+        luil::menu_config config {};
+        config.border = false;
+        config.select = [](std::u8string_view) -> luil::input_action { return luil::make_app_action(0); };
+        config.items = {
+            { .key = u8"check", .label = u8"wrap", .kind = luil::menu_item_kind::check, .checked = true, .shortcut_text = u8"ctrl" },
+            { .key = u8"radio", .label = u8"radio", .kind = luil::menu_item_kind::radio, .checked = true },
+            { .key = u8"more", .label = u8"more", .children = { { .key = u8"child", .label = u8"child" } } },
+        };
+        const luil::ui_tree tree { arranged(std::make_unique<luil::menu_element>(std::move(config)), { 0.0f, 0.0f, 400.0f, 190.0f }) };
+        for (const char8_t* const key : { u8"check", u8"radio", u8"more" })
+            require_hover_pair(tree, { luil::ui_element_kind::menu_item, key });
+    }
+
+    SECTION("a menu bar item")
+    {
+        luil::menu_bar_config config {};
+        config.owner = u8"bar";
+        config.items = { { .key = u8"file", .label = u8"File" } };
+        config.set_state = [](const luil::menu_bar_state&) -> luil::input_action { return luil::make_app_action(0); };
+        const luil::ui_tree tree { arranged(std::make_unique<luil::menu_bar_element>(std::move(config)), { 0.0f, 0.0f, 400.0f, 56.0f }) };
+        require_hover_pair(tree, { luil::ui_element_kind::menu_bar_item, u8"file" });
+    }
+
+    SECTION("a checked check box")
+    {
+        luil::check_config config {};
+        config.owner = u8"wrap";
+        config.label = u8"wrap";
+        config.checked = true;
+        config.toggle = nothing();
+        const luil::ui_tree tree { arranged(std::make_unique<luil::check_element>(std::move(config)), { 0.0f, 0.0f, 300.0f, 48.0f }) };
+        require_hover_pair(tree, { luil::ui_element_kind::check, u8"wrap" });
+
+        // 채운 네모는 짝 글자색이고 그 위의 체크는 채움 바탕색으로 판다.
+        const luil::high_contrast_colors colors { system_colors() };
+        luil::interaction_snapshot interaction {};
+        interaction.hovered = { luil::ui_element_kind::check, u8"wrap" };
+        const luil::testing::raster_frame frame { draw_tree(tree, luil::high_contrast_palette_for(colors), luil::color_theme::high_contrast, interaction) };
+        // 네모는 줄 왼쪽에서 4 떨어져 세로 가운데에 선다.
+        const float side { luil::check_box_size * raster_scale };
+        const luil::rect_f line { tree.find(interaction.hovered)->bounds() };
+        const luil::rect_f mark { line.x + 4.0f * raster_scale, line.y + (line.height - side) / 2.0f, side, side };
+        CHECK(frame.count_color(mark, colors.highlight_foreground) > 0);
+        CHECK(frame.count_color(inner(mark, 4.0f), colors.highlight_background) > 0);
+    }
+
+    SECTION("radio choices and an unselected toggle segment")
+    {
+        for (const luil::choice_style style : { luil::choice_style::radio, luil::choice_style::toggle })
+        {
+            luil::choice_group_config config {};
+            config.owner = u8"pick";
+            config.style = style;
+            config.items = { { .value = u8"one", .label = u8"one" }, { .value = u8"two", .label = u8"two" } };
+            config.selected = u8"one";
+            config.select = [](std::u8string_view) -> luil::input_action { return luil::make_app_action(0); };
+            // 빈 글꼴 관리자는 글 폭을 0으로 재므로 칸이 받은 폭을 나눠 갖게 한다.
+            config.width = luil::choice_width::fill;
+            const luil::ui_tree tree { arranged(std::make_unique<luil::choice_group_element>(std::move(config)), { 0.0f, 0.0f, 400.0f, 100.0f }) };
+            // 고른 라디오 칸의 고리·점도 채움 위에서는 짝 색이다. 고른 토글 칸은 hover 채움이 서지 않는다.
+            if (style == luil::choice_style::radio)
+                require_hover_pair(tree, { luil::ui_element_kind::choice, u8"one" });
+            require_hover_pair(tree, { luil::ui_element_kind::choice, u8"two" });
+        }
+    }
+
+    SECTION("a plain button with trailing text")
+    {
+        luil::text_button_config config {};
+        config.text = u8"open";
+        config.trailing_text = u8"ctrl";
+        auto button { std::make_unique<luil::text_button_element>(subject, std::move(config)) };
+        button->set_action(luil::ui_trigger::left_click, nothing());
+        const luil::ui_tree tree { arranged(std::move(button), { 0.0f, 0.0f, 300.0f, 56.0f }) };
+        require_hover_pair(tree, subject);
+    }
+
+    SECTION("a dropdown")
+    {
+        luil::dropdown_config config {};
+        config.owner = u8"font";
+        config.text = u8"mono";
+        config.toggle = nothing();
+        const luil::ui_tree tree { arranged(std::make_unique<luil::dropdown_element>(std::move(config)), { 0.0f, 0.0f, 300.0f, 56.0f }) };
+        require_hover_pair(tree, { luil::ui_element_kind::dropdown, u8"font" });
+    }
+
+    SECTION("a date field")
+    {
+        luil::date_field_config config {};
+        config.owner = u8"due";
+        config.value = day_of(9);
+        config.set_open = [](bool) -> luil::input_action { return luil::make_app_action(0); };
+        const luil::ui_tree tree { arranged(std::make_unique<luil::date_field_element>(std::move(config)), { 0.0f, 0.0f, 300.0f, 56.0f }) };
+        require_hover_pair(tree, { luil::ui_element_kind::date_field, u8"due" });
+    }
+
+    SECTION("a color field")
+    {
+        luil::color_field_config config {};
+        config.owner = u8"ink";
+        config.value = { 120.0f, 1.0f, 1.0f, 1.0f };
+        config.set_open = [](bool) -> luil::input_action { return luil::make_app_action(0); };
+        const luil::ui_tree tree { arranged(std::make_unique<luil::color_field_element>(std::move(config)), { 0.0f, 0.0f, 300.0f, 56.0f }) };
+        require_hover_pair(tree, { luil::ui_element_kind::color_field, u8"ink" });
+    }
+
+    SECTION("a calendar day that is today")
+    {
+        luil::calendar_config config {};
+        config.owner = u8"cal";
+        config.cursor = day_of(9);
+        config.today = day_of(9);
+        config.select = [](std::chrono::year_month_day) -> luil::input_action { return luil::make_app_action(0); };
+        const luil::ui_tree tree { luil::make_arranged_tree(std::make_unique<luil::calendar_element>(std::move(config)), { 0.0f, 0.0f, 450.0f, 500.0f }, raster_scale) };
+        const luil::high_contrast_colors colors { system_colors() };
+        const luil::ui_element_id id { luil::calendar_element::day_id(u8"cal", day_of(9)) };
+        const luil::ui_element* const day { tree.find(id) };
+        REQUIRE(day != nullptr);
+        luil::interaction_snapshot interaction {};
+        interaction.hovered = id;
+        luil::testing::raster_frame frame { 460, 520, luil::high_contrast_palette_for(colors), raster_scale };
+        frame.set_theme(luil::color_theme::high_contrast);
+        frame.set_typeface(block_typeface());
+        frame.draw(tree, interaction);
+        const luil::rect_f area { inner(day->bounds(), 3.0f) };
+        REQUIRE(frame.count_color(area, colors.highlight_background) > 0);
+        CHECK(frame.count_color(area, colors.highlight_foreground) > 0);
+        CHECK(frame.count_color(area, colors.window_foreground) == 0);
+        CHECK(frame.count_color(area, colors.emphasis) == 0);
+    }
+}
+
+TEST_CASE("High contrast outlines the progress and slider tracks", "[ui][raster][high-contrast]")
+{
+    const luil::high_contrast_colors colors { system_colors() };
+    const luil::ui_color_palette contrast { luil::high_contrast_palette_for(colors) };
+    luil::ui_color_palette dark { luil::color_palette_for(luil::color_theme::dark) };
+    dark.control_border = marker;
+    const luil::rect_f slot { 20.0f, 20.0f, 200.0f, 48.0f };
+
+    SECTION("progress")
+    {
+        const luil::ui_tree tree { arranged(std::make_unique<luil::progress_element>(subject, luil::progress_config {}), slot) };
+        const luil::testing::raster_frame outlined { draw_tree(tree, contrast, luil::color_theme::high_contrast, {}) };
+        CHECK(outlined.count_color(slot, colors.window_foreground) > 0);
+        const luil::testing::raster_frame plain { draw_tree(tree, dark, luil::color_theme::dark, {}) };
+        CHECK(plain.count_color(slot, marker) == 0);
+    }
+
+    SECTION("slider")
+    {
+        const luil::ui_tree tree { arranged(std::make_unique<luil::slider_element>(subject, luil::slider_config {}), slot) };
+        const luil::testing::raster_frame outlined { draw_tree(tree, contrast, luil::color_theme::high_contrast, {}) };
+        CHECK(outlined.count_color(slot, colors.window_foreground) > 0);
+        const luil::testing::raster_frame plain { draw_tree(tree, dark, luil::color_theme::dark, {}) };
+        CHECK(plain.count_color(slot, marker) == 0);
+    }
+}
+
+TEST_CASE("High contrast draws scroll thumbs without alpha", "[ui][raster][high-contrast]")
+{
+    const luil::high_contrast_colors colors { system_colors() };
+    const luil::ui_color_palette contrast { luil::high_contrast_palette_for(colors) };
+
+    SECTION("a scrollbar")
+    {
+        luil::scrollbar_config config {};
+        config.scroll = [](float) -> luil::input_action { return luil::make_app_action(0); };
+        config.content_height = 400.0f;
+        config.viewport_height = 90.0f;
+        const luil::rect_f slot { 0.0f, 0.0f, 24.0f, 180.0f };
+        const luil::ui_tree tree { arranged(std::make_unique<luil::scrollbar_element>(subject, std::move(config)), slot) };
+        const luil::testing::raster_frame resting { draw_tree(tree, contrast, luil::color_theme::high_contrast, {}) };
+        CHECK(resting.count_color(slot, colors.window_foreground) > 0);
+        luil::interaction_snapshot hovering {};
+        hovering.hovered = subject;
+        const luil::testing::raster_frame hovered { draw_tree(tree, contrast, luil::color_theme::high_contrast, hovering) };
+        CHECK(hovered.count_color(slot, colors.highlight_background) > 0);
+        CHECK(hovered.count_color(slot, colors.window_foreground) == 0);
+    }
+
+    SECTION("the position mark of an overflowing menu")
+    {
+        luil::menu_config config {};
+        config.border = false;
+        config.maximum_height = 60.0f;
+        for (const char8_t* const key : { u8"a", u8"b", u8"c", u8"d", u8"e" })
+            config.items.push_back({ .key = key });
+        const luil::rect_f slot { 0.0f, 0.0f, 200.0f, 120.0f };
+        const luil::ui_tree tree { arranged(std::make_unique<luil::menu_element>(std::move(config)), slot) };
+        const luil::testing::raster_frame frame { draw_tree(tree, contrast, luil::color_theme::high_contrast, {}) };
+        CHECK(frame.count_color({ slot.width - 10.0f, 0.0f, 10.0f, slot.height }, colors.window_foreground) > 0);
+    }
+}
+
+TEST_CASE("Disabled fields draw their hint and glyph in the disabled color", "[ui][raster][disabled]")
+{
+    luil::ui_color_palette palette { luil::color_palette_for(luil::color_theme::dark) };
+    palette.disabled_foreground = marker;
+    palette.placeholder_foreground = second_marker;
+    const luil::rect_f slot { 0.0f, 0.0f, 300.0f, 56.0f };
+
+    SECTION("the one line field")
+    {
+        for (const bool enabled : { true, false })
+        {
+            luil::text_input_config config {};
+            config.placeholder = u8"search";
+            config.leading_glyph = U'q';
+            auto field { std::make_unique<luil::text_input_element>(subject, luil::text_input_view {}, std::move(config)) };
+            field->set_enabled(enabled);
+            const luil::ui_tree tree { arranged(std::move(field), slot) };
+            const luil::testing::raster_frame frame { draw_tree(tree, palette, luil::color_theme::dark, {}) };
+            CHECK((frame.count_color(slot, second_marker) > 0) == enabled);
+            CHECK((frame.count_color(slot, marker) > 0) == (enabled == false));
+        }
+    }
+
+    SECTION("the multiline field")
+    {
+        for (const bool enabled : { true, false })
+        {
+            luil::text_area_config config {};
+            config.placeholder = u8"memo";
+            auto field { std::make_unique<luil::text_area_element>(subject, luil::text_input_view {}, std::move(config)) };
+            field->set_enabled(enabled);
+            const luil::rect_f tall { 0.0f, 0.0f, 300.0f, 120.0f };
+            const luil::ui_tree tree { arranged(std::move(field), tall) };
+            const luil::testing::raster_frame frame { draw_tree(tree, palette, luil::color_theme::dark, {}) };
+            CHECK((frame.count_color(tall, second_marker) > 0) == enabled);
+            CHECK((frame.count_color(tall, marker) > 0) == (enabled == false));
+        }
+    }
+
+    SECTION("an empty dropdown and date field")
+    {
+        luil::dropdown_config dropdown {};
+        dropdown.owner = u8"font";
+        dropdown.placeholder = u8"font";
+        auto closed { std::make_unique<luil::dropdown_element>(std::move(dropdown)) };
+        closed->set_enabled(false);
+        CHECK(draw_tree(arranged(std::move(closed), slot), palette, luil::color_theme::dark, {}).count_color(slot, marker) > 0);
+
+        luil::date_field_config date {};
+        date.owner = u8"due";
+        date.placeholder = u8"due";
+        auto field { std::make_unique<luil::date_field_element>(std::move(date)) };
+        field->set_enabled(false);
+        CHECK(draw_tree(arranged(std::move(field), slot), palette, luil::color_theme::dark, {}).count_color(slot, marker) > 0);
+    }
+}
+
+TEST_CASE("Link text reads the link role", "[ui][raster][link]")
+{
+    luil::ui_color_palette palette { luil::color_palette_for(luil::color_theme::dark) };
+    palette.link_foreground = marker;
+    palette.primary_foreground = second_marker;
+    const luil::rect_f slot { 0.0f, 0.0f, 300.0f, 56.0f };
+
+    SECTION("a link button takes the body color while hovered")
+    {
+        luil::text_button_config config {};
+        config.text = u8"more";
+        config.visual = luil::text_button_visual::link;
+        auto button { std::make_unique<luil::text_button_element>(subject, std::move(config)) };
+        button->set_action(luil::ui_trigger::left_click, nothing());
+        const luil::ui_tree tree { arranged(std::move(button), slot) };
+        const luil::testing::raster_frame resting { draw_tree(tree, palette, luil::color_theme::dark, {}) };
+        CHECK(resting.count_color(slot, marker) > 0);
+        luil::interaction_snapshot hovering {};
+        hovering.hovered = subject;
+        const luil::testing::raster_frame hovered { draw_tree(tree, palette, luil::color_theme::dark, hovering) };
+        CHECK(hovered.count_color(slot, second_marker) > 0);
+        CHECK(hovered.count_color(slot, marker) == 0);
+    }
+
+    // 링크 조각은 배치가 잰 글 폭으로 선다. 빈 글꼴 관리자는 폭 0을 재므로 지은 글꼴의 폭(0.5 em)을 재는 측정기를 준다.
+    const luil::text_measurer measurer { [](const std::u8string_view text, const float size) { return 0.5f * size * static_cast<float>(text.size()); } };
+
+    SECTION("a link inside the one line field")
+    {
+        luil::text_input_view value {};
+        value.text = u8"site";
+        luil::text_input_config config {};
+        config.links = std::make_shared<const std::vector<luil::text_link>>(std::vector<luil::text_link> { { 0, 4, u8"https://example.com" } });
+        auto field { std::make_unique<luil::text_input_element>(subject, value, std::move(config)) };
+        field->arrange({ .slot = slot, .scale = raster_scale, .measurer = &measurer });
+        const luil::ui_tree tree { std::move(field) };
+        const luil::testing::raster_frame frame { draw_tree(tree, palette, luil::color_theme::dark, {}) };
+        CHECK(frame.count_color(slot, marker) > 0);
+    }
+
+    SECTION("a markdown link")
+    {
+        luil::markdown_config config {};
+        config.text = u8"[site](https://example.com)";
+        auto body { std::make_unique<luil::markdown_element>(subject, std::move(config)) };
+        body->arrange({ .slot = slot, .scale = raster_scale, .measurer = &measurer });
+        const luil::ui_tree tree { std::move(body) };
+        const luil::testing::raster_frame frame { draw_tree(tree, palette, luil::color_theme::dark, {}) };
+        CHECK(frame.count_color(slot, marker) > 0);
+    }
+}
+
+TEST_CASE("The keyboard focus ring reads the focus ring role", "[ui][raster][focus-ring]")
+{
+    luil::ui_color_palette palette { luil::color_palette_for(luil::color_theme::dark) };
+    palette.focus_ring = marker;
+    luil::text_button_config config {};
+    config.text = u8"open";
+    auto button { std::make_unique<luil::text_button_element>(subject, std::move(config)) };
+    button->set_action(luil::ui_trigger::left_click, nothing());
+    const luil::ui_tree tree { arranged(std::move(button), { 40.0f, 40.0f, 200.0f, 56.0f }) };
+    luil::interaction_snapshot focused {};
+    focused.focused = subject;
+    focused.focus_visible = true;
+    const luil::testing::raster_frame frame { draw_tree(tree, palette, luil::color_theme::dark, focused) };
+    CHECK(frame.count_color({ 0.0f, 0.0f, 300.0f, 140.0f }, marker) > 0);
+}

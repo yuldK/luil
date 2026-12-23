@@ -2,6 +2,7 @@
 
 #include "luil/ui/draw_primitives.h"
 #include "luil/ui/text_block.h"
+#include "ui/hover_ink.h"
 
 #include "include/core/SkCanvas.h"
 #include "include/core/SkFont.h"
@@ -54,11 +55,12 @@ namespace luil {
                 // 바깥 고리와, 선택되었을 때만 채우는 안쪽 점이다.
                 // 꺼진 칸은 고리·점·글자가 모두 비활성 색이다 (선택 묶음의 칸과 같은 팔레트 역할 하나).
                 const bool active { enabled() };
+                const bool filled { hover_fill_shown(interaction, id(), active) };
                 const float inset { choice_radio_inset * scale };
                 const float ring_size { choice_radio_ring_size * scale };
                 const float ring_top { box.y + (box.height - ring_size) / 2.0f };
-                SkPaint ring { solid_paint(active == false ? context.palette.disabled_foreground : selected_ ? context.palette.accent
-                    : context.palette.control_border)
+                SkPaint ring { solid_paint(ink_over_hover_fill(context, filled, active == false ? context.palette.disabled_foreground : selected_ ? context.palette.accent
+                    : context.palette.control_border))
                 };
                 ring.setStyle(SkPaint::kStroke_Style);
                 ring.setStrokeWidth(1.5f * scale);
@@ -68,7 +70,7 @@ namespace luil {
                 {
                     const float dot_size { 6.0f * scale };
                     const float dot_inset { (ring_size - dot_size) / 2.0f };
-                    SkPaint dot { solid_paint(active ? context.palette.accent : context.palette.disabled_foreground) };
+                    SkPaint dot { solid_paint(ink_over_hover_fill(context, filled, active ? context.palette.accent : context.palette.disabled_foreground)) };
                     dot.setAntiAlias(true);
                     context.canvas.drawOval(SkRect::MakeXYWH(box.x + inset + dot_inset, ring_top + dot_inset, dot_size, dot_size), dot);
                 }
@@ -78,7 +80,7 @@ namespace luil {
                 if (text_width > 0.0f)
                 {
                     const SkFont font { make_text_font(context, { .size = context.metrics.body_font_size, .weight = context.metrics.font_weights.body_text }) };
-                    const SkPaint foreground { solid_paint(active ? context.palette.primary_foreground : context.palette.disabled_foreground) };
+                    const SkPaint foreground { solid_paint(ink_over_hover_fill(context, filled, active ? context.palette.primary_foreground : context.palette.disabled_foreground)) };
                     static_cast<void>(draw_text_within(context.canvas, item_.label, text_left, box.y + centered_text_baseline(font, box.height), text_width, font, foreground));
                 }
             }
@@ -156,7 +158,8 @@ namespace luil {
                 // 바뀌어도 들썩이지 않는다.
                 const ui_font_weights& weights { context.metrics.font_weights };
                 const SkFont font { make_text_font(context, { .size = context.metrics.body_font_size, .weight = selected_ ? weights.selected_choice : weights.body_text }) };
-                const SkPaint foreground { solid_paint(text_color) };
+                const bool filled { selected_ == false && hover_fill_shown(interaction, id(), enabled()) };
+                const SkPaint foreground { solid_paint(ink_over_hover_fill(context, filled, text_color)) };
                 const float inset { std::min(padding_ * scale, box.width / 2.0f) };
                 const float text_room { box.width - inset * 2.0f };
                 const float text_width { std::min(measure_text(item_.label, font), text_room) };

@@ -78,6 +78,9 @@ namespace luil {
         const float radius { thickness / 2.0f };
         const SkRect track { SkRect::MakeXYWH(box.x, top, box.width, thickness) };
         context.canvas.drawRRect(SkRRect::MakeRectXY(track, radius, radius), solid_paint(context.palette.input_background));
+        // 고대비의 트랙 채움은 창 바탕색이다. 테를 둘러야 막대의 길이가 보인다.
+        if (context.theme == color_theme::high_contrast)
+            draw_inset_border(context.canvas, { box.x, top, box.width, thickness }, radius, scale_, context.palette.control_border);
 
         if (config_.segments.empty())
         {

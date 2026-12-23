@@ -170,8 +170,11 @@ namespace luil {
             alpha = 0.62f;
         else if (hovered)
             alpha = 0.45f;
-        const SkPaint thumb { solid_paint(with_alpha(context.palette.primary_foreground, alpha)) };
-        context.canvas.drawRRect(SkRRect::MakeRectXY(shape, radius, radius), thumb);
+        ui_color color { with_alpha(context.palette.primary_foreground, alpha) };
+        // 고대비는 알파를 섞지 않는다. 쉼은 창 전경색이고 잡을 수 있음은 highlight로 말한다.
+        if (context.theme == color_theme::high_contrast)
+            color = hovered || pressed ? context.palette.button_hover_background : context.palette.primary_foreground;
+        context.canvas.drawRRect(SkRRect::MakeRectXY(shape, radius, radius), solid_paint(color));
     }
     access_info scrollbar_element::accessibility() const
     {
