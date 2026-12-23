@@ -33,6 +33,7 @@ namespace luil {
     // 밝은 화면·시스템(대각선 분할)·어두운 화면을 카드로 고르는 배타 선택이다.
     // Tab에서는 한 자리이고 방향키로 카드를 오간다. 값은 앱이 소유한다.
     // 카드는 고정 크기이고 낮은 폭에서는 다음 줄로 넘어간다.
+    // 잠글 때는 배치 전에 `set_enabled(false)`를 건다. 카드가 함께 꺼진다 (`accent_picker_element`도 같다).
     class theme_picker_element final : public ui_element
     {
     public:
