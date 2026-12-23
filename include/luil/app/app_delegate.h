@@ -7,6 +7,8 @@
 #include "luil/ui/ui_element.h"
 #include "luil/ui/ui_events.h"
 
+#include <string>
+
 namespace luil {
     // 앱이 보이는 상태다. 플랫폼의 수명 주기를 앱이 알아야 하는 둘로 줄인 것이다.
     enum class app_lifecycle
@@ -17,6 +19,35 @@ namespace luil {
         // **저장할 마지막 기회일 수 있다.** 모바일 OS는 이 뒤에 종료 알림 없이 프로세스를
         // 거둘 수 있어, 종료 신호(`logic_driver::make_close_message`)만 믿을 수 없다.
         background,
+    };
+
+    // 실행 중에 난 실패의 종류다 (`app_delegate::on_runtime_failure`).
+    enum class runtime_failure_kind
+    {
+        // logic이나 input thread가 예외로 멈췄다 (`app_host::faulted`). 새 frame도 입력 처리도 더는 없다.
+        worker_stopped,
+        // 표면을 그리지 못했다.
+        render_failed,
+        // 화면 남기기나 녹화(`capture_request`·`record_request`)를 하지 못했다. 녹화는 저장됐지만 frame을 흘린 때도 온다.
+        capture_failed,
+    };
+
+    // 실행 중에 난 실패 하나다.
+    struct runtime_failure
+    {
+        runtime_failure_kind kind { runtime_failure_kind::worker_stopped };
+        // 개발자가 읽을 영어 진단이다. 비어 있지 않다. 사용자에게 보일 안내는 앱이 종류를 보고 짓는다.
+        std::u8string message {};
+        // 실패한 표면의 id다. 주 창과 `worker_stopped`는 빈 글이다.
+        std::u8string surface {};
+        // `capture_failed`면 요청한 파일 경로다. 어느 요청의 실패인지 이것으로 짝짓는다.
+        //  - 녹화를 멈추다 난 실패에는 시작할 때의 경로가 실린다. 시작한 적 없는 녹화를 멈췄으면 빈 글이다.
+        std::u8string path {};
+        // 앱을 계속 돌릴 수 없다. 훅이 돌아오면 라이브러리가 창을 닫는다.
+        //  - `worker_stopped`와 주 창의 `render_failed`가 그렇다.
+        bool fatal { false };
+
+        [[nodiscard]] bool operator==(const runtime_failure&) const noexcept = default;
     };
 
     // 창(표면) 하나의 크기·배율과 폭 등급이다.
@@ -67,6 +98,23 @@ namespace luil {
         virtual void on_started(app_host& host)
         {
             static_cast<void>(host);
+        }
+
+        // 실행 중에 실패가 났다. **UI thread에서, 창의 메시지를 처리하는 차례에** 실패 하나마다 한 번 부른다. 그리기나 입력
+        // 처리 도중에는 부르지 않으므로 여기서 대화상자를 띄워도 된다.
+        //  - 참이면 앱이 받았다는 뜻이고 라이브러리는 사용자에게 아무것도 보이지 않는다. 거짓(기본)이면 라이브러리가 진단을
+        //    남기고, `failure.fatal`이면 메시지 상자로 알린다.
+        //  - `failure.fatal`이면 답과 관계없이 훅이 돌아온 뒤 창을 닫는다. 저장하지 않은 일을 지킬 마지막 자리다.
+        //  - `worker_stopped`면 logic이나 input thread가 이미 멈췄다. logic이 멈췄으면 `host`에 게시한 메시지는 처리되지
+        //    않으므로 저장은 여기서 직접 한다. 멈춘 thread가 던지기 전까지 만지던 상태는 반쯤 바뀌었을 수 있다.
+        //  - 이 훅이 돌아올 때까지 다른 실패는 기다리고 사용자의 닫기도 미뤄진다. 훅이 던지면 받지 않은 것으로 본다.
+        //  - 종료 중에(`logic_driver::make_close_message`를 처리하다) 난 예외는 알리지 않고 진단만 남긴다.
+        //  - Win32 host가 부른다. macOS, iOS, Android host는 아직 부르지 않는다.
+        [[nodiscard]] virtual bool on_runtime_failure(app_host& host, const runtime_failure& failure)
+        {
+            static_cast<void>(host);
+            static_cast<void>(failure);
+            return false;
         }
 
         // 파일·폴더 대화상자의 결과다. 취소·실패·미지원도 구별해 알린다.

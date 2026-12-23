@@ -494,32 +494,34 @@ namespace {
 
 TEST_CASE("A driver exception faults the host instead of terminating the process", "[win32][host][fault]")
 {
-    const auto verify_fault = [](const throwing_driver::throw_point point, const bool needs_ping) {
+    const auto verify_fault = [](const throwing_driver::throw_point point, const std::u8string& what, const bool needs_ping) {
         throwing_driver driver { point };
         {
             luil::win32::app_host host { luil::win32::app_host::config {}, driver, nullptr };
             if (needs_ping)
                 host.post_app_message(luil::app_message { ping_intent { u8"boom" } });
             REQUIRE(wait_until([&] { return host.faulted(); }));
+            // 어느 thread가 무엇으로 멈췄는지가 남는다.
+            REQUIRE(host.fault_message() == u8"The logic thread stopped on an exception: " + what);
         }
         // 파괴(=shutdown)가 terminate·hang 없이 여기까지 온 것 자체가 검증이다.
     };
 
     SECTION("start")
     {
-        verify_fault(throwing_driver::throw_point::start, false);
+        verify_fault(throwing_driver::throw_point::start, u8"start", false);
     }
     SECTION("make_frame")
     {
-        verify_fault(throwing_driver::throw_point::make_frame, false);
+        verify_fault(throwing_driver::throw_point::make_frame, u8"make_frame", false);
     }
     SECTION("handle")
     {
-        verify_fault(throwing_driver::throw_point::handle, true);
+        verify_fault(throwing_driver::throw_point::handle, u8"handle", true);
     }
     SECTION("tick")
     {
-        verify_fault(throwing_driver::throw_point::tick, false);
+        verify_fault(throwing_driver::throw_point::tick, u8"tick", false);
     }
 }
 
@@ -531,9 +533,99 @@ TEST_CASE("A policy exception faults the host instead of terminating the process
         luil::win32::app_host host { luil::win32::app_host::config {}, driver, &policy };
         REQUIRE(wait_until([&] { return driver.started.load(); }));
         // pump가 정책을 부르다 던지면 input thread의 가드가 받는다.
+        REQUIRE(host.fault_message().empty());
         host.post_raw_input(luil::key_pressed_event { luil::key_code::f5 });
         REQUIRE(wait_until([&] { return host.faulted(); }));
+        REQUIRE(host.fault_message() == u8"The input thread stopped on an exception: on_key");
     }
+}
+
+namespace {
+    // 던지는 것을 시험이 고르는 driver다.
+    class chosen_throw_driver final : public luil::win32::logic_driver
+    {
+    public:
+        explicit chosen_throw_driver(std::function<void()> raise)
+            : raise_ { std::move(raise) }
+        {
+        }
+
+        void handle(luil::app_message) override
+        {
+            raise_();
+        }
+
+        [[nodiscard]] std::shared_ptr<const luil::win32::ui_frame> make_frame() override
+        {
+            return std::make_shared<luil::win32::ui_frame>();
+        }
+
+        [[nodiscard]] luil::app_message make_close_message() override
+        {
+            return {};
+        }
+
+        [[nodiscard]] bool shutdown_completed() const override
+        {
+            return true;
+        }
+
+    private:
+        std::function<void()> raise_ {};
+    };
+}
+
+TEST_CASE("A stopped worker wakes the UI thread after the fault is visible", "[win32][host][fault]")
+{
+    // 멈춘 thread는 더 게시하지 않는다. 이 깨우기가 없으면 UI thread는 다음 이벤트가 올 때까지 모른다.
+    std::atomic<int> fault_wakes { 0 };
+    std::atomic<int> refusals { 0 };
+    std::atomic<luil::win32::app_host*> watched { nullptr };
+    luil::win32::app_host::config config {};
+    config.wake.snapshot = [&] {
+        const luil::win32::app_host* const host { watched.load() };
+        if (host == nullptr || host->faulted() == false)
+            return true;
+        // 메시지 큐가 가득 찬 것처럼 두 번 거절한다. 다시 보내지 않으면 신호는 영영 오지 않는다.
+        if (refusals.fetch_add(1) < 2)
+            return false;
+        // 신호가 왔을 때 내용도 이미 읽을 수 있어야 한다.
+        if (host->fault_message().empty() == false)
+            fault_wakes.fetch_add(1);
+        return true;
+    };
+    SECTION("logic thread")
+    {
+        chosen_throw_driver driver { [] { throw std::runtime_error { "handle" }; } };
+        luil::win32::app_host host { std::move(config), driver, nullptr };
+        watched.store(&host);
+        host.post_app_message(luil::app_message { ping_intent { u8"boom" } });
+        REQUIRE(wait_until([&] { return fault_wakes.load() > 0; }));
+        host.shutdown();
+    }
+    SECTION("input thread")
+    {
+        counting_driver driver {};
+        throwing_policy policy {};
+        luil::win32::app_host host { std::move(config), driver, &policy };
+        watched.store(&host);
+        host.post_raw_input(luil::key_pressed_event { luil::key_code::f5 });
+        REQUIRE(wait_until([&] { return fault_wakes.load() > 0; }));
+        host.shutdown();
+    }
+}
+
+TEST_CASE("The fault message survives text that is not UTF-8 and exceptions without text", "[win32][host][fault]")
+{
+    const auto message_of = [](std::function<void()> raise) {
+        chosen_throw_driver driver { std::move(raise) };
+        luil::win32::app_host host { luil::win32::app_host::config {}, driver, nullptr };
+        host.post_app_message(luil::app_message { ping_intent { u8"boom" } });
+        REQUIRE(wait_until([&] { return host.faulted(); }));
+        return host.fault_message();
+    };
+    REQUIRE(message_of([] { throw std::runtime_error { "bad \xFF byte" }; }) == u8"The logic thread stopped on an exception: bad \uFFFD byte");
+    REQUIRE(message_of([] { throw 7; }) == u8"The logic thread stopped on an exception of an unknown type.");
 }
 
 namespace {

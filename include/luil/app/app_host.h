@@ -708,6 +708,8 @@ namespace luil {
     // 예외는 오류 전달 수단이 아니다. 콜백이 던지면 logic thread가 그 예외를
     // 삼키고 `app_host::faulted()`에 기록한 뒤 멈춘다 — frame 게시와 메시지
     // 처리가 함께 멎으므로, 오류는 값(메시지·frame 상태)으로 나른다.
+    //  - 멈춘 뒤에는 플랫폼 host가 `app_delegate::on_runtime_failure`로 앱에 알린다. 그 훅은 UI thread에서 불리고 driver는
+    //    이미 멈춰 있다.
     class logic_driver
     {
     public:
@@ -855,7 +857,12 @@ namespace luil {
 
         // logic 또는 input thread가 예외로 멈췄는지다 (임의 스레드에서 조회 가능).
         // 참이면 새 frame과 입력 처리가 더는 없다 — 창을 닫고 종료하는 것이 맞다.
+        //  - 멈춘 thread가 `wake_signals::snapshot`으로 UI thread를 깨운다. 플랫폼 host는 그 신호를 처리할 때마다 이것을 보고
+        //    앱에 알린 뒤(`app_delegate::on_runtime_failure`) 자기 방식으로 끝낸다.
         [[nodiscard]] bool faulted() const noexcept;
+        // 멈춘 까닭이다: 어느 thread인지와 예외의 `what()`이다 (임의 스레드에서 조회 가능). 멈추지 않았으면 빈 글이다.
+        //  - 둘 다 멈췄으면 먼저 멈춘 쪽의 것이다. 개발자가 읽을 영어 진단이고 올바른 UTF-8이다.
+        [[nodiscard]] std::u8string fault_message() const;
 
         // UI thread 전용 진입점이다 (창 프로시저가 받은 입력을 그대로 넣는다).
         // 입력 inbox는 drop_oldest라 밀리면 오래된 것부터 버려진다.
