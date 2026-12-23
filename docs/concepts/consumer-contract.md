@@ -96,7 +96,7 @@ luil_ios_sign_bundle(my_app
 
 ## HTTP와 웹뷰
 
-`luil::net::http_client`의 사용 여부는 앱이 정하지만 별도 선택 빌드 기능은 아니다. 응답을 앱 메시지로 옮겨 `app_host::post_app_message()`에 전달할 수 있다. 이 게시 함수는 어느 스레드에서든 호출 가능하며 포화 시 거절된 메시지는 `app_inbox_statistics()`로 관찰한다. 앱이 소유한 클라이언트는 host가 사라지기 전에 `stop()`으로 중지한다.
+`luil::net::http_client`의 사용 여부는 앱이 정하지만 별도 선택 빌드 기능은 아니다. 응답은 앱 메시지로 옮겨 `app_host::post_app_message_holding(message, {})`에 전달한다. 어느 스레드에서든 호출할 수 있고, 앱 inbox가 가득 차면 순서를 지켜 다시 넣는다. `post_app_message()`는 가득 찬 inbox에서 메시지를 버리며 `app_inbox_statistics()`로만 드러나므로 완료 답에는 쓰지 않는다. 다시 넣으려고 들고 있는 메시지에는 상한이 없고, 종료 중에는 버린다. SMB·WebSocket·동영상 재생기의 `deliver`도 같다. 앱이 소유한 클라이언트는 host가 사라지기 전에 `stop()`으로 중지한다.
 
 웹뷰는 `ui_frame::webviews`에 `ui_webview`를 넣고 tree에 같은 id를 owner로 갖는 `webview_element`를 배치한다. 비어 있지 않은 `user_data_folder`가 필수이며 신뢰 경계가 다른 페이지에는 프로필을 분리한다. 주소는 `navigate_revision`, 페이지로 보낼 JSON은 `post_revision`을 변경해 요청한다. `anchor`를 바꾸면 웹뷰가 재생성되어 페이지 상태가 사라진다.
 

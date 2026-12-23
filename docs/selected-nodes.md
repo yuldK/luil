@@ -84,7 +84,7 @@ macOS는 같은 헤더와 훅을 AVFoundation으로 세운다. `parent_window`�
 luil::win32::media_player_config config {};
 config.parent_window = window;
 config.deliver = [&host](luil::win32::media_event event) {
-    host.post_app_message(luil::app_message { std::move(event) });
+    host.post_app_message_holding(luil::app_message { std::move(event) }, {});
 };
 player = luil::win32::media_player::create(std::move(config), error);
 if (player != nullptr)
@@ -115,7 +115,7 @@ HTTP처럼 배출구 하나에서 불변 값을 앱 메시지로 옮긴다. 연�
 ```cpp
 luil::net::websocket_client_config config {};
 config.deliver = [&host](luil::net::websocket_event event) {
-    host.post_app_message(luil::app_message { std::move(event) });
+    host.post_app_message_holding(luil::app_message { std::move(event) }, {});
 };
 auto client = luil::net::websocket_client::create(
     { .url = u8"wss://example.com/socket" }, std::move(config), error);

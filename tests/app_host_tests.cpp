@@ -406,6 +406,35 @@ TEST_CASE("File dialog messages reach the app in order after a saturated inbox d
     CHECK(driver.dialog_results[1].status == unsupported.status);
 }
 
+// net·미디어 client의 `deliver` 예시가 쓰는 길이다. 답을 가려 볼 수 있게 번호가 있는 메시지를 답으로 삼는다.
+TEST_CASE("Worker answers posted holding an empty grant survive a saturated app inbox in order", "[host][net]")
+{
+    blocking_driver driver {};
+    luil::app_host host { luil::app_host::config {}, driver, nullptr };
+    for (int index { 0 }; index < 2048; ++index)
+        host.post_app_message(luil::app_message { ping_intent { u8"flood" } });
+
+    const auto rejected { host.app_inbox_statistics().rejected };
+    CHECK(rejected > 0);
+    // 같은 때에 `post_app_message`로 보낸 것은 버려진다. 아래 답들과 견준다.
+    host.post_app_message(luil::app_message { luil::file_dialog_result { 100, luil::file_dialog_status::unsupported } });
+    CHECK(host.app_inbox_statistics().rejected > rejected);
+    const auto answer = [&host] {
+        for (std::uint64_t id { 1 }; id <= 3; ++id)
+            host.post_app_message_holding(luil::app_message { luil::file_dialog_result { id, luil::file_dialog_status::unsupported } }, {});
+    };
+    std::thread worker { answer };
+    worker.join();
+
+    driver.gate.store(true);
+    REQUIRE(wait_until([&] { return driver.dialogs.load() >= 3; }));
+    host.shutdown();
+    REQUIRE(driver.dialog_results.size() == 3u);
+    CHECK(driver.dialog_results[0].id == 1u);
+    CHECK(driver.dialog_results[1].id == 2u);
+    CHECK(driver.dialog_results[2].id == 3u);
+}
+
 namespace {
     // 지정한 콜백 하나에서 던지는 driver다.
     // 스레드 최상단 가드가 예외를 faulted로 바꾸는지 검증한다.

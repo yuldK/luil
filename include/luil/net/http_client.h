@@ -15,12 +15,17 @@ namespace luil::net {
         //
         // **client가 소유한 thread에서 불린다** — logic thread도 UI thread도 아니다.
         // 앱이 여기서 할 일은 값을 자기 thread로 나르는 것 하나이고, 이 저장소에서
-        // 그 길은 `app_host::post_app_message`다 (thread-safe, 막히지 않는다):
+        // 그 길은 `app_host::post_app_message_holding`이다 (thread-safe, 막히지 않는다):
         //
         //     config.deliver = [&host](luil::net::http_response response) {
-        //         host.post_app_message(luil::app_message { fetch_done { std::move(response) } });
+        //         host.post_app_message_holding(luil::app_message { fetch_done { std::move(response) } }, {});
         //     };
         //
+        //  - **`post_app_message`로 넘기지 않는다.** app inbox가 가득 차면 그 함수는 메시지를 알림 없이
+        //    버려서, 답을 잃은 앱은 "아직 오는 중"에 머문다. `post_app_message_holding`은 자리가 날 때까지
+        //    들고 있다가 이 함수로 보낸 순서대로 넣는다. 둘째 인자는 함께 쥘 배경 작업 시간이라 비워 둔다.
+        //    앱이 끝나는 중이면 버린다 (받을 쪽이 없다). 들고 있는 메시지에는 상한이 없어, logic이 오래
+        //    멈춰 있으면 답이 그만큼 메모리에 쌓인다.
         //  - **요청마다 callback을 받지 않는 이유가 여기 있다.** 그러면 앱 상태를
         //    이 thread에서 만지는 코드가 자연스러워지고, 이 라이브러리에서 스레드를
         //    건너는 길은 메시지 하나여야 한다 (docs/concepts/threading-model.md).

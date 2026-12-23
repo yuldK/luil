@@ -247,7 +247,8 @@ namespace luil::net {
     struct smb_client_config
     {
         // 유일한 답의 출구다. client의 배달 thread에서 차례로 불린다. 짧게 끝내고 앱 메시지로 넘긴다
-        // (`app_host::post_app_message`). 안에서 `send`·`cancel`을 불러도 되고 `stop`은 부르지 않는다.
+        // (`app_host::post_app_message_holding(message, {})`). `post_app_message`는 app inbox가 가득 차면 답을 알림
+        // 없이 버린다. 안에서 `send`·`cancel`을 불러도 되고 `stop`은 부르지 않는다.
         std::function<void(smb_response)> deliver {};
         // 동시에 도는 요청의 상한이다. 넘는 `send`는 숨은 줄 없이 바로 거절된다.
         std::size_t max_in_flight { 4 };

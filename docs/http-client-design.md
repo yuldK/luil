@@ -9,7 +9,7 @@
 ```cpp
 luil::net::http_client_config config {};
 config.deliver = [&host](luil::net::http_response response) {
-    host.post_app_message(luil::app_message { fetch_finished { std::move(response) } });
+    host.post_app_message_holding(luil::app_message { fetch_finished { std::move(response) } }, {});
 };
 
 std::u8string error;
@@ -135,7 +135,15 @@ Image parsing은 [이미지 디코딩](image-decode-design.md)과 같은 제한�
 
 ## Delivery thread
 
-`deliver`는 client-owned processing thread에서 직렬로 실행된다. Callback은 짧게 유지하고 response를 thread-safe application channel로 옮겨야 한다. `app_host::post_app_message`가 기본 bridge다.
+`deliver`는 client-owned processing thread에서 직렬로 실행된다. Callback은 짧게 유지하고 response를 thread-safe application channel로 옮겨야 한다. `app_host::post_app_message_holding(message, {})`가 기본 bridge다.
+
+`post_app_message`를 쓰지 않는 까닭은 app inbox가 `reject_newest`라서다. Inbox가 가득 차면 그 함수는 메시지를 알림 없이 버린다. 받아들인 request에는 response가 정확히 하나 온다는 계약에 기대는 앱은 버려진 response를 영원히 기다린다. `post_app_message_holding`은 자리가 날 때까지 message를 들고 있다가 이 함수로 보낸 순서대로 넣는다. 둘째 인자는 함께 쥘 배경 작업 시간이라 비워 둔다. 그 대신 지켜지지 않는 것이 있다.
+
+- 순서는 이 함수로 보낸 것끼리만 지켜진다. Inbox가 찬 동안 `post_app_message`로 보낸 message는 들고 있는 것을 앞지를 수 있다.
+- 들고 있는 message에는 상한이 없다. Logic이 오래 밀리면 response가 그만큼 메모리에 쌓인다. `max_pending_responses`는 `deliver`가 돌아온 ticket을 세지 않는다.
+- 종료 중에는 버린다. 받을 쪽이 없기 때문이다.
+
+SMB, WebSocket, 동영상 재생기의 `deliver`도 같은 길을 쓴다.
 
 Callback에서 `send`, `cancel`, `start_heartbeat`를 호출할 수 있다. Exception은 잡히며 해당 response는 폐기되므로 callback은 가능한 한 throw하지 않아야 한다. 빈 callback은 response를 조용히 폐기한다.
 
