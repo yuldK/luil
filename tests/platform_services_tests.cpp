@@ -85,6 +85,39 @@ namespace {
             ++count;
         return count;
     }
+
+    [[nodiscard]] std::wstring rules_text(const PSECURITY_DESCRIPTOR descriptor)
+    {
+        wchar_t* text { nullptr };
+        if (ConvertSecurityDescriptorToStringSecurityDescriptorW(descriptor, SDDL_REVISION_1, DACL_SECURITY_INFORMATION, &text, nullptr) == FALSE)
+            return {};
+        const std::wstring result { text };
+        LocalFree(text);
+        return result;
+    }
+
+    // 파일의 접근 규칙(DACL)을 SDDL로 적은 것이다.
+    [[nodiscard]] std::wstring rules_of(const std::wstring& path)
+    {
+        ACL* rules { nullptr };
+        PSECURITY_DESCRIPTOR descriptor { nullptr };
+        REQUIRE(GetNamedSecurityInfoW(path.c_str(), SE_FILE_OBJECT, DACL_SECURITY_INFORMATION, nullptr, nullptr, &rules, nullptr, &descriptor) == ERROR_SUCCESS);
+        const std::wstring result { rules_text(descriptor) };
+        LocalFree(descriptor);
+        return result;
+    }
+
+    void give_rules(std::wstring path, const wchar_t* const sddl, const SECURITY_INFORMATION inheritance)
+    {
+        PSECURITY_DESCRIPTOR descriptor { nullptr };
+        REQUIRE(ConvertStringSecurityDescriptorToSecurityDescriptorW(sddl, SDDL_REVISION_1, &descriptor, nullptr) != FALSE);
+        BOOL present { FALSE };
+        BOOL defaulted { FALSE };
+        ACL* rules { nullptr };
+        REQUIRE(GetSecurityDescriptorDacl(descriptor, &present, &rules, &defaulted) != FALSE);
+        REQUIRE(SetNamedSecurityInfoW(path.data(), SE_FILE_OBJECT, DACL_SECURITY_INFORMATION | inheritance, nullptr, nullptr, rules, nullptr) == ERROR_SUCCESS);
+        LocalFree(descriptor);
+    }
 }
 
 TEST_CASE("A failed write flush or rename discards only the temporary file", "[platform][atomic-file]")
@@ -198,42 +231,62 @@ TEST_CASE("Replacing a file keeps the access rules given to it", "[platform][ato
     const auto path { folder.file(L"shared") };
     REQUIRE(luil::replace_file_atomically(path, bytes_of("original")).ok());
     const std::wstring native { std::filesystem::path { path }.wstring() };
-    const auto rules_of = [&native]() {
-        ACL* rules { nullptr };
-        PSECURITY_DESCRIPTOR descriptor { nullptr };
-        REQUIRE(GetNamedSecurityInfoW(native.c_str(), SE_FILE_OBJECT, DACL_SECURITY_INFORMATION, nullptr, nullptr, &rules, nullptr, &descriptor) == ERROR_SUCCESS);
-        wchar_t* text { nullptr };
-        REQUIRE(ConvertSecurityDescriptorToStringSecurityDescriptorW(descriptor, SDDL_REVISION_1, DACL_SECURITY_INFORMATION, &text, nullptr) != FALSE);
-        const std::wstring result { text };
-        LocalFree(text);
-        LocalFree(descriptor);
-        return result;
-    };
-    const auto give = [&native](const wchar_t* const sddl, const SECURITY_INFORMATION inheritance) {
-        PSECURITY_DESCRIPTOR descriptor { nullptr };
-        REQUIRE(ConvertStringSecurityDescriptorToSecurityDescriptorW(sddl, SDDL_REVISION_1, &descriptor, nullptr) != FALSE);
-        BOOL present { FALSE };
-        BOOL defaulted { FALSE };
-        ACL* rules { nullptr };
-        REQUIRE(GetSecurityDescriptorDacl(descriptor, &present, &rules, &defaulted) != FALSE);
-        std::wstring name { native };
-        REQUIRE(SetNamedSecurityInfoW(name.data(), SE_FILE_OBJECT, DACL_SECURITY_INFORMATION | inheritance, nullptr, nullptr, rules, nullptr) == ERROR_SUCCESS);
-        LocalFree(descriptor);
-    };
 
     SECTION("a rule added next to the inherited ones")
     {
-        give(L"D:(A;;FR;;;WD)", UNPROTECTED_DACL_SECURITY_INFORMATION);
+        give_rules(native, L"D:(A;;FR;;;WD)", UNPROTECTED_DACL_SECURITY_INFORMATION);
     }
     SECTION("rules detached from the folder")
     {
-        give(L"D:(A;;FA;;;WD)", PROTECTED_DACL_SECURITY_INFORMATION);
+        give_rules(native, L"D:(A;;FA;;;WD)", PROTECTED_DACL_SECURITY_INFORMATION);
     }
-    const std::wstring before { rules_of() };
+    const std::wstring before { rules_of(native) };
     REQUIRE(before.find(L";;;WD)") != std::wstring::npos);
     REQUIRE(luil::replace_file_atomically(path, bytes_of("new contents")).ok());
-    REQUIRE(rules_of() == before);
+    REQUIRE(rules_of(native) == before);
     REQUIRE(read_text(path) == "new contents");
+    REQUIRE(files_in(folder.path()) == 1u);
+}
+
+TEST_CASE("The temporary file has the target's access rules before the contents go in", "[platform][atomic-file]")
+{
+    const scratch_folder folder {};
+    const auto path { folder.file(L"narrow") };
+    REQUIRE(luil::replace_file_atomically(path, bytes_of("original")).ok());
+    const std::wstring native { std::filesystem::path { path }.wstring() };
+    // 읽기만 남긴 좁은 규칙이다. 이 계정에도 쓰기를 주지 않으므로 내용은 이미 연 핸들로만 들어간다.
+    give_rules(native, L"D:(A;;FR;;;WD)", PROTECTED_DACL_SECURITY_INFORMATION);
+    const std::wstring before { rules_of(native) };
+    static std::wstring rules_at_write {};
+    rules_at_write.clear();
+    luil::win32::file_operations operations {};
+
+    SECTION("the write goes through")
+    {
+        operations.write = [](HANDLE file, LPCVOID data, DWORD size, LPDWORD written, LPOVERLAPPED overlapped) -> BOOL {
+            ACL* rules { nullptr };
+            PSECURITY_DESCRIPTOR descriptor { nullptr };
+            if (GetSecurityInfo(file, SE_FILE_OBJECT, DACL_SECURITY_INFORMATION, nullptr, nullptr, &rules, nullptr, &descriptor) == ERROR_SUCCESS)
+            {
+                rules_at_write = rules_text(descriptor);
+                LocalFree(descriptor);
+            }
+            return WriteFile(file, data, size, written, overlapped);
+        };
+        REQUIRE(luil::win32::replace_file(path, bytes_of("new contents"), operations).ok());
+        REQUIRE(rules_at_write == before);
+        REQUIRE(read_text(path) == "new contents");
+    }
+    SECTION("a failed write still removes the temporary file")
+    {
+        operations.write = [](HANDLE, LPCVOID, DWORD, LPDWORD, LPOVERLAPPED) -> BOOL {
+            SetLastError(ERROR_DISK_FULL);
+            return FALSE;
+        };
+        REQUIRE_FALSE(luil::win32::replace_file(path, bytes_of("new contents"), operations).ok());
+        REQUIRE(read_text(path) == "original");
+    }
+    REQUIRE(rules_of(native) == before);
     REQUIRE(files_in(folder.path()) == 1u);
 }
 
