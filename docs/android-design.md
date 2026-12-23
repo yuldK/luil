@@ -36,6 +36,8 @@ luil이 Android(arm64-v8a)에서 서는 층과 경계, 그 모양을 고른 까�
 
 GPU API가 플랫폼마다 달라도 앱이 같은 값을 쓰도록 `renderer_mode::gpu`가 "이 플랫폼의 GPU 경로"를 뜻한다. `direct3d`는 Windows에서 `gpu`와 같다.
 
+입력기 연동은 칸의 글 전체를 65,536바이트 버퍼로 주고받는다. modified UTF-8로 65,520바이트를 넘는 칸은 화면 키보드로 고치지 못하고 앱에 알린다 ([텍스트 입력](concepts/text-input.md#android-ime)).
+
 ### 키 코드
 
 영문자·숫자는 이름 있는 `key_code`라 플랫폼 사이에서 같다. 그 밖의 키는 `first_platform_key + 네이티브 코드`이고 **플랫폼마다 뜻이 다른 불투명 값**이다. 바이너리 하나는 플랫폼 하나에서만 돌아 값이 겹쳐도 문제가 없다.

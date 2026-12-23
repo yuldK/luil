@@ -238,5 +238,15 @@ namespace luil {
             static_cast<void>(data);
             return {};
         }
+
+        // 초점 칸의 글이 플랫폼 입력기 연동의 크기 상한을 넘어 화면 키보드의 편집을 받지 못한다. 반환 메시지는 app inbox로
+        // 간다. 빈 메시지는 게시하지 않는다. Android만 부른다 (docs/concepts/text-input.md의 Android IME).
+        //  - 상한을 넘는 칸에 초점이 섰거나 칸의 글이 상한을 넘게 됐을 때, 그리고 상한을 넘기는 입력기 입력을 버렸을 때
+        //    불린다. 읽기 전용 칸은 알리지 않는다.
+        [[nodiscard]] virtual app_message make_text_input_limit_message(text_input_target target)
+        {
+            static_cast<void>(target);
+            return {};
+        }
     };
 }

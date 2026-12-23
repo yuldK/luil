@@ -88,8 +88,11 @@ namespace {
                         secret_keyboard.push_back(secret);
                     },
                 .configure = [this](const luil::text_input_options& options) { configured.push_back(options); },
+                .over_limit = [this](const luil::text_input_target target) { over_limit.push_back(target); },
             };
         }
+
+        std::vector<luil::text_input_target> over_limit {};
 
         std::vector<luil::android::ime_state> sent {};
         std::vector<bool> keyboard {};
@@ -621,4 +624,156 @@ TEST_CASE("Moving between a single line and a multiline box rebuilds the keyboar
     host.committed.multiline = false;
     session.synchronize();
     REQUIRE(platform.configured.size() == configured + 2u);
+}
+
+TEST_CASE("The modified UTF-8 size matches the converted text", "[android][ime][limit]")
+{
+    const std::u8string text { u8"a\0b한😀", 10 };
+    REQUIRE(luil::android::modified_utf8_size(text) == luil::android::modified_utf8_from_utf8(text).size());
+    REQUIRE(luil::android::modified_utf8_size(u8"") == 0u);
+}
+
+TEST_CASE("A text at the IME limit is handed over and one byte more blocks the box", "[android][ime][limit]")
+{
+    fake_host host {};
+    fake_platform platform {};
+    luil::android::ime_session session { host, platform.hooks() };
+    host.target = note;
+    host.committed = { std::u8string(luil::android::ime_text_limit, u8'a'), 0, 0 };
+    host.committed.multiline = true;
+    session.synchronize();
+    REQUIRE(platform.sent.size() == 1u);
+    REQUIRE(platform.sent.back().text.size() == luil::android::ime_text_limit);
+    REQUIRE(platform.keyboard == std::vector<bool> { true });
+    REQUIRE(platform.over_limit.empty());
+
+    // 앱이 한 byte를 더했다 (붙여넣기). 글을 넘기지 않고 IME를 비우고 키보드를 내리고 알린다.
+    host.committed.text.push_back(u8'b');
+    session.synchronize();
+    REQUIRE(platform.sent.size() == 2u);
+    REQUIRE(platform.sent.back().text.empty());
+    REQUIRE(platform.keyboard == std::vector<bool> { true, false });
+    REQUIRE(platform.over_limit == std::vector<luil::text_input_target> { note });
+
+    // 비운 IME에서 온 상태로 칸을 덮지 않는다. 다시 눌러도 키보드는 뜨지 않는다.
+    session.accept({ u8"x", { 1, 1 }, {} });
+    session.accept({ u8"ㅎ", { 1, 1 }, { 0, 1 } });
+    session.request_keyboard();
+    REQUIRE(host.edits.empty());
+    REQUIRE(host.compositions.empty());
+    REQUIRE(platform.keyboard == std::vector<bool> { true, false });
+
+    // 긴 채로 바뀌는 동안은 다시 알리지 않는다.
+    host.committed.caret = 1;
+    host.committed.anchor = 1;
+    session.synchronize();
+    REQUIRE(platform.sent.size() == 2u);
+    REQUIRE(platform.over_limit.size() == 1u);
+
+    // 상한 안으로 돌아오면 다시 넘기고, 다시 누르면 키보드가 뜬다.
+    host.committed = { u8"short", 5, 5 };
+    host.committed.multiline = true;
+    session.synchronize();
+    REQUIRE(platform.sent.back().text == u8"short");
+    session.request_keyboard();
+    REQUIRE(platform.keyboard == std::vector<bool> { true, false, true });
+    session.accept({ u8"shorts", { 6, 6 }, {} });
+    REQUIRE(host.edits.size() == 1u);
+}
+
+TEST_CASE("Focusing a box over the IME limit never hands over the text of another box", "[android][ime][limit]")
+{
+    fake_host host {};
+    fake_platform platform {};
+    luil::android::ime_session session { host, platform.hooks() };
+    host.target = note;
+    host.committed = { u8"secret", 6, 6 };
+    session.synchronize();
+
+    // 상한은 modified UTF-8의 byte로 잰다. 이모지는 4 byte가 6 byte가 된다.
+    std::u8string emoji {};
+    while (luil::android::modified_utf8_size(emoji) <= luil::android::ime_text_limit)
+        emoji += u8"😀";
+    REQUIRE(emoji.size() < luil::android::ime_text_limit);
+
+    const luil::text_input_target big { 8 };
+    host.target = big;
+    host.committed = { emoji, 0, 0 };
+    session.synchronize();
+    REQUIRE(platform.sent.back().text.empty());
+    REQUIRE(platform.keyboard == std::vector<bool> { true, false });
+    REQUIRE(platform.over_limit == std::vector<luil::text_input_target> { big });
+    session.accept({ u8"secret!", { 7, 7 }, {} });
+    REQUIRE(host.edits.empty());
+
+    // 상한 안의 칸으로 옮기면 그 칸은 평소와 같다.
+    host.target = note;
+    host.committed = { u8"ok", 2, 2 };
+    session.synchronize();
+    REQUIRE(platform.sent.back().text == u8"ok");
+    REQUIRE(platform.keyboard == std::vector<bool> { true, false, true });
+}
+
+TEST_CASE("A read-only box over the IME limit reports nothing until it can be edited", "[android][ime][limit]")
+{
+    fake_host host {};
+    fake_platform platform {};
+    luil::android::ime_session session { host, platform.hooks() };
+    host.target = note;
+    host.committed = { std::u8string(luil::android::ime_text_limit + 1, u8'a'), 0, 0 };
+    host.committed.read_only = true;
+    session.synchronize();
+    REQUIRE(platform.over_limit.empty());
+    REQUIRE(platform.keyboard.empty());
+
+    host.committed.read_only = false;
+    session.synchronize();
+    REQUIRE(platform.over_limit == std::vector<luil::text_input_target> { note });
+    REQUIRE(platform.keyboard.empty());
+}
+
+TEST_CASE("IME input that would cross the limit is dropped and the IME is restored", "[android][ime][limit]")
+{
+    fake_host host {};
+    fake_platform platform {};
+    luil::android::ime_session session { host, platform.hooks() };
+    const std::u8string full(luil::android::ime_text_limit, u8'a');
+    const auto end { static_cast<std::int32_t>(full.size()) };
+    host.target = note;
+    host.committed = { full, full.size(), full.size() };
+    host.committed.multiline = true;
+    session.synchronize();
+
+    SECTION("A committed character over the limit is not applied")
+    {
+        session.accept({ full + u8"b", { end + 1, end + 1 }, {} });
+        REQUIRE(host.edits.empty());
+        REQUIRE(platform.sent.size() == 2u);
+        REQUIRE(platform.sent.back().text == full);
+        REQUIRE(platform.over_limit == std::vector<luil::text_input_target> { note });
+        // 칸 자체는 상한 안이라 키보드는 그대로다.
+        REQUIRE(platform.keyboard == std::vector<bool> { true });
+    }
+    SECTION("A state the platform refused to read commits the last composition it did receive")
+    {
+        const std::u8string shorter(full.size() - 3, u8'a');
+        session.accept({ shorter + u8"한", { end - 2, end - 2 }, { end - 3, end - 2 } });
+        REQUIRE(session.composing());
+        session.reject_oversized();
+        REQUIRE(session.composing() == false);
+        REQUIRE(host.edits.size() == 1u);
+        REQUIRE(host.edits.back().text == shorter + u8"한");
+        REQUIRE(host.compositions.back().composing == false);
+        REQUIRE(platform.sent.back().text == shorter + u8"한");
+        REQUIRE(platform.sent.back().composing.defined() == false);
+        REQUIRE(platform.over_limit.size() == 1u);
+    }
+    SECTION("A refused state is ignored when no box has the focus")
+    {
+        host.target.reset();
+        session.synchronize();
+        session.reject_oversized();
+        REQUIRE(platform.over_limit.empty());
+        REQUIRE(platform.sent.size() == 1u);
+    }
 }
