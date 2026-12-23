@@ -965,6 +965,8 @@ if(LUIL_PLATFORM STREQUAL "android")
         android/notification_icon.h
         android/notification_intent.cpp
         android/notification_intent.h
+        android/runtime_failure_queue.cpp
+        android/runtime_failure_queue.h
         android/vulkan_device.cpp
         android/vulkan_device.h
         android/vulkan_memory_allocator.h

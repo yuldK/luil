@@ -194,10 +194,12 @@ add_executable(luil_core_tests
     raster_probe.cpp
     string_table_tests.cpp)
 # IME 연결은 OS 헤더를 쓰지 않아 Windows에서도 지연·선택 회귀를 실행할 수 있다.
-# 기기 요청의 값 변환도 같다 (Java 상수를 옮길 뿐이다).
+# 기기 요청의 값 변환(Java 상수를 옮길 뿐이다)과 실행 중 실패를 앱에 내는 차례도 같다.
 target_sources(luil_core_tests PRIVATE
     "${LUIL_SOURCE_DIRECTORY}/android/android_text_input.cpp"
     "${LUIL_SOURCE_DIRECTORY}/android/device_request.cpp"
+    "${LUIL_SOURCE_DIRECTORY}/android/runtime_failure_queue.cpp"
+    android_runtime_failure_tests.cpp
     android_text_input_tests.cpp
     device_request_tests.cpp)
 # macOS·iOS host의 순수 층도 AppKit·UIKit 헤더를 쓰지 않아 Windows에서도 회귀를 실행할 수 있다.

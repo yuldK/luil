@@ -11,6 +11,7 @@
 #include "android/device_request.h"
 #include "android/java_vm.h"
 #include "android/main_thread.h"
+#include "android/runtime_failure_queue.h"
 #include "android/vulkan_device.h"
 #include "android/vulkan_skia_renderer.h"
 #include "host/file_dialog_gate.h"
@@ -616,19 +617,15 @@ namespace luil::android {
                     process_input();
                     process_text_input();
 
-                    if (host_->faulted() && finishing_ == false)
-                    {
-                        log_error(u8"The logic or input thread stopped on an exception. Finishing the activity.");
-                        finish();
-                    }
                     if (update_deadline_.has_value() && std::chrono::steady_clock::now() >= *update_deadline_)
                         dirty_ = true;
                     // 물은 뒤 1초가 지나도록 초점을 잃지 않았으면 시스템이 대화상자 없이 답한 것이다 (이미 거절해
                     // "다시 묻지 않음"인 권한 등).
                     if (const auto recheck { permissions_->asks.answer_deadline() }; recheck.has_value() && std::chrono::steady_clock::now() >= *recheck)
                         refresh_permissions(true);
-                    if (dirty_ && renderer_ != nullptr)
+                    if (dirty_ && can_render())
                         render();
+                    deliver_runtime_failure();
                 }
 
                 stop();
@@ -748,6 +745,8 @@ namespace luil::android {
                 host_config.wake.ui_command = [signal] { static_cast<void>(signal()); };
                 host_config.wake.app_ui_command = [signal] { static_cast<void>(signal()); };
                 host_config.wake.clipboard = [signal] { static_cast<void>(signal()); };
+                // 화면을 남기지는 못한다. 요청을 받아 실패로 답한다 (`refuse_capture`).
+                host_config.wake.capture = [signal] { static_cast<void>(signal()); };
                 host_config.interaction.double_click_time = system_input_.double_tap_time;
                 host_config.interaction.touch = config_.use_system_touch_settings ? apply_system_input_settings(config_.touch, system_input_) : config_.touch;
                 router_.set_touch_config(host_config.interaction.touch);
@@ -825,6 +824,9 @@ namespace luil::android {
             {
                 const auto started { std::chrono::steady_clock::now() };
                 host_->shutdown();
+                // 종료 저장이 던졌을 수 있다. 앱은 이미 정리에 들어갔으므로 진단만 남긴다.
+                if (host_->faulted() && failures_.worker_failure_seen() == false)
+                    log_error(host_->fault_message());
                 const auto elapsed { std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started) };
                 __android_log_print(ANDROID_LOG_INFO, log_tag, "shutdown finished in %lld ms", static_cast<long long>(elapsed.count()));
             }
@@ -902,7 +904,7 @@ namespace luil::android {
                     break;
                 case APP_CMD_WINDOW_REDRAW_NEEDED:
                     dirty_ = true;
-                    if (renderer_ != nullptr)
+                    if (can_render())
                         render();
                     break;
                 case APP_CMD_START:
@@ -960,7 +962,7 @@ namespace luil::android {
 
             void create_renderer()
             {
-                if (app_->window == nullptr)
+                if (app_->window == nullptr || render_failed_)
                     return;
                 ANativeWindow* const window { app_->window };
                 renderer_factories factories {};
@@ -976,8 +978,7 @@ namespace luil::android {
                 renderer_ = renderer_host::create(config_.renderer, fault, std::move(factories), error);
                 if (renderer_ == nullptr)
                 {
-                    log_error(error);
-                    finish();
+                    queue_render_failure(std::move(error));
                     return;
                 }
 
@@ -1073,6 +1074,7 @@ namespace luil::android {
                 if (renderer_ != nullptr)
                 {
                     std::u8string error {};
+                    // 여기서는 앱에 알리지 않는다. 곧바로 이어지는 그리기가 새 크기로 다시 맞춰 보고, 그것도 안 되면 그때 알린다.
                     if (renderer_->resize(window_width_, window_height_, error) == false)
                         log_error(error);
                     settle_gpu_state();
@@ -1218,6 +1220,52 @@ namespace luil::android {
                 GameActivity_finish(app_->activity);
             }
 
+            // --- 실행 중 실패 (`app_delegate::on_runtime_failure`) ---
+
+            // 쌓인 실패 하나를 앱에 내고, 끝내는 실패면 Activity를 끝낸다. 루프(`run`)만 부른다.
+            //  - 명령 처리(`handle_command`) 안에서는 부르지 않는다. 창을 거두는 명령처럼 glue가 끝나기를 기다리는 것이 있어, 앱의
+            //    훅이 도는 만큼 Java 메인 thread가 선다.
+            //  - 닫기는 이 루프가 처리하므로 훅이 도는 동안 온 닫기는 저절로 훅 뒤로 미뤄진다.
+            //  - 받지 않은 실패를 사용자에게 따로 보이지 않는다. 진단은 logcat에 남는다 (docs/android-design.md).
+            void deliver_runtime_failure()
+            {
+                if (host_->faulted() && failures_.worker_failure_seen() == false)
+                    failures_.push_worker_failure(host_->fault_message());
+                if (failures_.deliver([this](const runtime_failure& failure) { return environment_.delegate != nullptr && environment_.delegate->on_runtime_failure(*host_, failure); }))
+                    finish();
+            }
+
+            // 표면이 하나라 그리지 못하면 앱을 계속 돌릴 수 없다. 이 뒤로는 그리지 않는다.
+            void queue_render_failure(std::u8string error)
+            {
+                render_failed_ = true;
+                failures_.push({ .kind = runtime_failure_kind::render_failed, .message = std::move(error), .fatal = true });
+            }
+
+            // 화면 남기기와 녹화는 지원하지 않는다. 요청을 버리지 않고 실패로 답해 앱이 까닭을 알게 한다.
+            void refuse_capture(const capture_command& command)
+            {
+                runtime_failure failure { .kind = runtime_failure_kind::capture_failed, .message = u8"Screen capture and recording are not supported on Android." };
+                if (const auto* const shot { std::get_if<capture_request>(&command) }; shot != nullptr)
+                {
+                    failure.path = shot->path;
+                    failure.surface = shot->surface;
+                }
+                else if (const auto* const record { std::get_if<record_request>(&command) }; record != nullptr)
+                {
+                    // 멈추는 요청의 경로는 빈다. 시작한 적 없는 녹화다.
+                    if (record->command == record_command::start)
+                        failure.path = record->path;
+                    failure.surface = record->surface;
+                }
+                failures_.push(std::move(failure));
+            }
+
+            [[nodiscard]] bool can_render() const noexcept
+            {
+                return renderer_ != nullptr && render_failed_ == false;
+            }
+
             // 권한의 상태를 다시 읽는다. `deliver`이고 묻는 것의 답이 났으면 앱에 알리고 줄의 다음 것을 묻는다.
             void refresh_permissions(const bool deliver)
             {
@@ -1321,6 +1369,9 @@ namespace luil::android {
 
             [[nodiscard]] int poll_timeout() const
             {
+                // 알릴 실패가 남았으면 다음 이벤트를 기다리지 않는다.
+                if (failures_.pending())
+                    return 0;
                 // 물은 권한을 다시 볼 때까지만 잔다.
                 if (const auto recheck { permissions_->asks.answer_deadline() }; recheck.has_value())
                 {
@@ -1334,9 +1385,9 @@ namespace luil::android {
 
             [[nodiscard]] int poll_timeout_without_permissions() const
             {
-                if (renderer_ == nullptr)
+                if (can_render() == false)
                     return -1;
-                if (dirty_ && renderer_ != nullptr)
+                if (dirty_)
                     return 0;
                 // 그림의 예고, 초점 요청의 기한, IME 확정을 기다리는 끝 가운데 이른 쪽까지만 잔다.
                 std::optional<std::chrono::steady_clock::time_point> wake { update_deadline_ };
@@ -1375,6 +1426,8 @@ namespace luil::android {
                         environment_.delegate->execute_app_ui_command(*host_, command);
                 for (const clipboard_request& request : host_->take_clipboard_requests())
                     execute_clipboard(request);
+                for (const capture_command& command : host_->take_capture_requests())
+                    refuse_capture(command);
             }
 
             // glue가 모아 둔 입력을 luil 입력 이벤트로 옮겨 input thread에 보낸다.
@@ -2047,6 +2100,10 @@ namespace luil::android {
                     execute_clipboard(*read);
                 else if (const auto* const haptic { std::get_if<haptic_request>(&action) }; haptic != nullptr)
                     host_->perform_haptic(haptic->feedback);
+                else if (const auto* const shot { std::get_if<capture_request>(&action) }; shot != nullptr)
+                    refuse_capture(*shot);
+                else if (const auto* const record { std::get_if<record_request>(&action) }; record != nullptr)
+                    refuse_capture(*record);
             }
 
             // 클립보드 요청이다. 붙여넣기는 그 칸의 insert 편집으로 앱에 보낸다 (Win32와 같다).
@@ -2174,10 +2231,12 @@ namespace luil::android {
                 std::u8string error {};
                 if (renderer_->render(state, error) == false)
                 {
-                    log_error(error);
-                    // GPU를 요구한 모드는 물러서지 않는다. 그릴 길이 없으므로 끝낸다.
-                    if (renderer_mode_requires_gpu(config_.renderer))
-                        finish();
+                    // 시스템이 표면을 거두는 중이면 창 크기를 읽지 못한다. 그리지 못한 것이 아니라 그릴 표면이 사라진 것이고, 곧
+                    // `APP_CMD_TERM_WINDOW`가 온다. 새 창이 서면 다시 그린다 (Vulkan 렌더러가 잃은 표면을 넘기는 것과 같다).
+                    if (app_->window == nullptr || ANativeWindow_getWidth(app_->window) < 0)
+                        log_error(error);
+                    else
+                        queue_render_failure(std::move(error));
                 }
                 else if (error.empty() == false)
                 {
@@ -2265,6 +2324,10 @@ namespace luil::android {
             std::shared_ptr<std::optional<int>> original_orientation_ { std::make_shared<std::optional<int>>() };
             bool dirty_ { false };
             bool finishing_ { false };
+            // 앱에 알릴 실행 중 실패다.
+            runtime_failure_queue failures_ { &log_error };
+            // 그리지 못해 앱을 끝내는 중이다. 렌더러는 남기되 더 부르지 않는다.
+            bool render_failed_ { false };
             // Activity가 보이는 중이다 (`APP_CMD_START`부터 `APP_CMD_STOP`까지).
             bool visible_ { false };
             // 권한의 상태와 묻기 줄이다. 앱 host의 조회·묻기(아무 thread)와 이 thread(갱신)가 함께 든다.
