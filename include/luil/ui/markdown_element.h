@@ -55,12 +55,19 @@ namespace luil {
         float line_height { 18.0f };
         float block_spacing { 8.0f };
         // 링크를 눌렀을 때 앱 액션을 만든다. 없으면 링크는 표시만 한다.
+        //  - 주소는 원문 그대로이고 거르지 않는다. `javascript:`·`file:`도 온다. 여는 앱은 `open_url`(http·https·mailto만
+        //    연다)을 거치거나 scheme을 스스로 확인한다.
         std::function<input_action(std::u8string_view destination)> activate_link {};
         // 블록을 폭에서 접는 자리를 고르는 규칙이다 (line_break.h). 비면 앱 스타일의 `text.wrap_policy`다
         // (배치 문맥의 `style`, docs/wrap-policy-key-design.md). 적은 값이 스타일보다 앞선다.
         std::optional<text::line_break_policy> line_break {};
-        // 링크에 머무를 때 뜨는 툴팁을 도착 주소로 짓는다 (보통 주소 그대로나 "주소 — Ctrl+클릭"). 비거나 빈 글을 돌려주면 없다.
-        //  - 보조 기술에는 링크의 도움말로 읽힌다. 링크의 이름은 그대로 보이는 글이다.
+        // 링크에 머무를 때 뜨는 툴팁을 도착 주소로 짓는다 (예: "주소 — Ctrl+클릭"). 비면 주소 그대로가 툴팁이다.
+        // 보이는 글이 주소와 다를 수 있어, 누르기 전에 갈 곳을 보인다.
+        //  - 빈 글을 돌려주면 그 링크는 주소를 보이지 않는다 (앱 안 링크처럼). 보이는 글을 남이 쓰는 곳에서는 바깥
+        //    주소를 감추지 않는다.
+        //  - 보조 기술에는 툴팁이 링크의 도움말, 주소가 링크의 값으로 읽힌다. 감춘 링크는 둘 다 없다. 링크의 이름은 그대로
+        //    보이는 글이다.
+        //  - 툴팁이 있는 링크는 표시만 하더라도 hit 자리다 (누름이 아래 요소로 가지 않는다).
         std::function<std::u8string(std::u8string_view destination)> link_tooltip {};
     };
 

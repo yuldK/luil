@@ -328,9 +328,12 @@ namespace luil {
                 // 열 수 있는 링크는 Tab의 자리다. 초점 element의 Enter·Space가 클릭과 같은 길로 열고, 초점 테는 tree가 두른다.
                 // 표시만 하는 링크는 누를 것이 없어 자리도 없다.
                 set_tab_stop(config.activate_link != nullptr);
-                if (config.link_tooltip != nullptr)
-                    if (std::u8string tooltip { config.link_tooltip(destination) }; tooltip.empty() == false)
-                        set_tooltip(std::move(tooltip));
+                // 보이는 글과 주소가 다를 수 있다. 앱이 툴팁을 짓지 않으면 주소를 그대로 보이고, 빈 글을 돌려주면 감춘다.
+                if (std::u8string tooltip { config.link_tooltip != nullptr ? config.link_tooltip(destination) : destination }; tooltip.empty() == false)
+                {
+                    value_ = destination;
+                    set_tooltip(std::move(tooltip));
+                }
             }
             void place(std::vector<rect_f> fragments)
             {
@@ -368,11 +371,12 @@ namespace luil {
             }
             [[nodiscard]] access_info accessibility() const override
             {
-                return { .role = access_role::link, .name = name_ };
+                return { .role = access_role::link, .name = name_, .value = value_ };
             }
 
         private:
             std::u8string name_ {};
+            std::u8string value_ {};
             std::vector<rect_f> fragments_ {};
         };
 
