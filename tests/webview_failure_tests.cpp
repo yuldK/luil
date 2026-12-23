@@ -210,6 +210,30 @@ TEST_CASE("WebView2 startup with an invalid profile notifies both requested IDs"
 }
 #endif
 
+#if LUIL_TESTS_WEBVIEW
+TEST_CASE("A webview whose user-data folder changed is rebuilt on the new folder", "[win32][webview]")
+{
+    std::vector<std::wstring> folders {};
+    luil::win32::webview_host host {};
+    // 환경 생성을 끝내지 않는 대역이라 런타임 없이 어느 자리를 부탁했는지만 본다.
+    host.set_environment_factory([&folders](const wchar_t* folder, luil::win32::webview_host::environment_completion) -> HRESULT {
+        folders.emplace_back(folder);
+        return S_OK;
+    });
+    luil::ui_webview view {};
+    view.id = u8"view";
+    view.user_data_folder = u8"profile-a";
+    const luil::win32::webview_target target { &view, GetDesktopWindow() };
+    host.synchronize({ &target, 1 }, nullptr);
+    host.synchronize({ &target, 1 }, nullptr);
+    view.user_data_folder = u8"profile-b";
+    host.synchronize({ &target, 1 }, nullptr);
+    host.synchronize({ &target, 1 }, nullptr);
+    host.shutdown();
+    REQUIRE(folders == std::vector<std::wstring> { L"profile-a", L"profile-b" });
+}
+#endif
+
 TEST_CASE("The loader's file-not-found result means the WebView2 runtime is missing", "[win32][webview]")
 {
     REQUIRE(webview_environment_failure_for(HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND)) == webview_creation_failure::runtime_missing);

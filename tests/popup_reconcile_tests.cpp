@@ -374,6 +374,25 @@ TEST_CASE("Webview reconciliation rebuilds a webview whose anchor changed", "[wi
     REQUIRE(plan.destroy == std::vector<std::u8string> { u8"docs" });
 }
 
+TEST_CASE("Webview reconciliation rebuilds a webview whose user-data folder changed", "[win32][webview]")
+{
+    using luil::webview_placement;
+
+    // 프로필은 컨트롤러를 세울 때 정해진다. 앱이 계정을 바꾸며 자리를 바꾸면 옛 것은 없어져야 한다.
+    const std::vector<webview_placement> alive {
+        { u8"docs", {}, u8"profile-a" },
+        { u8"help", {}, u8"shared" },
+    };
+    const std::vector<webview_placement> wanted {
+        { u8"docs", {}, u8"profile-b" },
+        { u8"help", {}, u8"shared" },
+    };
+
+    const auto plan { luil::reconcile_webviews(alive, wanted) };
+    REQUIRE(plan.create == std::vector<std::size_t> { 0 });
+    REQUIRE(plan.destroy == std::vector<std::u8string> { u8"docs" });
+}
+
 TEST_CASE("Popup chains are ordered before their children and reject broken topology", "[host][popup]")
 {
     const std::vector<std::u8string> roots { u8"", u8"window" };

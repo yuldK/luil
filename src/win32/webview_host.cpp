@@ -984,7 +984,7 @@ namespace luil::win32 {
         std::vector<webview_placement> alive {};
         alive.reserve(entries_.size());
         for (const std::unique_ptr<entry>& current : entries_)
-            alive.push_back(webview_placement { current->id, current->anchor });
+            alive.push_back(webview_placement { current->id, current->anchor, current->user_data_folder });
 
         // frame이 더 싣지 않는 실패 기록은 잊는다 — 앱이 목록에서 뺐다가 다시 실으면
         // 그때 새로 시도한다 (`failed_popups_`와 같은 규칙). 브라우저 프로세스가
@@ -1011,7 +1011,7 @@ namespace luil::win32 {
                 continue;
             if (std::find(failed_.begin(), failed_.end(), want.id) != failed_.end())
                 continue;
-            requested.push_back(webview_placement { want.id, want.anchor });
+            requested.push_back(webview_placement { want.id, want.anchor, want.user_data_folder });
             sources.push_back(target);
         }
 
