@@ -95,6 +95,75 @@ namespace luil {
             }
             return advances;
         }
+
+        // 줄 처음 `first`에서 폭에 드는 가장 먼 글자소 경계의 번호다. 한 글자소도 들지 않으면 한 글자소는 둔다.
+        //  - `step`은 줄 길이의 어림(앞 줄의 글자소 수)이다. 거기서 시작해 걸음을 두 배로 늘려 넘치는 자리를 잡고 그 사이를
+        //    이분 탐색한다. 줄마다 그 줄 길이의 몇 배만 재므로 잰 양이 문단 길이에 비례한다.
+        template<typename fits_function>
+        std::size_t farthest_fit(const std::size_t count, const std::size_t first, std::size_t step, fits_function&& fits)
+        {
+            const std::size_t last { count - 1 };
+            std::size_t good { first };
+            std::size_t bad { count };
+            while (good < last)
+            {
+                const std::size_t probe { std::min(first + step, last) };
+                if (fits(probe) == false)
+                {
+                    bad = probe;
+                    break;
+                }
+                good = probe;
+                step *= 2;
+            }
+            while (bad - good > 1 && good < last)
+            {
+                const std::size_t middle { good + (bad - good) / 2 };
+                if (fits(middle))
+                    good = middle;
+                else
+                    bad = middle;
+            }
+            return std::max(good, first + 1);
+        }
+
+        // 측정기 길의 배치다. `carets`가 거짓이면 줄의 폭과 매단 공백을 뺀 폭만 잰다.
+        text_layout measured_layout(text_layout_request request, const text_measurer& measurer, const bool carets)
+        {
+            normalize_text_layout_request(request);
+            const float size { request.font_size };
+            const float height { request.line_height > 0.0f ? request.line_height : std::max(1.0f, size * 1.5f) };
+            const auto measure = [&measurer, size](const std::u8string_view text) { return measurer ? measurer(text, size) : 0.0f; };
+            const auto shape = [&](const std::u8string_view text, std::size_t) {
+                text_layout_segment segment {};
+                segment.height = height;
+                segment.baseline = (height - size) * 0.5f + size * 0.8f;
+                segment.ascent = size * 0.8f;
+                segment.descent = size * 0.2f;
+                std::vector<std::size_t> boundaries { 0 };
+                if (carets)
+                    boundaries = boundaries_of(text);
+                else
+                {
+                    if (const auto visible { trim_hanging_end(text) }; visible > 0 && visible < text.size())
+                        boundaries.push_back(visible);
+                    if (text.empty() == false)
+                        boundaries.push_back(text.size());
+                }
+
+                float previous { 0.0f };
+                for (std::size_t index { 0 }; index + 1 < boundaries.size(); ++index)
+                {
+                    const auto next { boundaries[index + 1] };
+                    const float width { measure(text.substr(0, next)) };
+                    segment.clusters.push_back({ boundaries[index], next, 0, previous, width, false });
+                    previous = width;
+                }
+                segment.width = previous;
+                return segment;
+            };
+            return build_text_layout(std::move(request), text_layout_backend::measured, shape, measure);
+        }
     }
 
     std::uint64_t text_layout_revision() noexcept { return layout_revision.load(std::memory_order_relaxed); }
@@ -279,7 +348,7 @@ namespace luil {
             request.line_height = 0.0f;
     }
 
-    text_layout build_text_layout(text_layout_request request, const text_layout_backend backend, const text_layout_shaper& shape)
+    text_layout build_text_layout(text_layout_request request, const text_layout_backend backend, const text_layout_shaper& shape, const text_layout_ruler& ruler)
     {
         normalize_text_layout_request(request);
         auto data { std::make_shared<text_layout_data>() };
@@ -340,23 +409,38 @@ namespace luil {
             const auto newline { text.find_first_of(u8"\r\n", paragraph) };
             const auto end { newline == std::u8string_view::npos ? text.size() : newline };
             const auto content { text.substr(paragraph, end - paragraph) };
-            auto full { shape(content, paragraph) };
-            if (request.wrap == false || request.width <= 0.0f || full.width <= request.width || content.empty())
+            const bool folds { request.wrap && request.width > 0.0f && content.empty() == false };
+            text_layout_segment full {};
+            if (folds == false || ruler == nullptr)
+                full = shape(content, paragraph);
+            if (folds == false || (ruler == nullptr && full.width <= request.width))
                 append(paragraph, end, false, std::move(full), end);
             else
             {
-                bool approximate { false };
-                const auto advances { advances_of(stops_of(content, full, approximate), full) };
                 const auto boundaries { boundaries_of(content) };
+                std::vector<float> advances {};
+                if (ruler == nullptr)
+                {
+                    bool approximate { false };
+                    advances = advances_of(stops_of(content, full, approximate), full);
+                }
                 // 접어야 하는 문단에서만 후보를 구한다. 자리 고르기는 여러 줄 칸의 측정기 길과 같은 함수다.
-                const auto opportunities { text::line_break_opportunities(content, request.line_break) };
+                std::vector<text::line_break_opportunity> opportunities {};
                 std::size_t first { 0 };
+                std::size_t span { 1 };
                 while (first + 1 < boundaries.size())
                 {
-                    std::size_t fit { first + 1 };
-                    while (fit + 1 < boundaries.size() && advances[fit + 1] - advances[first] <= request.width)
-                        ++fit;
                     const std::size_t start { boundaries[first] };
+                    std::size_t fit { first + 1 };
+                    if (ruler != nullptr)
+                        fit = farthest_fit(boundaries.size(), first, span, [&](const std::size_t index) { return ruler(content.substr(start, boundaries[index] - start)) <= request.width; });
+                    else
+                        while (fit + 1 < boundaries.size() && advances[fit + 1] - advances[first] <= request.width)
+                            ++fit;
+                    span = fit - first;
+                    // 후보는 늘 글의 끝을 담으므로 한 번 구하면 비지 않는다.
+                    if (opportunities.empty() && (ruler == nullptr || boundaries[fit] < content.size()))
+                        opportunities = text::line_break_opportunities(content, request.line_break);
                     line_fold fold { choose_line_fold(content, boundaries, opportunities, start, boundaries[fit]) };
                     auto row { shape(content.substr(start, fold.cut - start), paragraph + start) };
                     // 줄 경계 문맥으로 폭이 늘면 앞 후보로 물러서 다시 줄인다. 후보가 없으면 글자소로 물러선다.
@@ -387,27 +471,12 @@ namespace luil {
 
     text_layout make_text_layout(text_layout_request request, const text_measurer& measurer)
     {
-        normalize_text_layout_request(request);
-        const float size { request.font_size };
-        const float height { request.line_height > 0.0f ? request.line_height : std::max(1.0f, size * 1.5f) };
-        return build_text_layout(std::move(request), text_layout_backend::measured, [&](const std::u8string_view text, std::size_t) {
-            text_layout_segment segment {};
-            segment.height = height;
-            segment.baseline = (height - size) * 0.5f + size * 0.8f;
-            segment.ascent = size * 0.8f;
-            segment.descent = size * 0.2f;
-            float previous { 0.0f };
-            const auto boundaries { text::grapheme_boundaries(text) };
-            for (std::size_t index { 0 }; index + 1 < boundaries.size(); ++index)
-            {
-                const auto at { boundaries[index] };
-                const auto next { boundaries[index + 1] };
-                const float width { measurer ? measurer(text.substr(0, next), size) : 0.0f };
-                segment.clusters.push_back({ at, next, 0, previous, width, false });
-                previous = width;
-            }
-            segment.width = previous;
-            return segment;
-        });
+        return measured_layout(std::move(request), measurer, true);
+    }
+
+    std::vector<text_layout_line> measure_text_lines(text_layout_request request, const text_measurer& measurer)
+    {
+        const auto layout { measured_layout(std::move(request), measurer, false) };
+        return { layout.lines().begin(), layout.lines().end() };
     }
 }

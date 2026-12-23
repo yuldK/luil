@@ -143,7 +143,10 @@ shaping 결과의 폭과 glyph로 그린다. 입력 칸은 배치한 값을 그�
 문서 보기는 문단의 접은 자리·폭·굵기 구간을 기존 cache에 보관하고, 가시 줄의 최종 glyph 값을
 배치 시점에 보유한다. 조회한 문서가 조합 문서와 달라도 같은 주 글꼴 참조로 다시 배치한다.
 사용자 측정기를 주입한 기존 컨트롤은 기존 경로를 유지한다. 공개 측정기 overload는 별도 기하 값만
-만들며 native glyph·전역 cache를 사용하지 않는다.
+만들며 native glyph를 만들지 않고 결과를 전역 cache에 넣지 않는다. 기본 측정기는 `measure_text`를 지나므로
+셰이핑을 켜면 잴 때마다 전역 cache에 항목을 넣는다. 그래서 `text_block`의 줄 바꿈은 사용자 측정기가 없으면
+측정기 대신 native 배치 하나로 접는다. 같은 글을 되풀이해 재거나 그려도 cache의 그 항목을 다시 쓴다.
+측정기로 접을 때는 줄의 범위와 폭만 구해(`measure_text_lines`) 글자소마다의 caret 자리를 재지 않는다.
 
 색·검색·선택은 cache key에서 제외한다. 굵기는 key에 들어간다. Native cache는 프로세스당
 **16MiB·512항목 상한의 LRU**이며 `text_layout_cache_usage()`로 보유량·hit/miss를 본다.
