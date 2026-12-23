@@ -205,7 +205,7 @@ macOS host는 같은 공개 계약(`ui_webview`, `webview_element`, `webview_pol
 
 **포인터와 키보드.** 웹뷰는 NSView라 포인터를 스스로 받는다. 아래층의 구멍 자리는 Skia view의 `hitTest:`가 비켜 아래 웹뷰로 보낸다. 웹뷰 위에 포인터가 오면 Skia view는 tree에 떠남을 알리고 커서를 웹뷰에 맡긴다. 페이지를 누르면 WKWebView가 첫 응답자가 되고, host가 논리 초점을 자리표로 옮긴다(`access_focus_event`). Skia view를 누르면 첫 응답자를 되찾는다. Tab으로 논리 초점이 자리표에 **닿는 순간** 키보드 초점을 페이지로 넘긴다. 페이지 끝에서 밖으로 나오는 Tab은 아직 없다.
 
-**다리.** 문서 시작에 스크립트를 넣어 WebView2와 같은 꼴의 `window.chrome.webview`를 세운다. `postMessage(값)`은 JSON으로 적어 `WKScriptMessageHandler`로 보내고, 앱이 보낸 `post_message`는 `message` 사건의 `data`(풀린 값)로 낸다. WebView2용으로 쓴 페이지가 고치지 않고 돈다. 주 문서에만 넣는다. 앱이 보내는 글은 `evaluateJavaScript`로 돌리는데, JSON 한 값(RFC 8259)이 아니면 보내지 않고, 보낼 때는 ASCII 문자열 리터럴로 적어 페이지의 `JSON.parse`에 넘긴다 ([`webview_post.cpp`](../src/macos/webview_post.cpp), iOS도 같다). 글을 식으로 끼워 넣으면 JSON이 아닌 글이 페이지에서 실행되기 때문이다.
+**다리.** 문서 시작에 스크립트를 넣어 WebView2와 같은 꼴의 `window.chrome.webview`를 세운다. `postMessage(값)`은 JSON으로 적어 `WKScriptMessageHandler`로 보내고, 앱이 보낸 `post_message`는 `message` 사건의 `data`(풀린 값)로 낸다. WebView2용으로 쓴 페이지가 고치지 않고 돈다. 주 문서에만 넣는다. 처리기는 모든 frame에 보이므로 macOS와 iOS host 모두 받는 쪽에서 주 frame의 message만 앱에 전한다. 앱이 보내는 글은 `evaluateJavaScript`로 돌리는데, JSON 한 값(RFC 8259)이 아니면 보내지 않고, 보낼 때는 ASCII 문자열 리터럴로 적어 페이지의 `JSON.parse`에 넘긴다 ([`webview_post.cpp`](../src/macos/webview_post.cpp), iOS도 같다). 글을 식으로 끼워 넣으면 JSON이 아닌 글이 페이지에서 실행되기 때문이다.
 
 **정책.**
 
