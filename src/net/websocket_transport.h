@@ -19,7 +19,15 @@ namespace luil::net {
     {
     public:
         virtual ~websocket_transport() = default;
+        // `request.headers`는 검사를 마친, 선에 실을 헤더 전부다 (`collect_websocket_headers`). subprotocol은 그 안의
+        // `Sec-WebSocket-Protocol` 줄이므로 전송이 `request.subprotocols`를 따로 싣지 않는다.
         virtual bool open(const websocket_request& request, std::size_t limit, http_error& error) = 0;
+        // 서버가 upgrade 답에서 고른 subprotocol이다. `open`이 성공한 뒤 같은 thread에서 묻는다. 청한 것인지는
+        // client가 본다.
+        [[nodiscard]] virtual std::u8string subprotocol() const
+        {
+            return {};
+        }
         virtual bool receive(websocket_packet& packet, std::size_t limit, http_error& error) = 0;
         virtual bool send(std::span<const std::uint8_t> bytes, bool text, http_error& error) = 0;
         virtual bool close(std::uint16_t code, std::u8string_view reason, http_error& error) = 0;

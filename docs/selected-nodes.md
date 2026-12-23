@@ -9,7 +9,7 @@
 | 시·분 선택 | `ui/time_picker_element.h` | 숫자 칸 두 개, 스핀 버튼, 24/12시간제, 오전·오후, 범위 판정, 번역 기본 문구 |
 | 합자 caret | 기존 `ui/text_layout.h` | GDEF 좌표를 공통 layout의 caret·hit test·선택·IME 경로에 반영 |
 | 동영상·소리 | `win32/media_player.h`, `ui/video_element.h` | Windows MFPlay, 네이티브 영상 표면, 비동기 열기·상태, 재생·일시정지·탐색·볼륨·음소거, 오디오 전용 |
-| WebSocket | `net/websocket_client.h` | Windows WinHTTP, Android 기본 Socket/SSLSocket, ws/wss, 텍스트·바이너리, 조각 재조립, ping/pong, 닫기·종료 |
+| WebSocket | `net/websocket_client.h` | Windows WinHTTP, Android 기본 Socket/SSLSocket, ws/wss, 요청 헤더·subprotocol, 텍스트·바이너리, 조각 재조립, ping/pong, 닫기·종료 |
 
 ## 도킹과 페이지의 상태
 
@@ -127,7 +127,27 @@ UTF-8, close code/길이, Android frame 길이·mask·continuation·control 규�
 Windows는 WinHTTP가 framing과 ping/pong을 맡고 Android는 Java 전송부가 맡는다.
 Windows의 TLS 하한, proxy 대체, cookie·통합 인증 규칙은 HTTP client와 같다 ([HTTP client](http-client-design.md#tls와-trust-boundary)).
 Android는 앱의 평문 통신 정책을 지키고 TLS의 신뢰 사슬·호스트 이름을 검사한다.
-URL은 ASCII escape한 ws/wss 주소이며 URL 자격 증명·재지정·사용자 지정 헤더·서브프로토콜·압축 확장은 지원하지 않는다.
+URL은 ASCII escape한 ws/wss 주소이며 URL 자격 증명·재지정·압축 확장은 지원하지 않는다.
+upgrade의 3xx는 거절된 답이다. 앱이 적은 헤더(토큰 같은 것)가 앱이 지정하지 않은 서버로 나가지 않는다.
+
+인증 헤더나 subprotocol을 요구하는 서버에는 요청에 둘을 적는다.
+
+```cpp
+luil::net::websocket_request request {};
+request.url = u8"wss://example.com/socket";
+request.headers = { { u8"Authorization", u8"Bearer " + token } };
+request.subprotocols = { u8"chat.v2", u8"chat.v1" };
+```
+
+- 검사는 플랫폼 밖의 한 자리(`net/http_request_rules.h`)가 `create`에서 한다. 어긴 요청은 선을 건드리기 전에 실패하고,
+  세 전송은 검사를 지난 헤더를 그대로 싣는다.
+- 헤더 이름은 RFC 9110의 token, 값은 보이는 ASCII와 공백·탭만이다. ASCII 밖의 글자는 전송마다 옮기는 법이 달라 받지
+  않는다. 그런 값은 앱이 서버와 약속한 방식(percent·Base64 같은 것)으로 적는다.
+- `Host`·`Upgrade`·`Connection`·`Content-Length`·`Transfer-Encoding`·`Sec-WebSocket-*`는 핸드셰이크와 메시지 틀을
+  정하는 것이라 넣지 못한다. 조용히 버리지 않고 거절해, 실리지 않은 것을 앱이 모르는 일이 없게 한다.
+- 같은 이름의 헤더는 뒤의 것이 앞의 것을 갈아 끼운다. `User-Agent`를 적으면 전송의 기본값을 갈아 끼운다.
+- 서버가 고른 subprotocol은 `opened` 이벤트의 `subprotocol`이다. 아무것도 고르지 않아도 연결은 열리므로, 꼭 필요한 앱은
+  그 값을 보고 닫는다. 청하지 않은 것을 고르면 `cannot_connect`로 끝난다.
 
 `close`는 닫기 frame을 예약하고, 전송에 성공한 뒤 기본 3초 동안 상대 응답을 기다린다.
 상대 Close가 먼저 오면 대기 중인 데이터와 예약된 로컬 Close를 버리고, 진행 중인 송신이 끝난 뒤 상대에게 한 번 응답한다.

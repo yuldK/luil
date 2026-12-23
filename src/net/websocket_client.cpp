@@ -1,5 +1,6 @@
 #include "luil/net/websocket_client.h"
 
+#include "net/http_request_rules.h"
 #include "net/websocket_transport.h"
 
 #include <algorithm>
@@ -235,6 +236,15 @@ namespace luil::net {
             return send_close(code == 1005 ? 1000 : code, reason);
         }
 
+        [[nodiscard]] bool take_subprotocol(std::u8string& selected, http_error& error)
+        {
+            selected = transport->subprotocol();
+            if (websocket_subprotocol_accepted(request.subprotocols, selected))
+                return true;
+            error = { .kind = http_error_kind::cannot_connect, .message = u8"WebSocket server chose a subprotocol that was not requested." };
+            return false;
+        }
+
         void read() noexcept
         {
             http_error error {};
@@ -242,7 +252,8 @@ namespace luil::net {
             std::u8string reason {};
             try
             {
-                if (transport->open(request, config.max_message_bytes, error))
+                std::u8string selected {};
+                if (transport->open(request, config.max_message_bytes, error) && take_subprotocol(selected, error))
                 {
                     {
                         const std::scoped_lock lock { mutex };
@@ -255,7 +266,7 @@ namespace luil::net {
                         live = stopped == false;
                     }
                     if (live)
-                        deliver({ .kind = websocket_event_kind::opened });
+                        deliver({ .kind = websocket_event_kind::opened, .subprotocol = std::move(selected) });
                     std::vector<std::uint8_t> message {};
                     bool text { false };
                     bool fragment { false };
@@ -444,6 +455,13 @@ namespace luil::net {
             error = u8"Invalid WebSocket host or port.";
             return nullptr;
         }
+        std::vector<http_header> upgrade_headers {};
+        if (http_error failure {}; collect_websocket_headers(request.headers, request.subprotocols, upgrade_headers, failure) == false)
+        {
+            error = std::move(failure.message);
+            return nullptr;
+        }
+        request.headers = std::move(upgrade_headers);
         auto owned { std::make_unique<engine>() };
         owned->request = std::move(request);
         owned->config = std::move(config);

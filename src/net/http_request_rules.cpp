@@ -10,6 +10,48 @@ namespace luil::net {
             return true;
         }
 
+        [[nodiscard]] char8_t ascii_lower(const char8_t character) noexcept
+        {
+            return character >= u8'A' && character <= u8'Z' ? static_cast<char8_t>(character - u8'A' + u8'a') : character;
+        }
+
+        // `lower_case`는 소문자로 적은 이름이다.
+        [[nodiscard]] bool starts_with_ignoring_case(const std::u8string_view text, const std::u8string_view lower_case) noexcept
+        {
+            if (text.size() < lower_case.size())
+                return false;
+            for (std::size_t index { 0 }; index < lower_case.size(); ++index)
+                if (ascii_lower(text[index]) != lower_case[index])
+                    return false;
+            return true;
+        }
+
+        [[nodiscard]] bool same_header_name(const std::u8string_view left, const std::u8string_view right) noexcept
+        {
+            if (left.size() != right.size())
+                return false;
+            for (std::size_t index { 0 }; index < left.size(); ++index)
+                if (ascii_lower(left[index]) != ascii_lower(right[index]))
+                    return false;
+            return true;
+        }
+
+        [[nodiscard]] bool websocket_header_is_reserved(const std::u8string_view name) noexcept
+        {
+            constexpr std::u8string_view reserved[] { u8"host", u8"upgrade", u8"connection", u8"content-length", u8"transfer-encoding" };
+            for (const std::u8string_view entry : reserved)
+                if (same_header_name(name, entry))
+                    return true;
+            return starts_with_ignoring_case(name, u8"sec-websocket-");
+        }
+
+        [[nodiscard]] bool websocket_value_is_safe(const std::u8string_view text) noexcept
+        {
+            for (const char8_t character : text)
+                if (character != u8'\t' && (character < 0x20 || character > 0x7e))
+                    return false;
+            return true;
+        }
     }
 
     http_error make_http_error(const http_error_kind kind, const std::u8string_view message)
@@ -49,6 +91,62 @@ namespace luil::net {
             headers.push_back(http_header { std::u8string { u8"Content-Type" }, std::u8string { content_type } });
         }
         return true;
+    }
+
+    bool collect_websocket_headers(const std::span<const http_header> headers, const std::span<const std::u8string> subprotocols, std::vector<http_header>& collected, http_error& failure)
+    {
+        collected.clear();
+        const auto refuse = [&](const std::u8string_view message) {
+            collected.clear();
+            failure = make_http_error(http_error_kind::invalid_header, message);
+            return false;
+        };
+
+        for (const http_header& header : headers)
+        {
+            if (is_http_token(header.name) == false || websocket_value_is_safe(header.value) == false)
+                return refuse(u8"A WebSocket request header name or value is not allowed.");
+            if (websocket_header_is_reserved(header.name))
+                return refuse(u8"A WebSocket request header is reserved for the handshake.");
+
+            bool replaced { false };
+            for (http_header& existing : collected)
+                if (same_header_name(existing.name, header.name))
+                {
+                    existing = header;
+                    replaced = true;
+                    break;
+                }
+            if (replaced == false)
+                collected.push_back(header);
+        }
+
+        std::u8string offered {};
+        for (std::size_t index { 0 }; index < subprotocols.size(); ++index)
+        {
+            const std::u8string& subprotocol { subprotocols[index] };
+            if (is_http_token(subprotocol) == false)
+                return refuse(u8"A WebSocket subprotocol is not a token.");
+            for (std::size_t earlier { 0 }; earlier < index; ++earlier)
+                if (subprotocols[earlier] == subprotocol)
+                    return refuse(u8"A WebSocket subprotocol is given twice.");
+            if (offered.empty() == false)
+                offered += u8", ";
+            offered += subprotocol;
+        }
+        if (offered.empty() == false)
+            collected.push_back(http_header { std::u8string { u8"Sec-WebSocket-Protocol" }, std::move(offered) });
+        return true;
+    }
+
+    bool websocket_subprotocol_accepted(const std::span<const std::u8string> requested, const std::u8string_view selected) noexcept
+    {
+        if (selected.empty())
+            return true;
+        for (const std::u8string& subprotocol : requested)
+            if (subprotocol == selected)
+                return true;
+        return false;
     }
 
     bool check_request_method(const http_request& request, http_error& failure)
