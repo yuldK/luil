@@ -50,7 +50,11 @@ luil을 링크한 앱에는 다른 사람이 만든 코드와 자산이 함께 �
 | Android | GameActivity와 AppCompat (Apache License 2.0) | APK assets |
 | macOS·iOS | 위의 공통 항목 | 번들 자원 |
 
-Windows 밖에서는 파일을 싣는 것에 더해 사용자가 읽을 수 있는 화면도 앱이 만든다. luil의 Android 예제는 CMake가 만든 글을 assets에 싣고 [`NoticesActivity`](../../examples/android/app/src/main/java/io/github/yuldk/luil/examples/NoticesActivity.java)가 보여 준다.
+Windows 밖에서는 파일을 싣는 것에 더해 사용자가 읽을 수 있는 화면도 앱이 만든다. luil의 예제는 이렇게 싣는다.
+
+- **Android.** CMake가 만든 글을 assets에 싣고 [`NoticesActivity`](../../examples/android/app/src/main/java/io/github/yuldk/luil/examples/NoticesActivity.java)가 보여 준다.
+- **iOS.** 번들 뿌리에 `third_party_notices.txt`를 싣고, 설정 앱의 **Third-party notices** 하위 화면이 같은 글을 보인다. 그 화면의 `ThirdPartyNotices.plist`는 `luil_ios_write_settings_notices`([`cmake/ios/settings_notices.cmake`](../../cmake/ios/settings_notices.cmake))가 문단 경계에서 묶음을 나눠 짓는다. `FooterText` 하나에 전문을 넣으면 설정 앱이 긴 글 전체를 view 하나로 그려야 해서다.
+- **macOS.** `Contents/Resources/third_party_notices.txt`에 싣는다. 예제에는 이 글을 보여 주는 화면이 없으므로 앱은 정보 창 같은 자리를 따로 만든다.
 
 생성 파일에 **없는** 것은 앱이 더한다.
 
