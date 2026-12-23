@@ -133,6 +133,8 @@ Environment 생성이 동기적으로 실패하면 실패 원인을 environment�
 
 `allowed_schemes` 기본값은 HTTPS뿐이다. 비교는 case-insensitive이며 host-requested navigation, top-level link와 redirect, 허용된 new-window request에 적용한다. `javascript:`는 항상 거부한다. Main-document scheme filter는 현재 iframe navigation을 다루지 않는다.
 
+바깥 프로그램을 띄우는 주소는 예외다. Windows host는 `LaunchingExternalUriScheme`에서 같은 목록을 본다. 목록에 없는 스킴은 대화상자 없이 취소하고 `navigation_blocked`로 알리므로, 끼워 넣은 문서도 application이 허락하지 않은 프로그램을 띄우자고 묻지 못한다. 목록에 있는 스킴은 browser의 확인 대화상자를 그대로 둔다 — application이 그 스킴을 열겠다고 적은 것이지 사용자 대신 승낙한 것은 아니다.
+
 새 browser window는 만들지 않는다. `open_new_windows_here == false`이면 모두 차단한다. True이면 main document에서 user gesture로 시작한 요청만 기존 WebView를 navigate할 수 있고 destination도 scheme filter를 통과해야 한다. Iframe 또는 user gesture 없는 요청은 차단한다.
 
 모든 permission은 거부하고 profile에 저장하지 않는다. 모든 download는 save dialog 전에 취소한다. Host object는 비활성화한다. Certificate failure 무시, host-object proxy 활성화, download나 permission 허용, SmartScreen 비활성화, input 제한 제거를 위한 policy switch는 없다.

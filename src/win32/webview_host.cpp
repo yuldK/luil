@@ -806,6 +806,28 @@ namespace luil::win32 {
                 }).Get(),
                     &token));
 
+        // 바깥 프로그램을 띄우는 주소(`mailto:` 따위)도 스킴 목록을 지난다. iframe의 항해는 위의 `NavigationStarting`
+        // 그물 밖이라, 여기가 없으면 끼워 넣은 문서가 목록에 없는 프로그램을 띄우자고 물을 수 있다.
+        //  - 목록이 허락한 스킴은 브라우저의 확인 대화상자를 그대로 둔다.
+        ComPtr<ICoreWebView2_18> view18 {};
+        if (SUCCEEDED(target->view.As(&view18)) && view18 != nullptr)
+            static_cast<void>(view18->add_LaunchingExternalUriScheme(
+                Callback<ICoreWebView2LaunchingExternalUriSchemeEventHandler>([alive, self, key](ICoreWebView2*, ICoreWebView2LaunchingExternalUriSchemeEventArgs* const args) -> HRESULT {
+                    if (*alive == false || args == nullptr)
+                        return S_OK;
+                    entry* const target_entry { self->find(key) };
+                    wil_string_scope uri {};
+                    static_cast<void>(args->get_Uri(&uri.value));
+                    std::u8string url { url_to_utf8(uri.value) };
+                    if (target_entry != nullptr && scheme_allowed(url, target_entry->policy.allowed_schemes))
+                        return S_OK;
+                    static_cast<void>(args->put_Cancel(TRUE));
+                    if (target_entry != nullptr)
+                        self->report(*target_entry, webview_event_kind::navigation_blocked, std::move(url), u8"external scheme is not allowed");
+                    return S_OK;
+                }).Get(),
+                &token));
+
         // 페이지가 `window.chrome.webview.postMessage`로 보낸 것이다. 다리는 이것
         // 하나다 (호스트 객체는 닫혀 있다 — `apply_settings`).
         //  - 크기는 UTF-8로 잰다. UTF-16 단위 수가 이미 상한을 넘으면(UTF-8 바이트는
