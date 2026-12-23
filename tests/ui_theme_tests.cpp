@@ -827,3 +827,17 @@ TEST_CASE("Input and control borders keep 3:1 against the surfaces they sit on",
         }
     }
 }
+
+TEST_CASE("Track outlines keep 3:1 on the window, surface and raised backgrounds", "[theme][border-contrast]")
+{
+    // 빈 트랙의 테다. 바탕 위에 트랙 채움이 깔리고 그 위에 테가 선다 (WCAG 1.4.11).
+    for (const luil::color_theme theme : { luil::color_theme::dark, luil::color_theme::light })
+    {
+        const luil::ui_color_palette palette { luil::color_palette_for(theme) };
+        for (const luil::ui_color background : text_surfaces(palette))
+        {
+            INFO("theme " << static_cast<int>(theme) << " background " << background);
+            CHECK(contrast_ratio(composite_over(palette.control_border, composite_over(palette.input_background, background)), background) >= 3.0f);
+        }
+    }
+}

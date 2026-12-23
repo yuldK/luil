@@ -206,15 +206,19 @@ namespace luil {
         const ui_color filled { enabled() == false ? context.palette.disabled_foreground : (hot ? context.palette.accent_hover : context.palette.accent) };
 
         context.canvas.drawRRect(SkRRect::MakeRectXY(SkRect::MakeXYWH(box.x, top, box.width, thickness), radius, radius), solid_paint(context.palette.input_background));
-        // 고대비의 트랙 채움은 창 바탕색이다. 테를 둘러야 손잡이가 움직일 거리가 보인다.
-        if (context.theme == color_theme::high_contrast)
-            draw_inset_border(context.canvas, { box.x, top, box.width, thickness }, radius, scale_, context.palette.control_border);
 
         // 채움은 트랙 왼쪽 끝에서 손잡이 중심까지다.
         const float center { knob_center() };
         const float fill_width { center - box.x };
         if (fill_width > 0.0f)
             context.canvas.drawRRect(SkRRect::MakeRectXY(SkRect::MakeXYWH(box.x, top, fill_width, thickness), radius, radius), solid_paint(filled));
+
+        // 트랙 채움은 바탕과 거의 같다 (고대비는 창 바탕색이다). 빈 쪽에 테를 둘러야 손잡이가 움직일 거리가 보인다.
+        //  - 채운 쪽에는 두르지 않는다. 비활성 채움은 비치는 색이라 테가 겹쳐 올라온다.
+        context.canvas.save();
+        context.canvas.clipRect(SkRect::MakeLTRB(center, top, box.x + box.width, top + thickness));
+        draw_inset_border(context.canvas, { box.x, top, box.width, thickness }, radius, scale_, enabled() ? context.palette.control_border : context.palette.disabled_foreground);
+        context.canvas.restore();
 
         // 지점 표식은 빈 쪽에서 `control_border`, 채운 쪽에서는 면 색으로 판 홈이다.
         // 채운 `accent` 위에 전경 알파를 얹으면 light 테마에서 대비가 무너진다.
