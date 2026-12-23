@@ -74,6 +74,13 @@ namespace luil::net {
                 failure = make_http_error(http_error_kind::invalid_header, u8"A request header name or value is not allowed.");
                 return false;
             }
+            // 이 둘은 URL과 몸이 정한다. 앱의 줄을 실으면 전송마다 어느 쪽이 선에 나갈지 갈리고,
+            // 어긋난 길이는 요청의 경계를 흐린다. 조용히 버리면 앱은 무시된 것을 모른다.
+            if (same_header_name(header.name, u8"host") || same_header_name(header.name, u8"content-length"))
+            {
+                failure = make_http_error(http_error_kind::invalid_header, u8"The Host and Content-Length request headers are set by the transport.");
+                return false;
+            }
             headers.push_back(header);
         }
 

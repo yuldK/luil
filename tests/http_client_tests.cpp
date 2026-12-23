@@ -919,6 +919,55 @@ TEST_CASE("http client refuses a header that carries a line break", "[net][clien
     CHECK(sink.size() == 0);
 }
 
+TEST_CASE("Host and Content-Length are refused whatever their case", "[net][message]")
+{
+    for (const std::u8string_view name : { u8"Host", u8"host", u8"HOST", u8"Content-Length", u8"content-length" })
+    {
+        http_request request {};
+        request.headers.push_back({ u8"Accept", u8"text/plain" });
+        request.headers.push_back({ std::u8string { name }, u8"5" });
+        std::vector<luil::net::http_header> headers {};
+        luil::net::http_error failure {};
+        CHECK(luil::net::collect_request_headers(request, headers, failure) == false);
+        CHECK(failure.kind == http_error_kind::invalid_header);
+    }
+
+    // 이름이 겹쳐 보여도 다른 헤더는 그대로 싣는다.
+    http_request request {};
+    request.headers.push_back({ u8"X-Host", u8"a" });
+    request.headers.push_back({ u8"Content-Language", u8"ko" });
+    std::vector<luil::net::http_header> headers {};
+    luil::net::http_error failure {};
+    CHECK(luil::net::collect_request_headers(request, headers, failure));
+    CHECK(headers == request.headers);
+}
+
+TEST_CASE("http client refuses an app supplied Host or Content-Length before touching the wire", "[net][client]")
+{
+    loopback_http_server server {};
+    REQUIRE(server.port() != 0);
+    server.set_handler([](const loopback_request&) { return canned("text/plain", "ok"); });
+
+    collector sink {};
+    const std::unique_ptr<http_client> client { make_client(sink) };
+
+    for (const luil::net::http_header& header : { luil::net::http_header { u8"Host", u8"other.invalid" }, luil::net::http_header { u8"Content-Length", u8"3" } })
+    {
+        http_request request {};
+        request.url = server.url("/forged");
+        request.method = http_method::post;
+        request.body = request_bytes("hello");
+        request.headers.push_back(header);
+        std::u8string error {};
+        CHECK(static_cast<bool>(client->send(std::move(request), error)) == false);
+        CHECK(error.empty() == false);
+    }
+
+    std::this_thread::sleep_for(300ms);
+    CHECK(server.request_count() == 0);
+    CHECK(sink.size() == 0);
+}
+
 TEST_CASE("http client follows a redirect unless the policy says otherwise", "[net][client]")
 {
     loopback_http_server server {};
