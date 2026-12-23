@@ -352,9 +352,10 @@ namespace demo {
                 config.use_system_proxy = false;
                 // **배출구는 client가 소유한 thread에서 불린다.** 여기서 하는 일은
                 // 값을 logic thread로 나르는 것 하나다 (http_client.h의 계약).
+                //  - 완료 답은 inbox가 가득 차도 버려지지 않는 게시로 보낸다. 함께 쥘 배경 작업은 없어 비운다.
                 config.deliver = [this](luil::net::http_response response) {
                     if (luil::win32::app_host* const host { host_.load() }; host != nullptr)
-                        host->post_app_message(luil::app_message { network_response_intent { std::move(response) } });
+                        host->post_app_message_holding(luil::app_message { network_response_intent { std::move(response) } }, {});
                 };
                 client_ = luil::net::http_client::create(std::move(config), client_error_);
                 live_client_.store(client_.get());
