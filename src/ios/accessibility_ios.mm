@@ -3,6 +3,7 @@
 #include "luil/ui/accessibility.h"
 #include "macos/accessibility_mapping.h"
 #include "macos/macos_text.h"
+#include "text/library_text.h"
 
 #import <UIKit/UIKit.h>
 
@@ -231,8 +232,8 @@ namespace luil::ios {
             return percent_text(static_cast<double>(value - range.minimum) / static_cast<double>(range.maximum - range.minimum));
         }
 
-        // accessibilityValue다. 켬·고름은 값이 아니라 Selected trait이 말한다. 글은 label이 말한다. 암호 칸은 내주지 않는다.
-        [[nodiscard]] NSString* value_of(const access_info& info)
+        // 요소가 가진 값의 글이다. 켬·고름은 값이 아니라 Selected trait이 말한다. 글은 label이 말한다. 암호 칸은 내주지 않는다.
+        [[nodiscard]] std::u8string plain_value_of(const access_info& info)
         {
             switch (info.role)
             {
@@ -241,15 +242,32 @@ namespace luil::ios {
             case access_role::radio_button:
             case access_role::tab:
             case access_role::static_text:
-                return nil;
+                return {};
             default:
                 break;
             }
             if (info.secret)
-                return nil;
+                return {};
             if (info.range.has_value())
-                return range_text(info, info.range->value);
-            return ns_text_or_nil(info.value);
+                return macos::from_ns_string(range_text(info, info.range->value));
+            return info.value;
+        }
+
+        [[nodiscard]] std::u8string_view library_word(const library_text::key key) noexcept
+        {
+            return library_text::text(library_strings(), key);
+        }
+
+        // accessibilityValue다. 값 뒤에 trait이 말하지 못하는 상태(일부만 켜짐, 펼쳐짐·접힘)를 잇는다.
+        //  - 일부만 켜진 체크는 Selected trait이 없어 값이 없으면 꺼짐과 가릴 수 없다.
+        [[nodiscard]] NSString* value_of(const access_info& info)
+        {
+            const macos::ax_state_words words {
+                library_word(library_text::key::accessibility_mixed)
+                , library_word(library_text::key::accessibility_expanded)
+                , library_word(library_text::key::accessibility_collapsed)
+            };
+            return ns_text_or_nil(macos::ax_spoken_value(plain_value_of(info), info, words));
         }
 
         [[nodiscard]] UIAccessibilityTraits traits_of(const ui_tree& tree, const ui_element& element, const access_info& info)
@@ -886,8 +904,38 @@ namespace luil::ios {
     [self luilStep:luil::macos::ax_action::decrement];
 }
 
+// 계층의 줄은 두 번 탭이 고르기라 펼치기·접기를 사용자 지정 동작으로 낸다 (VoiceOver의 위·아래 쓸기에서 고른다).
+- (NSArray<UIAccessibilityCustomAction*>*)accessibilityCustomActions
+{
+    const auto found { [self luilResolve] };
+    if (found.element == nullptr)
+        return nil;
+    const std::optional<bool> expand { luil::macos::ax_row_disclosure(luil::access_info_of(*found.element)) };
+    if (expand.has_value() == false)
+        return nil;
+    const auto name { *expand ? luil::library_text::key::accessibility_expand : luil::library_text::key::accessibility_collapse };
+    return @[ [[UIAccessibilityCustomAction alloc] initWithName:luil::ios::ns_string(luil::ios::library_word(name)) target:self selector:@selector(luilDisclose:)] ];
+}
+
+// 지금 상태의 반대쪽이다. 그 사이 앱이 바꿨으면 지금 것을 따른다.
+- (BOOL)luilDisclose:(UIAccessibilityCustomAction*)action
+{
+    static_cast<void>(action);
+    const auto found { [self luilResolve] };
+    if (found.element == nullptr)
+        return NO;
+    const luil::access_info info { luil::access_info_of(*found.element) };
+    const std::optional<bool> expand { luil::macos::ax_row_disclosure(info) };
+    if (expand.has_value() == false)
+        return NO;
+    const std::optional<luil::access_request> request { luil::macos::ax_disclosure_request(info, *expand) };
+    if (request.has_value() == false)
+        return NO;
+    return _state->perform(_surface, _identity, *request) ? YES : NO;
+}
+
 // 두 손가락 Z다. 펼친 것(팝업 단추·하위 메뉴)이면 접고, popup이나 대화 상자 안이면 Esc다 (사람이 물리는 그 길).
-//  - 행의 펼침은 물리기가 아니다 — 계층의 줄을 접는 것은 누름이다.
+//  - 행의 펼침은 물리기가 아니다 — 계층의 줄은 사용자 지정 동작(`accessibilityCustomActions`)으로 펼치고 접는다.
 - (BOOL)accessibilityPerformEscape
 {
     const auto found { [self luilResolve] };
