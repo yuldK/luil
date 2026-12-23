@@ -36,8 +36,9 @@ namespace luil::net {
     {
         // 서버다. IP 주소나 DNS 이름이고 포트를 붙일 수 있다 ("192.168.0.10", "nas.example:4445",
         // "[fe80::1]:445"). 기본 포트는 445다.
-        //  - `.local` 이름(mDNS)은 client가 먼저 같은 네트워크에 물어 푼다 (Android의 이름 풀기는 풀지 않는다). 풀지
-        //    못하면 그 이름 그대로 운영체제에 맡긴다.
+        //  - `.local` 이름(mDNS)은 client가 먼저 같은 네트워크에 물어 푼다 (Android의 이름 풀기는 풀지 않는다). Android에서
+        //    풀지 못하면 그 이름 그대로 운영체제에 묻는다.
+        //  - 이름은 client가 풀어 숫자 주소로 붙는다. 그래서 이름 풀기에도 `timeout`과 `cancel`이 닿는다.
         std::u8string server {};
         // 공유 이름이다 ("photos"). 슬래시를 넣지 않는다. 공유 목록(`smb_operation::shares`)은 이것을 보지 않는다.
         std::u8string share {};
@@ -79,7 +80,7 @@ namespace luil::net {
         // `smb_client_config::max_read_bytes` 이하여야 한다.
         std::uint64_t offset { 0 };
         std::size_t length { 0 };
-        // 연결부터 답까지의 상한이다. 0이면 걸지 않는다.
+        // 이름 풀기와 연결부터 답까지의 상한이다. 0이면 걸지 않는다.
         std::chrono::milliseconds timeout { 30000 };
     };
 

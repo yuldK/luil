@@ -6,6 +6,7 @@
 #else
 #include "net/mdns_query.h"
 #endif
+#include "net/smb_name_lookup.h"
 #include "net/smb_pool.h"
 #include "net/smb_rules.h"
 #include "net/socket_no_sigpipe.h"
@@ -19,7 +20,10 @@
 #include <smb2/libsmb2-raw.h>
 
 #include <fcntl.h>
+#include <netdb.h>
 #include <poll.h>
+#include <sys/socket.h>
+#include <unistd.h>
 
 #include <algorithm>
 #include <array>
@@ -59,6 +63,8 @@ namespace luil::net {
 #else
         constexpr std::chrono::milliseconds local_name_budget { 1500 };
 #endif
+        // 끝나지 않은 이름 풀기의 상한이다. 시한·취소로 버린 풀기도 끝날 때까지 자리를 쥔다.
+        constexpr std::size_t max_pending_lookups { 8 };
         // 찾기 창의 상한과 하한이다.
         constexpr std::chrono::milliseconds min_discovery_window { 100 };
         constexpr std::chrono::milliseconds max_discovery_window { 60000 };
@@ -122,6 +128,119 @@ namespace luil::net {
             entry.size = entry.directory ? 0u : status.smb2_size;
             entry.modified = to_time(status.smb2_mtime, status.smb2_mtime_nsec);
             return entry;
+        }
+
+        // 숫자 주소인가. 이름 서비스에 묻지 않아 막히지 않는다.
+        [[nodiscard]] bool numeric_host(const std::string& host) noexcept
+        {
+            addrinfo hints {};
+            hints.ai_flags = AI_NUMERICHOST;
+            hints.ai_socktype = SOCK_STREAM;
+            addrinfo* found { nullptr };
+            if (getaddrinfo(host.c_str(), nullptr, &hints, &found) != 0)
+                return false;
+            freeaddrinfo(found);
+            return true;
+        }
+
+        // 이름을 운영체제에 묻는다. 막히므로 `smb_name_lookups`의 thread에서만 부른다.
+        [[nodiscard]] smb_lookup_answer lookup_addresses(const std::string& host)
+        {
+            addrinfo hints {};
+            hints.ai_socktype = SOCK_STREAM;
+            addrinfo* list { nullptr };
+            smb_lookup_answer answer {};
+            if (const int failed { getaddrinfo(host.c_str(), nullptr, &hints, &list) }; failed != 0)
+            {
+                answer.message = gai_strerror(failed);
+                return answer;
+            }
+            for (const addrinfo* item { list }; item != nullptr; item = item->ai_next)
+            {
+                char text[NI_MAXHOST] {};
+                if (getnameinfo(item->ai_addr, item->ai_addrlen, text, sizeof(text), nullptr, 0, NI_NUMERICHOST) == 0
+                    && std::ranges::find(answer.addresses, std::string { text }) == answer.addresses.end())
+                    answer.addresses.emplace_back(text);
+            }
+            freeaddrinfo(list);
+            if (answer.addresses.empty())
+                answer.message = "No address.";
+            return answer;
+        }
+
+        // 주소 하나에 막히지 않는 TCP 연결을 건다. 걸었으면 그 소켓이고, 바로 실패하면 -1이다.
+        [[nodiscard]] int start_probe(const std::string& address, const std::uint16_t port)
+        {
+            addrinfo hints {};
+            hints.ai_flags = AI_NUMERICHOST;
+            hints.ai_socktype = SOCK_STREAM;
+            addrinfo* target { nullptr };
+            const std::string service { std::to_string(port) };
+            if (getaddrinfo(address.c_str(), service.c_str(), &hints, &target) != 0)
+                return -1;
+            int descriptor { socket(target->ai_family, SOCK_STREAM, 0) };
+            if (descriptor >= 0
+                && (fcntl(descriptor, F_SETFL, O_NONBLOCK) != 0 || (connect(descriptor, target->ai_addr, target->ai_addrlen) != 0 && errno != EINPROGRESS)))
+            {
+                close(descriptor);
+                descriptor = -1;
+            }
+            freeaddrinfo(target);
+            return descriptor;
+        }
+
+        // 주소가 여럿이면 함께 연결을 걸어 먼저 붙는 것을 고른다. libsmb2에 숫자 주소 하나를 넘기면 다음 주소를 시도하지
+        // 못하기 때문이다. 아무 데도 붙지 않으면 첫 주소를 골라 libsmb2가 실패를 알리게 한다. `give_up`이 참이 되면
+        // nullopt다.
+        [[nodiscard]] std::optional<std::size_t> first_reachable(const std::vector<std::string>& addresses, const std::uint16_t port, const std::function<bool()>& give_up)
+        {
+            std::vector<pollfd> probes {};
+            probes.reserve(addresses.size());
+            std::size_t waiting { 0 };
+            for (const std::string& address : addresses)
+            {
+                // `poll`은 음수 소켓을 건너뛴다. 자리를 주소의 차례와 맞춰 둔다.
+                probes.push_back(pollfd { start_probe(address, port), POLLOUT, 0 });
+                if (probes.back().fd >= 0)
+                    ++waiting;
+            }
+            std::optional<std::size_t> chosen {};
+            bool abandoned { false };
+            while (chosen.has_value() == false && waiting > 0)
+            {
+                if (give_up())
+                {
+                    abandoned = true;
+                    break;
+                }
+                const int ready { poll(probes.data(), static_cast<nfds_t>(probes.size()), poll_slice_ms) };
+                if (ready < 0 && errno != EINTR)
+                    break;
+                if (ready <= 0)
+                    continue;
+                for (std::size_t index { 0 }; index < probes.size() && chosen.has_value() == false; ++index)
+                {
+                    pollfd& probe { probes[index] };
+                    if (probe.fd < 0 || probe.revents == 0)
+                        continue;
+                    int status { 0 };
+                    socklen_t length { sizeof(status) };
+                    if (getsockopt(probe.fd, SOL_SOCKET, SO_ERROR, &status, &length) == 0 && status == 0)
+                    {
+                        chosen = index;
+                        continue;
+                    }
+                    close(probe.fd);
+                    probe.fd = -1;
+                    --waiting;
+                }
+            }
+            for (const pollfd& probe : probes)
+                if (probe.fd >= 0)
+                    close(probe.fd);
+            if (abandoned)
+                return std::nullopt;
+            return chosen.value_or(0u);
         }
 
         // libsmb2는 만든 문맥을 모두 잠금 없는 전역 목록(서버 쪽이 도는 `active_contexts`)에 넣고 빼고, 만들 때
@@ -214,6 +333,8 @@ namespace luil::net {
             std::size_t workers { 0 };
             // 연결의 장부다. `mutex` 안에서만 만진다.
             smb_connection_pool pool {};
+            // 끝나지 않은 이름 풀기다. 제 잠금을 가져 `mutex` 없이 부른다.
+            smb_name_lookups lookups { lookup_addresses, max_pending_lookups };
 
             state() = default;
             state(const state&) = delete;
@@ -648,8 +769,8 @@ namespace luil::net {
             }
         }
 
-        // `.local` 이름을 같은 네트워크에 물어 주소로 바꾼다. libsmb2는 이름을 `getaddrinfo`로 푸는데, 그것은 끊을 수 없게
-        // 막히고 Android는 `.local`을 풀지 않는다. Android에서 풀지 못하면 서버 글을 그대로 돌려준다 (운영체제에 맡긴다).
+        // `.local` 이름을 같은 네트워크에 물어 주소로 바꾼다. Android의 이름 풀기는 `.local`을 풀지 않는다. Android에서 풀지
+        // 못하면 서버 글을 그대로 돌려준다 (`resolve_server`가 운영체제에 묻는다).
         //  - Apple 플랫폼에서 풀지 못하면 `failure`를 적는다 (권한 거절·못 풂은 `cannot_connect`, 취소·정지·시간 상한은 그 종류).
         //    부른 쪽은 연결하지 않고 그것을 돌려준다.
         [[nodiscard]] static std::u8string resolve_local(
@@ -704,6 +825,44 @@ namespace luil::net {
                 }
             return server;
 #endif
+        }
+
+        // 새 연결이 붙을 서버 글을 정한다. libsmb2는 이름을 `getaddrinfo`로 푸는데 그것은 끊을 수 없고, 그동안 worker는 취소와
+        // 시한을 보지 못한다. 그래서 이름은 여기서 풀어 숫자 주소를 넘긴다. 실패하면 `failure`가 이유이고 연결하지 않는다.
+        [[nodiscard]] static std::u8string resolve_server(
+            state& shared, const std::u8string& server, const job& work, const std::optional<std::chrono::steady_clock::time_point> deadline, smb_error& failure)
+        {
+            std::u8string address { resolve_local(server, work, deadline, failure) };
+            if (failure.kind != smb_error_kind::none)
+                return address;
+            const smb_server_parts parts { split_smb_server(address) };
+            const std::string host { to_c(parts.host) };
+            if (numeric_host(host))
+                return address;
+            const auto give_up = [&work, deadline] {
+                return work.abort.load() != smb_error_kind::none || (deadline.has_value() && std::chrono::steady_clock::now() >= *deadline);
+            };
+            smb_lookup_answer answer {};
+            const smb_lookup_outcome outcome { shared.lookups.resolve(host, give_up, answer) };
+            if (outcome == smb_lookup_outcome::answered && answer.addresses.empty() == false)
+            {
+                const std::optional<std::size_t> chosen {
+                    answer.addresses.size() == 1u ? std::optional<std::size_t> { 0u } : first_reachable(answer.addresses, parts.port, give_up)
+                };
+                if (chosen.has_value())
+                    return join_smb_server(to_u8(answer.addresses[*chosen]), parts.port);
+            }
+            if (const smb_error_kind abort { work.abort.load() }; abort != smb_error_kind::none)
+                failure = smb_error { abort, abort == smb_error_kind::cancelled ? u8"The request was cancelled." : u8"The client stopped.", 0 };
+            else if (deadline.has_value() && std::chrono::steady_clock::now() >= *deadline)
+                failure = smb_error { smb_error_kind::timed_out, u8"The request exceeded its timeout while resolving the server name.", 0 };
+            else if (outcome == smb_lookup_outcome::busy)
+                failure = smb_error { smb_error_kind::cannot_connect, u8"Too many name lookups are still waiting.", -EAGAIN };
+            else if (outcome == smb_lookup_outcome::failed)
+                failure = smb_error { smb_error_kind::failed, u8"Could not start a name lookup thread.", -EAGAIN };
+            else
+                failure = smb_error { smb_error_kind::cannot_connect, u8"Could not resolve " + parts.host + u8": " + to_u8(answer.message), -EHOSTUNREACH };
+            return address;
         }
 
         // 같은 네트워크의 SMB 서버를 찾는다. 첫 걸음(창의 2/3)은 서비스의 인스턴스를 묻고 — 응답자는 SRV와 주소를 추가 칸에
@@ -800,7 +959,7 @@ namespace luil::net {
                 {
                     if (resolved == false)
                     {
-                        target.server = resolve_local(request.location.server, work, deadline, response.error);
+                        target.server = resolve_server(shared, request.location.server, work, deadline, response.error);
                         resolved = true;
                         if (response.error.kind != smb_error_kind::none)
                         {

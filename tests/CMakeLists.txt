@@ -236,10 +236,12 @@ target_sources(luil_core_tests PRIVATE
 target_sources(luil_core_tests PRIVATE
     "${LUIL_SOURCE_DIRECTORY}/net/dns_message.cpp"
     "${LUIL_SOURCE_DIRECTORY}/net/smb_client_unsupported.cpp"
+    "${LUIL_SOURCE_DIRECTORY}/net/smb_name_lookup.cpp"
     "${LUIL_SOURCE_DIRECTORY}/net/smb_pool.cpp"
     "${LUIL_SOURCE_DIRECTORY}/net/smb_rules.cpp"
     "${LUIL_SOURCE_DIRECTORY}/net/socket_no_sigpipe.cpp"
     dns_message_tests.cpp
+    smb_name_lookup_tests.cpp
     smb_pool_tests.cpp
     smb_rules_tests.cpp
     socket_no_sigpipe_tests.cpp)
@@ -510,6 +512,7 @@ if(LUIL_PLATFORM STREQUAL "android")
             "${LUIL_SOURCE_DIRECTORY}/net/dns_message.cpp"
             "${LUIL_SOURCE_DIRECTORY}/net/mdns_query.cpp"
             "${LUIL_SOURCE_DIRECTORY}/net/smb_client_libsmb2.cpp"
+            "${LUIL_SOURCE_DIRECTORY}/net/smb_name_lookup.cpp"
             "${LUIL_SOURCE_DIRECTORY}/net/smb_pool.cpp"
             "${LUIL_SOURCE_DIRECTORY}/net/smb_rules.cpp"
             "${LUIL_SOURCE_DIRECTORY}/net/socket_no_sigpipe.cpp"
@@ -558,6 +561,7 @@ if(LUIL_PLATFORM STREQUAL "ios")
             "${LUIL_SOURCE_DIRECTORY}/net/dns_message.cpp"
             "${LUIL_SOURCE_DIRECTORY}/net/ios/dns_sd_query.cpp"
             "${LUIL_SOURCE_DIRECTORY}/net/smb_client_libsmb2.cpp"
+            "${LUIL_SOURCE_DIRECTORY}/net/smb_name_lookup.cpp"
             "${LUIL_SOURCE_DIRECTORY}/net/smb_pool.cpp"
             "${LUIL_SOURCE_DIRECTORY}/net/smb_rules.cpp"
             "${LUIL_SOURCE_DIRECTORY}/net/socket_no_sigpipe.cpp"

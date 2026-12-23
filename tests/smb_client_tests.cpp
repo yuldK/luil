@@ -297,6 +297,22 @@ TEST_CASE("A test server exchange lists a folder and reads ranges of a file", "[
     CHECK(chunk.data.back() == static_cast<std::uint8_t>(5999 & 0xff));
 }
 
+TEST_CASE("A server named by a host name is resolved before connecting", "[net][smb][android][server]")
+{
+    // `localhost`는 주소가 둘일 수 있고(`::1`, `127.0.0.1`) 시험 서버는 IPv4만 듣는다. 붙는 주소를 골라야 한다.
+    test_server server {};
+    collector sink {};
+    const auto client { make_client(sink) };
+    std::u8string address { server.server() };
+    address.replace(0, address.find(u8':'), u8"localhost");
+    std::u8string error {};
+    REQUIRE(static_cast<bool>(client->send(list_on(address, 10s), error)));
+    REQUIRE(sink.wait_for(1, 15s));
+    const smb_response listed { sink.snapshot().at(0) };
+    INFO(describe(listed));
+    CHECK(listed.ok());
+}
+
 TEST_CASE("A wrong password answers logon_failure", "[net][smb][android][server]")
 {
     test_server server {};
