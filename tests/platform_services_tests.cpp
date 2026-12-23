@@ -10,6 +10,8 @@
 
 #include <windows.h>
 
+#include <aclapi.h>
+#include <sddl.h>
 #include <shellapi.h>
 
 #include <atomic>
@@ -117,6 +119,159 @@ TEST_CASE("A failed write flush or rename discards only the temporary file", "[p
     REQUIRE(result.error.find(u8"80070005") != std::u8string::npos);
     REQUIRE(read_text(path) == "original");
     REQUIRE(files_in(folder.path()) == 1u);
+}
+
+TEST_CASE("A briefly held target is retried until it lets go", "[platform][atomic-file]")
+{
+    const scratch_folder folder {};
+    const auto path { folder.file(L"held") };
+    REQUIRE(luil::replace_file_atomically(path, bytes_of("original")).ok());
+    static int attempts { 0 };
+    attempts = 0;
+    luil::win32::file_operations operations {};
+    operations.replace = [](LPCWSTR temporary, LPCWSTR target, DWORD flags) -> BOOL {
+        if (++attempts < 3)
+        {
+            SetLastError(ERROR_SHARING_VIOLATION);
+            return FALSE;
+        }
+        return MoveFileExW(temporary, target, flags);
+    };
+    REQUIRE(luil::win32::replace_file(path, bytes_of("new contents"), operations).ok());
+    REQUIRE(attempts == 3);
+    REQUIRE(read_text(path) == "new contents");
+    REQUIRE(files_in(folder.path()) == 1u);
+}
+
+TEST_CASE("A target that stays held fails after the last attempt and keeps the old contents", "[platform][atomic-file]")
+{
+    const scratch_folder folder {};
+    const auto path { folder.file(L"held") };
+    REQUIRE(luil::replace_file_atomically(path, bytes_of("original")).ok());
+    // 삭제를 나누지 않고 연 핸들이 있으면 교체할 수 없다.
+    const HANDLE reader { CreateFileW(std::filesystem::path { path }.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr) };
+    REQUIRE(reader != INVALID_HANDLE_VALUE);
+    const auto result { luil::replace_file_atomically(path, bytes_of("new contents")) };
+    CloseHandle(reader);
+    REQUIRE(result.status == luil::platform_status::failed);
+    REQUIRE(read_text(path) == "original");
+    REQUIRE(files_in(folder.path()) == 1u);
+}
+
+TEST_CASE("Replacing a file keeps its attributes and creation time", "[platform][atomic-file]")
+{
+    const scratch_folder folder {};
+    const auto path { folder.file(L"hidden") };
+    const std::filesystem::path native { path };
+    REQUIRE(luil::replace_file_atomically(path, bytes_of("original")).ok());
+    REQUIRE(SetFileAttributesW(native.c_str(), FILE_ATTRIBUTE_HIDDEN) != FALSE);
+    WIN32_FILE_ATTRIBUTE_DATA before {};
+    REQUIRE(GetFileAttributesExW(native.c_str(), GetFileExInfoStandard, &before) != FALSE);
+    Sleep(50);
+    REQUIRE(luil::replace_file_atomically(path, bytes_of("new contents")).ok());
+    WIN32_FILE_ATTRIBUTE_DATA after {};
+    REQUIRE(GetFileAttributesExW(native.c_str(), GetFileExInfoStandard, &after) != FALSE);
+    REQUIRE((after.dwFileAttributes & FILE_ATTRIBUTE_HIDDEN) != 0);
+    REQUIRE(CompareFileTime(&before.ftCreationTime, &after.ftCreationTime) == 0);
+    REQUIRE(read_text(path) == "new contents");
+    REQUIRE(files_in(folder.path()) == 1u);
+}
+
+TEST_CASE("A read-only target is left alone", "[platform][atomic-file]")
+{
+    const scratch_folder folder {};
+    const auto path { folder.file(L"locked") };
+    const std::filesystem::path native { path };
+    REQUIRE(luil::replace_file_atomically(path, bytes_of("original")).ok());
+    REQUIRE(SetFileAttributesW(native.c_str(), FILE_ATTRIBUTE_READONLY) != FALSE);
+    const auto result { luil::replace_file_atomically(path, bytes_of("new contents")) };
+    const std::size_t files { files_in(folder.path()) };
+    REQUIRE(SetFileAttributesW(native.c_str(), FILE_ATTRIBUTE_NORMAL) != FALSE);
+    REQUIRE(result.status == luil::platform_status::failed);
+    REQUIRE(read_text(path) == "original");
+    REQUIRE(files == 1u);
+}
+
+TEST_CASE("Replacing a file keeps the access rules given to it", "[platform][atomic-file]")
+{
+    const scratch_folder folder {};
+    const auto path { folder.file(L"shared") };
+    REQUIRE(luil::replace_file_atomically(path, bytes_of("original")).ok());
+    const std::wstring native { std::filesystem::path { path }.wstring() };
+    const auto rules_of = [&native]() {
+        ACL* rules { nullptr };
+        PSECURITY_DESCRIPTOR descriptor { nullptr };
+        REQUIRE(GetNamedSecurityInfoW(native.c_str(), SE_FILE_OBJECT, DACL_SECURITY_INFORMATION, nullptr, nullptr, &rules, nullptr, &descriptor) == ERROR_SUCCESS);
+        wchar_t* text { nullptr };
+        REQUIRE(ConvertSecurityDescriptorToStringSecurityDescriptorW(descriptor, SDDL_REVISION_1, DACL_SECURITY_INFORMATION, &text, nullptr) != FALSE);
+        const std::wstring result { text };
+        LocalFree(text);
+        LocalFree(descriptor);
+        return result;
+    };
+    const auto give = [&native](const wchar_t* const sddl, const SECURITY_INFORMATION inheritance) {
+        PSECURITY_DESCRIPTOR descriptor { nullptr };
+        REQUIRE(ConvertStringSecurityDescriptorToSecurityDescriptorW(sddl, SDDL_REVISION_1, &descriptor, nullptr) != FALSE);
+        BOOL present { FALSE };
+        BOOL defaulted { FALSE };
+        ACL* rules { nullptr };
+        REQUIRE(GetSecurityDescriptorDacl(descriptor, &present, &rules, &defaulted) != FALSE);
+        std::wstring name { native };
+        REQUIRE(SetNamedSecurityInfoW(name.data(), SE_FILE_OBJECT, DACL_SECURITY_INFORMATION | inheritance, nullptr, nullptr, rules, nullptr) == ERROR_SUCCESS);
+        LocalFree(descriptor);
+    };
+
+    SECTION("a rule added next to the inherited ones")
+    {
+        give(L"D:(A;;FR;;;WD)", UNPROTECTED_DACL_SECURITY_INFORMATION);
+    }
+    SECTION("rules detached from the folder")
+    {
+        give(L"D:(A;;FA;;;WD)", PROTECTED_DACL_SECURITY_INFORMATION);
+    }
+    const std::wstring before { rules_of() };
+    REQUIRE(before.find(L";;;WD)") != std::wstring::npos);
+    REQUIRE(luil::replace_file_atomically(path, bytes_of("new contents")).ok());
+    REQUIRE(rules_of() == before);
+    REQUIRE(read_text(path) == "new contents");
+    REQUIRE(files_in(folder.path()) == 1u);
+}
+
+TEST_CASE("A reader never finds the file missing while it is being replaced", "[platform][atomic-file]")
+{
+    const scratch_folder folder {};
+    const auto path { folder.file(L"watched") };
+    const std::filesystem::path native { path };
+    REQUIRE(luil::replace_file_atomically(path, bytes_of("contents")).ok());
+    std::atomic<bool> stop { false };
+    std::atomic<int> opened { 0 };
+    std::atomic<int> missing { 0 };
+    std::thread reader { [&]() {
+        while (stop.load() == false)
+        {
+            const HANDLE file { CreateFileW(native.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr) };
+            if (file != INVALID_HANDLE_VALUE)
+            {
+                ++opened;
+                CloseHandle(file);
+            }
+            else if (GetLastError() == ERROR_FILE_NOT_FOUND)
+            {
+                ++missing;
+            }
+        }
+    }
+    };
+    // 읽는 쪽이 돌기 시작한 뒤에 바꾼다.
+    while (opened.load() == 0 && missing.load() == 0)
+        std::this_thread::yield();
+    int failed { 0 };
+    for (int index { 0 }; index < 200; ++index)
+        failed += luil::replace_file_atomically(path, bytes_of("contents")).ok() ? 0 : 1;
+    stop = true;
+    reader.join();
+    REQUIRE(failed == 0);
+    REQUIRE(missing.load() == 0);
 }
 
 TEST_CASE("A second save between close and rename does not reuse the first temporary file", "[platform][atomic-file]")

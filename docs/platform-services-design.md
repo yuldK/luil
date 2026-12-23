@@ -11,7 +11,7 @@
 
 | 일 | Windows | Android |
 | --- | --- | --- |
-| 원자적 파일 교체 | 같은 폴더의 임시 파일에 write-through로 쓰고 `MoveFileExW(REPLACE_EXISTING \| WRITE_THROUGH)` | 같은 폴더의 임시 파일에 쓰고 `fsync` 뒤 `rename`, 폴더도 `fsync` |
+| 원자적 파일 교체 | 같은 폴더의 임시 파일에 write-through로 쓰고 대상의 속성·접근 규칙을 옮긴 뒤 `MoveFileExW(REPLACE_EXISTING \| WRITE_THROUGH)` | 같은 폴더의 임시 파일에 쓰고 `fsync` 뒤 `rename`, 폴더도 `fsync` |
 | 단일 인스턴스 | 이름 있는 뮤텍스 `Local\luil-instance:<이름>`. 둘째는 `send_to_primary`로 첫째의 주 창(창 속성 표식)에 인자와 작업 폴더를 `WM_COPYDATA`로 보낸다 | 지원 안 함. OS가 앱 하나에 프로세스 하나를 둔다. `primary()`는 참이고 `send_to_primary`는 `unsupported`다 |
 | 파일 잠금 | `LockFileEx`(배타, 기다리지 않음) | `flock(LOCK_EX \| LOCK_NB)` |
 | 파일 관리자에서 보이기 | `SHOpenFolderAndSelectItems`(그 파일을 고른 채로) | 지원 안 함 |
@@ -29,6 +29,11 @@
 - 한 프로세스에서 같은 문서의 쓰기는 순서대로 끝난다. 두 인자 호출은 도착 순서다. 여러 작업자가 저장하면 `file_save_options`에 문서마다 증가하는 `revision`을 넣는다. 더 최신인 판본이 대기 중이거나 이미 저장됐다면 이전 판본은 실패한다.
 - `automatic = true`인 연속 저장은 아직 쓰기 전인 마지막 요청과 합치고 결과를 함께 받는다. 수동 저장과 이미 쓰고 있는 내용은 바꾸지 않는다. 번호를 쓰는 앱은 문서를 닫을 때 남은 작업이 끝난 뒤 `reset_file_save_revision(path)`으로 기록을 지운다. 다른 프로세스의 쓰기 순서는 조정하지 않는다.
 - write-through는 디스크 캐시를 지나 쓰는 것까지다. 장치 자체의 쓰기 캐시는 OS의 정책을 따른다.
+- Windows: 임시 파일의 이름을 바꾸면 새 파일은 임시 파일의 속성과 접근 규칙을 갖는다. 사용자가 숨겨 둔 설정 파일이 저장할 때마다 드러나고 따로 준 권한이 사라지므로, 바꾸기 전에 대상의 것을 임시 파일에 옮긴다.
+  - 옮기는 것은 속성(숨김·시스템·보관·색인 제외), 생성 시각, 따로 준 접근 규칙(명시 ACE)과 상속을 끊은 표시다. 물려받은 규칙은 같은 폴더의 임시 파일이 똑같이 물려받는다. 옮기지 못해도 저장은 한다.
+  - 이름 바꾸기로 지킬 수 없는 것은 옮기지 않는다: 소유자(새 파일을 만든 계정), 대체 데이터 스트림, 압축·암호화 지정.
+  - 이 셋까지 남기는 `ReplaceFileW`는 쓰지 않는다. 바꾸는 사이에 대상 이름이 없는 틈이 있어, 읽는 쪽이 옛 파일이나 새 파일을 본다는 첫 약속이 깨진다.
+- Windows: 백신·색인기가 `FILE_SHARE_DELETE` 없이 대상을 잠깐 열면 이름 바꾸기가 공유 위반이나 접근 거부로 실패한다. 310 ms 안에서 여섯 번까지 시도한다. 저장은 UI thread에서도 부를 수 있어 더 오래 기다리지 않는다. 읽기 전용 대상은 바로 `failed`다.
 - 폴더가 없으면 `failed`다. 만들지 않는다. 어디에 만들지는 앱이 안다.
 
 ```cpp
@@ -137,7 +142,7 @@ JNI로 `new Intent(Intent.ACTION_VIEW, Uri.parse(url))`을 짓고 `FLAG_ACTIVITY
 ## 검증
 
 - `tests/platform_services_tests.cpp`(Windows):
-  - 원자적 교체의 내용과 남은 임시 파일, 없는 폴더;
+  - 원자적 교체의 내용과 남은 임시 파일, 없는 폴더, 잠깐 쥔 대상의 다시 시도와 끝내 쥔 대상·읽기 전용 대상의 실패, 속성·생성 시각·접근 규칙의 보존, 바꾸는 동안 읽는 쪽이 파일을 놓치지 않는 것;
   - 단일 인스턴스 둘과 놓은 뒤의 첫째, 파일 잠금 둘;
   - 단일 인스턴스의 `name()`과 `send_to_primary`: 별도 thread의 시험 창이 받은 목록·작업 폴더·표지, 앱의 FALSE 답, 응답 없음의 시한, 입력 위반, 표식 없는 창, 241 코드 단위 경계(운반 형식은 `tests/instance_message_tests.cpp`, 첫째 쪽 받기는 `tests/win32_window_tests.cpp`);
   - 명령 줄 따옴표 규칙, `cmd /c exit 3`의 종료 코드(창 없이);
