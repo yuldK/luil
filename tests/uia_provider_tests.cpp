@@ -3886,6 +3886,51 @@ TEST_CASE("A teaching tip is a UIA Window when modal and a Pane when not, and it
     }
 }
 
+TEST_CASE("A modal dialog says so through IsDialog and the Window pattern, and a non-modal one does not", "[win32][uia][teaching-tip]")
+{
+    for (const bool modal : { true, false })
+    {
+        CAPTURE(modal);
+        fake_uia_host host {};
+        host.tree = make_tip_tree(modal);
+        auto* const root { new luil::win32::uia_root_provider { host } };
+        luil::win32::uia_element_provider* const tip { root->make_element_provider({ luil::ui_element_kind::teaching_tip, u8"tip" }) };
+        luil::win32::uia_element_provider* const primary { root->make_element_provider(luil::teaching_tip_element::primary_id(u8"tip")) };
+
+        VARIANT dialog {};
+        REQUIRE(tip->GetPropertyValue(UIA_IsDialogPropertyId, &dialog) == S_OK);
+        REQUIRE((dialog.vt == VT_BOOL && dialog.boolVal == VARIANT_TRUE) == modal);
+        IUnknown* pattern { nullptr };
+        REQUIRE(tip->GetPatternProvider(UIA_WindowPatternId, &pattern) == S_OK);
+        REQUIRE((pattern != nullptr) == modal);
+        if (pattern != nullptr)
+        {
+            IWindowProvider* window { nullptr };
+            REQUIRE(pattern->QueryInterface(__uuidof(IWindowProvider), reinterpret_cast<void**>(&window)) == S_OK);
+            BOOL answer { FALSE };
+            REQUIRE(window->get_IsModal(&answer) == S_OK);
+            REQUIRE(answer == TRUE);
+            REQUIRE(window->get_CanMaximize(&answer) == S_OK);
+            REQUIRE(answer == FALSE);
+            REQUIRE(window->Close() == UIA_E_INVALIDOPERATION);
+            window->Release();
+            pattern->Release();
+        }
+
+        // 대화상자 안의 단추는 대화상자가 아니다.
+        VARIANT inner {};
+        REQUIRE(primary->GetPropertyValue(UIA_IsDialogPropertyId, &inner) == S_OK);
+        REQUIRE(inner.vt == VT_EMPTY);
+        IUnknown* inner_pattern { nullptr };
+        REQUIRE(primary->GetPatternProvider(UIA_WindowPatternId, &inner_pattern) == S_OK);
+        REQUIRE(inner_pattern == nullptr);
+
+        primary->Release();
+        tip->Release();
+        root->Release();
+    }
+}
+
 TEST_CASE("UIA children of a tree in a page transition are the new screen's alone", "[win32][uia][page-transition]")
 {
     // 떠나는 화면은 따로 지은 tree라 어느 frame의 접근 tree에도 없다. 전환 요소와 덮개는 구조라 접힌다.
