@@ -66,6 +66,7 @@ UIA에는 toggle switch, radio group, alert 전용 control type이 없다. 이 �
 접근성 tree는 arranged element tree를 다음 규칙으로 투영한다.
 
 - invisible branch는 제외한다.
+- modal이 덮어 막은 element는 제외한다 ([아래](#modal-뒤의-내용)).
 - role이 `none`인 element는 접고 accessible child를 상위로 올린다.
 - 같은 element id가 한 tree에 둘 이상 있으면 `ui_tree::find`가 답하는 첫 등록만 sibling 줄에 선다. 나머지는 role이 `none`인 것과 같게 접고 그 accessible child를 상위로 올린다.
 - accessible element는 publication 순서를 유지한다.
@@ -80,6 +81,26 @@ UIA에는 toggle switch, radio group, alert 전용 control type이 없다. 이 �
 Selection container는 반드시 element의 직접 parent일 필요가 없다. `access_selection_container_of`는 바깥쪽으로 가장 가까운 accessible list, tab list, radio group을 찾는다. `access_selected_items`는 선택된 accessible child를 publication 순서로 반환한다.
 
 창에 걸치는 행만 짓는 container(가상 목록과 그 위의 표 본문)는 tree 밖의 항목을 model로 답한다 (`access_item_model`, `ui_element::access_items`). `access_selected_ids`는 그런 container면 model의 선택 전체를, 아니면 `access_selected_items`의 id를 반환한다. `access_item_container_of`는 지어진 행에서 그 model container를 찾는다. 자세한 규칙은 [virtual-list-design.md](virtual-list-design.md#모델로-답하는-접근성)에 있다. Main window, secondary window, popup은 각각 자신의 `HWND`와 surface-local tree에 연결된 fragment root를 가진다.
+
+### modal 뒤의 내용
+
+modal dialog, modal 시트, modal teaching tip이 떠 있으면 뒤의 내용은 접근 tree에 없다. 포인터와 키보드가 막힌 자리를 화면 읽기만 계속 읽으면 사용자가 대화 밖으로 나간 줄 모르고, 눌러도 아무 일이 없는 요소 사이를 걷게 된다. 플랫폼의 modal 속성에 기대지 않고 공용 tree에서 빼므로 모든 provider가 같은 줄을 읽는다.
+
+element가 다음을 모두 만족하면 빠진다.
+
+- 보이는 가둠(`ui_element::focus_trap`)이 있다.
+- 그 가둠 안의 `hit_opaque` 자리(scrim) 하나가 element의 보이는 자리를 통째로 품는다. 보이는 자리가 없는 element(흘러 나간 행)는 감싼 것의 답을 따른다.
+- element가 그 가둠보다 먼저 그려진다.
+
+초점의 임자인 가둠(`ui_tree::focus_trap`) 하나만 보지 않는다. dialog 안에 표의 칸 편집기가 서면 초점의 임자는 편집기지만 dialog의 scrim은 여전히 뒤를 막는다.
+
+가둠만으로는 빼지 않는다. 표의 칸 편집기처럼 초점만 가두고 뒤를 막지 않는 것이 있다. 덮이지 않은 자리(modal이 받은 자리 밖의 창 제목 줄과 그 단추)와 가둠 위에 그린 toast·메뉴는 남는다. 남은 것을 감싼 조상도 남는다. 일부만 덮인 element는 드러난 쪽을 사람이 누를 수 있어 남는다.
+
+이 판정은 tree를 지을 때 한 번 하고 `ui_tree`의 접근 색인에 담긴다. 그래서 탐색, `access_contains`, `access_reachable`, `access_element_at`, 발행본이 같은 답을 낸다. `visibly_contains`는 달라지지 않는다. 요소만 받는 `access_children`은 tree를 모르므로 거르지 않는다.
+
+대화가 뜨고 닫히면 뒤의 내용이 빠지고 다시 서는 것이 구조 변화로 나간다. 대화가 떠 있는 동안 뒤의 live region은 알리지 않고, 대화가 닫혀 다시 서면 글을 가진 채 새로 선 것처럼 알린다.
+
+대화의 root는 `access_role::dialog`다. Windows는 이것을 ControlType Window로 낸다. UIA의 modal 값이나 iOS의 `accessibilityViewIsModal` 같은 플랫폼 modal 속성은 내지 않는다.
 
 ## Provider identity와 수명
 

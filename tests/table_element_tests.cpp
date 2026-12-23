@@ -937,6 +937,15 @@ TEST_CASE("An editor takes focus, commits on Enter, cancels on Escape and hands 
     REQUIRE(controller.snapshot().focused_input == luil::ui_element_id { kind_editor, u8"row-b/name" });
     // 편집기는 그 칸 자리에 선다.
     REQUIRE(find(*with_editor, { kind_editor, u8"row-b/name" }).bounds().x == 0.0f);
+    // 편집기는 초점만 가둔다. 편집 전에 읽히던 것은 접근 tree에 그대로 있다.
+    const std::shared_ptr<const luil::ui_tree> without_editor { published(editable_config(u8"name")) };
+    const luil::access_snapshot readable { luil::make_access_snapshot(*without_editor) };
+    REQUIRE(readable.entries.empty() == false);
+    for (const luil::access_snapshot_entry& entry : readable.entries)
+    {
+        CAPTURE(std::string { entry.id.owner.begin(), entry.id.owner.end() });
+        REQUIRE(with_editor->access_contains(entry.id));
+    }
 
     const auto committed { controller.process(press(luil::key_code::enter, 10)) };
     REQUIRE(message_at<cell_intent>(committed, 0) != nullptr);

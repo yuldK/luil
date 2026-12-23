@@ -1650,6 +1650,157 @@ TEST_CASE("A trap refuses only what it actually covers", "[ui][access]")
 }
 
 namespace {
+    [[nodiscard]] std::unique_ptr<luil::text_button_element> make_access_button(const std::u8string_view owner)
+    {
+        auto button { std::make_unique<luil::text_button_element>(luil::ui_element_id { kind_item, std::u8string { owner } }, luil::text_button_config { .text = std::u8string { owner } }) };
+        button->set_action(luil::ui_trigger::left_click, tagged_action(std::u8string { owner }));
+        return button;
+    }
+
+    // 제목 줄(닫기 단추와 제목) 아래를 modal dialog가 덮는 창이다. 내용에는 단추, 역할 있는 묶음, 상태 글이 있고 dialog 위에는
+    // 알림 판이 뜬다.
+    [[nodiscard]] luil::ui_tree make_access_modal_window(const bool open, const bool editing = false)
+    {
+        auto root { std::make_unique<test_canvas>(luil::ui_element_id { kind_panel, u8"root" }) };
+        root->add(make_access_button(u8"close"), { 360.0f, 0.0f, 40.0f, 30.0f });
+        root->add(make_note(u8"title", u8"제목"), { 0.0f, 0.0f, 100.0f, 30.0f });
+        // 위 절반은 modal의 자리 밖이라 드러난다.
+        root->add(make_access_button(u8"edge"), { 0.0f, 20.0f, 100.0f, 20.0f });
+        auto group { std::make_unique<test_canvas>(luil::ui_element_id { kind_panel, u8"group" }) };
+        group->set_access_role(luil::access_role::group);
+        group->add(make_access_button(u8"behind"), { 0.0f, 40.0f, 100.0f, 30.0f });
+        root->add(std::move(group), { 0.0f, 40.0f, 100.0f, 30.0f });
+        auto status { make_note(u8"status", u8"저장했습니다") };
+        status->set_live_region(luil::access_live::polite);
+        root->add(std::move(status), { 0.0f, 280.0f, 400.0f, 20.0f });
+        if (open)
+        {
+            auto modal { std::make_unique<luil::modal_host_element>(luil::modal_host_config { .owner = u8"confirm", .name = u8"확인", .content_width = 200.0f, .content_height = 100.0f }) };
+            auto content { std::make_unique<test_panel>(luil::ui_element_id { kind_panel, u8"content" }) };
+            content->add(make_access_button(u8"inside"));
+            if (editing)
+            {
+                // 초점만 가두는 것이 dialog 안에 선다.
+                auto editor { std::make_unique<test_panel>(luil::ui_element_id { kind_panel, u8"editor" }) };
+                editor->set_focus_trap(true);
+                editor->add(make_access_button(u8"field"));
+                content->add(std::move(editor));
+            }
+            modal->set_content(std::move(content));
+            root->add(std::move(modal), { 0.0f, 30.0f, 400.0f, 270.0f });
+            auto above { make_access_button(u8"above") };
+            root->add(std::move(above), { 300.0f, 250.0f, 90.0f, 40.0f });
+        }
+        return luil::make_arranged_tree(std::move(root), { 0.0f, 0.0f, 400.0f, 300.0f }, 1.0f);
+    }
+
+    [[nodiscard]] std::vector<std::u8string> owners_of(const std::vector<const luil::ui_element*>& elements)
+    {
+        std::vector<std::u8string> owners {};
+        for (const luil::ui_element* const element : elements)
+            owners.push_back(element->id().owner);
+        return owners;
+    }
+}
+
+TEST_CASE("A modal takes what it covers out of the access tree", "[ui][access][modal]")
+{
+    const luil::ui_tree tree { make_access_modal_window(true) };
+
+    // 덮이지 않은 제목 줄, 일부가 드러난 단추, dialog, 그 위에 뜬 것만 남는다. 역할 있는 묶음도 읽을 자식이 없으면 빠진다.
+    REQUIRE(owners_of(tree.access_top_level()) == std::vector<std::u8string> { u8"close", u8"title", u8"edge", u8"confirm", u8"above" });
+    for (const std::u8string_view owner : { std::u8string_view { u8"behind" }, std::u8string_view { u8"group" }, std::u8string_view { u8"status" } })
+    {
+        const luil::ui_element_id id { owner == u8"group" ? kind_panel : kind_item, std::u8string { owner } };
+        CAPTURE(std::string { owner.begin(), owner.end() });
+        REQUIRE(tree.access_contains(id) == false);
+        REQUIRE(luil::access_reachable(tree, id) == false);
+        REQUIRE(luil::access_sibling(tree, id, true) == nullptr);
+        REQUIRE(luil::access_focus_target(tree, id) == luil::ui_element_id {});
+        // 화면에는 그대로 있다. 접근 tree만 달라진다.
+        REQUIRE(tree.visibly_contains(id));
+    }
+    // 형제 줄은 빠진 것을 건너 이어진다.
+    REQUIRE(luil::access_sibling(tree, { kind_item, u8"edge" }, true) == tree.find({ luil::ui_element_kind::modal_host, u8"confirm" }));
+    REQUIRE(luil::access_reachable(tree, { kind_item, u8"close" }));
+    REQUIRE(luil::access_reachable(tree, { kind_item, u8"inside" }));
+    REQUIRE(luil::access_reachable(tree, { kind_item, u8"above" }));
+    // 좌표 질의도 같은 답이다.
+    REQUIRE(luil::access_element_at(tree, 50.0f, 60.0f) == nullptr);
+    REQUIRE(luil::access_element_at(tree, 380.0f, 10.0f) == tree.find({ kind_item, u8"close" }));
+
+    // 발행본은 탐색과 같은 줄이다.
+    std::vector<std::u8string> published {};
+    for (const luil::access_snapshot_entry& entry : luil::make_access_snapshot(tree).entries)
+        published.push_back(entry.id.owner);
+    REQUIRE(published == std::vector<std::u8string> { u8"close", u8"title", u8"edge", u8"confirm", u8"inside", u8"above" });
+}
+
+TEST_CASE("Opening and closing a modal is a structure change", "[ui][access][modal]")
+{
+    const luil::access_snapshot closed { luil::make_access_snapshot(make_access_modal_window(false)) };
+    const luil::access_snapshot open { luil::make_access_snapshot(make_access_modal_window(true)) };
+
+    const auto has = [](const std::vector<luil::access_change>& changes, const luil::access_change_kind kind, const luil::ui_element_id& id) {
+        for (const luil::access_change& change : changes)
+            if (change.kind == kind && change.id == id)
+                return true;
+        return false;
+    };
+    const std::vector<luil::access_change> opened { luil::diff_access_snapshots(closed, open) };
+    REQUIRE(has(opened, luil::access_change_kind::structure, {}));
+    REQUIRE(has(opened, luil::access_change_kind::live_region, { kind_item, u8"status" }) == false);
+
+    // 닫히면 뒤의 live region은 새로 선 것처럼 다시 알린다.
+    const std::vector<luil::access_change> reopened { luil::diff_access_snapshots(open, closed) };
+    REQUIRE(has(reopened, luil::access_change_kind::structure, {}));
+    REQUIRE(has(reopened, luil::access_change_kind::live_region, { kind_item, u8"status" }));
+}
+
+TEST_CASE("A keyboard trap inside a modal does not bring the page back", "[ui][access][modal]")
+{
+    const luil::ui_tree tree { make_access_modal_window(true, true) };
+    REQUIRE(tree.focus_trap() == tree.find({ kind_panel, u8"editor" }));
+    REQUIRE(tree.access_contains({ kind_item, u8"behind" }) == false);
+    REQUIRE(tree.access_contains({ kind_panel, u8"group" }) == false);
+    REQUIRE(tree.access_contains({ kind_item, u8"status" }) == false);
+    REQUIRE(tree.access_contains({ kind_item, u8"field" }));
+    REQUIRE(tree.access_contains({ kind_item, u8"close" }));
+}
+
+TEST_CASE("A trap that does not block the pointer leaves the rest readable", "[ui][access][modal]")
+{
+    // 표의 칸 편집기처럼 초점만 가두는 것은 뒤를 막지 않는다.
+    auto root { std::make_unique<test_canvas>(luil::ui_element_id { kind_panel, u8"root" }) };
+    root->add(make_note(u8"label", u8"이름표"), { 0.0f, 0.0f, 100.0f, 20.0f });
+    root->add(make_note(u8"under", u8"편집 중인 칸"), { 0.0f, 20.0f, 100.0f, 20.0f });
+    auto editor { std::make_unique<test_panel>(luil::ui_element_id { kind_panel, u8"editor" }) };
+    editor->set_focus_trap(true);
+    editor->add(make_access_button(u8"field"));
+    root->add(std::move(editor), { 0.0f, 20.0f, 100.0f, 20.0f });
+
+    const luil::ui_tree tree { luil::make_arranged_tree(std::move(root), { 0.0f, 0.0f, 200.0f, 100.0f }, 1.0f) };
+    REQUIRE(owners_of(tree.access_top_level()) == std::vector<std::u8string> { u8"label", u8"under", u8"field" });
+}
+
+TEST_CASE("Rows scrolled out behind a modal leave with the list that holds them", "[ui][access][modal]")
+{
+    auto root { std::make_unique<test_canvas>(luil::ui_element_id { kind_panel, u8"root" }) };
+    auto list { std::make_unique<test_canvas>(luil::ui_element_id { kind_panel, u8"list" }) };
+    list->set_clip_children(true);
+    list->add(make_access_button(u8"shown"), { 0.0f, 20.0f, 100.0f, 20.0f });
+    list->add(make_access_button(u8"scrolled"), { 0.0f, 200.0f, 100.0f, 20.0f });
+    root->add(std::move(list), { 0.0f, 20.0f, 100.0f, 40.0f });
+    auto modal { std::make_unique<luil::modal_host_element>(luil::modal_host_config { .owner = u8"confirm" }) };
+    root->add(std::move(modal), { 0.0f, 0.0f, 200.0f, 100.0f });
+
+    const luil::ui_tree tree { luil::make_arranged_tree(std::move(root), { 0.0f, 0.0f, 200.0f, 100.0f }, 1.0f) };
+    REQUIRE(tree.access_contains({ kind_item, u8"shown" }) == false);
+    REQUIRE(tree.access_contains({ kind_item, u8"scrolled" }) == false);
+    REQUIRE(owners_of(tree.access_top_level()) == std::vector<std::u8string> { u8"confirm" });
+}
+
+namespace {
     struct access_day_intent
     {
         std::chrono::year_month_day day {};

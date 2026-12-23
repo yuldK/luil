@@ -1811,6 +1811,42 @@ TEST_CASE("A UIA write cannot reach behind a modal", "[win32][uia]")
     root->Release();
 }
 
+TEST_CASE("What a modal scrim covers is not in the UIA tree", "[win32][uia][modal]")
+{
+    fake_uia_host host {};
+    auto page { std::make_unique<test_panel>(luil::ui_element_id { kind_panel, u8"root" }) };
+    auto behind { std::make_unique<luil::text_button_element>(luil::ui_element_id { kind_item, u8"behind" }, luil::text_button_config { .text = u8"뒤" }) };
+    behind->set_action(luil::ui_trigger::left_click, tagged_action(u8"behind"));
+    page->add(std::move(behind));
+    auto dialog { std::make_unique<test_panel>(luil::ui_element_id { kind_panel, u8"dialog" }) };
+    dialog->set_focus_trap(true);
+    auto scrim { std::make_unique<test_panel>(luil::ui_element_id { kind_panel, u8"scrim" }) };
+    scrim->set_hit_opaque(true);
+    dialog->add(std::move(scrim));
+    auto inside { std::make_unique<luil::text_button_element>(luil::ui_element_id { kind_item, u8"inside" }, luil::text_button_config { .text = u8"안" }) };
+    inside->set_action(luil::ui_trigger::left_click, tagged_action(u8"inside"));
+    dialog->add(std::move(inside));
+    page->add(std::move(dialog));
+    host.tree = std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::move(page), { 0.0f, 0.0f, 200.0f, 100.0f }, 1.0f));
+    auto* const root { new luil::win32::uia_root_provider { host } };
+
+    // 첫 자식부터가 dialog 안이다 — 화면 읽기가 뒤로 걸어 나갈 자리가 없다.
+    IRawElementProviderFragment* first { nullptr };
+    REQUIRE(root->Navigate(NavigateDirection_FirstChild, &first) == S_OK);
+    REQUIRE(first != nullptr);
+    auto* const first_provider { static_cast<luil::win32::uia_element_provider*>(first) };
+    REQUIRE(first_provider->element_id() == luil::ui_element_id { kind_item, u8"inside" });
+
+    // 뜨기 전에 쥔 참조는 없어진 요소의 답을 받는다.
+    luil::win32::uia_element_provider* const behind_provider { root->make_element_provider({ kind_item, u8"behind" }) };
+    REQUIRE(behind_provider->Invoke() == static_cast<HRESULT>(UIA_E_ELEMENTNOTAVAILABLE));
+    REQUIRE(host.dispatched.empty());
+
+    behind_provider->Release();
+    first_provider->Release();
+    root->Release();
+}
+
 TEST_CASE("UIA SetFocus asks the input thread for the logical focus", "[win32][uia]")
 {
     fake_uia_host host {};
