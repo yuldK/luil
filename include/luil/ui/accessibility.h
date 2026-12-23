@@ -266,6 +266,8 @@ namespace luil {
     // 접근 tree의 자식이다.
     // `none`은 접히고 그 자식이 이 자리로 승격되며, 보이지 않는 가지는 통째로
     // 건너뛴다 — hit test와 같은 규칙이다. 보이지 않는 것은 읽을 자리도 아니다.
+    //  - 요소만 보므로 가둠이 덮어 막은 것은 거르지 않는다. 지금 화면의 접근 tree를 걸을 때는
+    //    `ui_tree::access_children_of`를 쓴다.
     [[nodiscard]] std::vector<const ui_element*> access_children(const ui_element& element);
 
     // 지금 사람의 손이 닿는 자리인가.
@@ -281,10 +283,10 @@ namespace luil {
     //    질의(`access_element_at`)는 역할이 있는 것에서 멈추므로 눌러도 통과하는
     //    이름표 하나에 답이 갈린다. 상자는 아홉 자리로 훑는다. 절반만 덮인
     //    단추는 사람이 드러난 쪽을 누르기 때문이다.
-    //  - 접근 tree에 서야 한다 — 잎 아래의 자식과 조상만 숨은 자식도 여기서
-    //    걸러진다 (탐색 `access_children`이 거르는 것과 같은 답이다). 이 술어는
-    //    **id로 곧장 묻는 길**의 몫이다 — 클라이언트가 쥔 provider는 tree 재빌드를
-    //    넘어 살아남는다.
+    //  - 접근 tree에 서야 한다 (`ui_tree::access_contains`) — 잎 아래의 자식, 조상만
+    //    숨은 자식, modal이 덮어 막은 것은 여기서 걸러진다 (탐색이 거르는 것과 같은
+    //    답이다). 이 술어는 **id로 곧장 묻는 길**의 몫이다 — 클라이언트가 쥔
+    //    provider는 tree 재빌드를 넘어 살아남는다.
     //  - 잘려서 화면 밖에 있는 것은 막지 않는다. 스크롤로 밀려난 행은 키보드로
     //    닿을 수 있고, 닿으면 화면 안으로 들어온다 (focus-reveal-design.md).
     [[nodiscard]] bool access_reachable(const ui_tree& tree, const ui_element_id& id);
@@ -401,7 +403,7 @@ namespace luil {
     // 모델 container면 모델이 답한다 — 창 밖의 고른 항목까지 한계 없이 담긴다. 아니면 `access_selected_items`다.
     [[nodiscard]] std::vector<ui_element_id> access_selected_ids(const ui_element& container);
 
-    // 접근 tree의 발행본 하나를 편 것이다 — 접기(none)와 숨김을 지난 요소들이
+    // 접근 tree의 발행본 하나를 편 것이다 — 접기(none)와 숨김, modal의 가림을 지난 요소들이
     // 게시 순서(pre-order)로 늘어선다. tree는 frame마다 통째로 새로 지어지므로,
     // "무엇이 바뀌었는가"는 이전 발행본의 사본과 견줘야만 알 수 있다 —
     // 값·상태·구조 변경 알림의 재료다.

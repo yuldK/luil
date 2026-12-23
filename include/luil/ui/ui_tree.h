@@ -7,6 +7,7 @@
 #include <memory>
 #include <optional>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 namespace luil {
@@ -183,7 +184,12 @@ namespace luil {
         // 질문이다 — 조상만 숨은 자식이 여기서 걸러진다 (hit test와 같은 규칙).
         // 접근 색인이 보이는 경로 위의 것만 담으므로 답은 색인에서 O(1)이다.
         [[nodiscard]] bool visibly_contains(const ui_element_id& id) const;
-        // 접근 tree에 실제로 선 자리인가. 화면에 보여도 구조 요소와 접근 잎의 자손은 빠진다.
+        // 접근 tree에 실제로 선 자리인가. 화면에 보여도 구조 요소와 접근 잎의 자손, 가둠이 덮어 막은 것은 빠진다.
+        //  - "덮어 막았다"는 보이는 어느 가둠(`focus_trap`) 안의 `hit_opaque` 자리 하나가 보이는 자리를 통째로 품고,
+        //    그 요소가 그 가둠보다 먼저 그려졌다는 뜻이다. 포인터까지 막는 가둠(modal dialog)의 뒤가 그것이다. 초점만
+        //    가두는 것(표의 칸 편집기)은 아무것도 빼지 않는다. 덮이지 않은 창 제목 줄의 단추와 위에 그린 toast·메뉴는 남는다.
+        //  - 빠진 것도 `visibly_contains`에는 남는다. 아래의 접근 탐색(`access_top_level`·`access_children_of`·
+        //    `access_parent_of`·`access_sibling_of`)은 모두 이 답을 따른다.
         [[nodiscard]] bool access_contains(const ui_element_id& id) const;
         // 최상위 접근 요소들이다 (생성 때 한 번 지은 색인).
         // root가 구조(`none`)면 접혀 그 자식들이고, 접근 요소면 root 하나다 —
@@ -193,9 +199,9 @@ namespace luil {
         // 형제 줄 그 자체이므로 `access_sibling_of`와 **반드시 같은 줄이다** —
         // 탐색의 네 방향이 한 줄을 읽어야 앞뒤로 훑은 답이 같다. 숨은 가지 위나
         // 자식이 없는 요소면 빈 줄이다.
-        //  - 요소를 들고 묻는 `access_children`와 갈리는 자리가 하나 있다: 줄에는
-        //    **id의 임자만** 선다 (같은 id가 둘 서면 뒤의 것은 접힌다). 요소만
-        //    보는 그쪽은 tree 전체의 임자가 누구인지 알 수 없다.
+        //  - 요소를 들고 묻는 `access_children`와 갈리는 자리가 둘 있다. 줄에는
+        //    **id의 임자만** 서고 (같은 id가 둘 서면 뒤의 것은 접힌다), 가둠이 덮어
+        //    막은 것은 서지 않는다. 요소만 보는 그쪽은 tree 전체의 임자도 가둠도 알 수 없다.
         [[nodiscard]] const std::vector<const ui_element*>& access_children_of(const ui_element& element) const;
         // 그 id를 감싸는 가장 안쪽 접근 요소다 (색인 답).
         // 없으면(최상위거나, 숨은 가지 위거나, tree에 없으면) nullptr다.
@@ -245,7 +251,9 @@ namespace luil {
 
     private:
         // `in_leaf`는 접근 잎(`ui_element::access_leaf`) 아래다 — 색인에는 서되 접근 형제 줄에는 서지 않는다.
-        void index_element(const ui_element& element, const ui_element* scroll_container, const ui_element* access_parent, bool visible_path, bool in_leaf = false);
+        // `blocked`는 가둠이 덮어 막은 것들이다. 같은 규칙으로 줄에 서지 않는다.
+        void index_element(
+            const ui_element& element, const ui_element* scroll_container, const ui_element* access_parent, bool visible_path, const std::unordered_set<const ui_element*>& blocked, bool in_leaf = false);
         // F6 진입점을 고를 때만 영역을 넘긴다. 중첩된 영역의 자리는 그 영역이 직접 센다.
         static void collect_focus_stops(const ui_element& element, std::vector<ui_element_id>& order, const ui_element* region = nullptr);
         // 묶음의 항목들이다 (그리기 순서). 안에 든 다른 묶음은 접힌다.

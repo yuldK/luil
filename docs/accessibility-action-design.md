@@ -87,13 +87,13 @@ Value에서 combo box와 그 밖의 textual value는 읽기 전용이다. Edit�
 
 ## 도달 가능성과 오류
 
-실행 직전에 provider는 현재 tree에서 id를 다시 찾고 `enabled()`와 `access_reachable(tree, id)`를 확인한다. Element와 모든 ancestor가 visible이어야 하고, 활성 focus trap이 있으면 그 안이 자리다. 따라서 automation은 modal overlay 뒤의 control을 실행할 수 없다. Viewport 밖으로 clip된 것만으로는 도달 불가능해지지 않는다. Keyboard focus가 해당 항목을 화면에 나타낼 수 있기 때문이다.
+실행 직전에 provider는 현재 tree에서 id를 다시 찾고 `enabled()`와 `access_reachable(tree, id)`를 확인한다. Element와 모든 ancestor가 visible이어야 하고, 활성 focus trap이 있으면 그 안이 자리다. 따라서 automation은 modal overlay 뒤의 control을 실행할 수 없다. scrim이 덮은 뒤의 control은 접근 tree에도 없어([접근성](accessibility-design.md#modal-뒤의-내용)) 쥐고 있던 참조가 `UIA_E_ELEMENTNOTAVAILABLE`을 받는다. Viewport 밖으로 clip된 것만으로는 도달 불가능해지지 않는다. Keyboard focus가 해당 항목을 화면에 나타낼 수 있기 때문이다.
 
 **Trap 밖이어도 pointer가 닿으면 도달 가능하다.** Modal host는 자기가 받은 자리만 덮으므로 그 밖에 남는 caption 버튼은 사람이 그대로 누른다. Trap만 보고 거절하면 보조 기술만 창을 닫지 못해 "UIA로 할 수 있는 일은 사람이 할 수 있는 일의 부분집합이다"가 거꾸로 선다. 그래서 trap 밖의 element에는 같은 질문을 pointer에게 다시 묻는다: 이 상자 안을 눌렀을 때 답이 이 element인가. 묻는 술어는 **사람이 쓰는 그것**이다(`ui_tree::hit_test`) — 좌표 질의(`access_element_at`)는 역할이 있는 것에서 멈추므로, 눌러도 그대로 통과하는 이름표가 위에 떠 있기만 해도 사람은 누르는데 보조 기술만 거절당한다. 상자는 아홉 자리로 훑는다. 가운데 한 점만 보면 절반이 덮인 버튼을 거절하는데, 사람은 드러난 쪽을 그대로 누르기 때문이다. 창 전체를 덮는 modal에서는 scrim이 `hit_opaque`로 hit을 흡수해 여전히 거절이다.
 
 UIA 경계는 실패 원인을 다음과 같이 구분한다.
 
-- element, surface 또는 tree가 없음: `UIA_E_ELEMENTNOTAVAILABLE`
+- element, surface 또는 tree가 없음, 접근 tree에 없음(modal이 덮어 막은 것 포함): `UIA_E_ELEMENTNOTAVAILABLE`
 - disabled이거나 현재 도달할 수 없음: `UIA_E_ELEMENTNOTENABLED`
 - 지원하지 않는 동작: `UIA_E_INVALIDOPERATION`
 - 의미상 읽기 전용인 text 또는 숫자 값: `E_ACCESSDENIED`

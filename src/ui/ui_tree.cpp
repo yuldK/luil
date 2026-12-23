@@ -14,7 +14,9 @@
 #include <algorithm>
 #include <string>
 #include <string_view>
+#include <unordered_set>
 #include <utility>
+#include <vector>
 
 namespace luil {
     namespace {
@@ -95,6 +97,139 @@ namespace luil {
             outline.inset(scale / 2.0f, scale / 2.0f);
             context.canvas.drawRRect(outline, border);
         }
+
+        [[nodiscard]] std::optional<rect_f> intersect(const rect_f& first, const rect_f& second) noexcept
+        {
+            const float left { std::max(first.x, second.x) };
+            const float top { std::max(first.y, second.y) };
+            const float right { std::min(first.x + first.width, second.x + second.width) };
+            const float bottom { std::min(first.y + first.height, second.y + second.height) };
+            if (right <= left || bottom <= top)
+                return std::nullopt;
+            return rect_f { left, top, right - left, bottom - top };
+        }
+
+        // 자르는 조상을 지나고 남는 자리다. `clip`이 nullopt면 아직 아무도 자르지 않았고, 남는 것이 없으면 nullopt다.
+        [[nodiscard]] std::optional<rect_f> shown_part(const ui_element& element, const std::optional<rect_f>& clip) noexcept
+        {
+            const rect_f& box { element.bounds() };
+            if (clip.has_value())
+                return intersect(box, *clip);
+            if (box.width <= 0.0f || box.height <= 0.0f)
+                return std::nullopt;
+            return box;
+        }
+
+        // 자식에게 물려줄 자름이다. 자르는 자리가 비면 빈 사각형을 넘긴다 — nullopt("자르지 않는다")와 갈려야 한다.
+        [[nodiscard]] std::optional<rect_f> child_clip(const ui_element& element, const std::optional<rect_f>& clip) noexcept
+        {
+            if (element.clip_children() == false)
+                return clip;
+            return shown_part(element, clip).value_or(rect_f {});
+        }
+
+        // 배율을 곱한 자리는 소수로 떨어져 반 픽셀의 여유를 둔다.
+        [[nodiscard]] bool covers(const rect_f& barrier, const rect_f& box) noexcept
+        {
+            constexpr float slack { 0.5f };
+            return box.x >= barrier.x - slack && box.y >= barrier.y - slack
+                && box.x + box.width <= barrier.x + barrier.width + slack
+                && box.y + box.height <= barrier.y + barrier.height + slack;
+        }
+
+        [[nodiscard]] bool covered_by_any(const std::vector<rect_f>& barriers, const rect_f& box) noexcept
+        {
+            return std::ranges::any_of(barriers, [&box](const rect_f& barrier) {
+                return covers(barrier, box);
+            });
+        }
+
+        // 가둠 안에서 누름을 삼키는 자리들이다 (`hit_test`가 흡수로 치는 것과 같은 조건).
+        //  - 이미 모은 자리 안의 것은 더하지 않는다. scrim 하나가 그 안의 것을 다 품어, 요소마다 견주는 수가 늘지 않는다.
+        void collect_barriers(const ui_element& element, const ui_element& trap, const std::optional<rect_f>& clip, const bool inside, std::vector<rect_f>& barriers)
+        {
+            if (element.visible() == false)
+                return;
+            const bool trapped { inside || &element == &trap };
+            if (trapped && element.hit_opaque() && element.tooltip_passthrough() == false)
+            {
+                if (const std::optional<rect_f> shown { shown_part(element, clip) }; shown.has_value() && covered_by_any(barriers, *shown) == false)
+                    barriers.push_back(*shown);
+            }
+            const std::optional<rect_f> next { child_clip(element, clip) };
+            for (const std::unique_ptr<ui_element>& child : element.children())
+                collect_barriers(*child, trap, next, trapped, barriers);
+        }
+
+        struct trap_cover
+        {
+            const ui_element& trap;
+            const std::vector<rect_f>& barriers;
+            std::unordered_set<const ui_element*>& blocked;
+            // 그리기 순서로 가둠에 닿았다. 그 뒤의 것은 가둠 위에 그려져 덮이지 않는다.
+            bool reached { false };
+        };
+
+        // 그리기 순서로 훑어 덮인 요소를 모은다. 답은 "이 가지에 읽을 자리가 남는가"다.
+        //  - 보이는 자리가 없는 것(흘러 나간 행)은 `covered`, 곧 감싼 것의 답을 따른다.
+        [[nodiscard]] bool mark_blocked(const ui_element& element, const std::optional<rect_f>& clip, bool covered, trap_cover& cover)
+        {
+            if (&element == &cover.trap)
+            {
+                cover.reached = true;
+                return true;
+            }
+            if (const std::optional<rect_f> shown { shown_part(element, clip) }; shown.has_value())
+                covered = covered_by_any(cover.barriers, *shown);
+            const std::optional<rect_f> next { child_clip(element, clip) };
+            bool keeps_child { false };
+            for (const std::unique_ptr<ui_element>& child : element.children())
+            {
+                if (child->visible() == false)
+                    continue;
+                if (mark_blocked(*child, next, covered, cover))
+                    keeps_child = true;
+                if (cover.reached)
+                    break;
+            }
+            if (keeps_child || covered == false)
+                return true;
+            cover.blocked.insert(&element);
+            return false;
+        }
+
+        void collect_traps(const ui_element& element, std::vector<const ui_element*>& traps)
+        {
+            if (element.visible() == false)
+                return;
+            if (element.focus_trap())
+                traps.push_back(&element);
+            for (const std::unique_ptr<ui_element>& child : element.children())
+                collect_traps(*child, traps);
+        }
+
+        // 가둠(modal)이 포인터까지 막은 뒤의 요소들이다. 접근 tree의 줄에서 뺀다.
+        //  - **`focus_trap`만으로는 빼지 않는다.** 표의 칸 편집기처럼 초점만 가두는 것은 뒤를 막지 않는다.
+        //    가둠 안의 `hit_opaque` 자리(scrim)가 통째로 덮은 것만이 뒤다.
+        //  - 가둠보다 뒤에 그려진 것(toast·메뉴)과 덮이지 않은 것(창 제목 줄의 단추)은 남는다.
+        //  - 초점의 임자인 가둠 하나가 아니라 **보이는 가둠마다** 본다. dialog 안에 칸 편집기가 서면 초점의
+        //    임자는 편집기지만 dialog의 scrim은 여전히 뒤를 막고 있다.
+        [[nodiscard]] std::unordered_set<const ui_element*> blocked_by_traps(const ui_element& root)
+        {
+            std::unordered_set<const ui_element*> blocked {};
+            std::vector<const ui_element*> traps {};
+            collect_traps(root, traps);
+            for (const ui_element* const trap : traps)
+            {
+                std::vector<rect_f> barriers {};
+                collect_barriers(root, *trap, std::nullopt, false, barriers);
+                if (barriers.empty())
+                    continue;
+                trap_cover cover { *trap, barriers, blocked };
+                static_cast<void>(mark_blocked(root, std::nullopt, false, cover));
+            }
+            return blocked;
+        }
     }
 
     ui_tree::ui_tree(std::unique_ptr<ui_element> root)
@@ -102,7 +237,7 @@ namespace luil {
     {
         if (root_ != nullptr)
         {
-            index_element(*root_, nullptr, nullptr, root_->visible());
+            index_element(*root_, nullptr, nullptr, root_->visible(), blocked_by_traps(*root_));
             find_focus_trap(*root_, trap_);
             // 가둠이 정해진 뒤에 거른다 — 밖의 기본 버튼은 없는 것이다.
             // 매 frame이 아니라 여기서 한 번 판정하면 그 뒤로는 물을 것이 없다.
@@ -617,7 +752,9 @@ namespace luil {
         draw_tooltip(context, interaction);
     }
 
-    void ui_tree::index_element(const ui_element& element, const ui_element* const scroll_container, const ui_element* access_parent, const bool visible_path, const bool in_leaf)
+    void ui_tree::index_element(const ui_element& element, const ui_element* const scroll_container, const ui_element* access_parent, const bool visible_path
+        , const std::unordered_set<const ui_element*>& blocked, const bool in_leaf
+    )
     {
         index_.push_back(&element);
         kinds_[static_cast<std::uint32_t>(element.id().kind)].push_back(element.id());
@@ -647,7 +784,8 @@ namespace luil {
                 hover_regions_.push_back(&element);
             std::size_t position { no_access_position };
             //  - 잎(`access_leaf`) 아래는 줄에 서지 않는다. 보이는 경로의 색인(`visibly_contains`)에는 남는다.
-            if (in_leaf == false && element.accessibility().role != access_role::none && owns_id)
+            //  - 가둠이 덮어 막은 것(`blocked_by_trap`)도 줄에 서지 않는다. 보이는 경로의 색인에는 남는다.
+            if (in_leaf == false && element.accessibility().role != access_role::none && owns_id && blocked.contains(&element) == false)
             {
                 std::vector<const ui_element*>& siblings { access_parent != nullptr ? access_children_[access_parent] : access_top_ };
                 position = siblings.size();
@@ -661,21 +799,10 @@ namespace luil {
         const scroll_source* const source { element.scroll() };
         const ui_element* const next_scroll_container { source != nullptr && source->scroll != nullptr ? &element : scroll_container };
         for (const std::unique_ptr<ui_element>& child : element.children())
-            index_element(*child, next_scroll_container, next_access_parent, visible_path && child->visible(), in_leaf || element.access_leaf());
+            index_element(*child, next_scroll_container, next_access_parent, visible_path && child->visible(), blocked, in_leaf || element.access_leaf());
     }
 
     namespace {
-        [[nodiscard]] std::optional<rect_f> intersect(const rect_f& first, const rect_f& second) noexcept
-        {
-            const float left { std::max(first.x, second.x) };
-            const float top { std::max(first.y, second.y) };
-            const float right { std::min(first.x + first.width, second.x + second.width) };
-            const float bottom { std::min(first.y + first.height, second.y + second.height) };
-            if (right <= left || bottom <= top)
-                return std::nullopt;
-            return rect_f { left, top, right - left, bottom - top };
-        }
-
         // node 아래에서 target을 찾아, 지나온 자르는 컨테이너들과의 교집합을 돌려준다.
         // clip이 nullopt면 아직 아무도 자르지 않았다는 뜻이다.
         [[nodiscard]] std::optional<rect_f> visible_bounds_of(const ui_element& node, const ui_element& target, const std::optional<rect_f>& clip)

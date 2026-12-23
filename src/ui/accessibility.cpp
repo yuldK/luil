@@ -311,13 +311,12 @@ namespace luil {
     }
 
     namespace {
-        void collect_access_snapshot(const ui_element& element, const ui_element_id& parent, access_snapshot& snapshot)
+        // 탐색이 읽는 것과 같은 줄(`ui_tree::access_children_of`)을 편다. 알림과 탐색이 갈리지 않는다.
+        void collect_access_snapshot(const ui_tree& tree, const ui_element& element, const ui_element_id& parent, access_snapshot& snapshot)
         {
-            for (const ui_element* const child : access_children(element))
-            {
-                snapshot.entries.push_back({ child->id(), parent, access_info_of(*child) });
-                collect_access_snapshot(*child, child->id(), snapshot);
-            }
+            snapshot.entries.push_back({ element.id(), parent, access_info_of(element) });
+            for (const ui_element* const child : tree.access_children_of(element))
+                collect_access_snapshot(tree, *child, element.id(), snapshot);
         }
 
         // 발행 순서를 지킨 부모별 자식 목록이다 (빈 id 부모가 표면 root다).
@@ -333,18 +332,10 @@ namespace luil {
     access_snapshot make_access_snapshot(const ui_tree& tree)
     {
         access_snapshot snapshot {};
-        const ui_element* const root { tree.root() };
-        if (root == nullptr)
-            return snapshot;
         // fragment root의 자식과 같은 규칙이다 — tree root가 구조(none)면 접혀
-        // 그 자식이 최상위가 된다.
-        if (root->accessibility().role != access_role::none)
-        {
-            snapshot.entries.push_back({ root->id(), {}, access_info_of(*root) });
-            collect_access_snapshot(*root, root->id(), snapshot);
-            return snapshot;
-        }
-        collect_access_snapshot(*root, {}, snapshot);
+        // 그 자식이 최상위가 된다. 가둠이 덮어 막은 것은 줄에 없어 발행본에도 없다.
+        for (const ui_element* const element : tree.access_top_level())
+            collect_access_snapshot(tree, *element, {}, snapshot);
         return snapshot;
     }
 
@@ -540,6 +531,8 @@ namespace luil {
         const ui_element* const root { tree.root() };
         if (root == nullptr)
             return nullptr;
-        return find_access_at(*root, x, y).value_or(nullptr);
+        const ui_element* const found { find_access_at(*root, x, y).value_or(nullptr) };
+        // 가둠이 덮어 막은 것은 덮은 자리의 끝(반 픽셀 여유)에 걸쳐도 답하지 않는다 — 그 id로는 읽을 것이 없다.
+        return found != nullptr && tree.access_contains(found->id()) ? found : nullptr;
     }
 }
