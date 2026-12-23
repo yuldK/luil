@@ -106,6 +106,21 @@ TEST_CASE("Markdown resolves reference links, escapes and entities while keeping
     REQUIRE(luil::parse_markdown(u8"").empty());
 }
 
+TEST_CASE("An empty list item keeps its marker to itself", "[ui][markdown]")
+{
+    const auto texts = [](const std::u8string_view source) {
+        std::vector<std::u8string> result {};
+        for (const auto& block : luil::parse_markdown(source))
+            result.push_back(block.text);
+        return result;
+    };
+    // 빈 항목의 글머리표는 다음 문단에 붙지 않고 그 항목의 줄로 남는다.
+    REQUIRE(texts(u8"- \n\nbody") == std::vector<std::u8string> { u8"• ", u8"body" });
+    REQUIRE(texts(u8"- a\n-\n- b") == std::vector<std::u8string> { u8"• a", u8"• ", u8"• b" });
+    REQUIRE(texts(u8"1. a\n2.\n\nbody") == std::vector<std::u8string> { u8"1. a", u8"2. ", u8"body" });
+    REQUIRE(texts(u8"> -\n\nbody") == std::vector<std::u8string> { u8"• ", u8"body" });
+}
+
 TEST_CASE("Markdown measures wrapped text and exposes exact clickable link fragments", "[ui][markdown]")
 {
     luil::markdown_config config { .text = u8"[abcdefgh](app:link)" };
