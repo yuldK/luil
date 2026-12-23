@@ -584,6 +584,9 @@ namespace {
 - (void)userContentController:(WKUserContentController*)controller didReceiveScriptMessage:(WKScriptMessage*)message
 {
     static_cast<void>(controller);
+    // 처리기는 iframe을 포함한 모든 frame에 보이므로 받는 쪽에서 주 frame만 받는다 (WebView2의 WebMessageReceived와 같다).
+    if (message.frameInfo.isMainFrame == NO)
+        return;
     if ([message.body isKindOfClass:[NSString class]] == NO)
         return;
     NSString* const json { (NSString*)message.body };
