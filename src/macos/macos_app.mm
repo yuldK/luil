@@ -477,8 +477,11 @@ namespace luil::macos {
                 dispatch(environment_.policy->make_text_composition_action(event));
         }
 
+        // 읽기 전용 칸에 가는 편집은 버린다 (Win32 `surface_tsf_host::post_edit`과 같다). `apply_text_edit`은 읽기 전용을 모른다.
         void post_edit(text_edit_request request) override
         {
+            if (focused_text_target() == request.target && committed_document().read_only)
+                return;
             if (environment_.policy != nullptr)
                 dispatch(environment_.policy->make_text_edit_action(request));
         }
@@ -1073,14 +1076,30 @@ namespace luil::macos {
                 pump();
                 return;
             }
-            // 그 밖의 키는 입력기가 먼저 본다. 입력기가 먹지 않은 키는 `do_command`로 돌아온다.
+            // 읽기 전용 칸의 키는 입력기에 넘기지 않는다. 넘기면 입력기가 칸에 서지 않는 조합을 쥐고 있다가 다음 칸에서 이어 간다.
+            const bool read_only { committed_document().read_only };
+            if (read_only)
+                commit_composition();
             current_key_ = input;
             key_surface_ = &surface;
             key_handled_ = false;
-            [view interpretKeyEvents:@[ event ]];
+            if (read_only)
+                type_key(surface, input, from_ns_string([event characters]));
+            // 그 밖의 키는 입력기가 먼저 본다. 입력기가 먹지 않은 키는 `do_command`로 돌아온다.
+            else
+                [view interpretKeyEvents:@[ event ]];
             current_key_.reset();
             key_surface_ = nullptr;
             pump();
+        }
+
+        // 입력기를 거치지 않는 키 하나다. 글자를 내는 키는 `characters`를 글자로, 나머지는 앱의 키로 보낸다.
+        void type_key(native_surface& surface, const key_input& input, const std::u8string& characters)
+        {
+            if (text_key(input))
+                insert_text(surface, characters);
+            else
+                do_command();
         }
 
         // 입력기가 넘긴 명령이다 (`doCommandBySelector:`). 이 키는 앱의 키다.
@@ -1147,6 +1166,12 @@ namespace luil::macos {
                 composition_.reset();
                 return;
             }
+            // 읽기 전용 칸에는 조합을 세우지 않는다. 키를 거치지 않는 입력(받아쓰기, 문자 보기)도 이 길로 온다.
+            if (committed_document().read_only)
+            {
+                commit_composition();
+                return;
+            }
             if (composition_.has_value() == false || composition_->target != *target)
             {
                 composition_state state {};
@@ -1201,6 +1226,13 @@ namespace luil::macos {
             const std::u8string marked { composition_->marked };
             finish_composition(marked);
             [[NSTextInputContext currentInputContext] discardMarkedText];
+        }
+
+        // 새 tree와 초점에 입력기 쪽을 맞춘다. 조합하던 칸이 읽기 전용이 되면 조합을 끝낸다 — 그 글은 `post_edit`가 버린다.
+        void synchronize_text_input()
+        {
+            if (composition_.has_value() && focused_text_target() == composition_->target && committed_document().read_only)
+                commit_composition();
         }
 
         // 후보 창이 설 자리다 (화면 좌표, 점). 초점 칸이 사는 창의 좌표로 옮긴다.
@@ -2416,6 +2448,7 @@ namespace luil::macos {
             reconcile_frame();
             process_file_dialog();
             process_focus_request();
+            synchronize_text_input();
             if (host_->faulted() && quitting_ == false)
             {
                 log_error(u8"The logic or input thread stopped on an exception. Closing the window.");

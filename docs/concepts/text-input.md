@@ -120,6 +120,12 @@ Android host는 우클릭 동작이 없는 텍스트 칸을 길게 누르면 낱
 
 메뉴, 키보드 종류, 클립보드는 새 Java 소스 없이 기존 Android API를 C++ JNI로 호출한다. 후보 창을 caret에 붙이는 `CursorAnchorInfo`와 IME의 `requestCursorUpdates` 처리는 아직 제공하지 않는다. 현재 GameActivity의 InputConnection을 확장하는 Java 연결이 필요해 별도 항목으로 남긴다.
 
+## macOS 입력기
+
+view의 `NSTextInputClient`가 입력기의 창구다 ([`macos_app.mm`](../../src/macos/macos_app.mm)). 키는 `interpretKeyEvents:`로 입력기가 먼저 보고, 입력기가 넘긴 글자와 명령만 글자·키 이벤트가 된다. 조합 글은 `text_composition_event`로 화면에만 보이고 확정 글은 `insert` 편집 하나로 간다.
+
+- **읽기 전용 칸의 키는 입력기에 넘기지 않는다.** 넘기면 입력기가 칸에 서지 않는 조합을 쥐고 있다가 다음 칸에서 이어 간다. 글자는 controller가 버리고, 이동·복사 키는 그대로 듣는다. 키를 거치지 않는 조합(받아쓰기)도 세우지 않으며, 조합 중에 칸이 읽기 전용이 되면 조합 글을 확정하지 않고 버린다. Windows의 TSF와 같은 계약이다.
+
 ## 암호 칸
 
 `text_input_config::secret`을 켠 칸이다. 글은 앱의 초안에 그대로 있고, 가리는 일은 element와 플랫폼 층이 한다.

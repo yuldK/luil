@@ -126,6 +126,19 @@ TEST_CASE("macOS Option is word navigation and Option+Backspace deletes a word",
     CHECK(luil::macos::backspace_character(word_delete) == char32_t { 0x7F });
 }
 
+TEST_CASE("macOS keys split into text and command keys without an input method", "[macos][input]")
+{
+    CHECK(luil::macos::text_key(key(vk_a, U'a')));
+    CHECK(luil::macos::text_key(key(vk_a, U'ㅁ')));
+    CHECK(luil::macos::text_key(key(vk_keypad_5, U'5')));
+    // Space는 글자이면서 키다. 글자 경로가 둘 다 보낸다.
+    CHECK(luil::macos::text_key(key(vk_space, U' ')));
+    // 이름이 없는 ISO 자판의 덧키(`kVK_ISO_Section`)도 글자를 낸다.
+    CHECK(luil::macos::text_key(key(0x0A, U'§')));
+    for (const std::uint16_t code : { vk_return, vk_tab, vk_escape, vk_delete, vk_forward_delete, vk_f5, vk_left, vk_right, vk_up, vk_down })
+        CHECK(luil::macos::text_key(key(code)) == false);
+}
+
 TEST_CASE("AppKit function key characters are not text", "[macos][input]")
 {
     CHECK(luil::macos::function_key_character(char32_t { 0xF708 }));
