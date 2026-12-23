@@ -330,12 +330,12 @@ TEST_CASE("Webview reconciliation creates and destroys by id", "[win32][webview]
     using luil::webview_placement;
 
     const std::vector<webview_placement> alive {
-        { u8"docs", {} },
-        { u8"help", {} },
+        { u8"docs", {}, {} },
+        { u8"help", {}, {} },
     };
     const std::vector<webview_placement> wanted {
-        { u8"docs", {} },
-        { u8"preview", {} },
+        { u8"docs", {}, {} },
+        { u8"preview", {}, {} },
     };
 
     const auto plan { luil::reconcile_webviews(alive, wanted) };
@@ -350,7 +350,7 @@ TEST_CASE("Webview reconciliation leaves an unchanged webview alone", "[win32][w
     // 자리는 목록이 갖지 않으므로 같은 id·같은 앵커면 할 일이 없다 —
     // 자리가 바뀌어도 여기서는 아무 일도 나지 않는다 (tree가 그 답을 갖는다).
     const std::vector<webview_placement> same {
-        { u8"docs", u8"tools" },
+        { u8"docs", u8"tools", {} },
     };
     const auto plan { luil::reconcile_webviews(same, same) };
     REQUIRE(plan.create.empty());
@@ -363,10 +363,10 @@ TEST_CASE("Webview reconciliation rebuilds a webview whose anchor changed", "[wi
 
     // 웹뷰는 그 표면의 합성 visual과 parentWindow에 매여 있어 옮기지 못한다.
     const std::vector<webview_placement> alive {
-        { u8"docs", {} },
+        { u8"docs", {}, {} },
     };
     const std::vector<webview_placement> wanted {
-        { u8"docs", u8"tools" },
+        { u8"docs", u8"tools", {} },
     };
 
     const auto plan { luil::reconcile_webviews(alive, wanted) };
