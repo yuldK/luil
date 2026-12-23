@@ -130,6 +130,9 @@ namespace luil {
     // policy::on_wheel의 몸통이 이 한 줄이 된다 — 어느 목록을 어떤 메시지로
     // 스크롤할지(표)는 앱 정책으로 남고, 좌표 판정은 라이브러리가 한다.
     // 덮는 것이 없으면 빈 목록이다.
+    //  - **"덮는다"는 포인터가 닿는다는 뜻이다.** 숨겼거나 비활성인 것, 자르는 조상 밖으로 나간 것, 위에 뜬
+    //    `hit_opaque`(modal의 scrim)에 가린 것은 표에 있어도 건너뛴다. 표에 적은 element를 감싼 창은 그 안의
+    //    `hit_opaque`에 막히지 않는다.
     [[nodiscard]] std::vector<input_action> route_wheel(const ui_tree& tree, float x, float y, float delta, std::span<const scroll_route> routes);
 
     // 표에서 `target`을 **품은** 첫 일치가 임자다.

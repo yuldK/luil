@@ -895,20 +895,6 @@ namespace luil {
             snapshot_.drag->hovered_drop_target = over->id();
     }
 
-    std::vector<input_action> route_wheel(const ui_tree& tree, const float x, const float y, const float delta, const std::span<const scroll_route> routes)
-    {
-        for (const scroll_route& route : routes)
-        {
-            if (route.scroll == nullptr)
-                continue;
-            const ui_element* const target { tree.find(route.id) };
-            if (target == nullptr || target->bounds().contains(x, y) == false)
-                continue;
-            return { route.scroll(delta) };
-        }
-        return {};
-    }
-
     std::vector<input_action> route_reveal(const ui_tree& tree, const ui_element_id& target, const std::span<const scroll_route> routes)
     {
         const ui_element* const focused { tree.find(target) };
@@ -1050,6 +1036,30 @@ namespace luil {
                 return viewport;
             return { viewport.x, top, viewport.width, bottom - top };
         }
+    }
+
+    std::vector<input_action> route_wheel(const ui_tree& tree, const float x, const float y, const float delta, const std::span<const scroll_route> routes)
+    {
+        const ui_element* const root { tree.root() };
+        if (root == nullptr)
+            return {};
+        for (const scroll_route& route : routes)
+        {
+            if (route.scroll == nullptr)
+                continue;
+            const ui_element* const target { tree.find(route.id) };
+            if (target == nullptr)
+                continue;
+            // 좌표가 덮는가만 보면 modal의 scrim 뒤나 숨긴 페이지의 목록이 흐른다. 이 줄만 받는 것으로 놓고
+            // 표 있는 `route_pan`과 같은 탐색을 해서, 방벽·숨김·비활성·자름을 지나 닿을 때만 임자로 친다.
+            const auto accepts = [target](const ui_element& element) {
+                return &element == target;
+            };
+            if (pan_owner_at(*root, x, y, accepts) != target)
+                continue;
+            return { route.scroll(delta) };
+        }
+        return {};
     }
 
     std::vector<input_action> route_wheel(const ui_tree& tree, const float x, const float y, const float delta)
