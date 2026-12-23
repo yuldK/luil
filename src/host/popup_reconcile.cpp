@@ -71,7 +71,9 @@ namespace luil {
 
     popup_shape resolve_popup_shape_for(const ui_frame& frame, const ui_popup& popup, const bool rounded_supported) noexcept
     {
-        const ui_style& style { frame.style != nullptr ? *frame.style : default_ui_style() };
+        // 그 popup을 그리는 것과 같은 차례다 (`frame_style`): popup tree의 스타일, frame의 스타일, 내장 스타일.
+        const ui_style* const own { popup.tree != nullptr ? popup.tree->style().get() : nullptr };
+        const ui_style& style { own != nullptr ? *own : frame.style != nullptr ? *frame.style : default_ui_style() };
         if (popup.transparent)
             return { .drop_shadow = false, .line = false };
         return resolve_popup_shape(popup.corner.value_or(style.popup.corner), popup.border, rounded_supported);

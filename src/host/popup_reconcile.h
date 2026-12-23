@@ -56,7 +56,8 @@ namespace luil {
     [[nodiscard]] popup_corner resolve_popup_corner(popup_corner requested, bool rounded_supported) noexcept;
     // popup 하나의 모양을 정한다. `border`는 `ui_popup::border`다.
     [[nodiscard]] popup_shape resolve_popup_shape(popup_corner requested, bool border, bool rounded_supported) noexcept;
-    // frame의 popup 하나의 모양이다. popup이 모서리를 고르지 않았으면 frame의 앱 스타일(없으면 내장 스타일)을 쓴다.
+    // frame의 popup 하나의 모양이다. popup이 모서리를 고르지 않았으면 앱 스타일의 것이고, 스타일은 그 popup tree의 것,
+    // frame의 것(`ui_frame::style`), 내장 스타일의 차례로 읽는다.
     //  - 투명 popup은 tree의 픽셀 알파가 모양이라 그림자도 선도 없다.
     //  - `rounded_supported`는 이 OS·환경이 둥근 popup 창을 만들 수 있는가다 (Win32는 DWM 모서리, macOS는 늘 참).
     [[nodiscard]] popup_shape resolve_popup_shape_for(const ui_frame& frame, const ui_popup& popup, bool rounded_supported) noexcept;

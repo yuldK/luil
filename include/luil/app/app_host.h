@@ -206,7 +206,8 @@ namespace luil {
         //  - 그림자는 여기 없다. popup은 자기 창이라 그림자를 밖으로 드리울 자리가 없고, 직각 창은 창 클래스의
         //    drop shadow가, 둥근 창은 DWM이 같은 모양으로 맡는다 (popup-overlay-design.md).
         bool border { true };
-        // 모서리다. 비어 있으면 앱 스타일(`ui_style::popup.corner`, 기본은 OS 기본)이다.
+        // 모서리다. 비어 있으면 앱 스타일(`ui_style::popup.corner`, 기본은 OS 기본)이다. 스타일은 이 popup tree의 것,
+        // `ui_frame::style`, 내장 스타일의 차례로 읽는다.
         //  - 둥근 모서리를 못 쓰는 OS·환경에서는 무엇을 골라도 직각이다 (`ui_platform::rounded_popup_corners`).
         //  - 같은 id의 popup이 둥근 창과 직각 창 사이를 오가면 host는 창을 다시 만든다. 그림자가 창 클래스의 것이라
         //    만든 뒤 바꿀 수 없다.
