@@ -59,12 +59,13 @@ namespace luil::win32 {
     [[nodiscard]] bool copy_data_to_clipboard(HWND owner, const clipboard_data_copy_request& request) noexcept;
 
     // 한 번 열어 글과 HTML과 그림과 번호를 함께 읽는다. 번호는 연 채 읽어 내용과 짝이 맞는다.
-    //  - 글은 `CF_UNICODETEXT`만 보고 `max_clipboard_text_chars`까지다. 파일 경로로 대신하지 않는다.
+    //  - 글은 `CF_UNICODETEXT`만 본다. 파일 경로로 대신하지 않는다. `max_text_units`(UTF-16 코드 단위 수)를 넘으면
+    //    `text_too_large`와 그 길이만 싣고 `text`·`html`을 비운다.
     //  - HTML은 "HTML Format"의 조각이다 (`cf_html_fragment`). 꺼내지 못하면 비운다.
     //  - 그림은 "PNG", `CF_DIBV5`, `CF_DIB` 순으로 처음 있는 것 하나다. "PNG"는 `encoded`, 나머지는 `dib`다.
     //  - 블록은 `GlobalSize` 안에서만 읽고, `max_clipboard_image_bytes`(256 MiB)를 넘으면 복사하지 않고 `image_too_large`다.
     //  - 열지 못하면 빈 답이다.
-    [[nodiscard]] clipboard_data read_clipboard_data(HWND owner) noexcept;
+    [[nodiscard]] clipboard_data read_clipboard_data(HWND owner, std::size_t max_text_units = default_max_paste_units) noexcept;
 
     // 지금 클립보드에 그림이 있는가 (`clipboard_change::has_image`). 등록 형식 "PNG"나 `CF_DIB`가 있으면 참이다.
     // `CF_BITMAP`만 넣은 앱도 OS가 `CF_DIB`를 지어 주므로 잡힌다. 클립보드를 열지 않는다.

@@ -108,15 +108,35 @@ namespace luil::win32 {
         }
     }
 
+    namespace {
+        // 한 줄 칸의 값이 끝나는 글자다. UTF-8 글과 UTF-16 블록이 같은 규칙을 쓴다.
+        constexpr std::u8string_view line_breaks { u8"\r\n\t" };
+        constexpr std::wstring_view wide_line_breaks { L"\r\n\t" };
+
+        // 올바른 UTF-8 글의 UTF-16 코드 단위 수다. 이어지는 바이트는 세지 않고 네 바이트 글자는 둘로 센다.
+        [[nodiscard]] std::size_t utf16_units(const std::u8string_view text) noexcept
+        {
+            std::size_t units { 0 };
+            for (const char8_t byte : text)
+                if ((byte & 0xC0) != 0x80)
+                    units += byte >= 0xF0 ? 2u : 1u;
+            return units;
+        }
+    }
+
     std::u8string first_clipboard_line(std::u8string text)
     {
-        if (const std::size_t line_end { text.find_first_of(u8"\r\n\t") }; line_end != std::u8string::npos)
+        if (const std::size_t line_end { text.find_first_of(line_breaks) }; line_end != std::u8string::npos)
             text.erase(line_end);
         return text;
     }
 
-    utf_conversion_result<std::u8string> text_from_utf16_block(const void* const data, const std::size_t bytes) noexcept
+    utf_conversion_result<std::u8string> text_from_utf16_block(const void* const data, const std::size_t bytes, const std::size_t max_units, const bool first_line,
+        std::size_t* const rejected_units
+    ) noexcept
     {
+        if (rejected_units != nullptr)
+            *rejected_units = 0;
         // 홀수 꼬리 바이트는 wchar_t 하나가 못 되니 버린다.
         const std::size_t units { bytes / sizeof(wchar_t) };
         if (data == nullptr || units == 0)
@@ -124,21 +144,23 @@ namespace luil::win32 {
 
         // NUL은 범위 안에서만 찾는다. 없으면 범위 전체가 글이다 — 경계 밖은 읽지 않는다.
         const auto* const chars { static_cast<const wchar_t*>(data) };
-        std::size_t length { wcsnlen(chars, units) };
+        std::wstring_view text { chars, wcsnlen(chars, units) };
+        if (first_line)
+            text = text.substr(0, text.find_first_of(wide_line_breaks));
 
-        if (length > max_clipboard_text_chars)
+        if (text.size() > max_units)
         {
-            length = max_clipboard_text_chars;
-            // 자른 자리가 surrogate 쌍의 가운데면 앞쪽 반쪽도 버린다 —
-            // 반쪽이 남으면 변환이 블록 전체를 거절한다.
-            if (const wchar_t last { chars[length - 1] }; last >= 0xD800u && last <= 0xDBFFu)
-                --length;
+            if (rejected_units != nullptr)
+                *rejected_units = text.size();
+            return { std::u8string {}, std::nullopt };
         }
-        return utf16_to_utf8(std::wstring_view { chars, length });
+        return utf16_to_utf8(text);
     }
 
-    std::u8string read_text_from_clipboard(const HWND owner, const bool multiline) noexcept
+    std::u8string read_text_from_clipboard(const HWND owner, const bool multiline, const std::size_t max_units, std::size_t* const rejected_units) noexcept
     {
+        if (rejected_units != nullptr)
+            *rejected_units = 0;
         try
         {
             // 글이 없으면 파일 목록을 본다. 둘 다 없으면 열 이유가 없다.
@@ -160,7 +182,8 @@ namespace luil::win32 {
                     // `GlobalSize`의 범위 안에서만 읽는다.
                     const scoped_global_lock lock { handle };
                     if (lock.memory != nullptr)
-                        if (utf_conversion_result<std::u8string> converted { text_from_utf16_block(lock.memory, GlobalSize(handle)) }; converted.value.has_value())
+                        if (utf_conversion_result<std::u8string> converted { text_from_utf16_block(lock.memory, GlobalSize(handle), max_units, multiline == false, rejected_units) };
+                            converted.value.has_value())
                             result = std::move(*converted.value);
                 }
             }
@@ -169,6 +192,12 @@ namespace luil::win32 {
                 // 파일 목록을 글로 붙일 때는 첫 경로 하나를 쓴다.
                 if (std::vector<std::u8string> paths { dropped_file_paths(static_cast<HDROP>(handle)) }; paths.empty() == false)
                     result = std::move(paths.front());
+                if (const std::size_t units { utf16_units(result) }; units > max_units)
+                {
+                    if (rejected_units != nullptr)
+                        *rejected_units = units;
+                    return {};
+                }
             }
             return multiline ? std::move(result) : first_clipboard_line(std::move(result));
         }

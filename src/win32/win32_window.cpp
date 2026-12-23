@@ -2184,7 +2184,7 @@ namespace luil::win32 {
                 {
                     if (host_ == nullptr || environment_.delegate == nullptr)
                         return;
-                    clipboard_data data { read_clipboard_data(window_) };
+                    clipboard_data data { read_clipboard_data(window_, read->max_units) };
                     data.tag = read->tag;
                     try
                     {
@@ -2200,7 +2200,35 @@ namespace luil::win32 {
                 const auto* const paste { std::get_if<clipboard_paste_request>(&request) };
                 if (paste == nullptr || host_ == nullptr || environment_.policy == nullptr)
                     return;
-                std::u8string text { read_text_from_clipboard(window_, paste->multiline) };
+                std::size_t max_units { default_max_paste_units };
+                try
+                {
+                    max_units = paste->max_units.has_value() ? *paste->max_units : environment_.policy->paste_limit_of(paste->target);
+                }
+                catch (...)
+                {
+                    report_runtime_error(u8"The text edit policy threw an exception.");
+                    return;
+                }
+                std::size_t rejected_units { 0 };
+                std::u8string text { read_text_from_clipboard(window_, paste->multiline, max_units, &rejected_units) };
+                if (rejected_units != 0)
+                {
+                    // 일부만 넣지 않는다. 넣지 않은 까닭은 앱이 알린다.
+                    if (environment_.delegate == nullptr)
+                        return;
+                    try
+                    {
+                        const clipboard_paste_rejection rejection { paste->target, paste->multiline, rejected_units, max_units };
+                        if (app_message message { environment_.delegate->make_paste_rejected_message(rejection) }; message.empty() == false)
+                            host_->post_app_message(std::move(message));
+                    }
+                    catch (...)
+                    {
+                        report_runtime_error(u8"The clipboard paste delegate threw an exception.");
+                    }
+                    return;
+                }
                 if (text.empty())
                     return;
 

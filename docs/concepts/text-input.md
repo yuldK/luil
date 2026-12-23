@@ -34,6 +34,19 @@ IME 조합 중에는 확정 `text`를 바꾸지 않고 화면에 표시할 전�
 
 앱은 `make_text_input_view(state, composition, target)`로 확정 초안과 해당 target의 조합 표시를 합칠 수 있다. `text_input_view::displayed_text()`는 조합 중 화면에 보이는 전체 문자열을 반환한다. 점진 검색은 `search_query(view, any_match)`를 사용하면 표시 문자열이 아무 결과도 맞히지 못하는 조합 단계에서 비어 있지 않은 확정 문자열로 물러설 수 있다. 확정 문자열이 비어 있으면 표시 문자열을 그대로 쓴다.
 
+### 붙여넣기 상한
+
+붙여넣기 한 번이 받는 글은 `default_max_paste_units`(1,048,576 UTF-16 코드 단위, 줄 끝 CRLF는 둘)까지다. 넘는 글은 **일부만 넣지 않고 통째로 받지 않는다.** 클립보드의 크기는 다른 프로세스가 정하고 붙여넣기는 UI thread에서 글을 옮겨 담으므로 상한을 두며, 긴 로그·문서는 들어오는 크기다. 잘라 넣으면 사용자는 뒤가 빠진 것을 모른 채 저장한다. 한 줄 칸은 첫 줄의 길이를 재고, 탐색기에서 복사한 파일을 경로로 붙일 때도 같은 상한이다.
+
+상한과 알림의 공개 계약은 모든 플랫폼의 것이지만 지금은 Windows만 지킨다. macOS·iOS·Android의 붙여넣기는 상한 없이 넣는다.
+
+| 앱이 하려는 일 | 길 |
+| --- | --- |
+| 넣지 않은 까닭 알리기 | `app_delegate::make_paste_rejected_message`가 `clipboard_paste_rejection`(대상, 길이, 상한)을 받는다. 다루지 않으면 붙여넣기가 아무 일도 하지 않은 것처럼 보인다 |
+| 칸마다, 또는 앱 전체의 상한 바꾸기 | `interaction_policy::paste_limit_of(target)`를 재정의한다. 올리거나 `unlimited_paste_units`로 없앤다 |
+| 이번 한 번만 받기 | 거절 메시지를 받은 logic thread가 `max_units`를 올린 `clipboard_paste_request`를 `app_host::post_clipboard_request`에 넣는다. 그 사이 클립보드가 바뀌었으면 바뀐 글이 들어온다 |
+| 칸에 넣지 않고 글을 직접 읽기 | `max_units`를 올린 `clipboard_data_paste_request`. 넘으면 `clipboard_data::text_too_large`와 `text_units`가 온다 |
+
 ### 잘라내기와 응답 순서
 
 일반 텍스트의 Ctrl+X와 Shift+Delete는 복사 요청 하나를 만든다. 복사에 성공했을 때만 선택을 지우는 편집이 앱으로 온다. 정책이 `text_edit_request`를 다른 메시지로 옮길 때는 `cut`을 포함해 요청 전체를 보존한다. 앱은 해당 대상의 초안에 `apply_text_edit`을 적용한다. 내용·버전·선택 방향 중 하나라도 달라졌으면 원문이 남는다. 버전은 `make_text_input_view`가 초안에서 뷰로 옮긴다(초안은 1부터 센다). 뷰를 손으로 지어 버전이 0이면 내용과 선택만 견준다. 이때는 편집했다가 같은 글·같은 선택으로 돌아온 초안을 가려내지 못한다.
