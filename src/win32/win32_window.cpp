@@ -23,6 +23,7 @@
 #include "win32/dpi_scale.h"
 #include "win32/drag_ghost_window.h"
 #include "win32/embedded_assets.h"
+#include "win32/error_box.h"
 #include "win32/file_dialog.h"
 #include "win32/hotkey_win32.h"
 #include "win32/instance_message.h"
@@ -262,6 +263,14 @@ namespace luil::win32 {
                 .reduce_motion = read_reduce_motion(),
                 .transparency = read_transparency_enabled(),
             };
+        }
+
+        // 사용자와 디버거에 보일 진단 글이다. 옮기지 못한 글은 고정 글로 대신해 실패 자체는 늘 알린다.
+        [[nodiscard]] std::wstring diagnostic_text(const std::u8string& error)
+        {
+            if (auto converted { utf8_to_utf16(error) }; converted.value.has_value() && converted.value->empty() == false)
+                return std::move(*converted.value);
+            return L"An error occurred, but its description could not be read.";
         }
 
         // 창을 앞으로 세운다. 최소화는 되살린다.
@@ -868,6 +877,7 @@ namespace luil::win32 {
                     //  - 조합은 시스템 창이 그리고 확정 글만 WM_CHAR로 온다.
                     main_.create_text_input();
                 }
+                quit_on_destroy_ = true;
                 return true;
             }
 
@@ -1408,7 +1418,8 @@ namespace luil::win32 {
                     taskbar_.forget_all();
                     drag_ghost_.destroy();
                     main_.detach_window();
-                    PostQuitMessage(0);
+                    if (quit_on_destroy_)
+                        PostQuitMessage(0);
                     return 0;
                 case WM_NCDESTROY: {
                     // 창의 마지막 메시지다.
@@ -3915,6 +3926,9 @@ namespace luil::win32 {
             window_environment environment_ {};
             bool native_delegate_started_ { false };
             HWND window_ { nullptr };
+            // 창이 사라지면 메시지 루프를 끝낸다. `create`가 성공한 뒤에만 참이다.
+            //  - 만들다 실패해 거두는 창이 `WM_QUIT`을 남기면 뒤이은 시작 실패 상자가 뜨자마자 닫힌다 (`show_error_box`).
+            bool quit_on_destroy_ { false };
             // 주 창에 건 표식의 속성 이름이다. 비어 있으면 둘째 인스턴스의 인자를 받지 않는다.
             std::wstring instance_property_ {};
             std::uint32_t dpi_ { 96 };
@@ -4050,10 +4064,8 @@ namespace luil::win32 {
 
         void show_startup_error(const std::u8string& error, const window_config& config)
         {
-            const auto wide_error { utf8_to_utf16(error) };
-            if (wide_error.value.has_value() == false)
-                return;
-            OutputDebugStringW(wide_error.value->c_str());
+            const std::wstring wide_error { diagnostic_text(error) };
+            OutputDebugStringW(wide_error.c_str());
             OutputDebugStringW(L"\n");
             if (config.smoke_test)
                 return;
@@ -4064,10 +4076,10 @@ namespace luil::win32 {
             std::wstring title { L"luil startup error" };
             if (const auto wide_title { utf8_to_utf16(config.startup_error.title) }; config.startup_error.title.empty() == false && wide_title.value.has_value())
                 title = *wide_title.value;
-            std::wstring text { *wide_error.value };
+            std::wstring text { wide_error };
             if (const auto wide_preface { utf8_to_utf16(config.startup_error.preface) }; config.startup_error.preface.empty() == false && wide_preface.value.has_value())
                 text = *wide_preface.value + L"\n\n" + text;
-            MessageBoxW(nullptr, text.c_str(), title.c_str(), MB_OK | MB_ICONERROR);
+            show_error_box(nullptr, text, title);
         }
     }
 

@@ -547,6 +547,8 @@ luil_add_source_filter(luil_files "win32/host"
     win32/file_watcher_win32.cpp
     win32/file_watcher_win32.h
     luil/url_scheme.cpp
+    win32/error_box.cpp
+    win32/error_box.h
     win32/fail_fast.cpp
     "${public_headers}/win32/app_host.h"
     "${public_headers}/win32/renderer_policy.h"
