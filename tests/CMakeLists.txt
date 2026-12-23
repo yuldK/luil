@@ -158,6 +158,7 @@ add_executable(luil_core_tests
     toast_element_tests.cpp
     touch_input_tests.cpp
     transition_tests.cpp
+    tree_style_tests.cpp
     ui_element_tests.cpp
     ui_inspect_tests.cpp
     ui_interaction_tests.cpp

@@ -22,14 +22,13 @@
 - **config는 그 막대 하나만 덮는다.** `tab_bar_config::style`이 있으면 그 막대는 앱 스타일 대신 그 값이다. 환경 설정의 견본처럼 한 막대만 달라야 하는 자리다.
 - **배치에서 읽는다.** 컴포넌트는 `arrange_context::style`(비면 내장 스타일)에서 자기 칸을 읽고, 그 값으로 자리를 잡고 그린다. 그리기 문맥에서 읽지 않는 까닭은 모양이 그림만이 아니라 입력 규칙까지 정하기 때문이다 — 닫기 단추를 숨기는 모양은 터치의 탭이 그 단추를 지나가게 한다(아래). 한 tree가 한 스타일로 배치되고 그려져야 둘이 어긋나지 않는다.
 
-실행 시점에 스타일을 바꾸는 앱은 같은 값을 두 자리에 준다. 팔레트는 `ui_frame::style`이, 컴포넌트 칸은 `make_arranged_tree(..., style)`이 받는다. `make_arranged_tree`에 스타일만 주면 치수(`metrics`)도 그 스타일의 것을 쓴다. 손으로 배치하는 조립은 뿌리의 `arrange_context::style`을 채운다 — 자식 문맥(`for_child`)이 잇는다.
+실행 시점에 스타일을 바꾸는 앱은 `make_arranged_tree`에 `shared_ptr`로 한 번 넘긴다. 컴포넌트 칸은 그 배치가 읽고, 팔레트와 치수는 host가 tree가 든 같은 값(`ui_tree::style`)에서 읽는다 ([스타일이 닿는 길](theme-preset-design.md#스타일이-닿는-길)). 손으로 배치하는 조립은 뿌리의 `arrange_context::style`을 채우고 `ui_tree { root, style }`로 싣는다 — 자식 문맥(`for_child`)이 잇는다.
 
 ```cpp
 auto style { std::make_shared<luil::ui_style>(luil::default_ui_style()) };
 style->tab_bar.variant = luil::tab_bar_variant::connected;
 style->tab_bar.close_visibility = luil::tab_close_visibility::selected_or_hovered;
-frame->style = style;
-tree = luil::make_arranged_tree(std::move(root), slot, scale, {}, nullptr, style.get());
+tree = luil::make_arranged_tree(std::move(root), slot, scale, {}, style);
 ```
 
 ```json

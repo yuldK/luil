@@ -19,20 +19,17 @@ namespace luil {
         // (그리는 크기와 같아야 가장 긴 항목이 말줄임되지 않는다). 0 이하거나 유한하지 않으면 1로 본다.
         float scale { 1.0f };
         std::function<input_action(popup_dismiss_reason)> dismiss {};
-        // popup 창의 모서리다 (`ui_popup::corner`). 비어 있으면 내장 스타일의 값이다 — 실행 시점에 스타일을 세운 앱은
-        // 그 스타일의 `popup.corner`를 넘긴다.
+        // popup 창의 모서리다 (`ui_popup::corner`). 비어 있으면 `style`의 `popup.corner`다.
         //  - 둥근 창이 되면 메뉴의 사각 선을 끈다 (`menu_config::border`). 경계는 OS 테두리가 맡는다.
         std::optional<popup_corner> corner {};
         // popup의 경계다 (`ui_popup::border`). 끄면 메뉴 자신의 선도 긋지 않는다.
         bool border { true };
         // popup 뒤의 배경 효과다 (`ui_popup::backdrop`). 효과가 서면 메뉴 몸통이 효과를 비춘다. popup에는 `acrylic`만 선다.
         window_backdrop backdrop { window_backdrop::none };
-        // 폭(`width`가 0일 때)을 잴 글 크기다 (논리 픽셀). 비어 있으면 내장 스타일의 본문 글자다 — 항목은 그리는
-        // 시점 스타일의 `metrics.body_font_size`로 그려지므로, 실행 시점에 스타일을 세운 앱은 그 값을 넘긴다.
-        // 넘기지 않으면 큰 글자에서 글이 잘린다.
+        // 폭(`width`가 0일 때)을 잴 글 크기다 (논리 픽셀). 비어 있으면 `style`의 `metrics.body_font_size`다.
+        //  - 항목은 popup tree의 스타일 크기로 그려진다. 다른 값을 주면 잰 폭과 그린 글이 어긋난다.
         std::optional<float> font_size {};
-        // 폭을 잴 글 굵기다. 비어 있으면 내장 스타일의 본문 굵기(`metrics.font_weights.body_text`)다 — `font_size`와 같은
-        // 까닭으로 실행 시점에 스타일을 세운 앱은 그 값을 넘긴다.
+        // 폭을 잴 글 굵기다. 비어 있으면 `style`의 본문 굵기(`metrics.font_weights.body_text`)다.
         std::optional<font_weight> weight {};
         // 폭을 잴 함수다. 비어 있으면 `weight`를 건 UI 글꼴이다 (`styled_text_measurer`). 넣으면 `weight`는 쓰지 않는다.
         text_measurer measurer {};
@@ -47,6 +44,13 @@ namespace luil {
         //  - 여기서 정한 상한은 앱이 쥔 `menu_config`에 적히지 않는다. 흘린 양의 끝은 `menu_element::maximum_scroll_for(config)`가
         //    아니라 돌려받은 popup의 tree 뿌리(`menu_element::maximum_scroll()`)에서 읽는다.
         bool fit_to_limit { false };
+        // 앱 스타일이다. 폭을 잴 글 크기·굵기, 모서리, popup tree의 배치와 그리기가 이 값을 쓴다. 위의 `font_size`·
+        // `weight`·`corner`는 이 값을 덮는다.
+        //  - 주인 tree의 것(`ui_tree::style`)이나 앱이 주 tree에 실은 포인터를 준다. 비어 있으면 내장 스타일로 재고
+        //    모서리를 정하며 popup tree에 싣지 않는다. 싣지 않은 tree는 `ui_frame::style`(주 tree의 것)로 그려지므로
+        //    스타일을 바꾼 앱이 비우면 잰 폭과 그린 글이 어긋난다.
+        //  - 하위 메뉴(`make_submenu_popup`)는 비어 있으면 부모 popup tree의 것이다.
+        std::shared_ptr<const ui_style> style {};
     };
 
     // 메뉴 높이·배율·분리 tree를 한곳에서 조립한다. 열림 상태와 명령 실행은 앱의 몫이다.
@@ -70,6 +74,7 @@ namespace luil {
     //    앵커하므로 안에서 옮겨 쓴다. 손주 메뉴에는 `limit`을 부모 popup의 자리(`x`·`y` × 배율)만큼 빼서 준다.
     //  - `popup.anchor`는 부모 popup id, `child.depth`·`parent_surface`·`anchor_key`는 부모를 따라 채운다. `child.items`가
     //    비었으면 부모 항목의 `children`이고, `child.owner`가 비었으면 `popup.id`, `show_access_underline`이 비었으면 부모 값이다.
+    //    `popup.style`이 비었으면 부모 popup tree의 스타일이다.
     //  - `popup.fit_to_limit`이 참이고 하위 메뉴가 `limit`보다 길면 높이 상한을 둔다 (`maximum_height`, 안쪽이 흐른다).
     //  - `popup.x`·`y`·`below`는 쓰지 않는다. 부모 tree에 그 항목이 없으면 부모 오른쪽 위에 놓는다.
     [[nodiscard]] ui_popup make_submenu_popup(const ui_popup& parent, std::u8string_view key, menu_config child, menu_popup_config popup, rect_f limit);

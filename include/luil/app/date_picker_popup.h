@@ -26,8 +26,12 @@ namespace luil {
         //  - Esc(`escape_key`)로 닫을 때 앱은 칸으로 돌아오는 초점 요청을 싣는다. 다른 계기는 누른 자리가 초점을 가진다.
         //  - 초안이 없다. 커서는 값이 아니어서 닫아도 값은 그대로다.
         std::function<input_action(popup_dismiss_reason)> dismiss {};
-        // popup 창의 모서리다. 비어 있으면 내장 스타일의 값이다.
+        // popup 창의 모서리다. 비어 있으면 `style`의 `popup.corner`다.
         std::optional<popup_corner> corner {};
+        // 앱 스타일이다. 모서리와 popup tree의 배치·그리기가 이 값을 쓴다.
+        //  - 주인 tree의 것(`ui_tree::style`)이나 앱이 주 tree에 실은 포인터를 준다. 비어 있으면 모서리는 내장 스타일이고
+        //    popup tree에는 싣지 않는다 (그 tree는 `ui_frame::style`로 그려진다).
+        std::shared_ptr<const ui_style> style {};
     };
 
     // 달력 popup을 조립한다 (`make_color_picker_popup`과 같은 꼴, docs/date-picker-design.md).

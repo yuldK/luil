@@ -334,7 +334,7 @@ frame.tree = std::make_shared<const luil::ui_tree>(std::move(tree));
 - 생 포인터를 받는 오버로드는 스타일을 복사해 싣는다. `metrics`를 함께 주면 치수를 그것으로 바꾼 사본이다. `metrics`만 주면 싣지 않는다. 치수만 넘긴 앱의 색이 바뀌지 않게 하기 위해서다.
 - **읽는 차례**는 그리는 tree의 스타일, `ui_frame::style`, 내장 스타일이다. `ui_frame::style`은 tree에 스타일을 싣지 않은 앱의 길이다.
 - **맞추는 곳은 하나다.** `app_host`가 frame을 게시할 때 주 tree의 스타일이 `ui_frame::style`과 값이 다르면 frame의 사본에 tree의 것을 싣는다. 두 포인터가 같으면 비교도 사본도 없다. tree에만 실은 앱은 게시마다 frame 사본 하나를 치르며, 같은 포인터를 `ui_frame::style`에도 실으면 그것도 없다. 창 테두리, 웹뷰 바닥색, popup 모서리, 한 줄 글의 줄바꿈 처리처럼 플랫폼이 frame에서 읽는 자리가 플랫폼마다의 처리 없이 tree를 따른다. 창 없이 그리는 `render_frame`도 같은 함수를 거친다.
-- **popup은 주인의 스타일을 잇는다.** 메뉴·색·날짜 popup의 config에 `style` 칸이 있고, 폭 측정, 글자 크기와 굵기, 모서리, tree의 배치가 모두 그것을 쓴다. 하위 메뉴는 부모 popup의 tree에서 받는다. 비우면 내장 스타일이다. config의 개별 칸(`font_size`, `corner`)은 그것을 덮는다.
+- **popup은 주인의 스타일을 잇는다.** 메뉴·색·날짜 popup의 config에 `style` 칸이 있고, 폭 측정, 글자 크기와 굵기, 모서리, tree의 배치가 모두 그것을 쓴다. 하위 메뉴는 부모 popup의 tree에서 받는다. 비우면 내장 스타일로 재고 모서리를 정하며 tree에는 싣지 않는다. 싣지 않은 popup tree는 `ui_frame::style`(주 tree의 것)로 그려지므로 스타일을 바꾼 앱은 config에 준다. 내장 스타일을 tree에 박지 않는 것은 `ui_frame::style`만 세운 앱의 popup 색이 내장값이 되지 않게 하기 위해서다. config의 개별 칸(`font_size`, `corner`)은 그것을 덮는다.
 - 주 tree 위에 겹쳐 그리는 popup은 자기 tree의 스타일이 주 tree와 다르면 그 스타일의 팔레트와 치수로 그린다.
 - 배치한 tree를 보관해 다시 쓰는 앱은 스타일을 바꾸면 다시 배치한다. 보관한 tree는 옛 스타일로 배치되고 옛 스타일로 그려진다. 옛 모양이 남을 뿐 어긋나지는 않는다.
 
@@ -351,7 +351,7 @@ frame.tree = std::make_shared<const luil::ui_tree>(std::move(tree));
 | 계약 | 파일 |
 | --- | --- |
 | tree의 스타일과 읽는 차례 | `include/luil/ui/ui_tree.h`, `src/ui/ui_tree.cpp`, `src/host/frame_state.cpp` |
-| 게시할 때 맞추기 | `src/host/app_host.cpp`, `src/host/frame_render.cpp` |
+| 게시할 때 맞추기 | `src/host/frame_state.cpp`, `src/host/app_host.cpp`, `src/host/frame_render.cpp` |
 | popup의 스타일 | `include/luil/app/`의 세 popup 헤더, `src/host/menu_popup.cpp`, `src/host/color_picker_popup.cpp`, `src/host/date_picker_popup.cpp` |
 | 팔레트 역할, tone, 물러서는 값 | `include/luil/theme/ui_theme.h`, `src/theme/ui_theme.cpp`, `assets/style.json`, `cmake/generate_style.cmake` |
 | 컨트롤 크기와 높이 함수 | `include/luil/theme/ui_style.h`, 표의 요소 헤더와 `src/ui/`의 구현 |

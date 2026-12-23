@@ -1,6 +1,7 @@
 #include "luil/ui/ui_tree.h"
 
 #include "luil/generated/codicons.h"
+#include "luil/theme/ui_style.h"
 #include "luil/ui/draw_primitives.h"
 #include "luil/ui/text_block.h"
 
@@ -232,8 +233,9 @@ namespace luil {
         }
     }
 
-    ui_tree::ui_tree(std::unique_ptr<ui_element> root)
+    ui_tree::ui_tree(std::unique_ptr<ui_element> root, std::shared_ptr<const ui_style> style)
         : root_ { std::move(root) }
+        , style_ { std::move(style) }
     {
         if (root_ != nullptr)
         {
@@ -250,6 +252,11 @@ namespace luil {
     const ui_element* ui_tree::root() const noexcept
     {
         return root_.get();
+    }
+
+    const std::shared_ptr<const ui_style>& ui_tree::style() const noexcept
+    {
+        return style_;
     }
 
     const ui_element* ui_tree::hit_test(const float x, const float y) const
@@ -354,9 +361,24 @@ namespace luil {
 
     ui_tree make_arranged_tree(std::unique_ptr<ui_element> root, const rect_f& slot, const float scale, const rect_f& surface, const ui_metrics* const metrics, const ui_style* const style)
     {
+        if (style == nullptr)
+        {
+            if (root != nullptr)
+                root->arrange({ .slot = slot, .scale = scale, .surface = surface, .metrics = metrics });
+            return ui_tree { std::move(root) };
+        }
+        // 그리기가 tree의 스타일을 읽으므로, 배치가 따로 받은 치수도 그 사본에 담아야 잰 폭과 그린 글이 맞는다.
+        auto carried { std::make_shared<ui_style>(*style) };
+        if (metrics != nullptr)
+            carried->metrics = *metrics;
+        return make_arranged_tree(std::move(root), slot, scale, surface, std::shared_ptr<const ui_style> { std::move(carried) });
+    }
+
+    ui_tree make_arranged_tree(std::unique_ptr<ui_element> root, const rect_f& slot, const float scale, const rect_f& surface, std::shared_ptr<const ui_style> style)
+    {
         if (root != nullptr)
-            root->arrange({ .slot = slot, .scale = scale, .surface = surface, .metrics = metrics != nullptr || style == nullptr ? metrics : &style->metrics, .style = style });
-        return ui_tree { std::move(root) };
+            root->arrange({ .slot = slot, .scale = scale, .surface = surface, .metrics = style != nullptr ? &style->metrics : nullptr, .style = style.get() });
+        return ui_tree { std::move(root), std::move(style) };
     }
 
     ui_cursor ui_tree::cursor_at(const float x, const float y, const interaction_snapshot& interaction) const

@@ -46,8 +46,11 @@ accent 카탈로그는 `assets/accents.json`에서 빌드 시 생성된다. `sys
 내장값은 `assets/style.json`에서 빌드 시 생성되며 `default_ui_style()`이 돌려준다. 앱이 손대는 길은 둘이다.
 
 - **빌드 시점** — 같은 스키마의 JSON을 `LUIL_STYLE`로 준다 ([자산 파이프라인](asset-pipeline.md)). 앱 브랜딩처럼 고정된 값이면 이것으로 충분하다.
-- **실행 시점** — `ui_style` 값을 세워 `ui_frame::style`에 `shared_ptr`로 싣는다. 비어 있으면 내장 스타일이다. 값을 계산해서 만드는 앱(OS 색에서 중립 색을 뽑는 경우 등)은 `compose_palette()`가 같은 규칙으로 팔레트를 접어 주므로 그리기 코드가 그것을 구별하지 못한다.
-  - 스타일 JSON을 실행 중에 읽는 공개 함수는 없다. 앱에서 정한 스타일은 `ui_frame::style`과 배치(`make_arranged_tree`의 `style`)에 같은 포인터로 준다.
+- **실행 시점** — `ui_style` 값을 세워 배치(`make_arranged_tree`)에 `shared_ptr`로 넘긴다. tree가 그 값을 들고(`ui_tree::style`) 그 tree는 그 값으로 그려진다. 값을 계산해서 만드는 앱(OS 색에서 중립 색을 뽑는 경우 등)은 `compose_palette()`가 같은 규칙으로 팔레트를 접어 주므로 그리기 코드가 그것을 구별하지 못한다.
+  - 스타일 JSON을 실행 중에 읽는 공개 함수는 없다.
+  - **읽는 차례**는 그리는 tree의 스타일, `ui_frame::style`, 내장 스타일이다. `ui_frame::style`은 tree에 스타일을 싣지 않은 앱의 길이다. 주 tree의 스타일이 `ui_frame::style`과 다르면 host가 게시하는 frame에 tree의 것을 실으므로, 창 테두리처럼 frame에서 읽는 자리도 tree를 따른다.
+  - 직접 배치하는 앱은 뿌리의 `arrange_context::style`을 채우고 `ui_tree { root, style }`로 싣는다. 치수(`metrics`)만 넘긴 배치는 스타일을 싣지 않으므로 `ui_frame::style`의 치수를 같게 맞춰야 한다.
+  - popup 도우미(`make_menu_popup`·`make_color_picker_popup`·`make_date_picker_popup`)는 config의 `style`에 받는다. 비우면 내장 스타일로 재므로 스타일을 바꾼 앱은 반드시 준다. 하위 메뉴는 부모 popup의 것을 잇는다. 앱이 직접 짓는 popup tree는 주 tree처럼 `make_arranged_tree`에 넘긴다.
 
 중립 색 가운데 `backdrop_background`(`backdropBackground`)는 창 배경 효과가 선 표면(주 창·보조 창·popup)의 바탕이다. 알파가 효과를 얼마나 비출지를 정하고, 효과가 서지 않은 창은 이 색을 쓰지 않는다([창 배경 효과](../backdrop-design.md)). 이 키가 없는 스타일은 `windowBackground`로 물러선다.
 
@@ -58,16 +61,18 @@ auto style { std::make_shared<luil::ui_style>(luil::default_ui_style()) };
 style->dark.window_background = luil::make_ui_color(26, 27, 38);
 style->dark.surface_background = luil::make_ui_color(36, 40, 59);
 style->metrics.control_corner_radius = 6.0f;
-frame->style = style; // 매 frame 같은 포인터를 실으면 된다
+// 매 frame 같은 포인터를 넘기면 된다
+auto tree { luil::make_arranged_tree(std::move(root), slot, scale, {}, style) };
+frame->tree = std::make_shared<const luil::ui_tree>(std::move(tree));
 ```
 
 표시 계층은 `frame_palette()`로 스타일·테마·accent에서 팔레트 하나를 만들고, 그리기와 창 테두리(DWM)와 웹뷰의 바닥색이 그 하나를 본다. 창 요소의 명암은 테마 이름이 아니라 `is_dark_background(window_background)`가 정한다 — 앱이 "dark"에 밝은 바탕을 두어도 OS 그림이 바탕을 따라간다. high contrast는 스타일을 무시한다. 접근성 설정은 앱의 스타일보다 세다.
 
 ### 컴포넌트 칸 — 공용 스타일
 
-앱이 화면 전체에서 통일하고 싶은 **모양의 선택**은 컴포넌트마다 `ui_style`의 한 칸에 둔다. 첫 칸은 탭 막대의 `ui_style::tab_bar`(모양·닫기 단추 보이기·상태 표시 자리·바탕 역할)다. popup 창의 모서리(`ui_style::popup`)도 같은 모양의 칸이지만 tree가 아니라 host가 만드는 창이라 `ui_frame::style`에서 읽는다 ([popup 오버레이](../popup-overlay-design.md#모서리그림자테두리)). 한 줄 글의 줄바꿈 처리(`ui_style::text`, JSON `text.lineBreak`: `space`·`symbol`·`paragraphs`, 기본 `space`)도 host가 `ui_frame::style`에서 읽어 한 줄 도우미(`draw_text`·`measure_text`)에 건다 — 도우미에 문맥 인자가 없어서다 ([한 줄 도우미의 줄바꿈](../text-layout-design.md#한-줄-도우미의-줄바꿈)). 칸의 값은 enum과 `palette_role`뿐이라 비교되고 JSON(`tabBar`)에 적힌다. 컴포넌트는 그 칸을 **배치 문맥**(`arrange_context::style`, `make_arranged_tree`의 `style`)에서 읽고, 컴포넌트 config의 `std::optional` 칸이 그 막대 하나만 덮는다. 앱이 한 번 적으면 config에 모양을 적지 않은 모든 막대가 따른다. 자세한 규칙과 다음 컴포넌트를 늘리는 모양은 [탭 막대 스타일과 공용 스타일](../tab-bar-style-design.md)에 있다.
+앱이 화면 전체에서 통일하고 싶은 **모양의 선택**은 컴포넌트마다 `ui_style`의 한 칸에 둔다. 첫 칸은 탭 막대의 `ui_style::tab_bar`(모양·닫기 단추 보이기·상태 표시 자리·바탕 역할)다. popup 창의 모서리(`ui_style::popup`)도 같은 모양의 칸이지만 tree가 아니라 host가 만드는 창이라 `ui_popup::corner`가 비면 `ui_frame::style`에서 읽는다. popup 도우미는 config의 `style`에서 읽어 `ui_popup::corner`를 채운다 ([popup 오버레이](../popup-overlay-design.md#모서리그림자테두리)). 한 줄 글의 줄바꿈 처리(`ui_style::text`, JSON `text.lineBreak`: `space`·`symbol`·`paragraphs`, 기본 `space`)도 host가 `ui_frame::style`에서 읽어 한 줄 도우미(`draw_text`·`measure_text`)에 건다 — 도우미에 문맥 인자가 없어서다 ([한 줄 도우미의 줄바꿈](../text-layout-design.md#한-줄-도우미의-줄바꿈)). 칸의 값은 enum과 `palette_role`뿐이라 비교되고 JSON(`tabBar`)에 적힌다. 컴포넌트는 그 칸을 **배치 문맥**(`arrange_context::style`, `make_arranged_tree`의 `style`)에서 읽고, 컴포넌트 config의 `std::optional` 칸이 그 막대 하나만 덮는다. 앱이 한 번 적으면 config에 모양을 적지 않은 모든 막대가 따른다. 자세한 규칙과 다음 컴포넌트를 늘리는 모양은 [탭 막대 스타일과 공용 스타일](../tab-bar-style-design.md)에 있다.
 
-여러 줄 글의 줄 나눔 정책도 `ui_style::text`의 한 칸이다(`text.wrap_policy`: `hangul_words`·`unicode`, 기본 `hangul_words`. 스타일 JSON에는 이 키가 없어 값은 코드에서 정한다). label·markdown·여러 줄 칸·`text_block_style`의 `line_break`가 비면 이 값이고, config에 적은 값이 앞선다. 배치·측정은 배치 문맥의 `style`(`measure_context::style`로 이어진다)에서, 배치한 줄 없이 그리는 글은 `draw_context::wrap_policy`에서 읽는다. 스타일을 실행 중에 바꾸는 앱은 `make_arranged_tree`와 `ui_frame::style`에 같은 포인터를 주면 정책도 함께 닿는다 ([줄 나눔 정책 스타일 키](../wrap-policy-key-design.md)).
+여러 줄 글의 줄 나눔 정책도 `ui_style::text`의 한 칸이다(`text.wrap_policy`: `hangul_words`·`unicode`, 기본 `hangul_words`. 스타일 JSON에는 이 키가 없어 값은 코드에서 정한다). label·markdown·여러 줄 칸·`text_block_style`의 `line_break`가 비면 이 값이고, config에 적은 값이 앞선다. 배치·측정은 배치 문맥의 `style`(`measure_context::style`로 이어진다)에서, 배치한 줄 없이 그리는 글은 `draw_context::wrap_policy`에서 읽는다. 스타일을 실행 중에 바꾸는 앱은 `make_arranged_tree`에 `shared_ptr`로 넘기면 배치와 그리기에 함께 닿는다 ([줄 나눔 정책 스타일 키](../wrap-policy-key-design.md)).
 
 `ui_metrics`는 `draw_context::metrics`로 element에 닿는다. config에 이미 열린 값(`label_config::font_size`·`button_config::corner_radius`)과 앱이 tree를 짓는 산수에 쓰는 배치 상수(`check_row_height` 같은 `inline constexpr`)는 여기 담지 않는다. 텍스트 입력의 글꼴 크기도 담지 않는다 — 포인터를 caret으로 옮기는 계산이 그리기 밖에서 같은 글꼴을 재기 때문이다.
 

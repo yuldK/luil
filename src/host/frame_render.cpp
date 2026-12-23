@@ -91,7 +91,8 @@ namespace luil {
         state.theme = options.theme.value_or(resolve_color_theme(frame.appearance.theme, false, false));
         state.accent_id = frame.appearance.accent_id;
         state.high_contrast = options.high_contrast;
-        state.style = frame.style.get();
+        // 창의 게시와 같은 규칙이다 (`with_tree_style`).
+        state.style = published_style(frame).get();
         state.reduce_motion = options.reduce_motion;
         state.interaction = interaction_for_surface(options.interaction, std::u8string {});
         state.tree = frame.tree.get();

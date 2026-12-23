@@ -850,8 +850,9 @@ namespace luil {
         const text_measurer* measurer { nullptr };
 
         // 내용 크기를 재는 element가 글자 크기를 읽는 스타일 치수다 (`ui_style::metrics`).
-        //  - 비어 있으면 내장 스타일의 치수다 (`default_ui_style`). 그리기의 `draw_context::metrics`와 같은 값을
-        //    넘겨야 잰 폭과 그린 글이 맞는다 — 스타일을 바꾼 앱은 `make_arranged_tree`에 같은 치수를 준다.
+        //  - 비어 있으면 내장 스타일의 치수다 (`default_ui_style`).
+        //  - 그리기의 `draw_context::metrics`는 그리는 tree의 스타일(`ui_tree::style`)에서 온다. 스타일을 실은 tree는
+        //    잰 폭과 그린 글이 맞는다. 치수만 넘긴 tree는 스타일을 들지 않아 `ui_frame::style`의 치수를 같게 맞춰야 한다.
         //  - 포인터만 들고 배치가 끝나면 잊는다 (`measurer`와 같다).
         const ui_metrics* metrics { nullptr };
         // 앱의 스타일 전체다. 컴포넌트가 자기 칸(`ui_style::tab_bar` 같은 것)을 **배치에서** 읽어 그 모양으로
@@ -859,7 +860,9 @@ namespace luil {
         //  - 배치에서 읽는 까닭은 모양이 자리와 입력 규칙까지 정하기 때문이다 — 닫기 단추를 숨기는 모양은 터치의
         //    탭이 그 단추를 지나가게 한다. 그림만 바꾸는 값이라도 같은 자리에서 읽어 한 tree가 한 스타일을 본다.
         //  - 비어 있으면 내장 스타일이다 (`default_ui_style`, LUIL_STYLE로 바꾼 값). 읽을 때는 `app_style()`로 묻는다.
-        //  - 스타일을 실행 시점에 바꾸는 앱은 `ui_frame::style`(팔레트)과 `make_arranged_tree`(이것)에 같은 값을 준다.
+        //  - 스타일을 실행 시점에 바꾸는 앱은 `make_arranged_tree`에 `shared_ptr`로 한 번 넘긴다. tree가 그 값을 들고
+        //    (`ui_tree::style`) host가 그것으로 그린다. 손으로 배치하는 조립은 이 칸을 채우고 `ui_tree { root, style }`로
+        //    싣는다.
         //  - 포인터만 들고 배치가 끝나면 잊는다 (`metrics`와 같다).
         const ui_style* style { nullptr };
 
