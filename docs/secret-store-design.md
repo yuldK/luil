@@ -1,6 +1,6 @@
 # 비밀 저장소
 
-로그인 토큰·서버 암호처럼 앱이 다음 실행에도 들고 있어야 하는 비밀을 라이브러리가 한 API로 OS 저장소에 넣고 읽는다. Windows는 자격 증명 관리자, Android는 Keystore와 파일, macOS는 로그인 keychain이다.
+로그인 토큰·서버 암호처럼 앱이 다음 실행에도 들고 있어야 하는 비밀을 라이브러리가 한 API로 OS 저장소에 넣고 읽는다. Windows는 자격 증명 관리자, Android는 Keystore와 파일, macOS는 로그인 keychain, iOS는 keychain이다.
 
 공개 형식은 [secret_store.h](../include/luil/app/secret_store.h)다.
 
@@ -63,6 +63,17 @@ Android Keystore의 AES-256-GCM 키로 값을 암호화해 앱 내부 저장소�
 - 파일 기반 keychain이다. 데이터 보호 keychain(`kSecUseDataProtectionKeychain`)은 keychain-access-groups 서명 권한이 있어야 해서, 서명하지 않은 개발 빌드와 test 실행 파일에서 실패한다.
 - 항목은 기본 접근 목록으로 만든다. 만든 프로그램이 믿는 앱으로 들어가 그 프로그램은 묻는 창 없이 읽고 고치고 지운다. 다시 빌드해 서명(ad-hoc 포함)이 바뀐 실행 파일이 옛 항목을 읽으면 OS가 허락을 묻는다. 접근 목록을 라이브러리가 넓히지 않는다.
 - `migrate_legacy_win32_secret`은 `unsupported`다. 옮길 옛 항목이 없다.
+
+## iOS
+
+keychain의 일반 암호 항목이다. 구현은 macOS와 한 파일([`secret_store_macos.mm`](../src/macos/secret_store_macos.mm))이고 네 호출, `service`·`name`이 가는 속성, 이름 규칙, `unsupported`인 이전이 같다. 접근 목록과 파일 기반 keychain은 macOS의 것이라 여기에는 없다.
+
+- 접근 등급은 `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`(첫 잠금 해제 뒤, 이 기기만)다. 기기에 묶여 백업을 다른 기기에 복원해도 따라가지 않으므로 "이 기기·이 사용자에게만"이라는 계약이 선다.
+- 등급을 주지 않으면 OS의 기본 등급이 걸리는데 그 등급은 기기 전용이 아니다. 그래서 더할 때(`SecItemAdd`)와 덮을 때(`SecItemUpdate`) 모두 등급을 싣는다. 다른 등급으로 있던 항목은 덮어쓸 때 이 등급이 된다. 읽기와 지우기의 물음에는 등급을 넣지 않는다. 넣으면 거르는 조건이 된다.
+- 화면이 잠긴 동안의 배경 작업(재접속, 동기화)도 읽고 쓴다. 대신 한 번 잠금을 푼 기기에서는 잠겨 있어도 값이 열려 있다. 잠금을 푼 동안에만 여는 등급은 배경 작업이 실패를 다뤄야 해서 고르지 않는다.
+- 기기를 켠 뒤 한 번도 잠금을 풀지 않았으면 읽기와 쓰기가 `failed`다.
+- 앱을 지워도 항목은 keychain에 남는다. 로그아웃처럼 값이 사라져야 하는 때에는 앱이 `erase_secret`으로 지운다.
+- 새 기기로 옮기면 값이 없다. 앱은 다시 로그인을 받는다.
 
 ## 자동 완성 힌트는 없다
 
