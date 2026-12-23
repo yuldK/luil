@@ -603,14 +603,20 @@ namespace luil::ios {
             return callbacks.text_target(found.element->id().kind);
         }
 
-        // 물리기 키다. popup은 키보드 초점을 받지 못해 주 표면이 키를 나른다 (key-surface-routing-design.md).
-        void post_escape()
+        // 물리기다. 하드웨어 Esc와 같은 차례로 popup의 Esc 닫힘(`popup.dismiss`)을 먼저 묻는다 — 키만 보내면 controller는 메뉴와
+        // 가둠만 닫아 그 popup이 남고, 대화 상자 안에서 연 popup이면 대화 상자가 대신 닫힌다.
+        //  - 닫을 popup이 없으면 Esc 키다. popup은 키보드 초점을 받지 못해 주 표면이 키를 나른다 (key-surface-routing-design.md).
+        void escape()
         {
-            key_pressed_event key {};
-            key.key = key_code::escape;
-            key.time = now();
-            key.surface = surfaces.empty() ? std::u8string {} : surfaces.front().surface;
-            post_input(std::move(key));
+            defer([this] {
+                if (callbacks.dismiss_popups && callbacks.dismiss_popups())
+                    return;
+                key_pressed_event key {};
+                key.key = key_code::escape;
+                key.time = now();
+                key.surface = surfaces.empty() ? std::u8string {} : surfaces.front().surface;
+                post_input(std::move(key));
+            });
         }
 
         // 읽을 글이다. 높은 우선은 하던 말을 끊고, 그 밖은 줄을 선다.
@@ -866,7 +872,7 @@ namespace luil::ios {
     [self luilStep:luil::macos::ax_action::decrement];
 }
 
-// 두 손가락 Z다. 펼친 것(팝업 단추·하위 메뉴)이면 접고, popup이나 대화 상자 안이면 Esc 키다 (사람이 물리는 그 길).
+// 두 손가락 Z다. 펼친 것(팝업 단추·하위 메뉴)이면 접고, popup이나 대화 상자 안이면 Esc다 (사람이 물리는 그 길).
 //  - 행의 펼침은 물리기가 아니다 — 계층의 줄을 접는 것은 누름이다.
 - (BOOL)accessibilityPerformEscape
 {
@@ -893,7 +899,7 @@ namespace luil::ios {
         escapable = true;
     if (escapable == false)
         return NO;
-    _state->post_escape();
+    _state->escape();
     return YES;
 }
 

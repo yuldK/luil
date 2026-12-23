@@ -22,8 +22,9 @@
 //    UIAccessibilityElement 객체다 — VoiceOver가 쥔 자리가 tree 재빌드를 넘어 이어진다.
 //  - 자식이 있는 묶음은 UIAccessibilityContainer(`accessibilityElements`)이고, 누르는 것·행·글은 잎이다 (UITableViewCell처럼
 //    안쪽 글을 제 label로 모은다).
-//  - 실행은 macOS와 같은 원료를 낸다: 누름은 `access_click_event`, 초점은 `access_focus_event`, 물리기는 Esc 키, 그 밖은 계획된
-//    액션이다. 모두 메인 thread의 다음 차례에 배분한다 (`accessibility_callbacks`).
+//  - 실행은 macOS와 같은 원료를 낸다: 누름은 `access_click_event`, 초점은 `access_focus_event`, 그 밖은 계획된 액션이다.
+//    모두 메인 thread의 다음 차례에 배분한다 (`accessibility_callbacks`).
+//  - 물리기는 하드웨어 Esc와 같은 차례다: popup에 Esc 닫힘을 먼저 묻고, 닫을 것이 없으면 Esc 키를 보낸다.
 //  - VoiceOver 커서가 옮겨 가도 논리 초점은 옮기지 않는다 (UIA·macOS의 보조 기술 커서와 같다). 논리 초점이 옮겨 가면 커서가 따라간다.
 //  - UIKit을 모르는 계산(값·실행의 번역·좌표·알림 대조)은 macOS의 accessibility_mapping.h를 그대로 쓴다.
 namespace luil::ios {
@@ -63,6 +64,9 @@ namespace luil::ios {
         // input thread로 보낼 사건이다 (`app_host::post_raw_input`). 누름(`access_click_event`)·초점(`access_focus_event`)·
         // 물리기 키(`key_pressed_event`)가 온다. 곧바로 부른다 — 입력 대기열이라 재진입이 없다.
         std::function<void(raw_input_event)> post_input {};
+        // popup에 Esc 닫힘을 묻는다 (host의 `dismiss_popups`). 닫자는 메시지를 냈으면 참이고, 그때는 Esc 키를 보내지 않는다.
+        //  - 앱을 부르므로 `dispatch`처럼 메인 큐의 다음 차례에 부른다.
+        std::function<bool()> dismiss_popups {};
         // 계획된 액션을 통상 규칙대로 배분한다 (host의 `dispatch` — 앱 메시지·창 명령·클립보드).
         //  - 보조 기술의 호출 안에서 부르지 않는다. 다리가 메인 큐의 다음 차례로 미룬다.
         std::function<void(std::vector<input_action>)> dispatch {};

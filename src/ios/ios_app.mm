@@ -1232,6 +1232,13 @@ namespace luil::ios {
                     if (state->target != nullptr)
                         state->target->dispatch(std::move(action));
             };
+            // VoiceOver의 물리기다. 하드웨어 Esc(`press_began`)와 같은 닫힘을 묻는다.
+            callbacks.dismiss_popups = [state] {
+                if (state->target == nullptr || state->target->dismiss_popups(popup_dismiss_reason::escape_key) == false)
+                    return false;
+                state->target->pump();
+                return true;
+            };
             callbacks.text_target = [state](const ui_element_kind kind) -> std::optional<text_input_target> {
                 if (state->target == nullptr || state->target->environment_.policy == nullptr)
                     return std::nullopt;

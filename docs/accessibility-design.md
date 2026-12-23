@@ -193,6 +193,12 @@ macOS의 짝은 [`src/macos/accessibility_macos.h`](../src/macos/accessibility_m
 - **host의 몫**: view를 만들 때 다리를 짓고, 새 frame이나 상호작용이 게시될 때 `update`(표면 표식·tree·popup 목록·거르지 않은 상호작용·배율)를 부른다. view의 `accessibilityChildren`·`accessibilityHitTest:`·`accessibilityFocusedUIElement`를 `children`·`hit_test`·`focused_element`로 넘긴다(nil이면 super). view는 접근 요소가 아니어도 된다 — AppKit이 무시된 view의 자식을 창 아래로 올리고, 최상위 요소의 부모는 view의 접근 조상이다. 초점 질의는 view가 first responder일 때 창에서 내려온다.
 - **아직 없는 것**: 창 밖 model 항목(`access_item_model`)은 지어진 행만 선다. 흘리기 동작(`AXScrollToVisible`은 macOS 26부터의 상수, 쪽 단위 흘리기)과 표의 열·칸 좌표, 서식 속성(attributed string은 맨 글이다), 펼침이 바뀐 팝업 단추의 자체 알림은 없다. 글 칸의 보이는 구간은 문서 전체로 답한다.
 
+## iOS (VoiceOver)
+
+iOS의 짝은 [`src/ios/accessibility_ios.h`](../src/ios/accessibility_ios.h)의 `accessibility_bridge`다. 표면이 하나라 Skia view 하나에 다리 하나가 서고, popup tree는 그 view에 겹쳐 선다. 요소는 `UIAccessibilityElement`이고 값·실행의 번역·좌표·알림 대조는 macOS와 같은 `accessibility_mapping`을 쓴다.
+
+- **물리기**(두 손가락 Z): 펼친 것이면 접는다. popup이나 대화 상자 안이면 하드웨어 Esc와 같은 차례로 host의 popup 닫힘(`popup.dismiss`)을 먼저 묻고, 닫을 것이 없을 때만 Esc 키를 보낸다. Esc 키만 보내면 controller는 메뉴와 가둠만 닫는다.
+
 ## 검증
 
 [`tests/accessibility_tests.cpp`](../tests/accessibility_tests.cpp)는 role과 property mapping, collapsed-tree navigation, visibility, geometry, hit testing, provider 수명, runtime id, focus, selection container, snapshot과 event, 지원 pattern, action, editable value, text range를 검증한다. Platform test는 fake surface host와 event sink를 사용해 screen reader 없이 COM 변환을 반복 검증한다.
