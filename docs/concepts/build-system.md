@@ -215,7 +215,7 @@ xcrun simctl launch --console booted io.github.yuldk.luil.mobile-demo
 | 렌더러 | Metal(Ganesh) 다음 CPU다. 렌더러 파일은 macOS 것을 그대로 쓴다 (view layer의 자식 `CAMetalLayer`, CPU는 CGImage layer 내용). 그림판은 안전 영역 밖까지 표면 전체다 — 짧으면 layer가 늘리거나, iOS의 뒤집힌 좌표에서 아래에 붙는다 |
 | 배율·글자 크기 | `traitCollection.displayScale`(2·3). 글자 크기 설정(Dynamic Type)은 본문 글꼴의 확대 표로 옮긴다 (`set_system_font_sizes`) |
 | 입력 | 손가락·Apple Pencil(압력·기울기, 한 frame 사이 표본까지)·트랙패드와 마우스(누름·hover·두 손가락 스크롤)·하드웨어 키보드. 키 이름과 단축키는 macOS 변환이다 (HID 자리 → Carbon 가상 키). 앱이 받은 키의 자동 반복은 host가 한다 |
-| 텍스트 입력 | view가 `UITextInput`이다. 문서와 IME의 연결은 Android의 그림자 문서(`ime_session`)를 그대로 쓴다 (UTF-16 index). 글을 입력하는 중의 글자 키·Backspace·Return은 글 입력 체계(한글 등 조합)에, 나머지는 앱의 키다. 텍스트 칸에 초점이 없으면 빈 입력 view로 소프트 키보드를 띄우지 않는다 |
+| 텍스트 입력 | view가 `UITextInput`이다. 문서와 IME의 연결은 Android의 그림자 문서(`ime_session`)를 그대로 쓴다 (UTF-16 index). 글을 입력하는 중의 글자 키·Backspace·Return은 글 입력 체계(한글 등 조합)에, 나머지는 앱의 키다. 텍스트 칸에 초점이 없으면 빈 입력 view로 소프트 키보드를 띄우지 않는다. 사용자가 내린 키보드(iPad의 내리기 단추)는 같은 칸을 다시 누를 때까지 뜨지 않는다 |
 | popup·편집 메뉴 | popup은 표면 위에 겹쳐 그린다. 텍스트 칸을 길게 누르면 시스템 편집 메뉴(`UIEditMenuInteraction`, iOS 15는 `UIMenuController` — 최소 판이 16 이상인 구성에는 들지 않는다)다. 시스템 메뉴의 붙여넣기만 다른 앱이 넣은 글을 묻지 않고 읽는다 — 앱이 그린 메뉴에서 읽으면 iOS가 거절한다(`PBErrorDomain` 13). 링크 안이면 링크 열기·주소 복사가 붙는다 |
 | 웹뷰 | WKWebView. Skia view의 형제 UIView로 위층·아래층에 선다 |
 | 클립보드 | UIPasteboard의 글·HTML·그림. 파일 목록 클립보드는 없다. 바뀜 알림은 내용을 읽지 않는 질문으로 짓는다 (붙여넣음 알림이 뜨지 않게) |
