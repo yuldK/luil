@@ -401,13 +401,14 @@ namespace luil::win32 {
 
     void webview_host::fail(const std::u8string& id, const webview_creation_failure failure, const HRESULT result, std::u8string reason)
     {
-        if (std::find(failed_.begin(), failed_.end(), id) == failed_.end())
-            failed_.push_back(id);
         // 없애지 않는다 — 다음 대조가 없앤다 (헤더의 이유). 실패한 항목은 더는 자리를
         // 받지도 포인터를 갖지도 않는다 (`state`를 보는 자리들).
         entry* const target { find(id) };
         if (target == nullptr)
             return;
+        // 무엇으로 세우려다 실패했는지 함께 기억한다. 앱이 그 값을 바꾸어 실으면 새 요청이다 (`synchronize`).
+        if (std::any_of(failed_.begin(), failed_.end(), [&id](const webview_placement& failed) { return failed.id == id; }) == false)
+            failed_.push_back(webview_placement { target->id, target->anchor, target->user_data_folder });
         // 서는 중에 실패한 것만 알린다. 이미 섰다가 무너진 것(브라우저 프로세스)은
         // 그 자리에서 제 사건으로 알렸고, 같은 id의 두 번째 실패는 이미 알린 것이다.
         const bool announce { target->state == creation_state::pending && failure != webview_creation_failure::none };
@@ -1042,12 +1043,12 @@ namespace luil::win32 {
         for (const std::unique_ptr<entry>& current : entries_)
             alive.push_back(webview_placement { current->id, current->anchor, current->user_data_folder });
 
-        // frame이 더 싣지 않는 실패 기록은 잊는다 — 앱이 목록에서 뺐다가 다시 실으면
-        // 그때 새로 시도한다 (`failed_popups_`와 같은 규칙). 브라우저 프로세스가
-        // 죽은 뒤 되살리는 길이 이것이다.
-        std::erase_if(failed_, [&wanted](const std::u8string& id) {
+        // frame이 같은 값으로 싣지 않는 실패 기록은 잊는다 — 앱이 목록에서 뺐다가 다시
+        // 싣거나 `anchor`·`user_data_folder`를 바꾸면 그때 새로 시도한다. 브라우저
+        // 프로세스가 죽은 뒤 되살리는 길이 이것이다.
+        std::erase_if(failed_, [&wanted](const webview_placement& failed) {
             for (const webview_target& target : wanted)
-                if (target.source != nullptr && target.source->id == id)
+                if (target.source != nullptr && target.source->id == failed.id && target.source->anchor == failed.anchor && target.source->user_data_folder == failed.user_data_folder)
                     return false;
             return true;
         });
@@ -1065,7 +1066,7 @@ namespace luil::win32 {
             // id도 프로필 자리도 없는 것은 만들지 않는다 (webview.h의 계약).
             if (want.id.empty() || want.user_data_folder.empty())
                 continue;
-            if (std::find(failed_.begin(), failed_.end(), want.id) != failed_.end())
+            if (std::any_of(failed_.begin(), failed_.end(), [&want](const webview_placement& failed) { return failed.id == want.id; }))
                 continue;
             requested.push_back(webview_placement { want.id, want.anchor, want.user_data_folder });
             sources.push_back(target);

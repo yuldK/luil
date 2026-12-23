@@ -234,6 +234,44 @@ TEST_CASE("A webview whose user-data folder changed is rebuilt on the new folder
 }
 #endif
 
+TEST_CASE("A failed webview is tried again when its anchor or user-data folder changes", "[win32][webview]")
+{
+    std::vector<std::wstring> folders {};
+    std::size_t failures { 0 };
+    luil::win32::webview_host host {};
+    // 만들기를 곧바로 실패시키는 대역이라 런타임 없이 돈다.
+    host.set_environment_factory([&folders](const wchar_t* folder, luil::win32::webview_host::environment_completion) -> HRESULT {
+        folders.emplace_back(folder);
+        return E_ACCESSDENIED;
+    });
+    host.set_deliver([&failures](luil::app_message message) {
+        if (const auto* event { message.get<luil::webview_event>() }; event != nullptr && event->kind == luil::webview_event_kind::creation_failed)
+            ++failures;
+    });
+    luil::ui_webview view {};
+    view.id = u8"view";
+    view.user_data_folder = u8"profile-a";
+    view.on_event = [](luil::webview_event event) { return luil::app_message { std::move(event) }; };
+    const luil::win32::webview_target target { &view, GetDesktopWindow() };
+    // 같은 값을 다시 실은 게시는 다시 만들지 않는다.
+    const auto publish = [&host, &target] {
+        host.synchronize({ &target, 1 }, nullptr);
+        host.synchronize({ &target, 1 }, nullptr);
+    };
+    publish();
+    REQUIRE(failures == 1);
+    view.user_data_folder = u8"profile-b";
+    publish();
+    REQUIRE(failures == 2);
+    view.anchor = u8"side";
+    publish();
+    REQUIRE(failures == 3);
+    host.shutdown();
+#if LUIL_TESTS_WEBVIEW
+    REQUIRE(folders == std::vector<std::wstring> { L"profile-a", L"profile-b", L"profile-b" });
+#endif
+}
+
 TEST_CASE("The loader's file-not-found result means the WebView2 runtime is missing", "[win32][webview]")
 {
     REQUIRE(webview_environment_failure_for(HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND)) == webview_creation_failure::runtime_missing);

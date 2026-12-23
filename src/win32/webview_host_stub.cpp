@@ -49,10 +49,10 @@ namespace luil::win32 {
     void webview_host::synchronize(const std::span<const webview_target> wanted, IDCompositionDevice* const composition)
     {
         static_cast<void>(composition);
-        // 실제 host와 같은 규칙이다 — 앱이 목록에서 뺐다가 다시 실으면 다시 알린다.
-        std::erase_if(failed_, [&wanted](const std::u8string& id) {
+        // 실제 host와 같은 규칙이다 — 앱이 목록에서 뺐다가 다시 싣거나 `anchor`·`user_data_folder`를 바꾸면 다시 알린다.
+        std::erase_if(failed_, [&wanted](const webview_placement& failed) {
             for (const webview_target& target : wanted)
-                if (target.source != nullptr && target.source->id == id)
+                if (target.source != nullptr && target.source->id == failed.id && target.source->anchor == failed.anchor && target.source->user_data_folder == failed.user_data_folder)
                     return false;
             return true;
         });
@@ -64,9 +64,9 @@ namespace luil::win32 {
             const ui_webview& want { *target.source };
             if (want.id.empty() || want.user_data_folder.empty())
                 continue;
-            if (std::find(failed_.begin(), failed_.end(), want.id) != failed_.end())
+            if (std::any_of(failed_.begin(), failed_.end(), [&want](const webview_placement& failed) { return failed.id == want.id; }))
                 continue;
-            failed_.push_back(want.id);
+            failed_.push_back(webview_placement { want.id, want.anchor, want.user_data_folder });
             if (want.on_event == nullptr || deliver_ == nullptr)
                 continue;
             webview_event event {};
