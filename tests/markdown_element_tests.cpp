@@ -106,6 +106,97 @@ TEST_CASE("Markdown resolves reference links, escapes and entities while keeping
     REQUIRE(luil::parse_markdown(u8"").empty());
 }
 
+TEST_CASE("Markdown joins neighboring spans of the same style and link", "[ui][markdown]")
+{
+    // 문자 참조마다 글이 따로 와도 구간은 늘지 않는다.
+    const auto blocks { luil::parse_markdown(u8"[a &amp; &amp; b](app:x) c &amp; d\n\n```\none\ntwo\n```") };
+    REQUIRE(blocks.size() == 2);
+    REQUIRE(blocks[0].text == u8"a & & b c & d");
+    REQUIRE(blocks[0].spans.size() == 2);
+    REQUIRE(blocks[0].spans[0].end == 7);
+    REQUIRE(blocks[0].spans[0].link == u8"app:x");
+    REQUIRE(blocks[0].spans[1].link.empty());
+    REQUIRE(blocks[1].spans.size() == 1);
+    // 주소가 같아도 다른 링크는 합치지 않는다.
+    REQUIRE(luil::parse_markdown(u8"[a](app:x)[b](app:x)").front().spans.size() == 2);
+}
+
+TEST_CASE("Markdown keeps a link as text when its address is over a limit", "[ui][markdown]")
+{
+    const auto linked = [](const std::vector<luil::markdown_block>& blocks) {
+        std::u8string result {};
+        for (const auto& block : blocks)
+            for (const auto& span : block.spans)
+                if (span.link.empty() == false)
+                    result += block.text.substr(span.begin, span.end - span.begin);
+        return result;
+    };
+
+    SECTION("one address")
+    {
+        const luil::markdown_limits limits { .max_link_bytes = 8 };
+        const auto blocks { luil::parse_markdown(u8"[in](12345678) [out](123456789) [ref](x&amp;&amp;&amp;) [long](1234567&amp;&amp;)", limits) };
+        REQUIRE(blocks.front().text == u8"in out ref long");
+        // 상한은 문자 참조를 푼 바이트를 센다.
+        REQUIRE(linked(blocks) == u8"inref");
+        for (const auto& span : blocks.front().spans)
+            REQUIRE((span.link.empty() == false) == (span.link_id != 0));
+    }
+    SECTION("the sum of addresses held by spans")
+    {
+        const luil::markdown_limits limits { .max_total_link_bytes = 25 };
+        // 첫 링크는 10바이트를 쓴다. 둘째는 강조가 번갈아 구간이 셋이라 30바이트가 필요하므로 통째로 글이 되고,
+        // 그 몫을 돌려받아 셋째는 링크다.
+        const auto blocks { luil::parse_markdown(u8"[a](0123456789) [*b*c*d*](0123456789)\n\n[e](0123456789) [f](0123456789)", limits) };
+        REQUIRE(blocks.size() == 2);
+        REQUIRE(blocks[0].text == u8"a bcd");
+        REQUIRE(linked(blocks) == u8"ae");
+    }
+    SECTION("a text over the size limit is not parsed")
+    {
+        const luil::markdown_limits limits { .max_bytes = 8 };
+        REQUIRE(luil::parse_markdown(u8"**abcd**", limits).front().text == u8"abcd");
+        const auto blocks { luil::parse_markdown(u8"**abcde**", limits) };
+        REQUIRE(blocks.size() == 1);
+        REQUIRE(blocks.front().text == u8"**abcde**");
+        REQUIRE(blocks.front().spans.empty());
+    }
+}
+
+TEST_CASE("Short markdown cannot multiply a long link address", "[ui][markdown]")
+{
+    const std::u8string address { u8"http://" + std::u8string(8000, u8'a') };
+    const auto held = [](const std::u8string_view source) {
+        std::size_t bytes { 0 };
+        for (const auto& block : luil::parse_markdown(source))
+            for (const auto& span : block.spans)
+                bytes += span.link.size();
+        return bytes;
+    };
+    constexpr std::size_t limit { luil::markdown_limits {}.max_total_link_bytes };
+
+    // 문자 참조가 많은 링크 글은 구간 하나다.
+    std::u8string entities { u8"[" };
+    for (int index { 0 }; index < 20000; ++index)
+        entities += u8"&amp;";
+    entities += u8"](" + address + u8")";
+    REQUIRE(held(entities) == address.size());
+
+    // 강조가 번갈아 합칠 수 없는 구간도 합의 상한 안이다.
+    std::u8string emphasis { u8"[" };
+    for (int index { 0 }; index < 2000; ++index)
+        emphasis += u8"a*b*";
+    emphasis += u8"](" + address + u8")";
+    REQUIRE(held(emphasis) <= limit);
+
+    // 참조 정의 하나를 여러 번 써도 같다.
+    std::u8string references { u8"[r]: " + address + u8"\n\n" };
+    for (int index { 0 }; index < 2000; ++index)
+        references += u8"[r] ";
+    REQUIRE(held(references) <= limit);
+    REQUIRE(held(references) > 0);
+}
+
 TEST_CASE("An empty list item keeps its marker to itself", "[ui][markdown]")
 {
     const auto texts = [](const std::u8string_view source) {

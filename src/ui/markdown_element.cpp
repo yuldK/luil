@@ -44,7 +44,9 @@ namespace luil {
             return { reinterpret_cast<const char8_t*>(value.data()), value.size() };
         }
 
-        [[nodiscard]] std::u8string attribute_text(const MD_ATTRIBUTE& attribute)
+        // 문자 참조를 푼 속성 값이다. `limit` 바이트를 넘으면 거기서 그만두고 비운다. 참조 링크는 같은 주소를 쓸 때마다
+        // 다시 읽으므로, 긴 주소를 끝까지 풀지 않는다.
+        [[nodiscard]] std::optional<std::u8string> attribute_text(const MD_ATTRIBUTE& attribute, const std::size_t limit)
         {
             std::u8string result {};
             for (std::size_t index { 0 }; attribute.size > 0 && attribute.substr_offsets[index] < attribute.size; ++index)
@@ -55,8 +57,12 @@ namespace luil {
                     result += decode_entity(part);
                 else if (attribute.substr_types[index] == MD_TEXT_NULLCHAR)
                     result += u8"\ufffd";
-                else
+                else if (part.size() <= limit)
                     result.append(reinterpret_cast<const char8_t*>(part.data()), part.size());
+                else
+                    return std::nullopt;
+                if (result.size() > limit)
+                    return std::nullopt;
             }
             return result;
         }
@@ -68,6 +74,20 @@ namespace luil {
                 bool ordered { false };
                 unsigned next { 1 };
             };
+            // 열린 링크 하나다. 주소는 여기 한 번만 두고 `style`에는 번호만 싣는다. 구간을 만들 때 옮겨 담는다.
+            struct link_state
+            {
+                std::size_t id { 0 };
+                std::u8string destination {};
+                // 링크가 열릴 때 블록에 있던 구간 수다. 이 링크의 구간은 그 뒤에 있다.
+                std::size_t first_span { 0 };
+                // 한도를 넘겨 글로 돌린 링크다.
+                bool dropped { false };
+            };
+            markdown_limits limits {};
+            std::vector<link_state> links {};
+            // 구간이 담은 주소 바이트의 합이다.
+            std::size_t link_bytes { 0 };
             std::vector<markdown_block> blocks {};
             std::optional<markdown_block> current {};
             std::vector<list_state> lists {};
@@ -103,12 +123,61 @@ namespace luil {
             void append(const std::u8string_view value)
             {
                 start();
+                if (value.empty())
+                    return;
                 markdown_span span { style };
                 span.begin = current->text.size();
                 current->text += value;
                 span.end = current->text.size();
-                if (span.end > span.begin)
-                    current->spans.push_back(std::move(span));
+                // 열린 링크 가운데 가장 안쪽이 `style.link_id`의 링크다.
+                link_state* const link { span.link_id != 0 ? &links.back() : nullptr };
+                if (link != nullptr && link->dropped)
+                    span.link_id = 0;
+                // 맞닿은 같은 서식은 합친다. 문자 참조와 줄마다 따로 오는 글이 구간과 주소 사본을 늘리지 않는다.
+                if (current->spans.empty() == false)
+                {
+                    markdown_span& last { current->spans.back() };
+                    if (last.end == span.begin
+                        && last.bold == span.bold
+                        && last.italic == span.italic
+                        && last.code == span.code
+                        && last.strike == span.strike
+                        && last.link_id == span.link_id)
+                    {
+                        last.end = span.end;
+                        return;
+                    }
+                }
+                if (link != nullptr && link->dropped == false)
+                {
+                    if (link->destination.size() <= limits.max_total_link_bytes - link_bytes)
+                    {
+                        link_bytes += link->destination.size();
+                        span.link = link->destination;
+                    }
+                    else
+                    {
+                        drop(*link);
+                        span.link_id = 0;
+                    }
+                }
+                current->spans.push_back(std::move(span));
+            }
+
+            // 주소 합의 상한을 넘기는 링크는 통째로 글로 돌린다. 앞 구간만 링크로 남으면 겉글의 일부만 눌린다.
+            void drop(link_state& link)
+            {
+                for (std::size_t index { link.first_span }; index < current->spans.size(); ++index)
+                {
+                    markdown_span& span { current->spans[index] };
+                    if (span.link_id != link.id)
+                        continue;
+                    link_bytes -= span.link.size();
+                    span.link = std::u8string {};
+                    span.link_id = 0;
+                }
+                link.destination = std::u8string {};
+                link.dropped = true;
             }
 
             template<typename operation>
@@ -204,18 +273,26 @@ namespace luil {
                     builder.style.strike = true;
                 if (type == MD_SPAN_A)
                 {
-                    builder.style.link = attribute_text(static_cast<MD_SPAN_A_DETAIL*>(detail)->href);
+                    std::optional<std::u8string> destination { attribute_text(static_cast<MD_SPAN_A_DETAIL*>(detail)->href, builder.limits.max_link_bytes) };
                     builder.style.link_id = builder.next_link++;
+                    builder.links.push_back({
+                        .id = builder.style.link_id,
+                        .destination = destination.has_value() ? std::move(*destination) : std::u8string {},
+                        .first_span = builder.current.has_value() ? builder.current->spans.size() : 0,
+                        .dropped = destination.has_value() == false,
+                    });
                 }
             });
         }
 
-        int leave_span(MD_SPANTYPE, void*, void* data)
+        int leave_span(const MD_SPANTYPE type, void*, void* data)
         {
             auto& builder { *static_cast<document_builder*>(data) };
             return builder.guard([&] {
                 builder.style = std::move(builder.styles.back());
                 builder.styles.pop_back();
+                if (type == MD_SPAN_A)
+                    builder.links.pop_back();
             });
         }
 
@@ -305,11 +382,14 @@ namespace luil {
         }
     }
 
-    std::vector<markdown_block> parse_markdown(const std::u8string_view text)
+    std::vector<markdown_block> parse_markdown(const std::u8string_view text, const markdown_limits& limits)
     {
+        // 한도를 넘는 글은 해석하지 않는다. 남이 보낸 글 하나로 앱이 죽지 않게 던지지 않고 원문을 보인다.
+        if (text.size() > limits.max_bytes)
+            return { markdown_block { .text = std::u8string { text } } };
         if (text.size() > std::numeric_limits<MD_SIZE>::max())
             throw std::length_error { "Markdown is too large" };
-        document_builder builder {};
+        document_builder builder { .limits = limits };
         const MD_PARSER parser { 0, MD_FLAG_NOHTML | MD_FLAG_STRIKETHROUGH, enter_block, leave_block, enter_span, leave_span, append_text, nullptr, nullptr };
         const int result { md_parse(reinterpret_cast<const char*>(text.data()), static_cast<MD_SIZE>(text.size()), &parser, &builder) };
         if (builder.error != nullptr)
@@ -327,19 +407,29 @@ namespace luil {
         config_.font_size = positive(config_.font_size, 12.0f);
         config_.line_height = positive(config_.line_height, 18.0f);
         config_.block_spacing = positive(config_.block_spacing, 8.0f);
+        // 링크마다 보이는 글을 한 번에 모은다. 링크마다 구간을 다시 훑으면 링크가 많은 글에서 제곱 시간이 든다.
+        struct link_source
+        {
+            std::u8string name {};
+            const std::u8string* destination { nullptr };
+        };
+        std::vector<link_source> sources {};
         for (const auto& block : blocks_)
             for (const auto& span : block.spans)
-                if (span.link.empty() == false && std::find(link_ids_.begin(), link_ids_.end(), span.link_id) == link_ids_.end())
+                if (span.link.empty() == false)
                 {
-                    std::u8string name {};
-                    for (const auto& part : block.spans)
-                        if (part.link_id == span.link_id)
-                            name += block.text.substr(part.begin, part.end - part.begin);
-                    const auto number { std::to_string(link_ids_.size()) };
-                    link_ids_.push_back(span.link_id);
-                    add_child(std::make_unique<markdown_link>(
-                        ui_element_id { this->id().kind, this->id().owner + u8"/link/" + std::u8string { number.begin(), number.end() } + u8":" + span.link }, std::move(name), span.link, config_));
+                    const auto [entry, added] { links_.try_emplace(span.link_id, sources.size()) };
+                    if (added)
+                        sources.push_back({ {}, &span.link });
+                    sources[entry->second].name += std::u8string_view { block.text }.substr(span.begin, span.end - span.begin);
                 }
+        for (std::size_t index { 0 }; index < sources.size(); ++index)
+        {
+            const std::u8string& destination { *sources[index].destination };
+            const auto number { std::to_string(index) };
+            add_child(std::make_unique<markdown_link>(
+                ui_element_id { this->id().kind, this->id().owner + u8"/link/" + std::u8string { number.begin(), number.end() } + u8":" + destination }, std::move(sources[index].name), destination, config_));
+        }
     }
 
     std::vector<markdown_element::block_layout> markdown_element::layout(const measure_context& context, const float width) const
@@ -388,7 +478,7 @@ namespace luil {
             for (const auto& span : blocks_[index].spans)
                 if (span.link.empty() == false)
                 {
-                    const auto link { static_cast<std::size_t>(std::find(link_ids_.begin(), link_ids_.end(), span.link_id) - link_ids_.begin()) };
+                    const std::size_t link { links_.at(span.link_id) };
                     for (auto part : layouts_[index].text.selection_rects(span.begin, span.end))
                     {
                         part.x += context.slot.x + layouts_[index].origin.x;
@@ -419,8 +509,7 @@ namespace luil {
             for (const auto& span : block.spans)
             {
                 const bool linked { span.link.empty() == false };
-                const auto link { static_cast<std::size_t>(std::find(link_ids_.begin(), link_ids_.end(), span.link_id) - link_ids_.begin()) };
-                const bool hovered { linked && children()[link]->id() == interaction.hovered };
+                const bool hovered { linked && children()[links_.at(span.link_id)]->id() == interaction.hovered };
                 if (span.code || span.strike || linked)
                 {
                     const auto foreground { linked ? context.palette.accent : context.palette.primary_foreground };

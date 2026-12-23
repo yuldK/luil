@@ -3,6 +3,9 @@
 #include "luil/ui/text_layout.h"
 #include "luil/ui/ui_tree.h"
 
+#include <cstddef>
+#include <unordered_map>
+
 namespace luil {
     struct markdown_span
     {
@@ -27,9 +30,23 @@ namespace luil {
         bool rule { false };
     };
 
+    // 남의 마크다운을 읽을 때의 한도다. 구간이 링크 주소를 저마다 담으므로, 주소의 길이와 합을 묶지 않으면 짧은 글이
+    // 글 크기의 수만 배에 이르는 메모리를 요구한다.
+    struct markdown_limits
+    {
+        // 넘으면 해석하지 않고 원문을 서식 없는 블록 하나로 낸다.
+        std::size_t max_bytes { std::size_t { 16 } * 1024 * 1024 };
+        // 링크 주소 하나의 상한이다 (문자 참조를 푼 바이트). 넘는 링크는 글만 남는다.
+        std::size_t max_link_bytes { std::size_t { 8 } * 1024 };
+        // 구간들이 담는 주소 바이트의 합이다. 합이 이것을 넘게 하는 링크는 통째로 글만 남는다.
+        std::size_t max_total_link_bytes { std::size_t { 4 } * 1024 * 1024 };
+    };
+
     // CommonMark의 문단·제목·강조·코드·목록·인용·링크와 취소선을 파싱한다.
     // HTML은 글로 표시하며 이미지의 대체 글만 읽는다. 외부 자원을 가져오지 않는다.
-    [[nodiscard]] std::vector<markdown_block> parse_markdown(std::u8string_view text);
+    //  - 맞닿은 같은 서식의 구간은 하나로 합친다.
+    //  - 링크 주소는 거르지 않는다. 원문에 적힌 `javascript:`·`file:` 같은 주소가 그대로 온다.
+    [[nodiscard]] std::vector<markdown_block> parse_markdown(std::u8string_view text, const markdown_limits& limits = {});
 
     struct markdown_config
     {
@@ -48,6 +65,7 @@ namespace luil {
     };
 
     // 선택·편집 상태가 없는 마크다운 본문이다. 링크는 자식 접근 요소이자 클릭 대상이다.
+    //  - 글은 `markdown_limits`의 기본 한도로 읽는다.
     class markdown_element final : public ui_element
     {
     public:
@@ -72,7 +90,8 @@ namespace luil {
         markdown_config config_ {};
         std::vector<markdown_block> blocks_ {};
         std::vector<block_layout> layouts_ {};
-        std::vector<std::size_t> link_ids_ {};
+        // 구간의 `link_id`에서 그 링크 자식의 자리를 찾는다.
+        std::unordered_map<std::size_t, std::size_t> links_ {};
     };
 
     // 마크다운을 논리 좌표로 측정·배치해 툴팁에 붙일 내용으로 만든다.
