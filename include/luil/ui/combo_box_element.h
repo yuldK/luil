@@ -42,6 +42,7 @@ namespace luil {
         std::u8string validation_message {};
         bool open { false };
         bool allow_custom { true };
+        // 후보 popup 높이의 상한이다 (논리 픽셀). 후보가 적으면 popup은 그 줄 수만큼만 선다.
         float popup_height { 240.0f };
         std::function<input_action(bool)> set_open {};
         std::function<input_action(const std::u8string&)> move {};
@@ -56,6 +57,9 @@ namespace luil {
         std::function<bool(const combo_suggestion&, std::u8string_view)> matches {};
         // 후보를 받는 동안 popup에 서는 진행 표시의 접근 이름이다. 화면에는 그리지 않는다. 비면 기본 문구("추천 항목을 불러오는 중")다.
         std::u8string loading_name {};
+        // 다 받았는데 후보가 없을 때 popup에 서는 고를 수 없는 줄의 글이다 (`command_palette_config::empty_label`과 같다).
+        // 비면 그 줄이 없고 popup도 서지 않는다.
+        std::u8string empty_label {};
     };
 
     class combo_box_element final : public ui_element

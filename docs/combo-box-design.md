@@ -4,6 +4,11 @@
 각각 앱의 이름과 `:input` 접미사다. 정책의 `text_target_of`는 같은 편집 대상을 돌려준다.
 후보 popup은 `suggestion_popup(anchor)`로 만들고 frame에 싣는다. 입력 초점은 popup 클릭에도 남는다.
 
+popup 높이는 담은 줄(후보 행, 받는 중의 진행 표시)만큼이고 `popup_height`를 넘지 않는다. 고정 높이로 세우면 후보가
+적을 때 빈 판이 아래 화면을 가린다. 다 받았는데 후보가 없으면 `empty_label`의 고를 수 없는 줄 하나를 세운다. 이 줄은
+후보가 아니라 ↑↓·Page·Enter가 보지 않는다. `empty_label`은 앱의 글이고 기본 문구가 없다
+(`command_palette_config::empty_label`과 같다). 비면 담을 것이 없어 popup의 높이가 0이고 창이 서지 않는다.
+
 입력·IME 상태를 반영한 뒤 `displayed_text()`로 `begin_combo_query`를 부르고, 반환 token을
 `suggestion_request(token)`에 넘긴다. 앱의 비동기 결과는 `accept_combo_suggestions`로 받는다.
 다른 token과 이미 완료된 token은 버린다. `suggestion_request`는 상태의 token과 같으면 그 token의 `query`를 보낸다.

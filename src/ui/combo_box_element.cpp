@@ -180,6 +180,14 @@ namespace luil {
         list.scroll_to = config_.scroll_to;
         for (const auto& item : visible_items_)
             list.items.push_back({ .key = item.key, .label = item.label, .enabled = item.enabled });
+        // 다 받았는데 후보가 없으면 고를 수 없는 줄 하나가 그것을 알린다. `visible_items_` 밖이라 ↑↓·Enter는 이 줄을 모른다.
+        if (list.items.empty() && config_.suggestions.loading == false && config_.empty_label.empty() == false)
+            list.items.push_back({ .key = popup.id + u8":empty", .label = config_.empty_label, .enabled = false });
+        // popup은 담은 만큼만 선다 (`popup_height`는 상한이다). 담을 것이 없으면 높이가 0이라 창이 서지 않는다.
+        const float loading_height { config_.suggestions.loading ? 24.0f : 0.0f };
+        popup.height = std::max(0.0f, std::min(config_.popup_height, loading_height + static_cast<float>(list.items.size()) * list.row_height));
+        if (popup.height <= 0.0f)
+            return popup;
         root->add_flexible(std::make_unique<virtual_list_element>(std::move(list)));
         keep_input_focus(*root);
         popup.tree = std::make_shared<const ui_tree>(make_arranged_tree(std::move(root), { 0.0f, 0.0f, popup.width * scale_, popup.height * scale_ }, scale_));
