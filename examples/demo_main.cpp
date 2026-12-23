@@ -1827,11 +1827,7 @@ int main(const int argc, const char* const* const argv)
     if (parse_arguments(without_notification_flags(arguments), options, start_page, caption_bottom, backdrop, page_transition, page_transition_length) == false)
         return 2;
 
-    std::optional<luil::win32::window_placement> restore {};
-    if (options.smoke_test == false)
-        restore = demo::load_placement();
-
-    demo::demo_driver driver { restore, start_page, instance.primary() };
+    demo::demo_driver driver { std::nullopt, start_page, instance.primary() };
     driver.set_window_options(caption_bottom, false, backdrop);
     driver.set_page_transition(std::move(page_transition), page_transition_length);
     demo::demo_policy policy {};
@@ -1849,6 +1845,9 @@ int main(const int argc, const char* const* const argv)
     config.smoke_test = options.smoke_test;
     config.touch = options.touch;
     config.accept_file_drop = true;
+    // 지난 실행이 갈무리한 배치는 Windows와 같은 칸으로 창을 만들 때 되돌린다.
+    if (options.smoke_test == false)
+        config.initial_placement = demo::load_placement();
     // 앱이 정의한 모양만 앱이 해석하고 나머지는 라이브러리 기본 매핑에 맡긴다 (Windows와 같다).
     config.resolve_cursor = [](const luil::ui_cursor cursor) -> void* {
         return cursor == demo::cursor_reorder ? luil::macos::system_cursor(luil::ui_cursor::resize_vertical) : nullptr;
