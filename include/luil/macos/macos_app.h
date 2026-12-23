@@ -127,7 +127,8 @@ namespace luil::macos {
     //  - 메뉴 막대는 host가 세운다: 앱(가리기·기타 가리기·모두 보기·종료), 편집, 윈도우(최소화·확대/축소와 시스템의 창 목록)다.
     //    최소화와 확대/축소는 키 창의 것이고, 할 수 없는 창(소유된 보조 창의 최소화, 전체 화면 창)이면 꺼진다. 글은
     //    `set_text_languages`의 언어를 따르고 정하지 않았으면 OS 언어다. 가리기와 최소화는 닫힘 훅을 부르지 않는다.
-    //    `application_config::standard_menu_items`가 거짓이면 종료와 편집 메뉴만 세운다.
+    //    `application_config::standard_menu_items`가 거짓이면 종료와 편집 메뉴만 세운다. 메뉴의 단축키가 아닌
+    //    Command·Control 조합은 앱과 tree가 먼저 받고, 아무도 갖지 않으면 메뉴와 시스템에 간다.
     //  - 크기와 배율은 창 내용 영역의 것을 `app_delegate::make_metrics_message`로 알린다. 배율은 창이 놓인 화면의
     //    `backingScaleFactor`다. 다른 배율의 화면으로 옮기면 다시 알린다.
     //  - 보조 창(`ui_frame::windows`)을 창으로 세운다. 소유된 창은 주 창 위에 뜨는 판(`NSPanel`)이고 앱이 뒤로 가면 함께 숨는다.

@@ -61,7 +61,9 @@
 #include <atomic>
 #include <chrono>
 #include <cmath>
+#include <cstdint>
 #include <cstdio>
+#include <iterator>
 #include <map>
 #include <memory>
 #include <optional>
@@ -1109,6 +1111,60 @@ namespace luil::macos {
             pump();
         }
 
+        // view가 받은 Command·Control 조합이다. tree에 보냈거나 여기서 썼으면 참이다.
+        //  - 앱의 단축키는 input thread의 `interaction_policy::on_key`가 가리므로 지금 답할 수 없다. 키에 표를 달아 보내고, 아무도
+        //    갖지 않았다는 답이 오면 그때 시스템에 되넘긴다 (`on_key_report`). 그래서 같은 조합이면 앱의 것이 메뉴보다 앞선다.
+        //  - 키 잡기 칸과 선 메뉴 막대는 모든 키를 갖는다. 표를 달지 않는다.
+        [[nodiscard]] bool key_equivalent(native_surface& surface, NSEvent* const event)
+        {
+            if (host_ == nullptr)
+                return false;
+            const key_input input { key_input_of(event) };
+            const interaction_snapshot interaction { host_->acquire_interaction() };
+            const bool key_capture { interaction.key_capture || interaction.menu_keys };
+            if (named_key(input) == key_code::escape && composition_.has_value() == false && dismiss_popups(popup_dismiss_reason::escape_key))
+            {
+                pump();
+                return true;
+            }
+            commit_composition();
+            std::optional<key_pressed_event> key { key_event_for(input, key_capture) };
+            // 이름이 없는 키는 tree가 받지 못한다. 곧바로 시스템의 것이다.
+            if (key.has_value() == false)
+                return false;
+            if (key_capture == false)
+            {
+                key->report_ticket = ++last_key_ticket_;
+                held_keys_.emplace(key->report_ticket, event);
+            }
+            post_events(surface, { raw_input_event { std::move(*key) } });
+            pump();
+            return true;
+        }
+
+        // input thread가 표를 단 키를 처리했다. 아무도 갖지 않은 조합은 AppKit의 길(메뉴의 키 등가물, 시스템 단축키)에 다시 태운다.
+        void on_key_report(const std::uint64_t ticket, const bool handled)
+        {
+            const auto found { held_keys_.find(ticket) };
+            if (found == held_keys_.end())
+                return;
+            NSEvent* const event { found->second };
+            // 답은 보낸 차례로 온다. 앞선 표에 답이 없으면 입력 inbox가 버린 키다.
+            held_keys_.erase(held_keys_.begin(), std::next(found));
+            // 답을 기다리는 사이 다른 창으로 옮겼으면 버린다. 그 창의 키가 아니다.
+            if (handled || stopped_ || event.window != [NSApp keyWindow])
+                return;
+            replayed_key_ = event;
+            [NSApp sendEvent:event];
+            replayed_key_ = nil;
+        }
+
+        // 지금 되넘기는 중인 키인가. view는 그 키를 다시 받지 않는다.
+        [[nodiscard]] bool replaying(NSEvent* const event) const noexcept
+        {
+            return replayed_key_ != nil && replayed_key_ == event;
+        }
+
         // 입력기를 거치지 않는 키 하나다. 글자를 내는 키는 `characters`를 글자로, 나머지는 앱의 키로 보낸다.
         void type_key(native_surface& surface, const key_input& input, const std::u8string& characters)
         {
@@ -1473,7 +1529,8 @@ namespace luil::macos {
         // 메뉴의 편집 명령이다 (오려 두기·복사하기·붙여넣기·전체 선택). Command 단축키와 같은 키로, 키 창에 보낸다.
         void menu_edit(const key_code key, const bool shift)
         {
-            if (host_ == nullptr)
+            // 되넘긴 조합이 편집 메뉴로 온 것이면 tree는 이미 그 키를 갖지 않았다. 같은 키를 두 번 보내지 않는다.
+            if (host_ == nullptr || replayed_key_ != nil)
                 return;
             native_surface& surface { key_surface() };
             key_pressed_event event { key, false, shift, false, false, now() };
@@ -1684,6 +1741,16 @@ namespace luil::macos {
             host_config.wake.app_ui_command = [signal] { static_cast<void>(signal()); };
             host_config.wake.clipboard = [signal] { static_cast<void>(signal()); };
             host_config.wake.capture = [signal] { static_cast<void>(signal()); };
+            // 표를 단 키의 답은 메인 thread로 넘긴다 (`on_key_report`). 올린 차례대로 돈다.
+            host_config.wake.key_report = [wake](const std::uint64_t ticket, const bool handled) {
+                const std::shared_ptr<wake_state> held { wake };
+                CFRunLoopRef const loop { CFRunLoopGetMain() };
+                CFRunLoopPerformBlock(loop, kCFRunLoopCommonModes, ^{
+                  if (held->target != nullptr)
+                      held->target->on_key_report(ticket, handled);
+                });
+                CFRunLoopWakeUp(loop);
+            };
             host_config.interaction.double_click_time = std::chrono::milliseconds { static_cast<int>(std::lround([NSEvent doubleClickInterval] * 1000.0)) };
             host_config.interaction.touch = config_.touch;
             // 햅틱은 Force Touch 트랙패드의 되울림이다. 장치가 없거나 꺼졌으면 조용하다. 아무 thread에서 오므로 메인으로 넘긴다.
@@ -4381,6 +4448,10 @@ namespace luil::macos {
         bool key_handled_ { false };
         // 암호 칸의 글자와 보안 입력이다.
         secret_keyboard secret_keyboard_ {};
+        // 답을 기다리는 Command·Control 조합과 되넘기는 중인 키다 (`key_equivalent`).
+        std::map<std::uint64_t, NSEvent*> held_keys_ {};
+        std::uint64_t last_key_ticket_ { 0 };
+        NSEvent* replayed_key_ { nil };
         // 주 창 배치다. 마지막으로 옮긴 요청의 revision, 마지막 보통 상태의 사각형, 전체 화면에 들기 전의 확대 여부다.
         std::uint64_t applied_placement_revision_ { 0 };
         std::optional<window_placement> normal_placement_ {};
@@ -4751,19 +4822,20 @@ static luil::pointer_button luil_other_mouse_button(NSEvent* event) noexcept
 
 - (void)keyDown:(NSEvent*)event
 {
-    if (self.owner != nullptr && self.surface != nullptr)
+    // 되넘긴 조합을 아무도 갖지 않아 돌아온 것이다. tree는 이미 보았다.
+    if (self.owner != nullptr && self.surface != nullptr && self.owner->replaying(event) == false)
         self.owner->key_down(*self.surface, event, self);
 }
 
-// Command·Control 조합은 메뉴보다 먼저 view가 받는다. 메뉴의 단축키는 창이 이보다 먼저 가져갔다 (`luil_perform_menu_key`).
+// Command·Control 조합은 메뉴보다 먼저 view가 받아 tree에 보낸다. 메뉴의 단축키는 창이 이보다 먼저 가져갔다 (`luil_perform_menu_key`).
+// tree와 앱이 갖지 않은 조합은 답이 온 뒤 시스템에 되넘긴다 (`application::key_equivalent`).
 - (BOOL)performKeyEquivalent:(NSEvent*)event
 {
-    if (self.owner == nullptr || self.surface == nullptr || [self.window firstResponder] != self)
+    if (self.owner == nullptr || self.surface == nullptr || [self.window firstResponder] != self || self.owner->replaying(event))
         return NO;
     if (([event modifierFlags] & (NSEventModifierFlagCommand | NSEventModifierFlagControl)) == 0)
         return NO;
-    self.owner->key_down(*self.surface, event, self);
-    return YES;
+    return self.owner->key_equivalent(*self.surface, event) ? YES : NO;
 }
 
 - (void)doCommandBySelector:(SEL)selector
