@@ -28,7 +28,8 @@ namespace luil {
         std::function<input_action(bool open)> set_open {};
     };
 
-    // 닫힌 칸의 높이다 (논리 픽셀).
+    // 닫힌 칸의 데스크톱 기본 높이다 (논리 픽셀). 칸은 받은 자리를 그대로 쓰므로, 스타일을 따르는 앱은
+    // `scaled_control_height(metrics.controls.control_height)`로 자리를 준다.
     inline constexpr float dropdown_height { 28.0f };
 
     // 드롭다운(select)의 닫힌 칸이다.

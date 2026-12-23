@@ -16,7 +16,7 @@
 
 - 내장 기본 색 테마와 모양 세트는 `assets/style.json`, 기본 강조색은 `LUIL_DEFAULT_ACCENT_ID`다. 프리셋은 앱이 고를 때만 화면에 닿는다.
 - 스타일 JSON에서 `dark`·`light`·`tones`·`metrics`의 기본 키 밖에 있는 것은 선택이다. 빠진 키와 채우지 않은 필드가 무엇으로 물러서는지는 [팔레트 역할과 tone](#팔레트-역할과-tone)과 [컨트롤 크기](#컨트롤-크기)의 표가 정한다.
-- 컨트롤 크기의 기본값은 같은 뜻의 공개 상수와 같다. 배율 1과 기본 스타일에서는 상수로 잡은 자리와 스타일로 잡은 자리가 한 픽셀도 다르지 않다.
+- 컨트롤 크기의 기본값은 플랫폼마다 다르다([플랫폼의 기본](#플랫폼의-기본)). 데스크톱의 기본은 같은 뜻의 공개 상수와 같아, 글자 배율 1과 기본 스타일에서는 상수로 잡은 자리와 스타일로 잡은 자리가 한 픽셀도 다르지 않다. iOS와 Android의 기본은 손가락에 맞는 크기다.
 - 고대비는 색 테마와 강조색을 모두 무시하고 시스템 색으로 합성한다. 모양 세트는 고대비에서도 그대로 쓴다.
 
 ## 형
@@ -271,17 +271,17 @@ appearance.accent_id = u8"brand";
 
 ## 컨트롤 크기
 
-`ui_metrics::controls`(`ui_control_sizes`, JSON `metrics.controls`)가 컨트롤의 크기를 담는다. 값은 논리 픽셀이고 키는 모두 선택이다.
+`ui_metrics::controls`(`ui_control_sizes`, JSON `metrics.controls`)가 컨트롤의 크기를 담는다. 값은 논리 픽셀이고 키는 모두 선택이다. JSON에서 빠진 키는 컴파일하는 플랫폼의 내장 기본으로 물러선다. `assets/style.json`에는 `controls`를 적지 않는다. 적으면 그 값이 모든 플랫폼의 것이 된다.
 
-| 필드 | JSON 키 | 기본 | 쓰는 자리 |
+| 필드 | JSON 키 | 데스크톱 기본 | 쓰는 자리 |
 | --- | --- | --- | --- |
-| `control_height` | `controlHeight` | 28 | 글자 단추, dropdown, 분리 단추, 메뉴 막대, 색 고르기와 명령표의 입력 칸 |
+| `control_height` | `controlHeight` | 28 | 글자 단추, 분리 단추, 메뉴 막대, 색 고르기와 명령표의 입력 칸. dropdown과 색·날짜 칸은 높이를 스스로 정하지 않으므로 앱이 이 값으로 자리를 준다 |
 | `choice_height` | `choiceHeight` | 26 | 선택 묶음의 칸 |
 | `row_height` | `rowHeight` | 24 | 체크·라디오 줄, breadcrumb, 목록 머리 |
 | `header_height` | `headerHeight` | 28 | 묶음 머리, 표 머리 |
 | `menu_item_height` | `menuItemHeight` | 26 | 메뉴 항목 |
 | `slider_row_height` | `sliderRowHeight` | 20 | 슬라이더 줄 |
-| `check_size` | `checkSize` | 14 | 체크 상자, 라디오 고리 |
+| `check_size` | `checkSize` | 14 | 체크 상자, 라디오 고리. `check_config::box_size`가 앞선다 |
 | `switch_width`, `switch_height` | `switchWidth`, `switchHeight` | 30, 16 | 스위치 |
 | `knob_size` | `knobSize` | 12 | 슬라이더 손잡이 |
 | `input_clear_size` | `inputClearSize` | 18 | 입력 칸의 지우기 단추 |
@@ -298,7 +298,9 @@ appearance.accent_id = u8"brand";
 - **요소는 문맥에서 읽는다.** 배치와 측정은 `style_metrics()`, 그리기는 `draw_context::metrics`다. 한 tree가 한 스타일이므로 둘이 같다.
 - **높이는 글자 배율을 따른다.** `scaled_control_height(height)`는 메뉴 행과 같은 식(시스템 글자 배율이 1보다 크면 그만큼 곱한다)이다. 이름이 `_height`인 것 가운데 글이 서는 줄에만 쓴다. 체크·스위치·손잡이처럼 그림인 것은 배율을 따르지 않고 줄의 가운데 선다.
 - **tree 밖의 높이 함수는 치수를 받는다.** `check_element::height_for`처럼 문맥 없이 높이를 답하는 정적 함수와 `menu_row_height`에는 `const ui_metrics&`를 받는 오버로드가 있다. 앱이 stack의 길이를 정할 때 배치와 같은 스타일의 치수를 준다. 치수를 받지 않는 오버로드는 내장 스타일(`LUIL_STYLE`로 바꾼 값 포함)로 답한다. 그 값은 상수식이 아니므로 `slider_element::height_for`를 비롯해 표의 크기를 읽는 높이 함수는 `constexpr`이 아니다. 표에 없는 요소(배지, 진행 막대, 별점)의 높이 함수는 상수식이다.
-- **공개 상수는 기본값이다.** `check_row_height`나 `text_button_height`로 자리를 잡는 앱은 기본 스타일에서 그대로 맞는다. 크기가 다른 모양 세트를 쓰는 앱은 높이 함수로 자리를 잡는다. 요소는 표시 부분이 받은 자리보다 크면 자리에 맞춰 줄여 그린다. 상수로 잡은 자리에서도 이웃을 덮지 않는다.
+- **배치에서 정한 크기로 그린다.** 요소는 표시 부분의 크기를 배치 때 한 번 정해 두고 그리기와 끌기가 그것을 쓴다. 그린 손잡이와 끄는 손잡이가 갈리지 않는다.
+- **공개 상수는 데스크톱의 기본값이다.** `check_row_height`나 `text_button_height`로 자리를 잡은 앱은 데스크톱의 기본 스타일에서 그대로 맞는다. 크기가 다른 스타일을 쓰거나 모바일에서도 도는 앱은 높이 함수로 자리를 잡는다.
+- **모자란 자리에는 맞춰 줄인다.** 높이를 스스로 정하는 요소(체크, 선택 묶음, 묶음 머리, 목록 머리, 강조색 견본)와 표시 부분은 받은 자리가 스타일의 크기보다 작으면 자리만큼 줄어든다. 그래서 상수로 잡은 자리에서도 이웃을 덮지 않는다. 상수보다 작게는 줄이지 않는다. 자리를 정하지 않은 조립에서 컨트롤이 사라지지 않게 하고, 데스크톱의 기본 배치가 자리의 크기에 흔들리지 않게 하기 위해서다.
 - 메뉴의 스크롤 한 칸처럼 입력이 높이를 쓰는 자리는 그 tree의 스타일을 읽는다.
 
 ### 최소 누름 자리
@@ -313,13 +315,25 @@ appearance.accent_id = u8"brand";
 
 `min_hit_size`가 비면 플랫폼의 기본이다. iOS는 44, Android는 48, 나머지는 0(넓히지 않음)이다. 프리셋마다 플랫폼 값을 되풀이해 적지 않고도 모든 모양 세트에서 터치 자리가 선다. 0을 적으면 어느 플랫폼에서나 넓히지 않는다.
 
-### 플랫폼의 모양
+### 플랫폼의 기본
 
-그림의 기본 크기는 모든 플랫폼에서 같다. 플랫폼마다 기본 높이를 다르게 두면 상수로 자리를 잡은 앱의 화면이 라이브러리를 바꾸는 것만으로 달라진다. 대신 높이와 표시 부분이 터치에 맞는 모양 세트 `touch`를 싣고, `recommended_shape_id()`가 모바일에서 `touch`, 데스크톱에서 `default`를 답한다.
+`ui_metrics::controls`의 내장 기본은 `default_control_sizes(platform)`이다. 플랫폼은 `control_platform`이고, 인자를 주지 않으면 컴파일하는 플랫폼(`current_control_platform()`)이다. 플랫폼을 인자로 받으므로 어느 플랫폼의 값이든 한 플랫폼의 시험에서 확인한다.
+
+| 플랫폼 | 높이 | 표시 부분 |
+| --- | --- | --- |
+| 데스크톱 | 표의 기본 | 표의 기본 |
+| iOS | 높이 여섯이 모두 44 | 체크 22, 스위치 48×28, 손잡이 22, 지우기·스핀 32, 탭 닫기 28, 펼침 28, 견본 40 |
+| Android | 높이 여섯이 모두 48 | iOS와 같다 |
+
+- 터치에 맞는 값은 `touch_control_sizes(minimum_height)` 한 곳에만 있다. 앱이나 모양 세트가 데스크톱에서 터치 크기를 쓸 때도 이 함수의 값을 쓴다.
+- 모바일에서 데스크톱 크기를 쓰는 길은 하나다. 스타일의 `metrics.controls`에 `desktop_control_sizes()`를 넣는다. 그림만 작아지고 [최소 누름 자리](#최소-누름-자리)는 플랫폼의 기본을 지킨다. 그것까지 끄려면 `min_hit_size`에 0을 준다.
 
 ```cpp
-frame.style = luil::style_preset(settings.color_id, luil::recommended_shape_id());
+auto style { std::make_shared<luil::ui_style>(luil::default_ui_style()) };
+style->metrics.controls = luil::desktop_control_sizes();
 ```
+
+상수로 자리를 잡은 화면은 모바일에서도 겹치지 않지만 컨트롤이 그 자리만큼 작게 선다. 높이 함수로 옮기면 플랫폼의 크기를 받는다.
 
 ## 스타일이 닿는 길
 

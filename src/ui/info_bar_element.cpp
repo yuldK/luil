@@ -1,9 +1,11 @@
 #include "luil/ui/info_bar_element.h"
 
 #include "luil/generated/codicons.h"
+#include "luil/theme/ui_style.h"
 #include "luil/ui/button_element.h"
 #include "luil/ui/dialog_elements.h"
 #include "luil/ui/draw_primitives.h"
+#include "luil/ui/font_scale.h"
 #include "ui/default_text.h"
 #include "ui/severity_paint.h"
 
@@ -117,7 +119,7 @@ namespace luil {
 
             bar_plan plan {};
             plan.close_size = control > 0.0f ? control : info_bar_close_size;
-            plan.action_height = control > 0.0f ? control : text_button_height;
+            plan.action_height = control > 0.0f ? control : scaled_control_height(metrics.controls.control_height);
             plan.line_height = text_block_line_height(message_style(metrics, 0));
 
             // 맨 오른쪽 부품은 오른쪽 가장자리에서 part_gap을 띄우고, 부품이 없으면 글이 horizontal_padding을 비운다.
@@ -149,6 +151,9 @@ namespace luil {
                 padding_floor = compact_padding_floor;
             }
             minimum_height = std::max(minimum_height, control);
+            // 스타일이 단추를 키웠으면 옆에 선 단추가 막대 안에 들 만큼 막대도 높아진다.
+            if (control <= 0.0f && has_action(config) && plan.action_below == false)
+                minimum_height = std::max(minimum_height, plan.action_height + 2.0f * compact_padding_floor);
             plan.top_padding = std::max(padding_floor, (minimum_height - plan.line_height) / 2.0f);
 
             if (inline_text)

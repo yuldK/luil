@@ -33,6 +33,12 @@ namespace luil {
         return std::lerp((*sizes)[index], (*sizes)[index + 1], fraction) * display_scale;
     }
 
+    float scaled_control_height(const float height) noexcept
+    {
+        // 12는 `window_metrics::text_scale`이 재는 대표 크기다.
+        return height * std::max(1.0f, scaled_font_size(12.0f) / 12.0f);
+    }
+
     float text_line_height(const float logical_size, const float padding) noexcept
     {
         return scaled_font_size(logical_size) + padding;

@@ -95,7 +95,7 @@ popups.push_back(luil::make_menu_popup(std::move(menu), std::move(popup)));
 
 **자리와 그리기.**
 
-- 폭과 높이는 슬롯이다. `preferred_size`는 본체 내용(`text_button`과 같은 식)에 `arrow_width`를 더하고 높이는 `text_button_height`다. 치수는 논리 픽셀이고 그릴 때 배율을 곱한다. 좁으면 본체 글을 말줄임하고 화살표 폭은 줄이지 않는다.
+- 폭과 높이는 슬롯이다. `preferred_size`는 본체 내용(`text_button`과 같은 식)에 `arrow_width`를 더하고 높이는 스타일의 `control_height`(데스크톱 28)다. 치수는 논리 픽셀이고 그릴 때 배율을 곱한다. 좁으면 본체 글을 말줄임하고 화살표 폭은 줄이지 않는다.
 - 상자는 `control_corner_radius`의 둥근 사각형 하나다. 두 절반은 그 모양으로 자른 사각형이라 바깥 모서리만 둥글고 안쪽 가장자리는 곧다. 구분선은 화살표 왼쪽 가장자리의 1 논리 픽셀 세로선이다. 화살표 자리 안에 있어 눌리지 않는 틈이 없다.
 - 채움 종류는 `text_button_fill_for(look, enabled)`가 정한다. 그 종류를 색으로 옮기는 판정은 `dialog_elements.cpp`의 draw에서 `text_button_background(fill, state, palette)`로 꺼내 두 곳이 쓴다. 글 색(`text_button_label_color`)과 아이콘·글을 한 덩어리로 놓는 그림(`draw_text_button_label`)도 같은 이유로 함께 꺼냈다. 셋은 비공개 헤더 `src/ui/text_button_paint.h`에 선언하고 동작은 그대로다(기존 raster test가 지킨다). 두 절반이 hover·눌림을 따로 가지고, `look.fill`·`label_color`는 둘에 같이 걸린다.
 - 채움 종류는 상자 하나에 하나다. Enter의 대상인 본체가 꺼졌으면(`invoke_enabled`가 거짓) `default_button`이어도 어느 절반도 강조색으로 채우지 않는다. 본체가 없으면 `default_button`은 읽지 않는다.

@@ -1,6 +1,7 @@
 #include "luil/ui/virtual_list_element.h"
 
 #include "luil/text/case_fold.h"
+#include "luil/theme/ui_style.h"
 #include "luil/ui/draw_primitives.h"
 #include "luil/ui/text_block.h"
 #include "ui/tree_expander.h"
@@ -130,10 +131,10 @@ namespace luil {
                 add_child(std::move(content));
             }
 
-            // 계층의 자리다. `indent`는 내용과 글이 밀리는 거리(깊이 × 들여쓰기 + 삼각형 폭, 논리 픽셀)다.
-            void set_tree(const float indent, const int depth, const list_expansion expansion, std::unique_ptr<ui_element> expander)
+            // 계층의 자리다. `gutter`가 참이면 내용과 글이 깊이 × 들여쓰기 + 삼각형 폭만큼 밀린다.
+            void set_tree(const bool gutter, const int depth, const list_expansion expansion, std::unique_ptr<ui_element> expander)
             {
-                indent_ = indent;
+                gutter_ = gutter;
                 depth_ = depth;
                 expansion_ = expansion;
                 if (expander == nullptr)
@@ -151,6 +152,8 @@ namespace luil {
             {
                 set_bounds(context.slot);
                 const float scale { context.scale > 0.0f ? context.scale : 1.0f };
+                const float expander_width { context.measure().style_metrics().controls.expander_width };
+                indent_ = gutter_ ? static_cast<float>(depth_) * list_indent_step + expander_width : 0.0f;
                 const float indent { indent_ * scale };
                 if (content_ != nullptr)
                     content_->arrange(context.for_child({ context.slot.x + indent, context.slot.y, std::max(0.0f, context.slot.width - indent), context.slot.height }));
@@ -158,7 +161,7 @@ namespace luil {
                     return;
                 // 삼각형은 `list_element`의 행과 같은 자리다 (왼쪽 여백 + 깊이 × 들여쓰기).
                 const float expander_x { context.slot.x + (8.0f + static_cast<float>(depth_) * list_indent_step) * scale };
-                expander_->arrange(context.for_child({ expander_x, context.slot.y, list_expander_width * scale, context.slot.height }));
+                expander_->arrange(context.for_child({ expander_x, context.slot.y, expander_width * scale, context.slot.height }));
             }
 
             void draw(draw_context& context, const interaction_snapshot& interaction) const override
@@ -280,6 +283,8 @@ namespace luil {
             // 앱이 지은 내용과 삼각형이다 (없으면 nullptr).
             ui_element* content_ { nullptr };
             ui_element* expander_ { nullptr };
+            bool gutter_ { false };
+            // 배치가 정한, 내용과 글이 밀리는 거리다 (논리 픽셀).
             float indent_ { 0.0f };
             int depth_ { 0 };
             list_expansion expansion_ { list_expansion::none };
@@ -1140,10 +1145,10 @@ namespace luil {
             if (with_content && item.expansion != list_expansion::none)
                 expander = std::make_unique<tree_expander_element>(
                     virtual_list_expander_id(config_.owner, item.key), item.key, item.expansion == list_expansion::expanded, config_.set_expanded, id());
-            row->set_tree(static_cast<float>(item.depth) * list_indent_step + list_expander_width, item.depth, item.expansion, std::move(expander));
+            row->set_tree(true, item.depth, item.expansion, std::move(expander));
         }
         else
-            row->set_tree(0.0f, item.depth, item.expansion, nullptr);
+            row->set_tree(false, item.depth, item.expansion, nullptr);
         return row;
     }
 

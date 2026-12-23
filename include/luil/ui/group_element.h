@@ -33,7 +33,7 @@ namespace luil {
         float content_height { 0.0f };
     };
 
-    // 제목 줄의 높이다 (논리 픽셀).
+    // 제목 줄의 데스크톱 기본 높이다 (논리 픽셀). 실제 높이는 스타일이 정한다 (`ui_control_sizes::header_height`).
     inline constexpr float group_header_height { 28.0f };
 
     // 제목 있는 접이식 섹션이다.
@@ -47,7 +47,9 @@ namespace luil {
 
         // 지금 상태의 전체 높이다 (논리 픽셀).
         // 담는 쪽이 배치(stack의 길이)에 같은 값을 쓴다.
+        //  - `metrics`는 배치에 쓸 스타일의 치수다. 주지 않으면 내장 스타일의 것이다.
         [[nodiscard]] static float height_for(const group_config& config) noexcept;
+        [[nodiscard]] static float height_for(const group_config& config, const ui_metrics& metrics) noexcept;
 
         void arrange(const arrange_context& context) override;
         void draw(draw_context& context, const interaction_snapshot& interaction) const override;

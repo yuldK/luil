@@ -70,7 +70,8 @@ namespace luil {
         float segment_padding { -1.0f };
     };
 
-    // 라디오 행 하나의 높이, 선택 묶음 전체(트랙)의 높이다 (논리 픽셀).
+    // 라디오 행 하나와 선택 묶음 전체(트랙)의 데스크톱 기본 높이다 (논리 픽셀). 실제 높이와 고리의 지름은 스타일이
+    // 정한다 (`ui_control_sizes`).
     inline constexpr float choice_radio_row_height { 24.0f };
     inline constexpr float choice_toggle_height { 26.0f };
     // 선택 묶음을 여러 줄 쌓을 때 줄 사이에 두는 간격이다 (논리 픽셀).
@@ -93,7 +94,9 @@ namespace luil {
 
         // 지금 설정의 전체 높이다 (논리 픽셀).
         // 담는 쪽이 배치(stack의 길이)에 같은 값을 쓴다.
+        //  - `metrics`는 배치에 쓸 스타일의 치수다. 주지 않으면 내장 스타일의 것이다.
         [[nodiscard]] static float height_for(const choice_group_config& config) noexcept;
+        [[nodiscard]] static float height_for(const choice_group_config& config, const ui_metrics& metrics) noexcept;
 
         void arrange(const arrange_context& context) override;
         void draw(draw_context& context, const interaction_snapshot& interaction) const override;

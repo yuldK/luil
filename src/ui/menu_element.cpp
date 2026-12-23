@@ -1,6 +1,7 @@
 #include "luil/ui/menu_element.h"
 
 #include "luil/generated/codicons.h"
+#include "luil/theme/ui_style.h"
 #include "luil/theme/ui_theme.h"
 #include "luil/ui/draw_primitives.h"
 #include "luil/ui/font_scale.h"
@@ -63,6 +64,7 @@ namespace luil {
             void arrange(const arrange_context& context) override
             {
                 set_bounds(context.slot);
+                row_height_ = menu_row_height(context.measure().style_metrics());
             }
 
             void draw(draw_context& context, const interaction_snapshot& interaction) const override
@@ -86,7 +88,7 @@ namespace luil {
 
                 const float inset { 8.0f * scale };
                 // 글·표식·단축키는 위 줄(`menu_row_height`)에 서고, 설명 줄은 그 아래에 선다.
-                const rect_f line { box.x, box.y, box.width, item_.description.empty() || item_.kind == menu_item_kind::header ? box.height : menu_row_height() * scale };
+                const rect_f line { box.x, box.y, box.width, item_.description.empty() || item_.kind == menu_item_kind::header ? box.height : row_height_ * scale };
                 float text_left { box.x + inset };
                 const SkFont glyph_font { sk_ref_sp(context.codicon_typeface), 13.0f * scale };
                 const SkPaint glyph { solid_paint(ink(enabled() ? context.palette.secondary_foreground : context.palette.disabled_foreground)) };
@@ -225,6 +227,8 @@ namespace luil {
             // 담은 메뉴의 설정 안 factory다. 메뉴가 항목을 소유하므로 항목보다 오래 산다 (클릭 액션이 같은 것을 쥔다).
             const menu_message_factory* open_submenu_ { nullptr };
             const menu_config* menu_ { nullptr };
+            // 배치가 정한 글 줄의 높이다 (논리 픽셀). 설명 줄이 있는 항목에서 글과 설명을 가른다.
+            float row_height_ { menu_item_height };
         };
     }
 
@@ -264,21 +268,35 @@ namespace luil {
 
     float menu_row_height() noexcept
     {
-        // 12는 `window_metrics::text_scale`이 재는 대표 크기다.
-        return menu_item_height * std::max(1.0f, scaled_font_size(12.0f) / 12.0f);
+        return menu_row_height(default_ui_style().metrics);
+    }
+
+    float menu_row_height(const ui_metrics& metrics) noexcept
+    {
+        return scaled_control_height(metrics.controls.menu_item_height);
     }
 
     float menu_item_height_for(const menu_item_config& item) noexcept
     {
-        const float row { menu_row_height() };
+        return menu_item_height_for(item, default_ui_style().metrics);
+    }
+
+    float menu_item_height_for(const menu_item_config& item, const ui_metrics& metrics) noexcept
+    {
+        const float row { menu_row_height(metrics) };
         if (item.description.empty() || item.kind == menu_item_kind::header)
             return row;
-        return row + menu_description_height * (row / menu_item_height);
+        return row + scaled_control_height(menu_description_height);
     }
 
     float menu_element::height_for(const menu_config& config) noexcept
     {
-        const float content { content_height_for(config) };
+        return height_for(config, default_ui_style().metrics);
+    }
+
+    float menu_element::height_for(const menu_config& config, const ui_metrics& metrics) noexcept
+    {
+        const float content { content_height_for(config, metrics) };
         // 상한이 있으면 그 안에 선다. 넘치는 몫은 메뉴 안쪽이 흐른다.
         if (std::isfinite(config.maximum_height) && config.maximum_height > 0.0f)
             return std::min(content, config.maximum_height);
@@ -287,13 +305,23 @@ namespace luil {
 
     float menu_element::maximum_scroll_for(const menu_config& config) noexcept
     {
-        return std::max(0.0f, content_height_for(config) - height_for(config));
+        return maximum_scroll_for(config, default_ui_style().metrics);
+    }
+
+    float menu_element::maximum_scroll_for(const menu_config& config, const ui_metrics& metrics) noexcept
+    {
+        return std::max(0.0f, content_height_for(config, metrics) - height_for(config, metrics));
     }
 
     std::optional<float> menu_element::item_top(const menu_config& config, const std::u8string_view key) noexcept
     {
+        return item_top(config, key, default_ui_style().metrics);
+    }
+
+    std::optional<float> menu_element::item_top(const menu_config& config, const std::u8string_view key, const ui_metrics& metrics) noexcept
+    {
         // `arrange`와 같은 차례로 센다. 흘린 양은 `arrange`처럼 다듬는다.
-        const float offset { std::isfinite(config.scroll_offset) ? std::clamp(config.scroll_offset, 0.0f, maximum_scroll_for(config)) : 0.0f };
+        const float offset { std::isfinite(config.scroll_offset) ? std::clamp(config.scroll_offset, 0.0f, maximum_scroll_for(config, metrics)) : 0.0f };
         float y { menu_padding };
         for (const menu_item_config& item : config.items)
         {
@@ -301,19 +329,24 @@ namespace luil {
                 y += menu_separator_height;
             if (item.key == key)
                 return y - offset;
-            y += menu_item_height_for(item);
+            y += menu_item_height_for(item, metrics);
         }
         return std::nullopt;
     }
 
     float menu_element::content_height_for(const menu_config& config) noexcept
     {
+        return content_height_for(config, default_ui_style().metrics);
+    }
+
+    float menu_element::content_height_for(const menu_config& config, const ui_metrics& metrics) noexcept
+    {
         float height { 2.0f * menu_padding };
         for (const menu_item_config& item : config.items)
         {
             if (item.separator_above)
                 height += menu_separator_height;
-            height += menu_item_height_for(item);
+            height += menu_item_height_for(item, metrics);
         }
         return height;
     }
@@ -352,10 +385,12 @@ namespace luil {
         set_bounds(context.slot);
         const float scale { context.scale > 0.0f ? context.scale : 1.0f };
         const float padding { menu_padding * scale };
+        const measure_context measure { context.measure() };
+        const ui_metrics& metrics { measure.style_metrics() };
         // 넘치는 몫만 흘린다. 창은 실제로 받은 높이라 popup 크기와 상한이 어긋나도 항목이 그 안에서 흐른다.
         //  - 둘레 여백도 항목과 함께 흐른다. 맨 위·맨 아래에 서면 여백이 그대로 보인다.
         scale_ = scale;
-        content_height_ = content_height_for(config_);
+        content_height_ = content_height_for(config_, metrics);
         //  - 물리 픽셀로 견주고 한 픽셀이 안 되는 차이는 넘침으로 보지 않는다. 받은 높이를 배율로 나눠 논리로 되돌리면
         //    float 오차로 내용 높이보다 한 끗 작아져(배율 1.2의 높이 60 등), 꼭 맞는 메뉴에 막대가 서고 자르기가 켜진다.
         const float overflow { content_height_ * scale - context.slot.height };
@@ -377,7 +412,7 @@ namespace luil {
         {
             if (config_.items[index].separator_above)
                 y += menu_separator_height * scale;
-            const float row { menu_item_height_for(config_.items[index]) * scale };
+            const float row { menu_item_height_for(config_.items[index], metrics) * scale };
             children()[index]->arrange(context.for_child({ context.slot.x + padding, y, context.slot.width - 2.0f * padding, row }));
             y += row;
         }

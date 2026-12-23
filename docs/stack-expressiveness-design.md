@@ -17,7 +17,7 @@ Config의 길이, 간격, padding, scroll offset은 논리 픽셀이다. `arrang
 | element | 답 |
 | --- | --- |
 | `label_element` | 글 한 줄 폭(올림) + 양옆 `padding`, `height_for` |
-| `text_button_element` | 아이콘 + 글 + 양옆 `text_button_padding`(12), 최소 `text_button_minimum_width`(64), 높이 `text_button_height`(28). link는 여백·최소 폭이 없다 |
+| `text_button_element` | 아이콘 + 글 + 양옆 `text_button_padding`(12), 최소 `text_button_minimum_width`(64), 높이는 스타일의 `control_height`(데스크톱 28, 글자 배율을 따른다). link는 여백·최소 폭이 없다 |
 | `check_element` | 안쪽 여백 + 표시 부분 + 간격 + 라벨 + 안쪽 여백, `height_for` |
 | `glyph_element` | 글리프 크기의 정사각형 |
 | `stack_element`·`grid_element`·`layer_element` | 자식의 원하는 크기를 쌓거나 겹친 크기 |

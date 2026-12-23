@@ -4,6 +4,7 @@
 #include "ui/reorder_drop.h"
 
 #include "luil/generated/codicons.h"
+#include "luil/theme/ui_style.h"
 #include "luil/ui/draw_primitives.h"
 #include "luil/ui/stack_element.h"
 #include "luil/ui/text_block.h"
@@ -233,10 +234,12 @@ namespace luil {
             void arrange(const arrange_context& context) override
             {
                 set_bounds(context.slot);
+                // 잎도 삼각형 자리를 비우므로 삼각형이 없는 행도 폭을 읽는다.
+                expander_width_ = context.measure().style_metrics().controls.expander_width;
                 if (expander_ == nullptr)
                     return;
                 const float scale { context.scale > 0.0f ? context.scale : 1.0f };
-                expander_->arrange(context.for_child({ context.slot.x + expander_offset(scale), context.slot.y, list_expander_width * scale, context.slot.height }));
+                expander_->arrange(context.for_child({ context.slot.x + expander_offset(scale), context.slot.y, expander_width_ * scale, context.slot.height }));
             }
 
             void draw(draw_context& context, const interaction_snapshot& interaction) const override
@@ -348,13 +351,15 @@ namespace luil {
             // 목록이 접힘을 쓰면 **잎도** 삼각형 폭을 비워 글이 줄을 맞춘다.
             [[nodiscard]] float text_offset(const float scale) const noexcept
             {
-                return expander_offset(scale) + (reserve_expander_ ? list_expander_width * scale : 0.0f);
+                return expander_offset(scale) + (reserve_expander_ ? expander_width_ * scale : 0.0f);
             }
 
             list_item item_ {};
             list_row_links links_ {};
             bool selected_ { false };
             bool reserve_expander_ { false };
+            // 배치가 정한 삼각형 칸의 폭이다 (논리 픽셀).
+            float expander_width_ { list_expander_width };
             bool handle_ { false };
             row_fill_shape hover_shape_ { row_fill_shape::selection };
             // 이 행이 속한 목록이다 (끌기 payload의 `container`).

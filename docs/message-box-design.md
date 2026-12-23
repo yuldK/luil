@@ -57,7 +57,7 @@ struct message_box_config
     bool outside_dismisses { true };  // 거짓이면 바깥 누름은 흡수만 한다
     ui_element_id focus_return {};  // 닫힌 뒤 초점이 돌아갈 바깥 자리 (modal_host_config와 같다)
     float width { message_box_default_width };
-    float control_size { 0.0f };  // 단추 높이다. 0이면 `text_button_height`. 터치 앱이 올린다
+    float control_size { 0.0f };  // 단추 높이다. 0이면 스타일의 `control_height`
     std::u8string severity_name {};  // 비면 기본 문구(정보·성공·경고·오류)
 };
 
@@ -167,7 +167,7 @@ root.add(std::move(host));
 
 **9. 여럿일 때와 모두 위험할 때.** reject가 여럿이면 Esc·바깥 누름·첫 초점은 마지막 reject를 따른다(accept의 "마지막"과 같은 규칙이다). reject·accept가 없으면 첫 초점은 destructive가 아닌 첫 단추에 선다. destructive만 있는 상자는 첫 초점도 Enter의 대상도 없고, 단추가 destructive 하나뿐이면 Esc·바깥 누름의 결과도 되지 않는다. 뜨자마자 친 키가 되돌릴 수 없는 일을 하지 않게 하려는 것이라, 키보드 사용자는 Tab을 한 번 쳐서 단추에 선다.
 
-**10. 확인 칸의 줄.** 칸은 글 열의 왼쪽에 서고 `control_size` 줄 안에서 세로 가운데에 선다. `check_element`가 자기 높이(24)를 고정하므로 터치 앱이 44를 주어도 줄만 44가 되고 칸과 누르는 자리는 24다.
+**10. 확인 칸의 줄.** 칸은 글 열의 왼쪽에 서고 `control_size` 줄 안에서 세로 가운데에 선다. 칸의 높이는 스타일의 `row_height`(데스크톱 24)라 `control_size`를 더 크게 주어도 줄만 높아지고 칸은 그대로다.
 
 ## 플랫폼
 

@@ -24,7 +24,8 @@ namespace luil {
     inline constexpr float color_picker_preset_size { 24.0f };
     // 16진 칸의 폭이다. 판이 좁으면 남는 자리까지 줄인다.
     inline constexpr float color_picker_hex_width { 96.0f };
-    // 16진 칸의 높이다. 견본 줄의 세로 가운데에 선다.
+    // 16진 칸의 데스크톱 기본 높이다. 실제 높이는 스타일이 정하고(`ui_control_sizes::control_height`), 칸은 견본 줄의
+    // 세로 가운데에 선다.
     inline constexpr float color_picker_hex_height { 28.0f };
     // 누른 채 이 거리를 넘으면 끌기다 (물리 픽셀, `pointer_drag_target::start_distance`와 같은 단위, 별점과 같다).
     //  - 판·색상 막대·알파 막대 셋 모두다 (docs/color-picker-design.md 결정 5). 터치는 이 픽셀 값 대신 터치 허용치를 쓴다.
@@ -102,7 +103,9 @@ namespace luil {
 
         // 본체의 논리 크기다. 폭은 판의 한 변이고 높이는 부분과 간격의 합이다 (견본 칸은 그 폭에 맞춰 줄을 넘긴다).
         //  - 글 폭을 재지 않는 논리 상수의 합이라 배율과 글자 크기에 매이지 않는다.
+        //  - `metrics`는 배치에 쓸 스타일의 치수다. 주지 않으면 내장 스타일의 것이다.
         [[nodiscard]] static size_f size_for(const color_picker_config& config) noexcept;
+        [[nodiscard]] static size_f size_for(const color_picker_config& config, const ui_metrics& metrics) noexcept;
         // 판의 id다. popup을 열 때 앱이 초점 요청의 대상으로 쓴다 (결정 3).
         [[nodiscard]] static ui_element_id plane_id(std::u8string_view owner);
 

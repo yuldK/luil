@@ -215,7 +215,8 @@ namespace luil {
     // 꼬리 글(`trailing_text`)과 덩어리 사이의 간격이다 (논리 픽셀).
     inline constexpr float text_button_trailing_gap { 12.0f };
     // 글자 버튼이 원하는 크기를 답할 때의 값이다 (논리 픽셀, `text_button_element::preferred_size`).
-    //  - 양옆 안쪽 여백, 상자가 있는 버튼의 최소 폭(짧은 글 "확인"·"취소"도 누를 만한 폭), 높이다.
+    //  - 양옆 안쪽 여백, 상자가 있는 버튼의 최소 폭(짧은 글 "확인"·"취소"도 누를 만한 폭), 데스크톱 기본 높이다.
+    //  - 실제 높이는 스타일이 정한다 (`ui_control_sizes::control_height`).
     inline constexpr float text_button_padding { 12.0f };
     inline constexpr float text_button_minimum_width { 64.0f };
     inline constexpr float text_button_height { 28.0f };
@@ -240,7 +241,7 @@ namespace luil {
         void arrange(const arrange_context& context) override;
         void draw(draw_context& context, const interaction_snapshot& interaction) const override;
         [[nodiscard]] access_info accessibility() const override;
-        // 아이콘과 글 한 덩어리에 양옆 여백을 더한 폭과 `text_button_height`다.
+        // 아이콘과 글 한 덩어리에 양옆 여백을 더한 폭과 스타일의 `control_height`다.
         //  - 상자가 있는 버튼은 `text_button_minimum_width`보다 좁지 않다. link는 상자가 없어 여백도 최소 폭도 없다.
         //  - 글은 스타일의 본문 글자로 잰다 (`measure_context::style_metrics`). 그리기와 같은 글꼴이다.
         [[nodiscard]] std::optional<size_f> preferred_size(const measure_context& context, float available_width) const override;
@@ -335,7 +336,8 @@ namespace luil {
         std::u8string warning_text {};
     };
 
-    // 앞 글리프와 지우기 버튼의 크기, 그리고 글과의 간격이다 (논리 픽셀).
+    // 앞 글리프와 지우기 버튼의 크기, 그리고 글과의 간격이다 (논리 픽셀). 지우기 버튼과 아래 스핀 단추의 값은 데스크톱의
+    // 기본이고, 실제 크기는 스타일이 정한다 (`ui_control_sizes`). 버튼은 칸의 높이를 넘지 않게 줄어든다.
     inline constexpr float text_input_glyph_size { 14.0f };
     inline constexpr float text_input_clear_size { 18.0f };
     inline constexpr float text_input_icon_gap { 5.0f };
@@ -371,8 +373,10 @@ namespace luil {
         //  - `constexpr`이 아닌 이유는 설정이 `std::function`을 담아 상수 평가
         //    안에서 지을 수 없어서다.
         [[nodiscard]] static float leading_width_for(const text_input_config& config) noexcept;
-        //  - 한 인자 판은 단추 몫만이다. 꼬리 글(`trailing_text`)의 폭은 글을 재는 문맥이 있는 두 인자 판이 더한다.
+        //  - 단추의 폭은 `metrics`(배치에 쓸 스타일의 치수)로 센다. 주지 않으면 내장 스타일의 것이다.
+        //  - 꼬리 글(`trailing_text`)의 폭은 글을 재는 문맥이 있는 판이 더한다. 단추의 폭도 그 문맥의 스타일로 센다.
         [[nodiscard]] static float trailing_width_for(const text_input_config& config) noexcept;
+        [[nodiscard]] static float trailing_width_for(const text_input_config& config, const ui_metrics& metrics) noexcept;
         [[nodiscard]] static float trailing_width_for(const text_input_config& config, const measure_context& context);
         // 칸 아래 줄의 높이다 (논리 픽셀). 오류 글이 없고 보이는 경고 글도 없으면 0이다.
         [[nodiscard]] static float error_height_for(const text_input_config& config) noexcept;
@@ -432,6 +436,11 @@ namespace luil {
         std::u8string masked_ {};
         // 지우기 액션이 없으면 nullptr다.
         ui_element* clear_ { nullptr };
+        // 배치가 정한 지우기 단추의 한 변과 스핀 단추의 폭이다 (논리 픽셀).
+        float clear_size_ { text_input_clear_size };
+        float spin_width_ { text_input_spin_width };
+        // 단추들과 글 사이 간격까지 글의 오른쪽에서 떼어 간 폭이다 (논리 픽셀). 그리기·누른 자리·IME 질의가 함께 쓴다.
+        float buttons_width_ { 0.0f };
         // 꼬리 글과 그 앞 간격의 폭이다 (논리 픽셀). arrange가 잰다.
         float trailing_text_width_ { 0.0f };
         // 스핀 단추가 없으면 nullptr다.

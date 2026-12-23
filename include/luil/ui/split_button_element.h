@@ -58,7 +58,7 @@ namespace luil {
         void arrange(const arrange_context& context) override;
         // 두 절반이 한 둥근 상자로 보이게 바탕과 구분선을 그리고, 글과 chevron은 각 절반이 그린다.
         void draw(draw_context& context, const interaction_snapshot& interaction) const override;
-        // 본체 내용(`text_button_element`와 같은 식)에 화살표 폭을 더한 폭과 `text_button_height`다.
+        // 본체 내용(`text_button_element`와 같은 식)에 화살표 폭을 더한 폭과 스타일의 `control_height`다.
         //  - 글은 스타일의 버튼 글자로 잰다 (`measure_context::style_metrics`). 그리기와 같은 글꼴이다.
         [[nodiscard]] std::optional<size_f> preferred_size(const measure_context& context, float available_width) const override;
 

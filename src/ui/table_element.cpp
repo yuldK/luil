@@ -1,8 +1,11 @@
 #include "luil/ui/table_element.h"
 
 #include "luil/generated/codicons.h"
+#include "luil/theme/ui_style.h"
 #include "luil/ui/draw_primitives.h"
+#include "luil/ui/font_scale.h"
 #include "luil/ui/text_block.h"
+#include "ui/control_fit.h"
 #include "ui/reorder_drop.h"
 #include "ui/tree_expander.h"
 
@@ -15,7 +18,6 @@
 #include <algorithm>
 #include <cmath>
 #include <functional>
-#include <unordered_map>
 #include <utility>
 
 namespace luil {
@@ -47,10 +49,10 @@ namespace luil {
         }
 
         [[nodiscard]] table_scrollbars decide_table_scrollbars(
-            const table_scrollbar_inputs& inputs, const std::span<const table_column> columns, const float body_content_height, const float width, const float height, float scale)
+            const table_scrollbar_inputs& inputs, const std::span<const table_column> columns, const float body_content_height, const float width, const float height, float scale, const ui_metrics& metrics)
         {
             scale = scale > 0.0f ? scale : 1.0f;
-            const float header_height { std::min(table_header_height * scale, height) };
+            const float header_height { std::min(scaled_control_height(metrics.controls.header_height) * scale, height) };
             const float rows_height { height - header_height };
             const float vertical_width { std::min(scroll_area_bar_width * scale, width) };
             const float horizontal_full { std::min(scroll_area_bar_width * scale, rows_height) };
@@ -226,8 +228,8 @@ namespace luil {
             }
         };
 
-        // 체크 칸이 차지하는 폭이다 (논리 픽셀). 체크박스는 자기 bounds 안 4 들여서 그린다.
-        constexpr float check_slot_width { check_box_size + 8.0f };
+        // 체크 칸에서 상자 양옆에 두는 여백의 합이다 (논리 픽셀). 체크박스는 자기 bounds 안 4 들여서 그린다.
+        constexpr float check_slot_padding { 8.0f };
 
         // 행 하나의 칸들이다. 가상 목록의 행이 이것을 내용으로 담는다.
         //
@@ -247,6 +249,7 @@ namespace luil {
                 const table_config& config { table.config() };
                 texts_.resize(config.columns.size());
                 leads_.resize(config.columns.size(), 0.0f);
+                lead_parts_.resize(config.columns.size());
                 const ui_element_id body { ui_element_kind::virtual_list, config.owner };
                 // 고정 열이 있으면 흐르는 열의 부품은 레인에 담긴다. 자식 순서는 고정 부품, 레인이라 Tab 순서가 열 순서와 맞는다.
                 const std::size_t split { lane_split(config) };
@@ -266,7 +269,7 @@ namespace luil {
                     // 트리 열의 들여쓰기와 삼각형이다. 잎도 삼각형 자리를 비워 글이 줄을 맞춘다.
                     if (config.tree_column.empty() == false && info.key == config.tree_column)
                     {
-                        leads_[column] += static_cast<float>(item.depth) * list_indent_step + list_expander_width;
+                        lead_parts_[column].tree = true;
                         if (item.expansion != list_expansion::none && table.expand_message() != nullptr)
                             add_part(std::make_unique<tree_expander_element>(ui_element_id { ui_element_kind::table_expander, part_owner(config.owner, item.key) }, item.key,
                                          item.expansion == list_expansion::expanded, table.expand_message(), body),
@@ -277,8 +280,7 @@ namespace luil {
                     if (config.check_column.empty() == false && info.key == config.check_column && config.check_state_of != nullptr && virtual_list_item_is_entry(item))
                     {
                         const check_state state { config.check_state_of(item, index) };
-                        check_lead_[column] = leads_[column];
-                        leads_[column] += check_slot_width;
+                        lead_parts_[column].check = true;
                         // 상자가 없는 행은 칸 자리만 비운다. 글과 지은 칸이 다른 행과 줄을 맞춘다.
                         if (state != check_state::none)
                         {
@@ -332,6 +334,9 @@ namespace luil {
                 set_bounds(context.slot);
                 const float scale { context.scale > 0.0f ? context.scale : 1.0f };
                 const std::vector<table_column_span>& spans { table_->spans() };
+                const measure_context measure { context.measure() };
+                const ui_metrics& metrics { measure.style_metrics() };
+                measure_leads(metrics.controls);
                 // 레인은 경계에서 행의 오른쪽 끝까지다. 고정이 풀렸으면 경계가 행의 왼쪽 끝이라 레인이 행 전체다.
                 if (lane_ != nullptr)
                 {
@@ -350,13 +355,13 @@ namespace luil {
                     {
                     case part_kind::expander:
                         place.part->arrange(context.for_child(
-                            { cell.x + (table_cell_padding + static_cast<float>(depth_) * list_indent_step) * scale, cell.y, list_expander_width * scale, cell.height }));
+                            { cell.x + (table_cell_padding + static_cast<float>(depth_) * list_indent_step) * scale, cell.y, metrics.controls.expander_width * scale, cell.height }));
                         break;
                     case part_kind::check: {
                         // 체크박스는 자기 줄 높이를 정한다. 행 높이와 다르면 가운데에 앉힌다.
-                        const float height { check_element::height_for({}) * scale };
-                        const float left { cell.x + (table_cell_padding - 4.0f + check_lead_.at(place.column)) * scale };
-                        place.part->arrange(context.for_child({ left, cell.y + (cell.height - height) / 2.0f, check_slot_width * scale, height }));
+                        const float height { fitted_extent(check_element::height_for({}, metrics), check_row_height, cell.height / scale) * scale };
+                        const float left { cell.x + (table_cell_padding - 4.0f + lead_parts_[place.column].check_left) * scale };
+                        place.part->arrange(context.for_child({ left, cell.y + (cell.height - height) / 2.0f, (metrics.controls.check_size + check_slot_padding) * scale, height }));
                         break;
                     }
                     case part_kind::cell: {
@@ -464,14 +469,35 @@ namespace luil {
                 }
             }
 
+            // 열 앞의 삼각형과 체크 칸을 스타일의 크기로 잰다. 글과 앱의 칸은 그 뒤에 선다.
+            void measure_leads(const ui_control_sizes& sizes)
+            {
+                for (std::size_t column = 0; column < lead_parts_.size(); ++column)
+                {
+                    lead_part& part { lead_parts_[column] };
+                    float lead { part.tree ? static_cast<float>(depth_) * list_indent_step + sizes.expander_width : 0.0f };
+                    part.check_left = lead;
+                    if (part.check)
+                        lead += sizes.check_size + check_slot_padding;
+                    leads_[column] = lead;
+                }
+            }
+
+            // 열 앞에 무엇이 서는가와, 체크박스가 서는 거리다 (트리 열과 겹치면 삼각형 뒤, 논리 픽셀).
+            struct lead_part
+            {
+                bool tree { false };
+                bool check { false };
+                float check_left { 0.0f };
+            };
+
             const table_element* table_ { nullptr };
             std::u8string key_ {};
             int depth_ { 0 };
             std::vector<std::u8string> texts_ {};
             // 열마다 글과 앱의 칸이 밀리는 거리다 (들여쓰기·삼각형·체크박스, 논리 픽셀).
             std::vector<float> leads_ {};
-            // 체크박스가 서는 거리다 (트리 열과 겹치면 삼각형 뒤).
-            std::unordered_map<std::size_t, float> check_lead_ {};
+            std::vector<lead_part> lead_parts_ {};
             std::vector<part_place> places_ {};
             // 흐르는 열의 부품을 담은 레인이다 (고정 열이 있을 때만 서고, 자식 끝에 있다).
             table_lane_element* lane_ { nullptr };
@@ -1274,7 +1300,9 @@ namespace luil {
     {
         set_bounds(context.slot);
         const float scale { context.scale > 0.0f ? context.scale : 1.0f };
-        const float header_height { std::min(table_header_height * scale, context.slot.height) };
+        const measure_context measure { context.measure() };
+        const ui_metrics& metrics { measure.style_metrics() };
+        const float header_height { std::min(scaled_control_height(metrics.controls.header_height) * scale, context.slot.height) };
         const float rows_height { context.slot.height - header_height };
 
         // 두 막대가 서로의 자리를 줄인다. 세로 막대가 서면 가로 창이 좁아져 열이 넘치고, 가로 막대가 서면 본문 창이
@@ -1287,7 +1315,7 @@ namespace luil {
         const float vertical_width { std::min(scroll_area_bar_width * scale, context.slot.width) };
         const float horizontal_full { std::min(scroll_area_bar_width * scale, rows_height) };
         const table_scrollbars bars { decide_table_scrollbars(
-            { vertical_bar_, horizontal_bar_ != nullptr, config_.horizontal_bar }, config_.columns, body_->content_height(), context.slot.width, context.slot.height, scale)
+            { vertical_bar_, horizontal_bar_ != nullptr, config_.horizontal_bar }, config_.columns, body_->content_height(), context.slot.width, context.slot.height, scale, metrics)
         };
         const bool vertical { bars.vertical };
         const bool horizontal { bars.horizontal };
@@ -1360,12 +1388,17 @@ namespace luil {
 
     table_scrollbars table_scrollbars_for(const table_config& config, const float body_content_height, const float width, const float height, const float scale)
     {
+        return table_scrollbars_for(config, body_content_height, width, height, scale, default_ui_style().metrics);
+    }
+
+    table_scrollbars table_scrollbars_for(const table_config& config, const float body_content_height, const float width, const float height, const float scale, const ui_metrics& metrics)
+    {
         const table_scrollbar_inputs inputs {
             .vertical = config.rows.scroll != nullptr ? config.rows.bar : scrollbar_visibility::never,
             .horizontal_present = config.scroll_horizontal != nullptr && config.horizontal_bar != scrollbar_visibility::never,
             .horizontal = config.horizontal_bar,
         };
-        return decide_table_scrollbars(inputs, config.columns, body_content_height, width, height, scale);
+        return decide_table_scrollbars(inputs, config.columns, body_content_height, width, height, scale, metrics);
     }
 
     void table_element::resolve_columns(const float available, const float scale)

@@ -1,6 +1,8 @@
 #include "luil/ui/slider_element.h"
 
+#include "luil/theme/ui_style.h"
 #include "luil/ui/draw_primitives.h"
+#include "ui/control_fit.h"
 
 #include "include/core/SkCanvas.h"
 #include "include/core/SkPaint.h"
@@ -43,7 +45,7 @@ namespace luil {
             // 함께 넘기면 계산 순서가 정해져 있지 않아 빈 값이 넘어갈 수 있다.
             std::optional<std::size_t> magnet {};
             const float target_offset { knob_offset_for(context.x, context.control, &magnet) };
-            return move_knob(knob_center() - bounds().x - slider_knob_size * scale_ / 2.0f, target_offset, magnet);
+            return move_knob(knob_center() - bounds().x - knob_size_ * scale_ / 2.0f, target_offset, magnet);
         };
         // 앞·뒤 포인터 자리의 손잡이 차이만 메시지로 바꾸므로 tree가 다시 빌드되어도
         // 끌기가 이어진다. 지금 값을 읽지 않는다.
@@ -100,11 +102,23 @@ namespace luil {
     {
         set_bounds(context.slot);
         scale_ = context.scale > 0.0f ? context.scale : 1.0f;
+        // 상수로 잡은 낮은 줄에서도 손잡이가 위아래 이웃을 덮지 않는다.
+        knob_size_ = fitted_extent(context.measure().style_metrics().controls.knob_size, slider_knob_size, context.slot.height / scale_);
+    }
+
+    float slider_element::height_for(const slider_config& config) noexcept
+    {
+        return height_for(config, default_ui_style().metrics);
+    }
+
+    float slider_element::height_for(const slider_config&, const ui_metrics& metrics) noexcept
+    {
+        return metrics.controls.slider_row_height;
     }
 
     float slider_element::travel() const noexcept
     {
-        const float distance { bounds().width - slider_knob_size * scale_ };
+        const float distance { bounds().width - knob_size_ * scale_ };
         return distance > 0.0f ? distance : 0.0f;
     }
 
@@ -112,7 +126,7 @@ namespace luil {
     {
         const float range { config_.maximum - config_.minimum };
         const float ratio { range > 0.0f ? (clamp_value(config_) - config_.minimum) / range : 0.0f };
-        return bounds().x + slider_knob_size * scale_ / 2.0f + ratio * travel();
+        return bounds().x + knob_size_ * scale_ / 2.0f + ratio * travel();
     }
 
     float slider_element::value_delta_for(const float pixels) const noexcept
@@ -135,7 +149,7 @@ namespace luil {
         const float distance { travel() };
         if (distance <= 0.0f)
             return 0.0f;
-        const float pointer { std::clamp(x - bounds().x - slider_knob_size * scale_ / 2.0f, 0.0f, distance) };
+        const float pointer { std::clamp(x - bounds().x - knob_size_ * scale_ / 2.0f, 0.0f, distance) };
         if (free)
             return pointer;
 
@@ -204,7 +218,7 @@ namespace luil {
 
         // 지점 표식은 빈 쪽에서 `control_border`, 채운 쪽에서는 면 색으로 판 홈이다.
         // 채운 `accent` 위에 전경 알파를 얹으면 light 테마에서 대비가 무너진다.
-        const float knob { slider_knob_size * scale_ };
+        const float knob { knob_size_ * scale_ };
         const float mark_width { slider_magnet_mark_width * scale_ };
         const float mark_height { slider_magnet_mark_height * scale_ };
         const float range { config_.maximum - config_.minimum };
@@ -229,7 +243,8 @@ namespace luil {
         //    "붙었다"와 "그 값이다"가 섞인다.
         if (snapped && enabled() && interaction.pressed == id())
         {
-            const float ring { slider_magnet_ring_size * scale_ };
+            // 고리는 손잡이 둘레의 띠다. 손잡이가 커지면 띠의 너비를 지키며 함께 커진다.
+            const float ring { (knob_size_ + slider_magnet_ring_size - slider_knob_size) * scale_ };
             context.canvas.drawRRect(SkRRect::MakeRectXY(SkRect::MakeXYWH(center - ring / 2.0f, box.y + (box.height - ring) / 2.0f, ring, ring), ring / 2.0f, ring / 2.0f),
                 solid_paint(context.palette.soft_button_background));
         }

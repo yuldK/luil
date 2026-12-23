@@ -1,8 +1,11 @@
 #include "luil/ui/group_element.h"
 
 #include "luil/generated/codicons.h"
+#include "luil/theme/ui_style.h"
 #include "luil/ui/draw_primitives.h"
+#include "luil/ui/font_scale.h"
 #include "luil/ui/text_block.h"
+#include "ui/control_fit.h"
 
 #include "include/core/SkCanvas.h"
 #include "include/core/SkFont.h"
@@ -11,6 +14,7 @@
 #include "include/core/SkRect.h"
 #include "include/core/SkTypeface.h"
 
+#include <algorithm>
 #include <optional>
 #include <utility>
 #include <vector>
@@ -97,15 +101,24 @@ namespace luil {
 
     float group_element::height_for(const group_config& config) noexcept
     {
-        return group_header_height + (config.collapsed ? 0.0f : (config.content_height > 0.0f ? config.content_height : 0.0f));
+        return height_for(config, default_ui_style().metrics);
+    }
+
+    float group_element::height_for(const group_config& config, const ui_metrics& metrics) noexcept
+    {
+        return scaled_control_height(metrics.controls.header_height) + (config.collapsed ? 0.0f : (config.content_height > 0.0f ? config.content_height : 0.0f));
     }
 
     void group_element::arrange(const arrange_context& context)
     {
         const float scale { context.scale > 0.0f ? context.scale : 1.0f };
-        set_bounds({ context.slot.x, context.slot.y, context.slot.width, height_for(config_) * scale });
+        // 내용의 높이는 앱이 정한 것이라, 자리가 모자라면 머리가 줄어든다.
+        const float content { config_.collapsed ? 0.0f : std::max(0.0f, config_.content_height) };
+        const float own { scaled_control_height(context.measure().style_metrics().controls.header_height) };
+        const float header { fitted_extent(own, group_header_height, context.slot.height / scale - content) };
+        set_bounds({ context.slot.x, context.slot.y, context.slot.width, (header + content) * scale });
 
-        const float header_height { group_header_height * scale };
+        const float header_height { header * scale };
         header_->arrange(context.for_child({ context.slot.x, context.slot.y, context.slot.width, header_height }));
         if (content_ != nullptr)
             content_->arrange(context.for_child({ context.slot.x, context.slot.y + header_height, context.slot.width, config_.content_height * scale }));

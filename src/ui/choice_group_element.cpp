@@ -1,7 +1,10 @@
 #include "luil/ui/choice_group_element.h"
 
+#include "luil/theme/ui_style.h"
 #include "luil/ui/draw_primitives.h"
+#include "luil/ui/font_scale.h"
 #include "luil/ui/text_block.h"
+#include "ui/control_fit.h"
 #include "ui/hover_ink.h"
 
 #include "include/core/SkCanvas.h"
@@ -44,6 +47,8 @@ namespace luil {
             void arrange(const arrange_context& context) override
             {
                 set_bounds(context.slot);
+                const float scale { context.scale > 0.0f ? context.scale : 1.0f };
+                ring_size_ = fitted_extent(context.measure().style_metrics().controls.check_size, choice_radio_ring_size, context.slot.height / scale);
             }
 
             void draw(draw_context& context, const interaction_snapshot& interaction) const override
@@ -57,7 +62,7 @@ namespace luil {
                 const bool active { enabled() };
                 const bool filled { hover_fill_shown(interaction, id(), active) };
                 const float inset { choice_radio_inset * scale };
-                const float ring_size { choice_radio_ring_size * scale };
+                const float ring_size { ring_size_ * scale };
                 const float ring_top { box.y + (box.height - ring_size) / 2.0f };
                 SkPaint ring { solid_paint(ink_over_hover_fill(context, filled, active == false ? context.palette.disabled_foreground : selected_ ? context.palette.accent
                     : context.palette.control_border))
@@ -95,6 +100,8 @@ namespace luil {
         private:
             choice_item item_ {};
             bool selected_ { false };
+            // 배치가 정한 고리의 지름이다 (논리 픽셀).
+            float ring_size_ { choice_radio_ring_size };
         };
 
         // 선택 묶음의 칸 하나다.
@@ -229,21 +236,31 @@ namespace luil {
 
     float choice_group_element::height_for(const choice_group_config& config) noexcept
     {
+        return height_for(config, default_ui_style().metrics);
+    }
+
+    float choice_group_element::height_for(const choice_group_config& config, const ui_metrics& metrics) noexcept
+    {
         if (config.style == choice_style::toggle)
-            return choice_toggle_height;
-        return static_cast<float>(config.items.size()) * choice_radio_row_height;
+            return scaled_control_height(metrics.controls.choice_height);
+        return static_cast<float>(config.items.size()) * scaled_control_height(metrics.controls.row_height);
     }
 
     void choice_group_element::arrange(const arrange_context& context)
     {
         const float scale { context.scale > 0.0f ? context.scale : 1.0f };
+        const measure_context measure { context.measure() };
+        const ui_metrics& metrics { measure.style_metrics() };
         // 묶음을 끄면 모든 칸이 꺼진다. 칸 고유의 잠금(`choice_item::enabled`)은 묶음이 다시 켜져도 남는다.
         for (const std::unique_ptr<ui_element>& item : children())
             item->set_parent_enabled(enabled());
         if (config_.style == choice_style::radio)
         {
-            set_bounds({ context.slot.x, context.slot.y, context.slot.width, height_for(config_) * scale });
-            const float row_height { choice_radio_row_height * scale };
+            // 받은 높이를 줄 수로 나눈 것보다 줄이 높으면 줄을 줄인다. 묶음이 아래 이웃을 덮지 않는다.
+            const float rows { static_cast<float>(children().size()) };
+            const float available { rows > 0.0f ? context.slot.height / scale / rows : 0.0f };
+            const float row_height { fitted_extent(scaled_control_height(metrics.controls.row_height), choice_radio_row_height, available) * scale };
+            set_bounds({ context.slot.x, context.slot.y, context.slot.width, rows * row_height });
             float y { context.slot.y };
             for (const std::unique_ptr<ui_element>& row : children())
             {
@@ -256,8 +273,9 @@ namespace luil {
         // 선택 묶음의 자리는 트랙이다. 맞춤이면 칸 폭에서 잰 트랙만큼, 채움이면 받은 폭 전부다.
         float track { context.slot.width };
         if (config_.width == choice_width::fit)
-            track = std::min(context.slot.width, track_width_for(fitted_segment_width(config_, context.measure()), children().size()) * scale);
-        set_bounds({ context.slot.x, context.slot.y, track, choice_toggle_height * scale });
+            track = std::min(context.slot.width, track_width_for(fitted_segment_width(config_, measure), children().size()) * scale);
+        const float track_height { fitted_extent(scaled_control_height(metrics.controls.choice_height), choice_toggle_height, context.slot.height / scale) * scale };
+        set_bounds({ context.slot.x, context.slot.y, track, track_height });
         if (children().empty())
             return;
 
@@ -266,7 +284,7 @@ namespace luil {
         const float gap { choice_segment_gap * scale };
         const float count { static_cast<float>(children().size()) };
         const float width { std::max(0.0f, (track - padding * 2.0f - gap * (count - 1.0f)) / count) };
-        const float height { std::max(0.0f, choice_toggle_height * scale - padding * 2.0f) };
+        const float height { std::max(0.0f, track_height - padding * 2.0f) };
         float x { context.slot.x + padding };
         for (const std::unique_ptr<ui_element>& segment : children())
         {
@@ -299,11 +317,11 @@ namespace luil {
             float widest { 0.0f };
             for (const choice_item& item : config_.items)
                 widest = std::max(widest, context.text_width(item.label, metrics.body_font_size, { metrics.font_weights.body_text }));
-            return size_f { choice_radio_inset * 2.0f + choice_radio_ring_size + choice_radio_label_gap + std::ceil(widest), height_for(config_) };
+            return size_f { choice_radio_inset * 2.0f + metrics.controls.check_size + choice_radio_label_gap + std::ceil(widest), height_for(config_, metrics) };
         }
         if (config_.width == choice_width::fill)
-            return size_f { available_width, choice_toggle_height };
-        return size_f { track_width_for(fitted_segment_width(config_, context), config_.items.size()), choice_toggle_height };
+            return size_f { available_width, height_for(config_, context.style_metrics()) };
+        return size_f { track_width_for(fitted_segment_width(config_, context), config_.items.size()), height_for(config_, context.style_metrics()) };
     }
 
     access_info choice_group_element::accessibility() const

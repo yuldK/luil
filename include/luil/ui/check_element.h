@@ -80,7 +80,8 @@ namespace luil {
     //  - 자식이 없으면(셀 자식이 없으면) 꺼짐이다.
     [[nodiscard]] check_state aggregate_check(std::span<const check_state> children) noexcept;
 
-    // 컨트롤 한 줄의 높이와 표시 부분의 크기다 (논리 픽셀).
+    // 컨트롤 한 줄의 높이와 표시 부분의 데스크톱 기본 크기다 (논리 픽셀). 실제 크기는 스타일이 정한다
+    // (`ui_metrics::controls`). 이 값으로 자리를 잡으면 컨트롤이 그 자리에 맞춰 줄어 이웃을 덮지 않는다.
     inline constexpr float check_row_height { 24.0f };
     inline constexpr float check_box_size { 14.0f };
     inline constexpr float check_switch_width { 30.0f };
@@ -96,11 +97,15 @@ namespace luil {
 
         // 이 설정으로 차지할 높이다 (논리 픽셀).
         // 담는 쪽이 배치(stack의 길이)에 같은 값을 쓴다.
+        //  - `metrics`는 배치에 쓸 스타일의 치수다. 주지 않으면 내장 스타일의 것이다.
         [[nodiscard]] static float height_for(const check_config& config) noexcept;
+        [[nodiscard]] static float height_for(const check_config& config, const ui_metrics& metrics) noexcept;
         // 표시 부분이 차지하는 폭이다 (논리 픽셀).
         // 라벨 없이 여럿을 줄 맞춰 놓을 때 담는 쪽이 쓴다.
         [[nodiscard]] static float indicator_width_for(const check_config& config) noexcept;
+        [[nodiscard]] static float indicator_width_for(const check_config& config, const ui_metrics& metrics) noexcept;
 
+        // 자리가 자기 높이보다 작으면 `check_row_height`까지 자리에 맞춰 줄어든다.
         void arrange(const arrange_context& context) override;
         void draw(draw_context& context, const interaction_snapshot& interaction) const override;
         [[nodiscard]] access_info accessibility() const override;
@@ -113,5 +118,7 @@ namespace luil {
         [[nodiscard]] rect_f indicator_bounds(float scale) const noexcept;
 
         check_config config_ {};
+        // 배치가 정한 표시 부분의 크기다 (논리 픽셀). 버튼 꼴은 표시 부분이 없어 0이다.
+        size_f indicator_ {};
     };
 }

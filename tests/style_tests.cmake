@@ -97,6 +97,32 @@ if(NOT position EQUAL -1)
     message(FATAL_ERROR "A style without selectedTab still wrote selected_tab")
 endif()
 
+# 컨트롤 크기는 빠져도 된다. 빠진 칸은 컴파일하는 플랫폼의 내장 기본이라, 내장 스타일은 아무 칸도 적지 않는다.
+luil_expect_generation("${style}" TRUE "the built-in style without control sizes")
+file(READ "${output}" header)
+string(FIND "${header}" ".controls" position)
+if(NOT position EQUAL -1)
+    message(FATAL_ERROR "The built-in style wrote control sizes and would pin one platform's sizes everywhere")
+endif()
+string(JSON custom SET "${style}" metrics controls "{\"minHitSize\": 0, \"controlHeight\": 36, \"knobSize\": 14.5}")
+luil_expect_generation("${custom}" TRUE "a style with some control sizes")
+file(READ "${output}" header)
+foreach(needle
+    "ui_control_sizes sizes { default_control_sizes() };"
+    "sizes.control_height = 36.0f;"
+    "sizes.knob_size = 14.5f;"
+    "sizes.min_hit_size = 0.0f;"
+    ".controls = default_style_controls(),")
+    string(FIND "${header}" "${needle}" position)
+    if(position EQUAL -1)
+        message(FATAL_ERROR "The header with control sizes lacks: ${needle}")
+    endif()
+endforeach()
+string(FIND "${header}" "sizes.row_height" position)
+if(NOT position EQUAL -1)
+    message(FATAL_ERROR "A style without rowHeight still wrote row_height")
+endif()
+
 # 나중에 생긴 중립 역할(`raisedBackground`)도 빠져도 된다. 옛 JSON은 그 자리를 notice 바탕으로 채워 전과 같게 그린다.
 string(JSON legacy REMOVE "${style}" dark raisedBackground)
 string(JSON legacy REMOVE "${legacy}" light raisedBackground)
@@ -230,6 +256,14 @@ string(JSON broken SET "${style}" metrics fontWeights bodyTxt "\"bold\"")
 luil_expect_generation("${broken}" FALSE "an unknown font weight key (typo)")
 string(JSON broken SET "${style}" metrics fontWeights "\"bold\"")
 luil_expect_generation("${broken}" FALSE "font weights given as a string")
+string(JSON broken SET "${style}" metrics controls "{\"controlHieght\": 36}")
+luil_expect_generation("${broken}" FALSE "an unknown control size key (typo)")
+string(JSON broken SET "${style}" metrics controls "{\"controlHeight\": \"36\"}")
+luil_expect_generation("${broken}" FALSE "a control size given as a string")
+string(JSON broken SET "${style}" metrics controls "{\"rowHeight\": 0}")
+luil_expect_generation("${broken}" FALSE "a zero row height")
+string(JSON broken SET "${style}" metrics controls "36")
+luil_expect_generation("${broken}" FALSE "control sizes given as a number")
 string(JSON broken SET "${style}" extra "{}")
 luil_expect_generation("${broken}" FALSE "an unknown root key")
 string(JSON broken SET "${style}" text lineBreak "\"newline\"")

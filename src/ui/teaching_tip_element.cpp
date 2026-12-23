@@ -1,9 +1,11 @@
 #include "luil/ui/teaching_tip_element.h"
 
 #include "luil/generated/codicons.h"
+#include "luil/theme/ui_style.h"
 #include "luil/ui/button_element.h"
 #include "luil/ui/dialog_elements.h"
 #include "luil/ui/draw_primitives.h"
+#include "luil/ui/font_scale.h"
 #include "luil/ui/panel_element.h"
 #include "luil/ui/text_block.h"
 #include "luil/ui/transition.h"
@@ -186,7 +188,7 @@ namespace luil {
             };
             plan.body = measure_body(0);
 
-            plan.button_height = control > 0.0f ? control : text_button_height;
+            plan.button_height = control > 0.0f ? control : scaled_control_height(metrics.controls.control_height);
             if (has_button(config.primary))
                 plan.button_widths.push_back(button_width_of(*config.primary, text_button_visual::accent, context));
             if (has_button(config.secondary))
