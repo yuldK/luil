@@ -424,6 +424,9 @@ namespace luil::win32 {
         // tree에 없고 모델 container의 항목이면 그 모델이 따로 지은 행(`access_item_probe`)을 `probe`에 담아 낸다.
         // 행 하나에 대한 질문(이름·상태·실행)은 이것으로 묻는다 — 지어진 행과 같은 코드가 답한다.
         [[nodiscard]] const ui_element* resolve_item(const ui_tree** tree, std::unique_ptr<ui_element>& probe) const;
+        // 패턴의 값을 읽고 쓰는 메서드가 보는 요소다. `GetPatternProvider`가 내건 것에 답할 수 있게 지어지지 않은 모델
+        // 항목까지 본다. 칸은 제외한다 — 행의 상태와 값을 칸의 것으로 답하지 않는다.
+        [[nodiscard]] const ui_element* resolve_value(std::unique_ptr<ui_element>& probe) const;
         // 이 항목을 가진 모델 container와 그 안의 색인이다. 모델 항목이 아니면 container가 nullptr다.
         [[nodiscard]] const ui_element* item_container(const ui_tree& tree, std::size_t* index) const;
         // 명령 하나를 지금 tree에 물어 표면으로 넘긴다.

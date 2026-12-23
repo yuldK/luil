@@ -87,7 +87,7 @@ Element provider는 특정 frame의 element pointer 대신 fragment root와 `ui_
 
 Id가 더 이상 없으면 동작 query는 `UIA_E_ELEMENTNOTAVAILABLE`을 반환한다. Surface detach는 root와 client가 보유한 모든 provider를 무효화한다.
 
-Model container의 항목 provider는 그 container의 id를 함께 보관한다. 현재 tree에 항목 id가 없으면 container의 model이 따로 지은 행(`access_item_probe`)으로 Name, ControlType, 선택·펼침 상태, 실행에 답하고, `IsOffscreen`은 참, rectangle은 비어 있으며, navigation은 parent(container)만 있다. 항목이 지어지면 같은 provider가 tree의 행으로 답한다. 항목 id가 행의 element id와 같기 때문이다.
+Model container의 항목 provider는 그 container의 id를 함께 보관한다. 현재 tree에 항목 id가 없으면 container의 model이 따로 지은 행(`access_item_probe`)으로 Name, ControlType, 선택·펼침 상태, 실행에 답하고, `IsOffscreen`은 참, rectangle은 비어 있으며, navigation은 parent(container)만 있다. 항목이 지어지면 같은 provider가 tree의 행으로 답한다. 항목 id가 행의 element id와 같기 때문이다. 행이 상태나 값을 싣는 app model이면 Toggle·RangeValue·Value pattern의 읽기와 범위 값 쓰기도 그 probe가 답한다. 내건 pattern이 "없는 요소"라고 답하지 않아야 하기 때문이다. 글은 지어진 칸의 편집 파이프라인으로만 쓰므로 probe의 글 칸은 읽기 전용이라 답하고 Text pattern을 내걸지 않는다. 가상 cell은 선택 말고는 행의 상태를 자기 것으로 답하지 않는다.
 
 Runtime id는 element id의 kind와 owner를 그대로 늘어놓은 정수 배열이다. 가상 cell은 id가 table을 담지 않으므로 본문 owner의 길이와 글을 앞세운다. 값이 id에서만 나오므로 tree가 바뀌어도, 지어지지 않은 model item이어도, 사라졌다가 다시 나타나도 같은 id는 같은 runtime id를 답한다. Root가 번호를 나눠 주고 tree에 없는 것을 거두는 방식은 지어지지 않은 item을 가려낼 수 없어 살아 있는 item의 runtime id를 바꾼다.
 

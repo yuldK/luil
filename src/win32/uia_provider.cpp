@@ -1072,6 +1072,11 @@ namespace luil::win32 {
         return probe.get();
     }
 
+    const ui_element* uia_element_provider::resolve_value(std::unique_ptr<ui_element>& probe) const
+    {
+        return id_.kind == ui_element_kind::table_cell ? resolve() : resolve_item(nullptr, probe);
+    }
+
     const ui_element* uia_element_provider::item_container(const ui_tree& tree, std::size_t* index) const
     {
         if (id_.kind == ui_element_kind::table_cell)
@@ -1319,7 +1324,7 @@ namespace luil::win32 {
             case UIA_TextPatternId:
                 // 문서를 내주는 텍스트 칸만이다 — caret·선택·구간 질의가 전부
                 // 그 문서 위에서 선다.
-                if (info.role == access_role::edit && text_document_of(*element).has_value())
+                if (probe == nullptr && info.role == access_role::edit && text_document_of(*element).has_value())
                     *result = static_cast<ITextProvider*>(this);
                 break;
             default:
@@ -1753,7 +1758,8 @@ namespace luil::win32 {
     HRESULT uia_element_provider::SetValue(const double value)
     {
         return guarded([&]() -> HRESULT {
-            const ui_element* const element { resolve() };
+            std::unique_ptr<ui_element> probe {};
+            const ui_element* const element { resolve_value(probe) };
             if (element == nullptr)
                 return UIA_E_ELEMENTNOTAVAILABLE;
             const access_info info { element->accessibility() };
@@ -1781,7 +1787,8 @@ namespace luil::win32 {
             if (result == nullptr)
                 return E_POINTER;
             *result = 0.0;
-            const ui_element* const element { resolve() };
+            std::unique_ptr<ui_element> probe {};
+            const ui_element* const element { resolve_value(probe) };
             if (element == nullptr)
                 return UIA_E_ELEMENTNOTAVAILABLE;
             const access_info info { element->accessibility() };
@@ -1798,7 +1805,8 @@ namespace luil::win32 {
             if (result == nullptr)
                 return E_POINTER;
             *result = TRUE;
-            const ui_element* const element { resolve() };
+            std::unique_ptr<ui_element> probe {};
+            const ui_element* const element { resolve_value(probe) };
             if (element == nullptr)
                 return UIA_E_ELEMENTNOTAVAILABLE;
             // 값을 정할 수 있는가는 **계획이** 답한다. 지금 값으로 물으므로 할 일이
@@ -1810,6 +1818,9 @@ namespace luil::win32 {
             //    질문을 여기 하나가 함께 답하고, 범위와 문서는 겹치지 않는다.
             //  - 비활성은 보지 않는다 — `IsEnabled`가 이미 답하는 다른 질문이다.
             const access_info info { element->accessibility() };
+            // 글은 지어진 칸에만 쓸 수 있다 (`SetValue(LPCWSTR)`). 지어지지 않은 항목의 글 칸은 읽기 전용이라고 답한다.
+            if (probe != nullptr && (info.role == access_role::edit || info.role == access_role::combo_box))
+                return S_OK;
             if ((info.role == access_role::edit || info.role == access_role::combo_box) && element->text_input().has_value())
             {
                 const uia_surface_host* const host { root_->host() };
@@ -1828,7 +1839,8 @@ namespace luil::win32 {
             if (result == nullptr)
                 return E_POINTER;
             *result = 0.0;
-            const ui_element* const element { resolve() };
+            std::unique_ptr<ui_element> probe {};
+            const ui_element* const element { resolve_value(probe) };
             if (element == nullptr)
                 return UIA_E_ELEMENTNOTAVAILABLE;
             const access_info info { element->accessibility() };
@@ -1845,7 +1857,8 @@ namespace luil::win32 {
             if (result == nullptr)
                 return E_POINTER;
             *result = 0.0;
-            const ui_element* const element { resolve() };
+            std::unique_ptr<ui_element> probe {};
+            const ui_element* const element { resolve_value(probe) };
             if (element == nullptr)
                 return UIA_E_ELEMENTNOTAVAILABLE;
             const access_info info { element->accessibility() };
@@ -1862,7 +1875,8 @@ namespace luil::win32 {
             if (result == nullptr)
                 return E_POINTER;
             *result = 0.0;
-            const ui_element* const element { resolve() };
+            std::unique_ptr<ui_element> probe {};
+            const ui_element* const element { resolve_value(probe) };
             if (element == nullptr)
                 return UIA_E_ELEMENTNOTAVAILABLE;
             // 걸음의 크기는 element가 정하고 `access_range::page`가 알린다. 비워 둔 요소(막대·스크롤 막대·진행률)는 0이다.
@@ -1879,7 +1893,8 @@ namespace luil::win32 {
             if (result == nullptr)
                 return E_POINTER;
             *result = 0.0;
-            const ui_element* const element { resolve() };
+            std::unique_ptr<ui_element> probe {};
+            const ui_element* const element { resolve_value(probe) };
             if (element == nullptr)
                 return UIA_E_ELEMENTNOTAVAILABLE;
             const access_info info { element->accessibility() };
@@ -1900,7 +1915,8 @@ namespace luil::win32 {
             if (result == nullptr)
                 return E_POINTER;
             *result = ToggleState_Off;
-            const ui_element* const element { resolve() };
+            std::unique_ptr<ui_element> probe {};
+            const ui_element* const element { resolve_value(probe) };
             if (element == nullptr)
                 return UIA_E_ELEMENTNOTAVAILABLE;
             const access_info info { element->accessibility() };
@@ -3372,7 +3388,8 @@ namespace luil::win32 {
             if (result == nullptr)
                 return E_POINTER;
             *result = nullptr;
-            const ui_element* const element { resolve() };
+            std::unique_ptr<ui_element> probe {};
+            const ui_element* const element { resolve_value(probe) };
             if (element == nullptr)
                 return UIA_E_ELEMENTNOTAVAILABLE;
             *result = bstr_from_utf8(element->accessibility().value);
