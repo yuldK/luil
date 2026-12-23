@@ -37,6 +37,7 @@
 #include "macos/menu_rules.h"
 #include "macos/metal_skia_renderer.h"
 #include "macos/notification_center.h"
+#include "macos/secret_keyboard.h"
 #include "macos/single_instance_receiver.h"
 #include "macos/surface_capture.h"
 #include "macos/tray_icon_macos.h"
@@ -1076,15 +1077,24 @@ namespace luil::macos {
                 pump();
                 return;
             }
+            // 초점이 막 암호 칸으로 옮겨 왔어도 그 칸의 첫 키 전에 보안 입력이 켜지게 한다.
+            synchronize_text_input();
             // 읽기 전용 칸의 키는 입력기에 넘기지 않는다. 넘기면 입력기가 칸에 서지 않는 조합을 쥐고 있다가 다음 칸에서 이어 간다.
-            const bool read_only { committed_document().read_only };
-            if (read_only)
+            // 암호 칸의 키도 넘기지 않는다 (secret_keyboard.h).
+            const text_input_document document { committed_document() };
+            const bool direct { document.read_only || document.secret };
+            if (direct)
                 commit_composition();
             current_key_ = input;
             key_surface_ = &surface;
             key_handled_ = false;
-            if (read_only)
-                type_key(surface, input, from_ns_string([event characters]));
+            if (direct)
+            {
+                std::u8string characters { from_ns_string([event characters]) };
+                if (document.secret)
+                    characters = secret_keyboard_.characters(input, ([event modifierFlags] & NSEventModifierFlagCapsLock) != 0, characters);
+                type_key(surface, input, characters);
+            }
             // 그 밖의 키는 입력기가 먼저 본다. 입력기가 먹지 않은 키는 `do_command`로 돌아온다.
             else
                 [view interpretKeyEvents:@[ event ]];
@@ -1166,8 +1176,8 @@ namespace luil::macos {
                 composition_.reset();
                 return;
             }
-            // 읽기 전용 칸에는 조합을 세우지 않는다. 키를 거치지 않는 입력(받아쓰기, 문자 보기)도 이 길로 온다.
-            if (committed_document().read_only)
+            // 읽기 전용 칸과 암호 칸에는 조합을 세우지 않는다. 키를 거치지 않는 입력(받아쓰기, 문자 보기)도 이 길로 온다.
+            if (const text_input_document document { committed_document() }; document.read_only || document.secret)
             {
                 commit_composition();
                 return;
@@ -1228,9 +1238,23 @@ namespace luil::macos {
             [[NSTextInputContext currentInputContext] discardMarkedText];
         }
 
+        // 암호 칸이 지금 키보드를 받는가다.
+        //  - 키 창의 첫 응답자가 이 앱이 그리는 view여야 한다. 웹뷰가 키보드를 쥐었으면 그 안의 암호 칸은 웹뷰가 맡는다.
+        //  - 앱이 뒤로 가면 키 창이 없다. 활성화되지 않는 판(도킹 표면)은 앱이 뒤에 있어도 키 창이 되므로 앱의 활성으로 가르지 않는다.
+        [[nodiscard]] bool secret_field_active() const
+        {
+            if ([[[NSApp keyWindow] firstResponder] isKindOfClass:[LuilView class]] == NO)
+                return false;
+            const text_location location { focused_text_location() };
+            const std::optional<text_input_snapshot> value { location.element != nullptr ? location.element->text_input() : std::nullopt };
+            return value.has_value() && value->secret;
+        }
+
         // 새 tree와 초점에 입력기 쪽을 맞춘다. 조합하던 칸이 읽기 전용이 되면 조합을 끝낸다 — 그 글은 `post_edit`가 버린다.
+        //  - 암호 칸이 키보드를 받는 동안만 보안 입력을 켠다. 초점·키 창·앱 활성이 바뀌면 `pump`가 다시 부른다.
         void synchronize_text_input()
         {
+            secret_keyboard_.protect(secret_field_active());
             if (composition_.has_value() && focused_text_target() == composition_->target && committed_document().read_only)
                 commit_composition();
         }
@@ -1671,6 +1695,8 @@ namespace luil::macos {
             if (stopped_ || host_ == nullptr)
                 return;
             stopped_ = true;
+            // 멈춘 뒤에는 `pump`가 돌지 않는다. 켠 채로 두면 다른 앱의 키 감시와 단축키 도구가 멈춰 있다.
+            secret_keyboard_.protect(false);
             if (timer_ != nil)
             {
                 [timer_ invalidate];
@@ -4231,6 +4257,8 @@ namespace luil::macos {
         std::optional<key_input> current_key_ {};
         native_surface* key_surface_ { nullptr };
         bool key_handled_ { false };
+        // 암호 칸의 글자와 보안 입력이다.
+        secret_keyboard secret_keyboard_ {};
         // 주 창 배치다. 마지막으로 옮긴 요청의 revision, 마지막 보통 상태의 사각형, 전체 화면에 들기 전의 확대 여부다.
         std::uint64_t applied_placement_revision_ { 0 };
         std::optional<window_placement> normal_placement_ {};
