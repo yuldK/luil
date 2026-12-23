@@ -1583,6 +1583,46 @@ TEST_CASE("A press that takes over a held handle tells it the drag ended", "[ui]
     }
 }
 
+// 누를 때 아무것도 내지 않은 손잡이는 길게 누르기가 된다. 메뉴가 끌기를 넘겨받아도 손잡이는 끝을 한 번 들어야 한다.
+TEST_CASE("A long press on a handle tells it the drag ended", "[ui][interaction][touch]")
+{
+    std::vector<float> scrolled {};
+    luil::interaction_controller controller {};
+    controller.set_tree(card_tree(&scrolled, { .handle = true, .handle_end = true }));
+    static_cast<void>(controller.process(touch_press(60.0f, 120.0f, 0)));
+    const std::vector<std::u8string> taken_over { u8"end", u8"menu" };
+
+    SECTION("the pump fires the long press before the lift")
+    {
+        REQUIRE(names_of(controller.advance(at(600))) == taken_over);
+        // 끝을 알린 손잡이에는 이동도 뗌도 더 가지 않는다.
+        REQUIRE(controller.process(touch_move(60.0f, 90.0f, 650)).empty());
+        REQUIRE(controller.process(touch_release(60.0f, 90.0f, 700)).empty());
+    }
+    SECTION("the lift arrives before the pump wakes")
+    {
+        REQUIRE(names_of(controller.process(touch_release(60.0f, 120.0f, 700))) == taken_over);
+    }
+    SECTION("a cancel after the long press does not end the drag twice")
+    {
+        static_cast<void>(controller.advance(at(600)));
+        luil::pointer_cancelled_event cancelled {};
+        cancelled.device = luil::pointer_device::touch;
+        cancelled.pointer_id = 1;
+        REQUIRE(controller.process(cancelled).empty());
+    }
+    SECTION("dropped input after the long press does not end the drag twice")
+    {
+        static_cast<void>(controller.advance(at(600)));
+        REQUIRE(controller.cancel_dropped_gestures().empty());
+    }
+    SECTION("a mouse press after the long press does not end the drag twice")
+    {
+        static_cast<void>(controller.advance(at(600)));
+        REQUIRE(controller.process(luil::pointer_pressed_event { 350.0f, 120.0f, luil::pointer_button::left, at(700) }).empty());
+    }
+}
+
 TEST_CASE("Touch handles stop when hidden disabled or covered", "[ui][interaction][touch]")
 {
     std::vector<float> scrolled {};
