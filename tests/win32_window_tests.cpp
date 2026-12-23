@@ -3,6 +3,7 @@
 #include "luil/ui/ui_tree.h"
 #include "luil/win32/win32_window.h"
 #include "win32/caption_surface.h"
+#include "win32/error_box.h"
 #include "win32/notification_win32.h"
 #include "win32/window_messages.h"
 
@@ -1149,6 +1150,40 @@ TEST_CASE("A failed renderer leaves no window behind", "[win32][window]")
     // 창은 만들어지고 renderer만 실패한다 — 정리를 빠뜨리면 여기서 창이 샌다.
     REQUIRE(luil::win32::run_application_window(config, {}) == direct3d_unavailable_exit_code);
     drain_quit_message();
+    REQUIRE(windows_of_class(test_class_name) == 0);
+}
+
+TEST_CASE("A renderer that cannot start tells the user before the process ends", "[win32][window][startup-error]")
+{
+    const luil::win32::com_sta_scope com {};
+    REQUIRE(com.succeeded());
+
+    int boxes { 0 };
+    bool quit_pending { false };
+    std::wstring shown {};
+    std::wstring shown_title {};
+    const auto record = [&](HWND, const std::wstring& text, const std::wstring& title) {
+        ++boxes;
+        shown = text;
+        shown_title = title;
+        // 창 파괴가 남긴 WM_QUIT이 있으면 실제 상자는 뜨자마자 닫힌다.
+        MSG message {};
+        quit_pending = PeekMessageW(&message, nullptr, WM_QUIT, WM_QUIT, PM_NOREMOVE) != FALSE;
+    };
+    const luil::win32::scoped_error_box box { record };
+
+    luil::win32::window_config config { make_test_config() };
+    config.smoke_test = false;
+    config.renderer = luil::renderer_mode::direct3d;
+    config.simulate_direct3d_failure = true;
+    config.startup_error = { u8"startup title", u8"startup preface" };
+    REQUIRE(luil::win32::run_application_window(config, {}) == 1);
+    drain_quit_message();
+
+    REQUIRE(boxes == 1);
+    REQUIRE_FALSE(quit_pending);
+    REQUIRE(shown_title == L"startup title");
+    REQUIRE(shown.starts_with(L"startup preface\n\n"));
     REQUIRE(windows_of_class(test_class_name) == 0);
 }
 
