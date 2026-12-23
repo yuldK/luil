@@ -44,4 +44,31 @@ namespace luil::net {
         }
         return set_dword_option(request, WINHTTP_OPTION_DISABLE_FEATURE, disabled);
     }
+
+    bool add_winhttp_request_headers(const HINTERNET request, std::wstring_view lines) noexcept
+    {
+        constexpr std::wstring_view line_end { L"\r\n" };
+        while (lines.empty() == false)
+        {
+            const std::size_t end { lines.find(line_end) };
+            const std::wstring_view line { lines.substr(0, end == std::wstring_view::npos ? end : end + line_end.size()) };
+            lines.remove_prefix(line.size());
+
+            // WinHTTP는 `REPLACE`에 온 빈 값을 "지워라"로 읽고, 지울 줄이 없으면 실패한다. 그래서 빈 값은 있던 줄을 먼저
+            // 지우고 `ADD`만으로 싣는다. 빈칸뿐인 값도 HTTP에서는 빈 값이라 같은 길로 보낸다.
+            DWORD flags { WINHTTP_ADDREQ_FLAG_ADD | WINHTTP_ADDREQ_FLAG_REPLACE };
+            const std::size_t name_end { line.find(L':') };
+            if (name_end != std::wstring_view::npos && line.find_first_not_of(L" \t\r\n", name_end + 1) == std::wstring_view::npos)
+            {
+                if (WinHttpAddRequestHeaders(request, line.data(), static_cast<DWORD>(name_end + 1), WINHTTP_ADDREQ_FLAG_REPLACE) == FALSE
+                    && GetLastError() != static_cast<DWORD>(ERROR_WINHTTP_HEADER_NOT_FOUND))
+                    return false;
+                flags = WINHTTP_ADDREQ_FLAG_ADD;
+            }
+
+            if (WinHttpAddRequestHeaders(request, line.data(), static_cast<DWORD>(line.size()), flags) == FALSE)
+                return false;
+        }
+        return true;
+    }
 }

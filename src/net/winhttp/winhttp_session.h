@@ -4,6 +4,8 @@
 
 #include <winhttp.h>
 
+#include <string_view>
+
 namespace luil::net {
     // HTTP client와 WebSocket 전송이 함께 쓰는 손잡이 설정이다. 두 https 계열 연결의 proxy, TLS, 자격 규칙이 갈리지
     // 않게 한 자리에 둔다.
@@ -19,4 +21,9 @@ namespace luil::net {
     //  - `use_integrated_authentication`이 거짓이면 서버와 proxy의 인증 요구에 OS 자격 증명으로 답하지 않는다.
     //  - 거짓이 돌아오면 그 요청을 보내지 않는다. `GetLastError`에 까닭이 남는다.
     [[nodiscard]] bool restrict_winhttp_request(HINTERNET request, bool use_integrated_authentication) noexcept;
+
+    // 검사를 지난 헤더 줄(`이름: 값\r\n`의 이음)을 적힌 차례대로 요청 손잡이에 싣는다. 같은 이름은 뒤의 것이 갈아 끼운다.
+    //  - 빈 값도 값이다. 앞의 줄(WinHTTP가 채우는 `User-Agent`도)을 갈아 끼우고 이름만 있는 줄로 나간다.
+    //  - 거짓이 돌아오면 그 요청을 보내지 않는다. `GetLastError`에 까닭이 남는다.
+    [[nodiscard]] bool add_winhttp_request_headers(HINTERNET request, std::wstring_view lines) noexcept;
 }

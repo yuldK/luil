@@ -835,8 +835,7 @@ namespace luil::net {
 
             // 헤더는 `WinHttpSendRequest`의 인자가 아니라 이 함수로 붙인다 — 글을
             // 동기적으로 복사해 가므로 수명 문제가 아예 없다.
-            if (header_block.empty() == false
-                && WinHttpAddRequestHeaders(handle, header_block.c_str(), static_cast<DWORD>(header_block.size()), WINHTTP_ADDREQ_FLAG_ADD | WINHTTP_ADDREQ_FLAG_REPLACE) == FALSE)
+            if (add_winhttp_request_headers(handle, header_block) == false)
             {
                 settle(make_winhttp_error(GetLastError(), 0));
                 return true;

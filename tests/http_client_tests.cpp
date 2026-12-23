@@ -897,6 +897,47 @@ TEST_CASE("http client refuses a malformed url before touching the wire", "[net]
     CHECK(sink.size() == 0);
 }
 
+TEST_CASE("http client sends a header whose value is empty", "[net][client]")
+{
+    loopback_http_server server {};
+    REQUIRE(server.port() != 0);
+    server.set_handler([](const loopback_request&) { return canned("text/plain", "ok"); });
+
+    collector sink {};
+    const std::unique_ptr<http_client> client { make_client(sink) };
+
+    http_request request {};
+    request.url = server.url("/empty");
+    request.headers.push_back({ u8"X-Before", u8"1" });
+    request.headers.push_back({ u8"X-Trace", u8"" });
+    request.headers.push_back({ u8"X-Blank", u8" " });
+    // 같은 이름은 뒤의 것이 갈아 끼운다. 빈 값도 값이다.
+    request.headers.push_back({ u8"X-Emptied", u8"old" });
+    request.headers.push_back({ u8"x-emptied", u8"" });
+    request.headers.push_back({ u8"X-Filled", u8"" });
+    request.headers.push_back({ u8"x-filled", u8"new" });
+    request.headers.push_back({ u8"X-After", u8"2" });
+    std::u8string error {};
+    REQUIRE(static_cast<bool>(client->send(std::move(request), error)));
+    REQUIRE(sink.wait_for(1, 10s));
+    CHECK(sink.at(0).error.empty());
+    CHECK(sink.at(0).status_code == 200);
+
+    const std::vector<loopback_request> requests { server.requests() };
+    REQUIRE(requests.size() == 1);
+    const loopback_request& seen { requests.front() };
+    CHECK(seen.header("x-before").value_or("") == "1");
+    CHECK(header_count(seen, "x-trace") == 1u);
+    CHECK(seen.header("x-trace").value_or("missing").empty());
+    CHECK(header_count(seen, "x-blank") == 1u);
+    CHECK(seen.header("x-blank").value_or("missing").empty());
+    CHECK(header_count(seen, "x-emptied") == 1u);
+    CHECK(seen.header("x-emptied").value_or("missing").empty());
+    CHECK(header_count(seen, "x-filled") == 1u);
+    CHECK(seen.header("x-filled").value_or("missing") == "new");
+    CHECK(seen.header("x-after").value_or("") == "2");
+}
+
 TEST_CASE("http client refuses a header that carries a line break", "[net][client]")
 {
     loopback_http_server server {};

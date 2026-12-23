@@ -146,6 +146,7 @@ request.subprotocols = { u8"chat.v2", u8"chat.v1" };
 - `Host`·`Upgrade`·`Connection`·`Content-Length`·`Transfer-Encoding`·`Sec-WebSocket-*`는 핸드셰이크와 메시지 틀을
   정하는 것이라 넣지 못한다. 조용히 버리지 않고 거절해, 실리지 않은 것을 앱이 모르는 일이 없게 한다.
 - 같은 이름의 헤더는 뒤의 것이 앞의 것을 갈아 끼운다. `User-Agent`를 적으면 전송의 기본값을 갈아 끼운다.
+- 값은 비어도 된다. 빈 값도 값이라 앞의 것이나 기본값을 갈아 끼우고, 이름만 있는 줄로 나간다. 헤더를 지우라는 뜻이 아니다.
 - 서버가 고른 subprotocol은 `opened` 이벤트의 `subprotocol`이다. 아무것도 고르지 않아도 연결은 열리므로, 꼭 필요한 앱은
   그 값을 보고 닫는다. 청하지 않은 것을 고르면 `cannot_connect`로 끝난다.
 

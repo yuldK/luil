@@ -33,7 +33,7 @@ namespace luil::net {
         bool use_integrated_authentication { false };
         // upgrade 요청에 더 싣는 헤더다 (`Authorization` 같은 것). 같은 이름이 여럿이면(대소문자를 가리지 않는다)
         // 뒤의 것이 이긴다. 어기면 `create`가 실패한다.
-        //  - 이름은 RFC 9110의 token(`is_http_token`), 값은 보이는 ASCII와 공백·탭만이다.
+        //  - 이름은 RFC 9110의 token(`is_http_token`), 값은 보이는 ASCII와 공백·탭만이다. 값은 비어도 된다.
         //  - `Host`·`Upgrade`·`Connection`·`Content-Length`·`Transfer-Encoding`·`Sec-WebSocket-*`는 넣지 못한다.
         //    핸드셰이크는 전송이 짓는다. subprotocol은 아래 칸에 적는다.
         std::vector<http_header> headers {};
