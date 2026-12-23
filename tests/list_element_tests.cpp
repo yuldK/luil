@@ -407,3 +407,40 @@ TEST_CASE("A list scrollbar takes the right edge and the rows keep the rest", "[
     REQUIRE(scroll.bounds().width == 200.0f - luil::list_scrollbar_width);
     REQUIRE(row_at(list, 0).bounds().width == 200.0f - luil::list_scrollbar_width);
 }
+
+TEST_CASE("A list hides its scrollbar and keeps the full width when nothing overflows", "[ui][list]")
+{
+    const auto arranged = [](const std::size_t count, const luil::scrollbar_visibility bar) {
+        luil::list_config config { make_config(count) };
+        config.scroll = [](const float delta) { return luil::input_action { luil::app_message { scroll_intent { delta } } }; };
+        config.bar = bar;
+        auto list { std::make_unique<luil::list_element>(std::move(config)) };
+        list->arrange({ { 0.0f, 0.0f, 200.0f, 200.0f }, 1.0f });
+        return list;
+    };
+    const float narrow { 200.0f - luil::list_scrollbar_width };
+
+    // 두 줄(40)은 창(200)을 넘지 않는다.
+    const auto short_list { arranged(2, luil::scrollbar_visibility::automatic) };
+    REQUIRE(short_list->children()[1]->visible() == false);
+    REQUIRE(row_at(*short_list, 0).bounds().width == 200.0f);
+
+    // 딱 맞는 것(열 줄, 200)도 흘릴 것이 없다.
+    const auto exact { arranged(10, luil::scrollbar_visibility::automatic) };
+    REQUIRE(exact->children()[1]->visible() == false);
+    REQUIRE(row_at(*exact, 0).bounds().width == 200.0f);
+
+    const auto long_list { arranged(11, luil::scrollbar_visibility::automatic) };
+    REQUIRE(long_list->children()[1]->visible());
+    REQUIRE(row_at(*long_list, 0).bounds().width == narrow);
+
+    const auto always { arranged(2, luil::scrollbar_visibility::always) };
+    REQUIRE(always->children()[1]->visible());
+    REQUIRE(row_at(*always, 0).bounds().width == narrow);
+
+    const auto never { arranged(11, luil::scrollbar_visibility::never) };
+    REQUIRE(never->children()[1]->visible() == false);
+    REQUIRE(row_at(*never, 0).bounds().width == 200.0f);
+    // 막대를 숨겨도 흘릴 것이 있으면 목록이 그 창이다.
+    REQUIRE(never->scroll() != nullptr);
+}

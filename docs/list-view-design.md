@@ -86,6 +86,8 @@ hover·눌림 채움도 기본은 고른 행의 채움과 같은 자리다 — �
 - `scroll_view_element`: 모든 행을 담은 세로 stack을 잘라 보여 준다.
 - `scrollbar_element`: `scroll` factory가 있을 때 오른쪽에 선다.
 
+막대를 언제 보일지는 `bar`(`scrollbar_visibility`)가 정한다. 기본 `automatic`은 [흘리는 영역](scroll-area-design.md)·[가상 목록](virtual-list-design.md)과 같이 넘칠 때만 세우고, 넘치지 않으면 막대를 숨기고 그 폭을 행에 돌려준다. 흘릴 것이 없는데 서는 막대는 손잡이가 track 전체를 채워 끌 수 있는 것처럼 보이기만 한다. `always`는 자리를 지켜 행의 폭이 흔들리지 않고, `never`는 막대 없이 휠과 초점 되살리기만 남긴다.
+
 `content_height()`는 행 수와 `row_height`에서 계산된다. `maximum_scroll()`과 `scroll_offset()`은 arrange 뒤에 유효하다. 입력으로 준 offset이 범위를 벗어나면 arrange가 다듬은 값을 반환한다.
 
 앱은 frame을 만들기 전에 `clamp_scroll()`로 상태를 다듬어 viewport, scrollbar, 목록이 같은 offset을 보게 하는 것이 좋다.
