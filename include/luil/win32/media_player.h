@@ -20,7 +20,8 @@ namespace luil::win32 {
         // null이면 오디오 전용이다. 영상이면 이 창 안에 네이티브 자식 표면을 만든다 (macOS는 내용 view 맨 위의 AVPlayerLayer view).
         // create/배치/stop/소멸은 이 부모 창의 UI thread(macOS는 메인 thread)에서 부른다. 부모보다 먼저 stop한다.
         void* parent_window { nullptr };
-        // MF worker(macOS는 재생기의 직렬 dispatch queue)에서 부른다. post_app_message로 넘기고 여기서 stop하거나 소멸하지 않는다.
+        // MF worker(macOS는 재생기의 직렬 dispatch queue)에서 부른다. `app_host::post_app_message_holding(message, {})`으로
+        // 넘기고 여기서 stop하거나 소멸하지 않는다. `post_app_message`는 app inbox가 가득 차면 사건을 알림 없이 버린다.
         std::function<void(media_event)> deliver {};
     };
 

@@ -25,7 +25,8 @@ Android의 문서 선택기(SAF)는 결과를 받으려면 Java가 있어야 해
 - **표와 답.** `send`가 받은 요청마다 0이 아닌 표 하나와 답 하나가 온다. 0은 받지 않은 것이고 답도 없다 — 규칙에
   맞지 않는 요청, 정지한 client, `max_in_flight` 포화다. 포화는 숨은 줄 없이 바로 거절한다.
 - **배달.** 답은 client의 배달 thread 하나에서 차례로 `deliver`에 간다. 안에서 `send`·`cancel`을 불러도 되고
-  `stop`은 부르지 않는다. 앱은 `app_host::post_app_message`로 넘긴다.
+  `stop`은 부르지 않는다. 앱은 `app_host::post_app_message_holding(message, {})`으로 넘긴다
+  ([까닭](http-client-design.md#delivery-thread)).
 - **취소와 정지.** `cancel`은 그 요청의 답을 `cancelled`로 하나 낸다. `stop`은 받기를 닫고 진행 중인 요청을 끊고,
   돌아온 뒤에는 `deliver`를 부르지 않는다. `stop_budget`(기본 1초) 안에 worker가 끝나지 않으면 기다리지 않는다 —
   남은 worker는 공유 상태를 쥐고 있어 안전하게 끝나고 그 답은 버린다. 여러 thread가 겹쳐 부르면 차례로 서서, 뒤에 온

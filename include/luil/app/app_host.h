@@ -871,10 +871,10 @@ namespace luil {
         void post_raw_input(raw_input_event event) noexcept;
         // **어느 thread에서 불러도 된다.** app inbox는 MPSC라 넣기가 thread-safe하고
         // 막히지 않는다 — 라이브러리의 input thread가 이미 UI thread가 아닌 곳에서
-        // 같은 inbox에 넣고 있고, `http_client_config::deliver`도 client가 든
-        // thread에서 이 문으로 답을 넘긴다 (http-client-design.md).
+        // 같은 inbox에 넣고 있다.
         //  - 포화하면 조용히 버려진다 (reject_newest). 유실 여부는
-        //    `app_inbox_statistics`가 답한다.
+        //    `app_inbox_statistics`가 답한다. 잃으면 안 되는 것(`http_client_config::deliver` 같은
+        //    worker의 완료 답)은 `post_app_message_holding`으로 보낸다 (http-client-design.md).
         void post_app_message(app_message message) noexcept;
         // UI thread에서 만든 대화상자 결과를 보낸다. 포화 중에는 logic이 빈자리에 다시 게시한다.
         void post_file_dialog_message(app_message message) noexcept;
@@ -887,6 +887,9 @@ namespace luil {
         // 놓는다. 가득 찬 큐는 순서를 보존해 재시도하고, 빈 메시지와 종료 뒤 요청은 즉시 놓는다. **어느 thread에서 불러도 된다.**
         //  - iOS host가 뒤로 갈 때의 lifecycle 메시지를 이것으로 게시한다. 앱이 그 메시지를 받아 logic thread에서 저장하는
         //    동안 OS가 앱을 멈추지 않는다.
+        //  - worker의 완료 답을 잃지 않고 넘기는 길이기도 하다 (`work`는 비워 `{}`로 부른다). 순서를 지키는 것은 이
+        //    함수로 보낸 것끼리라, 큐가 찬 동안 `post_app_message`로 보낸 것이 들고 있는 것을 앞지를 수 있다. 들고
+        //    있는 메시지에는 상한이 없다.
         void post_app_message_holding(app_message message, background_work work) noexcept;
         // 배경 작업 시간을 하나 쥔다 (`background_work`). **어느 thread에서 불러도 된다.** 시간을 주지 않는 플랫폼은 빈 값이다.
         //  - lifecycle 메시지를 처리한 뒤에도 이어지는 저장(worker에 맡긴 쓰기, 망 업로드)이 있으면 앱이 이것을 쥐었다가 끝날 때

@@ -46,7 +46,10 @@ namespace luil::net {
 
     struct websocket_client_config
     {
-        // reader thread에서만 부른다. HTTP처럼 post_app_message로 옮긴다. 여기서 stop/소멸은 금지다.
+        // reader thread에서만 부른다. HTTP처럼 `app_host::post_app_message_holding(message, {})`으로 옮긴다. 여기서
+        // stop/소멸은 금지다.
+        //  - `post_app_message`는 app inbox가 가득 차면 메시지를 버려 `closed` 같은 사건을 잃는다.
+        //    `post_app_message_holding`은 순서대로 다시 넣는 대신, logic이 밀리면 받은 메시지가 상한 없이 쌓인다.
         std::function<void(websocket_event)> deliver {};
         std::size_t max_message_bytes { 8u * 1024u * 1024u };
         std::size_t max_pending_messages { 64 };
