@@ -1352,6 +1352,13 @@ TEST_CASE("Snapshot diff turns a new selection into one selected record", "[ui][
     REQUIRE(changes.size() == 1u);
     REQUIRE(changes.front().kind == luil::access_change_kind::selected);
     REQUIRE(changes.front().id.owner == u8"b");
+
+    // 고른 것이 하나도 없게 되면 풀린 항목이 알린다.
+    const luil::access_snapshot none { luil::make_access_snapshot(make_list_tree(u8"")) };
+    const std::vector<luil::access_change> cleared { luil::diff_access_snapshots(before, none) };
+    REQUIRE(cleared.size() == 1u);
+    REQUIRE(cleared.front().kind == luil::access_change_kind::removed_from_selection);
+    REQUIRE(cleared.front().id.owner == u8"a");
 }
 
 TEST_CASE("Snapshot diff reports structure changes on the parent", "[ui][access]")

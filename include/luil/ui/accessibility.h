@@ -436,7 +436,8 @@ namespace luil {
         selected,
         // 이 요소(빈 id면 표면 root)의 접근 자식 구성이 바뀌었다.
         structure,
-        // 다중 선택 container의 이 항목이 고른 것에 더해졌다 / 빠졌다.
+        // 다중 선택 container의 이 항목이 고른 것에 더해졌다 / 빠졌다. 단일 선택에서는 새로 골라진 항목 없이
+        // 풀린 항목이 removed_from_selection이다.
         added_to_selection,
         removed_from_selection,
         // 이 다중 선택 container의 선택이 한꺼번에 많이 바뀌었다 (`access_selection_burst`보다 많이).
@@ -466,8 +467,10 @@ namespace luil {
     };
 
     // 이전/현재 접근 발행본을 견줘 알릴 변화를 편다.
-    // 순서는 property·selected(현재 발행본의 게시 순서) 뒤에 다중 선택(container 차례), 그 뒤에 structure, 마지막에
-    // live region이다 — 클라이언트가 바뀐 구조를 다시 읽은 뒤에 그 글을 읽는다.
+    // 순서는 property·selected(현재 발행본의 게시 순서) 뒤에 풀린 단일 선택, 다중 선택(container 차례), structure,
+    // 마지막에 live region이다 — 클라이언트가 바뀐 구조를 다시 읽은 뒤에 그 글을 읽는다.
+    //  - 단일 선택은 새로 골라진 항목의 `selected` 하나로 말한다. 선택 container에 새로 골라진 항목이 없이
+    //    풀리기만 하면 풀린 항목의 `removed_from_selection`이다. container 밖의 항목은 풀림을 따로 알리지 않는다.
     //  - 다중 선택 container의 항목은 골라짐이 바뀐 것을 container마다 모은다. 바뀐 것이 `access_selection_burst`
     //    보다 많으면 container의 `selection_invalidated` 하나, 지금 골라진 것이 바뀐 항목 하나뿐이고 그것이
     //    새로 골라졌으면 그 항목의 `selected` 하나, 그 밖에는 항목마다 `added_to_selection`·`removed_from_selection`

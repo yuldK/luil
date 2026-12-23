@@ -374,6 +374,14 @@ namespace luil {
             std::vector<ui_element_id> removed {};
         };
         std::vector<selection_delta> selections {};
+        // 단일 선택에서 풀린 항목과, 새로 골라진 항목이 선 선택 container다.
+        struct cleared_selection
+        {
+            ui_element_id container {};
+            ui_element_id item {};
+        };
+        std::vector<cleared_selection> cleared {};
+        std::vector<ui_element_id> reselected {};
 
         for (const access_snapshot_entry& entry : current.entries)
         {
@@ -393,18 +401,26 @@ namespace luil {
             }
             if (before.selected != entry.info.selected)
             {
+                const access_snapshot_entry* const container { container_of(entry) };
                 // 다중 선택 container의 항목은 container마다 모아 뒤에서 알린다.
-                if (const access_snapshot_entry* const container { container_of(entry) }; container != nullptr && container->info.multiple_selection)
+                if (container != nullptr && container->info.multiple_selection)
                 {
                     auto delta { std::find_if(selections.begin(), selections.end(), [container](const selection_delta& value) { return value.container == container; }) };
                     if (delta == selections.end())
                         delta = selections.insert(selections.end(), selection_delta { container, {}, {} });
                     (entry.info.selected == true ? delta->added : delta->removed).push_back(entry.id);
                 }
-                // 새로 골라진 항목은 선택 알림이다 — 단일 선택이라 풀린 쪽은 이
-                // 알림이 곧 말한다.
+                // 새로 골라진 항목은 선택 알림이다 — 단일 선택이라 같은 자리의 풀린
+                // 쪽은 이 알림이 곧 말한다.
                 else if (entry.info.selected == true)
+                {
                     changes.push_back({ access_change_kind::selected, entry.id, {}, {} });
+                    if (container != nullptr)
+                        reselected.push_back(container->id);
+                }
+                // container 밖의 항목은 어느 것끼리 하나를 나눠 갖는지 알 수 없어 풀림을 따로 알리지 않는다.
+                else if (container != nullptr && before.selected == true && entry.info.selected == false)
+                    cleared.push_back({ container->id, entry.id });
             }
             // 선택 밖의 정보가 하나라도 바뀌었으면 property 하나로 알린다.
             // 어느 낱말들이 바뀌었는지는 받는 쪽이 이 짝에서 편다.
@@ -415,6 +431,11 @@ namespace luil {
             if (before_rest != current_rest)
                 changes.push_back({ access_change_kind::property, entry.id, before, entry.info });
         }
+
+        // 고른 것이 하나도 없게 풀린 자리는 말해 줄 새 항목이 없어, 풀린 항목이 스스로 알린다.
+        for (const cleared_selection& selection : cleared)
+            if (std::ranges::find(reselected, selection.container) == reselected.end())
+                changes.push_back({ access_change_kind::removed_from_selection, selection.item, {}, {} });
 
         for (const selection_delta& delta : selections)
         {
